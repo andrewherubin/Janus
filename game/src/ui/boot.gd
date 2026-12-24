@@ -1,0 +1,120 @@
+extends Control
+
+## Janus boot screen (foundation vertical-slice shell).
+## Shows version/update controls and entry points while the playable mission loop is built.
+
+@onready var _version_label: Label = %VersionLabel
+@onready var _status_label: Label = %UpdateStatus
+@onready var _check_button: Button = %CheckUpdatesButton
+@onready var _update_button: Button = %UpdateButton
+
+
+func _ready() -> void:
+	print("Janus foundation booted.")
+	_version_label.text = "Version: %s" % _local_version()
+	_status_label.text = "Update status: not checked."
+	_check_button.pressed.connect(_on_check_updates_pressed)
+	_update_button.pressed.connect(_on_update_pressed)
+
+
+func _project_root() -> String:
+	return ProjectSettings.globalize_path("res://")
+
+
+func _local_version() -> String:
+	var version_path := ProjectSettings.globalize_path("res://VERSION")
+	var version := "dev"
+	if FileAccess.file_exists(version_path):
+		var file := FileAccess.open(version_path, FileAccess.READ)
+		if file != null:
+			version = file.get_as_text().strip_edges()
+			file.close()
+	var sha := _git_output(["rev-parse", "--short", "HEAD"])
+	if sha.is_empty():
+		return version
+	return "%s (%s)" % [version, sha]
+
+
+func _git_output(args: PackedStringArray) -> String:
+	var output: Array = []
+	var exit_code := OS.execute("git", args, output, true, false)
+	if exit_code != 0 or output.is_empty():
+		return ""
+	return str(output[0]).strip_edges()
+
+
+func _on_check_updates_pressed() -> void:
+	_status_label.text = "Update status: checking..."
+	_check_button.disabled = true
+	var fetch_out: Array = []
+	var fetch_code := OS.execute("git", ["fetch", "--prune", "origin"], fetch_out, true, false)
+	if fetch_code != 0:
+		_status_label.text = "Update status: could not reach origin. Check your internet connection."
+		_check_button.disabled = false
+		return
+
+	var branch := _git_output(["rev-parse", "--abbrev-ref", "HEAD"])
+	if branch.is_empty():
+		branch = "main"
+	var local_sha := _git_output(["rev-parse", "--short", "HEAD"])
+	var remote_ref := "origin/%s" % branch
+	var remote_sha := _git_output(["rev-parse", "--short", remote_ref])
+	if remote_sha.is_empty():
+		remote_ref = "origin/main"
+		remote_sha = _git_output(["rev-parse", "--short", remote_ref])
+
+	if local_sha.is_empty() or remote_sha.is_empty():
+		_status_label.text = "Update status: could not determine local/remote version."
+		_check_button.disabled = false
+		return
+
+	if local_sha == remote_sha:
+		_status_label.text = "Update status: up to date (%s on %s)." % [local_sha, branch]
+	else:
+		var counts := _git_output(["rev-list", "--left-right", "--count", "HEAD...%s" % remote_ref])
+		_status_label.text = (
+			"Update status: update available. Local %s, remote %s (%s). Use Update Game."
+			% [local_sha, remote_sha, counts]
+		)
+	_check_button.disabled = false
+
+
+func _on_update_pressed() -> void:
+	_status_label.text = "Update status: launching updater..."
+	var root := _project_root()
+	var update_cmd := root.path_join("update.cmd")
+	var update_ps1 := root.path_join("update.ps1")
+
+	if OS.get_name() == "Windows":
+		if FileAccess.file_exists(update_cmd):
+			OS.create_process("cmd.exe", ["/c", "start", "Janus Update", "/D", root, update_cmd], true)
+			_status_label.text = ("Update status: updater launched in a new window. Restart the game after it finishes.")
+			return
+		if FileAccess.file_exists(update_ps1):
+			OS.create_process(
+				"cmd.exe",
+				[
+					"/c",
+					"start",
+					"Janus Update",
+					"/D",
+					root,
+					"powershell.exe",
+					"-NoProfile",
+					"-ExecutionPolicy",
+					"Bypass",
+					"-File",
+					update_ps1
+				],
+				true
+			)
+			_status_label.text = ("Update status: updater launched. Restart the game after it finishes.")
+			return
+
+	var dev_py := root.path_join("tools").path_join("dev.py")
+	if FileAccess.file_exists(dev_py):
+		OS.create_process("python3", [dev_py, "update"], true)
+		_status_label.text = "Update status: updater launched. Restart the game after it finishes."
+		return
+
+	_status_label.text = "Update status: no updater script found in %s." % root

@@ -1,0 +1,29 @@
+extends "res://tests/framework/test_case.gd"
+
+## Smoke tests for the Janus Godot bootstrap.
+
+
+func test_project_name_is_janus() -> void:
+	assert_eq(ProjectSettings.get_setting("application/config/name"), "Janus")
+
+
+func test_main_scene_is_boot() -> void:
+	assert_eq(ProjectSettings.get_setting("application/run/main_scene"), "res://game/src/ui/boot.tscn")
+
+
+func test_boot_scene_loads() -> void:
+	var scene: PackedScene = load("res://game/src/ui/boot.tscn") as PackedScene
+	assert_is_not_null(scene)
+	var instance: Node = scene.instantiate()
+	assert_is_not_null(instance)
+	instance.free()
+
+
+func test_version_file_exists() -> void:
+	var version_path := ProjectSettings.globalize_path("res://VERSION")
+	assert_true(FileAccess.file_exists(version_path), "VERSION file should exist at repo root")
+	var file := FileAccess.open(version_path, FileAccess.READ)
+	assert_is_not_null(file)
+	var text := file.get_as_text().strip_edges()
+	file.close()
+	assert_false(text.is_empty(), "VERSION file should not be empty")
