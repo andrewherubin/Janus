@@ -29,7 +29,7 @@ jobs:
           cd game/tests/harness
           python test_multiplayer.py \
             --scenario test_01_single_client_connect \
-            --scenario test_02_armory_lockin_enforced
+            --scenario test_02_lockin_enforced
 
   multiplayer-6clients:
     name: Multiplayer soak test (6 clients)
