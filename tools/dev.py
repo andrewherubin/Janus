@@ -83,7 +83,7 @@ def coverage() -> int:
     return code if code != 0 else 0
 
 
-def multi_clients: int = None
+def multi_clients(clients: int) -> int:
     """Run multiplayer test harness with specified client count."""
     code, stdout, stderr = run_command(
         [sys.executable, "tools/test_multiplayer.py", "--clients", str(clients)]
@@ -100,14 +100,13 @@ def main() -> int:
     args = parser.parse_args()
 
     commands = {
-        "verify": verify,
-        "test": test,
-        "coverage": coverage,
-        "multi": lambda: run_command([sys.executable, "tools/test_multiplayer.py", "--clients", str(args.clients)]),
+        "verify": lambda: verify(),
+        "test": lambda: test(),
+        "coverage": lambda: coverage(),
+        "multi": lambda: multi_clients(args.clients),
     }
-
-    code, _ = commands[args.command]()
-    return code if isinstance(code, int) else 0
+    
+    result = commands[args.command]()
 
 
 if __name__ == "__main__":
