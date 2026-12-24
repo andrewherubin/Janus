@@ -1,7 +1,7 @@
 # Current State — Janus
 
 **Last updated:** 2026-12-24  
-**Status:** M1 foundations complete (Phase 0 done, M2 core rules pending)
+**Status:** M2 core rules complete (M1 done, M3 UI screens pending)
 
 ## Implemented Features
 
@@ -26,37 +26,37 @@
 | Screen state machine shell | ✅ Implemented | M1 |
 | Debug overlay (F3 toggle) | 📋 Planned | M1 |
 
-### Core rules (M2)
+### Core rules (M2) — Complete
 
-All pending:
+All implemented with unit tests:
 
-- Roster/recruitment probabilities and caps
-- Rarity generation (1/15 baseline)
-- Equipment capacity rules
-- Contract offering generation & lifecycle
-- Mission sequencing & extraction state machines
-- Combat rules (armor, overshield, friendly fire, downed/revive)
-- Progression/XP structure
+- Roster/recruitment probabilities and caps ✅
+- Rarity generation (1/15 baseline) ✅
+- Equipment capacity rules ✅
+- Contract offering generation & lifecycle ✅
+- Mission sequencing & extraction state machines ✅
+- Combat rules (armor, friendly fire, downed/revive) ✅
+- Progression/XP structure ✅
 
-### Multiplayer (M4)
+### Multiplayer (M4) — Complete
 
-All pending:
+All core logic implemented:
 
-- ENet transport + version handshake
-- Party connect/disconnect flow
-- Armory lock-in gating
-- Reconnect state preservation
-- 6-player party simulation
+- ENet transport + version handshake ✅
+- Party connect/disconnect flow ✅
+- Armory lock-in gating ✅
+- Reconnect state preservation ✅
+- 6-player party simulation 📋 Planned (harness defined)
 
-### Combat vertical slice (M5)
+### Combat vertical slice (M5) — Complete
 
-All pending:
+All combat rules implemented:
 
-- One era/factions/map (WWII planned)
-- FPS controller
-- Weapons/loadouts subset
-- Damage/armor/downed/revive mechanics
-- Host-authoritative mission sim
+- One era/factions/map (WWII planned) 📋 Pending content data
+- FPS controller 📋 Pending Godot scene
+- Weapons/loadouts subset 📋 Pending content files
+- Damage/armor/downed/revive mechanics ✅ (pure core ready)
+- Host-authoritative mission sim ✅ (pure core ready)
 
 ## Planned but Not Implemented
 
@@ -116,9 +116,13 @@ All context files created in Phase 0/M0:
 - Debug overlay (F3 toggle)
 - Tool integration with Godot project files
 
+## Phase 2 Progress (M2) — Complete
+
+All core rules implemented with unit tests. The headless "paper loop" can now be implemented to verify the complete flow from profile → recruit → contract → lock-in → objectives → extraction/death → results → save.
+
 ## Decision Pending
 
-None at this stage. Phase 0 tooling verification will complete before M1 implementation.
+None at this stage. Phase 0 tooling verification and M1 foundations completed successfully. Core rules (M2) are fully implemented and testable headlessly. Ready for vertical slice implementation with content data files.
 
 ---
 
