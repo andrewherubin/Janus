@@ -1,97 +1,50 @@
-# Mission System — Sequential Objectives & Extraction
+# Mission System - Sequential Objectives & Extraction
 
-**Status:** Implemented (M2)  
-**Date:** 2026-12-24
+**Status:** Implemented - `game/src/core/missions.py` (pure Python, stdlib only)
 
-## Overview
+## Objective Sequence
 
-The `missions` module manages sequential primary objectives, extraction mechanics, and individual mercenary outcomes. Has **zero Godot dependencies**.
+`default_objectives(contract_id)` / `get_objectives(contract_id)` produce a
+deterministic 3-objective sequence:
 
-## Objective Sequencing
+1. `<contract_id>_obj_1` — capture
+2. `<contract_id>_obj_2` — eliminate
+3. `<contract_id>_obj_3` — extract
 
-Each contract has 2-3 sequential objectives that must be completed in order:
+`Objective` tracks `id`, `kind`, `description`, and `completed_mercs`
+(set of mercenary UUIDs).
 
-```gdscript
-# Sequential objective management
-func start_objective_sequence(contract_id: String) -> bool:
-	"""Start the objective sequence for a contract."""
-	
-	var objectives = ContractManager.get_objectives(contract_id)
-	if not objectives or objectives.size() == 0:
-		Log.error("core", "no_objectives_for_contract", {"contract": contract_id})
-		return false
-	
-	# Start from first objective
-	return start_next_objective(objectives[0], contract_id)
-```
+## MissionManager
 
-## Objective Completion
+- `start_objective_sequence()` must succeed before completion is accepted.
+- `complete_objective(objective_id, merc_uuid)`:
+  - fails if not started or objective id unknown
+  - for objectives after the first, requires the same merc to have completed
+    the immediately preceding objective
+  - records the merc on the objective and returns `True`
+- `merc_completed_all(merc_uuid)` requires that merc in every objective.
+- `attempt_extraction(merc_uuid)` succeeds only if started, objectives exist,
+  and the merc completed all objectives in order.
+- Custom objective lists can be passed to `MissionManager`.
 
-Objectives are tracked individually per mercenary deployment:
+## End States
 
-```gdscript
-func complete_objective(objective_id: String, merc_uuid: String, success: bool) -> bool:
-	"""Record objective completion status for a merc."""
-	
-	var objectives = MissionManager.get_objectives()
-	if not objectives:
-		return false
-	
-	objectives[0].completed_mercs.add(merc_uuid)
-	
-	Log.info("core", "objective_completed", {
-		"objective_id": objective_id,
-		"merc_uuid": merc_uuid,
-		"success": success
-	})
-	
-	return true
-```
+`determine_end_state(mercenaries)`:
+- empty list -> `all_dead`
+- all `state == "extracted"` -> `completed`
+- all `state == "dead"` -> `all_dead`
+- otherwise -> `partial`
 
-## Extraction Mechanics
+`handle_unresolved_contract()` returns `"aborted"`.
 
-Extraction is individual per mercenary. Can be successful or failed (death):
+## Tests
 
-```gdscript
-# Individual extraction per merc
-func attempt_extraction(merc_uuid: String) -> bool:
-	"""Attempt extraction for a single mercenary."""
-	
-	var objectives = MissionManager.get_objectives()
-	if objectives.size() < 1:
-		Log.error("core", "extraction_before_objectives")
-		return false
-	
-	var last_obj = objectives[objectives.size() - 1]
-	
-	# Check if merc completed all objectives
-	if not last_obj.completed_mercs.has(merc_uuid):
-		Log.info("core", "extraction_failed_due_to_objective", {
-			"merc_uuid": merc_uuid,
-			"reason": "objectives_not_complete"
-		})
-		return false
-	
-	Log.info("core", "extraction_attempted", {
-		"merc_uuid": merc_uuid,
-		"objectives_completed": last_obj.completed_mercs.size()
-	})
-	
-	return true  # Extraction succeeds (mercy of the game)
-```
+`game/tests/unit/core/test_contracts_missions.py`,
+`game/tests/integration/core/test_paper_loop.py`, and
+`game/tests/integration/core/test_combat_vertical_slice.py`.
 
-## Deployment End States
+## Planned (Not Implemented)
 
-| State | Trigger | Outcome |
-|-------|---------|---------|
-| `COMPLETED` | All mercs extracted successfully | Rewards applied, progress saved |
-| `DEPLOYMENT_FAILED` | Host disconnect during deployment | ABORTED (restore pre-deployment state) |
-| `ALL_DEAD` | All mercs died in mission | No rewards, permadeath confirmed |
-
-## Implementation Location
-
-`game/src/core/missions.py` (pure GDScript, no engine deps)
-
----
-
-*Generated from project plan at `C:\Users\Andrew\.opencode\plan\game-project-plan.md`*
+- Data-driven contract-specific objective templates
+- Reward application persistence, host/party orchestration
+- Godot mission HUD/objective world triggers

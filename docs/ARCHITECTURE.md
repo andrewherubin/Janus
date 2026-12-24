@@ -1,97 +1,96 @@
 # Janus Project Structure
 
-This document describes the architecture and module boundaries for Janus.
+**Status:** Current (pure-Python core implemented; Godot client planned)
+**Last updated:** 2026-12-24
 
 ## Directory Layout
 
 ```
-game/                          # Godot project root (4.8-stable)
-├── project.godot             # Main project configuration
-├── src/                      # Pure deterministic core logic
-│   ├── core/                # Business rules, no engine dependencies
-│   │   ├── roster.py        # Mercenary roster, recruitment, progression
-│   │   ├── contracts.py     # Contract generation, offering system
-│   │   ├── missions.py      # Mission sequencing, objectives, extraction
-│   │   ├── combat.py        # Damage, armor, downed/revive rules
-│   │   └── party.py         # Party management, host authority
-│   ├── app/                 # Orchestration layer, screen state machine
-│   │   ├── hub.py           # Main menu, profile load/save
-│   │   ├── armory.py        # Merc selection, equipment UI
-│   │   └── mission.py       # In-mission UI overlays
-│   ├── platform/            # Platform-specific utilities
-│   │   ├── save.py          # Atomic writes, backup, recovery
-│   │   ├── logging.py       # Log service (Log autoload)
-│   │   └── flags.py         # Runtime flags parser
-│   ├── net/                 # Multiplayer transport
-│   │   ├── transport.py     # ENetMultiplayerPeer wrapper
-│   │   ├── protocol.py      # Message serialization, validation
-│   │   └── state_sync.py    # Host-client state replication
-│   └── content/             # Data loading and validation
-│       ├── loaders.py        # JSON file readers with Schema validation
-│       └── schemas/          # JSON Schema definitions (per module)
-├── data/                     # Content JSON files
-│   ├── eras.json            # Era configurations (WWII, etc.)
-│   ├── factions.json        # Faction rosters, weapons
-│   ├── classes.json         # Class stats, equipment trees
-│   └── weapons.json         # Weapon definitions, damage curves
-├── schemas/                  # JSON Schema files (one per module)
-└── tests/                    # Test suites mirroring src/
-    ├── unit/                 # Unit tests (isolated, headless)
-    ├── integration/          # Integration tests (real filesystem)
-    └── regression/           # Reproducing known issues
+AGENTS.md                       Canonical agent rules and merge gate
+README.md, CONTRIBUTING.md      Setup and contribution policy
+pytest.ini                      pytest config (pythonpath=game/src)
+tools/
+  dev.py                        Dev CLI: verify, test [paths], multi
+  check_architecture.py         Guardrails: layers, stubs, docs-as-code, context files
+  validate_content.py           Validate game/data JSON via production loaders
+  requirements.txt              Python dev/test dependency (pytest)
+game/
+  README.md                     Current game-dir status (no Godot project yet)
+  data/
+    eras.json                   Eras, factions, environments, weapons
+    weapons.json                Weapon stats
+    enemies.json                Enemy archetypes
+  src/
+    core/                       Pure deterministic rules, stdlib only
+      roster.py                 Roster, recruitment rarity, class capacity
+      combat.py                 Damage, armor, downed/bleed-out, revive
+      contracts.py              Offering generation, deployment lifecycle
+      missions.py               Sequential objectives, extraction, end state
+      progression.py            XP curve, level-up, specializations
+    content/
+      loaders.py                Load + validate JSON content
+    platform_services/          Local platform I/O (never shadow stdlib "platform")
+      save.py                   Atomic save, backups, errors, journal
+      logging.py                Structured JSONL logging helper
+    net/
+      transport.py              In-process host-authoritative session model
+    app/
+      main.py                   Screen flow state machine
+  tests/
+    unit/core/                  Module-level tests
+    unit/tools/                 Tooling/guardrail tests
+    integration/core/           Cross-module + filesystem tests
+    harness/test_multiplayer.py Deterministic scenario CLI
+    test_runner.py              Convenience runner for unit+integration
+docs/
+  ARCHITECTURE.md               This file
+  context/                      Required agent context files
+    AGENTS.md                   Environment/tooling details
+    CURRENT_STATE.md            Implemented vs planned (source of truth)
+    CHANGE_MAP.md               Feature -> source -> test map
+    STATE_OWNERSHIP.md          State ownership + layer mapping
+    INVARIANTS.md               Unbreakable game rules
+    COMMANDS.md                 Exact local/CI commands
+  design/                       Design specs and ADRs (some are design-only)
+.github/
+  workflows/ci.yml              static, unit-integration, multiplayer, ci-required
+  workflows/multiplayer.yml     smoke (2 clients) + soak (6 clients)
+  PULL_REQUEST_TEMPLATE.md      Merge checklist
 ```
 
-## Module Dependencies
+## Layer Dependency Rules
 
-### Core modules (pure GDScript, no Godot deps)
+Enforced by `tools/check_architecture.py` during `dev.py verify`:
 
-| Module | Provides | Depends on |
-|--------|----------|------------|
-| `core.roster` | Recruit limits, rarity probabilities, progression | None |
-| `core.contracts` | Offering generation, difficulty weights | roster, content |
-| `core.missions` | Objective sequencing, extraction logic | contracts, party |
-| `core.combat` | Damage calculation, armor reduction | None (pure math) |
-| `core.party` | Host authority, join gating | net.transport |
+| Layer | May import | Responsibility |
+|-------|------------|----------------|
+| `core` | stdlib, `core` | Pure deterministic game rules |
+| `content` | stdlib only | Load/validate JSON content |
+| `platform_services` | stdlib only | Local filesystem/logging I/O |
+| `net` | stdlib, `core` | Host-authoritative session state (ENet wrapper pending) |
+| `app` | stdlib + internal layers | Orchestration/state composition |
 
-### App layer (composes core, minimal Godot deps)
+Additional enforced rules:
+- No third-party imports in `game/src/` production code.
+- Package names under `game/src/` must not shadow Python stdlib modules.
+- No placeholder production functions/classes (`pass`/`...`/`NotImplementedError`).
+- No Markdown artifacts in `.py`/`.gd` source.
+- All `game/data/*.json` must parse as non-empty objects and validate via loaders.
+- Required context files must exist.
 
-| Module | Provides | Depends on |
-|--------|----------|------------|
-| `app.hub` | Profile load/save UI | platform.save, platform.logging |
-| `app.armory` | Merc selection, loadout UI | core.roster, core.contracts |
-| `app.mission` | In-mission screens | core.missions, net.protocol |
+## Implemented vs Planned Runtime
 
-### Platform layer (engine-aware)
-
-| Module | Provides | Depends on |
-|--------|----------|------------|
-| `platform.save` | Atomic writes, backups | OS (file I/O) |
-| `platform.logging` | JSONL log service | OS, engine.Logger bridge |
-| `platform.flags` | Runtime flag parsing | None |
-
-### Net layer (engine-aware)
-
-| Module | Provides | Depends on |
-|--------|----------|------------|
-| `net.transport` | ENetMultiplayerPeer wrapper | Godot's MultiplayerServer |
-| `net.protocol` | Message serialization, validation | None |
-| `net.state_sync` | Host-client state replication | transport, core.party |
-
-### Content layer (pure Python)
-
-| Module | Provides | Depends on |
-|--------|----------|------------|
-| `content.loaders` | JSON Schema validation | schemas/*.json |
-
-## State Ownership
-
-- **Host** owns: party roster, deployment state, mission state, save file
-- **Clients** own: their local health/armor (predicted), input events
-- **Shared**: Contract offering (host picks), armory lock-in states
+- **Implemented:** Python modules listed above, tested via pytest and the
+  deterministic in-process multiplayer harness. CI runs on `ubuntu-24.04`
+  without Godot.
+- **Planned (not present):** Godot 4.8 project file/scenes, GDScript UI, FPS
+  controller, enemy nodes, real ENet transport/sockets, runtime flags, debug
+  overlay, JSON Schema files, coverage tooling.
 
 ## Design Principles
 
-1. **Pure core:** `src/core/*` has no Godot dependencies; fully testable headlessly
-2. **Composition root:** App layer composes core modules; core has no engine deps
-3. **Determinism:** Tests use seeded RNG, fake time, isolated fixtures
-4. **Error handling:** Try/except for recoverable errors; crash guards for fatal failures
+1. **Pure core:** rules are engine-independent and deterministic.
+2. **Composition root:** `app` composes layers; `core` depends on nothing else.
+3. **Determinism:** seeded RNG, no sleeps/network/Godot in tests.
+4. **Truthful docs:** never represent planned or design-only work as implemented.
+5. **Zero recurring cost:** local saves only; no telemetry/cloud/paid APIs.

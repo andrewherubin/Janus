@@ -1,6 +1,6 @@
 # INVARIANTS — Janus Game Rules
 
-**Status:** Stable (unbreakable rules)  
+**Status:** Stable (unbreakable rules)
 **Last updated:** 2026-12-24
 
 ## Core Pillars
@@ -15,7 +15,7 @@ These invariants **must never be broken**:
 
 4. **Friendly fire disabled** — Players never damage teammates, even in "friendly fire" scenarios.
 
-5. **Local saves only** — No cloud backup, no accounts, no telemetry. Save files live in `user://` equivalent local directory.
+5. **Local saves only** - No cloud backup, no accounts, no telemetry. Save files live in local storage (`JANUS_SAVE_DIR` or `~/.janus`; Godot `user://` bridge planned).
 
 6. **$0 recurring cost** — No paid APIs, analytics, crash reporting, or account-based services.
 
@@ -27,11 +27,11 @@ These invariants **must never be broken**:
 | Contract offering | Host | 2–3 options, difficulty/reward hidden until selection |
 | Armory lock-in | Host | Players change loadout until locked; host enforces capacity rules |
 | Mission state | Host | Objectives, outcomes, extraction state |
-| Save file | Host | Atomic writes with backup; recovery on startup |
+| Save file | Local player | Atomic writes with backup; recovery on startup |
 
-## Multiplayer Edge Cases (ADR-0006)
+## Multiplayer Edge Cases
 
-The following edge cases are **documented but not yet implemented**. Each requires an ADR before code changes:
+These rules are implemented and tested in the pure-Python in-process session model (`game/src/net/transport.py`); real ENet transport is not implemented yet. Any change to these rules requires tests and updated context docs; adding real network transport requires an ADR.
 
 1. **Host disconnect/crash** — Deployment either aborts (pre-deployment state restored, no rewards) or completes based on ADR decision
 2. **Non-host reconnect while deployed** — Frozen merc removed; on reconnect restore host-held state per documented rules
@@ -40,7 +40,7 @@ The following edge cases are **documented but not yet implemented**. Each requir
 
 ## Content Constraints
 
-- **Rarity baseline:** 1/15 probability for rare recruits (documented in `core/contracts.py`)
+- **Rarity baseline:** 1/15 probability for rare recruits (documented in `core/roster.py`)
 - **Offering options:** Exactly 2–3 distinct options per contract per era rules
 - **Equipment capacity:** Class-defined; loadout respects eligibility and capacity limits
 - **Objective templates:** Data-driven, not hardcoded; same template system across eras

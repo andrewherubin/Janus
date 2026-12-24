@@ -1,76 +1,40 @@
-# Contract System — Randomized Contracts with Risk/Reward
+# Contract System - Offering & Deployment Lifecycle
 
-**Status:** Implemented (M2)  
-**Date:** 2026-12-24
+**Status:** Implemented - `game/src/core/contracts.py` (pure Python, stdlib only)
 
-## Overview
+## Contract Options
 
-The `contracts` module generates randomized missions with hidden difficulty/reward until player selection. Supports sequential objectives, extraction mechanics, and deployment state management. Has **zero Godot dependencies**.
+`ContractOption`: `id`, `era` (default `"wwii"`), `is_hard`,
+`reward_multiplier`, `difficulty_hidden=True`, `reward_hidden=True`.
+`reveal()` clears hidden flags and returns public fields.
 
-## Contract Structure
+`generate_offering(player_level=1, rng=None, era="wwii", count=None)`:
+- always produces 2-3 distinct options (`count` is clamped to 2..3)
+- deterministic when given a seeded `random.Random`
+- hard flag uses 40% probability per option
+- reward multiplier: `1.0 + min(0.50, (player_level - 1) * 0.10)`
+  (i.e. +10% per level above 1, capped at 1.5x)
 
-```python
-class Contract:
-    id: str  # Unique contract identifier
-    era: str  # "wwii", "medieval", "ancient"
-    objective_sequence: List[ObjectiveTemplate]  # Sequential objectives
-    difficulty_hidden: bool = True  # Hidden until selection
-    reward_hidden: bool = True  # Hidden until selection
-```
+## Deployment State Machine (`DeploymentManager`)
 
-## Objective Templates
+States: `OFFERED`, `LOCKING`, `DEPLOYED`, `COMPLETED`, `ABORTED`.
 
-Each contract has 2-3 sequential objectives (hidden difficulty/reward):
+| Operation | Rule |
+|-----------|------|
+| `select_contract(option, roster)` | Requires non-empty roster; enters `LOCKING`; stores selected option |
+| `lock_in(contract_id, roster)` | Requires matching selected id and non-empty roster |
+| `set_all_players_locked(bool)` | Host sets party-wide lock-in status |
+| `start_deployment(contract_id, roster)` | Requires matching id, non-empty roster, `LOCKING`, and all players locked; enters `DEPLOYED` |
+| `finalize_rewards(success)` | Requires `DEPLOYED`; success -> `COMPLETED` with multiplier; failure -> `ABORTED` with `multiplier=0.0` |
+| `abort_unresolved()` | Marks deployment `ABORTED` (no rewards) |
 
-```python
-class ObjectiveTemplate:
-    id: str  # e.g., "obj_01_capture"
-    type: str  # "capture", "eliminate", "extract"
-    parameters: Dict[str, Any]  # Faction, location, etc.
-    completion_criteria: List[Condition]  # How to complete
-```
+## Tests
 
-## Offering Generation
+`game/tests/unit/core/test_contracts_missions.py`,
+`game/tests/integration/core/test_paper_loop.py`.
 
-The `generate_offering()` function creates contract options with randomized difficulty/reward:
+## Planned (Not Implemented)
 
-```gdscript
-func generate_offering(player_level: int) -> Array[ContractOption]:
-	"""Generate 2-3 contract options with hidden difficulty/reward."""
-	
-	var options = []
-	for _ in randi() % 3 + 1:  # 1 to 3 options
-		var difficulty_roll = RandomNumberGenerator.new()
-		difficulty_roll.seed()
-		
-		var is_hard = difficulty_roll.randf_range(0, 1.0) < 0.4
-		var reward_multiplier = 1.0 + (player_level - 1) * 0.1
-		
-		options.append({
-			id: "contract_" + str(options.size()),
-			difficulty_hidden: true,
-			reward_hidden: true,
-			is_hard: is_hard,
-			reward_multiplier: reward_multiplier
-		})
-	
-	return options
-```
-
-## Deployment State Machine
-
-| State | Description | Triggered By |
-|-------|-------------|--------------|
-| `OFFERED` | Contracts shown, player selects one | Player clicks contract |
-| `LOCKING` | Players selecting loadout | Armory lock-in complete |
-| `DEPLOYED` | Mercenary deployed to mission | Host starts mission |
-| `COMPLETED` | Extraction successful or merc death | Mission ends |
-| `ABORTED` | Deployment interrupted (host disconnect) | ADR-0005 default |
-
-## Implementation Location
-
-`game/src/core/contracts.py` (pure GDScript, no engine deps)
-
----
-
-*Generated from project plan at `C:\Users\Andrew\.opencode\plan\game-project-plan.md`*
+- Objective templates embedded per contract; era/faction-specific generation
+- Reward details beyond multiplier, journal persistence integration
+- Godot armory/contract board UI

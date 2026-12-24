@@ -1,93 +1,38 @@
-# Content Format — Janus
+# Content Format
 
-**Status:** Implemented (M1)  
-**Date:** 2026-12-24
+**Status:** Partially implemented - JSON content files and pure-Python loaders
+exist; JSON Schema files are not yet present
 
-## Overview
+## Data Files (`game/data/`)
 
-Game content is stored as **JSON files** validated against JSON Schema definitions. The `content/loaders.py` module provides typed loaders that parse, validate, and cache data from disk.
+- `eras.json` - eras keyed by id (`wwii`, `ancient`, `medieval`); each has id,
+  name, year, description, factions (>=2), environments, weapons
+- `weapons.json` - weapons keyed by id (`rifle_m24`, `pistol_1911`,
+  `mg_browning`, `shotgun_12ga`, `rifle_30cal`); each has id, name, type,
+  numeric `damage_min`/`damage_max` (`1 <= min <= max`), fire_rate, ammo_type,
+  reload_time, range, accuracy, recoil, magazine_size
+- `enemies.json` - enemies keyed by id (`german_soldier`, `german_sergeant`,
+  `german_machine_gunner`, `ally_soldier`, `ally_sergeant`); each has id,
+  faction, name, type, positive health, numeric armor_value, movement stats
 
-## Data Files Structure
+## Loaders (`game/src/content/loaders.py`)
 
-```
-game/data/
-├── eras.json              # Era configurations (WWII, Medieval, Ancient)
-├── factions.json          # Faction rosters, weapons per era
-├── classes.json           # Class stats, equipment trees
-├── weapons.json           # Weapon definitions, damage curves
-└── templates.json         # Mission objective sequences, enemy archetypes
-```
+- `DATA_DIR` resolves to `game/data`
+- `load_json`, `load_eras`, `load_weapons`, `load_enemies`, `load_all_content`
+- Errors: `ContentError`, `MissingFileError`, `ValidationFailedError`
+- Validates inline (required fields, non-empty objects, >=2 factions per era,
+  weapon damage bounds, positive enemy health/numeric armor)
+- Convenience helpers: `load_era_config`, `load_weapon_config`,
+  `load_enemy_config`, `get_weapon_by_class`
 
-## JSON Schema Validation
+## Tests / Tools
 
-Every data file has a corresponding schema in `game/schemas/`:
+- `game/tests/integration/core/test_combat_vertical_slice.py`
+- `python tools/validate_content.py`
+- `tools/check_architecture.py` also checks JSON parseability/non-empty roots
 
-- **Required fields:** Enforced at parse time
-- **Type checking:** Integers, strings, arrays, booleans
-- **Range constraints:** e.g., damage values > 0, rarity probabilities sum to 1.0
-- **Cross-reference validation:** Faction IDs must exist in `eras.json`
+## Planned (Not Implemented)
 
-Example schema (`schemas/eras_schema.json`):
-```json
-{
-  "type": "object",
-  "required": ["name", "era", "factions"],
-  "properties": {
-    "name": {"type": "string"},
-    "era": {"type": "string", "enum": ["wwii", "medieval", "ancient"]},
-    "factions": {
-      "type": "array",
-      "items": {
-        "$ref": "#/definitions/faction"
-      },
-      "minItems": 2,
-      "maxItems": 5
-    }
-  }
-}
-```
-
-## Typed Loaders
-
-The `content/loaders.py` module provides:
-
-- **JSONReader:** Parses JSON with Schema validation, returns typed Python dict
-- **Cache layer:** In-memory cache for repeated reads; invalidation on schema bump
-- **Error handling:** Clear error messages for missing files, invalid data
-
-Example usage:
-```python
-from content import loaders
-
-# Load and validate era data
-eras = loaders.load("data/eras.json")  # Returns typed dict or raises ValueError
-
-# Validate against schema
-if not loaders.validate(eras, "schemas/eras_schema.json"):
-    Log.error("content", "validation_failed", {"file": "eras.json"})
-    raise ValueError("Invalid era data")
-```
-
-## Data Governance Rules
-
-### ID Resolution
-
-- **Unique IDs:** Every entity (faction, weapon, class) has a globally unique ID
-- **Resolvable references:** Cross-file references must resolve to existing IDs
-- **No hardcoded strings:** All content uses IDs, not literal names
-
-### Unimplemented References
-
-References to non-existent entities are **rejected at load time**:
-- Missing faction → validation error
-- Non-existent weapon → data integrity violation
-
-### Generation & Testing
-
-- **Content completeness tests:** Load all files; assert required factions/weapons per era
-- **Schema validity test:** Every file validates against its schema
-- **Generation test:** Randomized generation produces valid contracts/sequences
-
----
-
-*Generated from project plan at `C:\Users\Andrew\.opencode\plan\game-project-plan.md`*
+- JSON Schema definitions under `game/schemas/` and schema-validator enforcement
+- Faction/class/template data files, cross-reference validation, migration rules
+- Additional era/objective content

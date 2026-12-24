@@ -1,132 +1,80 @@
 # Contributing to Janus
 
-**Status:** Phase 0 (M0 bootstrap)  
+**Status:** Active
 **Last updated:** 2026-12-24
 
-## Quick Start
+## Before You Start
 
-Before contributing, ensure your local environment works:
+Read, in order:
+
+1. `AGENTS.md` (canonical rules for humans and agents)
+2. `docs/context/CURRENT_STATE.md` (what is truly implemented)
+3. `docs/context/INVARIANTS.md`
+4. `docs/ARCHITECTURE.md`
+5. `docs/context/COMMANDS.md`
+
+## Local Setup
 
 ```bash
-# 1. Prerequisites (see docs/context/COMMANDS.md)
-python --version      # Python 3.13+
-godot --version       # Godot 4.8-stable
-
-# 2. Install dependencies
 python -m venv .venv
-.venv\Scripts\activate
-pip install -r tools\requirements.txt
-
-# 3. Verify tooling
-python tools\dev.py verify
+.venv\Scripts\activate              # Windows
+# source .venv/bin/activate         # Linux/macOS
+pip install -r tools/requirements.txt
+python tools/dev.py verify
+python tools/dev.py test
+python game/tests/harness/test_multiplayer.py
 ```
 
-## Project Structure
+Godot 4.8 is only needed once real Godot project files/scenes exist; current CI
+and tests are Python-only.
 
-See `docs/ARCHITECTURE.md` for the full structure. Briefly:
+## Making a Change
 
-- `game/src/core/*` — Pure deterministic rules (no Godot deps)
-- `game/src/app/*` — Orchestration, screen state machine
-- `game/src/platform/*` — Save system, logging, runtime flags
-- `game/src/net/*` — ENet multiplayer transport
-- `game/src/ui/*` — Screen/view implementations
-- `game/data/` — Content JSON files (eras, weapons, factions)
-- `game/tests/` — Unit, integration, regression tests
-- `docs/` — Design docs, ADRs, runbooks
+1. Create a branch (`feature/<name>` or `hotfix/<issue>`).
+2. Implement a complete, functional slice. Do not commit stub functions,
+   placeholder classes, or Markdown content in `.py`/`.gd`/`.json` files.
+3. Add unit/integration tests for new behaviour and regression tests for fixes.
+   Seed all randomness; never use sleeps or real network/Godot in tests.
+4. Update the context docs affected by your change:
+   - `docs/context/CURRENT_STATE.md` (always when status changes)
+   - `docs/context/CHANGE_MAP.md` (new feature/module/test mapping)
+   - `docs/context/STATE_OWNERSHIP.md` and `docs/ARCHITECTURE.md` if boundaries change
+   - `docs/design/...` or an ADR if rules/decisions change
+5. Commit with sign-off (`git commit --signoff`), push your branch, and open a
+   PR. `main` requires a PR and the `ci-required` check.
 
-## Making a Contribution
+## Definition of Done
 
-### 1. Fork and branch
+A PR is mergeable only when all are true:
 
-```bash
-git clone https://github.com/andrewherubin/Janus.git
-cd Janus
-git checkout -b feature/<your-feature-name>
-```
-
-### 2. Document your change
-
-Every PR must reference the relevant decision document:
-
-- Feature design → `docs/design/...md` + proposed ADR number
-- Bug fix → GitHub issue number (github.com/andrewherubin/Janus/issues/#)
-- Architecture change → `ARCHITECTURE.md` section or ADR
-- Open question resolution → Update `OQ-XX` in requirements docs
-
-### 3. Write tests
-
-New behavior requires unit/integration tests:
-
-```bash
-# Run all tests locally
-python tools\dev.py test
-
-# Run specific test file
-python tools\dev.py test game/tests/unit/core/test_roster.py
-```
-
-### 4. Update documentation
-
-Every commit updates `docs/context/CURRENT_STATE.md`:
-
-```markdown
-## Implemented status changes
-
-- [x] Feature X — implemented (M1 milestone)
-- [ ] Bug fix Y — fixed and tested
-```
-
-### 5. Submit PR
-
-PR description must include:
-
-- Issue reference or feature proposal link
-- Relevant ADR/OQ/INV by number
-- Tests added for new behavior or bug fixes
-- Local verification: `python tools\dev.py verify` passes
+- [ ] Behaviour matches a design doc or explicit decision.
+- [ ] Implementation is complete and follows layer boundaries
+      (`core` -> stdlib/`core` only; no third-party runtime deps).
+- [ ] Tests added/updated and all pass locally.
+- [ ] `python tools/dev.py verify` passes.
+- [ ] `python tools/dev.py test` passes.
+- [ ] Multiplayer harness passes if `net/` or session rules changed.
+- [ ] Context docs are updated and truthful.
+- [ ] No secrets, telemetry, cloud storage, or recurring-cost services.
+- [ ] GitHub required check `ci-required` is green.
 
 ## Code Standards
 
-### GDScript formatting
+- Python 3.13+, `from __future__ import annotations`, typed public APIs.
+- Prefer small pure functions/dataclasses; keep engine-independent core deterministic.
+- Library/core code must not `print`; use `platform_services.logging.Log`.
+- Do not create packages that shadow Python stdlib modules.
+- Keep JSON valid and loadable through `game/src/content/loaders.py`.
 
-```bash
-gdformat --check game/src/**/*.py
-```
+## Review / Merge Policy
 
-### Architecture rules
+- Required check: `ci-required` (aggregates static, unit/integration, multiplayer).
+- No direct pushes to `main`; no bypassing failing checks.
+- Partial work stays unmerged or behind a clearly documented non-implemented status.
+- Never mark a milestone complete in docs without working code and passing tests.
 
-- **Pure core:** No Godot dependencies in `src/core/*`
-- **Composition root:** App layer composes core modules
-- **Determinism:** Tests use seeded RNG, no sleeps
+## Reporting Issues
 
-### Error handling
-
-```python
-# Recoverable errors: try/except
-try:
-    result = risky_operation()
-except MyError as e:
-    Log.error("Recoverable failure", {"reason": str(e)})
-    return None  # Continue with degraded behavior
-
-# Fatal failures: crash guard
-if critical_condition():
-    raise RuntimeError("Unrecoverable state")
-```
-
-## Definition of Done (per PR)
-
-- [ ] Behavior matches design or documented decision
-- [ ] Tests added for new behavior or regression test for bug fix
-- [ ] `python tools\dev.py verify` passes locally
-- [ ] CI required checks green (`ci-required`)
-- [ ] Static checks pass (format, lint, no `print`, schema validation)
-- [ ] Relevant context file updated (`CURRENT_STATE.md`, etc.)
-
-## Code of Conduct
-
-Be respectful, write clear code and tests, and respect the $0 recurring cost constraint.
-
----
-
-*Generated from project plan at `C:\Users\Andrew\.opencode\plan\game-project-plan.md`*
+Open a GitHub issue with reproduction steps, expected vs actual behaviour, and
+the exact local command output. For security/privacy concerns, avoid pasting
+secrets or personal save data.

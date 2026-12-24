@@ -5,6 +5,7 @@ Local development commands for static checks, testing, and multiplayer scenarios
 Usage:
     python tools/dev.py verify
     python tools/dev.py test
+    python tools/dev.py test game/tests/unit/core/test_roster_recruitment.py
     python tools/dev.py multi --clients 2
     python tools/dev.py test-multiplayer --clients 2
 """
@@ -46,45 +47,50 @@ def _report_failure(label: str, code: int, stdout: str, stderr: str) -> None:
         print(stderr, file=sys.stderr)
 
 
+def _run_gate(label: str, cmd: List[str]) -> bool:
+    code, stdout, stderr = run_command(cmd)
+    if code != 0:
+        _report_failure(label, code, stdout, stderr)
+        return False
+    if stdout.strip():
+        print(stdout.strip())
+    return True
+
+
 def verify() -> int:
-    """Compile all Python sources and validate content JSON files."""
-    errors: List[str] = []
+    """Compile Python, run repository guardrails, and validate content."""
+    checks = [
+        (
+            "Python compile check",
+            [sys.executable, "-m", "compileall", "-q", "game/src", "game/tests", "tools"],
+        ),
+        (
+            "Repository guardrails",
+            [sys.executable, str(REPO_ROOT / "tools" / "check_architecture.py")],
+        ),
+        (
+            "Content validation",
+            [sys.executable, str(REPO_ROOT / "tools" / "validate_content.py")],
+        ),
+    ]
 
-    code, stdout, stderr = run_command(
-        [sys.executable, "-m", "compileall", "-q", "game/src", "game/tests", "tools"]
-    )
-    if code != 0:
-        errors.append("Python compile check failed")
-        _report_failure("compileall", code, stdout, stderr)
+    failed = False
+    for label, cmd in checks:
+        if not _run_gate(label, cmd):
+            failed = True
 
-    content_check = (
-        "import sys; sys.path.insert(0, 'game/src'); "
-        "from content.loaders import load_all_content; load_all_content()"
-    )
-    code, stdout, stderr = run_command([sys.executable, "-c", content_check])
-    if code != 0:
-        errors.append("Content validation failed")
-        _report_failure("content validation", code, stdout, stderr)
-
-    if errors:
-        print("\n".join(errors))
+    if failed:
+        print("FAIL static verification failed")
         return 1
     print("PASS All static checks passed")
     return 0
 
 
-def test() -> int:
-    """Run unit and integration tests with pytest."""
-    code, stdout, stderr = run_command(
-        [
-            sys.executable,
-            "-m",
-            "pytest",
-            "game/tests/unit",
-            "game/tests/integration",
-            "-v",
-            "--tb=short",
-        ],
+def test(paths: List[str]) -> int:
+    """Run pytest on the given paths (defaults to unit + integration suites)."""
+    targets = paths or ["game/tests/unit", "game/tests/integration"]
+    code, _, _ = run_command(
+        [sys.executable, "-m", "pytest", *targets, "-v", "--tb=short"],
         capture=False,
     )
     return code
@@ -103,7 +109,7 @@ def multi_clients(clients: Optional[int], scenarios: List[str]) -> int:
         cmd.extend(["--scenario", scenario])
     if clients is not None:
         cmd.extend(["--clients", str(clients)])
-    code, stdout, stderr = run_command(cmd, capture=False)
+    code, _, _ = run_command(cmd, capture=False)
     return code
 
 
@@ -113,6 +119,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         "command",
         choices=["verify", "test", "coverage", "multi", "test-multiplayer"],
         help="Command to run",
+    )
+    parser.add_argument(
+        "paths",
+        nargs="*",
+        help="Optional pytest paths for the 'test' command",
     )
     parser.add_argument(
         "--clients",
@@ -132,7 +143,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.command == "verify":
         return verify()
     if args.command == "test":
-        return test()
+        return test(args.paths)
     if args.command == "coverage":
         return coverage()
     return multi_clients(args.clients, args.scenario)

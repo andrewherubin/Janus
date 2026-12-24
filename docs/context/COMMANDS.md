@@ -1,139 +1,111 @@
-# Commands — Janus Development Environment
+# Commands - Janus Development Environment
 
-**Status:** Phase 0 (tooling verification in progress)  
+**Status:** Active
 **Last updated:** 2026-12-24
+
+All commands run from the repository root.
 
 ## Prerequisites
 
-### 1. Python 3.13+ with venv
+- Python 3.13+
+- `pip install -r tools/requirements.txt` (installs `pytest`)
+- Godot 4.8-stable is **not required** for the current Python core/tests
+
+## Verify (Static Gates)
 
 ```bash
-python --version  # Must be 3.13.x or later
-
-# Create and activate virtual environment
-python -m venv .venv
-.venv\Scripts\activate  # Windows
-# or: source .venv/bin/activate  # Linux/Mac
+python tools/dev.py verify
 ```
 
-### 2. Godot 4.8-stable (headless capable)
+Runs, failing on the first nonzero exit (all checks reported):
+1. `compileall` over `game/src`, `game/tests`, `tools`
+2. `python tools/check_architecture.py`
+   - layer import rules, stdlib-shadowing package names
+   - no placeholder production functions/classes
+   - no Markdown artifacts in `.py`/`.gd`
+   - required context files exist
+   - valid content JSON roots
+3. `python tools/validate_content.py` (production content loaders)
 
-Located at `C:\Users\Andrew\Documents\Godot_v4.8-stable_win64_console.exe`  
-**Not on PATH** — use full path or add to PATH manually.
-
-Verify:
-```bash
-"C:\Users\Andrew\Documents\Godot_v4.8-stable_win64_console.exe" --version
-# Should output "4.8-stable" (not 4.7.x)
-```
-
-### 3. Git and GitHub CLI
+Individual checks:
 
 ```bash
-git --version
-gh --version
+python tools/check_architecture.py
+python tools/validate_content.py
 ```
 
-## Local Development Commands
-
-### Verify local tooling and static checks
+## Run Tests
 
 ```bash
-python tools\dev.py verify
+python tools/dev.py test
+python tools/dev.py test game/tests/unit/core/test_roster_recruitment.py
+python -m pytest -v
 ```
 
-Runs:
-- `gdformat --check` (GDScript formatting)
-- `gdlint` (linting)
-- Architecture import check (`tools/check_architecture.py`)
-- Content schema validation (`tools/validate_content.py`)
-- No `print` enforcement
-- Docs link/status checks
+Default suite runs `game/tests/unit` and `game/tests/integration`. `pytest.ini`
+adds `game/src` to `pythonpath` and restricts test paths to `game/tests`.
 
-### Run unit and integration tests
+Convenience runner:
 
 ```bash
-python tools\dev.py test
+python game/tests/test_runner.py
 ```
 
-Equivalent to CI: `unit-integration` job in `.github/workflows/ci.yml`
-
-### Run multiplayer scenarios (2 clients)
+## Multiplayer Harness
 
 ```bash
-python tools\dev.py test-multiplayer --clients 2
+python game/tests/harness/test_multiplayer.py
+python game/tests/harness/test_multiplayer.py \
+  --scenario test_01_single_client_connect \
+  --scenario test_02_lockin_enforced
+python tools/dev.py multi --clients 2
+python tools/dev.py test-multiplayer --clients 2 \
+  --scenario test_03_mission_start_6_players
 ```
 
-### Run coverage assessment (requires display, Phase 0 only)
+Scenarios (repeatable `--scenario`; aliases for older doc IDs are supported):
+
+| Scenario ID | Rule verified |
+|-------------|---------------|
+| `test_01_single_client_connect` | 1 client connects; 2 players total |
+| `test_02_lockin_enforced` | Mission blocked until every player locks in |
+| `test_03_mission_start_6_players` | 1 host + 6 clients, overflow rejected, mission starts |
+| `test_04_late_join_rejected` | Late join after mission start rejected |
+| `test_05_host_loss_session_end` | Host disconnect ends session |
+
+The harness exercises `game/src/net/transport.py` in-process. It does not open
+sockets or launch Godot.
+
+## Coverage
 
 ```bash
-python tools\dev.py coverage
+python tools/dev.py coverage
 ```
 
-**Note:** Coverage runs need display (no `--headless`). Use `xvfb` on Linux CI.
+Currently prints a placeholder notice; coverage tooling is not configured yet.
+Do not claim a coverage threshold until S2/tooling is actually implemented.
 
-### Start Godot in headless mode
+## CI Workflows
 
-```bash
-"C:\Users\Andrew\Documents\Godot_v4.8-stable_win64_console.exe" --headless --path game
-```
+`.github/workflows/ci.yml` (required on PRs/pushes to `main`):
 
-Run a test scenario:
-```bash
-"C:\Users\Andrew\Documents\Godot_v4.8-stable_win64_console.exe" --headless --path game --scenario stub_mission
-```
+| Job | Command |
+|-----|---------|
+| `static` | `python tools/dev.py verify` |
+| `unit-integration` | `python -m pytest game/tests/unit game/tests/integration -v --tb=short` |
+| `multiplayer` | harness scenarios 01 + 02 |
+| `ci-required` | aggregate gate; passes only if all above pass |
 
-### Run Godot in editor mode
+`.github/workflows/multiplayer.yml`:
 
-```bash
-"C:\Users\Andrew\Documents\Godot_v4.8-stable_win64_console.exe" --path game
-```
+- `multiplayer-smoke`: scenarios 01 + 02
+- `multiplayer-6clients`: scenarios 03 + 05
 
-## Runtime Flags (Phase 0+)
+All jobs use `ubuntu-24.04`, Python 3.13, and `pip install -r tools/requirements.txt`.
 
-| Flag | Default | Description |
-|------|---------|-------------|
-| `--log-level` | `WARN` in release, `INFO` in debug | Log level: `TRACE`, `DEBUG`, `INFO`, `WARN`, `ERROR`, `FATAL` |
-| `--log-cats` | all | Comma-separated categories to log (e.g., `net,save`) |
-| `--log-json` | false | Write logs as JSON Lines to file |
-| `--log-file` | `user://logs/session-<timestamp>-<pid>.jsonl` | Log file path |
-| `--fixed-fps` | auto | Fixed target FPS for benchmarks (e.g., `60`) |
+## Future Godot Commands (Not Active Yet)
 
-## Debug Overlay
-
-Toggle with F3 (disabled in release unless enabled by flag):
-- FPS, frame time, host tick
-- Active NPCs, peer count
-- Bandwidth, memory usage
-- Session ID, deployment ID
-
-## CI vs Local Parity
-
-All CI jobs have local equivalents:
-
-| CI Job | Local Command |
-|--------|---------------|
-| `static` | `python tools\dev.py verify` |
-| `unit-integration` | `python tools\dev.py test` |
-| `multiplayer` | `python tools\dev.py test-multiplayer --clients 2` |
-| `coverage` | `python tools\dev.py coverage` (requires display) |
-
-**Never run untrusted PRs on CI.** Only merge to main with your approval.
-
-## Troubleshooting
-
-### "gdformat not found"
-- gdtoolkit needs Python venv: `.venv\Scripts\activate` then `gdformat --check`
-
-### Godot binary not found
-- Use full path: `"C:\Users\Andrew\Documents\Godot_v4.8-stable_win64_console.exe"`
-- Or add to PATH and verify with `godot --version`
-
-### CI failing locally but passing
-- Ensure `.venv` is activated
-- Verify `GODOT_BIN` environment variable (see `.env.example`)
-- Check `.gitattributes` LF line endings match
-
----
-
-*Generated from project plan at `C:\Users\Andrew\.opencode\plan\game-project-plan.md`*
+Once a real Godot project, scenes, and GDScript tests exist, add verified
+commands here and to CI. Until then, do not run or document placeholder
+`gdformat`/`gdlint`/`gdUnit4` checks against Python files, and do not require a
+Godot download in CI.

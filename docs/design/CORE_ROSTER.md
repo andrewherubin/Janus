@@ -1,74 +1,40 @@
-# Roster & Recruitment — Pure Core
+# Roster & Recruitment - Pure Core
 
-**Status:** Implemented (M2)  
-**Date:** 2026-12-24
+**Status:** Implemented - `game/src/core/roster.py` (pure Python, stdlib only)
 
-## Overview
+## Data Structures
 
-The `roster` module manages player mercenaries, recruitment probabilities, rarity generation (1/15 baseline), and progression tracking. It has **zero Godot dependencies**.
-
-## Data Structure
-
-```python
-class Mercenary:
-    uuid: str  # Unique identifier (UUID)
-    class_type: str  # "vanguard", "marksman", "support", "specialist"
-    xp: int  # Experience points
-    level: int  # Current level
-    equipment: Loadout  # Lock-in state
-
-class PlayerRoster:
-    player_id: str
-    mercenaries: List[Mercenary]  # Max 3 per player
-    recruitment_cap: int = 3  # Cannot recruit beyond cap
-```
+- `Mercenary`: `uuid`, `class_type`, `rarity`, `level`, `xp`, `max_health`,
+  `health`, `bleed_timer`, `state` (`active`/`extracted`/`dead`), `equipment`
+  list. `equip(item_id)` enforces capacity and rejects duplicates.
+- `PlayerRoster`: `player_id`, `max_size=3` (roster cap), `add_merc`,
+  `can_recruit`, `get_count`, `get_merc`.
+- `ClassCapacity`: capacities `vanguard=4`, `marksman=3`, `support=2`,
+  `specialist=3`; unknown class defaults to 3.
 
 ## Recruitment Probabilities
 
-The `recruit_merc()` function generates a mercenary with the following probability distribution:
+`RecruitProbability` uses injectable `random.Random` for determinism:
 
-| Rarity | Probability | Base Chance |
-|--------|-------------|-------------|
-| Common | 80% | 1/5 |
-| Uncommon | 20% | 1/5 + bonus from player level |
-| Rare | 1/15 = 6.7% | Fixed baseline |
+- rare = `1/15` fixed baseline
+- common = `0.80 - rarity_bonus`
+- uncommon = remainder (`0.20 + rarity_bonus`, minus rare baseline adjustment)
+- `rarity_bonus = min(0.20, (level - 1) * 0.05)`
 
-Rarity bonus calculation:
-```python
-rarity_bonus = min(0.2, (player_level - 1) * 0.05)  # Max 20% uncommon bonus
-final_rarity_prob = base + rarity_bonus
-if random() < final_rarity_prob:
-    return "uncommon" or "rare" if rare_threshold_met else "common"
-```
+`recruit_merc(rng_seed, level, class_type)`:
+- Validates `class_type` against capacity classes (`ValueError` otherwise).
+- Same mean seed produces same UUID (`merc-<16 hex>`) and rarity.
+- Unknown class or malformed input must be rejected, not silently accepted.
 
-## Equipment Capacity Rules
+## Tests
 
-Each class has a maximum equipment capacity:
+`game/tests/unit/core/test_roster_recruitment.py` covers distribution
+tolerances, deterministic recruitment, thresholds, capacities, duplicates, and
+roster cap.
 
-| Class | Max Items | Description |
-|-------|-----------|-------------|
-| Vanguard | 4 | Weapons, armor, shield |
-| Marksman | 3 | Weapon + armor |
-| Support | 2 | Consumables only |
-| Specialist | 3 | Specialized gear |
+## Planned (Not Implemented)
 
-Equipment validation:
-```python
-def can_equip(loadout: Loadout, new_item: EquipmentItem) -> bool:
-    return len(loadout.items) < loadout.class.max_capacity
-```
-
-## Progression System
-
-- **XP Gained:** Based on mission success, mercenary performance
-- **Level Up:** At 1000 XP → level up (level cap TBD)
-- **Specialization Unlock:** Certain levels unlock class-specific traits
-- **Rare Traits:** 1/15 chance per recruit for special abilities
-
-## Implementation Location
-
-`game/src/core/roster.py` (pure GDScript, no engine deps)
-
----
-
-*Generated from project plan at `C:\Users\Andrew\.opencode\plan\game-project-plan.md`*
+- Rare traits/abilities beyond rarity label
+- Persistence integration of full mercenary objects (save currently stores
+  profile roster IDs in integration tests)
+- Godot roster UI

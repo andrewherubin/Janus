@@ -1,73 +1,20 @@
-# Mission Screen — Objectives & Extraction
+# Mission Screen
 
-**Status:** Implemented (M3)  
-**Date:** 2026-12-24
+**Status:** Design only - NOT implemented (Godot UI pending, M3)
 
-## Overview
+> No Godot scenes or GDScript UI exist. The notes below are a design target,
+> not current code. Mission rules are implemented in `game/src/core/missions.py`.
 
-The `Mission` scene implements the in-mission UI with objective tracking, health HUD, extraction zone, and individual mercenary outcomes. It composes core modules for mission sequencing and extraction logic.
+## Planned Scope
 
-## Features
+- FPS gameplay scene, objective tracker, squad health/status HUD
+- Extraction zone/trigger and results overlay
+- Compose `MissionManager` objectives/extraction and combat rules
+- Show per-merc outcomes (extracted/dead/downed) and rewards
 
-- **Objective Tracking:** Shows primary objectives per mercenary
-- **Health HUD:** Individual mercenary health bars (friendly fire disabled)
-- **Extraction Zone:** Visual marker for successful extraction
-- **Death/Downed State:** Visual indicators for failed mercenaries
-- **Results Summary:** Per-merc outcome after deployment ends
+## Implemented Backing Logic
 
-## Scene Structure
-
-```gdscript
-Mission.tscn:
-Nodes:
-  - CanvasLayer (Game World)
-    - Sprite (Environment background)
-    - Label ("Primary Objective:")
-      - VBoxContainer (Objective list per merc)
-  - CanvasLayer (HUD)
-    - Panel (Top Bar)
-      - Label ("Contracts Remaining: /")
-      - ProgressBar (Health bar container)
-        - HealthBar ("Merc 1 - 75/100 HP")
-        - HealthBar ("Merc 2 - DOWNED")
-  - CanvasLayer (Extraction Zone)
-    - Sprite (Extraction marker circle)
-  - Control (Results Overlay)
-    - VBoxContainer ("Deployment Complete")
-      - Label ("Mercenary Extracted: YES")
-      - Label ("XP Gained: 1500")
-      - Button ("Return to Hub") → return_to_hub()
-
-Scripts:
-- MissionScreen.gd extends Control
-
-func _ready() -> void:
-	# Initialize mission from contract
-	var contract = ContractsManager.current_contract()
-	MissionManager.start_objective_sequence(contract.id)
-	
-	Log.info("ui", "mission_started", {
-		"contract_id": contract.id,
-		"objectives_count": MissionManager.get_objectives().size()
-	})
-
-func update_merc_status(merc_uuid: String, health: int, extracted: bool) -> void:
-	MissionManager.update_merc_state(merc_uuid, health, extracted)
-	Log.info("ui", "mercy_status_updated", {
-		"uuid": merc_uuid,
-		"health": health,
-		"extracted": extracted
-	})
-
-func attempt_extraction(merc_uuid: String) -> bool:
-	# Check if merc completed all objectives
-	return MissionManager.attempt_extraction(merc_uuid)
-```
-
-## Implementation Location
-
-`game/src/ui/mission_screen.gd` (GDScript scene script)
-
----
-
-*Generated from project plan at `C:\Users\Andrew\.opencode\plan\game-project-plan.md`*
+- `MissionManager`, `determine_end_state` in `game/src/core/missions.py`
+- Combat rules in `game/src/core/combat.py`
+- Tests: `game/tests/unit/core/test_contracts_missions.py`,
+  `game/tests/integration/core/test_combat_vertical_slice.py`

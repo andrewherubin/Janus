@@ -1,0 +1,44 @@
+# Change Map - Implemented Coverage
+
+**Last updated:** 2026-12-24
+
+Use this map to find where a feature lives and which tests must be updated when
+changing it. Status must match `docs/context/CURRENT_STATE.md`.
+
+## Core Rules (Implemented, Python)
+
+| Feature | Source | Primary tests |
+|---------|--------|---------------|
+| Roster cap (3), class capacities (4/3/2/3), recruit rarity (1/15 rare, 80% common, level bonus) | `game/src/core/roster.py` | `game/tests/unit/core/test_roster_recruitment.py` |
+| Damage ranges, armor reduction (25%/point, min 1), friendly-fire invariant, downed <25%, bleed-out, support revive | `game/src/core/combat.py` | `game/tests/unit/core/test_combat_damage.py` |
+| Contract offering (2-3 options, hidden fields), reward multiplier (+10%/level, cap 1.5x), deployment lifecycle | `game/src/core/contracts.py` | `game/tests/unit/core/test_contracts_missions.py` |
+| Mission objectives in sequence, extraction requires all objectives, end states, unresolved = aborted | `game/src/core/missions.py` | `game/tests/unit/core/test_contracts_missions.py` |
+| XP curve (100 * 1.5^(level-1)), total XP, multi-level ups, specialization thresholds | `game/src/core/progression.py` | `game/tests/unit/core/test_progression_xp.py` |
+| Session handshake versions, lock-in gating, 1 host + 6 clients max, late-join reject, host-loss end, disconnect freeze | `game/src/net/transport.py` | `game/tests/unit/core/test_net_session.py` |
+| Screen state machine Hub/Armory/Mission/Results | `game/src/app/main.py` | `game/tests/integration/core/test_ui_integration.py` |
+
+## Content and Platform (Implemented, Python)
+
+| Feature | Source/data | Primary tests |
+|---------|-------------|---------------|
+| Eras (3), weapons (5), enemies (5) loading + validation | `game/data/*.json`, `game/src/content/loaders.py` | `game/tests/integration/core/test_combat_vertical_slice.py`, `tools/validate_content.py` |
+| Save schema v2, atomic save, changed-save backup, corruption/schema errors, journal helpers | `game/src/platform_services/save.py` | `game/tests/integration/core/test_paper_loop.py`, `game/tests/integration/core/test_ui_integration.py` |
+| JSONL logging helper | `game/src/platform_services/logging.py` | compile/import only |
+
+## Harness and Tooling (Implemented)
+
+| Feature | Source | Primary tests |
+|---------|--------|---------------|
+| Deterministic multiplayer scenarios (`test_01`..`test_05`) | `game/tests/harness/test_multiplayer.py` | harness CLI and pytest collection |
+| Repository guardrails (no Markdown-as-code, no stubs, layer imports, required context files, valid JSON) | `tools/check_architecture.py` | `game/tests/unit/tools/test_repo_guardrails.py` |
+| Content validation CLI | `tools/validate_content.py` | guardrail tests + verification |
+| Dev CLI (`verify`, `test [paths]`, `multi`/`test-multiplayer`, `coverage` placeholder) | `tools/dev.py` | manual/CI invocation |
+
+## Planned / Not Implemented
+
+- Godot project, scenes, UI screens, autoloads, FPS/combat nodes
+- Real ENet networking and multi-process harness
+- Runtime flags, debug overlay, JSON Schema files, coverage tooling
+
+When any planned item is implemented, update this table and
+`docs/context/CURRENT_STATE.md` in the same PR.

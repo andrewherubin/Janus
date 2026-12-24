@@ -77,3 +77,18 @@ jobs:
           python game/tests/harness/test_multiplayer.py \
             --scenario test_01_single_client_connect \
             --scenario test_02_lockin_enforced
+
+  ci-required:
+    name: ci-required
+    if: always()
+    needs: [static, unit-integration, multiplayer]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require all CI jobs to succeed
+        run: |
+          echo "static=${{ needs.static.result }}"
+          echo "unit-integration=${{ needs.unit-integration.result }}"
+          echo "multiplayer=${{ needs.multiplayer.result }}"
+          test "${{ needs.static.result }}" = "success"
+          test "${{ needs.unit-integration.result }}" = "success"
+          test "${{ needs.multiplayer.result }}" = "success"

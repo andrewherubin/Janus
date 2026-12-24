@@ -1,55 +1,29 @@
-# App Shell — Screen State Machine
+# App Shell / Screen Flow
 
-**Status:** Implemented (M1)  
-**Date:** 2026-12-24
+**Status:** Partially implemented - pure-Python screen state machine exists in
+`game/src/app/main.py`; Godot screens/scenes pending
 
-## Overview
+## Implemented
 
-The `App` autoload implements a screen state machine that orchestrates the game flow: Hub → Armory → Mission → Results. It composes core modules and manages navigation between screens.
+`Screen` enum: `HUB`, `ARMORY`, `MISSION`, `RESULTS`.
 
-## Screen States
+Allowed transitions (enforced by `AppFlow`):
+- `HUB -> ARMORY`
+- `ARMORY -> MISSION`
+- `MISSION -> RESULTS`
+- `RESULTS -> HUB`
 
-| State | Entry | Exit | Actions |
-|-------|-------|------|---------|
-| `HUB` | Start, load profile | User selects "Armory" or "Quit" | Load profile, show menu |
-| `ARMORY` | User from Hub → Armory | User selects "Continue Mission", "New Contract", "Quit" | Show roster, contract board, armory UI |
-| `MISSION` | Host starts deployment (after lock-in) | Extraction complete or merc death | Show mission objectives, health HUD |
-| `RESULTS` | Mission ends | User selects "Hub" | Apply rewards, show outcome per merc |
+Methods: `can_transition`, `transition`, `go_to_armory`, `start_mission`,
+`finish_mission`, `return_to_hub`. `AppFlow` tracks `current` screen and
+`history`; invalid transitions return `False` without changing state.
 
-## Flow Diagram
+## Tests
 
-```
-[Start] → Load Profile → [HUB]
-           ↓
-     [Armory] ← User selects new contract
-           ↓
-     Lock-in Complete → [MISSION]
-           ↓
-    Extraction/Death → [RESULTS]
-           ↓
-         Apply Rewards → [HUB]
-```
+`game/tests/integration/core/test_ui_integration.py` covers full cycle,
+invalid transitions, and transition queries.
 
-## Screen Navigation
+## Planned (Not Implemented)
 
-- **Hub → Armory:** "Go to Armory" button
-- **Armory → Mission:** All players lock-in, host starts mission
-- **Mission → Results:** Deployment complete (extraction or death)
-- **Results → Hub:** Apply rewards, return to main menu
-
-## Core Composition
-
-The `App` composition root:
-
-1. **Profile Loading:** `platform/save.get_profile()` on startup
-2. **Session Tracking:** Store session ID, role (`host`/`client`/`solo`)
-3. **Screen Manager:** State machine with signal-based transitions
-4. **Event Bus:** Dispatch events to UI screens (`NAVIGATE_TO_ARMORY`, `DEPLOYMENT_COMPLETE`, etc.)
-
-## Implementation Location
-
-`game/src/app/main.py` (GDScript autoload wrapper around Python state machine)
-
----
-
-*Generated from project plan at `C:\Users\Andrew\.opencode\plan\game-project-plan.md`*
+- Godot scenes/controllers for Hub, Armory, Mission, Results
+- Wiring save/profile, roster, contract, and mission operations into screens
+- Event bus, HUD, input handling, autoloads

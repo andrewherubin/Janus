@@ -1,57 +1,45 @@
-# Multiplayer Harness — Multi-Process Test Client
+# Multiplayer Session and Harness
 
-**Status:** Implemented (M4)  
-**Date:** 2026-12-24
+**Status:** Partially implemented - pure-Python session rules + deterministic
+in-process harness exist; real ENet transport and Godot clients pending
 
-## Overview
+## Implemented (`game/src/net/transport.py`)
 
-Multi-process test harness that simulates multiple clients connecting to a single host for ENet multiplayer testing. Has **zero Godot dependencies** in harness logic and is fully deterministic with seeded RNG.
+`GameSession` models host-authoritative party rules:
 
-## Features
+- Host plus up to 6 clients (`MAX_CLIENTS=6`, `MAX_PLAYERS=7`)
+- Handshake rejects protocol version, app version, or content version mismatch
+- Duplicate connected player id rejected; full party rejects with `party_full`
+- States: `lobby`, `mission`, `ended`
+- `lock_in`/`unlock` allowed only in lobby for connected players
+- `start_mission(contract_id, by_player_id=None)`:
+  - only host may start when caller id is provided
+  - requires all connected players locked in
+  - transitions to `mission`
+- Late join after mission start rejected (`late_join_rejected`)
+- Host disconnect ends session (`session_ended`, end reason
+  `host_disconnected`); client disconnect during mission returns `merc_frozen`
+  and mission continues
+- `complete_mission()` transitions to `ended` with reason `mission_complete`
 
-- **Host process:** Runs game as server, accepts client connections
-- **Client processes:** N simulated clients (1–6) that connect and send inputs
-- **Scenarios:** Pre-defined test scenarios (connect, lock-in, mission start, disconnect)
-- **Determinism:** Fixed seeds for reproducible results
-- **Artifact collection:** JSON logs + state snapshots on failure
+These are in-process state rules, not a network transport implementation.
 
-## Data Structures
+## Deterministic Harness (`game/tests/harness/test_multiplayer.py`)
 
-```gdscript
-class TestScenario:
-	id: String  # Scenario identifier
-	name: String  # Human-readable name
-	steps: Array[Step]  # Sequence of actions to execute
-	timeout: float  # Max time for scenario (seconds)
+Pure-Python CLI, repeatable `--scenario`, no Godot/socket dependency:
 
-class Step:
-	action: String  # "CONNECT", "JOIN_CONTRACT", "LOCK_IN", etc.
-	params: Dictionary  # Parameters for action
-	validate: bool  # Should we verify state after this step?
+| Scenario ID | Verifies |
+|-------------|----------|
+| `test_01_single_client_connect` | 1 host + 1 client connects |
+| `test_02_lockin_enforced` | Mission blocked until all lock in |
+| `test_03_mission_start_6_players` | 6 clients connect, overflow rejected, mission starts |
+| `test_04_late_join_rejected` | Join after mission start rejected |
+| `test_05_host_loss_session_end` | Host disconnect ends session |
 
-class TestResult:
-	scenario_id: String
-	passed: bool
-	errors: Array[String]  # Error messages on failure
-	durations: Dictionary[String, float]  # Time per step
-	state_snapshot: Dictionary  # Final game state
-```
+Aliases from older doc names are accepted by the harness.
 
-## Test Scenarios Planned
+## Planned (Not Implemented)
 
-| Scenario ID | Description | Players |
-|-------------|-------------|---------|
-| `test_01_connect` | Single client connects to host | 1 host + 1 client |
-| `test_02_lockin_gating` | Multiple clients join, armory lock-in enforced | 1 host + 2 clients |
-| `test_03_mission_start` | All players locked, mission begins | 1 host + 6 clients |
-| `test_04_late_join_reject` | Client joins after mission starts (rejected) | 1 host + 1 client |
-| `test_05_disconnect_resume` | Client disconnects, reconnects with state | 1 host + 1 client |
-| `test_06_host_loss_session_end` | Host disconnects, clients report session ended | 1 host + 6 clients |
-
-## Implementation Location
-
-`game/tests/harness/test_multiplayer.py` (pure Python test harness)
-
----
-
-*Generated from project plan at `C:\Users\Andrew\.opencode\plan\game-project-plan.md`*
+- Real ENet peer/transport wrapper, message protocol/serialization
+- Multi-process client harness, reconnect state sync, artifact collection
+- Godot lobby/network scenes

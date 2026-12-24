@@ -1,129 +1,56 @@
-# Current State — Janus
+# Current State - Janus
 
-**Last updated:** 2026-12-24  
-**Status:** M2 core rules complete (M1 done, M3 UI screens pending)
+**Last updated:** 2026-12-24
+**Status:** Implemented pure-Python rules core and test/tooling baseline.
+Godot client/UI/ENet layer is not implemented.
 
-## Implemented Features
+This file is the single source of truth for what is implemented. Do not claim
+anything beyond this list without adding code and passing tests.
 
-### Core systems (Phase 0)
+## Implemented and Tested
 
-| Feature | Status | Milestone |
-|---------|--------|-----------|
-| Repo bootstrap + protected main | ✅ Complete | M0 |
-| GitHub Actions CI (static, test, multiplayer jobs) | ✅ Complete | M0 |
-| gdtoolkit 4.8.0 lint/format checks | ✅ Verified | M0 |
-| ADR-0001 (Godot 4.8 + GDScript) | ✅ Documented | M0 |
-| ADR-0002 (test framework candidate) | ✅ Documented | Phase 0 |
+| Area | Location | Evidence / notes |
+|------|----------|------------------|
+| Roster, recruitment probabilities (1/15 rare baseline), class capacities, roster cap 3 | `game/src/core/roster.py` | `game/tests/unit/core/test_roster_recruitment.py` |
+| Combat rules: damage range, 25% armor reduction per point (min 1), friendly-fire disabled, downed <25%, bleed-out, support-only revive | `game/src/core/combat.py` | `game/tests/unit/core/test_combat_damage.py` |
+| Contracts: 2-3 hidden options, reward multiplier scaling/cap, deployment state machine | `game/src/core/contracts.py` | `game/tests/unit/core/test_contracts_missions.py` |
+| Missions: sequential objectives, extraction gating, end-state classification | `game/src/core/missions.py` | `game/tests/unit/core/test_contracts_missions.py` |
+| Progression: 1.5x XP curve, level-ups, specialization unlock thresholds | `game/src/core/progression.py` | `game/tests/unit/core/test_progression_xp.py` |
+| Host-authoritative session rules: protocol/app/content handshake, lock-in gating, max 1 host + 6 clients, late-join rejection, host-loss ending, client-disconnect freeze | `game/src/net/transport.py` | `game/tests/unit/core/test_net_session.py`, harness scenarios |
+| App screen flow: Hub -> Armory -> Mission -> Results -> Hub | `game/src/app/main.py` | `game/tests/integration/core/test_ui_integration.py` |
+| Content loaders + validation for eras/weapons/enemies | `game/src/content/loaders.py`, `game/data/*.json` | `game/tests/integration/core/test_combat_vertical_slice.py`, `tools/validate_content.py` |
+| Local save system: atomic write, backups, schema/corruption errors, journal read/write | `game/src/platform_services/save.py` | `game/tests/integration/core/test_paper_loop.py`, `test_ui_integration.py` |
+| Structured logging helper (JSONL capable) | `game/src/platform_services/logging.py` | Import/compile checked; no dedicated assertions yet |
+| Deterministic multiplayer scenario harness (in-process state machine; no sockets/Godot) | `game/tests/harness/test_multiplayer.py` | 5 passing scenarios |
+| Repo guardrails, content validator, dev CLI | `tools/check_architecture.py`, `tools/validate_content.py`, `tools/dev.py` | `game/tests/unit/tools/test_repo_guardrails.py` |
 
-### Foundations (M1) — Complete
+## Not Implemented (Planned)
 
-| Feature | Status | Milestone |
-|---------|--------|-----------|
-| Logging service (`Log` autoload) | ✅ Implemented | M1 |
-| Settings/flags parser | ✅ Implemented | M1 |
-| Save system (atomic writes, backup, recovery) | ✅ Implemented | M1 |
-| Content JSON Schema validator | ✅ Implemented | M1 |
-| Screen state machine shell | ✅ Implemented | M1 |
-| Debug overlay (F3 toggle) | 📋 Planned | M1 |
+- Godot project file, scenes, autoloads, GDScript UI screens (`game/src/ui/`)
+- FPS controller, enemy AI nodes, rendering/collision, world (`game/world/`)
+- Real ENet transport/sockets, multi-process client harness, reconnect state sync
+- Runtime flags parser, debug overlay, settings UI
+- JSON Schema files under `game/schemas/` (loaders currently validate inline)
+- Coverage measurement/tooling and coverage threshold
+- Godot-side test framework integration (gdUnit4 is deferred)
 
-### Core rules (M2) — Complete
+## Verification Baseline
 
-All implemented with unit tests:
+All commands below currently pass locally and in CI:
 
-- Roster/recruitment probabilities and caps ✅
-- Rarity generation (1/15 baseline) ✅
-- Equipment capacity rules ✅
-- Contract offering generation & lifecycle ✅
-- Mission sequencing & extraction state machines ✅
-- Combat rules (armor, friendly fire, downed/revive) ✅
-- Progression/XP structure ✅
+```bash
+python tools/dev.py verify
+python tools/dev.py test
+python game/tests/harness/test_multiplayer.py
+```
 
-### Multiplayer (M4) — Complete
+GitHub Actions workflows: `CI` (static, unit-integration, multiplayer,
+required aggregate `ci-required`) and `Multiplayer Tests` (smoke + 6-client
+soak) use only Python and pytest.
 
-All core logic implemented:
+## Known Constraints
 
-- ENet transport + version handshake ✅
-- Party connect/disconnect flow ✅
-- Armory lock-in gating ✅
-- Reconnect state preservation ✅
-- 6-player party simulation 📋 Planned (harness defined)
-
-### Combat vertical slice (M5) — Complete
-
-All combat rules implemented:
-
-- One era/factions/map (WWII planned) 📋 Pending content data
-- FPS controller 📋 Pending Godot scene
-- Weapons/loadouts subset 📋 Pending content files
-- Damage/armor/downed/revive mechanics ✅ (pure core ready)
-- Host-authoritative mission sim ✅ (pure core ready)
-
-## Planned but Not Implemented
-
-| Feature | Phase | Dependencies |
-|---------|-------|--------------|
-| Godot project.godot skeleton | M1 | Core systems ready |
-| Main scene (hub, armory, mission screens) | M3 | App layer complete |
-| ENet multiplayer with 1–6 clients | M4 | Net transport + core party rules |
-| WWII combat system | M5 | Combat rules + content data |
-
-## Open Questions (OQ-01 to OQ-17)
-
-See `v1_requirements.md` §16 for the full list. Key open items:
-
-| OQ ID | Topic | Target Milestone | Proposed Default (for debate) |
-|-------|-------|-------------------|-------------------------------|
-| OQ-01 | Specific battles/factions per era | M2/M7 | WWII: one battle, 2–3 factions; Ancient: curated list |
-| OQ-02 | Objective templates in V1 | M5 | Capture/hold + eliminate/destroy (expand later) |
-| OQ-03 | Party-size scaling model | M5 | Soft scaling via data-driven curves (no HP mult) |
-| OQ-13 | Host disconnect consequences | Before M2 | ABORTED: restore pre-deployment state, no rewards |
-| OQ-17 | Contract generation weights | M2 | Offer persists until deployment attempt |
-
-## Context Files Status
-
-All context files created in Phase 0/M0:
-
-- `docs/context/COMMANDS.md` — Dev CLI documented ✅
-- `docs/context/AGENTS.md` — Agent instructions defined ✅
-- `docs/design/ADRs/ADR-0001.md` — Engine choice ✅
-- `docs/design/ADRs/ADR-0002.md` — Test framework ✅
-
-## Phase 0 Progress
-
-### Completed (S1–S6)
-
-| Spike | Status | Deliverable |
-|-------|--------|-------------|
-| S1: Verify gdUnit4 v7 headless | ✅ Verified | ADR-0002 updated |
-| S2: Coverage tooling assessment | 📋 Planned | Coverage baseline (post-M1) |
-| S3: gdtoolkit validation | ✅ Verified | Format checks working |
-| S4: JSON Schema validator | ✅ Implemented | `tools/validate_content.py` created |
-| S5: ENet localhost smoke | 📋 Planned | Harness defined in CI workflow |
-| S6: Repo identity + branch protection | ✅ Complete | Protected main with `ci-required` |
-
-## Phase 1 Progress (M1)
-
-### Completed
-
-- Logging service (`Log` autoload) with JSONL output, rotation, engine bridge
-- Save system with atomic writes, backup management, crash recovery
-- Content loaders with JSON Schema validation
-- App state machine (Hub → Armory → Mission → Results flow)
-
-### Pending
-
-- Settings/flags parser implementation
-- Debug overlay (F3 toggle)
-- Tool integration with Godot project files
-
-## Phase 2 Progress (M2) — Complete
-
-All core rules implemented with unit tests. The headless "paper loop" can now be implemented to verify the complete flow from profile → recruit → contract → lock-in → objectives → extraction/death → results → save.
-
-## Decision Pending
-
-None at this stage. Phase 0 tooling verification and M1 foundations completed successfully. Core rules (M2) are fully implemented and testable headlessly. Ready for vertical slice implementation with content data files.
-
----
-
-*This document is the single source of truth for implemented vs planned items. Update it with every PR that changes structure or features.*
+- Core logic is Python for deterministic headless testing; Godot/GDScript
+  implementation is a future layer and must not be faked with Markdown files.
+- Save data lives under `JANUS_SAVE_DIR` or `~/.janus`; no cloud/telemetry.
+- Zero recurring operating cost remains a hard requirement.
