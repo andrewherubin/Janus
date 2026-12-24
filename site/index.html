@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Janus</title>
+    <style>
+      body {
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        max-width: 44rem;
+        margin: 0 auto;
+        padding: 2rem 1rem;
+        color: #1f2430;
+        background: #f7f7f9;
+        line-height: 1.6;
+      }
+      header h1 {
+        margin: 0;
+        font-size: 2rem;
+      }
+      header .tagline {
+        margin: 0.25rem 0 0;
+        color: #5a6270;
+      }
+      main section {
+        background: #ffffff;
+        border: 1px solid #e2e4ea;
+        border-radius: 10px;
+        padding: 1.25rem 1.5rem;
+        margin-top: 1.5rem;
+      }
+      h2 {
+        margin-top: 0;
+        font-size: 1.25rem;
+      }
+      a.repo-link {
+        color: #0969da;
+      }
+      .download-link {
+        display: inline-block;
+        margin-top: 0.75rem;
+        padding: 0.5rem 1rem;
+        background: #1f6feb;
+        color: #ffffff;
+        text-decoration: none;
+        border-radius: 6px;
+      }
+      .placeholder-note {
+        color: #6b7280;
+        font-size: 0.875rem;
+        margin-bottom: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Janus</h1>
+      <p class="tagline">Co-op historical mercenary shooter</p>
+    </header>
+    <main>
+      <section id="about">
+        <h2>About</h2>
+        <p>
+          Janus is a first-person cooperative PvE historical mercenary shooter
+          (1-6 players) with a persistent roster of up to 3 mercenaries per
+          player, four classes, randomized contracts, extraction, permadeath,
+          and three eras.
+        </p>
+        <p>
+          Multiplayer is peer-hosted, saves are local only, and the game has
+          zero recurring operating cost.
+        </p>
+        <p>
+          Status: the pure-Python rules core, content loaders, local
+          save/logging, session state machine, deterministic test harness,
+          and CI are implemented and tested. The Godot client layer is not
+          implemented yet.
+        </p>
+      </section>
+      <section id="download">
+        <h2>Download</h2>
+        <!--
+          TODO: Replace this placeholder with the actual installer download URL
+          (for example a GitHub release asset for the game).
+        -->
+        <a class="download-link" href="https://example.com/REPLACE-WITH-INSTALLER-URL"
+          >Download the installer</a
+        >
+        <p class="placeholder-note">Installer link is a placeholder.</p>
+      </section>
+      <section id="repository">
+        <h2>Repository</h2>
+        <p>
+          <a class="repo-link" href="https://github.com/andrewherubin/Janus"
+            >github.com/andrewherubin/Janus</a
+          >
+        </p>
+      </section>
+    </main>
+  </body>
+</html>

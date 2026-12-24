@@ -24,6 +24,7 @@ anything beyond this list without adding code and passing tests.
 | Deterministic multiplayer scenario harness (in-process state machine; no sockets/Godot) | `game/tests/harness/test_multiplayer.py` | 5 passing scenarios |
 | Repo guardrails, content validator, dev CLI | `tools/check_architecture.py`, `tools/validate_content.py`, `tools/dev.py` | `game/tests/unit/tools/test_repo_guardrails.py` |
 | Coverage gate: branch coverage over `game/src` >= 95% enforced locally and in CI | `.coveragerc`, `tools/dev.py coverage`, `.github/workflows/ci.yml` (`coverage` job) | Current baseline ~99.6% branch coverage |
+| Static host page for the public site (GitHub Pages) | `site/index.html`, `.github/workflows/pages.yml` | Manual/visual check of the published page |
 
 ## Not Implemented (Planned)
 
