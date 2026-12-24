@@ -1,0 +1,72 @@
+{
+  "german_soldier": {
+    "id": "german_soldier",
+    "faction": "germans",
+    "name": "German Infantry",
+    "type": "patrol",
+    "health": 60,
+    "max_health": 72,
+    "armor_value": 2,
+    "movement_speed": 3.0,
+    "vision_range": 40,
+    "attack_range": 8,
+    "damage": 15,
+    "spawn_rate": 0.5
+  },
+  "german_sergeant": {
+    "id": "german_sergeant",
+    "faction": "germans",
+    "name": "German Sergeant",
+    "type": "chase",
+    "health": 80,
+    "max_health": 96,
+    "armor_value": 2.5,
+    "movement_speed": 4.0,
+    "vision_range": 50,
+    "attack_range": 10,
+    "damage": 20,
+    "spawn_rate": 0.3
+  },
+  "german_machine_gunner": {
+    "id": "german_machine_gunner",
+    "faction": "germans",
+    "name": "German MG Operator",
+    "type": "ambush",
+    "health": 45,
+    "max_health": 54,
+    "armor_value": 1.5,
+    "movement_speed": 2.0,
+    "vision_range": 35,
+    "attack_range": 15,
+    "damage": 18,
+    "spawn_rate": 0.2
+  },
+  "ally_soldier": {
+    "id": "ally_soldier",
+    "faction": "allies",
+    "name": "Allied Infantry",
+    "type": "patrol",
+    "health": 50,
+    "max_health": 60,
+    "armor_value": 1,
+    "movement_speed": 3.2,
+    "vision_range": 40,
+    "attack_range": 8,
+    "damage": 12,
+    "spawn_rate": 0.5
+  },
+  "ally_sergeant": {
+    "id": "ally_sergeant",
+    "faction": "allies",
+    "name": "Allied Sergeant",
+    "type": "chase",
+    "health": 70,
+    "max_health": 84,
+    "armor_value": 1.5,
+    "movement_speed": 3.8,
+    "vision_range": 45,
+    "attack_range": 10,
+    "damage": 16,
+    "spawn_rate": 0.3
+  }
+}

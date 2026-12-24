@@ -1,0 +1,73 @@
+{
+  "rifle_m24": {
+    "id": "rifle_m24",
+    "name": "M1 Garand",
+    "type": "rifle",
+    "damage_min": 35,
+    "damage_max": 45,
+    "fire_rate": 0.25,
+    "ammo_type": "m1_garand",
+    "reload_time": 1.5,
+    "range": 80,
+    "accuracy": 0.9,
+    "recoil": 0.3,
+    "magazine_size": 8
+  },
+  "pistol_1911": {
+    "id": "pistol_1911",
+    "name": ".45 ACP Pistol",
+    "type": "pistol",
+    "damage_min": 20,
+    "damage_max": 30,
+    "fire_rate": 0.15,
+    "ammo_type": "1911_shell",
+    "reload_time": 1.0,
+    "range": 30,
+    "accuracy": 0.95,
+    "recoil": 0.2,
+    "magazine_size": 7
+  },
+  "mg_browning": {
+    "id": "mg_browning",
+    "name": "M1919A4 Machine Gun",
+    "type": "machine_gun",
+    "damage_min": 25,
+    "damage_max": 35,
+    "fire_rate": 0.05,
+    "ammo_type": "m1919_ammo",
+    "reload_time": 3.0,
+    "range": 60,
+    "accuracy": 0.7,
+    "recoil": 0.8,
+    "magazine_size": 20
+  },
+  "shotgun_12ga": {
+    "id": "shotgun_12ga",
+    "name": "12 Gauge Shotgun",
+    "type": "shotgun",
+    "damage_min": 40,
+    "damage_max": 60,
+    "fire_rate": 0.5,
+    "ammo_type": "12_gauge_shell",
+    "reload_time": 2.0,
+    "range": 20,
+    "accuracy": 0.85,
+    "recoil": 1.0,
+    "magazine_size": 7,
+    "pellet_count": 8
+  },
+  "rifle_30cal": {
+    "id": "rifle_30cal",
+    "name": "M1918 Enfield",
+    "type": "rifle",
+    "damage_min": 30,
+    "damage_max": 40,
+    "fire_rate": 0.2,
+    "ammo_type": "7.62mm",
+    "reload_time": 1.8,
+    "range": 90,
+    "accuracy": 0.85,
+    "recoil": 0.4,
+    "magazine_size": 8
+  }
+}

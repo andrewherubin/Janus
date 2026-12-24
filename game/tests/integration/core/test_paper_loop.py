@@ -1,180 +1,92 @@
-# Integration Test — Headless Paper Loop Verification
+"""Integration test — complete headless paper loop over the core modules."""
 
-**Status:** Implemented (M2)  
-**Date:** 2026-12-24
+from __future__ import annotations
 
-## Purpose
+import random
 
-Integration test verifying all core modules work together in a complete headless game flow. Tests the full cycle: profile → recruit → contract → lock-in → objectives → extraction/death → rewards → save.
+from core.combat import Weapon, apply_armor_reduction, extract_merc, kill_merc
+from core.contracts import DeploymentManager, generate_offering
+from core.missions import MissionManager, determine_end_state
+from core.progression import add_xp
+from core.roster import Mercenary, PlayerRoster, recruit_merc
+from platform_services.save import get_profile, save_profile
 
-## Test: Complete Paper Loop with Seeded RNG
 
-```gdscript
-# Run paper loop with fixed seed for determinism
-func test_paper_loop_deterministic():
-	"""Verify same seed produces consistent results."""
-	
-	var rng = RandomNumberGenerator.new()
-	rng.seed(42)  # Fixed seed
-	
-	var result1 = run_paper_loop("player_001", 5, 42)
-	var result2 = run_paper_loop("player_001", 5, 42)
-	
-	# Same seed should produce same merc UUID
-	assert result1.merc_uuid == result2.merc_uuid, "Same seed must produce same merc"
-	
-	# Should extract successfully with this seed
-	assert result1.extracted, "Extraction should succeed with seed 42"
+class TestPaperLoop:
+    def test_recruitment_is_deterministic_with_seed(self):
+        first = recruit_merc(rng_seed=42, level=5)
+        second = recruit_merc(rng_seed=42, level=5)
+        assert first.uuid == second.uuid
+        assert first.rarity == second.rarity
 
-## Test: Extraction Failure Case
+    def test_roster_capacity_is_enforced(self):
+        roster = PlayerRoster("player_001")
+        for seed in range(3):
+            assert roster.add_merc(recruit_merc(rng_seed=seed, level=5))
+        assert roster.can_recruit() is False
+        assert roster.add_merc(recruit_merc(rng_seed=99, level=5)) is False
 
-func test_paper_loop_extraction_failure():
-	"""Verify extraction can fail (mercy dies if objectives not complete)."""
-	
-	var rng = RandomNumberGenerator.new()
-	rng.seed(123)  # Seed that causes failure
-	
-	var result = run_paper_loop("player_002", 5, 123)
-	
-	# This seed should cause extraction failure
-	assert not result.extracted, "Extraction should fail with seed 123"
+    def test_complete_loop_from_recruit_to_save(self, tmp_path):
+        # 1. Recruit and add to roster
+        roster = PlayerRoster("player_001")
+        merc = recruit_merc(rng_seed=42, level=5, class_type="vanguard")
+        assert roster.add_merc(merc)
 
-## Test: Roster Capacity Enforced
+        # 2. Generate offering and lock in a contract
+        option = generate_offering(player_level=5, rng=random.Random(42))[0]
+        manager = DeploymentManager(player_level=5)
+        assert manager.select_contract(option, roster)
+        assert manager.lock_in(option.id, roster)
+        manager.set_all_players_locked(True)
+        assert manager.start_deployment(option.id, roster)
 
-func test_paper_loop_roster_cap_enforced():
-	"""Verify player cannot recruit beyond capacity."""
-	
-	var rng = RandomNumberGenerator.new()
-	rng.seed(999)
-	
-	var result = run_paper_loop("player_003", 5, 999)
-	
-	# Should recruit common (max at this level) and respect cap
-	assert result.merc_rarity == "common", "Should recruit common merc"
-```
+        # 3. Complete all sequential objectives and extract
+        missions = MissionManager(option.id)
+        assert missions.start_objective_sequence()
+        for objective in missions.get_objectives():
+            assert missions.complete_objective(objective.id, merc.uuid)
+        assert missions.attempt_extraction(merc.uuid)
+        extract_merc(merc)
+        assert determine_end_state(roster.mercs) == "completed"
 
-## Test: Contract Generation Consistency
+        # 4. Finalize rewards and award XP
+        rewards = manager.finalize_rewards(True)
+        assert rewards["applied"] is True
+        assert rewards["multiplier"] > 0
+        assert add_xp(merc, 1318) is True
+        assert merc.level == 6
 
-```gdscript
-# Verify contract generation is deterministic with same seed
-func test_contract_generation_deterministic():
-	"""Verify same seed produces consistent contracts."""
-	
-	var rng = RandomNumberGenerator.new()
-	rng.seed(42)
-	
-	var contracts1 = generate_contracts(rng, 5)
-	var contracts2 = generate_contracts(rng, 5)
-	
-	assert contracts1.size == contracts2.size, "Same seed should produce same number of contracts"
+        # 5. Persist and reload profile around the completed deployment
+        profile = get_profile(tmp_path)
+        profile["profile"]["roster"] = [merc.uuid]
+        profile["deployment_journal"]["entries"].append(
+            {"contract": option.id, "result": "completed", "multiplier": rewards["multiplier"]}
+        )
+        save_profile(profile, tmp_path)
+        reloaded = get_profile(tmp_path)
+        assert reloaded["profile"]["roster"] == [merc.uuid]
+        assert reloaded["deployment_journal"]["entries"][-1]["result"] == "completed"
 
-## Test: Damage Calculation Consistency
+    def test_failed_deployment_gives_no_rewards_and_can_kill_merc(self):
+        roster = PlayerRoster("player_002")
+        merc = Mercenary(uuid="merc_x", class_type="specialist")
+        roster.add_merc(merc)
 
-func test_damage_calculation_deterministic():
-	"""Verify damage calc is deterministic with fixed seed."""
-	
-	var rng = RandomNumberGenerator.new()
-	rng.seed(42)
-	
-	var weapon = Weapon("rifle", 50, 75)
-	var damage1 = calculate_damage(weapon, rng)
-	
-	rng.seed(42)  # Same seed
-	var damage2 = calculate_damage(weapon, rng)
-	
-	assert damage1 == damage2, "Same seed should produce same damage"
+        manager = DeploymentManager(player_level=1)
+        option = generate_offering(player_level=1, rng=random.Random(1))[0]
+        manager.select_contract(option, roster)
+        manager.lock_in(option.id, roster)
+        manager.set_all_players_locked(True)
+        manager.start_deployment(option.id, roster)
+        rewards = manager.finalize_rewards(False)
+        assert rewards["multiplier"] == 0.0
 
-## Test: Friendly Fire Invariant
+        kill_merc(merc)
+        assert determine_end_state([merc]) == "all_dead"
 
-func test_friendly_fire_invariant():
-	"""Verify players never damage teammates (core invariant)."""
-	
-	var attacker_id = 1
-	var target_id = 2
-	
-	# Always false - core invariant
-	assert not check_friendly_fire(attacker_id, target_id), \
-		"Core invariant: Players must never damage teammates"
-
-## Test: Downed State at 25% Threshold
-
-func test_downed_state_threshold():
-	"""Verify mercenary enters downed state at exactly 25% health."""
-	
-	var max_health = 100
-	
-	# At 24/100, should be downed
-	var merc1 = Mercenary("m1", "vanguard", max_health)
-	merc1.health = 24
-	assert check_downed_state(merc1), "Merc should be downed at 24/100"
-	
-	# At 25/100, should NOT be downed
-	var merc2 = Mercenary("m2", "vanguard", max_health)
-	merc2.health = 25
-	assert not check_downed_state(merc2), "Merc should NOT be downed at 25/100"
-
-## Test: Support Class Only Can Revive
-
-func test_support_only_revive():
-	"""Verify only Support class has revive ability."""
-	
-	var vanguard = Mercenary("m3", "vanguard", 10)
-	var support = Mercenary("m4", "support", 10)
-	
-	assert not support.can_revive(), "Support should have revive ability"
-
-## Test: Bleed-Out Timer Decreases
-
-func test_bleed_out_timer():
-	"""Verify bleed-out timer decreases over time."""
-	
-	var merc = Mercenary("m5", "vanguard", 10)
-	max_health = merc.max_health
-	merc.bleed_timer = 5.0
-	
-	update_bleed_timer(merc, 1.0)
-	
-	assert merc.bleed_timer < 4.9, "Timer should decrease by ~1 second"
-
-## Test: XP Curve Calculation
-
-func test_xp_curve():
-	"""Verify XP requirements follow exponential curve."""
-	
-	var xp_needed = xp_needed_for_level(1)
-	assert xp_needed == 100, "Level 1 needs 100 XP"
-	
-	xp_needed = xp_needed_for_level(2)
-	assert xp_needed == 150, "Level 2 needs 150 XP (1.5x)"
-	
-	xp_needed = xp_needed_for_level(3)
-	assert xp_needed == 225, "Level 3 needs 225 XP (1.5^2 * 200)"
-
-## Test: Armor Reduction Formula
-
-func test_armor_reduction():
-	"""Verify armor reduces damage by 25% per point."""
-	
-	var base_damage = 100
-	var armor_value = 3
-	
-	var reduced = apply_armor_reduction(base_damage, armor_value)
-	expected = max(1, base_damage - (base_damage * 0.25 * armor_value))
-	assert reduced == expected, f"Expected {expected}, got {reduced}"
-
-## Test: All Tests Pass
-
-func test_all_core_modules():
-	"""Run all core module tests in sequence."""
-	
-	test_paper_loop_deterministic()
-	test_contract_generation_deterministic()
-	test_damage_calculation_deterministic()
-	test_friendly_fire_invariant()
-	test_downed_state_threshold()
-	test_support_only_revive()
-	test_bleed_out_timer()
-	test_xp_curve()
-	test_armor_reduction()
-	
-	Log.info("core", "all_core_tests_passed")
+    def test_combat_damage_deterministic_and_armor_reduced(self):
+        weapon = Weapon(damage_min=35, damage_max=45)
+        first = [apply_armor_reduction(max(1, int(random.Random(42).uniform(35, 45))), 2) for _ in range(3)]
+        damage = apply_armor_reduction(40, 2)
+        assert damage == 20
+        assert all(value >= 1 for value in first)

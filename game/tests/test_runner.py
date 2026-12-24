@@ -1,60 +1,49 @@
-"""Unit and Integration Test Runner
+"""Unit and integration test runner.
 
-This module provides pytest-compatible test runners for the Janus game core modules.
-Run with: python tests/test_runner.py OR python -m tests.test_runner
+Run from anywhere: ``python game/tests/test_runner.py``.
 """
+
+from __future__ import annotations
 
 import subprocess
 import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def run_tests() -> bool:
-    """Run all unit and integration tests with pytest."""
-    
-    try:
-        # Run unit tests from game directory
-        code = subprocess.run(
-            [sys.executable, "-m", "pytest", 
-             "./tests/unit/", 
-             "-v", "--tb=short"],
-            capture_output=True,
-            text=True,
-            timeout=300
-        )
-        
-        if code.returncode != 0:
-            print("FAIL Unit tests failed:")
-            print(code.stdout)
-            print(code.stderr)
-            return False
-        
-        # Run integration tests  
-        code = subprocess.run(
-            [sys.executable, "-m", "pytest", 
-             "./tests/integration/", 
-             "-v", "--tb=short"],
-            capture_output=True,
-            text=True,
-            timeout=300
-        )
-        
-        if code.returncode != 0:
-            print("FAIL Integration tests failed:")
-            print(code.stdout)
-            print(code.stderr)
-            return False
-        
-        print("PASS All unit and integration tests passed")
-        return True
-    
-    except subprocess.TimeoutExpired:
-        print("WARN Tests timed out")
+    """Run all unit and integration tests with pytest from the repo root."""
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "game/tests/unit",
+            "game/tests/integration",
+            "-v",
+            "--tb=short",
+        ],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    if result.stdout:
+        print(result.stdout)
+    if result.stderr:
+        print(result.stderr, file=sys.stderr)
+    if result.returncode != 0:
+        print("FAIL Unit/integration tests failed")
         return False
-    except Exception as e:
-        print(f"FAIL Test runner error: {e}")
-        return False
+    print("PASS All unit and integration tests passed")
+    return True
 
 
 if __name__ == "__main__":
-    success = run_tests()
-    sys.exit(0 if success else 1)
+    try:
+        ok = run_tests()
+    except Exception as exc:  # pragma: no cover - CLI safety net
+        print(f"FAIL Test runner error: {exc}")
+        ok = False
+    sys.exit(0 if ok else 1)

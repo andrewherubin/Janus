@@ -1,97 +1,61 @@
-# Core Progression Module — Implementation
+"""Core progression module — XP curve, level tracking, specialization unlocks."""
 
-**Status:** Implemented (M2)  
-**Date:** 2026-12-24
+from __future__ import annotations
 
-## Purpose
+from typing import Dict
 
-Pure deterministic logic for XP accumulation, level progression, and specialization unlocks. Testable headlessly via gdUnit4.
+from core.roster import Mercenary
 
-## XP Requirements Curve
+BASE_XP = 100
+XP_GROWTH = 1.5
 
-```gdscript
-# Calculate XP needed to reach next level (exponential curve)
-func xp_needed_for_level(level: int) -> int:
-	"""Calculate XP required to reach next level."""
-	
-	if level <= 1:
-		return 100
-	
-	var exponent = level - 1
-	var base_xp = 200
-	return max(100, int(base_xp * pow(1.5, exponent)))
-```
+SPECIALIZATION_REQUIREMENTS: Dict[str, Dict[str, int]] = {
+    "vanguard": {"shield_mastery": 5, "weapon_specialist": 10},
+    "marksman": {"aim_reflexes": 5, "shot_specialist": 10},
+    "support": {"heal_specialist": 5, "supply_master": 10},
+    "specialist": {"misc_mastery": 3, "specialist_ultimate": 6},
+}
 
-## Add XP & Check Level Up
 
-```gdscript
-# Add XP to mercenary and trigger level up if needed
-func add_xp(merc: Mercenary, amount: int) -> bool:
-	"""Add XP and check for level up event."""
-	
-	merc.xp += amount
-	
-	var xp_needed = xp_needed_for_level(merc.level)
-	if merc.xp >= xp_needed:
-		# Trigger level up
-		var new_level = merc.level + 1
-		Log.info("progression", "level_up_event", {
-			"merc_uuid": merc.uuid,
-			"old_level": merc.level,
-			"new_level": new_level,
-			"total_xp": merc.xp
-		})
-	
-	return true
-```
+def xp_needed_for_level(level: int) -> int:
+    """XP required to advance from ``level`` to ``level + 1``.
 
-## Specialization Unlock Thresholds
+    Level 1: 100, level 2: 150, level 3: 225, ...
+    """
+    lvl = max(1, int(level))
+    return max(BASE_XP, int(BASE_XP * (XP_GROWTH ** (lvl - 1))))
 
-```gdscript
-# Get specialization unlock thresholds per class
-func get_specialization_requirements(class_type: String) -> Dictionary:
-	"""Get specialization unlock thresholds by class."""
-	
-	if class_type == "vanguard":
-		return {
-			"shield_mastery": 5,
-			"weapon_specialist": 10
-		}
-	elif class_type == "marksman":
-		return {
-			"aim_reflexes": 5,
-			"shot_specialist": 10
-		}
-	elif class_type == "support":
-		return {
-			"heal_specialist": 5,
-			"supply_master": 10
-		}
-	else:  # specialist
-		return {
-			"misc_mastery": 3,
-			"specialist_ultimate": 6
-		}
-```
 
-## Check Specialization Unlock
+def total_xp_for_level(level: int) -> int:
+    """Cumulative XP required to reach ``level`` (level 1 needs 0)."""
+    lvl = max(1, int(level))
+    return sum(xp_needed_for_level(i) for i in range(1, lvl))
 
-```gdscript
-# Check if mercenary qualifies for specialization
-func check_specialization_unlock(merc: Mercenary, specialization_id: String) -> bool:
-	"""Check if mercenary meets requirements for specialization."""
-	
-	var requirements = get_specialization_requirements(merc.class_type)
-	return merc.level >= requirements[specialization_id]
-```
 
-## Implementation Notes
+def add_xp(merc: Mercenary, amount: int) -> bool:
+    """Add XP and level up as many times as thresholds allow.
 
-- **No percentage bumps:** Progression is additive (XP, level), not multiplicative (% stats)
-- **Role deepening:** Specializations unlock at specific levels, not percentage-based
-- **Data-driven:** All thresholds configurable via JSON data files
-- **Deterministic:** Same merc always reaches same level at same XP
+    Returns True if the mercenary gained at least one level.
+    """
+    if amount < 0:
+        raise ValueError("amount must be non-negative")
+    merc.xp += int(amount)
+    leveled = False
+    while merc.xp >= total_xp_for_level(merc.level + 1):
+        merc.level += 1
+        leveled = True
+    return leveled
 
----
 
-*Generated from project plan at `C:\Users\Andrew\.opencode\plan\game-project-plan.md`*
+def get_specialization_requirements(class_type: str) -> Dict[str, int]:
+    """Return specialization level thresholds for a class."""
+    return dict(SPECIALIZATION_REQUIREMENTS.get(class_type, SPECIALIZATION_REQUIREMENTS["specialist"]))
+
+
+def check_specialization_unlock(merc: Mercenary, specialization_id: str) -> bool:
+    """True when the mercenary's level meets the specialization threshold."""
+    requirements = get_specialization_requirements(merc.class_type)
+    required_level = requirements.get(specialization_id)
+    if required_level is None:
+        return False
+    return merc.level >= required_level

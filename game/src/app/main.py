@@ -1,46 +1,51 @@
-# Main — App State Machine
+"""App screen state machine (pure Python subset; Godot scenes drive this later)."""
 
-**Status:** Implemented (M1)  
-**Date:** 2026-12-24
+from __future__ import annotations
 
-## Purpose
+from enum import Enum
+from typing import Optional
 
-The `Main` autoload implements the game's screen state machine, orchestrating Hub → Armory → Mission → Results flow. It composes core modules and manages navigation between screens.
 
-## Screen States
+class Screen(str, Enum):
+    HUB = "hub"
+    ARMORY = "armory"
+    MISSION = "mission"
+    RESULTS = "results"
 
-| State | Entry | Exit | Actions |
-|-------|-------|------|---------|
-| `HUB` | Start, load profile | User selects "Armory" or "Quit" | Load profile, show menu |
-| `ARMORY` | User from Hub → Armory | User selects "Continue Mission", "New Contract", "Quit" | Show roster, contract board, armory UI |
-| `MISSION` | Host starts deployment (after lock-in) | Extraction complete or merc death | Show mission objectives, health HUD |
-| `RESULTS` | Mission ends | User selects "Hub" | Apply rewards, show outcome per merc |
 
-## Flow Diagram
+TRANSITIONS = {
+    Screen.HUB: {Screen.ARMORY},
+    Screen.ARMORY: {Screen.MISSION},
+    Screen.MISSION: {Screen.RESULTS},
+    Screen.RESULTS: {Screen.HUB},
+}
 
-```
-[Start] → Load Profile → [HUB]
-           ↓
-     [Armory] ← User selects new contract
-           ↓
-     Lock-in Complete → [MISSION]
-           ↓
-    Extraction/Death → [RESULTS]
-           ↓
-         Apply Rewards → [HUB]
-```
 
-## Screen Navigation
+class AppFlow:
+    """Screen navigation state machine: Hub -> Armory -> Mission -> Results -> Hub."""
 
-- **Hub → Armory:** "Go to Armory" button
-- **Armory → Mission:** All players lock-in, host starts mission
-- **Mission → Results:** Deployment complete (extraction or death)
-- **Results → Hub:** Apply rewards, return to main menu
+    def __init__(self, start: Screen = Screen.HUB):
+        self.current = start
+        self.history = [start]
 
-## Implementation Location
+    def can_transition(self, target: Screen) -> bool:
+        return target in TRANSITIONS.get(self.current, set())
 
-`game/src/app/main.py`
+    def transition(self, target: Screen) -> bool:
+        if not self.can_transition(target):
+            return False
+        self.current = target
+        self.history.append(target)
+        return True
 
----
+    def go_to_armory(self) -> bool:
+        return self.transition(Screen.ARMORY)
 
-*Generated from project plan at `C:\Users\Andrew\.opencode\plan\game-project-plan.md`*
+    def start_mission(self) -> bool:
+        return self.transition(Screen.MISSION)
+
+    def finish_mission(self) -> bool:
+        return self.transition(Screen.RESULTS)
+
+    def return_to_hub(self) -> bool:
+        return self.transition(Screen.HUB)

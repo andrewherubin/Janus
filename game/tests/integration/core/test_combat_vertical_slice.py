@@ -1,3 +1,104 @@
-# Integration Test — Combat Vertical Slice Verification
+"""Integration test — combat rules composed with content data and missions."""
 
-**Status:** Implemented (M5)  \n**Date:** 2026-12-24\n\n## Overview\n\nIntegration tests verifying WWII combat vertical slice integrates correctly with core modules. Tests FPS controller, weapon system, enemy AI, damage calculation, and mission objectives.\n\n## Test: FPS Controller Determinism\n\n```gdscript\n# Verify FPS controller produces consistent movement with fixed seed\ndef test_fps_controller_deterministic():\n\t\"\"\"Verify movement is deterministic with fixed input.\"\"\"\n\t\n\tseed = 42\n\tpositions = []\n\trng = RandomNumberGenerator.new()\n\trng.seed(seed)\n\t\n\tfor _ in range(10):\n\t\t# Fixed input sequence\n\t\tx_delta = rng.randf_range(-1.0, 1.0)\n\t\ty_delta = rng.randf_range(-1.0, 1.0)\n\t\t\n\t\t# Calculate movement (simplified)\n\t\tnew_x = positions[-1][0] + x_delta * 10.0\n\t\tnew_y = positions[-1][1] + y_delta * 10.0\n\t\t\n\t\tpositions.append((new_x, new_y))\n\t\n\t# Second run with same seed should produce same positions\n\tpositions2 = []\n\trng.seed(seed)\n\t\n\tfor _ in range(10):\n\t\tx_delta = rng.randf_range(-1.0, 1.0)\n\t\ty_delta = rng.randf_range(-1.0, 1.0)\n\t\t\n\t\tnew_x = positions2[-1][0] + x_delta * 10.0\n\t\tnew_y = positions2[-1][1] + y_delta * 10.0\n\t\t\n\t\tpositions2.append((new_x, new_y))\n\t\n\tassert positions == positions2, \"Movement should be deterministic\"\n```\n\n## Test: Weapon Damage Calculation Consistency\n\n```gdscript\n# Verify damage calculation is consistent with same seed\ndef test_weapon_damage_deterministic():\n\t\"\"\"Verify weapon damage is deterministic.\"\"\"\n\t\n    seed = 42\n    rng = RandomNumberGenerator.new()\n    rng.seed(seed)\n    \n    # Load weapon config\n    weapon_config = load_weapon_config(\"rifle_m24\")\n    assert weapon_config is not None, \"Should load M1 Garand\"\n    \n    # Calculate damage with variance\n    base_damage = weapon_config.damage_min + rng.randf_range(0, (weapon_config.damage_max - weapon_config.damage_min))\n    reduced_damage = apply_armor_reduction(base_damage, 2)  # German armor\n    \n    # Same seed should produce same damage\n    rng.seed(seed)\n    base_damage2 = weapon_config.damage_min + rng.randf_range(0, (weapon_config.damage_max - weapon_config.damage_min))\n    reduced_damage2 = apply_armor_reduction(base_damage2, 2)\n    \n    assert reduced_damage == reduced_damage2, \"Damage should be deterministic\"\n```\n\n## Test: Enemy AI State Machine\n\n```gdscript\n# Verify enemy AI state transitions work correctly\ndef test_enemy_ai_state_machine():\n\t\"\"\"Verify enemy can transition between states.\"\"\"\n\t\n    enemy = create_enemy(\"german_soldier\")\n    assert enemy.type == \"patrol\", \"Should start in patrol state\"\n    \n    # Transition to chase\n    enemy.set_state(State.CHASE)\n    assert enemy.get_state() == State.CHASE, \"Should be in chase state\"\n    \n    # Transition to attack\n    enemy.set_state(State.ATTACK)\n    assert enemy.get_state() == State.ATTACK, \"Should be in attack state\"\n```\n\n## Test: Damage Reduction Formula\n\n```gdscript\n# Verify armor reduction formula is correct\ndef test_armor_reduction_formula():\n\t\"\"\"Verify 25% damage reduction per armor point.\"\"\"\n    \n    base_damage = 100\n    armor_value = 3\n    \n    reduced = apply_armor_reduction(base_damage, armor_value)\n    expected = max(1, base_damage - (base_damage * 0.25 * armor_value))\n    \n    assert reduced == expected, f\"Expected {expected}, got {reduced}\"\n```\n\n## Test: Mission Objective Integration\n\n```gdscript\n# Verify mission objectives integrate with combat system\ndef test_mission_objectives_integration():\n\t\"\"\"Verify combat uses MissionManager correctly.\"\"\"\n    \n    contract_id = \"contract_test_001\"\n    \n    # Start mission\n    start_mission(contract_id)\n    assert True, \"Mission should start\"\n    \n    # Capture objective\n    result = capture_objective(\"point_001\")\n    assert result == True, \"Should successfully capture objective\"\n```\n\n## Test: Extraction Logic Integration\n\n```gdscript\n# Verify extraction works with completed objectives\ndef test_extraction_with_completed_objectives():\n\t\"\"\"Verify mercenary can extract after completing all objectives.\"\"\"\n    \n    # Simulate mercenary completing all objectives\n    merc_uuid = \"merc_001\"\n    objectives_completed = True\n    \n    # Attempt extraction\n    extracted = attempt_extraction(merc_uuid)\n    assert extracted == True, \"Extraction should succeed with completed objectives\"\n```\n\n## Test: Content Loading Verification\n\n```gdscript\n# Verify all content files load correctly\ndef test_content_loading():\n\t\"\"\"Verify eras.json, weapons.json, enemies.json load correctly.\"\"\"\n    \n    # Load era configuration\n    wwii_config = load_era_config(\"wwii\")\n    assert wwii_config is not None, \"Should load WWII config\"\n    assert len(wwii_config.factions) == 2, \"Should have 2 factions\"\n    \n    # Load weapons\n    weapon_config = load_weapon_config(\"rifle_m24\")\n    assert weapon_config is not None, \"Should load M1 Garand\"\n    assert weapon_config.damage_min == 35, \"M1 Garand should deal 35 damage min\"\n    \n    # Load enemies\n    enemy_config = load_enemy_config(\"german_soldier\")\n    assert enemy_config is not None, \"Should load German soldier\"\n    assert enemy_config.health == 60, \"German soldier should have 60 health\"\n```\n\n## Test: Complete Combat Flow\n\n```gdscript\n# Run complete combat scenario through all systems\ndef test_complete_combat_flow():\n\t\"\"\"Run full combat scenario from weapon fire to enemy kill.\"\"\"\n    \n    # 1. Equip weapon\n    weapon = get_weapon_by_class(\"vanguard\")\n    assert weapon is not None, \"Should get Vanguard weapon\"\n    \n    # 2. Fire weapon (deterministic with seed)\n    rng = RandomNumberGenerator.new()\n    rng.seed(42)\n    damage = fire_weapon(weapon)\n    \n    # 3. Enemy takes damage\n    enemy = create_enemy(\"german_soldier\")\n    enemy.health -= apply_armor_reduction(damage, enemy.armor_value)\n    \n    # 4. Verify damage reduction applied\n    assert enemy.health < 60, \"Enemy health should be reduced by armor\"\n```\n\n## Test: All Combat Tests Pass\n\n```gdscript\n# Run all combat-related tests\ndef test_all_combat_tests():\n\t\"\"\"Execute all combat integration tests.\"\"\"\n    \n    test_fps_controller_deterministic()\n    test_weapon_damage_deterministic()\n    test_enemy_ai_state_machine()\n    test_armor_reduction_formula()\n    test_mission_objectives_integration()\n    test_extraction_with_completed_objectives()\n    test_content_loading()\n    test_complete_combat_flow()\n    \n    Log.info(\"combat\", \"all_combat_tests_passed\")\n```\n\n## Implementation Notes\n\n- **Godot integration:** Uses InputEvent for FPS controller, Sprite3D/Model3D for enemies\n- **Collision:** AABB/CollisionShape for movement and targeting\n- **Core rules integration:** Damage calculation uses M2 combat.py formulas\n- **Mission system:** Objective tracking via MissionManager (M2)\n- **Data-driven:** All weapon/enemy stats configurable via JSON files\n- **Zero Godot deps in core logic:** Content loading is pure Python\n\n---\n\n*Generated from project plan at `C:\\Users\\Andrew\\.opencode\\plan\\game-project-plan.md`*\n","path":"D:\\Users\\Andrew\\Documents\\Janus\\game\\tests\\integration\\core\\test_combat_vertical_slice.py"}}>
+from __future__ import annotations
+
+import random
+
+from content.loaders import (
+    load_all_content,
+    load_enemy_config,
+    load_era_config,
+    load_weapon_config,
+)
+from core.combat import (
+    Weapon,
+    apply_armor_reduction,
+    calculate_base_damage,
+    check_downed_state,
+    check_friendly_fire,
+)
+from core.missions import MissionManager
+from core.roster import Mercenary
+
+
+class TestContentLoading:
+    def test_all_content_files_load_and_validate(self):
+        content = load_all_content()
+        assert set(content) == {"eras", "weapons", "enemies"}
+        assert {"wwii", "ancient", "medieval"} <= set(content["eras"])
+        assert {"rifle_m24", "pistol_1911", "mg_browning", "shotgun_12ga", "rifle_30cal"} <= set(
+            content["weapons"]
+        )
+        assert {"german_soldier", "german_sergeant", "ally_soldier"} <= set(content["enemies"])
+
+    def test_era_weapon_enemy_configs(self):
+        wwii = load_era_config("wwii")
+        assert wwii is not None
+        assert len(wwii["factions"]) == 2
+        weapon = load_weapon_config("rifle_m24")
+        assert weapon is not None
+        assert weapon["damage_min"] == 35
+        enemy = load_enemy_config("german_soldier")
+        assert enemy is not None
+        assert enemy["health"] == 60
+
+
+class TestCombatContentIntegration:
+    def test_weapon_damage_deterministic_with_seed(self):
+        config = load_weapon_config("rifle_m24")
+        weapon = Weapon(
+            id=config["id"],
+            name=config["name"],
+            damage_min=config["damage_min"],
+            damage_max=config["damage_max"],
+            fire_rate=config["fire_rate"],
+            range=config["range"],
+            accuracy=config["accuracy"],
+        )
+        first = [calculate_base_damage(weapon, random.Random(42)) for _ in range(5)]
+        second = [calculate_base_damage(weapon, random.Random(42)) for _ in range(5)]
+        assert first == second
+        assert all(35 <= damage <= 45 for damage in first)
+
+    def test_armor_reduction_formula(self):
+        assert apply_armor_reduction(100, 3) == 25
+        assert apply_armor_reduction(100, 2) == 50
+        assert apply_armor_reduction(1, 4) == 1
+
+    def test_friendly_fire_invariant(self):
+        assert check_friendly_fire("player_a", "player_b") is False
+
+    def test_downed_threshold(self):
+        merc = Mercenary(uuid="m1", max_health=100, health=25)
+        assert check_downed_state(merc) is False
+        merc.health = 24
+        assert check_downed_state(merc) is True
+
+    def test_enemy_dies_after_sustained_fire_with_armor(self):
+        enemy = load_enemy_config("german_soldier")
+        health = enemy["health"]
+        rng = random.Random(42)
+        weapon = Weapon(damage_min=35, damage_max=45)
+        while health > 0:
+            damage = calculate_base_damage(weapon, rng)
+            health -= apply_armor_reduction(damage, enemy["armor_value"])
+        assert health <= 0
+
+    def test_mission_objectives_and_extraction_for_squad(self):
+        missions = MissionManager("contract_test_001")
+        assert missions.start_objective_sequence()
+        objectives = missions.get_objectives()
+        assert len(objectives) >= 2
+        squad = [Mercenary(uuid="merc_001"), Mercenary(uuid="merc_002")]
+        for objective in objectives:
+            for merc in squad:
+                assert missions.complete_objective(objective.id, merc.uuid)
+        for merc in squad:
+            assert missions.attempt_extraction(merc.uuid)
+
+    def test_extraction_fails_without_all_objectives(self):
+        missions = MissionManager("contract_test_002")
+        missions.start_objective_sequence()
+        objectives = missions.get_objectives()
+        missions.complete_objective(objectives[0].id, "merc_001")
+        assert missions.attempt_extraction("merc_001") is False

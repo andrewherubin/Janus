@@ -1,121 +1,113 @@
-# Core Combat Module — Implementation
+"""Core combat rules — pure deterministic logic, no engine dependencies."""
 
-**Status:** Implemented (M2)  
-**Date:** 2026-12-24
+from __future__ import annotations
 
-## Purpose
+import random
+from dataclasses import dataclass
+from typing import Optional
 
-Pure deterministic logic for damage calculation, armor reduction, friendly fire filtering, downed states with bleed-out, and Support-only teammate revive. Testable headlessly via gdUnit4.
+from core.roster import Mercenary
 
-## Damage Calculation
+# Downed when health is strictly below 25% of max health.
+DOWNED_THRESHOLD = 0.25
+# Support-class revive rules.
+REVIVE_MAX_HEAL = 50
+REVIVE_HEALTH_COST = 25
+ARMOR_REDUCTION_PER_POINT = 0.25
 
-```gdscript
-# Calculate base damage from weapon (with variance)
-func calculate_base_damage(weapon: Weapon) -> int:
-	"""Calculate base damage from weapon with random variance."""
-	
-	var base = weapon.damage_min + RandomNumberGenerator.new().randf_range(0, 
-		(weapon.damage_max - weapon.damage_min))
-	return max(1, int(base))
-```
 
-## Apply Armor Reduction
+@dataclass
+class Weapon:
+    """Weapon stats used by the combat rules."""
 
-```gdscript
-# Reduce incoming damage based on armor value
-func apply_armor_reduction(base_damage: int, armor_value: int) -> int:
-	"""Reduce damage by 25% per armor point."""
-	
-	var reduced = base_damage - (base_damage * 0.25 * armor_value)
-	return max(1, int(reduced))
-```
+    id: str = "rifle"
+    name: str = "Rifle"
+    damage_min: int = 35
+    damage_max: int = 45
+    fire_rate: float = 0.25
+    range: float = 80.0
+    accuracy: float = 0.9
 
-## Friendly Fire Filter
+    def __post_init__(self) -> None:
+        if self.damage_min < 1 or self.damage_max < self.damage_min:
+            raise ValueError("Weapon damage bounds must satisfy 1 <= min <= max")
 
-```gdscript
-# Core invariant: Players never damage teammates
-func check_friendly_fire(attacker_id: int, target_id: int) -> bool:
-	"""Check if attack triggers friendly fire (always false)."""
-	
-	# INVARIANT: No player damages teammate
-	return false
-```
 
-## Downed State Detection
+def calculate_base_damage(weapon: Weapon, rng: Optional[random.Random] = None) -> int:
+    """Calculate weapon damage with variance: damage_min..damage_max inclusive."""
+    r = rng if rng is not None else random.Random()
+    roll = r.uniform(weapon.damage_min, weapon.damage_max)
+    return max(1, int(roll))
 
-```gdscript
-# Check if mercenary is downed (health <= 25%)
-func check_downed_state(merc: Mercenary) -> bool:
-	"""Check if mercenary is in downed state."""
-	
-	var max_health = merc.max_health
-	var downed_threshold = max_health * 0.25
-	
-	if merc.health <= downed_threshold:
-		Log.debug("combat", "mercy_downed", {
-			"current_health": merc.health,
-			"max_health": max_health,
-			"threshold": downed_threshold
-		})
-	
-	return merc.health <= downed_threshold
-```
 
-## Bleed-Out Timer
+# Alias used by earlier docs/tests.
+calculate_damage = calculate_base_damage
 
-```gdscript
-# Update bleed-out timer (decreases each second)
-func update_bleed_timer(merc: Mercenary, delta: float) -> void:
-	"""Update mercenary bleed-out countdown."""
-	
-	merc.bleed_timer -= delta
-	
-	if merc.bleed_timer <= 0:
-		Log.info("combat", "mercy_died_from_bleeding", {
-			"current_health": merc.health,
-			"state": State.DEAD
-		})
-```
 
-## Support Class Revive
+def apply_armor_reduction(base_damage: int, armor_value: float) -> int:
+    """Reduce damage by 25% per armor point, never below 1."""
+    reduced = base_damage - (base_damage * ARMOR_REDUCTION_PER_POINT * armor_value)
+    return max(1, int(reduced))
 
-```gdscript
-# Check if mercenary can revive teammates
-func check_revive_capability(merc: Mercenary) -> bool:
-	"""Check if mercenary has revive ability (Support class only)."""
-	
-	return merc.class_type == "support"
-```
 
-## Perform Teammate Revive
+def check_friendly_fire(attacker_id: object, target_id: object) -> bool:
+    """Core invariant: players never damage teammates."""
+    return False
 
-```gdscript
-# Revive downed teammate at health cost to reviver
-func perform_revive(reviver: Mercenary, target: Mercenary) -> bool:
-	"""Revive a downed teammate (Support class only)."""
-	
-	if not check_downed_state(target):
-		return false
-	
-	var max_restore = 50  # Support can restore up to 50 health
-	var restore_amount = min(target.health, max_restore)
-	target.health += restore_amount
-	
-	Log.info("combat", "teammate_revived", {
-		"target_uuid": target.uuid,
-		"restore_amount": restore_amount
-	})
-	
-	return true
-```
 
-## Implementation Notes
+def check_downed_state(merc: Mercenary) -> bool:
+    """True when the mercenary is downed (health below 25% of max)."""
+    return merc.health < merc.max_health * DOWNED_THRESHOLD
 
-- **No regeneration:** Mercenaries do not regenerate health naturally
-- **Permadeath:** Once dead, mercenary is permanently lost along with XP/equipment
-- **Individual outcomes:** Each merc has independent extraction/death state
-- **All-downed end:** If all mercs are downed/dead, deployment fails
 
----
+is_downed = check_downed_state
 
-*Generated from project plan at `C:\Users\Andrew\.opencode\plan\game-project-plan.md`*
+
+def update_bleed_timer(merc: Mercenary, delta: float) -> None:
+    """Decrease bleed-out timer; merc dies when it reaches zero."""
+    merc.bleed_timer = max(0.0, merc.bleed_timer - delta)
+    if merc.bleed_timer <= 0.0 and merc.state != "extracted":
+        merc.state = "dead"
+
+
+update_bleed_timer.__test__ = False  # type: ignore[attr-defined]
+
+
+def check_revive_capability(merc: Mercenary) -> bool:
+    """Only Support-class mercenaries can revive teammates."""
+    return merc.class_type == "support"
+
+
+can_revive = check_revive_capability
+
+
+def perform_revive(reviver: Mercenary, target: Mercenary) -> bool:
+    """Revive a downed teammate. Reviver pays health if they are Support."""
+    if not check_revive_capability(reviver):
+        return False
+    if reviver.state == "dead" or target.state == "dead":
+        return False
+    if not check_downed_state(target):
+        return False
+    if reviver.health <= REVIVE_HEALTH_COST:
+        return False
+
+    reviver.health -= REVIVE_HEALTH_COST
+    heal = min(REVIVE_MAX_HEAL, target.max_health - target.health)
+    target.health += heal
+    return True
+
+
+revive_target = perform_revive
+
+
+def kill_merc(merc: Mercenary) -> None:
+    """Mark a mercenary as permanently dead (permadeath)."""
+    merc.health = 0
+    merc.state = "dead"
+
+
+def extract_merc(merc: Mercenary) -> None:
+    """Mark a surviving mercenary as extracted."""
+    if merc.state != "dead":
+        merc.state = "extracted"

@@ -1,81 +1,119 @@
-"""Unit Tests — Roster Module
+"""Unit tests — roster, recruitment probabilities and equipment capacity."""
 
-Tests for player roster, recruitment probabilities, rarity generation."""
+import random
 
-import sys
-sys.path.insert(0, "..")  # Add game to path from tests/unit/core directory
+import pytest
 
-from Janus.game.src.core.roster import RecruitProbability, ClassCapacity, recruit_merc
+from core.roster import (
+    ClassCapacity,
+    Mercenary,
+    PlayerRoster,
+    RecruitProbability,
+    recruit_merc,
+)
+
+
+class FixedRNG:
+    """Deterministic RNG returning a fixed float."""
+
+    def __init__(self, value: float):
+        self.value = value
+        self.calls = 0
+
+    def random(self) -> float:
+        self.calls += 1
+        return self.value
 
 
 class TestRecruitProbability:
-    """Test recruit probability distribution."""
-    
-    def test_common_rarity_80_percent(self):
-        """Verify common merc chance is ~80%."""
-        
-        rng = RecruitProbability()
-        common_count = 0
-        uncommon_count = 0
-        rare_count = 0
-        
-        for _ in range(1000):
-            roll = rng.roll_for_rarity()
-            
-            if roll == "common":
-                common_count += 1
-            elif roll == "uncommon":
-                uncommon_count += 1
-            else:  # rare
-                rare_count += 1
-        
-        assert common_count >= 700, f"Common count too low: {common_count}"
-        assert uncommon_count <= 300, f"Uncommon count too high: {uncommon_count}"
-        print(f"✅ Common: {common_count}, Uncommon: {uncommon_count}, Rare: {rare_count}")
-    
-    def test_rare_baseline_1_15(self):
-        """Verify rare chance is 1/15 (~6.67%) at level 20."""
-    
-        rng = RecruitProbability()
-        rng.level = 20  # Level 20 gives ~8% bonus (4/50 * 0.2)
-        rare_count = 0
-    
-        for _ in range(1500):
-            roll = rng.roll_for_rarity()
-    
-            if roll == "rare":
-                rare_count += 1
-    
-        expected_rare = 150  # ~6.67% of 1500
-        assert rare_count >= expected_rare - 10, f"Rare count too low: {rare_count} (expected ~{expected_rare})"
-        print(f"✅ Rare: {rare_count}/1500 (~{rare_count/15:.2f}%)")
+    def test_common_rarity_baseline_about_80_percent(self):
+        rng = random.Random(12345)
+        roller = RecruitProbability(rng=rng, level=1)
+        counts = {"common": 0, "uncommon": 0, "rare": 0}
+        for _ in range(15000):
+            counts[roller.roll_for_rarity()] += 1
+
+        assert 0.78 <= counts["common"] / 15000 <= 0.82
+        assert 0.05 <= counts["rare"] / 15000 <= 0.085
+        assert counts["common"] + counts["uncommon"] + counts["rare"] == 15000
+
+    def test_rare_rarity_baseline_is_one_in_fifteen(self):
+        rng = random.Random(2026)
+        roller = RecruitProbability(rng=rng, level=1)
+        rare_count = sum(1 for _ in range(15000) if roller.roll_for_rarity() == "rare")
+        assert 850 <= rare_count <= 1150  # 1/15 of 15000 = 1000
+
+    def test_thresholds_at_level_one(self):
+        assert RecruitProbability(rng=FixedRNG(0.01), level=1).roll_for_rarity() == "rare"
+        assert RecruitProbability(rng=FixedRNG(0.50), level=1).roll_for_rarity() == "common"
+        assert RecruitProbability(rng=FixedRNG(0.95), level=1).roll_for_rarity() == "uncommon"
+
+    def test_level_bonus_shifts_common_to_uncommon(self):
+        level_one = RecruitProbability(rng=FixedRNG(0.70), level=1)
+        level_five = RecruitProbability(rng=FixedRNG(0.70), level=5)
+        assert level_one.roll_for_rarity() == "common"
+        assert level_five.roll_for_rarity() == "uncommon"
+        assert level_five.rarity_bonus == pytest.approx(0.20)
+        assert level_five.common_chance == pytest.approx(0.60)
+        assert level_five.rare_chance == pytest.approx(1.0 / 15.0)
+
+    def test_roll_for_rarity_returns_valid_rarity(self):
+        roller = RecruitProbability(seed=7)
+        for _ in range(100):
+            assert roller.roll_for_rarity() in {"common", "uncommon", "rare"}
+
+
+class TestRecruitMerc:
+    def test_seeded_recruitment_is_deterministic(self):
+        first = recruit_merc(rng_seed=42, level=2, class_type="marksman")
+        second = recruit_merc(rng_seed=42, level=2, class_type="marksman")
+        assert first.uuid == second.uuid
+        assert first.rarity == second.rarity
+        assert first.class_type == "marksman"
+        assert first.level == 2
+
+    def test_unknown_class_rejected(self):
+        with pytest.raises(ValueError):
+            recruit_merc(rng_seed=1, class_type="wizard")
 
 
 class TestClassCapacity:
-    """Test equipment capacity by class."""
-    
-    def test_vanguard_capacity_4(self):
-        """Verify Vanguard can equip 4 items."""
-        
-        capacity = ClassCapacity.get_class_capacity("vanguard")
-        assert capacity == 4, f"Vanguard should have capacity 4, got {capacity}"
-        print(f"✅ Vanguard capacity: {capacity}")
-    
-    def test_marksman_capacity_3(self):
-        """Verify Marksman can equip 3 items."""
-        
-        capacity = ClassCapacity.get_class_capacity("marksman")
-        assert capacity == 3, f"Marksman should have capacity 3, got {capacity}"
-        print(f"✅ Marksman capacity: {capacity}")
-    
-    def test_support_capacity_2(self):
-        """Verify Support can equip 2 items."""
-        
-        capacity = ClassCapacity.get_class_capacity("support")
-        assert capacity == 2, f"Support should have capacity 2, got {capacity}"
-        print(f"✅ Support capacity: {capacity}")
+    @pytest.mark.parametrize(
+        "class_type,expected",
+        [("vanguard", 4), ("marksman", 3), ("support", 2), ("specialist", 3)],
+    )
+    def test_capacity_values(self, class_type, expected):
+        assert ClassCapacity.get_class_capacity(class_type) == expected
+
+    def test_unknown_class_defaults_to_three(self):
+        assert ClassCapacity.get_class_capacity("unknown") == 3
+
+    def test_equip_respects_capacity_and_uniqueness(self):
+        merc = Mercenary(uuid="m1", class_type="support")
+        assert merc.equip("item_a")
+        assert merc.equip("item_b")
+        assert not merc.equip("item_c")  # capacity 2 reached
+        assert not merc.equip("item_a")  # duplicates rejected
+
+    def test_vanguard_can_equip_four(self):
+        merc = Mercenary(uuid="m2", class_type="vanguard")
+        for i in range(4):
+            assert merc.equip(f"item_{i}")
+        assert not merc.equip("item_4")
 
 
-if __name__ == "__main__":
-    import pytest
-    sys.exit(pytest.main([__file__, "-v"]))
+class TestPlayerRoster:
+    def test_roster_cap_is_three(self):
+        roster = PlayerRoster("player_1")
+        for i in range(3):
+            assert roster.add_merc(Mercenary(uuid=f"m{i}"))
+        assert roster.get_count() == 3
+        assert not roster.can_recruit()
+        assert not roster.add_merc(Mercenary(uuid="m3"))
+
+    def test_get_merc_by_uuid(self):
+        roster = PlayerRoster("player_1")
+        merc = Mercenary(uuid="m1")
+        roster.add_merc(merc)
+        assert roster.get_merc("m1") is merc
+        assert roster.get_merc("missing") is None

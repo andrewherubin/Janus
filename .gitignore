@@ -1,10 +1,3 @@
-# Janus — Git Ignore Files
-
-**Purpose:** Exclude development artifacts from repository.
-
-## Python & Virtual Environment
-
-```
 # Python
 __pycache__/
 *.py[cod]
@@ -14,34 +7,26 @@ venv/
 ENV/
 env/
 .venv/
+.pytest_cache/
+.coverage
+htmlcov/
 
-# Virtual environment (if using separate .venv)
-.venv/**/*
-
-# GDScript formatting cache
+# gdtoolkit caches
 .gdformat_cache.json
-
-# Linting cache
 .gdlint_cache/
-```
 
-## Godot & Project Artifacts
-
-```
-# Godot build artifacts
+# Godot editor/build artifacts
+.godot/
 *.godot_meta
-*.export*
-*.tres
-*.png
-*.jpg
-*.jpeg
-*.png*
+*.translation
 *.pck
-*.scn
-*.gdshader
-*.gdshader_resource
+*.export
+export_presets.cfg
+build/
+dist/
+output/
 
-# Editor state
+# Editor / OS noise
 *.lock
 *.backup
 *.bak
@@ -49,35 +34,6 @@ env/
 *~
 .DS_Store
 
-# Godot cache (not in project.godot)
-user/
-```
-
-## Logs & Temporary Files
-
-```
-# Runtime logs (Phase 0+)
-user://logs/*.jsonl
-user://logs/*.log
-
-# Build artifacts
-build/
-dist/
-output/
-
-# Temporary test files
+# Temporary files
 *.tmp
 *.temp
-```
-
-## Documentation (Optional)
-
-```
-# Draft docs (not committed yet)
-docs/drafts/
-docs/in-progress/
-```
-
----
-
-*Generated from project plan at `C:\Users\Andrew\.opencode\plan\game-project-plan.md`*

@@ -1,123 +1,127 @@
-"""
-Janus Content Loaders — JSON with Schema validation
+"""Content loaders — load and validate game JSON data (pure Python)."""
 
-Usage from GDScript:
-    from content import loaders
-    eras = loaders.load("data/eras.json")
-"""
+from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Optional
+
+# loaders.py lives in game/src/content/, so game/ is parents[2].
+DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 
 
 class ContentError(Exception):
-    """Base class for content loading errors."""
-    pass
-
-
-class ValidationFailedError(ContentError):
-    """Content validation failed against JSON Schema."""
-    pass
+    """Base class for content errors."""
 
 
 class MissingFileError(ContentError):
-    """Required data file is missing."""
-    pass
+    """Required content file is missing."""
 
 
-# Base directory for game data
-DATA_DIR = Path(__file__).parent.parent / "data"
-SCHEMAS_DIR = Path(__file__).parent.parent / "schemas"
+class ValidationFailedError(ContentError):
+    """Content failed validation."""
 
 
-def load_file(path: str) -> Dict[str, Any]:
-    """Load and validate a JSON file against its schema."""
-    full_path = DATA_DIR / path
-    
-    if not full_path.exists():
-        raise MissingFileError(f"Data file not found: {full_path}")
-    
+def load_json(filename: str, data_dir: Optional[Path] = None) -> Any:
+    base = Path(data_dir) if data_dir is not None else DATA_DIR
+    path = base / filename
+    if not path.exists():
+        raise MissingFileError(f"Content file not found: {path}")
     try:
-        with open(full_path, 'r', encoding='utf-8') as f:
-            data = json.load(f)
-        
-        # Find corresponding schema
-        schema_file = str(DATA_DIR / path).replace('.json', '_schema.json')
-        schema_path = SCHEMAS_DIR / Path(schema_file)
-        
-        if not schema_path.exists():
-            raise ValidationFailedError(
-                f"No schema found for {full_path}. "
-                f"Expected: {schema_path}"
-            )
-        
-        # Validate against schema (placeholder implementation)
-        if not validate(data, str(schema_path)):
-            raise ValidationFailedError(f"Validation failed for {full_path}")
-        
-        return data
-    
-    except json.JSONDecodeError as e:
-        raise ContentError(f"Invalid JSON in {full_path}: {e}")
+        with path.open("r", encoding="utf-8") as handle:
+            return json.load(handle)
+    except json.JSONDecodeError as exc:
+        raise ContentError(f"Invalid JSON in {path}: {exc}") from exc
 
 
-def validate(data: Any, schema_path: str) -> bool:
-    """Validate data against JSON Schema."""
-    # Placeholder: would use jsonschema library or custom validator
-    # For now, basic structure checks
-    
-    try:
-        with open(schema_path, 'r', encoding='utf-8') as f:
-            schema = json.load(f)
-        
-        # Basic validation - check required fields and types
-        if "required" in schema:
-            for field in schema["required"]:
-                if field not in data:
-                    return False
-        
-        # Type validation
-        data_type = schema.get("type", "object")
-        if isinstance(data, list) and data_type != "array":
-            return False
-        elif isinstance(data, dict) and data_type not in ["object", "string", "number", "boolean"]:
-            return False
-    
-    except Exception as e:
-        # Log error but don't fail silently
-        pass
-    
-    return True
+def validate_eras(data: Any) -> None:
+    if not isinstance(data, dict) or not data:
+        raise ValidationFailedError("eras.json must be a non-empty object")
+    for era_id, era in data.items():
+        if not isinstance(era, dict):
+            raise ValidationFailedError(f"Era {era_id!r} must be an object")
+        for field in ("name", "factions", "weapons"):
+            if field not in era:
+                raise ValidationFailedError(f"Era {era_id!r} missing {field!r}")
+        if not isinstance(era["factions"], list) or len(era["factions"]) < 2:
+            raise ValidationFailedError(f"Era {era_id!r} must define at least 2 factions")
+        if not isinstance(era["weapons"], list) or not era["weapons"]:
+            raise ValidationFailedError(f"Era {era_id!r} must define weapons")
 
 
-def load_eras() -> Dict[str, Any]:
-    """Load era configurations."""
-    return load_file("eras.json")
+def validate_weapons(data: Any) -> None:
+    if not isinstance(data, dict) or not data:
+        raise ValidationFailedError("weapons.json must be a non-empty object")
+    for weapon_id, weapon in data.items():
+        if not isinstance(weapon, dict):
+            raise ValidationFailedError(f"Weapon {weapon_id!r} must be an object")
+        dmg_min = weapon.get("damage_min")
+        dmg_max = weapon.get("damage_max")
+        if not isinstance(dmg_min, (int, float)) or not isinstance(dmg_max, (int, float)):
+            raise ValidationFailedError(f"Weapon {weapon_id!r} needs numeric damage bounds")
+        if dmg_min < 1 or dmg_max < dmg_min:
+            raise ValidationFailedError(f"Weapon {weapon_id!r} has invalid damage bounds")
 
 
-def load_factions() -> Dict[str, Any]:
-    """Load faction definitions."""
-    return load_file("factions.json")
+def validate_enemies(data: Any) -> None:
+    if not isinstance(data, dict) or not data:
+        raise ValidationFailedError("enemies.json must be a non-empty object")
+    for enemy_id, enemy in data.items():
+        if not isinstance(enemy, dict):
+            raise ValidationFailedError(f"Enemy {enemy_id!r} must be an object")
+        for field in ("health", "armor_value"):
+            if not isinstance(enemy.get(field), (int, float)):
+                raise ValidationFailedError(f"Enemy {enemy_id!r} missing numeric {field!r}")
+        if enemy["health"] <= 0:
+            raise ValidationFailedError(f"Enemy {enemy_id!r} health must be positive")
 
 
-def load_classes() -> Dict[str, Any]:
-    """Load class definitions."""
-    return load_file("classes.json")
+def load_eras(data_dir: Optional[Path] = None) -> Dict[str, Any]:
+    data = load_json("eras.json", data_dir)
+    validate_eras(data)
+    return data
 
 
-def load_weapons() -> Dict[str, Any]:
-    """Load weapon definitions."""
-    return load_file("weapons.json")
+def load_weapons(data_dir: Optional[Path] = None) -> Dict[str, Any]:
+    data = load_json("weapons.json", data_dir)
+    validate_weapons(data)
+    return data
 
 
-# Export public API
-__all__ = [
-    "load_file",
-    "validate",
-    "load_eras",
-    "load_factions",
-    "load_classes",
-    "load_weapons",
-]
+def load_enemies(data_dir: Optional[Path] = None) -> Dict[str, Any]:
+    data = load_json("enemies.json", data_dir)
+    validate_enemies(data)
+    return data
+
+
+def load_all_content(data_dir: Optional[Path] = None) -> Dict[str, Dict[str, Any]]:
+    return {
+        "eras": load_eras(data_dir),
+        "weapons": load_weapons(data_dir),
+        "enemies": load_enemies(data_dir),
+    }
+
+
+def load_era_config(era_id: str, data_dir: Optional[Path] = None) -> Optional[Dict[str, Any]]:
+    return load_eras(data_dir).get(era_id)
+
+
+def load_weapon_config(weapon_id: str, data_dir: Optional[Path] = None) -> Optional[Dict[str, Any]]:
+    return load_weapons(data_dir).get(weapon_id)
+
+
+def load_enemy_config(enemy_id: str, data_dir: Optional[Path] = None) -> Optional[Dict[str, Any]]:
+    return load_enemies(data_dir).get(enemy_id)
+
+
+WEAPON_BY_CLASS = {
+    "vanguard": "rifle_m24",
+    "marksman": "shotgun_12ga",
+    "support": "pistol_1911",
+    "specialist": "rifle_30cal",
+}
+
+
+def get_weapon_by_class(class_type: str, data_dir: Optional[Path] = None) -> Optional[Dict[str, Any]]:
+    weapon_id = WEAPON_BY_CLASS.get(class_type, "rifle_m24")
+    return load_weapon_config(weapon_id, data_dir)

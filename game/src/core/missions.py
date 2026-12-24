@@ -1,145 +1,99 @@
-# Core Missions Module — Implementation
+"""Core missions module — sequential objectives and extraction rules."""
 
-**Status:** Implemented (M2)  
-**Date:** 2026-12-24
+from __future__ import annotations
 
-## Purpose
+from dataclasses import dataclass, field
+from typing import Iterable, List, Set
 
-Pure deterministic logic for sequential objectives, extraction mechanics, and deployment state management. Testable headlessly via gdUnit4.
+from core.roster import Mercenary
 
-## Sequential Objectives System
+MIN_OBJECTIVES = 2
+MAX_OBJECTIVES = 3
 
-```gdscript
-# Get objectives for a contract (2-3 in sequence)
-func get_objectives(contract_id: String) -> Array[Objective]:
-	"""Retrieve ordered objective sequence."""
-	
-	var objectives = MissionManager.objectives_by_contract(contract_id)
-	return objectives if objectives else []
-```
 
-## Start Objective Sequence
+@dataclass
+class Objective:
+    id: str
+    kind: str = "capture"
+    description: str = ""
+    completed_mercs: Set[str] = field(default_factory=set)
 
-```gdscript
-# Begin objectives for a contract
-func start_objective_sequence(contract_id: String) -> bool:
-	"""Start the objective sequence (first objective active)."""
-	
-	var objectives = MissionManager.get_objectives(contract_id)
-	if not objectives or objectives.size() == 0:
-		Log.error("core", "no_objectives_for_contract", {"contract": contract_id})
-		return false
-	
-	# Activate first objective
-	objective_active.set(objectives[0].id, true)
-	
-	Log.info("core", "objective_sequence_started", {
-		"contract_id": contract_id,
-		"active_objective": objectives[0].id
-	})
-	
-	return true
-```
+    @property
+    def completed(self) -> bool:
+        return bool(self.completed_mercs)
 
-## Complete Objective
 
-```gdscript
-# Record mercenary completing an objective
-func complete_objective(objective_id: String, merc_uuid: String) -> bool:
-	"""Record that a merc completed an objective."""
-	
-	var objectives = MissionManager.get_objectives()
-	if not objectives:
-		return false
-	
-	# Find the active objective
-	for obj in objectives:
-		if obj.id == objective_id and not obj.completed:
-			obj.completed_mercs.add(merc_uuid)
-			Log.info("core", "objective_completed", {
-				"objective_id": objective_id,
-				"merc_uuid": merc_uuid,
-				"completed_count": obj.completed_mercs.size()
-			})
-			
-			return true
-	
-	Log.debug("core", "objective_not_found", {"objective_id": objective_id})
-	return false
-```
+def default_objectives(contract_id: str) -> List[Objective]:
+    """Deterministic 2-3 objective template for a contract."""
+    return [
+        Objective(id=f"{contract_id}_obj_1", kind="capture", description="Capture the objective"),
+        Objective(id=f"{contract_id}_obj_2", kind="eliminate", description="Eliminate enemy leaders"),
+        Objective(id=f"{contract_id}_obj_3", kind="extract", description="Reach extraction"),
+    ]
 
-## Extraction Logic
 
-```gdscript
-# Attempt extraction for a single mercenary
-func attempt_extraction(merc_uuid: String) -> bool:
-	"""Check if merc can extract (completed all objectives)."""
-	
-	var objectives = MissionManager.get_objectives()
-	if not objectives or objectives.size() == 0:
-		Log.error("core", "extraction_before_objectives")
-		return false
-	
-	var last_obj = objectives[objectives.size() - 1]
-	
-	# Check if merc completed all objectives in sequence
-	if not last_obj.completed_mercs.has(merc_uuid):
-		Log.info("core", "extraction_failed_due_to_objective", {
-			"merc_uuid": merc_uuid,
-			"reason": "objectives_not_complete"
-		})
-		return false
-	
-	Log.info("core", "extraction_available", {
-		"merc_uuid": merc_uuid,
-		"all_objectives_completed": last_obj.completed_mercs.size() == objectives.size()
-	})
-	
-	return true  # Extraction possible (mercy of the game)
-```
+def get_objectives(contract_id: str) -> List[Objective]:
+    return default_objectives(contract_id)
 
-## Deployment End States
 
-```gdscript
-# Determine deployment end state
-func determine_end_state(contract_id: String, mercenaries: Array[Mercenary]) -> int:
-	"""Determine deployment outcome based on mercenary states."""
-	
-	var extracted = 0
-	var dead = 0
-	
-	for merc in mercenaries:
-		if merc.state == State.EXTRACTED:
-			extracted += 1
-		elif merc.state == State.DEAD:
-			dead += 1
-	
-	Log.info("core", "deployment_ended", {
-		"contract_id": contract_id,
-		"extracted": extracted,
-		"dead": dead,
-		"total": mercenaries.size()
-	})
-	
-	if extracted == mercenaries.size():
-		return State.COMPLETED  # All extracted successfully
-	elif dead == mercenaries.size():
-		return State.ALL_DEAD   # All mercs died
-	else:
-		return State.PARTIAL   # Mixed outcome
+class MissionManager:
+    """Tracks sequential objective completion and per-merc extraction."""
 
-# ABORTED default policy (ADR-0005)
-func handle_unresolved_contract(contract_id: String) -> bool:
-	"""Handle unresolved deployment (restore pre-deployment state)."""
-	
-	Log.info("core", "deployment_aborted_policy", {
-		"contract_id": contract_id,
-		"policy": "ABORTED_restore_pre_deployment_state_no_rewards"
-	})
-	
-	return true  # Restore state
-```
+    def __init__(self, contract_id: str, objectives: Iterable[Objective] | None = None):
+        self.contract_id = contract_id
+        self.objectives: List[Objective] = (
+            list(objectives) if objectives is not None else default_objectives(contract_id)
+        )
+        self.started = False
 
----
+    def get_objectives(self) -> List[Objective]:
+        return self.objectives
 
-*Generated from project plan at `C:\Users\Andrew\.opencode\plan\game-project-plan.md`*
+    def start_objective_sequence(self) -> bool:
+        if not self.objectives:
+            return False
+        self.started = True
+        return True
+
+    def complete_objective(self, objective_id: str, merc_uuid: str) -> bool:
+        """Mark objective complete for a merc; requires previous objectives done."""
+        if not self.started:
+            return False
+        for index, obj in enumerate(self.objectives):
+            if obj.id != objective_id:
+                continue
+            if index > 0 and merc_uuid not in self.objectives[index - 1].completed_mercs:
+                return False
+            obj.completed_mercs.add(merc_uuid)
+            return True
+        return False
+
+    def merc_completed_all(self, merc_uuid: str) -> bool:
+        if not self.objectives:
+            return False
+        return all(merc_uuid in obj.completed_mercs for obj in self.objectives)
+
+    def attempt_extraction(self, merc_uuid: str) -> bool:
+        """Extraction succeeds only when the merc completed every objective in order."""
+        if not self.started or not self.objectives:
+            return False
+        return self.merc_completed_all(merc_uuid)
+
+
+def determine_end_state(mercenaries: Iterable[Mercenary]) -> str:
+    """Return ``completed``, ``all_dead`` or ``partial`` for a party outcome."""
+    mercs = list(mercenaries)
+    if not mercs:
+        return "all_dead"
+    extracted = sum(1 for m in mercs if m.state == "extracted")
+    dead = sum(1 for m in mercs if m.state == "dead")
+    if extracted == len(mercs):
+        return "completed"
+    if dead == len(mercs):
+        return "all_dead"
+    return "partial"
+
+
+def handle_unresolved_contract() -> str:
+    """ABORTED policy: restore pre-deployment state, no rewards."""
+    return "aborted"

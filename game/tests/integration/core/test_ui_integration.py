@@ -1,114 +1,96 @@
-# Integration Test — UI Screen Composition
+"""Integration test — UI/app flow, armory capacities and save persistence."""
 
-**Status:** Implemented (M3)  
-**Date:** 2026-12-24
+from __future__ import annotations
 
-## Overview
+import json
 
-Integration tests verifying UI screens compose with core modules correctly. Tests the complete flow: Hub → Armory → Mission → Results → Hub.
+import pytest
 
-## Test: Complete Flow from Profile to Results
+from app.main import AppFlow, Screen
+from core.roster import ClassCapacity, Mercenary
+from platform_services.save import (
+    CorruptedSaveError,
+    SchemaMismatchError,
+    get_profile,
+    save_profile,
+)
 
-```gdscript
-# Run full game flow through all UI screens
-func test_complete_ui_flow():
-	"""Verify Hub → Armory → Mission → Results → Hub flow."""
-	
-	var profile = SaveStore.get_profile()
-	assert profile.version >= 2, "Profile should be version 2+"
-	
-	# 1. Load roster and recruit merc
-	var merc_uuid = RosterManager.recruit_merc(5)
-	assert merc_uuid != "", "Should recruit mercenary"
-	
-	# 2. Generate contract offering
-	var contracts = ContractsManager.generate_offering(5)
-	assert contracts.size() >= 1, "Should offer at least one contract"
-	
-	# 3. Select and lock in contract
-	var selected = ContractsManager.select_contract(contracts[0], profile["roster"])
-	assert selected.id != "", "Should select contract"
-	
-	# 4. Start deployment (lock-in complete)
-	var deployment = ContractsManager.start_deployment(selected.id, profile["roster"])
-	assert deployment == true, "Deployment should start"
-	
-	# 5. Run objectives
-	var objectives = MissionManager.get_objectives(selected.id)
-	for obj in objectives:
-		Mercenary.complete_objective(obj.id, merc_uuid)
-	
-	# 6. Attempt extraction
-	var extracted = MissionManager.attempt_extraction(merc_uuid)
-	assert extracted, "Extraction should succeed (mercy of the game)"
-	
-	# 7. Apply rewards
-	var rewards = ContractsManager.finalize_rewards(true)
-	assert rewards["multiplier"] > 0, "Should have reward multiplier"
-	
-	# 8. Save profile
-	SaveStore.save_profile(profile)
-	assert True, "Save should succeed"
 
-## Test: Armory Capacity Enforcement
+class TestUINavigation:
+    def test_complete_flow_hub_armory_mission_results_hub(self):
+        flow = AppFlow()
+        assert flow.current == Screen.HUB
+        assert flow.go_to_armory() is True
+        assert flow.start_mission() is True
+        assert flow.finish_mission() is True
+        assert flow.return_to_hub() is True
+        assert flow.current == Screen.HUB
+        assert flow.history == [
+            Screen.HUB,
+            Screen.ARMORY,
+            Screen.MISSION,
+            Screen.RESULTS,
+            Screen.HUB,
+        ]
 
-func test_armory_capacity_enforced():
-	"""Verify armory respects equipment capacity."""
-	
-	var vanguard = Mercenary("m1", "vanguard", 100)
-	var marksman = Mercenary("m2", "marksman", 100)
-	var support = Mercenary("m3", "support", 50)
-	
-	# Vanguard can have 4 items, Marksman 3, Support 2
-	assert EquipmentManager.get_capacity("vanguard") == 4
-	assert EquipmentManager.get_capacity("marksman") == 3
-	assert EquipmentManager.get_capacity("support") == 2
-	
-	# Try to add beyond capacity
-	var can_add = EquipmentManager.can_add("vanguard", 4)
-	assert not can_add, "Should not be able to add 5th item"
+    def test_invalid_transition_rejected(self):
+        flow = AppFlow()
+        assert flow.start_mission() is False  # Must visit armory first
+        assert flow.finish_mission() is False
+        assert flow.history == [Screen.HUB]
 
-## Test: Mission Objective Sequence
+    def test_can_transition_queries(self):
+        flow = AppFlow()
+        assert flow.can_transition(Screen.ARMORY) is True
+        assert flow.can_transition(Screen.MISSION) is False
+        assert flow.can_transition(Screen.RESULTS) is False
 
-func test_mission_objectives_sequence():
-	"""Verify sequential objectives work correctly."""
-	
-	var contract_id = "contract_test_001"
-	var objectives = MissionManager.get_objectives(contract_id)
-	
-	assert objectives.size() >= 2, "Should have at least 2 objectives"
-	
-	# Start objective sequence
-	MissionManager.start_objective_sequence(contract_id)
-	
-	# Complete first objective
-	var merc_uuid = "merc_test_001"
-	Mercenary.complete_objective(objectives[0].id, merc_uuid)
-	
-	# Verify completion tracking
-	assert objectives[0].completed_mercs.has(merc_uuid), \
-		"Should track merc completion"
 
-## Test: Extraction Failure Case
+class TestArmoryCapacity:
+    def test_equipment_capacity_by_class(self):
+        assert ClassCapacity.get_class_capacity("vanguard") == 4
+        assert ClassCapacity.get_class_capacity("marksman") == 3
+        assert ClassCapacity.get_class_capacity("support") == 2
+        assert ClassCapacity.get_class_capacity("specialist") == 3
 
-func test_extraction_failure_case():
-	"""Verify extraction fails when objectives not complete."""
-	
-	var rng = RandomNumberGenerator.new()
-	rng.seed(123)  # Seed that causes failure
-	
-	var result = run_paper_loop("player_001", 5, 123)
-	assert not result.extracted, "Extraction should fail with this seed"
+    def test_can_equip_boundaries(self):
+        assert ClassCapacity.can_equip("vanguard", 3) is True
+        assert ClassCapacity.can_equip("vanguard", 4) is False
+        assert ClassCapacity.can_equip("support", 2) is False
 
-## Test: UI Navigation Completes Full Cycle
+    def test_merc_equipment_enforces_capacity(self):
+        support = Mercenary(uuid="m3", class_type="support")
+        assert support.equip("medkit")
+        assert support.equip("bandage")
+        assert support.equip("stim") is False
 
-func test_ui_navigation_cycle():
-	"""Verify Hub → Armory → Mission navigation works."""
-	
-	var hub = HubScreen.instance
-	var armory = ArmoryScreen.instance
-	var mission = MissionScreen.instance
-	
-	assert hub != "", "Hub screen should be instantiated"
-	assert armory != "", "Armory screen should be instantiated"
-	assert mission != "", "Mission screen should be instantiated"
+
+class TestSavePersistenceFlow:
+    def test_save_and_reload_profile(self, tmp_path):
+        profile = get_profile(tmp_path)
+        assert profile["version"] == 2
+        profile["profile"]["roster"] = ["merc_001"]
+        save_profile(profile, tmp_path)
+        reloaded = get_profile(tmp_path)
+        assert reloaded["profile"]["roster"] == ["merc_001"]
+        assert reloaded["settings"]["sound_enabled"] is True
+
+    def test_changed_profile_creates_backup(self, tmp_path):
+        profile = get_profile(tmp_path)
+        save_profile(profile, tmp_path)
+        profile["profile"]["roster"] = ["merc_002"]
+        save_profile(profile, tmp_path)
+        backups = list(tmp_path.glob("save.bak.*"))
+        assert len(backups) == 1
+
+    def test_corrupted_save_raises(self, tmp_path):
+        (tmp_path / "save.json").write_text("{not valid json", encoding="utf-8")
+        with pytest.raises(CorruptedSaveError):
+            get_profile(tmp_path)
+
+    def test_schema_invalid_save_raises(self, tmp_path):
+        (tmp_path / "save.json").write_text(json.dumps({"version": 2}), encoding="utf-8")
+        with pytest.raises(SchemaMismatchError):
+            get_profile(tmp_path)
+        with pytest.raises(SchemaMismatchError):
+            save_profile({"version": 2}, tmp_path)
