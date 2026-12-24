@@ -58,6 +58,23 @@ jobs:
           python -m pip install --upgrade pip
           pip install gdtoolkit==4.8.0 gdlint pytest
 
+      - name: Cache Godot 4.8-stable Linux
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/godot/4.8-stable-linux64
+          key: godot-4.8-stable-linux-${{ hashFiles('game/project.godot') }}
+
+      - name: Download and install Godot 4.8-stable Linux
+        run: |
+          wget https://downloads.godotengine.org/stable/linux/x64/godot_4.8-stable_linux.x86_64.zip
+          unzip godot_4.8-stable_linux.x86_64.zip
+          chmod +x godot-4.8-stable-linux-x86_64
+          sudo mv godot-4.8-stable-linux-x86_64 /usr/local/bin/godot
+
+      - name: Verify Godot installation
+        run: |
+          godot --version
+
       - name: GDScript formatting check
         run: |
           source .venv/bin/activate 2>/dev/null || $env:VENV_BIN="\${PWD}/.venv/Scripts"
@@ -94,9 +111,26 @@ jobs:
           python -m pip install --upgrade pip
           pip install pytest gnunet
 
+      - name: Cache Godot 4.8-stable Linux
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/godot/4.8-stable-linux64
+          key: godot-4.8-stable-linux-${{ hashFiles('game/project.godot') }}
+
+      - name: Download and install Godot 4.8-stable Linux
+        run: |
+          wget https://downloads.godotengine.org/stable/linux/x64/godot_4.8-stable_linux.x86_64.zip
+          unzip godot_4.8-stable_linux.x86_64.zip
+          chmod +x godot-4.8-stable-linux-x86_64
+          sudo mv godot-4.8-stable-linux-x86_64 /usr/local/bin/godot
+
+      - name: Verify Godot installation
+        run: |
+          godot --version
+
       - name: Run multiplayer scenarios
         run: |
           cd game/tests/harness
           python test_multiplayer.py \
             --scenario test_01_single_client_connect \
-            --scenario test_02_armory_lockin_enforced
+            --scenario test_02_lockin_enforced
