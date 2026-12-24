@@ -58,6 +58,7 @@ Required config files:
   behaviour.
 - Use `python tools/dev.py verify`, `python tools/dev.py test`,
   `python tools/dev.py coverage`, and the multiplayer harness before committing.
+- Keep `__init__.py` package markers only under `game/src/` and `game/tests/`.
 
 ## CI and Branch Protection
 

@@ -47,4 +47,4 @@ These rules are implemented and tested in the pure-Python in-process session mod
 
 ---
 
-*Generated from project plan at `C:\Users\Andrew\.opencode\plan\game-project-plan.md`*
+*Maintained in this repository; update alongside code and tests when an invariant changes.*

@@ -4,7 +4,13 @@ from __future__ import annotations
 
 import random
 
-from core.combat import Weapon, apply_armor_reduction, extract_merc, kill_merc
+from core.combat import (
+    Weapon,
+    apply_armor_reduction,
+    calculate_base_damage,
+    extract_merc,
+    kill_merc,
+)
 from core.contracts import DeploymentManager, generate_offering
 from core.missions import MissionManager, determine_end_state
 from core.progression import add_xp
@@ -86,7 +92,10 @@ class TestPaperLoop:
 
     def test_combat_damage_deterministic_and_armor_reduced(self):
         weapon = Weapon(damage_min=35, damage_max=45)
-        first = [apply_armor_reduction(max(1, int(random.Random(42).uniform(35, 45))), 2) for _ in range(3)]
-        damage = apply_armor_reduction(40, 2)
-        assert damage == 20
-        assert all(value >= 1 for value in first)
+        rng_a = random.Random(42)
+        rng_b = random.Random(42)
+        first = [apply_armor_reduction(calculate_base_damage(weapon, rng_a), 2) for _ in range(5)]
+        second = [apply_armor_reduction(calculate_base_damage(weapon, rng_b), 2) for _ in range(5)]
+        assert first == second
+        assert all(17 <= value <= 22 for value in first)  # 35-45 base, 50% armor reduction
+        assert apply_armor_reduction(40, 2) == 20

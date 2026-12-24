@@ -58,7 +58,6 @@ docs/
   design/                       Design specs and ADRs (some are design-only)
 .github/
   workflows/ci.yml              static, unit-integration, coverage, multiplayer, ci-required
-  workflows/multiplayer.yml     smoke (2 clients) + soak (6 clients)
   PULL_REQUEST_TEMPLATE.md      Merge checklist
 ```
 

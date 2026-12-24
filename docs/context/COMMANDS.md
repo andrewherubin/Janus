@@ -104,15 +104,10 @@ Rules:
 | `static` | `python tools/dev.py verify` |
 | `unit-integration` | `python -m pytest game/tests/unit game/tests/integration -v --tb=short` |
 | `coverage` | `python tools/dev.py coverage` (branch coverage >= 95%) |
-| `multiplayer` | harness scenarios 01 + 02 |
+| `multiplayer` | deterministic harness scenarios 01-05 (2-client + 6-client + failure/host-loss cases) |
 | `ci-required` | aggregate gate; passes only if all above pass |
 
-`.github/workflows/multiplayer.yml`:
-
-- `multiplayer-smoke`: scenarios 01 + 02
-- `multiplayer-6clients`: scenarios 03 + 05
-
-All jobs use `ubuntu-24.04`, Python 3.13, and `pip install -r tools/requirements.txt`.
+All jobs use `ubuntu-24.04`, Python 3.13, and `pip install -r tools/requirements.txt`. No duplicate workflow runs the same harness separately.
 
 ## Future Godot Commands (Not Active Yet)
 

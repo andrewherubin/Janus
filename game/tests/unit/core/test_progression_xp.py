@@ -1,7 +1,6 @@
 """Unit tests — progression XP curve, level ups and specialization unlocks."""
 
 import pytest
-
 from core.progression import (
     add_xp,
     check_specialization_unlock,

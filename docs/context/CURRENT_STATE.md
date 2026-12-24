@@ -46,9 +46,9 @@ python tools/dev.py coverage
 python game/tests/harness/test_multiplayer.py
 ```
 
-GitHub Actions workflows: `CI` (static, unit-integration, coverage,
-multiplayer, required aggregate `ci-required`) and `Multiplayer Tests`
-(smoke + 6-client soak) use only Python, pytest, and coverage.py.
+GitHub Actions workflow `CI` (static, unit-integration, coverage,
+multiplayer deterministic harness scenarios 01-05, and required aggregate
+`ci-required`) uses only Python, pytest, and coverage.py.
 
 ## Known Constraints
 

@@ -91,3 +91,11 @@ def test_invalid_content_json_is_rejected(tmp_path):
     (repo / "game" / "data" / "enemies.json").write_text("{broken", encoding="utf-8")
     errors = arch.check_tree(repo)
     assert any("enemies.json" in e and "invalid JSON" in e for e in errors)
+
+
+def test_unexpected_init_file_is_rejected(tmp_path):
+    repo = _make_repo(tmp_path)
+    stray = repo / "__init__.py"
+    stray.write_text("", encoding="utf-8")
+    errors = arch.check_tree(repo)
+    assert any("__init__.py" in e and "unexpected package marker" in e for e in errors)
