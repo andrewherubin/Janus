@@ -22,7 +22,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install pytest gdUnit4
+          pip install pytest
 
       - name: Run multiplayer scenarios (2 clients)
         run: |
@@ -46,7 +46,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install pytest gdUnit4
+          pip install pytest
 
       - name: Run multiplayer scenarios (6 clients)
         run: |
