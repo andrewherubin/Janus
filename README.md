@@ -1,26 +1,26 @@
 # Janus
 
-> Co-op historical mercenary shooter — Godot 4.8 target, pure-Python deterministic rules core.
+[![CI](https://github.com/andrewherubin/Janus/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/andrewherubin/Janus/actions/workflows/ci.yml)
 
-Janus is a first-person cooperative PvE historical mercenary shooter (1-6 players,
-persistent roster of up to 3 mercenaries per player, four classes, randomized
-contracts, extraction, permadeath, three eras) with peer-hosted multiplayer,
-local saves only, and **zero recurring operating cost**.
+Co-op historical mercenary shooter (Godot 4.8 target) with a pure-Python deterministic rules core.
 
-## Current Status
+Janus is a 1-6 player PvE extraction shooter concept: persistent rosters (up to 3 mercenaries per player), four classes, randomized contracts, permadeath, and three historical eras. The project is built around **local-only saves**, **host-authoritative multiplayer rules**, and **zero recurring operating cost**.
 
-The **pure-Python rules core, content loaders, local save/logging, session state
-machine, deterministic test harness, and CI are implemented and tested**.
+## Status
 
-The **Godot client layer is not implemented yet**: there are no scenes, UI
-scripts, FPS controller, or real ENet sockets. The repo intentionally contains no
-fake `.gd`/`.godot` placeholder files. See `docs/context/CURRENT_STATE.md` for the
-exact implemented-vs-planned list.
+| Area | Status |
+|---|---|
+| Pure-Python rules core (`core`, `content`, `platform_services`, `net`, `app`) | Implemented and tested |
+| Deterministic multiplayer session rules + harness (in-process) | Implemented and tested |
+| CI (`static`, `unit-integration`, `coverage`, `multiplayer`, `ci-required`) | Passing on GitHub Actions |
+| Branch coverage gate (`game/src`, branch) | Enforced at >= 95% (current ~99.65%) |
+| Godot client (scenes/UI/FPS/real ENet transport) | Not implemented yet (no fake placeholder files) |
+
+See [`docs/context/CURRENT_STATE.md`](docs/context/CURRENT_STATE.md) for the source-of-truth status.
 
 ## Quick Start
 
-Requirements: Python 3.13+ and `pip`. Godot is **not** required for the current
-test suite.
+Requirements: Python 3.13+ and `pip`. Godot is **not** required for the current test suite.
 
 ```bash
 python -m venv .venv
@@ -32,7 +32,7 @@ pip install -r tools/requirements.txt
 python tools/dev.py verify      # compile + guardrails + content validation
 python tools/dev.py test        # unit + integration tests
 python tools/dev.py coverage    # branch coverage over game/src, fails below 95%
-python game/tests/harness/test_multiplayer.py   # all 5 scenarios
+python game/tests/harness/test_multiplayer.py   # all 5 deterministic scenarios
 ```
 
 Run a single test file:
@@ -41,10 +41,9 @@ Run a single test file:
 python tools/dev.py test game/tests/unit/core/test_roster_recruitment.py
 ```
 
-## Project Structure
+## Project Layout
 
-```
-.coveragerc                 Coverage configuration (branch coverage >= 95% on game/src)
+```text
 game/src/core/              Pure deterministic rules (stdlib only)
 game/src/content/           JSON content loaders/validation
 game/src/platform_services/ Local save system and logging
@@ -54,18 +53,23 @@ game/data/                  Validated JSON content (eras, weapons, enemies)
 game/tests/                 Unit, integration, and harness tests
 tools/                      Dev CLI, content validator, repo guardrails
 docs/                       Architecture, design specs, ADRs, agent context
-.github/workflows/          CI: static, unit/integration, coverage, multiplayer, required gate
+.github/workflows/          CI with required coverage/multiplayer gate
 ```
 
-See `docs/ARCHITECTURE.md` for module boundaries and dependency rules.
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for boundaries and dependency rules.
+
+## Design Pillars
+
+- **Deterministic core**: rules are pure Python, testable headlessly, and RNG is injectable/seeded.
+- **Host-authoritative**: session/mission state decisions live on the host side.
+- **Local-only**: save data stays on disk (`JANUS_SAVE_DIR` or `~/.janus`); no accounts/cloud/telemetry.
+- **Zero recurring cost**: no paid services or required external infrastructure.
+- **Truthful repo state**: planned Godot/runtime work is documented, not faked with placeholder code.
 
 ## Contributing
 
-All changes must follow root `AGENTS.md` and `CONTRIBUTING.md`: real
-implementation only (no stubs or docs-as-code), tests for behaviour changes,
-branch coverage >= 95% over `game/src`, updated context docs, local verification
-passing, and green required CI check `ci-required`. `main` is protected.
+All changes must follow [`AGENTS.md`](AGENTS.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md): real implementation only (no stubs/docs-as-code), tests for behaviour changes, branch coverage >= 95% over `game/src`, updated context docs, local verification passing, and green required CI check `ci-required`. `main` is protected.
 
 ## License
 
-MIT — see `LICENSE`.
+MIT - see [`LICENSE`](LICENSE).
