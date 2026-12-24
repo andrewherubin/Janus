@@ -8,7 +8,7 @@ All commands run from the repository root.
 ## Prerequisites
 
 - Python 3.13+
-- `pip install -r tools/requirements.txt` (installs `pytest`)
+- `pip install -r tools/requirements.txt` (installs `pytest` and `coverage`)
 - Godot 4.8-stable is **not required** for the current Python core/tests
 
 ## Verify (Static Gates)
@@ -82,8 +82,18 @@ sockets or launch Godot.
 python tools/dev.py coverage
 ```
 
-Currently prints a placeholder notice; coverage tooling is not configured yet.
-Do not claim a coverage threshold until S2/tooling is actually implemented.
+Runs `game/tests/unit` and `game/tests/integration` under `coverage.py`
+(pinned in `tools/requirements.txt`) with branch coverage over `game/src`,
+then prints the report and fails if total branch coverage is below the threshold
+in `.coveragerc` (currently **95%**). The current baseline is ~99.6% branch
+coverage.
+
+Rules:
+- Scope is production code under `game/src`; tests/data/tools are not measured.
+- Do not lower `.coveragerc` `fail_under` to make a failing PR pass; add real
+  tests for uncovered behaviour instead.
+- Do not add a paid coverage service/upload step; the gate is local + CI log
+  based and uses only the pinned `coverage` package.
 
 ## CI Workflows
 
@@ -93,6 +103,7 @@ Do not claim a coverage threshold until S2/tooling is actually implemented.
 |-----|---------|
 | `static` | `python tools/dev.py verify` |
 | `unit-integration` | `python -m pytest game/tests/unit game/tests/integration -v --tb=short` |
+| `coverage` | `python tools/dev.py coverage` (branch coverage >= 95%) |
 | `multiplayer` | harness scenarios 01 + 02 |
 | `ci-required` | aggregate gate; passes only if all above pass |
 

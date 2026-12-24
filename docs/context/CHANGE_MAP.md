@@ -21,24 +21,26 @@ changing it. Status must match `docs/context/CURRENT_STATE.md`.
 
 | Feature | Source/data | Primary tests |
 |---------|-------------|---------------|
-| Eras (3), weapons (5), enemies (5) loading + validation | `game/data/*.json`, `game/src/content/loaders.py` | `game/tests/integration/core/test_combat_vertical_slice.py`, `tools/validate_content.py` |
-| Save schema v2, atomic save, changed-save backup, corruption/schema errors, journal helpers | `game/src/platform_services/save.py` | `game/tests/integration/core/test_paper_loop.py`, `game/tests/integration/core/test_ui_integration.py` |
-| JSONL logging helper | `game/src/platform_services/logging.py` | compile/import only |
+| Eras (3), weapons (5), enemies (5) loading + validation, strict validation errors, missing/corrupt file errors | `game/data/*.json`, `game/src/content/loaders.py` | `game/tests/integration/core/test_combat_vertical_slice.py`, `game/tests/integration/content/test_loaders_validation.py`, `tools/validate_content.py` |
+| Save schema v2, atomic save, changed-save backup, corruption/schema errors, journal helpers, backup recovery | `game/src/platform_services/save.py` | `game/tests/integration/platform_services/test_save_service.py`, `game/tests/integration/core/test_paper_loop.py`, `game/tests/integration/core/test_ui_integration.py` |
+| JSONL logging helper (levels, threshold filtering, JSONL output) | `game/src/platform_services/logging.py` | `game/tests/unit/platform_services/test_logging.py` |
 
 ## Harness and Tooling (Implemented)
 
 | Feature | Source | Primary tests |
 |---------|--------|---------------|
 | Deterministic multiplayer scenarios (`test_01`..`test_05`) | `game/tests/harness/test_multiplayer.py` | harness CLI and pytest collection |
-| Repository guardrails (no Markdown-as-code, no stubs, layer imports, required context files, valid JSON) | `tools/check_architecture.py` | `game/tests/unit/tools/test_repo_guardrails.py` |
+| Repository guardrails (no Markdown-as-code, no stubs, layer imports, required context/config files, valid JSON) | `tools/check_architecture.py` | `game/tests/unit/tools/test_repo_guardrails.py` |
 | Content validation CLI | `tools/validate_content.py` | guardrail tests + verification |
-| Dev CLI (`verify`, `test [paths]`, `multi`/`test-multiplayer`, `coverage` placeholder) | `tools/dev.py` | manual/CI invocation |
+| Coverage gate (branch coverage over `game/src`, `fail_under=95`) | `.coveragerc`, `tools/dev.py coverage` | `coverage` CI job, guardrail config test |
+| Dev CLI (`verify`, `test [paths]`, `coverage`, `multi`/`test-multiplayer`) | `tools/dev.py` | manual/CI invocation |
 
 ## Planned / Not Implemented
 
 - Godot project, scenes, UI screens, autoloads, FPS/combat nodes
 - Real ENet networking and multi-process harness
-- Runtime flags, debug overlay, JSON Schema files, coverage tooling
+- Runtime flags, debug overlay, JSON Schema files
+- GDScript/Godot coverage tooling
 
 When any planned item is implemented, update this table and
 `docs/context/CURRENT_STATE.md` in the same PR.

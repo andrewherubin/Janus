@@ -158,12 +158,3 @@ def recruit_merc(rng_seed: Optional[int] = None, level: int = 1,
     rarity = RecruitProbability(rng=rng, level=level).roll_for_rarity()
     merc_uuid = f"merc-{rng.getrandbits(64):016x}" if rng_seed is not None else str(_uuid.uuid4())
     return Mercenary(uuid=merc_uuid, class_type=class_type, rarity=rarity, level=level)
-
-
-def test_recruit_deterministic(rng_seed: int = 42) -> str:
-    """Verify the same seed produces the same mercenary."""
-    first = recruit_merc(rng_seed)
-    second = recruit_merc(rng_seed)
-    assert first.uuid == second.uuid, f"Determinism failed: {first.uuid} != {second.uuid}"
-    assert first.rarity == second.rarity
-    return first.rarity

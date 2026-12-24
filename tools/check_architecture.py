@@ -38,6 +38,11 @@ REQUIRED_CONTEXT_FILES = [
     "docs/context/STATE_OWNERSHIP.md",
 ]
 
+REQUIRED_CONFIG_FILES = [
+    ".coveragerc",
+    "tools/requirements.txt",
+]
+
 MARKDOWN_MARKERS = ("`" * 3, "**Status" + ":**")
 
 
@@ -179,6 +184,10 @@ def check_tree(repo_root: Path) -> List[str]:
     for required in REQUIRED_CONTEXT_FILES:
         if not (repo_root / required).is_file():
             errors.append(f"missing required context file: {required}")
+
+    for required in REQUIRED_CONFIG_FILES:
+        if not (repo_root / required).is_file():
+            errors.append(f"missing required config file: {required}")
 
     src_root = repo_root / "game" / "src"
     if src_root.is_dir():

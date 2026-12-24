@@ -16,10 +16,11 @@ Read it fully before editing. If instructions conflict, the stricter rule wins.
 
 - **Implemented and tested:** pure-Python rules/core, content loaders, local
   save/logging services, app screen state machine, deterministic in-process
-  multiplayer session rules, pytest suites, and the deterministic harness.
+  multiplayer session rules, pytest suites, the deterministic harness, and the
+  branch-coverage gate (>= 95% over `game/src`).
 - **Not implemented:** Godot scenes/project file, GDScript UI, FPS controller,
   combat rendering, actual ENet/socket transport, autoloads, runtime flags,
-  debug overlay, JSON Schema files, coverage tooling.
+  debug overlay, JSON Schema files, Godot/GDScript coverage tooling.
 - `game/src/ui/`, `game/world/`, `game/project.godot`, and `game/main.godot` are
   intentionally absent. Do not add documentation or stubs with `.gd`/`.godot`
   extensions to simulate implementation.
@@ -74,13 +75,16 @@ docs/                       design, ADRs, and required context files
   sleeps, no real network, no dependency on a Godot install.
 - Use `tmp_path` for save tests; never write into the repo during tests.
 - Content changes must still pass `python tools/dev.py verify`.
+- Coverage gate: `python tools/dev.py coverage` measures branch coverage over
+  `game/src` using `.coveragerc` and fails below **95%**. New behaviour needs
+  tests that keep the gate green; never lower `fail_under` to make a PR pass.
 
 ## Required Workflow
 
 1. `git status` and read current context; do not build on uncommitted changes
    you did not inspect.
 2. Implement the smallest complete, functional slice.
-3. Add/update tests.
+3. Add/update tests, including enough coverage for new branches.
 4. Update context docs affected by the change, at minimum
    `docs/context/CURRENT_STATE.md` and `docs/context/CHANGE_MAP.md` when
    features/structure change.
@@ -88,6 +92,7 @@ docs/                       design, ADRs, and required context files
    ```bash
    python tools/dev.py verify
    python tools/dev.py test
+   python tools/dev.py coverage
    python game/tests/harness/test_multiplayer.py
    ```
 6. Commit with sign-off (`git commit --signoff`), open/use a PR, and wait for
@@ -100,10 +105,11 @@ docs/                       design, ADRs, and required context files
 - [ ] Tests cover new behaviour and regression cases; all tests pass.
 - [ ] `python tools/dev.py verify` passes (compile, guardrails, content).
 - [ ] `python tools/dev.py test` passes.
+- [ ] `python tools/dev.py coverage` passes (branch coverage >= 95% on `game/src`).
 - [ ] Multiplayer harness scenarios pass when net/session logic is touched.
 - [ ] `CURRENT_STATE.md` and `CHANGE_MAP.md` reflect reality.
 - [ ] No secrets, telemetry, paid services, cloud storage, or new runtime deps.
-- [ ] CI required check `ci-required` is green on GitHub.
+- [ ] CI required check `ci-required` is green on GitHub (includes `coverage`).
 
 If a task is partial, leave it unmerged or clearly behind a documented
 "not implemented" status; never present plans as finished work.

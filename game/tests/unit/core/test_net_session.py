@@ -134,3 +134,13 @@ class TestLateJoinAndHostLoss:
         assert session.complete_mission() is True
         assert session.state == SessionState.ENDED
         assert session.end_reason == "mission_complete"
+
+    def test_session_guard_checks_for_unknown_or_wrong_state(self):
+        session = _full_session(1)
+        assert session.lock_in("ghost") is False
+        assert session.unlock("ghost") is False
+        assert session.complete_mission() is False  # not in mission
+        assert session.unlock("client_0") is True
+        session.disconnect("client_0")
+        assert session.lock_in("client_0") is False
+        assert session.unlock("client_0") is False

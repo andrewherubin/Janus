@@ -90,9 +90,6 @@ class DeploymentManager:
         """Select an offered contract and enter LOCKING (idempotent)."""
         if option is None:
             return False
-        if not roster.can_recruit() and len(roster.mercs) == 0:
-            # A full roster is valid; only an empty roster with no mercs cannot deploy.
-            return False
         if len(roster.mercs) == 0:
             return False
         if self.state not in (ContractState.OFFERED, ContractState.LOCKING):

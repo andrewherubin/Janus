@@ -62,6 +62,11 @@ class TestRecruitProbability:
         for _ in range(100):
             assert roller.roll_for_rarity() in {"common", "uncommon", "rare"}
 
+    def test_probability_properties_sum_to_one(self):
+        roller = RecruitProbability(seed=7, level=3)
+        assert roller.rare_chance + roller.common_chance + roller.uncommon_chance == pytest.approx(1.0)
+        assert roller.uncommon_chance == pytest.approx(1.0 - roller.common_chance - roller.rare_chance)
+
 
 class TestRecruitMerc:
     def test_seeded_recruitment_is_deterministic(self):
@@ -75,6 +80,13 @@ class TestRecruitMerc:
     def test_unknown_class_rejected(self):
         with pytest.raises(ValueError):
             recruit_merc(rng_seed=1, class_type="wizard")
+
+    def test_unseeded_recruitment_returns_uuid(self):
+        first = recruit_merc(class_type="support")
+        second = recruit_merc(class_type="support")
+        assert first.uuid and second.uuid
+        assert first.uuid != second.uuid
+        assert first.rarity in {"common", "uncommon", "rare"}
 
 
 class TestClassCapacity:
@@ -91,9 +103,16 @@ class TestClassCapacity:
     def test_equip_respects_capacity_and_uniqueness(self):
         merc = Mercenary(uuid="m1", class_type="support")
         assert merc.equip("item_a")
+        assert merc.equip("item_a") is False  # duplicate while capacity remains
         assert merc.equip("item_b")
         assert not merc.equip("item_c")  # capacity 2 reached
         assert not merc.equip("item_a")  # duplicates rejected
+
+    def test_can_equip_without_item_id_allows_slot_check(self):
+        merc = Mercenary(uuid="m1", class_type="support")
+        assert merc.can_equip() is True
+        assert merc.equip("a") and merc.equip("b")
+        assert merc.can_equip() is False
 
     def test_vanguard_can_equip_four(self):
         merc = Mercenary(uuid="m2", class_type="vanguard")
@@ -117,3 +136,10 @@ class TestPlayerRoster:
         roster.add_merc(merc)
         assert roster.get_merc("m1") is merc
         assert roster.get_merc("missing") is None
+
+    def test_mercenaries_property_returns_backing_list(self):
+        roster = PlayerRoster("player_1")
+        merc = Mercenary(uuid="m1")
+        roster.add_merc(merc)
+        assert roster.mercenaries == [merc]
+        assert roster.mercenaries is roster.mercs

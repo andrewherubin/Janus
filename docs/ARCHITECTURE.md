@@ -9,11 +9,12 @@
 AGENTS.md                       Canonical agent rules and merge gate
 README.md, CONTRIBUTING.md      Setup and contribution policy
 pytest.ini                      pytest config (pythonpath=game/src)
+.coveragerc                     coverage.py config (branch coverage, fail_under=95)
 tools/
-  dev.py                        Dev CLI: verify, test [paths], multi
-  check_architecture.py         Guardrails: layers, stubs, docs-as-code, context files
+  dev.py                        Dev CLI: verify, test [paths], coverage, multi
+  check_architecture.py         Guardrails: layers, stubs, docs-as-code, config/context files
   validate_content.py           Validate game/data JSON via production loaders
-  requirements.txt              Python dev/test dependency (pytest)
+  requirements.txt              Python dev/test dependencies (pytest, coverage)
 game/
   README.md                     Current game-dir status (no Godot project yet)
   data/
@@ -38,8 +39,11 @@ game/
       main.py                   Screen flow state machine
   tests/
     unit/core/                  Module-level tests
+    unit/platform_services/     Logging service unit tests
     unit/tools/                 Tooling/guardrail tests
     integration/core/           Cross-module + filesystem tests
+    integration/content/        Loader validation / failure-mode tests
+    integration/platform_services/ Save persistence/backup/recovery tests
     harness/test_multiplayer.py Deterministic scenario CLI
     test_runner.py              Convenience runner for unit+integration
 docs/
@@ -53,7 +57,7 @@ docs/
     COMMANDS.md                 Exact local/CI commands
   design/                       Design specs and ADRs (some are design-only)
 .github/
-  workflows/ci.yml              static, unit-integration, multiplayer, ci-required
+  workflows/ci.yml              static, unit-integration, coverage, multiplayer, ci-required
   workflows/multiplayer.yml     smoke (2 clients) + soak (6 clients)
   PULL_REQUEST_TEMPLATE.md      Merge checklist
 ```
@@ -76,16 +80,20 @@ Additional enforced rules:
 - No placeholder production functions/classes (`pass`/`...`/`NotImplementedError`).
 - No Markdown artifacts in `.py`/`.gd` source.
 - All `game/data/*.json` must parse as non-empty objects and validate via loaders.
-- Required context files must exist.
+- Required context files and config files (`.coveragerc`, `tools/requirements.txt`)
+  must exist.
+- Branch coverage over `game/src` must be >= 95%, enforced by `.coveragerc`
+  (`fail_under = 95`) via `python tools/dev.py coverage` and the CI `coverage`
+  job. Do not lower the threshold; add tests instead.
 
 ## Implemented vs Planned Runtime
 
 - **Implemented:** Python modules listed above, tested via pytest and the
-  deterministic in-process multiplayer harness. CI runs on `ubuntu-24.04`
-  without Godot.
+  deterministic in-process multiplayer harness, with branch coverage >= 95%
+  enforced. CI runs on `ubuntu-24.04` without Godot.
 - **Planned (not present):** Godot 4.8 project file/scenes, GDScript UI, FPS
   controller, enemy nodes, real ENet transport/sockets, runtime flags, debug
-  overlay, JSON Schema files, coverage tooling.
+  overlay, JSON Schema files, Godot/GDScript coverage tooling.
 
 ## Design Principles
 
