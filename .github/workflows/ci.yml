@@ -76,7 +76,7 @@ jobs:
         run: python tools/dev.py coverage
 
   multiplayer:
-    name: Multiplayer smoke test (2 clients)
+    name: Multiplayer scenarios (deterministic harness)
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
@@ -96,7 +96,10 @@ jobs:
         run: |
           python game/tests/harness/test_multiplayer.py \
             --scenario test_01_single_client_connect \
-            --scenario test_02_lockin_enforced
+            --scenario test_02_lockin_enforced \
+            --scenario test_03_mission_start_6_players \
+            --scenario test_04_late_join_rejected \
+            --scenario test_05_host_loss_session_end
 
   ci-required:
     name: ci-required

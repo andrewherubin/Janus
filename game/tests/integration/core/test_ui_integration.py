@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 
 import pytest
-
 from app.main import AppFlow, Screen
 from core.roster import ClassCapacity, Mercenary
 from platform_services.save import (

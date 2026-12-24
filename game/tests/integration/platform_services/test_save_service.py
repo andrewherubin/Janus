@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 
 import pytest
-
 from platform_services.save import (
     CorruptedSaveError,
     SaveError,

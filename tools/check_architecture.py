@@ -11,7 +11,7 @@ import ast
 import json
 import sys
 from pathlib import Path
-from typing import Dict, Iterable, List, Set
+from typing import Dict, List, Set
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -197,6 +197,16 @@ def check_tree(repo_root: Path) -> List[str]:
                 errors.append(
                     f"game/src/{name}: package name shadows Python stdlib module; rename it"
                 )
+
+    for path in repo_root.rglob("__init__.py"):
+        if "__pycache__" in path.parts or ".venv" in path.parts or ".git" in path.parts:
+            continue
+        rel = path.relative_to(repo_root)
+        allowed = rel.parts[:2] in {("game", "src"), ("game", "tests")}
+        if not allowed:
+            errors.append(
+                f"{rel}: unexpected package marker; keep __init__.py only under game/src or game/tests"
+            )
 
     targets = [
         repo_root / "game" / "src",

@@ -3,7 +3,6 @@
 import random
 
 import pytest
-
 from core.combat import (
     Weapon,
     apply_armor_reduction,

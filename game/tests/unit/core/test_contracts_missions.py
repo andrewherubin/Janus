@@ -3,7 +3,6 @@
 import random
 
 import pytest
-
 from core.contracts import (
     ContractState,
     DeploymentManager,

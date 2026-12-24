@@ -1,6 +1,28 @@
 * text=auto eol=lf
-*.py text=auto eol=lf
-*.gd text=auto eol=lf
-*.json text=auto eol=lf
-project.godot text=auto eol=lf
-main.godot text=auto eol=lf
+
+*.py text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.toml text eol=lf
+*.txt text eol=lf
+*.cfg text eol=lf
+*.ini text eol=lf
+*.gd text eol=lf
+*.tscn text eol=lf
+*.tres text eol=lf
+.gitattributes text eol=lf
+.gitignore text eol=lf
+.coveragerc text eol=lf
+LICENSE text eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.wav binary
+*.ogg binary
+*.mp3 binary
+*.ttf binary
+*.otf binary
