@@ -53,4 +53,4 @@ jobs:
           cd game/tests/harness
           python test_multiplayer.py \
             --scenario test_03_mission_start_6_players \
-            --scenario test_06_host_loss_session_end
+            --scenario test_05_host_loss_session_end
