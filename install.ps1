@@ -75,9 +75,10 @@ Write-Host "Repo: $repoRoot"
 Write-Step "Checking prerequisites"
 $git = Get-Command git -ErrorAction SilentlyContinue
 if (-not $git) {
-    Fail "git was not found on PATH. Install Git for Windows, then run this script again."
+    Write-Warn "git was not found on PATH. Install Git for Windows to use update.cmd later."
+} else {
+    Write-Ok "git found: $($git.Source)"
 }
-Write-Ok "git found: $($git.Source)"
 
 $python = Resolve-Python
 if (-not $python) {
