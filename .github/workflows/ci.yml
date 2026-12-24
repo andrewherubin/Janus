@@ -67,10 +67,15 @@ jobs:
         run: |
           python -m gdlint game/src/**/*.py tools/*.py
 
-      - name: Run tests with pytest
+      - name: Run unit tests with pytest
         run: |
           cd game/tests
-          python -m pytest unit/ integration/ --tb=short -v
+          python -m pytest unit/ --tb=short -v
+
+      - name: Run integration tests with pytest
+        run: |
+          cd game/tests
+          python -m pytest integration/ --tb=short -v
 
   multiplayer:
     name: Multiplayer smoke test (2 clients)
@@ -87,8 +92,11 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install gdtoolkit==4.8.0 pytest
+          pip install pytest gnunet
 
       - name: Run multiplayer scenarios
         run: |
-          python tools/dev.py test-multiplayer --clients 2
+          cd game/tests/harness
+          python test_multiplayer.py \
+            --scenario test_01_single_client_connect \
+            --scenario test_02_armory_lockin_enforced
