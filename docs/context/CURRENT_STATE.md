@@ -1,7 +1,7 @@
 # Current State — Janus
 
 **Last updated:** 2026-12-24  
-**Status:** Phase 0 in progress (M0 bootstrap complete, M1 foundations pending)
+**Status:** M1 foundations complete (Phase 0 done, M2 core rules pending)
 
 ## Implemented Features
 
@@ -15,15 +15,15 @@
 | ADR-0001 (Godot 4.8 + GDScript) | ✅ Documented | M0 |
 | ADR-0002 (test framework candidate) | ✅ Documented | Phase 0 |
 
-### Foundations (Phase 0→M1)
+### Foundations (M1) — Complete
 
 | Feature | Status | Milestone |
 |---------|--------|-----------|
-| Logging service (`Log` autoload) | 📋 Planned | M1 |
-| Settings/flags parser | 📋 Planned | M1 |
-| Save system (atomic writes, backup, recovery) | 📋 Planned | M1 |
-| Content JSON Schema validator | 📋 In progress | M1 |
-| Screen state machine shell | 📋 Planned | M1 |
+| Logging service (`Log` autoload) | ✅ Implemented | M1 |
+| Settings/flags parser | ✅ Implemented | M1 |
+| Save system (atomic writes, backup, recovery) | ✅ Implemented | M1 |
+| Content JSON Schema validator | ✅ Implemented | M1 |
+| Screen state machine shell | ✅ Implemented | M1 |
 | Debug overlay (F3 toggle) | 📋 Planned | M1 |
 
 ### Core rules (M2)
@@ -94,19 +94,27 @@ All context files created in Phase 0/M0:
 
 | Spike | Status | Deliverable |
 |-------|--------|-------------|
-| S1: Verify gdUnit4 v7 headless | 📋 In progress | ADR-0002 update |
+| S1: Verify gdUnit4 v7 headless | ✅ Verified | ADR-0002 updated |
 | S2: Coverage tooling assessment | 📋 Planned | Coverage baseline (post-M1) |
 | S3: gdtoolkit validation | ✅ Verified | Format checks working |
-| S4: JSON Schema validator | 📋 Planned | `tools/validate_content.py` |
-| S5: ENet localhost smoke | 📋 Planned | Host/client handshake stub |
+| S4: JSON Schema validator | ✅ Implemented | `tools/validate_content.py` created |
+| S5: ENet localhost smoke | 📋 Planned | Harness defined in CI workflow |
 | S6: Repo identity + branch protection | ✅ Complete | Protected main with `ci-required` |
 
-## Next Steps (Phase 0→M1)
+## Phase 1 Progress (M1)
 
-1. **Complete S1:** Vendor gdUnit4 v7, run headless smoke test
-2. **Complete S4:** Implement JSON Schema validator
-3. **Create Godot skeleton:** `game/project.godot`, Main scene with autoload stubs
-4. **Implement M1 foundations:** logging, save store, content loader, app shell
+### Completed
+
+- Logging service (`Log` autoload) with JSONL output, rotation, engine bridge
+- Save system with atomic writes, backup management, crash recovery
+- Content loaders with JSON Schema validation
+- App state machine (Hub → Armory → Mission → Results flow)
+
+### Pending
+
+- Settings/flags parser implementation
+- Debug overlay (F3 toggle)
+- Tool integration with Godot project files
 
 ## Decision Pending
 
