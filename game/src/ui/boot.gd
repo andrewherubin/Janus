@@ -15,6 +15,7 @@ func _ready() -> void:
 	_status_label.text = "Update status: not checked."
 	_check_button.pressed.connect(_on_check_updates_pressed)
 	_update_button.pressed.connect(_on_update_pressed)
+	_add_play_button()
 
 
 func _project_root() -> String:
@@ -118,3 +119,13 @@ func _on_update_pressed() -> void:
 		return
 
 	_status_label.text = "Update status: no updater script found in %s." % root
+
+
+func _add_play_button() -> void:
+	var play := Button.new()
+	play.text = "Play (Hub)"
+	play.pressed.connect(func(): get_tree().change_scene_to_file("res://game/src/ui/hub.tscn"))
+	var row := get_node_or_null("%VersionLabel")
+	if row != null and row.get_parent() != null:
+		row.get_parent().add_child(play)
+		row.get_parent().move_child(play, row.get_index() + 1)

@@ -27,3 +27,15 @@ func test_version_file_exists() -> void:
 	var text := file.get_as_text().strip_edges()
 	file.close()
 	assert_false(text.is_empty(), "VERSION file should not be empty")
+
+
+func test_flow_scenes_load() -> void:
+	var paths := [
+		"res://game/src/ui/hub.tscn",
+		"res://game/src/ui/armory.tscn",
+		"res://game/src/ui/mission.tscn",
+		"res://game/src/ui/results.tscn",
+	]
+	for path in paths:
+		var scene: PackedScene = load(path) as PackedScene
+		assert_is_not_null(scene, "scene should load: %s" % path)
