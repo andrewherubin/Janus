@@ -42,6 +42,15 @@ SCENARIOS = {
             {"action": "LATE_JOIN", "params": {"client_port": 30002}},
         ]
     },
+    "test_05_host_loss_session_end": {
+        "name": "Host loses connection triggers session end",
+        "players": 3,  # 1 host + 2 clients
+        "steps": [
+            {"action": "CONNECT", "params": {"port": 30001}},
+            {"action": "LOCK_IN", "params": {}},
+            {"action": "HOST_LOSS", "params": {}},
+        ]
+    },
 }
 
 
