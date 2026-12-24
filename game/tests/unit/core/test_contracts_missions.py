@@ -57,12 +57,30 @@ class TestContractOffering:
         assert option.reward_hidden is False
         assert revealed["id"] == option.id
 
+    def test_offering_count_is_clamped_and_default_rng_works(self):
+        assert len(generate_offering(1, rng=random.Random(1), count=0)) == 2
+        assert len(generate_offering(1, rng=random.Random(1), count=5)) == 3
+        assert len(generate_offering(1, rng=random.Random(1), count=2)) == 2
+        assert 2 <= len(generate_offering()) <= 3
+
 
 class TestDeploymentLifecycle:
-    def test_select_requires_non_empty_roster(self):
+    def test_select_requires_option_and_non_empty_roster(self):
         manager = DeploymentManager()
         option = generate_offering(1, rng=random.Random(1))[0]
+        assert manager.select_contract(None, _roster()) is False
         assert manager.select_contract(option, PlayerRoster("empty")) is False
+
+    def test_select_rejected_after_deployment_completes(self):
+        roster = _roster()
+        option = generate_offering(1, rng=random.Random(3))[0]
+        manager = DeploymentManager()
+        assert manager.select_contract(option, roster) is True
+        assert manager.lock_in(option.id, roster) is True
+        manager.set_all_players_locked(True)
+        assert manager.start_deployment(option.id, roster) is True
+        assert manager.finalize_rewards(True)["success"] is True
+        assert manager.select_contract(option, roster) is False
 
     def test_lock_in_gating_blocks_start_until_all_locked(self):
         roster = _roster()
@@ -106,6 +124,39 @@ class TestDeploymentLifecycle:
         manager.select_contract(option, _roster())
         assert manager.abort_unresolved() is True
         assert manager.state == ContractState.ABORTED
+
+    def test_lock_in_requires_matching_contract_and_non_empty_roster(self):
+        manager = DeploymentManager()
+        option = generate_offering(1, rng=random.Random(4))[0]
+        assert manager.lock_in(option.id, _roster()) is False  # nothing selected
+        manager.select_contract(option, _roster())
+        assert manager.lock_in("wrong_id", _roster()) is False
+        assert manager.lock_in(option.id, PlayerRoster("empty")) is False
+
+    def test_start_deployment_guards_state_and_roster(self):
+        roster = _roster()
+        option = generate_offering(1, rng=random.Random(5))[0]
+        manager = DeploymentManager()
+        manager.select_contract(option, roster)
+        manager.set_all_players_locked(True)
+        assert manager.start_deployment(option.id, PlayerRoster("empty")) is False
+        assert manager.start_deployment(option.id, roster) is True
+        assert manager.start_deployment(option.id, roster) is False  # already deployed
+
+    def test_finalize_rewards_requires_deployed_state(self):
+        manager = DeploymentManager()
+        assert manager.finalize_rewards(True) == {"applied": False, "reason": "not_deployed"}
+
+    def test_finalize_rewards_falls_back_to_level_multiplier_without_selection(self):
+        roster = _roster()
+        option = generate_offering(1, rng=random.Random(6))[0]
+        manager = DeploymentManager(player_level=4)
+        manager.select_contract(option, roster)
+        manager.set_all_players_locked(True)
+        manager.start_deployment(option.id, roster)
+        manager.selected = None
+        rewards = manager.finalize_rewards(True)
+        assert rewards["multiplier"] == pytest.approx(1.3)
 
 
 class TestMissions:
@@ -157,3 +208,22 @@ class TestMissions:
         assert missions.complete_objective("a", "m1")
         assert missions.complete_objective("b", "m1")
         assert missions.attempt_extraction("m1")
+
+    def test_objective_completed_property(self):
+        objective = Objective(id="a")
+        assert objective.completed is False
+        objective.completed_mercs.add("m1")
+        assert objective.completed is True
+
+    def test_empty_objective_list_cannot_start_or_extract(self):
+        missions = MissionManager("c3", [])
+        assert missions.start_objective_sequence() is False
+        assert missions.merc_completed_all("m1") is False
+        assert missions.attempt_extraction("m1") is False
+
+    def test_unknown_objective_and_extraction_before_start_rejected(self):
+        missions = MissionManager("c4")
+        assert missions.complete_objective("does_not_exist", "m1") is False
+        assert missions.attempt_extraction("m1") is False
+        missions.start_objective_sequence()
+        assert missions.complete_objective("does_not_exist", "m1") is False

@@ -31,6 +31,7 @@ pip install -r tools/requirements.txt
 
 python tools/dev.py verify      # compile + guardrails + content validation
 python tools/dev.py test        # unit + integration tests
+python tools/dev.py coverage    # branch coverage over game/src, fails below 95%
 python game/tests/harness/test_multiplayer.py   # all 5 scenarios
 ```
 
@@ -43,6 +44,7 @@ python tools/dev.py test game/tests/unit/core/test_roster_recruitment.py
 ## Project Structure
 
 ```
+.coveragerc                 Coverage configuration (branch coverage >= 95% on game/src)
 game/src/core/              Pure deterministic rules (stdlib only)
 game/src/content/           JSON content loaders/validation
 game/src/platform_services/ Local save system and logging
@@ -52,7 +54,7 @@ game/data/                  Validated JSON content (eras, weapons, enemies)
 game/tests/                 Unit, integration, and harness tests
 tools/                      Dev CLI, content validator, repo guardrails
 docs/                       Architecture, design specs, ADRs, agent context
-.github/workflows/          CI: static, unit/integration, multiplayer, required gate
+.github/workflows/          CI: static, unit/integration, coverage, multiplayer, required gate
 ```
 
 See `docs/ARCHITECTURE.md` for module boundaries and dependency rules.
@@ -61,8 +63,8 @@ See `docs/ARCHITECTURE.md` for module boundaries and dependency rules.
 
 All changes must follow root `AGENTS.md` and `CONTRIBUTING.md`: real
 implementation only (no stubs or docs-as-code), tests for behaviour changes,
-updated context docs, local verification passing, and green required CI check
-`ci-required`. `main` is protected.
+branch coverage >= 95% over `game/src`, updated context docs, local verification
+passing, and green required CI check `ci-required`. `main` is protected.
 
 ## License
 

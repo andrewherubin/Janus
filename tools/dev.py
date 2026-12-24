@@ -97,8 +97,43 @@ def test(paths: List[str]) -> int:
 
 
 def coverage() -> int:
-    """Coverage assessment placeholder (no coverage tool configured yet)."""
-    print("Coverage assessment is not configured yet; run 'python tools/dev.py test'.")
+    """Run unit/integration tests under branch coverage and enforce the threshold."""
+    code, _, _ = run_command(
+        [
+            sys.executable,
+            "-m",
+            "coverage",
+            "run",
+            "--rcfile",
+            str(REPO_ROOT / ".coveragerc"),
+            "-m",
+            "pytest",
+            "game/tests/unit",
+            "game/tests/integration",
+            "-q",
+        ],
+        capture=False,
+    )
+    if code != 0:
+        print(f"FAIL coverage test run (exit {code})")
+        return code
+
+    code, _, _ = run_command(
+        [
+            sys.executable,
+            "-m",
+            "coverage",
+            "report",
+            "--rcfile",
+            str(REPO_ROOT / ".coveragerc"),
+        ],
+        capture=False,
+    )
+    if code != 0:
+        print(f"FAIL coverage threshold not met (exit {code})")
+        return code
+
+    print("PASS coverage gate")
     return 0
 
 

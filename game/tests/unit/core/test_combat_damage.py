@@ -98,3 +98,22 @@ class TestRevive:
         target = Mercenary(uuid="t1", max_health=100, health=10)
         reviver = Mercenary(uuid="r1", class_type="support", health=25)
         assert perform_revive(reviver, target) is False
+
+    def test_dead_reviver_or_target_cannot_revive(self):
+        target = Mercenary(uuid="t1", max_health=100, health=10)
+        dead_reviver = Mercenary(uuid="r1", class_type="support", health=100, state="dead")
+        assert perform_revive(dead_reviver, target) is False
+
+        dead_target = Mercenary(uuid="t2", max_health=100, health=0, state="dead")
+        reviver = Mercenary(uuid="r2", class_type="support", health=100)
+        assert perform_revive(reviver, dead_target) is False
+
+    def test_extract_dead_merc_stays_dead(self):
+        from core.combat import extract_merc
+
+        merc = Mercenary(uuid="dead", state="dead")
+        extract_merc(merc)
+        assert merc.state == "dead"
+        alive = Mercenary(uuid="alive")
+        extract_merc(alive)
+        assert alive.state == "extracted"

@@ -22,6 +22,7 @@ python -m venv .venv
 pip install -r tools/requirements.txt
 python tools/dev.py verify
 python tools/dev.py test
+python tools/dev.py coverage
 python game/tests/harness/test_multiplayer.py
 ```
 
@@ -34,7 +35,8 @@ and tests are Python-only.
 2. Implement a complete, functional slice. Do not commit stub functions,
    placeholder classes, or Markdown content in `.py`/`.gd`/`.json` files.
 3. Add unit/integration tests for new behaviour and regression tests for fixes.
-   Seed all randomness; never use sleeps or real network/Godot in tests.
+   Seed all randomness; never use sleeps or real network/Godot in tests. Keep
+   branch coverage of `game/src` at or above the 95% gate in `.coveragerc`.
 4. Update the context docs affected by your change:
    - `docs/context/CURRENT_STATE.md` (always when status changes)
    - `docs/context/CHANGE_MAP.md` (new feature/module/test mapping)
@@ -53,6 +55,7 @@ A PR is mergeable only when all are true:
 - [ ] Tests added/updated and all pass locally.
 - [ ] `python tools/dev.py verify` passes.
 - [ ] `python tools/dev.py test` passes.
+- [ ] `python tools/dev.py coverage` passes (branch coverage >= 95% on `game/src`).
 - [ ] Multiplayer harness passes if `net/` or session rules changed.
 - [ ] Context docs are updated and truthful.
 - [ ] No secrets, telemetry, cloud storage, or recurring-cost services.
@@ -68,8 +71,10 @@ A PR is mergeable only when all are true:
 
 ## Review / Merge Policy
 
-- Required check: `ci-required` (aggregates static, unit/integration, multiplayer).
+- Required check: `ci-required` (aggregates static, unit/integration, coverage
+  >= 95% branch, multiplayer).
 - No direct pushes to `main`; no bypassing failing checks.
+- Do not lower `.coveragerc` `fail_under` to make a PR pass; add tests instead.
 - Partial work stays unmerged or behind a clearly documented non-implemented status.
 - Never mark a milestone complete in docs without working code and passing tests.
 

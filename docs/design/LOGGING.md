@@ -15,8 +15,10 @@ in `game/src/platform_services/logging.py`; Godot autoload bridge pending
 
 ## Tests
 
-The module is compile/import checked; dedicated assertions are still planned.
-Content, save, and core code generally stay silent/pure; CLI tools print.
+`game/tests/unit/platform_services/test_logging.py` covers level configuration,
+unknown-level fallback, threshold filtering, JSONL file output, append behaviour,
+and all level shortcuts. Tests mutate class-level logger config, so the test
+module resets `Log.configure("INFO", None)` around each test.
 
 ## Planned (Not Implemented)
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import configparser
 import sys
 from pathlib import Path
 
@@ -19,9 +20,24 @@ def _make_repo(tmp_path: Path) -> Path:
         target = tmp_path / required
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text("# required\n", encoding="utf-8")
+    for required in arch.REQUIRED_CONFIG_FILES:
+        target = tmp_path / required
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("[run]\n", encoding="utf-8")
     (tmp_path / "game" / "src" / "core").mkdir(parents=True)
     (tmp_path / "game" / "data").mkdir(parents=True)
     return tmp_path
+
+
+def test_coverage_gate_configuration_is_enforced():
+    config = configparser.ConfigParser()
+    config.read(REPO_ROOT / ".coveragerc", encoding="utf-8")
+    assert config["run"]["branch"] == "True"
+    assert "game/src" in config["run"]["source"]
+    assert config["report"]["fail_under"].isdigit()
+    assert int(config["report"]["fail_under"]) >= 95
+    requirements = (REPO_ROOT / "tools" / "requirements.txt").read_text(encoding="utf-8")
+    assert "coverage==" in requirements
 
 
 def test_current_repo_passes_guardrails():

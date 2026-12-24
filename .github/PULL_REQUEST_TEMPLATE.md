@@ -22,6 +22,7 @@
 
 - [ ] `python tools/dev.py verify` passes
 - [ ] `python tools/dev.py test` passes
+- [ ] `python tools/dev.py coverage` passes (branch coverage >= 95% on `game/src`; `fail_under` in `.coveragerc` was not lowered)
 - [ ] Multiplayer harness passes (if session/net logic changed)
 - [ ] No stub/placeholder production code, no Markdown in code/data files
 - [ ] No Godot/third-party runtime dependency added to pure-Python core

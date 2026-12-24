@@ -55,6 +55,26 @@ jobs:
       - name: Run unit and integration tests
         run: python -m pytest game/tests/unit game/tests/integration -v --tb=short
 
+  coverage:
+    name: Coverage gate (95% branch)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r tools/requirements.txt
+
+      - name: Run coverage gate
+        run: python tools/dev.py coverage
+
   multiplayer:
     name: Multiplayer smoke test (2 clients)
     runs-on: ubuntu-24.04
@@ -81,14 +101,16 @@ jobs:
   ci-required:
     name: ci-required
     if: always()
-    needs: [static, unit-integration, multiplayer]
+    needs: [static, unit-integration, coverage, multiplayer]
     runs-on: ubuntu-24.04
     steps:
       - name: Require all CI jobs to succeed
         run: |
           echo "static=${{ needs.static.result }}"
           echo "unit-integration=${{ needs.unit-integration.result }}"
+          echo "coverage=${{ needs.coverage.result }}"
           echo "multiplayer=${{ needs.multiplayer.result }}"
           test "${{ needs.static.result }}" = "success"
           test "${{ needs.unit-integration.result }}" = "success"
+          test "${{ needs.coverage.result }}" = "success"
           test "${{ needs.multiplayer.result }}" = "success"

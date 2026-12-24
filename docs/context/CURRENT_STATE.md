@@ -18,11 +18,12 @@ anything beyond this list without adding code and passing tests.
 | Progression: 1.5x XP curve, level-ups, specialization unlock thresholds | `game/src/core/progression.py` | `game/tests/unit/core/test_progression_xp.py` |
 | Host-authoritative session rules: protocol/app/content handshake, lock-in gating, max 1 host + 6 clients, late-join rejection, host-loss ending, client-disconnect freeze | `game/src/net/transport.py` | `game/tests/unit/core/test_net_session.py`, harness scenarios |
 | App screen flow: Hub -> Armory -> Mission -> Results -> Hub | `game/src/app/main.py` | `game/tests/integration/core/test_ui_integration.py` |
-| Content loaders + validation for eras/weapons/enemies | `game/src/content/loaders.py`, `game/data/*.json` | `game/tests/integration/core/test_combat_vertical_slice.py`, `tools/validate_content.py` |
-| Local save system: atomic write, backups, schema/corruption errors, journal read/write | `game/src/platform_services/save.py` | `game/tests/integration/core/test_paper_loop.py`, `test_ui_integration.py` |
-| Structured logging helper (JSONL capable) | `game/src/platform_services/logging.py` | Import/compile checked; no dedicated assertions yet |
+| Content loaders + validation for eras/weapons/enemies | `game/src/content/loaders.py`, `game/data/*.json` | `game/tests/integration/core/test_combat_vertical_slice.py`, `game/tests/integration/content/test_loaders_validation.py`, `tools/validate_content.py` |
+| Local save system: atomic write, backups, schema/corruption errors, journal read/write, backup recovery | `game/src/platform_services/save.py` | `game/tests/integration/platform_services/test_save_service.py`, `game/tests/integration/core/test_paper_loop.py`, `test_ui_integration.py` |
+| Structured logging helper (JSONL file output, thresholds, level shortcuts) | `game/src/platform_services/logging.py` | `game/tests/unit/platform_services/test_logging.py` |
 | Deterministic multiplayer scenario harness (in-process state machine; no sockets/Godot) | `game/tests/harness/test_multiplayer.py` | 5 passing scenarios |
 | Repo guardrails, content validator, dev CLI | `tools/check_architecture.py`, `tools/validate_content.py`, `tools/dev.py` | `game/tests/unit/tools/test_repo_guardrails.py` |
+| Coverage gate: branch coverage over `game/src` >= 95% enforced locally and in CI | `.coveragerc`, `tools/dev.py coverage`, `.github/workflows/ci.yml` (`coverage` job) | Current baseline ~99.6% branch coverage |
 
 ## Not Implemented (Planned)
 
@@ -31,8 +32,8 @@ anything beyond this list without adding code and passing tests.
 - Real ENet transport/sockets, multi-process client harness, reconnect state sync
 - Runtime flags parser, debug overlay, settings UI
 - JSON Schema files under `game/schemas/` (loaders currently validate inline)
-- Coverage measurement/tooling and coverage threshold
 - Godot-side test framework integration (gdUnit4 is deferred)
+- GDScript/Godot coverage tooling (deferred until real Godot code exists)
 
 ## Verification Baseline
 
@@ -41,12 +42,13 @@ All commands below currently pass locally and in CI:
 ```bash
 python tools/dev.py verify
 python tools/dev.py test
+python tools/dev.py coverage
 python game/tests/harness/test_multiplayer.py
 ```
 
-GitHub Actions workflows: `CI` (static, unit-integration, multiplayer,
-required aggregate `ci-required`) and `Multiplayer Tests` (smoke + 6-client
-soak) use only Python and pytest.
+GitHub Actions workflows: `CI` (static, unit-integration, coverage,
+multiplayer, required aggregate `ci-required`) and `Multiplayer Tests`
+(smoke + 6-client soak) use only Python, pytest, and coverage.py.
 
 ## Known Constraints
 
