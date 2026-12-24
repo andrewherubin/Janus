@@ -73,8 +73,7 @@ jobs:
 
       - name: Run unit tests
         run: |
-          cd game
-          python tests/harness/test_unit.py
+          python tools/dev.py test
 
   multiplayer:
     name: Multiplayer smoke test (2 clients)
