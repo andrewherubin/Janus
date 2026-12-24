@@ -1,0 +1,97 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static:
+    name: Static checks
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install gdtoolkit==4.8.0 gdlint
+
+      - name: GDScript formatting check
+        run: |
+          source .venv/bin/activate 2>/dev/null || $env:VENV_BIN="\${PWD}/.venv/Scripts"
+          gdformat --check game/src/**/*.py tools/*.py
+
+      - name: Lint with gdlint
+        run: |
+          python -m gdlint game/src/**/*.py tools/*.py
+
+  unit-integration:
+    name: Unit & Integration tests
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install gdtoolkit==4.8.0 gdlint
+
+      - name: Cache Godot 4.8-stable Linux
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/godot/4.8-stable-linux64
+          key: godot-4.8-stable-linux-${{ hashFiles('game/project.godot') }}
+
+      - name: Verify Godot installation
+        run: |
+          if (Test-Path "$env:GODOT_BIN") {
+            $env:GODOT_BIN = "D:\\Users\\Andrew\\Documents\\Godot_v4.8-stable_win64_console.exe"
+          }
+          godot --version
+
+      - name: Run unit tests
+        run: |
+          python tools/dev.py test
+
+  multiplayer:
+    name: Multiplayer smoke test (2 clients)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install gdtoolkit==4.8.0 pytest
+
+      - name: Run multiplayer scenarios
+        run: |
+          python tools/dev.py test-multiplayer --clients 2

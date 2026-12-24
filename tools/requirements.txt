@@ -1,0 +1,37 @@
+# Janus Project Requirements
+
+**Purpose:** Pin exact dependency versions for reproducible builds.  
+**Status:** Phase 0 (tooling verification in progress)
+
+## Python Dependencies
+
+```txt
+# Core development tools
+gdtoolkit==4.8.0     # GDScript formatting, linting
+gdlint==4.1.2        # Linting tool
+pytest==7.4.3        # Test runner
+pyyaml==6.0.1        # YAML/JSON parsing
+
+# Coverage assessment (Phase 0 only)
+# To be selected after S2 spike:
+# gdUnit4Coverage>=1.0.0   OR nano-coverage-godot OR godot-code-coverage
+
+# Content validation
+lxml==5.1.0          # XML/JSON schema parsing
+```
+
+## Godot Dependencies (vendored)
+
+| Addon | Version | Purpose |
+|-------|---------|---------|
+| gdUnit4 | v7.0.0 | Unit/integration testing with headless support |
+| Test Framework | — | See Phase 0 spike S1 for selection |
+
+## CI Runners (GitHub Actions)
+
+- **Required:** `ubuntu-24.04` hosts (free tier allows public repos)
+- **Optional:** Self-hosted Windows runner (display GPU) for E2E/performance tests
+
+---
+
+*Generated from project plan at `C:\Users\Andrew\.opencode\plan\game-project-plan.md`*
