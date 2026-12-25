@@ -43,6 +43,7 @@ var _fail_requested := false
 var _objective_progress := 0.0
 var _objective_progress_target := 0.0
 var _objective_progress_index := -1
+var _reinforcement_wave_spawned := false
 
 
 func _ready() -> void:
@@ -375,6 +376,77 @@ func _build_enemies() -> void:
 			"fire_cooldown": 1.0 + float(i) * 0.2,
 			"damage": int(enemy_def.get("damage", 10)),
 		})
+
+
+func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
+	var enemy_def := _content.get_enemy(enemy_id)
+	var enemy_name := str(enemy_def.get("name", enemy_id))
+	var max_health := int(enemy_def.get("health", 100))
+	var armor := float(enemy_def.get("armor_value", 0))
+
+	var enemy := CharacterBody3D.new()
+	enemy.position = pos
+	add_child(enemy)
+
+	var mesh_instance := MeshInstance3D.new()
+	var capsule := CapsuleMesh.new()
+	capsule.radius = 0.4
+	capsule.height = 1.4
+	mesh_instance.mesh = capsule
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.7, 0.2, 0.2, 1.0)
+	mesh_instance.material_override = mat
+	enemy.add_child(mesh_instance)
+
+	var col := CollisionShape3D.new()
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.45
+	shape.height = 1.4
+	col.shape = shape
+	enemy.add_child(col)
+
+	var label := Label3D.new()
+	label.text = "%s HP:%d" % [enemy_name, max_health]
+	label.position = Vector3(0, 1.2, 0)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	enemy.add_child(label)
+
+	_enemies.append({
+		"index": index,
+		"node": enemy,
+		"id": enemy_id,
+		"name": enemy_name,
+		"health": max_health,
+		"armor": armor,
+		"alive": true,
+		"label": label,
+		"fire_cooldown": 1.0 + float(index) * 0.2,
+		"damage": int(enemy_def.get("damage", 10)),
+	})
+
+
+func _maybe_spawn_reinforcements() -> void:
+	var completed := 0
+	for obj in GameState.objectives:
+		if obj.is_completed():
+			completed += 1
+	if completed >= 1:
+		_spawn_reinforcement_wave()
+
+
+func _spawn_reinforcement_wave() -> void:
+	if _reinforcement_wave_spawned:
+		return
+	_reinforcement_wave_spawned = true
+	var enemy_ids: Array = _mission_def.get("enemy_ids", [])
+	if enemy_ids.is_empty():
+		enemy_ids = _content.get_default_enemy_ids()
+	var positions := [Vector3(-10, 1.0, 8), Vector3(10, 1.0, -8), Vector3(0, 1.0, 12)]
+	var base_index := _enemies.size()
+	for i in range(positions.size()):
+		var enemy_id := str(enemy_ids[(i + 1) % max(1, enemy_ids.size())])
+		_spawn_enemy(base_index + i, positions[i], enemy_id)
+	_hit_feedback = "Reinforcements arrived! Stay sharp."
 
 
 func _build_hud() -> void:
@@ -965,6 +1037,7 @@ func _complete_objective(obj: ObjectiveData, index: int) -> void:
 		var ok := GameState.complete_objective(obj.id)
 		if ok:
 			_mark_objective_complete(index)
+			_maybe_spawn_reinforcements()
 			_refresh_hud()
 
 
@@ -1217,6 +1290,7 @@ func _host_complete_objective(_peer_id: int, objective_id: String) -> void:
 		var ok := GameState.complete_objective(obj.id)
 		if ok:
 			_mark_objective_complete(i)
+			_maybe_spawn_reinforcements()
 			rpc("_apply_objective_completed", objective_id)
 		return
 
@@ -1229,6 +1303,7 @@ func _apply_objective_completed(objective_id: String) -> void:
 			if not obj.is_completed():
 				GameState.complete_objective(obj.id)
 			_mark_objective_complete(i)
+			_maybe_spawn_reinforcements()
 			return
 
 
