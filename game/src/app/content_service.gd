@@ -5,6 +5,7 @@ extends RefCounted
 
 const WEAPONS_PATH := "res://game/data/weapons.json"
 const ENEMIES_PATH := "res://game/data/enemies.json"
+const MISSIONS_PATH := "res://game/data/missions.json"
 const WEAPON_BY_CLASS := {
 	"vanguard": "rifle_m24",
 	"marksman": "shotgun_12ga",
@@ -21,6 +22,10 @@ func load_enemies() -> Dictionary:
 	return _load_json_dict(ENEMIES_PATH, "enemies.json")
 
 
+func load_missions() -> Dictionary:
+	return _load_json_dict(MISSIONS_PATH, "missions.json")
+
+
 func get_weapon(weapon_id: String) -> Dictionary:
 	var weapons := load_weapons()
 	var value: Variant = weapons.get(weapon_id, {})
@@ -30,6 +35,12 @@ func get_weapon(weapon_id: String) -> Dictionary:
 func get_enemy(enemy_id: String) -> Dictionary:
 	var enemies := load_enemies()
 	var value: Variant = enemies.get(enemy_id, {})
+	return value if typeof(value) == TYPE_DICTIONARY else {}
+
+
+func get_mission(mission_id: String) -> Dictionary:
+	var missions := load_missions()
+	var value: Variant = missions.get(mission_id, {})
 	return value if typeof(value) == TYPE_DICTIONARY else {}
 
 
@@ -54,6 +65,29 @@ func get_default_enemy_ids() -> Array[String]:
 	if ids.is_empty():
 		return ["german_soldier"]
 	return ids
+
+
+func get_mission_ids_for_era(era: String) -> Array[String]:
+	var missions := load_missions()
+	var ids: Array[String] = []
+	for key in missions.keys():
+		var mission: Variant = missions[key]
+		if typeof(mission) == TYPE_DICTIONARY and str((mission as Dictionary).get("era", "")) == era:
+			ids.append(str(key))
+	ids.sort()
+	return ids
+
+
+func pick_mission_for_era(era: String) -> Dictionary:
+	var ids := get_mission_ids_for_era(era)
+	if ids.is_empty():
+		var all := load_missions()
+		for key in all.keys():
+			ids.append(str(key))
+		ids.sort()
+	if ids.is_empty():
+		return {}
+	return get_mission(ids[0])
 
 
 func _load_json_dict(path: String, label: String) -> Dictionary:
