@@ -494,7 +494,11 @@ func _all_enemies_dead() -> bool:
 func _try_complete_eliminate_objective() -> void:
 	for obj in GameState.objectives:
 		if obj.kind == "eliminate" and not obj.is_completed():
-			GameState.complete_objective(obj.id)
+			if _is_net_mode():
+				if multiplayer.is_server():
+					_host_complete_objective(multiplayer.get_unique_id(), obj.id)
+			else:
+				GameState.complete_objective(obj.id)
 			return
 
 
@@ -522,6 +526,10 @@ func _is_player_near(area: Area3D) -> bool:
 	return _player.global_position.distance_to(area.global_position) <= radius + 0.5
 
 
+func _is_net_mode() -> bool:
+	return multiplayer.multiplayer_peer != null and SessionNet.players.size() > 1
+
+
 func _try_interact() -> void:
 	if _near_objective_index >= 0 and _near_objective_index < GameState.objectives.size():
 		var obj: ObjectiveData = GameState.objectives[_near_objective_index]
@@ -530,14 +538,26 @@ func _try_interact() -> void:
 		if obj.kind == "eliminate" and not _all_enemies_dead():
 			_hud_prompt.text = "Eliminate all enemies first."
 			return
-		var ok := GameState.complete_objective(obj.id)
-		if ok:
-			_mark_objective_complete(_near_objective_index)
+		if _is_net_mode():
+			if multiplayer.is_server():
+				_host_complete_objective(multiplayer.get_unique_id(), obj.id)
+			else:
+				rpc_id(1, "_request_complete_objective", obj.id)
+		else:
+			var ok := GameState.complete_objective(obj.id)
+			if ok:
+				_mark_objective_complete(_near_objective_index)
 		return
 	if _near_extraction and GameState.can_extract():
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		GameState.extract_all()
-		get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
+		if _is_net_mode():
+			if multiplayer.is_server():
+				_host_request_extract(multiplayer.get_unique_id())
+			else:
+				rpc_id(1, "_request_extract")
+		else:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			GameState.extract_all()
+			get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
 
 
 func _mark_objective_complete(index: int) -> void:
@@ -620,6 +640,68 @@ func _net_player_transform(peer_id: int, pos: Vector3, yaw: float) -> void:
 		return
 	node.global_position = node.global_position.lerp(pos, 0.35)
 	node.rotation.y = yaw
+
+
+@rpc("any_peer", "reliable")
+func _request_complete_objective(objective_id: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	_host_complete_objective(sender, objective_id)
+
+
+func _host_complete_objective(_peer_id: int, objective_id: String) -> void:
+	if not multiplayer.is_server():
+		return
+	for i in range(GameState.objectives.size()):
+		var obj: ObjectiveData = GameState.objectives[i]
+		if obj.id != objective_id:
+			continue
+		if obj.is_completed():
+			return
+		if obj.kind == "eliminate" and not _all_enemies_dead():
+			return
+		var ok := GameState.complete_objective(obj.id)
+		if ok:
+			_mark_objective_complete(i)
+			rpc("_apply_objective_completed", objective_id)
+		return
+
+
+@rpc("authority", "reliable")
+func _apply_objective_completed(objective_id: String) -> void:
+	for i in range(GameState.objectives.size()):
+		var obj: ObjectiveData = GameState.objectives[i]
+		if obj.id == objective_id:
+			if not obj.is_completed():
+				GameState.complete_objective(obj.id)
+			_mark_objective_complete(i)
+			return
+
+
+@rpc("any_peer", "reliable")
+func _request_extract() -> void:
+	if not multiplayer.is_server():
+		return
+	_host_request_extract(multiplayer.get_remote_sender_id())
+
+
+func _host_request_extract(_peer_id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	if not GameState.can_extract():
+		return
+	var result := GameState.extract_all()
+	rpc("_apply_extract_result", result)
+	_apply_extract_result(result)
+
+
+@rpc("authority", "reliable")
+func _apply_extract_result(result: String) -> void:
+	GameState.last_result = result
+	GameState.mission_started = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
 
 
 func _add_box(pos: Vector3, size: Vector3, color: Color, with_collision: bool) -> void:
