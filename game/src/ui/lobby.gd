@@ -110,8 +110,13 @@ func _on_toggle_lock() -> void:
 
 
 func _on_start() -> void:
-	var contracts := GameState.new_contracts()
-	var contract_id := contracts[0].id if not contracts.is_empty() else "contract_0"
+	var contract_id := "contract_0"
+	if GameState.active_contract != null and str(GameState.active_contract.id) != "":
+		contract_id = str(GameState.active_contract.id)
+	else:
+		var contracts := GameState.new_contracts()
+		if not contracts.is_empty():
+			contract_id = str(contracts[0].id)
 	SessionNet.request_start_mission(contract_id)
 
 
