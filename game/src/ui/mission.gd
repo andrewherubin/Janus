@@ -352,6 +352,8 @@ func _build_enemies() -> void:
 			"armor": armor,
 			"alive": true,
 			"label": label,
+			"fire_cooldown": 1.0 + float(i) * 0.2,
+			"damage": int(enemy_def.get("damage", 10)),
 		})
 
 
@@ -417,14 +419,28 @@ func _update_enemies(delta: float) -> void:
 			node.velocity.y = -0.1
 		node.move_and_slide()
 
+		# Ranged attack (simple line-of-sight hit).
+		var fire_cd := maxf(0.0, float(enemy.get("fire_cooldown", 0.0)) - delta)
+		enemy["fire_cooldown"] = fire_cd
+		if fire_cd <= 0.0 and dist < 20.0 and not _is_local_player_dead():
+			if _has_line_of_sight_to_player(node.global_position + Vector3(0, 1.0, 0)):
+				var dmg := int(enemy.get("damage", 10))
+				_apply_player_damage(dmg)
+				_hit_feedback = "%s fired! (-%d)" % [str(enemy.get("name", "Enemy")), dmg]
+				enemy["fire_cooldown"] = 1.5
+				_contact_damage_timer = maxf(_contact_damage_timer, 0.25)
+
 		if dist < 1.5 and _contact_damage_timer <= 0.0 and not _is_local_player_dead():
 			_apply_player_contact_damage(delta, enemy)
 			_contact_damage_timer = CONTACT_DAMAGE_COOLDOWN
 
 
 func _apply_player_contact_damage(_delta: float, _enemy: Dictionary) -> void:
-	# Minimal consequence: local contact damage; net mode routes through host for shared HP state.
-	var damage := 10
+	_apply_player_damage(10)
+
+
+func _apply_player_damage(damage: int) -> void:
+	# Local player damage; net mode routes through host for shared HP state.
 	if _is_net_mode():
 		var peer_id := multiplayer.get_unique_id()
 		_request_player_damage(peer_id, damage)
@@ -434,7 +450,7 @@ func _apply_player_contact_damage(_delta: float, _enemy: Dictionary) -> void:
 	var merc: MercenaryData = GameState.roster[0]
 	if merc.state == "dead":
 		return
-	merc.health = maxi(0, merc.health - 10)
+	merc.health = maxi(0, merc.health - damage)
 	if merc.health <= 0:
 		merc.state = "dead"
 		_request_fail()
@@ -501,6 +517,21 @@ func _apply_player_state(peer_id: int, hp: int, state: String, bleedout: float =
 	_player_state_by_peer[peer_id] = state
 	_player_bleedout_by_peer[peer_id] = bleedout
 	_refresh_hud()
+
+
+func _has_line_of_sight_to_player(from_pos: Vector3) -> bool:
+	if _player == null:
+		return false
+	var to_pos := _player.global_position + Vector3(0, 1.0, 0)
+	var space := get_world_3d().direct_space_state
+	var query := PhysicsRayQueryParameters3D.create(from_pos, to_pos)
+	query.exclude = [_player]
+	var hit := space.intersect_ray(query)
+	if hit.is_empty():
+		return true
+	# if we hit the player collider somehow, treat as visible
+	var collider: Variant = hit.get("collider")
+	return collider == _player
 
 
 func _all_players_dead() -> bool:
