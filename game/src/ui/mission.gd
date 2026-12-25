@@ -70,6 +70,7 @@ func _ready() -> void:
 				multiplayer.peer_connected.connect(_on_peer_connected)
 		else:
 			rpc_id(1, "_request_snapshot")
+	_hit_feedback = "Briefing: secure the area, eliminate hostiles, then extract."
 	_refresh_hud()
 
 
@@ -258,7 +259,16 @@ func _build_objectives() -> void:
 		box.size = Vector3(1.2, 1.2, 1.2)
 		mesh_instance.mesh = box
 		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.8, 0.55, 0.2, 1.0)
+		var obj_kind := "capture"
+		if i < GameState.objectives.size():
+			obj_kind = str(GameState.objectives[i].kind)
+		match obj_kind:
+			"eliminate":
+				mat.albedo_color = Color(0.85, 0.25, 0.2, 1.0)
+			"capture":
+				mat.albedo_color = Color(0.2, 0.7, 0.35, 1.0)
+			_:
+				mat.albedo_color = Color(0.8, 0.55, 0.2, 1.0)
 		mesh_instance.material_override = mat
 		marker.add_child(mesh_instance)
 
@@ -273,7 +283,10 @@ func _build_objectives() -> void:
 
 		var obj_label := Label3D.new()
 		var obj: ObjectiveData = GameState.objectives[i]
-		obj_label.text = "OBJ %d: %s" % [i + 1, obj.description]
+		var action := "Hold E"
+		if obj.kind == "eliminate":
+			action = "Clear enemies"
+		obj_label.text = "OBJ %d [%s]: %s (%s)" % [i + 1, obj.kind.to_upper(), obj.description, action]
 		obj_label.position = Vector3(0, 1.4, 0)
 		obj_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		marker.add_child(obj_label)
@@ -304,7 +317,7 @@ func _build_extraction() -> void:
 	marker.add_child(_extraction_area)
 
 	var label := Label3D.new()
-	label.text = "EXTRACTION"
+	label.text = "EXTRACTION (Hold E)"
 	label.position = Vector3(0, 1.5, 0)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	marker.add_child(label)
