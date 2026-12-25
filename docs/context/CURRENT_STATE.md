@@ -41,7 +41,7 @@ anything beyond this list without adding code and passing tests.
 - Full real ENet gameplay replication/state sync, multi-process client harness, reconnect state sync (lobby + basic mission handoff/position sync skeleton exists)
 - Runtime flags parser, debug overlay, settings UI
 - JSON Schema files under `game/schemas/` (loaders currently validate inline)
-- Godot-side CI test execution / gdUnit4 integration (GDScript tests exist but are not wired into CI)
+- Stable/verified Godot CI test execution in all environments (CI job added for pinned Godot 4.8 headless; local verification in this environment still blocked by missing Godot install)
 - GDScript/Godot coverage tooling (deferred until Godot CI is stable)
 
 ## Verification Baseline

@@ -105,9 +105,10 @@ Rules:
 | `unit-integration` | `python -m pytest game/tests/unit game/tests/integration -v --tb=short` |
 | `coverage` | `python tools/dev.py coverage` (branch coverage >= 95%) |
 | `multiplayer` | deterministic harness scenarios 01-05 (2-client + 6-client + failure/host-loss cases) |
+| `godot-tests` | pinned Godot 4.8 headless + `python tools/dev.py godot-test` |
 | `ci-required` | aggregate gate; passes only if all above pass |
 
-All jobs use `ubuntu-24.04`, Python 3.13, and `pip install -r tools/requirements.txt`. No duplicate workflow runs the same harness separately.
+All jobs use `ubuntu-24.04` and Python 3.13. The `godot-tests` job also downloads a pinned Godot 4.8 Linux headless binary from the official GitHub release.
 
 ## GDScript Tests (Local, Godot 4.8)
 
@@ -121,5 +122,5 @@ Set `GODOT_BIN` or pass `--godot` if Godot is not on PATH.
 
 Status:
 - GDScript tests exist (`tests/unit/*.gd`, `tests/framework/*`).
-- This command is **local/manual** until Godot 4.8 execution is verified stable in CI.
-- Do not require a Godot download in required CI yet; add a CI job only after local verification is stable.
+- CI includes a `godot-tests` job (pinned Godot 4.8 headless download) and `ci-required` includes it.
+- If the CI job fails due to environment/version issues, fix the job/test command; do not silently remove coverage.
