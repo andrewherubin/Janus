@@ -30,6 +30,7 @@ anything beyond this list without adding code and passing tests.
 | GDScript rules/data classes (parallel port of core concepts for Godot runtime) | `game/src/rules/*.gd` | `tests/unit/*_rules_test.gd` (GDScript tests exist; not run in Python CI) |
 | Godot local save/load for menu-loop profile/roster (schema v2-compatible JSON, user://) | `game/src/app/save_service.gd`, `game/src/app/game_state.gd` | `tests/unit/save_service_test.gd` (GDScript test exists; not run in Python CI) |
 | Godot armory loadout selection + content weapon lookup (local JSON) | `game/src/ui/armory.gd`, `game/src/app/content_service.gd` | `tests/unit/content_service_test.gd` (GDScript test exists; not run in Python CI) |
+| Godot contract reveal/deploy gating + local journal entries (menu loop) | `game/src/ui/armory.gd`, `game/src/app/game_state.gd`, `game/src/app/save_service.gd` | Manual smoke / GDScript tests pending CI wiring (no Python CI coverage) |
 
 ## Not Implemented (Planned)
 
