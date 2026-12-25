@@ -1347,7 +1347,10 @@ func _refresh_hud() -> void:
 		else:
 			_hud_prompt.text = "Hold E to extract" if GameState.can_extract() else "Extraction locked - complete all objectives."
 	else:
-		_hud_prompt.text = ""
+		if GameState.can_extract():
+			_hud_prompt.text = "All objectives complete. Go to EXTRACTION (green pad)."
+		else:
+			_hud_prompt.text = ""
 
 
 func _alive_enemy_count() -> int:
