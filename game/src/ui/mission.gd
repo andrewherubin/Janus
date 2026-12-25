@@ -40,6 +40,9 @@ var _fire_cooldown := 0.0
 var _reload_remaining := 0.0
 var _hit_feedback := ""
 var _fail_requested := false
+var _objective_progress := 0.0
+var _objective_progress_target := 0.0
+var _objective_progress_index := -1
 
 
 func _ready() -> void:
@@ -79,7 +82,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_request_abort()
 	elif event.is_action_pressed("interact"):
 		if not _is_local_player_dead():
-			_try_interact()
+			var revive_target := _near_downed_peer()
+			if revive_target != -1:
+				_request_revive(revive_target)
+			# objective interaction hold is handled in _physics_process
 	elif event is InputEventKey:
 		var key := event as InputEventKey
 		if key.pressed and not key.echo and key.keycode == KEY_R and not _is_local_player_dead():
@@ -130,6 +136,7 @@ func _physics_process(delta: float) -> void:
 		if _reload_remaining <= 0.0:
 			_ammo_in_mag = _magazine_size
 			_hit_feedback = "Reloaded."
+	_update_objective_interaction(delta)
 	var direction := Vector3.ZERO
 	var basis := _player.global_transform.basis
 	if Input.is_action_pressed("move_forward"):
@@ -871,42 +878,93 @@ func _is_net_mode() -> bool:
 	return multiplayer.multiplayer_peer != null and SessionNet.players.size() > 1
 
 
-func _try_interact() -> void:
-	var revive_target := _near_downed_peer()
-	if revive_target != -1:
-		_request_revive(revive_target)
+func _objective_hold_seconds(objective: ObjectiveData) -> float:
+	match objective.kind:
+		"extract":
+			return 2.0
+		"eliminate":
+			return 0.0
+		_:
+			return 3.0
+
+
+func _update_objective_interaction(delta: float) -> void:
+	if _is_local_player_dead() or not GameState.mission_started:
+		_objective_progress = 0.0
+		_objective_progress_index = -1
 		return
-	if _near_objective_index >= 0 and _near_objective_index < GameState.objectives.size():
-		var obj: ObjectiveData = GameState.objectives[_near_objective_index]
-		if obj.is_completed():
-			return
-		if obj.kind == "eliminate" and not _all_enemies_dead():
-			_hud_prompt.text = "Eliminate all enemies first."
-			return
-		if _is_net_mode():
-			if multiplayer.is_server():
-				_host_complete_objective(multiplayer.get_unique_id(), obj.id)
-			else:
-				rpc_id(1, "_request_complete_objective", obj.id)
-		else:
-			var ok := GameState.complete_objective(obj.id)
-			if ok:
-				_mark_objective_complete(_near_objective_index)
+	if not Input.is_action_pressed("interact"):
+		_objective_progress = 0.0
+		_objective_progress_index = -1
 		return
+
+	# Extraction hold
 	if _near_extraction:
 		_try_complete_extract_objective()
-		if GameState.can_extract():
-			if _is_net_mode():
-				if multiplayer.is_server():
-					_host_request_extract(multiplayer.get_unique_id())
-				else:
-					rpc_id(1, "_request_extract")
-			else:
-				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-				GameState.extract_all()
-				get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
+		if not GameState.can_extract():
+			return
+		var target := 2.0
+		if _objective_progress_index != 999:
+			_objective_progress = 0.0
+			_objective_progress_index = 999
+			_objective_progress_target = target
+		_objective_progress += delta
+		if _objective_progress >= target:
+			_objective_progress = 0.0
+			_objective_progress_index = -1
+			_perform_extract()
+		return
+
+	if _near_objective_index < 0 or _near_objective_index >= GameState.objectives.size():
+		_objective_progress = 0.0
+		_objective_progress_index = -1
+		return
+	var obj: ObjectiveData = GameState.objectives[_near_objective_index]
+	if obj.is_completed():
+		return
+	if obj.kind == "eliminate":
+		if not _all_enemies_dead():
+			_hud_prompt.text = "Eliminate all enemies first (%d left)." % _alive_enemy_count()
+			return
+		# complete instantly
+		_complete_objective(obj, _near_objective_index)
+		return
+
+	var target_secs := _objective_hold_seconds(obj)
+	if _objective_progress_index != _near_objective_index:
+		_objective_progress = 0.0
+		_objective_progress_index = _near_objective_index
+		_objective_progress_target = target_secs
+	_objective_progress += delta
+	if _objective_progress >= target_secs:
+		_objective_progress = 0.0
+		_objective_progress_index = -1
+		_complete_objective(obj, _near_objective_index)
+
+
+func _complete_objective(obj: ObjectiveData, index: int) -> void:
+	if _is_net_mode():
+		if multiplayer.is_server():
+			_host_complete_objective(multiplayer.get_unique_id(), obj.id)
 		else:
-			_hud_prompt.text = "Extraction locked - complete all objectives."
+			rpc_id(1, "_request_complete_objective", obj.id)
+	else:
+		var ok := GameState.complete_objective(obj.id)
+		if ok:
+			_mark_objective_complete(index)
+			_refresh_hud()
+
+
+func _perform_extract() -> void:
+	if _is_net_mode():
+		if multiplayer.is_server():
+			_host_request_extract(multiplayer.get_unique_id())
+		else:
+			rpc_id(1, "_request_extract")
+	else:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		GameState.extract_all()
+		get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
 
 
 func _mark_objective_complete(index: int) -> void:
@@ -1075,10 +1133,20 @@ func _refresh_hud() -> void:
 			_hud_prompt.text = "Objective already completed."
 		elif obj.kind == "eliminate" and not _all_enemies_dead():
 			_hud_prompt.text = "Objective 2: eliminate all enemies (%d left)." % _alive_enemy_count()
+		elif obj.kind == "eliminate":
+			_hud_prompt.text = "Press E to confirm objective: %s" % obj.description
 		else:
-			_hud_prompt.text = "Press E to complete: %s" % obj.description
+			if _objective_progress_index == _near_objective_index and _objective_progress_target > 0.0:
+				var pct := int(clampf(_objective_progress / _objective_progress_target, 0.0, 1.0) * 100.0)
+				_hud_prompt.text = "Hold E... %d%%  (%s)" % [pct, obj.description]
+			else:
+				_hud_prompt.text = "Hold E to secure: %s" % obj.description
 	elif _near_extraction:
-		_hud_prompt.text = "Press E to extract" if GameState.can_extract() else "Extraction locked - complete all objectives."
+		if _objective_progress_index == 999 and _objective_progress_target > 0.0:
+			var pct2 := int(clampf(_objective_progress / _objective_progress_target, 0.0, 1.0) * 100.0)
+			_hud_prompt.text = "Hold E to extract... %d%%" % pct2
+		else:
+			_hud_prompt.text = "Hold E to extract" if GameState.can_extract() else "Extraction locked - complete all objectives."
 	else:
 		_hud_prompt.text = ""
 
