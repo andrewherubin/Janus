@@ -13,6 +13,7 @@ var _camera_pivot: Node3D
 var _camera: Camera3D
 var _players_by_peer: Dictionary = {}
 var _player_hp_by_peer: Dictionary = {}
+var _player_state_by_peer: Dictionary = {}
 var _net_sync_timer := 0.0
 var _hud_status: Label
 var _hud_prompt: Label
@@ -71,20 +72,28 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_cancel"):
 		_request_abort()
 	elif event.is_action_pressed("interact"):
-		_try_interact()
+		if not _is_local_player_dead():
+			_try_interact()
 	elif event is InputEventKey:
 		var key := event as InputEventKey
-		if key.pressed and not key.echo and key.keycode == KEY_R:
+		if key.pressed and not key.echo and key.keycode == KEY_R and not _is_local_player_dead():
 			_start_reload()
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
-		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and not _is_local_player_dead():
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 			_shoot()
 
 
+func _is_local_player_dead() -> bool:
+	return str(_player_state_by_peer.get(multiplayer.get_unique_id(), "alive")) == "dead"
+
+
 func _physics_process(delta: float) -> void:
 	if _player == null:
+		return
+	if _is_local_player_dead():
+		_refresh_hud()
 		return
 	_fire_cooldown = maxf(0.0, _fire_cooldown - delta)
 	if _reload_remaining > 0.0:
@@ -146,6 +155,7 @@ func _build_world() -> void:
 func _build_players() -> void:
 	_players_by_peer.clear()
 	_player_hp_by_peer.clear()
+	_player_state_by_peer.clear()
 	var ids: Array[int] = []
 	if multiplayer.multiplayer_peer != null and not SessionNet.players.is_empty():
 		for key in SessionNet.players.keys():
@@ -178,6 +188,7 @@ func _build_players() -> void:
 
 		_players_by_peer[peer_id] = player
 		_player_hp_by_peer[peer_id] = _default_player_hp()
+		_player_state_by_peer[peer_id] = "alive"
 		if peer_id == multiplayer.get_unique_id():
 			_player = player
 			_camera_pivot = Node3D.new()
@@ -375,7 +386,7 @@ func _update_enemies(delta: float) -> void:
 			node.velocity.y = -0.1
 		node.move_and_slide()
 
-		if dist < 1.5 and _contact_damage_timer <= 0.0:
+		if dist < 1.5 and _contact_damage_timer <= 0.0 and not _is_local_player_dead():
 			_apply_player_contact_damage(delta, enemy)
 			_contact_damage_timer = CONTACT_DAMAGE_COOLDOWN
 
@@ -438,19 +449,33 @@ func _host_apply_player_damage(peer_id: int, damage: int) -> void:
 		return
 	if not _player_hp_by_peer.has(peer_id):
 		_player_hp_by_peer[peer_id] = _default_player_hp()
+	if str(_player_state_by_peer.get(peer_id, "alive")) == "dead":
+		return
 	var hp: int = maxi(0, int(_player_hp_by_peer[peer_id]) - maxi(0, damage))
 	_player_hp_by_peer[peer_id] = hp
-	rpc("_apply_player_hp", peer_id, hp)
-	_apply_player_hp(peer_id, hp)
-	if hp <= 0:
-		# skeleton rule: any player down fails mission (host-authoritative)
+	var state := "dead" if hp <= 0 else "alive"
+	_player_state_by_peer[peer_id] = state
+	rpc("_apply_player_state", peer_id, hp, state)
+	_apply_player_state(peer_id, hp, state)
+	if hp <= 0 and _all_players_dead():
 		_host_request_fail()
 
 
 @rpc("authority", "reliable")
-func _apply_player_hp(peer_id: int, hp: int) -> void:
+func _apply_player_state(peer_id: int, hp: int, state: String) -> void:
 	_player_hp_by_peer[peer_id] = maxi(0, hp)
+	_player_state_by_peer[peer_id] = state
+	# If local player died, stop capturing movement feel? keep simple: just mark state.
 	_refresh_hud()
+
+
+func _all_players_dead() -> bool:
+	if _player_state_by_peer.is_empty():
+		return false
+	for key in _player_state_by_peer.keys():
+		if str(_player_state_by_peer[key]) != "dead":
+			return false
+	return true
 
 
 func _request_fail() -> void:
@@ -787,11 +812,14 @@ func _send_snapshot_to(peer_id: int) -> void:
 	var player_hp: Dictionary = {}
 	for key in _player_hp_by_peer.keys():
 		player_hp[str(key)] = int(_player_hp_by_peer[key])
-	rpc_id(peer_id, "_apply_snapshot", objective_states, enemy_states, player_hp)
+	var player_states: Dictionary = {}
+	for key in _player_state_by_peer.keys():
+		player_states[str(key)] = str(_player_state_by_peer[key])
+	rpc_id(peer_id, "_apply_snapshot", objective_states, enemy_states, player_hp, player_states)
 
 
 @rpc("authority", "reliable")
-func _apply_snapshot(objective_states: Array, enemy_states: Array, player_hp: Dictionary = {}) -> void:
+func _apply_snapshot(objective_states: Array, enemy_states: Array, player_hp: Dictionary = {}, player_states: Dictionary = {}) -> void:
 	for item in objective_states:
 		if typeof(item) != TYPE_DICTIONARY:
 			continue
@@ -830,6 +858,9 @@ func _apply_snapshot(objective_states: Array, enemy_states: Array, player_hp: Di
 	for key in player_hp.keys():
 		var pid := int(str(key))
 		_player_hp_by_peer[pid] = int(player_hp[key])
+	for key in player_states.keys():
+		var pid := int(str(key))
+		_player_state_by_peer[pid] = str(player_states[key])
 	_refresh_hud()
 
 
@@ -861,11 +892,12 @@ func _refresh_hud() -> void:
 	for peer_id in _player_hp_by_peer.keys():
 		var pid := int(peer_id)
 		var hp := int(_player_hp_by_peer[peer_id])
+		var state := str(_player_state_by_peer.get(peer_id, "alive"))
 		var tag := "you" if pid == multiplayer.get_unique_id() else "p%d" % pid
-		hp_parts.append("%s:%d" % [tag, hp])
+		hp_parts.append("%s:%d(%s)" % [tag, hp, state])
 	if not hp_parts.is_empty():
 		hp_parts.sort()
-		lines.append("Player HP: %s" % " | ".join(hp_parts))
+		lines.append("Players: %s" % " | ".join(hp_parts))
 	elif not GameState.roster.is_empty():
 		var merc: MercenaryData = GameState.roster[0]
 		lines.append("Health: %d/%d" % [merc.health, merc.max_health])
