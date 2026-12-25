@@ -222,7 +222,14 @@ func _build_extraction() -> void:
 func _build_enemies() -> void:
 	_enemies.clear()
 	var positions := [Vector3(8, 1.0, -3), Vector3(-7, 1.0, -6), Vector3(2, 1.0, -10)]
+	var enemy_ids := _content.get_default_enemy_ids()
 	for i in range(positions.size()):
+		var enemy_id := str(enemy_ids[i % enemy_ids.size()])
+		var enemy_def := _content.get_enemy(enemy_id)
+		var enemy_name := str(enemy_def.get("name", enemy_id))
+		var max_health := int(enemy_def.get("health", 100))
+		var armor := float(enemy_def.get("armor_value", 0))
+
 		var enemy := CharacterBody3D.new()
 		enemy.position = positions[i]
 		add_child(enemy)
@@ -245,14 +252,17 @@ func _build_enemies() -> void:
 		enemy.add_child(col)
 
 		var label := Label3D.new()
-		label.text = "Enemy %d" % (i + 1)
+		label.text = "%s HP:%d" % [enemy_name, max_health]
 		label.position = Vector3(0, 1.2, 0)
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		enemy.add_child(label)
 
 		_enemies.append({
 			"node": enemy,
-			"health": 60,
+			"id": enemy_id,
+			"name": enemy_name,
+			"health": max_health,
+			"armor": armor,
 			"alive": true,
 			"label": label,
 		})
@@ -402,16 +412,19 @@ func _shoot() -> void:
 
 
 func _damage_enemy(enemy: Dictionary) -> void:
-	var damage := _current_weapon_damage()
+	var base_damage := _current_weapon_damage()
+	var armor := float(enemy.get("armor", 0.0))
+	var damage := CombatRules.apply_armor_reduction(base_damage, armor)
 	enemy["health"] = int(enemy.get("health", 0)) - damage
 	var label := enemy.get("label") as Label3D
 	var hp := int(enemy.get("health", 0))
+	var enemy_name := str(enemy.get("name", "Enemy"))
 	if label != null:
-		label.text = "Enemy HP: %d" % maxi(0, hp)
-	_hit_feedback = "Hit for %d." % damage
+		label.text = "%s HP:%d" % [enemy_name, maxi(0, hp)]
+	_hit_feedback = "Hit %s for %d." % [enemy_name, damage]
 	if hp <= 0:
 		enemy["alive"] = false
-		_hit_feedback = "Enemy down."
+		_hit_feedback = "%s down." % enemy_name
 		var node := enemy.get("node") as Node3D
 		if node != null:
 			node.visible = false
