@@ -127,11 +127,13 @@ Set `GODOT_BIN` or pass `--godot` if Godot is not on PATH.
 python tools/dev.py net-smoke
 python tools/dev.py net-smoke --launch
 python tools/dev.py net-smoke --auto
+python tools/dev.py net-smoke --auto --mode mission
 ```
 
 Prints (or launches) two local Godot instances with separate user-data dirs for a manual host/client ENet smoke test.
 `--auto` runs a headless automated host/client connect+lock+start smoke (real ENet) and fails on missing `NET_SMOKE PASS`.
-See `docs/context/NET_SMOKE.md` for the checklist. This is not a CI gate.
+`--auto --mode mission` also loads the mission scene, completes objectives, extracts, and expects a mission result.
+See `docs/context/NET_SMOKE.md` for the checklist.
 
 Status:
 - GDScript tests exist (`tests/unit/*.gd`, `tests/framework/*`).
