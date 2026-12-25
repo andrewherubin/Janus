@@ -76,6 +76,23 @@ def validate_enemies(data: Any) -> None:
             raise ValidationFailedError(f"Enemy {enemy_id!r} health must be positive")
 
 
+def validate_missions(data: Any) -> None:
+    if not isinstance(data, dict) or not data:
+        raise ValidationFailedError("missions.json must be a non-empty object")
+    for mission_id, mission in data.items():
+        if not isinstance(mission, dict):
+            raise ValidationFailedError(f"Mission {mission_id!r} must be an object")
+        for field in ("id", "era", "name", "objective_template", "enemy_ids"):
+            if field not in mission:
+                raise ValidationFailedError(f"Mission {mission_id!r} missing field {field!r}")
+        if mission.get("id") != mission_id:
+            raise ValidationFailedError(f"Mission {mission_id!r} id field must match key")
+        if not isinstance(mission.get("objective_template"), list) or not mission["objective_template"]:
+            raise ValidationFailedError(f"Mission {mission_id!r} objective_template must be a non-empty list")
+        if not isinstance(mission.get("enemy_ids"), list) or not mission["enemy_ids"]:
+            raise ValidationFailedError(f"Mission {mission_id!r} enemy_ids must be a non-empty list")
+
+
 def load_eras(data_dir: Optional[Path] = None) -> Dict[str, Any]:
     data = load_json("eras.json", data_dir)
     validate_eras(data)
@@ -94,11 +111,18 @@ def load_enemies(data_dir: Optional[Path] = None) -> Dict[str, Any]:
     return data
 
 
+def load_missions(data_dir: Optional[Path] = None) -> Dict[str, Any]:
+    data = load_json("missions.json", data_dir)
+    validate_missions(data)
+    return data
+
+
 def load_all_content(data_dir: Optional[Path] = None) -> Dict[str, Dict[str, Any]]:
     return {
         "eras": load_eras(data_dir),
         "weapons": load_weapons(data_dir),
         "enemies": load_enemies(data_dir),
+        "missions": load_missions(data_dir),
     }
 
 

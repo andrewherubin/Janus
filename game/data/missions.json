@@ -1,0 +1,16 @@
+{
+  "wwii_patrol": {
+    "id": "wwii_patrol",
+    "era": "wwii",
+    "name": "Patrol Sweep",
+    "objective_template": ["capture", "eliminate", "extract"],
+    "enemy_ids": ["german_soldier", "german_sergeant", "german_soldier"]
+  },
+  "wwii_strongpoint": {
+    "id": "wwii_strongpoint",
+    "era": "wwii",
+    "name": "Strongpoint Raid",
+    "objective_template": ["capture", "eliminate", "extract"],
+    "enemy_ids": ["german_soldier", "german_machine_gunner", "german_sergeant"]
+  }
+}

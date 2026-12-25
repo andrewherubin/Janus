@@ -12,9 +12,11 @@ from content.loaders import (
     get_weapon_by_class,
     load_all_content,
     load_eras,
+    load_missions,
     load_json,
     validate_enemies,
     validate_eras,
+    validate_missions,
     validate_weapons,
 )
 
@@ -151,10 +153,25 @@ class TestLoadHelpers:
             json.dumps({"e": {"name": "E", "health": 10, "armor_value": 0}}),
             encoding="utf-8",
         )
+        (tmp_path / "missions.json").write_text(
+            json.dumps(
+                {
+                    "m1": {
+                        "id": "m1",
+                        "era": "wwii",
+                        "name": "M1",
+                        "objective_template": ["capture", "extract"],
+                        "enemy_ids": ["e"],
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
         content = load_all_content(tmp_path)
-        assert set(content) == {"eras", "weapons", "enemies"}
+        assert set(content) == {"eras", "weapons", "enemies", "missions"}
         assert content["eras"]["era"]["name"] == "Era"
         assert content["weapons"]["w"]["damage_max"] == 2
+        assert content["missions"]["m1"]["era"] == "wwii"
         assert content["enemies"]["e"]["health"] == 10
 
     def test_get_weapon_by_class_maps_classes_and_defaults(self):
@@ -164,3 +181,45 @@ class TestLoadHelpers:
         assert specialist is not None and specialist["id"] == "rifle_30cal"
         fallback = get_weapon_by_class("unknown_class")
         assert fallback is not None and fallback["id"] == "rifle_m24"
+
+class TestMissionValidation:
+    def test_validate_missions_rejects_non_dict(self):
+        with pytest.raises(ValidationFailedError):
+            validate_missions([])
+
+    def test_validate_missions_rejects_empty(self):
+        with pytest.raises(ValidationFailedError):
+            validate_missions({})
+
+    def test_validate_missions_rejects_missing_field(self):
+        with pytest.raises(ValidationFailedError):
+            validate_missions({"m1": {"id": "m1", "era": "wwii"}})
+
+    def test_validate_missions_rejects_id_mismatch(self):
+        with pytest.raises(ValidationFailedError):
+            validate_missions(
+                {
+                    "m1": {
+                        "id": "other",
+                        "era": "wwii",
+                        "name": "M1",
+                        "objective_template": ["capture"],
+                        "enemy_ids": ["e1"],
+                    }
+                }
+            )
+
+    def test_load_missions_from_custom_data_dir(self, tmp_path):
+        missions = {
+            "m1": {
+                "id": "m1",
+                "era": "wwii",
+                "name": "M1",
+                "objective_template": ["capture", "extract"],
+                "enemy_ids": ["e1"],
+            }
+        }
+        (tmp_path / "missions.json").write_text(json.dumps(missions), encoding="utf-8")
+        from content.loaders import load_missions
+
+        assert load_missions(tmp_path) == missions
