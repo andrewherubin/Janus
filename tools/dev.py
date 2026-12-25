@@ -6,6 +6,9 @@ Usage:
     python tools/dev.py verify
     python tools/dev.py test
     python tools/dev.py test game/tests/unit/core/test_roster_recruitment.py
+    python tools/dev.py coverage
+    python tools/dev.py godot-test
+    python tools/dev.py godot-test --godot "C:\\path\\to\\Godot_v4.8-stable_win64_console.exe"
     python tools/dev.py multi --clients 2
     python tools/dev.py test-multiplayer --clients 2
 """
@@ -13,6 +16,8 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -148,11 +153,46 @@ def multi_clients(clients: Optional[int], scenarios: List[str]) -> int:
     return code
 
 
+def _resolve_godot_bin(explicit: Optional[str]) -> Optional[str]:
+    if explicit:
+        return explicit
+    env = os.environ.get("GODOT_BIN")
+    if env:
+        return env
+    for name in ("godot", "godot4", "godot4.8"):
+        found = shutil.which(name)
+        if found:
+            return found
+    return None
+
+
+def godot_test(godot_bin: Optional[str]) -> int:
+    """Run GDScript tests with the headless Godot test runner."""
+    resolved = _resolve_godot_bin(godot_bin)
+    if not resolved:
+        print("FAIL Godot executable not found. Set GODOT_BIN or pass --godot <path>.")
+        return 1
+    cmd = [
+        resolved,
+        "--headless",
+        "--path",
+        str(REPO_ROOT),
+        "--script",
+        "res://tests/run_tests.gd",
+    ]
+    code, _, _ = run_command(cmd, capture=False)
+    if code != 0:
+        print(f"FAIL godot tests (exit {code})")
+        return code
+    print("PASS godot tests")
+    return 0
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Janus Development CLI")
     parser.add_argument(
         "command",
-        choices=["verify", "test", "coverage", "multi", "test-multiplayer"],
+        choices=["verify", "test", "coverage", "godot-test", "multi", "test-multiplayer"],
         help="Command to run",
     )
     parser.add_argument(
@@ -172,6 +212,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         default=[],
         help="Specific multiplayer scenario ID (repeatable)",
     )
+    parser.add_argument(
+        "--godot",
+        default=None,
+        help="Path to Godot executable for 'godot-test' (or set GODOT_BIN)",
+    )
 
     args = parser.parse_args(argv)
 
@@ -181,6 +226,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         return test(args.paths)
     if args.command == "coverage":
         return coverage()
+    if args.command == "godot-test":
+        return godot_test(args.godot)
     return multi_clients(args.clients, args.scenario)
 
 
