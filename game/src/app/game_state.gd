@@ -2,6 +2,8 @@ extends Node
 
 ## Minimal runtime game state for the playable loop.
 
+var save_service := SaveService.new()
+var profile: Dictionary = {}
 var player_level: int = 1
 var roster: Array[MercenaryData] = []
 var active_contract: ContractData = null
@@ -11,13 +13,24 @@ var last_result: String = ""
 
 
 func _ready() -> void:
-	if roster.is_empty():
-		roster.append(RosterRules.recruit_merc(1, 1, "vanguard"))
+	load_profile_state()
+	ensure_roster()
+	save()
+
+
+func load_profile_state() -> void:
+	profile = save_service.load_profile()
+	_hydrate_from_profile()
+
+
+func save() -> bool:
+	_sync_profile()
+	return save_service.save_profile(profile)
 
 
 func ensure_roster() -> void:
 	if roster.is_empty():
-		roster.append(RosterRules.recruit_merc(int(Time.get_unix_time_from_system()), 1, "vanguard"))
+		roster.append(RosterRules.recruit_merc(1, 1, "vanguard"))
 
 
 func new_contracts() -> Array[ContractData]:
@@ -40,6 +53,7 @@ func start_mission(contract: ContractData) -> void:
 		merc.bleed_timer = 0.0
 	for obj in objectives:
 		obj.completed_mercs.clear()
+	save()
 
 
 func complete_objective(objective_id: String) -> bool:
@@ -49,6 +63,8 @@ func complete_objective(objective_id: String) -> bool:
 			continue
 		if MissionRules.complete_objective(objectives, objective_id, merc.merc_uuid, mission_started):
 			ok = true
+	if ok:
+		save()
 	return ok
 
 
@@ -75,4 +91,63 @@ func extract_all() -> String:
 			if merc.state == "extracted":
 				ProgressionRules.add_xp(merc, 120)
 	mission_started = false
+	save()
 	return last_result
+
+
+func abort_mission() -> String:
+	for merc in roster:
+		if merc.state != "dead":
+			merc.state = "active"
+	last_result = MissionRules.handle_unresolved_contract()
+	mission_started = false
+	save()
+	return last_result
+
+
+func recruit_merc() -> MercenaryData:
+	if roster.size() >= 3:
+		return null
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var classes := ["vanguard", "marksman", "support", "specialist"]
+	var class_type: String = classes[rng.randi_range(0, classes.size() - 1)]
+	var merc := RosterRules.recruit_merc(int(rng.randi()), 1, class_type)
+	roster.append(merc)
+	save()
+	return merc
+
+
+func _hydrate_from_profile() -> void:
+	roster.clear()
+	if typeof(profile.get("profile")) != TYPE_DICTIONARY:
+		profile = save_service.default_profile()
+	var p: Dictionary = profile.get("profile", {})
+	var era_pref := str(p.get("era_pref", "wwii"))
+	if era_pref != "":
+		pass
+	var roster_data: Variant = p.get("roster", [])
+	if typeof(roster_data) == TYPE_ARRAY:
+		for item in roster_data:
+			if typeof(item) == TYPE_DICTIONARY:
+				var merc := MercenaryData.from_dict(item)
+				if merc != null and not merc.merc_uuid.is_empty():
+					roster.append(merc)
+	last_result = str(profile.get("last_result", ""))
+	var settings: Variant = profile.get("settings", {})
+	if typeof(settings) == TYPE_DICTIONARY:
+		player_level = int(p.get("player_level", player_level))
+
+
+func _sync_profile() -> void:
+	if typeof(profile.get("profile")) != TYPE_DICTIONARY:
+		profile = save_service.default_profile()
+	var p: Dictionary = profile["profile"]
+	p["version"] = SaveService.SCHEMA_VERSION
+	p["roster"] = []
+	for merc in roster:
+		p["roster"].append(merc.to_dict())
+	p["player_level"] = player_level
+	profile["profile"] = p
+	profile["version"] = SaveService.SCHEMA_VERSION
+	profile["last_result"] = last_result

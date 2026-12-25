@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-24
 **Status:** Implemented pure-Python rules core and test/tooling baseline.
-Godot client/UI/ENet layer is not implemented.
+Godot bootstrap menu loop (project/scenes/UI/rules/save) exists; FPS gameplay and real ENet networking are not implemented.
 
 This file is the single source of truth for what is implemented. Do not claim
 anything beyond this list without adding code and passing tests.
@@ -26,16 +26,18 @@ anything beyond this list without adding code and passing tests.
 | Coverage gate: branch coverage over `game/src` >= 95% enforced locally and in CI | `.coveragerc`, `tools/dev.py coverage`, `.github/workflows/ci.yml` (`coverage` job) | Current baseline ~99.6% branch coverage |
 | Static host page for the public site (GitHub Pages) | `site/index.html`, `.github/workflows/pages.yml` | Manual/visual check of the published page |
 | Windows setup bootstrapper (.exe) that downloads latest source and runs install | `tools/installer/Installer.cs`, `site/Janus-Setup.exe`, `install.ps1` | Manual smoke (compile/run); install script used by bootstrapper |
+| Godot bootstrap project + menu-loop UI (Hub/Armory/Mission/Results, button-driven mission resolution) | `project.godot`, `game/src/ui/*.tscn`, `game/src/ui/*.gd`, `game/src/app/game_state.gd` | `tests/unit/bootstrap_smoke_test.gd` (GDScript test exists; not run in Python CI) |
+| GDScript rules/data classes (parallel port of core concepts for Godot runtime) | `game/src/rules/*.gd` | `tests/unit/*_rules_test.gd` (GDScript tests exist; not run in Python CI) |
+| Godot local save/load for menu-loop profile/roster (schema v2-compatible JSON, user://) | `game/src/app/save_service.gd`, `game/src/app/game_state.gd` | `tests/unit/save_service_test.gd` (GDScript test exists; not run in Python CI) |
 
 ## Not Implemented (Planned)
 
-- Godot project file, scenes, autoloads, GDScript UI screens (`game/src/ui/`)
-- FPS controller, enemy AI nodes, rendering/collision, world (`game/world/`)
+- FPS controller, enemy AI nodes, rendering/collision, playable 3D mission world (`game/world/` not present)
 - Real ENet transport/sockets, multi-process client harness, reconnect state sync
 - Runtime flags parser, debug overlay, settings UI
 - JSON Schema files under `game/schemas/` (loaders currently validate inline)
-- Godot-side test framework integration (gdUnit4 is deferred)
-- GDScript/Godot coverage tooling (deferred until real Godot code exists)
+- Godot-side CI test execution / gdUnit4 integration (GDScript tests exist but are not wired into CI)
+- GDScript/Godot coverage tooling (deferred until Godot CI is stable)
 
 ## Verification Baseline
 

@@ -37,3 +37,38 @@ func equip(item_id: String) -> bool:
 		return false
 	equipment.append(item_id)
 	return true
+
+
+func to_dict() -> Dictionary:
+	return {
+		"uuid": merc_uuid,
+		"class_type": class_type,
+		"rarity": rarity,
+		"level": level,
+		"xp": xp,
+		"max_health": max_health,
+		"health": health,
+		"bleed_timer": bleed_timer,
+		"state": state,
+		"equipment": equipment.duplicate(),
+	}
+
+
+static func from_dict(data: Dictionary) -> MercenaryData:
+	var merc := MercenaryData.new(
+		str(data.get("uuid", "")),
+		str(data.get("class_type", "vanguard")),
+		str(data.get("rarity", "common")),
+		int(data.get("level", 1)),
+	)
+	merc.xp = int(data.get("xp", 0))
+	merc.max_health = int(data.get("max_health", 100))
+	merc.health = int(data.get("health", merc.max_health))
+	merc.bleed_timer = float(data.get("bleed_timer", 0.0))
+	merc.state = str(data.get("state", "active"))
+	var equip_data: Variant = data.get("equipment", [])
+	merc.equipment.clear()
+	if typeof(equip_data) == TYPE_ARRAY:
+		for item in equip_data:
+			merc.equipment.append(str(item))
+	return merc

@@ -37,12 +37,20 @@ changing it. Status must match `docs/context/CURRENT_STATE.md`.
 | Windows setup bootstrapper (.exe) that downloads repo and runs install | `tools/installer/Installer.cs`, `site/Janus-Setup.exe`, `install.ps1` | Manual smoke (compile/run); install script used by bootstrapper |
 | Static host page deployment (GitHub Pages; `site/` + `pages.yml` workflow) | `site/index.html`, `.github/workflows/pages.yml` | Manual/visual check of the published page |
 
+## Godot Bootstrap Slice (Implemented / Partial)
+
+| Feature | Source | Primary tests |
+|---------|--------|---------------|
+| Godot project/bootstrap scenes and menu loop (Hub/Armory/Mission/Results) | `project.godot`, `game/src/ui/*.tscn`, `game/src/ui/*.gd`, `game/src/app/game_state.gd` | `tests/unit/bootstrap_smoke_test.gd` (GDScript; requires Godot runtime) |
+| GDScript rules/data classes (parallel port) | `game/src/rules/*.gd` | `tests/unit/*_rules_test.gd`, `tests/unit/bootstrap_smoke_test.gd` |
+| Godot local save/load (user:// profile, schema v2-compatible) | `game/src/app/save_service.gd`, `game/src/app/game_state.gd`, `game/src/rules/mercenary_data.gd` | `tests/unit/save_service_test.gd` (GDScript; requires Godot runtime) |
+
 ## Planned / Not Implemented
 
-- Godot project, scenes, UI screens, autoloads, FPS/combat nodes
+- FPS controller, enemy AI nodes, rendering/collision, playable 3D mission world
 - Real ENet networking and multi-process harness
 - Runtime flags, debug overlay, JSON Schema files
-- GDScript/Godot coverage tooling
+- GDScript/Godot coverage tooling and CI Godot test execution
 
 When any planned item is implemented, update this table and
 `docs/context/CURRENT_STATE.md` in the same PR.
