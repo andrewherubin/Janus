@@ -569,6 +569,17 @@ func _try_complete_eliminate_objective() -> void:
 			return
 
 
+func _try_complete_extract_objective() -> void:
+	for obj in GameState.objectives:
+		if obj.kind == "extract" and not obj.is_completed():
+			if _is_net_mode():
+				if multiplayer.is_server():
+					_host_complete_objective(multiplayer.get_unique_id(), obj.id)
+			else:
+				GameState.complete_objective(obj.id)
+			return
+
+
 func _update_proximity() -> void:
 	_near_objective_index = -1
 	for i in range(_objective_areas.size()):
@@ -615,16 +626,20 @@ func _try_interact() -> void:
 			if ok:
 				_mark_objective_complete(_near_objective_index)
 		return
-	if _near_extraction and GameState.can_extract():
-		if _is_net_mode():
-			if multiplayer.is_server():
-				_host_request_extract(multiplayer.get_unique_id())
+	if _near_extraction:
+		_try_complete_extract_objective()
+		if GameState.can_extract():
+			if _is_net_mode():
+				if multiplayer.is_server():
+					_host_request_extract(multiplayer.get_unique_id())
+				else:
+					rpc_id(1, "_request_extract")
 			else:
-				rpc_id(1, "_request_extract")
+				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+				GameState.extract_all()
+				get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
 		else:
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-			GameState.extract_all()
-			get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
+			_hud_prompt.text = "Extraction locked - complete all objectives."
 
 
 func _mark_objective_complete(index: int) -> void:
