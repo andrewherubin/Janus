@@ -215,6 +215,10 @@ func _build_world() -> void:
 	_add_box(Vector3(15.5, 1.5, 0), Vector3(1, 4, 30), Color(0.32, 0.30, 0.28, 1.0), true)
 	_add_box(Vector3(4, 1.0, -4), Vector3(2, 2, 2), Color(0.35, 0.33, 0.30, 1.0), true)
 	_add_box(Vector3(-5, 1.0, 3), Vector3(3, 2, 2), Color(0.35, 0.33, 0.30, 1.0), true)
+	# simple route/cover
+	_add_box(Vector3(-8, 1.0, -6), Vector3(2, 2, 4), Color(0.30, 0.32, 0.30, 1.0), true)
+	_add_box(Vector3(8, 1.0, 2), Vector3(3, 2, 2), Color(0.30, 0.32, 0.30, 1.0), true)
+	_add_box(Vector3(0, 1.0, -9), Vector3(4, 2, 1), Color(0.30, 0.32, 0.30, 1.0), true)
 
 
 func _build_players() -> void:
