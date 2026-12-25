@@ -44,6 +44,10 @@ var _objective_progress := 0.0
 var _objective_progress_target := 0.0
 var _objective_progress_index := -1
 var _reinforcement_wave_spawned := false
+var _damage_flash := 0.0
+var _damage_flash_rect: ColorRect
+var _crosshair_label: Label
+var _hit_marker_timer := 0.0
 
 
 func _ready() -> void:
@@ -139,6 +143,7 @@ func _physics_process(delta: float) -> void:
 			_ammo_in_mag = _magazine_size
 			_hit_feedback = "Reloaded."
 	_update_objective_interaction(delta)
+	_update_feedback_fx(delta)
 	var direction := Vector3.ZERO
 	var basis := _player.global_transform.basis
 	if Input.is_action_pressed("move_forward"):
@@ -425,6 +430,16 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 	})
 
 
+func _update_feedback_fx(delta: float) -> void:
+	_damage_flash = maxf(0.0, _damage_flash - delta * 1.8)
+	if _damage_flash_rect != null:
+		_damage_flash_rect.color = Color(0.7, 0.05, 0.05, _damage_flash * 0.35)
+	_hit_marker_timer = maxf(0.0, _hit_marker_timer - delta)
+	if _crosshair_label != null:
+		_crosshair_label.text = "X" if _hit_marker_timer > 0.0 else "+"
+		_crosshair_label.add_theme_color_override("font_color", Color(1.0, 0.4, 0.3, 1.0) if _hit_marker_timer > 0.0 else Color(1, 1, 1, 0.9))
+
+
 func _maybe_spawn_reinforcements() -> void:
 	var completed := 0
 	for obj in GameState.objectives:
@@ -478,13 +493,20 @@ func _build_hud() -> void:
 	help.text = "WASD move | Mouse look | LMB shoot | R reload | E interact | Esc abort"
 	vbox.add_child(help)
 
-	var crosshair := Label.new()
-	crosshair.text = "+"
-	crosshair.add_theme_font_size_override("font_size", 28)
-	crosshair.set_anchors_preset(Control.PRESET_CENTER)
-	crosshair.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	crosshair.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	layer.add_child(crosshair)
+	_damage_flash_rect = ColorRect.new()
+	_damage_flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_damage_flash_rect.color = Color(0.7, 0.05, 0.05, 0.0)
+	_damage_flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_damage_flash_rect)
+	layer.move_child(_damage_flash_rect, 0)
+
+	_crosshair_label = Label.new()
+	_crosshair_label.text = "+"
+	_crosshair_label.add_theme_font_size_override("font_size", 28)
+	_crosshair_label.set_anchors_preset(Control.PRESET_CENTER)
+	_crosshair_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_crosshair_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	layer.add_child(_crosshair_label)
 
 
 func _update_enemies(delta: float) -> void:
@@ -519,7 +541,8 @@ func _update_enemies(delta: float) -> void:
 				var dmg := int(enemy.get("damage", 10))
 				_apply_player_damage(dmg)
 				_hit_feedback = "%s fired! (-%d)" % [str(enemy.get("name", "Enemy")), dmg]
-				enemy["fire_cooldown"] = 1.5
+				_damage_flash = 1.0
+				enemy["fire_cooldown"] = 1.8
 				_contact_damage_timer = maxf(_contact_damage_timer, 0.25)
 
 		if dist < 1.5 and _contact_damage_timer <= 0.0 and not _is_local_player_dead():
@@ -536,6 +559,7 @@ func _apply_player_damage(damage: int) -> void:
 	if _is_net_mode():
 		var peer_id := multiplayer.get_unique_id()
 		_request_player_damage(peer_id, damage)
+		_damage_flash = 1.0
 		return
 	if GameState.roster.is_empty():
 		return
@@ -543,6 +567,7 @@ func _apply_player_damage(damage: int) -> void:
 	if merc.state == "dead":
 		return
 	merc.health = maxi(0, merc.health - damage)
+	_damage_flash = 1.0
 	if merc.health <= 0:
 		merc.state = "dead"
 		_request_fail()
@@ -605,9 +630,12 @@ func _host_apply_player_damage(peer_id: int, damage: int) -> void:
 
 @rpc("authority", "reliable")
 func _apply_player_state(peer_id: int, hp: int, state: String, bleedout: float = 0.0) -> void:
+	var old_hp := int(_player_hp_by_peer.get(peer_id, hp))
 	_player_hp_by_peer[peer_id] = maxi(0, hp)
 	_player_state_by_peer[peer_id] = state
 	_player_bleedout_by_peer[peer_id] = bleedout
+	if peer_id == multiplayer.get_unique_id() and hp < old_hp:
+		_damage_flash = 1.0
 	_refresh_hud()
 
 
@@ -832,8 +860,10 @@ func _apply_enemy_damage(enemy_index: int, hp: int, alive: bool, damage: int) ->
 		label.text = "%s HP:%d" % [enemy_name, maxi(0, hp)]
 	if alive:
 		_hit_feedback = "Hit %s for %d." % [enemy_name, damage]
+		_hit_marker_timer = 0.2
 	else:
 		_hit_feedback = "%s down." % enemy_name
+		_hit_marker_timer = 0.35
 		var node := enemy.get("node") as Node3D
 		if node != null:
 			node.visible = false
