@@ -22,6 +22,15 @@ var _enemies: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
 var _content := ContentService.new()
 var _contact_damage_timer := 0.0
+var _weapon_id := ""
+var _weapon_name := "Weapon"
+var _fire_rate := 0.25
+var _magazine_size := 8
+var _reload_time := 1.5
+var _ammo_in_mag := 8
+var _fire_cooldown := 0.0
+var _reload_remaining := 0.0
+var _hit_feedback := ""
 
 
 func _ready() -> void:
@@ -29,6 +38,7 @@ func _ready() -> void:
 	if not GameState.mission_started or GameState.objectives.is_empty():
 		GameState.ensure_roster()
 		GameState.start_mission(ContractData.new("debug_contract", "wwii", false, 1.0))
+	_setup_weapon()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_build_world()
 	_build_player()
@@ -50,6 +60,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
 	elif event.is_action_pressed("interact"):
 		_try_interact()
+	elif event is InputEventKey:
+		var key := event as InputEventKey
+		if key.pressed and not key.echo and key.keycode == KEY_R:
+			_start_reload()
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
@@ -60,6 +74,12 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if _player == null:
 		return
+	_fire_cooldown = maxf(0.0, _fire_cooldown - delta)
+	if _reload_remaining > 0.0:
+		_reload_remaining = maxf(0.0, _reload_remaining - delta)
+		if _reload_remaining <= 0.0:
+			_ammo_in_mag = _magazine_size
+			_hit_feedback = "Reloaded."
 	var direction := Vector3.ZERO
 	var basis := _player.global_transform.basis
 	if Input.is_action_pressed("move_forward"):
@@ -264,7 +284,7 @@ func _build_hud() -> void:
 	vbox.add_child(_hud_prompt)
 
 	var help := Label.new()
-	help.text = "WASD move | Mouse look | LMB shoot | E interact | Esc abort"
+	help.text = "WASD move | Mouse look | LMB shoot | R reload | E interact | Esc abort"
 	vbox.add_child(help)
 
 	var crosshair := Label.new()
@@ -321,9 +341,44 @@ func _apply_player_contact_damage(_delta: float, _enemy: Dictionary) -> void:
 		get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
 
 
+func _setup_weapon() -> void:
+	GameState.ensure_roster()
+	var merc: MercenaryData = GameState.roster[0] if not GameState.roster.is_empty() else null
+	var class_type := merc.class_type if merc != null else "vanguard"
+	var weapon_dict := _content.get_weapon_for_class(class_type)
+	_weapon_id = str(weapon_dict.get("id", "rifle_m24"))
+	_weapon_name = str(weapon_dict.get("name", "Weapon"))
+	_fire_rate = float(weapon_dict.get("fire_rate", 0.25))
+	_magazine_size = int(weapon_dict.get("magazine_size", 8))
+	_reload_time = float(weapon_dict.get("reload_time", 1.5))
+	_ammo_in_mag = _magazine_size
+	_fire_cooldown = 0.0
+	_reload_remaining = 0.0
+
+
+func _start_reload() -> void:
+	if _reload_remaining > 0.0:
+		return
+	if _ammo_in_mag >= _magazine_size:
+		_hit_feedback = "Magazine full."
+		return
+	_reload_remaining = maxf(0.1, _reload_time)
+	_hit_feedback = "Reloading..."
+
+
 func _shoot() -> void:
 	if _camera == null:
 		return
+	if _reload_remaining > 0.0:
+		_hit_feedback = "Reloading..."
+		return
+	if _fire_cooldown > 0.0:
+		return
+	if _ammo_in_mag <= 0:
+		_hit_feedback = "Empty - press R to reload."
+		return
+	_fire_cooldown = maxf(0.05, _fire_rate)
+	_ammo_in_mag -= 1
 	var from := _camera.global_position
 	var to := from + (-_camera.global_transform.basis.z * SHOOT_RANGE)
 	var space := get_world_3d().direct_space_state
@@ -331,6 +386,7 @@ func _shoot() -> void:
 	query.exclude = [_player.get_rid()]
 	var hit := space.intersect_ray(query)
 	if hit.is_empty():
+		_hit_feedback = "Miss."
 		return
 	var collider: Variant = hit.get("collider")
 	for enemy in _enemies:
@@ -342,6 +398,7 @@ func _shoot() -> void:
 		if collider == node:
 			_damage_enemy(enemy)
 			return
+	_hit_feedback = "Hit."
 
 
 func _damage_enemy(enemy: Dictionary) -> void:
@@ -351,8 +408,10 @@ func _damage_enemy(enemy: Dictionary) -> void:
 	var hp := int(enemy.get("health", 0))
 	if label != null:
 		label.text = "Enemy HP: %d" % maxi(0, hp)
+	_hit_feedback = "Hit for %d." % damage
 	if hp <= 0:
 		enemy["alive"] = false
+		_hit_feedback = "Enemy down."
 		var node := enemy.get("node") as Node3D
 		if node != null:
 			node.visible = false
@@ -362,12 +421,12 @@ func _damage_enemy(enemy: Dictionary) -> void:
 
 
 func _current_weapon_damage() -> int:
-	GameState.ensure_roster()
-	var merc: MercenaryData = GameState.roster[0]
-	var weapon_dict := _content.get_weapon_for_class(merc.class_type)
+	var weapon_dict := _content.get_weapon(_weapon_id)
+	if weapon_dict.is_empty():
+		weapon_dict = _content.get_weapon_for_class("vanguard")
 	var min_dmg := int(weapon_dict.get("damage_min", 20))
 	var max_dmg := int(weapon_dict.get("damage_max", 30))
-	var weapon := WeaponData.new(str(weapon_dict.get("id", "rifle")), str(weapon_dict.get("name", "Weapon")), min_dmg, max_dmg)
+	var weapon := WeaponData.new(str(weapon_dict.get("id", _weapon_id)), str(weapon_dict.get("name", _weapon_name)), min_dmg, max_dmg)
 	return CombatRules.calculate_base_damage(weapon, _rng)
 
 
@@ -455,6 +514,12 @@ func _refresh_hud() -> void:
 	if not GameState.roster.is_empty():
 		var merc: MercenaryData = GameState.roster[0]
 		lines.append("Health: %d/%d" % [merc.health, merc.max_health])
+	var ammo_text := "%d/%d" % [_ammo_in_mag, _magazine_size]
+	if _reload_remaining > 0.0:
+		ammo_text += " (reloading %.1fs)" % _reload_remaining
+	lines.append("Weapon: %s | Ammo: %s" % [_weapon_name, ammo_text])
+	if _hit_feedback != "":
+		lines.append(_hit_feedback)
 	_hud_status.text = "\n".join(lines)
 
 	if _near_objective_index >= 0 and _near_objective_index < GameState.objectives.size():
