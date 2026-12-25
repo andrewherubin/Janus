@@ -24,6 +24,7 @@ func _ready() -> void:
 	margin.add_child(vbox)
 
 	var title := Label.new()
+	title.name = "Title"
 	title.text = "RESULTS"
 	title.add_theme_font_size_override("font_size", 36)
 	vbox.add_child(title)
@@ -38,23 +39,49 @@ func _ready() -> void:
 	vbox.add_child(back)
 
 	var lines: Array[String] = []
+	var result := str(GameState.last_result)
+	var title_node := get_node_or_null("MarginContainer/VBoxContainer/Title") as Label
+	# title is first child in vbox; easier set directly
+	for child in margin.get_node("VBoxContainer").get_children():
+		if child is Label and child.name == "Title":
+			title_node = child
+			break
 	if GameState.active_contract != null:
 		var mission_name := _mission_name_for_contract(GameState.active_contract.id)
 		lines.append("Contract: %s (%s)" % [GameState.active_contract.id, mission_name])
 		lines.append("Era: %s | Hard: %s" % [GameState.active_contract.era, str(GameState.active_contract.is_hard)])
-	lines.append("Result: %s" % GameState.last_result)
-	if GameState.last_result == "all_dead":
-		lines.append("All mercenaries were lost. Recruit a replacement.")
-	elif GameState.last_result == "aborted":
-		lines.append("Mission aborted. No rewards gained.")
-	elif GameState.last_result == "completed":
-		lines.append("Mission completed. Survivors gained XP.")
-	elif GameState.last_result == "partial":
-		lines.append("Partial extraction. Survivors gained XP.")
 	lines.append("")
-	lines.append("Surviving roster:")
+	match result:
+		"completed":
+			if title_node != null:
+				title_node.text = "MISSION COMPLETE"
+				title_node.add_theme_color_override("font_color", Color(0.4, 0.9, 0.5, 1))
+			lines.append("Result: COMPLETED")
+			lines.append("All objectives completed. Team extracted. Survivors gained XP.")
+		"partial":
+			if title_node != null:
+				title_node.text = "PARTIAL EXTRACTION"
+				title_node.add_theme_color_override("font_color", Color(0.95, 0.8, 0.35, 1))
+			lines.append("Result: PARTIAL")
+			lines.append("Some mercs extracted. Survivors gained XP.")
+		"aborted":
+			if title_node != null:
+				title_node.text = "MISSION ABORTED"
+				title_node.add_theme_color_override("font_color", Color(0.95, 0.7, 0.3, 1))
+			lines.append("Result: ABORTED")
+			lines.append("Mission aborted. No rewards gained.")
+		"all_dead":
+			if title_node != null:
+				title_node.text = "KIA - MISSION FAILED"
+				title_node.add_theme_color_override("font_color", Color(0.95, 0.35, 0.3, 1))
+			lines.append("Result: ALL DEAD")
+			lines.append("All mercenaries were lost. Recruit a replacement before deploying.")
+		_:
+			lines.append("Result: %s" % result)
+	lines.append("")
+	lines.append("Roster:")
 	if GameState.roster.is_empty():
-		lines.append("- (none)")
+		lines.append("- (none) - recruit from Hub")
 	for merc in GameState.roster:
 		lines.append("- %s [%s] lvl %d xp %d (%s)" % [merc.merc_uuid, merc.class_type, merc.level, merc.xp, merc.state])
 	_status.text = "\n".join(lines)
