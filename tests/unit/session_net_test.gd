@@ -38,3 +38,13 @@ func test_build_contract_data_defaults_when_no_active_contract() -> void:
 	assert_eq(str(data.get("era", "")), "wwii")
 	assert_false(bool(data.get("is_hard", true)))
 	assert_eq(float(data.get("reward_multiplier", 0.0)), 1.0)
+
+func test_build_contract_data_uses_active_contract_when_ids_match() -> void:
+	var prev = GameState.active_contract
+	GameState.active_contract = ContractData.new("c_match", "modern", true, 1.7)
+	var data: Dictionary = _net._build_contract_data("c_match")
+	assert_eq(str(data.get("id", "")), "c_match")
+	assert_eq(str(data.get("era", "")), "modern")
+	assert_true(bool(data.get("is_hard", false)))
+	assert_eq(float(data.get("reward_multiplier", 0.0)), 1.7)
+	GameState.active_contract = prev
