@@ -20,6 +20,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import List, Optional, Tuple
 
@@ -188,8 +189,8 @@ def godot_test(godot_bin: Optional[str]) -> int:
     return 0
 
 
-def net_smoke(godot_bin: Optional[str], launch: bool) -> int:
-    """Print or launch a 2-instance local ENet smoke test (manual)."""
+def net_smoke(godot_bin: Optional[str], launch: bool, auto: bool) -> int:
+    """Print/launch a 2-instance local ENet smoke test (manual) or run automated headless smoke."""
     resolved = _resolve_godot_bin(godot_bin)
     if not resolved:
         print("FAIL Godot executable not found. Set GODOT_BIN or pass --godot <path>.")
@@ -214,6 +215,71 @@ def net_smoke(godot_bin: Optional[str], launch: bool) -> int:
     print(" ".join(host_cmd))
     print("Client command:")
     print(" ".join(client_cmd))
+
+    if auto:
+        host_auto = [
+            resolved,
+            "--headless",
+            "--path",
+            str(REPO_ROOT),
+            "--user-data-dir",
+            str(host_dir),
+            "--",
+            "--net-smoke=host",
+            "--net-smoke-port=7010",
+        ]
+        client_auto = [
+            resolved,
+            "--headless",
+            "--path",
+            str(REPO_ROOT),
+            "--user-data-dir",
+            str(client_dir),
+            "--",
+            "--net-smoke=client",
+            "--net-smoke-port=7010",
+            "--net-smoke-address=127.0.0.1",
+        ]
+        print("")
+        print("Running automated headless net smoke...")
+        host_out_path = base / "host.out.txt"
+        host_err_path = base / "host.err.txt"
+        client_out_path = base / "client.out.txt"
+        client_err_path = base / "client.err.txt"
+        for p in (host_out_path, host_err_path, client_out_path, client_err_path):
+            p.write_text("", encoding="utf-8")
+        with host_out_path.open("w", encoding="utf-8") as ho, host_err_path.open("w", encoding="utf-8") as he:
+            host_proc = subprocess.Popen(host_auto, cwd=str(REPO_ROOT), stdout=ho, stderr=he, text=True)
+            # small delay so host listens
+            time.sleep(1.0)
+            with client_out_path.open("w", encoding="utf-8") as co, client_err_path.open("w", encoding="utf-8") as ce:
+                client_proc = subprocess.Popen(client_auto, cwd=str(REPO_ROOT), stdout=co, stderr=ce, text=True)
+                try:
+                    client_code = client_proc.wait(timeout=45)
+                except subprocess.TimeoutExpired:
+                    client_proc.kill()
+                    client_code = client_proc.wait(timeout=5)
+            try:
+                host_code = host_proc.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                host_proc.kill()
+                host_code = host_proc.wait(timeout=5)
+
+        host_out = host_out_path.read_text(encoding="utf-8", errors="replace")
+        host_err = host_err_path.read_text(encoding="utf-8", errors="replace")
+        client_out = client_out_path.read_text(encoding="utf-8", errors="replace")
+        client_err = client_err_path.read_text(encoding="utf-8", errors="replace")
+        host_text = host_out + "\n" + host_err
+        client_text = client_out + "\n" + client_err
+        print("--- host output (tail) ---")
+        print("\n".join(host_text.splitlines()[-20:]))
+        print("--- client output (tail) ---")
+        print("\n".join(client_text.splitlines()[-20:]))
+        if host_code == 0 and client_code == 0 and "NET_SMOKE PASS" in host_text and "NET_SMOKE PASS" in client_text:
+            print("PASS net smoke")
+            return 0
+        print(f"FAIL net smoke (host={host_code} client={client_code})")
+        return 1
 
     if not launch:
         return 0
@@ -258,6 +324,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         action="store_true",
         help="For net-smoke: launch two Godot instances",
     )
+    parser.add_argument(
+        "--auto",
+        action="store_true",
+        help="For net-smoke: run automated headless host/client smoke and wait for PASS",
+    )
 
     args = parser.parse_args(argv)
 
@@ -270,7 +341,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.command == "godot-test":
         return godot_test(args.godot)
     if args.command == "net-smoke":
-        return net_smoke(args.godot, args.launch)
+        return net_smoke(args.godot, args.launch, args.auto)
     return multi_clients(args.clients, args.scenario)
 
 
