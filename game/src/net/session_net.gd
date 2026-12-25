@@ -100,6 +100,11 @@ func end_mission() -> void:
 	mission_active = false
 	contract_id = ""
 	contract_data = {}
+	# Clear ready/lock state for replay.
+	for key in players.keys():
+		var p: Dictionary = players[key]
+		p["locked"] = false
+		players[key] = p
 	if has_peer:
 		_broadcast_lobby()
 

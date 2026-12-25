@@ -38,6 +38,13 @@ func _ready() -> void:
 	back.pressed.connect(func(): get_tree().change_scene_to_file("res://game/src/ui/hub.tscn"))
 	vbox.add_child(back)
 
+	var has_net := multiplayer.multiplayer_peer != null and SessionNet.players.size() > 0
+	if has_net:
+		var lobby := Button.new()
+		lobby.text = "Return to Lobby"
+		lobby.pressed.connect(func(): get_tree().change_scene_to_file("res://game/src/ui/lobby.tscn"))
+		vbox.add_child(lobby)
+
 	var lines: Array[String] = []
 	var result := str(GameState.last_result)
 	var title_node := get_node_or_null("MarginContainer/VBoxContainer/Title") as Label
