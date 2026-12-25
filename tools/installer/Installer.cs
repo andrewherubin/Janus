@@ -7,24 +7,16 @@ using System.Net;
 class Installer {
     static int Main(string[] args) {
         string exeName = Path.GetFileNameWithoutExtension(Environment.GetCommandLineArgs()[0]).ToLower();
-        string repoName;
-        string displayName;
-        string folderName;
+        string repoName = "Janus";
+        string displayName = "Janus";
+        string folderName = "Janus";
 
-        if (exeName.Contains("iron") && exeName.Contains("charter")) {
-            repoName = "iron-charter";
-            displayName = "Iron Charter";
-            folderName = "IronCharter";
-        } else if (exeName.Contains("janus")) {
-            repoName = "Janus";
-            displayName = "Janus";
-            folderName = "Janus";
-        } else if (args.Length >= 2) {
-            repoName = args[0];
-            displayName = args.Length > 2 ? args[2] : args[0];
+        if (args.Length >= 2 && !string.IsNullOrWhiteSpace(args[0])) {
+            repoName = args[0].Trim();
+            displayName = args.Length > 2 && !string.IsNullOrWhiteSpace(args[2]) ? args[2].Trim() : repoName;
             folderName = repoName.Replace("-", "");
-        } else {
-            // Default: Janus
+        } else if (!exeName.Contains("janus")) {
+            // Default to Janus for this repository's installer.
             repoName = "Janus";
             displayName = "Janus";
             folderName = "Janus";
