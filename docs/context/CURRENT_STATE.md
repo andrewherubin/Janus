@@ -29,6 +29,7 @@ anything beyond this list without adding code and passing tests.
 | Godot bootstrap project + menu-loop UI (Hub/Armory/Mission/Results, button-driven mission resolution) | `project.godot`, `game/src/ui/*.tscn`, `game/src/ui/*.gd`, `game/src/app/game_state.gd` | `tests/unit/bootstrap_smoke_test.gd` (GDScript test exists; not run in Python CI) |
 | GDScript rules/data classes (parallel port of core concepts for Godot runtime) | `game/src/rules/*.gd` | `tests/unit/*_rules_test.gd` (GDScript tests exist; not run in Python CI) |
 | Godot local save/load for menu-loop profile/roster (schema v2-compatible JSON, user://) | `game/src/app/save_service.gd`, `game/src/app/game_state.gd` | `tests/unit/save_service_test.gd` (GDScript test exists; not run in Python CI) |
+| Godot armory loadout selection + content weapon lookup (local JSON) | `game/src/ui/armory.gd`, `game/src/app/content_service.gd` | `tests/unit/content_service_test.gd` (GDScript test exists; not run in Python CI) |
 
 ## Not Implemented (Planned)
 
