@@ -610,10 +610,19 @@ func _update_enemies(delta: float) -> void:
 		var to_player := _player.global_position - node.global_position
 		to_player.y = 0.0
 		var dist := to_player.length()
-		if dist > 2.0 and dist < 18.0:
-			var dir := to_player.normalized()
-			node.velocity.x = dir.x * 1.5
-			node.velocity.z = dir.z * 1.5
+		var dir := to_player.normalized() if dist > 0.001 else Vector3.ZERO
+		var strafe_sign := 1.0 if int(enemy.get("index", 0)) % 2 == 0 else -1.0
+		var strafe := Vector3(-dir.z, 0.0, dir.x) * strafe_sign
+		var desired := Vector3.ZERO
+		if dist > 12.0 and dist < 22.0:
+			desired = dir * 1.6 + strafe * 0.4
+		elif dist > 6.0:
+			desired = strafe * 0.9
+		elif dist < 4.0 and dist > 0.1:
+			desired = (-dir * 0.8) + strafe * 0.3
+		if desired != Vector3.ZERO:
+			node.velocity.x = desired.x
+			node.velocity.z = desired.z
 		else:
 			node.velocity.x = move_toward(node.velocity.x, 0.0, 2.0)
 			node.velocity.z = move_toward(node.velocity.z, 0.0, 2.0)
