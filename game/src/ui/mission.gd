@@ -188,7 +188,7 @@ func _build_objectives() -> void:
 	_objective_markers.clear()
 	var positions := [Vector3(-8, 0.5, -8), Vector3(8, 0.5, -2), Vector3(-2, 0.5, 6)]
 	for i in range(GameState.objectives.size()):
-		var pos := positions[i] if i < positions.size() else Vector3(0, 0.5, -8 + i * 3)
+		var pos: Vector3 = positions[i] if i < positions.size() else Vector3(0, 0.5, -8 + i * 3)
 		var marker := Node3D.new()
 		marker.position = pos
 		add_child(marker)

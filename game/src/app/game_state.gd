@@ -2,7 +2,9 @@ extends Node
 
 ## Minimal runtime game state for the playable loop.
 
-var save_service := SaveService.new()
+const SaveServiceScript = preload("res://game/src/app/save_service.gd")
+
+var save_service = null
 var profile: Dictionary = {}
 var player_level: int = 1
 var roster: Array[MercenaryData] = []
@@ -13,18 +15,35 @@ var last_result: String = ""
 
 
 func _ready() -> void:
+	# Skip bootstrap in headless script-run contexts (test runner).
+	if DisplayServer.get_name() == "headless" and get_tree().current_scene == null:
+		return
+	_ensure_save_service()
 	load_profile_state()
 	ensure_starter_roster()
 	save()
 
 
+func _ensure_save_service() -> void:
+	if save_service == null:
+		save_service = SaveServiceScript.new()
+
+
 func load_profile_state() -> void:
+	_ensure_save_service()
+	if save_service == null:
+		profile = {"version": 2, "profile": {"id": "fallback", "version": 2, "era_pref": "wwii", "roster": []}, "deployment_journal": {"entries": []}, "settings": {}}
+		_hydrate_from_profile()
+		return
 	profile = save_service.load_profile()
 	_hydrate_from_profile()
 
 
 func save() -> bool:
+	_ensure_save_service()
 	_sync_profile()
+	if save_service == null:
+		return false
 	return save_service.save_profile(profile)
 
 
@@ -173,13 +192,13 @@ func _sync_profile() -> void:
 	if typeof(profile.get("profile")) != TYPE_DICTIONARY:
 		profile = save_service.default_profile()
 	var p: Dictionary = profile["profile"]
-	p["version"] = SaveService.SCHEMA_VERSION
+	p["version"] = SaveServiceScript.SCHEMA_VERSION
 	p["roster"] = []
 	for merc in roster:
 		p["roster"].append(merc.to_dict())
 	p["player_level"] = player_level
 	profile["profile"] = p
-	profile["version"] = SaveService.SCHEMA_VERSION
+	profile["version"] = SaveServiceScript.SCHEMA_VERSION
 	profile["last_result"] = last_result
 	if bool(profile.get("starter_created", false)):
 		profile["starter_created"] = true
@@ -197,6 +216,9 @@ func _apply_permadeath() -> void:
 
 
 func _record_journal(event_type: String, data: Dictionary) -> void:
+	_ensure_save_service()
+	if save_service == null:
+		return
 	var entries: Array = save_service.load_journal_entries()
 	var entry := {
 		"event": event_type,
