@@ -34,6 +34,7 @@ var _ammo_in_mag := 8
 var _fire_cooldown := 0.0
 var _reload_remaining := 0.0
 var _hit_feedback := ""
+var _fail_requested := false
 
 
 func _ready() -> void:
@@ -391,6 +392,9 @@ func _apply_player_contact_damage(_delta: float, _enemy: Dictionary) -> void:
 
 
 func _request_fail() -> void:
+	if _fail_requested:
+		return
+	_fail_requested = true
 	if not _is_net_mode():
 		GameState.fail_mission()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
