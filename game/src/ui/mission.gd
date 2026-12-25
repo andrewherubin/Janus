@@ -1,89 +1,307 @@
-extends Control
+extends Node3D
 
-## Mission screen: simple objective-resolution loop (playable slice).
+## Playable 3D mission skeleton: move, complete objectives in order, extract.
 
-var _status: Label
+const MOVE_SPEED := 6.0
+const MOUSE_SENSITIVITY := 0.002
+const GRAVITY := 18.0
+
+var _player: CharacterBody3D
+var _camera_pivot: Node3D
+var _camera: Camera3D
+var _hud_status: Label
+var _hud_prompt: Label
+var _objective_areas: Array[Area3D] = []
+var _objective_markers: Array[Node3D] = []
+var _extraction_area: Area3D
+var _near_objective_index := -1
+var _near_extraction := false
 
 
 func _ready() -> void:
-	_build_ui()
-	_refresh()
+	if not GameState.mission_started or GameState.objectives.is_empty():
+		GameState.ensure_roster()
+		GameState.start_mission(ContractData.new("debug_contract", "wwii", false, 1.0))
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_build_world()
+	_build_player()
+	_build_objectives()
+	_build_extraction()
+	_build_hud()
+	_refresh_hud()
 
 
-func _build_ui() -> void:
-	var bg := ColorRect.new()
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.color = Color(0.08, 0.09, 0.08, 1)
-	add_child(bg)
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_player.rotate_y(-event.relative.x * MOUSE_SENSITIVITY)
+		_camera_pivot.rotate_x(-event.relative.y * MOUSE_SENSITIVITY)
+		_camera_pivot.rotation.x = clamp(_camera_pivot.rotation.x, deg_to_rad(-75), deg_to_rad(75))
+	elif event.is_action_pressed("ui_cancel"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		GameState.abort_mission()
+		get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
+	elif event.is_action_pressed("interact"):
+		_try_interact()
+
+
+func _physics_process(delta: float) -> void:
+	if _player == null:
+		return
+	var direction := Vector3.ZERO
+	var basis := _player.global_transform.basis
+	if Input.is_action_pressed("move_forward"):
+		direction -= basis.z
+	if Input.is_action_pressed("move_back"):
+		direction += basis.z
+	if Input.is_action_pressed("move_left"):
+		direction -= basis.x
+	if Input.is_action_pressed("move_right"):
+		direction += basis.x
+	direction.y = 0.0
+	if direction.length() > 0.001:
+		direction = direction.normalized()
+	_player.velocity.x = direction.x * MOVE_SPEED
+	_player.velocity.z = direction.z * MOVE_SPEED
+	if not _player.is_on_floor():
+		_player.velocity.y -= GRAVITY * delta
+	else:
+		_player.velocity.y = -0.1
+	_player.move_and_slide()
+	_update_proximity()
+	_refresh_hud()
+
+
+func _build_world() -> void:
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-50, -30, 0)
+	sun.light_energy = 1.2
+	add_child(sun)
+
+	var env := WorldEnvironment.new()
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color(0.18, 0.2, 0.22, 1.0)
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color(0.7, 0.75, 0.8, 1.0)
+	environment.ambient_light_energy = 0.6
+	env.environment = environment
+	add_child(env)
+
+	_add_box(Vector3(0, -0.5, 0), Vector3(30, 1, 30), Color(0.25, 0.28, 0.22, 1.0), true)
+	_add_box(Vector3(0, 1.5, -15.5), Vector3(30, 4, 1), Color(0.32, 0.30, 0.28, 1.0), true)
+	_add_box(Vector3(0, 1.5, 15.5), Vector3(30, 4, 1), Color(0.32, 0.30, 0.28, 1.0), true)
+	_add_box(Vector3(-15.5, 1.5, 0), Vector3(1, 4, 30), Color(0.32, 0.30, 0.28, 1.0), true)
+	_add_box(Vector3(15.5, 1.5, 0), Vector3(1, 4, 30), Color(0.32, 0.30, 0.28, 1.0), true)
+	_add_box(Vector3(4, 1.0, -4), Vector3(2, 2, 2), Color(0.35, 0.33, 0.30, 1.0), true)
+	_add_box(Vector3(-5, 1.0, 3), Vector3(3, 2, 2), Color(0.35, 0.33, 0.30, 1.0), true)
+
+
+func _build_player() -> void:
+	_player = CharacterBody3D.new()
+	_player.position = Vector3(0, 1.2, 10)
+	add_child(_player)
+
+	var body := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.4
+	capsule.height = 1.6
+	body.shape = capsule
+	_player.add_child(body)
+
+	_camera_pivot = Node3D.new()
+	_camera_pivot.position = Vector3(0, 0.6, 0)
+	_player.add_child(_camera_pivot)
+
+	_camera = Camera3D.new()
+	_camera.current = true
+	_camera_pivot.add_child(_camera)
+
+
+func _build_objectives() -> void:
+	_objective_areas.clear()
+	_objective_markers.clear()
+	var positions := [Vector3(-8, 0.5, -8), Vector3(8, 0.5, -2), Vector3(-2, 0.5, 6)]
+	for i in range(GameState.objectives.size()):
+		var pos := positions[i] if i < positions.size() else Vector3(0, 0.5, -8 + i * 3)
+		var marker := Node3D.new()
+		marker.position = pos
+		add_child(marker)
+		_objective_markers.append(marker)
+
+		var mesh_instance := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(1.2, 1.2, 1.2)
+		mesh_instance.mesh = box
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.8, 0.55, 0.2, 1.0)
+		mesh_instance.material_override = mat
+		marker.add_child(mesh_instance)
+
+		var area := Area3D.new()
+		var shape := CollisionShape3D.new()
+		var sphere := SphereShape3D.new()
+		sphere.radius = 2.0
+		shape.shape = sphere
+		area.add_child(shape)
+		marker.add_child(area)
+		_objective_areas.append(area)
+
+		var obj_label := Label3D.new()
+		var obj: ObjectiveData = GameState.objectives[i]
+		obj_label.text = "OBJ %d: %s" % [i + 1, obj.description]
+		obj_label.position = Vector3(0, 1.4, 0)
+		obj_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		marker.add_child(obj_label)
+
+
+func _build_extraction() -> void:
+	var marker := Node3D.new()
+	marker.position = Vector3(10, 0.2, 10)
+	add_child(marker)
+
+	var mesh_instance := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 2.0
+	cyl.bottom_radius = 2.0
+	cyl.height = 0.2
+	mesh_instance.mesh = cyl
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.2, 0.7, 0.3, 0.9)
+	mesh_instance.material_override = mat
+	marker.add_child(mesh_instance)
+
+	_extraction_area = Area3D.new()
+	var shape := CollisionShape3D.new()
+	var sphere := SphereShape3D.new()
+	sphere.radius = 2.5
+	shape.shape = sphere
+	_extraction_area.add_child(shape)
+	marker.add_child(_extraction_area)
+
+	var label := Label3D.new()
+	label.text = "EXTRACTION"
+	label.position = Vector3(0, 1.5, 0)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	marker.add_child(label)
+
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 48)
-	margin.add_theme_constant_override("margin_top", 48)
-	margin.add_theme_constant_override("margin_right", 48)
-	margin.add_theme_constant_override("margin_bottom", 48)
-	add_child(margin)
+	margin.add_theme_constant_override("margin_left", 20)
+	margin.add_theme_constant_override("margin_top", 20)
+	margin.add_theme_constant_override("margin_right", 20)
+	margin.add_theme_constant_override("margin_bottom", 20)
+	layer.add_child(margin)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 12)
+	vbox.add_theme_constant_override("separation", 8)
 	margin.add_child(vbox)
 
-	var title := Label.new()
-	title.text = "MISSION"
-	title.add_theme_font_size_override("font_size", 36)
-	vbox.add_child(title)
+	_hud_status = Label.new()
+	_hud_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vbox.add_child(_hud_status)
 
-	_status = Label.new()
-	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	vbox.add_child(_status)
+	_hud_prompt = Label.new()
+	_hud_prompt.add_theme_font_size_override("font_size", 24)
+	_hud_prompt.add_theme_color_override("font_color", Color(0.95, 0.9, 0.6, 1))
+	vbox.add_child(_hud_prompt)
 
-	for i in range(3):
-		var btn := Button.new()
-		btn.text = "Complete Objective %d" % (i + 1)
-		var obj_id := i
-		btn.pressed.connect(func(idx: int = obj_id): _complete(idx))
-		vbox.add_child(btn)
-
-	var extract_btn := Button.new()
-	extract_btn.text = "Extract"
-	extract_btn.pressed.connect(_extract)
-	vbox.add_child(extract_btn)
-
-	var abort_btn := Button.new()
-	abort_btn.text = "Abort Mission"
-	abort_btn.pressed.connect(_abort)
-	vbox.add_child(abort_btn)
+	var help := Label.new()
+	help.text = "WASD move | Mouse look | E interact | Esc abort"
+	vbox.add_child(help)
 
 
-func _refresh() -> void:
+func _update_proximity() -> void:
+	_near_objective_index = -1
+	for i in range(_objective_areas.size()):
+		if i >= GameState.objectives.size():
+			continue
+		var area := _objective_areas[i]
+		if _is_player_near(area):
+			_near_objective_index = i
+			break
+	_near_extraction = _extraction_area != null and _is_player_near(_extraction_area)
+
+
+func _is_player_near(area: Area3D) -> bool:
+	if _player == null or area == null:
+		return false
+	var shape := area.get_child(0) as CollisionShape3D
+	if shape == null or shape.shape == null:
+		return false
+	var radius := 2.5
+	if shape.shape is SphereShape3D:
+		radius = (shape.shape as SphereShape3D).radius
+	return _player.global_position.distance_to(area.global_position) <= radius + 0.5
+
+
+func _try_interact() -> void:
+	if _near_objective_index >= 0 and _near_objective_index < GameState.objectives.size():
+		var obj: ObjectiveData = GameState.objectives[_near_objective_index]
+		if not obj.is_completed():
+			var ok := GameState.complete_objective(obj.id)
+			if ok:
+				_mark_objective_complete(_near_objective_index)
+		return
+	if _near_extraction and GameState.can_extract():
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		GameState.extract_all()
+		get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
+
+
+func _mark_objective_complete(index: int) -> void:
+	if index < 0 or index >= _objective_markers.size():
+		return
+	var marker := _objective_markers[index]
+	for child in marker.get_children():
+		if child is MeshInstance3D:
+			var mat := StandardMaterial3D.new()
+			mat.albedo_color = Color(0.2, 0.8, 0.3, 1.0)
+			(child as MeshInstance3D).material_override = mat
+
+
+func _refresh_hud() -> void:
 	var lines: Array[String] = []
 	var contract_id := GameState.active_contract.id if GameState.active_contract != null else "(none)"
 	lines.append("Contract: %s" % contract_id)
-	lines.append("")
-	for obj in GameState.objectives:
-		var done := "done" if obj.is_completed() else "pending"
-		lines.append("[%s] %s - %s" % [done, obj.id, obj.description])
-	lines.append("")
-	lines.append("Extraction available: %s" % str(GameState.can_extract()))
-	_status.text = "\n".join(lines)
+	for i in range(GameState.objectives.size()):
+		var obj: ObjectiveData = GameState.objectives[i]
+		var done := "DONE" if obj.is_completed() else "TODO"
+		lines.append("[%s] %d. %s" % [done, i + 1, obj.description])
+	lines.append("Extraction: %s" % ("READY" if GameState.can_extract() else "LOCKED"))
+	_hud_status.text = "\n".join(lines)
 
-
-func _complete(index: int) -> void:
-	if index < 0 or index >= GameState.objectives.size():
-		return
-	var obj := GameState.objectives[index]
-	var ok := GameState.complete_objective(obj.id)
-	if not ok:
-		_status.text += "\nCould not complete %s (follow sequence)." % obj.id
+	if _near_objective_index >= 0 and _near_objective_index < GameState.objectives.size():
+		var obj: ObjectiveData = GameState.objectives[_near_objective_index]
+		if obj.is_completed():
+			_hud_prompt.text = "Objective already completed."
+		else:
+			_hud_prompt.text = "Press E to complete: %s" % obj.description
+	elif _near_extraction:
+		_hud_prompt.text = "Press E to extract" if GameState.can_extract() else "Extraction locked - complete all objectives."
 	else:
-		_refresh()
+		_hud_prompt.text = ""
 
 
-func _extract() -> void:
-	GameState.extract_all()
-	get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
-
-
-func _abort() -> void:
-	GameState.abort_mission()
-	get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
+func _add_box(pos: Vector3, size: Vector3, color: Color, with_collision: bool) -> void:
+	var body := StaticBody3D.new()
+	body.position = pos
+	add_child(body)
+	var mesh_instance := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	mesh_instance.mesh = mesh
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mesh_instance.material_override = mat
+	body.add_child(mesh_instance)
+	if with_collision:
+		var col := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = size
+		col.shape = shape
+		body.add_child(col)
