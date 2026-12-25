@@ -1,6 +1,6 @@
-# ENet 2-Instance Smoke (Manual)
+# ENet 2-Instance Smoke (Manual / Automated)
 
-**Status:** Manual checklist (not CI)
+**Status:** Manual checklist + automated headless smoke command (not CI)
 **Last updated:** 2026-12-25
 
 Use this to smoke the real Godot ENet lobby/mission skeleton after net changes.
@@ -11,9 +11,12 @@ Use this to smoke the real Godot ENet lobby/mission skeleton after net changes.
 python tools/dev.py net-smoke
 # or launch both instances:
 python tools/dev.py net-smoke --launch
+# or run automated headless smoke (real ENet connect/lock/start):
+python tools/dev.py net-smoke --auto
 ```
 
 The command uses `GODOT_BIN`/`--godot` and separate `--user-data-dir` paths under the temp directory.
+`--auto` uses `--net-smoke=host/client` command-line args and prints `NET_SMOKE PASS` on success.
 
 ## Checklist
 
@@ -42,6 +45,7 @@ The command uses `GODOT_BIN`/`--godot` and separate `--user-data-dir` paths unde
 
 ## Limits (current)
 
-- Not automated in CI (no two-process Godot harness yet).
+- Automated smoke covers connect/lock/start/mission_started only (not full gameplay).
+- Not wired into CI (no two-process Godot job yet).
 - Movement replication is basic (position sync only).
 - Enemy/player combat simulation is still a skeleton; host authority is partial.
