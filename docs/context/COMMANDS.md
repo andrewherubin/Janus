@@ -105,9 +105,11 @@ Rules:
 | `unit-integration` | `python -m pytest game/tests/unit game/tests/integration -v --tb=short` |
 | `coverage` | `python tools/dev.py coverage` (branch coverage >= 95%) |
 | `multiplayer` | deterministic harness scenarios 01-05 (2-client + 6-client + failure/host-loss cases) |
+| `godot-tests` | `python tools/dev.py godot-test` (Godot 4.8 headless, GDScript suite) |
+| `net-smoke` | `python tools/dev.py net-smoke --auto` (real ENet 2-process headless smoke) |
 | `ci-required` | aggregate gate; passes only if all above pass |
 
-All jobs use `ubuntu-24.04`, Python 3.13, and `pip install -r tools/requirements.txt`. No duplicate workflow runs the same harness separately.
+All jobs use `ubuntu-24.04`, Python 3.13, and `pip install -r tools/requirements.txt`. Godot jobs download pinned Godot 4.8 stable on the runner.
 
 ## GDScript Tests (Local, Godot 4.8)
 
