@@ -62,9 +62,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_camera_pivot.rotate_x(-event.relative.y * MOUSE_SENSITIVITY)
 		_camera_pivot.rotation.x = clamp(_camera_pivot.rotation.x, deg_to_rad(-75), deg_to_rad(75))
 	elif event.is_action_pressed("ui_cancel"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		GameState.abort_mission()
-		get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
+		_request_abort()
 	elif event.is_action_pressed("interact"):
 		_try_interact()
 	elif event is InputEventKey:
@@ -391,6 +389,21 @@ func _apply_player_contact_damage(_delta: float, _enemy: Dictionary) -> void:
 		_request_fail()
 
 
+func _request_abort() -> void:
+	if _fail_requested:
+		return
+	_fail_requested = true
+	if not _is_net_mode():
+		GameState.abort_mission()
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
+		return
+	if multiplayer.is_server():
+		_host_request_abort()
+	else:
+		rpc_id(1, "_request_abort_rpc")
+
+
 func _request_fail() -> void:
 	if _fail_requested:
 		return
@@ -404,6 +417,25 @@ func _request_fail() -> void:
 		_host_request_fail()
 	else:
 		rpc_id(1, "_request_fail_rpc")
+
+
+@rpc("any_peer", "reliable")
+func _request_abort_rpc() -> void:
+	if not multiplayer.is_server():
+		return
+	_host_request_abort()
+
+
+func _host_request_abort() -> void:
+	if not multiplayer.is_server():
+		return
+	if not GameState.mission_started:
+		return
+	var result := GameState.abort_mission()
+	if _is_net_mode():
+		SessionNet.end_mission()
+	rpc("_apply_fail_result", result)
+	_apply_fail_result(result)
 
 
 @rpc("any_peer", "reliable")
