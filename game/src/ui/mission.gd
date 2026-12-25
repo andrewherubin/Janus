@@ -292,6 +292,7 @@ func _build_enemies() -> void:
 		enemy.add_child(label)
 
 		_enemies.append({
+			"index": i,
 			"node": enemy,
 			"id": enemy_id,
 			"name": enemy_name,
@@ -447,9 +448,75 @@ func _shoot() -> void:
 		if node == null:
 			continue
 		if collider == node:
-			_damage_enemy(enemy)
+			_request_damage_enemy(int(enemy.get("index", -1)))
 			return
 	_hit_feedback = "Hit."
+
+
+func _request_damage_enemy(enemy_index: int) -> void:
+	if enemy_index < 0:
+		return
+	if not _is_net_mode():
+		var enemy := _enemy_by_index(enemy_index)
+		if enemy != null:
+			_damage_enemy(enemy)
+		return
+	if multiplayer.is_server():
+		_host_damage_enemy(enemy_index)
+	else:
+		rpc_id(1, "_request_damage_enemy_rpc", enemy_index)
+
+
+@rpc("any_peer", "reliable")
+func _request_damage_enemy_rpc(enemy_index: int) -> void:
+	if not multiplayer.is_server():
+		return
+	_host_damage_enemy(enemy_index)
+
+
+func _host_damage_enemy(enemy_index: int) -> void:
+	if not multiplayer.is_server():
+		return
+	var enemy := _enemy_by_index(enemy_index)
+	if enemy == null or not bool(enemy.get("alive", false)):
+		return
+	var base_damage := _current_weapon_damage()
+	var armor := float(enemy.get("armor", 0.0))
+	var damage := CombatRules.apply_armor_reduction(base_damage, armor)
+	var hp: int = maxi(0, int(enemy.get("health", 0)) - damage)
+	var alive := hp > 0
+	rpc("_apply_enemy_damage", enemy_index, hp, alive, damage)
+	_apply_enemy_damage(enemy_index, hp, alive, damage)
+
+
+@rpc("authority", "reliable")
+func _apply_enemy_damage(enemy_index: int, hp: int, alive: bool, damage: int) -> void:
+	var enemy := _enemy_by_index(enemy_index)
+	if enemy == null:
+		return
+	enemy["health"] = hp
+	enemy["alive"] = alive
+	var label := enemy.get("label") as Label3D
+	var enemy_name := str(enemy.get("name", "Enemy"))
+	if label != null:
+		label.text = "%s HP:%d" % [enemy_name, maxi(0, hp)]
+	if alive:
+		_hit_feedback = "Hit %s for %d." % [enemy_name, damage]
+	else:
+		_hit_feedback = "%s down." % enemy_name
+		var node := enemy.get("node") as Node3D
+		if node != null:
+			node.visible = false
+			node.process_mode = Node.PROCESS_MODE_DISABLED
+		if _all_enemies_dead():
+			_try_complete_eliminate_objective()
+
+
+func _enemy_by_index(enemy_index: int) -> Dictionary:
+	for enemy in _enemies:
+		if int(enemy.get("index", -1)) == enemy_index:
+			return enemy
+	return {}
 
 
 func _damage_enemy(enemy: Dictionary) -> void:
