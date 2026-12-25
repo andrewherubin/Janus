@@ -50,6 +50,8 @@ func _ready() -> void:
 	_build_extraction()
 	_build_enemies()
 	_build_hud()
+	if not SessionNet.session_error.is_connected(_on_session_error):
+		SessionNet.session_error.connect(_on_session_error)
 	_refresh_hud()
 
 
@@ -784,6 +786,15 @@ func _apply_extract_result(result: String) -> void:
 	GameState.mission_started = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
+
+
+func _on_session_error(message: String) -> void:
+	# Host disconnect / transport failure: return to hub (mission state remains local-only for now).
+	push_warning("Session error: %s" % message)
+	GameState.last_result = "aborted"
+	GameState.mission_started = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	get_tree().change_scene_to_file("res://game/src/ui/hub.tscn")
 
 
 func _add_box(pos: Vector3, size: Vector3, color: Color, with_collision: bool) -> void:
