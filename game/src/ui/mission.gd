@@ -85,9 +85,5 @@ func _extract() -> void:
 
 
 func _abort() -> void:
-	for merc in GameState.roster:
-		if merc.state != "dead":
-			merc.state = "active"
-	GameState.last_result = MissionRules.handle_unresolved_contract()
-	GameState.mission_started = false
+	GameState.abort_mission()
 	get_tree().change_scene_to_file("res://game/src/ui/results.tscn")

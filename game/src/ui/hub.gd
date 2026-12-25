@@ -72,12 +72,8 @@ func _refresh() -> void:
 
 
 func _on_recruit() -> void:
-	if GameState.roster.size() >= 3:
+	var merc := GameState.recruit_merc()
+	if merc == null:
 		_status.text += "\nRoster full."
 		return
-	var rng := RandomNumberGenerator.new()
-	rng.randomize()
-	var classes := ["vanguard", "marksman", "support", "specialist"]
-	var class_type: String = classes[rng.randi_range(0, classes.size() - 1)]
-	GameState.roster.append(RosterRules.recruit_merc(int(rng.randi()), 1, class_type))
 	_refresh()
