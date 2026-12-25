@@ -9,7 +9,8 @@ signal mission_started(contract_id: String)
 
 const DEFAULT_PORT := 7000
 const MAX_CLIENTS := 6
-const PROTOCOL_VERSION := "1"
+const PROTOCOL_VERSION := "2"
+const GAME_VERSION := "0.1.0-playtest"
 
 var peer: ENetMultiplayerPeer
 var is_host := false
@@ -162,7 +163,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 
 func _on_connected_to_server() -> void:
 	var name := str(get_meta("pending_name", "Client"))
-	_hello.rpc_id(1, name, PROTOCOL_VERSION)
+	_hello.rpc_id(1, name, PROTOCOL_VERSION, GAME_VERSION)
 
 
 func _on_connection_failed() -> void:
@@ -177,12 +178,18 @@ func _on_server_disconnected() -> void:
 
 
 @rpc("any_peer", "reliable")
-func _hello(player_name: String, protocol_version: String) -> void:
+func _hello(player_name: String, protocol_version: String, game_version: String = "") -> void:
 	if not is_host:
 		return
 	var sender := multiplayer.get_remote_sender_id()
 	if protocol_version != PROTOCOL_VERSION:
 		session_error.emit("Protocol mismatch from peer %d" % sender)
+		_reject_join.rpc_id(sender, "protocol_mismatch")
+		peer.disconnect_peer(sender)
+		return
+	if game_version != "" and game_version != GAME_VERSION:
+		session_error.emit("Version mismatch from peer %d (%s != %s)" % [sender, game_version, GAME_VERSION])
+		_reject_join.rpc_id(sender, "version_mismatch (host=%s you=%s)" % [GAME_VERSION, game_version])
 		peer.disconnect_peer(sender)
 		return
 	if mission_active:
