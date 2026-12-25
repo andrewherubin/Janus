@@ -1209,7 +1209,14 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	_players_by_peer.erase(peer_id)
 	_player_hp_by_peer.erase(peer_id)
 	_player_state_by_peer.erase(peer_id)
+	_player_bleedout_by_peer.erase(peer_id)
 	_refresh_hud()
+	# Host: if no active players remain, fail/abort cleanly.
+	if multiplayer.is_server() and _is_net_mode():
+		if _player_state_by_peer.is_empty():
+			_host_request_abort()
+		elif _all_players_down_or_dead():
+			_host_request_fail()
 
 
 @rpc("any_peer", "reliable")
@@ -1242,11 +1249,14 @@ func _send_snapshot_to(peer_id: int) -> void:
 	var player_bleedouts: Dictionary = {}
 	for key in _player_bleedout_by_peer.keys():
 		player_bleedouts[str(key)] = float(_player_bleedout_by_peer[key])
-	rpc_id(peer_id, "_apply_snapshot", objective_states, enemy_states, player_hp, player_states, player_bleedouts)
+	rpc_id(peer_id, "_apply_snapshot", objective_states, enemy_states, player_hp, player_states, player_bleedouts, _reinforcement_wave_spawned)
 
 
 @rpc("authority", "reliable")
-func _apply_snapshot(objective_states: Array, enemy_states: Array, player_hp: Dictionary = {}, player_states: Dictionary = {}, player_bleedouts: Dictionary = {}) -> void:
+func _apply_snapshot(objective_states: Array, enemy_states: Array, player_hp: Dictionary = {}, player_states: Dictionary = {}, player_bleedouts: Dictionary = {}, reinforcement_spawned: bool = false) -> void:
+	if reinforcement_spawned and not _reinforcement_wave_spawned:
+		_spawn_reinforcement_wave()
+		_hit_feedback = ""
 	for item in objective_states:
 		if typeof(item) != TYPE_DICTIONARY:
 			continue
