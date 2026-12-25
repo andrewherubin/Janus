@@ -15,3 +15,17 @@ func test_get_weapon_for_class_returns_expected_weapon() -> void:
 	var weapon := svc.get_weapon_for_class("support")
 	assert_eq(str(weapon.get("id", "")), "pistol_1911")
 	assert_eq(str(weapon.get("name", "")), ".45 ACP Pistol")
+
+
+func test_load_enemies_returns_dictionary() -> void:
+	var svc := ContentService.new()
+	var enemies := svc.load_enemies()
+	assert_true(typeof(enemies) == TYPE_DICTIONARY)
+	assert_true(enemies.has("german_soldier"))
+
+
+func test_get_default_enemy_ids_returns_sorted_ids() -> void:
+	var svc := ContentService.new()
+	var ids := svc.get_default_enemy_ids()
+	assert_true(ids.size() > 0)
+	assert_true(ids.has("german_soldier"))
