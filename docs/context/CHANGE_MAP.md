@@ -33,7 +33,7 @@ changing it. Status must match `docs/context/CURRENT_STATE.md`.
 | Repository guardrails (no Markdown-as-code, no stubs, layer imports, required context/config files, valid JSON) | `tools/check_architecture.py` | `game/tests/unit/tools/test_repo_guardrails.py` |
 | Content validation CLI | `tools/validate_content.py` | guardrail tests + verification |
 | Coverage gate (branch coverage over `game/src`, `fail_under=95`) | `.coveragerc`, `tools/dev.py coverage` | `coverage` CI job, guardrail config test |
-| Dev CLI (`verify`, `test [paths]`, `coverage`, `multi`/`test-multiplayer`) | `tools/dev.py` | manual/CI invocation |
+| Dev CLI (`verify`, `test [paths]`, `coverage`, `godot-test`, `multi`/`test-multiplayer`) | `tools/dev.py` | manual/CI invocation |
 | Windows setup bootstrapper (.exe) that downloads repo and runs install | `tools/installer/Installer.cs`, `site/Janus-Setup.exe`, `install.ps1` | Manual smoke (compile/run); install script used by bootstrapper |
 | Static host page deployment (GitHub Pages; `site/` + `pages.yml` workflow) | `site/index.html`, `.github/workflows/pages.yml` | Manual/visual check of the published page |
 

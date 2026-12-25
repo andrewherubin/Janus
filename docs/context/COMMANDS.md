@@ -9,7 +9,7 @@ All commands run from the repository root.
 
 - Python 3.13+
 - `pip install -r tools/requirements.txt` (installs `pytest` and `coverage`)
-- Godot 4.8-stable is **not required** for the current Python core/tests
+- Godot 4.8-stable is **not required** for the current Python core/tests (required only for local GDScript tests via `godot-test`)
 
 ## Verify (Static Gates)
 
@@ -109,9 +109,17 @@ Rules:
 
 All jobs use `ubuntu-24.04`, Python 3.13, and `pip install -r tools/requirements.txt`. No duplicate workflow runs the same harness separately.
 
-## Future Godot Commands (Not Active Yet)
+## GDScript Tests (Local, Godot 4.8)
 
-Once a real Godot project, scenes, and GDScript tests exist, add verified
-commands here and to CI. Until then, do not run or document placeholder
-`gdformat`/`gdlint`/`gdUnit4` checks against Python files, and do not require a
-Godot download in CI.
+```bash
+python tools/dev.py godot-test
+python tools/dev.py godot-test --godot "C:\path\to\Godot_v4.8-stable_win64_console.exe"
+```
+
+Uses Godot headless to run `res://tests/run_tests.gd` (the repo's GDScript test runner).
+Set `GODOT_BIN` or pass `--godot` if Godot is not on PATH.
+
+Status:
+- GDScript tests exist (`tests/unit/*.gd`, `tests/framework/*`).
+- This command is **local/manual** until Godot 4.8 execution is verified stable in CI.
+- Do not require a Godot download in required CI yet; add a CI job only after local verification is stable.
