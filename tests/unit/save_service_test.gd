@@ -3,14 +3,17 @@ extends "res://tests/framework/test_case.gd"
 ## Save/load roundtrip tests for the Godot runtime save service.
 
 
+const SaveServiceScript = preload("res://game/src/app/save_service.gd")
+const MercenaryDataScript = preload("res://game/src/rules/mercenary_data.gd")
+
 var _save_path := "user://test_save.json"
 var _journal_path := "user://test_journal.json"
-var _service: SaveService
+var _service = null
 
 
 func before_each() -> void:
 	_cleanup()
-	_service = SaveService.new(_save_path, _journal_path)
+	_service = SaveServiceScript.new(_save_path, _journal_path)
 
 
 func after_each() -> void:
@@ -43,7 +46,7 @@ func _remove_if_exists(path: String) -> void:
 
 
 func test_load_missing_returns_default_profile() -> void:
-	var profile := _service.load_profile()
+	var profile: Dictionary = _service.load_profile()
 	assert_true(_service.validate_profile(profile))
 	assert_eq(int(profile["version"]), 2)
 	assert_true(profile.has("profile"))
@@ -52,23 +55,23 @@ func test_load_missing_returns_default_profile() -> void:
 
 
 func test_save_and_load_roundtrip_preserves_roster() -> void:
-	var profile := _service.default_profile()
-	var merc := MercenaryData.new("merc-1", "marksman", "rare", 3)
+	var profile: Dictionary = _service.default_profile()
+	var merc := MercenaryDataScript.new("merc-1", "marksman", "rare", 3)
 	merc.xp = 120
 	merc.health = 80
 	merc.state = "active"
 	merc.equipment = ["rifle_m24"]
 	profile["profile"]["roster"] = [merc.to_dict()]
 	profile["last_result"] = "completed"
-	var ok := _service.save_profile(profile)
+	var ok: bool = _service.save_profile(profile)
 	assert_true(ok)
 
-	var loaded := _service.load_profile()
+	var loaded: Dictionary = _service.load_profile()
 	assert_true(_service.validate_profile(loaded))
 	assert_eq(str(loaded["last_result"]), "completed")
 	var roster: Array = loaded["profile"]["roster"]
 	assert_eq(roster.size(), 1)
-	var loaded_merc := MercenaryData.from_dict(roster[0])
+	var loaded_merc := MercenaryDataScript.from_dict(roster[0])
 	assert_eq(loaded_merc.merc_uuid, "merc-1")
 	assert_eq(loaded_merc.class_type, "marksman")
 	assert_eq(loaded_merc.rarity, "rare")
@@ -84,6 +87,6 @@ func test_load_invalid_json_falls_back_to_default() -> void:
 	assert_is_not_null(file)
 	file.store_string("{not json")
 	file.close()
-	var loaded := _service.load_profile()
+	var loaded: Dictionary = _service.load_profile()
 	assert_true(_service.validate_profile(loaded))
 	assert_eq(int(loaded["version"]), 2)

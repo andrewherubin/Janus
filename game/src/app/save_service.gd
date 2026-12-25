@@ -41,7 +41,7 @@ func load_profile() -> Dictionary:
 		return _recover_or_default("Janus: could not open save file")
 	var text := file.get_as_text()
 	file.close()
-	var parsed: Variant = JSON.parse_string(text)
+	var parsed: Variant = _parse_json(text)
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return _recover_or_default("Janus: save file invalid JSON/object")
 	var data: Dictionary = parsed
@@ -115,7 +115,7 @@ func recover_from_backup() -> Dictionary:
 		var file := FileAccess.open(path, FileAccess.READ)
 		if file == null:
 			continue
-		var parsed: Variant = JSON.parse_string(file.get_as_text())
+		var parsed: Variant = _parse_json(file.get_as_text())
 		file.close()
 		if validate_profile(parsed):
 			return parsed
@@ -128,7 +128,7 @@ func load_journal_entries() -> Array:
 	var file := FileAccess.open(journal_path, FileAccess.READ)
 	if file == null:
 		return []
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	var parsed: Variant = _parse_json(file.get_as_text())
 	file.close()
 	if typeof(parsed) == TYPE_ARRAY:
 		return parsed
@@ -168,10 +168,18 @@ func _write_backup(old_text: String) -> void:
 func _recover_or_default(reason: String) -> Dictionary:
 	var recovered := recover_from_backup()
 	if not recovered.is_empty():
-		push_warning(reason + ", recovered from backup")
+		print(reason + ", recovered from backup")
 		return recovered
-	push_warning(reason + ", using default profile")
+	print(reason + ", using default profile")
 	return default_profile()
+
+
+func _parse_json(text: String) -> Variant:
+	var json := JSON.new()
+	var err := json.parse(text)
+	if err != OK:
+		return null
+	return json.data
 
 
 func _new_profile_id() -> String:
