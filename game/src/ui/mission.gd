@@ -12,6 +12,7 @@ var _player: CharacterBody3D
 var _camera_pivot: Node3D
 var _camera: Camera3D
 var _players_by_peer: Dictionary = {}
+var _player_hp_by_peer: Dictionary = {}
 var _net_sync_timer := 0.0
 var _hud_status: Label
 var _hud_prompt: Label
@@ -144,6 +145,7 @@ func _build_world() -> void:
 
 func _build_players() -> void:
 	_players_by_peer.clear()
+	_player_hp_by_peer.clear()
 	var ids: Array[int] = []
 	if multiplayer.multiplayer_peer != null and not SessionNet.players.is_empty():
 		for key in SessionNet.players.keys():
@@ -175,6 +177,7 @@ func _build_players() -> void:
 		player.add_child(mesh)
 
 		_players_by_peer[peer_id] = player
+		_player_hp_by_peer[peer_id] = _default_player_hp()
 		if peer_id == multiplayer.get_unique_id():
 			_player = player
 			_camera_pivot = Node3D.new()
@@ -378,11 +381,11 @@ func _update_enemies(delta: float) -> void:
 
 
 func _apply_player_contact_damage(_delta: float, _enemy: Dictionary) -> void:
-	# Minimal consequence: mark run as failed when player is overwhelmed (single-player skeleton).
-	# Full combat/health HUD comes in next slice.
+	# Minimal consequence: local contact damage; net mode routes through host for shared HP state.
+	var damage := 10
 	if _is_net_mode():
-		# Net mode: host owns outcome. Client requests fail; host decides/applies.
-		_request_fail()
+		var peer_id := multiplayer.get_unique_id()
+		_request_player_damage(peer_id, damage)
 		return
 	if GameState.roster.is_empty():
 		return
@@ -408,6 +411,46 @@ func _request_abort() -> void:
 		_host_request_abort()
 	else:
 		rpc_id(1, "_request_abort_rpc")
+
+
+func _request_player_damage(peer_id: int, damage: int) -> void:
+	if not _is_net_mode():
+		return
+	if multiplayer.is_server():
+		_host_apply_player_damage(peer_id, damage)
+	else:
+		rpc_id(1, "_request_player_damage_rpc", peer_id, damage)
+
+
+@rpc("any_peer", "reliable")
+func _request_player_damage_rpc(peer_id: int, damage: int) -> void:
+	if not multiplayer.is_server():
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	# only allow players to report their own damage in this skeleton
+	if sender != peer_id:
+		return
+	_host_apply_player_damage(peer_id, damage)
+
+
+func _host_apply_player_damage(peer_id: int, damage: int) -> void:
+	if not multiplayer.is_server():
+		return
+	if not _player_hp_by_peer.has(peer_id):
+		_player_hp_by_peer[peer_id] = _default_player_hp()
+	var hp: int = maxi(0, int(_player_hp_by_peer[peer_id]) - maxi(0, damage))
+	_player_hp_by_peer[peer_id] = hp
+	rpc("_apply_player_hp", peer_id, hp)
+	_apply_player_hp(peer_id, hp)
+	if hp <= 0:
+		# skeleton rule: any player down fails mission (host-authoritative)
+		_host_request_fail()
+
+
+@rpc("authority", "reliable")
+func _apply_player_hp(peer_id: int, hp: int) -> void:
+	_player_hp_by_peer[peer_id] = maxi(0, hp)
+	_refresh_hud()
 
 
 func _request_fail() -> void:
@@ -741,11 +784,14 @@ func _send_snapshot_to(peer_id: int) -> void:
 			"health": int(enemy.get("health", 0)),
 			"alive": bool(enemy.get("alive", false)),
 		})
-	rpc_id(peer_id, "_apply_snapshot", objective_states, enemy_states)
+	var player_hp: Dictionary = {}
+	for key in _player_hp_by_peer.keys():
+		player_hp[str(key)] = int(_player_hp_by_peer[key])
+	rpc_id(peer_id, "_apply_snapshot", objective_states, enemy_states, player_hp)
 
 
 @rpc("authority", "reliable")
-func _apply_snapshot(objective_states: Array, enemy_states: Array) -> void:
+func _apply_snapshot(objective_states: Array, enemy_states: Array, player_hp: Dictionary = {}) -> void:
 	for item in objective_states:
 		if typeof(item) != TYPE_DICTIONARY:
 			continue
@@ -781,7 +827,16 @@ func _apply_snapshot(objective_states: Array, enemy_states: Array) -> void:
 		if node != null:
 			node.visible = alive
 			node.process_mode = Node.PROCESS_MODE_INHERIT if alive else Node.PROCESS_MODE_DISABLED
+	for key in player_hp.keys():
+		var pid := int(str(key))
+		_player_hp_by_peer[pid] = int(player_hp[key])
 	_refresh_hud()
+
+
+func _default_player_hp() -> int:
+	if not GameState.roster.is_empty():
+		return maxi(1, int(GameState.roster[0].max_health))
+	return 100
 
 
 func _refresh_hud() -> void:
@@ -802,7 +857,16 @@ func _refresh_hud() -> void:
 		var done := "DONE" if obj.is_completed() else "TODO"
 		lines.append("[%s] %d. %s" % [done, i + 1, obj.description])
 	lines.append("Extraction: %s" % ("READY" if GameState.can_extract() else "LOCKED"))
-	if not GameState.roster.is_empty():
+	var hp_parts: Array[String] = []
+	for peer_id in _player_hp_by_peer.keys():
+		var pid := int(peer_id)
+		var hp := int(_player_hp_by_peer[peer_id])
+		var tag := "you" if pid == multiplayer.get_unique_id() else "p%d" % pid
+		hp_parts.append("%s:%d" % [tag, hp])
+	if not hp_parts.is_empty():
+		hp_parts.sort()
+		lines.append("Player HP: %s" % " | ".join(hp_parts))
+	elif not GameState.roster.is_empty():
 		var merc: MercenaryData = GameState.roster[0]
 		lines.append("Health: %d/%d" % [merc.health, merc.max_health])
 	var ammo_text := "%d/%d" % [_ammo_in_mag, _magazine_size]
