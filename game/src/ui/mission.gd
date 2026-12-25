@@ -14,7 +14,10 @@ var _camera: Camera3D
 var _players_by_peer: Dictionary = {}
 var _player_hp_by_peer: Dictionary = {}
 var _player_state_by_peer: Dictionary = {}
+var _player_bleedout_by_peer: Dictionary = {}
 var _net_sync_timer := 0.0
+const PLAYER_BLEEDOUT_SECONDS := 30.0
+const PLAYER_REVIVE_HP := 40
 var _hud_status: Label
 var _hud_prompt: Label
 var _objective_areas: Array[Area3D] = []
@@ -88,12 +91,35 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _is_local_player_dead() -> bool:
-	return str(_player_state_by_peer.get(multiplayer.get_unique_id(), "alive")) == "dead"
+	var st := str(_player_state_by_peer.get(multiplayer.get_unique_id(), "alive"))
+	return st == "dead" or st == "downed"
+
+
+func _tick_bleedouts(delta: float) -> void:
+	var changed := false
+	for key in _player_state_by_peer.keys():
+		var pid := int(key)
+		if str(_player_state_by_peer[key]) != "downed":
+			continue
+		var remaining := maxf(0.0, float(_player_bleedout_by_peer.get(pid, 0.0)) - delta)
+		_player_bleedout_by_peer[pid] = remaining
+		changed = true
+		if remaining <= 0.0:
+			_player_state_by_peer[pid] = "dead"
+			_player_hp_by_peer[pid] = 0
+			rpc("_apply_player_state", pid, 0, "dead", 0.0)
+			_apply_player_state(pid, 0, "dead", 0.0)
+	if changed:
+		_refresh_hud()
+		if _all_players_down_or_dead():
+			_host_request_fail()
 
 
 func _physics_process(delta: float) -> void:
 	if _player == null:
 		return
+	if _is_net_mode() and multiplayer.is_server():
+		_tick_bleedouts(delta)
 	if _is_local_player_dead():
 		_refresh_hud()
 		return
@@ -158,6 +184,7 @@ func _build_players() -> void:
 	_players_by_peer.clear()
 	_player_hp_by_peer.clear()
 	_player_state_by_peer.clear()
+	_player_bleedout_by_peer.clear()
 	var ids: Array[int] = []
 	if multiplayer.multiplayer_peer != null and not SessionNet.players.is_empty():
 		for key in SessionNet.players.keys():
@@ -191,6 +218,7 @@ func _build_players() -> void:
 		_players_by_peer[peer_id] = player
 		_player_hp_by_peer[peer_id] = _default_player_hp()
 		_player_state_by_peer[peer_id] = "alive"
+		_player_bleedout_by_peer[peer_id] = 0.0
 		if peer_id == multiplayer.get_unique_id():
 			_player = player
 			_camera_pivot = Node3D.new()
@@ -451,23 +479,26 @@ func _host_apply_player_damage(peer_id: int, damage: int) -> void:
 		return
 	if not _player_hp_by_peer.has(peer_id):
 		_player_hp_by_peer[peer_id] = _default_player_hp()
-	if str(_player_state_by_peer.get(peer_id, "alive")) == "dead":
+	var cur_state := str(_player_state_by_peer.get(peer_id, "alive"))
+	if cur_state == "dead" or cur_state == "downed":
 		return
 	var hp: int = maxi(0, int(_player_hp_by_peer[peer_id]) - maxi(0, damage))
 	_player_hp_by_peer[peer_id] = hp
-	var state := "dead" if hp <= 0 else "alive"
+	var state := "downed" if hp <= 0 else "alive"
+	var bleed := PLAYER_BLEEDOUT_SECONDS if state == "downed" else 0.0
 	_player_state_by_peer[peer_id] = state
-	rpc("_apply_player_state", peer_id, hp, state)
-	_apply_player_state(peer_id, hp, state)
-	if hp <= 0 and _all_players_dead():
+	_player_bleedout_by_peer[peer_id] = bleed
+	rpc("_apply_player_state", peer_id, hp, state, bleed)
+	_apply_player_state(peer_id, hp, state, bleed)
+	if state == "downed" and _all_players_down_or_dead():
 		_host_request_fail()
 
 
 @rpc("authority", "reliable")
-func _apply_player_state(peer_id: int, hp: int, state: String) -> void:
+func _apply_player_state(peer_id: int, hp: int, state: String, bleedout: float = 0.0) -> void:
 	_player_hp_by_peer[peer_id] = maxi(0, hp)
 	_player_state_by_peer[peer_id] = state
-	# If local player died, stop capturing movement feel? keep simple: just mark state.
+	_player_bleedout_by_peer[peer_id] = bleedout
 	_refresh_hud()
 
 
@@ -476,6 +507,16 @@ func _all_players_dead() -> bool:
 		return false
 	for key in _player_state_by_peer.keys():
 		if str(_player_state_by_peer[key]) != "dead":
+			return false
+	return true
+
+
+func _all_players_down_or_dead() -> bool:
+	if _player_state_by_peer.is_empty():
+		return false
+	for key in _player_state_by_peer.keys():
+		var st := str(_player_state_by_peer[key])
+		if st != "dead" and st != "downed":
 			return false
 	return true
 
@@ -736,11 +777,62 @@ func _is_player_near(area: Area3D) -> bool:
 	return _player.global_position.distance_to(area.global_position) <= radius + 0.5
 
 
+func _near_downed_peer() -> int:
+	if _player == null:
+		return -1
+	for key in _players_by_peer.keys():
+		var pid := int(key)
+		if pid == multiplayer.get_unique_id():
+			continue
+		if str(_player_state_by_peer.get(pid, "alive")) != "downed":
+			continue
+		var node := _players_by_peer.get(pid, null) as Node3D
+		if node == null:
+			continue
+		if _player.global_position.distance_to(node.global_position) <= 2.5:
+			return pid
+	return -1
+
+
+func _request_revive(target_peer_id: int) -> void:
+	if target_peer_id < 0:
+		return
+	if not _is_net_mode():
+		return
+	if multiplayer.is_server():
+		_host_revive_player(target_peer_id)
+	else:
+		rpc_id(1, "_request_revive_rpc", target_peer_id)
+
+
+@rpc("any_peer", "reliable")
+func _request_revive_rpc(target_peer_id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	_host_revive_player(target_peer_id)
+
+
+func _host_revive_player(target_peer_id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	if str(_player_state_by_peer.get(target_peer_id, "alive")) != "downed":
+		return
+	_player_state_by_peer[target_peer_id] = "alive"
+	_player_hp_by_peer[target_peer_id] = PLAYER_REVIVE_HP
+	_player_bleedout_by_peer[target_peer_id] = 0.0
+	rpc("_apply_player_state", target_peer_id, PLAYER_REVIVE_HP, "alive", 0.0)
+	_apply_player_state(target_peer_id, PLAYER_REVIVE_HP, "alive", 0.0)
+
+
 func _is_net_mode() -> bool:
 	return multiplayer.multiplayer_peer != null and SessionNet.players.size() > 1
 
 
 func _try_interact() -> void:
+	var revive_target := _near_downed_peer()
+	if revive_target != -1:
+		_request_revive(revive_target)
+		return
 	if _near_objective_index >= 0 and _near_objective_index < GameState.objectives.size():
 		var obj: ObjectiveData = GameState.objectives[_near_objective_index]
 		if obj.is_completed():
@@ -827,11 +919,14 @@ func _send_snapshot_to(peer_id: int) -> void:
 	var player_states: Dictionary = {}
 	for key in _player_state_by_peer.keys():
 		player_states[str(key)] = str(_player_state_by_peer[key])
-	rpc_id(peer_id, "_apply_snapshot", objective_states, enemy_states, player_hp, player_states)
+	var player_bleedouts: Dictionary = {}
+	for key in _player_bleedout_by_peer.keys():
+		player_bleedouts[str(key)] = float(_player_bleedout_by_peer[key])
+	rpc_id(peer_id, "_apply_snapshot", objective_states, enemy_states, player_hp, player_states, player_bleedouts)
 
 
 @rpc("authority", "reliable")
-func _apply_snapshot(objective_states: Array, enemy_states: Array, player_hp: Dictionary = {}, player_states: Dictionary = {}) -> void:
+func _apply_snapshot(objective_states: Array, enemy_states: Array, player_hp: Dictionary = {}, player_states: Dictionary = {}, player_bleedouts: Dictionary = {}) -> void:
 	for item in objective_states:
 		if typeof(item) != TYPE_DICTIONARY:
 			continue
@@ -873,6 +968,9 @@ func _apply_snapshot(objective_states: Array, enemy_states: Array, player_hp: Di
 	for key in player_states.keys():
 		var pid := int(str(key))
 		_player_state_by_peer[pid] = str(player_states[key])
+	for key in player_bleedouts.keys():
+		var pid := int(str(key))
+		_player_bleedout_by_peer[pid] = float(player_bleedouts[key])
 	_refresh_hud()
 
 
@@ -906,7 +1004,11 @@ func _refresh_hud() -> void:
 		var hp := int(_player_hp_by_peer[peer_id])
 		var state := str(_player_state_by_peer.get(peer_id, "alive"))
 		var tag := "you" if pid == multiplayer.get_unique_id() else "p%d" % pid
-		hp_parts.append("%s:%d(%s)" % [tag, hp, state])
+		if state == "downed":
+			var bleed := float(_player_bleedout_by_peer.get(peer_id, 0.0))
+			hp_parts.append("%s:%d(%s %.0fs)" % [tag, hp, state, bleed])
+		else:
+			hp_parts.append("%s:%d(%s)" % [tag, hp, state])
 	if not hp_parts.is_empty():
 		hp_parts.sort()
 		lines.append("Players: %s" % " | ".join(hp_parts))
@@ -921,7 +1023,10 @@ func _refresh_hud() -> void:
 		lines.append(_hit_feedback)
 	_hud_status.text = "\n".join(lines)
 
-	if _near_objective_index >= 0 and _near_objective_index < GameState.objectives.size():
+	var revive_target := _near_downed_peer()
+	if revive_target != -1:
+		_hud_prompt.text = "Press E to revive teammate (p%d)" % revive_target
+	elif _near_objective_index >= 0 and _near_objective_index < GameState.objectives.size():
 		var obj: ObjectiveData = GameState.objectives[_near_objective_index]
 		if obj.is_completed():
 			_hud_prompt.text = "Objective already completed."
