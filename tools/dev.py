@@ -188,11 +188,47 @@ def godot_test(godot_bin: Optional[str]) -> int:
     return 0
 
 
+def net_smoke(godot_bin: Optional[str], launch: bool) -> int:
+    """Print or launch a 2-instance local ENet smoke test (manual)."""
+    resolved = _resolve_godot_bin(godot_bin)
+    if not resolved:
+        print("FAIL Godot executable not found. Set GODOT_BIN or pass --godot <path>.")
+        return 1
+
+    base = Path(os.environ.get("TEMP", r"C:\Users\Andrew\AppData\Local\Temp")) / "janus-net-smoke"
+    host_dir = base / "host"
+    client_dir = base / "client"
+    host_dir.mkdir(parents=True, exist_ok=True)
+    client_dir.mkdir(parents=True, exist_ok=True)
+
+    host_cmd = [resolved, "--path", str(REPO_ROOT), "--user-data-dir", str(host_dir)]
+    client_cmd = [resolved, "--path", str(REPO_ROOT), "--user-data-dir", str(client_dir)]
+
+    print("Janus 2-instance ENet smoke (manual)")
+    print("1. Start HOST instance: Hub -> Multiplayer Lobby -> Host Session -> Toggle Lock-In")
+    print("2. Start CLIENT instance: Hub -> Multiplayer Lobby -> Join Session (127.0.0.1) -> Toggle Lock-In")
+    print("3. On HOST: Start Mission. Verify both load mission, positions sync, objective/enemy/fail/extract state stays consistent.")
+    print("4. Verify disconnect: close host/client; other side should show session error / return safely.")
+    print("")
+    print("Host command:")
+    print(" ".join(host_cmd))
+    print("Client command:")
+    print(" ".join(client_cmd))
+
+    if not launch:
+        return 0
+
+    subprocess.Popen(host_cmd, cwd=str(REPO_ROOT))
+    subprocess.Popen(client_cmd, cwd=str(REPO_ROOT))
+    print("PASS launched 2 Godot instances")
+    return 0
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Janus Development CLI")
     parser.add_argument(
         "command",
-        choices=["verify", "test", "coverage", "godot-test", "multi", "test-multiplayer"],
+        choices=["verify", "test", "coverage", "godot-test", "net-smoke", "multi", "test-multiplayer"],
         help="Command to run",
     )
     parser.add_argument(
@@ -215,7 +251,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument(
         "--godot",
         default=None,
-        help="Path to Godot executable for 'godot-test' (or set GODOT_BIN)",
+        help="Path to Godot executable for 'godot-test'/'net-smoke' (or set GODOT_BIN)",
+    )
+    parser.add_argument(
+        "--launch",
+        action="store_true",
+        help="For net-smoke: launch two Godot instances",
     )
 
     args = parser.parse_args(argv)
@@ -228,6 +269,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         return coverage()
     if args.command == "godot-test":
         return godot_test(args.godot)
+    if args.command == "net-smoke":
+        return net_smoke(args.godot, args.launch)
     return multi_clients(args.clients, args.scenario)
 
 

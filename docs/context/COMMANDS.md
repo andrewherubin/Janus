@@ -119,6 +119,16 @@ python tools/dev.py godot-test --godot "C:\path\to\Godot_v4.8-stable_win64_conso
 Uses Godot headless to run `res://tests/run_tests.gd` (the repo's GDScript test runner).
 Set `GODOT_BIN` or pass `--godot` if Godot is not on PATH.
 
+## ENet 2-Instance Smoke (Manual, Godot 4.8)
+
+```bash
+python tools/dev.py net-smoke
+python tools/dev.py net-smoke --launch
+```
+
+Prints (or launches) two local Godot instances with separate user-data dirs for a manual host/client ENet smoke test.
+See `docs/context/NET_SMOKE.md` for the checklist. This is not a CI gate.
+
 Status:
 - GDScript tests exist (`tests/unit/*.gd`, `tests/framework/*`).
 - This command is **local/manual** until Godot 4.8 execution is verified stable in CI.
