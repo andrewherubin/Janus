@@ -119,9 +119,12 @@ func _on_error(message: String) -> void:
 	_status.text = "Error: %s" % message
 
 
-func _on_mission_started(_contract_id: String) -> void:
-	# Full networked mission replication is a follow-up slice.
-	_status.text = "Mission start signaled by host. (Networked mission replication pending.)"
+func _on_mission_started(start_contract_id: String) -> void:
+	var contracts := GameState.new_contracts()
+	var contract: ContractData = contracts[0] if not contracts.is_empty() else ContractData.new(start_contract_id, "wwii", false, 1.0)
+	contract.id = start_contract_id
+	GameState.start_mission(contract)
+	get_tree().change_scene_to_file("res://game/src/ui/mission.tscn")
 
 
 func _refresh() -> void:

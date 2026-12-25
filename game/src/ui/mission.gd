@@ -11,6 +11,8 @@ const CONTACT_DAMAGE_COOLDOWN := 0.75
 var _player: CharacterBody3D
 var _camera_pivot: Node3D
 var _camera: Camera3D
+var _players_by_peer: Dictionary = {}
+var _net_sync_timer := 0.0
 var _hud_status: Label
 var _hud_prompt: Label
 var _objective_areas: Array[Area3D] = []
@@ -43,7 +45,7 @@ func _ready() -> void:
 	_setup_weapon()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_build_world()
-	_build_player()
+	_build_players()
 	_build_objectives()
 	_build_extraction()
 	_build_enemies()
@@ -102,6 +104,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		_player.velocity.y = -0.1
 	_player.move_and_slide()
+	_sync_network_transform(delta)
 	_update_enemies(delta)
 	_update_proximity()
 	_refresh_hud()
@@ -132,25 +135,52 @@ func _build_world() -> void:
 	_add_box(Vector3(-5, 1.0, 3), Vector3(3, 2, 2), Color(0.35, 0.33, 0.30, 1.0), true)
 
 
-func _build_player() -> void:
-	_player = CharacterBody3D.new()
-	_player.position = Vector3(0, 1.2, 10)
-	add_child(_player)
+func _build_players() -> void:
+	_players_by_peer.clear()
+	var ids: Array[int] = []
+	if multiplayer.multiplayer_peer != null and not SessionNet.players.is_empty():
+		for key in SessionNet.players.keys():
+			ids.append(int(key))
+		ids.sort()
+	else:
+		ids = [multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 1]
 
-	var body := CollisionShape3D.new()
-	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.4
-	capsule.height = 1.6
-	body.shape = capsule
-	_player.add_child(body)
+	var spawn_positions := [Vector3(0, 1.2, 10), Vector3(2, 1.2, 10), Vector3(-2, 1.2, 10), Vector3(4, 1.2, 10)]
+	for i in range(ids.size()):
+		var peer_id := ids[i]
+		var player := CharacterBody3D.new()
+		player.name = "Player_%d" % peer_id
+		player.position = spawn_positions[i % spawn_positions.size()]
+		add_child(player)
 
-	_camera_pivot = Node3D.new()
-	_camera_pivot.position = Vector3(0, 0.6, 0)
-	_player.add_child(_camera_pivot)
+		var body := CollisionShape3D.new()
+		var capsule := CapsuleShape3D.new()
+		capsule.radius = 0.4
+		capsule.height = 1.6
+		body.shape = capsule
+		player.add_child(body)
 
-	_camera = Camera3D.new()
-	_camera.current = true
-	_camera_pivot.add_child(_camera)
+		var mesh := MeshInstance3D.new()
+		var cap_mesh := CapsuleMesh.new()
+		cap_mesh.radius = 0.35
+		cap_mesh.height = 1.4
+		mesh.mesh = cap_mesh
+		player.add_child(mesh)
+
+		_players_by_peer[peer_id] = player
+		if peer_id == multiplayer.get_unique_id():
+			_player = player
+			_camera_pivot = Node3D.new()
+			_camera_pivot.position = Vector3(0, 0.6, 0)
+			_player.add_child(_camera_pivot)
+			_camera = Camera3D.new()
+			_camera.current = true
+			_camera_pivot.add_child(_camera)
+			mesh.visible = false
+
+	if _player == null and not _players_by_peer.is_empty():
+		var first_key: int = int(_players_by_peer.keys()[0])
+		_player = _players_by_peer[first_key]
 
 
 func _build_objectives() -> void:
@@ -567,6 +597,29 @@ func _alive_enemy_count() -> int:
 		if bool(enemy.get("alive", false)):
 			alive += 1
 	return alive
+
+
+func _sync_network_transform(delta: float) -> void:
+	if multiplayer.multiplayer_peer == null or _player == null:
+		return
+	_net_sync_timer -= delta
+	if _net_sync_timer > 0.0:
+		return
+	_net_sync_timer = 0.05
+	rpc("_net_player_transform", multiplayer.get_unique_id(), _player.global_position, _player.rotation.y)
+
+
+@rpc("any_peer", "unreliable_ordered")
+func _net_player_transform(peer_id: int, pos: Vector3, yaw: float) -> void:
+	if peer_id == multiplayer.get_unique_id():
+		return
+	if not _players_by_peer.has(peer_id):
+		return
+	var node := _players_by_peer[peer_id] as CharacterBody3D
+	if node == null:
+		return
+	node.global_position = node.global_position.lerp(pos, 0.35)
+	node.rotation.y = yaw
 
 
 func _add_box(pos: Vector3, size: Vector3, color: Color, with_collision: bool) -> void:
