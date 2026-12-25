@@ -257,13 +257,26 @@ func _build_players() -> void:
 		cap_mesh.radius = 0.35
 		cap_mesh.height = 1.4
 		mesh.mesh = cap_mesh
+		var mat := StandardMaterial3D.new()
+		var is_local := peer_id == (multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 1)
+		mat.albedo_color = Color(0.2, 0.45, 0.9, 1.0) if not is_local else Color(0.3, 0.8, 0.4, 1.0)
+		mesh.material_override = mat
 		player.add_child(mesh)
+
+		var name_label := Label3D.new()
+		var pname := "P%d" % peer_id
+		if SessionNet != null and SessionNet.players.has(peer_id):
+			pname = str(SessionNet.players[peer_id].get("name", pname))
+		name_label.text = pname
+		name_label.position = Vector3(0, 1.2, 0)
+		name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		player.add_child(name_label)
 
 		_players_by_peer[peer_id] = player
 		_player_hp_by_peer[peer_id] = _default_player_hp()
 		_player_state_by_peer[peer_id] = "alive"
 		_player_bleedout_by_peer[peer_id] = 0.0
-		if peer_id == multiplayer.get_unique_id():
+		if is_local:
 			_player = player
 			_camera_pivot = Node3D.new()
 			_camera_pivot.position = Vector3(0, 0.6, 0)
@@ -272,6 +285,7 @@ func _build_players() -> void:
 			_camera.current = true
 			_camera_pivot.add_child(_camera)
 			mesh.visible = false
+			name_label.visible = false
 
 	if _player == null and not _players_by_peer.is_empty():
 		var first_key: int = int(_players_by_peer.keys()[0])
@@ -1334,6 +1348,10 @@ func _refresh_hud() -> void:
 		var hp := int(_player_hp_by_peer[peer_id])
 		var state := str(_player_state_by_peer.get(peer_id, "alive"))
 		var tag := "you" if pid == multiplayer.get_unique_id() else "p%d" % pid
+		if SessionNet != null and SessionNet.players.has(pid):
+			tag = str(SessionNet.players[pid].get("name", tag))
+			if pid == multiplayer.get_unique_id():
+				tag += "(you)"
 		if state == "downed":
 			var bleed := float(_player_bleedout_by_peer.get(peer_id, 0.0))
 			hp_parts.append("%s:%d(%s %.0fs)" % [tag, hp, state, bleed])
