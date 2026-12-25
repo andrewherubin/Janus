@@ -18,6 +18,7 @@ var local_player_id := ""
 var players: Dictionary = {} # peer_id(int) -> {id,name,locked,connected}
 var mission_active := false
 var contract_id := ""
+var contract_data: Dictionary = {}
 
 
 func _ready() -> void:
@@ -78,6 +79,7 @@ func reset() -> void:
 	players.clear()
 	mission_active = false
 	contract_id = ""
+	contract_data = {}
 
 
 func set_locked(locked: bool) -> void:
@@ -107,9 +109,10 @@ func request_start_mission(new_contract_id: String) -> bool:
 			return false
 	mission_active = true
 	contract_id = new_contract_id
+	contract_data = _build_contract_data(new_contract_id)
 	_broadcast_lobby()
-	_start_mission_rpc.rpc(new_contract_id)
-	mission_started.emit(new_contract_id)
+	_start_mission_rpc.rpc(contract_data)
+	_apply_start_mission(contract_data)
 	return true
 
 
@@ -211,16 +214,46 @@ func _apply_lobby_state(state: Dictionary) -> void:
 				players[pid] = p
 	mission_active = bool(state.get("mission_active", false))
 	contract_id = str(state.get("contract_id", ""))
+	var raw_contract: Variant = state.get("contract_data", {})
+	contract_data = raw_contract if typeof(raw_contract) == TYPE_DICTIONARY else {}
 	host_id = int(state.get("host_id", 1))
 	local_player_id = "p_%d" % multiplayer.get_unique_id()
 	lobby_changed.emit()
 
 
 @rpc("authority", "reliable")
-func _start_mission_rpc(new_contract_id: String) -> void:
+func _start_mission_rpc(new_contract_data: Dictionary) -> void:
+	_apply_start_mission(new_contract_data)
+
+
+func _build_contract_data(new_contract_id: String) -> Dictionary:
+	# Prefer the actively selected contract so era/difficulty stay consistent across peers.
+	if GameState != null and GameState.active_contract != null and str(GameState.active_contract.id) == new_contract_id:
+		return {
+			"id": str(GameState.active_contract.id),
+			"era": str(GameState.active_contract.era),
+			"is_hard": bool(GameState.active_contract.is_hard),
+			"reward_multiplier": float(GameState.active_contract.reward_multiplier),
+		}
+	return {
+		"id": new_contract_id,
+		"era": "wwii",
+		"is_hard": false,
+		"reward_multiplier": 1.0,
+	}
+
+
+func _apply_start_mission(new_contract_data: Dictionary) -> void:
+	contract_data = new_contract_data.duplicate()
+	contract_id = str(contract_data.get("id", "contract_0"))
 	mission_active = true
-	contract_id = new_contract_id
-	mission_started.emit(new_contract_id)
+	# Ensure all peers start the same contract metadata.
+	if GameState != null:
+		var era := str(contract_data.get("era", "wwii"))
+		var is_hard := bool(contract_data.get("is_hard", false))
+		var reward := float(contract_data.get("reward_multiplier", 1.0))
+		GameState.active_contract = ContractData.new(contract_id, era, is_hard, reward)
+	mission_started.emit(contract_id)
 
 
 func _set_lock_for_peer(peer_id: int, locked: bool) -> void:
@@ -236,6 +269,7 @@ func _broadcast_lobby() -> void:
 		"host_id": host_id,
 		"mission_active": mission_active,
 		"contract_id": contract_id,
+		"contract_data": contract_data,
 		"players": get_player_list(),
 	}
 	_apply_lobby_state.rpc(state)
