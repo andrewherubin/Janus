@@ -67,9 +67,10 @@ func disconnect_session() -> void:
 
 
 func reset() -> void:
-	if multiplayer.multiplayer_peer != null:
-		multiplayer.multiplayer_peer.close()
-	multiplayer.multiplayer_peer = null
+	var mp := multiplayer
+	if mp != null and mp.multiplayer_peer != null:
+		mp.multiplayer_peer.close()
+		mp.multiplayer_peer = null
 	peer = null
 	is_host = false
 	host_id = 1
