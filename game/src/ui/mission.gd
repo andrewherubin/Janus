@@ -56,6 +56,8 @@ func _ready() -> void:
 	if not SessionNet.session_error.is_connected(_on_session_error):
 		SessionNet.session_error.connect(_on_session_error)
 	if _is_net_mode():
+		if not multiplayer.peer_disconnected.is_connected(_on_peer_disconnected):
+			multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 		if multiplayer.is_server():
 			if not multiplayer.peer_connected.is_connected(_on_peer_connected):
 				multiplayer.peer_connected.connect(_on_peer_connected)
@@ -786,6 +788,16 @@ func _mark_objective_complete(index: int) -> void:
 func _on_peer_connected(_peer_id: int) -> void:
 	if multiplayer.is_server():
 		_send_snapshot_to(_peer_id)
+
+
+func _on_peer_disconnected(peer_id: int) -> void:
+	var node := _players_by_peer.get(peer_id, null) as Node3D
+	if node != null:
+		node.queue_free()
+	_players_by_peer.erase(peer_id)
+	_player_hp_by_peer.erase(peer_id)
+	_player_state_by_peer.erase(peer_id)
+	_refresh_hud()
 
 
 @rpc("any_peer", "reliable")
