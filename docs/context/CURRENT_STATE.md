@@ -31,13 +31,14 @@ anything beyond this list without adding code and passing tests.
 | Godot local save/load for menu-loop profile/roster (schema v2-compatible JSON, user://) | `game/src/app/save_service.gd`, `game/src/app/game_state.gd` | `tests/unit/save_service_test.gd` (GDScript test exists; not run in Python CI) |
 | Godot armory loadout selection + content weapon lookup (local JSON) | `game/src/ui/armory.gd`, `game/src/app/content_service.gd` | `tests/unit/content_service_test.gd` (GDScript test exists; not run in Python CI) |
 | Godot mission content wiring (missions.json -> era mission pick + enemy spawn IDs) | `game/src/app/content_service.gd`, `game/src/ui/mission.gd`, `game/data/missions.json` | `tests/unit/content_service_test.gd` (GDScript test exists; not run in Python CI) |
+| Godot ENet lobby/session skeleton (host/join/lock-in/start signaling, host-authoritative lobby rules) | `game/src/net/session_net.gd`, `game/src/ui/lobby.tscn`, `game/src/ui/lobby.gd`, `project.godot` | Manual smoke / GDScript tests pending (no Python CI coverage) |
 | Godot contract reveal/deploy gating + local journal entries (menu loop) | `game/src/ui/armory.gd`, `game/src/app/game_state.gd`, `game/src/app/save_service.gd` | Manual smoke / GDScript tests pending CI wiring (no Python CI coverage) |
 | Godot permadeath roster pruning + mission failure resolution/results messaging | `game/src/app/game_state.gd`, `game/src/ui/mission.gd`, `game/src/ui/results.gd`, `game/src/ui/hub.gd`, `game/src/ui/armory.gd` | Manual smoke / GDScript tests pending CI wiring (no Python CI coverage) |
 
 ## Not Implemented (Planned)
 
 - FPS controller, enemy AI nodes, rendering/collision, playable 3D mission world (`game/world/` not present)
-- Real ENet transport/sockets, multi-process client harness, reconnect state sync
+- Full real ENet gameplay replication/state sync, multi-process client harness, reconnect state sync (lobby host/join/lock-in/start signaling skeleton exists)
 - Runtime flags parser, debug overlay, settings UI
 - JSON Schema files under `game/schemas/` (loaders currently validate inline)
 - Godot-side CI test execution / gdUnit4 integration (GDScript tests exist but are not wired into CI)
