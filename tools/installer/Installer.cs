@@ -5,32 +5,20 @@ using System.IO.Compression;
 using System.Net;
 
 class Installer {
+    const string RepoOwner = "andrewherubin";
+    const string RepoName = "Janus";
+    const string GodotVersion = "4.8";
+    const string GodotUrl = "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_win64.exe.zip";
+    const string GodotExeName = "Godot_v4.8-stable_win64.exe";
+
     static int Main(string[] args) {
-        string exeName = Path.GetFileNameWithoutExtension(Environment.GetCommandLineArgs()[0]).ToLower();
-        string repoName = "Janus";
-        string displayName = "Janus";
-        string folderName = "Janus";
-
-        if (args.Length >= 2 && !string.IsNullOrWhiteSpace(args[0])) {
-            repoName = args[0].Trim();
-            displayName = args.Length > 2 && !string.IsNullOrWhiteSpace(args[2]) ? args[2].Trim() : repoName;
-            folderName = repoName.Replace("-", "");
-        } else if (!exeName.Contains("janus")) {
-            // Default to Janus for this repository's installer.
-            repoName = "Janus";
-            displayName = "Janus";
-            folderName = "Janus";
-        }
-
-        string repoOwner = "andrewherubin";
-        string defaultDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), folderName);
-
+        string defaultDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Janus", "game");
         Console.WriteLine();
-        Console.WriteLine("  " + displayName + " Setup");
-        Console.WriteLine("  " + new string('=', displayName.Length + 6));
+        Console.WriteLine("  Janus Playtest Setup");
+        Console.WriteLine("  ====================");
         Console.WriteLine();
-        Console.WriteLine("  This will download and install " + displayName + " from");
-        Console.WriteLine("  https://github.com/" + repoOwner + "/" + repoName);
+        Console.WriteLine("  This will install Janus (playtest build) on this PC.");
+        Console.WriteLine("  It downloads the game files from GitHub and Godot 4.8 (if needed).");
         Console.WriteLine();
         Console.Write("  Install location [" + defaultDir + "]: ");
         string input = null;
@@ -38,93 +26,66 @@ class Installer {
         string target = string.IsNullOrWhiteSpace(input) ? defaultDir : input.Trim().Trim('"');
 
         try {
-            bool hasGit = HasCommand("git");
-            if (Directory.Exists(target) && Directory.Exists(Path.Combine(target, ".git"))) {
-                if (hasGit) {
-                    Console.WriteLine();
-                    Console.WriteLine("  Existing install found. Updating via git pull...");
-                    Run("git", "-C \"" + target + "\" pull --ff-only", false);
-                } else {
-                    Console.WriteLine();
-                    Console.WriteLine("  Existing install found. Downloading latest version...");
-                    DownloadAndExtract(repoOwner, repoName, target);
-                }
-            } else if (hasGit && !Directory.Exists(target)) {
-                Console.WriteLine();
-                Console.WriteLine("  Cloning " + displayName + " (git)...");
-                Run("git", "clone https://github.com/" + repoOwner + "/" + repoName + ".git \"" + target + "\"", true);
-            } else {
-                Console.WriteLine();
-                Console.WriteLine("  Downloading " + displayName + "...");
-                DownloadAndExtract(repoOwner, repoName, target);
-            }
-
-            string installCmd = Path.Combine(target, "install.cmd");
-            if (!File.Exists(installCmd)) {
-                Console.WriteLine();
-                Console.WriteLine("  ERROR: install.cmd not found in " + target);
-                Console.WriteLine("  The download may have failed or the repository layout changed.");
-                Pause();
-                return 1;
-            }
-
-            Console.WriteLine();
-            Console.WriteLine("  Running installer...");
-            Console.WriteLine();
-            Process p = Process.Start(new ProcessStartInfo {
-                FileName = "cmd.exe",
-                Arguments = "/c \"" + installCmd + "\"",
-                WorkingDirectory = target,
-                UseShellExecute = false
-            });
-            if (p != null) { p.WaitForExit(); }
+            EnsureTls();
+            InstallGameFiles(target);
+            string godotExe = EnsureGodot(target);
+            string launcher = CreateLauncher(target, godotExe);
+            CreateShortcut(launcher, target);
 
             Console.WriteLine();
             Console.WriteLine("  Setup complete.");
+            Console.WriteLine("  Launch with: " + launcher);
+            Console.WriteLine("  Or use the Desktop shortcut: Janus Playtest");
             Pause();
             return 0;
         } catch (Exception ex) {
             Console.WriteLine();
             Console.WriteLine("  ERROR: " + ex.Message);
             Console.WriteLine();
-            Console.WriteLine("  You can also install manually:");
-            Console.WriteLine("  1. Download https://github.com/" + repoOwner + "/" + repoName);
-            Console.WriteLine("  2. Run install.cmd from the repo folder.");
+            Console.WriteLine("  Manual install:");
+            Console.WriteLine("  1. Download https://github.com/andrewherubin/Janus");
+            Console.WriteLine("  2. Install Godot 4.8 stable");
+            Console.WriteLine("  3. Run Godot with --path <repo-folder>");
             Pause();
             return 1;
         }
     }
 
-    static bool HasCommand(string name) {
-        try {
-            Process p = Process.Start(new ProcessStartInfo {
-                FileName = "where",
-                Arguments = name,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                CreateNoWindow = true
-            });
-            if (p == null) return false;
-            p.WaitForExit();
-            return p.ExitCode == 0;
-        } catch { return false; }
+    static void InstallGameFiles(string target) {
+        bool hasGit = HasCommand("git");
+        if (Directory.Exists(target) && Directory.Exists(Path.Combine(target, ".git"))) {
+            if (hasGit) {
+                Console.WriteLine();
+                Console.WriteLine("  Existing install found. Updating via git pull...");
+                Run("git", "-C \"" + target + "\" pull --ff-only", false);
+                return;
+            }
+            Console.WriteLine();
+            Console.WriteLine("  Existing install found. Downloading latest version...");
+            DownloadAndExtractRepo(target);
+            return;
+        }
+
+        if (hasGit && !Directory.Exists(target)) {
+            Console.WriteLine();
+            Console.WriteLine("  Cloning Janus (git)...");
+            Run("git", "clone https://github.com/" + RepoOwner + "/" + RepoName + ".git \"" + target + "\"", false);
+            if (Directory.Exists(Path.Combine(target, ".git"))) return;
+            Console.WriteLine("  Git clone failed, falling back to zip download...");
+        }
+
+        Console.WriteLine();
+        Console.WriteLine("  Downloading Janus...");
+        DownloadAndExtractRepo(target);
     }
 
-    static void DownloadAndExtract(string owner, string repo, string target) {
-        string url = "https://github.com/" + owner + "/" + repo + "/archive/refs/heads/main.zip";
-        string tempZip = Path.Combine(Path.GetTempPath(), repo + "-setup-" + Guid.NewGuid().ToString("N") + ".zip");
-        string tempExtract = Path.Combine(Path.GetTempPath(), repo + "-extract-" + Guid.NewGuid().ToString("N"));
+    static void DownloadAndExtractRepo(string target) {
+        string url = "https://github.com/" + RepoOwner + "/" + RepoName + "/archive/refs/heads/main.zip";
+        string tempZip = Path.Combine(Path.GetTempPath(), RepoName + "-setup-" + Guid.NewGuid().ToString("N") + ".zip");
+        string tempExtract = Path.Combine(Path.GetTempPath(), RepoName + "-extract-" + Guid.NewGuid().ToString("N"));
 
         try {
-            try {
-                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | (SecurityProtocolType)768 | (SecurityProtocolType)192 | (SecurityProtocolType)48;
-            } catch { }
-
-            using (WebClient wc = new WebClient()) {
-                wc.Headers.Add("User-Agent", repo + "-Setup");
-                wc.DownloadFile(url, tempZip);
-            }
+            DownloadFile(url, tempZip);
             Console.WriteLine("  Download complete. Extracting...");
 
             if (Directory.Exists(tempExtract)) Directory.Delete(tempExtract, true);
@@ -147,6 +108,100 @@ class Installer {
         }
     }
 
+    static string EnsureGodot(string target) {
+        string toolsDir = Path.Combine(target, "tools", "godot", GodotVersion);
+        string godotExe = Path.Combine(toolsDir, GodotExeName);
+        if (File.Exists(godotExe)) {
+            Console.WriteLine("  Godot 4.8 already present.");
+            return godotExe;
+        }
+
+        Console.WriteLine();
+        Console.WriteLine("  Downloading Godot " + GodotVersion + "...");
+        Directory.CreateDirectory(toolsDir);
+        string zipPath = Path.Combine(toolsDir, "godot.zip");
+        DownloadFile(GodotUrl, zipPath);
+        Console.WriteLine("  Extracting Godot...");
+        ZipFile.ExtractToDirectory(zipPath, toolsDir);
+        try { File.Delete(zipPath); } catch { }
+
+        if (!File.Exists(godotExe)) {
+            // Try to find exe in extracted folder
+            string[] exes = Directory.GetFiles(toolsDir, "Godot_v*win64*.exe", SearchOption.AllDirectories);
+            if (exes.Length > 0) godotExe = exes[0];
+        }
+        if (!File.Exists(godotExe)) throw new Exception("Godot executable not found after download.");
+        Console.WriteLine("  Godot installed: " + godotExe);
+        return godotExe;
+    }
+
+    static string CreateLauncher(string target, string godotExe) {
+        string launcher = Path.Combine(target, "Play Janus.cmd");
+        string content = "@echo off\r\n"
+            + "cd /d \"%~dp0\"\r\n"
+            + "set \"GODOT=" + godotExe + "\"\r\n"
+            + "if not exist \"%GODOT%\" (\r\n"
+            + "  echo Godot not found at %GODOT%\r\n"
+            + "  echo Re-run Janus-Setup.exe to repair install.\r\n"
+            + "  pause\r\n"
+            + "  exit /b 1\r\n"
+            + ")\r\n"
+            + "\"%GODOT%\" --path \"%~dp0\"\r\n";
+        File.WriteAllText(launcher, content);
+        Console.WriteLine("  Launcher created: " + launcher);
+        return launcher;
+    }
+
+    static void CreateShortcut(string launcher, string target) {
+        try {
+            string desktop = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
+            if (string.IsNullOrEmpty(desktop) || !Directory.Exists(desktop)) {
+                Console.WriteLine("  Desktop folder not found; skipped shortcut.");
+                return;
+            }
+            string shortcutPath = Path.Combine(desktop, "Janus Playtest.lnk");
+            string ps = "$s=(New-Object -ComObject WScript.Shell).CreateShortcut('" + shortcutPath.Replace("'", "''") + "');"
+                + "$s.TargetPath='" + launcher.Replace("'", "''") + "';"
+                + "$s.WorkingDirectory='" + target.Replace("'", "''") + "';"
+                + "$s.Description='Launch Janus Playtest';"
+                + "$s.Save()";
+            Run("powershell", "-NoProfile -ExecutionPolicy Bypass -Command \"" + ps.Replace("\"", "\\\"") + "\"", false);
+            if (File.Exists(shortcutPath)) Console.WriteLine("  Desktop shortcut created: " + shortcutPath);
+            else Console.WriteLine("  Shortcut not created (non-fatal).");
+        } catch (Exception ex) {
+            Console.WriteLine("  Shortcut creation failed (non-fatal): " + ex.Message);
+        }
+    }
+
+    static bool HasCommand(string name) {
+        try {
+            Process p = Process.Start(new ProcessStartInfo {
+                FileName = "where",
+                Arguments = name,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
+            });
+            if (p == null) return false;
+            p.WaitForExit();
+            return p.ExitCode == 0;
+        } catch { return false; }
+    }
+
+    static void DownloadFile(string url, string destination) {
+        using (WebClient wc = new WebClient()) {
+            wc.Headers.Add("User-Agent", "Janus-Setup");
+            wc.DownloadFile(url, destination);
+        }
+    }
+
+    static void EnsureTls() {
+        try {
+            ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | (SecurityProtocolType)768 | (SecurityProtocolType)192 | (SecurityProtocolType)48;
+        } catch { }
+    }
+
     static void CopyDirectory(string source, string dest) {
         Directory.CreateDirectory(dest);
         foreach (string file in Directory.GetFiles(source)) {
@@ -157,6 +212,7 @@ class Installer {
             string name = Path.GetFileName(dir);
             if (name.Equals(".venv", StringComparison.OrdinalIgnoreCase)) continue;
             if (name.Equals(".git", StringComparison.OrdinalIgnoreCase)) continue;
+            if (name.Equals(".godot", StringComparison.OrdinalIgnoreCase)) continue;
             CopyDirectory(dir, Path.Combine(dest, name));
         }
     }

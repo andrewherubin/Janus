@@ -30,6 +30,15 @@ function Resolve-Godot {
         $found = Get-Command $name -ErrorAction SilentlyContinue
         if ($found) { return $found.Source }
     }
+    # Local install locations (playtest/dev)
+    $localCandidates = @(
+        (Join-Path $repoRoot "tools\godot\4.8\Godot_v4.8-stable_win64.exe"),
+        (Join-Path $repoRoot "tools\godot\4.8\Godot_v4.8-stable_win64_console.exe"),
+        (Join-Path $env:LOCALAPPDATA "Janus\tools\godot\4.8\Godot_v4.8-stable_win64.exe")
+    )
+    foreach ($candidate in $localCandidates) {
+        if ($candidate -and (Test-Path $candidate)) { return $candidate }
+    }
     return $null
 }
 
@@ -60,12 +69,12 @@ if ($godotProject) {
     exit $LASTEXITCODE
 }
 
-# No packaged/client build exists yet.
+# No Godot found / no project launch path.
 Write-Host "Janus" -ForegroundColor White
 Write-Host "Repo: $repoRoot"
 Write-Host ""
-Write-Host "The Janus Godot game client is not implemented yet." -ForegroundColor Yellow
-Write-Host "Current implemented scope: pure-Python rules core, content, saves, net session rules, and tests."
+Write-Host "Godot project was not launched (Godot not found)." -ForegroundColor Yellow
+Write-Host "Install Godot 4.8 stable and set GODOT_BIN, or run Janus-Setup.exe for a playtest install."
 Write-Host "See: docs\context\CURRENT_STATE.md"
 Write-Host ""
 Write-Host "Available now:" -ForegroundColor Cyan
