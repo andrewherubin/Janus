@@ -277,7 +277,10 @@ def net_smoke(godot_bin: Optional[str], launch: bool, auto: bool, mode: str = "l
         print("\n".join(host_text.splitlines()[-20:]))
         print("--- client output (tail) ---")
         print("\n".join(client_text.splitlines()[-20:]))
-        if host_code == 0 and client_code == 0 and "NET_SMOKE PASS" in host_text and "NET_SMOKE PASS" in client_text:
+        passed = host_code == 0 and client_code == 0 and "NET_SMOKE PASS" in host_text and "NET_SMOKE PASS" in client_text
+        if passed and mode == "mission":
+            passed = "NET_SMOKE mission_result=completed" in host_text and "NET_SMOKE mission_result=completed" in client_text
+        if passed:
             print("PASS net smoke")
             return 0
         print(f"FAIL net smoke (host={host_code} client={client_code})")
