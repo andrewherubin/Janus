@@ -375,6 +375,10 @@ func _update_enemies(delta: float) -> void:
 func _apply_player_contact_damage(_delta: float, _enemy: Dictionary) -> void:
 	# Minimal consequence: mark run as failed when player is overwhelmed (single-player skeleton).
 	# Full combat/health HUD comes in next slice.
+	if _is_net_mode():
+		# Net mode: host owns outcome. Client requests fail; host decides/applies.
+		_request_fail()
+		return
 	if GameState.roster.is_empty():
 		return
 	var merc: MercenaryData = GameState.roster[0]
@@ -383,9 +387,44 @@ func _apply_player_contact_damage(_delta: float, _enemy: Dictionary) -> void:
 	merc.health = maxi(0, merc.health - 10)
 	if merc.health <= 0:
 		merc.state = "dead"
+		_request_fail()
+
+
+func _request_fail() -> void:
+	if not _is_net_mode():
 		GameState.fail_mission()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
+		return
+	if multiplayer.is_server():
+		_host_request_fail()
+	else:
+		rpc_id(1, "_request_fail_rpc")
+
+
+@rpc("any_peer", "reliable")
+func _request_fail_rpc() -> void:
+	if not multiplayer.is_server():
+		return
+	_host_request_fail()
+
+
+func _host_request_fail() -> void:
+	if not multiplayer.is_server():
+		return
+	if not GameState.mission_started:
+		return
+	var result := GameState.fail_mission()
+	rpc("_apply_fail_result", result)
+	_apply_fail_result(result)
+
+
+@rpc("authority", "reliable")
+func _apply_fail_result(result: String) -> void:
+	GameState.last_result = result
+	GameState.mission_started = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
 
 
 func _setup_mission_def() -> void:
