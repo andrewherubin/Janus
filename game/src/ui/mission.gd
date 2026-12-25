@@ -419,6 +419,8 @@ func _host_request_fail() -> void:
 	if not GameState.mission_started:
 		return
 	var result := GameState.fail_mission()
+	if _is_net_mode():
+		SessionNet.end_mission()
 	rpc("_apply_fail_result", result)
 	_apply_fail_result(result)
 
@@ -502,9 +504,7 @@ func _request_damage_enemy(enemy_index: int) -> void:
 	if enemy_index < 0:
 		return
 	if not _is_net_mode():
-		var enemy := _enemy_by_index(enemy_index)
-		if enemy != null:
-			_damage_enemy(enemy)
+		_host_damage_enemy(enemy_index)
 		return
 	if multiplayer.is_server():
 		_host_damage_enemy(enemy_index)
@@ -520,7 +520,7 @@ func _request_damage_enemy_rpc(enemy_index: int) -> void:
 
 
 func _host_damage_enemy(enemy_index: int) -> void:
-	if not multiplayer.is_server():
+	if _is_net_mode() and not multiplayer.is_server():
 		return
 	var enemy := _enemy_by_index(enemy_index)
 	if enemy == null or not bool(enemy.get("alive", false)):
@@ -530,7 +530,8 @@ func _host_damage_enemy(enemy_index: int) -> void:
 	var damage := CombatRules.apply_armor_reduction(base_damage, armor)
 	var hp: int = maxi(0, int(enemy.get("health", 0)) - damage)
 	var alive := hp > 0
-	rpc("_apply_enemy_damage", enemy_index, hp, alive, damage)
+	if _is_net_mode():
+		rpc("_apply_enemy_damage", enemy_index, hp, alive, damage)
 	_apply_enemy_damage(enemy_index, hp, alive, damage)
 
 
@@ -562,28 +563,6 @@ func _enemy_by_index(enemy_index: int) -> Dictionary:
 		if int(enemy.get("index", -1)) == enemy_index:
 			return enemy
 	return {}
-
-
-func _damage_enemy(enemy: Dictionary) -> void:
-	var base_damage := _current_weapon_damage()
-	var armor := float(enemy.get("armor", 0.0))
-	var damage := CombatRules.apply_armor_reduction(base_damage, armor)
-	enemy["health"] = int(enemy.get("health", 0)) - damage
-	var label := enemy.get("label") as Label3D
-	var hp := int(enemy.get("health", 0))
-	var enemy_name := str(enemy.get("name", "Enemy"))
-	if label != null:
-		label.text = "%s HP:%d" % [enemy_name, maxi(0, hp)]
-	_hit_feedback = "Hit %s for %d." % [enemy_name, damage]
-	if hp <= 0:
-		enemy["alive"] = false
-		_hit_feedback = "%s down." % enemy_name
-		var node := enemy.get("node") as Node3D
-		if node != null:
-			node.visible = false
-			node.process_mode = Node.PROCESS_MODE_DISABLED
-		if _all_enemies_dead():
-			_try_complete_eliminate_objective()
 
 
 func _current_weapon_damage() -> int:
@@ -702,7 +681,10 @@ func _refresh_hud() -> void:
 	var lines: Array[String] = []
 	var contract_id := GameState.active_contract.id if GameState.active_contract != null else "(none)"
 	var mission_name := str(_mission_def.get("name", "Mission"))
-	lines.append("Contract: %s | %s" % [contract_id, mission_name])
+	var net_label := "SOLO"
+	if _is_net_mode():
+		net_label = "HOST" if multiplayer.is_server() else "CLIENT"
+	lines.append("Contract: %s | %s | %s" % [contract_id, mission_name, net_label])
 	var alive := 0
 	for enemy in _enemies:
 		if bool(enemy.get("alive", false)):
@@ -819,6 +801,8 @@ func _host_request_extract(_peer_id: int) -> void:
 	if not GameState.can_extract():
 		return
 	var result := GameState.extract_all()
+	if _is_net_mode():
+		SessionNet.end_mission()
 	rpc("_apply_extract_result", result)
 	_apply_extract_result(result)
 
