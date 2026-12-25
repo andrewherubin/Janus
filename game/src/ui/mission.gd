@@ -53,6 +53,12 @@ func _ready() -> void:
 	_build_hud()
 	if not SessionNet.session_error.is_connected(_on_session_error):
 		SessionNet.session_error.connect(_on_session_error)
+	if _is_net_mode():
+		if multiplayer.is_server():
+			if not multiplayer.peer_connected.is_connected(_on_peer_connected):
+				multiplayer.peer_connected.connect(_on_peer_connected)
+		else:
+			rpc_id(1, "_request_snapshot")
 	_refresh_hud()
 
 
@@ -707,6 +713,75 @@ func _mark_objective_complete(index: int) -> void:
 			var mat := StandardMaterial3D.new()
 			mat.albedo_color = Color(0.2, 0.8, 0.3, 1.0)
 			(child as MeshInstance3D).material_override = mat
+
+
+func _on_peer_connected(_peer_id: int) -> void:
+	if multiplayer.is_server():
+		_send_snapshot_to(_peer_id)
+
+
+@rpc("any_peer", "reliable")
+func _request_snapshot() -> void:
+	if not multiplayer.is_server():
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	_send_snapshot_to(sender)
+
+
+func _send_snapshot_to(peer_id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	var objective_states: Array = []
+	for obj in GameState.objectives:
+		objective_states.append({"id": str(obj.id), "status": str(obj.status)})
+	var enemy_states: Array = []
+	for enemy in _enemies:
+		enemy_states.append({
+			"index": int(enemy.get("index", -1)),
+			"health": int(enemy.get("health", 0)),
+			"alive": bool(enemy.get("alive", false)),
+		})
+	rpc_id(peer_id, "_apply_snapshot", objective_states, enemy_states)
+
+
+@rpc("authority", "reliable")
+func _apply_snapshot(objective_states: Array, enemy_states: Array) -> void:
+	for item in objective_states:
+		if typeof(item) != TYPE_DICTIONARY:
+			continue
+		var d: Dictionary = item
+		var oid := str(d.get("id", ""))
+		var status := str(d.get("status", "pending"))
+		for obj in GameState.objectives:
+			if obj.id == oid:
+				obj.status = status
+				if obj.is_completed():
+					# best-effort marker update
+					for i in range(GameState.objectives.size()):
+						if GameState.objectives[i].id == oid:
+							_mark_objective_complete(i)
+				break
+	for item in enemy_states:
+		if typeof(item) != TYPE_DICTIONARY:
+			continue
+		var d: Dictionary = item
+		var idx := int(d.get("index", -1))
+		var hp := int(d.get("health", 0))
+		var alive := bool(d.get("alive", false))
+		var enemy := _enemy_by_index(idx)
+		if enemy.is_empty():
+			continue
+		enemy["health"] = hp
+		enemy["alive"] = alive
+		var label := enemy.get("label") as Label3D
+		var enemy_name := str(enemy.get("name", "Enemy"))
+		if label != null:
+			label.text = "%s HP:%d" % [enemy_name, maxi(0, hp)]
+		var node := enemy.get("node") as Node3D
+		if node != null:
+			node.visible = alive
+			node.process_mode = Node.PROCESS_MODE_INHERIT if alive else Node.PROCESS_MODE_DISABLED
+	_refresh_hud()
 
 
 func _refresh_hud() -> void:

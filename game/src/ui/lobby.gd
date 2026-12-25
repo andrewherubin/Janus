@@ -141,7 +141,12 @@ func _refresh() -> void:
 	lines.append("Connected: %s" % str(multiplayer.multiplayer_peer != null))
 	lines.append("Host: %s" % str(SessionNet.is_host))
 	lines.append("Mission active: %s" % str(SessionNet.mission_active))
-	lines.append("Contract: %s" % SessionNet.contract_id)
+	var selected_id := SessionNet.contract_id
+	if selected_id == "" and GameState.active_contract != null:
+		selected_id = str(GameState.active_contract.id)
+	lines.append("Contract: %s" % selected_id)
+	if GameState.active_contract != null:
+		lines.append("Selected: %s (%s, hard=%s)" % [GameState.active_contract.id, GameState.active_contract.era, str(GameState.active_contract.is_hard)])
 	_status.text = "\n".join(lines)
 
 	var p_lines: Array[String] = ["Players:"]
