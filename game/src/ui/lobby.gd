@@ -76,7 +76,10 @@ func _build_ui() -> void:
 
 	var back_btn := Button.new()
 	back_btn.text = "Back to Hub"
-	back_btn.pressed.connect(func(): get_tree().change_scene_to_file("res://game/src/ui/hub.tscn"))
+	back_btn.pressed.connect(func():
+		SessionNet.disconnect_session()
+		get_tree().change_scene_to_file("res://game/src/ui/hub.tscn")
+	)
 	vbox.add_child(back_btn)
 
 	_status = Label.new()
