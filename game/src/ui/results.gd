@@ -38,6 +38,10 @@ func _ready() -> void:
 	vbox.add_child(back)
 
 	var lines: Array[String] = []
+	if GameState.active_contract != null:
+		var mission_name := _mission_name_for_contract(GameState.active_contract.id)
+		lines.append("Contract: %s (%s)" % [GameState.active_contract.id, mission_name])
+		lines.append("Era: %s | Hard: %s" % [GameState.active_contract.era, str(GameState.active_contract.is_hard)])
 	lines.append("Result: %s" % GameState.last_result)
 	if GameState.last_result == "all_dead":
 		lines.append("All mercenaries were lost. Recruit a replacement.")
@@ -54,3 +58,11 @@ func _ready() -> void:
 	for merc in GameState.roster:
 		lines.append("- %s [%s] lvl %d xp %d (%s)" % [merc.merc_uuid, merc.class_type, merc.level, merc.xp, merc.state])
 	_status.text = "\n".join(lines)
+
+
+func _mission_name_for_contract(contract_id: String) -> String:
+	var content := ContentService.new()
+	var mission: Dictionary = content.get_mission_for_contract(contract_id)
+	if mission.is_empty():
+		return "Mission"
+	return str(mission.get("name", "Mission"))
