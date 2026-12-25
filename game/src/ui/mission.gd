@@ -21,6 +21,7 @@ var _near_extraction := false
 var _enemies: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
 var _content := ContentService.new()
+var _mission_def: Dictionary = {}
 var _contact_damage_timer := 0.0
 var _weapon_id := ""
 var _weapon_name := "Weapon"
@@ -38,6 +39,7 @@ func _ready() -> void:
 	if not GameState.mission_started or GameState.objectives.is_empty():
 		GameState.ensure_roster()
 		GameState.start_mission(ContractData.new("debug_contract", "wwii", false, 1.0))
+	_setup_mission_def()
 	_setup_weapon()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_build_world()
@@ -222,7 +224,9 @@ func _build_extraction() -> void:
 func _build_enemies() -> void:
 	_enemies.clear()
 	var positions := [Vector3(8, 1.0, -3), Vector3(-7, 1.0, -6), Vector3(2, 1.0, -10)]
-	var enemy_ids := _content.get_default_enemy_ids()
+	var enemy_ids: Array = _mission_def.get("enemy_ids", [])
+	if enemy_ids.is_empty():
+		enemy_ids = _content.get_default_enemy_ids()
 	for i in range(positions.size()):
 		var enemy_id := str(enemy_ids[i % enemy_ids.size()])
 		var enemy_def := _content.get_enemy(enemy_id)
@@ -349,6 +353,13 @@ func _apply_player_contact_damage(_delta: float, _enemy: Dictionary) -> void:
 		GameState.fail_mission()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
+
+
+func _setup_mission_def() -> void:
+	var era := "wwii"
+	if GameState.active_contract != null:
+		era = str(GameState.active_contract.era)
+	_mission_def = _content.pick_mission_for_era(era)
 
 
 func _setup_weapon() -> void:
@@ -513,7 +524,8 @@ func _mark_objective_complete(index: int) -> void:
 func _refresh_hud() -> void:
 	var lines: Array[String] = []
 	var contract_id := GameState.active_contract.id if GameState.active_contract != null else "(none)"
-	lines.append("Contract: %s" % contract_id)
+	var mission_name := str(_mission_def.get("name", "Mission"))
+	lines.append("Contract: %s | %s" % [contract_id, mission_name])
 	var alive := 0
 	for enemy in _enemies:
 		if bool(enemy.get("alive", false)):

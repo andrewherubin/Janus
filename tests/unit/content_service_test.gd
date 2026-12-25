@@ -29,3 +29,16 @@ func test_get_default_enemy_ids_returns_sorted_ids() -> void:
 	var ids := svc.get_default_enemy_ids()
 	assert_true(ids.size() > 0)
 	assert_true(ids.has("german_soldier"))
+
+func test_load_missions_returns_dictionary() -> void:
+	var svc := ContentService.new()
+	var missions := svc.load_missions()
+	assert_true(typeof(missions) == TYPE_DICTIONARY)
+	assert_true(missions.has("wwii_patrol"))
+
+
+func test_pick_mission_for_era_returns_mission() -> void:
+	var svc := ContentService.new()
+	var mission := svc.pick_mission_for_era("wwii")
+	assert_eq(str(mission.get("era", "")), "wwii")
+	assert_true(mission.has("enemy_ids"))
