@@ -21,7 +21,7 @@ changing it. Status must match `docs/context/CURRENT_STATE.md`.
 
 | Feature | Source/data | Primary tests |
 |---------|-------------|---------------|
-| Eras (3), weapons (5), enemies (5) loading + validation, strict validation errors, missing/corrupt file errors | `game/data/*.json`, `game/src/content/loaders.py` | `game/tests/integration/core/test_combat_vertical_slice.py`, `game/tests/integration/content/test_loaders_validation.py`, `tools/validate_content.py` |
+| Eras (3), weapons (5), enemies (5), missions (2) loading + validation, strict validation errors, missing/corrupt file errors | `game/data/*.json`, `game/src/content/loaders.py` | `game/tests/integration/core/test_combat_vertical_slice.py`, `game/tests/integration/content/test_loaders_validation.py`, `tools/validate_content.py` |
 | Save schema v2, atomic save, changed-save backup, corruption/schema errors, journal helpers, backup recovery | `game/src/platform_services/save.py` | `game/tests/integration/platform_services/test_save_service.py`, `game/tests/integration/core/test_paper_loop.py`, `game/tests/integration/core/test_ui_integration.py` |
 | JSONL logging helper (levels, threshold filtering, JSONL output) | `game/src/platform_services/logging.py` | `game/tests/unit/platform_services/test_logging.py` |
 
