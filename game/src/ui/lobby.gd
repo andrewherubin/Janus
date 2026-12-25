@@ -138,9 +138,16 @@ func _on_mission_started(_start_contract_id: String) -> void:
 
 func _refresh() -> void:
 	var lines: Array[String] = []
+	lines.append("Version: %s (all players must match)" % str(SessionNet.GAME_VERSION))
 	lines.append("Connected: %s" % str(multiplayer.multiplayer_peer != null))
 	lines.append("Host: %s" % str(SessionNet.is_host))
 	lines.append("Mission active: %s" % str(SessionNet.mission_active))
+	var all_locked := not SessionNet.players.is_empty()
+	for p in SessionNet.get_player_list():
+		if not bool(p.get("locked", false)):
+			all_locked = false
+			break
+	lines.append("All locked: %s" % str(all_locked))
 	var selected_id := SessionNet.contract_id
 	if selected_id == "" and GameState.active_contract != null:
 		selected_id = str(GameState.active_contract.id)
