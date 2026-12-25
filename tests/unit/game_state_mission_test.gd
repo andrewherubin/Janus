@@ -60,3 +60,20 @@ func test_extract_all_completes_when_all_objectives_done() -> void:
 	assert_false(_state.mission_started)
 	assert_eq(_state.roster.size(), 1)
 	assert_eq(int(_state.roster[0].xp), 120)
+
+func test_abort_mission_records_journal_and_clears_active() -> void:
+	var contract = ContractDataScript.new("contract_1", "wwii", false, 1.0)
+	_state.start_mission(contract)
+	var result: String = _state.abort_mission()
+	assert_eq(result, "aborted")
+	assert_false(_state.mission_started)
+	var entries: Array = _state.save_service.load_journal_entries()
+	assert_eq(str(entries[entries.size() - 1].get("event", "")), "abort")
+
+
+func test_cannot_complete_objective_out_of_order() -> void:
+	var contract = ContractDataScript.new("contract_1", "wwii", false, 1.0)
+	_state.start_mission(contract)
+	# second objective should fail before first is completed
+	var second_id: String = str(_state.objectives[1].id)
+	assert_false(_state.complete_objective(second_id))
