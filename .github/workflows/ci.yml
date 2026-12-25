@@ -163,6 +163,9 @@ jobs:
       - name: Run automated ENet smoke
         run: python tools/dev.py net-smoke --auto
 
+      - name: Run automated ENet mission-flow smoke
+        run: python tools/dev.py net-smoke --auto --mode mission
+
   ci-required:
     name: ci-required
     if: always()

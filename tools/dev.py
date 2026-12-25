@@ -189,7 +189,7 @@ def godot_test(godot_bin: Optional[str]) -> int:
     return 0
 
 
-def net_smoke(godot_bin: Optional[str], launch: bool, auto: bool) -> int:
+def net_smoke(godot_bin: Optional[str], launch: bool, auto: bool, mode: str = "lobby") -> int:
     """Print/launch a 2-instance local ENet smoke test (manual) or run automated headless smoke."""
     resolved = _resolve_godot_bin(godot_bin)
     if not resolved:
@@ -227,6 +227,7 @@ def net_smoke(godot_bin: Optional[str], launch: bool, auto: bool) -> int:
             "--",
             "--net-smoke=host",
             "--net-smoke-port=7010",
+            f"--net-smoke-mode={mode}",
         ]
         client_auto = [
             resolved,
@@ -239,6 +240,7 @@ def net_smoke(godot_bin: Optional[str], launch: bool, auto: bool) -> int:
             "--net-smoke=client",
             "--net-smoke-port=7010",
             "--net-smoke-address=127.0.0.1",
+            f"--net-smoke-mode={mode}",
         ]
         print("")
         print("Running automated headless net smoke...")
@@ -329,6 +331,12 @@ def main(argv: Optional[List[str]] = None) -> int:
         action="store_true",
         help="For net-smoke: run automated headless host/client smoke and wait for PASS",
     )
+    parser.add_argument(
+        "--mode",
+        default="lobby",
+        choices=["lobby", "mission"],
+        help="For net-smoke --auto: connect/start smoke or mission-flow smoke",
+    )
 
     args = parser.parse_args(argv)
 
@@ -341,7 +349,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.command == "godot-test":
         return godot_test(args.godot)
     if args.command == "net-smoke":
-        return net_smoke(args.godot, args.launch, args.auto)
+        return net_smoke(args.godot, args.launch, args.auto, args.mode)
     return multi_clients(args.clients, args.scenario)
 
 

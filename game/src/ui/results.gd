@@ -62,7 +62,10 @@ func _ready() -> void:
 
 func _mission_name_for_contract(contract_id: String) -> String:
 	var content := ContentService.new()
-	var mission: Dictionary = content.get_mission_for_contract(contract_id)
+	var era := "wwii"
+	if GameState.active_contract != null and str(GameState.active_contract.id) == contract_id:
+		era = str(GameState.active_contract.era)
+	var mission: Dictionary = content.pick_mission_for_era(era)
 	if mission.is_empty():
 		return "Mission"
 	return str(mission.get("name", "Mission"))

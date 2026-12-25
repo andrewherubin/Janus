@@ -905,7 +905,7 @@ func _send_snapshot_to(peer_id: int) -> void:
 		return
 	var objective_states: Array = []
 	for obj in GameState.objectives:
-		objective_states.append({"id": str(obj.id), "status": str(obj.status)})
+		objective_states.append({"id": str(obj.id), "completed": obj.is_completed()})
 	var enemy_states: Array = []
 	for enemy in _enemies:
 		enemy_states.append({
@@ -932,15 +932,15 @@ func _apply_snapshot(objective_states: Array, enemy_states: Array, player_hp: Di
 			continue
 		var d: Dictionary = item
 		var oid := str(d.get("id", ""))
-		var status := str(d.get("status", "pending"))
-		for obj in GameState.objectives:
+		var completed := bool(d.get("completed", false))
+		for i in range(GameState.objectives.size()):
+			var obj: ObjectiveData = GameState.objectives[i]
 			if obj.id == oid:
-				obj.status = status
-				if obj.is_completed():
-					# best-effort marker update
-					for i in range(GameState.objectives.size()):
-						if GameState.objectives[i].id == oid:
-							_mark_objective_complete(i)
+				if completed and not obj.is_completed():
+					obj.mark_completed("net_sync")
+					_mark_objective_complete(i)
+				elif not completed:
+					obj.completed_mercs.clear()
 				break
 	for item in enemy_states:
 		if typeof(item) != TYPE_DICTIONARY:
