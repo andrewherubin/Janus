@@ -3,8 +3,8 @@ extends Node3D
 ## Playable 3D mission skeleton: move, shoot, complete objectives in order, extract.
 
 const MOVE_SPEED := 6.0
-const MOUSE_SENSITIVITY := 0.002
 const GRAVITY := 18.0
+var _mouse_sensitivity := 0.002
 const SHOOT_RANGE := 80.0
 const CONTACT_DAMAGE_COOLDOWN := 0.75
 
@@ -49,6 +49,7 @@ func _ready() -> void:
 		GameState.start_mission(ContractData.new("debug_contract", "wwii", false, 1.0))
 	_setup_mission_def()
 	_setup_weapon()
+	_apply_runtime_settings()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_build_world()
 	_build_players()
@@ -71,8 +72,8 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		_player.rotate_y(-event.relative.x * MOUSE_SENSITIVITY)
-		_camera_pivot.rotate_x(-event.relative.y * MOUSE_SENSITIVITY)
+		_player.rotate_y(-event.relative.x * _mouse_sensitivity)
+		_camera_pivot.rotate_x(-event.relative.y * _mouse_sensitivity)
 		_camera_pivot.rotation.x = clamp(_camera_pivot.rotation.x, deg_to_rad(-75), deg_to_rad(75))
 	elif event.is_action_pressed("ui_cancel"):
 		_request_abort()
@@ -587,6 +588,17 @@ func _setup_mission_def() -> void:
 	if GameState.active_contract != null:
 		era = str(GameState.active_contract.era)
 	_mission_def = _content.pick_mission_for_era(era)
+
+
+func _apply_runtime_settings() -> void:
+	var settings: Dictionary = GameState.profile.get("settings", {})
+	var sens := float(settings.get("mouse_sensitivity", 1.0))
+	_mouse_sensitivity = 0.002 * clampf(sens, 0.05, 2.0)
+	var fullscreen := bool(settings.get("fullscreen", false))
+	if fullscreen:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	else:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 
 
 func _setup_weapon() -> void:

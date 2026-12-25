@@ -21,12 +21,20 @@ func _ready() -> void:
 	_ensure_save_service()
 	load_profile_state()
 	ensure_starter_roster()
+	_apply_runtime_settings()
 	save()
 
 
 func _ensure_save_service() -> void:
 	if save_service == null:
 		save_service = SaveServiceScript.new()
+
+
+func _apply_runtime_settings() -> void:
+	var settings: Dictionary = profile.get("settings", {})
+	var fullscreen := bool(settings.get("fullscreen", false))
+	if fullscreen:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 
 func load_profile_state() -> void:
