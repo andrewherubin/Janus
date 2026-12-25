@@ -15,6 +15,7 @@ boot_splash/bg_color=Color(0.07, 0.08, 0.09, 1)
 [autoload]
 
 GameState="*res://game/src/app/game_state.gd"
+SessionNet="*res://game/src/net/session_net.gd"
 
 [display]
 

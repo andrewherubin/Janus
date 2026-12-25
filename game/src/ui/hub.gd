@@ -48,6 +48,11 @@ func _build_ui() -> void:
 	armory_btn.pressed.connect(func(): get_tree().change_scene_to_file("res://game/src/ui/armory.tscn"))
 	vbox.add_child(armory_btn)
 
+	var lobby_btn := Button.new()
+	lobby_btn.text = "Multiplayer Lobby"
+	lobby_btn.pressed.connect(func(): get_tree().change_scene_to_file("res://game/src/ui/lobby.tscn"))
+	vbox.add_child(lobby_btn)
+
 	var update_btn := Button.new()
 	update_btn.text = "Check / Update Game"
 	update_btn.pressed.connect(func(): get_tree().change_scene_to_file("res://game/src/ui/boot.tscn"))
