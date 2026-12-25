@@ -17,6 +17,7 @@ var _player_state_by_peer: Dictionary = {}
 var _player_bleedout_by_peer: Dictionary = {}
 var _net_sync_timer := 0.0
 const PLAYER_BLEEDOUT_SECONDS := 30.0
+const PLAYER_HIT_INVULN := 0.35
 const PLAYER_REVIVE_HP := 40
 var _hud_status: Label
 var _hud_prompt: Label
@@ -30,6 +31,7 @@ var _rng := RandomNumberGenerator.new()
 var _content := ContentService.new()
 var _mission_def: Dictionary = {}
 var _contact_damage_timer := 0.0
+var _player_hit_invuln := 0.0
 var _weapon_id := ""
 var _weapon_name := "Weapon"
 var _fire_rate := 0.25
@@ -159,6 +161,7 @@ func _physics_process(delta: float) -> void:
 		_refresh_hud()
 		return
 	_fire_cooldown = maxf(0.0, _fire_cooldown - delta)
+	_player_hit_invuln = maxf(0.0, _player_hit_invuln - delta)
 	if _reload_remaining > 0.0:
 		_reload_remaining = maxf(0.0, _reload_remaining - delta)
 		if _reload_remaining <= 0.0:
@@ -643,10 +646,13 @@ func _apply_player_contact_damage(_delta: float, _enemy: Dictionary) -> void:
 
 func _apply_player_damage(damage: int) -> void:
 	# Local player damage; net mode routes through host for shared HP state.
+	if _player_hit_invuln > 0.0:
+		return
 	if _is_net_mode():
 		var peer_id := multiplayer.get_unique_id()
 		_request_player_damage(peer_id, damage)
 		_damage_flash = 1.0
+		_player_hit_invuln = PLAYER_HIT_INVULN
 		return
 	if GameState.roster.is_empty():
 		return
@@ -655,6 +661,7 @@ func _apply_player_damage(damage: int) -> void:
 		return
 	merc.health = maxi(0, merc.health - damage)
 	_damage_flash = 1.0
+	_player_hit_invuln = PLAYER_HIT_INVULN
 	if merc.health <= 0:
 		merc.state = "dead"
 		_request_fail()
@@ -1363,6 +1370,9 @@ func _alive_enemy_count() -> int:
 		if bool(enemy.get("alive", false)):
 			alive += 1
 	return alive
+
+
+
 
 
 func _sync_network_transform(delta: float) -> void:
