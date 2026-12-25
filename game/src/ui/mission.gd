@@ -1,10 +1,12 @@
 extends Node3D
 
-## Playable 3D mission skeleton: move, complete objectives in order, extract.
+## Playable 3D mission skeleton: move, shoot, complete objectives in order, extract.
 
 const MOVE_SPEED := 6.0
 const MOUSE_SENSITIVITY := 0.002
 const GRAVITY := 18.0
+const SHOOT_RANGE := 80.0
+const CONTACT_DAMAGE_COOLDOWN := 0.75
 
 var _player: CharacterBody3D
 var _camera_pivot: Node3D
@@ -16,9 +18,14 @@ var _objective_markers: Array[Node3D] = []
 var _extraction_area: Area3D
 var _near_objective_index := -1
 var _near_extraction := false
+var _enemies: Array[Dictionary] = []
+var _rng := RandomNumberGenerator.new()
+var _content := ContentService.new()
+var _contact_damage_timer := 0.0
 
 
 func _ready() -> void:
+	_rng.randomize()
 	if not GameState.mission_started or GameState.objectives.is_empty():
 		GameState.ensure_roster()
 		GameState.start_mission(ContractData.new("debug_contract", "wwii", false, 1.0))
@@ -27,6 +34,7 @@ func _ready() -> void:
 	_build_player()
 	_build_objectives()
 	_build_extraction()
+	_build_enemies()
 	_build_hud()
 	_refresh_hud()
 
@@ -42,6 +50,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
 	elif event.is_action_pressed("interact"):
 		_try_interact()
+	elif event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			_shoot()
 
 
 func _physics_process(delta: float) -> void:
@@ -67,6 +80,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		_player.velocity.y = -0.1
 	_player.move_and_slide()
+	_update_enemies(delta)
 	_update_proximity()
 	_refresh_hud()
 
@@ -185,6 +199,45 @@ func _build_extraction() -> void:
 	marker.add_child(label)
 
 
+func _build_enemies() -> void:
+	_enemies.clear()
+	var positions := [Vector3(8, 1.0, -3), Vector3(-7, 1.0, -6), Vector3(2, 1.0, -10)]
+	for i in range(positions.size()):
+		var enemy := CharacterBody3D.new()
+		enemy.position = positions[i]
+		add_child(enemy)
+
+		var mesh_instance := MeshInstance3D.new()
+		var capsule := CapsuleMesh.new()
+		capsule.radius = 0.4
+		capsule.height = 1.4
+		mesh_instance.mesh = capsule
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.7, 0.2, 0.2, 1.0)
+		mesh_instance.material_override = mat
+		enemy.add_child(mesh_instance)
+
+		var col := CollisionShape3D.new()
+		var shape := CapsuleShape3D.new()
+		shape.radius = 0.45
+		shape.height = 1.4
+		col.shape = shape
+		enemy.add_child(col)
+
+		var label := Label3D.new()
+		label.text = "Enemy %d" % (i + 1)
+		label.position = Vector3(0, 1.2, 0)
+		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		enemy.add_child(label)
+
+		_enemies.append({
+			"node": enemy,
+			"health": 60,
+			"alive": true,
+			"label": label,
+		})
+
+
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -211,8 +264,127 @@ func _build_hud() -> void:
 	vbox.add_child(_hud_prompt)
 
 	var help := Label.new()
-	help.text = "WASD move | Mouse look | E interact | Esc abort"
+	help.text = "WASD move | Mouse look | LMB shoot | E interact | Esc abort"
 	vbox.add_child(help)
+
+	var crosshair := Label.new()
+	crosshair.text = "+"
+	crosshair.add_theme_font_size_override("font_size", 28)
+	crosshair.set_anchors_preset(Control.PRESET_CENTER)
+	crosshair.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	crosshair.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	layer.add_child(crosshair)
+
+
+func _update_enemies(delta: float) -> void:
+	_contact_damage_timer = maxf(0.0, _contact_damage_timer - delta)
+	for enemy in _enemies:
+		if not bool(enemy.get("alive", false)):
+			continue
+		var node := enemy.get("node") as CharacterBody3D
+		if node == null or _player == null:
+			continue
+		var to_player := _player.global_position - node.global_position
+		to_player.y = 0.0
+		var dist := to_player.length()
+		if dist > 2.0 and dist < 18.0:
+			var dir := to_player.normalized()
+			node.velocity.x = dir.x * 1.5
+			node.velocity.z = dir.z * 1.5
+		else:
+			node.velocity.x = move_toward(node.velocity.x, 0.0, 2.0)
+			node.velocity.z = move_toward(node.velocity.z, 0.0, 2.0)
+		if not node.is_on_floor():
+			node.velocity.y -= GRAVITY * delta
+		else:
+			node.velocity.y = -0.1
+		node.move_and_slide()
+
+		if dist < 1.5 and _contact_damage_timer <= 0.0:
+			_apply_player_contact_damage(delta, enemy)
+			_contact_damage_timer = CONTACT_DAMAGE_COOLDOWN
+
+
+func _apply_player_contact_damage(_delta: float, _enemy: Dictionary) -> void:
+	# Minimal consequence: mark run as failed when player is overwhelmed (single-player skeleton).
+	# Full combat/health HUD comes in next slice.
+	if GameState.roster.is_empty():
+		return
+	var merc: MercenaryData = GameState.roster[0]
+	if merc.state == "dead":
+		return
+	merc.health = maxi(0, merc.health - 10)
+	if merc.health <= 0:
+		merc.state = "dead"
+		GameState.last_result = MissionRules.determine_end_state(GameState.roster)
+		GameState.mission_started = false
+		GameState.save()
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
+
+
+func _shoot() -> void:
+	if _camera == null:
+		return
+	var from := _camera.global_position
+	var to := from + (-_camera.global_transform.basis.z * SHOOT_RANGE)
+	var space := get_world_3d().direct_space_state
+	var query := PhysicsRayQueryParameters3D.create(from, to)
+	query.exclude = [_player.get_rid()]
+	var hit := space.intersect_ray(query)
+	if hit.is_empty():
+		return
+	var collider: Variant = hit.get("collider")
+	for enemy in _enemies:
+		if not bool(enemy.get("alive", false)):
+			continue
+		var node := enemy.get("node") as CharacterBody3D
+		if node == null:
+			continue
+		if collider == node:
+			_damage_enemy(enemy)
+			return
+
+
+func _damage_enemy(enemy: Dictionary) -> void:
+	var damage := _current_weapon_damage()
+	enemy["health"] = int(enemy.get("health", 0)) - damage
+	var label := enemy.get("label") as Label3D
+	var hp := int(enemy.get("health", 0))
+	if label != null:
+		label.text = "Enemy HP: %d" % maxi(0, hp)
+	if hp <= 0:
+		enemy["alive"] = false
+		var node := enemy.get("node") as Node3D
+		if node != null:
+			node.visible = false
+			node.process_mode = Node.PROCESS_MODE_DISABLED
+		if _all_enemies_dead():
+			_try_complete_eliminate_objective()
+
+
+func _current_weapon_damage() -> int:
+	GameState.ensure_roster()
+	var merc: MercenaryData = GameState.roster[0]
+	var weapon_dict := _content.get_weapon_for_class(merc.class_type)
+	var min_dmg := int(weapon_dict.get("damage_min", 20))
+	var max_dmg := int(weapon_dict.get("damage_max", 30))
+	var weapon := WeaponData.new(str(weapon_dict.get("id", "rifle")), str(weapon_dict.get("name", "Weapon")), min_dmg, max_dmg)
+	return CombatRules.calculate_base_damage(weapon, _rng)
+
+
+func _all_enemies_dead() -> bool:
+	for enemy in _enemies:
+		if bool(enemy.get("alive", false)):
+			return false
+	return true
+
+
+func _try_complete_eliminate_objective() -> void:
+	for obj in GameState.objectives:
+		if obj.kind == "eliminate" and not obj.is_completed():
+			GameState.complete_objective(obj.id)
+			return
 
 
 func _update_proximity() -> void:
@@ -242,10 +414,14 @@ func _is_player_near(area: Area3D) -> bool:
 func _try_interact() -> void:
 	if _near_objective_index >= 0 and _near_objective_index < GameState.objectives.size():
 		var obj: ObjectiveData = GameState.objectives[_near_objective_index]
-		if not obj.is_completed():
-			var ok := GameState.complete_objective(obj.id)
-			if ok:
-				_mark_objective_complete(_near_objective_index)
+		if obj.is_completed():
+			return
+		if obj.kind == "eliminate" and not _all_enemies_dead():
+			_hud_prompt.text = "Eliminate all enemies first."
+			return
+		var ok := GameState.complete_objective(obj.id)
+		if ok:
+			_mark_objective_complete(_near_objective_index)
 		return
 	if _near_extraction and GameState.can_extract():
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -268,23 +444,41 @@ func _refresh_hud() -> void:
 	var lines: Array[String] = []
 	var contract_id := GameState.active_contract.id if GameState.active_contract != null else "(none)"
 	lines.append("Contract: %s" % contract_id)
+	var alive := 0
+	for enemy in _enemies:
+		if bool(enemy.get("alive", false)):
+			alive += 1
+	lines.append("Enemies remaining: %d" % alive)
 	for i in range(GameState.objectives.size()):
 		var obj: ObjectiveData = GameState.objectives[i]
 		var done := "DONE" if obj.is_completed() else "TODO"
 		lines.append("[%s] %d. %s" % [done, i + 1, obj.description])
 	lines.append("Extraction: %s" % ("READY" if GameState.can_extract() else "LOCKED"))
+	if not GameState.roster.is_empty():
+		var merc: MercenaryData = GameState.roster[0]
+		lines.append("Health: %d/%d" % [merc.health, merc.max_health])
 	_hud_status.text = "\n".join(lines)
 
 	if _near_objective_index >= 0 and _near_objective_index < GameState.objectives.size():
 		var obj: ObjectiveData = GameState.objectives[_near_objective_index]
 		if obj.is_completed():
 			_hud_prompt.text = "Objective already completed."
+		elif obj.kind == "eliminate" and not _all_enemies_dead():
+			_hud_prompt.text = "Objective 2: eliminate all enemies (%d left)." % _alive_enemy_count()
 		else:
 			_hud_prompt.text = "Press E to complete: %s" % obj.description
 	elif _near_extraction:
 		_hud_prompt.text = "Press E to extract" if GameState.can_extract() else "Extraction locked - complete all objectives."
 	else:
 		_hud_prompt.text = ""
+
+
+func _alive_enemy_count() -> int:
+	var alive := 0
+	for enemy in _enemies:
+		if bool(enemy.get("alive", false)):
+			alive += 1
+	return alive
 
 
 func _add_box(pos: Vector3, size: Vector3, color: Color, with_collision: bool) -> void:
