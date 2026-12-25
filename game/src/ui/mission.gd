@@ -316,9 +316,7 @@ func _apply_player_contact_damage(_delta: float, _enemy: Dictionary) -> void:
 	merc.health = maxi(0, merc.health - 10)
 	if merc.health <= 0:
 		merc.state = "dead"
-		GameState.last_result = MissionRules.determine_end_state(GameState.roster)
-		GameState.mission_started = false
-		GameState.save()
+		GameState.fail_mission()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
 

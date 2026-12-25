@@ -46,6 +46,7 @@ changing it. Status must match `docs/context/CURRENT_STATE.md`.
 | Godot local save/load (user:// profile, schema v2-compatible) | `game/src/app/save_service.gd`, `game/src/app/game_state.gd`, `game/src/rules/mercenary_data.gd` | `tests/unit/save_service_test.gd` (GDScript; requires Godot runtime) |
 | Godot armory loadout selection + content weapon lookup (local JSON) | `game/src/ui/armory.gd`, `game/src/app/content_service.gd` | `tests/unit/content_service_test.gd` (GDScript; requires Godot runtime) |
 | Godot contract reveal/deploy gating + local journal entries (menu loop) | `game/src/ui/armory.gd`, `game/src/app/game_state.gd`, `game/src/app/save_service.gd` | Existing Python save/contract tests; GDScript journal/runtime tests not yet added |
+| Godot permadeath roster pruning + mission failure resolution/results messaging | `game/src/app/game_state.gd`, `game/src/ui/mission.gd`, `game/src/ui/results.gd`, `game/src/ui/hub.gd`, `game/src/ui/armory.gd` | Existing Python combat/roster/save tests; GDScript runtime tests pending CI wiring |
 
 ## Planned / Not Implemented
 

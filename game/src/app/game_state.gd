@@ -14,7 +14,7 @@ var last_result: String = ""
 
 func _ready() -> void:
 	load_profile_state()
-	ensure_roster()
+	ensure_starter_roster()
 	save()
 
 
@@ -28,9 +28,17 @@ func save() -> bool:
 	return save_service.save_profile(profile)
 
 
-func ensure_roster() -> void:
-	if roster.is_empty():
+func ensure_starter_roster() -> void:
+	if roster.is_empty() and str(profile.get("last_result", "")) == "" and not bool(profile.get("starter_created", false)):
 		roster.append(RosterRules.recruit_merc(1, 1, "vanguard"))
+		profile["starter_created"] = true
+
+
+func ensure_roster() -> void:
+	# Backward-compatible name: no-op except for legacy callers.
+	# Starter creation happens only on truly fresh profiles.
+	if roster.is_empty() and bool(profile.get("starter_created", false)) == false and str(profile.get("last_result", "")) == "":
+		ensure_starter_roster()
 
 
 func new_contracts() -> Array[ContractData]:
@@ -95,8 +103,9 @@ func extract_all() -> String:
 		for merc in roster:
 			if merc.state == "extracted":
 				ProgressionRules.add_xp(merc, 120)
+	_apply_permadeath()
 	mission_started = false
-	_record_journal("extract", {"result": last_result})
+	_record_journal("extract", {"result": last_result, "roster_size": roster.size()})
 	save()
 	return last_result
 
@@ -106,8 +115,18 @@ func abort_mission() -> String:
 		if merc.state != "dead":
 			merc.state = "active"
 	last_result = MissionRules.handle_unresolved_contract()
+	_apply_permadeath()
 	mission_started = false
-	_record_journal("abort", {"result": last_result})
+	_record_journal("abort", {"result": last_result, "roster_size": roster.size()})
+	save()
+	return last_result
+
+
+func fail_mission() -> String:
+	last_result = MissionRules.determine_end_state(roster)
+	_apply_permadeath()
+	mission_started = false
+	_record_journal("failed", {"result": last_result, "roster_size": roster.size()})
 	save()
 	return last_result
 
@@ -141,6 +160,10 @@ func _hydrate_from_profile() -> void:
 				if merc != null and not merc.merc_uuid.is_empty():
 					roster.append(merc)
 	last_result = str(profile.get("last_result", ""))
+	if profile.has("starter_created"):
+		profile["starter_created"] = bool(profile.get("starter_created", false))
+	if not roster.is_empty():
+		profile["starter_created"] = true
 	var settings: Variant = profile.get("settings", {})
 	if typeof(settings) == TYPE_DICTIONARY:
 		player_level = int(p.get("player_level", player_level))
@@ -158,6 +181,19 @@ func _sync_profile() -> void:
 	profile["profile"] = p
 	profile["version"] = SaveService.SCHEMA_VERSION
 	profile["last_result"] = last_result
+	if bool(profile.get("starter_created", false)):
+		profile["starter_created"] = true
+
+
+func _apply_permadeath() -> void:
+	var survivors: Array[MercenaryData] = []
+	for merc in roster:
+		if merc.state == "dead":
+			continue
+		if merc.state == "extracted":
+			merc.state = "active"
+		survivors.append(merc)
+	roster = survivors
 
 
 func _record_journal(event_type: String, data: Dictionary) -> void:
