@@ -48,6 +48,8 @@ var _damage_flash := 0.0
 var _damage_flash_rect: ColorRect
 var _crosshair_label: Label
 var _hit_marker_timer := 0.0
+var _briefing_active := false
+var _briefing_layer: CanvasLayer
 
 
 func _ready() -> void:
@@ -76,10 +78,26 @@ func _ready() -> void:
 		else:
 			rpc_id(1, "_request_snapshot")
 	_hit_feedback = "Briefing: secure the area, eliminate hostiles, then extract."
+	_build_briefing_overlay()
 	_refresh_hud()
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _briefing_active:
+		var dismiss := false
+		if event is InputEventKey and event.pressed and not (event as InputEventKey).echo:
+			var k := (event as InputEventKey).keycode
+			if k == KEY_ENTER or k == KEY_SPACE:
+				dismiss = true
+			elif k == KEY_ESCAPE:
+				_dismiss_briefing()
+				_request_abort()
+				return
+		if event is InputEventMouseButton and event.pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			dismiss = true
+		if dismiss:
+			_dismiss_briefing()
+		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_player.rotate_y(-event.relative.x * _mouse_sensitivity)
 		_camera_pivot.rotate_x(-event.relative.y * _mouse_sensitivity)
@@ -130,6 +148,10 @@ func _tick_bleedouts(delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	if _player == null:
+		return
+	if _briefing_active:
+		_update_feedback_fx(delta)
+		_refresh_hud()
 		return
 	if _is_net_mode() and multiplayer.is_server():
 		_tick_bleedouts(delta)
@@ -428,6 +450,67 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 		"fire_cooldown": 1.0 + float(index) * 0.2,
 		"damage": int(enemy_def.get("damage", 10)),
 	})
+
+
+func _build_briefing_overlay() -> void:
+	if DisplayServer.get_name() == "headless":
+		_briefing_active = false
+		return
+	_briefing_active = true
+	_briefing_layer = CanvasLayer.new()
+	_briefing_layer.layer = 10
+	add_child(_briefing_layer)
+
+	var panel := PanelContainer.new()
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.custom_minimum_size = Vector2(720, 0)
+	_briefing_layer.add_child(panel)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 20)
+	margin.add_theme_constant_override("margin_top", 20)
+	margin.add_theme_constant_override("margin_right", 20)
+	margin.add_theme_constant_override("margin_bottom", 20)
+	panel.add_child(margin)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 8)
+	margin.add_child(vbox)
+
+	var title := Label.new()
+	var mission_name := str(_mission_def.get("name", "Mission"))
+	var era := str(GameState.active_contract.era).to_upper() if GameState.active_contract != null else "WWII"
+	title.text = "MISSION BRIEFING - %s (%s)" % [mission_name, era]
+	title.add_theme_font_size_override("font_size", 28)
+	vbox.add_child(title)
+
+	var body := Label.new()
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var lines: Array[String] = []
+	lines.append("Objective: complete all mission objectives and extract alive.")
+	for i in range(GameState.objectives.size()):
+		var obj: ObjectiveData = GameState.objectives[i]
+		lines.append("%d. [%s] %s" % [i + 1, obj.kind.to_upper(), obj.description])
+	lines.append("")
+	lines.append("Controls: WASD move | Mouse look | LMB shoot | R reload | Hold E interact | Esc abort")
+	lines.append("Tip: enemies may reinforce after first objective.")
+	body.text = "\n".join(lines)
+	vbox.add_child(body)
+
+	var prompt := Label.new()
+	prompt.text = "Press Enter / Left Click to deploy"
+	prompt.add_theme_color_override("font_color", Color(0.95, 0.9, 0.6, 1))
+	vbox.add_child(prompt)
+
+
+func _dismiss_briefing() -> void:
+	if not _briefing_active:
+		return
+	_briefing_active = false
+	if _briefing_layer != null:
+		_briefing_layer.queue_free()
+		_briefing_layer = null
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _update_feedback_fx(delta: float) -> void:
