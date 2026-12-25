@@ -53,6 +53,11 @@ func start_mission(contract: ContractData) -> void:
 		merc.bleed_timer = 0.0
 	for obj in objectives:
 		obj.completed_mercs.clear()
+	_record_journal("deploy", {
+		"contract_id": active_contract.id if active_contract != null else "",
+		"era": active_contract.era if active_contract != null else "",
+		"reward_multiplier": active_contract.reward_multiplier if active_contract != null else 1.0,
+	})
 	save()
 
 
@@ -91,6 +96,7 @@ func extract_all() -> String:
 			if merc.state == "extracted":
 				ProgressionRules.add_xp(merc, 120)
 	mission_started = false
+	_record_journal("extract", {"result": last_result})
 	save()
 	return last_result
 
@@ -101,6 +107,7 @@ func abort_mission() -> String:
 			merc.state = "active"
 	last_result = MissionRules.handle_unresolved_contract()
 	mission_started = false
+	_record_journal("abort", {"result": last_result})
 	save()
 	return last_result
 
@@ -151,3 +158,14 @@ func _sync_profile() -> void:
 	profile["profile"] = p
 	profile["version"] = SaveService.SCHEMA_VERSION
 	profile["last_result"] = last_result
+
+
+func _record_journal(event_type: String, data: Dictionary) -> void:
+	var entries: Array = save_service.load_journal_entries()
+	var entry := {
+		"event": event_type,
+		"timestamp_unix": int(Time.get_unix_time_from_system()),
+		"data": data,
+	}
+	entries.append(entry)
+	save_service.save_journal_entries(entries)

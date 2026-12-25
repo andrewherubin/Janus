@@ -8,6 +8,7 @@ var _contracts: Array[ContractData] = []
 var _buttons_box: VBoxContainer
 var _roster_box: VBoxContainer
 var _selected_merc_index: int = 0
+var _selected_contract_index: int = -1
 var _content := ContentService.new()
 
 
@@ -74,6 +75,11 @@ func _build_ui() -> void:
 	_buttons_box = VBoxContainer.new()
 	_buttons_box.add_theme_constant_override("separation", 8)
 	vbox.add_child(_buttons_box)
+
+	var deploy_btn := Button.new()
+	deploy_btn.text = "Deploy Selected Contract"
+	deploy_btn.pressed.connect(_deploy_selected)
+	vbox.add_child(deploy_btn)
 
 	var refresh_btn := Button.new()
 	refresh_btn.text = "Refresh Contracts"
@@ -176,24 +182,52 @@ func _unequip_selected() -> void:
 
 func _refresh_contracts() -> void:
 	_contracts = GameState.new_contracts()
+	_selected_contract_index = -1
+	_update_contract_status()
+	_rebuild_contract_buttons()
+
+
+func _update_contract_status() -> void:
 	var lines: Array[String] = []
-	lines.append("Select a contract to deploy:")
+	lines.append("Select a contract to reveal details, then deploy:")
 	for i in range(_contracts.size()):
 		var c := _contracts[i]
-		lines.append("%d) %s (era: %s) - reward x%.2f" % [i + 1, c.id, c.era, c.reward_multiplier])
+		var selected := (i == _selected_contract_index)
+		var prefix := ">" if selected else " "
+		if c.difficulty_hidden or c.reward_hidden:
+			lines.append("%s %d) %s (era: %s) - Difficulty: ??? Reward: ???" % [prefix, i + 1, c.id, c.era])
+		else:
+			var risk := "HARD" if c.is_hard else "STANDARD"
+			lines.append("%s %d) %s (era: %s) - %s reward x%.2f" % [prefix, i + 1, c.id, c.era, risk, c.reward_multiplier])
 	_status.text = "\n".join(lines)
 
+
+func _rebuild_contract_buttons() -> void:
 	for child in _buttons_box.get_children():
 		child.queue_free()
 	for i in range(_contracts.size()):
 		var c := _contracts[i]
 		var btn := Button.new()
-		btn.text = "Deploy %s" % c.id
-		btn.pressed.connect(func(contract: ContractData = c) -> void: _deploy(contract))
+		btn.text = "Select/Reveal %s" % c.id
+		var idx := i
+		btn.pressed.connect(func(selected_idx: int = idx) -> void: _select_contract(selected_idx))
 		_buttons_box.add_child(btn)
 
 
-func _deploy(contract: ContractData) -> void:
+func _select_contract(index: int) -> void:
+	if index < 0 or index >= _contracts.size():
+		return
+	_selected_contract_index = index
+	_contracts[index].reveal()
+	_update_contract_status()
+
+
+func _deploy_selected() -> void:
+	if _selected_contract_index < 0 or _selected_contract_index >= _contracts.size():
+		_status.text += "\nSelect a contract first."
+		return
+	var contract := _contracts[_selected_contract_index]
+	contract.reveal()
 	GameState.ensure_roster()
 	GameState.start_mission(contract)
 	get_tree().change_scene_to_file("res://game/src/ui/mission.tscn")
