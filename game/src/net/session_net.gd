@@ -92,6 +92,18 @@ func set_locked(locked: bool) -> void:
 		_request_lock.rpc_id(1, locked)
 
 
+func end_mission() -> void:
+	var mp := multiplayer
+	var has_peer := mp != null and mp.multiplayer_peer != null
+	if has_peer and not is_host:
+		return
+	mission_active = false
+	contract_id = ""
+	contract_data = {}
+	if has_peer:
+		_broadcast_lobby()
+
+
 func request_start_mission(new_contract_id: String) -> bool:
 	if not is_host:
 		session_error.emit("Only host can start mission.")

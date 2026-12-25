@@ -48,3 +48,13 @@ func test_build_contract_data_uses_active_contract_when_ids_match() -> void:
 	assert_true(bool(data.get("is_hard", false)))
 	assert_eq(float(data.get("reward_multiplier", 0.0)), 1.7)
 	GameState.active_contract = prev
+
+func test_end_mission_clears_mission_state() -> void:
+	_net.is_host = true
+	_net.mission_active = true
+	_net.contract_id = "contract_1"
+	_net.contract_data = {"id": "contract_1"}
+	_net.end_mission()
+	assert_false(_net.mission_active)
+	assert_eq(_net.contract_id, "")
+	assert_eq(_net.contract_data.size(), 0)
