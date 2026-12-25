@@ -98,7 +98,6 @@ func _refresh_all() -> void:
 
 
 func _refresh_roster() -> void:
-	GameState.ensure_roster()
 	if _selected_merc_index >= GameState.roster.size():
 		_selected_merc_index = max(0, GameState.roster.size() - 1)
 	for child in _roster_box.get_children():
@@ -228,6 +227,8 @@ func _deploy_selected() -> void:
 		return
 	var contract := _contracts[_selected_contract_index]
 	contract.reveal()
-	GameState.ensure_roster()
+	if GameState.roster.is_empty():
+		_status.text += "\nRecruit a mercenary before deploying."
+		return
 	GameState.start_mission(contract)
 	get_tree().change_scene_to_file("res://game/src/ui/mission.tscn")

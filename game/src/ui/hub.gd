@@ -55,7 +55,6 @@ func _build_ui() -> void:
 
 
 func _refresh() -> void:
-	GameState.ensure_roster()
 	var lines: Array[String] = []
 	lines.append("Mercenaries: %d / 3" % GameState.roster.size())
 	for merc in GameState.roster:

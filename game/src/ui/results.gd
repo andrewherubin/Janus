@@ -39,7 +39,18 @@ func _ready() -> void:
 
 	var lines: Array[String] = []
 	lines.append("Result: %s" % GameState.last_result)
+	if GameState.last_result == "all_dead":
+		lines.append("All mercenaries were lost. Recruit a replacement.")
+	elif GameState.last_result == "aborted":
+		lines.append("Mission aborted. No rewards gained.")
+	elif GameState.last_result == "completed":
+		lines.append("Mission completed. Survivors gained XP.")
+	elif GameState.last_result == "partial":
+		lines.append("Partial extraction. Survivors gained XP.")
 	lines.append("")
+	lines.append("Surviving roster:")
+	if GameState.roster.is_empty():
+		lines.append("- (none)")
 	for merc in GameState.roster:
 		lines.append("- %s [%s] lvl %d xp %d (%s)" % [merc.merc_uuid, merc.class_type, merc.level, merc.xp, merc.state])
 	_status.text = "\n".join(lines)
