@@ -23,6 +23,11 @@ const PLAYER_REVIVE_HP := 40
 var _hud_status: Label
 var _hud_prompt: Label
 var _hud_waypoint: Label
+var _waypoint_layer: Control
+var _waypoint_labels: Dictionary = {}
+var _damage_dir_label: Label
+var _damage_dir_timer := 0.0
+var _last_damage_source := Vector3.ZERO
 var _objective_areas: Array[Area3D] = []
 var _objective_markers: Array[Node3D] = []
 var _extraction_area: Area3D
@@ -679,6 +684,35 @@ func _update_feedback_fx(delta: float) -> void:
 	if _weapon_mesh != null:
 		_weapon_mesh.position = _weapon_base_pos + Vector3(0, 0, _weapon_recoil)
 		_weapon_mesh.rotation_degrees = _weapon_base_rot + Vector3(_weapon_recoil * -35.0, 0, 0)
+	_damage_dir_timer = maxf(0.0, _damage_dir_timer - delta)
+	if _damage_dir_label != null:
+		if _damage_dir_timer > 0.0 and _player != null and _camera != null:
+			var to_src := _last_damage_source - _player.global_position
+			to_src.y = 0.0
+			if to_src.length() > 0.1:
+				var cam_forward := -_camera.global_transform.basis.z
+				cam_forward.y = 0.0
+				var cam_right := _camera.global_transform.basis.x
+				cam_right.y = 0.0
+				cam_forward = cam_forward.normalized()
+				cam_right = cam_right.normalized()
+				var dir := to_src.normalized()
+				var forward_dot := cam_forward.dot(dir)
+				var right_dot := cam_right.dot(dir)
+				var txt := "HIT FROM BEHIND"
+				if forward_dot > 0.5:
+					txt = "HIT FROM FRONT"
+				elif forward_dot < -0.5:
+					txt = "HIT FROM BEHIND"
+				elif right_dot > 0:
+					txt = "HIT FROM RIGHT"
+				else:
+					txt = "HIT FROM LEFT"
+				_damage_dir_label.text = txt
+			else:
+				_damage_dir_label.text = "HIT!"
+		else:
+			_damage_dir_label.text = ""
 	_update_waypoint()
 
 
@@ -755,6 +789,20 @@ func _build_hud() -> void:
 	_crosshair_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	layer.add_child(_crosshair_label)
 
+	_waypoint_layer = Control.new()
+	_waypoint_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_waypoint_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_waypoint_layer)
+
+	_damage_dir_label = Label.new()
+	_damage_dir_label.text = ""
+	_damage_dir_label.add_theme_font_size_override("font_size", 20)
+	_damage_dir_label.add_theme_color_override("font_color", Color(1.0, 0.4, 0.35, 1.0))
+	_damage_dir_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_damage_dir_label.offset_top = -80
+	_damage_dir_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	layer.add_child(_damage_dir_label)
+
 
 func _update_enemies(delta: float) -> void:
 	_contact_damage_timer = maxf(0.0, _contact_damage_timer - delta)
@@ -798,10 +846,14 @@ func _update_enemies(delta: float) -> void:
 				_apply_player_damage(dmg)
 				_hit_feedback = "%s fired! (-%d)" % [str(enemy.get("name", "Enemy")), dmg]
 				_damage_flash = 1.0
+				_last_damage_source = node.global_position
+				_damage_dir_timer = 1.2
 				enemy["fire_cooldown"] = 1.8
 				_contact_damage_timer = maxf(_contact_damage_timer, 0.25)
 
 		if dist < 1.5 and _contact_damage_timer <= 0.0 and not _is_local_player_dead():
+			_last_damage_source = node.global_position
+			_damage_dir_timer = 1.2
 			_apply_player_contact_damage(delta, enemy)
 			_contact_damage_timer = CONTACT_DAMAGE_COOLDOWN
 
@@ -1711,6 +1763,40 @@ func _default_player_hp() -> int:
 	return 100
 
 
+func _ensure_waypoint_label(key: String) -> Label:
+	if _waypoint_labels.has(key):
+		return _waypoint_labels[key] as Label
+	var l := Label.new()
+	l.add_theme_font_size_override("font_size", 14)
+	l.add_theme_color_override("font_color", Color(0.95, 0.95, 0.8, 1))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _waypoint_layer != null:
+		_waypoint_layer.add_child(l)
+	_waypoint_labels[key] = l
+	return l
+
+
+func _update_screen_marker(key: String, world_pos: Vector3, text: String, color: Color, show: bool) -> void:
+	var l := _ensure_waypoint_label(key)
+	l.visible = show
+	if not show or _camera == null or _player == null:
+		return
+	l.text = text
+	l.add_theme_color_override("font_color", color)
+	var cam_xform := _camera.global_transform
+	var local := cam_xform.affine_inverse() * world_pos
+	var behind := local.z > 0.0
+	var screen_pos := _camera.unproject_position(world_pos)
+	var viewport_size := get_viewport().get_visible_rect().size
+	var margin := 36.0
+	if behind:
+		screen_pos.y = viewport_size.y - margin
+		screen_pos.x = viewport_size.x - clampf(screen_pos.x, margin, viewport_size.x - margin)
+	screen_pos.x = clampf(screen_pos.x, margin, viewport_size.x - margin)
+	screen_pos.y = clampf(screen_pos.y, margin, viewport_size.y - margin)
+	l.position = screen_pos - Vector2(30, 10)
+
+
 func _update_waypoint() -> void:
 	if _hud_waypoint == null or _player == null:
 		return
@@ -1721,6 +1807,28 @@ func _update_waypoint() -> void:
 		if not GameState.objectives[i].is_completed():
 			next_obj = i
 			break
+	# update objective markers
+	for i in range(GameState.objectives.size()):
+		var key := "obj_%d" % i
+		var show := i < _objective_markers.size()
+		var pos := Vector3.ZERO
+		if show:
+			pos = (_objective_markers[i] as Node3D).global_position + Vector3(0, 1.8, 0)
+		var obj: ObjectiveData = GameState.objectives[i]
+		var done := obj.is_completed()
+		var is_next := (i == next_obj)
+		var txt := "OBJ %d%s" % [i + 1, " ✓" if done else ""]
+		if is_next:
+			txt = "NEXT OBJ %d" % (i + 1)
+		var col := Color(0.6, 1.0, 0.6, 1.0) if done else (Color(1.0, 0.95, 0.55, 1.0) if is_next else Color(0.9, 0.85, 0.75, 0.9))
+		_update_screen_marker(key, pos, txt, col, show)
+	# extraction marker
+	if _extraction_area != null:
+		var can_extract := GameState.can_extract()
+		var etxt := "EXTRACT" if can_extract else "EXTRACT (locked)"
+		var ecol := Color(0.6, 1.0, 0.6, 1.0) if can_extract else Color(0.8, 0.8, 0.8, 0.8)
+		_update_screen_marker("extract", _extraction_area.global_position + Vector3(0, 2.5, 0), etxt, ecol, true)
+
 	if next_obj >= 0 and next_obj < _objective_markers.size():
 		target_pos = (_objective_markers[next_obj] as Node3D).global_position
 		var kind := str(GameState.objectives[next_obj].kind).to_upper()
