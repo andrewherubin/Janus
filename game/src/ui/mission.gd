@@ -28,6 +28,7 @@ var _waypoint_labels: Dictionary = {}
 var _damage_dir_label: Label
 var _damage_dir_timer := 0.0
 var _last_damage_source := Vector3.ZERO
+var _interact_progress: ProgressBar
 var _objective_areas: Array[Area3D] = []
 var _objective_markers: Array[Node3D] = []
 var _extraction_area: Area3D
@@ -770,6 +771,14 @@ func _build_hud() -> void:
 	_hud_waypoint.add_theme_color_override("font_color", Color(0.8, 0.95, 0.8, 1))
 	vbox.add_child(_hud_waypoint)
 
+	_interact_progress = ProgressBar.new()
+	_interact_progress.custom_minimum_size = Vector2(320, 18)
+	_interact_progress.min_value = 0.0
+	_interact_progress.max_value = 100.0
+	_interact_progress.value = 0.0
+	_interact_progress.visible = false
+	vbox.add_child(_interact_progress)
+
 	var help := Label.new()
 	help.text = "WASD move | Mouse look | LMB shoot | R reload | E interact | Esc abort"
 	vbox.add_child(help)
@@ -1143,6 +1152,26 @@ func _build_weapon_view() -> void:
 		scope.material_override = scmat
 		scope.position = _weapon_base_pos + Vector3(0, 0.1, -0.05)
 		_camera.add_child(scope)
+	elif "shotgun" in _weapon_id:
+		var barrel2 := MeshInstance3D.new()
+		var b2 := BoxMesh.new()
+		b2.size = Vector3(0.03, 0.03, 0.35)
+		barrel2.mesh = b2
+		var bmat := StandardMaterial3D.new()
+		bmat.albedo_color = Color(0.12, 0.12, 0.12, 1.0)
+		barrel2.material_override = bmat
+		barrel2.position = _weapon_base_pos + Vector3(0.03, 0.03, -0.35)
+		_camera.add_child(barrel2)
+	elif "smg" in _weapon_id:
+		var grip := MeshInstance3D.new()
+		var gbox := BoxMesh.new()
+		gbox.size = Vector3(0.05, 0.14, 0.08)
+		grip.mesh = gbox
+		var gmat := StandardMaterial3D.new()
+		gmat.albedo_color = Color(0.16, 0.16, 0.16, 1.0)
+		grip.material_override = gmat
+		grip.position = _weapon_base_pos + Vector3(0, -0.14, 0.08)
+		_camera.add_child(grip)
 
 	_muzzle_flash = MeshInstance3D.new()
 	var flash_box := BoxMesh.new()
@@ -1798,6 +1827,11 @@ func _update_screen_marker(key: String, world_pos: Vector3, text: String, color:
 
 
 func _update_waypoint() -> void:
+	if _interact_progress != null:
+		var show_progress := _objective_progress_index != -1 and _objective_progress_target > 0.0 and Input.is_action_pressed("interact")
+		_interact_progress.visible = show_progress
+		if show_progress:
+			_interact_progress.value = clampf((_objective_progress / _objective_progress_target) * 100.0, 0.0, 100.0)
 	if _hud_waypoint == null or _player == null:
 		return
 	var target_pos := Vector3.ZERO
