@@ -1269,12 +1269,14 @@ func _shoot() -> void:
 		rpc("_net_shot_fx", multiplayer.get_unique_id(), from, end_pos, did_hit_enemy)
 	_spawn_shot_fx(from, end_pos, did_hit_enemy, true)
 	if did_hit_enemy:
+		_spawn_impact_fx(end_pos, true)
 		_request_damage_enemy(enemy_index)
 		return
+	_spawn_impact_fx(end_pos, false)
 	if hit.is_empty():
 		_hit_feedback = "Miss."
 		return
-	_hit_feedback = "Hit."
+	_hit_feedback = "Hit cover."
 
 
 func _request_damage_enemy(enemy_index: int) -> void:
@@ -1343,6 +1345,7 @@ func _apply_enemy_damage(enemy_index: int, hp: int, alive: bool, damage: int) ->
 		var node := enemy.get("node") as Node3D
 		if node != null:
 			_spawn_death_marker(node.global_position, enemy_name)
+			_spawn_corpse(node.global_position)
 			node.visible = false
 			node.process_mode = Node.PROCESS_MODE_DISABLED
 		if _all_enemies_dead():
@@ -2127,6 +2130,41 @@ func _net_shot_fx(peer_id: int, from_pos: Vector3, end_pos: Vector3, hit_enemy: 
 	if peer_id == multiplayer.get_unique_id():
 		return
 	_spawn_shot_fx(from_pos, end_pos, hit_enemy, false)
+
+
+func _spawn_corpse(pos: Vector3) -> void:
+	var corpse := Node3D.new()
+	corpse.position = Vector3(pos.x, 0.2, pos.z)
+	corpse.rotation_degrees = Vector3(90, randf() * 360.0, 0)
+	add_child(corpse)
+	var body := MeshInstance3D.new()
+	var capsule := CapsuleMesh.new()
+	capsule.radius = 0.35
+	capsule.height = 1.2
+	body.mesh = capsule
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.28, 0.30, 0.26, 1.0)
+	body.material_override = mat
+	corpse.add_child(body)
+
+
+func _spawn_impact_fx(pos: Vector3, enemy_hit: bool) -> void:
+	var fx := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.12, 0.12, 0.12)
+	fx.mesh = box
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(1.0, 0.7, 0.2, 1.0) if enemy_hit else Color(0.8, 0.8, 0.75, 1.0)
+	mat.emission_enabled = true
+	mat.emission = mat.albedo_color
+	fx.material_override = mat
+	fx.global_position = pos
+	add_child(fx)
+	var timer := get_tree().create_timer(0.08)
+	timer.timeout.connect(func():
+		if is_instance_valid(fx):
+			fx.queue_free()
+	)
 
 
 func _spawn_death_marker(pos: Vector3, enemy_name: String) -> void:
