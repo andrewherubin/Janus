@@ -1762,7 +1762,13 @@ func _refresh_hud() -> void:
 		ammo_text += " (EMPTY - press R)"
 	elif _ammo_in_mag <= maxi(1, _magazine_size / 4):
 		ammo_text += " (LOW)"
-	lines.append("Weapon: %s | Ammo: %s" % [_weapon_name, ammo_text])
+	var merc_class := ""
+	if not GameState.roster.is_empty():
+		merc_class = str(GameState.roster[0].class_type).capitalize()
+	var weapon_line := "Weapon: %s | Ammo: %s" % [_weapon_name, ammo_text]
+	if merc_class != "":
+		weapon_line = "Merc: %s | %s" % [merc_class, weapon_line]
+	lines.append(weapon_line)
 	var local_pid := multiplayer.get_unique_id()
 	var local_hp := int(_player_hp_by_peer.get(local_pid, _default_player_hp()))
 	var local_state := str(_player_state_by_peer.get(local_pid, "alive"))
