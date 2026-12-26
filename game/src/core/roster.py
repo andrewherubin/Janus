@@ -9,7 +9,14 @@ from __future__ import annotations
 import random
 import uuid as _uuid
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Any, Dict, Iterable, List, Optional
+
+from core.identity import (
+    IDENTITY_FIELDS,
+    fill_identity_fields,
+    generate_identity,
+    seed_from_uuid,
+)
 
 # Rarity distribution (level 1):
 #   rare      = 1/15 (~6.67%)  — fixed baseline, per INVARIANTS.md
@@ -60,6 +67,77 @@ class Mercenary:
     bleed_timer: float = 0.0
     state: str = "active"  # active | extracted | dead
     equipment: List[str] = field(default_factory=list)
+    name: str = ""
+    callsign: str = ""
+    origin: str = ""
+    background: str = ""
+    skin_tone: str = ""
+    uniform_palette: str = ""
+    helmet_variant: str = ""
+    gear_variant: str = ""
+    model_variant: str = ""
+
+    def __post_init__(self) -> None:
+        self.ensure_identity()
+
+    def ensure_identity(self) -> "Mercenary":
+        """Fill any missing or invalid identity fields deterministically."""
+        fields = fill_identity_fields(self.__dict__, self.class_type, seed_from_uuid(self.uuid))
+        for field_name in IDENTITY_FIELDS:
+            setattr(self, field_name, fields[field_name])
+        return self
+
+    def display_name(self) -> str:
+        """Return a readable name with callsign and safe fallbacks."""
+        if not self.name:
+            return self.uuid or "Unknown"
+        if self.callsign:
+            return f'{self.name} "{self.callsign}"'
+        return self.name
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Serialize persistent mercenary state including identity fields."""
+        self.ensure_identity()
+        payload: Dict[str, Any] = {
+            "uuid": self.uuid,
+            "class_type": self.class_type,
+            "rarity": self.rarity,
+            "level": self.level,
+            "xp": self.xp,
+            "max_health": self.max_health,
+            "health": self.health,
+            "bleed_timer": self.bleed_timer,
+            "state": self.state,
+            "equipment": list(self.equipment),
+        }
+        for field_name in IDENTITY_FIELDS:
+            payload[field_name] = getattr(self, field_name)
+        return payload
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "Mercenary":
+        """Load a mercenary, migrating legacy entries without identity fields."""
+        equip_raw = data.get("equipment", [])
+        equipment = [str(item) for item in equip_raw] if isinstance(equip_raw, list) else []
+        identity_data = {field_name: data.get(field_name) for field_name in IDENTITY_FIELDS}
+        identity = fill_identity_fields(
+            identity_data,
+            str(data.get("class_type", "vanguard")),
+            seed_from_uuid(str(data.get("uuid", ""))),
+        )
+        return cls(
+            uuid=str(data.get("uuid", "")),
+            class_type=str(data.get("class_type", "vanguard")),
+            rarity=str(data.get("rarity", "common")),
+            level=int(data.get("level", 1)),
+            xp=int(data.get("xp", 0)),
+            max_health=int(data.get("max_health", 100)),
+            health=int(data.get("health", data.get("max_health", 100))),
+            bleed_timer=float(data.get("bleed_timer", 0.0)),
+            state=str(data.get("state", "active")),
+            equipment=equipment,
+            **identity,
+        )
 
     def can_equip(self, item_id: Optional[str] = None) -> bool:
         """Check class capacity before adding equipment."""
@@ -148,7 +226,9 @@ class PlayerRoster:
 
 
 def recruit_merc(rng_seed: Optional[int] = None, level: int = 1,
-                 class_type: str = "vanguard") -> Mercenary:
+                 class_type: str = "vanguard",
+                 used_names: Optional[Iterable[str]] = None,
+                 used_callsigns: Optional[Iterable[str]] = None) -> Mercenary:
     """Generate a mercenary. Same ``rng_seed`` yields the same mercenary."""
     if class_type not in CLASS_CAPACITY:
         raise ValueError(f"Unknown class_type: {class_type!r}")
@@ -157,4 +237,11 @@ def recruit_merc(rng_seed: Optional[int] = None, level: int = 1,
     rng = random.Random(seed)
     rarity = RecruitProbability(rng=rng, level=level).roll_for_rarity()
     merc_uuid = f"merc-{rng.getrandbits(64):016x}" if rng_seed is not None else str(_uuid.uuid4())
-    return Mercenary(uuid=merc_uuid, class_type=class_type, rarity=rarity, level=level)
+    identity = generate_identity(rng, class_type, used_names, used_callsigns)
+    return Mercenary(
+        uuid=merc_uuid,
+        class_type=class_type,
+        rarity=rarity,
+        level=level,
+        **identity.as_dict(),
+    )

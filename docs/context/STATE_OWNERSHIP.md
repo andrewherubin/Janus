@@ -18,7 +18,7 @@
 
 | Rule area | Implemented in | Notes |
 |-----------|----------------|-------|
-| Roster, recruitment, capacity | `game/src/core/roster.py` | Pure deterministic Python |
+| Roster, recruitment, capacities, generated identity/appearance | `game/src/core/roster.py`, `game/src/core/identity.py` | Pure deterministic Python; persisted with legacy-v2 migration |
 | Combat | `game/src/core/combat.py` | Pure Python, no engine deps |
 | Contract offering/deployment | `game/src/core/contracts.py` | Host-side state machine |
 | Mission sequencing | `game/src/core/missions.py` | Pure Python |

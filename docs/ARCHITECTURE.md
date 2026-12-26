@@ -30,7 +30,8 @@ game/
     missions.json               Mission templates/objectives
   src/
     core/                       Pure deterministic rules, stdlib only
-      roster.py                 Roster, recruitment rarity, class capacity
+      roster.py                 Roster, recruitment rarity, class capacity, identity integration
+      identity.py               Deterministic names, callsigns, origins, appearance tables/generation
       combat.py                 Damage, armor, downed/bleed-out, revive
       contracts.py              Offering generation, deployment lifecycle
       missions.py               Sequential objectives, extraction, end state

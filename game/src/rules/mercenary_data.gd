@@ -13,6 +13,15 @@ var health: int = 100
 var bleed_timer: float = 0.0
 var state: String = "active"
 var equipment: Array[String] = []
+var name: String = ""
+var callsign: String = ""
+var origin: String = ""
+var background: String = ""
+var skin_tone: String = ""
+var uniform_palette: String = ""
+var helmet_variant: String = ""
+var gear_variant: String = ""
+var model_variant: String = ""
 
 
 func _init(
@@ -22,6 +31,15 @@ func _init(
 	class_type = p_class_type
 	rarity = p_rarity
 	level = p_level
+	IdentityRules.ensure_identity(self)
+
+
+func display_name() -> String:
+	if name.is_empty():
+		return merc_uuid if not merc_uuid.is_empty() else "Unknown"
+	if callsign.is_empty():
+		return name
+	return "%s \"%s\"" % [name, callsign]
 
 
 func can_equip(item_id: String = "") -> bool:
@@ -40,6 +58,7 @@ func equip(item_id: String) -> bool:
 
 
 func to_dict() -> Dictionary:
+	IdentityRules.ensure_identity(self)
 	return {
 		"uuid": merc_uuid,
 		"class_type": class_type,
@@ -51,6 +70,15 @@ func to_dict() -> Dictionary:
 		"bleed_timer": bleed_timer,
 		"state": state,
 		"equipment": equipment.duplicate(),
+		"name": name,
+		"callsign": callsign,
+		"origin": origin,
+		"background": background,
+		"skin_tone": skin_tone,
+		"uniform_palette": uniform_palette,
+		"helmet_variant": helmet_variant,
+		"gear_variant": gear_variant,
+		"model_variant": model_variant,
 	}
 
 
@@ -71,4 +99,14 @@ static func from_dict(data: Dictionary) -> MercenaryData:
 	if typeof(equip_data) == TYPE_ARRAY:
 		for item in equip_data:
 			merc.equipment.append(str(item))
+	merc.name = str(data.get("name", ""))
+	merc.callsign = str(data.get("callsign", ""))
+	merc.origin = str(data.get("origin", ""))
+	merc.background = str(data.get("background", ""))
+	merc.skin_tone = str(data.get("skin_tone", ""))
+	merc.uniform_palette = str(data.get("uniform_palette", ""))
+	merc.helmet_variant = str(data.get("helmet_variant", ""))
+	merc.gear_variant = str(data.get("gear_variant", ""))
+	merc.model_variant = str(data.get("model_variant", ""))
+	IdentityRules.ensure_identity(merc)
 	return merc
