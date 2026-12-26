@@ -206,6 +206,17 @@ func test_format_check_outcome_git_and_missing_modes() -> void:
 	assert_false(unknown["available"])
 
 
+func test_progress_percent_reads_clamps_and_falls_back() -> void:
+	assert_eq(UpdaterLauncherScript.progress_percent({}, 0), 0)
+	assert_eq(UpdaterLauncherScript.progress_percent({}, 42), 42)
+	assert_eq(UpdaterLauncherScript.progress_percent({"progress": 37}, 0), 37)
+	assert_eq(UpdaterLauncherScript.progress_percent({"progress": 150}, 0), 100)
+	assert_eq(UpdaterLauncherScript.progress_percent({"progress": -5}, 20), 0)
+	assert_eq(UpdaterLauncherScript.progress_percent({"progress": 12.8}, 0), 12)
+	assert_eq(UpdaterLauncherScript.progress_percent({"progress": "bad"}, 33), 33)
+	assert_eq(UpdaterLauncherScript.progress_percent({"progress": null}, 33), 33)
+
+
 func test_relaunch_plan_prefers_installed_launcher_and_falls_back_to_exe() -> void:
 	var launcher_plan := UpdaterLauncherScript.build_relaunch_plan(
 		"C:/Users/Jane/AppData/Janus/game/",

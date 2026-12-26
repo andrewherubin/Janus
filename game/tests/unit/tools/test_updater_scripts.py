@@ -69,7 +69,8 @@ def test_update_script_supports_check_only_run_ids_and_terminal_errors():
     assert "CreateNoWindow = $true" in script
     assert "WaitForExit($TimeoutMs)" in script
     assert "TimeoutSec 8" in script
-    assert "TimeoutSec 120" in script
+    assert "request.Timeout = 30000" in script
+    assert "ReadWriteTimeout = 30000" in script
     assert "if ($CheckOnly) {" in script
     assert "function Download-And-OverlayZip" in script
     assert "git" in script and "pull" in script and "reset" in script
@@ -86,6 +87,9 @@ def test_update_script_supports_check_only_run_ids_and_terminal_errors():
     assert "git_checked" in script
     assert "remote_sha" in script
     assert "HEAD...origin/main" in script
+    assert "function Download-FileWithProgress" in script
+    assert "progress = $pct" in script
+    assert "Write-Status \"done\" \"Update complete. Restarting...\" \"done\" @{ progress = 100 }" in script
 
 
 def test_update_cmd_still_delegates_to_update_ps1():

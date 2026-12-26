@@ -62,6 +62,16 @@ static func build_powershell_update_args(
 	return args
 
 
+static func progress_percent(data: Dictionary, fallback_value: int = 0) -> int:
+	var value := clampi(fallback_value, 0, 100)
+	if not data.has("progress"):
+		return value
+	var raw: Variant = data.get("progress")
+	if typeof(raw) != TYPE_INT and typeof(raw) != TYPE_FLOAT:
+		return value
+	return clampi(int(raw), 0, 100)
+
+
 static func parse_status_text(text: String, expected_run_id: String) -> Dictionary:
 	var cleaned := text
 	if cleaned.length() > 0 and cleaned.unicode_at(0) == 0xFEFF:
