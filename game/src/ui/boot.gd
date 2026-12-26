@@ -216,11 +216,32 @@ func _on_check_updates_pressed() -> void:
 	_status_label.text = "Update status: checking..."
 	_check_button.disabled = true
 	_set_update_available(false)
+
+	var local_v := _local_version()
+	var remote_v := _remote_version()
+
+	# Primary check: VERSION comparison (works for zip installs and git installs
+	# that were updated via zip overlay).
+	if not remote_v.is_empty():
+		if remote_v == local_v:
+			var sha := _git_output(["rev-parse", "--short", "HEAD"])
+			if sha.is_empty():
+				_status_label.text = "Update status: up to date (%s)." % local_v
+			else:
+				_status_label.text = "Update status: up to date (%s, %s)." % [local_v, sha]
+			_set_update_available(false)
+		else:
+			_status_label.text = "Update status: update available. Local %s, latest %s." % [local_v, remote_v]
+			_set_update_available(true, "Update & Restart")
+		_check_button.disabled = false
+		return
+
+	# Fallback for git installs when VERSION endpoint is unavailable: compare SHAs.
 	if _is_git_install():
 		var fetch_out: Array = []
 		var fetch_code := OS.execute("git", ["fetch", "--prune", "origin"], fetch_out, true, false)
 		if fetch_code != 0:
-			_status_label.text = "Update status: could not reach origin. Check your internet connection."
+			_status_label.text = "Update status: could not check online. Check your internet connection."
 			_check_button.disabled = false
 			return
 		var branch := _git_output(["rev-parse", "--abbrev-ref", "HEAD"])
@@ -241,26 +262,13 @@ func _on_check_updates_pressed() -> void:
 			_set_update_available(false)
 		else:
 			var counts := _git_output(["rev-list", "--left-right", "--count", "HEAD...%s" % remote_ref])
-			_status_label.text = (
-				"Update status: update available. Local %s, remote %s (%s)."
-				% [local_sha, remote_sha, counts]
-			)
+			_status_label.text = "Update status: update available. Local %s, remote %s (%s)." % [local_sha, remote_sha, counts]
 			_set_update_available(true, "Update & Restart")
 		_check_button.disabled = false
 		return
 
-	# Zip/install build: compare VERSION file.
-	var local_v := _local_version()
-	var remote_v := _remote_version()
-	if remote_v.is_empty():
-		_status_label.text = "Update status: could not check online (version check unavailable)."
-		_set_update_available(false)
-	elif remote_v == local_v:
-		_status_label.text = "Update status: up to date (%s)." % local_v
-		_set_update_available(false)
-	else:
-		_status_label.text = "Update status: update available. Local %s, latest %s." % [local_v, remote_v]
-		_set_update_available(true, "Update & Restart")
+	_status_label.text = "Update status: could not check online (version check unavailable)."
+	_set_update_available(false)
 	_check_button.disabled = false
 
 
