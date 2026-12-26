@@ -2329,9 +2329,12 @@ func _update_player_visuals(delta: float) -> void:
 func _update_waypoint() -> void:
 	if _interact_progress != null:
 		var show_progress := _objective_progress_index != -1 and _objective_progress_target > 0.0 and Input.is_action_pressed("interact")
-		_interact_progress.visible = show_progress
+		var show_reload := (not show_progress) and _reload_remaining > 0.0 and _reload_time > 0.0
+		_interact_progress.visible = show_progress or show_reload
 		if show_progress:
 			_interact_progress.value = clampf((_objective_progress / _objective_progress_target) * 100.0, 0.0, 100.0)
+		elif show_reload:
+			_interact_progress.value = clampf((1.0 - (_reload_remaining / _reload_time)) * 100.0, 0.0, 100.0)
 	if _hud_waypoint == null or _player == null:
 		return
 	var target_pos := Vector3.ZERO
