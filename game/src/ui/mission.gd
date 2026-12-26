@@ -777,19 +777,33 @@ func _build_hud() -> void:
 	vbox.add_theme_constant_override("separation", 8)
 	margin.add_child(vbox)
 
+	var hud_panel := PanelContainer.new()
+	var hud_style := StyleBoxFlat.new()
+	hud_style.bg_color = Color(0.08, 0.1, 0.08, 0.55)
+	hud_style.border_color = Color(0.45, 0.48, 0.36, 0.8)
+	hud_style.set_border_width_all(1)
+	hud_style.set_corner_radius_all(2)
+	hud_style.set_content_margin_all(10)
+	hud_panel.add_theme_stylebox_override("panel", hud_style)
+	vbox.add_child(hud_panel)
+
+	var hud_vbox := VBoxContainer.new()
+	hud_vbox.add_theme_constant_override("separation", 4)
+	hud_panel.add_child(hud_vbox)
+
 	_hud_status = Label.new()
 	_hud_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	vbox.add_child(_hud_status)
+	hud_vbox.add_child(_hud_status)
 
 	_hud_prompt = Label.new()
-	_hud_prompt.add_theme_font_size_override("font_size", 24)
+	_hud_prompt.add_theme_font_size_override("font_size", 22)
 	_hud_prompt.add_theme_color_override("font_color", Color(0.95, 0.9, 0.6, 1))
-	vbox.add_child(_hud_prompt)
+	hud_vbox.add_child(_hud_prompt)
 
 	_hud_waypoint = Label.new()
-	_hud_waypoint.add_theme_font_size_override("font_size", 18)
+	_hud_waypoint.add_theme_font_size_override("font_size", 17)
 	_hud_waypoint.add_theme_color_override("font_color", Color(0.8, 0.95, 0.8, 1))
-	vbox.add_child(_hud_waypoint)
+	hud_vbox.add_child(_hud_waypoint)
 
 	_interact_progress = ProgressBar.new()
 	_interact_progress.custom_minimum_size = Vector2(320, 18)
@@ -797,11 +811,12 @@ func _build_hud() -> void:
 	_interact_progress.max_value = 100.0
 	_interact_progress.value = 0.0
 	_interact_progress.visible = false
-	vbox.add_child(_interact_progress)
+	hud_vbox.add_child(_interact_progress)
 
 	var help := Label.new()
-	help.text = "WASD move | Mouse look | LMB shoot | R reload | E interact | Esc abort"
-	vbox.add_child(help)
+	help.text = "WASD move | Mouse look | LMB shoot | R reload | Hold E interact | Esc abort"
+	help.add_theme_color_override("font_color", Color(0.82, 0.84, 0.78, 0.9))
+	hud_vbox.add_child(help)
 
 	_damage_flash_rect = ColorRect.new()
 	_damage_flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
