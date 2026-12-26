@@ -1,0 +1,487 @@
+extends "res://tests/framework/test_case.gd"
+
+## Headless checks for the command-post UX/visual polish pass: layered
+## backdrop/emblem helpers, panel/button states, screen hierarchy and clarity,
+## copyable lobby host info, compact layouts and headless-safe motion helpers.
+
+const SaveServiceScript = preload("res://game/src/app/save_service.gd")
+const UI_SAVE_PATH := "user://test_polish_ui_save.json"
+const UI_JOURNAL_PATH := "user://test_polish_ui_journal.json"
+const SAFE_WIDTH := 1224.0
+const SAFE_HEIGHT := 684.0
+
+var _saved_roster: Array[MercenaryData] = []
+var _saved_selected := ""
+var _saved_profile: Dictionary = {}
+var _saved_save_service = null
+var _saved_last_result := ""
+var _saved_active_contract: ContractData = null
+var _saved_player_xp := 0
+var _saved_player_level := 1
+var _saved_reward_summary: Dictionary = {}
+var _saved_reward_claimed := false
+
+
+func before_each() -> void:
+	_saved_roster = GameState.roster.duplicate()
+	_saved_selected = GameState.selected_merc_uuid
+	_saved_profile = GameState.profile.duplicate(true)
+	_saved_save_service = GameState.save_service
+	_saved_last_result = GameState.last_result
+	_saved_active_contract = GameState.active_contract
+	_saved_player_xp = GameState.player_xp
+	_saved_player_level = GameState.player_level
+	_saved_reward_summary = GameState.last_reward_summary.duplicate(true)
+	_saved_reward_claimed = GameState.mission_reward_claimed
+	_cleanup_ui_files()
+	GameState.save_service = SaveServiceScript.new(UI_SAVE_PATH, UI_JOURNAL_PATH)
+	GameState.profile = GameState.save_service.default_profile()
+	GameState.player_xp = 0
+	GameState.player_level = 1
+	GameState.last_reward_summary = {}
+	GameState.mission_reward_claimed = false
+	GameState.roster.clear()
+	var first := RosterRules.recruit_merc(501, 2, "vanguard")
+	var second := RosterRules.recruit_merc(502, 1, "support")
+	GameState.roster.append(first)
+	GameState.roster.append(second)
+	GameState.selected_merc_uuid = first.merc_uuid
+	GameState.last_result = ""
+	GameState.active_contract = null
+
+
+func after_each() -> void:
+	GameState.roster.clear()
+	for merc in _saved_roster:
+		GameState.roster.append(merc)
+	GameState.selected_merc_uuid = _saved_selected
+	GameState.profile = _saved_profile
+	GameState.save_service = _saved_save_service
+	GameState.last_result = _saved_last_result
+	GameState.active_contract = _saved_active_contract
+	GameState.player_xp = _saved_player_xp
+	GameState.player_level = _saved_player_level
+	GameState.last_reward_summary = _saved_reward_summary
+	GameState.mission_reward_claimed = _saved_reward_claimed
+	_cleanup_ui_files()
+
+
+func _cleanup_ui_files() -> void:
+	for path in [UI_SAVE_PATH, UI_JOURNAL_PATH]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+		if FileAccess.file_exists(path + ".tmp"):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path + ".tmp"))
+	var dir := DirAccess.open("user://")
+	if dir == null:
+		return
+	var names: Array[String] = []
+	dir.list_dir_begin()
+	var name := dir.get_next()
+	while name != "":
+		if not dir.current_is_dir() and name.begins_with("test_polish_ui_save.json.bak."):
+			names.append("user://" + name)
+		name = dir.get_next()
+	dir.list_dir_end()
+	for backup_path in names:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(backup_path))
+
+
+func _bg(button: Button, style_name: String = "normal") -> Color:
+	var box := button.get_theme_stylebox(style_name) as StyleBoxFlat
+	return box.bg_color if box != null else Color(0, 0, 0, 0)
+
+
+func _chip_text(chip: PanelContainer) -> String:
+	var label := chip.find_child("ChipLabel", true, false) as Label
+	return label.text if label != null else ""
+
+
+func _panel_style(panel: PanelContainer) -> StyleBoxFlat:
+	return panel.get_theme_stylebox("panel") as StyleBoxFlat
+
+
+func _assert_fits(root: Control, label: String) -> void:
+	var min_size := root.get_combined_minimum_size()
+	assert_greater(min_size.x, 0.0, "%s min width should be measurable" % label)
+	assert_greater(min_size.y, 0.0, "%s min height should be measurable" % label)
+	assert_less_equal(min_size.x, SAFE_WIDTH, "%s min width %.1f exceeds safe content width %.1f" % [label, min_size.x, SAFE_WIDTH])
+	assert_less_equal(min_size.y, SAFE_HEIGHT, "%s min height %.1f exceeds safe content height %.1f" % [label, min_size.y, SAFE_HEIGHT])
+
+
+func test_backdrop_layers_emblem_and_headless_safe_motion_helpers() -> void:
+	var root := Control.new()
+	UITheme.add_backdrop(root)
+	for node_name in ["Backdrop", "BackdropGradient", "BackdropArt", "BackdropAccent", "BackdropTopRule"]:
+		var layer := root.get_node_or_null(node_name) as Control
+		assert_is_not_null(layer, "missing backdrop layer %s" % node_name)
+		assert_eq(layer.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	var art := root.get_node_or_null("BackdropArt") as CommandBackdrop
+	assert_is_not_null(art)
+	assert_true(art is CommandBackdrop)
+	assert_eq(root.get_child(0).name, "Backdrop")
+	assert_eq(root.get_child(2).name, "BackdropArt")
+
+	var emblem := UITheme.make_emblem(52.0, UITheme.COLOR_WARNING, 0.75)
+	assert_true(emblem is CommandEmblem)
+	assert_eq(emblem.custom_minimum_size, Vector2(52.0, 52.0))
+	assert_eq(emblem.emblem_color, UITheme.COLOR_WARNING)
+	assert_in_delta(emblem.line_alpha, 0.75, 0.001)
+	assert_eq(emblem.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	emblem.set_emblem_color(UITheme.COLOR_SUCCESS, 0.5)
+	assert_eq(emblem.emblem_color, UITheme.COLOR_SUCCESS)
+	assert_in_delta(emblem.line_alpha, 0.5, 0.001)
+	emblem.free()
+
+	var plain := Control.new()
+	plain.modulate.a = 0.55
+	UITheme.play_entrance(plain, 0.0, 0.1)
+	assert_in_delta(plain.modulate.a, 0.55, 0.001, "headless/no-tree entrance must be a no-op")
+	plain.modulate.a = 1.0
+	UITheme.play_entrance(null)
+	plain.free()
+
+	var btn := Button.new()
+	UITheme.set_button_enabled(btn, false, "Unavailable")
+	assert_true(btn.disabled)
+	assert_eq(btn.tooltip_text, "Unavailable")
+	UITheme.set_button_enabled(btn, true)
+	assert_false(btn.disabled)
+	UITheme.set_button_enabled(null, true)
+	btn.free()
+	root.free()
+
+
+func test_theme_depth_variants_and_polish_helpers() -> void:
+	for kind in ["panel", "alt", "inset", "hero", "status", "card", "banner", "brass", "rail", "modal"]:
+		var panel := UITheme.make_panel(str(kind), 10)
+		var style := _panel_style(panel)
+		assert_is_not_null(style, "panel kind %s missing style" % kind)
+		if kind in ["panel", "hero", "status", "card", "banner", "brass", "modal"]:
+			assert_greater(style.shadow_size, 0, "expected depth shadow on %s" % kind)
+		panel.free()
+	var hero := UITheme.make_panel("hero", 12)
+	var hero_style := _panel_style(hero)
+	assert_greater_equal(hero_style.border_width_top, 3)
+	UITheme.restyle_panel(hero, "rail", 9, UITheme.COLOR_INFO)
+	var rail_style := _panel_style(hero)
+	assert_eq(rail_style.border_width_left, 4)
+	assert_eq(rail_style.border_color, UITheme.COLOR_INFO)
+	UITheme.restyle_panel(null, "rail")
+	hero.free()
+
+	var primary := UITheme.make_button("Deploy", "primary", Vector2(160.0, 46.0))
+	var primary_focus := primary.get_theme_stylebox("focus") as StyleBoxFlat
+	assert_is_not_null(primary_focus)
+	assert_greater(primary_focus.expand_margin_left, 0.0, "focus ring should sit outside the button")
+	assert_greater((primary.get_theme_stylebox("normal") as StyleBoxFlat).shadow_size, 0)
+	assert_eq(_bg(primary, "normal"), UITheme.COLOR_GOLD)
+	primary.free()
+
+	var ghost := UITheme.make_button("Ghost", "ghost")
+	assert_eq(_bg(ghost, "normal").a, 0.0)
+	ghost.free()
+
+	var section := UITheme.make_section_header("Contracts", "Reveal to inspect", UITheme.COLOR_WARNING)
+	assert_is_not_null(section.get_node_or_null("SectionRail"))
+	var hint := section.find_child("SectionHint", true, false) as Label
+	assert_is_not_null(hint)
+	assert_eq(hint.text, "REVEAL TO INSPECT")
+	var section_style := (section.get_node("SectionRail") as ColorRect)
+	assert_eq(section_style.color, UITheme.COLOR_WARNING)
+	section.free()
+
+	var tile := UITheme.make_stat_tile("Origin", "Normandy", UITheme.COLOR_BRASS_PALE, 13, 80.0)
+	assert_is_not_null(tile.get_meta("value_label"))
+	assert_eq((tile.get_meta("value_label") as Label).text, "Normandy")
+	UITheme.set_stat_tile(tile, "Ardennes", UITheme.COLOR_SUCCESS)
+	assert_eq((tile.get_meta("value_label") as Label).text, "Ardennes")
+	assert_eq(_panel_style(tile).border_color, Color(UITheme.COLOR_SUCCESS.r, UITheme.COLOR_SUCCESS.g, UITheme.COLOR_SUCCESS.b, 0.72))
+	UITheme.set_stat_tile(null, "ignored")
+	tile.free()
+
+	var keycap := UITheme.make_keycap("E", UITheme.COLOR_GOLD)
+	assert_eq((keycap.find_child("KeycapLabel", true, false) as Label).text, "E")
+	var keycap_style := _panel_style(keycap)
+	assert_greater_equal(keycap_style.border_width_bottom, 3)
+	keycap.free()
+
+	var dot := UITheme.make_status_dot(UITheme.COLOR_SUCCESS, 8.0)
+	assert_eq(dot.custom_minimum_size, Vector2(8.0, 8.0))
+	dot.free()
+
+	var bar := UITheme.make_progress_bar(25.0, 100.0, UITheme.COLOR_GOLD, 7.0)
+	UITheme.restyle_progress_bar(bar, UITheme.COLOR_DANGER)
+	var fill := bar.get_theme_stylebox("fill") as StyleBoxFlat
+	assert_eq(fill.bg_color, UITheme.COLOR_DANGER)
+	UITheme.restyle_progress_bar(null, UITheme.COLOR_DANGER)
+	bar.free()
+
+	var theme := UITheme.build_theme()
+	assert_true(theme.get_stylebox("panel", "TooltipPanel") is StyleBoxFlat)
+	assert_is_not_null(theme.get_stylebox("focus", "Button"))
+
+
+func test_boot_identity_hierarchy_updater_group_and_primary_action() -> void:
+	var boot: Control = (load("res://game/src/ui/boot.tscn") as PackedScene).instantiate() as Control
+	boot.call("_build_ui")
+	assert_is_not_null(boot.find_child("BackdropArt", true, false))
+	assert_is_not_null(boot.find_child("BootLogoFrame", true, false))
+	var tags := boot.find_child("BootTags", true, false) as HBoxContainer
+	assert_is_not_null(tags)
+	assert_greater_equal(tags.get_child_count(), 4)
+	var play := boot.find_child("PlayButton", true, false) as Button
+	assert_is_not_null(play)
+	assert_eq(_bg(play), UITheme.COLOR_GOLD)
+	assert_greater_equal(play.custom_minimum_size.y, 46.0)
+	assert_is_not_null(play.tooltip_text)
+	var updater_panel := boot.find_child("UpdaterPanel", true, false) as PanelContainer
+	assert_is_not_null(updater_panel)
+	var check := boot.find_child("CheckUpdatesButton", true, false) as Button
+	var update := boot.find_child("UpdateRestartButton", true, false) as Button
+	assert_true(updater_panel.is_ancestor_of(check))
+	assert_true(updater_panel.is_ancestor_of(update))
+	assert_true(update.disabled)
+	assert_is_not_null(boot.find_child("UpdaterActions", true, false))
+	var progress := boot.find_child("UpdateProgressBar", true, false) as ProgressBar
+	assert_is_not_null(progress)
+	assert_false(progress.visible)
+	assert_is_not_null(boot.find_child("BootOperativeStage", true, false))
+	_assert_fits(boot.find_child("BootLayout", true, false) as Control, "BootLayout")
+	boot.free()
+
+	GameState.roster.clear()
+	GameState.selected_merc_uuid = ""
+	var empty_boot: Control = (load("res://game/src/ui/boot.tscn") as PackedScene).instantiate() as Control
+	empty_boot.call("_build_ui")
+	assert_true((empty_boot.find_child("PlayButton", true, false) as Button).text.contains("START HERE"))
+	assert_true((empty_boot.find_child("StartHint", true, false) as Label).text.contains("START HERE"))
+	assert_true((empty_boot.find_child("BootOperativeSummary", true, false) as Label).text.contains("No active mercenary"))
+	empty_boot.free()
+
+
+func test_hub_command_strip_roster_cards_showroom_and_empty_state() -> void:
+	GameState.player_xp = 120
+	GameState.player_level = 2
+	var hub: Control = (load("res://game/src/ui/hub.tscn") as PackedScene).instantiate() as Control
+	hub.call("_ready")
+	assert_is_not_null(hub.find_child("CommandStrip", true, false))
+	assert_is_not_null(hub.find_child("RosterHeader", true, false))
+	var xp_bar := hub.find_child("PlayerXpBar", true, false) as ProgressBar
+	assert_is_not_null(xp_bar)
+	assert_eq(xp_bar.max_value, 150.0)
+	assert_eq(xp_bar.value, 20.0)
+	var armory_btn := hub.find_child("ArmoryButton", true, false) as Button
+	assert_eq(_bg(armory_btn), UITheme.COLOR_GOLD)
+	assert_is_not_null(hub.find_child("EmptyRosterPanel", true, false))
+	var empty_panel := hub.find_child("EmptyRosterPanel", true, false) as PanelContainer
+	assert_false(empty_panel.visible)
+
+	var roster_box := hub.find_child("RosterBox", true, false) as VBoxContainer
+	assert_eq(roster_box.get_child_count(), 2)
+	var card0 := roster_box.get_child(0) as Button
+	var card1 := roster_box.get_child(1) as Button
+	assert_greater_equal(card0.custom_minimum_size.y, 90.0)
+	assert_is_not_null(card0.find_child("CardHpBar", true, false))
+	assert_is_not_null(card0.find_child("CardActiveChip", true, false))
+	assert_is_null(card1.find_child("CardActiveChip", true, false))
+	var selected_style := card0.get_theme_stylebox("normal") as StyleBoxFlat
+	var idle_style := card1.get_theme_stylebox("normal") as StyleBoxFlat
+	assert_eq(selected_style.border_width_left, 5)
+	assert_eq(idle_style.border_width_left, 3)
+
+	var tiles := hub.find_child("IdentityTiles", true, false) as HBoxContainer
+	assert_is_not_null(tiles)
+	assert_eq(tiles.get_child_count(), 3)
+	assert_is_not_null(hub.find_child("SpecializationPanel", true, false))
+	var detail_panel := hub.find_child("ClassDetailPanel", true, false) as PanelContainer
+	var detail_style := _panel_style(detail_panel)
+	assert_eq(detail_style.border_width_left, 4)
+	assert_eq(detail_style.border_color, IdentityRules.class_accent("vanguard"))
+
+	GameState.roster.clear()
+	GameState.selected_merc_uuid = ""
+	hub.call("_refresh")
+	assert_true(empty_panel.visible)
+	assert_true((hub.find_child("EmptyRosterLabel", true, false) as Label).visible)
+	assert_false((hub.find_child("ModelPreview", true, false) as MercenaryModelPreview).visible)
+	assert_eq(_chip_text(hub.find_child("CapacityChip", true, false) as PanelContainer), "ROSTER 0 / 3")
+	_assert_fits(hub.find_child("HubRoot", true, false) as Control, "HubRoot")
+	hub.free()
+
+
+func test_armory_deploy_readiness_checklist_and_empty_gating() -> void:
+	var armory: Control = (load("res://game/src/ui/armory.tscn") as PackedScene).instantiate() as Control
+	armory.call("_ready")
+	assert_is_not_null(armory.find_child("DeployStrip", true, false))
+	assert_is_not_null(armory.find_child("PlayerXpBar", true, false))
+	assert_is_not_null(armory.find_child("BriefDetailPanel", true, false))
+	assert_is_not_null(armory.find_child("ContractsHeader", true, false))
+	var deploy := armory.find_child("DeployButton", true, false) as Button
+	assert_false(deploy.disabled)
+	assert_eq(_bg(deploy), UITheme.COLOR_GOLD)
+	assert_greater_equal(deploy.custom_minimum_size.y, 46.0)
+	var check_panel := armory.find_child("DeployCheckPanel", true, false) as PanelContainer
+	assert_is_not_null(check_panel)
+	assert_eq(_panel_style(check_panel).border_color, UITheme.COLOR_SUCCESS)
+	assert_eq(_chip_text(armory.find_child("ReadinessChip", true, false) as PanelContainer), "READY TO DEPLOY")
+	var row0 := (armory.find_child("RosterBox", true, false) as VBoxContainer).get_child(0) as Button
+	assert_is_not_null(row0.find_child("SelectedMarker", true, false))
+
+	armory.set("_selected_contract_index", -1)
+	armory.call("_update_next_step")
+	assert_true(deploy.disabled)
+	assert_eq(_chip_text(armory.find_child("ReadinessChip", true, false) as PanelContainer), "SELECT CONTRACT")
+	assert_eq(_panel_style(check_panel).border_color, UITheme.COLOR_WARNING)
+	armory.free()
+
+	GameState.roster.clear()
+	GameState.selected_merc_uuid = ""
+	var empty: Control = (load("res://game/src/ui/armory.tscn") as PackedScene).instantiate() as Control
+	empty.call("_ready")
+	var empty_deploy := empty.find_child("DeployButton", true, false) as Button
+	assert_true(empty_deploy.disabled)
+	assert_is_not_null(empty.find_child("EmptyRosterHint", true, false))
+	assert_true((empty.find_child("EquipButton", true, false) as Button).disabled)
+	assert_true((empty.find_child("UnequipButton", true, false) as Button).disabled)
+	assert_eq(_chip_text(empty.find_child("ReadinessChip", true, false) as PanelContainer), "NO MERCENARY")
+	var empty_check := empty.find_child("DeployCheckPanel", true, false) as PanelContainer
+	assert_eq(_panel_style(empty_check).border_color, UITheme.COLOR_DANGER)
+	_assert_fits(empty.find_child("ArmoryRoot", true, false) as Control, "ArmoryRoot")
+	empty.free()
+
+
+func test_lobby_status_chips_squad_slots_and_copyable_host_address() -> void:
+	var lobby: Control = (load("res://game/src/ui/lobby.tscn") as PackedScene).instantiate() as Control
+	lobby.call("_ready")
+	assert_eq(_chip_text(lobby.find_child("ConnectionChip", true, false) as PanelContainer), "OFFLINE")
+	assert_eq(_chip_text(lobby.find_child("SquadChip", true, false) as PanelContainer), "0 / 7 PLAYERS")
+	assert_true(_chip_text(lobby.find_child("VersionChip", true, false) as PanelContainer).contains("VERSION"))
+	var host_btn := lobby.find_child("HostButton", true, false) as Button
+	assert_eq(_bg(host_btn), UITheme.COLOR_GOLD)
+	var start_btn := lobby.find_child("StartButton", true, false) as Button
+	assert_true(start_btn.disabled)
+	assert_true((lobby.find_child("DisconnectButton", true, false) as Button).disabled)
+	var info := lobby.find_child("HostAddressInfo", true, false) as LineEdit
+	assert_is_not_null(info)
+	assert_false(info.editable)
+	assert_true(info.text.ends_with(":7000"))
+	assert_true((lobby.call("_host_share_text") as String).ends_with(":7000"))
+	var slots := lobby.find_child("SquadSlots", true, false) as VBoxContainer
+	assert_is_not_null(slots.get_node_or_null("EmptySlotsLabel"))
+	var copy_btn := lobby.find_child("CopyHostAddressButton", true, false) as Button
+	assert_is_not_null(copy_btn)
+	lobby.call("_on_copy_host_address")
+	var status := lobby.find_child("LobbyStatus", true, false) as Label
+	assert_true(status.text.contains("Copied host address"))
+	assert_eq(copy_btn.text, "Copied")
+	var status_row := lobby.find_child("LobbyStatusPanel", true, false) as PanelContainer
+	assert_is_not_null(status_row)
+	_assert_fits(lobby.find_child("LobbyRoot", true, false) as Control, "LobbyRoot")
+	lobby.free()
+
+
+func test_results_outcome_banner_meta_chips_and_primary_action_swap() -> void:
+	GameState.last_result = "completed"
+	GameState.active_contract = ContractData.new("contract_0", "wwii", false, 1.0)
+	GameState.last_reward_summary = ProgressionRules.apply_mission_rewards(
+		GameState.roster, "completed", 1.0, false, GameState.player_xp
+	)
+	GameState.player_xp = int(GameState.last_reward_summary.get("player_xp_after", 0))
+	GameState.player_level = int(GameState.last_reward_summary.get("player_level_after", 1))
+	var results: Control = (load("res://game/src/ui/results.tscn") as PackedScene).instantiate() as Control
+	results.call("_ready")
+	assert_is_not_null(results.find_child("OutcomeBanner", true, false))
+	var emblem := results.find_child("OutcomeEmblem", true, false) as CommandEmblem
+	assert_is_not_null(emblem)
+	assert_eq(emblem.emblem_color, UITheme.COLOR_SUCCESS)
+	assert_true(_chip_text(results.find_child("ContractMetaChip", true, false) as PanelContainer).contains("CONTRACT_0"))
+	assert_true(_chip_text(results.find_child("MissionMetaChip", true, false) as PanelContainer).contains("MISSION:"))
+	assert_true(_chip_text(results.find_child("EraMetaChip", true, false) as PanelContainer).contains("WWII"))
+	assert_true(_chip_text(results.find_child("RiskMetaChip", true, false) as PanelContainer).contains("STANDARD"))
+	assert_is_not_null(results.find_child("RewardsPanel", true, false))
+	assert_is_not_null(results.find_child("ProgressionPanel", true, false))
+	assert_is_not_null(results.find_child("UnlockPanel", true, false))
+	var xp_bar := results.find_child("PlayerXpBar", true, false) as ProgressBar
+	assert_is_not_null(xp_bar)
+	assert_greater(xp_bar.max_value, 0.0)
+	var deploy_again := results.find_child("DeployAgainButton", true, false) as Button
+	var hub_btn := results.find_child("ReturnToHubButton", true, false) as Button
+	assert_false(deploy_again.disabled)
+	assert_eq(_bg(deploy_again), UITheme.COLOR_GOLD)
+	assert_ne(_bg(hub_btn), UITheme.COLOR_GOLD)
+	_assert_fits(results.find_child("ResultsRoot", true, false) as Control, "ResultsRoot")
+	results.free()
+
+	GameState.last_result = "all_dead"
+	GameState.roster.clear()
+	GameState.selected_merc_uuid = ""
+	var failed: Control = (load("res://game/src/ui/results.tscn") as PackedScene).instantiate() as Control
+	failed.call("_ready")
+	assert_eq((failed.find_child("OutcomeEmblem", true, false) as CommandEmblem).emblem_color, UITheme.COLOR_DANGER)
+	var failed_deploy := failed.find_child("DeployAgainButton", true, false) as Button
+	var failed_hub := failed.find_child("ReturnToHubButton", true, false) as Button
+	assert_true(failed_deploy.disabled)
+	assert_eq(_bg(failed_hub), UITheme.COLOR_GOLD)
+	assert_ne(_bg(failed_deploy), UITheme.COLOR_GOLD)
+	failed.free()
+
+
+func test_settings_grouped_panels_keycaps_and_actions() -> void:
+	var settings: Control = (load("res://game/src/ui/settings.tscn") as PackedScene).instantiate() as Control
+	settings.call("_ready")
+	for node_name in ["ControlsPanel", "PreferencesPanel", "AimSettingsPanel", "DisplaySettingsPanel", "SettingsStatusPanel", "SettingsActions"]:
+		assert_is_not_null(settings.find_child(node_name, true, false), "missing settings group %s" % node_name)
+	var controls := settings.find_child("ControlsList", true, false) as VBoxContainer
+	assert_eq(controls.get_child_count(), 6)
+	for row in controls.get_children():
+		assert_is_not_null((row as Node).find_child("Keycap", true, false))
+	var slider := settings.find_child("SensitivitySlider", true, false) as HSlider
+	assert_greater_equal(slider.custom_minimum_size.y, 28.0)
+	assert_eq(slider.focus_mode, Control.FOCUS_ALL)
+	var save := settings.find_child("SaveSettingsButton", true, false) as Button
+	assert_eq(_bg(save), UITheme.COLOR_GOLD)
+	var status := settings.find_child("SettingsStatus", true, false) as Label
+	assert_true(status.text.contains("saved locally"))
+	_assert_fits(settings.find_child("SettingsRoot", true, false) as Control, "SettingsRoot")
+	settings.free()
+
+
+func test_request_focus_headless_safe_and_full_roster_fits_720p() -> void:
+	var button := Button.new()
+	UITheme.request_focus(button)
+	UITheme.request_focus(null)
+	button.free()
+
+	GameState.roster.clear()
+	for i in range(3):
+		var merc := RosterRules.recruit_merc(700 + i, i + 1, ["vanguard", "marksman", "specialist"][i])
+		GameState.roster.append(merc)
+	GameState.selected_merc_uuid = GameState.roster[0].merc_uuid
+	GameState.player_xp = 260
+	GameState.player_level = 3
+	GameState.active_contract = ContractData.new("contract_hard", "wwii", true, 1.2)
+	GameState.last_result = "completed"
+	GameState.last_reward_summary = ProgressionRules.apply_mission_rewards(
+		GameState.roster, "completed", 1.2, true, GameState.player_xp
+	)
+
+	var hub: Control = (load("res://game/src/ui/hub.tscn") as PackedScene).instantiate() as Control
+	hub.call("_ready")
+	_assert_fits(hub.find_child("HubRoot", true, false) as Control, "HubRoot full roster")
+	hub.free()
+
+	var armory: Control = (load("res://game/src/ui/armory.tscn") as PackedScene).instantiate() as Control
+	armory.call("_ready")
+	_assert_fits(armory.find_child("ArmoryRoot", true, false) as Control, "ArmoryRoot full roster")
+	armory.free()
+
+	var lobby: Control = (load("res://game/src/ui/lobby.tscn") as PackedScene).instantiate() as Control
+	lobby.call("_ready")
+	_assert_fits(lobby.find_child("LobbyRoot", true, false) as Control, "LobbyRoot active contract")
+	lobby.free()
+
+	var results: Control = (load("res://game/src/ui/results.tscn") as PackedScene).instantiate() as Control
+	results.call("_ready")
+	_assert_fits(results.find_child("ResultsRoot", true, false) as Control, "ResultsRoot full roster")
+	results.free()
