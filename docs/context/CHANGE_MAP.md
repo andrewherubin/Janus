@@ -35,8 +35,9 @@ changing it. Status must match `docs/context/CURRENT_STATE.md`.
 | Coverage gate (branch coverage over `game/src`, `fail_under=95`) | `.coveragerc`, `tools/dev.py coverage` | CI `coverage` job, guardrail config test; current baseline ~99.0% |
 | Dev CLI (`verify`, `test [paths]`, `coverage`, `godot-test`, `net-smoke`, `multi`/`test-multiplayer`) | `tools/dev.py` | local/CI invocation |
 | Deterministic 3D model generator: 32 models as OBJ + MTL, material registry, `--out/--check/--list` | `tools/build_3d_assets.py`, `game/assets/models/` | `game/tests/unit/tools/test_build_3d_assets.py` (registry, materials, directives, roundtrip/drift check, CLI, committed asset sync) |
-| Windows setup bootstrapper (.exe) that downloads repo + Godot 4.8 and creates desktop shortcut/launcher | `tools/installer/Installer.cs`, `site/Janus-Setup.exe`, `install.ps1` | manual smoke (compile/run) |
-| Player-facing GitHub Pages landing/download page | `site/index.html`, `site/assets`, `.github/workflows/pages.yml` | manual/visual check of published page |
+| Shared brand emblem (`logo.svg`) + 7-size Windows ICO (`janus.ico`) + shortcut icon wiring/refresh (installer, `install.ps1`, `update.ps1`) | `game/assets/logo.svg`, `game/assets/janus.ico`, `site/logo.svg`, `site/favicon.svg`, `site/janus.ico`, `tools/installer/Installer.cs` | `game/tests/unit/tools/test_brand_assets.py` (SVG safety/shared copies, ICO sizes/PNG validity, Pages/project wiring, installer/updater shortcut icon); `tests/unit/bootstrap_smoke_test.gd` |
+| Windows setup bootstrapper (.exe) with Janus icon that downloads repo + Godot 4.8 and creates desktop shortcut/launcher | `tools/installer/Installer.cs`, `site/Janus-Setup.exe`, `install.ps1` | manual smoke (compile/run), extracted EXE icon check |
+| Player-facing GitHub Pages landing/download page using the shared logo/favicon | `site/index.html`, `site/logo.svg`, `site/favicon.svg`, `site/janus.ico`, `.github/workflows/pages.yml` | manual/visual check of published page; `test_brand_assets.py` |
 
 ## Godot 4.8 Client (Implemented / Partial)
 
@@ -50,7 +51,7 @@ changing it. Status must match `docs/context/CURRENT_STATE.md`.
 | Model import flow: CI `--import` before Godot jobs; `update.ps1` imports after updates; boot-time `--import` retry if imported resources are absent | `.github/workflows/ci.yml`, `update.ps1`, `game/src/ui/boot.gd` | local missing-import boot probe; CI Godot jobs; GDScript model asset tests |
 | Real ENet LAN lobby/session flow (host/join, handshake versions, lock-in/start, 1 host + 6 clients, late-join reject, objective/extract/enemy-damage/fail/abort + player HP/damaged/downed/dead/revive RPCs, basic transform sync, snapshots, disconnect handling, lobby reset) | `game/src/net/session_net.gd`, `game/src/ui/lobby.gd`, `game/src/ui/mission.gd`, `game/src/app/net_smoke_driver.gd`, `project.godot` | `tests/unit/session_net_test.gd`, CI `net-smoke` (`--auto` lobby + `--auto --mode mission`); manual checklist `docs/context/NET_SMOKE.md` |
 | 2-step updater (Check for Updates -> Update & Restart only when `VERSION` differs; git pull/zip overlay; status polling; auto-relaunch) | `game/src/ui/boot.gd`, `update.ps1`, `VERSION` | local syntax/behaviour checks; no automated UI updater job |
-| GDScript test runner + suite (11 files, 61 tests) | `tests/run_tests.gd`, `tests/framework/*`, `tests/unit/*_test.gd` | CI `godot-tests` job |
+| GDScript test runner + suite (11 files, 62 tests) | `tests/run_tests.gd`, `tests/framework/*`, `tests/unit/*_test.gd` | CI `godot-tests` job |
 
 ## Partial / Not Implemented
 

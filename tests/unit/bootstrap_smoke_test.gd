@@ -29,6 +29,16 @@ func test_version_file_exists() -> void:
 	assert_false(text.is_empty(), "VERSION file should not be empty")
 
 
+func test_project_icon_is_usable_brand_logo() -> void:
+	assert_eq(str(ProjectSettings.get_setting("application/config/icon")), "res://game/assets/logo.svg")
+	var icon: Texture2D = load("res://game/assets/logo.svg") as Texture2D
+	assert_is_not_null(icon, "brand logo SVG should import as a Texture2D")
+	if icon == null:
+		return
+	assert_greater(icon.get_width(), 0)
+	assert_eq(icon.get_width(), icon.get_height())
+
+
 func test_flow_scenes_load() -> void:
 	var paths := [
 		"res://game/src/ui/hub.tscn",

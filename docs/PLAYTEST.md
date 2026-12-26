@@ -12,6 +12,7 @@
 
 ## What to test
 
+- Branding: boot screen and Hub show the new Janus emblem; the Windows taskbar/window icon, desktop shortcut, and installer EXE show the matching gold double-face icon.
 - Boot -> Hub -> Armory -> Deploy/Mission -> Results -> Hub.
 - Boot updater: Check for Updates reports update status; Update & Restart stays
   disabled until an update is found; after updating the game relaunches.
