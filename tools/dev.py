@@ -36,7 +36,7 @@ def run_command(cmd: List[str], capture: bool = True) -> Tuple[int, str, str]:
             cwd=REPO_ROOT,
             capture_output=capture,
             text=True,
-            timeout=300,
+            timeout=600,
         )
         return result.returncode, result.stdout, result.stderr
     except subprocess.TimeoutExpired:

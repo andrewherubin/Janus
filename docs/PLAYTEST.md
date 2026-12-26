@@ -32,6 +32,8 @@
   sprinting; briefing controls text lists both bindings.
 - Mission objectives in sequence: capture, eliminate, extract; hold E to interact.
 - Downed/bleed-out/revive, fail/abort cases, permadeath and results flow.
+- Enter a mission and check grounded gunplay: hold LMB with the machine gun for sustained fire (heavier climb/spread), tap pistols/rifles/shotgun, hold RMB ADS for tighter spread/lower recoil, move/crouch (if supported) to compare spread bloom; let recoil recover to the original aim.
+- Aim for enemy head, torso, arms and legs: verify headshots kill standard infantry reliably with rifles, limb hits deal less damage, armored sergeants can survive a low-roll headshot, walls block shots, corpses/dead enemies ignore hits, and hit feed/reticle headshot accent reflects the zone.
 - Imported 3D visuals: player/ally/enemy models, view/world weapons, props,
   objective/extraction landmarks, muzzle flash, reload/casings, hit FX.
 - Optional co-op (LAN, 2 PCs): Host/Join in Lobby, lock in, start mission,
@@ -44,7 +46,7 @@
 - Co-op is real ENet LAN (no matchmaking/reconnect/full gameplay replication).
   Automated headless ENet smoke passes; manual 2-PC LAN validation is pending.
 - Enemy AI is basic (chase/strafe/ranged/contact); no pathfinding/cover/squad tactics.
-- Character/weapon animation and environment polish are ongoing.
+- Character/weapon animation and environment polish are ongoing; recoil/spread/hit-zone tuning is implemented in data and automated tests, but physical-mouse feel, reticle readability and per-weapon TTK still need manual playtest tuning.
 - No audio/music/SFX or tutorial.
 - Updater hidden launch/status/timeout logic is covered by automated tests and
   local marker/fixture probes; a full self-update + auto-relaunch against a real

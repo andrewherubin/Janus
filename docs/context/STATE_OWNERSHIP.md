@@ -19,7 +19,7 @@
 | Rule area | Implemented in | Notes |
 |-----------|----------------|-------|
 | Roster, recruitment, capacities, generated identity/appearance | `game/src/core/roster.py`, `game/src/core/identity.py` | Pure deterministic Python; persisted with legacy-v2 migration |
-| Combat | `game/src/core/combat.py` | Pure Python, no engine deps |
+| Combat | `game/src/core/combat.py`, `game/src/core/ballistics.py` | Pure Python, no engine deps; recoil/spread/hit zones/damage falloff parity with `game/src/rules/combat_ballistics.gd` |
 | Contract offering/deployment | `game/src/core/contracts.py` | Host-side state machine |
 | Mission sequencing | `game/src/core/missions.py` | Pure Python |
 | Progression, mission rewards, player XP/levels, specialization unlocks | `game/src/core/progression.py` | `game/tests/unit/core/test_mission_rewards.py`, `game/tests/integration/core/test_paper_loop.py` |

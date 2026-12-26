@@ -1,0 +1,1114 @@
+{
+  "weapon_param_cases": [
+    {
+      "id": "mg_browning",
+      "expected": {
+        "automatic": true,
+        "damage_max": 35,
+        "damage_min": 25,
+        "falloff_min": 0.55,
+        "falloff_start": 32.0,
+        "fire_rate": 0.05,
+        "id": "mg_browning",
+        "magazine_size": 20,
+        "pellet_count": 1,
+        "range": 60.0,
+        "recoil": 0.8,
+        "recoil_growth": 0.075,
+        "recoil_horizontal": 0.7,
+        "recoil_recovery": 6.5,
+        "recoil_vertical": 0.85,
+        "reload_time": 3.0,
+        "spread_ads": 0.42,
+        "spread_bloom": 0.28,
+        "spread_hip": 1.8,
+        "spread_max": 4.2,
+        "spread_move": 1.4,
+        "spread_recovery": 3.2
+      }
+    },
+    {
+      "id": "pistol_1911",
+      "expected": {
+        "automatic": false,
+        "damage_max": 30,
+        "damage_min": 20,
+        "falloff_min": 0.42,
+        "falloff_start": 14.0,
+        "fire_rate": 0.15,
+        "id": "pistol_1911",
+        "magazine_size": 7,
+        "pellet_count": 1,
+        "range": 30.0,
+        "recoil": 0.2,
+        "recoil_growth": 0.05,
+        "recoil_horizontal": 0.42,
+        "recoil_recovery": 12.0,
+        "recoil_vertical": 1.25,
+        "reload_time": 1.0,
+        "spread_ads": 0.2,
+        "spread_bloom": 0.38,
+        "spread_hip": 0.85,
+        "spread_max": 2.2,
+        "spread_move": 0.55,
+        "spread_recovery": 5.5
+      }
+    },
+    {
+      "id": "rifle_30cal",
+      "expected": {
+        "automatic": false,
+        "damage_max": 40,
+        "damage_min": 30,
+        "falloff_min": 0.65,
+        "falloff_start": 55.0,
+        "fire_rate": 0.2,
+        "id": "rifle_30cal",
+        "magazine_size": 8,
+        "pellet_count": 1,
+        "range": 90.0,
+        "recoil": 0.4,
+        "recoil_growth": 0.08,
+        "recoil_horizontal": 0.6,
+        "recoil_recovery": 10.0,
+        "recoil_vertical": 1.65,
+        "reload_time": 1.8,
+        "spread_ads": 0.12,
+        "spread_bloom": 0.48,
+        "spread_hip": 0.7,
+        "spread_max": 2.8,
+        "spread_move": 0.95,
+        "spread_recovery": 4.2
+      }
+    },
+    {
+      "id": "rifle_m24",
+      "expected": {
+        "automatic": false,
+        "damage_max": 45,
+        "damage_min": 35,
+        "falloff_min": 0.62,
+        "falloff_start": 50.0,
+        "fire_rate": 0.25,
+        "id": "rifle_m24",
+        "magazine_size": 8,
+        "pellet_count": 1,
+        "range": 80.0,
+        "recoil": 0.3,
+        "recoil_growth": 0.1,
+        "recoil_horizontal": 0.65,
+        "recoil_recovery": 8.5,
+        "recoil_vertical": 2.3,
+        "reload_time": 1.5,
+        "spread_ads": 0.08,
+        "spread_bloom": 0.55,
+        "spread_hip": 0.55,
+        "spread_max": 2.6,
+        "spread_move": 0.9,
+        "spread_recovery": 4.0
+      }
+    },
+    {
+      "id": "shotgun_12ga",
+      "expected": {
+        "automatic": false,
+        "damage_max": 60,
+        "damage_min": 40,
+        "falloff_min": 0.25,
+        "falloff_start": 7.0,
+        "fire_rate": 0.5,
+        "id": "shotgun_12ga",
+        "magazine_size": 7,
+        "pellet_count": 8,
+        "range": 20.0,
+        "recoil": 1.0,
+        "recoil_growth": 0.1,
+        "recoil_horizontal": 0.95,
+        "recoil_recovery": 6.0,
+        "recoil_vertical": 3.6,
+        "reload_time": 2.0,
+        "spread_ads": 1.9,
+        "spread_bloom": 0.5,
+        "spread_hip": 2.6,
+        "spread_max": 4.0,
+        "spread_move": 1.0,
+        "spread_recovery": 4.5
+      }
+    }
+  ],
+  "recoil_cases": [
+    {
+      "name": "rifle_hip_first",
+      "vertical": 2.3,
+      "horizontal": 0.65,
+      "growth": 0.1,
+      "shot_index": 0,
+      "aim_blend": 0.0,
+      "horizontal_roll": 0.0,
+      "expected": {
+        "vertical": 2.3,
+        "horizontal": 0.125125
+      }
+    },
+    {
+      "name": "rifle_hip_sixth_growth",
+      "vertical": 2.3,
+      "horizontal": 0.65,
+      "growth": 0.1,
+      "shot_index": 5,
+      "aim_blend": 0.0,
+      "horizontal_roll": 0.75,
+      "expected": {
+        "vertical": 3.45,
+        "horizontal": 0.08775
+      }
+    },
+    {
+      "name": "rifle_ads_first",
+      "vertical": 2.3,
+      "horizontal": 0.65,
+      "growth": 0.1,
+      "shot_index": 0,
+      "aim_blend": 1.0,
+      "horizontal_roll": -0.5,
+      "expected": {
+        "vertical": 1.656,
+        "horizontal": -0.0169
+      }
+    },
+    {
+      "name": "rifle_half_ads",
+      "vertical": 2.3,
+      "horizontal": 0.65,
+      "growth": 0.1,
+      "shot_index": 2,
+      "aim_blend": 0.5,
+      "horizontal_roll": 0.25,
+      "expected": {
+        "vertical": 2.3736,
+        "horizontal": 0.29133
+      }
+    },
+    {
+      "name": "mg_sustained_cap",
+      "vertical": 0.85,
+      "horizontal": 0.7,
+      "growth": 0.075,
+      "shot_index": 12,
+      "aim_blend": 0.0,
+      "horizontal_roll": 0.3,
+      "expected": {
+        "vertical": 1.36,
+        "horizontal": 0.3668
+      }
+    },
+    {
+      "name": "shotgun_ads_third",
+      "vertical": 3.6,
+      "horizontal": 0.95,
+      "growth": 0.1,
+      "shot_index": 2,
+      "aim_blend": 1.0,
+      "horizontal_roll": -1.0,
+      "expected": {
+        "vertical": 3.1104,
+        "horizontal": -0.13452
+      }
+    },
+    {
+      "name": "pistol_second",
+      "vertical": 1.25,
+      "horizontal": 0.42,
+      "growth": 0.05,
+      "shot_index": 1,
+      "aim_blend": 0.0,
+      "horizontal_roll": 1.0,
+      "expected": {
+        "vertical": 1.3125,
+        "horizontal": 0.089302
+      }
+    },
+    {
+      "name": "negative_index_clamped",
+      "vertical": 1.5,
+      "horizontal": 0.5,
+      "growth": 0.08,
+      "shot_index": -3,
+      "aim_blend": 0.0,
+      "horizontal_roll": -0.2,
+      "expected": {
+        "vertical": 1.5,
+        "horizontal": 0.05125
+      }
+    }
+  ],
+  "recovery_cases": [
+    {
+      "name": "rifle_decay",
+      "pitch": 4.2,
+      "yaw": -1.3,
+      "recovery_rate": 8.5,
+      "delta": 0.1,
+      "expected": {
+        "pitch": 1.795143,
+        "yaw": -0.555639
+      }
+    },
+    {
+      "name": "mg_decay",
+      "pitch": -2.0,
+      "yaw": 3.0,
+      "recovery_rate": 6.5,
+      "delta": 0.25,
+      "expected": {
+        "pitch": -0.393823,
+        "yaw": 0.590735
+      }
+    },
+    {
+      "name": "zero_delta",
+      "pitch": 2.0,
+      "yaw": 1.0,
+      "recovery_rate": 9.0,
+      "delta": 0.0,
+      "expected": {
+        "pitch": 2.0,
+        "yaw": 1.0
+      }
+    },
+    {
+      "name": "snap_to_zero",
+      "pitch": 0.0012,
+      "yaw": -0.0012,
+      "recovery_rate": 12.0,
+      "delta": 1.0,
+      "expected": {
+        "pitch": 0.0,
+        "yaw": 0.0
+      }
+    },
+    {
+      "name": "zero_rate",
+      "pitch": 2.0,
+      "yaw": -1.0,
+      "recovery_rate": 0.0,
+      "delta": 0.5,
+      "expected": {
+        "pitch": 2.0,
+        "yaw": -1.0
+      }
+    }
+  ],
+  "spread_cases": [
+    {
+      "name": "rifle_hip_standing",
+      "spread_hip": 0.55,
+      "spread_ads": 0.08,
+      "spread_move": 0.9,
+      "aim_blend": 0.0,
+      "moving": false,
+      "crouched": false,
+      "bloom": 0.0,
+      "expected": 0.55
+    },
+    {
+      "name": "rifle_ads_standing",
+      "spread_hip": 0.55,
+      "spread_ads": 0.08,
+      "spread_move": 0.9,
+      "aim_blend": 1.0,
+      "moving": false,
+      "crouched": false,
+      "bloom": 0.0,
+      "expected": 0.08
+    },
+    {
+      "name": "rifle_hip_moving",
+      "spread_hip": 0.55,
+      "spread_ads": 0.08,
+      "spread_move": 0.9,
+      "aim_blend": 0.0,
+      "moving": true,
+      "crouched": false,
+      "bloom": 0.0,
+      "expected": 1.45
+    },
+    {
+      "name": "rifle_hip_moving_crouched",
+      "spread_hip": 0.55,
+      "spread_ads": 0.08,
+      "spread_move": 0.9,
+      "aim_blend": 0.0,
+      "moving": true,
+      "crouched": true,
+      "bloom": 0.0,
+      "expected": 1.16
+    },
+    {
+      "name": "mg_bloomed_hip",
+      "spread_hip": 1.8,
+      "spread_ads": 0.42,
+      "spread_move": 1.4,
+      "aim_blend": 0.0,
+      "moving": false,
+      "crouched": false,
+      "bloom": 3.5,
+      "expected": 5.3
+    },
+    {
+      "name": "mg_bloomed_ads_moving",
+      "spread_hip": 1.8,
+      "spread_ads": 0.42,
+      "spread_move": 1.4,
+      "aim_blend": 1.0,
+      "moving": true,
+      "crouched": false,
+      "bloom": 2.0,
+      "expected": 2.69
+    },
+    {
+      "name": "shotgun_hip",
+      "spread_hip": 2.6,
+      "spread_ads": 1.9,
+      "spread_move": 1.0,
+      "aim_blend": 0.0,
+      "moving": false,
+      "crouched": false,
+      "bloom": 0.5,
+      "expected": 3.1
+    }
+  ],
+  "damage_cases": [
+    {
+      "name": "m24_torso_close_armor2",
+      "base_damage": 40,
+      "zone": "torso",
+      "distance": 10.0,
+      "weapon_range": 80.0,
+      "falloff_start": 50.0,
+      "falloff_min": 0.62,
+      "armor_value": 2.0,
+      "expected": 20
+    },
+    {
+      "name": "m24_torso_falloff_start",
+      "base_damage": 40,
+      "zone": "torso",
+      "distance": 50.0,
+      "weapon_range": 80.0,
+      "falloff_start": 50.0,
+      "falloff_min": 0.62,
+      "armor_value": 2.0,
+      "expected": 20
+    },
+    {
+      "name": "m24_torso_falloff_mid",
+      "base_damage": 40,
+      "zone": "torso",
+      "distance": 65.0,
+      "weapon_range": 80.0,
+      "falloff_start": 50.0,
+      "falloff_min": 0.62,
+      "armor_value": 2.0,
+      "expected": 16
+    },
+    {
+      "name": "m24_torso_at_range",
+      "base_damage": 40,
+      "zone": "torso",
+      "distance": 80.0,
+      "weapon_range": 80.0,
+      "falloff_start": 50.0,
+      "falloff_min": 0.62,
+      "armor_value": 2.0,
+      "expected": 12
+    },
+    {
+      "name": "m24_torso_beyond_range",
+      "base_damage": 40,
+      "zone": "torso",
+      "distance": 120.0,
+      "weapon_range": 80.0,
+      "falloff_start": 50.0,
+      "falloff_min": 0.62,
+      "armor_value": 2.0,
+      "expected": 12
+    },
+    {
+      "name": "m24_head_close_unarmored",
+      "base_damage": 40,
+      "zone": "head",
+      "distance": 10.0,
+      "weapon_range": 80.0,
+      "falloff_start": 50.0,
+      "falloff_min": 0.62,
+      "armor_value": 0.0,
+      "expected": 110
+    },
+    {
+      "name": "m24_head_close_armor2",
+      "base_damage": 40,
+      "zone": "head",
+      "distance": 10.0,
+      "weapon_range": 80.0,
+      "falloff_start": 50.0,
+      "falloff_min": 0.62,
+      "armor_value": 2.0,
+      "expected": 82
+    },
+    {
+      "name": "m24_head_min_roll_armor2",
+      "base_damage": 35,
+      "zone": "head",
+      "distance": 5.0,
+      "weapon_range": 80.0,
+      "falloff_start": 50.0,
+      "falloff_min": 0.62,
+      "armor_value": 2.0,
+      "expected": 72
+    },
+    {
+      "name": "sergeant_head_low_roll",
+      "base_damage": 35,
+      "zone": "head",
+      "distance": 5.0,
+      "weapon_range": 80.0,
+      "falloff_start": 50.0,
+      "falloff_min": 0.62,
+      "armor_value": 2.5,
+      "expected": 66
+    },
+    {
+      "name": "sergeant_head_max_roll",
+      "base_damage": 45,
+      "zone": "head",
+      "distance": 5.0,
+      "weapon_range": 80.0,
+      "falloff_start": 50.0,
+      "falloff_min": 0.62,
+      "armor_value": 2.5,
+      "expected": 84
+    },
+    {
+      "name": "pistol_torso_close_armor2",
+      "base_damage": 25,
+      "zone": "torso",
+      "distance": 5.0,
+      "weapon_range": 30.0,
+      "falloff_start": 14.0,
+      "falloff_min": 0.42,
+      "armor_value": 2.0,
+      "expected": 12
+    },
+    {
+      "name": "pistol_head_close_armor2",
+      "base_damage": 25,
+      "zone": "head",
+      "distance": 5.0,
+      "weapon_range": 30.0,
+      "falloff_start": 14.0,
+      "falloff_min": 0.42,
+      "armor_value": 2.0,
+      "expected": 51
+    },
+    {
+      "name": "pistol_torso_far",
+      "base_damage": 25,
+      "zone": "torso",
+      "distance": 30.0,
+      "weapon_range": 30.0,
+      "falloff_start": 14.0,
+      "falloff_min": 0.42,
+      "armor_value": 0.0,
+      "expected": 10
+    },
+    {
+      "name": "mg_torso_sustained",
+      "base_damage": 30,
+      "zone": "torso",
+      "distance": 40.0,
+      "weapon_range": 60.0,
+      "falloff_start": 32.0,
+      "falloff_min": 0.55,
+      "armor_value": 2.0,
+      "expected": 13
+    },
+    {
+      "name": "shotgun_pellet_torso",
+      "base_damage": 7,
+      "zone": "torso",
+      "distance": 3.0,
+      "weapon_range": 20.0,
+      "falloff_start": 7.0,
+      "falloff_min": 0.25,
+      "armor_value": 2.0,
+      "expected": 3
+    },
+    {
+      "name": "shotgun_pellet_head",
+      "base_damage": 7,
+      "zone": "head",
+      "distance": 3.0,
+      "weapon_range": 20.0,
+      "falloff_start": 7.0,
+      "falloff_min": 0.25,
+      "armor_value": 2.0,
+      "expected": 14
+    },
+    {
+      "name": "arm_torso_compare_armor2",
+      "base_damage": 40,
+      "zone": "arm",
+      "distance": 10.0,
+      "weapon_range": 80.0,
+      "falloff_start": 50.0,
+      "falloff_min": 0.62,
+      "armor_value": 2.0,
+      "expected": 14
+    },
+    {
+      "name": "leg_torso_compare_armor2",
+      "base_damage": 40,
+      "zone": "leg",
+      "distance": 10.0,
+      "weapon_range": 80.0,
+      "falloff_start": 50.0,
+      "falloff_min": 0.62,
+      "armor_value": 2.0,
+      "expected": 13
+    },
+    {
+      "name": "min_damage_never_zero",
+      "base_damage": 1,
+      "zone": "leg",
+      "distance": 999.0,
+      "weapon_range": 10.0,
+      "falloff_start": 1.0,
+      "falloff_min": 0.01,
+      "armor_value": 4.0,
+      "expected": 1
+    },
+    {
+      "name": "unknown_zone_falls_back_torso",
+      "base_damage": 40,
+      "zone": "tail",
+      "distance": 10.0,
+      "weapon_range": 80.0,
+      "falloff_start": 50.0,
+      "falloff_min": 0.62,
+      "armor_value": 0.0,
+      "expected": 40
+    }
+  ],
+  "pellet_cases": [
+    {
+      "base_damage": 60,
+      "pellet_count": 8,
+      "expected": 7
+    },
+    {
+      "base_damage": 40,
+      "pellet_count": 8,
+      "expected": 5
+    },
+    {
+      "base_damage": 45,
+      "pellet_count": 1,
+      "expected": 45
+    },
+    {
+      "base_damage": 1,
+      "pellet_count": 8,
+      "expected": 1
+    },
+    {
+      "base_damage": 39,
+      "pellet_count": 8,
+      "expected": 4
+    }
+  ],
+  "hit_cases": [
+    {
+      "name": "front_head",
+      "origin": [
+        0.0,
+        0.72,
+        5.0
+      ],
+      "direction": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "target_pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "target_yaw": 0.0,
+      "max_distance": 1000000000.0,
+      "alive": true,
+      "expected": {
+        "hit": true,
+        "zone": "head",
+        "part": "head",
+        "distance": 4.84,
+        "point": [
+          0.0,
+          0.72,
+          0.16
+        ]
+      }
+    },
+    {
+      "name": "front_torso",
+      "origin": [
+        0.0,
+        0.25,
+        5.0
+      ],
+      "direction": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "target_pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "target_yaw": 0.0,
+      "max_distance": 1000000000.0,
+      "alive": true,
+      "expected": {
+        "hit": true,
+        "zone": "torso",
+        "part": "torso",
+        "distance": 4.85,
+        "point": [
+          0.0,
+          0.25,
+          0.15
+        ]
+      }
+    },
+    {
+      "name": "front_arm_left",
+      "origin": [
+        -0.33,
+        0.23,
+        5.0
+      ],
+      "direction": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "target_pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "target_yaw": 0.0,
+      "max_distance": 1000000000.0,
+      "alive": true,
+      "expected": {
+        "hit": true,
+        "zone": "arm",
+        "part": "arm_l",
+        "distance": 4.9,
+        "point": [
+          -0.33,
+          0.23,
+          0.1
+        ]
+      }
+    },
+    {
+      "name": "front_arm_right",
+      "origin": [
+        0.33,
+        0.23,
+        5.0
+      ],
+      "direction": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "target_pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "target_yaw": 0.0,
+      "max_distance": 1000000000.0,
+      "alive": true,
+      "expected": {
+        "hit": true,
+        "zone": "arm",
+        "part": "arm_r",
+        "distance": 4.9,
+        "point": [
+          0.33,
+          0.23,
+          0.1
+        ]
+      }
+    },
+    {
+      "name": "front_leg_left",
+      "origin": [
+        -0.13,
+        -0.42,
+        5.0
+      ],
+      "direction": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "target_pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "target_yaw": 0.0,
+      "max_distance": 1000000000.0,
+      "alive": true,
+      "expected": {
+        "hit": true,
+        "zone": "leg",
+        "part": "leg_l",
+        "distance": 4.88,
+        "point": [
+          -0.13,
+          -0.42,
+          0.12
+        ]
+      }
+    },
+    {
+      "name": "front_leg_right",
+      "origin": [
+        0.13,
+        -0.42,
+        5.0
+      ],
+      "direction": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "target_pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "target_yaw": 0.0,
+      "max_distance": 1000000000.0,
+      "alive": true,
+      "expected": {
+        "hit": true,
+        "zone": "leg",
+        "part": "leg_r",
+        "distance": 4.88,
+        "point": [
+          0.13,
+          -0.42,
+          0.12
+        ]
+      }
+    },
+    {
+      "name": "over_head_miss",
+      "origin": [
+        0.0,
+        1.3,
+        5.0
+      ],
+      "direction": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "target_pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "target_yaw": 0.0,
+      "max_distance": 1000000000.0,
+      "alive": true,
+      "expected": {
+        "hit": false,
+        "zone": "",
+        "part": "",
+        "distance": 0.0,
+        "point": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "between_legs_miss",
+      "origin": [
+        0.0,
+        -0.42,
+        5.0
+      ],
+      "direction": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "target_pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "target_yaw": 0.0,
+      "max_distance": 1000000000.0,
+      "alive": true,
+      "expected": {
+        "hit": false,
+        "zone": "",
+        "part": "",
+        "distance": 0.0,
+        "point": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "yaw45_head",
+      "origin": [
+        13.535534,
+        0.72,
+        8.535534
+      ],
+      "direction": [
+        -0.707107,
+        0.0,
+        -0.707107
+      ],
+      "target_pos": [
+        10.0,
+        0.0,
+        5.0
+      ],
+      "target_yaw": 45.0,
+      "max_distance": 1000000000.0,
+      "alive": true,
+      "expected": {
+        "hit": true,
+        "zone": "head",
+        "part": "head",
+        "distance": 4.84,
+        "point": [
+          10.113137,
+          0.72,
+          5.113137
+        ]
+      }
+    },
+    {
+      "name": "yaw90_arm",
+      "origin": [
+        10.0,
+        0.23,
+        0.33
+      ],
+      "direction": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "target_pos": [
+        10.0,
+        0.0,
+        0.0
+      ],
+      "target_yaw": 90.0,
+      "max_distance": 1000000000.0,
+      "alive": true,
+      "expected": {
+        "hit": true,
+        "zone": "arm",
+        "part": "arm_l",
+        "distance": 0.0,
+        "point": [
+          10.0,
+          0.23,
+          0.33
+        ]
+      }
+    },
+    {
+      "name": "wall_blocks_before_target",
+      "origin": [
+        0.0,
+        0.72,
+        5.0
+      ],
+      "direction": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "target_pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "target_yaw": 0.0,
+      "max_distance": 3.0,
+      "alive": true,
+      "expected": {
+        "hit": false,
+        "zone": "",
+        "part": "",
+        "distance": 0.0,
+        "point": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "dead_target_ignored",
+      "origin": [
+        0.0,
+        0.72,
+        5.0
+      ],
+      "direction": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "target_pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "target_yaw": 0.0,
+      "max_distance": 1000000000.0,
+      "alive": false,
+      "expected": {
+        "hit": false,
+        "zone": "",
+        "part": "",
+        "distance": 0.0,
+        "point": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "behind_target_miss",
+      "origin": [
+        0.0,
+        0.72,
+        5.0
+      ],
+      "direction": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "target_pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "target_yaw": 0.0,
+      "max_distance": 1000000000.0,
+      "alive": true,
+      "expected": {
+        "hit": false,
+        "zone": "",
+        "part": "",
+        "distance": 0.0,
+        "point": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    }
+  ],
+  "spread_dir_cases": [
+    {
+      "name": "zero_spread",
+      "forward": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "spread": 0.0,
+      "roll_u": 0.0,
+      "roll_v": 0.0,
+      "expected": [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    },
+    {
+      "name": "mild",
+      "forward": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "spread": 2.0,
+      "roll_u": 0.25,
+      "roll_v": 0.6,
+      "expected": [
+        -0.014119,
+        -0.010258,
+        -0.999848
+      ]
+    },
+    {
+      "name": "wide",
+      "forward": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "spread": 6.0,
+      "roll_u": 0.9,
+      "roll_v": 0.1,
+      "expected": [
+        0.08024,
+        0.058298,
+        -0.995069
+      ]
+    },
+    {
+      "name": "up_fallback",
+      "forward": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "spread": 3.0,
+      "roll_u": 0.5,
+      "roll_v": 0.5,
+      "expected": [
+        -0.037016,
+        0.999315,
+        0.0
+      ]
+    }
+  ]
+}

@@ -52,6 +52,19 @@ def validate_eras(data: Any) -> None:
 def validate_weapons(data: Any) -> None:
     if not isinstance(data, dict) or not data:
         raise ValidationFailedError("weapons.json must be a non-empty object")
+    non_negative_fields = (
+        "recoil",
+        "recoil_vertical",
+        "recoil_horizontal",
+        "recoil_growth",
+        "spread_hip",
+        "spread_ads",
+        "spread_move",
+        "spread_bloom",
+        "spread_max",
+        "spread_recovery",
+        "falloff_start",
+    )
     for weapon_id, weapon in data.items():
         if not isinstance(weapon, dict):
             raise ValidationFailedError(f"Weapon {weapon_id!r} must be an object")
@@ -61,6 +74,34 @@ def validate_weapons(data: Any) -> None:
             raise ValidationFailedError(f"Weapon {weapon_id!r} needs numeric damage bounds")
         if dmg_min < 1 or dmg_max < dmg_min:
             raise ValidationFailedError(f"Weapon {weapon_id!r} has invalid damage bounds")
+        for field in non_negative_fields:
+            if field in weapon:
+                value = weapon[field]
+                if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+                    raise ValidationFailedError(f"Weapon {weapon_id!r} has invalid {field!r}")
+        if "recoil_recovery" in weapon:
+            value = weapon["recoil_recovery"]
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
+                raise ValidationFailedError(f"Weapon {weapon_id!r} has invalid 'recoil_recovery'")
+        if "falloff_min" in weapon:
+            value = weapon["falloff_min"]
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1:
+                raise ValidationFailedError(f"Weapon {weapon_id!r} has invalid 'falloff_min'")
+        for field in ("range", "fire_rate", "reload_time"):
+            if field in weapon:
+                value = weapon[field]
+                if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
+                    raise ValidationFailedError(f"Weapon {weapon_id!r} has invalid {field!r}")
+        if "magazine_size" in weapon:
+            value = weapon["magazine_size"]
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                raise ValidationFailedError(f"Weapon {weapon_id!r} has invalid 'magazine_size'")
+        if "pellet_count" in weapon:
+            value = weapon["pellet_count"]
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                raise ValidationFailedError(f"Weapon {weapon_id!r} has invalid 'pellet_count'")
+        if "automatic" in weapon and not isinstance(weapon["automatic"], bool):
+            raise ValidationFailedError(f"Weapon {weapon_id!r} has invalid 'automatic'")
 
 
 def validate_enemies(data: Any) -> None:

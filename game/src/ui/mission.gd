@@ -143,12 +143,24 @@ var _contact_damage_timer := 0.0
 var _player_hit_invuln := 0.0
 var _weapon_id := ""
 var _weapon_name := "Weapon"
+var _weapon_params: Dictionary = {}
+var _weapon_automatic := false
+var _trigger_held := false
 var _fire_rate := 0.25
 var _magazine_size := 8
 var _reload_time := 1.5
 var _ammo_in_mag := 8
 var _fire_cooldown := 0.0
 var _reload_remaining := 0.0
+var _recoil_pivot: Node3D
+var _recoil_pitch := 0.0
+var _recoil_yaw := 0.0
+var _recoil_shot_index := 0
+var _recoil_reset_timer := 0.0
+var _spread_bloom := 0.0
+var _hit_marker_headshot := false
+var _last_hit_zone := ""
+var _last_hit_damage := 0
 var _hit_feedback := ""
 var _fail_requested := false
 var _objective_progress := 0.0
@@ -287,6 +299,7 @@ func _mark_input_handled() -> void:
 func _mark_leaving() -> void:
 	_leaving = true
 	_aiming = false
+	_trigger_held = false
 	_apply_mouse_mode()
 
 
@@ -338,11 +351,16 @@ func _input(event: InputEvent) -> void:
 			else:
 				_aiming = false
 			return
-		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and not _is_local_player_dead():
-			if _gameplay_mouse_active():
-				_ensure_mouse_capture()
-				_shoot()
-				_mark_input_handled()
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				if not _is_local_player_dead() and _gameplay_mouse_active():
+					_ensure_mouse_capture()
+					_trigger_held = true
+					_shoot()
+					_mark_input_handled()
+			else:
+				_trigger_held = false
+			return
 		return
 
 
@@ -434,6 +452,7 @@ func _physics_process(delta: float) -> void:
 		_refresh_hud()
 		return
 	_fire_cooldown = maxf(0.0, _fire_cooldown - delta)
+	_update_auto_fire()
 	_player_hit_invuln = maxf(0.0, _player_hit_invuln - delta)
 	if _reload_remaining > 0.0:
 		_reload_remaining = maxf(0.0, _reload_remaining - delta)
@@ -3458,11 +3477,14 @@ func _build_players() -> void:
 			_camera_pivot = Node3D.new()
 			_camera_pivot.position = Vector3(0, MovementRules.camera_pivot_y(0.0), 0)
 			_player.add_child(_camera_pivot)
+			_recoil_pivot = Node3D.new()
+			_recoil_pivot.name = "RecoilPivot"
+			_camera_pivot.add_child(_recoil_pivot)
 			_camera = Camera3D.new()
 			_camera.current = true
 			_camera.near = 0.08
 			_camera.far = 480.0
-			_camera_pivot.add_child(_camera)
+			_recoil_pivot.add_child(_camera)
 			mesh.visible = false
 			name_label.visible = false
 
@@ -3843,6 +3865,7 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 		"hp_bar": hp_bar,
 		"fire_cooldown": 1.0 + float(index) * 0.2,
 		"damage": int(enemy_def.get("damage", 10)),
+		"attack_range": float(enemy_def.get("attack_range", 8.0)),
 		"use_models": use_models,
 		"flash_parts": flash_parts,
 	})
@@ -4032,6 +4055,21 @@ func _update_feedback_fx(delta: float) -> void:
 			_damage_flash * MissionHudScript.DAMAGE_FLASH_ALPHA
 		)
 	_hit_marker_timer = maxf(0.0, _hit_marker_timer - delta)
+	_recoil_reset_timer = maxf(0.0, _recoil_reset_timer - delta)
+	if _recoil_reset_timer <= 0.0:
+		_recoil_shot_index = 0
+	var rec_params := _runtime_weapon_params()
+	var recovered := CombatBallistics.recover_recoil(
+		_recoil_pitch, _recoil_yaw, float(rec_params.get("recoil_recovery", 9.0)), delta
+	)
+	_recoil_pitch = float(recovered.get("pitch", 0.0))
+	_recoil_yaw = float(recovered.get("yaw", 0.0))
+	_spread_bloom = maxf(
+		0.0,
+		_spread_bloom - maxf(0.0, float(rec_params.get("spread_recovery", 4.0))) * maxf(0.0, delta)
+	)
+	if _recoil_pivot != null:
+		_recoil_pivot.rotation = Vector3(deg_to_rad(_recoil_pitch), -deg_to_rad(_recoil_yaw), 0.0)
 	_muzzle_flash_timer = maxf(0.0, _muzzle_flash_timer - delta)
 	if _muzzle_flash != null:
 		_muzzle_flash.visible = _muzzle_flash_timer > 0.0
@@ -4039,6 +4077,7 @@ func _update_feedback_fx(delta: float) -> void:
 		_muzzle_light.light_energy = 1.7 if _muzzle_flash_timer > 0.0 else 0.0
 	if _is_local_player_dead() or _pause_active or _briefing_active:
 		_aiming = false
+		_trigger_held = false
 	_aim_blend = move_toward(_aim_blend, 1.0 if (_aiming and _reload_remaining <= 0.0 and not _is_local_player_dead()) else 0.0, delta * 7.5)
 	_mouse_sway = _mouse_sway.lerp(Vector2.ZERO, clampf(delta * 7.0, 0.0, 1.0))
 	if _camera != null and not _is_local_player_dead():
@@ -4047,11 +4086,18 @@ func _update_feedback_fx(delta: float) -> void:
 		_camera.fov = lerpf(_camera.fov, target_fov, clampf(delta * 12.0, 0.0, 1.0))
 	if _crosshair_label != null:
 		var reticle := MissionHudScript.reticle_state(
-			_aim_blend, _hit_marker_timer, _reload_remaining, _is_local_player_dead()
+			_aim_blend,
+			_hit_marker_timer,
+			_reload_remaining,
+			_is_local_player_dead(),
+			_hit_marker_headshot,
+			_current_spread_ratio()
 		)
 		_crosshair_label.visible = bool(reticle.get("visible", true))
 		_crosshair_label.text = str(reticle.get("text", ""))
 		_crosshair_label.add_theme_color_override("font_color", reticle.get("color", MissionHudScript.COLOR_BONE) as Color)
+		var spread_scale := 1.0 + float(reticle.get("spread", 0.0)) * 0.35
+		_crosshair_label.scale = Vector2(spread_scale, spread_scale)
 	_weapon_recoil = lerpf(_weapon_recoil, 0.0, clampf(delta * 9.0, 0.0, 1.0))
 	var moving := false
 	if _player != null:
@@ -4088,7 +4134,8 @@ func _update_feedback_fx(delta: float) -> void:
 	if _weapon_holder != null:
 		var pose_frac := clampf(delta * 16.0, 0.0, 1.0)
 		var target_pos := pose_pos + Vector3(bob_x + idle_x, bob_y + idle_y + reload_dip, muzzle_kick)
-		var target_rot_deg := pose_rot + Vector3(-muzzle_kick * 35.0 + reload_rot + sway_pitch, sway_yaw + reload_yaw, reload_roll)
+		var recoil_view_yaw := -clampf(_recoil_yaw, -6.0, 6.0) * 0.35
+		var target_rot_deg := pose_rot + Vector3(-muzzle_kick * 35.0 + reload_rot + sway_pitch, sway_yaw + reload_yaw + recoil_view_yaw, reload_roll)
 		_weapon_holder.position = _weapon_holder.position.lerp(target_pos, pose_frac)
 		_weapon_holder.rotation_degrees = _weapon_holder.rotation_degrees.lerp(target_rot_deg, pose_frac)
 	elif _weapon_mesh != null:
@@ -4332,7 +4379,7 @@ func _update_enemies(delta: float) -> void:
 		# Ranged attack (simple line-of-sight hit).
 		var fire_cd := maxf(0.0, float(enemy.get("fire_cooldown", 0.0)) - delta)
 		enemy["fire_cooldown"] = fire_cd
-		if fire_cd <= 0.0 and dist < 20.0 and not _is_local_player_dead():
+		if fire_cd <= 0.0 and dist < maxf(12.0, float(enemy.get("attack_range", 12.0))) and not _is_local_player_dead():
 			if _has_line_of_sight_to_player(node.global_position + Vector3(0, 1.0, 0)):
 				var dmg := int(enemy.get("damage", 10))
 				_apply_player_damage(dmg)
@@ -5114,12 +5161,121 @@ func _setup_weapon() -> void:
 	var weapon_dict := _content.get_weapon_for_class(class_type)
 	_weapon_id = str(weapon_dict.get("id", "rifle_m24"))
 	_weapon_name = str(weapon_dict.get("name", "Weapon"))
+	_weapon_params = CombatBallistics.weapon_params(weapon_dict)
+	_weapon_automatic = bool(_weapon_params.get("automatic", false))
 	_fire_rate = float(weapon_dict.get("fire_rate", 0.25))
 	_magazine_size = int(weapon_dict.get("magazine_size", 8))
 	_reload_time = float(weapon_dict.get("reload_time", 1.5))
 	_ammo_in_mag = _magazine_size
 	_fire_cooldown = 0.0
 	_reload_remaining = 0.0
+	_trigger_held = false
+	_recoil_pitch = 0.0
+	_recoil_yaw = 0.0
+	_recoil_shot_index = 0
+	_recoil_reset_timer = 0.0
+	_spread_bloom = 0.0
+
+
+func _runtime_weapon_params() -> Dictionary:
+	var weapon_key := _weapon_id if _weapon_id != "" else "rifle_m24"
+	if not _weapon_params.is_empty() and str(_weapon_params.get("id", "")) == weapon_key:
+		return _weapon_params
+	var weapon_dict := _content.get_weapon(_weapon_id)
+	if weapon_dict.is_empty():
+		weapon_dict = _content.get_weapon_for_class("vanguard")
+	_weapon_params = CombatBallistics.weapon_params(weapon_dict)
+	_weapon_automatic = bool(_weapon_params.get("automatic", false))
+	return _weapon_params
+
+
+func _current_aim_blend() -> float:
+	return clampf(_aim_blend, 0.0, 1.0)
+
+
+func _player_is_moving() -> bool:
+	if _player == null:
+		return false
+	var v := _player.velocity
+	v.y = 0.0
+	return v.length() > 0.5 and _player.is_on_floor()
+
+
+func _player_is_crouched() -> bool:
+	if _player == null:
+		return false
+	if _crouch_blend >= 0.5:
+		return true
+	if _player.has_method("is_crouched"):
+		return bool(_player.call("is_crouched"))
+	if _player.has_meta("crouched"):
+		return bool(_player.get_meta("crouched"))
+	return false
+
+
+func _current_spread_degrees() -> float:
+	var params := _runtime_weapon_params()
+	return CombatBallistics.spread_degrees(
+		float(params.get("spread_hip", 1.0)),
+		float(params.get("spread_ads", 0.2)),
+		float(params.get("spread_move", 0.8)),
+		_current_aim_blend(),
+		_player_is_moving(),
+		_player_is_crouched(),
+		_spread_bloom
+	)
+
+
+func _current_spread_ratio() -> float:
+	var params := _runtime_weapon_params()
+	var ceiling := maxf(1.0, float(params.get("spread_max", 3.0)) + float(params.get("spread_hip", 1.0)))
+	return clampf(_current_spread_degrees() / ceiling, 0.0, 1.0)
+
+
+func _register_recoil_shot(aim_blend: float, moving: bool = false, crouched: bool = false, kick_override: float = -1.0) -> Vector2:
+	var params := _runtime_weapon_params()
+	var kick := kick_override
+	if kick < 0.0:
+		kick = float(_weapon_pose.get("kick", 0.10))
+	var roll := _rng.randf_range(-1.0, 1.0)
+	var impulse := CombatBallistics.recoil_impulse(
+		float(params.get("recoil_vertical", 1.5)),
+		float(params.get("recoil_horizontal", 0.5)),
+		float(params.get("recoil_growth", 0.08)),
+		_recoil_shot_index,
+		clampf(aim_blend, 0.0, 1.0),
+		roll
+	)
+	var pitch_kick := float(impulse.get("vertical", 0.0))
+	var yaw_kick := float(impulse.get("horizontal", 0.0))
+	if crouched:
+		pitch_kick *= 0.85
+		yaw_kick *= 0.85
+	_recoil_pitch = clampf(_recoil_pitch + pitch_kick, -10.0, 10.0)
+	_recoil_yaw = clampf(_recoil_yaw + yaw_kick, -8.0, 8.0)
+	_recoil_shot_index += 1
+	_recoil_reset_timer = 0.42
+	var bloom_gain := float(params.get("spread_bloom", 0.4))
+	bloom_gain *= 1.0 - clampf(aim_blend, 0.0, 1.0) * 0.30
+	if crouched:
+		bloom_gain *= 0.85
+	_spread_bloom = minf(_spread_bloom + bloom_gain, maxf(0.0, float(params.get("spread_max", 3.0))))
+	_weapon_recoil = clampf(maxf(_weapon_recoil, kick) + kick * 0.35, 0.0, 0.5)
+	if _recoil_pivot != null:
+		_recoil_pivot.rotation = Vector3(deg_to_rad(_recoil_pitch), -deg_to_rad(_recoil_yaw), 0.0)
+	return Vector2(pitch_kick, yaw_kick)
+
+
+func _update_auto_fire() -> void:
+	if not _trigger_held:
+		return
+	if _pause_active or _briefing_active or _is_local_player_dead():
+		return
+	if _reload_remaining > 0.0 or _fire_cooldown > 0.0 or _ammo_in_mag <= 0:
+		return
+	if not bool(_runtime_weapon_params().get("automatic", false)):
+		return
+	_shoot()
 
 
 func _start_reload() -> void:
@@ -5130,6 +5286,97 @@ func _start_reload() -> void:
 		return
 	_reload_remaining = maxf(0.1, _reload_time)
 	_notify_feedback("Reloading...", MissionHudScript.COLOR_MUTED)
+
+
+func _trace_bullet_ray(from: Vector3, dir: Vector3, max_range: float, space: PhysicsDirectSpaceState3D) -> Dictionary:
+	var to := from + dir * max_range
+	var exclude: Array[RID] = []
+	if _player != null:
+		exclude.append(_player.get_rid())
+	for key in _players_by_peer.keys():
+		var player_node := _players_by_peer.get(key, null) as CollisionObject3D
+		if player_node != null:
+			exclude.append(player_node.get_rid())
+	for enemy in _enemies:
+		var enemy_node := enemy.get("node") as CollisionObject3D
+		if enemy_node != null:
+			exclude.append(enemy_node.get_rid())
+	var wall_hit := false
+	var wall_dist := max_range
+	var wall_point := to
+	var wall_normal := -dir
+	if space != null:
+		var query := PhysicsRayQueryParameters3D.create(from, to)
+		if not exclude.is_empty():
+			query.exclude = exclude
+		var hit := space.intersect_ray(query)
+		if not hit.is_empty():
+			wall_hit = true
+			wall_point = hit.get("position", to)
+			wall_normal = hit.get("normal", -dir)
+			wall_dist = clampf(from.distance_to(wall_point), 0.0, max_range)
+	var limit := minf(max_range, wall_dist)
+	var best_enemy: Dictionary = {}
+	var best_dist := limit + 1.0
+	for enemy in _enemies:
+		if not bool(enemy.get("alive", false)):
+			continue
+		var node := enemy.get("node") as Node3D
+		if node == null or not is_instance_valid(node):
+			continue
+		var zone_hit := CombatBallistics.locate_hit(
+			from,
+			dir,
+			node.global_position,
+			rad_to_deg(node.global_rotation.y),
+			limit,
+			true
+		)
+		if zone_hit.is_empty():
+			continue
+		var hit_distance := float(zone_hit.get("distance", 0.0))
+		if hit_distance < best_dist:
+			best_dist = hit_distance
+			best_enemy = {"enemy": enemy, "hit": zone_hit}
+	if not best_enemy.is_empty():
+		var zone_data: Dictionary = best_enemy.get("hit", {})
+		var enemy_data: Dictionary = best_enemy.get("enemy", {})
+		var point: Vector3 = zone_data.get("point", from + dir * best_dist)
+		var normal: Vector3 = zone_data.get("normal", -dir)
+		return {
+			"hit": true,
+			"enemy_hit": true,
+			"enemy_index": int(enemy_data.get("index", -1)),
+			"zone": str(zone_data.get("zone", "torso")),
+			"part": str(zone_data.get("part", "")),
+			"distance": best_dist,
+			"point": point,
+			"end_pos": point,
+			"normal": normal,
+		}
+	if wall_hit:
+		return {
+			"hit": true,
+			"enemy_hit": false,
+			"enemy_index": -1,
+			"zone": "",
+			"part": "",
+			"distance": wall_dist,
+			"point": wall_point,
+			"end_pos": wall_point,
+			"normal": wall_normal,
+		}
+	return {
+		"hit": false,
+		"enemy_hit": false,
+		"enemy_index": -1,
+		"zone": "",
+		"part": "",
+		"distance": max_range,
+		"point": to,
+		"end_pos": to,
+		"normal": -dir,
+	}
 
 
 func _shoot() -> void:
@@ -5143,69 +5390,242 @@ func _shoot() -> void:
 	if _ammo_in_mag <= 0:
 		_notify_feedback("Empty - press R to reload.", MissionHudScript.COLOR_AMBER)
 		return
+	var params := _runtime_weapon_params()
 	_fire_cooldown = maxf(0.05, _fire_rate)
 	_ammo_in_mag -= 1
 	_muzzle_flash_timer = 0.055
 	var kick := float(_weapon_pose.get("kick", 0.10))
-	_weapon_recoil = kick
-	var cam_kick := 0.006 + kick * 0.12
-	if "shotgun" in _weapon_id or "sniper" in _weapon_id:
-		cam_kick *= 1.35
-	elif "mg" in _weapon_id:
-		cam_kick *= 0.7
-	if _aiming:
-		cam_kick *= 0.68
-	if _camera_pivot != null:
-		_camera_pivot.rotation.x = clamp(_camera_pivot.rotation.x - cam_kick, deg_to_rad(-75), deg_to_rad(75))
-		if _player != null:
-			_player.rotation.y += randf_range(-cam_kick * 0.18, cam_kick * 0.18)
 	if _muzzle_flash != null:
 		_muzzle_flash.visible = true
-		_muzzle_flash.rotation.z = randf() * TAU
-		var flash_scale := randf_range(0.85, 1.3)
-		_muzzle_flash.scale = Vector3(flash_scale, flash_scale, randf_range(0.9, 1.35))
+		_muzzle_flash.rotation.z = _rng.randf() * TAU
+		var flash_scale := _rng.randf_range(0.85, 1.3)
+		_muzzle_flash.scale = Vector3(flash_scale, flash_scale, _rng.randf_range(0.9, 1.35))
 	if _muzzle_smoke != null:
 		_muzzle_smoke.emitting = true
 		_muzzle_smoke.restart()
 	if _muzzle_light != null:
 		_muzzle_light.light_energy = 1.7
 	_spawn_casing()
+	var aim_blend := _current_aim_blend()
+	var moving := _player_is_moving()
+	var crouched := _player_is_crouched()
+	var spread := CombatBallistics.spread_degrees(
+		float(params.get("spread_hip", 1.0)),
+		float(params.get("spread_ads", 0.2)),
+		float(params.get("spread_move", 0.8)),
+		aim_blend,
+		moving,
+		crouched,
+		_spread_bloom
+	)
+	var pellet_count := maxi(1, int(params.get("pellet_count", 1)))
+	var max_range := maxf(1.0, float(params.get("range", SHOOT_RANGE)))
 	var from := _camera.global_position
-	var to := from + (-_camera.global_transform.basis.z * SHOOT_RANGE)
+	var forward := -_camera.global_transform.basis.z
 	var space := get_world_3d().direct_space_state
-	var query := PhysicsRayQueryParameters3D.create(from, to)
-	query.exclude = [_player.get_rid()]
-	var hit := space.intersect_ray(query)
-	var end_pos := to
-	var hit_normal := Vector3.UP
-	var did_hit_enemy := false
-	var enemy_index := -1
-	if not hit.is_empty():
-		end_pos = hit.get("position", to)
-		hit_normal = hit.get("normal", Vector3.UP)
-		var collider: Variant = hit.get("collider")
-		for enemy in _enemies:
-			if not bool(enemy.get("alive", false)):
-				continue
-			var node := enemy.get("node") as CharacterBody3D
-			if node == null:
-				continue
-			if collider == node:
-				did_hit_enemy = true
-				enemy_index = int(enemy.get("index", -1))
-				break
+	var hits: Array = []
+	var pellet_results: Array = []
+	var first_enemy_hit: Dictionary = {}
+	var first_wall_hit: Dictionary = {}
+	for i in range(pellet_count):
+		var dir := CombatBallistics.apply_spread(forward, spread, _rng)
+		var res := _trace_bullet_ray(from, dir, max_range, space)
+		pellet_results.append(res)
+		if not bool(res.get("hit", false)):
+			continue
+		if bool(res.get("enemy_hit", false)):
+			hits.append({
+				"enemy_index": int(res.get("enemy_index", -1)),
+				"zone": str(res.get("zone", "torso")),
+				"distance": float(res.get("distance", 0.0)),
+			})
+			if first_enemy_hit.is_empty():
+				first_enemy_hit = res
+		elif first_wall_hit.is_empty():
+			first_wall_hit = res
+	_register_recoil_shot(aim_blend, moving, crouched, kick)
+	var primary_end := from + forward * max_range
+	var primary_hit_enemy := false
+	if not pellet_results.is_empty():
+		var primary: Dictionary = pellet_results[0]
+		primary_end = primary.get("end_pos", primary_end)
+		primary_hit_enemy = bool(primary.get("enemy_hit", false))
+	for res in pellet_results:
+		_spawn_shot_fx(from, res.get("end_pos", primary_end), bool(res.get("enemy_hit", false)), true)
 	if _is_net_mode():
-		rpc("_net_shot_fx", multiplayer.get_unique_id(), from, end_pos, did_hit_enemy)
-	_spawn_shot_fx(from, end_pos, did_hit_enemy, true)
-	if did_hit_enemy:
-		_spawn_impact_fx(end_pos, true, hit_normal)
-		_request_damage_enemy(enemy_index)
+		rpc("_net_shot_fx", multiplayer.get_unique_id(), from, primary_end, primary_hit_enemy)
+	if not first_enemy_hit.is_empty():
+		_spawn_impact_fx(
+			first_enemy_hit.get("point", primary_end),
+			true,
+			first_enemy_hit.get("normal", Vector3.UP),
+			str(first_enemy_hit.get("zone", ""))
+		)
+	elif not first_wall_hit.is_empty():
+		_spawn_impact_fx(first_wall_hit.get("point", primary_end), false, first_wall_hit.get("normal", Vector3.UP))
+	if not hits.is_empty():
+		_request_shot_hits(hits)
 		return
-	_spawn_impact_fx(end_pos, false, hit_normal)
-	if hit.is_empty():
+	if first_wall_hit.is_empty():
 		_notify_feedback("Miss.", MissionHudScript.COLOR_DIM)
 		return
 	_notify_feedback("Hit cover.", MissionHudScript.COLOR_MUTED)
+
+
+func _request_shot_hits(hits: Array) -> void:
+	if hits.is_empty():
+		return
+	if not _is_net_mode():
+		_host_apply_shot_hits(_local_peer_id(), hits)
+		return
+	if multiplayer.is_server():
+		_host_apply_shot_hits(_local_peer_id(), hits)
+	else:
+		rpc_id(1, "_request_shot_hits_rpc", hits)
+
+
+@rpc("any_peer", "reliable")
+func _request_shot_hits_rpc(hits: Array) -> void:
+	if not multiplayer.is_server():
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	if sender <= 0:
+		return
+	_host_apply_shot_hits(sender, hits)
+
+
+func _weapon_config_for_peer(shooter_peer: int) -> Dictionary:
+	if not _is_net_mode() or shooter_peer <= 0 or shooter_peer == _local_peer_id():
+		var local_dict := _content.get_weapon(_weapon_id)
+		if local_dict.is_empty():
+			local_dict = _content.get_weapon_for_class("vanguard")
+		return local_dict
+	var merc := _mercenary_for_peer(shooter_peer)
+	var class_type := merc.class_type if merc != null else "vanguard"
+	return _content.get_weapon_for_class(class_type)
+
+
+func _host_shot_path_clear(eye: Vector3, target: Vector3) -> bool:
+	if not is_inside_tree():
+		return true
+	var space := get_world_3d().direct_space_state
+	if space == null:
+		return true
+	var exclude: Array[RID] = []
+	for key in _players_by_peer.keys():
+		var player_node := _players_by_peer.get(key, null) as CollisionObject3D
+		if player_node != null:
+			exclude.append(player_node.get_rid())
+	for enemy in _enemies:
+		var enemy_node := enemy.get("node") as CollisionObject3D
+		if enemy_node != null:
+			exclude.append(enemy_node.get_rid())
+	var query := PhysicsRayQueryParameters3D.create(eye, target)
+	if not exclude.is_empty():
+		query.exclude = exclude
+	var hit := space.intersect_ray(query)
+	return hit.is_empty()
+
+
+func _host_apply_shot_hits(shooter_peer: int, hits: Array) -> void:
+	if _is_net_mode() and not multiplayer.is_server():
+		return
+	if hits.is_empty():
+		return
+	var weapon_dict := _weapon_config_for_peer(shooter_peer)
+	if weapon_dict.is_empty():
+		return
+	var weapon := WeaponData.from_config(weapon_dict)
+	var params := CombatBallistics.weapon_params(weapon_dict)
+	var max_range := float(params.get("range", 80.0))
+	var pellet_count := maxi(1, int(params.get("pellet_count", 1)))
+	var remote := _is_net_mode() and shooter_peer != _local_peer_id()
+	var shooter_node: Node3D = null
+	if remote:
+		shooter_node = _players_by_peer.get(shooter_peer, null) as Node3D
+	var aggregates: Dictionary = {}
+	for raw in hits:
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var entry: Dictionary = raw
+		var enemy_index := int(entry.get("enemy_index", -1))
+		var zone := str(entry.get("zone", "torso"))
+		if not CombatBallistics.is_valid_zone(zone):
+			continue
+		var enemy := _enemy_by_index(enemy_index)
+		if enemy.is_empty() or not bool(enemy.get("alive", false)):
+			continue
+		var distance := float(entry.get("distance", 0.0))
+		if is_nan(distance) or is_inf(distance) or distance < 0.0:
+			continue
+		var enemy_node := enemy.get("node") as Node3D
+		if remote:
+			if shooter_node == null or not is_instance_valid(shooter_node):
+				continue
+			if enemy_node == null or not is_instance_valid(enemy_node):
+				continue
+			var eye := shooter_node.global_position + Vector3(0.0, 0.6, 0.0)
+			var zone_world := enemy_node.global_transform * CombatBallistics.zone_center_local(zone)
+			var target_dist := eye.distance_to(zone_world)
+			if target_dist > max_range + 0.75:
+				continue
+			if not _host_shot_path_clear(eye, zone_world):
+				continue
+			var to_target := enemy_node.global_position - shooter_node.global_position
+			to_target.y = 0.0
+			if to_target.length() > 1.0:
+				var facing := Vector3(-sin(shooter_node.rotation.y), 0.0, -cos(shooter_node.rotation.y))
+				if facing.dot(to_target.normalized()) < 0.1:
+					continue
+			var dir_to_zone := (zone_world - eye).normalized()
+			var zone_check := CombatBallistics.locate_hit(
+				eye,
+				dir_to_zone,
+				enemy_node.global_position,
+				rad_to_deg(enemy_node.global_rotation.y),
+				max_range + 0.75,
+				true
+			)
+			if zone_check.is_empty():
+				continue
+			var checked_zone := str(zone_check.get("zone", ""))
+			if checked_zone != zone and zone != "arm" and zone != "leg":
+				continue
+			distance = target_dist
+		elif distance > max_range + 0.25:
+			continue
+		var base_damage := CombatRules.calculate_base_damage(weapon, _rng)
+		if pellet_count > 1:
+			base_damage = CombatBallistics.pellet_damage(base_damage, pellet_count)
+		var final_damage := CombatBallistics.calculate_hit_damage(
+			base_damage,
+			zone,
+			distance,
+			max_range,
+			weapon.falloff_start,
+			weapon.falloff_min,
+			float(enemy.get("armor", 0.0))
+		)
+		var agg: Dictionary = aggregates.get(enemy_index, {"damage": 0, "zone": zone})
+		agg["damage"] = int(agg.get("damage", 0)) + final_damage
+		if CombatBallistics.zone_priority(zone) > CombatBallistics.zone_priority(str(agg.get("zone", "torso"))):
+			agg["zone"] = zone
+		aggregates[enemy_index] = agg
+	for key in aggregates.keys():
+		var idx := int(key)
+		var enemy := _enemy_by_index(idx)
+		if enemy.is_empty() or not bool(enemy.get("alive", false)):
+			continue
+		var agg: Dictionary = aggregates[key]
+		var total_damage := int(agg.get("damage", 0))
+		if total_damage <= 0:
+			continue
+		var hit_zone := str(agg.get("zone", "torso"))
+		var hp: int = maxi(0, int(enemy.get("health", 0)) - total_damage)
+		var alive := hp > 0
+		if _is_net_mode():
+			rpc("_apply_enemy_damage_zone", idx, hp, alive, total_damage, hit_zone)
+		_apply_enemy_damage_with_zone(idx, hp, alive, total_damage, hit_zone)
 
 
 func _request_damage_enemy(enemy_index: int) -> void:
@@ -5230,26 +5650,28 @@ func _request_damage_enemy_rpc(enemy_index: int) -> void:
 func _host_damage_enemy(enemy_index: int) -> void:
 	if _is_net_mode() and not multiplayer.is_server():
 		return
-	var enemy := _enemy_by_index(enemy_index)
-	if enemy == null or not bool(enemy.get("alive", false)):
-		return
-	var base_damage := _current_weapon_damage()
-	var armor := float(enemy.get("armor", 0.0))
-	var damage := CombatRules.apply_armor_reduction(base_damage, armor)
-	var hp: int = maxi(0, int(enemy.get("health", 0)) - damage)
-	var alive := hp > 0
-	if _is_net_mode():
-		rpc("_apply_enemy_damage", enemy_index, hp, alive, damage)
-	_apply_enemy_damage(enemy_index, hp, alive, damage)
+	_host_apply_shot_hits(_local_peer_id(), [
+		{"enemy_index": enemy_index, "zone": "torso", "distance": 0.0}
+	])
 
 
 @rpc("authority", "reliable")
 func _apply_enemy_damage(enemy_index: int, hp: int, alive: bool, damage: int) -> void:
+	_apply_enemy_damage_with_zone(enemy_index, hp, alive, damage, "torso")
+
+
+@rpc("authority", "reliable")
+func _apply_enemy_damage_zone(enemy_index: int, hp: int, alive: bool, damage: int, zone: String) -> void:
+	_apply_enemy_damage_with_zone(enemy_index, hp, alive, damage, zone)
+
+
+func _apply_enemy_damage_with_zone(enemy_index: int, hp: int, alive: bool, damage: int, zone: String) -> void:
 	var enemy := _enemy_by_index(enemy_index)
-	if enemy == null:
+	if enemy.is_empty():
 		return
 	enemy["health"] = hp
 	enemy["alive"] = alive
+	enemy["last_hit_zone"] = zone
 	if alive and damage > 0:
 		enemy["hit_t"] = 0.18
 	var label := enemy.get("label") as Label3D
@@ -5294,12 +5716,24 @@ func _apply_enemy_damage(enemy_index: int, hp: int, alive: bool, damage: int) ->
 					m2.albedo_color = Color(0.45, 0.46, 0.40, 1.0)
 					body_mesh.material_override = m2
 			)
+	_last_hit_zone = zone
+	_last_hit_damage = damage
 	if alive:
-		_notify_feedback("Hit %s for %d." % [enemy_name, damage], MissionHudScript.COLOR_AMBER)
-		_hit_marker_timer = 0.2
+		if zone == "head":
+			_notify_feedback("Headshot on %s for %d!" % [enemy_name, damage], MissionHudScript.COLOR_HEADSHOT)
+		elif zone == "arm" or zone == "leg":
+			_notify_feedback("Hit %s (%s) for %d." % [enemy_name, zone, damage], MissionHudScript.COLOR_AMBER)
+		else:
+			_notify_feedback("Hit %s for %d." % [enemy_name, damage], MissionHudScript.COLOR_AMBER)
+		_hit_marker_timer = 0.22
+		_hit_marker_headshot = zone == "head"
 	else:
-		_notify_feedback("%s down." % enemy_name, MissionHudScript.COLOR_OLIVE)
+		if zone == "head":
+			_notify_feedback("Headshot - %s down!" % enemy_name, MissionHudScript.COLOR_HEADSHOT)
+		else:
+			_notify_feedback("%s down." % enemy_name, MissionHudScript.COLOR_OLIVE)
 		_hit_marker_timer = 0.35
+		_hit_marker_headshot = zone == "head"
 		var node := enemy.get("node") as Node3D
 		if node != null:
 			_spawn_death_marker(node.global_position, enemy_name)
@@ -5322,9 +5756,7 @@ func _current_weapon_damage() -> int:
 	var weapon_dict := _content.get_weapon(_weapon_id)
 	if weapon_dict.is_empty():
 		weapon_dict = _content.get_weapon_for_class("vanguard")
-	var min_dmg := int(weapon_dict.get("damage_min", 20))
-	var max_dmg := int(weapon_dict.get("damage_max", 30))
-	var weapon := WeaponData.new(str(weapon_dict.get("id", _weapon_id)), str(weapon_dict.get("name", _weapon_name)), min_dmg, max_dmg)
+	var weapon := WeaponData.from_config(weapon_dict)
 	return CombatRules.calculate_base_damage(weapon, _rng)
 
 
@@ -6384,9 +6816,11 @@ func _update_transient_fx(delta: float) -> void:
 		i += 1
 
 
-func _spawn_impact_fx(pos: Vector3, enemy_hit: bool, normal: Vector3 = Vector3.UP) -> void:
+func _spawn_impact_fx(pos: Vector3, enemy_hit: bool, normal: Vector3 = Vector3.UP, zone: String = "") -> void:
 	var up := normal.normalized() if normal.length() > 0.001 else Vector3.UP
 	var dust_col := Color(0.46, 0.42, 0.34, 0.62) if not enemy_hit else Color(0.50, 0.46, 0.38, 0.55)
+	if enemy_hit and zone == "head":
+		dust_col = Color(0.62, 0.48, 0.34, 0.62)
 	var puff := MeshInstance3D.new()
 	puff.name = "ImpactDust"
 	var puff_mesh := _smoke_particle_mesh(0.34, dust_col, 0.62)
@@ -6395,23 +6829,25 @@ func _spawn_impact_fx(pos: Vector3, enemy_hit: bool, normal: Vector3 = Vector3.U
 	puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(puff)
 	_register_transient(puff, 0.42, "dust", {"base_scale": 1.0})
-	if not enemy_hit:
+	var head_accent := enemy_hit and zone == "head"
+	if not enemy_hit or head_accent:
 		var spark := MeshInstance3D.new()
 		spark.name = "ImpactSpark"
 		var spark_box := BoxMesh.new()
-		spark_box.size = Vector3(0.045, 0.045, 0.045)
+		spark_box.size = Vector3(0.06, 0.06, 0.06) if head_accent else Vector3(0.045, 0.045, 0.045)
 		spark.mesh = spark_box
 		var spark_mat := StandardMaterial3D.new()
 		spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		spark_mat.albedo_color = Color(1.0, 0.72, 0.32, 1.0)
+		spark_mat.albedo_color = Color(1.0, 0.86, 0.42, 1.0) if head_accent else Color(1.0, 0.72, 0.32, 1.0)
 		spark_mat.emission_enabled = true
-		spark_mat.emission = Color(1.0, 0.62, 0.24, 1.0)
-		spark_mat.emission_energy_multiplier = 1.6
+		spark_mat.emission = Color(1.0, 0.78, 0.28, 1.0) if head_accent else Color(1.0, 0.62, 0.24, 1.0)
+		spark_mat.emission_energy_multiplier = 2.2 if head_accent else 1.6
 		spark.material_override = spark_mat
 		spark.position = pos + up * 0.06
 		add_child(spark)
-		_register_transient(spark, 0.09, "spark")
-		_spawn_impact_decal(pos, up)
+		_register_transient(spark, 0.12 if head_accent else 0.09, "spark")
+		if not enemy_hit:
+			_spawn_impact_decal(pos, up)
 
 
 func _spawn_death_marker(pos: Vector3, enemy_name: String) -> void:
