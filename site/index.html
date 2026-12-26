@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>JANUS — Co-op Historical Mercenary Shooter</title>
-    <meta name="description" content="Janus is a co-op PvE historical mercenary shooter. 1-6 players, persistent rosters, permadeath, extraction contracts, and zero recurring cost." />
+    <title>JANUS — Co-op WWII Mercenary Shooter</title>
+    <meta name="description" content="Janus is a co-op WWII mercenary shooter. Build your squad, take dangerous contracts, fight through hostile territory, and get out alive." />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <style>
       :root {
@@ -18,7 +18,6 @@
         --gold: #d8c46a;
         --gold2: #a88a3a;
         --olive: #7f8a63;
-        --danger: #c86a5a;
         --max: 1120px;
       }
       * { box-sizing: border-box; }
@@ -36,7 +35,7 @@
       .wrap { max-width: var(--max); margin: 0 auto; padding: 0 24px; }
       .topbar {
         border-bottom: 1px solid rgba(216,196,106,0.18);
-        background: rgba(13,16,13,0.85);
+        background: rgba(13,16,13,0.88);
         backdrop-filter: blur(6px);
         position: sticky; top: 0; z-index: 10;
       }
@@ -75,7 +74,7 @@
       }
       h1 .gold { color: var(--gold); }
       .lead {
-        font-size: 1.1rem; color: #d0cdc2; max-width: 680px; margin: 20px 0 0;
+        font-size: 1.15rem; color: #d6d3c9; max-width: 700px; margin: 20px 0 0;
       }
       .cta-row { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 28px; align-items: center; }
       .btn {
@@ -88,13 +87,9 @@
         color: #1a1a14; box-shadow: 0 0 0 1px rgba(216,196,106,0.25), 0 10px 24px rgba(0,0,0,0.25);
       }
       .btn-primary:hover { filter: brightness(1.06); }
-      .btn-secondary {
-        background: transparent; color: var(--text); border-color: #5a6454;
-      }
+      .btn-secondary { background: transparent; color: var(--text); border-color: #5a6454; }
       .btn-secondary:hover { border-color: var(--gold); color: var(--gold); }
-      .meta {
-        margin-top: 16px; color: var(--muted); font-size: 0.9rem;
-      }
+      .meta { margin-top: 16px; color: var(--muted); font-size: 0.92rem; }
       .meta strong { color: #d7d3c8; font-weight: 600; }
       .hero-mark {
         background: radial-gradient(circle at 50% 30%, rgba(216,196,106,0.10), transparent 60%);
@@ -115,13 +110,13 @@
         font-family: Georgia, "Times New Roman", serif;
         font-size: 2rem; margin: 0; letter-spacing: 0.03em;
       }
-      .section-head p { color: var(--muted); margin: 10px 0 0; max-width: 720px; }
+      .section-head p { color: var(--muted); margin: 10px 0 0; max-width: 760px; }
       .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
       .card {
         background: linear-gradient(180deg, var(--panel2), var(--panel));
         border: 1px solid var(--line); padding: 22px; border-radius: 4px;
       }
-      .card h3 { margin: 0 0 8px; font-size: 1rem; color: #efe9d8; }
+      .card h3 { margin: 0 0 8px; font-size: 1.05rem; color: #efe9d8; }
       .card p { margin: 0; color: var(--muted); font-size: 0.95rem; }
       .tag {
         display: inline-block; font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase;
@@ -145,9 +140,12 @@
       .split { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
       .list { margin: 0; padding-left: 18px; color: var(--muted); }
       .list li { margin: 8px 0; }
-      .footer {
-        padding: 30px 0 50px; color: #8d9487; font-size: 0.9rem;
+      .quote {
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 1.35rem; color: #ddd8c8; border-left: 3px solid var(--gold2);
+        padding-left: 18px; margin: 0;
       }
+      .footer { padding: 30px 0 50px; color: #8d9487; font-size: 0.9rem; }
       .footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: center; }
       .footer a { color: #b8bea9; text-decoration: none; }
       .footer a:hover { color: var(--gold); }
@@ -171,9 +169,9 @@
           <span>JANUS</span>
         </a>
         <nav class="nav" aria-label="Primary">
-          <a href="#download">Download</a>
-          <a href="#about">About</a>
-          <a href="#status">Status</a>
+          <a href="#download">Play</a>
+          <a href="#about">The Game</a>
+          <a href="#squad">Your Squad</a>
           <a href="https://github.com/andrewherubin/Janus">GitHub</a>
         </nav>
       </div>
@@ -183,29 +181,29 @@
       <div class="wrap">
         <div class="hero-grid">
           <div>
-            <p class="eyebrow">Co-op PvE / Historical / Extraction</p>
-            <h1><span class="gold">JANUS</span><br />Mercenary Operations</h1>
+            <p class="eyebrow">Co-op WWII Mercenary Shooter</p>
+            <h1><span class="gold">JANUS</span><br />Take the contract.<br />Get out alive.</h1>
             <p class="lead">
-              A first-person cooperative PvE historical mercenary shooter. Build a persistent roster,
-              take randomized contracts, complete objectives under pressure, and extract alive.
-              No subscriptions. No live service cost. Local saves.
+              Build a crew of mercenaries, drop into dangerous WWII operations, and fight your way
+              through hostile territory. Complete the objective, hold your nerve, and extract before
+              the mission falls apart.
             </p>
             <div class="cta-row">
-              <a class="btn btn-primary" href="Janus-Setup.exe" download>Download Janus (Windows)</a>
-              <a class="btn btn-secondary" href="https://github.com/andrewherubin/Janus">View Source</a>
+              <a class="btn btn-primary" href="Janus-Setup.exe" download>Download for Windows</a>
+              <a class="btn btn-secondary" href="#about">See how it plays</a>
             </div>
-            <p class="meta"><strong>Early build.</strong> Single EXE installer · Godot 4.8 · LAN co-op (ENet)</p>
+            <p class="meta"><strong>Free to download.</strong> Install, launch, and jump into a contract.</p>
           </div>
           <div class="hero-mark">
-            <img src="logo.svg" alt="Janus emblem: split-faced Janus mark over a gold wordmark" />
+            <img src="logo.svg" alt="Janus emblem" />
           </div>
         </div>
 
         <div class="stats" aria-label="Game highlights">
           <div class="stat"><div class="k">1-6</div><div class="l">Player Co-op</div></div>
-          <div class="stat"><div class="k">3</div><div class="l">Eras</div></div>
-          <div class="stat"><div class="k">4</div><div class="l">Merc Classes</div></div>
-          <div class="stat"><div class="k">$0</div><div class="l">Recurring Cost</div></div>
+          <div class="stat"><div class="k">WWII</div><div class="l">Warzone Contracts</div></div>
+          <div class="stat"><div class="k">4</div><div class="l">Merc Roles</div></div>
+          <div class="stat"><div class="k">Permadeath</div><div class="l">Every Loss Matters</div></div>
         </div>
       </div>
     </header>
@@ -214,25 +212,53 @@
       <section class="block" id="about">
         <div class="wrap">
           <div class="section-head">
-            <p class="eyebrow">Operational Brief</p>
-            <h2>One roster. Real consequences.</h2>
-            <p>Janus is built around tactical contracts, persistent mercenaries, and extraction decisions. When a merc dies, they stay dead.</p>
+            <p class="eyebrow">The Mission</p>
+            <h2>Every contract is a gamble.</h2>
+            <p>Janus is about pressure, decisions, and survival. You’re not a superhero — you’re a hired gun with a job to finish and a squad you can’t afford to lose.</p>
           </div>
           <div class="cards">
             <div class="card">
-              <div class="tag">Contracts</div>
-              <h3>Randomized missions</h3>
-              <p>Deploy into era-based contracts with objective chains: secure, eliminate, and extract. Each run is a risk decision.</p>
+              <div class="tag">Fight</div>
+              <h3>Push through enemy lines</h3>
+              <p>Move through hostile ground, trade fire, and adapt when the situation turns bad. Getting in is only half the job.</p>
             </div>
             <div class="card">
-              <div class="tag">Roster</div>
-              <h3>Persistent mercenaries</h3>
-              <p>Recruit and manage mercenaries across classes. Level survivors, absorb losses, and rebuild when operations go wrong.</p>
+              <div class="tag">Complete</div>
+              <h3>Do the dirty work</h3>
+              <p>Secure the area, eliminate resistance, and handle objectives under fire. The contract doesn’t pay for almost.</p>
             </div>
             <div class="card">
-              <div class="tag">Co-op</div>
-              <h3>Host-authoritative LAN play</h3>
-              <p>Peer-hosted multiplayer with no dedicated servers and no recurring infrastructure. Your machine, your session.</p>
+              <div class="tag">Extract</div>
+              <h3>Make it out alive</h3>
+              <p>Extraction is the real win. The smartest teams know when to push, when to regroup, and when to get out.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="block" id="squad">
+        <div class="wrap">
+          <div class="section-head">
+            <p class="eyebrow">Your Squad</p>
+            <h2>Build a crew. Live with the consequences.</h2>
+            <p>Recruit mercenaries, learn their strengths, and bring the right tool for the job. When a merc goes down for good, they’re gone.</p>
+          </div>
+          <div class="split">
+            <div class="card">
+              <div class="tag">Merc Roles</div>
+              <h3>Choose how you fight</h3>
+              <ul class="list">
+                <li><strong style="color:#efe9d8">Vanguard</strong> — tough frontline presence when things get close.</li>
+                <li><strong style="color:#efe9d8">Marksman</strong> — precise firepower from a safer distance.</li>
+                <li><strong style="color:#efe9d8">Support</strong> — steady, reliable backbone for a squad.</li>
+                <li><strong style="color:#efe9d8">Specialist</strong> — high-risk, high-reward problem solver.</li>
+              </ul>
+            </div>
+            <div class="card">
+              <div class="tag">The Stakes</div>
+              <h3>Victory means survival</h3>
+              <p class="quote">“A successful mission isn’t the one with the most kills. It’s the one you walk away from.”</p>
+              <p style="margin-top:16px; color:var(--muted);">Bring friends, watch each other’s backs, and turn a bad contract into a legendary extraction.</p>
             </div>
           </div>
         </div>
@@ -241,64 +267,30 @@
       <section class="block" id="download">
         <div class="wrap">
           <div class="section-head">
-            <p class="eyebrow">Deploy</p>
+            <p class="eyebrow">Play Now</p>
             <h2>Download Janus</h2>
-            <p>Single-file Windows installer. It downloads the game files and Godot 4.8 if needed.</p>
+            <p>Grab the installer, rally your squad, and take your first contract.</p>
           </div>
           <div class="download-box">
             <div>
-              <h3>Janus Installer (Windows)</h3>
-              <p>Install, get a desktop shortcut, and launch into the current build.</p>
+              <h3>Janus for Windows</h3>
+              <p>Quick install. Desktop shortcut. Ready to launch.</p>
               <div class="cta-row">
                 <a class="btn btn-primary" href="Janus-Setup.exe" download>Download Janus-Setup.exe</a>
-                <a class="btn btn-secondary" href="https://github.com/andrewherubin/Janus/blob/main/docs/PLAYTEST.md">Install Notes</a>
+                <a class="btn btn-secondary" href="https://github.com/andrewherubin/Janus">View on GitHub</a>
               </div>
-              <p class="small">Install target: <code>%LOCALAPPDATA%\Janus\game</code> (default). Internet required during install.</p>
-              <div class="notice"><strong>Windows SmartScreen:</strong> the installer is unsigned for now. If prompted, choose <em>More info</em> → <em>Run anyway</em>.</div>
+              <p class="small">Windows PC required. Internet connection needed for install and updates.</p>
+              <div class="notice"><strong>Windows SmartScreen:</strong> if Windows asks, choose <em>More info</em> → <em>Run anyway</em>.</div>
             </div>
             <div>
-              <h3>Quick start</h3>
+              <h3>How to start</h3>
               <ol class="steps">
                 <li>Run <code>Janus-Setup.exe</code></li>
-                <li>Launch <strong>Janus</strong></li>
-                <li>Recruit a merc in Hub/Armory</li>
-                <li>Deploy, complete objectives, extract</li>
+                <li>Launch <strong>Janus</strong> from your desktop</li>
+                <li>Recruit your merc</li>
+                <li>Deploy, complete the contract, extract</li>
               </ol>
-              <p class="small">Co-op (LAN): one player hosts in Lobby, others join by IP (default port 7000).</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="block" id="status">
-        <div class="wrap">
-          <div class="section-head">
-            <p class="eyebrow">Current Build</p>
-            <h2>Current status</h2>
-            <p>This is an early playable build focused on the core loop. Expect rough edges and placeholder presentation.</p>
-          </div>
-          <div class="split">
-            <div class="card">
-              <div class="tag">Playable now</div>
-              <h3>In the build</h3>
-              <ul class="list">
-                <li>Hub / Armory / Contract selection / Results flow</li>
-                <li>Playable 3D mission skeleton (move, shoot, reload, objectives, extract)</li>
-                <li>Local saves and permadeath roster persistence</li>
-                <li>LAN co-op lobby + host-authoritative mission sync (early build)</li>
-                <li>Same-version join gate for multiplayer sessions</li>
-              </ul>
-            </div>
-            <div class="card">
-              <div class="tag">In progress</div>
-              <h3>Not finished yet</h3>
-              <ul class="list">
-                <li>More mission content and era variety (WWII-first right now)</li>
-                <li>Deeper combat/AI, weapon feel, and balance tuning</li>
-                <li>Full co-op polish (reconnect identity, richer replication)</li>
-                <li>Audio/visual polish and authored mission art</li>
-                <li>Signed installer and packaged export builds</li>
-              </ul>
+              <p class="small">Want to play with friends? Host a lobby and have them join your session.</p>
             </div>
           </div>
         </div>
@@ -307,11 +299,8 @@
 
     <footer class="footer">
       <div class="wrap">
-        <div>© JANUS · Early build · <span style="color:#b8bea9">Local saves only</span></div>
-        <div>
-          <a href="https://github.com/andrewherubin/Janus">GitHub</a> ·
-          <a href="https://github.com/andrewherubin/Janus/blob/main/docs/PLAYTEST.md">Install notes</a>
-        </div>
+        <div>© JANUS · <span style="color:#b8bea9">A co-op mercenary shooter by Andrew Herubin</span></div>
+        <div><a href="https://github.com/andrewherubin/Janus">GitHub</a></div>
       </div>
     </footer>
   </body>
