@@ -579,6 +579,31 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 	leg_r.position = Vector3(0.12, -0.55, 0)
 	enemy.add_child(leg_r)
 
+	var arm_l := MeshInstance3D.new()
+	var arm_box := BoxMesh.new()
+	arm_box.size = Vector3(0.12, 0.45, 0.14)
+	arm_l.mesh = arm_box
+	var arm_mat := StandardMaterial3D.new()
+	arm_mat.albedo_color = Color(0.36, 0.38, 0.32, 1.0)
+	arm_l.material_override = arm_mat
+	arm_l.position = Vector3(-0.32, 0.25, 0)
+	arm_l.rotation_degrees = Vector3(-20, 0, 0)
+	enemy.add_child(arm_l)
+	var arm_r := arm_l.duplicate() as MeshInstance3D
+	arm_r.position = Vector3(0.32, 0.25, -0.05)
+	arm_r.rotation_degrees = Vector3(-55, 0, 0)
+	enemy.add_child(arm_r)
+
+	var pack := MeshInstance3D.new()
+	var pbox := BoxMesh.new()
+	pbox.size = Vector3(0.28, 0.35, 0.16)
+	pack.mesh = pbox
+	var pmat := StandardMaterial3D.new()
+	pmat.albedo_color = Color(0.26, 0.24, 0.18, 1.0)
+	pack.material_override = pmat
+	pack.position = Vector3(0, 0.35, 0.28)
+	enemy.add_child(pack)
+
 	var col := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
 	shape.radius = 0.45
@@ -2281,18 +2306,44 @@ func _net_shot_fx(peer_id: int, from_pos: Vector3, end_pos: Vector3, hit_enemy: 
 
 func _spawn_corpse(pos: Vector3) -> void:
 	var corpse := Node3D.new()
-	corpse.position = Vector3(pos.x, 0.2, pos.z)
-	corpse.rotation_degrees = Vector3(90, randf() * 360.0, 0)
+	corpse.position = Vector3(pos.x, 0.9, pos.z)
+	corpse.rotation_degrees = Vector3(0, randf() * 360.0, 0)
 	add_child(corpse)
+
 	var body := MeshInstance3D.new()
-	var capsule := CapsuleMesh.new()
-	capsule.radius = 0.35
-	capsule.height = 1.2
-	body.mesh = capsule
+	var torso := BoxMesh.new()
+	torso.size = Vector3(0.45, 0.7, 0.25)
+	body.mesh = torso
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.28, 0.30, 0.26, 1.0)
+	mat.albedo_color = Color(0.35, 0.38, 0.30, 1.0)
 	body.material_override = mat
+	body.position = Vector3(0, 0.1, 0)
 	corpse.add_child(body)
+
+	var head := MeshInstance3D.new()
+	var h := BoxMesh.new()
+	h.size = Vector3(0.28, 0.24, 0.28)
+	head.mesh = h
+	var hmat := StandardMaterial3D.new()
+	hmat.albedo_color = Color(0.25, 0.28, 0.22, 1.0)
+	head.material_override = hmat
+	head.position = Vector3(0, 0.6, 0)
+	corpse.add_child(head)
+
+	for sx in [-0.12, 0.12]:
+		var leg := MeshInstance3D.new()
+		var l := BoxMesh.new()
+		l.size = Vector3(0.14, 0.55, 0.16)
+		leg.mesh = l
+		var lmat := StandardMaterial3D.new()
+		lmat.albedo_color = Color(0.28, 0.30, 0.26, 1.0)
+		leg.material_override = lmat
+		leg.position = Vector3(sx, -0.45, 0)
+		corpse.add_child(leg)
+
+	var tween := create_tween()
+	tween.tween_property(corpse, "rotation_degrees:x", 90.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.parallel().tween_property(corpse, "position:y", 0.2, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
 func _spawn_impact_fx(pos: Vector3, enemy_hit: bool) -> void:
