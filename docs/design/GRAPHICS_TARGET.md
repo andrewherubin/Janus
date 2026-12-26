@@ -104,6 +104,42 @@ while staying readable and performant on the reference GPU budget."
 - Relay/transition affordances stay diegetic-leaning and consistent with the
   shared command-post UI theme.
 
+### Mission HUD principle and acceptance criteria
+
+- **Clear view first:** the gameplay HUD is minimal, edge-anchored and
+  low-opacity so the center view stays unobstructed. No solid/dim full-screen
+  backdrop panel, no persistent multi-line stats/debug wall, no always-on
+  controls help line, and no mission/contract/setting/enemy-composition block
+  during normal play. Text uses muted bone/olive/amber/rust with a subtle dark
+  outline only for contrast; layout tokens target a 1080p reference and fit
+  1280x720 with ~16-24 px edge margins.
+- **Information architecture (all essential info retained, contextual):**
+  - Center: tiny 8-13 px reticle (`+` hip, dot in ADS/reload, rust `X` on
+    enemy hit, hidden while downed/dead).
+  - Top-left: single active-objective tracker — `OBJ n/total`, current
+    objective description, compact eliminate remaining count and
+    completed/extraction-ready summary; other/completed objectives hidden.
+  - Top-center: compact waypoint line (`OBJ n · 42m ahead` / `EXTRACT` /
+    `EXTRACT LOCKED`) with distance and direction.
+  - Bottom-left: vitals cluster (HP number + slim health bar, low-health /
+    downed / KIA status) and tiny teammate rows only when co-op has peers.
+  - Bottom-right: weapon name + `mag / size` ammo and low-ammo / empty /
+    reloading state.
+  - Center-lower: single contextual prompt with keycap glyph `E` + action only
+    when relevant (revive, secure/confirm, extract, locked/unavailable,
+    downed/KIA) and a 140-180 x 4-6 px progress bar only while holding or
+    reloading.
+  - Transient feedback: max 3 event-feed lines (~3 s lifetime, deduped,
+    fading) near the screen edge; subtle 15-18 px top banner that fades;
+    restrained peripheral damage flash, low-health edge vignette pulse and
+    directional hit indicator.
+  - Markers: 12 px edge-clamped markers for the active objective and extraction
+    only; no `NEXT OBJ` clutter, completed objectives hidden, extraction muted
+    when locked.
+  - Briefing/pause: HUD hidden while modal briefing/pause is open; `H` toggles
+    full HUD visibility for inspection; all HUD controls ignore mouse input so
+    gameplay capture is unchanged.
+
 ## Performance Budget and Settings
 
 Reference target from ADR-0003: 60 fps average at 1920x1080 on the reference
@@ -215,6 +251,13 @@ Automated structural/behavioural checks:
   gameplay clearance and flat playable slab preservation.
 - `tests/unit/model_assets_test.gd`: imported model/material coverage, map
   bounds/spread, world build and spawn/objective/extraction/enemy clearance.
+- `tests/unit/mission_hud_test.gd`: compact HUD layout/size bounds, edge
+  anchors/margins, pointer-transparent controls, muted palette, objective
+  tracker and eliminate count, vitals/low-health/downed/KIA + vignette,
+  co-op-only teammate rows, weapon/ammo/reload progress, contextual prompts +
+  key glyph, reticle/damage/banner fade, event-feed dedupe/cap/expiry, marker
+  filtering/waypoint text, briefing/pause hiding + `H` toggle, and mission
+  refresh integration.
 - CI `godot-tests` (headless) and `net-smoke` lobby/mission flows.
 - Local developer probe: shaders compiled and the built world rendered under a
   real Forward+ (Vulkan) render probe; this is a shader/render smoke only, not
@@ -232,9 +275,15 @@ hardware with:
    or banding.
 3. ADS/reload/recoil feel and crosshair readability; muzzle smoke/flash
    brightness; casing/impact/ambient battle pacing and readability.
-4. Enemy/ally animation review for foot sliding, arm/gun separation, flinch
+4. Mission HUD readability/subtlety/contrast over bright and dark scenes at
+   1280x720 and 1920x1080: reticle, objective/waypoint line, vitals/teammates,
+    weapon/ammo, contextual prompts/progress, transient feed/banner, damage
+   vignette/direction and markers must stay legible without blocking the view.
+   Automated tests (`tests/unit/mission_hud_test.gd`) do not replace this
+   visual check.
+5. Enemy/ally animation review for foot sliding, arm/gun separation, flinch
    readability, corpse/dropped rifle placement.
-5. 1080p frame-time capture at staging, village, strongpoint and extraction
+6. 1080p frame-time capture at staging, village, strongpoint and extraction
    under peak battle FX on the reference GPU; tune SSAO/volumetric fog/particle
    budgets and record measured results (V1-027).
 
