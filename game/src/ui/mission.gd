@@ -927,19 +927,31 @@ func _shoot() -> void:
 	var query := PhysicsRayQueryParameters3D.create(from, to)
 	query.exclude = [_player.get_rid()]
 	var hit := space.intersect_ray(query)
+	var end_pos := to
+	var did_hit_enemy := false
+	var enemy_index := -1
+	if not hit.is_empty():
+		end_pos = hit.get("position", to)
+		var collider: Variant = hit.get("collider")
+		for enemy in _enemies:
+			if not bool(enemy.get("alive", false)):
+				continue
+			var node := enemy.get("node") as CharacterBody3D
+			if node == null:
+				continue
+			if collider == node:
+				did_hit_enemy = true
+				enemy_index = int(enemy.get("index", -1))
+				break
+	if _is_net_mode():
+		rpc("_net_shot_fx", multiplayer.get_unique_id(), from, end_pos, did_hit_enemy)
+	_spawn_shot_fx(from, end_pos, did_hit_enemy, true)
+	if did_hit_enemy:
+		_request_damage_enemy(enemy_index)
+		return
 	if hit.is_empty():
 		_hit_feedback = "Miss."
 		return
-	var collider: Variant = hit.get("collider")
-	for enemy in _enemies:
-		if not bool(enemy.get("alive", false)):
-			continue
-		var node := enemy.get("node") as CharacterBody3D
-		if node == null:
-			continue
-		if collider == node:
-			_request_damage_enemy(int(enemy.get("index", -1)))
-			return
 	_hit_feedback = "Hit."
 
 
@@ -1522,6 +1534,39 @@ func _apply_extract_result(result: String) -> void:
 	GameState.mission_started = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
+
+
+@rpc("any_peer", "unreliable")
+func _net_shot_fx(peer_id: int, from_pos: Vector3, end_pos: Vector3, hit_enemy: bool) -> void:
+	if peer_id == multiplayer.get_unique_id():
+		return
+	_spawn_shot_fx(from_pos, end_pos, hit_enemy, false)
+
+
+func _spawn_shot_fx(from_pos: Vector3, end_pos: Vector3, hit_enemy: bool, is_local: bool) -> void:
+	# Simple transient tracer for playtest readability.
+	var mesh_instance := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	var length := maxf(0.2, from_pos.distance_to(end_pos))
+	box.size = Vector3(0.03, 0.03, length)
+	mesh_instance.mesh = box
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(1.0, 0.9, 0.4, 0.9) if is_local else Color(0.4, 0.8, 1.0, 0.9)
+	mat.emission_enabled = true
+	mat.emission = mat.albedo_color
+	mesh_instance.material_override = mat
+	add_child(mesh_instance)
+	var mid := (from_pos + end_pos) * 0.5
+	mesh_instance.global_position = mid
+	mesh_instance.look_at(end_pos, Vector3.UP)
+	var timer := get_tree().create_timer(0.06)
+	timer.timeout.connect(func():
+		if is_instance_valid(mesh_instance):
+			mesh_instance.queue_free()
+	)
+	if not is_local and hit_enemy:
+		# small feedback for spectators
+		pass
 
 
 func _on_session_error(message: String) -> void:
