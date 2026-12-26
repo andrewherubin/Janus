@@ -16,6 +16,7 @@ var _player_hp_by_peer: Dictionary = {}
 var _player_state_by_peer: Dictionary = {}
 var _player_bleedout_by_peer: Dictionary = {}
 var _net_sync_timer := 0.0
+var _sync_snapshot_timer := 2.0
 const PLAYER_BLEEDOUT_SECONDS := 30.0
 const PLAYER_HIT_INVULN := 0.35
 const PLAYER_REVIVE_HP := 40
@@ -1345,9 +1346,7 @@ func _request_snapshot() -> void:
 	_send_snapshot_to(sender)
 
 
-func _send_snapshot_to(peer_id: int) -> void:
-	if not multiplayer.is_server():
-		return
+func _snapshot_payload() -> Dictionary:
 	var objective_states: Array = []
 	for obj in GameState.objectives:
 		objective_states.append({"id": str(obj.id), "completed": obj.is_completed()})
@@ -1367,7 +1366,28 @@ func _send_snapshot_to(peer_id: int) -> void:
 	var player_bleedouts: Dictionary = {}
 	for key in _player_bleedout_by_peer.keys():
 		player_bleedouts[str(key)] = float(_player_bleedout_by_peer[key])
-	rpc_id(peer_id, "_apply_snapshot", objective_states, enemy_states, player_hp, player_states, player_bleedouts, _reinforcement_wave_spawned)
+	return {
+		"objectives": objective_states,
+		"enemies": enemy_states,
+		"player_hp": player_hp,
+		"player_states": player_states,
+		"player_bleedouts": player_bleedouts,
+		"reinforcement_spawned": _reinforcement_wave_spawned,
+	}
+
+
+func _send_snapshot_to(peer_id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	var p := _snapshot_payload()
+	rpc_id(peer_id, "_apply_snapshot", p["objectives"], p["enemies"], p["player_hp"], p["player_states"], p["player_bleedouts"], bool(p["reinforcement_spawned"]))
+
+
+func _broadcast_snapshot() -> void:
+	if not multiplayer.is_server() or not _is_net_mode():
+		return
+	var p := _snapshot_payload()
+	rpc("_apply_snapshot", p["objectives"], p["enemies"], p["player_hp"], p["player_states"], p["player_bleedouts"], bool(p["reinforcement_spawned"]))
 
 
 @rpc("authority", "reliable")
@@ -1533,6 +1553,11 @@ func _sync_network_transform(delta: float) -> void:
 		return
 	_net_sync_timer = 0.05
 	rpc("_net_player_transform", multiplayer.get_unique_id(), _player.global_position, _player.rotation.y)
+	if multiplayer.is_server():
+		_sync_snapshot_timer -= delta
+		if _sync_snapshot_timer <= 0.0:
+			_sync_snapshot_timer = 2.0
+			_broadcast_snapshot()
 
 
 @rpc("any_peer", "unreliable_ordered")
