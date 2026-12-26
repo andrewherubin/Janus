@@ -125,6 +125,10 @@ if ($desktop -and (Test-Path $desktop)) {
     $shortcut.TargetPath = Join-Path $repoRoot "launch.cmd"
     $shortcut.WorkingDirectory = $repoRoot
     $shortcut.Description = "Launch Janus"
+    $iconPath = Join-Path $repoRoot "game\assets\janus.ico"
+    if (Test-Path $iconPath) {
+        $shortcut.IconLocation = "$iconPath,0"
+    }
     $shortcut.Save()
     Write-Ok "Desktop shortcut created: $shortcutPath"
 } else {
@@ -139,7 +143,7 @@ Write-Host "  3. Run coverage:              python tools\dev.py coverage"
 Write-Host "  4. Launch (when available):   .\launch.cmd (or desktop shortcut)"
 Write-Host "  5. Update later:              .\update.cmd"
 Write-Host ""
-Write-Host "Godot is NOT required for the current Python core/tests." -ForegroundColor DarkGray
+Write-Host "Godot 4.8 is required to run the Godot client; Python tests do not need it." -ForegroundColor DarkGray
 exit 0
 
 

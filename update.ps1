@@ -190,6 +190,29 @@ if ($didUpdate) {
     }
 }
 
+function Update-DesktopShortcutIcon([string]$Root) {
+    $iconPath = Join-Path $Root "game\assets\janus.ico"
+    if (-not (Test-Path $iconPath)) { return }
+    $desktop = [Environment]::GetFolderPath("Desktop")
+    if (-not $desktop -or -not (Test-Path $desktop)) { return }
+    $shortcutPath = Join-Path $desktop "Janus.lnk"
+    if (-not (Test-Path $shortcutPath)) { return }
+    try {
+        $shell = New-Object -ComObject WScript.Shell
+        $shortcut = $shell.CreateShortcut($shortcutPath)
+        $shortcut.IconLocation = "$iconPath,0"
+        $shortcut.Save()
+        Write-Ok "Desktop shortcut icon refreshed"
+    } catch {
+        Write-Warn "Could not refresh desktop shortcut icon."
+    }
+}
+
+if ($didUpdate) {
+    Write-Step "Refreshing desktop shortcut icon..."
+    Update-DesktopShortcutIcon $repoRoot
+}
+
 Write-Host ""
 Write-Ok "Update complete. Restart Janus to use the new version."
 Write-Status "done" "Update complete. Restarting..." "done"

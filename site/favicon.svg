@@ -1,36 +1,80 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Janus logo">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Janus double-faced emblem">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#1a1d18"/>
-      <stop offset="100%" stop-color="#0f1210"/>
+      <stop offset="0%" stop-color="#20281d"/>
+      <stop offset="52%" stop-color="#121710"/>
+      <stop offset="100%" stop-color="#090c09"/>
     </linearGradient>
+    <radialGradient id="halo" cx="50%" cy="45%" r="58%">
+      <stop offset="0%" stop-color="#d8c46a" stop-opacity="0.20"/>
+      <stop offset="62%" stop-color="#a88a3a" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#a88a3a" stop-opacity="0"/>
+    </radialGradient>
     <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#e6d38a"/>
-      <stop offset="100%" stop-color="#a88a3a"/>
+      <stop offset="0%" stop-color="#f7eab8"/>
+      <stop offset="42%" stop-color="#dcc96f"/>
+      <stop offset="100%" stop-color="#9a782b"/>
     </linearGradient>
-    <filter id="glow" x="-10%" y="-10%" width="130%" height="140%">
-      <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#d8c46a" flood-opacity="0.25"/>
-    </filter>
+    <linearGradient id="goldDark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#b99b4a"/>
+      <stop offset="100%" stop-color="#6f5621"/>
+    </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="96" fill="url(#bg)"/>
-  <rect x="28" y="28" width="456" height="456" rx="76" fill="none" stroke="#3a3f35" stroke-width="4"/>
-  <rect x="44" y="44" width="424" height="424" rx="64" fill="none" stroke="#7a6a3a" stroke-width="2" opacity="0.6"/>
-  <!-- split Janus mark -->
-  <g filter="url(#glow)" fill="none" stroke="url(#gold)" stroke-width="10" stroke-linecap="square">
-    <line x1="256" y1="120" x2="256" y2="360"/>
-    <path d="M256 140 C210 140 170 170 160 220 C150 270 170 320 210 340 L210 360"/>
-    <path d="M256 140 C302 140 342 170 352 220 C362 270 342 320 302 340 L302 360"/>
-    <path d="M210 220 L175 220" />
-    <path d="M302 220 L337 220" />
-    <path d="M210 270 L185 285" />
-    <path d="M302 270 L327 285" />
-  </g>
+
+  <rect width="512" height="512" rx="100" fill="url(#bg)"/>
+  <rect width="512" height="512" rx="100" fill="url(#halo)"/>
+  <rect x="26" y="26" width="460" height="460" rx="78" fill="none" stroke="#9b813a" stroke-width="5" opacity="0.9"/>
+  <rect x="46" y="46" width="420" height="420" rx="62" fill="none" stroke="#4c5b43" stroke-width="3" opacity="0.85"/>
+
+  <circle cx="256" cy="246" r="170" fill="none" stroke="url(#goldDark)" stroke-width="7" opacity="0.9"/>
+  <circle cx="256" cy="246" r="155" fill="none" stroke="#d8c46a" stroke-width="2" opacity="0.30"/>
+
   <g fill="url(#gold)">
-    <circle cx="210" cy="220" r="7"/>
-    <circle cx="302" cy="220" r="7"/>
-    <rect x="206" y="350" width="8" height="30" />
-    <rect x="298" y="350" width="8" height="30" />
-    <rect x="214" y="372" width="84" height="8" />
+    <path d="M234 129
+      C214 123 191 127 174 139
+      C160 149 153 162 151 177
+      C150 189 145 199 138 208
+      L106 235
+      C103 242 110 247 121 248
+      L149 248
+      C143 252 135 255 135 261
+      C135 265 142 266 148 267
+      L141 271
+      C138 275 141 278 148 280
+      C154 283 154 291 161 299
+      C149 306 140 315 138 325
+      C149 328 163 325 177 326
+      C194 329 212 335 234 343 Z"/>
+    <path d="M278 129
+      C298 123 321 127 338 139
+      C352 149 359 162 361 177
+      C362 189 367 199 374 208
+      L406 235
+      C409 242 402 247 391 248
+      L363 248
+      C369 252 377 255 377 261
+      C377 265 370 266 364 267
+      L371 271
+      C374 275 371 278 364 280
+      C358 283 358 291 351 299
+      C363 306 372 315 374 325
+      C363 328 349 325 335 326
+      C318 329 300 335 278 343 Z"/>
   </g>
-  <text x="256" y="438" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="64" letter-spacing="18" fill="url(#gold)">JANUS</text>
+
+  <g fill="#121710">
+    <path d="M161 193 L199 180 L191 200 L160 207 Z"/>
+    <path d="M351 193 L313 180 L321 200 L352 207 Z"/>
+  </g>
+  <path d="M170 176 L221 171" fill="none" stroke="#7c6126" stroke-width="5" stroke-linecap="round"/>
+  <path d="M342 176 L291 171" fill="none" stroke="#7c6126" stroke-width="5" stroke-linecap="round"/>
+  <path d="M153 163 C170 147 199 136 234 137" fill="none" stroke="#151a13" stroke-width="4" stroke-linecap="round"/>
+  <path d="M359 163 C342 147 313 136 278 137" fill="none" stroke="#151a13" stroke-width="4" stroke-linecap="round"/>
+  <path d="M210 203 C222 206 224 222 211 228" fill="none" stroke="#7c6126" stroke-width="5" stroke-linecap="round"/>
+  <path d="M302 203 C290 206 288 222 301 228" fill="none" stroke="#7c6126" stroke-width="5" stroke-linecap="round"/>
+
+  <g fill="url(#gold)" opacity="0.95">
+    <path d="M256 88 L264 96 L256 104 L248 96 Z"/>
+    <path d="M256 386 L264 394 L256 402 L248 394 Z"/>
+  </g>
 </svg>
