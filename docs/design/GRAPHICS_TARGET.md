@@ -140,6 +140,44 @@ while staying readable and performant on the reference GPU budget."
     full HUD visibility for inspection; all HUD controls ignore mouse input so
     gameplay capture is unchanged.
 
+## Command-Post UI Design System (Menu Screens, V1-072 / V1-073)
+
+- **Palette and mood:** grounded bone/olive/field-green panels with brass/amber
+  accents and restrained rust warnings; no neon, no arcade gradients and no
+  low-contrast grey-on-grey micro text. Text stays readable at 1280x720 and
+  1920x1080 with 13-15 px body copy and 11 px micro labels reserved for
+  metadata/chips.
+- **Backdrop and motif:** each screen stacks a deep vertical gradient, a
+  procedural `CommandBackdrop` (subtle grid, deterministic paper grain,
+  registration ticks, ruler ticks, compass-rose watermark and vignette) and
+  brass top rails. `CommandEmblem` insignia appear on branding/summary
+  surfaces. Art stays low-alpha under content and ignores mouse input.
+- **Surface hierarchy:** shadowed panel kinds (base, inset, hero with top
+  accent rail, status strip, card, banner, brass callout, rail callout, modal)
+  plus framed header logo plate/rule. Buttons show unmistakable
+  primary/secondary/ghost/danger hierarchy with hover, pressed, disabled and
+  expanded focus-ring states; cards/class cards use accent left rails and
+  active chips; chips, keycaps, status dots and stat tiles group dense data
+  into scannable units instead of text walls.
+- **Screen flow:** Boot presents identity, tag chips, grouped Build & Updater
+  card and a prominent Play action; Hub leads with a next-step command strip,
+  scannable roster cards, 3D showroom stat tiles/specialization rail and a
+  clear recruit path; Armory groups roster/loadout, contract cards and mission
+  brief/checklist with a single gated Deploy action; Lobby shows connection/
+  squad chips, copyable host address, squad slots and lock/start hierarchy;
+  Results is a scannable after-action report with outcome banner, meta chips,
+  grouped rewards/progression/unlock panels, squad manifest and context-aware
+  primary action; Settings groups Aim/Display preferences with keycap control
+  reference and explicit saved/unsaved feedback.
+- **Motion and focus:** short (<=0.2 s) headless-safe screen entrance fades
+  only (no blocking transitions), initial keyboard focus on the primary
+  action, tooltips on key actions/fields, and implicit Godot focus traversal
+  between controls. Headless tests never depend on animation timing.
+- **Readability/layout QA:** automated stress checks assert menu roots fit
+  within 1280x720 content bounds with a full roster and hard contract; manual
+  visual QA at 1280x720 and 1920x1080 on real scenes is still required before
+  closing V1-072/V1-073/V1-078.
+
 ## Performance Budget and Settings
 
 Reference target from ADR-0003: 60 fps average at 1920x1080 on the reference
@@ -258,6 +296,13 @@ Automated structural/behavioural checks:
   key glyph, reticle/damage/banner fade, event-feed dedupe/cap/expiry, marker
   filtering/waypoint text, briefing/pause hiding + `H` toggle, and mission
   refresh integration.
+- `tests/unit/ui_polish_test.gd`: layered backdrop/emblem and headless-safe
+  entrance/focus helpers, panel/button depth/focus states, keycap/stat-tile/
+  divider/chip helpers, Boot identity/updater grouping/primary action, Hub
+  command strip/roster cards/empty state, Armory readiness/checklist/gating,
+  Lobby chips/squad slots/copyable host address, Results outcome banner/meta
+  chips/progression panels/primary-action swap, Settings grouping/keycaps, and
+  1280x720 full-roster/hard-contract fit checks.
 - CI `godot-tests` (headless) and `net-smoke` lobby/mission flows.
 - Local developer probe: shaders compiled and the built world rendered under a
   real Forward+ (Vulkan) render probe; this is a shader/render smoke only, not
@@ -283,7 +328,12 @@ hardware with:
    visual check.
 5. Enemy/ally animation review for foot sliding, arm/gun separation, flinch
    readability, corpse/dropped rifle placement.
-6. 1080p frame-time capture at staging, village, strongpoint and extraction
+6. Menu UI visual QA (Boot, Hub, Armory, Lobby, Results, Settings) at
+   1280x720 and 1920x1080: backdrop/grain subtlety, contrast of chips/panels,
+   hover/pressed/focus/disabled visibility, 3D preview framing, reveal modal,
+   lobby squad slots, results banner/manifest density, and keyboard focus order.
+   Automated tests (`tests/unit/ui_polish_test.gd`) do not replace this check.
+7. 1080p frame-time capture at staging, village, strongpoint and extraction
    under peak battle FX on the reference GPU; tune SSAO/volumetric fog/particle
    budgets and record measured results (V1-027).
 

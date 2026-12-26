@@ -39,6 +39,7 @@ func _ready() -> void:
 	_version_label.text = "Version: %s" % _local_version()
 	_status_label.text = "Update status: not checked."
 	_refresh_legacy_launcher_once()
+	UITheme.request_focus(find_child("PlayButton", true, false) as Control)
 
 
 func _ensure_imported_models() -> void:
@@ -67,7 +68,8 @@ func _build_ui() -> void:
 	UITheme.apply_theme(self)
 	UITheme.add_backdrop(self)
 	var margin := UITheme.add_screen_margin(self)
-	var panel := UITheme.make_panel("hero", 22)
+	var panel := UITheme.make_panel("hero", 20)
+	panel.name = "BootMainPanel"
 	margin.add_child(panel)
 
 	var root := HBoxContainer.new()
@@ -75,44 +77,72 @@ func _build_ui() -> void:
 	root.add_theme_constant_override("separation", UITheme.SPACE_LG)
 	panel.add_child(root)
 
-	# Left: brand, pitch, version/status
+	# Left: brand, pitch, version/status and updater controls
 	var left := VBoxContainer.new()
 	left.name = "BootBrandColumn"
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.size_flags_stretch_ratio = 1.25
-	left.add_theme_constant_override("separation", 9)
+	left.add_theme_constant_override("separation", 8)
 	root.add_child(left)
 
 	var brand_row := HBoxContainer.new()
-	brand_row.add_theme_constant_override("separation", 16)
+	brand_row.name = "BootBrandRow"
+	brand_row.add_theme_constant_override("separation", 14)
 	left.add_child(brand_row)
 
+	var logo_frame := PanelContainer.new()
+	logo_frame.name = "BootLogoFrame"
+	logo_frame.custom_minimum_size = Vector2(92.0, 92.0)
+	logo_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	logo_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var logo_style := UITheme.panel_box(Color(0.070, 0.085, 0.072, 0.97), UITheme.COLOR_BRASS_PALE, 1, 9, 10)
+	logo_style.border_width_top = 2
+	logo_style.shadow_color = Color(0.0, 0.0, 0.0, 0.38)
+	logo_style.shadow_size = 8
+	logo_style.shadow_offset = Vector2(0.0, 3.0)
+	logo_frame.add_theme_stylebox_override("panel", logo_style)
+	brand_row.add_child(logo_frame)
 	var logo_tex := load("res://game/assets/logo.svg")
 	if logo_tex is Texture2D:
 		var logo := TextureRect.new()
 		logo.name = "BootLogo"
 		logo.texture = logo_tex as Texture2D
-		logo.custom_minimum_size = Vector2(104.0, 104.0)
 		logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		logo.custom_minimum_size = Vector2(70.0, 70.0)
 		logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		brand_row.add_child(logo)
+		logo_frame.add_child(logo)
+	else:
+		var fallback_emblem := UITheme.make_emblem(70.0, UITheme.COLOR_GOLD, 0.9)
+		fallback_emblem.name = "BootLogo"
+		logo_frame.add_child(fallback_emblem)
 
 	var brand_text := VBoxContainer.new()
+	brand_text.name = "BootBrandText"
 	brand_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	brand_text.alignment = BoxContainer.ALIGNMENT_CENTER
 	brand_text.add_theme_constant_override("separation", 0)
 	brand_row.add_child(brand_text)
 
-	var eyebrow := UITheme.make_label("CO-OP MERCENARY OPERATIONS", UITheme.FONT_SMALL, Color(0.72, 0.68, 0.44, 1.0), false)
+	var eyebrow := UITheme.make_label("CO-OP MERCENARY OPERATIONS", UITheme.FONT_SMALL, UITheme.COLOR_BRASS_PALE, false)
+	eyebrow.name = "BootEyebrow"
 	brand_text.add_child(eyebrow)
-	var title := UITheme.make_label("JANUS", 60, UITheme.COLOR_GOLD, false)
+	var title := UITheme.make_label("JANUS", 52, UITheme.COLOR_GOLD, false)
 	title.name = "BootTitle"
 	brand_text.add_child(title)
-	var subtitle := UITheme.make_label("Historical extraction contracts. Persistent roster. Permadeath.", 16, UITheme.COLOR_TEXT, true)
+	var subtitle := UITheme.make_label("Historical extraction contracts. Persistent roster. Permadeath.", 15, UITheme.COLOR_TEXT, true)
 	brand_text.add_child(subtitle)
 
-	var divider := UITheme.make_divider(Color(0.52, 0.47, 0.30, 0.9), 2)
+	var tags := HBoxContainer.new()
+	tags.name = "BootTags"
+	tags.add_theme_constant_override("separation", 6)
+	left.add_child(tags)
+	for tag in ["WWII", "1-7 LAN CO-OP", "PERMADEATH", "LOCAL SAVES"]:
+		var chip := UITheme.make_chip(str(tag), UITheme.COLOR_BRASS_PALE, false)
+		chip.name = "BootTag_%s" % str(tag).to_lower().replace(" ", "_")
+		tags.add_child(chip)
+
+	var divider := UITheme.make_divider(Color(0.55, 0.48, 0.29, 0.85), 2)
 	left.add_child(divider)
 
 	var desc := UITheme.make_label(
@@ -124,34 +154,58 @@ func _build_ui() -> void:
 	left.add_child(desc)
 
 	var meta_panel := UITheme.make_panel("alt", 10)
+	meta_panel.name = "UpdaterPanel"
 	left.add_child(meta_panel)
 	var meta_v := VBoxContainer.new()
-	meta_v.add_theme_constant_override("separation", 3)
+	meta_v.add_theme_constant_override("separation", 4)
 	meta_panel.add_child(meta_v)
-	var meta_title := UITheme.make_label("BUILD & UPDATER", UITheme.FONT_MICRO, UITheme.COLOR_GOLD, false)
-	meta_v.add_child(meta_title)
-	_version_label = UITheme.make_label("", UITheme.FONT_SMALL, Color(0.76, 0.78, 0.82, 1.0), true)
+	var meta_title_row := UITheme.make_section_header("Build & Updater", "NO TELEMETRY", UITheme.COLOR_BRASS_PALE)
+	meta_v.add_child(meta_title_row)
+	_version_label = UITheme.make_label("", UITheme.FONT_SMALL, Color(0.82, 0.84, 0.78, 1.0), true)
 	_version_label.name = "VersionLabel"
 	meta_v.add_child(_version_label)
 	_status_label = UITheme.make_label("", UITheme.FONT_SMALL, UITheme.COLOR_MUTED, true)
 	_status_label.name = "UpdateStatusLabel"
 	meta_v.add_child(_status_label)
-	_update_progress = UITheme.make_progress_bar(0.0, 100.0, UITheme.COLOR_GOLD, 19.0)
+	_update_progress = UITheme.make_progress_bar(0.0, 100.0, UITheme.COLOR_GOLD, 18.0)
 	_update_progress.name = "UpdateProgressBar"
 	_update_progress.show_percentage = true
 	_update_progress.visible = false
 	meta_v.add_child(_update_progress)
 
+	_check_button = _make_button("Check for Updates", false)
+	_check_button.name = "CheckUpdatesButton"
+	_check_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_check_button.custom_minimum_size = Vector2(0.0, 36.0)
+	_check_button.tooltip_text = "Check VERSION and remote commits for a newer build."
+	_check_button.pressed.connect(_on_check_updates_pressed)
+	_update_button = _make_button("Update & Restart", false)
+	_update_button.name = "UpdateRestartButton"
+	_update_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_update_button.custom_minimum_size = Vector2(0.0, 36.0)
+	_update_button.tooltip_text = "Download, apply and relaunch when an update is available."
+	_update_button.disabled = true
+	_update_button.pressed.connect(_on_update_pressed)
+	var updater_actions := HBoxContainer.new()
+	updater_actions.name = "UpdaterActions"
+	updater_actions.add_theme_constant_override("separation", 8)
+	updater_actions.add_child(_check_button)
+	updater_actions.add_child(_update_button)
+	meta_v.add_child(updater_actions)
+
 	var has_roster := not GameState.roster.is_empty()
 	var left_spacer := Control.new()
 	left_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	left.add_child(left_spacer)
+	var hint_panel := UITheme.make_panel("rail", 10)
+	hint_panel.name = "BootStartHintPanel"
 	var hint_text := "Tip: start in Hub, recruit a merc, then deploy from Armory."
 	if not has_roster:
 		hint_text = "START HERE: Click Play / Hub -> Recruit a mercenary -> Deploy."
 	var hint := UITheme.make_label(hint_text, UITheme.FONT_SMALL, UITheme.COLOR_GOLD_BRIGHT, true)
 	hint.name = "StartHint"
-	left.add_child(hint)
+	hint_panel.add_child(hint)
+	left.add_child(hint_panel)
 
 	# Middle: active operative showcase
 	var middle := VBoxContainer.new()
@@ -162,21 +216,30 @@ func _build_ui() -> void:
 	middle.add_theme_constant_override("separation", 0)
 	root.add_child(middle)
 	var operative_panel := UITheme.make_panel("panel", 12)
+	operative_panel.name = "BootOperativePanel"
 	operative_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	middle.add_child(operative_panel)
 	var op_v := VBoxContainer.new()
-	op_v.add_theme_constant_override("separation", 6)
+	op_v.add_theme_constant_override("separation", 7)
 	operative_panel.add_child(op_v)
-	op_v.add_child(UITheme.make_section_title("Active Operative"))
+	var op_header := HBoxContainer.new()
+	op_header.add_theme_constant_override("separation", 8)
+	op_v.add_child(op_header)
+	var op_title := UITheme.make_section_header("Active Operative", "SHOWROOM", UITheme.COLOR_GOLD)
+	op_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	op_header.add_child(op_title)
 	var active_merc: MercenaryData = GameState.get_active_merc()
 	var boot_preview := MercenaryModelPreview.new()
 	boot_preview.name = "BootModelPreview"
-	boot_preview.custom_minimum_size = Vector2(0.0, 240.0)
+	boot_preview.custom_minimum_size = Vector2(0.0, 220.0)
 	boot_preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	op_v.add_child(boot_preview)
+	var operative_stage := UITheme.make_panel("alt", 9)
+	operative_stage.name = "BootOperativeStage"
+	op_v.add_child(operative_stage)
 	var op_summary := UITheme.make_label("", UITheme.FONT_SMALL, UITheme.COLOR_TEXT, true)
 	op_summary.name = "BootOperativeSummary"
-	op_v.add_child(op_summary)
+	operative_stage.add_child(op_summary)
 	if active_merc != null:
 		boot_preview.visible = true
 		boot_preview.set_merc(active_merc)
@@ -191,7 +254,7 @@ func _build_ui() -> void:
 		op_summary.text = "No active mercenary yet.\nOpen the Hub to recruit your first operative."
 
 	# Right: main menu
-	var right_panel := UITheme.make_panel("card", 14)
+	var right_panel := UITheme.make_panel("modal", 16)
 	right_panel.name = "BootMenuPanel"
 	right_panel.custom_minimum_size = Vector2(304.0, 0.0)
 	root.add_child(right_panel)
@@ -201,48 +264,48 @@ func _build_ui() -> void:
 	right.add_theme_constant_override("separation", 9)
 	right_panel.add_child(right)
 
+	var menu_kicker := UITheme.make_label("COMMAND POST", UITheme.FONT_MICRO, UITheme.COLOR_BRASS_PALE, false)
+	menu_kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	right.add_child(menu_kicker)
 	var menu_title := UITheme.make_label("MAIN MENU", UITheme.FONT_HEADING, UITheme.COLOR_GOLD, false)
 	menu_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	right.add_child(menu_title)
-	right.add_child(UITheme.make_divider())
+	right.add_child(UITheme.make_divider(Color(0.52, 0.45, 0.27, 0.75)))
 
 	var play := _make_button("START HERE - Play / Hub" if not has_roster else "Play / Hub", true)
 	play.name = "PlayButton"
+	play.custom_minimum_size = Vector2(280.0, 50.0)
+	play.tooltip_text = "Open the Hub to manage your roster and deploy."
 	play.pressed.connect(func(): get_tree().change_scene_to_file("res://game/src/ui/hub.tscn"))
 	right.add_child(play)
 
 	var multi := _make_button("Multiplayer Lobby", false)
 	multi.name = "LobbyButton"
+	multi.tooltip_text = "Host or join a LAN co-op session."
 	multi.pressed.connect(func(): get_tree().change_scene_to_file("res://game/src/ui/lobby.tscn"))
 	right.add_child(multi)
 
 	var settings := _make_button("Settings / Controls", false)
 	settings.name = "SettingsButton"
+	settings.tooltip_text = "Review controls and tune local preferences."
 	settings.pressed.connect(func(): get_tree().change_scene_to_file("res://game/src/ui/settings.tscn"))
 	right.add_child(settings)
 
 	var menu_divider := UITheme.make_divider()
 	right.add_child(menu_divider)
 
-	_check_button = _make_button("Check for Updates", false)
-	_check_button.name = "CheckUpdatesButton"
-	_check_button.pressed.connect(_on_check_updates_pressed)
-	right.add_child(_check_button)
-
-	_update_button = _make_button("Update & Restart", false)
-	_update_button.name = "UpdateRestartButton"
-	_update_button.disabled = true
-	_update_button.pressed.connect(_on_update_pressed)
-	right.add_child(_update_button)
-
 	var quit := _make_button("Quit", false)
 	quit.name = "QuitButton"
+	quit.custom_minimum_size = Vector2(280.0, 40.0)
+	UITheme.style_button(quit, "ghost")
+	quit.tooltip_text = "Close Janus."
 	quit.pressed.connect(func(): get_tree().quit())
 	right.add_child(quit)
 
 	var footer := UITheme.make_label("Local saves only. No telemetry. Zero recurring cost.", UITheme.FONT_MICRO, UITheme.COLOR_DIM, true)
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	right.add_child(footer)
+	UITheme.play_entrance(root, 0.0, 0.18)
 
 
 func _make_button(text: String, primary: bool) -> Button:

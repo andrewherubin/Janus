@@ -2,28 +2,41 @@ class_name UITheme
 extends RefCounted
 
 ## Shared UI theme/style helpers for the Janus menu screens (headless-safe).
+## Grounded WWII command-post system: bone/olive/field-green panels, brass
+## accents, restrained rust warnings and clear focus/hover hierarchy.
+
+const CommandBackdropScript = preload("res://game/src/ui/command_backdrop.gd")
+const CommandEmblemScript = preload("res://game/src/ui/command_emblem.gd")
 
 const COLOR_BG := Color(0.050, 0.060, 0.055, 1.0)
-const COLOR_BG_DEEP := Color(0.032, 0.040, 0.036, 1.0)
-const COLOR_PANEL := Color(0.095, 0.110, 0.098, 0.97)
-const COLOR_PANEL_ALT := Color(0.072, 0.086, 0.076, 0.97)
-const COLOR_CARD := Color(0.125, 0.145, 0.125, 0.97)
-const COLOR_CARD_HOVER := Color(0.165, 0.190, 0.160, 0.98)
-const COLOR_CARD_SELECTED := Color(0.190, 0.205, 0.150, 1.0)
-const COLOR_BORDER := Color(0.290, 0.320, 0.240, 1.0)
+const COLOR_BG_DEEP := Color(0.030, 0.038, 0.034, 1.0)
+const COLOR_PANEL := Color(0.095, 0.112, 0.098, 0.975)
+const COLOR_PANEL_ALT := Color(0.070, 0.085, 0.074, 0.975)
+const COLOR_CARD := Color(0.122, 0.142, 0.122, 0.975)
+const COLOR_CARD_HOVER := Color(0.162, 0.188, 0.158, 0.985)
+const COLOR_CARD_SELECTED := Color(0.188, 0.205, 0.148, 1.0)
+const COLOR_BORDER := Color(0.300, 0.330, 0.250, 1.0)
 const COLOR_BORDER_SOFT := Color(0.185, 0.215, 0.170, 1.0)
-const COLOR_BORDER_STRONG := Color(0.560, 0.480, 0.280, 1.0)
+const COLOR_BORDER_STRONG := Color(0.590, 0.500, 0.290, 1.0)
 const COLOR_GOLD := Color(0.900, 0.780, 0.450, 1.0)
 const COLOR_GOLD_BRIGHT := Color(0.980, 0.880, 0.580, 1.0)
 const COLOR_GOLD_DARK := Color(0.110, 0.095, 0.055, 1.0)
-const COLOR_TEXT := Color(0.910, 0.920, 0.870, 1.0)
-const COLOR_MUTED := Color(0.640, 0.680, 0.620, 1.0)
+const COLOR_TEXT := Color(0.915, 0.925, 0.875, 1.0)
+const COLOR_MUTED := Color(0.650, 0.685, 0.625, 1.0)
 const COLOR_DIM := Color(0.450, 0.490, 0.440, 1.0)
 const COLOR_SUCCESS := Color(0.580, 0.860, 0.600, 1.0)
 const COLOR_WARNING := Color(0.960, 0.790, 0.380, 1.0)
 const COLOR_DANGER := Color(0.940, 0.430, 0.370, 1.0)
 const COLOR_INFO := Color(0.520, 0.760, 0.880, 1.0)
 const COLOR_ACCENT_LINE := Color(0.520, 0.450, 0.250, 0.90)
+const COLOR_BRASS_DEEP := Color(0.235, 0.185, 0.090, 1.0)
+const COLOR_BRASS_PALE := Color(0.745, 0.675, 0.445, 1.0)
+const COLOR_OLIVE := Color(0.185, 0.215, 0.155, 1.0)
+const COLOR_OLIVE_DEEP := Color(0.112, 0.135, 0.105, 1.0)
+const COLOR_PAPER := Color(0.875, 0.840, 0.720, 1.0)
+const COLOR_RUST := Color(0.720, 0.420, 0.250, 1.0)
+const COLOR_SHADOW := Color(0.0, 0.0, 0.0, 0.34)
+const COLOR_FOCUS := Color(0.980, 0.880, 0.580, 0.95)
 
 const FONT_DISPLAY := 34
 const FONT_TITLE := 26
@@ -42,8 +55,8 @@ const SCREEN_MARGIN_Y := 18
 
 const RARITY_COLORS := {
 	"common": Color(0.72, 0.76, 0.70, 1.0),
-	"uncommon": Color(0.48, 0.80, 0.52, 1.0),
-	"rare": Color(0.42, 0.70, 0.95, 1.0),
+	"uncommon": Color(0.50, 0.82, 0.54, 1.0),
+	"rare": Color(0.48, 0.74, 0.97, 1.0),
 }
 
 
@@ -80,12 +93,13 @@ static func build_theme() -> Theme:
 	theme.set_color("font_disabled_color", "Button", COLOR_DIM)
 	theme.set_font_size("font_size", "Button", FONT_BODY)
 
-	var line_normal := panel_box(COLOR_BG_DEEP, COLOR_BORDER, 1, 5, 8)
-	line_normal.content_margin_left = 10.0
-	line_normal.content_margin_right = 10.0
-	var line_focus := panel_box(COLOR_BG_DEEP, COLOR_GOLD, 1, 5, 8)
-	line_focus.content_margin_left = 10.0
-	line_focus.content_margin_right = 10.0
+	var line_normal := _spaced_box(Color(0.050, 0.064, 0.055, 1.0), COLOR_BORDER, 1, 5, 12, 8)
+	line_normal.shadow_color = Color(0.0, 0.0, 0.0, 0.22)
+	line_normal.shadow_size = 3
+	line_normal.shadow_offset = Vector2(0.0, 1.0)
+	var line_focus := _spaced_box(Color(0.062, 0.078, 0.064, 1.0), COLOR_GOLD, 2, 5, 12, 8)
+	line_focus.shadow_color = Color(COLOR_GOLD.r, COLOR_GOLD.g, COLOR_GOLD.b, 0.18)
+	line_focus.shadow_size = 4
 	theme.set_stylebox("normal", "LineEdit", line_normal)
 	theme.set_stylebox("focus", "LineEdit", line_focus)
 	theme.set_color("font_color", "LineEdit", COLOR_TEXT)
@@ -94,23 +108,37 @@ static func build_theme() -> Theme:
 	theme.set_font_size("font_size", "LineEdit", FONT_BODY)
 
 	theme.set_color("font_color", "CheckButton", COLOR_TEXT)
-	theme.set_color("font_hover_color", "CheckButton", COLOR_TEXT)
+	theme.set_color("font_hover_color", "CheckButton", COLOR_GOLD_BRIGHT)
 	theme.set_color("font_pressed_color", "CheckButton", COLOR_TEXT)
 	theme.set_font_size("font_size", "CheckButton", FONT_BODY)
 
-	var slider_track := panel_box(Color(0.16, 0.18, 0.15, 1.0), COLOR_BORDER_SOFT, 0, 3, 0)
-	slider_track.content_margin_top = 3.0
-	slider_track.content_margin_bottom = 3.0
-	var slider_fill := panel_box(COLOR_GOLD.darkened(0.25), COLOR_GOLD, 0, 3, 0)
-	slider_fill.content_margin_top = 3.0
-	slider_fill.content_margin_bottom = 3.0
+	var slider_track := _spaced_box(Color(0.11, 0.13, 0.11, 1.0), COLOR_BORDER_SOFT, 1, 4, 0, 4)
+	slider_track.content_margin_top = 4.0
+	slider_track.content_margin_bottom = 4.0
+	var slider_fill := _spaced_box(COLOR_GOLD.darkened(0.25), COLOR_GOLD, 0, 4, 0, 4)
+	slider_fill.content_margin_top = 4.0
+	slider_fill.content_margin_bottom = 4.0
 	theme.set_stylebox("slider", "HSlider", slider_track)
 	theme.set_stylebox("grabber_area", "HSlider", slider_fill)
 	theme.set_stylebox("grabber_area_highlight", "HSlider", slider_fill)
 
-	theme.set_stylebox("background", "ProgressBar", panel_box(Color(0.11, 0.13, 0.11, 1.0), COLOR_BORDER_SOFT, 1, 4, 0))
-	theme.set_stylebox("fill", "ProgressBar", panel_box(COLOR_GOLD, COLOR_GOLD, 0, 4, 0))
+	var bar_bg := panel_box(Color(0.085, 0.105, 0.088, 1.0), COLOR_BORDER_SOFT, 1, 5, 0)
+	bar_bg.shadow_color = Color(0.0, 0.0, 0.0, 0.24)
+	bar_bg.shadow_size = 2
+	bar_bg.shadow_offset = Vector2(0.0, 1.0)
+	var bar_fill := panel_box(COLOR_GOLD, COLOR_GOLD_BRIGHT, 0, 5, 0)
+	theme.set_stylebox("background", "ProgressBar", bar_bg)
+	theme.set_stylebox("fill", "ProgressBar", bar_fill)
 	theme.set_font_size("font_size", "ProgressBar", FONT_MICRO)
+	theme.set_color("font_color", "ProgressBar", COLOR_TEXT)
+
+	var tooltip := panel_box(Color(0.075, 0.090, 0.078, 0.98), COLOR_BORDER_STRONG, 1, 5, 8)
+	tooltip.shadow_color = COLOR_SHADOW
+	tooltip.shadow_size = 6
+	tooltip.shadow_offset = Vector2(0.0, 2.0)
+	theme.set_stylebox("panel", "TooltipPanel", tooltip)
+	theme.set_color("font_color", "TooltipLabel", COLOR_TEXT)
+	theme.set_font_size("font_size", "TooltipLabel", FONT_SMALL)
 	return theme
 
 
@@ -127,6 +155,14 @@ static func panel_box(
 	box.set_border_width_all(border_width)
 	box.set_corner_radius_all(radius)
 	box.set_content_margin_all(margin)
+	box.anti_aliasing = true
+	return box
+
+
+static func _shadowed(box: StyleBoxFlat, size: int = 6, alpha: float = 0.30, offset_y: float = 2.0) -> StyleBoxFlat:
+	box.shadow_color = Color(0.0, 0.0, 0.0, alpha)
+	box.shadow_size = size
+	box.shadow_offset = Vector2(0.0, offset_y)
 	return box
 
 
@@ -147,14 +183,22 @@ static func _spaced_box(
 
 
 static func _focus_box(accent: Color) -> StyleBoxFlat:
-	var box := panel_box(Color(0.0, 0.0, 0.0, 0.0), accent, 2, 6, 0)
+	var box := panel_box(Color(0.0, 0.0, 0.0, 0.0), accent, 2, 7, 0)
 	box.draw_center = false
+	box.expand_margin_left = 2.0
+	box.expand_margin_right = 2.0
+	box.expand_margin_top = 2.0
+	box.expand_margin_bottom = 2.0
+	box.shadow_color = Color(accent.r, accent.g, accent.b, 0.32)
+	box.shadow_size = 4
 	return box
 
 
 static func _card_box(bg: Color, border: Color, accent: Color, accent_width: int, radius: int = 7) -> StyleBoxFlat:
-	var box := _spaced_box(bg, border, 1, radius, 10, 8)
+	var box := _spaced_box(bg, border, 1, radius, 11, 8)
+	_shadowed(box, 4, 0.26, 2.0)
 	box.border_width_left = accent_width
+	box.border_width_top = 1
 	box.border_color = border
 	if accent_width > 1:
 		box.border_color = accent
@@ -164,12 +208,20 @@ static func _card_box(bg: Color, border: Color, accent: Color, accent_width: int
 static func _button_style_set(variant: String, accent: Color = COLOR_GOLD) -> Dictionary:
 	match variant:
 		"primary":
+			var p_normal := _spaced_box(COLOR_GOLD, COLOR_GOLD_BRIGHT, 1, 5, 16, 10)
+			_shadowed(p_normal, 5, 0.32, 2.0)
+			var p_hover := _spaced_box(COLOR_GOLD_BRIGHT, Color(1.0, 0.96, 0.78, 1.0), 1, 5, 16, 10)
+			_shadowed(p_hover, 7, 0.36, 2.0)
+			var p_pressed := _spaced_box(COLOR_GOLD.darkened(0.16), COLOR_GOLD, 1, 5, 16, 10)
+			_shadowed(p_pressed, 2, 0.28, 1.0)
+			p_pressed.expand_margin_top = 1.0
+			var p_disabled := _spaced_box(Color(0.20, 0.21, 0.17, 0.9), COLOR_BORDER_SOFT, 1, 5, 16, 10)
 			return {
-				"normal": _spaced_box(COLOR_GOLD, COLOR_GOLD_BRIGHT, 1, 6, 16, 10),
-				"hover": _spaced_box(COLOR_GOLD_BRIGHT, Color(1.0, 0.96, 0.78, 1.0), 1, 6, 16, 10),
-				"pressed": _spaced_box(COLOR_GOLD.darkened(0.16), COLOR_GOLD, 1, 6, 16, 10),
-				"disabled": _spaced_box(Color(0.20, 0.21, 0.17, 0.9), COLOR_BORDER_SOFT, 1, 6, 16, 10),
-				"focus": _focus_box(COLOR_GOLD_BRIGHT),
+				"normal": p_normal,
+				"hover": p_hover,
+				"pressed": p_pressed,
+				"disabled": p_disabled,
+				"focus": _focus_box(COLOR_FOCUS),
 				"fg": COLOR_GOLD_DARK,
 				"fg_hover": COLOR_GOLD_DARK,
 			}
@@ -181,22 +233,26 @@ static func _button_style_set(variant: String, accent: Color = COLOR_GOLD) -> Di
 				"disabled": _spaced_box(Color(0.0, 0.0, 0.0, 0.0), Color(0.0, 0.0, 0.0, 0.0), 0, 6, 12, 8),
 				"focus": _focus_box(COLOR_GOLD),
 				"fg": COLOR_MUTED,
-				"fg_hover": COLOR_TEXT,
+				"fg_hover": COLOR_GOLD_BRIGHT,
 			}
 		"danger":
+			var d_normal := _spaced_box(Color(0.20, 0.085, 0.075, 0.96), COLOR_DANGER.darkened(0.25), 1, 6, 14, 9)
+			_shadowed(d_normal, 4, 0.24, 2.0)
+			var d_hover := _spaced_box(Color(0.30, 0.11, 0.09, 0.98), COLOR_DANGER, 1, 6, 14, 9)
+			_shadowed(d_hover, 5, 0.28, 2.0)
 			return {
-				"normal": _spaced_box(Color(0.20, 0.085, 0.075, 0.96), COLOR_DANGER.darkened(0.25), 1, 6, 14, 9),
-				"hover": _spaced_box(Color(0.30, 0.11, 0.09, 0.98), COLOR_DANGER, 1, 6, 14, 9),
+				"normal": d_normal,
+				"hover": d_hover,
 				"pressed": _spaced_box(Color(0.16, 0.065, 0.055, 1.0), COLOR_DANGER.darkened(0.2), 1, 6, 14, 9),
 				"disabled": _spaced_box(Color(0.14, 0.11, 0.10, 0.8), COLOR_BORDER_SOFT, 1, 6, 14, 9),
 				"focus": _focus_box(COLOR_DANGER),
-				"fg": Color(1.0, 0.78, 0.72, 1.0),
-				"fg_hover": Color(1.0, 0.90, 0.86, 1.0),
+				"fg": Color(1.0, 0.80, 0.74, 1.0),
+				"fg_hover": Color(1.0, 0.92, 0.88, 1.0),
 			}
 		"card":
 			return {
 				"normal": _card_box(COLOR_CARD, COLOR_BORDER_SOFT, accent, 3),
-				"hover": _card_box(COLOR_CARD_HOVER, COLOR_BORDER, accent, 3),
+				"hover": _card_box(COLOR_CARD_HOVER, COLOR_BORDER_STRONG, accent, 3),
 				"pressed": _card_box(COLOR_CARD_SELECTED, COLOR_BORDER, accent, 3),
 				"disabled": _card_box(Color(0.09, 0.10, 0.09, 0.8), COLOR_BORDER_SOFT, COLOR_BORDER_SOFT, 3),
 				"focus": _focus_box(accent),
@@ -216,7 +272,7 @@ static func _button_style_set(variant: String, accent: Color = COLOR_GOLD) -> Di
 		"class":
 			return {
 				"normal": _card_box(COLOR_CARD, COLOR_BORDER_SOFT, accent, 4, 6),
-				"hover": _card_box(COLOR_CARD_HOVER, COLOR_BORDER, accent, 4, 6),
+				"hover": _card_box(COLOR_CARD_HOVER, COLOR_BORDER_STRONG, accent, 4, 6),
 				"pressed": _card_box(COLOR_CARD_SELECTED, COLOR_BORDER, accent, 4, 6),
 				"disabled": _card_box(Color(0.09, 0.10, 0.09, 0.8), COLOR_BORDER_SOFT, COLOR_BORDER_SOFT, 4, 6),
 				"focus": _focus_box(accent),
@@ -234,11 +290,17 @@ static func _button_style_set(variant: String, accent: Color = COLOR_GOLD) -> Di
 				"fg_hover": COLOR_GOLD_BRIGHT,
 			}
 		_:
+			var s_normal := _spaced_box(COLOR_CARD, COLOR_BORDER, 1, 6, 14, 9)
+			_shadowed(s_normal, 4, 0.24, 2.0)
+			var s_hover := _spaced_box(COLOR_CARD_HOVER, COLOR_BORDER_STRONG, 1, 6, 14, 9)
+			_shadowed(s_hover, 5, 0.28, 2.0)
+			var s_pressed := _spaced_box(COLOR_CARD_SELECTED, COLOR_GOLD, 1, 6, 14, 9)
+			var s_disabled := _spaced_box(Color(0.10, 0.11, 0.10, 0.8), COLOR_BORDER_SOFT, 1, 6, 14, 9)
 			return {
-				"normal": _spaced_box(COLOR_CARD, COLOR_BORDER, 1, 6, 14, 9),
-				"hover": _spaced_box(COLOR_CARD_HOVER, COLOR_BORDER_STRONG, 1, 6, 14, 9),
-				"pressed": _spaced_box(COLOR_CARD_SELECTED, COLOR_GOLD, 1, 6, 14, 9),
-				"disabled": _spaced_box(Color(0.10, 0.11, 0.10, 0.8), COLOR_BORDER_SOFT, 1, 6, 14, 9),
+				"normal": s_normal,
+				"hover": s_hover,
+				"pressed": s_pressed,
+				"disabled": s_disabled,
 				"focus": _focus_box(COLOR_GOLD),
 				"fg": COLOR_TEXT,
 				"fg_hover": COLOR_GOLD_BRIGHT,
@@ -259,6 +321,7 @@ static func style_button(button: Button, variant: String = "secondary", accent: 
 	button.add_theme_color_override("font_pressed_color", styles["fg_hover"])
 	button.add_theme_color_override("font_focus_color", styles["fg_hover"])
 	button.add_theme_color_override("font_disabled_color", COLOR_DIM)
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	if variant in ["card", "card_selected", "class", "class_selected"]:
 		button.add_theme_font_size_override("font_size", FONT_SMALL)
 	else:
@@ -281,6 +344,7 @@ static func make_button(
 	var button := Button.new()
 	button.text = text
 	button.custom_minimum_size = min_size
+	button.focus_mode = Control.FOCUS_ALL
 	if variant in ["card", "card_selected", "class", "class_selected"]:
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	style_button(button, variant, accent)
@@ -302,10 +366,43 @@ static func make_label(
 	return label
 
 
+static func make_kicker(text: String, color: Color = COLOR_BRASS_PALE) -> Label:
+	var label := make_label(text.to_upper(), FONT_MICRO, color, false)
+	label.name = "Kicker"
+	return label
+
+
 static func make_section_title(text: String) -> Label:
 	var label := make_label(text.to_upper(), FONT_HEADING, COLOR_GOLD, false)
 	label.name = "SectionTitle"
 	return label
+
+
+static func make_section_header(
+	text: String,
+	hint: String = "",
+	accent: Color = COLOR_GOLD
+) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = "SectionHeader"
+	row.add_theme_constant_override("separation", 9)
+	var rail := ColorRect.new()
+	rail.name = "SectionRail"
+	rail.color = accent
+	rail.custom_minimum_size = Vector2(3.0, 16.0)
+	rail.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	rail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(rail)
+	var title := make_section_title(text)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(title)
+	if hint != "":
+		var hint_label := make_label(hint.to_upper(), FONT_MICRO, COLOR_DIM, false)
+		hint_label.name = "SectionHint"
+		hint_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		row.add_child(hint_label)
+	return row
 
 
 static func make_divider(color: Color = COLOR_BORDER_SOFT, thickness: int = 1) -> ColorRect:
@@ -320,22 +417,99 @@ static func make_panel(kind: String = "panel", margin: int = 16) -> PanelContain
 	var panel := PanelContainer.new()
 	var style: StyleBoxFlat
 	match kind:
-		"alt":
-			style = panel_box(COLOR_PANEL_ALT, COLOR_BORDER_SOFT, 1, 8, margin)
+		"alt", "inset":
+			style = panel_box(COLOR_PANEL_ALT, COLOR_BORDER_SOFT, 1, 6, margin)
+			if kind == "inset":
+				style.shadow_color = Color(0.0, 0.0, 0.0, 0.20)
+				style.shadow_size = 2
+				style.shadow_offset = Vector2(0.0, 1.0)
 		"hero":
-			style = panel_box(COLOR_PANEL, COLOR_BORDER, 1, 10, margin)
-			style.border_width_top = 2
-			style.border_color = COLOR_BORDER_STRONG
+			style = panel_box(COLOR_PANEL, COLOR_BORDER_STRONG, 1, 9, margin)
+			style.border_width_top = 3
+			style.border_color = COLOR_BRASS_PALE
+			_shadowed(style, 10, 0.36, 4.0)
 		"status":
-			style = panel_box(Color(0.10, 0.115, 0.085, 0.96), COLOR_BORDER, 1, 7, margin)
+			style = panel_box(Color(0.092, 0.110, 0.086, 0.975), COLOR_BORDER, 1, 6, margin)
+			style.border_width_left = 3
+			style.border_color = COLOR_BRASS_PALE
+			_shadowed(style, 5, 0.26, 2.0)
 		"card":
 			style = panel_box(COLOR_CARD, COLOR_BORDER_SOFT, 1, 7, margin)
+			style.border_width_top = 2
+			_shadowed(style, 5, 0.26, 2.0)
 		"banner":
-			style = panel_box(Color(0.14, 0.13, 0.08, 0.96), COLOR_BORDER_STRONG, 1, 7, margin)
+			style = panel_box(Color(0.145, 0.132, 0.082, 0.97), COLOR_BORDER_STRONG, 1, 7, margin)
+			style.border_width_top = 2
+			_shadowed(style, 6, 0.30, 2.0)
+		"brass":
+			style = panel_box(Color(0.160, 0.138, 0.080, 0.97), COLOR_BRASS_PALE, 1, 7, margin)
+			style.border_width_top = 2
+			_shadowed(style, 7, 0.32, 3.0)
+		"rail":
+			style = panel_box(COLOR_PANEL_ALT, COLOR_BORDER, 1, 6, margin)
+			style.border_width_left = 4
+			style.border_color = COLOR_GOLD
+		"modal":
+			style = panel_box(Color(0.082, 0.098, 0.084, 0.995), COLOR_BRASS_PALE, 1, 10, margin)
+			style.border_width_top = 3
+			_shadowed(style, 14, 0.44, 6.0)
 		_:
 			style = panel_box(COLOR_PANEL, COLOR_BORDER, 1, 8, margin)
+			_shadowed(style, 7, 0.30, 3.0)
 	panel.add_theme_stylebox_override("panel", style)
 	return panel
+
+
+static func restyle_panel(
+	panel: PanelContainer,
+	kind: String = "panel",
+	margin: int = 16,
+	accent: Color = COLOR_GOLD
+) -> void:
+	if panel == null:
+		return
+	var style: StyleBoxFlat
+	match kind:
+		"alt", "inset":
+			style = panel_box(COLOR_PANEL_ALT, COLOR_BORDER_SOFT, 1, 6, margin)
+		"hero":
+			style = panel_box(COLOR_PANEL, accent, 1, 9, margin)
+			style.border_width_top = 3
+			_shadowed(style, 10, 0.36, 4.0)
+		"status":
+			style = panel_box(Color(0.092, 0.110, 0.086, 0.975), COLOR_BORDER, 1, 6, margin)
+			style.border_width_left = 3
+			style.border_color = accent
+			_shadowed(style, 5, 0.26, 2.0)
+		"card":
+			style = panel_box(COLOR_CARD, COLOR_BORDER_SOFT, 1, 7, margin)
+			style.border_width_top = 2
+			_shadowed(style, 5, 0.26, 2.0)
+		"banner":
+			style = panel_box(Color(0.145, 0.132, 0.082, 0.97), accent, 1, 7, margin)
+			style.border_width_top = 2
+			_shadowed(style, 6, 0.30, 2.0)
+		"rail":
+			style = panel_box(COLOR_PANEL_ALT, accent, 1, 6, margin)
+			style.border_width_left = 4
+		"modal":
+			style = panel_box(Color(0.082, 0.098, 0.084, 0.995), accent, 1, 10, margin)
+			style.border_width_top = 3
+			_shadowed(style, 14, 0.44, 6.0)
+		_:
+			style = panel_box(COLOR_PANEL, COLOR_BORDER, 1, 8, margin)
+			_shadowed(style, 7, 0.30, 3.0)
+	panel.add_theme_stylebox_override("panel", style)
+
+
+static func make_emblem(size_px: float = 44.0, color: Color = COLOR_GOLD, alpha: float = 0.9) -> CommandEmblem:
+	var emblem := CommandEmblemScript.new() as CommandEmblem
+	emblem.name = "Emblem"
+	emblem.custom_minimum_size = Vector2(size_px, size_px)
+	emblem.emblem_color = color
+	emblem.line_alpha = alpha
+	emblem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return emblem
 
 
 static func make_chip(text: String, color: Color, filled: bool = false) -> PanelContainer:
@@ -372,6 +546,80 @@ static func set_chip_text(chip: PanelContainer, text: String) -> void:
 		label.text = text
 
 
+static func make_keycap(text: String, accent: Color = COLOR_GOLD) -> PanelContainer:
+	var keycap := PanelContainer.new()
+	keycap.name = "Keycap"
+	keycap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := _spaced_box(Color(0.075, 0.090, 0.078, 0.98), accent, 1, 4, 8, 3)
+	style.border_width_bottom = 3
+	style.shadow_color = Color(0.0, 0.0, 0.0, 0.30)
+	style.shadow_size = 2
+	style.shadow_offset = Vector2(0.0, 1.0)
+	keycap.add_theme_stylebox_override("panel", style)
+	var label := make_label(text.to_upper(), FONT_MICRO, accent, false)
+	label.name = "KeycapLabel"
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	keycap.add_child(label)
+	return keycap
+
+
+static func make_status_dot(color: Color, size_px: float = 8.0) -> Panel:
+	var dot := Panel.new()
+	dot.name = "StatusDot"
+	dot.custom_minimum_size = Vector2(size_px, size_px)
+	dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := panel_box(color, color, 0, int(size_px), 0)
+	style.shadow_color = Color(color.r, color.g, color.b, 0.45)
+	style.shadow_size = 3
+	dot.add_theme_stylebox_override("panel", style)
+	return dot
+
+
+static func make_stat_tile(
+	label_text: String,
+	value_text: String,
+	accent: Color = COLOR_GOLD,
+	value_size: int = 15,
+	min_width: float = 0.0
+) -> PanelContainer:
+	var tile := PanelContainer.new()
+	tile.name = "StatTile"
+	tile.custom_minimum_size = Vector2(min_width, 0.0)
+	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := panel_box(Color(0.072, 0.088, 0.076, 0.96), COLOR_BORDER_SOFT, 1, 5, 8)
+	style.border_width_top = 2
+	style.border_color = Color(accent.r, accent.g, accent.b, 0.72)
+	tile.add_theme_stylebox_override("panel", style)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 1)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tile.add_child(col)
+	var key := make_label(label_text.to_upper(), FONT_MICRO, COLOR_DIM, false)
+	key.name = "TileLabel"
+	key.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(key)
+	var value := make_label(value_text, value_size, COLOR_TEXT, false)
+	value.name = "TileValue"
+	value.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(value)
+	tile.set_meta("value_label", value)
+	tile.set_meta("label_label", key)
+	return tile
+
+
+static func set_stat_tile(tile: PanelContainer, value_text: String, accent: Color = COLOR_GOLD) -> void:
+	if tile == null:
+		return
+	var value := tile.get_meta("value_label", null) as Label
+	if value != null:
+		value.text = value_text
+	var style := tile.get_theme_stylebox("panel") as StyleBoxFlat
+	if style != null:
+		style.border_color = Color(accent.r, accent.g, accent.b, 0.72)
+
+
 static func make_progress_bar(
 	value: float,
 	max_value: float,
@@ -384,10 +632,26 @@ static func make_progress_bar(
 	bar.min_value = 0.0
 	bar.max_value = maxf(1.0, max_value)
 	bar.value = clampf(value, 0.0, bar.max_value)
-	bar.add_theme_stylebox_override("background", _spaced_box(Color(0.11, 0.13, 0.11, 1.0), COLOR_BORDER_SOFT, 1, 4, 0, 0))
-	bar.add_theme_stylebox_override("fill", _spaced_box(color, color, 0, 4, 0, 0))
+	var bg := _spaced_box(Color(0.085, 0.105, 0.088, 1.0), COLOR_BORDER_SOFT, 1, 5, 0, 0)
+	bg.shadow_color = Color(0.0, 0.0, 0.0, 0.22)
+	bg.shadow_size = 2
+	bg.shadow_offset = Vector2(0.0, 1.0)
+	var fill := _spaced_box(color, color, 0, 5, 0, 0)
+	fill.shadow_color = Color(color.r, color.g, color.b, 0.24)
+	fill.shadow_size = 2
+	bar.add_theme_stylebox_override("background", bg)
+	bar.add_theme_stylebox_override("fill", fill)
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return bar
+
+
+static func restyle_progress_bar(bar: ProgressBar, color: Color) -> void:
+	if bar == null:
+		return
+	var fill := _spaced_box(color, color, 0, 5, 0, 0)
+	fill.shadow_color = Color(color.r, color.g, color.b, 0.24)
+	fill.shadow_size = 2
+	bar.add_theme_stylebox_override("fill", fill)
 
 
 static func add_backdrop(parent: Control) -> void:
@@ -401,8 +665,12 @@ static func add_backdrop(parent: Control) -> void:
 	parent.add_child(bg)
 
 	var gradient := Gradient.new()
-	gradient.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
-	gradient.colors = PackedColorArray([Color(0.115, 0.130, 0.110, 1.0), COLOR_BG, COLOR_BG_DEEP])
+	gradient.offsets = PackedFloat32Array([0.0, 0.48, 1.0])
+	gradient.colors = PackedColorArray([
+		Color(0.122, 0.138, 0.112, 1.0),
+		COLOR_BG,
+		Color(0.028, 0.035, 0.030, 1.0),
+	])
 	var tex := GradientTexture2D.new()
 	tex.gradient = gradient
 	tex.width = 8
@@ -418,6 +686,12 @@ static func add_backdrop(parent: Control) -> void:
 	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(glow)
 
+	var art := CommandBackdropScript.new() as CommandBackdrop
+	art.name = "BackdropArt"
+	art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(art)
+
 	var accent := ColorRect.new()
 	accent.name = "BackdropAccent"
 	accent.color = COLOR_ACCENT_LINE
@@ -425,6 +699,15 @@ static func add_backdrop(parent: Control) -> void:
 	accent.offset_bottom = 2.0
 	accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(accent)
+
+	var rail := ColorRect.new()
+	rail.name = "BackdropTopRule"
+	rail.color = Color(0.78, 0.67, 0.40, 0.22)
+	rail.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	rail.offset_top = 2.0
+	rail.offset_bottom = 3.0
+	rail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(rail)
 
 
 static func add_screen_margin(parent: Control) -> MarginContainer:
@@ -450,16 +733,32 @@ static func build_header(
 	header.add_theme_constant_override("separation", 14)
 	parent.add_child(header)
 
+	var logo_frame := PanelContainer.new()
+	logo_frame.name = "HeaderLogoFrame"
+	logo_frame.custom_minimum_size = Vector2(54.0, 54.0)
+	logo_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	logo_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var frame_style := panel_box(Color(0.070, 0.085, 0.072, 0.96), COLOR_BORDER, 1, 7, 5)
+	frame_style.border_width_top = 2
+	frame_style.border_color = COLOR_BRASS_PALE
+	_shadowed(frame_style, 5, 0.28, 2.0)
+	logo_frame.add_theme_stylebox_override("panel", frame_style)
+	header.add_child(logo_frame)
+
 	var logo_tex := load("res://game/assets/logo.svg")
 	if logo_tex is Texture2D:
 		var logo := TextureRect.new()
 		logo.name = "HeaderLogo"
 		logo.texture = logo_tex as Texture2D
-		logo.custom_minimum_size = Vector2(52.0, 52.0)
+		logo.custom_minimum_size = Vector2(42.0, 42.0)
 		logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		header.add_child(logo)
+		logo_frame.add_child(logo)
+	else:
+		var emblem := make_emblem(42.0, COLOR_GOLD, 0.9)
+		emblem.name = "HeaderLogo"
+		logo_frame.add_child(emblem)
 
 	var title_box := VBoxContainer.new()
 	title_box.name = "HeaderTitleBox"
@@ -467,7 +766,7 @@ static func build_header(
 	title_box.add_theme_constant_override("separation", 0)
 	header.add_child(title_box)
 
-	var eyebrow_label := make_label(eyebrow.to_upper(), FONT_MICRO, Color(0.74, 0.68, 0.43, 1.0), false)
+	var eyebrow_label := make_label(eyebrow.to_upper(), FONT_MICRO, Color(0.78, 0.71, 0.47, 1.0), false)
 	eyebrow_label.name = "HeaderEyebrow"
 	title_box.add_child(eyebrow_label)
 
@@ -485,13 +784,20 @@ static func build_header(
 	right.name = "HeaderActions"
 	right.alignment = BoxContainer.ALIGNMENT_END
 	right.add_theme_constant_override("separation", 8)
+	right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(right)
+
+	var rule := make_divider(Color(0.44, 0.39, 0.25, 0.62), 1)
+	rule.name = "HeaderRule"
+	parent.add_child(rule)
 	return {
 		"root": header,
+		"logo_frame": logo_frame,
 		"title_box": title_box,
 		"title": title,
 		"subtitle": subtitle,
 		"right": right,
+		"rule": rule,
 	}
 
 
@@ -502,3 +808,28 @@ static func make_footer_button(text: String, variant: String = "secondary", min_
 static func set_label_color(label: Label, color: Color) -> void:
 	if label != null:
 		label.add_theme_color_override("font_color", color)
+
+
+static func play_entrance(control: Control, delay: float = 0.0, duration: float = 0.2) -> void:
+	# Headless/tests instantiate screens outside the tree; only animate in-game.
+	if control == null or not control.is_inside_tree():
+		return
+	control.modulate.a = 0.0
+	var tween := control.create_tween()
+	tween.tween_property(control, "modulate:a", 1.0, maxf(0.01, duration)).set_delay(maxf(0.0, delay)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+static func set_button_enabled(button: Button, enabled: bool, tooltip: String = "") -> void:
+	if button == null:
+		return
+	button.disabled = not enabled
+	if tooltip != "":
+		button.tooltip_text = tooltip
+
+
+static func request_focus(control: Control) -> void:
+	if control == null or not control.is_inside_tree() or not control.is_visible_in_tree():
+		return
+	if control is BaseButton and (control as BaseButton).disabled:
+		return
+	control.call_deferred("grab_focus")

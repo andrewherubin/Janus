@@ -46,30 +46,75 @@ func _draw() -> void:
 	var colors := colors_for(_merc)
 	var w := size.x
 	var h := size.y
+	var accent: Color = colors["accent"]
 	draw_rect(Rect2(Vector2.ZERO, size), colors["background"], true)
-	draw_rect(Rect2(Vector2.ZERO, size), colors["accent"], false, 2.0)
-	draw_rect(Rect2(w * 0.14, h * 0.70, w * 0.72, h * 0.30), colors["uniform"], true)
+	_draw_backdrop_detail(w, h, accent)
+	# Shoulders, collar and uniform block.
+	draw_rect(Rect2(w * 0.12, h * 0.69, w * 0.76, h * 0.31), colors["uniform"], true)
+	draw_rect(Rect2(w * 0.12, h * 0.69, w * 0.76, h * 0.035), colors["uniform"].lightened(0.16), true)
+	draw_rect(Rect2(w * 0.43, h * 0.60, w * 0.14, h * 0.14), colors["skin"].darkened(0.18), true)
+	draw_rect(Rect2(w * 0.39, h * 0.71, w * 0.22, h * 0.035), colors["uniform"].darkened(0.30), true)
+	draw_line(Vector2(w * 0.26, h * 0.72), Vector2(w * 0.34, h * 0.94), colors["uniform"].darkened(0.28), 2.0)
+	draw_line(Vector2(w * 0.74, h * 0.72), Vector2(w * 0.66, h * 0.94), colors["uniform"].darkened(0.28), 2.0)
 	var center := Vector2(w * 0.5, h * 0.46)
 	var radius := minf(w, h) * 0.17
 	var skin: Color = colors["skin"]
-	draw_rect(Rect2(w * 0.42, h * 0.55, w * 0.16, h * 0.16), skin.darkened(0.12), true)
 	draw_circle(center, radius, skin)
+	draw_arc(center, radius, 0.25, 1.35, 12, skin.lightened(0.16), maxf(1.0, w * 0.015))
 	var helmet: Color = colors["helmet"]
 	match _merc.helmet_variant:
 		"field_cap":
 			draw_circle(Vector2(center.x, center.y - radius * 0.72), radius * 1.02, helmet)
 			draw_rect(Rect2(w * 0.31, h * 0.36, w * 0.38, h * 0.035), helmet.darkened(0.2), true)
+			draw_rect(Rect2(w * 0.36, h * 0.415, w * 0.28, h * 0.016), helmet.lightened(0.18), true)
 		"netted":
 			draw_circle(Vector2(center.x, center.y - radius * 0.45), radius * 1.18, helmet)
 			draw_line(Vector2(w * 0.30, h * 0.36), Vector2(w * 0.70, h * 0.48), helmet.lightened(0.25), 1.5)
 			draw_line(Vector2(w * 0.70, h * 0.36), Vector2(w * 0.30, h * 0.48), helmet.lightened(0.25), 1.5)
+			draw_arc(Vector2(center.x, center.y - radius * 0.45), radius * 1.16, PI * 1.1, PI * 1.9, 12, helmet.lightened(0.30), 1.2)
 		_:
 			draw_circle(Vector2(center.x, center.y - radius * 0.42), radius * 1.16, helmet)
 			draw_rect(Rect2(w * 0.36, h * 0.305, w * 0.28, h * 0.014), helmet.lightened(0.25), true)
+			draw_arc(Vector2(center.x, center.y - radius * 0.42), radius * 1.14, PI * 1.08, PI * 1.92, 12, helmet.lightened(0.32), 1.2)
 	draw_circle(Vector2(w * 0.43, h * 0.47), maxf(1.5, w * 0.012), Color(0.12, 0.10, 0.08, 1.0))
 	draw_circle(Vector2(w * 0.57, h * 0.47), maxf(1.5, w * 0.012), Color(0.12, 0.10, 0.08, 1.0))
-	_draw_gear_marker(w, h, colors["accent"])
-	draw_rect(Rect2(w * 0.14, h * 0.92, w * 0.72, h * 0.05), colors["accent"], true)
+	draw_line(Vector2(w * 0.44, h * 0.535), Vector2(w * 0.56, h * 0.535), skin.darkened(0.34), maxf(1.0, w * 0.01))
+	_draw_gear_marker(w, h, accent)
+	draw_rect(Rect2(w * 0.12, h * 0.93, w * 0.76, h * 0.045), accent, true)
+	_draw_corner_brackets(w, h, accent)
+
+
+func _draw_backdrop_detail(w: float, h: float, accent: Color) -> void:
+	# Subtle filing-card grid, diagonal corner stripes and inner vignette.
+	for i in range(1, 4):
+		var x := w * float(i) / 4.0
+		draw_line(Vector2(x, 0.0), Vector2(x, h), Color(1.0, 1.0, 1.0, 0.028), 1.0)
+	for i in range(1, 4):
+		var y := h * float(i) / 4.0
+		draw_line(Vector2(0.0, y), Vector2(w, y), Color(1.0, 1.0, 1.0, 0.028), 1.0)
+	var stripe := Color(accent.r, accent.g, accent.b, 0.16)
+	for i in range(4):
+		var offset := float(i) * w * 0.06
+		draw_line(Vector2(0.0, h * 0.12 + offset), Vector2(w * 0.14 + offset, 0.0), stripe, 1.0)
+		draw_line(Vector2(w - w * 0.14 - offset, h), Vector2(w - offset, h - h * 0.12), stripe, 1.0)
+	draw_rect(Rect2(0.0, 0.0, w, h * 0.08), Color(0.0, 0.0, 0.0, 0.18), true)
+	draw_rect(Rect2(0.0, 0.0, w * 0.07, h), Color(0.0, 0.0, 0.0, 0.16), true)
+	draw_rect(Rect2(w * 0.93, 0.0, w * 0.07, h), Color(0.0, 0.0, 0.0, 0.16), true)
+
+
+func _draw_corner_brackets(w: float, h: float, accent: Color) -> void:
+	var color := Color(accent.r, accent.g, accent.b, 0.85)
+	var inset := 2.5
+	var arm := minf(w, h) * 0.16
+	draw_line(Vector2(inset, inset), Vector2(inset + arm, inset), color, 1.6)
+	draw_line(Vector2(inset, inset), Vector2(inset, inset + arm), color, 1.6)
+	draw_line(Vector2(w - inset, inset), Vector2(w - inset - arm, inset), color, 1.6)
+	draw_line(Vector2(w - inset, inset), Vector2(w - inset, inset + arm), color, 1.6)
+	draw_line(Vector2(inset, h - inset), Vector2(inset + arm, h - inset), color, 1.6)
+	draw_line(Vector2(inset, h - inset), Vector2(inset, h - inset - arm), color, 1.6)
+	draw_line(Vector2(w - inset, h - inset), Vector2(w - inset - arm, h - inset), color, 1.6)
+	draw_line(Vector2(w - inset, h - inset), Vector2(w - inset, h - inset - arm), color, 1.6)
+	draw_rect(Rect2(0.0, 0.0, w, h), accent, false, 2.0)
 
 
 func _draw_gear_marker(w: float, h: float, accent: Color) -> void:
