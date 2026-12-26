@@ -57,6 +57,9 @@ var _weapon_mesh: MeshInstance3D
 var _muzzle_flash: MeshInstance3D
 var _muzzle_light: OmniLight3D
 var _muzzle_flash_timer := 0.0
+var _weapon_recoil := 0.0
+var _weapon_base_pos := Vector3(0.28, -0.22, -0.55)
+var _weapon_base_rot := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -346,12 +349,37 @@ func _build_objectives() -> void:
 		match obj_kind:
 			"eliminate":
 				mat.albedo_color = Color(0.85, 0.25, 0.2, 1.0)
+				box.size = Vector3(1.0, 1.6, 1.0)
 			"capture":
 				mat.albedo_color = Color(0.2, 0.7, 0.35, 1.0)
 			_:
 				mat.albedo_color = Color(0.8, 0.55, 0.2, 1.0)
 		mesh_instance.material_override = mat
 		marker.add_child(mesh_instance)
+
+		# objective landmark / prop
+		var prop := MeshInstance3D.new()
+		var pbox := BoxMesh.new()
+		if obj_kind == "capture":
+			pbox.size = Vector3(2.2, 0.2, 2.2)
+			prop.position = Vector3(0, -0.45, 0)
+			var pmat := StandardMaterial3D.new()
+			pmat.albedo_color = Color(0.25, 0.45, 0.25, 1.0)
+			prop.material_override = pmat
+		elif obj_kind == "eliminate":
+			pbox.size = Vector3(0.2, 2.4, 0.2)
+			prop.position = Vector3(-0.8, 0.3, -0.8)
+			var pmat := StandardMaterial3D.new()
+			pmat.albedo_color = Color(0.45, 0.18, 0.16, 1.0)
+			prop.material_override = pmat
+		else:
+			pbox.size = Vector3(0.3, 2.0, 0.3)
+			prop.position = Vector3(0.8, 0.1, 0)
+			var pmat := StandardMaterial3D.new()
+			pmat.albedo_color = Color(0.5, 0.42, 0.2, 1.0)
+			prop.material_override = pmat
+		prop.mesh = pbox
+		marker.add_child(prop)
 
 		var area := Area3D.new()
 		var shape := CollisionShape3D.new()
@@ -367,9 +395,12 @@ func _build_objectives() -> void:
 		var action := "Hold E"
 		if obj.kind == "eliminate":
 			action = "Clear enemies"
-		obj_label.text = "OBJ %d [%s]: %s (%s)" % [i + 1, obj.kind.to_upper(), obj.description, action]
-		obj_label.position = Vector3(0, 1.4, 0)
+		obj_label.text = "OBJ %d [%s]
+%s
+(%s)" % [i + 1, obj.kind.to_upper(), obj.description, action]
+		obj_label.position = Vector3(0, 1.7, 0)
 		obj_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		obj_label.modulate = Color(1.0, 0.95, 0.8, 1.0)
 		marker.add_child(obj_label)
 
 
@@ -389,6 +420,16 @@ func _build_extraction() -> void:
 	mesh_instance.material_override = mat
 	marker.add_child(mesh_instance)
 
+	var pole := MeshInstance3D.new()
+	var pole_box := BoxMesh.new()
+	pole_box.size = Vector3(0.2, 2.6, 0.2)
+	pole.mesh = pole_box
+	var pole_mat := StandardMaterial3D.new()
+	pole_mat.albedo_color = Color(0.75, 0.75, 0.7, 1.0)
+	pole.material_override = pole_mat
+	pole.position = Vector3(0, 1.3, 0)
+	marker.add_child(pole)
+
 	_extraction_area = Area3D.new()
 	var shape := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()
@@ -398,9 +439,11 @@ func _build_extraction() -> void:
 	marker.add_child(_extraction_area)
 
 	var label := Label3D.new()
-	label.text = "EXTRACTION (Hold E)"
-	label.position = Vector3(0, 1.5, 0)
+	label.text = "EXTRACTION POINT
+(Hold E when objectives complete)"
+	label.position = Vector3(0, 2.8, 0)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.modulate = Color(0.7, 1.0, 0.7, 1.0)
 	marker.add_child(label)
 
 
@@ -556,6 +599,10 @@ func _update_feedback_fx(delta: float) -> void:
 		_muzzle_flash.visible = _muzzle_flash_timer > 0.0
 	if _muzzle_light != null:
 		_muzzle_light.light_energy = 1.5 if _muzzle_flash_timer > 0.0 else 0.0
+	_weapon_recoil = maxf(0.0, _weapon_recoil - delta * 0.6)
+	if _weapon_mesh != null:
+		_weapon_mesh.position = _weapon_base_pos + Vector3(0, 0, _weapon_recoil)
+		_weapon_mesh.rotation_degrees = _weapon_base_rot + Vector3(_weapon_recoil * -35.0, 0, 0)
 
 
 func _maybe_spawn_reinforcements() -> void:
@@ -902,8 +949,17 @@ func _build_weapon_view() -> void:
 		mat.albedo_color = Color(0.32, 0.25, 0.18, 1.0)
 		box.size = Vector3(0.13, 0.12, 0.75)
 	_weapon_mesh.material_override = mat
-	_weapon_mesh.position = Vector3(0.28, -0.22, -0.55)
-	_weapon_mesh.rotation_degrees = Vector3(0, 0, 0)
+	_weapon_base_pos = Vector3(0.28, -0.22, -0.55)
+	_weapon_base_rot = Vector3.ZERO
+	# crude per-weapon differentiation
+	if "sniper" in _weapon_id:
+		_weapon_base_pos = Vector3(0.3, -0.24, -0.62)
+	elif "smg" in _weapon_id:
+		_weapon_base_pos = Vector3(0.26, -0.23, -0.48)
+	elif "shotgun" in _weapon_id:
+		_weapon_base_pos = Vector3(0.3, -0.24, -0.58)
+	_weapon_mesh.position = _weapon_base_pos
+	_weapon_mesh.rotation_degrees = _weapon_base_rot
 	_camera.add_child(_weapon_mesh)
 
 	var muzzle := MeshInstance3D.new()
@@ -977,6 +1033,11 @@ func _shoot() -> void:
 	_fire_cooldown = maxf(0.05, _fire_rate)
 	_ammo_in_mag -= 1
 	_muzzle_flash_timer = 0.05
+	_weapon_recoil = 0.08
+	if "sniper" in _weapon_id or "shotgun" in _weapon_id:
+		_weapon_recoil = 0.14
+	elif "smg" in _weapon_id:
+		_weapon_recoil = 0.05
 	if _muzzle_flash != null:
 		_muzzle_flash.visible = true
 	if _muzzle_light != null:
@@ -1557,12 +1618,19 @@ func _refresh_hud() -> void:
 	if _reload_remaining > 0.0:
 		ammo_text += " (reloading %.1fs)" % _reload_remaining
 	lines.append("Weapon: %s | Ammo: %s" % [_weapon_name, ammo_text])
+	var local_pid := multiplayer.get_unique_id()
+	var local_hp := int(_player_hp_by_peer.get(local_pid, _default_player_hp()))
+	var local_state := str(_player_state_by_peer.get(local_pid, "alive"))
+	if local_state == "downed":
+		lines.append("!! DOWNED - crawl to ally or wait for revive !!")
+	elif local_hp > 0 and local_hp <= 30:
+		lines.append("!! LOW HEALTH - find cover !!")
 	if _hit_feedback != "":
 		lines.append(_hit_feedback)
 	_hud_status.text = "\n".join(lines)
 
 	var revive_target := _near_downed_peer()
-	var local_state := str(_player_state_by_peer.get(multiplayer.get_unique_id(), "alive"))
+	local_state = str(_player_state_by_peer.get(multiplayer.get_unique_id(), "alive"))
 	if local_state == "downed":
 		var bleed := float(_player_bleedout_by_peer.get(multiplayer.get_unique_id(), 0.0))
 		_hud_prompt.text = "DOWNED - wait for revive (%.0fs)" % bleed
