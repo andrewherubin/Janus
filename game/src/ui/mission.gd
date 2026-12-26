@@ -598,6 +598,7 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 	_enemies.append({
 		"index": index,
 		"node": enemy,
+		"mesh": mesh_instance,
 		"id": enemy_id,
 		"name": enemy_name,
 		"health": max_health,
@@ -1249,10 +1250,17 @@ func _shoot() -> void:
 	_ammo_in_mag -= 1
 	_muzzle_flash_timer = 0.05
 	_weapon_recoil = 0.08
+	var cam_kick := 0.01
 	if "sniper" in _weapon_id or "shotgun" in _weapon_id:
 		_weapon_recoil = 0.14
+		cam_kick = 0.03
 	elif "smg" in _weapon_id:
 		_weapon_recoil = 0.05
+		cam_kick = 0.006
+	if _camera_pivot != null:
+		_camera_pivot.rotation.x = clamp(_camera_pivot.rotation.x - cam_kick, deg_to_rad(-75), deg_to_rad(75))
+		if _player != null:
+			_player.rotation.y += randf_range(-cam_kick * 0.2, cam_kick * 0.2)
 	if _muzzle_flash != null:
 		_muzzle_flash.visible = true
 	if _muzzle_light != null:
@@ -1350,6 +1358,18 @@ func _apply_enemy_damage(enemy_index: int, hp: int, alive: bool, damage: int) ->
 			mat = mat.duplicate()
 			mat.albedo_color = Color(0.9, 0.25, 0.2, 1.0) if ratio < 0.35 else Color(0.25, 0.85, 0.3, 1.0)
 			hp_bar.material_override = mat
+	var body_mesh := enemy.get("mesh") as MeshInstance3D
+	if body_mesh != null and body_mesh.material_override is StandardMaterial3D:
+		var bmat := (body_mesh.material_override as StandardMaterial3D).duplicate()
+		bmat.albedo_color = Color(0.95, 0.35, 0.25, 1.0)
+		body_mesh.material_override = bmat
+		var t := get_tree().create_timer(0.08)
+		t.timeout.connect(func():
+			if is_instance_valid(body_mesh) and body_mesh.material_override is StandardMaterial3D:
+				var m2 := (body_mesh.material_override as StandardMaterial3D).duplicate()
+				m2.albedo_color = Color(0.45, 0.46, 0.40, 1.0)
+				body_mesh.material_override = m2
+		)
 	if alive:
 		_hit_feedback = "Hit %s for %d." % [enemy_name, damage]
 		_hit_marker_timer = 0.2
