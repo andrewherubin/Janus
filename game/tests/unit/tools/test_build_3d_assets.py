@@ -45,6 +45,13 @@ EXPECTED_MODELS = [
     "flag",
     "beacon",
     "pine_tree",
+    "village_house",
+    "ruin_wall",
+    "bunker",
+    "trench",
+    "rock_cluster",
+    "fence",
+    "dead_tree",
 ]
 
 
@@ -64,6 +71,24 @@ def test_every_model_has_geometry_and_valid_material_names():
         assert tri_materials, f"{name} produced no triangles"
         for material in tri_materials:
             assert material in assets.MATERIALS, f"{name} uses undefined material {material!r}"
+
+
+def test_new_environment_models_use_expected_materials():
+    registry = assets.build_registry()
+    expected_materials = {
+        "village_house": {"plaster", "roof_dark", "wood_dark", "glass_dark", "brick", "brass", "charred"},
+        "ruin_wall": {"brick", "brick_dark", "plaster_dark", "rock_dark", "charred"},
+        "bunker": {"concrete", "concrete_dark", "steel_dark", "earth", "metal_rust", "sandbag"},
+        "trench": {"earth", "earth_dark", "wood", "plank", "sandbag", "roof_dark", "barrel_green"},
+        "rock_cluster": {"rock", "rock_dark", "moss"},
+        "fence": {"wood", "wood_dark", "wood_light", "steel_dark"},
+        "dead_tree": {"charred", "bark", "rock_dark"},
+    }
+    for name, required in expected_materials.items():
+        built = registry[name]()
+        assert required.issubset(set(built.tris.keys())), f"{name} missing materials {required - set(built.tris.keys())}"
+    for mat in ("concrete", "concrete_dark", "brick", "brick_dark", "earth", "earth_dark", "charred", "moss"):
+        assert mat in assets.MATERIALS
 
 
 def test_render_obj_contains_expected_obj_and_mtl_directives():
