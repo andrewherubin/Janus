@@ -51,6 +51,8 @@ def default_profile() -> Dict[str, Any]:
             "version": 2,
             "era_pref": "wwii",
             "roster": [],
+            "player_xp": 0,
+            "player_level": 1,
         },
         "deployment_journal": {"entries": []},
         "settings": {"difficulty": "normal", "sound_enabled": True},

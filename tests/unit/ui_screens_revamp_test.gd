@@ -12,6 +12,10 @@ var _saved_profile: Dictionary = {}
 var _saved_save_service = null
 var _saved_last_result := ""
 var _saved_active_contract: ContractData = null
+var _saved_player_xp := 0
+var _saved_player_level := 1
+var _saved_reward_summary: Dictionary = {}
+var _saved_reward_claimed := false
 
 
 func before_each() -> void:
@@ -21,9 +25,17 @@ func before_each() -> void:
 	_saved_save_service = GameState.save_service
 	_saved_last_result = GameState.last_result
 	_saved_active_contract = GameState.active_contract
+	_saved_player_xp = GameState.player_xp
+	_saved_player_level = GameState.player_level
+	_saved_reward_summary = GameState.last_reward_summary.duplicate(true)
+	_saved_reward_claimed = GameState.mission_reward_claimed
 	_cleanup_ui_files()
 	GameState.save_service = SaveServiceScript.new(UI_SAVE_PATH, UI_JOURNAL_PATH)
 	GameState.profile = GameState.save_service.default_profile()
+	GameState.player_xp = 0
+	GameState.player_level = 1
+	GameState.last_reward_summary = {}
+	GameState.mission_reward_claimed = false
 	GameState.roster.clear()
 	var first := RosterRules.recruit_merc(501, 2, "vanguard")
 	var second := RosterRules.recruit_merc(502, 1, "support")
@@ -43,6 +55,10 @@ func after_each() -> void:
 	GameState.save_service = _saved_save_service
 	GameState.last_result = _saved_last_result
 	GameState.active_contract = _saved_active_contract
+	GameState.player_xp = _saved_player_xp
+	GameState.player_level = _saved_player_level
+	GameState.last_reward_summary = _saved_reward_summary
+	GameState.mission_reward_claimed = _saved_reward_claimed
 	_cleanup_ui_files()
 
 
@@ -421,3 +437,142 @@ func test_boot_layout_uses_theme_and_mentions_active_operative() -> void:
 	var empty_summary := empty_boot.find_child("BootOperativeSummary", true, false) as Label
 	assert_true(empty_summary.text.contains("No active mercenary"))
 	empty_boot.free()
+
+
+func test_hub_shows_player_level_xp_and_specialization_progress() -> void:
+	GameState.player_xp = 120
+	GameState.player_level = 2
+	GameState.roster[0].class_type = "vanguard"
+	GameState.roster[0].level = 5
+	GameState.roster[0].xp = 812
+	var hub: Control = (load("res://game/src/ui/hub.tscn") as PackedScene).instantiate() as Control
+	hub.call("_ready")
+	var player_chip := hub.find_child("PlayerLevelChip", true, false) as PanelContainer
+	assert_is_not_null(player_chip)
+	assert_eq(_chip_text(player_chip), "PLAYER LV 2")
+	var progress := hub.find_child("PlayerProgressLabel", true, false) as Label
+	assert_is_not_null(progress)
+	assert_true(progress.text.contains("Player XP: 120"))
+	assert_true(progress.text.contains("20 / 150 to next level"))
+	var spec_label := hub.find_child("SpecializationLabel", true, false) as Label
+	assert_is_not_null(spec_label)
+	assert_true(spec_label.text.contains("Shield Mastery"))
+	assert_true(spec_label.text.contains("+5% mission XP"))
+	assert_true(spec_label.text.contains("Weapon Specialist at Lv 10"))
+	GameState.player_xp = 260
+	GameState.player_level = 3
+	hub.call("_refresh")
+	assert_eq(_chip_text(player_chip), "PLAYER LV 3")
+	assert_true(progress.text.contains("Player XP: 260"))
+	hub.free()
+
+
+func test_armory_shows_player_progress_and_specialization_progress() -> void:
+	GameState.player_xp = 120
+	GameState.player_level = 2
+	GameState.roster[0].class_type = "vanguard"
+	GameState.roster[0].level = 10
+	GameState.roster[0].xp = 7500
+	var armory: Control = (load("res://game/src/ui/armory.tscn") as PackedScene).instantiate() as Control
+	armory.call("_ready")
+	var player_chip := armory.find_child("PlayerLevelChip", true, false) as PanelContainer
+	assert_is_not_null(player_chip)
+	assert_eq(_chip_text(player_chip), "PLAYER LV 2")
+	var progress := armory.find_child("PlayerProgressLabel", true, false) as Label
+	assert_is_not_null(progress)
+	assert_true(progress.text.contains("Player XP: 120"))
+	var loadout := armory.find_child("LoadoutLabel", true, false) as Label
+	assert_true(loadout.text.contains("Specializations: Shield Mastery, Weapon Specialist"))
+	assert_true(loadout.text.contains("+15% mission XP"))
+	assert_true(loadout.text.contains("All class specializations unlocked."))
+	armory.free()
+
+
+func test_results_shows_rewards_player_progression_and_specialization_unlock() -> void:
+	GameState.roster.clear()
+	var merc := MercenaryData.new("reward-merc", "vanguard", "common", 4)
+	merc.xp = 700
+	merc.state = "extracted"
+	merc.name = "Ada Falk"
+	merc.callsign = "Ghost"
+	GameState.roster.append(merc)
+	GameState.selected_merc_uuid = merc.merc_uuid
+	GameState.active_contract = ContractData.new("contract_1", "wwii", false, 1.0)
+	GameState.player_xp = 60
+	GameState.player_level = 1
+	var summary := ProgressionRules.apply_mission_rewards(GameState.roster, "completed", 1.0, false, GameState.player_xp)
+	GameState.player_xp = int(summary.get("player_xp_after", 0))
+	GameState.player_level = int(summary.get("player_level_after", 1))
+	GameState.last_reward_summary = summary
+	GameState.last_result = "completed"
+	merc.state = "active"
+
+	var results: Control = (load("res://game/src/ui/results.tscn") as PackedScene).instantiate() as Control
+	results.call("_ready")
+	assert_eq((results.find_child("Title", true, false) as Label).text, "MISSION COMPLETE")
+	var summary_label := results.find_child("ResultSummary", true, false) as Label
+	assert_true(summary_label.text.contains("Result: COMPLETED"))
+	var rewards_label := results.find_child("RewardSummaryLabel", true, false) as Label
+	assert_is_not_null(rewards_label)
+	assert_true(rewards_label.text.contains("120 base XP per extracted survivor"))
+	assert_true(rewards_label.text.contains("Squad XP gained: 120"))
+	assert_true(rewards_label.text.contains("Player XP gained: 60"))
+	var player_label := results.find_child("PlayerProgressLabel", true, false) as Label
+	assert_is_not_null(player_label)
+	assert_true(player_label.text.contains("Player Level 1 -> 2 (LEVEL UP!)"))
+	assert_true(player_label.text.contains("Player XP 60 -> 120 (+60)"))
+	var unlocks_label := results.find_child("UnlockedSpecializationsLabel", true, false) as Label
+	assert_is_not_null(unlocks_label)
+	assert_true(unlocks_label.text.contains("Shield Mastery (+5% mission XP)"))
+	assert_true(unlocks_label.text.contains("Ada Falk"))
+	var reward_row := results.find_child("ManifestReward_reward-merc", true, false) as Label
+	assert_is_not_null(reward_row)
+	assert_true(reward_row.text.contains("Reward: +120 XP"))
+	assert_true(reward_row.text.contains("Lv 4 -> 5"))
+	assert_true(reward_row.text.contains("LEVEL UP!"))
+	assert_true(reward_row.text.contains("Unlocked: Shield Mastery (+5% mission XP)"))
+	var state_row := results.find_child("ManifestState_reward-merc", true, false) as Label
+	assert_is_not_null(state_row)
+	assert_true(state_row.text.contains("Extracted"))
+	results.free()
+
+
+func test_results_shows_zero_rewards_for_failed_and_aborted_outcomes() -> void:
+	GameState.roster[0].xp = 40
+	GameState.roster[0].level = 1
+	GameState.player_xp = 40
+	GameState.player_level = 1
+	GameState.active_contract = ContractData.new("contract_fail", "wwii", true, 1.2)
+	GameState.last_reward_summary = ProgressionRules.apply_mission_rewards(
+		GameState.roster, "failed", 1.2, true, GameState.player_xp
+	)
+	GameState.last_result = "failed"
+	var failed: Control = (load("res://game/src/ui/results.tscn") as PackedScene).instantiate() as Control
+	failed.call("_ready")
+	assert_eq((failed.find_child("Title", true, false) as Label).text, "MISSION FAILED")
+	var failed_chip := failed.find_child("ResultChip", true, false) as PanelContainer
+	assert_eq(_chip_text(failed_chip), "FAILED")
+	var failed_rewards := failed.find_child("RewardSummaryLabel", true, false) as Label
+	assert_true(failed_rewards.text.contains("Rewards: none"))
+	assert_true(failed_rewards.text.contains("failed deployments grant no mercenary XP"))
+	var failed_player := failed.find_child("PlayerProgressLabel", true, false) as Label
+	assert_true(failed_player.text.contains("Player Level 1 -> 1"))
+	assert_true(failed_player.text.contains("Player XP 40 -> 40 (+0)"))
+	var failed_row := failed.find_child("ManifestReward_%s" % GameState.roster[0].merc_uuid, true, false) as Label
+	assert_is_not_null(failed_row)
+	assert_true(failed_row.text.contains("Reward: none"))
+	failed.free()
+
+	GameState.last_reward_summary = ProgressionRules.apply_mission_rewards(
+		GameState.roster, "aborted", 1.2, true, GameState.player_xp
+	)
+	GameState.last_result = "aborted"
+	var aborted: Control = (load("res://game/src/ui/results.tscn") as PackedScene).instantiate() as Control
+	aborted.call("_ready")
+	assert_eq((aborted.find_child("Title", true, false) as Label).text, "MISSION ABORTED")
+	var aborted_chip := aborted.find_child("ResultChip", true, false) as PanelContainer
+	assert_eq(_chip_text(aborted_chip), "ABORTED")
+	var aborted_rewards := aborted.find_child("RewardSummaryLabel", true, false) as Label
+	assert_true(aborted_rewards.text.contains("Rewards: none"))
+	assert_true(aborted_rewards.text.contains("aborted deployments grant no mercenary XP"))
+	aborted.free()

@@ -22,7 +22,7 @@
 | Combat | `game/src/core/combat.py` | Pure Python, no engine deps |
 | Contract offering/deployment | `game/src/core/contracts.py` | Host-side state machine |
 | Mission sequencing | `game/src/core/missions.py` | Pure Python |
-| Progression/XP | `game/src/core/progression.py` | Pure Python |
+| Progression, mission rewards, player XP/levels, specialization unlocks | `game/src/core/progression.py` | `game/tests/unit/core/test_mission_rewards.py`, `game/tests/integration/core/test_paper_loop.py` |
 | Session membership/lock-in/host loss | `game/src/net/transport.py`, `game/src/net/session_net.gd` | Pure host-authoritative model + real Godot ENet LAN session wrapper (basic transform/snapshot sync; full replication/reconnect pending) |
 | Local save/logging | `game/src/platform_services/`, `game/src/app/save_service.gd` | Local filesystem only; Godot client uses `user://` |
 | Screen flow | `game/src/app/main.py`, `game/src/ui/*.gd` | Pure model + runnable Godot screens (Boot/Hub/Armory/Lobby/Mission/Results/Settings) |

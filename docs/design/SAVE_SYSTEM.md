@@ -15,7 +15,12 @@ Files:
 
 Functions:
 - `default_profile()` - schema version 2 with `profile` (id, version, era_pref,
-  roster), `deployment_journal`, `settings`
+  roster, player_xp=0, player_level=1), `deployment_journal`, `settings`;
+  legacy saves without player fields still validate. Runtime profile JSON may
+  also carry optional top-level `last_reward_summary` and
+  `mission_reward_claimed` (Godot `GameState`); `normalize_player_progress`
+  migrates legacy `player_level`-only saves and sanitizes corrupt player fields
+  without a schema bump.
 - `validate_profile(data)` - requires top-level `version`, `profile`,
   `deployment_journal`, `settings`; `profile` must be a dict
 - `get_profile(save_dir=None)` - returns default if no file; raises

@@ -13,7 +13,7 @@ from core.combat import (
 )
 from core.contracts import DeploymentManager, generate_offering
 from core.missions import MissionManager, determine_end_state
-from core.progression import add_xp
+from core.progression import add_xp, apply_mission_rewards, normalize_player_progress
 from core.roster import Mercenary, PlayerRoster, recruit_merc
 from platform_services.save import get_profile, save_profile
 
@@ -99,3 +99,54 @@ class TestPaperLoop:
         assert first == second
         assert all(17 <= value <= 22 for value in first)  # 35-45 base, 50% armor reduction
         assert apply_armor_reduction(40, 2) == 20
+
+    def test_partial_rewards_permadeath_boundary_and_save_roundtrip(self, tmp_path):
+        survivor = Mercenary(uuid="survivor_1", class_type="vanguard")
+        survivor.state = "extracted"
+        dead = Mercenary(uuid="dead_1", class_type="support")
+        dead.state = "dead"
+        roster = PlayerRoster("player_003")
+        assert roster.add_merc(survivor)
+        assert roster.add_merc(dead)
+        progress = normalize_player_progress(None, 2)
+        breakdown = apply_mission_rewards(
+            roster.mercs,
+            "partial",
+            reward_multiplier=1.1,
+            is_hard=True,
+            player_xp=progress["player_xp"],
+        )
+        assert breakdown["extracted_count"] == 1
+        assert breakdown["eligible_survivor_count"] == 1
+        assert breakdown["mission_factor"] == 1.0
+        assert breakdown["merc_base_xp"] == 165
+        assert survivor.xp == 165
+        assert survivor.level == 2
+        assert dead.xp == 0 and dead.level == 1
+        assert breakdown["total_player_xp"] == 41
+        assert breakdown["player_xp_after"] == 141
+        assert breakdown["player_level_after"] == 2
+
+        # Permadeath boundary: dead merc is removed, survivor persists with rewards.
+        surviving_roster = [merc for merc in roster.mercs if merc.state != "dead"]
+        assert [merc.uuid for merc in surviving_roster] == ["survivor_1"]
+        profile = get_profile(tmp_path)
+        profile["profile"]["roster"] = [merc.to_dict() for merc in surviving_roster]
+        profile["profile"]["player_xp"] = breakdown["player_xp_after"]
+        profile["profile"]["player_level"] = breakdown["player_level_after"]
+        profile["profile"]["active_merc_uuid"] = survivor.uuid
+        profile["last_result"] = "partial"
+        profile["last_reward_summary"] = breakdown
+        profile["mission_reward_claimed"] = True
+        save_profile(profile, tmp_path)
+
+        reloaded = get_profile(tmp_path)
+        assert len(reloaded["profile"]["roster"]) == 1
+        loaded_survivor = Mercenary.from_dict(reloaded["profile"]["roster"][0])
+        assert loaded_survivor.xp == 165
+        assert loaded_survivor.level == 2
+        assert loaded_survivor.to_dict()["unlocked_specializations"] == []
+        assert reloaded["profile"]["player_xp"] == 141
+        assert reloaded["profile"]["player_level"] == 2
+        assert reloaded["last_reward_summary"]["total_player_xp"] == 41
+        assert reloaded["mission_reward_claimed"] is True

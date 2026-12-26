@@ -7,6 +7,7 @@ var _loadout_label: Label
 var _loadout_feedback: Label
 var _contract_detail: Label
 var _next_step: Label
+var _player_progress_label: Label
 var _deploy_check_label: Label
 var _contracts: Array[ContractData] = []
 var _buttons_box: VBoxContainer
@@ -14,6 +15,7 @@ var _roster_box: VBoxContainer
 var _portrait: MercenaryPortrait
 var _model_preview: MercenaryModelPreview
 var _readiness_chip: PanelContainer
+var _player_level_chip: PanelContainer
 var _selected_merc_index: int = 0
 var _selected_contract_index: int = -1
 var _content := ContentService.new()
@@ -40,6 +42,9 @@ func _build_ui() -> void:
 		"Fit your active mercenary, review contract cards, then deploy to the mission."
 	)
 	var header_right := header["right"] as HBoxContainer
+	_player_level_chip = UITheme.make_chip("PLAYER LV 1", UITheme.COLOR_GOLD)
+	_player_level_chip.name = "PlayerLevelChip"
+	header_right.add_child(_player_level_chip)
 	_readiness_chip = UITheme.make_chip("NOT READY", UITheme.COLOR_WARNING)
 	_readiness_chip.name = "ReadinessChip"
 	header_right.add_child(_readiness_chip)
@@ -61,9 +66,15 @@ func _build_ui() -> void:
 
 	var status_panel := UITheme.make_panel("status", 10)
 	root.add_child(status_panel)
+	var status_col := VBoxContainer.new()
+	status_col.add_theme_constant_override("separation", 2)
+	status_panel.add_child(status_col)
 	_next_step = UITheme.make_label("", UITheme.FONT_SMALL, UITheme.COLOR_GOLD, true)
 	_next_step.name = "NextStep"
-	status_panel.add_child(_next_step)
+	status_col.add_child(_next_step)
+	_player_progress_label = UITheme.make_label("", UITheme.FONT_MICRO, UITheme.COLOR_GOLD, false)
+	_player_progress_label.name = "PlayerProgressLabel"
+	status_col.add_child(_player_progress_label)
 
 	var body := HBoxContainer.new()
 	body.name = "ArmoryBody"
@@ -225,8 +236,26 @@ func _build_ui() -> void:
 func _refresh_all() -> void:
 	_refresh_roster()
 	_refresh_contracts()
+	_update_player_progress()
 	_update_contract_detail()
 	_update_next_step()
+
+
+func _update_player_progress() -> void:
+	if _player_level_chip != null:
+		UITheme.set_chip_text(_player_level_chip, "PLAYER LV %d" % GameState.player_level)
+	if _player_progress_label == null:
+		return
+	var player_floor := ProgressionRules.total_xp_for_level(GameState.player_level)
+	var player_next := ProgressionRules.total_xp_for_level(GameState.player_level + 1)
+	var player_into := maxi(0, GameState.player_xp - player_floor)
+	var player_needed := maxi(1, player_next - player_floor)
+	_player_progress_label.text = "Player XP: %d  |  %d / %d to next level  |  Contract reward x%.2f" % [
+		GameState.player_xp,
+		player_into,
+		player_needed,
+		ContractRules.reward_multiplier_for_level(GameState.player_level),
+	]
 
 
 func _sync_selected_index() -> void:
@@ -355,7 +384,7 @@ func _update_loadout_label() -> void:
 	var xp_next := ProgressionRules.total_xp_for_level(merc.level + 1)
 	var needed := maxi(1, xp_next - xp_floor)
 	var into := maxi(0, merc.xp - xp_floor)
-	_loadout_label.text = "%s  |  %s\n%s  |  Lv %d  |  HP %d/%d  |  Origin: %s\nLook: %s\nWeapon in mission: %s (%s)\nEquipped [%d/%d]: %s\nXP %d (%d / %d to next)" % [
+	_loadout_label.text = "%s  |  %s\n%s  |  Lv %d  |  HP %d/%d  |  Origin: %s\nLook: %s\nWeapon in mission: %s (%s)\nEquipped [%d/%d]: %s\nXP %d (%d / %d to next)\n%s" % [
 		merc.display_name(),
 		IdentityRules.role_title(merc.class_type),
 		merc.rarity.capitalize(),
@@ -372,7 +401,39 @@ func _update_loadout_label() -> void:
 		merc.xp,
 		into,
 		needed,
+		_specialization_summary(merc),
 	]
+
+
+func _specialization_summary(merc: MercenaryData) -> String:
+	var unlocked := ProgressionRules.get_unlocked_specializations(merc.class_type, merc.level)
+	var bonus_percent := ProgressionRules.specialization_xp_bonus_percent(merc.class_type, merc.level)
+	var unlocked_names: Array[String] = []
+	for spec_id in unlocked:
+		var effect := ProgressionRules.get_specialization_effect(spec_id)
+		unlocked_names.append(str(effect.get("name", spec_id)))
+	var unlocked_text := "none"
+	if not unlocked_names.is_empty():
+		unlocked_text = ", ".join(unlocked_names)
+	var summary := "Specializations: %s  |  +%d%% mission XP" % [unlocked_text, bonus_percent]
+	var requirements := ProgressionRules.get_specialization_requirements(merc.class_type)
+	var next_parts: Array[String] = []
+	for spec_id in requirements.keys():
+		var spec_key := str(spec_id)
+		if unlocked.has(spec_key):
+			continue
+		var effect := ProgressionRules.get_specialization_effect(spec_key)
+		var percent := int(effect.get("xp_bonus_percent", 0))
+		next_parts.append("%s at Lv %d (+%d%% mission XP)" % [
+			str(effect.get("name", spec_key)),
+			int(requirements[spec_id]),
+			percent,
+		])
+	if not next_parts.is_empty():
+		summary += "\nNext unlock: " + ", ".join(next_parts)
+	else:
+		summary += "\nAll class specializations unlocked."
+	return summary
 
 
 func _select_merc(index: int) -> void:

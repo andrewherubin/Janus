@@ -1,0 +1,373 @@
+{
+  "mission_reward_cases": [
+    {
+      "name": "completed_standard_levels_merc_and_player",
+      "outcome": "completed",
+      "reward_multiplier": 1.0,
+      "is_hard": false,
+      "player_xp": 60,
+      "mercenaries": [
+        {"uuid": "m1", "class_type": "vanguard", "level": 1, "xp": 0, "state": "extracted"}
+      ],
+      "expected": {
+        "rewarded": true,
+        "mission_factor": 1.0,
+        "extracted_count": 1,
+        "eligible_survivor_count": 1,
+        "merc_base_xp": 120,
+        "total_merc_xp": 120,
+        "total_player_xp": 60,
+        "player_xp_before": 60,
+        "player_xp_after": 120,
+        "player_level_before": 1,
+        "player_level_after": 2,
+        "player_leveled_up": true,
+        "level_ups": 1,
+        "mercenaries": [
+          {
+            "uuid": "m1",
+            "xp_gained": 120,
+            "xp_before": 0,
+            "xp_after": 120,
+            "level_before": 1,
+            "level_after": 2,
+            "leveled_up": true,
+            "specialization_bonus_percent": 0,
+            "newly_unlocked_specializations": [],
+            "unlocked_specializations": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "completed_hard_specialized_scales_contract_and_spec",
+      "outcome": "completed",
+      "reward_multiplier": 1.1,
+      "is_hard": true,
+      "player_xp": 0,
+      "mercenaries": [
+        {"uuid": "m2", "class_type": "marksman", "level": 5, "xp": 250, "state": "extracted"}
+      ],
+      "expected": {
+        "rewarded": true,
+        "mission_factor": 1.0,
+        "extracted_count": 1,
+        "eligible_survivor_count": 1,
+        "merc_base_xp": 165,
+        "total_merc_xp": 173,
+        "total_player_xp": 82,
+        "player_xp_before": 0,
+        "player_xp_after": 82,
+        "player_level_before": 1,
+        "player_level_after": 1,
+        "player_leveled_up": false,
+        "level_ups": 0,
+        "mercenaries": [
+          {
+            "uuid": "m2",
+            "xp_gained": 173,
+            "xp_before": 250,
+            "xp_after": 423,
+            "level_before": 5,
+            "level_after": 5,
+            "leveled_up": false,
+            "specialization_bonus_percent": 5,
+            "newly_unlocked_specializations": [],
+            "unlocked_specializations": ["aim_reflexes"]
+          }
+        ]
+      }
+    },
+    {
+      "name": "partial_mixed_scales_extracted_over_survivors",
+      "outcome": "partial",
+      "reward_multiplier": 1.0,
+      "is_hard": false,
+      "player_xp": 0,
+      "mercenaries": [
+        {"uuid": "m3", "class_type": "vanguard", "level": 1, "xp": 0, "state": "extracted"},
+        {"uuid": "m4", "class_type": "marksman", "level": 1, "xp": 0, "state": "active"},
+        {"uuid": "m5", "class_type": "specialist", "level": 1, "xp": 0, "state": "dead"}
+      ],
+      "expected": {
+        "rewarded": true,
+        "mission_factor": 0.5,
+        "extracted_count": 1,
+        "eligible_survivor_count": 2,
+        "merc_base_xp": 60,
+        "total_merc_xp": 60,
+        "total_player_xp": 15,
+        "player_xp_before": 0,
+        "player_xp_after": 15,
+        "player_level_before": 1,
+        "player_level_after": 1,
+        "player_leveled_up": false,
+        "level_ups": 0,
+        "mercenaries": [
+          {
+            "uuid": "m3",
+            "xp_gained": 60,
+            "xp_before": 0,
+            "xp_after": 60,
+            "level_before": 1,
+            "level_after": 1,
+            "leveled_up": false,
+            "specialization_bonus_percent": 0,
+            "newly_unlocked_specializations": [],
+            "unlocked_specializations": []
+          },
+          {
+            "uuid": "m4",
+            "xp_gained": 0,
+            "xp_before": 0,
+            "xp_after": 0,
+            "level_before": 1,
+            "level_after": 1,
+            "leveled_up": false,
+            "specialization_bonus_percent": 0,
+            "newly_unlocked_specializations": [],
+            "unlocked_specializations": []
+          },
+          {
+            "uuid": "m5",
+            "xp_gained": 0,
+            "xp_before": 0,
+            "xp_after": 0,
+            "level_before": 1,
+            "level_after": 1,
+            "leveled_up": false,
+            "specialization_bonus_percent": 0,
+            "newly_unlocked_specializations": [],
+            "unlocked_specializations": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "partial_one_extracted_one_dead_still_half_player_xp",
+      "outcome": "partial",
+      "reward_multiplier": 1.0,
+      "is_hard": false,
+      "player_xp": 0,
+      "mercenaries": [
+        {"uuid": "m6", "class_type": "support", "level": 1, "xp": 0, "state": "extracted"},
+        {"uuid": "m7", "class_type": "vanguard", "level": 1, "xp": 0, "state": "dead"}
+      ],
+      "expected": {
+        "rewarded": true,
+        "mission_factor": 1.0,
+        "extracted_count": 1,
+        "eligible_survivor_count": 1,
+        "merc_base_xp": 120,
+        "total_merc_xp": 120,
+        "total_player_xp": 30,
+        "player_xp_before": 0,
+        "player_xp_after": 30,
+        "player_level_before": 1,
+        "player_level_after": 1,
+        "player_leveled_up": false,
+        "level_ups": 1,
+        "mercenaries": [
+          {
+            "uuid": "m6",
+            "xp_gained": 120,
+            "xp_before": 0,
+            "xp_after": 120,
+            "level_before": 1,
+            "level_after": 2,
+            "leveled_up": true,
+            "specialization_bonus_percent": 0,
+            "newly_unlocked_specializations": [],
+            "unlocked_specializations": []
+          },
+          {
+            "uuid": "m7",
+            "xp_gained": 0,
+            "xp_before": 0,
+            "xp_after": 0,
+            "level_before": 1,
+            "level_after": 1,
+            "leveled_up": false,
+            "specialization_bonus_percent": 0,
+            "newly_unlocked_specializations": [],
+            "unlocked_specializations": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "completed_levels_up_and_unlocks_shield_mastery",
+      "outcome": "completed",
+      "reward_multiplier": 1.0,
+      "is_hard": false,
+      "player_xp": 0,
+      "mercenaries": [
+        {"uuid": "m8", "class_type": "vanguard", "level": 4, "xp": 700, "state": "extracted"}
+      ],
+      "expected": {
+        "rewarded": true,
+        "mission_factor": 1.0,
+        "extracted_count": 1,
+        "eligible_survivor_count": 1,
+        "merc_base_xp": 120,
+        "total_merc_xp": 120,
+        "total_player_xp": 60,
+        "player_xp_before": 0,
+        "player_xp_after": 60,
+        "player_level_before": 1,
+        "player_level_after": 1,
+        "player_leveled_up": false,
+        "level_ups": 1,
+        "mercenaries": [
+          {
+            "uuid": "m8",
+            "xp_gained": 120,
+            "xp_before": 700,
+            "xp_after": 820,
+            "level_before": 4,
+            "level_after": 5,
+            "leveled_up": true,
+            "specialization_bonus_percent": 0,
+            "newly_unlocked_specializations": ["shield_mastery"],
+            "unlocked_specializations": ["shield_mastery"]
+          }
+        ]
+      }
+    },
+    {
+      "name": "failed_grants_zero",
+      "outcome": "failed",
+      "reward_multiplier": 1.5,
+      "is_hard": true,
+      "player_xp": 50,
+      "mercenaries": [
+        {"uuid": "m9", "class_type": "vanguard", "level": 2, "xp": 100, "state": "extracted"}
+      ],
+      "expected": {
+        "rewarded": false,
+        "mission_factor": 0.0,
+        "extracted_count": 1,
+        "eligible_survivor_count": 1,
+        "merc_base_xp": 0,
+        "total_merc_xp": 0,
+        "total_player_xp": 0,
+        "player_xp_before": 50,
+        "player_xp_after": 50,
+        "player_level_before": 1,
+        "player_level_after": 1,
+        "player_leveled_up": false,
+        "level_ups": 0,
+        "mercenaries": [
+          {
+            "uuid": "m9",
+            "xp_gained": 0,
+            "xp_before": 100,
+            "xp_after": 100,
+            "level_before": 2,
+            "level_after": 2,
+            "leveled_up": false,
+            "specialization_bonus_percent": 0,
+            "newly_unlocked_specializations": [],
+            "unlocked_specializations": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "all_dead_grants_zero",
+      "outcome": "all_dead",
+      "reward_multiplier": 1.5,
+      "is_hard": true,
+      "player_xp": 50,
+      "mercenaries": [
+        {"uuid": "m10", "class_type": "vanguard", "level": 2, "xp": 100, "state": "dead"}
+      ],
+      "expected": {
+        "rewarded": false,
+        "mission_factor": 0.0,
+        "extracted_count": 0,
+        "eligible_survivor_count": 0,
+        "merc_base_xp": 0,
+        "total_merc_xp": 0,
+        "total_player_xp": 0,
+        "player_xp_before": 50,
+        "player_xp_after": 50,
+        "player_level_before": 1,
+        "player_level_after": 1,
+        "player_leveled_up": false,
+        "level_ups": 0,
+        "mercenaries": [
+          {
+            "uuid": "m10",
+            "xp_gained": 0,
+            "xp_before": 100,
+            "xp_after": 100,
+            "level_before": 2,
+            "level_after": 2,
+            "leveled_up": false,
+            "specialization_bonus_percent": 0,
+            "newly_unlocked_specializations": [],
+            "unlocked_specializations": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "aborted_grants_zero",
+      "outcome": "aborted",
+      "reward_multiplier": 1.5,
+      "is_hard": true,
+      "player_xp": 50,
+      "mercenaries": [
+        {"uuid": "m11", "class_type": "vanguard", "level": 2, "xp": 100, "state": "extracted"}
+      ],
+      "expected": {
+        "rewarded": false,
+        "mission_factor": 0.0,
+        "extracted_count": 1,
+        "eligible_survivor_count": 1,
+        "merc_base_xp": 0,
+        "total_merc_xp": 0,
+        "total_player_xp": 0,
+        "player_xp_before": 50,
+        "player_xp_after": 50,
+        "player_level_before": 1,
+        "player_level_after": 1,
+        "player_leveled_up": false,
+        "level_ups": 0,
+        "mercenaries": [
+          {
+            "uuid": "m11",
+            "xp_gained": 0,
+            "xp_before": 100,
+            "xp_after": 100,
+            "level_before": 2,
+            "level_after": 2,
+            "leveled_up": false,
+            "specialization_bonus_percent": 0,
+            "newly_unlocked_specializations": [],
+            "unlocked_specializations": []
+          }
+        ]
+      }
+    }
+  ],
+  "player_progress_cases": [
+    {"name": "fresh_defaults", "raw_xp": null, "raw_level": null, "expected": {"player_xp": 0, "player_level": 1}},
+    {"name": "legacy_level_only", "raw_xp": null, "raw_level": 4, "expected": {"player_xp": 475, "player_level": 4}},
+    {"name": "valid_xp_only", "raw_xp": 250, "raw_level": null, "expected": {"player_xp": 250, "player_level": 3}},
+    {"name": "inconsistent_level_high", "raw_xp": 120, "raw_level": 5, "expected": {"player_xp": 812, "player_level": 5}},
+    {"name": "corrupt_strings", "raw_xp": "bad", "raw_level": "oops", "expected": {"player_xp": 0, "player_level": 1}},
+    {"name": "negative_xp", "raw_xp": -5, "raw_level": null, "expected": {"player_xp": 0, "player_level": 1}},
+    {"name": "negative_level", "raw_xp": 30, "raw_level": -2, "expected": {"player_xp": 30, "player_level": 1}},
+    {"name": "fractional_level", "raw_xp": 30, "raw_level": 2.5, "expected": {"player_xp": 30, "player_level": 1}},
+    {"name": "bool_fields", "raw_xp": true, "raw_level": false, "expected": {"player_xp": 0, "player_level": 1}},
+    {"name": "zero_level", "raw_xp": 0, "raw_level": 0, "expected": {"player_xp": 0, "player_level": 1}},
+    {"name": "integral_floats", "raw_xp": 100.0, "raw_level": 2.0, "expected": {"player_xp": 100, "player_level": 2}}
+  ],
+  "player_add_cases": [
+    {"name": "no_level", "start": 0, "amount": 60, "expected_xp": 60, "expected_level": 1, "leveled_up": false},
+    {"name": "level_up", "start": 60, "amount": 60, "expected_xp": 120, "expected_level": 2, "leveled_up": true},
+    {"name": "multi_level", "start": 0, "amount": 500, "expected_xp": 500, "expected_level": 4, "leveled_up": true}
+  ]
+}

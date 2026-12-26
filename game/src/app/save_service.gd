@@ -27,6 +27,8 @@ func default_profile() -> Dictionary:
 			"version": SCHEMA_VERSION,
 			"era_pref": "wwii",
 			"roster": [],
+			"player_xp": 0,
+			"player_level": 1,
 		},
 		"deployment_journal": {"entries": []},
 		"settings": {"difficulty": "normal", "sound_enabled": true, "fullscreen": true, "mouse_sensitivity": 1.0},

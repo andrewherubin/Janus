@@ -7,11 +7,14 @@ const SaveServiceScript = preload("res://game/src/app/save_service.gd")
 var save_service = null
 var profile: Dictionary = {}
 var player_level: int = 1
+var player_xp: int = 0
 var roster: Array[MercenaryData] = []
 var active_contract: ContractData = null
 var objectives: Array[ObjectiveData] = []
 var mission_started: bool = false
 var last_result: String = ""
+var last_reward_summary: Dictionary = {}
+var mission_reward_claimed: bool = false
 var selected_merc_uuid: String = ""
 
 
@@ -43,10 +46,28 @@ func _apply_runtime_settings() -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 
 
+func default_profile_fallback() -> Dictionary:
+	return {
+		"version": 2,
+		"profile": {
+			"id": "fallback",
+			"version": 2,
+			"era_pref": "wwii",
+			"roster": [],
+			"player_xp": 0,
+			"player_level": 1,
+		},
+		"deployment_journal": {"entries": []},
+		"settings": {},
+		"last_reward_summary": {},
+		"mission_reward_claimed": false,
+	}
+
+
 func load_profile_state() -> void:
 	_ensure_save_service()
 	if save_service == null:
-		profile = {"version": 2, "profile": {"id": "fallback", "version": 2, "era_pref": "wwii", "roster": []}, "deployment_journal": {"entries": []}, "settings": {}}
+		profile = default_profile_fallback()
 		_hydrate_from_profile()
 		return
 	profile = save_service.load_profile()
@@ -127,6 +148,8 @@ func start_mission(contract: ContractData) -> void:
 		active_contract.reveal()
 	objectives = MissionRules.default_objectives(active_contract.id if active_contract != null else "contract")
 	mission_started = true
+	mission_reward_claimed = false
+	_clear_last_reward_summary()
 	for merc in roster:
 		if merc.state == "dead":
 			continue
@@ -166,6 +189,8 @@ func can_extract() -> bool:
 
 
 func extract_all() -> String:
+	if not ProgressionRules.should_apply_mission_rewards(mission_started, mission_reward_claimed):
+		return last_result
 	for merc in roster:
 		if merc.state == "dead":
 			continue
@@ -174,13 +199,15 @@ func extract_all() -> String:
 		else:
 			merc.state = "active"
 	last_result = MissionRules.determine_end_state(roster)
-	if last_result == "completed" or last_result == "partial":
-		for merc in roster:
-			if merc.state == "extracted":
-				ProgressionRules.add_xp(merc, 120)
+	var rewards := _apply_mission_reward_outcome(last_result)
 	_apply_permadeath()
 	mission_started = false
-	_record_journal("extract", {"result": last_result, "roster_size": roster.size()})
+	mission_reward_claimed = true
+	_record_journal("extract", {
+		"result": last_result,
+		"roster_size": roster.size(),
+		"rewards": rewards.duplicate(true),
+	})
 	save()
 	return last_result
 
@@ -190,20 +217,58 @@ func abort_mission() -> String:
 		if merc.state != "dead":
 			merc.state = "active"
 	last_result = MissionRules.handle_unresolved_contract()
+	var rewards := _apply_mission_reward_outcome(last_result)
 	_apply_permadeath()
 	mission_started = false
-	_record_journal("abort", {"result": last_result, "roster_size": roster.size()})
+	mission_reward_claimed = true
+	_record_journal("abort", {
+		"result": last_result,
+		"roster_size": roster.size(),
+		"rewards": rewards.duplicate(true),
+	})
 	save()
 	return last_result
 
 
 func fail_mission() -> String:
-	last_result = MissionRules.determine_end_state(roster)
+	var all_dead := true
+	for merc in roster:
+		if merc.state != "dead":
+			all_dead = false
+			break
+	last_result = "all_dead" if all_dead else "failed"
+	var rewards := _apply_mission_reward_outcome(last_result)
 	_apply_permadeath()
 	mission_started = false
-	_record_journal("failed", {"result": last_result, "roster_size": roster.size()})
+	mission_reward_claimed = true
+	_record_journal("failed", {
+		"result": last_result,
+		"roster_size": roster.size(),
+		"rewards": rewards.duplicate(true),
+	})
 	save()
 	return last_result
+
+
+func _apply_mission_reward_outcome(outcome: String) -> Dictionary:
+	var multiplier := 1.0
+	var is_hard := false
+	if active_contract != null:
+		multiplier = float(active_contract.reward_multiplier)
+		is_hard = bool(active_contract.is_hard)
+	var breakdown: Dictionary = ProgressionRules.apply_mission_rewards(
+		roster, outcome, multiplier, is_hard, player_xp
+	)
+	player_xp = int(breakdown.get("player_xp_after", player_xp))
+	player_level = int(breakdown.get("player_level_after", player_level))
+	last_reward_summary = breakdown.duplicate(true)
+	profile["last_reward_summary"] = last_reward_summary.duplicate(true)
+	return breakdown
+
+
+func _clear_last_reward_summary() -> void:
+	last_reward_summary = {}
+	profile["last_reward_summary"] = {}
 
 
 func recruit_merc(preferred_class: String = "", seed_override: int = -1) -> MercenaryData:
@@ -222,18 +287,19 @@ func recruit_merc(preferred_class: String = "", seed_override: int = -1) -> Merc
 	if selected_merc_uuid == "":
 		selected_merc_uuid = merc.merc_uuid
 	_ensure_selection_valid()
+	_clear_last_reward_summary()
 	save()
 	return merc
 
 
 func _hydrate_from_profile() -> void:
-	roster.clear()
+	_ensure_save_service()
 	if typeof(profile.get("profile")) != TYPE_DICTIONARY:
-		profile = save_service.default_profile()
-	var p: Dictionary = profile.get("profile", {})
-	var era_pref := str(p.get("era_pref", "wwii"))
-	if era_pref != "":
-		pass
+		profile = save_service.default_profile() if save_service != null else default_profile_fallback()
+	roster.clear()
+	var p: Dictionary = profile["profile"]
+	if str(p.get("era_pref", "")) == "":
+		p["era_pref"] = "wwii"
 	var roster_data: Variant = p.get("roster", [])
 	if typeof(roster_data) == TYPE_ARRAY:
 		for item in roster_data:
@@ -248,24 +314,37 @@ func _hydrate_from_profile() -> void:
 	if not roster.is_empty():
 		profile["starter_created"] = true
 	_ensure_selection_valid()
-	var settings: Variant = profile.get("settings", {})
-	if typeof(settings) == TYPE_DICTIONARY:
-		player_level = int(p.get("player_level", player_level))
+	var normalized: Dictionary = ProgressionRules.normalize_player_progress(
+		p.get("player_xp", null), p.get("player_level", null)
+	)
+	player_xp = int(normalized.get("player_xp", 0))
+	player_level = int(normalized.get("player_level", 1))
+	p["player_xp"] = player_xp
+	p["player_level"] = player_level
+	last_reward_summary = {}
+	var summary_raw: Variant = profile.get("last_reward_summary", {})
+	if typeof(summary_raw) == TYPE_DICTIONARY:
+		last_reward_summary = (summary_raw as Dictionary).duplicate(true)
+	mission_reward_claimed = bool(profile.get("mission_reward_claimed", false))
 
 
 func _sync_profile() -> void:
+	_ensure_save_service()
 	if typeof(profile.get("profile")) != TYPE_DICTIONARY:
-		profile = save_service.default_profile()
+		profile = save_service.default_profile() if save_service != null else default_profile_fallback()
 	var p: Dictionary = profile["profile"]
 	p["version"] = SaveServiceScript.SCHEMA_VERSION
 	p["roster"] = []
 	for merc in roster:
 		p["roster"].append(merc.to_dict())
+	p["player_xp"] = player_xp
 	p["player_level"] = player_level
 	p["active_merc_uuid"] = selected_merc_uuid
 	profile["profile"] = p
 	profile["version"] = SaveServiceScript.SCHEMA_VERSION
 	profile["last_result"] = last_result
+	profile["last_reward_summary"] = last_reward_summary.duplicate(true)
+	profile["mission_reward_claimed"] = mission_reward_claimed
 	if bool(profile.get("starter_created", false)):
 		profile["starter_created"] = true
 
