@@ -169,14 +169,20 @@ func _project_root() -> String:
 	return ProjectSettings.globalize_path("res://")
 
 
-func _local_version() -> String:
+func _local_version_file() -> String:
 	var version_path := ProjectSettings.globalize_path("res://VERSION")
-	var version := "dev"
-	if FileAccess.file_exists(version_path):
-		var file := FileAccess.open(version_path, FileAccess.READ)
-		if file != null:
-			version = file.get_as_text().strip_edges()
-			file.close()
+	if not FileAccess.file_exists(version_path):
+		return "dev"
+	var file := FileAccess.open(version_path, FileAccess.READ)
+	if file == null:
+		return "dev"
+	var version := file.get_as_text().strip_edges()
+	file.close()
+	return version if version != "" else "dev"
+
+
+func _local_version() -> String:
+	var version := _local_version_file()
 	var sha := _git_output(["rev-parse", "--short", "HEAD"])
 	if sha.is_empty():
 		return version
@@ -218,20 +224,21 @@ func _on_check_updates_pressed() -> void:
 	_set_update_available(false)
 
 	var local_v := _local_version()
+	var local_v_file := _local_version_file()
 	var remote_v := _remote_version()
 
 	# Primary check: VERSION comparison (works for zip installs and git installs
 	# that were updated via zip overlay).
 	if not remote_v.is_empty():
-		if remote_v == local_v:
+		if remote_v == local_v_file:
 			var sha := _git_output(["rev-parse", "--short", "HEAD"])
 			if sha.is_empty():
-				_status_label.text = "Update status: up to date (%s)." % local_v
+				_status_label.text = "Update status: up to date (%s)." % local_v_file
 			else:
-				_status_label.text = "Update status: up to date (%s, %s)." % [local_v, sha]
+				_status_label.text = "Update status: up to date (%s, %s)." % [local_v_file, sha]
 			_set_update_available(false)
 		else:
-			_status_label.text = "Update status: update available. Local %s, latest %s." % [local_v, remote_v]
+			_status_label.text = "Update status: update available. Local %s, latest %s." % [local_v_file, remote_v]
 			_set_update_available(true, "Update & Restart")
 		_check_button.disabled = false
 		return
