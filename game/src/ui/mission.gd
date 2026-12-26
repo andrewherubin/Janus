@@ -74,6 +74,7 @@ var _weapon_base_pos := Vector3(0.28, -0.22, -0.55)
 var _weapon_base_rot := Vector3.ZERO
 var _bob_time := 0.0
 var _bob_amount := 0.0
+var _world_anim_t := 0.0
 
 
 func _ready() -> void:
@@ -798,6 +799,18 @@ func _update_feedback_fx(delta: float) -> void:
 	if _banner_label != null and _banner_timer <= 0.0:
 		_banner_label.text = ""
 	_update_waypoint()
+	_world_anim_t += delta
+	for i in range(_objective_markers.size()):
+		var m := _objective_markers[i] as Node3D
+		if m == null:
+			continue
+		var bob := sin(_world_anim_t * 2.0 + float(i)) * 0.08
+		m.position.y = 0.5 + bob
+		m.rotation.y += delta * 0.5
+	if _extraction_area != null:
+		var parent := _extraction_area.get_parent() as Node3D
+		if parent != null:
+			parent.rotation.y += delta * 0.3
 
 
 func _maybe_spawn_reinforcements() -> void:
