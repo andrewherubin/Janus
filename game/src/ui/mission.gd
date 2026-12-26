@@ -61,6 +61,24 @@ const FIELD_PATCHES := [
 
 const TEXTURE_DIR := "res://game/assets/textures/"
 const GROUND_TILE_M := 4.0
+const POST_PROCESS_SHADER_PATH := "res://game/shaders/post_process.gdshader"
+const BASE_CAMERA_FOV := 75.0
+const ADS_SENSITIVITY_SCALE := 0.62
+const MAX_IMPACT_DECALS := 24
+const MAX_TRANSIENT_FX := 48
+const AMBIENT_FX_CAP := 8
+const MAX_FOG_BANKS := 6
+const AMBIENT_BATTLE_EVENT_COUNT := 24
+const WEATHER_MISSION_PRESETS := {
+	"wwii_patrol": "overcast_dawn",
+	"wwii_strongpoint": "mud_rain",
+	"wwii_supply_raid": "dusk_ember",
+}
+const WEATHER_ERA_FALLBACKS := {
+	"wwii": "overcast_dawn",
+	"cold_war": "mud_rain",
+	"modern": "dusk_ember",
+}
 
 var _player: CharacterBody3D
 var _camera_pivot: Node3D
@@ -141,6 +159,28 @@ var _material_cache: Dictionary = {}
 var _texture_cache: Dictionary = {}
 var _prepared_mesh_cache: Dictionary = {}
 var _merc_style_materials: Array = []
+var _active_weather: Dictionary = {}
+var _weather_rain: CPUParticles3D
+var _weather_mist: CPUParticles3D
+var _fog_banks: Array[FogVolume] = []
+var _flicker_lights: Array[Dictionary] = []
+var _post_layer: CanvasLayer
+var _post_rect: ColorRect
+var _post_material: ShaderMaterial
+var _aiming := false
+var _aim_blend := 0.0
+var _mouse_sway := Vector2.ZERO
+var _weapon_pose: Dictionary = {}
+var _muzzle_smoke: CPUParticles3D
+var _transient_fx: Array[Dictionary] = []
+var _impact_decals: Array[Decal] = []
+var _decal_texture_cache: Dictionary = {}
+var _ambient_battle_plan: Array = []
+var _ambient_battle_index := 0
+var _ambient_battle_time := 0.0
+var _ambient_battle_cycle := 40.0
+var _ambient_fx: Array[Dictionary] = []
+var _ambient_events_fired := 0
 
 
 func _ready() -> void:
@@ -208,6 +248,7 @@ func _mark_input_handled() -> void:
 
 func _mark_leaving() -> void:
 	_leaving = true
+	_aiming = false
 	_apply_mouse_mode()
 
 
@@ -246,6 +287,15 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_RIGHT:
+			if _gameplay_mouse_active():
+				if mb.pressed:
+					_ensure_mouse_capture()
+				_aiming = mb.pressed and not _is_local_player_dead()
+				_mark_input_handled()
+			else:
+				_aiming = false
+			return
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and not _is_local_player_dead():
 			if _gameplay_mouse_active():
 				_ensure_mouse_capture()
@@ -274,13 +324,21 @@ func _handle_briefing_input(event: InputEvent) -> void:
 func _apply_mouse_look(relative: Vector2) -> void:
 	if _player == null or _camera_pivot == null:
 		return
-	_player.rotate_y(-relative.x * _mouse_sensitivity)
-	var pitch := _camera_pivot.rotation.x - relative.y * _mouse_sensitivity
+	var sens := _mouse_sensitivity * lerpf(1.0, ADS_SENSITIVITY_SCALE, clampf(_aim_blend, 0.0, 1.0))
+	_player.rotate_y(-relative.x * sens)
+	var pitch := _camera_pivot.rotation.x - relative.y * sens
 	_camera_pivot.rotation.x = clamp(pitch, deg_to_rad(-75), deg_to_rad(75))
+	_mouse_sway = Vector2(
+		clampf(_mouse_sway.x + relative.x, -26.0, 26.0),
+		clampf(_mouse_sway.y + relative.y, -26.0, 26.0)
+	)
 
 
 func _is_local_player_dead() -> bool:
-	var st := str(_player_state_by_peer.get(multiplayer.get_unique_id(), "alive"))
+	var peer_id := 1
+	if is_inside_tree() and multiplayer != null:
+		peer_id = multiplayer.get_unique_id()
+	var st := str(_player_state_by_peer.get(peer_id, "alive"))
 	return st == "dead" or st == "downed"
 
 
@@ -373,18 +431,156 @@ func _build_world() -> void:
 	var era := "wwii"
 	if GameState.active_contract != null:
 		era = str(GameState.active_contract.era)
-	var palette := _environment_palette(era)
+	_active_weather = _weather_preset()
+	var palette := _apply_weather_to_palette(_environment_palette(era), _active_weather)
 	_build_environment(palette)
 	_build_ground_and_fields(palette)
+	_build_terrain_relief(palette)
 	_build_roads(palette)
+	_build_field_puddles(palette)
 	_build_staging_area(palette)
 	_build_village(palette)
 	_build_strongpoint(palette)
 	_build_extraction_dressing(palette)
 	_build_battlefield_dressing()
+	_build_horizon_vista(era, palette)
 	_build_tree_lines()
 	_build_ground_scatter(palette)
 	_build_atmosphere_particles(palette)
+	_build_fog_banks(palette, _active_weather)
+	_build_post_process(palette)
+	_build_ambient_battle_plan()
+
+
+func _weather_preset_defs() -> Dictionary:
+	return {
+		"overcast_dawn": {
+			"label": "Overcast Dawn",
+			"wetness": 0.28,
+			"rain_amount": 0,
+			"fog_density_scale": 1.0,
+			"fog_color": Color(0.56, 0.57, 0.54, 1.0),
+			"sun_tint": Color(1.0, 0.98, 0.94, 1.0),
+			"sun_energy_scale": 1.0,
+			"ambient_scale": 1.0,
+			"volumetric_density": 0.008,
+			"volumetric_albedo": Color(0.78, 0.80, 0.80, 1.0),
+			"mist_density": 0.045,
+			"dust_color": Color(0.84, 0.81, 0.73, 1.0),
+			"wind": Vector3(0.3, 0.03, 0.15),
+			"vignette": 0.26,
+			"grain": 0.03,
+			"desaturate": 0.06,
+			"contrast": 1.04,
+		},
+		"mud_rain": {
+			"label": "Mud & Rain",
+			"wetness": 0.9,
+			"rain_amount": 360,
+			"fog_density_scale": 1.35,
+			"fog_color": Color(0.48, 0.51, 0.52, 1.0),
+			"sun_tint": Color(0.88, 0.92, 0.96, 1.0),
+			"sun_energy_scale": 0.72,
+			"ambient_scale": 1.05,
+			"volumetric_density": 0.013,
+			"volumetric_albedo": Color(0.70, 0.74, 0.76, 1.0),
+			"mist_density": 0.060,
+			"dust_color": Color(0.68, 0.72, 0.75, 1.0),
+			"wind": Vector3(0.9, 0.0, 0.35),
+			"vignette": 0.30,
+			"grain": 0.038,
+			"desaturate": 0.10,
+			"contrast": 1.05,
+		},
+		"dusk_ember": {
+			"label": "Dusk Ember",
+			"wetness": 0.18,
+			"rain_amount": 0,
+			"fog_density_scale": 1.15,
+			"fog_color": Color(0.52, 0.50, 0.46, 1.0),
+			"sun_tint": Color(1.0, 0.86, 0.72, 1.0),
+			"sun_energy_scale": 0.86,
+			"ambient_scale": 0.94,
+			"volumetric_density": 0.010,
+			"volumetric_albedo": Color(0.78, 0.74, 0.68, 1.0),
+			"mist_density": 0.050,
+			"dust_color": Color(0.80, 0.75, 0.66, 1.0),
+			"wind": Vector3(0.25, 0.05, 0.1),
+			"vignette": 0.30,
+			"grain": 0.035,
+			"desaturate": 0.08,
+			"contrast": 1.05,
+		},
+	}
+
+
+func _weather_preset_for_mission(mission_id: String, era: String = "wwii") -> Dictionary:
+	var defs := _weather_preset_defs()
+	var explicit := ""
+	if not _mission_def.is_empty():
+		explicit = str(_mission_def.get("weather", ""))
+		if explicit == "":
+			explicit = str(_mission_def.get("atmosphere", ""))
+	var preset_id := ""
+	if explicit != "" and defs.has(explicit):
+		preset_id = explicit
+	elif WEATHER_MISSION_PRESETS.has(mission_id):
+		preset_id = str(WEATHER_MISSION_PRESETS[mission_id])
+	elif WEATHER_ERA_FALLBACKS.has(era):
+		preset_id = str(WEATHER_ERA_FALLBACKS[era])
+	else:
+		preset_id = "overcast_dawn"
+	var preset: Dictionary = (defs[preset_id] as Dictionary).duplicate(true)
+	preset["id"] = preset_id
+	return preset
+
+
+func _weather_preset() -> Dictionary:
+	var mission_id := str(_mission_def.get("id", ""))
+	var era := "wwii"
+	if GameState.active_contract != null:
+		era = str(GameState.active_contract.era)
+		if mission_id == "":
+			mission_id = str(GameState.active_contract.mission_id)
+		if mission_id == "":
+			mission_id = str(GameState.active_contract.id)
+	return _weather_preset_for_mission(mission_id, era)
+
+
+func _current_weather() -> Dictionary:
+	if _active_weather.is_empty():
+		_active_weather = _weather_preset()
+	return _active_weather
+
+
+func _weather_wetness() -> float:
+	return clampf(float(_current_weather().get("wetness", 0.25)), 0.0, 1.0)
+
+
+func _tint_color(base: Color, tint: Color) -> Color:
+	return Color(
+		clampf(base.r * tint.r, 0.0, 1.0),
+		clampf(base.g * tint.g, 0.0, 1.0),
+		clampf(base.b * tint.b, 0.0, 1.0),
+		base.a
+	)
+
+
+func _apply_weather_to_palette(base: Dictionary, preset: Dictionary) -> Dictionary:
+	var palette := base.duplicate(true)
+	var fog_scale := float(preset.get("fog_density_scale", 1.0))
+	palette["fog_density"] = maxf(0.006, float(palette["fog_density"]) * fog_scale)
+	var base_fog: Color = palette["fog_color"]
+	var preset_fog: Color = preset.get("fog_color", base_fog)
+	palette["fog_color"] = base_fog.lerp(preset_fog, 0.55)
+	var sun_tint: Color = preset.get("sun_tint", Color(1.0, 1.0, 1.0, 1.0))
+	palette["sun_color"] = _tint_color(palette["sun_color"], sun_tint)
+	palette["sun_energy"] = clampf(float(palette["sun_energy"]) * float(preset.get("sun_energy_scale", 1.0)), 0.55, 1.3)
+	palette["ambient_energy"] = clampf(float(palette["ambient_energy"]) * float(preset.get("ambient_scale", 1.0)), 0.45, 0.85)
+	palette["fog_aerial"] = maxf(0.45, float(palette["fog_aerial"]))
+	palette["saturation"] = minf(0.9, float(palette["saturation"]))
+	palette["weather_id"] = str(preset.get("id", "overcast_dawn"))
+	return palette
 
 
 func _environment_palette(era: String) -> Dictionary:
@@ -489,6 +685,7 @@ func _environment_palette(era: String) -> Dictionary:
 
 
 func _build_environment(palette: Dictionary) -> void:
+	var weather := _current_weather()
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
 	sun.rotation_degrees = palette.get("sun_rotation", Vector3(-27.0, -54.0, 0.0))
@@ -496,13 +693,14 @@ func _build_environment(palette: Dictionary) -> void:
 	sun.light_energy = float(palette["sun_energy"])
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_split_1 = 0.18
-	sun.directional_shadow_max_distance = 135.0
+	sun.directional_shadow_split_1 = 0.14
+	sun.directional_shadow_max_distance = 125.0
 	sun.directional_shadow_fade_start = 0.85
-	sun.shadow_bias = 0.045
-	sun.shadow_normal_bias = 1.3
-	sun.shadow_blur = 1.6
+	sun.shadow_bias = 0.04
+	sun.shadow_normal_bias = 1.2
+	sun.shadow_blur = 2.0
 	sun.light_angular_distance = float(palette.get("sun_angular", 1.2))
+	sun.light_volumetric_fog_energy = 1.5
 	add_child(sun)
 
 	# Cool overcast fill from the opposite side keeps shaded walls readable.
@@ -510,8 +708,9 @@ func _build_environment(palette: Dictionary) -> void:
 	fill.name = "SkyFill"
 	fill.rotation_degrees = Vector3(-24.0, 142.0, 0.0)
 	fill.light_color = Color(0.58, 0.67, 0.78, 1.0)
-	fill.light_energy = 0.16
+	fill.light_energy = clampf(0.16 * float(weather.get("ambient_scale", 1.0)), 0.0, 0.22)
 	fill.shadow_enabled = false
+	fill.light_volumetric_fog_energy = 0.25
 	add_child(fill)
 
 	var sky := Sky.new()
@@ -532,7 +731,7 @@ func _build_environment(palette: Dictionary) -> void:
 		sky_mat.sun_angle_max = 14.0
 		sky_mat.sun_curve = 0.14
 		sky.sky_material = sky_mat
-	sky.radiance_size = Sky.RADIANCE_SIZE_128
+	sky.radiance_size = Sky.RADIANCE_SIZE_256
 
 	var env := WorldEnvironment.new()
 	env.name = "WorldEnvironment"
@@ -554,6 +753,52 @@ func _build_environment(palette: Dictionary) -> void:
 	environment.fog_sky_affect = float(palette.get("fog_sky", 0.48))
 	environment.fog_aerial_perspective = float(palette.get("fog_aerial", 0.55))
 	environment.fog_sun_scatter = float(palette.get("fog_sun_scatter", 0.16))
+	environment.fog_height = 2.4
+	environment.fog_height_density = 0.12
+	# Forward+ grounded lighting: contact shading in the trenches and around
+	# cover, restrained HDR glow for lamps/embers/muzzle flashes and low-density
+	# volumetric haze so the sun reads through the overcast air. SSR/SSIL/SDFGI
+	# stay off on the reference GPU budget.
+	environment.ssao_enabled = true
+	environment.ssao_radius = 1.4
+	environment.ssao_intensity = 2.2
+	environment.ssao_power = 1.5
+	environment.ssao_detail = 0.5
+	environment.ssao_horizon = 0.06
+	environment.ssao_sharpness = 0.98
+	environment.ssao_light_affect = 0.25
+	environment.ssao_ao_channel_affect = 0.0
+	environment.ssil_enabled = false
+	environment.ssr_enabled = false
+	environment.sdfgi_enabled = false
+	environment.glow_enabled = true
+	environment.glow_normalized = false
+	environment.glow_intensity = 0.45
+	environment.glow_strength = 0.9
+	environment.glow_bloom = 0.06
+	environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	environment.glow_hdr_threshold = 1.05
+	environment.glow_hdr_scale = 2.0
+	environment.set_glow_level(0, 0.0)
+	environment.set_glow_level(1, 0.3)
+	environment.set_glow_level(2, 0.6)
+	environment.set_glow_level(3, 0.45)
+	environment.set_glow_level(4, 0.25)
+	environment.set_glow_level(5, 0.1)
+	environment.set_glow_level(6, 0.0)
+	environment.volumetric_fog_enabled = true
+	environment.volumetric_fog_density = float(weather.get("volumetric_density", 0.008))
+	environment.volumetric_fog_albedo = weather.get("volumetric_albedo", Color(0.78, 0.80, 0.80, 1.0))
+	environment.volumetric_fog_emission = Color(0.0, 0.0, 0.0, 1.0)
+	environment.volumetric_fog_emission_energy = 0.0
+	environment.volumetric_fog_anisotropy = 0.55
+	environment.volumetric_fog_length = 96.0
+	environment.volumetric_fog_detail_spread = 1.6
+	environment.volumetric_fog_gi_inject = 0.1
+	environment.volumetric_fog_ambient_inject = 0.2
+	environment.volumetric_fog_sky_affect = 0.35
+	environment.volumetric_fog_temporal_reprojection_enabled = true
+	environment.volumetric_fog_temporal_reprojection_amount = 0.9
 	environment.adjustment_enabled = true
 	environment.adjustment_brightness = float(palette.get("brightness", 0.99))
 	environment.adjustment_contrast = float(palette.get("contrast", 1.07))
@@ -580,7 +825,7 @@ func _load_texture(tex_name: String) -> Texture2D:
 func _material_recipe(mat_name: String) -> Dictionary:
 	match mat_name:
 		"wood", "wood_light", "wood_dark", "wood_red", "plank", "bark":
-			return {"tex": "wood", "rough": 0.87, "metal": 0.0, "normal": 0.85, "uv": 1.0}
+			return {"tex": "wood", "rough": 0.87, "metal": 0.0, "normal": 0.85, "uv": 1.0, "wet": 0.10}
 		"steel", "steel_dark", "steel_light", "chrome", "brass", "copper", "barrel_green", "metal_rust":
 			var rust := "rust" in mat_name
 			return {
@@ -589,31 +834,40 @@ func _material_recipe(mat_name: String) -> Dictionary:
 				"metal": 0.16 if rust else 0.42,
 				"normal": 0.8,
 				"uv": 1.0,
+				"wet": 0.06,
 			}
 		"plaster", "plaster_dark":
-			return {"tex": "plaster", "rough": 0.93, "metal": 0.0, "normal": 0.9, "uv": 1.0}
+			return {"tex": "plaster", "rough": 0.93, "metal": 0.0, "normal": 0.9, "uv": 1.0, "wet": 0.12}
 		"brick", "brick_dark":
-			return {"tex": "brick", "rough": 0.94, "metal": 0.0, "normal": 1.0, "uv": 1.0}
+			return {"tex": "brick", "rough": 0.94, "metal": 0.0, "normal": 1.0, "uv": 1.0, "wet": 0.12}
 		"concrete", "concrete_dark":
-			return {"tex": "concrete", "rough": 0.90, "metal": 0.0, "normal": 0.9, "uv": 1.0}
+			return {"tex": "concrete", "rough": 0.90, "metal": 0.0, "normal": 0.9, "uv": 1.0, "wet": 0.12}
 		"roof", "roof_dark":
-			return {"tex": "roof", "rough": 0.78, "metal": 0.08, "normal": 1.0, "uv": 1.25}
+			return {"tex": "roof", "rough": 0.78, "metal": 0.08, "normal": 1.0, "uv": 1.25, "wet": 0.10}
 		"rock", "rock_dark", "stone", "stone_dark":
-			return {"tex": "rock", "rough": 0.93, "metal": 0.0, "normal": 1.0, "uv": 1.0}
+			return {"tex": "rock", "rough": 0.93, "metal": 0.0, "normal": 1.0, "uv": 1.0, "wet": 0.12}
 		"pine", "pine_dark", "moss", "grass":
-			return {"tex": "foliage", "rough": 0.92, "metal": 0.0, "normal": 0.8, "uv": 1.15}
+			return {"tex": "foliage", "rough": 0.92, "metal": 0.0, "normal": 0.8, "uv": 1.15, "wet": 0.05}
 		"straw", "straw_dark":
-			return {"tex": "fabric", "rough": 0.95, "metal": 0.0, "normal": 0.55, "uv": 1.5}
-		"sandbag", "sandbag_dark", "canvas", "canvas_dark", "cloth_red", "cloth_olive", "cloth_white", "gear", "gear_dark", "leather", "leather_dark", "glove", "glove_enemy":
-			return {"tex": "fabric", "rough": 0.90, "metal": 0.0, "normal": 0.55, "uv": 1.0}
+			return {"tex": "fabric", "rough": 0.95, "metal": 0.0, "normal": 0.55, "uv": 1.5, "wet": 0.05}
+		"uniform_ally", "uniform_ally_dark", "uniform_enemy", "uniform_enemy_dark", "uniform_officer", "sleeve_ally", "sleeve_enemy":
+			return {"tex": "fabric", "rough": 0.92, "metal": 0.0, "normal": 0.65, "uv": 1.35, "wet": 0.05}
+		"helmet_ally", "helmet_enemy", "helmet_rim":
+			return {"tex": "metal", "rough": 0.68, "metal": 0.26, "normal": 0.7, "uv": 1.6, "wet": 0.06}
+		"skin", "skin_dark":
+			return {"tex": "", "rough": 0.62, "metal": 0.0, "normal": 0.0, "uv": 1.0, "wet": 0.0}
+		"leather", "leather_dark", "glove", "glove_enemy":
+			return {"tex": "fabric", "rough": 0.78, "metal": 0.0, "normal": 0.45, "uv": 1.2, "wet": 0.04}
+		"sandbag", "sandbag_dark", "canvas", "canvas_dark", "cloth_red", "cloth_olive", "cloth_white", "gear", "gear_dark":
+			return {"tex": "fabric", "rough": 0.90, "metal": 0.0, "normal": 0.55, "uv": 1.0, "wet": 0.05}
 		"earth", "earth_dark":
-			return {"tex": "ground_mud", "rough": 0.95, "metal": 0.0, "normal": 0.85, "uv": 1.0}
+			return {"tex": "ground_mud", "rough": 0.95, "metal": 0.0, "normal": 0.85, "uv": 1.0, "wet": 0.14}
 		"charred":
-			return {"tex": "ground_dirt", "rough": 0.96, "metal": 0.0, "normal": 0.8, "uv": 1.0}
+			return {"tex": "ground_dirt", "rough": 0.96, "metal": 0.0, "normal": 0.8, "uv": 1.0, "wet": 0.05}
 		"lamp_green", "lamp_red", "ember":
-			return {"tex": "", "rough": 0.34, "metal": 0.0, "normal": 0.0, "uv": 1.0, "emission": 0.55}
+			return {"tex": "", "rough": 0.34, "metal": 0.0, "normal": 0.0, "uv": 1.0, "wet": 0.0, "emission": 0.55}
 		"glass_dark", "lens_amber":
-			return {"tex": "", "rough": 0.18, "metal": 0.18, "normal": 0.0, "uv": 1.0}
+			return {"tex": "", "rough": 0.18, "metal": 0.18, "normal": 0.0, "uv": 1.0, "wet": 0.0}
 		_:
 			return {}
 
@@ -622,7 +876,8 @@ func _world_material(source: StandardMaterial3D) -> StandardMaterial3D:
 	if source == null:
 		return null
 	var mat_name := str(source.resource_name)
-	var cache_key := "world|" + mat_name
+	var wet := _weather_wetness()
+	var cache_key := "world|%s|%.2f" % [mat_name, wet]
 	if _material_cache.has(cache_key):
 		return _material_cache[cache_key] as StandardMaterial3D
 	var recipe := _material_recipe(mat_name)
@@ -630,10 +885,11 @@ func _world_material(source: StandardMaterial3D) -> StandardMaterial3D:
 		return source
 	var mat := StandardMaterial3D.new()
 	mat.resource_name = mat_name
-	mat.albedo_color = source.albedo_color
-	mat.roughness = float(recipe.get("rough", 0.9))
+	var wet_sens := float(recipe.get("wet", 0.10))
+	mat.albedo_color = source.albedo_color.darkened(wet * wet_sens * 0.55)
+	mat.roughness = clampf(float(recipe.get("rough", 0.9)) - wet * wet_sens, 0.05, 1.0)
 	mat.metallic = float(recipe.get("metal", 0.0))
-	mat.metallic_specular = 0.42
+	mat.metallic_specular = 0.42 + wet * wet_sens * 0.8
 	var tex_key := str(recipe.get("tex", ""))
 	if tex_key != "":
 		var tex := _load_texture(tex_key)
@@ -677,14 +933,16 @@ func _prepared_model_mesh(model_name: String) -> Mesh:
 
 
 func _textured_material(kind: String, tint: Color, uv_scale: Vector2, roughness: float = 0.95, metallic: float = 0.0, normal_scale: float = 0.9) -> StandardMaterial3D:
-	var key := "tex|%s|%s|%.2f|%.2f|%.2f|%.2f|%.2f" % [kind, tint.to_html(true), uv_scale.x, uv_scale.y, roughness, metallic, normal_scale]
+	var wet := _weather_wetness()
+	var key := "tex|%s|%s|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f" % [kind, tint.to_html(true), uv_scale.x, uv_scale.y, roughness, metallic, normal_scale, wet]
 	if _material_cache.has(key):
 		return _material_cache[key] as StandardMaterial3D
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = tint
-	mat.roughness = roughness
-	mat.metallic = metallic
-	mat.metallic_specular = 0.42
+	var damp_tint := tint if kind == "water" else tint.darkened(wet * 0.07)
+	mat.albedo_color = damp_tint
+	mat.roughness = clampf(roughness - wet * 0.13, 0.04, 1.0)
+	mat.metallic = metallic + (wet * 0.05 if metallic > 0.0 or kind == "water" else 0.0)
+	mat.metallic_specular = 0.42 + wet * 0.12
 	var tex := _load_texture(kind)
 	if tex != null:
 		mat.albedo_texture = tex
@@ -908,8 +1166,15 @@ func _add_lamp_post(pos: Vector3, light_color: Color, energy: float = 1.15, ligh
 	light.omni_range = clampf(light_range * 0.85, 5.0, 9.5)
 	light.omni_attenuation = 1.7
 	light.shadow_enabled = false
+	light.light_volumetric_fog_energy = 1.1
 	light.position = Vector3(pos.x + 0.48, 2.52, pos.z)
 	add_child(light)
+	_flicker_lights.append({
+		"light": light,
+		"base_energy": energy * 0.62,
+		"phase": float(_flicker_lights.size()) * 1.71,
+		"speed": 8.5 + float(_flicker_lights.size() % 3) * 0.9,
+	})
 
 
 func _add_world_flag(pole_pos: Vector3, yaw_deg: float = 0.0, override_mat: Material = null) -> void:
@@ -929,14 +1194,34 @@ func _add_world_flag(pole_pos: Vector3, yaw_deg: float = 0.0, override_mat: Mate
 	_animated_props.append({"node": flag, "kind": "flag", "base_pos": flag.position, "phase": 0.0})
 
 
-func _particle_quad_mesh(size: float) -> QuadMesh:
+func _particle_quad_mesh(size: float, color: Color = Color(1.0, 1.0, 1.0, 1.0), use_vertex_color: bool = true) -> QuadMesh:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(size, size)
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+	mat.albedo_color = color
 	var tex := _load_texture("smoke_puff")
 	if tex != null:
 		mat.albedo_texture = tex
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.billboard_keep_scale = true
+	mat.vertex_color_use_as_albedo = use_vertex_color
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	quad.material = mat
+	return quad
+
+
+func _smoke_particle_mesh(size: float, tint: Color, alpha: float = 1.0) -> QuadMesh:
+	return _particle_quad_mesh(size, Color(tint.r, tint.g, tint.b, alpha), false)
+
+
+func _streak_quad_mesh(size: Vector2, color: Color) -> QuadMesh:
+	var quad := QuadMesh.new()
+	quad.size = size
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
@@ -1114,6 +1399,204 @@ func _build_roads(palette: Dictionary) -> void:
 	var dirt: Color = palette["dirt"]
 	for seg in ROAD_SEGMENTS:
 		_add_road_segment(seg[0], seg[1], float(seg[2]), dirt, palette)
+
+
+func _build_terrain_relief(palette: Dictionary) -> void:
+	var root := Node3D.new()
+	root.name = "TerrainRelief"
+	add_child(root)
+	var grass_tint: Color = (palette["field_olive"] as Color).darkened(0.12)
+	var soil_tint: Color = (palette["soil_dark"] as Color).lightened(0.04)
+	var mound_mesh := SphereMesh.new()
+	mound_mesh.radius = 1.0
+	mound_mesh.height = 1.0
+	mound_mesh.radial_segments = 16
+	mound_mesh.rings = 8
+	var berms := [
+		[Vector3(-57.6, -0.18, 28.0), Vector3(3.0, 1.0, 32.0), 4.0, "ground_grass", grass_tint],
+		[Vector3(57.5, -0.20, -18.0), Vector3(3.0, 1.05, 36.0), -6.0, "ground_grass", grass_tint],
+		[Vector3(-18.0, -0.22, -57.5), Vector3(34.0, 0.95, 3.0), 2.0, "ground_grass", grass_tint],
+		[Vector3(20.0, -0.20, 57.5), Vector3(28.0, 1.0, 3.0), -3.0, "ground_dirt", soil_tint],
+		[Vector3(-47.0, -0.16, -43.0), Vector3(9.0, 0.95, 6.0), 24.0, "ground_grass", grass_tint],
+		[Vector3(42.0, -0.16, 44.0), Vector3(10.0, 0.95, 6.5), -18.0, "ground_grass", grass_tint],
+		[Vector3(-52.0, -0.18, 52.0), Vector3(8.0, 1.0, 7.0), 12.0, "ground_dirt", soil_tint],
+		[Vector3(52.0, -0.18, -44.0), Vector3(8.5, 1.0, 7.0), -22.0, "ground_grass", grass_tint],
+	]
+	for i in range(berms.size()):
+		var b: Array = berms[i]
+		var mound := MeshInstance3D.new()
+		mound.name = "FieldBerm_%d" % i
+		mound.mesh = mound_mesh
+		mound.position = b[0]
+		mound.rotation_degrees = Vector3(0.0, float(b[2]), 0.0)
+		mound.scale = b[1]
+		mound.material_override = _textured_material(str(b[3]), b[4], Vector2(5.0, 5.0), 0.97)
+		mound.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mound)
+
+
+func _build_field_puddles(palette: Dictionary) -> void:
+	var root := Node3D.new()
+	root.name = "FieldPuddles"
+	add_child(root)
+	var puddle_mesh := CylinderMesh.new()
+	puddle_mesh.top_radius = 1.0
+	puddle_mesh.bottom_radius = 1.02
+	puddle_mesh.height = 0.012
+	puddle_mesh.radial_segments = 16
+	puddle_mesh.rings = 1
+	var puddle_tint: Color = palette.get("puddle", Color(0.19, 0.21, 0.22, 1.0))
+	var mat := _textured_material("water", puddle_tint, Vector2(1.8, 1.8), 0.07, 0.08)
+	var defs := [
+		[Vector3(-9.0, 0.0, 20.0), Vector2(1.7, 1.1), 20.0],
+		[Vector3(14.0, 0.0, 22.0), Vector2(1.4, 0.9), -30.0],
+		[Vector3(22.0, 0.0, 30.0), Vector2(2.0, 1.2), 12.0],
+		[Vector3(-16.0, 0.0, 15.0), Vector2(1.5, 1.0), 44.0],
+		[Vector3(-24.0, 0.0, -6.0), Vector2(1.8, 1.1), -18.0],
+		[Vector3(18.0, 0.0, -16.0), Vector2(1.6, 1.0), 8.0],
+		[Vector3(-10.0, 0.0, -26.0), Vector2(1.9, 1.2), 32.0],
+		[Vector3(30.0, 0.0, -8.0), Vector2(1.5, 0.85), -42.0],
+		[Vector3(-40.0, 0.0, 30.0), Vector2(1.8, 1.15), 16.0],
+		[Vector3(8.0, 0.0, 40.0), Vector2(1.5, 0.95), -10.0],
+		[Vector3(34.0, 0.0, 36.0), Vector2(1.9, 1.15), 26.0],
+		[Vector3(-20.0, 0.0, 38.0), Vector2(1.6, 0.95), -25.0],
+	]
+	for i in range(defs.size()):
+		var d: Array = defs[i]
+		var puddle := MeshInstance3D.new()
+		puddle.name = "FieldPuddle_%d" % i
+		puddle.mesh = puddle_mesh
+		puddle.material_override = mat
+		puddle.position = Vector3((d[0] as Vector3).x, 0.028 + float(i % 3) * 0.001, (d[0] as Vector3).z)
+		puddle.rotation_degrees = Vector3(0.0, float(d[2]), 0.0)
+		var size_v: Vector2 = d[1]
+		puddle.scale = Vector3(size_v.x, 1.0, size_v.y)
+		puddle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(puddle)
+
+
+func _add_horizon_landmark(parent: Node3D, model_name: String, pos: Vector3, yaw_deg: float, scale_v: Vector3) -> MeshInstance3D:
+	var mesh := _prepared_model_mesh(model_name)
+	if mesh == null:
+		return null
+	var inst := MeshInstance3D.new()
+	inst.name = "Horizon_%s" % model_name
+	inst.mesh = mesh
+	inst.position = pos
+	inst.rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
+	inst.scale = scale_v
+	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(inst)
+	return inst
+
+
+func _build_horizon_vista(_era: String, palette: Dictionary) -> void:
+	var hills := Node3D.new()
+	hills.name = "HorizonHills"
+	add_child(hills)
+	var hill_mesh := SphereMesh.new()
+	hill_mesh.radius = 1.0
+	hill_mesh.height = 1.0
+	hill_mesh.radial_segments = 20
+	hill_mesh.rings = 10
+	var hill_col: Color = (palette["outer_ground"] as Color).darkened(0.20)
+	var hill_mat := _textured_material("ground_grass", hill_col, Vector2(24.0, 24.0), 0.98)
+	var hill_defs := [
+		[Vector3(-112.0, -4.0, -50.0), Vector3(46.0, 24.0, 52.0)],
+		[Vector3(110.0, -5.0, 40.0), Vector3(48.0, 26.0, 44.0)],
+		[Vector3(8.0, -6.0, -124.0), Vector3(70.0, 24.0, 34.0)],
+		[Vector3(-16.0, -5.0, 122.0), Vector3(68.0, 22.0, 34.0)],
+	]
+	for i in range(hill_defs.size()):
+		var hill := MeshInstance3D.new()
+		hill.name = "Ridge_%d" % i
+		hill.mesh = hill_mesh
+		hill.position = hill_defs[i][0]
+		hill.scale = hill_defs[i][1]
+		hill.rotation_degrees = Vector3(0.0, float(i) * 37.0, 0.0)
+		hill.material_override = hill_mat
+		hill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		hills.add_child(hill)
+
+	var landmarks := Node3D.new()
+	landmarks.name = "HorizonLandmarks"
+	add_child(landmarks)
+	var landmark_defs := [
+		["chapel", Vector3(-86.0, -0.08, -70.0), 28.0, Vector3(2.7, 2.5, 2.7)],
+		["village_house", Vector3(-96.0, -0.08, 6.0), 8.0, Vector3(2.1, 2.0, 2.1)],
+		["village_house", Vector3(-98.0, -0.08, 30.0), -22.0, Vector3(2.2, 2.05, 2.2)],
+		["barn", Vector3(-104.0, -0.08, 18.0), -12.0, Vector3(2.2, 2.1, 2.2)],
+		["barn", Vector3(102.0, -0.08, 30.0), 16.0, Vector3(2.3, 2.15, 2.3)],
+		["village_house", Vector3(90.0, -0.08, -48.0), -30.0, Vector3(2.2, 2.0, 2.2)],
+		["chapel", Vector3(76.0, -0.08, -92.0), -18.0, Vector3(2.4, 2.35, 2.4)],
+		["telegraph_pole", Vector3(-72.0, -0.08, 56.0), 12.0, Vector3(1.6, 1.25, 1.6)],
+		["telegraph_pole", Vector3(70.0, -0.08, 58.0), -6.0, Vector3(1.6, 1.25, 1.6)],
+	]
+	for i in range(landmark_defs.size()):
+		var ld: Array = landmark_defs[i]
+		_add_horizon_landmark(landmarks, str(ld[0]), ld[1], float(ld[2]), ld[3])
+	# Distant smoke columns on the horizon sell the wider battle without adding
+	# props or collisions inside the playable lane.
+	_add_smoke_column(Vector3(-78.0, 1.0, -62.0), 4, 1.9)
+	_add_smoke_column(Vector3(84.0, 1.0, 6.0), 3, 1.7)
+	_add_smoke_column(Vector3(-12.0, 1.0, -86.0), 4, 1.8)
+
+
+func _build_fog_banks(palette: Dictionary, weather: Dictionary) -> void:
+	if not _fog_banks.is_empty():
+		return
+	var base_density := float(weather.get("mist_density", 0.045))
+	var fog_color: Color = (palette.get("fog_color", Color(0.56, 0.57, 0.54, 1.0)) as Color).lightened(0.08)
+	var defs := [
+		[Vector3(-34.0, 2.2, 12.0), Vector3(42.0, 6.0, 30.0)],
+		[Vector3(4.0, 2.0, -38.0), Vector3(40.0, 6.0, 30.0)],
+		[Vector3(20.0, 1.8, 24.0), Vector3(54.0, 5.0, 34.0)],
+		[Vector3(-18.0, 1.8, 40.0), Vector3(42.0, 5.0, 28.0)],
+		[Vector3(0.0, 2.4, -12.0), Vector3(54.0, 5.0, 26.0)],
+		[Vector3(44.0, 1.8, 26.0), Vector3(30.0, 5.0, 26.0)],
+	]
+	var count := mini(defs.size(), MAX_FOG_BANKS)
+	for i in range(count):
+		var volume := FogVolume.new()
+		volume.name = "GroundMist_%d" % i
+		volume.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID
+		volume.size = defs[i][1]
+		volume.position = defs[i][0]
+		var fog_mat := FogMaterial.new()
+		fog_mat.density = clampf(base_density * (0.85 + 0.06 * float(i % 3)), 0.02, 0.09)
+		fog_mat.albedo = fog_color
+		fog_mat.edge_fade = 0.55
+		fog_mat.height_falloff = 0.35
+		volume.material = fog_mat
+		add_child(volume)
+		_fog_banks.append(volume)
+
+
+func _build_post_process(_palette: Dictionary) -> void:
+	if _post_layer != null and is_instance_valid(_post_layer):
+		return
+	if not ResourceLoader.exists(POST_PROCESS_SHADER_PATH):
+		return
+	var shader_res = load(POST_PROCESS_SHADER_PATH)
+	if not (shader_res is Shader):
+		return
+	var weather := _current_weather()
+	_post_layer = CanvasLayer.new()
+	_post_layer.name = "PostProcessLayer"
+	_post_layer.layer = 1
+	add_child(_post_layer)
+	_post_rect = ColorRect.new()
+	_post_rect.name = "PostProcess"
+	_post_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_post_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_post_material = ShaderMaterial.new()
+	_post_material.shader = shader_res as Shader
+	_post_material.set_shader_parameter("vignette_strength", float(weather.get("vignette", 0.26)))
+	_post_material.set_shader_parameter("grain_strength", float(weather.get("grain", 0.03)))
+	_post_material.set_shader_parameter("desaturate", float(weather.get("desaturate", 0.06)))
+	_post_material.set_shader_parameter("contrast", float(weather.get("contrast", 1.04)))
+	_post_rect.material = _post_material
+	_post_layer.add_child(_post_rect)
 
 
 func _build_staging_area(palette: Dictionary) -> void:
@@ -1614,32 +2097,95 @@ func _build_ground_scatter(palette: Dictionary) -> void:
 
 
 func _build_atmosphere_particles(_palette: Dictionary) -> void:
+	var weather := _current_weather()
+	var wind: Vector3 = weather.get("wind", Vector3(0.3, 0.03, 0.15))
+	var dust_color: Color = weather.get("dust_color", Color(0.84, 0.81, 0.73, 1.0))
+	var rain_amount := int(weather.get("rain_amount", 0))
+	var fog_color: Color = weather.get("fog_color", Color(0.56, 0.57, 0.54, 1.0))
 	# Slow drifting dust and ash motes fill the air across the battlefield.
 	var dust := CPUParticles3D.new()
 	dust.name = "DustMotes"
-	dust.amount = 110
+	dust.amount = 70 if rain_amount > 0 else 110
 	dust.lifetime = 18.0
 	dust.preprocess = 18.0
 	dust.local_coords = true
 	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	dust.emission_box_extents = Vector3(56.0, 5.5, 56.0)
-	dust.direction = Vector3(0.3, 0.03, 0.15)
+	dust.direction = Vector3(wind.x, 0.03, wind.z)
 	dust.spread = 180.0
-	dust.gravity = Vector3(0.02, -0.008, 0.01)
+	dust.gravity = Vector3(wind.x * 0.04, -0.008, wind.z * 0.04)
 	dust.initial_velocity_min = 0.04
 	dust.initial_velocity_max = 0.22
 	dust.scale_amount_min = 0.04
 	dust.scale_amount_max = 0.11
 	dust.color = Color(1.0, 1.0, 1.0, 1.0)
 	dust.color_ramp = _make_smoke_gradient(
-		Color(0.84, 0.81, 0.73, 0.26),
-		Color(0.80, 0.78, 0.72, 0.18),
-		Color(0.76, 0.75, 0.72, 0.0)
+		Color(dust_color.r, dust_color.g, dust_color.b, 0.26),
+		Color(dust_color.r * 0.95, dust_color.g * 0.95, dust_color.b * 0.95, 0.18),
+		Color(dust_color.r * 0.9, dust_color.g * 0.9, dust_color.b * 0.9, 0.0)
 	)
 	dust.mesh = _particle_quad_mesh(1.0)
 	dust.position = Vector3(0.0, 5.0, 0.0)
 	dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(dust)
+
+	# Low drifting ground mist sheets sit under the smoke columns and fog banks.
+	_weather_mist = CPUParticles3D.new()
+	_weather_mist.name = "GroundMist"
+	_weather_mist.amount = 18
+	_weather_mist.lifetime = 22.0
+	_weather_mist.preprocess = 12.0
+	_weather_mist.local_coords = false
+	_weather_mist.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_weather_mist.emission_box_extents = Vector3(46.0, 0.4, 46.0)
+	_weather_mist.direction = Vector3(wind.x, 0.06, wind.z)
+	_weather_mist.spread = 60.0
+	_weather_mist.gravity = Vector3(wind.x * 0.02, 0.004, wind.z * 0.02)
+	_weather_mist.initial_velocity_min = 0.12
+	_weather_mist.initial_velocity_max = 0.42
+	_weather_mist.scale_amount_min = 3.2
+	_weather_mist.scale_amount_max = 6.4
+	_weather_mist.color = Color(1.0, 1.0, 1.0, 1.0)
+	_weather_mist.color_ramp = _make_smoke_gradient(
+		Color(fog_color.r, fog_color.g, fog_color.b, 0.10),
+		Color(fog_color.r, fog_color.g, fog_color.b, 0.16),
+		Color(fog_color.r, fog_color.g, fog_color.b, 0.0)
+	)
+	_weather_mist.mesh = _particle_quad_mesh(1.0)
+	_weather_mist.position = Vector3(0.0, 0.8, 0.0)
+	_weather_mist.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_weather_mist)
+
+	# Rain curtains follow the camera so the wet-weather preset reads around the
+	# player without simulating the whole 120m map.
+	_weather_rain = null
+	if rain_amount > 0:
+		var rain := CPUParticles3D.new()
+		rain.name = "WeatherRain"
+		rain.amount = clampi(rain_amount, 60, 480)
+		rain.lifetime = 0.7
+		rain.preprocess = 0.7
+		rain.local_coords = false
+		rain.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		rain.emission_box_extents = Vector3(13.0, 7.0, 13.0)
+		rain.direction = Vector3(wind.x * 0.28, -1.0, wind.z * 0.28)
+		rain.spread = 2.5
+		rain.gravity = Vector3(wind.x * 2.0, -18.0, wind.z * 2.0)
+		rain.initial_velocity_min = 14.0
+		rain.initial_velocity_max = 19.0
+		rain.scale_amount_min = 0.75
+		rain.scale_amount_max = 1.35
+		rain.color = Color(1.0, 1.0, 1.0, 1.0)
+		rain.color_ramp = _make_smoke_gradient(
+			Color(0.72, 0.78, 0.84, 0.30),
+			Color(0.70, 0.76, 0.82, 0.22),
+			Color(0.68, 0.74, 0.80, 0.0)
+		)
+		rain.mesh = _streak_quad_mesh(Vector2(0.022, 0.55), Color(1.0, 1.0, 1.0, 1.0))
+		rain.position = Vector3(0.0, 6.0, 0.0)
+		rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(rain)
+		_weather_rain = rain
 
 
 func _spawn_multimesh(mesh: Mesh, transforms: Array[Transform3D], node_name: String, cast_shadow: bool = true) -> void:
@@ -1683,6 +2229,8 @@ func _build_player_visual(parent: Node3D, body_col: Color, merc: MercenaryData =
 		var class_weapon := _content.get_weapon_for_class(merc.class_type)
 		gun_id = str(class_weapon.get("id", "rifle_m24"))
 	var soldier := _build_character_visual(mesh, "ally", gun_id, false, Vector3.ONE, 0.0, merc)
+	var model_root: Node3D = null
+	var model_torso: Node3D = null
 	if bool(soldier.get("use_models", false)):
 		var leg_list: Array = soldier.get("legs", [])
 		for leg_item in leg_list:
@@ -1693,6 +2241,8 @@ func _build_player_visual(parent: Node3D, body_col: Color, merc: MercenaryData =
 			if arm_item is MeshInstance3D:
 				arms.append(arm_item as MeshInstance3D)
 		gun = soldier.get("gun") as Node3D
+		model_root = soldier.get("root") as Node3D
+		model_torso = soldier.get("mesh") as Node3D
 	else:
 		var uniform := StandardMaterial3D.new()
 		uniform.albedo_color = body_col
@@ -1761,17 +2311,36 @@ func _build_player_visual(parent: Node3D, body_col: Color, merc: MercenaryData =
 		gun = gun_mesh
 		if merc != null:
 			_add_mercenary_style_attachments(mesh, merc)
-	return {"mesh": mesh, "legs": legs, "arms": arms, "gun": gun}
+	return {
+		"mesh": mesh,
+		"legs": legs,
+		"arms": arms,
+		"gun": gun,
+		"root": model_root,
+		"torso": model_torso,
+	}
 
 
 func _register_player_visual(peer_id: int, player: Node3D, visual: Dictionary) -> void:
+	var legs_val: Variant = visual.get("legs", [])
+	var leg_base_y := 0.0
+	if legs_val is Array and (legs_val as Array).size() > 0 and (legs_val as Array)[0] is Node3D:
+		leg_base_y = ((legs_val as Array)[0] as Node3D).position.y
+	var root_node := visual.get("root") as Node3D
 	_player_visual_by_peer[peer_id] = {
 		"mesh": visual.get("mesh"),
-		"legs": visual.get("legs", []),
+		"root": root_node,
+		"torso": visual.get("torso"),
+		"legs": legs_val,
 		"arms": visual.get("arms", []),
 		"gun": visual.get("gun"),
+		"gun_base": (visual.get("gun") as Node3D).position if visual.get("gun") is Node3D else Vector3.ZERO,
+		"leg_base_y": leg_base_y,
+		"root_base_y": root_node.position.y if root_node != null else 0.0,
 		"last_pos": player.position,
 		"anim_t": randf() * 6.0,
+		"hit_t": 0.0,
+		"recoil": 0.0,
 	}
 
 
@@ -2069,6 +2638,9 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 	var leg_base_y := -0.55
 	var gun_base := Vector3(0.28, 0.35, -0.35)
 	var flash_parts: Array = []
+	var arms_arr: Array = []
+	var rig_root: Node3D = null
+	var rig_torso: Node3D = null
 	var use_models := bool(visual.get("use_models", false))
 	if use_models:
 		mesh_instance = visual.get("mesh") as MeshInstance3D
@@ -2076,6 +2648,9 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 		leg_r = visual.get("leg_r") as MeshInstance3D
 		gun = visual.get("gun") as Node3D
 		muzzle = visual.get("muzzle") as MeshInstance3D
+		rig_root = visual.get("root") as Node3D
+		rig_torso = mesh_instance
+		arms_arr = visual.get("arms", [])
 		leg_base_y = 0.0
 		if gun != null:
 			gun_base = gun.position
@@ -2128,6 +2703,8 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 		arm_r.position = Vector3(0.32, 0.25, -0.05)
 		arm_r.rotation_degrees = Vector3(-55, 0, 0)
 		enemy.add_child(arm_r)
+		arms_arr = [arm_l, arm_r]
+		rig_torso = mesh_instance
 
 		var pack := MeshInstance3D.new()
 		var pbox := BoxMesh.new()
@@ -2166,7 +2743,7 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 	label.text = "%s  HP %d/%d" % [enemy_name, max_health, max_health]
 	label.position = Vector3(0, 1.25, 0)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.modulate = Color(1.0, 0.85, 0.8, 1.0)
+	label.modulate = Color(0.90, 0.86, 0.80, 0.82)
 	enemy.add_child(label)
 
 	var hp_bar := MeshInstance3D.new()
@@ -2174,7 +2751,7 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 	hp_box.size = Vector3(0.8, 0.06, 0.04)
 	hp_bar.mesh = hp_box
 	var hbmat := StandardMaterial3D.new()
-	hbmat.albedo_color = Color(0.25, 0.85, 0.3, 1.0)
+	hbmat.albedo_color = Color(0.52, 0.58, 0.36, 1.0)
 	hp_bar.material_override = hbmat
 	hp_bar.position = Vector3(0, 1.05, 0)
 	enemy.add_child(hp_bar)
@@ -2193,6 +2770,11 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 		"muzzle_t": 0.0,
 		"anim_t": randf() * 6.0,
 		"hit_t": 0.0,
+		"recoil": 0.0,
+		"root": rig_root,
+		"root_base_y": rig_root.position.y if rig_root != null else 0.0,
+		"torso": rig_torso,
+		"arms": arms_arr,
 		"id": enemy_id,
 		"name": enemy_name,
 		"health": max_health,
@@ -2258,7 +2840,7 @@ func _build_briefing_overlay() -> void:
 		var obj: ObjectiveData = GameState.objectives[i]
 		lines.append("%d. [%s] %s" % [i + 1, obj.kind.to_upper(), obj.description])
 	lines.append("")
-	lines.append("Controls: WASD move | Mouse look | LMB shoot | R reload | Hold E interact | Esc pause/menu")
+	lines.append("Controls: WASD move | Mouse look | LMB shoot | RMB aim | R reload | Hold E interact | Esc pause/menu")
 	lines.append("Tip: enemies may reinforce after first objective. Extract alive.")
 	body.text = "\n".join(lines)
 	vbox.add_child(body)
@@ -2291,9 +2873,11 @@ func _open_pause_menu() -> void:
 	if _pause_active:
 		return
 	_pause_active = true
+	_aiming = false
 	_apply_mouse_mode()
 	_pause_layer = CanvasLayer.new()
 	_pause_layer.name = "PauseLayer"
+	_pause_layer.layer = 4
 	add_child(_pause_layer)
 
 	var dim := ColorRect.new()
@@ -2369,42 +2953,75 @@ func _update_feedback_fx(delta: float) -> void:
 	if _damage_flash_rect != null:
 		_damage_flash_rect.color = Color(0.7, 0.05, 0.05, _damage_flash * 0.35)
 	_hit_marker_timer = maxf(0.0, _hit_marker_timer - delta)
-	if _crosshair_label != null:
-		_crosshair_label.text = "X" if _hit_marker_timer > 0.0 else "+"
-		_crosshair_label.add_theme_color_override("font_color", Color(1.0, 0.4, 0.3, 1.0) if _hit_marker_timer > 0.0 else Color(1, 1, 1, 0.9))
 	_muzzle_flash_timer = maxf(0.0, _muzzle_flash_timer - delta)
 	if _muzzle_flash != null:
 		_muzzle_flash.visible = _muzzle_flash_timer > 0.0
 	if _muzzle_light != null:
-		_muzzle_light.light_energy = 1.5 if _muzzle_flash_timer > 0.0 else 0.0
-	_weapon_recoil = maxf(0.0, _weapon_recoil - delta * 0.6)
+		_muzzle_light.light_energy = 1.7 if _muzzle_flash_timer > 0.0 else 0.0
+	if _is_local_player_dead() or _pause_active or _briefing_active:
+		_aiming = false
+	_aim_blend = move_toward(_aim_blend, 1.0 if (_aiming and _reload_remaining <= 0.0 and not _is_local_player_dead()) else 0.0, delta * 7.5)
+	_mouse_sway = _mouse_sway.lerp(Vector2.ZERO, clampf(delta * 7.0, 0.0, 1.0))
+	if _camera != null and not _is_local_player_dead():
+		var ads_fov := float(_weapon_pose.get("ads_fov", 52.0))
+		var target_fov := lerpf(BASE_CAMERA_FOV, ads_fov, _aim_blend)
+		_camera.fov = lerpf(_camera.fov, target_fov, clampf(delta * 12.0, 0.0, 1.0))
+	if _crosshair_label != null:
+		if _hit_marker_timer > 0.0:
+			_crosshair_label.text = "X"
+			_crosshair_label.add_theme_color_override("font_color", Color(1.0, 0.4, 0.3, 1.0))
+		elif _aim_blend > 0.55:
+			_crosshair_label.text = "·"
+			_crosshair_label.add_theme_color_override("font_color", Color(0.88, 0.86, 0.78, 0.62))
+		else:
+			_crosshair_label.text = "+"
+			_crosshair_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.9))
+	_weapon_recoil = lerpf(_weapon_recoil, 0.0, clampf(delta * 9.0, 0.0, 1.0))
 	var moving := false
 	if _player != null:
 		var v := _player.velocity
 		v.y = 0.0
 		moving = v.length() > 0.2 and _player.is_on_floor()
 	_bob_amount = lerpf(_bob_amount, 1.0 if moving else 0.0, delta * 6.0)
-	_bob_time += delta * (7.5 if moving else 1.5)
-	var bob_x := sin(_bob_time * 0.5) * 0.008 * _bob_amount
-	var bob_y := sin(_bob_time) * 0.012 * _bob_amount
+	_bob_time += delta * (7.5 if moving else 1.4)
+	var bob_scale := 1.0 - _aim_blend * 0.72
+	var bob_x := (sin(_bob_time * 0.5) * 0.008 + sin(_bob_time * 0.25) * 0.003) * _bob_amount * bob_scale
+	var bob_y := (sin(_bob_time) * 0.012 + cos(_bob_time * 0.5) * 0.003) * _bob_amount * bob_scale
+	var idle_x := sin(_world_anim_t * 1.3) * 0.0022 * (1.0 - _aim_blend * 0.5)
+	var idle_y := sin(_world_anim_t * 2.1 + 0.7) * 0.0018 * (1.0 - _aim_blend * 0.5)
+	var sway_scale := 1.0 - _aim_blend * 0.6
+	var sway_pitch := rad_to_deg(clampf(-_mouse_sway.y * 0.0008, -0.025, 0.025) * sway_scale)
+	var sway_yaw := rad_to_deg(clampf(-_mouse_sway.x * 0.0009, -0.03, 0.03) * sway_scale)
 	var reload_dip := 0.0
 	var reload_rot := 0.0
+	var reload_roll := 0.0
+	var reload_yaw := 0.0
 	var reload_t := 0.0
 	if _reload_remaining > 0.0 and _reload_time > 0.0:
 		reload_t = 1.0 - clampf(_reload_remaining / _reload_time, 0.0, 1.0)
-		reload_dip = -0.08
-		reload_rot = 25.0
+		var r_env := sin(reload_t * PI)
+		reload_dip = -0.11 * r_env
+		reload_rot = 22.0 * r_env
+		reload_roll = 26.0 * r_env
+		reload_yaw = 9.0 * sin(reload_t * TAU)
+	var ads_pos: Vector3 = _weapon_pose.get("ads_pos", _weapon_base_pos)
+	var ads_rot: Vector3 = _weapon_pose.get("ads_rot", _weapon_base_rot)
+	var pose_pos := _weapon_base_pos.lerp(ads_pos, _aim_blend)
+	var pose_rot := _weapon_base_rot.lerp(ads_rot, _aim_blend)
+	var muzzle_kick := _weapon_recoil * (1.0 - _aim_blend * 0.25)
 	if _weapon_holder != null:
-		_weapon_holder.position = _weapon_base_pos + Vector3(bob_x, bob_y + reload_dip, _weapon_recoil)
-		_weapon_holder.rotation_degrees = _weapon_base_rot + Vector3(_weapon_recoil * -35.0 + reload_rot, bob_x * -20.0, 0.0)
+		var pose_frac := clampf(delta * 16.0, 0.0, 1.0)
+		var target_pos := pose_pos + Vector3(bob_x + idle_x, bob_y + idle_y + reload_dip, muzzle_kick)
+		var target_rot_deg := pose_rot + Vector3(-muzzle_kick * 35.0 + reload_rot + sway_pitch, sway_yaw + reload_yaw, reload_roll)
+		_weapon_holder.position = _weapon_holder.position.lerp(target_pos, pose_frac)
+		_weapon_holder.rotation_degrees = _weapon_holder.rotation_degrees.lerp(target_rot_deg, pose_frac)
 	elif _weapon_mesh != null:
-		_weapon_mesh.position = _weapon_base_pos + Vector3(0, 0, _weapon_recoil)
-		_weapon_mesh.rotation_degrees = _weapon_base_rot + Vector3(_weapon_recoil * -35.0, 0, 0)
+		_weapon_mesh.position = pose_pos + Vector3(bob_x + idle_x, bob_y + idle_y + reload_dip, muzzle_kick)
+		_weapon_mesh.rotation_degrees = pose_rot + Vector3(-muzzle_kick * 35.0 + reload_rot + sway_pitch, sway_yaw + reload_yaw, reload_roll)
 	if _weapon_mag != null:
 		var mag_pos := Vector3(0, -0.16, -0.05)
 		if reload_t > 0.0:
-			# pull mag down then back up
-			var dip := sin(reload_t * PI) * -0.18
+			var dip := sin(clampf(reload_t * 1.6, 0.0, 1.0) * PI) * -0.18
 			mag_pos = Vector3(0, -0.16 + dip, -0.05 + sin(reload_t * PI) * 0.03)
 		_weapon_mag.position = mag_pos
 	_damage_dir_timer = maxf(0.0, _damage_dir_timer - delta)
@@ -2441,6 +3058,9 @@ func _update_feedback_fx(delta: float) -> void:
 		_banner_label.text = ""
 	_update_waypoint()
 	_world_anim_t += delta
+	_update_weather_fx(delta)
+	_update_transient_fx(delta)
+	_update_ambient_battle(delta)
 	for i in range(_objective_markers.size()):
 		var m := _objective_markers[i] as Node3D
 		if m == null:
@@ -2509,6 +3129,8 @@ func _spawn_reinforcement_wave() -> void:
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
+	layer.name = "HudLayer"
+	layer.layer = 2
 	add_child(layer)
 
 	var margin := MarginContainer.new()
@@ -2560,7 +3182,7 @@ func _build_hud() -> void:
 	hud_vbox.add_child(_interact_progress)
 
 	var help := Label.new()
-	help.text = "WASD move | Mouse look | LMB shoot | R reload | Hold E interact | Esc pause/menu"
+	help.text = "WASD move | Mouse look | LMB shoot | RMB aim | R reload | Hold E interact | Esc pause/menu"
 	help.add_theme_color_override("font_color", Color(0.82, 0.84, 0.78, 0.9))
 	hud_vbox.add_child(help)
 
@@ -2640,27 +3262,12 @@ func _update_enemies(delta: float) -> void:
 			node.velocity.y = -0.1
 		node.move_and_slide()
 
-		# face player + simple walk animation
+		# face player + grounded walk/aim/flinch pose
 		if dir.length() > 0.001:
 			node.rotation.y = lerp_angle(node.rotation.y, atan2(dir.x, dir.z), delta * 4.0)
 		var anim_t := float(enemy.get("anim_t", 0.0)) + delta
 		enemy["anim_t"] = anim_t
 		var speed := Vector2(node.velocity.x, node.velocity.z).length()
-		var swing := sin(anim_t * 8.0) * clampf(speed / 2.0, 0.0, 1.0) * 0.35
-		var leg_l := enemy.get("leg_l") as Node3D
-		var leg_r := enemy.get("leg_r") as Node3D
-		var leg_base_y := float(enemy.get("leg_base_y", -0.55))
-		var lift := 0.03 * clampf(speed / 2.0, 0.0, 1.0)
-		if leg_l != null:
-			leg_l.rotation.x = swing
-			leg_l.position.y = leg_base_y + absf(sin(anim_t * 8.0)) * lift
-		if leg_r != null:
-			leg_r.rotation.x = -swing
-			leg_r.position.y = leg_base_y + absf(sin(anim_t * 8.0 + PI)) * lift
-		var gun_base: Vector3 = enemy.get("gun_base", Vector3(0.28, 0.35, -0.35))
-		var gun_node := enemy.get("gun") as Node3D
-		if gun_node != null:
-			gun_node.position.z = gun_base.z
 		var muzzle_t := maxf(0.0, float(enemy.get("muzzle_t", 0.0)) - delta)
 		enemy["muzzle_t"] = muzzle_t
 		var muzzle_node := enemy.get("muzzle") as MeshInstance3D
@@ -2668,10 +3275,27 @@ func _update_enemies(delta: float) -> void:
 			muzzle_node.visible = muzzle_t > 0.0
 		var hit_t := maxf(0.0, float(enemy.get("hit_t", 0.0)) - delta)
 		enemy["hit_t"] = hit_t
-		if hit_t > 0.0:
-			node.rotation.x = lerpf(node.rotation.x, -0.18, delta * 8.0)
-		else:
-			node.rotation.x = lerpf(node.rotation.x, 0.0, delta * 8.0)
+		var recoil := maxf(0.0, float(enemy.get("recoil", 0.0)) - delta * 4.5)
+		enemy["recoil"] = recoil
+		var legs: Array = [enemy.get("leg_l"), enemy.get("leg_r")]
+		var root_node := enemy.get("root") as Node3D
+		var torso_node := enemy.get("torso") as Node3D
+		var gun_node := enemy.get("gun") as Node3D
+		var gun_base: Vector3 = enemy.get("gun_base", Vector3(0.28, 0.35, -0.35))
+		_pose_character_rig(
+			root_node,
+			torso_node,
+			legs,
+			enemy.get("arms", []),
+			gun_node,
+			gun_base,
+			float(enemy.get("leg_base_y", -0.55)),
+			float(enemy.get("root_base_y", 0.0)),
+			anim_t,
+			speed,
+			hit_t,
+			recoil
+		)
 
 		# Ranged attack (simple line-of-sight hit).
 		var fire_cd := maxf(0.0, float(enemy.get("fire_cooldown", 0.0)) - delta)
@@ -2684,10 +3308,12 @@ func _update_enemies(delta: float) -> void:
 				_damage_flash = 1.0
 				_last_damage_source = node.global_position
 				_damage_dir_timer = 1.2
+				_spawn_muzzle_puff(node.global_position + Vector3(0, 1.0, 0) + dir * 0.8)
 				_spawn_shot_fx(node.global_position + Vector3(0, 1.0, 0), _player.global_position + Vector3(0, 1.0, 0), true, false)
 				var gun_node_fire := enemy.get("gun") as Node3D
 				if gun_node_fire != null:
 					gun_node_fire.position.z = gun_base.z - 0.10
+				enemy["recoil"] = 1.0
 				var muzzle_node_fire := enemy.get("muzzle") as MeshInstance3D
 				if muzzle_node_fire != null:
 					muzzle_node_fire.visible = true
@@ -3002,15 +3628,15 @@ func _weapon_muzzle_z(weapon_id: String) -> float:
 func _weapon_view_pose(weapon_id: String) -> Dictionary:
 	match weapon_id:
 		"pistol_1911":
-			return {"pos": Vector3(0.24, -0.19, -0.36), "rot": Vector3.ZERO}
+			return {"pos": Vector3(0.24, -0.19, -0.36), "rot": Vector3.ZERO, "ads_pos": Vector3(0.0, -0.13, -0.30), "ads_rot": Vector3.ZERO, "ads_fov": 58.0, "kick": 0.07}
 		"mg_browning":
-			return {"pos": Vector3(0.22, -0.27, -0.56), "rot": Vector3.ZERO}
+			return {"pos": Vector3(0.22, -0.27, -0.56), "rot": Vector3.ZERO, "ads_pos": Vector3(0.0, -0.21, -0.45), "ads_rot": Vector3.ZERO, "ads_fov": 58.0, "kick": 0.05}
 		"shotgun_12ga":
-			return {"pos": Vector3(0.24, -0.21, -0.48), "rot": Vector3.ZERO}
+			return {"pos": Vector3(0.24, -0.21, -0.48), "rot": Vector3.ZERO, "ads_pos": Vector3(0.0, -0.16, -0.40), "ads_rot": Vector3.ZERO, "ads_fov": 56.0, "kick": 0.14}
 		"rifle_30cal":
-			return {"pos": Vector3(0.24, -0.22, -0.55), "rot": Vector3.ZERO}
+			return {"pos": Vector3(0.24, -0.22, -0.55), "rot": Vector3.ZERO, "ads_pos": Vector3(0.0, -0.17, -0.42), "ads_rot": Vector3.ZERO, "ads_fov": 52.0, "kick": 0.13}
 		_:
-			return {"pos": Vector3(0.24, -0.21, -0.50), "rot": Vector3.ZERO}
+			return {"pos": Vector3(0.24, -0.21, -0.50), "rot": Vector3.ZERO, "ads_pos": Vector3(0.0, -0.17, -0.39), "ads_rot": Vector3.ZERO, "ads_fov": 52.0, "kick": 0.12}
 
 
 func _add_view_muzzle_fx(muzzle_z: float) -> void:
@@ -3022,17 +3648,47 @@ func _add_view_muzzle_fx(muzzle_z: float) -> void:
 	fmat.albedo_color = Color(1.0, 0.85, 0.35, 1.0)
 	fmat.emission_enabled = true
 	fmat.emission = Color(1.0, 0.75, 0.25, 1.0)
-	fmat.emission_energy_multiplier = 2.2
+	fmat.emission_energy_multiplier = 1.9
 	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_muzzle_flash.material_override = fmat
 	_muzzle_flash.position = Vector3(0.0, 0.035, muzzle_z)
 	_muzzle_flash.visible = false
 	_weapon_holder.add_child(_muzzle_flash)
 
+	_muzzle_smoke = CPUParticles3D.new()
+	_muzzle_smoke.name = "MuzzleSmoke"
+	_muzzle_smoke.amount = 10
+	_muzzle_smoke.lifetime = 0.55
+	_muzzle_smoke.one_shot = true
+	_muzzle_smoke.explosiveness = 0.9
+	_muzzle_smoke.randomness = 0.45
+	_muzzle_smoke.emitting = false
+	_muzzle_smoke.local_coords = false
+	_muzzle_smoke.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	_muzzle_smoke.emission_sphere_radius = 0.03
+	_muzzle_smoke.direction = Vector3(0.0, 0.08, -1.0)
+	_muzzle_smoke.spread = 16.0
+	_muzzle_smoke.gravity = Vector3(0.12, 0.45, 0.0)
+	_muzzle_smoke.initial_velocity_min = 1.2
+	_muzzle_smoke.initial_velocity_max = 2.6
+	_muzzle_smoke.scale_amount_min = 0.06
+	_muzzle_smoke.scale_amount_max = 0.17
+	_muzzle_smoke.color = Color(1.0, 1.0, 1.0, 1.0)
+	_muzzle_smoke.color_ramp = _make_smoke_gradient(
+		Color(0.74, 0.72, 0.68, 0.36),
+		Color(0.62, 0.61, 0.58, 0.22),
+		Color(0.55, 0.54, 0.52, 0.0)
+	)
+	_muzzle_smoke.mesh = _particle_quad_mesh(1.0)
+	_muzzle_smoke.position = Vector3(0.0, 0.04, muzzle_z)
+	_muzzle_smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_weapon_holder.add_child(_muzzle_smoke)
+
 	_muzzle_light = OmniLight3D.new()
 	_muzzle_light.light_color = Color(1.0, 0.8, 0.4, 1.0)
 	_muzzle_light.light_energy = 0.0
 	_muzzle_light.omni_range = 6.0
+	_muzzle_light.light_volumetric_fog_energy = 1.8
 	_muzzle_light.position = Vector3(0.0, 0.05, muzzle_z + 0.25)
 	_weapon_holder.add_child(_muzzle_light)
 
@@ -3042,14 +3698,14 @@ func _build_weapon_view() -> void:
 		return
 	_weapon_holder = Node3D.new()
 	_camera.add_child(_weapon_holder)
-	var pose := _weapon_view_pose(_weapon_id)
-	_weapon_base_pos = pose.get("pos", Vector3(0.24, -0.21, -0.50))
-	_weapon_base_rot = pose.get("rot", Vector3.ZERO)
+	_weapon_pose = _weapon_view_pose(_weapon_id)
+	_weapon_base_pos = _weapon_pose.get("pos", Vector3(0.24, -0.21, -0.50))
+	_weapon_base_rot = _weapon_pose.get("rot", Vector3.ZERO)
 	_weapon_holder.position = _weapon_base_pos
 	_weapon_holder.rotation_degrees = _weapon_base_rot
 	var muzzle_z := _weapon_muzzle_z(_weapon_id)
 
-	var view_mesh := _model_mesh(_weapon_model_name())
+	var view_mesh := _prepared_model_mesh(_weapon_model_name())
 	if view_mesh != null:
 		_weapon_mesh = MeshInstance3D.new()
 		_weapon_mesh.mesh = view_mesh
@@ -3131,11 +3787,26 @@ func _apply_appearance_material_overrides(mi: MeshInstance3D, merc: MercenaryDat
 		var tint: Variant = _appearance_tint_for_material(str(source.resource_name), merc)
 		if tint == null:
 			continue
+		var recipe := _material_recipe(str(source.resource_name))
 		var override_mat := StandardMaterial3D.new()
 		override_mat.resource_name = str(source.resource_name)
 		override_mat.albedo_color = tint
-		override_mat.roughness = source.roughness
-		override_mat.metallic = source.metallic
+		override_mat.roughness = float(recipe.get("rough", maxf(0.55, source.roughness)))
+		override_mat.metallic = float(recipe.get("metal", source.metallic))
+		override_mat.metallic_specular = 0.42
+		var tex_key := str(recipe.get("tex", ""))
+		if tex_key != "":
+			var cloth_tex := _load_texture(tex_key)
+			if cloth_tex != null:
+				override_mat.albedo_texture = cloth_tex
+				var uv_factor := float(recipe.get("uv", 1.0))
+				override_mat.uv1_scale = Vector3(uv_factor, uv_factor, 1.0)
+				override_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+				var normal_tex := _load_texture(tex_key + "_n")
+				if normal_tex != null:
+					override_mat.normal_enabled = true
+					override_mat.normal_texture = normal_tex
+					override_mat.normal_scale = float(recipe.get("normal", 0.6))
 		_merc_style_materials.append(override_mat)
 		mi.set_surface_override_material(surface_index, override_mat)
 
@@ -3314,10 +3985,10 @@ func _build_character_visual(parent: Node3D, style: String, gun_id: String, with
 	var torso_name := "ally_torso" if style == "ally" else ("officer_torso" if style == "officer" else "enemy_torso")
 	var leg_name := "ally_leg" if style == "ally" else "enemy_leg"
 	var arm_sleeve := "ally" if style == "ally" else "enemy"
-	var torso_mesh := _model_mesh(torso_name)
-	var leg_mesh := _model_mesh(leg_name)
-	var arm_l_mesh := _model_mesh(arm_sleeve + "_arm_l")
-	var arm_r_mesh := _model_mesh(arm_sleeve + "_arm_r")
+	var torso_mesh := _prepared_model_mesh(torso_name)
+	var leg_mesh := _prepared_model_mesh(leg_name)
+	var arm_l_mesh := _prepared_model_mesh(arm_sleeve + "_arm_l")
+	var arm_r_mesh := _prepared_model_mesh(arm_sleeve + "_arm_r")
 	if torso_mesh == null or leg_mesh == null or arm_l_mesh == null or arm_r_mesh == null:
 		return {"use_models": false}
 
@@ -3353,7 +4024,7 @@ func _build_character_visual(parent: Node3D, style: String, gun_id: String, with
 	gun.position = Vector3(0.10, 0.24, 0.17)
 	gun.rotation_degrees = Vector3(0.0, 180.0, 0.0)
 	root.add_child(gun)
-	var gun_mesh := _model_mesh(_weapon_gun_model_name(gun_id))
+	var gun_mesh := _prepared_model_mesh(_weapon_gun_model_name(gun_id))
 	if gun_mesh != null:
 		var gun_inst := MeshInstance3D.new()
 		gun_inst.mesh = gun_mesh
@@ -3399,6 +4070,7 @@ func _build_character_visual(parent: Node3D, style: String, gun_id: String, with
 		"gun": gun,
 		"gun_mesh": gun_mesh,
 		"muzzle": muzzle,
+		"torso": torso,
 		"flash_parts": [torso, legs[0], legs[1], arm_l, arm_r],
 	}
 
@@ -3441,23 +4113,30 @@ func _shoot() -> void:
 		return
 	_fire_cooldown = maxf(0.05, _fire_rate)
 	_ammo_in_mag -= 1
-	_muzzle_flash_timer = 0.05
-	_weapon_recoil = 0.08
-	var cam_kick := 0.01
-	if "sniper" in _weapon_id or "shotgun" in _weapon_id:
-		_weapon_recoil = 0.14
-		cam_kick = 0.03
-	elif "smg" in _weapon_id:
-		_weapon_recoil = 0.05
-		cam_kick = 0.006
+	_muzzle_flash_timer = 0.055
+	var kick := float(_weapon_pose.get("kick", 0.10))
+	_weapon_recoil = kick
+	var cam_kick := 0.006 + kick * 0.12
+	if "shotgun" in _weapon_id or "sniper" in _weapon_id:
+		cam_kick *= 1.35
+	elif "mg" in _weapon_id:
+		cam_kick *= 0.7
+	if _aiming:
+		cam_kick *= 0.68
 	if _camera_pivot != null:
 		_camera_pivot.rotation.x = clamp(_camera_pivot.rotation.x - cam_kick, deg_to_rad(-75), deg_to_rad(75))
 		if _player != null:
-			_player.rotation.y += randf_range(-cam_kick * 0.2, cam_kick * 0.2)
+			_player.rotation.y += randf_range(-cam_kick * 0.18, cam_kick * 0.18)
 	if _muzzle_flash != null:
 		_muzzle_flash.visible = true
+		_muzzle_flash.rotation.z = randf() * TAU
+		var flash_scale := randf_range(0.85, 1.3)
+		_muzzle_flash.scale = Vector3(flash_scale, flash_scale, randf_range(0.9, 1.35))
+	if _muzzle_smoke != null:
+		_muzzle_smoke.emitting = true
+		_muzzle_smoke.restart()
 	if _muzzle_light != null:
-		_muzzle_light.light_energy = 1.5
+		_muzzle_light.light_energy = 1.7
 	_spawn_casing()
 	var from := _camera.global_position
 	var to := from + (-_camera.global_transform.basis.z * SHOOT_RANGE)
@@ -3466,10 +4145,12 @@ func _shoot() -> void:
 	query.exclude = [_player.get_rid()]
 	var hit := space.intersect_ray(query)
 	var end_pos := to
+	var hit_normal := Vector3.UP
 	var did_hit_enemy := false
 	var enemy_index := -1
 	if not hit.is_empty():
 		end_pos = hit.get("position", to)
+		hit_normal = hit.get("normal", Vector3.UP)
 		var collider: Variant = hit.get("collider")
 		for enemy in _enemies:
 			if not bool(enemy.get("alive", false)):
@@ -3485,10 +4166,10 @@ func _shoot() -> void:
 		rpc("_net_shot_fx", multiplayer.get_unique_id(), from, end_pos, did_hit_enemy)
 	_spawn_shot_fx(from, end_pos, did_hit_enemy, true)
 	if did_hit_enemy:
-		_spawn_impact_fx(end_pos, true)
+		_spawn_impact_fx(end_pos, true, hit_normal)
 		_request_damage_enemy(enemy_index)
 		return
-	_spawn_impact_fx(end_pos, false)
+	_spawn_impact_fx(end_pos, false, hit_normal)
 	if hit.is_empty():
 		_hit_feedback = "Miss."
 		return
@@ -3544,7 +4225,7 @@ func _apply_enemy_damage(enemy_index: int, hp: int, alive: bool, damage: int) ->
 	var max_health := int(enemy.get("max_health", 100))
 	if label != null:
 		label.text = "%s  HP %d/%d" % [enemy_name, maxi(0, hp), max_health]
-		label.modulate = Color(1.0, 0.45, 0.4, 1.0) if hp <= maxi(1, max_health / 3) else Color(1.0, 0.85, 0.8, 1.0)
+		label.modulate = Color(0.92, 0.55, 0.42, 0.88) if hp <= maxi(1, max_health / 3) else Color(0.90, 0.86, 0.80, 0.82)
 	var hp_bar := enemy.get("hp_bar") as MeshInstance3D
 	if hp_bar != null:
 		var ratio := clampf(float(maxi(0, hp)) / float(maxi(1, max_health)), 0.0, 1.0)
@@ -3552,7 +4233,7 @@ func _apply_enemy_damage(enemy_index: int, hp: int, alive: bool, damage: int) ->
 		var mat := hp_bar.material_override as StandardMaterial3D
 		if mat != null:
 			mat = mat.duplicate()
-			mat.albedo_color = Color(0.9, 0.25, 0.2, 1.0) if ratio < 0.35 else Color(0.25, 0.85, 0.3, 1.0)
+			mat.albedo_color = Color(0.62, 0.38, 0.26, 1.0) if ratio < 0.35 else Color(0.52, 0.58, 0.36, 1.0)
 			hp_bar.material_override = mat
 	if bool(enemy.get("use_models", false)):
 		var flash_mat := StandardMaterial3D.new()
@@ -4024,7 +4705,7 @@ func _apply_snapshot(objective_states: Array, enemy_states: Array, player_hp: Di
 		var max_health := int(enemy.get("max_health", maxi(100, hp)))
 		if label != null:
 			label.text = "%s  HP %d/%d" % [enemy_name, maxi(0, hp), max_health]
-			label.modulate = Color(1.0, 0.45, 0.4, 1.0) if hp <= maxi(1, max_health / 3) else Color(1.0, 0.85, 0.8, 1.0)
+			label.modulate = Color(0.92, 0.55, 0.42, 0.88) if hp <= maxi(1, max_health / 3) else Color(0.90, 0.86, 0.80, 0.82)
 		var hp_bar := enemy.get("hp_bar") as MeshInstance3D
 		if hp_bar != null:
 			var ratio := clampf(float(maxi(0, hp)) / float(maxi(1, max_health)), 0.0, 1.0)
@@ -4032,7 +4713,7 @@ func _apply_snapshot(objective_states: Array, enemy_states: Array, player_hp: Di
 			var mat := hp_bar.material_override as StandardMaterial3D
 			if mat != null:
 				mat = mat.duplicate()
-				mat.albedo_color = Color(0.9, 0.25, 0.2, 1.0) if ratio < 0.35 else Color(0.25, 0.85, 0.3, 1.0)
+				mat.albedo_color = Color(0.62, 0.38, 0.26, 1.0) if ratio < 0.35 else Color(0.52, 0.58, 0.36, 1.0)
 				hp_bar.material_override = mat
 		var node := enemy.get("node") as Node3D
 		if node != null:
@@ -4106,26 +4787,28 @@ func _update_player_visuals(delta: float) -> void:
 		move.y = 0.0
 		var speed := move.length() / maxf(delta, 0.0001)
 		v["last_pos"] = node.position
-		var anim_t := float(v.get("anim_t", 0.0)) + delta * (6.0 + clampf(speed, 0.0, 4.0))
+		var anim_t := float(v.get("anim_t", 0.0)) + delta
 		v["anim_t"] = anim_t
+		var hit_t := maxf(0.0, float(v.get("hit_t", 0.0)) - delta)
+		v["hit_t"] = hit_t
+		var recoil := maxf(0.0, float(v.get("recoil", 0.0)) - delta * 4.5)
+		v["recoil"] = recoil
 		var state := str(_player_state_by_peer.get(peer_id, "alive"))
-		var swing := sin(anim_t * 6.0) * clampf(speed / 3.0, 0.0, 1.0) * 0.35
-		var legs = v.get("legs", [])
-		if legs is Array and legs.size() >= 2:
-			var leg_l := legs[0] as Node3D
-			var leg_r := legs[1] as Node3D
-			if leg_l != null:
-				leg_l.rotation.x = swing
-			if leg_r != null:
-				leg_r.rotation.x = -swing
-		var arms = v.get("arms", [])
-		if arms is Array and arms.size() >= 2:
-			var arm_l := arms[0] as Node3D
-			var arm_r := arms[1] as Node3D
-			if arm_l != null:
-				arm_l.rotation.x = -swing * 0.6
-			if arm_r != null:
-				arm_r.rotation.x = swing * 0.6 - 0.4
+		var pose_speed := speed if state == "alive" else 0.0
+		_pose_character_rig(
+			v.get("root") as Node3D,
+			v.get("torso") as Node3D,
+			v.get("legs", []),
+			v.get("arms", []),
+			v.get("gun") as Node3D,
+			v.get("gun_base", Vector3.ZERO),
+			float(v.get("leg_base_y", 0.0)),
+			float(v.get("root_base_y", 0.0)),
+			anim_t,
+			pose_speed,
+			hit_t,
+			recoil
+		)
 		# pose by state
 		if state == "downed":
 			mesh.rotation.z = lerpf(mesh.rotation.z, 1.2, delta * 5.0)
@@ -4365,6 +5048,8 @@ func _sync_network_transform(delta: float) -> void:
 
 @rpc("any_peer", "unreliable_ordered")
 func _net_player_transform(peer_id: int, pos: Vector3, yaw: float) -> void:
+	if not is_inside_tree() or multiplayer == null:
+		return
 	if peer_id == multiplayer.get_unique_id():
 		return
 	if not _players_by_peer.has(peer_id):
@@ -4449,13 +5134,15 @@ func _net_shot_fx(peer_id: int, from_pos: Vector3, end_pos: Vector3, hit_enemy: 
 	_spawn_shot_fx(from_pos, end_pos, hit_enemy, false)
 
 
-func _spawn_corpse(pos: Vector3, is_officer: bool = false) -> void:
+func _spawn_corpse(pos: Vector3, is_officer: bool = false) -> Node3D:
 	var corpse := Node3D.new()
+	corpse.name = "Corpse"
 	corpse.position = Vector3(pos.x, 0.84, pos.z)
-	corpse.rotation_degrees = Vector3(0, randf() * 360.0, 0)
+	var yaw := randf() * 360.0
+	corpse.rotation_degrees = Vector3(0.0, yaw, 0.0)
 	add_child(corpse)
 
-	var full_mesh := _model_mesh("soldier_officer" if is_officer else "soldier_enemy")
+	var full_mesh := _prepared_model_mesh("soldier_officer" if is_officer else "soldier_enemy")
 	if full_mesh != null:
 		var model := MeshInstance3D.new()
 		model.mesh = full_mesh
@@ -4492,28 +5179,154 @@ func _spawn_corpse(pos: Vector3, is_officer: bool = false) -> void:
 			leg.position = Vector3(sx, -0.45, 0)
 			corpse.add_child(leg)
 
-	var tween := create_tween()
-	tween.tween_property(corpse, "rotation_degrees:z", 90.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tween.parallel().tween_property(corpse, "position:y", 0.32, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	var target_rot := Vector3(-7.0, yaw, 88.0)
+	if is_inside_tree():
+		var tween := create_tween()
+		tween.tween_property(corpse, "rotation_degrees", target_rot, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tween.parallel().tween_property(corpse, "position:y", 0.30, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tween.tween_property(corpse, "rotation_degrees:x", -2.0, 0.12).set_trans(Tween.TRANS_SINE)
+	else:
+		corpse.rotation_degrees = target_rot
+		corpse.position.y = 0.30
+
+	# A dropped rifle beside the body breaks the "stiff upright mesh toppled
+	# over" read and sells the aftermath of the firefight.
+	var rifle_mesh := _prepared_model_mesh("rifle_30cal")
+	if rifle_mesh != null:
+		var dropped := MeshInstance3D.new()
+		dropped.name = "DroppedRifle"
+		dropped.mesh = rifle_mesh
+		dropped.position = Vector3(pos.x + randf_range(-0.65, 0.65), 0.075, pos.z + randf_range(0.45, 1.0))
+		dropped.rotation_degrees = Vector3(0.0, randf() * 360.0, 88.0)
+		add_child(dropped)
+	return corpse
 
 
-func _spawn_impact_fx(pos: Vector3, enemy_hit: bool) -> void:
-	var fx := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(0.12, 0.12, 0.12)
-	fx.mesh = box
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(1.0, 0.7, 0.2, 1.0) if enemy_hit else Color(0.8, 0.8, 0.75, 1.0)
-	mat.emission_enabled = true
-	mat.emission = mat.albedo_color
-	fx.material_override = mat
-	add_child(fx)
-	fx.global_position = pos
-	var timer := get_tree().create_timer(0.08)
-	timer.timeout.connect(func():
-		if is_instance_valid(fx):
-			fx.queue_free()
-	)
+func _impact_decal_texture(dark: bool) -> GradientTexture2D:
+	var key := "dark" if dark else "dust"
+	if _decal_texture_cache.has(key):
+		return _decal_texture_cache[key] as GradientTexture2D
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+	if dark:
+		gradient.colors = PackedColorArray([
+			Color(0.05, 0.045, 0.035, 0.9),
+			Color(0.09, 0.075, 0.055, 0.5),
+			Color(0.12, 0.10, 0.08, 0.0),
+		])
+	else:
+		gradient.colors = PackedColorArray([
+			Color(0.28, 0.25, 0.20, 0.7),
+			Color(0.26, 0.23, 0.19, 0.35),
+			Color(0.22, 0.20, 0.17, 0.0),
+		])
+	var tex := GradientTexture2D.new()
+	tex.gradient = gradient
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	tex.width = 64
+	tex.height = 64
+	_decal_texture_cache[key] = tex
+	return tex
+
+
+func _spawn_impact_decal(pos: Vector3, normal: Vector3) -> void:
+	if _impact_decals.size() >= MAX_IMPACT_DECALS:
+		var oldest := _impact_decals.pop_front() as Decal
+		if oldest != null and is_instance_valid(oldest):
+			if oldest.is_inside_tree():
+				oldest.queue_free()
+			else:
+				oldest.free()
+	var decal := Decal.new()
+	decal.name = "ImpactDecal"
+	decal.texture_albedo = _impact_decal_texture(true)
+	decal.size = Vector3(0.34, 0.16, 0.34)
+	decal.modulate = Color(0.22, 0.19, 0.16, 0.85)
+	decal.albedo_mix = 0.65
+	var up := normal.normalized() if normal.length() > 0.001 else Vector3.UP
+	var helper := Vector3.UP if absf(up.dot(Vector3.UP)) < 0.9 else Vector3.RIGHT
+	var right := helper.cross(up).normalized()
+	var back := right.cross(up).normalized()
+	decal.transform = Transform3D(Basis(right, up, back), pos + up * 0.03)
+	add_child(decal)
+	_impact_decals.append(decal)
+
+
+func _register_transient(node: Node3D, life: float, kind: String, extra: Dictionary = {}) -> void:
+	if node == null:
+		return
+	if _transient_fx.size() >= MAX_TRANSIENT_FX:
+		var oldest: Dictionary = _transient_fx.pop_front()
+		var old_node := oldest.get("node") as Node3D
+		if old_node != null and is_instance_valid(old_node):
+			if old_node.is_inside_tree():
+				old_node.queue_free()
+			else:
+				old_node.free()
+	var entry := {"node": node, "age": 0.0, "life": maxf(0.02, life), "kind": kind, "base_scale": 1.0}
+	for key in extra.keys():
+		entry[key] = extra[key]
+	_transient_fx.append(entry)
+
+
+func _update_transient_fx(delta: float) -> void:
+	var i := 0
+	while i < _transient_fx.size():
+		var fx: Dictionary = _transient_fx[i]
+		fx["age"] = float(fx.get("age", 0.0)) + maxf(0.0, delta)
+		_transient_fx[i] = fx
+		var node := fx.get("node") as Node3D
+		var life := maxf(0.02, float(fx.get("life", 0.2)))
+		if node == null or not is_instance_valid(node) or float(fx["age"]) >= life:
+			if node != null and is_instance_valid(node):
+				if node.is_inside_tree():
+					node.queue_free()
+				else:
+					node.free()
+			_transient_fx.remove_at(i)
+			continue
+		var t := clampf(float(fx["age"]) / life, 0.0, 1.0)
+		var kind := str(fx.get("kind", ""))
+		var base_scale := float(fx.get("base_scale", 1.0))
+		if kind == "dust":
+			node.scale = Vector3.ONE * base_scale * (1.0 + t * 1.9)
+		elif kind == "spark":
+			node.scale = Vector3.ONE * maxf(0.05, 1.0 - t * 0.85)
+		elif kind == "tracer":
+			node.scale = Vector3(1.0, 1.0, maxf(0.1, 1.0 - t * 0.6))
+		i += 1
+
+
+func _spawn_impact_fx(pos: Vector3, enemy_hit: bool, normal: Vector3 = Vector3.UP) -> void:
+	var up := normal.normalized() if normal.length() > 0.001 else Vector3.UP
+	var dust_col := Color(0.46, 0.42, 0.34, 0.62) if not enemy_hit else Color(0.50, 0.46, 0.38, 0.55)
+	var puff := MeshInstance3D.new()
+	puff.name = "ImpactDust"
+	var puff_mesh := _smoke_particle_mesh(0.34, dust_col, 0.62)
+	puff.mesh = puff_mesh
+	puff.position = pos + up * 0.05
+	puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(puff)
+	_register_transient(puff, 0.42, "dust", {"base_scale": 1.0})
+	if not enemy_hit:
+		var spark := MeshInstance3D.new()
+		spark.name = "ImpactSpark"
+		var spark_box := BoxMesh.new()
+		spark_box.size = Vector3(0.045, 0.045, 0.045)
+		spark.mesh = spark_box
+		var spark_mat := StandardMaterial3D.new()
+		spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		spark_mat.albedo_color = Color(1.0, 0.72, 0.32, 1.0)
+		spark_mat.emission_enabled = true
+		spark_mat.emission = Color(1.0, 0.62, 0.24, 1.0)
+		spark_mat.emission_energy_multiplier = 1.6
+		spark.material_override = spark_mat
+		spark.position = pos + up * 0.06
+		add_child(spark)
+		_register_transient(spark, 0.09, "spark")
+		_spawn_impact_decal(pos, up)
 
 
 func _spawn_death_marker(pos: Vector3, enemy_name: String) -> void:
@@ -4557,36 +5370,290 @@ func _spawn_casing() -> void:
 	casing.global_position = start
 	casing.rotation = Vector3(randf() * 3.0, randf() * 3.0, randf() * 3.0)
 	var end := start + (_camera.global_transform.basis.x * randf_range(0.2, 0.35)) + Vector3(0, -0.5, 0) + (-_camera.global_transform.basis.z * randf_range(-0.05, 0.05))
+	var ground_pos := Vector3(end.x, 0.04, end.z)
 	var tw := create_tween()
-	tw.tween_property(casing, "global_position", end, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.parallel().tween_property(casing, "rotation", casing.rotation + Vector3(randf_range(4.0,8.0), randf_range(2.0,6.0), 0.0), 0.35)
+	tw.tween_property(casing, "global_position", ground_pos, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(casing, "rotation", casing.rotation + Vector3(randf_range(4.0, 8.0), randf_range(2.0, 6.0), 0.0), 0.5)
+	tw.tween_property(casing, "global_position:y", 0.16, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(casing, "global_position:y", 0.04, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_interval(2.0)
 	tw.tween_callback(casing.queue_free)
 
 
-func _spawn_shot_fx(from_pos: Vector3, end_pos: Vector3, hit_enemy: bool, is_local: bool) -> void:
-	# Simple transient tracer for playtest readability.
+func _spawn_muzzle_puff(pos: Vector3) -> void:
+	var puff := MeshInstance3D.new()
+	puff.name = "MuzzleSmoke"
+	puff.mesh = _smoke_particle_mesh(0.42, Color(0.66, 0.64, 0.60, 0.55), 0.55)
+	puff.position = pos
+	puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(puff)
+	_register_transient(puff, 0.28, "dust", {"base_scale": 0.8})
+
+
+func _spawn_shot_fx(from_pos: Vector3, end_pos: Vector3, _hit_enemy: bool, is_local: bool) -> void:
+	if not is_local:
+		_spawn_muzzle_puff(from_pos)
+	# Thin, short-lived unshaded tracer streak for readability without neon.
 	var mesh_instance := MeshInstance3D.new()
+	mesh_instance.name = "Tracer"
 	var box := BoxMesh.new()
 	var length := maxf(0.2, from_pos.distance_to(end_pos))
-	box.size = Vector3(0.03, 0.03, length)
+	box.size = Vector3(0.022, 0.022, length)
 	mesh_instance.mesh = box
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(1.0, 0.9, 0.4, 0.9) if is_local else Color(0.4, 0.8, 1.0, 0.9)
-	mat.emission_enabled = true
-	mat.emission = mat.albedo_color
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(0.94, 0.84, 0.55, 0.60) if is_local else Color(0.58, 0.77, 0.90, 0.68)
+	mat.vertex_color_use_as_albedo = false
 	mesh_instance.material_override = mat
 	add_child(mesh_instance)
 	var mid := (from_pos + end_pos) * 0.5
-	mesh_instance.global_position = mid
-	mesh_instance.look_at(end_pos, Vector3.UP)
-	var timer := get_tree().create_timer(0.06)
-	timer.timeout.connect(func():
-		if is_instance_valid(mesh_instance):
-			mesh_instance.queue_free()
-	)
-	if not is_local and hit_enemy:
-		# small feedback for spectators
-		pass
+	mesh_instance.position = mid
+	if (end_pos - from_pos).length() > 0.01:
+		mesh_instance.look_at(end_pos, Vector3.UP)
+	_register_transient(mesh_instance, 0.065, "tracer")
+
+
+func _ambient_battle_seed() -> int:
+	var mission_id := str(_mission_def.get("id", "wwii_patrol"))
+	var era := "wwii"
+	if GameState.active_contract != null:
+		era = str(GameState.active_contract.era)
+	var text := mission_id + "|" + era
+	var h := 2166136261
+	for i in range(text.length()):
+		h = ((h ^ text.unicode_at(i)) * 16777619) & 0x7fffffff
+	return h
+
+
+func _build_ambient_battle_plan() -> Array:
+	_ambient_battle_plan.clear()
+	_ambient_battle_index = 0
+	_ambient_battle_time = 0.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = _ambient_battle_seed()
+	var t := 2.6
+	for i in range(AMBIENT_BATTLE_EVENT_COUNT):
+		t += rng.randf_range(2.8, 6.2)
+		var kind := "shell" if i % 3 == 0 else ("tracer" if i % 3 == 1 else "flash")
+		_ambient_battle_plan.append({
+			"t": t,
+			"angle": rng.randf_range(0.0, TAU),
+			"dist": rng.randf_range(72.0, 102.0),
+			"y": rng.randf_range(0.6, 2.8),
+			"kind": kind,
+			"scale": rng.randf_range(0.75, 1.45),
+			"yaw": rng.randf_range(0.0, TAU),
+		})
+	_ambient_battle_cycle = t + 6.0
+	return _ambient_battle_plan
+
+
+func _spawn_ambient_battle_event(event: Dictionary) -> Node3D:
+	if _ambient_fx.size() >= AMBIENT_FX_CAP:
+		return null
+	var kind := str(event.get("kind", "flash"))
+	var scale_v := float(event.get("scale", 1.0))
+	var angle := float(event.get("angle", 0.0))
+	var dist := float(event.get("dist", 78.0))
+	var root := Node3D.new()
+	root.name = "AmbientBattle_%s" % kind
+	root.position = Vector3(sin(angle) * dist, float(event.get("y", 1.2)), cos(angle) * dist)
+	root.rotation.y = float(event.get("yaw", 0.0))
+	add_child(root)
+
+	var base_color := Color(1.0, 0.72, 0.40, 0.0)
+	if kind == "shell":
+		base_color = Color(1.0, 0.62, 0.30, 0.0)
+	elif kind == "tracer":
+		base_color = Color(1.0, 0.80, 0.48, 0.0)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.billboard_keep_scale = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_texture = _load_texture("smoke_puff")
+	mat.albedo_color = Color(base_color.r, base_color.g, base_color.b, 0.0)
+	var flash_mesh := MeshInstance3D.new()
+	flash_mesh.name = "Flash"
+	var quad := QuadMesh.new()
+	var base_size := 2.4 * scale_v * (1.8 if kind == "shell" else 1.0)
+	quad.size = Vector2(base_size, base_size)
+	flash_mesh.mesh = quad
+	flash_mesh.material_override = mat
+	flash_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	flash_mesh.position = Vector3(0.0, 1.0, 0.0)
+	root.add_child(flash_mesh)
+
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.68, 0.38, 1.0) if kind == "shell" else Color(1.0, 0.78, 0.48, 1.0)
+	light.omni_range = (28.0 if kind == "shell" else 14.0) * scale_v
+	light.light_energy = 0.0
+	light.omni_attenuation = 1.4
+	light.shadow_enabled = false
+	light.light_volumetric_fog_energy = 2.0
+	light.position = Vector3(0.0, 1.4, 0.0)
+	root.add_child(light)
+
+	var streak: MeshInstance3D = null
+	if kind == "tracer":
+		streak = MeshInstance3D.new()
+		streak.name = "Streak"
+		var streak_mat := StandardMaterial3D.new()
+		streak_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		streak_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		streak_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		streak_mat.albedo_color = Color(1.0, 0.78, 0.45, 0.0)
+		var sq := QuadMesh.new()
+		sq.size = Vector2(0.18 * scale_v, 3.4 * scale_v)
+		streak.mesh = sq
+		streak.material_override = streak_mat
+		streak.position = Vector3(0.0, 2.4, 0.0)
+		streak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(streak)
+
+	var entry := {
+		"node": root,
+		"light": light,
+		"mesh": flash_mesh,
+		"material": mat,
+		"streak": streak,
+		"age": 0.0,
+		"life": 3.6 if kind == "shell" else (0.5 if kind == "tracer" else 0.24),
+		"kind": kind,
+		"scale": scale_v,
+		"base_color": base_color,
+		"peak_energy": (7.0 if kind == "shell" else 2.4) * scale_v,
+	}
+	_ambient_fx.append(entry)
+	_ambient_events_fired += 1
+	return root
+
+
+func _update_ambient_fx(delta: float) -> void:
+	var i := 0
+	while i < _ambient_fx.size():
+		var fx: Dictionary = _ambient_fx[i]
+		fx["age"] = float(fx.get("age", 0.0)) + maxf(0.0, delta)
+		_ambient_fx[i] = fx
+		var node := fx.get("node") as Node3D
+		var life := maxf(0.05, float(fx.get("life", 0.3)))
+		if node == null or not is_instance_valid(node) or float(fx["age"]) >= life:
+			if node != null and is_instance_valid(node):
+				if node.is_inside_tree():
+					node.queue_free()
+				else:
+					node.free()
+			_ambient_fx.remove_at(i)
+			continue
+		var t := clampf(float(fx["age"]) / life, 0.0, 1.0)
+		var fade := sin(clampf(t, 0.0, 1.0) * PI)
+		var kind := str(fx.get("kind", "flash"))
+		var light := fx.get("light") as OmniLight3D
+		if light != null:
+			light.light_energy = float(fx.get("peak_energy", 2.0)) * fade
+		var mat := fx.get("material") as StandardMaterial3D
+		var base_color: Color = fx.get("base_color", Color(1.0, 0.75, 0.42, 1.0))
+		var mesh := fx.get("mesh") as MeshInstance3D
+		if kind == "shell" and mesh != null:
+			mesh.scale = Vector3.ONE * (1.0 + t * 2.4)
+			mesh.position.y = 1.0 + t * 2.8
+			if t > 0.12:
+				base_color = Color(0.62, 0.60, 0.56, 0.0)
+				fx["base_color"] = base_color
+		elif kind == "tracer":
+			var streak := fx.get("streak") as MeshInstance3D
+			if streak != null:
+				streak.position.y += delta * 14.0
+				var streak_mat := streak.material_override as StandardMaterial3D
+				if streak_mat != null:
+					streak_mat.albedo_color = Color(1.0, 0.78, 0.45, clampf(0.75 * (1.0 - t), 0.0, 0.75))
+				if light != null:
+					light.position.y = streak.position.y
+					light.light_energy = float(fx.get("peak_energy", 2.0)) * (1.0 - t)
+		if mat != null:
+			var alpha := 0.0
+			if kind == "shell":
+				alpha = 0.78 * (1.0 - t)
+			elif kind == "flash":
+				alpha = 0.85 * fade
+			mat.albedo_color = Color(base_color.r, base_color.g, base_color.b, clampf(alpha, 0.0, 0.9))
+		i += 1
+
+
+func _update_ambient_battle(delta: float) -> void:
+	if _ambient_battle_plan.is_empty():
+		_build_ambient_battle_plan()
+	_update_ambient_fx(delta)
+	_ambient_battle_time += maxf(0.0, delta)
+	while _ambient_battle_index < _ambient_battle_plan.size() and _ambient_battle_time >= float(_ambient_battle_plan[_ambient_battle_index].get("t", 0.0)):
+		var event: Dictionary = _ambient_battle_plan[_ambient_battle_index]
+		_ambient_battle_index += 1
+		if _ambient_fx.size() < AMBIENT_FX_CAP:
+			_spawn_ambient_battle_event(event)
+	if _ambient_battle_index >= _ambient_battle_plan.size() and _ambient_battle_time >= _ambient_battle_cycle:
+		_ambient_battle_time = 0.0
+		_ambient_battle_index = 0
+
+
+func _update_weather_fx(_delta: float) -> void:
+	if _weather_rain != null and _camera != null:
+		var cam := _camera.global_position
+		_weather_rain.position = Vector3(cam.x, cam.y + 6.0, cam.z)
+	if _weather_mist != null and _player != null:
+		var p := _player.global_position
+		_weather_mist.position = Vector3(p.x, 0.8, p.z)
+	for i in range(_flicker_lights.size()):
+		var item: Dictionary = _flicker_lights[i]
+		var light := item.get("light") as OmniLight3D
+		if light == null or not is_instance_valid(light):
+			continue
+		var phase := float(item.get("phase", 0.0))
+		var speed := float(item.get("speed", 8.5))
+		var base_energy := float(item.get("base_energy", 0.6))
+		var flicker := 0.9 + 0.07 * sin(_world_anim_t * speed + phase) + 0.035 * sin(_world_anim_t * speed * 2.3 + phase * 1.9)
+		light.light_energy = base_energy * clampf(flicker, 0.78, 1.02)
+
+
+func _pose_character_rig(root: Node3D, torso: Node3D, legs: Variant, arms: Variant, gun: Node3D, gun_base: Vector3, leg_base_y: float, root_base_y: float, anim_t: float, speed: float, hit_t: float, recoil: float) -> void:
+	var move_blend := clampf(speed / 2.2, 0.0, 1.0)
+	var phase := anim_t * 8.0
+	var stride := 0.52 * move_blend
+	var leg_l: Node3D = null
+	var leg_r: Node3D = null
+	if legs is Array and (legs as Array).size() >= 2:
+		leg_l = (legs as Array)[0] as Node3D
+		leg_r = (legs as Array)[1] as Node3D
+	if leg_l != null:
+		leg_l.rotation.x = sin(phase) * stride
+		leg_l.position.y = leg_base_y + maxf(0.0, sin(phase)) * 0.035 * move_blend
+	if leg_r != null:
+		leg_r.rotation.x = -sin(phase) * stride
+		leg_r.position.y = leg_base_y + maxf(0.0, -sin(phase)) * 0.035 * move_blend
+	var flinch := clampf(hit_t / 0.18, 0.0, 1.0)
+	if root != null:
+		var breathe := sin(anim_t * 1.7) * 0.008 * (1.0 - move_blend * 0.6)
+		root.position.y = root_base_y + absf(sin(phase)) * 0.035 * move_blend + breathe
+		root.rotation.x = deg_to_rad(3.0) * move_blend - flinch * 0.22
+		root.rotation.z = sin(phase * 0.5) * 0.025 * move_blend
+	if torso != null:
+		torso.rotation.x = lerpf(torso.rotation.x, deg_to_rad(4.0) * move_blend - flinch * 0.16, 0.4)
+		torso.rotation.z = sin(phase) * 0.035 * move_blend
+		torso.position.z = -flinch * 0.03
+	var arm_swing := 0.10 * move_blend
+	if arms is Array and (arms as Array).size() >= 2:
+		var arm_l := (arms as Array)[0] as Node3D
+		var arm_r := (arms as Array)[1] as Node3D
+		if arm_l != null:
+			arm_l.rotation.x = -arm_swing * sin(phase) + sin(anim_t * 1.5) * 0.01
+			arm_l.rotation.z = 0.04 + flinch * 0.12
+		if arm_r != null:
+			arm_r.rotation.x = arm_swing * sin(phase) - recoil * 0.22 + cos(anim_t * 1.4) * 0.008
+			arm_r.rotation.z = -0.05 - flinch * 0.10
+	if gun != null:
+		gun.position = gun_base + Vector3(0.0, sin(anim_t * 1.7 + 0.6) * 0.006, -recoil * 0.10)
+		gun.rotation_degrees = Vector3(-recoil * 6.0 - flinch * 4.0, 180.0, 0.0)
 
 
 func _on_session_error(message: String) -> void:

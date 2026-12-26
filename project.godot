@@ -8,7 +8,7 @@ config_version=5
 config/name="Janus"
 config/description="Co-op historical mercenary shooter - vertical slice bootstrap."
 run/main_scene="res://game/src/ui/boot.tscn"
-config/features=PackedStringArray("4.8", "GL Compatibility")
+config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://game/assets/logo.svg"
 boot_splash/show_image=false
 boot_splash/bg_color=Color(0.07, 0.08, 0.09, 1)
@@ -56,8 +56,16 @@ interact={
 
 [rendering]
 
-renderer/rendering_method="gl_compatibility"
-renderer/rendering_method.mobile="gl_compatibility"
+renderer/rendering_method="forward_plus"
+renderer/rendering_method.mobile="mobile"
 environment/defaults/default_clear_color=Color(0.07, 0.08, 0.09, 1)
+anti_aliasing/quality/screen_space_aa=1
+textures/default_filters/anisotropic_filtering_level=3
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+environment/ssao/quality=2
+environment/glow/upscale_mode=1
+environment/volumetric_fog/volume_size=64
+environment/volumetric_fog/volume_depth=64
 
 
