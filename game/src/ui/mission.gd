@@ -720,6 +720,20 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 	gun.position = Vector3(0.28, 0.35, -0.35)
 	enemy.add_child(gun)
 
+	var muzzle := MeshInstance3D.new()
+	var muzzle_box := BoxMesh.new()
+	muzzle_box.size = Vector3(0.07, 0.07, 0.07)
+	muzzle.mesh = muzzle_box
+	var mmat := StandardMaterial3D.new()
+	mmat.albedo_color = Color(1.0, 0.8, 0.3, 1.0)
+	mmat.emission_enabled = true
+	mmat.emission = Color(1.0, 0.7, 0.2, 1.0)
+	mmat.emission_energy_multiplier = 2.0
+	muzzle.material_override = mmat
+	muzzle.position = Vector3(0.0, 0.0, -0.32)
+	muzzle.visible = false
+	gun.add_child(muzzle)
+
 	var label := Label3D.new()
 	label.text = "%s  HP %d/%d" % [enemy_name, max_health, max_health]
 	label.position = Vector3(0, 1.25, 0)
@@ -745,6 +759,8 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 		"leg_l": leg_l,
 		"leg_r": leg_r,
 		"gun": gun,
+		"muzzle": muzzle,
+		"muzzle_t": 0.0,
 		"anim_t": randf() * 6.0,
 		"hit_t": 0.0,
 		"id": enemy_id,
@@ -1108,6 +1124,11 @@ func _update_enemies(delta: float) -> void:
 		var gun_node := enemy.get("gun") as Node3D
 		if gun_node != null:
 			gun_node.position.z = -0.35
+		var muzzle_t := maxf(0.0, float(enemy.get("muzzle_t", 0.0)) - delta)
+		enemy["muzzle_t"] = muzzle_t
+		var muzzle_node := enemy.get("muzzle") as MeshInstance3D
+		if muzzle_node != null:
+			muzzle_node.visible = muzzle_t > 0.0
 		var hit_t := maxf(0.0, float(enemy.get("hit_t", 0.0)) - delta)
 		enemy["hit_t"] = hit_t
 		if hit_t > 0.0:
@@ -1130,6 +1151,10 @@ func _update_enemies(delta: float) -> void:
 				var gun_node_fire := enemy.get("gun") as Node3D
 				if gun_node_fire != null:
 					gun_node_fire.position.z = -0.25
+				var muzzle_node_fire := enemy.get("muzzle") as MeshInstance3D
+				if muzzle_node_fire != null:
+					muzzle_node_fire.visible = true
+					enemy["muzzle_t"] = 0.06
 				enemy["fire_cooldown"] = 1.8
 				_contact_damage_timer = maxf(_contact_damage_timer, 0.25)
 
