@@ -15,23 +15,23 @@ Janus is a 1-6 player PvE extraction shooter concept: persistent rosters (up to 
 | Area | Status |
 |---|---|
 | Pure-Python rules core (`core`, `content`, `platform_services`, `net`, `app`) | Implemented and tested |
-| Godot playtest client (menu flow, 3D mission skeleton, local save, ENet lobby/sync skeleton) | Implemented (playtest/skeleton) |
+| Godot client (menu flow, 3D mission skeleton, local save, ENet lobby/sync skeleton) | Implemented (early build) |
 | Deterministic multiplayer session rules + harness (in-process) | Implemented and tested |
 | CI (Python + GDScript + ENet smoke) | Passing on GitHub Actions |
 | Branch coverage gate (`game/src`, branch) | Enforced at >= 95% |
 
 See [`docs/context/CURRENT_STATE.md`](docs/context/CURRENT_STATE.md) for the source-of-truth status.
 
-## Playtest Install (Windows)
+## Install (Windows)
 
-For a non-dev playtest install, use the single-file installer:
+For a non-dev install, use the single-file installer:
 
 - Download/run `site/Janus-Setup.exe` (or build it from `tools/installer/Installer.cs`)
 - It installs the game files and downloads Godot 4.8 if needed
-- Launch from the created **Janus Playtest** desktop shortcut (or `Play Janus.cmd` in the install folder)
+- Launch from the created **Janus** desktop shortcut (or `Play Janus.cmd` in the install folder)
 
 Notes:
-- This is an early playtest build (skeleton gameplay).
+- This is an early build (skeleton gameplay).
 - Co-op is ENet LAN skeleton (host/join in Lobby); no matchmaking.
 - Saves/logs are local (`user://` / `%APPDATA%\\Godot\\app_userdata\\Janus`).
 

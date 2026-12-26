@@ -30,7 +30,7 @@ function Resolve-Godot {
         $found = Get-Command $name -ErrorAction SilentlyContinue
         if ($found) { return $found.Source }
     }
-    # Local install locations (playtest/dev)
+    # Local install locations (installed/dev)
     $localCandidates = @(
         (Join-Path $repoRoot "tools\godot\4.8\Godot_v4.8-stable_win64.exe"),
         (Join-Path $repoRoot "tools\godot\4.8\Godot_v4.8-stable_win64_console.exe"),
@@ -74,7 +74,7 @@ Write-Host "Janus" -ForegroundColor White
 Write-Host "Repo: $repoRoot"
 Write-Host ""
 Write-Host "Godot project was not launched (Godot not found)." -ForegroundColor Yellow
-Write-Host "Install Godot 4.8 stable and set GODOT_BIN, or run Janus-Setup.exe for a playtest install."
+Write-Host "Install Godot 4.8 stable and set GODOT_BIN, or run Janus-Setup.exe to install."
 Write-Host "See: docs\context\CURRENT_STATE.md"
 Write-Host ""
 Write-Host "Available now:" -ForegroundColor Cyan

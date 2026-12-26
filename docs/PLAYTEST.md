@@ -1,11 +1,11 @@
-# Janus First Playtest (Windows)
+# Janus Install (Windows)
 
 ## Install (single EXE)
 
-1. Run `site/Janus-Setup.exe` (Janus Playtest Setup).
+1. Run `site/Janus-Setup.exe` (Janus Setup).
 2. Choose install location (default: `%LOCALAPPDATA%\Janus\game`).
 3. The installer downloads game files and Godot 4.8 (if needed).
-4. Launch using the **Janus Playtest** desktop shortcut (or `Play Janus.cmd` in install folder).
+4. Launch using the **Janus** desktop shortcut (or `Play Janus.cmd` in install folder).
 
 ## What to test
 
@@ -15,7 +15,7 @@
 - Fail/abort cases.
 - Optional co-op (LAN, 2 players): Host/Join in Lobby, lock in, start mission.
 
-## Known limitations (playtest skeleton)
+## Known limitations (early build)
 
 - Early 3D mission skeleton (basic movement/shooting/enemy contact damage).
 - Limited content (2 WWII missions).
