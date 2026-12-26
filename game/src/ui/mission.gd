@@ -280,6 +280,20 @@ func _build_world() -> void:
 	sign.modulate = Color(0.95, 0.92, 0.75, 1.0)
 	add_child(sign)
 
+	# objective-area dressing (matches fixed objective layout)
+	# capture/seize area
+	_add_box(Vector3(-9.5, 0.5, -8.8), Vector3(1.8, 0.8, 0.6), Color(0.36, 0.37, 0.30, 1.0), true)
+	_add_box(Vector3(-6.5, 0.5, -7.2), Vector3(1.8, 0.8, 0.6), Color(0.36, 0.37, 0.30, 1.0), true)
+	_add_box(Vector3(-8, 0.45, -6.2), Vector3(1.2, 0.5, 0.8), Color(0.40, 0.34, 0.24, 1.0), true)
+	# eliminate/hostile area
+	_add_box(Vector3(6.5, 0.6, -2.8), Vector3(1.6, 1.0, 0.6), Color(0.35, 0.33, 0.28, 1.0), true)
+	_add_box(Vector3(9.5, 0.6, -1.2), Vector3(0.6, 1.0, 1.6), Color(0.35, 0.33, 0.28, 1.0), true)
+	# salvage/interact area
+	_add_box(Vector3(-2.8, 0.4, 6.8), Vector3(1.0, 0.6, 1.0), Color(0.42, 0.36, 0.24, 1.0), true)
+	_add_box(Vector3(-1.2, 0.3, 5.2), Vector3(0.8, 0.4, 0.8), Color(0.40, 0.34, 0.23, 1.0), true)
+	# extraction beacon
+	_add_box(Vector3(10, 1.2, 10), Vector3(0.4, 2.4, 0.4), Color(0.2, 0.7, 0.3, 1.0), false)
+
 
 func _build_players() -> void:
 	_players_by_peer.clear()
