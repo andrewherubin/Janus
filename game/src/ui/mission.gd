@@ -68,6 +68,8 @@ var _briefing_active := false
 var _briefing_layer: CanvasLayer
 var _pause_active := false
 var _pause_layer: CanvasLayer
+var _window_focused := true
+var _leaving := false
 var _weapon_mesh: MeshInstance3D
 var _weapon_holder: Node3D
 var _weapon_mag: MeshInstance3D
@@ -91,7 +93,6 @@ func _ready() -> void:
 	_setup_mission_def()
 	_setup_weapon()
 	_apply_runtime_settings()
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_build_world()
 	_build_players()
 	_build_weapon_view()
@@ -111,50 +112,113 @@ func _ready() -> void:
 			rpc_id(1, "_request_snapshot")
 	_hit_feedback = "Briefing: secure the area, eliminate hostiles, then extract."
 	_build_briefing_overlay()
+	_apply_mouse_mode()
 	_refresh_hud()
 
 
-func _unhandled_input(event: InputEvent) -> void:
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
+		_on_window_focus_changed(true)
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_on_window_focus_changed(false)
+
+
+func _on_window_focus_changed(focused: bool) -> void:
+	_window_focused = focused
+	_apply_mouse_mode()
+
+
+func _apply_mouse_mode() -> void:
+	var state := MissionInput.current_state(_briefing_active, _pause_active, _leaving)
+	MissionInput.apply_mouse_mode(state, _window_focused)
+
+
+func _gameplay_mouse_active() -> bool:
+	var state := MissionInput.current_state(_briefing_active, _pause_active, _leaving)
+	return MissionInput.should_capture_mouse(state, _window_focused)
+
+
+func _ensure_mouse_capture() -> void:
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		_apply_mouse_mode()
+
+
+func _mark_input_handled() -> void:
+	if is_inside_tree():
+		get_viewport().set_input_as_handled()
+
+
+func _mark_leaving() -> void:
+	_leaving = true
+	_apply_mouse_mode()
+
+
+func _input(event: InputEvent) -> void:
+	if _leaving:
+		return
 	if _briefing_active:
-		var dismiss := false
-		if event is InputEventKey and event.pressed and not (event as InputEventKey).echo:
-			var k := (event as InputEventKey).keycode
-			if k == KEY_ENTER or k == KEY_SPACE:
-				dismiss = true
-			elif k == KEY_ESCAPE:
-				_dismiss_briefing()
-				_toggle_pause_menu()
-				return
-		if event is InputEventMouseButton and event.pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-			dismiss = true
-		if dismiss:
-			_dismiss_briefing()
+		_handle_briefing_input(event)
 		return
 	if _pause_active:
 		if event.is_action_pressed("ui_cancel"):
 			_toggle_pause_menu()
+			_mark_input_handled()
 		return
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		_player.rotate_y(-event.relative.x * _mouse_sensitivity)
-		_camera_pivot.rotate_x(-event.relative.y * _mouse_sensitivity)
-		_camera_pivot.rotation.x = clamp(_camera_pivot.rotation.x, deg_to_rad(-75), deg_to_rad(75))
-	elif event.is_action_pressed("ui_cancel"):
+	if event is InputEventMouseMotion:
+		if _gameplay_mouse_active():
+			_ensure_mouse_capture()
+			_apply_mouse_look((event as InputEventMouseMotion).relative)
+			_mark_input_handled()
+		return
+	if event.is_action_pressed("ui_cancel"):
 		_toggle_pause_menu()
-	elif event.is_action_pressed("interact"):
+		_mark_input_handled()
+		return
+	if event.is_action_pressed("interact"):
 		if not _is_local_player_dead():
 			var revive_target := _near_downed_peer()
 			if revive_target != -1:
 				_request_revive(revive_target)
 			# objective interaction hold is handled in _physics_process
-	elif event is InputEventKey:
+		return
+	if event is InputEventKey:
 		var key := event as InputEventKey
 		if key.pressed and not key.echo and key.keycode == KEY_R and not _is_local_player_dead():
 			_start_reload()
-	elif event is InputEventMouseButton:
+		return
+	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and not _is_local_player_dead():
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-			_shoot()
+			if _gameplay_mouse_active():
+				_ensure_mouse_capture()
+				_shoot()
+				_mark_input_handled()
+		return
+
+
+func _handle_briefing_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not (event as InputEventKey).echo:
+		var k := (event as InputEventKey).keycode
+		if k == KEY_ENTER or k == KEY_SPACE:
+			_dismiss_briefing()
+			_mark_input_handled()
+			return
+		if k == KEY_ESCAPE:
+			_dismiss_briefing()
+			_toggle_pause_menu()
+			_mark_input_handled()
+			return
+	elif event is InputEventMouseButton and event.pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		_dismiss_briefing()
+		_mark_input_handled()
+
+
+func _apply_mouse_look(relative: Vector2) -> void:
+	if _player == null or _camera_pivot == null:
+		return
+	_player.rotate_y(-relative.x * _mouse_sensitivity)
+	var pitch := _camera_pivot.rotation.x - relative.y * _mouse_sensitivity
+	_camera_pivot.rotation.x = clamp(pitch, deg_to_rad(-75), deg_to_rad(75))
 
 
 func _is_local_player_dead() -> bool:
@@ -925,6 +989,7 @@ func _build_briefing_overlay() -> void:
 	prompt.text = "Press Enter / Left Click to deploy"
 	prompt.add_theme_color_override("font_color", Color(0.95, 0.9, 0.6, 1))
 	vbox.add_child(prompt)
+	MissionInput.allow_gameplay_mouse(_briefing_layer)
 
 
 func _dismiss_briefing() -> void:
@@ -934,6 +999,7 @@ func _dismiss_briefing() -> void:
 	if _briefing_layer != null:
 		_briefing_layer.queue_free()
 		_briefing_layer = null
+	_apply_mouse_mode()
 
 
 func _toggle_pause_menu() -> void:
@@ -947,7 +1013,7 @@ func _open_pause_menu() -> void:
 	if _pause_active:
 		return
 	_pause_active = true
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_apply_mouse_mode()
 	_pause_layer = CanvasLayer.new()
 	_pause_layer.name = "PauseLayer"
 	add_child(_pause_layer)
@@ -994,7 +1060,7 @@ func _open_pause_menu() -> void:
 	var abort := Button.new()
 	abort.text = "Abort Mission"
 	abort.pressed.connect(func():
-		_close_pause_menu()
+		_close_pause_menu(false)
 		_request_abort()
 	)
 	vbox.add_child(abort)
@@ -1007,15 +1073,17 @@ func _open_pause_menu() -> void:
 	vbox.add_child(note)
 
 
-func _close_pause_menu() -> void:
+func _close_pause_menu(recapture: bool = true) -> void:
 	if not _pause_active:
 		return
 	_pause_active = false
 	if _pause_layer != null:
 		_pause_layer.queue_free()
 		_pause_layer = null
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if recapture:
+		_apply_mouse_mode()
+	else:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func _update_feedback_fx(delta: float) -> void:
@@ -1254,6 +1322,7 @@ func _build_hud() -> void:
 	_banner_label.offset_top = 80
 	_banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	layer.add_child(_banner_label)
+	MissionInput.allow_gameplay_mouse(layer)
 
 
 func _update_enemies(delta: float) -> void:
@@ -1382,9 +1451,9 @@ func _request_abort() -> void:
 	if _fail_requested:
 		return
 	_fail_requested = true
+	_mark_leaving()
 	if not _is_net_mode():
 		GameState.abort_mission()
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
 		return
 	if multiplayer.is_server():
@@ -1482,9 +1551,9 @@ func _request_fail() -> void:
 	if _fail_requested:
 		return
 	_fail_requested = true
+	_mark_leaving()
 	if not _is_net_mode():
 		GameState.fail_mission()
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
 		return
 	if multiplayer.is_server():
@@ -1535,7 +1604,7 @@ func _host_request_fail() -> void:
 func _apply_fail_result(result: String) -> void:
 	GameState.last_result = result
 	GameState.mission_started = false
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_mark_leaving()
 	get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
 
 
@@ -2235,7 +2304,7 @@ func _perform_extract() -> void:
 		else:
 			rpc_id(1, "_request_extract")
 	else:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		_mark_leaving()
 		GameState.extract_all()
 		get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
 
@@ -2864,7 +2933,7 @@ func _host_request_extract(_peer_id: int) -> void:
 func _apply_extract_result(result: String) -> void:
 	GameState.last_result = result
 	GameState.mission_started = false
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_mark_leaving()
 	get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
 
 
@@ -2933,8 +3002,8 @@ func _spawn_impact_fx(pos: Vector3, enemy_hit: bool) -> void:
 	mat.emission_enabled = true
 	mat.emission = mat.albedo_color
 	fx.material_override = mat
-	fx.global_position = pos
 	add_child(fx)
+	fx.global_position = pos
 	var timer := get_tree().create_timer(0.08)
 	timer.timeout.connect(func():
 		if is_instance_valid(fx):
@@ -2979,9 +3048,9 @@ func _spawn_casing() -> void:
 	mat.albedo_color = Color(0.85, 0.75, 0.35, 1.0)
 	casing.material_override = mat
 	var start := _camera.global_position + (-_camera.global_transform.basis.z * 0.6) + (_camera.global_transform.basis.x * 0.2) + (-_camera.global_transform.basis.y * 0.1)
+	add_child(casing)
 	casing.global_position = start
 	casing.rotation = Vector3(randf() * 3.0, randf() * 3.0, randf() * 3.0)
-	add_child(casing)
 	var end := start + (_camera.global_transform.basis.x * randf_range(0.2, 0.35)) + Vector3(0, -0.5, 0) + (-_camera.global_transform.basis.z * randf_range(-0.05, 0.05))
 	var tw := create_tween()
 	tw.tween_property(casing, "global_position", end, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -3020,7 +3089,7 @@ func _on_session_error(message: String) -> void:
 	push_warning("Session error: %s" % message)
 	GameState.last_result = "aborted"
 	GameState.mission_started = false
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_mark_leaving()
 	get_tree().change_scene_to_file("res://game/src/ui/hub.tscn")
 
 
