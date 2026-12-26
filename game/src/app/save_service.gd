@@ -29,7 +29,7 @@ func default_profile() -> Dictionary:
 			"roster": [],
 		},
 		"deployment_journal": {"entries": []},
-		"settings": {"difficulty": "normal", "sound_enabled": true},
+		"settings": {"difficulty": "normal", "sound_enabled": true, "fullscreen": true, "mouse_sensitivity": 1.0},
 	}
 
 

@@ -32,9 +32,14 @@ func _ensure_save_service() -> void:
 
 func _apply_runtime_settings() -> void:
 	var settings: Dictionary = profile.get("settings", {})
-	var fullscreen := bool(settings.get("fullscreen", false))
+	if not settings.has("fullscreen"):
+		settings["fullscreen"] = true
+		profile["settings"] = settings
+	var fullscreen := bool(settings.get("fullscreen", true))
 	if fullscreen:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	else:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 
 
 func load_profile_state() -> void:

@@ -1,37 +1,158 @@
 extends Control
 
-## Janus boot screen (foundation vertical-slice shell).
-## Shows version/update controls and entry points while the playable mission loop is built.
+## Main menu / boot screen.
 
-@onready var _version_label: Label = %VersionLabel
-@onready var _status_label: Label = %UpdateStatus
-@onready var _check_button: Button = %CheckUpdatesButton
-@onready var _update_button: Button = %UpdateButton
+var _version_label: Label
+var _status_label: Label
+var _check_button: Button
+var _update_button: Button
 
 
 func _ready() -> void:
 	print("Janus foundation booted.")
-	_add_logo()
+	_build_ui()
 	_version_label.text = "Version: %s" % _local_version()
 	_status_label.text = "Update status: not checked."
+
+
+func _build_ui() -> void:
+	var bg := ColorRect.new()
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.color = Color(0.07, 0.08, 0.07, 1)
+	add_child(bg)
+
+	# subtle panel
+	var panel := PanelContainer.new()
+	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	panel.offset_left = 56
+	panel.offset_top = 42
+	panel.offset_right = -56
+	panel.offset_bottom = -42
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.10, 0.12, 0.10, 0.82)
+	panel_style.border_color = Color(0.42, 0.47, 0.35, 0.9)
+	panel_style.set_border_width_all(1)
+	panel_style.set_corner_radius_all(2)
+	panel_style.set_content_margin_all(28)
+	panel.add_theme_stylebox_override("panel", panel_style)
+	add_child(panel)
+
+	var root := HBoxContainer.new()
+	root.add_theme_constant_override("separation", 28)
+	panel.add_child(root)
+
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.add_theme_constant_override("separation", 14)
+	root.add_child(left)
+
+	var logo_tex := load("res://game/assets/logo.svg")
+	if logo_tex != null:
+		var logo := TextureRect.new()
+		logo.texture = logo_tex
+		logo.custom_minimum_size = Vector2(160, 160)
+		logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		left.add_child(logo)
+
+	var eyebrow := Label.new()
+	eyebrow.text = "CO-OP MERCENARY OPERATIONS"
+	eyebrow.add_theme_color_override("font_color", Color(0.63, 0.70, 0.52, 1))
+	eyebrow.add_theme_font_size_override("font_size", 14)
+	left.add_child(eyebrow)
+
+	var title := Label.new()
+	title.text = "JANUS"
+	title.add_theme_color_override("font_color", Color(0.91, 0.84, 0.58, 1))
+	title.add_theme_font_size_override("font_size", 72)
+	left.add_child(title)
+
+	var subtitle := Label.new()
+	subtitle.text = "Historical extraction contracts. Persistent roster. Permadeath."
+	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	subtitle.add_theme_color_override("font_color", Color(0.80, 0.81, 0.77, 1))
+	subtitle.add_theme_font_size_override("font_size", 20)
+	left.add_child(subtitle)
+
+	var divider := ColorRect.new()
+	divider.custom_minimum_size = Vector2(0, 2)
+	divider.color = Color(0.52, 0.47, 0.30, 0.9)
+	left.add_child(divider)
+
+	var desc := Label.new()
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.text = "Deploy into WWII-era contracts, secure objectives, survive contact, and extract alive. Your mercenaries persist between missions - if they die, they are gone."
+	desc.add_theme_color_override("font_color", Color(0.72, 0.74, 0.69, 1))
+	desc.add_theme_font_size_override("font_size", 15)
+	left.add_child(desc)
+
+	_version_label = Label.new()
+	_version_label.add_theme_color_override("font_color", Color(0.72, 0.74, 0.78, 1))
+	left.add_child(_version_label)
+
+	_status_label = Label.new()
+	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status_label.add_theme_color_override("font_color", Color(0.68, 0.70, 0.66, 1))
+	left.add_child(_status_label)
+
+	var right := VBoxContainer.new()
+	right.custom_minimum_size = Vector2(320, 0)
+	right.alignment = BoxContainer.ALIGNMENT_CENTER
+	right.add_theme_constant_override("separation", 12)
+	root.add_child(right)
+
+	var menu_title := Label.new()
+	menu_title.text = "MAIN MENU"
+	menu_title.add_theme_color_override("font_color", Color(0.90, 0.84, 0.60, 1))
+	menu_title.add_theme_font_size_override("font_size", 20)
+	right.add_child(menu_title)
+
+	var play := _make_button("Play / Hub", true)
+	play.pressed.connect(func(): get_tree().change_scene_to_file("res://game/src/ui/hub.tscn"))
+	right.add_child(play)
+
+	var multi := _make_button("Multiplayer Lobby", false)
+	multi.pressed.connect(func(): get_tree().change_scene_to_file("res://game/src/ui/lobby.tscn"))
+	right.add_child(multi)
+
+	var settings := _make_button("Settings / Controls", false)
+	settings.pressed.connect(func(): get_tree().change_scene_to_file("res://game/src/ui/settings.tscn"))
+	right.add_child(settings)
+
+	_check_button = _make_button("Check for Updates", false)
 	_check_button.pressed.connect(_on_check_updates_pressed)
+	right.add_child(_check_button)
+
+	_update_button = _make_button("Update Game", false)
 	_update_button.pressed.connect(_on_update_pressed)
-	_add_play_button()
+	right.add_child(_update_button)
+
+	var quit := _make_button("Quit", false)
+	quit.pressed.connect(func(): get_tree().quit())
+	right.add_child(quit)
+
+	var hint := Label.new()
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.text = "Tip: start in Hub, recruit a merc, then deploy from Armory."
+	hint.add_theme_color_override("font_color", Color(0.65, 0.67, 0.62, 1))
+	right.add_child(hint)
 
 
-func _add_logo() -> void:
-	var tex := load("res://game/assets/logo.svg")
-	if tex == null:
-		return
-	var logo := TextureRect.new()
-	logo.texture = tex
-	logo.custom_minimum_size = Vector2(140, 140)
-	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	if _version_label != null and _version_label.get_parent() != null:
-		var parent := _version_label.get_parent()
-		parent.add_child(logo)
-		parent.move_child(logo, 0)
+func _make_button(text: String, primary: bool) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(280, 42)
+	if primary:
+		b.add_theme_color_override("font_color", Color(0.12, 0.12, 0.10, 1))
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(0.82, 0.74, 0.45, 1)
+		style.set_corner_radius_all(2)
+		style.set_content_margin_all(10)
+		b.add_theme_stylebox_override("normal", style)
+		var hover := style.duplicate()
+		hover.bg_color = Color(0.90, 0.82, 0.52, 1)
+		b.add_theme_stylebox_override("hover", hover)
+	return b
 
 
 func _project_root() -> String:
@@ -159,13 +280,3 @@ func _on_update_pressed() -> void:
 		return
 
 	_status_label.text = "Update status: no updater script found in %s." % root
-
-
-func _add_play_button() -> void:
-	var play := Button.new()
-	play.text = "Play (Hub)"
-	play.pressed.connect(func(): get_tree().change_scene_to_file("res://game/src/ui/hub.tscn"))
-	var row := get_node_or_null("%VersionLabel")
-	if row != null and row.get_parent() != null:
-		row.get_parent().add_child(play)
-		row.get_parent().move_child(play, row.get_index() + 1)
