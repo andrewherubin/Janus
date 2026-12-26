@@ -14,10 +14,10 @@ class Installer {
     static int Main(string[] args) {
         string defaultDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Janus", "game");
         Console.WriteLine();
-        Console.WriteLine("  Janus Playtest Setup");
+        Console.WriteLine("  Janus Setup");
         Console.WriteLine("  ====================");
         Console.WriteLine();
-        Console.WriteLine("  This will install Janus (playtest build) on this PC.");
+        Console.WriteLine("  This will install Janus on this PC.");
         Console.WriteLine("  It downloads the game files from GitHub and Godot 4.8 (if needed).");
         Console.WriteLine();
         Console.Write("  Install location [" + defaultDir + "]: ");
@@ -35,7 +35,7 @@ class Installer {
             Console.WriteLine();
             Console.WriteLine("  Setup complete.");
             Console.WriteLine("  Launch with: " + launcher);
-            Console.WriteLine("  Or use the Desktop shortcut: Janus Playtest");
+            Console.WriteLine("  Or use the Desktop shortcut: Janus");
             Pause();
             return 0;
         } catch (Exception ex) {
@@ -163,11 +163,11 @@ class Installer {
                 Console.WriteLine("  Desktop folder not found; skipped shortcut.");
                 return;
             }
-            string shortcutPath = Path.Combine(desktop, "Janus Playtest.lnk");
+            string shortcutPath = Path.Combine(desktop, "Janus.lnk");
             string ps = "$s=(New-Object -ComObject WScript.Shell).CreateShortcut('" + shortcutPath.Replace("'", "''") + "');"
                 + "$s.TargetPath='" + launcher.Replace("'", "''") + "';"
                 + "$s.WorkingDirectory='" + target.Replace("'", "''") + "';"
-                + "$s.Description='Launch Janus Playtest';"
+                + "$s.Description='Launch Janus';"
                 + "$s.Save()";
             Run("powershell", "-NoProfile -ExecutionPolicy Bypass -Command \"" + ps.Replace("\"", "\\\"") + "\"", false);
             if (File.Exists(shortcutPath)) Console.WriteLine("  Desktop shortcut created: " + shortcutPath);
