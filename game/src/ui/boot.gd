@@ -2,14 +2,33 @@ extends Control
 
 ## Main menu / boot screen.
 
+const UpdaterLauncher = preload("res://game/src/ui/updater_launcher.gd")
+
+const UPDATE_START_TIMEOUT_MS := 45000
+const UPDATE_STALL_TIMEOUT_MS := 600000
+const CHECK_TIMEOUT_MS := 60000
+const UPDATE_POLL_INTERVAL := 0.5
+const CHECK_POLL_INTERVAL := 0.25
+const RELAUNCH_DELAY_SEC := 1.2
+
 var _version_label: Label
 var _status_label: Label
 var _check_button: Button
 var _update_button: Button
 var _update_running := false
 var _update_status_file := ""
+var _update_run_id := ""
+var _update_started_ms := 0
+var _update_last_status_ms := 0
+var _update_acknowledged := false
+var _update_last_status_text := ""
 var _update_poll := 0.0
 var _update_available := false
+var _checking := false
+var _check_status_file := ""
+var _check_run_id := ""
+var _check_started_ms := 0
+var _check_poll := 0.0
 
 
 func _ready() -> void:
@@ -224,16 +243,6 @@ func _is_git_install() -> bool:
 	return DirAccess.dir_exists_absolute(_project_root().path_join(".git"))
 
 
-func _remote_version() -> String:
-	if OS.get_name() != "Windows":
-		return ""
-	var out: Array = []
-	var code := OS.execute("powershell.exe", ["-NoProfile", "-Command", "try { (Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/andrewherubin/Janus/main/VERSION').Content.Trim() } catch { '' }"], out, true, false)
-	if code != 0 or out.is_empty():
-		return ""
-	return str(out[0]).strip_edges()
-
-
 func _set_update_available(available: bool, button_text: String = "Update & Restart") -> void:
 	_update_available = available
 	if _update_button != null:
@@ -241,38 +250,92 @@ func _set_update_available(available: bool, button_text: String = "Update & Rest
 		_update_button.text = button_text
 
 
+func _make_run_id(prefix: String) -> String:
+	return "%s-%d-%d" % [prefix, int(Time.get_unix_time_from_system() * 1000.0), Time.get_ticks_usec()]
+
+
+func _user_status_path(file_name: String) -> String:
+	return ProjectSettings.globalize_path("user://%s" % file_name)
+
+
+func _read_text_file(path: String) -> String:
+	if path.is_empty() or not FileAccess.file_exists(path):
+		return ""
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return ""
+	var text := f.get_as_text()
+	f.close()
+	return text
+
+
+func _write_status_file(path: String, data: Dictionary) -> bool:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(JSON.stringify(data))
+	f.close()
+	return true
+
+
+func _launch_hidden(target: String, target_args: PackedStringArray) -> int:
+	var vbs := _project_root().path_join(UpdaterLauncher.HIDDEN_LAUNCHER_FILE)
+	if OS.get_name() == "Windows" and FileAccess.file_exists(vbs):
+		var launcher_args := UpdaterLauncher.build_hidden_launch_args(vbs, target, target_args)
+		var pid := OS.create_process("wscript.exe", launcher_args, false)
+		if pid > 0:
+			return pid
+	return OS.create_process(target, target_args, false)
+
+
 func _on_check_updates_pressed() -> void:
+	if _checking or _update_running:
+		return
 	_status_label.text = "Update status: checking..."
 	_check_button.disabled = true
 	_set_update_available(false)
-
-	var local_v := _local_version()
-	var local_v_file := _local_version_file()
-	var remote_v := _remote_version()
-
-	# Primary check: VERSION comparison (works for zip installs and git installs
-	# that were updated via zip overlay).
-	if not remote_v.is_empty():
-		if remote_v == local_v_file:
-			var sha := _git_output(["rev-parse", "--short", "HEAD"])
-			if sha.is_empty():
-				_status_label.text = "Update status: up to date (%s)." % local_v_file
-			else:
-				_status_label.text = "Update status: up to date (%s, %s)." % [local_v_file, sha]
-			_set_update_available(false)
-		else:
-			_status_label.text = "Update status: update available. Local %s, latest %s." % [local_v_file, remote_v]
-			_set_update_available(true, "Update & Restart")
-		_check_button.disabled = false
+	if OS.get_name() == "Windows":
+		_start_windows_update_check()
 		return
+	_run_legacy_update_check()
 
-	# Fallback for git installs when VERSION endpoint is unavailable: compare SHAs.
+
+func _start_windows_update_check() -> void:
+	var root := _project_root()
+	var update_ps1 := root.path_join("update.ps1")
+	if not FileAccess.file_exists(update_ps1):
+		_finish_check_error("updater script not found in %s." % root)
+		return
+	_check_status_file = _user_status_path("update-check.json")
+	_check_run_id = _make_run_id("check")
+	if not _write_status_file(_check_status_file, {
+		"phase": "startup",
+		"state": "running",
+		"message": "Checking for updates...",
+		"run_id": _check_run_id,
+	}):
+		_finish_check_error("could not write update status file.")
+		return
+	var ps_args := UpdaterLauncher.build_powershell_update_args(
+		update_ps1, _check_status_file, root, _check_run_id, true
+	)
+	var pid := _launch_hidden("powershell.exe", ps_args)
+	if pid <= 0:
+		_finish_check_error("failed to launch update check.")
+		return
+	_checking = true
+	_check_started_ms = Time.get_ticks_msec()
+	_check_poll = 0.25
+
+
+func _run_legacy_update_check() -> void:
+	# Non-Windows fallback: VERSION comparison is unavailable, so use git SHAs.
+	var local_v_file := _local_version_file()
 	if _is_git_install():
 		var fetch_out: Array = []
 		var fetch_code := OS.execute("git", ["fetch", "--prune", "origin"], fetch_out, true, false)
 		if fetch_code != 0:
-			_status_label.text = "Update status: could not check online. Check your internet connection."
-			_check_button.disabled = false
+			_finish_check_error("could not check online. Check your internet connection.")
 			return
 		var branch := _git_output(["rev-parse", "--abbrev-ref", "HEAD"])
 		if branch.is_empty():
@@ -284,155 +347,202 @@ func _on_check_updates_pressed() -> void:
 			remote_ref = "origin/main"
 			remote_sha = _git_output(["rev-parse", "--short", remote_ref])
 		if local_sha.is_empty() or remote_sha.is_empty():
-			_status_label.text = "Update status: could not determine local/remote version."
-			_check_button.disabled = false
+			_finish_check_error("could not determine local/remote version.")
 			return
-		if local_sha == remote_sha:
-			_status_label.text = "Update status: up to date (%s on %s)." % [local_sha, branch]
-			_set_update_available(false)
-		else:
-			var counts := _git_output(["rev-list", "--left-right", "--count", "HEAD...%s" % remote_ref])
-			_status_label.text = "Update status: update available. Local %s, remote %s (%s)." % [local_sha, remote_sha, counts]
-			_set_update_available(true, "Update & Restart")
-		_check_button.disabled = false
+		var counts := ""
+		if local_sha != remote_sha:
+			counts = _git_output(["rev-list", "--left-right", "--count", "HEAD...%s" % remote_ref])
+		var outcome := UpdaterLauncher.format_check_outcome(local_v_file, local_sha, {
+			"mode": "git",
+			"branch": branch,
+			"local_sha": local_sha,
+			"remote_sha": remote_sha,
+			"counts": counts,
+		})
+		_apply_check_outcome(outcome)
 		return
+	_finish_check_error("could not check online (version check unavailable).")
 
-	_status_label.text = "Update status: could not check online (version check unavailable)."
-	_set_update_available(false)
+
+func _apply_check_outcome(outcome: Dictionary) -> void:
+	_checking = false
+	_status_label.text = str(outcome.get("status", "Update status: could not check online."))
+	_set_update_available(bool(outcome.get("available", false)), str(outcome.get("button_text", UpdaterLauncher.DEFAULT_UPDATE_BUTTON)))
 	_check_button.disabled = false
 
 
+func _finish_check_error(message: String) -> void:
+	_checking = false
+	_set_update_available(false)
+	_check_button.disabled = false
+	var clean := message.strip_edges()
+	if clean.is_empty():
+		clean = "could not check for updates."
+	if clean.begins_with("Update status:"):
+		_status_label.text = clean
+	else:
+		_status_label.text = "Update status: %s" % clean
+
+
+func _poll_check_status() -> void:
+	if not _checking:
+		return
+	var now := Time.get_ticks_msec()
+	if now - _check_started_ms > CHECK_TIMEOUT_MS:
+		_finish_check_error("check timed out.")
+		return
+	var parsed := UpdaterLauncher.parse_status_text(_read_text_file(_check_status_file), _check_run_id)
+	if not bool(parsed["ok"]):
+		return
+	var state := str(parsed["state"])
+	if state == "error":
+		_finish_check_error(str(parsed["message"]))
+		return
+	if state == "done":
+		_checking = false
+		var data: Dictionary = parsed["data"]
+		var outcome := UpdaterLauncher.format_check_outcome(
+			_local_version_file(), _git_output(["rev-parse", "--short", "HEAD"]), data
+		)
+		_apply_check_outcome(outcome)
+
+
 func _process(delta: float) -> void:
-	if not _update_running:
-		return
-	_update_poll -= delta
-	if _update_poll > 0.0:
-		return
-	_update_poll = 0.5
-	_poll_update_status()
+	if _update_running:
+		_update_poll -= delta
+		if _update_poll <= 0.0:
+			_update_poll = UPDATE_POLL_INTERVAL
+			_poll_update_status()
+	if _checking:
+		_check_poll -= delta
+		if _check_poll <= 0.0:
+			_check_poll = CHECK_POLL_INTERVAL
+			_poll_check_status()
 
 
 func _poll_update_status() -> void:
-	if _update_status_file == "" or not FileAccess.file_exists(_update_status_file):
+	if not _update_running:
 		return
-	var f := FileAccess.open(_update_status_file, FileAccess.READ)
-	if f == null:
+	var now := Time.get_ticks_msec()
+	var text := _read_text_file(_update_status_file)
+	if not text.is_empty() and text != _update_last_status_text:
+		var parsed := UpdaterLauncher.parse_status_text(text, _update_run_id)
+		if bool(parsed["ok"]):
+			_update_last_status_text = text
+			if str(parsed["phase"]) != "startup":
+				_update_acknowledged = true
+				_update_last_status_ms = now
+			var state := str(parsed["state"])
+			var message := str(parsed["message"])
+			_status_label.text = "Update status: %s" % message
+			if state == "error":
+				_finish_update_error(message)
+				return
+			if state == "done":
+				_finish_update_done()
+				return
+	if not _update_running:
 		return
-	var text := f.get_as_text()
-	f.close()
-	# Strip UTF-8 BOM if present (Windows PowerShell 5.1 Set-Content -Encoding UTF8 writes BOM).
-	if text.length() > 0 and text.unicode_at(0) == 0xFEFF:
-		text = text.substr(1)
-	text = text.strip_edges()
-	if text == "":
+	now = Time.get_ticks_msec()
+	if not _update_acknowledged:
+		if now - _update_started_ms > UPDATE_START_TIMEOUT_MS:
+			_finish_update_error("updater did not start.")
 		return
-	var parsed: Variant = JSON.parse_string(text)
-	if typeof(parsed) != TYPE_DICTIONARY:
-		# plain text fallback
-		_status_label.text = "Update status: %s" % text
-		if text.to_lower().find("update complete") != -1:
-			_update_running = false
-			_status_label.text = "Update complete. Restarting Janus..."
-			await get_tree().create_timer(1.2).timeout
-			_relaunch_game()
-		return
-	var d: Dictionary = parsed
-	var msg := str(d.get("message", "Working..."))
-	var state := str(d.get("state", "running"))
-	_status_label.text = "Update status: %s" % msg
-	if state == "error":
-		_update_running = false
-		_update_button.disabled = false
-		_check_button.disabled = false
-		_status_label.text = "Update failed: %s" % msg
-	elif state == "done":
-		_update_running = false
-		_status_label.text = "Update complete. Restarting Janus..."
-		await get_tree().create_timer(1.2).timeout
-		_relaunch_game()
+	if now - _update_last_status_ms > UPDATE_STALL_TIMEOUT_MS:
+		_finish_update_error("updater stopped responding.")
+
+
+func _finish_update_error(message: String) -> void:
+	_update_running = false
+	_update_acknowledged = false
+	var clean := message.strip_edges()
+	if clean.is_empty():
+		clean = "update failed."
+	_status_label.text = "Update failed: %s" % clean
+	_set_update_available(_update_available)
+	_check_button.disabled = false
+
+
+func _finish_update_done() -> void:
+	_update_running = false
+	_update_acknowledged = false
+	_status_label.text = "Update complete. Restarting Janus..."
+	await get_tree().create_timer(RELAUNCH_DELAY_SEC).timeout
+	_relaunch_game()
 
 
 func _relaunch_game() -> void:
 	var root := _project_root()
 	var launcher := root.path_join("Play Janus.cmd")
-	if OS.get_name() == "Windows" and FileAccess.file_exists(launcher):
-		var win_launcher := launcher.replace("/", "\\")
-		var win_root := root.replace("/", "\\")
-		# Use PowerShell Start-Process for reliable relaunch with spaced paths.
-		var ps_cmd := "Start-Process -FilePath '%s' -WorkingDirectory '%s'" % [win_launcher.replace("'", "''"), win_root.replace("'", "''")]
-		var pid := OS.create_process("powershell.exe", PackedStringArray(["-NoProfile", "-Command", ps_cmd]), false)
-		if pid <= 0:
-			var pid2 := OS.create_process("cmd.exe", PackedStringArray(["/c", "start", "", win_launcher]), false)
-			if pid2 <= 0:
-				OS.shell_open(win_launcher)
-		get_tree().quit()
+	var plan := UpdaterLauncher.build_relaunch_plan(
+		root,
+		OS.get_name() == "Windows",
+		FileAccess.file_exists(launcher),
+		OS.get_executable_path(),
+		OS.get_cmdline_args()
+	)
+	var launched := false
+	if OS.get_name() == "Windows":
+		var vbs := root.path_join(UpdaterLauncher.HIDDEN_LAUNCHER_FILE)
+		if FileAccess.file_exists(vbs):
+			var target_args: PackedStringArray = plan.get("args", PackedStringArray())
+			var launcher_args := UpdaterLauncher.build_hidden_launch_args(
+				vbs, str(plan.get("target", "")), target_args
+			)
+			launched = OS.create_process("wscript.exe", launcher_args, false) > 0
+		if not launched:
+			var fallback_args: PackedStringArray = plan.get("fallback_args", PackedStringArray())
+			launched = OS.create_process(str(plan.get("fallback_target", "")), fallback_args, false) > 0
+	else:
+		var exe := OS.get_executable_path()
+		if not exe.is_empty():
+			launched = OS.create_process(exe, OS.get_cmdline_args(), false) > 0
+	if not launched:
+		_status_label.text = "Update status: update complete. Close and restart Janus manually."
+		_check_button.disabled = false
+		_set_update_available(false)
 		return
-	# Dev/source fallback: relaunch current executable with same args
-	var exe := OS.get_executable_path()
-	var args := OS.get_cmdline_args()
-	# If running under editor/runtime, at least reopen project
-	if exe != "":
-		OS.create_process(exe, args, false)
 	get_tree().quit()
 
 
 func _on_update_pressed() -> void:
-	if _update_running:
+	if _update_running or _checking:
 		return
 	if not _update_available:
 		_status_label.text = "Update status: check for updates first."
 		return
+	if OS.get_name() != "Windows":
+		_finish_update_error("the updater is only available on Windows.")
+		return
 	var root := _project_root()
-	var update_cmd := root.path_join("update.cmd")
 	var update_ps1 := root.path_join("update.ps1")
-	_update_status_file = root.path_join("update-status.json")
-	# clear old status
-	var wf := FileAccess.open(_update_status_file, FileAccess.WRITE)
-	if wf != null:
-		wf.store_string("{\"state\":\"running\",\"message\":\"Starting updater...\"}")
-		wf.close()
-
+	if not FileAccess.file_exists(update_ps1):
+		_finish_update_error("no updater script found in %s." % root)
+		return
+	_update_status_file = _user_status_path("update-status.json")
+	_update_run_id = _make_run_id("update")
+	_update_last_status_text = ""
+	_update_acknowledged = false
+	if not _write_status_file(_update_status_file, {
+		"phase": "startup",
+		"state": "running",
+		"message": "Starting updater...",
+		"run_id": _update_run_id,
+	}):
+		_finish_update_error("could not write update status file.")
+		return
 	_status_label.text = "Update status: starting update..."
 	_update_button.disabled = true
 	_check_button.disabled = true
 	_update_running = true
 	_update_poll = 0.25
-
-	if OS.get_name() == "Windows" and FileAccess.file_exists(update_ps1):
-		var args := PackedStringArray([
-			"-NoProfile", "-ExecutionPolicy", "Bypass",
-			"-File", update_ps1,
-			"-StatusFile", _update_status_file,
-		])
-		var pid := OS.create_process("powershell.exe", args, false)
-		if pid <= 0:
-			_update_running = false
-			_update_button.disabled = not _update_available
-			_check_button.disabled = false
-			_status_label.text = "Update status: failed to launch updater."
-			return
-		_status_label.text = "Update status: updating... the game will restart automatically when finished."
+	_update_started_ms = Time.get_ticks_msec()
+	_update_last_status_ms = _update_started_ms
+	var ps_args := UpdaterLauncher.build_powershell_update_args(
+		update_ps1, _update_status_file, root, _update_run_id, false
+	)
+	var pid := _launch_hidden("powershell.exe", ps_args)
+	if pid <= 0:
+		_finish_update_error("failed to launch updater.")
 		return
-
-	if OS.get_name() == "Windows" and FileAccess.file_exists(update_cmd):
-		# Fallback: launch cmd but still no manual restart message
-		OS.create_process("cmd.exe", ["/c", "start", "", update_cmd], false)
-		_status_label.text = "Update status: updater launched. Restart the game after it finishes."
-		_update_running = false
-		_update_button.disabled = not _update_available
-		_check_button.disabled = false
-		return
-
-	var dev_py := root.path_join("tools").path_join("dev.py")
-	if FileAccess.file_exists(dev_py):
-		OS.create_process("python3", [dev_py, "update"], false)
-		_status_label.text = "Update status: updater launched. Restart the game after it finishes."
-		_update_running = false
-		_update_button.disabled = not _update_available
-		_check_button.disabled = false
-		return
-
-	_update_running = false
-	_update_button.disabled = not _update_available
-	_check_button.disabled = false
-	_status_label.text = "Update status: no updater script found in %s." % root
+	_status_label.text = "Update status: updating... the game will restart automatically when finished."

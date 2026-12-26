@@ -14,8 +14,11 @@
 
 - Branding: boot screen and Hub show the new Janus emblem; the Windows taskbar/window icon, desktop shortcut, and installer EXE show the matching gold double-face icon.
 - Boot -> Hub -> Armory -> Deploy/Mission -> Results -> Hub.
-- Boot updater: Check for Updates reports update status; Update & Restart stays
-  disabled until an update is found; after updating the game relaunches.
+- Boot updater: Check for Updates reports update status (no PowerShell/console
+  window visible while checking); Update & Restart stays disabled until an
+  update is found; after updating the game relaunches automatically with no
+  console window left open. Also verify from an install path with spaces and
+  non-ASCII characters if possible.
 - Recruit/roster/save persistence (close and relaunch).
 - Mission objectives in sequence: capture, eliminate, extract; hold E to interact.
 - Downed/bleed-out/revive, fail/abort cases, permadeath and results flow.
@@ -33,6 +36,9 @@
 - Enemy AI is basic (chase/strafe/ranged/contact); no pathfinding/cover/squad tactics.
 - Character/weapon animation and environment polish are ongoing.
 - No audio/music/SFX or tutorial.
+- Updater hidden launch/status/timeout logic is covered by automated tests and
+  local marker/fixture probes; a full self-update + auto-relaunch against a real
+  installed copy still requires manual verification.
 
 ## Bug reports
 
