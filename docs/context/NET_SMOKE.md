@@ -46,10 +46,16 @@ CI runs both `--auto` and `--auto --mode mission` after importing project resour
    - Repeat and close host (or client) during lobby/mission.
    - Expected: other side receives session error and returns to a safe screen (no hang/crash).
 
+6. **Version mismatch and late join**
+   - Host and client built from different `VERSION` files: expected client rejection with a clear version-mismatch error.
+   - After mission start, attempt a second client join: expected `late_join` rejection, rejected client error, and existing players/session unaffected.
+
 ## Limits (current)
 
-- Automated lobby smoke covers connect/lock/start; automated mission smoke covers
+- Automated lobby smoke covers connect/lock/start with matching `VERSION`; automated mission smoke covers
   mission load, objectives, extraction, and result expectation.
+- Version-mismatch and late-join rejection decision logic is covered by `tests/unit/session_net_test.gd`;
+  manual 2-PC validation of those scenarios is still pending.
 - Full real ENet gameplay replication beyond the current RPC/snapshot set
   (interpolation/prediction, late-session reconnect state sync, matchmaking) is
   not implemented.

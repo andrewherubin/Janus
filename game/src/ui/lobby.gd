@@ -335,7 +335,7 @@ func _refresh() -> void:
 	var connected := mp != null and mp.multiplayer_peer != null
 	var my_id := mp.get_unique_id() if mp != null else 1
 	var lines: Array[String] = []
-	lines.append("Version: %s (all players must match)" % str(SessionNet.GAME_VERSION))
+	lines.append("Version: %s (all players must match)" % str(SessionNet.get_game_version()))
 	lines.append("Status: %s" % ("Connected" if connected else "Not connected"))
 	lines.append("Role: %s" % ("Host" if SessionNet.is_host else ("Client" if connected else "-")))
 	lines.append("Mission active: %s" % str(SessionNet.mission_active))
