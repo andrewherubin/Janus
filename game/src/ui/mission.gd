@@ -54,6 +54,9 @@ var _hit_marker_timer := 0.0
 var _briefing_active := false
 var _briefing_layer: CanvasLayer
 var _weapon_mesh: MeshInstance3D
+var _muzzle_flash: MeshInstance3D
+var _muzzle_light: OmniLight3D
+var _muzzle_flash_timer := 0.0
 
 
 func _ready() -> void:
@@ -409,50 +412,7 @@ func _build_enemies() -> void:
 		enemy_ids = _content.get_default_enemy_ids()
 	for i in range(positions.size()):
 		var enemy_id := str(enemy_ids[i % enemy_ids.size()])
-		var enemy_def := _content.get_enemy(enemy_id)
-		var enemy_name := str(enemy_def.get("name", enemy_id))
-		var max_health := int(enemy_def.get("health", 100))
-		var armor := float(enemy_def.get("armor_value", 0))
-
-		var enemy := CharacterBody3D.new()
-		enemy.position = positions[i]
-		add_child(enemy)
-
-		var mesh_instance := MeshInstance3D.new()
-		var capsule := CapsuleMesh.new()
-		capsule.radius = 0.4
-		capsule.height = 1.4
-		mesh_instance.mesh = capsule
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.7, 0.2, 0.2, 1.0)
-		mesh_instance.material_override = mat
-		enemy.add_child(mesh_instance)
-
-		var col := CollisionShape3D.new()
-		var shape := CapsuleShape3D.new()
-		shape.radius = 0.45
-		shape.height = 1.4
-		col.shape = shape
-		enemy.add_child(col)
-
-		var label := Label3D.new()
-		label.text = "%s HP:%d" % [enemy_name, max_health]
-		label.position = Vector3(0, 1.2, 0)
-		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		enemy.add_child(label)
-
-		_enemies.append({
-			"index": i,
-			"node": enemy,
-			"id": enemy_id,
-			"name": enemy_name,
-			"health": max_health,
-			"armor": armor,
-			"alive": true,
-			"label": label,
-			"fire_cooldown": 1.0 + float(i) * 0.2,
-			"damage": int(enemy_def.get("damage", 10)),
-		})
+		_spawn_enemy(i, positions[i], enemy_id)
 
 
 func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
@@ -471,9 +431,19 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 	capsule.height = 1.4
 	mesh_instance.mesh = capsule
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.7, 0.2, 0.2, 1.0)
+	mat.albedo_color = Color(0.45, 0.46, 0.40, 1.0)
 	mesh_instance.material_override = mat
 	enemy.add_child(mesh_instance)
+
+	var head := MeshInstance3D.new()
+	var hbox := BoxMesh.new()
+	hbox.size = Vector3(0.35, 0.25, 0.35)
+	head.mesh = hbox
+	var hmat := StandardMaterial3D.new()
+	hmat.albedo_color = Color(0.25, 0.28, 0.22, 1.0)
+	head.material_override = hmat
+	head.position = Vector3(0, 0.85, 0)
+	enemy.add_child(head)
 
 	var col := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
@@ -581,6 +551,11 @@ func _update_feedback_fx(delta: float) -> void:
 	if _crosshair_label != null:
 		_crosshair_label.text = "X" if _hit_marker_timer > 0.0 else "+"
 		_crosshair_label.add_theme_color_override("font_color", Color(1.0, 0.4, 0.3, 1.0) if _hit_marker_timer > 0.0 else Color(1, 1, 1, 0.9))
+	_muzzle_flash_timer = maxf(0.0, _muzzle_flash_timer - delta)
+	if _muzzle_flash != null:
+		_muzzle_flash.visible = _muzzle_flash_timer > 0.0
+	if _muzzle_light != null:
+		_muzzle_light.light_energy = 1.5 if _muzzle_flash_timer > 0.0 else 0.0
 
 
 func _maybe_spawn_reinforcements() -> void:
@@ -941,6 +916,27 @@ func _build_weapon_view() -> void:
 	muzzle.position = Vector3(0.28, -0.22, -0.95)
 	_camera.add_child(muzzle)
 
+	_muzzle_flash = MeshInstance3D.new()
+	var flash_box := BoxMesh.new()
+	flash_box.size = Vector3(0.08, 0.08, 0.08)
+	_muzzle_flash.mesh = flash_box
+	var fmat := StandardMaterial3D.new()
+	fmat.albedo_color = Color(1.0, 0.85, 0.35, 1.0)
+	fmat.emission_enabled = true
+	fmat.emission = Color(1.0, 0.75, 0.25, 1.0)
+	fmat.emission_energy_multiplier = 2.0
+	_muzzle_flash.material_override = fmat
+	_muzzle_flash.position = Vector3(0.28, -0.22, -1.08)
+	_muzzle_flash.visible = false
+	_camera.add_child(_muzzle_flash)
+
+	_muzzle_light = OmniLight3D.new()
+	_muzzle_light.light_color = Color(1.0, 0.8, 0.4, 1.0)
+	_muzzle_light.light_energy = 0.0
+	_muzzle_light.omni_range = 6.0
+	_muzzle_light.position = Vector3(0.28, -0.22, -1.0)
+	_camera.add_child(_muzzle_light)
+
 
 func _setup_weapon() -> void:
 	GameState.ensure_roster()
@@ -980,6 +976,11 @@ func _shoot() -> void:
 		return
 	_fire_cooldown = maxf(0.05, _fire_rate)
 	_ammo_in_mag -= 1
+	_muzzle_flash_timer = 0.05
+	if _muzzle_flash != null:
+		_muzzle_flash.visible = true
+	if _muzzle_light != null:
+		_muzzle_light.light_energy = 1.5
 	var from := _camera.global_position
 	var to := from + (-_camera.global_transform.basis.z * SHOOT_RANGE)
 	var space := get_world_3d().direct_space_state
