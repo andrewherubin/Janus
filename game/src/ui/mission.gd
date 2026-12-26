@@ -931,10 +931,21 @@ func _update_feedback_fx(delta: float) -> void:
 		var bob := sin(_world_anim_t * 2.0 + float(i)) * 0.08
 		m.position.y = 0.5 + bob
 		m.rotation.y += delta * 0.5
+		var pulse := 1.0 + sin(_world_anim_t * 3.0 + float(i)) * 0.04
+		m.scale = Vector3(pulse, pulse, pulse)
 	if _extraction_area != null:
 		var parent := _extraction_area.get_parent() as Node3D
 		if parent != null:
 			parent.rotation.y += delta * 0.3
+			var epulse := 1.0 + sin(_world_anim_t * 2.5) * 0.05
+			var all_done := true
+			for o in GameState.objectives:
+				if o is ObjectiveData and not o.completed:
+					all_done = false
+					break
+			if not all_done:
+				epulse = 0.95
+			parent.scale = Vector3(epulse, epulse, epulse)
 	_update_player_visuals(delta)
 	for prop in _animated_props:
 		var node := prop.get("node") as Node3D
