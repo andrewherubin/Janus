@@ -65,12 +65,15 @@ var _hit_marker_timer := 0.0
 var _briefing_active := false
 var _briefing_layer: CanvasLayer
 var _weapon_mesh: MeshInstance3D
+var _weapon_holder: Node3D
 var _muzzle_flash: MeshInstance3D
 var _muzzle_light: OmniLight3D
 var _muzzle_flash_timer := 0.0
 var _weapon_recoil := 0.0
 var _weapon_base_pos := Vector3(0.28, -0.22, -0.55)
 var _weapon_base_rot := Vector3.ZERO
+var _bob_time := 0.0
+var _bob_amount := 0.0
 
 
 func _ready() -> void:
@@ -563,6 +566,19 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 	head.position = Vector3(0, 0.85, 0)
 	enemy.add_child(head)
 
+	var leg_l := MeshInstance3D.new()
+	var leg_box := BoxMesh.new()
+	leg_box.size = Vector3(0.16, 0.55, 0.18)
+	leg_l.mesh = leg_box
+	var leg_mat := StandardMaterial3D.new()
+	leg_mat.albedo_color = Color(0.28, 0.30, 0.26, 1.0)
+	leg_l.material_override = leg_mat
+	leg_l.position = Vector3(-0.12, -0.55, 0)
+	enemy.add_child(leg_l)
+	var leg_r := leg_l.duplicate() as MeshInstance3D
+	leg_r.position = Vector3(0.12, -0.55, 0)
+	enemy.add_child(leg_r)
+
 	var col := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
 	shape.radius = 0.45
@@ -601,6 +617,11 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 		"index": index,
 		"node": enemy,
 		"mesh": mesh_instance,
+		"head": head,
+		"leg_l": leg_l,
+		"leg_r": leg_r,
+		"gun": gun,
+		"anim_t": randf() * 6.0,
 		"id": enemy_id,
 		"name": enemy_name,
 		"health": max_health,
@@ -699,7 +720,24 @@ func _update_feedback_fx(delta: float) -> void:
 	if _muzzle_light != null:
 		_muzzle_light.light_energy = 1.5 if _muzzle_flash_timer > 0.0 else 0.0
 	_weapon_recoil = maxf(0.0, _weapon_recoil - delta * 0.6)
-	if _weapon_mesh != null:
+	var moving := false
+	if _player != null:
+		var v := _player.velocity
+		v.y = 0.0
+		moving = v.length() > 0.2 and _player.is_on_floor()
+	_bob_amount = lerpf(_bob_amount, 1.0 if moving else 0.0, delta * 6.0)
+	_bob_time += delta * (7.5 if moving else 1.5)
+	var bob_x := sin(_bob_time * 0.5) * 0.008 * _bob_amount
+	var bob_y := sin(_bob_time) * 0.012 * _bob_amount
+	var reload_dip := 0.0
+	var reload_rot := 0.0
+	if _reload_remaining > 0.0:
+		reload_dip = -0.08
+		reload_rot = 25.0
+	if _weapon_holder != null:
+		_weapon_holder.position = _weapon_base_pos + Vector3(bob_x, bob_y + reload_dip, _weapon_recoil)
+		_weapon_holder.rotation_degrees = _weapon_base_rot + Vector3(_weapon_recoil * -35.0 + reload_rot, bob_x * -20.0, 0.0)
+	elif _weapon_mesh != null:
 		_weapon_mesh.position = _weapon_base_pos + Vector3(0, 0, _weapon_recoil)
 		_weapon_mesh.rotation_degrees = _weapon_base_rot + Vector3(_weapon_recoil * -35.0, 0, 0)
 	_damage_dir_timer = maxf(0.0, _damage_dir_timer - delta)
@@ -890,6 +928,25 @@ func _update_enemies(delta: float) -> void:
 			node.velocity.y = -0.1
 		node.move_and_slide()
 
+		# face player + simple walk animation
+		if dir.length() > 0.001:
+			node.rotation.y = lerp_angle(node.rotation.y, atan2(dir.x, dir.z), delta * 4.0)
+		var anim_t := float(enemy.get("anim_t", 0.0)) + delta
+		enemy["anim_t"] = anim_t
+		var speed := Vector2(node.velocity.x, node.velocity.z).length()
+		var swing := sin(anim_t * 8.0) * clampf(speed / 2.0, 0.0, 1.0) * 0.35
+		var leg_l := enemy.get("leg_l") as Node3D
+		var leg_r := enemy.get("leg_r") as Node3D
+		if leg_l != null:
+			leg_l.rotation.x = swing
+			leg_l.position.y = -0.55 + absf(sin(anim_t * 8.0)) * 0.03 * clampf(speed / 2.0, 0.0, 1.0)
+		if leg_r != null:
+			leg_r.rotation.x = -swing
+			leg_r.position.y = -0.55 + absf(sin(anim_t * 8.0 + PI)) * 0.03 * clampf(speed / 2.0, 0.0, 1.0)
+		var gun_node := enemy.get("gun") as Node3D
+		if gun_node != null:
+			gun_node.position.z = -0.35
+
 		# Ranged attack (simple line-of-sight hit).
 		var fire_cd := maxf(0.0, float(enemy.get("fire_cooldown", 0.0)) - delta)
 		enemy["fire_cooldown"] = fire_cd
@@ -902,6 +959,9 @@ func _update_enemies(delta: float) -> void:
 				_last_damage_source = node.global_position
 				_damage_dir_timer = 1.2
 				_spawn_shot_fx(node.global_position + Vector3(0, 1.0, 0), _player.global_position + Vector3(0, 1.0, 0), true, false)
+				var gun_node_fire := enemy.get("gun") as Node3D
+				if gun_node_fire != null:
+					gun_node_fire.position.z = -0.25
 				enemy["fire_cooldown"] = 1.8
 				_contact_damage_timer = maxf(_contact_damage_timer, 0.25)
 
@@ -1121,6 +1181,9 @@ func _apply_runtime_settings() -> void:
 func _build_weapon_view() -> void:
 	if _camera == null:
 		return
+	_weapon_holder = Node3D.new()
+	_camera.add_child(_weapon_holder)
+
 	_weapon_mesh = MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = Vector3(0.12, 0.12, 0.7)
@@ -1139,16 +1202,16 @@ func _build_weapon_view() -> void:
 	_weapon_mesh.material_override = mat
 	_weapon_base_pos = Vector3(0.28, -0.22, -0.55)
 	_weapon_base_rot = Vector3.ZERO
-	# crude per-weapon differentiation
 	if "sniper" in _weapon_id:
 		_weapon_base_pos = Vector3(0.3, -0.24, -0.62)
 	elif "smg" in _weapon_id:
 		_weapon_base_pos = Vector3(0.26, -0.23, -0.48)
 	elif "shotgun" in _weapon_id:
 		_weapon_base_pos = Vector3(0.3, -0.24, -0.58)
-	_weapon_mesh.position = _weapon_base_pos
-	_weapon_mesh.rotation_degrees = _weapon_base_rot
-	_camera.add_child(_weapon_mesh)
+	_weapon_holder.position = _weapon_base_pos
+	_weapon_holder.rotation_degrees = _weapon_base_rot
+	_weapon_mesh.position = Vector3.ZERO
+	_weapon_holder.add_child(_weapon_mesh)
 
 	var muzzle := MeshInstance3D.new()
 	var muzzle_box := BoxMesh.new()
@@ -1157,10 +1220,9 @@ func _build_weapon_view() -> void:
 	var mmat := StandardMaterial3D.new()
 	mmat.albedo_color = Color(0.1, 0.1, 0.1, 1.0)
 	muzzle.material_override = mmat
-	muzzle.position = Vector3(_weapon_base_pos.x, _weapon_base_pos.y, _weapon_base_pos.z - 0.4)
-	_camera.add_child(muzzle)
+	muzzle.position = Vector3(0, 0, -0.4)
+	_weapon_holder.add_child(muzzle)
 
-	# stock / magazine silhouette for weapon identity
 	var stock := MeshInstance3D.new()
 	var stock_box := BoxMesh.new()
 	stock_box.size = Vector3(0.09, 0.12, 0.25)
@@ -1168,8 +1230,8 @@ func _build_weapon_view() -> void:
 	var smat := StandardMaterial3D.new()
 	smat.albedo_color = Color(0.22, 0.18, 0.14, 1.0)
 	stock.material_override = smat
-	stock.position = _weapon_base_pos + Vector3(0, -0.03, 0.28)
-	_camera.add_child(stock)
+	stock.position = Vector3(0, -0.03, 0.28)
+	_weapon_holder.add_child(stock)
 
 	var mag := MeshInstance3D.new()
 	var mag_box := BoxMesh.new()
@@ -1184,8 +1246,21 @@ func _build_weapon_view() -> void:
 	var magmat := StandardMaterial3D.new()
 	magmat.albedo_color = Color(0.14, 0.14, 0.14, 1.0)
 	mag.material_override = magmat
-	mag.position = _weapon_base_pos + Vector3(0, -0.16, -0.05)
-	_camera.add_child(mag)
+	mag.position = Vector3(0, -0.16, -0.05)
+	_weapon_holder.add_child(mag)
+
+	# simple hands/arms for 3D presence
+	var hand_mat := StandardMaterial3D.new()
+	hand_mat.albedo_color = Color(0.45, 0.42, 0.36, 1.0)
+	for sx in [-0.07, 0.07]:
+		var arm := MeshInstance3D.new()
+		var abox := BoxMesh.new()
+		abox.size = Vector3(0.07, 0.07, 0.35)
+		arm.mesh = abox
+		arm.material_override = hand_mat
+		arm.position = Vector3(sx, -0.1, 0.2)
+		arm.rotation_degrees = Vector3(-10, 0, 0)
+		_weapon_holder.add_child(arm)
 
 	if "sniper" in _weapon_id:
 		var scope := MeshInstance3D.new()
@@ -1195,8 +1270,8 @@ func _build_weapon_view() -> void:
 		var scmat := StandardMaterial3D.new()
 		scmat.albedo_color = Color(0.12, 0.12, 0.12, 1.0)
 		scope.material_override = scmat
-		scope.position = _weapon_base_pos + Vector3(0, 0.1, -0.05)
-		_camera.add_child(scope)
+		scope.position = Vector3(0, 0.1, -0.05)
+		_weapon_holder.add_child(scope)
 	elif "shotgun" in _weapon_id:
 		var barrel2 := MeshInstance3D.new()
 		var b2 := BoxMesh.new()
@@ -1205,8 +1280,8 @@ func _build_weapon_view() -> void:
 		var bmat := StandardMaterial3D.new()
 		bmat.albedo_color = Color(0.12, 0.12, 0.12, 1.0)
 		barrel2.material_override = bmat
-		barrel2.position = _weapon_base_pos + Vector3(0.03, 0.03, -0.35)
-		_camera.add_child(barrel2)
+		barrel2.position = Vector3(0.03, 0.03, -0.35)
+		_weapon_holder.add_child(barrel2)
 	elif "smg" in _weapon_id:
 		var grip := MeshInstance3D.new()
 		var gbox := BoxMesh.new()
@@ -1215,8 +1290,8 @@ func _build_weapon_view() -> void:
 		var gmat := StandardMaterial3D.new()
 		gmat.albedo_color = Color(0.16, 0.16, 0.16, 1.0)
 		grip.material_override = gmat
-		grip.position = _weapon_base_pos + Vector3(0, -0.14, 0.08)
-		_camera.add_child(grip)
+		grip.position = Vector3(0, -0.14, 0.08)
+		_weapon_holder.add_child(grip)
 
 	_muzzle_flash = MeshInstance3D.new()
 	var flash_box := BoxMesh.new()
@@ -1228,16 +1303,16 @@ func _build_weapon_view() -> void:
 	fmat.emission = Color(1.0, 0.75, 0.25, 1.0)
 	fmat.emission_energy_multiplier = 2.0
 	_muzzle_flash.material_override = fmat
-	_muzzle_flash.position = Vector3(_weapon_base_pos.x, _weapon_base_pos.y, _weapon_base_pos.z - 0.53)
+	_muzzle_flash.position = Vector3(0, 0, -0.53)
 	_muzzle_flash.visible = false
-	_camera.add_child(_muzzle_flash)
+	_weapon_holder.add_child(_muzzle_flash)
 
 	_muzzle_light = OmniLight3D.new()
 	_muzzle_light.light_color = Color(1.0, 0.8, 0.4, 1.0)
 	_muzzle_light.light_energy = 0.0
 	_muzzle_light.omni_range = 6.0
-	_muzzle_light.position = Vector3(_weapon_base_pos.x, _weapon_base_pos.y, _weapon_base_pos.z - 0.45)
-	_camera.add_child(_muzzle_light)
+	_muzzle_light.position = Vector3(0, 0, -0.45)
+	_weapon_holder.add_child(_muzzle_light)
 
 
 func _setup_weapon() -> void:
