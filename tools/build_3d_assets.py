@@ -210,7 +210,29 @@ class ObjBuilder:
         face_n = vcross(vsub(p1, p0), vsub(p2, p0))
         if vlen(face_n) < 1.0e-10:
             return
-        if vdot(face_n, outward) < 0.0:
+        orientation = vdot(face_n, outward)
+        scale = vlen(face_n) * vlen(outward)
+        flip = orientation < 0.0
+        if scale > 0.0 and abs(orientation) <= 1.0e-6 * scale:
+            # Near-degenerate/twisted faces can flip sign from tiny libm
+            # differences between platforms. Re-evaluate on an integer lattice
+            # so winding stays byte-identical everywhere.
+            def q(v: Vec3) -> Tuple[int, int, int]:
+                return (int(round(v[0] * 100000.0)), int(round(v[1] * 100000.0)), int(round(v[2] * 100000.0)))
+
+            q0, q1, q2 = q(p0), q(p1), q(p2)
+            qn = (
+                (q1[1] - q0[1]) * (q2[2] - q0[2]) - (q1[2] - q0[2]) * (q2[1] - q0[1]),
+                (q1[2] - q0[2]) * (q2[0] - q0[0]) - (q1[0] - q0[0]) * (q2[2] - q0[2]),
+                (q1[0] - q0[0]) * (q2[1] - q0[1]) - (q1[1] - q0[1]) * (q2[0] - q0[0]),
+            )
+            qo = q(outward)
+            qd = qn[0] * qo[0] + qn[1] * qo[1] + qn[2] * qo[2]
+            if qd != 0:
+                flip = qd < 0
+            else:
+                flip = False
+        if flip:
             p1, p2 = p2, p1
             if normals is not None:
                 normals = (normals[0], normals[2], normals[1])
