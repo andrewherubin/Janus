@@ -3,6 +3,8 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Net;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 
 class Installer {
     const string RepoOwner = "andrewherubin";
@@ -165,7 +167,8 @@ class Installer {
             }
             string shortcutPath = Path.Combine(desktop, "Janus.lnk");
             string iconPath = Path.Combine(target, "game", "assets", "janus.ico");
-            string iconLine = File.Exists(iconPath) ? "$s.IconLocation='" + iconPath.Replace("'", "''") + ",0';" : "";
+            string shortcutIcon = CacheBustedIcon(iconPath, target);
+            string iconLine = File.Exists(shortcutIcon) ? "$s.IconLocation='" + shortcutIcon.Replace("'", "''") + ",0';" : "";
             string ps = "$s=(New-Object -ComObject WScript.Shell).CreateShortcut('" + shortcutPath.Replace("'", "''") + "');"
                 + "$s.TargetPath='" + launcher.Replace("'", "''") + "';"
                 + "$s.WorkingDirectory='" + target.Replace("'", "''") + "';"
@@ -173,10 +176,40 @@ class Installer {
                 + iconLine
                 + "$s.Save()";
             Run("powershell", "-NoProfile -ExecutionPolicy Bypass -Command \"" + ps.Replace("\"", "\\\"") + "\"", false);
-            if (File.Exists(shortcutPath)) Console.WriteLine("  Desktop shortcut created: " + shortcutPath);
+            if (File.Exists(shortcutPath)) {
+                Console.WriteLine("  Desktop shortcut created: " + shortcutPath);
+                try {
+                    SHChangeNotify(0x00002000, 0x1005, shortcutPath, IntPtr.Zero);
+                    SHChangeNotify(0x08000000, 0x0000, null, IntPtr.Zero);
+                } catch { }
+            }
             else Console.WriteLine("  Shortcut not created (non-fatal).");
         } catch (Exception ex) {
             Console.WriteLine("  Shortcut creation failed (non-fatal): " + ex.Message);
+        }
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    static extern void SHChangeNotify(int eventId, uint flags, string item1, IntPtr item2);
+
+    static string CacheBustedIcon(string iconPath, string target) {
+        if (!File.Exists(iconPath)) return iconPath;
+        try {
+            string baseDir = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (string.IsNullOrEmpty(baseDir)) baseDir = target;
+            string iconsDir = Path.Combine(baseDir, "Janus", "icons");
+            Directory.CreateDirectory(iconsDir);
+            string stamp;
+            using (SHA256 sha = SHA256.Create())
+            using (FileStream stream = File.OpenRead(iconPath)) {
+                stamp = BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
+            }
+            if (stamp.Length > 16) stamp = stamp.Substring(0, 16);
+            string cachedIcon = Path.Combine(iconsDir, "janus-" + stamp + ".ico");
+            if (!File.Exists(cachedIcon)) File.Copy(iconPath, cachedIcon, true);
+            return cachedIcon;
+        } catch {
+            return iconPath;
         }
     }
 

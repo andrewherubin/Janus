@@ -26,6 +26,29 @@ function Fail([string]$Message) {
     exit 1
 }
 
+function Get-ShortcutIconPath([string]$Root) {
+    # Use a content-hashed filename so Windows does not reuse a stale icon cache entry.
+    $iconPath = Join-Path $Root "game\assets\janus.ico"
+    if (-not (Test-Path -LiteralPath $iconPath)) { return "" }
+    try {
+        $hash = (Get-FileHash -LiteralPath $iconPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        $stamp = $hash.Substring(0, [Math]::Min(16, $hash.Length))
+        $base = [Environment]::GetFolderPath("LocalApplicationData")
+        if (-not $base) { $base = $Root }
+        $iconsDir = Join-Path $base "Janus\icons"
+        if (-not (Test-Path -LiteralPath $iconsDir)) {
+            New-Item -ItemType Directory -Path $iconsDir -Force | Out-Null
+        }
+        $cachedIcon = Join-Path $iconsDir ("janus-" + $stamp + ".ico")
+        if (-not (Test-Path -LiteralPath $cachedIcon)) {
+            Copy-Item -LiteralPath $iconPath -Destination $cachedIcon -Force
+        }
+        return $cachedIcon
+    } catch {
+        return $iconPath
+    }
+}
+
 function Resolve-Python {
     $candidates = @(
         @{ Cmd = "py"; Args = @("-3.13") },
@@ -126,8 +149,9 @@ if ($desktop -and (Test-Path $desktop)) {
     $shortcut.WorkingDirectory = $repoRoot
     $shortcut.Description = "Launch Janus"
     $iconPath = Join-Path $repoRoot "game\assets\janus.ico"
-    if (Test-Path $iconPath) {
-        $shortcut.IconLocation = "$iconPath,0"
+    $shortcutIcon = Get-ShortcutIconPath $repoRoot
+    if ($shortcutIcon) {
+        $shortcut.IconLocation = "$shortcutIcon,0"
     }
     $shortcut.Save()
     Write-Ok "Desktop shortcut created: $shortcutPath"

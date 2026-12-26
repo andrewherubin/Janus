@@ -76,13 +76,34 @@ def test_game_and_pages_point_at_the_shared_brand_assets():
 def test_installers_wire_and_refresh_the_desktop_shortcut_icon():
     installer = (REPO_ROOT / "tools" / "installer" / "Installer.cs").read_text(encoding="utf-8")
     assert 'Path.Combine(target, "game", "assets", "janus.ico")' in installer
+    assert "CacheBustedIcon" in installer
+    assert "SHA256" in installer
+    assert 'Path.Combine(baseDir, "Janus", "icons")' in installer
+    assert '"janus-" + stamp + ".ico"' in installer
+    assert "SHChangeNotify" in installer
     assert "IconLocation" in installer
 
     install_script = (REPO_ROOT / "install.ps1").read_text(encoding="utf-8")
     assert 'Join-Path $repoRoot "game\\assets\\janus.ico"' in install_script
+    assert "function Get-ShortcutIconPath" in install_script
+    assert "Get-ShortcutIconPath $repoRoot" in install_script
+    assert "Get-FileHash" in install_script
+    assert "SHA256" in install_script
+    assert 'Join-Path $base "Janus\\icons"' in install_script
+    assert '"janus-" + $stamp + ".ico"' in install_script
     assert "IconLocation" in install_script
 
     update_script = (REPO_ROOT / "update.ps1").read_text(encoding="utf-8")
     assert "function Update-DesktopShortcutIcon" in update_script
     assert 'Join-Path $Root "game\\assets\\janus.ico"' in update_script
+    assert "function Get-ShortcutIconPath" in update_script
+    assert "Get-ShortcutIconPath $Root" in update_script
+    assert "Get-FileHash" in update_script
+    assert "SHA256" in update_script
+    assert 'Join-Path $base "Janus\\icons"' in update_script
+    assert '"janus-" + $stamp + ".ico"' in update_script
+    assert "Invoke-ShellIconRefresh" in update_script
+    assert "SHChangeNotify" in update_script
+    assert "0x00002000" in update_script
+    assert "0x08000000" in update_script
     assert "IconLocation" in update_script

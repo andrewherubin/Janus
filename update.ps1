@@ -452,9 +452,47 @@ if ($didUpdate) {
     }
 }
 
-function Update-DesktopShortcutIcon([string]$Root) {
+function Get-ShortcutIconPath([string]$Root) {
+    # Windows caches shortcut icons by path. Copy the current icon to a
+    # content-hashed filename so a new emblem always gets a fresh cache entry.
     $iconPath = Join-Path $Root "game\assets\janus.ico"
-    if (-not (Test-Path -LiteralPath $iconPath)) { return }
+    if (-not (Test-Path -LiteralPath $iconPath)) { return "" }
+    try {
+        $hash = (Get-FileHash -LiteralPath $iconPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        $stamp = $hash.Substring(0, [Math]::Min(16, $hash.Length))
+        $base = [Environment]::GetFolderPath("LocalApplicationData")
+        if (-not $base) { $base = $Root }
+        $iconsDir = Join-Path $base "Janus\icons"
+        if (-not (Test-Path -LiteralPath $iconsDir)) {
+            New-Item -ItemType Directory -Path $iconsDir -Force | Out-Null
+        }
+        $cachedIcon = Join-Path $iconsDir ("janus-" + $stamp + ".ico")
+        if (-not (Test-Path -LiteralPath $cachedIcon)) {
+            Copy-Item -LiteralPath $iconPath -Destination $cachedIcon -Force
+        }
+        return $cachedIcon
+    } catch {
+        return $iconPath
+    }
+}
+
+function Invoke-ShellIconRefresh([string]$ShortcutPath) {
+    try {
+        if (-not ("JanusShellNotify.Native" -as [type])) {
+            Add-Type -Namespace JanusShellNotify -Name Native -MemberDefinition @'
+[System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+public static extern void SHChangeNotify(int eventId, uint flags, string item1, System.IntPtr item2);
+'@
+        }
+        # SHCNE_UPDATEITEM for the shortcut, then SHCNE_ASSOCCHANGED to refresh the desktop.
+        [JanusShellNotify.Native]::SHChangeNotify(0x00002000, 0x1005, $ShortcutPath, [IntPtr]::Zero)
+        [JanusShellNotify.Native]::SHChangeNotify(0x08000000, 0x0000, $null, [IntPtr]::Zero)
+    } catch { }
+}
+
+function Update-DesktopShortcutIcon([string]$Root) {
+    $iconPath = Get-ShortcutIconPath $Root
+    if (-not $iconPath) { return }
     $desktop = [Environment]::GetFolderPath("Desktop")
     if (-not $desktop -or -not (Test-Path -LiteralPath $desktop)) { return }
     $shortcutPath = Join-Path $desktop "Janus.lnk"
@@ -464,6 +502,7 @@ function Update-DesktopShortcutIcon([string]$Root) {
         $shortcut = $shell.CreateShortcut($shortcutPath)
         $shortcut.IconLocation = "$iconPath,0"
         $shortcut.Save()
+        Invoke-ShellIconRefresh $shortcutPath
         Write-Ok "Desktop shortcut icon refreshed" 97
     } catch {
         Write-Warn "Could not refresh desktop shortcut icon." 97

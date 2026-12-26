@@ -81,6 +81,11 @@ def test_update_script_supports_check_only_run_ids_and_terminal_errors():
     assert "--import" in script
     assert "--quit" in script
     assert "function Update-DesktopShortcutIcon" in script
+    assert "function Get-ShortcutIconPath" in script
+    assert "Get-FileHash" in script
+    assert "Copy-Item -LiteralPath $iconPath -Destination $cachedIcon -Force" in script
+    assert "Invoke-ShellIconRefresh" in script
+    assert "SHChangeNotify" in script
     assert "IconLocation" in script
     assert "GIT_TERMINAL_PROMPT" in script
     assert "function Get-GitCheckInfo" in script

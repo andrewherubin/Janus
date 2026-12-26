@@ -12,7 +12,7 @@
 
 ## What to test
 
-- Branding: boot screen and Hub show the new Janus emblem; the Windows taskbar/window icon, desktop shortcut, and installer EXE show the matching gold double-face icon.
+- Branding: boot screen and Hub show the new Janus emblem; the Windows taskbar/window icon, desktop shortcut, and installer EXE show the matching gold double-face icon. Updates copy the icon to a content-hashed path and notify the shell so Windows cache cannot revert the desktop shortcut to an older emblem.
 - Boot -> Hub -> Armory -> Deploy/Mission -> Results -> Hub.
 - Boot updater: Check for Updates reports update status (no PowerShell/console
   window visible while checking); Update & Restart stays disabled until an
