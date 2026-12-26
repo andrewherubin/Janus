@@ -124,6 +124,56 @@ func test_format_check_outcome_version_mode() -> void:
 	assert_eq(available["status"], "Update status: update available. Local 1.2.3, latest 1.3.0.")
 
 
+func test_format_check_outcome_detects_new_commits_when_version_matches() -> void:
+	var behind := UpdaterLauncherScript.format_check_outcome("1.2.3", "abc1234", {
+		"mode": "version",
+		"remote_version": "1.2.3",
+		"branch": "main",
+		"local_sha": "abc1234",
+		"remote_sha": "def5678",
+		"counts": "0\t2",
+	})
+	assert_true(behind["ok"])
+	assert_true(behind["available"])
+	assert_eq(behind["status"], "Update status: update available. Local 1.2.3 (abc1234), remote def5678 main has 2 new commit(s).")
+
+	var ahead := UpdaterLauncherScript.format_check_outcome("1.2.3", "abc1234", {
+		"mode": "version",
+		"remote_version": "1.2.3",
+		"branch": "main",
+		"local_sha": "abc1234",
+		"remote_sha": "def5678",
+		"counts": "2\t0",
+	})
+	assert_true(ahead["ok"])
+	assert_false(ahead["available"])
+	assert_eq(ahead["status"], "Update status: up to date (1.2.3, abc1234; local commits ahead).")
+
+	var unknown_counts := UpdaterLauncherScript.format_check_outcome("1.2.3", "abc1234", {
+		"mode": "version",
+		"remote_version": "1.2.3",
+		"branch": "main",
+		"local_sha": "abc1234",
+		"remote_sha": "def5678",
+		"counts": "",
+	})
+	assert_true(unknown_counts["ok"])
+	assert_true(unknown_counts["available"])
+	assert_eq(unknown_counts["status"], "Update status: update available. Local 1.2.3 (abc1234), remote def5678 main.")
+
+	var same_sha := UpdaterLauncherScript.format_check_outcome("1.2.3", "abc1234", {
+		"mode": "version",
+		"remote_version": "1.2.3",
+		"branch": "main",
+		"local_sha": "abc1234",
+		"remote_sha": "abc1234",
+		"counts": "",
+	})
+	assert_true(same_sha["ok"])
+	assert_false(same_sha["available"])
+	assert_eq(same_sha["status"], "Update status: up to date (1.2.3, abc1234).")
+
+
 func test_format_check_outcome_git_and_missing_modes() -> void:
 	var git_same := UpdaterLauncherScript.format_check_outcome("dev", "abc", {
 		"mode": "git",

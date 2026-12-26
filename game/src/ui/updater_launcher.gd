@@ -110,6 +110,18 @@ static func _status_failure(reason: String) -> Dictionary:
 	}
 
 
+static func _behind_count(counts: String) -> int:
+	var trimmed := counts.strip_edges()
+	if trimmed.is_empty():
+		return -1
+	var parts := trimmed.split("\t", false)
+	if parts.size() < 2:
+		parts = trimmed.split(" ", false)
+	if parts.size() < 2:
+		return -1
+	return int(parts[1])
+
+
 static func format_check_outcome(local_version: String, local_sha: String, result: Dictionary) -> Dictionary:
 	var mode := str(result.get("mode", ""))
 	if mode == "version":
@@ -117,6 +129,34 @@ static func format_check_outcome(local_version: String, local_sha: String, resul
 		if remote_version.is_empty():
 			return _check_outcome(false, false, "could not check online (version check unavailable).")
 		if remote_version == local_version:
+			var git_local := str(result.get("local_sha", "")).strip_edges()
+			var git_remote := str(result.get("remote_sha", "")).strip_edges()
+			var git_branch := str(result.get("branch", "main")).strip_edges()
+			if git_branch.is_empty():
+				git_branch = "main"
+			if not git_local.is_empty() and not git_remote.is_empty() and git_local != git_remote:
+				var behind := _behind_count(str(result.get("counts", "")))
+				if behind > 0:
+					return _check_outcome(
+						true,
+						true,
+						"update available. Local %s (%s), remote %s %s has %d new commit(s)." % [
+							local_version, git_local, git_remote, git_branch, behind
+						]
+					)
+				if behind == 0:
+					return _check_outcome(
+						true,
+						false,
+						"up to date (%s, %s; local commits ahead)." % [local_version, git_local]
+					)
+				return _check_outcome(
+					true,
+					true,
+					"update available. Local %s (%s), remote %s %s." % [
+						local_version, git_local, git_remote, git_branch
+					]
+				)
 			if local_sha.is_empty():
 				return _check_outcome(true, false, "up to date (%s)." % local_version)
 			return _check_outcome(true, false, "up to date (%s, %s)." % [local_version, local_sha])
