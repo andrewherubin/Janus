@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import sys
 from pathlib import Path
 
@@ -267,3 +268,185 @@ def test_cli_list_and_out_options(tmp_path, capsys):
     assert assets.main(["--out", str(out_dir)]) == 0
     assert len(list(out_dir.iterdir())) == len(EXPECTED_MODELS) * 2
     assert assets.main(["--out", str(out_dir), "--check"]) == 0
+
+
+def _model_geometry(name):
+    built = assets.build_registry()[name]()
+    tris = 0
+    xs, ys, zs = [], [], []
+    for tri_list in built.tris.values():
+        tris += len(tri_list)
+        for tri in tri_list:
+            for pos, _normal in tri:
+                xs.append(pos[0])
+                ys.append(pos[1])
+                zs.append(pos[2])
+    return built, tris, (min(xs), max(xs)), (min(ys), max(ys)), (min(zs), max(zs))
+
+
+def test_detailed_models_meet_triangle_detail_budgets():
+    minimums = {
+        "rifle_m24": 1000,
+        "pistol_1911": 800,
+        "mg_browning": 2500,
+        "shotgun_12ga": 1500,
+        "rifle_30cal": 1500,
+        "view_rifle_m24": 3000,
+        "view_pistol_1911": 2800,
+        "view_mg_browning": 4500,
+        "view_shotgun_12ga": 3500,
+        "view_rifle_30cal": 3500,
+        "ally_torso": 3500,
+        "ally_leg": 1100,
+        "ally_arm_l": 1100,
+        "ally_arm_r": 1100,
+        "enemy_torso": 3500,
+        "enemy_leg": 1100,
+        "officer_torso": 3500,
+        "soldier_ally": 9000,
+        "soldier_enemy": 9000,
+        "soldier_officer": 9000,
+        "crate": 1300,
+        "sandbag": 2500,
+        "barrel": 1800,
+        "hut": 5000,
+        "watchtower": 4500,
+        "radio": 3000,
+        "flagpole": 1300,
+        "flag": 500,
+        "beacon": 3500,
+        "pine_tree": 1000,
+        "village_house": 7000,
+        "ruin_wall": 1000,
+        "bunker": 4000,
+        "trench": 6000,
+        "rock_cluster": 800,
+        "fence": 800,
+        "dead_tree": 700,
+        "barn": 9000,
+        "chapel": 10000,
+        "haystack": 1500,
+        "well": 3000,
+        "cart": 2800,
+        "telegraph_pole": 3500,
+        "tank_trap": 700,
+        "barbed_wire": 2500,
+        "artillery": 7000,
+        "wrecked_truck": 4500,
+        "bush": 1700,
+        "hedgerow": 4000,
+        "rubble_pile": 900,
+        "grass_tuft": 200,
+        "stone_wall": 2000,
+    }
+    registry = assets.build_registry()
+    total_tris = 0
+    total_bytes = 0
+    for name in EXPECTED_MODELS:
+        built = registry[name]()
+        tris = sum(len(v) for v in built.tris.values())
+        total_tris += tris
+        if name in minimums:
+            assert tris >= minimums[name], f"{name} lost detail: {tris} tris < {minimums[name]}"
+        obj_text, mtl_text = assets.render_obj(built)
+        total_bytes += len(obj_text) + len(mtl_text)
+        assert len(obj_text) < 1_200_000, f"{name} OBJ is unreasonably large"
+    # Keep the deterministic set within a sane runtime/import budget.
+    assert total_tris <= 250_000, f"triangle budget exceeded: {total_tris}"
+    assert total_bytes <= 18_000_000, f"asset byte budget exceeded: {total_bytes}"
+
+
+def test_models_keep_orientation_and_origin_conventions():
+    registry = assets.build_registry()
+    # World weapons: muzzle points toward -Z, stock toward +Z.
+    for name in ("rifle_m24", "pistol_1911", "mg_browning", "shotgun_12ga", "rifle_30cal"):
+        _b, _tris, _xs, _ys, (zmin, zmax) = _model_geometry(name)
+        assert zmin <= -0.2, f"{name} has no muzzle toward -Z"
+        assert zmax >= 0.05, f"{name} has no stock toward +Z"
+        assert abs(zmin) > zmax, f"{name} muzzle should extend further than stock"
+    # Modular humanoid parts preserve their animation attachment origins.
+    for torso in ("ally_torso", "enemy_torso", "officer_torso"):
+        _b, _t, _xs, (ymin, ymax), _zs = _model_geometry(torso)
+        assert -0.25 <= ymin <= -0.10 and 0.80 <= ymax <= 0.95, f"{torso} torso origin/height drifted"
+    for leg in ("ally_leg", "enemy_leg"):
+        _b, _t, _xs, (ymin, ymax), _zs = _model_geometry(leg)
+        assert -0.90 <= ymin <= -0.75, f"{leg} foot depth drifted"
+        assert -0.05 <= ymax <= 0.02, f"{leg} hip attachment origin drifted"
+    for arm in ("ally_arm_l", "ally_arm_r", "enemy_arm_l", "enemy_arm_r"):
+        _b, _t, _xs, (ymin, ymax), _zs = _model_geometry(arm)
+        assert ymax > 0.0 and ymin >= -0.5, f"{arm} shoulder origin drifted"
+    # Full humanoids face +Z (weapon/arms extend forward) and stay grounded.
+    for soldier in ("soldier_ally", "soldier_enemy", "soldier_officer"):
+        _b, _t, _xs, (ymin, ymax), (zmin, zmax) = _model_geometry(soldier)
+        assert -0.90 <= ymin <= -0.75 and 0.75 <= ymax <= 0.95, f"{soldier} height drifted"
+        assert zmax > abs(zmin) + 0.4, f"{soldier} should face +Z"
+    # Every ground-placed prop keeps its origin at ground level and stays world-scale.
+    props = [
+        "crate", "sandbag", "barrel", "hut", "watchtower", "radio", "flagpole", "beacon",
+        "pine_tree", "village_house", "ruin_wall", "bunker", "trench", "rock_cluster", "fence",
+        "dead_tree", "barn", "chapel", "haystack", "well", "cart", "telegraph_pole", "tank_trap",
+        "barbed_wire", "artillery", "wrecked_truck", "bush", "hedgerow", "rubble_pile",
+        "grass_tuft", "stone_wall",
+    ]
+    assert len(props) == 31
+    for name in props:
+        _b, _t, _xs, (ymin, ymax), _zs = _model_geometry(name)
+        assert ymin >= -0.35, f"{name} sinks too far below ground: {ymin}"
+        assert ymin <= 0.05, f"{name} floats above ground: {ymin}"
+        assert ymax <= 12.0, f"{name} is unreasonably tall"
+
+
+def test_detailed_material_identities_and_grounded_details():
+    registry = assets.build_registry()
+    expected = {
+        "rifle_m24": {"wood", "wood_light", "wood_dark", "steel_dark", "steel", "steel_light", "brass", "leather"},
+        "pistol_1911": {"wood", "wood_dark", "steel", "steel_dark"},
+        "shotgun_12ga": {"wood", "wood_light", "steel_dark", "steel", "brass", "leather"},
+        "mg_browning": {"steel_dark", "steel", "wood_dark", "brass", "barrel_green", "metal_rust", "gear_dark", "canvas"},
+        "rifle_30cal": {"wood", "wood_light", "wood_dark", "steel_dark", "steel", "steel_light", "glass_dark", "leather"},
+        "village_house": {"stone", "stone_dark", "wood", "rock", "rock_dark", "metal_rust", "moss", "grass", "lens_amber", "brick_dark", "plaster_dark", "roof"},
+        "chapel": {"brass", "wood", "wood_dark", "brick", "rock", "moss", "lens_amber", "steel_dark"},
+        "barn": {"brick_dark", "bark", "metal_rust", "steel", "straw_dark"},
+        "bunker": {"moss", "grass", "charred", "canvas_dark", "rock"},
+        "hut": {"stone", "bark", "brick", "metal_rust", "sandbag", "roof"},
+        "artillery": {"glass_dark", "cloth_olive", "cloth_white", "earth", "sandbag"},
+        "wrecked_truck": {"glass_dark", "brass", "grass", "wood_dark"},
+        "soldier_ally": {"brass", "cloth_olive", "skin_dark", "canvas", "gear"},
+        "soldier_enemy": {"brass", "cloth_white", "helmet_rim", "skin_dark", "charred"},
+        "officer_torso": {"cloth_red", "cloth_white", "brass", "wood", "leather"},
+    }
+    for name, required in expected.items():
+        mats = set(registry[name]().tris.keys())
+        assert required.issubset(mats), f"{name} missing detailed materials {required - mats}"
+
+
+def test_geometry_is_finite_and_helpers_have_valid_topology():
+    for name, builder in assets.build_registry().items():
+        built = builder()
+        for mat, tris in built.tris.items():
+            for tri in tris:
+                for pos, normal in tri:
+                    assert all(math.isfinite(c) for c in pos), f"{name}/{mat} has non-finite vertex"
+                    assert all(math.isfinite(c) for c in normal), f"{name}/{mat} has non-finite normal"
+                    assert abs(math.sqrt(sum(c * c for c in normal)) - 1.0) < 1.0e-4, f"{name}/{mat} has non-unit normal"
+
+    b = assets.ObjBuilder("primitives")
+    b.box_beveled((0.0, 0.0, 0.0), (1.0, 1.0, 1.0), "wood", 0.1)
+    assert len(b.tris["wood"]) == 44
+    b = assets.ObjBuilder("primitives")
+    b.ring((0.0, 0.0, 0.0), (0.0, 1.0, 0.0), 0.5, 0.3, "steel", 8, "steel_dark")
+    assert len(b.tris["steel"]) + len(b.tris["steel_dark"]) == 8 * 8
+    b = assets.ObjBuilder("primitives")
+    b.lathe((0.0, 0.0, 0.0), ((1.0, 0.0), (0.8, 0.5), (0.2, 1.0)), "stone", 8)
+    assert len(b.tris["stone"]) == 8 * 2 * 2 + 8 + 8
+    b = assets.ObjBuilder("primitives")
+    b.faceted_rock((0.0, 0.0, 0.0), (1.0, 0.7, 0.9), "rock", 3, 8, 4)
+    assert len(b.tris["rock"]) == 8 * 4 * 2
+
+
+def test_generation_is_deterministic_for_individual_models():
+    for name in ("village_house", "rifle_m24", "soldier_enemy", "artillery", "stone_wall"):
+        builder = assets.build_registry()[name]
+        first = assets.render_obj(builder())
+        second = assets.render_obj(builder())
+        assert first == second, f"{name} generation is not deterministic"

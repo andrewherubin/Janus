@@ -17,33 +17,89 @@ import build_textures as textures  # noqa: E402
 EXPECTED_TEXTURES = [
     "ground_grass",
     "ground_grass_n",
+    "ground_grass_r",
+    "ground_grass_ao",
     "ground_mud",
     "ground_mud_n",
+    "ground_mud_r",
+    "ground_mud_ao",
     "ground_dirt",
     "ground_dirt_n",
+    "ground_dirt_r",
     "plaster",
     "plaster_n",
+    "plaster_r",
+    "plaster_ao",
     "brick",
     "brick_n",
+    "brick_r",
+    "brick_ao",
     "concrete",
     "concrete_n",
+    "concrete_r",
+    "concrete_ao",
     "wood",
     "wood_n",
+    "wood_r",
+    "wood_ao",
     "roof",
     "roof_n",
+    "roof_r",
+    "roof_ao",
+    "roof_m",
     "metal",
     "metal_n",
+    "metal_r",
+    "metal_ao",
+    "metal_m",
     "rock",
     "rock_n",
+    "rock_r",
+    "rock_ao",
     "foliage",
     "foliage_n",
+    "foliage_r",
+    "foliage_ao",
     "fabric",
     "fabric_n",
+    "fabric_r",
+    "fabric_ao",
     "water",
     "water_n",
+    "water_r",
     "sky_overcast",
     "smoke_puff",
 ]
+
+BASE_MATERIALS = [
+    "ground_grass",
+    "ground_mud",
+    "ground_dirt",
+    "plaster",
+    "brick",
+    "concrete",
+    "wood",
+    "roof",
+    "metal",
+    "rock",
+    "foliage",
+    "fabric",
+    "water",
+]
+AO_MATERIALS = {
+    "ground_grass",
+    "ground_mud",
+    "plaster",
+    "brick",
+    "concrete",
+    "wood",
+    "roof",
+    "metal",
+    "rock",
+    "foliage",
+    "fabric",
+}
+METAL_MATERIALS = {"roof", "metal"}
 
 
 def _decode_png(data: bytes):
@@ -163,7 +219,7 @@ def test_sky_panorama_and_smoke_puff_properties():
     assert 0.25 < top < 0.65 and 0.45 < horizon < 0.85
 
     sw, sh, smoke_type, smoke_rows = assets["smoke_puff"]
-    assert sw == sh == 64
+    assert sw == sh == 128
     assert smoke_type == 6
     center_alpha = smoke_rows[sh // 2][(sw // 2) * 4 + 3] / 255.0
     corner_alpha = smoke_rows[0][3] / 255.0
@@ -221,3 +277,182 @@ def test_cli_list_out_and_check(tmp_path, capsys):
     assert textures.main(["--out", str(out_dir)]) == 0
     assert len(list(out_dir.iterdir())) == len(EXPECTED_TEXTURES)
     assert textures.main(["--out", str(out_dir), "--check"]) == 0
+
+
+def test_higher_resolution_detail_maps_and_panorama():
+    assets = textures.render_assets()
+    assert assets["ground_grass"][0] == 512
+    assert assets["ground_mud"][0] == 512
+    assert assets["ground_dirt"][0] == 512
+    for base in BASE_MATERIALS:
+        if not base.startswith("ground_"):
+            assert assets[base][0] >= 256 and assets[base][1] >= 256, f"{base} resolution too low"
+        for suffix in ("", "_n", "_r"):
+            width, height, color_type, _rows = assets[base + suffix]
+            assert color_type == 2
+            assert (width, height) == (assets[base][0], assets[base][1]), f"{base}{suffix} size mismatch"
+    sky_w, sky_h, sky_type, _ = assets["sky_overcast"]
+    assert sky_w >= 1024 and sky_h >= 512 and sky_w == sky_h * 2 and sky_type == 2
+    smoke_w, smoke_h, smoke_type, _ = assets["smoke_puff"]
+    assert smoke_w == smoke_h >= 128 and smoke_type == 6
+
+
+def test_companion_roughness_ao_and_metallic_maps_are_meaningful():
+    assets = textures.render_assets()
+    for base in BASE_MATERIALS:
+        assert base + "_r" in assets
+        width, height, color_type, rows = assets[base + "_r"]
+        mean, low, high = _channel_stats(rows, color_type, 0)
+        assert 0.12 < mean < 0.98, f"{base}_r mean out of range: {mean}"
+        assert high - low > 0.04, f"{base}_r has no roughness variation"
+        r_mean = _channel_stats(rows, color_type, 0)[0]
+        g_mean = _channel_stats(rows, color_type, 1)[0]
+        b_mean = _channel_stats(rows, color_type, 2)[0]
+        assert abs(r_mean - g_mean) < 1e-6 and abs(g_mean - b_mean) < 1e-6, f"{base}_r should be grayscale"
+        if base in AO_MATERIALS:
+            assert base + "_ao" in assets
+            aw, ah, act, arows = assets[base + "_ao"]
+            assert (aw, ah, act) == (width, height, 2)
+            a_mean, a_low, a_high = _channel_stats(arows, act, 0)
+            assert a_mean > 0.78, f"{base}_ao is too dark on average: {a_mean}"
+            assert a_low < 0.75, f"{base}_ao has no occlusion cavities"
+        else:
+            assert base + "_ao" not in assets
+        if base in METAL_MATERIALS:
+            assert base + "_m" in assets
+            mw, mh, mct, mrows = assets[base + "_m"]
+            assert (mw, mh, mct) == (width, height, 2)
+            m_mean, m_low, m_high = _channel_stats(mrows, mct, 0)
+            assert m_high - m_low > 0.05, f"{base}_m has no metallic variation"
+        else:
+            assert base + "_m" not in assets
+    metal_r = _channel_stats(assets["metal_r"][3], 2, 0)[0]
+    grass_r = _channel_stats(assets["ground_grass_r"][3], 2, 0)[0]
+    assert metal_r < grass_r, "metal should be smoother than grass"
+    metal_m = _channel_stats(assets["metal_m"][3], 2, 0)[0]
+    roof_m = _channel_stats(assets["roof_m"][3], 2, 0)[0]
+    assert metal_m > 0.45 and roof_m < 0.35, "metallic maps should distinguish bare metal from painted roof"
+    water_r = _channel_stats(assets["water_r"][3], 2, 0)[0]
+    assert water_r < 0.35, "water roughness map should be wet/glossy"
+    mud_r = assets["ground_mud_r"]
+    mud_rough = mud_r[3]
+    # Local puddle areas in the roughness map should drop far below dry mud.
+    _, low, high = _channel_stats(mud_rough, 2, 0)
+    assert high - low > 0.25, "wet mud should vary strongly in roughness"
+
+
+def test_textures_tile_without_obvious_seams():
+    assets = textures.render_assets()
+
+    def jump(a_row, ai, b_row, bi):
+        base_a = ai * 3
+        base_b = bi * 3
+        return (
+            abs(a_row[base_a] - b_row[base_b])
+            + abs(a_row[base_a + 1] - b_row[base_b + 1])
+            + abs(a_row[base_a + 2] - b_row[base_b + 2])
+        ) / 3.0
+
+    for base in BASE_MATERIALS:
+        width, height, color_type, rows = assets[base]
+        seam = 0.0
+        seam_n = 0
+        internal_max = 0.0
+        internal_sum = 0.0
+        internal_n = 0
+        step = max(1, width // 96)
+        for y in range(0, height, step):
+            row = rows[y]
+            seam += jump(row, width - 1, row, 0)
+            seam_n += 1
+            for x in range(0, width - 1, step):
+                j = jump(row, x, row, x + 1)
+                internal_sum += j
+                internal_n += 1
+                if j > internal_max:
+                    internal_max = j
+        for x in range(0, width, step):
+            seam += jump(rows[height - 1], x, rows[0], x)
+            seam_n += 1
+        for y in range(0, height - 1, step):
+            row0 = rows[y]
+            row1 = rows[y + 1]
+            for x in range(0, width, max(1, step * 4)):
+                j = jump(row0, x, row1, x)
+                if j > internal_max:
+                    internal_max = j
+        seam_abs = seam / max(1, seam_n)
+        internal_abs = internal_sum / max(1, internal_n)
+        # Seam jumps must be in family with the texture's own detail jumps (pattern seams such as
+        # plank/tile joints add a local shadow line, but must not exceed the interior detail scale).
+        assert seam_abs <= max(internal_max * 1.2, 8.0), (
+            f"{base} shows a tile seam: edge jump {seam_abs:.2f} vs internal max {internal_max:.2f} avg {internal_abs:.2f}"
+        )
+        assert internal_abs > 0.2, f"{base} albedo is unexpectedly flat"
+    # Sky panorama must wrap seamlessly in U.
+    width, height, _ct, rows = assets["sky_overcast"]
+    seam = 0.0
+    internal = 0.0
+    n = 0
+    for y in range(0, height, 8):
+        row = rows[y]
+        seam += jump(row, width - 1, row, 0)
+        for x in range(0, width - 1, 96):
+            internal += jump(row, x, row, x + 1)
+            n += 1
+    assert seam / (height // 8) < 2.0
+    assert internal / max(1, n) < 12.0
+
+
+def test_weathering_detail_variation_and_cloud_structure():
+    assets = textures.render_assets()
+    # Brick should contain distinct mortar and brick tones, wood distinct planks/knots.
+    for stem in ("brick", "wood", "roof", "metal", "plaster", "ground_mud"):
+        _, _, ct, rows = assets[stem]
+        r_mean, r_low, r_high = _channel_stats(rows, ct, 0)
+        assert r_high - r_low > 0.30, f"{stem} lacks strong weathered tonal variation"
+    # Sky cloud deck should have horizontally stretched structure, not flat gradient.
+    sw, sh, sct, srows = assets["sky_overcast"]
+    top_row = srows[sh // 12]
+    top_r = top_row[0::3]
+    assert max(top_r) - min(top_r) > 40, "overcast sky clouds have too little structure"
+    row_means = []
+    for y in range(0, sh, max(1, sh // 16)):
+        row = srows[y]
+        row_means.append(sum(row[0::3]) / max(1, len(row[0::3])) / 255.0)
+    assert max(row_means) - min(row_means) > 0.2, "sky lacks vertical cloud/ground variation"
+    # Smoke sprite should be soft, irregular and mostly transparent outside the puff.
+    pw, ph, pct, prows = assets["smoke_puff"]
+    alphas = []
+    for y in range(ph):
+        row = prows[y]
+        for x in range(pw):
+            alphas.append(row[x * 4 + 3] / 255.0)
+    transparent = sum(1 for a in alphas if a < 0.05) / len(alphas)
+    opaque = sum(1 for a in alphas if a > 0.45) / len(alphas)
+    assert transparent > 0.25, "smoke sprite should have a soft transparent border"
+    assert 0.12 < opaque < 0.60, "smoke sprite should occupy a soft, irregular core"
+    # Alphas along a horizontal slice should vary (no perfect circular falloff).
+    slice_y = ph // 2
+    row_alpha = [prows[slice_y][x * 4 + 3] for x in range(pw)]
+    diffs = sum(abs(row_alpha[x + 1] - row_alpha[x]) for x in range(pw - 1)) / (pw - 1)
+    assert diffs > 0.12, "smoke sprite edge is too smooth/geometric"
+
+
+def test_normal_maps_have_multi_scale_detail():
+    assets = textures.render_assets()
+    for base in BASE_MATERIALS:
+        _w, _h, _ct, rows = assets[base + "_n"]
+        r = []
+        g = []
+        b = []
+        for row in rows:
+            r.extend(row[0::3])
+            g.extend(row[1::3])
+            b.extend(row[2::3])
+        mr = sum(r) / len(r) / 255.0
+        mg = sum(g) / len(g) / 255.0
+        mb = sum(b) / len(b) / 255.0
+        assert mb > 0.72, f"{base}_n should be blue-dominant"
+        assert 0.35 < mr < 0.65 and 0.35 < mg < 0.65
+        assert (max(r) - min(r)) > 8 and (max(g) - min(g)) > 8, f"{base}_n lacks detail"

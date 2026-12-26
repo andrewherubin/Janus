@@ -210,7 +210,29 @@ class ObjBuilder:
         face_n = vcross(vsub(p1, p0), vsub(p2, p0))
         if vlen(face_n) < 1.0e-10:
             return
-        if vdot(face_n, outward) < 0.0:
+        orientation = vdot(face_n, outward)
+        scale = vlen(face_n) * vlen(outward)
+        flip = orientation < 0.0
+        if scale > 0.0 and abs(orientation) <= 1.0e-6 * scale:
+            # Near-degenerate/twisted faces can flip sign from tiny libm
+            # differences between platforms. Re-evaluate on an integer lattice
+            # so winding stays byte-identical everywhere.
+            def q(v: Vec3) -> Tuple[int, int, int]:
+                return (int(round(v[0] * 100000.0)), int(round(v[1] * 100000.0)), int(round(v[2] * 100000.0)))
+
+            q0, q1, q2 = q(p0), q(p1), q(p2)
+            qn = (
+                (q1[1] - q0[1]) * (q2[2] - q0[2]) - (q1[2] - q0[2]) * (q2[1] - q0[1]),
+                (q1[2] - q0[2]) * (q2[0] - q0[0]) - (q1[0] - q0[0]) * (q2[2] - q0[2]),
+                (q1[0] - q0[0]) * (q2[1] - q0[1]) - (q1[1] - q0[1]) * (q2[0] - q0[0]),
+            )
+            qo = q(outward)
+            qd = qn[0] * qo[0] + qn[1] * qo[1] + qn[2] * qo[2]
+            if qd != 0:
+                flip = qd < 0
+            else:
+                flip = False
+        if flip:
             p1, p2 = p2, p1
             if normals is not None:
                 normals = (normals[0], normals[2], normals[1])
@@ -410,161 +432,549 @@ class ObjBuilder:
         apex = (center[0], center[1] + height * 0.5, center[2])
         self.cylinder(base, apex, radius, 0.02, mat, sides, caps=True, smooth=False)
 
+    def box_beveled(
+        self,
+        center: Vec3,
+        size: Vec3,
+        mat: str,
+        bevel: float = 0.025,
+        basis: Optional[Basis] = None,
+    ) -> None:
+        """Chamfered box (44 triangles) for stepped silhouettes and soft edges."""
+        basis = basis or basis_identity()
+        hx, hy, hz = size[0] * 0.5, size[1] * 0.5, size[2] * 0.5
+        b = min(bevel, hx * 0.45, hy * 0.45, hz * 0.45)
+        if b <= 1.0e-5:
+            self.box(center, size, mat, basis)
+            return
+
+        def tx(local: Vec3) -> Vec3:
+            return vadd(center, apply_basis(basis, local))
+
+        def ntx(local: Vec3) -> Vec3:
+            return vnorm(apply_basis(basis, local))
+
+        xp: Dict[Tuple[int, int, int], Vec3] = {}
+        yp: Dict[Tuple[int, int, int], Vec3] = {}
+        zp: Dict[Tuple[int, int, int], Vec3] = {}
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                for sz in (-1, 1):
+                    key = (sx, sy, sz)
+                    xp[key] = tx((sx * hx, sy * (hy - b), sz * (hz - b)))
+                    yp[key] = tx((sx * (hx - b), sy * hy, sz * (hz - b)))
+                    zp[key] = tx((sx * (hx - b), sy * (hy - b), sz * hz))
+        for sx in (-1, 1):
+            keys = [(sx, -1, -1), (sx, 1, -1), (sx, 1, 1), (sx, -1, 1)]
+            self.quad([xp[k] for k in keys], mat, ntx((sx, 0.0, 0.0)))
+        for sy in (-1, 1):
+            keys = [(-1, sy, -1), (1, sy, -1), (1, sy, 1), (-1, sy, 1)]
+            self.quad([yp[k] for k in keys], mat, ntx((0.0, sy, 0.0)))
+        for sz in (-1, 1):
+            keys = [(-1, -1, sz), (1, -1, sz), (1, 1, sz), (-1, 1, sz)]
+            self.quad([zp[k] for k in keys], mat, ntx((0.0, 0.0, sz)))
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                pts = [xp[(sx, sy, -1)], yp[(sx, sy, -1)], yp[(sx, sy, 1)], xp[(sx, sy, 1)]]
+                self.quad(pts, mat, ntx((sx, sy, 0.0)))
+        for sx in (-1, 1):
+            for sz in (-1, 1):
+                pts = [xp[(sx, -1, sz)], zp[(sx, -1, sz)], zp[(sx, 1, sz)], xp[(sx, 1, sz)]]
+                self.quad(pts, mat, ntx((sx, 0.0, sz)))
+        for sy in (-1, 1):
+            for sz in (-1, 1):
+                pts = [yp[(-1, sy, sz)], zp[(-1, sy, sz)], zp[(1, sy, sz)], yp[(1, sy, sz)]]
+                self.quad(pts, mat, ntx((0.0, sy, sz)))
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                for sz in (-1, 1):
+                    key = (sx, sy, sz)
+                    self.tri(xp[key], yp[key], zp[key], mat, ntx((sx, sy, sz)))
+
+    def ring(
+        self,
+        p0: Vec3,
+        p1: Vec3,
+        r_outer: float,
+        r_inner: float,
+        mat: str,
+        segments: int = 12,
+        inner_mat: Optional[str] = None,
+        caps: bool = True,
+    ) -> None:
+        """Hollow tube / annulus with separate inner material for rims and bores."""
+        axis_v = vsub(p1, p0)
+        length = vlen(axis_v)
+        if length < 1.0e-8 or r_outer <= r_inner:
+            return
+        axis = vmul(axis_v, 1.0 / length)
+        ref = (0.0, 1.0, 0.0) if abs(axis[1]) < 0.9 else (1.0, 0.0, 0.0)
+        u = vnorm(vcross(axis, ref))
+        v = vnorm(vcross(axis, u))
+        inner = inner_mat or mat
+        o0: List[Vec3] = []
+        o1: List[Vec3] = []
+        i0: List[Vec3] = []
+        i1: List[Vec3] = []
+        radials: List[Vec3] = []
+        for k in range(segments):
+            ang = 2.0 * math.pi * k / segments
+            radial = vadd(vmul(u, math.cos(ang)), vmul(v, math.sin(ang)))
+            radials.append(radial)
+            o0.append(vadd(p0, vmul(radial, r_outer)))
+            o1.append(vadd(p1, vmul(radial, r_outer)))
+            i0.append(vadd(p0, vmul(radial, r_inner)))
+            i1.append(vadd(p1, vmul(radial, r_inner)))
+        for k in range(segments):
+            j = (k + 1) % segments
+            self.quad(
+                [o0[k], o0[j], o1[j], o1[k]],
+                mat,
+                radials[k],
+                (radials[k], radials[j], radials[j], radials[k]),
+            )
+            self.quad(
+                [i0[j], i0[k], i1[k], i1[j]],
+                inner,
+                vmul(radials[k], -1.0),
+                (vmul(radials[j], -1.0), vmul(radials[k], -1.0), vmul(radials[k], -1.0), vmul(radials[j], -1.0)),
+            )
+            if caps:
+                self.quad([o0[j], o0[k], i0[k], i0[j]], inner, vmul(axis, -1.0))
+                self.quad([o1[k], o1[j], i1[j], i1[k]], inner, axis)
+
+    def lathe(
+        self,
+        center: Vec3,
+        profile: Sequence[Tuple[float, float]],
+        mat: str,
+        segments: int = 14,
+        smooth: bool = True,
+        cap_bottom: bool = True,
+        cap_top: bool = True,
+    ) -> None:
+        """Surface of revolution around Y using a (radius, y_offset) profile."""
+        if len(profile) < 2:
+            return
+        cx, cy, cz = center
+        radial: List[List[Vec3]] = []
+        normals: List[List[Vec3]] = []
+        for pi, (r, dy) in enumerate(profile):
+            rr = max(r, 1.0e-4)
+            rprev, yprev = profile[max(0, pi - 1)]
+            rnext, ynext = profile[min(len(profile) - 1, pi + 1)]
+            dr = rnext - rprev
+            dyy = ynext - yprev
+            nr, ny = dyy, -dr
+            nlen = math.sqrt(nr * nr + ny * ny)
+            if nlen < 1.0e-8:
+                nr, ny = 1.0, 0.0
+            else:
+                nr, ny = nr / nlen, ny / nlen
+            ring_pts: List[Vec3] = []
+            ring_n: List[Vec3] = []
+            for k in range(segments):
+                ang = 2.0 * math.pi * k / segments
+                ca, sa = math.cos(ang), math.sin(ang)
+                ring_pts.append((cx + ca * rr, cy + dy, cz + sa * rr))
+                ring_n.append(vnorm((ca * nr, ny, sa * nr)))
+            radial.append(ring_pts)
+            normals.append(ring_n)
+        for pi in range(len(profile) - 1):
+            r0 = radial[pi]
+            r1 = radial[pi + 1]
+            n0 = normals[pi]
+            n1 = normals[pi + 1]
+            for k in range(segments):
+                j = (k + 1) % segments
+                if smooth:
+                    outward = vadd(n0[k], n1[j])
+                    self.quad(
+                        [r0[k], r0[j], r1[j], r1[k]],
+                        mat,
+                        outward,
+                        (n0[k], n0[j], n1[j], n1[k]),
+                    )
+                else:
+                    mid = (cx, cy + (profile[pi][1] + profile[pi + 1][1]) * 0.5, cz)
+                    self.quad_auto([r0[k], r0[j], r1[j], r1[k]], mat, mid)
+        if cap_bottom and profile[0][0] > 1.0e-4:
+            rb = radial[0]
+            base_c = (cx, cy + profile[0][1], cz)
+            for k in range(segments):
+                j = (k + 1) % segments
+                self.tri(base_c, rb[k], rb[j], mat, (0.0, -1.0, 0.0))
+        if cap_top and profile[-1][0] > 1.0e-4:
+            rt = radial[-1]
+            top_c = (cx, cy + profile[-1][1], cz)
+            for k in range(segments):
+                j = (k + 1) % segments
+                self.tri(top_c, rt[k], rt[j], mat, (0.0, 1.0, 0.0))
+
+    def faceted_rock(
+        self,
+        center: Vec3,
+        radii: Vec3,
+        mat: str,
+        seed: int = 0,
+        seg_u: int = 9,
+        seg_v: int = 5,
+        flat: bool = True,
+    ) -> None:
+        """Angular boulder with deterministic per-vertex displacement."""
+        rx, ry, rz = radii
+        rows: List[List[Vec3]] = []
+        for vi in range(seg_v + 1):
+            lat = -math.pi * 0.5 + math.pi * vi / seg_v
+            cl, sl = math.cos(lat), math.sin(lat)
+            row: List[Vec3] = []
+            for ui in range(seg_u):
+                lon = 2.0 * math.pi * ui / seg_u
+                # Deterministic craggy displacement (no RNG state) that wraps in u.
+                n = (
+                    math.sin(lon * 3.0 + seed * 1.7 + vi * 0.9)
+                    + math.sin(lon * 5.0 - seed * 0.9 + lat * 4.0) * 0.55
+                    + math.cos(lat * 3.0 + seed * 0.4) * 0.35
+                )
+                scale = 1.0 + 0.11 * n
+                local = (cl * math.cos(lon) * rx * scale, sl * ry * scale, cl * math.sin(lon) * rz * scale)
+                row.append(vadd(center, local))
+            rows.append(row)
+        for vi in range(seg_v):
+            r0 = rows[vi]
+            r1 = rows[vi + 1]
+            for ui in range(seg_u):
+                uj = (ui + 1) % seg_u
+                quad = [r0[ui], r0[uj], r1[uj], r1[ui]]
+                mid = vmul(vadd(vadd(quad[0], quad[1]), vadd(quad[2], quad[3])), 0.25)
+                outward = vsub(mid, center)
+                if vi == 0:
+                    self.tri(r0[ui], r1[ui], r1[uj], mat, outward)
+                    self.tri(r0[ui], r1[uj], r0[uj], mat, outward)
+                elif vi == seg_v - 1:
+                    self.tri(r0[ui], r1[ui], r0[uj], mat, outward)
+                    self.tri(r0[uj], r1[ui], r1[uj], mat, outward)
+                elif flat:
+                    self.tri(quad[0], quad[1], quad[2], mat, outward)
+                    self.tri(quad[0], quad[2], quad[3], mat, outward)
+                else:
+                    self.quad(quad, mat, outward)
+
 
 def _gun_rifle_m24(b: ObjBuilder) -> None:
-    # Stock and wooden furniture.
-    b.beam((0.0, -0.050, 0.10), (0.0, -0.075, 0.40), 0.072, 0.10, 0.078, 0.17, "wood")
-    b.beam((0.0, -0.028, 0.0), (0.0, -0.050, 0.12), 0.060, 0.075, 0.066, 0.086, "wood_light")
-    b.beam((0.0, -0.012, -0.05), (0.0, 0.004, -0.52), 0.062, 0.075, 0.052, 0.055, "wood")
-    b.beam((0.0, 0.002, -0.06), (0.0, 0.018, -0.50), 0.046, 0.035, 0.042, 0.030, "wood_light")
-    b.beam((0.0, -0.075, 0.40), (0.0, -0.075, 0.417), 0.080, 0.176, 0.080, 0.176, "steel_dark")
-    b.beam((0.0, 0.070, -0.20), (0.0, 0.064, -0.52), 0.050, 0.034, 0.046, 0.030, "wood_light")
-    b.beam((0.0, -0.146, 0.26), (0.0, -0.146, 0.40), 0.050, 0.012, 0.044, 0.012, "leather")
-    # Receiver, bolt, and barrel.
-    b.box((0.0, 0.035, -0.03), (0.060, 0.082, 0.29), "steel_dark")
-    b.box((0.0, 0.083, 0.015), (0.044, 0.020, 0.19), "steel")
-    b.cylinder((0.030, 0.050, 0.09), (0.066, 0.036, 0.10), 0.012, 0.010, "steel", 8)
-    b.cylinder((0.014, 0.047, -0.10), (0.014, 0.045, -0.78), 0.010, 0.009, "steel", 8)
-    b.cylinder((0.0, 0.040, -0.17), (0.0, 0.038, -0.86), 0.018, 0.012, "steel_dark", 10)
-    b.cylinder((0.0, 0.038, -0.86), (0.0, 0.038, -0.885), 0.015, 0.014, "steel_light", 10)
-    b.cylinder((0.0, 0.006, -0.50), (0.0, 0.006, -0.80), 0.022, 0.017, "steel", 10)
-    b.box((0.0, 0.020, -0.82), (0.042, 0.078, 0.045), "steel_dark")
-    b.box((0.0, 0.075, -0.85), (0.012, 0.050, 0.020), "steel_dark")
-    b.box((0.0, 0.036, -0.856), (0.034, 0.020, 0.014), "steel")
-    b.box((0.0, 0.094, 0.092), (0.046, 0.020, 0.036), "steel_dark")
-    b.box((0.0, 0.108, 0.094), (0.020, 0.018, 0.006), "steel_dark")
-    # Trigger group, magazine floor plate, sling swivels.
-    b.box((0.0, -0.072, 0.00), (0.050, 0.018, 0.13), "steel")
-    b.beam((0.0, -0.074, 0.02), (0.0, -0.074, 0.115), 0.018, 0.012, 0.018, 0.012, "steel_dark")
-    b.beam((0.0, -0.034, 0.022), (0.0, -0.072, 0.020), 0.016, 0.012, 0.016, 0.012, "steel_dark")
-    b.beam((0.0, -0.034, 0.114), (0.0, -0.072, 0.115), 0.016, 0.012, 0.016, 0.012, "steel_dark")
-    b.beam((0.0, -0.026, 0.064), (0.0, -0.050, 0.058), 0.012, 0.010, 0.012, 0.010, "steel_dark")
-    b.cylinder((-0.024, -0.040, -0.47), (0.024, -0.040, -0.47), 0.011, 0.011, "steel_dark", 8)
-    b.cylinder((-0.022, -0.135, 0.31), (0.022, -0.135, 0.31), 0.011, 0.011, "steel_dark", 8)
+    # Bolt-action service rifle: buttstock, cheek comb, forend, bands, bolt, sights and sling.
+    b.beam((0.0, -0.070, 0.19), (0.0, -0.078, 0.42), 0.070, 0.112, 0.078, 0.168, "wood")
+    b.beam((0.0, -0.070, 0.42), (0.0, -0.078, 0.438), 0.080, 0.174, 0.080, 0.174, "steel_dark")
+    b.beam((0.0, 0.010, 0.22), (0.0, -0.018, 0.39), 0.048, 0.030, 0.056, 0.050, "wood_light")
+    b.beam((0.0, -0.034, 0.0), (0.0, -0.060, 0.20), 0.058, 0.070, 0.068, 0.100, "wood_light")
+    b.beam((0.0, -0.096, 0.07), (0.0, -0.108, 0.20), 0.052, 0.050, 0.058, 0.090, "wood")
+    # Forend and upper handguard over the barrel.
+    b.beam((0.0, -0.016, -0.04), (0.0, -0.010, -0.58), 0.062, 0.076, 0.052, 0.058, "wood")
+    b.beam((0.0, 0.020, -0.06), (0.0, 0.026, -0.46), 0.050, 0.036, 0.044, 0.030, "wood_light")
+    b.beam((0.0, 0.008, -0.13), (0.0, 0.014, -0.43), 0.040, 0.018, 0.036, 0.014, "wood_dark")
+    # Receiver, bridge, magazine floorplate and trigger group.
+    b.box((0.0, 0.032, -0.02), (0.062, 0.078, 0.27), "steel_dark")
+    b.box((0.0, 0.074, 0.015), (0.046, 0.022, 0.20), "steel")
+    b.cylinder((0.0, 0.066, -0.135), (0.0, 0.066, -0.105), 0.034, 0.034, "steel", 12)
+    b.cylinder((0.0, 0.062, -0.145), (0.0, 0.062, -0.130), 0.026, 0.026, "steel_dark", 12)
+    b.box((0.0, -0.052, 0.005), (0.054, 0.024, 0.16), "steel")
+    b.box((0.0, -0.064, -0.020), (0.050, 0.012, 0.085), "steel_dark")
+    b.beam((0.0, -0.064, 0.020), (0.0, -0.068, 0.115), 0.020, 0.014, 0.020, 0.014, "steel_dark")
+    b.beam((0.0, -0.026, 0.022), (0.0, -0.064, 0.022), 0.018, 0.012, 0.018, 0.012, "steel_dark")
+    b.beam((0.0, -0.026, 0.112), (0.0, -0.064, 0.112), 0.018, 0.012, 0.018, 0.012, "steel_dark")
+    b.beam((0.0, -0.030, 0.070), (0.0, -0.060, 0.062), 0.013, 0.011, 0.012, 0.010, "steel")
+    b.cylinder((0.0, -0.030, 0.070), (0.0, -0.036, 0.070), 0.006, 0.006, "steel_dark", 6)
+    # Bolt body, handle, knob, and safety flag.
+    b.cylinder((0.030, 0.046, 0.055), (0.060, 0.020, 0.080), 0.014, 0.011, "steel", 8)
+    b.ellipsoid((0.068, 0.014, 0.086), (0.020, 0.020, 0.020), "steel_light", 8, 5)
+    b.cylinder((0.028, 0.062, 0.090), (0.052, 0.075, 0.090), 0.016, 0.012, "steel_dark", 8)
+    b.box((-0.030, 0.060, 0.030), (0.010, 0.030, 0.030), "steel_dark")
+    # Barrel, muzzle crown, bore, cleaning rod and bayonet lug.
+    b.cylinder((0.0, 0.036, -0.15), (0.0, 0.038, -0.80), 0.021, 0.013, "steel_dark", 12)
+    b.ring((0.0, 0.038, -0.80), (0.0, 0.038, -0.865), 0.0175, 0.0105, "steel_light", 12, "steel_dark")
+    b.cylinder((0.0, 0.038, -0.805), (0.0, 0.038, -0.845), 0.0075, 0.0075, "steel_dark", 8)
+    b.cylinder((0.0, 0.004, -0.46), (0.0, 0.004, -0.80), 0.012, 0.008, "steel", 8)
+    b.box((0.0, 0.014, -0.79), (0.036, 0.058, 0.042), "steel_dark")
+    # Barrel bands with screw lugs.
+    for z in (-0.26, -0.43, -0.58):
+        b.cylinder((0.0, 0.014, z), (0.0, 0.014, z - 0.030), 0.041, 0.040, "steel", 12)
+        b.box((0.0, -0.030, z - 0.015), (0.024, 0.026, 0.022), "steel_dark")
+    # Rear tangent sight and front hooded sight.
+    b.box((0.0, 0.092, 0.070), (0.048, 0.018, 0.075), "steel_dark")
+    b.beam((0.0, 0.104, 0.040), (0.0, 0.118, 0.050), 0.030, 0.010, 0.036, 0.010, "steel")
+    b.box((0.0, 0.121, 0.050), (0.014, 0.022, 0.012), "steel_dark")
+    for sx in (-0.016, 0.016):
+        b.box((sx, 0.128, 0.050), (0.010, 0.028, 0.020), "steel_dark")
+    b.box((0.0, 0.066, -0.815), (0.030, 0.020, 0.060), "steel_dark")
+    for sx in (-0.019, 0.019):
+        b.box((sx, 0.084, -0.815), (0.008, 0.050, 0.060), "steel")
+    b.box((0.0, 0.104, -0.815), (0.046, 0.008, 0.060), "steel")
+    b.box((0.0, 0.090, -0.832), (0.006, 0.024, 0.010), "brass")
+    # Sling swivels and leather sling.
+    b.ring((-0.022, -0.128, 0.335), (0.022, -0.128, 0.335), 0.016, 0.011, "steel_dark", 10)
+    b.ring((-0.024, -0.050, -0.43), (0.020, -0.050, -0.43), 0.015, 0.010, "steel_dark", 10)
+    b.beam((0.0, -0.170, 0.30), (0.0, -0.090, -0.40), 0.012, 0.048, 0.012, 0.040, "leather")
+    b.box((0.0, -0.136, 0.045), (0.018, 0.028, 0.050), "steel", basis_from_euler(-15.0, 0.0, 0.0))
 
 
 def _gun_pistol_1911(b: ObjBuilder) -> None:
-    b.beam((0.0, 0.043, -0.185), (0.0, 0.043, 0.018), 0.034, 0.042, 0.036, 0.044, "steel_dark")
-    b.beam((0.0, 0.024, -0.185), (0.0, 0.024, 0.018), 0.030, 0.016, 0.032, 0.016, "steel")
-    b.cylinder((0.0, 0.032, -0.175), (0.0, 0.032, -0.202), 0.014, 0.011, "steel", 10)
-    b.cylinder((0.0, 0.032, -0.188), (0.0, 0.032, -0.172), 0.020, 0.020, "steel_light", 10)
-    b.beam((0.0, -0.005, -0.135), (0.0, -0.005, 0.022), 0.032, 0.036, 0.034, 0.038, "steel")
-    b.beam((0.0, -0.024, 0.014), (0.0, -0.138, 0.070), 0.038, 0.050, 0.042, 0.055, "steel_dark")
-    b.beam((0.0, -0.042, 0.028), (0.0, -0.126, 0.068), 0.047, 0.044, 0.049, 0.047, "wood_dark")
-    b.box((0.0, -0.004, -0.080), (0.034, 0.010, 0.085), "steel_dark")
-    b.beam((0.0, -0.022, -0.078), (0.0, -0.060, -0.070), 0.012, 0.011, 0.012, 0.011, "steel_dark")
-    b.beam((0.0, -0.060, -0.074), (0.0, -0.060, -0.020), 0.012, 0.011, 0.012, 0.011, "steel_dark")
-    b.beam((0.0, -0.060, -0.024), (0.0, -0.020, -0.016), 0.012, 0.011, 0.012, 0.011, "steel_dark")
-    b.beam((0.0, -0.036, -0.042), (0.0, -0.055, -0.036), 0.010, 0.009, 0.010, 0.009, "steel_dark")
-    b.beam((0.0, 0.062, 0.026), (0.0, 0.086, 0.048), 0.016, 0.020, 0.014, 0.014, "steel_dark")
-    b.box((0.0, 0.068, -0.172), (0.008, 0.014, 0.016), "steel_dark")
-    b.box((0.0, 0.069, -0.004), (0.026, 0.013, 0.014), "steel_dark")
-    b.box((0.018, 0.025, -0.030), (0.006, 0.020, 0.035), "steel")
-    for i in range(4):
-        z = -0.008 + i * 0.010
-        b.box((0.0, 0.043, z), (0.037, 0.040, 0.004), "steel")
-    b.cylinder((-0.010, -0.030, 0.062), (0.016, -0.040, 0.060), 0.010, 0.010, "steel_dark", 8)
+    # Semi-automatic pistol: slide, serrations, bushing, frame, trigger group and checkered grips.
+    b.box((0.0, 0.044, -0.082), (0.036, 0.044, 0.214), "steel_dark")
+    b.beam((0.0, 0.068, -0.184), (0.0, 0.068, 0.020), 0.030, 0.012, 0.032, 0.012, "steel")
+    b.beam((0.0, 0.024, -0.184), (0.0, 0.024, 0.020), 0.034, 0.014, 0.034, 0.014, "steel")
+    b.box((0.018, 0.052, -0.070), (0.006, 0.020, 0.060), "steel_dark")
+    b.box((0.0, 0.071, -0.045), (0.018, 0.010, 0.032), "steel_dark")
+    # Barrel bushing, muzzle crown and exposed barrel bore.
+    b.ring((0.0, 0.034, -0.193), (0.0, 0.034, -0.210), 0.016, 0.010, "steel", 12, "steel_dark")
+    b.cylinder((0.0, 0.034, -0.200), (0.0, 0.034, -0.208), 0.0105, 0.0105, "steel_dark", 10)
+    b.box((0.0, 0.075, -0.180), (0.007, 0.014, 0.016), "steel_dark")
+    b.box((0.0, 0.076, 0.006), (0.024, 0.013, 0.018), "steel_dark")
+    # Slide serrations on both sides.
+    for side in (-1.0, 1.0):
+        for i in range(7):
+            z = -0.020 + i * 0.007
+            b.box((side * 0.019, 0.046, z), (0.003, 0.032, 0.0025), "steel")
+    # Frame, dust cover, rail and recoil spring housing.
+    b.beam((0.0, -0.006, -0.140), (0.0, -0.006, 0.022), 0.033, 0.036, 0.036, 0.040, "steel")
+    b.box((0.0, -0.024, -0.105), (0.028, 0.010, 0.090), "steel_dark")
+    b.cylinder((0.0, -0.022, -0.145), (0.0, -0.022, -0.196), 0.013, 0.012, "steel_dark", 10)
+    b.cylinder((0.0, -0.022, -0.196), (0.0, -0.022, -0.205), 0.011, 0.011, "steel", 10)
+    # Grip frame, mainspring housing and magazine floor plate.
+    b.beam((0.0, -0.030, 0.014), (0.0, -0.138, 0.070), 0.034, 0.050, 0.040, 0.058, "steel_dark")
+    b.beam((0.0, -0.112, 0.066), (0.0, -0.148, 0.076), 0.038, 0.024, 0.042, 0.012, "steel")
+    b.box((0.0, -0.153, 0.076), (0.040, 0.012, 0.060), "steel_dark")
+    # Wood grip panels with diamond checkering ridges.
+    for side in (-1.0, 1.0):
+        b.beam((side * 0.020, -0.042, 0.024), (side * 0.023, -0.126, 0.070), 0.008, 0.046, 0.009, 0.050, "wood_dark")
+        for i in range(5):
+            t = i / 4.0
+            gy = -0.052 - t * 0.060
+            gz = 0.030 + t * 0.038
+            b.box((side * 0.026, gy, gz), (0.004, 0.010, 0.036), "wood", basis_from_euler(0.0, 0.0, 12.0 * side))
+    # Trigger guard, trigger, hammer, grip safety and thumb safety.
+    b.beam((0.0, -0.024, -0.088), (0.0, -0.060, -0.078), 0.014, 0.012, 0.014, 0.012, "steel_dark")
+    b.beam((0.0, -0.060, -0.078), (0.0, -0.060, -0.012), 0.014, 0.012, 0.014, 0.012, "steel_dark")
+    b.beam((0.0, -0.060, -0.012), (0.0, -0.020, -0.006), 0.014, 0.012, 0.014, 0.012, "steel_dark")
+    b.beam((0.0, -0.038, -0.044), (0.0, -0.056, -0.036), 0.010, 0.009, 0.010, 0.009, "steel")
+    b.beam((0.0, 0.056, 0.020), (0.0, 0.080, 0.044), 0.018, 0.022, 0.014, 0.016, "steel_dark")
+    b.box((0.0, 0.084, 0.040), (0.014, 0.012, 0.026), "steel")
+    b.box((0.0, -0.048, 0.032), (0.030, 0.046, 0.010), "steel_dark")
+    b.cylinder((0.018, 0.032, -0.010), (0.026, 0.032, -0.010), 0.009, 0.008, "steel", 8)
+    b.box((0.019, 0.044, -0.040), (0.008, 0.014, 0.036), "steel_dark")
+    # Lanyard loop and grip screw bushings.
+    b.ring((-0.010, -0.140, 0.062), (0.014, -0.148, 0.060), 0.012, 0.007, "steel_dark", 8)
+    for side in (-1.0, 1.0):
+        b.cylinder((side * 0.025, -0.080, 0.045), (side * 0.030, -0.080, 0.045), 0.009, 0.008, "steel", 8)
 
 
 def _gun_shotgun_12ga(b: ObjBuilder) -> None:
-    b.beam((0.0, -0.052, 0.12), (0.0, -0.080, 0.40), 0.066, 0.095, 0.072, 0.155, "wood")
-    b.beam((0.0, -0.026, 0.02), (0.0, -0.052, 0.13), 0.055, 0.070, 0.062, 0.085, "wood_light")
-    b.beam((0.0, -0.080, 0.40), (0.0, -0.080, 0.417), 0.074, 0.160, 0.074, 0.160, "steel_dark")
-    b.box((0.0, 0.020, -0.015), (0.055, 0.080, 0.26), "steel_dark")
-    b.box((0.030, 0.026, -0.010), (0.006, 0.032, 0.085), "steel")
-    b.cylinder((0.0, 0.045, -0.14), (0.0, 0.040, -0.86), 0.022, 0.019, "steel_dark", 10)
-    b.box((0.0, 0.064, -0.50), (0.014, 0.012, 0.70), "steel")
-    b.cylinder((0.0, 0.005, -0.14), (0.0, 0.005, -0.75), 0.020, 0.018, "steel_dark", 10)
-    b.cylinder((0.0, 0.005, -0.75), (0.0, 0.005, -0.79), 0.023, 0.020, "steel", 10)
-    b.cylinder((0.0, 0.005, -0.38), (0.0, 0.005, -0.56), 0.040, 0.040, "wood", 12)
-    for z in (-0.40, -0.44, -0.48, -0.52):
-        b.cylinder((0.0, 0.005, z), (0.0, 0.005, z - 0.022), 0.043, 0.043, "wood_light", 12)
-    b.ellipsoid((0.0, 0.074, -0.855), (0.012, 0.012, 0.020), "brass", 6, 4)
-    b.beam((0.0, -0.034, 0.02), (0.0, -0.075, 0.115), 0.018, 0.012, 0.018, 0.012, "steel_dark")
-    b.beam((0.0, -0.010, 0.020), (0.0, -0.036, 0.020), 0.016, 0.012, 0.016, 0.012, "steel_dark")
-    b.beam((0.0, -0.010, 0.115), (0.0, -0.075, 0.115), 0.016, 0.012, 0.016, 0.012, "steel_dark")
-    b.beam((0.0, -0.030, 0.062), (0.0, -0.054, 0.056), 0.012, 0.010, 0.012, 0.010, "steel_dark")
-    b.box((0.0, -0.012, -0.03), (0.042, 0.030, 0.10), "steel")
+    # Pump trench shotgun: wooden stock, ribbed forend, heat-shielded barrel, magazine tube and bead sight.
+    b.beam((0.0, -0.066, 0.14), (0.0, -0.086, 0.40), 0.068, 0.102, 0.076, 0.160, "wood")
+    b.beam((0.0, -0.086, 0.40), (0.0, -0.086, 0.418), 0.078, 0.166, 0.078, 0.166, "steel_dark")
+    b.beam((0.0, 0.004, 0.22), (0.0, -0.020, 0.37), 0.046, 0.026, 0.052, 0.044, "wood_light")
+    b.beam((0.0, -0.030, 0.02), (0.0, -0.056, 0.14), 0.056, 0.070, 0.064, 0.094, "wood_light")
+    b.beam((0.0, -0.104, 0.10), (0.0, -0.126, 0.21), 0.050, 0.050, 0.056, 0.070, "wood")
+    # Receiver, top tang, ejection port, loading gate and trigger group.
+    b.box((0.0, 0.018, -0.015), (0.056, 0.082, 0.27), "steel_dark")
+    b.beam((0.0, 0.062, -0.140), (0.0, 0.058, 0.120), 0.036, 0.014, 0.030, 0.014, "steel")
+    b.box((0.023, 0.038, -0.060), (0.010, 0.026, 0.095), "charred")
+    b.box((0.0, -0.030, -0.045), (0.040, 0.010, 0.080), "steel")
+    b.beam((0.0, -0.028, 0.015), (0.0, -0.070, 0.112), 0.020, 0.014, 0.020, 0.014, "steel_dark")
+    b.beam((0.0, -0.010, 0.018), (0.0, -0.032, 0.018), 0.018, 0.012, 0.018, 0.012, "steel_dark")
+    b.beam((0.0, -0.010, 0.112), (0.0, -0.070, 0.112), 0.018, 0.014, 0.018, 0.014, "steel_dark")
+    b.beam((0.0, -0.032, 0.062), (0.0, -0.060, 0.054), 0.013, 0.011, 0.013, 0.011, "steel")
+    b.ellipsoid((0.0, 0.058, 0.095), (0.022, 0.018, 0.032), "steel", 8, 5)
+    # Barrel, shiny bore, heat shield with vent holes and rib, bead sight.
+    b.cylinder((0.0, 0.044, -0.14), (0.0, 0.042, -0.855), 0.023, 0.019, "steel_dark", 12)
+    b.ring((0.0, 0.042, -0.855), (0.0, 0.042, -0.878), 0.022, 0.016, "steel", 12, "steel_dark")
+    b.cylinder((0.0, 0.042, -0.862), (0.0, 0.042, -0.872), 0.0155, 0.0155, "steel_dark", 10)
+    b.cylinder((0.0, 0.044, -0.27), (0.0, 0.042, -0.67), 0.034, 0.032, "steel_dark", 12, caps=False)
+    for i in range(9):
+        z = -0.30 - i * 0.042
+        b.cylinder((0.0, 0.043, z), (0.0, 0.043, z - 0.014), 0.038, 0.036, "steel", 12)
+    b.box((0.0, 0.076, -0.47), (0.012, 0.014, 0.40), "steel")
+    b.box((0.0, 0.085, -0.845), (0.010, 0.020, 0.022), "brass")
+    # Magazine tube, clamp rings, end cap and bayonet/wire-cutter lug.
+    b.cylinder((0.0, 0.006, -0.14), (0.0, 0.006, -0.790), 0.022, 0.020, "steel_dark", 12)
+    b.ring((0.0, 0.006, -0.790), (0.0, 0.006, -0.812), 0.026, 0.018, "steel", 12, "steel_dark")
+    for z in (-0.30, -0.62):
+        b.box((0.0, 0.025, z), (0.066, 0.058, 0.026), "steel")
+        b.box((0.0, 0.044, z), (0.068, 0.014, 0.030), "steel_dark")
+        b.box((0.0, 0.000, z), (0.046, 0.022, 0.024), "steel_dark")
+    b.box((0.0, 0.002, -0.822), (0.048, 0.070, 0.044), "steel_dark")
+    b.box((0.0, 0.046, -0.842), (0.028, 0.020, 0.030), "steel")
+    # Ribbed wooden pump forend with action bars.
+    b.cylinder((0.0, 0.006, -0.42), (0.0, 0.006, -0.59), 0.046, 0.043, "wood", 14)
+    for i in range(7):
+        z = -0.435 - i * 0.022
+        b.cylinder((0.0, 0.006, z), (0.0, 0.006, z - 0.011), 0.050, 0.050, "wood_light", 14)
+    for sx in (-0.020, 0.020):
+        b.beam((sx, 0.012, -0.41), (sx, 0.014, -0.23), 0.012, 0.024, 0.012, 0.024, "steel_dark")
+    # Sling swivels and canvas sling.
+    b.ring((-0.020, -0.162, 0.345), (0.020, -0.162, 0.345), 0.016, 0.010, "steel_dark", 10)
+    b.ring((-0.024, -0.060, -0.66), (0.020, -0.060, -0.66), 0.016, 0.010, "steel_dark", 10)
+    b.beam((0.0, -0.198, 0.30), (0.0, -0.086, -0.62), 0.012, 0.052, 0.012, 0.044, "leather")
 
 
 def _gun_mg_browning(b: ObjBuilder) -> None:
-    b.box((0.0, 0.020, 0.0), (0.092, 0.120, 0.36), "steel_dark")
-    b.box((0.0, 0.090, -0.02), (0.080, 0.030, 0.28), "steel")
-    b.box((0.0, 0.020, 0.190), (0.098, 0.132, 0.026), "steel")
-    b.cylinder((0.0, 0.030, -0.19), (0.0, 0.030, -1.02), 0.027, 0.023, "steel_dark", 12)
-    b.cylinder((0.0, 0.030, -1.02), (0.0, 0.030, -1.085), 0.032, 0.028, "steel", 12)
-    b.cylinder((0.0, 0.030, -0.27), (0.0, 0.030, -0.78), 0.046, 0.043, "steel_dark", 12)
-    for i in range(6):
-        z = -0.32 - i * 0.075
-        b.cylinder((0.0, 0.030, z), (0.0, 0.030, z - 0.030), 0.050, 0.050, "steel", 12)
-    b.cylinder((0.0, 0.036, -0.12), (0.0, 0.036, -0.36), 0.010, 0.010, "steel_dark", 8)
-    b.box((0.0, 0.070, 0.10), (0.042, 0.055, 0.030), "steel_dark")
-    b.box((0.0, 0.090, -0.96), (0.014, 0.060, 0.020), "steel_dark")
-    # Spade grips and trigger.
+    # Medium machine gun: water-cooled jacket with cooling rings, booster, top cover, feed tray,
+    # spade grips, ammo box with belt, and a folding bipod.
+    b.box((0.0, 0.020, 0.0), (0.094, 0.122, 0.36), "steel_dark")
+    b.box((0.0, 0.088, -0.02), (0.082, 0.030, 0.28), "steel")
+    b.box_beveled((0.0, 0.111, -0.03), (0.084, 0.034, 0.26), "steel_dark", 0.012)
+    b.box((0.0, 0.020, 0.190), (0.100, 0.134, 0.028), "steel")
+    b.box((0.0, 0.020, 0.205), (0.062, 0.082, 0.020), "steel_dark")
+    # Rear spade grips, trigger bar, back plate and rear sight.
     for x in (-0.046, 0.046):
-        b.cylinder((x, 0.070, 0.300), (x, -0.025, 0.300), 0.018, 0.020, "wood_dark", 10)
-        b.cylinder((x, 0.070, 0.300), (x, 0.058, 0.300), 0.024, 0.024, "steel_dark", 10)
-    b.beam((-0.060, 0.084, 0.300), (0.060, 0.084, 0.300), 0.028, 0.022, 0.028, 0.022, "steel_dark")
-    b.beam((0.0, 0.050, 0.290), (0.0, 0.000, 0.270), 0.012, 0.010, 0.012, 0.010, "steel_dark")
-    # Ammo box and belt.
-    b.box((-0.135, -0.070, 0.035), (0.140, 0.170, 0.230), "barrel_green")
-    b.box((-0.135, 0.020, 0.035), (0.146, 0.022, 0.236), "metal_rust")
-    b.beam((-0.120, 0.055, 0.005), (-0.030, 0.095, -0.045), 0.036, 0.014, 0.036, 0.014, "gear_dark")
-    for i in range(4):
-        t = i / 3.0
-        p = vmix((-0.118, 0.062, 0.000), (-0.036, 0.098, -0.042), t)
-        b.cylinder(vadd(p, (-0.012, 0.0, 0.0)), vadd(p, (0.012, 0.0, 0.0)), 0.010, 0.010, "brass", 8)
-    # Bipod.
-    b.cylinder((0.0, -0.020, -0.88), (0.235, -0.340, -0.80), 0.012, 0.010, "steel_dark", 8)
-    b.cylinder((0.0, -0.020, -0.88), (-0.235, -0.340, -0.80), 0.012, 0.010, "steel_dark", 8)
-    b.cylinder((0.235, -0.340, -0.80), (0.235, -0.365, -0.80), 0.026, 0.024, "steel_dark", 8)
-    b.cylinder((-0.235, -0.340, -0.80), (-0.235, -0.365, -0.80), 0.026, 0.024, "steel_dark", 8)
+        b.cylinder((x, 0.078, 0.300), (x, 0.090, 0.300), 0.026, 0.026, "steel_dark", 10)
+        b.cylinder((x, 0.070, 0.300), (x, -0.020, 0.300), 0.019, 0.021, "wood_dark", 10)
+        b.cylinder((x, -0.020, 0.300), (x, -0.030, 0.300), 0.024, 0.024, "steel_dark", 10)
+    b.beam((-0.062, 0.084, 0.300), (0.062, 0.084, 0.300), 0.030, 0.024, 0.030, 0.024, "steel_dark")
+    b.beam((0.0, 0.054, 0.288), (0.0, 0.004, 0.272), 0.014, 0.011, 0.014, 0.011, "steel")
+    b.beam((0.0, 0.052, 0.312), (0.0, 0.008, 0.300), 0.012, 0.010, 0.012, 0.010, "steel")
+    b.box((0.0, 0.090, 0.212), (0.030, 0.050, 0.030), "steel")
+    b.box((0.0, 0.120, 0.070), (0.018, 0.030, 0.030), "steel_dark")
+    # Barrel, cooling jacket, recessed cooling rings and ventilated shroud.
+    b.cylinder((0.0, 0.030, -0.18), (0.0, 0.030, -0.98), 0.026, 0.022, "steel_dark", 12)
+    b.cylinder((0.0, 0.030, -0.25), (0.0, 0.030, -0.78), 0.046, 0.043, "steel_dark", 14)
+    for i in range(10):
+        z = -0.285 - i * 0.052
+        b.ring((0.0, 0.030, z), (0.0, 0.030, z - 0.020), 0.054, 0.044, "steel", 14, "steel_dark")
+        for k in range(4):
+            ang = k * math.pi * 0.5 + 0.4
+            hx = math.cos(ang) * 0.049
+            hz = z - 0.010
+            b.box((hx, 0.030 + math.sin(ang) * 0.049, hz), (0.010, 0.010, 0.010), "charred")
+    b.cylinder((0.0, 0.030, -0.78), (0.0, 0.030, -0.90), 0.040, 0.036, "steel", 12)
+    b.ring((0.0, 0.030, -0.98), (0.0, 0.030, -1.085), 0.034, 0.022, "steel", 14, "steel_dark")
+    for k in range(6):
+        ang = k * math.pi / 3.0
+        b.box((math.cos(ang) * 0.030, 0.030 + math.sin(ang) * 0.030, -1.040), (0.016, 0.010, 0.032), "steel_dark", basis_from_euler(0.0, 0.0, math.degrees(ang)))
+    # Carry handle, gas tube, front sight tower.
+    b.cylinder((0.0, 0.128, 0.025), (0.0, 0.128, -0.10), 0.016, 0.016, "wood_dark", 10)
+    for z in (0.025, -0.10):
+        b.beam((0.0, 0.095, z), (0.0, 0.128, z), 0.016, 0.016, 0.016, 0.016, "steel_dark")
+    b.cylinder((0.0, 0.034, -0.10), (0.0, 0.034, -0.36), 0.011, 0.011, "steel", 8)
+    b.box((0.0, 0.086, -0.955), (0.024, 0.070, 0.022), "steel_dark")
+    for sx in (-0.020, 0.020):
+        b.box((sx, 0.078, -0.955), (0.008, 0.052, 0.024), "steel")
+    b.box((0.0, 0.114, -0.955), (0.048, 0.009, 0.024), "steel")
+    # Feed tray cover latch and belt feed chute.
+    b.box((0.0, 0.050, -0.02), (0.105, 0.030, 0.13), "steel_dark")
+    b.beam((-0.050, 0.070, 0.040), (0.050, 0.070, -0.060), 0.052, 0.064, 0.052, 0.064, "gear_dark")
+    for i in range(7):
+        t = i / 6.0
+        p = vmix((-0.060, 0.074, 0.040), (0.010, 0.096, -0.060), t)
+        b.cylinder(vadd(p, (-0.014, 0.0, 0.0)), vadd(p, (0.014, 0.0, 0.0)), 0.010, 0.010, "brass", 8)
+        b.box(vadd(p, (0.0, 0.0, 0.004)), (0.034, 0.020, 0.010), "steel_dark")
+    # Ammunition box with lid seam, latch, handle and stencil.
+    b.box_beveled((-0.160, -0.070, 0.045), (0.150, 0.180, 0.240), "barrel_green", 0.014)
+    b.box((-0.160, -0.070, 0.167), (0.120, 0.110, 0.010), "canvas")
+    b.box((-0.160, -0.070, 0.172), (0.082, 0.032, 0.008), "uniform_ally_dark")
+    b.box((-0.160, 0.022, 0.045), (0.158, 0.022, 0.248), "metal_rust")
+    b.box((-0.160, -0.164, 0.045), (0.158, 0.020, 0.248), "steel_dark")
+    b.beam((-0.20, 0.040, 0.045), (-0.12, 0.040, 0.045), 0.030, 0.022, 0.030, 0.022, "steel")
+    b.box((-0.160, 0.005, 0.170), (0.036, 0.046, 0.020), "steel_dark")
+    for sx in (-0.220, -0.100):
+        b.beam((sx, 0.082, 0.050), (sx, 0.070, -0.040), 0.026, 0.018, 0.026, 0.018, "steel_dark")
+    # Folding bipod with spring collars and spiked feet.
+    for side in (-1.0, 1.0):
+        p0 = (0.0, -0.018, -0.855)
+        p1 = (side * 0.235, -0.335, -0.79)
+        b.beam(p0, p1, 0.024, 0.024, 0.018, 0.018, "steel_dark")
+        b.cylinder(vmix(p0, p1, 0.22), vmix(p0, p1, 0.30), 0.020, 0.020, "steel", 8)
+        b.cylinder((side * 0.235, -0.335, -0.79), (side * 0.235, -0.370, -0.79), 0.028, 0.024, "steel_dark", 8)
+        b.box((side * 0.235, -0.378, -0.79), (0.060, 0.016, 0.070), "metal_rust")
+    b.box((0.0, -0.008, -0.855), (0.060, 0.050, 0.060), "steel")
 
 
 def _gun_rifle_30cal(b: ObjBuilder) -> None:
-    b.beam((0.0, -0.052, 0.11), (0.0, -0.078, 0.42), 0.074, 0.105, 0.080, 0.175, "wood")
-    b.beam((0.0, -0.030, 0.0), (0.0, -0.052, 0.12), 0.060, 0.078, 0.066, 0.088, "wood_dark")
-    b.beam((0.0, -0.012, -0.05), (0.0, 0.004, -0.64), 0.064, 0.078, 0.052, 0.056, "wood")
-    b.beam((0.0, 0.002, -0.07), (0.0, 0.018, -0.62), 0.048, 0.036, 0.040, 0.030, "wood_light")
-    b.beam((0.0, -0.078, 0.42), (0.0, -0.078, 0.437), 0.082, 0.180, 0.082, 0.180, "steel_dark")
-    b.box((0.0, 0.036, -0.04), (0.062, 0.084, 0.30), "steel_dark")
-    b.box((0.0, 0.084, 0.03), (0.044, 0.018, 0.21), "steel")
-    b.cylinder((0.0, 0.040, -0.18), (0.0, 0.038, -1.02), 0.018, 0.012, "steel_dark", 10)
-    b.cylinder((0.0, 0.038, -1.02), (0.0, 0.038, -1.05), 0.016, 0.015, "steel_light", 10)
-    b.box((0.0, 0.080, -1.00), (0.012, 0.050, 0.018), "steel_dark")
-    b.cylinder((0.028, 0.050, 0.075), (0.072, 0.036, 0.060), 0.013, 0.010, "steel", 8)
-    # Scope with mounts, bells, and lenses.
-    b.cylinder((0.0, 0.142, 0.15), (0.0, 0.142, -0.21), 0.027, 0.027, "steel_dark", 12)
-    b.cylinder((0.0, 0.142, -0.20), (0.0, 0.142, -0.27), 0.030, 0.039, "steel_dark", 12)
-    b.cylinder((0.0, 0.142, 0.15), (0.0, 0.142, 0.20), 0.030, 0.034, "steel_dark", 12)
-    b.cylinder((0.0, 0.142, -0.272), (0.0, 0.142, -0.276), 0.035, 0.035, "glass_dark", 12)
-    b.cylinder((0.0, 0.142, 0.200), (0.0, 0.142, 0.204), 0.030, 0.030, "glass_dark", 12)
-    b.cylinder((0.0, 0.165, -0.02), (0.0, 0.190, -0.02), 0.016, 0.016, "steel", 8)
-    b.cylinder((0.030, 0.142, -0.02), (0.052, 0.142, -0.02), 0.014, 0.014, "steel", 8)
-    b.box((0.0, 0.106, -0.10), (0.032, 0.045, 0.030), "steel_dark")
-    b.box((0.0, 0.106, 0.07), (0.032, 0.045, 0.030), "steel_dark")
-    # Trigger group and sling.
-    b.box((0.0, -0.072, 0.01), (0.050, 0.018, 0.13), "steel")
-    b.beam((0.0, -0.034, 0.022), (0.0, -0.072, 0.020), 0.016, 0.012, 0.016, 0.012, "steel_dark")
-    b.beam((0.0, -0.034, 0.112), (0.0, -0.072, 0.114), 0.016, 0.012, 0.016, 0.012, "steel_dark")
-    b.beam((0.0, -0.074, 0.02), (0.0, -0.074, 0.114), 0.018, 0.012, 0.018, 0.012, "steel_dark")
-    b.beam((0.0, -0.026, 0.064), (0.0, -0.050, 0.058), 0.012, 0.010, 0.012, 0.010, "steel_dark")
-    b.beam((0.0, -0.145, 0.27), (0.0, -0.145, 0.42), 0.050, 0.012, 0.044, 0.012, "leather")
+    # Scoped marksman rifle: full stock, handguard, barrel bands, bolt, scope with mounts and sling.
+    b.beam((0.0, -0.072, 0.13), (0.0, -0.082, 0.44), 0.072, 0.110, 0.080, 0.174, "wood")
+    b.beam((0.0, -0.082, 0.44), (0.0, -0.082, 0.458), 0.082, 0.180, 0.082, 0.180, "steel_dark")
+    b.beam((0.0, 0.006, 0.23), (0.0, -0.024, 0.39), 0.050, 0.030, 0.056, 0.046, "wood_light")
+    b.beam((0.0, -0.034, 0.0), (0.0, -0.062, 0.14), 0.060, 0.072, 0.070, 0.098, "wood_dark")
+    b.beam((0.0, -0.098, 0.06), (0.0, -0.112, 0.22), 0.052, 0.052, 0.058, 0.088, "wood")
+    # Forend, upper handguard and finger grooves.
+    b.beam((0.0, -0.014, -0.04), (0.0, -0.008, -0.66), 0.064, 0.078, 0.052, 0.058, "wood")
+    b.beam((0.0, 0.024, -0.08), (0.0, 0.028, -0.60), 0.050, 0.036, 0.042, 0.028, "wood_light")
+    for sx in (-0.010, 0.010):
+        b.beam((sx, -0.044, -0.10), (sx, -0.038, -0.56), 0.018, 0.014, 0.016, 0.014, "wood_dark")
+    # Receiver, bolt, safety, magazine floorplate and trigger group.
+    b.box((0.0, 0.034, -0.04), (0.064, 0.080, 0.30), "steel_dark")
+    b.box((0.0, 0.078, 0.030), (0.046, 0.020, 0.21), "steel")
+    b.box((0.0, -0.050, 0.005), (0.054, 0.022, 0.16), "steel")
+    b.box((0.0, -0.062, -0.020), (0.050, 0.012, 0.085), "steel_dark")
+    b.cylinder((0.032, 0.046, 0.060), (0.060, 0.022, 0.085), 0.014, 0.011, "steel", 8)
+    b.ellipsoid((0.068, 0.016, 0.092), (0.020, 0.020, 0.020), "steel_light", 8, 5)
+    b.box((-0.032, 0.062, 0.020), (0.010, 0.028, 0.028), "steel_dark")
+    b.beam((0.0, -0.032, 0.022), (0.0, -0.064, 0.020), 0.018, 0.012, 0.018, 0.012, "steel_dark")
+    b.beam((0.0, -0.032, 0.112), (0.0, -0.064, 0.114), 0.018, 0.012, 0.018, 0.012, "steel_dark")
+    b.beam((0.0, -0.064, 0.020), (0.0, -0.068, 0.114), 0.020, 0.014, 0.020, 0.014, "steel_dark")
+    b.beam((0.0, -0.030, 0.066), (0.0, -0.060, 0.058), 0.013, 0.011, 0.012, 0.010, "steel")
+    # Barrel, muzzle crown, cleaning rod, bands, bayonet lug and front sight.
+    b.cylinder((0.0, 0.040, -0.18), (0.0, 0.038, -1.01), 0.020, 0.012, "steel_dark", 12)
+    b.ring((0.0, 0.038, -1.01), (0.0, 0.038, -1.06), 0.0165, 0.0095, "steel_light", 12, "steel_dark")
+    b.cylinder((0.0, 0.038, -1.015), (0.0, 0.038, -1.045), 0.007, 0.007, "steel_dark", 8)
+    b.cylinder((0.0, 0.004, -0.58), (0.0, 0.004, -0.99), 0.011, 0.007, "steel", 8)
+    for z in (-0.28, -0.48, -0.66):
+        b.cylinder((0.0, 0.012, z), (0.0, 0.012, z - 0.030), 0.041, 0.040, "steel", 12)
+        b.box((0.0, -0.030, z - 0.015), (0.024, 0.026, 0.022), "steel_dark")
+    b.box((0.0, 0.010, -0.99), (0.036, 0.060, 0.046), "steel_dark")
+    b.box((0.0, 0.068, -1.005), (0.030, 0.022, 0.055), "steel_dark")
+    for sx in (-0.020, 0.020):
+        b.box((sx, 0.086, -1.005), (0.008, 0.048, 0.055), "steel")
+    b.box((0.0, 0.108, -1.005), (0.048, 0.008, 0.055), "steel")
+    # Scope tube, bells, lenses, turrets, rings and mounts.
+    b.cylinder((0.0, 0.146, 0.17), (0.0, 0.146, -0.22), 0.027, 0.027, "steel_dark", 14)
+    b.cylinder((0.0, 0.146, -0.20), (0.0, 0.146, -0.285), 0.030, 0.041, "steel_dark", 14)
+    b.cylinder((0.0, 0.146, 0.15), (0.0, 0.146, 0.215), 0.030, 0.037, "steel_dark", 14)
+    b.ring((0.0, 0.146, -0.285), (0.0, 0.146, -0.295), 0.036, 0.031, "steel", 14, "glass_dark")
+    b.cylinder((0.0, 0.146, -0.298), (0.0, 0.146, -0.300), 0.032, 0.032, "glass_dark", 14)
+    b.cylinder((0.0, 0.146, 0.215), (0.0, 0.146, 0.222), 0.031, 0.031, "glass_dark", 14)
+    b.cylinder((0.0, 0.172, -0.04), (0.0, 0.202, -0.04), 0.017, 0.017, "steel", 10)
+    b.cylinder((0.0, 0.204, -0.04), (0.0, 0.210, -0.04), 0.020, 0.020, "steel_dark", 10)
+    b.cylinder((0.030, 0.146, -0.04), (0.058, 0.146, -0.04), 0.015, 0.015, "steel", 10)
+    b.cylinder((0.060, 0.146, -0.04), (0.066, 0.146, -0.04), 0.018, 0.018, "steel_dark", 10)
+    for z in (-0.15, 0.09):
+        b.ring((0.0, 0.146, z - 0.016), (0.0, 0.146, z + 0.016), 0.033, 0.026, "steel", 14)
+        b.box((0.0, 0.112, z), (0.034, 0.048, 0.030), "steel_dark")
+        b.box((0.0, 0.090, z), (0.052, 0.014, 0.040), "steel")
+    # Sling swivels and leather sling.
+    b.ring((-0.022, -0.140, 0.36), (0.022, -0.140, 0.36), 0.016, 0.010, "steel_dark", 10)
+    b.ring((-0.024, -0.050, -0.53), (0.020, -0.050, -0.53), 0.016, 0.010, "steel_dark", 10)
+    b.beam((0.0, -0.176, 0.32), (0.0, -0.092, -0.50), 0.012, 0.050, 0.012, 0.042, "leather")
 
 
 def _add_view_arm(b: ObjBuilder, palm: Vec3, side: float) -> None:
     elbow = vadd(palm, (0.22 * side, -0.23, 0.34 if side > 0.0 else 0.27))
     cuff = vmix(palm, elbow, 0.12)
-    b.cylinder(cuff, elbow, 0.041, 0.064, "sleeve_ally", 10)
-    b.ellipsoid(elbow, (0.066, 0.066, 0.066), "sleeve_ally", 8, 5)
-    b.cylinder(palm, cuff, 0.040, 0.045, "uniform_ally_dark", 10)
-    b.ellipsoid(palm, (0.044, 0.052, 0.056), "glove", 9, 5)
+    forearm_dir = vnorm(vsub(elbow, palm))
+    b.cylinder(cuff, elbow, 0.043, 0.068, "sleeve_ally", 12)
+    b.ellipsoid(elbow, (0.070, 0.070, 0.070), "sleeve_ally", 9, 5)
+    # Bunched sleeve folds and a strapped cuff.
+    for t, rad in ((0.22, 0.050), (0.44, 0.056), (0.68, 0.061)):
+        p = vmix(cuff, elbow, t)
+        b.cylinder(vadd(p, vmul(forearm_dir, -0.012)), vadd(p, vmul(forearm_dir, 0.012)), rad, rad, "sleeve_ally", 12)
+    b.cylinder(palm, cuff, 0.038, 0.046, "uniform_ally_dark", 12)
+    b.ring(cuff, vadd(cuff, vmul(forearm_dir, 0.032)), 0.050, 0.042, "uniform_ally_dark", 12)
+    b.box(vadd(cuff, (0.036 * side, 0.010, -0.012)), (0.016, 0.024, 0.022), "brass")
+    # Glove palm, knuckle guard, two-joint fingers and thumb.
+    b.ellipsoid(palm, (0.045, 0.052, 0.057), "glove", 10, 6)
+    b.box(vadd(palm, (-0.010 * side, 0.020, -0.016)), (0.056, 0.022, 0.042), "leather_dark")
     for i in range(4):
-        finger = vadd(palm, (-0.028, -0.036 + i * 0.018, -0.014))
-        b.ellipsoid(finger, (0.017, 0.012, 0.032), "glove", 7, 4)
-    thumb = vadd(palm, (0.026, 0.024, 0.002))
-    b.ellipsoid(thumb, (0.016, 0.020, 0.030), "glove", 7, 4)
-    b.box(vadd(elbow, (-0.02 * side, 0.01, -0.02)), (0.036, 0.045, 0.036), "uniform_ally_dark",
+        finger = vadd(palm, (-0.026 + i * 0.018, -0.032 + i * 0.012, -0.016))
+        mid = vadd(finger, (-0.016 * side, -0.014, -0.020))
+        tip = vadd(mid, (-0.012 * side, -0.018, -0.024))
+        b.ellipsoid(finger, (0.016, 0.012, 0.026), "glove", 7, 4)
+        b.cylinder(finger, mid, 0.012, 0.010, "glove", 7)
+        b.ellipsoid(tip, (0.012, 0.010, 0.018), "glove", 7, 4)
+        b.ellipsoid(vadd(finger, (0.002, 0.012, 0.002)), (0.012, 0.008, 0.014), "leather_dark", 6, 4)
+    thumb = vadd(palm, (0.026, 0.020, 0.002))
+    thumb_mid = vadd(thumb, (0.012 * side, 0.018, -0.024))
+    b.cylinder(thumb, thumb_mid, 0.015, 0.013, "glove", 8)
+    b.ellipsoid(vadd(thumb_mid, (0.006 * side, 0.010, -0.016)), (0.014, 0.013, 0.022), "glove", 7, 4)
+    b.box(vadd(elbow, (-0.02 * side, 0.01, -0.02)), (0.038, 0.048, 0.038), "uniform_ally_dark",
           basis_from_euler(0.0, 0.0, 35.0 * side))
 
 
@@ -577,80 +987,193 @@ def _build_view_model(builder_name: str, gun_fn, right_palm: Vec3, left_palm: Ve
 
 
 def _add_soldier_body(b: ObjBuilder, uniform: str, uniform_dark: str, headgear: str) -> None:
-    # Torso: waist, chest, and shoulder yoke.
-    b.beam((0.0, -0.04, 0.0), (0.0, 0.20, 0.0), 0.34, 0.20, 0.40, 0.23, uniform)
+    # Layered tunic: flared skirt, waist, chest, shoulder yoke and collar.
+    b.beam((0.0, -0.16, 0.0), (0.0, -0.02, 0.0), 0.40, 0.25, 0.36, 0.22, uniform)
+    b.box((0.0, -0.135, -0.120), (0.30, 0.09, 0.018), uniform_dark)
+    b.beam((0.0, -0.02, 0.0), (0.0, 0.20, 0.0), 0.35, 0.21, 0.40, 0.23, uniform)
     b.beam((0.0, 0.19, 0.0), (0.0, 0.40, 0.0), 0.40, 0.23, 0.46, 0.25, uniform)
     b.beam((0.0, 0.36, 0.0), (0.0, 0.43, 0.0), 0.48, 0.26, 0.42, 0.24, uniform)
-    # Belt, buckle, and front pouches.
-    b.beam((0.0, -0.03, 0.0), (0.0, 0.03, 0.0), 0.36, 0.215, 0.36, 0.215, "leather_dark")
-    b.box((0.0, 0.0, 0.108), (0.055, 0.038, 0.022), "brass")
-    for x in (-0.13, -0.065, 0.065, 0.13):
-        b.box((x, -0.005, 0.112), (0.050, 0.055, 0.036), "gear")
-        b.box((x, 0.020, 0.130), (0.050, 0.012, 0.012), "leather")
-    # Cross straps and shoulder straps.
-    b.beam((-0.12, 0.04, 0.118), (-0.15, 0.37, 0.100), 0.026, 0.014, 0.028, 0.014, "gear")
-    b.beam((0.12, 0.04, 0.118), (0.15, 0.37, 0.100), 0.026, 0.014, 0.028, 0.014, "gear")
-    b.beam((-0.14, 0.36, 0.105), (-0.13, 0.43, -0.10), 0.028, 0.016, 0.030, 0.016, "gear")
-    b.beam((0.14, 0.36, 0.105), (0.13, 0.43, -0.10), 0.028, 0.016, 0.030, 0.016, "gear")
-    # Collar and neck.
-    b.cylinder((0.0, 0.425, 0.0), (0.0, 0.475, 0.0), 0.088, 0.078, uniform_dark, 10)
-    b.cylinder((0.0, 0.46, 0.0), (0.0, 0.54, 0.0), 0.054, 0.052, "skin", 10)
-    # Head with simple face detail.
-    b.ellipsoid((0.0, 0.635, 0.008), (0.122, 0.145, 0.128), "skin", 12, 7)
-    b.ellipsoid((0.0, 0.565, 0.045), (0.090, 0.065, 0.085), "skin", 10, 5)
-    b.ellipsoid((0.0, 0.625, 0.140), (0.028, 0.042, 0.030), "skin", 8, 4)
-    for x in (-0.055, 0.055):
-        b.ellipsoid((x, 0.663, 0.124), (0.026, 0.011, 0.012), "uniform_enemy_dark", 6, 3)
-    for x in (-0.127, 0.127):
-        b.ellipsoid((x, 0.632, 0.0), (0.024, 0.044, 0.024), "skin", 6, 4)
+    b.ellipsoid((0.0, 0.405, 0.0), (0.235, 0.070, 0.135), uniform, 12, 5)
+    # Tunic front closure, buttons, pockets with flaps, and lower vents.
+    b.box((0.0, 0.17, 0.118), (0.030, 0.42, 0.016), uniform_dark)
+    for by in (0.02, 0.11, 0.20, 0.29, 0.37):
+        b.ellipsoid((0.0, by, 0.132), (0.012, 0.012, 0.007), "brass", 6, 4)
+    for side in (-1.0, 1.0):
+        b.box((side * 0.115, 0.305, 0.116), (0.115, 0.105, 0.022), uniform_dark)
+        b.box((side * 0.115, 0.356, 0.128), (0.122, 0.030, 0.018), uniform)
+        b.ellipsoid((side * 0.115, 0.348, 0.140), (0.009, 0.009, 0.006), "brass", 6, 4)
+        b.box((side * 0.125, 0.035, 0.112), (0.105, 0.085, 0.020), uniform_dark)
+        b.box((side * 0.125, 0.078, 0.122), (0.112, 0.026, 0.016), uniform)
+    # Wide web belt, brass buckle, keeper loops and ammunition pouches all around.
+    b.beam((0.0, -0.03, 0.0), (0.0, 0.03, 0.0), 0.365, 0.224, 0.365, 0.224, "leather_dark")
+    b.box((0.0, 0.0, 0.116), (0.062, 0.044, 0.022), "brass")
+    b.box((0.0, 0.0, 0.128), (0.034, 0.020, 0.012), "brass")
+    for x in (-0.17, -0.095, 0.095, 0.17):
+        b.box((x, -0.002, 0.114), (0.058, 0.064, 0.040), "gear")
+        b.box((x, 0.028, 0.132), (0.062, 0.014, 0.014), "leather")
+        b.ellipsoid((x, 0.014, 0.140), (0.008, 0.008, 0.005), "brass", 6, 4)
+        b.box((x, -0.040, 0.122), (0.050, 0.012, 0.020), "gear_dark")
+    for x in (-0.155, 0.155):
+        b.box((x, 0.0, -0.112), (0.062, 0.072, 0.040), "gear")
+        b.box((x, 0.024, -0.130), (0.064, 0.014, 0.014), "leather")
+    # Y-straps / suspenders with adjusters and a brass cross strap.
+    for side in (-1.0, 1.0):
+        b.beam((side * 0.115, 0.04, 0.120), (side * 0.130, 0.37, 0.112), 0.030, 0.014, 0.032, 0.014, "gear")
+        b.beam((side * 0.130, 0.37, 0.112), (side * 0.125, 0.43, -0.105), 0.032, 0.016, 0.034, 0.016, "gear")
+        b.box((side * 0.122, 0.24, 0.126), (0.040, 0.022, 0.014), "leather")
+        b.box((side * 0.122, 0.24, 0.134), (0.020, 0.014, 0.008), "brass")
+        b.beam((side * 0.125, 0.43, -0.105), (side * 0.06, 0.37, -0.128), 0.028, 0.014, 0.028, 0.014, "gear")
+    b.beam((-0.115, 0.22, 0.125), (0.115, 0.22, 0.125), 0.032, 0.016, 0.032, 0.016, "gear")
+    # Collar, neck, shirt collar points and throat strap.
+    b.cylinder((0.0, 0.425, 0.0), (0.0, 0.480, 0.0), 0.090, 0.078, uniform_dark, 12)
+    b.box((0.0, 0.468, 0.055), (0.060, 0.045, 0.035), uniform)
+    b.box((0.0, 0.468, -0.062), (0.070, 0.050, 0.022), uniform_dark)
+    b.cylinder((0.0, 0.465, 0.0), (0.0, 0.535, 0.0), 0.056, 0.052, "skin", 12)
+    # Collar insignia tabs.
+    for side in (-1.0, 1.0):
+        b.box((side * 0.060, 0.447, 0.078), (0.030, 0.028, 0.010), uniform_dark, basis_from_euler(0.0, 22.0 * side, 0.0))
+        b.box((side * 0.062, 0.452, 0.084), (0.014, 0.010, 0.006), "brass", basis_from_euler(0.0, 22.0 * side, 0.0))
+    # Head: cranium, jaw, brow, nose, mouth, ears and hair line under the headgear.
+    b.ellipsoid((0.0, 0.638, 0.008), (0.122, 0.142, 0.128), "skin", 14, 9)
+    b.ellipsoid((0.0, 0.566, 0.045), (0.092, 0.068, 0.088), "skin", 12, 6)
+    b.ellipsoid((0.0, 0.610, 0.122), (0.078, 0.035, 0.038), "skin", 10, 5)
+    b.ellipsoid((0.0, 0.626, 0.142), (0.026, 0.038, 0.030), "skin", 8, 5)
+    b.ellipsoid((0.0, 0.592, 0.140), (0.032, 0.016, 0.024), "skin_dark", 8, 4)
+    b.box((0.0, 0.554, 0.128), (0.050, 0.008, 0.010), "skin_dark")
+    b.ellipsoid((0.0, 0.540, 0.102), (0.062, 0.030, 0.052), "skin", 10, 5)
+    for side in (-1.0, 1.0):
+        b.ellipsoid((side * 0.050, 0.655, 0.108), (0.026, 0.018, 0.020), "skin", 8, 5)
+        b.ellipsoid((side * 0.050, 0.660, 0.124), (0.010, 0.010, 0.007), "charred", 7, 4)
+        b.box((side * 0.050, 0.688, 0.120), (0.042, 0.010, 0.016), "charred", basis_from_euler(0.0, 0.0, -6.0 * side))
+        b.ellipsoid((side * 0.125, 0.630, 0.0), (0.024, 0.044, 0.026), "skin", 7, 5)
+        b.ellipsoid((side * 0.122, 0.632, 0.004), (0.012, 0.026, 0.016), "skin_dark", 6, 4)
+    b.ellipsoid((0.0, 0.700, -0.010), (0.118, 0.075, 0.122), "gear_dark", 10, 5)
     # Headgear variants.
     if headgear == "helmet_ally":
-        b.ellipsoid((0.0, 0.710, 0.0), (0.178, 0.122, 0.198), "helmet_ally", 12, 6, lat_min=-0.25)
-        b.ellipsoid((0.0, 0.650, 0.0), (0.198, 0.030, 0.218), "helmet_ally", 12, 4)
-        b.beam((0.0, 0.635, -0.10), (0.0, 0.520, -0.10), 0.025, 0.016, 0.025, 0.016, "gear_dark")
+        b.ellipsoid((0.0, 0.722, 0.0), (0.176, 0.120, 0.198), "helmet_ally", 16, 8, lat_min=-0.20)
+        b.ellipsoid((0.0, 0.660, 0.0), (0.198, 0.032, 0.220), "helmet_ally", 16, 5)
+        b.ring((0.0, 0.650, 0.0), (0.0, 0.662, 0.0), 0.204, 0.194, "helmet_rim", 16)
+        for i in range(10):
+            ang = 2.0 * math.pi * i / 10.0
+            b.ellipsoid((math.cos(ang) * 0.190, 0.668, math.sin(ang) * 0.210), (0.010, 0.010, 0.010), "steel_dark", 5, 3)
+        b.ring((0.0, 0.706, 0.0), (0.0, 0.722, 0.0), 0.181, 0.172, "gear_dark", 16, caps=False)
+        b.beam((0.0, 0.640, -0.185), (0.0, 0.515, -0.105), 0.028, 0.014, 0.026, 0.014, "gear_dark")
+        for side in (-1.0, 1.0):
+            b.beam((side * 0.150, 0.648, 0.060), (side * 0.090, 0.520, 0.090), 0.020, 0.012, 0.018, 0.010, "gear_dark")
+            b.box((side * 0.092, 0.545, 0.096), (0.022, 0.020, 0.012), "brass")
+        b.box((0.0, 0.742, 0.170), (0.030, 0.022, 0.012), "helmet_rim")
     elif headgear == "helmet_enemy":
-        b.ellipsoid((0.0, 0.712, 0.0), (0.180, 0.120, 0.202), "helmet_enemy", 12, 6, lat_min=-0.22)
-        b.ellipsoid((0.0, 0.655, -0.010), (0.205, 0.048, 0.225), "helmet_enemy", 12, 4)
-        b.ellipsoid((0.0, 0.652, 0.135), (0.150, 0.020, 0.055), "helmet_rim", 10, 4)
-        b.beam((0.0, 0.625, -0.12), (0.0, 0.505, -0.09), 0.025, 0.016, 0.025, 0.016, "gear_dark")
+        b.ellipsoid((0.0, 0.728, 0.0), (0.178, 0.124, 0.202), "helmet_enemy", 16, 8, lat_min=-0.22)
+        b.ellipsoid((0.0, 0.664, -0.010), (0.206, 0.056, 0.228), "helmet_enemy", 16, 6)
+        b.ellipsoid((0.0, 0.654, 0.140), (0.150, 0.022, 0.062), "helmet_rim", 14, 5)
+        b.ring((0.0, 0.632, -0.012), (0.0, 0.646, -0.012), 0.210, 0.198, "helmet_rim", 16)
+        for side in (-1.0, 1.0):
+            b.ellipsoid((side * 0.196, 0.670, -0.012), (0.022, 0.032, 0.024), "steel_dark", 7, 4)
+            b.cylinder((side * 0.198, 0.668, -0.012), (side * 0.214, 0.668, -0.012), 0.014, 0.010, "steel", 7)
+            b.beam((side * 0.155, 0.648, 0.065), (side * 0.088, 0.512, 0.086), 0.020, 0.012, 0.018, 0.010, "gear_dark")
+            b.box((side * 0.090, 0.535, 0.092), (0.022, 0.020, 0.012), "brass")
+        b.beam((0.0, 0.640, -0.195), (0.0, 0.510, -0.110), 0.028, 0.014, 0.026, 0.014, "gear_dark")
+        b.box((0.0, 0.742, 0.172), (0.034, 0.026, 0.012), "helmet_rim")
     else:
-        b.cylinder((0.0, 0.715, -0.005), (0.0, 0.770, -0.005), 0.145, 0.155, "uniform_officer", 12)
-        b.cylinder((0.0, 0.765, -0.005), (0.0, 0.800, -0.005), 0.160, 0.150, "uniform_officer", 12)
-        b.ellipsoid((0.0, 0.802, 0.000), (0.155, 0.032, 0.170), "uniform_officer", 12, 4)
-        b.ellipsoid((0.0, 0.745, 0.155), (0.118, 0.016, 0.092), "leather_dark", 10, 4)
-        b.box((0.0, 0.778, 0.152), (0.028, 0.028, 0.014), "brass")
-        b.cylinder((0.0, 0.715, -0.005), (0.0, 0.738, -0.005), 0.150, 0.150, "gear_dark", 12)
-    # Backpack, bedroll, and canteen.
-    b.beam((0.0, 0.105, -0.190), (0.0, 0.385, -0.190), 0.300, 0.135, 0.325, 0.145, "canvas_dark")
-    b.beam((0.0, 0.310, -0.265), (0.0, 0.395, -0.255), 0.305, 0.028, 0.290, 0.025, "canvas")
-    b.cylinder((-0.185, 0.420, -0.205), (0.185, 0.420, -0.205), 0.054, 0.054, "canvas", 10)
-    b.cylinder((-0.190, 0.420, -0.205), (-0.170, 0.420, -0.205), 0.059, 0.059, "leather", 10)
-    b.cylinder((0.170, 0.420, -0.205), (0.190, 0.420, -0.205), 0.059, 0.059, "leather", 10)
-    b.box((-0.12, 0.23, -0.270), (0.030, 0.25, 0.020), "leather")
-    b.box((0.12, 0.23, -0.270), (0.030, 0.25, 0.020), "leather")
-    b.ellipsoid((-0.205, -0.010, -0.020), (0.050, 0.082, 0.045), "gear", 8, 5)
-    b.cylinder((-0.205, 0.060, -0.020), (-0.205, 0.095, -0.020), 0.020, 0.018, "steel_dark", 8)
-    # Side arm pouch and map case.
-    b.box((0.200, 0.020, 0.015), (0.036, 0.10, 0.11), "gear")
-    b.beam((0.0, 0.220, 0.116), (0.0, 0.320, 0.112), 0.16, 0.018, 0.16, 0.018, uniform_dark)
-    b.box((0.0, 0.135, 0.122), (0.052, 0.052, 0.020), "gear_dark")
+        b.cylinder((0.0, 0.710, -0.005), (0.0, 0.738, -0.005), 0.148, 0.156, "uniform_officer", 16)
+        b.cylinder((0.0, 0.732, -0.005), (0.0, 0.746, -0.005), 0.160, 0.162, "gear_dark", 16)
+        b.cylinder((0.0, 0.744, -0.005), (0.0, 0.788, -0.005), 0.168, 0.182, "uniform_officer", 16)
+        b.ellipsoid((0.0, 0.802, -0.012), (0.186, 0.036, 0.190), "uniform_officer", 16, 5)
+        b.ellipsoid((0.0, 0.754, 0.152), (0.140, 0.018, 0.098), "leather_dark", 12, 5)
+        b.ellipsoid((0.0, 0.760, 0.160), (0.132, 0.012, 0.090), "leather", 12, 4)
+        b.box((0.0, 0.802, 0.166), (0.040, 0.040, 0.012), "brass")
+        b.ellipsoid((0.0, 0.804, 0.173), (0.016, 0.016, 0.008), "cloth_white", 7, 4)
+        b.beam((-0.140, 0.738, 0.095), (0.140, 0.738, 0.095), 0.018, 0.016, 0.018, 0.016, "brass")
+        for side in (-1.0, 1.0):
+            b.beam((side * 0.145, 0.700, 0.060), (side * 0.095, 0.510, 0.086), 0.020, 0.012, 0.018, 0.010, "gear_dark")
+            b.box((side * 0.150, 0.426, 0.100), (0.070, 0.026, 0.030), "gear_dark", basis_from_euler(0.0, 0.0, -8.0 * side))
+            b.box((side * 0.158, 0.436, 0.114), (0.030, 0.014, 0.010), "brass", basis_from_euler(0.0, 0.0, -8.0 * side))
+    # Backpack with flap, straps, buckles, bedroll and mess tin.
+    b.box_beveled((0.0, 0.245, -0.195), (0.315, 0.300, 0.150), "canvas_dark", 0.022)
+    b.box((0.0, 0.355, -0.200), (0.326, 0.105, 0.160), "canvas")
+    b.box((0.0, 0.300, -0.274), (0.250, 0.030, 0.016), "canvas")
+    for side in (-1.0, 1.0):
+        b.box((side * 0.120, 0.230, -0.274), (0.032, 0.250, 0.020), "leather")
+        b.box((side * 0.120, 0.290, -0.286), (0.044, 0.036, 0.014), "brass")
+        b.box((side * 0.120, 0.145, -0.282), (0.040, 0.030, 0.014), "steel_dark")
+        b.box((side * 0.165, 0.255, -0.205), (0.030, 0.170, 0.110), "gear")
+    b.cylinder((-0.190, 0.420, -0.205), (0.190, 0.420, -0.205), 0.056, 0.056, "canvas", 12)
+    for side in (-1.0, 1.0):
+        b.cylinder((side * 0.172, 0.420, -0.205), (side * 0.198, 0.420, -0.205), 0.061, 0.061, "leather", 12)
+        b.ring((side * 0.150, 0.420, -0.205), (side * 0.164, 0.420, -0.205), 0.061, 0.055, "leather_dark", 12)
+    b.ellipsoid((-0.080, 0.470, -0.180), (0.060, 0.045, 0.045), "steel", 9, 5)
+    b.box((-0.080, 0.470, -0.150), (0.090, 0.060, 0.015), "steel_dark")
+    # Canteen, bread bag, entrenching tool, bayonet scabbard and map case.
+    b.ellipsoid((-0.210, -0.020, -0.030), (0.054, 0.090, 0.050), "gear", 10, 6)
+    b.cylinder((-0.210, 0.060, -0.030), (-0.210, 0.102, -0.030), 0.024, 0.020, "steel_dark", 9)
+    b.cylinder((-0.210, 0.088, -0.030), (-0.210, 0.100, -0.030), 0.028, 0.028, "steel", 9)
+    b.box((-0.212, 0.005, -0.002), (0.024, 0.130, 0.085), "leather")
+    b.box((0.212, 0.020, 0.000), (0.050, 0.120, 0.130), "gear")
+    b.box((0.216, 0.078, 0.000), (0.056, 0.036, 0.136), "canvas_dark")
+    b.ellipsoid((0.216, 0.070, 0.072), (0.012, 0.012, 0.008), "brass", 6, 4)
+    b.beam((0.150, -0.160, -0.100), (0.260, 0.060, -0.120), 0.030, 0.045, 0.030, 0.045, "leather_dark")
+    b.box((0.268, 0.085, -0.125), (0.090, 0.110, 0.045), "steel_dark")
+    b.box((0.172, -0.085, -0.110), (0.048, 0.045, 0.030), "steel")
+    b.box((0.280, 0.030, -0.120), (0.040, 0.070, 0.025), "wood_dark")
+    b.beam((-0.170, -0.170, -0.060), (-0.150, 0.130, -0.120), 0.040, 0.020, 0.036, 0.020, "wood")
+    b.box((-0.195, 0.145, -0.122), (0.100, 0.070, 0.030), "steel_dark")
+    b.box((0.0, 0.150, 0.126), (0.080, 0.075, 0.020), "gear_dark")
+    # Chest bandolier, rank chevrons and map case strap.
+    b.beam((0.155, 0.400, 0.105), (-0.155, 0.110, 0.126), 0.036, 0.014, 0.036, 0.014, "canvas_dark")
+    b.beam((0.155, 0.400, 0.105), (-0.155, 0.110, 0.126), 0.020, 0.010, 0.020, 0.010, "leather")
+    for i in range(4):
+        t = 0.18 + i * 0.18
+        p = vmix((0.155, 0.400, 0.112), (-0.155, 0.110, 0.132), t)
+        b.cylinder(vadd(p, (-0.010, 0.012, 0.0)), vadd(p, (0.010, 0.012, 0.0)), 0.012, 0.012, "brass", 8)
     if headgear == "cap":
-        b.box((0.10, 0.345, 0.128), (0.055, 0.020, 0.014), "brass")
-        b.beam((-0.12, 0.32, 0.124), (0.12, 0.32, 0.124), 0.02, 0.012, 0.02, 0.012, "brass")
+        b.box((0.100, 0.350, 0.130), (0.055, 0.022, 0.014), "brass")
+        b.beam((-0.120, 0.320, 0.126), (0.120, 0.320, 0.126), 0.022, 0.014, 0.022, 0.014, "brass")
+        for i in range(3):
+            b.box((-0.060 + i * 0.060, 0.362, 0.132), (0.040, 0.018, 0.010), "cloth_red" if i != 1 else "cloth_white")
+    elif headgear == "helmet_ally":
+        b.box((-0.160, 0.360, 0.110), (0.052, 0.020, 0.012), "gear_dark")
+        b.box((-0.160, 0.360, 0.118), (0.040, 0.010, 0.008), "cloth_olive")
+    else:
+        for i in range(2):
+            b.box((0.150, 0.350 - i * 0.030, 0.112), (0.048, 0.014, 0.012), "cloth_white")
+        b.box((0.150, 0.336, 0.120), (0.032, 0.030, 0.010), "charred")
 
 
 def _build_leg(b: ObjBuilder, uniform: str, uniform_dark: str) -> None:
-    b.cylinder((0.0, -0.01, 0.0), (0.0, -0.36, 0.012), 0.092, 0.078, uniform, 10)
-    b.ellipsoid((0.0, -0.37, 0.014), (0.078, 0.068, 0.088), uniform_dark, 8, 5)
-    b.cylinder((0.0, -0.38, 0.008), (0.0, -0.67, -0.010), 0.074, 0.056, uniform, 10)
-    b.cylinder((0.0, -0.57, -0.002), (0.0, -0.695, -0.012), 0.067, 0.060, "leather", 10)
-    b.cylinder((0.0, -0.595, -0.003), (0.0, -0.611, -0.004), 0.070, 0.070, "gear_dark", 10)
-    b.cylinder((0.0, -0.655, -0.008), (0.0, -0.671, -0.010), 0.066, 0.066, "gear_dark", 10)
-    b.ellipsoid((0.0, -0.735, 0.040), (0.072, 0.056, 0.130), "leather_dark", 9, 5)
-    b.ellipsoid((0.0, -0.750, 0.108), (0.066, 0.042, 0.090), "leather_dark", 9, 5)
-    b.box((0.0, -0.786, 0.045), (0.132, 0.028, 0.270), "leather_dark")
-    b.box((0.0, -0.760, -0.055), (0.105, 0.080, 0.045), "leather_dark")
-    b.box((0.0, -0.100, 0.010), (0.155, 0.022, 0.160), "gear_dark")
+    # Trousers with thigh, knee reinforcement, wrapped puttee/gaiters and laced boot.
+    b.cylinder((0.0, -0.01, 0.0), (0.0, -0.19, 0.006), 0.094, 0.086, uniform, 12)
+    b.cylinder((0.0, -0.18, 0.006), (0.0, -0.37, 0.013), 0.085, 0.076, uniform, 12)
+    for y, r in ((-0.10, 0.090), (-0.25, 0.081)):
+        b.cylinder((0.0, y - 0.012, 0.007), (0.0, y + 0.012, 0.007), r, r, uniform, 12)
+    b.ellipsoid((0.0, -0.37, 0.014), (0.080, 0.070, 0.090), uniform_dark, 10, 6)
+    b.box((0.0, -0.37, 0.094), (0.118, 0.105, 0.022), "leather_dark")
+    b.cylinder((0.0, -0.38, 0.008), (0.0, -0.60, -0.004), 0.075, 0.062, uniform, 12)
+    # Puttees / rolled gaiter wraps.
+    b.cylinder((0.0, -0.47, 0.002), (0.0, -0.685, -0.012), 0.067, 0.058, uniform_dark, 12)
+    for i in range(7):
+        y = -0.485 - i * 0.028
+        r = 0.070 - i * 0.0017
+        b.cylinder((0.0, y, 0.001), (0.0, y - 0.013, -0.001), r, r, uniform, 12)
+    # Ankle boot: upper, heel counter, toe cap, sole, welt, laces and eyelets.
+    b.cylinder((0.0, -0.64, -0.010), (0.0, -0.715, -0.005), 0.064, 0.061, "leather", 12)
+    b.ellipsoid((0.0, -0.735, 0.040), (0.072, 0.058, 0.130), "leather", 11, 6)
+    b.ellipsoid((0.0, -0.750, 0.118), (0.068, 0.044, 0.094), "leather", 11, 6)
+    b.ellipsoid((0.0, -0.758, 0.142), (0.060, 0.036, 0.060), "leather_dark", 9, 5)
+    b.box_beveled((0.0, -0.786, 0.045), (0.136, 0.028, 0.276), "leather_dark", 0.010)
+    b.box((0.0, -0.770, 0.045), (0.140, 0.018, 0.282), "leather")
+    b.box((0.0, -0.762, -0.058), (0.108, 0.085, 0.048), "leather_dark")
+    b.box((0.0, -0.808, -0.042), (0.112, 0.030, 0.095), "charred")
+    b.box((0.0, -0.808, 0.140), (0.110, 0.024, 0.085), "charred")
+    for i in range(4):
+        z = 0.018 + i * 0.032
+        y = -0.700 - i * 0.008
+        b.beam((-0.034, y, z), (0.034, y - 0.004, z + 0.012), 0.008, 0.006, 0.008, 0.006, "canvas_dark")
+        for side in (-1.0, 1.0):
+            b.ellipsoid((side * 0.036, y, z + 0.004), (0.008, 0.008, 0.006), "brass", 5, 3)
+    b.box((0.0, -0.690, -0.070), (0.030, 0.120, 0.020), "leather")
+    # Upper thigh strap and torn cloth tie.
+    b.box((0.0, -0.100, 0.010), (0.158, 0.024, 0.164), "gear_dark")
+    b.box((0.060, -0.100, 0.094), (0.032, 0.036, 0.018), "brass")
 
 
 def _build_arm(b: ObjBuilder, side: float, sleeve: str, uniform_dark: str, glove: str) -> None:
@@ -662,54 +1185,93 @@ def _build_arm(b: ObjBuilder, side: float, sleeve: str, uniform_dark: str, glove
         elbow = (0.040, -0.260, 0.240)
         wrist = (0.280, -0.160, 0.440)
         hand = (0.360, -0.150, 0.480)
-    b.ellipsoid((0.0, 0.0, 0.0), (0.088, 0.080, 0.088), sleeve, 10, 5)
-    b.cylinder((0.0, 0.0, 0.0), elbow, 0.070, 0.058, sleeve, 10)
-    b.ellipsoid(elbow, (0.060, 0.060, 0.062), sleeve, 8, 5)
-    b.cylinder(elbow, wrist, 0.058, 0.043, sleeve, 10)
-    b.cylinder(wrist, vmix(elbow, wrist, 0.25), 0.044, 0.048, uniform_dark, 10)
-    b.ellipsoid(hand, (0.044, 0.048, 0.058), glove, 9, 5)
+    # Shoulder, epaulette, upper sleeve, elbow patch and bunched forearm sleeve.
+    b.ellipsoid((0.0, 0.0, 0.0), (0.090, 0.082, 0.090), sleeve, 11, 6)
+    b.box((0.0, 0.056, 0.0), (0.070, 0.022, 0.100), uniform_dark)
+    b.ellipsoid((0.012 * side, 0.062, 0.004), (0.014, 0.010, 0.014), "brass", 6, 4)
+    upper_dir = vnorm(vsub(elbow, (0.0, 0.0, 0.0)))
+    b.cylinder((0.0, 0.0, 0.0), elbow, 0.071, 0.058, sleeve, 11)
+    for t, r in ((0.30, 0.066), (0.62, 0.062)):
+        p = vmix((0.0, 0.0, 0.0), elbow, t)
+        b.cylinder(vadd(p, vmul(upper_dir, -0.011)), vadd(p, vmul(upper_dir, 0.011)), r, r, sleeve, 11)
+    b.ellipsoid(elbow, (0.062, 0.062, 0.064), sleeve, 9, 6)
+    b.box(vadd(elbow, (-0.030 * side, 0.010, -0.020)), (0.050, 0.076, 0.030), uniform_dark,
+          basis_from_euler(0.0, 0.0, 20.0 * side))
+    fore_dir = vnorm(vsub(wrist, elbow))
+    b.cylinder(elbow, wrist, 0.058, 0.043, sleeve, 11)
+    for t, r in ((0.34, 0.054), (0.66, 0.049)):
+        p = vmix(elbow, wrist, t)
+        b.cylinder(vadd(p, vmul(fore_dir, -0.011)), vadd(p, vmul(fore_dir, 0.011)), r, r, sleeve, 11)
+    # Cuff, strap, watch face, glove gauntlet and palm.
+    b.cylinder(wrist, vmix(elbow, wrist, 0.25), 0.044, 0.049, uniform_dark, 11)
+    b.ring(vmix(elbow, wrist, 0.30), vmix(elbow, wrist, 0.42), 0.047, 0.041, "leather_dark", 11)
+    b.ellipsoid(vmix(elbow, wrist, 0.36), (0.052, 0.052, 0.052), glove, 9, 5)
+    b.ellipsoid(hand, (0.045, 0.049, 0.059), glove, 10, 6)
+    b.box(vadd(hand, (0.020 * side, 0.018, -0.030)), (0.052, 0.030, 0.030), "leather_dark",
+          basis_from_euler(0.0, 0.0, 12.0 * side))
     for i in range(4):
         offset = -0.034 + i * 0.017
-        b.ellipsoid(
-            vadd(hand, (-0.030 * side, 0.010 + offset * 0.25, 0.030 + offset * 0.5)),
-            (0.017, 0.013, 0.036),
-            glove,
-            7,
-            4,
-        )
-    b.ellipsoid(vadd(hand, (0.026, 0.028, -0.012)), (0.017, 0.022, 0.030), glove, 7, 4)
-    b.box(vadd(vmix((0.0, 0.0, 0.0), elbow, 0.55), (0.040 * side, 0.0, 0.020)), (0.030, 0.070, 0.040),
+        base = vadd(hand, (-0.030 * side, 0.010 + offset * 0.25, 0.030 + offset * 0.5))
+        b.ellipsoid(base, (0.017, 0.013, 0.036), glove, 8, 5)
+        b.ellipsoid(vadd(base, (-0.016 * side, -0.004, 0.006)), (0.012, 0.011, 0.022), glove, 7, 4)
+    b.ellipsoid(vadd(hand, (0.026, 0.028, -0.012)), (0.018, 0.023, 0.032), glove, 8, 5)
+    b.ellipsoid(vadd(hand, (-0.006, 0.034, -0.026)), (0.022, 0.014, 0.018), glove, 7, 4)
+    b.box(vadd(vmix((0.0, 0.0, 0.0), elbow, 0.55), (0.040 * side, 0.0, 0.020)), (0.032, 0.072, 0.042),
           uniform_dark)
+    # Sleeve rank chevron and shoulder patch.
+    b.box(vadd(vmix((0.0, 0.0, 0.0), elbow, 0.78), (0.058 * side, 0.0, 0.030)), (0.014, 0.048, 0.038), "gear_dark")
+    for k in range(2):
+        b.box(vadd(vmix((0.0, 0.0, 0.0), elbow, 0.78), (0.066 * side, 0.016 - k * 0.030, 0.030)),
+              (0.008, 0.012, 0.034), "cloth_olive", basis_from_euler(0.0, 0.0, 0.0))
 
 
 def _prop_crate(b: ObjBuilder) -> None:
-    # Supply crate, base at y=0, footprint 1.2 x 0.9 x 0.95.
-    b.box((0.0, 0.43, 0.0), (1.08, 0.78, 0.84), "wood_dark")
-    for sy in (0.16, 0.43, 0.70):
-        for sz in (-0.44, 0.44):
-            b.box((0.0, sy, sz), (1.16, 0.17, 0.045), "wood")
-            b.box((0.0, sy + 0.045, sz * 1.08), (1.0, 0.025, 0.018), "wood_light")
-        for sx in (-0.55, 0.55):
-            b.box((sx, sy, 0.0), (0.045, 0.17, 0.88), "wood")
-    for sx in (-0.30, 0.0, 0.30):
-        b.box((sx, 0.86, 0.0), (0.27, 0.05, 0.90), "wood_light")
+    # Supply crate: framed plank box, base at y=0, footprint ~1.2 x 0.9 x 0.95.
+    b.box((0.0, 0.42, 0.0), (1.02, 0.72, 0.80), "wood_dark")
+    # Horizontal side boards with slight gaps and alternating tones.
+    for side in (-1.0, 1.0):
+        for i in range(4):
+            y = 0.16 + i * 0.178
+            mat = "wood" if (i + (1 if side > 0 else 0)) % 2 == 0 else "wood_light"
+            b.box((0.0, y, side * 0.415), (1.02, 0.156, 0.034), mat)
+            b.box((side * 0.515, y, 0.0), (0.034, 0.156, 0.80), mat)
+            for sx in (-0.40, 0.0, 0.40):
+                b.ellipsoid((sx, y, side * 0.435), (0.012, 0.012, 0.008), "steel_dark", 5, 3)
+                b.ellipsoid((side * 0.535, y, sx), (0.008, 0.012, 0.012), "steel_dark", 5, 3)
+    # Lid planks with slight overhang.
+    for i in range(4):
+        x = -0.36 + i * 0.24
+        b.box((x, 0.82, 0.0), (0.225, 0.05, 0.86), "wood_light" if i % 2 == 0 else "wood")
+    # Vertical corner battens and diagonal braces on both front/back faces.
     for sx in (-0.56, 0.56):
         for sz in (-0.45, 0.45):
-            b.box((sx, 0.435, sz), (0.065, 0.86, 0.065), "steel_dark")
-            b.box((sx, 0.855, sz), (0.08, 0.035, 0.08), "steel")
-    for sz in (-0.45, 0.45):
-        b.beam((-0.52, 0.78, sz), (0.52, 0.78, sz), 0.06, 0.07, 0.06, 0.07, "steel_dark")
-        b.beam((-0.52, 0.10, sz), (0.52, 0.10, sz), 0.06, 0.06, 0.06, 0.06, "steel_dark")
-    # Stencil plate and rope handles.
-    b.box((0.0, 0.45, 0.465), (0.36, 0.20, 0.018), "canvas")
-    b.box((0.0, 0.45, 0.475), (0.27, 0.035, 0.010), "uniform_ally_dark")
+            b.box((sx, 0.43, sz), (0.070, 0.86, 0.070), "wood_dark")
+            b.box((sx, 0.84, sz), (0.090, 0.034, 0.090), "steel_dark")
+        for sz in (-0.452, 0.452):
+            b.beam((sx - 0.46, 0.10, sz), (sx + 0.46, 0.76, sz), 0.060, 0.070, 0.060, 0.070, "wood_dark",
+                   (0.0, 0.0, 1.0))
+            b.beam((sx + 0.46, 0.10, sz), (sx - 0.46, 0.76, sz), 0.060, 0.070, 0.060, 0.070, "wood_dark",
+                   (0.0, 0.0, 1.0))
+            b.beam((sx - 0.46, 0.10, sz), (sx + 0.46, 0.76, sz), 0.045, 0.055, 0.045, 0.055, "wood",
+                   (0.0, 0.0, 1.0))
+    # Steel banding around the lid and base.
+    for sy in (0.83, 0.06):
+        for sz in (-0.452, 0.452):
+            b.box((0.0, sy, sz), (1.16, 0.045, 0.018), "steel_dark")
+        for sx in (-0.562, 0.562):
+            b.box((sx, sy, 0.0), (0.018, 0.045, 0.90), "steel_dark")
+    # Stencil plate, rope handles and small ammo tin tucked on top corner.
+    b.box((0.0, 0.45, 0.466), (0.36, 0.20, 0.018), "canvas")
+    b.box((0.0, 0.45, 0.476), (0.27, 0.035, 0.010), "uniform_ally_dark")
+    b.box((-0.09, 0.42, 0.478), (0.07, 0.028, 0.008), "uniform_ally_dark")
     for sx in (-0.585, 0.585):
         b.cylinder((sx, 0.56, -0.16), (sx + (0.04 if sx > 0 else -0.04), 0.50, -0.16), 0.018, 0.018, "canvas_dark", 7)
         b.cylinder((sx + (0.04 if sx > 0 else -0.04), 0.50, -0.16), (sx, 0.44, -0.16), 0.018, 0.018, "canvas_dark", 7)
-    # Small ammo tin tucked on top corner.
-    b.box((0.38, 0.96, 0.04), (0.28, 0.15, 0.34), "barrel_green")
-    b.box((0.38, 1.04, 0.04), (0.31, 0.025, 0.37), "steel_dark")
-    b.beam((0.26, 1.03, 0.04), (0.50, 1.03, 0.04), 0.02, 0.03, 0.02, 0.03, "steel")
+        b.box((sx * 0.94, 0.56, -0.16), (0.030, 0.070, 0.080), "steel_dark")
+    b.box((0.38, 0.94, 0.04), (0.28, 0.15, 0.34), "barrel_green")
+    b.box((0.38, 1.02, 0.04), (0.31, 0.025, 0.37), "steel_dark")
+    b.beam((0.26, 1.01, 0.04), (0.50, 1.01, 0.04), 0.02, 0.03, 0.02, 0.03, "steel")
+    b.box((0.38, 0.99, 0.215), (0.12, 0.030, 0.012), "brass")
 
 
 def _sandbag_ellipsoid(b: ObjBuilder, center: Vec3, radii: Vec3, mat: str, yaw: float = 0.0) -> None:
@@ -717,9 +1279,91 @@ def _sandbag_ellipsoid(b: ObjBuilder, center: Vec3, radii: Vec3, mat: str, yaw: 
         b.ellipsoid((0.0, 0.0, 0.0), radii, mat, 10, 6)
         # Pinched end seams read as tied burlap.
         for sx in (-1.0, 1.0):
-            b.ellipsoid((sx * radii[0] * 0.42, 0.0, 0.0), (radii[0] * 0.12, radii[1] * 0.92, radii[2] * 0.82), "sandbag_dark", 7, 4)
+            b.ellipsoid((sx * radii[0] * 0.42, 0.0, 0.0), (radii[0] * 0.12, radii[1] * 0.93, radii[2] * 0.84), "sandbag_dark", 7, 4)
             b.box((sx * radii[0] * 0.92, 0.0, 0.0), (radii[0] * 0.10, radii[1] * 0.55, radii[2] * 0.38), "canvas_dark")
+            b.ring((sx * radii[0] * 0.74, 0.0, 0.0), (sx * radii[0] * 0.80, 0.0, 0.0), radii[1] * 0.86, radii[1] * 0.78, "canvas_dark", 8, caps=False)
+        # Sagging fold ridge and stitched centre seam.
         b.box((0.0, radii[1] * 0.86, 0.0), (radii[0] * 1.15, radii[1] * 0.12, radii[2] * 0.20), "canvas_dark")
+        b.box((0.0, -radii[1] * 0.72, 0.0), (radii[0] * 0.96, radii[1] * 0.10, radii[2] * 0.72), "sandbag_dark")
+
+
+def _stone_band_x(
+    b: ObjBuilder,
+    x0: float,
+    x1: float,
+    z: float,
+    y: float,
+    height: float,
+    depth: float,
+    blocks: int,
+    seed: int = 0,
+    mat_a: str = "stone",
+    mat_b: str = "stone_dark",
+) -> None:
+    step = (x1 - x0) / blocks
+    for i in range(blocks):
+        w = step * (0.93 + 0.06 * math.sin(i * 2.1 + seed))
+        cx = x0 + step * (i + 0.5)
+        mat = mat_a if (i + seed) % 2 == 0 else mat_b
+        d = depth * (0.92 + 0.10 * math.cos(i * 1.7 + seed))
+        jitter_y = 0.014 * math.sin(i * 1.9 + seed)
+        b.box(
+            (cx, y + jitter_y, z),
+            (w, height, d),
+            mat,
+            basis_from_euler(0.0, 0.0, 1.6 * math.sin(i * 1.3 + seed)),
+        )
+
+
+def _stone_band_z(
+    b: ObjBuilder,
+    z0: float,
+    z1: float,
+    x: float,
+    y: float,
+    height: float,
+    depth: float,
+    blocks: int,
+    seed: int = 0,
+    mat_a: str = "stone",
+    mat_b: str = "stone_dark",
+) -> None:
+    step = (z1 - z0) / blocks
+    for i in range(blocks):
+        w = step * (0.93 + 0.06 * math.cos(i * 1.8 + seed))
+        cz = z0 + step * (i + 0.5)
+        mat = mat_a if (i + seed) % 2 == 0 else mat_b
+        d = depth * (0.92 + 0.10 * math.sin(i * 1.5 + seed))
+        jitter_y = 0.014 * math.sin(i * 2.2 + seed)
+        b.box(
+            (x, y + jitter_y, cz),
+            (d, height, w),
+            mat,
+            basis_from_euler(1.6 * math.sin(i * 1.1 + seed), 0.0, 0.0),
+        )
+
+
+def _add_arch_trim(
+    b: ObjBuilder,
+    center: Vec3,
+    radius: float,
+    thickness: float,
+    depth: float,
+    mat: str,
+    segments: int = 7,
+    z_side: float = 1.0,
+) -> None:
+    """Place stone voussoirs around a semicircular window/door head facing +/-Z."""
+    cx, cy, cz = center
+    arc = math.pi * radius / segments
+    for i in range(segments):
+        ang = math.pi * (i + 0.5) / segments
+        deg = math.degrees(ang)
+        px = cx + math.cos(ang) * (radius + thickness * 0.5)
+        py = cy + math.sin(ang) * (radius + thickness * 0.5)
+        pz = cz + z_side * depth * 0.35
+        alt = mat if i % 2 == 0 else ("stone_dark" if mat == "stone" else "stone")
+        b.box((px, py, pz), (thickness, arc * 1.06, depth), alt, basis_from_euler(0.0, 0.0, deg - 90.0))
 
 
 def _prop_sandbag(b: ObjBuilder) -> None:
@@ -746,210 +1390,467 @@ def _prop_sandbag(b: ObjBuilder) -> None:
 
 
 def _prop_barrel(b: ObjBuilder) -> None:
-    # 200L steel drum, radius 0.34, height 1.0, base at y=0.
-    b.cylinder((0.0, 0.0, 0.0), (0.0, 1.0, 0.0), 0.33, 0.33, "barrel_green", 16)
-    for y in (0.03, 0.28, 0.52, 0.76, 0.97):
-        b.cylinder((0.0, y - 0.03, 0.0), (0.0, y + 0.03, 0.0), 0.352, 0.352, "steel_dark", 16)
-    b.cylinder((0.0, 0.985, 0.0), (0.0, 1.005, 0.0), 0.335, 0.335, "metal_rust", 16)
-    b.cylinder((0.0, 0.72, 0.0), (0.0, 0.90, 0.0), 0.336, 0.336, "metal_rust", 16)
-    b.cylinder((0.14, 1.005, 0.16), (0.14, 1.035, 0.16), 0.045, 0.042, "steel_dark", 10)
-    b.cylinder((-0.16, 1.005, -0.10), (-0.16, 1.025, -0.10), 0.025, 0.024, "steel", 8)
-    # Front hazard band.
-    b.cylinder((0.0, 0.34, 0.0), (0.0, 0.46, 0.0), 0.339, 0.339, "cloth_white", 16)
+    # 200L steel drum with rolled chimes, ribbed body, rust, bungs and stencilled hazard band.
+    profile = (
+        (0.300, 0.000),
+        (0.326, 0.016),
+        (0.330, 0.040),
+        (0.330, 0.250),
+        (0.344, 0.270),
+        (0.330, 0.290),
+        (0.330, 0.490),
+        (0.344, 0.510),
+        (0.330, 0.530),
+        (0.330, 0.730),
+        (0.344, 0.750),
+        (0.330, 0.770),
+        (0.330, 0.958),
+        (0.326, 0.982),
+        (0.300, 1.000),
+    )
+    b.lathe((0.0, 0.0, 0.0), profile, "barrel_green", 20, smooth=True, cap_bottom=True, cap_top=True)
+    for y in (0.012, 0.270, 0.510, 0.750, 0.985):
+        b.ring((0.0, y - 0.014, 0.0), (0.0, y + 0.014, 0.0), 0.349, 0.330, "steel_dark", 20)
+    # Recessed top lid, rim, and bung caps.
+    b.cylinder((0.0, 0.995, 0.0), (0.0, 1.006, 0.0), 0.310, 0.310, "barrel_green", 20)
+    b.ring((0.0, 0.998, 0.0), (0.0, 1.010, 0.0), 0.342, 0.306, "steel_dark", 20)
+    b.cylinder((0.135, 1.000, 0.155), (0.135, 1.036, 0.155), 0.046, 0.042, "steel_dark", 12)
+    b.cylinder((0.135, 1.034, 0.155), (0.135, 1.044, 0.155), 0.030, 0.028, "metal_rust", 10)
+    b.cylinder((-0.155, 1.000, -0.095), (-0.155, 1.024, -0.095), 0.026, 0.024, "steel", 10)
+    b.cylinder((-0.155, 1.022, -0.095), (-0.155, 1.030, -0.095), 0.018, 0.016, "metal_rust", 8)
+    # Rusted lower rim and a peeling rust patch band.
+    b.ring((0.0, 0.045, 0.0), (0.0, 0.095, 0.0), 0.334, 0.328, "metal_rust", 20, caps=False)
+    b.ring((0.0, 0.805, 0.0), (0.0, 0.905, 0.0), 0.333, 0.327, "metal_rust", 20, caps=False)
+    b.ring((0.0, 0.590, 0.0), (0.0, 0.655, 0.0), 0.333, 0.327, "metal_rust", 20, caps=False)
+    # Front hazard band and vertical welded seam.
+    b.ring((0.0, 0.340, 0.0), (0.0, 0.455, 0.0), 0.336, 0.326, "cloth_white", 20, caps=False)
+    b.box((0.0, 0.398, 0.332), (0.160, 0.060, 0.012), "charred")
+    b.box((0.20, 0.52, 0.270), (0.018, 0.480, 0.020), "steel_dark", basis_from_euler(0.0, -35.0, 0.0))
+    # Small dents / scratches around the body.
+    for i in range(5):
+        ang = math.radians(35.0 + i * 67.0)
+        y = 0.18 + i * 0.145
+        b.box((math.cos(ang) * 0.333, y, math.sin(ang) * 0.333), (0.022, 0.060, 0.014), "steel_dark",
+              basis_from_euler(0.0, -math.degrees(ang) + 90.0, 12.0))
 
 
 def _prop_hut(b: ObjBuilder) -> None:
-    # Field hut with open doorway, pitched roof, stovepipe and timber framing.
+    # Field hut: masonry plinth, plastered timber frame, open doorway, shuttered window and tiled roof.
     b.box((0.0, 0.06, 0.0), (2.72, 0.12, 2.34), "rock")
-    # Back and side walls.
-    b.box((0.0, 1.05, -1.06), (2.60, 1.98, 0.12), "plaster_dark")
-    b.box((-1.24, 1.05, 0.0), (0.12, 1.98, 2.18), "plaster")
-    b.box((1.24, 1.05, 0.0), (0.12, 1.98, 2.18), "plaster_dark")
-    # Front wall with doorway gap (opening x -0.45..0.45, y 0..1.78).
-    b.box((-0.85, 1.05, 1.06), (0.78, 1.98, 0.12), "plaster")
-    b.box((0.85, 1.05, 1.06), (0.78, 1.98, 0.12), "plaster_dark")
-    b.box((0.0, 1.88, 1.06), (0.94, 0.32, 0.12), "plaster")
-    # Dark interior recess, floorboards, and an open door.
-    b.box((0.0, 0.96, 0.78), (0.90, 1.84, 0.06), "wood_dark")
+    _stone_band_x(b, -1.32, 1.32, 1.14, 0.075, 0.15, 0.16, 6, 3, "rock", "rock_dark")
+    _stone_band_x(b, -1.32, 1.32, -1.14, 0.075, 0.15, 0.16, 6, 7, "rock_dark", "rock")
+    _stone_band_z(b, -1.10, 1.10, 1.32, 0.075, 0.15, 0.16, 5, 5, "rock", "rock_dark")
+    _stone_band_z(b, -1.10, 1.10, -1.32, 0.075, 0.15, 0.16, 5, 11, "rock_dark", "rock")
+    # Back, side and front walls with doorway gap.
+    b.box((0.0, 1.08, -1.06), (2.60, 1.98, 0.12), "plaster_dark")
+    b.box((-1.24, 1.08, 0.0), (0.12, 1.98, 2.18), "plaster")
+    b.box((1.24, 1.08, 0.0), (0.12, 1.98, 2.18), "plaster_dark")
+    b.box((-0.85, 1.08, 1.06), (0.78, 1.98, 0.12), "plaster")
+    b.box((0.85, 1.08, 1.06), (0.78, 1.98, 0.12), "plaster_dark")
+    b.box((0.0, 1.90, 1.06), (0.96, 0.32, 0.12), "plaster")
+    # Plaster loss exposing brickwork, cracked corners and shell scorching.
+    b.box((-1.05, 0.62, 1.125), (0.46, 0.46, 0.025), "brick_dark", basis_from_euler(0.0, 0.0, 3.0))
+    b.box((-0.82, 0.94, 1.128), (0.28, 0.22, 0.022), "brick")
+    b.box((1.04, 1.65, 1.125), (0.42, 0.34, 0.025), "plaster_dark", basis_from_euler(0.0, 0.0, -4.0))
+    b.box((1.10, 0.58, 1.126), (0.30, 0.26, 0.024), "brick_dark")
+    b.box((-0.40, 1.98, 1.128), (0.36, 0.22, 0.024), "charred")
+    b.box((0.42, 1.83, 1.130), (0.20, 0.26, 0.020), "brick")
+    b.box((-1.30, 1.60, 0.35), (0.025, 0.42, 0.50), "brick_dark")
+    b.box((-1.302, 1.25, 0.55), (0.022, 0.28, 0.32), "plaster_dark")
+    b.box((1.302, 1.45, -0.45), (0.024, 0.36, 0.42), "brick")
+    b.box((0.35, 1.60, -1.128), (0.55, 0.44, 0.024), "charred")
+    b.box((-0.72, 1.20, -1.128), (0.34, 0.30, 0.022), "brick_dark")
+    for i in range(3):
+        b.box((-0.55 + i * 0.42, 2.05, -1.128), (0.28, 0.10, 0.026), "wood_dark")
+    # Interior shadow recess, floorboards, threshold slab and an open plank door.
+    b.box((0.0, 0.98, 0.78), (0.90, 1.84, 0.06), "charred")
     b.box((0.0, 0.10, 0.55), (0.88, 0.08, 0.86), "wood")
     for i in range(3):
         b.box((-0.28 + i * 0.28, 0.15, 0.55), (0.24, 0.04, 0.82), "wood_light")
+    b.box((0.0, 0.08, 1.22), (1.10, 0.14, 0.50), "rock_dark")
+    b.box((0.0, 0.17, 1.20), (0.98, 0.06, 0.38), "rock")
     with b.placed((0.48, 0.92, 1.16), -58.0):
         b.box((0.0, 0.0, 0.0), (0.78, 1.72, 0.07), "wood_dark")
-        b.box((0.0, 0.34, 0.045), (0.72, 0.10, 0.02), "wood")
-        b.box((0.0, -0.34, 0.045), (0.72, 0.10, 0.02), "wood")
+        for sy in (-0.52, 0.0, 0.52):
+            b.box((0.0, sy, 0.045), (0.68, 0.44, 0.025), "wood")
+            b.box((0.0, sy + 0.18, 0.062), (0.72, 0.10, 0.020), "wood_dark")
+        b.box((-0.32, 0.0, 0.05), (0.05, 1.58, 0.03), "wood_light")
         b.box((0.30, 0.0, 0.06), (0.05, 0.16, 0.03), "brass")
-    # Timber framing: sill, corner posts, header, braces.
+        for sy in (-0.66, 0.66):
+            b.box((-0.39, sy, 0.05), (0.08, 0.12, 0.04), "steel_dark")
+        b.beam((-0.30, 0.60, 0.05), (0.30, 0.36, 0.05), 0.04, 0.08, 0.04, 0.08, "wood_dark", (0.0, 0.0, 1.0))
+    # Timber framing: sill, corner posts, mid rails, head beam, doorway frame and diagonal braces.
     for sx in (-1.26, 1.26):
         for sz in (-1.08, 1.08):
-            b.box((sx, 1.02, sz), (0.12, 2.04, 0.12), "wood_dark")
+            b.box((sx, 1.04, sz), (0.13, 2.08, 0.13), "wood_dark")
         b.beam((sx, 0.10, -1.10), (sx, 0.10, 1.10), 0.10, 0.12, 0.10, 0.12, "wood_dark")
-        b.beam((sx, 2.02, -1.12), (sx, 2.02, 1.12), 0.11, 0.13, 0.11, 0.13, "wood_dark")
-        b.beam((sx, 0.86, 1.10), (sx, 0.86, -1.10), 0.08, 0.10, 0.08, 0.10, "wood_dark")
-        b.beam((sx, 1.36, 1.12), (sx, 1.36, -1.12), 0.08, 0.10, 0.08, 0.10, "wood_dark")
+        b.beam((sx, 2.06, -1.12), (sx, 2.06, 1.12), 0.11, 0.13, 0.11, 0.13, "wood_dark")
+        for y in (0.66, 1.34):
+            b.beam((sx, y, 1.12), (sx, y, -1.12), 0.075, 0.10, 0.075, 0.10, "wood_dark")
+        for sz0, sz1 in ((-0.98, -0.30), (0.30, 0.98)):
+            b.beam((sx, 0.16, sz0), (sx, 0.60, sz1), 0.065, 0.075, 0.065, 0.075, "wood_dark", (1.0, 0.0, 0.0))
     b.beam((-1.30, 0.12, 1.08), (1.30, 0.12, 1.08), 0.10, 0.12, 0.10, 0.12, "wood_dark")
-    b.beam((-1.30, 2.02, 1.08), (1.30, 2.02, 1.08), 0.12, 0.13, 0.12, 0.13, "wood_dark")
-    b.beam((-0.48, 0.10, 1.10), (-0.48, 1.80, 1.10), 0.09, 0.11, 0.09, 0.11, "wood_dark")
-    b.beam((0.48, 0.10, 1.10), (0.48, 1.80, 1.10), 0.09, 0.11, 0.09, 0.11, "wood_dark")
-    b.beam((-0.48, 1.80, 1.10), (0.48, 1.80, 1.10), 0.10, 0.11, 0.10, 0.11, "wood_dark")
-    # Side window with dark glass and cross frame.
-    b.box((1.305, 1.35, -0.15), (0.035, 0.58, 0.72), "glass_dark")
-    for wy in (1.06, 1.64):
-        b.box((1.325, wy, -0.15), (0.06, 0.07, 0.82), "wood_dark")
-    for wz in (-0.53, 0.23):
-        b.box((1.325, 1.35, wz), (0.06, 0.64, 0.07), "wood_dark")
-    b.box((1.33, 1.35, -0.15), (0.06, 0.58, 0.05), "wood_dark")
-    b.box((1.33, 1.35, -0.15), (0.06, 0.05, 0.72), "wood_dark")
-    # Pitched roof slabs + ridge + battens.
-    for side in (-1.0, 1.0):
-        _add_roof_slab(b, side, 0.62, 2.84, 1.72, 2.66, 38.0, 8)
-    b.cylinder((0.0, 3.43, -1.36), (0.0, 3.43, 1.36), 0.085, 0.085, "roof_dark", 8)
-    for i in range(7):
-        z = -1.28 + i * 0.42
+    b.beam((-1.30, 2.06, 1.08), (1.30, 2.06, 1.08), 0.12, 0.13, 0.12, 0.13, "wood_dark")
+    b.beam((-1.30, 0.12, -1.08), (1.30, 0.12, -1.08), 0.10, 0.12, 0.10, 0.12, "wood_dark")
+    b.beam((-1.30, 2.06, -1.08), (1.30, 2.06, -1.08), 0.12, 0.13, 0.12, 0.13, "wood_dark")
+    for sx in (-0.50, 0.50):
+        b.beam((sx, 0.10, 1.10), (sx, 1.82, 1.10), 0.10, 0.13, 0.10, 0.13, "wood_dark")
+    b.beam((-0.56, 1.84, 1.10), (0.56, 1.84, 1.10), 0.12, 0.14, 0.12, 0.14, "wood_dark")
+    for sx in (-0.82, 0.82):
+        b.beam((sx, 0.16, 1.12), (sx, 0.80, 1.12), 0.07, 0.09, 0.07, 0.09, "wood_dark", (0.0, 0.0, 1.0))
+    # Front and rear gables with exposed framing and an attic vent.
+    for sz, out in ((-1.07, (0.0, 0.0, -1.0)), (1.07, (0.0, 0.0, 1.0))):
+        b.tri((-1.34, 2.08, sz), (1.34, 2.08, sz), (0.0, 3.42, sz), "plaster_dark" if sz < 0 else "plaster", out)
+        zf = sz + 0.045 * (1.0 if sz > 0 else -1.0)
         for side in (-1.0, 1.0):
-            b.beam((0.0, 3.44, z), (side * 1.44, 2.42, z), 0.055, 0.06, 0.055, 0.06, "wood_dark")
-    # Stovepipe and cap.
-    b.cylinder((0.78, 2.20, -0.55), (0.78, 3.62, -0.55), 0.085, 0.075, "steel_dark", 10)
-    b.cylinder((0.78, 3.62, -0.55), (0.78, 3.70, -0.55), 0.13, 0.13, "metal_rust", 10)
-    # Sandbags stacked against front corners.
+            b.beam((0.0, 3.38, zf), (side * 1.28, 2.10, zf), 0.10, 0.11, 0.10, 0.11, "wood_dark", (0.0, 0.0, 1.0))
+            b.beam((side * 1.06, 2.12, zf), (side * 0.30, 2.68, zf), 0.065, 0.075, 0.065, 0.075, "wood_dark", (0.0, 0.0, 1.0))
+        b.box((0.0, 2.72, zf), (0.075, 1.22, 0.075), "wood_dark")
+        b.box((0.0, 2.36, zf), (2.44, 0.085, 0.075), "wood_dark")
+        if sz > 0:
+            b.box((0.0, 2.58, zf + 0.02), (0.34, 0.34, 0.06), "wood_dark")
+            b.box((0.0, 2.58, zf + 0.055), (0.24, 0.24, 0.035), "charred")
+            b.box((0.0, 2.58, zf + 0.075), (0.035, 0.24, 0.02), "wood")
+            b.box((0.0, 2.58, zf + 0.075), (0.24, 0.035, 0.02), "wood")
+    # Tiled roof with ridge cap and exposed rafters.
+    for side in (-1.0, 1.0):
+        _add_roof_slab(b, side, 0.62, 2.88, 1.78, 2.74, 38.0, 8)
+    b.cylinder((0.0, 3.46, -1.38), (0.0, 3.46, 1.38), 0.085, 0.085, "roof_dark", 10)
+    for i in range(9):
+        z = -1.26 + i * 0.315
+        b.box((0.0, 3.52, z), (0.20, 0.075, 0.26), "roof" if i % 2 == 0 else "roof_dark")
+    for i in range(6):
+        z = -1.20 + i * 0.48
+        for side in (-1.0, 1.0):
+            b.beam((0.0, 3.40, z), (side * 1.30, 2.34, z), 0.06, 0.085, 0.06, 0.085, "wood_dark")
+    # Side window with glass, muntins, sill, frame, hinges and shutters.
+    b.box((1.305, 1.38, -0.15), (0.035, 0.58, 0.72), "glass_dark")
+    for wy in (1.06, 1.70):
+        b.box((1.335, wy, -0.15), (0.075, 0.085, 0.86), "wood_dark")
+    for wz in (-0.53, 0.23):
+        b.box((1.335, 1.38, wz), (0.075, 0.66, 0.075), "wood_dark")
+    b.box((1.34, 1.38, -0.15), (0.065, 0.58, 0.055), "wood")
+    b.box((1.34, 1.38, -0.15), (0.065, 0.055, 0.72), "wood")
+    b.box((1.38, 1.02, -0.15), (0.18, 0.06, 0.94), "stone")
+    b.box((1.365, 1.38, 0.34), (0.06, 0.60, 0.28), "wood_dark", basis_from_euler(0.0, 16.0, 0.0))
+    b.box((1.365, 1.38, -0.64), (0.06, 0.60, 0.28), "wood_dark", basis_from_euler(0.0, -8.0, 4.0))
+    for sy in (1.20, 1.56):
+        b.box((1.40, sy, -0.64), (0.025, 0.03, 0.26), "wood")
+    # Stovepipe with elbow, rust collar, rain cap and wall stays.
+    b.cylinder((0.78, 2.20, -0.55), (0.78, 3.02, -0.55), 0.085, 0.080, "steel_dark", 12)
+    b.cylinder((0.78, 2.95, -0.55), (0.78, 3.16, -0.55), 0.082, 0.078, "metal_rust", 12)
+    b.cylinder((0.78, 3.16, -0.55), (0.78, 3.50, -0.55), 0.075, 0.070, "steel_dark", 12)
+    b.ring((0.78, 3.50, -0.55), (0.78, 3.62, -0.55), 0.130, 0.070, "metal_rust", 12)
+    b.cylinder((0.58, 3.62, -0.55), (0.98, 3.62, -0.55), 0.155, 0.155, "metal_rust", 12)
+    b.cylinder((0.78, 3.62, -0.55), (0.78, 3.72, -0.55), 0.04, 0.02, "steel_dark", 8)
+    for y in (2.48, 2.86):
+        b.beam((0.78, y, -0.55), (1.24, y + 0.04, -0.55), 0.030, 0.030, 0.030, 0.030, "steel_dark")
+    # Firewood stack, bucket and sandbags against the walls.
+    for i in range(8):
+        row = i % 2
+        col = i // 2
+        y = 0.12 + col * 0.145
+        z = -0.56 + row * 0.15 + (col % 2) * 0.03
+        b.cylinder((-1.44, y, z), (-1.06, y + 0.015, z + 0.01), 0.060, 0.055, "bark" if i % 3 else "wood_dark", 7)
     for sx in (-1.16, 1.16):
-        _sandbag_ellipsoid(b, (sx, 0.16, 1.18), (0.28, 0.13, 0.22), "sandbag", 8.0 * sx)
-        _sandbag_ellipsoid(b, (sx * 0.95, 0.38, 1.14), (0.26, 0.12, 0.21), "sandbag_dark", -5.0 * sx)
+        _sandbag_ellipsoid(b, (sx, 0.17, 1.22), (0.28, 0.13, 0.22), "sandbag", 8.0 * sx)
+        _sandbag_ellipsoid(b, (sx * 0.95, 0.40, 1.17), (0.26, 0.12, 0.21), "sandbag_dark", -5.0 * sx)
+        _sandbag_ellipsoid(b, (sx * 0.78, 0.60, 1.14), (0.23, 0.11, 0.19), "sandbag", 4.0 * sx)
+    b.cylinder((1.34, 0.10, 1.24), (1.34, 0.34, 1.24), 0.13, 0.15, "steel_dark", 12)
+    b.ring((1.34, 0.34, 1.24), (1.34, 0.37, 1.24), 0.16, 0.13, "steel_dark", 12)
 
 
-def _add_roof_slab(b: ObjBuilder, side: float, center_x: float, center_y: float, span: float, depth: float, slope_deg: float, ribs: int) -> None:
-    """Add one tilted corrugated roof panel."""
-    with b.placed((center_x * side, center_y, 0.0)):
+def _add_roof_slab(
+    b: ObjBuilder,
+    side: float,
+    center_x: float,
+    center_y: float,
+    span: float,
+    depth: float,
+    slope_deg: float,
+    ribs: int,
+) -> None:
+    """Add one tilted roof slope with layered tiles, eave trim and rafter ends."""
+    with b.placed((center_x * side, center_y, 0.0), -0.0):
         slab_basis = basis_from_euler(0.0, 0.0, -slope_deg * side)
-        b.box((0.0, 0.0, 0.0), (span, 0.12, depth), "roof", slab_basis)
-        b.box((0.0, 0.065, 0.0), (span * 0.99, 0.025, depth * 0.98), "roof_dark", slab_basis)
-        if ribs > 0:
-            for i in range(ribs):
-                z = -depth * 0.46 + i * (depth * 0.92 / max(1, ribs - 1))
-                b.box((0.0, 0.09, z), (span * 0.97, 0.03, 0.045), "roof_dark", slab_basis)
+        # Structural deck beneath the tiles.
+        b.box((0.0, 0.0, 0.0), (span * 0.99, 0.11, depth * 0.985), "roof_dark", slab_basis)
+        b.box((0.0, 0.062, 0.0), (span * 0.97, 0.022, depth * 0.96), "roof", slab_basis)
+        rows = max(4, ribs)
+        cols = max(5, int(round(depth / 0.34)))
+        row_h = span / rows
+        tile_w = depth / cols
+        for r in range(rows):
+            x = -span * 0.5 + (r + 0.5) * row_h
+            for c in range(cols):
+                z = -depth * 0.5 + (c + 0.5) * tile_w + ((r % 2) * tile_w * 0.12)
+                if abs(z) > depth * 0.47:
+                    z = max(-depth * 0.47, min(depth * 0.47, z))
+                mat = "roof" if (r + c) % 3 != 0 else "roof_dark"
+                lift = 0.075 + 0.006 * ((rows - r) % 2)
+                b.box(
+                    (x, lift, z),
+                    (row_h * 1.16, 0.036, tile_w * 0.91),
+                    mat,
+                    slab_basis,
+                )
+            # Shadow line under each tile course for a readable stepped silhouette.
+            x_edge = -span * 0.5 + (r + 0.92) * row_h
+            b.box((x_edge, 0.062, 0.0), (row_h * 0.16, 0.050, depth * 0.96), "roof_dark", slab_basis)
+        # Eave fascia and exposed rafter tails at the downslope edge.
+        eave_x = span * 0.5 + 0.01
+        b.box((eave_x, -0.012, 0.0), (0.075, 0.145, depth * 1.01), "wood_dark", slab_basis)
+        rafter_count = max(4, int(round(depth / 0.52)))
+        for i in range(rafter_count):
+            z = -depth * 0.45 + i * (depth * 0.90 / max(1, rafter_count - 1))
+            b.box((eave_x - 0.05, -0.070, z), (0.22, 0.085, 0.070), "wood_dark", slab_basis)
+        # Barge boards along both gable verges.
+        for sz in (-1.0, 1.0):
+            b.box((0.0, 0.020, sz * (depth * 0.5 + 0.012)), (span * 1.0, 0.115, 0.055), "wood_dark", slab_basis)
 
 
 def _prop_watchtower(b: ObjBuilder) -> None:
-    # Timber watchtower, base at y=0, footprint ~2.0 x 2.0, roof peak ~4.6.
+    # Timber watchtower with splayed legs, braced frame, deck, railed catwalk and tiled canopy.
     for sx in (-0.82, 0.82):
         for sz in (-0.82, 0.82):
-            b.beam((sx, 0.0, sz), (sx * 0.72, 2.62, sz * 0.72), 0.13, 0.13, 0.11, 0.11, "wood_dark")
-            b.box((sx, 0.06, sz), (0.22, 0.12, 0.22), "steel_dark")
-    # Cross braces on all four sides.
-    for y0, y1, inset in ((0.35, 1.40, 0.78), (1.35, 2.45, 0.72)):
+            b.beam((sx, 0.10, sz), (sx * 0.74, 2.62, sz * 0.74), 0.145, 0.145, 0.115, 0.115, "wood_dark")
+            b.box((sx, 0.07, sz), (0.34, 0.10, 0.34), "concrete_dark")
+            b.box((sx, 0.14, sz), (0.22, 0.10, 0.22), "steel_dark")
+            b.box((sx, 1.36, sz * 1.0), (0.165, 0.070, 0.165), "steel_dark")
+            b.box((sx * 0.85, 2.32, sz * 0.85), (0.155, 0.070, 0.155), "steel_dark")
+    # Horizontal girts and crossed braces on all four sides.
+    for y, inset in ((1.38, 0.78), (2.36, 0.74)):
         for a in (-1.0, 1.0):
-            b.beam((-inset, y0, a * inset), (inset, y1, a * inset), 0.055, 0.07, 0.055, 0.07, "wood")
-            b.beam((inset, y0, a * inset), (-inset, y1, a * inset), 0.055, 0.07, 0.055, 0.07, "wood")
-            b.beam((a * inset, y0, -inset), (a * inset, y1, inset), 0.055, 0.07, 0.055, 0.07, "wood")
-            b.beam((a * inset, y0, inset), (a * inset, y1, -inset), 0.055, 0.07, 0.055, 0.07, "wood")
-    # Platform deck and joists.
-    b.box((0.0, 2.62, 0.0), (2.24, 0.14, 2.24), "wood")
-    for i in range(7):
-        x = -0.90 + i * 0.30
-        b.box((x, 2.705, 0.0), (0.26, 0.035, 2.16), "wood_light")
+            b.beam((-inset, y, a * inset), (inset, y, a * inset), 0.085, 0.10, 0.085, 0.10, "wood")
+            b.beam((a * inset, y, -inset), (a * inset, y, inset), 0.085, 0.10, 0.085, 0.10, "wood")
+    for y0, y1, inset0, inset1 in ((0.22, 1.36, 0.80, 0.79), (1.40, 2.34, 0.76, 0.73)):
+        for a in (-1.0, 1.0):
+            b.beam((-inset0, y0, a * inset0), (inset1, y1, a * inset1), 0.058, 0.075, 0.058, 0.075, "wood")
+            b.beam((inset0, y0, a * inset0), (-inset1, y1, a * inset1), 0.058, 0.075, 0.058, 0.075, "wood")
+            b.beam((a * inset0, y0, -inset0), (a * inset1, y1, -inset1), 0.058, 0.075, 0.058, 0.075, "wood")
+            b.beam((a * inset0, y0, inset0), (a * inset1, y1, inset1), 0.058, 0.075, 0.058, 0.075, "wood")
+    # Platform joists, deck frame, individual deck planks and edge rim beam.
     for sx in (-0.88, 0.88):
         for sz in (-0.88, 0.88):
-            b.box((sx, 2.54, sz), (0.18, 0.10, 0.18), "wood_dark")
-    # Railing posts and rails.
+            b.box((sx, 2.54, sz), (0.20, 0.11, 0.20), "wood_dark")
+    for sz in (-0.94, 0.94):
+        b.beam((-1.10, 2.58, sz), (1.10, 2.58, sz), 0.13, 0.11, 0.13, 0.11, "wood_dark")
+    for sx in (-0.94, 0.94):
+        b.beam((sx, 2.58, -1.10), (sx, 2.58, 1.10), 0.13, 0.11, 0.13, 0.11, "wood_dark")
+    for i in range(9):
+        x = -0.94 + i * 0.235
+        mat = "wood_light" if i % 2 == 0 else "wood"
+        b.box((x, 2.675, 0.0), (0.215, 0.050, 2.18), mat)
+        b.ellipsoid((x, 2.706, -0.84), (0.014, 0.006, 0.014), "steel_dark", 5, 3)
+        b.ellipsoid((x, 2.706, 0.84), (0.014, 0.006, 0.014), "steel_dark", 5, 3)
+    # Railing posts, rails, knee braces and balusters with an opening on +Z.
     for sx in (-1.04, 0.0, 1.04):
-        b.box((sx, 3.12, -1.04), (0.10, 0.82, 0.10), "wood_dark")
+        b.box((sx, 3.12, -1.04), (0.10, 0.85, 0.10), "wood_dark")
+        b.beam((sx, 2.82, -1.04), (sx, 2.70, -0.84), 0.055, 0.055, 0.045, 0.045, "wood_dark")
     for sz in (-1.04, 0.0, 1.04):
-        b.box((1.04, 3.12, sz), (0.10, 0.82, 0.10), "wood_dark")
-        if abs(sz) > 0.1:
-            b.box((-1.04, 3.12, sz), (0.10, 0.82, 0.10), "wood_dark")
+        b.box((1.04, 3.12, sz), (0.10, 0.85, 0.10), "wood_dark")
+        b.box((-1.04, 3.12, sz), (0.10, 0.85, 0.10), "wood_dark")
+        b.beam((1.04, 2.82, sz), (0.84, 2.70, sz), 0.055, 0.055, 0.045, 0.045, "wood_dark")
+        b.beam((-1.04, 2.82, sz), (-0.84, 2.70, sz), 0.055, 0.055, 0.045, 0.045, "wood_dark")
     for y in (2.96, 3.42):
-        b.beam((-1.08, y, -1.04), (1.08, y, -1.04), 0.08, 0.07, 0.08, 0.07, "wood")
-        b.beam((-1.08, y, 1.04), (-0.30, y, 1.04), 0.08, 0.07, 0.08, 0.07, "wood")
-        b.beam((0.30, y, 1.04), (1.08, y, 1.04), 0.08, 0.07, 0.08, 0.07, "wood")
-        b.beam((1.04, y, -1.08), (1.04, y, 1.08), 0.08, 0.07, 0.08, 0.07, "wood")
-        b.beam((-1.04, y, -1.08), (-1.04, y, 1.08), 0.08, 0.07, 0.08, 0.07, "wood")
-    # Roof posts and corrugated canopy.
+        b.beam((-1.08, y, -1.04), (1.08, y, -1.04), 0.085, 0.075, 0.085, 0.075, "wood")
+        b.beam((-1.08, y, 1.04), (-0.30, y, 1.04), 0.085, 0.075, 0.085, 0.075, "wood")
+        b.beam((0.30, y, 1.04), (1.08, y, 1.04), 0.085, 0.075, 0.085, 0.075, "wood")
+        b.beam((1.04, y, -1.08), (1.04, y, 1.08), 0.085, 0.075, 0.085, 0.075, "wood")
+        b.beam((-1.04, y, -1.08), (-1.04, y, 1.08), 0.085, 0.075, 0.085, 0.075, "wood")
+    for i in range(6):
+        x = -0.86 + i * 0.345
+        for y in (3.03, 3.30):
+            b.box((x, y, -1.04), (0.048, 0.50, 0.045), "wood_light")
+        for side in (-1.0, 1.0):
+            b.box((side * 1.04, y, x), (0.045, 0.50, 0.048), "wood_light")
+    for side in (-1.0, 1.0):
+        for z in (-0.84, -0.42, 0.42, 0.84):
+            b.box((side * 0.52, 3.16, 1.04), (0.048, 0.52, 0.045), "wood_light")
+    # Roof posts, knee braces, tiled canopy slabs and ridge.
     for sx in (-0.98, 0.98):
         for sz in (-0.98, 0.98):
-            b.beam((sx, 2.72, sz), (sx * 0.94, 4.02, sz * 0.94), 0.11, 0.11, 0.10, 0.10, "wood_dark")
+            b.beam((sx, 2.72, sz), (sx * 0.95, 4.02, sz * 0.95), 0.12, 0.12, 0.105, 0.105, "wood_dark")
+            b.box((sx * 0.95, 4.02, sz * 0.95), (0.17, 0.08, 0.17), "steel_dark")
     for side in (-1.0, 1.0):
-        with b.placed((side * 0.56, 4.30, 0.0)):
-            b2 = basis_from_euler(0.0, 0.0, -24.0 * side)
-            b.box((0.0, 0.0, 0.0), (1.44, 0.09, 2.38), "roof", b2)
-            b.box((0.0, 0.055, 0.0), (1.42, 0.025, 2.34), "roof_dark", b2)
-    b.cylinder((0.0, 4.60, -1.18), (0.0, 4.60, 1.18), 0.065, 0.065, "wood_dark", 8)
-    # Ladder on the front (+Z) side.
-    for sx in (-0.22, 0.22):
-        b.beam((sx, 0.05, 1.06), (sx, 2.62, 1.06), 0.065, 0.065, 0.060, 0.060, "wood")
+        _add_roof_slab(b, side, 0.56, 4.44, 1.46, 2.44, 26.0, 5)
+    b.cylinder((0.0, 4.78, -1.20), (0.0, 4.78, 1.20), 0.075, 0.075, "roof_dark", 10)
     for i in range(7):
-        y = 0.36 + i * 0.34
-        b.box((0.0, y, 1.05), (0.50, 0.055, 0.065), "wood_light")
-    # Searchlight on the platform corner.
-    b.cylinder((0.64, 2.78, 0.62), (0.64, 3.28, 0.62), 0.035, 0.035, "steel_dark", 8)
-    b.cylinder((0.64, 3.20, 0.62), (0.64, 3.46, 0.62), 0.15, 0.18, "steel_dark", 12)
-    b.cylinder((0.64, 3.46, 0.62), (0.64, 3.49, 0.62), 0.175, 0.175, "lens_amber", 12)
-    # Sandbags on platform edge.
+        z = -1.08 + i * 0.36
+        b.box((0.0, 4.84, z), (0.18, 0.06, 0.30), "roof" if i % 2 else "roof_dark")
+    # Ladder on the front (+Z) side with stand-off brackets and steel rungs.
+    for sx in (-0.24, 0.24):
+        b.beam((sx, 0.05, 1.06), (sx, 2.78, 1.04), 0.070, 0.070, 0.062, 0.062, "wood")
+    for i in range(8):
+        y = 0.34 + i * 0.32
+        b.box((0.0, y, 1.05), (0.52, 0.045, 0.065), "wood_light")
+    for y in (0.95, 2.10):
+        for sx in (-0.24, 0.24):
+            b.beam((sx, y, 1.05), (sx, y, 0.76), 0.04, 0.04, 0.04, 0.04, "wood_dark")
+    # Searchlight on a swivel bracket with lens, hood and guard bars.
+    b.cylinder((0.64, 2.72, 0.62), (0.64, 3.30, 0.62), 0.038, 0.034, "steel_dark", 8)
+    b.box((0.64, 3.18, 0.62), (0.12, 0.08, 0.12), "steel")
+    b.cylinder((0.64, 3.24, 0.62), (0.64, 3.48, 0.62), 0.150, 0.185, "steel_dark", 14)
+    b.ring((0.64, 3.48, 0.62), (0.64, 3.53, 0.62), 0.190, 0.160, "steel", 14, "lens_amber")
+    b.cylinder((0.64, 3.482, 0.62), (0.64, 3.495, 0.62), 0.160, 0.160, "lens_amber", 14)
+    for i in range(4):
+        a = math.radians(i * 45.0)
+        b.box((0.64 + math.cos(a) * 0.11, 3.53, 0.62 + math.sin(a) * 0.11), (0.022, 0.022, 0.24), "steel_dark",
+              basis_from_euler(0.0, math.degrees(a) + 90.0, 0.0))
+    b.cylinder((0.64, 3.23, 0.62), (0.64, 3.25, 0.62), 0.205, 0.190, "steel_dark", 14)
+    # Sandbags on the platform edge and an ammo tin.
     for sx in (-0.52, 0.0, 0.52):
-        _sandbag_ellipsoid(b, (sx, 2.88, 0.86), (0.27, 0.13, 0.20), "sandbag" if sx <= 0.0 else "sandbag_dark", 4.0 * sx)
+        _sandbag_ellipsoid(b, (sx, 2.87, 0.86), (0.27, 0.13, 0.20), "sandbag" if sx <= 0.0 else "sandbag_dark", 4.0 * sx)
+    _sandbag_ellipsoid(b, (0.78, 2.88, -0.72), (0.27, 0.13, 0.20), "sandbag", -8.0)
+    b.box((-0.62, 2.84, -0.52), (0.36, 0.22, 0.24), "barrel_green")
+    b.box((-0.62, 2.97, -0.52), (0.39, 0.035, 0.27), "steel_dark")
 
 
 def _prop_radio(b: ObjBuilder) -> None:
-    # Field radio station on a supply table, base at y=0, about 1.0 x 2.0 x 0.7.
-    b.box((0.0, 0.44, 0.0), (0.96, 0.10, 0.60), "wood")
+    # Field radio station on a supply table: transceiver, battery, handset, antenna, map and mug.
+    # Table top, apron, legs, stretchers and foot pads.
+    b.box_beveled((0.0, 0.44, 0.0), (1.00, 0.10, 0.64), "wood", 0.016)
+    b.box((0.0, 0.385, 0.0), (0.88, 0.055, 0.52), "wood_dark")
     for sx in (-0.42, 0.42):
         for sz in (-0.24, 0.24):
             b.box((sx, 0.21, sz), (0.09, 0.42, 0.09), "wood_dark")
-            b.box((sx, 0.02, sz), (0.13, 0.04, 0.13), "wood_dark")
+            b.box((sx, 0.02, sz), (0.14, 0.04, 0.14), "wood_dark")
+            b.box((sx, 0.10, sz), (0.105, 0.035, 0.105), "steel_dark")
     b.beam((-0.44, 0.22, 0.25), (0.44, 0.22, 0.25), 0.06, 0.06, 0.06, 0.06, "wood_dark")
-    # Radio transceiver body with front panel.
-    b.box((0.0, 0.72, 0.0), (0.62, 0.46, 0.36), "barrel_green")
-    b.box((0.0, 0.72, 0.19), (0.58, 0.42, 0.035), "steel_dark")
-    b.box((0.0, 0.90, 0.215), (0.42, 0.09, 0.02), "lens_amber")
-    b.box((0.0, 0.90, 0.230), (0.33, 0.035, 0.01), "glass_dark")
-    # Knobs, switches, speaker grille.
+    b.beam((-0.44, 0.22, -0.25), (0.44, 0.22, -0.25), 0.06, 0.06, 0.06, 0.06, "wood_dark")
+    b.beam((-0.42, 0.14, 0.24), (0.42, 0.14, 0.24), 0.045, 0.045, 0.045, 0.045, "wood_dark")
+    b.beam((-0.42, 0.14, -0.24), (0.42, 0.14, -0.24), 0.045, 0.045, 0.045, 0.045, "wood_dark")
+    # Drawer under the tabletop with brass pull.
+    b.box((0.0, 0.335, 0.275), (0.56, 0.085, 0.045), "wood")
+    b.box((0.0, 0.335, 0.305), (0.16, 0.024, 0.020), "brass")
+    # Radio transceiver body with reinforced corners and front panel.
+    b.box_beveled((0.0, 0.725, 0.0), (0.64, 0.48, 0.38), "barrel_green", 0.024)
+    b.box((0.0, 0.725, 0.193), (0.59, 0.43, 0.030), "steel_dark")
+    for sx in (-0.30, 0.30):
+        for sy in (0.50, 0.95):
+            b.box((sx, sy, 0.205), (0.040, 0.040, 0.016), "steel")
+    # Tuning dial window, bezel, scale marks and needle.
+    b.box((0.0, 0.895, 0.213), (0.44, 0.115, 0.022), "lens_amber")
+    b.box((0.0, 0.895, 0.226), (0.36, 0.060, 0.012), "glass_dark")
+    for i in range(9):
+        x = -0.17 + i * 0.0425
+        b.box((x, 0.895, 0.234), (0.006, 0.052, 0.004), "cloth_white")
+    b.box((0.06, 0.895, 0.238), (0.008, 0.082, 0.005), "charred")
+    for sx in (-0.23, 0.23):
+        b.box((sx, 0.895, 0.228), (0.028, 0.13, 0.022), "steel_dark")
+    # Knobs with pointer marks, guard rails, toggle switches and labels.
     for i in range(4):
-        x = -0.21 + i * 0.14
-        b.cylinder((x, 0.70, 0.205), (x, 0.70, 0.255), 0.032, 0.028, "brass", 10)
-        b.box((x, 0.70, 0.258), (0.010, 0.036, 0.008), "steel_dark")
-    for i in range(7):
-        b.box((-0.18 + i * 0.06, 0.58, 0.215), (0.025, 0.075, 0.018), "steel")
-    b.box((0.20, 0.55, 0.228), (0.16, 0.05, 0.02), "steel")
-    # Carry handle, side vents, battery cable.
-    b.beam((-0.18, 0.96, 0.0), (0.18, 0.96, 0.0), 0.035, 0.035, 0.035, 0.035, "steel_dark")
-    for i in range(3):
-        b.box((-0.32, 0.62 + i * 0.09, 0.10), (0.025, 0.035, 0.16), "steel_dark")
-    b.cylinder((-0.28, 0.52, -0.15), (-0.44, 0.20, -0.28), 0.025, 0.025, "leather_dark", 7)
-    b.box((-0.38, 0.30, -0.38), (0.34, 0.32, 0.24), "barrel_green")
-    b.box((-0.38, 0.47, -0.38), (0.37, 0.03, 0.27), "steel_dark")
-    # Handset hanging on the side.
-    b.box((0.37, 0.73, 0.06), (0.11, 0.30, 0.08), "steel_dark")
-    for y in (0.81, 0.65):
-        b.ellipsoid((0.37, y, 0.12), (0.055, 0.070, 0.055), "steel_dark", 8, 5)
-    b.cylinder((0.36, 0.58, 0.10), (0.30, 0.46, 0.02), 0.020, 0.020, "leather_dark", 7)
-    # Whip antenna mast and coil.
-    b.cylinder((0.26, 0.95, -0.10), (0.26, 1.15, -0.10), 0.045, 0.045, "steel_dark", 10)
-    b.cylinder((0.26, 1.15, -0.10), (0.28, 2.05, -0.13), 0.018, 0.010, "steel", 8)
-    b.ellipsoid((0.28, 2.07, -0.13), (0.025, 0.035, 0.025), "brass", 6, 4)
-    # Logbook, mug, and map folio.
-    b.box((-0.34, 0.505, 0.16), (0.20, 0.025, 0.15), "canvas")
-    b.cylinder((0.34, 0.49, 0.20), (0.34, 0.59, 0.20), 0.042, 0.046, "steel", 10)
-    b.cylinder((0.34, 0.59, 0.20), (0.34, 0.60, 0.20), 0.038, 0.038, "glass_dark", 10)
-    b.box((0.20, 0.505, -0.16), (0.26, 0.02, 0.18), "cloth_olive")
+        x = -0.22 + i * 0.146
+        b.ring((x, 0.725, 0.210), (x, 0.725, 0.252), 0.036, 0.020, "steel_dark", 12)
+        b.cylinder((x, 0.725, 0.230), (x, 0.725, 0.278), 0.030, 0.028, "brass", 12)
+        b.box((x, 0.725, 0.284), (0.010, 0.040, 0.008), "steel_dark")
+    for i in range(8):
+        x = -0.21 + i * 0.060
+        b.box((x, 0.595, 0.214), (0.026, 0.078, 0.020), "steel")
+        b.cylinder((x, 0.632, 0.222), (x, 0.646, 0.242), 0.010, 0.008, "steel_dark", 6)
+    b.box((0.20, 0.545, 0.226), (0.16, 0.050, 0.022), "steel")
+    b.box((0.20, 0.545, 0.240), (0.11, 0.018, 0.010), "charred")
+    b.box((-0.20, 0.510, 0.212), (0.13, 0.030, 0.016), "cloth_white")
+    b.box((-0.20, 0.510, 0.222), (0.09, 0.010, 0.006), "charred")
+    # Top carry handle, side vents, hinges and latches.
+    for sx in (-0.20, 0.20):
+        b.box((sx, 0.965, 0.0), (0.036, 0.05, 0.05), "steel_dark")
+    b.cylinder((-0.18, 1.00, 0.0), (0.18, 1.00, 0.0), 0.030, 0.030, "leather_dark", 10)
+    for i in range(5):
+        b.box((-0.322, 0.62 + i * 0.058, 0.06), (0.022, 0.036, 0.17), "steel_dark")
+    for sx in (-0.24, 0.24):
+        b.box((sx, 0.955, -0.195), (0.080, 0.040, 0.030), "steel")
+    # Battery cable, battery box and clamps.
+    for k in range(6):
+        t = k / 5.0
+        p = vmix((-0.28, 0.55, -0.15), (-0.40, 0.26, -0.30), t)
+        b.ellipsoid(p, (0.028, 0.028, 0.028), "leather_dark", 7, 4)
+    b.box_beveled((-0.40, 0.28, -0.40), (0.36, 0.34, 0.26), "barrel_green", 0.018)
+    b.box((-0.40, 0.46, -0.40), (0.39, 0.030, 0.29), "steel_dark")
+    b.box((-0.40, 0.42, -0.535), (0.24, 0.060, 0.012), "cloth_white")
+    for sx in (-0.52, -0.28):
+        b.cylinder((sx, 0.48, -0.40), (sx, 0.53, -0.40), 0.028, 0.024, "brass", 8)
+    b.beam((-0.40, 0.52, -0.40), (-0.26, 0.56, -0.22), 0.022, 0.022, 0.022, 0.022, "leather_dark")
+    # Handset with earpiece, mouthpiece and coiled cord.
+    b.box((0.39, 0.75, 0.04), (0.10, 0.28, 0.08), "steel_dark")
+    for y, mat in ((0.86, "steel"), (0.64, "steel")):
+        b.cylinder((0.39, y, 0.08), (0.39, y, 0.14), 0.062, 0.055, mat, 10)
+        b.cylinder((0.39, y, 0.14), (0.39, y, 0.15), 0.044, 0.044, "charred", 10)
+    b.beam((0.39, 0.88, 0.04), (0.39, 0.80, 0.04), 0.030, 0.04, 0.030, 0.04, "steel")
+    for k in range(8):
+        t = k / 7.0
+        p = vmix((0.37, 0.57, 0.10), (0.29, 0.48, 0.02), t)
+        b.ellipsoid(p, (0.024, 0.024, 0.024), "leather_dark", 7, 4)
+        if k % 2 == 0:
+            b.ring(vadd(p, (-0.012, 0.0, 0.0)), vadd(p, (0.012, 0.0, 0.0)), 0.036, 0.022, "leather_dark", 8)
+    # Whip antenna mount, spring, mast, joints and tip ball.
+    b.cylinder((0.26, 0.96, -0.10), (0.26, 1.16, -0.10), 0.050, 0.046, "steel_dark", 12)
+    b.ring((0.26, 1.13, -0.10), (0.26, 1.19, -0.10), 0.060, 0.046, "steel", 12)
+    for k in range(3):
+        b.ring((0.26, 1.17 + k * 0.024, -0.10), (0.26, 1.19 + k * 0.024, -0.10), 0.032, 0.022, "steel", 9)
+    b.cylinder((0.26, 1.20, -0.10), (0.27, 1.58, -0.115), 0.018, 0.014, "steel", 8)
+    b.cylinder((0.27, 1.58, -0.115), (0.285, 2.06, -0.135), 0.012, 0.007, "steel", 8)
+    b.ellipsoid((0.285, 2.08, -0.135), (0.020, 0.030, 0.020), "brass", 7, 4)
+    # Desk clutter: logbook, folded map, pencil, mug, morse key and shell casing.
+    b.box((-0.33, 0.502, 0.17), (0.20, 0.028, 0.15), "canvas")
+    b.box((-0.33, 0.520, 0.17), (0.20, 0.012, 0.15), "canvas_dark")
+    b.box((-0.33, 0.527, 0.17), (0.16, 0.010, 0.12), "cloth_white")
+    b.box((0.20, 0.499, -0.17), (0.28, 0.018, 0.20), "cloth_olive", basis_from_euler(0.0, 8.0, 0.0))
+    b.box((0.20, 0.512, -0.17), (0.22, 0.010, 0.15), "canvas", basis_from_euler(0.0, -6.0, 0.0))
+    b.cylinder((0.08, 0.508, 0.23), (0.20, 0.512, 0.22), 0.008, 0.008, "wood_light", 6)
+    b.cylinder((0.35, 0.49, 0.22), (0.35, 0.60, 0.22), 0.044, 0.048, "steel", 12)
+    b.ring((0.35, 0.585, 0.22), (0.35, 0.610, 0.22), 0.050, 0.044, "steel_dark", 12)
+    b.cylinder((0.35, 0.590, 0.22), (0.35, 0.601, 0.22), 0.041, 0.041, "glass_dark", 12)
+    b.cylinder((0.35, 0.560, 0.22), (0.35, 0.610, 0.22), 0.018, 0.018, "steel", 6)
+    b.box((0.10, 0.500, 0.14), (0.14, 0.030, 0.08), "steel_dark")
+    b.cylinder((0.08, 0.515, 0.14), (0.08, 0.555, 0.14), 0.012, 0.010, "brass", 6)
+    b.ellipsoid((0.13, 0.535, 0.14), (0.030, 0.018, 0.026), "brass", 7, 4)
+    b.cylinder((-0.14, 0.492, 0.23), (-0.14, 0.520, 0.23), 0.020, 0.018, "brass", 8)
+    b.cylinder((0.06, 0.505, -0.27), (0.06, 0.560, -0.27), 0.030, 0.028, "steel_dark", 8)
 
 
 def _prop_flagpole(b: ObjBuilder) -> None:
-    # Flag pole with stone base, base at y=0, height ~3.0.
-    b.cylinder((0.0, 0.0, 0.0), (0.0, 0.14, 0.0), 0.34, 0.30, "rock", 12)
-    b.cylinder((0.0, 0.14, 0.0), (0.0, 0.22, 0.0), 0.24, 0.20, "rock_dark", 12)
-    b.cylinder((0.0, 0.20, 0.0), (0.0, 0.48, 0.0), 0.15, 0.11, "steel_dark", 12)
-    b.cylinder((0.0, 0.45, 0.0), (0.0, 2.92, 0.0), 0.060, 0.042, "wood", 10)
-    b.cylinder((0.0, 2.90, 0.0), (0.0, 2.98, 0.0), 0.052, 0.075, "brass", 10)
-    b.ellipsoid((0.0, 3.04, 0.0), (0.075, 0.085, 0.075), "brass", 9, 5)
-    b.box((0.09, 0.66, 0.0), (0.11, 0.05, 0.05), "brass")
-    b.cylinder((0.10, 0.63, 0.0), (0.10, 0.44, 0.0), 0.018, 0.018, "canvas", 6)
-    # Stacked ammo crate at base.
-    b.box((0.36, 0.16, 0.18), (0.40, 0.30, 0.34), "wood")
-    b.box((0.36, 0.33, 0.18), (0.42, 0.04, 0.36), "wood_dark")
+    # Flag pole with stepped stone plinth, tapered timber mast, brass fittings and halyard, height ~3.05.
+    for i in range(8):
+        ang = math.radians(i * 45.0 + 22.5)
+        mat = "rock" if i % 2 == 0 else "rock_dark"
+        b.box((math.cos(ang) * 0.30, 0.08, math.sin(ang) * 0.30), (0.28, 0.16, 0.18), mat,
+              basis_from_euler(0.0, -math.degrees(ang) + 90.0, 0.0))
+    b.cylinder((0.0, 0.05, 0.0), (0.0, 0.17, 0.0), 0.34, 0.31, "rock", 14)
+    b.cylinder((0.0, 0.17, 0.0), (0.0, 0.25, 0.0), 0.25, 0.21, "rock_dark", 14)
+    b.cylinder((0.0, 0.24, 0.0), (0.0, 0.40, 0.0), 0.17, 0.14, "stone", 12)
+    b.ring((0.0, 0.44, 0.0), (0.0, 0.62, 0.0), 0.135, 0.095, "steel_dark", 14)
+    b.cylinder((0.0, 0.58, 0.0), (0.0, 0.70, 0.0), 0.125, 0.115, "steel_dark", 14)
+    # Tapered wooden mast with iron bands and cleat.
+    b.cylinder((0.0, 0.66, 0.0), (0.0, 2.92, 0.0), 0.066, 0.040, "wood", 12)
+    for y in (1.02, 1.72, 2.42):
+        b.ring((0.0, y, 0.0), (0.0, y + 0.055, 0.0), 0.070 - y * 0.008, 0.055 - y * 0.006, "steel_dark", 12)
+    b.box((0.085, 0.98, 0.0), (0.12, 0.050, 0.050), "steel_dark")
+    b.cylinder((0.11, 0.98, -0.06), (0.11, 0.98, 0.06), 0.018, 0.018, "brass", 8)
+    b.box((0.095, 0.94, 0.0), (0.030, 0.060, 0.050), "brass")
+    # Halyard rope running down the pole with a loop.
+    b.cylinder((0.085, 2.80, 0.0), (0.098, 0.72, 0.02), 0.014, 0.014, "canvas", 6)
+    b.cylinder((-0.02, 2.86, 0.0), (0.085, 2.80, 0.0), 0.015, 0.014, "canvas", 6)
+    # Brass finial collar, ball and spear tip.
+    b.ring((0.0, 2.90, 0.0), (0.0, 2.97, 0.0), 0.062, 0.034, "brass", 12)
+    b.cylinder((0.0, 2.95, 0.0), (0.0, 3.03, 0.0), 0.048, 0.038, "brass", 12)
+    b.ellipsoid((0.0, 3.08, 0.0), (0.062, 0.070, 0.062), "brass", 12, 7)
+    b.cylinder((0.0, 3.14, 0.0), (0.0, 3.26, 0.0), 0.022, 0.004, "brass", 8)
+    b.ring((0.0, 3.12, 0.0), (0.0, 3.16, 0.0), 0.032, 0.020, "brass", 10)
+    # Stacked ammo crate and coiled rope at the base.
+    b.box_beveled((0.36, 0.16, 0.26), (0.42, 0.30, 0.36), "wood", 0.014)
+    b.box((0.36, 0.325, 0.26), (0.45, 0.04, 0.39), "wood_dark")
+    for sx in (-0.20, 0.20):
+        b.box((0.36 + sx, 0.16, 0.445), (0.045, 0.28, 0.02), "wood_dark")
+    b.box((0.36, 0.16, 0.448), (0.16, 0.08, 0.014), "canvas")
+    b.ring((-0.34, 0.04, 0.26), (-0.34, 0.13, 0.26), 0.16, 0.09, "canvas_dark", 12)
+    b.ring((-0.34, 0.10, 0.26), (-0.34, 0.19, 0.26), 0.13, 0.075, "canvas_dark", 12)
+    b.ellipsoid((0.0, 0.03, 0.38), (0.20, 0.05, 0.12), "grass", 8, 4)
 
 
 def _prop_flag(b: ObjBuilder) -> None:
-    # Cloth flag hinged at its left edge (x=0), centered on y=0, extends +X.
-    cols, rows = 8, 4
+    # Cloth flag hinged at its left edge (x=0), centred on y=0, extending +X with wind ripple.
+    cols, rows = 12, 5
     width, height = 1.10, 0.58
     grid = []
     for r in range(rows + 1):
@@ -958,16 +1859,25 @@ def _prop_flag(b: ObjBuilder) -> None:
             u = c / cols
             v = r / rows
             x = u * width
-            y = (v - 0.5) * height * (1.0 - 0.06 * u)
-            z = math.sin(u * math.pi * 2.4 + v * 0.8) * 0.075 * u + math.sin(u * 5.0) * 0.02
+            taper = 1.0 - 0.07 * u
+            y = (v - 0.5) * height * taper + math.sin(u * 6.4 + v * 1.5) * 0.012 * u
+            z = (
+                math.sin(u * math.pi * 2.4 + v * 0.9) * 0.085 * u
+                + math.sin(u * 5.0 + v * 1.5) * 0.024
+                + math.sin(v * math.pi * 3.0 + u * 4.0) * 0.012
+            )
             row.append((x, y, z))
         grid.append(row)
+
     def mat_for(c: int, r: int) -> str:
         if r == 0:
             return "cloth_red"
-        if 2 <= c <= 4 and 1 <= r <= 2:
+        if 3 <= c <= 5 and 1 <= r <= 3:
+            return "cloth_white"
+        if r == rows - 1:
             return "cloth_white"
         return "cloth_olive"
+
     for r in range(rows):
         for c in range(cols):
             pts = [grid[r][c], grid[r][c + 1], grid[r + 1][c + 1], grid[r + 1][c]]
@@ -979,878 +1889,2061 @@ def _prop_flag(b: ObjBuilder) -> None:
                 if n[2] * (1 if not flip else -1) < 0.0:
                     n = vmul(n, -1.0)
                 b.quad(p, mat, n)
-    # Sleeve hoops attaching the cloth to the pole.
+    # Reinforced hem strip and hanging tassel/frayed corners.
     for r in range(rows):
         b.cylinder((0.0, grid[r][0][1], 0.0), (0.0, grid[r + 1][0][1], 0.0), 0.025, 0.025, "canvas", 8)
+        b.ring((0.0, grid[r][0][1] + 0.01, 0.0), (0.0, grid[r + 1][0][1] - 0.01, 0.0), 0.032, 0.024, "canvas_dark", 8, caps=False)
+    for k in range(4):
+        u = 0.97
+        x = u * width
+        y = -height * 0.46 + k * 0.035
+        b.cylinder((x, y, 0.02), (x + 0.035, y - 0.05, 0.04), 0.008, 0.004, "cloth_olive", 5)
 
 
 def _prop_beacon(b: ObjBuilder) -> None:
-    # Extraction beacon mast with tripod, lamp, dish and supply box, base y=0.
+    # Extraction beacon: braced tripod mast, equipment case, armoured lamp cage, dish and cable drum.
     for ang in (0, 120, 240):
         a = math.radians(ang)
-        foot = (math.cos(a) * 0.52, 0.0, math.sin(a) * 0.52)
-        b.beam(foot, (0.0, 0.86, 0.0), 0.07, 0.07, 0.055, 0.055, "steel_dark")
-        b.box((foot[0], 0.05, foot[2]), (0.16, 0.10, 0.16), "steel_dark")
-    b.box((0.0, 0.36, 0.0), (0.52, 0.34, 0.44), "barrel_green")
-    b.box((0.0, 0.55, 0.0), (0.56, 0.04, 0.48), "steel")
-    b.cylinder((0.0, 0.82, 0.0), (0.0, 1.02, 0.0), 0.11, 0.12, "steel_dark", 12)
-    b.cylinder((0.0, 1.02, 0.0), (0.0, 1.42, 0.0), 0.075, 0.065, "steel", 12)
-    # Signal lamp cage and green lens.
-    b.cylinder((0.0, 1.42, 0.0), (0.0, 1.70, 0.0), 0.14, 0.14, "steel_dark", 12)
-    for i in range(6):
-        a = math.radians(i * 60)
-        b.beam((math.cos(a) * 0.14, 1.42, math.sin(a) * 0.14), (math.cos(a) * 0.14, 1.70, math.sin(a) * 0.14), 0.025, 0.025, 0.025, 0.025, "steel")
-    b.ellipsoid((0.0, 1.56, 0.0), (0.125, 0.145, 0.125), "lamp_green", 12, 7)
-    b.cylinder((0.0, 1.70, 0.0), (0.0, 1.80, 0.0), 0.16, 0.06, "steel_dark", 12)
-    b.cylinder((0.0, 1.80, 0.0), (0.0, 2.26, 0.0), 0.022, 0.012, "steel", 8)
-    b.ellipsoid((0.0, 2.28, 0.0), (0.035, 0.045, 0.035), "lamp_red", 7, 4)
-    # Rotating radar dish on the side.
-    b.cylinder((0.24, 1.22, 0.0), (0.42, 1.30, 0.0), 0.030, 0.030, "steel_dark", 8)
-    with b.placed((0.56, 1.36, 0.0), 0.0):
+        foot = (math.cos(a) * 0.56, 0.0, math.sin(a) * 0.56)
+        knee = (math.cos(a) * 0.32, 0.50, math.sin(a) * 0.32)
+        b.beam(foot, knee, 0.075, 0.075, 0.062, 0.062, "steel_dark")
+        b.beam(knee, (0.0, 0.96, 0.0), 0.062, 0.062, 0.050, 0.050, "steel_dark")
+        b.box((foot[0], 0.055, foot[2]), (0.18, 0.11, 0.18), "steel_dark")
+        b.cylinder((foot[0], 0.02, foot[2]), (foot[0], 0.18, foot[2]), 0.032, 0.020, "metal_rust", 8)
+        b.box((knee[0], 0.50, knee[2]), (0.10, 0.08, 0.10), "steel")
+    b.ring((0.0, 0.56, 0.0), (0.0, 0.62, 0.0), 0.30, 0.26, "steel", 16, caps=False)
+    # Equipment case with lid, latches, hinges and stencilled label.
+    b.box_beveled((0.0, 0.37, 0.0), (0.54, 0.36, 0.46), "barrel_green", 0.020)
+    b.box((0.0, 0.572, 0.0), (0.57, 0.045, 0.49), "steel")
+    b.box((0.0, 0.596, 0.0), (0.48, 0.022, 0.40), "barrel_green")
+    b.box((0.0, 0.36, 0.236), (0.22, 0.10, 0.014), "canvas")
+    b.box((0.0, 0.36, 0.246), (0.15, 0.030, 0.008), "uniform_ally_dark")
+    for sx in (-0.20, 0.20):
+        b.box((sx, 0.50, 0.245), (0.050, 0.070, 0.022), "steel_dark")
+        b.box((sx, 0.50, 0.258), (0.024, 0.034, 0.010), "brass")
+        b.cylinder((sx, 0.585, -0.243), (sx, 0.585, -0.225), 0.018, 0.018, "steel_dark", 8)
+    b.beam((-0.16, 0.615, 0.0), (0.16, 0.615, 0.0), 0.028, 0.022, 0.028, 0.022, "steel_dark")
+    for sx in (-0.15, 0.15):
+        b.beam((sx, 0.59, 0.0), (sx, 0.615, 0.0), 0.022, 0.022, 0.022, 0.022, "steel_dark")
+    # Control panel on the front with meter, toggle switches and indicator lamp.
+    b.box((0.0, 0.40, 0.238), (0.22, 0.12, 0.030), "steel_dark")
+    b.box((-0.05, 0.42, 0.258), (0.090, 0.060, 0.012), "lens_amber")
+    b.box((-0.05, 0.42, 0.266), (0.070, 0.040, 0.008), "glass_dark")
+    for i in range(3):
+        b.cylinder((0.03 + i * 0.035, 0.41, 0.255), (0.03 + i * 0.035, 0.41, 0.278), 0.012, 0.010, "brass", 8)
+    b.ellipsoid((0.08, 0.36, 0.262), (0.016, 0.016, 0.012), "lamp_green", 7, 4)
+    # Mast, base collar, clamps, signal lamp cage and green lens.
+    b.cylinder((0.0, 0.60, 0.0), (0.0, 0.86, 0.0), 0.105, 0.090, "steel_dark", 14)
+    b.ring((0.0, 0.62, 0.0), (0.0, 0.68, 0.0), 0.125, 0.095, "steel", 14)
+    b.cylinder((0.0, 0.86, 0.0), (0.0, 1.30, 0.0), 0.070, 0.062, "steel", 12)
+    for y in (0.98, 1.16, 1.34):
+        b.ring((0.0, y, 0.0), (0.0, y + 0.045, 0.0), 0.080, 0.060, "steel_dark", 12)
+    b.cylinder((0.0, 1.30, 0.0), (0.0, 1.44, 0.0), 0.11, 0.15, "steel_dark", 14)
+    b.cylinder((0.0, 1.44, 0.0), (0.0, 1.72, 0.0), 0.150, 0.150, "steel_dark", 14, caps=False)
+    for i in range(8):
+        a = math.radians(i * 45.0)
+        b.beam((math.cos(a) * 0.155, 1.42, math.sin(a) * 0.155), (math.cos(a) * 0.155, 1.74, math.sin(a) * 0.155),
+               0.022, 0.022, 0.022, 0.022, "steel")
+    b.ring((0.0, 1.44, 0.0), (0.0, 1.50, 0.0), 0.166, 0.148, "steel", 14)
+    b.ring((0.0, 1.68, 0.0), (0.0, 1.74, 0.0), 0.166, 0.148, "steel", 14)
+    b.ellipsoid((0.0, 1.58, 0.0), (0.130, 0.155, 0.130), "lamp_green", 14, 9)
+    b.cylinder((0.0, 1.73, 0.0), (0.0, 1.82, 0.0), 0.17, 0.055, "steel_dark", 14)
+    b.cylinder((0.0, 1.82, 0.0), (0.0, 2.14, 0.0), 0.024, 0.014, "steel", 8)
+    b.cylinder((0.0, 2.14, 0.0), (0.0, 2.30, 0.0), 0.016, 0.008, "steel_light", 8)
+    # Red warning lamp at the mast head.
+    b.ring((0.0, 2.26, 0.0), (0.0, 2.32, 0.0), 0.045, 0.020, "steel_dark", 10)
+    b.ellipsoid((0.0, 2.36, 0.0), (0.042, 0.052, 0.042), "lamp_red", 9, 6)
+    # Rotating radar dish with feed horn and support struts.
+    b.cylinder((0.22, 1.20, 0.0), (0.42, 1.30, 0.0), 0.032, 0.030, "steel_dark", 8)
+    b.box((0.44, 1.32, 0.0), (0.08, 0.08, 0.08), "steel")
+    with b.placed((0.58, 1.40, 0.0)):
         b2 = basis_from_euler(0.0, 0.0, 24.0)
-        b.cylinder((0.0, -0.05, 0.0), (0.0, 0.03, 0.0), 0.23, 0.27, "steel_light", 14)
-        b.cylinder((0.0, 0.03, 0.0), (0.0, 0.05, 0.0), 0.24, 0.24, "steel_dark", 14)
-        b.cylinder((0.0, 0.05, 0.0), (0.0, 0.23, 0.0), 0.012, 0.010, "steel", 6)
-        b.ellipsoid((0.0, 0.23, 0.0), (0.035, 0.035, 0.035), "brass", 6, 4)
-    # Sandbag and cable drum around the base.
-    _sandbag_ellipsoid(b, (-0.52, 0.15, 0.50), (0.30, 0.13, 0.22), "sandbag", 12.0)
-    _sandbag_ellipsoid(b, (-0.14, 0.15, 0.62), (0.29, 0.13, 0.22), "sandbag_dark", -8.0)
-    b.cylinder((0.46, 0.15, 0.40), (0.78, 0.15, 0.40), 0.075, 0.075, "leather_dark", 10)
-    b.cylinder((0.79, 0.42, 0.40), (0.81, 0.42, 0.40), 0.20, 0.20, "wood_dark", 12)
-    b.cylinder((0.83, 0.42, 0.40), (0.85, 0.42, 0.40), 0.20, 0.20, "wood_dark", 12)
-    b.cylinder((0.80, 0.42, 0.40), (0.84, 0.42, 0.40), 0.11, 0.11, "steel_dark", 10)
+        b.cylinder((0.0, -0.07, 0.0), (0.0, 0.0, 0.0), 0.21, 0.26, "steel_light", 16)
+        b.cylinder((0.0, 0.0, 0.0), (0.0, 0.05, 0.0), 0.26, 0.235, "steel_dark", 16)
+        b.cylinder((0.0, 0.05, 0.0), (0.0, 0.24, 0.0), 0.014, 0.010, "steel", 6)
+        b.ellipsoid((0.0, 0.255, 0.0), (0.040, 0.040, 0.040), "brass", 8, 5)
+        for k in range(3):
+            ang = math.radians(k * 120.0 + 30.0)
+            b.beam((math.cos(ang) * 0.17, 0.02, math.sin(ang) * 0.17), (0.0, 0.24, 0.0), 0.014, 0.014, 0.010, 0.010, "steel_dark")
+        for k in range(8):
+            ang = math.radians(k * 45.0)
+            b.box((math.cos(ang) * 0.24, -0.03, math.sin(ang) * 0.24), (0.032, 0.020, 0.032), "steel_dark",
+                  basis_from_euler(0.0, -math.degrees(ang), 0.0))
+    # Cable drum, sandbags, spare battery and ground mat around the base.
+    _sandbag_ellipsoid(b, (-0.54, 0.15, 0.52), (0.30, 0.13, 0.22), "sandbag", 12.0)
+    _sandbag_ellipsoid(b, (-0.16, 0.15, 0.64), (0.29, 0.13, 0.22), "sandbag_dark", -8.0)
+    _sandbag_ellipsoid(b, (0.58, 0.15, 0.48), (0.28, 0.13, 0.21), "sandbag", 5.0)
+    b.cylinder((0.50, 0.15, 0.42), (0.82, 0.15, 0.42), 0.080, 0.080, "leather_dark", 12)
+    for sx in (0.80, 0.86):
+        b.cylinder((sx, 0.42, 0.42), (sx + 0.02, 0.42, 0.42), 0.20, 0.20, "wood_dark", 14)
+        b.ring((sx + 0.02, 0.42, 0.42), (sx + 0.06, 0.42, 0.42), 0.205, 0.12, "wood", 14)
+    b.cylinder((0.79, 0.42, 0.42), (0.87, 0.42, 0.42), 0.11, 0.11, "steel_dark", 12)
+    b.cylinder((0.25, 0.16, 0.0), (0.43, 0.18, 0.31), 0.018, 0.018, "leather_dark", 6)
+    b.box((-0.34, 0.18, -0.50), (0.32, 0.26, 0.22), "barrel_green")
+    b.box((-0.34, 0.32, -0.50), (0.35, 0.030, 0.25), "steel_dark")
+    b.box((0.22, 0.12, -0.46), (0.34, 0.20, 0.24), "canvas_dark", basis_from_euler(0.0, 14.0, 0.0))
 
 
 def _prop_pine_tree(b: ObjBuilder) -> None:
-    # Layered pine, base at y=0, about 2.1 wide and 4.3 tall.
-    b.cylinder((0.0, 0.0, 0.0), (0.0, 0.36, 0.0), 0.24, 0.16, "rock_dark", 8)
-    b.cylinder((0.0, 0.10, 0.0), (0.0, 1.55, 0.0), 0.20, 0.11, "bark", 10)
-    b.cylinder((0.0, 1.50, 0.0), (0.0, 4.20, 0.0), 0.115, 0.025, "bark", 9)
-    for i, (y, r, h, x, z, mat) in enumerate((
-        (1.45, 1.10, 1.55, 0.04, -0.03, "pine_dark"),
-        (2.15, 0.94, 1.45, -0.05, 0.05, "pine"),
-        (2.80, 0.76, 1.35, 0.05, 0.02, "pine_dark"),
-        (3.40, 0.56, 1.25, -0.02, -0.04, "pine"),
-        (3.96, 0.36, 0.95, 0.02, 0.01, "pine_dark"),
-    )):
+    # Layered spruce/pine: buttressed roots, tapering bark trunk, drooping jagged bough tiers.
+    b.cylinder((0.0, 0.0, 0.0), (0.0, 0.34, 0.0), 0.25, 0.16, "rock_dark", 10)
+    for i in range(5):
+        ang = math.radians(i * 72.0 + 18.0)
+        b.beam((math.cos(ang) * 0.14, 0.30, math.sin(ang) * 0.14), (math.cos(ang) * 0.50, 0.0, math.sin(ang) * 0.50),
+               0.11, 0.10, 0.045, 0.035, "bark", (0.0, 1.0, 0.0))
+    b.cylinder((0.0, 0.10, 0.0), (0.0, 1.55, 0.0), 0.185, 0.105, "bark", 12)
+    b.cylinder((0.0, 1.50, 0.0), (0.0, 4.20, 0.0), 0.108, 0.022, "bark", 10)
+    for y_bark, r_bark in ((0.55, 0.155), (1.05, 0.132), (2.0, 0.094), (2.9, 0.072)):
+        b.cylinder((0.0, y_bark, 0.0), (0.0, y_bark + 0.08, 0.0), r_bark, r_bark * 0.92, "bark", 10)
+    tiers = (
+        (1.38, 1.16, 1.62, 0.05, -0.04, "pine_dark"),
+        (2.02, 1.00, 1.48, -0.04, 0.05, "pine"),
+        (2.62, 0.84, 1.36, 0.05, 0.02, "pine_dark"),
+        (3.20, 0.64, 1.24, -0.03, -0.03, "pine"),
+        (3.74, 0.44, 1.02, 0.02, 0.02, "pine_dark"),
+        (4.08, 0.25, 0.62, 0.0, 0.0, "pine"),
+    )
+    for i, (y, r, h, x, z, mat) in enumerate(tiers):
         with b.placed((x, y, z), i * 17.0):
-            # Conical skirt with a drooping rim, built from radial wedges.
-            sides = 10
+            sides = 12
             apex = (0.0, h, 0.0)
-            rim = []
+            rim: List[Vec3] = []
+            droop: List[Vec3] = []
+            mid: List[Vec3] = []
+            upper: List[Vec3] = []
             for s in range(sides):
                 a = 2.0 * math.pi * s / sides
-                rr = r * (0.92 + 0.10 * math.sin(a * 3.0 + i))
-                rim.append((math.cos(a) * rr, 0.0, math.sin(a) * rr))
-            mid = []
-            for s in range(sides):
-                a = 2.0 * math.pi * s / sides
-                rr = r * 0.58
-                mid.append((math.cos(a) * rr, h * 0.48, math.sin(a) * rr))
+                jag = 1.0 + 0.13 * math.sin(a * 5.0 + i) + 0.07 * math.cos(a * 3.0 + i * 2.0)
+                rr = r * jag
+                rim.append((math.cos(a) * rr, -0.045 * (1 if s % 2 else 0), math.sin(a) * rr))
+                droop.append((math.cos(a) * rr * 0.82, -0.16, math.sin(a) * rr * 0.82))
+                mid.append((math.cos(a) * rr * 0.58, h * 0.44, math.sin(a) * rr * 0.58))
+                upper.append((math.cos(a) * rr * 0.32, h * 0.74, math.sin(a) * rr * 0.32))
             for s in range(sides):
                 t = (s + 1) % sides
-                b.tri(rim[s], rim[t], mid[t], mat, (rim[s][0], 0.3, rim[s][2]))
-                b.tri(rim[s], mid[t], mid[s], mat, (rim[s][0], 0.4, rim[s][2]))
-                b.tri(mid[s], mid[t], apex, mat, (mid[s][0], 0.6, mid[s][2]))
-                # underside so the skirt reads as thick foliage from below
-                b.tri(rim[t], rim[s], (0.0, h * 0.22, 0.0), "pine_dark", (rim[s][0], -0.6, rim[s][2]))
-    # Small rocks and roots at the base.
-    b.ellipsoid((0.45, 0.09, 0.28), (0.20, 0.12, 0.16), "rock", 8, 5)
-    b.ellipsoid((-0.40, 0.08, -0.34), (0.16, 0.10, 0.14), "rock_dark", 8, 5)
+                out = (rim[s][0], 0.35, rim[s][2])
+                alt = mat if (s + i) % 3 != 0 else ("pine" if mat == "pine_dark" else "pine_dark")
+                # Drooping needle skirt, outer rim, sloping bough faces and underside.
+                b.tri(droop[s], droop[t], rim[t], alt, (rim[s][0], -0.1, rim[s][2]))
+                b.tri(droop[s], rim[t], rim[s], alt, (rim[s][0], 0.25, rim[s][2]))
+                b.tri(rim[s], rim[t], mid[t], mat, out)
+                b.tri(rim[s], mid[t], mid[s], mat, out)
+                b.tri(mid[s], mid[t], upper[t], alt, (mid[s][0], 0.5, mid[s][2]))
+                b.tri(mid[s], upper[t], upper[s], alt, (mid[s][0], 0.6, mid[s][2]))
+                b.tri(upper[s], upper[t], apex, mat, (upper[s][0], 0.7, upper[s][2]))
+                b.tri(rim[t], rim[s], (0.0, h * 0.16, 0.0), "pine_dark", (rim[s][0], -0.65, rim[s][2]))
+    # Bare lower branch stubs and roots / rocks at the base.
+    for i in range(4):
+        ang = math.radians(i * 90.0 + 35.0)
+        p0 = (math.cos(ang) * 0.12, 0.85 + i * 0.07, math.sin(ang) * 0.12)
+        p1 = (math.cos(ang) * 0.46, 0.92 + i * 0.08, math.sin(ang) * 0.46)
+        p2 = (math.cos(ang + 0.4) * 0.58, 0.80 + i * 0.07, math.sin(ang + 0.4) * 0.58)
+        b.beam(p0, p1, 0.045, 0.040, 0.026, 0.024, "bark", (0.0, 1.0, 0.0))
+        b.beam(p1, p2, 0.024, 0.022, 0.010, 0.010, "bark", (0.0, 1.0, 0.0))
+    b.faceted_rock((0.48, 0.11, 0.30), (0.22, 0.13, 0.17), "rock", 3, 8, 4)
+    b.faceted_rock((-0.42, 0.09, -0.36), (0.17, 0.11, 0.15), "rock_dark", 7, 7, 4)
+    b.ellipsoid((0.20, 0.05, 0.52), (0.26, 0.06, 0.18), "grass", 8, 4)
+    b.ellipsoid((-0.24, 0.05, 0.46), (0.22, 0.06, 0.16), "grass", 8, 4)
 
 
 def _prop_village_house(b: ObjBuilder) -> None:
-    # Damaged two-storey village house, base at y=0, footprint ~5.2 x 4.3, ridge ~5.3.
-    b.box((0.0, 0.18, 0.0), (5.2, 0.36, 4.25), "rock")
-    b.box((0.0, 0.40, 0.0), (5.0, 0.08, 4.05), "rock_dark")
-    # Main plaster wall block.
-    b.box((0.0, 1.65, 0.0), (4.8, 2.46, 3.8), "plaster")
-    # Plinth band, corner posts, and floor-level timber band.
+    # Damaged two-storey village house: masonry plinth, half-timbered plaster walls, tiled roof,
+    # chimney, shuttered windows, panelled door and shell damage. Footprint ~5.2 x 4.3, ridge ~4.9.
+    b.box((0.0, 0.17, 0.0), (5.2, 0.34, 4.25), "rock")
+    _stone_band_x(b, -2.60, 2.60, 2.11, 0.10, 0.26, 0.22, 9, 1, "rock", "rock_dark")
+    _stone_band_x(b, -2.60, 2.60, -2.11, 0.10, 0.26, 0.22, 9, 4, "rock_dark", "rock")
+    _stone_band_z(b, -2.08, 2.08, 2.58, 0.10, 0.26, 0.22, 7, 2, "rock", "rock_dark")
+    _stone_band_z(b, -2.08, 2.08, -2.58, 0.10, 0.26, 0.22, 7, 6, "rock_dark", "rock")
+    b.box((0.0, 0.39, 0.0), (5.02, 0.09, 4.08), "rock_dark")
+    # Main plaster wall block and corner posts.
+    b.box((0.0, 1.66, 0.0), (4.80, 2.46, 3.80), "plaster")
     b.box((0.0, 0.52, 0.0), (4.86, 0.12, 3.86), "rock_dark")
     for sx in (-2.38, 2.38):
         for sz in (-1.88, 1.88):
-            b.box((sx, 1.66, sz), (0.18, 2.44, 0.18), "wood_dark")
+            b.box((sx, 1.67, sz), (0.19, 2.46, 0.19), "wood_dark")
+            b.box((sx, 2.82, sz), (0.23, 0.12, 0.23), "steel_dark")
+    # Floor-level, mid-storey and eave timber bands around the walls.
     for sz in (-1.93, 1.93):
-        b.box((0.0, 2.84, sz), (4.9, 0.14, 0.10), "wood_dark")
-        b.box((0.0, 0.66, sz), (4.8, 0.10, 0.08), "wood_dark")
+        for y, h in ((0.66, 0.11), (2.20, 0.10), (2.84, 0.15)):
+            b.box((0.0, y, sz), (4.90, h, 0.11), "wood_dark")
     for sx in (-2.44, 2.44):
-        b.box((sx, 2.84, 0.0), (0.10, 0.14, 3.86), "wood_dark")
-        b.box((sx, 0.66, 0.0), (0.08, 0.10, 3.8), "wood_dark")
-    # Gable triangles, ridge beams, and exposed rafters.
+        for y, h in ((0.66, 0.10), (2.20, 0.10), (2.84, 0.15)):
+            b.box((sx, y, 0.0), (0.11, h, 3.88), "wood_dark")
+    # Vertical studs and diagonal braces on front/rear/side walls (framing around openings).
+    for sz in (-1.935, 1.935):
+        for sx in (-2.04, -0.59, 0.62, 1.98):
+            b.box((sx, 1.74, sz), (0.105, 2.10, 0.105), "wood_dark")
+        for side in (-1.0, 1.0):
+            b.beam((side * 2.28, 0.72, sz), (side * 1.86, 2.16, sz), 0.085, 0.095, 0.085, 0.095, "wood_dark", (0.0, 0.0, 1.0))
+            b.beam((side * 0.50, 0.72, sz), (side * 0.78, 1.20, sz), 0.075, 0.085, 0.075, 0.085, "wood_dark", (0.0, 0.0, 1.0))
+    for sx in (-2.425, 2.425):
+        for sz in (-1.20, 0.0, 1.20):
+            b.box((sx, 1.72, sz), (0.10, 2.08, 0.10), "wood_dark")
+        b.beam((sx, 0.72, -1.82), (sx, 2.14, -1.38), 0.075, 0.085, 0.075, 0.085, "wood_dark", (1.0, 0.0, 0.0))
+    # Exposed brickwork and plaster loss patches on front, rear and side walls.
+    b.box((-2.05, 0.90, 1.925), (0.42, 0.46, 0.035), "brick_dark", basis_from_euler(0.0, 0.0, 3.0))
+    b.box((-1.86, 1.26, 1.932), (0.28, 0.22, 0.028), "brick")
+    b.box((2.10, 2.46, 1.928), (0.46, 0.34, 0.030), "plaster_dark", basis_from_euler(0.0, 0.0, -4.0))
+    b.box((0.62, 2.50, 1.932), (0.28, 0.24, 0.028), "brick")
+    b.box((-0.72, 2.57, 1.932), (0.30, 0.18, 0.028), "charred")
+    b.box((1.96, 0.88, 1.928), (0.36, 0.40, 0.032), "brick_dark")
+    for i in range(4):
+        b.box((1.96, 0.72 + i * 0.105, 1.948), (0.38, 0.028, 0.018), "brick_dark")
+    b.box((-0.90, 1.42, -1.925), (0.62, 0.52, 0.036), "brick", basis_from_euler(0.0, 0.0, -2.0))
+    b.box((0.86, 1.44, -1.925), (0.72, 0.66, 0.036), "brick_dark", basis_from_euler(0.0, 0.0, 2.0))
+    for i in range(5):
+        b.box((0.86, 1.20 + i * 0.11, -1.946), (0.76, 0.028, 0.018), "brick_dark")
+    b.box((1.10, 2.02, -1.932), (0.56, 0.24, 0.038), "charred")
+    b.box((-2.425, 1.42, 0.92), (0.06, 1.34, 1.48), "brick")
+    for i in range(6):
+        b.box((-2.46, 0.86 + i * 0.22, 0.92), (0.03, 0.036, 1.38), "rock_dark")
+    b.box((-2.43, 2.30, 0.36), (0.07, 0.42, 0.56), "plaster_dark")
+    b.box((2.425, 1.90, -0.20), (0.06, 0.46, 0.62), "plaster_dark", basis_from_euler(0.0, 0.0, 3.0))
+    # Front (+Z) door: stone step, timber frame, lintel, panelled door, knob and hinges.
+    b.box((1.22, 1.38, 1.94), (1.20, 2.06, 0.11), "wood_dark")
+    b.box((1.22, 2.44, 1.95), (1.34, 0.16, 0.16), "stone")
+    for sx in (0.64, 1.80):
+        b.box((sx, 1.36, 1.975), (0.11, 2.02, 0.15), "stone_dark")
+    b.box((1.22, 1.36, 1.985), (0.94, 1.82, 0.06), "wood")
+    for i in range(4):
+        b.box((1.22, 0.66 + i * 0.44, 2.022), (0.72, 0.38, 0.025), "wood_dark")
+    b.box((1.22, 2.16, 2.024), (0.76, 0.12, 0.032), "wood_dark")
+    b.ellipsoid((1.58, 1.36, 2.04), (0.046, 0.046, 0.032), "brass", 8, 5)
+    b.box((1.58, 1.33, 2.062), (0.016, 0.08, 0.014), "brass")
+    for sy in (0.88, 1.84):
+        b.box((0.79, sy, 2.035), (0.10, 0.11, 0.03), "steel_dark")
+    b.box((1.22, 0.54, 2.032), (0.90, 0.045, 0.04), "steel_dark")
+    b.box((1.22, 0.105, 2.26), (1.40, 0.19, 0.66), "rock")
+    b.box((1.22, 0.020, 2.60), (1.62, 0.11, 0.44), "rock_dark")
+    # Front windows: stone sills/lintels, frames, dark glass, muntins and panelled shutters.
+    for wx, ww, wh in ((-1.40, 1.18, 1.34), (0.0, 0.92, 1.26)):
+        b.box((wx, 1.72, 1.94), (ww + 0.14, wh + 0.14, 0.09), "wood_dark")
+        b.box((wx, 1.72, 1.985), (ww, wh, 0.05), "glass_dark")
+        b.box((wx, 1.72, 2.02), (0.055, wh, 0.03), "wood")
+        for wy in (1.72 - wh * 0.25, 1.72 + wh * 0.25):
+            if abs(wy - 1.72) > 0.1:
+                b.box((wx, wy, 2.02), (ww, 0.045, 0.03), "wood")
+        b.box((wx, 1.72, 2.02), (ww, 0.055, 0.03), "wood")
+        b.box((wx, 1.72 - wh * 0.5 - 0.06, 2.02), (ww + 0.30, 0.09, 0.20), "stone")
+        b.box((wx, 1.72 + wh * 0.5 + 0.07, 1.97), (ww + 0.26, 0.12, 0.12), "stone_dark")
+        for side in (-1.0, 1.0):
+            sx = wx + side * (ww * 0.5 + 0.30)
+            b.box((sx, 1.72, 1.975), (0.32, wh + 0.08, 0.075), "wood_dark")
+            for k in range(4):
+                b.box((sx, 1.72 - wh * 0.32 + k * wh * 0.21, 2.018), (0.24, wh * 0.15, 0.022), "wood")
+            for sy in (1.72 - wh * 0.34, 1.72 + wh * 0.34):
+                b.box((sx - side * 0.16, sy, 2.025), (0.055, 0.11, 0.026), "steel_dark")
+    # Flower box with muted greenery under the left front window.
+    b.box((-1.40, 0.96, 2.10), (1.05, 0.16, 0.22), "wood")
+    b.box((-1.40, 1.045, 2.10), (0.98, 0.035, 0.18), "earth_dark")
+    for i in range(5):
+        b.ellipsoid((-1.76 + i * 0.18, 1.10, 2.10), (0.11, 0.09, 0.10), "grass" if i % 2 else "pine", 7, 4)
+    # Attic window in the front gable with frame and cross muntins.
+    b.box((0.0, 3.56, 1.94), (0.72, 0.84, 0.09), "wood_dark")
+    b.box((0.0, 3.56, 1.99), (0.52, 0.62, 0.05), "glass_dark")
+    b.box((0.0, 3.56, 2.03), (0.05, 0.62, 0.03), "wood")
+    b.box((0.0, 3.56, 2.03), (0.52, 0.05, 0.03), "wood")
+    b.box((0.0, 3.12, 2.01), (0.86, 0.09, 0.16), "wood")
+    # Gable triangles, king post, collar beam, rafters and damaged rear gable patch.
     for sz in (-1.89, 1.89):
         out = (0.0, 0.0, 1.0 if sz > 0.0 else -1.0)
-        b.tri((-2.40, 2.85, sz), (2.40, 2.85, sz), (0.0, 4.76, sz), "plaster", out)
+        b.tri((-2.40, 2.86, sz), (2.40, 2.86, sz), (0.0, 4.66, sz), "plaster", out)
         zf = sz + 0.07 * (1.0 if sz > 0.0 else -1.0)
-        b.beam((-2.30, 2.94, zf), (0.0, 4.70, zf), 0.11, 0.11, 0.11, 0.11, "wood_dark", (0.0, 0.0, 1.0))
-        b.beam((2.30, 2.94, zf), (0.0, 4.70, zf), 0.11, 0.11, 0.11, 0.11, "wood_dark", (0.0, 0.0, 1.0))
+        b.beam((-2.30, 2.94, zf), (0.0, 4.72, zf), 0.11, 0.11, 0.11, 0.11, "wood_dark", (0.0, 0.0, 1.0))
+        b.beam((2.30, 2.94, zf), (0.0, 4.72, zf), 0.11, 0.11, 0.11, 0.11, "wood_dark", (0.0, 0.0, 1.0))
         b.box((0.0, 3.78, zf), (0.12, 1.78, 0.09), "wood_dark")
         b.box((0.0, 3.22, zf), (4.55, 0.10, 0.09), "wood_dark")
-    # Pitched roof with dark ribs, ridge cap, and chimney.
+        for side in (-1.0, 1.0):
+            b.beam((side * 1.72, 2.94, zf), (side * 0.78, 3.74, zf), 0.075, 0.085, 0.075, 0.085, "wood_dark", (0.0, 0.0, 1.0))
+            b.beam((side * 0.74, 3.76, zf), (side * 0.26, 4.36, zf), 0.075, 0.085, 0.075, 0.085, "wood_dark", (0.0, 0.0, 1.0))
+        if sz < 0:
+            b.box((-1.18, 3.44, zf - 0.04), (0.72, 0.52, 0.04), "brick_dark", basis_from_euler(0.0, 0.0, 5.0))
+            b.box((-0.86, 3.72, zf - 0.05), (0.44, 0.30, 0.04), "charred")
+            b.box((1.22, 3.36, zf - 0.03), (0.56, 0.42, 0.035), "plaster_dark")
+    # Tiled roof with ridge tiles, damaged corner and exposed rafters.
     for side in (-1.0, 1.0):
-        _add_roof_slab(b, side, 1.28, 3.86, 3.05, 4.62, 36.0, 11)
-    b.cylinder((0.0, 4.80, -2.28), (0.0, 4.80, 2.28), 0.095, 0.095, "roof_dark", 10)
-    b.box((-1.55, 4.20, -1.05), (0.55, 1.92, 0.55), "brick")
-    b.box((-1.55, 5.20, -1.05), (0.66, 0.12, 0.66), "rock_dark")
-    b.box((-1.55, 4.42, -1.05), (0.60, 0.08, 0.60), "brick_dark")
-    # Front (+Z) door with frame, panels, step, and knob.
-    b.box((1.22, 1.38, 1.94), (1.16, 2.02, 0.11), "wood_dark")
-    b.box((1.22, 1.36, 1.99), (0.92, 1.82, 0.06), "wood")
-    b.box((1.22, 0.95, 2.03), (0.68, 0.54, 0.025), "wood_dark")
-    b.box((1.22, 1.66, 2.03), (0.68, 0.54, 0.025), "wood_dark")
-    b.ellipsoid((1.58, 1.34, 2.04), (0.045, 0.045, 0.030), "brass", 7, 4)
-    b.box((1.22, 0.10, 2.28), (1.36, 0.18, 0.62), "rock")
-    b.box((1.22, 0.02, 2.58), (1.55, 0.12, 0.42), "rock_dark")
-    # Front windows and open shutters with muntins.
-    for wx in (-1.40,):
-        b.box((wx, 1.70, 1.94), (1.23, 1.38, 0.09), "wood_dark")
-        b.box((wx, 1.70, 1.99), (0.98, 1.12, 0.05), "glass_dark")
-        b.box((wx, 1.70, 2.03), (0.06, 1.12, 0.03), "wood")
-        b.box((wx, 1.70, 2.03), (0.98, 0.06, 0.03), "wood")
-        b.box((wx - 0.74, 1.70, 1.96), (0.32, 1.26, 0.07), "wood_dark")
-        b.box((wx + 0.74, 1.70, 1.96), (0.32, 1.26, 0.07), "wood_dark")
-        for sy in (1.35, 1.70, 2.05):
-            b.box((wx - 0.74, sy, 2.00), (0.26, 0.045, 0.025), "wood")
-            b.box((wx + 0.74, sy, 2.00), (0.26, 0.045, 0.025), "wood")
-    b.box((0.0, 1.70, 1.94), (0.95, 1.30, 0.08), "wood_dark")
-    b.box((0.0, 1.70, 1.98), (0.76, 1.08, 0.05), "glass_dark")
-    b.box((0.0, 1.70, 2.02), (0.05, 1.08, 0.03), "wood")
-    b.box((0.0, 1.70, 2.02), (0.76, 0.05, 0.03), "wood")
-    # Attic window in the front gable.
-    b.box((0.0, 3.55, 1.94), (0.66, 0.78, 0.09), "wood_dark")
-    b.box((0.0, 3.55, 1.99), (0.46, 0.56, 0.05), "glass_dark")
-    b.box((0.0, 3.55, 2.03), (0.05, 0.56, 0.03), "wood")
-    # Side windows (+X has two, -X has one) and exposed damaged brickwork.
+        _add_roof_slab(b, side, 1.28, 3.86, 3.05, 4.62, 36.0, 9)
+    b.cylinder((0.0, 4.82, -2.28), (0.0, 4.82, 2.28), 0.095, 0.095, "roof_dark", 12)
+    for i in range(12):
+        z = -2.14 + i * 0.39
+        b.box((0.0, 4.88, z), (0.24, 0.085, 0.32), "roof" if i % 3 else "roof_dark")
+    for i in range(8):
+        z = -2.02 + i * 0.58
+        for side in (-1.0, 1.0):
+            b.beam((0.0, 4.72, z), (side * 2.44, 2.96, z), 0.075, 0.095, 0.070, 0.090, "wood_dark")
+    # Chimney with stepped brick shoulders, flashing, cap, soot and clay pot.
+    b.box((-1.55, 4.18, -1.05), (0.58, 1.94, 0.58), "brick")
+    b.box((-1.55, 4.52, -1.05), (0.63, 0.08, 0.63), "brick_dark")
+    b.box((-1.55, 4.98, -1.05), (0.70, 0.16, 0.70), "brick_dark")
+    b.box((-1.55, 5.10, -1.05), (0.80, 0.10, 0.80), "rock_dark")
+    b.cylinder((-1.55, 5.15, -1.05), (-1.55, 5.46, -1.05), 0.145, 0.125, "brick_dark", 12)
+    b.ring((-1.55, 5.44, -1.05), (-1.55, 5.50, -1.05), 0.150, 0.105, "brick", 12)
+    b.box((-1.55, 4.82, -0.76), (0.66, 0.045, 0.05), "steel_dark")
+    b.box((-1.55, 5.34, -0.90), (0.26, 0.22, 0.02), "charred", basis_from_euler(0.0, 0.0, 8.0))
+    for i in range(5):
+        b.box((-1.55, 3.48 + i * 0.28, -1.05), (0.60, 0.032, 0.60), "brick_dark")
+    # Side (+X) windows: two with frames, muntins, sills, lintels and opened shutters.
     for wz in (-0.95, 0.95):
-        b.box((2.41, 1.68, wz), (0.09, 1.28, 1.05), "wood_dark")
-        b.box((2.45, 1.68, wz), (0.05, 1.02, 0.84), "glass_dark")
-        b.box((2.48, 1.68, wz), (0.03, 1.02, 0.055), "wood")
+        b.box((2.41, 1.68, wz), (0.09, 1.30, 1.07), "wood_dark")
+        b.box((2.45, 1.68, wz), (0.05, 1.04, 0.84), "glass_dark")
+        b.box((2.48, 1.68, wz), (0.03, 1.04, 0.055), "wood")
         b.box((2.48, 1.68, wz), (0.03, 0.055, 0.84), "wood")
-    b.box((-2.41, 1.68, -0.85), (0.09, 1.28, 1.05), "wood_dark")
-    b.box((-2.45, 1.68, -0.85), (0.05, 1.02, 0.84), "glass_dark")
-    b.box((-2.48, 1.68, -0.85), (0.03, 1.02, 0.055), "wood")
+        b.box((2.50, 1.04, wz), (0.18, 0.08, 1.24), "stone")
+        b.box((2.46, 2.37, wz), (0.12, 0.12, 1.20), "stone_dark")
+        b.box((2.455, 1.68, wz + 0.68), (0.07, 1.28, 0.34), "wood_dark")
+        b.box((2.455, 1.68, wz - 0.68), (0.07, 1.28, 0.34), "wood_dark")
+        for sy in (1.32, 1.68, 2.04):
+            b.box((2.50, sy, wz + 0.68), (0.028, 0.045, 0.28), "wood")
+            b.box((2.50, sy, wz - 0.68), (0.028, 0.045, 0.28), "wood")
+    # West (-X) side window and damaged brick panel below another window opening.
+    b.box((-2.41, 1.68, -0.85), (0.09, 1.30, 1.07), "wood_dark")
+    b.box((-2.45, 1.68, -0.85), (0.05, 1.04, 0.84), "glass_dark")
+    b.box((-2.48, 1.68, -0.85), (0.03, 1.04, 0.055), "wood")
     b.box((-2.48, 1.68, -0.85), (0.03, 0.055, 0.84), "wood")
-    b.box((-2.42, 1.42, 0.92), (0.06, 1.32, 1.48), "brick")
-    b.box((-2.44, 1.42, 0.92), (0.03, 0.075, 1.36), "brick_dark")
-    b.box((-2.44, 1.76, 0.92), (0.03, 0.075, 1.36), "brick_dark")
-    b.box((-2.42, 2.28, 0.34), (0.07, 0.42, 0.55), "plaster_dark")
-    # Rear window and scorched rear plaster patch.
-    b.box((-1.28, 1.70, -1.94), (1.18, 1.32, 0.09), "wood_dark")
-    b.box((-1.28, 1.70, -1.99), (0.94, 1.08, 0.05), "glass_dark")
-    b.box((-1.28, 1.70, -2.03), (0.06, 1.08, 0.03), "wood")
-    b.box((-1.28, 1.70, -2.03), (0.94, 0.06, 0.03), "wood")
+    b.box((-2.50, 1.04, -0.85), (0.18, 0.08, 1.24), "stone")
+    b.box((-2.46, 1.68, 0.20), (0.10, 1.32, 0.34), "wood_dark")
+    b.box((-2.46, 1.68, 0.90), (0.10, 1.32, 1.48), "brick")
+    for i in range(6):
+        b.box((-2.46, 1.08 + i * 0.22, 0.90), (0.12, 0.036, 1.40), "brick_dark")
+    b.box((-2.465, 2.40, 0.90), (0.16, 0.12, 1.56), "stone_dark")
+    # Rear window with shutters, scorched plaster and exposed brick.
+    b.box((-1.28, 1.70, -1.94), (1.20, 1.34, 0.09), "wood_dark")
+    b.box((-1.28, 1.70, -1.99), (0.96, 1.10, 0.05), "glass_dark")
+    b.box((-1.28, 1.70, -2.03), (0.06, 1.10, 0.03), "wood")
+    b.box((-1.28, 1.70, -2.03), (0.96, 0.06, 0.03), "wood")
+    b.box((-1.28, 1.00, -2.02), (1.20, 0.08, 0.20), "stone")
+    for side in (-1.0, 1.0):
+        b.box((-1.28 + side * 0.78, 1.70, -1.975), (0.30, 1.28, 0.07), "wood_dark")
+        for k in range(3):
+            b.box((-1.28 + side * 0.78, 1.34 + k * 0.36, -2.018), (0.23, 0.06, 0.02), "wood")
     b.box((0.72, 1.42, -1.93), (1.35, 1.35, 0.07), "brick_dark")
     b.box((1.05, 1.94, -1.97), (0.58, 0.22, 0.04), "charred")
-    # Collapsed roof corner rafters and a fallen beam on the +X eave.
-    b.beam((2.25, 2.96, 1.55), (2.95, 2.36, 1.85), 0.09, 0.13, 0.07, 0.10, "wood_dark")
-    b.beam((2.55, 3.20, 1.20), (3.10, 2.70, 1.45), 0.08, 0.10, 0.06, 0.08, "charred")
-    b.box((2.78, 2.42, 2.05), (0.62, 0.10, 0.14), "roof_dark", basis_from_euler(12.0, 24.0, -20.0))
+    # Collapsed roof corner rafters, fallen beams, rubble and roof tiles at the +X eave.
+    b.beam((2.25, 2.96, 1.55), (2.95, 2.36, 1.85), 0.10, 0.14, 0.075, 0.11, "wood_dark")
+    b.beam((2.55, 3.20, 1.20), (3.10, 2.70, 1.45), 0.09, 0.11, 0.065, 0.085, "charred")
+    b.box((2.78, 2.42, 2.05), (0.66, 0.10, 0.16), "roof_dark", basis_from_euler(12.0, 24.0, -20.0))
+    b.box((2.92, 2.32, 1.72), (0.24, 0.06, 0.18), "roof", basis_from_euler(18.0, -31.0, 14.0))
+    b.box((3.14, 2.20, 2.38), (0.20, 0.055, 0.16), "roof", basis_from_euler(9.0, 44.0, -22.0))
+    b.box((2.95, 1.08, 2.24), (0.46, 0.18, 1.30), "charred", basis_from_euler(0.0, 0.0, 4.0))
+    for pos, radii, mat in (
+        ((2.62, 0.15, 2.42), (0.28, 0.13, 0.22), "brick_dark"),
+        ((3.04, 0.12, 2.60), (0.22, 0.11, 0.18), "rock"),
+        ((2.42, 0.10, 2.74), (0.18, 0.09, 0.15), "brick"),
+        ((3.22, 0.09, 2.12), (0.18, 0.09, 0.14), "plaster_dark"),
+        ((2.16, 0.10, 2.58), (0.16, 0.09, 0.14), "roof_dark"),
+    ):
+        b.ellipsoid(pos, radii, mat, 8, 5)
+    # Rain gutter, downpipe, wall lantern and weathered moss at the plinth.
+    b.cylinder((-2.52, 2.98, 2.34), (2.52, 2.98, 2.34), 0.075, 0.075, "steel_dark", 8, caps=False)
+    for x in (-2.52, 0.0, 2.52):
+        b.box((x, 2.90, 2.34), (0.08, 0.12, 0.12), "steel_dark")
+    b.cylinder((2.42, 0.15, 2.34), (2.42, 2.94, 2.34), 0.055, 0.055, "metal_rust", 8)
+    b.box((2.42, 0.08, 2.34), (0.14, 0.08, 0.14), "steel_dark")
+    b.beam((2.05, 1.92, 1.98), (2.22, 1.92, 2.18), 0.035, 0.035, 0.035, 0.035, "steel_dark")
+    b.box((2.22, 1.82, 2.20), (0.12, 0.20, 0.12), "steel_dark")
+    b.box((2.22, 1.83, 2.26), (0.085, 0.15, 0.02), "lens_amber")
+    for pos, radii, mat in (
+        ((-2.30, 0.30, 1.96), (0.30, 0.10, 0.16), "moss"),
+        ((-2.44, 0.26, -1.20), (0.22, 0.09, 0.30), "moss"),
+        ((1.20, 0.28, 2.20), (0.26, 0.08, 0.12), "moss"),
+    ):
+        b.ellipsoid(pos, radii, mat, 8, 4)
 
 
 def _prop_ruin_wall(b: ObjBuilder) -> None:
-    # Broken brick and plaster wall with a real window opening, length ~4.6, height ~2.9.
-    b.box((0.0, 0.15, 0.0), (4.6, 0.30, 0.88), "rock_dark")
-    # Left pier with window gap (x -1.46..-0.58, y 1.14..2.10).
-    b.box((-1.82, 1.42, 0.0), (0.72, 2.24, 0.68), "brick")
-    b.box((-1.02, 0.72, 0.0), (0.86, 0.84, 0.68), "brick_dark")
-    b.box((-1.02, 2.34, 0.0), (0.86, 0.48, 0.68), "brick")
-    b.box((-1.02, 2.61, 0.0), (0.58, 0.18, 0.60), "brick_dark", basis_from_euler(0.0, 6.0, 4.0))
-    b.box((-1.82, 1.02, 0.36), (0.76, 0.10, 0.06), "rock")
-    b.box((-1.82, 2.22, 0.35), (0.70, 0.46, 0.05), "plaster_dark")
-    b.box((-1.52, 1.66, 0.355), (0.16, 1.02, 0.03), "plaster_dark")
-    # Right lower broken chunk with plaster remnants.
-    b.box((1.20, 0.95, 0.0), (1.92, 1.32, 0.66), "brick")
-    b.box((1.18, 1.12, 0.34), (1.42, 0.88, 0.05), "plaster_dark")
-    b.box((0.72, 1.18, 0.345), (0.50, 0.65, 0.035), "plaster")
-    b.box((1.72, 1.66, 0.0), (0.56, 0.38, 0.62), "brick_dark", basis_from_euler(0.0, 8.0, -7.0))
-    b.box((1.08, 1.70, 0.0), (0.48, 0.30, 0.58), "brick", basis_from_euler(4.0, -5.0, 5.0))
-    b.box((1.95, 1.42, 0.0), (0.30, 0.68, 0.58), "brick", basis_from_euler(0.0, 4.0, 10.0))
-    # Exposed brick courses along broken top edges.
+    # Shell-damaged brick/plaster wall with a real window opening, jagged crest and rubble.
+    b.box((0.0, 0.16, 0.0), (4.64, 0.32, 0.90), "rock_dark")
+    _stone_band_x(b, -2.32, 2.32, 0.44, 0.13, 0.26, 0.16, 9, 2, "rock_dark", "rock")
+    # Left pier framing a window opening at x -1.46..-0.58, y 1.14..2.10.
+    b.box((-1.82, 1.46, 0.0), (0.72, 2.32, 0.66), "brick")
+    b.box((-1.02, 0.78, 0.0), (0.86, 0.92, 0.64), "brick_dark")
+    b.box((-1.02, 2.38, 0.0), (0.86, 0.56, 0.62), "brick")
+    # Brick sill and lintel courses at the opening with pale stone sill.
+    b.box((-1.02, 1.11, 0.0), (0.92, 0.11, 0.72), "rock")
+    b.box((-1.02, 2.15, 0.0), (0.94, 0.11, 0.70), "brick_dark")
+    for i in range(5):
+        b.box((-1.36 + i * 0.17, 2.28 + (i % 2) * 0.035, 0.0), (0.155, 0.095, 0.70), "brick" if i % 2 else "brick_dark")
+    # Broken stepped crest on the left pier.
+    b.box((-1.86, 2.62, 0.0), (0.60, 0.22, 0.60), "brick_dark", basis_from_euler(0.0, 5.0, 4.0))
+    b.box((-1.42, 2.72, 0.0), (0.36, 0.18, 0.56), "brick", basis_from_euler(0.0, -4.0, -5.0))
+    b.box((-2.08, 2.50, 0.0), (0.28, 0.16, 0.58), "brick", basis_from_euler(0.0, 6.0, 7.0))
+    # Plaster remnants on the left pier with exposed laths.
+    b.box((-1.82, 1.24, 0.335), (0.64, 0.42, 0.04), "plaster_dark")
+    b.box((-1.78, 1.78, 0.338), (0.46, 0.56, 0.035), "plaster", basis_from_euler(0.0, 0.0, -3.0))
+    b.box((-1.64, 1.96, 0.360), (0.22, 0.32, 0.03), "plaster_dark", basis_from_euler(0.0, 0.0, 5.0))
     for i in range(4):
-        b.box((-1.86 + i * 0.16, 2.58 + (i % 2) * 0.07, 0.0), (0.13, 0.12, 0.72), "brick_dark")
+        b.box((-2.04 + i * 0.115, 1.02, 0.352), (0.040, 0.52, 0.025), "wood_dark")
+    # Right lower broken chunk with plaster remnants and exposed brick ends.
+    b.box((1.20, 1.02, 0.0), (1.94, 1.44, 0.64), "brick")
+    b.box((1.18, 1.18, 0.330), (1.42, 0.88, 0.045), "plaster_dark")
+    b.box((0.72, 1.24, 0.350), (0.50, 0.64, 0.032), "plaster")
+    b.box((1.62, 1.42, 0.348), (0.42, 0.46, 0.038), "plaster_dark", basis_from_euler(0.0, 0.0, 4.0))
+    b.box((1.72, 1.80, 0.0), (0.58, 0.42, 0.62), "brick_dark", basis_from_euler(0.0, 8.0, -7.0))
+    b.box((1.08, 1.84, 0.0), (0.50, 0.34, 0.56), "brick", basis_from_euler(4.0, -5.0, 5.0))
+    b.box((2.02, 1.54, 0.0), (0.34, 0.78, 0.58), "brick", basis_from_euler(0.0, 4.0, 10.0))
+    b.box((2.30, 1.02, -0.05), (0.26, 1.34, 0.54), "brick_dark", basis_from_euler(0.0, -8.0, -3.0))
+    b.box((2.20, 2.06, 0.0), (0.42, 0.28, 0.52), "brick", basis_from_euler(2.0, 10.0, 12.0))
+    # Individual bricks and staggered courses along the broken top edges.
+    for i in range(6):
+        x = -1.96 + i * 0.16
+        b.box((x, 2.55 + (i % 3) * 0.075, 0.04), (0.145, 0.105, 0.70), "brick_dark" if i % 2 else "brick",
+              basis_from_euler(0.0, 0.0, 3.0 * math.sin(i * 1.4)))
+    for i in range(5):
+        x = 0.60 + i * 0.17
+        b.box((x, 1.96 + (i % 2) * 0.055, 0.02), (0.152, 0.095, 0.60), "brick_dark" if i % 2 == 0 else "brick",
+              basis_from_euler(0.0, 0.0, -4.0 * math.sin(i * 1.2)))
+    for i in range(4):
+        b.box((1.78 + i * 0.14, 2.22 + (i % 2) * 0.04, -0.02), (0.13, 0.09, 0.52), "brick" if i % 2 else "brick_dark",
+              basis_from_euler(0.0, 0.0, 6.0))
+    # Exposed rebar / iron window bars and broken timber lintel.
     for i in range(3):
-        b.box((0.62 + i * 0.17, 1.88 + (i % 2) * 0.05, 0.0), (0.14, 0.10, 0.62), "brick_dark")
-    # Charred beam jutting out of the wall and rubble at the base.
-    b.beam((-0.58, 2.04, 0.08), (1.02, 2.46, 0.42), 0.10, 0.13, 0.07, 0.09, "charred")
-    b.beam((-0.70, 2.14, -0.12), (-1.42, 2.52, -0.34), 0.09, 0.11, 0.07, 0.08, "wood_dark")
+        b.cylinder((-1.36 + i * 0.34, 1.16, 0.04), (-1.36 + i * 0.34, 2.10, 0.04), 0.018, 0.016, "steel_dark", 6)
+    b.cylinder((-1.44, 1.64, 0.06), (-0.62, 1.64, 0.06), 0.018, 0.016, "steel_dark", 6)
+    b.beam((-0.58, 2.10, 0.10), (1.04, 2.50, 0.40), 0.10, 0.13, 0.070, 0.095, "charred")
+    b.beam((-0.70, 2.20, -0.12), (-1.42, 2.58, -0.34), 0.09, 0.11, 0.068, 0.08, "wood_dark")
+    b.beam((0.58, 0.34, 0.30), (1.12, 1.96, 0.30), 0.075, 0.10, 0.065, 0.085, "charred", (0.0, 0.0, 1.0))
+    # Charred ceiling joist stub and plaster fragments leaning at the base.
+    b.box((-0.42, 2.62, -0.22), (0.56, 0.10, 0.12), "charred", basis_from_euler(14.0, -18.0, 24.0))
+    b.box((0.30, 2.42, 0.28), (0.40, 0.07, 0.10), "wood_dark", basis_from_euler(-10.0, 32.0, -20.0))
     rubble = (
-        ((-0.25, 0.14, 0.55), (0.30, 0.15, 0.24), "rock"),
-        ((0.28, 0.12, 0.62), (0.22, 0.12, 0.20), "brick_dark"),
-        ((0.92, 0.13, -0.58), (0.28, 0.14, 0.24), "rock_dark"),
-        ((-0.82, 0.11, 0.68), (0.18, 0.10, 0.16), "brick"),
-        ((2.40, 0.13, 0.22), (0.26, 0.14, 0.22), "rock"),
-        ((-2.36, 0.12, -0.32), (0.24, 0.13, 0.20), "brick_dark"),
-        ((0.20, 0.09, 0.78), (0.16, 0.09, 0.15), "rock_dark"),
+        ((-0.25, 0.20, 0.58), (0.32, 0.25, 0.25), "plaster", (8.0, 24.0, 12.0)),
+        ((0.28, 0.16, 0.66), (0.24, 0.16, 0.20), "brick_dark", (-6.0, -18.0, 8.0)),
+        ((0.92, 0.15, -0.60), (0.29, 0.15, 0.25), "rock_dark", (0.0, 12.0, -8.0)),
+        ((-0.82, 0.13, 0.72), (0.20, 0.12, 0.17), "brick", (10.0, 30.0, 6.0)),
+        ((2.40, 0.14, 0.24), (0.27, 0.15, 0.23), "rock", (0.0, -14.0, 10.0)),
+        ((-2.36, 0.13, -0.34), (0.25, 0.14, 0.21), "brick_dark", (6.0, 22.0, -12.0)),
+        ((0.20, 0.11, 0.82), (0.17, 0.10, 0.16), "rock_dark", (12.0, -8.0, 4.0)),
+        ((1.54, 0.12, 0.58), (0.21, 0.12, 0.16), "brick", (-4.0, 8.0, 14.0)),
+        ((-1.42, 0.10, -0.54), (0.20, 0.11, 0.17), "plaster_dark", (8.0, 18.0, 0.0)),
     )
-    for pos, radii, mat in rubble:
+    for pos, radii, mat, rot in rubble:
+        b.box(pos, radii, mat, basis_from_euler(*rot))
+    for pos, radii, mat in (
+        ((-0.46, 0.10, 0.48), (0.14, 0.09, 0.12), "rock_dark"),
+        ((1.02, 0.10, 0.66), (0.13, 0.08, 0.11), "brick_dark"),
+        ((1.96, 0.09, -0.46), (0.15, 0.09, 0.12), "rock"),
+    ):
         b.ellipsoid(pos, radii, mat, 8, 5)
+    b.ellipsoid((-0.64, 0.74, 0.34), (0.18, 0.24, 0.08), "moss", 8, 4)
+    b.ellipsoid((1.72, 0.64, -0.34), (0.26, 0.16, 0.07), "moss", 8, 4)
 
 
 def _prop_bunker(b: ObjBuilder) -> None:
-    # Reinforced concrete pillbox with embrasure, steel door, and roof lip.
-    b.box((0.0, 0.14, 0.0), (4.45, 0.28, 3.85), "concrete_dark")
-    # Rear and side walls.
-    b.box((0.0, 1.17, -1.62), (4.0, 1.78, 0.44), "concrete")
-    b.box((-1.84, 1.17, 0.0), (0.44, 1.78, 3.42), "concrete_dark")
-    b.box((1.84, 1.17, 0.0), (0.44, 1.78, 3.42), "concrete_dark")
-    # Front wall with dark firing slit.
-    b.box((-1.36, 1.17, 1.68), (1.34, 1.78, 0.44), "concrete")
-    b.box((1.36, 1.17, 1.68), (1.34, 1.78, 0.44), "concrete")
-    b.box((0.0, 0.76, 1.68), (1.52, 0.74, 0.44), "concrete_dark")
-    b.box((0.0, 1.84, 1.68), (1.52, 0.44, 0.44), "concrete")
-    b.box((0.0, 1.38, 1.52), (1.48, 0.40, 0.08), "steel_dark")
-    b.box((0.0, 1.36, 1.91), (1.76, 0.09, 0.16), "concrete_dark")
-    # Heavy roof slab with overhang, earth/scorched patch, and vent pipe.
-    b.box((0.0, 2.14, 0.0), (4.62, 0.34, 4.02), "concrete_dark")
-    b.box((0.0, 2.33, 0.0), (4.10, 0.06, 3.50), "concrete")
-    b.box((-1.05, 2.37, 0.62), (1.35, 0.05, 1.10), "charred")
-    b.ellipsoid((0.72, 2.36, -0.55), (1.05, 0.18, 0.82), "earth", 10, 4)
-    b.ellipsoid((0.38, 2.48, -0.42), (0.62, 0.11, 0.50), "moss", 8, 3)
-    b.cylinder((1.36, 2.28, -0.92), (1.36, 2.92, -0.92), 0.10, 0.085, "steel_dark", 9)
-    b.cylinder((1.36, 2.92, -0.92), (1.36, 3.00, -0.92), 0.16, 0.14, "metal_rust", 9)
-    # Steel side door (+X) with frame and rivets.
-    b.box((2.07, 1.16, 0.36), (0.08, 1.52, 0.92), "steel_dark")
-    b.box((2.10, 1.16, 0.36), (0.04, 1.30, 0.72), "metal_rust")
-    for ry in (0.62, 1.16, 1.70):
-        b.box((2.12, ry, 0.36), (0.03, 0.06, 0.74), "steel")
-    b.ellipsoid((2.14, 1.14, 0.02), (0.03, 0.06, 0.06), "steel_light", 6, 4)
-    # Sandbags and concrete rubble against the front corners.
-    for sx, mat in ((-1.62, "sandbag"), (-1.12, "sandbag_dark"), (1.48, "sandbag"), (1.94, "sandbag_dark")):
-        _sandbag_ellipsoid(b, (sx, 0.36, 2.06), (0.34, 0.15, 0.25), mat, 8.0 * sx)
-    b.ellipsoid((0.78, 0.12, 2.02), (0.26, 0.13, 0.22), "rock_dark", 8, 5)
-    b.ellipsoid((-0.48, 0.10, 2.00), (0.20, 0.11, 0.17), "concrete", 8, 5)
-    # Reinforcing bars curling out of the roof slab edge.
-    b.cylinder((1.65, 2.30, 1.88), (1.66, 2.62, 2.04), 0.022, 0.020, "steel_dark", 6)
-    b.cylinder((-1.82, 2.30, 1.80), (-1.90, 2.54, 1.98), 0.022, 0.020, "steel_dark", 6)
+    # Reinforced concrete pillbox: chamfered embrasure, steel-shuttered firing slit, armoured door,
+    # roof overhang, reinforcement bars, earth camouflage and pitted concrete.
+    b.box((0.0, 0.14, 0.0), (4.50, 0.28, 3.90), "concrete_dark")
+    b.box((0.0, 0.31, 0.0), (4.28, 0.07, 3.68), "concrete")
+    # Rear and side walls with slightly battered profiles.
+    b.box((0.0, 1.20, -1.64), (4.04, 1.82, 0.44), "concrete")
+    b.beam((-1.84, 0.32, 0.0), (-1.78, 2.12, 0.0), 0.46, 3.44, 0.42, 3.28, "concrete_dark")
+    b.beam((1.84, 0.32, 0.0), (1.78, 2.12, 0.0), 0.46, 3.44, 0.42, 3.28, "concrete_dark")
+    # Front wall with dark firing slit and concrete lintel/sill blocks.
+    b.box((-1.38, 1.20, 1.68), (1.34, 1.82, 0.44), "concrete")
+    b.box((1.38, 1.20, 1.68), (1.34, 1.82, 0.44), "concrete")
+    b.box((0.0, 0.78, 1.70), (1.54, 0.76, 0.46), "concrete_dark")
+    b.box((0.0, 1.86, 1.70), (1.56, 0.48, 0.48), "concrete")
+    b.box((0.0, 1.40, 1.50), (1.50, 0.40, 0.08), "charred")
+    b.box((0.0, 1.64, 1.94), (1.86, 0.10, 0.18), "concrete_dark")
+    b.box((0.0, 1.18, 1.94), (1.80, 0.09, 0.16), "concrete")
+    # Thick steel firing shutter sliding in side channels, hinge lugs and gun rest.
+    b.ring((-0.84, 1.40, 1.86), (-0.84, 1.40, 1.90), 0.08, 0.045, "steel_dark", 10)
+    b.box((-0.64, 1.40, 1.83), (0.48, 0.38, 0.055), "steel_dark")
+    b.box((-0.64, 1.40, 1.865), (0.30, 0.055, 0.020), "steel")
+    for sy in (1.26, 1.54):
+        b.box((-0.82, sy, 1.87), (0.06, 0.06, 0.03), "steel")
+    b.box((0.20, 1.20, 1.84), (0.46, 0.08, 0.10), "steel_dark")
+    b.box((0.20, 1.24, 1.88), (0.32, 0.05, 0.06), "steel")
+    # Formwork seam grooves, tie-hole plugs and pockmarks around the walls.
+    for y in (0.62, 1.08, 1.56, 2.02):
+        b.box((0.0, y, 1.905), (4.04, 0.030, 0.020), "concrete_dark")
+        b.box((-1.875, y, 0.0), (0.025, 0.030, 3.26), "concrete_dark")
+        b.box((1.875, y, 0.0), (0.025, 0.030, 3.26), "concrete_dark")
+    for x in (-1.58, -1.06, -0.52, 0.52, 1.06, 1.58):
+        b.cylinder((x, 0.56, 1.905), (x, 0.56, 1.935), 0.022, 0.022, "concrete_dark", 6)
+        b.cylinder((x, 1.98, 1.905), (x, 1.98, 1.935), 0.022, 0.022, "concrete_dark", 6)
+    for pos, radii in (
+        ((-1.66, 1.58, 1.90), (0.10, 0.12, 0.04)),
+        ((-1.56, 0.82, 1.90), (0.07, 0.08, 0.035)),
+        ((1.60, 0.94, 1.90), (0.12, 0.09, 0.04)),
+        ((1.42, 1.76, 1.90), (0.08, 0.10, 0.035)),
+        ((0.42, 2.06, 1.90), (0.11, 0.07, 0.04)),
+    ):
+        b.ellipsoid(pos, radii, "concrete_dark", 8, 4)
+    # Heavy roof slab with chamfered edge, overhang, scorched patch, earth layer, moss and vent pipe.
+    b.box_beveled((0.0, 2.18, 0.0), (4.68, 0.36, 4.10), "concrete_dark", 0.075)
+    b.box((0.0, 2.38, 0.0), (4.14, 0.07, 3.56), "concrete")
+    b.box((-1.05, 2.42, 0.62), (1.35, 0.05, 1.10), "charred", basis_from_euler(0.0, 6.0, 0.0))
+    b.ellipsoid((0.82, 2.40, -0.52), (1.08, 0.19, 0.85), "earth", 12, 5)
+    b.ellipsoid((0.42, 2.52, -0.42), (0.66, 0.12, 0.52), "moss", 9, 4)
+    b.ellipsoid((-1.42, 2.50, -0.90), (0.58, 0.12, 0.50), "earth", 9, 4)
+    b.ellipsoid((-0.82, 2.60, 0.16), (0.30, 0.08, 0.26), "grass", 8, 4)
+    b.cylinder((1.38, 2.34, -0.94), (1.38, 2.94, -0.94), 0.10, 0.085, "steel_dark", 10)
+    b.ring((1.38, 2.92, -0.94), (1.38, 3.02, -0.94), 0.17, 0.10, "metal_rust", 12)
+    b.cylinder((1.38, 2.86, -0.94), (1.38, 2.94, -0.94), 0.055, 0.045, "steel", 8)
+    # Side observation slit on the -X wall with steel frame.
+    b.box((-1.90, 1.72, -0.25), (0.12, 0.14, 0.78), "steel_dark")
+    b.box((-1.94, 1.72, -0.25), (0.05, 0.075, 0.62), "charred")
+    # Steel side door (+X) with frame, hinges, rivets, handle and step.
+    b.box((2.09, 1.18, 0.36), (0.10, 1.62, 1.00), "steel_dark")
+    b.box((2.14, 1.18, 0.36), (0.05, 1.38, 0.78), "metal_rust")
+    for ry in (0.66, 1.18, 1.70):
+        b.box((2.17, ry, 0.36), (0.035, 0.070, 0.80), "steel")
+    for rz in (-0.04, 0.76):
+        b.box((2.15, 1.18, rz), (0.045, 1.48, 0.070), "steel")
+    for sy in (0.58, 1.78):
+        b.box((2.20, sy, 0.00), (0.06, 0.16, 0.10), "steel_dark")
+        b.cylinder((2.20, sy, -0.02), (2.20, sy, 0.03), 0.030, 0.030, "steel", 8)
+    b.ring((2.16, 1.16, 0.66), (2.24, 1.16, 0.66), 0.075, 0.045, "steel", 10)
+    b.box((2.17, 1.16, 0.58), (0.05, 0.06, 0.14), "steel_dark")
+    for i in range(4):
+        z = -0.02 + i * 0.24
+        b.ellipsoid((2.172, 1.72, z), (0.020, 0.020, 0.020), "steel", 6, 4)
+        b.ellipsoid((2.172, 0.66, z), (0.020, 0.020, 0.020), "steel", 6, 4)
+    b.box((2.20, 0.17, 0.36), (0.42, 0.14, 1.14), "concrete")
+    b.box((2.42, 0.08, 0.36), (0.34, 0.10, 0.92), "concrete_dark")
+    # Sandbags and concrete rubble stacked against the front corners and door.
+    for sx, mat, yaw in ((-1.62, "sandbag", 9.0), (-1.12, "sandbag_dark", -6.0), (1.48, "sandbag", 12.0), (1.96, "sandbag_dark", -8.0)):
+        _sandbag_ellipsoid(b, (sx, 0.37, 2.10), (0.35, 0.15, 0.25), mat, yaw)
+    for sx, mat, yaw in ((-1.38, "sandbag_dark", -4.0), (1.70, "sandbag", 5.0)):
+        _sandbag_ellipsoid(b, (sx, 0.60, 2.06), (0.30, 0.13, 0.22), mat, yaw)
+    for pos, radii, mat in (
+        ((0.78, 0.14, 2.02), (0.28, 0.15, 0.22), "rock_dark"),
+        ((-0.48, 0.11, 2.02), (0.22, 0.12, 0.18), "concrete"),
+        ((0.96, 0.08, 2.26), (0.18, 0.09, 0.14), "concrete_dark"),
+        ((-0.16, 0.08, 2.20), (0.16, 0.08, 0.13), "rock"),
+        ((2.56, 0.10, 1.12), (0.22, 0.12, 0.18), "concrete_dark"),
+    ):
+        b.ellipsoid(pos, radii, mat, 8, 5)
+    # Reinforcing bars curling out of the roof slab edge and a bent conduit.
+    b.cylinder((1.64, 2.36, 1.92), (1.66, 2.66, 2.10), 0.024, 0.022, "steel_dark", 6)
+    b.cylinder((1.66, 2.66, 2.10), (1.72, 2.72, 2.26), 0.022, 0.020, "steel_dark", 6)
+    b.cylinder((-1.82, 2.36, 1.84), (-1.92, 2.58, 2.04), 0.024, 0.022, "steel_dark", 6)
+    b.cylinder((-1.92,2.58,2.04), (-1.98, 2.62, 2.22), 0.022, 0.020, "steel_dark", 6)
+    b.cylinder((-0.42, 2.36, -1.86), (-0.42, 2.74, -1.98), 0.030, 0.028, "metal_rust", 7)
+    b.cylinder((-0.42, 2.74, -1.98), (0.12, 2.78, -2.04), 0.030, 0.028, "metal_rust", 7)
+    # Small ventilation fan housing on the roof with slatted grille.
+    b.box((1.48, 2.48, 0.56), (0.42, 0.25, 0.42), "steel_dark")
+    b.box((1.48, 2.62, 0.56), (0.50, 0.05, 0.50), "metal_rust")
+    for i in range(4):
+        b.box((1.48 - 0.12 + i * 0.08, 2.36, 0.78), (0.035, 0.18, 0.025), "steel")
 
 
 def _prop_trench(b: ObjBuilder) -> None:
-    # Trench parapet with revetment wall, sandbag lip, and duckboard walkway.
-    for i, x in enumerate((-1.70, -0.85, 0.0, 0.85, 1.70)):
-        b.ellipsoid((x, 0.20, -0.46), (0.72, 0.32, 0.42), "earth" if i % 2 == 0 else "earth_dark", 9, 5)
-        b.ellipsoid((x * 0.92, 0.42, -0.38), (0.56, 0.22, 0.32), "earth_dark" if i % 2 == 0 else "earth", 8, 4)
-    # Timber revetment backing and three horizontal planks.
-    b.box((0.0, 0.50, -0.12), (4.08, 0.98, 0.08), "wood_dark")
-    for y, mat, off in ((0.25, "wood", 0.02), (0.58, "plank", -0.02), (0.89, "wood", 0.03)):
-        b.box((off, y, -0.065), (4.06, 0.27, 0.07), mat)
-    # Vertical posts and cross braces.
-    for x in (-2.00, -1.00, 0.0, 1.00, 2.00):
-        b.box((x, 0.55, 0.00), (0.13, 1.10, 0.14), "wood_dark")
-        b.box((x, 0.04, 0.02), (0.19, 0.08, 0.22), "steel_dark")
-    for x in (-1.52, 0.52):
-        b.beam((x - 0.34, 0.14, 0.01), (x + 0.34, 0.96, 0.01), 0.06, 0.08, 0.06, 0.08, "wood_dark", (0.0, 0.0, 1.0))
-    # Corrugated sheet patches nailed over the planks.
-    for x, w in ((-1.50, 0.86), (1.48, 0.82)):
-        b.box((x, 0.62, 0.01), (w, 0.74, 0.035), "roof_dark")
+    # Trench section: earth parapet, revetted timber wall, corrugated patches, sandbag lip,
+    # duckboard floor and field clutter.
+    for i, x in enumerate((-1.72, -0.86, 0.0, 0.86, 1.72)):
+        b.faceted_rock((x, 0.21, -0.48), (0.76, 0.34, 0.44), "earth" if i % 2 == 0 else "earth_dark", i + 2, 9, 4)
+        b.faceted_rock((x * 0.94, 0.47, -0.38), (0.58, 0.23, 0.32), "earth_dark" if i % 2 == 0 else "earth", i + 11, 9, 4)
+    for x in (-2.16, 2.16):
+        b.faceted_rock((x, 0.18, 0.04), (0.44, 0.28, 0.40), "earth_dark", 20, 8, 4)
+    # Revetment backing and individual horizontal planks with gaps and nail heads.
+    b.box((0.0, 0.50, -0.128), (4.10, 0.98, 0.05), "charred")
+    for i, (y, mat, off) in enumerate(((0.21, "wood", 0.02), (0.46, "plank", -0.02), (0.71, "wood", 0.025), (0.95, "plank", -0.01))):
+        b.box((off, y, -0.072), (4.06, 0.205, 0.065), mat)
+        b.box((off, y + 0.025, -0.040), (4.04, 0.035, 0.018), "wood_dark" if i % 2 else "wood_light")
         for k in range(5):
-            rx = x - w * 0.4 + k * (w * 0.8 / 4.0)
-            b.box((rx, 0.62, 0.035), (0.035, 0.72, 0.025), "roof")
-    # Sandbag row crowning the parapet.
+            b.ellipsoid((-1.82 + k * 0.91, y, -0.032), (0.014, 0.014, 0.010), "steel_dark", 5, 3)
+    # Vertical posts, base plates, diagonal braces and iron brackets.
+    for x in (-2.04, -1.02, 0.0, 1.02, 2.04):
+        b.box((x, 0.57, -0.010), (0.145, 1.16, 0.155), "wood_dark")
+        b.box((x, 0.04, -0.005), (0.22, 0.08, 0.24), "steel_dark")
+        b.box((x, 0.92, -0.015), (0.18, 0.065, 0.18), "steel")
+        b.ellipsoid((x, 0.92, -0.105), (0.025, 0.025, 0.015), "steel_dark", 6, 4)
+        b.ellipsoid((x, 0.20, -0.105), (0.025, 0.025, 0.015), "steel_dark", 6, 4)
+    for x in (-1.53, 0.51):
+        b.beam((x - 0.36, 0.12, 0.012), (x + 0.36, 0.98, 0.012), 0.065, 0.085, 0.060, 0.080, "wood_dark", (0.0, 0.0, 1.0))
+        b.beam((x + 0.36, 0.12, 0.014), (x - 0.36, 0.98, 0.014), 0.060, 0.075, 0.055, 0.070, "wood", (0.0, 0.0, 1.0))
+    # Corrugated sheets nailed over the planks with ridges.
+    for x, w in ((-1.52, 0.88), (1.50, 0.84), (0.02, 0.52)):
+        b.box((x, 0.66, 0.038), (w, 0.78, 0.032), "roof_dark")
+        for k in range(7):
+            rx = x - w * 0.43 + k * (w * 0.86 / 6.0)
+            b.box((rx, 0.66, 0.062), (0.036, 0.76, 0.028), "roof")
+        b.box((x, 1.05, 0.052), (w * 0.94, 0.035, 0.045), "roof_dark")
+        for sx in (-w * 0.38, w * 0.38):
+            b.ellipsoid((x + sx, 0.94, 0.080), (0.016, 0.016, 0.010), "steel_dark", 5, 3)
+            b.ellipsoid((x + sx, 0.38, 0.080), (0.016, 0.016, 0.010), "steel_dark", 5, 3)
+    # Sandbag lip rows crowning the parapet with a staggered second course.
     lip = (
-        (-1.76, "sandbag", 2.0), (-1.14, "sandbag_dark", -4.0), (-0.50, "sandbag", 3.0),
-        (0.16, "sandbag_dark", -2.0), (0.82, "sandbag", 5.0), (1.46, "sandbag_dark", -6.0),
-        (1.86, "sandbag", 2.0),
+        (-1.78, "sandbag", 3.0), (-1.16, "sandbag_dark", -4.0), (-0.52, "sandbag", 2.0),
+        (0.14, "sandbag_dark", -3.0), (0.80, "sandbag", 4.0), (1.44, "sandbag_dark", -5.0),
+        (1.88, "sandbag", 3.0),
     )
     for x, mat, yaw in lip:
-        _sandbag_ellipsoid(b, (x, 1.11, 0.09), (0.34, 0.13, 0.23), mat, yaw)
-    # Duckboard walkway with runners and cross slats.
-    b.box((0.0, 0.03, 0.46), (4.06, 0.06, 0.78), "earth_dark")
+        _sandbag_ellipsoid(b, (x, 1.14, 0.09), (0.34, 0.13, 0.23), mat, yaw)
+    for x, mat, yaw in ((-1.46, "sandbag_dark", -3.0), (-0.22, "sandbag", 4.0), (1.14, "sandbag_dark", 2.0)):
+        _sandbag_ellipsoid(b, (x, 1.36, 0.08), (0.32, 0.125, 0.22), mat, yaw)
+    # Duckboard walkway: sump channel, runners, cross slats and mud.
+    b.box((0.0, 0.025, 0.48), (4.12, 0.05, 0.82), "earth_dark")
+    b.box((0.0, 0.055, 0.52), (3.86, 0.035, 0.52), "earth")
     for z in (0.20, 0.72):
-        b.box((0.0, 0.095, z), (3.94, 0.07, 0.10), "wood_dark")
-    for i in range(10):
-        x = -1.78 + i * 0.395
-        b.box((x, 0.135, 0.46), (0.27, 0.045, 0.66), "wood_light" if i % 2 == 0 else "wood")
-    # Stakes, ammo tin, and a loose helmet at the ends of the position.
-    for x in (-1.96, 1.96):
-        b.cylinder((x, 0.02, 0.90), (x + 0.05, 0.64, 0.98), 0.035, 0.028, "wood_dark", 7)
-    b.box((1.43, 0.30, 0.56), (0.46, 0.28, 0.30), "barrel_green")
-    b.box((1.43, 0.455, 0.56), (0.50, 0.045, 0.34), "steel_dark")
-    b.beam((1.20, 0.455, 0.56), (1.66, 0.455, 0.56), 0.035, 0.04, 0.035, 0.04, "steel", (0.0, 0.0, 1.0))
-    b.ellipsoid((-1.42, 0.21, 0.62), (0.15, 0.10, 0.17), "helmet_enemy", 10, 4)
+        b.box((0.0, 0.095, z), (3.96, 0.075, 0.095), "wood_dark")
+        for x in (-1.80, -0.60, 0.60, 1.80):
+            b.box((x, 0.10, z), (0.10, 0.055, 0.13), "steel_dark")
+    for i in range(12):
+        x = -1.82 + i * 0.33
+        mat = "wood_light" if i % 2 == 0 else "wood"
+        b.box((x, 0.14, 0.46), (0.265, 0.045, 0.68), mat, basis_from_euler(0.0, 0.0, 0.0))
+        b.ellipsoid((x, 0.166, 0.20), (0.012, 0.008, 0.012), "steel_dark", 5, 3)
+        b.ellipsoid((x, 0.166, 0.72), (0.012, 0.008, 0.012), "steel_dark", 5, 3)
+    # Stakes, wire, ammo tins, crate, loose helmet, rifle and periscope.
+    for x in (-1.98, 1.98):
+        b.cylinder((x, 0.02, 0.92), (x + 0.05, 0.72, 1.00), 0.038, 0.028, "wood_dark", 7)
+        b.box((x + 0.04, 0.71, 1.00), (0.08, 0.04, 0.08), "metal_rust")
+    for k in range(3):
+        b.cylinder((-1.96, 0.56 + k * 0.09, 0.94), (-1.40, 0.50 + k * 0.09, 0.98), 0.011, 0.011, "steel_dark", 4, caps=False)
+        b.cylinder((-1.40, 0.50 + k * 0.09, 0.98), (-0.84, 0.54 + k * 0.09, 0.95), 0.011, 0.011, "steel_dark", 4, caps=False)
+    b.box((1.42, 0.30, 0.58), (0.46, 0.28, 0.30), "barrel_green")
+    b.box((1.42, 0.455, 0.58), (0.50, 0.045, 0.34), "steel_dark")
+    b.beam((1.19, 0.455, 0.58), (1.65, 0.455, 0.58), 0.035, 0.04, 0.035, 0.04, "steel", (0.0, 0.0, 1.0))
+    b.box((1.92, 0.24, 0.76), (0.34, 0.22, 0.26), "wood", basis_from_euler(0.0, 16.0, 0.0))
+    b.box((1.92, 0.36, 0.76), (0.37, 0.035, 0.29), "wood_dark", basis_from_euler(0.0, 16.0, 0.0))
+    b.ellipsoid((-1.44, 0.22, 0.64), (0.16, 0.11, 0.18), "helmet_enemy", 12, 5)
+    b.ellipsoid((-1.44, 0.16, 0.66), (0.19, 0.03, 0.21), "helmet_rim", 12, 4)
+    b.beam((-0.82, 0.22, 0.78), (-0.34, 1.12, 0.02), 0.085, 0.070, 0.065, 0.055, "wood", (1.0, 0.0, 0.0))
+    b.beam((-0.38, 1.08, 0.04), (-0.02, 1.68, -0.06), 0.028, 0.028, 0.018, 0.018, "steel_dark")
+    b.cylinder((0.42, 0.34, 0.76), (0.42, 0.66, 0.76), 0.030, 0.026, "steel_dark", 8)
+    b.box((0.42, 0.70, 0.76), (0.10, 0.14, 0.10), "steel_dark")
+    b.box((0.42, 0.72, 0.82), (0.065, 0.085, 0.020), "glass_dark")
+    b.ellipsoid((-0.96, 0.20, 0.36), (0.28, 0.07, 0.18), "earth_dark", 8, 4)
 
 
 def _prop_rock_cluster(b: ObjBuilder) -> None:
-    # Cluster of weathered boulders with moss caps, footprint ~2.6 x 2.0, height ~1.2.
-    b.ellipsoid((0.15, 0.52, 0.0), (0.80, 0.60, 0.68), "rock", 11, 6, basis_from_euler(0.0, 24.0, 8.0))
-    b.ellipsoid((0.45, 0.36, 0.32), (0.55, 0.42, 0.48), "rock_dark", 10, 5, basis_from_euler(6.0, -18.0, 0.0))
-    b.ellipsoid((-0.08, 0.80, 0.05), (0.48, 0.30, 0.42), "rock", 10, 5, basis_from_euler(0.0, 12.0, -8.0))
-    b.ellipsoid((-0.95, 0.28, 0.28), (0.46, 0.32, 0.40), "rock_dark", 9, 5, basis_from_euler(0.0, 40.0, 0.0))
-    b.ellipsoid((0.98, 0.24, -0.35), (0.40, 0.27, 0.36), "rock", 9, 5, basis_from_euler(0.0, -20.0, 6.0))
-    b.ellipsoid((-0.45, 0.10, 0.72), (0.20, 0.12, 0.16), "rock_dark", 8, 4)
-    b.ellipsoid((0.55, 0.10, -0.72), (0.22, 0.12, 0.17), "rock", 8, 4)
-    b.ellipsoid((-1.25, 0.09, -0.25), (0.16, 0.10, 0.14), "rock", 8, 4)
-    b.ellipsoid((0.05, 0.98, 0.02), (0.38, 0.07, 0.31), "moss", 9, 4)
-    b.ellipsoid((-0.93, 0.53, 0.28), (0.23, 0.055, 0.20), "moss", 8, 4)
+    # Weathered boulder cluster: faceted bedrock, angular chunks, moss caps and grass at the base.
+    b.faceted_rock((0.15, 0.50, 0.0), (0.82, 0.62, 0.70), "rock", 1, 10, 5)
+    b.faceted_rock((0.50, 0.34, 0.34), (0.58, 0.44, 0.50), "rock_dark", 2, 9, 4)
+    b.faceted_rock((-0.08, 0.80, 0.05), (0.50, 0.32, 0.44), "rock", 3, 9, 4)
+    b.faceted_rock((-0.98, 0.28, 0.28), (0.48, 0.34, 0.42), "rock_dark", 4, 9, 4)
+    b.faceted_rock((0.98, 0.24, -0.36), (0.42, 0.28, 0.38), "rock", 5, 8, 4)
+    b.faceted_rock((-0.46, 0.11, 0.74), (0.22, 0.14, 0.18), "rock_dark", 6, 7, 3)
+    b.faceted_rock((0.56, 0.10, -0.74), (0.24, 0.13, 0.18), "rock", 7, 7, 3)
+    b.faceted_rock((-1.27, 0.09, -0.26), (0.18, 0.11, 0.15), "rock", 8, 7, 3)
+    b.faceted_rock((0.24, 0.66, 0.58), (0.20, 0.16, 0.14), "rock", 9, 7, 3)
+    b.faceted_rock((-0.72, 0.62, -0.38), (0.17, 0.13, 0.14), "rock_dark", 10, 7, 3)
+    # Moss and lichen caps on sheltered top faces.
+    b.faceted_rock((0.05, 0.99, 0.02), (0.38, 0.075, 0.31), "moss", 11, 9, 3)
+    b.faceted_rock((-0.95, 0.54, 0.28), (0.24, 0.060, 0.21), "moss", 12, 8, 3)
+    b.faceted_rock((0.88, 0.44, -0.34), (0.18, 0.045, 0.16), "moss", 13, 8, 3)
+    # Cracked shards and grass tufts around the base.
+    for pos, radii, mat in (
+        ((0.62, 0.07, 0.72), (0.15, 0.08, 0.12), "rock_dark"),
+        ((-0.78, 0.07, -0.62), (0.14, 0.07, 0.11), "rock"),
+        ((1.28, 0.08, 0.42), (0.13, 0.07, 0.17), "rock_dark"),
+    ):
+        b.faceted_rock(pos, radii, mat, 14 + int(pos[0] * 10), 6, 3)
+    for pos, radii, mat in (
+        ((-0.42, 0.05, 0.92), (0.22, 0.055, 0.14), "grass"),
+        ((0.98, 0.05, 0.48), (0.18, 0.05, 0.12), "grass"),
+        ((-1.20, 0.04, 0.48), (0.16, 0.045, 0.12), "grass"),
+    ):
+        b.ellipsoid(pos, radii, mat, 8, 4)
 
 
 def _prop_fence(b: ObjBuilder) -> None:
-    # Split-rail wooden fence segment, length ~3.3, height ~1.2.
+    # Split-rail field fence: weathered posts, stacked rails, sagging wire, nails and weeds.
     for i, x in enumerate((-1.56, 0.0, 1.56)):
         yaw = (-4.0, 3.0, -2.0)[i]
         with b.placed((x, 0.0, 0.0), yaw):
-            b.box((0.0, 0.57, 0.0), (0.15, 1.14, 0.15), "wood_dark")
-            b.box((0.0, 1.16, 0.0), (0.18, 0.06, 0.18), "wood")
-            b.box((0.0, 0.04, 0.0), (0.20, 0.08, 0.20), "rock_dark")
-    # Rails with slight sag and one broken rail dangling.
-    b.box((0.0, 0.86, 0.0), (3.26, 0.10, 0.075), "wood", basis_from_euler(0.0, 0.0, 1.2))
-    b.box((0.0, 0.50, 0.0), (3.24, 0.10, 0.075), "wood_dark", basis_from_euler(0.0, 0.0, -1.0))
-    b.box((-0.62, 1.05, 0.07), (1.86, 0.08, 0.06), "wood_light", basis_from_euler(0.0, 0.0, 2.0))
-    b.beam((0.05, 0.52, 0.10), (1.42, 0.20, 0.17), 0.075, 0.10, 0.060, 0.085, "wood_dark", (0.0, 0.0, 1.0))
-    # Nail plates and a tied wire loop.
+            b.box_beveled((0.0, 0.58, 0.0), (0.15, 1.16, 0.15), "wood_dark", 0.018)
+            b.box((0.0, 1.18, 0.0), (0.185, 0.055, 0.185), "wood")
+            b.box((0.0, 0.04, 0.0), (0.22, 0.08, 0.22), "rock_dark")
+            for sy in (0.50, 0.86):
+                b.box((0.0, sy, 0.075), (0.13, 0.052, 0.024), "steel_dark")
+                b.ellipsoid((0.0, sy, 0.095), (0.022, 0.022, 0.012), "steel", 6, 4)
+    # Rails with slight sag, split texture strips and one broken rail dangling.
+    b.box((0.0, 0.86, 0.0), (3.26, 0.085, 0.075), "wood", basis_from_euler(0.0, 0.0, 1.2))
+    b.box((-0.10, 0.886, 0.033), (3.10, 0.014, 0.022), "wood_light", basis_from_euler(0.0, 0.0, 1.2))
+    b.box((0.0, 0.50, 0.0), (3.24, 0.085, 0.075), "wood_dark", basis_from_euler(0.0, 0.0, -1.0))
+    b.box((0.08, 0.516, 0.034), (3.06, 0.014, 0.020), "wood", basis_from_euler(0.0, 0.0, -1.0))
+    b.box((-0.62, 1.05, 0.07), (1.86, 0.075, 0.060), "wood_light", basis_from_euler(0.0, 0.0, 2.0))
+    b.beam((0.05, 0.52, 0.10), (1.42, 0.20, 0.17), 0.070, 0.095, 0.058, 0.080, "wood_dark", (0.0, 0.0, 1.0))
+    b.box((1.48, 0.15, 0.17), (0.18, 0.06, 0.075), "wood", basis_from_euler(0.0, 0.0, -12.0))
+    # Diagonal brace on the right bay and loose top rail stub.
+    b.beam((0.06, 0.26, -0.06), (1.50, 0.78, -0.04), 0.070, 0.060, 0.055, 0.050, "wood", (0.0, 0.0, 1.0))
+    b.box((-1.54, 0.70, -0.06), (0.74, 0.060, 0.060), "wood", basis_from_euler(0.0, 0.0, -8.0))
+    # Nail plates, twisted wire loop and a rusty strand between posts.
     for x in (-1.56, 0.0, 1.56):
-        b.box((x, 0.86, 0.05), (0.12, 0.05, 0.03), "steel_dark")
-        b.box((x, 0.50, 0.05), (0.12, 0.05, 0.03), "steel_dark")
-    b.cylinder((1.50, 0.98, 0.0), (1.68, 1.04, 0.06), 0.018, 0.018, "steel", 6)
+        for sy in (0.86, 0.50):
+            b.box((x, sy, 0.058), (0.115, 0.050, 0.028), "steel_dark")
+        b.box((x, 0.30, 0.040), (0.085, 0.032, 0.045), "steel_dark")
+    b.cylinder((1.46, 0.98, 0.0), (1.68, 1.04, 0.06), 0.018, 0.018, "steel", 6)
+    b.cylinder((-1.62, 0.34, 0.05), (0.02, 0.27, 0.09), 0.012, 0.012, "steel_dark", 4, caps=False)
+    b.cylinder((0.02, 0.27, 0.09), (1.58, 0.32, 0.05), 0.012, 0.012, "steel_dark", 4, caps=False)
+    for x in (-0.86, -0.18, 0.42, 1.06):
+        b.box((x, 0.30, 0.075), (0.025, 0.060, 0.060), "steel_dark", basis_from_euler(25.0, 0.0, 40.0))
+    # Weeds, stones and fallen rail splinter at the base.
+    for pos, radii, mat in (
+        ((-1.18, 0.06, 0.22), (0.26, 0.07, 0.15), "grass"),
+        ((0.40, 0.05, -0.20), (0.22, 0.06, 0.13), "grass"),
+        ((1.24, 0.06, 0.24), (0.20, 0.06, 0.12), "grass"),
+    ):
+        b.ellipsoid(pos, radii, mat, 8, 4)
+    for pos, radii, mat in (
+        ((-1.02, 0.08, -0.18), (0.16, 0.09, 0.12), "rock_dark"),
+        ((0.74, 0.07, 0.22), (0.13, 0.08, 0.10), "rock_dark"),
+    ):
+        b.faceted_rock(pos, radii, mat, 21, 6, 3)
 
 
 def _prop_dead_tree(b: ObjBuilder) -> None:
-    # Shell-shattered dead tree, base at y=0, height ~3.7.
-    b.ellipsoid((0.0, 0.13, 0.0), (0.36, 0.17, 0.32), "charred", 9, 4)
-    for ang in (0, 90, 180, 270):
+    # Shell-shattered dead tree: charred butt, split tapering trunk, jagged limbs and splinters.
+    b.faceted_rock((0.0, 0.13, 0.0), (0.38, 0.18, 0.34), "charred", 31, 9, 4)
+    for ang in (0, 62, 128, 190, 252, 310):
         a = math.radians(ang)
-        b.beam((math.cos(a) * 0.10, 0.14, math.sin(a) * 0.10), (math.cos(a) * 0.42, 0.0, math.sin(a) * 0.42), 0.11, 0.08, 0.05, 0.04, "bark", (0.0, 1.0, 0.0))
-    b.cylinder((0.0, 0.0, 0.0), (0.06, 1.38, 0.03), 0.23, 0.15, "charred", 10)
-    b.cylinder((0.06, 1.34, 0.03), (0.17, 2.72, 0.09), 0.15, 0.085, "bark", 9)
-    b.cylinder((0.17, 2.68, 0.09), (0.23, 3.42, 0.12), 0.085, 0.02, "charred", 8, caps=False)
-    # Broken limb stubs and jagged splinters.
-    b.cylinder((0.13, 1.92, 0.06), (0.84, 2.48, 0.27), 0.072, 0.026, "charred", 8, caps=False)
-    b.cylinder((0.84, 2.48, 0.27), (1.18, 2.62, 0.36), 0.026, 0.012, "bark", 7, caps=False)
-    b.cylinder((0.11, 1.62, 0.05), (-0.62, 2.18, -0.16), 0.062, 0.020, "charred", 8, caps=False)
-    b.cylinder((-0.62, 2.18, -0.16), (-0.96, 2.42, -0.22), 0.020, 0.008, "bark", 6, caps=False)
-    b.cylinder((0.16, 2.32, 0.08), (0.52, 3.02, 0.18), 0.050, 0.018, "charred", 8, caps=False)
-    b.cylinder((0.19, 2.86, 0.10), (-0.24, 3.38, -0.02), 0.038, 0.014, "charred", 7, caps=False)
-    b.cylinder((0.08, 1.10, 0.04), (0.46, 1.42, 0.40), 0.055, 0.075, "bark", 8)
+        b.beam((math.cos(a) * 0.10, 0.15, math.sin(a) * 0.10), (math.cos(a) * 0.46, 0.0, math.sin(a) * 0.46),
+               0.105, 0.085, 0.040, 0.035, "bark", (0.0, 1.0, 0.0))
+    # Split lower trunk with torn bark strips.
+    b.cylinder((0.0, 0.0, 0.0), (0.04, 0.78, 0.02), 0.24, 0.185, "charred", 12)
+    b.cylinder((0.04, 0.72, 0.02), (0.07, 1.42, 0.035), 0.185, 0.150, "bark", 11)
+    b.cylinder((0.07, 1.36, 0.035), (0.17, 2.70, 0.09), 0.150, 0.085, "bark", 10)
+    b.cylinder((0.17, 2.66, 0.09), (0.24, 3.46, 0.125), 0.085, 0.012, "charred", 9, caps=False)
+    for i in range(4):
+        ang = math.radians(i * 97.0 + 20.0)
+        y0 = 0.30 + i * 0.16
+        b.beam((math.cos(ang) * 0.16, y0, math.sin(ang) * 0.16), (math.cos(ang) * 0.26, y0 + 0.52, math.sin(ang) * 0.26),
+               0.060, 0.050, 0.035, 0.030, "charred" if i % 2 else "bark", (math.cos(ang), 0.0, math.sin(ang)))
+    # Major broken limbs with secondary forks.
+    limbs = (
+        ((0.10, 1.72, 0.05), (0.82, 2.30, 0.22), (1.34, 2.48, 0.30), 0.078, 0.042, 0.020),
+        ((0.09, 1.56, 0.04), (-0.58, 2.06, -0.14), (-1.05, 2.34, -0.24), 0.066, 0.034, 0.014),
+        ((0.15, 2.26, 0.08), (0.48, 2.86, 0.16), (0.74, 3.22, 0.22), 0.052, 0.028, 0.010),
+        ((0.18, 2.80, 0.10), (-0.22, 3.30, 0.00), (-0.48, 3.62, -0.06), 0.040, 0.022, 0.008),
+        ((0.16, 2.36, 0.08), (-0.26, 2.74, 0.20), (-0.62, 2.88, 0.34), 0.042, 0.022, 0.008),
+    )
+    for p0, p1, p2, r0, r1, r2 in limbs:
+        b.cylinder(p0, p1, r0, r1, "charred" if (r0 > 0.06) else "bark", 9, caps=False)
+        b.cylinder(p1, p2, r1, r2, "bark" if (r0 > 0.06) else "charred", 8, caps=False)
+    # Snapped branch stubs and hanging splinters.
+    for i, (x, y, z, dx, dy, dz, mat) in enumerate((
+        (0.12, 1.08, 0.05, 0.38, 0.26, 0.28, "bark"),
+        (0.08, 1.30, 0.04, -0.34, 0.16, -0.28, "charred"),
+        (0.14, 2.05, 0.07, 0.26, 0.34, -0.22, "charred"),
+        (0.16, 2.48, 0.08, -0.22, 0.46, -0.12, "bark"),
+        (0.20, 3.06, 0.10, 0.30, 0.22, -0.10, "charred"),
+    )):
+        b.beam((x, y, z), (x + dx, y + dy, z + dz), 0.050, 0.050, 0.070, 0.030, mat)
+        b.beam((x + dx, y + dy, z + dz), (x + dx * 1.18, y + dy * 1.24, z + dz * 1.1), 0.028, 0.020, 0.006, 0.006, mat)
     # Splintered stumps and rubble at the base.
-    b.cylinder((-0.26, 0.0, 0.18), (-0.38, 0.62, 0.26), 0.09, 0.025, "charred", 8, caps=False)
-    b.ellipsoid((0.48, 0.08, 0.20), (0.17, 0.09, 0.14), "rock_dark", 7, 4)
-    b.ellipsoid((-0.44, 0.07, -0.33), (0.14, 0.08, 0.12), "rock", 7, 4)
+    b.cylinder((-0.28, 0.0, 0.20), (-0.42, 0.72, 0.29), 0.095, 0.022, "charred", 8, caps=False)
+    b.cylinder((0.30, 0.0, -0.24), (0.38, 0.54, -0.34), 0.070, 0.018, "bark", 7, caps=False)
+    for pos, radii, mat in (
+        ((0.50, 0.09, 0.22), (0.18, 0.10, 0.15), "rock_dark"),
+        ((-0.46, 0.08, -0.35), (0.15, 0.09, 0.13), "rock"),
+        ((0.28, 0.07, 0.48), (0.12, 0.07, 0.10), "charred"),
+    ):
+        b.faceted_rock(pos, radii, mat, 41, 7, 3)
+    b.beam((0.30, 0.14, 0.16), (1.02, 0.06, 0.52), 0.070, 0.060, 0.050, 0.045, "charred")
 
 
 def _prop_barn(b: ObjBuilder) -> None:
-    # Timber barn, base at y=0, footprint ~7.2 x 5.2, ridge ~5.9.
-    b.box((0.0, 0.22, 0.0), (7.2, 0.44, 5.2), "rock")
-    b.box((0.0, 0.46, 0.0), (7.0, 0.08, 5.0), "rock_dark")
-    b.box((0.0, 1.64, 0.0), (6.8, 2.34, 4.8), "wood_dark")
-    # Weatherboard battens and corner posts.
-    for y in (0.72, 1.14, 1.56, 1.98, 2.40):
+    # Weathered timber barn: stone plinth, board-and-batten walls, great doors, hayloft with hoist,
+    # tiled roof, rear lean-to and farm clutter. Footprint ~7.2 x 5.2, ridge ~5.3.
+    b.box((0.0, 0.22, 0.0), (7.24, 0.44, 5.24), "rock")
+    _stone_band_x(b, -3.58, 3.58, 2.52, 0.27, 0.38, 0.22, 13, 3, "stone", "stone_dark")
+    _stone_band_x(b, -3.58, 3.58, -2.52, 0.27, 0.38, 0.22, 13, 8, "stone_dark", "stone")
+    _stone_band_z(b, -2.52, 2.52, 3.56, 0.27, 0.38, 0.22, 9, 5, "stone", "stone_dark")
+    _stone_band_z(b, -2.52, 2.52, -3.56, 0.27, 0.38, 0.22, 9, 11, "stone_dark", "stone")
+    b.box((0.0, 0.47, 0.0), (7.0, 0.08, 5.0), "rock_dark")
+    b.box((0.0, 1.66, 0.0), (6.8, 2.34, 4.8), "wood_dark")
+    # Vertical board-and-batten siding on front, rear and both long walls with tonal variation.
+    for side in (-1.0, 1.0):
+        for i in range(17):
+            x = -3.24 + i * 0.405
+            mat = "wood" if (i + (1 if side > 0 else 0)) % 3 == 0 else "wood_dark"
+            b.box((x, 1.66, side * 2.415), (0.060, 2.30, 0.030), mat)
+        for i in range(12):
+            z = -2.24 + i * 0.405
+            b.box((side * 3.415, 1.66, z), (0.030, 2.30, 0.060), "wood" if i % 3 else "wood_dark")
+    for y in (0.72, 1.14, 1.56, 1.98, 2.40, 2.78):
         for sz in (-2.43, 2.43):
-            b.box((0.0, y, sz), (6.84, 0.06, 0.06), "wood")
+            b.box((0.0, y, sz), (6.86, 0.060, 0.065), "wood")
         for sx in (-3.43, 3.43):
-            b.box((sx, y, 0.0), (0.06, 0.06, 4.84), "wood")
+            b.box((sx, y, 0.0), (0.065, 0.060, 4.84), "wood")
+    # Corner posts, iron corner straps, girts and diagonal knee braces.
     for sx in (-3.36, 3.36):
         for sz in (-2.36, 2.36):
-            b.box((sx, 1.66, sz), (0.20, 2.42, 0.20), "wood_dark")
-    # Stone plinth blocks along the long walls.
+            b.box((sx, 1.68, sz), (0.21, 2.44, 0.21), "wood_dark")
+            for sy in (0.86, 1.64, 2.42):
+                b.box((sx, sy, sz), (0.235, 0.070, 0.235), "steel_dark")
+    for sz in (-2.39, 2.39):
+        for side in (-1.0, 1.0):
+            b.beam((side * 3.26, 0.62, sz), (side * 2.62, 2.52, sz), 0.080, 0.095, 0.075, 0.090, "wood_dark", (0.0, 0.0, 1.0))
+            b.beam((side * 3.26, 2.54, sz), (side * 2.74, 2.76, sz), 0.075, 0.085, 0.070, 0.080, "wood_dark", (0.0, 0.0, 1.0))
+    # Stone plinth blocks along the long walls, irregular tone and depth.
     for i in range(8):
         x = -3.0 + i * 0.86
-        b.box((x, 0.30, 2.56), (0.72, 0.38, 0.10), "stone" if i % 2 == 0 else "stone_dark")
-        b.box((x, 0.30, -2.56), (0.72, 0.38, 0.10), "stone_dark" if i % 2 == 0 else "stone")
-    # Big front (+Z) double doors, one leaf hanging open.
-    b.box((0.0, 1.28, 2.42), (2.36, 2.06, 0.10), "wood_dark")
-    b.box((-0.58, 1.28, 2.47), (1.10, 1.94, 0.08), "wood")
-    b.beam((-1.06, 2.20, 2.52), (0.06, 0.36, 2.52), 0.10, 0.05, 0.10, 0.05, "wood_dark", (0.0, 0.0, 1.0))
-    b.beam((0.06, 2.20, 2.52), (-1.06, 0.36, 2.52), 0.10, 0.05, 0.10, 0.05, "wood_dark", (0.0, 0.0, 1.0))
-    with b.placed((1.16, 1.28, 2.62), -66.0):
-        b.box((0.0, 0.0, 0.0), (1.08, 1.92, 0.08), "wood")
-        b.box((0.0, 0.55, 0.05), (0.98, 0.10, 0.03), "wood_dark")
-        b.box((0.0, -0.55, 0.05), (0.98, 0.10, 0.03), "wood_dark")
-        b.box((0.42, -0.02, 0.07), (0.06, 0.16, 0.03), "steel_dark")
-    # Loft opening with hay spill and hoist beam.
-    b.box((0.0, 3.36, 2.41), (1.22, 1.16, 0.08), "wood_dark")
-    b.box((0.0, 3.30, 2.46), (1.02, 0.92, 0.05), "charred")
-    b.ellipsoid((0.0, 3.20, 2.56), (0.54, 0.34, 0.26), "straw", 9, 5)
-    b.beam((0.0, 3.92, 1.80), (0.0, 3.92, 3.05), 0.14, 0.16, 0.12, 0.14, "wood_dark")
-    b.cylinder((0.0, 3.86, 2.84), (0.0, 3.42, 2.84), 0.025, 0.022, "bark", 6)
-    # Front gable in vertical planks and exposed tie beam.
-    for sz in (-2.41, 2.41):
-        out = (0.0, 0.0, 1.0 if sz > 0.0 else -1.0)
-        b.tri((-3.42, 2.82, sz), (3.42, 2.82, sz), (0.0, 5.08, sz), "wood_dark", out)
-    b.box((0.0, 2.88, 2.45), (6.7, 0.16, 0.14), "wood")
-    # Pitched roof with weathered patches and ridge cap.
-    for side in (-1.0, 1.0):
-        _add_roof_slab(b, side, 1.88, 3.96, 4.14, 5.86, 34.0, 12)
-    b.cylinder((0.0, 5.58, -2.96), (0.0, 5.58, 2.96), 0.10, 0.10, "roof_dark", 10)
-    b.box((1.42, 4.52, 1.30), (1.72, 0.08, 1.46), "roof_dark", basis_from_euler(0.0, 12.0, -34.0))
-    b.box((-1.56, 4.70, -1.62), (1.30, 0.06, 1.18), "metal_rust", basis_from_euler(0.0, -8.0, 34.0))
-    # Rear lean-to shed.
-    b.box((0.0, 1.22, -3.02), (3.6, 1.80, 1.20), "wood")
-    b.box((0.0, 1.20, -3.64), (2.8, 1.48, 0.08), "charred")
-    with b.placed((0.0, 2.20, -3.10)):
-        b.box((0.0, 0.0, 0.0), (4.0, 0.10, 1.56), "roof", basis_from_euler(-16.0, 0.0, 0.0))
+        b.box((x, 0.31, 2.56), (0.74, 0.40, 0.11), "stone" if i % 2 == 0 else "stone_dark",
+              basis_from_euler(0.0, 0.0, 1.5 * math.sin(i * 1.3)))
+        b.box((x, 0.31, -2.56), (0.74, 0.40, 0.11), "stone_dark" if i % 2 == 0 else "stone",
+              basis_from_euler(0.0, 0.0, -1.5 * math.cos(i * 1.1)))
+    # Big front (+Z) double doorway: heavy frame, left plank door with Z-brace, right leaf hanging open.
+    b.box((0.0, 1.30, 2.42), (2.50, 2.16, 0.12), "wood_dark")
+    b.box((0.0, 1.30, 2.47), (2.28, 2.02, 0.070), "charred")
+    b.box((0.0, 2.34, 2.47), (2.74, 0.16, 0.18), "wood_dark")
+    b.box((0.0, 0.50, 2.52), (2.66, 0.16, 0.20), "wood_dark")
+    for sx in (-1.22, 1.22):
+        b.box((sx, 1.34, 2.49), (0.16, 2.12, 0.18), "wood_dark")
+    for i in range(6):
+        x = -0.93 + i * 0.19
+        b.box((x, 1.28, 2.532), (0.172, 1.92, 0.035), "wood" if i % 2 == 0 else "wood_dark")
+        b.ellipsoid((x, 2.16, 2.556), (0.014, 0.014, 0.010), "steel_dark", 5, 3)
+        b.ellipsoid((x, 0.40, 2.556), (0.014, 0.014, 0.010), "steel_dark", 5, 3)
+    b.beam((-1.08, 2.18, 2.566), (0.06, 0.36, 2.566), 0.095, 0.065, 0.095, 0.065, "wood_dark", (0.0, 0.0, 1.0))
+    b.beam((0.06, 2.18, 2.566), (-1.08, 0.36, 2.566), 0.095, 0.065, 0.095, 0.065, "wood_dark", (0.0, 0.0, 1.0))
+    for sy in (0.62, 1.92):
+        b.box((-1.14, sy, 2.575), (0.18, 0.12, 0.035), "steel_dark")
+        b.cylinder((-1.14, sy, 2.585), (-1.14, sy, 2.615), 0.032, 0.028, "steel", 7)
+    with b.placed((1.18, 1.28, 2.64), -64.0):
         for i in range(6):
-            b.box((-1.7 + i * 0.68, 0.08, 0.0), (0.04, 0.05, 1.50), "roof_dark", basis_from_euler(-16.0, 0.0, 0.0))
-    # Farm clutter: hay bales, barrels, cart wheel leaning on wall.
-    for i, (x, y, z, yaw) in enumerate(((-2.5, 0.42, 2.92, 8.0), (-1.8, 0.40, 3.10, -12.0), (-2.2, 1.08, 3.02, 4.0))):
+            x = -0.46 + i * 0.184
+            b.box((x, 0.0, 0.0), (0.172, 1.92, 0.070), "wood" if i % 2 else "wood_dark")
+        for sy in (-0.72, 0.0, 0.72):
+            b.box((0.0, sy, 0.052), (1.02, 0.12, 0.035), "wood_dark")
+        b.beam((-0.48, -0.60, 0.056), (0.48, 0.60, 0.056), 0.085, 0.065, 0.085, 0.065, "wood_dark", (0.0, 0.0, 1.0))
+        b.ellipsoid((0.44, 0.10, 0.068), (0.036, 0.055, 0.036), "steel", 7, 4)
+        for sy in (-0.72, 0.72):
+            b.box((-0.52, sy, 0.0), (0.20, 0.12, 0.085), "steel_dark")
+    # Sliding-door track, hangers and pulley above the doorway.
+    b.beam((-1.46, 2.48, 2.58), (1.46, 2.48, 2.58), 0.075, 0.075, 0.075, 0.075, "steel_dark")
+    for x in (-1.30, 1.30):
+        b.box((x, 2.42, 2.62), (0.055, 0.16, 0.075), "steel_dark")
+        b.cylinder((x, 2.42, 2.66), (x, 2.42, 2.70), 0.042, 0.042, "steel", 8)
+    # Hayloft opening with hay spill, frame, hoist beam, pulley, rope and hook.
+    b.box((0.0, 3.34, 2.41), (1.28, 1.22, 0.09), "wood_dark")
+    b.box((0.0, 3.28, 2.462), (1.06, 0.98, 0.055), "charred")
+    b.box((0.0, 3.94, 2.47), (1.38, 0.11, 0.14), "wood")
+    for i in range(5):
+        b.box((-0.40 + i * 0.20, 3.26, 2.496), (0.075, 1.06, 0.035), "wood_dark")
+    b.ellipsoid((0.0, 3.18, 2.58), (0.56, 0.36, 0.27), "straw", 11, 6)
+    b.ellipsoid((0.16, 3.02, 2.66), (0.38, 0.20, 0.22), "straw_dark", 9, 5)
+    for i in range(6):
+        b.cylinder((-0.36 + i * 0.14, 3.14, 2.66), (-0.44 + i * 0.17, 2.78, 2.76), 0.022, 0.014, "straw", 5, caps=False)
+    b.beam((0.0, 4.02, 1.72), (0.0, 4.02, 3.14), 0.155, 0.175, 0.130, 0.155, "wood_dark")
+    b.beam((0.0, 3.76, 2.86), (0.0, 4.02, 2.58), 0.10, 0.10, 0.09, 0.09, "wood_dark", (1.0, 0.0, 0.0))
+    b.ring((-0.055, 3.82, 2.88), (0.055, 3.82, 2.88), 0.13, 0.085, "steel_dark", 12)
+    b.cylinder((-0.070, 3.82, 2.88), (0.070, 3.82, 2.88), 0.032, 0.032, "steel", 8)
+    b.cylinder((0.0, 3.82, 2.94), (0.0, 3.16, 2.96), 0.022, 0.022, "bark", 6)
+    b.cylinder((0.0, 3.16, 2.96), (0.0, 2.94, 2.96), 0.016, 0.016, "steel_dark", 6)
+    b.beam((-0.08, 2.92, 2.96), (0.08, 2.92, 2.96), 0.022, 0.022, 0.022, 0.022, "steel_dark")
+    b.cylinder((0.08, 2.92, 2.96), (0.08, 2.80, 2.96), 0.020, 0.020, "steel_dark", 6)
+    b.cylinder((0.08, 2.80, 2.96), (0.16, 2.74, 2.96), 0.020, 0.016, "steel_dark", 6)
+    # Front and rear gables with vertical plank battens, king post and tie beam.
+    for sz in (-2.43, 2.43):
+        out = (0.0, 0.0, 1.0 if sz > 0.0 else -1.0)
+        b.tri((-3.42, 2.82, sz), (3.42, 2.82, sz), (0.0, 5.14, sz), "wood_dark", out)
+        for i in range(11):
+            t = -0.88 + i * 0.176
+            h_here = 2.32 * (1.0 - abs(t) / 0.88) if abs(t) < 0.88 else 0.10
+            if h_here > 0.15:
+                b.box((t * 3.42, 2.82 + h_here * 0.5, sz + (0.045 if sz > 0 else -0.045)),
+                      (0.075, h_here * 0.94, 0.035), "wood" if i % 2 else "wood_dark")
+        b.box((0.0, 2.88, sz + (0.08 if sz > 0 else -0.08)), (6.72, 0.16, 0.14), "wood")
+        b.box((0.0, 3.66, sz + (0.08 if sz > 0 else -0.08)), (0.13, 1.66, 0.10), "wood")
+        for side in (-1.0, 1.0):
+            b.beam((side * 3.28, 2.92, sz + (0.09 if sz > 0 else -0.09)), (0.06, 5.10, sz + (0.09 if sz > 0 else -0.09)),
+                   0.105, 0.105, 0.095, 0.095, "wood_dark", (0.0, 0.0, 1.0))
+            b.beam((side * 1.86, 2.92, sz + (0.085 if sz > 0 else -0.085)), (side * 0.70, 4.30, sz + (0.085 if sz > 0 else -0.085)),
+                   0.085, 0.090, 0.080, 0.085, "wood_dark", (0.0, 0.0, 1.0))
+        if sz < 0:
+            b.box((1.46, 3.60, sz - 0.05), (1.08, 0.74, 0.04), "charred", basis_from_euler(0.0, 0.0, -3.0))
+            b.box((1.50, 3.94, sz - 0.06), (0.72, 0.30, 0.035), "wood_dark")
+            b.box((-1.62, 3.44, sz - 0.04), (0.62, 0.52, 0.035), "brick_dark")
+        else:
+            b.box((2.50, 3.32, sz + 0.05), (0.44, 0.36, 0.035), "wood", basis_from_euler(0.0, 0.0, 4.0))
+    # Tiled roof slopes, ridge tiles, weathered patch and exposed rafters.
+    for side in (-1.0, 1.0):
+        _add_roof_slab(b, side, 1.73, 4.04, 4.18, 5.86, 34.0, 11)
+    b.cylinder((0.0, 5.22, -2.98), (0.0, 5.22, 2.98), 0.105, 0.105, "roof_dark", 12)
+    for i in range(15):
+        z = -2.80 + i * 0.40
+        b.box((0.0, 5.28, z), (0.26, 0.09, 0.34), "roof" if i % 3 else "roof_dark")
+    b.box((1.58, 4.66, 1.34), (1.62, 0.075, 1.42), "roof_dark", basis_from_euler(0.0, 12.0, -34.0))
+    b.box((-1.60, 4.78, -1.62), (1.34, 0.060, 1.20), "metal_rust", basis_from_euler(0.0, -8.0, 34.0))
+    for i in range(9):
+        z = -2.50 + i * 0.62
+        for side in (-1.0, 1.0):
+            b.beam((0.0, 5.10, z), (side * 3.44, 2.86, z), 0.080, 0.100, 0.075, 0.095, "wood_dark")
+    # Rear lean-to shed with sloped corrugated roof, plank door and firewood.
+    b.box((0.0, 1.24, -3.02), (3.64, 1.82, 1.22), "wood")
+    for i in range(9):
+        x = -1.72 + i * 0.43
+        b.box((x, 1.24, -3.64), (0.065, 1.80, 0.035), "wood_dark" if i % 2 else "wood")
+    b.box((0.0, 1.20, -3.65), (1.88, 1.56, 0.070), "charred")
+    for i in range(4):
+        x = -0.66 + i * 0.44
+        b.box((x, 1.20, -3.70), (0.42, 1.46, 0.035), "wood_dark" if i % 2 else "wood")
+    b.box((0.46, 1.20, -3.72), (0.16, 0.10, 0.04), "steel_dark")
+    with b.placed((0.0, 2.22, -3.12)):
+        sb = basis_from_euler(-16.0, 0.0, 0.0)
+        b.box((0.0, 0.0, 0.0), (4.06, 0.09, 1.62), "roof_dark", sb)
+        for i in range(9):
+            b.box((-1.76 + i * 0.44, 0.060, 0.0), (0.070, 0.035, 1.56), "roof", sb)
+        b.box((0.0, 0.045, 0.80), (3.96, 0.09, 0.075), "wood_dark", sb)
+    for sx in (-1.78, 1.78):
+        b.beam((sx, 0.04, -3.62), (sx, 2.10, -3.62), 0.10, 0.10, 0.085, 0.085, "wood_dark")
+    # Farm clutter: hay bales, cart wheel leaning on the wall, pitchfork, barrel and bucket.
+    for i, (x, y, z, yaw) in enumerate(((-2.52, 0.72, 2.94, 8.0), (-1.78, 0.70, 3.12, -12.0), (-2.22, 1.38, 3.02, 4.0))):
         with b.placed((x, y, z), yaw):
-            b.box((0.0, 0.0, 0.0), (0.86, 0.70, 0.62), "straw" if i != 1 else "straw_dark")
-            b.box((0.0, 0.0, 0.315), (0.90, 0.06, 0.02), "bark")
-            b.box((0.0, 0.0, -0.315), (0.90, 0.06, 0.02), "bark")
-    b.cylinder((3.52, 0.62, 1.78), (3.66, 0.62, 1.78), 0.58, 0.58, "wood", 14)
-    b.cylinder((3.52, 0.62, 1.78), (3.68, 0.62, 1.78), 0.46, 0.46, "wood_dark", 14)
-    b.cylinder((3.50, 0.62, 1.78), (3.70, 0.62, 1.78), 0.10, 0.10, "steel_dark", 8)
+            b.box_beveled((0.0, 0.0, 0.0), (0.88, 0.70, 0.64), "straw" if i != 1 else "straw_dark", 0.04)
+            for zz in (-0.33, 0.33):
+                b.box((0.0, 0.0, zz), (0.92, 0.055, 0.022), "bark")
+            for k in range(4):
+                b.box((-0.30 + k * 0.20, 0.355, 0.0), (0.032, 0.020, 0.62), "bark")
+    b.cylinder((3.52, 0.62, 1.78), (3.66, 0.62, 1.78), 0.58, 0.58, "wood", 18)
+    b.ring((3.52, 0.62, 1.78), (3.66, 0.62, 1.78), 0.585, 0.500, "wood_dark", 18)
+    b.ring((3.50, 0.62, 1.78), (3.52, 0.62, 1.78), 0.60, 0.54, "steel_dark", 18)
+    b.cylinder((3.50, 0.62, 1.78), (3.68, 0.62, 1.78), 0.11, 0.11, "steel_dark", 10)
     for ang in range(0, 180, 30):
         a = math.radians(ang)
-        b.beam((3.60, 0.62, 1.78), (3.60, 0.62 + math.sin(a) * 0.52, 1.78 + math.cos(a) * 0.52), 0.045, 0.045, 0.045, 0.045, "wood_dark")
-    b.cylinder((-3.60, 0.50, 1.60), (-3.60, 1.08, 1.60), 0.28, 0.28, "barrel_green", 14)
-    b.cylinder((-3.60, 1.06, 1.60), (-3.60, 1.10, 1.60), 0.30, 0.30, "metal_rust", 14)
+        b.beam((3.60, 0.62, 1.78), (3.60, 0.62 + math.sin(a) * 0.52, 1.78 + math.cos(a) * 0.52), 0.045, 0.045, 0.040, 0.040, "wood_dark")
+    b.beam((3.76, 0.20, 2.02), (3.46, 1.30, 2.26), 0.030, 0.032, 0.028, 0.030, "wood")
+    b.beam((3.46, 1.30, 2.26), (3.38, 1.54, 2.30), 0.026, 0.026, 0.016, 0.016, "steel_dark")
+    for k in range(3):
+        b.cylinder((3.44 + k * 0.026, 1.32, 2.27), (3.36 + k * 0.03, 1.58, 2.31), 0.014, 0.006, "steel_dark", 5)
+    b.cylinder((-3.60, 0.50, 1.60), (-3.60, 1.08, 1.60), 0.28, 0.28, "barrel_green", 16)
+    b.ring((-3.60, 1.04, 1.60), (-3.60, 1.10, 1.60), 0.305, 0.275, "metal_rust", 16)
+    for yb in (0.62, 0.86):
+        b.ring((-3.60, yb, 1.60), (-3.60, yb + 0.04, 1.60), 0.292, 0.278, "steel_dark", 16)
+    b.cylinder((-3.20, 0.13, 2.62), (-3.20, 0.38, 2.62), 0.13, 0.16, "steel_dark", 12)
+    b.ring((-3.20, 0.38, 2.62), (-3.20, 0.42, 2.62), 0.17, 0.13, "steel_dark", 12)
+    b.cylinder((2.82, 0.14, 3.14), (2.82, 0.40, 3.14), 0.12, 0.15, "wood_dark", 10)
+    b.ring((2.82, 0.40, 3.14), (2.82, 0.44, 3.14), 0.16, 0.12, "steel", 10)
+    b.ellipsoid((0.62, 0.12, 3.10), (0.42, 0.12, 0.30), "straw_dark", 8, 4)
+    b.ellipsoid((-0.52, 0.10, 3.16), (0.36, 0.10, 0.26), "straw", 8, 4)
 
 
 def _prop_chapel(b: ObjBuilder) -> None:
-    # Village chapel with entrance tower, base at y=0, footprint ~5.2 x 9.2, spire ~11.2.
-    b.box((0.0, 0.26, 0.0), (5.2, 0.52, 7.2), "rock")
-    b.box((0.0, 0.54, 0.0), (4.9, 0.10, 6.9), "rock_dark")
-    # Nave walls.
-    b.box((0.0, 2.42, 0.0), (4.6, 3.78, 6.6), "plaster_dark")
-    b.box((0.0, 1.42, 0.0), (4.66, 0.34, 6.66), "stone_dark")
+    # Village chapel: stone plinth, plastered nave with Gothic windows and buttresses, partly
+    # shell-damaged tiled roof, entrance tower with arched portal, louvered belfry and banded spire.
+    b.box((0.0, 0.26, 0.0), (5.24, 0.52, 7.22), "rock")
+    _stone_band_x(b, -2.62, 2.62, 3.58, 0.26, 0.40, 0.22, 9, 2, "stone", "stone_dark")
+    _stone_band_x(b, -2.62, 2.62, -3.58, 0.26, 0.40, 0.22, 9, 5, "stone_dark", "stone")
+    _stone_band_z(b, -3.56, 3.56, 2.60, 0.26, 0.40, 0.22, 11, 3, "stone", "stone_dark")
+    _stone_band_z(b, -3.56, 3.56, -2.60, 0.26, 0.40, 0.22, 11, 7, "stone_dark", "stone")
+    b.box((0.0, 0.55, 0.0), (4.94, 0.11, 6.92), "stone_dark")
+    # Nave walls with stone plinth course and corner quoins.
+    b.box((0.0, 2.44, 0.0), (4.60, 3.78, 6.60), "plaster_dark")
+    b.box((0.0, 1.42, 0.0), (4.68, 0.34, 6.68), "stone_dark")
+    b.box((0.0, 4.32, 0.0), (4.70, 0.16, 6.70), "stone")
     for sx in (-2.32, 2.32):
         for sz in (-3.32, 3.32):
-            b.box((sx, 2.44, sz), (0.26, 3.84, 0.26), "stone")
-    # Nave windows: tall narrow arched openings on both sides.
+            b.box((sx, 2.46, sz), (0.29, 3.86, 0.29), "stone")
+            for k in range(5):
+                b.box((sx, 1.05 + k * 0.72, sz), (0.35, 0.34, 0.35), "stone_dark" if k % 2 else "stone")
+    # Exposed plaster failure / brick patches on the nave walls.
+    b.box((2.315, 1.14, -2.78), (0.045, 0.72, 0.58), "brick_dark")
+    b.box((-2.315, 3.66, 2.30), (0.045, 0.48, 0.72), "charred")
+    b.box((-2.315, 1.10, 1.24), (0.045, 0.60, 0.52), "brick")
+    b.box((2.315, 1.96, -0.94), (0.045, 0.54, 0.60), "plaster", basis_from_euler(0.0, 0.0, 3.0))
+    # Nave windows on both sides: stone surrounds, dark glass, mullions, transoms and pointed arches.
     for sz in (-1.95, 0.0, 1.95):
         for sx, sign in ((-2.33, -1.0), (2.33, 1.0)):
-            b.box((sx, 2.62, sz), (0.10, 1.42, 0.86), "stone_dark")
-            b.box((sx + sign * 0.04, 2.60, sz), (0.05, 1.20, 0.64), "glass_dark")
-            b.box((sx + sign * 0.07, 2.60, sz), (0.03, 1.22, 0.055), "wood_dark")
-            b.box((sx + sign * 0.07, 2.86, sz), (0.03, 0.055, 0.66), "wood_dark")
-            b.box((sx, 3.39, sz), (0.12, 0.16, 0.98), "stone")
-    # Gable ends and pitched roof, partly shell-damaged.
+            b.box((sx, 2.62, sz), (0.11, 1.48, 0.90), "stone_dark")
+            b.box((sx + sign * 0.045, 2.62, sz), (0.055, 1.24, 0.68), "glass_dark")
+            b.box((sx + sign * 0.080, 2.62, sz), (0.030, 1.24, 0.055), "wood_dark")
+            b.box((sx + sign * 0.080, 2.86, sz), (0.030, 0.055, 0.70), "wood_dark")
+            b.box((sx + sign * 0.080, 2.34, sz), (0.030, 0.055, 0.70), "wood_dark")
+            # Pointed arch: two inclined stone voussoirs meeting at the apex.
+            top = 3.36
+            y0 = 3.18
+            left = (sx + sign * 0.030, y0, sz - 0.36)
+            right = (sx + sign * 0.030, y0, sz + 0.36)
+            apex = (sx + sign * 0.030, top + 0.28, sz)
+            b.beam(left, apex, 0.14, 0.115, 0.14, 0.105, "stone", (1.0, 0.0, 0.0))
+            b.beam(right, apex, 0.14, 0.115, 0.14, 0.105, "stone", (1.0, 0.0, 0.0))
+            b.beam((sx + sign * 0.060, y0 - 0.04, sz - 0.26), (sx + sign * 0.060, y0 + 0.20, sz),
+                   0.09, 0.060, 0.09, 0.050, "stone_dark", (1.0, 0.0, 0.0))
+            b.beam((sx + sign * 0.060, y0 - 0.04, sz + 0.26), (sx + sign * 0.060, y0 + 0.20, sz),
+                   0.09, 0.060, 0.09, 0.050, "stone_dark", (1.0, 0.0, 0.0))
+            b.box((sx + sign * 0.065, 3.34, sz), (0.16, 0.16, 0.16), "stone", basis_from_euler(0.0, 0.0, 45.0))
+            b.box((sx + sign * 0.070, 2.02, sz), (0.17, 0.10, 1.02), "stone")
+    # Side buttresses with stepped weatherings and stone caps, set between the windows.
+    for sx in (-2.50, 2.50):
+        for sz in (-2.84, -0.98, 0.98, 2.84):
+            b.box((sx, 1.52, sz), (0.40, 2.06, 0.54), "stone_dark")
+            b.box((sx, 1.20, sz), (0.50, 0.58, 0.62), "stone")
+            b.box((sx + (0.04 if sx > 0 else -0.04), 2.62, sz), (0.36, 0.16, 0.64), "stone", basis_from_euler(0.0, 0.0, 28.0 * (1 if sx > 0 else -1)))
+            b.box((sx + (0.04 if sx > 0 else -0.04), 2.82, sz), (0.24, 0.26, 0.42), "stone_dark")
+            b.cone((sx + (0.04 if sx > 0 else -0.04), 3.14, sz), 0.15, 0.36, "stone", 4)
+            b.box((sx, 0.36, sz), (0.52, 0.34, 0.66), "rock")
+    # Gable ends with exposed timber framing, tie beams and a round rear window.
     for sz in (-3.31, 3.31):
         out = (0.0, 0.0, 1.0 if sz > 0.0 else -1.0)
         b.tri((-2.32, 4.28, sz), (2.32, 4.28, sz), (0.0, 6.62, sz), "plaster_dark", out)
-        b.beam((-2.28, 4.34, sz + (0.05 if sz > 0 else -0.05)), (0.0, 6.54, sz + (0.05 if sz > 0 else -0.05)), 0.12, 0.12, 0.12, 0.12, "wood_dark", (0.0, 0.0, 1.0))
-        b.beam((2.28, 4.34, sz + (0.05 if sz > 0 else -0.05)), (0.0, 6.54, sz + (0.05 if sz > 0 else -0.05)), 0.12, 0.12, 0.12, 0.12, "wood_dark", (0.0, 0.0, 1.0))
+        zf = sz + (0.05 if sz > 0 else -0.05)
+        b.beam((-2.28, 4.34, zf), (0.0, 6.54, zf), 0.12, 0.12, 0.12, 0.12, "wood_dark", (0.0, 0.0, 1.0))
+        b.beam((2.28, 4.34, zf), (0.0, 6.54, zf), 0.12, 0.12, 0.12, 0.12, "wood_dark", (0.0, 0.0, 1.0))
+        b.box((0.0, 5.30, zf), (0.11, 1.88, 0.10), "wood_dark")
+        b.box((0.0, 4.60, zf), (4.28, 0.12, 0.10), "wood_dark")
+        if sz < 0:
+            b.ring((0.0, 5.36, zf - 0.04), (0.0, 5.36, zf + 0.05), 0.56, 0.40, "stone_dark", 16)
+            b.cylinder((0.0, 5.36, zf + 0.02), (0.0, 5.36, zf + 0.06), 0.40, 0.40, "glass_dark", 16)
+            b.box((0.0, 5.36, zf + 0.07), (0.05, 0.76, 0.035), "stone_dark")
+            b.box((0.0, 5.36, zf + 0.07), (0.76, 0.05, 0.035), "stone_dark")
+        else:
+            b.box((0.0, 5.34, zf + 0.03), (0.50, 0.74, 0.06), "stone_dark")
+            b.box((0.0, 5.34, zf + 0.065), (0.36, 0.54, 0.04), "glass_dark")
+            b.box((0.0, 5.34, zf + 0.09), (0.04, 0.54, 0.03), "wood_dark")
+    # Nave roof: tiled slopes, ridge tiles, cornice and a blown-out section with exposed rafters.
     for side in (-1.0, 1.0):
-        with b.placed((side * 1.34, 5.42, 0.0)):
-            slab_basis = basis_from_euler(0.0, 0.0, -38.0 * side)
-            b.box((0.0, 0.0, 0.0), (3.14, 0.12, 7.16), "roof", slab_basis)
-            for i in range(11):
-                z = -3.3 + i * 0.66
-                b.box((0.0, 0.075, z), (3.04, 0.04, 0.07), "roof_dark", slab_basis)
-    b.cylinder((0.0, 6.62, -3.72), (0.0, 6.62, 3.72), 0.11, 0.11, "roof_dark", 10)
-    # Blown-out roof section on the east slope exposing rafters.
-    b.box((2.16, 5.58, -1.62), (0.92, 0.10, 1.20), "roof_dark", basis_from_euler(0.0, 8.0, -36.0))
-    for i in range(4):
-        z = -2.16 + i * 0.36
-        b.beam((0.32, 6.42, z), (2.24, 4.78, z), 0.08, 0.10, 0.07, 0.08, "charred")
-    b.box((1.72, 5.02, -1.62), (0.48, 0.44, 1.10), "charred")
-    b.beam((1.72, 4.86, 1.40), (2.76, 4.14, 1.86), 0.09, 0.12, 0.06, 0.08, "charred")
-    # Entrance tower centred on the front (+Z), with doorway, louvered belfry and spire.
+        _add_roof_slab(b, side, 1.24, 5.66, 3.14, 7.16, 38.0, 9)
+    b.cylinder((0.0, 6.66, -3.70), (0.0, 6.66, 3.70), 0.115, 0.115, "roof_dark", 12)
+    for i in range(14):
+        z = -3.44 + i * 0.53
+        b.box((0.0, 6.72, z), (0.26, 0.09, 0.38), "roof" if i % 3 else "roof_dark")
+    b.box((2.22, 5.54, -1.62), (0.94, 0.105, 1.24), "roof_dark", basis_from_euler(0.0, 8.0, -36.0))
+    b.box((1.98, 5.94, -1.62), (0.46, 0.46, 1.12), "charred", basis_from_euler(0.0, 8.0, -36.0))
+    for i in range(5):
+        z = -2.18 + i * 0.28
+        b.beam((0.28, 6.36, z), (2.18, 4.82, z), 0.085, 0.105, 0.070, 0.085, "charred")
+    b.beam((1.72, 4.98, 1.30), (2.76, 4.26, 1.86), 0.095, 0.125, 0.065, 0.085, "charred")
+    b.beam((2.12, 5.52, 0.72), (2.72, 5.10, 1.02), 0.075, 0.090, 0.060, 0.075, "wood_dark")
+    b.box((2.52, 4.54, 1.64), (0.28, 0.07, 0.22), "roof", basis_from_euler(22.0, 38.0, -30.0))
+    b.box((2.86, 4.30, 1.94), (0.22, 0.06, 0.18), "roof_dark", basis_from_euler(12.0, -24.0, 18.0))
+    # Entrance tower centred on the front (+Z): stepped plinth, quoins, string courses and portal.
     tower_z = 4.52
-    b.box((0.0, 0.30, tower_z), (2.98, 0.60, 2.34), "rock")
-    b.box((0.0, 3.14, tower_z), (2.70, 5.30, 2.06), "plaster")
-    b.box((0.0, 1.90, tower_z), (2.76, 0.24, 2.12), "stone_dark")
+    b.box((0.0, 0.30, tower_z), (3.02, 0.60, 2.38), "rock")
+    _stone_band_x(b, -1.50, 1.50, tower_z + 1.17, 0.30, 0.44, 0.20, 5, 6, "stone", "stone_dark")
+    _stone_band_x(b, -1.50, 1.50, tower_z - 1.17, 0.30, 0.44, 0.20, 5, 2, "stone_dark", "stone")
+    _stone_band_z(b, tower_z - 1.18, tower_z + 1.18, 1.51, 0.30, 0.44, 0.20, 4, 4, "stone", "stone_dark")
+    _stone_band_z(b, tower_z - 1.18, tower_z + 1.18, -1.51, 0.30, 0.44, 0.20, 4, 8, "stone_dark", "stone")
+    b.box((0.0, 3.16, tower_z), (2.70, 5.32, 2.06), "plaster")
+    b.box((0.0, 1.90, tower_z), (2.77, 0.24, 2.13), "stone_dark")
+    b.box((0.0, 4.42, tower_z), (2.78, 0.20, 2.14), "stone")
     for sx in (-1.32, 1.32):
         for sz in (tower_z - 1.00, tower_z + 1.00):
-            b.box((sx, 3.16, sz), (0.28, 5.34, 0.28), "stone")
-    # Dark arched doorway with stone surround and steps.
-    b.box((0.0, 1.46, tower_z + 1.05), (1.38, 2.24, 0.12), "stone_dark")
-    b.box((0.0, 1.38, tower_z + 1.10), (0.96, 1.98, 0.08), "charred")
-    b.cylinder((-0.48, 2.34, tower_z + 1.10), (0.48, 2.34, tower_z + 1.10), 0.48, 0.48, "stone_dark", 12)
-    b.cylinder((-0.36, 2.32, tower_z + 1.14), (0.36, 2.32, tower_z + 1.14), 0.36, 0.36, "charred", 12)
-    b.box((0.0, 0.10, tower_z + 1.40), (1.72, 0.20, 0.72), "stone")
-    b.box((0.0, 0.03, tower_z + 1.76), (2.04, 0.14, 0.54), "stone_dark")
-    # Belfry openings with timber louvres on all four faces.
+            b.box((sx, 3.18, sz), (0.30, 5.38, 0.30), "stone")
+            for k in range(7):
+                b.box((sx, 0.86 + k * 0.78, sz), (0.36, 0.32, 0.36), "stone_dark" if k % 2 else "stone")
+    # Tower plaster damage patches and slit window.
+    b.box((-1.36, 1.30, tower_z + 0.34), (0.045, 0.80, 0.52), "brick_dark")
+    b.box((1.36, 2.72, tower_z - 0.42), (0.045, 0.64, 0.56), "plaster_dark", basis_from_euler(0.0, 0.0, -4.0))
+    b.box((0.0, 3.18, tower_z + 1.035), (0.36, 0.86, 0.10), "stone_dark")
+    b.box((0.0, 3.18, tower_z + 1.075), (0.20, 0.66, 0.06), "glass_dark")
+    b.box((0.0, 3.18, tower_z + 1.11), (0.04, 0.66, 0.03), "wood_dark")
+    # Arched doorway: stone jamb blocks, voussoirs around the arch, dark recess and studded oak doors.
+    b.box((0.0, 1.46, tower_z + 1.05), (1.40, 2.28, 0.14), "stone_dark")
+    b.box((0.0, 1.38, tower_z + 1.10), (1.00, 2.02, 0.10), "charred")
+    b.cylinder((0.0, 2.34, tower_z + 1.10), (0.0, 2.34, tower_z + 1.16), 0.48, 0.48, "charred", 14)
+    _add_arch_trim(b, (0.0, 2.34, tower_z + 1.05), 0.50, 0.24, 0.20, "stone_dark", 9, 1.0)
+    b.box((0.0, 2.44, tower_z + 0.98), (1.42, 0.18, 0.22), "stone")
+    for sx in (-0.62, 0.62):
+        b.box((sx, 1.36, tower_z + 1.09), (0.16, 2.04, 0.17), "stone")
+    # Two door leaves: vertical oak boards, iron strap hinges, studs and ring handles.
+    for leaf in (-1.0, 1.0):
+        cx = leaf * 0.235
+        for i in range(5):
+            zoff = cx + leaf * (-0.18 + i * 0.09)
+            b.box((zoff, 1.34, tower_z + 1.15), (0.082, 1.98, 0.055), "wood" if i % 2 else "wood_dark")
+        for sy in (0.66, 1.34, 2.02):
+            b.box((cx, sy, tower_z + 1.185), (0.45, 0.085, 0.036), "steel_dark")
+            for k in range(4):
+                b.ellipsoid((cx - 0.16 + k * 0.107, sy, tower_z + 1.208), (0.020, 0.020, 0.014), "steel", 6, 4)
+        b.ring((cx + leaf * 0.14, 1.24, tower_z + 1.20), (cx + leaf * 0.14, 1.24, tower_z + 1.23), 0.055, 0.030, "steel_dark", 10)
+    b.box((0.0, 0.11, tower_z + 1.44), (1.78, 0.22, 0.74), "stone")
+    b.box((0.0, 0.04, tower_z + 1.82), (2.08, 0.14, 0.56), "stone_dark")
+    # Stone lantern bracket / cross plaque above the portal.
+    b.box((0.0, 2.82, tower_z + 1.07), (0.14, 0.44, 0.06), "steel_dark")
+    b.box((0.0, 2.90, tower_z + 1.07), (0.36, 0.12, 0.06), "steel_dark")
+    b.ellipsoid((0.0, 2.86, tower_z + 1.11), (0.085, 0.11, 0.05), "brass", 8, 5)
+    # Belfry openings with stone surrounds, timber louvres and a visible bell on all four faces.
     for face in range(4):
         ang = face * 90.0
         with b.placed((0.0, 0.0, tower_z), ang):
-            b.box((0.0, 5.22, 1.05), (1.24, 1.28, 0.10), "stone_dark")
-            b.box((0.0, 5.22, 1.09), (0.96, 1.04, 0.06), "charred")
-            for k in range(4):
-                b.box((0.0, 4.82 + k * 0.26, 1.14), (1.0, 0.09, 0.05), "wood", basis_from_euler(-28.0, 0.0, 0.0))
-            b.box((0.0, 5.94, 0.0), (2.86, 0.22, 2.22), "stone")
-    # Octagonal spire with cross, slightly skewed by shell damage.
-    b.cylinder((0.0, 6.02, tower_z), (0.0, 10.12, tower_z), 1.52, 0.02, "roof", 8, caps=True, smooth=False)
-    b.cylinder((0.0, 6.02, tower_z), (0.0, 6.16, tower_z), 1.60, 1.60, "roof_dark", 8)
-    b.cylinder((0.0, 10.02, tower_z), (0.0, 10.86, tower_z), 0.045, 0.035, "steel_dark", 6)
-    b.box((0.0, 10.56, tower_z), (0.56, 0.07, 0.07), "steel_dark")
-    b.box((0.0, 10.72, tower_z), (0.07, 0.50, 0.07), "steel_dark")
-    # Side buttresses and rubble at the tower base.
-    for sx in (-2.52, 2.52):
-        for sz in (-2.2, 0.0, 2.2):
-            b.box((sx, 1.56, sz), (0.34, 2.10, 0.52), "stone_dark")
-            b.box((sx + (0.08 if sx > 0 else -0.08), 2.62, sz), (0.28, 0.20, 0.60), "stone")
-    for pos, radii, mat in (
-        ((1.56, 0.18, tower_z + 1.36), (0.28, 0.16, 0.22), "brick_dark"),
-        ((-1.44, 0.16, tower_z + 1.44), (0.24, 0.14, 0.20), "rock"),
-        ((2.42, 0.16, -1.08), (0.32, 0.17, 0.24), "brick"),
-        ((1.96, 0.12, -1.62), (0.22, 0.12, 0.18), "rock_dark"),
-    ):
-        b.ellipsoid(pos, radii, mat, 8, 5)
-    # Simple wooden pews / debris visible through the open doorway.
+            b.box((0.0, 5.24, 1.04), (1.32, 1.36, 0.12), "stone_dark")
+            b.box((0.0, 5.24, 1.09), (1.02, 1.08, 0.07), "charred")
+            for k in range(6):
+                b.box((0.0, 4.80 + k * 0.175, 1.15), (1.06, 0.105, 0.060), "wood" if k % 2 else "wood_dark",
+                      basis_from_euler(-30.0, 0.0, 0.0))
+            b.box((0.0, 4.70, 1.08), (1.26, 0.10, 0.14), "stone")
+            b.box((0.0, 5.78, 1.08), (1.26, 0.10, 0.14), "stone")
+            for sx in (-0.58, 0.58):
+                b.box((sx, 5.24, 1.10), (0.11, 1.10, 0.14), "stone")
+            if face in (0, 2):
+                b.ellipsoid((0.0, 5.12, 0.20 * (1 if face == 0 else -1)), (0.20, 0.24, 0.20), "brass", 12, 7)
+                b.cylinder((0.0, 5.36, 0.20 * (1 if face == 0 else -1)), (0.0, 5.48, 0.20 * (1 if face == 0 else -1)),
+                           0.06, 0.03, "steel_dark", 8)
+                b.cylinder((0.0, 4.92, 0.20 * (1 if face == 0 else -1)), (0.0, 4.84, 0.20 * (1 if face == 0 else -1)),
+                           0.035, 0.022, "steel_dark", 6)
+    # Tower cornice, corner pinnacles and octagonal banded spire with cross.
+    b.box_beveled((0.0, 5.96, tower_z), (3.02, 0.24, 2.38), "stone", 0.05)
+    b.box((0.0, 6.12, tower_z), (2.82, 0.10, 2.18), "stone_dark")
+    for sx in (-1.30, 1.30):
+        for sz in (tower_z - 0.98, tower_z + 0.98):
+            b.box((sx, 6.22, sz), (0.30, 0.28, 0.30), "stone_dark")
+            b.cone((sx, 6.56, sz), 0.19, 0.48, "stone", 4)
+    b.cylinder((0.0, 6.10, tower_z), (0.0, 10.12, tower_z), 1.54, 0.020, "roof", 8, caps=True, smooth=False)
+    for i, y in enumerate((6.24, 6.86, 7.48, 8.10, 8.72, 9.34, 9.86)):
+        r_here = 1.54 * (1.0 - (y - 6.10) / 4.02 * 0.987) + 0.055
+        r_in = max(0.03, r_here - 0.10)
+        b.ring((0.0, y, tower_z), (0.0, y + 0.10, tower_z), r_here, r_in, "roof_dark" if i % 2 == 0 else "roof", 8)
+    for k in range(8):
+        ang = math.radians(k * 45.0 + 22.5)
+        px = math.cos(ang) * 1.54
+        pz = tower_z + math.sin(ang) * 1.54
+        b.beam((px, 6.12, pz), (0.0, 10.12, tower_z), 0.060, 0.060, 0.020, 0.020, "steel_dark")
+    # Spire damage: torn roof patch, charred laths and displaced shingles.
+    b.box((0.86, 7.34, tower_z + 0.50), (0.48, 0.36, 0.10), "charred", basis_from_euler(10.0, 35.0, -32.0))
+    b.beam((1.24, 6.42, tower_z + 0.62), (0.46, 8.10, tower_z + 0.34), 0.045, 0.045, 0.030, 0.030, "charred")
+    b.box((1.38, 6.44, tower_z + 0.72), (0.30, 0.055, 0.20), "roof_dark", basis_from_euler(8.0, 40.0, -40.0))
+    b.cylinder((0.0, 10.02, tower_z), (0.0, 10.38, tower_z), 0.055, 0.040, "steel_dark", 8)
+    b.ellipsoid((0.0, 10.42, tower_z), (0.085, 0.085, 0.085), "brass", 10, 6)
+    b.box((0.0, 10.62, tower_z), (0.62, 0.075, 0.075), "steel_dark")
+    b.box((0.0, 10.84, tower_z), (0.075, 0.50, 0.075), "steel_dark")
+    # Side aisle door on the -X wall with steps, small lantern and a leaning ladder.
+    b.box((-2.33, 1.30, -2.72), (0.12, 1.75, 0.92), "stone_dark")
+    b.box((-2.37, 1.26, -2.72), (0.06, 1.52, 0.68), "wood_dark")
+    for i in range(3):
+        b.box((-2.39, 1.26, -2.90 + i * 0.18), (0.04, 1.38, 0.14), "wood")
+    b.box((-2.52, 0.07, -2.72), (0.62, 0.14, 1.12), "stone")
+    b.box((-2.76, 0.03, -2.72), (0.38, 0.10, 1.34), "stone_dark")
+    b.beam((-2.56, 2.52, -2.18), (-2.36, 2.52, -2.18), 0.04, 0.04, 0.04, 0.04, "steel_dark")
+    b.box((-2.66, 2.40, -2.18), (0.13, 0.22, 0.13), "steel_dark")
+    b.box((-2.66, 2.41, -2.24), (0.085, 0.16, 0.02), "lens_amber")
+    # Ladder, pews visible in the doorway and rubble at the tower base and east roof fall.
+    for sx in (-0.30, 0.30):
+        b.beam((sx + 1.58, 0.04, 2.44), (sx + 1.92, 4.18, 1.44), 0.065, 0.065, 0.055, 0.055, "wood")
+    for i in range(9):
+        t = (i + 0.6) / 9.6
+        px = 1.58 + 0.34 * t
+        py = 0.10 + 4.04 * t
+        pz = 2.44 - 0.96 * t
+        b.box((px, py, pz), (0.54, 0.05, 0.065), "wood_light")
     b.box((0.0, 0.50, tower_z - 0.10), (1.20, 0.10, 0.42), "wood")
     b.beam((0.0, 0.82, tower_z - 0.30), (0.0, 0.82, tower_z + 0.08), 0.90, 0.10, 0.86, 0.10, "wood_dark")
+    b.box((-0.32, 0.72, tower_z + 0.46), (0.96, 0.08, 0.34), "wood", basis_from_euler(0.0, 12.0, 8.0))
+    for pos, radii, mat in (
+        ((1.62, 0.18, tower_z + 1.40), (0.30, 0.17, 0.23), "brick_dark"),
+        ((-1.46, 0.16, tower_z + 1.48), (0.25, 0.15, 0.21), "rock"),
+        ((2.46, 0.16, -1.08), (0.33, 0.18, 0.25), "brick"),
+        ((1.98, 0.13, -1.66), (0.23, 0.13, 0.19), "rock_dark"),
+        ((2.94, 0.14, 1.86), (0.26, 0.15, 0.21), "plaster_dark"),
+        ((2.62, 0.10, 2.22), (0.20, 0.11, 0.17), "roof_dark"),
+        ((-1.96, 0.14, tower_z + 1.54), (0.24, 0.14, 0.19), "plaster"),
+        ((0.84, 0.11, tower_z + 1.90), (0.18, 0.10, 0.15), "rock_dark"),
+    ):
+        b.ellipsoid(pos, radii, mat, 8, 5)
+    for pos, radii, mat in (
+        ((-2.72, 0.07, 1.34), (0.34, 0.08, 0.22), "moss"),
+        ((2.64, 0.07, -2.30), (0.28, 0.08, 0.24), "moss"),
+        ((2.40, 0.07, 3.06), (0.24, 0.07, 0.20), "moss"),
+    ):
+        b.ellipsoid(pos, radii, mat, 8, 4)
 
 
 def _prop_haystack(b: ObjBuilder) -> None:
-    # Round haystack, base y=0, about 2.4 wide and 2.9 tall.
-    b.cylinder((0.0, 0.0, 0.0), (0.0, 0.12, 0.0), 1.30, 1.24, "earth_dark", 12)
-    b.cylinder((0.0, 0.10, 0.0), (0.0, 0.42, 0.0), 1.16, 1.08, "straw_dark", 12)
-    b.ellipsoid((0.0, 1.20, 0.0), (1.12, 0.98, 1.12), "straw", 12, 7)
-    b.cylinder((0.0, 1.86, 0.0), (0.0, 2.88, 0.0), 1.02, 0.06, "straw_dark", 12, caps=True, smooth=True)
-    b.ellipsoid((0.0, 2.70, 0.0), (0.34, 0.24, 0.34), "straw", 8, 4)
-    # Tied poles / pitchfork leaning into the stack and loose straw.
-    b.cylinder((1.26, 0.02, 0.34), (0.92, 1.42, 0.28), 0.032, 0.026, "bark", 6)
-    b.beam((0.92, 1.42, 0.28), (0.78, 1.50, 0.16), 0.035, 0.04, 0.02, 0.03, "steel_dark")
-    b.ellipsoid((1.16, 0.10, -0.42), (0.42, 0.10, 0.34), "straw_dark", 8, 4)
-    b.ellipsoid((-1.02, 0.08, 0.62), (0.36, 0.09, 0.28), "straw", 8, 4)
+    # Round thatched haystack with layered skirts, binding ropes, pitchfork and scattered straw.
+    b.cylinder((0.0, 0.0, 0.0), (0.0, 0.12, 0.0), 1.36, 1.28, "earth_dark", 16)
+    profile = (
+        (1.18, 0.08),
+        (1.24, 0.20),
+        (1.22, 0.46),
+        (1.16, 0.82),
+        (1.12, 1.18),
+        (1.04, 1.52),
+        (0.92, 1.86),
+        (0.74, 2.18),
+        (0.52, 2.48),
+        (0.28, 2.72),
+        (0.06, 2.92),
+    )
+    b.lathe((0.0, 0.0, 0.0), profile, "straw", 18, smooth=True, cap_bottom=False, cap_top=True)
+    b.lathe((0.0, 0.0, 0.0), ((1.21, 0.10), (1.25, 0.19), (1.22, 0.33)), "straw_dark", 18, smooth=False, cap_bottom=False, cap_top=False)
+    # Layered overhanging straw skirts and ragged thatch rows.
+    for i, (y, r) in enumerate(((0.58, 1.19), (1.02, 1.14), (1.46, 1.07), (1.88, 0.93), (2.26, 0.72))):
+        b.lathe((0.0, 0.0, 0.0), ((r * 0.92, y), (r * 1.04, y + 0.055), (r * 0.86, y + 0.16)), "straw_dark" if i % 2 == 0 else "straw",
+                16, smooth=False, cap_bottom=False, cap_top=False)
+    for i in range(8):
+        ang = math.radians(i * 45.0 + 10.0)
+        for k in range(3):
+            y = 0.42 + k * 0.64
+            r = 1.21 - y * 0.14
+            b.beam((math.cos(ang) * r, y, math.sin(ang) * r), (math.cos(ang) * (r + 0.07), y - 0.26, math.sin(ang) * (r + 0.07)),
+                   0.070, 0.040, 0.036, 0.022, "straw_dark" if (i + k) % 2 else "straw")
+    # Binding ropes around the stack and a top cap knot.
+    for y, r in ((0.96, 1.145), (1.72, 0.985)):
+        b.ring((0.0, y, 0.0), (0.0, y + 0.040, 0.0), r + 0.035, r - 0.005, "bark", 18, caps=False)
+    b.cylinder((0.0, 2.84, 0.0), (0.0, 3.02, 0.0), 0.16, 0.06, "straw_dark", 10)
+    b.ring((0.0, 2.86, 0.0), (0.0, 2.92, 0.0), 0.18, 0.13, "bark", 10, caps=False)
+    for i in range(5):
+        ang = math.radians(i * 72.0 + 20.0)
+        b.beam((math.cos(ang) * 0.07, 2.94, math.sin(ang) * 0.07), (math.cos(ang) * 0.32, 2.72, math.sin(ang) * 0.32),
+               0.050, 0.035, 0.020, 0.016, "straw")
+    # Tied pole / pitchfork leaning into the stack, base stumps and loose straw.
+    b.cylinder((1.30, 0.02, 0.34), (0.96, 1.46, 0.28), 0.034, 0.028, "bark", 8)
+    b.beam((0.96, 1.46, 0.28), (0.78, 1.56, 0.15), 0.040, 0.045, 0.022, 0.030, "steel_dark")
+    for k in range(3):
+        b.cylinder((0.78, 1.56, 0.15), (0.62 + k * 0.06, 1.62, 0.04 + k * 0.10), 0.014, 0.006, "steel_dark", 5)
+    b.cylinder((-1.18, 0.02, -0.56), (-0.94, 1.32, -0.46), 0.035, 0.026, "wood_dark", 7)
+    for pos, radii, mat in (
+        ((1.20, 0.10, -0.42), (0.46, 0.11, 0.36), "straw_dark"),
+        ((-1.08, 0.09, 0.66), (0.38, 0.10, 0.30), "straw"),
+        ((0.28, 0.08, 1.24), (0.42, 0.09, 0.26), "straw_dark"),
+        ((-0.56, 0.07, -1.18), (0.34, 0.08, 0.24), "straw"),
+    ):
+        b.ellipsoid(pos, radii, mat, 9, 4)
+    for pos, radii, mat in (
+        ((1.38, 0.14, 0.58), (0.22, 0.14, 0.18), "rock"),
+        ((-1.34, 0.12, 0.22), (0.18, 0.12, 0.14), "rock_dark"),
+        ((0.62, 0.12, -1.24), (0.20, 0.11, 0.16), "rock"),
+    ):
+        b.faceted_rock(pos, radii, mat, 51, 7, 3)
+    for pos, radii, mat in (
+        ((1.16, 0.05, 0.86), (0.24, 0.06, 0.16), "grass"),
+        ((-1.18, 0.05, -0.76), (0.22, 0.06, 0.15), "grass"),
+    ):
+        b.ellipsoid(pos, radii, mat, 8, 4)
 
 
 def _prop_well(b: ObjBuilder) -> None:
-    # Stone well with timber frame and little pitched roof.
-    b.cylinder((0.0, 0.0, 0.0), (0.0, 0.18, 0.0), 1.18, 1.26, "stone_dark", 14)
-    b.cylinder((0.0, 0.16, 0.0), (0.0, 0.88, 0.0), 0.92, 0.98, "stone", 14)
-    for i in range(10):
-        a = math.radians(i * 36.0)
-        rr = 0.98
-        b.box((math.cos(a) * rr, 0.52, math.sin(a) * rr), (0.40, 0.30, 0.22), "stone_dark" if i % 2 else "rock", basis_from_euler(0.0, -math.degrees(a) + 90.0, 0.0))
-    b.cylinder((0.0, 0.86, 0.0), (0.0, 0.96, 0.0), 1.02, 1.00, "stone_dark", 14)
-    b.cylinder((0.0, 0.58, 0.0), (0.0, 0.64, 0.0), 0.74, 0.74, "glass_dark", 14)
-    # Timber posts, windlass and roof.
-    for sx in (-0.92, 0.92):
-        b.box((sx, 1.42, 0.0), (0.16, 1.60, 0.16), "wood_dark")
-        b.beam((sx, 1.15, 0.0), (sx, 2.08, 0.0), 0.02, 0.02, 0.02, 0.02, "wood_dark")
-    b.cylinder((-1.04, 1.44, 0.0), (1.04, 1.44, 0.0), 0.075, 0.075, "wood", 10)
-    b.cylinder((1.02, 1.44, 0.0), (1.20, 1.44, 0.0), 0.032, 0.030, "steel_dark", 8)
-    b.beam((1.14, 1.44, 0.0), (1.36, 1.44, 0.16), 0.04, 0.05, 0.04, 0.05, "steel_dark")
-    b.cylinder((0.28, 1.44, 0.0), (0.28, 1.18, 0.0), 0.022, 0.022, "canvas_dark", 6)
-    b.cylinder((0.28, 1.00, 0.0), (0.28, 1.18, 0.0), 0.16, 0.14, "wood", 10)
-    b.cylinder((0.28, 0.99, 0.0), (0.28, 1.02, 0.0), 0.13, 0.13, "glass_dark", 10)
+    # Stone well: voussoir ring wall, black water, timber windlass frame, tiled roof and bucket.
+    b.cylinder((0.0, 0.0, 0.0), (0.0, 0.19, 0.0), 1.20, 1.28, "stone_dark", 18)
+    # Individual lower foundation blocks around the well mouth.
+    for i in range(16):
+        ang = math.radians(i * 22.5)
+        mat = "stone" if i % 3 == 0 else ("rock" if i % 3 == 1 else "stone_dark")
+        b.box((math.cos(ang) * 1.03, 0.12, math.sin(ang) * 1.03), (0.36, 0.20, 0.26), mat,
+              basis_from_euler(0.0, -math.degrees(ang) + 90.0, 0.0))
+    b.cylinder((0.0, 0.16, 0.0), (0.0, 0.86, 0.0), 0.92, 0.98, "stone", 18)
+    b.cylinder((0.0, 0.20, 0.0), (0.0, 0.84, 0.0), 0.72, 0.74, "stone_dark", 18)
+    for row in range(3):
+        y = 0.32 + row * 0.21
+        r = 0.965 + row * 0.018
+        for i in range(12):
+            mat = "stone" if (i + row) % 3 == 0 else ("stone_dark" if (i + row) % 3 == 1 else "rock")
+            ang = math.radians(i * 30.0 + row * 10.0)
+            b.box((math.cos(ang) * r, y, math.sin(ang) * r), (0.43, 0.175, 0.22), mat,
+                  basis_from_euler(0.0, -math.degrees(ang) + 90.0, 1.5 * math.sin(i * 1.7)))
+    b.cylinder((0.0, 0.84, 0.0), (0.0, 0.98, 0.0), 1.02, 1.00, "stone_dark", 18)
+    b.ring((0.0, 0.90, 0.0), (0.0, 1.02, 0.0), 1.06, 0.62, "stone", 18)
+    b.cylinder((0.0, 0.56, 0.0), (0.0, 0.68, 0.0), 0.72, 0.72, "glass_dark", 18)
+    b.ring((0.0, 0.66, 0.0), (0.0, 0.72, 0.0), 0.76, 0.66, "stone_dark", 18)
+    # Timber posts with braces, footings and iron straps.
+    for sx in (-0.94, 0.94):
+        b.box_beveled((sx, 1.42, 0.0), (0.17, 1.62, 0.17), "wood_dark", 0.02)
+        b.box((sx, 0.24, 0.0), (0.28, 0.20, 0.28), "stone_dark")
+        for sy in (0.86, 1.90):
+            b.box((sx, sy, 0.0), (0.195, 0.065, 0.195), "steel_dark")
+        b.beam((sx, 1.18, 0.0), (sx * 0.78, 1.62, 0.0), 0.060, 0.070, 0.055, 0.065, "wood_dark", (0.0, 0.0, 1.0))
+        b.beam((sx, 1.18, 0.0), (sx * 0.78, 1.62, 0.0), 0.060, 0.070, 0.055, 0.065, "wood_dark", (1.0, 0.0, 0.0))
+    b.beam((-1.02, 2.12, 0.0), (1.02, 2.12, 0.0), 0.17, 0.16, 0.17, 0.16, "wood_dark")
+    b.beam((-0.96, 1.64, 0.0), (0.96, 1.64, 0.0), 0.12, 0.13, 0.12, 0.13, "wood")
+    # Windlass drum, iron crank, spokes, rope and hanging bucket.
+    b.cylinder((-0.98, 1.46, 0.0), (0.98, 1.46, 0.0), 0.085, 0.085, "wood", 12)
+    for x in (-0.70, -0.24, 0.24, 0.70):
+        b.ring((x - 0.025, 1.46, 0.0), (x + 0.025, 1.46, 0.0), 0.097, 0.080, "steel_dark", 12)
+    b.ring((0.98, 1.46, 0.0), (1.06, 1.46, 0.0), 0.12, 0.055, "steel_dark", 12)
+    b.cylinder((1.02, 1.46, 0.0), (1.26, 1.46, 0.0), 0.034, 0.032, "steel_dark", 10)
+    b.beam((1.20, 1.46, 0.0), (1.36, 1.46, 0.16), 0.042, 0.052, 0.038, 0.048, "wood_dark")
+    b.beam((1.20, 1.46, 0.0), (1.32, 1.46, -0.16), 0.042, 0.052, 0.038, 0.048, "wood_dark")
+    b.cylinder((0.24, 1.46, 0.0), (0.24, 1.12, 0.0), 0.024, 0.022, "canvas_dark", 7)
+    for k in range(4):
+        b.ring((0.24, 1.12 - k * 0.035, 0.0), (0.24, 1.095 - k * 0.035, 0.0), 0.028, 0.018, "canvas_dark", 8, caps=False)
+    # Wooden bucket with iron hoops and wire handle.
+    b.lathe((0.24, 1.04, 0.0), ((0.14, -0.26), (0.16, -0.24), (0.185, 0.02), (0.17, 0.02)), "wood", 12, smooth=False, cap_bottom=True, cap_top=False)
+    b.cylinder((0.24, 0.78, 0.0), (0.24, 0.80, 0.0), 0.17, 0.17, "wood", 12)
+    for y in (0.82, 0.98):
+        b.ring((0.24, y, 0.0), (0.24, y + 0.04, 0.0), 0.188, 0.168, "steel_dark", 12, caps=False)
+    b.ring((0.10, 1.06, 0.0), (0.38, 1.06, 0.0), 0.11, 0.095, "steel_dark", 10, caps=False)
+    # Small tiled pitched roof over the windlass with ridge tiles and rafters.
     for side in (-1.0, 1.0):
-        with b.placed((side * 0.62, 2.28, 0.0)):
-            sb = basis_from_euler(0.0, 0.0, -30.0 * side)
-            b.box((0.0, 0.0, 0.0), (1.42, 0.09, 2.06), "roof", sb)
-            for i in range(5):
-                b.box((0.0, 0.06, -0.82 + i * 0.41), (1.36, 0.035, 0.05), "roof_dark", sb)
-    b.cylinder((0.0, 2.62, -1.08), (0.0, 2.62, 1.08), 0.06, 0.06, "roof_dark", 8)
-    b.ellipsoid((-1.18, 0.12, 0.72), (0.26, 0.13, 0.22), "moss", 8, 4)
-    b.ellipsoid((1.04, 0.10, -0.84), (0.24, 0.12, 0.20), "rock", 8, 4)
+        _add_roof_slab(b, side, 0.64, 2.26, 1.48, 2.10, 30.0, 4)
+    b.cylinder((0.0, 2.67, -1.09), (0.0, 2.63, 1.09), 0.062, 0.062, "roof_dark", 10)
+    for i in range(6):
+        z = -0.86 + i * 0.344
+        b.box((0.0, 2.70, z), (0.16, 0.055, 0.26), "roof" if i % 2 == 0 else "roof_dark")
+    for z in (-0.86, 0.0, 0.86):
+        for side in (-1.0, 1.0):
+            b.beam((0.0, 2.58, z), (side * 1.34, 2.16, z), 0.055, 0.070, 0.050, 0.065, "wood_dark")
+    # Stone trough beside the well, bucket hook, moss and grass around the base.
+    b.box_beveled((1.18, 0.30, 0.78), (0.42, 0.34, 1.02), "stone_dark", 0.035)
+    b.box((1.18, 0.455, 0.78), (0.26, 0.045, 0.84), "glass_dark")
+    b.box((1.18, 0.12, 0.78), (0.50, 0.10, 1.10), "stone")
+    for pos, radii, mat in (
+        ((-1.18, 0.12, 0.72), (0.27, 0.14, 0.23), "moss"),
+        ((1.04, 0.10, -0.86), (0.25, 0.13, 0.21), "rock"),
+        ((-0.88, 0.09, -0.94), (0.24, 0.12, 0.20), "rock_dark"),
+        ((0.86, 0.08, 0.28), (0.18, 0.07, 0.15), "grass"),
+        ((-1.06, 0.08, 0.18), (0.16, 0.07, 0.13), "grass"),
+        ((-0.34, 0.97, 0.94), (0.42, 0.07, 0.20), "moss"),
+    ):
+        b.ellipsoid(pos, radii, mat, 9, 4)
 
 
 def _prop_cart(b: ObjBuilder) -> None:
-    # Two-wheel farm cart loaded with sacks and hay, length ~3.8 along +Z shafts.
-    b.box((0.0, 0.86, 0.0), (1.20, 0.12, 2.30), "wood")
-    for sx in (-0.60, 0.60):
-        b.box((sx, 1.14, 0.0), (0.08, 0.52, 2.30), "wood_dark")
-        b.box((sx, 1.42, 0.0), (0.12, 0.08, 2.36), "wood")
-    for sz in (-1.15, 1.15):
-        b.box((0.0, 1.16, sz), (1.26, 0.50, 0.08), "wood_dark")
-        b.box((0.0, 1.42, sz), (1.32, 0.08, 0.12), "wood")
-    # Axle and two large spoked wheels.
-    b.cylinder((-0.90, 0.66, 0.05), (0.90, 0.66, 0.05), 0.075, 0.075, "steel_dark", 10)
+    # Two-wheel farm cart: plank bed, raked side boards, iron-tyred spoked wheels, shafts and load.
+    for i in range(6):
+        x = -0.50 + i * 0.20
+        b.box((x, 0.87, 0.0), (0.188, 0.085, 2.32), "wood" if i % 2 == 0 else "wood_light")
+    for z in (-1.18, -0.58, 0.0, 0.58, 1.18):
+        b.box((0.0, 0.80, z), (1.22, 0.085, 0.095), "wood_dark")
+    # Side boards, top rails, stakes and iron corner straps.
+    for sx in (-0.61, 0.61):
+        b.box((sx, 1.12, 0.0), (0.075, 0.43, 2.34), "wood_dark")
+        b.box((sx, 1.42, 0.0), (0.12, 0.085, 2.40), "wood")
+        for i in range(4):
+            z = -0.88 + i * 0.586
+            b.box((sx, 1.16, z), (0.14, 0.54, 0.085), "wood_dark")
+            b.box((sx, 1.38, z), (0.18, 0.070, 0.11), "steel_dark")
+        for i in range(3):
+            b.box((sx + 0.02 * (1 if sx > 0 else -1), 0.96 + i * 0.16, -1.04), (0.035, 0.025, 2.10), "wood")
+    for z in (-1.16, 1.16):
+        b.box((0.0, 1.15, z), (1.30, 0.50, 0.085), "wood_dark")
+        b.box((0.0, 1.43, z), (1.36, 0.085, 0.12), "wood")
+        for sx in (-0.58, 0.58):
+            b.box((sx, 1.15, z), (0.09, 0.54, 0.12), "wood_dark")
+            b.box((sx, 1.38, z), (0.12, 0.06, 0.15), "steel_dark")
+    # Axle, stub axles and two large spoked wheels with iron tyres and linchpins.
+    b.cylinder((-0.98, 0.66, 0.05), (0.98, 0.66, 0.05), 0.078, 0.078, "steel_dark", 12)
     for sx in (-0.82, 0.82):
-        b.cylinder((sx - 0.08, 0.66, 0.05), (sx + 0.08, 0.66, 0.05), 0.66, 0.66, "wood_dark", 16)
-        b.cylinder((sx - 0.10, 0.66, 0.05), (sx + 0.10, 0.66, 0.05), 0.56, 0.56, "wood", 16)
-        b.cylinder((sx - 0.12, 0.66, 0.05), (sx + 0.12, 0.66, 0.05), 0.12, 0.12, "steel_dark", 10)
-        for k in range(6):
-            a = k * math.pi / 6.0
-            dy = math.sin(a) * 0.54
-            dz = math.cos(a) * 0.54
-            b.beam((sx, 0.66 - dy, 0.05 - dz), (sx, 0.66 + dy, 0.05 + dz), 0.055, 0.055, 0.055, 0.055, "wood_dark")
-    # Shafts projecting toward +Z and a prop leg.
+        outer = 0.84 if sx > 0 else -0.84
+        b.ring((sx - 0.075, 0.66, 0.05), (sx + 0.075, 0.66, 0.05), 0.66, 0.58, "wood_dark", 18)
+        b.ring((sx - 0.035, 0.66, 0.05), (sx + 0.035, 0.66, 0.05), 0.685, 0.635, "steel_dark", 18)
+        b.ring((sx - 0.070, 0.66, 0.05), (sx + 0.070, 0.66, 0.05), 0.585, 0.545, "wood", 18)
+        b.cylinder((sx - 0.105, 0.66, 0.05), (sx + 0.105, 0.66, 0.05), 0.115, 0.115, "steel_dark", 12)
+        b.cylinder((sx - 0.125, 0.66, 0.05), (sx + 0.125, 0.66, 0.05), 0.075, 0.075, "wood", 10)
+        b.cylinder((outer, 0.66, 0.05), (outer + (0.055 if sx > 0 else -0.055), 0.66, 0.05), 0.034, 0.030, "steel", 8)
+        for k in range(10):
+            a = k * math.pi / 10.0 + 0.12
+            dy = math.sin(a) * 0.55
+            dz = math.cos(a) * 0.55
+            b.beam((sx, 0.66 - dy, 0.05 - dz), (sx, 0.66 + dy, 0.05 + dz), 0.048, 0.052, 0.042, 0.046, "wood_dark")
+        for k in range(10):
+            a = k * math.pi / 10.0 + 0.12
+            b.ellipsoid((sx + (0.082 if sx > 0 else -0.082), 0.66 + math.sin(a) * 0.575, 0.05 + math.cos(a) * 0.575),
+                        (0.020, 0.025, 0.025), "steel", 5, 3)
+    # Shafts projecting toward +Z, crossbar, iron tips and prop leg with chain.
     for sx in (-0.42, 0.42):
-        b.beam((sx, 0.92, 1.12), (sx * 0.82, 0.16, 3.36), 0.08, 0.09, 0.06, 0.07, "wood_dark")
-    b.beam((0.0, 0.34, 1.24), (0.0, 0.22, 1.02), 0.07, 0.07, 0.06, 0.06, "wood")
-    # Sacks and hay load.
+        b.beam((sx, 0.92, 1.12), (sx * 0.82, 0.16, 3.36), 0.085, 0.095, 0.065, 0.075, "wood_dark")
+        b.beam((sx * 0.85, 0.22, 3.16), (sx * 0.82, 0.16, 3.36), 0.075, 0.080, 0.065, 0.070, "steel_dark")
+        b.box((sx * 0.82, 0.20, 2.90), (0.12, 0.12, 0.11), "steel_dark")
+    b.beam((-0.39, 0.22, 2.82), (0.39, 0.22, 2.82), 0.065, 0.065, 0.065, 0.065, "wood")
+    b.beam((0.0, 0.86, 1.24), (0.0, 0.20, 1.04), 0.075, 0.075, 0.060, 0.060, "wood")
+    b.beam((0.0, 0.20, 1.04), (0.0, 0.60, 1.24), 0.028, 0.028, 0.022, 0.022, "steel_dark")
+    # Sacks, hay load, tarp and tie cords.
     for pos, radii, mat in (
-        ((-0.22, 1.36, -0.48), (0.38, 0.26, 0.52), "canvas"),
-        ((0.24, 1.34, -0.34), (0.36, 0.24, 0.50), "canvas_dark"),
-        ((0.0, 1.54, 0.34), (0.42, 0.28, 0.54), "canvas"),
-        ((-0.16, 1.76, 0.1), (0.46, 0.22, 0.52), "straw"),
-        ((0.18, 1.62, 0.72), (0.36, 0.20, 0.38), "straw_dark"),
+        ((-0.22, 1.38, -0.52), (0.38, 0.27, 0.50), "canvas"),
+        ((0.24, 1.36, -0.34), (0.36, 0.25, 0.48), "canvas_dark"),
+        ((0.02, 1.44, 0.28), (0.40, 0.26, 0.48), "canvas"),
+        ((-0.10, 1.80, -0.20), (0.36, 0.24, 0.42), "canvas_dark"),
     ):
-        b.ellipsoid(pos, radii, mat, 10, 5)
-    b.beam((-0.56, 1.30, -0.55), (-0.56, 1.30, 0.55), 0.04, 0.04, 0.04, 0.04, "canvas_dark")
+        b.ellipsoid(pos, radii, mat, 11, 6)
+        b.ring(vadd(pos, (0.0, 0.0, -radii[2] * 0.72)), vadd(pos, (0.0, 0.0, -radii[2] * 0.78)),
+               radii[1] * 0.8, radii[1] * 0.68, "canvas_dark", 10, caps=False)
+    b.ellipsoid((-0.16, 1.92, 0.38), (0.45, 0.23, 0.52), "straw", 11, 6)
+    b.ellipsoid((0.20, 1.68, 0.78), (0.36, 0.21, 0.40), "straw_dark", 10, 5)
+    for k in range(5):
+        b.cylinder((-0.38 + k * 0.18, 1.86, 0.80), (-0.46 + k * 0.21, 1.58, 0.96), 0.020, 0.012, "straw", 5, caps=False)
+    b.box((0.10, 1.56, -0.72), (0.86, 0.06, 0.78), "cloth_olive", basis_from_euler(-8.0, 6.0, 4.0))
+    b.beam((-0.56, 1.44, -0.66), (-0.56, 1.44, 0.10), 0.04, 0.04, 0.04, 0.04, "canvas_dark")
+    b.beam((0.56, 1.44, -0.66), (0.56, 1.44, 0.10), 0.04, 0.04, 0.04, 0.04, "canvas_dark")
+    b.ring((0.61, 1.40, -1.02), (0.61, 1.40, -0.82), 0.09, 0.065, "steel_dark", 10)
+    # Lantern hanging from the front board.
+    b.beam((-0.60, 1.45, 1.22), (-0.78, 1.60, 1.30), 0.025, 0.025, 0.020, 0.020, "steel_dark")
+    b.box((-0.78, 1.46, 1.30), (0.10, 0.17, 0.10), "steel_dark")
+    b.box((-0.78, 1.46, 1.355), (0.070, 0.12, 0.015), "lens_amber")
+    b.cylinder((-0.78, 1.54, 1.30), (-0.78, 1.60, 1.30), 0.020, 0.014, "steel_dark", 7)
 
 
 def _prop_telegraph_pole(b: ObjBuilder) -> None:
-    # Weathered timber telegraph pole with twin crossarms and insulators, height ~7.3.
-    b.cylinder((0.0, 0.0, 0.0), (0.03, 7.10, -0.02), 0.15, 0.100, "bark", 10)
-    b.cylinder((0.0, 0.0, 0.0), (0.0, 0.46, 0.0), 0.24, 0.19, "earth_dark", 10)
-    b.ellipsoid((0.16, 0.06, 0.12), (0.20, 0.10, 0.18), "grass", 7, 4)
-    # Crossarms and braces.
-    for y, half in ((6.48, 0.95), (6.02, 0.72)):
-        b.box((0.0, y, 0.0), (half * 2.0, 0.13, 0.12), "wood_dark")
-        b.box((0.0, y + 0.07, 0.0), (half * 2.04, 0.035, 0.15), "wood")
-        for sx in (-half * 0.72, half * 0.72):
-            b.beam((sx, y - 0.05, 0.0), (0.02 * (1 if sx > 0 else -1), y - 0.48, 0.0), 0.05, 0.06, 0.04, 0.05, "wood")
-    b.box((0.0, 6.78, 0.05), (0.24, 0.22, 0.16), "steel_dark")
-    # Insulators and drooping wire stubs.
-    for y, half in ((6.56, 0.90), (6.10, 0.68)):
-        for sx in (-half, -half * 0.38, half * 0.38, half):
-            b.cylinder((sx, y + 0.06, 0.0), (sx, y + 0.20, 0.0), 0.032, 0.026, "glass_dark", 7)
-            b.ellipsoid((sx, y + 0.22, 0.0), (0.050, 0.042, 0.050), "glass_dark", 7, 4)
-        for side in (-1.0, 1.0):
-            b.cylinder((side * half, y + 0.14, 0.0), (side * (half + 0.62), y - 0.22, 0.14), 0.012, 0.012, "steel_dark", 4)
-    # Climbing pegs, old poster board and a repaired metal band.
-    for i in range(5):
+    # Weathered timber telegraph pole: bark pole, concrete/earth base, twin crossarms with braces,
+    # insulators, drooping wires, climbing pegs, repair bands and posters. Height ~7.3.
+    b.cylinder((0.0, 0.0, 0.0), (0.03, 7.12, -0.02), 0.152, 0.100, "bark", 12)
+    b.cylinder((0.0, 0.0, 0.0), (0.0, 0.44, 0.0), 0.25, 0.19, "earth_dark", 12)
+    b.cylinder((0.0, 0.0, 0.0), (0.0, 0.12, 0.0), 0.30, 0.25, "earth_dark", 12)
+    for ang in range(0, 360, 60):
+        a = math.radians(ang)
+        b.beam((math.cos(a) * 0.10, 0.12, math.sin(a) * 0.10), (math.cos(a) * 0.38, 0.0, math.sin(a) * 0.38),
+               0.075, 0.070, 0.030, 0.025, "bark", (0.0, 1.0, 0.0))
+    for pos, radii, mat in (
+        ((0.18, 0.09, 0.14), (0.24, 0.12, 0.20), "grass"),
+        ((-0.20, 0.08, -0.10), (0.20, 0.10, 0.17), "grass"),
+        ((0.05, 0.12, -0.24), (0.16, 0.10, 0.14), "rock_dark"),
+    ):
+        b.ellipsoid(pos, radii, mat, 8, 4)
+    # Iron splice bands and climbing pegs alternating up the pole.
+    for y in (1.66, 3.36, 5.06):
+        b.ring((0.01, y, 0.0), (0.01, y + 0.085, 0.0), 0.148, 0.128, "metal_rust", 12)
+    for i in range(11):
+        y = 1.9 + i * 0.40
         side = 1.0 if i % 2 == 0 else -1.0
-        b.beam((0.0, 2.0 + i * 0.55, 0.0), (side * 0.20, 2.06 + i * 0.55, 0.06), 0.025, 0.025, 0.02, 0.02, "steel_dark")
-    b.cylinder((0.0, 4.34, 0.0), (0.0, 4.46, 0.0), 0.135, 0.132, "metal_rust", 10)
-    b.box((0.0, 2.86, 0.14), (0.34, 0.46, 0.025), "cloth_white", basis_from_euler(0.0, 0.0, 3.0))
-    b.box((0.0, 2.36, 0.14), (0.30, 0.34, 0.025), "canvas", basis_from_euler(0.0, 0.0, -2.0))
+        b.beam((0.0, y, 0.0), (side * 0.23, y + 0.02, 0.05 * side), 0.028, 0.030, 0.022, 0.024, "steel_dark")
+        b.ellipsoid((side * 0.23, y + 0.02, 0.05 * side), (0.030, 0.030, 0.030), "steel", 6, 4)
+    # Twin crossarms with iron through-bolts, knee braces and insulators.
+    for y, half in ((6.48, 0.98), (6.02, 0.74)):
+        b.box_beveled((0.0, y, 0.0), (half * 2.0, 0.145, 0.125), "wood_dark", 0.018)
+        b.box((0.0, y + 0.078, 0.0), (half * 2.04, 0.040, 0.155), "wood")
+        b.cylinder((0.0, y, 0.0), (0.0, y + 0.12, 0.0), 0.030, 0.030, "steel_dark", 8)
+        for sx in (-half * 0.76, half * 0.76):
+            b.beam((sx, y - 0.06, 0.0), (0.03 * (1 if sx > 0 else -1), y - 0.50, 0.0), 0.052, 0.062, 0.040, 0.050, "wood")
+            b.box((sx, y - 0.05, 0.068), (0.085, 0.085, 0.025), "steel_dark")
+            b.ellipsoid((sx, y - 0.05, 0.086), (0.022, 0.022, 0.014), "steel", 6, 4)
+        for sx in (-half * 0.90, -half * 0.34, half * 0.34, half * 0.90):
+            b.cylinder((sx, y + 0.075, 0.0), (sx, y + 0.17, 0.0), 0.030, 0.022, "steel_dark", 8)
+            # Glass insulator with petticoat rings and brass cap.
+            b.ring((sx, y + 0.15, 0.0), (sx, y + 0.19, 0.0), 0.058, 0.026, "glass_dark", 10)
+            b.ring((sx, y + 0.20, 0.0), (sx, y + 0.235, 0.0), 0.050, 0.022, "glass_dark", 10)
+            b.ellipsoid((sx, y + 0.26, 0.0), (0.050, 0.048, 0.050), "glass_dark", 10, 5)
+            b.cylinder((sx, y + 0.295, 0.0), (sx, y + 0.325, 0.0), 0.024, 0.018, "brass", 8)
+        # Drooping wire stubs running to the next pole positions.
+        for sr in (-1.0, 1.0):
+            for sx in (half * 0.90, half * 0.34):
+                x0 = sr * sx
+                p1 = (x0 + sr * 0.32, y + 0.20, 0.12)
+                p2 = (x0 + sr * 0.70, y - 0.10, 0.28)
+                b.cylinder((x0, y + 0.25, 0.0), p1, 0.013, 0.012, "steel_dark", 5, caps=False)
+                b.cylinder(p1, p2, 0.012, 0.010, "steel_dark", 5, caps=False)
+    b.box((0.0, 6.78, 0.06), (0.26, 0.24, 0.18), "steel_dark")
+    b.box((0.0, 6.78, 0.155), (0.18, 0.16, 0.025), "steel")
+    b.box((0.0, 6.78, 0.170), (0.08, 0.08, 0.015), "cloth_white")
+    # Old posters, repair notice and a bird box / bracket.
+    b.box((0.0, 2.86, 0.148), (0.35, 0.47, 0.028), "cloth_white", basis_from_euler(0.0, 0.0, 3.0))
+    b.box((0.02, 2.94, 0.164), (0.26, 0.12, 0.012), "cloth_red", basis_from_euler(0.0, 0.0, 3.0))
+    b.box((-0.02, 2.76, 0.166), (0.24, 0.045, 0.010), "charred", basis_from_euler(0.0, 0.0, 3.0))
+    b.box((0.0, 2.34, 0.146), (0.30, 0.34, 0.028), "canvas", basis_from_euler(0.0, 0.0, -2.0))
+    b.box((0.015, 2.38, 0.164), (0.19, 0.09, 0.012), "charred")
+    b.box((0.0, 3.36, 0.15), (0.24, 0.18, 0.035), "wood", basis_from_euler(0.0, 0.0, 2.0))
+    b.box((0.10, 3.20, 0.16), (0.26, 0.025, 0.05), "wood_dark")
+    b.box((-0.26, 3.14, 0.11), (0.20, 0.23, 0.16), "wood_dark", basis_from_euler(0.0, 12.0, 0.0))
+    b.box((-0.26, 3.25, 0.11), (0.22, 0.035, 0.19), "wood", basis_from_euler(0.0, 12.0, 0.0))
+    b.cylinder((-0.26, 3.13, 0.195), (-0.26, 3.13, 0.215), 0.038, 0.038, "charred", 8)
 
 
 def _prop_tank_trap(b: ObjBuilder) -> None:
-    # Steel hedgehog anti-tank obstacle, three crossed I-beams, base y=0, height ~1.25.
+    # Steel hedgehog anti-tank obstacle: three crossed I-beams with weld plates, bolts and anchor feet.
     for i in range(3):
         ang = math.radians(i * 60.0)
-        # Beam tilted through the centre at ~55 degrees, rotated around Y.
-        up = (math.sin(math.radians(56.0)) * math.cos(ang), math.cos(math.radians(56.0)), math.sin(math.radians(56.0)) * math.sin(ang))
-        p0 = (-up[0] * 0.92, 0.06 - up[1] * 0.92 + 0.62, -up[2] * 0.92)
-        p1 = (up[0] * 0.92, 0.06 + up[1] * 0.92 + 0.62, up[2] * 0.92)
-        p0 = (p0[0], max(0.06, p0[1]), p0[2])
-        p1 = (p1[0], p1[1], p1[2])
-        # Three plates per beam suggest an I-profile silhouette.
-        b.beam(p0, p1, 0.16, 0.13, 0.16, 0.13, "metal_rust" if i == 0 else "steel_dark")
-        b.beam((p0[0] + 0.02, p0[1], p0[2] + 0.02), (p1[0] + 0.02, p1[1], p1[2] + 0.02), 0.20, 0.04, 0.20, 0.04, "steel_dark")
-        b.beam((p0[0] - 0.02, p0[1], p0[2] - 0.02), (p1[0] - 0.02, p1[1], p1[2] - 0.02), 0.20, 0.04, 0.20, 0.04, "metal_rust")
-    # Weld plates at the centre and anchor feet at the ends.
-    b.box((0.0, 0.66, 0.0), (0.34, 0.34, 0.34), "steel_dark", basis_from_euler(12.0, 20.0, 18.0))
+        up = (math.sin(math.radians(56.0)) * math.cos(ang), math.cos(math.radians(56.0)),
+              math.sin(math.radians(56.0)) * math.sin(ang))
+        p0 = (-up[0] * 0.96, max(0.07, 0.62 - up[1] * 0.96), -up[2] * 0.96)
+        p1 = (up[0] * 0.96, 0.62 + up[1] * 0.96, up[2] * 0.96)
+        # Web and two flanges give a readable I-beam cross-section.
+        b.beam(p0, p1, 0.060, 0.165, 0.060, 0.165, "steel_dark")
+        side = vnorm(vcross(up, (0.0, 1.0, 0.0)))
+        if vlen(side) < 0.1:
+            side = (1.0, 0.0, 0.0)
+        off0 = vadd(p0, vmul(side, 0.088))
+        off1 = vadd(p1, vmul(side, 0.088))
+        b.beam(vsub(p0, vmul(side, 0.088)), vsub(p1, vmul(side, 0.088)), 0.190, 0.030, 0.190, 0.030,
+               "metal_rust" if i == 0 else "steel_dark")
+        b.beam(off0, off1, 0.190, 0.030, 0.190, 0.030, "metal_rust" if i == 1 else "steel_dark")
+        # End caps and stamped gusset plates near the feet.
+        for p_end, sign in ((p0, -1.0), (p1, 1.0)):
+            b.box(p_end, (0.20, 0.055, 0.20), "steel_dark", basis_from_euler(0.0, math.degrees(ang), 0.0))
+            b.box(vadd(p_end, vmul(up, sign * -0.20)), (0.16, 0.16, 0.16), "metal_rust", basis_from_euler(14.0, math.degrees(ang), 0.0))
+    # Welded centre block with bolt heads and gusset plates.
+    b.box((0.0, 0.64, 0.0), (0.36, 0.34, 0.36), "steel_dark", basis_from_euler(12.0, 20.0, 18.0))
+    b.box((0.0, 0.64, 0.0), (0.24, 0.42, 0.24), "metal_rust", basis_from_euler(28.0, 35.0, 8.0))
+    for i in range(6):
+        ang = i * 60.0
+        a = math.radians(ang)
+        b.ellipsoid((math.cos(a) * 0.24, 0.64 + (i % 2) * 0.06, math.sin(a) * 0.24), (0.036, 0.030, 0.036), "steel", 7, 4)
+    # Anchor feet set into the earth with spikes and rocks.
     for i in range(3):
         ang = math.radians(i * 60.0 + 30.0)
-        fx = math.cos(ang) * 0.92
-        fz = math.sin(ang) * 0.92
-        b.box((fx, 0.06, fz), (0.34, 0.10, 0.30), "metal_rust", basis_from_euler(0.0, -math.degrees(ang), 0.0))
-    b.ellipsoid((0.18, 0.08, -0.22), (0.16, 0.08, 0.14), "rock_dark", 7, 4)
+        fx = math.cos(ang) * 0.96
+        fz = math.sin(ang) * 0.96
+        b.box((fx, 0.07, fz), (0.42, 0.09, 0.34), "metal_rust", basis_from_euler(0.0, -math.degrees(ang), 0.0))
+        b.cylinder((fx * 0.86, 0.09, fz * 0.86), (fx * 0.86, 0.28, fz * 0.86), 0.034, 0.022, "steel_dark", 8)
+        b.ellipsoid((fx * 0.90, 0.11, fz * 0.90), (0.085, 0.045, 0.085), "steel", 8, 4)
+    for pos, radii, mat in (
+        ((0.20, 0.09, -0.30), (0.18, 0.10, 0.15), "rock_dark"),
+        ((-0.34, 0.08, 0.24), (0.15, 0.09, 0.13), "rock_dark"),
+    ):
+        b.faceted_rock(pos, radii, mat, 61, 7, 3)
+    b.ellipsoid((-0.58, 0.05, -0.44), (0.24, 0.06, 0.16), "grass", 8, 4)
+    b.ellipsoid((0.62, 0.05, 0.34), (0.20, 0.055, 0.14), "grass", 8, 4)
 
 
 def _prop_barbed_wire(b: ObjBuilder) -> None:
-    # Knotted wire entanglement segment along X, length ~3.8, height ~1.4.
+    # Knotted wire entanglement: crossed timber pickets, sagging double strands, dense barbs and coils.
     for x in (-1.72, 0.0, 1.72):
         yaw = 6.0 if x == 0.0 else -5.0
         with b.placed((x, 0.0, 0.0), yaw):
             for side in (-1.0, 1.0):
-                b.beam((0.0, 0.02, side * 0.36), (0.0, 1.34, -side * 0.36), 0.075, 0.075, 0.06, 0.06, "wood_dark")
-                b.beam((0.0, 0.04, -side * 0.36), (0.0, 1.32, side * 0.36), 0.07, 0.07, 0.055, 0.055, "wood")
-            b.box((0.0, 0.76, 0.0), (0.08, 0.08, 0.22), "steel_dark")
-            b.box((0.0, 0.98, 0.0), (0.08, 0.08, 0.22), "steel_dark")
-    # Horizontal wire strands with sag between posts.
-    for y, spread in ((0.48, 0.20), (0.78, 0.12), (1.08, 0.18), (1.30, 0.08)):
-        for k, (x0, x1) in enumerate(((-1.72, -0.86), (-0.86, 0.0), (0.0, 0.86), (0.86, 1.72))):
-            sag = 0.06 if y > 0.6 else -0.04
-            b.cylinder((x0, y, spread), ((x0 + x1) * 0.5, y - sag, spread * 0.9), 0.011, 0.011, "steel_dark", 4, caps=False)
-            b.cylinder(((x0 + x1) * 0.5, y - sag, spread * 0.9), (x1, y, spread), 0.011, 0.011, "steel_dark", 4, caps=False)
-            for bx in (0.28, 0.72):
-                px = x0 + (x1 - x0) * bx
-                b.box((px, y - sag * 0.7, spread * 0.92), (0.025, 0.070, 0.070), "steel_dark", basis_from_euler(30.0, 0.0, 45.0))
-    # A couple of loose wire coils near the ground.
+                b.beam((0.0, 0.02, side * 0.37), (0.0, 1.36, -side * 0.37), 0.082, 0.088, 0.062, 0.068, "wood_dark")
+                b.beam((0.0, 0.05, -side * 0.37), (0.0, 1.34, side * 0.37), 0.074, 0.080, 0.058, 0.062, "wood")
+                b.box((0.0, 0.04, side * 0.37), (0.16, 0.08, 0.12), "steel_dark")
+            b.box((0.0, 0.75, 0.0), (0.105, 0.095, 0.26), "steel_dark")
+            b.box((0.0, 1.00, 0.0), (0.105, 0.095, 0.26), "steel_dark")
+            b.ellipsoid((0.0, 0.75, 0.14), (0.028, 0.028, 0.016), "steel", 6, 4)
+            b.ellipsoid((0.0, 1.00, -0.14), (0.028, 0.028, 0.016), "steel", 6, 4)
+    # Horizontal wire strands with catenary sag and barbs every short span.
+    spans = ((-1.72, -0.86), (-0.86, 0.0), (0.0, 0.86), (0.86, 1.72))
+    for idx, (y, spread) in enumerate(((0.38, 0.22), (0.62, 0.14), (0.82, 0.10), (1.04, 0.17), (1.24, 0.12), (1.38, 0.05))):
+        sag = 0.055 if idx % 2 == 0 else 0.038
+        for x0, x1 in spans:
+            z0 = spread + (0.035 if idx % 2 else -0.02)
+            xm = (x0 + x1) * 0.5
+            b.cylinder((x0, y, z0), (xm, y - sag, z0 * 0.94), 0.011, 0.011, "steel_dark", 4, caps=False)
+            b.cylinder((xm, y - sag, z0 * 0.94), (x1, y, z0), 0.011, 0.011, "steel_dark", 4, caps=False)
+            for t in (0.22, 0.44, 0.68, 0.88):
+                px = x0 + (x1 - x0) * t
+                pz = z0 * (0.94 + 0.06 * (1.0 - t))
+                bend = -sag * (4.0 * t * (1.0 - t))
+                b.box((px, y + bend, pz), (0.024, 0.070, 0.070), "steel_dark", basis_from_euler(30.0, 15.0 * t, 45.0))
+                b.box((px + 0.018, y + bend + 0.012, pz + 0.012), (0.020, 0.055, 0.055), "steel", basis_from_euler(-28.0, 40.0, 45.0))
+    # Diagonal bracing wires and short tie-backs at the pickets.
     for k in range(3):
-        b.cylinder((-1.22 + k * 0.10, 0.045 + k * 0.025, 0.46), (-0.94 + k * 0.10, 0.045 + k * 0.025, 0.46), 0.20, 0.20, "steel_dark", 10, caps=False)
-    b.ellipsoid((1.34, 0.07, -0.32), (0.18, 0.08, 0.15), "rock", 7, 4)
+        b.cylinder((-1.70, 0.45 + k * 0.26, 0.10), (-0.02, 0.52 + k * 0.28, -0.06), 0.010, 0.010, "steel_dark", 4, caps=False)
+        b.cylinder((0.02, 0.52 + k * 0.28, 0.06), (1.70, 0.45 + k * 0.26, -0.10), 0.010, 0.010, "steel_dark", 4, caps=False)
+    # Concertina wire coils lying in front of the pickets.
+    for c in range(3):
+        cx = -1.22 + c * 0.62
+        b.ring((cx, 0.06 + c * 0.015, 0.52), (cx + 0.22, 0.07 + c * 0.015, 0.50), 0.22, 0.185, "steel_dark", 12, caps=False)
+        b.ring((cx + 0.24, 0.07 + c * 0.015, 0.50), (cx + 0.46, 0.06 + c * 0.015, 0.52), 0.20, 0.168, "steel_dark", 12, caps=False)
+    # Loose stakes, rocks and grass at the foot of the wire.
+    b.beam((1.20, 0.03, 0.34), (1.46, 0.72, 0.42), 0.052, 0.052, 0.038, 0.038, "wood_dark")
+    for pos, radii, mat in (
+        ((1.38, 0.09, -0.34), (0.19, 0.10, 0.16), "rock"),
+        ((-1.42, 0.08, -0.40), (0.16, 0.09, 0.13), "rock_dark"),
+        ((0.46, 0.06, 0.74), (0.24, 0.06, 0.16), "grass"),
+        ((-0.62, 0.06, -0.54), (0.22, 0.06, 0.15), "grass"),
+    ):
+        if mat == "grass":
+            b.ellipsoid(pos, radii, mat, 8, 4)
+        else:
+            b.faceted_rock(pos, radii, mat, 71, 7, 3)
 
 
 def _prop_artillery(b: ObjBuilder) -> None:
-    # Towed field gun, muzzle toward -Z, base y=0, about 1.9 wide and 3.7 long.
-    # Axle, wheels, and spoked rims.
-    b.cylinder((-0.86, 0.58, -0.18), (0.86, 0.58, -0.18), 0.065, 0.065, "steel_dark", 10)
+    # Towed field gun: spoked wheels with iron tyres, riveted shield, recoiling barrel, split trails,
+    # limber box and spent casings. Muzzle toward -Z, base y=0.
+    # Axle, wheel hubs and spoked wheels with tyres.
+    b.cylinder((-0.92, 0.58, -0.18), (0.92, 0.58, -0.18), 0.070, 0.070, "steel_dark", 12)
     for sx in (-0.86, 0.86):
-        b.cylinder((sx - 0.085, 0.58, -0.18), (sx + 0.085, 0.58, -0.18), 0.58, 0.58, "wood_dark", 16)
-        b.cylinder((sx - 0.10, 0.58, -0.18), (sx + 0.10, 0.58, -0.18), 0.50, 0.50, "wood", 16)
-        b.cylinder((sx - 0.12, 0.58, -0.18), (sx + 0.12, 0.58, -0.18), 0.10, 0.10, "steel_dark", 10)
-        for k in range(6):
-            a = k * math.pi / 6.0
-            dy = math.sin(a) * 0.48
-            dz = math.cos(a) * 0.48
-            b.beam((sx, 0.58 - dy, -0.18 - dz), (sx, 0.58 + dy, -0.18 + dz), 0.05, 0.05, 0.05, 0.05, "wood_dark")
-    # Carriage cheeks and cradle.
+        outer_x = sx + (0.11 if sx > 0 else -0.11)
+        b.ring((sx - 0.080, 0.58, -0.18), (sx + 0.080, 0.58, -0.18), 0.580, 0.480, "wood_dark", 20)
+        b.ring((sx - 0.045, 0.58, -0.18), (sx + 0.045, 0.58, -0.18), 0.605, 0.555, "steel_dark", 20)
+        b.ring((sx - 0.075, 0.58, -0.18), (sx + 0.075, 0.58, -0.18), 0.495, 0.445, "wood", 20)
+        b.cylinder((sx - 0.125, 0.58, -0.18), (sx + 0.125, 0.58, -0.18), 0.110, 0.110, "steel_dark", 12)
+        b.cylinder((sx - 0.140, 0.58, -0.18), (sx + 0.140, 0.58, -0.18), 0.070, 0.070, "wood", 10)
+        b.ring((sx - 0.155, 0.58, -0.18), (sx - 0.125, 0.58, -0.18), 0.155, 0.068, "steel_dark", 12)
+        b.ring((sx + 0.125, 0.58, -0.18), (sx + 0.155, 0.58, -0.18), 0.155, 0.068, "steel_dark", 12)
+        b.cylinder((outer_x, 0.58, -0.18), (outer_x + (0.05 if sx > 0 else -0.05), 0.58, -0.18), 0.030, 0.024, "steel", 8)
+        for k in range(10):
+            a = k * math.pi / 10.0 + 0.08
+            dy = math.sin(a) * 0.455
+            dz = math.cos(a) * 0.455
+            b.beam((sx, 0.58 - dy, -0.18 - dz), (sx, 0.58 + dy, -0.18 + dz), 0.052, 0.050, 0.045, 0.045, "wood_dark")
+        for k in range(10):
+            a = k * math.pi / 10.0 + 0.08
+            b.ellipsoid((outer_x, 0.58 + math.sin(a) * 0.505, -0.18 + math.cos(a) * 0.505), (0.018, 0.024, 0.024), "steel", 5, 3)
+        for sy in (-0.19, 0.19):
+            b.box((sx, 0.58 + sy, 0.395), (0.11, 0.075, 0.10), "steel_dark")
+    # Carriage cheeks, axle straps, rivets and elevating gear.
     for sx in (-0.34, 0.34):
-        b.box((sx, 0.78, -0.08), (0.16, 0.42, 1.34), "steel_dark", basis_from_euler(-4.0, 0.0, 0.0))
-        b.box((sx, 0.92, -0.08), (0.10, 0.12, 1.10), "steel")
-    b.cylinder((0.0, 0.92, -0.18), (0.0, 0.99, -2.06), 0.085, 0.060, "steel_dark", 12)
-    b.cylinder((0.0, 0.99, -2.06), (0.0, 1.01, -2.34), 0.095, 0.082, "steel", 12)
-    b.cylinder((0.0, 0.82, 0.48), (0.0, 0.92, 0.14), 0.16, 0.15, "steel_dark", 12)
-    b.cylinder((0.0, 1.02, -2.16), (0.0, 1.04, -2.52), 0.115, 0.105, "steel_dark", 12)
-    # Angled gun shield with sight port and top lip.
-    b.box((0.0, 1.12, -0.92), (1.46, 1.02, 0.075), "steel_dark", basis_from_euler(-14.0, 0.0, 0.0))
-    b.box((0.0, 1.67, -1.04), (1.56, 0.08, 0.22), "steel", basis_from_euler(-14.0, 0.0, 0.0))
-    b.box((0.56, 1.22, -0.95), (0.20, 0.26, 0.09), "steel", basis_from_euler(-14.0, 0.0, 0.0))
-    b.box((-0.52, 1.06, -0.90), (0.34, 0.20, 0.10), "metal_rust", basis_from_euler(-14.0, 0.0, 0.0))
-    b.box((0.0, 1.16, -0.86), (0.30, 0.44, 0.10), "charred", basis_from_euler(-14.0, 0.0, 0.0))
-    # Split trails and spades.
+        b.box_beveled((sx, 0.78, -0.08), (0.17, 0.44, 1.36), "steel_dark", 0.020, basis_from_euler(-4.0, 0.0, 0.0))
+        b.box((sx, 0.93, -0.08), (0.11, 0.13, 1.12), "steel")
+        for i in range(5):
+            z = -0.58 + i * 0.25
+            b.ellipsoid((sx + (0.10 if sx > 0 else -0.10), 0.86, z), (0.022, 0.022, 0.022), "steel", 6, 4)
+            b.ellipsoid((sx + (0.10 if sx > 0 else -0.10), 0.64, z), (0.020, 0.020, 0.020), "metal_rust", 6, 4)
+    b.box((0.0, 0.66, -0.18), (0.72, 0.16, 0.24), "steel_dark")
+    b.cylinder((0.34, 0.72, -0.44), (0.48, 0.72, -0.44), 0.030, 0.030, "steel", 8)
+    b.ring((0.48, 0.72, -0.44), (0.50, 0.72, -0.44), 0.135, 0.110, "steel_dark", 14)
+    for k in range(3):
+        a = math.radians(k * 120.0 + 20.0)
+        b.cylinder((0.50, 0.72, -0.44), (0.60, 0.72 + math.sin(a) * 0.075, -0.44 + math.cos(a) * 0.075), 0.018, 0.016, "wood_dark", 6)
+    b.box((0.36, 0.66, -0.32), (0.10, 0.22, 0.12), "steel_dark")
+    # Recoil sleigh, cradle, barrel, hoops, breech block and muzzle.
+    b.cylinder((0.0, 0.92, -0.18), (0.0, 0.98, -2.06), 0.090, 0.064, "steel_dark", 14)
+    b.cylinder((0.0, 0.92, -0.48), (0.0, 0.96, -1.36), 0.096, 0.086, "steel_dark", 14)
+    b.cylinder((0.0, 0.965, -1.36), (0.0, 1.01, -2.20), 0.088, 0.074, "steel", 14)
+    for z in (-0.76, -1.10, -1.62, -2.02):
+        b.ring((0.0, 1.01 + (z + 1.36) * -0.062, z - 0.035), (0.0, 1.01 + (z + 1.36) * -0.062, z + 0.035),
+               0.100, 0.072, "steel_dark", 14)
+    b.ring((0.0, 1.022, -2.20), (0.0, 1.024, -2.54), 0.108, 0.078, "steel_dark", 14)
+    b.ring((0.0, 1.022, -2.54), (0.0, 1.022, -2.58), 0.086, 0.060, "steel", 14, "steel_dark")
+    b.cylinder((0.0, 1.022, -2.56), (0.0, 1.022, -2.575), 0.060, 0.060, "charred", 12)
+    b.cylinder((0.0, 0.84, 0.46), (0.0, 0.90, 0.12), 0.165, 0.150, "steel_dark", 14)
+    b.box_beveled((0.0, 0.88, 0.50), (0.34, 0.30, 0.32), "steel", 0.035)
+    b.cylinder((0.18, 0.90, 0.56), (0.36, 0.96, 0.64), 0.026, 0.024, "steel_dark", 8)
+    b.ellipsoid((0.38, 0.97, 0.66), (0.05, 0.05, 0.05), "steel", 8, 5)
+    b.box((0.0, 1.03, 0.50), (0.22, 0.06, 0.16), "steel_dark")
+    # Recoil cylinder below the barrel and buffer.
+    b.cylinder((0.0, 0.76, -0.58), (0.0, 0.84, -1.48), 0.058, 0.048, "steel_dark", 12)
+    b.cylinder((0.0, 0.84, -1.48), (0.0, 0.86, -1.72), 0.036, 0.032, "steel", 10)
+    b.ring((0.0, 0.84, -1.48), (0.0, 0.845, -1.52), 0.062, 0.034, "steel", 12)
+    # Panoramic sight bracket and telescope on the left cheek.
+    b.box((-0.40, 1.22, -0.40), (0.10, 0.34, 0.12), "steel_dark")
+    b.cylinder((-0.44, 1.38, -0.48), (-0.44, 1.38, -0.86), 0.045, 0.040, "steel_dark", 10)
+    b.ring((-0.44, 1.38, -0.86), (-0.44, 1.38, -0.90), 0.050, 0.032, "steel", 10)
+    b.cylinder((-0.44, 1.38, -0.895), (-0.44, 1.38, -0.905), 0.032, 0.032, "glass_dark", 10)
+    b.cylinder((-0.44, 1.38, -0.40), (-0.44, 1.38, -0.34), 0.052, 0.052, "leather_dark", 10)
+    # Angled riveted gun shield with sight port, top lip, bent edge and battle damage.
+    shield_rot = basis_from_euler(-14.0, 0.0, 0.0)
+    b.box_beveled((0.0, 1.12, -0.92), (1.50, 1.04, 0.085), "steel_dark", 0.020, shield_rot)
+    b.box((0.0, 1.68, -1.04), (1.62, 0.085, 0.23), "steel", shield_rot)
+    b.box((0.0, 0.55, -0.80), (1.54, 0.075, 0.20), "steel", shield_rot)
+    b.box((0.58, 1.24, -0.95), (0.22, 0.28, 0.10), "steel", shield_rot)
+    b.box((0.58, 1.24, -1.00), (0.13, 0.18, 0.045), "charred", shield_rot)
+    b.box((-0.56, 1.05, -0.90), (0.34, 0.22, 0.10), "metal_rust", shield_rot)
+    b.box((0.0, 1.14, -0.86), (0.30, 0.46, 0.11), "charred", shield_rot)
+    for sx in (-0.64, -0.22, 0.22, 0.64):
+        for sy in (0.72, 1.20, 1.58):
+            b.ellipsoid((sx, sy, -1.02 - (sy - 1.12) * 0.25), (0.024, 0.024, 0.018), "steel", 6, 4)
     for side in (-1.0, 1.0):
-        b.beam((side * 0.26, 0.62, 0.12), (side * 0.92, 0.10, 2.06), 0.16, 0.14, 0.12, 0.11, "wood_dark")
-        b.beam((side * 0.25, 0.68, 0.12), (side * 0.56, 0.38, 1.10), 0.08, 0.07, 0.07, 0.06, "steel_dark")
-        b.box((side * 0.94, 0.16, 2.16), (0.42, 0.42, 0.09), "metal_rust", basis_from_euler(-28.0, 0.0, 0.0))
-        b.cylinder((side * 0.72, 0.24, 1.62), (side * 0.72, 0.62, 1.72), 0.065, 0.065, "steel_dark", 8)
-    # Ammunition limber box and spent shell cases beside the gun.
-    b.box((1.52, 0.24, 0.42), (0.76, 0.46, 0.62), "wood_dark")
-    b.box((1.52, 0.49, 0.42), (0.80, 0.05, 0.66), "steel_dark")
-    b.box((1.52, 0.24, 0.74), (0.46, 0.16, 0.02), "cloth_olive")
-    for k in range(4):
-        b.cylinder((1.26 + k * 0.16, 0.05, 1.08 + (k % 2) * 0.14), (1.26 + k * 0.16, 0.34, 1.08 + (k % 2) * 0.14), 0.036, 0.032, "brass", 8)
-    b.ellipsoid((-1.54, 0.10, 0.68), (0.26, 0.12, 0.20), "earth", 8, 4)
+        b.box((side * 0.76, 1.12, -0.92), (0.045, 1.04, 0.14), "steel", shield_rot)
+    # Split trails, spade plates, lifting handles and towing eye.
+    for side in (-1.0, 1.0):
+        b.beam((side * 0.26, 0.62, 0.12), (side * 0.92, 0.10, 2.06), 0.17, 0.16, 0.125, 0.12, "wood_dark")
+        b.beam((side * 0.25, 0.68, 0.12), (side * 0.56, 0.38, 1.10), 0.085, 0.075, 0.070, 0.062, "steel_dark")
+        for t in (0.28, 0.56, 0.84):
+            p = vmix((side * 0.30, 0.58, 0.28), (side * 0.90, 0.14, 1.96), t)
+            b.ring(vadd(p, (0.0, -0.015, 0.0)), vadd(p, (0.0, 0.015, 0.0)), 0.125 - t * 0.03, 0.095 - t * 0.02, "steel_dark", 12)
+        b.box((side * 0.94, 0.17, 2.16), (0.44, 0.44, 0.095), "metal_rust", basis_from_euler(-28.0, 0.0, 0.0))
+        b.box((side * 0.94, 0.13, 2.25), (0.52, 0.11, 0.20), "steel_dark", basis_from_euler(-10.0, 0.0, 14.0))
+        b.cylinder((side * 0.72, 0.24, 1.62), (side * 0.72, 0.62, 1.72), 0.065, 0.065, "steel_dark", 9)
+        b.ring((side * 0.42, 0.80, 0.82), (side * 0.42, 0.80, 0.98), 0.060, 0.035, "steel_dark", 10)
+    b.ring((-0.10, 0.10, 2.12), (0.10, 0.10, 2.12), 0.10, 0.055, "steel_dark", 12)
+    b.box((0.0, 0.20, 2.18), (0.36, 0.12, 0.20), "steel_dark")
+    # Rammer staff and sponge with clips on the right trail.
+    b.cylinder((0.72, 0.42, 0.46), (0.94, 0.22, 1.94), 0.032, 0.028, "wood", 8)
+    b.ellipsoid((0.67, 0.45, 0.36), (0.075, 0.075, 0.11), "canvas", 10, 6)
+    b.box((0.66, 0.44, 0.44), (0.05, 0.12, 0.06), "steel_dark")
+    b.box((0.88, 0.22, 1.72), (0.05, 0.12, 0.06), "steel_dark")
+    b.ellipsoid((0.96, 0.20, 1.98), (0.06, 0.06, 0.07), "steel_dark", 8, 5)
+    # Ammunition limber box, stencils, latches and spent shell cases.
+    b.box_beveled((1.54, 0.26, 0.42), (0.78, 0.48, 0.64), "wood_dark", 0.022)
+    b.box((1.54, 0.52, 0.42), (0.82, 0.055, 0.68), "steel_dark")
+    for sx in (1.22, 1.86):
+        b.box((sx, 0.26, 0.42), (0.045, 0.44, 0.60), "wood")
+        b.box((sx, 0.53, 0.42), (0.07, 0.035, 0.54), "steel")
+    b.box((1.54, 0.27, 0.748), (0.48, 0.19, 0.018), "cloth_olive")
+    b.box((1.54, 0.27, 0.760), (0.32, 0.045, 0.012), "cloth_white")
+    for sx in (1.35, 1.73):
+        b.box((sx, 0.46, 0.760), (0.07, 0.08, 0.03), "brass")
+    b.beam((1.38, 0.58, 0.42), (1.70, 0.58, 0.42), 0.035, 0.030, 0.035, 0.030, "leather_dark")
+    b.cylinder((-0.82, 0.12, 1.34), (0.82, 0.12, 1.34), 0.040, 0.040, "steel_dark", 8)
+    for k in range(5):
+        b.cylinder((1.26 + k * 0.15, 0.05, 1.10 + (k % 2) * 0.16), (1.26 + k * 0.15, 0.35, 1.10 + (k % 2) * 0.16), 0.040, 0.034, "brass", 9)
+        b.ring((1.26 + k * 0.15, 0.33, 1.10 + (k % 2) * 0.16), (1.26 + k * 0.15, 0.36, 1.10 + (k % 2) * 0.16), 0.044, 0.030, "steel_dark", 9)
+    # Entrenching tools, sandbags, spent casings and disturbed earth around the position.
+    b.beam((-1.56, 0.74, 0.62), (-1.60, 0.08, 1.06), 0.045, 0.045, 0.038, 0.038, "wood")
+    b.box((-1.62, 0.10, 1.10), (0.22, 0.34, 0.06), "steel_dark", basis_from_euler(-22.0, 0.0, 10.0))
+    _sandbag_ellipsoid(b, (-1.48, 0.15, 0.42), (0.32, 0.14, 0.23), "sandbag", 14.0)
+    _sandbag_ellipsoid(b, (-1.12, 0.15, 0.78), (0.30, 0.13, 0.22), "sandbag_dark", -10.0)
+    _sandbag_ellipsoid(b, (-1.34, 0.38, 0.58), (0.29, 0.13, 0.21), "sandbag", 6.0)
+    b.ellipsoid((-1.54, 0.10, 0.68), (0.30, 0.13, 0.22), "earth", 9, 4)
+    b.ellipsoid((1.22, 0.08, 1.38), (0.26, 0.10, 0.20), "earth_dark", 8, 4)
+    b.ellipsoid((0.86, 0.07, -1.56), (0.20, 0.08, 0.16), "charred", 8, 4)
+    b.box((1.12, 0.17, 1.42), (0.42, 0.20, 0.30), "wood_dark", basis_from_euler(0.0, 18.0, 6.0))
+    b.box((1.12, 0.29, 1.42), (0.44, 0.03, 0.32), "steel", basis_from_euler(0.0, 18.0, 6.0))
 
 
 def _prop_wrecked_truck(b: ObjBuilder) -> None:
-    # Burnt-out 3-ton cargo truck, length ~4.9 along Z, width ~2.2, height ~2.35.
-    b.box((0.0, 0.64, 0.0), (1.46, 0.16, 4.42), "steel_dark")
-    b.box((0.0, 0.72, -1.66), (1.72, 0.18, 1.42), "metal_rust")
-    # Wheels: rear pair and front pair, one collapsed/tilted.
+    # Burnt-out 3-ton cargo truck: ladder chassis, axles/springs, deflated tyres, collapsed cab
+    # frame, bent fenders, flatbed with stowage and scattered debris. Length ~4.9 along Z.
+    for sx in (-0.54, 0.54):
+        b.box((sx, 0.60, 0.12), (0.12, 0.17, 4.44), "steel_dark")
+        for z in (-1.76, -0.84, 0.18, 1.24, 2.06):
+            b.box((sx, 0.60, z), (0.16, 0.21, 0.11), "steel_dark")
+    for z in (-1.66, -0.72, 0.34, 1.38):
+        b.box((0.0, 0.61, z), (1.04, 0.11, 0.10), "steel_dark")
+    # Axles, differentials, leaf springs and running boards.
+    for z in (-1.62, 1.34):
+        b.cylinder((-0.98, 0.46, z), (0.98, 0.46, z), 0.075, 0.075, "steel_dark", 10)
+        b.ellipsoid((0.0, 0.46, z), (0.22, 0.20, 0.22), "charred", 9, 5)
+        for sx in (-0.74, 0.74):
+            for k in range(3):
+                b.beam((sx, 0.60 - k * 0.035, z - 0.50), (sx, 0.60 - k * 0.035, z + 0.50), 0.060, 0.030,
+                       0.060, 0.030, "metal_rust")
+    for sx in (-1.00, 1.00):
+        b.box((sx, 0.84, -0.72), (0.30, 0.055, 1.58), "charred")
+        b.box((sx * 1.03, 1.00, -0.72), (0.035, 0.32, 1.46), "metal_rust")
+    # Wheels: rear pair and front pair, one collapsed and burnt to the rim.
     for sz in (-1.62, 1.34):
         for sx in (-0.96, 0.96):
             collapse = 0.18 if (sz > 0 and sx > 0) else 0.0
-            b.cylinder((sx - 0.14, 0.46 - collapse, sz), (sx + 0.14, 0.46 - collapse, sz), 0.48, 0.48, "charred", 14)
-            b.cylinder((sx - 0.16, 0.46 - collapse, sz), (sx + 0.16, 0.46 - collapse, sz), 0.24, 0.24, "metal_rust", 10)
-    # Bonnet/engine block, grille bars, bent fenders.
-    b.box((0.0, 1.12, -1.78), (1.56, 0.68, 1.22), "metal_rust")
+            cy = 0.46 - collapse
+            b.ring((sx - 0.15, cy, sz), (sx + 0.15, cy, sz), 0.47, 0.385, "charred", 16)
+            b.ring((sx - 0.17, cy, sz), (sx + 0.17, cy, sz), 0.495, 0.455, "metal_rust", 16)
+            b.cylinder((sx - 0.18, cy, sz), (sx + 0.18, cy, sz), 0.235, 0.235, "metal_rust", 12)
+            b.cylinder((sx - 0.21, cy, sz), (sx + 0.21, cy, sz), 0.105, 0.105, "steel_dark", 9)
+            for k in range(5):
+                a = math.radians(k * 72.0 + 15.0)
+                b.cylinder((sx + (0.19 if sx > 0 else -0.19), cy + math.sin(a) * 0.15, sz + math.cos(a) * 0.15),
+                           (sx + (0.21 if sx > 0 else -0.21), cy + math.sin(a) * 0.15, sz + math.cos(a) * 0.15),
+                           0.022, 0.020, "steel", 6)
+            # Torn tread strips hanging from the rim.
+            for k in range(3):
+                a = math.radians(k * 120.0 + 30.0)
+                b.box((sx + (0.16 if sx > 0 else -0.16), cy + math.sin(a) * 0.49, sz + math.cos(a) * 0.49),
+                      (0.12, 0.09, 0.14), "charred", basis_from_euler(0.0, -math.degrees(a), 18.0))
+    # Bonnet/engine block, radiator shell, grille bars, headlight buckets and bent fenders.
+    b.box_beveled((0.0, 1.12, -1.78), (1.56, 0.68, 1.22), "metal_rust", 0.04)
     b.box((0.0, 1.44, -1.72), (1.42, 0.12, 1.06), "charred")
-    for i in range(5):
-        b.box((-0.56 + i * 0.28, 1.08, -2.38), (0.08, 0.52, 0.05), "charred")
-    b.box((0.0, 1.12, -2.41), (1.46, 0.58, 0.06), "steel_dark")
+    for i in range(3):
+        b.box((0.0, 1.46, -1.78 + (i - 1) * 0.28), (1.30, 0.045, 0.055), "steel_dark")
+    b.box((0.0, 1.12, -2.41), (1.48, 0.60, 0.07), "steel_dark")
+    b.ring((0.0, 1.13, -2.41), (0.0, 1.13, -2.47), 0.36, 0.31, "metal_rust", 16)
+    for i in range(7):
+        b.box((-0.50 + i * 0.167, 1.12, -2.44), (0.070, 0.52, 0.055), "charred")
+    b.box((0.0, 1.30, -2.47), (1.12, 0.055, 0.045), "steel_dark")
+    b.box((0.0, 0.92, -2.47), (1.12, 0.055, 0.045), "steel_dark")
+    b.cylinder((0.0, 1.43, -2.46), (0.0, 1.50, -2.50), 0.045, 0.040, "brass", 8)
+    for sx in (-0.60, 0.60):
+        b.cylinder((sx, 1.16, -2.46), (sx, 1.16, -2.54), 0.125, 0.115, "metal_rust", 12)
+        b.cylinder((sx, 1.16, -2.54), (sx, 1.16, -2.56), 0.105, 0.105, "glass_dark", 12)
+        b.box((sx, 1.24, -2.48), (0.18, 0.045, 0.11), "steel_dark")
     for sx in (-0.96, 0.96):
-        b.cylinder((sx, 0.86, -1.86), (sx, 0.94, -2.44), 0.24, 0.20, "charred", 10)
-    # Burned-out cab: frame, roof ribs, empty windscreen, door.
-    b.box((0.0, 1.42, -0.78), (1.64, 1.12, 0.96), "metal_rust")
-    b.box((0.0, 1.44, -1.27), (1.46, 0.72, 0.06), "charred")
+        b.beam((sx, 0.88, -1.50), (sx * 1.04, 1.02, -2.44), 0.32, 0.085, 0.22, 0.065, "charred")
+        b.beam((sx, 0.86, -0.82), (sx, 0.96, -1.28), 0.30, 0.070, 0.26, 0.060, "charred")
+    # Burned-out cab: floor, firewall, pillars, roof ribs, empty windscreen frame and hanging door.
+    b.box((0.0, 0.96, -0.72), (1.66, 0.10, 1.02), "charred")
+    b.box((0.0, 1.42, -0.78), (1.64, 1.02, 0.10), "metal_rust")
+    b.box((0.0, 1.44, -1.24), (1.46, 0.76, 0.065), "charred")
+    b.box((0.0, 1.80, -1.24), (1.50, 0.065, 0.075), "steel_dark")
     for sx in (-0.80, 0.80):
-        b.box((sx, 1.96, -0.80), (0.10, 0.10, 1.02), "wood_dark")
-        b.beam((sx, 1.30, -1.20), (sx * 0.94, 2.02, -0.82), 0.07, 0.07, 0.06, 0.06, "charred")
-    b.box((0.0, 2.02, -0.78), (1.72, 0.08, 1.04), "charred")
-    b.box((0.0, 1.20, -0.30), (1.66, 0.72, 0.06), "metal_rust")
-    b.box((-0.84, 1.44, -0.72), (0.06, 0.86, 0.82), "charred", basis_from_euler(0.0, 0.0, -9.0))
-    # Flatbed with drop sides, charred stowage and spare wheel.
-    b.box((0.0, 1.36, 0.94), (1.86, 0.10, 2.46), "charred")
+        b.box((sx, 1.92, -0.80), (0.095, 0.095, 1.00), "wood_dark")
+        b.beam((sx, 1.30, -1.20), (sx * 0.94, 2.00, -0.82), 0.070, 0.075, 0.060, 0.065, "charred")
+        b.beam((sx, 1.30, -0.32), (sx * 0.94, 2.00, -0.74), 0.065, 0.070, 0.055, 0.060, "charred")
+        b.box((sx * 0.95, 1.58, -0.78), (0.060, 0.58, 0.060), "metal_rust")
+    b.box((0.0, 2.02, -0.78), (1.74, 0.085, 1.06), "charred")
+    for i in range(4):
+        b.box((-0.56 + i * 0.375, 2.07, -0.78), (0.060, 0.065, 1.04), "steel_dark")
+    b.box((0.0, 1.28, -1.18), (1.42, 0.08, 0.06), "steel_dark")
+    b.ring((0.21, 1.58, -1.22), (0.21, 1.58, -1.16), 0.135, 0.085, "steel_dark", 12)
+    b.cylinder((0.21, 1.58, -1.19), (0.21, 1.58, -1.17), 0.015, 0.015, "steel", 6)
+    b.beam((0.21, 1.58, -1.19), (0.21, 1.50, -1.19), 0.025, 0.025, 0.025, 0.025, "steel_dark")
+    b.box((0.0, 1.20, -0.30), (1.66, 0.72, 0.065), "metal_rust")
+    b.box((-0.84, 1.44, -0.72), (0.065, 0.86, 0.82), "charred", basis_from_euler(0.0, 0.0, -9.0))
+    b.box((-0.86, 1.44, -0.36), (0.055, 0.70, 0.68), "metal_rust", basis_from_euler(0.0, -6.0, -11.0))
+    b.box((0.84, 1.38, -0.70), (0.060, 0.30, 0.72), "charred", basis_from_euler(12.0, 0.0, 18.0))
+    # Bench seat springs and steering wheel.
+    b.box((0.0, 1.30, -0.74), (1.30, 0.20, 0.46), "charred")
+    for i in range(7):
+        b.cylinder((-0.52 + i * 0.174, 1.36, -0.60), (-0.52 + i * 0.174, 1.48, -0.60), 0.030, 0.030, "steel_dark", 6)
+    b.ring((0.42, 1.58, -0.98), (0.42, 1.58, -0.94), 0.17, 0.13, "wood_dark", 14)
+    b.cylinder((0.42, 1.58, -0.98), (0.42, 1.28, -1.12), 0.032, 0.040, "steel_dark", 8)
+    # Flatbed with plank decking, drop sides, stanchions, tailgate and spare wheel.
+    b.box((0.0, 1.36, 0.94), (1.84, 0.10, 2.46), "charred")
+    for i in range(6):
+        x = -0.74 + i * 0.296
+        b.box((x, 1.415, 0.94), (0.275, 0.035, 2.40), "charred" if i % 2 else "wood_dark")
+        b.ellipsoid((x, 1.44, 2.08), (0.018, 0.012, 0.018), "steel_dark", 5, 3)
+        b.ellipsoid((x, 1.44, -0.12), (0.018, 0.012, 0.018), "steel_dark", 5, 3)
     for sx in (-0.94, 0.94):
-        b.box((sx, 1.60, 0.94), (0.08, 0.48, 2.42), "metal_rust")
+        b.box((sx, 1.60, 0.94), (0.075, 0.46, 2.42), "metal_rust")
+        b.box((sx, 1.83, 0.94), (0.10, 0.065, 2.46), "steel_dark")
         for i in range(4):
-            b.box((sx, 1.62, -0.02 + i * 0.64), (0.11, 0.52, 0.09), "steel_dark")
-    b.box((0.0, 1.60, 2.18), (1.90, 0.48, 0.08), "charred")
-    b.beam((-0.76, 1.48, 0.42), (0.42, 1.64, 1.22), 0.10, 0.08, 0.08, 0.07, "wood_dark")
-    b.beam((-0.36, 1.48, 1.64), (0.54, 1.44, 2.02), 0.08, 0.08, 0.07, 0.07, "charred")
-    b.ellipsoid((0.28, 1.62, 1.02), (0.46, 0.20, 0.52), "canvas_dark", 8, 4)
-    b.cylinder((0.96, 1.62, 1.86), (1.16, 1.62, 1.86), 0.42, 0.42, "charred", 12)
-    # Scorched ground, dropped tailgate and debris.
-    b.ellipsoid((0.0, 0.05, -0.2), (1.94, 0.08, 2.80), "charred", 10, 4)
-    b.box((0.0, 0.10, 2.62), (1.72, 0.07, 0.86), "metal_rust", basis_from_euler(10.0, 4.0, 0.0))
-    b.ellipsoid((1.36, 0.10, 0.48), (0.26, 0.12, 0.20), "rock_dark", 7, 4)
-    b.ellipsoid((-1.34, 0.10, -1.02), (0.22, 0.11, 0.18), "charred", 7, 4)
+            z = -0.02 + i * 0.64
+            b.box((sx + (0.05 if sx > 0 else -0.05), 1.60, z), (0.095, 0.54, 0.09), "charred")
+            b.ellipsoid((sx + (0.10 if sx > 0 else -0.10), 1.80, z), (0.022, 0.030, 0.022), "steel", 6, 4)
+        for k in range(3):
+            b.box((sx, 1.50 + k * 0.13, 0.94), (0.095, 0.042, 2.38), "steel_dark")
+    b.box((0.0, 1.58, 2.18), (1.90, 0.48, 0.075), "charred")
+    b.box((0.0, 1.82, 2.18), (1.94, 0.06, 0.09), "steel_dark")
+    # Collapsed cargo, tarp, timber and a spare wheel.
+    b.beam((-0.76, 1.48, 0.42), (0.42, 1.66, 1.22), 0.10, 0.085, 0.08, 0.07, "wood_dark")
+    b.beam((-0.36, 1.48, 1.64), (0.54, 1.44, 2.02), 0.085, 0.080, 0.07, 0.07, "charred")
+    b.beam((0.32, 1.50, 0.18), (0.88, 1.82, 0.74), 0.08, 0.075, 0.065, 0.060, "wood_dark")
+    b.ellipsoid((0.28, 1.62, 1.02), (0.48, 0.21, 0.54), "canvas_dark", 11, 5)
+    for k in range(4):
+        b.cylinder((-0.34 + k * 0.18, 1.56, 1.12), (-0.18 + k * 0.18, 1.72, 1.30), 0.040, 0.032, "brass", 8)
+    b.box((0.56, 1.50, 1.68), (0.46, 0.18, 0.34), "metal_rust", basis_from_euler(0.0, 22.0, 14.0))
+    b.cylinder((0.96, 1.62, 1.86), (1.16, 1.62, 1.86), 0.42, 0.42, "charred", 16)
+    b.ring((0.94, 1.62, 1.86), (0.98, 1.62, 1.86), 0.445, 0.395, "metal_rust", 16)
+    b.cylinder((1.18, 1.62, 1.86), (1.24, 1.62, 1.86), 0.11, 0.11, "steel_dark", 8)
+    # Scorched ground, dropped tailgate, tyre and debris around the truck.
+    b.ellipsoid((0.0, 0.045, -0.2), (1.98, 0.075, 2.86), "charred", 12, 4)
+    b.box((0.0, 0.10, 2.72), (1.74, 0.075, 0.90), "metal_rust", basis_from_euler(10.0, 4.0, 0.0))
+    b.box((0.0, 0.135, 2.84), (1.60, 0.035, 0.78), "charred", basis_from_euler(10.0, 4.0, 0.0))
+    b.ring((1.34, 0.11, 0.48), (1.58, 0.11, 0.48), 0.24, 0.16, "charred", 14)
+    b.cylinder((1.50, 0.11, 0.48), (1.60, 0.11, 0.48), 0.12, 0.12, "metal_rust", 10)
+    for pos, radii, mat in (
+        ((1.42, 0.10, 0.48), (0.26, 0.12, 0.20), "rock_dark"),
+        ((-1.34, 0.10, -1.02), (0.22, 0.11, 0.18), "charred"),
+        ((1.18, 0.09, 2.52), (0.18, 0.10, 0.15), "rock_dark"),
+        ((-1.16, 0.08, 2.28), (0.16, 0.09, 0.14), "metal_rust"),
+    ):
+        if mat == "rock_dark":
+            b.faceted_rock(pos, radii, mat, 81, 7, 3)
+        else:
+            b.ellipsoid(pos, radii, mat, 8, 4)
     b.box((0.72, 0.16, 2.24), (0.52, 0.28, 0.38), "wood_dark", basis_from_euler(0.0, 22.0, 8.0))
+    b.box((0.72, 0.32, 2.24), (0.54, 0.035, 0.40), "steel_dark", basis_from_euler(0.0, 22.0, 8.0))
+    b.beam((-0.72, 0.12, 2.02), (-0.42, 0.10, 2.72), 0.075, 0.060, 0.050, 0.045, "charred")
+    b.beam((0.22, 0.10, -2.58), (0.72, 0.08, -2.84), 0.080, 0.055, 0.050, 0.040, "metal_rust")
+    b.ellipsoid((-1.42, 0.05, 0.94), (0.26, 0.06, 0.18), "grass", 8, 4)
 
 
 def _prop_bush(b: ObjBuilder) -> None:
-    # Low dense shrub, footprint ~1.8 x 1.6, height ~1.2.
-    for sx, sz in ((-0.22, 0.12), (0.34, -0.10), (0.04, 0.36), (-0.34, -0.32)):
-        b.cylinder((sx * 0.4, 0.0, sz * 0.4), (sx * 0.65, 0.66, sz * 0.65), 0.045, 0.022, "bark", 6)
+    # Low dense shrub: forked woody stems, layered leaf clumps, outer sprigs, moss and stones.
+    stems = (
+        ((-0.10, 0.0, 0.05), (-0.22, 0.44, 0.12), (-0.44, 0.68, 0.20)),
+        ((0.14, 0.0, -0.04), (0.34, 0.40, -0.10), (0.52, 0.74, -0.18)),
+        ((0.02, 0.0, 0.10), (0.04, 0.40, 0.34), (0.14, 0.78, 0.44)),
+        ((-0.06, 0.0, -0.12), (-0.20, 0.36, -0.32), (-0.46, 0.62, -0.42)),
+        ((0.18, 0.0, 0.12), (0.48, 0.26, 0.24), (0.72, 0.44, 0.28)),
+    )
+    for p0, p1, p2 in stems:
+        b.cylinder(p0, p1, 0.048, 0.028, "bark", 7)
+        b.cylinder(p1, p2, 0.028, 0.010, "bark", 6)
     clumps = (
-        ((0.0, 0.58, 0.02), (0.62, 0.50, 0.56), "pine"),
-        ((-0.42, 0.46, 0.20), (0.44, 0.38, 0.42), "pine_dark"),
-        ((0.42, 0.50, -0.16), (0.48, 0.42, 0.44), "pine"),
-        ((0.14, 0.82, 0.18), (0.40, 0.34, 0.38), "pine_dark"),
-        ((-0.16, 0.74, -0.28), (0.42, 0.34, 0.38), "pine"),
-        ((0.26, 0.34, 0.44), (0.34, 0.28, 0.32), "pine_dark"),
-        ((-0.38, 0.34, -0.34), (0.30, 0.26, 0.28), "pine"),
-        ((0.68, 0.28, 0.22), (0.28, 0.24, 0.30), "pine_dark"),
+        ((0.0, 0.60, 0.02), (0.64, 0.50, 0.58), "pine"),
+        ((-0.44, 0.46, 0.20), (0.46, 0.38, 0.42), "pine_dark"),
+        ((0.46, 0.50, -0.16), (0.48, 0.42, 0.44), "pine"),
+        ((0.14, 0.84, 0.18), (0.42, 0.34, 0.40), "pine_dark"),
+        ((-0.18, 0.76, -0.28), (0.44, 0.34, 0.40), "pine"),
+        ((0.28, 0.34, 0.46), (0.36, 0.28, 0.34), "pine_dark"),
+        ((-0.40, 0.34, -0.36), (0.32, 0.26, 0.30), "pine"),
+        ((0.70, 0.30, 0.24), (0.30, 0.24, 0.32), "pine_dark"),
+        ((-0.10, 0.34, 0.54), (0.34, 0.24, 0.28), "pine"),
+        ((0.26, 0.56, -0.50), (0.32, 0.26, 0.30), "pine_dark"),
+        ((-0.58, 0.62, -0.12), (0.28, 0.22, 0.28), "pine"),
     )
     for pos, radii, mat in clumps:
-        b.ellipsoid(pos, radii, mat, 9, 5)
-    b.ellipsoid((-0.68, 0.06, 0.50), (0.16, 0.08, 0.13), "moss", 7, 4)
-    b.ellipsoid((0.56, 0.06, -0.54), (0.14, 0.07, 0.12), "rock_dark", 7, 4)
+        b.ellipsoid(pos, radii, mat, 10, 6)
+    # Outer leaf sprigs and small twig tips breaking up the silhouette.
+    for i in range(14):
+        ang = math.radians(i * 25.7 + 12.0)
+        radius = 0.48 + 0.16 * math.sin(i * 1.7)
+        y = 0.34 + 0.34 * (0.5 + 0.5 * math.cos(i * 2.1))
+        mat = "pine" if i % 3 else "pine_dark"
+        b.ellipsoid((math.cos(ang) * radius, y, math.sin(ang) * radius * 0.82),
+                    (0.20 + 0.04 * math.sin(i), 0.13, 0.17), mat,
+                    7, 4, basis_from_euler(15.0 * math.sin(i * 2.2), math.degrees(ang), 18.0 * math.cos(i)))
+        if i % 4 == 0:
+            b.cylinder((math.cos(ang) * radius * 0.7, y - 0.10, math.sin(ang) * radius * 0.6),
+                       (math.cos(ang) * radius * 1.18, y + 0.06, math.sin(ang) * radius * 1.0), 0.016, 0.006, "bark", 5)
+    # Moss/grass ground cover and stones at the base.
+    b.ellipsoid((-0.70, 0.06, 0.50), (0.17, 0.08, 0.14), "moss", 8, 4)
+    b.ellipsoid((0.56, 0.06, -0.54), (0.15, 0.07, 0.13), "rock_dark", 8, 4)
+    b.ellipsoid((0.18, 0.05, 0.66), (0.22, 0.06, 0.15), "grass", 8, 4)
+    b.ellipsoid((-0.42, 0.05, -0.62), (0.18, 0.05, 0.13), "moss", 8, 4)
 
 
 def _prop_hedgerow(b: ObjBuilder) -> None:
-    # Field boundary bank with dense hawthorn growth, length ~4.2, height ~1.8.
-    b.ellipsoid((0.0, 0.34, 0.0), (2.10, 0.54, 0.78), "earth", 10, 5)
-    b.ellipsoid((0.0, 0.20, 0.0), (2.18, 0.34, 0.92), "earth_dark", 10, 4)
-    for i, x in enumerate((-1.72, -1.18, -0.58, 0.02, 0.62, 1.22, 1.74)):
-        y = 0.98 + (0.16 if i % 2 == 0 else 0.0)
-        z = 0.12 if i % 2 == 0 else -0.10
-        b.ellipsoid((x, y, z), (0.62, 0.62 if i != 3 else 0.50, 0.64), "pine" if i % 3 != 1 else "pine_dark", 9, 5)
-        b.ellipsoid((x + 0.18, y + 0.34, -z), (0.40, 0.38, 0.42), "pine_dark" if i % 2 == 0 else "pine", 8, 4)
-    # Stems, bramble tangles and a rusted wire strand.
-    for x in (-1.42, -0.34, 0.72, 1.56):
-        b.cylinder((x, 0.42, 0.05), (x + 0.08, 1.32, -0.06), 0.06, 0.025, "bark", 6)
-    b.cylinder((-2.08, 0.72, 0.30), (2.08, 0.68, 0.26), 0.014, 0.014, "steel_dark", 4, caps=False)
-    b.ellipsoid((-1.94, 0.10, 0.68), (0.20, 0.11, 0.16), "rock", 7, 4)
-    b.ellipsoid((1.90, 0.10, -0.62), (0.18, 0.10, 0.15), "moss", 7, 4)
+    # Field boundary: earthen bank with dense hawthorn growth, gnarled branches, brambles and wire.
+    for i, x in enumerate((-1.86, -1.12, -0.36, 0.42, 1.16, 1.86)):
+        b.faceted_rock((x, 0.25, 0.02 if i % 2 else -0.02), (0.62, 0.36, 0.72), "earth" if i % 2 == 0 else "earth_dark", i + 3, 9, 4)
+    for i, x in enumerate((-1.46, -0.72, 0.04, 0.80, 1.50)):
+        b.faceted_rock((x, 0.20, 0.0), (0.72, 0.30, 0.84), "earth_dark" if i % 2 == 0 else "earth", i + 13, 9, 4)
+    # Main foliage mass with varied lobes and an irregular top line.
+    for i in range(11):
+        x = -1.84 + i * 0.368
+        y = 0.94 + (0.15 if i % 2 == 0 else -0.04) + 0.08 * math.sin(i * 1.9)
+        z = 0.10 if i % 2 == 0 else -0.12
+        mat = "pine" if i % 3 != 1 else "pine_dark"
+        b.ellipsoid((x, y, z), (0.60, 0.58 + 0.08 * math.cos(i), 0.62), mat, 10, 6)
+        b.ellipsoid((x + 0.16, y + 0.34, -z), (0.40, 0.38, 0.42), "pine_dark" if i % 2 == 0 else "pine", 9, 5)
+        b.ellipsoid((x - 0.22, y - 0.30, z * 0.6), (0.36, 0.28, 0.44), mat, 8, 5)
+    # Outer leaf clusters to break up the silhouette.
+    for i in range(16):
+        x = -1.96 + (i % 8) * 0.56 + (0.12 if i > 7 else 0.0)
+        y = 1.24 + (i // 8) * 0.34 + 0.10 * math.sin(i * 2.3)
+        z = -0.42 if i % 3 == 0 else (0.40 if i % 3 == 1 else 0.04)
+        b.ellipsoid((x, y, z), (0.26, 0.20, 0.24), "pine" if i % 2 else "pine_dark", 8, 4,
+                    basis_from_euler(12.0 * math.sin(i), 25.0 * math.cos(i), 0.0))
+    # Gnarled stems, brambles and thorny twigs visible under the foliage.
+    for i, x in enumerate((-1.58, -1.02, -0.38, 0.26, 0.88, 1.46, 1.88)):
+        lean = 0.10 * math.sin(i * 1.7)
+        b.cylinder((x, 0.34, 0.04), (x + lean, 1.40, -0.06), 0.060, 0.024, "bark", 7)
+        b.beam((x, 0.74, 0.02), (x + 0.44 * (1 if i % 2 else -1), 1.10, 0.30), 0.036, 0.040, 0.018, 0.020, "bark")
+        b.beam((x + lean, 1.06, -0.04), (x - 0.30 * (1 if i % 2 else -1), 1.44, -0.24), 0.026, 0.030, 0.012, 0.014, "bark")
+    for i in range(7):
+        x = -1.86 + i * 0.62
+        b.cylinder((x, 0.48, 0.52), (x + 0.26, 0.86, 0.66), 0.026, 0.010, "bark", 5)
+        b.cylinder((x + 0.08, 0.60, -0.44), (x + 0.32, 0.94, -0.62), 0.022, 0.008, "bark", 5)
+    # Rusted wire strand, stones, moss and long grass at the foot of the bank.
+    b.cylinder((-2.10, 0.72, 0.36), (0.0, 0.66, 0.42), 0.015, 0.015, "steel_dark", 5, caps=False)
+    b.cylinder((0.0, 0.66, 0.42), (2.10, 0.70, 0.34), 0.015, 0.015, "steel_dark", 5, caps=False)
+    for x in (-1.40, -0.42, 0.64, 1.56):
+        b.box((x, 0.70, 0.40), (0.030, 0.070, 0.070), "steel_dark", basis_from_euler(28.0, 0.0, 40.0))
+    for pos, radii, mat in (
+        ((-1.96, 0.11, 0.68), (0.21, 0.12, 0.17), "rock"),
+        ((1.92, 0.11, -0.62), (0.19, 0.11, 0.16), "moss"),
+        ((0.62, 0.08, 0.78), (0.28, 0.07, 0.18), "grass"),
+        ((-0.66, 0.08, -0.72), (0.26, 0.07, 0.17), "grass"),
+        ((-1.10, 0.09, 0.64), (0.22, 0.07, 0.15), "grass"),
+        ((1.26, 0.09, 0.62), (0.20, 0.07, 0.14), "grass"),
+    ):
+        if mat == "grass":
+            b.ellipsoid(pos, radii, mat, 9, 4)
+        else:
+            b.faceted_rock(pos, radii, mat, 91, 8, 3)
 
 
 def _prop_rubble_pile(b: ObjBuilder) -> None:
-    # Collapsed masonry and timber rubble, footprint ~2.6 x 1.8, height ~0.9.
-    b.ellipsoid((0.0, 0.20, 0.0), (1.24, 0.40, 0.86), "earth_dark", 10, 5)
-    bricks = (
-        ((-0.52, 0.24, 0.18), (0.52, 0.20, 0.30), "brick", (8.0, 24.0, 12.0)),
-        ((0.34, 0.28, -0.14), (0.58, 0.20, 0.32), "brick_dark", (-6.0, -18.0, 8.0)),
-        ((0.62, 0.20, 0.34), (0.44, 0.17, 0.26), "brick", (14.0, 32.0, -8.0)),
-        ((-0.14, 0.48, 0.06), (0.46, 0.18, 0.28), "plaster_dark", (6.0, 12.0, 18.0)),
-        ((-0.86, 0.18, -0.32), (0.40, 0.16, 0.26), "brick_dark", (-10.0, 44.0, 4.0)),
-        ((0.12, 0.22, 0.52), (0.34, 0.16, 0.24), "plaster", (12.0, -26.0, 10.0)),
-        ((0.98, 0.16, -0.24), (0.38, 0.16, 0.25), "stone_dark", (0.0, 16.0, -12.0)),
+    # Collapsed masonry, brick scatter, plaster slabs, roof tiles and splintered timbers.
+    b.faceted_rock((0.0, 0.20, 0.0), (1.28, 0.42, 0.90), "earth_dark", 101, 10, 4)
+    # Large broken wall chunks and plaster slabs with rotated facets.
+    chunks = (
+        ((-0.52, 0.26, 0.18), (0.56, 0.22, 0.34), "brick", (8.0, 24.0, 12.0)),
+        ((0.34, 0.30, -0.14), (0.60, 0.22, 0.34), "brick_dark", (-6.0, -18.0, 8.0)),
+        ((0.64, 0.22, 0.34), (0.46, 0.18, 0.28), "brick", (14.0, 32.0, -8.0)),
+        ((-0.14, 0.52, 0.06), (0.48, 0.20, 0.30), "plaster_dark", (6.0, 12.0, 18.0)),
+        ((-0.88, 0.20, -0.32), (0.42, 0.17, 0.28), "brick_dark", (-10.0, 44.0, 4.0)),
+        ((0.12, 0.24, 0.54), (0.36, 0.17, 0.26), "plaster", (12.0, -26.0, 10.0)),
+        ((1.00, 0.18, -0.24), (0.40, 0.17, 0.27), "stone_dark", (0.0, 16.0, -12.0)),
+        ((-0.64, 0.42, -0.44), (0.44, 0.16, 0.26), "plaster_dark", (-8.0, 12.0, -14.0)),
+        ((0.62, 0.44, -0.36), (0.36, 0.15, 0.24), "brick", (10.0, -22.0, 16.0)),
     )
-    for pos, size, mat, rot in bricks:
+    for pos, size, mat, rot in chunks:
+        b.box(pos, size, mat, basis_from_euler(*rot))
+    # Individual bricks scattered across and around the heap with staggered orientations.
+    for i in range(22):
+        ang = i * 2.399
+        rad = 0.30 + (i % 7) * 0.19
+        x = math.cos(ang) * rad * 1.28
+        z = math.sin(ang) * rad * 0.90
+        y = 0.10 + (i % 5) * 0.075 + max(0.0, 0.26 - rad * 0.16)
+        mat = "brick" if i % 3 else "brick_dark"
+        b.box((x, y, z), (0.165, 0.070, 0.078), mat,
+              basis_from_euler(24.0 * math.sin(i * 1.7), i * 37.0, 18.0 * math.cos(i * 2.1)))
+    # Broken roof tiles, charred beams and splintered timber ends.
+    tiles = (
+        ((0.42, 0.46, 0.30), (0.66, 0.045, 0.48), "roof_dark", (16.0, 24.0, -12.0)),
+        ((-0.36, 0.46, 0.34), (0.44, 0.042, 0.34), "roof", (-12.0, -34.0, 14.0)),
+        ((0.12, 0.58, -0.32), (0.50, 0.040, 0.36), "roof_dark", (22.0, 8.0, 8.0)),
+        ((0.82, 0.26, 0.54), (0.34, 0.038, 0.28), "roof", (8.0, 42.0, -20.0)),
+    )
+    for pos, size, mat, rot in tiles:
         b.box(pos, size, mat, basis_from_euler(*rot))
     for pos, size, rot in (
-        ((-0.22, 0.46, -0.14), (0.98, 0.09, 0.11), (18.0, 28.0, 26.0)),
-        ((0.18, 0.38, 0.34), (0.86, 0.08, 0.10), (-12.0, -40.0, 38.0)),
+        ((-0.22, 0.48, -0.14), (1.02, 0.095, 0.115), (18.0, 28.0, 26.0)),
+        ((0.18, 0.40, 0.36), (0.88, 0.085, 0.105), (-12.0, -40.0, 38.0)),
+        ((-0.82, 0.22, 0.40), (0.72, 0.075, 0.090), (10.0, 32.0, -16.0)),
     ):
         b.box(pos, size, "charred", basis_from_euler(*rot))
-    b.box((0.42, 0.42, 0.28), (0.64, 0.045, 0.50), "roof_dark", basis_from_euler(16.0, 24.0, -12.0))
-    for pos, radii, mat in (
-        ((-1.08, 0.10, 0.34), (0.20, 0.10, 0.16), "rock"),
-        ((0.88, 0.10, 0.52), (0.22, 0.11, 0.17), "rock_dark"),
-        ((0.26, 0.60, -0.06), (0.24, 0.16, 0.22), "brick_dark"),
-        ((-0.60, 0.12, -0.62), (0.18, 0.09, 0.15), "brick"),
+    b.beam((0.26, 0.28, -0.26), (0.90, 0.72, -0.54), 0.070, 0.085, 0.042, 0.052, "charred")
+    b.beam((-0.30, 0.22, 0.42), (-0.92, 0.54, 0.70), 0.060, 0.075, 0.035, 0.045, "wood_dark")
+    for k in range(3):
+        b.beam((0.86, 0.68, -0.50 + k * 0.06), (1.12, 0.76, -0.62 + k * 0.08), 0.020, 0.030, 0.006, 0.008, "charred")
+    # Bent pipe/rebar, stones, dust mounds and plaster crumbs.
+    b.cylinder((-1.12, 0.10, 0.16), (-0.54, 0.58, 0.42), 0.030, 0.026, "steel_dark", 7)
+    b.cylinder((-0.54, 0.58, 0.42), (-0.28, 0.66, 0.32), 0.026, 0.024, "metal_rust", 7)
+    for pos, radii, mat, seed in (
+        ((-1.12, 0.11, 0.34), (0.22, 0.12, 0.18), "rock", 111),
+        ((0.92, 0.12, 0.56), (0.24, 0.12, 0.19), "rock_dark", 112),
+        ((0.30, 0.66, -0.06), (0.26, 0.17, 0.24), "brick_dark", 113),
+        ((-0.62, 0.13, -0.64), (0.20, 0.10, 0.17), "brick", 114),
+        ((-1.32, 0.09, -0.18), (0.18, 0.10, 0.15), "plaster", 115),
+        ((1.18, 0.08, 0.02), (0.16, 0.09, 0.14), "plaster_dark", 116),
     ):
-        b.ellipsoid(pos, radii, mat, 7, 4)
+        b.faceted_rock(pos, radii, mat, seed, 7, 3)
+    for pos, radii, mat in (
+        ((-0.86, 0.07, 0.68), (0.30, 0.08, 0.18), "earth_dark"),
+        ((0.74, 0.06, -0.72), (0.28, 0.07, 0.17), "earth"),
+        ((1.24, 0.05, 0.44), (0.20, 0.06, 0.14), "grass"),
+    ):
+        b.ellipsoid(pos, radii, mat, 8, 4)
 
 
 def _prop_grass_tuft(b: ObjBuilder) -> None:
-    # Low clump of grass blades for MultiMesh scatter, base y=0, height ~0.55.
+    # Low clump of grass blades for MultiMesh scatter, base y=0, height ~0.56.
+    b.ellipsoid((0.0, 0.025, 0.0), (0.15, 0.035, 0.14), "earth_dark", 7, 3)
     blades = (
-        (0.0, 0.0, 0.0, 0.46, 0.16, 0.04, "grass"),
-        (0.10, 0.04, 40.0, 0.38, -0.14, 0.035, "grass"),
-        (-0.10, 0.06, 110.0, 0.42, 0.10, 0.032, "grass"),
-        (0.04, -0.10, 70.0, 0.34, 0.18, 0.030, "straw_dark"),
-        (-0.06, -0.08, 150.0, 0.50, 0.10, 0.038, "grass"),
-        (0.16, -0.04, 20.0, 0.30, 0.20, 0.028, "grass"),
-        (-0.15, 0.0, 90.0, 0.36, -0.12, 0.030, "grass"),
-        (0.02, 0.15, 130.0, 0.28, 0.10, 0.026, "straw"),
-        (-0.02, 0.02, 200.0, 0.52, 0.04, 0.036, "grass"),
+        (0.0, 0.0, 0.0, 0.50, 0.14, 0.042, "grass"),
+        (0.10, 0.04, 40.0, 0.40, -0.14, 0.036, "grass"),
+        (-0.10, 0.06, 110.0, 0.44, 0.10, 0.034, "grass"),
+        (0.04, -0.10, 70.0, 0.36, 0.18, 0.032, "straw_dark"),
+        (-0.06, -0.08, 150.0, 0.52, 0.10, 0.040, "grass"),
+        (0.16, -0.04, 20.0, 0.31, 0.20, 0.030, "grass"),
+        (-0.15, 0.0, 90.0, 0.38, -0.12, 0.032, "grass"),
+        (0.02, 0.15, 130.0, 0.29, 0.10, 0.028, "straw"),
+        (-0.02, 0.02, 200.0, 0.56, 0.03, 0.036, "grass"),
+        (0.13, 0.12, 55.0, 0.33, -0.16, 0.028, "grass"),
+        (-0.15, 0.12, 165.0, 0.37, -0.10, 0.030, "grass"),
+        (-0.04, -0.15, 250.0, 0.34, 0.14, 0.028, "straw_dark"),
+        (0.19, 0.02, 300.0, 0.28, 0.12, 0.024, "grass"),
+        (-0.18, -0.08, 230.0, 0.30, 0.16, 0.026, "straw"),
     )
     for bx, bz, yaw_deg, h, lean, width, mat in blades:
         a = math.radians(yaw_deg)
-        wx = math.cos(a) * width * 0.5
-        wz = math.sin(a) * width * 0.5
+        side = (math.cos(a), 0.0, math.sin(a))
+        lean_dir = (-math.sin(a), 0.0, math.cos(a))
+        wx = side[0] * width * 0.5
+        wz = side[2] * width * 0.5
         p0 = (bx - wx, 0.0, bz - wz)
         p1 = (bx + wx, 0.0, bz + wz)
-        tip = (bx + math.sin(a) * lean, h, bz + math.cos(a) * lean)
-        mid_l = ((p0[0] * 0.55 + tip[0] * 0.45) - wx * 0.35, h * 0.48, (p0[2] * 0.55 + tip[2] * 0.45) - wz * 0.35)
-        mid_r = ((p1[0] * 0.55 + tip[0] * 0.45) + wx * 0.35, h * 0.48, (p1[2] * 0.55 + tip[2] * 0.45) + wz * 0.35)
-        side = (wz, 0.0, -wx)
+        mid_c = (bx + lean_dir[0] * lean * 0.35, h * 0.52, bz + lean_dir[2] * lean * 0.35)
+        mid_l = (mid_c[0] - wx * 0.78, mid_c[1], mid_c[2] - wz * 0.78)
+        mid_r = (mid_c[0] + wx * 0.78, mid_c[1], mid_c[2] + wz * 0.78)
+        tip = (bx + lean_dir[0] * lean, h, bz + lean_dir[2] * lean)
+        out_base = (side[0], 0.25, side[2])
         for sign in (1.0, -1.0):
-            out = (side[0] * sign, 0.2, side[2] * sign)
+            out = (out_base[0] * sign, out_base[1], out_base[2] * sign)
             b.tri(p0, p1, mid_r, mat, out)
             b.tri(p0, mid_r, mid_l, mat, out)
             b.tri(mid_l, mid_r, tip, mat, out)
+        if h > 0.42:
+            # Occasional seed head on the tallest blades.
+            b.ellipsoid((tip[0], tip[1] - 0.015, tip[2]), (0.016, 0.045, 0.016), "straw", 5, 3)
+            b.cylinder((tip[0], tip[1] - 0.05, tip[2]), (tip[0], tip[1] + 0.03, tip[2]), 0.005, 0.004, "straw", 4)
 
 
 def _prop_stone_wall(b: ObjBuilder) -> None:
-    # Dry-stone field wall segment, length ~3.8, height ~1.05, thickness ~0.7.
-    b.box((0.0, 0.10, 0.0), (3.82, 0.20, 0.76), "earth_dark")
-    courses = (
-        (0.34, 0.28, (0.76, 0.74, 0.78, 0.72, 0.76)),
-        (0.64, 0.27, (0.66, 0.78, 0.72, 0.84, 0.76)),
-        (0.93, 0.25, (0.74, 0.82, 0.72, 0.78, 0.70)),
-    )
-    for row_i, (y, h, widths) in enumerate(courses):
-        x = -1.88
+    # Dry-stone field wall: earth core, irregular stacked courses, coping stones, gap and moss.
+    b.box((0.0, 0.10, 0.0), (3.84, 0.20, 0.78), "earth_dark")
+    for base_y, h, widths, offset in (
+        (0.34, 0.29, (0.64, 0.58, 0.70, 0.52, 0.66, 0.70), 0.00),
+        (0.64, 0.28, (0.52, 0.72, 0.60, 0.74, 0.56, 0.64), 0.16),
+        (0.94, 0.26, (0.70, 0.58, 0.68, 0.62, 0.56), 0.06),
+        (1.12, 0.20, (0.48, 0.60, 0.54, 0.44), 0.24),
+    ):
+        x = -1.92 + offset - 0.1
         for col_i, w in enumerate(widths):
+            if x + w > 1.96:
+                w = 1.96 - x
+            if w <= 0.10:
+                continue
             cx = x + w * 0.5
-            x += w
-            jitter = 0.03 if (row_i + col_i) % 2 == 0 else -0.02
-            mat = "stone" if (row_i + col_i) % 3 == 0 else ("stone_dark" if (row_i + col_i) % 3 == 1 else "rock")
-            b.box((cx, y + jitter, (0.03 if col_i % 2 else -0.03)), (w + 0.03, h, 0.64 - (0.04 if col_i % 2 else 0.0)), mat, basis_from_euler(0.0, 2.0 if col_i % 2 else -2.0, 1.5 if row_i % 2 else -1.5))
-    # Coping stones and gap where stones have fallen.
-    for i, x in enumerate((-1.55, -0.82, 0.18, 0.94, 1.60)):
+            x += w + 0.015
+            mat_i = (int(base_y * 100) + col_i) % 4
+            mat = "stone" if mat_i == 0 else ("stone_dark" if mat_i == 1 else "rock")
+            jitter_y = 0.018 * math.sin(col_i * 2.3 + base_y * 9.0)
+            depth = 0.66 - 0.04 * (col_i % 3) + 0.03 * math.sin(col_i * 1.7)
+            zoff = 0.03 * math.sin(col_i * 1.4 + base_y * 4.0)
+            # Main rounded fieldstone plus chipped corner chips.
+            b.faceted_rock((cx, base_y + jitter_y, zoff), (w * 0.48, h * 0.56, depth * 0.5), mat,
+                           200 + int(base_y * 100) * 7 + col_i, 8, 4)
+            if col_i % 2 == 0:
+                b.box((cx, base_y + jitter_y + h * 0.16, zoff), (w * 0.76, h * 0.52, depth * 0.84), mat,
+                      basis_from_euler(0.0, 2.0 * math.sin(col_i), 2.0 * math.cos(col_i + base_y)))
+            # Small infill chinking stones between larger blocks.
+            if col_i % 2 == 1:
+                b.faceted_rock((cx - w * 0.18, base_y - h * 0.28, depth * 0.34), (w * 0.13, h * 0.15, depth * 0.13),
+                               "rock" if mat_i % 2 else "stone_dark", 260 + col_i, 6, 3)
+    # Coping stones along the crest, leaving a broken gap around x=0.2..0.75.
+    for i, x in enumerate((-1.58, -0.86, -0.16, 0.92, 1.58)):
         if i == 2:
             continue
-        b.box((x, 1.09, 0.0), (0.66, 0.16, 0.74), "stone_dark" if i % 2 else "stone", basis_from_euler(0.0, 0.0, 3.0 if i % 2 else -2.0))
-    for pos, radii, mat in (
-        ((-0.54, 0.10, 0.52), (0.26, 0.12, 0.20), "stone"),
-        ((1.96, 0.11, -0.24), (0.24, 0.13, 0.19), "stone_dark"),
-        ((-1.98, 0.09, 0.30), (0.20, 0.10, 0.17), "rock"),
+        mat = "stone_dark" if i % 2 else "stone"
+        b.box((x, 1.22 + 0.015 * math.sin(i * 1.9), 0.01 * (i - 2)), (0.68, 0.17, 0.76), mat,
+              basis_from_euler(1.0 * math.cos(i), 0.0, 2.5 * math.sin(i * 1.4)))
+        b.box((x, 1.32, 0.02), (0.52, 0.055, 0.62), "rock" if i % 2 else "stone_dark",
+              basis_from_euler(0.0, 0.0, -1.8 * math.cos(i)))
+    # Fallen stones and rubble below the gap and at the wall ends.
+    for pos, radii, mat, seed in (
+        ((0.36, 0.10, 0.54), (0.25, 0.15, 0.19), "stone", 301),
+        ((0.56, 0.08, 0.56), (0.17, 0.11, 0.14), "rock", 302),
+        ((0.18, 0.08, 0.60), (0.14, 0.10, 0.12), "stone_dark", 303),
+        ((-0.54, 0.10, 0.50), (0.23, 0.13, 0.18), "stone", 304),
+        ((1.96, 0.11, -0.24), (0.24, 0.14, 0.20), "stone_dark", 305),
+        ((-1.98, 0.09, 0.30), (0.21, 0.11, 0.17), "rock", 306),
+        ((0.24, 0.78, 0.36), (0.24, 0.12, 0.11), "stone_dark", 307),
+        ((-0.60, 0.98, 0.22), (0.20, 0.11, 0.10), "rock", 308),
     ):
-        b.ellipsoid(pos, radii, mat, 7, 4)
-    b.ellipsoid((-1.26, 0.96, 0.06), (0.34, 0.22, 0.34), "moss", 8, 4)
-    b.ellipsoid((1.10, 0.88, -0.20), (0.28, 0.18, 0.30), "moss", 8, 4)
+        b.faceted_rock(pos, radii, mat, seed, 7, 3)
+    # Moss cushions, lichen patches and grass at the base.
+    for pos, radii, mat in (
+        ((-1.26, 0.98, 0.08), (0.36, 0.20, 0.34), "moss"),
+        ((1.10, 0.92, -0.18), (0.30, 0.17, 0.30), "moss"),
+        ((-0.46, 0.36, 0.34), (0.22, 0.16, 0.12), "moss"),
+        ((0.96, 0.34, 0.32), (0.18, 0.12, 0.11), "moss"),
+        ((-1.64, 0.20, 0.40), (0.14, 0.09, 0.10), "moss"),
+    ):
+        b.ellipsoid(pos, radii, mat, 9, 4)
+    for pos, radii in (
+        ((-1.44, 0.07, 0.50), (0.26, 0.07, 0.16)),
+        ((1.42, 0.07, 0.48), (0.24, 0.07, 0.15)),
+        ((0.02, 0.07, 0.52), (0.20, 0.06, 0.13)),
+        ((-0.72, 0.06, -0.44), (0.20, 0.06, 0.13)),
+    ):
+        b.ellipsoid(pos, radii, "grass", 8, 4)
 
 
 # Shared soldier part definitions and composition helpers.
@@ -2024,68 +4117,75 @@ def _fmt(value: float) -> str:
 
 def render_obj(b: ObjBuilder) -> "tuple[str, str]":
     """Render OBJ + MTL text for a builder without touching the filesystem."""
-    verts: List[Vec3] = []
-    norms: List[Vec3] = []
-    uvs: List[Tuple[float, float]] = []
-    v_index: Dict[Tuple[str, str, str], int] = {}
-    n_index: Dict[Tuple[str, str, str], int] = {}
-    t_index: Dict[Tuple[str, str], int] = {}
-    faces_by_mat: "OrderedDict[str, List[Tuple[int, int, int, int, int, int, int, int, int]]]" = OrderedDict()
-
-    def add_vert(p: Vec3) -> int:
-        key = (_fmt(p[0]), _fmt(p[1]), _fmt(p[2]))
-        idx = v_index.get(key)
-        if idx is None:
-            idx = len(verts) + 1
-            v_index[key] = idx
-            verts.append(p)
-        return idx
-
-    def add_norm(n: Vec3) -> int:
-        key = (_fmt(n[0]), _fmt(n[1]), _fmt(n[2]))
-        idx = n_index.get(key)
-        if idx is None:
-            idx = len(norms) + 1
-            n_index[key] = idx
-            norms.append(n)
-        return idx
-
-    def add_uv(p: Vec3, n: Vec3) -> int:
-        ax, ay, az = abs(n[0]), abs(n[1]), abs(n[2])
-        longest = max(ax, ay, az)
-        # Treat near-equal components as ties so tiny libm differences cannot
-        # flip the projection axis between platforms.
-        if ay >= longest - 1.0e-4:
-            u, v = p[0], p[2]
-        elif ax >= longest - 1.0e-4:
-            u, v = p[2], p[1]
-        else:
-            u, v = p[0], p[1]
-        u *= 0.5
-        v *= 0.5
-        key = (_fmt(u), _fmt(v))
-        idx = t_index.get(key)
-        if idx is None:
-            idx = len(uvs) + 1
-            t_index[key] = idx
-            uvs.append((u, v))
-        return idx
+    # Deduplicate and sort vertex/UV/normal tables by their formatted keys so
+    # output is byte-identical across platforms even when libm rounding changes
+    # the order in which equal geometry is first encountered.
+    verts_by_key: Dict[Tuple[str, str, str], Vec3] = {}
+    norms_by_key: Dict[Tuple[str, str, str], Vec3] = {}
+    uvs_by_key: Dict[Tuple[str, str], Tuple[float, float]] = {}
+    raw_faces_by_mat: "OrderedDict[str, List[Tuple[Tuple[str, str, str], Tuple[str, str], Tuple[str, str], Tuple[str, str, str], Tuple[str, str], Tuple[str, str], Tuple[str, str, str], Tuple[str, str], Tuple[str, str]]]]" = (
+        OrderedDict()
+    )
 
     for mat, tris in b.tris.items():
         if mat not in MATERIALS:
             raise KeyError(f"unknown material: {mat}")
-        out_faces = faces_by_mat.setdefault(mat, [])
+        out_raw = raw_faces_by_mat.setdefault(mat, [])
         for tri in tris:
-            idxs = []
+            corner_keys = []
             for pos, normal in tri:
                 if vlen(normal) < 1.0e-6:
                     normal = (0.0, 1.0, 0.0)
                 n = vnorm(normal)
-                idxs.append((add_vert(pos), add_uv(pos, n), add_norm(n)))
-            if len({i for i, _, _ in idxs}) < 3:
+                vkey = (_fmt(pos[0]), _fmt(pos[1]), _fmt(pos[2]))
+                verts_by_key.setdefault(vkey, pos)
+                ax, ay, az = abs(n[0]), abs(n[1]), abs(n[2])
+                longest = max(ax, ay, az)
+                # Treat near-equal components as ties so tiny libm differences cannot
+                # flip the projection axis between platforms.
+                if ay >= longest - 1.0e-4:
+                    u, v = pos[0], pos[2]
+                elif ax >= longest - 1.0e-4:
+                    u, v = pos[2], pos[1]
+                else:
+                    u, v = pos[0], pos[1]
+                u *= 0.5
+                v *= 0.5
+                tkey = (_fmt(u), _fmt(v))
+                uvs_by_key.setdefault(tkey, (u, v))
+                nkey = (_fmt(n[0]), _fmt(n[1]), _fmt(n[2]))
+                norms_by_key.setdefault(nkey, n)
+                corner_keys.append((vkey, tkey, nkey))
+            if len({corner_keys[0][0], corner_keys[1][0], corner_keys[2][0]}) < 3:
                 continue
+            out_raw.append(
+                (
+                    corner_keys[0][0], corner_keys[1][0], corner_keys[2][0],
+                    corner_keys[0][1], corner_keys[1][1], corner_keys[2][1],
+                    corner_keys[0][2], corner_keys[1][2], corner_keys[2][2],
+                )
+            )
+
+    vkeys_sorted = sorted(verts_by_key.keys())
+    tkeys_sorted = sorted(uvs_by_key.keys())
+    nkeys_sorted = sorted(norms_by_key.keys())
+    v_remap = {key: index + 1 for index, key in enumerate(vkeys_sorted)}
+    t_remap = {key: index + 1 for index, key in enumerate(tkeys_sorted)}
+    n_remap = {key: index + 1 for index, key in enumerate(nkeys_sorted)}
+    verts = [verts_by_key[key] for key in vkeys_sorted]
+    uvs = [uvs_by_key[key] for key in tkeys_sorted]
+    norms = [norms_by_key[key] for key in nkeys_sorted]
+
+    faces_by_mat: "OrderedDict[str, List[Tuple[int, int, int, int, int, int, int, int, int]]]" = OrderedDict()
+    for mat, raw_faces in raw_faces_by_mat.items():
+        out_faces = faces_by_mat.setdefault(mat, [])
+        for entry in raw_faces:
             out_faces.append(
-                (idxs[0][0], idxs[1][0], idxs[2][0], idxs[0][1], idxs[1][1], idxs[2][1], idxs[0][2], idxs[1][2], idxs[2][2])
+                (
+                    v_remap[entry[0]], v_remap[entry[1]], v_remap[entry[2]],
+                    t_remap[entry[3]], t_remap[entry[4]], t_remap[entry[5]],
+                    n_remap[entry[6]], n_remap[entry[7]], n_remap[entry[8]],
+                )
             )
 
     used_mats = [m for m, f in faces_by_mat.items() if f]
@@ -2116,7 +4216,6 @@ def render_obj(b: ObjBuilder) -> "tuple[str, str]":
             mtl_lines.append(f"Ke {r * 0.45:.6f} {g * 0.45:.6f} {b_ * 0.45:.6f}")
         mtl_lines.append("")
     return "\n".join(obj_lines) + "\n", "\n".join(mtl_lines) + "\n"
-
 
 def build_all(out_dir: Path, check: bool = False) -> List[Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
