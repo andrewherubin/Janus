@@ -2,6 +2,8 @@ extends Node3D
 
 ## Playable 3D mission skeleton: move, shoot, complete objectives in order, extract.
 
+const MissionHudScript = preload("res://game/src/ui/mission_hud.gd")
+
 const MOVE_SPEED := 6.0
 const GRAVITY := 18.0
 var _mouse_sensitivity := 0.002
@@ -112,6 +114,8 @@ var _sync_snapshot_timer := 2.0
 const PLAYER_BLEEDOUT_SECONDS := 30.0
 const PLAYER_HIT_INVULN := 0.35
 const PLAYER_REVIVE_HP := 40
+var _hud
+var _hud_hidden_by_player := false
 var _hud_status: Label
 var _hud_prompt: Label
 var _hud_waypoint: Label
@@ -305,6 +309,10 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey:
 		var key := event as InputEventKey
+		if key.pressed and not key.echo and key.keycode == KEY_H:
+			_toggle_hud_visibility()
+			_mark_input_handled()
+			return
 		if key.pressed and not key.echo and key.keycode == KEY_R and not _is_local_player_dead():
 			_start_reload()
 		return
@@ -420,7 +428,7 @@ func _physics_process(delta: float) -> void:
 		_reload_remaining = maxf(0.0, _reload_remaining - delta)
 		if _reload_remaining <= 0.0:
 			_ammo_in_mag = _magazine_size
-			_hit_feedback = "Reloaded."
+			_notify_feedback("Reloaded.", MissionHudScript.COLOR_MUTED)
 	_update_objective_interaction(delta)
 	_update_feedback_fx(delta)
 	var direction := Vector3.ZERO
@@ -3796,6 +3804,7 @@ func _dismiss_briefing() -> void:
 		_briefing_layer.queue_free()
 		_briefing_layer = null
 	_apply_mouse_mode()
+	_sync_hud_visibility()
 
 
 func _toggle_pause_menu() -> void:
@@ -3811,6 +3820,7 @@ func _open_pause_menu() -> void:
 	_pause_active = true
 	_aiming = false
 	_apply_mouse_mode()
+	_sync_hud_visibility()
 	_pause_layer = CanvasLayer.new()
 	_pause_layer.name = "PauseLayer"
 	_pause_layer.layer = 4
@@ -3882,12 +3892,27 @@ func _close_pause_menu(recapture: bool = true) -> void:
 		_apply_mouse_mode()
 	else:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_sync_hud_visibility()
 
 
 func _update_feedback_fx(delta: float) -> void:
 	_damage_flash = maxf(0.0, _damage_flash - delta * 1.8)
-	if _damage_flash_rect != null:
-		_damage_flash_rect.color = Color(0.7, 0.05, 0.05, _damage_flash * 0.35)
+	if _hud != null:
+		_hud.set_damage_flash(_damage_flash)
+		_hud.tick_events(delta)
+		var vitals := _local_vitals()
+		_hud.set_low_health_vignette(
+			MissionHudScript.low_health_vignette_alpha(
+				int(vitals.get("hp", 0)), str(vitals.get("state", "alive")), _world_anim_t
+			)
+		)
+	elif _damage_flash_rect != null:
+		_damage_flash_rect.color = Color(
+			MissionHudScript.COLOR_DAMAGE_FLASH.r,
+			MissionHudScript.COLOR_DAMAGE_FLASH.g,
+			MissionHudScript.COLOR_DAMAGE_FLASH.b,
+			_damage_flash * MissionHudScript.DAMAGE_FLASH_ALPHA
+		)
 	_hit_marker_timer = maxf(0.0, _hit_marker_timer - delta)
 	_muzzle_flash_timer = maxf(0.0, _muzzle_flash_timer - delta)
 	if _muzzle_flash != null:
@@ -3903,15 +3928,12 @@ func _update_feedback_fx(delta: float) -> void:
 		var target_fov := lerpf(BASE_CAMERA_FOV, ads_fov, _aim_blend)
 		_camera.fov = lerpf(_camera.fov, target_fov, clampf(delta * 12.0, 0.0, 1.0))
 	if _crosshair_label != null:
-		if _hit_marker_timer > 0.0:
-			_crosshair_label.text = "X"
-			_crosshair_label.add_theme_color_override("font_color", Color(1.0, 0.4, 0.3, 1.0))
-		elif _aim_blend > 0.55:
-			_crosshair_label.text = "·"
-			_crosshair_label.add_theme_color_override("font_color", Color(0.88, 0.86, 0.78, 0.62))
-		else:
-			_crosshair_label.text = "+"
-			_crosshair_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.9))
+		var reticle := MissionHudScript.reticle_state(
+			_aim_blend, _hit_marker_timer, _reload_remaining, _is_local_player_dead()
+		)
+		_crosshair_label.visible = bool(reticle.get("visible", true))
+		_crosshair_label.text = str(reticle.get("text", ""))
+		_crosshair_label.add_theme_color_override("font_color", reticle.get("color", MissionHudScript.COLOR_BONE) as Color)
 	_weapon_recoil = lerpf(_weapon_recoil, 0.0, clampf(delta * 9.0, 0.0, 1.0))
 	var moving := false
 	if _player != null:
@@ -3975,23 +3997,17 @@ func _update_feedback_fx(delta: float) -> void:
 				var dir := to_src.normalized()
 				var forward_dot := cam_forward.dot(dir)
 				var right_dot := cam_right.dot(dir)
-				var txt := "HIT FROM BEHIND"
-				if forward_dot > 0.5:
-					txt = "HIT FROM FRONT"
-				elif forward_dot < -0.5:
-					txt = "HIT FROM BEHIND"
-				elif right_dot > 0:
-					txt = "HIT FROM RIGHT"
-				else:
-					txt = "HIT FROM LEFT"
-				_damage_dir_label.text = txt
+				_damage_dir_label.text = MissionHudScript.damage_direction_text(forward_dot, right_dot)
 			else:
-				_damage_dir_label.text = "HIT!"
+				_damage_dir_label.text = "HIT"
 		else:
 			_damage_dir_label.text = ""
 	_banner_timer = maxf(0.0, _banner_timer - delta)
-	if _banner_label != null and _banner_timer <= 0.0:
-		_banner_label.text = ""
+	if _banner_label != null:
+		if _banner_timer <= 0.0:
+			_banner_label.text = ""
+		else:
+			_banner_label.modulate.a = MissionHudScript.banner_alpha(_banner_timer)
 	_update_waypoint()
 	_world_anim_t += delta
 	_update_weather_fx(delta)
@@ -4088,106 +4104,40 @@ func _spawn_reinforcement_wave() -> void:
 	for i in range(positions.size()):
 		var enemy_id := str(enemy_ids[(i + 1) % max(1, enemy_ids.size())])
 		_spawn_enemy(base_index + i, positions[i], enemy_id)
-	_hit_feedback = "Reinforcements arrived! Stay sharp."
+	_notify_feedback("Reinforcements arrived! Stay sharp.", MissionHudScript.COLOR_AMBER)
 
 
 func _build_hud() -> void:
-	var layer := CanvasLayer.new()
-	layer.name = "HudLayer"
-	layer.layer = 2
-	add_child(layer)
+	if _hud == null:
+		_hud = MissionHudScript.new()
+		_hud.build(self)
+	_hud_status = _hud.objective_label
+	_hud_prompt = _hud.prompt_label
+	_hud_waypoint = _hud.waypoint_label
+	_waypoint_layer = _hud.waypoint_layer
+	_waypoint_labels.clear()
+	_interact_progress = _hud.interact_progress
+	_banner_label = _hud.banner_label
+	_damage_flash_rect = _hud.damage_flash_rect
+	_damage_dir_label = _hud.damage_dir_label
+	_crosshair_label = _hud.crosshair_label
+	MissionInput.allow_gameplay_mouse(_hud.layer)
 
-	var margin := MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 20)
-	margin.add_theme_constant_override("margin_top", 20)
-	margin.add_theme_constant_override("margin_right", 20)
-	margin.add_theme_constant_override("margin_bottom", 20)
-	layer.add_child(margin)
 
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 8)
-	margin.add_child(vbox)
+func _toggle_hud_visibility() -> void:
+	_hud_hidden_by_player = not _hud_hidden_by_player
+	_sync_hud_visibility()
 
-	var hud_panel := PanelContainer.new()
-	var hud_style := StyleBoxFlat.new()
-	hud_style.bg_color = Color(0.08, 0.1, 0.08, 0.55)
-	hud_style.border_color = Color(0.45, 0.48, 0.36, 0.8)
-	hud_style.set_border_width_all(1)
-	hud_style.set_corner_radius_all(2)
-	hud_style.set_content_margin_all(10)
-	hud_panel.add_theme_stylebox_override("panel", hud_style)
-	vbox.add_child(hud_panel)
 
-	var hud_vbox := VBoxContainer.new()
-	hud_vbox.add_theme_constant_override("separation", 4)
-	hud_panel.add_child(hud_vbox)
+func _sync_hud_visibility() -> void:
+	if _hud != null:
+		_hud.set_hidden(_briefing_active or _pause_active or _hud_hidden_by_player)
 
-	_hud_status = Label.new()
-	_hud_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hud_vbox.add_child(_hud_status)
 
-	_hud_prompt = Label.new()
-	_hud_prompt.add_theme_font_size_override("font_size", 22)
-	_hud_prompt.add_theme_color_override("font_color", Color(0.95, 0.9, 0.6, 1))
-	hud_vbox.add_child(_hud_prompt)
-
-	_hud_waypoint = Label.new()
-	_hud_waypoint.add_theme_font_size_override("font_size", 17)
-	_hud_waypoint.add_theme_color_override("font_color", Color(0.8, 0.95, 0.8, 1))
-	hud_vbox.add_child(_hud_waypoint)
-
-	_interact_progress = ProgressBar.new()
-	_interact_progress.custom_minimum_size = Vector2(320, 18)
-	_interact_progress.min_value = 0.0
-	_interact_progress.max_value = 100.0
-	_interact_progress.value = 0.0
-	_interact_progress.visible = false
-	hud_vbox.add_child(_interact_progress)
-
-	var help := Label.new()
-	help.text = "WASD move | Mouse look | LMB shoot | RMB aim | R reload | Hold E interact | Esc pause/menu"
-	help.add_theme_color_override("font_color", Color(0.82, 0.84, 0.78, 0.9))
-	hud_vbox.add_child(help)
-
-	_damage_flash_rect = ColorRect.new()
-	_damage_flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_damage_flash_rect.color = Color(0.7, 0.05, 0.05, 0.0)
-	_damage_flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(_damage_flash_rect)
-	layer.move_child(_damage_flash_rect, 0)
-
-	_crosshair_label = Label.new()
-	_crosshair_label.text = "+"
-	_crosshair_label.add_theme_font_size_override("font_size", 28)
-	_crosshair_label.set_anchors_preset(Control.PRESET_CENTER)
-	_crosshair_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_crosshair_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	layer.add_child(_crosshair_label)
-
-	_waypoint_layer = Control.new()
-	_waypoint_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_waypoint_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(_waypoint_layer)
-
-	_damage_dir_label = Label.new()
-	_damage_dir_label.text = ""
-	_damage_dir_label.add_theme_font_size_override("font_size", 20)
-	_damage_dir_label.add_theme_color_override("font_color", Color(1.0, 0.4, 0.35, 1.0))
-	_damage_dir_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_damage_dir_label.offset_top = -80
-	_damage_dir_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	layer.add_child(_damage_dir_label)
-
-	_banner_label = Label.new()
-	_banner_label.text = ""
-	_banner_label.add_theme_font_size_override("font_size", 30)
-	_banner_label.add_theme_color_override("font_color", Color(0.95, 0.9, 0.55, 1.0))
-	_banner_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_banner_label.offset_top = 80
-	_banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	layer.add_child(_banner_label)
-	MissionInput.allow_gameplay_mouse(layer)
+func _notify_feedback(text_value: String, color: Color = Color(0.90, 0.89, 0.82, 0.95)) -> void:
+	_hit_feedback = text_value
+	if _hud != null:
+		_hud.push_event(text_value, color)
 
 
 func _update_enemies(delta: float) -> void:
@@ -4268,7 +4218,7 @@ func _update_enemies(delta: float) -> void:
 			if _has_line_of_sight_to_player(node.global_position + Vector3(0, 1.0, 0)):
 				var dmg := int(enemy.get("damage", 10))
 				_apply_player_damage(dmg)
-				_hit_feedback = "%s fired! (-%d)" % [str(enemy.get("name", "Enemy")), dmg]
+				_notify_feedback("%s fired! (-%d)" % [str(enemy.get("name", "Enemy")), dmg], MissionHudScript.COLOR_RUST)
 				_damage_flash = 1.0
 				_last_damage_source = node.global_position
 				_damage_dir_timer = 1.2
@@ -5058,22 +5008,22 @@ func _start_reload() -> void:
 	if _reload_remaining > 0.0:
 		return
 	if _ammo_in_mag >= _magazine_size:
-		_hit_feedback = "Magazine full."
+		_notify_feedback("Magazine full.", MissionHudScript.COLOR_MUTED)
 		return
 	_reload_remaining = maxf(0.1, _reload_time)
-	_hit_feedback = "Reloading..."
+	_notify_feedback("Reloading...", MissionHudScript.COLOR_MUTED)
 
 
 func _shoot() -> void:
 	if _camera == null:
 		return
 	if _reload_remaining > 0.0:
-		_hit_feedback = "Reloading..."
+		_notify_feedback("Reloading...", MissionHudScript.COLOR_MUTED)
 		return
 	if _fire_cooldown > 0.0:
 		return
 	if _ammo_in_mag <= 0:
-		_hit_feedback = "Empty - press R to reload."
+		_notify_feedback("Empty - press R to reload.", MissionHudScript.COLOR_AMBER)
 		return
 	_fire_cooldown = maxf(0.05, _fire_rate)
 	_ammo_in_mag -= 1
@@ -5135,9 +5085,9 @@ func _shoot() -> void:
 		return
 	_spawn_impact_fx(end_pos, false, hit_normal)
 	if hit.is_empty():
-		_hit_feedback = "Miss."
+		_notify_feedback("Miss.", MissionHudScript.COLOR_DIM)
 		return
-	_hit_feedback = "Hit cover."
+	_notify_feedback("Hit cover.", MissionHudScript.COLOR_MUTED)
 
 
 func _request_damage_enemy(enemy_index: int) -> void:
@@ -5227,10 +5177,10 @@ func _apply_enemy_damage(enemy_index: int, hp: int, alive: bool, damage: int) ->
 					body_mesh.material_override = m2
 			)
 	if alive:
-		_hit_feedback = "Hit %s for %d." % [enemy_name, damage]
+		_notify_feedback("Hit %s for %d." % [enemy_name, damage], MissionHudScript.COLOR_AMBER)
 		_hit_marker_timer = 0.2
 	else:
-		_hit_feedback = "%s down." % enemy_name
+		_notify_feedback("%s down." % enemy_name, MissionHudScript.COLOR_OLIVE)
 		_hit_marker_timer = 0.35
 		var node := enemy.get("node") as Node3D
 		if node != null:
@@ -5456,18 +5406,19 @@ func _perform_extract() -> void:
 		get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
 
 
-func _show_banner(text: String, color: Color = Color(0.95, 0.9, 0.55, 1.0)) -> void:
+func _show_banner(text_value: String, color: Color = Color(0.90, 0.89, 0.82, 0.95)) -> void:
 	if _banner_label != null:
-		_banner_label.text = text
+		_banner_label.text = text_value
 		_banner_label.add_theme_color_override("font_color", color)
-		_banner_timer = 2.5
+		_banner_label.modulate.a = 1.0
+		_banner_timer = MissionHudScript.BANNER_LIFETIME
 
 
 func _mark_objective_complete(index: int) -> void:
 	if index < 0 or index >= _objective_markers.size():
 		return
 	var marker := _objective_markers[index]
-	_show_banner("OBJECTIVE COMPLETE", Color(0.6, 1.0, 0.6, 1.0))
+	_show_banner("OBJECTIVE COMPLETE", MissionHudScript.COLOR_OLIVE)
 	var spinner := marker.get_node_or_null("Spinner")
 	if spinner == null:
 		return
@@ -5706,9 +5657,13 @@ func _ensure_waypoint_label(key: String) -> Label:
 	if _waypoint_labels.has(key):
 		return _waypoint_labels[key] as Label
 	var l := Label.new()
-	l.add_theme_font_size_override("font_size", 14)
-	l.add_theme_color_override("font_color", Color(0.95, 0.95, 0.8, 1))
+	l.add_theme_font_size_override("font_size", MissionHudScript.MARKER_FONT_SIZE)
+	l.add_theme_color_override("font_color", MissionHudScript.COLOR_MUTED)
+	l.add_theme_color_override("font_outline_color", MissionHudScript.outline_color())
+	l.add_theme_constant_override("outline_size", MissionHudScript.OUTLINE_SIZE)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.custom_minimum_size = Vector2(MissionHudScript.MARKER_WIDTH, 0.0)
 	if _waypoint_layer != null:
 		_waypoint_layer.add_child(l)
 	_waypoint_labels[key] = l
@@ -5718,22 +5673,23 @@ func _ensure_waypoint_label(key: String) -> Label:
 func _update_screen_marker(key: String, world_pos: Vector3, text: String, color: Color, show: bool) -> void:
 	var l := _ensure_waypoint_label(key)
 	l.visible = show
-	if not show or _camera == null or _player == null:
+	if not show:
 		return
 	l.text = text
 	l.add_theme_color_override("font_color", color)
+	if _camera == null or _player == null:
+		return
 	var cam_xform := _camera.global_transform
 	var local := cam_xform.affine_inverse() * world_pos
 	var behind := local.z > 0.0
 	var screen_pos := _camera.unproject_position(world_pos)
 	var viewport_size := get_viewport().get_visible_rect().size
-	var margin := 36.0
+	var margin := MissionHudScript.MARKER_MARGIN
 	if behind:
-		screen_pos.y = viewport_size.y - margin
-		screen_pos.x = viewport_size.x - clampf(screen_pos.x, margin, viewport_size.x - margin)
+		screen_pos.y = viewport_size.y - margin * 2.0
 	screen_pos.x = clampf(screen_pos.x, margin, viewport_size.x - margin)
 	screen_pos.y = clampf(screen_pos.y, margin, viewport_size.y - margin)
-	l.position = screen_pos - Vector2(30, 10)
+	l.position = screen_pos - MissionHudScript.MARKER_LABEL_OFFSET
 
 
 func _update_player_visuals(delta: float) -> void:
@@ -5800,51 +5756,61 @@ func _update_waypoint() -> void:
 			_interact_progress.value = clampf((_objective_progress / _objective_progress_target) * 100.0, 0.0, 100.0)
 		elif show_reload:
 			_interact_progress.value = clampf((1.0 - (_reload_remaining / _reload_time)) * 100.0, 0.0, 100.0)
+		if _hud != null:
+			_hud.sync_prompt_visibility()
 	if _hud_waypoint == null or _player == null:
 		return
-	var target_pos := Vector3.ZERO
-	var label := ""
+	var objective_state: Array = []
 	var next_obj := -1
 	for i in range(GameState.objectives.size()):
-		if not GameState.objectives[i].is_completed():
+		var obj: ObjectiveData = GameState.objectives[i]
+		objective_state.append({
+			"kind": str(obj.kind),
+			"description": str(obj.description),
+			"completed": obj.is_completed(),
+		})
+		if next_obj < 0 and not obj.is_completed():
 			next_obj = i
-			break
-	# update objective markers
+	var can_extract := GameState.can_extract()
+	var plan := MissionHudScript.marker_plan(objective_state, next_obj, can_extract)
 	for i in range(GameState.objectives.size()):
 		var key := "obj_%d" % i
-		var show := i < _objective_markers.size()
+		var spec: Dictionary = plan.get(key, {}) as Dictionary
+		var show := bool(spec.get("show", false)) and i < _objective_markers.size()
 		var pos := Vector3.ZERO
 		if show:
-			pos = (_objective_markers[i] as Node3D).global_position + Vector3(0, 1.8, 0)
-		var obj: ObjectiveData = GameState.objectives[i]
-		var done := obj.is_completed()
-		var is_next := (i == next_obj)
-		var txt := "OBJ %d%s" % [i + 1, " ✓" if done else ""]
-		if is_next:
-			txt = "NEXT OBJ %d" % (i + 1)
-		var col := Color(0.6, 1.0, 0.6, 1.0) if done else (Color(1.0, 0.95, 0.55, 1.0) if is_next else Color(0.9, 0.85, 0.75, 0.9))
-		_update_screen_marker(key, pos, txt, col, show)
-	# extraction marker
+			pos = (_objective_markers[i] as Node3D).position + Vector3(0, 1.8, 0)
+		_update_screen_marker(
+			key,
+			pos,
+			str(spec.get("text", "")),
+			spec.get("color", MissionHudScript.COLOR_AMBER) as Color,
+			show
+		)
 	if _extraction_area != null:
-		var can_extract := GameState.can_extract()
-		var etxt := "EXTRACT" if can_extract else "EXTRACT (locked)"
-		var ecol := Color(0.6, 1.0, 0.6, 1.0) if can_extract else Color(0.8, 0.8, 0.8, 0.8)
-		_update_screen_marker("extract", _extraction_area.global_position + Vector3(0, 2.5, 0), etxt, ecol, true)
-
+		var extract_spec: Dictionary = plan.get("extract", {}) as Dictionary
+		_update_screen_marker(
+			"extract",
+			_extraction_area.position + Vector3(0, 2.5, 0),
+			str(extract_spec.get("text", "EXTRACT")),
+			extract_spec.get("color", MissionHudScript.COLOR_DIM) as Color,
+			bool(extract_spec.get("show", true))
+		)
+	var target_pos := Vector3.ZERO
+	var label := ""
+	var has_target := false
 	if next_obj >= 0 and next_obj < _objective_markers.size():
-		target_pos = (_objective_markers[next_obj] as Node3D).global_position
-		var kind := str(GameState.objectives[next_obj].kind).to_upper()
-		label = "Next objective: OBJ %d [%s]" % [next_obj + 1, kind]
-	elif not GameState.can_extract() and _extraction_area != null:
-		target_pos = _extraction_area.global_position
-		label = "Next: Clear remaining enemies"
+		target_pos = (_objective_markers[next_obj] as Node3D).position
+		label = "OBJ %d" % (next_obj + 1)
+		has_target = true
 	elif _extraction_area != null:
-		target_pos = _extraction_area.global_position
-		label = "Next: Extraction"
-	else:
+		target_pos = _extraction_area.position
+		label = "EXTRACT" if can_extract else "EXTRACT LOCKED"
+		has_target = true
+	if not has_target:
 		_hud_waypoint.text = ""
 		return
-	var to_target := target_pos - _player.global_position
+	var to_target := target_pos - _player.position
 	to_target.y = 0.0
 	var dist := to_target.length()
 	var dir_text := ""
@@ -5866,7 +5832,7 @@ func _update_waypoint() -> void:
 				dir_text = "right"
 			else:
 				dir_text = "left"
-	_hud_waypoint.text = "%s | %dm %s" % [label, int(round(dist)), dir_text]
+	_hud_waypoint.text = MissionHudScript.format_waypoint(label, dist, dir_text)
 
 
 func _mission_header_lines() -> Array[String]:
@@ -5885,103 +5851,139 @@ func _mission_header_lines() -> Array[String]:
 
 
 func _refresh_hud() -> void:
-	var lines: Array[String] = _mission_header_lines()
-	var active_merc := GameState.get_active_merc()
-	var alive := 0
-	for enemy in _enemies:
-		if bool(enemy.get("alive", false)):
-			alive += 1
-	lines.append("Enemies remaining: %d" % alive)
-	for i in range(GameState.objectives.size()):
-		var obj: ObjectiveData = GameState.objectives[i]
-		var done := "DONE" if obj.is_completed() else "TODO"
-		lines.append("[%s] %d. %s" % [done, i + 1, obj.description])
+	var alive := _alive_enemy_count()
 	var can_extract := GameState.can_extract()
-	lines.append("Extraction: %s" % ("READY" if can_extract else "LOCKED"))
 	if _extraction_mat != null:
 		_extraction_mat.albedo_color = Color(0.36, 0.49, 0.34, 0.96) if can_extract else Color(0.42, 0.41, 0.38, 0.95)
 	if _extraction_label != null:
 		_extraction_label.text = "EXTRACTION POINT (READY - Hold E)" if can_extract else "EXTRACTION POINT (LOCKED)"
 		_extraction_label.modulate = Color(0.76, 0.90, 0.72, 1.0) if can_extract else Color(0.92, 0.88, 0.76, 1.0)
-	var hp_parts: Array[String] = []
-	for peer_id in _player_hp_by_peer.keys():
-		var pid := int(peer_id)
-		var hp := int(_player_hp_by_peer[peer_id])
-		var state := str(_player_state_by_peer.get(peer_id, "alive"))
-		var tag := "you" if pid == multiplayer.get_unique_id() else "p%d" % pid
-		if SessionNet != null and SessionNet.players.has(pid):
-			tag = str(SessionNet.players[pid].get("name", tag))
-			if pid == multiplayer.get_unique_id():
-				tag += "(you)"
-		if state == "downed":
-			var bleed := float(_player_bleedout_by_peer.get(peer_id, 0.0))
-			hp_parts.append("%s:%d(%s %.0fs)" % [tag, hp, state, bleed])
-		else:
-			hp_parts.append("%s:%d(%s)" % [tag, hp, state])
-	if not hp_parts.is_empty():
-		hp_parts.sort()
-		lines.append("Players: %s" % " | ".join(hp_parts))
-	elif active_merc != null:
-		lines.append("Health: %d/%d" % [active_merc.health, active_merc.max_health])
-	var ammo_text := "%d/%d" % [_ammo_in_mag, _magazine_size]
-	if _reload_remaining > 0.0:
-		ammo_text += " (reloading %.1fs)" % _reload_remaining
-	elif _ammo_in_mag == 0:
-		ammo_text += " (EMPTY - press R)"
-	elif _ammo_in_mag <= maxi(1, _magazine_size / 4):
-		ammo_text += " (LOW)"
-	var weapon_line := "Weapon: %s | Ammo: %s" % [_weapon_name, ammo_text]
-	if active_merc != null:
-		weapon_line = "Merc: %s (%s) | %s" % [active_merc.display_name(), IdentityRules.role_title(active_merc.class_type), weapon_line]
-	lines.append(weapon_line)
-	var local_pid := multiplayer.get_unique_id()
-	var local_hp := int(_player_hp_by_peer.get(local_pid, _default_player_hp()))
-	var local_state := str(_player_state_by_peer.get(local_pid, "alive"))
-	if local_state == "downed":
-		lines.append("!! DOWNED - crawl to ally or wait for revive !!")
-	elif local_hp > 0 and local_hp <= 30:
-		lines.append("!! LOW HEALTH - find cover !!")
-	if _hit_feedback != "":
-		lines.append(_hit_feedback)
-	_hud_status.text = "\n".join(lines)
-
+	if _hud == null:
+		return
+	var objective_state: Array = []
+	for i in range(GameState.objectives.size()):
+		var obj: ObjectiveData = GameState.objectives[i]
+		objective_state.append({
+			"kind": str(obj.kind),
+			"description": str(obj.description),
+			"completed": obj.is_completed(),
+		})
+	var local_vitals := _local_vitals()
+	var local_state := str(local_vitals.get("state", "alive"))
 	var revive_target := _near_downed_peer()
-	local_state = str(_player_state_by_peer.get(multiplayer.get_unique_id(), "alive"))
-	if local_state == "downed":
-		var bleed := float(_player_bleedout_by_peer.get(multiplayer.get_unique_id(), 0.0))
-		_hud_prompt.text = "DOWNED - wait for revive (%.0fs)" % bleed
-	elif local_state == "dead":
-		_hud_prompt.text = "KIA - waiting for mission end..."
-	elif revive_target != -1:
-		var revive_name := "teammate"
+	var revive_name := ""
+	if revive_target != -1:
+		revive_name = "teammate"
 		if SessionNet != null and SessionNet.players.has(revive_target):
 			revive_name = str(SessionNet.players[revive_target].get("name", revive_name))
-		_hud_prompt.text = "Press E to revive %s (p%d)" % [revive_name, revive_target]
-	elif _near_objective_index >= 0 and _near_objective_index < GameState.objectives.size():
-		var obj: ObjectiveData = GameState.objectives[_near_objective_index]
-		if obj.is_completed():
-			_hud_prompt.text = "Objective already completed."
-		elif obj.kind == "eliminate" and not _all_enemies_dead():
-			_hud_prompt.text = "Objective 2: eliminate all enemies (%d left)." % _alive_enemy_count()
-		elif obj.kind == "eliminate":
-			_hud_prompt.text = "Press E to confirm objective: %s" % obj.description
-		else:
-			if _objective_progress_index == _near_objective_index and _objective_progress_target > 0.0:
-				var pct := int(clampf(_objective_progress / _objective_progress_target, 0.0, 1.0) * 100.0)
-				_hud_prompt.text = "Hold E... %d%%  (%s)" % [pct, obj.description]
-			else:
-				_hud_prompt.text = "Hold E to secure: %s" % obj.description
-	elif _near_extraction:
-		if _objective_progress_index == 999 and _objective_progress_target > 0.0:
-			var pct2 := int(clampf(_objective_progress / _objective_progress_target, 0.0, 1.0) * 100.0)
-			_hud_prompt.text = "Hold E to extract... %d%%" % pct2
-		else:
-			_hud_prompt.text = "Hold E to extract" if GameState.can_extract() else "Extraction locked - complete all objectives."
-	else:
-		if GameState.can_extract():
-			_hud_prompt.text = "All objectives complete. Go to the EXTRACTION beacon (marked landing zone)."
-		else:
-			_hud_prompt.text = ""
+	var near_objective := _near_objective_index >= 0 and _near_objective_index < GameState.objectives.size()
+	var near_kind := ""
+	var near_description := ""
+	var near_completed := false
+	if near_objective:
+		var near_obj: ObjectiveData = GameState.objectives[_near_objective_index]
+		near_kind = str(near_obj.kind)
+		near_description = str(near_obj.description)
+		near_completed = near_obj.is_completed()
+	var holding_objective := (
+		near_objective
+		and _objective_progress_index == _near_objective_index
+		and _objective_progress_target > 0.0
+	)
+	var hold_percent := 0
+	if holding_objective:
+		hold_percent = int(clampf(_objective_progress / _objective_progress_target, 0.0, 1.0) * 100.0)
+	var extraction_holding := _objective_progress_index == 999 and _objective_progress_target > 0.0
+	var extraction_percent := 0
+	if extraction_holding:
+		extraction_percent = int(clampf(_objective_progress / _objective_progress_target, 0.0, 1.0) * 100.0)
+	var prompt_state := MissionHudScript.format_prompt({
+		"local_state": local_state,
+		"bleedout": float(local_vitals.get("bleedout", 0.0)),
+		"revive_target": revive_target,
+		"revive_name": revive_name,
+		"near_objective": near_objective,
+		"objective_completed": near_completed,
+		"objective_kind": near_kind,
+		"objective_description": near_description,
+		"eliminate_remaining": alive,
+		"holding_objective": holding_objective,
+		"hold_percent": hold_percent,
+		"near_extraction": _near_extraction,
+		"can_extract": can_extract,
+		"extraction_holding": extraction_holding,
+		"extraction_percent": extraction_percent,
+	})
+	_hud.refresh({
+		"objectives": objective_state,
+		"alive_enemies": alive,
+		"can_extract": can_extract,
+		"local_hp": int(local_vitals.get("hp", 0)),
+		"local_max_hp": int(local_vitals.get("max_hp", 100)),
+		"local_state": local_state,
+		"local_bleedout": float(local_vitals.get("bleedout", 0.0)),
+		"teammates": _hud_teammates(),
+		"weapon_name": _weapon_name,
+		"ammo": _ammo_in_mag,
+		"magazine": _magazine_size,
+		"reload_remaining": _reload_remaining,
+		"prompt": prompt_state,
+	})
+	_sync_hud_visibility()
+
+
+func _local_peer_id() -> int:
+	if is_inside_tree() and multiplayer != null:
+		return multiplayer.get_unique_id()
+	return 1
+
+
+func _local_vitals() -> Dictionary:
+	var local_pid := _local_peer_id()
+	var active_merc := GameState.get_active_merc()
+	var max_hp := 100
+	if active_merc != null:
+		max_hp = maxi(1, int(active_merc.max_health))
+	var hp := max_hp
+	var state := "alive"
+	var bleed := 0.0
+	if _player_hp_by_peer.size() > 1 or _player_state_by_peer.size() > 1:
+		hp = int(_player_hp_by_peer.get(local_pid, max_hp))
+		state = str(_player_state_by_peer.get(local_pid, "alive"))
+		bleed = float(_player_bleedout_by_peer.get(local_pid, 0.0))
+	elif active_merc != null:
+		hp = int(active_merc.health)
+		if str(active_merc.state) == "dead":
+			state = "dead"
+	elif _player_hp_by_peer.has(local_pid):
+		hp = int(_player_hp_by_peer[local_pid])
+		state = str(_player_state_by_peer.get(local_pid, "alive"))
+		bleed = float(_player_bleedout_by_peer.get(local_pid, 0.0))
+	return {"hp": hp, "max_hp": max_hp, "state": state, "bleedout": bleed}
+
+
+func _hud_teammates() -> Array:
+	var teammates: Array = []
+	if _player_hp_by_peer.size() <= 1:
+		return teammates
+	var local_pid := _local_peer_id()
+	var keys: Array = _player_hp_by_peer.keys()
+	keys.sort()
+	for key in keys:
+		var pid := int(key)
+		if pid == local_pid:
+			continue
+		var peer_name := "P%d" % pid
+		if SessionNet != null and SessionNet.players.has(pid):
+			peer_name = str(SessionNet.players[pid].get("name", peer_name))
+		teammates.append({
+			"peer_id": pid,
+			"name": peer_name,
+			"hp": int(_player_hp_by_peer[key]),
+			"state": str(_player_state_by_peer.get(pid, "alive")),
+			"bleedout": float(_player_bleedout_by_peer.get(pid, 0.0)),
+		})
+	return teammates
 
 
 func _alive_enemy_count() -> int:
