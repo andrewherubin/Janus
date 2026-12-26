@@ -1237,9 +1237,87 @@ func _mark_objective_complete(index: int) -> void:
 			(child as MeshInstance3D).material_override = mat
 
 
-func _on_peer_connected(_peer_id: int) -> void:
-	if multiplayer.is_server():
-		_send_snapshot_to(_peer_id)
+func _on_peer_connected(peer_id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	_ensure_net_player(peer_id)
+	_send_snapshot_to(peer_id)
+	rpc("_sync_player_roster", _serialize_player_roster())
+
+
+func _ensure_net_player(peer_id: int) -> void:
+	if _players_by_peer.has(peer_id):
+		return
+	var player := CharacterBody3D.new()
+	player.name = "Player_%d" % peer_id
+	var idx := _players_by_peer.size()
+	var spawn_positions := [Vector3(0, 1.2, 10), Vector3(2, 1.2, 10), Vector3(-2, 1.2, 10), Vector3(4, 1.2, 10)]
+	player.position = spawn_positions[idx % spawn_positions.size()]
+	add_child(player)
+
+	var body := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.4
+	capsule.height = 1.6
+	body.shape = capsule
+	player.add_child(body)
+
+	var mesh := MeshInstance3D.new()
+	var cap_mesh := CapsuleMesh.new()
+	cap_mesh.radius = 0.35
+	cap_mesh.height = 1.4
+	mesh.mesh = cap_mesh
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.2, 0.45, 0.9, 1.0)
+	mesh.material_override = mat
+	player.add_child(mesh)
+
+	var name_label := Label3D.new()
+	var pname := "P%d" % peer_id
+	if SessionNet != null and SessionNet.players.has(peer_id):
+		pname = str(SessionNet.players[peer_id].get("name", pname))
+	name_label.text = pname
+	name_label.position = Vector3(0, 1.2, 0)
+	name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	player.add_child(name_label)
+
+	_players_by_peer[peer_id] = player
+	if not _player_hp_by_peer.has(peer_id):
+		_player_hp_by_peer[peer_id] = _default_player_hp()
+	if not _player_state_by_peer.has(peer_id):
+		_player_state_by_peer[peer_id] = "alive"
+	if not _player_bleedout_by_peer.has(peer_id):
+		_player_bleedout_by_peer[peer_id] = 0.0
+
+
+func _serialize_player_roster() -> Array:
+	var arr: Array = []
+	for key in _players_by_peer.keys():
+		var pid := int(key)
+		arr.append({
+			"peer_id": pid,
+			"hp": int(_player_hp_by_peer.get(pid, _default_player_hp())),
+			"state": str(_player_state_by_peer.get(pid, "alive")),
+			"bleedout": float(_player_bleedout_by_peer.get(pid, 0.0)),
+		})
+	return arr
+
+
+@rpc("authority", "reliable")
+func _sync_player_roster(entries: Array) -> void:
+	for item in entries:
+		if typeof(item) != TYPE_DICTIONARY:
+			continue
+		var d: Dictionary = item
+		var pid := int(d.get("peer_id", 0))
+		if pid <= 0:
+			continue
+		if not _players_by_peer.has(pid):
+			_ensure_net_player(pid)
+		_player_hp_by_peer[pid] = int(d.get("hp", _default_player_hp()))
+		_player_state_by_peer[pid] = str(d.get("state", "alive"))
+		_player_bleedout_by_peer[pid] = float(d.get("bleedout", 0.0))
+	_refresh_hud()
 
 
 func _on_peer_disconnected(peer_id: int) -> void:

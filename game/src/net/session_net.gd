@@ -192,10 +192,6 @@ func _hello(player_name: String, protocol_version: String, game_version: String 
 		_reject_join.rpc_id(sender, "version_mismatch (host=%s you=%s)" % [GAME_VERSION, game_version])
 		peer.disconnect_peer(sender)
 		return
-	if mission_active:
-		_reject_join.rpc_id(sender, "late_join_rejected")
-		peer.disconnect_peer(sender)
-		return
 	if players.size() >= (MAX_CLIENTS + 1):
 		_reject_join.rpc_id(sender, "party_full")
 		peer.disconnect_peer(sender)
@@ -204,10 +200,13 @@ func _hello(player_name: String, protocol_version: String, game_version: String 
 		"peer_id": sender,
 		"id": "p_%d" % sender,
 		"name": player_name,
-		"locked": false,
+		"locked": bool(mission_active),
 		"connected": true,
 	}
 	_broadcast_lobby()
+	# Late join: send current mission state so client can enter mission and resync.
+	if mission_active:
+		_start_mission_rpc.rpc_id(sender, contract_data)
 
 
 @rpc("authority", "reliable")
