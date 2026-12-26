@@ -48,6 +48,38 @@ python tools/build_textures.py --out game/assets/textures
 python tools/build_textures.py --check
 ```
 
+## Release Packaging and Verification
+
+```bash
+python tools/build_release.py
+python tools/build_release.py --repo-root . --out-dir dist
+python tools/build_release.py --repo-root . --out-dir dist --verify
+```
+
+Stdlib-only and offline. Reads `VERSION` without editing it and writes into
+`dist/` by default (gitignored):
+
+- `Janus-<version>.zip` - deterministic Windows release archive (sorted entries,
+  fixed `1980-01-01` timestamps/permissions/mode, deflate level 9, LF-safe
+  manifest metadata). Includes tracked release files via `git ls-files`, with a
+  sorted filesystem fallback when the source tree is not a git checkout.
+  Excludes `.git`, `.godot`, `.venv`, `.worktrees`, `dist`, `__pycache__`,
+  `.pytest_cache`, `htmlcov`, generated `*.import`/`*.pyc`, and the output
+  directory; committed tracked `.uid` files remain included.
+- `Janus-<version>.json` - manifest (schema version 1, format
+  `janus-release-manifest`) with `VERSION`, source commit/dirty/unavailable
+  state, deterministic archive metadata, per-file size/SHA-256 list, and
+  package size/SHA-256.
+- `SHA256SUMS.txt` - LF-only `<sha256>  <filename>` checksums covering both the
+  package and manifest.
+
+`--verify` recomputes checksums, checks the manifest schema and package
+identity, validates deterministic ZIP metadata, confirms every archive entry
+matches the manifest file list/size/hash, and checks the packaged `VERSION`
+matches the repository `VERSION`. Any tampering or missing artifact exits
+non-zero. Release packaging is not yet wired into the installer or updater;
+those still consume the existing update paths (V1-092 follow-up).
+
 ## Run Tests
 
 ```bash
