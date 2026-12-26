@@ -1,0 +1,43 @@
+# Janus materials for wrecked_truck
+newmtl steel_dark
+Kd 0.100000 0.110000 0.110000
+Ks 0.300000 0.300000 0.300000
+Ns 45.00
+d 1.000
+illum 2
+
+newmtl metal_rust
+Kd 0.340000 0.210000 0.130000
+Ks 0.120000 0.120000 0.120000
+Ns 22.00
+d 1.000
+illum 2
+
+newmtl charred
+Kd 0.110000 0.100000 0.090000
+Ks 0.020000 0.020000 0.020000
+Ns 5.00
+d 1.000
+illum 2
+
+newmtl wood_dark
+Kd 0.180000 0.120000 0.080000
+Ks 0.050000 0.050000 0.050000
+Ns 12.00
+d 1.000
+illum 2
+
+newmtl canvas_dark
+Kd 0.290000 0.270000 0.200000
+Ks 0.030000 0.030000 0.030000
+Ns 8.00
+d 1.000
+illum 2
+
+newmtl rock_dark
+Kd 0.250000 0.250000 0.230000
+Ks 0.030000 0.030000 0.030000
+Ns 8.00
+d 1.000
+illum 2
+
