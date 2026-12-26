@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="site/logo.svg" alt="Janus logo" width="180" />
+</p>
+
 # Janus
 
 [![CI](https://github.com/andrewherubin/Janus/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/andrewherubin/Janus/actions/workflows/ci.yml)

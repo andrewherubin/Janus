@@ -28,6 +28,15 @@ func _build_ui() -> void:
 	vbox.add_theme_constant_override("separation", 12)
 	margin.add_child(vbox)
 
+	var logo_tex := load("res://game/assets/logo.svg")
+	if logo_tex != null:
+		var logo := TextureRect.new()
+		logo.texture = logo_tex
+		logo.custom_minimum_size = Vector2(96, 96)
+		logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		vbox.add_child(logo)
+
 	var title := Label.new()
 	title.text = "JANUS - HUB"
 	title.add_theme_font_size_override("font_size", 40)
