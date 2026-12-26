@@ -134,7 +134,7 @@ func test_start_mission_and_recruit_clear_last_reward_summary() -> void:
 	_complete_all_objectives()
 	assert_eq(_state.extract_all(), "completed")
 	assert_false(_state.last_reward_summary.is_empty())
-	var recruited := _state.recruit_merc("marksman", 55)
+	var recruited: MercenaryData = _state.recruit_merc("marksman", 55)
 	assert_is_not_null(recruited)
 	assert_true(_state.last_reward_summary.is_empty())
 	var persisted: Dictionary = _state.save_service.load_profile()
@@ -226,7 +226,7 @@ func test_fail_and_abort_never_grant_xp_or_levels() -> void:
 	var abort_rewards: Dictionary = (abort_last.get("data", {}) as Dictionary).get("rewards", {})
 	assert_eq(int(abort_rewards.get("total_player_xp", -1)), 0)
 
-	var survivor := _state.recruit_merc("marksman", 77)
+	var survivor: MercenaryData = _state.recruit_merc("marksman", 77)
 	assert_is_not_null(survivor)
 	_state.start_mission(contract)
 	_state.roster[0].state = "dead"

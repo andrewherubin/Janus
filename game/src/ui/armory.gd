@@ -415,7 +415,7 @@ func _specialization_summary(merc: MercenaryData) -> String:
 	var unlocked_text := "none"
 	if not unlocked_names.is_empty():
 		unlocked_text = ", ".join(unlocked_names)
-	var summary := "Specializations: %s  |  Mission XP bonus: +%d%%" % [unlocked_text, bonus_percent]
+	var summary := "Specializations: %s  |  +%d%% mission XP" % [unlocked_text, bonus_percent]
 	var requirements := ProgressionRules.get_specialization_requirements(merc.class_type)
 	var next_parts: Array[String] = []
 	for spec_id in requirements.keys():
