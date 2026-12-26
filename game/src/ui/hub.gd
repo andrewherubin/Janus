@@ -6,6 +6,9 @@ var _status: Label
 var _detail: Label
 var _next_step: Label
 var _identity_label: Label
+var _specialization_label: Label
+var _player_progress_label: Label
+var _player_level_chip: PanelContainer
 var _reveal_label: Label
 var _reveal_stats_label: Label
 var _reveal_name_label: Label
@@ -61,6 +64,9 @@ func _build_ui() -> void:
 		"Manage your roster, review field looks, and recruit new mercenaries. Permadeath is permanent."
 	)
 	var header_right := header["right"] as HBoxContainer
+	_player_level_chip = UITheme.make_chip("PLAYER LV 1", UITheme.COLOR_GOLD, false)
+	_player_level_chip.name = "PlayerLevelChip"
+	header_right.add_child(_player_level_chip)
 	_capacity_chip = UITheme.make_chip("ROSTER 0 / 3", UITheme.COLOR_GOLD, false)
 	_capacity_chip.name = "CapacityChip"
 	header_right.add_child(_capacity_chip)
@@ -87,9 +93,12 @@ func _build_ui() -> void:
 
 	var status_panel := UITheme.make_panel("status", 10)
 	root.add_child(status_panel)
+	var status_col := VBoxContainer.new()
+	status_col.add_theme_constant_override("separation", 2)
+	status_panel.add_child(status_col)
 	var status_row := HBoxContainer.new()
 	status_row.add_theme_constant_override("separation", 16)
-	status_panel.add_child(status_row)
+	status_col.add_child(status_row)
 	_next_step = UITheme.make_label("", UITheme.FONT_SMALL, UITheme.COLOR_GOLD, true)
 	_next_step.name = "NextStep"
 	_next_step.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -98,6 +107,9 @@ func _build_ui() -> void:
 	_status.name = "StatusLabel"
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	status_row.add_child(_status)
+	_player_progress_label = UITheme.make_label("", UITheme.FONT_MICRO, UITheme.COLOR_GOLD, false)
+	_player_progress_label.name = "PlayerProgressLabel"
+	status_col.add_child(_player_progress_label)
 
 	var body := HBoxContainer.new()
 	body.name = "HubBody"
@@ -219,10 +231,19 @@ func _build_ui() -> void:
 	identity_panel.name = "IdentityPanel"
 	cv.add_child(identity_panel)
 
+	var identity_v := VBoxContainer.new()
+	identity_v.add_theme_constant_override("separation", 4)
+	identity_panel.add_child(identity_v)
+
 	_identity_label = UITheme.make_label("No mercenaries yet.\nPick a class on the right and recruit your first mercenary.", UITheme.FONT_SMALL, UITheme.COLOR_TEXT, true)
 	_identity_label.name = "IdentityLabel"
 	_identity_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	identity_panel.add_child(_identity_label)
+	identity_v.add_child(_identity_label)
+
+	_specialization_label = UITheme.make_label("Specializations: none", UITheme.FONT_MICRO, UITheme.COLOR_INFO, true)
+	_specialization_label.name = "SpecializationLabel"
+	_specialization_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	identity_v.add_child(_specialization_label)
 
 	# Right: recruitment panel
 	var right := UITheme.make_panel("panel", 14)
@@ -504,6 +525,7 @@ func _refresh_identity_panel() -> void:
 		_hp_label.text = "HP -"
 		_hp_bar.value = 0.0
 		_identity_label.text = "No mercenaries yet.\nPick a class on the right and recruit your first mercenary."
+		_specialization_label.text = "Specializations: none"
 		return
 	_portrait.visible = true
 	_portrait.set_merc(merc)
@@ -556,6 +578,44 @@ func _refresh_identity_panel() -> void:
 		RosterRules.get_class_capacity(merc.class_type),
 	])
 	_identity_label.text = "\n".join(lines)
+	_specialization_label.text = _specialization_summary(merc)
+
+
+func _specialization_summary(merc: MercenaryData) -> String:
+	var unlocked := ProgressionRules.get_unlocked_specializations(merc.class_type, merc.level)
+	var bonus_percent := ProgressionRules.specialization_xp_bonus_percent(merc.class_type, merc.level)
+	var unlocked_names: Array[String] = []
+	for spec_id in unlocked:
+		var effect := ProgressionRules.get_specialization_effect(spec_id)
+		unlocked_names.append(str(effect.get("name", spec_id)))
+	var unlocked_text := "none"
+	if not unlocked_names.is_empty():
+		unlocked_text = ", ".join(unlocked_names)
+	var summary := "Specializations: %s  |  Mission XP bonus: +%d%%" % [unlocked_text, bonus_percent]
+	var requirements := ProgressionRules.get_specialization_requirements(merc.class_type)
+	var next_parts: Array[String] = []
+	for spec_id in requirements.keys():
+		var spec_key := str(spec_id)
+		if unlocked.has(spec_key):
+			continue
+		var effect := ProgressionRules.get_specialization_effect(spec_key)
+		next_parts.append("%s at Lv %d (%s)" % [
+			str(effect.get("name", spec_key)),
+			int(requirements[spec_id]),
+			_specialization_bonus_text(effect),
+		])
+	if not next_parts.is_empty():
+		summary += "\nNext unlock: " + ", ".join(next_parts)
+	else:
+		summary += "\nAll class specializations unlocked."
+	return summary
+
+
+func _specialization_bonus_text(effect: Dictionary) -> String:
+	var percent := int(effect.get("xp_bonus_percent", 0))
+	if percent > 0:
+		return "+%d%% mission XP" % percent
+	return "no bonus"
 
 
 func _refresh() -> void:
@@ -569,6 +629,17 @@ func _refresh() -> void:
 		_status.text += "  |  Last mission: %s" % GameState.last_result
 	UITheme.set_chip_text(_capacity_chip, "ROSTER %d / 3" % roster_count)
 	UITheme.restyle_chip(_capacity_chip, UITheme.COLOR_WARNING if roster_count >= 3 else UITheme.COLOR_GOLD)
+	UITheme.set_chip_text(_player_level_chip, "PLAYER LV %d" % GameState.player_level)
+	var player_floor := ProgressionRules.total_xp_for_level(GameState.player_level)
+	var player_next := ProgressionRules.total_xp_for_level(GameState.player_level + 1)
+	var player_into := maxi(0, GameState.player_xp - player_floor)
+	var player_needed := maxi(1, player_next - player_floor)
+	_player_progress_label.text = "Player XP: %d  |  %d / %d to next level  |  Contract reward x%.2f" % [
+		GameState.player_xp,
+		player_into,
+		player_needed,
+		ContractRules.reward_multiplier_for_level(GameState.player_level),
+	]
 	if roster_count == 0:
 		_next_step.text = "NEXT STEP: Recruit your first mercenary, then open Armory / Deploy."
 	elif roster_count >= 3:

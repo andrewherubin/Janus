@@ -52,6 +52,22 @@ func test_load_missing_returns_default_profile() -> void:
 	assert_true(profile.has("profile"))
 	assert_eq(int(profile["profile"]["version"]), 2)
 	assert_eq(profile["profile"]["era_pref"], "wwii")
+	assert_eq(int(profile["profile"]["player_xp"]), 0)
+	assert_eq(int(profile["profile"]["player_level"]), 1)
+
+
+func test_roundtrip_preserves_player_progress_and_reward_summary() -> void:
+	var profile: Dictionary = _service.default_profile()
+	profile["profile"]["player_xp"] = 180
+	profile["profile"]["player_level"] = 2
+	profile["last_reward_summary"] = {"outcome": "partial", "total_player_xp": 15}
+	profile["mission_reward_claimed"] = true
+	assert_true(_service.save_profile(profile))
+	var loaded: Dictionary = _service.load_profile()
+	assert_eq(int(loaded["profile"]["player_xp"]), 180)
+	assert_eq(int(loaded["profile"]["player_level"]), 2)
+	assert_eq(int((loaded["last_reward_summary"] as Dictionary).get("total_player_xp", -1)), 15)
+	assert_true(bool(loaded.get("mission_reward_claimed", false)))
 
 
 func test_save_and_load_roundtrip_preserves_roster() -> void:

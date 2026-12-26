@@ -57,6 +57,10 @@ func equip(item_id: String) -> bool:
 	return true
 
 
+func unlocked_specializations() -> Array[String]:
+	return ProgressionRules.get_unlocked_specializations(class_type, level)
+
+
 func to_dict() -> Dictionary:
 	IdentityRules.ensure_identity(self)
 	return {
@@ -70,6 +74,7 @@ func to_dict() -> Dictionary:
 		"bleed_timer": bleed_timer,
 		"state": state,
 		"equipment": equipment.duplicate(),
+		"unlocked_specializations": unlocked_specializations(),
 		"name": name,
 		"callsign": callsign,
 		"origin": origin,

@@ -31,6 +31,45 @@ class TestProfileValidation:
         profile = default_profile()
         assert validate_profile(profile) is True
         assert profile["version"] == 2
+        assert profile["profile"]["player_xp"] == 0
+        assert profile["profile"]["player_level"] == 1
+
+    def test_roundtrip_preserves_player_progression_and_reward_summary(self, tmp_path):
+        profile = default_profile()
+        profile["profile"]["player_xp"] = 120
+        profile["profile"]["player_level"] = 2
+        profile["last_reward_summary"] = {
+            "outcome": "completed",
+            "total_merc_xp": 120,
+            "total_player_xp": 60,
+            "player_level_after": 2,
+        }
+        profile["mission_reward_claimed"] = True
+        save_profile(profile, tmp_path)
+        loaded = get_profile(tmp_path)
+        assert validate_profile(loaded) is True
+        assert loaded["profile"]["player_xp"] == 120
+        assert loaded["profile"]["player_level"] == 2
+        assert loaded["last_reward_summary"]["total_player_xp"] == 60
+        assert loaded["mission_reward_claimed"] is True
+
+    def test_legacy_profile_without_player_fields_still_loads(self, tmp_path):
+        legacy = {
+            "version": 2,
+            "profile": {
+                "id": "legacy",
+                "version": 2,
+                "era_pref": "wwii",
+                "roster": [],
+            },
+            "deployment_journal": {"entries": []},
+            "settings": {"difficulty": "normal", "sound_enabled": True},
+        }
+        (tmp_path / "save.json").write_text(json.dumps(legacy), encoding="utf-8")
+        loaded = get_profile(tmp_path)
+        assert validate_profile(loaded) is True
+        assert "player_xp" not in loaded["profile"]
+        assert loaded["profile"]["roster"] == []
 
     @pytest.mark.parametrize("data", [None, [], "profile", {"version": 2}])
     def test_invalid_shapes_rejected(self, data):

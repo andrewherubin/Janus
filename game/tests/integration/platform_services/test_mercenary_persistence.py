@@ -23,6 +23,19 @@ class TestMercenaryIdentityPersistence:
         loaded = Mercenary.from_dict(reloaded["profile"]["roster"][0])
         assert loaded.to_dict() == merc.to_dict()
 
+    def test_generated_specialization_unlocks_are_serialized_and_reloaded(self, tmp_path):
+        merc = recruit_merc(rng_seed=733, level=3, class_type="specialist")
+        payload = merc.to_dict()
+        assert payload["unlocked_specializations"] == ["misc_mastery"]
+        profile = get_profile(tmp_path)
+        profile["profile"]["roster"] = [payload]
+        save_profile(profile, tmp_path)
+
+        reloaded = get_profile(tmp_path)
+        loaded = Mercenary.from_dict(reloaded["profile"]["roster"][0])
+        assert loaded.level == 3
+        assert loaded.to_dict()["unlocked_specializations"] == ["misc_mastery"]
+
     def test_legacy_v2_mercenary_entry_loads_and_migrates(self, tmp_path):
         profile = get_profile(tmp_path)
         profile["profile"]["roster"] = [

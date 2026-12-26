@@ -170,3 +170,111 @@ func test_legacy_save_migrates_identity_and_persists_on_save() -> void:
 	assert_eq(reloaded.roster[0].callsign, migrated_callsign)
 	assert_true(IdentityRules.has_complete_identity(reloaded.roster[0]))
 	reloaded.free()
+
+
+func test_player_progression_and_reward_summary_persist() -> void:
+	_state.player_xp = 120
+	_state.player_level = 2
+	_state.last_reward_summary = {"outcome": "completed", "total_player_xp": 60}
+	_state.mission_reward_claimed = true
+	assert_true(_state.save())
+
+	var persisted: Dictionary = _state.save_service.load_profile()
+	var persisted_profile: Dictionary = persisted.get("profile", {})
+	assert_eq(int(persisted_profile.get("player_xp", -1)), 120)
+	assert_eq(int(persisted_profile.get("player_level", -1)), 2)
+	assert_eq(int((persisted.get("last_reward_summary", {}) as Dictionary).get("total_player_xp", -1)), 60)
+	assert_true(bool(persisted.get("mission_reward_claimed", false)))
+
+	var reloaded = GameStateScript.new()
+	reloaded.save_service = SaveServiceScript.new(_save_path, _journal_path)
+	reloaded.load_profile_state()
+	assert_eq(reloaded.player_xp, 120)
+	assert_eq(reloaded.player_level, 2)
+	assert_eq(int(reloaded.last_reward_summary.get("total_player_xp", -1)), 60)
+	assert_true(reloaded.mission_reward_claimed)
+	reloaded.free()
+
+
+func test_legacy_save_with_player_level_only_migrates_to_xp() -> void:
+	var legacy_service = SaveServiceScript.new(_save_path, _journal_path)
+	var legacy_profile: Dictionary = legacy_service.default_profile()
+	legacy_profile["profile"]["starter_created"] = true
+	legacy_profile["profile"]["player_level"] = 4
+	legacy_profile["profile"].erase("player_xp")
+	assert_true(legacy_service.save_profile(legacy_profile))
+
+	var migrated = GameStateScript.new()
+	migrated.save_service = SaveServiceScript.new(_save_path, _journal_path)
+	migrated.load_profile_state()
+	assert_eq(migrated.player_level, 4)
+	assert_eq(migrated.player_xp, ProgressionRules.total_xp_for_level(4))
+	assert_true(migrated.save())
+	migrated.free()
+
+	var reloaded = GameStateScript.new()
+	reloaded.save_service = SaveServiceScript.new(_save_path, _journal_path)
+	reloaded.load_profile_state()
+	assert_eq(reloaded.player_level, 4)
+	assert_eq(reloaded.player_xp, 475)
+	reloaded.free()
+
+
+func test_corrupt_player_fields_fall_back_safely() -> void:
+	var legacy_service = SaveServiceScript.new(_save_path, _journal_path)
+	var legacy_profile: Dictionary = legacy_service.default_profile()
+	legacy_profile["profile"]["starter_created"] = true
+	legacy_profile["profile"]["player_xp"] = "corrupt"
+	legacy_profile["profile"]["player_level"] = -3
+	legacy_profile["last_reward_summary"] = "not a dictionary"
+	assert_true(legacy_service.save_profile(legacy_profile))
+
+	var loaded = GameStateScript.new()
+	loaded.save_service = SaveServiceScript.new(_save_path, _journal_path)
+	loaded.load_profile_state()
+	assert_eq(loaded.player_xp, 0)
+	assert_eq(loaded.player_level, 1)
+	assert_true(loaded.last_reward_summary.is_empty())
+	assert_true(loaded.save())
+	loaded.free()
+
+	var reloaded = GameStateScript.new()
+	reloaded.save_service = SaveServiceScript.new(_save_path, _journal_path)
+	reloaded.load_profile_state()
+	assert_eq(reloaded.player_xp, 0)
+	assert_eq(reloaded.player_level, 1)
+	assert_true(reloaded.last_reward_summary.is_empty())
+	reloaded.free()
+
+
+func test_legacy_save_without_player_fields_loads_defaults_and_saves_them() -> void:
+	var legacy_save := {
+		"version": 2,
+		"profile": {
+			"id": "legacy-profile",
+			"version": 2,
+			"era_pref": "wwii",
+			"roster": [],
+		},
+		"deployment_journal": {"entries": []},
+		"settings": {"difficulty": "normal", "sound_enabled": true, "fullscreen": true},
+	}
+	var file := FileAccess.open(_save_path, FileAccess.WRITE)
+	assert_is_not_null(file)
+	file.store_string(JSON.stringify(legacy_save))
+	file.close()
+
+	var loaded = GameStateScript.new()
+	loaded.save_service = SaveServiceScript.new(_save_path, _journal_path)
+	loaded.load_profile_state()
+	assert_eq(loaded.player_xp, 0)
+	assert_eq(loaded.player_level, 1)
+	assert_true(loaded.save())
+	loaded.free()
+
+	var reloaded = GameStateScript.new()
+	reloaded.save_service = SaveServiceScript.new(_save_path, _journal_path)
+	reloaded.load_profile_state()
+	assert_eq(reloaded.player_xp, 0)
+	assert_eq(reloaded.player_level, 1)
+	reloaded.free()

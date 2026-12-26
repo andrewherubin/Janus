@@ -97,6 +97,8 @@ class Mercenary:
 
     def to_dict(self) -> Dict[str, Any]:
         """Serialize persistent mercenary state including identity fields."""
+        from core.progression import get_unlocked_specializations
+
         self.ensure_identity()
         payload: Dict[str, Any] = {
             "uuid": self.uuid,
@@ -109,6 +111,7 @@ class Mercenary:
             "bleed_timer": self.bleed_timer,
             "state": self.state,
             "equipment": list(self.equipment),
+            "unlocked_specializations": get_unlocked_specializations(self.class_type, self.level),
         }
         for field_name in IDENTITY_FIELDS:
             payload[field_name] = getattr(self, field_name)
