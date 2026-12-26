@@ -496,11 +496,32 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 	col.shape = shape
 	enemy.add_child(col)
 
+	var gun := MeshInstance3D.new()
+	var gun_box := BoxMesh.new()
+	gun_box.size = Vector3(0.08, 0.08, 0.5)
+	gun.mesh = gun_box
+	var gmat := StandardMaterial3D.new()
+	gmat.albedo_color = Color(0.15, 0.15, 0.15, 1.0)
+	gun.material_override = gmat
+	gun.position = Vector3(0.28, 0.35, -0.35)
+	enemy.add_child(gun)
+
 	var label := Label3D.new()
-	label.text = "%s HP:%d" % [enemy_name, max_health]
-	label.position = Vector3(0, 1.2, 0)
+	label.text = "%s  HP %d/%d" % [enemy_name, max_health, max_health]
+	label.position = Vector3(0, 1.25, 0)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.modulate = Color(1.0, 0.85, 0.8, 1.0)
 	enemy.add_child(label)
+
+	var hp_bar := MeshInstance3D.new()
+	var hp_box := BoxMesh.new()
+	hp_box.size = Vector3(0.8, 0.06, 0.04)
+	hp_bar.mesh = hp_box
+	var hbmat := StandardMaterial3D.new()
+	hbmat.albedo_color = Color(0.25, 0.85, 0.3, 1.0)
+	hp_bar.material_override = hbmat
+	hp_bar.position = Vector3(0, 1.05, 0)
+	enemy.add_child(hp_bar)
 
 	_enemies.append({
 		"index": index,
@@ -508,9 +529,11 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 		"id": enemy_id,
 		"name": enemy_name,
 		"health": max_health,
+		"max_health": max_health,
 		"armor": armor,
 		"alive": true,
 		"label": label,
+		"hp_bar": hp_bar,
 		"fire_cooldown": 1.0 + float(index) * 0.2,
 		"damage": int(enemy_def.get("damage", 10)),
 	})
@@ -970,8 +993,29 @@ func _build_weapon_view() -> void:
 	var mmat := StandardMaterial3D.new()
 	mmat.albedo_color = Color(0.1, 0.1, 0.1, 1.0)
 	muzzle.material_override = mmat
-	muzzle.position = Vector3(0.28, -0.22, -0.95)
+	muzzle.position = Vector3(_weapon_base_pos.x, _weapon_base_pos.y, _weapon_base_pos.z - 0.4)
 	_camera.add_child(muzzle)
+
+	# stock / magazine silhouette for weapon identity
+	var stock := MeshInstance3D.new()
+	var stock_box := BoxMesh.new()
+	stock_box.size = Vector3(0.09, 0.12, 0.25)
+	stock.mesh = stock_box
+	var smat := StandardMaterial3D.new()
+	smat.albedo_color = Color(0.22, 0.18, 0.14, 1.0)
+	stock.material_override = smat
+	stock.position = _weapon_base_pos + Vector3(0, -0.03, 0.28)
+	_camera.add_child(stock)
+
+	var mag := MeshInstance3D.new()
+	var mag_box := BoxMesh.new()
+	mag_box.size = Vector3(0.05, 0.18, 0.1)
+	mag.mesh = mag_box
+	var magmat := StandardMaterial3D.new()
+	magmat.albedo_color = Color(0.14, 0.14, 0.14, 1.0)
+	mag.material_override = magmat
+	mag.position = _weapon_base_pos + Vector3(0, -0.16, -0.05)
+	_camera.add_child(mag)
 
 	_muzzle_flash = MeshInstance3D.new()
 	var flash_box := BoxMesh.new()
@@ -983,7 +1027,7 @@ func _build_weapon_view() -> void:
 	fmat.emission = Color(1.0, 0.75, 0.25, 1.0)
 	fmat.emission_energy_multiplier = 2.0
 	_muzzle_flash.material_override = fmat
-	_muzzle_flash.position = Vector3(0.28, -0.22, -1.08)
+	_muzzle_flash.position = Vector3(_weapon_base_pos.x, _weapon_base_pos.y, _weapon_base_pos.z - 0.53)
 	_muzzle_flash.visible = false
 	_camera.add_child(_muzzle_flash)
 
@@ -991,7 +1035,7 @@ func _build_weapon_view() -> void:
 	_muzzle_light.light_color = Color(1.0, 0.8, 0.4, 1.0)
 	_muzzle_light.light_energy = 0.0
 	_muzzle_light.omni_range = 6.0
-	_muzzle_light.position = Vector3(0.28, -0.22, -1.0)
+	_muzzle_light.position = Vector3(_weapon_base_pos.x, _weapon_base_pos.y, _weapon_base_pos.z - 0.45)
 	_camera.add_child(_muzzle_light)
 
 
@@ -1121,8 +1165,19 @@ func _apply_enemy_damage(enemy_index: int, hp: int, alive: bool, damage: int) ->
 	enemy["alive"] = alive
 	var label := enemy.get("label") as Label3D
 	var enemy_name := str(enemy.get("name", "Enemy"))
+	var max_health := int(enemy.get("max_health", 100))
 	if label != null:
-		label.text = "%s HP:%d" % [enemy_name, maxi(0, hp)]
+		label.text = "%s  HP %d/%d" % [enemy_name, maxi(0, hp), max_health]
+		label.modulate = Color(1.0, 0.45, 0.4, 1.0) if hp <= maxi(1, max_health / 3) else Color(1.0, 0.85, 0.8, 1.0)
+	var hp_bar := enemy.get("hp_bar") as MeshInstance3D
+	if hp_bar != null:
+		var ratio := clampf(float(maxi(0, hp)) / float(maxi(1, max_health)), 0.0, 1.0)
+		hp_bar.scale = Vector3(maxf(0.05, ratio), 1.0, 1.0)
+		var mat := hp_bar.material_override as StandardMaterial3D
+		if mat != null:
+			mat = mat.duplicate()
+			mat.albedo_color = Color(0.9, 0.25, 0.2, 1.0) if ratio < 0.35 else Color(0.25, 0.85, 0.3, 1.0)
+			hp_bar.material_override = mat
 	if alive:
 		_hit_feedback = "Hit %s for %d." % [enemy_name, damage]
 		_hit_marker_timer = 0.2
@@ -1545,8 +1600,19 @@ func _apply_snapshot(objective_states: Array, enemy_states: Array, player_hp: Di
 		enemy["alive"] = alive
 		var label := enemy.get("label") as Label3D
 		var enemy_name := str(enemy.get("name", "Enemy"))
+		var max_health := int(enemy.get("max_health", maxi(100, hp)))
 		if label != null:
-			label.text = "%s HP:%d" % [enemy_name, maxi(0, hp)]
+			label.text = "%s  HP %d/%d" % [enemy_name, maxi(0, hp), max_health]
+			label.modulate = Color(1.0, 0.45, 0.4, 1.0) if hp <= maxi(1, max_health / 3) else Color(1.0, 0.85, 0.8, 1.0)
+		var hp_bar := enemy.get("hp_bar") as MeshInstance3D
+		if hp_bar != null:
+			var ratio := clampf(float(maxi(0, hp)) / float(maxi(1, max_health)), 0.0, 1.0)
+			hp_bar.scale = Vector3(maxf(0.05, ratio), 1.0, 1.0)
+			var mat := hp_bar.material_override as StandardMaterial3D
+			if mat != null:
+				mat = mat.duplicate()
+				mat.albedo_color = Color(0.9, 0.25, 0.2, 1.0) if ratio < 0.35 else Color(0.25, 0.85, 0.3, 1.0)
+				hp_bar.material_override = mat
 		var node := enemy.get("node") as Node3D
 		if node != null:
 			node.visible = alive
@@ -1624,6 +1690,10 @@ func _refresh_hud() -> void:
 	var ammo_text := "%d/%d" % [_ammo_in_mag, _magazine_size]
 	if _reload_remaining > 0.0:
 		ammo_text += " (reloading %.1fs)" % _reload_remaining
+	elif _ammo_in_mag == 0:
+		ammo_text += " (EMPTY - press R)"
+	elif _ammo_in_mag <= maxi(1, _magazine_size / 4):
+		ammo_text += " (LOW)"
 	lines.append("Weapon: %s | Ammo: %s" % [_weapon_name, ammo_text])
 	var local_pid := multiplayer.get_unique_id()
 	var local_hp := int(_player_hp_by_peer.get(local_pid, _default_player_hp()))
