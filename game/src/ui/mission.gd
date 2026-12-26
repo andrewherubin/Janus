@@ -2236,11 +2236,7 @@ func _build_briefing_overlay() -> void:
 	var title := Label.new()
 	var mission_name := str(_mission_def.get("name", "Mission"))
 	var era := str(GameState.active_contract.era).to_upper() if GameState.active_contract != null else "WWII"
-	var setting := "WWII Field Outpost"
-	if GameState.active_contract != null and str(GameState.active_contract.era) == "cold_war":
-		setting = "Cold War Zone"
-	elif GameState.active_contract != null and str(GameState.active_contract.era) == "modern":
-		setting = "Modern Zone"
+	var setting := _mission_setting()
 	title.text = "MISSION BRIEFING"
 	title.add_theme_font_size_override("font_size", 28)
 	title.add_theme_color_override("font_color", Color(0.92, 0.84, 0.58, 1))
@@ -2252,6 +2248,7 @@ func _build_briefing_overlay() -> void:
 	var active_merc := GameState.get_active_merc()
 	lines.append("Mission: %s" % mission_name)
 	lines.append("Era / Setting: %s - %s" % [era, setting])
+	lines.append("Enemy composition: %s" % _mission_enemy_summary())
 	if active_merc != null:
 		lines.append("Mercenary: %s | %s" % [active_merc.display_name(), IdentityRules.role_title(active_merc.class_type)])
 	lines.append("Weapon: %s (%s)" % [_weapon_name, _weapon_id])
@@ -2895,9 +2892,33 @@ func _apply_fail_result(result: String) -> void:
 
 func _setup_mission_def() -> void:
 	var era := "wwii"
+	var mission_id := ""
+	var contract_id := ""
 	if GameState.active_contract != null:
 		era = str(GameState.active_contract.era)
-	_mission_def = _content.pick_mission_for_era(era)
+		mission_id = str(GameState.active_contract.mission_id)
+		contract_id = str(GameState.active_contract.id)
+	_mission_def = _content.get_mission_for_contract(mission_id, contract_id, era)
+
+
+func _mission_enemy_summary() -> String:
+	var enemy_ids: Array = _mission_def.get("enemy_ids", [])
+	var summary := _content.describe_enemy_composition(enemy_ids)
+	if summary == "":
+		return "Unknown"
+	return summary
+
+
+func _mission_setting() -> String:
+	var explicit := str(_mission_def.get("setting", ""))
+	if explicit != "":
+		return explicit
+	var era := str(GameState.active_contract.era) if GameState.active_contract != null else "wwii"
+	if era == "cold_war":
+		return "Cold War Zone"
+	if era == "modern":
+		return "Modern Zone"
+	return "WWII Field Outpost"
 
 
 func _apply_runtime_settings() -> void:
@@ -3695,6 +3716,8 @@ func _host_revive_player(target_peer_id: int) -> void:
 
 
 func _is_net_mode() -> bool:
+	if not is_inside_tree():
+		return false
 	return multiplayer.multiplayer_peer != null and SessionNet.players.size() > 1
 
 
@@ -4199,22 +4222,24 @@ func _update_waypoint() -> void:
 	_hud_waypoint.text = "%s | %dm %s" % [label, int(round(dist)), dir_text]
 
 
-func _refresh_hud() -> void:
+func _mission_header_lines() -> Array[String]:
 	var lines: Array[String] = []
-	var active_merc := GameState.get_active_merc()
 	var contract_id := GameState.active_contract.id if GameState.active_contract != null else "(none)"
 	var mission_name := str(_mission_def.get("name", "Mission"))
 	var era_name := str(GameState.active_contract.era).to_upper() if GameState.active_contract != null else "WWII"
-	var setting := "WWII Field Outpost"
-	if GameState.active_contract != null and str(GameState.active_contract.era) == "cold_war":
-		setting = "Cold War Zone"
-	elif GameState.active_contract != null and str(GameState.active_contract.era) == "modern":
-		setting = "Modern Zone"
+	var setting := _mission_setting()
 	var net_label := "SOLO"
 	if _is_net_mode():
 		net_label = "HOST (CO-OP)" if multiplayer.is_server() else "CLIENT (CO-OP)"
 	lines.append("%s | %s (%s) | %s" % [mission_name, era_name, contract_id, net_label])
 	lines.append("Setting: %s" % setting)
+	lines.append("Enemy composition: %s" % _mission_enemy_summary())
+	return lines
+
+
+func _refresh_hud() -> void:
+	var lines: Array[String] = _mission_header_lines()
+	var active_merc := GameState.get_active_merc()
 	var alive := 0
 	for enemy in _enemies:
 		if bool(enemy.get("alive", false)):

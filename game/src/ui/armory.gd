@@ -428,20 +428,61 @@ func _refresh_contracts() -> void:
 		_update_next_step()
 
 
+func _mission_for_contract(contract: ContractData) -> Dictionary:
+	return _content.get_mission_for_contract(contract.mission_id, contract.id, contract.era)
+
+
+func _mission_objectives(mission: Dictionary) -> Array[String]:
+	var labels: Array[String] = []
+	var template: Array = mission.get("objective_template", [])
+	for i in range(template.size()):
+		var kind := str(template[i])
+		match kind:
+			"capture":
+				labels.append("%d) Capture area" % (i + 1))
+			"eliminate":
+				labels.append("%d) Eliminate hostiles" % (i + 1))
+			"extract":
+				labels.append("%d) Extract" % (i + 1))
+			_:
+				labels.append("%d) %s" % [i + 1, kind.capitalize()])
+	if labels.is_empty():
+		labels.append("1) Secure area")
+		labels.append("2) Eliminate hostiles")
+		labels.append("3) Extract")
+	return labels
+
+
+func _setting_for_contract(contract: ContractData, mission: Dictionary) -> String:
+	var explicit := str(mission.get("setting", ""))
+	if explicit != "":
+		return explicit
+	if contract.era == "cold_war":
+		return "Cold War conflict zone"
+	if contract.era == "modern":
+		return "Modern conflict zone"
+	return "WWII European theatre (forest/outpost zone)"
+
+
 func _contract_card_text(index: int) -> String:
 	var c := _contracts[index]
-	var mission := _content.pick_mission_for_era(c.era)
+	var mission := _mission_for_contract(c)
 	var mission_name := str(mission.get("name", "Mission"))
+	var objective_count := 3
+	var template: Array = mission.get("objective_template", [])
+	if not template.is_empty():
+		objective_count = template.size()
 	var risk := "???" if c.difficulty_hidden else ("HARD" if c.is_hard else "STANDARD")
 	var reward := "???" if c.reward_hidden else "x%.2f" % c.reward_multiplier
 	var selected := "  [SELECTED]" if index == _selected_contract_index else ""
-	return "%s  |  %s%s\n%s\nRisk: %s  |  Reward: %s  |  Objectives: 3" % [
+	return "%s  |  %s%s\n%s\nRisk: %s  |  Reward: %s  |  Objectives: %d" % [
 		c.id.to_upper(),
 		c.era.to_upper(),
 		selected,
 		mission_name,
 		risk,
 		reward,
+		objective_count,
 	]
 
 
@@ -496,14 +537,15 @@ func _update_contract_detail() -> void:
 		_contract_detail.text = "Select a contract to see mission setting and objectives."
 		return
 	var c := _contracts[_selected_contract_index]
-	var mission := _content.pick_mission_for_era(c.era)
+	var mission := _mission_for_contract(c)
 	var mission_name := str(mission.get("name", "Mission"))
 	var era_name := c.era.to_upper()
-	var setting := "WWII European theatre (forest/outpost zone)"
-	if c.era == "cold_war":
-		setting = "Cold War conflict zone"
-	elif c.era == "modern":
-		setting = "Modern conflict zone"
+	var setting := _setting_for_contract(c, mission)
+	var objectives := "  ".join(_mission_objectives(mission))
+	var enemy_ids: Array = mission.get("enemy_ids", [])
+	var enemy_summary := _content.describe_enemy_composition(enemy_ids)
+	if enemy_summary == "":
+		enemy_summary = "Unknown"
 	var weapon_line := "No merc selected."
 	var merc := _selected_merc()
 	if merc != null:
@@ -513,12 +555,14 @@ func _update_contract_detail() -> void:
 			IdentityRules.role_title(merc.class_type),
 			str(weapon.get("name", "Unknown")),
 		]
-	_contract_detail.text = "Mission: %s (%s)\nSetting: %s\nRisk: %s  |  Reward: x%.2f\nObjectives: 1) Secure area  2) Eliminate hostiles  3) Extract\n%s" % [
+	_contract_detail.text = "Mission: %s (%s)\nSetting: %s\nEnemy forces: %s\nRisk: %s  |  Reward: x%.2f\nObjectives: %s\n%s" % [
 		mission_name,
 		era_name,
 		setting,
+		enemy_summary,
 		"HARD" if c.is_hard else "STANDARD",
 		c.reward_multiplier,
+		objectives,
 		weapon_line,
 	]
 

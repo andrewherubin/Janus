@@ -17,6 +17,7 @@ from core.combat import (
     check_downed_state,
     check_friendly_fire,
 )
+from core.contracts import generate_offering
 from core.missions import MissionManager
 from core.roster import Mercenary
 
@@ -42,6 +43,20 @@ class TestContentLoading:
         enemy = load_enemy_config("german_soldier")
         assert enemy is not None
         assert enemy["health"] == 60
+
+    def test_wwii_mission_records_bind_to_generated_offering(self):
+        content = load_all_content()
+        era_missions = [
+            mission_id
+            for mission_id, mission in content["missions"].items()
+            if mission["era"] == "wwii"
+        ]
+        options = generate_offering(
+            1, rng=random.Random(5), count=3, mission_ids=era_missions
+        )
+        assert len(options) == 3
+        assert len({option.mission_id for option in options}) == 3
+        assert all(option.mission_id in content["missions"] for option in options)
 
 
 class TestCombatContentIntegration:
