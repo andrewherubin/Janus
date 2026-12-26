@@ -126,10 +126,71 @@ Scene budgets currently enforced by code/tests:
 | Transient combat FX nodes | 48 | dust/spark/tracer, short lifetimes |
 | Impact decals | 24 | oldest replaced |
 | Fog bank volumes | 6 | density <= 0.09, soft ellipsoid falloff |
-| Particle total (CPUParticles3D `amount`) | <= 1200 | typical ~600 in rain, lower in dry presets |
-| Volumetric fog density | 0.008-0.013 | weather-dependent, low resolution volume |
-| Directional shadows | 2 splits, 125 m max | 4096 atlas, soft filter |
+| Particle total (CPUParticles3D `amount`) | <= 1200 | typical ~400-700 (world + weather + leaves), lower in dry presets |
+| MultiMesh scatter instances (all scatter/forest/reeds/crops) | <= 1300 | 1179 built in the current world (crops 216, boundaries 44, distant forest 120, reeds 38, grass 460, rocks 95, bushes 70, treeline 136) |
+| Volumetric fog density | 0.008-0.013 | weather-dependent, low-resolution volume |
+| Directional shadows | 2 splits, 130 m max | 4096 atlas, soft filter |
 | SSR / SSIL / SDFGI | off | documented follow-ups behind quality settings |
+
+## World Realism Pass (2026-12-26)
+
+This pass adds a dedicated world/terrain/sky/atmosphere layer on top of the
+Forward+ baseline, using only the existing generated textures/models and
+falling back cleanly when a shader or texture is absent.
+
+### Sky and atmosphere
+
+- `game/shaders/overcast_sky.gdshader` (`shader_type sky`): layered drifting
+  cloud deck (two scale layers + slow macro layer, time drift), low horizon
+  light break biased toward the sun azimuth, soft sun glow through haze, muted
+  distant fire glow near the horizon, ground hemisphere colors. No clipping to
+  white in warm dusk; weather presets drive coverage/speed/haze/glow parameters
+  (`overcast_dawn`, `mud_rain`, `dusk_ember`). Missing shader falls back to the
+  panorama texture, then the procedural palette sky.
+- Distant atmosphere: 7 soft horizon haze-bank billboards, 5 horizon smoke
+  columns on outer terrain, 3 distant fire glows + flickering volumetric
+  lights, 2 sweeping searchlight beams, 9-bird silhouette flock.
+
+### Terrain and world composition
+
+- `OuterTerrain`: 336 m x 336 m heightfield mesh (array mesh, 24 m height range)
+  outside the 124 m playable slab with rims, rolling fields and north/south
+  ridges; trimesh collision body (`OuterTerrainBody`) outside the perimeter
+  wall. The playable lane stays flat at y=0 and its collision/spawn/objective/
+  extraction clearance is unchanged.
+- Outer terrain is rendered with `terrain_ground.gdshader`; horizon ridge
+  hills and landmark silhouettes sit on the heightfield at deterministic
+  positions, and crop rows (<=216), hedgerow field boundaries (<=44), pond
+  reeds (38), perimeter treeline (136) and a distant ridge forest (120) use
+  capped MultiMesh scatter.
+- Sunken lane cut with raised banks and puddles, low spoil banks on the
+  strongpoint approach, 18 seeded extra shell craters in no-man's-land.
+- Water feature: irregular pond with two lobes, muddy bank, reeds, and a
+  winding creek ribbon from the east wall with bank ribbon (purely visual, no
+  blocking collision; water avoid zones keep scatter/crops clear).
+
+### Ground and water shading
+
+- `game/shaders/terrain_ground.gdshader`: world-space detail blending of
+  existing ground grass/mud/dirt albedo + normal PNGs, low-frequency macro
+  variation to break tiling, slope/dirt/rock blending, weather wetness
+  darkening + gloss, flat-hollow puddle sheen, and distance tint. Stable
+  palette/fallback path if textures are absent.
+- `game/shaders/water_surface.gdshader`: dark depth-blended water with two
+  scrolling normal layers, vertex ripples, fresnel sky sheen, rain-ring
+  normals, wetness/weather uniforms and muteable fallback. Used for pond,
+  creek, field/road puddles and crater pools.
+
+### Living battlefield and lighting integration
+
+- Ambient battle schedule stays deterministic and capped (24 events, max 8
+  active flashes/tracers/shells); shell events now leave a rising smoke plume.
+- Two local ground fires (village ruin and wrecked truck) with flickering
+  volumetric lights and embers; wind-blown leaves/ash particles follow the
+  player; distant allied patrol silhouettes stand on the far north ridge.
+- Outdoor lighting coherence: sun shadow range extended to 130 m, volumetric
+  fog length 128 m, camera far plane 480 m, terrain/water wetness tied to the
+  active weather preset. Forward+ settings and SSR/SSIL/SDFGI policy unchanged.
 
 ## Verification
 
@@ -142,13 +203,22 @@ Automated structural/behavioural checks:
   pose + corpse/dropped rifle, deterministic/capped ambient battle schedule,
   impact decals/transient caps, material coverage + wetness.
 - `tests/unit/mission_realism_test.gd`: textures import, muted palettes,
-  filmic/panorama/fog environment baseline, material recipes/prepared meshes,
+  custom sky shader/fog/filmic environment baseline, material recipes/prepared meshes,
   scatter determinism, restrained markers.
+- `tests/unit/mission_world_realism_test.gd`: world shader presence/features,
+  sky shader material + weather sky parameters + environment wiring, outer
+  heightfield relief/bounds/determinism + trimesh collision, terrain/water
+  material wetness/rain/puddle uniforms + texture binding, water feature
+  geometry/pond/creek/reeds/avoid zones, crop/field-boundary/distant-forest
+  caps + road/pond avoidance + determinism, living battlefield node counts +
+  particle budget across all three presets, shell smoke/fire glow animation,
+  gameplay clearance and flat playable slab preservation.
 - `tests/unit/model_assets_test.gd`: imported model/material coverage, map
   bounds/spread, world build and spawn/objective/extraction/enemy clearance.
 - CI `godot-tests` (headless) and `net-smoke` lobby/mission flows.
-- Local developer probe: full mission scene rendered under real Forward+
-  (Vulkan) for 20 frames with no engine errors/warnings.
+- Local developer probe: shaders compiled and the built world rendered under a
+  real Forward+ (Vulkan) render probe; this is a shader/render smoke only, not
+  visual or performance QA.
 
 ## Manual QA Still Required
 

@@ -98,7 +98,7 @@ func test_environment_palettes_are_muted_and_grounded():
 	mission.free()
 
 
-func test_environment_uses_panorama_sky_filmic_grade_and_fog():
+func test_environment_uses_custom_sky_filmic_grade_and_fog():
 	var mission: Variant = _new_mission()
 	var palette: Dictionary = mission._environment_palette("wwii")
 	mission._build_environment(palette)
@@ -117,10 +117,14 @@ func test_environment_uses_panorama_sky_filmic_grade_and_fog():
 		assert_less_equal(env.adjustment_saturation, 0.9)
 		assert_true(env.sky != null, "environment should define a sky")
 		if env.sky != null:
-			var sky_mat := env.sky.sky_material
-			assert_true(sky_mat is PanoramaSkyMaterial, "overcast panorama sky material should be used")
-			if sky_mat is PanoramaSkyMaterial:
-				assert_is_not_null((sky_mat as PanoramaSkyMaterial).panorama, "sky panorama texture should be bound")
+			var sky_mat = env.sky.sky_material
+			assert_true(sky_mat is ShaderMaterial, "custom overcast sky shader material should be used")
+			if sky_mat is ShaderMaterial:
+				var sky_shader := (sky_mat as ShaderMaterial).shader
+				assert_is_not_null(sky_shader, "sky shader resource should be bound")
+				if sky_shader != null:
+					assert_eq(sky_shader.resource_path, MissionScript.SKY_SHADER_PATH)
+					assert_true(sky_shader.code.contains("shader_type sky"))
 		# Fog and sky should be neutral grey-green rather than neon.
 		assert_less_equal(_color_saturation(env.fog_light_color), 0.35)
 	var sun: DirectionalLight3D = null
@@ -234,10 +238,11 @@ func test_world_builds_scatter_particles_and_landmarks():
 					var box := (sub as CollisionShape3D).shape as BoxShape3D
 					if box.size.x > 100.0 and box.size.z > 100.0:
 						var mesh_inst := body.get_child(0) as MeshInstance3D
-						if mesh_inst != null and mesh_inst.material_override is StandardMaterial3D:
-							var gmat := mesh_inst.material_override as StandardMaterial3D
-							if gmat.albedo_texture != null and gmat.normal_enabled:
-								has_textured_ground = true
+						if mesh_inst != null and mesh_inst.material_override is ShaderMaterial:
+							var gmat := mesh_inst.material_override as ShaderMaterial
+							if gmat.shader != null and gmat.shader.resource_path == MissionScript.TERRAIN_SHADER_PATH:
+								if float(gmat.get_shader_parameter("has_textures")) >= 0.5 and float(gmat.get_shader_parameter("has_normals")) >= 0.5:
+									has_textured_ground = true
 	assert_has(multimesh_names, "PerimeterTreeline")
 	assert_has(multimesh_names, "GrassScatter")
 	assert_has(multimesh_names, "RockScatter")
