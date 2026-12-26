@@ -67,6 +67,7 @@ var _briefing_active := false
 var _briefing_layer: CanvasLayer
 var _weapon_mesh: MeshInstance3D
 var _weapon_holder: Node3D
+var _weapon_mag: MeshInstance3D
 var _muzzle_flash: MeshInstance3D
 var _muzzle_light: OmniLight3D
 var _muzzle_flash_timer := 0.0
@@ -855,7 +856,9 @@ func _update_feedback_fx(delta: float) -> void:
 	var bob_y := sin(_bob_time) * 0.012 * _bob_amount
 	var reload_dip := 0.0
 	var reload_rot := 0.0
-	if _reload_remaining > 0.0:
+	var reload_t := 0.0
+	if _reload_remaining > 0.0 and _reload_time > 0.0:
+		reload_t = 1.0 - clampf(_reload_remaining / _reload_time, 0.0, 1.0)
 		reload_dip = -0.08
 		reload_rot = 25.0
 	if _weapon_holder != null:
@@ -864,6 +867,13 @@ func _update_feedback_fx(delta: float) -> void:
 	elif _weapon_mesh != null:
 		_weapon_mesh.position = _weapon_base_pos + Vector3(0, 0, _weapon_recoil)
 		_weapon_mesh.rotation_degrees = _weapon_base_rot + Vector3(_weapon_recoil * -35.0, 0, 0)
+	if _weapon_mag != null:
+		var mag_pos := Vector3(0, -0.16, -0.05)
+		if reload_t > 0.0:
+			# pull mag down then back up
+			var dip := sin(reload_t * PI) * -0.18
+			mag_pos = Vector3(0, -0.16 + dip, -0.05 + sin(reload_t * PI) * 0.03)
+		_weapon_mag.position = mag_pos
 	_damage_dir_timer = maxf(0.0, _damage_dir_timer - delta)
 	if _damage_dir_label != null:
 		if _damage_dir_timer > 0.0 and _player != null and _camera != null:
@@ -1391,7 +1401,7 @@ func _build_weapon_view() -> void:
 	stock.position = Vector3(0, -0.03, 0.28)
 	_weapon_holder.add_child(stock)
 
-	var mag := MeshInstance3D.new()
+	_weapon_mag = MeshInstance3D.new()
 	var mag_box := BoxMesh.new()
 	mag_box.size = Vector3(0.05, 0.18, 0.1)
 	if "smg" in _weapon_id:
@@ -1400,12 +1410,12 @@ func _build_weapon_view() -> void:
 		mag_box.size = Vector3(0.05, 0.12, 0.12)
 	elif "shotgun" in _weapon_id:
 		mag_box.size = Vector3(0.06, 0.1, 0.16)
-	mag.mesh = mag_box
+	_weapon_mag.mesh = mag_box
 	var magmat := StandardMaterial3D.new()
 	magmat.albedo_color = Color(0.14, 0.14, 0.14, 1.0)
-	mag.material_override = magmat
-	mag.position = Vector3(0, -0.16, -0.05)
-	_weapon_holder.add_child(mag)
+	_weapon_mag.material_override = magmat
+	_weapon_mag.position = Vector3(0, -0.16, -0.05)
+	_weapon_holder.add_child(_weapon_mag)
 
 	# simple hands/arms for 3D presence
 	var hand_mat := StandardMaterial3D.new()
@@ -1528,6 +1538,7 @@ func _shoot() -> void:
 		_muzzle_flash.visible = true
 	if _muzzle_light != null:
 		_muzzle_light.light_energy = 1.5
+	_spawn_casing()
 	var from := _camera.global_position
 	var to := from + (-_camera.global_transform.basis.z * SHOOT_RANGE)
 	var space := get_world_3d().direct_space_state
@@ -2576,6 +2587,27 @@ func _spawn_death_marker(pos: Vector3, enemy_name: String) -> void:
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.modulate = Color(0.9, 0.8, 0.7, 1.0)
 	marker.add_child(label)
+
+
+func _spawn_casing() -> void:
+	if _camera == null:
+		return
+	var casing := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.03, 0.03, 0.06)
+	casing.mesh = box
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.85, 0.75, 0.35, 1.0)
+	casing.material_override = mat
+	var start := _camera.global_position + (-_camera.global_transform.basis.z * 0.6) + (_camera.global_transform.basis.x * 0.2) + (-_camera.global_transform.basis.y * 0.1)
+	casing.global_position = start
+	casing.rotation = Vector3(randf() * 3.0, randf() * 3.0, randf() * 3.0)
+	add_child(casing)
+	var end := start + (_camera.global_transform.basis.x * randf_range(0.2, 0.35)) + Vector3(0, -0.5, 0) + (-_camera.global_transform.basis.z * randf_range(-0.05, 0.05))
+	var tw := create_tween()
+	tw.tween_property(casing, "global_position", end, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(casing, "rotation", casing.rotation + Vector3(randf_range(4.0,8.0), randf_range(2.0,6.0), 0.0), 0.35)
+	tw.tween_callback(casing.queue_free)
 
 
 func _spawn_shot_fx(from_pos: Vector3, end_pos: Vector3, hit_enemy: bool, is_local: bool) -> void:
