@@ -138,6 +138,41 @@ function Invoke-Process {
     }
 }
 
+function Get-GitCheckInfo([string]$Root) {
+    if (-not ((Test-Path -LiteralPath (Join-Path $Root ".git")) -and (Has-Command "git"))) {
+        return @{ available = $false; error = "" }
+    }
+    $branchRes = Invoke-Process -FilePath "git" -Arguments @("rev-parse", "--abbrev-ref", "HEAD") -TimeoutMs 5000 -WorkingDirectory $Root
+    $branch = if ($branchRes.ExitCode -eq 0) { $branchRes.StdOut.Trim() } else { "" }
+    if ($branch -ne "main") {
+        return @{ available = $false; error = "" }
+    }
+    $fetch = Invoke-Process -FilePath "git" -Arguments @("fetch", "--prune", "origin") -TimeoutMs 20000 -WorkingDirectory $Root
+    if ($fetch.ExitCode -ne 0) {
+        return @{ available = $false; error = "git fetch failed" }
+    }
+    $localRes = Invoke-Process -FilePath "git" -Arguments @("rev-parse", "--short", "HEAD") -TimeoutMs 5000 -WorkingDirectory $Root
+    $localSha = if ($localRes.ExitCode -eq 0) { $localRes.StdOut.Trim() } else { "" }
+    $remoteRes = Invoke-Process -FilePath "git" -Arguments @("rev-parse", "--short", "origin/main") -TimeoutMs 5000 -WorkingDirectory $Root
+    $remoteSha = if ($remoteRes.ExitCode -eq 0) { $remoteRes.StdOut.Trim() } else { "" }
+    if (-not $localSha -or -not $remoteSha) {
+        return @{ available = $false; error = "Could not determine local/remote version." }
+    }
+    $counts = ""
+    if ($localSha -ne $remoteSha) {
+        $countRes = Invoke-Process -FilePath "git" -Arguments @("rev-list", "--left-right", "--count", "HEAD...origin/main") -TimeoutMs 5000 -WorkingDirectory $Root
+        if ($countRes.ExitCode -eq 0) { $counts = $countRes.StdOut.Trim() }
+    }
+    return @{
+        available = $true
+        error = ""
+        branch = $branch
+        local_sha = $localSha
+        remote_sha = $remoteSha
+        counts = $counts
+    }
+}
+
 function Download-And-OverlayZip([string]$Target) {
     $url = "https://github.com/andrewherubin/Janus/archive/refs/heads/main.zip"
     $tempZip = Join-Path $env:TEMP ("Janus-update-" + [Guid]::NewGuid().ToString("N") + ".zip")
@@ -224,49 +259,41 @@ if ($CheckOnly) {
         $remoteVersion = ""
         $versionError = $_.Exception.Message
     }
+    $gitInfo = Get-GitCheckInfo $repoRoot
     if ($remoteVersion) {
-        Write-Status "checked" "Version check complete." "done" @{ mode = "version"; remote_version = $remoteVersion; error = "" }
+        $extra = @{
+            mode = "version"
+            remote_version = $remoteVersion
+            error = ""
+            git_checked = [bool]$gitInfo.available
+        }
+        if ($gitInfo.available) {
+            $extra["branch"] = $gitInfo.branch
+            $extra["local_sha"] = $gitInfo.local_sha
+            $extra["remote_sha"] = $gitInfo.remote_sha
+            $extra["counts"] = $gitInfo.counts
+        }
+        if ($gitInfo.error) {
+            $extra["git_error"] = $gitInfo.error
+        }
+        Write-Status "checked" "Version check complete." "done" $extra
         exit 0
     }
-    if ((Test-Path -LiteralPath (Join-Path $repoRoot ".git")) -and (Has-Command "git")) {
-        Write-Status "check" "Checking git status..." "running"
-        $fetch = Invoke-Process -FilePath "git" -Arguments @("fetch", "--prune", "origin") -TimeoutMs 20000 -WorkingDirectory $repoRoot
-        if ($fetch.ExitCode -ne 0) {
-            Write-Status "error" "Could not check online. Check your internet connection." "error"
-            exit 1
-        }
-        $branchRes = Invoke-Process -FilePath "git" -Arguments @("rev-parse", "--abbrev-ref", "HEAD") -TimeoutMs 5000 -WorkingDirectory $repoRoot
-        $branch = if ($branchRes.ExitCode -eq 0) { $branchRes.StdOut.Trim() } else { "" }
-        if (-not $branch -or $branch -eq "HEAD") { $branch = "main" }
-        $localRes = Invoke-Process -FilePath "git" -Arguments @("rev-parse", "--short", "HEAD") -TimeoutMs 5000 -WorkingDirectory $repoRoot
-        $localSha = if ($localRes.ExitCode -eq 0) { $localRes.StdOut.Trim() } else { "" }
-        $remoteRef = "origin/$branch"
-        $remoteRes = Invoke-Process -FilePath "git" -Arguments @("rev-parse", "--short", $remoteRef) -TimeoutMs 5000 -WorkingDirectory $repoRoot
-        $remoteSha = if ($remoteRes.ExitCode -eq 0) { $remoteRes.StdOut.Trim() } else { "" }
-        if (-not $remoteSha) {
-            $remoteRef = "origin/main"
-            $remoteRes = Invoke-Process -FilePath "git" -Arguments @("rev-parse", "--short", $remoteRef) -TimeoutMs 5000 -WorkingDirectory $repoRoot
-            $remoteSha = if ($remoteRes.ExitCode -eq 0) { $remoteRes.StdOut.Trim() } else { "" }
-        }
-        if (-not $localSha -or -not $remoteSha) {
-            Write-Status "error" "Could not determine local/remote version." "error"
-            exit 1
-        }
-        $counts = ""
-        if ($localSha -ne $remoteSha) {
-            $countRes = Invoke-Process -FilePath "git" -Arguments @("rev-list", "--left-right", "--count", ("HEAD...{0}" -f $remoteRef)) -TimeoutMs 5000 -WorkingDirectory $repoRoot
-            if ($countRes.ExitCode -eq 0) { $counts = $countRes.StdOut.Trim() }
-        }
+    if ($gitInfo.available) {
         Write-Status "checked" "Git check complete." "done" @{
             mode = "git"
             remote_version = ""
-            branch = $branch
-            local_sha = $localSha
-            remote_sha = $remoteSha
-            counts = $counts
+            branch = $gitInfo.branch
+            local_sha = $gitInfo.local_sha
+            remote_sha = $gitInfo.remote_sha
+            counts = $gitInfo.counts
             error = ""
         }
         exit 0
+    }
+    if ($gitInfo.error) {
+        Write-Status "error" $gitInfo.error "error"
+        exit 1
     }
     if ($versionError) {
         Write-Status "error" "Could not check online. Check your internet connection." "error"

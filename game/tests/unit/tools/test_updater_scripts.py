@@ -82,6 +82,10 @@ def test_update_script_supports_check_only_run_ids_and_terminal_errors():
     assert "function Update-DesktopShortcutIcon" in script
     assert "IconLocation" in script
     assert "GIT_TERMINAL_PROMPT" in script
+    assert "function Get-GitCheckInfo" in script
+    assert "git_checked" in script
+    assert "remote_sha" in script
+    assert "HEAD...origin/main" in script
 
 
 def test_update_cmd_still_delegates_to_update_ps1():
