@@ -4,18 +4,33 @@
 [CmdletBinding()]
 param(
     [switch]$Force,
-    [switch]$SkipVerify
+    [switch]$SkipVerify,
+    [string]$StatusFile = ""
 )
 
 $ErrorActionPreference = "Stop"
 
+function Write-Status([string]$Phase, [string]$Message, [string]$State = "running") {
+    if (-not $StatusFile) { return }
+    try {
+        $obj = @{ phase = $Phase; message = $Message; state = $State; ts = (Get-Date).ToString("o") }
+        $json = $obj | ConvertTo-Json -Compress
+        Set-Content -Path $StatusFile -Value $json -Encoding UTF8
+    } catch { }
+}
+
 function Write-Step([string]$Message) {
     Write-Host ""
     Write-Host "==> $Message" -ForegroundColor Cyan
+    Write-Status "step" $Message "running"
 }
-function Write-Ok([string]$Message) { Write-Host "[ok] $Message" -ForegroundColor Green }
-function Write-Warn([string]$Message) { Write-Host "[warn] $Message" -ForegroundColor Yellow }
-function Fail([string]$Message) { Write-Host "[error] $Message" -ForegroundColor Red; exit 1 }
+function Write-Ok([string]$Message) { Write-Host "[ok] $Message" -ForegroundColor Green; Write-Status "ok" $Message "running" }
+function Write-Warn([string]$Message) { Write-Host "[warn] $Message" -ForegroundColor Yellow; Write-Status "warn" $Message "running" }
+function Fail([string]$Message) {
+    Write-Host "[error] $Message" -ForegroundColor Red
+    Write-Status "error" $Message "error"
+    exit 1
+}
 
 function Has-Command([string]$Name) {
     return $null -ne (Get-Command $Name -ErrorAction SilentlyContinue)
@@ -31,6 +46,7 @@ function Download-And-OverlayZip([string]$Target) {
         Invoke-WebRequest -Uri $url -OutFile $tempZip -UseBasicParsing
         Write-Ok "Download complete"
         if (Test-Path $tempExtract) { Remove-Item -Recurse -Force $tempExtract }
+        Write-Step "Extracting update..."
         Expand-Archive -Path $tempZip -DestinationPath $tempExtract -Force
         $dirs = @(Get-ChildItem -Path $tempExtract -Directory)
         $source = if ($dirs.Count -eq 1) { $dirs[0].FullName } else { $tempExtract }
@@ -70,7 +86,11 @@ function Copy-Tree([string]$Source, [string]$Dest) {
             if (Test-Path $target) { Remove-Item -Recurse -Force $target }
             Copy-Item -Recurse -Force $_.FullName $target
         } else {
-            Copy-Item -Force $_.FullName $target
+            try {
+                Copy-Item -Force $_.FullName $target
+            } catch {
+                Write-Warn "Could not update $name (in use)."
+            }
         }
     }
 }
@@ -89,6 +109,7 @@ Set-Location $repoRoot
 
 Write-Step "Updating Janus"
 Write-Host "Install folder: $repoRoot"
+Write-Status "start" "Starting update..." "running"
 
 $didUpdate = $false
 if ((Test-Path (Join-Path $repoRoot ".git")) -and (Has-Command "git")) {
@@ -118,4 +139,5 @@ if (-not $SkipVerify -and (Test-Path $venvPython) -and (Test-Path (Join-Path $re
 
 Write-Host ""
 Write-Ok "Update complete. Restart Janus to use the new version."
+Write-Status "done" "Update complete. Restarting..." "done"
 exit 0

@@ -88,14 +88,15 @@ docs/                       design, ADRs, and required context files
 4. Update context docs affected by the change, at minimum
    `docs/context/CURRENT_STATE.md` and `docs/context/CHANGE_MAP.md` when
    features/structure change.
-5. Run locally and require exit code 0:
+5. If the change affects user-facing install/play/update flow, visuals shown on the web/download page, or public project status, update GitHub Pages / site artifacts in the same PR when relevant (`site/index.html`, `site/Janus-Setup.exe`, icons/assets, README links). Keep the Pages/download experience truthful.
+6. Run locally and require exit code 0:
    ```bash
    python tools/dev.py verify
    python tools/dev.py test
    python tools/dev.py coverage
    python game/tests/harness/test_multiplayer.py
    ```
-6. Commit with sign-off (`git commit --signoff`), open/use a PR, and wait for
+7. Commit with sign-off (`git commit --signoff`), open/use a PR, and wait for
    required check `ci-required` to pass. Do not bypass branch protection.
 
 ## Definition of Done (Do Not Merge Unless All Are True)
