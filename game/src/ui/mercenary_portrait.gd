@@ -7,7 +7,8 @@ var _merc: MercenaryData = null
 
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(120, 120)
+	if custom_minimum_size == Vector2.ZERO:
+		custom_minimum_size = Vector2(120, 120)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 

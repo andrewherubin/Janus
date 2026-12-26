@@ -1,16 +1,19 @@
 extends Control
 
-## Armory/contract selection screen with mercenary identity, portrait and loadout flow.
+## Armory/contract selection screen with 3D mercenary showroom and loadout flow.
 
 var _status: Label
 var _loadout_label: Label
 var _loadout_feedback: Label
 var _contract_detail: Label
 var _next_step: Label
+var _deploy_check_label: Label
 var _contracts: Array[ContractData] = []
 var _buttons_box: VBoxContainer
 var _roster_box: VBoxContainer
 var _portrait: MercenaryPortrait
+var _model_preview: MercenaryModelPreview
+var _readiness_chip: PanelContainer
 var _selected_merc_index: int = 0
 var _selected_contract_index: int = -1
 var _content := ContentService.new()
@@ -21,162 +24,202 @@ func _ready() -> void:
 	_refresh_all()
 
 
-func _panel_style() -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.12, 0.14, 0.12, 0.95)
-	style.border_color = Color(0.45, 0.48, 0.36, 1)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(2)
-	style.set_content_margin_all(14)
-	return style
-
-
-func _inner_panel_style() -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.09, 0.11, 0.09, 0.95)
-	style.border_color = Color(0.34, 0.37, 0.28, 1)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(2)
-	style.set_content_margin_all(10)
-	return style
-
-
 func _build_ui() -> void:
-	var bg := ColorRect.new()
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.color = Color(0.07, 0.08, 0.07, 1)
-	add_child(bg)
-
-	var margin := MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 36)
-	margin.add_theme_constant_override("margin_top", 24)
-	margin.add_theme_constant_override("margin_right", 36)
-	margin.add_theme_constant_override("margin_bottom", 24)
-	add_child(margin)
+	UITheme.apply_theme(self)
+	UITheme.add_backdrop(self)
+	var margin := UITheme.add_screen_margin(self)
 
 	var root := VBoxContainer.new()
-	root.add_theme_constant_override("separation", 12)
+	root.add_theme_constant_override("separation", UITheme.SPACE_SM)
 	margin.add_child(root)
 
-	var title := Label.new()
-	title.text = "ARMORY / DEPLOY"
-	title.add_theme_font_size_override("font_size", 38)
-	title.add_theme_color_override("font_color", Color(0.91, 0.84, 0.58, 1))
-	root.add_child(title)
+	var header := UITheme.build_header(
+		root,
+		"Armory // Fit, Brief & Deploy",
+		"Armory / Deploy",
+		"Fit your active mercenary, review contract cards, then deploy to the mission."
+	)
+	var header_right := header["right"] as HBoxContainer
+	_readiness_chip = UITheme.make_chip("NOT READY", UITheme.COLOR_WARNING)
+	_readiness_chip.name = "ReadinessChip"
+	header_right.add_child(_readiness_chip)
 
-	_next_step = Label.new()
-	_next_step.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_next_step.add_theme_color_override("font_color", Color(0.95, 0.90, 0.62, 1))
-	root.add_child(_next_step)
+	var hub_btn := UITheme.make_button("Back to Hub", "secondary", Vector2(118.0, 36.0))
+	hub_btn.name = "BackToHubButton"
+	hub_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://game/src/ui/hub.tscn"))
+	header_right.add_child(hub_btn)
+
+	var lobby_btn := UITheme.make_button("Lobby", "ghost", Vector2(74.0, 36.0))
+	lobby_btn.name = "LobbyButton"
+	lobby_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://game/src/ui/lobby.tscn"))
+	header_right.add_child(lobby_btn)
+
+	var menu_btn := UITheme.make_button("Menu", "ghost", Vector2(66.0, 36.0))
+	menu_btn.name = "MenuButton"
+	menu_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://game/src/ui/boot.tscn"))
+	header_right.add_child(menu_btn)
+
+	var status_panel := UITheme.make_panel("status", 10)
+	root.add_child(status_panel)
+	_next_step = UITheme.make_label("", UITheme.FONT_SMALL, UITheme.COLOR_GOLD, true)
+	_next_step.name = "NextStep"
+	status_panel.add_child(_next_step)
 
 	var body := HBoxContainer.new()
+	body.name = "ArmoryBody"
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 18)
+	body.add_theme_constant_override("separation", 12)
 	root.add_child(body)
 
-	# Left: loadout / roster
-	var left := PanelContainer.new()
+	# Left: mercenary roster + 3D showroom + loadout
+	var left := UITheme.make_panel("panel", 13)
+	left.name = "MercPanel"
+	left.custom_minimum_size = Vector2(346.0, 0.0)
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.add_theme_stylebox_override("panel", _panel_style())
+	left.size_flags_stretch_ratio = 1.0
 	body.add_child(left)
 
 	var lv := VBoxContainer.new()
-	lv.add_theme_constant_override("separation", 8)
+	lv.add_theme_constant_override("separation", 5)
 	left.add_child(lv)
 
-	var loadout_title := Label.new()
-	loadout_title.text = "MERC / LOADOUT"
-	loadout_title.add_theme_font_size_override("font_size", 22)
-	loadout_title.add_theme_color_override("font_color", Color(0.91, 0.84, 0.58, 1))
-	lv.add_child(loadout_title)
-
-	var identity_panel := PanelContainer.new()
-	identity_panel.name = "LoadoutIdentityPanel"
-	identity_panel.add_theme_stylebox_override("panel", _inner_panel_style())
-	lv.add_child(identity_panel)
-
-	var identity_row := HBoxContainer.new()
-	identity_row.add_theme_constant_override("separation", 12)
-	identity_panel.add_child(identity_row)
-
-	_portrait = MercenaryPortrait.new()
-	_portrait.name = "PortraitPreview"
-	_portrait.custom_minimum_size = Vector2(112, 112)
-	identity_row.add_child(_portrait)
-
-	_loadout_label = Label.new()
-	_loadout_label.name = "LoadoutLabel"
-	_loadout_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_loadout_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	identity_row.add_child(_loadout_label)
+	var loadout_title_row := HBoxContainer.new()
+	lv.add_child(loadout_title_row)
+	var loadout_title := UITheme.make_section_title("Mercenary / Loadout")
+	loadout_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	loadout_title_row.add_child(loadout_title)
+	var roster_hint := UITheme.make_label("SELECT ACTIVE", UITheme.FONT_MICRO, UITheme.COLOR_DIM, false)
+	roster_hint.size_flags_vertical = Control.SIZE_SHRINK_END
+	loadout_title_row.add_child(roster_hint)
 
 	_roster_box = VBoxContainer.new()
 	_roster_box.name = "RosterBox"
-	_roster_box.add_theme_constant_override("separation", 6)
+	_roster_box.add_theme_constant_override("separation", 4)
 	lv.add_child(_roster_box)
 
-	var equip_btn := Button.new()
-	equip_btn.text = "Equip Class Weapon"
+	_model_preview = MercenaryModelPreview.new()
+	_model_preview.name = "ModelPreview"
+	_model_preview.custom_minimum_size = Vector2(0.0, 108.0)
+	_model_preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	lv.add_child(_model_preview)
+
+	var identity_panel := UITheme.make_panel("alt", 9)
+	identity_panel.name = "LoadoutIdentityPanel"
+	lv.add_child(identity_panel)
+	var identity_row := HBoxContainer.new()
+	identity_row.add_theme_constant_override("separation", 9)
+	identity_panel.add_child(identity_row)
+	_portrait = MercenaryPortrait.new()
+	_portrait.name = "PortraitPreview"
+	_portrait.custom_minimum_size = Vector2(48.0, 48.0)
+	_portrait.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	identity_row.add_child(_portrait)
+	_loadout_label = UITheme.make_label("", UITheme.FONT_MICRO, UITheme.COLOR_TEXT, true)
+	_loadout_label.name = "LoadoutLabel"
+	_loadout_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	identity_row.add_child(_loadout_label)
+
+	var gear_row := HBoxContainer.new()
+	gear_row.add_theme_constant_override("separation", 8)
+	lv.add_child(gear_row)
+	var equip_btn := UITheme.make_button("Equip Class Weapon", "secondary", Vector2(0.0, 34.0))
+	equip_btn.name = "EquipButton"
+	equip_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	equip_btn.pressed.connect(_equip_selected)
-	lv.add_child(equip_btn)
-
-	var unequip_btn := Button.new()
-	unequip_btn.text = "Unequip All"
+	gear_row.add_child(equip_btn)
+	var unequip_btn := UITheme.make_button("Unequip All", "ghost", Vector2(0.0, 34.0))
+	unequip_btn.name = "UnequipButton"
 	unequip_btn.pressed.connect(_unequip_selected)
-	lv.add_child(unequip_btn)
+	gear_row.add_child(unequip_btn)
 
-	_loadout_feedback = Label.new()
+	_loadout_feedback = UITheme.make_label("", UITheme.FONT_MICRO, UITheme.COLOR_SUCCESS, true)
 	_loadout_feedback.name = "LoadoutFeedback"
-	_loadout_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_loadout_feedback.add_theme_color_override("font_color", Color(0.78, 0.86, 0.74, 1))
+	_loadout_feedback.custom_minimum_size = Vector2(0.0, 16.0)
 	lv.add_child(_loadout_feedback)
 
-	# Right: contracts
-	var right := PanelContainer.new()
+	# Middle: contract cards
+	var mid := UITheme.make_panel("panel", 13)
+	mid.name = "ContractsPanel"
+	mid.custom_minimum_size = Vector2(356.0, 0.0)
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mid.size_flags_stretch_ratio = 1.12
+	body.add_child(mid)
+
+	var mv := VBoxContainer.new()
+	mv.add_theme_constant_override("separation", 7)
+	mid.add_child(mv)
+
+	var contracts_title_row := HBoxContainer.new()
+	mv.add_child(contracts_title_row)
+	var contracts_title := UITheme.make_section_title("Contracts")
+	contracts_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	contracts_title_row.add_child(contracts_title)
+	var contract_hint := UITheme.make_label("REVEAL TO INSPECT", UITheme.FONT_MICRO, UITheme.COLOR_DIM, false)
+	contract_hint.size_flags_vertical = Control.SIZE_SHRINK_END
+	contracts_title_row.add_child(contract_hint)
+
+	_status = UITheme.make_label("", UITheme.FONT_SMALL, UITheme.COLOR_MUTED, true)
+	_status.name = "ContractStatus"
+	mv.add_child(_status)
+
+	_buttons_box = VBoxContainer.new()
+	_buttons_box.name = "ContractCards"
+	_buttons_box.add_theme_constant_override("separation", 8)
+	mv.add_child(_buttons_box)
+
+	var mid_spacer := Control.new()
+	mid_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	mv.add_child(mid_spacer)
+
+	var refresh_btn := UITheme.make_button("Refresh Contracts", "secondary", Vector2(0.0, 38.0))
+	refresh_btn.name = "RefreshContractsButton"
+	refresh_btn.pressed.connect(_refresh_contracts)
+	mv.add_child(refresh_btn)
+
+	# Right: mission brief + deploy
+	var right := UITheme.make_panel("hero", 13)
+	right.name = "BriefPanel"
+	right.custom_minimum_size = Vector2(320.0, 0.0)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.add_theme_stylebox_override("panel", _panel_style())
+	right.size_flags_stretch_ratio = 1.0
 	body.add_child(right)
 
 	var rv := VBoxContainer.new()
 	rv.add_theme_constant_override("separation", 8)
 	right.add_child(rv)
 
-	var contracts_title := Label.new()
-	contracts_title.text = "CONTRACTS"
-	contracts_title.add_theme_font_size_override("font_size", 22)
-	contracts_title.add_theme_color_override("font_color", Color(0.91, 0.84, 0.58, 1))
-	rv.add_child(contracts_title)
+	var brief_title := UITheme.make_section_title("Mission Brief / Deploy")
+	rv.add_child(brief_title)
 
-	_status = Label.new()
-	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	rv.add_child(_status)
-
-	_contract_detail = Label.new()
-	_contract_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_contract_detail.add_theme_color_override("font_color", Color(0.90, 0.90, 0.84, 1))
-	_contract_detail.text = "Select a contract to see mission setting and objectives."
+	_contract_detail = UITheme.make_label("Select a contract to see mission setting and objectives.", UITheme.FONT_SMALL, UITheme.COLOR_TEXT, true)
+	_contract_detail.name = "ContractDetailLabel"
 	rv.add_child(_contract_detail)
 
-	_buttons_box = VBoxContainer.new()
-	_buttons_box.add_theme_constant_override("separation", 8)
-	rv.add_child(_buttons_box)
+	var check_panel := UITheme.make_panel("alt", 10)
+	rv.add_child(check_panel)
+	_deploy_check_label = UITheme.make_label("", UITheme.FONT_SMALL, UITheme.COLOR_MUTED, true)
+	_deploy_check_label.name = "DeployChecklist"
+	check_panel.add_child(_deploy_check_label)
+
+	var rv_spacer := Control.new()
+	rv_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rv.add_child(rv_spacer)
 
 	var deploy_btn := Button.new()
 	deploy_btn.name = "DeployButton"
 	deploy_btn.text = "DEPLOY SELECTED CONTRACT"
+	deploy_btn.custom_minimum_size = Vector2(0.0, 46.0)
+	UITheme.style_button(deploy_btn, "primary")
 	deploy_btn.pressed.connect(_deploy_selected)
 	rv.add_child(deploy_btn)
 
-	var refresh_btn := Button.new()
-	refresh_btn.text = "Refresh Contracts"
-	refresh_btn.pressed.connect(_refresh_contracts)
-	rv.add_child(refresh_btn)
-
-	var back_btn := Button.new()
-	back_btn.text = "Back to Hub"
-	back_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://game/src/ui/hub.tscn"))
-	rv.add_child(back_btn)
+	var deploy_hint := UITheme.make_label(
+		"Deploying loads the mission briefing. Aborted or failed contracts can cost mercenaries permanently.",
+		UITheme.FONT_MICRO,
+		UITheme.COLOR_DIM,
+		true
+	)
+	rv.add_child(deploy_hint)
 
 
 func _refresh_all() -> void:
@@ -207,26 +250,57 @@ func _selected_merc() -> MercenaryData:
 func _update_next_step() -> void:
 	var deploy_btn := find_child("DeployButton", true, false) as Button
 	if GameState.roster.is_empty():
-		_next_step.text = "Next step: Recruit a mercenary in Hub before deploying."
+		_next_step.text = "NEXT STEP: Recruit a mercenary in Hub before deploying."
 		if deploy_btn != null:
 			deploy_btn.disabled = true
 			deploy_btn.text = "DEPLOY (Recruit a merc first)"
-	elif _selected_contract_index < 0:
-		_next_step.text = "Next step: Select a contract on the right, then press DEPLOY."
+	elif _selected_contract_index < 0 or _selected_contract_index >= _contracts.size():
+		_next_step.text = "NEXT STEP: Select a contract card on the middle panel, then press DEPLOY."
 		if deploy_btn != null:
 			deploy_btn.disabled = true
 			deploy_btn.text = "DEPLOY (Select a contract)"
 	else:
-		_next_step.text = "Ready: Check the active mercenary and contract details, then press DEPLOY SELECTED CONTRACT."
+		_next_step.text = "READY: Check the active mercenary and contract brief, then press DEPLOY SELECTED CONTRACT."
 		if deploy_btn != null:
 			deploy_btn.disabled = false
 			deploy_btn.text = "DEPLOY SELECTED CONTRACT"
+	_update_deploy_checklist()
+
+
+func _update_deploy_checklist() -> void:
+	var merc := _selected_merc()
+	var lines: Array[String] = []
+	lines.append("DEPLOYMENT CHECK")
+	if merc != null:
+		lines.append("[OK] Active merc: %s (%s)" % [merc.display_name(), merc.class_type.capitalize()])
+		lines.append("[OK] Gear slots: %d / %d" % [merc.equipment.size(), RosterRules.get_class_capacity(merc.class_type)])
+	else:
+		lines.append("[--] Active merc: recruit in Hub")
+		lines.append("[--] Gear slots: none")
+	if _selected_contract_index >= 0 and _selected_contract_index < _contracts.size():
+		var c := _contracts[_selected_contract_index]
+		lines.append("[OK] Contract: %s (%s)" % [c.id, c.era.to_upper()])
+		lines.append("[OK] Risk: %s  |  Reward x%.2f" % ["HARD" if c.is_hard else "STANDARD", c.reward_multiplier])
+	else:
+		lines.append("[--] Contract: select a card")
+		lines.append("[--] Risk / reward: unknown")
+	_deploy_check_label.text = "\n".join(lines)
+	if _readiness_chip != null:
+		if GameState.roster.is_empty():
+			UITheme.set_chip_text(_readiness_chip, "NO MERCENARY")
+			UITheme.restyle_chip(_readiness_chip, UITheme.COLOR_DANGER)
+		elif _selected_contract_index < 0 or _selected_contract_index >= _contracts.size():
+			UITheme.set_chip_text(_readiness_chip, "SELECT CONTRACT")
+			UITheme.restyle_chip(_readiness_chip, UITheme.COLOR_WARNING)
+		else:
+			UITheme.set_chip_text(_readiness_chip, "READY TO DEPLOY")
+			UITheme.restyle_chip(_readiness_chip, UITheme.COLOR_SUCCESS)
 
 
 func _refresh_roster() -> void:
 	_sync_selected_index()
 	if _selected_merc_index >= GameState.roster.size():
-		_selected_merc_index = max(0, GameState.roster.size() - 1)
+		_selected_merc_index = maxi(0, GameState.roster.size() - 1)
 	for child in _roster_box.get_children():
 		_roster_box.remove_child(child)
 		child.queue_free()
@@ -235,15 +309,20 @@ func _refresh_roster() -> void:
 		var btn := Button.new()
 		btn.name = "MercRow_%d" % i
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var prefix := ">" if i == _selected_merc_index else " "
-		btn.text = "%s %s | %s | Lv %d | HP %d/%d" % [
+		btn.custom_minimum_size = Vector2(0.0, 30.0)
+		btn.clip_text = true
+		var prefix := "> " if i == _selected_merc_index else "  "
+		var active_tag := "  [ACTIVE]" if merc.merc_uuid == GameState.selected_merc_uuid else ""
+		btn.text = "%s%s  |  %s  |  Lv %d  |  HP %d/%d%s" % [
 			prefix,
 			merc.display_name(),
 			merc.class_type.capitalize(),
 			merc.level,
 			merc.health,
 			merc.max_health,
+			active_tag,
 		]
+		UITheme.style_card_button(btn, i == _selected_merc_index, IdentityRules.class_accent(merc.class_type))
 		var idx := i
 		btn.pressed.connect(func(selected_idx: int = idx) -> void: _select_merc(selected_idx))
 		_roster_box.add_child(btn)
@@ -256,11 +335,15 @@ func _update_loadout_label() -> void:
 	if GameState.roster.is_empty():
 		_portrait.visible = false
 		_portrait.set_merc(null)
+		_model_preview.visible = false
+		_model_preview.set_merc(null)
 		_loadout_label.text = "No mercenaries available. Go to Hub and recruit first."
 		return
 	var merc: MercenaryData = GameState.roster[_selected_merc_index]
 	_portrait.visible = true
 	_portrait.set_merc(merc)
+	_model_preview.visible = true
+	_model_preview.set_merc(merc)
 	var weapon := _content.get_weapon_for_class(merc.class_type)
 	var weapon_name := str(weapon.get("name", "Unknown"))
 	var weapon_id := str(weapon.get("id", ""))
@@ -272,22 +355,23 @@ func _update_loadout_label() -> void:
 	var xp_next := ProgressionRules.total_xp_for_level(merc.level + 1)
 	var needed := maxi(1, xp_next - xp_floor)
 	var into := maxi(0, merc.xp - xp_floor)
-	_loadout_label.text = "%s\n%s | %s | Lv %d\nXP %d (%d / %d to next) | HP %d/%d\nOrigin: %s\n%s\nLook: %s\nWeapon in mission: %s (%s)\nEquipped: %s" % [
+	_loadout_label.text = "%s  |  %s\n%s  |  Lv %d  |  HP %d/%d  |  Origin: %s\nLook: %s\nWeapon in mission: %s (%s)\nEquipped [%d/%d]: %s\nXP %d (%d / %d to next)" % [
 		merc.display_name(),
 		IdentityRules.role_title(merc.class_type),
 		merc.rarity.capitalize(),
 		merc.level,
-		merc.xp,
-		into,
-		needed,
 		merc.health,
 		merc.max_health,
 		IdentityRules.origin_label(merc.origin),
-		merc.background,
 		IdentityRules.appearance_summary(merc),
 		weapon_name,
 		weapon_id,
+		merc.equipment.size(),
+		RosterRules.get_class_capacity(merc.class_type),
 		equipped_text,
+		merc.xp,
+		into,
+		needed,
 	]
 
 
@@ -303,6 +387,7 @@ func _select_merc(index: int) -> void:
 func _equip_selected() -> void:
 	var merc := _selected_merc()
 	if merc == null:
+		_loadout_feedback.text = "No mercenary selected."
 		return
 	var weapon := _content.get_weapon_for_class(merc.class_type)
 	var weapon_id := str(weapon.get("id", ""))
@@ -323,6 +408,7 @@ func _equip_selected() -> void:
 func _unequip_selected() -> void:
 	var merc := _selected_merc()
 	if merc == null:
+		_loadout_feedback.text = "No mercenary selected."
 		return
 	merc.equipment.clear()
 	GameState.save()
@@ -335,25 +421,42 @@ func _refresh_contracts() -> void:
 	_selected_contract_index = -1
 	_update_contract_status()
 	_rebuild_contract_buttons()
-	# Auto-select first contract for clarity.
 	if not _contracts.is_empty():
 		_select_contract(0)
 	else:
+		_update_contract_detail()
 		_update_next_step()
+
+
+func _contract_card_text(index: int) -> String:
+	var c := _contracts[index]
+	var mission := _content.pick_mission_for_era(c.era)
+	var mission_name := str(mission.get("name", "Mission"))
+	var risk := "???" if c.difficulty_hidden else ("HARD" if c.is_hard else "STANDARD")
+	var reward := "???" if c.reward_hidden else "x%.2f" % c.reward_multiplier
+	var selected := "  [SELECTED]" if index == _selected_contract_index else ""
+	return "%s  |  %s%s\n%s\nRisk: %s  |  Reward: %s  |  Objectives: 3" % [
+		c.id.to_upper(),
+		c.era.to_upper(),
+		selected,
+		mission_name,
+		risk,
+		reward,
+	]
 
 
 func _update_contract_status() -> void:
 	var lines: Array[String] = []
-	lines.append("Select a contract (details shown below):")
-	for i in range(_contracts.size()):
-		var c := _contracts[i]
-		var selected := (i == _selected_contract_index)
-		var prefix := ">" if selected else " "
-		if c.difficulty_hidden or c.reward_hidden:
-			lines.append("%s %d) %s (%s) - Difficulty: ??? Reward: ???" % [prefix, i + 1, c.id, c.era.to_upper()])
-		else:
-			var risk := "HARD" if c.is_hard else "STANDARD"
-			lines.append("%s %d) %s (%s) - %s x%.2f" % [prefix, i + 1, c.id, c.era.to_upper(), risk, c.reward_multiplier])
+	if _contracts.is_empty():
+		lines.append("No contracts available. Press Refresh Contracts.")
+	else:
+		lines.append("%d contract%s available. Select a card to reveal risk, reward, and mission brief." % [
+			_contracts.size(),
+			"" if _contracts.size() == 1 else "s",
+		])
+		if _selected_contract_index >= 0 and _selected_contract_index < _contracts.size():
+			var selected := _contracts[_selected_contract_index]
+			lines.append("Selected: %s (%s)" % [selected.id, selected.era.to_upper()])
 	_status.text = "\n".join(lines)
 
 
@@ -364,7 +467,13 @@ func _rebuild_contract_buttons() -> void:
 	for i in range(_contracts.size()):
 		var c := _contracts[i]
 		var btn := Button.new()
-		btn.text = "Select %s (%s)" % [c.id, c.era.to_upper()]
+		btn.name = "ContractCard_%d" % i
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.custom_minimum_size = Vector2(0.0, 78.0)
+		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		btn.text = _contract_card_text(i)
+		var accent := UITheme.COLOR_DANGER if (not c.difficulty_hidden and c.is_hard) else UITheme.COLOR_GOLD
+		UITheme.style_card_button(btn, i == _selected_contract_index, accent)
 		var idx := i
 		btn.pressed.connect(func(selected_idx: int = idx) -> void: _select_contract(selected_idx))
 		_buttons_box.add_child(btn)
@@ -377,6 +486,7 @@ func _select_contract(index: int) -> void:
 	_contracts[index].reveal()
 	GameState.active_contract = _contracts[index]
 	_update_contract_status()
+	_rebuild_contract_buttons()
 	_update_contract_detail()
 	_update_next_step()
 
@@ -398,12 +508,12 @@ func _update_contract_detail() -> void:
 	var merc := _selected_merc()
 	if merc != null:
 		var weapon := _content.get_weapon_for_class(merc.class_type)
-		weapon_line = "Active merc: %s | %s | Weapon in mission: %s" % [
+		weapon_line = "Active merc: %s  |  %s  |  Weapon in mission: %s" % [
 			merc.display_name(),
 			IdentityRules.role_title(merc.class_type),
 			str(weapon.get("name", "Unknown")),
 		]
-	_contract_detail.text = "Mission: %s (%s)\nSetting: %s\nRisk: %s | Reward x%.2f\nObjectives: 1) Secure area  2) Eliminate hostiles  3) Extract\n%s" % [
+	_contract_detail.text = "Mission: %s (%s)\nSetting: %s\nRisk: %s  |  Reward: x%.2f\nObjectives: 1) Secure area  2) Eliminate hostiles  3) Extract\n%s" % [
 		mission_name,
 		era_name,
 		setting,
