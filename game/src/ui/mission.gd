@@ -158,6 +158,20 @@ func _physics_process(delta: float) -> void:
 	if _is_net_mode() and multiplayer.is_server():
 		_tick_bleedouts(delta)
 	if _is_local_player_dead():
+		# Dead/downed players cannot move or shoot.
+		var vv := _player.velocity
+		vv.x = move_toward(vv.x, 0.0, MOVE_SPEED)
+		vv.z = move_toward(vv.z, 0.0, MOVE_SPEED)
+		if not _player.is_on_floor():
+			vv.y -= GRAVITY * delta
+		else:
+			vv.y = -0.1
+		_player.velocity = vv
+		_player.move_and_slide()
+		_update_feedback_fx(delta)
+		_refresh_hud()
+		return
+	if _is_local_player_dead():
 		_refresh_hud()
 		return
 	_fire_cooldown = maxf(0.0, _fire_cooldown - delta)
@@ -1372,8 +1386,17 @@ func _refresh_hud() -> void:
 	_hud_status.text = "\n".join(lines)
 
 	var revive_target := _near_downed_peer()
-	if revive_target != -1:
-		_hud_prompt.text = "Press E to revive teammate (p%d)" % revive_target
+	var local_state := str(_player_state_by_peer.get(multiplayer.get_unique_id(), "alive"))
+	if local_state == "downed":
+		var bleed := float(_player_bleedout_by_peer.get(multiplayer.get_unique_id(), 0.0))
+		_hud_prompt.text = "DOWNED - wait for revive (%.0fs)" % bleed
+	elif local_state == "dead":
+		_hud_prompt.text = "KIA - waiting for mission end..."
+	elif revive_target != -1:
+		var revive_name := "teammate"
+		if SessionNet != null and SessionNet.players.has(revive_target):
+			revive_name = str(SessionNet.players[revive_target].get("name", revive_name))
+		_hud_prompt.text = "Press E to revive %s (p%d)" % [revive_name, revive_target]
 	elif _near_objective_index >= 0 and _near_objective_index < GameState.objectives.size():
 		var obj: ObjectiveData = GameState.objectives[_near_objective_index]
 		if obj.is_completed():
