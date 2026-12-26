@@ -65,6 +65,8 @@ var _crosshair_label: Label
 var _hit_marker_timer := 0.0
 var _briefing_active := false
 var _briefing_layer: CanvasLayer
+var _pause_active := false
+var _pause_layer: CanvasLayer
 var _weapon_mesh: MeshInstance3D
 var _weapon_holder: Node3D
 var _weapon_mag: MeshInstance3D
@@ -120,19 +122,23 @@ func _unhandled_input(event: InputEvent) -> void:
 				dismiss = true
 			elif k == KEY_ESCAPE:
 				_dismiss_briefing()
-				_request_abort()
+				_toggle_pause_menu()
 				return
 		if event is InputEventMouseButton and event.pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 			dismiss = true
 		if dismiss:
 			_dismiss_briefing()
 		return
+	if _pause_active:
+		if event.is_action_pressed("ui_cancel"):
+			_toggle_pause_menu()
+		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_player.rotate_y(-event.relative.x * _mouse_sensitivity)
 		_camera_pivot.rotate_x(-event.relative.y * _mouse_sensitivity)
 		_camera_pivot.rotation.x = clamp(_camera_pivot.rotation.x, deg_to_rad(-75), deg_to_rad(75))
 	elif event.is_action_pressed("ui_cancel"):
-		_request_abort()
+		_toggle_pause_menu()
 	elif event.is_action_pressed("interact"):
 		if not _is_local_player_dead():
 			var revive_target := _near_downed_peer()
@@ -182,6 +188,9 @@ func _physics_process(delta: float) -> void:
 		_update_feedback_fx(delta)
 		_refresh_hud()
 		return
+	if _pause_active and not _is_net_mode():
+		_refresh_hud()
+		return
 	if _is_net_mode() and multiplayer.is_server():
 		_tick_bleedouts(delta)
 	if _is_local_player_dead():
@@ -211,15 +220,16 @@ func _physics_process(delta: float) -> void:
 	_update_objective_interaction(delta)
 	_update_feedback_fx(delta)
 	var direction := Vector3.ZERO
-	var basis := _player.global_transform.basis
-	if Input.is_action_pressed("move_forward"):
-		direction -= basis.z
-	if Input.is_action_pressed("move_back"):
-		direction += basis.z
-	if Input.is_action_pressed("move_left"):
-		direction -= basis.x
-	if Input.is_action_pressed("move_right"):
-		direction += basis.x
+	if not _pause_active:
+		var basis := _player.global_transform.basis
+		if Input.is_action_pressed("move_forward"):
+			direction -= basis.z
+		if Input.is_action_pressed("move_back"):
+			direction += basis.z
+		if Input.is_action_pressed("move_left"):
+			direction -= basis.x
+		if Input.is_action_pressed("move_right"):
+			direction += basis.x
 	direction.y = 0.0
 	if direction.length() > 0.001:
 		direction = direction.normalized()
@@ -826,7 +836,7 @@ func _build_briefing_overlay() -> void:
 		var obj: ObjectiveData = GameState.objectives[i]
 		lines.append("%d. [%s] %s" % [i + 1, obj.kind.to_upper(), obj.description])
 	lines.append("")
-	lines.append("Controls: WASD move | Mouse look | LMB shoot | R reload | Hold E interact | Esc abort")
+	lines.append("Controls: WASD move | Mouse look | LMB shoot | R reload | Hold E interact | Esc pause/menu")
 	lines.append("Tip: enemies may reinforce after first objective. Extract alive.")
 	body.text = "\n".join(lines)
 	vbox.add_child(body)
@@ -844,6 +854,87 @@ func _dismiss_briefing() -> void:
 	if _briefing_layer != null:
 		_briefing_layer.queue_free()
 		_briefing_layer = null
+
+
+func _toggle_pause_menu() -> void:
+	if _pause_active:
+		_close_pause_menu()
+	else:
+		_open_pause_menu()
+
+
+func _open_pause_menu() -> void:
+	if _pause_active:
+		return
+	_pause_active = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_pause_layer = CanvasLayer.new()
+	_pause_layer.name = "PauseLayer"
+	add_child(_pause_layer)
+
+	var dim := ColorRect.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0, 0, 0, 0.45)
+	_pause_layer.add_child(dim)
+
+	var panel := PanelContainer.new()
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.custom_minimum_size = Vector2(420, 0)
+	_pause_layer.add_child(panel)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 18)
+	margin.add_theme_constant_override("margin_top", 18)
+	margin.add_theme_constant_override("margin_right", 18)
+	margin.add_theme_constant_override("margin_bottom", 18)
+	panel.add_child(margin)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 10)
+	margin.add_child(vbox)
+
+	var title := Label.new()
+	title.text = "PAUSED"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 28)
+	title.add_theme_color_override("font_color", Color(0.92, 0.84, 0.58, 1))
+	vbox.add_child(title)
+
+	var hint := Label.new()
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.text = "Mission is still in progress." if _is_net_mode() else "Take a breather. The mission is paused."
+	vbox.add_child(hint)
+
+	var resume := Button.new()
+	resume.text = "Resume"
+	resume.pressed.connect(_close_pause_menu)
+	vbox.add_child(resume)
+
+	var abort := Button.new()
+	abort.text = "Abort Mission"
+	abort.pressed.connect(func():
+		_close_pause_menu()
+		_request_abort()
+	)
+	vbox.add_child(abort)
+
+	var note := Label.new()
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.add_theme_font_size_override("font_size", 12)
+	note.add_theme_color_override("font_color", Color(0.8, 0.72, 0.68, 1))
+	note.text = "Aborting counts as mission failure."
+	vbox.add_child(note)
+
+
+func _close_pause_menu() -> void:
+	if not _pause_active:
+		return
+	_pause_active = false
+	if _pause_layer != null:
+		_pause_layer.queue_free()
+		_pause_layer = null
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -1041,7 +1132,7 @@ func _build_hud() -> void:
 	hud_vbox.add_child(_interact_progress)
 
 	var help := Label.new()
-	help.text = "WASD move | Mouse look | LMB shoot | R reload | Hold E interact | Esc abort"
+	help.text = "WASD move | Mouse look | LMB shoot | R reload | Hold E interact | Esc pause/menu"
 	help.add_theme_color_override("font_color", Color(0.82, 0.84, 0.78, 0.9))
 	hud_vbox.add_child(help)
 
@@ -1830,7 +1921,7 @@ func _objective_hold_seconds(objective: ObjectiveData) -> float:
 
 
 func _update_objective_interaction(delta: float) -> void:
-	if _is_local_player_dead() or not GameState.mission_started:
+	if _is_local_player_dead() or not GameState.mission_started or _pause_active:
 		_objective_progress = 0.0
 		_objective_progress_index = -1
 		return

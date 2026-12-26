@@ -6,6 +6,11 @@ var _status: Label
 var _players: Label
 var _address: LineEdit
 var _name_edit: LineEdit
+var _host_btn: Button
+var _join_btn: Button
+var _lock_btn: Button
+var _start_btn: Button
+var _disconnect_btn: Button
 
 
 func _ready() -> void:
@@ -52,7 +57,7 @@ func _build_ui() -> void:
 
 	var hint := Label.new()
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.text = "Host on one PC, then others join by IP. Same game version required. After everyone locks in, host starts mission."
+	hint.text = "1) Host creates a session. 2) Friends join by your LAN IP (port 7000). 3) Everyone locks in. 4) Host starts mission.\nAll players must use the same game version."
 	hint.add_theme_color_override("font_color", Color(0.76, 0.78, 0.72, 1))
 	vbox.add_child(hint)
 
@@ -76,34 +81,34 @@ func _build_ui() -> void:
 	buttons.add_theme_constant_override("separation", 8)
 	vbox.add_child(buttons)
 
-	var host_btn := Button.new()
-	host_btn.text = "Host Session"
-	host_btn.pressed.connect(_on_host)
-	buttons.add_child(host_btn)
+	_host_btn = Button.new()
+	_host_btn.text = "Host Session"
+	_host_btn.pressed.connect(_on_host)
+	buttons.add_child(_host_btn)
 
-	var join_btn := Button.new()
-	join_btn.text = "Join Session"
-	join_btn.pressed.connect(_on_join)
-	buttons.add_child(join_btn)
+	_join_btn = Button.new()
+	_join_btn.text = "Join Session"
+	_join_btn.pressed.connect(_on_join)
+	buttons.add_child(_join_btn)
 
-	var lock_btn := Button.new()
-	lock_btn.text = "Toggle Lock-In"
-	lock_btn.pressed.connect(_on_toggle_lock)
-	buttons.add_child(lock_btn)
+	_lock_btn = Button.new()
+	_lock_btn.text = "Toggle Lock-In"
+	_lock_btn.pressed.connect(_on_toggle_lock)
+	buttons.add_child(_lock_btn)
 
-	var start_btn := Button.new()
-	start_btn.text = "Start Mission (Host)"
-	start_btn.pressed.connect(_on_start)
-	buttons.add_child(start_btn)
+	_start_btn = Button.new()
+	_start_btn.text = "Start Mission (Host)"
+	_start_btn.pressed.connect(_on_start)
+	buttons.add_child(_start_btn)
 
 	var buttons2 := HBoxContainer.new()
 	buttons2.add_theme_constant_override("separation", 8)
 	vbox.add_child(buttons2)
 
-	var disconnect_btn := Button.new()
-	disconnect_btn.text = "Disconnect"
-	disconnect_btn.pressed.connect(func(): SessionNet.disconnect_session(); _refresh())
-	buttons2.add_child(disconnect_btn)
+	_disconnect_btn = Button.new()
+	_disconnect_btn.text = "Disconnect"
+	_disconnect_btn.pressed.connect(func(): SessionNet.disconnect_session(); _status.text = "Disconnected."; _status.add_theme_color_override("font_color", Color(0.85,0.86,0.82,1)); _refresh())
+	buttons2.add_child(_disconnect_btn)
 
 	var back_btn := Button.new()
 	back_btn.text = "Back to Hub"
@@ -122,28 +127,50 @@ func _build_ui() -> void:
 	vbox.add_child(_players)
 
 
+func _player_name() -> String:
+	var n := _name_edit.text.strip_edges()
+	return n if n != "" else "Player"
+
+
 func _on_host() -> void:
-	var ok := SessionNet.host_session(_name_edit.text.strip_edges())
-	_status.text = "Hosting..." if ok else _status.text
+	_status.add_theme_color_override("font_color", Color(0.85, 0.86, 0.82, 1))
+	var ok := SessionNet.host_session(_player_name())
+	_status.text = "Hosting on port 7000. Share your LAN IP with other players." if ok else _status.text
 	_refresh()
 
 
 func _on_join() -> void:
-	var ok := SessionNet.join_session(_address.text.strip_edges(), _name_edit.text.strip_edges())
-	_status.text = "Joining..." if ok else _status.text
+	_status.add_theme_color_override("font_color", Color(0.85, 0.86, 0.82, 1))
+	var addr := _address.text.strip_edges()
+	if addr == "":
+		_status.add_theme_color_override("font_color", Color(1.0, 0.72, 0.62, 1))
+		_status.text = "Enter the host IP address first."
+		return
+	var ok := SessionNet.join_session(addr, _player_name())
+	_status.text = "Joining %s:7000..." % addr if ok else _status.text
 	_refresh()
 
 
 func _on_toggle_lock() -> void:
+	if multiplayer.multiplayer_peer == null:
+		_status.add_theme_color_override("font_color", Color(1.0, 0.72, 0.62, 1))
+		_status.text = "Host or join a session first."
+		return
 	var my_peer := multiplayer.get_unique_id()
 	var locked := false
 	if SessionNet.players.has(my_peer):
 		locked = not bool(SessionNet.players[my_peer].get("locked", false))
 	SessionNet.set_locked(locked)
+	_status.add_theme_color_override("font_color", Color(0.85, 0.86, 0.82, 1))
+	_status.text = "You are %s." % ("LOCKED IN" if locked else "not locked in")
 	_refresh()
 
 
 func _on_start() -> void:
+	if not SessionNet.is_host:
+		_status.add_theme_color_override("font_color", Color(1.0, 0.72, 0.62, 1))
+		_status.text = "Only the host can start the mission."
+		return
 	var contract_id := "contract_0"
 	if GameState.active_contract != null and str(GameState.active_contract.id) != "":
 		contract_id = str(GameState.active_contract.id)
@@ -151,10 +178,13 @@ func _on_start() -> void:
 		var contracts := GameState.new_contracts()
 		if not contracts.is_empty():
 			contract_id = str(contracts[0].id)
+	_status.add_theme_color_override("font_color", Color(0.85, 0.86, 0.82, 1))
+	_status.text = "Requesting mission start..."
 	SessionNet.request_start_mission(contract_id)
 
 
 func _on_error(message: String) -> void:
+	_status.add_theme_color_override("font_color", Color(1.0, 0.72, 0.62, 1))
 	_status.text = "Error: %s" % message
 
 
@@ -168,26 +198,66 @@ func _on_mission_started(_start_contract_id: String) -> void:
 
 
 func _refresh() -> void:
+	var connected := multiplayer.multiplayer_peer != null
 	var lines: Array[String] = []
 	lines.append("Version: %s (all players must match)" % str(SessionNet.GAME_VERSION))
-	lines.append("Connected: %s" % str(multiplayer.multiplayer_peer != null))
-	lines.append("Host: %s" % str(SessionNet.is_host))
+	lines.append("Status: %s" % ("Connected" if connected else "Not connected"))
+	lines.append("Role: %s" % ("Host" if SessionNet.is_host else ("Client" if connected else "-")))
 	lines.append("Mission active: %s" % str(SessionNet.mission_active))
 	var all_locked := not SessionNet.players.is_empty()
 	for p in SessionNet.get_player_list():
 		if not bool(p.get("locked", false)):
 			all_locked = false
 			break
-	lines.append("All locked: %s" % str(all_locked))
+	lines.append("All locked in: %s" % ("Yes" if all_locked else "No"))
 	var selected_id := SessionNet.contract_id
 	if selected_id == "" and GameState.active_contract != null:
 		selected_id = str(GameState.active_contract.id)
-	lines.append("Contract: %s" % selected_id)
+	lines.append("Contract: %s" % (selected_id if selected_id != "" else "(none selected)"))
 	if GameState.active_contract != null:
 		lines.append("Selected: %s (%s, hard=%s)" % [GameState.active_contract.id, GameState.active_contract.era, str(GameState.active_contract.is_hard)])
-	_status.text = "\n".join(lines)
-
-	var p_lines: Array[String] = ["Players:"]
-	for p in SessionNet.get_player_list():
-		p_lines.append("- %s (%s) locked=%s" % [str(p.get("name", "")), str(p.get("id", "")), str(p.get("locked", false))])
+	# preserve explicit error/status messages when no new error
+	var cur := _status.text
+	var is_error := cur.begins_with("Error:") or cur.begins_with("Enter ") or cur.begins_with("Only the host")
+	if not is_error:
+		if not connected:
+			_status.text = "Ready to host or join."
+		elif SessionNet.is_host:
+			_status.text = "Hosting on port 7000. Waiting for players..."
+		else:
+			_status.text = "Connected. Lock in when ready."
+		_status.add_theme_color_override("font_color", Color(0.85, 0.86, 0.82, 1))
+	# show info block in players label prefix
+	var p_lines: Array[String] = []
+	p_lines.append_array(lines)
+	p_lines.append("")
+	p_lines.append("Players:")
+	if SessionNet.players.is_empty():
+		p_lines.append("- (none)")
+	else:
+		for p in SessionNet.get_player_list():
+			var who := str(p.get("name", "Player"))
+			var is_me := int(p.get("id", -1)) == multiplayer.get_unique_id()
+			if is_me:
+				who += " (you)"
+			p_lines.append("- %s  [%s]" % [who, ("LOCKED" if bool(p.get("locked", false)) else "not locked")])
 	_players.text = "\n".join(p_lines)
+
+	# button states
+	if _host_btn != null:
+		_host_btn.disabled = connected
+	if _join_btn != null:
+		_join_btn.disabled = connected
+	if _disconnect_btn != null:
+		_disconnect_btn.disabled = not connected
+	if _lock_btn != null:
+		_lock_btn.disabled = not connected
+		var my_peer := multiplayer.get_unique_id()
+		var my_locked := SessionNet.players.has(my_peer) and bool(SessionNet.players[my_peer].get("locked", false))
+		_lock_btn.text = "Unlock" if my_locked else "Lock In"
+	if _start_btn != null:
+		_start_btn.disabled = (not connected) or (not SessionNet.is_host) or (not all_locked) or SessionNet.players.is_empty()
+		if SessionNet.is_host and connected and not all_locked:
+			_start_btn.text = "Start Mission (waiting for lock-in)"
+		else:
+			_start_btn.text = "Start Mission (Host)"
