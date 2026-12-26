@@ -12,6 +12,7 @@ var _player: CharacterBody3D
 var _camera_pivot: Node3D
 var _camera: Camera3D
 var _players_by_peer: Dictionary = {}
+var _player_visual_by_peer: Dictionary = {}
 var _player_hp_by_peer: Dictionary = {}
 var _player_state_by_peer: Dictionary = {}
 var _player_bleedout_by_peer: Dictionary = {}
@@ -344,6 +345,7 @@ func _build_world() -> void:
 
 func _build_players() -> void:
 	_players_by_peer.clear()
+	_player_visual_by_peer.clear()
 	_player_hp_by_peer.clear()
 	_player_state_by_peer.clear()
 	_player_bleedout_by_peer.clear()
@@ -372,6 +374,7 @@ func _build_players() -> void:
 
 		var is_local := peer_id == (multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 1)
 		var mesh := Node3D.new()
+		mesh.name = "Visual"
 		player.add_child(mesh)
 		var body_col := Color(0.2, 0.45, 0.9, 1.0) if not is_local else Color(0.3, 0.8, 0.4, 1.0)
 		var uniform := StandardMaterial3D.new()
@@ -401,6 +404,7 @@ func _build_players() -> void:
 		helmet.material_override = helmet_mat
 		helmet.position = Vector3(0, 0.78, 0)
 		mesh.add_child(helmet)
+		var legs: Array[MeshInstance3D] = []
 		for sx in [-0.13, 0.13]:
 			var leg := MeshInstance3D.new()
 			var lmesh := BoxMesh.new()
@@ -411,6 +415,8 @@ func _build_players() -> void:
 			leg.material_override = lmat
 			leg.position = Vector3(sx, -0.45, 0)
 			mesh.add_child(leg)
+			legs.append(leg)
+		var arms: Array[MeshInstance3D] = []
 		for sx2 in [-0.3, 0.3]:
 			var arm := MeshInstance3D.new()
 			var amesh := BoxMesh.new()
@@ -419,6 +425,7 @@ func _build_players() -> void:
 			arm.material_override = uniform
 			arm.position = Vector3(sx2, 0.15, 0)
 			mesh.add_child(arm)
+			arms.append(arm)
 		var gun := MeshInstance3D.new()
 		var gmesh := BoxMesh.new()
 		gmesh.size = Vector3(0.08, 0.08, 0.45)
@@ -428,6 +435,7 @@ func _build_players() -> void:
 		gun.material_override = gmat
 		gun.position = Vector3(0.28, 0.2, -0.25)
 		mesh.add_child(gun)
+		_player_visual_by_peer[peer_id] = {"mesh": mesh, "legs": legs, "arms": arms, "gun": gun, "last_pos": player.position, "anim_t": randf() * 6.0}
 
 		var name_label := Label3D.new()
 		var pname := "P%d" % peer_id
@@ -737,6 +745,7 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 		"leg_r": leg_r,
 		"gun": gun,
 		"anim_t": randf() * 6.0,
+		"hit_t": 0.0,
 		"id": enemy_id,
 		"name": enemy_name,
 		"health": max_health,
@@ -900,6 +909,7 @@ func _update_feedback_fx(delta: float) -> void:
 		var parent := _extraction_area.get_parent() as Node3D
 		if parent != null:
 			parent.rotation.y += delta * 0.3
+	_update_player_visuals(delta)
 	for prop in _animated_props:
 		var node := prop.get("node") as Node3D
 		if node == null:
@@ -1088,6 +1098,12 @@ func _update_enemies(delta: float) -> void:
 		var gun_node := enemy.get("gun") as Node3D
 		if gun_node != null:
 			gun_node.position.z = -0.35
+		var hit_t := maxf(0.0, float(enemy.get("hit_t", 0.0)) - delta)
+		enemy["hit_t"] = hit_t
+		if hit_t > 0.0:
+			node.rotation.x = lerpf(node.rotation.x, -0.18, delta * 8.0)
+		else:
+			node.rotation.x = lerpf(node.rotation.x, 0.0, delta * 8.0)
 
 		# Ranged attack (simple line-of-sight hit).
 		var fire_cd := maxf(0.0, float(enemy.get("fire_cooldown", 0.0)) - delta)
@@ -1590,6 +1606,8 @@ func _apply_enemy_damage(enemy_index: int, hp: int, alive: bool, damage: int) ->
 		return
 	enemy["health"] = hp
 	enemy["alive"] = alive
+	if alive and damage > 0:
+		enemy["hit_t"] = 0.18
 	var label := enemy.get("label") as Label3D
 	var enemy_name := str(enemy.get("name", "Enemy"))
 	var max_health := int(enemy.get("max_health", 100))
@@ -2116,6 +2134,58 @@ func _update_screen_marker(key: String, world_pos: Vector3, text: String, color:
 	screen_pos.x = clampf(screen_pos.x, margin, viewport_size.x - margin)
 	screen_pos.y = clampf(screen_pos.y, margin, viewport_size.y - margin)
 	l.position = screen_pos - Vector2(30, 10)
+
+
+func _update_player_visuals(delta: float) -> void:
+	for key in _player_visual_by_peer.keys():
+		var peer_id := int(key)
+		var v: Dictionary = _player_visual_by_peer.get(key, {})
+		var node := _players_by_peer.get(peer_id, null) as CharacterBody3D
+		var mesh := v.get("mesh") as Node3D
+		if node == null or mesh == null:
+			continue
+		if not is_instance_valid(node) or not is_instance_valid(mesh):
+			continue
+		var last_pos: Vector3 = v.get("last_pos", node.position)
+		var move := node.position - last_pos
+		move.y = 0.0
+		var speed := move.length() / maxf(delta, 0.0001)
+		v["last_pos"] = node.position
+		var anim_t := float(v.get("anim_t", 0.0)) + delta * (6.0 + clampf(speed, 0.0, 4.0))
+		v["anim_t"] = anim_t
+		var state := str(_player_state_by_peer.get(peer_id, "alive"))
+		var swing := sin(anim_t * 6.0) * clampf(speed / 3.0, 0.0, 1.0) * 0.35
+		var legs = v.get("legs", [])
+		if legs is Array and legs.size() >= 2:
+			var leg_l := legs[0] as Node3D
+			var leg_r := legs[1] as Node3D
+			if leg_l != null:
+				leg_l.rotation.x = swing
+			if leg_r != null:
+				leg_r.rotation.x = -swing
+		var arms = v.get("arms", [])
+		if arms is Array and arms.size() >= 2:
+			var arm_l := arms[0] as Node3D
+			var arm_r := arms[1] as Node3D
+			if arm_l != null:
+				arm_l.rotation.x = -swing * 0.6
+			if arm_r != null:
+				arm_r.rotation.x = swing * 0.6 - 0.4
+		# pose by state
+		if state == "downed":
+			mesh.rotation.z = lerpf(mesh.rotation.z, 1.2, delta * 5.0)
+			mesh.position.y = lerpf(mesh.position.y, -0.2, delta * 5.0)
+		elif state == "dead":
+			mesh.rotation.z = lerpf(mesh.rotation.z, 1.45, delta * 5.0)
+			mesh.position.y = lerpf(mesh.position.y, -0.5, delta * 5.0)
+		else:
+			mesh.rotation.z = lerpf(mesh.rotation.z, 0.0, delta * 8.0)
+			mesh.position.y = lerpf(mesh.position.y, 0.0, delta * 8.0)
+		# face movement direction for remote players
+		var local_peer := multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 1
+		if peer_id != local_peer and move.length() > 0.001:
+			mesh.rotation.y = lerp_angle(mesh.rotation.y, atan2(move.x, move.z), delta * 8.0)
+		_player_visual_by_peer[key] = v
 
 
 func _update_waypoint() -> void:
