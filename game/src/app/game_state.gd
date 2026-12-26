@@ -110,10 +110,15 @@ func ensure_roster() -> void:
 		ensure_starter_roster()
 
 
-func new_contracts() -> Array[ContractData]:
+func new_contracts(era: String = "wwii", seed_override: int = -1) -> Array[ContractData]:
 	var rng := RandomNumberGenerator.new()
-	rng.randomize()
-	return ContractRules.generate_offering(player_level, rng, "wwii", -1)
+	if seed_override >= 0:
+		rng.seed = int(seed_override)
+	else:
+		rng.randomize()
+	var content := ContentService.new()
+	var mission_ids := content.get_mission_ids_for_era(era)
+	return ContractRules.generate_offering(player_level, rng, era, -1, mission_ids)
 
 
 func start_mission(contract: ContractData) -> void:
@@ -132,6 +137,7 @@ func start_mission(contract: ContractData) -> void:
 		obj.completed_mercs.clear()
 	_record_journal("deploy", {
 		"contract_id": active_contract.id if active_contract != null else "",
+		"mission_id": active_contract.mission_id if active_contract != null else "",
 		"era": active_contract.era if active_contract != null else "",
 		"reward_multiplier": active_contract.reward_multiplier if active_contract != null else 1.0,
 	})

@@ -228,12 +228,20 @@ func test_armory_showroom_roster_switch_loadout_feedback_and_contracts() -> void
 
 	var cards_box := armory.find_child("ContractCards", true, false) as VBoxContainer
 	assert_greater_equal(cards_box.get_child_count(), 2)
+	var content := ContentService.new()
+	var first_contract: ContractData = GameState.active_contract
+	assert_is_not_null(first_contract)
+	assert_ne(first_contract.mission_id, "")
+	var first_mission := content.get_mission(first_contract.mission_id)
+	assert_false(first_mission.is_empty())
+	var first_mission_name := str(first_mission.get("name", ""))
 	var card0 := cards_box.get_child(0) as Button
 	assert_is_not_null(card0)
-	assert_true(card0.text.contains("CONTRACT_0"))
+	assert_true(card0.text.contains(first_contract.id.to_upper()))
+	assert_true(card0.text.contains(first_mission_name))
 	assert_true(card0.text.contains("[SELECTED]"))
 	assert_true(card0.text.contains("STANDARD") or card0.text.contains("HARD"))
-	assert_eq(GameState.active_contract.id, "contract_0")
+	assert_eq(GameState.active_contract.id, first_contract.id)
 	var checklist := armory.find_child("DeployChecklist", true, false) as Label
 	assert_true(checklist.text.contains("DEPLOYMENT CHECK"))
 	assert_true(checklist.text.contains("[OK] Active merc"))
@@ -244,13 +252,20 @@ func test_armory_showroom_roster_switch_loadout_feedback_and_contracts() -> void
 
 	var card1 := cards_box.get_child(1) as Button
 	card1.pressed.emit()
-	assert_eq(GameState.active_contract.id, "contract_1")
+	assert_ne(GameState.active_contract.id, first_contract.id)
+	assert_ne(GameState.active_contract.mission_id, first_contract.mission_id)
+	var second_mission := content.get_mission(GameState.active_contract.mission_id)
+	assert_false(second_mission.is_empty())
 	cards_box = armory.find_child("ContractCards", true, false) as VBoxContainer
 	var selected_card := cards_box.get_child(1) as Button
 	assert_true(selected_card.text.contains("[SELECTED]"))
+	assert_true(selected_card.text.contains(str(second_mission.get("name", ""))))
 	var detail := armory.find_child("ContractDetailLabel", true, false) as Label
 	assert_true(detail.text.contains("Active merc:"))
 	assert_true(detail.text.contains(GameState.roster[1].display_name()))
+	assert_true(detail.text.contains(str(second_mission.get("name", ""))))
+	assert_true(detail.text.contains("Objectives:"))
+	assert_true(detail.text.contains("Enemy forces:"))
 	armory.free()
 
 

@@ -44,6 +44,47 @@ func get_mission(mission_id: String) -> Dictionary:
 	return value if typeof(value) == TYPE_DICTIONARY else {}
 
 
+func get_mission_for_contract(mission_id: String, contract_id: String, era: String) -> Dictionary:
+	if mission_id != "":
+		var bound := get_mission(mission_id)
+		if not bound.is_empty():
+			return bound
+	if contract_id != "":
+		var legacy_bound := get_mission(contract_id)
+		if not legacy_bound.is_empty():
+			return legacy_bound
+	return pick_mission_for_era(era)
+
+
+func get_enemy_name(enemy_id: String) -> String:
+	var enemy := get_enemy(enemy_id)
+	if enemy.is_empty():
+		return enemy_id
+	return str(enemy.get("name", enemy_id))
+
+
+func describe_enemy_composition(enemy_ids: Array) -> String:
+	var counts: Dictionary = {}
+	var order: Array[String] = []
+	for raw in enemy_ids:
+		var enemy_id := str(raw)
+		if enemy_id == "":
+			continue
+		if not counts.has(enemy_id):
+			counts[enemy_id] = 0
+			order.append(enemy_id)
+		counts[enemy_id] = int(counts[enemy_id]) + 1
+	var parts: Array[String] = []
+	for enemy_id in order:
+		var enemy_name := get_enemy_name(enemy_id)
+		var count := int(counts[enemy_id])
+		if count <= 1:
+			parts.append(enemy_name)
+		else:
+			parts.append("%s x%d" % [enemy_name, count])
+	return ", ".join(parts)
+
+
 func get_weapon_for_class(class_type: String) -> Dictionary:
 	var weapon_id := str(WEAPON_BY_CLASS.get(class_type, "rifle_m24"))
 	return get_weapon(weapon_id)

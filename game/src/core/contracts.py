@@ -5,7 +5,7 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass
 from enum import Enum
-from typing import Dict, List, Optional
+from typing import Dict, Iterable, List, Optional, Sequence
 
 from core.roster import PlayerRoster
 
@@ -33,6 +33,7 @@ class ContractOption:
     reward_multiplier: float = 1.0
     difficulty_hidden: bool = True
     reward_hidden: bool = True
+    mission_id: Optional[str] = None
 
     def reveal(self) -> Dict[str, object]:
         """Reveal hidden difficulty and reward once selected."""
@@ -43,7 +44,19 @@ class ContractOption:
             "era": self.era,
             "is_hard": self.is_hard,
             "reward_multiplier": self.reward_multiplier,
+            "mission_id": self.mission_id,
         }
+
+
+def _unique_mission_ids(mission_ids: Optional[Iterable[str]]) -> List[str]:
+    if mission_ids is None:
+        return []
+    pool: List[str] = []
+    for raw in mission_ids:
+        mission_id = str(raw)
+        if mission_id and mission_id not in pool:
+            pool.append(mission_id)
+    return pool
 
 
 def reward_multiplier_for_level(player_level: int) -> float:
@@ -54,21 +67,40 @@ def reward_multiplier_for_level(player_level: int) -> float:
 
 def generate_offering(player_level: int = 1, rng: Optional[random.Random] = None,
                       era: str = "wwii",
-                      count: Optional[int] = None) -> List[ContractOption]:
-    """Generate 2-3 distinct contract options with hidden difficulty/reward."""
+                      count: Optional[int] = None,
+                      mission_ids: Optional[Sequence[str]] = None) -> List[ContractOption]:
+    """Generate 2-3 distinct contract options with hidden difficulty/reward.
+
+    When mission_ids are supplied (e.g. the era's mission records from
+    game/data/missions.json), each option carries a mission_id and the offering
+    binds distinct missions whenever enough distinct records exist.
+    """
     r = rng if rng is not None else random.Random()
     n = count if count is not None else r.randint(MIN_OFFERING_OPTIONS, MAX_OFFERING_OPTIONS)
     n = max(MIN_OFFERING_OPTIONS, min(MAX_OFFERING_OPTIONS, n))
     multiplier = reward_multiplier_for_level(player_level)
+    pool = _unique_mission_ids(mission_ids)
+    if len(pool) >= MIN_OFFERING_OPTIONS:
+        n = min(n, len(pool))
+    if pool:
+        r.shuffle(pool)
     options: List[ContractOption] = []
+    used_ids: set[str] = set()
     for i in range(n):
         is_hard = r.random() < HARD_CONTRACT_CHANCE
+        mission_id = pool[i % len(pool)] if pool else None
+        if mission_id is not None:
+            option_id = mission_id if mission_id not in used_ids else f"{mission_id}_{i + 1}"
+        else:
+            option_id = f"contract_{i}"
+        used_ids.add(option_id)
         options.append(
             ContractOption(
-                id=f"contract_{i}",
+                id=option_id,
                 era=era,
                 is_hard=is_hard,
                 reward_multiplier=multiplier,
+                mission_id=mission_id,
             )
         )
     return options

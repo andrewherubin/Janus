@@ -49,6 +49,49 @@ class TestContractOffering:
             (o.id, o.is_hard, o.reward_multiplier) for o in b
         ]
 
+    def test_offering_binds_distinct_mission_ids_when_available(self):
+        mission_ids = ["wwii_patrol", "wwii_strongpoint", "wwii_supply_raid"]
+        options = generate_offering(2, rng=random.Random(11), count=3, mission_ids=mission_ids)
+        assert len(options) == 3
+        assert {o.mission_id for o in options} == set(mission_ids)
+        assert len({o.id for o in options}) == 3
+        assert {o.id for o in options} == set(mission_ids)
+        for option in options:
+            assert option.difficulty_hidden is True
+            assert option.reward_hidden is True
+            assert option.id == option.mission_id
+        revealed = options[0].reveal()
+        assert revealed["mission_id"] == options[0].mission_id
+
+    def test_offering_mission_binding_deterministic_with_seed(self):
+        mission_ids = ["wwii_patrol", "wwii_strongpoint", "wwii_supply_raid"]
+        a = generate_offering(2, rng=random.Random(9), count=2, mission_ids=mission_ids)
+        b = generate_offering(2, rng=random.Random(9), count=2, mission_ids=mission_ids)
+        assert [(o.id, o.mission_id, o.is_hard) for o in a] == [
+            (o.id, o.mission_id, o.is_hard) for o in b
+        ]
+        assert len({o.mission_id for o in a}) == 2
+
+    def test_offering_handles_short_or_duplicate_mission_pools(self):
+        duplicate_pool = generate_offering(
+            1, rng=random.Random(3), count=3, mission_ids=["wwii_patrol", "", "wwii_patrol", "wwii_supply_raid"]
+        )
+        assert len(duplicate_pool) == 2
+        assert len({o.id for o in duplicate_pool}) == 2
+        assert {o.mission_id for o in duplicate_pool} == {"wwii_patrol", "wwii_supply_raid"}
+        single = generate_offering(1, rng=random.Random(4), count=2, mission_ids=["only_mission"])
+        assert len(single) == 2
+        assert {o.id for o in single} == {"only_mission", "only_mission_2"}
+        assert all(o.mission_id == "only_mission" for o in single)
+
+    def test_offering_without_missions_keeps_fallback_contract_ids(self):
+        options = generate_offering(1, rng=random.Random(1), count=2, mission_ids=[])
+        assert [o.id for o in options] == ["contract_0", "contract_1"]
+        assert all(o.mission_id is None for o in options)
+        assert options[0].reveal()["mission_id"] is None
+        default_options = generate_offering(1, rng=random.Random(1), count=2)
+        assert all(o.mission_id is None for o in default_options)
+
     def test_reveal_unhides_difficulty_and_reward(self):
         option = generate_offering(2, rng=random.Random(1))[0]
         revealed = option.reveal()
