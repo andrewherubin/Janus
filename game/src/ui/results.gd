@@ -1,124 +1,232 @@
 extends Control
 
-## Mission results screen.
+## Mission results screen with after-action debrief and 3D squad manifest.
 
 var _status: Label
+var _next_step: Label
+var _result_chip: PanelContainer
+var _manifest_box: VBoxContainer
 
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	var bg := ColorRect.new()
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.color = Color(0.07, 0.08, 0.07, 1)
-	add_child(bg)
+	_build_ui()
 
-	var margin := MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 48)
-	margin.add_theme_constant_override("margin_top", 40)
-	margin.add_theme_constant_override("margin_right", 48)
-	margin.add_theme_constant_override("margin_bottom", 40)
-	add_child(margin)
 
-	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.12, 0.14, 0.12, 0.95)
-	style.border_color = Color(0.45, 0.48, 0.36, 1)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(2)
-	style.set_content_margin_all(20)
-	panel.add_theme_stylebox_override("panel", style)
-	margin.add_child(panel)
+func _build_ui() -> void:
+	UITheme.apply_theme(self)
+	UITheme.add_backdrop(self)
+	var margin := UITheme.add_screen_margin(self)
 
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 12)
-	panel.add_child(vbox)
+	var root := VBoxContainer.new()
+	root.add_theme_constant_override("separation", UITheme.SPACE_SM)
+	margin.add_child(root)
 
-	var title := Label.new()
+	var header := UITheme.build_header(
+		root,
+		"After-Action Report // Debrief",
+		"Mission Results",
+		"Review the outcome, survivor status, and next deployment step."
+	)
+	var header_right := header["right"] as HBoxContainer
+	_result_chip = UITheme.make_chip("REPORT", UITheme.COLOR_GOLD)
+	_result_chip.name = "ResultChip"
+	header_right.add_child(_result_chip)
+
+	var result_panel := UITheme.make_panel("hero", 16)
+	root.add_child(result_panel)
+	var result_v := VBoxContainer.new()
+	result_v.add_theme_constant_override("separation", 4)
+	result_panel.add_child(result_v)
+
+	var title := UITheme.make_label("MISSION RESULTS", 32, UITheme.COLOR_GOLD, false)
 	title.name = "Title"
-	title.text = "RESULTS"
-	title.add_theme_font_size_override("font_size", 40)
-	vbox.add_child(title)
+	result_v.add_child(title)
 
-	_status = Label.new()
-	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	vbox.add_child(_status)
+	var result_var := str(GameState.last_result)
+	if result_var == "completed":
+		title.text = "MISSION COMPLETE"
+		title.add_theme_color_override("font_color", UITheme.COLOR_SUCCESS)
+		UITheme.set_chip_text(_result_chip, "COMPLETED")
+		UITheme.restyle_chip(_result_chip, UITheme.COLOR_SUCCESS)
+	elif result_var == "partial":
+		title.text = "PARTIAL EXTRACTION"
+		title.add_theme_color_override("font_color", UITheme.COLOR_WARNING)
+		UITheme.set_chip_text(_result_chip, "PARTIAL")
+		UITheme.restyle_chip(_result_chip, UITheme.COLOR_WARNING)
+	elif result_var == "aborted":
+		title.text = "MISSION ABORTED"
+		title.add_theme_color_override("font_color", Color(0.95, 0.70, 0.30, 1.0))
+		UITheme.set_chip_text(_result_chip, "ABORTED")
+		UITheme.restyle_chip(_result_chip, UITheme.COLOR_WARNING)
+	elif result_var == "all_dead":
+		title.text = "KIA - MISSION FAILED"
+		title.add_theme_color_override("font_color", UITheme.COLOR_DANGER)
+		UITheme.set_chip_text(_result_chip, "ALL DEAD")
+		UITheme.restyle_chip(_result_chip, UITheme.COLOR_DANGER)
+	else:
+		UITheme.set_chip_text(_result_chip, result_var.to_upper())
+		UITheme.restyle_chip(_result_chip, UITheme.COLOR_MUTED)
 
-	var back := Button.new()
-	back.text = "Return to Hub"
-	back.pressed.connect(func(): get_tree().change_scene_to_file("res://game/src/ui/hub.tscn"))
-	vbox.add_child(back)
+	_next_step = UITheme.make_label("", UITheme.FONT_SMALL, UITheme.COLOR_GOLD, true)
+	_next_step.name = "NextStepLabel"
+	result_v.add_child(_next_step)
 
-	var armory := Button.new()
-	armory.text = "Deploy Again (Armory)"
-	armory.disabled = GameState.roster.is_empty()
-	armory.pressed.connect(func(): get_tree().change_scene_to_file("res://game/src/ui/armory.tscn"))
-	vbox.add_child(armory)
+	var body := HBoxContainer.new()
+	body.name = "ResultsBody"
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", UITheme.SPACE_MD)
+	root.add_child(body)
 
-	var has_net := multiplayer.multiplayer_peer != null and SessionNet.players.size() > 0
-	if has_net:
-		var lobby := Button.new()
-		lobby.text = "Return to Lobby"
-		lobby.pressed.connect(func(): get_tree().change_scene_to_file("res://game/src/ui/lobby.tscn"))
-		vbox.add_child(lobby)
+	# Left: debrief summary
+	var left := UITheme.make_panel("panel", 16)
+	left.name = "DebriefPanel"
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.size_flags_stretch_ratio = 1.08
+	body.add_child(left)
+	var lv := VBoxContainer.new()
+	lv.add_theme_constant_override("separation", 10)
+	left.add_child(lv)
+	lv.add_child(UITheme.make_section_title("Debrief"))
+	_status = UITheme.make_label("", UITheme.FONT_BODY, UITheme.COLOR_TEXT, true)
+	_status.name = "ResultSummary"
+	lv.add_child(_status)
+
+	# Right: squad manifest with 3D mercenary cards
+	var right := UITheme.make_panel("panel", 16)
+	right.name = "ManifestPanel"
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.size_flags_stretch_ratio = 1.0
+	body.add_child(right)
+	var rv := VBoxContainer.new()
+	rv.add_theme_constant_override("separation", 8)
+	right.add_child(rv)
+	var manifest_title_row := HBoxContainer.new()
+	rv.add_child(manifest_title_row)
+	var manifest_title := UITheme.make_section_title("Squad Manifest")
+	manifest_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	manifest_title_row.add_child(manifest_title)
+	var roster_count := UITheme.make_label("%d / 3" % GameState.roster.size(), UITheme.FONT_MICRO, UITheme.COLOR_MUTED, false)
+	roster_count.size_flags_vertical = Control.SIZE_SHRINK_END
+	manifest_title_row.add_child(roster_count)
+
+	_manifest_box = VBoxContainer.new()
+	_manifest_box.name = "RosterManifest"
+	_manifest_box.add_theme_constant_override("separation", 8)
+	rv.add_child(_manifest_box)
 
 	var lines: Array[String] = []
 	var result := str(GameState.last_result)
-	var title_node := title
 	if GameState.active_contract != null:
 		var mission_name := _mission_name_for_contract(GameState.active_contract.id)
 		lines.append("Contract: %s (%s)" % [GameState.active_contract.id, mission_name])
-		lines.append("Era: %s | Hard: %s" % [GameState.active_contract.era, str(GameState.active_contract.is_hard)])
-	lines.append("")
+		lines.append("Era: %s  |  Hard: %s" % [GameState.active_contract.era.to_upper(), str(GameState.active_contract.is_hard)])
 	match result:
 		"completed":
-			if title_node != null:
-				title_node.text = "MISSION COMPLETE"
-				title_node.add_theme_color_override("font_color", Color(0.4, 0.9, 0.5, 1))
 			lines.append("Result: COMPLETED")
 			lines.append("All objectives completed. Team extracted. Survivors gained XP.")
 		"partial":
-			if title_node != null:
-				title_node.text = "PARTIAL EXTRACTION"
-				title_node.add_theme_color_override("font_color", Color(0.95, 0.8, 0.35, 1))
 			lines.append("Result: PARTIAL")
 			lines.append("Some mercs extracted. Survivors gained XP.")
 		"aborted":
-			if title_node != null:
-				title_node.text = "MISSION ABORTED"
-				title_node.add_theme_color_override("font_color", Color(0.95, 0.7, 0.3, 1))
 			lines.append("Result: ABORTED")
 			lines.append("Mission aborted. No rewards gained.")
 		"all_dead":
-			if title_node != null:
-				title_node.text = "KIA - MISSION FAILED"
-				title_node.add_theme_color_override("font_color", Color(0.95, 0.35, 0.3, 1))
 			lines.append("Result: ALL DEAD")
 			lines.append("All mercenaries were lost. Recruit a replacement before deploying.")
 		_:
 			lines.append("Result: %s" % result)
 	lines.append("")
-	lines.append("Roster:")
-	if GameState.roster.is_empty():
-		lines.append("- (none) - recruit from Hub")
-	for merc in GameState.roster:
-		var active_tag := " (active)" if merc.merc_uuid == GameState.selected_merc_uuid else ""
-		lines.append("- %s%s | %s | lvl %d xp %d | %s" % [
-			merc.display_name(),
-			active_tag,
-			IdentityRules.role_title(merc.class_type),
-			merc.level,
-			merc.xp,
-			merc.state,
-		])
-	lines.append("")
-	if GameState.roster.is_empty():
-		lines.append("Next: Return to Hub and recruit a replacement mercenary.")
-	elif result == "completed" or result == "partial":
-		lines.append("Next: Return to Hub/Armory to deploy another contract.")
-	else:
-		lines.append("Next: Return to Hub, check roster, then redeploy when ready.")
+	var roster_n := GameState.roster.size()
+	var roster_noun := "mercenary" if roster_n == 1 else "mercenaries"
+	lines.append("Surviving roster: %d %s." % [roster_n, roster_noun])
 	_status.text = "\n".join(lines)
+
+	if GameState.roster.is_empty():
+		var empty_label := UITheme.make_label(
+			"No mercenaries remain.\nReturn to Hub and recruit a replacement mercenary before redeploying.",
+			UITheme.FONT_SMALL,
+			UITheme.COLOR_MUTED,
+			true
+		)
+		empty_label.name = "EmptyManifestLabel"
+		_manifest_box.add_child(empty_label)
+	else:
+		for merc in GameState.roster:
+			_manifest_box.add_child(_build_manifest_card(merc))
+
+	if GameState.roster.is_empty():
+		_next_step.text = "NEXT STEP: Return to Hub and recruit a replacement mercenary."
+	elif result == "completed" or result == "partial":
+		_next_step.text = "NEXT STEP: Return to Hub or Armory to review survivors and deploy another contract."
+	else:
+		_next_step.text = "NEXT STEP: Return to Hub, check roster and gear, then redeploy when ready."
+
+	var footer := HBoxContainer.new()
+	footer.name = "ResultsFooter"
+	footer.alignment = BoxContainer.ALIGNMENT_END
+	footer.add_theme_constant_override("separation", 8)
+	root.add_child(footer)
+
+	var back := UITheme.make_button("Return to Hub", "primary", Vector2(150.0, 40.0))
+	back.name = "ReturnToHubButton"
+	back.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://game/src/ui/hub.tscn"))
+	footer.add_child(back)
+
+	var armory := UITheme.make_button("Deploy Again (Armory)", "secondary", Vector2(180.0, 40.0))
+	armory.name = "DeployAgainButton"
+	armory.disabled = GameState.roster.is_empty()
+	armory.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://game/src/ui/armory.tscn"))
+	footer.add_child(armory)
+
+	var has_net := false
+	if is_inside_tree():
+		var mp: MultiplayerAPI = multiplayer
+		has_net = mp != null and mp.multiplayer_peer != null and SessionNet.players.size() > 0
+	if has_net:
+		var lobby := UITheme.make_button("Return to Lobby", "secondary", Vector2(150.0, 40.0))
+		lobby.name = "ReturnToLobbyButton"
+		lobby.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://game/src/ui/lobby.tscn"))
+		footer.add_child(lobby)
+
+
+func _build_manifest_card(merc: MercenaryData) -> PanelContainer:
+	var card := UITheme.make_panel("card", 8)
+	card.name = "ManifestCard_%s" % merc.merc_uuid
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	card.add_child(row)
+
+	var accent := IdentityRules.class_accent(merc.class_type)
+	var preview := MercenaryModelPreview.new()
+	preview.name = "ManifestModel"
+	preview.compact = true
+	preview.custom_minimum_size = Vector2(66.0, 76.0)
+	preview.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(preview)
+	preview.set_merc(merc)
+
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.alignment = BoxContainer.ALIGNMENT_CENTER
+	info.add_theme_constant_override("separation", 1)
+	row.add_child(info)
+
+	var active_tag := "  [ACTIVE]" if merc.merc_uuid == GameState.selected_merc_uuid else ""
+	var name_label := UITheme.make_label("%s%s" % [merc.display_name(), active_tag], 15, UITheme.COLOR_GOLD_BRIGHT if active_tag != "" else UITheme.COLOR_TEXT, false)
+	name_label.clip_text = true
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	info.add_child(name_label)
+	var role_label := UITheme.make_label("%s  |  Lv %d  |  %s" % [IdentityRules.role_title(merc.class_type), merc.level, merc.rarity.capitalize()], UITheme.FONT_MICRO, accent, false)
+	info.add_child(role_label)
+	var state_color := UITheme.COLOR_SUCCESS
+	if merc.state == "dead":
+		state_color = UITheme.COLOR_DANGER
+	elif merc.state == "extracted":
+		state_color = UITheme.COLOR_WARNING
+	var state_label := UITheme.make_label("HP %d/%d  |  XP %d  |  %s" % [merc.health, merc.max_health, merc.xp, merc.state.capitalize()], UITheme.FONT_MICRO, state_color, false)
+	info.add_child(state_label)
+	return card
 
 
 func _mission_name_for_contract(contract_id: String) -> String:

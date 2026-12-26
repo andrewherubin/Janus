@@ -51,7 +51,7 @@ game/
       save_service.gd           Godot local save service
       net_smoke_driver.gd       Automated headless ENet smoke driver
     rules/                      GDScript rules/data classes for the Godot runtime
-    ui/                         Godot scenes/scripts: Boot, Hub, Armory, Lobby, Mission, Results, Settings
+    ui/                         Godot scenes/scripts: Boot, Hub, Armory, Lobby, Mission, Results, Settings, shared UITheme + 3D mercenary model preview
   tests/
     unit/core/                  Module-level tests
     unit/platform_services/     Logging service unit tests
@@ -112,9 +112,11 @@ Additional enforced rules:
 
 - **Implemented:** Python core/content/platform/net/app modules tested via pytest,
   the deterministic in-process multiplayer harness, and branch coverage >= 95%.
-  Runnable Godot 4.8 project with menu flow, playable 3D mission loop, local
-  saves, imported OBJ/MTL 3D models with primitive fallbacks, real ENet LAN
-  session flow/smoke, GDScript suite, and 2-step auto-relaunch updater.
+  Runnable Godot 4.8 project with themed menu screens (shared `UITheme`,
+  3D mercenary model previews built from modular models, command-post Hub/Armory,
+  debrief Results, Lobby, Settings), playable 3D mission loop, local saves,
+  imported OBJ/MTL 3D models with primitive fallbacks, real ENet LAN session
+  flow/smoke, GDScript suite, and 2-step auto-relaunch updater.
 - **Planned (not present):** full ENet gameplay replication/reconnect and
   matchmaking, advanced enemy AI/pathfinding, audio/music, runtime flags, debug
   overlay, JSON Schema files, Godot/GDScript coverage tooling.
