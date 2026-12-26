@@ -99,3 +99,12 @@ def test_unexpected_init_file_is_rejected(tmp_path):
     stray.write_text("", encoding="utf-8")
     errors = arch.check_tree(repo)
     assert any("__init__.py" in e and "unexpected package marker" in e for e in errors)
+
+
+def test_local_worktree_checkout_is_ignored(tmp_path):
+    repo = _make_repo(tmp_path)
+    nested = repo / ".worktrees" / "feature" / "game" / "src" / "core"
+    nested.mkdir(parents=True)
+    (nested / "__init__.py").write_text("", encoding="utf-8")
+    errors = arch.check_tree(repo)
+    assert not any("unexpected package marker" in e for e in errors)
