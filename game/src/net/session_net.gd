@@ -10,7 +10,12 @@ signal mission_started(contract_id: String)
 const DEFAULT_PORT := 7000
 const MAX_CLIENTS := 6
 const PROTOCOL_VERSION := "2"
-const GAME_VERSION := "0.1.0-playtest"
+const VERSION_FILE_PATH := "res://VERSION"
+const FALLBACK_GAME_VERSION := "0.0.0-unknown"
+const REASON_PROTOCOL_MISMATCH := "protocol_mismatch"
+const REASON_VERSION_MISMATCH := "version_mismatch"
+const REASON_LATE_JOIN := "late_join"
+const REASON_PARTY_FULL := "party_full"
 
 var peer: ENetMultiplayerPeer
 var is_host := false
@@ -20,9 +25,14 @@ var players: Dictionary = {} # peer_id(int) -> {id,name,locked,connected}
 var mission_active := false
 var contract_id := ""
 var contract_data: Dictionary = {}
+var game_version_override := ""
+var _cached_game_version := ""
+var _rejected_reason := ""
 
 
 func _ready() -> void:
+	# Resolve the version up front so host and client use the same value before _hello.
+	_cached_game_version = get_game_version()
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	multiplayer.connected_to_server.connect(_on_connected_to_server)
@@ -30,8 +40,83 @@ func _ready() -> void:
 	multiplayer.server_disconnected.connect(_on_server_disconnected)
 
 
+static func normalize_version_text(raw: String) -> String:
+	var normalized: String = raw.replace("\r\n", "\n").replace("\r", "\n")
+	var lines: PackedStringArray = normalized.split("\n")
+	for line_index in range(lines.size()):
+		var cleaned: String = str(lines[line_index]).strip_edges()
+		if not cleaned.is_empty():
+			return cleaned
+	return FALLBACK_GAME_VERSION
+
+
+static func read_version_file(path: String) -> String:
+	if not FileAccess.file_exists(path):
+		return FALLBACK_GAME_VERSION
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return FALLBACK_GAME_VERSION
+	var text := file.get_as_text()
+	file.close()
+	return normalize_version_text(text)
+
+
+func set_game_version_override(version: String) -> void:
+	game_version_override = version
+	_cached_game_version = ""
+
+
+func get_game_version() -> String:
+	if not game_version_override.is_empty():
+		return game_version_override
+	if _cached_game_version.is_empty():
+		_cached_game_version = read_version_file(VERSION_FILE_PATH)
+	return _cached_game_version
+
+
+static func evaluate_handshake(
+	host_protocol_version: String,
+	host_game_version: String,
+	client_protocol_version: String,
+	client_game_version: String
+) -> Dictionary:
+	if client_protocol_version != host_protocol_version:
+		return {
+			"ok": false,
+			"reason": REASON_PROTOCOL_MISMATCH,
+			"message": "protocol_mismatch (host=%s you=%s)" % [host_protocol_version, client_protocol_version],
+		}
+	if client_game_version != host_game_version:
+		return {
+			"ok": false,
+			"reason": REASON_VERSION_MISMATCH,
+			"message": "version_mismatch (host=%s you=%s)" % [host_game_version, client_game_version],
+		}
+	return {"ok": true, "reason": "", "message": ""}
+
+
+func evaluate_join_request(sender_id: int, protocol_version: String, game_version: String) -> Dictionary:
+	var handshake := evaluate_handshake(PROTOCOL_VERSION, get_game_version(), protocol_version, game_version)
+	if not bool(handshake.get("ok", false)):
+		return handshake
+	if mission_active and not players.has(sender_id):
+		return {
+			"ok": false,
+			"reason": REASON_LATE_JOIN,
+			"message": "late_join (mission in progress)",
+		}
+	if not players.has(sender_id) and players.size() >= (MAX_CLIENTS + 1):
+		return {
+			"ok": false,
+			"reason": REASON_PARTY_FULL,
+			"message": "party_full (max %d players)" % (MAX_CLIENTS + 1),
+		}
+	return {"ok": true, "reason": "", "message": ""}
+
+
 func host_session(player_name: String = "Host", port: int = DEFAULT_PORT) -> bool:
 	reset()
+	_cached_game_version = get_game_version()
 	peer = ENetMultiplayerPeer.new()
 	var err := peer.create_server(port, MAX_CLIENTS)
 	if err != OK:
@@ -49,6 +134,7 @@ func host_session(player_name: String = "Host", port: int = DEFAULT_PORT) -> boo
 
 func join_session(address: String, player_name: String = "Client", port: int = DEFAULT_PORT) -> bool:
 	reset()
+	_cached_game_version = get_game_version()
 	peer = ENetMultiplayerPeer.new()
 	var err := peer.create_client(address, port)
 	if err != OK:
@@ -81,6 +167,7 @@ func reset() -> void:
 	mission_active = false
 	contract_id = ""
 	contract_data = {}
+	_rejected_reason = ""
 
 
 func set_locked(locked: bool) -> void:
@@ -163,7 +250,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 
 func _on_connected_to_server() -> void:
 	var name := str(get_meta("pending_name", "Client"))
-	_hello.rpc_id(1, name, PROTOCOL_VERSION, GAME_VERSION)
+	_hello.rpc_id(1, name, PROTOCOL_VERSION, get_game_version())
 
 
 func _on_connection_failed() -> void:
@@ -172,7 +259,8 @@ func _on_connection_failed() -> void:
 
 
 func _on_server_disconnected() -> void:
-	session_error.emit("Host disconnected. Session ended.")
+	if _rejected_reason.is_empty():
+		session_error.emit("Host disconnected. Session ended.")
 	reset()
 	lobby_changed.emit()
 
@@ -182,35 +270,44 @@ func _hello(player_name: String, protocol_version: String, game_version: String 
 	if not is_host:
 		return
 	var sender := multiplayer.get_remote_sender_id()
-	if protocol_version != PROTOCOL_VERSION:
-		session_error.emit("Protocol mismatch from peer %d" % sender)
-		_reject_join.rpc_id(sender, "protocol_mismatch")
-		peer.disconnect_peer(sender)
+	var decision := evaluate_join_request(sender, protocol_version, game_version)
+	if not bool(decision.get("ok", false)):
+		var reason := str(decision.get("reason", "rejected"))
+		var reject_message := str(decision.get("message", reason))
+		match reason:
+			REASON_PROTOCOL_MISMATCH:
+				session_error.emit("Protocol mismatch from peer %d" % sender)
+			REASON_VERSION_MISMATCH:
+				session_error.emit("Version mismatch from peer %d (%s != %s)" % [sender, game_version, get_game_version()])
+			REASON_LATE_JOIN:
+				session_error.emit("Late join rejected from peer %d (mission in progress)" % sender)
+			REASON_PARTY_FULL:
+				session_error.emit("Party full; rejected peer %d" % sender)
+			_:
+				session_error.emit("Join rejected from peer %d: %s" % [sender, reason])
+		_reject_peer(sender, reject_message)
 		return
-	if game_version != "" and game_version != GAME_VERSION:
-		session_error.emit("Version mismatch from peer %d (%s != %s)" % [sender, game_version, GAME_VERSION])
-		_reject_join.rpc_id(sender, "version_mismatch (host=%s you=%s)" % [GAME_VERSION, game_version])
-		peer.disconnect_peer(sender)
-		return
-	if players.size() >= (MAX_CLIENTS + 1):
-		_reject_join.rpc_id(sender, "party_full")
-		peer.disconnect_peer(sender)
+	if players.has(sender):
 		return
 	players[sender] = {
 		"peer_id": sender,
 		"id": "p_%d" % sender,
 		"name": player_name,
-		"locked": bool(mission_active),
+		"locked": false,
 		"connected": true,
 	}
 	_broadcast_lobby()
-	# Late join: send current mission state so client can enter mission and resync.
-	if mission_active:
-		_start_mission_rpc.rpc_id(sender, contract_data)
+
+
+func _reject_peer(peer_id: int, reason: String) -> void:
+	_reject_join.rpc_id(peer_id, reason)
+	if peer != null:
+		peer.disconnect_peer(peer_id)
 
 
 @rpc("authority", "reliable")
 func _reject_join(reason: String) -> void:
+	_rejected_reason = reason
 	session_error.emit("Join rejected: %s" % reason)
 
 
