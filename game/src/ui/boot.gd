@@ -13,6 +13,7 @@ const RELAUNCH_DELAY_SEC := 1.2
 
 var _version_label: Label
 var _status_label: Label
+var _update_progress: ProgressBar
 var _check_button: Button
 var _update_button: Button
 var _update_running := false
@@ -134,6 +135,11 @@ func _build_ui() -> void:
 	_status_label = UITheme.make_label("", UITheme.FONT_SMALL, UITheme.COLOR_MUTED, true)
 	_status_label.name = "UpdateStatusLabel"
 	meta_v.add_child(_status_label)
+	_update_progress = UITheme.make_progress_bar(0.0, 100.0, UITheme.COLOR_GOLD, 19.0)
+	_update_progress.name = "UpdateProgressBar"
+	_update_progress.show_percentage = true
+	_update_progress.visible = false
+	meta_v.add_child(_update_progress)
 
 	var has_roster := not GameState.roster.is_empty()
 	var left_spacer := Control.new()
@@ -474,6 +480,9 @@ func _poll_update_status() -> void:
 			var state := str(parsed["state"])
 			var message := str(parsed["message"])
 			_status_label.text = "Update status: %s" % message
+			var data: Dictionary = parsed["data"]
+			if _update_progress != null:
+				_update_progress.value = float(UpdaterLauncher.progress_percent(data, int(_update_progress.value)))
 			if state == "error":
 				_finish_update_error(message)
 				return
@@ -494,6 +503,8 @@ func _poll_update_status() -> void:
 func _finish_update_error(message: String) -> void:
 	_update_running = false
 	_update_acknowledged = false
+	if _update_progress != null:
+		_update_progress.visible = false
 	var clean := message.strip_edges()
 	if clean.is_empty():
 		clean = "update failed."
@@ -505,6 +516,9 @@ func _finish_update_error(message: String) -> void:
 func _finish_update_done() -> void:
 	_update_running = false
 	_update_acknowledged = false
+	if _update_progress != null:
+		_update_progress.value = 100.0
+		_update_progress.visible = true
 	_status_label.text = "Update complete. Restarting Janus..."
 	await get_tree().create_timer(RELAUNCH_DELAY_SEC).timeout
 	_relaunch_game()
@@ -566,11 +580,15 @@ func _on_update_pressed() -> void:
 		"phase": "startup",
 		"state": "running",
 		"message": "Starting updater...",
+		"progress": 0,
 		"run_id": _update_run_id,
 	}):
 		_finish_update_error("could not write update status file.")
 		return
 	_status_label.text = "Update status: starting update..."
+	if _update_progress != null:
+		_update_progress.value = 0.0
+		_update_progress.visible = true
 	_update_button.disabled = true
 	_check_button.disabled = true
 	_update_running = true

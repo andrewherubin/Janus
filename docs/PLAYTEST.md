@@ -16,9 +16,11 @@
 - Boot -> Hub -> Armory -> Deploy/Mission -> Results -> Hub.
 - Boot updater: Check for Updates reports update status (no PowerShell/console
   window visible while checking); Update & Restart stays disabled until an
-  update is found; after updating the game relaunches automatically with no
-  console window left open. Also verify from an install path with spaces and
-  non-ASCII characters if possible.
+  update is found; during update, the boot progress bar advances through
+  fetching/downloading/extracting/applying/importing with stage text (and MB
+  progress during zip download); after updating the game relaunches
+  automatically with no console window left open. Also verify from an install
+  path with spaces and non-ASCII characters if possible.
 - Recruit/roster/save persistence (close and relaunch).
 - Mission objectives in sequence: capture, eliminate, extract; hold E to interact.
 - Downed/bleed-out/revive, fail/abort cases, permadeath and results flow.
