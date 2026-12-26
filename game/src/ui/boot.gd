@@ -133,8 +133,15 @@ func _build_ui() -> void:
 
 	var hint := Label.new()
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.text = "Tip: start in Hub, recruit a merc, then deploy from Armory."
-	hint.add_theme_color_override("font_color", Color(0.65, 0.67, 0.62, 1))
+	var hint_text := "Tip: start in Hub, recruit a merc, then deploy from Armory."
+	if Engine.has_singleton("GameState") == false:
+		pass
+	# GameState autoload is available as /root/GameState
+	var gs := get_node_or_null("/root/GameState")
+	if gs != null and gs.get("roster") != null and (gs.get("roster") as Array).is_empty():
+		hint_text = "START HERE: Click Play / Hub -> Recruit a mercenary -> Deploy."
+	hint.text = hint_text
+	hint.add_theme_color_override("font_color", Color(0.95, 0.90, 0.62, 1))
 	right.add_child(hint)
 
 
