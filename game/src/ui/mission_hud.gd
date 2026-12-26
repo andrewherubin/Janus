@@ -83,6 +83,7 @@ var banner_label: Label
 var hp_value_label: Label
 var hp_max_label: Label
 var health_bar: ProgressBar
+var stance_label: Label
 var vitals_status_label: Label
 var teammate_container: VBoxContainer
 var teammate_rows: Array[Label] = []
@@ -389,6 +390,11 @@ func _build_vitals() -> void:
 	health_bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	vitals_box.add_child(health_bar)
 
+	stance_label = _make_label("", FONT_MICRO, COLOR_MUTED)
+	stance_label.name = "Stance"
+	stance_label.visible = false
+	vitals_box.add_child(stance_label)
+
 	vitals_status_label = _make_label("", FONT_MICRO, COLOR_AMBER)
 	vitals_status_label.name = "VitalsStatus"
 	vitals_status_label.visible = false
@@ -526,6 +532,10 @@ func refresh(state: Dictionary) -> void:
 	)
 	var teammates: Array = state.get("teammates", [])
 	_refresh_teammates(teammates)
+	var stance := str(state.get("stance", ""))
+	_set_label_text(stance_label, stance)
+	if stance_label != null:
+		stance_label.visible = not stance.is_empty()
 	_refresh_weapon(
 		str(state.get("weapon_name", "")),
 		int(state.get("ammo", 0)),
@@ -612,6 +622,14 @@ func _refresh_objectives(objectives: Array, alive_enemies: int, can_extract: boo
 static func _set_label_text(label: Label, value: String) -> void:
 	if label != null and label.text != value:
 		label.text = value
+
+
+static func stance_text(crouch_blend: float, sprinting: bool) -> String:
+	if crouch_blend >= 0.5:
+		return "CROUCH"
+	if sprinting:
+		return "SPRINT"
+	return ""
 
 
 static func health_ratio(hp: int, max_hp: int) -> float:

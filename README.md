@@ -42,6 +42,9 @@ For a non-dev install, use the single-file installer:
   after updating.
 
 Current early-build notes:
+- Controls: WASD move, Shift sprint (forward), hold Ctrl or C to crouch, mouse look,
+  LMB shoot, RMB aim, R reload, hold E interact, Esc pause/menu. Crouching lowers the
+  camera/collision profile and slows movement; headroom blocks standing under low ceilings.
 - Playable content is the WWII mission set (3 contracts); other era data exists but
   has no playable missions yet.
 - Co-op is real ENet LAN play (host/join/lock-in/start in Lobby). Matchmaking,
