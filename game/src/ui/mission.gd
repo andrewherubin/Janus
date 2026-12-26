@@ -260,6 +260,19 @@ func _build_world() -> void:
 		_add_box(p, Vector3(0.7, 4, 0.7), Color(0.28, 0.22, 0.16, 1.0), true)
 		_add_box(p + Vector3(0,2.3,0), Vector3(2.2, 1.2, 2.2), Color(0.18, 0.32, 0.18, 1.0), false)
 
+	# outpost landmarks / dressing
+	_add_box(Vector3(-2, 0.6, -2), Vector3(1.4, 0.6, 1.0), Color(0.36, 0.31, 0.22, 1.0), true) # crate
+	_add_box(Vector3(-1.0, 0.45, -2.8), Vector3(0.9, 0.4, 0.8), Color(0.34, 0.30, 0.22, 1.0), true)
+	_add_box(Vector3(6, 0.5, 6), Vector3(2.4, 0.8, 0.8), Color(0.33, 0.34, 0.28, 1.0), true) # sandbag wall
+	_add_box(Vector3(6.8, 0.5, 5.2), Vector3(0.8, 0.8, 2.2), Color(0.33, 0.34, 0.28, 1.0), true)
+	_add_box(Vector3(-10, 1.2, 0), Vector3(0.2, 2.4, 0.2), Color(0.35, 0.28, 0.18, 1.0), true) # sign post
+	var sign := Label3D.new()
+	sign.text = "FIELD OUTPOST (WWII)"
+	sign.position = Vector3(-9.2, 2.2, 0)
+	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sign.modulate = Color(0.95, 0.92, 0.75, 1.0)
+	add_child(sign)
+
 
 func _build_players() -> void:
 	_players_by_peer.clear()
@@ -359,29 +372,67 @@ func _build_objectives() -> void:
 		mesh_instance.material_override = mat
 		marker.add_child(mesh_instance)
 
-		# objective landmark / prop
-		var prop := MeshInstance3D.new()
-		var pbox := BoxMesh.new()
+		# objective landmark / prop (makes objective type readable)
 		if obj_kind == "capture":
-			pbox.size = Vector3(2.2, 0.2, 2.2)
-			prop.position = Vector3(0, -0.45, 0)
+			var pad := MeshInstance3D.new()
+			var pbox := BoxMesh.new()
+			pbox.size = Vector3(2.4, 0.2, 2.4)
+			pad.mesh = pbox
 			var pmat := StandardMaterial3D.new()
 			pmat.albedo_color = Color(0.25, 0.45, 0.25, 1.0)
-			prop.material_override = pmat
+			pad.material_override = pmat
+			pad.position = Vector3(0, -0.45, 0)
+			marker.add_child(pad)
+			var radio := MeshInstance3D.new()
+			var rbox := BoxMesh.new()
+			rbox.size = Vector3(0.5, 0.35, 0.3)
+			radio.mesh = rbox
+			var rmat := StandardMaterial3D.new()
+			rmat.albedo_color = Color(0.2, 0.35, 0.2, 1.0)
+			radio.material_override = rmat
+			radio.position = Vector3(0, -0.2, 0)
+			marker.add_child(radio)
+			var antenna := MeshInstance3D.new()
+			var abox := BoxMesh.new()
+			abox.size = Vector3(0.05, 1.0, 0.05)
+			antenna.mesh = abox
+			var amat := StandardMaterial3D.new()
+			amat.albedo_color = Color(0.7, 0.7, 0.7, 1.0)
+			antenna.material_override = amat
+			antenna.position = Vector3(0.15, 0.45, 0)
+			marker.add_child(antenna)
 		elif obj_kind == "eliminate":
+			var post := MeshInstance3D.new()
+			var pbox := BoxMesh.new()
 			pbox.size = Vector3(0.2, 2.4, 0.2)
-			prop.position = Vector3(-0.8, 0.3, -0.8)
+			post.mesh = pbox
 			var pmat := StandardMaterial3D.new()
 			pmat.albedo_color = Color(0.45, 0.18, 0.16, 1.0)
-			prop.material_override = pmat
+			post.material_override = pmat
+			post.position = Vector3(-0.8, 0.3, -0.8)
+			marker.add_child(post)
+			var flag := MeshInstance3D.new()
+			var fbox := BoxMesh.new()
+			fbox.size = Vector3(0.8, 0.4, 0.05)
+			flag.mesh = fbox
+			var fmat := StandardMaterial3D.new()
+			fmat.albedo_color = Color(0.75, 0.2, 0.15, 1.0)
+			flag.material_override = fmat
+			flag.position = Vector3(-0.35, 1.25, -0.8)
+			marker.add_child(flag)
 		else:
-			pbox.size = Vector3(0.3, 2.0, 0.3)
-			prop.position = Vector3(0.8, 0.1, 0)
-			var pmat := StandardMaterial3D.new()
-			pmat.albedo_color = Color(0.5, 0.42, 0.2, 1.0)
-			prop.material_override = pmat
-		prop.mesh = pbox
-		marker.add_child(prop)
+			var crate := MeshInstance3D.new()
+			var cbox := BoxMesh.new()
+			cbox.size = Vector3(0.9, 0.7, 0.9)
+			crate.mesh = cbox
+			var cmat := StandardMaterial3D.new()
+			cmat.albedo_color = Color(0.5, 0.42, 0.2, 1.0)
+			crate.material_override = cmat
+			crate.position = Vector3(0, -0.2, 0)
+			marker.add_child(crate)
+			var crate2 := crate.duplicate()
+			crate2.position = Vector3(0.6, -0.35, 0.4)
+			marker.add_child(crate2)
 
 		var area := Area3D.new()
 		var shape := CollisionShape3D.new()
@@ -1010,12 +1061,29 @@ func _build_weapon_view() -> void:
 	var mag := MeshInstance3D.new()
 	var mag_box := BoxMesh.new()
 	mag_box.size = Vector3(0.05, 0.18, 0.1)
+	if "smg" in _weapon_id:
+		mag_box.size = Vector3(0.05, 0.22, 0.09)
+	elif "sniper" in _weapon_id:
+		mag_box.size = Vector3(0.05, 0.12, 0.12)
+	elif "shotgun" in _weapon_id:
+		mag_box.size = Vector3(0.06, 0.1, 0.16)
 	mag.mesh = mag_box
 	var magmat := StandardMaterial3D.new()
 	magmat.albedo_color = Color(0.14, 0.14, 0.14, 1.0)
 	mag.material_override = magmat
 	mag.position = _weapon_base_pos + Vector3(0, -0.16, -0.05)
 	_camera.add_child(mag)
+
+	if "sniper" in _weapon_id:
+		var scope := MeshInstance3D.new()
+		var sbox := BoxMesh.new()
+		sbox.size = Vector3(0.05, 0.05, 0.2)
+		scope.mesh = sbox
+		var scmat := StandardMaterial3D.new()
+		scmat.albedo_color = Color(0.12, 0.12, 0.12, 1.0)
+		scope.material_override = scmat
+		scope.position = _weapon_base_pos + Vector3(0, 0.1, -0.05)
+		_camera.add_child(scope)
 
 	_muzzle_flash = MeshInstance3D.new()
 	var flash_box := BoxMesh.new()
