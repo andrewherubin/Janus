@@ -35,7 +35,7 @@ For a non-dev install, use the single-file installer:
 
 - Download/run `site/Janus-Setup.exe` (or build it from `tools/installer/Installer.cs`)
 - It installs the game files and downloads Godot 4.8 if needed
-- Launch from the created **Janus** desktop shortcut (or `Play Janus.cmd` in the install folder)
+- Launch from the created **Janus** desktop shortcut (or `Play Janus.cmd` in the install folder); both hand off to `launch.vbs`/`launch.ps1 -Detach` so no console or PowerShell window stays attached to the game
 - The installer, desktop shortcut, game window, and site share the Janus emblem; updates refresh the shortcut icon via a content-hashed copy so Windows does not restore a cached old icon
 - Use **Check for Updates** on the boot screen first; **Update & Restart** becomes
   available only when an update is found, and the game relaunches automatically

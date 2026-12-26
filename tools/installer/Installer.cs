@@ -31,7 +31,7 @@ class Installer {
             EnsureTls();
             InstallGameFiles(target);
             string godotExe = EnsureGodot(target);
-            string launcher = CreateLauncher(target, godotExe);
+            string launcher = CreateLauncher(target);
             CreateShortcut(launcher, target);
 
             Console.WriteLine();
@@ -137,22 +137,17 @@ class Installer {
         return godotExe;
     }
 
-    static string CreateLauncher(string target, string godotExe) {
+    static string CreateLauncher(string target) {
         string launcher = Path.Combine(target, "Play Janus.cmd");
         string content = "@echo off\r\n"
-            + "cd /d \"%~dp0\"\r\n"
-            + "set \"GODOT=" + godotExe + "\"\r\n"
-            + "if not exist \"%GODOT%\" (\r\n"
-            + "  echo Godot not found at %GODOT%\r\n"
-            + "  echo Re-run Janus-Setup.exe to repair install.\r\n"
+            + "setlocal\r\n"
+            + "if not exist \"%~dp0launch.vbs\" (\r\n"
+            + "  echo Janus launcher is missing. Re-run Janus-Setup.exe to repair install.\r\n"
             + "  pause\r\n"
             + "  exit /b 1\r\n"
             + ")\r\n"
-            + "if not exist \"%~dp0.godot\\global_script_class_cache.cfg\" (\r\n"
-            + "  echo First launch: preparing project...\r\n"
-            + "  \"%GODOT%\" --headless --path \"%~dp0.\" --import >nul 2>&1\r\n"
-            + ")\r\n"
-            + "\"%GODOT%\" --path \"%~dp0.\"\r\n";
+            + "wscript.exe //B //Nologo \"%~dp0launch.vbs\" %*\r\n"
+            + "exit /b %ERRORLEVEL%\r\n";
         File.WriteAllText(launcher, content);
         Console.WriteLine("  Launcher created: " + launcher);
         return launcher;
@@ -169,8 +164,16 @@ class Installer {
             string iconPath = Path.Combine(target, "game", "assets", "janus.ico");
             string shortcutIcon = CacheBustedIcon(iconPath, target);
             string iconLine = File.Exists(shortcutIcon) ? "$s.IconLocation='" + shortcutIcon.Replace("'", "''") + ",0';" : "";
+            string launchVbs = Path.Combine(target, "launch.vbs");
+            string wscriptPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "wscript.exe");
+            bool hiddenReady = File.Exists(launchVbs) && File.Exists(wscriptPath);
+            string targetPath = hiddenReady ? wscriptPath : launcher;
+            string argumentsLine = hiddenReady
+                ? "$s.Arguments='//B //Nologo ' + [char]34 + '" + launchVbs.Replace("'", "''") + "' + [char]34;"
+                : "";
             string ps = "$s=(New-Object -ComObject WScript.Shell).CreateShortcut('" + shortcutPath.Replace("'", "''") + "');"
-                + "$s.TargetPath='" + launcher.Replace("'", "''") + "';"
+                + "$s.TargetPath='" + targetPath.Replace("'", "''") + "';"
+                + argumentsLine
                 + "$s.WorkingDirectory='" + target.Replace("'", "''") + "';"
                 + "$s.Description='Launch Janus';"
                 + iconLine

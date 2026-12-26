@@ -5,7 +5,7 @@
 1. Run `site/Janus-Setup.exe` (Janus Setup).
 2. Choose install location (default: `%LOCALAPPDATA%\Janus\game`).
 3. The installer downloads game files and Godot 4.8 (if needed).
-4. Launch using the **Janus** desktop shortcut (or `Play Janus.cmd` in the install folder).
+4. Launch using the **Janus** desktop shortcut (or `Play Janus.cmd` in the install folder). The shortcut hands off to a hidden detached launcher, so no console/PowerShell window remains attached to the game; closing any unrelated terminal must not close Janus.
 5. On the boot screen, use **Check for Updates** first; **Update & Restart** is
    enabled only when an update is found, and the game relaunches automatically
    after updating.

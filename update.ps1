@@ -7,6 +7,7 @@ param(
     [switch]$Force,
     [switch]$SkipVerify,
     [switch]$CheckOnly,
+    [switch]$RefreshShortcutOnly,
     [string]$StatusFile = "",
     [string]$RunId = "",
     [string]$ProjectRoot = ""
@@ -291,6 +292,81 @@ function Copy-Tree([string]$Source, [string]$Dest) {
     }
 }
 
+function Get-ShortcutIconPath([string]$Root) {
+    # Windows caches shortcut icons by path. Copy the current icon to a
+    # content-hashed filename so a new emblem always gets a fresh cache entry.
+    $iconPath = Join-Path $Root "game\assets\janus.ico"
+    if (-not (Test-Path -LiteralPath $iconPath)) { return "" }
+    try {
+        $hash = (Get-FileHash -LiteralPath $iconPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        $stamp = $hash.Substring(0, [Math]::Min(16, $hash.Length))
+        $base = [Environment]::GetFolderPath("LocalApplicationData")
+        if (-not $base) { $base = $Root }
+        $iconsDir = Join-Path $base "Janus\icons"
+        if (-not (Test-Path -LiteralPath $iconsDir)) {
+            New-Item -ItemType Directory -Path $iconsDir -Force | Out-Null
+        }
+        $cachedIcon = Join-Path $iconsDir ("janus-" + $stamp + ".ico")
+        if (-not (Test-Path -LiteralPath $cachedIcon)) {
+            Copy-Item -LiteralPath $iconPath -Destination $cachedIcon -Force
+        }
+        return $cachedIcon
+    } catch {
+        return $iconPath
+    }
+}
+
+function Invoke-ShellIconRefresh([string]$ShortcutPath) {
+    try {
+        if (-not ("JanusShellNotify.Native" -as [type])) {
+            Add-Type -Namespace JanusShellNotify -Name Native -MemberDefinition @'
+[System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+public static extern void SHChangeNotify(int eventId, uint flags, string item1, System.IntPtr item2);
+'@
+        }
+        # SHCNE_UPDATEITEM for the shortcut, then SHCNE_ASSOCCHANGED to refresh the desktop.
+        [JanusShellNotify.Native]::SHChangeNotify(0x00002000, 0x1005, $ShortcutPath, [IntPtr]::Zero)
+        [JanusShellNotify.Native]::SHChangeNotify(0x08000000, 0x0000, $null, [IntPtr]::Zero)
+    } catch { }
+}
+
+function Update-LauncherWrapper([string]$Root) {
+    # Installer-created Play Janus.cmd used to run Godot attached to a console.
+    # Replace it with a windowless launch.vbs handoff when present.
+    $wrapperPath = Join-Path $Root "Play Janus.cmd"
+    if (-not (Test-Path -LiteralPath $wrapperPath)) { return }
+    try {
+        $content = "@echo off`r`nsetlocal`r`nwscript.exe //B //Nologo `"%~dp0launch.vbs`" %*`r`nexit /b %ERRORLEVEL%`r`n"
+        [System.IO.File]::WriteAllText($wrapperPath, $content, [System.Text.Encoding]::ASCII)
+    } catch { }
+}
+
+function Update-DesktopShortcutIcon([string]$Root) {
+    $iconPath = Get-ShortcutIconPath $Root
+    $desktop = [Environment]::GetFolderPath("Desktop")
+    if (-not $desktop -or -not (Test-Path -LiteralPath $desktop)) { return }
+    $shortcutPath = Join-Path $desktop "Janus.lnk"
+    if (-not (Test-Path -LiteralPath $shortcutPath)) { return }
+    try {
+        $shell = New-Object -ComObject WScript.Shell
+        $shortcut = $shell.CreateShortcut($shortcutPath)
+        $launchVbs = Join-Path $Root "launch.vbs"
+        $wscript = Join-Path $env:SystemRoot "System32\wscript.exe"
+        if ((Test-Path -LiteralPath $launchVbs) -and (Test-Path -LiteralPath $wscript)) {
+            $shortcut.TargetPath = $wscript
+            $shortcut.Arguments = "//B //Nologo `"$launchVbs`""
+        }
+        if ($iconPath) {
+            $shortcut.IconLocation = "$iconPath,0"
+        }
+        $shortcut.Save()
+        Invoke-ShellIconRefresh $shortcutPath
+        Write-Ok "Desktop shortcut refreshed" 97
+    } catch {
+        Write-Warn "Could not refresh desktop shortcut." 97
+    }
+}
+
 $repoRoot = $PSScriptRoot
 if ($ProjectRoot -and (Test-Path -LiteralPath (Join-Path $ProjectRoot "project.godot"))) {
     $repoRoot = $ProjectRoot
@@ -305,6 +381,12 @@ if (-not (Test-Path -LiteralPath (Join-Path $repoRoot "project.godot"))) {
 }
 $repoRoot = [System.IO.Path]::GetFullPath($repoRoot)
 Set-Location -LiteralPath $repoRoot
+
+if ($RefreshShortcutOnly) {
+    Update-LauncherWrapper $repoRoot
+    Update-DesktopShortcutIcon $repoRoot
+    exit 0
+}
 
 if ($CheckOnly) {
     Write-Status "check" "Checking for updates..." "running"
@@ -452,65 +534,9 @@ if ($didUpdate) {
     }
 }
 
-function Get-ShortcutIconPath([string]$Root) {
-    # Windows caches shortcut icons by path. Copy the current icon to a
-    # content-hashed filename so a new emblem always gets a fresh cache entry.
-    $iconPath = Join-Path $Root "game\assets\janus.ico"
-    if (-not (Test-Path -LiteralPath $iconPath)) { return "" }
-    try {
-        $hash = (Get-FileHash -LiteralPath $iconPath -Algorithm SHA256).Hash.ToLowerInvariant()
-        $stamp = $hash.Substring(0, [Math]::Min(16, $hash.Length))
-        $base = [Environment]::GetFolderPath("LocalApplicationData")
-        if (-not $base) { $base = $Root }
-        $iconsDir = Join-Path $base "Janus\icons"
-        if (-not (Test-Path -LiteralPath $iconsDir)) {
-            New-Item -ItemType Directory -Path $iconsDir -Force | Out-Null
-        }
-        $cachedIcon = Join-Path $iconsDir ("janus-" + $stamp + ".ico")
-        if (-not (Test-Path -LiteralPath $cachedIcon)) {
-            Copy-Item -LiteralPath $iconPath -Destination $cachedIcon -Force
-        }
-        return $cachedIcon
-    } catch {
-        return $iconPath
-    }
-}
-
-function Invoke-ShellIconRefresh([string]$ShortcutPath) {
-    try {
-        if (-not ("JanusShellNotify.Native" -as [type])) {
-            Add-Type -Namespace JanusShellNotify -Name Native -MemberDefinition @'
-[System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
-public static extern void SHChangeNotify(int eventId, uint flags, string item1, System.IntPtr item2);
-'@
-        }
-        # SHCNE_UPDATEITEM for the shortcut, then SHCNE_ASSOCCHANGED to refresh the desktop.
-        [JanusShellNotify.Native]::SHChangeNotify(0x00002000, 0x1005, $ShortcutPath, [IntPtr]::Zero)
-        [JanusShellNotify.Native]::SHChangeNotify(0x08000000, 0x0000, $null, [IntPtr]::Zero)
-    } catch { }
-}
-
-function Update-DesktopShortcutIcon([string]$Root) {
-    $iconPath = Get-ShortcutIconPath $Root
-    if (-not $iconPath) { return }
-    $desktop = [Environment]::GetFolderPath("Desktop")
-    if (-not $desktop -or -not (Test-Path -LiteralPath $desktop)) { return }
-    $shortcutPath = Join-Path $desktop "Janus.lnk"
-    if (-not (Test-Path -LiteralPath $shortcutPath)) { return }
-    try {
-        $shell = New-Object -ComObject WScript.Shell
-        $shortcut = $shell.CreateShortcut($shortcutPath)
-        $shortcut.IconLocation = "$iconPath,0"
-        $shortcut.Save()
-        Invoke-ShellIconRefresh $shortcutPath
-        Write-Ok "Desktop shortcut icon refreshed" 97
-    } catch {
-        Write-Warn "Could not refresh desktop shortcut icon." 97
-    }
-}
-
 if ($didUpdate) {
-    Write-Step "Refreshing desktop shortcut icon..." 96
+    Write-Step "Refreshing desktop shortcut..." 96
+    Update-LauncherWrapper $repoRoot
     Update-DesktopShortcutIcon $repoRoot
 }
 
