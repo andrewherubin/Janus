@@ -4095,68 +4095,75 @@ def _fmt(value: float) -> str:
 
 def render_obj(b: ObjBuilder) -> "tuple[str, str]":
     """Render OBJ + MTL text for a builder without touching the filesystem."""
-    verts: List[Vec3] = []
-    norms: List[Vec3] = []
-    uvs: List[Tuple[float, float]] = []
-    v_index: Dict[Tuple[str, str, str], int] = {}
-    n_index: Dict[Tuple[str, str, str], int] = {}
-    t_index: Dict[Tuple[str, str], int] = {}
-    faces_by_mat: "OrderedDict[str, List[Tuple[int, int, int, int, int, int, int, int, int]]]" = OrderedDict()
-
-    def add_vert(p: Vec3) -> int:
-        key = (_fmt(p[0]), _fmt(p[1]), _fmt(p[2]))
-        idx = v_index.get(key)
-        if idx is None:
-            idx = len(verts) + 1
-            v_index[key] = idx
-            verts.append(p)
-        return idx
-
-    def add_norm(n: Vec3) -> int:
-        key = (_fmt(n[0]), _fmt(n[1]), _fmt(n[2]))
-        idx = n_index.get(key)
-        if idx is None:
-            idx = len(norms) + 1
-            n_index[key] = idx
-            norms.append(n)
-        return idx
-
-    def add_uv(p: Vec3, n: Vec3) -> int:
-        ax, ay, az = abs(n[0]), abs(n[1]), abs(n[2])
-        longest = max(ax, ay, az)
-        # Treat near-equal components as ties so tiny libm differences cannot
-        # flip the projection axis between platforms.
-        if ay >= longest - 1.0e-4:
-            u, v = p[0], p[2]
-        elif ax >= longest - 1.0e-4:
-            u, v = p[2], p[1]
-        else:
-            u, v = p[0], p[1]
-        u *= 0.5
-        v *= 0.5
-        key = (_fmt(u), _fmt(v))
-        idx = t_index.get(key)
-        if idx is None:
-            idx = len(uvs) + 1
-            t_index[key] = idx
-            uvs.append((u, v))
-        return idx
+    # Deduplicate and sort vertex/UV/normal tables by their formatted keys so
+    # output is byte-identical across platforms even when libm rounding changes
+    # the order in which equal geometry is first encountered.
+    verts_by_key: Dict[Tuple[str, str, str], Vec3] = {}
+    norms_by_key: Dict[Tuple[str, str, str], Vec3] = {}
+    uvs_by_key: Dict[Tuple[str, str], Tuple[float, float]] = {}
+    raw_faces_by_mat: "OrderedDict[str, List[Tuple[Tuple[str, str, str], Tuple[str, str], Tuple[str, str], Tuple[str, str, str], Tuple[str, str], Tuple[str, str], Tuple[str, str, str], Tuple[str, str], Tuple[str, str]]]]" = (
+        OrderedDict()
+    )
 
     for mat, tris in b.tris.items():
         if mat not in MATERIALS:
             raise KeyError(f"unknown material: {mat}")
-        out_faces = faces_by_mat.setdefault(mat, [])
+        out_raw = raw_faces_by_mat.setdefault(mat, [])
         for tri in tris:
-            idxs = []
+            corner_keys = []
             for pos, normal in tri:
                 if vlen(normal) < 1.0e-6:
                     normal = (0.0, 1.0, 0.0)
                 n = vnorm(normal)
-                idxs.append((add_vert(pos), add_uv(pos, n), add_norm(n)))
-            if len({i for i, _, _ in idxs}) < 3:
+                vkey = (_fmt(pos[0]), _fmt(pos[1]), _fmt(pos[2]))
+                verts_by_key.setdefault(vkey, pos)
+                ax, ay, az = abs(n[0]), abs(n[1]), abs(n[2])
+                longest = max(ax, ay, az)
+                # Treat near-equal components as ties so tiny libm differences cannot
+                # flip the projection axis between platforms.
+                if ay >= longest - 1.0e-4:
+                    u, v = pos[0], pos[2]
+                elif ax >= longest - 1.0e-4:
+                    u, v = pos[2], pos[1]
+                else:
+                    u, v = pos[0], pos[1]
+                u *= 0.5
+                v *= 0.5
+                tkey = (_fmt(u), _fmt(v))
+                uvs_by_key.setdefault(tkey, (u, v))
+                nkey = (_fmt(n[0]), _fmt(n[1]), _fmt(n[2]))
+                norms_by_key.setdefault(nkey, n)
+                corner_keys.append((vkey, tkey, nkey))
+            if len({corner_keys[0][0], corner_keys[1][0], corner_keys[2][0]}) < 3:
                 continue
+            out_raw.append(
+                (
+                    corner_keys[0][0], corner_keys[0][1], corner_keys[0][2],
+                    corner_keys[1][0], corner_keys[1][1], corner_keys[1][2],
+                    corner_keys[2][0], corner_keys[2][1], corner_keys[2][2],
+                )
+            )
+
+    vkeys_sorted = sorted(verts_by_key.keys())
+    tkeys_sorted = sorted(uvs_by_key.keys())
+    nkeys_sorted = sorted(norms_by_key.keys())
+    v_remap = {key: index + 1 for index, key in enumerate(vkeys_sorted)}
+    t_remap = {key: index + 1 for index, key in enumerate(tkeys_sorted)}
+    n_remap = {key: index + 1 for index, key in enumerate(nkeys_sorted)}
+    verts = [verts_by_key[key] for key in vkeys_sorted]
+    uvs = [uvs_by_key[key] for key in tkeys_sorted]
+    norms = [norms_by_key[key] for key in nkeys_sorted]
+
+    faces_by_mat: "OrderedDict[str, List[Tuple[int, int, int, int, int, int, int, int, int]]]" = OrderedDict()
+    for mat, raw_faces in raw_faces_by_mat.items():
+        out_faces = faces_by_mat.setdefault(mat, [])
+        for entry in raw_faces:
             out_faces.append(
-                (idxs[0][0], idxs[1][0], idxs[2][0], idxs[0][1], idxs[1][1], idxs[2][1], idxs[0][2], idxs[1][2], idxs[2][2])
+                (
+                    v_remap[entry[0]], t_remap[entry[1]], n_remap[entry[2]],
+                    v_remap[entry[3]], t_remap[entry[4]], n_remap[entry[5]],
+                    v_remap[entry[6]], t_remap[entry[7]], n_remap[entry[8]],
+                )
             )
 
     used_mats = [m for m, f in faces_by_mat.items() if f]
@@ -4187,7 +4194,6 @@ def render_obj(b: ObjBuilder) -> "tuple[str, str]":
             mtl_lines.append(f"Ke {r * 0.45:.6f} {g * 0.45:.6f} {b_ * 0.45:.6f}")
         mtl_lines.append("")
     return "\n".join(obj_lines) + "\n", "\n".join(mtl_lines) + "\n"
-
 
 def build_all(out_dir: Path, check: bool = False) -> List[Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
