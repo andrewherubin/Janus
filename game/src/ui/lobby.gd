@@ -19,60 +19,91 @@ func _ready() -> void:
 func _build_ui() -> void:
 	var bg := ColorRect.new()
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.color = Color(0.07, 0.08, 0.09, 1)
+	bg.color = Color(0.07, 0.08, 0.07, 1)
 	add_child(bg)
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	margin.add_theme_constant_override("margin_left", 48)
-	margin.add_theme_constant_override("margin_top", 24)
+	margin.add_theme_constant_override("margin_top", 28)
 	margin.add_theme_constant_override("margin_right", 48)
-	margin.add_theme_constant_override("margin_bottom", 24)
+	margin.add_theme_constant_override("margin_bottom", 28)
 	add_child(margin)
 
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.12, 0.14, 0.12, 0.95)
+	style.border_color = Color(0.45, 0.48, 0.36, 1)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(2)
+	style.set_content_margin_all(18)
+	panel.add_theme_stylebox_override("panel", style)
+	margin.add_child(panel)
+
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 8)
-	margin.add_child(vbox)
+	vbox.add_theme_constant_override("separation", 10)
+	panel.add_child(vbox)
 
 	var title := Label.new()
-	title.text = "MULTIPLAYER LOBBY (ENet)"
-	title.add_theme_font_size_override("font_size", 32)
+	title.text = "MULTIPLAYER LOBBY (LAN)"
+	title.add_theme_font_size_override("font_size", 34)
+	title.add_theme_color_override("font_color", Color(0.91, 0.84, 0.58, 1))
 	vbox.add_child(title)
 
+	var hint := Label.new()
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.text = "Host on one PC, then others join by IP. Same game version required. After everyone locks in, host starts mission."
+	hint.add_theme_color_override("font_color", Color(0.76, 0.78, 0.72, 1))
+	vbox.add_child(hint)
+
+	var name_label := Label.new()
+	name_label.text = "Player name"
+	vbox.add_child(name_label)
 	_name_edit = LineEdit.new()
 	_name_edit.placeholder_text = "Player name"
 	_name_edit.text = "Player"
 	vbox.add_child(_name_edit)
 
+	var addr_label := Label.new()
+	addr_label.text = "Host IP address (join only)"
+	vbox.add_child(addr_label)
 	_address = LineEdit.new()
-	_address.placeholder_text = "Host address (default 127.0.0.1)"
+	_address.placeholder_text = "127.0.0.1"
 	_address.text = "127.0.0.1"
 	vbox.add_child(_address)
+
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 8)
+	vbox.add_child(buttons)
 
 	var host_btn := Button.new()
 	host_btn.text = "Host Session"
 	host_btn.pressed.connect(_on_host)
-	vbox.add_child(host_btn)
+	buttons.add_child(host_btn)
 
 	var join_btn := Button.new()
 	join_btn.text = "Join Session"
 	join_btn.pressed.connect(_on_join)
-	vbox.add_child(join_btn)
+	buttons.add_child(join_btn)
 
 	var lock_btn := Button.new()
 	lock_btn.text = "Toggle Lock-In"
 	lock_btn.pressed.connect(_on_toggle_lock)
-	vbox.add_child(lock_btn)
+	buttons.add_child(lock_btn)
 
 	var start_btn := Button.new()
 	start_btn.text = "Start Mission (Host)"
 	start_btn.pressed.connect(_on_start)
-	vbox.add_child(start_btn)
+	buttons.add_child(start_btn)
+
+	var buttons2 := HBoxContainer.new()
+	buttons2.add_theme_constant_override("separation", 8)
+	vbox.add_child(buttons2)
 
 	var disconnect_btn := Button.new()
 	disconnect_btn.text = "Disconnect"
 	disconnect_btn.pressed.connect(func(): SessionNet.disconnect_session(); _refresh())
-	vbox.add_child(disconnect_btn)
+	buttons2.add_child(disconnect_btn)
 
 	var back_btn := Button.new()
 	back_btn.text = "Back to Hub"
@@ -80,7 +111,7 @@ func _build_ui() -> void:
 		SessionNet.disconnect_session()
 		get_tree().change_scene_to_file("res://game/src/ui/hub.tscn")
 	)
-	vbox.add_child(back_btn)
+	buttons2.add_child(back_btn)
 
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
