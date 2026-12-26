@@ -1,9 +1,9 @@
 # ENet 2-Instance Smoke (Manual / Automated)
 
-**Status:** Manual checklist + automated headless smoke command (not CI)
-**Last updated:** 2026-12-25
+**Status:** Automated headless smoke in CI + manual 2-PC checklist
+**Last updated:** 2026-12-26
 
-Use this to smoke the real Godot ENet lobby/mission skeleton after net changes.
+Use this to smoke the real Godot ENet lobby/mission flow after net changes.
 
 ## Setup
 
@@ -13,10 +13,13 @@ python tools/dev.py net-smoke
 python tools/dev.py net-smoke --launch
 # or run automated headless smoke (real ENet connect/lock/start):
 python tools/dev.py net-smoke --auto
+# or also load mission, complete objectives, extract, and expect a result:
+python tools/dev.py net-smoke --auto --mode mission
 ```
 
 The command uses `GODOT_BIN`/`--godot` and separate `--user-data-dir` paths under the temp directory.
 `--auto` uses `--net-smoke=host/client` command-line args and prints `NET_SMOKE PASS` on success.
+CI runs both `--auto` and `--auto --mode mission` after importing project resources.
 
 ## Checklist
 
@@ -34,7 +37,7 @@ The command uses `GODOT_BIN`/`--godot` and separate `--user-data-dir` paths unde
    - Expected: both load the 3D mission with the same selected contract/mission context.
 
 4. **Mission sync smoke**
-   - Move both players: remote capsules should update.
+   - Move both players: remote character models should move and face accordingly.
    - Host/client shoot enemies: enemy HP/death should stay consistent.
    - Complete objectives in order and extract.
    - Expected: no duplicate fail/extract transitions; both return to Results.
@@ -45,7 +48,10 @@ The command uses `GODOT_BIN`/`--godot` and separate `--user-data-dir` paths unde
 
 ## Limits (current)
 
-- Automated smoke covers connect/lock/start/mission_started only (not full gameplay).
-- Not wired into CI (no two-process Godot job yet).
-- Movement replication is basic (position sync only).
-- Enemy/player combat simulation is still a skeleton; host authority is partial.
+- Automated lobby smoke covers connect/lock/start; automated mission smoke covers
+  mission load, objectives, extraction, and result expectation.
+- Full real ENet gameplay replication beyond the current RPC/snapshot set
+  (interpolation/prediction, late-session reconnect state sync, matchmaking) is
+  not implemented.
+- Movement replication is basic (position + look yaw sync); manual real 2-PC LAN
+  validation is still pending.

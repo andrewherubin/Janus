@@ -1,7 +1,7 @@
 # Agents - Environment and Tooling
 
 **Status:** Active
-**Last updated:** 2026-12-24
+**Last updated:** 2026-12-26
 
 The canonical agent rules live in the repository root `AGENTS.md`. Read that
 first. This file documents environment details and tool access only.
@@ -14,7 +14,13 @@ first. This file documents environment details and tool access only.
 | `pytest` | Unit/integration tests | Installed via `tools/requirements.txt` |
 | `coverage` | Branch coverage gate | `coverage==7.18.0` pinned; threshold in `.coveragerc` |
 | `git`, `gh` | Version control and PR checks | CI uses GitHub Actions |
-| Godot 4.8-stable | Planned game client only | **Not required** for current tests; no Godot files exist yet |
+| Godot 4.8-stable | Godot client, GDScript tests, ENet smoke | Required for `godot-test`/`net-smoke` (set `GODOT_BIN` or pass `--godot`); not needed for Python tests |
+
+Local Godot binary discovery honors `GODOT_BIN`, `--godot`, repo/local install
+paths (e.g. `tools/godot/4.8/...`), then `godot`/`godot4` on `PATH`. On first
+launch against new assets, import with
+`godot --headless --path . --import --quit` (CI, `update.ps1`, and `boot.gd`
+also perform this when needed).
 
 ## File System Rules
 
@@ -25,7 +31,7 @@ Read-only unless the task explicitly requires a change:
 - `PLAN.md` - historical plan; do not rewrite as current state
 
 Read-write for approved changes:
-- `game/src/`, `game/tests/`, `tools/`
+- `game/src/`, `game/assets/`, `game/tests/`, `tests/`, `tools/`, `project.godot`
 - `docs/context/` - context files must be kept accurate
 - `docs/design/` - design specs and ADRs
 
@@ -52,24 +58,32 @@ Required config files:
 - No Markdown disguised as source/data files; no stub functions/classes.
 - No stdlib-shadowing package names (e.g. `platform` was renamed
   `platform_services`).
-- Tests must not require Godot, network access, sleeps, or fixed absolute paths.
+- Python tests must not require Godot, network access, sleeps, or fixed
+  absolute paths.
+- GDScript tests/net-smoke must stay headless and use isolated `--user-data-dir`
+  paths; never write into the repo during tests.
+- Generated Godot `.import`/`.uid` files must not be committed.
 - Coverage gate: `python tools/dev.py coverage` must pass (>= 95% branch
   coverage over `game/src`). Do not lower `fail_under`; add tests for uncovered
   behaviour.
 - Use `python tools/dev.py verify`, `python tools/dev.py test`,
-  `python tools/dev.py coverage`, and the multiplayer harness before committing.
+  `python tools/dev.py coverage`, the multiplayer harness, and (for Godot/net
+  changes) `python tools/dev.py godot-test` + `net-smoke` before committing.
 - Keep `__init__.py` package markers only under `game/src/` and `game/tests/`.
 
 ## CI and Branch Protection
 
 - `main` requires the aggregate status check `ci-required` from `ci.yml` and a
   pull request before merge.
-- CI runs on `ubuntu-24.04` with Python 3.13 and installs only
-  `tools/requirements.txt` (`pytest`, `coverage`).
+- CI runs on `ubuntu-24.04` with Python 3.13; Python jobs install only
+  `tools/requirements.txt` (`pytest`, `coverage`). Godot jobs download pinned
+  Godot 4.8 stable on the runner and run `--import --quit` first.
 - `ci-required` aggregates `static`, `unit-integration`, `coverage` (>= 95%
-  branch), and `multiplayer`; coverage must pass before merge.
-- Do not reintroduce `gdUnit4`, `gdlint`, `gnunet`, or Godot downloads into CI
-  until real Godot code/tests exist and the commands are verified locally.
+  branch), `multiplayer`, `godot-tests`, and `net-smoke` (lobby + mission
+  automated ENet smoke); coverage and all other jobs must pass before merge.
+- `godot-tests` runs the GDScript suite (`tests/run_tests.gd`); `net-smoke`
+  runs `python tools/dev.py net-smoke --auto` and `--auto --mode mission`.
+- Do not add a paid coverage service, cloud dependency, or runtime dependency.
 
 ## Definition of Done
 

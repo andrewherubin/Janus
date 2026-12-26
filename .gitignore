@@ -18,6 +18,8 @@ htmlcov/
 # Godot editor/build artifacts
 .godot/
 *.godot_meta
+*.import
+*.uid
 *.translation
 *.pck
 *.export

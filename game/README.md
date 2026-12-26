@@ -1,26 +1,32 @@
-# `game/` — Current Contents
+# `game/` - Current Contents
 
-This directory is intended to become the Godot 4.8 project root, but the
-Godot client layer is **not implemented yet**.
+This directory holds the Godot 4.8 game client sources/assets plus the
+pure-Python rules core, content loaders, platform services, and tests. The
+Godot project root is the repository root (`../project.godot`).
 
-## What exists now
+## Godot client
 
-- `src/` — pure-Python domain/rules code (stdlib-only, deterministic)
-  - `src/core/` — roster, combat, contracts, missions, progression
-  - `src/content/` — JSON content loaders/validation
-  - `src/platform_services/` — local save system, structured logging
-  - `src/net/` — pure-Python host-authoritative session state machine
-  - `src/app/` — screen flow state machine
-- `data/` — validated JSON content (`eras.json`, `weapons.json`, `enemies.json`)
-- `tests/` — pytest suites and the deterministic multiplayer harness
+- `src/ui/` - scenes/scripts for Boot, Hub, Armory, Lobby, Mission, Results, Settings
+- `src/app/` - runtime services (`game_state.gd`, `content_service.gd`, `save_service.gd`, `net_smoke_driver.gd`)
+- `src/rules/` - GDScript data/rules classes for runtime use
+- `src/net/session_net.gd` - real ENet LAN host/join/lock-in/mission session wrapper
+- `assets/models/` - 32 generated OBJ + MTL 3D models (weapons, view weapons, soldiers, props)
+- `assets/logo.svg`, `assets/janus.ico` - UI logo and Windows icon
+- `data/` - validated JSON content (`eras.json`, `weapons.json`, `enemies.json`, `missions.json`)
 
-## What does not exist yet
+The main scene is `res://game/src/ui/boot.tscn`. Godot imports resources with
+`godot --headless --path . --import --quit`; generated `.import`/`.uid` files
+are intentionally ignored and recreated locally/CI.
 
-- No Godot scenes (`.tscn`), autoloads, UI scripts, FPS controller, or ENet peer wrapper
-- No `project.godot` or `main.godot` until a real runnable Godot project can be added and verified
-- No placeholder Markdown files with `.gd`/`.godot` extensions
+## Python core and tests
 
-Do not add fake engine files to claim a milestone is complete. When the Godot
-layer is implemented, add real project files, scenes, and GDScript that can be
-opened and tested with Godot 4.8-stable, then update
-`docs/context/CURRENT_STATE.md` and `docs/context/CHANGE_MAP.md`.
+- `src/core/` - pure deterministic rules (roster, combat, contracts, missions, progression)
+- `src/content/` - JSON content loaders/validation
+- `src/platform_services/` - local save system and JSONL logging
+- `src/net/transport.py` - pure-Python host-authoritative session state model
+- `src/app/main.py` - pure-Python screen flow state machine
+- `tests/` - pytest suites plus the deterministic multiplayer harness
+
+Do not add stub scenes/scripts or placeholder Markdown files with code/data
+extensions. Update `docs/context/CURRENT_STATE.md` and
+`docs/context/CHANGE_MAP.md` when implementation status or structure changes.

@@ -1,13 +1,19 @@
 # Current State - Janus
 
-**Last updated:** 2026-12-24
-**Status:** Implemented pure-Python rules core and test/tooling baseline.
-Godot bootstrap menu loop (project/scenes/UI/rules/save) exists; FPS gameplay and real ENet networking are not implemented.
+**Last updated:** 2026-12-26
+**Status:** Playable early build. Pure-Python deterministic rules/tooling, a runnable
+Godot 4.8 client (menu loop + 3D mission loop + real ENet LAN co-op session flow),
+generated/imported 3D models, local saves, the 2-step auto-relaunch updater, and
+automated Python/GDScript/ENet-smoke checks are implemented and covered by tests.
+Manual 2-PC LAN validation, full gameplay replication, and content polish remain
+partial.
 
 This file is the single source of truth for what is implemented. Do not claim
 anything beyond this list without adding code and passing tests.
 
 ## Implemented and Tested
+
+### Python deterministic core and tooling
 
 | Area | Location | Evidence / notes |
 |------|----------|------------------|
@@ -16,52 +22,73 @@ anything beyond this list without adding code and passing tests.
 | Contracts: 2-3 hidden options, reward multiplier scaling/cap, deployment state machine | `game/src/core/contracts.py` | `game/tests/unit/core/test_contracts_missions.py` |
 | Missions: sequential objectives, extraction gating, end-state classification | `game/src/core/missions.py` | `game/tests/unit/core/test_contracts_missions.py` |
 | Progression: 1.5x XP curve, level-ups, specialization unlock thresholds | `game/src/core/progression.py` | `game/tests/unit/core/test_progression_xp.py` |
-| Host-authoritative session rules: protocol/app/content handshake, lock-in gating, max 1 host + 6 clients, late-join rejection, host-loss ending, client-disconnect freeze | `game/src/net/transport.py` | `game/tests/unit/core/test_net_session.py`, harness scenarios |
-| App screen flow: Hub -> Armory -> Mission -> Results -> Hub | `game/src/app/main.py` | `game/tests/integration/core/test_ui_integration.py` |
-| Content loaders + validation for eras/weapons/enemies/missions | `game/src/content/loaders.py`, `game/data/*.json` | `game/tests/integration/core/test_combat_vertical_slice.py`, `game/tests/integration/content/test_loaders_validation.py`, `tools/validate_content.py` |
-| Local save system: atomic write, backups, schema/corruption errors, journal read/write, backup recovery | `game/src/platform_services/save.py` | `game/tests/integration/platform_services/test_save_service.py`, `game/tests/integration/core/test_paper_loop.py`, `test_ui_integration.py` |
-| Structured logging helper (JSONL file output, thresholds, level shortcuts) | `game/src/platform_services/logging.py` | `game/tests/unit/platform_services/test_logging.py` |
-| Deterministic multiplayer scenario harness (in-process state machine; no sockets/Godot) | `game/tests/harness/test_multiplayer.py` | 5 passing scenarios |
+| Host-authoritative session state model: handshake versions, lock-in gating, 1 host + 6 clients max, late-join rejection, host-loss ending, disconnect freeze | `game/src/net/transport.py` | `game/tests/unit/core/test_net_session.py`, deterministic harness |
+| App screen flow model: Hub -> Armory -> Mission -> Results -> Hub | `game/src/app/main.py` | `game/tests/integration/core/test_ui_integration.py` |
+| Content loaders + validation for eras (3), weapons (5), enemies (5), missions (3) | `game/src/content/loaders.py`, `game/data/*.json` | `game/tests/integration/content/test_loaders_validation.py`, `tools/validate_content.py` |
+| Local save system: schema v2, atomic write, backups, corruption errors, journal helpers, recovery | `game/src/platform_services/save.py` | `game/tests/integration/platform_services/test_save_service.py`, integration tests |
+| Structured JSONL logging helper | `game/src/platform_services/logging.py` | `game/tests/unit/platform_services/test_logging.py` |
+| Deterministic multiplayer scenario harness (in-process state machine; no sockets/Godot) | `game/tests/harness/test_multiplayer.py` | 5 passing scenarios, pytest + CI `multiplayer` job |
 | Repo guardrails, content validator, dev CLI | `tools/check_architecture.py`, `tools/validate_content.py`, `tools/dev.py` | `game/tests/unit/tools/test_repo_guardrails.py` |
-| Coverage gate: branch coverage over `game/src` >= 95% enforced locally and in CI | `.coveragerc`, `tools/dev.py coverage`, `.github/workflows/ci.yml` (`coverage` job) | Current baseline ~99.6% branch coverage |
-| Static host page for the public site (GitHub Pages) | `site/index.html`, `.github/workflows/pages.yml` | Manual/visual check of the published page |
-| Windows setup bootstrapper (.exe) that downloads latest source and runs install | `tools/installer/Installer.cs`, `site/Janus-Setup.exe`, `install.ps1` | Manual smoke (compile/run); install script used by bootstrapper |
-| Godot bootstrap project + menu-loop UI (Hub/Armory/Mission/Results) and 3D mission skeleton (WASD/mouse-look, shoot/raycast, ammo/reload, content-driven enemies/armor, objective interaction, extraction) | `project.godot`, `game/src/ui/*.tscn`, `game/src/ui/*.gd`, `game/src/app/game_state.gd`, `game/src/app/content_service.gd` | `tests/unit/bootstrap_smoke_test.gd` (GDScript test exists; not run in Python CI) |
-| GDScript rules/data classes (parallel port of core concepts for Godot runtime) | `game/src/rules/*.gd` | `tests/unit/*_rules_test.gd` (GDScript tests exist; not run in Python CI) |
-| Godot local save/load for menu-loop profile/roster (schema v2-compatible JSON, user://) | `game/src/app/save_service.gd`, `game/src/app/game_state.gd` | `tests/unit/save_service_test.gd` (GDScript test exists; not run in Python CI) |
-| Godot armory loadout selection + content weapon lookup (local JSON) | `game/src/ui/armory.gd`, `game/src/app/content_service.gd` | `tests/unit/content_service_test.gd` (GDScript test exists; not run in Python CI) |
-| Godot mission content wiring (missions.json -> era mission pick + enemy spawn IDs) | `game/src/app/content_service.gd`, `game/src/ui/mission.gd`, `game/data/missions.json` | `tests/unit/content_service_test.gd` (GDScript test exists; not run in Python CI) |
-| Godot ENet lobby/session skeleton (host/join/lock-in/start signaling, mission handoff with contract metadata, basic player position sync, host-authoritative objective/extract/enemy-damage/fail-result/abort + player HP/damage/downed-dead/revive RPCs, enemy/objective/player-state snapshot sync, mission-end lobby reset) | `game/src/net/session_net.gd`, `game/src/ui/lobby.tscn`, `game/src/ui/lobby.gd`, `game/src/ui/mission.gd`, `project.godot`, `game/src/app/net_smoke_driver.gd`, `tools/dev.py` | Automated headless connect/start + mission-flow smoke (`net-smoke --auto`, `--mode mission`) in CI + manual smoke checklist; full gameplay replication still partial |
-| Godot contract reveal/deploy gating + local journal entries (menu loop) | `game/src/ui/armory.gd`, `game/src/app/game_state.gd`, `game/src/app/save_service.gd` | Manual smoke / GDScript tests pending CI wiring (no Python CI coverage) |
-| Godot permadeath roster pruning + mission failure resolution/results messaging | `game/src/app/game_state.gd`, `game/src/ui/mission.gd`, `game/src/ui/results.gd`, `game/src/ui/hub.gd`, `game/src/ui/armory.gd` | Manual smoke / GDScript tests pending CI wiring (no Python CI coverage) |
+| Coverage gate: branch coverage over `game/src` >= 95% | `.coveragerc`, `tools/dev.py coverage` | CI `coverage` job; current measured baseline ~99.0% |
+| Deterministic 3D asset generator: 32 models (5 world weapons, 5 view weapons, 9 modular soldier parts, 3 full soldiers, 10 props/landmarks) as OBJ + MTL | `tools/build_3d_assets.py`, `game/assets/models/` | `game/tests/unit/tools/test_build_3d_assets.py` (6 tests, including committed-asset drift check) |
 
-## Not Implemented (Planned)
+### Godot 4.8 client
 
-- FPS controller, enemy AI nodes, rendering/collision, playable 3D mission world (`game/world/` not present)
-- Full real ENet gameplay replication/state sync, multi-process client harness, reconnect state sync (lobby + basic mission handoff/position sync skeleton exists)
-- Runtime flags parser, debug overlay, settings UI
-- JSON Schema files under `game/schemas/` (loaders currently validate inline)
-- Godot-side CI test execution / gdUnit4 integration (GDScript tests exist but are not wired into CI)
-- GDScript/Godot coverage tooling (deferred until Godot CI is stable)
+| Area | Location | Evidence / notes |
+|------|----------|------------------|
+| Godot project + autoloads (`GameState`, `SessionNet`, `NetSmokeDriver`) and scenes: Boot, Hub, Armory, Lobby, Mission, Results, Settings | `project.godot`, `game/src/ui/*.tscn`, `game/src/ui/*.gd` | `tests/unit/bootstrap_smoke_test.gd`, CI `godot-tests` |
+| Playable 3D mission: WASD/mouse-look FPS controller, raycast shooting, ammo/reload, objective interaction (hold E), sequential objectives, enemy chase/ranged/contact damage, reinforcement wave, downed/bleed-out/revive, extraction gating, failure/abort, results, mission-end lobby reset | `game/src/ui/mission.gd`, `game/src/app/game_state.gd`, `game/src/ui/results.gd` | `tests/unit/game_state_mission_test.gd`, `tests/unit/mission_rules_test.gd`, CI ENet mission smoke; manual playtest |
+| Mission world visuals using imported models: player/ally/enemy/officer characters with limb animation, world/view weapons, muzzle flash/light, reload/casing/hit FX, corpses, crates/barrels/sandbags, hut/radio/watchtower, animated flag, smoke, extraction beacon, objective landmarks | `game/src/ui/mission.gd`, `game/assets/models/*.obj` + `*.mtl` | `tests/unit/model_assets_test.gd`; primitive fallbacks remain if imported assets are missing |
+| 3D model import pipeline: imported OBJ becomes multi-surface `ArrayMesh` with embedded `StandardMaterial3D` materials; CI runs `godot --headless --path . --import --quit`; `update.ps1` imports after updates; boot retries import on first launch if assets are not yet imported | `game/assets/models/`, `boot.gd`, `update.ps1`, `.github/workflows/ci.yml` | `tests/unit/model_assets_test.gd`; local missing-import boot probe; generated `*.import`/`*.uid` files are ignored |
+| Godot local save/load (`user://` profile, schema v2-compatible JSON), starter roster, permadeath pruning, contract reveal/deploy gating, local journal entries | `game/src/app/save_service.gd`, `game/src/app/game_state.gd` | `tests/unit/save_service_test.gd`, `tests/unit/game_state_test.gd`, `tests/unit/game_state_mission_test.gd` |
+| Godot content service + rules/data classes (parallel GDScript rules/content for runtime) | `game/src/app/content_service.gd`, `game/src/rules/*.gd`, `game/data/*.json` | `tests/unit/content_service_test.gd`, `tests/unit/*_rules_test.gd` |
+| Godot ENet LAN lobby/session flow: host/join, version/protocol handshake, lock-in/start signaling, 1 host + 6 clients, late-join rejection, host-authoritative objective/extract/enemy-damage/fail-result/abort + player HP/damage/downed-dead/revive RPCs, basic position/yaw sync, enemy/objective/player-state snapshots, disconnect handling | `game/src/net/session_net.gd`, `game/src/ui/lobby.gd`, `game/src/ui/mission.gd`, `game/src/app/net_smoke_driver.gd`, `project.godot` | `tests/unit/session_net_test.gd`, CI `net-smoke` (`--auto` lobby + `--auto --mode mission`) using real headless ENet; manual 2-PC checklist in `docs/context/NET_SMOKE.md` |
+| GDScript test runner + unit suite (11 files, 61 tests) | `tests/run_tests.gd`, `tests/framework/*`, `tests/unit/*_test.gd` | Run locally via `python tools/dev.py godot-test`; CI `godot-tests` job |
+| 2-step in-game updater: Check for Updates compares local `VERSION` to remote `VERSION` (git SHA fallback); Update & Restart enabled only when an update exists; background `update.ps1 -StatusFile` reports progress; game relaunches automatically | `game/src/ui/boot.gd`, `update.ps1`, `VERSION` | Manual/local checks; `update.ps1` syntax parse verified; `VERSION` currently `0.1.0-playtest.7` |
+| Windows single-EXE installer + desktop shortcut (Janus icon) + `Play Janus.cmd` launcher | `tools/installer/Installer.cs`, `site/Janus-Setup.exe`, `game/assets/janus.ico`, `site/janus.ico` | Manual smoke; installer unchanged since icon/launcher work |
+| Player-facing GitHub Pages download/landing page | `site/index.html`, `site/*.svg`, `site/*.ico`, `site/Janus-Setup.exe`, `.github/workflows/pages.yml` | Published via Pages workflow; manual/visual check |
+
+## Partial / Not Implemented Yet
+
+- **Full co-op gameplay replication/reconnect:** basic position/yaw sync and host snapshots exist, but interpolation/prediction, full combat replication, late-session reconnect state sync, and matchmaking are not implemented. Automated headless ENet smoke passes; a real 2-PC LAN playtest has not been completed.
+- **Content breadth:** WWII has 3 playable contracts (capture/eliminate/extract templates) with 5 weapons and 5 enemy archetypes. Cold War/Modern eras exist in `eras.json` but have no playable mission content.
+- **Enemy AI:** simple chase/strafe/ranged/contact behavior only; no pathfinding, cover use, or squad tactics.
+- **Audio/music/SFX:** not included (focus is gameplay feel and visual clarity).
+- **Runtime flags parser, debug overlay, JSON Schema files under `game/schemas/`:** not implemented; loaders validate inline.
+- **GDScript/Godot coverage tooling:** not implemented; the 95% branch coverage gate measures Python `game/src` only. GDScript correctness is covered by the 61-test suite and ENet smoke.
+- **Visual polish:** imported 3D assets and animations replace the old primitive-only look, but character/weapon animation and environmental polish are still early.
 
 ## Verification Baseline
 
-All commands below currently pass locally and in CI:
+All commands below currently pass locally and in CI where applicable:
 
 ```bash
 python tools/dev.py verify
 python tools/dev.py test
 python tools/dev.py coverage
 python game/tests/harness/test_multiplayer.py
+python tools/dev.py godot-test
+python tools/dev.py net-smoke --auto
+python tools/dev.py net-smoke --auto --mode mission
 ```
 
-GitHub Actions workflow `CI` (static, unit-integration, coverage,
-multiplayer deterministic harness scenarios 01-05, and required aggregate
-`ci-required`) uses only Python, pytest, and coverage.py.
+Python commands need only Python 3.13+ and `tools/requirements.txt`. Godot 4.8
+is required for `godot-test`/`net-smoke` (set `GODOT_BIN` or pass `--godot`).
+GitHub Actions runs `static`, `unit-integration`, `coverage`, `multiplayer`,
+`godot-tests` (imports assets first), and `net-smoke` (imports assets first,
+runs lobby + mission smoke); aggregate required check `ci-required` requires all
+to pass.
 
 ## Known Constraints
 
-- Core logic is Python for deterministic headless testing; Godot/GDScript
-  implementation is a future layer and must not be faked with Markdown files.
-- Save data lives under `JANUS_SAVE_DIR` or `~/.janus`; no cloud/telemetry.
+- The pure-Python core stays deterministic and engine-independent; Godot runtime
+  rules/content are a parallel GDScript implementation, not a replacement for the
+  Python source of truth.
+- Save data lives under `JANUS_SAVE_DIR`/`~/.janus` for Python services and under
+  Godot `user://` (`%APPDATA%\Godot\app_userdata\Janus`) for the client; no cloud,
+  accounts, telemetry, or paid services.
 - Zero recurring operating cost remains a hard requirement.
+- Godot resource import is required before loading models. Generated `.import`
+  files and new `.uid` sidecars are ignored and should not be committed; run the
+  import step before launching/testing against new assets (CI, `update.ps1`, and
+  `boot.gd` also perform it).

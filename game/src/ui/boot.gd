@@ -14,9 +14,32 @@ var _update_available := false
 
 func _ready() -> void:
 	print("Janus foundation booted.")
+	_ensure_imported_models()
 	_build_ui()
 	_version_label.text = "Version: %s" % _local_version()
 	_status_label.text = "Update status: not checked."
+
+
+func _ensure_imported_models() -> void:
+	# Fresh installs and installs updated by an older updater may not have run
+	# Godot's import step after new OBJ/MTL assets arrived. Import them once.
+	var sentinel := "res://game/assets/models/rifle_m24.obj"
+	if ResourceLoader.exists(sentinel):
+		return
+	if not OS.has_feature("editor"):
+		return
+	var project_root := ProjectSettings.globalize_path("res://")
+	if project_root == "":
+		return
+	print("Preparing 3D assets for first launch...")
+	var output: Array = []
+	var args := ["--headless", "--path", project_root, "--import", "--quit"]
+	var code := OS.execute(OS.get_executable_path(), args, output, true)
+	if code != 0:
+		push_warning("3D asset import failed (exit %d); using fallback visuals." % code)
+		return
+	if not ResourceLoader.exists(sentinel):
+		push_warning("3D assets still unavailable after import; using fallback visuals.")
 
 
 func _build_ui() -> void:

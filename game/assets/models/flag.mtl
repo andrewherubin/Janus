@@ -1,0 +1,29 @@
+# Janus materials for flag
+newmtl cloth_red
+Kd 0.480000 0.110000 0.090000
+Ks 0.040000 0.040000 0.040000
+Ns 10.00
+d 1.000
+illum 2
+
+newmtl cloth_olive
+Kd 0.320000 0.340000 0.210000
+Ks 0.040000 0.040000 0.040000
+Ns 10.00
+d 1.000
+illum 2
+
+newmtl cloth_white
+Kd 0.700000 0.670000 0.570000
+Ks 0.040000 0.040000 0.040000
+Ns 10.00
+d 1.000
+illum 2
+
+newmtl canvas
+Kd 0.420000 0.390000 0.260000
+Ks 0.040000 0.040000 0.040000
+Ns 10.00
+d 1.000
+illum 2
+

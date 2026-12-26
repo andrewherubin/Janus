@@ -37,6 +37,7 @@ var _objective_markers: Array[Node3D] = []
 var _extraction_area: Area3D
 var _extraction_mat: StandardMaterial3D
 var _extraction_label: Label3D
+var _extraction_light: OmniLight3D
 var _near_objective_index := -1
 var _near_extraction := false
 var _enemies: Array[Dictionary] = []
@@ -275,22 +276,27 @@ func _build_world() -> void:
 	_add_box(Vector3(-15.5, 1.5, 0), Vector3(1, 4, 30), Color(0.30, 0.31, 0.28, 1.0), true)
 	_add_box(Vector3(15.5, 1.5, 0), Vector3(1, 4, 30), Color(0.30, 0.31, 0.28, 1.0), true)
 
-	# Cover / outpost structures
-	_add_box(Vector3(4, 1.0, -4), Vector3(2, 2, 2), Color(0.38, 0.34, 0.28, 1.0), true)
-	_add_box(Vector3(-5, 1.0, 3), Vector3(3, 2, 2), Color(0.38, 0.34, 0.28, 1.0), true)
-	_add_box(Vector3(-8, 1.0, -6), Vector3(2, 2, 4), Color(0.33, 0.35, 0.30, 1.0), true)
-	_add_box(Vector3(8, 1.0, 2), Vector3(3, 2, 2), Color(0.33, 0.35, 0.30, 1.0), true)
-	_add_box(Vector3(0, 1.0, -9), Vector3(4, 2, 1), Color(0.33, 0.35, 0.30, 1.0), true)
-	# simple "trees" / posts to sell the setting
-	for p in [Vector3(-12,2,-12), Vector3(12,2,-10), Vector3(-11,2,11), Vector3(11,2,12), Vector3(-3,2,12)]:
-		_add_box(p, Vector3(0.7, 4, 0.7), Color(0.28, 0.22, 0.16, 1.0), true)
-		_add_box(p + Vector3(0,2.3,0), Vector3(2.2, 1.2, 2.2), Color(0.18, 0.32, 0.18, 1.0), false)
+	# Cover / outpost structures (imported 3D assets, grounded at y=0).
+	_add_prop("crate", Vector3(4.0, 0.0, -4.0), Vector3(2.0, 2.0, 2.0), 8.0, Color(0.38, 0.34, 0.28, 1.0), true, Vector3(1.65, 1.9, 1.7))
+	_add_prop("sandbag", Vector3(-5.0, 0.0, 3.0), Vector3(3.0, 1.6, 1.6), 0.0, Color(0.40, 0.36, 0.27, 1.0), true, Vector3(1.4, 1.7, 1.9))
+	_add_prop("sandbag", Vector3(-8.0, 0.0, -6.0), Vector3(2.0, 2.0, 4.0), 90.0, Color(0.36, 0.35, 0.29, 1.0), true, Vector3(1.75, 1.9, 1.9))
+	_add_prop("sandbag", Vector3(8.0, 0.0, 2.0), Vector3(3.0, 1.8, 2.0), 0.0, Color(0.37, 0.36, 0.29, 1.0), true, Vector3(1.35, 1.8, 2.2))
+	_add_prop("sandbag", Vector3(0.0, 0.0, -9.0), Vector3(4.0, 1.8, 1.0), 0.0, Color(0.37, 0.36, 0.29, 1.0), true, Vector3(1.8, 1.8, 1.1))
 
-	# outpost landmarks / dressing
-	_add_box(Vector3(-2, 0.6, -2), Vector3(1.4, 0.6, 1.0), Color(0.36, 0.31, 0.22, 1.0), true) # crate
-	_add_box(Vector3(-1.0, 0.45, -2.8), Vector3(0.9, 0.4, 0.8), Color(0.34, 0.30, 0.22, 1.0), true)
-	_add_box(Vector3(6, 0.5, 6), Vector3(2.4, 0.8, 0.8), Color(0.33, 0.34, 0.28, 1.0), true) # sandbag wall
-	_add_box(Vector3(6.8, 0.5, 5.2), Vector3(0.8, 0.8, 2.2), Color(0.33, 0.34, 0.28, 1.0), true)
+	# Pine trees around the compound.
+	var tree_positions := [Vector3(-12, 0, -12), Vector3(12, 0, -7), Vector3(-11, 0, 11), Vector3(11, 0, 12), Vector3(-3, 0, 12), Vector3(4, 0, -12), Vector3(13, 0, 4)]
+	for i in range(tree_positions.size()):
+		_add_prop("pine_tree", tree_positions[i], Vector3(0.55, 3.4, 0.55), float(i) * 47.0, Color(0.24, 0.29, 0.20, 1.0), true, Vector3(1.05 + (i % 3) * 0.10, 0.92 + (i % 2) * 0.14, 1.05))
+
+	# Outpost dressing: crates, barrels, sandbag walls, and the sign post.
+	_add_prop("crate", Vector3(-2.0, 0.0, -2.0), Vector3(1.2, 1.0, 1.0), 12.0, Color(0.36, 0.31, 0.22, 1.0), true)
+	_add_prop("crate", Vector3(-1.0, 0.0, -2.8), Vector3(0.9, 0.75, 0.8), -15.0, Color(0.34, 0.30, 0.22, 1.0), true, Vector3(0.76, 0.74, 0.82))
+	_add_prop("sandbag", Vector3(6.0, 0.0, 6.0), Vector3(2.4, 0.9, 0.8), 0.0, Color(0.33, 0.34, 0.28, 1.0), true, Vector3(1.1, 1.0, 1.0))
+	_add_prop("sandbag", Vector3(6.8, 0.0, 5.0), Vector3(0.8, 0.9, 2.2), 90.0, Color(0.33, 0.34, 0.28, 1.0), true, Vector3(1.1, 0.95, 1.0))
+	_add_prop("barrel", Vector3(-2.9, 0.0, -1.6), Vector3(0.66, 1.0, 0.66), 20.0, Color(0.25, 0.28, 0.22, 1.0), true)
+	_add_prop("barrel", Vector3(5.0, 0.0, -3.4), Vector3(0.66, 1.0, 0.66), -25.0, Color(0.25, 0.28, 0.22, 1.0), true)
+	_add_prop("barrel", Vector3(-9.0, 0.0, -1.2), Vector3(0.66, 1.0, 0.66), 50.0, Color(0.25, 0.28, 0.22, 1.0), true)
+	_add_prop("barrel", Vector3(9.2, 0.0, 2.3), Vector3(0.66, 1.0, 0.66), 12.0, Color(0.25, 0.28, 0.22, 1.0), true)
 	_add_box(Vector3(-10, 1.2, 0), Vector3(0.2, 2.4, 0.2), Color(0.35, 0.28, 0.18, 1.0), true) # sign post
 	var sign := Label3D.new()
 	sign.text = "FIELD OUTPOST (WWII)"
@@ -299,59 +305,145 @@ func _build_world() -> void:
 	sign.modulate = Color(0.95, 0.92, 0.75, 1.0)
 	add_child(sign)
 
-	# objective-area dressing (matches fixed objective layout)
+	# Objective-area dressing (matches fixed objective layout).
 	# capture/seize area
-	_add_box(Vector3(-9.5, 0.5, -8.8), Vector3(1.8, 0.8, 0.6), Color(0.36, 0.37, 0.30, 1.0), true)
-	_add_box(Vector3(-6.5, 0.5, -7.2), Vector3(1.8, 0.8, 0.6), Color(0.36, 0.37, 0.30, 1.0), true)
-	_add_box(Vector3(-8, 0.45, -6.2), Vector3(1.2, 0.5, 0.8), Color(0.40, 0.34, 0.24, 1.0), true)
+	_add_prop("sandbag", Vector3(-9.5, 0.0, -8.8), Vector3(1.8, 0.8, 0.6), 15.0, Color(0.36, 0.37, 0.30, 1.0), true, Vector3(0.85, 0.85, 0.8))
+	_add_prop("sandbag", Vector3(-6.5, 0.0, -7.2), Vector3(1.8, 0.8, 0.6), -25.0, Color(0.36, 0.37, 0.30, 1.0), true, Vector3(0.85, 0.85, 0.8))
+	_add_prop("crate", Vector3(-8.0, 0.0, -6.2), Vector3(1.2, 0.7, 0.8), 30.0, Color(0.40, 0.34, 0.24, 1.0), true, Vector3(0.92, 0.70, 0.88))
 	# eliminate/hostile area
-	_add_box(Vector3(6.5, 0.6, -2.8), Vector3(1.6, 1.0, 0.6), Color(0.35, 0.33, 0.28, 1.0), true)
-	_add_box(Vector3(9.5, 0.6, -1.2), Vector3(0.6, 1.0, 1.6), Color(0.35, 0.33, 0.28, 1.0), true)
+	_add_prop("sandbag", Vector3(6.5, 0.0, -2.8), Vector3(1.6, 1.0, 0.6), -10.0, Color(0.35, 0.33, 0.28, 1.0), true, Vector3(0.78, 1.0, 0.8))
+	_add_prop("sandbag", Vector3(9.5, 0.0, -1.2), Vector3(0.6, 1.0, 1.6), 82.0, Color(0.35, 0.33, 0.28, 1.0), true, Vector3(0.78, 1.0, 0.8))
 	# salvage/interact area
-	_add_box(Vector3(-2.8, 0.4, 6.8), Vector3(1.0, 0.6, 1.0), Color(0.42, 0.36, 0.24, 1.0), true)
-	_add_box(Vector3(-1.2, 0.3, 5.2), Vector3(0.8, 0.4, 0.8), Color(0.40, 0.34, 0.23, 1.0), true)
-	# extraction beacon
-	_add_box(Vector3(10, 1.2, 10), Vector3(0.4, 2.4, 0.4), Color(0.2, 0.7, 0.3, 1.0), false)
+	_add_prop("crate", Vector3(-2.8, 0.0, 6.8), Vector3(1.0, 0.8, 1.0), 18.0, Color(0.42, 0.36, 0.24, 1.0), true, Vector3(0.82, 0.78, 0.92))
+	_add_prop("barrel", Vector3(-1.2, 0.0, 5.2), Vector3(0.62, 0.9, 0.62), -12.0, Color(0.40, 0.34, 0.23, 1.0), true, Vector3(0.9, 0.9, 0.9))
 
-	# simple 3D outpost set pieces
-	_add_box(Vector3(-10, 1.0, -2), Vector3(2.4, 2.0, 2.0), Color(0.32, 0.30, 0.25, 1.0), true) # hut
-	_add_box(Vector3(-10, 2.2, -2), Vector3(2.8, 0.2, 2.4), Color(0.26, 0.22, 0.18, 1.0), true) # roof
-	_add_box(Vector3(10.5, 0.8, -10), Vector3(1.2, 1.6, 1.2), Color(0.34, 0.32, 0.28, 1.0), true) # watch post
-	_add_box(Vector3(10.5, 1.8, -10), Vector3(1.6, 0.2, 1.6), Color(0.28, 0.24, 0.20, 1.0), true)
+	# Outpost landmarks.
+	_add_prop("hut", Vector3(-10.0, 0.0, -2.0), Vector3(2.5, 2.2, 2.2), 22.0, Color(0.32, 0.30, 0.25, 1.0), true)
+	_add_prop("radio", Vector3(-8.6, 0.0, -3.8), Vector3(1.0, 1.3, 0.7), 38.0, Color(0.30, 0.34, 0.26, 1.0), true)
+	_add_prop("watchtower", Vector3(10.5, 0.0, -10.0), Vector3(2.1, 3.2, 2.1), -18.0, Color(0.34, 0.32, 0.28, 1.0), true)
 
-	# animated flag
-	var pole := MeshInstance3D.new()
-	var pole_mesh := BoxMesh.new()
-	pole_mesh.size = Vector3(0.1, 2.8, 0.1)
-	pole.mesh = pole_mesh
-	var pole_mat := StandardMaterial3D.new()
-	pole_mat.albedo_color = Color(0.45, 0.42, 0.38, 1.0)
-	pole.material_override = pole_mat
-	pole.position = Vector3(-6, 1.4, -10)
-	add_child(pole)
-	var flag := MeshInstance3D.new()
-	var flag_mesh := BoxMesh.new()
-	flag_mesh.size = Vector3(0.9, 0.45, 0.04)
-	flag.mesh = flag_mesh
-	var flag_mat := StandardMaterial3D.new()
-	flag_mat.albedo_color = Color(0.62, 0.58, 0.42, 1.0)
-	flag.material_override = flag_mat
-	flag.position = Vector3(-5.55, 2.5, -10)
-	add_child(flag)
+	# Flag pole and animated cloth (native pole height is ~3.1 m).
+	_add_prop("flagpole", Vector3(-6.0, 0.0, -10.0), Vector3(0.45, 3.1, 0.45), 0.0, Color(0.45, 0.42, 0.38, 1.0), true, Vector3(0.95, 0.97, 0.95))
+	var flag := _add_model_instance(self, "flag", Vector3(-6.0, 2.5, -10.0), Vector3.ZERO, Vector3(1.05, 1.0, 1.0))
+	if flag == null:
+		flag = MeshInstance3D.new()
+		var flag_mesh := BoxMesh.new()
+		flag_mesh.size = Vector3(0.9, 0.45, 0.04)
+		flag.mesh = flag_mesh
+		var flag_mat := StandardMaterial3D.new()
+		flag_mat.albedo_color = Color(0.62, 0.58, 0.42, 1.0)
+		flag.material_override = flag_mat
+		flag.position = Vector3(-5.5, 2.5, -10.0)
+		add_child(flag)
 	_animated_props.append({"node": flag, "kind": "flag", "base_pos": flag.position, "phase": 0.0})
 
-	# simple rising smoke puffs
-	for i in range(3):
+	# Rising smoke puffs over the watchtower.
+	for i in range(4):
 		var puff := MeshInstance3D.new()
-		var pmesh := BoxMesh.new()
-		pmesh.size = Vector3(0.35, 0.35, 0.35)
+		var pmesh := SphereMesh.new()
+		pmesh.radius = 0.26 + float(i) * 0.035
+		pmesh.height = 0.60 + float(i) * 0.08
+		pmesh.radial_segments = 10
+		pmesh.rings = 5
 		puff.mesh = pmesh
 		var pmat := StandardMaterial3D.new()
-		pmat.albedo_color = Color(0.55, 0.55, 0.52, 0.8)
+		pmat.albedo_color = Color(0.55, 0.56, 0.55, 0.55 - float(i) * 0.06)
+		pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		pmat.roughness = 1.0
 		puff.material_override = pmat
-		puff.position = Vector3(10.5, 2.2 + i * 0.4, -10)
+		puff.position = Vector3(10.5, 4.9 + i * 0.4, -10.0)
 		add_child(puff)
 		_animated_props.append({"node": puff, "kind": "smoke", "base_y": puff.position.y, "phase": float(i) * 0.6})
+
+
+func _build_player_visual(parent: Node3D, body_col: Color) -> Dictionary:
+	var mesh := Node3D.new()
+	mesh.name = "Visual"
+	parent.add_child(mesh)
+	var legs: Array[MeshInstance3D] = []
+	var arms: Array[MeshInstance3D] = []
+	var gun: Node3D = null
+	var soldier := _build_character_visual(mesh, "ally", "rifle_m24", false)
+	if bool(soldier.get("use_models", false)):
+		var leg_list: Array = soldier.get("legs", [])
+		for leg_item in leg_list:
+			if leg_item is MeshInstance3D:
+				legs.append(leg_item as MeshInstance3D)
+		var arm_list: Array = soldier.get("arms", [])
+		for arm_item in arm_list:
+			if arm_item is MeshInstance3D:
+				arms.append(arm_item as MeshInstance3D)
+		gun = soldier.get("gun") as Node3D
+	else:
+		var uniform := StandardMaterial3D.new()
+		uniform.albedo_color = body_col
+		var torso := MeshInstance3D.new()
+		var tmesh := BoxMesh.new()
+		tmesh.size = Vector3(0.45, 0.65, 0.25)
+		torso.mesh = tmesh
+		torso.material_override = uniform
+		torso.position = Vector3(0, 0.15, 0)
+		mesh.add_child(torso)
+		var head := MeshInstance3D.new()
+		var hmesh := BoxMesh.new()
+		hmesh.size = Vector3(0.3, 0.28, 0.3)
+		head.mesh = hmesh
+		var hmat := StandardMaterial3D.new()
+		hmat.albedo_color = Color(0.78, 0.67, 0.56, 1.0)
+		head.material_override = hmat
+		head.position = Vector3(0, 0.65, 0)
+		mesh.add_child(head)
+		var helmet := MeshInstance3D.new()
+		var helmet_mesh := BoxMesh.new()
+		helmet_mesh.size = Vector3(0.34, 0.16, 0.34)
+		helmet.mesh = helmet_mesh
+		var helmet_mat := StandardMaterial3D.new()
+		helmet_mat.albedo_color = Color(0.28, 0.33, 0.24, 1.0)
+		helmet.material_override = helmet_mat
+		helmet.position = Vector3(0, 0.78, 0)
+		mesh.add_child(helmet)
+		for sx in [-0.13, 0.13]:
+			var leg := MeshInstance3D.new()
+			var lmesh := BoxMesh.new()
+			lmesh.size = Vector3(0.16, 0.6, 0.18)
+			leg.mesh = lmesh
+			var lmat := StandardMaterial3D.new()
+			lmat.albedo_color = Color(0.26, 0.28, 0.24, 1.0)
+			leg.material_override = lmat
+			leg.position = Vector3(sx, -0.45, 0)
+			mesh.add_child(leg)
+			legs.append(leg)
+		for sx2 in [-0.3, 0.3]:
+			var arm := MeshInstance3D.new()
+			var amesh := BoxMesh.new()
+			amesh.size = Vector3(0.12, 0.45, 0.14)
+			arm.mesh = amesh
+			arm.material_override = uniform
+			arm.position = Vector3(sx2, 0.15, 0)
+			mesh.add_child(arm)
+			arms.append(arm)
+		var gun_mesh := MeshInstance3D.new()
+		var gmesh := BoxMesh.new()
+		gmesh.size = Vector3(0.08, 0.08, 0.45)
+		gun_mesh.mesh = gmesh
+		var gmat := StandardMaterial3D.new()
+		gmat.albedo_color = Color(0.15, 0.15, 0.15, 1.0)
+		gun_mesh.material_override = gmat
+		gun_mesh.position = Vector3(0.28, 0.2, -0.25)
+		mesh.add_child(gun_mesh)
+		gun = gun_mesh
+	return {"mesh": mesh, "legs": legs, "arms": arms, "gun": gun}
+
+
+func _register_player_visual(peer_id: int, player: Node3D, visual: Dictionary) -> void:
+	_player_visual_by_peer[peer_id] = {
+		"mesh": visual.get("mesh"),
+		"legs": visual.get("legs", []),
+		"arms": visual.get("arms", []),
+		"gun": visual.get("gun"),
+		"last_pos": player.position,
+		"anim_t": randf() * 6.0,
+	}
 
 
 func _build_players() -> void:
@@ -384,69 +476,10 @@ func _build_players() -> void:
 		player.add_child(body)
 
 		var is_local := peer_id == (multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 1)
-		var mesh := Node3D.new()
-		mesh.name = "Visual"
-		player.add_child(mesh)
-		var body_col := Color(0.2, 0.45, 0.9, 1.0) if not is_local else Color(0.3, 0.8, 0.4, 1.0)
-		var uniform := StandardMaterial3D.new()
-		uniform.albedo_color = body_col
-		var torso := MeshInstance3D.new()
-		var tmesh := BoxMesh.new()
-		tmesh.size = Vector3(0.45, 0.65, 0.25)
-		torso.mesh = tmesh
-		torso.material_override = uniform
-		torso.position = Vector3(0, 0.15, 0)
-		mesh.add_child(torso)
-		var head := MeshInstance3D.new()
-		var hmesh := BoxMesh.new()
-		hmesh.size = Vector3(0.3, 0.28, 0.3)
-		head.mesh = hmesh
-		var hmat := StandardMaterial3D.new()
-		hmat.albedo_color = Color(0.78, 0.67, 0.56, 1.0)
-		head.material_override = hmat
-		head.position = Vector3(0, 0.65, 0)
-		mesh.add_child(head)
-		var helmet := MeshInstance3D.new()
-		var helmet_mesh := BoxMesh.new()
-		helmet_mesh.size = Vector3(0.34, 0.16, 0.34)
-		helmet.mesh = helmet_mesh
-		var helmet_mat := StandardMaterial3D.new()
-		helmet_mat.albedo_color = Color(0.28, 0.33, 0.24, 1.0)
-		helmet.material_override = helmet_mat
-		helmet.position = Vector3(0, 0.78, 0)
-		mesh.add_child(helmet)
-		var legs: Array[MeshInstance3D] = []
-		for sx in [-0.13, 0.13]:
-			var leg := MeshInstance3D.new()
-			var lmesh := BoxMesh.new()
-			lmesh.size = Vector3(0.16, 0.6, 0.18)
-			leg.mesh = lmesh
-			var lmat := StandardMaterial3D.new()
-			lmat.albedo_color = Color(0.26, 0.28, 0.24, 1.0)
-			leg.material_override = lmat
-			leg.position = Vector3(sx, -0.45, 0)
-			mesh.add_child(leg)
-			legs.append(leg)
-		var arms: Array[MeshInstance3D] = []
-		for sx2 in [-0.3, 0.3]:
-			var arm := MeshInstance3D.new()
-			var amesh := BoxMesh.new()
-			amesh.size = Vector3(0.12, 0.45, 0.14)
-			arm.mesh = amesh
-			arm.material_override = uniform
-			arm.position = Vector3(sx2, 0.15, 0)
-			mesh.add_child(arm)
-			arms.append(arm)
-		var gun := MeshInstance3D.new()
-		var gmesh := BoxMesh.new()
-		gmesh.size = Vector3(0.08, 0.08, 0.45)
-		gun.mesh = gmesh
-		var gmat := StandardMaterial3D.new()
-		gmat.albedo_color = Color(0.15, 0.15, 0.15, 1.0)
-		gun.material_override = gmat
-		gun.position = Vector3(0.28, 0.2, -0.25)
-		mesh.add_child(gun)
-		_player_visual_by_peer[peer_id] = {"mesh": mesh, "legs": legs, "arms": arms, "gun": gun, "last_pos": player.position, "anim_t": randf() * 6.0}
+		var body_col := Color(0.3, 0.8, 0.4, 1.0) if is_local else Color(0.2, 0.45, 0.9, 1.0)
+		var visual := _build_player_visual(player, body_col)
+		var mesh := visual.get("mesh") as Node3D
+		_register_player_visual(peer_id, player, visual)
 
 		var name_label := Label3D.new()
 		var pname := "P%d" % peer_id
@@ -487,106 +520,90 @@ func _build_objectives() -> void:
 		marker.position = pos
 		add_child(marker)
 		_objective_markers.append(marker)
-
-		var mesh_instance := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(1.2, 1.2, 1.2)
-		mesh_instance.mesh = box
-		var mat := StandardMaterial3D.new()
 		var obj_kind := "capture"
+		var description := ""
 		if i < GameState.objectives.size():
 			obj_kind = str(GameState.objectives[i].kind)
-		match obj_kind:
-			"eliminate":
-				mat.albedo_color = Color(0.85, 0.25, 0.2, 1.0)
-				box.size = Vector3(1.0, 1.6, 1.0)
-			"capture":
-				mat.albedo_color = Color(0.2, 0.7, 0.35, 1.0)
-			_:
-				mat.albedo_color = Color(0.8, 0.55, 0.2, 1.0)
-		mesh_instance.material_override = mat
-		marker.add_child(mesh_instance)
+			description = str(GameState.objectives[i].description)
 
-		# objective landmark / prop (makes objective type readable)
+		# Grounded landmark props that make the objective type readable.
+		var prop_root := Node3D.new()
+		prop_root.name = "Props"
+		prop_root.position = Vector3(0.0, -0.5, 0.0)
+		marker.add_child(prop_root)
 		if obj_kind == "capture":
-			var pad := MeshInstance3D.new()
-			var pbox := BoxMesh.new()
-			pbox.size = Vector3(2.4, 0.2, 2.4)
-			pad.mesh = pbox
-			var pmat := StandardMaterial3D.new()
-			pmat.albedo_color = Color(0.25, 0.45, 0.25, 1.0)
-			pad.material_override = pmat
-			pad.position = Vector3(0, -0.45, 0)
-			marker.add_child(pad)
-			var radio := MeshInstance3D.new()
-			var rbox := BoxMesh.new()
-			rbox.size = Vector3(0.5, 0.35, 0.3)
-			radio.mesh = rbox
-			var rmat := StandardMaterial3D.new()
-			rmat.albedo_color = Color(0.2, 0.35, 0.2, 1.0)
-			radio.material_override = rmat
-			radio.position = Vector3(0, -0.2, 0)
-			marker.add_child(radio)
-			var antenna := MeshInstance3D.new()
-			var abox := BoxMesh.new()
-			abox.size = Vector3(0.05, 1.0, 0.05)
-			antenna.mesh = abox
-			var amat := StandardMaterial3D.new()
-			amat.albedo_color = Color(0.7, 0.7, 0.7, 1.0)
-			antenna.material_override = amat
-			antenna.position = Vector3(0.15, 0.45, 0)
-			marker.add_child(antenna)
+			_add_model_instance(prop_root, "radio", Vector3(0.0, 0.0, 0.0), Vector3(0.0, 20.0, 0.0))
+			_add_model_instance(prop_root, "crate", Vector3(-0.85, 0.0, 0.35), Vector3(0.0, -15.0, 0.0), Vector3(0.62, 0.58, 0.66))
+			_add_model_instance(prop_root, "sandbag", Vector3(0.9, 0.0, -0.45), Vector3(0.0, 70.0, 0.0), Vector3(0.75, 0.85, 0.9))
 		elif obj_kind == "eliminate":
-			var post := MeshInstance3D.new()
-			var pbox := BoxMesh.new()
-			pbox.size = Vector3(0.2, 2.4, 0.2)
-			post.mesh = pbox
-			var pmat := StandardMaterial3D.new()
-			pmat.albedo_color = Color(0.45, 0.18, 0.16, 1.0)
-			post.material_override = pmat
-			post.position = Vector3(-0.8, 0.3, -0.8)
-			marker.add_child(post)
-			var flag := MeshInstance3D.new()
-			var fbox := BoxMesh.new()
-			fbox.size = Vector3(0.8, 0.4, 0.05)
-			flag.mesh = fbox
-			var fmat := StandardMaterial3D.new()
-			fmat.albedo_color = Color(0.75, 0.2, 0.15, 1.0)
-			flag.material_override = fmat
-			flag.position = Vector3(-0.35, 1.25, -0.8)
-			marker.add_child(flag)
+			_add_model_instance(prop_root, "flagpole", Vector3(-0.85, 0.0, -0.8), Vector3(0.0, -20.0, 0.0), Vector3(0.9, 0.95, 0.9))
+			var hostile_flag := _add_model_instance(prop_root, "flag", Vector3(-0.79, 2.38, -0.745), Vector3(0.0, -20.0, 0.0), Vector3(0.95, 0.9, 0.95))
+			if hostile_flag != null:
+				var red_flag := StandardMaterial3D.new()
+				red_flag.albedo_color = Color(0.68, 0.14, 0.10, 1.0)
+				red_flag.roughness = 0.85
+				hostile_flag.material_override = red_flag
+			_add_model_instance(prop_root, "sandbag", Vector3(0.9, 0.0, 0.5), Vector3(0.0, 30.0, 0.0), Vector3(0.7, 0.8, 0.85))
 		else:
-			var crate := MeshInstance3D.new()
-			var cbox := BoxMesh.new()
-			cbox.size = Vector3(0.9, 0.7, 0.9)
-			crate.mesh = cbox
-			var cmat := StandardMaterial3D.new()
-			cmat.albedo_color = Color(0.5, 0.42, 0.2, 1.0)
-			crate.material_override = cmat
-			crate.position = Vector3(0, -0.2, 0)
-			marker.add_child(crate)
-			var crate2 := crate.duplicate()
-			crate2.position = Vector3(0.6, -0.35, 0.4)
-			marker.add_child(crate2)
+			_add_model_instance(prop_root, "crate", Vector3(0.0, 0.0, 0.0), Vector3(0.0, 12.0, 0.0), Vector3(1.0, 0.9, 1.0))
+			_add_model_instance(prop_root, "crate", Vector3(0.75, 0.0, 0.35), Vector3(0.0, -20.0, 0.0), Vector3(0.72, 0.66, 0.78))
+			_add_model_instance(prop_root, "barrel", Vector3(-0.75, 0.0, 0.45), Vector3(0.0, 15.0, 0.0), Vector3(0.9, 0.9, 0.9))
+
+		var marker_color := Color(0.85, 0.25, 0.2, 1.0)
+		if obj_kind == "capture":
+			marker_color = Color(0.2, 0.8, 0.4, 1.0)
+		elif obj_kind != "eliminate":
+			marker_color = Color(0.9, 0.6, 0.2, 1.0)
+
+		# Floating objective indicator (bobs, spins, and pulses independently of the props).
+		var spinner := Node3D.new()
+		spinner.name = "Spinner"
+		spinner.position = Vector3(0.0, 1.45, 0.0)
+		marker.add_child(spinner)
+		var ind_mat := StandardMaterial3D.new()
+		ind_mat.albedo_color = marker_color
+		ind_mat.emission_enabled = true
+		ind_mat.emission = marker_color
+		ind_mat.emission_energy_multiplier = 1.5
+		ind_mat.roughness = 0.35
+		var core := MeshInstance3D.new()
+		var core_mesh := PrismMesh.new()
+		core_mesh.size = Vector3(0.40, 0.60, 0.40)
+		core.mesh = core_mesh
+		core.material_override = ind_mat
+		spinner.add_child(core)
+		var ring := MeshInstance3D.new()
+		var ring_mesh := TorusMesh.new()
+		ring_mesh.inner_radius = 0.34
+		ring_mesh.outer_radius = 0.44
+		ring_mesh.rings = 24
+		ring_mesh.ring_segments = 8
+		ring.mesh = ring_mesh
+		ring.material_override = ind_mat
+		ring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+		spinner.add_child(ring)
+		var glow := OmniLight3D.new()
+		glow.light_color = marker_color
+		glow.light_energy = 0.7
+		glow.omni_range = 3.2
+		glow.position = Vector3(0.0, 0.1, 0.0)
+		spinner.add_child(glow)
 
 		var area := Area3D.new()
-		var shape := CollisionShape3D.new()
 		var sphere := SphereShape3D.new()
 		sphere.radius = 2.0
-		shape.shape = sphere
-		area.add_child(shape)
+		var shape_node := CollisionShape3D.new()
+		shape_node.shape = sphere
+		area.add_child(shape_node)
 		marker.add_child(area)
 		_objective_areas.append(area)
 
 		var obj_label := Label3D.new()
-		var obj: ObjectiveData = GameState.objectives[i]
 		var action := "Hold E"
-		if obj.kind == "eliminate":
+		if obj_kind == "eliminate":
 			action = "Clear enemies"
-		obj_label.text = "OBJ %d [%s]
-%s
-(%s)" % [i + 1, obj.kind.to_upper(), obj.description, action]
-		obj_label.position = Vector3(0, 1.7, 0)
+		obj_label.text = "OBJ %d [%s]\n%s\n(%s)" % [i + 1, obj_kind.to_upper(), description, action]
+		obj_label.position = Vector3(0, 2.45, 0)
 		obj_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		obj_label.modulate = Color(1.0, 0.95, 0.8, 1.0)
 		marker.add_child(obj_label)
@@ -594,29 +611,65 @@ func _build_objectives() -> void:
 
 func _build_extraction() -> void:
 	var marker := Node3D.new()
-	marker.position = Vector3(10, 0.2, 10)
+	marker.position = Vector3(10, 0.0, 10)
 	add_child(marker)
 
-	var mesh_instance := MeshInstance3D.new()
+	var pad := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = 2.0
-	cyl.bottom_radius = 2.0
-	cyl.height = 0.2
-	mesh_instance.mesh = cyl
+	cyl.bottom_radius = 2.1
+	cyl.height = 0.14
+	pad.mesh = cyl
 	_extraction_mat = StandardMaterial3D.new()
 	_extraction_mat.albedo_color = Color(0.45, 0.45, 0.45, 0.9)
-	mesh_instance.material_override = _extraction_mat
-	marker.add_child(mesh_instance)
+	_extraction_mat.roughness = 0.55
+	_extraction_mat.metallic = 0.15
+	pad.material_override = _extraction_mat
+	pad.position = Vector3(0, 0.07, 0)
+	marker.add_child(pad)
 
-	var pole := MeshInstance3D.new()
-	var pole_box := BoxMesh.new()
-	pole_box.size = Vector3(0.2, 2.6, 0.2)
-	pole.mesh = pole_box
-	var pole_mat := StandardMaterial3D.new()
-	pole_mat.albedo_color = Color(0.75, 0.75, 0.7, 1.0)
-	pole.material_override = pole_mat
-	pole.position = Vector3(0, 1.3, 0)
-	marker.add_child(pole)
+	var pad_ring := Node3D.new()
+	pad_ring.name = "PadRing"
+	marker.add_child(pad_ring)
+	var rim := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 1.78
+	torus.outer_radius = 1.98
+	torus.rings = 36
+	torus.ring_segments = 8
+	rim.mesh = torus
+	rim.material_override = _extraction_mat
+	rim.position = Vector3(0, 0.15, 0)
+	pad_ring.add_child(rim)
+	for k in range(8):
+		var ang := float(k) * TAU / 8.0
+		var seg := MeshInstance3D.new()
+		var sbox := BoxMesh.new()
+		sbox.size = Vector3(0.34, 0.05, 0.10)
+		seg.mesh = sbox
+		seg.material_override = _extraction_mat
+		seg.position = Vector3(cos(ang) * 2.14, 0.05, sin(ang) * 2.14)
+		seg.rotation.y = -ang
+		pad_ring.add_child(seg)
+
+	var beacon := _add_model_instance(marker, "beacon", Vector3(1.25, 0.14, 0.25), Vector3(0.0, 35.0, 0.0), Vector3(1.05, 1.1, 1.05))
+	if beacon == null:
+		var pole := MeshInstance3D.new()
+		var pole_box := BoxMesh.new()
+		pole_box.size = Vector3(0.2, 2.6, 0.2)
+		pole.mesh = pole_box
+		var pole_mat := StandardMaterial3D.new()
+		pole_mat.albedo_color = Color(0.75, 0.75, 0.7, 1.0)
+		pole.material_override = pole_mat
+		pole.position = Vector3(0, 1.3, 0)
+		marker.add_child(pole)
+
+	_extraction_light = OmniLight3D.new()
+	_extraction_light.light_color = Color(0.35, 1.0, 0.45, 1.0)
+	_extraction_light.light_energy = 0.25
+	_extraction_light.omni_range = 6.0
+	_extraction_light.position = Vector3(1.25, 2.1, 0.25)
+	marker.add_child(_extraction_light)
 
 	_extraction_area = Area3D.new()
 	var shape := CollisionShape3D.new()
@@ -628,7 +681,7 @@ func _build_extraction() -> void:
 
 	_extraction_label = Label3D.new()
 	_extraction_label.text = "EXTRACTION POINT (LOCKED)"
-	_extraction_label.position = Vector3(0, 2.8, 0)
+	_extraction_label.position = Vector3(0, 2.9, 0)
 	_extraction_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_extraction_label.modulate = Color(0.9, 0.8, 0.6, 1.0)
 	marker.add_child(_extraction_label)
@@ -651,67 +704,11 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 	var max_health := int(enemy_def.get("health", 100))
 	var armor := float(enemy_def.get("armor_value", 0))
 
+	var style := _character_style_for_enemy(enemy_id)
+	var gun_id := _enemy_gun_model_id(enemy_id)
 	var enemy := CharacterBody3D.new()
 	enemy.position = pos
 	add_child(enemy)
-
-	var mesh_instance := MeshInstance3D.new()
-	var capsule := CapsuleMesh.new()
-	capsule.radius = 0.4
-	capsule.height = 1.4
-	mesh_instance.mesh = capsule
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.45, 0.46, 0.40, 1.0)
-	mesh_instance.material_override = mat
-	enemy.add_child(mesh_instance)
-
-	var head := MeshInstance3D.new()
-	var hbox := BoxMesh.new()
-	hbox.size = Vector3(0.35, 0.25, 0.35)
-	head.mesh = hbox
-	var hmat := StandardMaterial3D.new()
-	hmat.albedo_color = Color(0.25, 0.28, 0.22, 1.0)
-	head.material_override = hmat
-	head.position = Vector3(0, 0.85, 0)
-	enemy.add_child(head)
-
-	var leg_l := MeshInstance3D.new()
-	var leg_box := BoxMesh.new()
-	leg_box.size = Vector3(0.16, 0.55, 0.18)
-	leg_l.mesh = leg_box
-	var leg_mat := StandardMaterial3D.new()
-	leg_mat.albedo_color = Color(0.28, 0.30, 0.26, 1.0)
-	leg_l.material_override = leg_mat
-	leg_l.position = Vector3(-0.12, -0.55, 0)
-	enemy.add_child(leg_l)
-	var leg_r := leg_l.duplicate() as MeshInstance3D
-	leg_r.position = Vector3(0.12, -0.55, 0)
-	enemy.add_child(leg_r)
-
-	var arm_l := MeshInstance3D.new()
-	var arm_box := BoxMesh.new()
-	arm_box.size = Vector3(0.12, 0.45, 0.14)
-	arm_l.mesh = arm_box
-	var arm_mat := StandardMaterial3D.new()
-	arm_mat.albedo_color = Color(0.36, 0.38, 0.32, 1.0)
-	arm_l.material_override = arm_mat
-	arm_l.position = Vector3(-0.32, 0.25, 0)
-	arm_l.rotation_degrees = Vector3(-20, 0, 0)
-	enemy.add_child(arm_l)
-	var arm_r := arm_l.duplicate() as MeshInstance3D
-	arm_r.position = Vector3(0.32, 0.25, -0.05)
-	arm_r.rotation_degrees = Vector3(-55, 0, 0)
-	enemy.add_child(arm_r)
-
-	var pack := MeshInstance3D.new()
-	var pbox := BoxMesh.new()
-	pbox.size = Vector3(0.28, 0.35, 0.16)
-	pack.mesh = pbox
-	var pmat := StandardMaterial3D.new()
-	pmat.albedo_color = Color(0.26, 0.24, 0.18, 1.0)
-	pack.material_override = pmat
-	pack.position = Vector3(0, 0.35, 0.28)
-	enemy.add_child(pack)
 
 	var col := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
@@ -720,29 +717,108 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 	col.shape = shape
 	enemy.add_child(col)
 
-	var gun := MeshInstance3D.new()
-	var gun_box := BoxMesh.new()
-	gun_box.size = Vector3(0.08, 0.08, 0.5)
-	gun.mesh = gun_box
-	var gmat := StandardMaterial3D.new()
-	gmat.albedo_color = Color(0.15, 0.15, 0.15, 1.0)
-	gun.material_override = gmat
-	gun.position = Vector3(0.28, 0.35, -0.35)
-	enemy.add_child(gun)
+	var visual := _build_character_visual(enemy, style, gun_id, true, Vector3(0.95, 0.95, 0.95), 0.06)
+	var mesh_instance: MeshInstance3D = null
+	var head: MeshInstance3D = null
+	var leg_l: MeshInstance3D = null
+	var leg_r: MeshInstance3D = null
+	var gun: Node3D = null
+	var muzzle: MeshInstance3D = null
+	var leg_base_y := -0.55
+	var gun_base := Vector3(0.28, 0.35, -0.35)
+	var flash_parts: Array = []
+	var use_models := bool(visual.get("use_models", false))
+	if use_models:
+		mesh_instance = visual.get("mesh") as MeshInstance3D
+		leg_l = visual.get("leg_l") as MeshInstance3D
+		leg_r = visual.get("leg_r") as MeshInstance3D
+		gun = visual.get("gun") as Node3D
+		muzzle = visual.get("muzzle") as MeshInstance3D
+		leg_base_y = 0.0
+		if gun != null:
+			gun_base = gun.position
+		flash_parts = visual.get("flash_parts", [])
+	else:
+		mesh_instance = MeshInstance3D.new()
+		var capsule := CapsuleMesh.new()
+		capsule.radius = 0.4
+		capsule.height = 1.4
+		mesh_instance.mesh = capsule
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.45, 0.46, 0.40, 1.0)
+		mesh_instance.material_override = mat
+		enemy.add_child(mesh_instance)
 
-	var muzzle := MeshInstance3D.new()
-	var muzzle_box := BoxMesh.new()
-	muzzle_box.size = Vector3(0.07, 0.07, 0.07)
-	muzzle.mesh = muzzle_box
-	var mmat := StandardMaterial3D.new()
-	mmat.albedo_color = Color(1.0, 0.8, 0.3, 1.0)
-	mmat.emission_enabled = true
-	mmat.emission = Color(1.0, 0.7, 0.2, 1.0)
-	mmat.emission_energy_multiplier = 2.0
-	muzzle.material_override = mmat
-	muzzle.position = Vector3(0.0, 0.0, -0.32)
-	muzzle.visible = false
-	gun.add_child(muzzle)
+		head = MeshInstance3D.new()
+		var hbox := BoxMesh.new()
+		hbox.size = Vector3(0.35, 0.25, 0.35)
+		head.mesh = hbox
+		var hmat := StandardMaterial3D.new()
+		hmat.albedo_color = Color(0.25, 0.28, 0.22, 1.0)
+		head.material_override = hmat
+		head.position = Vector3(0, 0.85, 0)
+		enemy.add_child(head)
+
+		leg_l = MeshInstance3D.new()
+		var leg_box := BoxMesh.new()
+		leg_box.size = Vector3(0.16, 0.55, 0.18)
+		leg_l.mesh = leg_box
+		var leg_mat := StandardMaterial3D.new()
+		leg_mat.albedo_color = Color(0.28, 0.30, 0.26, 1.0)
+		leg_l.material_override = leg_mat
+		leg_l.position = Vector3(-0.12, -0.55, 0)
+		enemy.add_child(leg_l)
+		leg_r = leg_l.duplicate() as MeshInstance3D
+		leg_r.position = Vector3(0.12, -0.55, 0)
+		enemy.add_child(leg_r)
+
+		var arm_l := MeshInstance3D.new()
+		var arm_box := BoxMesh.new()
+		arm_box.size = Vector3(0.12, 0.45, 0.14)
+		arm_l.mesh = arm_box
+		var arm_mat := StandardMaterial3D.new()
+		arm_mat.albedo_color = Color(0.36, 0.38, 0.32, 1.0)
+		arm_l.material_override = arm_mat
+		arm_l.position = Vector3(-0.32, 0.25, 0)
+		arm_l.rotation_degrees = Vector3(-20, 0, 0)
+		enemy.add_child(arm_l)
+		var arm_r := arm_l.duplicate() as MeshInstance3D
+		arm_r.position = Vector3(0.32, 0.25, -0.05)
+		arm_r.rotation_degrees = Vector3(-55, 0, 0)
+		enemy.add_child(arm_r)
+
+		var pack := MeshInstance3D.new()
+		var pbox := BoxMesh.new()
+		pbox.size = Vector3(0.28, 0.35, 0.16)
+		pack.mesh = pbox
+		var pmat := StandardMaterial3D.new()
+		pmat.albedo_color = Color(0.26, 0.24, 0.18, 1.0)
+		pack.material_override = pmat
+		pack.position = Vector3(0, 0.35, 0.28)
+		enemy.add_child(pack)
+
+		gun = MeshInstance3D.new()
+		var gun_box := BoxMesh.new()
+		gun_box.size = Vector3(0.08, 0.08, 0.5)
+		(gun as MeshInstance3D).mesh = gun_box
+		var gmat := StandardMaterial3D.new()
+		gmat.albedo_color = Color(0.15, 0.15, 0.15, 1.0)
+		(gun as MeshInstance3D).material_override = gmat
+		gun.position = Vector3(0.28, 0.35, -0.35)
+		enemy.add_child(gun)
+		muzzle = MeshInstance3D.new()
+		var muzzle_box := BoxMesh.new()
+		muzzle_box.size = Vector3(0.07, 0.07, 0.07)
+		muzzle.mesh = muzzle_box
+		var mmat := StandardMaterial3D.new()
+		mmat.albedo_color = Color(1.0, 0.8, 0.3, 1.0)
+		mmat.emission_enabled = true
+		mmat.emission = Color(1.0, 0.7, 0.2, 1.0)
+		mmat.emission_energy_multiplier = 2.0
+		muzzle.material_override = mmat
+		muzzle.position = Vector3(0.0, 0.0, -0.32)
+		muzzle.visible = false
+		gun.add_child(muzzle)
 
 	var label := Label3D.new()
 	label.text = "%s  HP %d/%d" % [enemy_name, max_health, max_health]
@@ -768,7 +844,9 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 		"head": head,
 		"leg_l": leg_l,
 		"leg_r": leg_r,
+		"leg_base_y": leg_base_y,
 		"gun": gun,
+		"gun_base": gun_base,
 		"muzzle": muzzle,
 		"muzzle_t": 0.0,
 		"anim_t": randf() * 6.0,
@@ -783,6 +861,8 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 		"hp_bar": hp_bar,
 		"fire_cooldown": 1.0 + float(index) * 0.2,
 		"damage": int(enemy_def.get("damage", 10)),
+		"use_models": use_models,
+		"flash_parts": flash_parts,
 	})
 
 
@@ -1019,24 +1099,25 @@ func _update_feedback_fx(delta: float) -> void:
 		var m := _objective_markers[i] as Node3D
 		if m == null:
 			continue
+		var spinner := m.get_node_or_null("Spinner") as Node3D
+		if spinner == null:
+			continue
 		var bob := sin(_world_anim_t * 2.0 + float(i)) * 0.08
-		m.position.y = 0.5 + bob
-		m.rotation.y += delta * 0.5
-		var pulse := 1.0 + sin(_world_anim_t * 3.0 + float(i)) * 0.04
-		m.scale = Vector3(pulse, pulse, pulse)
+		spinner.position.y = 1.45 + bob
+		spinner.rotation.y += delta * 1.1
+		var pulse := 1.0 + sin(_world_anim_t * 3.0 + float(i)) * 0.05
+		spinner.scale = Vector3(pulse, pulse, pulse)
 	if _extraction_area != null:
 		var parent := _extraction_area.get_parent() as Node3D
 		if parent != null:
-			parent.rotation.y += delta * 0.3
-			var epulse := 1.0 + sin(_world_anim_t * 2.5) * 0.05
-			var all_done := true
-			for o in GameState.objectives:
-				if o is ObjectiveData and not o.completed:
-					all_done = false
-					break
-			if not all_done:
-				epulse = 0.95
+			var ready := GameState.can_extract()
+			var epulse := (1.0 + sin(_world_anim_t * 2.5) * 0.02) if ready else 1.0
 			parent.scale = Vector3(epulse, epulse, epulse)
+			var pad_ring := parent.get_node_or_null("PadRing") as Node3D
+			if pad_ring != null:
+				pad_ring.rotation.y += delta * (0.6 if ready else 0.18)
+			if _extraction_light != null:
+				_extraction_light.light_energy = (0.9 + sin(_world_anim_t * 4.0) * 0.35) if ready else 0.25
 	_update_player_visuals(delta)
 	for prop in _animated_props:
 		var node := prop.get("node") as Node3D
@@ -1217,15 +1298,18 @@ func _update_enemies(delta: float) -> void:
 		var swing := sin(anim_t * 8.0) * clampf(speed / 2.0, 0.0, 1.0) * 0.35
 		var leg_l := enemy.get("leg_l") as Node3D
 		var leg_r := enemy.get("leg_r") as Node3D
+		var leg_base_y := float(enemy.get("leg_base_y", -0.55))
+		var lift := 0.03 * clampf(speed / 2.0, 0.0, 1.0)
 		if leg_l != null:
 			leg_l.rotation.x = swing
-			leg_l.position.y = -0.55 + absf(sin(anim_t * 8.0)) * 0.03 * clampf(speed / 2.0, 0.0, 1.0)
+			leg_l.position.y = leg_base_y + absf(sin(anim_t * 8.0)) * lift
 		if leg_r != null:
 			leg_r.rotation.x = -swing
-			leg_r.position.y = -0.55 + absf(sin(anim_t * 8.0 + PI)) * 0.03 * clampf(speed / 2.0, 0.0, 1.0)
+			leg_r.position.y = leg_base_y + absf(sin(anim_t * 8.0 + PI)) * lift
+		var gun_base: Vector3 = enemy.get("gun_base", Vector3(0.28, 0.35, -0.35))
 		var gun_node := enemy.get("gun") as Node3D
 		if gun_node != null:
-			gun_node.position.z = -0.35
+			gun_node.position.z = gun_base.z
 		var muzzle_t := maxf(0.0, float(enemy.get("muzzle_t", 0.0)) - delta)
 		enemy["muzzle_t"] = muzzle_t
 		var muzzle_node := enemy.get("muzzle") as MeshInstance3D
@@ -1252,7 +1336,7 @@ func _update_enemies(delta: float) -> void:
 				_spawn_shot_fx(node.global_position + Vector3(0, 1.0, 0), _player.global_position + Vector3(0, 1.0, 0), true, false)
 				var gun_node_fire := enemy.get("gun") as Node3D
 				if gun_node_fire != null:
-					gun_node_fire.position.z = -0.25
+					gun_node_fire.position.z = gun_base.z - 0.10
 				var muzzle_node_fire := enemy.get("muzzle") as MeshInstance3D
 				if muzzle_node_fire != null:
 					muzzle_node_fire.visible = true
@@ -1473,78 +1557,163 @@ func _apply_runtime_settings() -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 
 
+const MODEL_DIR := "res://game/assets/models/"
+
+
+func _model_mesh(model_name: String) -> Mesh:
+	if model_name == "":
+		return null
+	var path := MODEL_DIR + model_name + ".obj"
+	if not ResourceLoader.exists(path):
+		return null
+	var res = load(path)
+	if res is Mesh:
+		return res as Mesh
+	return null
+
+
+func _add_model_instance(parent: Node3D, model_name: String, pos: Vector3 = Vector3.ZERO, rot_deg: Vector3 = Vector3.ZERO, scale_v: Vector3 = Vector3.ONE) -> MeshInstance3D:
+	var mesh := _model_mesh(model_name)
+	if mesh == null:
+		return null
+	var inst := MeshInstance3D.new()
+	inst.mesh = mesh
+	inst.position = pos
+	inst.rotation_degrees = rot_deg
+	inst.scale = scale_v
+	parent.add_child(inst)
+	return inst
+
+
+func _weapon_model_name(weapon_id: String = "") -> String:
+	var wid := weapon_id if weapon_id != "" else _weapon_id
+	match wid:
+		"pistol_1911":
+			return "view_pistol_1911"
+		"mg_browning":
+			return "view_mg_browning"
+		"shotgun_12ga":
+			return "view_shotgun_12ga"
+		"rifle_30cal":
+			return "view_rifle_30cal"
+		"rifle_m24":
+			return "view_rifle_m24"
+		_:
+			return ""
+
+
+func _weapon_gun_model_name(weapon_id: String) -> String:
+	match weapon_id:
+		"pistol_1911", "mg_browning", "shotgun_12ga", "rifle_30cal", "rifle_m24":
+			return weapon_id
+		_:
+			return "rifle_m24"
+
+
+func _weapon_muzzle_z(weapon_id: String) -> float:
+	match weapon_id:
+		"pistol_1911":
+			return -0.22
+		"mg_browning":
+			return -1.10
+		"shotgun_12ga":
+			return -0.80
+		"rifle_30cal":
+			return -1.05
+		_:
+			return -0.90
+
+
+func _weapon_view_pose(weapon_id: String) -> Dictionary:
+	match weapon_id:
+		"pistol_1911":
+			return {"pos": Vector3(0.24, -0.19, -0.36), "rot": Vector3.ZERO}
+		"mg_browning":
+			return {"pos": Vector3(0.22, -0.27, -0.56), "rot": Vector3.ZERO}
+		"shotgun_12ga":
+			return {"pos": Vector3(0.24, -0.21, -0.48), "rot": Vector3.ZERO}
+		"rifle_30cal":
+			return {"pos": Vector3(0.24, -0.22, -0.55), "rot": Vector3.ZERO}
+		_:
+			return {"pos": Vector3(0.24, -0.21, -0.50), "rot": Vector3.ZERO}
+
+
+func _add_view_muzzle_fx(muzzle_z: float) -> void:
+	_muzzle_flash = MeshInstance3D.new()
+	var flash_box := BoxMesh.new()
+	flash_box.size = Vector3(0.09, 0.09, 0.16)
+	_muzzle_flash.mesh = flash_box
+	var fmat := StandardMaterial3D.new()
+	fmat.albedo_color = Color(1.0, 0.85, 0.35, 1.0)
+	fmat.emission_enabled = true
+	fmat.emission = Color(1.0, 0.75, 0.25, 1.0)
+	fmat.emission_energy_multiplier = 2.2
+	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_muzzle_flash.material_override = fmat
+	_muzzle_flash.position = Vector3(0.0, 0.035, muzzle_z)
+	_muzzle_flash.visible = false
+	_weapon_holder.add_child(_muzzle_flash)
+
+	_muzzle_light = OmniLight3D.new()
+	_muzzle_light.light_color = Color(1.0, 0.8, 0.4, 1.0)
+	_muzzle_light.light_energy = 0.0
+	_muzzle_light.omni_range = 6.0
+	_muzzle_light.position = Vector3(0.0, 0.05, muzzle_z + 0.25)
+	_weapon_holder.add_child(_muzzle_light)
+
+
 func _build_weapon_view() -> void:
 	if _camera == null:
 		return
 	_weapon_holder = Node3D.new()
 	_camera.add_child(_weapon_holder)
+	var pose := _weapon_view_pose(_weapon_id)
+	_weapon_base_pos = pose.get("pos", Vector3(0.24, -0.21, -0.50))
+	_weapon_base_rot = pose.get("rot", Vector3.ZERO)
+	_weapon_holder.position = _weapon_base_pos
+	_weapon_holder.rotation_degrees = _weapon_base_rot
+	var muzzle_z := _weapon_muzzle_z(_weapon_id)
 
+	var view_mesh := _model_mesh(_weapon_model_name())
+	if view_mesh != null:
+		_weapon_mesh = MeshInstance3D.new()
+		_weapon_mesh.mesh = view_mesh
+		_weapon_holder.add_child(_weapon_mesh)
+		_weapon_mag = null
+		_add_view_muzzle_fx(muzzle_z)
+		return
+
+	# Primitive fallback keeps the mission playable if imported assets are absent.
 	_weapon_mesh = MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = Vector3(0.12, 0.12, 0.7)
-	_weapon_mesh.mesh = box
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.22, 0.22, 0.22, 1.0)
-	if "rifle" in _weapon_id or "sniper" in _weapon_id:
+	if "rifle" in _weapon_id:
 		mat.albedo_color = Color(0.28, 0.24, 0.18, 1.0)
 		box.size = Vector3(0.1, 0.12, 0.9)
-	elif "smg" in _weapon_id:
-		mat.albedo_color = Color(0.20, 0.22, 0.24, 1.0)
-		box.size = Vector3(0.11, 0.13, 0.6)
+	elif "pistol" in _weapon_id:
+		box.size = Vector3(0.08, 0.10, 0.34)
+	elif "mg" in _weapon_id:
+		box.size = Vector3(0.13, 0.16, 1.0)
 	elif "shotgun" in _weapon_id:
 		mat.albedo_color = Color(0.32, 0.25, 0.18, 1.0)
 		box.size = Vector3(0.13, 0.12, 0.75)
+	_weapon_mesh.mesh = box
 	_weapon_mesh.material_override = mat
-	_weapon_base_pos = Vector3(0.28, -0.22, -0.55)
-	_weapon_base_rot = Vector3.ZERO
-	if "sniper" in _weapon_id:
-		_weapon_base_pos = Vector3(0.3, -0.24, -0.62)
-	elif "smg" in _weapon_id:
-		_weapon_base_pos = Vector3(0.26, -0.23, -0.48)
-	elif "shotgun" in _weapon_id:
-		_weapon_base_pos = Vector3(0.3, -0.24, -0.58)
-	_weapon_holder.position = _weapon_base_pos
-	_weapon_holder.rotation_degrees = _weapon_base_rot
 	_weapon_mesh.position = Vector3.ZERO
 	_weapon_holder.add_child(_weapon_mesh)
-
-	var muzzle := MeshInstance3D.new()
-	var muzzle_box := BoxMesh.new()
-	muzzle_box.size = Vector3(0.04, 0.04, 0.18)
-	muzzle.mesh = muzzle_box
-	var mmat := StandardMaterial3D.new()
-	mmat.albedo_color = Color(0.1, 0.1, 0.1, 1.0)
-	muzzle.material_override = mmat
-	muzzle.position = Vector3(0, 0, -0.4)
-	_weapon_holder.add_child(muzzle)
-
-	var stock := MeshInstance3D.new()
-	var stock_box := BoxMesh.new()
-	stock_box.size = Vector3(0.09, 0.12, 0.25)
-	stock.mesh = stock_box
-	var smat := StandardMaterial3D.new()
-	smat.albedo_color = Color(0.22, 0.18, 0.14, 1.0)
-	stock.material_override = smat
-	stock.position = Vector3(0, -0.03, 0.28)
-	_weapon_holder.add_child(stock)
 
 	_weapon_mag = MeshInstance3D.new()
 	var mag_box := BoxMesh.new()
 	mag_box.size = Vector3(0.05, 0.18, 0.1)
-	if "smg" in _weapon_id:
-		mag_box.size = Vector3(0.05, 0.22, 0.09)
-	elif "sniper" in _weapon_id:
-		mag_box.size = Vector3(0.05, 0.12, 0.12)
-	elif "shotgun" in _weapon_id:
-		mag_box.size = Vector3(0.06, 0.1, 0.16)
 	_weapon_mag.mesh = mag_box
 	var magmat := StandardMaterial3D.new()
 	magmat.albedo_color = Color(0.14, 0.14, 0.14, 1.0)
 	_weapon_mag.material_override = magmat
-	_weapon_mag.position = Vector3(0, -0.16, -0.05)
+	_weapon_mag.position = Vector3(0, -0.16, 0.05)
 	_weapon_holder.add_child(_weapon_mag)
 
-	# simple hands/arms for 3D presence
 	var hand_mat := StandardMaterial3D.new()
 	hand_mat.albedo_color = Color(0.45, 0.42, 0.36, 1.0)
 	for sx in [-0.07, 0.07]:
@@ -1557,57 +1726,112 @@ func _build_weapon_view() -> void:
 		arm.rotation_degrees = Vector3(-10, 0, 0)
 		_weapon_holder.add_child(arm)
 
-	if "sniper" in _weapon_id:
-		var scope := MeshInstance3D.new()
-		var sbox := BoxMesh.new()
-		sbox.size = Vector3(0.05, 0.05, 0.2)
-		scope.mesh = sbox
-		var scmat := StandardMaterial3D.new()
-		scmat.albedo_color = Color(0.12, 0.12, 0.12, 1.0)
-		scope.material_override = scmat
-		scope.position = Vector3(0, 0.1, -0.05)
-		_weapon_holder.add_child(scope)
-	elif "shotgun" in _weapon_id:
-		var barrel2 := MeshInstance3D.new()
-		var b2 := BoxMesh.new()
-		b2.size = Vector3(0.03, 0.03, 0.35)
-		barrel2.mesh = b2
-		var bmat := StandardMaterial3D.new()
-		bmat.albedo_color = Color(0.12, 0.12, 0.12, 1.0)
-		barrel2.material_override = bmat
-		barrel2.position = Vector3(0.03, 0.03, -0.35)
-		_weapon_holder.add_child(barrel2)
-	elif "smg" in _weapon_id:
-		var grip := MeshInstance3D.new()
-		var gbox := BoxMesh.new()
-		gbox.size = Vector3(0.05, 0.14, 0.08)
-		grip.mesh = gbox
+	_add_view_muzzle_fx(muzzle_z)
+
+
+func _character_style_for_enemy(enemy_id: String) -> String:
+	if "sergeant" in enemy_id or "officer" in enemy_id:
+		return "officer"
+	return "enemy"
+
+
+func _enemy_gun_model_id(enemy_id: String) -> String:
+	if "machine_gunner" in enemy_id:
+		return "mg_browning"
+	if "ally" in enemy_id:
+		return "rifle_m24"
+	return "rifle_30cal"
+
+
+func _build_character_visual(parent: Node3D, style: String, gun_id: String, with_muzzle: bool, scale_v: Vector3 = Vector3.ONE, offset_y: float = 0.0) -> Dictionary:
+	# Modular imported soldier parts with limb pivots ready for animation.
+	var torso_name := "ally_torso" if style == "ally" else ("officer_torso" if style == "officer" else "enemy_torso")
+	var leg_name := "ally_leg" if style == "ally" else "enemy_leg"
+	var arm_sleeve := "ally" if style == "ally" else "enemy"
+	var torso_mesh := _model_mesh(torso_name)
+	var leg_mesh := _model_mesh(leg_name)
+	var arm_l_mesh := _model_mesh(arm_sleeve + "_arm_l")
+	var arm_r_mesh := _model_mesh(arm_sleeve + "_arm_r")
+	if torso_mesh == null or leg_mesh == null or arm_l_mesh == null or arm_r_mesh == null:
+		return {"use_models": false}
+
+	var root := Node3D.new()
+	root.name = "ModelRoot"
+	root.scale = scale_v
+	root.position = Vector3(0.0, offset_y, 0.0)
+	parent.add_child(root)
+
+	var torso := MeshInstance3D.new()
+	torso.mesh = torso_mesh
+	root.add_child(torso)
+
+	var legs: Array[MeshInstance3D] = []
+	for sx in [-0.125, 0.125]:
+		var leg := MeshInstance3D.new()
+		leg.mesh = leg_mesh
+		leg.position = Vector3(sx, 0.0, 0.0)
+		root.add_child(leg)
+		legs.append(leg)
+
+	var arm_l := MeshInstance3D.new()
+	arm_l.mesh = arm_l_mesh
+	arm_l.position = Vector3(-0.245, 0.37, 0.0)
+	root.add_child(arm_l)
+	var arm_r := MeshInstance3D.new()
+	arm_r.mesh = arm_r_mesh
+	arm_r.position = Vector3(0.245, 0.37, 0.0)
+	root.add_child(arm_r)
+
+	var gun := Node3D.new()
+	gun.name = "Gun"
+	gun.position = Vector3(0.10, 0.24, 0.17)
+	gun.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+	root.add_child(gun)
+	var gun_mesh := _model_mesh(_weapon_gun_model_name(gun_id))
+	if gun_mesh != null:
+		var gun_inst := MeshInstance3D.new()
+		gun_inst.mesh = gun_mesh
+		gun.add_child(gun_inst)
+	else:
+		var box := BoxMesh.new()
+		box.size = Vector3(0.08, 0.08, 0.55)
+		var gun_inst := MeshInstance3D.new()
+		gun_inst.mesh = box
 		var gmat := StandardMaterial3D.new()
-		gmat.albedo_color = Color(0.16, 0.16, 0.16, 1.0)
-		grip.material_override = gmat
-		grip.position = Vector3(0, -0.14, 0.08)
-		_weapon_holder.add_child(grip)
+		gmat.albedo_color = Color(0.13, 0.13, 0.13, 1.0)
+		gun_inst.material_override = gmat
+		gun.add_child(gun_inst)
 
-	_muzzle_flash = MeshInstance3D.new()
-	var flash_box := BoxMesh.new()
-	flash_box.size = Vector3(0.08, 0.08, 0.08)
-	_muzzle_flash.mesh = flash_box
-	var fmat := StandardMaterial3D.new()
-	fmat.albedo_color = Color(1.0, 0.85, 0.35, 1.0)
-	fmat.emission_enabled = true
-	fmat.emission = Color(1.0, 0.75, 0.25, 1.0)
-	fmat.emission_energy_multiplier = 2.0
-	_muzzle_flash.material_override = fmat
-	_muzzle_flash.position = Vector3(0, 0, -0.53)
-	_muzzle_flash.visible = false
-	_weapon_holder.add_child(_muzzle_flash)
+	var muzzle := MeshInstance3D.new()
+	var muzzle_box := BoxMesh.new()
+	muzzle_box.size = Vector3(0.07, 0.07, 0.10)
+	muzzle.mesh = muzzle_box
+	var mmat := StandardMaterial3D.new()
+	mmat.albedo_color = Color(1.0, 0.8, 0.3, 1.0)
+	mmat.emission_enabled = true
+	mmat.emission = Color(1.0, 0.7, 0.2, 1.0)
+	mmat.emission_energy_multiplier = 2.0
+	mmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	muzzle.material_override = mmat
+	muzzle.position = Vector3(0.0, 0.04, _weapon_muzzle_z(gun_id))
+	muzzle.visible = false
+	gun.add_child(muzzle)
 
-	_muzzle_light = OmniLight3D.new()
-	_muzzle_light.light_color = Color(1.0, 0.8, 0.4, 1.0)
-	_muzzle_light.light_energy = 0.0
-	_muzzle_light.omni_range = 6.0
-	_muzzle_light.position = Vector3(0, 0, -0.45)
-	_weapon_holder.add_child(_muzzle_light)
+	return {
+		"use_models": true,
+		"root": root,
+		"mesh": torso,
+		"legs": legs,
+		"leg_l": legs[0],
+		"leg_r": legs[1],
+		"arm_l": arm_l,
+		"arm_r": arm_r,
+		"arms": [arm_l, arm_r],
+		"gun": gun,
+		"gun_mesh": gun_mesh,
+		"muzzle": muzzle,
+		"flash_parts": [torso, legs[0], legs[1], arm_l, arm_r],
+	}
 
 
 func _setup_weapon() -> void:
@@ -1761,18 +1985,33 @@ func _apply_enemy_damage(enemy_index: int, hp: int, alive: bool, damage: int) ->
 			mat = mat.duplicate()
 			mat.albedo_color = Color(0.9, 0.25, 0.2, 1.0) if ratio < 0.35 else Color(0.25, 0.85, 0.3, 1.0)
 			hp_bar.material_override = mat
-	var body_mesh := enemy.get("mesh") as MeshInstance3D
-	if body_mesh != null and body_mesh.material_override is StandardMaterial3D:
-		var bmat := (body_mesh.material_override as StandardMaterial3D).duplicate()
-		bmat.albedo_color = Color(0.95, 0.35, 0.25, 1.0)
-		body_mesh.material_override = bmat
-		var t := get_tree().create_timer(0.08)
-		t.timeout.connect(func():
-			if is_instance_valid(body_mesh) and body_mesh.material_override is StandardMaterial3D:
-				var m2 := (body_mesh.material_override as StandardMaterial3D).duplicate()
-				m2.albedo_color = Color(0.45, 0.46, 0.40, 1.0)
-				body_mesh.material_override = m2
+	if bool(enemy.get("use_models", false)):
+		var flash_mat := StandardMaterial3D.new()
+		flash_mat.albedo_color = Color(0.95, 0.35, 0.25, 1.0)
+		flash_mat.roughness = 0.85
+		var parts: Array = enemy.get("flash_parts", [])
+		for part in parts:
+			if is_instance_valid(part) and part is MeshInstance3D:
+				(part as MeshInstance3D).material_override = flash_mat
+		var flash_timer := get_tree().create_timer(0.08)
+		flash_timer.timeout.connect(func():
+			for part in parts:
+				if is_instance_valid(part) and part is MeshInstance3D:
+					(part as MeshInstance3D).material_override = null
 		)
+	else:
+		var body_mesh := enemy.get("mesh") as MeshInstance3D
+		if body_mesh != null and body_mesh.material_override is StandardMaterial3D:
+			var bmat := (body_mesh.material_override as StandardMaterial3D).duplicate()
+			bmat.albedo_color = Color(0.95, 0.35, 0.25, 1.0)
+			body_mesh.material_override = bmat
+			var t := get_tree().create_timer(0.08)
+			t.timeout.connect(func():
+				if is_instance_valid(body_mesh) and body_mesh.material_override is StandardMaterial3D:
+					var m2 := (body_mesh.material_override as StandardMaterial3D).duplicate()
+					m2.albedo_color = Color(0.45, 0.46, 0.40, 1.0)
+					body_mesh.material_override = m2
+			)
 	if alive:
 		_hit_feedback = "Hit %s for %d." % [enemy_name, damage]
 		_hit_marker_timer = 0.2
@@ -1782,7 +2021,8 @@ func _apply_enemy_damage(enemy_index: int, hp: int, alive: bool, damage: int) ->
 		var node := enemy.get("node") as Node3D
 		if node != null:
 			_spawn_death_marker(node.global_position, enemy_name)
-			_spawn_corpse(node.global_position)
+			var enemy_id_str := str(enemy.get("id", ""))
+			_spawn_corpse(node.global_position, "officer" in enemy_id_str or "sergeant" in enemy_id_str)
 			node.visible = false
 			node.process_mode = Node.PROCESS_MODE_DISABLED
 		if _all_enemies_dead():
@@ -2012,11 +2252,19 @@ func _mark_objective_complete(index: int) -> void:
 		return
 	var marker := _objective_markers[index]
 	_show_banner("OBJECTIVE COMPLETE", Color(0.6, 1.0, 0.6, 1.0))
-	for child in marker.get_children():
+	var spinner := marker.get_node_or_null("Spinner")
+	if spinner == null:
+		return
+	for child in spinner.get_children():
 		if child is MeshInstance3D:
-			var mat := StandardMaterial3D.new()
-			mat.albedo_color = Color(0.2, 0.8, 0.3, 1.0)
-			(child as MeshInstance3D).material_override = mat
+			var mi := child as MeshInstance3D
+			if mi.material_override is StandardMaterial3D:
+				var mat := (mi.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
+				mat.albedo_color = Color(0.2, 0.8, 0.3, 1.0)
+				mat.emission = Color(0.2, 0.8, 0.3, 1.0)
+				mi.material_override = mat
+		elif child is Light3D:
+			(child as Light3D).light_color = Color(0.2, 0.8, 0.3, 1.0)
 
 
 func _on_peer_connected(peer_id: int) -> void:
@@ -2044,15 +2292,8 @@ func _ensure_net_player(peer_id: int) -> void:
 	body.shape = capsule
 	player.add_child(body)
 
-	var mesh := MeshInstance3D.new()
-	var cap_mesh := CapsuleMesh.new()
-	cap_mesh.radius = 0.35
-	cap_mesh.height = 1.4
-	mesh.mesh = cap_mesh
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.2, 0.45, 0.9, 1.0)
-	mesh.material_override = mat
-	player.add_child(mesh)
+	var visual := _build_player_visual(player, Color(0.2, 0.45, 0.9, 1.0))
+	_register_player_visual(peer_id, player, visual)
 
 	var name_label := Label3D.new()
 	var pname := "P%d" % peer_id
@@ -2107,6 +2348,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	if node != null:
 		node.queue_free()
 	_players_by_peer.erase(peer_id)
+	_player_visual_by_peer.erase(peer_id)
 	_player_hp_by_peer.erase(peer_id)
 	_player_state_by_peer.erase(peer_id)
 	_player_bleedout_by_peer.erase(peer_id)
@@ -2319,10 +2561,11 @@ func _update_player_visuals(delta: float) -> void:
 		else:
 			mesh.rotation.z = lerpf(mesh.rotation.z, 0.0, delta * 8.0)
 			mesh.position.y = lerpf(mesh.position.y, 0.0, delta * 8.0)
-		# face movement direction for remote players
+		# Face movement direction for remote players. The node carries the peer's
+		# look yaw from the network, so compensate to keep the model on the move yaw.
 		var local_peer := multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 1
 		if peer_id != local_peer and move.length() > 0.001:
-			mesh.rotation.y = lerp_angle(mesh.rotation.y, atan2(move.x, move.z), delta * 8.0)
+			mesh.rotation.y = lerp_angle(mesh.rotation.y, atan2(move.x, move.z) - node.rotation.y, delta * 8.0)
 		_player_visual_by_peer[key] = v
 
 
@@ -2632,46 +2875,52 @@ func _net_shot_fx(peer_id: int, from_pos: Vector3, end_pos: Vector3, hit_enemy: 
 	_spawn_shot_fx(from_pos, end_pos, hit_enemy, false)
 
 
-func _spawn_corpse(pos: Vector3) -> void:
+func _spawn_corpse(pos: Vector3, is_officer: bool = false) -> void:
 	var corpse := Node3D.new()
-	corpse.position = Vector3(pos.x, 0.9, pos.z)
+	corpse.position = Vector3(pos.x, 0.84, pos.z)
 	corpse.rotation_degrees = Vector3(0, randf() * 360.0, 0)
 	add_child(corpse)
 
-	var body := MeshInstance3D.new()
-	var torso := BoxMesh.new()
-	torso.size = Vector3(0.45, 0.7, 0.25)
-	body.mesh = torso
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.35, 0.38, 0.30, 1.0)
-	body.material_override = mat
-	body.position = Vector3(0, 0.1, 0)
-	corpse.add_child(body)
+	var full_mesh := _model_mesh("soldier_officer" if is_officer else "soldier_enemy")
+	if full_mesh != null:
+		var model := MeshInstance3D.new()
+		model.mesh = full_mesh
+		corpse.add_child(model)
+	else:
+		var body := MeshInstance3D.new()
+		var torso := BoxMesh.new()
+		torso.size = Vector3(0.45, 0.7, 0.25)
+		body.mesh = torso
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.35, 0.38, 0.30, 1.0)
+		body.material_override = mat
+		body.position = Vector3(0, 0.1, 0)
+		corpse.add_child(body)
 
-	var head := MeshInstance3D.new()
-	var h := BoxMesh.new()
-	h.size = Vector3(0.28, 0.24, 0.28)
-	head.mesh = h
-	var hmat := StandardMaterial3D.new()
-	hmat.albedo_color = Color(0.25, 0.28, 0.22, 1.0)
-	head.material_override = hmat
-	head.position = Vector3(0, 0.6, 0)
-	corpse.add_child(head)
+		var head := MeshInstance3D.new()
+		var h := BoxMesh.new()
+		h.size = Vector3(0.28, 0.24, 0.28)
+		head.mesh = h
+		var hmat := StandardMaterial3D.new()
+		hmat.albedo_color = Color(0.25, 0.28, 0.22, 1.0)
+		head.material_override = hmat
+		head.position = Vector3(0, 0.6, 0)
+		corpse.add_child(head)
 
-	for sx in [-0.12, 0.12]:
-		var leg := MeshInstance3D.new()
-		var l := BoxMesh.new()
-		l.size = Vector3(0.14, 0.55, 0.16)
-		leg.mesh = l
-		var lmat := StandardMaterial3D.new()
-		lmat.albedo_color = Color(0.28, 0.30, 0.26, 1.0)
-		leg.material_override = lmat
-		leg.position = Vector3(sx, -0.45, 0)
-		corpse.add_child(leg)
+		for sx in [-0.12, 0.12]:
+			var leg := MeshInstance3D.new()
+			var l := BoxMesh.new()
+			l.size = Vector3(0.14, 0.55, 0.16)
+			leg.mesh = l
+			var lmat := StandardMaterial3D.new()
+			lmat.albedo_color = Color(0.28, 0.30, 0.26, 1.0)
+			leg.material_override = lmat
+			leg.position = Vector3(sx, -0.45, 0)
+			corpse.add_child(leg)
 
 	var tween := create_tween()
-	tween.tween_property(corpse, "rotation_degrees:x", 90.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tween.parallel().tween_property(corpse, "position:y", 0.2, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.tween_property(corpse, "rotation_degrees:z", 90.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.parallel().tween_property(corpse, "position:y", 0.32, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
 func _spawn_impact_fx(pos: Vector3, enemy_hit: bool) -> void:
@@ -2793,3 +3042,34 @@ func _add_box(pos: Vector3, size: Vector3, color: Color, with_collision: bool) -
 		shape.size = size
 		col.shape = shape
 		body.add_child(col)
+
+
+func _add_prop(model_name: String, ground_pos: Vector3, size: Vector3, yaw_deg: float = 0.0, color: Color = Color(0.38, 0.34, 0.28, 1.0), with_collision: bool = true, scale_v: Vector3 = Vector3.ONE) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.position = ground_pos
+	body.rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
+	add_child(body)
+	var mesh := _model_mesh(model_name)
+	if mesh != null:
+		var inst := MeshInstance3D.new()
+		inst.mesh = mesh
+		inst.scale = scale_v
+		body.add_child(inst)
+	else:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = size
+		mi.mesh = bm
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = color
+		mi.material_override = mat
+		mi.position = Vector3(0.0, size.y * 0.5, 0.0)
+		body.add_child(mi)
+	if with_collision:
+		var col := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = size
+		col.shape = shape
+		col.position = Vector3(0.0, size.y * 0.5, 0.0)
+		body.add_child(col)
+	return body
