@@ -25,13 +25,16 @@ from core.roster import Mercenary
 class TestContentLoading:
     def test_all_content_files_load_and_validate(self):
         content = load_all_content()
-        assert set(content) == {"eras", "weapons", "enemies", "missions"}
+        assert set(content) == {"eras", "weapons", "enemies", "maps", "missions"}
         assert {"wwii", "ancient", "medieval"} <= set(content["eras"])
         assert {"rifle_m24", "pistol_1911", "mg_browning", "shotgun_12ga", "rifle_30cal"} <= set(
             content["weapons"]
         )
         assert {"german_soldier", "german_sergeant", "ally_soldier"} <= set(content["enemies"])
-        assert {"wwii_patrol", "wwii_strongpoint"} <= set(content["missions"])
+        assert {"wwii_shared_front"} <= set(content["maps"])
+        assert {"wwii_patrol", "wwii_strongpoint", "wwii_supply_raid", "wwii_woodland_ambush"} <= set(
+            content["missions"]
+        )
 
     def test_era_weapon_enemy_configs(self):
         wwii = load_era_config("wwii")

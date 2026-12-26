@@ -31,6 +31,10 @@
   pause/briefing and death/respawn transitions restore stance cleanly; `SPRINT` appears while
   sprinting; briefing controls text lists both bindings.
 - Mission objectives in sequence: capture, eliminate, extract; hold E to interact.
+- Shared 1 km battlefield: four mission sectors (village, hill strongpoint, rail
+  depot, woodland farmstead/bridge); check each contract inserts/plays at a
+  different sector with its own weather/atmosphere and remote sectors stay
+  visible as landmarks until approached.
 - Downed/bleed-out/revive, fail/abort cases, permadeath and results flow.
 - Enter a mission and check grounded gunplay: hold LMB with the machine gun for sustained fire (heavier climb/spread), tap pistols/rifles/shotgun, hold RMB ADS for tighter spread/lower recoil, move/crouch (if supported) to compare spread bloom; let recoil recover to the original aim.
 - Aim for enemy head, torso, arms and legs: verify headshots kill standard infantry reliably with rifles, limb hits deal less damage, armored sergeants can survive a low-roll headshot, walls block shots, corpses/dead enemies ignore hits, and hit feed/reticle headshot accent reflects the zone.
@@ -41,8 +45,8 @@
 
 ## Known limitations (early build)
 
-- Playable content is the WWII mission set (3 contracts); other eras have data
-  but no playable missions yet.
+- Playable content is the WWII mission set (4 contracts/sectors on one shared
+  1 km battlefield); other eras have data but no playable missions yet.
 - Co-op is real ENet LAN (no matchmaking/reconnect/full gameplay replication).
   Automated headless ENet smoke passes; manual 2-PC LAN validation is pending.
 - Enemy AI is basic (chase/strafe/ranged/contact); no pathfinding/cover/squad tactics.

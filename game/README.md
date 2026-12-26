@@ -12,7 +12,7 @@ Godot project root is the repository root (`../project.godot`).
 - `src/net/session_net.gd` - real ENet LAN host/join/lock-in/mission session wrapper
 - `assets/models/` - 32 generated OBJ + MTL 3D models (weapons, view weapons, soldiers, props)
 - `assets/logo.svg`, `assets/janus.ico` - UI logo and Windows icon
-- `data/` - validated JSON content (`eras.json`, `weapons.json`, `enemies.json`, `missions.json`)
+- `data/` - validated JSON content (`eras.json`, `weapons.json`, `enemies.json`, `maps.json`, `missions.json`)
 
 The main scene is `res://game/src/ui/boot.tscn`. Godot imports resources with
 `godot --headless --path . --import --quit`; generated `.import`/`.uid` files

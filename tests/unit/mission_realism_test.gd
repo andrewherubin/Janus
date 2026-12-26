@@ -88,7 +88,8 @@ func test_environment_palettes_are_muted_and_grounded():
 					assert_less_equal(maxf(c.r, maxf(c.g, c.b)), 0.82, "%s palette color %s is too bright" % [era, key])
 				else:
 					assert_less_equal(maxf(c.r, maxf(c.g, c.b)), 1.0)
-		assert_greater_equal(float(palette["fog_density"]), 0.006, "%s fog should be present" % era)
+		assert_greater_equal(float(palette["fog_density"]), 0.0003, "%s fog should be present" % era)
+		assert_less_equal(float(palette["fog_density"]), 0.002, "%s fog density should suit a 1 km map" % era)
 		assert_greater_equal(float(palette["fog_aerial"]), 0.45, "%s should have aerial perspective" % era)
 		assert_less_equal(float(palette["saturation"]), 0.9, "%s grading should be desaturated" % era)
 		assert_less_equal(float(palette["ambient_energy"]), 0.85, "%s ambient should not wash out the scene" % era)
@@ -109,7 +110,7 @@ func test_environment_uses_custom_sky_filmic_grade_and_fog():
 		assert_eq(env.background_mode, Environment.BG_SKY)
 		assert_eq(env.tonemap_mode, Environment.TONE_MAPPER_FILMIC)
 		assert_true(env.fog_enabled)
-		assert_greater_equal(env.fog_density, 0.006)
+		assert_greater_equal(env.fog_density, 0.0003)
 		assert_greater_equal(env.fog_aerial_perspective, 0.45)
 		assert_greater_equal(env.fog_sky_affect, 0.4)
 		assert_true(env.adjustment_enabled)

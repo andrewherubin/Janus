@@ -146,7 +146,7 @@ func start_mission(contract: ContractData) -> void:
 	active_contract = contract
 	if active_contract != null:
 		active_contract.reveal()
-	objectives = MissionRules.default_objectives(active_contract.id if active_contract != null else "contract")
+	objectives = _objectives_for_contract(active_contract)
 	mission_started = true
 	mission_reward_claimed = false
 	_clear_last_reward_summary()
@@ -165,6 +165,26 @@ func start_mission(contract: ContractData) -> void:
 		"reward_multiplier": active_contract.reward_multiplier if active_contract != null else 1.0,
 	})
 	save()
+
+
+func _objectives_for_contract(contract: ContractData) -> Array[ObjectiveData]:
+	var contract_id := contract.id if contract != null else "contract"
+	var era := contract.era if contract != null else "wwii"
+	var mission_id := contract.mission_id if contract != null else ""
+	var content := ContentService.new()
+	var mission_def := content.get_mission_for_contract(mission_id, contract_id, era)
+	var template: Array = mission_def.get("objective_template", [])
+	if template.is_empty():
+		return MissionRules.default_objectives(contract_id)
+	var descriptions: Array = mission_def.get("objective_descriptions", [])
+	var result: Array[ObjectiveData] = []
+	for i in range(template.size()):
+		var kind := str(template[i])
+		var description := str(descriptions[i]) if i < descriptions.size() else ""
+		if description == "":
+			description = "Objective %d" % (i + 1)
+		result.append(ObjectiveData.new("%s_obj_%d" % [contract_id, i + 1], kind, description))
+	return result
 
 
 func complete_objective(objective_id: String) -> bool:

@@ -9,6 +9,7 @@ from content.loaders import (
     ContentError,
     MissingFileError,
     ValidationFailedError,
+    WEATHER_PRESET_IDS,
     get_weapon_by_class,
     load_all_content,
     load_eras,
@@ -158,8 +159,11 @@ class TestLoadHelpers:
                 {
                     "m1": {
                         "id": "m1",
-                        "era": "wwii",
+                        "era": "era",
                         "name": "M1",
+                        "map_id": "test_map",
+                        "site_id": "test_site",
+                        "weather": "overcast_dawn",
                         "objective_template": ["capture", "extract"],
                         "enemy_ids": ["e"],
                     }
@@ -167,12 +171,109 @@ class TestLoadHelpers:
             ),
             encoding="utf-8",
         )
+        (tmp_path / "maps.json").write_text(
+            json.dumps(
+                {
+                    "test_map": {
+                        "id": "test_map",
+                        "era": "era",
+                        "name": "Test Map",
+                        "half_extent": 80.0,
+                        "ground_size": 164.0,
+                        "outer_terrain_extent": 120.0,
+                        "outer_terrain_step": 8.0,
+                        "crossroads": {"center": [0.0, 0.0], "name": "Crossroads"},
+                        "roads": [
+                            {"id": "main", "from": [0.0, -70.0], "to": [0.0, 70.0], "width": 5.0}
+                        ],
+                        "fields": [
+                            {
+                                "center": [30.0, 30.0],
+                                "size": [20.0, 16.0],
+                                "yaw": 0.0,
+                                "kind": "field_dry",
+                            }
+                        ],
+                        "mud_patches": [
+                            {"center": [10.0, 10.0], "size": [8.0, 5.0], "yaw": 0.0}
+                        ],
+                        "craters": [{"center": [-20.0, 20.0], "radius": 1.0}],
+                        "puddles": [
+                            {"center": [20.0, 20.0], "size": [1.5, 1.0], "yaw": 0.0}
+                        ],
+                        "water": {
+                            "pond": {"center": [50.0, -50.0], "radii": [5.0, 3.0]},
+                            "creek": [[60.0, 50.0], [50.0, 40.0]],
+                        },
+                        "sites": {
+                            "test_site": {
+                                "id": "test_site",
+                                "name": "Test Sector",
+                                "landmark": "Test landmark",
+                                "description": "Test sector",
+                                "setting": "Test setting",
+                                "profile": "village",
+                                "center": [0.0, 0.0],
+                                "radius": 40.0,
+                                "staging_center": [0.0, 20.0],
+                                "staging_label": "Test staging",
+                                "insertion": [[0.0, 20.0], [2.0, 20.0]],
+                                "objectives": [[0.0, 0.0], [10.0, 10.0]],
+                                "extraction": [10.0, 10.0],
+                                "enemy_spawns": [[-10.0, -10.0]],
+                                "reinforcement_spawns": [[-15.0, 15.0]],
+                            }
+                        },
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
         content = load_all_content(tmp_path)
-        assert set(content) == {"eras", "weapons", "enemies", "missions"}
+        assert set(content) == {"eras", "weapons", "enemies", "maps", "missions"}
         assert content["eras"]["era"]["name"] == "Era"
         assert content["weapons"]["w"]["damage_max"] == 2
-        assert content["missions"]["m1"]["era"] == "wwii"
+        assert content["missions"]["m1"]["era"] == "era"
         assert content["enemies"]["e"]["health"] == 10
+        assert content["maps"]["test_map"]["half_extent"] == 80.0
+
+
+class TestRealContentMapBindings:
+    def test_real_content_has_four_missions_on_one_shared_map(self):
+        content = load_all_content()
+        maps = content["maps"]
+        missions = content["missions"]
+        assert list(maps) == ["wwii_shared_front"]
+        game_map = maps["wwii_shared_front"]
+        assert game_map["half_extent"] == 512.0
+        assert game_map["ground_size"] == 1028.0
+        assert len(game_map["sites"]) == 4
+        assert len(missions) == 4
+        bound_sites = set()
+        bound_positions = set()
+        for mission_id, mission in missions.items():
+            assert mission["map_id"] == "wwii_shared_front"
+            site = game_map["sites"][mission["site_id"]]
+            bound_sites.add(mission["site_id"])
+            assert mission["objective_template"] == ["capture", "eliminate", "extract"]
+            assert len(site["objectives"]) == len(mission["objective_template"])
+            assert mission["weather"] in WEATHER_PRESET_IDS
+            assert len(mission["enemy_ids"]) <= len(site["enemy_spawns"])
+            key_positions = (
+                tuple(site["staging_center"]),
+                tuple(site["extraction"]),
+                tuple(site["objectives"][0]),
+            )
+            assert key_positions not in bound_positions, f"{mission_id} reuses another mission's coordinates"
+            bound_positions.add(key_positions)
+        assert len(bound_sites) == 4
+        assert {m["weather"] for m in missions.values()} == {
+            "overcast_dawn",
+            "mud_rain",
+            "dusk_ember",
+            "misty_dawn",
+        }
+        assert {m["enemy_ids"][0] for m in missions.values()} != {missions["wwii_patrol"]["enemy_ids"][0]}
 
     def test_get_weapon_by_class_maps_classes_and_defaults(self):
         support = get_weapon_by_class("support")
