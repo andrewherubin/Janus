@@ -120,6 +120,10 @@ if ((Test-Path (Join-Path $repoRoot ".git")) -and (Has-Command "git")) {
     if ($LASTEXITCODE -ne 0) {
         Write-Warn "git pull failed (local changes or conflict). Falling back to zip download..."
         Download-And-OverlayZip $repoRoot
+        # Best-effort: align git state so future update checks are accurate.
+        & git -C $repoRoot fetch --prune origin 2>$null
+        & git -C $repoRoot reset --hard origin/main 2>$null
+        if ($LASTEXITCODE -eq 0) { Write-Ok "Git state aligned to origin/main" } else { Write-Warn "Could not align git state (files were still updated)." }
         $didUpdate = $true
     } else {
         $didUpdate = $true
