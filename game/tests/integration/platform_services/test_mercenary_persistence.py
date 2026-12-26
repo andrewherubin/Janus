@@ -1,0 +1,73 @@
+"""Integration tests - mercenary identity persistence through the local save."""
+
+from __future__ import annotations
+
+import json
+
+from core.roster import Mercenary, recruit_merc
+from platform_services.save import get_profile, save_profile, validate_profile
+
+
+class TestMercenaryIdentityPersistence:
+    def test_generated_identity_roundtrips_through_save_file(self, tmp_path):
+        merc = recruit_merc(rng_seed=314, level=2, class_type="specialist")
+        profile = get_profile(tmp_path)
+        profile["profile"]["roster"] = [merc.to_dict()]
+        profile["profile"]["active_merc_uuid"] = merc.uuid
+        save_profile(profile, tmp_path)
+
+        reloaded = get_profile(tmp_path)
+        assert validate_profile(reloaded) is True
+        assert reloaded["version"] == 2
+        assert reloaded["profile"]["active_merc_uuid"] == merc.uuid
+        loaded = Mercenary.from_dict(reloaded["profile"]["roster"][0])
+        assert loaded.to_dict() == merc.to_dict()
+
+    def test_legacy_v2_mercenary_entry_loads_and_migrates(self, tmp_path):
+        profile = get_profile(tmp_path)
+        profile["profile"]["roster"] = [
+            {
+                "uuid": "merc-00000000deadbeef",
+                "class_type": "marksman",
+                "rarity": "common",
+                "level": 2,
+                "xp": 150,
+                "max_health": 100,
+                "health": 100,
+                "bleed_timer": 0.0,
+                "state": "active",
+                "equipment": [],
+            }
+        ]
+        save_profile(profile, tmp_path)
+
+        reloaded = get_profile(tmp_path)
+        assert validate_profile(reloaded) is True
+        assert "name" not in reloaded["profile"]["roster"][0]
+        migrated = Mercenary.from_dict(reloaded["profile"]["roster"][0])
+        assert migrated.name and migrated.callsign
+        assert migrated.model_variant == "marksman_scout"
+        assert migrated.origin
+
+        reloaded["profile"]["roster"] = [migrated.to_dict()]
+        save_profile(reloaded, tmp_path)
+        again = get_profile(tmp_path)
+        restored = Mercenary.from_dict(again["profile"]["roster"][0])
+        assert restored.to_dict() == migrated.to_dict()
+
+    def test_legacy_save_without_active_merc_field_still_validates(self, tmp_path):
+        legacy_save = {
+            "version": 2,
+            "profile": {
+                "id": "legacy-profile",
+                "version": 2,
+                "era_pref": "wwii",
+                "roster": [],
+            },
+            "deployment_journal": {"entries": []},
+            "settings": {"difficulty": "normal", "sound_enabled": True},
+        }
+        (tmp_path / "save.json").write_text(json.dumps(legacy_save), encoding="utf-8")
+        loaded = get_profile(tmp_path)
+        assert validate_profile(loaded) is True
+        assert loaded["profile"]["roster"] == []

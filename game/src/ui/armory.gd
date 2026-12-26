@@ -1,14 +1,16 @@
 extends Control
 
-## Armory/contract selection screen.
+## Armory/contract selection screen with mercenary identity, portrait and loadout flow.
 
 var _status: Label
 var _loadout_label: Label
+var _loadout_feedback: Label
 var _contract_detail: Label
 var _next_step: Label
 var _contracts: Array[ContractData] = []
 var _buttons_box: VBoxContainer
 var _roster_box: VBoxContainer
+var _portrait: MercenaryPortrait
 var _selected_merc_index: int = 0
 var _selected_contract_index: int = -1
 var _content := ContentService.new()
@@ -26,6 +28,16 @@ func _panel_style() -> StyleBoxFlat:
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(2)
 	style.set_content_margin_all(14)
+	return style
+
+
+func _inner_panel_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.09, 0.11, 0.09, 0.95)
+	style.border_color = Color(0.34, 0.37, 0.28, 1)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(2)
+	style.set_content_margin_all(10)
 	return style
 
 
@@ -79,11 +91,28 @@ func _build_ui() -> void:
 	loadout_title.add_theme_color_override("font_color", Color(0.91, 0.84, 0.58, 1))
 	lv.add_child(loadout_title)
 
+	var identity_panel := PanelContainer.new()
+	identity_panel.name = "LoadoutIdentityPanel"
+	identity_panel.add_theme_stylebox_override("panel", _inner_panel_style())
+	lv.add_child(identity_panel)
+
+	var identity_row := HBoxContainer.new()
+	identity_row.add_theme_constant_override("separation", 12)
+	identity_panel.add_child(identity_row)
+
+	_portrait = MercenaryPortrait.new()
+	_portrait.name = "PortraitPreview"
+	_portrait.custom_minimum_size = Vector2(112, 112)
+	identity_row.add_child(_portrait)
+
 	_loadout_label = Label.new()
+	_loadout_label.name = "LoadoutLabel"
 	_loadout_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lv.add_child(_loadout_label)
+	_loadout_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	identity_row.add_child(_loadout_label)
 
 	_roster_box = VBoxContainer.new()
+	_roster_box.name = "RosterBox"
 	_roster_box.add_theme_constant_override("separation", 6)
 	lv.add_child(_roster_box)
 
@@ -96,6 +125,12 @@ func _build_ui() -> void:
 	unequip_btn.text = "Unequip All"
 	unequip_btn.pressed.connect(_unequip_selected)
 	lv.add_child(unequip_btn)
+
+	_loadout_feedback = Label.new()
+	_loadout_feedback.name = "LoadoutFeedback"
+	_loadout_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_loadout_feedback.add_theme_color_override("font_color", Color(0.78, 0.86, 0.74, 1))
+	lv.add_child(_loadout_feedback)
 
 	# Right: contracts
 	var right := PanelContainer.new()
@@ -151,6 +186,24 @@ func _refresh_all() -> void:
 	_update_next_step()
 
 
+func _sync_selected_index() -> void:
+	if GameState.roster.is_empty():
+		_selected_merc_index = 0
+		return
+	for i in range(GameState.roster.size()):
+		if GameState.roster[i].merc_uuid == GameState.selected_merc_uuid:
+			_selected_merc_index = i
+			return
+	_selected_merc_index = clampi(_selected_merc_index, 0, GameState.roster.size() - 1)
+
+
+func _selected_merc() -> MercenaryData:
+	if GameState.roster.is_empty():
+		return null
+	_sync_selected_index()
+	return GameState.roster[_selected_merc_index]
+
+
 func _update_next_step() -> void:
 	var deploy_btn := find_child("DeployButton", true, false) as Button
 	if GameState.roster.is_empty():
@@ -164,22 +217,33 @@ func _update_next_step() -> void:
 			deploy_btn.disabled = true
 			deploy_btn.text = "DEPLOY (Select a contract)"
 	else:
-		_next_step.text = "Ready: Confirm contract details, then press DEPLOY SELECTED CONTRACT."
+		_next_step.text = "Ready: Check the active mercenary and contract details, then press DEPLOY SELECTED CONTRACT."
 		if deploy_btn != null:
 			deploy_btn.disabled = false
 			deploy_btn.text = "DEPLOY SELECTED CONTRACT"
 
 
 func _refresh_roster() -> void:
+	_sync_selected_index()
 	if _selected_merc_index >= GameState.roster.size():
 		_selected_merc_index = max(0, GameState.roster.size() - 1)
 	for child in _roster_box.get_children():
+		_roster_box.remove_child(child)
 		child.queue_free()
 	for i in range(GameState.roster.size()):
 		var merc: MercenaryData = GameState.roster[i]
 		var btn := Button.new()
+		btn.name = "MercRow_%d" % i
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var prefix := ">" if i == _selected_merc_index else " "
-		btn.text = "%s %s [%s] hp %d/%d" % [prefix, merc.merc_uuid, merc.class_type.capitalize(), merc.health, merc.max_health]
+		btn.text = "%s %s | %s | Lv %d | HP %d/%d" % [
+			prefix,
+			merc.display_name(),
+			merc.class_type.capitalize(),
+			merc.level,
+			merc.health,
+			merc.max_health,
+		]
 		var idx := i
 		btn.pressed.connect(func(selected_idx: int = idx) -> void: _select_merc(selected_idx))
 		_roster_box.add_child(btn)
@@ -190,9 +254,13 @@ func _refresh_roster() -> void:
 
 func _update_loadout_label() -> void:
 	if GameState.roster.is_empty():
+		_portrait.visible = false
+		_portrait.set_merc(null)
 		_loadout_label.text = "No mercenaries available. Go to Hub and recruit first."
 		return
 	var merc: MercenaryData = GameState.roster[_selected_merc_index]
+	_portrait.visible = true
+	_portrait.set_merc(merc)
 	var weapon := _content.get_weapon_for_class(merc.class_type)
 	var weapon_name := str(weapon.get("name", "Unknown"))
 	var weapon_id := str(weapon.get("id", ""))
@@ -200,12 +268,23 @@ func _update_loadout_label() -> void:
 	for item_id in merc.equipment:
 		equipped_names.append(_content.get_weapon_name(str(item_id)))
 	var equipped_text := ", ".join(equipped_names) if not equipped_names.is_empty() else "(class default)"
-	_loadout_label.text = "Selected merc: %s\nClass: %s | HP %d/%d | Level %d\nWeapon in mission: %s (%s)\nEquipped: %s" % [
-		merc.merc_uuid,
-		merc.class_type.capitalize(),
+	var xp_floor := ProgressionRules.total_xp_for_level(merc.level)
+	var xp_next := ProgressionRules.total_xp_for_level(merc.level + 1)
+	var needed := maxi(1, xp_next - xp_floor)
+	var into := maxi(0, merc.xp - xp_floor)
+	_loadout_label.text = "%s\n%s | %s | Lv %d\nXP %d (%d / %d to next) | HP %d/%d\nOrigin: %s\n%s\nLook: %s\nWeapon in mission: %s (%s)\nEquipped: %s" % [
+		merc.display_name(),
+		IdentityRules.role_title(merc.class_type),
+		merc.rarity.capitalize(),
+		merc.level,
+		merc.xp,
+		into,
+		needed,
 		merc.health,
 		merc.max_health,
-		merc.level,
+		IdentityRules.origin_label(merc.origin),
+		merc.background,
+		IdentityRules.appearance_summary(merc),
 		weapon_name,
 		weapon_id,
 		equipped_text,
@@ -216,36 +295,38 @@ func _select_merc(index: int) -> void:
 	if index < 0 or index >= GameState.roster.size():
 		return
 	_selected_merc_index = index
+	GameState.select_merc(GameState.roster[index].merc_uuid)
+	_loadout_feedback.text = "Active mercenary set to %s." % GameState.roster[index].display_name()
 	_refresh_roster()
 
 
 func _equip_selected() -> void:
-	if GameState.roster.is_empty():
+	var merc := _selected_merc()
+	if merc == null:
 		return
-	var merc: MercenaryData = GameState.roster[_selected_merc_index]
 	var weapon := _content.get_weapon_for_class(merc.class_type)
 	var weapon_id := str(weapon.get("id", ""))
 	if weapon_id == "":
-		_status.text = "No class weapon found for %s." % merc.class_type
+		_loadout_feedback.text = "No class weapon found for %s." % merc.class_type
 		return
 	if merc.equipment.has(weapon_id):
-		_status.text = "%s already equipped." % _content.get_weapon_name(weapon_id)
+		_loadout_feedback.text = "%s already equipped." % _content.get_weapon_name(weapon_id)
 		return
 	if not merc.equip(weapon_id):
-		_status.text = "Cannot equip %s (capacity/eligibility)." % _content.get_weapon_name(weapon_id)
+		_loadout_feedback.text = "Cannot equip %s (capacity/eligibility)." % _content.get_weapon_name(weapon_id)
 		return
 	GameState.save()
-	_status.text = "Equipped %s for %s." % [_content.get_weapon_name(weapon_id), merc.merc_uuid]
+	_loadout_feedback.text = "Equipped %s for %s." % [_content.get_weapon_name(weapon_id), merc.display_name()]
 	_refresh_roster()
 
 
 func _unequip_selected() -> void:
-	if GameState.roster.is_empty():
+	var merc := _selected_merc()
+	if merc == null:
 		return
-	var merc: MercenaryData = GameState.roster[_selected_merc_index]
 	merc.equipment.clear()
 	GameState.save()
-	_status.text = "Unequipped all gear for %s." % merc.merc_uuid
+	_loadout_feedback.text = "Unequipped all gear for %s." % merc.display_name()
 	_refresh_roster()
 
 
@@ -278,6 +359,7 @@ func _update_contract_status() -> void:
 
 func _rebuild_contract_buttons() -> void:
 	for child in _buttons_box.get_children():
+		_buttons_box.remove_child(child)
 		child.queue_free()
 	for i in range(_contracts.size()):
 		var c := _contracts[i]
@@ -313,10 +395,14 @@ func _update_contract_detail() -> void:
 	elif c.era == "modern":
 		setting = "Modern conflict zone"
 	var weapon_line := "No merc selected."
-	if not GameState.roster.is_empty() and _selected_merc_index < GameState.roster.size():
-		var merc: MercenaryData = GameState.roster[_selected_merc_index]
+	var merc := _selected_merc()
+	if merc != null:
 		var weapon := _content.get_weapon_for_class(merc.class_type)
-		weapon_line = "Active merc: %s [%s] | Weapon in mission: %s" % [merc.merc_uuid, merc.class_type.capitalize(), str(weapon.get("name", "Unknown"))]
+		weapon_line = "Active merc: %s | %s | Weapon in mission: %s" % [
+			merc.display_name(),
+			IdentityRules.role_title(merc.class_type),
+			str(weapon.get("name", "Unknown")),
+		]
 	_contract_detail.text = "Mission: %s (%s)\nSetting: %s\nRisk: %s | Reward x%.2f\nObjectives: 1) Secure area  2) Eliminate hostiles  3) Extract\n%s" % [
 		mission_name,
 		era_name,

@@ -113,6 +113,7 @@ var _bob_amount := 0.0
 var _world_anim_t := 0.0
 var _animated_props: Array[Dictionary] = []
 var _material_cache: Dictionary = {}
+var _merc_style_materials: Array = []
 
 
 func _ready() -> void:
@@ -970,14 +971,31 @@ func _spawn_multimesh(mesh: Mesh, transforms: Array[Transform3D], node_name: Str
 	add_child(instance)
 
 
-func _build_player_visual(parent: Node3D, body_col: Color) -> Dictionary:
+func _mercenary_for_peer(peer_id: int) -> MercenaryData:
+	var local_peer := multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 1
+	var active := GameState.get_active_merc()
+	if peer_id == local_peer:
+		return active
+	if not GameState.roster.is_empty():
+		var idx := absi(peer_id) % GameState.roster.size()
+		var candidate: MercenaryData = GameState.roster[idx]
+		if candidate != null and candidate.state != "dead":
+			return candidate
+	return active
+
+
+func _build_player_visual(parent: Node3D, body_col: Color, merc: MercenaryData = null) -> Dictionary:
 	var mesh := Node3D.new()
 	mesh.name = "Visual"
 	parent.add_child(mesh)
 	var legs: Array[MeshInstance3D] = []
 	var arms: Array[MeshInstance3D] = []
 	var gun: Node3D = null
-	var soldier := _build_character_visual(mesh, "ally", "rifle_m24", false)
+	var gun_id := "rifle_m24"
+	if merc != null:
+		var class_weapon := _content.get_weapon_for_class(merc.class_type)
+		gun_id = str(class_weapon.get("id", "rifle_m24"))
+	var soldier := _build_character_visual(mesh, "ally", gun_id, false, Vector3.ONE, 0.0, merc)
 	if bool(soldier.get("use_models", false)):
 		var leg_list: Array = soldier.get("legs", [])
 		for leg_item in leg_list:
@@ -991,6 +1009,14 @@ func _build_player_visual(parent: Node3D, body_col: Color) -> Dictionary:
 	else:
 		var uniform := StandardMaterial3D.new()
 		uniform.albedo_color = body_col
+		var skin_col := Color(0.78, 0.67, 0.56, 1.0)
+		var helmet_col := Color(0.28, 0.33, 0.24, 1.0)
+		var leg_col := Color(0.26, 0.28, 0.24, 1.0)
+		if merc != null:
+			uniform.albedo_color = IdentityRules.uniform_color(merc.uniform_palette)
+			skin_col = IdentityRules.skin_color(merc.skin_tone)
+			helmet_col = IdentityRules.helmet_color(merc.helmet_variant, merc.uniform_palette)
+			leg_col = IdentityRules.uniform_dark_color(merc.uniform_palette)
 		var torso := MeshInstance3D.new()
 		var tmesh := BoxMesh.new()
 		tmesh.size = Vector3(0.45, 0.65, 0.25)
@@ -1003,7 +1029,7 @@ func _build_player_visual(parent: Node3D, body_col: Color) -> Dictionary:
 		hmesh.size = Vector3(0.3, 0.28, 0.3)
 		head.mesh = hmesh
 		var hmat := StandardMaterial3D.new()
-		hmat.albedo_color = Color(0.78, 0.67, 0.56, 1.0)
+		hmat.albedo_color = skin_col
 		head.material_override = hmat
 		head.position = Vector3(0, 0.65, 0)
 		mesh.add_child(head)
@@ -1012,7 +1038,7 @@ func _build_player_visual(parent: Node3D, body_col: Color) -> Dictionary:
 		helmet_mesh.size = Vector3(0.34, 0.16, 0.34)
 		helmet.mesh = helmet_mesh
 		var helmet_mat := StandardMaterial3D.new()
-		helmet_mat.albedo_color = Color(0.28, 0.33, 0.24, 1.0)
+		helmet_mat.albedo_color = helmet_col
 		helmet.material_override = helmet_mat
 		helmet.position = Vector3(0, 0.78, 0)
 		mesh.add_child(helmet)
@@ -1022,7 +1048,7 @@ func _build_player_visual(parent: Node3D, body_col: Color) -> Dictionary:
 			lmesh.size = Vector3(0.16, 0.6, 0.18)
 			leg.mesh = lmesh
 			var lmat := StandardMaterial3D.new()
-			lmat.albedo_color = Color(0.26, 0.28, 0.24, 1.0)
+			lmat.albedo_color = leg_col
 			leg.material_override = lmat
 			leg.position = Vector3(sx, -0.45, 0)
 			mesh.add_child(leg)
@@ -1046,6 +1072,8 @@ func _build_player_visual(parent: Node3D, body_col: Color) -> Dictionary:
 		gun_mesh.position = Vector3(0.28, 0.2, -0.25)
 		mesh.add_child(gun_mesh)
 		gun = gun_mesh
+		if merc != null:
+			_add_mercenary_style_attachments(mesh, merc)
 	return {"mesh": mesh, "legs": legs, "arms": arms, "gun": gun}
 
 
@@ -1091,7 +1119,8 @@ func _build_players() -> void:
 
 		var is_local := peer_id == (multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 1)
 		var body_col := Color(0.3, 0.8, 0.4, 1.0) if is_local else Color(0.2, 0.45, 0.9, 1.0)
-		var visual := _build_player_visual(player, body_col)
+		var merc := _mercenary_for_peer(peer_id)
+		var visual := _build_player_visual(player, body_col, merc)
 		var mesh := visual.get("mesh") as Node3D
 		_register_player_visual(peer_id, player, visual)
 
@@ -1099,6 +1128,8 @@ func _build_players() -> void:
 		var pname := "P%d" % peer_id
 		if SessionNet != null and SessionNet.players.has(peer_id):
 			pname = str(SessionNet.players[peer_id].get("name", pname))
+		if merc != null and not merc.callsign.is_empty():
+			pname = "%s / %s" % [pname, merc.callsign]
 		name_label.text = pname
 		name_label.position = Vector3(0, 1.2, 0)
 		name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -1523,8 +1554,11 @@ func _build_briefing_overlay() -> void:
 	var body := Label.new()
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var lines: Array[String] = []
+	var active_merc := GameState.get_active_merc()
 	lines.append("Mission: %s" % mission_name)
 	lines.append("Era / Setting: %s - %s" % [era, setting])
+	if active_merc != null:
+		lines.append("Mercenary: %s | %s" % [active_merc.display_name(), IdentityRules.role_title(active_merc.class_type)])
 	lines.append("Weapon: %s (%s)" % [_weapon_name, _weapon_id])
 	lines.append("")
 	lines.append("Objectives:")
@@ -1992,8 +2026,8 @@ func _apply_player_damage(damage: int) -> void:
 		return
 	if GameState.roster.is_empty():
 		return
-	var merc: MercenaryData = GameState.roster[0]
-	if merc.state == "dead":
+	var merc: MercenaryData = GameState.get_active_merc()
+	if merc == null or merc.state == "dead":
 		return
 	merc.health = maxi(0, merc.health - damage)
 	_damage_flash = 1.0
@@ -2303,6 +2337,7 @@ func _build_weapon_view() -> void:
 	if view_mesh != null:
 		_weapon_mesh = MeshInstance3D.new()
 		_weapon_mesh.mesh = view_mesh
+		_apply_appearance_material_overrides(_weapon_mesh, GameState.get_active_merc())
 		_weapon_holder.add_child(_weapon_mesh)
 		_weapon_mag = null
 		_add_view_muzzle_fx(muzzle_z)
@@ -2368,7 +2403,197 @@ func _enemy_gun_model_id(enemy_id: String) -> String:
 	return "rifle_30cal"
 
 
-func _build_character_visual(parent: Node3D, style: String, gun_id: String, with_muzzle: bool, scale_v: Vector3 = Vector3.ONE, offset_y: float = 0.0) -> Dictionary:
+func _apply_appearance_material_overrides(mi: MeshInstance3D, merc: MercenaryData) -> void:
+	if mi == null or mi.mesh == null or merc == null:
+		return
+	var mesh: Mesh = mi.mesh
+	for surface_index in range(mesh.get_surface_count()):
+		var mat := mesh.surface_get_material(surface_index)
+		if not (mat is StandardMaterial3D):
+			continue
+		var source := mat as StandardMaterial3D
+		var tint: Variant = _appearance_tint_for_material(str(source.resource_name), merc)
+		if tint == null:
+			continue
+		var override_mat := StandardMaterial3D.new()
+		override_mat.resource_name = str(source.resource_name)
+		override_mat.albedo_color = tint
+		override_mat.roughness = source.roughness
+		override_mat.metallic = source.metallic
+		_merc_style_materials.append(override_mat)
+		mi.set_surface_override_material(surface_index, override_mat)
+
+
+func _appearance_tint_for_material(mat_name: String, merc: MercenaryData) -> Variant:
+	if merc == null:
+		return null
+	match mat_name:
+		"uniform_ally", "sleeve_ally":
+			return IdentityRules.uniform_color(merc.uniform_palette)
+		"uniform_ally_dark":
+			return IdentityRules.uniform_dark_color(merc.uniform_palette)
+		"skin", "skin_dark":
+			return IdentityRules.skin_color(merc.skin_tone)
+		"helmet_ally":
+			return IdentityRules.helmet_color(merc.helmet_variant, merc.uniform_palette)
+		_:
+			return null
+
+
+func _apply_mercenary_model_style(root: Node3D, meshes: Array, merc: MercenaryData) -> void:
+	if root == null or merc == null:
+		return
+	for item in meshes:
+		if item is MeshInstance3D:
+			_apply_appearance_material_overrides(item as MeshInstance3D, merc)
+	_add_mercenary_style_attachments(root, merc)
+
+
+func _add_mercenary_style_attachments(root: Node3D, merc: MercenaryData) -> void:
+	if root == null or merc == null:
+		return
+	if root.get_node_or_null("AppearanceStyle") != null:
+		return
+	var style_root := Node3D.new()
+	style_root.name = "AppearanceStyle"
+	root.add_child(style_root)
+	_add_helmet_style_attachments(style_root, merc)
+	_add_gear_style_attachments(style_root, merc)
+	_add_class_style_attachments(style_root, merc)
+
+
+func _style_group(parent: Node3D, group_name: String) -> Node3D:
+	var group := Node3D.new()
+	group.name = group_name
+	parent.add_child(group)
+	return group
+
+
+func _style_material(color: Color) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.78
+	return mat
+
+
+func _add_style_mesh(parent: Node3D, mesh: Mesh, pos: Vector3, color: Color, rot_deg: Vector3 = Vector3.ZERO, scale_v: Vector3 = Vector3.ONE) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.material_override = _style_material(color)
+	instance.position = pos
+	instance.rotation_degrees = rot_deg
+	instance.scale = scale_v
+	parent.add_child(instance)
+	return instance
+
+
+func _add_style_box(parent: Node3D, box_size: Vector3, pos: Vector3, color: Color, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var box := BoxMesh.new()
+	box.size = box_size
+	return _add_style_mesh(parent, box, pos, color, rot_deg)
+
+
+func _add_style_cylinder(parent: Node3D, radius: float, height: float, pos: Vector3, color: Color, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = radius
+	cylinder.bottom_radius = radius
+	cylinder.height = height
+	cylinder.radial_segments = 10
+	return _add_style_mesh(parent, cylinder, pos, color, rot_deg)
+
+
+func _add_helmet_style_attachments(parent: Node3D, merc: MercenaryData) -> void:
+	match merc.helmet_variant:
+		"netted":
+			var netted_group := _style_group(parent, "Helmet_netted")
+			var band := TorusMesh.new()
+			band.inner_radius = 0.165
+			band.outer_radius = 0.198
+			band.rings = 20
+			band.ring_segments = 6
+			_add_style_mesh(netted_group, band, Vector3(0.0, 0.725, 0.0), Color(0.12, 0.14, 0.10, 1.0), Vector3.ZERO, Vector3(1.0, 1.0, 1.12))
+			_add_style_box(netted_group, Vector3(0.36, 0.02, 0.03), Vector3(0.0, 0.775, 0.03), Color(0.16, 0.18, 0.12, 1.0))
+			_add_style_box(netted_group, Vector3(0.03, 0.02, 0.40), Vector3(0.0, 0.775, 0.0), Color(0.16, 0.18, 0.12, 1.0))
+			_add_style_box(netted_group, Vector3(0.04, 0.07, 0.04), Vector3(-0.18, 0.69, -0.03), Color(0.10, 0.11, 0.08, 1.0))
+		"field_cap":
+			var cap_group := _style_group(parent, "Helmet_field_cap")
+			_add_style_cylinder(cap_group, 0.165, 0.09, Vector3(0.0, 0.80, 0.0), IdentityRules.uniform_dark_color(merc.uniform_palette))
+			_add_style_box(cap_group, Vector3(0.28, 0.028, 0.16), Vector3(0.0, 0.69, 0.19), IdentityRules.uniform_dark_color(merc.uniform_palette))
+			_add_style_box(cap_group, Vector3(0.04, 0.04, 0.02), Vector3(0.0, 0.79, 0.16), Color(0.78, 0.62, 0.24, 1.0))
+		_:
+			var standard_group := _style_group(parent, "Helmet_standard")
+			_add_style_box(standard_group, Vector3(0.045, 0.04, 0.03), Vector3(0.0, 0.705, 0.205), Color(0.30, 0.31, 0.27, 1.0))
+
+
+func _add_gear_style_attachments(parent: Node3D, merc: MercenaryData) -> void:
+	var group := _style_group(parent, "Gear_%s" % merc.gear_variant)
+	match merc.gear_variant:
+		"ammo_bandolier":
+			_add_style_box(group, Vector3(0.055, 0.46, 0.03), Vector3(0.0, 0.25, 0.165), Color(0.29, 0.19, 0.10, 1.0), Vector3(0.0, 0.0, -32.0))
+			_add_style_box(group, Vector3(0.035, 0.06, 0.022), Vector3(-0.105, 0.36, 0.185), Color(0.78, 0.60, 0.22, 1.0), Vector3(0.0, 0.0, -32.0))
+			_add_style_box(group, Vector3(0.035, 0.06, 0.022), Vector3(-0.015, 0.26, 0.19), Color(0.78, 0.60, 0.22, 1.0), Vector3(0.0, 0.0, -32.0))
+			_add_style_box(group, Vector3(0.035, 0.06, 0.022), Vector3(0.075, 0.16, 0.185), Color(0.78, 0.60, 0.22, 1.0), Vector3(0.0, 0.0, -32.0))
+		"armor_plate":
+			_add_style_box(group, Vector3(0.30, 0.25, 0.05), Vector3(0.0, 0.27, 0.15), Color(0.30, 0.32, 0.34, 1.0))
+			_add_style_box(group, Vector3(0.24, 0.03, 0.02), Vector3(0.0, 0.37, 0.18), Color(0.42, 0.44, 0.46, 1.0))
+			_add_style_box(group, Vector3(0.05, 0.05, 0.02), Vector3(-0.11, 0.28, 0.185), Color(0.72, 0.62, 0.30, 1.0))
+			_add_style_box(group, Vector3(0.05, 0.05, 0.02), Vector3(0.11, 0.28, 0.185), Color(0.72, 0.62, 0.30, 1.0))
+		"binoculars":
+			_add_style_box(group, Vector3(0.065, 0.09, 0.06), Vector3(-0.05, 0.30, 0.17), Color(0.18, 0.20, 0.22, 1.0))
+			_add_style_box(group, Vector3(0.065, 0.09, 0.06), Vector3(0.05, 0.30, 0.17), Color(0.18, 0.20, 0.22, 1.0))
+			_add_style_box(group, Vector3(0.05, 0.025, 0.02), Vector3(0.0, 0.31, 0.20), Color(0.26, 0.28, 0.30, 1.0))
+			_add_style_box(group, Vector3(0.04, 0.05, 0.012), Vector3(-0.05, 0.30, 0.205), Color(0.25, 0.45, 0.55, 1.0))
+			_add_style_box(group, Vector3(0.04, 0.05, 0.012), Vector3(0.05, 0.30, 0.205), Color(0.25, 0.45, 0.55, 1.0))
+			_add_style_box(group, Vector3(0.24, 0.02, 0.02), Vector3(0.0, 0.40, 0.145), Color(0.29, 0.19, 0.10, 1.0))
+		"camo_veil":
+			_add_style_box(group, Vector3(0.13, 0.03, 0.27), Vector3(-0.18, 0.44, 0.02), Color(0.22, 0.29, 0.15, 1.0))
+			_add_style_box(group, Vector3(0.13, 0.03, 0.27), Vector3(0.18, 0.44, 0.02), Color(0.20, 0.27, 0.14, 1.0))
+			_add_style_box(group, Vector3(0.25, 0.03, 0.20), Vector3(0.0, 0.73, -0.08), Color(0.18, 0.24, 0.13, 1.0))
+			_add_style_box(group, Vector3(0.05, 0.02, 0.38), Vector3(-0.10, 0.77, 0.0), Color(0.28, 0.34, 0.18, 1.0), Vector3(0.0, 0.0, 12.0))
+			_add_style_box(group, Vector3(0.05, 0.02, 0.34), Vector3(0.12, 0.765, 0.02), Color(0.24, 0.30, 0.16, 1.0), Vector3(0.0, 0.0, -14.0))
+		"medic_satchel":
+			_add_style_box(group, Vector3(0.22, 0.16, 0.09), Vector3(0.0, 0.12, 0.17), Color(0.48, 0.44, 0.30, 1.0))
+			_add_style_box(group, Vector3(0.10, 0.10, 0.015), Vector3(0.0, 0.13, 0.22), Color(0.86, 0.85, 0.79, 1.0))
+			_add_style_box(group, Vector3(0.025, 0.075, 0.018), Vector3(0.0, 0.13, 0.23), Color(0.74, 0.14, 0.12, 1.0))
+			_add_style_box(group, Vector3(0.075, 0.025, 0.018), Vector3(0.0, 0.13, 0.23), Color(0.74, 0.14, 0.12, 1.0))
+		"radio_pack":
+			_add_style_box(group, Vector3(0.18, 0.24, 0.09), Vector3(0.0, 0.32, -0.31), Color(0.20, 0.22, 0.18, 1.0))
+			_add_style_cylinder(group, 0.012, 0.48, Vector3(0.07, 0.62, -0.31), Color(0.12, 0.13, 0.12, 1.0))
+			_add_style_box(group, Vector3(0.035, 0.035, 0.02), Vector3(0.0, 0.36, -0.36), Color(0.30, 0.80, 0.40, 1.0))
+		"tool_pack":
+			_add_style_box(group, Vector3(0.10, 0.17, 0.15), Vector3(0.24, 0.12, 0.02), Color(0.29, 0.19, 0.10, 1.0))
+			_add_style_box(group, Vector3(0.03, 0.22, 0.03), Vector3(0.24, 0.26, 0.02), Color(0.55, 0.57, 0.58, 1.0))
+			_add_style_box(group, Vector3(0.08, 0.10, 0.12), Vector3(-0.235, 0.12, 0.02), Color(0.32, 0.27, 0.18, 1.0))
+		"demo_charges":
+			for offset in [-0.10, 0.0, 0.10]:
+				_add_style_box(group, Vector3(0.07, 0.13, 0.055), Vector3(float(offset), 0.10, 0.17), Color(0.38, 0.16, 0.12, 1.0))
+			_add_style_box(group, Vector3(0.22, 0.025, 0.02), Vector3(0.0, 0.17, 0.20), Color(0.78, 0.60, 0.22, 1.0))
+		_:
+			_add_style_box(group, Vector3(0.06, 0.06, 0.02), Vector3(0.0, 0.28, 0.17), Color(0.60, 0.60, 0.56, 1.0))
+
+
+func _add_class_style_attachments(parent: Node3D, merc: MercenaryData) -> void:
+	var accent := IdentityRules.class_accent(merc.class_type)
+	var group := _style_group(parent, "Class_%s" % merc.class_type)
+	match merc.class_type:
+		"vanguard":
+			_add_style_box(group, Vector3(0.17, 0.11, 0.25), Vector3(-0.24, 0.41, 0.0), IdentityRules.uniform_dark_color(merc.uniform_palette))
+			_add_style_box(group, Vector3(0.10, 0.025, 0.15), Vector3(-0.25, 0.47, 0.02), accent)
+		"marksman":
+			_add_style_box(group, Vector3(0.16, 0.045, 0.22), Vector3(0.03, 0.44, -0.14), Color(0.24, 0.28, 0.18, 1.0), Vector3(18.0, 0.0, 0.0))
+			_add_style_box(group, Vector3(0.10, 0.06, 0.14), Vector3(0.285, 0.22, 0.0), accent)
+		"support":
+			_add_style_box(group, Vector3(0.135, 0.065, 0.135), Vector3(-0.245, 0.22, 0.0), Color(0.86, 0.85, 0.79, 1.0))
+			_add_style_box(group, Vector3(0.075, 0.022, 0.015), Vector3(-0.245, 0.22, 0.085), Color(0.74, 0.14, 0.12, 1.0))
+			_add_style_box(group, Vector3(0.022, 0.075, 0.015), Vector3(-0.245, 0.22, 0.085), Color(0.74, 0.14, 0.12, 1.0))
+		"specialist":
+			_add_style_box(group, Vector3(0.12, 0.055, 0.16), Vector3(0.02, 0.42, 0.12), accent)
+			_add_style_cylinder(group, 0.02, 0.30, Vector3(-0.22, 0.20, -0.12), Color(0.24, 0.24, 0.24, 1.0), Vector3(0.0, 0.0, 12.0))
+		_:
+			_add_style_box(group, Vector3(0.08, 0.05, 0.12), Vector3(0.02, 0.42, 0.12), accent)
+
+
+func _build_character_visual(parent: Node3D, style: String, gun_id: String, with_muzzle: bool, scale_v: Vector3 = Vector3.ONE, offset_y: float = 0.0, merc: MercenaryData = null) -> Dictionary:
 	# Modular imported soldier parts with limb pivots ready for animation.
 	var torso_name := "ally_torso" if style == "ally" else ("officer_torso" if style == "officer" else "enemy_torso")
 	var leg_name := "ally_leg" if style == "ally" else "enemy_leg"
@@ -2442,6 +2667,9 @@ func _build_character_visual(parent: Node3D, style: String, gun_id: String, with
 	muzzle.visible = false
 	gun.add_child(muzzle)
 
+	if style == "ally" and merc != null:
+		_apply_mercenary_model_style(root, [torso, legs[0], legs[1], arm_l, arm_r], merc)
+
 	return {
 		"use_models": true,
 		"root": root,
@@ -2461,7 +2689,7 @@ func _build_character_visual(parent: Node3D, style: String, gun_id: String, with
 
 func _setup_weapon() -> void:
 	GameState.ensure_roster()
-	var merc: MercenaryData = GameState.roster[0] if not GameState.roster.is_empty() else null
+	var merc: MercenaryData = GameState.get_active_merc()
 	var class_type := merc.class_type if merc != null else "vanguard"
 	var weapon_dict := _content.get_weapon_for_class(class_type)
 	_weapon_id = str(weapon_dict.get("id", "rifle_m24"))
@@ -2917,13 +3145,16 @@ func _ensure_net_player(peer_id: int) -> void:
 	body.shape = capsule
 	player.add_child(body)
 
-	var visual := _build_player_visual(player, Color(0.2, 0.45, 0.9, 1.0))
+	var merc := _mercenary_for_peer(peer_id)
+	var visual := _build_player_visual(player, Color(0.2, 0.45, 0.9, 1.0), merc)
 	_register_player_visual(peer_id, player, visual)
 
 	var name_label := Label3D.new()
 	var pname := "P%d" % peer_id
 	if SessionNet != null and SessionNet.players.has(peer_id):
 		pname = str(SessionNet.players[peer_id].get("name", pname))
+	if merc != null and not merc.callsign.is_empty():
+		pname = "%s / %s" % [pname, merc.callsign]
 	name_label.text = pname
 	name_label.position = Vector3(0, 1.2, 0)
 	name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -3102,8 +3333,9 @@ func _apply_snapshot(objective_states: Array, enemy_states: Array, player_hp: Di
 
 
 func _default_player_hp() -> int:
-	if not GameState.roster.is_empty():
-		return maxi(1, int(GameState.roster[0].max_health))
+	var merc := GameState.get_active_merc()
+	if merc != null:
+		return maxi(1, int(merc.max_health))
 	return 100
 
 
@@ -3274,6 +3506,7 @@ func _update_waypoint() -> void:
 
 func _refresh_hud() -> void:
 	var lines: Array[String] = []
+	var active_merc := GameState.get_active_merc()
 	var contract_id := GameState.active_contract.id if GameState.active_contract != null else "(none)"
 	var mission_name := str(_mission_def.get("name", "Mission"))
 	var era_name := str(GameState.active_contract.era).to_upper() if GameState.active_contract != null else "WWII"
@@ -3321,9 +3554,8 @@ func _refresh_hud() -> void:
 	if not hp_parts.is_empty():
 		hp_parts.sort()
 		lines.append("Players: %s" % " | ".join(hp_parts))
-	elif not GameState.roster.is_empty():
-		var merc: MercenaryData = GameState.roster[0]
-		lines.append("Health: %d/%d" % [merc.health, merc.max_health])
+	elif active_merc != null:
+		lines.append("Health: %d/%d" % [active_merc.health, active_merc.max_health])
 	var ammo_text := "%d/%d" % [_ammo_in_mag, _magazine_size]
 	if _reload_remaining > 0.0:
 		ammo_text += " (reloading %.1fs)" % _reload_remaining
@@ -3331,12 +3563,9 @@ func _refresh_hud() -> void:
 		ammo_text += " (EMPTY - press R)"
 	elif _ammo_in_mag <= maxi(1, _magazine_size / 4):
 		ammo_text += " (LOW)"
-	var merc_class := ""
-	if not GameState.roster.is_empty():
-		merc_class = str(GameState.roster[0].class_type).capitalize()
 	var weapon_line := "Weapon: %s | Ammo: %s" % [_weapon_name, ammo_text]
-	if merc_class != "":
-		weapon_line = "Merc: %s | %s" % [merc_class, weapon_line]
+	if active_merc != null:
+		weapon_line = "Merc: %s (%s) | %s" % [active_merc.display_name(), IdentityRules.role_title(active_merc.class_type), weapon_line]
 	lines.append(weapon_line)
 	var local_pid := multiplayer.get_unique_id()
 	var local_hp := int(_player_hp_by_peer.get(local_pid, _default_player_hp()))

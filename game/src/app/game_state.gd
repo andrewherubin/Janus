@@ -12,6 +12,7 @@ var active_contract: ContractData = null
 var objectives: Array[ObjectiveData] = []
 var mission_started: bool = false
 var last_result: String = ""
+var selected_merc_uuid: String = ""
 
 
 func _ready() -> void:
@@ -64,6 +65,42 @@ func ensure_starter_roster() -> void:
 	if roster.is_empty() and str(profile.get("last_result", "")) == "" and not bool(profile.get("starter_created", false)):
 		roster.append(RosterRules.recruit_merc(1, 1, "vanguard"))
 		profile["starter_created"] = true
+		_ensure_selection_valid()
+
+
+func get_active_merc() -> MercenaryData:
+	if roster.is_empty():
+		return null
+	for merc in roster:
+		if merc.merc_uuid == selected_merc_uuid and merc.state != "dead":
+			return merc
+	for merc in roster:
+		if merc.state != "dead":
+			return merc
+	return roster[0]
+
+
+func select_merc(merc_uuid: String, persist: bool = true) -> bool:
+	for merc in roster:
+		if merc.merc_uuid == merc_uuid:
+			selected_merc_uuid = merc_uuid
+			if persist:
+				save()
+			return true
+	return false
+
+
+func _ensure_selection_valid() -> void:
+	var active := get_active_merc()
+	selected_merc_uuid = active.merc_uuid if active != null else ""
+
+
+func _used_merc_names() -> Array:
+	return RosterRules.collect_used_names(roster)
+
+
+func _used_merc_callsigns() -> Array:
+	return RosterRules.collect_used_callsigns(roster)
 
 
 func ensure_roster() -> void:
@@ -163,15 +200,22 @@ func fail_mission() -> String:
 	return last_result
 
 
-func recruit_merc(preferred_class: String = "") -> MercenaryData:
+func recruit_merc(preferred_class: String = "", seed_override: int = -1) -> MercenaryData:
 	if roster.size() >= 3:
 		return null
 	var rng := RandomNumberGenerator.new()
-	rng.randomize()
+	if seed_override >= 0:
+		rng.seed = int(seed_override)
+	else:
+		rng.randomize()
 	var classes := ["vanguard", "marksman", "support", "specialist"]
 	var class_type: String = preferred_class if classes.has(preferred_class) else str(classes[rng.randi_range(0, classes.size() - 1)])
-	var merc := RosterRules.recruit_merc(int(rng.randi()), 1, class_type)
+	var merc_seed := int(rng.randi() & 0x7FFFFFFF)
+	var merc := RosterRules.recruit_merc(merc_seed, 1, class_type, _used_merc_names(), _used_merc_callsigns())
 	roster.append(merc)
+	if selected_merc_uuid == "":
+		selected_merc_uuid = merc.merc_uuid
+	_ensure_selection_valid()
 	save()
 	return merc
 
@@ -192,10 +236,12 @@ func _hydrate_from_profile() -> void:
 				if merc != null and not merc.merc_uuid.is_empty():
 					roster.append(merc)
 	last_result = str(profile.get("last_result", ""))
+	selected_merc_uuid = str(p.get("active_merc_uuid", ""))
 	if profile.has("starter_created"):
 		profile["starter_created"] = bool(profile.get("starter_created", false))
 	if not roster.is_empty():
 		profile["starter_created"] = true
+	_ensure_selection_valid()
 	var settings: Variant = profile.get("settings", {})
 	if typeof(settings) == TYPE_DICTIONARY:
 		player_level = int(p.get("player_level", player_level))
@@ -210,6 +256,7 @@ func _sync_profile() -> void:
 	for merc in roster:
 		p["roster"].append(merc.to_dict())
 	p["player_level"] = player_level
+	p["active_merc_uuid"] = selected_merc_uuid
 	profile["profile"] = p
 	profile["version"] = SaveServiceScript.SCHEMA_VERSION
 	profile["last_result"] = last_result
@@ -226,6 +273,7 @@ func _apply_permadeath() -> void:
 			merc.state = "active"
 		survivors.append(merc)
 	roster = survivors
+	_ensure_selection_valid()
 
 
 func _record_journal(event_type: String, data: Dictionary) -> void:

@@ -78,3 +78,95 @@ func test_fail_mission_applies_permadeath_and_journal() -> void:
 	assert_true(entries.size() >= 1)
 	var last: Dictionary = entries[entries.size() - 1]
 	assert_eq(str(last.get("event", "")), "failed")
+
+
+func test_starter_roster_has_generated_identity_and_selection() -> void:
+	assert_eq(_state.roster.size(), 1)
+	var starter: MercenaryData = _state.roster[0]
+	assert_true(IdentityRules.has_complete_identity(starter))
+	assert_false(starter.name.is_empty())
+	assert_false(starter.callsign.is_empty())
+	assert_eq(starter.model_variant, "vanguard_assault")
+	assert_eq(_state.selected_merc_uuid, starter.merc_uuid)
+	assert_eq(_state.get_active_merc(), starter)
+
+
+func test_recruit_generates_unique_identity_and_persists_selection() -> void:
+	var starter: MercenaryData = _state.roster[0]
+	var second: MercenaryData = _state.recruit_merc("marksman", 99)
+	assert_is_not_null(second)
+	assert_ne(second.name, starter.name)
+	assert_ne(second.callsign, starter.callsign)
+	assert_eq(second.model_variant, "marksman_scout")
+	var third: MercenaryData = _state.recruit_merc("support", 100)
+	assert_is_not_null(third)
+	assert_ne(third.name, starter.name)
+	assert_ne(third.name, second.name)
+	assert_ne(third.callsign, starter.callsign)
+	assert_ne(third.callsign, second.callsign)
+	assert_eq(_state.recruit_merc("vanguard", 101), null)
+
+	assert_true(_state.select_merc(second.merc_uuid))
+	assert_false(_state.select_merc("missing-uuid"))
+	var reloaded = GameStateScript.new()
+	reloaded.save_service = SaveServiceScript.new(_save_path, _journal_path)
+	reloaded.load_profile_state()
+	assert_eq(reloaded.selected_merc_uuid, second.merc_uuid)
+	assert_eq(reloaded.get_active_merc().merc_uuid, second.merc_uuid)
+	assert_eq(reloaded.get_active_merc().display_name(), second.display_name())
+	reloaded.free()
+
+
+func test_active_merc_falls_back_to_living_roster() -> void:
+	var starter: MercenaryData = _state.roster[0]
+	var second: MercenaryData = _state.recruit_merc("specialist", 77)
+	assert_true(_state.select_merc(second.merc_uuid, false))
+	second.state = "dead"
+	assert_eq(_state.get_active_merc(), starter)
+	_state.selected_merc_uuid = "missing"
+	assert_eq(_state.get_active_merc(), starter)
+	var empty_state = GameStateScript.new()
+	empty_state.save_service = SaveServiceScript.new(_save_path, _journal_path)
+	assert_is_null(empty_state.get_active_merc())
+	empty_state.free()
+
+
+func test_legacy_save_migrates_identity_and_persists_on_save() -> void:
+	var legacy_service = SaveServiceScript.new(_save_path, _journal_path)
+	var legacy_profile: Dictionary = legacy_service.default_profile()
+	legacy_profile["profile"]["starter_created"] = true
+	legacy_profile["profile"]["roster"] = [{
+		"uuid": "legacy-merc-9",
+		"class_type": "support",
+		"rarity": "common",
+		"level": 1,
+		"xp": 0,
+		"max_health": 100,
+		"health": 100,
+		"bleed_timer": 0.0,
+		"state": "active",
+		"equipment": [],
+	}]
+	assert_true(legacy_service.save_profile(legacy_profile))
+
+	var migrated_state = GameStateScript.new()
+	migrated_state.save_service = SaveServiceScript.new(_save_path, _journal_path)
+	migrated_state.load_profile_state()
+	assert_eq(migrated_state.roster.size(), 1)
+	var migrated: MercenaryData = migrated_state.roster[0]
+	assert_true(IdentityRules.has_complete_identity(migrated))
+	assert_eq(migrated.model_variant, "support_medic")
+	assert_eq(migrated_state.selected_merc_uuid, "legacy-merc-9")
+	assert_true(migrated_state.save())
+	var migrated_name := migrated.name
+	var migrated_callsign := migrated.callsign
+	migrated_state.free()
+
+	var reloaded = GameStateScript.new()
+	reloaded.save_service = SaveServiceScript.new(_save_path, _journal_path)
+	reloaded.load_profile_state()
+	assert_eq(reloaded.roster.size(), 1)
+	assert_eq(reloaded.roster[0].name, migrated_name)
+	assert_eq(reloaded.roster[0].callsign, migrated_callsign)
+	assert_true(IdentityRules.has_complete_identity(reloaded.roster[0]))
+	reloaded.free()

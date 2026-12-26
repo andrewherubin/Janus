@@ -102,7 +102,15 @@ func _ready() -> void:
 	if GameState.roster.is_empty():
 		lines.append("- (none) - recruit from Hub")
 	for merc in GameState.roster:
-		lines.append("- %s [%s] lvl %d xp %d (%s)" % [merc.merc_uuid, merc.class_type, merc.level, merc.xp, merc.state])
+		var active_tag := " (active)" if merc.merc_uuid == GameState.selected_merc_uuid else ""
+		lines.append("- %s%s | %s | lvl %d xp %d | %s" % [
+			merc.display_name(),
+			active_tag,
+			IdentityRules.role_title(merc.class_type),
+			merc.level,
+			merc.xp,
+			merc.state,
+		])
 	lines.append("")
 	if GameState.roster.is_empty():
 		lines.append("Next: Return to Hub and recruit a replacement mercenary.")
