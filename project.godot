@@ -9,6 +9,7 @@ config/name="Janus"
 config/description="Co-op historical mercenary shooter - vertical slice bootstrap."
 run/main_scene="res://game/src/ui/boot.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
+config/icon="res://game/assets/logo.svg"
 boot_splash/show_image=false
 boot_splash/bg_color=Color(0.07, 0.08, 0.09, 1)
 

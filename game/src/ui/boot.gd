@@ -11,11 +11,27 @@ extends Control
 
 func _ready() -> void:
 	print("Janus foundation booted.")
+	_add_logo()
 	_version_label.text = "Version: %s" % _local_version()
 	_status_label.text = "Update status: not checked."
 	_check_button.pressed.connect(_on_check_updates_pressed)
 	_update_button.pressed.connect(_on_update_pressed)
 	_add_play_button()
+
+
+func _add_logo() -> void:
+	var tex := load("res://game/assets/logo.svg")
+	if tex == null:
+		return
+	var logo := TextureRect.new()
+	logo.texture = tex
+	logo.custom_minimum_size = Vector2(140, 140)
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	if _version_label != null and _version_label.get_parent() != null:
+		var parent := _version_label.get_parent()
+		parent.add_child(logo)
+		parent.move_child(logo, 0)
 
 
 func _project_root() -> String:
