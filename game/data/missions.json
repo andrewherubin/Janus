@@ -3,12 +3,23 @@
     "id": "wwii_patrol",
     "era": "wwii",
     "name": "Patrol Sweep",
+    "map_id": "wwii_shared_front",
+    "site_id": "village_outskirts",
+    "setting": "Sainte-Colombe village outskirts, Normandy",
+    "weather": "overcast_dawn",
+    "time_of_day": "dawn",
     "objective_template": [
       "capture",
       "eliminate",
       "extract"
     ],
+    "objective_descriptions": [
+      "Seize the village square and radio post",
+      "Clear the German patrol at the orchard farm",
+      "Reach the east village extraction lane"
+    ],
     "enemy_ids": [
+      "german_soldier",
       "german_soldier",
       "german_sergeant",
       "german_soldier"
@@ -18,28 +29,77 @@
     "id": "wwii_strongpoint",
     "era": "wwii",
     "name": "Strongpoint Raid",
+    "map_id": "wwii_shared_front",
+    "site_id": "hill_strongpoint",
+    "setting": "Hill 214 strongpoint, Normandy",
+    "weather": "mud_rain",
+    "time_of_day": "day",
     "objective_template": [
       "capture",
       "eliminate",
       "extract"
     ],
+    "objective_descriptions": [
+      "Take the forward trench outpost below the hill",
+      "Storm the bunker strongpoint and machine-gun nest",
+      "Reach the south slope extraction lane"
+    ],
     "enemy_ids": [
-      "german_soldier",
       "german_machine_gunner",
-      "german_sergeant"
+      "german_soldier",
+      "german_sergeant",
+      "german_soldier",
+      "german_machine_gunner"
     ]
   },
   "wwii_supply_raid": {
     "id": "wwii_supply_raid",
     "era": "wwii",
     "name": "Supply Raid",
+    "map_id": "wwii_shared_front",
+    "site_id": "supply_depot",
+    "setting": "Vire rail siding supply depot, Normandy",
+    "weather": "dusk_ember",
+    "time_of_day": "dusk",
     "objective_template": [
       "capture",
       "eliminate",
       "extract"
     ],
+    "objective_descriptions": [
+      "Seize the depot gate and rail siding",
+      "Clear the German artillery park crews",
+      "Reach the south siding extraction lane"
+    ],
     "enemy_ids": [
       "german_soldier",
+      "german_sergeant",
+      "german_soldier",
+      "german_machine_gunner"
+    ]
+  },
+  "wwii_woodland_ambush": {
+    "id": "wwii_woodland_ambush",
+    "era": "wwii",
+    "name": "Woodland Bridge Ambush",
+    "map_id": "wwii_shared_front",
+    "site_id": "woodland_bridge",
+    "setting": "Marais farmstead and woodland bridge, Normandy",
+    "weather": "misty_dawn",
+    "time_of_day": "dawn",
+    "objective_template": [
+      "capture",
+      "eliminate",
+      "extract"
+    ],
+    "objective_descriptions": [
+      "Seize the farmstead courtyard by the bridge",
+      "Clear the German ambush in the woodland belt",
+      "Reach the south meadow extraction lane"
+    ],
+    "enemy_ids": [
+      "german_soldier",
+      "german_machine_gunner",
       "german_soldier",
       "german_sergeant"
     ]

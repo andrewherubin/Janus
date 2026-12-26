@@ -155,7 +155,7 @@ func test_mission_resolution_uses_bound_contract_mission() -> void:
 	assert_eq(str(mission._mission_def.get("id", "")), "wwii_supply_raid")
 	assert_eq(str(mission._mission_def.get("name", "")), "Supply Raid")
 	assert_true(mission._mission_enemy_summary().contains("German Sergeant"))
-	assert_eq(mission._mission_setting(), "WWII Field Outpost")
+	assert_eq(mission._mission_setting(), "Vire rail siding supply depot, Normandy")
 	mission.free()
 
 

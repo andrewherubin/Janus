@@ -149,8 +149,8 @@ func test_outer_terrain_relief_bounds_and_collision():
 	assert_true(mi.mesh is ArrayMesh)
 	if mi.mesh != null:
 		var aabb := mi.mesh.get_aabb()
-		assert_greater_equal(aabb.size.x, 300.0, "outer terrain should extend well past the playable lane")
-		assert_greater_equal(aabb.size.z, 300.0)
+		assert_greater_equal(aabb.size.x, 1500.0, "outer terrain should extend past the 1 km playable map")
+		assert_greater_equal(aabb.size.z, 1500.0)
 		assert_greater(aabb.size.y, 5.0, "outer terrain should have real vertical relief")
 		assert_greater_equal(mi.mesh.get_surface_count(), 1)
 	assert_true(mi.material_override is ShaderMaterial)
@@ -160,10 +160,10 @@ func test_outer_terrain_relief_bounds_and_collision():
 		assert_greater_equal(float(mat.get_shader_parameter("outer_grass")), 0.8)
 		assert_greater_equal(float(mat.get_shader_parameter("has_textures")), 0.5)
 		assert_greater_equal(float(mat.get_shader_parameter("has_normals")), 0.5)
-	for pos in [Vector3(0, 0, 0), Vector3(58, 0, -40), Vector3(-58, 0, 58), Vector3(40, 0, 59)]:
+	for pos in [Vector3(0, 0, 0), Vector3(480, 0, -350), Vector3(-480, 0, 480), Vector3(350, 0, 490)]:
 		assert_less_equal(mission._outer_terrain_height(pos.x, pos.z), -0.05, "playable interior terrain must stay flat and below the slab")
-	assert_greater(mission._outer_terrain_height(140.0, 0.0), 3.0, "outer terrain should rise into rims/hills")
-	assert_greater(mission._outer_terrain_height(-40.0, -140.0), 5.0, "north ridge should form a distant silhouette")
+	assert_greater(mission._outer_terrain_height(700.0, 0.0), 5.0, "outer terrain should rise into rims/hills")
+	assert_greater(mission._outer_terrain_height(-180.0, -740.0), 5.0, "north ridge should form a distant silhouette")
 	var body := mission.get_node_or_null("OuterTerrainBody") as StaticBody3D
 	assert_is_not_null(body)
 	if body != null:
@@ -176,7 +176,7 @@ func test_outer_terrain_relief_bounds_and_collision():
 	var again: MeshInstance3D = mission._build_outer_terrain(palette)
 	assert_true(again == mi, "outer terrain build should be idempotent")
 	var other: Variant = _new_mission()
-	assert_in_delta(other._outer_terrain_height(91.5, -123.5), mission._outer_terrain_height(91.5, -123.5), 0.0001, "terrain height must be deterministic")
+	assert_in_delta(other._outer_terrain_height(401.5, -333.5), mission._outer_terrain_height(401.5, -333.5), 0.0001, "terrain height must be deterministic")
 	other.free()
 	mission.free()
 
@@ -249,7 +249,8 @@ func test_water_feature_shader_geometry_reeds_and_avoid_zones():
 	var mission: Variant = _new_mission()
 	var palette: Dictionary = _apply_weather(mission, "overcast_dawn")
 	mission._world_palette = palette
-	mission._build_water_feature(palette)
+	var layout: Dictionary = mission._ensure_layout()
+	mission._build_water_feature(palette, layout)
 	var root := mission.get_node_or_null("WaterFeature") as Node3D
 	var creek: MeshInstance3D = null
 	assert_is_not_null(root)
@@ -271,8 +272,8 @@ func test_water_feature_shader_geometry_reeds_and_avoid_zones():
 			assert_true(creek.mesh is ArrayMesh)
 			if creek.mesh != null:
 				var caabb := creek.mesh.get_aabb()
-				assert_greater(caabb.size.x, 18.0, "creek ribbon should wind across the eastern field")
-				assert_greater(caabb.size.z, 8.0)
+				assert_greater(caabb.size.x, 300.0, "creek ribbon should wind across the larger map")
+				assert_greater(caabb.size.z, 60.0)
 			assert_true(creek.material_override is ShaderMaterial)
 		var banks := root.get_node_or_null("CreekBanks") as MeshInstance3D
 		assert_is_not_null(banks)
@@ -286,24 +287,28 @@ func test_water_feature_shader_geometry_reeds_and_avoid_zones():
 	assert_is_not_null(reeds)
 	if reeds != null:
 		assert_greater(reeds.multimesh.instance_count, 20)
-		assert_less_equal(reeds.multimesh.instance_count, 64, "pond reeds should stay tightly capped")
-	assert_true(mission._inside_pond(MissionScript.POND_CENTER.x, MissionScript.POND_CENTER.z))
-	assert_false(mission._inside_pond(MissionScript.POND_CENTER.x + 20.0, MissionScript.POND_CENTER.z))
-	var zones: Array = mission._water_avoid_zones()
+		assert_less_equal(reeds.multimesh.instance_count, MissionScript.MAX_POND_REEDS, "pond reeds should stay tightly capped")
+	var pond_center: Vector3 = layout["pond"]["center"]
+	assert_true(mission._inside_pond(pond_center.x, pond_center.z))
+	assert_false(mission._inside_pond(pond_center.x + 120.0, pond_center.z))
+	var zones: Array = mission._water_avoid_zones(layout)
 	assert_greater(zones.size(), 5)
 	var key_points: Array = []
-	key_points.append_array(MissionScript.PLAYER_SPAWN_POSITIONS)
-	key_points.append_array(MissionScript.OBJECTIVE_POSITIONS)
-	key_points.append_array(MissionScript.ENEMY_SPAWN_POSITIONS)
-	key_points.append_array(MissionScript.REINFORCEMENT_SPAWN_POSITIONS)
-	key_points.append(MissionScript.EXTRACTION_POSITION)
+	for raw_site in layout.get("sites", []):
+		var site: Dictionary = raw_site
+		key_points.append_array(site.get("insertion", []))
+		key_points.append_array(site.get("objectives", []))
+		key_points.append_array(site.get("enemy_spawns", []))
+		key_points.append_array(site.get("reinforcement_spawns", []))
+		key_points.append(site.get("staging_center", Vector3.ZERO))
+		key_points.append(site.get("extraction", Vector3.ZERO))
 	for pos in key_points:
 		var p: Vector3 = pos
 		assert_false(mission._point_blocked_by_zones(p, zones), "water should not cover a key gameplay point: %s" % str(p))
 	var second: Variant = _new_mission()
 	var palette2: Dictionary = _apply_weather(second, "overcast_dawn")
 	second._world_palette = palette2
-	second._build_water_feature(palette2)
+	second._build_water_feature(palette2, second._ensure_layout())
 	var creek2 := second.get_node_or_null("WaterFeature/CreekWater") as MeshInstance3D
 	if creek != null and creek2 != null and creek.mesh != null and creek2.mesh != null:
 		assert_in_delta(creek.mesh.get_aabb().size.x, creek2.mesh.get_aabb().size.x, 0.001, "creek geometry should be deterministic")
@@ -314,6 +319,7 @@ func test_water_feature_shader_geometry_reeds_and_avoid_zones():
 func test_crops_boundaries_and_distant_forest_are_capped_and_deterministic():
 	var mission: Variant = _new_mission()
 	mission._mission_def = {"id": "wwii_patrol", "era": "wwii"}
+	var layout: Dictionary = mission._ensure_layout()
 	mission._build_world()
 	var names := ["PerimeterTreeline", "GrassScatter", "RockScatter", "BushScatter", "CropRows", "FieldBoundaries", "DistantForest", "PondReeds"]
 	var counts: Dictionary = {}
@@ -335,40 +341,41 @@ func test_crops_boundaries_and_distant_forest_are_capped_and_deterministic():
 				assert_greater_equal(cnt, 60, "distant forest should form a readable ridge silhouette")
 	assert_greater(int(counts.get("CropRows", 0)), 60)
 	assert_greater(int(counts.get("FieldBoundaries", 0)), 8)
-	assert_less_equal(total_instances, 1300, "total MultiMesh scatter should stay within the reference budget")
-	var avoid: Array = mission._field_scatter_avoid_zones()
-	var crop_transforms: Array[Transform3D] = mission._build_crop_transforms(avoid)
+	assert_less_equal(total_instances, 3300, "total MultiMesh scatter should stay within the 1 km budget")
+	var avoid: Array = mission._field_scatter_avoid_zones(layout)
+	var crop_transforms: Array[Transform3D] = mission._build_crop_transforms(avoid, layout)
 	assert_less_equal(crop_transforms.size(), MissionScript.MAX_CROP_INSTANCES)
 	assert_greater(crop_transforms.size(), 60)
 	for i in range(crop_transforms.size()):
 		var origin: Vector3 = crop_transforms[i].origin
-		assert_greater_equal(mission._road_clearance(origin), 1.39, "crop rows should clear the roads")
-		assert_false(mission._inside_pond(origin.x, origin.z, 0.2), "crop rows should stay out of the pond")
+		assert_greater_equal(mission._road_clearance(origin, layout), 1.39, "crop rows should clear the roads")
+		assert_false(mission._inside_pond(origin.x, origin.z, 0.2, layout), "crop rows should stay out of the pond")
 		assert_false(mission._point_blocked_by_zones(origin, avoid), "crop rows should respect staging/village/objective pads")
-	var boundary_transforms: Array[Transform3D] = mission._build_field_boundary_transforms(avoid)
+	var boundary_transforms: Array[Transform3D] = mission._build_field_boundary_transforms(avoid, layout)
 	assert_less_equal(boundary_transforms.size(), MissionScript.MAX_BOUNDARY_INSTANCES)
 	assert_greater(boundary_transforms.size(), 8)
 	for i in range(boundary_transforms.size()):
 		var borigin: Vector3 = boundary_transforms[i].origin
-		assert_greater_equal(mission._road_clearance(borigin), 2.19, "hedgerow boundaries should clear roads")
-		assert_false(mission._inside_pond(borigin.x, borigin.z, 0.2))
-	var forest_transforms: Array[Transform3D] = mission._build_distant_forest_transforms()
+		assert_greater_equal(mission._road_clearance(borigin, layout), 2.19, "hedgerow boundaries should clear roads")
+		assert_false(mission._inside_pond(borigin.x, borigin.z, 0.2, layout))
+	var forest_transforms: Array[Transform3D] = mission._build_distant_forest_transforms(layout)
 	assert_less_equal(forest_transforms.size(), MissionScript.MAX_DISTANT_TREES)
 	assert_greater_equal(forest_transforms.size(), 60)
 	for i in range(0, forest_transforms.size(), 12):
 		var forigin: Vector3 = forest_transforms[i].origin
-		assert_greater(forigin.distance_to(Vector3.ZERO), 100.0, "distant forest should sit beyond the perimeter")
+		assert_greater(forigin.distance_to(Vector3.ZERO), MissionScript.MAP_HALF_EXTENT, "distant forest should sit beyond the 1 km map")
 	# Deterministic across identical helper calls / mission instances.
-	var crop_again: Array[Transform3D] = mission._build_crop_transforms(avoid)
+	var crop_again: Array[Transform3D] = mission._build_crop_transforms(avoid, layout)
 	assert_eq(crop_again.size(), crop_transforms.size())
 	assert_true(crop_again[0].origin.distance_to(crop_transforms[0].origin) < 0.0001)
 	assert_true(crop_again[crop_again.size() - 1].origin.distance_to(crop_transforms[crop_transforms.size() - 1].origin) < 0.0001)
 	var second: Variant = _new_mission()
-	var avoid2: Array = second._field_scatter_avoid_zones()
-	var boundary_again: Array[Transform3D] = second._build_field_boundary_transforms(avoid2)
+	var layout2: Dictionary = second._ensure_layout()
+	var avoid2: Array = second._field_scatter_avoid_zones(layout2)
+	var boundary_again: Array[Transform3D] = second._build_field_boundary_transforms(avoid2, layout2)
 	assert_eq(boundary_again.size(), boundary_transforms.size())
 	assert_true(boundary_again[0].origin.distance_to(boundary_transforms[0].origin) < 0.0001)
-	var forest_again: Array[Transform3D] = second._build_distant_forest_transforms()
+	var forest_again: Array[Transform3D] = second._build_distant_forest_transforms(layout2)
 	assert_eq(forest_again.size(), forest_transforms.size())
 	assert_true(forest_again[forest_again.size() - 1].origin.distance_to(forest_transforms[forest_transforms.size() - 1].origin) < 0.0001)
 	second.free()
@@ -380,6 +387,7 @@ func test_living_world_ambience_and_particle_budget_across_presets():
 		["wwii_patrol", "overcast_dawn"],
 		["wwii_strongpoint", "mud_rain"],
 		["wwii_supply_raid", "dusk_ember"],
+		["wwii_woodland_ambush", "misty_dawn"],
 	]
 	for item in preset_cases:
 		var preset_id := str(item[0])
@@ -431,14 +439,15 @@ func test_living_world_ambience_and_particle_budget_across_presets():
 				ground_fires += 1
 			elif cname.begins_with("DistantFireLight"):
 				distant_fires += 1
-		assert_eq(searchlights, 2, "two period searchlight beams should sweep the horizon")
-		assert_eq(ground_fires, 2, "two local fires should flicker in the objective areas")
+		assert_eq(searchlights, 3, "distant searchlight beams should sweep the outer horizon beyond the 1 km map")
+		assert_greater_equal(ground_fires, 1, "each mission sector should have a local ground fire")
+		assert_less_equal(ground_fires, 2, "site fires should stay within budget")
 		assert_eq(distant_fires, 3, "three distant fires should glow beyond the wall")
 		var glow_count := 0
 		for prop in mission._animated_props:
 			if str(prop.get("kind", "")) == "fire_glow":
 				glow_count += 1
-		assert_greater_equal(glow_count, 5)
+		assert_greater_equal(glow_count, 4)
 		if flock != null and flock.get_child_count() > 0:
 			var bird := flock.get_child(0) as Node3D
 			mission._world_anim_t = 1.3
@@ -489,16 +498,17 @@ func test_ambient_battle_shell_smoke_and_fire_glow_animation():
 func test_world_water_embankments_and_outer_terrain_preserve_clearance():
 	var mission: Variant = _new_mission()
 	mission._mission_def = {"id": "wwii_patrol", "era": "wwii"}
+	var layout: Dictionary = mission._ensure_layout()
 	mission._build_world()
-	for pos in MissionScript.PLAYER_SPAWN_POSITIONS:
+	for pos in layout.get("player_spawns", []):
 		assert_less_equal(mission._outer_terrain_height((pos as Vector3).x, (pos as Vector3).z), -0.05)
 		assert_true(_static_point_clear(mission, pos, 0.6), "player spawn should stay clear: %s" % str(pos))
-	for pos in MissionScript.OBJECTIVE_POSITIONS:
+	for pos in layout.get("objective_positions", []):
 		assert_true(_static_point_clear(mission, pos, 0.8), "objective area should stay clear: %s" % str(pos))
-	assert_true(_static_point_clear(mission, MissionScript.EXTRACTION_POSITION, 1.0), "extraction pad should stay clear")
-	for pos in MissionScript.ENEMY_SPAWN_POSITIONS:
+	assert_true(_static_point_clear(mission, layout.get("extraction_position", Vector3.ZERO), 1.0), "extraction pad should stay clear")
+	for pos in layout.get("enemy_spawns", []):
 		assert_true(_static_point_clear(mission, pos, 0.55), "enemy spawn should stay clear: %s" % str(pos))
-	for pos in MissionScript.REINFORCEMENT_SPAWN_POSITIONS:
+	for pos in layout.get("reinforcement_spawns", []):
 		assert_true(_static_point_clear(mission, pos, 0.55), "reinforcement spawn should stay clear: %s" % str(pos))
 	var slab_found := false
 	for child in mission.get_children():

@@ -70,16 +70,26 @@ while staying readable and performant on the reference GPU budget."
 
 ### Composition and scale
 
-- The 120 m playable lane sits inside a larger battlefield: terrain berms,
-  layered field patches, muddy roads with ruts and standing water, craters,
-  village/chapel/barn cluster, strongpoint bunker/trench line, extraction
-  farmstead, perimeter treelines, distant ridge silhouettes, fog-shrouded
-  horizon landmarks (chapel/barn/houses) and horizon smoke columns.
+- One shared **1 km x 1 km playable battlefield** (`1024 m x 1024 m`,
+  `half_extent 512 m`, full-map boundary at +-512 m) sits inside a
+  lower-detail **1536 m x 1536 m outer visual heightfield** (`outer extent
+  768 m`, `step 16 m`, flat/safe inside the playable square; rolling outer
+  ridges/rims beyond it with trimesh collision, horizon landmark silhouettes,
+  forest, smoke and haze). See `ADR-0006-shared-open-world-map.md`.
+- Four mission sectors are spread hundreds of metres apart across the 1 km map
+  (village -330,291; hill strongpoint -73,-347; rail depot 347,-314;
+  woodland farmstead 319,314), linked by 24 dirt road segments, a central
+  crossroads hub with route signage, 16 field patches, mud patches, craters,
+  puddles, a pond/creek line, field crops/hedgerows, and distant vista.
+  The active mission sector is fully dressed with authored landmarks/cover;
+  remote sectors start as sparse non-blocking landmarks and stream in full
+  deterministic dressing when the player comes within 420 m.
 - Objective and extraction sites are authored set pieces with quiet muted
-  markers and practical lights; cover/clearance/spawn tests must stay green.
+  markers and practical lights; cover/clearance/spawn tests cover all four
+  active sites and must stay green.
 - Ambient battle backdrop: deterministic seeded schedule of distant shell
-  bursts, tracer streaks and gun flashes beyond the wall, capped at 8 active
-  effects; never neon and never damaging the player.
+  bursts, tracer streaks and gun flashes beyond the +-512 m boundary, capped
+  at 8 active effects; never neon and never damaging the player.
 
 ### Character, weapon, and combat presentation
 
@@ -201,14 +211,17 @@ Scene budgets currently enforced by code/tests:
 
 | Budget | Cap | Notes |
 |--------|-----|-------|
-| Same-frame ambient battle events | 8 active | deterministic 24-event cycle, ~5 s spacing, beyond wall |
+| Same-frame ambient battle events | 8 active | deterministic 24-event cycle, ~5 s spacing, beyond the 512 m boundary |
 | Transient combat FX nodes | 48 | dust/spark/tracer, short lifetimes |
 | Impact decals | 24 | oldest replaced |
-| Fog bank volumes | 6 | density <= 0.09, soft ellipsoid falloff |
-| Particle total (CPUParticles3D `amount`) | <= 1200 | typical ~400-700 (world + weather + leaves), lower in dry presets |
-| MultiMesh scatter instances (all scatter/forest/reeds/crops) | <= 1300 | 1179 built in the current world (crops 216, boundaries 44, distant forest 120, reeds 38, grass 460, rocks 95, bushes 70, treeline 136) |
-| Volumetric fog density | 0.008-0.013 | weather-dependent, low-resolution volume |
-| Directional shadows | 2 splits, 130 m max | 4096 atlas, soft filter |
+| Fog bank volumes | 6 | density <= 0.09, soft ellipsoid falloff, sized for sectors |
+| Particle total (CPUParticles3D `amount`) | <= 1200 | typical ~200-700 (world + weather + leaves), lower in dry presets |
+| MultiMesh scatter instances (all scatter/forest/reeds/crops) | <= 3300 | caps: crops 1280, boundaries 128, distant forest 240, reeds <=96, grass 720, rocks 140, bushes 120, treeline 260; dense local scatter around active sector + global coverage |
+| Static bodies / active sector | ~55-75 | dense active mission sector (staging + profile + extraction + crossroads); remote sectors sparse non-blocking landmarks until streamed |
+| Scene graph nodes (world build) | < 1600 enforced by test | active dense sector + shared 1 km composition; no million-node ready build |
+| Volumetric fog density | 0.0011-0.0018 | weather-dependent, `volumetric_fog_length = 900 m` for the 1 km vista |
+| Directional shadows | 2 splits, 130 m max | 4096 atlas, soft filter (local realism budget) |
+| Camera far | 2200 m | outer vista/ridges + fog falloff |
 | SSR / SSIL / SDFGI | off | documented follow-ups behind quality settings |
 
 ## World Realism Pass (2026-12-26)
@@ -228,25 +241,30 @@ falling back cleanly when a shader or texture is absent.
   panorama texture, then the procedural palette sky.
 - Distant atmosphere: 7 soft horizon haze-bank billboards, 5 horizon smoke
   columns on outer terrain, 3 distant fire glows + flickering volumetric
-  lights, 2 sweeping searchlight beams, 9-bird silhouette flock.
+  lights, 3 sweeping searchlight beams, 9-bird silhouette flock.
 
 ### Terrain and world composition
 
-- `OuterTerrain`: 336 m x 336 m heightfield mesh (array mesh, 24 m height range)
-  outside the 124 m playable slab with rims, rolling fields and north/south
-  ridges; trimesh collision body (`OuterTerrainBody`) outside the perimeter
-  wall. The playable lane stays flat at y=0 and its collision/spawn/objective/
-  extraction clearance is unchanged.
-- Outer terrain is rendered with `terrain_ground.gdshader`; horizon ridge
-  hills and landmark silhouettes sit on the heightfield at deterministic
-  positions, and crop rows (<=216), hedgerow field boundaries (<=44), pond
-  reeds (38), perimeter treeline (136) and a distant ridge forest (120) use
-  capped MultiMesh scatter.
-- Sunken lane cut with raised banks and puddles, low spoil banks on the
-  strongpoint approach, 18 seeded extra shell craters in no-man's-land.
-- Water feature: irregular pond with two lobes, muddy bank, reeds, and a
-  winding creek ribbon from the east wall with bank ribbon (purely visual, no
-  blocking collision; water avoid zones keep scatter/crops clear).
+- `OuterTerrain`: 1536 m x 1536 m heightfield mesh (96 x 96 cells at 16 m
+  spacing, deterministic ridges/rims up to ~30 m relief) outside the 1024 m
+  flat playable slab, with trimesh collision body (`OuterTerrainBody`). Mesh
+  geometry is cached by dimensions across mission instances for headless test
+  speed. The playable square stays flat at y=0 with full +-512 m boundary
+  wall/coping and clear spawn/objective/extraction routes.
+- Outer terrain is rendered with `terrain_ground.gdshader`; 6 horizon ridge
+  hill silhouettes, 9 horizon land/Bocage landmarks, 5 smoke columns and 3
+  distant fire glows sit on the heightfield at deterministic positions; 20
+  horizon smoke/fire/searchlight/pixel-budget elements remain capped; crop
+  rows (<=1280), hedgerow field boundaries (<=128), pond reeds (<=96),
+  perimeter treeline (<=260) and distant ridge forest (<=240) use capped
+  deterministic MultiMesh scatter.
+- Sunken lane cut with raised banks and puddles near the hill sector, spoil
+  banks, 20 authored shell craters plus 28 seeded extra craters in the
+  surrounding fields.
+- Water feature: scaled pond with two lobes, muddy bank, reeds, and a winding
+  creek ribbon across the east/south fields with bank ribbon (purely visual,
+  no blocking collision; water avoid zones keep scatter/crops/site points
+  clear).
 
 ### Ground and water shading
 
@@ -264,12 +282,15 @@ falling back cleanly when a shader or texture is absent.
 
 - Ambient battle schedule stays deterministic and capped (24 events, max 8
   active flashes/tracers/shells); shell events now leave a rising smoke plume.
-- Two local ground fires (village ruin and wrecked truck) with flickering
-  volumetric lights and embers; wind-blown leaves/ash particles follow the
-  player; distant allied patrol silhouettes stand on the far north ridge.
-- Outdoor lighting coherence: sun shadow range extended to 130 m, volumetric
-  fog length 128 m, camera far plane 480 m, terrain/water wetness tied to the
-  active weather preset. Forward+ settings and SSR/SSIL/SDFGI policy unchanged.
+- Each mission sector carries its own local burning ruin/wreck fire(s) with
+  flickering volumetric lights and embers plus staging/sector lanterns;
+  wind-blown leaves/ash/dust particles follow the player; five distant allied
+  patrol silhouettes stand on the far north outer ridge; three searchlights,
+  three distant fires, horizon smoke columns and haze banks ring the map.
+- Outdoor lighting coherence: sun shadow range extended to 130 m (local
+  detail), volumetric fog length 900 m, camera far plane 2200 m, terrain/water
+  wetness tied to the active weather preset. Forward+ settings and
+  SSR/SSIL/SDFGI policy unchanged.
 
 ## Character Realism Pass (2026-12-26)
 
@@ -346,6 +367,11 @@ Automated structural/behavioural checks:
   registry/material/palette/UV/orientation checks, loft/sweep/lathe/ring/rock
   topology, character anatomy/uniform/silhouette guards, 300k-triangle / 20 MB
   total budgets and committed-asset `--check` sync.
+- `tests/unit/map_site_layout_test.gd`: shared 1 km map/4-site loading,
+  per-mission distinct site/insertion/objective/extraction/weather/enemy
+  layout, runtime spawn/objective/extraction/enemy placement, partial/legacy
+  fallback, sparse remote landmarks + dense active sector + streaming upgrade
+  on approach, all-site clearance/world build, scatter cap/scene bound.
 - `tests/unit/mission_hud_test.gd`: compact HUD layout/size bounds, edge
   anchors/margins, pointer-transparent controls, muted palette, objective
   tracker and eliminate count, vitals/low-health/downed/KIA + vignette,
@@ -378,7 +404,7 @@ Automated tests and a headless/Forward+ boot probe do **not** prove visual or
 performance quality. Before V1-027/V1-020 exit, record manual QA on reference
 hardware with:
 
-1. Palette/contrast review of all three weather presets in each objective
+1. Palette/contrast review of all four weather presets in each objective
    site; confirm no flat/plastic hero surfaces and no neon markers.
 2. Wetness/puddle/reflection read, fog bank softness, no hard fog-volume edges
    or banding.
@@ -398,9 +424,11 @@ hardware with:
    hover/pressed/focus/disabled visibility, 3D preview framing, reveal modal,
    lobby squad slots, results banner/manifest density, and keyboard focus order.
    Automated tests (`tests/unit/ui_polish_test.gd`) do not replace this check.
-7. 1080p frame-time capture at staging, village, strongpoint and extraction
-   under peak battle FX on the reference GPU; tune SSAO/volumetric fog/particle
-   budgets and record measured results (V1-027).
+7. 1080p frame-time capture at staging, village, strongpoint, depot, woodland
+   farmstead and extraction under peak battle FX on the reference GPU; tune
+   SSAO/volumetric fog/particle/scatter budgets and record measured results
+   (V1-027). Manual visual/performance QA of the 1 km map, session layout and
+   streaming upgrade is still pending.
 
 ## Planned Follow-ups
 

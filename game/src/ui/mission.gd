@@ -10,56 +10,9 @@ var _mouse_sensitivity := 0.002
 const SHOOT_RANGE := 80.0
 const CONTACT_DAMAGE_COOLDOWN := 0.75
 
-# Large 120m battlefield layout shared by all mission templates.
-const MAP_HALF_EXTENT := 60.0
-const MAP_GROUND_SIZE := 124.0
-const PLAYER_SPAWN_POSITIONS := [
-	Vector3(0, 1.2, 48),
-	Vector3(2.4, 1.2, 48),
-	Vector3(-2.4, 1.2, 48),
-	Vector3(4.8, 1.2, 48),
-]
-const OBJECTIVE_POSITIONS := [
-	Vector3(-34, 0.5, 12),
-	Vector3(4, 0.5, -38),
-	Vector3(42, 0.5, 26),
-]
-const EXTRACTION_POSITION := Vector3(42, 0, 26)
-const ENEMY_SPAWN_POSITIONS := [
-	Vector3(-25, 1.0, 8.0),
-	Vector3(2, 1.0, -12),
-	Vector3(6, 1.0, -30),
-]
-const REINFORCEMENT_SPAWN_POSITIONS := [
-	Vector3(-46, 1.0, 34),
-	Vector3(20, 1.0, -44),
-	Vector3(50, 1.0, 4),
-]
-const VILLAGE_CENTER := Vector3(-34, 0, 12)
-const STRONGPOINT_CENTER := Vector3(4, 0, -38)
-const STAGING_CENTER := Vector3(0, 0, 48)
-
-# Shared road network (start, end, width). Used for geometry and scatter clearance.
-const ROAD_SEGMENTS := [
-	[Vector3(0, 0, 58), Vector3(0, 0, -8), 5.0],
-	[Vector3(0, 0, -8), Vector3(4, 0, -38), 4.6],
-	[Vector3(0, 0, 6), Vector3(-34, 0, 12), 4.0],
-	[Vector3(0, 0, 26), Vector3(42, 0, 26), 4.0],
-	[Vector3(-34, 0, 12), Vector3(-30, 0, 42), 3.0],
-	[Vector3(4, 0, -38), Vector3(26, 0, -46), 3.0],
-]
-
-# Field patches (center, size, yaw, palette color key).
-const FIELD_PATCHES := [
-	[Vector3(24, 0, 26), Vector2(26, 18), -8.0, "field_dry"],
-	[Vector3(-10, 0, 34), Vector2(22, 16), 12.0, "field_olive"],
-	[Vector3(28, 0, -22), Vector2(22, 20), 6.0, "field_green"],
-	[Vector3(-38, 0, -22), Vector2(18, 22), -12.0, "field_dry"],
-	[Vector3(-40, 0, 36), Vector2(20, 16), 4.0, "field_green"],
-	[Vector3(22, 0, -48), Vector2(22, 12), -3.0, "field_olive"],
-	[Vector3(14, 0, 8), Vector2(16, 12), -18.0, "field_green"],
-	[Vector3(-26, 0, -12), Vector2(14, 12), 16.0, "field_olive"],
-]
+# Shared 1 km x 1 km battlefield bounds (also defined in game/data/maps.json).
+const MAP_HALF_EXTENT := 512.0
+const MAP_GROUND_SIZE := 1028.0
 
 const TEXTURE_DIR := "res://game/assets/textures/"
 const GROUND_TILE_M := 4.0
@@ -67,22 +20,17 @@ const POST_PROCESS_SHADER_PATH := "res://game/shaders/post_process.gdshader"
 const SKY_SHADER_PATH := "res://game/shaders/overcast_sky.gdshader"
 const TERRAIN_SHADER_PATH := "res://game/shaders/terrain_ground.gdshader"
 const WATER_SHADER_PATH := "res://game/shaders/water_surface.gdshader"
-const OUTER_TERRAIN_EXTENT := 168.0
-const OUTER_TERRAIN_STEP := 6.0
-const POND_CENTER := Vector3(34, 0, -7)
-const POND_RADIUS := Vector2(5.4, 3.5)
-const CREEK_POINTS := [
-	Vector3(58.5, 0, -20.0),
-	Vector3(53.5, 0, -17.0),
-	Vector3(48.0, 0, -14.6),
-	Vector3(43.0, 0, -12.0),
-	Vector3(38.6, 0, -9.6),
-	Vector3(35.0, 0, -7.6),
-]
-const MAX_CROP_INSTANCES := 216
-const MAX_BOUNDARY_INSTANCES := 44
-const MAX_DISTANT_TREES := 140
-const MAX_HORIZON_CRATERS := 18
+const OUTER_TERRAIN_EXTENT := 768.0
+const OUTER_TERRAIN_STEP := 16.0
+const MAX_CROP_INSTANCES := 1280
+const MAX_BOUNDARY_INSTANCES := 128
+const MAX_DISTANT_TREES := 240
+const MAX_TREELINE_INSTANCES := 260
+const MAX_GRASS_INSTANCES := 720
+const MAX_ROCK_INSTANCES := 140
+const MAX_BUSH_INSTANCES := 120
+const MAX_POND_REEDS := 96
+const MAX_HORIZON_CRATERS := 28
 const BASE_CAMERA_FOV := 75.0
 const ADS_SENSITIVITY_SCALE := 0.62
 const MAX_IMPACT_DECALS := 24
@@ -90,10 +38,12 @@ const MAX_TRANSIENT_FX := 48
 const AMBIENT_FX_CAP := 8
 const MAX_FOG_BANKS := 6
 const AMBIENT_BATTLE_EVENT_COUNT := 24
+const SITE_STREAM_RADIUS := 420.0
 const WEATHER_MISSION_PRESETS := {
 	"wwii_patrol": "overcast_dawn",
 	"wwii_strongpoint": "mud_rain",
 	"wwii_supply_raid": "dusk_ember",
+	"wwii_woodland_ambush": "misty_dawn",
 }
 const WEATHER_ERA_FALLBACKS := {
 	"wwii": "overcast_dawn",
@@ -139,6 +89,16 @@ var _enemies: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
 var _content := ContentService.new()
 var _mission_def: Dictionary = {}
+var _layout: Dictionary = {}
+var _map_half_extent := MAP_HALF_EXTENT
+var _map_ground_size := MAP_GROUND_SIZE
+var _map_outer_extent := OUTER_TERRAIN_EXTENT
+var _map_outer_step := OUTER_TERRAIN_STEP
+var _remote_site_roots: Dictionary = {}
+var _remote_sites_built: Dictionary = {}
+var _stream_timer := 0.0
+var _weather_dust: CPUParticles3D
+var _site_prop_guard_enabled := true
 var _contact_damage_timer := 0.0
 var _player_hit_invuln := 0.0
 var _weapon_id := ""
@@ -262,6 +222,16 @@ func _ready() -> void:
 	_build_briefing_overlay()
 	_apply_mouse_mode()
 	_refresh_hud()
+
+
+func _process(delta: float) -> void:
+	if _layout.is_empty() or _player == null:
+		return
+	_stream_timer -= delta
+	if _stream_timer > 0.0:
+		return
+	_stream_timer = 0.5
+	_update_world_streaming()
 
 
 func _notification(what: int) -> void:
@@ -588,6 +558,7 @@ func _update_camera_motion(delta: float) -> void:
 
 
 func _build_world() -> void:
+	var layout := _ensure_layout()
 	var era := "wwii"
 	if GameState.active_contract != null:
 		era = str(GameState.active_contract.era)
@@ -595,25 +566,63 @@ func _build_world() -> void:
 	var palette := _apply_weather_to_palette(_environment_palette(era), _active_weather)
 	_world_palette = palette
 	_build_environment(palette)
-	_build_ground_and_fields(palette)
-	_build_water_feature(palette)
-	_build_terrain_relief(palette)
-	_build_roads(palette)
-	_build_field_puddles(palette)
-	_build_staging_area(palette)
-	_build_village(palette)
-	_build_strongpoint(palette)
-	_build_extraction_dressing(palette)
-	_build_battlefield_dressing()
-	_build_living_world(palette)
-	_build_horizon_vista(era, palette)
-	_build_tree_lines()
-	_build_field_boundaries_and_crops(palette)
-	_build_ground_scatter(palette)
+	_build_ground_and_fields(palette, layout)
+	_build_water_feature(palette, layout)
+	_build_terrain_relief(palette, layout)
+	_build_roads(palette, layout)
+	_build_field_puddles(palette, layout)
+	_build_crossroads(palette, layout)
+	_build_sites(palette, layout)
+	_build_living_world(palette, layout)
+	_build_horizon_vista(era, palette, layout)
+	_build_tree_lines(layout)
+	_build_field_boundaries_and_crops(palette, layout)
+	_build_ground_scatter(palette, layout)
 	_build_atmosphere_particles(palette)
-	_build_fog_banks(palette, _active_weather)
+	_build_fog_banks(palette, _active_weather, layout)
 	_build_post_process(palette)
 	_build_ambient_battle_plan()
+
+
+func _ensure_layout(force: bool = false) -> Dictionary:
+	if not _layout.is_empty() and not force:
+		return _layout
+	var era := "wwii"
+	var mission_id := str(_mission_def.get("id", ""))
+	var contract_id := ""
+	if GameState.active_contract != null:
+		era = str(GameState.active_contract.era)
+		if mission_id == "":
+			mission_id = str(GameState.active_contract.mission_id)
+		if mission_id == "":
+			mission_id = str(GameState.active_contract.id)
+		contract_id = str(GameState.active_contract.id)
+	var source_def: Dictionary = _mission_def
+	if str(source_def.get("map_id", "")) == "" or str(source_def.get("site_id", "")) == "":
+		var content_id := str(source_def.get("id", mission_id))
+		var resolved := _content.get_mission_for_contract(content_id, contract_id, era)
+		if not resolved.is_empty():
+			source_def = resolved.duplicate(true)
+			if mission_id == "":
+				mission_id = str(source_def.get("id", ""))
+	var map_id := str(source_def.get("map_id", ""))
+	var site_id := str(source_def.get("site_id", ""))
+	var map_def := _content.get_map(map_id)
+	if map_def.is_empty():
+		map_def = _content.get_default_map()
+	if map_def.is_empty():
+		_layout = MissionLayout.fallback_legacy(source_def, era, contract_id)
+	else:
+		if site_id == "" or _content.get_map_site(str(map_def.get("id", map_id)), site_id).is_empty():
+			var default_site := _content.get_default_site_for_map(map_def)
+			if not default_site.is_empty():
+				site_id = str(default_site.get("id", ""))
+		_layout = MissionLayout.from_defs(map_def, site_id, source_def, era, contract_id)
+	_map_half_extent = float(_layout.get("half_extent", MAP_HALF_EXTENT))
+	_map_ground_size = float(_layout.get("ground_size", MAP_GROUND_SIZE))
+	_map_outer_extent = float(_layout.get("outer_terrain_extent", OUTER_TERRAIN_EXTENT))
+	_map_outer_step = float(_layout.get("outer_terrain_step", OUTER_TERRAIN_STEP))
+	return _layout
 
 
 func _weather_preset_defs() -> Dictionary:
@@ -627,7 +636,7 @@ func _weather_preset_defs() -> Dictionary:
 			"sun_tint": Color(1.0, 0.98, 0.94, 1.0),
 			"sun_energy_scale": 1.0,
 			"ambient_scale": 1.0,
-			"volumetric_density": 0.008,
+			"volumetric_density": 0.0011,
 			"volumetric_albedo": Color(0.78, 0.80, 0.80, 1.0),
 			"mist_density": 0.045,
 			"dust_color": Color(0.84, 0.81, 0.73, 1.0),
@@ -646,7 +655,7 @@ func _weather_preset_defs() -> Dictionary:
 			"sun_tint": Color(0.88, 0.92, 0.96, 1.0),
 			"sun_energy_scale": 0.72,
 			"ambient_scale": 1.05,
-			"volumetric_density": 0.013,
+			"volumetric_density": 0.0018,
 			"volumetric_albedo": Color(0.70, 0.74, 0.76, 1.0),
 			"mist_density": 0.060,
 			"dust_color": Color(0.68, 0.72, 0.75, 1.0),
@@ -665,7 +674,7 @@ func _weather_preset_defs() -> Dictionary:
 			"sun_tint": Color(1.0, 0.86, 0.72, 1.0),
 			"sun_energy_scale": 0.86,
 			"ambient_scale": 0.94,
-			"volumetric_density": 0.010,
+			"volumetric_density": 0.0014,
 			"volumetric_albedo": Color(0.78, 0.74, 0.68, 1.0),
 			"mist_density": 0.050,
 			"dust_color": Color(0.80, 0.75, 0.66, 1.0),
@@ -674,6 +683,25 @@ func _weather_preset_defs() -> Dictionary:
 			"grain": 0.035,
 			"desaturate": 0.08,
 			"contrast": 1.05,
+		},
+		"misty_dawn": {
+			"label": "Misty Dawn",
+			"wetness": 0.55,
+			"rain_amount": 0,
+			"fog_density_scale": 1.40,
+			"fog_color": Color(0.55, 0.59, 0.60, 1.0),
+			"sun_tint": Color(0.90, 0.94, 0.97, 1.0),
+			"sun_energy_scale": 0.78,
+			"ambient_scale": 1.0,
+			"volumetric_density": 0.0016,
+			"volumetric_albedo": Color(0.74, 0.78, 0.80, 1.0),
+			"mist_density": 0.070,
+			"dust_color": Color(0.74, 0.78, 0.78, 1.0),
+			"wind": Vector3(0.18, 0.02, 0.12),
+			"vignette": 0.28,
+			"grain": 0.032,
+			"desaturate": 0.09,
+			"contrast": 1.04,
 		},
 	}
 
@@ -685,6 +713,8 @@ func _weather_preset_for_mission(mission_id: String, era: String = "wwii") -> Di
 		explicit = str(_mission_def.get("weather", ""))
 		if explicit == "":
 			explicit = str(_mission_def.get("atmosphere", ""))
+	if explicit == "" and not _layout.is_empty():
+		explicit = str(_layout.get("weather", ""))
 	var preset_id := ""
 	if explicit != "" and defs.has(explicit):
 		preset_id = explicit
@@ -758,8 +788,8 @@ func _environment_palette(era: String) -> Dictionary:
 			"sun_energy": 0.92,
 			"ambient_energy": 0.78,
 			"fog_color": Color(0.56, 0.60, 0.61, 1.0),
-			"fog_density": 0.0080,
-			"fog_aerial": 0.50,
+			"fog_density": 0.00058,
+			"fog_aerial": 0.52,
 			"fog_sky": 0.55,
 			"fog_sun_scatter": 0.10,
 			"tonemap_exposure": 1.0,
@@ -791,7 +821,7 @@ func _environment_palette(era: String) -> Dictionary:
 			"sun_energy": 1.22,
 			"ambient_energy": 0.68,
 			"fog_color": Color(0.64, 0.60, 0.50, 1.0),
-			"fog_density": 0.0060,
+			"fog_density": 0.00042,
 			"fog_aerial": 0.50,
 			"fog_sky": 0.45,
 			"fog_sun_scatter": 0.20,
@@ -823,7 +853,7 @@ func _environment_palette(era: String) -> Dictionary:
 		"sun_energy": 1.12,
 		"ambient_energy": 0.74,
 		"fog_color": Color(0.56, 0.57, 0.54, 1.0),
-		"fog_density": 0.0072,
+		"fog_density": 0.00052,
 		"fog_aerial": 0.55,
 		"fog_sky": 0.48,
 		"fog_sun_scatter": 0.16,
@@ -902,8 +932,8 @@ func _build_environment(palette: Dictionary) -> void:
 	environment.fog_sky_affect = float(palette.get("fog_sky", 0.48))
 	environment.fog_aerial_perspective = float(palette.get("fog_aerial", 0.55))
 	environment.fog_sun_scatter = float(palette.get("fog_sun_scatter", 0.16))
-	environment.fog_height = 2.4
-	environment.fog_height_density = 0.12
+	environment.fog_height = 8.0
+	environment.fog_height_density = 0.025
 	# Forward+ grounded lighting: contact shading in the trenches and around
 	# cover, restrained HDR glow for lamps/embers/muzzle flashes and low-density
 	# volumetric haze so the sun reads through the overcast air. SSR/SSIL/SDFGI
@@ -936,12 +966,12 @@ func _build_environment(palette: Dictionary) -> void:
 	environment.set_glow_level(5, 0.1)
 	environment.set_glow_level(6, 0.0)
 	environment.volumetric_fog_enabled = true
-	environment.volumetric_fog_density = float(weather.get("volumetric_density", 0.008))
+	environment.volumetric_fog_density = float(weather.get("volumetric_density", 0.0011))
 	environment.volumetric_fog_albedo = weather.get("volumetric_albedo", Color(0.78, 0.80, 0.80, 1.0))
 	environment.volumetric_fog_emission = Color(0.0, 0.0, 0.0, 1.0)
 	environment.volumetric_fog_emission_energy = 0.0
 	environment.volumetric_fog_anisotropy = 0.55
-	environment.volumetric_fog_length = 128.0
+	environment.volumetric_fog_length = 900.0
 	environment.volumetric_fog_detail_spread = 1.6
 	environment.volumetric_fog_gi_inject = 0.1
 	environment.volumetric_fog_ambient_inject = 0.2
@@ -1003,6 +1033,19 @@ func _weather_sky_params(preset_id: String) -> Dictionary:
 				"fire_azimuth": 154.0,
 				"cloud_dark_mul": 0.64,
 				"cloud_light_mul": 1.04,
+			}
+		"misty_dawn":
+			return {
+				"cloud_coverage": 0.87,
+				"cloud_speed": 0.008,
+				"cloud_scale": 2.6,
+				"horizon_break": 0.34,
+				"sun_glow": 0.34,
+				"haze": 0.88,
+				"fire_glow": 0.18,
+				"fire_azimuth": 222.0,
+				"cloud_dark_mul": 0.66,
+				"cloud_light_mul": 0.96,
 			}
 		_:
 			return {
@@ -1185,16 +1228,21 @@ func _water_material(tint: Color, murk: float = 0.35, opacity: float = 0.82, rip
 	return mat
 
 
+static var _outer_terrain_mesh_cache: Dictionary = {}
+
+
 func _outer_terrain_height(x: float, z: float) -> float:
 	var inner := maxf(absf(x), absf(z))
-	if inner <= 63.0:
+	var flat := _map_half_extent + 8.0
+	if inner <= flat:
 		return -0.06
-	var rolling := sin(x * 0.047 + 1.3) * cos(z * 0.039 - 0.4) * 1.55 + sin((x + z) * 0.021 + 2.1) * 0.95 + sin(x * 0.11 - z * 0.083) * 0.32
-	var low := smoothstep(63.0, 76.0, inner) * (0.85 + rolling * 0.45)
-	var mid := smoothstep(76.0, 112.0, inner) * (2.2 + rolling * 0.85)
-	var high := smoothstep(104.0, 166.0, inner) * (7.2 + sin(x * 0.031 + z * 0.017) * 2.4 + rolling * 1.15)
-	var north := (1.0 - smoothstep(-164.0, -90.0, z)) * (4.6 + sin(x * 0.05 + 0.7) * 1.8)
-	var south := smoothstep(96.0, 164.0, z) * (2.4 + sin(x * 0.04) * 0.9)
+	var outer := maxf(_map_outer_extent, flat + 24.0)
+	var rolling := sin(x * 0.011 + 1.3) * cos(z * 0.009 - 0.4) * 3.0 + sin((x + z) * 0.007 + 2.1) * 1.8 + sin(x * 0.023 - z * 0.017 + 0.8) * 0.6
+	var low := smoothstep(flat, flat + 40.0, inner) * (2.0 + rolling * 0.55)
+	var mid := smoothstep(flat + 30.0, flat + 130.0, inner) * (5.5 + rolling * 0.95)
+	var high := smoothstep(flat + 120.0, outer - 8.0, inner) * (14.0 + sin(x * 0.008 + z * 0.006) * 4.0 + rolling * 1.6)
+	var north := (1.0 - smoothstep(-outer, -outer + 140.0, z)) * (9.0 + sin(x * 0.009 + 0.7) * 3.0)
+	var south := smoothstep(outer - 160.0, outer - 8.0, z) * (4.0 + sin(x * 0.008) * 1.5)
 	return -0.06 + maxf(0.0, low + mid + high + north + south)
 
 
@@ -1202,37 +1250,47 @@ func _build_outer_terrain(palette: Dictionary) -> MeshInstance3D:
 	var existing := get_node_or_null("OuterTerrain") as MeshInstance3D
 	if existing != null:
 		return existing
-	var steps := int(round(OUTER_TERRAIN_EXTENT * 2.0 / OUTER_TERRAIN_STEP))
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for iz in range(steps + 1):
-		var z := -OUTER_TERRAIN_EXTENT + float(iz) * OUTER_TERRAIN_STEP
-		for ix in range(steps + 1):
-			var x := -OUTER_TERRAIN_EXTENT + float(ix) * OUTER_TERRAIN_STEP
-			var y := _outer_terrain_height(x, z)
-			var e := 1.5
-			var hx := _outer_terrain_height(x + e, z) - _outer_terrain_height(x - e, z)
-			var hz := _outer_terrain_height(x, z + e) - _outer_terrain_height(x, z - e)
-			st.set_normal(Vector3(-hx, 2.0 * e, -hz).normalized())
-			st.set_uv(Vector2(x, z) / 6.0)
-			st.add_vertex(Vector3(x, y, z))
-	for iz in range(steps):
-		for ix in range(steps):
-			var i0 := iz * (steps + 1) + ix
-			var i1 := i0 + 1
-			var i2 := i0 + (steps + 1)
-			var i3 := i2 + 1
-			st.add_index(i0)
-			st.add_index(i1)
-			st.add_index(i2)
-			st.add_index(i1)
-			st.add_index(i3)
-			st.add_index(i2)
-	st.generate_tangents()
-	var mesh := st.commit()
+	if _layout.is_empty():
+		_ensure_layout()
+	var extent := _map_outer_extent
+	var step := _map_outer_step
+	var cache_key := "%.2f|%.2f" % [extent, step]
+	var mesh: ArrayMesh = null
+	if _outer_terrain_mesh_cache.has(cache_key):
+		mesh = _outer_terrain_mesh_cache[cache_key] as ArrayMesh
+	else:
+		var steps := maxi(4, int(round(extent * 2.0 / step)))
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for iz in range(steps + 1):
+			var z := -extent + float(iz) * step
+			for ix in range(steps + 1):
+				var x := -extent + float(ix) * step
+				var y := _outer_terrain_height(x, z)
+				var e := 2.0
+				var hx := _outer_terrain_height(x + e, z) - _outer_terrain_height(x - e, z)
+				var hz := _outer_terrain_height(x, z + e) - _outer_terrain_height(x, z - e)
+				st.set_normal(Vector3(-hx, 2.0 * e, -hz).normalized())
+				st.set_uv(Vector2(x, z) / 8.0)
+				st.add_vertex(Vector3(x, y, z))
+		for iz in range(steps):
+			for ix in range(steps):
+				var i0 := iz * (steps + 1) + ix
+				var i1 := i0 + 1
+				var i2 := i0 + (steps + 1)
+				var i3 := i2 + 1
+				st.add_index(i0)
+				st.add_index(i1)
+				st.add_index(i2)
+				st.add_index(i1)
+				st.add_index(i3)
+				st.add_index(i2)
+		st.generate_tangents()
+		mesh = st.commit()
+		_outer_terrain_mesh_cache[cache_key] = mesh
 	var outer_mat := _terrain_material(
 		palette["outer_ground"], palette["mud"], palette["dirt"], palette["wall_color"],
-		palette["fog_color"], _weather_wetness(), 0.24, 0.10, 0.85, 0.1667, 0.8
+		palette["fog_color"], _weather_wetness(), 0.24, 0.10, 0.85, 0.25, 0.8
 	)
 	var mi := MeshInstance3D.new()
 	mi.name = "OuterTerrain"
@@ -1495,7 +1553,7 @@ func _add_road_segment(a: Vector3, b: Vector3, width: float, color: Color, palet
 	puddle_mesh.height = 0.012
 	puddle_mesh.radial_segments = 14
 	puddle_mesh.rings = 1
-	var steps := int(maxf(1.0, length / 4.8))
+	var steps := clampi(int(length / 18.0), 1, 8)
 	for i in range(steps):
 		var t := (float(i) + 0.5) / float(steps)
 		var pz := (t - 0.5) * length
@@ -1505,7 +1563,7 @@ func _add_road_segment(a: Vector3, b: Vector3, width: float, color: Color, palet
 		puddle.material_override = _water_material(puddle_mat, 0.5, 0.78, 0.28, 0.4, 0.02, 0.015)
 		puddle.position = Vector3(side * width * 0.24, 0.092, pz)
 		puddle.rotation.y = float(i) * 1.1
-		puddle.scale = Vector3(0.42 + 0.10 * float(i % 3), 1.0, 0.95 + 0.22 * float((i + 1) % 3))
+		puddle.scale = Vector3(0.85 + 0.22 * float(i % 3), 1.0, 1.7 + 0.45 * float((i + 1) % 3))
 		puddle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(puddle)
 
@@ -1774,106 +1832,84 @@ func _add_box_textured(pos: Vector3, size: Vector3, color: Color, with_collision
 	return body
 
 
-func _build_ground_and_fields(palette: Dictionary) -> void:
-	# Heightfield terrain beyond the perimeter wall (with collision) embeds the
-	# playable lane in a much larger rolling battlefield.
+func _build_ground_and_fields(palette: Dictionary, layout: Dictionary) -> void:
+	# Heightfield terrain beyond the playable 1 km square embeds it in a wider
+	# low-detail outer battlefield with rolling rims and ridges.
 	_build_outer_terrain(palette)
-	var ground_body := _add_box_textured(Vector3(0, -0.5, 0), Vector3(MAP_GROUND_SIZE, 1.0, MAP_GROUND_SIZE), palette["ground_color"], true, "ground_grass", 4.0, 0.97)
+	var ground_size := float(layout.get("ground_size", _map_ground_size))
+	var ground_body := _add_box_textured(Vector3(0, -0.5, 0), Vector3(ground_size, 1.0, ground_size), palette["ground_color"], true, "ground_grass", 4.0, 0.97)
 	var ground_mesh := ground_body.get_child(0) as MeshInstance3D
 	if ground_mesh != null:
 		ground_mesh.material_override = _terrain_material(
 			palette["ground_color"], palette["mud"], palette["dirt"], palette["wall_color"],
 			palette["fog_color"], _weather_wetness(), 0.30, 0.10, 0.0, 0.25, 0.9
 		)
-	var half := MAP_HALF_EXTENT
+	var half := float(layout.get("half_extent", _map_half_extent))
 	var wall_color: Color = palette["wall_color"]
 	var wall_h := 2.7
 	_add_box_textured(Vector3(0.0, wall_h * 0.5, -half - 0.5), Vector3(half * 2.0 + 2.0, wall_h, 1.0), wall_color, true, "rock", 3.0)
 	_add_box_textured(Vector3(0.0, wall_h * 0.5, half + 0.5), Vector3(half * 2.0 + 2.0, wall_h, 1.0), wall_color, true, "rock", 3.0)
 	_add_box_textured(Vector3(-half - 0.5, wall_h * 0.5, 0.0), Vector3(1.0, wall_h, half * 2.0 + 2.0), wall_color, true, "rock", 3.0)
 	_add_box_textured(Vector3(half + 0.5, wall_h * 0.5, 0.0), Vector3(1.0, wall_h, half * 2.0 + 2.0), wall_color, true, "rock", 3.0)
-	# Weathered coping stones along the wall top give the boundary a built silhouette.
 	var coping: Color = wall_color.lightened(0.10)
 	_add_box_textured(Vector3(0.0, wall_h + 0.08, -half - 0.5), Vector3(half * 2.0 + 2.4, 0.16, 1.28), coping, false, "rock", 2.2)
 	_add_box_textured(Vector3(0.0, wall_h + 0.08, half + 0.5), Vector3(half * 2.0 + 2.4, 0.16, 1.28), coping, false, "rock", 2.2)
 	_add_box_textured(Vector3(-half - 0.5, wall_h + 0.08, 0.0), Vector3(1.28, 0.16, half * 2.0 + 2.4), coping, false, "rock", 2.2)
 	_add_box_textured(Vector3(half + 0.5, wall_h + 0.08, 0.0), Vector3(1.28, 0.16, half * 2.0 + 2.4), coping, false, "rock", 2.2)
 
-	# Layered field patches break up the 120m ground plane with muted crop shades.
-	for i in range(FIELD_PATCHES.size()):
-		var field: Array = FIELD_PATCHES[i]
-		var field_color: Color = palette[str(field[3])]
-		var fpos: Vector3 = field[0]
-		var fsize: Vector2 = field[1]
-		_add_ground_patch(fpos, fsize, float(field[2]), field_color, 0.014, "ground_grass", 0.97)
-		# Add a ploughed inner strip and a drier edge band for tonal layering.
-		_add_ground_patch(fpos + Vector3(-fsize.x * 0.18, 0.0, fsize.y * 0.16), Vector2(fsize.x * 0.56, fsize.y * 0.46), float(field[2]) + 3.0, palette["soil_dark"].lightened(0.10), 0.018, "ground_dirt", 0.98)
-		_add_ground_patch(fpos + Vector3(fsize.x * 0.28, 0.0, -fsize.y * 0.22), Vector2(fsize.x * 0.34, fsize.y * 0.38), float(field[2]) - 4.0, (field_color as Color).darkened(0.08), 0.019, "ground_grass", 0.97)
+	var fields: Array = layout.get("fields", [])
+	for i in range(fields.size()):
+		var field: Dictionary = fields[i]
+		var field_color: Color = palette[str(field.get("kind", "field_olive"))]
+		var fpos: Vector3 = field.get("center", Vector3.ZERO)
+		var fsize: Vector2 = field.get("size", Vector2(20.0, 20.0))
+		var fyaw := float(field.get("yaw", 0.0))
+		_add_ground_patch(fpos, fsize, fyaw, field_color, 0.014, "ground_grass", 0.97)
+		_add_ground_patch(fpos + Vector3(-fsize.x * 0.18, 0.0, fsize.y * 0.16), Vector2(fsize.x * 0.56, fsize.y * 0.46), fyaw + 3.0, palette["soil_dark"].lightened(0.10), 0.018, "ground_dirt", 0.98)
+		_add_ground_patch(fpos + Vector3(fsize.x * 0.28, 0.0, -fsize.y * 0.22), Vector2(fsize.x * 0.34, fsize.y * 0.38), fyaw - 4.0, field_color.darkened(0.08), 0.019, "ground_grass", 0.97)
 
-	# Churned mud around defensive lines, village approaches and shell craters.
 	var mud: Color = palette["mud"]
 	var puddle: Color = palette["puddle"]
-	var mud_patches := [
-		[Vector3(-6, 0, -30), Vector2(8.0, 4.6), -6.0],
-		[Vector3(14, 0, -30), Vector2(7.2, 4.4), 9.0],
-		[Vector3(-18, 0, 17), Vector2(5.8, 3.8), -24.0],
-		[Vector3(28, 0, 12), Vector2(5.4, 3.2), 18.0],
-		[Vector3(-1, 0, 24), Vector2(4.6, 2.6), 5.0],
-		[Vector3(20, 0, 26), Vector2(4.4, 2.3), -4.0],
-		[Vector3(-20, 0, 12), Vector2(4.8, 2.8), 8.0],
-		[Vector3(-30, 0, 35), Vector2(3.8, 2.6), -10.0],
-		[Vector3(4, 0, -24), Vector2(3.8, 2.6), 12.0],
-		[Vector3(-36, 0, -24), Vector2(4.6, 2.8), -14.0],
-	]
+	var mud_patches: Array = layout.get("mud_patches", [])
 	for i in range(mud_patches.size()):
-		var mp: Array = mud_patches[i]
-		var mpos: Vector3 = mp[0]
-		var mrad: Vector2 = mp[1]
-		var myaw := float(mp[2])
+		var mp: Dictionary = mud_patches[i]
+		var mpos: Vector3 = mp.get("center", Vector3.ZERO)
+		var mrad: Vector2 = mp.get("size", Vector2(4.0, 3.0))
+		var myaw := float(mp.get("yaw", 0.0))
 		_add_ground_ellipse(mpos, mrad, myaw, mud, 0.021, "ground_mud", 0.60, 0.02)
-		# Cross patches make the mud edge read less circular.
 		_add_ground_ellipse(mpos + Vector3(mrad.x * 0.32, 0.0, -mrad.y * 0.22), Vector2(mrad.x * 0.62, mrad.y * 0.72), myaw + 34.0, mud.darkened(0.05), 0.023, "ground_mud", 0.58, 0.03)
 		_add_ground_ellipse(mpos + Vector3(-mrad.x * 0.12, 0.0, mrad.y * 0.10), Vector2(mrad.x * 0.52, mrad.y * 0.40), myaw - 12.0, puddle, 0.029, "water", 0.08, 0.08)
 
-	var craters := [
-		[Vector3(-6, 0, 24), 1.4],
-		[Vector3(14, 0, 8), 1.2],
-		[Vector3(-12, 0, -10), 1.4],
-		[Vector3(28, 0, -26), 1.5],
-		[Vector3(-42, 0, 14), 1.2],
-		[Vector3(10, 0, -26), 1.3],
-		[Vector3(-28, 0, 5), 1.2],
-		[Vector3(22, 0, 34), 1.1],
-		[Vector3(-18, 0, -38), 1.35],
-		[Vector3(34, 0, 4), 1.25],
-		[Vector3(-48, 0, 28), 1.1],
-		[Vector3(12, 0, 40), 1.1],
-	]
+	var craters: Array = layout.get("craters", [])
+	var crater_avoid := _base_avoid_zones(layout)
+	crater_avoid.append_array(_water_avoid_zones(layout))
 	for crater in craters:
-		_add_crater(crater[0], float(crater[1]), palette)
-	# Deterministic shell-pocked no-man's-land craters scattered between routes.
-	var crater_avoid := _base_avoid_zones()
-	crater_avoid.append_array(_water_avoid_zones())
-	for crater in craters:
-		crater_avoid.append([Vector3((crater[0] as Vector3).x, 0.0, (crater[0] as Vector3).z), 2.4])
-	var extra_rng := RandomNumberGenerator.new()
-	extra_rng.seed = 78123
-	var extra_crater_positions := _scatter_positions(78211, MAX_HORIZON_CRATERS, 54.0, 2.2, crater_avoid)
+		var crater_def: Dictionary = crater
+		var cpos: Vector3 = crater_def.get("center", Vector3.ZERO)
+		_add_crater(cpos, float(crater_def.get("radius", 1.2)), palette)
+		crater_avoid.append([Vector3(cpos.x, 0.0, cpos.z), 2.8])
+	var crater_rng := RandomNumberGenerator.new()
+	crater_rng.seed = 78123
+	var extra_crater_positions := _scatter_positions(78211, MAX_HORIZON_CRATERS, half - 10.0, 2.4, crater_avoid, layout)
 	for i in range(extra_crater_positions.size()):
 		var extra_pos := extra_crater_positions[i]
-		_add_crater(extra_pos, extra_rng.randf_range(0.62, 1.25), palette)
+		_add_crater(extra_pos, crater_rng.randf_range(0.9, 2.1), palette)
 
 
-func _build_roads(palette: Dictionary) -> void:
+func _build_roads(palette: Dictionary, layout: Dictionary) -> void:
 	var dirt: Color = palette["dirt"]
-	for seg in ROAD_SEGMENTS:
-		_add_road_segment(seg[0], seg[1], float(seg[2]), dirt, palette)
+	for raw_road in layout.get("roads", []):
+		if typeof(raw_road) != TYPE_DICTIONARY:
+			continue
+		var road: Dictionary = raw_road
+		_add_road_segment(road.get("a", Vector3.ZERO), road.get("b", Vector3.ZERO), float(road.get("width", 4.0)), dirt, palette)
 
 
-func _build_terrain_relief(palette: Dictionary) -> void:
+func _build_terrain_relief(palette: Dictionary, layout: Dictionary) -> void:
 	var root := Node3D.new()
 	root.name = "TerrainRelief"
 	add_child(root)
+	var half := float(layout.get("half_extent", _map_half_extent))
 	var grass_tint: Color = (palette["field_olive"] as Color).darkened(0.12)
 	var soil_tint: Color = (palette["soil_dark"] as Color).lightened(0.04)
 	var mound_mesh := SphereMesh.new()
@@ -1881,15 +1917,16 @@ func _build_terrain_relief(palette: Dictionary) -> void:
 	mound_mesh.height = 1.0
 	mound_mesh.radial_segments = 16
 	mound_mesh.rings = 8
+	var edge := half - 6.0
 	var berms := [
-		[Vector3(-57.6, -0.18, 28.0), Vector3(3.0, 1.0, 32.0), 4.0, "ground_grass", grass_tint],
-		[Vector3(57.5, -0.20, -18.0), Vector3(3.0, 1.05, 36.0), -6.0, "ground_grass", grass_tint],
-		[Vector3(-18.0, -0.22, -57.5), Vector3(34.0, 0.95, 3.0), 2.0, "ground_grass", grass_tint],
-		[Vector3(20.0, -0.20, 57.5), Vector3(28.0, 1.0, 3.0), -3.0, "ground_dirt", soil_tint],
-		[Vector3(-47.0, -0.16, -43.0), Vector3(9.0, 0.95, 6.0), 24.0, "ground_grass", grass_tint],
-		[Vector3(42.0, -0.16, 44.0), Vector3(10.0, 0.95, 6.5), -18.0, "ground_grass", grass_tint],
-		[Vector3(-52.0, -0.18, 52.0), Vector3(8.0, 1.0, 7.0), 12.0, "ground_dirt", soil_tint],
-		[Vector3(52.0, -0.18, -44.0), Vector3(8.5, 1.0, 7.0), -22.0, "ground_grass", grass_tint],
+		[Vector3(-edge, -0.18, 0.0), Vector3(6.0, 1.1, half * 0.62), 4.0, "ground_grass", grass_tint],
+		[Vector3(edge, -0.20, 0.0), Vector3(6.0, 1.1, half * 0.62), -6.0, "ground_grass", grass_tint],
+		[Vector3(0.0, -0.22, -edge), Vector3(half * 0.56, 1.0, 6.0), 2.0, "ground_grass", grass_tint],
+		[Vector3(0.0, -0.20, edge), Vector3(half * 0.52, 1.05, 6.0), -3.0, "ground_dirt", soil_tint],
+		[Vector3(-edge * 0.82, -0.16, -edge * 0.78), Vector3(46.0, 0.95, 32.0), 24.0, "ground_grass", grass_tint],
+		[Vector3(edge * 0.80, -0.16, edge * 0.78), Vector3(48.0, 0.95, 34.0), -18.0, "ground_grass", grass_tint],
+		[Vector3(-edge * 0.86, -0.18, edge * 0.84), Vector3(42.0, 1.0, 36.0), 12.0, "ground_dirt", soil_tint],
+		[Vector3(edge * 0.86, -0.18, -edge * 0.82), Vector3(44.0, 1.0, 34.0), -22.0, "ground_grass", grass_tint],
 	]
 	for i in range(berms.size()):
 		var b: Array = berms[i]
@@ -1902,10 +1939,10 @@ func _build_terrain_relief(palette: Dictionary) -> void:
 		mound.material_override = _ground_patch_material(str(b[3]), b[4])
 		mound.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(mound)
-	_build_embankments(palette)
+	_build_embankments(palette, layout)
 
 
-func _build_embankments(palette: Dictionary) -> void:
+func _build_embankments(palette: Dictionary, layout: Dictionary) -> void:
 	var root := Node3D.new()
 	root.name = "Embankments"
 	add_child(root)
@@ -1918,15 +1955,20 @@ func _build_embankments(palette: Dictionary) -> void:
 	var soil_tint: Color = (palette["soil_dark"] as Color).lightened(0.05)
 	var grass_mat := _ground_patch_material("ground_grass", grass_tint)
 	var soil_mat := _ground_patch_material("ground_dirt", soil_tint)
-	# Sunken lane cut into the west field with raised banks either side.
+	var sites: Array = layout.get("sites", [])
+	var hill_center := Vector3(-70.0, 0.0, -340.0)
+	if sites.size() > 1:
+		var hill_site: Dictionary = sites[1]
+		hill_center = hill_site.get("center", hill_center)
+	var lane_center := hill_center + Vector3(-64.0, 0.0, 44.0)
 	var lane_root := Node3D.new()
 	lane_root.name = "SunkenLane"
-	lane_root.position = Vector3(-41.5, 0.0, -16.0)
+	lane_root.position = Vector3(lane_center.x, 0.0, lane_center.z)
 	lane_root.rotation_degrees = Vector3(0.0, 90.0, 0.0)
 	root.add_child(lane_root)
 	var lane_mud: Color = (palette["mud"] as Color).darkened(0.10)
-	_add_decal_box(lane_root, Vector3(0.0, 0.026, 0.0), Vector3(2.6, 0.022, 24.0), lane_mud, 0.86, "ground_dirt")
-	_add_decal_box(lane_root, Vector3(0.0, 0.040, 0.0), Vector3(1.15, 0.020, 23.0), (palette["soil_dark"] as Color).darkened(0.08), 0.78, "ground_mud")
+	_add_decal_box(lane_root, Vector3(0.0, 0.026, 0.0), Vector3(4.2, 0.022, 46.0), lane_mud, 0.86, "ground_dirt")
+	_add_decal_box(lane_root, Vector3(0.0, 0.040, 0.0), Vector3(1.8, 0.020, 44.0), (palette["soil_dark"] as Color).darkened(0.08), 0.78, "ground_mud")
 	var lane_water := CylinderMesh.new()
 	lane_water.top_radius = 1.0
 	lane_water.bottom_radius = 1.0
@@ -1934,35 +1976,33 @@ func _build_embankments(palette: Dictionary) -> void:
 	lane_water.radial_segments = 12
 	lane_water.rings = 1
 	var lane_water_mat := _water_material(palette.get("puddle", Color(0.19, 0.21, 0.22, 1.0)), 0.55, 0.76, 0.25, 0.5, 0.015, 0.01)
-	for i in range(5):
+	for i in range(7):
 		var puddle := MeshInstance3D.new()
 		puddle.name = "LanePuddle_%d" % i
 		puddle.mesh = lane_water
 		puddle.material_override = lane_water_mat
-		puddle.position = Vector3((0.28 if i % 2 == 0 else -0.24), 0.048, -9.0 + float(i) * 4.2)
+		puddle.position = Vector3((0.4 if i % 2 == 0 else -0.34), 0.048, -18.0 + float(i) * 6.0)
 		puddle.rotation.y = float(i) * 1.3
-		puddle.scale = Vector3(0.55 + float(i % 3) * 0.12, 1.0, 1.25 + float(i % 2) * 0.35)
+		puddle.scale = Vector3(0.85 + float(i % 3) * 0.18, 1.0, 1.6 + float(i % 2) * 0.45)
 		puddle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		lane_root.add_child(puddle)
-	# Banks flanking the sunken lane.
 	for i in range(11):
-		var bx := -53.0 + float(i) * 2.25
+		var bx := -23.0 + float(i) * 4.6
 		for side in [-1.0, 1.0]:
 			var bank := MeshInstance3D.new()
 			bank.name = "LaneBank_%d_%s" % [i, "N" if side < 0.0 else "S"]
 			bank.mesh = bank_mesh
-			bank.position = Vector3(bx, 0.06, -16.0 + side * 2.45)
+			bank.position = Vector3(bx, 0.06, -16.0 + side * 3.85)
 			bank.rotation_degrees = Vector3(0.0, 90.0 + float(i % 3 - 1) * 4.0, 0.0)
-			bank.scale = Vector3(2.05, 0.72 + 0.08 * float(i % 2), 1.75)
+			bank.scale = Vector3(3.3, 0.78 + 0.08 * float(i % 2), 2.8)
 			bank.material_override = grass_mat if (i + (1 if side > 0.0 else 0)) % 3 != 0 else soil_mat
 			bank.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root.add_child(bank)
-	# Low spoil banks along the strongpoint approach shoulders.
 	var shoulder_banks := [
-		[Vector3(-12.2, 0.05, -22.5), 7.0, "ground_mud"],
-		[Vector3(16.8, 0.05, -23.5), -11.0, "ground_mud"],
-		[Vector3(-33.0, 0.05, 6.0), 72.0, "ground_grass"],
-		[Vector3(29.0, 0.05, 35.0), 8.0, "ground_grass"],
+		[hill_center + Vector3(-38.0, 0.05, 24.0), 12.0, "ground_mud"],
+		[hill_center + Vector3(46.0, 0.05, 26.0), -14.0, "ground_mud"],
+		[hill_center + Vector3(-74.0, 0.05, -6.0), 72.0, "ground_grass"],
+		[hill_center + Vector3(92.0, 0.05, 88.0), 8.0, "ground_grass"],
 	]
 	for i in range(shoulder_banks.size()):
 		var sb: Array = shoulder_banks[i]
@@ -1971,27 +2011,59 @@ func _build_embankments(palette: Dictionary) -> void:
 		mound.mesh = bank_mesh
 		mound.position = sb[0]
 		mound.rotation_degrees = Vector3(0.0, float(sb[1]), 0.0)
-		mound.scale = Vector3(2.6, 0.62, 1.45)
+		mound.scale = Vector3(4.6, 0.68, 2.6)
 		mound.material_override = soil_mat if str(sb[2]) == "ground_mud" else grass_mat
 		mound.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(mound)
 
 
-func _inside_pond(x: float, z: float, margin: float = 0.0) -> bool:
-	var dx := (x - POND_CENTER.x) / (POND_RADIUS.x + margin)
-	var dz := (z - POND_CENTER.z) / (POND_RADIUS.y + margin)
+func _layout_or_resolve(layout: Dictionary = {}) -> Dictionary:
+	if not layout.is_empty():
+		return layout
+	return _ensure_layout()
+
+
+func _inside_pond(x: float, z: float, margin: float = 0.0, layout: Dictionary = {}) -> bool:
+	var resolved := _layout_or_resolve(layout)
+	var pond: Dictionary = resolved.get("pond", {})
+	var center: Vector3 = pond.get("center", Vector3.ZERO)
+	var radii: Vector2 = pond.get("radii", Vector2(5.4, 3.5))
+	var dx := (x - center.x) / (radii.x + margin)
+	var dz := (z - center.z) / (radii.y + margin)
 	return dx * dx + dz * dz <= 1.0
 
 
-func _water_avoid_zones() -> Array:
+func _creek_distance(x: float, z: float, layout: Dictionary = {}) -> float:
+	var resolved := _layout_or_resolve(layout)
+	var creek: Array = resolved.get("creek", [])
+	if creek.size() < 2:
+		return 1000000000.0
+	var point2d := Vector2(x, z)
+	var best := 1000000000.0
+	for i in range(creek.size() - 1):
+		var a: Vector3 = creek[i]
+		var b: Vector3 = creek[i + 1]
+		var edge := _point_segment_distance_2d(point2d, Vector2(a.x, a.z), Vector2(b.x, b.z))
+		if edge < best:
+			best = edge
+	return best
+
+
+func _water_avoid_zones(layout: Dictionary = {}) -> Array:
+	var resolved := _layout_or_resolve(layout)
 	var zones: Array = []
-	zones.append([Vector3(POND_CENTER.x, 0.0, POND_CENTER.z), 7.2])
-	for i in range(CREEK_POINTS.size()):
-		var p: Vector3 = CREEK_POINTS[i]
-		zones.append([Vector3(p.x, 0.0, p.z), 2.7])
-		if i + 1 < CREEK_POINTS.size():
-			var q: Vector3 = CREEK_POINTS[i + 1]
-			zones.append([Vector3((p.x + q.x) * 0.5, 0.0, (p.z + q.z) * 0.5), 2.3])
+	var pond: Dictionary = resolved.get("pond", {})
+	var pcenter: Vector3 = pond.get("center", Vector3.ZERO)
+	var radii: Vector2 = pond.get("radii", Vector2(5.4, 3.5))
+	zones.append([Vector3(pcenter.x, 0.0, pcenter.z), maxf(radii.x, radii.y) + 2.4])
+	var creek: Array = resolved.get("creek", [])
+	for i in range(creek.size()):
+		var p: Vector3 = creek[i]
+		zones.append([Vector3(p.x, 0.0, p.z), 4.6])
+		if i + 1 < creek.size():
+			var q: Vector3 = creek[i + 1]
+			var mid := p.lerp(q, 0.5)
+			zones.append([Vector3(mid.x, 0.0, mid.z), 4.0])
 	return zones
 
 
@@ -2045,15 +2117,21 @@ func _build_water_ribbon(parent: Node3D, node_name: String, points: Array, width
 	return mi
 
 
-func _build_water_feature(palette: Dictionary) -> void:
+func _build_water_feature(palette: Dictionary, layout: Dictionary = {}) -> void:
+	var resolved := _layout_or_resolve(layout)
 	var root := Node3D.new()
 	root.name = "WaterFeature"
 	add_child(root)
 	var puddle_tint: Color = palette.get("puddle", Color(0.19, 0.21, 0.22, 1.0))
 	var mud: Color = palette["mud"]
-	# Muddy banks around the pond.
-	_add_ground_ellipse(Vector3(POND_CENTER.x, 0.0, POND_CENTER.z), Vector2(POND_RADIUS.x + 1.4, POND_RADIUS.y + 1.15), 14.0, mud, 0.022, "ground_mud", 0.66)
-	_add_ground_ellipse(Vector3(POND_CENTER.x + 2.6, 0.0, POND_CENTER.z - 1.5), Vector2(POND_RADIUS.x * 0.55 + 1.1, POND_RADIUS.y * 0.6 + 0.9), 38.0, mud.darkened(0.05), 0.024, "ground_mud", 0.62)
+	var pond: Dictionary = resolved.get("pond", {})
+	var pond_center: Vector3 = pond.get("center", Vector3.ZERO)
+	var pond_radii: Vector2 = pond.get("radii", Vector2(5.4, 3.5))
+	var creek: Array = resolved.get("creek", [])
+	if creek.size() < 2:
+		creek = [Vector3(pond_center.x + pond_radii.x, 0, pond_center.z), Vector3(pond_center.x, 0, pond_center.z)]
+	_add_ground_ellipse(Vector3(pond_center.x, 0.0, pond_center.z), Vector2(pond_radii.x + 2.2, pond_radii.y + 1.8), 14.0, mud, 0.022, "ground_mud", 0.66)
+	_add_ground_ellipse(Vector3(pond_center.x + pond_radii.x * 0.32, 0.0, pond_center.z - pond_radii.y * 0.30), Vector2(pond_radii.x * 0.55 + 1.6, pond_radii.y * 0.6 + 1.4), 38.0, mud.darkened(0.05), 0.024, "ground_mud", 0.62)
 	var pond_mesh := CylinderMesh.new()
 	pond_mesh.top_radius = 1.0
 	pond_mesh.bottom_radius = 1.02
@@ -2061,47 +2139,47 @@ func _build_water_feature(palette: Dictionary) -> void:
 	pond_mesh.radial_segments = 28
 	pond_mesh.rings = 1
 	var pond_mat := _water_material(puddle_tint.darkened(0.10), 0.42, 0.86, 0.65, 0.30, 0.035, 0.012)
-	var pond := MeshInstance3D.new()
-	pond.name = "PondWater"
-	pond.mesh = pond_mesh
-	pond.material_override = pond_mat
-	pond.position = Vector3(POND_CENTER.x, 0.038, POND_CENTER.z)
-	pond.rotation_degrees = Vector3(0.0, 14.0, 0.0)
-	pond.scale = Vector3(POND_RADIUS.x, 1.0, POND_RADIUS.y)
-	pond.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(pond)
+	var pond_water := MeshInstance3D.new()
+	pond_water.name = "PondWater"
+	pond_water.mesh = pond_mesh
+	pond_water.material_override = pond_mat
+	pond_water.position = Vector3(pond_center.x, 0.038, pond_center.z)
+	pond_water.rotation_degrees = Vector3(0.0, 14.0, 0.0)
+	pond_water.scale = Vector3(pond_radii.x, 1.0, pond_radii.y)
+	pond_water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(pond_water)
 	var lobe := MeshInstance3D.new()
 	lobe.name = "PondWaterLobe"
 	lobe.mesh = pond_mesh
 	lobe.material_override = pond_mat
-	lobe.position = Vector3(POND_CENTER.x + 2.6, 0.035, POND_CENTER.z - 1.4)
+	lobe.position = Vector3(pond_center.x + pond_radii.x * 0.32, 0.035, pond_center.z - pond_radii.y * 0.28)
 	lobe.rotation_degrees = Vector3(0.0, 38.0, 0.0)
-	lobe.scale = Vector3(POND_RADIUS.x * 0.56, 1.0, POND_RADIUS.y * 0.62)
+	lobe.scale = Vector3(pond_radii.x * 0.55, 1.0, pond_radii.y * 0.60)
 	lobe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(lobe)
-	# Creek feeding the pond from the east wall, with a wider muddy bank ribbon.
 	var bank_mat := _ground_patch_material("ground_mud", mud)
-	_build_water_ribbon(root, "CreekBanks", CREEK_POINTS, 4.4, 0.018, bank_mat)
+	_build_water_ribbon(root, "CreekBanks", creek, 8.6, 0.018, bank_mat)
 	var creek_mat := _water_material(puddle_tint.darkened(0.04), 0.28, 0.76, 0.75, 0.42, 0.07, 0.02)
-	_build_water_ribbon(root, "CreekWater", CREEK_POINTS, 2.3, 0.038, creek_mat)
-	# Reeds along the pond shoreline.
+	_build_water_ribbon(root, "CreekWater", creek, 4.6, 0.038, creek_mat)
 	var reed_mesh := _prepared_model_mesh("grass_tuft")
 	if reed_mesh != null:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 88013
 		var transforms: Array[Transform3D] = []
-		for i in range(38):
-			var ang := float(i) * TAU / 38.0 + rng.randf_range(-0.07, 0.07)
+		var reed_count := mini(MAX_POND_REEDS, maxi(38, int(pond_radii.x * 3.2)))
+		for i in range(reed_count):
+			var ang := float(i) * TAU / float(reed_count) + rng.randf_range(-0.07, 0.07)
 			var rad := 1.02 + rng.randf_range(0.0, 0.16)
-			var px := POND_CENTER.x + cos(ang) * POND_RADIUS.x * rad
-			var pz := POND_CENTER.z + sin(ang) * POND_RADIUS.y * rad
-			var sc := rng.randf_range(1.1, 1.85)
+			var px := pond_center.x + cos(ang) * pond_radii.x * rad
+			var pz := pond_center.z + sin(ang) * pond_radii.y * rad
+			var sc := rng.randf_range(1.2, 2.2)
 			var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc * 0.85, sc * 1.1, sc * 0.85))
 			transforms.append(Transform3D(basis, Vector3(px, 0.0, pz)))
 		_spawn_multimesh(reed_mesh, transforms, "PondReeds", false)
 
 
-func _build_field_puddles(palette: Dictionary) -> void:
+func _build_field_puddles(palette: Dictionary, layout: Dictionary = {}) -> void:
+	var resolved := _layout_or_resolve(layout)
 	var root := Node3D.new()
 	root.name = "FieldPuddles"
 	add_child(root)
@@ -2113,32 +2191,21 @@ func _build_field_puddles(palette: Dictionary) -> void:
 	puddle_mesh.rings = 1
 	var puddle_tint: Color = palette.get("puddle", Color(0.19, 0.21, 0.22, 1.0))
 	var mat := _water_material(puddle_tint, 0.4, 0.80, 0.30, 0.35)
-	var defs := [
-		[Vector3(-9.0, 0.0, 20.0), Vector2(1.7, 1.1), 20.0],
-		[Vector3(14.0, 0.0, 22.0), Vector2(1.4, 0.9), -30.0],
-		[Vector3(22.0, 0.0, 30.0), Vector2(2.0, 1.2), 12.0],
-		[Vector3(-16.0, 0.0, 15.0), Vector2(1.5, 1.0), 44.0],
-		[Vector3(-24.0, 0.0, -6.0), Vector2(1.8, 1.1), -18.0],
-		[Vector3(18.0, 0.0, -16.0), Vector2(1.6, 1.0), 8.0],
-		[Vector3(-10.0, 0.0, -26.0), Vector2(1.9, 1.2), 32.0],
-		[Vector3(30.0, 0.0, -8.0), Vector2(1.5, 0.85), -42.0],
-		[Vector3(-40.0, 0.0, 30.0), Vector2(1.8, 1.15), 16.0],
-		[Vector3(8.0, 0.0, 40.0), Vector2(1.5, 0.95), -10.0],
-		[Vector3(34.0, 0.0, 36.0), Vector2(1.9, 1.15), 26.0],
-		[Vector3(-20.0, 0.0, 38.0), Vector2(1.6, 0.95), -25.0],
-	]
+	var defs: Array = resolved.get("puddles", [])
 	for i in range(defs.size()):
-		var d: Array = defs[i]
-		var def_pos: Vector3 = d[0]
-		if _inside_pond(def_pos.x, def_pos.z, 0.4):
+		var d: Dictionary = defs[i]
+		var pos: Vector3 = d.get("center", Vector3.ZERO)
+		if _inside_pond(pos.x, pos.z, 0.4, resolved):
+			continue
+		if _creek_distance(pos.x, pos.z, resolved) < 3.0:
 			continue
 		var puddle := MeshInstance3D.new()
 		puddle.name = "FieldPuddle_%d" % i
 		puddle.mesh = puddle_mesh
 		puddle.material_override = mat
-		puddle.position = Vector3(def_pos.x, 0.028 + float(i % 3) * 0.001, def_pos.z)
-		puddle.rotation_degrees = Vector3(0.0, float(d[2]), 0.0)
-		var size_v: Vector2 = d[1]
+		puddle.position = Vector3(pos.x, 0.028 + float(i % 3) * 0.001, pos.z)
+		puddle.rotation_degrees = Vector3(0.0, float(d.get("yaw", 0.0)), 0.0)
+		var size_v: Vector2 = d.get("size", Vector2(1.4, 0.9))
 		puddle.scale = Vector3(size_v.x, 1.0, size_v.y)
 		puddle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(puddle)
@@ -2159,7 +2226,10 @@ func _add_horizon_landmark(parent: Node3D, model_name: String, pos: Vector3, yaw
 	return inst
 
 
-func _build_horizon_vista(_era: String, palette: Dictionary) -> void:
+func _build_horizon_vista(_era: String, palette: Dictionary, layout: Dictionary = {}) -> void:
+	var resolved := _layout_or_resolve(layout)
+	var outer := float(resolved.get("outer_terrain_extent", _map_outer_extent))
+	var half := float(resolved.get("half_extent", _map_half_extent))
 	var hills := Node3D.new()
 	hills.name = "HorizonHills"
 	add_child(hills)
@@ -2171,19 +2241,22 @@ func _build_horizon_vista(_era: String, palette: Dictionary) -> void:
 	var hill_col: Color = (palette["outer_ground"] as Color).darkened(0.20)
 	var hill_mat := _terrain_material(hill_col, palette["mud"], palette["dirt"], palette["wall_color"], palette["fog_color"], _weather_wetness(), 0.22, 0.06, 0.9, 0.08, 0.7)
 	var hill_defs := [
-		[Vector3(-112.0, -4.0, -50.0), Vector3(46.0, 24.0, 52.0)],
-		[Vector3(110.0, -5.0, 40.0), Vector3(48.0, 26.0, 44.0)],
-		[Vector3(8.0, -6.0, -124.0), Vector3(70.0, 24.0, 34.0)],
-		[Vector3(-16.0, -5.0, 122.0), Vector3(68.0, 22.0, 34.0)],
-		[Vector3(-132.0, -3.0, 84.0), Vector3(58.0, 20.0, 38.0)],
-		[Vector3(128.0, -4.0, -78.0), Vector3(56.0, 22.0, 42.0)],
+		[Vector3(-outer * 0.74, 0.0, -outer * 0.36), Vector3(outer * 0.28, 78.0, outer * 0.32)],
+		[Vector3(outer * 0.74, 0.0, outer * 0.34), Vector3(outer * 0.30, 82.0, outer * 0.28)],
+		[Vector3(outer * 0.06, 0.0, -outer * 0.84), Vector3(outer * 0.40, 78.0, outer * 0.20)],
+		[Vector3(-outer * 0.10, 0.0, outer * 0.84), Vector3(outer * 0.38, 72.0, outer * 0.20)],
+		[Vector3(-outer * 0.84, 0.0, outer * 0.52), Vector3(outer * 0.30, 68.0, outer * 0.24)],
+		[Vector3(outer * 0.82, 0.0, -outer * 0.50), Vector3(outer * 0.28, 74.0, outer * 0.24)],
 	]
 	for i in range(hill_defs.size()):
 		var hill := MeshInstance3D.new()
 		hill.name = "Ridge_%d" % i
 		hill.mesh = hill_mesh
-		hill.position = hill_defs[i][0]
-		hill.scale = hill_defs[i][1]
+		var hp: Vector3 = hill_defs[i][0]
+		var hs: Vector3 = hill_defs[i][1]
+		hp.y = _outer_terrain_height(hp.x, hp.z) - hs.y * 0.34
+		hill.position = hp
+		hill.scale = hs
 		hill.rotation_degrees = Vector3(0.0, float(i) * 37.0, 0.0)
 		hill.material_override = hill_mat
 		hill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -2192,30 +2265,29 @@ func _build_horizon_vista(_era: String, palette: Dictionary) -> void:
 	var landmarks := Node3D.new()
 	landmarks.name = "HorizonLandmarks"
 	add_child(landmarks)
+	var edge := half + 70.0
 	var landmark_defs := [
-		["chapel", Vector3(-86.0, 0.0, -70.0), 28.0, Vector3(2.7, 2.5, 2.7)],
-		["village_house", Vector3(-96.0, 0.0, 6.0), 8.0, Vector3(2.1, 2.0, 2.1)],
-		["village_house", Vector3(-98.0, 0.0, 30.0), -22.0, Vector3(2.2, 2.05, 2.2)],
-		["barn", Vector3(-104.0, 0.0, 18.0), -12.0, Vector3(2.2, 2.1, 2.2)],
-		["barn", Vector3(102.0, 0.0, 30.0), 16.0, Vector3(2.3, 2.15, 2.3)],
-		["village_house", Vector3(90.0, 0.0, -48.0), -30.0, Vector3(2.2, 2.0, 2.2)],
-		["chapel", Vector3(76.0, 0.0, -92.0), -18.0, Vector3(2.4, 2.35, 2.4)],
-		["telegraph_pole", Vector3(-72.0, 0.0, 56.0), 12.0, Vector3(1.6, 1.25, 1.6)],
-		["telegraph_pole", Vector3(70.0, 0.0, 58.0), -6.0, Vector3(1.6, 1.25, 1.6)],
+		["chapel", Vector3(-edge - 20.0, 0.0, -half * 0.72), 28.0, Vector3(3.6, 3.4, 3.6)],
+		["village_house", Vector3(-edge - 40.0, 0.0, 18.0), 8.0, Vector3(3.0, 2.9, 3.0)],
+		["village_house", Vector3(-edge - 24.0, 0.0, half * 0.5), -22.0, Vector3(2.9, 2.8, 2.9)],
+		["barn", Vector3(-edge + 12.0, 0.0, half * 0.25), -12.0, Vector3(3.1, 3.0, 3.1)],
+		["barn", Vector3(edge - 8.0, 0.0, half * 0.42), 16.0, Vector3(3.2, 3.1, 3.2)],
+		["village_house", Vector3(edge + 6.0, 0.0, -half * 0.5), -30.0, Vector3(3.1, 3.0, 3.1)],
+		["chapel", Vector3(half * 0.58, 0.0, -edge - 8.0), -18.0, Vector3(3.4, 3.3, 3.4)],
+		["telegraph_pole", Vector3(-half * 0.46, 0.0, edge - 10.0), 12.0, Vector3(2.2, 1.8, 2.2)],
+		["telegraph_pole", Vector3(half * 0.48, 0.0, edge - 4.0), -6.0, Vector3(2.2, 1.8, 2.2)],
 	]
 	for i in range(landmark_defs.size()):
 		var ld: Array = landmark_defs[i]
 		var lm_pos: Vector3 = ld[1]
 		lm_pos.y = _outer_terrain_height(lm_pos.x, lm_pos.z) - 0.04
 		_add_horizon_landmark(landmarks, str(ld[0]), lm_pos, float(ld[2]), ld[3])
-	# Distant smoke columns on the horizon sell the wider battle without adding
-	# props or collisions inside the playable lane.
 	var smoke_defs := [
-		[Vector3(-78.0, 0.0, -62.0), 4, 1.9],
-		[Vector3(84.0, 0.0, 6.0), 3, 1.7],
-		[Vector3(-12.0, 0.0, -86.0), 4, 1.8],
-		[Vector3(-118.0, 0.0, 52.0), 5, 2.2],
-		[Vector3(66.0, 0.0, -108.0), 4, 2.0],
+		[Vector3(-edge + 16.0, 0.0, -half * 0.62), 4, 2.4],
+		[Vector3(edge - 12.0, 0.0, -half * 0.1), 3, 2.2],
+		[Vector3(-half * 0.12, 0.0, -edge + 8.0), 4, 2.3],
+		[Vector3(-edge + 30.0, 0.0, half * 0.58), 5, 2.6],
+		[Vector3(half * 0.4, 0.0, edge - 18.0), 4, 2.4],
 	]
 	for sd in smoke_defs:
 		var sp: Vector3 = sd[0]
@@ -2223,19 +2295,22 @@ func _build_horizon_vista(_era: String, palette: Dictionary) -> void:
 		_add_smoke_column(sp, int(sd[1]), float(sd[2]))
 
 
-func _build_fog_banks(palette: Dictionary, weather: Dictionary) -> void:
+func _build_fog_banks(palette: Dictionary, weather: Dictionary, layout: Dictionary = {}) -> void:
 	if not _fog_banks.is_empty():
 		return
+	var resolved := _layout_or_resolve(layout)
 	var base_density := float(weather.get("mist_density", 0.045))
 	var fog_color: Color = (palette.get("fog_color", Color(0.56, 0.57, 0.54, 1.0)) as Color).lightened(0.08)
-	var defs := [
-		[Vector3(-34.0, 2.2, 12.0), Vector3(42.0, 6.0, 30.0)],
-		[Vector3(4.0, 2.0, -38.0), Vector3(40.0, 6.0, 30.0)],
-		[Vector3(20.0, 1.8, 24.0), Vector3(54.0, 5.0, 34.0)],
-		[Vector3(-18.0, 1.8, 40.0), Vector3(42.0, 5.0, 28.0)],
-		[Vector3(0.0, 2.4, -12.0), Vector3(54.0, 5.0, 26.0)],
-		[Vector3(44.0, 1.8, 26.0), Vector3(30.0, 5.0, 26.0)],
-	]
+	var defs: Array = []
+	var sites: Array = resolved.get("sites", [])
+	for site in sites:
+		var sc: Vector3 = (site as Dictionary).get("center", Vector3.ZERO)
+		defs.append([Vector3(sc.x, 5.0, sc.z), Vector3(190.0, 26.0, 150.0)])
+	var hub: Vector3 = (resolved.get("crossroads", {}) as Dictionary).get("center", Vector3.ZERO)
+	defs.append([Vector3(hub.x - 60.0, 4.5, hub.z + 40.0), Vector3(220.0, 22.0, 170.0)])
+	var pond: Dictionary = resolved.get("pond", {})
+	var pc: Vector3 = pond.get("center", Vector3.ZERO)
+	defs.append([Vector3(pc.x, 4.0, pc.z), Vector3(180.0, 20.0, 150.0)])
 	var count := mini(defs.size(), MAX_FOG_BANKS)
 	for i in range(count):
 		var volume := FogVolume.new()
@@ -2280,342 +2355,592 @@ func _build_post_process(_palette: Dictionary) -> void:
 	_post_layer.add_child(_post_rect)
 
 
-func _build_staging_area(palette: Dictionary) -> void:
-	var center := STAGING_CENTER
+func _site_key_zones(site: Dictionary) -> Array:
+	var zones: Array = []
+	var staging: Vector3 = site.get("staging_center", Vector3.ZERO)
+	zones.append([Vector3(staging.x, 0.0, staging.z), 4.0])
+	for raw_pos in site.get("insertion", []):
+		var p: Vector3 = raw_pos
+		zones.append([Vector3(p.x, 0.0, p.z), 1.4])
+	for raw_pos in site.get("objectives", []):
+		var p2: Vector3 = raw_pos
+		zones.append([Vector3(p2.x, 0.0, p2.z), 3.2])
+	var ext: Vector3 = site.get("extraction", Vector3.ZERO)
+	zones.append([Vector3(ext.x, 0.0, ext.z), 3.2])
+	for raw_pos in site.get("enemy_spawns", []):
+		var p3: Vector3 = raw_pos
+		zones.append([Vector3(p3.x, 0.0, p3.z), 1.2])
+	for raw_pos in site.get("reinforcement_spawns", []):
+		var p4: Vector3 = raw_pos
+		zones.append([Vector3(p4.x, 0.0, p4.z), 1.2])
+	return zones
+
+
+func _site_prop_allowed(site: Dictionary, layout: Dictionary, pos: Vector3, footprint: float) -> bool:
+	if _road_clearance(pos, layout) < footprint + 1.6:
+		return false
+	if _inside_pond(pos.x, pos.z, footprint + 1.0, layout):
+		return false
+	if _creek_distance(pos.x, pos.z, layout) < footprint + 2.2:
+		return false
+	for zone in _site_key_zones(site):
+		var zpos: Vector3 = zone[0]
+		if Vector2(pos.x - zpos.x, pos.z - zpos.z).length() < float(zone[1]) + footprint:
+			return false
+	return true
+
+
+func _add_site_prop_at(site: Dictionary, layout: Dictionary, model_name: String, pos: Vector3, size: Vector3, yaw_deg: float = 0.0, color: Color = Color(0.38, 0.34, 0.28, 1.0), with_collision: bool = true, scale_v: Vector3 = Vector3.ONE) -> StaticBody3D:
+	var footprint := maxf(size.x, maxf(size.z, 0.4)) * 0.5
+	if _site_prop_guard_enabled and not _site_prop_allowed(site, layout, pos, footprint):
+		return null
+	return _add_prop(model_name, Vector3(pos.x, 0.0, pos.z), size, yaw_deg, color, with_collision, scale_v)
+
+
+func _add_site_prop_rel(site: Dictionary, layout: Dictionary, model_name: String, offset: Vector3, size: Vector3, yaw_deg: float = 0.0, color: Color = Color(0.38, 0.34, 0.28, 1.0), with_collision: bool = true, scale_v: Vector3 = Vector3.ONE) -> StaticBody3D:
+	var center: Vector3 = site.get("center", Vector3.ZERO)
+	return _add_site_prop_at(site, layout, model_name, Vector3(center.x + offset.x, offset.y, center.z + offset.z), size, yaw_deg, color, with_collision, scale_v)
+
+
+func _add_site_prop_anchor(site: Dictionary, layout: Dictionary, anchor: Vector3, model_name: String, offset: Vector3, size: Vector3, yaw_deg: float = 0.0, color: Color = Color(0.38, 0.34, 0.28, 1.0), with_collision: bool = true, scale_v: Vector3 = Vector3.ONE) -> StaticBody3D:
+	return _add_site_prop_at(site, layout, model_name, Vector3(anchor.x + offset.x, offset.y, anchor.z + offset.z), size, yaw_deg, color, with_collision, scale_v)
+
+
+func _add_site_patch(anchor: Vector3, size: Vector2, yaw_deg: float, color: Color, center_y: float, kind: String, roughness: float = 0.97) -> void:
+	_add_ground_patch(Vector3(anchor.x, 0.0, anchor.z), size, yaw_deg, color, center_y, kind, roughness)
+
+
+func _build_crossroads(palette: Dictionary, layout: Dictionary) -> void:
+	var site: Dictionary = layout.get("site", {})
+	if site.is_empty():
+		return
+	var cross: Dictionary = layout.get("crossroads", {})
+	var hub: Vector3 = cross.get("center", Vector3.ZERO)
+	var road_clear := _road_clearance(Vector3(hub.x, 0, hub.z), layout)
+	if road_clear < 5.0:
+		_add_ground_patch(Vector3(hub.x, 0, hub.z), Vector2(16.0, 16.0), 0.0, (palette["dirt"] as Color).darkened(0.05), 0.016, "ground_dirt", 0.97)
+	var post := _add_site_prop_at(site, layout, "telegraph_pole", Vector3(hub.x + 8.5, 0, hub.z + 9.5), Vector3(0.5, 7.2, 0.5), 18.0, Color(0.30, 0.24, 0.18, 1.0), true, Vector3(0.95, 0.92, 0.95))
+	if post != null:
+		var lines: Array[String] = ["CROSSROADS"]
+		for raw_site in layout.get("sites", []):
+			var s: Dictionary = raw_site
+			var sc: Vector3 = s.get("center", Vector3.ZERO)
+			lines.append("%s  (%dm)" % [str(s.get("name", "")), int(round(Vector2(sc.x - hub.x, sc.z - hub.z).length()))])
+		var sign := Label3D.new()
+		sign.name = "CrossroadsSign"
+		sign.text = "\n".join(lines)
+		sign.position = Vector3(hub.x + 8.5, 3.1, hub.z + 9.8)
+		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		sign.modulate = Color(0.92, 0.89, 0.76, 1.0)
+		add_child(sign)
+	var extras := [
+		["sandbag", Vector3(13.0, 0, -8.0), Vector3(2.4, 0.95, 0.9), 72.0, Color(0.37, 0.36, 0.29, 1.0)],
+		["crate", Vector3(14.5, 0, 6.0), Vector3(1.3, 1.05, 1.0), 18.0, Color(0.38, 0.34, 0.28, 1.0)],
+		["barrel", Vector3(12.8, 0, 7.6), Vector3(0.68, 1.0, 0.68), -20.0, Color(0.25, 0.28, 0.22, 1.0)],
+		["stone_wall", Vector3(-12.0, 0, 14.0), Vector3(3.8, 1.15, 0.7), 24.0, Color(0.38, 0.37, 0.34, 1.0)],
+		["hedgerow", Vector3(-16.0, 0, -14.0), Vector3(4.0, 1.65, 1.3), 62.0, Color(0.18, 0.24, 0.16, 1.0)],
+		["rubble_pile", Vector3(18.0, 0, -14.0), Vector3(2.4, 0.8, 1.6), 30.0, Color(0.38, 0.30, 0.23, 1.0)],
+		["dead_tree", Vector3(-18.0, 0, 18.0), Vector3(0.95, 3.5, 0.95), 120.0, Color(0.15, 0.14, 0.12, 1.0)],
+		["wrecked_truck", Vector3(-24.0, 0, -22.0), Vector3(2.4, 2.1, 5.4), 58.0, Color(0.24, 0.21, 0.18, 1.0)],
+	]
+	for item in extras:
+		var off: Vector3 = item[1]
+		var p := Vector3(hub.x + off.x, 0.0, hub.z + off.z)
+		_add_site_prop_at(site, layout, str(item[0]), p, item[2], float(item[3]), item[4], true)
+	_add_lamp_post(Vector3(hub.x - 8.0, 0.0, hub.z - 8.5), Color(1.0, 0.74, 0.44, 1.0), 1.0, 9.5)
+
+
+func _build_sites(palette: Dictionary, layout: Dictionary) -> void:
+	var active_id := str(layout.get("site_id", ""))
+	_remote_site_roots.clear()
+	_remote_sites_built.clear()
+	_remote_sites_built[active_id] = true
+	for raw_site in layout.get("sites", []):
+		var site: Dictionary = raw_site
+		var site_id := str(site.get("id", ""))
+		if site_id == active_id:
+			_build_site_full(site, palette, layout)
+		else:
+			_build_site_sparse(site, palette, layout)
+
+
+func _build_site_full(site: Dictionary, palette: Dictionary, layout: Dictionary) -> void:
+	_build_staging_cluster(site, palette, layout)
+	var profile := str(site.get("profile", "village"))
+	match profile:
+		"strongpoint":
+			_build_site_strongpoint(site, palette, layout)
+		"depot":
+			_build_site_depot(site, palette, layout)
+		"farmstead":
+			_build_site_farmstead(site, palette, layout)
+		_:
+			_build_site_village(site, palette, layout)
+	_build_extraction_cluster(site, palette, layout)
+
+
+func _build_site_sparse(site: Dictionary, palette: Dictionary, layout: Dictionary) -> void:
+	var site_id := str(site.get("id", ""))
+	var root := Node3D.new()
+	root.name = "RemoteSite_%s" % site_id
+	add_child(root)
+	var center: Vector3 = site.get("center", Vector3.ZERO)
+	var profile := str(site.get("profile", "village"))
+	match profile:
+		"strongpoint":
+			_add_model_instance(root, "bunker", Vector3(center.x - 4.0, 0.0, center.z - 12.0), Vector3(0.0, 10.0, 0.0), Vector3(1.5, 1.45, 1.5))
+			_add_model_instance(root, "watchtower", Vector3(center.x - 24.0, 0.0, center.z - 6.0), Vector3(0.0, 24.0, 0.0), Vector3(1.5, 1.5, 1.5))
+			_add_model_instance(root, "barbed_wire", Vector3(center.x + 12.0, 0.0, center.z + 18.0), Vector3(0.0, 30.0, 0.0), Vector3(1.4, 1.4, 1.4))
+		"depot":
+			_add_model_instance(root, "barn", Vector3(center.x - 16.0, 0.0, center.z - 10.0), Vector3(0.0, 18.0, 0.0), Vector3(1.6, 1.55, 1.6))
+			_add_model_instance(root, "hut", Vector3(center.x + 14.0, 0.0, center.z + 12.0), Vector3(0.0, -32.0, 0.0), Vector3(1.5, 1.5, 1.5))
+			_add_model_instance(root, "telegraph_pole", Vector3(center.x + 20.0, 0.0, center.z - 18.0), Vector3(0.0, 22.0, 0.0), Vector3(1.3, 1.25, 1.3))
+		"farmstead":
+			_add_model_instance(root, "barn", Vector3(center.x - 12.0, 0.0, center.z - 8.0), Vector3(0.0, 18.0, 0.0), Vector3(1.55, 1.5, 1.55))
+			_add_model_instance(root, "village_house", Vector3(center.x + 10.0, 0.0, center.z + 8.0), Vector3(0.0, -12.0, 0.0), Vector3(1.45, 1.4, 1.45))
+			_add_model_instance(root, "cart", Vector3(center.x + 2.0, 0.0, center.z + 16.0), Vector3(0.0, 40.0, 0.0), Vector3(1.3, 1.25, 1.3))
+		_:
+			_add_model_instance(root, "chapel", Vector3(center.x - 10.0, 0.0, center.z), Vector3(0.0, 90.0, 0.0), Vector3(1.5, 1.45, 1.5))
+			_add_model_instance(root, "village_house", Vector3(center.x + 12.0, 0.0, center.z + 10.0), Vector3(0.0, 14.0, 0.0), Vector3(1.45, 1.4, 1.45))
+			_add_model_instance(root, "barn", Vector3(center.x + 18.0, 0.0, center.z - 14.0), Vector3(0.0, 20.0, 0.0), Vector3(1.45, 1.4, 1.45))
+	var staging: Vector3 = site.get("staging_center", center)
+	var pole := _add_model_instance(root, "flagpole", Vector3(staging.x + 4.0, 6.5, staging.z + 4.0), Vector3.ZERO, Vector3(1.2, 1.3, 1.2))
+	if pole != null:
+		pole.name = "RemoteStagingFlag_%s" % site_id
+	var label := Label3D.new()
+	label.name = "RemoteSiteLabel_%s" % site_id
+	label.text = "%s\n%s" % [str(site.get("name", site_id)), str(site.get("landmark", ""))]
+	label.position = Vector3(staging.x, 4.2, staging.z)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.modulate = Color(0.90, 0.87, 0.78, 0.85)
+	root.add_child(label)
+	_remote_site_roots[site_id] = root
+
+
+func _update_world_streaming() -> void:
+	if _layout.is_empty() or _player == null:
+		return
+	var layout := _layout
+	var active_id := str(layout.get("site_id", ""))
+	var player_pos := _player.global_position if _player.is_inside_tree() else _player.position
+	var palette := _world_palette
+	for raw_site in layout.get("sites", []):
+		var site: Dictionary = raw_site
+		var site_id := str(site.get("id", ""))
+		if site_id == active_id or bool(_remote_sites_built.get(site_id, false)):
+			continue
+		var center: Vector3 = site.get("center", Vector3.ZERO)
+		if Vector2(player_pos.x - center.x, player_pos.z - center.z).length() <= SITE_STREAM_RADIUS:
+			_remote_sites_built[site_id] = true
+			var sparse_root := _remote_site_roots.get(site_id, null) as Node3D
+			if sparse_root != null and is_instance_valid(sparse_root):
+				sparse_root.queue_free()
+			_remote_site_roots.erase(site_id)
+			_build_site_full(site, palette, layout)
+
+
+func _build_staging_cluster(site: Dictionary, palette: Dictionary, layout: Dictionary) -> void:
+	var anchor: Vector3 = site.get("staging_center", Vector3.ZERO)
 	var dirt: Color = palette["dirt"]
-	_add_ground_patch(Vector3(center.x + 0.5, 0, center.z - 0.5), Vector2(20, 14), 0.0, (dirt as Color).darkened(0.05), 0.017, "ground_dirt", 0.97)
-	# Signpost and staging flag.
-	_add_box_textured(Vector3(-5.4, 1.45, 44.2), Vector3(0.18, 2.9, 0.18), Color(0.30, 0.22, 0.14, 1.0), true, "wood", 1.2, 0.9)
+	_add_site_patch(anchor, Vector2(32.0, 22.0), 0.0, (dirt as Color).darkened(0.05), 0.017, "ground_dirt")
+	var post := _add_site_prop_anchor(site, layout, anchor, "telegraph_pole", Vector3(-5.4, 0.0, -3.8), Vector3(0.22, 2.9, 0.22), 0.0, Color(0.30, 0.22, 0.14, 1.0), true, Vector3(0.45, 0.4, 0.45))
+	if post != null:
+		var sign := Label3D.new()
+		sign.name = "StagingSign"
+		sign.text = "%s (WWII)\n%s\n%s" % [str(site.get("staging_label", "STAGING AREA")).to_upper(), str(site.get("name", "")), str(site.get("setting", ""))]
+		sign.position = Vector3(anchor.x - 5.4, 2.6, anchor.z - 3.6)
+		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		sign.modulate = Color(0.92, 0.89, 0.75, 1.0)
+		add_child(sign)
+	_add_world_flag(Vector3(anchor.x - 8.6, 0.0, anchor.z + 2.6), 0.0)
+	var items := [
+		["hut", Vector3(-13.0, 0, -1.8), Vector3(3.3, 2.9, 2.8), 26.0, Color(0.32, 0.30, 0.25, 1.0), Vector3(1.18, 1.28, 1.2)],
+		["radio", Vector3(-10.0, 0, 2.2), Vector3(1.05, 1.35, 0.75), 14.0, Color(0.30, 0.34, 0.26, 1.0), Vector3(1.0, 1.05, 1.0)],
+		["sandbag", Vector3(-6.4, 0, 2.8), Vector3(0.95, 0.95, 2.3), 72.0, Color(0.36, 0.35, 0.29, 1.0), Vector3.ONE],
+		["sandbag", Vector3(7.6, 0, 2.6), Vector3(0.95, 0.95, 2.3), -66.0, Color(0.36, 0.35, 0.29, 1.0), Vector3.ONE],
+		["sandbag", Vector3(8.0, 0, -3.2), Vector3(2.3, 0.95, 0.9), 8.0, Color(0.36, 0.35, 0.29, 1.0), Vector3.ONE],
+		["crate", Vector3(7.8, 0, 0.2), Vector3(1.4, 1.15, 1.1), 18.0, Color(0.38, 0.34, 0.28, 1.0), Vector3(1.2, 1.15, 1.15)],
+		["crate", Vector3(8.8, 0, -0.8), Vector3(0.96, 0.74, 0.78), -22.0, Color(0.36, 0.31, 0.23, 1.0), Vector3(0.82, 0.78, 0.78)],
+		["barrel", Vector3(-5.6, 0, -2.0), Vector3(0.68, 1.0, 0.68), 12.0, Color(0.25, 0.28, 0.22, 1.0), Vector3.ONE],
+		["barrel", Vector3(-6.3, 0, -2.6), Vector3(0.68, 1.0, 0.68), -30.0, Color(0.25, 0.28, 0.22, 1.0), Vector3.ONE],
+		["crate", Vector3(-7.6, 0, -3.2), Vector3(1.2, 0.95, 0.95), 8.0, Color(0.38, 0.34, 0.28, 1.0), Vector3.ONE],
+		["telegraph_pole", Vector3(-11.4, 0, 4.2), Vector3(0.5, 7.2, 0.5), 16.0, Color(0.30, 0.24, 0.18, 1.0), Vector3(0.95, 0.92, 0.95)],
+		["haystack", Vector3(13.6, 0, 4.0), Vector3(2.5, 2.9, 2.5), 12.0, Color(0.44, 0.37, 0.24, 1.0), Vector3.ONE],
+		["cart", Vector3(12.6, 0, -6.8), Vector3(2.0, 1.9, 3.0), -38.0, Color(0.32, 0.23, 0.15, 1.0), Vector3.ONE],
+		["stone_wall", Vector3(-10.8, 0, 7.6), Vector3(3.8, 1.15, 0.7), 8.0, Color(0.38, 0.37, 0.34, 1.0), Vector3.ONE],
+		["stone_wall", Vector3(-14.8, 0, 6.8), Vector3(3.8, 1.15, 0.7), 14.0, Color(0.38, 0.37, 0.34, 1.0), Vector3.ONE],
+		["stone_wall", Vector3(11.2, 0, 7.8), Vector3(3.8, 1.15, 0.7), -9.0, Color(0.38, 0.37, 0.34, 1.0), Vector3.ONE],
+		["hedgerow", Vector3(-14.8, 0, -9.2), Vector3(4.0, 1.65, 1.3), 12.0, Color(0.18, 0.24, 0.16, 1.0), Vector3.ONE],
+		["rubble_pile", Vector3(9.6, 0, -8.8), Vector3(2.4, 0.8, 1.6), -20.0, Color(0.36, 0.30, 0.24, 1.0), Vector3.ONE],
+		["fence", Vector3(3.2, 0, 5.8), Vector3(3.3, 1.2, 0.32), 3.0, Color(0.36, 0.28, 0.18, 1.0), Vector3.ONE],
+	]
+	for item in items:
+		_add_site_prop_anchor(site, layout, anchor, str(item[0]), item[1], item[2], float(item[3]), item[4], true, item[5])
+	_add_lamp_post(Vector3(anchor.x - 4.6, 0, anchor.z - 5.4), Color(1.0, 0.74, 0.44, 1.0), 1.1, 10.0)
+
+
+func _build_extraction_cluster(site: Dictionary, palette: Dictionary, layout: Dictionary) -> void:
+	var anchor: Vector3 = site.get("extraction", Vector3.ZERO)
+	var dirt: Color = palette["dirt"]
+	_add_site_patch(anchor, Vector2(32.0, 30.0), 0.0, (dirt as Color).darkened(0.05), 0.017, "ground_dirt")
+	var items := [
+		["sandbag", Vector3(-5.2, 0, -3.8), Vector3(2.4, 0.95, 0.9), 12.0, Color(0.37, 0.36, 0.29, 1.0), Vector3(1.05, 1.0, 1.0)],
+		["sandbag", Vector3(5.0, 0, -4.2), Vector3(2.4, 0.95, 0.9), -15.0, Color(0.37, 0.36, 0.29, 1.0), Vector3(1.05, 1.0, 1.0)],
+		["crate", Vector3(-4.8, 0, 4.4), Vector3(1.35, 1.1, 1.05), 20.0, Color(0.38, 0.34, 0.28, 1.0), Vector3(1.15, 1.1, 1.1)],
+		["crate", Vector3(-3.7, 0, 5.2), Vector3(0.94, 0.76, 0.82), -18.0, Color(0.36, 0.31, 0.23, 1.0), Vector3(0.8, 0.78, 0.88)],
+		["barrel", Vector3(4.8, 0, 4.2), Vector3(0.68, 1.0, 0.68), 16.0, Color(0.25, 0.28, 0.22, 1.0), Vector3.ONE],
+		["barrel", Vector3(5.6, 0, 4.9), Vector3(0.68, 1.0, 0.68), -28.0, Color(0.25, 0.28, 0.22, 1.0), Vector3.ONE],
+		["ruin_wall", Vector3(6.0, 0, 6.5), Vector3(4.6, 2.9, 0.9), 24.0, Color(0.44, 0.25, 0.18, 1.0), Vector3.ONE],
+		["hut", Vector3(9.0, 0, -5.5), Vector3(3.1, 3.3, 2.9), -35.0, Color(0.32, 0.30, 0.25, 1.0), Vector3(1.1, 1.12, 1.1)],
+		["fence", Vector3(-7.0, 0, 7.0), Vector3(3.3, 1.2, 0.32), 5.0, Color(0.36, 0.28, 0.18, 1.0), Vector3.ONE],
+		["fence", Vector3(-3.6, 0, 7.2), Vector3(3.3, 1.2, 0.32), -4.0, Color(0.36, 0.28, 0.18, 1.0), Vector3.ONE],
+		["stone_wall", Vector3(-9.0, 0, -6.5), Vector3(3.8, 1.15, 0.7), 15.0, Color(0.38, 0.37, 0.34, 1.0), Vector3.ONE],
+		["hedgerow", Vector3(2.2, 0, -11.0), Vector3(4.0, 1.65, 1.3), 4.0, Color(0.18, 0.24, 0.16, 1.0), Vector3.ONE],
+		["telegraph_pole", Vector3(6.6, 0, -10.4), Vector3(0.5, 7.2, 0.5), 26.0, Color(0.30, 0.24, 0.18, 1.0), Vector3(0.95, 0.92, 0.95)],
+		["haystack", Vector3(-7.2, 0, 3.6), Vector3(2.5, 2.8, 2.5), 10.0, Color(0.44, 0.37, 0.24, 1.0), Vector3.ONE],
+		["cart", Vector3(4.2, 0, 10.2), Vector3(2.0, 1.9, 3.0), -115.0, Color(0.32, 0.23, 0.15, 1.0), Vector3.ONE],
+		["rubble_pile", Vector3(7.8, 0, 8.4), Vector3(2.4, 0.8, 1.6), 10.0, Color(0.38, 0.30, 0.23, 1.0), Vector3.ONE],
+		["pine_tree", Vector3(11.5, 0, 12.0), Vector3(0.65, 4.2, 0.65), 25.0, Color(0.24, 0.29, 0.20, 1.0), Vector3(1.32, 1.35, 1.32)],
+		["pine_tree", Vector3(15.0, 0, 4.5), Vector3(0.62, 4.0, 0.62), 68.0, Color(0.24, 0.29, 0.20, 1.0), Vector3(1.25, 1.22, 1.25)],
+	]
+	for item in items:
+		_add_site_prop_anchor(site, layout, anchor, str(item[0]), item[1], item[2], float(item[3]), item[4], true, item[5])
+	_add_world_flag(Vector3(anchor.x + 6.0, 0.0, anchor.z + 0.8), 0.0)
+	_add_lamp_post(Vector3(anchor.x - 4.0, 0, anchor.z + 3.2), Color(1.0, 0.76, 0.46, 1.0), 0.85, 9.0)
+	_add_lamp_post(Vector3(anchor.x + 2.8, 0, anchor.z + 3.6), Color(1.0, 0.76, 0.46, 1.0), 0.75, 8.0)
+
+
+func _build_site_village(site: Dictionary, palette: Dictionary, layout: Dictionary) -> void:
+	var center: Vector3 = site.get("center", Vector3.ZERO)
+	var dirt: Color = palette["dirt"]
+	_add_site_patch(center, Vector2(48.0, 40.0), 0.0, Color(0.31, 0.27, 0.20, 1.0), 0.018, "ground_dirt")
+	_add_site_patch(center + Vector3(2.0, 0.0, 1.0), Vector2(28.0, 22.0), 12.0, (dirt as Color).lightened(0.06), 0.021, "ground_dirt")
+	var items := [
+		["village_house", Vector3(-10.5, 0, -9.0), Vector3(5.5, 5.1, 4.6), 16.0, Color(0.5, 0.46, 0.38, 1.0), Vector3(1.06, 1.0, 1.06)],
+		["village_house", Vector3(-9.0, 0, 9.5), Vector3(5.1, 4.8, 4.3), -14.0, Color(0.5, 0.46, 0.38, 1.0), Vector3(0.98, 0.96, 1.0)],
+		["village_house", Vector3(10.0, 0, 9.0), Vector3(4.9, 4.6, 4.1), 10.0, Color(0.5, 0.46, 0.38, 1.0), Vector3(0.94, 0.92, 0.96)],
+		["village_house", Vector3(9.0, 0, -9.8), Vector3(4.7, 4.4, 3.9), -8.0, Color(0.5, 0.46, 0.38, 1.0), Vector3(0.9, 0.88, 0.92)],
+		["chapel", Vector3(-9.6, 0, 0.0), Vector3(5.5, 10.8, 8.4), 90.0, Color(0.46, 0.44, 0.38, 1.0), Vector3.ONE],
+		["ruin_wall", Vector3(6.5, 0, 5.5), Vector3(4.6, 2.9, 0.9), 12.0, Color(0.44, 0.25, 0.18, 1.0), Vector3.ONE],
+		["ruin_wall", Vector3(5.5, 0, -6.5), Vector3(4.6, 2.9, 0.9), 78.0, Color(0.44, 0.25, 0.18, 1.0), Vector3.ONE],
+		["ruin_wall", Vector3(-1.5, 0, 12.4), Vector3(4.6, 2.9, 0.9), -8.0, Color(0.44, 0.25, 0.18, 1.0), Vector3.ONE],
+		["hut", Vector3(3.5, 0, 13.5), Vector3(3.0, 2.9, 2.8), 30.0, Color(0.32, 0.30, 0.25, 1.0), Vector3(1.05, 1.1, 1.05)],
+		["barn", Vector3(15.0, 0, 19.0), Vector3(7.2, 5.7, 5.6), 18.0, Color(0.34, 0.26, 0.18, 1.0), Vector3.ONE],
+		["well", Vector3(-2.5, 0, 4.5), Vector3(2.2, 2.7, 2.2), 15.0, Color(0.36, 0.35, 0.32, 1.0), Vector3.ONE],
+		["haystack", Vector3(19.5, 0, 20.8), Vector3(2.5, 2.9, 2.5), 10.0, Color(0.44, 0.37, 0.24, 1.0), Vector3.ONE],
+		["haystack", Vector3(8.5, 0, 25.0), Vector3(2.4, 2.7, 2.4), -25.0, Color(0.44, 0.37, 0.24, 1.0), Vector3.ONE],
+		["cart", Vector3(21.0, 0, 15.0), Vector3(2.0, 1.9, 3.0), -35.0, Color(0.32, 0.23, 0.15, 1.0), Vector3.ONE],
+		["telegraph_pole", Vector3(-4.2, 0, 17.5), Vector3(0.5, 7.2, 0.5), 8.0, Color(0.30, 0.24, 0.18, 1.0), Vector3(0.95, 0.92, 0.95)],
+		["fence", Vector3(3.0, 0, -12.5), Vector3(3.3, 1.2, 0.32), 4.0, Color(0.36, 0.28, 0.18, 1.0), Vector3.ONE],
+		["fence", Vector3(-0.4, 0, -12.7), Vector3(3.3, 1.2, 0.32), -4.0, Color(0.36, 0.28, 0.18, 1.0), Vector3.ONE],
+		["fence", Vector3(14.5, 0, -10.5), Vector3(3.3, 1.2, 0.32), 8.0, Color(0.36, 0.28, 0.18, 1.0), Vector3.ONE],
+		["fence", Vector3(-4.5, 0, 5.0), Vector3(3.3, 1.2, 0.32), 72.0, Color(0.36, 0.28, 0.18, 1.0), Vector3.ONE],
+		["stone_wall", Vector3(0.5, 0, -15.5), Vector3(3.8, 1.15, 0.7), 85.0, Color(0.38, 0.37, 0.34, 1.0), Vector3.ONE],
+		["stone_wall", Vector3(7.0, 0, -16.5), Vector3(3.8, 1.15, 0.7), 92.0, Color(0.38, 0.37, 0.34, 1.0), Vector3.ONE],
+		["stone_wall", Vector3(-14.5, 0, 3.0), Vector3(3.8, 1.15, 0.7), 6.0, Color(0.38, 0.37, 0.34, 1.0), Vector3.ONE],
+		["hedgerow", Vector3(21.0, 0, 5.0), Vector3(4.0, 1.65, 1.3), 6.0, Color(0.18, 0.24, 0.16, 1.0), Vector3.ONE],
+		["sandbag", Vector3(-3.5, 0, -3.5), Vector3(2.4, 0.95, 0.9), 42.0, Color(0.37, 0.36, 0.29, 1.0), Vector3(1.05, 1.0, 1.0)],
+		["sandbag", Vector3(2.0, 0, 5.5), Vector3(2.4, 0.95, 0.9), -30.0, Color(0.37, 0.36, 0.29, 1.0), Vector3(1.05, 1.0, 1.0)],
+		["crate", Vector3(7.0, 0, -5.2), Vector3(1.1, 0.9, 0.9), 20.0, Color(0.38, 0.34, 0.28, 1.0), Vector3(0.92, 0.9, 0.96)],
+		["crate", Vector3(-6.2, 0, -5.6), Vector3(1.1, 0.9, 0.9), -15.0, Color(0.38, 0.34, 0.28, 1.0), Vector3(0.92, 0.9, 0.96)],
+		["barrel", Vector3(4.5, 0, -4.2), Vector3(0.66, 0.95, 0.66), 18.0, Color(0.25, 0.28, 0.22, 1.0), Vector3.ONE],
+		["barrel", Vector3(-5.0, 0, 6.0), Vector3(0.66, 0.95, 0.66), -22.0, Color(0.25, 0.28, 0.22, 1.0), Vector3.ONE],
+		["rubble_pile", Vector3(5.5, 0, 7.2), Vector3(2.4, 0.8, 1.7), 25.0, Color(0.38, 0.30, 0.23, 1.0), Vector3.ONE],
+		["dead_tree", Vector3(-6.5, 0, 5.0), Vector3(0.9, 3.4, 0.9), 34.0, Color(0.15, 0.14, 0.12, 1.0), Vector3.ONE],
+	]
+	for item in items:
+		_add_site_prop_rel(site, layout, str(item[0]), item[1], item[2], float(item[3]), item[4], true, item[5])
+	_add_lamp_post(Vector3(center.x - 4.5, 0, center.z + 2.5), Color(1.0, 0.74, 0.44, 1.0), 1.1, 10.0)
+	_add_lamp_post(Vector3(center.x + 4.5, 0, center.z + 1.8), Color(1.0, 0.74, 0.44, 1.0), 0.95, 9.0)
+	_add_smoke_column(Vector3(center.x - 2.0, 1.0, center.z + 13.0), 4, 0.8)
+	_add_ground_fire(Vector3(center.x - 2.0, 0.0, center.z + 13.0), 0.78)
+	var objectives: Array = site.get("objectives", [])
+	if objectives.size() > 1:
+		var farm_anchor: Vector3 = objectives[1]
+		_add_site_patch(farm_anchor, Vector2(34.0, 26.0), 12.0, (dirt as Color).darkened(0.04), 0.017, "ground_dirt")
+		var farm_items := [
+			["barn", Vector3(9.0, 0, 8.0), Vector3(7.2, 5.7, 5.6), 18.0, Color(0.34, 0.26, 0.18, 1.0)],
+			["haystack", Vector3(-7.5, 0, 8.0), Vector3(2.5, 2.9, 2.5), 10.0, Color(0.44, 0.37, 0.24, 1.0)],
+			["haystack", Vector3(8.0, 0, -7.5), Vector3(2.4, 2.7, 2.4), -25.0, Color(0.44, 0.37, 0.24, 1.0)],
+			["cart", Vector3(-8.0, 0, -7.0), Vector3(2.0, 1.9, 3.0), -35.0, Color(0.32, 0.23, 0.15, 1.0)],
+			["fence", Vector3(-5.0, 0, -6.5), Vector3(3.3, 1.2, 0.32), 65.0, Color(0.36, 0.28, 0.18, 1.0)],
+			["telegraph_pole", Vector3(2.0, 0, 9.0), Vector3(0.5, 7.2, 0.5), 8.0, Color(0.30, 0.24, 0.18, 1.0)],
+			["sandbag", Vector3(4.5, 0, -4.5), Vector3(2.4, 0.95, 0.9), 20.0, Color(0.37, 0.36, 0.29, 1.0)],
+			["crate", Vector3(-4.5, 0, -5.0), Vector3(1.1, 0.9, 0.9), 20.0, Color(0.38, 0.34, 0.28, 1.0)],
+			["barrel", Vector3(5.0, 0, 5.5), Vector3(0.66, 0.95, 0.66), -15.0, Color(0.25, 0.28, 0.22, 1.0)],
+			["hedgerow", Vector3(-10.0, 0, 2.0), Vector3(4.0, 1.65, 1.3), 72.0, Color(0.18, 0.24, 0.16, 1.0)],
+		]
+		for item in farm_items:
+			_add_site_prop_anchor(site, layout, farm_anchor, str(item[0]), item[1], item[2], float(item[3]), item[4], true)
+		_add_lamp_post(Vector3(farm_anchor.x - 5.0, 0, farm_anchor.z - 3.0), Color(1.0, 0.74, 0.44, 1.0), 0.85, 8.5)
+
+
+func _build_site_strongpoint(site: Dictionary, palette: Dictionary, layout: Dictionary) -> void:
+	var center: Vector3 = site.get("center", Vector3.ZERO)
+	_add_site_patch(center, Vector2(54.0, 48.0), 0.0, (palette["mud"] as Color).darkened(0.06), 0.018, "ground_dirt")
+	_add_site_patch(center + Vector3(0.0, 0.0, -3.0), Vector2(32.0, 22.0), 5.0, (palette["soil_dark"] as Color).lightened(0.04), 0.021, "ground_mud", 0.72)
+	var items := [
+		["bunker", Vector3(0.0, 0, -5.5), Vector3(5.0, 2.8, 4.3), 0.0, Color(0.42, 0.42, 0.39, 1.0), Vector3(1.08, 1.08, 1.08)],
+		["watchtower", Vector3(-10.5, 0, -5.0), Vector3(2.4, 4.0, 2.4), 12.0, Color(0.34, 0.32, 0.28, 1.0), Vector3(1.12, 1.15, 1.12)],
+		["artillery", Vector3(7.5, 0, -0.5), Vector3(2.8, 1.7, 4.0), -28.0, Color(0.30, 0.30, 0.28, 1.0), Vector3.ONE],
+		["wrecked_truck", Vector3(-20.5, 0, 7.5), Vector3(2.4, 2.1, 5.4), 32.0, Color(0.24, 0.21, 0.18, 1.0), Vector3.ONE],
+		["trench", Vector3(-10.2, 0, 9.0), Vector3(4.3, 1.2, 1.6), -8.0, Color(0.31, 0.25, 0.17, 1.0), Vector3.ONE],
+		["trench", Vector3(10.2, 0, 8.5), Vector3(4.3, 1.2, 1.6), 12.0, Color(0.31, 0.25, 0.17, 1.0), Vector3.ONE],
+		["sandbag", Vector3(-6.0, 0, 5.5), Vector3(2.4, 0.95, 0.9), 8.0, Color(0.37, 0.36, 0.29, 1.0), Vector3(1.1, 1.0, 1.0)],
+		["sandbag", Vector3(5.5, 0, 5.5), Vector3(2.4, 0.95, 0.9), -10.0, Color(0.37, 0.36, 0.29, 1.0), Vector3(1.1, 1.0, 1.0)],
+		["sandbag", Vector3(-3.4, 0, 2.0), Vector3(2.4, 0.95, 0.9), 4.0, Color(0.37, 0.36, 0.29, 1.0), Vector3(1.05, 1.0, 1.0)],
+		["tank_trap", Vector3(-5.8, 0, 11.5), Vector3(2.0, 1.3, 1.5), 15.0, Color(0.28, 0.27, 0.25, 1.0), Vector3.ONE],
+		["tank_trap", Vector3(4.8, 0, 12.5), Vector3(2.0, 1.3, 1.5), 40.0, Color(0.28, 0.27, 0.25, 1.0), Vector3.ONE],
+		["barbed_wire", Vector3(-14.0, 0, 13.0), Vector3(3.8, 1.35, 0.7), 18.0, Color(0.30, 0.26, 0.20, 1.0), Vector3.ONE],
+		["barbed_wire", Vector3(12.5, 0, 10.5), Vector3(3.8, 1.35, 0.7), -12.0, Color(0.30, 0.26, 0.20, 1.0), Vector3.ONE],
+		["barbed_wire", Vector3(-15.5, 0, 5.0), Vector3(3.8, 1.35, 0.7), 78.0, Color(0.30, 0.26, 0.20, 1.0), Vector3.ONE],
+		["crate", Vector3(-5.0, 0, -1.5), Vector3(1.25, 1.0, 1.0), 14.0, Color(0.38, 0.34, 0.28, 1.0), Vector3(1.05, 1.0, 1.1)],
+		["crate", Vector3(6.6, 0, -2.8), Vector3(1.15, 0.92, 0.95), -18.0, Color(0.38, 0.34, 0.28, 1.0), Vector3(0.98, 0.92, 1.0)],
+		["barrel", Vector3(-3.6, 0, -3.2), Vector3(0.68, 1.0, 0.68), 22.0, Color(0.25, 0.28, 0.22, 1.0), Vector3.ONE],
+		["barrel", Vector3(7.4, 0, -4.0), Vector3(0.68, 1.0, 0.68), -12.0, Color(0.25, 0.28, 0.22, 1.0), Vector3.ONE],
+		["rock_cluster", Vector3(10.5, 0, -2.5), Vector3(2.8, 1.2, 2.2), 40.0, Color(0.36, 0.35, 0.32, 1.0), Vector3(1.08, 1.05, 1.1)],
+		["rock_cluster", Vector3(-17.5, 0, 2.0), Vector3(2.6, 1.2, 2.0), -25.0, Color(0.36, 0.35, 0.32, 1.0), Vector3.ONE],
+		["fence", Vector3(-16.5, 0, 6.5), Vector3(3.3, 1.2, 0.32), 68.0, Color(0.36, 0.28, 0.18, 1.0), Vector3.ONE],
+		["fence", Vector3(16.5, 0, 3.0), Vector3(3.3, 1.2, 0.32), 78.0, Color(0.36, 0.28, 0.18, 1.0), Vector3.ONE],
+		["stone_wall", Vector3(17.5, 0, 1.0), Vector3(3.8, 1.15, 0.7), 82.0, Color(0.38, 0.37, 0.34, 1.0), Vector3.ONE],
+		["hedgerow", Vector3(-20.5, 0, -9.5), Vector3(4.0, 1.65, 1.3), 8.0, Color(0.18, 0.24, 0.16, 1.0), Vector3.ONE],
+		["rubble_pile", Vector3(5.4, 0, -6.4), Vector3(2.4, 0.8, 1.6), 60.0, Color(0.34, 0.32, 0.29, 1.0), Vector3.ONE],
+		["telegraph_pole", Vector3(-7.2, 0, 17.5), Vector3(0.5, 7.2, 0.5), 2.0, Color(0.30, 0.24, 0.18, 1.0), Vector3(0.95, 0.92, 0.95)],
+		["dead_tree", Vector3(-18.5, 0, -4.5), Vector3(0.9, 3.5, 0.9), 110.0, Color(0.15, 0.14, 0.12, 1.0), Vector3.ONE],
+	]
+	for item in items:
+		_add_site_prop_rel(site, layout, str(item[0]), item[1], item[2], float(item[3]), item[4], true, item[5])
+	_add_smoke_column(Vector3(center.x - 10.5, 5.4, center.z - 5.0), 5, 1.0)
+	_add_smoke_column(Vector3(center.x - 20.5, 1.4, center.z + 7.5), 3, 0.6)
+	_add_ember_particles(Vector3(center.x - 20.5, 0.9, center.z + 7.5), 1.0)
+	_add_ground_fire(Vector3(center.x - 20.5, 0.0, center.z + 7.5), 0.85)
+	_add_lamp_post(Vector3(center.x - 6.6, 0, center.z - 3.0), Color(1.0, 0.72, 0.42, 1.0), 1.15, 10.0)
+	_add_lamp_post(Vector3(center.x + 7.8, 0, center.z + 3.0), Color(1.0, 0.72, 0.42, 1.0), 0.9, 8.5)
+	var objectives: Array = site.get("objectives", [])
+	if not objectives.is_empty():
+		var outpost: Vector3 = objectives[0]
+		_add_site_patch(outpost, Vector2(28.0, 24.0), 4.0, (palette["mud"] as Color).darkened(0.05), 0.019, "ground_mud", 0.72)
+		var outpost_items := [
+			["trench", Vector3(5.0, 0, 3.0), Vector3(4.3, 1.2, 1.6), -8.0, Color(0.31, 0.25, 0.17, 1.0)],
+			["sandbag", Vector3(-4.5, 0, 4.0), Vector3(2.4, 0.95, 0.9), 12.0, Color(0.37, 0.36, 0.29, 1.0)],
+			["tank_trap", Vector3(4.5, 0, -4.0), Vector3(2.0, 1.3, 1.5), 20.0, Color(0.28, 0.27, 0.25, 1.0)],
+			["barbed_wire", Vector3(-4.5, 0, -4.0), Vector3(3.8, 1.35, 0.7), 15.0, Color(0.30, 0.26, 0.20, 1.0)],
+			["watchtower", Vector3(-8.0, 0, 6.0), Vector3(2.2, 3.6, 2.2), 14.0, Color(0.34, 0.32, 0.28, 1.0)],
+			["crate", Vector3(3.5, 0, 5.0), Vector3(1.2, 0.95, 0.95), 15.0, Color(0.38, 0.34, 0.28, 1.0)],
+			["barrel", Vector3(-3.5, 0, 5.5), Vector3(0.66, 0.95, 0.66), -20.0, Color(0.25, 0.28, 0.22, 1.0)],
+		]
+		for item in outpost_items:
+			_add_site_prop_anchor(site, layout, outpost, str(item[0]), item[1], item[2], float(item[3]), item[4], true)
+		_add_lamp_post(Vector3(outpost.x - 5.5, 0, outpost.z - 3.0), Color(1.0, 0.72, 0.42, 1.0), 0.85, 8.5)
+
+
+func _add_rail_siding(root: Node3D, center: Vector3, length: float) -> void:
+	var ballast := Color(0.24, 0.23, 0.21, 1.0)
+	_add_ground_patch(Vector3(center.x, 0.0, center.z), Vector2(8.4, length), 0.0, ballast, 0.020, "ground_dirt", 0.98)
+	var rail_mat := _textured_material("metal", Color(0.22, 0.22, 0.21, 1.0), Vector2(1.0, 24.0), 0.55, 0.35)
+	var sleeper_mat := _textured_material("wood", Color(0.25, 0.19, 0.13, 1.0), Vector2(1.0, 1.0), 0.92, 0.0)
+	for side in [-0.72, 0.72]:
+		var rail := MeshInstance3D.new()
+		var rail_box := BoxMesh.new()
+		rail_box.size = Vector3(0.10, 0.12, length)
+		rail.mesh = rail_box
+		rail.material_override = rail_mat
+		rail.position = Vector3(center.x + float(side), 0.09, center.z)
+		rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(rail)
+	var sleeper_count := maxi(8, int(length / 4.0))
+	for i in range(sleeper_count):
+		var sleeper := MeshInstance3D.new()
+		var sleeper_box := BoxMesh.new()
+		sleeper_box.size = Vector3(2.6, 0.07, 0.28)
+		sleeper.mesh = sleeper_box
+		sleeper.material_override = sleeper_mat
+		var z := -length * 0.5 + (float(i) + 0.5) * (length / float(sleeper_count))
+		sleeper.position = Vector3(center.x, 0.045, center.z + z)
+		sleeper.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(sleeper)
+
+
+func _build_site_depot(site: Dictionary, palette: Dictionary, layout: Dictionary) -> void:
+	var center: Vector3 = site.get("center", Vector3.ZERO)
+	_add_site_patch(center, Vector2(58.0, 46.0), 0.0, (palette["dirt"] as Color).darkened(0.08), 0.018, "ground_dirt")
+	_add_site_patch(center + Vector3(0.0, 0.0, -2.0), Vector2(38.0, 26.0), 4.0, (palette["mud"] as Color).darkened(0.04), 0.021, "ground_mud", 0.76)
+	var rail_center := center + Vector3(26.0, 0.0, 2.0)
+	var rail_root := Node3D.new()
+	rail_root.name = "RailSiding"
+	add_child(rail_root)
+	_add_rail_siding(rail_root, rail_center, 118.0)
 	var sign := Label3D.new()
-	sign.text = "FIELD STAGING AREA (WWII)\nRoad north: village / strongpoint"
-	sign.position = Vector3(-5.4, 2.58, 44.35)
+	sign.name = "RailSidingLabel"
+	sign.text = "VIRE RAIL SIDING"
+	sign.position = Vector3(rail_center.x - 4.0, 2.4, rail_center.z - 34.0)
 	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	sign.modulate = Color(0.92, 0.89, 0.75, 1.0)
+	sign.modulate = Color(0.90, 0.87, 0.76, 0.9)
 	add_child(sign)
-	_add_world_flag(Vector3(-8.6, 0.0, 50.6), 0.0)
-	# Field hut, radio station, and supply stacks ringing the spawn pad.
-	_add_prop("hut", Vector3(-13.0, 0.0, 46.2), Vector3(3.3, 2.9, 2.8), 26.0, Color(0.32, 0.30, 0.25, 1.0), true, Vector3(1.18, 1.28, 1.2))
-	_add_prop("radio", Vector3(-10.0, 0.0, 50.2), Vector3(1.05, 1.35, 0.75), 14.0, Color(0.30, 0.34, 0.26, 1.0), true, Vector3(1.0, 1.05, 1.0))
-	_add_prop("sandbag", Vector3(-6.4, 0.0, 50.8), Vector3(0.95, 0.95, 2.3), 72.0, Color(0.36, 0.35, 0.29, 1.0), true, Vector3(1.0, 1.0, 1.0))
-	_add_prop("sandbag", Vector3(7.6, 0.0, 50.6), Vector3(0.95, 0.95, 2.3), -66.0, Color(0.36, 0.35, 0.29, 1.0), true, Vector3(1.0, 1.0, 1.0))
-	_add_prop("sandbag", Vector3(8.0, 0.0, 44.8), Vector3(2.3, 0.95, 0.9), 8.0, Color(0.36, 0.35, 0.29, 1.0), true, Vector3(1.0, 1.0, 1.0))
-	_add_prop("crate", Vector3(7.8, 0.0, 48.2), Vector3(1.4, 1.15, 1.1), 18.0, Color(0.38, 0.34, 0.28, 1.0), true, Vector3(1.2, 1.15, 1.15))
-	_add_prop("crate", Vector3(8.8, 0.0, 47.2), Vector3(0.96, 0.74, 0.78), -22.0, Color(0.36, 0.31, 0.23, 1.0), true, Vector3(0.82, 0.78, 0.78))
-	_add_prop("barrel", Vector3(-5.6, 0.0, 46.0), Vector3(0.68, 1.0, 0.68), 12.0, Color(0.25, 0.28, 0.22, 1.0), true)
-	_add_prop("barrel", Vector3(-6.3, 0.0, 45.4), Vector3(0.68, 1.0, 0.68), -30.0, Color(0.25, 0.28, 0.22, 1.0), true)
-	_add_prop("crate", Vector3(-7.6, 0.0, 44.8), Vector3(1.2, 0.95, 0.95), 8.0, Color(0.38, 0.34, 0.28, 1.0), true)
-	# Supply camp dressing: telegraph line, hay, cart, wall fragments and rubble.
-	_add_prop("telegraph_pole", Vector3(-11.4, 0.0, 52.2), Vector3(0.5, 7.2, 0.5), 16.0, Color(0.30, 0.24, 0.18, 1.0), true, Vector3(0.95, 0.92, 0.95))
-	_add_prop("haystack", Vector3(13.6, 0.0, 52.0), Vector3(2.5, 2.9, 2.5), 12.0, Color(0.44, 0.37, 0.24, 1.0), true)
-	_add_prop("cart", Vector3(12.6, 0.0, 41.2), Vector3(2.0, 1.9, 3.0), -38.0, Color(0.32, 0.23, 0.15, 1.0), true)
-	_add_prop("stone_wall", Vector3(-10.8, 0.0, 55.6), Vector3(3.8, 1.15, 0.7), 8.0, Color(0.38, 0.37, 0.34, 1.0), true)
-	_add_prop("stone_wall", Vector3(-14.8, 0.0, 54.8), Vector3(3.8, 1.15, 0.7), 14.0, Color(0.38, 0.37, 0.34, 1.0), true)
-	_add_prop("stone_wall", Vector3(11.2, 0.0, 55.8), Vector3(3.8, 1.15, 0.7), -9.0, Color(0.38, 0.37, 0.34, 1.0), true)
-	_add_prop("hedgerow", Vector3(-14.8, 0.0, 38.8), Vector3(4.0, 1.65, 1.3), 12.0, Color(0.18, 0.24, 0.16, 1.0), true)
-	_add_prop("rubble_pile", Vector3(9.6, 0.0, 39.2), Vector3(2.4, 0.8, 1.6), -20.0, Color(0.36, 0.30, 0.24, 1.0), true)
-	_add_prop("fence", Vector3(3.2, 0.0, 53.8), Vector3(3.3, 1.2, 0.32), 3.0, Color(0.36, 0.28, 0.18, 1.0), true)
-	_add_lamp_post(Vector3(-4.6, 0.0, 42.6), Color(1.0, 0.74, 0.44, 1.0), 1.1, 10.0)
+	var items := [
+		["barn", Vector3(-12.0, 0, -10.0), Vector3(7.2, 5.7, 5.6), 8.0, Color(0.34, 0.26, 0.18, 1.0), Vector3.ONE],
+		["barn", Vector3(-4.0, 0, 16.0), Vector3(7.0, 5.5, 5.4), -12.0, Color(0.34, 0.26, 0.18, 1.0), Vector3.ONE],
+		["hut", Vector3(12.0, 0, -14.0), Vector3(3.2, 3.2, 2.9), -24.0, Color(0.32, 0.30, 0.25, 1.0), Vector3(1.1, 1.12, 1.1)],
+		["wrecked_truck", Vector3(-20.0, 0, -2.0), Vector3(2.4, 2.1, 5.4), 64.0, Color(0.24, 0.21, 0.18, 1.0), Vector3.ONE],
+		["crate", Vector3(-8.0, 0, 4.0), Vector3(1.4, 1.15, 1.1), 16.0, Color(0.38, 0.34, 0.28, 1.0), Vector3(1.2, 1.15, 1.15)],
+		["crate", Vector3(-6.8, 0, 5.2), Vector3(1.2, 0.95, 0.95), -22.0, Color(0.36, 0.31, 0.23, 1.0), Vector3.ONE],
+		["crate", Vector3(-9.2, 0, 5.8), Vector3(1.05, 0.85, 0.9), 35.0, Color(0.38, 0.34, 0.28, 1.0), Vector3.ONE],
+		["barrel", Vector3(-5.0, 0, 2.5), Vector3(0.68, 1.0, 0.68), 12.0, Color(0.25, 0.28, 0.22, 1.0), Vector3.ONE],
+		["barrel", Vector3(-4.2, 0, 3.3), Vector3(0.68, 1.0, 0.68), -30.0, Color(0.25, 0.28, 0.22, 1.0), Vector3.ONE],
+		["telegraph_pole", Vector3(6.0, 0, 18.0), Vector3(0.5, 7.2, 0.5), 12.0, Color(0.30, 0.24, 0.18, 1.0), Vector3(0.95, 0.92, 0.95)],
+		["fence", Vector3(16.0, 0, 10.0), Vector3(3.3, 1.2, 0.32), 82.0, Color(0.36, 0.28, 0.18, 1.0), Vector3.ONE],
+		["stone_wall", Vector3(18.0, 0, -2.0), Vector3(3.8, 1.15, 0.7), 84.0, Color(0.38, 0.37, 0.34, 1.0), Vector3.ONE],
+		["hedgerow", Vector3(-20.0, 0, 12.0), Vector3(4.0, 1.65, 1.3), 8.0, Color(0.18, 0.24, 0.16, 1.0), Vector3.ONE],
+		["rubble_pile", Vector3(16.0, 0, -8.0), Vector3(2.4, 0.8, 1.6), 30.0, Color(0.38, 0.30, 0.23, 1.0), Vector3.ONE],
+		["dead_tree", Vector3(-18.0, 0, -14.0), Vector3(0.9, 3.5, 0.9), 80.0, Color(0.15, 0.14, 0.12, 1.0), Vector3.ONE],
+	]
+	for item in items:
+		_add_site_prop_rel(site, layout, str(item[0]), item[1], item[2], float(item[3]), item[4], true, item[5])
+	_add_smoke_column(Vector3(center.x - 12.0, 5.8, center.z - 10.0), 4, 0.9)
+	_add_smoke_column(Vector3(center.x - 20.0, 1.5, center.z - 2.0), 3, 0.55)
+	_add_ground_fire(Vector3(center.x - 20.0, 0.0, center.z - 2.0), 0.85)
+	var objectives: Array = site.get("objectives", [])
+	if not objectives.is_empty():
+		var gate: Vector3 = objectives[0]
+		_add_site_patch(gate, Vector2(28.0, 24.0), 6.0, (palette["dirt"] as Color).darkened(0.05), 0.019, "ground_dirt")
+		var gate_items := [
+			["hut", Vector3(7.0, 0, 5.0), Vector3(3.1, 3.2, 2.9), -30.0, Color(0.32, 0.30, 0.25, 1.0)],
+			["sandbag", Vector3(-4.8, 0, 4.2), Vector3(2.4, 0.95, 0.9), 12.0, Color(0.37, 0.36, 0.29, 1.0)],
+			["crate", Vector3(4.5, 0, -4.5), Vector3(1.3, 1.05, 1.0), 18.0, Color(0.38, 0.34, 0.28, 1.0)],
+			["crate", Vector3(5.8, 0, -5.2), Vector3(1.0, 0.8, 0.86), -15.0, Color(0.36, 0.31, 0.23, 1.0)],
+			["barrel", Vector3(-4.2, 0, -4.6), Vector3(0.68, 1.0, 0.68), 20.0, Color(0.25, 0.28, 0.22, 1.0)],
+			["fence", Vector3(-8.0, 0, -5.0), Vector3(3.3, 1.2, 0.32), 82.0, Color(0.36, 0.28, 0.18, 1.0)],
+			["telegraph_pole", Vector3(-6.0, 0, 7.5), Vector3(0.5, 7.2, 0.5), 18.0, Color(0.30, 0.24, 0.18, 1.0)],
+		]
+		for item in gate_items:
+			_add_site_prop_anchor(site, layout, gate, str(item[0]), item[1], item[2], float(item[3]), item[4], true)
+		_add_lamp_post(Vector3(gate.x - 5.0, 0, gate.z - 3.5), Color(1.0, 0.76, 0.46, 1.0), 0.9, 9.0)
+	if objectives.size() > 1:
+		var park: Vector3 = objectives[1]
+		_add_site_patch(park, Vector2(34.0, 28.0), -6.0, (palette["mud"] as Color).darkened(0.06), 0.019, "ground_mud", 0.74)
+		var park_items := [
+			["artillery", Vector3(8.0, 0, 5.0), Vector3(2.8, 1.7, 4.0), -28.0, Color(0.30, 0.30, 0.28, 1.0)],
+			["artillery", Vector3(-8.0, 0, 7.0), Vector3(2.8, 1.7, 4.0), 24.0, Color(0.30, 0.30, 0.28, 1.0)],
+			["crate", Vector3(-8.0, 0, -6.0), Vector3(1.4, 1.15, 1.1), 16.0, Color(0.38, 0.34, 0.28, 1.0)],
+			["crate", Vector3(-6.8, 0, -7.0), Vector3(1.1, 0.9, 0.9), -18.0, Color(0.36, 0.31, 0.23, 1.0)],
+			["barrel", Vector3(8.0, 0, -6.0), Vector3(0.68, 1.0, 0.68), -12.0, Color(0.25, 0.28, 0.22, 1.0)],
+			["barrel", Vector3(9.0, 0, -5.4), Vector3(0.68, 1.0, 0.68), 25.0, Color(0.25, 0.28, 0.22, 1.0)],
+			["wrecked_truck", Vector3(0.0, 0, -12.0), Vector3(2.4, 2.1, 5.4), 32.0, Color(0.24, 0.21, 0.18, 1.0)],
+			["sandbag", Vector3(-4.5, 0, 3.8), Vector3(2.4, 0.95, 0.9), 10.0, Color(0.37, 0.36, 0.29, 1.0)],
+			["barbed_wire", Vector3(5.0, 0, -3.5), Vector3(3.8, 1.35, 0.7), 18.0, Color(0.30, 0.26, 0.20, 1.0)],
+		]
+		for item in park_items:
+			_add_site_prop_anchor(site, layout, park, str(item[0]), item[1], item[2], float(item[3]), item[4], true)
+		_add_lamp_post(Vector3(park.x - 6.0, 0, park.z + 4.0), Color(1.0, 0.76, 0.46, 1.0), 0.85, 8.5)
+		_add_smoke_column(Vector3(park.x, 1.5, park.z - 12.0), 3, 0.55)
+		_add_ground_fire(Vector3(park.x, 0.0, park.z - 12.0), 0.8)
 
 
-func _build_village(palette: Dictionary) -> void:
-	var center := VILLAGE_CENTER
-	var dirt: Color = palette["dirt"]
-	_add_ground_patch(Vector3(center.x, 0, center.z), Vector2(30, 27), 0.0, Color(0.31, 0.27, 0.20, 1.0), 0.018, "ground_dirt", 0.97)
-	_add_ground_patch(Vector3(center.x + 2, 0, center.z + 1), Vector2(18, 15), 12.0, (dirt as Color).lightened(0.06), 0.021, "ground_dirt", 0.97)
-	# Houses surround the square; the capture point and east road stay clear.
-	_add_prop("village_house", Vector3(-44.5, 0.0, 3.0), Vector3(5.5, 5.1, 4.6), 16.0, Color(0.5, 0.46, 0.38, 1.0), true, Vector3(1.06, 1.0, 1.06))
-	_add_prop("village_house", Vector3(-43.0, 0.0, 21.5), Vector3(5.1, 4.8, 4.3), -14.0, Color(0.5, 0.46, 0.38, 1.0), true, Vector3(0.98, 0.96, 1.0))
-	_add_prop("village_house", Vector3(-24.0, 0.0, 21.0), Vector3(4.9, 4.6, 4.1), 10.0, Color(0.5, 0.46, 0.38, 1.0), true, Vector3(0.94, 0.92, 0.96))
-	_add_prop("village_house", Vector3(-25.0, 0.0, 2.2), Vector3(4.7, 4.4, 3.9), -8.0, Color(0.5, 0.46, 0.38, 1.0), true, Vector3(0.9, 0.88, 0.92))
-	# Stone chapel anchors the west side of the square with a tall spire landmark.
-	_add_prop("chapel", Vector3(-43.6, 0.0, 12.0), Vector3(5.5, 10.8, 8.4), 90.0, Color(0.46, 0.44, 0.38, 1.0), true)
-	# Ruined walls, a barn, well, haystacks and cart frame the plaza.
-	_add_prop("ruin_wall", Vector3(-27.5, 0.0, 17.5), Vector3(4.6, 2.9, 0.9), 12.0, Color(0.44, 0.25, 0.18, 1.0), true)
-	_add_prop("ruin_wall", Vector3(-39.5, 0.0, 5.5), Vector3(4.6, 2.9, 0.9), 78.0, Color(0.44, 0.25, 0.18, 1.0), true)
-	_add_prop("ruin_wall", Vector3(-35.5, 0.0, 24.4), Vector3(4.6, 2.9, 0.9), -8.0, Color(0.44, 0.25, 0.18, 1.0), true)
-	_add_prop("hut", Vector3(-30.5, 0.0, 25.5), Vector3(3.0, 2.9, 2.8), 30.0, Color(0.32, 0.30, 0.25, 1.0), true, Vector3(1.05, 1.1, 1.05))
-	_add_prop("barn", Vector3(-19.0, 0.0, 31.0), Vector3(7.2, 5.7, 5.6), 18.0, Color(0.34, 0.26, 0.18, 1.0), true)
-	_add_prop("well", Vector3(-36.5, 0.0, 16.5), Vector3(2.2, 2.7, 2.2), 15.0, Color(0.36, 0.35, 0.32, 1.0), true)
-	_add_prop("haystack", Vector3(-14.5, 0.0, 32.8), Vector3(2.5, 2.9, 2.5), 10.0, Color(0.44, 0.37, 0.24, 1.0), true)
-	_add_prop("haystack", Vector3(-25.5, 0.0, 37.0), Vector3(2.4, 2.7, 2.4), -25.0, Color(0.44, 0.37, 0.24, 1.0), true)
-	_add_prop("cart", Vector3(-13.0, 0.0, 27.0), Vector3(2.0, 1.9, 3.0), -35.0, Color(0.32, 0.23, 0.15, 1.0), true)
-	_add_prop("telegraph_pole", Vector3(-38.2, 0.0, 29.5), Vector3(0.5, 7.2, 0.5), 8.0, Color(0.30, 0.24, 0.18, 1.0), true, Vector3(0.95, 0.92, 0.95))
-	# Field boundary fences, walls, hedgerows and plaza cover.
-	_add_prop("fence", Vector3(-31.0, 0.0, -0.5), Vector3(3.3, 1.2, 0.32), 4.0, Color(0.36, 0.28, 0.18, 1.0), true)
-	_add_prop("fence", Vector3(-34.4, 0.0, -0.7), Vector3(3.3, 1.2, 0.32), -4.0, Color(0.36, 0.28, 0.18, 1.0), true)
-	_add_prop("fence", Vector3(-19.5, 0.0, 1.5), Vector3(3.3, 1.2, 0.32), 8.0, Color(0.36, 0.28, 0.18, 1.0), true)
-	_add_prop("fence", Vector3(-38.5, 0.0, 17.0), Vector3(3.3, 1.2, 0.32), 72.0, Color(0.36, 0.28, 0.18, 1.0), true)
-	_add_prop("stone_wall", Vector3(-33.5, 0.0, -3.5), Vector3(3.8, 1.15, 0.7), 85.0, Color(0.38, 0.37, 0.34, 1.0), true)
-	_add_prop("stone_wall", Vector3(-27.0, 0.0, -4.5), Vector3(3.8, 1.15, 0.7), 92.0, Color(0.38, 0.37, 0.34, 1.0), true)
-	_add_prop("stone_wall", Vector3(-48.5, 0.0, 15.0), Vector3(3.8, 1.15, 0.7), 6.0, Color(0.38, 0.37, 0.34, 1.0), true)
-	_add_prop("hedgerow", Vector3(-13.0, 0.0, 17.0), Vector3(4.0, 1.65, 1.3), 6.0, Color(0.18, 0.24, 0.16, 1.0), true)
-	_add_prop("sandbag", Vector3(-37.5, 0.0, 8.5), Vector3(2.4, 0.95, 0.9), 42.0, Color(0.37, 0.36, 0.29, 1.0), true, Vector3(1.05, 1.0, 1.0))
-	_add_prop("sandbag", Vector3(-32.0, 0.0, 17.5), Vector3(2.4, 0.95, 0.9), -30.0, Color(0.37, 0.36, 0.29, 1.0), true, Vector3(1.05, 1.0, 1.0))
-	_add_prop("crate", Vector3(-27.0, 0.0, 6.8), Vector3(1.1, 0.9, 0.9), 20.0, Color(0.38, 0.34, 0.28, 1.0), true, Vector3(0.92, 0.9, 0.96))
-	_add_prop("crate", Vector3(-40.2, 0.0, 6.4), Vector3(1.1, 0.9, 0.9), -15.0, Color(0.38, 0.34, 0.28, 1.0), true, Vector3(0.92, 0.9, 0.96))
-	_add_prop("barrel", Vector3(-29.5, 0.0, 7.8), Vector3(0.66, 0.95, 0.66), 18.0, Color(0.25, 0.28, 0.22, 1.0), true)
-	_add_prop("barrel", Vector3(-39.0, 0.0, 18.0), Vector3(0.66, 0.95, 0.66), -22.0, Color(0.25, 0.28, 0.22, 1.0), true)
-	_add_prop("rubble_pile", Vector3(-28.5, 0.0, 19.2), Vector3(2.4, 0.8, 1.7), 25.0, Color(0.38, 0.30, 0.23, 1.0), true)
-	_add_prop("dead_tree", Vector3(-40.5, 0.0, 17.0), Vector3(0.9, 3.4, 0.9), 34.0, Color(0.15, 0.14, 0.12, 1.0), true)
-	_add_lamp_post(Vector3(-38.5, 0.0, 14.5), Color(1.0, 0.74, 0.44, 1.0), 1.1, 10.0)
-	_add_lamp_post(Vector3(-29.5, 0.0, 7.2), Color(1.0, 0.74, 0.44, 1.0), 0.95, 9.0)
-	_add_smoke_column(Vector3(-36.0, 1.0, 25.0), 4, 0.8)
+func _add_bridge_visual(center: Vector3, yaw_dir: Vector3) -> void:
+	var root := Node3D.new()
+	root.name = "CreekBridge"
+	add_child(root)
+	var yaw := atan2(yaw_dir.x, yaw_dir.z)
+	var plank_mat := _textured_material("wood", Color(0.30, 0.23, 0.16, 1.0), Vector2(2.0, 2.0), 0.9, 0.0)
+	var rail_mat := _textured_material("wood", Color(0.24, 0.18, 0.12, 1.0), Vector2(1.0, 1.0), 0.92, 0.0)
+	for i in range(14):
+		var plank := MeshInstance3D.new()
+		var pbox := BoxMesh.new()
+		pbox.size = Vector3(5.2, 0.12, 0.62)
+		plank.mesh = pbox
+		plank.material_override = plank_mat
+		plank.position = center + Vector3(0.0, 0.085, -4.3 + float(i) * 0.66)
+		plank.rotation.y = yaw
+		plank.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(plank)
+	for side in [-2.35, 2.35]:
+		for post_i in range(4):
+			var post := MeshInstance3D.new()
+			var post_box := BoxMesh.new()
+			post_box.size = Vector3(0.16, 1.1, 0.16)
+			post.mesh = post_box
+			post.material_override = rail_mat
+			var local := Vector3(float(side), 0.62, -4.4 + float(post_i) * 2.9)
+			var rotated := Vector3(local.x * cos(yaw) + local.z * sin(yaw), local.y, -local.x * sin(yaw) + local.z * cos(yaw))
+			post.position = center + rotated
+			post.rotation.y = yaw
+			post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root.add_child(post)
+		var rail := MeshInstance3D.new()
+		var rail_box := BoxMesh.new()
+		rail_box.size = Vector3(0.12, 0.10, 9.0)
+		rail.mesh = rail_box
+		rail.material_override = rail_mat
+		var rlocal := Vector3(float(side), 1.12, 0.0)
+		var rrot := Vector3(rlocal.x * cos(yaw) + rlocal.z * sin(yaw), rlocal.y, -rlocal.x * sin(yaw) + rlocal.z * cos(yaw))
+		rail.position = center + rrot
+		rail.rotation.y = yaw
+		rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(rail)
 
 
-func _build_strongpoint(palette: Dictionary) -> void:
-	var center := STRONGPOINT_CENTER
-	_add_ground_patch(Vector3(center.x, 0, center.z), Vector2(32, 28), 0.0, (palette["mud"] as Color).darkened(0.06), 0.018, "ground_dirt", 0.97)
-	_add_ground_patch(Vector3(center.x, 0, center.z - 3.0), Vector2(19, 13), 5.0, (palette["soil_dark"] as Color).lightened(0.04), 0.021, "ground_mud", 0.72, 0.02)
-	# Concrete bunker, timber watchtower, artillery and battlefield wreck anchor the strongpoint.
-	_add_prop("bunker", Vector3(4.0, 0.0, -43.5), Vector3(5.0, 2.8, 4.3), 0.0, Color(0.42, 0.42, 0.39, 1.0), true, Vector3(1.08, 1.08, 1.08))
-	_add_prop("watchtower", Vector3(-6.5, 0.0, -43.0), Vector3(2.4, 4.0, 2.4), 12.0, Color(0.34, 0.32, 0.28, 1.0), true, Vector3(1.12, 1.15, 1.12))
-	_add_prop("artillery", Vector3(11.5, 0.0, -38.5), Vector3(2.8, 1.7, 4.0), -28.0, Color(0.30, 0.30, 0.28, 1.0), true)
-	_add_prop("wrecked_truck", Vector3(-16.5, 0.0, -30.5), Vector3(2.4, 2.1, 5.4), 32.0, Color(0.24, 0.21, 0.18, 1.0), true)
-	_add_smoke_column(Vector3(-6.5, 5.55, -43.0), 5, 1.0)
-	_add_smoke_column(Vector3(-16.5, 1.4, -30.5), 3, 0.55)
-	_add_ember_particles(Vector3(-16.5, 0.9, -30.5), 1.0)
-	# Defensive line facing the southern approach, leaving the road open.
-	_add_prop("trench", Vector3(-6.2, 0.0, -29.0), Vector3(4.3, 1.2, 1.6), -8.0, Color(0.31, 0.25, 0.17, 1.0), true)
-	_add_prop("trench", Vector3(14.2, 0.0, -29.5), Vector3(4.3, 1.2, 1.6), 12.0, Color(0.31, 0.25, 0.17, 1.0), true)
-	_add_prop("sandbag", Vector3(-2.0, 0.0, -32.5), Vector3(2.4, 0.95, 0.9), 8.0, Color(0.37, 0.36, 0.29, 1.0), true, Vector3(1.1, 1.0, 1.0))
-	_add_prop("sandbag", Vector3(9.5, 0.0, -32.5), Vector3(2.4, 0.95, 0.9), -10.0, Color(0.37, 0.36, 0.29, 1.0), true, Vector3(1.1, 1.0, 1.0))
-	_add_prop("sandbag", Vector3(0.6, 0.0, -36.0), Vector3(2.4, 0.95, 0.9), 4.0, Color(0.37, 0.36, 0.29, 1.0), true, Vector3(1.05, 1.0, 1.0))
-	_add_prop("tank_trap", Vector3(-1.8, 0.0, -26.5), Vector3(2.0, 1.3, 1.5), 15.0, Color(0.28, 0.27, 0.25, 1.0), true)
-	_add_prop("tank_trap", Vector3(8.8, 0.0, -25.5), Vector3(2.0, 1.3, 1.5), 40.0, Color(0.28, 0.27, 0.25, 1.0), true)
-	_add_prop("barbed_wire", Vector3(-10.0, 0.0, -25.0), Vector3(3.8, 1.35, 0.7), 18.0, Color(0.30, 0.26, 0.20, 1.0), true)
-	_add_prop("barbed_wire", Vector3(16.5, 0.0, -27.5), Vector3(3.8, 1.35, 0.7), -12.0, Color(0.30, 0.26, 0.20, 1.0), true)
-	_add_prop("barbed_wire", Vector3(-11.5, 0.0, -33.0), Vector3(3.8, 1.35, 0.7), 78.0, Color(0.30, 0.26, 0.20, 1.0), true)
-	_add_prop("crate", Vector3(-1.0, 0.0, -39.5), Vector3(1.25, 1.0, 1.0), 14.0, Color(0.38, 0.34, 0.28, 1.0), true, Vector3(1.05, 1.0, 1.1))
-	_add_prop("crate", Vector3(10.6, 0.0, -40.8), Vector3(1.15, 0.92, 0.95), -18.0, Color(0.38, 0.34, 0.28, 1.0), true, Vector3(0.98, 0.92, 1.0))
-	_add_prop("barrel", Vector3(0.4, 0.0, -41.2), Vector3(0.68, 1.0, 0.68), 22.0, Color(0.25, 0.28, 0.22, 1.0), true)
-	_add_prop("barrel", Vector3(11.4, 0.0, -42.0), Vector3(0.68, 1.0, 0.68), -12.0, Color(0.25, 0.28, 0.22, 1.0), true)
-	_add_prop("rock_cluster", Vector3(14.5, 0.0, -40.5), Vector3(2.8, 1.2, 2.2), 40.0, Color(0.36, 0.35, 0.32, 1.0), true, Vector3(1.08, 1.05, 1.1))
-	_add_prop("rock_cluster", Vector3(-13.5, 0.0, -36.0), Vector3(2.6, 1.2, 2.0), -25.0, Color(0.36, 0.35, 0.32, 1.0), true)
-	_add_prop("fence", Vector3(-12.5, 0.0, -31.5), Vector3(3.3, 1.2, 0.32), 68.0, Color(0.36, 0.28, 0.18, 1.0), true)
-	_add_prop("fence", Vector3(20.5, 0.0, -35.0), Vector3(3.3, 1.2, 0.32), 78.0, Color(0.36, 0.28, 0.18, 1.0), true)
-	_add_prop("stone_wall", Vector3(21.5, 0.0, -37.0), Vector3(3.8, 1.15, 0.7), 82.0, Color(0.38, 0.37, 0.34, 1.0), true)
-	_add_prop("hedgerow", Vector3(-16.5, 0.0, -47.5), Vector3(4.0, 1.65, 1.3), 8.0, Color(0.18, 0.24, 0.16, 1.0), true)
-	_add_prop("rubble_pile", Vector3(9.4, 0.0, -44.4), Vector3(2.4, 0.8, 1.6), 60.0, Color(0.34, 0.32, 0.29, 1.0), true)
-	_add_prop("telegraph_pole", Vector3(-3.2, 0.0, -20.5), Vector3(0.5, 7.2, 0.5), 2.0, Color(0.30, 0.24, 0.18, 1.0), true, Vector3(0.95, 0.92, 0.95))
-	_add_prop("dead_tree", Vector3(-14.5, 0.0, -42.5), Vector3(0.9, 3.5, 0.9), 110.0, Color(0.15, 0.14, 0.12, 1.0), true)
-	_add_lamp_post(Vector3(-2.6, 0.0, -41.0), Color(1.0, 0.72, 0.42, 1.0), 1.15, 10.0)
-	_add_lamp_post(Vector3(11.8, 0.0, -35.0), Color(1.0, 0.72, 0.42, 1.0), 0.9, 8.5)
-
-
-func _build_extraction_dressing(palette: Dictionary) -> void:
-	var center := EXTRACTION_POSITION
-	var dirt: Color = palette["dirt"]
-	_add_ground_patch(Vector3(center.x, 0, center.z), Vector2(20, 20), 0.0, (dirt as Color).darkened(0.05), 0.017, "ground_dirt", 0.97)
-	_add_prop("sandbag", Vector3(36.8, 0.0, 22.2), Vector3(2.4, 0.95, 0.9), 12.0, Color(0.37, 0.36, 0.29, 1.0), true, Vector3(1.05, 1.0, 1.0))
-	_add_prop("sandbag", Vector3(47.0, 0.0, 21.8), Vector3(2.4, 0.95, 0.9), -15.0, Color(0.37, 0.36, 0.29, 1.0), true, Vector3(1.05, 1.0, 1.0))
-	_add_prop("crate", Vector3(37.2, 0.0, 30.4), Vector3(1.35, 1.1, 1.05), 20.0, Color(0.38, 0.34, 0.28, 1.0), true, Vector3(1.15, 1.1, 1.1))
-	_add_prop("crate", Vector3(38.3, 0.0, 31.2), Vector3(0.94, 0.76, 0.82), -18.0, Color(0.36, 0.31, 0.23, 1.0), true, Vector3(0.8, 0.78, 0.88))
-	_add_prop("barrel", Vector3(46.8, 0.0, 30.2), Vector3(0.68, 1.0, 0.68), 16.0, Color(0.25, 0.28, 0.22, 1.0), true)
-	_add_prop("barrel", Vector3(47.6, 0.0, 30.9), Vector3(0.68, 1.0, 0.68), -28.0, Color(0.25, 0.28, 0.22, 1.0), true)
-	_add_prop("ruin_wall", Vector3(48.0, 0.0, 32.5), Vector3(4.6, 2.9, 0.9), 24.0, Color(0.44, 0.25, 0.18, 1.0), true)
-	_add_prop("hut", Vector3(51.0, 0.0, 20.5), Vector3(3.1, 3.3, 2.9), -35.0, Color(0.32, 0.30, 0.25, 1.0), true, Vector3(1.1, 1.12, 1.1))
-	_add_prop("fence", Vector3(35.0, 0.0, 33.0), Vector3(3.3, 1.2, 0.32), 5.0, Color(0.36, 0.28, 0.18, 1.0), true)
-	_add_prop("fence", Vector3(38.4, 0.0, 33.2), Vector3(3.3, 1.2, 0.32), -4.0, Color(0.36, 0.28, 0.18, 1.0), true)
-	_add_prop("stone_wall", Vector3(33.0, 0.0, 19.5), Vector3(3.8, 1.15, 0.7), 15.0, Color(0.38, 0.37, 0.34, 1.0), true)
-	_add_prop("hedgerow", Vector3(44.2, 0.0, 15.0), Vector3(4.0, 1.65, 1.3), 4.0, Color(0.18, 0.24, 0.16, 1.0), true)
-	_add_prop("telegraph_pole", Vector3(48.6, 0.0, 15.6), Vector3(0.5, 7.2, 0.5), 26.0, Color(0.30, 0.24, 0.18, 1.0), true, Vector3(0.95, 0.92, 0.95))
-	_add_prop("haystack", Vector3(34.8, 0.0, 29.6), Vector3(2.5, 2.8, 2.5), 10.0, Color(0.44, 0.37, 0.24, 1.0), true)
-	_add_prop("cart", Vector3(46.2, 0.0, 36.2), Vector3(2.0, 1.9, 3.0), -115.0, Color(0.32, 0.23, 0.15, 1.0), true)
-	_add_prop("rubble_pile", Vector3(49.8, 0.0, 34.4), Vector3(2.4, 0.8, 1.6), 10.0, Color(0.38, 0.30, 0.23, 1.0), true)
-	_add_world_flag(Vector3(48.2, 0.0, 26.8), 0.0)
-	_add_prop("pine_tree", Vector3(51.5, 0.0, 38.0), Vector3(0.65, 4.2, 0.65), 25.0, Color(0.24, 0.29, 0.20, 1.0), true, Vector3(1.32, 1.35, 1.32))
-	_add_prop("pine_tree", Vector3(55.0, 0.0, 30.5), Vector3(0.62, 4.0, 0.62), 68.0, Color(0.24, 0.29, 0.20, 1.0), true, Vector3(1.25, 1.22, 1.25))
-	_add_lamp_post(Vector3(38.0, 0.0, 29.2), Color(1.0, 0.76, 0.46, 1.0), 0.85, 9.0)
-	_add_lamp_post(Vector3(44.8, 0.0, 29.6), Color(1.0, 0.76, 0.46, 1.0), 0.75, 8.0)
-
-
-func _build_battlefield_dressing() -> void:
-	# Extra ruined structures and cover clusters spread across the map.
-	var ruins := [
-		[Vector3(-26.0, 0.0, 34.0), -20.0],
-		[Vector3(26.0, 0.0, -14.0), 64.0],
-		[Vector3(-46.0, 0.0, -10.0), 12.0],
-		[Vector3(12.0, 0.0, -52.0), -8.0],
-		[Vector3(-28.0, 0.0, 48.0), 14.0],
+func _build_site_farmstead(site: Dictionary, palette: Dictionary, layout: Dictionary) -> void:
+	var center: Vector3 = site.get("center", Vector3.ZERO)
+	_add_site_patch(center, Vector2(46.0, 38.0), 0.0, (palette["dirt"] as Color).darkened(0.05), 0.018, "ground_dirt")
+	_add_site_patch(center + Vector3(1.0, 0.0, 0.5), Vector2(26.0, 22.0), 10.0, (palette["dirt"] as Color).lightened(0.05), 0.021, "ground_dirt")
+	var items := [
+		["barn", Vector3(-11.0, 0, -8.0), Vector3(7.2, 5.7, 5.6), 18.0, Color(0.34, 0.26, 0.18, 1.0), Vector3.ONE],
+		["village_house", Vector3(10.0, 0, 9.0), Vector3(5.0, 4.7, 4.2), -14.0, Color(0.48, 0.44, 0.36, 1.0), Vector3(0.95, 0.94, 0.98)],
+		["hut", Vector3(-3.0, 0, 12.0), Vector3(3.0, 2.9, 2.8), 24.0, Color(0.32, 0.30, 0.25, 1.0), Vector3(1.05, 1.1, 1.05)],
+		["well", Vector3(4.5, 0, -3.5), Vector3(2.2, 2.7, 2.2), 15.0, Color(0.36, 0.35, 0.32, 1.0), Vector3.ONE],
+		["haystack", Vector3(9.0, 0, -8.0), Vector3(2.5, 2.9, 2.5), 10.0, Color(0.44, 0.37, 0.24, 1.0), Vector3.ONE],
+		["haystack", Vector3(-8.0, 0, 8.5), Vector3(2.4, 2.7, 2.4), -25.0, Color(0.44, 0.37, 0.24, 1.0), Vector3.ONE],
+		["cart", Vector3(8.0, 0, 2.0), Vector3(2.0, 1.9, 3.0), -35.0, Color(0.32, 0.23, 0.15, 1.0), Vector3.ONE],
+		["telegraph_pole", Vector3(-4.0, 0, -14.0), Vector3(0.5, 7.2, 0.5), 8.0, Color(0.30, 0.24, 0.18, 1.0), Vector3(0.95, 0.92, 0.95)],
+		["fence", Vector3(-2.0, 0, 11.5), Vector3(3.3, 1.2, 0.32), 5.0, Color(0.36, 0.28, 0.18, 1.0), Vector3.ONE],
+		["fence", Vector3(1.5, 0, 11.8), Vector3(3.3, 1.2, 0.32), -4.0, Color(0.36, 0.28, 0.18, 1.0), Vector3.ONE],
+		["stone_wall", Vector3(-14.0, 0, 4.0), Vector3(3.8, 1.15, 0.7), 78.0, Color(0.38, 0.37, 0.34, 1.0), Vector3.ONE],
+		["hedgerow", Vector3(15.0, 0, -4.0), Vector3(4.0, 1.65, 1.3), 6.0, Color(0.18, 0.24, 0.16, 1.0), Vector3.ONE],
+		["dead_tree", Vector3(-8.5, 0, 3.0), Vector3(0.9, 3.4, 0.9), 34.0, Color(0.15, 0.14, 0.12, 1.0), Vector3.ONE],
+		["crate", Vector3(4.5, 0, 5.5), Vector3(1.1, 0.9, 0.9), 20.0, Color(0.38, 0.34, 0.28, 1.0), Vector3(0.92, 0.9, 0.96)],
+		["barrel", Vector3(5.5, 0, 4.5), Vector3(0.66, 0.95, 0.66), -22.0, Color(0.25, 0.28, 0.22, 1.0), Vector3.ONE],
 	]
-	for item in ruins:
-		_add_prop("ruin_wall", item[0], Vector3(4.6, 2.9, 0.9), float(item[1]), Color(0.44, 0.25, 0.18, 1.0), true)
-	var rocks := [
-		[Vector3(-20.0, 0.0, 42.0), 1.0, 15.0],
-		[Vector3(20.0, 0.0, 36.0), 0.95, -40.0],
-		[Vector3(36.0, 0.0, 8.0), 1.15, 30.0],
-		[Vector3(-20.0, 0.0, -22.0), 0.95, 5.0],
-		[Vector3(-38.0, 0.0, -38.0), 1.2, 55.0],
-		[Vector3(40.0, 0.0, -30.0), 1.1, -15.0],
-		[Vector3(30.0, 0.0, -44.0), 1.15, 72.0],
-		[Vector3(46.0, 0.0, 12.0), 1.0, 18.0],
-	]
-	for item in rocks:
-		var rock_sc := float(item[1])
-		_add_prop("rock_cluster", item[0], Vector3(2.6 * rock_sc, 1.2 * rock_sc, 2.0 * rock_sc), float(item[2]), Color(0.36, 0.35, 0.32, 1.0), true, Vector3(rock_sc, rock_sc, rock_sc))
-	var dead_trees := [
-		[Vector3(-12.0, 0.0, 24.0), 1.0, 20.0],
-		[Vector3(-8.0, 0.0, -16.0), 1.1, 100.0],
-		[Vector3(32.0, 0.0, 20.0), 1.0, 240.0],
-		[Vector3(-44.0, 0.0, 40.0), 1.05, 150.0],
-		[Vector3(22.0, 0.0, -30.0), 1.1, 60.0],
-		[Vector3(-36.0, 0.0, -4.0), 0.95, 300.0],
-	]
-	for item in dead_trees:
-		var tree_sc := float(item[1])
-		_add_prop("dead_tree", item[0], Vector3(1.0 * tree_sc, 3.5 * tree_sc, 1.0 * tree_sc), float(item[2]), Color(0.15, 0.14, 0.12, 1.0), true, Vector3(tree_sc, tree_sc, tree_sc))
-	var fences := [
-		[Vector3(-16.0, 0.0, 28.0), 8.0],
-		[Vector3(-19.4, 0.0, 28.4), 6.0],
-		[Vector3(20.0, 0.0, 18.0), 88.0],
-		[Vector3(24.0, 0.0, -32.0), 4.0],
-		[Vector3(36.0, 0.0, 38.0), 70.0],
-		[Vector3(-36.0, 0.0, 44.0), -6.0],
-		[Vector3(-52.0, 0.0, 2.0), 84.0],
-	]
-	for item in fences:
-		_add_prop("fence", item[0], Vector3(3.3, 1.2, 0.32), float(item[1]), Color(0.36, 0.28, 0.18, 1.0), true)
-	var sandbags := [
-		[Vector3(12.0, 0.0, 16.0), 24.0],
-		[Vector3(-10.0, 0.0, -22.0), -32.0],
-		[Vector3(26.0, 0.0, -6.0), 68.0],
-		[Vector3(-41.0, 0.0, 30.0), -8.0],
-		[Vector3(18.0, 0.0, 40.0), 5.0],
-		[Vector3(-16.0, 0.0, -4.0), 74.0],
-	]
-	for item in sandbags:
-		_add_prop("sandbag", item[0], Vector3(2.4, 0.95, 0.9), float(item[1]), Color(0.37, 0.36, 0.29, 1.0), true, Vector3(1.05, 1.0, 1.0))
-	var crates := [
-		[Vector3(-14.0, 0.0, 22.0), 18.0, 0.9],
-		[Vector3(26.0, 0.0, 4.0), -12.0, 1.0],
-		[Vector3(44.0, 0.0, 44.0), 10.0, 1.0],
-		[Vector3(-44.0, 0.0, -18.0), 24.0, 0.95],
-	]
-	for item in crates:
-		var crate_sc := float(item[2])
-		_add_prop("crate", item[0], Vector3(1.2 * crate_sc, 0.95 * crate_sc, 0.95 * crate_sc), float(item[1]), Color(0.38, 0.34, 0.28, 1.0), true, Vector3(crate_sc, crate_sc, crate_sc))
-	var barrels := [
-		[Vector3(-30.0, 0.0, -12.0), 25.0],
-		[Vector3(34.0, 0.0, -34.0), -18.0],
-		[Vector3(-8.0, 0.0, 36.0), 40.0],
-		[Vector3(10.0, 0.0, -44.0), -30.0],
-	]
-	for item in barrels:
-		_add_prop("barrel", item[0], Vector3(0.66, 0.95, 0.66), float(item[1]), Color(0.25, 0.28, 0.22, 1.0), true)
-	# Individual pines inside the walls provide collision and near-field depth.
-	var pines := [
-		[Vector3(-52.0, 0.0, 42.0), 1.35],
-		[Vector3(-54.0, 0.0, 18.0), 1.5],
-		[Vector3(-51.0, 0.0, -8.0), 1.4],
-		[Vector3(-50.0, 0.0, -32.0), 1.55],
-		[Vector3(-34.0, 0.0, -52.0), 1.45],
-		[Vector3(-12.0, 0.0, -53.0), 1.35],
-		[Vector3(26.0, 0.0, -53.0), 1.4],
-		[Vector3(49.0, 0.0, -46.0), 1.5],
-		[Vector3(54.0, 0.0, -24.0), 1.35],
-		[Vector3(53.0, 0.0, -4.0), 1.45],
-		[Vector3(54.0, 0.0, 12.0), 1.3],
-		[Vector3(51.0, 0.0, 43.0), 1.45],
-		[Vector3(34.0, 0.0, 53.0), 1.35],
-		[Vector3(-22.0, 0.0, 53.0), 1.45],
-		[Vector3(-42.0, 0.0, 50.0), 1.3],
-		[Vector3(-54.0, 0.0, 34.0), 1.4],
-		[Vector3(56.0, 0.0, 32.0), 1.35],
-	]
-	for i in range(pines.size()):
-		var pos: Vector3 = pines[i][0]
-		var pine_sc := float(pines[i][1])
-		var size := Vector3(0.55 * pine_sc, 3.4 * pine_sc, 0.55 * pine_sc)
-		_add_prop("pine_tree", pos, size, float(i) * 43.0, Color(0.24, 0.29, 0.20, 1.0), true, Vector3(pine_sc, pine_sc * (0.94 + float(i % 3) * 0.055), pine_sc))
-	# Farmland boundaries, wrecks, rubble and strongpoint outworks across the map.
-	var stone_walls := [
-		[Vector3(-36.5, 0.0, 38.5), 80.0],
-		[Vector3(15.5, 0.0, 9.5), 20.0],
-		[Vector3(30.5, 0.0, -28.5), 70.0],
-		[Vector3(22.0, 0.0, 14.0), 6.0],
-		[Vector3(-6.0, 0.0, -52.0), 4.0],
-	]
-	for item in stone_walls:
-		_add_prop("stone_wall", item[0], Vector3(3.8, 1.15, 0.7), float(item[1]), Color(0.38, 0.37, 0.34, 1.0), true)
-	var hedgerows := [
-		[Vector3(-14.5, 0.0, -9.5), 10.0],
-		[Vector3(35.0, 0.0, 12.0), 80.0],
-		[Vector3(-46.0, 0.0, -30.0), 4.0],
-		[Vector3(6.0, 0.0, 36.0), 4.0],
-		[Vector3(44.0, 0.0, -16.0), 82.0],
-	]
-	for item in hedgerows:
-		_add_prop("hedgerow", item[0], Vector3(4.0, 1.65, 1.3), float(item[1]), Color(0.18, 0.24, 0.16, 1.0), true)
-	var more_rubble := [
-		[Vector3(-24.5, 0.0, 35.5), -10.0],
-		[Vector3(10.2, 0.0, -49.6), 20.0],
-		[Vector3(28.4, 0.0, -12.5), 65.0],
-		[Vector3(-44.0, 0.0, -7.8), -30.0],
-		[Vector3(-7.8, 0.0, 22.3), 40.0],
-	]
-	for item in more_rubble:
-		_add_prop("rubble_pile", item[0], Vector3(2.4, 0.8, 1.6), float(item[1]), Color(0.38, 0.30, 0.23, 1.0), true)
-	var extra_hay := [
-		[Vector3(19.5, 0.0, 46.5), 5.0],
-		[Vector3(-38.0, 0.0, -16.0), -10.0],
-		[Vector3(30.0, 0.0, -36.0), 20.0],
-	]
-	for item in extra_hay:
-		_add_prop("haystack", item[0], Vector3(2.5, 2.8, 2.5), float(item[1]), Color(0.44, 0.37, 0.24, 1.0), true)
-	_add_prop("wrecked_truck", Vector3(-30.0, 0.0, -13.5), Vector3(2.4, 2.1, 5.4), 118.0, Color(0.24, 0.21, 0.18, 1.0), true)
-	_add_smoke_column(Vector3(-30.0, 1.4, -13.5), 2, 0.45)
-	_add_ember_particles(Vector3(-30.0, 0.9, -13.5), 0.9)
-	var more_traps := [
-		[Vector3(-17.0, 0.0, -6.0), 20.0],
-		[Vector3(23.5, 0.0, -18.0), 55.0],
-		[Vector3(-34.0, 0.0, 19.0), 35.0],
-	]
-	for item in more_traps:
-		_add_prop("tank_trap", item[0], Vector3(2.0, 1.3, 1.5), float(item[1]), Color(0.28, 0.27, 0.25, 1.0), true)
-	var more_wire := [
-		[Vector3(-24.0, 0.0, -24.0), 12.0],
-		[Vector3(30.0, 0.0, 4.0), 75.0],
-		[Vector3(-7.5, 0.0, -14.0), 78.0],
-	]
-	for item in more_wire:
-		_add_prop("barbed_wire", item[0], Vector3(3.8, 1.35, 0.7), float(item[1]), Color(0.30, 0.26, 0.20, 1.0), true)
-	var more_poles := [
-		[Vector3(-10.0, 0.0, 11.2), 80.0],
-		[Vector3(-24.0, 0.0, 13.8), 80.0],
-		[Vector3(10.0, 0.0, 29.2), 90.0],
-		[Vector3(24.0, 0.0, 29.4), 90.0],
-		[Vector3(36.0, 0.0, 29.2), 90.0],
-	]
-	for item in more_poles:
-		_add_prop("telegraph_pole", item[0], Vector3(0.5, 7.2, 0.5), float(item[1]), Color(0.30, 0.24, 0.18, 1.0), true, Vector3(0.95, 0.92, 0.95))
-	# Bushes at field corners and around ruins add mid-height silhouette clutter.
-	var bushes := [
-		[Vector3(-31.0, 0.0, 4.0), 1.15, 25.0],
-		[Vector3(-46.0, 0.0, 27.0), 1.05, 120.0],
-		[Vector3(-18.0, 0.0, 23.0), 1.0, 210.0],
-		[Vector3(-12.5, 0.0, 6.0), 1.2, 70.0],
-		[Vector3(-41.0, 0.0, -8.0), 1.25, 160.0],
-		[Vector3(-22.0, 0.0, -14.0), 1.1, 260.0],
-		[Vector3(-8.0, 0.0, 19.0), 0.95, 310.0],
-		[Vector3(8.0, 0.0, 14.0), 1.15, 140.0],
-		[Vector3(17.0, 0.0, 19.0), 1.05, 30.0],
-		[Vector3(32.0, 0.0, 11.0), 1.2, 250.0],
-		[Vector3(29.0, 0.0, 36.0), 1.15, 190.0],
-		[Vector3(39.0, 0.0, 18.0), 1.0, 85.0],
-		[Vector3(48.0, 0.0, 44.0), 1.2, 330.0],
-		[Vector3(16.0, 0.0, -6.0), 1.05, 15.0],
-		[Vector3(25.0, 0.0, -38.0), 1.1, 60.0],
-		[Vector3(3.0, 0.0, -47.0), 1.15, 200.0],
-		[Vector3(-18.0, 0.0, -46.0), 1.2, 290.0],
-		[Vector3(-30.0, 0.0, -44.0), 1.05, 110.0],
-		[Vector3(-49.0, 0.0, -20.0), 1.3, 175.0],
-		[Vector3(-48.0, 0.0, 43.0), 1.1, 220.0],
-		[Vector3(-21.0, 0.0, 43.0), 1.05, 45.0],
-		[Vector3(13.0, 0.0, 43.0), 1.15, 300.0],
-	]
-	for item in bushes:
-		var bush_sc := float(item[1])
-		_add_prop("bush", item[0], Vector3(1.5 * bush_sc, 1.15 * bush_sc, 1.4 * bush_sc), float(item[2]), Color(0.18, 0.24, 0.16, 1.0), true, Vector3(bush_sc, bush_sc, bush_sc))
+	for item in items:
+		_add_site_prop_rel(site, layout, str(item[0]), item[1], item[2], float(item[3]), item[4], true, item[5])
+	_add_lamp_post(Vector3(center.x - 4.0, 0, center.z + 2.5), Color(1.0, 0.74, 0.44, 1.0), 1.05, 9.5)
+	_add_lamp_post(Vector3(center.x + 4.5, 0, center.z - 1.8), Color(1.0, 0.74, 0.44, 1.0), 0.9, 8.5)
+	_add_smoke_column(Vector3(center.x - 3.0, 1.0, center.z + 12.0), 4, 0.8)
+	_add_ground_fire(Vector3(center.x - 3.0, 0.0, center.z + 12.0), 0.74)
+	var objectives: Array = site.get("objectives", [])
+	var woods := center
+	if objectives.size() > 1:
+		woods = objectives[1]
+		_add_site_patch(woods, Vector2(38.0, 30.0), 0.0, (palette["soil_dark"] as Color).darkened(0.12), 0.018, "ground_mud", 0.86)
+		var wood_items := [
+			["pine_tree", Vector3(-10.0, 0, 6.0), Vector3(0.62, 4.2, 0.62), 25.0, Color(0.24, 0.29, 0.20, 1.0)],
+			["pine_tree", Vector3(-12.0, 0, -5.0), Vector3(0.60, 4.0, 0.60), 68.0, Color(0.24, 0.29, 0.20, 1.0)],
+			["pine_tree", Vector3(-7.5, 0, 10.0), Vector3(0.58, 3.8, 0.58), 12.0, Color(0.24, 0.29, 0.20, 1.0)],
+			["pine_tree", Vector3(10.5, 0, 7.5), Vector3(0.64, 4.3, 0.64), 42.0, Color(0.24, 0.29, 0.20, 1.0)],
+			["pine_tree", Vector3(12.0, 0, -4.0), Vector3(0.58, 4.0, 0.58), 88.0, Color(0.24, 0.29, 0.20, 1.0)],
+			["pine_tree", Vector3(8.0, 0, -10.5), Vector3(0.62, 4.1, 0.62), 15.0, Color(0.24, 0.29, 0.20, 1.0)],
+			["dead_tree", Vector3(-6.0, 0, -8.5), Vector3(0.95, 3.5, 0.95), 110.0, Color(0.15, 0.14, 0.12, 1.0)],
+			["bush", Vector3(-5.5, 0, 5.5), Vector3(1.7, 1.3, 1.6), 40.0, Color(0.18, 0.24, 0.16, 1.0)],
+			["bush", Vector3(6.0, 0, 9.5), Vector3(1.8, 1.35, 1.7), 120.0, Color(0.18, 0.24, 0.16, 1.0)],
+			["bush", Vector3(7.5, 0, -7.0), Vector3(1.6, 1.25, 1.5), 210.0, Color(0.18, 0.24, 0.16, 1.0)],
+			["rubble_pile", Vector3(-8.0, 0, -1.0), Vector3(2.4, 0.8, 1.6), 20.0, Color(0.34, 0.30, 0.24, 1.0)],
+			["sandbag", Vector3(4.8, 0, 4.2), Vector3(2.4, 0.95, 0.9), 20.0, Color(0.37, 0.36, 0.29, 1.0)],
+			["barbed_wire", Vector3(-4.0, 0, -4.5), Vector3(3.8, 1.35, 0.7), 20.0, Color(0.30, 0.26, 0.20, 1.0)],
+			["crate", Vector3(4.5, 0, -4.5), Vector3(1.1, 0.9, 0.9), -15.0, Color(0.38, 0.34, 0.28, 1.0)],
+		]
+		for item in wood_items:
+			_add_site_prop_anchor(site, layout, woods, str(item[0]), item[1], item[2], float(item[3]), item[4], true)
+		_add_lamp_post(Vector3(woods.x - 5.0, 0, woods.z + 4.0), Color(1.0, 0.74, 0.44, 1.0), 0.8, 8.0)
+	if objectives.size() > 2:
+		var extract_anchor: Vector3 = objectives[2]
+		var bridge_pos := woods.lerp(extract_anchor, 0.68)
+		_add_bridge_visual(Vector3(bridge_pos.x, 0.0, bridge_pos.z), extract_anchor - woods)
+		var sign := Label3D.new()
+		sign.name = "BridgeLabel"
+		sign.text = "OLD CREEK BRIDGE"
+		sign.position = Vector3(bridge_pos.x, 2.6, bridge_pos.z)
+		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		sign.modulate = Color(0.90, 0.87, 0.76, 0.9)
+		add_child(sign)
 
 
 func _add_fire_glow(parent: Node3D, pos: Vector3, size: float, color: Color, alpha: float = 0.5) -> MeshInstance3D:
@@ -2748,7 +3073,7 @@ func _build_bird_mesh() -> ArrayMesh:
 func _build_bird_flock() -> void:
 	var flock := Node3D.new()
 	flock.name = "BirdsFlock"
-	var center := Vector3(-18.0, 34.0, -46.0)
+	var center := Vector3(0.0, 52.0, -40.0)
 	flock.position = center
 	add_child(flock)
 	var bird_mesh := _build_bird_mesh()
@@ -2764,9 +3089,9 @@ func _build_bird_flock() -> void:
 		bird.name = "Bird_%d" % i
 		bird.mesh = bird_mesh
 		bird.material_override = bird_mat
-		bird.position = Vector3(rng.randf_range(-10.0, 10.0), rng.randf_range(-2.2, 2.2), rng.randf_range(-7.0, 7.0))
+		bird.position = Vector3(rng.randf_range(-16.0, 16.0), rng.randf_range(-3.0, 3.0), rng.randf_range(-12.0, 12.0))
 		bird.rotation_degrees = Vector3(rng.randf_range(-8.0, 8.0), rng.randf_range(0.0, 360.0), rng.randf_range(-12.0, 12.0))
-		bird.scale = Vector3.ONE * rng.randf_range(0.72, 1.15)
+		bird.scale = Vector3.ONE * rng.randf_range(1.0, 1.6)
 		bird.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		flock.add_child(bird)
 		children.append(bird)
@@ -2794,15 +3119,16 @@ func _add_haze_banks(palette: Dictionary) -> void:
 	mat.albedo_color = Color(fog_col.r, fog_col.g, fog_col.b, 0.15)
 	mat.disable_receive_shadows = true
 	var quad := QuadMesh.new()
-	quad.size = Vector2(118.0, 15.0)
+	var outer := maxf(_map_outer_extent, _map_half_extent + 32.0)
+	quad.size = Vector2(outer * 0.78, outer * 0.085)
 	for i in range(7):
 		var ang := TAU * float(i) / 7.0 + 0.35
-		var dist := 124.0 + float(i % 3) * 7.0
+		var dist := outer * 0.93 + float(i % 3) * outer * 0.025
 		var bank := MeshInstance3D.new()
 		bank.name = "HazeBank_%d" % i
 		bank.mesh = quad
 		bank.material_override = mat
-		bank.position = Vector3(cos(ang) * dist, 5.2 + float(i % 2) * 2.2, sin(ang) * dist)
+		bank.position = Vector3(cos(ang) * dist, 18.0 + float(i % 2) * 8.0, sin(ang) * dist)
 		bank.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(bank)
 
@@ -2814,11 +3140,14 @@ func _add_distant_patrol() -> void:
 	var root := Node3D.new()
 	root.name = "DistantPatrol"
 	add_child(root)
+	var outer := _map_outer_extent
+	var ridge_z := -outer * 0.90
 	var defs := [
-		[Vector3(-44.0, 0.0, -128.0), 190.0],
-		[Vector3(-39.5, 0.0, -123.5), 176.0],
-		[Vector3(-49.0, 0.0, -131.0), 200.0],
-		[Vector3(31.0, 0.0, -129.0), 168.0],
+		[Vector3(-outer * 0.28, 0.0, ridge_z), 190.0],
+		[Vector3(-outer * 0.255, 0.0, ridge_z + 5.0), 176.0],
+		[Vector3(-outer * 0.305, 0.0, ridge_z - 4.0), 200.0],
+		[Vector3(outer * 0.22, 0.0, ridge_z - 2.0), 168.0],
+		[Vector3(outer * 0.25, 0.0, ridge_z + 6.0), 184.0],
 	]
 	for i in range(defs.size()):
 		var d: Array = defs[i]
@@ -2828,25 +3157,28 @@ func _add_distant_patrol() -> void:
 		fig.mesh = mesh
 		fig.position = Vector3(p.x, _outer_terrain_height(p.x, p.z) - 0.04, p.z)
 		fig.rotation_degrees = Vector3(0.0, float(d[1]), 0.0)
-		fig.scale = Vector3.ONE * 1.55
+		fig.scale = Vector3.ONE * 2.4
 		fig.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(fig)
 
 
-func _build_living_world(palette: Dictionary) -> void:
+func _build_living_world(palette: Dictionary, layout: Dictionary = {}) -> void:
+	var resolved := _layout_or_resolve(layout)
 	_build_bird_flock()
 	_add_haze_banks(palette)
-	_add_searchlight(Vector3(-96.0, 0.0, -58.0), 20.0, -14.0)
-	_add_searchlight(Vector3(88.0, 0.0, -84.0), -32.0, -10.0)
-	_add_ground_fire(Vector3(-35.8, 0.0, 22.6), 1.0)
-	_add_ground_fire(Vector3(-15.5, 0.0, -28.6), 0.85)
-	_add_distant_fire(Vector3(-62.0, 0.0, -86.0), 1.0)
-	_add_distant_fire(Vector3(72.0, 0.0, -78.0), 1.15)
-	_add_distant_fire(Vector3(-112.0, 0.0, -20.0), 0.9)
+	var outer := float(resolved.get("outer_terrain_extent", _map_outer_extent))
+	_add_searchlight(Vector3(-outer * 0.86, 0.0, -outer * 0.44), 20.0, -14.0)
+	_add_searchlight(Vector3(outer * 0.82, 0.0, -outer * 0.58), -32.0, -10.0)
+	_add_searchlight(Vector3(outer * 0.18, 0.0, outer * 0.88), 16.0, -12.0)
+	_add_distant_fire(Vector3(-outer * 0.78, 0.0, -outer * 0.52), 3.2)
+	_add_distant_fire(Vector3(outer * 0.74, 0.0, -outer * 0.62), 3.6)
+	_add_distant_fire(Vector3(-outer * 0.58, 0.0, outer * 0.68), 2.9)
 	_add_distant_patrol()
 
 
-func _build_tree_lines() -> void:
+func _build_tree_lines(layout: Dictionary = {}) -> void:
+	var resolved := _layout_or_resolve(layout)
+	var half := float(resolved.get("half_extent", _map_half_extent))
 	var tree_mesh := _prepared_model_mesh("pine_tree")
 	if tree_mesh == null:
 		var fallback := CylinderMesh.new()
@@ -2864,9 +3196,11 @@ func _build_tree_lines() -> void:
 	rng.seed = 20261226
 	var transforms: Array[Transform3D] = []
 	for layer in range(3):
-		var dist := 64.0 + float(layer) * 4.4
-		var count := 36 + layer * 4
+		var dist := half + 10.0 + float(layer) * 10.0
+		var count := 70 + layer * 8
 		for i in range(count):
+			if transforms.size() >= MAX_TREELINE_INSTANCES:
+				break
 			var t := (float(i) + rng.randf_range(-0.28, 0.28)) / float(count)
 			var perimeter := t * 4.0
 			var px := 0.0
@@ -2883,16 +3217,17 @@ func _build_tree_lines() -> void:
 			else:
 				px = -dist
 				pz = lerpf(dist, -dist, perimeter - 3.0)
-			px += rng.randf_range(-1.2, 1.2)
-			pz += rng.randf_range(-1.2, 1.2)
-			var sc := rng.randf_range(1.65, 2.55)
+			px += rng.randf_range(-1.8, 1.8)
+			pz += rng.randf_range(-1.8, 1.8)
+			var sc := rng.randf_range(2.2, 3.2)
 			var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc, sc * rng.randf_range(0.9, 1.2), sc))
 			transforms.append(Transform3D(basis, Vector3(px, _outer_terrain_height(px, pz) - 0.06, pz)))
-	# A denser backdrop band north of the strongpoint.
-	for i in range(16):
-		var px2 := -48.0 + float(i) * 6.4 + rng.randf_range(-1.6, 1.6)
-		var pz2 := -65.5 + rng.randf_range(-2.0, 0.8)
-		var sc2 := rng.randf_range(1.7, 2.5)
+	for i in range(20):
+		if transforms.size() >= MAX_TREELINE_INSTANCES:
+			break
+		var px2 := -half + 24.0 + float(i) * (half * 2.0 - 48.0) / 19.0 + rng.randf_range(-4.0, 4.0)
+		var pz2 := -half - 20.0 + rng.randf_range(-4.0, 3.0)
+		var sc2 := rng.randf_range(2.3, 3.3)
 		var b2 := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc2, sc2 * rng.randf_range(0.92, 1.15), sc2))
 		transforms.append(Transform3D(b2, Vector3(px2, _outer_terrain_height(px2, pz2) - 0.06, pz2)))
 	_spawn_multimesh(tree_mesh, transforms, "PerimeterTreeline")
@@ -2901,7 +3236,10 @@ func _build_tree_lines() -> void:
 func _point_blocked_by_zones(p: Vector3, zones: Array) -> bool:
 	for zone in zones:
 		var zpos: Vector3 = zone[0]
-		if Vector2(p.x - zpos.x, p.z - zpos.z).length() < float(zone[1]):
+		var dx := p.x - zpos.x
+		var dz := p.z - zpos.z
+		var radius := float(zone[1])
+		if dx * dx + dz * dz < radius * radius:
 			return true
 	return false
 
@@ -2912,68 +3250,66 @@ func _field_local_to_world(center: Vector3, yaw: float, lx: float, lz: float) ->
 	return Vector3(center.x + lx * cos_y - lz * sin_y, 0.0, center.z + lx * sin_y + lz * cos_y)
 
 
-func _field_scatter_avoid_zones() -> Array:
-	var avoid: Array = _base_avoid_zones()
-	avoid.append_array(_water_avoid_zones())
-	avoid.append_array([
-		[Vector3(STAGING_CENTER.x, 0.0, STAGING_CENTER.z), 12.0],
-		[Vector3(VILLAGE_CENTER.x, 0.0, VILLAGE_CENTER.z), 17.0],
-		[Vector3(STRONGPOINT_CENTER.x, 0.0, STRONGPOINT_CENTER.z), 17.0],
-		[Vector3(EXTRACTION_POSITION.x, 0.0, EXTRACTION_POSITION.z), 11.0],
-	])
+func _field_scatter_avoid_zones(layout: Dictionary = {}) -> Array:
+	var resolved := _layout_or_resolve(layout)
+	var avoid: Array = _base_avoid_zones(resolved)
+	avoid.append_array(_water_avoid_zones(resolved))
 	return avoid
 
 
-func _build_crop_transforms(avoid: Array) -> Array[Transform3D]:
+func _build_crop_transforms(avoid: Array, layout: Dictionary = {}) -> Array[Transform3D]:
+	var resolved := _layout_or_resolve(layout)
 	var crop_transforms: Array[Transform3D] = []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 90211
-	var per_field := maxi(8, int(MAX_CROP_INSTANCES / FIELD_PATCHES.size()))
-	for fi in range(FIELD_PATCHES.size()):
-		var field: Array = FIELD_PATCHES[fi]
-		var center: Vector3 = field[0]
-		var size_v: Vector2 = field[1]
-		var yaw := deg_to_rad(float(field[2]))
-		var rows := int(floor(size_v.y / 2.15))
-		var cols := int(floor(size_v.x / 0.72))
-		if rows <= 0 or cols <= 0:
-			continue
-		var candidates: Array[Vector2] = []
+	var fields: Array = resolved.get("fields", [])
+	if fields.is_empty():
+		return crop_transforms
+	var per_field := maxi(8, int(MAX_CROP_INSTANCES / fields.size()))
+	for fi in range(fields.size()):
+		if crop_transforms.size() >= MAX_CROP_INSTANCES:
+			break
+		var field: Dictionary = fields[fi]
+		var center: Vector3 = field.get("center", Vector3.ZERO)
+		var size_v: Vector2 = field.get("size", Vector2(20.0, 20.0))
+		var yaw := deg_to_rad(float(field.get("yaw", 0.0)))
+		var aspect := size_v.x / maxf(0.1, size_v.y)
+		var cols := maxi(1, int(round(sqrt(float(per_field) * aspect))))
+		var rows := maxi(1, int(ceil(float(per_field) / float(cols))))
+		var cell_w := size_v.x / float(cols)
+		var cell_d := size_v.y / float(rows)
 		for r in range(rows):
+			if crop_transforms.size() >= MAX_CROP_INSTANCES:
+				break
 			for c in range(cols):
-				var lx := -size_v.x * 0.5 + (float(c) + 0.5) * (size_v.x / float(cols))
-				var lz := -size_v.y * 0.5 + (float(r) + 0.5) * (size_v.y / float(rows))
+				if crop_transforms.size() >= MAX_CROP_INSTANCES:
+					break
+				var lx := -size_v.x * 0.5 + (float(c) + 0.5) * cell_w + rng.randf_range(-0.3, 0.3) * cell_w
+				var lz := -size_v.y * 0.5 + (float(r) + 0.5) * cell_d + rng.randf_range(-0.3, 0.3) * cell_d
 				var wp := _field_local_to_world(center, yaw, lx, lz)
-				if _road_clearance(wp) < 1.4:
+				if _road_clearance(wp, resolved) < 1.4:
 					continue
 				if _point_blocked_by_zones(wp, avoid):
 					continue
-				candidates.append(Vector2(wp.x, wp.z))
-		if candidates.is_empty():
-			continue
-		var take := mini(per_field, candidates.size())
-		var stride := maxf(1.0, float(candidates.size()) / float(take))
-		for k in range(take):
-			var idx := mini(candidates.size() - 1, int(float(k) * stride))
-			var cp := candidates[idx]
-			var sc := rng.randf_range(1.0, 1.55)
-			var basis := Basis(Vector3.UP, yaw + rng.randf_range(-0.22, 0.22)).scaled(Vector3(sc * 0.62, sc * rng.randf_range(1.7, 2.3), sc * 0.62))
-			crop_transforms.append(Transform3D(basis, Vector3(cp.x, -0.01, cp.y)))
+				var sc := rng.randf_range(1.3, 2.1)
+				var basis := Basis(Vector3.UP, yaw + rng.randf_range(-0.22, 0.22)).scaled(Vector3(sc * 0.62, sc * rng.randf_range(1.7, 2.3), sc * 0.62))
+				crop_transforms.append(Transform3D(basis, Vector3(wp.x, -0.01, wp.z)))
 	return crop_transforms
 
 
-func _build_field_boundary_transforms(avoid: Array) -> Array[Transform3D]:
+func _build_field_boundary_transforms(avoid: Array, layout: Dictionary = {}) -> Array[Transform3D]:
+	var resolved := _layout_or_resolve(layout)
 	var boundary_transforms: Array[Transform3D] = []
 	var rng2 := RandomNumberGenerator.new()
 	rng2.seed = 91137
-	for fi in range(FIELD_PATCHES.size()):
+	for fi in range(resolved.get("fields", []).size()):
 		if boundary_transforms.size() >= MAX_BOUNDARY_INSTANCES:
 			break
-		var field2: Array = FIELD_PATCHES[fi]
-		var center2: Vector3 = field2[0]
-		var size2: Vector2 = field2[1]
-		var yaw2 := deg_to_rad(float(field2[2]))
-		var edge_count := maxi(1, int(size2.x / 4.6))
+		var field2: Dictionary = resolved["fields"][fi]
+		var center2: Vector3 = field2.get("center", Vector3.ZERO)
+		var size2: Vector2 = field2.get("size", Vector2(20.0, 20.0))
+		var yaw2 := deg_to_rad(float(field2.get("yaw", 0.0)))
+		var edge_count := maxi(1, int(size2.x / 14.0))
 		for side in [-1.0, 1.0]:
 			for e in range(edge_count):
 				if boundary_transforms.size() >= MAX_BOUNDARY_INSTANCES:
@@ -2981,72 +3317,79 @@ func _build_field_boundary_transforms(avoid: Array) -> Array[Transform3D]:
 				var lx2 := -size2.x * 0.5 + (float(e) + 0.5) * (size2.x / float(edge_count))
 				var lz2: float = float(side) * size2.y * 0.49
 				var wp2 := _field_local_to_world(center2, yaw2, lx2, lz2)
-				if _road_clearance(wp2) < 2.2:
+				if _road_clearance(wp2, resolved) < 2.2:
 					continue
 				if _point_blocked_by_zones(wp2, avoid):
 					continue
-				var sc2 := rng2.randf_range(0.92, 1.35)
+				var sc2 := rng2.randf_range(1.25, 1.8)
 				var b2 := Basis(Vector3.UP, yaw2 + (0.0 if side < 0.0 else PI) + rng2.randf_range(-0.07, 0.07)).scaled(Vector3(sc2, sc2 * rng2.randf_range(0.9, 1.15), sc2))
 				boundary_transforms.append(Transform3D(b2, Vector3(wp2.x, -0.04, wp2.z)))
 	return boundary_transforms
 
 
-func _build_distant_forest_transforms() -> Array[Transform3D]:
+func _build_distant_forest_transforms(layout: Dictionary = {}) -> Array[Transform3D]:
+	var resolved := _layout_or_resolve(layout)
+	var half := float(resolved.get("half_extent", _map_half_extent))
+	var outer := float(resolved.get("outer_terrain_extent", _map_outer_extent))
 	var distant_transforms: Array[Transform3D] = []
 	var rng3 := RandomNumberGenerator.new()
 	rng3.seed = 92251
-	var forest_count := 120
+	var forest_count := MAX_DISTANT_TREES
 	for i in range(forest_count):
 		var ang := TAU * (float(i) + rng3.randf_range(-0.3, 0.3)) / float(forest_count)
-		var rad := rng3.randf_range(108.0, 148.0)
-		var px := cos(ang) * rad
-		var pz := sin(ang) * rad
-		var sc3 := rng3.randf_range(2.6, 4.1)
+		var norm := maxf(0.001, maxf(absf(cos(ang)), absf(sin(ang))))
+		var rad := rng3.randf_range(half + 58.0, maxf(half + 64.0, outer - 18.0))
+		var px := cos(ang) / norm * rad
+		var pz := sin(ang) / norm * rad
+		var sc3 := rng3.randf_range(3.0, 4.4)
 		var b3 := Basis(Vector3.UP, rng3.randf_range(0.0, TAU)).scaled(Vector3(sc3, sc3 * rng3.randf_range(1.1, 1.5), sc3))
 		distant_transforms.append(Transform3D(b3, Vector3(px, _outer_terrain_height(px, pz) - 0.12, pz)))
 	return distant_transforms
 
 
-func _build_field_boundaries_and_crops(palette: Dictionary) -> void:
-	var avoid: Array = _field_scatter_avoid_zones()
-	# Crop rows in the field patches (capped MultiMesh, deterministic layout).
+func _build_field_boundaries_and_crops(palette: Dictionary, layout: Dictionary = {}) -> void:
+	var resolved := _layout_or_resolve(layout)
+	var avoid: Array = _field_scatter_avoid_zones(resolved)
 	var crop_mesh := _prepared_model_mesh("grass_tuft")
 	if crop_mesh != null:
-		var crop_transforms := _build_crop_transforms(avoid)
+		var crop_transforms := _build_crop_transforms(avoid, resolved)
 		if not crop_transforms.is_empty():
 			_spawn_multimesh(crop_mesh, crop_transforms, "CropRows", false)
-	# Hedgerow boundaries along field edges (bocage), capped MultiMesh.
 	var hedge_mesh := _prepared_model_mesh("hedgerow")
 	if hedge_mesh != null:
-		var boundary_transforms := _build_field_boundary_transforms(avoid)
+		var boundary_transforms := _build_field_boundary_transforms(avoid, resolved)
 		if not boundary_transforms.is_empty():
 			_spawn_multimesh(hedge_mesh, boundary_transforms, "FieldBoundaries", false)
-	# Distant ridge forest silhouettes around the outer terrain.
 	var distant_mesh := _prepared_model_mesh("pine_tree")
 	if distant_mesh != null:
-		var distant_transforms := _build_distant_forest_transforms()
+		var distant_transforms := _build_distant_forest_transforms(resolved)
 		if not distant_transforms.is_empty():
 			_spawn_multimesh(distant_mesh, distant_transforms, "DistantForest", false)
 
 
-func _base_avoid_zones() -> Array:
+func _base_avoid_zones(layout: Dictionary = {}) -> Array:
+	var resolved := _layout_or_resolve(layout)
 	var zones: Array = []
-	for pos in PLAYER_SPAWN_POSITIONS:
-		zones.append([Vector3(pos.x, 0.0, pos.z), 3.4])
-	for pos in OBJECTIVE_POSITIONS:
-		zones.append([Vector3(pos.x, 0.0, pos.z), 4.2])
-	zones.append([Vector3(EXTRACTION_POSITION.x, 0.0, EXTRACTION_POSITION.z), 4.0])
-	for pos in ENEMY_SPAWN_POSITIONS:
-		zones.append([Vector3(pos.x, 0.0, pos.z), 1.8])
-	for pos in REINFORCEMENT_SPAWN_POSITIONS:
-		zones.append([Vector3(pos.x, 0.0, pos.z), 1.8])
-	zones.append_array([
-		[Vector3(-43.6, 0.0, 12.0), 5.2], [Vector3(-44.5, 0.0, 3.0), 4.4], [Vector3(-43.0, 0.0, 21.5), 4.2],
-		[Vector3(-24.0, 0.0, 21.0), 3.8], [Vector3(-25.0, 0.0, 2.2), 3.8], [Vector3(-19.0, 0.0, 31.0), 5.4],
-		[Vector3(-13.0, 0.0, 46.2), 3.2], [Vector3(-30.5, 0.0, 25.5), 3.0],
-		[Vector3(4.0, 0.0, -43.5), 4.4], [Vector3(-6.5, 0.0, -43.0), 2.8], [Vector3(11.5, 0.0, -38.5), 3.0],
-		[Vector3(51.0, 0.0, 20.5), 3.2], [Vector3(48.0, 0.0, 32.5), 2.8], [Vector3(-16.5, 0.0, -30.5), 3.0],
-	])
+	for raw_site in resolved.get("sites", []):
+		var site: Dictionary = raw_site
+		var center: Vector3 = site.get("center", Vector3.ZERO)
+		zones.append([Vector3(center.x, 0.0, center.z), 22.0])
+		var staging: Vector3 = site.get("staging_center", center)
+		zones.append([Vector3(staging.x, 0.0, staging.z), 13.0])
+		for raw_pos in site.get("insertion", []):
+			var p: Vector3 = raw_pos
+			zones.append([Vector3(p.x, 0.0, p.z), 3.4])
+		for raw_pos in site.get("objectives", []):
+			var p2: Vector3 = raw_pos
+			zones.append([Vector3(p2.x, 0.0, p2.z), 4.2])
+		var ext: Vector3 = site.get("extraction", Vector3.ZERO)
+		zones.append([Vector3(ext.x, 0.0, ext.z), 4.0])
+		for raw_pos in site.get("enemy_spawns", []):
+			var p3: Vector3 = raw_pos
+			zones.append([Vector3(p3.x, 0.0, p3.z), 1.8])
+		for raw_pos in site.get("reinforcement_spawns", []):
+			var p4: Vector3 = raw_pos
+			zones.append([Vector3(p4.x, 0.0, p4.z), 1.8])
 	return zones
 
 
@@ -3059,79 +3402,84 @@ func _point_segment_distance_2d(p: Vector2, a: Vector2, b: Vector2) -> float:
 	return p.distance_to(a + ab * t)
 
 
-func _road_clearance(p: Vector3) -> float:
+func _road_clearance(p: Vector3, layout: Dictionary = {}) -> float:
+	var resolved := _layout_or_resolve(layout)
 	var point2d := Vector2(p.x, p.z)
-	var best := 1.0e9
-	for seg in ROAD_SEGMENTS:
-		var a: Vector3 = seg[0]
-		var b: Vector3 = seg[1]
-		var width := float(seg[2])
+	var best := 1000000000.0
+	for raw_road in resolved.get("roads", []):
+		var road: Dictionary = raw_road
+		var a: Vector3 = road.get("a", Vector3.ZERO)
+		var b: Vector3 = road.get("b", Vector3.ZERO)
+		var width := float(road.get("width", 4.0))
 		var edge := _point_segment_distance_2d(point2d, Vector2(a.x, a.z), Vector2(b.x, b.z)) - width * 0.5
 		if edge < best:
 			best = edge
 	return best
 
 
-func _scatter_positions(seed_value: int, count: int, extent: float, road_clearance: float, extra_avoid: Array) -> Array[Vector3]:
+func _scatter_positions(seed_value: int, count: int, extent: float, road_clearance: float, extra_avoid: Array, layout: Dictionary = {}, focus_center: Vector3 = Vector3.ZERO) -> Array[Vector3]:
+	var resolved := _layout_or_resolve(layout)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var result: Array[Vector3] = []
 	var attempts := 0
 	while result.size() < count and attempts < count * 10:
 		attempts += 1
-		var x := rng.randf_range(-extent, extent)
-		var z := rng.randf_range(-extent, extent)
+		var x := focus_center.x + rng.randf_range(-extent, extent)
+		var z := focus_center.z + rng.randf_range(-extent, extent)
 		var p := Vector3(x, 0.0, z)
-		if _road_clearance(p) < road_clearance:
+		if _road_clearance(p, resolved) < road_clearance:
 			continue
-		var blocked := false
-		for zone in extra_avoid:
-			var zpos: Vector3 = zone[0]
-			if Vector2(x - zpos.x, z - zpos.z).length() < float(zone[1]):
-				blocked = true
-				break
-		if blocked:
+		if _point_blocked_by_zones(p, extra_avoid):
 			continue
 		result.append(p)
 	return result
 
 
-func _build_ground_scatter(palette: Dictionary) -> void:
-	var avoid := _base_avoid_zones()
-	avoid.append_array(_water_avoid_zones())
-	# Grass and weed tufts across fields, verges and brownfield lots.
-	var grass_positions := _scatter_positions(71031, 460, 57.0, 0.35, avoid)
+func _build_ground_scatter(palette: Dictionary, layout: Dictionary = {}) -> void:
+	var resolved := _layout_or_resolve(layout)
+	var avoid: Array = _base_avoid_zones(resolved)
+	avoid.append_array(_water_avoid_zones(resolved))
+	var active_center: Vector3 = resolved.get("site_center", Vector3.ZERO)
+	var half := float(resolved.get("half_extent", _map_half_extent))
+	var local_extent := minf(170.0, half - 8.0)
+	var global_extent := half - 8.0
+	var grass_local := int(MAX_GRASS_INSTANCES * 0.6)
+	var grass_positions := _scatter_positions(71031, grass_local, local_extent, 0.35, avoid, resolved, active_center)
+	grass_positions.append_array(_scatter_positions(71137, MAX_GRASS_INSTANCES - grass_local, global_extent, 0.35, avoid, resolved))
 	var grass_mesh := _prepared_model_mesh("grass_tuft")
 	if grass_mesh != null:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 72017
 		var transforms: Array[Transform3D] = []
 		for p in grass_positions:
-			var sc := rng.randf_range(0.75, 1.65)
+			var sc := rng.randf_range(0.9, 1.9)
 			var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc, sc * rng.randf_range(0.85, 1.25), sc))
 			transforms.append(Transform3D(basis, Vector3(p.x, -0.02, p.z)))
 		_spawn_multimesh(grass_mesh, transforms, "GrassScatter", false)
-	# Small weathered rocks and rubble fragments.
-	var rock_positions := _scatter_positions(73091, 95, 56.0, 0.9, avoid)
+	var rock_local := int(MAX_ROCK_INSTANCES * 0.6)
+	var rock_positions := _scatter_positions(73091, rock_local, local_extent, 0.9, avoid, resolved, active_center)
+	rock_positions.append_array(_scatter_positions(73187, MAX_ROCK_INSTANCES - rock_local, global_extent, 0.9, avoid, resolved))
 	var rock_mesh := _prepared_model_mesh("rock_cluster")
 	if rock_mesh != null:
 		var rng2 := RandomNumberGenerator.new()
 		rng2.seed = 74029
 		var transforms2: Array[Transform3D] = []
 		for p in rock_positions:
-			var sc2 := rng2.randf_range(0.16, 0.34)
+			var sc2 := rng2.randf_range(0.18, 0.42)
 			var basis2 := Basis(Vector3.UP, rng2.randf_range(0.0, TAU)).scaled(Vector3(sc2, sc2 * rng2.randf_range(0.7, 1.05), sc2))
 			transforms2.append(Transform3D(basis2, Vector3(p.x, -0.02, p.z)))
 		_spawn_multimesh(rock_mesh, transforms2, "RockScatter", true)
-	# Scrub bushes along field margins and the treeline edge.
-	var bush_positions := _scatter_positions(75013, 70, 57.0, 1.6, avoid)
+	var bush_local := int(MAX_BUSH_INSTANCES * 0.6)
+	var bush_positions := _scatter_positions(75013, bush_local, local_extent, 1.6, avoid, resolved, active_center)
+	bush_positions.append_array(_scatter_positions(75137, MAX_BUSH_INSTANCES - bush_local, global_extent, 1.6, avoid, resolved))
 	var bush_mesh := _prepared_model_mesh("bush")
 	if bush_mesh != null:
 		var rng3 := RandomNumberGenerator.new()
 		rng3.seed = 76037
 		var transforms3: Array[Transform3D] = []
 		for p in bush_positions:
-			var sc3 := rng3.randf_range(0.75, 1.55)
+			var sc3 := rng3.randf_range(0.9, 1.75)
 			var basis3 := Basis(Vector3.UP, rng3.randf_range(0.0, TAU)).scaled(Vector3(sc3, sc3 * rng3.randf_range(0.85, 1.2), sc3))
 			transforms3.append(Transform3D(basis3, Vector3(p.x, -0.04, p.z)))
 		_spawn_multimesh(bush_mesh, transforms3, "BushScatter", true)
@@ -3149,9 +3497,9 @@ func _build_atmosphere_particles(_palette: Dictionary) -> void:
 	dust.amount = 70 if rain_amount > 0 else 110
 	dust.lifetime = 18.0
 	dust.preprocess = 18.0
-	dust.local_coords = true
+	dust.local_coords = false
 	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	dust.emission_box_extents = Vector3(56.0, 5.5, 56.0)
+	dust.emission_box_extents = Vector3(72.0, 6.0, 72.0)
 	dust.direction = Vector3(wind.x, 0.03, wind.z)
 	dust.spread = 180.0
 	dust.gravity = Vector3(wind.x * 0.04, -0.008, wind.z * 0.04)
@@ -3169,6 +3517,7 @@ func _build_atmosphere_particles(_palette: Dictionary) -> void:
 	dust.position = Vector3(0.0, 5.0, 0.0)
 	dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(dust)
+	_weather_dust = dust
 
 	# Low drifting ground mist sheets sit under the smoke columns and fog banks.
 	_weather_mist = CPUParticles3D.new()
@@ -3431,12 +3780,16 @@ func _build_players() -> void:
 	else:
 		ids = [multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 1]
 
-	var spawn_positions: Array = PLAYER_SPAWN_POSITIONS
+	var layout := _ensure_layout()
+	var spawn_positions: Array = layout.get("player_spawns", [])
+	if spawn_positions.is_empty():
+		spawn_positions = [Vector3.ZERO]
 	for i in range(ids.size()):
 		var peer_id := ids[i]
 		var player := CharacterBody3D.new()
 		player.name = "Player_%d" % peer_id
-		player.position = spawn_positions[i % spawn_positions.size()]
+		var raw_spawn: Vector3 = spawn_positions[i % spawn_positions.size()]
+		player.position = Vector3(raw_spawn.x, 1.2, raw_spawn.z)
 		add_child(player)
 
 		var body := CollisionShape3D.new()
@@ -3483,7 +3836,7 @@ func _build_players() -> void:
 			_camera = Camera3D.new()
 			_camera.current = true
 			_camera.near = 0.08
-			_camera.far = 480.0
+			_camera.far = 2200.0
 			_recoil_pivot.add_child(_camera)
 			mesh.visible = false
 			name_label.visible = false
@@ -3496,9 +3849,12 @@ func _build_players() -> void:
 func _build_objectives() -> void:
 	_objective_areas.clear()
 	_objective_markers.clear()
-	var positions: Array = OBJECTIVE_POSITIONS
+	var layout := _ensure_layout()
+	var positions: Array = layout.get("objective_positions", [])
+	var site_center: Vector3 = layout.get("site_center", Vector3.ZERO)
 	for i in range(GameState.objectives.size()):
-		var pos: Vector3 = positions[i] if i < positions.size() else Vector3(0, 0.5, -8 + i * 3)
+		var raw_pos: Vector3 = positions[i] if i < positions.size() else site_center + Vector3(float(i) * 3.0, 0.0, 0.0)
+		var pos := Vector3(raw_pos.x, 0.5, raw_pos.z)
 		var marker := Node3D.new()
 		marker.position = pos
 		add_child(marker)
@@ -3594,8 +3950,10 @@ func _build_objectives() -> void:
 
 
 func _build_extraction() -> void:
+	var layout := _ensure_layout()
+	var raw_extract: Vector3 = layout.get("extraction_position", Vector3.ZERO)
 	var marker := Node3D.new()
-	marker.position = EXTRACTION_POSITION
+	marker.position = Vector3(raw_extract.x, 0.0, raw_extract.z)
 	add_child(marker)
 
 	var pad := MeshInstance3D.new()
@@ -3680,13 +4038,18 @@ func _build_extraction() -> void:
 
 func _build_enemies() -> void:
 	_enemies.clear()
-	var positions: Array = ENEMY_SPAWN_POSITIONS
+	var layout := _ensure_layout()
+	var positions: Array = layout.get("enemy_spawns", [])
+	if positions.is_empty():
+		var center: Vector3 = layout.get("site_center", Vector3.ZERO)
+		positions = [center + Vector3(12.0, 0.0, 8.0)]
 	var enemy_ids: Array = _mission_def.get("enemy_ids", [])
 	if enemy_ids.is_empty():
 		enemy_ids = _content.get_default_enemy_ids()
 	for i in range(positions.size()):
 		var enemy_id := str(enemy_ids[i % enemy_ids.size()])
-		_spawn_enemy(i, positions[i], enemy_id)
+		var raw_pos: Vector3 = positions[i]
+		_spawn_enemy(i, Vector3(raw_pos.x, 1.0, raw_pos.z), enemy_id)
 
 
 func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
@@ -4264,11 +4627,13 @@ func _spawn_reinforcement_wave() -> void:
 	var enemy_ids: Array = _mission_def.get("enemy_ids", [])
 	if enemy_ids.is_empty():
 		enemy_ids = _content.get_default_enemy_ids()
-	var positions: Array = REINFORCEMENT_SPAWN_POSITIONS
+	var layout := _ensure_layout()
+	var positions: Array = layout.get("reinforcement_spawns", [])
 	var base_index := _enemies.size()
 	for i in range(positions.size()):
 		var enemy_id := str(enemy_ids[(i + 1) % max(1, enemy_ids.size())])
-		_spawn_enemy(base_index + i, positions[i], enemy_id)
+		var raw_pos: Vector3 = positions[i]
+		_spawn_enemy(base_index + i, Vector3(raw_pos.x, 1.0, raw_pos.z), enemy_id)
 	_notify_feedback("Reinforcements arrived! Stay sharp.", MissionHudScript.COLOR_AMBER)
 
 
@@ -4604,6 +4969,7 @@ func _setup_mission_def() -> void:
 		mission_id = str(GameState.active_contract.mission_id)
 		contract_id = str(GameState.active_contract.id)
 	_mission_def = _content.get_mission_for_contract(mission_id, contract_id, era)
+	_layout = {}
 
 
 func _mission_enemy_summary() -> String:
@@ -5998,7 +6364,15 @@ func _ensure_net_player(peer_id: int) -> void:
 	var player := CharacterBody3D.new()
 	player.name = "Player_%d" % peer_id
 	var idx := _players_by_peer.size()
-	var spawn_positions := [Vector3(0, 1.2, 10), Vector3(2, 1.2, 10), Vector3(-2, 1.2, 10), Vector3(4, 1.2, 10)]
+	var layout := _ensure_layout()
+	var layout_spawns: Array = layout.get("player_spawns", [])
+	var spawn_positions: Array = []
+	if layout_spawns.is_empty():
+		spawn_positions = [Vector3(0, 1.2, 10), Vector3(2, 1.2, 10), Vector3(-2, 1.2, 10), Vector3(4, 1.2, 10)]
+	else:
+		for raw in layout_spawns:
+			var p: Vector3 = raw
+			spawn_positions.append(Vector3(p.x, 1.2, p.z))
 	player.position = spawn_positions[idx % spawn_positions.size()]
 	add_child(player)
 
@@ -6954,16 +7328,17 @@ func _build_ambient_battle_plan() -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = _ambient_battle_seed()
 	var t := 2.6
+	var wall_dist := _map_half_extent
 	for i in range(AMBIENT_BATTLE_EVENT_COUNT):
 		t += rng.randf_range(2.8, 6.2)
 		var kind := "shell" if i % 3 == 0 else ("tracer" if i % 3 == 1 else "flash")
 		_ambient_battle_plan.append({
 			"t": t,
 			"angle": rng.randf_range(0.0, TAU),
-			"dist": rng.randf_range(72.0, 102.0),
-			"y": rng.randf_range(0.6, 2.8),
+			"dist": wall_dist + rng.randf_range(36.0, 150.0),
+			"y": rng.randf_range(0.8, 3.4),
 			"kind": kind,
-			"scale": rng.randf_range(0.75, 1.45),
+			"scale": rng.randf_range(1.8, 3.2),
 			"yaw": rng.randf_range(0.0, TAU),
 		})
 	_ambient_battle_cycle = t + 6.0
@@ -6983,6 +7358,7 @@ func _spawn_ambient_battle_event(event: Dictionary) -> Node3D:
 	root.rotation.y = float(event.get("yaw", 0.0))
 	add_child(root)
 
+	var fx_scale := clampf(_map_half_extent / 160.0, 1.0, 3.0)
 	var base_color := Color(1.0, 0.72, 0.40, 0.0)
 	if kind == "shell":
 		base_color = Color(1.0, 0.62, 0.30, 0.0)
@@ -6999,7 +7375,7 @@ func _spawn_ambient_battle_event(event: Dictionary) -> Node3D:
 	var flash_mesh := MeshInstance3D.new()
 	flash_mesh.name = "Flash"
 	var quad := QuadMesh.new()
-	var base_size := 2.4 * scale_v * (1.8 if kind == "shell" else 1.0)
+	var base_size := 2.4 * scale_v * fx_scale * (1.8 if kind == "shell" else 1.0)
 	quad.size = Vector2(base_size, base_size)
 	flash_mesh.mesh = quad
 	flash_mesh.material_override = mat
@@ -7009,7 +7385,7 @@ func _spawn_ambient_battle_event(event: Dictionary) -> Node3D:
 
 	var light := OmniLight3D.new()
 	light.light_color = Color(1.0, 0.68, 0.38, 1.0) if kind == "shell" else Color(1.0, 0.78, 0.48, 1.0)
-	light.omni_range = (28.0 if kind == "shell" else 14.0) * scale_v
+	light.omni_range = (28.0 if kind == "shell" else 14.0) * scale_v * fx_scale
 	light.light_energy = 0.0
 	light.omni_attenuation = 1.4
 	light.shadow_enabled = false
@@ -7027,7 +7403,7 @@ func _spawn_ambient_battle_event(event: Dictionary) -> Node3D:
 		streak_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 		streak_mat.albedo_color = Color(1.0, 0.78, 0.45, 0.0)
 		var sq := QuadMesh.new()
-		sq.size = Vector2(0.18 * scale_v, 3.4 * scale_v)
+		sq.size = Vector2(0.18 * scale_v * fx_scale, 3.4 * scale_v * fx_scale)
 		streak.mesh = sq
 		streak.material_override = streak_mat
 		streak.position = Vector3(0.0, 2.4, 0.0)
@@ -7040,7 +7416,7 @@ func _spawn_ambient_battle_event(event: Dictionary) -> Node3D:
 		smoke_mesh = MeshInstance3D.new()
 		smoke_mesh.name = "ShellSmoke"
 		var sq_smoke := QuadMesh.new()
-		sq_smoke.size = Vector2(3.6 * scale_v, 3.6 * scale_v)
+		sq_smoke.size = Vector2(3.6 * scale_v * fx_scale, 3.6 * scale_v * fx_scale)
 		smoke_mesh.mesh = sq_smoke
 		smoke_mat = StandardMaterial3D.new()
 		smoke_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -7154,6 +7530,9 @@ func _update_weather_fx(_delta: float) -> void:
 	if _weather_rain != null and _camera != null:
 		var cam := _camera.global_position
 		_weather_rain.position = Vector3(cam.x, cam.y + 6.0, cam.z)
+	if _weather_dust != null and _player != null:
+		var dp := _player.global_position
+		_weather_dust.position = Vector3(dp.x, dp.y + 5.0, dp.z)
 	if _weather_mist != null and _player != null:
 		var p := _player.global_position
 		_weather_mist.position = Vector3(p.x, 0.8, p.z)

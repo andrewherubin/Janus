@@ -226,24 +226,48 @@ func test_realism_models_import_with_texture_coords_and_materials() -> void:
 
 
 func test_mission_map_layout_is_expanded_and_spread_out() -> void:
-	assert_greater(MissionScript.MAP_HALF_EXTENT, 40.0, "playable map should be much larger than the original 30m box")
-	var playable := MissionScript.MAP_HALF_EXTENT - 2.0
-	for pos in MissionScript.PLAYER_SPAWN_POSITIONS:
-		assert_true(absf(pos.x) < playable and absf(pos.z) < playable, "player spawn out of bounds: %s" % str(pos))
-	for pos in MissionScript.OBJECTIVE_POSITIONS:
-		assert_true(absf(pos.x) < playable and absf(pos.z) < playable, "objective out of bounds: %s" % str(pos))
-	for pos in MissionScript.ENEMY_SPAWN_POSITIONS:
-		assert_true(absf(pos.x) < playable and absf(pos.z) < playable, "enemy spawn out of bounds: %s" % str(pos))
-	for pos in MissionScript.REINFORCEMENT_SPAWN_POSITIONS:
-		assert_true(absf(pos.x) < playable and absf(pos.z) < playable, "reinforcement spawn out of bounds: %s" % str(pos))
-	var extract: Vector3 = MissionScript.EXTRACTION_POSITION
-	assert_true(absf(extract.x) < playable and absf(extract.z) < playable, "extraction out of bounds")
-	var p0: Vector3 = MissionScript.OBJECTIVE_POSITIONS[0]
-	var p1: Vector3 = MissionScript.OBJECTIVE_POSITIONS[1]
-	var p2: Vector3 = MissionScript.OBJECTIVE_POSITIONS[2]
-	assert_greater(p0.distance_to(p1), 30.0, "objectives should be spread across the map")
-	assert_greater(p1.distance_to(p2), 30.0, "objectives should be spread across the map")
-	assert_greater(p0.distance_to(extract), 30.0, "extraction should be a real trek from the first objective")
+	var content := ContentService.new()
+	var game_map := content.get_map("wwii_shared_front")
+	assert_is_not_null(game_map)
+	assert_greater_equal(float(game_map.get("half_extent", 0.0)) * 2.0, 1000.0, "shared playable map should be about 1 km across")
+	var mission_ids := content.get_mission_ids_for_era("wwii")
+	assert_eq(mission_ids.size(), 4, "four missions should share the 1 km map")
+	var seen_sites: Dictionary = {}
+	var seen_staging: Dictionary = {}
+	for mission_id in mission_ids:
+		var mission: Variant = _new_mission()
+		mission._mission_def = content.get_mission(mission_id)
+		var layout: Dictionary = mission._ensure_layout()
+		var half := float(layout.get("half_extent", 0.0))
+		var playable := half - 2.0
+		assert_greater_equal(half * 2.0, 1000.0)
+		var site_id := str(layout.get("site_id", ""))
+		assert_false(seen_sites.has(site_id), "each mission should bind a distinct site")
+		seen_sites[site_id] = true
+		var staging_key := "%.1f|%.1f" % [(layout["staging_center"] as Vector3).x, (layout["staging_center"] as Vector3).z]
+		assert_false(seen_staging.has(staging_key), "each mission should stage at distinct coordinates")
+		seen_staging[staging_key] = true
+		for pos in layout.get("player_spawns", []):
+			assert_true(absf((pos as Vector3).x) < playable and absf((pos as Vector3).z) < playable, "player spawn out of bounds: %s" % str(pos))
+		for pos in layout.get("objective_positions", []):
+			assert_true(absf((pos as Vector3).x) < playable and absf((pos as Vector3).z) < playable, "objective out of bounds: %s" % str(pos))
+		for pos in layout.get("enemy_spawns", []):
+			assert_true(absf((pos as Vector3).x) < playable and absf((pos as Vector3).z) < playable, "enemy spawn out of bounds: %s" % str(pos))
+		for pos in layout.get("reinforcement_spawns", []):
+			assert_true(absf((pos as Vector3).x) < playable and absf((pos as Vector3).z) < playable, "reinforcement spawn out of bounds: %s" % str(pos))
+		var extract: Vector3 = layout.get("extraction_position", Vector3.ZERO)
+		assert_true(absf(extract.x) < playable and absf(extract.z) < playable, "extraction out of bounds")
+		var objectives: Array = layout.get("objective_positions", [])
+		assert_greater_equal(objectives.size(), 3)
+		var p0: Vector3 = objectives[0]
+		var p1: Vector3 = objectives[1]
+		var p2: Vector3 = objectives[2]
+		assert_greater(p0.distance_to(p1), 60.0, "objectives should be spread across the sector")
+		assert_greater(p1.distance_to(p2), 60.0, "objectives should be spread across the sector")
+		assert_less_equal(p2.distance_to(extract), 0.01)
+		var center: Vector3 = layout.get("site_center", Vector3.ZERO)
+		assert_less_equal(center.distance_to(p0), float(layout.get("site_radius", 0.0)) + 0.1)
+		mission.free()
 
 
 func _static_point_clear(root: Node, point: Vector3, radius: float) -> bool:
@@ -270,6 +294,8 @@ func _static_point_clear(root: Node, point: Vector3, radius: float) -> bool:
 
 func test_mission_world_builds_environment_and_treeline() -> void:
 	var mission: Variant = _new_mission()
+	mission._mission_def = {"id": "wwii_patrol", "era": "wwii"}
+	var layout: Dictionary = mission._ensure_layout()
 	mission._build_world()
 	var has_environment := false
 	var has_treeline := false
@@ -286,16 +312,16 @@ func test_mission_world_builds_environment_and_treeline() -> void:
 			lights += 1
 	assert_true(has_environment, "world should include a WorldEnvironment")
 	assert_true(has_treeline, "world should include a MultiMesh tree line")
-	assert_greater(static_bodies, 80, "world should contain varied cover and landmarks")
+	assert_greater(static_bodies, 55, "active mission sector should contain varied cover and landmarks")
 	assert_greater(lights, 3, "world should include local landmark lights")
-	for pos in MissionScript.PLAYER_SPAWN_POSITIONS:
+	for pos in layout.get("player_spawns", []):
 		assert_true(_static_point_clear(mission, pos, 0.6), "player spawn blocked by prop: %s" % str(pos))
-	for pos in MissionScript.OBJECTIVE_POSITIONS:
+	for pos in layout.get("objective_positions", []):
 		assert_true(_static_point_clear(mission, pos, 0.8), "objective area blocked by prop: %s" % str(pos))
-	assert_true(_static_point_clear(mission, MissionScript.EXTRACTION_POSITION, 1.0), "extraction pad blocked by prop")
-	for pos in MissionScript.ENEMY_SPAWN_POSITIONS:
+	assert_true(_static_point_clear(mission, layout.get("extraction_position", Vector3.ZERO), 1.0), "extraction pad blocked by prop")
+	for pos in layout.get("enemy_spawns", []):
 		assert_true(_static_point_clear(mission, pos, 0.55), "enemy spawn blocked by prop: %s" % str(pos))
-	for pos in MissionScript.REINFORCEMENT_SPAWN_POSITIONS:
+	for pos in layout.get("reinforcement_spawns", []):
 		assert_true(_static_point_clear(mission, pos, 0.55), "reinforcement spawn blocked by prop: %s" % str(pos))
 	mission.free()
 
