@@ -37,6 +37,13 @@ const EXPECTED_MODELS: Array[String] = [
 	"flag",
 	"beacon",
 	"pine_tree",
+	"village_house",
+	"ruin_wall",
+	"bunker",
+	"trench",
+	"rock_cluster",
+	"fence",
+	"dead_tree",
 ]
 
 
@@ -112,6 +119,121 @@ func test_models_keep_expected_embedded_materials() -> void:
 	var beacon := _load_mesh("beacon")
 	assert_is_not_null(beacon)
 	assert_true(_material_names(beacon).has("lamp_green"), "beacon should include its signal lamp material")
+
+
+func test_environment_landmark_models_keep_expected_materials() -> void:
+	var house := _load_mesh("village_house")
+	assert_is_not_null(house)
+	var house_mats := _material_names(house)
+	for mat in ["plaster", "roof_dark", "glass_dark", "brick", "wood_dark", "brass"]:
+		assert_true(house_mats.has(mat), "village_house should include material %s" % mat)
+
+	var bunker := _load_mesh("bunker")
+	assert_is_not_null(bunker)
+	var bunker_mats := _material_names(bunker)
+	for mat in ["concrete", "concrete_dark", "steel_dark", "earth", "sandbag", "metal_rust"]:
+		assert_true(bunker_mats.has(mat), "bunker should include material %s" % mat)
+
+	var trench := _load_mesh("trench")
+	assert_is_not_null(trench)
+	var trench_mats := _material_names(trench)
+	for mat in ["earth", "earth_dark", "wood", "plank", "sandbag", "roof_dark", "barrel_green"]:
+		assert_true(trench_mats.has(mat), "trench should include material %s" % mat)
+
+	var rocks := _load_mesh("rock_cluster")
+	assert_is_not_null(rocks)
+	var rock_mats := _material_names(rocks)
+	assert_true(rock_mats.has("rock") and rock_mats.has("rock_dark") and rock_mats.has("moss"), "rock_cluster should include rock and moss materials")
+
+	var fence := _load_mesh("fence")
+	assert_is_not_null(fence)
+	var fence_mats := _material_names(fence)
+	assert_true(fence_mats.has("wood") and fence_mats.has("wood_dark") and fence_mats.has("wood_light"), "fence should include wood materials")
+
+	var dead_tree := _load_mesh("dead_tree")
+	assert_is_not_null(dead_tree)
+	var dead_tree_mats := _material_names(dead_tree)
+	assert_true(dead_tree_mats.has("charred") and dead_tree_mats.has("bark"), "dead_tree should include charred bark materials")
+
+	var ruin := _load_mesh("ruin_wall")
+	assert_is_not_null(ruin)
+	var ruin_mats := _material_names(ruin)
+	assert_true(ruin_mats.has("brick") and ruin_mats.has("brick_dark") and ruin_mats.has("plaster_dark") and ruin_mats.has("charred"), "ruin_wall should include brick and plaster materials")
+
+
+func test_mission_map_layout_is_expanded_and_spread_out() -> void:
+	assert_greater(MissionScript.MAP_HALF_EXTENT, 40.0, "playable map should be much larger than the original 30m box")
+	var playable := MissionScript.MAP_HALF_EXTENT - 2.0
+	for pos in MissionScript.PLAYER_SPAWN_POSITIONS:
+		assert_true(absf(pos.x) < playable and absf(pos.z) < playable, "player spawn out of bounds: %s" % str(pos))
+	for pos in MissionScript.OBJECTIVE_POSITIONS:
+		assert_true(absf(pos.x) < playable and absf(pos.z) < playable, "objective out of bounds: %s" % str(pos))
+	for pos in MissionScript.ENEMY_SPAWN_POSITIONS:
+		assert_true(absf(pos.x) < playable and absf(pos.z) < playable, "enemy spawn out of bounds: %s" % str(pos))
+	for pos in MissionScript.REINFORCEMENT_SPAWN_POSITIONS:
+		assert_true(absf(pos.x) < playable and absf(pos.z) < playable, "reinforcement spawn out of bounds: %s" % str(pos))
+	var extract: Vector3 = MissionScript.EXTRACTION_POSITION
+	assert_true(absf(extract.x) < playable and absf(extract.z) < playable, "extraction out of bounds")
+	var p0: Vector3 = MissionScript.OBJECTIVE_POSITIONS[0]
+	var p1: Vector3 = MissionScript.OBJECTIVE_POSITIONS[1]
+	var p2: Vector3 = MissionScript.OBJECTIVE_POSITIONS[2]
+	assert_greater(p0.distance_to(p1), 30.0, "objectives should be spread across the map")
+	assert_greater(p1.distance_to(p2), 30.0, "objectives should be spread across the map")
+	assert_greater(p0.distance_to(extract), 30.0, "extraction should be a real trek from the first objective")
+
+
+func _static_point_clear(root: Node, point: Vector3, radius: float) -> bool:
+	var flat_point := Vector3(point.x, 0.0, point.z)
+	for child in root.get_children():
+		if not (child is StaticBody3D):
+			continue
+		var body := child as StaticBody3D
+		for sub in body.get_children():
+			if not (sub is CollisionShape3D):
+				continue
+			var col := sub as CollisionShape3D
+			if not (col.shape is BoxShape3D):
+				continue
+			var half := (col.shape as BoxShape3D).size * 0.5
+			if half.x > 10.0 or half.z > 10.0:
+				# Ground slab and perimeter walls are intentionally excluded.
+				continue
+			var local := body.transform.affine_inverse() * flat_point - col.position
+			if absf(local.x) <= half.x + radius and absf(local.z) <= half.z + radius:
+				return false
+	return true
+
+
+func test_mission_world_builds_environment_and_treeline() -> void:
+	var mission: Variant = _new_mission()
+	mission._build_world()
+	var has_environment := false
+	var has_treeline := false
+	var static_bodies := 0
+	var lights := 0
+	for child in mission.get_children():
+		if child is WorldEnvironment:
+			has_environment = true
+		elif child is MultiMeshInstance3D:
+			has_treeline = true
+		elif child is StaticBody3D:
+			static_bodies += 1
+		elif child is OmniLight3D:
+			lights += 1
+	assert_true(has_environment, "world should include a WorldEnvironment")
+	assert_true(has_treeline, "world should include a MultiMesh tree line")
+	assert_greater(static_bodies, 80, "world should contain varied cover and landmarks")
+	assert_greater(lights, 3, "world should include local landmark lights")
+	for pos in MissionScript.PLAYER_SPAWN_POSITIONS:
+		assert_true(_static_point_clear(mission, pos, 0.6), "player spawn blocked by prop: %s" % str(pos))
+	for pos in MissionScript.OBJECTIVE_POSITIONS:
+		assert_true(_static_point_clear(mission, pos, 0.8), "objective area blocked by prop: %s" % str(pos))
+	assert_true(_static_point_clear(mission, MissionScript.EXTRACTION_POSITION, 1.0), "extraction pad blocked by prop")
+	for pos in MissionScript.ENEMY_SPAWN_POSITIONS:
+		assert_true(_static_point_clear(mission, pos, 0.55), "enemy spawn blocked by prop: %s" % str(pos))
+	for pos in MissionScript.REINFORCEMENT_SPAWN_POSITIONS:
+		assert_true(_static_point_clear(mission, pos, 0.55), "reinforcement spawn blocked by prop: %s" % str(pos))
+	mission.free()
 
 
 func test_content_weapon_ids_have_world_and_view_models() -> void:

@@ -74,6 +74,14 @@ MATERIALS: Dict[str, Tuple[float, float, float, float, float, float]] = {
     "lamp_red": (0.75, 0.18, 0.12, 0.55, 70.0, 1.0),
     "ember": (0.90, 0.36, 0.08, 0.25, 30.0, 1.0),
     "plank": (0.42, 0.27, 0.14, 0.06, 14.0, 1.0),
+    "concrete": (0.47, 0.46, 0.42, 0.04, 10.0, 1.0),
+    "concrete_dark": (0.32, 0.32, 0.30, 0.04, 10.0, 1.0),
+    "brick": (0.44, 0.25, 0.18, 0.03, 8.0, 1.0),
+    "brick_dark": (0.30, 0.17, 0.13, 0.03, 8.0, 1.0),
+    "earth": (0.31, 0.25, 0.17, 0.02, 6.0, 1.0),
+    "earth_dark": (0.20, 0.16, 0.11, 0.02, 6.0, 1.0),
+    "charred": (0.11, 0.10, 0.09, 0.02, 6.0, 1.0),
+    "moss": (0.20, 0.26, 0.16, 0.02, 6.0, 1.0),
 }
 
 
@@ -1046,7 +1054,273 @@ def _prop_pine_tree(b: ObjBuilder) -> None:
     b.ellipsoid((-0.40, 0.08, -0.34), (0.16, 0.10, 0.14), "rock_dark", 8, 5)
 
 
-# MODEL DEFINITIONS PLACEHOLDER
+def _prop_village_house(b: ObjBuilder) -> None:
+    # Damaged two-storey village house, base at y=0, footprint ~5.2 x 4.3, ridge ~5.3.
+    b.box((0.0, 0.18, 0.0), (5.2, 0.36, 4.25), "rock")
+    b.box((0.0, 0.40, 0.0), (5.0, 0.08, 4.05), "rock_dark")
+    # Main plaster wall block.
+    b.box((0.0, 1.65, 0.0), (4.8, 2.46, 3.8), "plaster")
+    # Plinth band, corner posts, and floor-level timber band.
+    b.box((0.0, 0.52, 0.0), (4.86, 0.12, 3.86), "rock_dark")
+    for sx in (-2.38, 2.38):
+        for sz in (-1.88, 1.88):
+            b.box((sx, 1.66, sz), (0.18, 2.44, 0.18), "wood_dark")
+    for sz in (-1.93, 1.93):
+        b.box((0.0, 2.84, sz), (4.9, 0.14, 0.10), "wood_dark")
+        b.box((0.0, 0.66, sz), (4.8, 0.10, 0.08), "wood_dark")
+    for sx in (-2.44, 2.44):
+        b.box((sx, 2.84, 0.0), (0.10, 0.14, 3.86), "wood_dark")
+        b.box((sx, 0.66, 0.0), (0.08, 0.10, 3.8), "wood_dark")
+    # Gable triangles, ridge beams, and exposed rafters.
+    for sz in (-1.89, 1.89):
+        out = (0.0, 0.0, 1.0 if sz > 0.0 else -1.0)
+        b.tri((-2.40, 2.85, sz), (2.40, 2.85, sz), (0.0, 4.76, sz), "plaster", out)
+        zf = sz + 0.07 * (1.0 if sz > 0.0 else -1.0)
+        b.beam((-2.30, 2.94, zf), (0.0, 4.70, zf), 0.11, 0.11, 0.11, 0.11, "wood_dark", (0.0, 0.0, 1.0))
+        b.beam((2.30, 2.94, zf), (0.0, 4.70, zf), 0.11, 0.11, 0.11, 0.11, "wood_dark", (0.0, 0.0, 1.0))
+        b.box((0.0, 3.78, zf), (0.12, 1.78, 0.09), "wood_dark")
+        b.box((0.0, 3.22, zf), (4.55, 0.10, 0.09), "wood_dark")
+    # Pitched roof with dark ribs, ridge cap, and chimney.
+    for side in (-1.0, 1.0):
+        _add_roof_slab(b, side, 1.28, 3.86, 3.05, 4.62, 36.0, 11)
+    b.cylinder((0.0, 4.80, -2.28), (0.0, 4.80, 2.28), 0.095, 0.095, "roof_dark", 10)
+    b.box((-1.55, 4.20, -1.05), (0.55, 1.92, 0.55), "brick")
+    b.box((-1.55, 5.20, -1.05), (0.66, 0.12, 0.66), "rock_dark")
+    b.box((-1.55, 4.42, -1.05), (0.60, 0.08, 0.60), "brick_dark")
+    # Front (+Z) door with frame, panels, step, and knob.
+    b.box((1.22, 1.38, 1.94), (1.16, 2.02, 0.11), "wood_dark")
+    b.box((1.22, 1.36, 1.99), (0.92, 1.82, 0.06), "wood")
+    b.box((1.22, 0.95, 2.03), (0.68, 0.54, 0.025), "wood_dark")
+    b.box((1.22, 1.66, 2.03), (0.68, 0.54, 0.025), "wood_dark")
+    b.ellipsoid((1.58, 1.34, 2.04), (0.045, 0.045, 0.030), "brass", 7, 4)
+    b.box((1.22, 0.10, 2.28), (1.36, 0.18, 0.62), "rock")
+    b.box((1.22, 0.02, 2.58), (1.55, 0.12, 0.42), "rock_dark")
+    # Front windows and open shutters with muntins.
+    for wx in (-1.40,):
+        b.box((wx, 1.70, 1.94), (1.23, 1.38, 0.09), "wood_dark")
+        b.box((wx, 1.70, 1.99), (0.98, 1.12, 0.05), "glass_dark")
+        b.box((wx, 1.70, 2.03), (0.06, 1.12, 0.03), "wood")
+        b.box((wx, 1.70, 2.03), (0.98, 0.06, 0.03), "wood")
+        b.box((wx - 0.74, 1.70, 1.96), (0.32, 1.26, 0.07), "wood_dark")
+        b.box((wx + 0.74, 1.70, 1.96), (0.32, 1.26, 0.07), "wood_dark")
+        for sy in (1.35, 1.70, 2.05):
+            b.box((wx - 0.74, sy, 2.00), (0.26, 0.045, 0.025), "wood")
+            b.box((wx + 0.74, sy, 2.00), (0.26, 0.045, 0.025), "wood")
+    b.box((0.0, 1.70, 1.94), (0.95, 1.30, 0.08), "wood_dark")
+    b.box((0.0, 1.70, 1.98), (0.76, 1.08, 0.05), "glass_dark")
+    b.box((0.0, 1.70, 2.02), (0.05, 1.08, 0.03), "wood")
+    b.box((0.0, 1.70, 2.02), (0.76, 0.05, 0.03), "wood")
+    # Attic window in the front gable.
+    b.box((0.0, 3.55, 1.94), (0.66, 0.78, 0.09), "wood_dark")
+    b.box((0.0, 3.55, 1.99), (0.46, 0.56, 0.05), "glass_dark")
+    b.box((0.0, 3.55, 2.03), (0.05, 0.56, 0.03), "wood")
+    # Side windows (+X has two, -X has one) and exposed damaged brickwork.
+    for wz in (-0.95, 0.95):
+        b.box((2.41, 1.68, wz), (0.09, 1.28, 1.05), "wood_dark")
+        b.box((2.45, 1.68, wz), (0.05, 1.02, 0.84), "glass_dark")
+        b.box((2.48, 1.68, wz), (0.03, 1.02, 0.055), "wood")
+        b.box((2.48, 1.68, wz), (0.03, 0.055, 0.84), "wood")
+    b.box((-2.41, 1.68, -0.85), (0.09, 1.28, 1.05), "wood_dark")
+    b.box((-2.45, 1.68, -0.85), (0.05, 1.02, 0.84), "glass_dark")
+    b.box((-2.48, 1.68, -0.85), (0.03, 1.02, 0.055), "wood")
+    b.box((-2.48, 1.68, -0.85), (0.03, 0.055, 0.84), "wood")
+    b.box((-2.42, 1.42, 0.92), (0.06, 1.32, 1.48), "brick")
+    b.box((-2.44, 1.42, 0.92), (0.03, 0.075, 1.36), "brick_dark")
+    b.box((-2.44, 1.76, 0.92), (0.03, 0.075, 1.36), "brick_dark")
+    b.box((-2.42, 2.28, 0.34), (0.07, 0.42, 0.55), "plaster_dark")
+    # Rear window and scorched rear plaster patch.
+    b.box((-1.28, 1.70, -1.94), (1.18, 1.32, 0.09), "wood_dark")
+    b.box((-1.28, 1.70, -1.99), (0.94, 1.08, 0.05), "glass_dark")
+    b.box((-1.28, 1.70, -2.03), (0.06, 1.08, 0.03), "wood")
+    b.box((-1.28, 1.70, -2.03), (0.94, 0.06, 0.03), "wood")
+    b.box((0.72, 1.42, -1.93), (1.35, 1.35, 0.07), "brick_dark")
+    b.box((1.05, 1.94, -1.97), (0.58, 0.22, 0.04), "charred")
+    # Collapsed roof corner rafters and a fallen beam on the +X eave.
+    b.beam((2.25, 2.96, 1.55), (2.95, 2.36, 1.85), 0.09, 0.13, 0.07, 0.10, "wood_dark")
+    b.beam((2.55, 3.20, 1.20), (3.10, 2.70, 1.45), 0.08, 0.10, 0.06, 0.08, "charred")
+    b.box((2.78, 2.42, 2.05), (0.62, 0.10, 0.14), "roof_dark", basis_from_euler(12.0, 24.0, -20.0))
+
+
+def _prop_ruin_wall(b: ObjBuilder) -> None:
+    # Broken brick and plaster wall with a real window opening, length ~4.6, height ~2.9.
+    b.box((0.0, 0.15, 0.0), (4.6, 0.30, 0.88), "rock_dark")
+    # Left pier with window gap (x -1.46..-0.58, y 1.14..2.10).
+    b.box((-1.82, 1.42, 0.0), (0.72, 2.24, 0.68), "brick")
+    b.box((-1.02, 0.72, 0.0), (0.86, 0.84, 0.68), "brick_dark")
+    b.box((-1.02, 2.34, 0.0), (0.86, 0.48, 0.68), "brick")
+    b.box((-1.02, 2.61, 0.0), (0.58, 0.18, 0.60), "brick_dark", basis_from_euler(0.0, 6.0, 4.0))
+    b.box((-1.82, 1.02, 0.36), (0.76, 0.10, 0.06), "rock")
+    b.box((-1.82, 2.22, 0.35), (0.70, 0.46, 0.05), "plaster_dark")
+    b.box((-1.52, 1.66, 0.355), (0.16, 1.02, 0.03), "plaster_dark")
+    # Right lower broken chunk with plaster remnants.
+    b.box((1.20, 0.95, 0.0), (1.92, 1.32, 0.66), "brick")
+    b.box((1.18, 1.12, 0.34), (1.42, 0.88, 0.05), "plaster_dark")
+    b.box((0.72, 1.18, 0.345), (0.50, 0.65, 0.035), "plaster")
+    b.box((1.72, 1.66, 0.0), (0.56, 0.38, 0.62), "brick_dark", basis_from_euler(0.0, 8.0, -7.0))
+    b.box((1.08, 1.70, 0.0), (0.48, 0.30, 0.58), "brick", basis_from_euler(4.0, -5.0, 5.0))
+    b.box((1.95, 1.42, 0.0), (0.30, 0.68, 0.58), "brick", basis_from_euler(0.0, 4.0, 10.0))
+    # Exposed brick courses along broken top edges.
+    for i in range(4):
+        b.box((-1.86 + i * 0.16, 2.58 + (i % 2) * 0.07, 0.0), (0.13, 0.12, 0.72), "brick_dark")
+    for i in range(3):
+        b.box((0.62 + i * 0.17, 1.88 + (i % 2) * 0.05, 0.0), (0.14, 0.10, 0.62), "brick_dark")
+    # Charred beam jutting out of the wall and rubble at the base.
+    b.beam((-0.58, 2.04, 0.08), (1.02, 2.46, 0.42), 0.10, 0.13, 0.07, 0.09, "charred")
+    b.beam((-0.70, 2.14, -0.12), (-1.42, 2.52, -0.34), 0.09, 0.11, 0.07, 0.08, "wood_dark")
+    rubble = (
+        ((-0.25, 0.14, 0.55), (0.30, 0.15, 0.24), "rock"),
+        ((0.28, 0.12, 0.62), (0.22, 0.12, 0.20), "brick_dark"),
+        ((0.92, 0.13, -0.58), (0.28, 0.14, 0.24), "rock_dark"),
+        ((-0.82, 0.11, 0.68), (0.18, 0.10, 0.16), "brick"),
+        ((2.40, 0.13, 0.22), (0.26, 0.14, 0.22), "rock"),
+        ((-2.36, 0.12, -0.32), (0.24, 0.13, 0.20), "brick_dark"),
+        ((0.20, 0.09, 0.78), (0.16, 0.09, 0.15), "rock_dark"),
+    )
+    for pos, radii, mat in rubble:
+        b.ellipsoid(pos, radii, mat, 8, 5)
+
+
+def _prop_bunker(b: ObjBuilder) -> None:
+    # Reinforced concrete pillbox with embrasure, steel door, and roof lip.
+    b.box((0.0, 0.14, 0.0), (4.45, 0.28, 3.85), "concrete_dark")
+    # Rear and side walls.
+    b.box((0.0, 1.17, -1.62), (4.0, 1.78, 0.44), "concrete")
+    b.box((-1.84, 1.17, 0.0), (0.44, 1.78, 3.42), "concrete_dark")
+    b.box((1.84, 1.17, 0.0), (0.44, 1.78, 3.42), "concrete_dark")
+    # Front wall with dark firing slit.
+    b.box((-1.36, 1.17, 1.68), (1.34, 1.78, 0.44), "concrete")
+    b.box((1.36, 1.17, 1.68), (1.34, 1.78, 0.44), "concrete")
+    b.box((0.0, 0.76, 1.68), (1.52, 0.74, 0.44), "concrete_dark")
+    b.box((0.0, 1.84, 1.68), (1.52, 0.44, 0.44), "concrete")
+    b.box((0.0, 1.38, 1.52), (1.48, 0.40, 0.08), "steel_dark")
+    b.box((0.0, 1.36, 1.91), (1.76, 0.09, 0.16), "concrete_dark")
+    # Heavy roof slab with overhang, earth/scorched patch, and vent pipe.
+    b.box((0.0, 2.14, 0.0), (4.62, 0.34, 4.02), "concrete_dark")
+    b.box((0.0, 2.33, 0.0), (4.10, 0.06, 3.50), "concrete")
+    b.box((-1.05, 2.37, 0.62), (1.35, 0.05, 1.10), "charred")
+    b.ellipsoid((0.72, 2.36, -0.55), (1.05, 0.18, 0.82), "earth", 10, 4)
+    b.ellipsoid((0.38, 2.48, -0.42), (0.62, 0.11, 0.50), "moss", 8, 3)
+    b.cylinder((1.36, 2.28, -0.92), (1.36, 2.92, -0.92), 0.10, 0.085, "steel_dark", 9)
+    b.cylinder((1.36, 2.92, -0.92), (1.36, 3.00, -0.92), 0.16, 0.14, "metal_rust", 9)
+    # Steel side door (+X) with frame and rivets.
+    b.box((2.07, 1.16, 0.36), (0.08, 1.52, 0.92), "steel_dark")
+    b.box((2.10, 1.16, 0.36), (0.04, 1.30, 0.72), "metal_rust")
+    for ry in (0.62, 1.16, 1.70):
+        b.box((2.12, ry, 0.36), (0.03, 0.06, 0.74), "steel")
+    b.ellipsoid((2.14, 1.14, 0.02), (0.03, 0.06, 0.06), "steel_light", 6, 4)
+    # Sandbags and concrete rubble against the front corners.
+    for sx, mat in ((-1.62, "sandbag"), (-1.12, "sandbag_dark"), (1.48, "sandbag"), (1.94, "sandbag_dark")):
+        _sandbag_ellipsoid(b, (sx, 0.36, 2.06), (0.34, 0.15, 0.25), mat, 8.0 * sx)
+    b.ellipsoid((0.78, 0.12, 2.02), (0.26, 0.13, 0.22), "rock_dark", 8, 5)
+    b.ellipsoid((-0.48, 0.10, 2.00), (0.20, 0.11, 0.17), "concrete", 8, 5)
+    # Reinforcing bars curling out of the roof slab edge.
+    b.cylinder((1.65, 2.30, 1.88), (1.66, 2.62, 2.04), 0.022, 0.020, "steel_dark", 6)
+    b.cylinder((-1.82, 2.30, 1.80), (-1.90, 2.54, 1.98), 0.022, 0.020, "steel_dark", 6)
+
+
+def _prop_trench(b: ObjBuilder) -> None:
+    # Trench parapet with revetment wall, sandbag lip, and duckboard walkway.
+    for i, x in enumerate((-1.70, -0.85, 0.0, 0.85, 1.70)):
+        b.ellipsoid((x, 0.20, -0.46), (0.72, 0.32, 0.42), "earth" if i % 2 == 0 else "earth_dark", 9, 5)
+        b.ellipsoid((x * 0.92, 0.42, -0.38), (0.56, 0.22, 0.32), "earth_dark" if i % 2 == 0 else "earth", 8, 4)
+    # Timber revetment backing and three horizontal planks.
+    b.box((0.0, 0.50, -0.12), (4.08, 0.98, 0.08), "wood_dark")
+    for y, mat, off in ((0.25, "wood", 0.02), (0.58, "plank", -0.02), (0.89, "wood", 0.03)):
+        b.box((off, y, -0.065), (4.06, 0.27, 0.07), mat)
+    # Vertical posts and cross braces.
+    for x in (-2.00, -1.00, 0.0, 1.00, 2.00):
+        b.box((x, 0.55, 0.00), (0.13, 1.10, 0.14), "wood_dark")
+        b.box((x, 0.04, 0.02), (0.19, 0.08, 0.22), "steel_dark")
+    for x in (-1.52, 0.52):
+        b.beam((x - 0.34, 0.14, 0.01), (x + 0.34, 0.96, 0.01), 0.06, 0.08, 0.06, 0.08, "wood_dark", (0.0, 0.0, 1.0))
+    # Corrugated sheet patches nailed over the planks.
+    for x, w in ((-1.50, 0.86), (1.48, 0.82)):
+        b.box((x, 0.62, 0.01), (w, 0.74, 0.035), "roof_dark")
+        for k in range(5):
+            rx = x - w * 0.4 + k * (w * 0.8 / 4.0)
+            b.box((rx, 0.62, 0.035), (0.035, 0.72, 0.025), "roof")
+    # Sandbag row crowning the parapet.
+    lip = (
+        (-1.76, "sandbag", 2.0), (-1.14, "sandbag_dark", -4.0), (-0.50, "sandbag", 3.0),
+        (0.16, "sandbag_dark", -2.0), (0.82, "sandbag", 5.0), (1.46, "sandbag_dark", -6.0),
+        (1.86, "sandbag", 2.0),
+    )
+    for x, mat, yaw in lip:
+        _sandbag_ellipsoid(b, (x, 1.11, 0.09), (0.34, 0.13, 0.23), mat, yaw)
+    # Duckboard walkway with runners and cross slats.
+    b.box((0.0, 0.03, 0.46), (4.06, 0.06, 0.78), "earth_dark")
+    for z in (0.20, 0.72):
+        b.box((0.0, 0.095, z), (3.94, 0.07, 0.10), "wood_dark")
+    for i in range(10):
+        x = -1.78 + i * 0.395
+        b.box((x, 0.135, 0.46), (0.27, 0.045, 0.66), "wood_light" if i % 2 == 0 else "wood")
+    # Stakes, ammo tin, and a loose helmet at the ends of the position.
+    for x in (-1.96, 1.96):
+        b.cylinder((x, 0.02, 0.90), (x + 0.05, 0.64, 0.98), 0.035, 0.028, "wood_dark", 7)
+    b.box((1.43, 0.30, 0.56), (0.46, 0.28, 0.30), "barrel_green")
+    b.box((1.43, 0.455, 0.56), (0.50, 0.045, 0.34), "steel_dark")
+    b.beam((1.20, 0.455, 0.56), (1.66, 0.455, 0.56), 0.035, 0.04, 0.035, 0.04, "steel", (0.0, 0.0, 1.0))
+    b.ellipsoid((-1.42, 0.21, 0.62), (0.15, 0.10, 0.17), "helmet_enemy", 10, 4)
+
+
+def _prop_rock_cluster(b: ObjBuilder) -> None:
+    # Cluster of weathered boulders with moss caps, footprint ~2.6 x 2.0, height ~1.2.
+    b.ellipsoid((0.15, 0.52, 0.0), (0.80, 0.60, 0.68), "rock", 11, 6, basis_from_euler(0.0, 24.0, 8.0))
+    b.ellipsoid((0.45, 0.36, 0.32), (0.55, 0.42, 0.48), "rock_dark", 10, 5, basis_from_euler(6.0, -18.0, 0.0))
+    b.ellipsoid((-0.08, 0.80, 0.05), (0.48, 0.30, 0.42), "rock", 10, 5, basis_from_euler(0.0, 12.0, -8.0))
+    b.ellipsoid((-0.95, 0.28, 0.28), (0.46, 0.32, 0.40), "rock_dark", 9, 5, basis_from_euler(0.0, 40.0, 0.0))
+    b.ellipsoid((0.98, 0.24, -0.35), (0.40, 0.27, 0.36), "rock", 9, 5, basis_from_euler(0.0, -20.0, 6.0))
+    b.ellipsoid((-0.45, 0.10, 0.72), (0.20, 0.12, 0.16), "rock_dark", 8, 4)
+    b.ellipsoid((0.55, 0.10, -0.72), (0.22, 0.12, 0.17), "rock", 8, 4)
+    b.ellipsoid((-1.25, 0.09, -0.25), (0.16, 0.10, 0.14), "rock", 8, 4)
+    b.ellipsoid((0.05, 0.98, 0.02), (0.38, 0.07, 0.31), "moss", 9, 4)
+    b.ellipsoid((-0.93, 0.53, 0.28), (0.23, 0.055, 0.20), "moss", 8, 4)
+
+
+def _prop_fence(b: ObjBuilder) -> None:
+    # Split-rail wooden fence segment, length ~3.3, height ~1.2.
+    for i, x in enumerate((-1.56, 0.0, 1.56)):
+        yaw = (-4.0, 3.0, -2.0)[i]
+        with b.placed((x, 0.0, 0.0), yaw):
+            b.box((0.0, 0.57, 0.0), (0.15, 1.14, 0.15), "wood_dark")
+            b.box((0.0, 1.16, 0.0), (0.18, 0.06, 0.18), "wood")
+            b.box((0.0, 0.04, 0.0), (0.20, 0.08, 0.20), "rock_dark")
+    # Rails with slight sag and one broken rail dangling.
+    b.box((0.0, 0.86, 0.0), (3.26, 0.10, 0.075), "wood", basis_from_euler(0.0, 0.0, 1.2))
+    b.box((0.0, 0.50, 0.0), (3.24, 0.10, 0.075), "wood_dark", basis_from_euler(0.0, 0.0, -1.0))
+    b.box((-0.62, 1.05, 0.07), (1.86, 0.08, 0.06), "wood_light", basis_from_euler(0.0, 0.0, 2.0))
+    b.beam((0.05, 0.52, 0.10), (1.42, 0.20, 0.17), 0.075, 0.10, 0.060, 0.085, "wood_dark", (0.0, 0.0, 1.0))
+    # Nail plates and a tied wire loop.
+    for x in (-1.56, 0.0, 1.56):
+        b.box((x, 0.86, 0.05), (0.12, 0.05, 0.03), "steel_dark")
+        b.box((x, 0.50, 0.05), (0.12, 0.05, 0.03), "steel_dark")
+    b.cylinder((1.50, 0.98, 0.0), (1.68, 1.04, 0.06), 0.018, 0.018, "steel", 6)
+
+
+def _prop_dead_tree(b: ObjBuilder) -> None:
+    # Shell-shattered dead tree, base at y=0, height ~3.7.
+    b.ellipsoid((0.0, 0.13, 0.0), (0.36, 0.17, 0.32), "charred", 9, 4)
+    for ang in (0, 90, 180, 270):
+        a = math.radians(ang)
+        b.beam((math.cos(a) * 0.10, 0.14, math.sin(a) * 0.10), (math.cos(a) * 0.42, 0.0, math.sin(a) * 0.42), 0.11, 0.08, 0.05, 0.04, "bark", (0.0, 1.0, 0.0))
+    b.cylinder((0.0, 0.0, 0.0), (0.06, 1.38, 0.03), 0.23, 0.15, "charred", 10)
+    b.cylinder((0.06, 1.34, 0.03), (0.17, 2.72, 0.09), 0.15, 0.085, "bark", 9)
+    b.cylinder((0.17, 2.68, 0.09), (0.23, 3.42, 0.12), 0.085, 0.02, "charred", 8, caps=False)
+    # Broken limb stubs and jagged splinters.
+    b.cylinder((0.13, 1.92, 0.06), (0.84, 2.48, 0.27), 0.072, 0.026, "charred", 8, caps=False)
+    b.cylinder((0.84, 2.48, 0.27), (1.18, 2.62, 0.36), 0.026, 0.012, "bark", 7, caps=False)
+    b.cylinder((0.11, 1.62, 0.05), (-0.62, 2.18, -0.16), 0.062, 0.020, "charred", 8, caps=False)
+    b.cylinder((-0.62, 2.18, -0.16), (-0.96, 2.42, -0.22), 0.020, 0.008, "bark", 6, caps=False)
+    b.cylinder((0.16, 2.32, 0.08), (0.52, 3.02, 0.18), 0.050, 0.018, "charred", 8, caps=False)
+    b.cylinder((0.19, 2.86, 0.10), (-0.24, 3.38, -0.02), 0.038, 0.014, "charred", 7, caps=False)
+    b.cylinder((0.08, 1.10, 0.04), (0.46, 1.42, 0.40), 0.055, 0.075, "bark", 8)
+    # Splintered stumps and rubble at the base.
+    b.cylinder((-0.26, 0.0, 0.18), (-0.38, 0.62, 0.26), 0.09, 0.025, "charred", 8, caps=False)
+    b.ellipsoid((0.48, 0.08, 0.20), (0.17, 0.09, 0.14), "rock_dark", 7, 4)
+    b.ellipsoid((-0.44, 0.07, -0.33), (0.14, 0.08, 0.12), "rock", 7, 4)
+
+
+# Shared soldier part definitions and composition helpers.
 
 
 def _part(name: str, fn) -> "callable":
@@ -1180,6 +1454,13 @@ def build_registry() -> "OrderedDict[str, callable]":
     reg["flag"] = _part("flag", _prop_flag)
     reg["beacon"] = _part("beacon", _prop_beacon)
     reg["pine_tree"] = _part("pine_tree", _prop_pine_tree)
+    reg["village_house"] = _part("village_house", _prop_village_house)
+    reg["ruin_wall"] = _part("ruin_wall", _prop_ruin_wall)
+    reg["bunker"] = _part("bunker", _prop_bunker)
+    reg["trench"] = _part("trench", _prop_trench)
+    reg["rock_cluster"] = _part("rock_cluster", _prop_rock_cluster)
+    reg["fence"] = _part("fence", _prop_fence)
+    reg["dead_tree"] = _part("dead_tree", _prop_dead_tree)
     return reg
 
 
