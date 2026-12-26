@@ -33,6 +33,7 @@ game/
       roster.py                 Roster, recruitment rarity, class capacity, identity integration
       identity.py               Deterministic names, callsigns, origins, appearance tables/generation
       combat.py                 Damage, armor, downed/bleed-out, revive
+      ballistics.py             Recoil, spread, hit zones, location damage, falloff
       contracts.py              Offering generation, deployment lifecycle
       missions.py               Sequential objectives, extraction, end state
       progression.py            XP curve, level-up, specializations
@@ -54,6 +55,7 @@ game/
     ui/                         Godot scenes/scripts: Boot, Hub, Armory, Lobby, Mission, Results, Settings, shared UITheme + 3D mercenary model preview
   tests/
     unit/core/                  Module-level tests
+    parity/                     Shared Python/GDScript golden fixtures (rewards, combat ballistics)
     unit/platform_services/     Logging service unit tests
     unit/tools/                 Tooling/guardrail/asset-generator tests
     integration/core/           Cross-module + filesystem tests

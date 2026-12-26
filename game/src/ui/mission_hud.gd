@@ -61,6 +61,7 @@ const COLOR_DIM := Color(0.50, 0.52, 0.47, 0.72)
 const COLOR_AMBER := Color(0.82, 0.70, 0.42, 0.95)
 const COLOR_OLIVE := Color(0.62, 0.70, 0.48, 0.95)
 const COLOR_RUST := Color(0.74, 0.46, 0.38, 0.95)
+const COLOR_HEADSHOT := Color(1.0, 0.78, 0.32, 1.0)
 const COLOR_HEALTH_OK := Color(0.62, 0.70, 0.48, 0.95)
 const COLOR_HEALTH_WARN := Color(0.82, 0.70, 0.42, 0.95)
 const COLOR_HEALTH_LOW := Color(0.74, 0.46, 0.38, 0.95)
@@ -456,6 +457,7 @@ func _build_reticle() -> void:
 	crosshair_label.offset_right = RETICLE_SIZE.x * 0.5
 	crosshair_label.offset_top = -RETICLE_SIZE.y * 0.5
 	crosshair_label.offset_bottom = RETICLE_SIZE.y * 0.5
+	crosshair_label.pivot_offset = RETICLE_SIZE * 0.5
 	root.add_child(crosshair_label)
 
 
@@ -815,16 +817,27 @@ func sync_prompt_visibility() -> void:
 	prompt_root.visible = has_prompt or progress_visible
 
 
-static func reticle_state(aim_blend: float, hit_marker_timer: float, reload_remaining: float, dead: bool) -> Dictionary:
+static func reticle_state(
+	aim_blend: float,
+	hit_marker_timer: float,
+	reload_remaining: float,
+	dead: bool,
+	hit_marker_headshot: bool = false,
+	spread_ratio: float = 0.0
+) -> Dictionary:
+	var spread := clampf(spread_ratio, 0.0, 1.0)
 	if dead:
-		return {"text": "", "color": COLOR_RUST, "visible": false}
+		return {"text": "", "color": COLOR_RUST, "visible": false, "headshot": false, "spread": spread}
 	if hit_marker_timer > 0.0:
-		return {"text": "X", "color": COLOR_RUST, "visible": true}
+		if hit_marker_headshot:
+			return {"text": "X", "color": COLOR_HEADSHOT, "visible": true, "headshot": true, "spread": spread}
+		return {"text": "X", "color": COLOR_RUST, "visible": true, "headshot": false, "spread": spread}
 	if reload_remaining > 0.0:
-		return {"text": "·", "color": COLOR_AMBER, "visible": true}
+		return {"text": "·", "color": COLOR_AMBER, "visible": true, "headshot": false, "spread": spread}
 	if aim_blend > 0.55:
-		return {"text": "·", "color": Color(0.88, 0.86, 0.78, 0.62), "visible": true}
-	return {"text": "+", "color": Color(0.90, 0.89, 0.82, 0.9), "visible": true}
+		return {"text": "·", "color": Color(0.88, 0.86, 0.78, 0.62), "visible": true, "headshot": false, "spread": spread}
+	var hip_color := Color(0.90, 0.89, 0.82, 0.9).lerp(COLOR_DIM, spread * 0.55)
+	return {"text": "+", "color": hip_color, "visible": true, "headshot": false, "spread": spread}
 
 
 static func format_waypoint(label: String, distance: float, direction: String) -> String:
