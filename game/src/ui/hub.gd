@@ -162,6 +162,7 @@ func _build_ui() -> void:
 	rv.add_child(_detail)
 
 	var recruit := Button.new()
+	recruit.name = "RecruitButton"
 	recruit.text = "Recruit Selected Class"
 	recruit.pressed.connect(_on_recruit)
 	rv.add_child(recruit)
@@ -231,8 +232,10 @@ func _refresh() -> void:
 		rof,
 	]
 
-	# Rebuild buttons text by rebuilding whole UI? simpler: refresh status only; buttons keep text.
-	# (selection shown in detail panel)
+	var recruit_btn := find_child("RecruitButton", true, false) as Button
+	if recruit_btn != null:
+		recruit_btn.disabled = GameState.roster.size() >= 3
+		recruit_btn.text = "Roster Full (3/3)" if GameState.roster.size() >= 3 else "Recruit Selected Class"
 
 
 func _on_recruit() -> void:

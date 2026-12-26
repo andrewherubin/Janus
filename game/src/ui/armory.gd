@@ -128,6 +128,7 @@ func _build_ui() -> void:
 	rv.add_child(_buttons_box)
 
 	var deploy_btn := Button.new()
+	deploy_btn.name = "DeployButton"
 	deploy_btn.text = "DEPLOY SELECTED CONTRACT"
 	deploy_btn.pressed.connect(_deploy_selected)
 	rv.add_child(deploy_btn)
@@ -151,12 +152,22 @@ func _refresh_all() -> void:
 
 
 func _update_next_step() -> void:
+	var deploy_btn := find_child("DeployButton", true, false) as Button
 	if GameState.roster.is_empty():
 		_next_step.text = "Next step: Recruit a mercenary in Hub before deploying."
+		if deploy_btn != null:
+			deploy_btn.disabled = true
+			deploy_btn.text = "DEPLOY (Recruit a merc first)"
 	elif _selected_contract_index < 0:
 		_next_step.text = "Next step: Select a contract on the right, then press DEPLOY."
+		if deploy_btn != null:
+			deploy_btn.disabled = true
+			deploy_btn.text = "DEPLOY (Select a contract)"
 	else:
 		_next_step.text = "Ready: Confirm contract details, then press DEPLOY SELECTED CONTRACT."
+		if deploy_btn != null:
+			deploy_btn.disabled = false
+			deploy_btn.text = "DEPLOY SELECTED CONTRACT"
 
 
 func _refresh_roster() -> void:
