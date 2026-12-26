@@ -48,6 +48,29 @@ python tools/build_textures.py --out game/assets/textures
 python tools/build_textures.py --check
 ```
 
+Generated 3D assets stay deterministic OBJ + MTL with planar projected UVs.
+Existing model names, material names, scale, ground origins and orientation
+conventions (weapons muzzle toward -Z / stock toward +Z, humanoids facing +Z)
+are preserved.
+
+Generated texture map convention (all PNG, deterministic, stdlib-only):
+
+| Stem | Contents |
+|------|----------|
+| `<name>.png` | sRGB albedo (existing mission names preserved) |
+| `<name>_n.png` | tangent-space normal map derived from the height field |
+| `<name>_r.png` | grayscale roughness map (`R=G=B`) |
+| `<name>_ao.png` | grayscale ambient-occlusion/cavity map (additive; 11 materials) |
+| `<name>_m.png` | grayscale metallic map (additive; `metal`, `roof`) |
+| `sky_overcast.png` | 1024x512 (2:1) equirectangular overcast sky panorama |
+| `smoke_puff.png` | 128x128 RGBA soft smoke particle sprite |
+
+Base materials: `ground_grass`, `ground_mud`, `ground_dirt`, `plaster`,
+`brick`, `concrete`, `wood`, `roof`, `metal`, `rock`, `foliage`, `fabric`,
+`water` (512px for ground materials, 256px for the rest). Companion maps are
+additive; existing albedo/normal filenames remain valid for current renderer
+code.
+
 ## Release Packaging and Verification
 
 ```bash

@@ -1,4 +1,11 @@
 # Janus materials for grass_tuft
+newmtl earth_dark
+Kd 0.200000 0.170000 0.120000
+Ks 0.020000 0.020000 0.020000
+Ns 5.00
+d 1.000
+illum 2
+
 newmtl grass
 Kd 0.240000 0.290000 0.180000
 Ks 0.020000 0.020000 0.020000
@@ -6,15 +13,15 @@ Ns 5.00
 d 1.000
 illum 2
 
-newmtl straw_dark
-Kd 0.340000 0.290000 0.180000
+newmtl straw
+Kd 0.460000 0.390000 0.250000
 Ks 0.020000 0.020000 0.020000
 Ns 5.00
 d 1.000
 illum 2
 
-newmtl straw
-Kd 0.460000 0.390000 0.250000
+newmtl straw_dark
+Kd 0.340000 0.290000 0.180000
 Ks 0.020000 0.020000 0.020000
 Ns 5.00
 d 1.000

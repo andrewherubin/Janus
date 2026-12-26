@@ -3,6 +3,7 @@ extends "res://tests/framework/test_case.gd"
 ## Imported 3D model asset tests (OBJ + MTL pipeline and mission fallbacks).
 
 const MODEL_DIR := "res://game/assets/models/"
+const TEXTURE_DIR := "res://game/assets/textures/"
 const MissionScript = preload("res://game/src/ui/mission.gd")
 const EXPECTED_MODELS: Array[String] = [
 	"rifle_m24",
@@ -60,6 +61,17 @@ const EXPECTED_MODELS: Array[String] = [
 	"grass_tuft",
 	"stone_wall",
 ]
+
+
+const DETAILED_TEXTURE_BASES: Array[String] = [
+	"ground_grass", "ground_mud", "ground_dirt", "plaster", "brick", "concrete",
+	"wood", "roof", "metal", "rock", "foliage", "fabric", "water",
+]
+const DETAILED_AO_TEXTURES: Array[String] = [
+	"ground_grass", "ground_mud", "plaster", "brick", "concrete", "wood",
+	"roof", "metal", "rock", "foliage", "fabric",
+]
+const DETAILED_METAL_TEXTURES: Array[String] = ["roof", "metal"]
 
 
 func _load_mesh(model_name: String) -> Mesh:
@@ -378,4 +390,130 @@ func test_mission_character_and_prop_fallbacks() -> void:
 	assert_is_not_null(fallback_col)
 	if fallback_col != null:
 		assert_true(fallback_col.shape is BoxShape3D)
+	mission.free()
+
+
+func _face_count(model_name: String) -> int:
+	var obj_text := FileAccess.get_file_as_string(MODEL_DIR + model_name + ".obj")
+	var count := 0
+	for line in obj_text.split("\n"):
+		if line.begins_with("f "):
+			count += 1
+	return count
+
+
+func test_detailed_models_have_enriched_materials_and_triangle_density() -> void:
+	var expected_materials := {
+		"village_house": ["stone", "stone_dark", "wood", "metal_rust", "moss", "grass", "lens_amber"],
+		"chapel": ["brass", "wood", "wood_dark", "brick", "rock", "moss", "lens_amber"],
+		"barn": ["brick_dark", "bark", "metal_rust", "steel", "straw_dark"],
+		"bunker": ["moss", "grass", "charred", "canvas_dark", "rock"],
+		"hut": ["stone", "bark", "brick", "metal_rust", "sandbag", "roof"],
+		"artillery": ["glass_dark", "cloth_olive", "cloth_white", "earth", "sandbag"],
+		"wrecked_truck": ["glass_dark", "brass", "grass", "wood_dark"],
+		"rifle_m24": ["wood_light", "wood_dark", "steel_light", "brass", "leather"],
+		"mg_browning": ["barrel_green", "metal_rust", "brass", "gear_dark", "canvas"],
+		"soldier_enemy": ["brass", "cloth_white", "helmet_rim", "skin_dark", "charred"],
+	}
+	for model_name in expected_materials.keys():
+		var mesh := _load_mesh(str(model_name))
+		assert_is_not_null(mesh, "detailed model did not import: %s" % str(model_name))
+		if mesh == null:
+			continue
+		var mats := _material_names(mesh)
+		for mat in expected_materials[model_name]:
+			assert_true(mats.has(str(mat)), "%s should include detail material %s" % [str(model_name), str(mat)])
+	var minimum_faces := {
+		"rifle_m24": 900,
+		"mg_browning": 2500,
+		"view_rifle_m24": 3000,
+		"soldier_enemy": 9000,
+		"crate": 1300,
+		"village_house": 6000,
+		"chapel": 9000,
+		"barn": 8000,
+		"bunker": 3500,
+		"trench": 5500,
+		"artillery": 6000,
+		"wrecked_truck": 4000,
+		"well": 2500,
+		"stone_wall": 1500,
+	}
+	for model_name in minimum_faces.keys():
+		var faces := _face_count(str(model_name))
+		assert_greater(faces, int(minimum_faces[model_name]) - 1, "model lost geometry detail: %s" % str(model_name))
+
+
+func test_detailed_models_preserve_scale_and_character_bounds() -> void:
+	var house := _load_mesh("village_house")
+	assert_is_not_null(house)
+	if house != null:
+		var hb := house.get_aabb().size
+		assert_greater(hb.x, 5.0)
+		assert_greater(hb.y, 4.5)
+		assert_greater(hb.z, 4.0)
+	var chapel := _load_mesh("chapel")
+	assert_is_not_null(chapel)
+	if chapel != null:
+		var cb := chapel.get_aabb().size
+		assert_greater(cb.x, 4.8)
+		assert_greater(cb.y, 10.0)
+		assert_greater(cb.z, 8.5)
+	var artillery := _load_mesh("artillery")
+	assert_is_not_null(artillery)
+	if artillery != null:
+		var ab := artillery.get_aabb().size
+		assert_greater(ab.x, 3.0)
+		assert_greater(ab.z, 4.0)
+	var soldier := _load_mesh("soldier_enemy")
+	assert_is_not_null(soldier)
+	if soldier != null:
+		var sb := soldier.get_aabb().size
+		assert_greater(sb.y, 1.5)
+		assert_greater(sb.z, 1.0)
+
+
+func test_companion_pbr_detail_textures_exist_and_import() -> void:
+	for base in DETAILED_TEXTURE_BASES:
+		var base_path := TEXTURE_DIR + base + ".png"
+		assert_true(ResourceLoader.exists(base_path), "missing base texture: %s" % base)
+		var base_res = load(base_path)
+		assert_true(base_res is Texture2D, "base texture did not import: %s" % base)
+		if not (base_res is Texture2D):
+			continue
+		var base_tex := base_res as Texture2D
+		var companions: Array[String] = ["_n", "_r"]
+		if DETAILED_AO_TEXTURES.has(base):
+			companions.append("_ao")
+		if DETAILED_METAL_TEXTURES.has(base):
+			companions.append("_m")
+		for suffix in companions:
+			var path := TEXTURE_DIR + base + suffix + ".png"
+			assert_true(ResourceLoader.exists(path), "missing companion texture: %s%s" % [base, suffix])
+			var res = load(path)
+			assert_true(res is Texture2D, "companion texture did not import: %s%s" % [base, suffix])
+			if res is Texture2D:
+				var tex := res as Texture2D
+				assert_eq(tex.get_width(), base_tex.get_width(), "companion width mismatch: %s%s" % [base, suffix])
+				assert_eq(tex.get_height(), base_tex.get_height(), "companion height mismatch: %s%s" % [base, suffix])
+	var sky_res = load(TEXTURE_DIR + "sky_overcast.png")
+	assert_true(sky_res is Texture2D)
+	if sky_res is Texture2D:
+		var sky := sky_res as Texture2D
+		assert_greater_equal(sky.get_width(), 1024)
+		assert_eq(sky.get_width(), sky.get_height() * 2)
+	var smoke_res = load(TEXTURE_DIR + "smoke_puff.png")
+	assert_true(smoke_res is Texture2D)
+	if smoke_res is Texture2D:
+		var smoke := smoke_res as Texture2D
+		assert_greater_equal(smoke.get_width(), 128)
+	_check_mission_texture_helpers()
+
+
+func _check_mission_texture_helpers() -> void:
+	var mission: Variant = _new_mission()
+	assert_is_not_null(mission._load_texture("ground_grass_r"), "mission helper should load roughness map")
+	assert_is_not_null(mission._load_texture("brick_ao"), "mission helper should load AO map")
+	assert_is_not_null(mission._load_texture("metal_m"), "mission helper should load metallic map")
+	assert_is_not_null(mission._load_texture("sky_overcast"), "mission helper should load sky panorama")
 	mission.free()
