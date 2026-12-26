@@ -148,9 +148,9 @@ class Installer {
             + ")\r\n"
             + "if not exist \"%~dp0.godot\\global_script_class_cache.cfg\" (\r\n"
             + "  echo First launch: preparing project...\r\n"
-            + "  \"%GODOT%\" --headless --path \"%~dp0\" --import >nul 2>&1\r\n"
+            + "  \"%GODOT%\" --headless --path \"%~dp0.\" --import >nul 2>&1\r\n"
             + ")\r\n"
-            + "\"%GODOT%\" --path \"%~dp0\"\r\n";
+            + "\"%GODOT%\" --path \"%~dp0.\"\r\n";
         File.WriteAllText(launcher, content);
         Console.WriteLine("  Launcher created: " + launcher);
         return launcher;
