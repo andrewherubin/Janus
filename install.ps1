@@ -145,7 +145,14 @@ if ($desktop -and (Test-Path $desktop)) {
     $shortcutPath = Join-Path $desktop "Janus.lnk"
     $shell = New-Object -ComObject WScript.Shell
     $shortcut = $shell.CreateShortcut($shortcutPath)
-    $shortcut.TargetPath = Join-Path $repoRoot "launch.cmd"
+    $launchVbs = Join-Path $repoRoot "launch.vbs"
+    $wscript = Join-Path $env:SystemRoot "System32\wscript.exe"
+    if ((Test-Path -LiteralPath $launchVbs) -and (Test-Path -LiteralPath $wscript)) {
+        $shortcut.TargetPath = $wscript
+        $shortcut.Arguments = "//B //Nologo `"$launchVbs`""
+    } else {
+        $shortcut.TargetPath = Join-Path $repoRoot "launch.cmd"
+    }
     $shortcut.WorkingDirectory = $repoRoot
     $shortcut.Description = "Launch Janus"
     $iconPath = Join-Path $repoRoot "game\assets\janus.ico"

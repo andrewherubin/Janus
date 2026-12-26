@@ -62,6 +62,32 @@ static func build_powershell_update_args(
 	return args
 
 
+static func build_powershell_refresh_args(ps1_path: String, project_root: String) -> PackedStringArray:
+	return PackedStringArray([
+		"-NoLogo",
+		"-NoProfile",
+		"-NonInteractive",
+		"-WindowStyle",
+		"Hidden",
+		"-ExecutionPolicy",
+		"Bypass",
+		"-File",
+		windows_path(ps1_path),
+		"-ProjectRoot",
+		windows_path(project_root),
+		"-RefreshShortcutOnly",
+	])
+
+
+static func launcher_needs_shortcut_refresh(wrapper_text: String) -> bool:
+	var trimmed := wrapper_text.strip_edges()
+	if trimmed.is_empty():
+		return false
+	if trimmed.contains("launch.vbs") or trimmed.contains("launch.cmd"):
+		return false
+	return true
+
+
 static func progress_percent(data: Dictionary, fallback_value: int = 0) -> int:
 	var value := clampi(fallback_value, 0, 100)
 	if not data.has("progress"):

@@ -38,6 +38,7 @@ func _ready() -> void:
 	_build_ui()
 	_version_label.text = "Version: %s" % _local_version()
 	_status_label.text = "Update status: not checked."
+	_refresh_legacy_launcher_once()
 
 
 func _ensure_imported_models() -> void:
@@ -331,6 +332,34 @@ func _launch_hidden(target: String, target_args: PackedStringArray) -> int:
 		if pid > 0:
 			return pid
 	return OS.create_process(target, target_args, false)
+
+
+func _refresh_legacy_launcher_once() -> void:
+	# Installs created before the windowless launcher have Play Janus.cmd pointing
+	# directly at Godot, which leaves a console attached. Refresh the desktop
+	# shortcut + wrapper once per version so the next launch has no extra window.
+	if OS.get_name() != "Windows":
+		return
+	var root := _project_root()
+	var wrapper_path := root.path_join("Play Janus.cmd")
+	if not FileAccess.file_exists(wrapper_path):
+		return
+	if not UpdaterLauncher.launcher_needs_shortcut_refresh(_read_text_file(wrapper_path)):
+		return
+	var version := _local_version_file()
+	var marker := _user_status_path("launcher-refresh.txt")
+	if _read_text_file(marker).strip_edges() == version:
+		return
+	var ps1 := root.path_join("update.ps1")
+	if not FileAccess.file_exists(ps1):
+		return
+	var args := UpdaterLauncher.build_powershell_refresh_args(ps1, root)
+	if _launch_hidden("powershell.exe", args) <= 0:
+		return
+	var f := FileAccess.open(marker, FileAccess.WRITE)
+	if f != null:
+		f.store_string(version)
+		f.close()
 
 
 func _on_check_updates_pressed() -> void:

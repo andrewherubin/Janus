@@ -72,6 +72,22 @@ func test_powershell_update_args_use_hidden_noninteractive_flags() -> void:
 	assert_eq(check_args[check_args.find("-RunId") + 1], "check-7")
 
 
+func test_powershell_refresh_args_and_legacy_launcher_detection() -> void:
+	var args := UpdaterLauncherScript.build_powershell_refresh_args(
+		"C:/Janus/update.ps1",
+		"C:/Users/Jane/AppData/Local/Janus/game/"
+	)
+	assert_true(args.has("-WindowStyle"))
+	assert_eq(args[args.find("-WindowStyle") + 1], "Hidden")
+	assert_eq(args[args.find("-File") + 1], "C:\\Janus\\update.ps1")
+	assert_eq(args[args.find("-ProjectRoot") + 1], "C:\\Users\\Jane\\AppData\\Local\\Janus\\game")
+	assert_true(args.has("-RefreshShortcutOnly"))
+	assert_true(UpdaterLauncherScript.launcher_needs_shortcut_refresh("@echo off\r\nset \"GODOT=C:\\Godot.exe\"\r\n\"%GODOT%\" --path \"%~dp0.\"\r\n"))
+	assert_false(UpdaterLauncherScript.launcher_needs_shortcut_refresh("@echo off\r\nwscript.exe //B //Nologo \"%~dp0launch.vbs\" %*\r\n"))
+	assert_false(UpdaterLauncherScript.launcher_needs_shortcut_refresh("@echo off\r\ncall \"%~dp0launch.cmd\" %*\r\n"))
+	assert_false(UpdaterLauncherScript.launcher_needs_shortcut_refresh(""))
+
+
 func test_parse_status_text_strips_bom_and_accepts_matching_run_id() -> void:
 	var text := "\uFEFF{\"phase\":\"step\",\"state\":\"running\",\"message\":\"Downloading\",\"run_id\":\"run-1\"}"
 	var parsed := UpdaterLauncherScript.parse_status_text(text, "run-1")
