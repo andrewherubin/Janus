@@ -163,13 +163,13 @@ func fail_mission() -> String:
 	return last_result
 
 
-func recruit_merc() -> MercenaryData:
+func recruit_merc(preferred_class: String = "") -> MercenaryData:
 	if roster.size() >= 3:
 		return null
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	var classes := ["vanguard", "marksman", "support", "specialist"]
-	var class_type: String = classes[rng.randi_range(0, classes.size() - 1)]
+	var class_type: String = preferred_class if classes.has(preferred_class) else str(classes[rng.randi_range(0, classes.size() - 1)])
 	var merc := RosterRules.recruit_merc(int(rng.randi()), 1, class_type)
 	roster.append(merc)
 	save()
