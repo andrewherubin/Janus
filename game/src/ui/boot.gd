@@ -6,6 +6,9 @@ var _version_label: Label
 var _status_label: Label
 var _check_button: Button
 var _update_button: Button
+var _update_running := false
+var _update_status_file := ""
+var _update_poll := 0.0
 
 
 func _ready() -> void:
@@ -246,42 +249,117 @@ func _on_check_updates_pressed() -> void:
 	_check_button.disabled = false
 
 
+func _process(delta: float) -> void:
+	if not _update_running:
+		return
+	_update_poll -= delta
+	if _update_poll > 0.0:
+		return
+	_update_poll = 0.5
+	_poll_update_status()
+
+
+func _poll_update_status() -> void:
+	if _update_status_file == "" or not FileAccess.file_exists(_update_status_file):
+		return
+	var f := FileAccess.open(_update_status_file, FileAccess.READ)
+	if f == null:
+		return
+	var text := f.get_as_text()
+	f.close()
+	if text.strip_edges() == "":
+		return
+	var parsed: Variant = JSON.parse_string(text)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		# plain text fallback
+		_status_label.text = "Update status: %s" % text.strip_edges()
+		return
+	var d: Dictionary = parsed
+	var msg := str(d.get("message", "Working..."))
+	var state := str(d.get("state", "running"))
+	_status_label.text = "Update status: %s" % msg
+	if state == "error":
+		_update_running = false
+		_update_button.disabled = false
+		_check_button.disabled = false
+		_status_label.text = "Update failed: %s" % msg
+	elif state == "done":
+		_update_running = false
+		_status_label.text = "Update complete. Restarting Janus..."
+		await get_tree().create_timer(1.2).timeout
+		_relaunch_game()
+
+
+func _relaunch_game() -> void:
+	var root := _project_root()
+	var launcher := root.path_join("Play Janus.cmd")
+	if OS.get_name() == "Windows" and FileAccess.file_exists(launcher):
+		OS.create_process("cmd.exe", ["/c", "start", "", launcher], false)
+		get_tree().quit()
+		return
+	# Dev/source fallback: relaunch current executable with same args
+	var exe := OS.get_executable_path()
+	var args := OS.get_cmdline_args()
+	# If running under editor/runtime, at least reopen project
+	if exe != "":
+		OS.create_process(exe, args, false)
+	get_tree().quit()
+
+
 func _on_update_pressed() -> void:
-	_status_label.text = "Update status: launching updater..."
+	if _update_running:
+		return
 	var root := _project_root()
 	var update_cmd := root.path_join("update.cmd")
 	var update_ps1 := root.path_join("update.ps1")
+	_update_status_file = root.path_join("update-status.json")
+	# clear old status
+	var wf := FileAccess.open(_update_status_file, FileAccess.WRITE)
+	if wf != null:
+		wf.store_string("{\"state\":\"running\",\"message\":\"Starting updater...\"}")
+		wf.close()
 
-	if OS.get_name() == "Windows":
-		if FileAccess.file_exists(update_cmd):
-			OS.create_process("cmd.exe", ["/c", "start", "Janus Update", "/D", root, update_cmd], true)
-			_status_label.text = ("Update status: updater launched in a new window. Restart the game after it finishes.")
+	_status_label.text = "Update status: starting update..."
+	_update_button.disabled = true
+	_check_button.disabled = true
+	_update_running = true
+	_update_poll = 0.25
+
+	if OS.get_name() == "Windows" and FileAccess.file_exists(update_ps1):
+		var args := PackedStringArray([
+			"-NoProfile", "-ExecutionPolicy", "Bypass",
+			"-File", update_ps1,
+			"-StatusFile", _update_status_file,
+		])
+		var pid := OS.create_process("powershell.exe", args, false)
+		if pid <= 0:
+			_update_running = false
+			_update_button.disabled = false
+			_check_button.disabled = false
+			_status_label.text = "Update status: failed to launch updater."
 			return
-		if FileAccess.file_exists(update_ps1):
-			OS.create_process(
-				"cmd.exe",
-				[
-					"/c",
-					"start",
-					"Janus Update",
-					"/D",
-					root,
-					"powershell.exe",
-					"-NoProfile",
-					"-ExecutionPolicy",
-					"Bypass",
-					"-File",
-					update_ps1
-				],
-				true
-			)
-			_status_label.text = ("Update status: updater launched. Restart the game after it finishes.")
-			return
+		_status_label.text = "Update status: updating... (this window will restart automatically)"
+		return
+
+	if OS.get_name() == "Windows" and FileAccess.file_exists(update_cmd):
+		# Fallback: launch cmd but still no manual restart message
+		OS.create_process("cmd.exe", ["/c", "start", "", update_cmd], false)
+		_status_label.text = "Update status: updater launched. Restart the game after it finishes."
+		_update_running = false
+		_update_button.disabled = false
+		_check_button.disabled = false
+		return
 
 	var dev_py := root.path_join("tools").path_join("dev.py")
 	if FileAccess.file_exists(dev_py):
-		OS.create_process("python3", [dev_py, "update"], true)
+		OS.create_process("python3", [dev_py, "update"], false)
 		_status_label.text = "Update status: updater launched. Restart the game after it finishes."
+		_update_running = false
+		_update_button.disabled = false
+		_check_button.disabled = false
 		return
 
+	_update_running = false
+	_update_button.disabled = false
+	_check_button.disabled = false
 	_status_label.text = "Update status: no updater script found in %s." % root

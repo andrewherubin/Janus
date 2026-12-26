@@ -164,10 +164,13 @@ class Installer {
                 return;
             }
             string shortcutPath = Path.Combine(desktop, "Janus.lnk");
+            string iconPath = Path.Combine(target, "game", "assets", "janus.ico");
+            string iconLine = File.Exists(iconPath) ? "$s.IconLocation='" + iconPath.Replace("'", "''") + ",0';" : "";
             string ps = "$s=(New-Object -ComObject WScript.Shell).CreateShortcut('" + shortcutPath.Replace("'", "''") + "');"
                 + "$s.TargetPath='" + launcher.Replace("'", "''") + "';"
                 + "$s.WorkingDirectory='" + target.Replace("'", "''") + "';"
                 + "$s.Description='Launch Janus';"
+                + iconLine
                 + "$s.Save()";
             Run("powershell", "-NoProfile -ExecutionPolicy Bypass -Command \"" + ps.Replace("\"", "\\\"") + "\"", false);
             if (File.Exists(shortcutPath)) Console.WriteLine("  Desktop shortcut created: " + shortcutPath);
