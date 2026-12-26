@@ -9,6 +9,7 @@ var _update_button: Button
 var _update_running := false
 var _update_status_file := ""
 var _update_poll := 0.0
+var _update_available := false
 
 
 func _ready() -> void:
@@ -128,7 +129,8 @@ func _build_ui() -> void:
 	_check_button.pressed.connect(_on_check_updates_pressed)
 	right.add_child(_check_button)
 
-	_update_button = _make_button("Update Game", false)
+	_update_button = _make_button("Update & Restart", false)
+	_update_button.disabled = true
 	_update_button.pressed.connect(_on_update_pressed)
 	right.add_child(_update_button)
 
@@ -203,9 +205,17 @@ func _remote_version() -> String:
 	return str(out[0]).strip_edges()
 
 
+func _set_update_available(available: bool, button_text: String = "Update & Restart") -> void:
+	_update_available = available
+	if _update_button != null:
+		_update_button.disabled = (not available) or _update_running
+		_update_button.text = button_text
+
+
 func _on_check_updates_pressed() -> void:
 	_status_label.text = "Update status: checking..."
 	_check_button.disabled = true
+	_set_update_available(false)
 	if _is_git_install():
 		var fetch_out: Array = []
 		var fetch_code := OS.execute("git", ["fetch", "--prune", "origin"], fetch_out, true, false)
@@ -228,12 +238,14 @@ func _on_check_updates_pressed() -> void:
 			return
 		if local_sha == remote_sha:
 			_status_label.text = "Update status: up to date (%s on %s)." % [local_sha, branch]
+			_set_update_available(false)
 		else:
 			var counts := _git_output(["rev-list", "--left-right", "--count", "HEAD...%s" % remote_ref])
 			_status_label.text = (
-				"Update status: update available. Local %s, remote %s (%s). Use Update Game."
+				"Update status: update available. Local %s, remote %s (%s)."
 				% [local_sha, remote_sha, counts]
 			)
+			_set_update_available(true, "Update & Restart")
 		_check_button.disabled = false
 		return
 
@@ -241,11 +253,14 @@ func _on_check_updates_pressed() -> void:
 	var local_v := _local_version()
 	var remote_v := _remote_version()
 	if remote_v.is_empty():
-		_status_label.text = "Update status: could not check online. You can still press Update Game."
+		_status_label.text = "Update status: could not check online (version check unavailable)."
+		_set_update_available(false)
 	elif remote_v == local_v:
 		_status_label.text = "Update status: up to date (%s)." % local_v
+		_set_update_available(false)
 	else:
-		_status_label.text = "Update status: update available. Local %s, latest %s. Use Update Game." % [local_v, remote_v]
+		_status_label.text = "Update status: update available. Local %s, latest %s." % [local_v, remote_v]
+		_set_update_available(true, "Update & Restart")
 	_check_button.disabled = false
 
 
@@ -303,9 +318,15 @@ func _relaunch_game() -> void:
 	var root := _project_root()
 	var launcher := root.path_join("Play Janus.cmd")
 	if OS.get_name() == "Windows" and FileAccess.file_exists(launcher):
-		var pid := OS.create_process("cmd.exe", PackedStringArray(["/c", "start", "", launcher]), false)
+		var win_launcher := launcher.replace("/", "\\")
+		var win_root := root.replace("/", "\\")
+		# Use PowerShell Start-Process for reliable relaunch with spaced paths.
+		var ps_cmd := "Start-Process -FilePath '%s' -WorkingDirectory '%s'" % [win_launcher.replace("'", "''"), win_root.replace("'", "''")]
+		var pid := OS.create_process("powershell.exe", PackedStringArray(["-NoProfile", "-Command", ps_cmd]), false)
 		if pid <= 0:
-			OS.shell_open(launcher)
+			var pid2 := OS.create_process("cmd.exe", PackedStringArray(["/c", "start", "", win_launcher]), false)
+			if pid2 <= 0:
+				OS.shell_open(win_launcher)
 		get_tree().quit()
 		return
 	# Dev/source fallback: relaunch current executable with same args
@@ -319,6 +340,9 @@ func _relaunch_game() -> void:
 
 func _on_update_pressed() -> void:
 	if _update_running:
+		return
+	if not _update_available:
+		_status_label.text = "Update status: check for updates first."
 		return
 	var root := _project_root()
 	var update_cmd := root.path_join("update.cmd")
@@ -345,11 +369,11 @@ func _on_update_pressed() -> void:
 		var pid := OS.create_process("powershell.exe", args, false)
 		if pid <= 0:
 			_update_running = false
-			_update_button.disabled = false
+			_update_button.disabled = not _update_available
 			_check_button.disabled = false
 			_status_label.text = "Update status: failed to launch updater."
 			return
-		_status_label.text = "Update status: updating... (this window will restart automatically)"
+		_status_label.text = "Update status: updating... the game will restart automatically when finished."
 		return
 
 	if OS.get_name() == "Windows" and FileAccess.file_exists(update_cmd):
@@ -357,7 +381,7 @@ func _on_update_pressed() -> void:
 		OS.create_process("cmd.exe", ["/c", "start", "", update_cmd], false)
 		_status_label.text = "Update status: updater launched. Restart the game after it finishes."
 		_update_running = false
-		_update_button.disabled = false
+		_update_button.disabled = not _update_available
 		_check_button.disabled = false
 		return
 
@@ -366,11 +390,11 @@ func _on_update_pressed() -> void:
 		OS.create_process("python3", [dev_py, "update"], false)
 		_status_label.text = "Update status: updater launched. Restart the game after it finishes."
 		_update_running = false
-		_update_button.disabled = false
+		_update_button.disabled = not _update_available
 		_check_button.disabled = false
 		return
 
 	_update_running = false
-	_update_button.disabled = false
+	_update_button.disabled = not _update_available
 	_check_button.disabled = false
 	_status_label.text = "Update status: no updater script found in %s." % root
