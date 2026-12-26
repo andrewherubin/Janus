@@ -233,6 +233,25 @@ def test_build_all_writes_all_files_and_check_roundtrips(tmp_path):
 def test_committed_assets_match_generator_output():
     models_dir = REPO_ROOT / "game" / "assets" / "models"
     assert models_dir.is_dir()
+    for stem, builder in assets.build_registry().items():
+        obj_text, mtl_text = assets.render_obj(builder())
+        for suffix, expected in ((".obj", obj_text), (".mtl", mtl_text)):
+            path = models_dir / f"{stem}{suffix}"
+            actual = path.read_text(encoding="utf-8")
+            if actual != expected:
+                import difflib
+
+                diff = list(
+                    difflib.unified_diff(
+                        actual.splitlines(),
+                        expected.splitlines(),
+                        fromfile=f"committed/{stem}{suffix}",
+                        tofile=f"generated/{stem}{suffix}",
+                        lineterm="",
+                        n=1,
+                    )
+                )
+                raise AssertionError("\n".join(diff[:30]))
     checked = assets.build_all(models_dir, check=True)
     assert len(checked) == len(EXPECTED_MODELS) * 2
 

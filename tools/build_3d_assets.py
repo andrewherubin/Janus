@@ -2013,7 +2013,10 @@ def build_registry() -> "OrderedDict[str, callable]":
 
 
 def _fmt(value: float) -> str:
-    text = f"{value:.5f}".rstrip("0").rstrip(".")
+    # Bias away from decimal rounding boundaries so libm differences between
+    # platforms do not flip the last formatted digit (or dedup keys).
+    adjusted = value + 1.0e-9 if value >= 0.0 else value - 1.0e-9
+    text = f"{adjusted:.5f}".rstrip("0").rstrip(".")
     if text in ("-0", ""):
         return "0"
     return text
@@ -2030,7 +2033,7 @@ def render_obj(b: ObjBuilder) -> "tuple[str, str]":
     faces_by_mat: "OrderedDict[str, List[Tuple[int, int, int, int, int, int, int, int, int]]]" = OrderedDict()
 
     def add_vert(p: Vec3) -> int:
-        key = (f"{p[0]:.5f}", f"{p[1]:.5f}", f"{p[2]:.5f}")
+        key = (_fmt(p[0]), _fmt(p[1]), _fmt(p[2]))
         idx = v_index.get(key)
         if idx is None:
             idx = len(verts) + 1
@@ -2039,7 +2042,7 @@ def render_obj(b: ObjBuilder) -> "tuple[str, str]":
         return idx
 
     def add_norm(n: Vec3) -> int:
-        key = (f"{n[0]:.4f}", f"{n[1]:.4f}", f"{n[2]:.4f}")
+        key = (_fmt(n[0]), _fmt(n[1]), _fmt(n[2]))
         idx = n_index.get(key)
         if idx is None:
             idx = len(norms) + 1
@@ -2049,15 +2052,18 @@ def render_obj(b: ObjBuilder) -> "tuple[str, str]":
 
     def add_uv(p: Vec3, n: Vec3) -> int:
         ax, ay, az = abs(n[0]), abs(n[1]), abs(n[2])
-        if ay >= ax and ay >= az:
+        longest = max(ax, ay, az)
+        # Treat near-equal components as ties so tiny libm differences cannot
+        # flip the projection axis between platforms.
+        if ay >= longest - 1.0e-4:
             u, v = p[0], p[2]
-        elif ax >= az:
+        elif ax >= longest - 1.0e-4:
             u, v = p[2], p[1]
         else:
             u, v = p[0], p[1]
         u *= 0.5
         v *= 0.5
-        key = (f"{u:.4f}", f"{v:.4f}")
+        key = (_fmt(u), _fmt(v))
         idx = t_index.get(key)
         if idx is None:
             idx = len(uvs) + 1
