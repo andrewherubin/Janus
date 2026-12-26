@@ -48,6 +48,12 @@ func _ready() -> void:
 	back.pressed.connect(func(): get_tree().change_scene_to_file("res://game/src/ui/hub.tscn"))
 	vbox.add_child(back)
 
+	var armory := Button.new()
+	armory.text = "Deploy Again (Armory)"
+	armory.disabled = GameState.roster.is_empty()
+	armory.pressed.connect(func(): get_tree().change_scene_to_file("res://game/src/ui/armory.tscn"))
+	vbox.add_child(armory)
+
 	var has_net := multiplayer.multiplayer_peer != null and SessionNet.players.size() > 0
 	if has_net:
 		var lobby := Button.new()
@@ -115,3 +121,8 @@ func _mission_name_for_contract(contract_id: String) -> String:
 	if mission.is_empty():
 		return "Mission"
 	return str(mission.get("name", "Mission"))
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		get_tree().change_scene_to_file("res://game/src/ui/hub.tscn")

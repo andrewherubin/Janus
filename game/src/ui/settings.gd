@@ -55,7 +55,7 @@ func _build_ui() -> void:
 
 	var controls := Label.new()
 	controls.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	controls.text = "WASD  Move\nMouse  Look\nLeft Click  Shoot\nR  Reload\nE (Hold)  Interact / Capture / Revive / Extract\nEsc  Abort mission / Back"
+	controls.text = "WASD  Move\nMouse  Look\nLeft Click  Shoot\nR  Reload\nE (Hold)  Interact / Capture / Revive / Extract\nEsc  Pause / Menu (in mission)\n\nTip: Mouse sensitivity and fullscreen can be changed below."
 	vbox.add_child(controls)
 
 	var sep := HSeparator.new()
@@ -110,7 +110,7 @@ func _load_values() -> void:
 	_sens_slider.value = clampf(sens, 0.05, 2.0)
 	_fullscreen.button_pressed = bool(settings.get("fullscreen", true))
 	_update_sens_label()
-	_status.text = "Settings are saved locally on this PC."
+	_status.text = "Settings are saved locally on this PC. Changes apply when you click Save Settings."
 
 
 func _update_sens_label() -> void:
@@ -119,10 +119,12 @@ func _update_sens_label() -> void:
 
 func _on_sensitivity_changed(_value: float) -> void:
 	_update_sens_label()
+	_status.text = "Sensitivity changed (not saved yet)."
 
 
 func _on_fullscreen_toggled(pressed: bool) -> void:
 	_apply_fullscreen(pressed)
+	_status.text = "Fullscreen %s (not saved yet)." % ("enabled" if pressed else "disabled")
 
 
 func _apply_fullscreen(enabled: bool) -> void:
@@ -139,4 +141,9 @@ func _save() -> void:
 	GameState.profile["settings"] = settings
 	var ok := GameState.save()
 	_apply_fullscreen(_fullscreen.button_pressed)
-	_status.text = "Saved." if ok else "Save failed."
+	_status.text = "Settings saved." if ok else "Save failed."
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		get_tree().change_scene_to_file("res://game/src/ui/hub.tscn")
