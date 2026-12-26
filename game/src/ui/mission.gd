@@ -29,6 +29,8 @@ var _damage_dir_label: Label
 var _damage_dir_timer := 0.0
 var _last_damage_source := Vector3.ZERO
 var _interact_progress: ProgressBar
+var _banner_label: Label
+var _banner_timer := 0.0
 var _objective_areas: Array[Area3D] = []
 var _objective_markers: Array[Node3D] = []
 var _extraction_area: Area3D
@@ -729,6 +731,9 @@ func _update_feedback_fx(delta: float) -> void:
 				_damage_dir_label.text = "HIT!"
 		else:
 			_damage_dir_label.text = ""
+	_banner_timer = maxf(0.0, _banner_timer - delta)
+	if _banner_label != null and _banner_timer <= 0.0:
+		_banner_label.text = ""
 	_update_waypoint()
 
 
@@ -826,6 +831,15 @@ func _build_hud() -> void:
 	_damage_dir_label.offset_top = -80
 	_damage_dir_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	layer.add_child(_damage_dir_label)
+
+	_banner_label = Label.new()
+	_banner_label.text = ""
+	_banner_label.add_theme_font_size_override("font_size", 30)
+	_banner_label.add_theme_color_override("font_color", Color(0.95, 0.9, 0.55, 1.0))
+	_banner_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_banner_label.offset_top = 80
+	_banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	layer.add_child(_banner_label)
 
 
 func _update_enemies(delta: float) -> void:
@@ -1598,10 +1612,18 @@ func _perform_extract() -> void:
 		get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
 
 
+func _show_banner(text: String, color: Color = Color(0.95, 0.9, 0.55, 1.0)) -> void:
+	if _banner_label != null:
+		_banner_label.text = text
+		_banner_label.add_theme_color_override("font_color", color)
+		_banner_timer = 2.5
+
+
 func _mark_objective_complete(index: int) -> void:
 	if index < 0 or index >= _objective_markers.size():
 		return
 	var marker := _objective_markers[index]
+	_show_banner("OBJECTIVE COMPLETE", Color(0.6, 1.0, 0.6, 1.0))
 	for child in marker.get_children():
 		if child is MeshInstance3D:
 			var mat := StandardMaterial3D.new()
