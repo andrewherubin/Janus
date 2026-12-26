@@ -4,7 +4,7 @@ extends Node3D
 
 const MissionHudScript = preload("res://game/src/ui/mission_hud.gd")
 
-const MOVE_SPEED := 6.0
+const MOVE_SPEED := MovementRules.RUN_SPEED
 const GRAVITY := 18.0
 var _mouse_sensitivity := 0.002
 const SHOOT_RANGE := 80.0
@@ -176,6 +176,17 @@ var _weapon_base_pos := Vector3(0.28, -0.22, -0.55)
 var _weapon_base_rot := Vector3.ZERO
 var _bob_time := 0.0
 var _bob_amount := 0.0
+var _player_shape: CollisionShape3D
+var _crouch_blend := 0.0
+var _crouch_target := 0.0
+var _sprinting := false
+var _camera_bob_phase := 0.0
+var _camera_bob_amount := 0.0
+var _camera_bob_speed_ratio := 0.0
+var _landing_dip := 0.0
+var _last_fall_speed := 0.0
+var _was_on_floor := true
+var _headroom_space: PhysicsDirectSpaceState3D
 var _world_anim_t := 0.0
 var _animated_props: Array[Dictionary] = []
 var _material_cache: Dictionary = {}
@@ -398,25 +409,25 @@ func _physics_process(delta: float) -> void:
 		return
 	if _briefing_active:
 		_update_feedback_fx(delta)
+		_update_camera_motion(delta)
 		_refresh_hud()
 		return
 	if _pause_active and not _is_net_mode():
+		_update_camera_motion(delta)
 		_refresh_hud()
 		return
 	if _is_net_mode() and multiplayer.is_server():
 		_tick_bleedouts(delta)
 	if _is_local_player_dead():
 		# Dead/downed players cannot move or shoot.
-		var vv := _player.velocity
-		vv.x = move_toward(vv.x, 0.0, MOVE_SPEED)
-		vv.z = move_toward(vv.z, 0.0, MOVE_SPEED)
-		if not _player.is_on_floor():
-			vv.y -= GRAVITY * delta
-		else:
-			vv.y = -0.1
+		_update_stance(delta, false, true)
+		var dead_on_floor := _player.is_on_floor()
+		var vv := MovementRules.accelerate_velocity(_player.velocity, Vector3.ZERO, delta, dead_on_floor)
+		vv.y = MovementRules.apply_gravity(_player.velocity.y, delta, dead_on_floor)
 		_player.velocity = vv
 		_player.move_and_slide()
 		_update_feedback_fx(delta)
+		_update_camera_motion(delta)
 		_refresh_hud()
 		return
 	if _is_local_player_dead():
@@ -431,31 +442,130 @@ func _physics_process(delta: float) -> void:
 			_notify_feedback("Reloaded.", MissionHudScript.COLOR_MUTED)
 	_update_objective_interaction(delta)
 	_update_feedback_fx(delta)
-	var direction := Vector3.ZERO
+	_update_stance(delta, not _pause_active)
+	var local_input := Vector2.ZERO
 	if not _pause_active:
-		var basis := _player.global_transform.basis
 		if Input.is_action_pressed("move_forward"):
-			direction -= basis.z
+			local_input.y += 1.0
 		if Input.is_action_pressed("move_back"):
-			direction += basis.z
-		if Input.is_action_pressed("move_left"):
-			direction -= basis.x
+			local_input.y -= 1.0
 		if Input.is_action_pressed("move_right"):
-			direction += basis.x
-	direction.y = 0.0
-	if direction.length() > 0.001:
-		direction = direction.normalized()
-	_player.velocity.x = direction.x * MOVE_SPEED
-	_player.velocity.z = direction.z * MOVE_SPEED
-	if not _player.is_on_floor():
-		_player.velocity.y -= GRAVITY * delta
-	else:
-		_player.velocity.y = -0.1
+			local_input.x += 1.0
+		if Input.is_action_pressed("move_left"):
+			local_input.x -= 1.0
+		if local_input.length() > 1.0:
+			local_input = local_input.normalized()
+	_sprinting = MovementRules.wants_sprint(
+		local_input,
+		Input.is_action_pressed("sprint"),
+		_crouch_target > 0.5 or _crouch_blend > 0.5,
+		_aiming
+	)
+	var move_speed := MovementRules.speed_for(_sprinting, _crouch_blend)
+	var target_velocity := MovementRules.desired_ground_velocity(local_input, _player.global_transform.basis, move_speed)
+	var on_floor := _player.is_on_floor()
+	_last_fall_speed = maxf(0.0, -_player.velocity.y) if not on_floor else 0.0
+	var velocity := MovementRules.accelerate_velocity(_player.velocity, target_velocity, delta, on_floor)
+	velocity.y = MovementRules.apply_gravity(_player.velocity.y, delta, on_floor)
+	_player.velocity = velocity
 	_player.move_and_slide()
+	_update_camera_motion(delta)
 	_sync_network_transform(delta)
 	_update_enemies(delta)
 	_update_proximity()
 	_refresh_hud()
+
+
+func _update_stance(delta: float, can_crouch: bool, force_stand: bool = false) -> void:
+	if can_crouch:
+		_crouch_target = 1.0 if Input.is_action_pressed("crouch") else 0.0
+	elif force_stand:
+		_crouch_target = 0.0
+	if _crouch_target < 0.5 and _crouch_blend > 0.0:
+		if not _can_stand_up():
+			_crouch_target = 1.0
+	_crouch_blend = MovementRules.blend_crouch(_crouch_blend, _crouch_target, delta)
+	_apply_stance_visuals()
+
+
+func _apply_stance_visuals() -> void:
+	if _camera_pivot != null:
+		_camera_pivot.position.y = MovementRules.camera_pivot_y(_crouch_blend)
+	if _player_shape != null and _player_shape.shape is CapsuleShape3D:
+		var capsule := _player_shape.shape as CapsuleShape3D
+		capsule.height = MovementRules.capsule_height(_crouch_blend)
+		_player_shape.position.y = MovementRules.capsule_center_offset(_crouch_blend)
+
+
+func _can_stand_up() -> bool:
+	if _player == null:
+		return true
+	var space := _headroom_space
+	if space == null:
+		if not _player.is_inside_tree() or _player.get_world_3d() == null:
+			return true
+		space = _player.get_world_3d().direct_space_state
+	if space == null:
+		return true
+	return _can_stand_up_in_space(space)
+
+
+func _can_stand_up_in_space(space: PhysicsDirectSpaceState3D) -> bool:
+	if _player == null or space == null:
+		return true
+	var probe := CapsuleShape3D.new()
+	probe.radius = MovementRules.PLAYER_RADIUS - MovementRules.STAND_PROBE_RADIUS_SHRINK
+	probe.height = MovementRules.STAND_CAPSULE_HEIGHT - MovementRules.STAND_PROBE_BOTTOM_CLEARANCE
+	var player_origin := _player.global_position if _player.is_inside_tree() else _player.position
+	var params := PhysicsShapeQueryParameters3D.new()
+	params.shape = probe
+	params.transform = Transform3D(
+		Basis.IDENTITY,
+		player_origin + Vector3(0.0, MovementRules.STAND_PROBE_BOTTOM_CLEARANCE * 0.5, 0.0)
+	)
+	params.collision_mask = _player.collision_mask
+	var exclude_rids: Array[RID] = []
+	if _player.is_inside_tree():
+		exclude_rids.append(_player.get_rid())
+	params.exclude = exclude_rids
+	params.collide_with_bodies = true
+	params.collide_with_areas = false
+	params.margin = MovementRules.STAND_PROBE_MARGIN
+	return space.intersect_shape(params, 1).is_empty()
+
+
+func _update_camera_motion(delta: float) -> void:
+	var on_floor := _player != null and _player.is_on_floor()
+	if _player != null and on_floor and not _was_on_floor:
+		_landing_dip = minf(_landing_dip, MovementRules.landing_dip_impulse(_last_fall_speed))
+	_landing_dip = MovementRules.recover_landing_dip(_landing_dip, delta)
+	_was_on_floor = on_floor
+	if _camera == null:
+		return
+	var active := not _pause_active and not _briefing_active and not _is_local_player_dead()
+	var horizontal_speed := 0.0
+	if active and _player != null and on_floor:
+		horizontal_speed = Vector2(_player.velocity.x, _player.velocity.z).length()
+	var moving := horizontal_speed > 0.2
+	_camera_bob_amount = lerpf(_camera_bob_amount, 1.0 if moving else 0.0, clampf(delta * 7.0, 0.0, 1.0))
+	_camera_bob_speed_ratio = lerpf(
+		_camera_bob_speed_ratio,
+		clampf(horizontal_speed / MovementRules.RUN_SPEED, 0.0, 1.25),
+		clampf(delta * 8.0, 0.0, 1.0)
+	)
+	var rate := MovementRules.head_bob_rate(horizontal_speed) if moving else MovementRules.BOB_IDLE_RATE
+	_camera_bob_phase = fmod(_camera_bob_phase + delta * rate, TAU)
+	if _camera_bob_phase < 0.0:
+		_camera_bob_phase += TAU
+	var bob := MovementRules.camera_bob_offset(
+		_camera_bob_phase,
+		_camera_bob_amount,
+		_camera_bob_speed_ratio,
+		_crouch_blend,
+		_aim_blend,
+		_sprinting and moving
+	)
+	_camera.position = Vector3(bob.x, bob.y + _landing_dip, 0.0)
 
 
 func _build_world() -> void:
@@ -3312,10 +3422,13 @@ func _build_players() -> void:
 
 		var body := CollisionShape3D.new()
 		var capsule := CapsuleShape3D.new()
-		capsule.radius = 0.4
-		capsule.height = 1.6
+		capsule.radius = MovementRules.PLAYER_RADIUS
+		capsule.height = MovementRules.STAND_CAPSULE_HEIGHT
 		body.shape = capsule
 		player.add_child(body)
+		player.motion_mode = CharacterBody3D.MOTION_MODE_GROUNDED
+		player.floor_snap_length = MovementRules.FLOOR_SNAP_LENGTH
+		player.floor_max_angle = deg_to_rad(MovementRules.MAX_FLOOR_ANGLE_DEG)
 
 		var is_local := peer_id == (multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 1)
 		var body_col := Color(0.3, 0.8, 0.4, 1.0) if is_local else Color(0.2, 0.45, 0.9, 1.0)
@@ -3341,8 +3454,9 @@ func _build_players() -> void:
 		_player_bleedout_by_peer[peer_id] = 0.0
 		if is_local:
 			_player = player
+			_player_shape = body
 			_camera_pivot = Node3D.new()
-			_camera_pivot.position = Vector3(0, 0.6, 0)
+			_camera_pivot.position = Vector3(0, MovementRules.camera_pivot_y(0.0), 0)
 			_player.add_child(_camera_pivot)
 			_camera = Camera3D.new()
 			_camera.current = true
@@ -3784,7 +3898,7 @@ func _build_briefing_overlay() -> void:
 		var obj: ObjectiveData = GameState.objectives[i]
 		lines.append("%d. [%s] %s" % [i + 1, obj.kind.to_upper(), obj.description])
 	lines.append("")
-	lines.append("Controls: WASD move | Mouse look | LMB shoot | RMB aim | R reload | Hold E interact | Esc pause/menu")
+	lines.append(_briefing_controls_line())
 	lines.append("Tip: enemies may reinforce after first objective. Extract alive.")
 	body.text = "\n".join(lines)
 	vbox.add_child(body)
@@ -3794,6 +3908,10 @@ func _build_briefing_overlay() -> void:
 	prompt.add_theme_color_override("font_color", Color(0.95, 0.9, 0.6, 1))
 	vbox.add_child(prompt)
 	MissionInput.allow_gameplay_mouse(_briefing_layer)
+
+
+func _briefing_controls_line() -> String:
+	return "Controls: WASD move | Shift sprint | Ctrl/C crouch (hold) | Mouse look | LMB shoot | RMB aim | R reload | Hold E interact | Esc pause/menu"
 
 
 func _dismiss_briefing() -> void:
@@ -5927,6 +6045,7 @@ func _refresh_hud() -> void:
 		"ammo": _ammo_in_mag,
 		"magazine": _magazine_size,
 		"reload_remaining": _reload_remaining,
+		"stance": MissionHudScript.stance_text(_crouch_blend, _sprinting),
 		"prompt": prompt_state,
 	})
 	_sync_hud_visibility()

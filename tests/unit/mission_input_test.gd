@@ -170,3 +170,34 @@ func test_pause_close_recaptures_only_when_requested() -> void:
 	mission._close_pause_menu(false)
 	assert_false(mission._pause_active)
 	mission.free()
+
+
+func test_crouch_and_sprint_actions_are_bound_in_input_map() -> void:
+	assert_true(InputMap.has_action("crouch"), "crouch input action should exist")
+	var crouch_keys: Array = []
+	for event in InputMap.action_get_events("crouch"):
+		if event is InputEventKey:
+			crouch_keys.append((event as InputEventKey).physical_keycode)
+	assert_has(crouch_keys, KEY_CTRL, "crouch should bind Ctrl")
+	assert_has(crouch_keys, KEY_C, "crouch should bind C")
+	assert_true(InputMap.has_action("sprint"), "sprint input action should exist")
+	var sprint_keys: Array = []
+	for event in InputMap.action_get_events("sprint"):
+		if event is InputEventKey:
+			sprint_keys.append((event as InputEventKey).physical_keycode)
+	assert_has(sprint_keys, KEY_SHIFT, "sprint should bind Shift")
+
+
+func test_briefing_controls_document_crouch_sprint_and_existing_controls() -> void:
+	var mission = MissionScript.new()
+	var line := mission._briefing_controls_line()
+	assert_true(line.contains("WASD move"))
+	assert_true(line.contains("Shift sprint"))
+	assert_true(line.contains("Ctrl/C crouch"))
+	assert_true(line.contains("Mouse look"))
+	assert_true(line.contains("LMB shoot"))
+	assert_true(line.contains("RMB aim"))
+	assert_true(line.contains("R reload"))
+	assert_true(line.contains("Hold E interact"))
+	assert_true(line.contains("Esc pause/menu"))
+	mission.free()

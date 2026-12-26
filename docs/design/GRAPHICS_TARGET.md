@@ -91,6 +91,11 @@ while staying readable and performant on the reference GPU budget."
   mouse sway, walk bob, subtle idle sway, reload dip/roll/yaw, recoil spring,
   muzzle flash + light + smoke puff, and ejected casings that settle on the
   ground. No static gun glued to the camera.
+- Grounded first-person movement presentation: weighted ground acceleration and
+  crisp deceleration/no ice-sliding, forward-only sprint, hold-to-crouch with a
+  smooth collision/eye-height drop (feet planted), subtle speed/crouch/ADS-scaled
+  head bob and bounded landing dip kept separate from aim pitch/FOV/recoil, and
+  a tiny `CROUCH`/`SPRINT` HUD stance label shown only while active.
 - Combat FX: short unshaded tracer streaks, impact dust puffs, small sparks and
   capped dark scorch decals on world hits, dust puffs for enemy/remote muzzle
   fire, blood-free hit feedback.
@@ -303,6 +308,13 @@ Automated structural/behavioural checks:
   Lobby chips/squad slots/copyable host address, Results outcome banner/meta
   chips/progression panels/primary-action swap, Settings grouping/keycaps, and
   1280x720 full-roster/hard-contract fit checks.
+- `tests/unit/movement_controller_test.gd`: movement speed/crouch/sprint
+  scaling, strafe/backpedal/diagonal limits, ground accel/decel + low stop
+  drift + reversal, reduced air control/gravity/floor stick, crouch blend
+  timing, capsule/eye geometry with fixed feet, ceiling headroom probe block
+  and clear behavior, camera bob/landing-dip bounds and scaling, mission
+  stance/camera safety (pitch/FOV untouched), and tiny stance HUD indicator.
+
 - CI `godot-tests` (headless) and `net-smoke` lobby/mission flows.
 - Local developer probe: shaders compiled and the built world rendered under a
   real Forward+ (Vulkan) render probe; this is a shader/render smoke only, not

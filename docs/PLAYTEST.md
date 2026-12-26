@@ -22,6 +22,14 @@
   automatically with no console window left open. Also verify from an install
   path with spaces and non-ASCII characters if possible.
 - Recruit/roster/save persistence (close and relaunch).
+- Movement feel: WASD ground acceleration/deceleration and crisp stops (no ice/slide drift),
+  Shift sprint while moving forward, reduced speed while strafing/backpedaling, stable
+  flat-ground/outer-bounds collisions, and subtle speed-scaled camera bob/landing dip that
+  does not fight ADS/recoil or mouse pitch/FOV.
+- Crouch (hold Ctrl or C): smooth camera/collision drop, ~56% move speed, `CROUCH` stance
+  label appears, standing under a low ceiling stays crouched until headroom clears,
+  pause/briefing and death/respawn transitions restore stance cleanly; `SPRINT` appears while
+  sprinting; briefing controls text lists both bindings.
 - Mission objectives in sequence: capture, eliminate, extract; hold E to interact.
 - Downed/bleed-out/revive, fail/abort cases, permadeath and results flow.
 - Imported 3D visuals: player/ally/enemy models, view/world weapons, props,
