@@ -11,6 +11,7 @@ Read it fully before editing. If instructions conflict, the stricter rule wins.
 4. `docs/ARCHITECTURE.md` - module boundaries and dependency direction
 5. `docs/context/COMMANDS.md` - exact local and CI commands
 6. `docs/context/STATE_OWNERSHIP.md` and `docs/context/CHANGE_MAP.md`
+7. `docs/V1_AUDIT.md` and `docs/V1_BACKLOG.md` - current V1 gap audit and prioritized backlog
 
 ## Truthful Implementation Status
 

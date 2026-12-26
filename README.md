@@ -25,7 +25,9 @@ multiplayer**, and **zero recurring operating cost**.
 | Branch coverage gate (`game/src`, branch) | Enforced at >= 95% |
 
 See [`docs/context/CURRENT_STATE.md`](docs/context/CURRENT_STATE.md) for the
-source-of-truth status and remaining partial work.
+source-of-truth status and remaining partial work. See
+[`docs/V1_AUDIT.md`](docs/V1_AUDIT.md) for the current V1 gap audit and
+[`docs/V1_BACKLOG.md`](docs/V1_BACKLOG.md) for the prioritized V1 backlog.
 
 ## Install (Windows)
 
