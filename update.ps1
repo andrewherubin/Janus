@@ -93,10 +93,12 @@ Write-Host "Install folder: $repoRoot"
 $didUpdate = $false
 if ((Test-Path (Join-Path $repoRoot ".git")) -and (Has-Command "git")) {
     Write-Step "Git install detected - pulling latest"
+    & git -C $repoRoot fetch --prune origin 2>$null
     & git -C $repoRoot pull --ff-only
     if ($LASTEXITCODE -ne 0) {
-        if ($Force) { Write-Warn "git pull failed; falling back to zip download."; Download-And-OverlayZip $repoRoot; $didUpdate = $true }
-        else { Fail "git pull failed. Re-run with -Force to download latest zip instead." }
+        Write-Warn "git pull failed (local changes or conflict). Falling back to zip download..."
+        Download-And-OverlayZip $repoRoot
+        $didUpdate = $true
     } else {
         $didUpdate = $true
         Write-Ok "Git pull complete"
