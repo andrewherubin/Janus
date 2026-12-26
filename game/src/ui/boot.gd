@@ -267,12 +267,21 @@ func _poll_update_status() -> void:
 		return
 	var text := f.get_as_text()
 	f.close()
-	if text.strip_edges() == "":
+	# Strip UTF-8 BOM if present (Windows PowerShell 5.1 Set-Content -Encoding UTF8 writes BOM).
+	if text.length() > 0 and text.unicode_at(0) == 0xFEFF:
+		text = text.substr(1)
+	text = text.strip_edges()
+	if text == "":
 		return
 	var parsed: Variant = JSON.parse_string(text)
 	if typeof(parsed) != TYPE_DICTIONARY:
 		# plain text fallback
-		_status_label.text = "Update status: %s" % text.strip_edges()
+		_status_label.text = "Update status: %s" % text
+		if text.to_lower().find("update complete") != -1:
+			_update_running = false
+			_status_label.text = "Update complete. Restarting Janus..."
+			await get_tree().create_timer(1.2).timeout
+			_relaunch_game()
 		return
 	var d: Dictionary = parsed
 	var msg := str(d.get("message", "Working..."))
@@ -294,7 +303,9 @@ func _relaunch_game() -> void:
 	var root := _project_root()
 	var launcher := root.path_join("Play Janus.cmd")
 	if OS.get_name() == "Windows" and FileAccess.file_exists(launcher):
-		OS.create_process("cmd.exe", ["/c", "start", "", launcher], false)
+		var pid := OS.create_process("cmd.exe", PackedStringArray(["/c", "start", "", launcher]), false)
+		if pid <= 0:
+			OS.shell_open(launcher)
 		get_tree().quit()
 		return
 	# Dev/source fallback: relaunch current executable with same args

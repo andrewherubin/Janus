@@ -15,7 +15,8 @@ function Write-Status([string]$Phase, [string]$Message, [string]$State = "runnin
     try {
         $obj = @{ phase = $Phase; message = $Message; state = $State; ts = (Get-Date).ToString("o") }
         $json = $obj | ConvertTo-Json -Compress
-        Set-Content -Path $StatusFile -Value $json -Encoding UTF8
+        # Write UTF-8 without BOM for reliable parsing by the game.
+        [System.IO.File]::WriteAllText($StatusFile, $json, (New-Object System.Text.UTF8Encoding($false)))
     } catch { }
 }
 
