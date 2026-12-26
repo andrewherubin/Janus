@@ -8,29 +8,24 @@
       <stop offset="0%" stop-color="#e6d38a"/>
       <stop offset="100%" stop-color="#a88a3a"/>
     </linearGradient>
-    <filter id="glow" x="-10%" y="-10%" width="130%" height="140%">
-      <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#d8c46a" flood-opacity="0.25"/>
-    </filter>
   </defs>
   <rect width="512" height="512" rx="96" fill="url(#bg)"/>
   <rect x="28" y="28" width="456" height="456" rx="76" fill="none" stroke="#3a3f35" stroke-width="4"/>
   <rect x="44" y="44" width="424" height="424" rx="64" fill="none" stroke="#7a6a3a" stroke-width="2" opacity="0.6"/>
-  <!-- split Janus mark -->
-  <g filter="url(#glow)" fill="none" stroke="url(#gold)" stroke-width="10" stroke-linecap="square">
-    <line x1="256" y1="120" x2="256" y2="360"/>
-    <path d="M256 140 C210 140 170 170 160 220 C150 270 170 320 210 340 L210 360"/>
-    <path d="M256 140 C302 140 342 170 352 220 C362 270 342 320 302 340 L302 360"/>
-    <path d="M210 220 L175 220" />
-    <path d="M302 220 L337 220" />
-    <path d="M210 270 L185 285" />
-    <path d="M302 270 L327 285" />
+  <g fill="none" stroke="url(#gold)" stroke-width="10" stroke-linecap="square" stroke-linejoin="miter">
+    <line x1="256" y1="132" x2="256" y2="372"/>
+    <path d="M256 152 C210 152 170 182 160 232 C150 282 170 332 210 352 L210 372"/>
+    <path d="M256 152 C302 152 342 182 352 232 C362 282 342 332 302 352 L302 372"/>
+    <path d="M210 232 L175 232" />
+    <path d="M302 232 L337 232" />
+    <path d="M210 282 L185 297" />
+    <path d="M302 282 L327 297" />
   </g>
   <g fill="url(#gold)">
-    <circle cx="210" cy="220" r="7"/>
-    <circle cx="302" cy="220" r="7"/>
-    <rect x="206" y="350" width="8" height="30" />
-    <rect x="298" y="350" width="8" height="30" />
-    <rect x="214" y="372" width="84" height="8" />
+    <circle cx="210" cy="232" r="7"/>
+    <circle cx="302" cy="232" r="7"/>
+    <rect x="206" y="362" width="8" height="30" />
+    <rect x="298" y="362" width="8" height="30" />
+    <rect x="214" y="384" width="84" height="8" />
   </g>
-  <text x="256" y="438" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="64" letter-spacing="18" fill="url(#gold)">JANUS</text>
 </svg>
