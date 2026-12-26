@@ -96,6 +96,13 @@ func _ready() -> void:
 		lines.append("- (none) - recruit from Hub")
 	for merc in GameState.roster:
 		lines.append("- %s [%s] lvl %d xp %d (%s)" % [merc.merc_uuid, merc.class_type, merc.level, merc.xp, merc.state])
+	lines.append("")
+	if GameState.roster.is_empty():
+		lines.append("Next: Return to Hub and recruit a replacement mercenary.")
+	elif result == "completed" or result == "partial":
+		lines.append("Next: Return to Hub/Armory to deploy another contract.")
+	else:
+		lines.append("Next: Return to Hub, check roster, then redeploy when ready.")
 	_status.text = "\n".join(lines)
 
 
