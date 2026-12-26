@@ -1,26 +1,33 @@
 # Janus Project Structure
 
-**Status:** Current (pure-Python core implemented; Godot client planned)
-**Last updated:** 2026-12-24
+**Status:** Current (pure-Python core + runnable Godot 4.8 client; imported 3D model pipeline)
+**Last updated:** 2026-12-26
 
 ## Directory Layout
 
 ```
 AGENTS.md                       Canonical agent rules and merge gate
 README.md, CONTRIBUTING.md      Setup and contribution policy
+project.godot                   Godot 4.8 project root (main scene: Boot)
 pytest.ini                      pytest config (pythonpath=game/src)
 .coveragerc                     coverage.py config (branch coverage, fail_under=95)
 tools/
-  dev.py                        Dev CLI: verify, test [paths], coverage, multi
+  dev.py                        Dev CLI: verify, test, coverage, godot-test, net-smoke, multi
   check_architecture.py         Guardrails: layers, stubs, docs-as-code, config/context files
   validate_content.py           Validate game/data JSON via production loaders
+  build_3d_assets.py            Deterministic OBJ+MTL generator for 32 3D models
   requirements.txt              Python dev/test dependencies (pytest, coverage)
+  installer/Installer.cs        Single-file Windows setup bootstrapper source
 game/
-  README.md                     Current game-dir status (no Godot project yet)
+  README.md                     Game directory overview
+  assets/
+    models/                     Generated OBJ + MTL models (weapons, view weapons, soldiers, props)
+    logo.svg, janus.ico         UI logo and Windows icon
   data/
     eras.json                   Eras, factions, environments, weapons
     weapons.json                Weapon stats
     enemies.json                Enemy archetypes
+    missions.json               Mission templates/objectives
   src/
     core/                       Pure deterministic rules, stdlib only
       roster.py                 Roster, recruitment rarity, class capacity
@@ -34,20 +41,32 @@ game/
       save.py                   Atomic save, backups, errors, journal
       logging.py                Structured JSONL logging helper
     net/
-      transport.py              In-process host-authoritative session model
+      transport.py              Pure-Python host-authoritative session model
+      session_net.gd            Godot/ENet LAN session wrapper (host/join/lock-in/mission RPCs)
     app/
-      main.py                   Screen flow state machine
+      main.py                   Pure-Python screen flow state machine
+      game_state.gd             Godot runtime state/autoload
+      content_service.gd        Godot content loader service
+      save_service.gd           Godot local save service
+      net_smoke_driver.gd       Automated headless ENet smoke driver
+    rules/                      GDScript rules/data classes for the Godot runtime
+    ui/                         Godot scenes/scripts: Boot, Hub, Armory, Lobby, Mission, Results, Settings
   tests/
     unit/core/                  Module-level tests
     unit/platform_services/     Logging service unit tests
-    unit/tools/                 Tooling/guardrail tests
+    unit/tools/                 Tooling/guardrail/asset-generator tests
     integration/core/           Cross-module + filesystem tests
     integration/content/        Loader validation / failure-mode tests
     integration/platform_services/ Save persistence/backup/recovery tests
     harness/test_multiplayer.py Deterministic scenario CLI
     test_runner.py              Convenience runner for unit+integration
+tests/
+  run_tests.gd                  Headless GDScript test entrypoint
+  framework/                    Minimal GDScript test framework
+  unit/                         GDScript unit tests (rules, services, mission models/assets)
 docs/
   ARCHITECTURE.md               This file
+  PLAYTEST.md                   Player-facing test checklist
   context/                      Required agent context files
     AGENTS.md                   Environment/tooling details
     CURRENT_STATE.md            Implemented vs planned (source of truth)
@@ -55,9 +74,12 @@ docs/
     STATE_OWNERSHIP.md          State ownership + layer mapping
     INVARIANTS.md               Unbreakable game rules
     COMMANDS.md                 Exact local/CI commands
+    NET_SMOKE.md                ENet 2-instance manual/automated checklist
   design/                       Design specs and ADRs (some are design-only)
+site/                           GitHub Pages landing/download page + installer artifact
 .github/
-  workflows/ci.yml              static, unit-integration, coverage, multiplayer, ci-required
+  workflows/ci.yml              static, unit-integration, coverage, multiplayer, godot-tests, net-smoke, ci-required
+  workflows/pages.yml           GitHub Pages deploy
   PULL_REQUEST_TEMPLATE.md      Merge checklist
 ```
 
@@ -70,7 +92,7 @@ Enforced by `tools/check_architecture.py` during `dev.py verify`:
 | `core` | stdlib, `core` | Pure deterministic game rules |
 | `content` | stdlib only | Load/validate JSON content |
 | `platform_services` | stdlib only | Local filesystem/logging I/O |
-| `net` | stdlib, `core` | Host-authoritative session state (ENet wrapper pending) |
+| `net` | stdlib, `core` | Host-authoritative session model + Godot ENet wrapper |
 | `app` | stdlib + internal layers | Orchestration/state composition |
 
 Additional enforced rules:
@@ -87,17 +109,31 @@ Additional enforced rules:
 
 ## Implemented vs Planned Runtime
 
-- **Implemented:** Python modules listed above, tested via pytest and the
-  deterministic in-process multiplayer harness, with branch coverage >= 95%
-  enforced. CI runs on `ubuntu-24.04` without Godot.
-- **Planned (not present):** Godot 4.8 project file/scenes, GDScript UI, FPS
-  controller, enemy nodes, real ENet transport/sockets, runtime flags, debug
+- **Implemented:** Python core/content/platform/net/app modules tested via pytest,
+  the deterministic in-process multiplayer harness, and branch coverage >= 95%.
+  Runnable Godot 4.8 project with menu flow, playable 3D mission loop, local
+  saves, imported OBJ/MTL 3D models with primitive fallbacks, real ENet LAN
+  session flow/smoke, GDScript suite, and 2-step auto-relaunch updater.
+- **Planned (not present):** full ENet gameplay replication/reconnect and
+  matchmaking, advanced enemy AI/pathfinding, audio/music, runtime flags, debug
   overlay, JSON Schema files, Godot/GDScript coverage tooling.
+
+## Background Runtime Rules
+
+- Python tests stay deterministic and do not require Godot, network, or sleeps.
+- GDScript tests and ENet smoke run headless with Godot 4.8 (`GODOT_BIN` or
+  `--godot` locally; CI installs Godot 4.8).
+- Godot must import model resources before loading them. CI runs
+  `godot --headless --path . --import --quit` before Godot jobs; `update.ps1`
+  imports after updates; `boot.gd` retries import at startup if models are not
+  imported. Generated `.import` files and new `.uid` sidecars are ignored and
+  should not be committed.
 
 ## Design Principles
 
 1. **Pure core:** rules are engine-independent and deterministic.
 2. **Composition root:** `app` composes layers; `core` depends on nothing else.
-3. **Determinism:** seeded RNG, no sleeps/network/Godot in tests.
-4. **Truthful docs:** never represent planned or design-only work as implemented.
-5. **Zero recurring cost:** local saves only; no telemetry/cloud/paid APIs.
+3. **Host-authoritative multiplayer:** session state transitions live on host.
+4. **Determinism:** seeded RNG, no sleeps/network/Godot in Python tests.
+5. **Truthful docs:** never represent planned or design-only work as implemented.
+6. **Zero recurring cost:** local saves only; no telemetry/cloud/paid APIs.

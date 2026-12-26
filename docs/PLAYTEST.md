@@ -5,22 +5,33 @@
 1. Run `site/Janus-Setup.exe` (Janus Setup).
 2. Choose install location (default: `%LOCALAPPDATA%\Janus\game`).
 3. The installer downloads game files and Godot 4.8 (if needed).
-4. Launch using the **Janus** desktop shortcut (or `Play Janus.cmd` in install folder).
+4. Launch using the **Janus** desktop shortcut (or `Play Janus.cmd` in the install folder).
+5. On the boot screen, use **Check for Updates** first; **Update & Restart** is
+   enabled only when an update is found, and the game relaunches automatically
+   after updating.
 
 ## What to test
 
 - Boot -> Hub -> Armory -> Deploy/Mission -> Results -> Hub.
+- Boot updater: Check for Updates reports update status; Update & Restart stays
+  disabled until an update is found; after updating the game relaunches.
 - Recruit/roster/save persistence (close and relaunch).
-- Mission objectives: secure, upload, eliminate, extract.
-- Fail/abort cases.
-- Optional co-op (LAN, 2 players): Host/Join in Lobby, lock in, start mission.
+- Mission objectives in sequence: capture, eliminate, extract; hold E to interact.
+- Downed/bleed-out/revive, fail/abort cases, permadeath and results flow.
+- Imported 3D visuals: player/ally/enemy models, view/world weapons, props,
+  objective/extraction landmarks, muzzle flash, reload/casings, hit FX.
+- Optional co-op (LAN, 2 PCs): Host/Join in Lobby, lock in, start mission,
+  objective/extract/fail sync, disconnect handling.
 
 ## Known limitations (early build)
 
-- Early 3D mission skeleton (basic movement/shooting/enemy contact damage).
-- Limited content (2 WWII missions).
-- Co-op is ENet LAN skeleton (no matchmaking/reconnect/full replication).
-- No SFX/music/polish/tutorial.
+- Playable content is the WWII mission set (3 contracts); other eras have data
+  but no playable missions yet.
+- Co-op is real ENet LAN (no matchmaking/reconnect/full gameplay replication).
+  Automated headless ENet smoke passes; manual 2-PC LAN validation is pending.
+- Enemy AI is basic (chase/strafe/ranged/contact); no pathfinding/cover/squad tactics.
+- Character/weapon animation and environment polish are ongoing.
+- No audio/music/SFX or tutorial.
 
 ## Bug reports
 

@@ -1,7 +1,7 @@
 # INVARIANTS — Janus Game Rules
 
 **Status:** Stable (unbreakable rules)
-**Last updated:** 2026-12-24
+**Last updated:** 2026-12-26
 
 ## Core Pillars
 
@@ -15,7 +15,7 @@ These invariants **must never be broken**:
 
 4. **Friendly fire disabled** — Players never damage teammates, even in "friendly fire" scenarios.
 
-5. **Local saves only** - No cloud backup, no accounts, no telemetry. Save files live in local storage (`JANUS_SAVE_DIR` or `~/.janus`; Godot `user://` bridge planned).
+5. **Local saves only** - No cloud backup, no accounts, no telemetry. Save files live in local storage (`JANUS_SAVE_DIR` or `~/.janus` for Python; Godot `user://` in the client).
 
 6. **$0 recurring cost** — No paid APIs, analytics, crash reporting, or account-based services.
 
@@ -31,7 +31,7 @@ These invariants **must never be broken**:
 
 ## Multiplayer Edge Cases
 
-These rules are implemented and tested in the pure-Python in-process session model (`game/src/net/transport.py`); real ENet transport is not implemented yet. Any change to these rules requires tests and updated context docs; adding real network transport requires an ADR.
+These rules are implemented and tested in the pure-Python in-process session model (`game/src/net/transport.py`) and enforced in the Godot ENet session wrapper (`game/src/net/session_net.gd`). Any change to these rules requires tests and updated context docs; full gameplay replication/reconnect beyond the current basic transform/snapshot sync still requires an ADR.
 
 1. **Host disconnect/crash** — Deployment either aborts (pre-deployment state restored, no rewards) or completes based on ADR decision
 2. **Non-host reconnect while deployed** — Frozen merc removed; on reconnect restore host-held state per documented rules

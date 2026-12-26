@@ -17,13 +17,15 @@ Read it fully before editing. If instructions conflict, the stricter rule wins.
 - **Implemented and tested:** pure-Python rules/core, content loaders, local
   save/logging services, app screen state machine, deterministic in-process
   multiplayer session rules, pytest suites, the deterministic harness, and the
-  branch-coverage gate (>= 95% over `game/src`).
-- **Not implemented:** Godot scenes/project file, GDScript UI, FPS controller,
-  combat rendering, actual ENet/socket transport, autoloads, runtime flags,
-  debug overlay, JSON Schema files, Godot/GDScript coverage tooling.
-- `game/src/ui/`, `game/world/`, `game/project.godot`, and `game/main.godot` are
-  intentionally absent. Do not add documentation or stubs with `.gd`/`.godot`
-  extensions to simulate implementation.
+  branch-coverage gate (>= 95% over `game/src`); plus the runnable Godot 4.8
+  project, menu loop, playable 3D mission loop, imported 3D models, real ENet
+  LAN session flow, GDScript test suite, ENet smoke, and 2-step updater.
+- **Not implemented (yet):** full ENet gameplay replication/reconnect,
+  advanced enemy AI/pathfinding, matchmaking, audio/music, runtime flags,
+  debug overlay, JSON Schema files, and GDScript/Godot coverage tooling.
+- `game/src/ui/`, `game/src/rules/`, `game/assets/models/`, and
+  `project.godot` contain real implemented files. Do not replace real
+  `.gd` files with stubs or documentation to simulate implementation.
 - Never describe a milestone as complete in docs/PRs unless the code exists and
   the relevant tests pass.
 
@@ -33,8 +35,12 @@ Read it fully before editing. If instructions conflict, the stricter rule wins.
 game/src/core/              pure deterministic rules (stdlib only)
 game/src/content/           JSON content loaders/validators (stdlib only)
 game/src/platform_services/ local save + logging (stdlib only)
-game/src/net/               pure-Python session state machine (stdlib only)
-game/src/app/               screen flow state machine
+game/src/net/               pure-Python session state machine (stdlib only) + Godot ENet session wrapper
+game/src/app/               screen flow model + Godot runtime services/scenes
+game/src/ui/                 Godot scenes/scripts (Boot, Hub, Armory, Lobby, Mission, Results, Settings)
+game/src/rules/             GDScript rules/data classes for the Godot runtime
+game/assets/models/         Generated 32-model OBJ + MTL 3D asset set
+project.godot               Godot 4.8 project root (main scene: Boot)
 game/data/                  validated JSON content
 game/tests/unit/            isolated unit tests
 game/tests/integration/     cross-module tests using real files via tmp_path
@@ -71,8 +77,10 @@ docs/                       design, ADRs, and required context files
 ### Tests
 - Every behaviour change needs unit/integration tests; every bug fix needs a
   regression test.
-- Tests must be deterministic: seeded `random.Random`, fake time if needed, no
-  sleeps, no real network, no dependency on a Godot install.
+- Python tests must be deterministic: seeded `random.Random`, fake time if
+  needed, no sleeps, no real network, no dependency on a Godot install.
+- GDScript tests and net-smoke require a local Godot 4.8 install or the
+  `GODOT_BIN` / `--godot` override; CI downloads pinned Godot 4.8.
 - Use `tmp_path` for save tests; never write into the repo during tests.
 - Content changes must still pass `python tools/dev.py verify`.
 - Coverage gate: `python tools/dev.py coverage` measures branch coverage over
@@ -108,6 +116,8 @@ docs/                       design, ADRs, and required context files
 - [ ] `python tools/dev.py test` passes.
 - [ ] `python tools/dev.py coverage` passes (branch coverage >= 95% on `game/src`).
 - [ ] Multiplayer harness scenarios pass when net/session logic is touched.
+- [ ] Godot GDScript tests pass when Godot code/tests change.
+- [ ] Real headless ENet smoke (lobby and mission) passes when net code changes.
 - [ ] `CURRENT_STATE.md` and `CHANGE_MAP.md` reflect reality.
 - [ ] No secrets, telemetry, paid services, cloud storage, or new runtime deps.
 - [ ] CI required check `ci-required` is green on GitHub (includes `coverage`).

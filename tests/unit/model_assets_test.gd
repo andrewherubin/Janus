@@ -1,0 +1,207 @@
+extends "res://tests/framework/test_case.gd"
+
+## Imported 3D model asset tests (OBJ + MTL pipeline and mission fallbacks).
+
+const MODEL_DIR := "res://game/assets/models/"
+const MissionScript = preload("res://game/src/ui/mission.gd")
+const EXPECTED_MODELS: Array[String] = [
+	"rifle_m24",
+	"pistol_1911",
+	"mg_browning",
+	"shotgun_12ga",
+	"rifle_30cal",
+	"view_rifle_m24",
+	"view_pistol_1911",
+	"view_mg_browning",
+	"view_shotgun_12ga",
+	"view_rifle_30cal",
+	"ally_torso",
+	"ally_leg",
+	"ally_arm_l",
+	"ally_arm_r",
+	"enemy_torso",
+	"enemy_leg",
+	"enemy_arm_l",
+	"enemy_arm_r",
+	"officer_torso",
+	"soldier_ally",
+	"soldier_enemy",
+	"soldier_officer",
+	"crate",
+	"sandbag",
+	"barrel",
+	"hut",
+	"watchtower",
+	"radio",
+	"flagpole",
+	"flag",
+	"beacon",
+	"pine_tree",
+]
+
+
+func _load_mesh(model_name: String) -> Mesh:
+	var path := MODEL_DIR + model_name + ".obj"
+	if not ResourceLoader.exists(path):
+		return null
+	var res = load(path)
+	if res is Mesh:
+		return res as Mesh
+	return null
+
+
+func _material_names(mesh: Mesh) -> Array[String]:
+	var names: Array[String] = []
+	for i in range(mesh.get_surface_count()):
+		var mat = mesh.surface_get_material(i)
+		if mat is StandardMaterial3D:
+			names.append(str((mat as StandardMaterial3D).resource_name))
+	return names
+
+
+func _new_mission() -> Variant:
+	return MissionScript.new()
+
+
+func test_obj_and_mtl_sources_exist_for_every_model() -> void:
+	for model_name in EXPECTED_MODELS:
+		var obj_path := MODEL_DIR + model_name + ".obj"
+		var mtl_path := MODEL_DIR + model_name + ".mtl"
+		assert_true(FileAccess.file_exists(obj_path), "missing OBJ source: %s" % model_name)
+		assert_true(FileAccess.file_exists(mtl_path), "missing MTL source: %s" % model_name)
+		var mtl_text := FileAccess.get_file_as_string(mtl_path)
+		assert_true(mtl_text.contains("newmtl "), "MTL has no materials: %s" % model_name)
+		var obj_text := FileAccess.get_file_as_string(obj_path)
+		assert_true(obj_text.contains("mtllib %s.mtl" % model_name), "OBJ does not reference its MTL: %s" % model_name)
+		assert_true(obj_text.contains("usemtl "), "OBJ has no material assignments: %s" % model_name)
+
+
+func test_models_import_as_multi_surface_meshes_with_materials() -> void:
+	for model_name in EXPECTED_MODELS:
+		var mesh := _load_mesh(model_name)
+		assert_is_not_null(mesh, "model did not import as Mesh: %s" % model_name)
+		if mesh == null:
+			continue
+		assert_greater(mesh.get_surface_count(), 0, "model has no surfaces: %s" % model_name)
+		for i in range(mesh.get_surface_count()):
+			var mat = mesh.surface_get_material(i)
+			assert_true(mat is StandardMaterial3D, "%s surface %d has no StandardMaterial3D" % [model_name, i])
+		var aabb := mesh.get_aabb()
+		assert_greater(aabb.size.length(), 0.01, "model bounds are degenerate: %s" % model_name)
+
+
+func test_models_keep_expected_embedded_materials() -> void:
+	var rifle := _load_mesh("rifle_m24")
+	assert_is_not_null(rifle)
+	var rifle_mats := _material_names(rifle)
+	assert_true(rifle_mats.has("wood"), "rifle should keep its wood stock material")
+	assert_true(rifle_mats.has("steel_dark"), "rifle should keep its steel material")
+
+	var view := _load_mesh("view_rifle_m24")
+	assert_is_not_null(view)
+	var view_mats := _material_names(view)
+	assert_true(view_mats.has("sleeve_ally"), "view model should include sleeve material")
+	assert_true(view_mats.has("glove"), "view model should include glove material")
+
+	var soldier := _load_mesh("soldier_enemy")
+	assert_is_not_null(soldier)
+	var soldier_mats := _material_names(soldier)
+	assert_true(soldier_mats.has("uniform_enemy"), "enemy soldier should include enemy uniform")
+	assert_true(soldier_mats.has("helmet_enemy"), "enemy soldier should include enemy helmet")
+
+	var beacon := _load_mesh("beacon")
+	assert_is_not_null(beacon)
+	assert_true(_material_names(beacon).has("lamp_green"), "beacon should include its signal lamp material")
+
+
+func test_content_weapon_ids_have_world_and_view_models() -> void:
+	var weapons: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://game/data/weapons.json"))
+	assert_greater(weapons.size(), 0, "weapons.json should not be empty")
+	for weapon_id in weapons.keys():
+		assert_true(_load_mesh(str(weapon_id)) != null, "missing world weapon model for %s" % str(weapon_id))
+		assert_true(_load_mesh("view_" + str(weapon_id)) != null, "missing view weapon model for %s" % str(weapon_id))
+
+
+func test_mission_model_lookup_and_weapon_mapping() -> void:
+	var mission: Variant = _new_mission()
+	assert_is_not_null(mission)
+	assert_is_not_null(mission._model_mesh("crate"), "crate model should resolve")
+	assert_is_null(mission._model_mesh("missing_model"), "missing model should return null fallback")
+	assert_is_null(mission._model_mesh(""), "empty model name should return null fallback")
+	assert_eq(mission._weapon_model_name("rifle_m24"), "view_rifle_m24")
+	assert_eq(mission._weapon_model_name("pistol_1911"), "view_pistol_1911")
+	assert_eq(mission._weapon_model_name("mg_browning"), "view_mg_browning")
+	assert_eq(mission._weapon_model_name("shotgun_12ga"), "view_shotgun_12ga")
+	assert_eq(mission._weapon_model_name("rifle_30cal"), "view_rifle_30cal")
+	assert_eq(mission._weapon_model_name("unknown_weapon"), "")
+	assert_eq(mission._weapon_gun_model_name("pistol_1911"), "pistol_1911")
+	assert_eq(mission._weapon_gun_model_name("unknown_weapon"), "rifle_m24")
+	assert_eq(mission._character_style_for_enemy("german_sergeant"), "officer")
+	assert_eq(mission._character_style_for_enemy("german_soldier"), "enemy")
+	assert_eq(mission._enemy_gun_model_id("german_machine_gunner"), "mg_browning")
+	assert_eq(mission._enemy_gun_model_id("german_soldier"), "rifle_30cal")
+	mission.free()
+
+
+func test_mission_weapon_view_uses_view_model_and_keeps_fallback() -> void:
+	var mission: Variant = _new_mission()
+	var camera := Camera3D.new()
+	mission.add_child(camera)
+	mission._camera = camera
+
+	mission._weapon_id = "rifle_m24"
+	mission._build_weapon_view()
+	assert_is_not_null(mission._weapon_holder)
+	assert_is_not_null(mission._weapon_mesh)
+	assert_greater(mission._weapon_mesh.mesh.get_surface_count(), 1, "view model should use multi-material mesh")
+	assert_is_null(mission._weapon_mag, "imported view model bakes the magazine")
+	assert_is_not_null(mission._muzzle_flash)
+	assert_false(mission._muzzle_flash.visible)
+
+	mission._weapon_holder.free()
+	mission._weapon_holder = null
+	mission._weapon_mesh = null
+	mission._weapon_id = "unknown_weapon"
+	mission._build_weapon_view()
+	assert_is_not_null(mission._weapon_mesh)
+	assert_true(mission._weapon_mesh.mesh is BoxMesh, "unknown weapon should fall back to primitive box")
+	assert_is_not_null(mission._weapon_mag, "primitive fallback keeps a separate magazine")
+	assert_is_not_null(mission._muzzle_flash)
+	mission.free()
+
+
+func test_mission_character_and_prop_fallbacks() -> void:
+	var mission: Variant = _new_mission()
+	var character: Dictionary = mission._build_character_visual(mission, "enemy", "german_machine_gunner", false)
+	assert_true(bool(character.get("use_models", false)), "enemy character should use imported models")
+	assert_greater((character.get("legs", []) as Array).size(), 1, "character should have two legs")
+	assert_greater((character.get("arms", []) as Array).size(), 1, "character should have two arms")
+	var gun := character.get("gun") as Node3D
+	assert_is_not_null(gun, "character should carry a gun")
+	if gun != null:
+		assert_eq(gun.rotation_degrees.y, 180.0, "humanoid gun must be rotated so muzzle faces +Z")
+	var gun_mesh := (character.get("gun_mesh") as Mesh)
+	assert_is_not_null(gun_mesh, "character gun should use imported model")
+	if gun_mesh != null:
+		assert_greater(gun_mesh.get_surface_count(), 0)
+
+	var prop: StaticBody3D = mission._add_prop("crate", Vector3(1, 0, 1), Vector3(1.2, 1.0, 1.0), 15.0)
+	assert_is_not_null(prop)
+	assert_greater(prop.get_child_count(), 1, "model prop should include mesh and collision")
+	var mesh_inst := prop.get_child(0) as MeshInstance3D
+	assert_is_not_null(mesh_inst)
+	if mesh_inst != null:
+		assert_true(mesh_inst.mesh is ArrayMesh, "prop should use imported ArrayMesh")
+		assert_is_null(mesh_inst.material_override, "prop should keep embedded materials")
+
+	var fallback: StaticBody3D = mission._add_prop("missing_prop", Vector3(0, 0, 0), Vector3(2.0, 1.0, 2.0))
+	assert_is_not_null(fallback)
+	var fallback_mesh := fallback.get_child(0) as MeshInstance3D
+	assert_is_not_null(fallback_mesh)
+	if fallback_mesh != null:
+		assert_true(fallback_mesh.mesh is BoxMesh, "missing prop model should fall back to box")
+	var fallback_col := fallback.get_child(1) as CollisionShape3D
+	assert_is_not_null(fallback_col)
+	if fallback_col != null:
+		assert_true(fallback_col.shape is BoxShape3D)
+	mission.free()

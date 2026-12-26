@@ -1,7 +1,7 @@
 # Commands - Janus Development Environment
 
 **Status:** Active
-**Last updated:** 2026-12-24
+**Last updated:** 2026-12-26
 
 All commands run from the repository root.
 
@@ -9,7 +9,8 @@ All commands run from the repository root.
 
 - Python 3.13+
 - `pip install -r tools/requirements.txt` (installs `pytest` and `coverage`)
-- Godot 4.8-stable is **not required** for the current Python core/tests (required only for local GDScript tests via `godot-test`)
+- Godot 4.8-stable for `godot-test` and `net-smoke` (set `GODOT_BIN` or pass
+  `--godot` if it is not on `PATH`). Python tests do not need Godot.
 
 ## Verify (Static Gates)
 
@@ -32,6 +33,15 @@ Individual checks:
 ```bash
 python tools/check_architecture.py
 python tools/validate_content.py
+python tools/build_3d_assets.py --check
+```
+
+3D models are generated deterministically (stdlib only):
+
+```bash
+python tools/build_3d_assets.py --list
+python tools/build_3d_assets.py --out game/assets/models
+python tools/build_3d_assets.py --check
 ```
 
 ## Run Tests
@@ -85,8 +95,7 @@ python tools/dev.py coverage
 Runs `game/tests/unit` and `game/tests/integration` under `coverage.py`
 (pinned in `tools/requirements.txt`) with branch coverage over `game/src`,
 then prints the report and fails if total branch coverage is below the threshold
-in `.coveragerc` (currently **95%**). The current baseline is ~99.6% branch
-coverage.
+in `.coveragerc` (currently **95%**).
 
 Rules:
 - Scope is production code under `game/src`; tests/data/tools are not measured.
@@ -94,6 +103,8 @@ Rules:
   tests for uncovered behaviour instead.
 - Do not add a paid coverage service/upload step; the gate is local + CI log
   based and uses only the pinned `coverage` package.
+- GDScript/Godot coverage tooling is not implemented; the GDScript suite and
+  ENet smoke cover runtime behaviour.
 
 ## CI Workflows
 
@@ -105,11 +116,13 @@ Rules:
 | `unit-integration` | `python -m pytest game/tests/unit game/tests/integration -v --tb=short` |
 | `coverage` | `python tools/dev.py coverage` (branch coverage >= 95%) |
 | `multiplayer` | deterministic harness scenarios 01-05 (2-client + 6-client + failure/host-loss cases) |
-| `godot-tests` | `python tools/dev.py godot-test` (Godot 4.8 headless, GDScript suite) |
-| `net-smoke` | `python tools/dev.py net-smoke --auto` (real ENet 2-process headless smoke) |
+| `godot-tests` | imports assets, then `python tools/dev.py godot-test` (Godot 4.8 headless, GDScript suite) |
+| `net-smoke` | imports assets, then `python tools/dev.py net-smoke --auto` and `--auto --mode mission` (real ENet 2-process headless smoke) |
 | `ci-required` | aggregate gate; passes only if all above pass |
 
-All jobs use `ubuntu-24.04`, Python 3.13, and `pip install -r tools/requirements.txt`. Godot jobs download pinned Godot 4.8 stable on the runner.
+All jobs use `ubuntu-24.04`, Python 3.13, and `pip install -r tools/requirements.txt`.
+Godot jobs download pinned Godot 4.8 stable on the runner and run
+`godot --headless --path . --import --quit` before tests/smoke.
 
 ## GDScript Tests (Local, Godot 4.8)
 
@@ -118,8 +131,16 @@ python tools/dev.py godot-test
 python tools/dev.py godot-test --godot "C:\path\to\Godot_v4.8-stable_win64_console.exe"
 ```
 
-Uses Godot headless to run `res://tests/run_tests.gd` (the repo's GDScript test runner).
-Set `GODOT_BIN` or pass `--godot` if Godot is not on PATH.
+Before the first run after adding/changing `.obj`/`.mtl`/scripts, let Godot
+import resources (CI does this; `boot.gd` also retries on launch):
+
+```bash
+godot --headless --path . --import --quit
+```
+
+Uses Godot headless to run `res://tests/run_tests.gd` (the repo's GDScript test
+runner). Set `GODOT_BIN` or pass `--godot` if Godot is not on `PATH`.
+Generated `.import` and `.uid` files are ignored, not committed.
 
 ## ENet 2-Instance Smoke (Manual/Automated, Godot 4.8)
 
@@ -130,12 +151,16 @@ python tools/dev.py net-smoke --auto
 python tools/dev.py net-smoke --auto --mode mission
 ```
 
-Prints (or launches) two local Godot instances with separate user-data dirs for a manual host/client ENet smoke test.
-`--auto` runs a headless automated host/client connect+lock+start smoke (real ENet) and fails on missing `NET_SMOKE PASS`.
-`--auto --mode mission` also loads the mission scene, completes objectives, extracts, and expects a mission result.
+Prints (or launches) two local Godot instances with separate user-data dirs for
+a manual host/client ENet smoke test.
+`--auto` runs a headless automated host/client connect+lock+start smoke (real
+ENet) and fails on missing `NET_SMOKE PASS`.
+`--auto --mode mission` also loads the mission scene, completes objectives,
+extracts, and expects a mission result.
 See `docs/context/NET_SMOKE.md` for the checklist.
 
 Status:
-- GDScript tests exist (`tests/unit/*.gd`, `tests/framework/*`).
-- This command is **local/manual** until Godot 4.8 execution is verified stable in CI.
-- Do not require a Godot download in required CI yet; add a CI job only after local verification is stable.
+- Both automated ENet smoke modes run in CI (`net-smoke` job), alongside the
+  GDScript test suite (`godot-tests` job).
+- Real 2-PC LAN validation is still manual and pending; see
+  `docs/context/NET_SMOKE.md` for current limits.

@@ -134,12 +134,60 @@ if ((Test-Path (Join-Path $repoRoot ".git")) -and (Has-Command "git")) {
     $didUpdate = $true
 }
 
+function Resolve-GodotBinary([string]$Root) {
+    if ($env:GODOT_BIN -and (Test-Path $env:GODOT_BIN)) { return $env:GODOT_BIN }
+    $godotTools = Join-Path $Root "tools\godot"
+    if (Test-Path $godotTools) {
+        $preferred = @(
+            (Join-Path $godotTools "4.8\Godot_v4.8-stable_win64_console.exe"),
+            (Join-Path $godotTools "4.8\Godot_v4.8-stable_win64.exe")
+        )
+        foreach ($candidate in $preferred) {
+            if (Test-Path $candidate) { return $candidate }
+        }
+        $found = Get-ChildItem -Path $godotTools -Recurse -Filter "Godot_v*win64_console.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($found) { return $found.FullName }
+        $found = Get-ChildItem -Path $godotTools -Recurse -Filter "Godot_v*win64.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($found) { return $found.FullName }
+    }
+    foreach ($name in @("godot", "godot4", "godot4.8")) {
+        $cmd = Get-Command $name -ErrorAction SilentlyContinue
+        if ($cmd) { return $cmd.Source }
+    }
+    return $null
+}
+
 # Optional verify for dev environments
 $venvPython = Join-Path $repoRoot ".venv\Scripts\python.exe"
 if (-not $SkipVerify -and (Test-Path $venvPython) -and (Test-Path (Join-Path $repoRoot "tools\dev.py"))) {
     Write-Step "Verifying (dev environment)"
     & $venvPython (Join-Path $repoRoot "tools\dev.py") verify
     if ($LASTEXITCODE -ne 0) { Write-Warn "Verification failed (update files were applied)." }
+}
+
+# Import new 3D models/assets so the next launch has them ready.
+if ($didUpdate) {
+    Write-Step "Importing game assets..."
+    $godot = Resolve-GodotBinary $repoRoot
+    if (-not $godot) {
+        Write-Warn "Godot executable not found; assets will be imported on next launch."
+    } else {
+        $previousErrorAction = $ErrorActionPreference
+        try {
+            $ErrorActionPreference = "Continue"
+            & $godot --headless --path $repoRoot --import --quit *> $null
+            $importCode = $LASTEXITCODE
+        } catch {
+            $importCode = 1
+        } finally {
+            $ErrorActionPreference = $previousErrorAction
+        }
+        if ($importCode -eq 0) {
+            Write-Ok "Game assets imported"
+        } else {
+            Write-Warn "Asset import exited with code $importCode (the game will retry on launch)."
+        }
+    }
 }
 
 Write-Host ""
