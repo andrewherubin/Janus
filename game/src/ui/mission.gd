@@ -53,6 +53,7 @@ var _crosshair_label: Label
 var _hit_marker_timer := 0.0
 var _briefing_active := false
 var _briefing_layer: CanvasLayer
+var _weapon_mesh: MeshInstance3D
 
 
 func _ready() -> void:
@@ -66,6 +67,7 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_build_world()
 	_build_players()
+	_build_weapon_view()
 	_build_objectives()
 	_build_extraction()
 	_build_enemies()
@@ -211,32 +213,44 @@ func _physics_process(delta: float) -> void:
 
 
 func _build_world() -> void:
+	var era := "wwii"
+	if GameState.active_contract != null:
+		era = str(GameState.active_contract.era)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-50, -30, 0)
-	sun.light_energy = 1.2
+	sun.light_energy = 1.1
 	add_child(sun)
 
 	var env := WorldEnvironment.new()
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color(0.18, 0.2, 0.22, 1.0)
+	environment.background_color = Color(0.36, 0.42, 0.46, 1.0) if era == "wwii" else Color(0.18, 0.2, 0.22, 1.0)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.7, 0.75, 0.8, 1.0)
-	environment.ambient_light_energy = 0.6
+	environment.ambient_light_color = Color(0.76, 0.78, 0.72, 1.0) if era == "wwii" else Color(0.7, 0.75, 0.8, 1.0)
+	environment.ambient_light_energy = 0.65
+	environment.fog_enabled = true
+	environment.fog_light_color = Color(0.58, 0.62, 0.58, 1.0)
+	environment.fog_density = 0.015
 	env.environment = environment
 	add_child(env)
 
-	_add_box(Vector3(0, -0.5, 0), Vector3(30, 1, 30), Color(0.25, 0.28, 0.22, 1.0), true)
-	_add_box(Vector3(0, 1.5, -15.5), Vector3(30, 4, 1), Color(0.32, 0.30, 0.28, 1.0), true)
-	_add_box(Vector3(0, 1.5, 15.5), Vector3(30, 4, 1), Color(0.32, 0.30, 0.28, 1.0), true)
-	_add_box(Vector3(-15.5, 1.5, 0), Vector3(1, 4, 30), Color(0.32, 0.30, 0.28, 1.0), true)
-	_add_box(Vector3(15.5, 1.5, 0), Vector3(1, 4, 30), Color(0.32, 0.30, 0.28, 1.0), true)
-	_add_box(Vector3(4, 1.0, -4), Vector3(2, 2, 2), Color(0.35, 0.33, 0.30, 1.0), true)
-	_add_box(Vector3(-5, 1.0, 3), Vector3(3, 2, 2), Color(0.35, 0.33, 0.30, 1.0), true)
-	# simple route/cover
-	_add_box(Vector3(-8, 1.0, -6), Vector3(2, 2, 4), Color(0.30, 0.32, 0.30, 1.0), true)
-	_add_box(Vector3(8, 1.0, 2), Vector3(3, 2, 2), Color(0.30, 0.32, 0.30, 1.0), true)
-	_add_box(Vector3(0, 1.0, -9), Vector3(4, 2, 1), Color(0.30, 0.32, 0.30, 1.0), true)
+	# Ground / walls - WWII outpost palette
+	_add_box(Vector3(0, -0.5, 0), Vector3(30, 1, 30), Color(0.24, 0.30, 0.20, 1.0), true)
+	_add_box(Vector3(0, 1.5, -15.5), Vector3(30, 4, 1), Color(0.30, 0.31, 0.28, 1.0), true)
+	_add_box(Vector3(0, 1.5, 15.5), Vector3(30, 4, 1), Color(0.30, 0.31, 0.28, 1.0), true)
+	_add_box(Vector3(-15.5, 1.5, 0), Vector3(1, 4, 30), Color(0.30, 0.31, 0.28, 1.0), true)
+	_add_box(Vector3(15.5, 1.5, 0), Vector3(1, 4, 30), Color(0.30, 0.31, 0.28, 1.0), true)
+
+	# Cover / outpost structures
+	_add_box(Vector3(4, 1.0, -4), Vector3(2, 2, 2), Color(0.38, 0.34, 0.28, 1.0), true)
+	_add_box(Vector3(-5, 1.0, 3), Vector3(3, 2, 2), Color(0.38, 0.34, 0.28, 1.0), true)
+	_add_box(Vector3(-8, 1.0, -6), Vector3(2, 2, 4), Color(0.33, 0.35, 0.30, 1.0), true)
+	_add_box(Vector3(8, 1.0, 2), Vector3(3, 2, 2), Color(0.33, 0.35, 0.30, 1.0), true)
+	_add_box(Vector3(0, 1.0, -9), Vector3(4, 2, 1), Color(0.33, 0.35, 0.30, 1.0), true)
+	# simple "trees" / posts to sell the setting
+	for p in [Vector3(-12,2,-12), Vector3(12,2,-10), Vector3(-11,2,11), Vector3(11,2,12), Vector3(-3,2,12)]:
+		_add_box(p, Vector3(0.7, 4, 0.7), Color(0.28, 0.22, 0.16, 1.0), true)
+		_add_box(p + Vector3(0,2.3,0), Vector3(2.2, 1.2, 2.2), Color(0.18, 0.32, 0.18, 1.0), false)
 
 
 func _build_players() -> void:
@@ -516,20 +530,30 @@ func _build_briefing_overlay() -> void:
 	var title := Label.new()
 	var mission_name := str(_mission_def.get("name", "Mission"))
 	var era := str(GameState.active_contract.era).to_upper() if GameState.active_contract != null else "WWII"
-	title.text = "MISSION BRIEFING - %s (%s)" % [mission_name, era]
+	var setting := "WWII Field Outpost"
+	if GameState.active_contract != null and str(GameState.active_contract.era) == "cold_war":
+		setting = "Cold War Zone"
+	elif GameState.active_contract != null and str(GameState.active_contract.era) == "modern":
+		setting = "Modern Zone"
+	title.text = "MISSION BRIEFING"
 	title.add_theme_font_size_override("font_size", 28)
+	title.add_theme_color_override("font_color", Color(0.92, 0.84, 0.58, 1))
 	vbox.add_child(title)
 
 	var body := Label.new()
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var lines: Array[String] = []
-	lines.append("Objective: complete all mission objectives and extract alive.")
+	lines.append("Mission: %s" % mission_name)
+	lines.append("Era / Setting: %s - %s" % [era, setting])
+	lines.append("Weapon: %s (%s)" % [_weapon_name, _weapon_id])
+	lines.append("")
+	lines.append("Objectives:")
 	for i in range(GameState.objectives.size()):
 		var obj: ObjectiveData = GameState.objectives[i]
 		lines.append("%d. [%s] %s" % [i + 1, obj.kind.to_upper(), obj.description])
 	lines.append("")
 	lines.append("Controls: WASD move | Mouse look | LMB shoot | R reload | Hold E interact | Esc abort")
-	lines.append("Tip: enemies may reinforce after first objective.")
+	lines.append("Tip: enemies may reinforce after first objective. Extract alive.")
 	body.text = "\n".join(lines)
 	vbox.add_child(body)
 
@@ -882,6 +906,40 @@ func _apply_runtime_settings() -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	else:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+func _build_weapon_view() -> void:
+	if _camera == null:
+		return
+	_weapon_mesh = MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.12, 0.12, 0.7)
+	_weapon_mesh.mesh = box
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.22, 0.22, 0.22, 1.0)
+	if "rifle" in _weapon_id or "sniper" in _weapon_id:
+		mat.albedo_color = Color(0.28, 0.24, 0.18, 1.0)
+		box.size = Vector3(0.1, 0.12, 0.9)
+	elif "smg" in _weapon_id:
+		mat.albedo_color = Color(0.20, 0.22, 0.24, 1.0)
+		box.size = Vector3(0.11, 0.13, 0.6)
+	elif "shotgun" in _weapon_id:
+		mat.albedo_color = Color(0.32, 0.25, 0.18, 1.0)
+		box.size = Vector3(0.13, 0.12, 0.75)
+	_weapon_mesh.material_override = mat
+	_weapon_mesh.position = Vector3(0.28, -0.22, -0.55)
+	_weapon_mesh.rotation_degrees = Vector3(0, 0, 0)
+	_camera.add_child(_weapon_mesh)
+
+	var muzzle := MeshInstance3D.new()
+	var muzzle_box := BoxMesh.new()
+	muzzle_box.size = Vector3(0.04, 0.04, 0.18)
+	muzzle.mesh = muzzle_box
+	var mmat := StandardMaterial3D.new()
+	mmat.albedo_color = Color(0.1, 0.1, 0.1, 1.0)
+	muzzle.material_override = mmat
+	muzzle.position = Vector3(0.28, -0.22, -0.95)
+	_camera.add_child(muzzle)
 
 
 func _setup_weapon() -> void:
@@ -1452,10 +1510,17 @@ func _refresh_hud() -> void:
 	var lines: Array[String] = []
 	var contract_id := GameState.active_contract.id if GameState.active_contract != null else "(none)"
 	var mission_name := str(_mission_def.get("name", "Mission"))
+	var era_name := str(GameState.active_contract.era).to_upper() if GameState.active_contract != null else "WWII"
+	var setting := "WWII Field Outpost"
+	if GameState.active_contract != null and str(GameState.active_contract.era) == "cold_war":
+		setting = "Cold War Zone"
+	elif GameState.active_contract != null and str(GameState.active_contract.era) == "modern":
+		setting = "Modern Zone"
 	var net_label := "SOLO"
 	if _is_net_mode():
-		net_label = "HOST" if multiplayer.is_server() else "CLIENT"
-	lines.append("Contract: %s | %s | %s" % [contract_id, mission_name, net_label])
+		net_label = "HOST (CO-OP)" if multiplayer.is_server() else "CLIENT (CO-OP)"
+	lines.append("%s | %s (%s) | %s" % [mission_name, era_name, contract_id, net_label])
+	lines.append("Setting: %s" % setting)
 	var alive := 0
 	for enemy in _enemies:
 		if bool(enemy.get("alive", false)):

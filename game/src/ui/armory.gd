@@ -4,6 +4,7 @@ extends Control
 
 var _status: Label
 var _loadout_label: Label
+var _contract_detail: Label
 var _contracts: Array[ContractData] = []
 var _buttons_box: VBoxContainer
 var _roster_box: VBoxContainer
@@ -72,6 +73,12 @@ func _build_ui() -> void:
 	contracts_title.add_theme_font_size_override("font_size", 22)
 	vbox.add_child(contracts_title)
 
+	_contract_detail = Label.new()
+	_contract_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_contract_detail.add_theme_color_override("font_color", Color(0.84, 0.84, 0.80, 1))
+	_contract_detail.text = "Select a contract to see mission setting and objectives."
+	vbox.add_child(_contract_detail)
+
 	_buttons_box = VBoxContainer.new()
 	_buttons_box.add_theme_constant_override("separation", 8)
 	vbox.add_child(_buttons_box)
@@ -95,6 +102,7 @@ func _build_ui() -> void:
 func _refresh_all() -> void:
 	_refresh_roster()
 	_refresh_contracts()
+	_update_contract_detail()
 
 
 func _refresh_roster() -> void:
@@ -119,6 +127,7 @@ func _refresh_roster() -> void:
 		btn.pressed.connect(func(selected_idx: int = idx) -> void: _select_merc(selected_idx))
 		_roster_box.add_child(btn)
 	_update_loadout_label()
+	_update_contract_detail()
 
 
 func _update_loadout_label() -> void:
@@ -218,7 +227,37 @@ func _select_contract(index: int) -> void:
 		return
 	_selected_contract_index = index
 	_contracts[index].reveal()
+	GameState.active_contract = _contracts[index]
 	_update_contract_status()
+	_update_contract_detail()
+
+
+func _update_contract_detail() -> void:
+	if _selected_contract_index < 0 or _selected_contract_index >= _contracts.size():
+		_contract_detail.text = "Select a contract to see mission setting and objectives."
+		return
+	var c := _contracts[_selected_contract_index]
+	var mission := _content.pick_mission_for_era(c.era)
+	var mission_name := str(mission.get("name", "Mission"))
+	var era_name := c.era.to_upper()
+	var setting := "WWII European theatre (forest/outpost zone)"
+	if c.era == "cold_war":
+		setting = "Cold War conflict zone"
+	elif c.era == "modern":
+		setting = "Modern conflict zone"
+	var weapon_line := "No merc selected."
+	if not GameState.roster.is_empty() and _selected_merc_index < GameState.roster.size():
+		var merc: MercenaryData = GameState.roster[_selected_merc_index]
+		var weapon := _content.get_weapon_for_class(merc.class_type)
+		weapon_line = "Active merc: %s [%s] | Weapon in mission: %s" % [merc.merc_uuid, merc.class_type.capitalize(), str(weapon.get("name", "Unknown"))]
+	_contract_detail.text = "Mission: %s (%s)\nSetting: %s\nRisk: %s | Reward x%.2f\nObjectives: secure area, eliminate hostiles, extract\n%s" % [
+		mission_name,
+		era_name,
+		setting,
+		"HARD" if c.is_hard else "STANDARD",
+		c.reward_multiplier,
+		weapon_line,
+	]
 
 
 func _deploy_selected() -> void:
