@@ -872,6 +872,7 @@ func _update_enemies(delta: float) -> void:
 				_damage_flash = 1.0
 				_last_damage_source = node.global_position
 				_damage_dir_timer = 1.2
+				_spawn_shot_fx(node.global_position + Vector3(0, 1.0, 0), _player.global_position + Vector3(0, 1.0, 0), true, false)
 				enemy["fire_cooldown"] = 1.8
 				_contact_damage_timer = maxf(_contact_damage_timer, 0.25)
 
