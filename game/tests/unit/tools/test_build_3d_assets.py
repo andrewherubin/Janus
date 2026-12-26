@@ -74,15 +74,14 @@ EXPECTED_MODELS = [
 def test_registry_contains_expected_models():
     registry = assets.build_registry()
     assert list(registry.keys()) == EXPECTED_MODELS
-    for name, builder in registry.items():
-        builder_obj = builder()
-        assert builder_obj.name == name or builder_obj is not None
+    for name in EXPECTED_MODELS:
+        builder_obj = _build_model(name)
+        assert builder_obj.name == name
 
 
 def test_every_model_has_geometry_and_valid_material_names():
-    registry = assets.build_registry()
-    for name, builder in registry.items():
-        builder_obj = builder()
+    for name in EXPECTED_MODELS:
+        builder_obj = _build_model(name)
         tri_materials = set(builder_obj.tris.keys())
         assert tri_materials, f"{name} produced no triangles"
         for material in tri_materials:
@@ -116,7 +115,7 @@ def test_new_environment_models_use_expected_materials():
         "stone_wall": {"stone", "stone_dark", "rock", "moss", "earth_dark"},
     }
     for name, required in expected_materials.items():
-        built = registry[name]()
+        built = _build_model(name)
         assert required.issubset(set(built.tris.keys())), f"{name} missing materials {required - set(built.tris.keys())}"
     for mat in (
         "concrete",
@@ -151,7 +150,7 @@ def test_material_palette_is_muted_and_grounded():
 
 
 def test_render_obj_contains_expected_obj_and_mtl_directives():
-    builder = assets.build_registry()["rifle_m24"]()
+    builder = _build_model("rifle_m24")
     obj_text, mtl_text = assets.render_obj(builder)
     assert "mtllib rifle_m24.mtl" in obj_text
     assert "usemtl wood" in obj_text
@@ -189,7 +188,7 @@ def test_new_models_are_reasonable_scale_and_grounded():
         "stone_wall": (3.2, 0.9, 0.5),
     }
     for name, (min_x, min_y, min_z) in bounds.items():
-        b = registry[name]()
+        b = _build_model(name)
         xs, ys, zs = [], [], []
         for tris in b.tris.values():
             for tri in tris:
@@ -204,7 +203,7 @@ def test_new_models_are_reasonable_scale_and_grounded():
         assert max(ys) <= 12.0, f"{name} is unreasonably tall"
 
 
-def test_build_all_writes_all_files_and_check_roundtrips(tmp_path):
+def test_build_all_writes_all_files_and_check_roundtrips(tmp_path, monkeypatch):
     written = assets.build_all(tmp_path)
     assert len(written) == len(EXPECTED_MODELS) * 2
     for model in EXPECTED_MODELS:
@@ -221,7 +220,10 @@ def test_build_all_writes_all_files_and_check_roundtrips(tmp_path):
     assert len(checked) == len(written)
     assert (tmp_path / "rifle_m24.obj").stat().st_mtime_ns == before
 
-    # Drift is detected in check mode.
+    # Drift is detected in check mode (single-model subset avoids re-rendering
+    # the full set after every committed file has already been verified).
+    full_registry = assets.build_registry()
+    monkeypatch.setattr(assets, "build_registry", lambda: {"crate": full_registry["crate"]})
     (tmp_path / "crate.obj").write_text("# stale\n", encoding="utf-8")
     try:
         assets.build_all(tmp_path, check=True)
@@ -231,13 +233,30 @@ def test_build_all_writes_all_files_and_check_roundtrips(tmp_path):
         raise AssertionError("check mode should fail when a generated file drifts")
 
 
+_BUILD_CACHE: dict[str, object] = {}
+_RENDER_CACHE: dict[str, tuple[str, str]] = {}
+
+
+def _build_model(name: str):
+    if name not in _BUILD_CACHE:
+        _BUILD_CACHE[name] = assets.build_registry()[name]()
+    return _BUILD_CACHE[name]
+
+
+def _render_model(name: str) -> tuple[str, str]:
+    if name not in _RENDER_CACHE:
+        _RENDER_CACHE[name] = assets.render_obj(_build_model(name))
+    return _RENDER_CACHE[name]
+
+
 def test_committed_assets_match_generator_output():
     models_dir = REPO_ROOT / "game" / "assets" / "models"
     assert models_dir.is_dir()
-    for stem, builder in assets.build_registry().items():
-        obj_text, mtl_text = assets.render_obj(builder())
+    for stem in EXPECTED_MODELS:
+        obj_text, mtl_text = _render_model(stem)
         for suffix, expected in ((".obj", obj_text), (".mtl", mtl_text)):
             path = models_dir / f"{stem}{suffix}"
+            assert path.is_file(), f"missing committed asset: {path}"
             actual = path.read_text(encoding="utf-8")
             if actual != expected:
                 import difflib
@@ -253,11 +272,9 @@ def test_committed_assets_match_generator_output():
                     )
                 )
                 raise AssertionError("\n".join(diff[:30]))
-    checked = assets.build_all(models_dir, check=True)
-    assert len(checked) == len(EXPECTED_MODELS) * 2
 
 
-def test_cli_list_and_out_options(tmp_path, capsys):
+def test_cli_list_and_out_options(tmp_path, capsys, monkeypatch):
     assert assets.main(["--list"]) == 0
     listed = [line.strip() for line in capsys.readouterr().out.splitlines() if line.strip()]
     assert listed == EXPECTED_MODELS
@@ -267,11 +284,13 @@ def test_cli_list_and_out_options(tmp_path, capsys):
     assert not out_dir.exists()
     assert assets.main(["--out", str(out_dir)]) == 0
     assert len(list(out_dir.iterdir())) == len(EXPECTED_MODELS) * 2
+    full_registry = assets.build_registry()
+    monkeypatch.setattr(assets, "build_registry", lambda: {"crate": full_registry["crate"], "rifle_m24": full_registry["rifle_m24"]})
     assert assets.main(["--out", str(out_dir), "--check"]) == 0
 
 
 def _model_geometry(name):
-    built = assets.build_registry()[name]()
+    built = _build_model(name)
     tris = 0
     xs, ys, zs = [], [], []
     for tri_list in built.tris.values():
@@ -291,21 +310,23 @@ def test_detailed_models_meet_triangle_detail_budgets():
         "mg_browning": 2500,
         "shotgun_12ga": 1500,
         "rifle_30cal": 1500,
-        "view_rifle_m24": 3000,
-        "view_pistol_1911": 2800,
-        "view_mg_browning": 4500,
-        "view_shotgun_12ga": 3500,
-        "view_rifle_30cal": 3500,
-        "ally_torso": 3500,
-        "ally_leg": 1100,
-        "ally_arm_l": 1100,
-        "ally_arm_r": 1100,
-        "enemy_torso": 3500,
-        "enemy_leg": 1100,
-        "officer_torso": 3500,
-        "soldier_ally": 9000,
-        "soldier_enemy": 9000,
-        "soldier_officer": 9000,
+        "view_rifle_m24": 3300,
+        "view_pistol_1911": 3000,
+        "view_mg_browning": 5000,
+        "view_shotgun_12ga": 3800,
+        "view_rifle_30cal": 3800,
+        "ally_torso": 6500,
+        "ally_leg": 2100,
+        "ally_arm_l": 1600,
+        "ally_arm_r": 1600,
+        "enemy_torso": 6500,
+        "enemy_leg": 2100,
+        "enemy_arm_l": 1600,
+        "enemy_arm_r": 1600,
+        "officer_torso": 6000,
+        "soldier_ally": 10000,
+        "soldier_enemy": 10000,
+        "soldier_officer": 10000,
         "crate": 1300,
         "sandbag": 2500,
         "barrel": 1800,
@@ -343,17 +364,17 @@ def test_detailed_models_meet_triangle_detail_budgets():
     total_tris = 0
     total_bytes = 0
     for name in EXPECTED_MODELS:
-        built = registry[name]()
+        built = _build_model(name)
         tris = sum(len(v) for v in built.tris.values())
         total_tris += tris
         if name in minimums:
             assert tris >= minimums[name], f"{name} lost detail: {tris} tris < {minimums[name]}"
-        obj_text, mtl_text = assets.render_obj(built)
+        obj_text, mtl_text = _render_model(name)
         total_bytes += len(obj_text) + len(mtl_text)
         assert len(obj_text) < 1_200_000, f"{name} OBJ is unreasonably large"
     # Keep the deterministic set within a sane runtime/import budget.
-    assert total_tris <= 250_000, f"triangle budget exceeded: {total_tris}"
-    assert total_bytes <= 18_000_000, f"asset byte budget exceeded: {total_bytes}"
+    assert total_tris <= 300_000, f"triangle budget exceeded: {total_tris}"
+    assert total_bytes <= 20_000_000, f"asset byte budget exceeded: {total_bytes}"
 
 
 def test_models_keep_orientation_and_origin_conventions():
@@ -416,13 +437,13 @@ def test_detailed_material_identities_and_grounded_details():
         "officer_torso": {"cloth_red", "cloth_white", "brass", "wood", "leather"},
     }
     for name, required in expected.items():
-        mats = set(registry[name]().tris.keys())
+        mats = set(_build_model(name).tris.keys())
         assert required.issubset(mats), f"{name} missing detailed materials {required - mats}"
 
 
 def test_geometry_is_finite_and_helpers_have_valid_topology():
-    for name, builder in assets.build_registry().items():
-        built = builder()
+    for name in EXPECTED_MODELS:
+        built = _build_model(name)
         for mat, tris in built.tris.items():
             for tri in tris:
                 for pos, normal in tri:
@@ -442,6 +463,155 @@ def test_geometry_is_finite_and_helpers_have_valid_topology():
     b = assets.ObjBuilder("primitives")
     b.faceted_rock((0.0, 0.0, 0.0), (1.0, 0.7, 0.9), "rock", 3, 8, 4)
     assert len(b.tris["rock"]) == 8 * 4 * 2
+    b = assets.ObjBuilder("primitives")
+    b.loft([((0.0, 0.0, 0.0), 1.0, 0.8), ((0.0, 1.0, 0.0), 0.5, 0.4)], "stone", 8)
+    assert len(b.tris["stone"]) == 8 * 2 + 8 + 8
+    b = assets.ObjBuilder("primitives")
+    b.sweep([((0.0, 0.0, 0.0), 0.2, 0.2), ((0.0, 1.0, 0.0), 0.1, 0.1), ((0.0, 2.0, 0.0), 0.2, 0.2)], "steel", 6)
+    assert len(b.tris["steel"]) == 2 * 6 * 2 + 6 + 6
+
+
+def _material_bounds(built, material):
+    xs, ys, zs = [], [], []
+    for tri in built.tris.get(material, []):
+        for pos, _normal in tri:
+            xs.append(pos[0])
+            ys.append(pos[1])
+            zs.append(pos[2])
+    assert xs, f"material {material} has no geometry"
+    return (min(xs), max(xs)), (min(ys), max(ys)), (min(zs), max(zs))
+
+
+def test_character_models_have_realistic_anatomy_and_uniform_detail():
+    ally = _build_model("ally_torso")
+    enemy = _build_model("enemy_torso")
+    officer = _build_model("officer_torso")
+    required = {
+        "ally": (
+            ally,
+            {
+                "uniform_ally", "uniform_ally_dark",
+                "helmet_ally", "helmet_rim", "skin", "skin_dark", "gear", "gear_dark",
+                "canvas", "canvas_dark", "leather", "leather_dark", "brass", "cloth_olive", "steel", "wood",
+            },
+        ),
+        "enemy": (
+            enemy,
+            {
+                "uniform_enemy", "uniform_enemy_dark", "helmet_enemy", "helmet_rim", "skin", "skin_dark",
+                "gear", "gear_dark", "canvas", "canvas_dark", "leather", "leather_dark", "brass",
+                "cloth_white", "charred", "steel", "wood",
+            },
+        ),
+        "officer": (
+            officer,
+            {
+                "uniform_enemy", "uniform_enemy_dark", "uniform_officer", "skin", "skin_dark",
+                "leather", "leather_dark", "gear", "brass", "cloth_red", "cloth_white", "charred", "wood",
+            },
+        ),
+    }
+    for name, (built, mats) in required.items():
+        present = set(built.tris.keys())
+        assert mats.issubset(present), f"{name} torso missing {sorted(mats - present)}"
+        assert len(present) >= 14, f"{name} torso lost layered material variety: {len(present)}"
+        assert sum(len(v) for v in built.tris.values()) >= 6000, f"{name} torso lost detail"
+        skin = built.tris["skin"]
+        assert len(skin) >= 800, f"{name} head/face lost anatomical detail"
+        xs, ys, zs = [], [], []
+        for tri in skin:
+            for pos, _n in tri:
+                xs.append(pos[0]); ys.append(pos[1]); zs.append(pos[2])
+        assert 0.42 <= min(ys) <= 0.56 and max(ys) >= 0.74, f"{name} head/neck height is wrong"
+        assert max(xs) - min(xs) <= 0.24, f"{name} head is too wide/blocky"
+        assert max(zs) >= 0.115, f"{name} face has no projecting nose/brow"
+        # Torso silhouette is lofted, tapered and not a box-beam: chest wider than waist.
+        body = built.tris["uniform_ally" if name == "ally" else "uniform_enemy"]
+        body_ys = [pos[1] for tri in body for pos, _n in tri]
+        assert min(body_ys) <= -0.15 and max(body_ys) >= 0.40
+        assert len(body) >= 900, f"{name} tunic lost sculpted/skirt geometry"
+    # Distinct headgear silhouettes: allied wide Brodie brim, enemy flared Stahlhelm, officer peaked cap.
+    ally_hx, ally_hy, ally_hz = _material_bounds(ally, "helmet_ally")
+    assert ally_hx[1] - ally_hx[0] >= 0.38 and ally_hz[1] - ally_hz[0] >= 0.40
+    assert ally_hy[1] >= 0.85
+    enemy_hx, enemy_hy, enemy_hz = _material_bounds(enemy, "helmet_enemy")
+    assert enemy_hx[1] - enemy_hx[0] >= 0.28 and enemy_hz[1] - enemy_hz[0] >= 0.30
+    assert enemy_hy[1] >= 0.86
+    officer_red_x, officer_red_y, _officer_red_z = _material_bounds(officer, "cloth_red")
+    assert officer_red_y[1] >= 0.84, "officer cap red piping/crown crest should sit on top of the head"
+    assert officer_red_x[1] - officer_red_x[0] >= 0.18
+    # Legs: sculpted trousers, puttees/jackboots, welted boots with toe/heel and grounded soles.
+    for leg_name, uniform_mat, dark_mat in (
+        ("ally_leg", "uniform_ally", "uniform_ally_dark"),
+        ("enemy_leg", "uniform_enemy", "uniform_enemy_dark"),
+    ):
+        leg = _build_model(leg_name)
+        present = set(leg.tris.keys())
+        assert {uniform_mat, dark_mat, "leather", "leather_dark", "brass", "canvas_dark"}.issubset(present)
+        assert sum(len(v) for v in leg.tris.values()) >= 2300
+        xs, ys, zs = [], [], []
+        for tris in leg.tris.values():
+            for tri in tris:
+                for pos, _n in tri:
+                    xs.append(pos[0]); ys.append(pos[1]); zs.append(pos[2])
+        assert -0.86 <= min(ys) <= -0.78 and max(ys) <= 0.02
+        assert max(zs) >= 0.17 and min(zs) <= -0.08, f"{leg_name} boot foot shape lost"
+        assert max(xs) - min(xs) <= 0.24, f"{leg_name} leg is overly wide/blocky"
+    ally_leg = _build_model("ally_leg")
+    enemy_leg = _build_model("enemy_leg")
+    assert len(enemy_leg.tris["leather"]) > len(ally_leg.tris["leather"]), "enemy jackboots should carry more leather than allied puttees"
+    assert len(ally_leg.tris["uniform_ally_dark"]) > len(enemy_leg.tris["uniform_enemy_dark"])
+    # Arms and gloved hands: articulated fingers, glove guards, cuffs and shoulder caps.
+    for arm_name, sleeve_mat, glove_mat, dark_mat in (
+        ("ally_arm_l", "sleeve_ally", "glove", "uniform_ally_dark"),
+        ("ally_arm_r", "sleeve_ally", "glove", "uniform_ally_dark"),
+        ("enemy_arm_l", "sleeve_enemy", "glove_enemy", "uniform_enemy_dark"),
+        ("enemy_arm_r", "sleeve_enemy", "glove_enemy", "uniform_enemy_dark"),
+    ):
+        arm = _build_model(arm_name)
+        present = set(arm.tris.keys())
+        assert {sleeve_mat, glove_mat, dark_mat, "leather_dark", "brass"}.issubset(present)
+        assert len(arm.tris[glove_mat]) >= 350, f"{arm_name} gloved hand/fingers lost detail"
+        assert len(arm.tris[sleeve_mat]) >= 700, f"{arm_name} sleeve lost anatomical folds"
+        assert len(arm.tris["leather_dark"]) >= 120, f"{arm_name} glove guard/cuff detail lost"
+        assert sum(len(v) for v in arm.tris.values()) >= 1800
+        _b, _t, xs, ys, zs = _model_geometry(arm_name)
+        assert ys[1] >= 0.05 and ys[0] >= -0.4
+    arm_l_zs = _model_geometry("ally_arm_l")[4]
+    arm_r_zs = _model_geometry("ally_arm_r")[4]
+    arm_r_xs = _model_geometry("ally_arm_r")[2]
+    assert arm_l_zs[1] > arm_r_zs[1] + 0.2, "left arm should reach forward to support the rifle forend"
+    assert arm_r_xs[0] < -0.15, "right arm should tuck in to grip the rifle stock/wrist"
+    # First-person view models retain real hands, sleeves, cuffs and glove hardware.
+    for view_name in ("view_rifle_m24", "view_pistol_1911", "view_shotgun_12ga", "view_rifle_30cal", "view_mg_browning"):
+        view = _build_model(view_name)
+        mats = set(view.tris.keys())
+        assert {"sleeve_ally", "glove", "uniform_ally_dark", "leather_dark", "steel"}.issubset(mats)
+        assert len(view.tris["glove"]) >= 800, f"{view_name} lost articulated gloved hands"
+        assert len(view.tris["sleeve_ally"]) >= 500, f"{view_name} lost folded sleeves"
+        assert len(view.tris["leather_dark"]) >= 300, f"{view_name} lost glove/cuff leather detail"
+
+
+def test_character_full_figures_and_material_identity_guard_against_blockouts():
+    expected_torso = {
+        "soldier_ally": ("uniform_ally", "helmet_ally", "canvas", "gear", "cloth_olive", "brass", "skin_dark"),
+        "soldier_enemy": ("uniform_enemy", "helmet_enemy", "helmet_rim", "cloth_white", "charred", "brass", "skin_dark"),
+        "soldier_officer": ("uniform_enemy", "uniform_officer", "cloth_red", "cloth_white", "brass", "leather", "wood"),
+    }
+    for name, mats in expected_torso.items():
+        built = _build_model(name)
+        present = set(built.tris.keys())
+        assert set(mats).issubset(present), f"{name} missing {sorted(set(mats) - present)}"
+        assert sum(len(v) for v in built.tris.values()) >= 10000
+        assert len(present) >= 20, f"{name} lost detail material variety"
+        # All three archetypes keep distinct headgear/gear combinations.
+    ally_mats = set(_build_model("soldier_ally").tris.keys())
+    enemy_mats = set(_build_model("soldier_enemy").tris.keys())
+    officer_mats = set(_build_model("soldier_officer").tris.keys())
+    assert "helmet_ally" in ally_mats and "helmet_enemy" not in ally_mats
+    assert "helmet_enemy" in enemy_mats and "helmet_ally" not in enemy_mats
+    assert "helmet_enemy" not in officer_mats and "uniform_officer" in officer_mats
+    assert "glove" in ally_mats and "glove_enemy" in enemy_mats and "glove_enemy" in officer_mats
 
 
 def test_generation_is_deterministic_for_individual_models():

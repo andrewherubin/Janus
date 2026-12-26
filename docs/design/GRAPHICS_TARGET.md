@@ -271,6 +271,52 @@ falling back cleanly when a shader or texture is absent.
   fog length 128 m, camera far plane 480 m, terrain/water wetness tied to the
   active weather preset. Forward+ settings and SSR/SSIL/SDFGI policy unchanged.
 
+## Character Realism Pass (2026-12-26)
+
+The procedural character set was rebuilt from primitive-looking mannequins into
+anatomically layered, grounded WWII soldiers while preserving the modular
+contract used by the mission rig and 3D preview.
+
+- **Coverage:** 9 modular parts (`ally_torso`, `ally_leg`, `ally_arm_l/r`,
+  `enemy_torso`, `enemy_leg`, `enemy_arm_l/r`, `officer_torso`), 3 composed
+  full soldiers (`soldier_ally/enemy/officer`), and 5 first-person view
+  arms/weapons (`view_*`).
+- **Anatomy/silhouette:** smooth `loft`/`sweep` surfaces replace box-beam
+  torsos/limbs; cranium, jaw, chin, cheekbones, brow ridge, nose, lips, eyes,
+  ears and neck with style-varied facial structure; deltoid/bicep/forearm
+  taper, elbow/cuff/sleeve folds and watch; articulated gloved hands with
+  palms, back-of-hand leather guards, thumbs and three-segment fingers curled
+  around grips/forend; thigh/knee/calf trouser taper; boots with welted soles,
+  heels, toe caps, laces/eyelets and ankle straps.
+- **Uniform/gear:** tunic collars, lapels, placket, buttons, chest/hip pockets
+  and flaps, belt/buckle/keepers, ammunition pouches, Y-straps/suspenders,
+  chest bandolier/rank patches; allied Brodie helmet (wide brim, rim band,
+  net/scrim, chinstrap), enemy Stahlhelm (flared skirt, visor lip, lugs,
+  net/canvas strips, chinstrap), officer peaked cap (band, crown, leather
+  visor, piping, gold cord, badge/cockade); packs/bedroll/mess tin, canteen,
+  bread/gas-mask bags, entrenching tool, bayonet/scabbard, grenades, officer
+  map case/rolled documents, binoculars and holster; allied puttees vs enemy
+  tall leather jackboots.
+- **Compatibility:** model names/registry order, native ~1.70 m scale,
+  feet-on-ground origin, humanoid +Z facing, torso/leg/arm attachment origins,
+  all existing embedded material names (no new material names), primitive
+  preview/mission fallbacks and deterministic stdlib-only output / `--check`.
+- **Budgets:** 54-model set 218,290 triangles / 16,412,549 bytes (~16.4 MB)
+  against 300k-triangle / 20 MB caps; character assets 87,840 triangles /
+  ~6.9 MB; composed full soldiers use a same-silhouette LOD path (10.5k-11.2k
+  triangles, 825-872 KB per OBJ) and remain under the 1.2 MB per-OBJ cap.
+- **Verification:** `test_build_3d_assets.py` (16 tests) and
+  `tests/unit/model_assets_test.gd` (24-file/214-test GDScript suite) guard
+  anatomy detail counts, facial/headgear extents, boot/leg proportions,
+  glove/finger geometry, arm grip poses, full-figure material variety and
+  anti-blockout budgets; clean `godot --headless --path . --import --quit`
+  imports all 54 OBJs (54 `.obj.import`, 0 `valid=false`, 0 import errors).
+- **Remaining limits:** procedural mid-poly geometry without skeletal rigs,
+  weight painting, cloth/hair/skin shaders beyond existing material recipes,
+  scanned likenesses or facial blendshapes; non-character assets were not
+  changed by this pass; manual GPU visual QA on reference hardware remains
+  pending.
+
 ## Verification
 
 Automated structural/behavioural checks:
@@ -293,7 +339,13 @@ Automated structural/behavioural checks:
   particle budget across all three presets, shell smoke/fire glow animation,
   gameplay clearance and flat playable slab preservation.
 - `tests/unit/model_assets_test.gd`: imported model/material coverage, map
-  bounds/spread, world build and spawn/objective/extraction/enemy clearance.
+  bounds/spread, world build and spawn/objective/extraction/enemy clearance,
+  plus character anatomy/uniform/headgear/boot/glove and silhouette/proportion
+  regression guards and full-figure anti-blockout checks.
+- `game/tests/unit/tools/test_build_3d_assets.py`: deterministic generator
+  registry/material/palette/UV/orientation checks, loft/sweep/lathe/ring/rock
+  topology, character anatomy/uniform/silhouette guards, 300k-triangle / 20 MB
+  total budgets and committed-asset `--check` sync.
 - `tests/unit/mission_hud_test.gd`: compact HUD layout/size bounds, edge
   anchors/margins, pointer-transparent controls, muted palette, objective
   tracker and eliminate count, vitals/low-health/downed/KIA + vignette,
@@ -338,8 +390,9 @@ hardware with:
    vignette/direction and markers must stay legible without blocking the view.
    Automated tests (`tests/unit/mission_hud_test.gd`) do not replace this
    visual check.
-5. Enemy/ally animation review for foot sliding, arm/gun separation, flinch
-   readability, corpse/dropped rifle placement.
+5. Enemy/ally/officer character review: anatomy/uniform/headgear silhouettes,
+   gloved hand/grip legibility, boot/puttee read, foot sliding, arm/gun
+   separation, flinch readability, corpse/dropped rifle placement.
 6. Menu UI visual QA (Boot, Hub, Armory, Lobby, Results, Settings) at
    1280x720 and 1920x1080: backdrop/grain subtlety, contrast of chips/panels,
    hover/pressed/focus/disabled visibility, 3D preview framing, reveal modal,
@@ -355,6 +408,8 @@ hardware with:
   density, shadow quality) wired to Settings.
 - Measured profiling on reference hardware and LOD/culling pass (V1-027).
 - Optional high-end SSR/SSIL path behind quality settings.
-- Skeletal/rigged character exports or improved procedural limb articulation.
+- Skeletal/rigged character exports or improved procedural limb articulation
+  (procedural modular character anatomy/gear was revamped 2026-12-26; skeletal
+  rigs/weighted animation and facial variants remain future work).
 - Enterable hero structures, destructible cover, audio/SFX synchronized to
   ambient battle events.

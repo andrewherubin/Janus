@@ -402,6 +402,29 @@ func _face_count(model_name: String) -> int:
 	return count
 
 
+func _material_bounds(mesh: Mesh, mat_name: String) -> AABB:
+	var found := false
+	var box := AABB()
+	for i in range(mesh.get_surface_count()):
+		var mat = mesh.surface_get_material(i)
+		if not (mat is StandardMaterial3D):
+			continue
+		if str((mat as StandardMaterial3D).resource_name) != mat_name:
+			continue
+		var arrays: Array = mesh.surface_get_arrays(i)
+		if arrays.size() <= Mesh.ARRAY_VERTEX or arrays[Mesh.ARRAY_VERTEX] == null:
+			continue
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for v in verts:
+			if not found:
+				box = AABB(v, Vector3.ZERO)
+				found = true
+			else:
+				box = box.expand(v)
+	assert_true(found, "missing geometry for material %s" % mat_name)
+	return box
+
+
 func test_detailed_models_have_enriched_materials_and_triangle_density() -> void:
 	var expected_materials := {
 		"village_house": ["stone", "stone_dark", "wood", "metal_rust", "moss", "grass", "lens_amber"],
@@ -413,7 +436,17 @@ func test_detailed_models_have_enriched_materials_and_triangle_density() -> void
 		"wrecked_truck": ["glass_dark", "brass", "grass", "wood_dark"],
 		"rifle_m24": ["wood_light", "wood_dark", "steel_light", "brass", "leather"],
 		"mg_browning": ["barrel_green", "metal_rust", "brass", "gear_dark", "canvas"],
-		"soldier_enemy": ["brass", "cloth_white", "helmet_rim", "skin_dark", "charred"],
+		"view_rifle_m24": ["sleeve_ally", "glove", "uniform_ally_dark", "leather_dark", "brass", "steel"],
+		"ally_torso": ["uniform_ally", "uniform_ally_dark", "helmet_ally", "helmet_rim", "skin", "skin_dark", "canvas", "gear", "brass", "cloth_olive", "leather_dark"],
+		"enemy_torso": ["uniform_enemy", "uniform_enemy_dark", "helmet_enemy", "helmet_rim", "skin", "skin_dark", "cloth_white", "charred", "brass", "canvas", "gear"],
+		"officer_torso": ["uniform_enemy", "uniform_officer", "cloth_red", "cloth_white", "brass", "leather", "wood", "skin_dark", "leather_dark"],
+		"ally_leg": ["uniform_ally", "uniform_ally_dark", "leather", "leather_dark", "brass", "canvas_dark"],
+		"enemy_leg": ["uniform_enemy", "uniform_enemy_dark", "leather", "leather_dark", "brass"],
+		"ally_arm_l": ["sleeve_ally", "glove", "uniform_ally_dark", "leather_dark", "brass", "cloth_olive"],
+		"enemy_arm_r": ["sleeve_enemy", "glove_enemy", "uniform_enemy_dark", "leather_dark", "brass"],
+		"soldier_enemy": ["brass", "cloth_white", "helmet_rim", "skin_dark", "charred", "uniform_enemy", "helmet_enemy"],
+		"soldier_ally": ["brass", "canvas", "cloth_olive", "gear", "glove", "sleeve_ally", "helmet_ally"],
+		"soldier_officer": ["brass", "cloth_red", "cloth_white", "leather", "wood", "glove_enemy", "uniform_officer"],
 	}
 	for model_name in expected_materials.keys():
 		var mesh := _load_mesh(str(model_name))
@@ -426,8 +459,23 @@ func test_detailed_models_have_enriched_materials_and_triangle_density() -> void
 	var minimum_faces := {
 		"rifle_m24": 900,
 		"mg_browning": 2500,
-		"view_rifle_m24": 3000,
-		"soldier_enemy": 9000,
+		"view_rifle_m24": 3300,
+		"view_pistol_1911": 3000,
+		"view_mg_browning": 5000,
+		"view_shotgun_12ga": 3800,
+		"view_rifle_30cal": 3800,
+		"ally_torso": 6500,
+		"enemy_torso": 6500,
+		"officer_torso": 6000,
+		"ally_leg": 2100,
+		"enemy_leg": 2100,
+		"ally_arm_l": 1600,
+		"ally_arm_r": 1600,
+		"enemy_arm_l": 1600,
+		"enemy_arm_r": 1600,
+		"soldier_ally": 10000,
+		"soldier_enemy": 10000,
+		"soldier_officer": 10000,
 		"crate": 1300,
 		"village_house": 6000,
 		"chapel": 9000,
@@ -442,6 +490,113 @@ func test_detailed_models_have_enriched_materials_and_triangle_density() -> void
 	for model_name in minimum_faces.keys():
 		var faces := _face_count(str(model_name))
 		assert_greater(faces, int(minimum_faces[model_name]) - 1, "model lost geometry detail: %s" % str(model_name))
+
+
+func test_character_models_have_realistic_anatomy_and_distinct_silhouettes() -> void:
+	var ally_torso := _load_mesh("ally_torso")
+	var enemy_torso := _load_mesh("enemy_torso")
+	var officer_torso := _load_mesh("officer_torso")
+	assert_is_not_null(ally_torso)
+	assert_is_not_null(enemy_torso)
+	assert_is_not_null(officer_torso)
+	if ally_torso == null or enemy_torso == null or officer_torso == null:
+		return
+	# Lofted, tapered torsos with complete head/neck rather than oversized block figures.
+	for torso_v in [ally_torso, enemy_torso, officer_torso]:
+		var torso := torso_v as Mesh
+		var tb: AABB = torso.get_aabb()
+		assert_greater(tb.size.y, 1.0, "torso+head height should be anatomical")
+		assert_less(tb.size.y, 1.15, "torso+head should stay human-scale")
+		assert_greater(tb.size.x, 0.45)
+		assert_less(tb.size.x, 0.75)
+		assert_greater(tb.size.z, 0.42)
+		var skin := _material_bounds(torso, "skin")
+		assert_greater_equal(skin.position.y, 0.40, "neck should connect into the collar")
+		assert_greater(skin.end.y, 0.74, "head should reach under the headgear")
+		assert_less(skin.size.x, 0.25, "head should not be an oversized block")
+		assert_greater(skin.end.z, 0.11, "face should have projecting brow/nose geometry")
+		var dark_skin := _material_bounds(torso, "skin_dark")
+		assert_greater(dark_skin.end.z, 0.09, "facial shading/features should sit on the face")
+	# Distinct headgear silhouettes: wide Brodie brim, flared Stahlhelm skirt, peaked officer cap.
+	var ally_helmet := _material_bounds(ally_torso, "helmet_ally")
+	assert_greater(ally_helmet.size.x, 0.36, "allied Brodie helmet should have a wide brim")
+	assert_greater(ally_helmet.size.z, 0.38)
+	assert_greater(ally_helmet.end.y, 0.84)
+	var ally_rim := _material_bounds(ally_torso, "helmet_rim")
+	assert_greater(ally_rim.size.x, 0.36, "Brodie rim band should wrap the brim")
+	var enemy_helmet := _material_bounds(enemy_torso, "helmet_enemy")
+	assert_greater(enemy_helmet.size.x, 0.28, "Stahlhelm should have a flared shell")
+	assert_greater(enemy_helmet.size.z, 0.30)
+	assert_greater(enemy_helmet.end.y, 0.85)
+	var cap_red := _material_bounds(officer_torso, "cloth_red")
+	assert_greater(cap_red.end.y, 0.84, "officer cap piping/crest should crown the head")
+	assert_greater(cap_red.size.x, 0.18)
+	var cap_visor := _material_bounds(officer_torso, "leather_dark")
+	assert_greater(cap_visor.end.y, 0.72, "officer peaked cap should include a leather visor/cap hardware")
+	# Legs: sculpted trousers, allied puttees vs enemy tall jackboots, grounded welted boots.
+	for pair in [
+		["ally_leg", "uniform_ally", "uniform_ally_dark"],
+		["enemy_leg", "uniform_enemy", "uniform_enemy_dark"],
+	]:
+		var leg := _load_mesh(str(pair[0]))
+		assert_is_not_null(leg)
+		if leg == null:
+			continue
+		var leg_mats := _material_names(leg)
+		for mat in [str(pair[1]), str(pair[2]), "leather", "leather_dark", "brass", "canvas_dark"]:
+			assert_true(leg_mats.has(mat), "%s missing material %s" % [str(pair[0]), mat])
+		var lb := leg.get_aabb()
+		assert_greater(lb.size.y, 0.78, "leg should extend from hip to sole")
+		assert_less(lb.size.y, 0.90)
+		assert_greater(lb.size.z, 0.25, "boot should have a real toe/heel footprint")
+		assert_greater(lb.end.z, 0.17, "boot toe should project forward")
+		assert_less(lb.position.z, -0.07, "boot heel should project backward")
+		assert_less(lb.size.x, 0.24, "leg should not be a wide block")
+		assert_less(lb.end.y, 0.03, "hip origin should stay at leg top")
+	var ally_leg := _load_mesh("ally_leg")
+	var enemy_leg := _load_mesh("enemy_leg")
+	if ally_leg != null and enemy_leg != null:
+		var ally_boot := _material_bounds(ally_leg, "canvas_dark")
+		var enemy_boot := _material_bounds(enemy_leg, "leather")
+		assert_greater(ally_boot.end.y, -0.60, "allied puttee wraps should rise up the calf")
+		assert_greater(enemy_boot.size.y, 0.25, "enemy tall jackboot shaft should cover the calf")
+	# Arms/gloved hands: sculpted taper, forward-support/trigger-grip poses, articulated glove detail.
+	for pair in [
+		["ally_arm_l", "sleeve_ally", "glove", "uniform_ally_dark"],
+		["ally_arm_r", "sleeve_ally", "glove", "uniform_ally_dark"],
+		["enemy_arm_l", "sleeve_enemy", "glove_enemy", "uniform_enemy_dark"],
+		["enemy_arm_r", "sleeve_enemy", "glove_enemy", "uniform_enemy_dark"],
+	]:
+		var arm := _load_mesh(str(pair[0]))
+		assert_is_not_null(arm)
+		if arm == null:
+			continue
+		var arm_mats := _material_names(arm)
+		for mat in [str(pair[1]), str(pair[2]), str(pair[3]), "leather_dark", "brass", "cloth_olive" if str(pair[2]) == "glove" else "gear_dark"]:
+			assert_true(arm_mats.has(mat), "%s missing material %s" % [str(pair[0]), mat])
+		var ab := arm.get_aabb()
+		assert_greater(ab.size.y, 0.35)
+		assert_less(ab.size.x, 0.65)
+		var glove_box := _material_bounds(arm, str(pair[2]))
+		assert_greater(glove_box.size.length(), 0.10, "glove hand/fingers should be a real volume")
+		assert_greater(_face_count(str(pair[0])), 1599)
+	var arm_l := _load_mesh("ally_arm_l")
+	var arm_r := _load_mesh("ally_arm_r")
+	if arm_l != null and arm_r != null:
+		assert_greater(arm_l.get_aabb().end.z, arm_r.get_aabb().end.z + 0.2, "left arm should reach forward to support the forend")
+		assert_less(arm_r.get_aabb().position.x, -0.15, "right arm should tuck inward to grip the stock")
+	# First-person view models include gloved articulated hands and cuffed sleeves.
+	for view_name in ["view_rifle_m24", "view_pistol_1911", "view_mg_browning", "view_shotgun_12ga", "view_rifle_30cal"]:
+		var view := _load_mesh(str(view_name))
+		assert_is_not_null(view)
+		if view == null:
+			continue
+		var view_mats := _material_names(view)
+		for mat in ["sleeve_ally", "glove", "uniform_ally_dark", "leather_dark", "brass", "steel"]:
+			assert_true(view_mats.has(mat), "%s missing first-person hand material %s" % [str(view_name), mat])
+		var glove_box := _material_bounds(view, "glove")
+		assert_greater(glove_box.size.x, 0.18, "first-person hands should straddle the weapon")
+		assert_greater(glove_box.size.z, 0.25)
 
 
 func test_detailed_models_preserve_scale_and_character_bounds() -> void:
