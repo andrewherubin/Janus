@@ -8,25 +8,35 @@ var _status: Label
 func _ready() -> void:
 	var bg := ColorRect.new()
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.color = Color(0.07, 0.08, 0.09, 1)
+	bg.color = Color(0.07, 0.08, 0.07, 1)
 	add_child(bg)
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	margin.add_theme_constant_override("margin_left", 48)
-	margin.add_theme_constant_override("margin_top", 48)
+	margin.add_theme_constant_override("margin_top", 40)
 	margin.add_theme_constant_override("margin_right", 48)
-	margin.add_theme_constant_override("margin_bottom", 48)
+	margin.add_theme_constant_override("margin_bottom", 40)
 	add_child(margin)
+
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.12, 0.14, 0.12, 0.95)
+	style.border_color = Color(0.45, 0.48, 0.36, 1)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(2)
+	style.set_content_margin_all(20)
+	panel.add_theme_stylebox_override("panel", style)
+	margin.add_child(panel)
 
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 12)
-	margin.add_child(vbox)
+	panel.add_child(vbox)
 
 	var title := Label.new()
 	title.name = "Title"
 	title.text = "RESULTS"
-	title.add_theme_font_size_override("font_size", 36)
+	title.add_theme_font_size_override("font_size", 40)
 	vbox.add_child(title)
 
 	_status = Label.new()
@@ -47,12 +57,7 @@ func _ready() -> void:
 
 	var lines: Array[String] = []
 	var result := str(GameState.last_result)
-	var title_node := get_node_or_null("MarginContainer/VBoxContainer/Title") as Label
-	# title is first child in vbox; easier set directly
-	for child in margin.get_node("VBoxContainer").get_children():
-		if child is Label and child.name == "Title":
-			title_node = child
-			break
+	var title_node := title
 	if GameState.active_contract != null:
 		var mission_name := _mission_name_for_contract(GameState.active_contract.id)
 		lines.append("Contract: %s (%s)" % [GameState.active_contract.id, mission_name])
