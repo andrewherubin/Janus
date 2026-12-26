@@ -370,16 +370,64 @@ func _build_players() -> void:
 		body.shape = capsule
 		player.add_child(body)
 
-		var mesh := MeshInstance3D.new()
-		var cap_mesh := CapsuleMesh.new()
-		cap_mesh.radius = 0.35
-		cap_mesh.height = 1.4
-		mesh.mesh = cap_mesh
-		var mat := StandardMaterial3D.new()
 		var is_local := peer_id == (multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 1)
-		mat.albedo_color = Color(0.2, 0.45, 0.9, 1.0) if not is_local else Color(0.3, 0.8, 0.4, 1.0)
-		mesh.material_override = mat
+		var mesh := Node3D.new()
 		player.add_child(mesh)
+		var body_col := Color(0.2, 0.45, 0.9, 1.0) if not is_local else Color(0.3, 0.8, 0.4, 1.0)
+		var uniform := StandardMaterial3D.new()
+		uniform.albedo_color = body_col
+		var torso := MeshInstance3D.new()
+		var tmesh := BoxMesh.new()
+		tmesh.size = Vector3(0.45, 0.65, 0.25)
+		torso.mesh = tmesh
+		torso.material_override = uniform
+		torso.position = Vector3(0, 0.15, 0)
+		mesh.add_child(torso)
+		var head := MeshInstance3D.new()
+		var hmesh := BoxMesh.new()
+		hmesh.size = Vector3(0.3, 0.28, 0.3)
+		head.mesh = hmesh
+		var hmat := StandardMaterial3D.new()
+		hmat.albedo_color = Color(0.78, 0.67, 0.56, 1.0)
+		head.material_override = hmat
+		head.position = Vector3(0, 0.65, 0)
+		mesh.add_child(head)
+		var helmet := MeshInstance3D.new()
+		var helmet_mesh := BoxMesh.new()
+		helmet_mesh.size = Vector3(0.34, 0.16, 0.34)
+		helmet.mesh = helmet_mesh
+		var helmet_mat := StandardMaterial3D.new()
+		helmet_mat.albedo_color = Color(0.28, 0.33, 0.24, 1.0)
+		helmet.material_override = helmet_mat
+		helmet.position = Vector3(0, 0.78, 0)
+		mesh.add_child(helmet)
+		for sx in [-0.13, 0.13]:
+			var leg := MeshInstance3D.new()
+			var lmesh := BoxMesh.new()
+			lmesh.size = Vector3(0.16, 0.6, 0.18)
+			leg.mesh = lmesh
+			var lmat := StandardMaterial3D.new()
+			lmat.albedo_color = Color(0.26, 0.28, 0.24, 1.0)
+			leg.material_override = lmat
+			leg.position = Vector3(sx, -0.45, 0)
+			mesh.add_child(leg)
+		for sx2 in [-0.3, 0.3]:
+			var arm := MeshInstance3D.new()
+			var amesh := BoxMesh.new()
+			amesh.size = Vector3(0.12, 0.45, 0.14)
+			arm.mesh = amesh
+			arm.material_override = uniform
+			arm.position = Vector3(sx2, 0.15, 0)
+			mesh.add_child(arm)
+		var gun := MeshInstance3D.new()
+		var gmesh := BoxMesh.new()
+		gmesh.size = Vector3(0.08, 0.08, 0.45)
+		gun.mesh = gmesh
+		var gmat := StandardMaterial3D.new()
+		gmat.albedo_color = Color(0.15, 0.15, 0.15, 1.0)
+		gun.material_override = gmat
+		gun.position = Vector3(0.28, 0.2, -0.25)
+		mesh.add_child(gun)
 
 		var name_label := Label3D.new()
 		var pname := "P%d" % peer_id
