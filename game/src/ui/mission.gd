@@ -25,6 +25,8 @@ var _hud_prompt: Label
 var _objective_areas: Array[Area3D] = []
 var _objective_markers: Array[Node3D] = []
 var _extraction_area: Area3D
+var _extraction_mat: StandardMaterial3D
+var _extraction_label: Label3D
 var _near_objective_index := -1
 var _near_extraction := false
 var _enemies: Array[Dictionary] = []
@@ -415,9 +417,9 @@ func _build_extraction() -> void:
 	cyl.bottom_radius = 2.0
 	cyl.height = 0.2
 	mesh_instance.mesh = cyl
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.2, 0.7, 0.3, 0.9)
-	mesh_instance.material_override = mat
+	_extraction_mat = StandardMaterial3D.new()
+	_extraction_mat.albedo_color = Color(0.45, 0.45, 0.45, 0.9)
+	mesh_instance.material_override = _extraction_mat
 	marker.add_child(mesh_instance)
 
 	var pole := MeshInstance3D.new()
@@ -438,13 +440,12 @@ func _build_extraction() -> void:
 	_extraction_area.add_child(shape)
 	marker.add_child(_extraction_area)
 
-	var label := Label3D.new()
-	label.text = "EXTRACTION POINT
-(Hold E when objectives complete)"
-	label.position = Vector3(0, 2.8, 0)
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.modulate = Color(0.7, 1.0, 0.7, 1.0)
-	marker.add_child(label)
+	_extraction_label = Label3D.new()
+	_extraction_label.text = "EXTRACTION POINT (LOCKED)"
+	_extraction_label.position = Vector3(0, 2.8, 0)
+	_extraction_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_extraction_label.modulate = Color(0.9, 0.8, 0.6, 1.0)
+	marker.add_child(_extraction_label)
 
 
 func _build_enemies() -> void:
@@ -1592,7 +1593,13 @@ func _refresh_hud() -> void:
 		var obj: ObjectiveData = GameState.objectives[i]
 		var done := "DONE" if obj.is_completed() else "TODO"
 		lines.append("[%s] %d. %s" % [done, i + 1, obj.description])
-	lines.append("Extraction: %s" % ("READY" if GameState.can_extract() else "LOCKED"))
+	var can_extract := GameState.can_extract()
+	lines.append("Extraction: %s" % ("READY" if can_extract else "LOCKED"))
+	if _extraction_mat != null:
+		_extraction_mat.albedo_color = Color(0.2, 0.75, 0.3, 0.95) if can_extract else Color(0.45, 0.45, 0.45, 0.9)
+	if _extraction_label != null:
+		_extraction_label.text = "EXTRACTION POINT (READY - Hold E)" if can_extract else "EXTRACTION POINT (LOCKED)"
+		_extraction_label.modulate = Color(0.7, 1.0, 0.7, 1.0) if can_extract else Color(0.9, 0.8, 0.6, 1.0)
 	var hp_parts: Array[String] = []
 	for peer_id in _player_hp_by_peer.keys():
 		var pid := int(peer_id)

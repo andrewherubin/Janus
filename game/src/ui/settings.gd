@@ -1,6 +1,6 @@
 extends Control
 
-## Simple playtest settings/controls screen.
+## Settings / controls screen.
 
 var _sens_label: Label
 var _sens_slider: HSlider
@@ -16,32 +16,53 @@ func _ready() -> void:
 func _build_ui() -> void:
 	var bg := ColorRect.new()
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.color = Color(0.07, 0.08, 0.09, 1)
+	bg.color = Color(0.07, 0.08, 0.07, 1)
 	add_child(bg)
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	margin.add_theme_constant_override("margin_left", 48)
-	margin.add_theme_constant_override("margin_top", 24)
+	margin.add_theme_constant_override("margin_top", 28)
 	margin.add_theme_constant_override("margin_right", 48)
-	margin.add_theme_constant_override("margin_bottom", 24)
+	margin.add_theme_constant_override("margin_bottom", 28)
 	add_child(margin)
 
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.12, 0.14, 0.12, 0.95)
+	style.border_color = Color(0.45, 0.48, 0.36, 1)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(2)
+	style.set_content_margin_all(20)
+	panel.add_theme_stylebox_override("panel", style)
+	margin.add_child(panel)
+
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 10)
-	margin.add_child(vbox)
+	vbox.add_theme_constant_override("separation", 12)
+	panel.add_child(vbox)
 
 	var title := Label.new()
 	title.text = "SETTINGS / CONTROLS"
-	title.add_theme_font_size_override("font_size", 32)
+	title.add_theme_font_size_override("font_size", 34)
+	title.add_theme_color_override("font_color", Color(0.91, 0.84, 0.58, 1))
 	vbox.add_child(title)
+
+	var controls_title := Label.new()
+	controls_title.text = "Controls"
+	controls_title.add_theme_font_size_override("font_size", 20)
+	controls_title.add_theme_color_override("font_color", Color(0.90, 0.90, 0.84, 1))
+	vbox.add_child(controls_title)
 
 	var controls := Label.new()
 	controls.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	controls.text = "Controls: WASD move | Mouse look | LMB shoot | R reload | E interact | Esc abort/back"
+	controls.text = "WASD  Move\nMouse  Look\nLeft Click  Shoot\nR  Reload\nE (Hold)  Interact / Capture / Revive / Extract\nEsc  Abort mission / Back"
 	vbox.add_child(controls)
 
+	var sep := HSeparator.new()
+	vbox.add_child(sep)
+
 	_sens_label = Label.new()
+	_sens_label.add_theme_font_size_override("font_size", 18)
 	vbox.add_child(_sens_label)
 
 	_sens_slider = HSlider.new()
@@ -49,27 +70,37 @@ func _build_ui() -> void:
 	_sens_slider.max_value = 2.0
 	_sens_slider.step = 0.05
 	_sens_slider.value = 1.0
-	_sens_slider.custom_minimum_size = Vector2(320, 24)
+	_sens_slider.custom_minimum_size = Vector2(420, 28)
 	_sens_slider.value_changed.connect(_on_sensitivity_changed)
 	vbox.add_child(_sens_slider)
 
 	_fullscreen = CheckButton.new()
-	_fullscreen.text = "Fullscreen"
+	_fullscreen.text = "Fullscreen (recommended)"
 	_fullscreen.toggled.connect(_on_fullscreen_toggled)
 	vbox.add_child(_fullscreen)
+
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 8)
+	vbox.add_child(actions)
 
 	var save_btn := Button.new()
 	save_btn.text = "Save Settings"
 	save_btn.pressed.connect(_save)
-	vbox.add_child(save_btn)
+	actions.add_child(save_btn)
 
 	var back_btn := Button.new()
 	back_btn.text = "Back to Hub"
 	back_btn.pressed.connect(func(): get_tree().change_scene_to_file("res://game/src/ui/hub.tscn"))
-	vbox.add_child(back_btn)
+	actions.add_child(back_btn)
+
+	var menu_btn := Button.new()
+	menu_btn.text = "Main Menu"
+	menu_btn.pressed.connect(func(): get_tree().change_scene_to_file("res://game/src/ui/boot.tscn"))
+	actions.add_child(menu_btn)
 
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.add_theme_color_override("font_color", Color(0.8, 0.86, 0.72, 1))
 	vbox.add_child(_status)
 
 
@@ -77,9 +108,9 @@ func _load_values() -> void:
 	var settings: Dictionary = GameState.profile.get("settings", {})
 	var sens := float(settings.get("mouse_sensitivity", 1.0))
 	_sens_slider.value = clampf(sens, 0.05, 2.0)
-	_fullscreen.button_pressed = bool(settings.get("fullscreen", false))
+	_fullscreen.button_pressed = bool(settings.get("fullscreen", true))
 	_update_sens_label()
-	_status.text = "Settings are saved locally."
+	_status.text = "Settings are saved locally on this PC."
 
 
 func _update_sens_label() -> void:
