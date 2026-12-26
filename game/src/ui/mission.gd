@@ -22,6 +22,7 @@ const PLAYER_HIT_INVULN := 0.35
 const PLAYER_REVIVE_HP := 40
 var _hud_status: Label
 var _hud_prompt: Label
+var _hud_waypoint: Label
 var _objective_areas: Array[Area3D] = []
 var _objective_markers: Array[Node3D] = []
 var _extraction_area: Area3D
@@ -678,6 +679,7 @@ func _update_feedback_fx(delta: float) -> void:
 	if _weapon_mesh != null:
 		_weapon_mesh.position = _weapon_base_pos + Vector3(0, 0, _weapon_recoil)
 		_weapon_mesh.rotation_degrees = _weapon_base_rot + Vector3(_weapon_recoil * -35.0, 0, 0)
+	_update_waypoint()
 
 
 func _maybe_spawn_reinforcements() -> void:
@@ -728,6 +730,11 @@ func _build_hud() -> void:
 	_hud_prompt.add_theme_font_size_override("font_size", 24)
 	_hud_prompt.add_theme_color_override("font_color", Color(0.95, 0.9, 0.6, 1))
 	vbox.add_child(_hud_prompt)
+
+	_hud_waypoint = Label.new()
+	_hud_waypoint.add_theme_font_size_override("font_size", 18)
+	_hud_waypoint.add_theme_color_override("font_color", Color(0.8, 0.95, 0.8, 1))
+	vbox.add_child(_hud_waypoint)
 
 	var help := Label.new()
 	help.text = "WASD move | Mouse look | LMB shoot | R reload | E interact | Esc abort"
@@ -1254,6 +1261,7 @@ func _apply_enemy_damage(enemy_index: int, hp: int, alive: bool, damage: int) ->
 		_hit_marker_timer = 0.35
 		var node := enemy.get("node") as Node3D
 		if node != null:
+			_spawn_death_marker(node.global_position, enemy_name)
 			node.visible = false
 			node.process_mode = Node.PROCESS_MODE_DISABLED
 		if _all_enemies_dead():
@@ -1703,6 +1711,54 @@ func _default_player_hp() -> int:
 	return 100
 
 
+func _update_waypoint() -> void:
+	if _hud_waypoint == null or _player == null:
+		return
+	var target_pos := Vector3.ZERO
+	var label := ""
+	var next_obj := -1
+	for i in range(GameState.objectives.size()):
+		if not GameState.objectives[i].is_completed():
+			next_obj = i
+			break
+	if next_obj >= 0 and next_obj < _objective_markers.size():
+		target_pos = (_objective_markers[next_obj] as Node3D).global_position
+		var kind := str(GameState.objectives[next_obj].kind).to_upper()
+		label = "Next objective: OBJ %d [%s]" % [next_obj + 1, kind]
+	elif not GameState.can_extract() and _extraction_area != null:
+		target_pos = _extraction_area.global_position
+		label = "Next: Clear remaining enemies"
+	elif _extraction_area != null:
+		target_pos = _extraction_area.global_position
+		label = "Next: Extraction"
+	else:
+		_hud_waypoint.text = ""
+		return
+	var to_target := target_pos - _player.global_position
+	to_target.y = 0.0
+	var dist := to_target.length()
+	var dir_text := ""
+	if _camera != null and dist > 0.1:
+		var cam_forward := -_camera.global_transform.basis.z
+		cam_forward.y = 0.0
+		var cam_right := _camera.global_transform.basis.x
+		cam_right.y = 0.0
+		if cam_forward.length() > 0.001 and cam_right.length() > 0.001:
+			cam_forward = cam_forward.normalized()
+			cam_right = cam_right.normalized()
+			var forward_dot := cam_forward.dot(to_target.normalized())
+			var right_dot := cam_right.dot(to_target.normalized())
+			if forward_dot > 0.5:
+				dir_text = "ahead"
+			elif forward_dot < -0.5:
+				dir_text = "behind"
+			elif right_dot > 0:
+				dir_text = "right"
+			else:
+				dir_text = "left"
+	_hud_waypoint.text = "%s | %dm %s" % [label, int(round(dist)), dir_text]
+
+
 func _refresh_hud() -> void:
 	var lines: Array[String] = []
 	var contract_id := GameState.active_contract.id if GameState.active_contract != null else "(none)"
@@ -1929,6 +1985,32 @@ func _net_shot_fx(peer_id: int, from_pos: Vector3, end_pos: Vector3, hit_enemy: 
 	if peer_id == multiplayer.get_unique_id():
 		return
 	_spawn_shot_fx(from_pos, end_pos, hit_enemy, false)
+
+
+func _spawn_death_marker(pos: Vector3, enemy_name: String) -> void:
+	var marker := Node3D.new()
+	marker.position = Vector3(pos.x, 0.05, pos.z)
+	add_child(marker)
+	var mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.8, 0.08, 0.25)
+	mesh.mesh = box
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.25, 0.25, 0.25, 1.0)
+	mesh.material_override = mat
+	marker.add_child(mesh)
+	var cross := MeshInstance3D.new()
+	var cbox := BoxMesh.new()
+	cbox.size = Vector3(0.25, 0.08, 0.8)
+	cross.mesh = cbox
+	cross.material_override = mat
+	marker.add_child(cross)
+	var label := Label3D.new()
+	label.text = "Downed: %s" % enemy_name
+	label.position = Vector3(0, 0.5, 0)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.modulate = Color(0.9, 0.8, 0.7, 1.0)
+	marker.add_child(label)
 
 
 func _spawn_shot_fx(from_pos: Vector3, end_pos: Vector3, hit_enemy: bool, is_local: bool) -> void:
