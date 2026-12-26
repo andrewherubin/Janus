@@ -36,12 +36,16 @@ python tools/validate_content.py
 python tools/build_3d_assets.py --check
 ```
 
-3D models are generated deterministically (stdlib only):
+3D models and textures are generated deterministically (stdlib only). Run both
+after asset/tool changes and before Godot tests:
 
 ```bash
 python tools/build_3d_assets.py --list
 python tools/build_3d_assets.py --out game/assets/models
 python tools/build_3d_assets.py --check
+python tools/build_textures.py --list
+python tools/build_textures.py --out game/assets/textures
+python tools/build_textures.py --check
 ```
 
 ## Run Tests

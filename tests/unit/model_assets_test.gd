@@ -44,6 +44,21 @@ const EXPECTED_MODELS: Array[String] = [
 	"rock_cluster",
 	"fence",
 	"dead_tree",
+	"barn",
+	"chapel",
+	"haystack",
+	"well",
+	"cart",
+	"telegraph_pole",
+	"tank_trap",
+	"barbed_wire",
+	"artillery",
+	"wrecked_truck",
+	"bush",
+	"hedgerow",
+	"rubble_pile",
+	"grass_tuft",
+	"stone_wall",
 ]
 
 
@@ -159,6 +174,43 @@ func test_environment_landmark_models_keep_expected_materials() -> void:
 	assert_is_not_null(ruin)
 	var ruin_mats := _material_names(ruin)
 	assert_true(ruin_mats.has("brick") and ruin_mats.has("brick_dark") and ruin_mats.has("plaster_dark") and ruin_mats.has("charred"), "ruin_wall should include brick and plaster materials")
+
+
+func test_realism_models_import_with_texture_coords_and_materials() -> void:
+	var expected := {
+		"barn": ["wood_dark", "roof", "straw", "stone"],
+		"chapel": ["plaster", "stone_dark", "roof", "roof_dark", "charred"],
+		"haystack": ["straw", "straw_dark", "bark"],
+		"well": ["stone", "stone_dark", "wood_dark", "roof"],
+		"cart": ["wood", "wood_dark", "canvas", "straw", "steel_dark"],
+		"telegraph_pole": ["bark", "wood_dark", "glass_dark", "steel_dark"],
+		"tank_trap": ["steel_dark", "metal_rust"],
+		"barbed_wire": ["wood", "wood_dark", "steel_dark"],
+		"artillery": ["steel_dark", "steel", "metal_rust", "wood_dark", "brass"],
+		"wrecked_truck": ["metal_rust", "charred", "steel_dark"],
+		"bush": ["pine", "pine_dark", "bark", "moss"],
+		"hedgerow": ["earth", "earth_dark", "pine", "pine_dark"],
+		"rubble_pile": ["brick", "brick_dark", "plaster_dark", "charred"],
+		"grass_tuft": ["grass", "straw", "straw_dark"],
+		"stone_wall": ["stone", "stone_dark", "rock", "moss"],
+	}
+	for model_name in expected.keys():
+		var mesh := _load_mesh(str(model_name))
+		assert_is_not_null(mesh, "realism model did not import: %s" % str(model_name))
+		if mesh == null:
+			continue
+		var mats := _material_names(mesh)
+		for mat in expected[model_name]:
+			assert_true(mats.has(str(mat)), "%s should include material %s" % [str(model_name), str(mat)])
+		var obj_text := FileAccess.get_file_as_string(MODEL_DIR + str(model_name) + ".obj")
+		assert_true(obj_text.contains("\nvt "), "%s should include texture coordinates" % str(model_name))
+		if obj_text.contains("\nvt "):
+			var face_line := ""
+			for line in obj_text.split("\n"):
+				if line.begins_with("f "):
+					face_line = line
+					break
+			assert_true(face_line.contains("/"), "%s faces should reference vt/vn indices" % str(model_name))
 
 
 func test_mission_map_layout_is_expanded_and_spread_out() -> void:
