@@ -4138,9 +4138,9 @@ def render_obj(b: ObjBuilder) -> "tuple[str, str]":
                 continue
             out_raw.append(
                 (
-                    corner_keys[0][0], corner_keys[0][1], corner_keys[0][2],
-                    corner_keys[1][0], corner_keys[1][1], corner_keys[1][2],
-                    corner_keys[2][0], corner_keys[2][1], corner_keys[2][2],
+                    corner_keys[0][0], corner_keys[1][0], corner_keys[2][0],
+                    corner_keys[0][1], corner_keys[1][1], corner_keys[2][1],
+                    corner_keys[0][2], corner_keys[1][2], corner_keys[2][2],
                 )
             )
 
@@ -4160,9 +4160,9 @@ def render_obj(b: ObjBuilder) -> "tuple[str, str]":
         for entry in raw_faces:
             out_faces.append(
                 (
-                    v_remap[entry[0]], t_remap[entry[1]], n_remap[entry[2]],
-                    v_remap[entry[3]], t_remap[entry[4]], n_remap[entry[5]],
-                    v_remap[entry[6]], t_remap[entry[7]], n_remap[entry[8]],
+                    v_remap[entry[0]], v_remap[entry[1]], v_remap[entry[2]],
+                    t_remap[entry[3]], t_remap[entry[4]], t_remap[entry[5]],
+                    n_remap[entry[6]], n_remap[entry[7]], n_remap[entry[8]],
                 )
             )
 
