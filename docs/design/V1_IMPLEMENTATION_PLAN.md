@@ -1,6 +1,6 @@
 # V1 Implementation Plan (Detailed)
 
-**Status:** Planning document (no V1 gameplay milestone is complete)
+**Status:** Historical planning document (kept for design context; current V1 gap audit and prioritized backlog live in `docs/V1_AUDIT.md` and `docs/V1_BACKLOG.md`)
 **Last updated:** 2026-12-24
 **Owner:** Repo contributors (follow `AGENTS.md`)
 
