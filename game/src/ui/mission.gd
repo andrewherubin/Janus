@@ -75,6 +75,7 @@ var _weapon_base_rot := Vector3.ZERO
 var _bob_time := 0.0
 var _bob_amount := 0.0
 var _world_anim_t := 0.0
+var _animated_props: Array[Dictionary] = []
 
 
 func _ready() -> void:
@@ -299,6 +300,46 @@ func _build_world() -> void:
 	_add_box(Vector3(-1.2, 0.3, 5.2), Vector3(0.8, 0.4, 0.8), Color(0.40, 0.34, 0.23, 1.0), true)
 	# extraction beacon
 	_add_box(Vector3(10, 1.2, 10), Vector3(0.4, 2.4, 0.4), Color(0.2, 0.7, 0.3, 1.0), false)
+
+	# simple 3D outpost set pieces
+	_add_box(Vector3(-10, 1.0, -2), Vector3(2.4, 2.0, 2.0), Color(0.32, 0.30, 0.25, 1.0), true) # hut
+	_add_box(Vector3(-10, 2.2, -2), Vector3(2.8, 0.2, 2.4), Color(0.26, 0.22, 0.18, 1.0), true) # roof
+	_add_box(Vector3(10.5, 0.8, -10), Vector3(1.2, 1.6, 1.2), Color(0.34, 0.32, 0.28, 1.0), true) # watch post
+	_add_box(Vector3(10.5, 1.8, -10), Vector3(1.6, 0.2, 1.6), Color(0.28, 0.24, 0.20, 1.0), true)
+
+	# animated flag
+	var pole := MeshInstance3D.new()
+	var pole_mesh := BoxMesh.new()
+	pole_mesh.size = Vector3(0.1, 2.8, 0.1)
+	pole.mesh = pole_mesh
+	var pole_mat := StandardMaterial3D.new()
+	pole_mat.albedo_color = Color(0.45, 0.42, 0.38, 1.0)
+	pole.material_override = pole_mat
+	pole.position = Vector3(-6, 1.4, -10)
+	add_child(pole)
+	var flag := MeshInstance3D.new()
+	var flag_mesh := BoxMesh.new()
+	flag_mesh.size = Vector3(0.9, 0.45, 0.04)
+	flag.mesh = flag_mesh
+	var flag_mat := StandardMaterial3D.new()
+	flag_mat.albedo_color = Color(0.62, 0.58, 0.42, 1.0)
+	flag.material_override = flag_mat
+	flag.position = Vector3(-5.55, 2.5, -10)
+	add_child(flag)
+	_animated_props.append({"node": flag, "kind": "flag", "base_pos": flag.position, "phase": 0.0})
+
+	# simple rising smoke puffs
+	for i in range(3):
+		var puff := MeshInstance3D.new()
+		var pmesh := BoxMesh.new()
+		pmesh.size = Vector3(0.35, 0.35, 0.35)
+		puff.mesh = pmesh
+		var pmat := StandardMaterial3D.new()
+		pmat.albedo_color = Color(0.55, 0.55, 0.52, 0.8)
+		puff.material_override = pmat
+		puff.position = Vector3(10.5, 2.2 + i * 0.4, -10)
+		add_child(puff)
+		_animated_props.append({"node": puff, "kind": "smoke", "base_y": puff.position.y, "phase": float(i) * 0.6})
 
 
 func _build_players() -> void:
@@ -811,6 +852,21 @@ func _update_feedback_fx(delta: float) -> void:
 		var parent := _extraction_area.get_parent() as Node3D
 		if parent != null:
 			parent.rotation.y += delta * 0.3
+	for prop in _animated_props:
+		var node := prop.get("node") as Node3D
+		if node == null:
+			continue
+		var kind := str(prop.get("kind", ""))
+		if kind == "flag":
+			var base_pos: Vector3 = prop.get("base_pos", node.position)
+			node.rotation.y = sin(_world_anim_t * 2.4) * 0.25
+			node.position = base_pos + Vector3(sin(_world_anim_t * 2.4) * 0.05, 0, 0)
+		elif kind == "smoke":
+			var phase := float(prop.get("phase", 0.0))
+			var t := fmod(_world_anim_t * 0.35 + phase, 1.0)
+			node.position.y = float(prop.get("base_y", 2.2)) + t * 1.2
+			node.position.x = 10.5 + sin(_world_anim_t + phase) * 0.08
+			node.scale = Vector3.ONE * (0.7 + t * 0.8)
 
 
 func _maybe_spawn_reinforcements() -> void:
