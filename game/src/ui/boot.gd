@@ -60,39 +60,63 @@ func _git_output(args: PackedStringArray) -> String:
 	return str(output[0]).strip_edges()
 
 
+func _is_git_install() -> bool:
+	return DirAccess.dir_exists_absolute(_project_root().path_join(".git"))
+
+
+func _remote_version() -> String:
+	if OS.get_name() != "Windows":
+		return ""
+	var out: Array = []
+	var code := OS.execute("powershell.exe", ["-NoProfile", "-Command", "try { (Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/andrewherubin/Janus/main/VERSION').Content.Trim() } catch { '' }"], out, true, false)
+	if code != 0 or out.is_empty():
+		return ""
+	return str(out[0]).strip_edges()
+
+
 func _on_check_updates_pressed() -> void:
 	_status_label.text = "Update status: checking..."
 	_check_button.disabled = true
-	var fetch_out: Array = []
-	var fetch_code := OS.execute("git", ["fetch", "--prune", "origin"], fetch_out, true, false)
-	if fetch_code != 0:
-		_status_label.text = "Update status: could not reach origin. Check your internet connection."
+	if _is_git_install():
+		var fetch_out: Array = []
+		var fetch_code := OS.execute("git", ["fetch", "--prune", "origin"], fetch_out, true, false)
+		if fetch_code != 0:
+			_status_label.text = "Update status: could not reach origin. Check your internet connection."
+			_check_button.disabled = false
+			return
+		var branch := _git_output(["rev-parse", "--abbrev-ref", "HEAD"])
+		if branch.is_empty():
+			branch = "main"
+		var local_sha := _git_output(["rev-parse", "--short", "HEAD"])
+		var remote_ref := "origin/%s" % branch
+		var remote_sha := _git_output(["rev-parse", "--short", remote_ref])
+		if remote_sha.is_empty():
+			remote_ref = "origin/main"
+			remote_sha = _git_output(["rev-parse", "--short", remote_ref])
+		if local_sha.is_empty() or remote_sha.is_empty():
+			_status_label.text = "Update status: could not determine local/remote version."
+			_check_button.disabled = false
+			return
+		if local_sha == remote_sha:
+			_status_label.text = "Update status: up to date (%s on %s)." % [local_sha, branch]
+		else:
+			var counts := _git_output(["rev-list", "--left-right", "--count", "HEAD...%s" % remote_ref])
+			_status_label.text = (
+				"Update status: update available. Local %s, remote %s (%s). Use Update Game."
+				% [local_sha, remote_sha, counts]
+			)
 		_check_button.disabled = false
 		return
 
-	var branch := _git_output(["rev-parse", "--abbrev-ref", "HEAD"])
-	if branch.is_empty():
-		branch = "main"
-	var local_sha := _git_output(["rev-parse", "--short", "HEAD"])
-	var remote_ref := "origin/%s" % branch
-	var remote_sha := _git_output(["rev-parse", "--short", remote_ref])
-	if remote_sha.is_empty():
-		remote_ref = "origin/main"
-		remote_sha = _git_output(["rev-parse", "--short", remote_ref])
-
-	if local_sha.is_empty() or remote_sha.is_empty():
-		_status_label.text = "Update status: could not determine local/remote version."
-		_check_button.disabled = false
-		return
-
-	if local_sha == remote_sha:
-		_status_label.text = "Update status: up to date (%s on %s)." % [local_sha, branch]
+	# Zip/install build: compare VERSION file.
+	var local_v := _local_version()
+	var remote_v := _remote_version()
+	if remote_v.is_empty():
+		_status_label.text = "Update status: could not check online. You can still press Update Game."
+	elif remote_v == local_v:
+		_status_label.text = "Update status: up to date (%s)." % local_v
 	else:
-		var counts := _git_output(["rev-list", "--left-right", "--count", "HEAD...%s" % remote_ref])
-		_status_label.text = (
-			"Update status: update available. Local %s, remote %s (%s). Use Update Game."
-			% [local_sha, remote_sha, counts]
-		)
+		_status_label.text = "Update status: update available. Local %s, latest %s. Use Update Game." % [local_v, remote_v]
 	_check_button.disabled = false
 
 
