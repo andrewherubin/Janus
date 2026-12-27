@@ -1,0 +1,36 @@
+Janus WW1 look-dev character asset - British 1916 rifleman (1902 Pattern Service Dress)
+====================================================================
+
+Asset folder: game/assets/ww1/characters/british
+Generator:    tools/ww1_art/build_ww1_characters.py (ww1-char-lookdev-1.0)
+Authored:     2026-12-27 for the Gate 1 Look-Dev Lab (in-house, project-owned)
+
+License of generated output
+---------------------------
+The character mesh geometry, UV atlases, baked PBR textures (albedo, normal,
+ORM) and manifest in this folder are original project work released under
+CC0-1.0 (public domain dedication) alongside the CC0-derived inputs below.
+
+Third-party inputs (all CC0-1.0, no attribution required)
+---------------------------------------------------------
+1. MPFB2 2.0.18 for Blender 4.2 (tool: GPLv3; generated human meshes and rigs
+   are CC0). Source: https://github.com/makehumancommunity/mpfb2 and
+   https://extensions.blender.org/add-ons/mpfb/
+2. MakeHuman system assets (CC0), unpacked locally:
+   - Skin: middleage_caucasian_male.mhmat (middleage/young caucasian male diffuse)
+   - Eyes: low-poly.mhclo (low-poly / brown_eye.png)
+   - Eyebrows: eyebrow001.mhclo
+   - Eyelashes: eyelashes01.mhclo
+   Source: https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
+3. Poly Haven PBR texture sets (CC0-1.0), downloaded to a local cache and
+   baked into the atlases; see PROVENANCE.md / manifest.json for URLs, authors
+   and SHA-256 hashes:
+   - poly_wool_herringbone (wool service dress / feldgrau / puttees)
+   - hessian_380 (webbing, packs, canvas straps, bread bag)
+   - brown_leather (boots, belts, straps, pouches, scabbards)
+   - rusty_painted_metal (painted Brodie / Stahlhelm steel)
+   - green_metal_rust (brass, steel, aluminium fittings)
+   Source: https://polyhaven.com/textures
+
+No paid, cloud, login-gated, CC-BY, BBC RemArc, Sonniss or AI-generated
+assets are used. Tools (Blender, MPFB2, Godot) are development tools only.
