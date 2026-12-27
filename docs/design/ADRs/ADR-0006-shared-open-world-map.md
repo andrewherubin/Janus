@@ -305,8 +305,8 @@ docs state explicitly what is inspired vs fictionalized.
   (2,050), field boundary (498), distant forest (360), perimeter treeline (520),
   pond reeds (160), grass/rock/bush (1,960), rural layers (150 bocage, 70 tree
   lines, ~31 orchards, 50 walls, 45 fences, 48 poles) and rail sleepers (384 in
-  depot) MultiMesh scatter: total **<= 9,000** MultiMesh instances (8,567-8,951
-  measured), **<= 3,000** static body + direct-child graph score (up to ~2,702
+  depot) MultiMesh scatter: total **<= 9,000** MultiMesh instances (8,562-8,946
+  measured), **<= 3,000** static body + direct-child graph score (up to ~2,703
   measured), 667 env solids (`>= 180` test floor); simple spatial grids speed
   accepted-point spacing, scatter avoidance and road clearance; small colliding
   rural checkpoint/wreck/ruin/farm clusters add authored detail.

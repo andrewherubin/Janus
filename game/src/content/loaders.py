@@ -12,6 +12,24 @@ DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 
 WEATHER_PRESET_IDS = {"overcast_dawn", "mud_rain", "dusk_ember", "misty_dawn"}
 SITE_PROFILES = {"village", "strongpoint", "depot", "farmstead"}
+LANDMARK_KINDS = {
+    "checkpoint",
+    "field_kitchen",
+    "aid_post",
+    "supply_dump",
+    "mortar_pit",
+    "aa_post",
+    "artillery_pit",
+    "bivouac",
+    "farmstead",
+    "ruined_farm",
+    "glider_wreck",
+    "convoy",
+    "roadside_shrine",
+    "bocage_gate",
+    "dugout_trench",
+    "wreck_truck",
+}
 FIELD_KINDS = {"field_olive", "field_dry", "field_green"}
 SITE_BOUNDS_MARGIN = 6.0
 MAP_FEATURE_MARGIN = 2.0
@@ -317,6 +335,22 @@ def validate_maps(data: Any, eras: Optional[Dict[str, Any]] = None) -> None:
             _require_text(hamlet, "name", f"{label} hamlet {hamlet_id}")
             _require_in_bounds(_require_point(hamlet.get("center"), f"{label} hamlet {hamlet_id} center"), feature_limit, f"{label} hamlet {hamlet_id} center")
             _require_number(hamlet.get("yaw", 0.0), f"{label} hamlet {hamlet_id} yaw")
+
+        landmarks = map_def.get("landmarks", [])
+        if not isinstance(landmarks, list):
+            raise ValidationFailedError(f"{label} landmarks must be a list")
+        landmark_ids: set[str] = set()
+        for i, landmark in enumerate(landmarks):
+            if not isinstance(landmark, dict):
+                raise ValidationFailedError(f"{label} landmarks[{i}] must be an object")
+            landmark_id = _require_text(landmark, "id", f"{label} landmarks[{i}]")
+            if landmark_id in landmark_ids:
+                raise ValidationFailedError(f"{label} duplicate landmark id {landmark_id!r}")
+            landmark_ids.add(landmark_id)
+            if landmark.get("kind") not in LANDMARK_KINDS:
+                raise ValidationFailedError(f"{label} landmark {landmark_id} has invalid kind")
+            _require_in_bounds(_require_point(landmark.get("center"), f"{label} landmark {landmark_id} center"), feature_limit, f"{label} landmark {landmark_id} center")
+            _require_number(landmark.get("yaw"), f"{label} landmark {landmark_id} yaw")
 
         roads = map_def.get("roads")
         if not isinstance(roads, list) or not roads:

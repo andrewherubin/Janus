@@ -74,13 +74,17 @@ playable solo and over local ENet LAN, but the following gaps are known.
   fictionally compressed historically inspired POIs (Sainte-Mère-Église town
   square, Pointe du Hoc battery ridge, Vire rail marshalling yard, La Fière
   causeway/farmstead) on one shared 2 km x 2 km battlefield with 18-defender
-  garrisons, 41 enterable buildings, 667 collidable props and 8,567-8,951
-  MultiMesh instances, using `capture` and `extract` objectives plus an
-  optional hold-`E` three-wave defense bonus. Additional data-driven objective kinds
-  (plant/destroy, retrieve, rescue, etc.), encounter scripts, and JSON Schema
-  files are not implemented. Ancient/medieval records in `eras.json` are
-  data-only and explicitly deferred/non-playable; they appear in content
-  validation counts but have no missions.
+  garrisons, 41 enterable buildings, 667 collidable props, 8,562-8,946
+  MultiMesh instances and 56 authored merged low-poly landmarks (322 primitive
+  colliders, 32,084 tris, 56 conforming ground patches) plus purely visual
+  ambient life (4 patrol pairs, 12 sentries, 17 flags, 16 smoke emitters, 18
+  fire glows, 8 distance-gated lights, 2 bird flocks), using `capture` and
+  `extract` objectives plus an optional hold-`E` three-wave defense bonus.
+  Additional data-driven objective kinds (plant/destroy, retrieve, rescue,
+  etc.), encounter scripts, and JSON Schema files are not implemented.
+  Ancient/medieval records in `eras.json` are data-only and explicitly
+  deferred/non-playable; they appear in content validation counts but have no
+  missions.
 - **Co-op networking limits:** no matchmaking, dedicated servers, or
   mid-mission reconnect/recovery. Full gameplay replication/smoothing
   (interpolation/prediction, appearance sync, complete state restore) is
@@ -119,11 +123,18 @@ playable solo and over local ENet LAN, but the following gaps are known.
   typical stations. Map polish also adds mesh-consistent 2 km terrain grounding
   (water-carve protection), feathered conforming ground/road overlays, merged
   road meshes with junction caps, rural detail layers and 667 solid colliders /
-  8,567-8,951 MultiMesh instances. **Still pending/open:** manual reference-
+  8,562-8,946 MultiMesh instances, plus the 2026-12-27 map-liveliness pass:
+  56 deterministic authored merged low-poly story clusters (32,084 tris, 322
+  primitive colliders, 56 conforming ground patches) and purely visual ambient
+  life (4 two-soldier road-verge patrol pairs, 12 sentries, 17 animated flags,
+  16 smoke emitters, 18 fire glows, 8 distance-gated shadowless lights, 2 bird
+  flocks; all-node particles max 834 <=1,200). **Still pending/open:** manual reference-
   hardware 1080p soak/visual QA, 40 m downward overview ~50 fps at 1080p,
   ~0.35 s one-time hitch when a remote POI first streams in full dressing,
-  runtime graphics-quality presets/debug overlay/frame-time CI gate, and visual
-  review of the low-poly scatter/prop silhouettes at gameplay resolution.
+  runtime graphics-quality presets/debug overlay/frame-time CI gate, visual
+  review of the low-poly scatter/prop/cluster silhouettes at gameplay
+  resolution, and skeletal walk/idle animation for ambient sentries/patrols
+  (simple bob/turn only) plus no livestock/aircraft.
   Remaining polish limits are feathered overlays rather than a true runtime
   terrain splat/alpha layer at extreme grazing close-ups, simplified boxy
   bunker/rail geometry, flat procedural water shading up close, and simplified

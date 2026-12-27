@@ -186,4 +186,11 @@ pond water/shader tone, cast the church in weathered plaster and added rural
 bocage/tree-line/orchard/wall/fence/pole density layers. Remaining limits:
 overlays are feathered meshes rather than a runtime terrain splat at extreme
 close-ups, bunker/rail geometry is simplified, and manual reference-GPU perf QA
-is still pending.
+is still pending. A 2026-12-27 map-liveliness pass adds 56 deterministic
+authored merged low-poly story clusters (16 kinds: checkpoints, kitchens, aid
+posts, supply dumps, gun/mortar/AA pits, bivouacs, farmsteads, ruins, crashed
+glider, convoys, shrines, bocage gates, trenches, wrecks) plus purely visual
+ambient life (road-verge patrol pairs, swaying sentries, animated flags, smoke
+columns, fire glows, distance-gated practical lights, extra bird flocks) using
+muted khaki/olive canvas and earth palettes; procedural low-poly silhouettes
+still stand in for scanned hero assets.

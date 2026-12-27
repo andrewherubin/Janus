@@ -136,6 +136,17 @@ static func resolve_map(map_def: Dictionary) -> Dictionary:
 			"center": point_to_vec3(hamlet.get("center", [0.0, 0.0])),
 			"yaw": float(hamlet.get("yaw", 0.0)),
 		})
+	var landmarks: Array = []
+	for raw_landmark in map_def.get("landmarks", []):
+		if typeof(raw_landmark) != TYPE_DICTIONARY:
+			continue
+		var landmark: Dictionary = raw_landmark
+		landmarks.append({
+			"id": str(landmark.get("id", "landmark")),
+			"kind": str(landmark.get("kind", "")),
+			"center": point_to_vec3(landmark.get("center", [0.0, 0.0])),
+			"yaw": float(landmark.get("yaw", 0.0)),
+		})
 	var sites: Array = []
 	var sites_by_id: Dictionary = {}
 	var raw_sites: Variant = map_def.get("sites", {})
@@ -171,6 +182,7 @@ static func resolve_map(map_def: Dictionary) -> Dictionary:
 		"creek": creek,
 		"crossroads": crossroads,
 		"hamlets": hamlets,
+		"landmarks": landmarks,
 		"sites": sites,
 		"sites_by_id": sites_by_id,
 	}
@@ -385,6 +397,8 @@ static func fallback_legacy(mission_def: Dictionary = {}, era: String = "wwii", 
 			Vector3(43, 0, -12), Vector3(38.6, 0, -9.6), Vector3(35, 0, -7.6),
 		],
 		"crossroads": {"center": Vector3(0, 0, 0), "name": "Legacy Crossroads", "description": ""},
+		"hamlets": [],
+		"landmarks": [],
 		"sites": [site],
 		"sites_by_id": {"legacy_field": site},
 		"mission_id": str(mission_def.get("id", contract_id)),
