@@ -126,7 +126,28 @@ func test_preview_and_mission_character_meshes_use_character_pbr_materials():
 	merc.uniform_palette = "olive"
 	merc.skin_tone = "tan"
 	preview.set_merc(merc)
-	var root := preview.get_model_root()
+	var actor := preview.get_character_actor()
+	assert_is_not_null(actor, "showroom preview should use the authored rigged character")
+	if actor != null:
+		assert_true(actor.is_valid_actor())
+		var rig_mesh := actor.mesh_instance
+		assert_is_not_null(rig_mesh)
+		if rig_mesh != null:
+			var rig_mat := rig_mesh.get_surface_override_material(0) as StandardMaterial3D
+			assert_is_not_null(rig_mat)
+			if rig_mat != null:
+				assert_is_not_null(rig_mat.albedo_texture)
+				assert_is_not_null(rig_mat.normal_texture)
+				assert_is_not_null(rig_mat.roughness_texture)
+				assert_is_not_null(rig_mat.metallic_texture)
+				assert_true(rig_mat.normal_enabled)
+				assert_eq(rig_mat.albedo_color, CharacterAssetLibrary.identity_tint(merc))
+	preview.free()
+
+	var legacy_preview := MercenaryModelPreview.new()
+	legacy_preview.use_rigged_assets = false
+	legacy_preview.set_merc(merc)
+	var root := legacy_preview.get_model_root()
 	var torso := root.get_node("Torso") as MeshInstance3D
 	var wool := _find_override(torso, "uniform_ally")
 	assert_is_not_null(wool)
@@ -159,7 +180,7 @@ func test_preview_and_mission_character_meshes_use_character_pbr_materials():
 				assert_is_not_null(style_mat)
 				if style_mat != null:
 					assert_is_not_null(style_mat.albedo_texture, "showroom attachment boxes should carry canvas texture")
-	preview.free()
+	legacy_preview.free()
 
 	var mission: Variant = _new_mission()
 	var prepared_torso := mission._prepared_model_mesh("ally_torso") as Mesh

@@ -4608,7 +4608,7 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 	enemy.floor_snap_length = MovementRules.FLOOR_SNAP_LENGTH
 	enemy.floor_max_angle = deg_to_rad(MovementRules.MAX_FLOOR_ANGLE_DEG)
 
-	var visual := _build_character_visual(enemy, style, gun_id, true, Vector3(0.95, 0.95, 0.95), 0.06)
+	var visual := _build_character_visual(enemy, style, gun_id, true, Vector3(0.95, 0.95, 0.95), 0.06, null, enemy_id)
 	var mesh_instance: MeshInstance3D = null
 	var head: MeshInstance3D = null
 	var leg_l: MeshInstance3D = null
@@ -6549,7 +6549,10 @@ func _add_class_style_attachments(parent: Node3D, merc: MercenaryData) -> void:
 			_add_style_box(group, Vector3(0.08, 0.05, 0.12), Vector3(0.02, 0.42, 0.12), accent)
 
 
-func _build_character_visual(parent: Node3D, style: String, gun_id: String, with_muzzle: bool, scale_v: Vector3 = Vector3.ONE, offset_y: float = 0.0, merc: MercenaryData = null) -> Dictionary:
+func _build_character_visual(parent: Node3D, style: String, gun_id: String, with_muzzle: bool, scale_v: Vector3 = Vector3.ONE, offset_y: float = 0.0, merc: MercenaryData = null, enemy_id: String = "") -> Dictionary:
+	var rigged := _build_rigged_character_visual(parent, style, gun_id, with_muzzle, scale_v, offset_y, merc, enemy_id)
+	if not rigged.is_empty():
+		return rigged
 	# Modular imported soldier parts with limb pivots ready for animation.
 	var torso_name := "ally_torso" if style == "ally" else ("officer_torso" if style == "officer" else "enemy_torso")
 	var leg_name := "ally_leg" if style == "ally" else "enemy_leg"
@@ -6641,6 +6644,95 @@ func _build_character_visual(parent: Node3D, style: String, gun_id: String, with
 		"muzzle": muzzle,
 		"torso": torso,
 		"flash_parts": [torso, legs[0], legs[1], arm_l, arm_r],
+	}
+
+
+func _build_rigged_character_visual(parent: Node3D, style: String, gun_id: String, with_muzzle: bool, scale_v: Vector3, _offset_y: float, merc: MercenaryData, enemy_id: String) -> Dictionary:
+	var asset_id := ""
+	var tint := Color(1.0, 1.0, 1.0, 1.0)
+	var target_height := CharacterAssetLibrary.DEFAULT_HEIGHT_M
+	var feet_y := -0.80
+	if style == "ally":
+		asset_id = CharacterAssetLibrary.mercenary_asset_for(merc)
+		if merc != null:
+			tint = CharacterAssetLibrary.identity_tint(merc)
+		target_height = CharacterAssetLibrary.DEFAULT_HEIGHT_M * maxf(scale_v.x, 0.1)
+	else:
+		asset_id = CharacterAssetLibrary.enemy_asset_for(style, enemy_id)
+		tint = CharacterAssetLibrary.enemy_tint(style, enemy_id)
+		target_height = CharacterAssetLibrary.DEFAULT_HEIGHT_M * maxf(scale_v.x, 0.1)
+		feet_y = -0.70
+	var actor := CharacterActor.new()
+	actor.name = "CharacterRig"
+	if not actor.setup(asset_id, target_height, CharacterActor.WALK_CLIP):
+		actor.free()
+		return {}
+	var root := Node3D.new()
+	root.name = "ModelRoot"
+	parent.add_child(root)
+	root.add_child(actor)
+	root.set_meta("rigged_character", true)
+	root.set_meta("character_actor", actor)
+	root.set_meta("character_asset_id", asset_id)
+	actor.position = Vector3(0.0, feet_y, 0.0)
+	actor.set_tint(tint, _weather_wetness())
+
+	var gun_pos := Vector3(0.22, feet_y + 1.04, 0.18)
+	var gun := Node3D.new()
+	gun.name = "Gun"
+	gun.position = gun_pos
+	gun.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+	root.add_child(gun)
+	var gun_mesh := _prepared_model_mesh(_weapon_gun_model_name(gun_id))
+	if gun_mesh != null:
+		var gun_inst := MeshInstance3D.new()
+		gun_inst.name = "GunMesh"
+		gun_inst.mesh = gun_mesh
+		gun.add_child(gun_inst)
+	else:
+		var box := BoxMesh.new()
+		box.size = Vector3(0.08, 0.08, 0.55)
+		var fallback := MeshInstance3D.new()
+		fallback.name = "GunFallback"
+		fallback.mesh = box
+		var gmat := StandardMaterial3D.new()
+		gmat.albedo_color = Color(0.13, 0.13, 0.13, 1.0)
+		fallback.material_override = gmat
+		gun.add_child(fallback)
+	var muzzle := MeshInstance3D.new()
+	muzzle.name = "Muzzle"
+	var muzzle_box := BoxMesh.new()
+	muzzle_box.size = Vector3(0.07, 0.07, 0.10)
+	muzzle.mesh = muzzle_box
+	var mmat := StandardMaterial3D.new()
+	mmat.albedo_color = Color(1.0, 0.8, 0.3, 1.0)
+	mmat.emission_enabled = true
+	mmat.emission = Color(1.0, 0.7, 0.2, 1.0)
+	mmat.emission_energy_multiplier = 2.0
+	mmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	muzzle.material_override = mmat
+	muzzle.position = Vector3(0.0, 0.04, _weapon_muzzle_z(gun_id))
+	muzzle.visible = false
+	gun.add_child(muzzle)
+	var actor_mesh := actor.mesh_instance
+	return {
+		"use_models": true,
+		"rigged": true,
+		"root": root,
+		"mesh": actor_mesh,
+		"legs": [],
+		"leg_l": null,
+		"leg_r": null,
+		"arm_l": null,
+		"arm_r": null,
+		"arms": [],
+		"gun": gun,
+		"gun_mesh": gun_mesh,
+		"muzzle": muzzle,
+		"torso": actor_mesh,
+		"flash_parts": [actor_mesh],
+		"actor": actor,
+		"asset_id": asset_id,
 	}
 
 
@@ -9201,6 +9293,9 @@ func _update_weather_fx(_delta: float) -> void:
 
 
 func _pose_character_rig(root: Node3D, torso: Node3D, legs: Variant, arms: Variant, gun: Node3D, gun_base: Vector3, leg_base_y: float, root_base_y: float, anim_t: float, speed: float, hit_t: float, recoil: float) -> void:
+	if root != null and bool(root.get_meta("rigged_character", false)):
+		_pose_rigged_character(root, gun, gun_base, root_base_y, anim_t, speed, hit_t, recoil)
+		return
 	var move_blend := clampf(speed / 2.2, 0.0, 1.0)
 	var phase := anim_t * 8.0
 	var stride := 0.52 * move_blend
@@ -9235,6 +9330,22 @@ func _pose_character_rig(root: Node3D, torso: Node3D, legs: Variant, arms: Varia
 		if arm_r != null:
 			arm_r.rotation.x = arm_swing * sin(phase) - recoil * 0.22 + cos(anim_t * 1.4) * 0.008
 			arm_r.rotation.z = -0.05 - flinch * 0.10
+	if gun != null:
+		gun.position = gun_base + Vector3(0.0, sin(anim_t * 1.7 + 0.6) * 0.006, -recoil * 0.10)
+		gun.rotation_degrees = Vector3(-recoil * 6.0 - flinch * 4.0, 180.0, 0.0)
+
+
+func _pose_rigged_character(root: Node3D, gun: Node3D, gun_base: Vector3, root_base_y: float, anim_t: float, speed: float, hit_t: float, recoil: float) -> void:
+	var move_blend := clampf(speed / 2.2, 0.0, 1.0)
+	var phase := anim_t * 8.0
+	var flinch := clampf(hit_t / 0.18, 0.0, 1.0)
+	var actor := root.get_meta("character_actor") as CharacterActor
+	if actor != null and actor.is_valid_actor():
+		actor.pose_locomotion(anim_t, speed)
+	var breathe := sin(anim_t * 1.7) * 0.006 * (1.0 - move_blend * 0.6)
+	root.position.y = root_base_y + absf(sin(phase)) * 0.03 * move_blend + breathe
+	root.rotation.x = deg_to_rad(2.5) * move_blend - flinch * 0.20
+	root.rotation.z = sin(phase * 0.5) * 0.02 * move_blend
 	if gun != null:
 		gun.position = gun_base + Vector3(0.0, sin(anim_t * 1.7 + 0.6) * 0.006, -recoil * 0.10)
 		gun.rotation_degrees = Vector3(-recoil * 6.0 - flinch * 4.0, 180.0, 0.0)

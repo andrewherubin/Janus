@@ -15,6 +15,9 @@ htmlcov/
 .gdformat_cache.json
 .gdlint_cache/
 
+# Godot glTF import artifacts extracted from committed character GLBs
+game/assets/characters/*/*_rig_*.jpg
+
 # Godot editor/build artifacts
 .godot/
 *.godot_meta
