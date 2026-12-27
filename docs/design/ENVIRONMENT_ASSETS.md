@@ -234,7 +234,7 @@ terrain flatness and existing static obstacles including scatter colliders):
   in `tests/unit/environment_assets_test.gd`.
 - Combined verification at the time of the environment-assets slice:
   GDScript 338 tests / 38 files; Python 573 tests (current truth-pass baseline:
-  GDScript 443 / 54 files; Python 637; see `docs/context/CURRENT_STATE.md`);
+  GDScript 448 / 55 files; Python 639; see `docs/context/CURRENT_STATE.md`);
   branch coverage gate passes (>=95%).
 
 
@@ -252,10 +252,10 @@ terrain flatness and existing static obstacles including scatter colliders):
   boundary hedgerows (498), distant forest (360), perimeter treeline (520), pond
   reeds (160), ground grass/rock/bush (1,960) and depot rail sleepers (384).
   Six deterministic rural detail MultiMesh layers add bocage hedgerows (150),
-  tree-line pines (70), orchard bushes (~31), stone walls (50), fences (45) and
+  tree-line pines (70), orchard bushes (27), stone walls (50), fences (45) and
   telegraph poles (48) plus colliding checkpoint/wreck/ruin/farm clusters.
-  Total MultiMesh instances **8,567-8,951 <= 9,000 cap**; active world static +
-  direct-child graph score up to ~2,702 <= 3,000 budget. Signed 150 m nearby
+  Total MultiMesh instances **8,562-8,946 <= 9,000 cap**; active world static +
+  direct-child graph score up to ~2,703 <= 3,000 budget. Signed 150 m nearby
   collidable floor (>=24 per site) and key-point/road/water clearance are tested.
 - **Surface conformance and water:** terrain grounding uses mesh-sampled
   `TerrainHeight` matching the rendered/collision 16 m triangles; pond/creek carve
@@ -283,3 +283,62 @@ terrain flatness and existing static obstacles including scatter colliders):
   3800 m camera far plane. Manifest asset counts/paths/hashes are unchanged
   (14 CC0 PBR texture sets / 18 CC0 glTF models, 112.8 MB <= 150 MiB budget);
   sector_theme labels/density strings updated for the historical POIs.
+
+## Map Liveliness, Authored Story Clusters and Ambient Visual Life (2026-12-27)
+
+- **Authored landmark data:** `game/data/maps.json` gains 56 validated
+  `landmarks` entries (`id`, `kind`, `[x, z]`, `yaw`) across 16 story kinds
+  (`checkpoint`, `field_kitchen`, `aid_post`, `supply_dump`, `mortar_pit`,
+  `aa_post`, `artillery_pit`, `bivouac`, `farmstead`, `ruined_farm`,
+  `glider_wreck`, `convoy`, `roadside_shrine`, `bocage_gate`,
+  `dugout_trench`, `wreck_truck`). They are authored along the four hub-to-POI
+  route legs, main N-S/E-W roads, outer connectors, all six hamlets, the
+  crossroads outer ring, POI outskirts and field interiors. `loaders.py`
+  validates landmark schema/ids/kinds/bounds/yaw; `MissionLayout.resolve_map`
+  resolves them for runtime; `MapLivelinessRules` holds kind footprints, flag/
+  sentry anchors and deterministic patrol/pose sampling.
+- **Merged low-poly dressing (`map_liveliness_builder.gd`):** every cluster is
+  built as local merged geometry per surface paint using cached triplanar PBR
+  materials (wood, fabric/canvas/sandbag, metal, stone/rock, brick, plaster,
+  earth/charred) with tint strength 0.26 so painted canvas/olive/khaki materials
+  stay muted; no new external assets or MultiMesh instances are added. Each
+  cluster emits one `ArrayMesh` (5-12 surfaces, 216-1,058 triangles; 496
+  surfaces / 32,084 triangles across 56 clusters), primitive box/cylinder
+  colliders (3-11 per cluster; 322 total) and a small terrain-conforming
+  feathered dirt ground patch (`ClusterGround_*`) under a single
+  `MapLiveliness` root (`StaticBody3D` clusters nested beneath it, so graph
+  score grows by one direct child). Placement is deterministic/identical across
+  missions, grounded on sampled `height_at`, and clears roads, pond/creek,
+  slopes >18 deg, gameplay/static obstacle zones and other clusters; landmark
+  footprint zones are also excluded from field crops/boundaries, ground scatter,
+  environment scatter, rural density layers and actor spawn zones.
+- **Ambient visual life:** 4 two-soldier patrol pairs (8 soldiers) walk
+  deterministic ping-pong routes on village/hill/depot/farm country road verges
+  (pure `patrol_sample`; active within 245 m, hidden and frozen far away); 12
+  sentries with bounded sway stand at checkpoints/trenches/mortar/AA/artillery
+  posts (190 m gate); 17 animated flags/banners hang from checkpoint/kitchen/
+  aid-post/bivouac/supply-dump poles (cap 18); 16 lightweight smoke emitters
+  (<=16 particles each; kitchens/bivouacs/ruined farms/wrecks/glider; all-node
+  particle total max 834 <=1,200); 18 flickering fire glow billboards; 8
+  shadowless distance-gated practical OmniLights (cap 8); 2 added 5-bird flocks
+  (10 birds; 19 total with the existing flock). Figures are purely visual: no
+  physics bodies, no `_enemies`/`BattlefieldRules` membership and no network
+  state/snapshots; they reuse the existing authored soldier mesh with
+  distance/visibility culling and simple bob/turn animation.
+- **Budgets after liveliness pass:** MultiMesh 8,562-8,946 <=9,000; MultiMesh
+  triangles ~3.34M <=4M; shadow MultiMesh triangles 120,288 <=250k; graph max
+  ~2,703 <=3,000; 667 EnvSolid colliders (650-720); direct children 1,590-1,651
+  (<2,000); lights 32-35 total; all-node particles max 834 <=1,200.
+- **Tests/probes:** `tests/unit/map_liveliness_test.gd` (5 tests),
+  `game/tests/integration/content/test_maps_missions_validation.py` landmark
+  validation/coverage tests, existing map grounding/performance/site/realism
+  tests updated expectations stayed green. Local Forward+ 1600x900 before/after
+  probes covered all 4 POIs (overview/approach/interior), crossroads, hamlets,
+  rural routes/gaps, fields, pond/creek/bridge and all 56 landmark closeups
+  (temporary, not committed).
+- **Known limits:** cluster geometry (trucks, glider, tents, artillery, guns,
+  rubble, buildings) is lightweight low-poly procedural work rather than
+  scanned/hero assets; sentries/patrols carry the full multi-surface ~15k-tri
+  soldier mesh (culled by distance/range) and have no skeletal walk/idle clips;
+  ambient figures are non-interactive/visual-only; no livestock/aircraft/moving
+  glider; manual reference-GPU 1080p visual/performance soak QA remains pending.

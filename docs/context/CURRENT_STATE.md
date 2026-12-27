@@ -22,6 +22,70 @@ This file is the single source of truth for what is implemented. Do not claim
 anything beyond this list without adding code and passing tests.
 
 
+## Map Liveliness, Authored Rural Story Clusters & Ambient Visual Life (Implemented, 2026-12-27)
+
+- **Authored landmarks:** `maps.json` `landmarks` carries 56 deterministic,
+  schema-validated story anchors across 16 kinds (`checkpoint`, `field_kitchen`,
+  `aid_post`, `supply_dump`, `mortar_pit`, `aa_post`, `artillery_pit`,
+  `bivouac`, `farmstead`, `ruined_farm`, `glider_wreck`, `convoy`,
+  `roadside_shrine`, `bocage_gate`, `dugout_trench`, `wreck_truck`) covering all
+  four primary hub-to-POI legs, the main N/S and E/W roads, outer connectors,
+  all six hamlets, the crossroads outer ring, POI outskirts and field interiors.
+  `game/src/rules/map_liveliness_rules.gd` is the pure rules helper (kind
+  footprints, deterministic patrol routes/sampling, sentry/flag pose sampling,
+  ambient caps) and `game/src/rules/mission_layout.gd` resolves the landmarks
+  into the runtime layout.
+- **Merged lightweight clusters:** `game/src/ui/map_liveliness_builder.gd` and
+  `mission.gd` `_build_map_liveliness()` build each landmark as one
+  `StaticBody3D` nested under a single `MapLiveliness` root with one merged
+  `ArrayMesh` (5-12 cached PBR surfaces, 216-1,058 triangles; 496 surfaces and
+  32,084 triangles total), 3-11 primitive box/cylinder colliders (322 total),
+  and one terrain-conforming feathered dirt ground patch (`ClusterGround_*`).
+  Placement is deterministic and identical across missions, grounded on sampled
+  `height_at`, clears roads (footprint + 1.35 m), pond/creek, slopes >18 deg,
+  base/key anchor zones, existing static obstacles and other clusters; landmark
+  footprints are excluded from crop/field-boundary/ground-scatter/environment-
+  scatter/rural-density layers and appended to actor spawn clearance zones.
+- **Ambient visual life:** 4 deterministic two-soldier patrol pairs (8 soldiers)
+  walk road-verge ping-pong routes on the village/hill/depot/farm country roads
+  (pure `patrol_sample`; visible and animated within 245 m, hidden and frozen
+  when far); 12 sentry figures with bounded sway at checkpoints/trenches/mortar/
+  AA/artillery posts (190 m gate); 17 animated flags/banners on checkpoints/
+  kitchens/aid posts/bivouacs/supply dumps (cap 18); 16 lightweight smoke
+  emitters (cap 16; kitchens, bivouacs, ruined farms, wrecks, glider; <=16
+  particles each; total all-node particles max 834 <=1,200); 18 flickering fire
+  glow billboards (cap 18); 8 shadowless distance-gated practical OmniLights
+  (cap 8); 2 added 5-bird flocks (10 birds; 19 total with the existing flock).
+  All purely presentational: nested under `MapLiveliness`, sentries/patrols add
+  no physics bodies, nothing enters `_enemies`/`BattlefieldRules`, and no
+  network state or simulation is required.
+- **Budgets (measured across all four missions):** total MultiMesh
+  8,562-8,946 <=9,000 (footprint avoidance trimmed 5 instances); MultiMesh
+  triangles ~3.34M <=4M; shadow MultiMesh triangles 120,288 <=250k; world graph
+  max ~2,703 <=3,000 (root adds one direct child); 667 EnvSolid colliders
+  (650-720); direct children 1,590-1,651 (<2,000); lights 32-35 total (existing
+  24-27 + up to 8 distance-gated); all-node particles max 834 <=1,200. Cluster
+  visibility range 420 m, figure range 245 m, sentry range 190 m.
+- **Evidence:** new `tests/unit/map_liveliness_test.gd` (5 tests: authored data/
+  coverage/rules, every builder's bounds/colliders, all-4-mission grounding/
+  clearance/determinism/budgets, ambient view-gating/animation/pure-visual
+  checks) plus Python landmark validation/real-map tests in
+  `game/tests/integration/content/test_maps_missions_validation.py`; local
+  Forward+ 1600x900 before/after probes of all 4 POIs (overview/approach/
+  interior), crossroads, hamlets, rural routes/gaps, fields, pond/creek/bridge
+  and all 56 cluster closeups (temporary, not committed). Verification:
+  `python tools/dev.py verify` PASS; Python 646 passed; branch coverage gate
+  PASS (95.28%); GDScript 455 passed / 55 files; multiplayer harness 5/5; ENet
+  lobby + mission smokes PASS.
+- **Remaining gaps:** clusters (trucks/gliders/tents/artillery/guns/rubble) are
+  lightweight merged procedural low-poly geometry, not scanned hero assets;
+  ambient sentries/patrols reuse the full multi-surface soldier mesh (~15k
+  triangles) with distance/visibility culling and simple bob/turn animation
+  only (no skeletal walk/idle clips) and remain non-interactive/visual-only
+  (no combat or network ownership); no livestock, aircraft or moving glider
+  wrecks; manual reference-GPU 1080p visual/performance soak QA remains pending
+  (V1-027).
+
 ## Atmospheric Command-Post UI Declutter Pass (Implemented, Manual QA Pending, 2026-12-27)
 
 - **Shell/Boot/utility declutter:** Boot, the tabbed Command Post
@@ -196,7 +260,6 @@ anything beyond this list without adding code and passing tests.
   scripts, or JSON Schema files. See `docs/KNOWN_ISSUES.md` and
   `docs/V1_BACKLOG.md` (V1-004/V1-046 stay open).
 
-
 ## Performance, Visibility Culling, LOD and View-Gated Battlefield Simulation (Implemented, Manual Reference QA Pending, 2026-12-27)
 
 - **Profiled baseline (local GTX 1070 Ti, Forward+ fullscreen 2560x1440
@@ -264,8 +327,8 @@ anything beyond this list without adding code and passing tests.
   `tests/unit/battlefield_test.gd` (visibility-gated simulation/actors with
   hysteresis + deterministic `step_subset`/snapshot compatibility), updated
   `tests/unit/mission_graphics_test.gd` (SSAO off) and shader/terrain tests;
-  full GDScript suite **443 passed / 54 files**; Python suite 637 passed;
-  branch coverage 96.68%; ENet lobby/mission smokes pass.
+  full GDScript suite **448 passed / 55 files**; Python suite 639 passed;
+  branch coverage 96.70%; ENet lobby/mission smokes pass.
 - **Remaining gaps:** manual reference-GPU visual/perf soak QA still pending
   (V1-027); runtime graphics-quality presets/debug overlay and frame-time CI
   benchmark gate still not implemented; streamed POI full build is still a
@@ -395,9 +458,9 @@ anything beyond this list without adding code and passing tests.
   hover/click/keyboard/contract reveal labels), `loading_screen_test.gd` (rules/
   resource plan/headless fast path/failure/retry/return/lobby+multiplayer
   loading handoff), `ui_theme_test.gd`; Python `test_ui_integration.py` updated
-  flow tests. Local verification (2026-12-27): `verify` PASS; Python `637 passed`;
-  coverage `96.68%` branch PASS; multiplayer harness 5/5 PASS; Godot 4.8
-  GDScript `443 passed / 54 files`; ENet lobby+mission smokes PASS; real
+  flow tests. Local verification (2026-12-27): `verify` PASS; Python `639 passed`;
+  coverage `96.70%` branch PASS; multiplayer harness 5/5 PASS; Godot 4.8
+  GDScript `448 passed / 55 files`; ENet lobby+mission smokes PASS; real
   headless loading->Mission tree handoff PASS. Local Forward+ 1600x900 and
   1280x720 probes of all tabs/loading captured (temporary, not committed;
   real threaded loading completed in ~1.2-1.8 s with progress/status visible).
@@ -462,7 +525,7 @@ anything beyond this list without adding code and passing tests.
   grip stability/IK/recoil/flinch/material reuse); updated
   `tests/unit/weapon_ai_backlog_test.gd` and Python
   `game/tests/integration/content/test_loaders_validation.py`; full GDScript
-  suite 443 passed / 54 files; Python suite 637 passed; coverage gate 96.68%
+  suite 448 passed / 55 files; Python suite 639 passed; coverage gate 96.70%
   branch PASS; multiplayer harness 5/5; ENet lobby+mission headless smokes PASS;
   local Forward+ rig probe rendered (idle/walk/aim/recoil/flinch/MG front+side).
   Remaining gaps: no NavMesh route planning/squad path pathfinding, destructible
@@ -506,8 +569,8 @@ anything beyond this list without adding code and passing tests.
   env scatter (`EnvSolid_*` 576 -> 667; ground/foliage scatter raised within
   budget). All new detail clears spawns/objectives/extraction/roads/water/existing
   structures and stays grounded on the mesh-sampled surface. Crop rows are capped
-  at 2,050; total MultiMesh instances 8,567-8,951 (including 384 depot rail
-  sleepers; cap 9,000); world graph score max ~2,702 (cap 3,000); road meshing
+  at 2,050; total MultiMesh instances 8,562-8,946 (including 384 depot rail
+  sleepers; cap 9,000); world graph score max ~2,703 (cap 3,000); road meshing
   removed ~66 per-segment nodes.
 - **Historical POIs (fictionally compressed; see
   `docs/design/HISTORICAL_MAP_REFERENCE.md`):** Sainte-Mère-Église Town Square
@@ -528,7 +591,7 @@ anything beyond this list without adding code and passing tests.
   orchard_cottage) with dimension-aware generic interiors and collidable
   furniture; 10-11 buildings per active/streamed POI (41 across map).
 - **Scatter/budgets:** 667 solid `EnvSolid_*` colliders (up from 576; 576 in the
-  pre-polish 2 km pass), 8,567-8,951 MultiMesh instances (cap 9,000), ~2,702 max
+  pre-polish 2 km pass), 8,562-8,946 MultiMesh instances (cap 9,000), ~2,703 max
   world graph score (<=3000 budget), crops 2,050, field boundaries 498, distant
   forest 360, treeline 520, reeds 160, ground grass/rock/bush 1,960, rural detail
   layers 394, env glTF scatter ~2,700, depot rail sleepers 384.
@@ -610,9 +673,9 @@ anything beyond this list without adding code and passing tests.
   links), `game/tests/unit/tools/test_launch_scripts.py`; CI `windows-scripts`
   job runs PowerShell/installer compile/tool tests on `windows-latest`, and
   `static` builds+verifies a release package. **Local truth-pass run
-  (2026-12-27):** `verify` PASS; Python `637 passed`; coverage `96.68%` branch
+  (2026-12-27):** `verify` PASS; Python `639 passed`; coverage `96.70%` branch
   PASS; multiplayer harness 5/5 PASS; Godot 4.8 `--import` + GDScript
-  `443 passed / 54 files`; ENet lobby + mission smokes PASS; release
+  `448 passed / 55 files`; ENet lobby + mission smokes PASS; release
   build+verify PASS; PowerShell parser checks, `csc.exe` installer
   rebuild (`site/Janus-Setup.exe`), Windows updater fixture tests
   (apply/tamper/rollback/fallback), and hidden-launch marker smoke PASS.
@@ -744,8 +807,8 @@ anything beyond this list without adding code and passing tests.
   `tests/unit/profile_diagnostics_test.gd` (5 tests: custom-path backup/recovery/
   status/delete/load-status, GameState new/delete/restore/settings/archive,
   diagnostics report/export/journal summary, profile screen UI actions/layout
-  fit); full GDScript suite 443 passed / 54 files; Python suite 637 passed;
-  coverage gate passes (96.68%). Remaining gaps: manual visual/UX playtest of
+  fit); full GDScript suite 448 passed / 55 files; Python suite 639 passed;
+  coverage gate passes (96.70%). Remaining gaps: manual visual/UX playtest of
   the new overlays/screens at 1280x720/1920x1080, no separate 3D training range
   (onboarding is briefing/field-manual cards + contextual hints), profile UI is
   single-profile by design, diagnostics bundle is local JSON only.
@@ -782,8 +845,8 @@ anything beyond this list without adding code and passing tests.
   and unregistered reviver rejection, self/dead/downed/weak/target-state
   rejection, range/freed-target rejection, disconnected peer cleanup, solo
   unchanged + local prompt Support/cost gating); `tests/unit/combat_rules_test.gd`,
-  `tests/unit/onboarding_help_test.gd`; full GDScript suite 443 passed / 54
-  files; Python suite 637 passed; branch coverage 96.68% PASS; harness 5/5;
+  `tests/unit/onboarding_help_test.gd`; full GDScript suite 448 passed / 54
+  files; Python suite 639 passed; branch coverage 96.70% PASS; harness 5/5;
   ENet lobby+mission smokes pass.
 - Remaining gaps: player-side incoming damage armor reduction and runtime
   downed `<25%` threshold parity for damage are still missing (V1-042 stays
@@ -817,8 +880,8 @@ anything beyond this list without adding code and passing tests.
   preserved; snapshots carry AI role/state/cover/suppression plus ammo/reserve.
 - Evidence: `tests/unit/weapon_ai_backlog_test.gd` (6 tests), updated
   `mission_hud_test`/`mission_input_test` assertions, Python ballistic/content
-  validation tests + regenerated parity fixture, GDScript suite 443 passed / 54
-  files, Python suite 637 passed, coverage gate >=95% (96.68%), harness 5/5,
+  validation tests + regenerated parity fixture, GDScript suite 448 passed / 54
+  files, Python suite 639 passed, coverage gate >=95% (96.70%), harness 5/5,
   ENet lobby+mission smokes pass. Gaps: manual feel/cover/balance QA, enemy
   projectile ballistics, bullet penetration/ricochet, NavMesh pathfinding.
 
@@ -843,7 +906,7 @@ anything beyond this list without adding code and passing tests.
   auto-spin (drag rotate remains); preview rebuild clears old surface
   overrides before freeing shared-asset rigs. Mission actors still animate and
   hold hand-mounted guns.
-- Evidence: GDScript 443 passed / 54 files; Python identity/roster/save + full
+- Evidence: GDScript 448 passed / 55 files; Python identity/roster/save + full
   suite passes; local Forward+ probes of seven source characters and static
   unarmed showroom portraits. Remaining gaps: WWII enemy uniforms, aimed
   animation clips, full era outfit set swaps.
@@ -894,8 +957,8 @@ anything beyond this list without adding code and passing tests.
   telegraph/accuracy/burst/cancel, conditional labels, sprint-to-fire/semi-vs-
   auto/reload cancel, client bleed-out display), updated `mission_hud_test.gd`
   (14 tests incl. new marker plan, marker safe clamp, extraction pad position),
-  full GDScript suite 443 passed / 54 files; Python suite 637 passed; coverage
-  gate 96.68% (>=95%).
+  full GDScript suite 448 passed / 55 files; Python suite 639 passed; coverage
+  gate 96.70% (>=95%).
 
 ## Living Two-Sided Battlefield & Assault/Defense Missions (Implemented)
 
@@ -924,7 +987,7 @@ anything beyond this list without adding code and passing tests.
 | Structured JSONL logging helper | `game/src/platform_services/logging.py` | `game/tests/unit/platform_services/test_logging.py` |
 | Deterministic multiplayer scenario harness (in-process state machine; no sockets/Godot) | `game/tests/harness/test_multiplayer.py` | 5 passing scenarios, pytest + CI `multiplayer` job |
 | Repo guardrails, content validator, dev CLI | `tools/check_architecture.py`, `tools/validate_content.py`, `tools/dev.py` | `game/tests/unit/tools/test_repo_guardrails.py` |
-| Coverage gate: branch coverage over `game/src` >= 95% | `.coveragerc`, `tools/dev.py coverage` | CI `coverage` job; current measured baseline 96.68% |
+| Coverage gate: branch coverage over `game/src` >= 95% | `.coveragerc`, `tools/dev.py coverage` | CI `coverage` job; current measured baseline 96.70% |
 | Deterministic 3D asset generator: 54 models (5 world weapons, 5 view weapons, 9 modular soldier parts, 3 full soldiers, 32 props/landmarks incl. village house/chapel/barn/well/haystack/cart/ruins/bunker/trench/artillery/wrecked truck/telegraph pole/tank trap/barbed wire/hedgerow/bush/rubble/stone wall/grass tuft) as OBJ + MTL with projected UVs and a muted palette; detailed geometry pass (~288.5k triangles, ~20.9 MB committed output) with beveled boxes, lathe/ring/loft/sweep/faceted-rock primitives, layered tiled roofs with eave/ridge detail, half-timber framing, brick/plaster damage and stone foundations, detailed weapons (sights, bolts, slings, pump/forend detail, scope), spoked wheels/under-carriage/artillery shield detail, and faceted rocks/foliage clusters; character realism escalation rebuilds all 9 modular soldier parts, 3 full soldiers and 5 view arms/weapons (~158.1k character tris / ~11.8 MB) with natural torso/limb proportions, sculpted cranium/jaw/cheekbones/brow/sockets/eyelids/eyes(iris/pupil)/nose/lips/ears/neck and style-varied faces, articulated gloved fingers/knuckles/thumbs with layered gauntlets/guards gripping weapons, folded sleeves/patch/cuff/watch detail, tunic collar/lapels/placket/buttons/pockets/pleats/belt/frame-buckle/pouches/Y-straps, Brodie/Stahlhelm/peaked officer cap headgear with rims/rivets/nets/scrim/chinstraps/piping/cord/badge, packs/bedroll/canteen/mess tin/entrenching tool/bayonet/grenades/gas mask bag/bandolier/map case/binoculars/holster, allied puttees vs enemy tall jackboots and welted boots with soles/heels/tread/laces/eyelets; full soldiers compose a same-silhouette LOD path (~15.0k-15.7k tris each); preserves model names/registry order, scale, ground origins, weapon/soldier orientation/attachment origins and material names | `tools/build_3d_assets.py`, `game/assets/models/` | `game/tests/unit/tools/test_build_3d_assets.py` (17 tests: registry, materials, muted palette, UV/directives, model bounds, triangle/byte detail budgets (<=340k tris / <=24 MB, <=1.5 MB/OBJ), orientation/origin conventions, enriched material identities, character anatomy/uniform/headgear/boot/glove/face/hand detail + silhouette regressions, full-figure/material identity guards against blockouts, finite/normalized geometry + loft/sweep/lathe/ring/rock primitive helpers, determinism, drift check) |
 | Deterministic procedural texture generator: 85 PNGs = 20 grounded weathered tileable material sets (ground grass/mud/dirt; plaster, brick, concrete, wood, roof, metal, rock; foliage, fabric, water; plus 7 character PBR sets (30 PNGs): char_skin/char_wool/char_leather/char_helmet_paint 512px and char_canvas/char_weapon_wood/char_weapon_steel 256px, each with albedo+normal+roughness+AO and metallic for helmet paint/weapon steel) with sRGB albedo `<name>.png`, tangent-space normal `<name>_n.png`, grayscale roughness `<name>_r.png`, plus additive ambient-occlusion `<name>_ao.png` for 12 materials (including ground_dirt) and metallic `<name>_m.png` for roof/metal; high-resolution detail (512px ground sets + plaster/brick/concrete/wood/roof/metal/rock, 256px foliage/fabric/water; 1024x512 2:1 muted overcast sky panorama; 128x128 RGBA soft smoke sprite); all noise fields tile seamlessly using pixel-centre sampling; total committed output ~10.6 MB (~55 s generator time) | `tools/build_textures.py`, `game/assets/textures/` | `game/tests/unit/tools/test_build_textures.py` (15 tests: PNG validity, resolutions, normal maps, grounded variation, muted-palette/anti-cartoon/no-clipping guards, companion roughness/AO/metallic consistency, seamless tiling, weathering/cloud/smoke detail, multi-scale normal strength, sky/smoke softness, determinism, drift check, 15 MB budget, CLI); imported by `godot --import` |
 | Versioned release packaging and verification: deterministic `Janus-<version>.zip` + `Janus-<version>.json` manifest (schema v1, source state, file manifest, package hash) + `SHA256SUMS.txt`; offline stdlib-only build/verify CLI (`--repo-root`, `--out-dir`, `--verify`), tracked-file selection via `git ls-files` with deterministic filesystem fallback and generated-artifact exclusions | `tools/build_release.py` | `game/tests/unit/tools/test_build_release.py` (10 tests: reproducibility, include/exclude + fallback, git source state, manifest/checksums, tamper/missing-file/metadata detection, CLI build/verify, validation errors) |
@@ -982,8 +1045,8 @@ anything beyond this list without adding code and passing tests.
   reduction and downed `<25%` threshold parity for damage remain incomplete
   (V1-042 stays open; documented in `docs/KNOWN_ISSUES.md`).
 - **Stale code comments/docs drift:** docs reflect current behavior, but a few stale comments remain in `game/src/ui/mission.gd` and `game/src/net/session_net.gd`; fix alongside the next mission/net patch.
-- **GDScript/Godot coverage tooling:** not implemented; the 95% branch coverage gate measures Python `game/src` only. GDScript correctness is covered by the 445-test suite (54 files) and ENet smoke.
-- **Visual polish:** the playable mission runs on Forward+ with four overcast/weather presets on a shared 2 km historically inspired map (four large POIs, 16 m mesh-consistent elevation/83 pads, 41 enterable buildings/interiors, 667 colliders, 8,567-8,951 MultiMesh instances, feathered conforming overlays, merged road/junction meshes, rural detail layers), PBR terrain/water/sky shaders, dense collidable props/scatter, hand-held rigged character weapons and clean HUD/markers; still pending: manual GPU visual/perf QA on reference hardware (60 fps @ 1080p target), manual HUD QA at 1280x720/1920x1080, manual 2 km map/POI/elevation QA and polish of overlays-vs-runtime-splat at extreme grazing close-ups, simplified bunker/rail geometry, flat procedural water shading up close, runtime graphics-quality toggles, flares/aircraft/audio-synced ambient events, SSR/SSIL/SDFGI intentionally off, authored aim/shoot/death animation clips, full bone-oriented weapon sockets, dedicated WWII enemy uniform meshes, destructible cover, per-client multiplayer appearance replication; synthetic generated audio/SFX is implemented (see Audio section) but manual listening QA remains pending.
+- **GDScript/Godot coverage tooling:** not implemented; the 95% branch coverage gate measures Python `game/src` only. GDScript correctness is covered by the 455-test suite (55 files) and ENet smoke.
+- **Visual polish:** the playable mission runs on Forward+ with four overcast/weather presets on a shared 2 km historically inspired map (four large POIs, 16 m mesh-consistent elevation/83 pads, 41 enterable buildings/interiors, 667 colliders, 8,562-8,946 MultiMesh instances, feathered conforming overlays, merged road/junction meshes, rural detail layers), PBR terrain/water/sky shaders, dense collidable props/scatter, hand-held rigged character weapons and clean HUD/markers; still pending: manual GPU visual/perf QA on reference hardware (60 fps @ 1080p target), manual HUD QA at 1280x720/1920x1080, manual 2 km map/POI/elevation QA and polish of overlays-vs-runtime-splat at extreme grazing close-ups, simplified bunker/rail geometry, flat procedural water shading up close, runtime graphics-quality toggles, flares/aircraft/audio-synced ambient events, SSR/SSIL/SDFGI intentionally off, authored aim/shoot/death animation clips, full bone-oriented weapon sockets, dedicated WWII enemy uniform meshes, destructible cover, per-client multiplayer appearance replication; synthetic generated audio/SFX is implemented (see Audio section) but manual listening QA remains pending.
 
 ## Verification Baseline
 

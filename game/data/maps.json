@@ -592,6 +592,512 @@
         "yaw": -28.0
       }
     ],
+    "landmarks": [
+      {
+        "id": "village_leg_checkpoint",
+        "kind": "checkpoint",
+        "center": [
+          -114.6,
+          82.1
+        ],
+        "yaw": -50.2
+      },
+      {
+        "id": "village_leg_bivouac",
+        "kind": "bivouac",
+        "center": [
+          -223.5,
+          206.2
+        ],
+        "yaw": -46.8
+      },
+      {
+        "id": "village_leg_aid_post",
+        "kind": "aid_post",
+        "center": [
+          -393.2,
+          334.3
+        ],
+        "yaw": -47.7
+      },
+      {
+        "id": "village_outskirt_kitchen",
+        "kind": "field_kitchen",
+        "center": [
+          -473.1,
+          440.7
+        ],
+        "yaw": -42.5
+      },
+      {
+        "id": "hill_leg_dugout",
+        "kind": "dugout_trench",
+        "center": [
+          -100.0,
+          -73.0
+        ],
+        "yaw": -131.2
+      },
+      {
+        "id": "hill_leg_artillery",
+        "kind": "artillery_pit",
+        "center": [
+          -206.3,
+          -202.5
+        ],
+        "yaw": -135.0
+      },
+      {
+        "id": "hill_leg_gate",
+        "kind": "bocage_gate",
+        "center": [
+          -386.3,
+          -348.1
+        ],
+        "yaw": -132.7
+      },
+      {
+        "id": "hill_outskirt_mortar",
+        "kind": "mortar_pit",
+        "center": [
+          -475.3,
+          -463.1
+        ],
+        "yaw": -137.5
+      },
+      {
+        "id": "depot_leg_convoy",
+        "kind": "convoy",
+        "center": [
+          89.0,
+          -59.4
+        ],
+        "yaw": 131.6
+      },
+      {
+        "id": "depot_leg_supply_dump",
+        "kind": "supply_dump",
+        "center": [
+          244.8,
+          -235.6
+        ],
+        "yaw": 133.4
+      },
+      {
+        "id": "depot_leg_checkpoint",
+        "kind": "checkpoint",
+        "center": [
+          413.0,
+          -364.5
+        ],
+        "yaw": 132.3
+      },
+      {
+        "id": "depot_outskirt_ruin",
+        "kind": "ruined_farm",
+        "center": [
+          419.6,
+          -693.9
+        ],
+        "yaw": -132.5
+      },
+      {
+        "id": "farm_leg_checkpoint",
+        "kind": "checkpoint",
+        "center": [
+          108.5,
+          93.9
+        ],
+        "yaw": 45.0
+      },
+      {
+        "id": "farm_leg_kitchen",
+        "kind": "field_kitchen",
+        "center": [
+          274.5,
+          281.9
+        ],
+        "yaw": 48.4
+      },
+      {
+        "id": "farm_leg_aa",
+        "kind": "aa_post",
+        "center": [
+          443.2,
+          403.9
+        ],
+        "yaw": 48.4
+      },
+      {
+        "id": "farm_outskirt_bivouac",
+        "kind": "bivouac",
+        "center": [
+          499.2,
+          488.6
+        ],
+        "yaw": 41.2
+      },
+      {
+        "id": "main_north_shrine",
+        "kind": "roadside_shrine",
+        "center": [
+          10.9,
+          -585.8
+        ],
+        "yaw": 180.0
+      },
+      {
+        "id": "main_south_farmstead",
+        "kind": "farmstead",
+        "center": [
+          -12.5,
+          404.0
+        ],
+        "yaw": 180.0
+      },
+      {
+        "id": "main_east_checkpoint",
+        "kind": "checkpoint",
+        "center": [
+          565.6,
+          11.2
+        ],
+        "yaw": 90.0
+      },
+      {
+        "id": "main_west_supply",
+        "kind": "supply_dump",
+        "center": [
+          -565.6,
+          -11.4
+        ],
+        "yaw": 90.0
+      },
+      {
+        "id": "west_outer_shrine",
+        "kind": "roadside_shrine",
+        "center": [
+          -843.3,
+          -41.7
+        ],
+        "yaw": -168.7
+      },
+      {
+        "id": "west_outer_ruin",
+        "kind": "ruined_farm",
+        "center": [
+          -843.6,
+          -298.6
+        ],
+        "yaw": 157.8
+      },
+      {
+        "id": "west_outer_gate",
+        "kind": "bocage_gate",
+        "center": [
+          -768.6,
+          -550.5
+        ],
+        "yaw": 175.2
+      },
+      {
+        "id": "depot_east_wreck",
+        "kind": "wreck_truck",
+        "center": [
+          781.4,
+          -442.3
+        ],
+        "yaw": 57.3
+      },
+      {
+        "id": "east_country_wreck",
+        "kind": "wreck_truck",
+        "center": [
+          896.1,
+          -56.7
+        ],
+        "yaw": -7.6
+      },
+      {
+        "id": "east_country_gate",
+        "kind": "bocage_gate",
+        "center": [
+          818.2,
+          213.2
+        ],
+        "yaw": -23.6
+      },
+      {
+        "id": "south_lane_wreck",
+        "kind": "wreck_truck",
+        "center": [
+          536.5,
+          845.2
+        ],
+        "yaw": 91.7
+      },
+      {
+        "id": "south_lane_aa",
+        "kind": "aa_post",
+        "center": [
+          198.3,
+          837.9
+        ],
+        "yaw": 85.9
+      },
+      {
+        "id": "hamlet_west_farmstead",
+        "kind": "farmstead",
+        "center": [
+          -858.9,
+          55.0
+        ],
+        "yaw": 25.0
+      },
+      {
+        "id": "hamlet_north_gate",
+        "kind": "bocage_gate",
+        "center": [
+          -79.2,
+          -814.3
+        ],
+        "yaw": -28.0
+      },
+      {
+        "id": "hamlet_east_farmstead",
+        "kind": "farmstead",
+        "center": [
+          840.0,
+          155.1
+        ],
+        "yaw": 35.0
+      },
+      {
+        "id": "hamlet_south_farmstead",
+        "kind": "farmstead",
+        "center": [
+          86.2,
+          810.6
+        ],
+        "yaw": -8.0
+      },
+      {
+        "id": "hamlet_cw_ruin",
+        "kind": "ruined_farm",
+        "center": [
+          -218.4,
+          -111.2
+        ],
+        "yaw": 34.0
+      },
+      {
+        "id": "hamlet_ce_bivouac",
+        "kind": "bivouac",
+        "center": [
+          295.5,
+          195.9
+        ],
+        "yaw": -28.0
+      },
+      {
+        "id": "crossroads_ne_kitchen",
+        "kind": "field_kitchen",
+        "center": [
+          79.7,
+          32.2
+        ],
+        "yaw": 130.0
+      },
+      {
+        "id": "crossroads_nw_aid",
+        "kind": "aid_post",
+        "center": [
+          -82.7,
+          30.1
+        ],
+        "yaw": 242.0
+      },
+      {
+        "id": "crossroads_se_dump",
+        "kind": "supply_dump",
+        "center": [
+          36.3,
+          -77.9
+        ],
+        "yaw": 401.0
+      },
+      {
+        "id": "crossroads_sw_shrine",
+        "kind": "roadside_shrine",
+        "center": [
+          -27.4,
+          -75.2
+        ],
+        "yaw": 344.0
+      },
+      {
+        "id": "village_outskirt_orchard",
+        "kind": "bocage_gate",
+        "center": [
+          -377.4,
+          579.3
+        ],
+        "yaw": 116.0
+      },
+      {
+        "id": "hill_outskirt_aa",
+        "kind": "aa_post",
+        "center": [
+          -414.3,
+          -671.1
+        ],
+        "yaw": 396.0
+      },
+      {
+        "id": "depot_outskirt_mortar",
+        "kind": "mortar_pit",
+        "center": [
+          376.8,
+          -430.0
+        ],
+        "yaw": 246.0
+      },
+      {
+        "id": "farm_outskirt_convoy",
+        "kind": "convoy",
+        "center": [
+          532.4,
+          343.9
+        ],
+        "yaw": 342.0
+      },
+      {
+        "id": "field_glider_wreck",
+        "kind": "glider_wreck",
+        "center": [
+          753.3,
+          -165.2
+        ],
+        "yaw": 24.0
+      },
+      {
+        "id": "field_hay_meadow",
+        "kind": "farmstead",
+        "center": [
+          -582.8,
+          99.8
+        ],
+        "yaw": -12.0
+      },
+      {
+        "id": "field_mortar_post",
+        "kind": "mortar_pit",
+        "center": [
+          425.2,
+          32.2
+        ],
+        "yaw": 32.0
+      },
+      {
+        "id": "field_ruined_farm",
+        "kind": "ruined_farm",
+        "center": [
+          -131.9,
+          -519.0
+        ],
+        "yaw": 10.0
+      },
+      {
+        "id": "field_convoy",
+        "kind": "convoy",
+        "center": [
+          435.6,
+          843.4
+        ],
+        "yaw": -36.0
+      },
+      {
+        "id": "field_artillery_post",
+        "kind": "artillery_pit",
+        "center": [
+          305.4,
+          -894.9
+        ],
+        "yaw": 18.0
+      },
+      {
+        "id": "field_nw_ruin",
+        "kind": "ruined_farm",
+        "center": [
+          -692.5,
+          -854.9
+        ],
+        "yaw": 14.0
+      },
+      {
+        "id": "field_se_bivouac",
+        "kind": "bivouac",
+        "center": [
+          895.6,
+          852.7
+        ],
+        "yaw": -22.0
+      },
+      {
+        "id": "field_ne_supply",
+        "kind": "supply_dump",
+        "center": [
+          461.8,
+          -913.0
+        ],
+        "yaw": 26.0
+      },
+      {
+        "id": "west_spur_gate",
+        "kind": "bocage_gate",
+        "center": [
+          -779.5,
+          258.6
+        ],
+        "yaw": -165.1
+      },
+      {
+        "id": "south_lane_c_wreck",
+        "kind": "wreck_truck",
+        "center": [
+          743.6,
+          834.3
+        ],
+        "yaw": 122.0
+      },
+      {
+        "id": "causeway_gate",
+        "kind": "bocage_gate",
+        "center": [
+          615.5,
+          625.6
+        ],
+        "yaw": 37.6
+      },
+      {
+        "id": "east_country_shrine",
+        "kind": "roadside_shrine",
+        "center": [
+          784.4,
+          359.8
+        ],
+        "yaw": -14.0
+      },
+      {
+        "id": "hill_outpost_dugout",
+        "kind": "dugout_trench",
+        "center": [
+          -482.3,
+          -573.1
+        ],
+        "yaw": 119.7
+      }
+    ],
     "roads": [
       {
         "id": "main_north_south",

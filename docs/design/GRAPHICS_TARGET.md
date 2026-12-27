@@ -260,8 +260,10 @@ Scene budgets currently enforced by code/tests:
 | Impact decals | 24 | oldest replaced |
 | Fog bank volumes | 6 | density <= 0.09, soft ellipsoid falloff, sized for sectors |
 | Particle total (CPUParticles3D `amount`) | <= 1200 | typical ~200-700 (world + weather + leaves), lower in dry presets |
-| MultiMesh scatter instances (all scatter/forest/reeds/crops/rural layers) | <= 9000 | 2 km map: crops 2,050, field boundaries 498, distant forest 360, reeds 160, grass/rock/bush 1,960, treeline 520, env scatter ~2,700, rural layers ~394 (bocage/tree lines/orchards/walls/fences/poles), depot rail sleepers 384; measured 8,567-8,951 |
-| Collidable env solids / world graph | 667 EnvSolid props (plus rural colliding clusters); graph score <= 3000 | 2 km map (trees/rocks/boulders/deadwood/crates/barrels/ammo/ladders), measured graph max ~2,702; playable trimesh body, outer terrain frame body and 32 boundary wall segments; remote POIs sparse until 560 m stream |
+| MultiMesh scatter instances (all scatter/forest/reeds/crops/rural layers) | <= 9000 | 2 km map: crops 2,050, field boundaries 497, distant forest 360, reeds 160, grass/rock/bush 1,960, treeline 520, env scatter ~2,700, rural layers 390 (bocage 150/tree lines 70/orchards 27/walls 50/fences 45/poles 48), depot rail sleepers 384; measured 8,562-8,946 after map-liveliness footprint avoidance |
+| Collidable env solids / world graph | 667 EnvSolid props (plus rural colliding clusters); graph score <= 3000 | 2 km map (trees/rocks/boulders/deadwood/crates/barrels/ammo/ladders), measured graph max ~2,703; playable trimesh body, outer terrain frame body and 32 boundary wall segments; remote POIs sparse until 560 m stream |
+| Map-liveliness authored clusters | 56 merged clusters / <=12 surfaces each; <=1,600 tris each (~32,084 total); 322 primitive colliders | `MapLiveliness` root child; one ArrayMesh + one StaticBody3D per cluster + conforming ground patch; placement clears roads/water/slopes/zones |
+| Liveliness ambient visual actors/props | 12 sentries, 4 patrol routes (8 soldiers), 17 flags (cap 18), 16 smoke emitters (cap 16), 18 fire glows (cap 18), 8 shadowless practical lights (cap 8), 2 bird flocks (5 birds each) | Purely visual (no physics bodies on figures/network state); visibility range 420/245/190 m; patrols pause/hide outside 245 m; practical lights distance-culled |
 | Scene graph nodes (world build) | < 3000 enforced by test | 2 km terrain/overlays + active POI dressing; no million-node ready build |
 | Volumetric fog density | 0.0011-0.0018 | weather-dependent, `volumetric_fog_length = 1600 m` for the 2 km vista |
 | Directional shadows | 2 splits, 130 m max | 4096 atlas, soft filter (local realism budget) |
@@ -564,6 +566,15 @@ Automated structural/behavioural checks:
   alpha, merged conforming road/junction geometry, feathered overlay conformance,
   rural layer grounding/clearance/determinism and total MultiMesh/graph budgets
   including the active rail depot.
+- `tests/unit/map_liveliness_test.gd`: authored 56-landmark coverage across
+  routes/hamlets/POIs/kinds, pure patrol/pose determinism and bounds, bounded
+  merged geometry/surfaces/colliders per builder kind, grounded/road-water-slope-
+  zone-clear deterministic placement across all four missions, MultiMesh/graph/
+  particle/light budgets, and view-gated animated purely-visual patrols/
+  sentries/flags/birds/smoke/lights.
+- `game/tests/integration/content/test_maps_missions_validation.py`: landmark
+  schema/root/id/kind/bounds/yaw validation failures + committed 56-landmark
+  diversity/water-clearance checks.
 - `tests/unit/model_assets_test.gd`: imported model/material coverage, map
   bounds/spread, world build and spawn/objective/extraction/enemy clearance,
   plus character anatomy/uniform/headgear/boot/glove and silhouette/proportion
@@ -749,7 +760,7 @@ model/texture assets while keeping forward-plus
   binding, building/enterability/density/clearance across all 4 missions,
   collider/doorway capsule-envelope ray checks) and
   `game/tests/unit/content/test_environment_assets.py` (29 tests: manifest
-  validator branches + committed manifest). Combined main GDScript suite 443 tests / 54 files (includes battlefield, rigged-character, enemy-combat/fireteam quality pass and combined spawn-clearance coverage).
+  validator branches + committed manifest). Combined main GDScript suite 448 tests / 55 files (includes battlefield, rigged-character, enemy-combat/fireteam quality pass and combined spawn-clearance coverage).
   Temporary engine probes verified a real CharacterBody3D capsule steps up the
   ramp through the doorway onto the floor, stops at side walls, and is blocked
   by solid props; Forward+ screenshots reviewed for exteriors/interiors/dense
@@ -799,8 +810,8 @@ model/texture assets while keeping forward-plus
   enterable buildings each (41 across map), procedural church steeple, rail yard
   tracks/platform/water tower/locomotive/wagons, stone causeway bridges,
   observation tower, fountain/market stalls/hamlets; 667 solid env colliders and
-  8,567-8,951 MultiMesh instances (cap 9000), world graph score <=3000 (measured
-  max ~2,702), particle cap unchanged (<=1200), 5 hotspots/20 squads/60
+  8,562-8,946 MultiMesh instances (cap 9000), world graph score <=3000 (measured
+  max ~2,703), particle cap unchanged (<=1200), 5 hotspots/20 squads/60
   battlefield combatants with larger 52-110 m site radii.
 - Ground overlay/water conformance: `ground_patch.gdshader` reuses terrain layer
   recipes with vertex-alpha edge feathering and optional single-surface
@@ -814,11 +825,27 @@ model/texture assets while keeping forward-plus
   the checker-like ripple modulation and uses calmer wave normal detail; church
   walls use weathered plaster.
 - Rural density: 6 deterministic grounded MultiMesh layers (150 bocage hedges,
-  70 tree-line pines, ~31 orchard bushes, 50 stone-wall segments, 45 fence
-  segments, 48 telegraph poles), colliding checkpoint/farm-cart/ruin/convoy
-  clusters and expanded env scatter (576 -> 667 solids; crops capped at 2,050)
-  fill rural stretches while clearing spawns/objectives/extraction/roads/water/
-  existing structures.
+  70 tree-line pines, 27 orchard bushes, 50 stone-wall segments, 45 fence
+  segments, 48 telegraph poles), lightweight colliding checkpoint/farm-cart/
+  ruin/convoy story clusters and expanded env scatter (576 -> 667 solids; crops
+  capped at 2,050) fill rural stretches while clearing spawns/objectives/
+  extraction/roads/water/existing structures.
+- Map liveliness and ambient visual life: 56 deterministic authored landmarks
+  in `maps.json` across 16 story kinds are built as merged low-poly clusters
+  (one `ArrayMesh` with 5-12 PBR surfaces/216-1,058 tris each; 32,084 tris and
+  322 primitive colliders total; one feathered conforming dirt ground patch per
+  cluster) nested under a single `MapLiveliness` root. Ambient purely visual
+  life adds 4 two-soldier road-verge patrol pairs (245 m view gate), 12 sentries
+  (190 m gate, bounded sway), 17 animated flags, 16 smoke emitters, 18 fire
+  glows, 8 distance-gated shadowless practical lights and 2 extra bird flocks;
+  figures have no physics bodies and no network/gameplay state. Footprint avoid
+  zones trim crop/boundary/scatter/rural layers slightly (MultiMesh 8,562-8,946;
+  graph max ~2,703); total all-node particles max 834 <=1,200. Local Forward+
+  1600x900 before/after probes covered POIs, crossroads, hamlets, rural routes/
+  gaps, fields, pond/bridge and all 56 cluster closeups; remaining limits are
+  simplified procedural low-poly cluster silhouettes, non-skeletal sentry/
+  patrol bob animation, no livestock/aircraft, and pending manual reference-GPU
+  1080p visual/performance soak QA (V1-027).
 - Ground overlay meshes (fields/mud/craters/roads/rails/creek) cache by terrain
   signature; static conform caches keep subsequent world builds ~1.8-2.2 s in
   suite (cold isolated first build ~15 s including first asset/texture load).
@@ -882,4 +909,4 @@ ceiling, and cyborg/sci-fi/mannequin-base stand-ins were rejected. Seven CC0
 - **Tests:** `character_asset_library_test.gd` (6),
   `mercenary_model_preview_test.gd` (7), updated character/material/mission/
   model/UI tests, Python identity/roster migration tests with `origin_era`;
-  combined suite **443 GDScript tests / 54 files**.
+  combined suite **448 GDScript tests / 55 files**.

@@ -6,6 +6,8 @@ const MissionHudScript = preload("res://game/src/ui/mission_hud.gd")
 const WorldAssetLibraryScript = preload("res://game/src/ui/world_asset_library.gd")
 const BattlefieldRuntimeScript = preload("res://game/src/ui/battlefield_runtime.gd")
 const OnboardingOverlayScript = preload("res://game/src/ui/onboarding_overlay.gd")
+const MapLivelinessBuilderScript = preload("res://game/src/ui/map_liveliness_builder.gd")
+const LivelinessRules = preload("res://game/src/rules/map_liveliness_rules.gd")
 
 const MOVE_SPEED := MovementRules.RUN_SPEED
 const GRAVITY := 18.0
@@ -201,6 +203,17 @@ var _site_visibility_state: Dictionary = {}
 var _enterable_buildings: Array[Dictionary] = []
 var _env_scatter_colliders: Array[Dictionary] = []
 var _rural_layer_transforms: Dictionary = {}
+var _liveliness_root: Node3D = null
+var _liveliness_clusters: Array[Dictionary] = []
+var _liveliness_zones: Array = []
+var _liveliness_sentries: Array[Dictionary] = []
+var _liveliness_patrols: Array[Dictionary] = []
+var _liveliness_flags: Array[Dictionary] = []
+var _liveliness_lights: Array[Dictionary] = []
+var _liveliness_fire_glows: Array[Dictionary] = []
+var _liveliness_smokes: Array[Dictionary] = []
+var _liveliness_bird_flocks: Array[Dictionary] = []
+var _liveliness_ready := false
 var _actor_spawn_clearance_zones: Array = []
 var _building_sequence := 0
 var _bridge_sequence := 0
@@ -884,6 +897,7 @@ func _build_world() -> void:
 	_build_ground_scatter(palette, layout)
 	_build_environment_scatter(palette, layout)
 	_build_rural_density(palette, layout)
+	_build_map_liveliness(palette, layout)
 	_build_atmosphere_particles(palette)
 	_build_fog_banks(palette, _active_weather, layout)
 	_build_post_process(palette)
@@ -2038,12 +2052,12 @@ func _env_role_grade(role: String) -> Color:
 			return Color(1.0, 1.0, 1.0, 1.0)
 
 
-func _triplanar_environment_material(kind: String, tint: Color, world_scale: float = 0.45, roughness: float = 0.94, metallic: float = 0.0, normal_scale: float = 0.9) -> StandardMaterial3D:
+func _triplanar_environment_material(kind: String, tint: Color, world_scale: float = 0.45, roughness: float = 0.94, metallic: float = 0.0, normal_scale: float = 0.9, tint_strength: float = 0.86) -> StandardMaterial3D:
 	var role := _env_role_for_kind(kind)
 	if role == "":
 		role = kind
 	var wet := _weather_wetness()
-	var key := "tri|%s|%s|%.2f|%.2f|%.2f|%.2f|%.2f" % [role, tint.to_html(true), world_scale, roughness, metallic, normal_scale, wet]
+	var key := "tri|%s|%s|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f" % [role, tint.to_html(true), world_scale, roughness, metallic, normal_scale, wet, tint_strength]
 	if _material_cache.has(key):
 		return _material_cache[key] as StandardMaterial3D
 	var mat := StandardMaterial3D.new()
@@ -2051,7 +2065,7 @@ func _triplanar_environment_material(kind: String, tint: Color, world_scale: flo
 	mat.roughness = clampf(roughness - wet * 0.10, 0.05, 1.0)
 	mat.metallic = metallic
 	mat.metallic_specular = 0.42 + wet * 0.06
-	if not _bind_environment_pbr_maps(mat, role, tint, normal_scale, 0.86):
+	if not _bind_environment_pbr_maps(mat, role, tint, normal_scale, tint_strength):
 		# Graceful fallback to the procedural world material if env maps vanish.
 		mat.albedo_texture = _load_texture(kind)
 		if mat.albedo_texture != null:
@@ -6003,6 +6017,7 @@ func _field_scatter_avoid_zones(layout: Dictionary = {}) -> Array:
 	var resolved := _layout_or_resolve(layout)
 	var avoid: Array = _base_avoid_zones(resolved)
 	avoid.append_array(_water_avoid_zones(resolved))
+	avoid.append_array(LivelinessRules.landmark_footprint_zones(resolved))
 	return avoid
 
 
@@ -6261,6 +6276,7 @@ func _build_ground_scatter(palette: Dictionary, layout: Dictionary = {}) -> void
 	var resolved := _layout_or_resolve(layout)
 	var avoid: Array = _base_avoid_zones(resolved)
 	avoid.append_array(_water_avoid_zones(resolved))
+	avoid.append_array(LivelinessRules.landmark_footprint_zones(resolved))
 	var active_center: Vector3 = resolved.get("site_center", Vector3.ZERO)
 	var half := float(resolved.get("half_extent", _map_half_extent))
 	var local_extent := minf(280.0, maxf(170.0, float(resolved.get("site_radius", 180.0)) * 0.65))
@@ -6516,9 +6532,11 @@ func _existing_static_body_zones() -> Array:
 	return zones
 
 
-func _environment_avoid_zones(layout: Dictionary, include_obstacles: bool = true) -> Array:
+func _environment_avoid_zones(layout: Dictionary, include_obstacles: bool = true, include_landmarks: bool = true) -> Array:
 	var zones: Array = []
 	zones.append_array(_water_avoid_zones(layout))
+	if include_landmarks:
+		zones.append_array(LivelinessRules.landmark_footprint_zones(layout))
 	var hub: Vector3 = (layout.get("crossroads", {}) as Dictionary).get("center", Vector3.ZERO)
 	if layout.has("crossroads"):
 		zones.append([Vector3(hub.x, 0.0, hub.z), 34.0])
@@ -6615,6 +6633,7 @@ func _placement_blocked(pos: Vector3, zones: Array, radius: float) -> bool:
 func _actor_spawn_zones() -> Array:
 	if _actor_spawn_clearance_zones.is_empty():
 		_actor_spawn_clearance_zones = _existing_static_obstacle_zones(_layout, true)
+		_actor_spawn_clearance_zones.append_array(_liveliness_zones)
 	return _actor_spawn_clearance_zones
 
 
@@ -9686,6 +9705,48 @@ func _update_feedback_fx(delta: float) -> void:
 				var bird := birds[ci] as Node3D
 				if bird != null:
 					bird.rotation.z = sin(_world_anim_t * 7.5 + float(ci) * 1.9) * 0.26
+		elif kind == "liveliness_patrol":
+			var patrol_node := prop.get("node") as Node3D
+			if patrol_node == null:
+				continue
+			var route: Dictionary = prop.get("route", {})
+			var route_mid: Vector3 = prop.get("mid", Vector3.ZERO)
+			var observer := _liveliness_observer_pos()
+			var patrol_active: bool = Vector2(route_mid.x - observer.x, route_mid.z - observer.z).length() <= LivelinessRules.PATROL_VISIBLE_RADIUS
+			patrol_node.visible = patrol_active
+			if not patrol_active:
+				continue
+			var sample: Dictionary = LivelinessRules.patrol_sample(route, _world_anim_t)
+			var sample_pos: Vector3 = sample.get("pos", Vector3.ZERO)
+			var step_phase := float(sample.get("step_phase", 0.0))
+			var bob := absf(sin(step_phase)) * 0.025
+			patrol_node.position = Vector3(sample_pos.x, _terrain_height(sample_pos.x, sample_pos.z) + 0.03 + bob, sample_pos.z)
+			patrol_node.rotation.y = float(sample.get("yaw", 0.0))
+			var squad: Array = patrol_node.get_children()
+			for si in range(squad.size()):
+				var member := squad[si] as Node3D
+				if member != null:
+					member.position.y = absf(sin(step_phase + float(si) * 1.8)) * 0.018
+		elif kind == "liveliness_sentry":
+			var sentry_node := prop.get("node") as Node3D
+			if sentry_node == null:
+				continue
+			var sentry_base: Vector3 = prop.get("base_pos", sentry_node.position)
+			var sentry_observer := _liveliness_observer_pos()
+			var sentry_active: bool = Vector2(sentry_base.x - sentry_observer.x, sentry_base.z - sentry_observer.z).length() <= LivelinessRules.SENTRY_VISIBLE_RADIUS
+			sentry_node.visible = sentry_active
+			if not sentry_active:
+				continue
+			var pose: Dictionary = LivelinessRules.sentry_pose(_world_anim_t, float(prop.get("base_yaw", 0.0)), float(prop.get("phase", 0.0)))
+			sentry_node.position = sentry_base + Vector3(0.0, float(pose.get("bob", 0.0)), 0.0)
+			sentry_node.rotation.y = float(pose.get("yaw", 0.0))
+		elif kind == "liveliness_flag":
+			var flag_node := prop.get("node") as Node3D
+			if flag_node == null:
+				continue
+			var flag_pose: Dictionary = LivelinessRules.flag_pose(_world_anim_t, float(prop.get("base_yaw", 0.0)), float(prop.get("phase", 0.0)))
+			flag_node.position = (prop.get("base_pos", flag_node.position) as Vector3) + (flag_pose.get("offset", Vector3.ZERO) as Vector3)
+			flag_node.rotation.y = float(flag_pose.get("yaw", 0.0))
 
 
 func _maybe_spawn_reinforcements() -> void:
@@ -15970,3 +16031,472 @@ func _add_prop(model_name: String, ground_pos: Vector3, size: Vector3, yaw_deg: 
 		col.position = Vector3(0.0, size.y * 0.5, 0.0)
 		body.add_child(col)
 	return body
+
+func _add_liveliness_ground_patch(center: Vector3, footprint: float, yaw_deg: float, id: String) -> void:
+	var radii := Vector2(footprint * 0.82, footprint * 0.64)
+	var patch := MeshInstance3D.new()
+	patch.name = "ClusterGround_%s" % id
+	patch.mesh = _conform_ellipse_mesh(center, radii, yaw_deg, 0.017, 16, 2)
+	var base_color := Color(0.33, 0.29, 0.22, 1.0)
+	if not _world_palette.is_empty() and _world_palette.has("ground_color"):
+		base_color = (_world_palette["ground_color"] as Color).lerp(Color(0.30, 0.26, 0.19, 1.0), 0.52)
+	patch.material_override = _ground_patch_material("ground_dirt", base_color)
+	patch.position = Vector3(center.x, 0.0, center.z)
+	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	patch.visibility_range_end = LivelinessRules.CLUSTER_VISIBILITY_RANGE
+	_liveliness_root.add_child(patch)
+
+
+func _liveliness_triangle_count(mesh: Mesh) -> int:
+	if mesh == null:
+		return 0
+	var tris := 0
+	for surf in range(mesh.get_surface_count()):
+		var arrays: Array = mesh.surface_get_arrays(surf)
+		if arrays.size() <= Mesh.ARRAY_INDEX:
+			continue
+		var indices: Variant = arrays[Mesh.ARRAY_INDEX]
+		if indices is PackedInt32Array:
+			tris += (indices as PackedInt32Array).size() / 3
+	return tris
+
+
+func _liveliness_mesh_from_builder(builder: Variant) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	for raw_surf in builder.finalize_surfaces():
+		var surf: Dictionary = raw_surf
+		var arrays: Array = []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = surf.get("verts", PackedVector3Array())
+		arrays[Mesh.ARRAY_NORMAL] = surf.get("normals", PackedVector3Array())
+		arrays[Mesh.ARRAY_TEX_UV] = surf.get("uvs", PackedVector2Array())
+		arrays[Mesh.ARRAY_INDEX] = surf.get("indices", PackedInt32Array())
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var mat := _triplanar_environment_material(
+			str(surf.get("kind", "wood")),
+			surf.get("color", Color(0.4, 0.35, 0.27, 1.0)) as Color,
+			0.55,
+			float(surf.get("roughness", 0.92)),
+			float(surf.get("metallic", 0.0)),
+			0.85,
+			0.26
+		)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, mat)
+	return mesh
+
+
+func _liveliness_anchor_allowed(layout: Dictionary, zones: Array, used: Dictionary, terrain: TerrainHeight, x: float, z: float, footprint: float) -> bool:
+	var half := float(layout.get("half_extent", _map_half_extent))
+	if absf(x) > half - 10.0 or absf(z) > half - 10.0:
+		return false
+	if terrain.slope_degrees_at(x, z, 1.5) > 18.0:
+		return false
+	if _road_clearance(Vector3(x, 0.0, z), layout) < footprint + 1.35:
+		return false
+	if _inside_pond(x, z, footprint + 0.8, layout):
+		return false
+	if _creek_distance(x, z, layout) < footprint + 2.4:
+		return false
+	if _placement_blocked(Vector3(x, 0.0, z), zones, footprint + 0.35):
+		return false
+	if not _rural_grid_free(used, x, z, footprint + 0.75):
+		return false
+	_rural_grid_add(used, x, z, footprint + 0.75)
+	return true
+
+
+func _place_liveliness_cluster(id: String, kind: String, index: int, x: float, z: float, yaw_deg: float, footprint: float) -> Variant:
+	var terrain := _ensure_terrain()
+	var anchor_y := terrain.height_at(x, z)
+	var builder = MapLivelinessBuilderScript.new()
+	builder.setup(terrain, Vector3(x, anchor_y, z), deg_to_rad(yaw_deg), index)
+	builder.build_kind(kind)
+	var mesh := _liveliness_mesh_from_builder(builder)
+	if mesh.get_surface_count() <= 0:
+		return null
+	var body := StaticBody3D.new()
+	body.name = "LivelyCluster_%s" % id
+	body.position = Vector3(x, anchor_y, z)
+	body.rotation.y = deg_to_rad(yaw_deg)
+	body.collision_layer = 1
+	body.collision_mask = 1
+	_liveliness_root.add_child(body)
+	var mesh_inst := MeshInstance3D.new()
+	mesh_inst.name = "ClusterMesh"
+	mesh_inst.mesh = mesh
+	mesh_inst.visibility_range_end = LivelinessRules.CLUSTER_VISIBILITY_RANGE
+	body.add_child(mesh_inst)
+	_add_liveliness_ground_patch(Vector3(x, 0.0, z), footprint, yaw_deg, id)
+	for raw_col in builder.colliders:
+		if typeof(raw_col) != TYPE_DICTIONARY:
+			continue
+		var col_def: Dictionary = raw_col
+		var col := CollisionShape3D.new()
+		if str(col_def.get("shape", "box")) == "cyl":
+			var cyl := CylinderShape3D.new()
+			cyl.radius = float(col_def.get("radius", 0.5))
+			cyl.height = float(col_def.get("height", 1.0))
+			col.shape = cyl
+		else:
+			var box := BoxShape3D.new()
+			box.size = col_def.get("size", Vector3.ONE) as Vector3
+			col.shape = box
+		col.position = col_def.get("pos", Vector3.ZERO) as Vector3
+		col.rotation.y = float(col_def.get("yaw", 0.0))
+		body.add_child(col)
+	var record := {
+		"id": id,
+		"kind": kind,
+		"body": body,
+		"mesh": mesh_inst,
+		"anchor": Vector3(x, anchor_y, z),
+		"yaw": yaw_deg,
+		"footprint": footprint,
+		"surface_count": mesh.get_surface_count(),
+		"triangles": _liveliness_triangle_count(mesh),
+		"collider_count": builder.colliders.size(),
+	}
+	_liveliness_clusters.append(record)
+	_liveliness_zones.append([Vector3(x, 0.0, z), footprint + 0.45])
+	return builder
+
+
+func _liveliness_observer_pos() -> Vector3:
+	if _player != null and is_instance_valid(_player):
+		return _player.global_position if _player.is_inside_tree() else _player.position
+	if _camera != null and is_instance_valid(_camera):
+		return _camera.global_position if _camera.is_inside_tree() else _camera.position
+	return Vector3.ZERO
+
+
+func _liveliness_faction_for_pos(x: float, z: float) -> String:
+	if z < 0.0:
+		return "enemy"
+	return "allies"
+
+
+func _attach_liveliness_soldier(parent: Node3D, faction: String, local_pos: Vector3, gun_id: String, name_suffix: String) -> Node3D:
+	var root := Node3D.new()
+	root.name = "LivelinessSoldier_%s" % name_suffix
+	root.position = local_pos
+	parent.add_child(root)
+	var ally := faction == "allies"
+	var model_name := "soldier_ally" if ally else "soldier_enemy"
+	var mesh := _prepared_model_mesh(model_name)
+	if mesh != null:
+		var mi := MeshInstance3D.new()
+		mi.name = "Soldier"
+		mi.mesh = mesh
+		mi.position = Vector3(0.0, 0.823, 0.0)
+		mi.visibility_range_end = LivelinessRules.AMBIENT_VISIBILITY_RANGE
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mi)
+	var gun_mesh := _prepared_model_mesh(gun_id)
+	if gun_mesh != null:
+		var gi := MeshInstance3D.new()
+		gi.name = "Rifle"
+		gi.mesh = gun_mesh
+		gi.position = Vector3(0.21, 1.07, 0.18)
+		gi.rotation_degrees = Vector3(0.0, 180.0, -14.0)
+		gi.visibility_range_end = LivelinessRules.AMBIENT_VISIBILITY_RANGE
+		gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(gi)
+	return root
+
+
+func _liveliness_flag_mesh() -> ArrayMesh:
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+	var cols := [0.0, 0.58, 1.16]
+	for ci in range(cols.size()):
+		var px := float(cols[ci])
+		var pz := sin(float(ci) * 1.4) * 0.05
+		verts.append(Vector3(px, -0.32, pz))
+		verts.append(Vector3(px, 0.32, pz))
+		normals.append(Vector3(0.0, 0.0, 1.0))
+		normals.append(Vector3(0.0, 0.0, 1.0))
+		uvs.append(Vector2(float(ci) / 2.0, 1.0))
+		uvs.append(Vector2(float(ci) / 2.0, 0.0))
+	for ci in range(cols.size() - 1):
+		var i0 := ci * 2
+		indices.append_array([i0, i0 + 1, i0 + 3, i0, i0 + 3, i0 + 2])
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+func _add_liveliness_flag(root: Node3D, world_pos: Vector3, yaw_rad: float, color: Color, phase: float, kind: String) -> Node3D:
+	var flag := MeshInstance3D.new()
+	flag.name = "LivelinessFlag_%d" % _liveliness_flags.size()
+	flag.mesh = _liveliness_flag_mesh()
+	flag.material_override = _triplanar_environment_material("fabric", color, 1.4, 0.94, 0.0, 0.4, 0.26)
+	flag.position = world_pos
+	flag.rotation.y = yaw_rad
+	flag.visibility_range_end = LivelinessRules.AMBIENT_VISIBILITY_RANGE
+	flag.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(flag)
+	_animated_props.append({
+		"node": flag,
+		"kind": "liveliness_flag",
+		"base_pos": world_pos,
+		"base_yaw": yaw_rad,
+		"phase": phase,
+	})
+	_liveliness_flags.append({"node": flag, "pos": world_pos, "kind": kind})
+	return flag
+
+
+func _add_liveliness_smoke(root: Node3D, base_pos: Vector3, amount: int, scale_v: float) -> CPUParticles3D:
+	var particles := CPUParticles3D.new()
+	particles.name = "LivelinessSmoke_%d" % _liveliness_smokes.size()
+	particles.amount = clampi(amount, 6, 16)
+	particles.lifetime = 6.6 * maxf(0.7, scale_v)
+	particles.preprocess = 4.5
+	particles.local_coords = false
+	particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	particles.emission_sphere_radius = 0.32 + 0.2 * scale_v
+	particles.direction = Vector3(0.28, 1.0, 0.10)
+	particles.spread = 16.0
+	particles.gravity = Vector3(0.26, 0.30, 0.10)
+	particles.initial_velocity_min = 0.30 + 0.25 * scale_v
+	particles.initial_velocity_max = 0.75 + 0.55 * scale_v
+	particles.scale_amount_min = 0.88
+	particles.scale_amount_max = 2.15
+	particles.angle_min = -180.0
+	particles.angle_max = 180.0
+	particles.color = Color(1.0, 1.0, 1.0, 1.0)
+	particles.color_ramp = _make_smoke_gradient(
+		Color(0.34, 0.31, 0.29, 0.50),
+		Color(0.53, 0.51, 0.49, 0.32),
+		Color(0.64, 0.63, 0.61, 0.0)
+	)
+	particles.mesh = _particle_quad_mesh(1.0)
+	particles.position = base_pos
+	particles.visibility_range_end = LivelinessRules.CLUSTER_VISIBILITY_RANGE
+	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(particles)
+	return particles
+
+
+func _add_liveliness_light(world_pos: Vector3, energy: float, light_range: float, phase: float) -> OmniLight3D:
+	var idx := _liveliness_lights.size()
+	var light := OmniLight3D.new()
+	light.name = "LivelinessLight_%d" % idx
+	light.light_color = Color(1.0, 0.65, 0.36, 1.0)
+	light.light_energy = energy
+	light.omni_range = light_range
+	light.omni_attenuation = 1.9
+	light.shadow_enabled = false
+	light.light_volumetric_fog_energy = 1.25
+	light.position = world_pos
+	_liveliness_root.add_child(light)
+	_flicker_lights.append({
+		"light": light,
+		"base_energy": energy,
+		"phase": phase,
+		"speed": 8.8 + float(idx % 3) * 1.15,
+		"range": light_range,
+	})
+	_liveliness_lights.append({"node": light, "pos": world_pos})
+	return light
+
+
+func _place_liveliness_sentry(world_pos: Vector3, base_yaw: float, faction: String, index: int) -> void:
+	if _liveliness_sentries.size() >= LivelinessRules.MAX_SENTRIES:
+		return
+	var gun_id := "rifle_m24" if faction == "allies" else "rifle_30cal"
+	var node := _attach_liveliness_soldier(_liveliness_root, faction, world_pos, gun_id, "Sentry_%d" % index)
+	node.rotation.y = base_yaw
+	_animated_props.append({
+		"node": node,
+		"kind": "liveliness_sentry",
+		"base_pos": world_pos,
+		"base_yaw": base_yaw,
+		"phase": float(index) * 0.61,
+	})
+	_liveliness_sentries.append({"node": node, "pos": world_pos, "faction": faction})
+
+
+func _apply_liveliness_meta(builder: Variant, x: float, z: float, yaw_deg: float, index: int, kind: String) -> void:
+	var meta: Dictionary = builder.meta
+	var yaw_rad := deg_to_rad(yaw_deg)
+	if meta.get("flag", null) != null and _liveliness_flags.size() < LivelinessRules.MAX_AMBIENT_FLAGS:
+		var flag_anchor: Vector2 = meta["flag"] as Vector2
+		var local_flag := Vector3(flag_anchor.x, float(builder.ground(flag_anchor.x, flag_anchor.y)) + 3.42, flag_anchor.y)
+		var world_flag: Vector3 = builder.local_to_world(local_flag)
+		var flag_color := Color(0.26, 0.26, 0.22, 1.0) if kind == "aid_post" else Color(0.07, 0.10, 0.05, 1.0)
+		_add_liveliness_flag(_liveliness_root, world_flag, yaw_rad, flag_color, float(index) * 0.73, kind)
+	for raw_fire in meta.get("fires", []):
+		if _liveliness_fire_glows.size() >= LivelinessRules.MAX_LIVELINESS_GLOWS:
+			break
+		var fire_def: Dictionary = raw_fire
+		var fire_pos: Vector3 = builder.local_to_world(fire_def.get("pos", Vector3.ZERO) as Vector3)
+		var fire_scale := float(fire_def.get("scale", 0.45))
+		var glow := _add_fire_glow(_liveliness_root, fire_pos, 1.9 * fire_scale, Color(1.0, 0.57, 0.26, 1.0), 0.55)
+		_liveliness_fire_glows.append({"node": glow, "pos": fire_pos})
+	for raw_light in meta.get("lights", []):
+		if _liveliness_lights.size() >= LivelinessRules.MAX_AMBIENT_FIRE_LIGHTS:
+			break
+		var light_def: Dictionary = raw_light
+		var light_pos: Vector3 = builder.local_to_world(light_def.get("pos", Vector3.ZERO) as Vector3)
+		_add_liveliness_light(light_pos, float(light_def.get("energy", 0.8)), float(light_def.get("range", 8.0)), float(index) * 1.31)
+	for raw_smoke in meta.get("smokes", []):
+		if _liveliness_smokes.size() >= LivelinessRules.MAX_AMBIENT_SMOKE_EMITTERS:
+			break
+		var smoke_def: Dictionary = raw_smoke
+		var smoke_pos: Vector3 = builder.local_to_world(smoke_def.get("pos", Vector3.ZERO) as Vector3)
+		var emitter := _add_liveliness_smoke(_liveliness_root, smoke_pos, int(smoke_def.get("amount", 10)), float(smoke_def.get("scale", 0.5)))
+		_liveliness_smokes.append({"node": emitter, "pos": smoke_pos})
+	if meta.get("sentry", null) != null and _liveliness_sentries.size() < LivelinessRules.MAX_SENTRIES:
+		var sentry_anchor: Vector2 = meta["sentry"] as Vector2
+		var local_sentry := Vector3(sentry_anchor.x, float(builder.ground(sentry_anchor.x, sentry_anchor.y)), sentry_anchor.y)
+		var world_sentry: Vector3 = builder.local_to_world(local_sentry)
+		var faction := _liveliness_faction_for_pos(world_sentry.x, world_sentry.z)
+		var base_yaw := yaw_rad + atan2(-sentry_anchor.x, -sentry_anchor.y)
+		_place_liveliness_sentry(world_sentry, base_yaw, faction, _liveliness_sentries.size())
+
+
+func _build_liveliness_patrols(layout: Dictionary) -> void:
+	var routes := LivelinessRules.patrol_routes(layout)
+	for i in range(routes.size()):
+		if _liveliness_patrols.size() >= LivelinessRules.MAX_PATROL_ROUTES:
+			break
+		var route: Dictionary = routes[i]
+		var guard := Node3D.new()
+		guard.name = "LivelinessPatrol_%d" % i
+		_liveliness_root.add_child(guard)
+		var faction := str(route.get("faction", "allies"))
+		var gun_id := "rifle_m24" if faction == "allies" else "rifle_30cal"
+		var soldiers := 0
+		for slot in range(2):
+			if _liveliness_patrols.size() * 2 + soldiers >= LivelinessRules.MAX_PATROL_SOLDIERS:
+				break
+			var side := -0.42 if slot == 0 else 0.42
+			var back := 0.0 if slot == 0 else -1.15
+			_attach_liveliness_soldier(guard, faction, Vector3(side, 0.0, back), gun_id, "Patrol_%d_%d" % [i, slot])
+			soldiers += 1
+		if soldiers <= 0:
+			_liveliness_root.remove_child(guard)
+			guard.free()
+			continue
+		var route_a: Vector3 = route.get("a", Vector3.ZERO)
+		var route_b: Vector3 = route.get("b", Vector3.ZERO)
+		var route_mid := (route_a + route_b) * 0.5
+		var sample := LivelinessRules.patrol_sample(route, 0.0)
+		var sample_pos: Vector3 = sample.get("pos", route_a)
+		guard.position = Vector3(sample_pos.x, _terrain_height(sample_pos.x, sample_pos.z) + 0.03, sample_pos.z)
+		guard.rotation.y = float(sample.get("yaw", 0.0))
+		_animated_props.append({
+			"node": guard,
+			"kind": "liveliness_patrol",
+			"route": route,
+			"mid": route_mid,
+		})
+		_liveliness_patrols.append({"node": guard, "route": route, "soldiers": soldiers})
+
+
+func _build_liveliness_birds() -> void:
+	var bird_mesh := _build_bird_mesh()
+	if bird_mesh == null:
+		return
+	var bird_mat := StandardMaterial3D.new()
+	bird_mat.albedo_color = Color(0.14, 0.13, 0.12, 1.0)
+	bird_mat.roughness = 1.0
+	bird_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var defs: Array = LivelinessRules.BIRD_FLOCK_DEFS
+	for i in range(defs.size()):
+		if _liveliness_bird_flocks.size() >= LivelinessRules.MAX_BIRD_FLOCKS:
+			break
+		var def: Dictionary = defs[i]
+		var center2: Vector2 = def.get("center", Vector2.ZERO)
+		var center := Vector3(center2.x, _terrain_height(center2.x, center2.y) + float(def.get("height", 34.0)), center2.y)
+		var flock := Node3D.new()
+		flock.name = "LivelinessBirds_%s" % str(def.get("id", "flock"))
+		flock.position = center
+		_liveliness_root.add_child(flock)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 64021 + i * 977
+		var children: Array[MeshInstance3D] = []
+		for b in range(5):
+			var bird := MeshInstance3D.new()
+			bird.name = "Bird_%d" % b
+			bird.mesh = bird_mesh
+			bird.material_override = bird_mat
+			bird.position = Vector3(rng.randf_range(-13.0, 13.0), rng.randf_range(-2.5, 2.5), rng.randf_range(-10.0, 10.0))
+			bird.rotation_degrees = Vector3(rng.randf_range(-8.0, 8.0), rng.randf_range(0.0, 360.0), rng.randf_range(-12.0, 12.0))
+			bird.scale = Vector3.ONE * rng.randf_range(1.0, 1.5)
+			bird.visibility_range_end = LivelinessRules.CLUSTER_VISIBILITY_RANGE + 120.0
+			bird.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			flock.add_child(bird)
+			children.append(bird)
+		_animated_props.append({
+			"node": flock,
+			"kind": "birds",
+			"base_pos": center,
+			"phase": float(def.get("phase", 0.0)),
+			"children": children,
+		})
+		_liveliness_bird_flocks.append({"node": flock, "pos": center})
+
+
+func _build_map_liveliness(_palette: Dictionary, layout: Dictionary) -> void:
+	var resolved := _layout_or_resolve(layout)
+	_liveliness_ready = false
+	_liveliness_clusters.clear()
+	_liveliness_zones.clear()
+	_liveliness_sentries.clear()
+	_liveliness_patrols.clear()
+	_liveliness_flags.clear()
+	_liveliness_lights.clear()
+	_liveliness_fire_glows.clear()
+	_liveliness_smokes.clear()
+	_liveliness_bird_flocks.clear()
+	if _liveliness_root != null and is_instance_valid(_liveliness_root):
+		if _liveliness_root.get_parent() == self:
+			remove_child(_liveliness_root)
+		_liveliness_root.free()
+	_liveliness_root = Node3D.new()
+	_liveliness_root.name = "MapLiveliness"
+	add_child(_liveliness_root)
+	if not WorldAssetLibraryScript.manifest_loaded():
+		_liveliness_ready = true
+		return
+	var terrain := _ensure_terrain()
+	var landmarks: Array = resolved.get("landmarks", [])
+	# Cluster placement must ignore its own footprint exclusion zones.
+	var zones: Array = _environment_avoid_zones(resolved, true, false)
+	zones.append_array(_layout_key_anchor_zones(resolved))
+	zones.append_array(_existing_static_obstacle_zones(resolved, true))
+	var used: Dictionary = {}
+	var placed_index := 0
+	for raw_landmark in landmarks:
+		if _liveliness_clusters.size() >= LivelinessRules.MAX_LANDMARKS:
+			break
+		if typeof(raw_landmark) != TYPE_DICTIONARY:
+			continue
+		var landmark: Dictionary = raw_landmark
+		var kind := str(landmark.get("kind", ""))
+		if not LivelinessRules.kind_is_valid(kind):
+			continue
+		var center: Vector3 = landmark.get("center", Vector3.ZERO)
+		var yaw_deg := float(landmark.get("yaw", 0.0))
+		var footprint := LivelinessRules.footprint_for_kind(kind)
+		if not _liveliness_anchor_allowed(resolved, zones, used, terrain, center.x, center.z, footprint):
+			continue
+		var id := str(landmark.get("id", "landmark_%d" % placed_index))
+		var builder = _place_liveliness_cluster(id, kind, placed_index, center.x, center.z, yaw_deg, footprint)
+		if builder == null:
+			continue
+		_apply_liveliness_meta(builder, center.x, center.z, yaw_deg, placed_index, kind)
+		placed_index += 1
+	_build_liveliness_patrols(resolved)
+	_build_liveliness_birds()
+	_liveliness_ready = true

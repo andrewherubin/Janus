@@ -71,11 +71,28 @@ three-wave counterattack defense at that final position (+25% XP).
   pond/creek water uses depth-faded shorelines with the protected carved basin.
 - Rural density: 667 `EnvSolid_*` colliders across the map (trees, rocks, boulders,
   deadwood, crates, barrels, ammo, ladders), 6 deterministic rural MultiMesh layers
-  (150 bocage hedgerows, 70 tree-line pines, ~31 orchard bushes, 50 stone-wall
-  segments, 45 fence segments, 48 telegraph poles) plus small colliding
-  checkpoint/wreck/ruin/farm clusters; crops capped at 2,050; total MultiMesh
-  instances 8,567-8,951 including depot rail sleepers (cap 9,000), measured graph
-  score up to ~2,702 (cap 3,000).
+  (150 bocage hedgerows, 70 tree-line pines, 27 orchard bushes, 50 stone-wall
+  segments, 45 fence segments, 48 telegraph poles) plus lightweight rural
+  checkpoint/wreck/ruin/farm story clusters; crops capped at 2,050; total MultiMesh
+  instances 8,562-8,946 including depot rail sleepers (cap 9,000), measured graph
+  score up to ~2,703 (cap 3,000).
+- Authored map liveliness and ambient life: 56 deterministic `landmarks` in
+  `maps.json` across 16 story kinds (checkpoints, field kitchens, aid posts,
+  supply dumps, mortar/AA/artillery pits, bivouacs, farmsteads, ruined farms,
+  crashed glider, convoys, roadside shrines, bocage gates, dugout trenches,
+  wrecked trucks) cover the four hub-to-POI route legs, main roads, outer
+  connectors, all six hamlets, the crossroads outer ring, POI outskirts and
+  field interiors. Each cluster is one merged low-poly `ArrayMesh` (5-12 cached
+  PBR surfaces, 216-1,058 triangles; 32,084 triangles total) with 3-11 primitive
+  colliders (322 total) and a conforming feathered dirt ground patch, nested
+  under a single `MapLiveliness` root (graph +1). Purely visual ambient life adds
+  4 two-soldier roadside patrol pairs (view-gated 245 m), 12 sentries with
+  bounded sway (190 m gate), 17 animated flags, 16 lightweight smoke emitters
+  (all-node particles max 834 <=1,200), 18 fire glows, 8 distance-gated
+  shadowless practical lights and 2 extra bird flocks; figures have no physics
+  bodies and no network/gameplay state. Clusters are simplified procedural
+  low-poly silhouettes, not scanned hero assets; manual reference-GPU visual and
+  performance QA remains pending.
 - No exact historical unit orders of battle, road numbers, building names (beyond
   the landmark labels) or vehicle inventories are claimed; assets are the committed
   procedural models/textures plus the local CC0 Poly Haven environment set.
