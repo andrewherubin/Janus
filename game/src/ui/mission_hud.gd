@@ -33,6 +33,33 @@ const FONT_BANNER := 17
 const FONT_WAYPOINT := 13
 const OUTLINE_SIZE := 3
 const RETICLE_FONT_SIZE := 13
+const SCOPE_OVERLAY_FADE_START := 0.55
+const SCOPE_OVERLAY_FADE_END := 0.85
+const SCOPE_APERTURE_RADIUS := 0.44
+const SCOPE_SHADER_CODE := """
+shader_type canvas_item;
+uniform vec2 viewport_size = vec2(1280.0, 720.0);
+uniform float alpha : hint_range(0.0, 1.0) = 0.0;
+uniform float aperture_radius = 0.44;
+uniform vec4 mask_color : source_color = vec4(0.012, 0.014, 0.011, 0.97);
+uniform vec4 reticle_color : source_color = vec4(0.78, 0.74, 0.58, 0.64);
+void fragment() {
+	float min_dim = max(1.0, min(viewport_size.x, viewport_size.y));
+	vec2 offset = (UV - vec2(0.5)) * viewport_size;
+	float radius = min_dim * aperture_radius;
+	float r = length(offset) / radius;
+	float mask = smoothstep(0.965, 1.025, r) * alpha;
+	float line = max(1.0, min_dim * 0.00105);
+	float gap = min_dim * 0.012;
+	float span = radius * 0.78;
+	float h = (1.0 - smoothstep(0.0, line, abs(offset.y))) * step(gap, abs(offset.x)) * step(abs(offset.x), span);
+	float v = (1.0 - smoothstep(0.0, line, abs(offset.x))) * step(gap, abs(offset.y)) * step(abs(offset.y), span);
+	float reticle_a = clamp(max(h, v), 0.0, 1.0) * reticle_color.a * alpha * (1.0 - smoothstep(0.90, 1.0, r));
+	float out_a = max(mask, reticle_a);
+	vec3 col = mix(reticle_color.rgb, mask_color.rgb, smoothstep(0.0, 0.35, mask));
+	COLOR = vec4(col, out_a);
+}
+"""
 
 const HEALTH_BAR_SIZE := Vector2(148.0, 5.0)
 const PROGRESS_BAR_SIZE := Vector2(160.0, 5.0)
@@ -73,6 +100,8 @@ var layer: CanvasLayer
 var root: Control
 var damage_flash_rect: ColorRect
 var low_health_vignette: TextureRect
+var scope_overlay: ColorRect
+var scope_material: ShaderMaterial
 var waypoint_layer: Control
 var crosshair_label: Label
 var objective_box: VBoxContainer
@@ -273,6 +302,7 @@ func build(host: Node) -> void:
 
 	low_health_vignette = _make_vignette()
 	root.add_child(low_health_vignette)
+	_build_scope_overlay()
 
 	waypoint_layer = Control.new()
 	waypoint_layer.name = "WaypointLayer"
@@ -443,8 +473,26 @@ func _build_weapon_cluster() -> void:
 	weapon_box.add_child(ammo_state_label)
 
 
+func _build_scope_overlay() -> void:
+	scope_overlay = ColorRect.new()
+	scope_overlay.name = "ScopeOverlay"
+	scope_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scope_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scope_overlay.color = Color(1.0, 1.0, 1.0, 1.0)
+	scope_overlay.visible = false
+	var shader := Shader.new()
+	shader.code = SCOPE_SHADER_CODE
+	scope_material = ShaderMaterial.new()
+	scope_material.shader = shader
+	scope_material.set_shader_parameter("viewport_size", Vector2(1280.0, 720.0))
+	scope_material.set_shader_parameter("aperture_radius", SCOPE_APERTURE_RADIUS)
+	scope_material.set_shader_parameter("alpha", 0.0)
+	scope_overlay.material = scope_material
+	root.add_child(scope_overlay)
+
+
 func _build_reticle() -> void:
-	crosshair_label = _make_label("+", RETICLE_FONT_SIZE, COLOR_BONE)
+	crosshair_label = _make_label("", RETICLE_FONT_SIZE, COLOR_BONE)
 	crosshair_label.name = "Crosshair"
 	crosshair_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	crosshair_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -458,7 +506,24 @@ func _build_reticle() -> void:
 	crosshair_label.offset_top = -RETICLE_SIZE.y * 0.5
 	crosshair_label.offset_bottom = RETICLE_SIZE.y * 0.5
 	crosshair_label.pivot_offset = RETICLE_SIZE * 0.5
+	crosshair_label.visible = false
 	root.add_child(crosshair_label)
+
+
+func set_scope_overlay(amount: float, viewport_size: Vector2 = Vector2.ZERO) -> void:
+	var alpha := clampf(amount, 0.0, 1.0)
+	if scope_overlay != null:
+		scope_overlay.visible = alpha > 0.001
+	if scope_material != null:
+		scope_material.set_shader_parameter("alpha", alpha)
+		if viewport_size.x > 0.0 and viewport_size.y > 0.0:
+			scope_material.set_shader_parameter("viewport_size", viewport_size)
+
+
+static func scope_overlay_alpha(aim_blend: float, scoped: bool, dead: bool) -> float:
+	if not scoped or dead:
+		return 0.0
+	return smoothstep(SCOPE_OVERLAY_FADE_START, SCOPE_OVERLAY_FADE_END, clampf(aim_blend, 0.0, 1.0))
 
 
 func _build_prompt() -> void:
@@ -818,26 +883,21 @@ func sync_prompt_visibility() -> void:
 
 
 static func reticle_state(
-	aim_blend: float,
+	_aim_blend: float,
 	hit_marker_timer: float,
-	reload_remaining: float,
+	_reload_remaining: float,
 	dead: bool,
 	hit_marker_headshot: bool = false,
 	spread_ratio: float = 0.0
 ) -> Dictionary:
 	var spread := clampf(spread_ratio, 0.0, 1.0)
 	if dead:
-		return {"text": "", "color": COLOR_RUST, "visible": false, "headshot": false, "spread": spread}
+		return {"text": "", "color": COLOR_RUST, "visible": false, "headshot": false, "spread": spread, "hit_marker": false}
 	if hit_marker_timer > 0.0:
 		if hit_marker_headshot:
-			return {"text": "X", "color": COLOR_HEADSHOT, "visible": true, "headshot": true, "spread": spread}
-		return {"text": "X", "color": COLOR_RUST, "visible": true, "headshot": false, "spread": spread}
-	if reload_remaining > 0.0:
-		return {"text": "·", "color": COLOR_AMBER, "visible": true, "headshot": false, "spread": spread}
-	if aim_blend > 0.55:
-		return {"text": "·", "color": Color(0.88, 0.86, 0.78, 0.62), "visible": true, "headshot": false, "spread": spread}
-	var hip_color := Color(0.90, 0.89, 0.82, 0.9).lerp(COLOR_DIM, spread * 0.55)
-	return {"text": "+", "color": hip_color, "visible": true, "headshot": false, "spread": spread}
+			return {"text": "X", "color": COLOR_HEADSHOT, "visible": true, "headshot": true, "spread": spread, "hit_marker": true}
+		return {"text": "X", "color": COLOR_RUST, "visible": true, "headshot": false, "spread": spread, "hit_marker": true}
+	return {"text": "", "color": COLOR_DIM, "visible": false, "headshot": false, "spread": spread, "hit_marker": false}
 
 
 static func format_waypoint(label: String, distance: float, direction: String) -> String:

@@ -97,10 +97,18 @@ while staying readable and performant on the reference GPU budget."
   grounded stride/arm swing and body bob, settle to a subtle breathing idle,
   flinch backward on hits, kick on firing, and leave a fallen body with a
   dropped rifle. Downed/dead players collapse in place.
-- First-person weapon presentation: hip pose plus per-weapon ADS pose/FOV,
-  mouse sway, walk bob, subtle idle sway, reload dip/roll/yaw, recoil spring,
-  muzzle flash + light + smoke puff, and ejected casings that settle on the
-  ground. No static gun glued to the camera.
+- First-person weapon presentation: lower-right hip pose plus per-weapon ADS
+  poses derived from each view model's actual sight anchors (rear/front iron
+  sight line or scope ocular axis aligned to camera center), per-weapon ADS FOV
+  (marksman scope 24 deg magnified view), ADS-damped mouse sway / walk bob /
+  idle sway, reload dip/roll/yaw, recoil spring/recovery, muzzle flash + light
+  + smoke puff, and ejected casings that settle on the ground. No static gun
+  glued to the camera and no permanent HUD aiming dot/crosshair at hip or ADS
+  (RMB shows the real iron-sight picture; only a brief confirmed-hit marker is
+  drawn by the HUD). Sight clearance uses a raised pistol ADS near plane (clips
+  the hammer behind the rear sight), MG ADS hides the obstructing carry-handle
+  wood surface only while aimed, and the scoped rifle hides its opaque view
+  model behind the full-ADS optical overlay.
 - Grounded first-person movement presentation: weighted ground acceleration and
   crisp deceleration/no ice-sliding, single grounded Space jump (~5.5 m/s launch /
   ~0.69 m apex, no double jump or hold-repeat, coyote/buffer windows, crouch
@@ -135,8 +143,12 @@ while staying readable and performant on the reference GPU budget."
   outline only for contrast; layout tokens target a 1080p reference and fit
   1280x720 with ~16-24 px edge margins.
 - **Information architecture (all essential info retained, contextual):**
-  - Center: tiny 8-13 px reticle (`+` hip, dot in ADS/reload, rust `X` on
-    enemy hit, hidden while downed/dead).
+  - Center: no permanent hip-fire/ADS reticle dot or crosshair; RMB uses the
+    weapon's real iron/scope sight picture. Only a brief transient `X` hit
+    marker appears on confirmed hits (~0.22 s rust body / ~0.25 s amber
+    `COLOR_HEADSHOT` headshot), hidden while downed/dead. Scoped rifle full ADS
+    adds a circular optical scope mask with thin muted duplex reticle lines
+    (open center gap, no dot) over the magnified 24 deg view.
   - Top-left: single active-objective tracker — `OBJ n/total`, current
     objective description, compact eliminate remaining count and
     completed/extraction-ready summary; other/completed objectives hidden.
@@ -348,6 +360,11 @@ contract used by the mission rig and 3D preview.
 
 Automated structural/behavioural checks:
 
+- `tests/unit/ads_sight_picture_test.gd`: per-weapon ADS sight anchors align
+  rear/front iron sights or scope ocular axis to camera center, hip pose stays
+  lower-right, runtime ADS convergence/FOV/near-plane behavior, no permanent
+  hip/ADS/reload reticle dot, transient hit marker fade/headshot accent,
+  scoped rifle optical overlay/hide/restore and MG carry-handle ADS clearance.
 - `tests/unit/mission_graphics_test.gd`: Forward+ project settings,
   Environment post-processing flags/bounds, weather preset determinism/muting,
   weather particles/fog banks/vista nodes/budget, post-process layer + HUD
@@ -382,7 +399,8 @@ Automated structural/behavioural checks:
   anchors/margins, pointer-transparent controls, muted palette, objective
   tracker and eliminate count, vitals/low-health/downed/KIA + vignette,
   co-op-only teammate rows, weapon/ammo/reload progress, contextual prompts +
-  key glyph, reticle/damage/banner fade, event-feed dedupe/cap/expiry, marker
+  key glyph, no-dot reticle/transient hit marker/damage/banner fade, event-feed
+  dedupe/cap/expiry, marker
   filtering/waypoint text, briefing/pause hiding + `H` toggle, and mission
   refresh integration.
 - `tests/unit/ui_polish_test.gd`: layered backdrop/emblem and headless-safe
@@ -412,8 +430,10 @@ Automated structural/behavioural checks:
 
 - CI `godot-tests` (headless) and `net-smoke` lobby/mission flows.
 - Local developer probe: shaders compiled and the built world rendered under a
-  real Forward+ (Vulkan) render probe; this is a shader/render smoke only, not
-  visual or performance QA.
+  real Forward+ (Vulkan) render probe; a temporary local Forward+ ADS/no-dot
+  stage probe also captured hip, iron-sight ADS, hit-marker and scoped-overlay
+  frames for all five view weapons. This is a structural/render smoke only, not
+  full-mission visual or performance QA.
 
 ## Manual QA Still Required
 
@@ -425,14 +445,18 @@ hardware with:
    site; confirm no flat/plastic hero surfaces and no neon markers.
 2. Wetness/puddle/reflection read, fog bank softness, no hard fog-volume edges
    or banding.
-3. ADS/reload/recoil feel and crosshair readability; muzzle smoke/flash
-   brightness; casing/impact/ambient battle pacing and readability.
+3. ADS sight-picture/reload/recoil feel: confirm each iron-sight weapon shows
+   its real metallic rear/front sights centered (no HUD dot), the marksman
+   scope shows the magnified circular overlay with open-center reticle lines,
+   no viewmodel clipping artifacts, and brief hit-marker visibility; muzzle
+   smoke/flash brightness; casing/impact/ambient battle pacing and readability.
 4. Mission HUD readability/subtlety/contrast over bright and dark scenes at
-   1280x720 and 1920x1080: reticle, objective/waypoint line, vitals/teammates,
-    weapon/ammo, contextual prompts/progress, transient feed/banner, damage
+   1280x720 and 1920x1080: no permanent center reticle dot (only transient hit
+   marker/scope overlay), objective/waypoint line, vitals/teammates,
+   weapon/ammo, contextual prompts/progress, transient feed/banner, damage
    vignette/direction and markers must stay legible without blocking the view.
-   Automated tests (`tests/unit/mission_hud_test.gd`) do not replace this
-   visual check.
+   Automated tests (`tests/unit/mission_hud_test.gd`,
+   `tests/unit/ads_sight_picture_test.gd`) do not replace this visual check.
 5. Enemy/ally/officer character review: anatomy/uniform/headgear silhouettes,
    gloved hand/grip legibility, boot/puttee read, foot sliding, arm/gun
    separation, flinch readability, corpse/dropped rifle placement.
