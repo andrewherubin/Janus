@@ -1,0 +1,233 @@
+{
+  "schema": "janus-ww1-terrain-patch-v1",
+  "seed": 1916,
+  "patch_size_m": 128.0,
+  "half_extent_m": 64.0,
+  "height_cell_m": 0.5,
+  "height_samples": 257,
+  "height_bits": 16,
+  "height_min_m": -4.0,
+  "height_max_m": 6.0,
+  "height_actual_min_m": -0.7039,
+  "height_actual_max_m": 3.5854,
+  "height_mean_m": 1.6646,
+  "splat_res": 512,
+  "splat_px_size_m": 0.25,
+  "splat_channels": {
+    "hero": [
+      "mud",
+      "chalk_clay",
+      "broken_earth",
+      "wetness"
+    ],
+    "extra": [
+      "scorched_earth",
+      "gravel_ballast",
+      "brick_rubble",
+      "clay_subsoil"
+    ],
+    "note": "residual_grass weight is max(0, 1 - mud - chalk - earth)"
+  },
+  "noise_lut": {
+    "res": 256,
+    "tile_world_m": 42.0
+  },
+  "trench": {
+    "hero_bay_length_along_x_m": 27.5,
+    "fire_bay_lengths_m": [
+      5.1,
+      5.1,
+      4.5
+    ],
+    "traverse_spacing_m": [
+      6.9,
+      6.9
+    ],
+    "traverse_drop_m": 2.9,
+    "bay_depth_design_m": 2.3,
+    "floor_width_design_m": 1.28,
+    "fire_step_design_m": 0.33,
+    "parapet_design_m": 0.5,
+    "parados_design_m": 0.28,
+    "comm_depth_design_m": 2.15,
+    "comm_floor_width_design_m": 1.04,
+    "segments": 14,
+    "total_centerline_m": 47.66,
+    "measured": {
+      "design": {
+        "bay_depth_m": 2.3,
+        "bay_floor_width_m": 1.28,
+        "fire_step_height_m": 0.33,
+        "fire_step_width_m": 0.48,
+        "parapet_height_m": 0.5,
+        "parapet_width_m": 1.25,
+        "parados_height_m": 0.28,
+        "parados_width_m": 1.0,
+        "comm_depth_m": 2.15,
+        "comm_floor_width_m": 1.04,
+        "traverse_interval_m": 6.9
+      },
+      "grid_sampled": {
+        "bay_depth_m": 2.3,
+        "flat_floor_span_m": 1.25,
+        "fire_step_tread_rise_m": 0.331,
+        "parapet_crest_above_ground_m": 0.332,
+        "parados_crest_above_ground_m": 0.194,
+        "note": "0.5 m heightfield sampling smears the 0.10 m step riser and wall faces; the 0.25 m corridor strip carries the crisp visual profile"
+      }
+    }
+  },
+  "craters": {
+    "hero_count": 20,
+    "shell_hole_count": 86,
+    "water_crater_count": 14
+  },
+  "water": {
+    "bodies": [
+      {
+        "kind": "sump",
+        "cx": -10.75,
+        "cz": 1.45,
+        "level": -0.5652,
+        "radius": 1.35
+      },
+      {
+        "kind": "sump",
+        "cx": -1.95,
+        "cz": 1.45,
+        "level": 0.1771,
+        "radius": 1.35
+      },
+      {
+        "kind": "sump",
+        "cx": 7.55,
+        "cz": 1.45,
+        "level": 0.67,
+        "radius": 1.35
+      },
+      {
+        "kind": "crater",
+        "cx": 6.6,
+        "cz": 15.6,
+        "level": 1.7458,
+        "radius": 5.58
+      },
+      {
+        "kind": "crater",
+        "cx": -3.6,
+        "cz": 18.5,
+        "level": 1.6086,
+        "radius": 4.185
+      },
+      {
+        "kind": "crater",
+        "cx": 1.6,
+        "cz": 27.2,
+        "level": 0.9667,
+        "radius": 6.51
+      },
+      {
+        "kind": "crater",
+        "cx": -12.6,
+        "cz": 26.0,
+        "level": 1.4777,
+        "radius": 3.875
+      },
+      {
+        "kind": "crater",
+        "cx": 22.4,
+        "cz": 12.2,
+        "level": 2.0231,
+        "radius": 2.868
+      },
+      {
+        "kind": "crater",
+        "cx": 7.6,
+        "cz": 5.85,
+        "level": 2.7648,
+        "radius": 1.86
+      },
+      {
+        "kind": "crater",
+        "cx": 2.0,
+        "cz": -12.4,
+        "level": 1.9854,
+        "radius": 2.868
+      },
+      {
+        "kind": "crater",
+        "cx": -17.5,
+        "cz": 34.6,
+        "level": 1.6377,
+        "radius": 4.03
+      },
+      {
+        "kind": "crater",
+        "cx": 33.0,
+        "cz": 17.5,
+        "level": 1.7183,
+        "radius": 3.643
+      },
+      {
+        "kind": "crater",
+        "cx": -30.014,
+        "cz": 9.525,
+        "level": 0.8388,
+        "radius": 1.175
+      },
+      {
+        "kind": "crater",
+        "cx": -34.434,
+        "cz": 28.73,
+        "level": 1.4537,
+        "radius": 1.099
+      },
+      {
+        "kind": "crater",
+        "cx": 8.268,
+        "cz": 11.94,
+        "level": 2.4644,
+        "radius": 1.202
+      },
+      {
+        "kind": "crater",
+        "cx": 2.59,
+        "cz": 18.97,
+        "level": 1.998,
+        "radius": 1.125
+      },
+      {
+        "kind": "crater",
+        "cx": 37.086,
+        "cz": 10.04,
+        "level": 1.6545,
+        "radius": 1.367
+      }
+    ],
+    "water_tris": 3766,
+    "water_area_m2": 117.69
+  },
+  "vertices": {
+    "terrain": 66049,
+    "terrain_tris": 129318,
+    "strip_verts": 4922,
+    "strip_tris": 9348,
+    "apron_verts": 2176,
+    "apron_tris": 4096,
+    "shadow_proxy_verts": 16641,
+    "shadow_proxy_tris": 32260,
+    "water_tris": 3766,
+    "water_area_m2": 117.69
+  },
+  "splat_stats": {
+    "mud": 0.2311,
+    "chalk": 0.065,
+    "earth": 0.5542,
+    "grass": 0.1497,
+    "scorch": 0.0297,
+    "gravel": 0.0089,
+    "rubble": 0.002,
+    "subsoil": 0.0311,
+    "wet": 0.3406
+  }
+}

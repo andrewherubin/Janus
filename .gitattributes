@@ -27,3 +27,5 @@ LICENSE text eol=lf
 *.glb binary
 *.ttf binary
 *.otf binary
+*.bin binary
+*.hdr binary
