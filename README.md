@@ -59,6 +59,10 @@ Current early-build notes:
   projectile ballistics (bullet speed, gravity drop, travel-time hits, no
   hitscan), body-zone hitboxes (head/torso/arms/legs) and location damage are
   implemented and tested; manual feel/visual tuning is still pending.
+- First-run onboarding is a skippable Field Manual overlay (also replayable
+  from Boot, Hub, and the mission pause menu) plus in-mission contextual hints;
+  Profile / Saves & Diagnostics (Boot/Hub) manages the single local profile,
+  backup restore, journal and local-only diagnostics export.
 - Saves/logs are local (`user://` / `%APPDATA%\Godot\app_userdata\Janus`); no
   accounts, cloud, or telemetry.
 

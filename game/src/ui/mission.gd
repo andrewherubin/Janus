@@ -5,6 +5,7 @@ extends Node3D
 const MissionHudScript = preload("res://game/src/ui/mission_hud.gd")
 const WorldAssetLibraryScript = preload("res://game/src/ui/world_asset_library.gd")
 const BattlefieldRuntimeScript = preload("res://game/src/ui/battlefield_runtime.gd")
+const OnboardingOverlayScript = preload("res://game/src/ui/onboarding_overlay.gd")
 
 const MOVE_SPEED := MovementRules.RUN_SPEED
 const GRAVITY := 18.0
@@ -223,6 +224,10 @@ var _briefing_active := false
 var _briefing_layer: CanvasLayer
 var _pause_active := false
 var _pause_layer: CanvasLayer
+var _pause_help = null
+var _seen_hints: Dictionary = {}
+var _hint_check_timer := 0.0
+var _mission_clock := 0.0
 var _window_focused := true
 var _leaving := false
 var _weapon_mesh: MeshInstance3D
@@ -365,6 +370,8 @@ func _mark_leaving() -> void:
 	_leaving = true
 	_aiming = false
 	_trigger_held = false
+	_queued_shot = false
+	_sprint_fire_delay = 0.0
 	_clear_jump_timers()
 	_apply_mouse_mode()
 
@@ -377,7 +384,10 @@ func _input(event: InputEvent) -> void:
 		return
 	if _pause_active:
 		if event.is_action_pressed("ui_cancel"):
-			_toggle_pause_menu()
+			if _pause_help != null and _pause_help.visible:
+				_pause_help.dismiss()
+			else:
+				_toggle_pause_menu()
 			_mark_input_handled()
 		return
 	if event is InputEventMouseMotion:
@@ -517,6 +527,8 @@ func _tick_bleedout_display(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if _player == null:
 		return
+	_mission_clock += delta
+	_tick_contextual_hints(delta)
 	var jump_edge := _update_jump_edge(Input.is_action_pressed("jump"))
 	if _briefing_active:
 		_clear_jump_timers()
@@ -6359,6 +6371,7 @@ func _build_briefing_overlay() -> void:
 	var active_merc := GameState.get_active_merc()
 	lines.append("Mission: %s" % mission_name)
 	lines.append("Era / Setting: %s - %s" % [era, setting])
+	lines.append(StoryCopy.briefing_company_note())
 	lines.append("Enemy composition: %s" % _mission_enemy_summary())
 	var assault_label := str(_ensure_layout().get("assault_label", ""))
 	if assault_label != "":
@@ -6379,7 +6392,7 @@ func _build_briefing_overlay() -> void:
 		lines.append("%d. [%s] %s" % [i + 1, obj.kind.to_upper(), obj.description])
 	lines.append("")
 	lines.append(_briefing_controls_line())
-	lines.append("Tip: clear the local garrison to seize the position. Extract alive.")
+	lines.append(StoryCopy.briefing_tip())
 	body.text = "\n".join(lines)
 	vbox.add_child(body)
 
@@ -6390,7 +6403,7 @@ func _build_briefing_overlay() -> void:
 
 
 func _briefing_controls_line() -> String:
-	return "Controls: WASD move | Space jump | Shift sprint | Ctrl/C crouch (hold) | Mouse look | LMB shoot | RMB aim | B fire mode | R reload | Hold E interact | Esc pause/menu"
+	return StoryCopy.controls_compact_line()
 
 
 func _dismiss_briefing() -> void:
@@ -6416,6 +6429,7 @@ func _open_pause_menu() -> void:
 	if _pause_active:
 		return
 	_pause_active = true
+	_pause_help = null
 	_aiming = false
 	_apply_mouse_mode()
 	_sync_hud_visibility()
@@ -6460,27 +6474,74 @@ func _open_pause_menu() -> void:
 	hint.custom_minimum_size = Vector2(396, 0)
 	vbox.add_child(hint)
 
+	var controls_hint := UITheme.make_label(
+		"WASD move | RMB aim | LMB fire | R reload | Hold E interact/extract | Esc pause",
+		UITheme.FONT_MICRO,
+		UITheme.COLOR_DIM,
+		true
+	)
+	controls_hint.name = "PauseControlsHint"
+	controls_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	controls_hint.custom_minimum_size = Vector2(396, 0)
+	vbox.add_child(controls_hint)
+
 	var resume := UITheme.make_button("Resume", "primary", Vector2(0, 40))
+	resume.name = "ResumeButton"
 	resume.pressed.connect(_close_pause_menu)
 	vbox.add_child(resume)
 
+	var manual := UITheme.make_button("Field Manual / Controls", "secondary", Vector2(0, 40))
+	manual.name = "PauseHelpButton"
+	manual.tooltip_text = "Replay the field manual: controls, aiming, revive, extraction and permadeath."
+	manual.pressed.connect(_open_pause_help)
+	vbox.add_child(manual)
+
 	var abort := UITheme.make_button("Abort Mission", "danger", Vector2(0, 40))
+	abort.name = "AbortMissionButton"
+	abort.tooltip_text = "Abort the mission: no XP or rewards. Survivors return to the roster; fallen mercenaries stay lost."
 	abort.pressed.connect(func():
 		_close_pause_menu(false)
 		_request_abort()
 	)
 	vbox.add_child(abort)
 
-	var note := UITheme.make_label("Aborting counts as mission failure.", UITheme.FONT_MICRO, UITheme.COLOR_DIM, true)
+	var note := UITheme.make_label(
+		"Abort: no XP or rewards. Survivors return to the roster; fallen mercenaries stay lost.",
+		UITheme.FONT_MICRO,
+		UITheme.COLOR_DIM,
+		true
+	)
+	note.name = "PauseAbortNote"
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.custom_minimum_size = Vector2(396, 0)
 	vbox.add_child(note)
+	UITheme.request_focus(resume)
+
+
+func _open_pause_help() -> void:
+	if not _pause_active:
+		return
+	if _pause_help == null:
+		_pause_help = OnboardingOverlayScript.new()
+		_pause_help.name = "PauseHelpOverlay"
+		if _pause_layer != null:
+			_pause_layer.add_child(_pause_help)
+		_pause_help.closed.connect(_on_pause_help_closed)
+	_pause_help.open(true)
+
+
+func _on_pause_help_closed(_dont_show_again: bool, _skipped: bool) -> void:
+	if _pause_help != null:
+		_pause_help.visible = false
+	if _pause_layer != null:
+		UITheme.request_focus(_pause_layer.find_child("ResumeButton", true, false) as Control)
 
 
 func _close_pause_menu(recapture: bool = true) -> void:
 	if not _pause_active:
 		return
 	_pause_active = false
+	_pause_help = null
 	if _pause_layer != null:
 		_pause_layer.queue_free()
 		_pause_layer = null
@@ -7166,6 +7227,57 @@ func _notify_feedback(text_value: String, color: Color = Color(0.90, 0.89, 0.82,
 		_hud.push_event(text_value, color)
 
 
+func _hint_color(severity: String) -> Color:
+	match severity:
+		"danger":
+			return MissionHudScript.COLOR_RUST
+		"warn":
+			return MissionHudScript.COLOR_AMBER
+		"success":
+			return MissionHudScript.COLOR_OLIVE
+		_:
+			return MissionHudScript.COLOR_BONE
+
+
+func _contextual_hint_context() -> Dictionary:
+	var local_vitals := _local_vitals()
+	return {
+		"briefing_active": _briefing_active,
+		"pause_active": _pause_active,
+		"local_state": str(local_vitals.get("state", "alive")),
+		"hp": int(local_vitals.get("hp", 0)),
+		"max_hp": int(local_vitals.get("max_hp", 100)),
+		"bleedout": float(local_vitals.get("bleedout", 0.0)),
+		"ammo": _ammo_in_mag,
+		"magazine": _magazine_size,
+		"reload_remaining": _reload_remaining,
+		"revive_target": _near_downed_peer(),
+		"defense_phase": _defense_phase if _defense_initialized else "none",
+		"defense_bonus_percent": _defense_bonus_percent_int(),
+		"near_assault": _near_assault,
+		"can_extract": GameState.can_extract() if GameState.mission_started else false,
+		"near_extraction": _near_extraction,
+	}
+
+
+func _tick_contextual_hints(delta: float) -> void:
+	if _briefing_active or _pause_active or _leaving:
+		return
+	_hint_check_timer -= delta
+	if _hint_check_timer > 0.0:
+		return
+	_hint_check_timer = 0.25
+	var hint := ContextualHelp.hint_for_state(
+		_contextual_hint_context(),
+		_seen_hints,
+		_mission_clock
+	)
+	if hint.is_empty():
+		return
+	_notify_feedback(str(hint.get("text", "")), _hint_color(str(hint.get("severity", "info"))))
+	ContextualHelp.record_hint(_seen_hints, hint, _mission_clock)
+
+
 func _enemy_role(enemy: Dictionary) -> String:
 	var stored := str(enemy.get("ai_role", ""))
 	if EnemyAIRules.VALID_ROLES.has(stored):
@@ -7758,7 +7870,7 @@ func _request_abort() -> void:
 	_fail_requested = true
 	_mark_leaving()
 	if not _is_net_mode():
-		GameState.abort_mission()
+		GameState.abort_mission("aborted_pause")
 		get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
 		return
 	if multiplayer.is_server():
@@ -7863,13 +7975,22 @@ func _request_fail() -> void:
 	_fail_requested = true
 	_mark_leaving()
 	if not _is_net_mode():
-		GameState.fail_mission()
+		GameState.fail_mission(_failure_cause())
 		get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
 		return
 	if multiplayer.is_server():
 		_host_request_fail()
 	else:
 		rpc_id(1, "_request_fail_rpc")
+
+
+func _failure_cause() -> String:
+	if _is_net_mode() and _all_players_down_or_dead():
+		return "squad_wiped"
+	for merc in GameState.roster:
+		if merc.state != "dead":
+			return "active_merc_killed"
+	return "all_dead"
 
 
 @rpc("any_peer", "reliable")
@@ -7884,7 +8005,7 @@ func _host_request_abort() -> void:
 		return
 	if not GameState.mission_started:
 		return
-	var result := GameState.abort_mission()
+	var result := GameState.abort_mission("aborted_pause")
 	if _is_net_mode():
 		SessionNet.end_mission()
 	rpc("_apply_fail_result", result)
@@ -7903,7 +8024,7 @@ func _host_request_fail() -> void:
 		return
 	if not GameState.mission_started:
 		return
-	var result := GameState.fail_mission()
+	var result := GameState.fail_mission(_failure_cause())
 	if _is_net_mode():
 		SessionNet.end_mission()
 	rpc("_apply_fail_result", result)

@@ -54,9 +54,9 @@ func _build_ui() -> void:
 
 	var header := UITheme.build_header(
 		root,
-		"Armory // Fit, Brief & Deploy",
+		StoryCopy.ARMORY_EYEBROW,
 		"Armory / Deploy",
-		"Fit your active mercenary, review contract cards, then deploy to the mission."
+		StoryCopy.ARMORY_SUBTITLE
 	)
 	var header_right := header["right"] as HBoxContainer
 	_player_level_chip = UITheme.make_chip("PLAYER LV 1", UITheme.COLOR_GOLD)

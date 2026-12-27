@@ -2,6 +2,8 @@ extends Control
 
 ## Hub screen: command post roster, 3D mercenary showroom, recruitment and navigation.
 
+const OnboardingOverlayScript = preload("res://game/src/ui/onboarding_overlay.gd")
+
 var _status: Label
 var _detail: Label
 var _next_step: Label
@@ -42,6 +44,7 @@ var _selected_merc_index := 0
 var _reveal_text := ""
 var _reveal_merc: MercenaryData = null
 var _content := ContentService.new()
+var _help_overlay = null
 
 
 func _ready() -> void:
@@ -69,9 +72,9 @@ func _build_ui() -> void:
 
 	var header := UITheme.build_header(
 		root,
-		"Janus Mercenary Company // Command Post",
+		StoryCopy.HUB_EYEBROW,
 		"Hub / Roster",
-		"Manage your roster, review field looks, and recruit new mercenaries. Permadeath is permanent."
+		StoryCopy.HUB_SUBTITLE
 	)
 	var header_right := header["right"] as HBoxContainer
 	_player_level_chip = UITheme.make_chip("PLAYER LV 1", UITheme.COLOR_GOLD, false)
@@ -197,13 +200,27 @@ func _build_ui() -> void:
 	var tip_header := UITheme.make_label("FIELD NOTES", UITheme.FONT_MICRO, UITheme.COLOR_BRASS_PALE, false)
 	tip_col.add_child(tip_header)
 	var tip_label := UITheme.make_label(
-		"Roster cap: 3. Active mercenary carries their name, look, and class weapon into missions. Lost mercenaries are gone for good.",
+		StoryCopy.HUB_FIELD_NOTES,
 		UITheme.FONT_MICRO,
 		UITheme.COLOR_MUTED,
 		true
 	)
 	tip_label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	tip_col.add_child(tip_label)
+	var support_row := HBoxContainer.new()
+	support_row.name = "HubSupportActions"
+	support_row.add_theme_constant_override("separation", 6)
+	tip_col.add_child(support_row)
+	var help_btn := UITheme.make_button("Field Manual", "secondary", Vector2(118.0, 32.0))
+	help_btn.name = "HelpButton"
+	help_btn.tooltip_text = "Replay the field manual: controls, aiming, revive, extraction and permadeath."
+	help_btn.pressed.connect(_open_help)
+	support_row.add_child(help_btn)
+	var profile_btn := UITheme.make_button("Profile / Saves", "ghost", Vector2(118.0, 32.0))
+	profile_btn.name = "ProfileButton"
+	profile_btn.tooltip_text = "Manage the local profile, backups, journal and diagnostics."
+	profile_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://game/src/ui/profile.tscn"))
+	support_row.add_child(profile_btn)
 
 	# Center: selected mercenary showroom
 	var center := UITheme.make_panel("hero", 14)
@@ -371,7 +388,29 @@ func _build_ui() -> void:
 	rv.add_child(_recruit_hint)
 
 	_build_reveal_overlay()
+	_build_help_overlay()
 	UITheme.play_entrance(root, 0.0, 0.18)
+
+
+func _build_help_overlay() -> void:
+	if _help_overlay != null:
+		return
+	_help_overlay = OnboardingOverlayScript.new()
+	_help_overlay.name = "HubHelpOverlay"
+	_help_overlay.visible = false
+	add_child(_help_overlay)
+	_help_overlay.closed.connect(_on_help_closed)
+
+
+func _open_help() -> void:
+	if _help_overlay == null:
+		_build_help_overlay()
+	_help_overlay.open(true)
+
+
+func _on_help_closed(_dont_show_again: bool, _skipped: bool) -> void:
+	GameState.record_onboarding_replay()
+	UITheme.request_focus(find_child("ArmoryButton", true, false) as Control)
 
 
 func _build_reveal_overlay() -> void:

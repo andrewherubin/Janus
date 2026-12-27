@@ -3,6 +3,7 @@ extends Control
 ## Main menu / boot screen.
 
 const UpdaterLauncher = preload("res://game/src/ui/updater_launcher.gd")
+const OnboardingOverlayScript = preload("res://game/src/ui/onboarding_overlay.gd")
 
 const UPDATE_START_TIMEOUT_MS := 45000
 const UPDATE_STALL_TIMEOUT_MS := 600000
@@ -30,6 +31,7 @@ var _check_status_file := ""
 var _check_run_id := ""
 var _check_started_ms := 0
 var _check_poll := 0.0
+var _onboarding_overlay = null
 
 
 func _ready() -> void:
@@ -40,6 +42,7 @@ func _ready() -> void:
 	_status_label.text = "Update status: not checked."
 	_refresh_legacy_launcher_once()
 	UITheme.request_focus(find_child("PlayButton", true, false) as Control)
+	_maybe_show_first_run_onboarding()
 
 
 func _ensure_imported_models() -> void:
@@ -124,20 +127,20 @@ func _build_ui() -> void:
 	brand_text.add_theme_constant_override("separation", 0)
 	brand_row.add_child(brand_text)
 
-	var eyebrow := UITheme.make_label("CO-OP MERCENARY OPERATIONS", UITheme.FONT_SMALL, UITheme.COLOR_BRASS_PALE, false)
+	var eyebrow := UITheme.make_label(StoryCopy.BOOT_EYEBROW, UITheme.FONT_SMALL, UITheme.COLOR_BRASS_PALE, false)
 	eyebrow.name = "BootEyebrow"
 	brand_text.add_child(eyebrow)
 	var title := UITheme.make_label("JANUS", 52, UITheme.COLOR_GOLD, false)
 	title.name = "BootTitle"
 	brand_text.add_child(title)
-	var subtitle := UITheme.make_label("Historical extraction contracts. Persistent roster. Permadeath.", 15, UITheme.COLOR_TEXT, true)
+	var subtitle := UITheme.make_label(StoryCopy.BOOT_SUBTITLE, 15, UITheme.COLOR_TEXT, true)
 	brand_text.add_child(subtitle)
 
 	var tags := HBoxContainer.new()
 	tags.name = "BootTags"
 	tags.add_theme_constant_override("separation", 6)
 	left.add_child(tags)
-	for tag in ["WWII", "1-7 LAN CO-OP", "PERMADEATH", "LOCAL SAVES"]:
+	for tag in StoryCopy.BOOT_TAGS:
 		var chip := UITheme.make_chip(str(tag), UITheme.COLOR_BRASS_PALE, false)
 		chip.name = "BootTag_%s" % str(tag).to_lower().replace(" ", "_")
 		tags.add_child(chip)
@@ -146,7 +149,7 @@ func _build_ui() -> void:
 	left.add_child(divider)
 
 	var desc := UITheme.make_label(
-		"Deploy into WWII-era contracts, secure objectives, survive contact, and extract alive. Your mercenaries persist between missions - if they die, they are gone.",
+		StoryCopy.BOOT_DESCRIPTION,
 		UITheme.FONT_BODY,
 		UITheme.COLOR_MUTED,
 		true
@@ -291,6 +294,18 @@ func _build_ui() -> void:
 	settings.pressed.connect(func(): get_tree().change_scene_to_file("res://game/src/ui/settings.tscn"))
 	right.add_child(settings)
 
+	var field_manual := _make_button("Field Manual / Training", false)
+	field_manual.name = "FieldManualButton"
+	field_manual.tooltip_text = "Replay the Janus field manual: controls, aiming, revive, extraction and permadeath."
+	field_manual.pressed.connect(func() -> void: _open_onboarding(true))
+	right.add_child(field_manual)
+
+	var profile_btn := _make_button("Profile / Saves & Diagnostics", false)
+	profile_btn.name = "ProfileButton"
+	profile_btn.tooltip_text = "Manage the local profile, backups, journal and diagnostics."
+	profile_btn.pressed.connect(func(): get_tree().change_scene_to_file("res://game/src/ui/profile.tscn"))
+	right.add_child(profile_btn)
+
 	var menu_divider := UITheme.make_divider()
 	right.add_child(menu_divider)
 
@@ -306,6 +321,41 @@ func _build_ui() -> void:
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	right.add_child(footer)
 	UITheme.play_entrance(root, 0.0, 0.18)
+	_build_onboarding_overlay()
+
+
+func _build_onboarding_overlay() -> void:
+	if _onboarding_overlay != null:
+		return
+	_onboarding_overlay = OnboardingOverlayScript.new()
+	_onboarding_overlay.name = "OnboardingOverlay"
+	_onboarding_overlay.visible = false
+	add_child(_onboarding_overlay)
+	_onboarding_overlay.closed.connect(_on_onboarding_closed)
+
+
+func _maybe_show_first_run_onboarding() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if not GameState.should_show_onboarding():
+		return
+	_open_onboarding(false)
+
+
+func _open_onboarding(manual: bool) -> void:
+	if _onboarding_overlay == null:
+		_build_onboarding_overlay()
+	_onboarding_overlay.open(manual)
+
+
+func _on_onboarding_closed(dont_show_again: bool, skipped: bool) -> void:
+	if _onboarding_overlay == null:
+		return
+	if _onboarding_overlay.manual_mode:
+		GameState.record_onboarding_replay()
+	else:
+		GameState.complete_onboarding(dont_show_again, skipped, _onboarding_overlay.current_step_index())
+	UITheme.request_focus(find_child("PlayButton", true, false) as Control)
 
 
 func _make_button(text: String, primary: bool) -> Button:
