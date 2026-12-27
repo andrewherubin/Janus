@@ -118,8 +118,8 @@ subtle palette tint, and caches a single multi-surface `ArrayMesh` for
 - `overcast_sky.gdshader` remains procedural (weather-driven) but narrows the
   horizon cloud projection band to reduce stretched cloud seams.
 
-### Dense collidable scatter (235 solid static bodies + 5 non-colliding MultiMesh layers)
-Applied across the whole 1 km map and each of the four sectors with
+### Dense collidable scatter (235 solid static bodies + 5 non-colliding MultiMesh layers; pre-2 km baseline)
+Applied across the 1 km map and each of the four sectors at the time; superseded by the 2 km section below with
 deterministic seeds, road/water/key-point avoidance and spacing:
 
 | Model | Count | Collision |
@@ -151,7 +151,7 @@ deterministic seeds, road/water/key-point avoidance and spacing:
   strongpoint adds rock/boulder/deadwood density; depot adds crates, barrels,
   ammo boxes and ladders; all sectors get shared global scatter across fields.
 
-### Enterable buildings and interiors (12 across 4 sectors, 3 per active sector)
+### Enterable buildings and interiors (12 across 4 sectors, 3 per active sector; pre-2 km baseline, expanded to 41 below)
 Built by `_build_sector_buildings()` from the sector's `site_profile` after
 its existing site props are placed (placement checks roads, water, key zones,
 terrain flatness and existing static obstacles including scatter colliders):
@@ -233,7 +233,7 @@ terrain flatness and existing static obstacles including scatter colliders):
   in `tests/unit/environment_assets_test.gd`.
 - Combined verification at the time of the environment-assets slice:
   GDScript 338 tests / 38 files; Python 573 tests (current truth-pass baseline:
-  GDScript 401 / 48 files; Python 600; see `docs/context/CURRENT_STATE.md`);
+  GDScript 401 / 48 files; Python 628; see `docs/context/CURRENT_STATE.md`);
   branch coverage gate passes (>=95%).
 
 

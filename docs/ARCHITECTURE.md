@@ -27,7 +27,7 @@ game/
     eras.json                   Eras, factions, environments, weapons
     weapons.json                Weapon stats
     enemies.json                Enemy archetypes
-    maps.json                   Shared 1 km map, 4 mission sectors/sites, elevation heightfield, roads/fields/water
+    maps.json                   Shared 2 km historically inspired map, 4 large POIs, elevation heightfield, roads/fields/water/POIs
     missions.json               Mission records bound to map/site/weather/enemies/objectives
   src/
     core/                       Pure deterministic rules, stdlib only
@@ -129,7 +129,7 @@ Additional enforced rules:
   3D mercenary model previews built from modular models, command-post Hub/Armory,
   debrief Results, Lobby, Settings, local Profile/Saves & Diagnostics), a
   skippable first-run onboarding/field-manual overlay with in-mission contextual
-  hints, a shared 1 km x 1 km battlefield with four
+  hints, a shared 2 km x 2 km historically inspired battlefield with four large POIs and
   data-defined mission sectors and 4 bound missions, deterministic playable
   terrain elevation (8 m heightfield mesh + trimesh collision, graded routes/
   pads, conforming ground/water overlays, grounded gameplay/site positions),
