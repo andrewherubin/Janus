@@ -261,3 +261,23 @@ func test_mercenary_and_enemy_variant_mapping_tints_and_era_overlays() -> void:
 	assert_ne(wwii_tint, future_tint)
 	assert_true(CharacterAssetLibrary.outfit_summary("cyberpunk_merc").contains("futuristic_jumpsuit"))
 	assert_true(CharacterAssetLibrary.outfit_summary("man_base").contains("base_layer"))
+
+
+func test_hand_anchor_in_space_tracks_right_hand_bone() -> void:
+	var actor := CharacterActor.new()
+	assert_true(actor.setup("modern_soldier", CharacterAssetLibrary.DEFAULT_HEIGHT_M, "walk"))
+	actor.pose_locomotion(0.0, 0.0)
+	var anchor := CharacterAssetLibrary.hand_anchor_in_space(actor.skeleton, actor)
+	assert_less(anchor.x, -0.1, "right hand should sit on the model's right side")
+	assert_greater(anchor.y, 0.5)
+	assert_less(anchor.y, 1.2)
+	actor.pose_locomotion(0.35, 1.8)
+	var moved := CharacterAssetLibrary.hand_anchor_in_space(actor.skeleton, actor)
+	assert_greater(anchor.distance_to(moved), 0.02, "hand anchor should follow the walk pose")
+	assert_eq(CharacterAssetLibrary.hand_anchor_in_space(null, actor), Vector3.ZERO)
+	assert_eq(CharacterAssetLibrary.hand_anchor_in_space(actor.skeleton, null), Vector3.ZERO)
+	assert_eq(CharacterAssetLibrary.hand_anchor_in_space(actor.skeleton, actor, "MissingBone"), Vector3.ZERO)
+	var unrelated := Node3D.new()
+	assert_eq(CharacterAssetLibrary.hand_anchor_in_space(actor.skeleton, unrelated), Vector3.ZERO)
+	unrelated.free()
+	actor.free()

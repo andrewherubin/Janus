@@ -704,7 +704,7 @@ locally committed Poly Haven CC0 PBR textures/models while keeping forward-plus
   binding, building/enterability/density/clearance across all 4 missions,
   collider/doorway capsule-envelope ray checks) and
   `game/tests/unit/content/test_environment_assets.py` (29 tests: manifest
-  validator branches + committed manifest). Combined main GDScript suite 346 tests / 39 files (includes battlefield, rigged-character, enemy-combat quality pass and combined spawn-clearance coverage).
+  validator branches + committed manifest). Combined main GDScript suite 347 tests / 39 files (includes battlefield, rigged-character, enemy-combat quality pass and combined spawn-clearance coverage).
   Temporary engine probes verified a real CharacterBody3D capsule steps up the
   ramp through the doorway onto the floor, stops at side walls, and is blocked
   by solid props; Forward+ screenshots reviewed for exteriors/interiors/dense
@@ -776,7 +776,7 @@ full provenance):
   and PBR response; a major step beyond the blocky primitives. Not photoreal
   PUBG parity, not AAA. Enemies reuse the modern tactical rig with era
   palette wash; WWII-specific enemy/mercenary outfit meshes, aim/shoot/death
-  clips, hand-bone weapon sockets and corpse upgrades remain open.
+  clips, full bone-oriented weapon sockets and corpse upgrades remain open; rigged showroom/mission weapons now follow the right-hand bone position (hand-held, body-relative orientation).
 - Tests: `character_asset_library_test.gd` (4), updated preview/material/
-  mission/model tests; character pass suite 314 tests / 35 files at its PR (combined main 346 / 39 after the quality pass). Manual gameplay-resolution
+  mission/model tests; character pass suite 314 tests / 35 files at its PR (combined main 347 / 39 after the quality pass). Manual gameplay-resolution
   visual/performance QA on reference hardware remains pending.

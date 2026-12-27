@@ -109,6 +109,11 @@ func test_ally_character_visual_uses_mercenary_appearance() -> void:
 	assert_true((visual.get("legs", []) as Array).is_empty(), "rigged character drives limbs through the skeleton, not limb meshes")
 	assert_true((visual.get("arms", []) as Array).is_empty())
 	assert_is_not_null(root.get_node_or_null("Gun"))
+	if actor != null:
+		var ally_gun := root.get_node_or_null("Gun") as Node3D
+		if ally_gun != null:
+			var self_hand := CharacterAssetLibrary.hand_anchor_in_space(actor.skeleton, root)
+			assert_less(ally_gun.position.distance_to(self_hand), 0.08, "rigged ally weapon should be held at the right hand")
 	assert_is_not_null(visual.get("muzzle"))
 	var flash_parts: Array = visual.get("flash_parts", [])
 	assert_eq(flash_parts.size(), 1)

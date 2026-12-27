@@ -18,6 +18,8 @@ const SKELETON_BONES: Array[String] = [
 	"RightShoulder", "RightArm", "RightForeArm", "RightHand",
 ]
 const ANIMATION_NAMES: Array[String] = ["walk", "run"]
+const WEAPON_HAND_BONE: String = "RightHand"
+const HAND_GRIP_OFFSET: Vector3 = Vector3(0.0, 0.028, 0.015)
 const DEFAULT_HEIGHT_M: float = 1.8
 const LICENSE_ID: String = "CC0-1.0"
 const SOURCE_SITE: String = "https://grab3d.com"
@@ -445,3 +447,29 @@ static func outfit_summary(asset_id: String) -> String:
 	for tag in info.get("outfit_tags", []):
 		parts.append(str(tag))
 	return "%s (%s)" % [str(info.get("display_name", asset_id)), ", ".join(parts)]
+
+
+static func hand_anchor_in_space(skeleton: Skeleton3D, ancestor: Node3D, bone_name: String = WEAPON_HAND_BONE) -> Vector3:
+	if skeleton == null or ancestor == null:
+		return Vector3.ZERO
+	var bone_index := skeleton.find_bone(bone_name)
+	if bone_index < 0:
+		return Vector3.ZERO
+	var to_ancestor := Transform3D.IDENTITY
+	var current: Node = skeleton
+	while current != null and current != ancestor:
+		if current is Node3D:
+			to_ancestor = (current as Node3D).transform * to_ancestor
+		current = current.get_parent()
+	if current != ancestor:
+		return Vector3.ZERO
+	var bone_global := Transform3D.IDENTITY
+	var walk_index := bone_index
+	while walk_index >= 0:
+		var bone_local := Transform3D(
+			Basis(skeleton.get_bone_pose_rotation(walk_index)).scaled(skeleton.get_bone_pose_scale(walk_index)),
+			skeleton.get_bone_pose_position(walk_index)
+		)
+		bone_global = bone_local * bone_global
+		walk_index = skeleton.get_bone_parent(walk_index)
+	return (to_ancestor * bone_global).origin

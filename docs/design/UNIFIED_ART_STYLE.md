@@ -141,8 +141,9 @@ Implemented via the locally committed CC0 rigged character pass (see
 - Actual Forward+ renders read as grounded, semi-realistic game-scale
   characters (a major step beyond the old blocky primitives, but not
   PUBG/AAA photoreal yet). Only `walk`/`run` clips exist (idle holds the
-  neutral walk frame), weapons are hip/root-held rather than bone-socketed,
-  and aim/shoot/death clips, hand-bone sockets and corpse upgrades remain
+  neutral walk frame), showroom/mission weapons follow the right-hand bone
+  position (held in hand with body-relative low-ready/aim/recoil orientation),
+  and aim/shoot/death clips, full bone-oriented sockets and corpse upgrades remain
   future work.
 - No WWII-specific symbols/text baked into the reusable character base or the
   shared landscape base; era/faction dressing stays a separate layer.
