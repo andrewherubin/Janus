@@ -1,0 +1,2257 @@
+{
+  "schema_version": 1,
+  "license_policy": "CC0-1.0",
+  "source": {
+    "site": "Poly Haven",
+    "url": "https://polyhaven.com",
+    "api": "https://api.polyhaven.com"
+  },
+  "generated": "2026-12-26",
+  "budget": {
+    "max_total_bytes": 157286400,
+    "max_single_file_bytes": 33554432,
+    "max_texture_dimension": 1024,
+    "texture_resolution": 1024
+  },
+  "palette": {
+    "grass": "#5a5a45",
+    "forest_floor": "#4a4233",
+    "mud": "#3f362c",
+    "dirt": "#6a5c48",
+    "rock": "#5d574d",
+    "gravel": "#6b6558",
+    "cobble": "#6a685f",
+    "plaster": "#8c877b",
+    "brick": "#6e5a4c",
+    "roof": "#575b5c",
+    "wood": "#5c4e3d",
+    "metal": "#555a58",
+    "concrete": "#77756c",
+    "fabric": "#7c6b4f",
+    "foliage": "#454f38",
+    "steel": "#3f4445",
+    "khaki": "#6b6049"
+  },
+  "fallback_policy": "Use generated game/assets/textures/*.png and procedural model meshes when a local environment asset or map is missing; never block mission boot.",
+  "texture_roles": {
+    "grass": "grass_ground",
+    "forest_floor": "forrest_ground_03",
+    "mud": "brown_mud_02",
+    "dirt": "dirt_floor",
+    "rock": "rock_face",
+    "gravel": "gravel_floor",
+    "cobble": "cobblestone_floor_05",
+    "plaster": "worn_cracked_plaster",
+    "brick": "brick_wall_02",
+    "roof": "roof_slates_02",
+    "wood": "weathered_planks",
+    "metal": "worn_corrugated_iron",
+    "concrete": "concrete_wall_005",
+    "fabric": "hessian_380"
+  },
+  "textures": [
+    {
+      "id": "grass_ground",
+      "role": "grass",
+      "name": "Grass Ground",
+      "license": "CC0-1.0",
+      "source": "Poly Haven",
+      "source_url": "https://polyhaven.com/a/grass_ground",
+      "authors": [
+        "Charlotte Baglioni"
+      ],
+      "resolution": 1024,
+      "tags": [
+        "ground",
+        "grass",
+        "field",
+        "terrain"
+      ],
+      "source_tags": [
+        "grass",
+        "dry grass",
+        "dirt",
+        "root",
+        "dead grass",
+        "turf",
+        "dry"
+      ],
+      "fallback_texture": "game/assets/textures/ground_grass.png",
+      "maps": {
+        "albedo": {
+          "path": "game/assets/environment/textures/grass_ground/grass_ground_diff_1k.jpg",
+          "bytes": 876584,
+          "sha256": "a79cc5ed65af0f80261b39a383b64a8c5272c5144d724deb43dbc29f0e4cd19b"
+        },
+        "normal": {
+          "path": "game/assets/environment/textures/grass_ground/grass_ground_nor_gl_1k.jpg",
+          "bytes": 1310516,
+          "sha256": "7000e2ccd479bb7b66dcdf4faef7b47554324566886314ca620cbf03e274e826"
+        },
+        "roughness": {
+          "path": "game/assets/environment/textures/grass_ground/grass_ground_rough_1k.jpg",
+          "bytes": 328190,
+          "sha256": "111341f948b7e073edf7ac6add8777e1bf10df8959400df3863243e89bbc8c08"
+        },
+        "ao": {
+          "path": "game/assets/environment/textures/grass_ground/grass_ground_ao_1k.jpg",
+          "bytes": 968681,
+          "sha256": "5f6c3623404f9c3f0ef4d27fb96cc3bf107554352e1193e8480ab3e2c9fb187d"
+        },
+        "metallic": {
+          "path": "game/assets/environment/textures/grass_ground/grass_ground_arm_1k.jpg",
+          "bytes": 896135,
+          "sha256": "b8c13e5972827dda6465fc98bbb8b3a0e67215bf8e864c729072fc9c1cc502ef"
+        }
+      }
+    },
+    {
+      "id": "forrest_ground_03",
+      "role": "forest_floor",
+      "name": "Forest Ground 03",
+      "license": "CC0-1.0",
+      "source": "Poly Haven",
+      "source_url": "https://polyhaven.com/a/forrest_ground_03",
+      "authors": [
+        "Rob Tuytel"
+      ],
+      "resolution": 1024,
+      "tags": [
+        "ground",
+        "forest",
+        "woodland",
+        "litter",
+        "terrain"
+      ],
+      "source_tags": [
+        "pine",
+        "needles",
+        "forest",
+        "plant debris",
+        "dirt soil",
+        "leaf litter",
+        "twigs",
+        "fallen leaves",
+        "ground cover",
+        "fallen pine needles",
+        "dry grass"
+      ],
+      "fallback_texture": "game/assets/textures/ground_grass.png",
+      "maps": {
+        "albedo": {
+          "path": "game/assets/environment/textures/forrest_ground_03/forrest_ground_03_diff_1k.jpg",
+          "bytes": 821191,
+          "sha256": "69c3ae8a40c70eecbb312c2ca1044b5dea4f48d37f2a6f84ca7ed56b95f04a7b"
+        },
+        "normal": {
+          "path": "game/assets/environment/textures/forrest_ground_03/forrest_ground_03_nor_gl_1k.jpg",
+          "bytes": 1587102,
+          "sha256": "2f2a18622ff1fde203ad7b17f12da5e46608b77b27307f6a91cc5a016cc72e41"
+        },
+        "roughness": {
+          "path": "game/assets/environment/textures/forrest_ground_03/forrest_ground_03_rough_1k.jpg",
+          "bytes": 418230,
+          "sha256": "faa2fc4305cb839a2240ffa84de513dc16671879915a13c88fb319d5e168e926"
+        },
+        "ao": {
+          "path": "game/assets/environment/textures/forrest_ground_03/forrest_ground_03_ao_1k.jpg",
+          "bytes": 668218,
+          "sha256": "2a97f472f48b2e823e14b6156dfb454e48b9ea5923f8ec96fedba79c135a283f"
+        },
+        "metallic": {
+          "path": "game/assets/environment/textures/forrest_ground_03/forrest_ground_03_arm_1k.jpg",
+          "bytes": 272025,
+          "sha256": "7856a569af65d19e2982c1f062277f24e507b7954a74fbeb808fab2907006b53"
+        }
+      }
+    },
+    {
+      "id": "brown_mud_02",
+      "role": "mud",
+      "name": "Brown Mud 02",
+      "license": "CC0-1.0",
+      "source": "Poly Haven",
+      "source_url": "https://polyhaven.com/a/brown_mud_02",
+      "authors": [
+        "Rob Tuytel"
+      ],
+      "resolution": 1024,
+      "tags": [
+        "ground",
+        "mud",
+        "wet",
+        "terrain"
+      ],
+      "source_tags": [
+        "mud",
+        "dirt",
+        "stones",
+        "dry",
+        "ground",
+        "footprints",
+        "soil",
+        "compact soil",
+        "wet soil",
+        "plant debris",
+        "roots",
+        "sticks",
+        "earth"
+      ],
+      "fallback_texture": "game/assets/textures/ground_mud.png",
+      "maps": {
+        "albedo": {
+          "path": "game/assets/environment/textures/brown_mud_02/brown_mud_02_diff_1k.jpg",
+          "bytes": 527741,
+          "sha256": "058b6f12493305ec6b47cb5ea77f013c9e7e58216b34af3700a3d3d7d821732d"
+        },
+        "normal": {
+          "path": "game/assets/environment/textures/brown_mud_02/brown_mud_02_nor_gl_1k.jpg",
+          "bytes": 1397011,
+          "sha256": "9ca6f68d25599c98ba5e594df221f5653d93faceda1ba26a0babb1143e8c615f"
+        },
+        "roughness": {
+          "path": "game/assets/environment/textures/brown_mud_02/brown_mud_02_rough_1k.jpg",
+          "bytes": 422119,
+          "sha256": "c6d5891f090554c8f51172b2c4056f490ab1ed1a69127f1f876f9d58c46f0f23"
+        },
+        "ao": {
+          "path": "game/assets/environment/textures/brown_mud_02/brown_mud_02_ao_1k.jpg",
+          "bytes": 457983,
+          "sha256": "bd1a4cc8a4799a9861acdd8a569ec55390416c668b0886bd6b49ac092b455b07"
+        },
+        "metallic": {
+          "path": "game/assets/environment/textures/brown_mud_02/brown_mud_02_arm_1k.jpg",
+          "bytes": 261722,
+          "sha256": "e747ee8ea4e3ca38aaa20acea1524b242c0b500abb93772c5a31aca112259f09"
+        }
+      }
+    },
+    {
+      "id": "dirt_floor",
+      "role": "dirt",
+      "name": "Dirt Floor",
+      "license": "CC0-1.0",
+      "source": "Poly Haven",
+      "source_url": "https://polyhaven.com/a/dirt_floor",
+      "authors": [
+        "eye-candy.xyz"
+      ],
+      "resolution": 1024,
+      "tags": [
+        "ground",
+        "dirt",
+        "road",
+        "terrain"
+      ],
+      "source_tags": [
+        "dirt",
+        "ground",
+        "brown",
+        "nature",
+        "uneven",
+        "mud",
+        "debris",
+        "forest",
+        "pathway",
+        "woodland"
+      ],
+      "fallback_texture": "game/assets/textures/ground_dirt.png",
+      "maps": {
+        "albedo": {
+          "path": "game/assets/environment/textures/dirt_floor/dirt_floor_diff_1k.jpg",
+          "bytes": 903417,
+          "sha256": "6c2e7f1c5eab8239fec561f255c607d0e3a86046925ba3a8b9340805efc1ab62"
+        },
+        "normal": {
+          "path": "game/assets/environment/textures/dirt_floor/dirt_floor_nor_gl_1k.jpg",
+          "bytes": 1167485,
+          "sha256": "9481dc2cee97b240ca10dc1cd60fec834a85e455aaa7d2a584396ea10210c2c0"
+        },
+        "roughness": {
+          "path": "game/assets/environment/textures/dirt_floor/dirt_floor_rough_1k.jpg",
+          "bytes": 389725,
+          "sha256": "093166ffda063b8fcf04ec645e1e12c24811f614468ba378437a3535c3c53f57"
+        },
+        "ao": {
+          "path": "game/assets/environment/textures/dirt_floor/dirt_floor_ao_1k.jpg",
+          "bytes": 702617,
+          "sha256": "a3e1d6c64c7b85ce19e32fa4026464bf404de4d845840e4c64f403d2fbc4aeec"
+        },
+        "metallic": {
+          "path": "game/assets/environment/textures/dirt_floor/dirt_floor_arm_1k.jpg",
+          "bytes": 652716,
+          "sha256": "2ebe4b443a6679aab1efea2247da1d16b79dfc488d50f31f4763bb7b8d5d7d7e"
+        }
+      }
+    },
+    {
+      "id": "rock_face",
+      "role": "rock",
+      "name": "Rock Face",
+      "license": "CC0-1.0",
+      "source": "Poly Haven",
+      "source_url": "https://polyhaven.com/a/rock_face",
+      "authors": [
+        "Greg Zaal",
+        "Dario Barresi"
+      ],
+      "resolution": 1024,
+      "tags": [
+        "rock",
+        "cliff",
+        "slope",
+        "terrain"
+      ],
+      "source_tags": [
+        "terrain",
+        "landscape",
+        "rock face",
+        "solid rock",
+        "cliff",
+        "solid"
+      ],
+      "fallback_texture": "game/assets/textures/rock.png",
+      "maps": {
+        "albedo": {
+          "path": "game/assets/environment/textures/rock_face/rock_face_diff_1k.jpg",
+          "bytes": 732721,
+          "sha256": "cce4b50517161264bdef196f5e247e328ca3739083cd6044ad3cc54d88cb82e2"
+        },
+        "normal": {
+          "path": "game/assets/environment/textures/rock_face/rock_face_nor_gl_1k.jpg",
+          "bytes": 1139857,
+          "sha256": "e2682e1286c8b6aca7e01ba7b8fe1726cb6606042b9ee70d097aa67470d410ef"
+        },
+        "roughness": {
+          "path": "game/assets/environment/textures/rock_face/rock_face_rough_1k.jpg",
+          "bytes": 224371,
+          "sha256": "70ddfc5d7f292909d18ad56dbb1ff7c3a65809dc031854356c7a6978cb446219"
+        },
+        "ao": {
+          "path": "game/assets/environment/textures/rock_face/rock_face_ao_1k.jpg",
+          "bytes": 501528,
+          "sha256": "eea694f92d0cb0658a07915707d2f1d0d34231b534483901a107824824d54d03"
+        },
+        "metallic": {
+          "path": "game/assets/environment/textures/rock_face/rock_face_arm_1k.jpg",
+          "bytes": 458661,
+          "sha256": "3a0fce8658ba2bac6690f68e79630c16e004f1676c1588ef4d54906fc3907616"
+        }
+      }
+    },
+    {
+      "id": "gravel_floor",
+      "role": "gravel",
+      "name": "Gravel Floor",
+      "license": "CC0-1.0",
+      "source": "Poly Haven",
+      "source_url": "https://polyhaven.com/a/gravel_floor",
+      "authors": [
+        "Jenelle van Heerden",
+        "Matterfield"
+      ],
+      "resolution": 1024,
+      "tags": [
+        "ground",
+        "gravel",
+        "road",
+        "depot"
+      ],
+      "source_tags": [
+        "rough",
+        "uneven",
+        "stones",
+        "gravel",
+        "pathway",
+        "driveway stones",
+        "path",
+        "pebbles",
+        "outdoor flooring",
+        "gravelly ground",
+        "driveway gravel",
+        "coarse",
+        "gravelly texture",
+        "walkway",
+        "gravelly",
+        "pebbly",
+        "driveway",
+        "stony"
+      ],
+      "fallback_texture": "game/assets/textures/ground_dirt.png",
+      "maps": {
+        "albedo": {
+          "path": "game/assets/environment/textures/gravel_floor/gravel_floor_diff_1k.jpg",
+          "bytes": 1327302,
+          "sha256": "4e6ff82988506676cfd8a79ac3e2964af239764c0064d4566040167704c4838d"
+        },
+        "normal": {
+          "path": "game/assets/environment/textures/gravel_floor/gravel_floor_nor_gl_1k.jpg",
+          "bytes": 1538430,
+          "sha256": "a3544e4aa7612a0bf0ea4890093b60c9f360234855d389bb9d408d29b90a7131"
+        },
+        "roughness": {
+          "path": "game/assets/environment/textures/gravel_floor/gravel_floor_rough_1k.jpg",
+          "bytes": 697340,
+          "sha256": "acf3c8607bcf943ac9f9871e4f57961ce46ea0635232d78af68eebbbf5f62b4b"
+        },
+        "ao": {
+          "path": "game/assets/environment/textures/gravel_floor/gravel_floor_ao_1k.jpg",
+          "bytes": 1113605,
+          "sha256": "25d27ac15522a2bdf7b0aec753d2a8a3905b02618414675450dec9c329a443f0"
+        },
+        "metallic": {
+          "path": "game/assets/environment/textures/gravel_floor/gravel_floor_arm_1k.jpg",
+          "bytes": 1037640,
+          "sha256": "4f0d5b3e41cbf7f527dae5cc061778d173263a03ac0ef0756e89ebdefe232854"
+        }
+      }
+    },
+    {
+      "id": "cobblestone_floor_05",
+      "role": "cobble",
+      "name": "Cobblestone Floor 05",
+      "license": "CC0-1.0",
+      "source": "Poly Haven",
+      "source_url": "https://polyhaven.com/a/cobblestone_floor_05",
+      "authors": [
+        "Rob Tuytel"
+      ],
+      "resolution": 1024,
+      "tags": [
+        "ground",
+        "cobblestone",
+        "village",
+        "road"
+      ],
+      "source_tags": [
+        "cobblestone",
+        "uneven",
+        "old",
+        "pavement"
+      ],
+      "fallback_texture": "game/assets/textures/concrete.png",
+      "maps": {
+        "albedo": {
+          "path": "game/assets/environment/textures/cobblestone_floor_05/cobblestone_floor_05_diff_1k.jpg",
+          "bytes": 482704,
+          "sha256": "641f75f0809557c8fdf8b3490e4b93634b0c2694320f38ad65834fead8d5f938"
+        },
+        "normal": {
+          "path": "game/assets/environment/textures/cobblestone_floor_05/cobblestone_floor_05_nor_gl_1k.jpg",
+          "bytes": 317881,
+          "sha256": "9787946d15f479388e56576b9b598c357c3894e75f73771d976a3e9d6697ffdb"
+        },
+        "roughness": {
+          "path": "game/assets/environment/textures/cobblestone_floor_05/cobblestone_floor_05_rough_1k.jpg",
+          "bytes": 327784,
+          "sha256": "b6b7a2e7685ffd72a76a583130da8c196211ed7aa44330195878526706f63405"
+        },
+        "ao": {
+          "path": "game/assets/environment/textures/cobblestone_floor_05/cobblestone_floor_05_ao_1k.jpg",
+          "bytes": 186424,
+          "sha256": "2d9920ee1df8794ed57be16a5882e9917ae50c8f6794700a5eb8851f5d78aa0a"
+        },
+        "metallic": {
+          "path": "game/assets/environment/textures/cobblestone_floor_05/cobblestone_floor_05_arm_1k.jpg",
+          "bytes": 164030,
+          "sha256": "3de73c2598939d7699ec6bdb391ffe846d1c213f9d54ce71aebe1453e7278e52"
+        }
+      }
+    },
+    {
+      "id": "worn_cracked_plaster",
+      "role": "plaster",
+      "name": "Worn Cracked Plaster",
+      "license": "CC0-1.0",
+      "source": "Poly Haven",
+      "source_url": "https://polyhaven.com/a/worn_cracked_plaster",
+      "authors": [
+        "Amal Kumar"
+      ],
+      "resolution": 1024,
+      "tags": [
+        "wall",
+        "plaster",
+        "village",
+        "building"
+      ],
+      "source_tags": [
+        "rough",
+        "weathered",
+        "cracked",
+        "cracks",
+        "damaged",
+        "old",
+        "worn",
+        "wall",
+        "discolored",
+        "weatherbeaten",
+        "snaking cracks",
+        "dilapidated"
+      ],
+      "fallback_texture": "game/assets/textures/plaster.png",
+      "maps": {
+        "albedo": {
+          "path": "game/assets/environment/textures/worn_cracked_plaster/worn_cracked_plaster_diff_1k.jpg",
+          "bytes": 904928,
+          "sha256": "fdef86634dab6bd4ce9c9a45c0fd08bc4eb34beb06f066ea792535f839af9773"
+        },
+        "normal": {
+          "path": "game/assets/environment/textures/worn_cracked_plaster/worn_cracked_plaster_nor_gl_1k.jpg",
+          "bytes": 784010,
+          "sha256": "fca821784699163097f55785f16f8bd702d2ba9f05af7f02a0ce530450d2ec06"
+        },
+        "roughness": {
+          "path": "game/assets/environment/textures/worn_cracked_plaster/worn_cracked_plaster_rough_1k.jpg",
+          "bytes": 491706,
+          "sha256": "0516337cfac84973f2a46087a93dbf30ae671d6f9d39237e878b3bdb45eaf0f8"
+        },
+        "ao": {
+          "path": "game/assets/environment/textures/worn_cracked_plaster/worn_cracked_plaster_ao_1k.jpg",
+          "bytes": 467412,
+          "sha256": "c9021d64a0f5265ff66785ac955e853cc19b178f6df788713fb46254de715f5c"
+        },
+        "metallic": {
+          "path": "game/assets/environment/textures/worn_cracked_plaster/worn_cracked_plaster_arm_1k.jpg",
+          "bytes": 565508,
+          "sha256": "e6a69f1328fec877cb22e62109569beeedaf1900703a7a00552e1e564ec9f4c3"
+        }
+      }
+    },
+    {
+      "id": "brick_wall_02",
+      "role": "brick",
+      "name": "Brick Wall 02",
+      "license": "CC0-1.0",
+      "source": "Poly Haven",
+      "source_url": "https://polyhaven.com/a/brick_wall_02",
+      "authors": [
+        "Dimitrios Savva"
+      ],
+      "resolution": 1024,
+      "tags": [
+        "wall",
+        "brick",
+        "village",
+        "building"
+      ],
+      "source_tags": [
+        "weathered",
+        "cracked",
+        "concrete",
+        "scratched",
+        "brick",
+        "bricks",
+        "wall",
+        "exterior",
+        "red brick"
+      ],
+      "fallback_texture": "game/assets/textures/brick.png",
+      "maps": {
+        "albedo": {
+          "path": "game/assets/environment/textures/brick_wall_02/brick_wall_02_diff_1k.jpg",
+          "bytes": 1032279,
+          "sha256": "e80aad85ff49b70af5e554d28adf1009adca409fe5d89c2647595254f972df9c"
+        },
+        "normal": {
+          "path": "game/assets/environment/textures/brick_wall_02/brick_wall_02_nor_gl_1k.jpg",
+          "bytes": 1121130,
+          "sha256": "ee1d7b11786a6c26245c02d6041aef0cda03431fc06a7509111575ce12bf422c"
+        },
+        "roughness": {
+          "path": "game/assets/environment/textures/brick_wall_02/brick_wall_02_rough_1k.jpg",
+          "bytes": 391526,
+          "sha256": "0567ea80ad98578f7160ed7880352b3b84d877afe8abbb538c1bb02586aa6e64"
+        },
+        "ao": {
+          "path": "game/assets/environment/textures/brick_wall_02/brick_wall_02_ao_1k.jpg",
+          "bytes": 843682,
+          "sha256": "341e32fee24346491e99cbb1ec2b4b2069acf57ef72ed678c9afcc5fad0636eb"
+        },
+        "metallic": {
+          "path": "game/assets/environment/textures/brick_wall_02/brick_wall_02_arm_1k.jpg",
+          "bytes": 827713,
+          "sha256": "e93bd9b66d51317ca7016997df7aa345702366ae6c8f2b486677fa9075c88241"
+        }
+      }
+    },
+    {
+      "id": "roof_slates_02",
+      "role": "roof",
+      "name": "Roof Slates 02",
+      "license": "CC0-1.0",
+      "source": "Poly Haven",
+      "source_url": "https://polyhaven.com/a/roof_slates_02",
+      "authors": [
+        "Rob Tuytel"
+      ],
+      "resolution": 1024,
+      "tags": [
+        "roof",
+        "slate",
+        "village",
+        "building"
+      ],
+      "source_tags": [
+        "slates",
+        "uneven",
+        "old",
+        "tiles",
+        "weathered",
+        "discolored",
+        "slate roofing",
+        "slate",
+        "roofing material",
+        "roof",
+        "roofing",
+        "tile roofing",
+        "housing material",
+        "flat tiles"
+      ],
+      "fallback_texture": "game/assets/textures/roof.png",
+      "maps": {
+        "albedo": {
+          "path": "game/assets/environment/textures/roof_slates_02/roof_slates_02_diff_1k.jpg",
+          "bytes": 515626,
+          "sha256": "de3d2729ab385c5f7dd7106d3b435c737f6d2c3ea8883cea37de53cec2a34867"
+        },
+        "normal": {
+          "path": "game/assets/environment/textures/roof_slates_02/roof_slates_02_nor_gl_1k.jpg",
+          "bytes": 763206,
+          "sha256": "32be0c0ba1565856156a315dc98a773d72f1a03415930657b8a8ad62bf60c1bf"
+        },
+        "roughness": {
+          "path": "game/assets/environment/textures/roof_slates_02/roof_slates_02_rough_1k.jpg",
+          "bytes": 307076,
+          "sha256": "737f95fdbb09e49670cbce09a78fe75c18bbaed597524db832f0227df0dce2cd"
+        },
+        "ao": {
+          "path": "game/assets/environment/textures/roof_slates_02/roof_slates_02_ao_1k.jpg",
+          "bytes": 445624,
+          "sha256": "ad482f2bd892d5605921010bfdfb62bfeb34058c5844fb7a29b46bcef50aa96e"
+        },
+        "metallic": {
+          "path": "game/assets/environment/textures/roof_slates_02/roof_slates_02_arm_1k.jpg",
+          "bytes": 224234,
+          "sha256": "a43d670bb04a70d32502e8b976b0cb97dd975ccab04b8a612ac6543f2b89ad2a"
+        }
+      }
+    },
+    {
+      "id": "weathered_planks",
+      "role": "wood",
+      "name": "Weathered Planks",
+      "license": "CC0-1.0",
+      "source": "Poly Haven",
+      "source_url": "https://polyhaven.com/a/weathered_planks",
+      "authors": [
+        "Dario Barresi",
+        "Dimitrios Savva"
+      ],
+      "resolution": 1024,
+      "tags": [
+        "wood",
+        "planks",
+        "building",
+        "prop"
+      ],
+      "source_tags": [
+        "wood",
+        "wooden",
+        "bridge",
+        "planks",
+        "old",
+        "weathered",
+        "worn",
+        "damaged",
+        "discolored",
+        "chipped",
+        "stained",
+        "wall",
+        "brown",
+        "cracked",
+        "cabin"
+      ],
+      "fallback_texture": "game/assets/textures/wood.png",
+      "maps": {
+        "albedo": {
+          "path": "game/assets/environment/textures/weathered_planks/weathered_planks_diff_1k.jpg",
+          "bytes": 599581,
+          "sha256": "01c9a372cfd7a7bf471b59c2458ed3ccecc93448aebf7ba0cc5b3b5b6ed24349"
+        },
+        "normal": {
+          "path": "game/assets/environment/textures/weathered_planks/weathered_planks_nor_gl_1k.jpg",
+          "bytes": 681552,
+          "sha256": "381d298f3194ec4961b04b4912b9b6efea4b2ff7b914dac57e24c8b6b0be6a25"
+        },
+        "roughness": {
+          "path": "game/assets/environment/textures/weathered_planks/weathered_planks_rough_1k.jpg",
+          "bytes": 218802,
+          "sha256": "a017728183597417a350d1846a5a46db9702ee6d472a21c5da2f23015d606aa3"
+        },
+        "ao": {
+          "path": "game/assets/environment/textures/weathered_planks/weathered_planks_ao_1k.jpg",
+          "bytes": 594177,
+          "sha256": "a4ff0df66640229e315f75637a135622504094cf4d6d57c6cca4dacf619b1a5b"
+        },
+        "metallic": {
+          "path": "game/assets/environment/textures/weathered_planks/weathered_planks_arm_1k.jpg",
+          "bytes": 528272,
+          "sha256": "f0d81d945dbb267ed8b411af4db55141ae52b87313403667dd06aead9532fbef"
+        }
+      }
+    },
+    {
+      "id": "worn_corrugated_iron",
+      "role": "metal",
+      "name": "Worn Corrugated Iron",
+      "license": "CC0-1.0",
+      "source": "Poly Haven",
+      "source_url": "https://polyhaven.com/a/worn_corrugated_iron",
+      "authors": [
+        "Jenelle van Heerden",
+        "Dimitrios Savva"
+      ],
+      "resolution": 1024,
+      "tags": [
+        "metal",
+        "corrugated",
+        "depot",
+        "industrial"
+      ],
+      "source_tags": [
+        "rough",
+        "weathered",
+        "worn",
+        "chipped",
+        "corrugated",
+        "corrugation",
+        "metal",
+        "metal sheet",
+        "iron",
+        "steel sheeting",
+        "roof",
+        "sheet",
+        "steel",
+        "galvanized",
+        "paint",
+        "cracking paint",
+        "peeling paint",
+        "deteriorated",
+        "weatherbeaten",
+        "roofing",
+        "metallic",
+        "corrugated iron"
+      ],
+      "fallback_texture": "game/assets/textures/metal.png",
+      "maps": {
+        "albedo": {
+          "path": "game/assets/environment/textures/worn_corrugated_iron/worn_corrugated_iron_diff_1k.jpg",
+          "bytes": 868207,
+          "sha256": "8980bec97815510c828cb6b3d840c05345eb44212e34c212c39ec54c0abecaa3"
+        },
+        "normal": {
+          "path": "game/assets/environment/textures/worn_corrugated_iron/worn_corrugated_iron_nor_gl_1k.jpg",
+          "bytes": 1032507,
+          "sha256": "e3972aa29ba1443f44f51a0fd5e5ca178cdbaf0b24b1af93d9e71c7b81c34d95"
+        },
+        "roughness": {
+          "path": "game/assets/environment/textures/worn_corrugated_iron/worn_corrugated_iron_rough_1k.jpg",
+          "bytes": 553083,
+          "sha256": "aad215f1b076f763e2d239b5312a80d9fee3d2f4b39768abec8bb1b667e9e86c"
+        },
+        "ao": {
+          "path": "game/assets/environment/textures/worn_corrugated_iron/worn_corrugated_iron_ao_1k.jpg",
+          "bytes": 681815,
+          "sha256": "f2bc7061d9173ebb5f64c418d079bf9d5846c479375a7376fcc3fe704f7a16d8"
+        },
+        "metallic": {
+          "path": "game/assets/environment/textures/worn_corrugated_iron/worn_corrugated_iron_arm_1k.jpg",
+          "bytes": 709754,
+          "sha256": "f5225e41ed4d810a11d4660a8d0c81443eb522fab9db1bfb19079b29d4b5b5c7"
+        }
+      }
+    },
+    {
+      "id": "concrete_wall_005",
+      "role": "concrete",
+      "name": "Concrete Wall 005",
+      "license": "CC0-1.0",
+      "source": "Poly Haven",
+      "source_url": "https://polyhaven.com/a/concrete_wall_005",
+      "authors": [
+        "Dario Barresi",
+        "Dimitrios Savva"
+      ],
+      "resolution": 1024,
+      "tags": [
+        "concrete",
+        "bunker",
+        "fortification",
+        "depot"
+      ],
+      "source_tags": [
+        "wall",
+        "worn",
+        "chipped",
+        "dirty",
+        "cracked",
+        "damaged",
+        "weathered",
+        "discolored",
+        "uneven"
+      ],
+      "fallback_texture": "game/assets/textures/concrete.png",
+      "maps": {
+        "albedo": {
+          "path": "game/assets/environment/textures/concrete_wall_005/concrete_wall_005_diff_1k.jpg",
+          "bytes": 508624,
+          "sha256": "a06a7246e8d220badf4ab7225b6a69d6fe87238816f68efa0cd3523f6ba75cc9"
+        },
+        "normal": {
+          "path": "game/assets/environment/textures/concrete_wall_005/concrete_wall_005_nor_gl_1k.jpg",
+          "bytes": 758971,
+          "sha256": "89dc8af90cf2521932bae79838433ed6741e81409b0ef91e788a4c4c3f52fb6a"
+        },
+        "roughness": {
+          "path": "game/assets/environment/textures/concrete_wall_005/concrete_wall_005_rough_1k.jpg",
+          "bytes": 209767,
+          "sha256": "2b55007fbc56387d8a96bafbd58670ab5df8bd782705b908de9ebe5fd8de6dff"
+        },
+        "ao": {
+          "path": "game/assets/environment/textures/concrete_wall_005/concrete_wall_005_ao_1k.jpg",
+          "bytes": 408870,
+          "sha256": "d8a5a5fdc6e8667e2955eeda6c5765f9517a9b5f3517e2845ac15c03e59fb0bc"
+        },
+        "metallic": {
+          "path": "game/assets/environment/textures/concrete_wall_005/concrete_wall_005_arm_1k.jpg",
+          "bytes": 316035,
+          "sha256": "e6da28fbef8ccd75ffde2aa75a743bafe1db0b44c05323d75e9768d3070ae620"
+        }
+      }
+    },
+    {
+      "id": "hessian_380",
+      "role": "fabric",
+      "name": "Hessian 380",
+      "license": "CC0-1.0",
+      "source": "Poly Haven",
+      "source_url": "https://polyhaven.com/a/hessian_380",
+      "authors": [
+        "colormass",
+        "Rico Cilliers"
+      ],
+      "resolution": 1024,
+      "tags": [
+        "fabric",
+        "hessian",
+        "sandbag",
+        "burlap"
+      ],
+      "source_tags": [
+        "burlap",
+        "rough",
+        "brown",
+        "natural",
+        "fine",
+        "sack",
+        "hessian",
+        "jute",
+        "rustic",
+        "textile ",
+        "sackcloth"
+      ],
+      "fallback_texture": "game/assets/textures/fabric.png",
+      "maps": {
+        "albedo": {
+          "path": "game/assets/environment/textures/hessian_380/hessian_380_diff_1k.jpg",
+          "bytes": 944914,
+          "sha256": "5727302df3a9c845e6320ff186ac13fc7d0f1ffcd6fda71667e808e09379fe6f"
+        },
+        "normal": {
+          "path": "game/assets/environment/textures/hessian_380/hessian_380_nor_gl_1k.jpg",
+          "bytes": 1076074,
+          "sha256": "3994fd74148cb413892edd08155976497b3e7e15a403a182f07325a6b1e7be1a"
+        },
+        "roughness": {
+          "path": "game/assets/environment/textures/hessian_380/hessian_380_rough_1k.jpg",
+          "bytes": 956823,
+          "sha256": "a828755c5ddc9af0697eeed46427c5145df1dea5f1e2839f643156a285282fed"
+        },
+        "ao": {
+          "path": "game/assets/environment/textures/hessian_380/hessian_380_ao_1k.jpg",
+          "bytes": 537495,
+          "sha256": "3e665f5cbe8f0c0760e54b49c15ee6a6236c59d103c2ea5834548c1748ed0dc9"
+        },
+        "metallic": {
+          "path": "game/assets/environment/textures/hessian_380/hessian_380_arm_1k.jpg",
+          "bytes": 1115361,
+          "sha256": "745b3c59fac3fd795da6a685cc1dae889ac8795e156c31d58d734739ff7fcbd7"
+        }
+      }
+    }
+  ],
+  "models": [
+    {
+      "id": "fir_sapling",
+      "category": "tree",
+      "name": "Fir Sapling",
+      "license": "CC0-1.0",
+      "source": "Poly Haven",
+      "source_url": "https://polyhaven.com/a/fir_sapling",
+      "authors": [
+        "Rob Tuytel",
+        "Rico Cilliers"
+      ],
+      "source_polycount": 433021,
+      "source_dimensions_mm": [
+        2742.7279949188232,
+        826.4130651950836,
+        1300.737977027893
+      ],
+      "tags": [
+        "vegetation",
+        "woodland",
+        "conifer",
+        "hero"
+      ],
+      "source_tags": [
+        "fir",
+        "sapling",
+        "small",
+        "tree",
+        "needles",
+        "woodland",
+        "branches",
+        "natural",
+        "green",
+        "environment",
+        "coniferous"
+      ],
+      "entry": "game/assets/environment/models/fir_sapling/fir_sapling_1k.gltf",
+      "scale_hint": 3.2,
+      "fallback_model": "pine_tree",
+      "collision": "primitive",
+      "files": [
+        {
+          "path": "game/assets/environment/models/fir_sapling/fir_sapling.bin",
+          "bytes": 21677180,
+          "sha256": "efdebfae6ee4b3ea20c7a85eb9f798ff4953259a3616bcff0b7e580b00f34f40"
+        },
+        {
+          "path": "game/assets/environment/models/fir_sapling/fir_sapling_1k.gltf",
+          "bytes": 10979,
+          "sha256": "a9466ca9d8c5b9b2eeeeafd3ce426f8912dcbd98a7281bad8c734833eb35b186"
+        },
+        {
+          "path": "game/assets/environment/models/fir_sapling/textures/fir_sapling_branches_arm_1k.jpg",
+          "bytes": 793567,
+          "sha256": "44c32b056b78c1046aeeb44c973a1d1352ea12d0d7ef2425527555f1256a0964"
+        },
+        {
+          "path": "game/assets/environment/models/fir_sapling/textures/fir_sapling_branches_diff_1k.jpg",
+          "bytes": 776633,
+          "sha256": "46d216526b6203dbd5dc3cfce5e49d7a4cc1770da2420faab45adf33671c7de4"
+        },
+        {
+          "path": "game/assets/environment/models/fir_sapling/textures/fir_sapling_branches_nor_gl_1k.jpg",
+          "bytes": 1137599,
+          "sha256": "dbe474f6cd593d51a19fb92a627ad900b9ab47dabd1bf60117a2cf9d110f79ea"
+        },
+        {
+          "path": "game/assets/environment/models/fir_sapling/textures/fir_sapling_twigs_arm_1k.jpg",
+          "bytes": 300249,
+          "sha256": "d1ec27a55bb67bfe5fa2c8a41a545dc71769934b142db56ad7c703d4146e1770"
+        },
+        {
+          "path": "game/assets/environment/models/fir_sapling/textures/fir_sapling_twigs_diff_1k.jpg",
+          "bytes": 252678,
+          "sha256": "a9900fafad850deeb5f79b928fd7590bca9e8ec8734d2368d4c64bba8b0c5b22"
+        },
+        {
+          "path": "game/assets/environment/models/fir_sapling/textures/fir_sapling_twigs_nor_gl_1k.jpg",
+          "bytes": 474717,
+          "sha256": "34928b2a9d1f722d2f64a7da468c790ecaca9b89c00ac0878a9e0bad26748368"
+        }
+      ],
+      "assembly": "largest",
+      "target_height_m": 5.6,
+      "collider": "cylinder",
+      "material_tint": "#cfd0c0"
+    },
+    {
+      "id": "fern_02",
+      "category": "fern",
+      "name": "Fern 02",
+      "license": "CC0-1.0",
+      "source": "Poly Haven",
+      "source_url": "https://polyhaven.com/a/fern_02",
+      "authors": [
+        "Rob Tuytel",
+        "Rico Cilliers"
+      ],
+      "source_polycount": 6232,
+      "source_dimensions_mm": [
+        1972.5302457809448,
+        1724.0281701087952,
+        427.6947118341923
+      ],
+      "tags": [
+        "vegetation",
+        "woodland",
+        "understory"
+      ],
+      "source_tags": [
+        "plant",
+        "fern",
+        "foliage",
+        "jungle",
+        "shrub",
+        "bush",
+        "leaf",
+        "leaves",
+        "green",
+        "nature",
+        "forest",
+        "outdoor"
+      ],
+      "entry": "game/assets/environment/models/fern_02/fern_02_1k.gltf",
+      "scale_hint": 1.0,
+      "fallback_model": "bush",
+      "collision": "none",
+      "files": [
+        {
+          "path": "game/assets/environment/models/fern_02/fern_02.bin",
+          "bytes": 176176,
+          "sha256": "fe1abb762bcbbc7ad9e86925c8080437a62add257d9280e9142fdc85c226e64c"
+        },
+        {
+          "path": "game/assets/environment/models/fern_02/fern_02_1k.gltf",
+          "bytes": 6899,
+          "sha256": "33974295ee19670af4877705fc7d91f33f42d6302f0d44a625e072271223031f"
+        },
+        {
+          "path": "game/assets/environment/models/fern_02/textures/fern_02_arm_1k.jpg",
+          "bytes": 280359,
+          "sha256": "ebfb5d76ce9cbdaec20bcd22dce9b755f0b1b8650ef29ca13555e3e6961025d7"
+        },
+        {
+          "path": "game/assets/environment/models/fern_02/textures/fern_02_diff_1k.jpg",
+          "bytes": 315705,
+          "sha256": "a828a6e7b4c01c826911e2eac4b3afc7457dab7b3b392a31c681ed88b7d50029"
+        },
+        {
+          "path": "game/assets/environment/models/fern_02/textures/fern_02_nor_gl_1k.jpg",
+          "bytes": 367222,
+          "sha256": "45bce132c6e96a0864bc89ab5da51361ab3f4afa83a6669ae499ab5ca811f621"
+        }
+      ],
+      "assembly": "largest",
+      "target_height_m": 0.55,
+      "collider": "none",
+      "material_tint": "#c9ceb8"
+    },
+    {
+      "id": "nettle_plant",
+      "category": "shrub",
+      "name": "Nettle Plant",
+      "license": "CC0-1.0",
+      "source": "Poly Haven",
+      "source_url": "https://polyhaven.com/a/nettle_plant",
+      "authors": [
+        "Rob Tuytel",
+        "Rico Cilliers"
+      ],
+      "source_polycount": 46195,
+      "source_dimensions_mm": [
+        1084.1034203767776,
+        94.6834422647953,
+        218.78226287662983
+      ],
+      "tags": [
+        "vegetation",
+        "understory",
+        "field"
+      ],
+      "source_tags": [
+        "nettle",
+        "plant",
+        "green",
+        "nature",
+        "shrub",
+        "outdoor",
+        "leaf",
+        "bush",
+        "botany",
+        "leaves",
+        "forest",
+        "jungle",
+        "foliage",
+        "field",
+        "meadow",
+        "natural",
+        "floral"
+      ],
+      "entry": "game/assets/environment/models/nettle_plant/nettle_plant_1k.gltf",
+      "scale_hint": 1.0,
+      "fallback_model": "bush",
+      "collision": "none",
+      "files": [
+        {
+          "path": "game/assets/environment/models/nettle_plant/nettle_plant.bin",
+          "bytes": 956560,
+          "sha256": "24810f9d80b5fafdd71e1599b0cc81afa3eb9b744cfa8bf388c5e9f30271ba46"
+        },
+        {
+          "path": "game/assets/environment/models/nettle_plant/nettle_plant_1k.gltf",
+          "bytes": 10450,
+          "sha256": "45baafa16feb0017e6a46712e2aa7afe7841fd00905075ead8316a5fc8314b0e"
+        },
+        {
+          "path": "game/assets/environment/models/nettle_plant/textures/nettle_plant_arm_1k.jpg",
+          "bytes": 467172,
+          "sha256": "8fb33e5e939b4e089f08c867bf449d9e27aa32af94990c3cad1a89dcabd44f14"
+        },
+        {
+          "path": "game/assets/environment/models/nettle_plant/textures/nettle_plant_diff_1k.jpg",
+          "bytes": 388629,
+          "sha256": "7172a9971818a18a7cb7ebaa144d9d2313b83d2a6180c9582000f7260542ea7b"
+        },
+        {
+          "path": "game/assets/environment/models/nettle_plant/textures/nettle_plant_nor_gl_1k.jpg",
+          "bytes": 654754,
+          "sha256": "ab5d0cdc9a487a8874b6e9a11bf67ef90319f02bbd74579576198aca90b0fa85"
+        }
+      ],
+      "assembly": "largest",
+      "target_height_m": 0.75,
+      "collider": "none",
+      "material_tint": "#c8cdb4"
+    },
+    {
+      "id": "grass_bermuda_01",
+      "category": "grass_clump",
+      "name": "Grass Bermuda 01",
+      "license": "CC0-1.0",
+      "source": "Poly Haven",
+      "source_url": "https://polyhaven.com/a/grass_bermuda_01",
+      "authors": [
+        "Rico Cilliers"
+      ],
+      "source_polycount": 223596,
+      "source_dimensions_mm": [
+        3135.906159877777,
+        1073.481559753418,
+        1059.9278211593628
+      ],
+      "tags": [
+        "vegetation",
+        "field",
+        "ground_cover"
+      ],
+      "source_tags": [
+        "plant",
+        "grass",
+        "nature",
+        "shrub",
+        "field",
+        "foliage",
+        "natural",
+        "outdoor",
+        "botany",
+        "small",
+        "green",
+        "bermuda"
+      ],
+      "entry": "game/assets/environment/models/grass_bermuda_01/grass_bermuda_01_1k.gltf",
+      "scale_hint": 0.9,
+      "fallback_model": "grass_tuft",
+      "collision": "none",
+      "files": [
+        {
+          "path": "game/assets/environment/models/grass_bermuda_01/grass_bermuda_01.bin",
+          "bytes": 32260,
+          "sha256": "b98be48b43afb9d57f6c722d918a49996635064b829b16dc14ef4a48c0f04dae"
+        },
+        {
+          "path": "game/assets/environment/models/grass_bermuda_01/grass_bermuda_01_1k.gltf",
+          "bytes": 32912,
+          "sha256": "a1e5bb7fcf33721dc4844d7acacab80759fccec659f1ea643f8701afc542e207"
+        },
+        {
+          "path": "game/assets/environment/models/grass_bermuda_01/textures/grass_bermuda_01_arm_1k.jpg",
+          "bytes": 500088,
+          "sha256": "38190d342fe951c33ff8c37dd2e3de37aca4cc7633e91be8b0d1c1f71057a641"
+        },
+        {
+          "path": "game/assets/environment/models/grass_bermuda_01/textures/grass_bermuda_01_diff_1k.jpg",
+          "bytes": 175425,
+          "sha256": "ef202eeb8f8fb3312446009acecc87e5679a7d612e4dee859d8a849e00af5fcb"
+        },
+        {
+          "path": "game/assets/environment/models/grass_bermuda_01/textures/grass_bermuda_01_nor_gl_1k.jpg",
+          "bytes": 709845,
+          "sha256": "4475b37d6e4d217ce03547216f62d1ef6e65cafda2355fd0cb2aeb6d919b9338"
+        }
+      ],
+      "assembly": "largest",
+      "target_height_m": 0.42,
+      "collider": "none",
+      "material_tint": "#cfcfb8"
+    },
+    {
+      "id": "moss_01",
+      "category": "ground_cover",
+      "name": "Moss 01",
+      "license": "CC0-1.0",
+      "source": "Poly Haven",
+      "source_url": "https://polyhaven.com/a/moss_01",
+      "authors": [
+        "Rob Tuytel"
+      ],
+      "source_polycount": 246170,
+      "source_dimensions_mm": [
+        838.9523178339005,
+        300.28730630874634,
+        298.94982278347015
+      ],
+      "tags": [
+        "vegetation",
+        "woodland",
+        "ground_cover"
+      ],
+      "source_tags": [
+        "moss",
+        "ground cover",
+        "forest",
+        "woodland",
+        "foliage",
+        "nature",
+        "plant",
+        "natural",
+        "botany",
+        "small",
+        "geometry nodes",
+        "outdoor",
+        "undergrowth",
+        "vegetation",
+        "shrubs"
+      ],
+      "entry": "game/assets/environment/models/moss_01/moss_01_1k.gltf",
+      "scale_hint": 0.7,
+      "fallback_model": "grass_tuft",
+      "collision": "none",
+      "files": [
+        {
+          "path": "game/assets/environment/models/moss_01/moss_01.bin",
+          "bytes": 7260,
+          "sha256": "440e3cadbd93ad383cdbb9b4c17c3236774924c33ff62ac409ab00b8ed622861"
+        },
+        {
+          "path": "game/assets/environment/models/moss_01/moss_01_1k.gltf",
+          "bytes": 18481,
+          "sha256": "36fe6cb9889abb33f4dbee402928e260a3e7dfaec043d39b80b1e3afff684f65"
+        },
+        {
+          "path": "game/assets/environment/models/moss_01/textures/moss_01_arm_1k.jpg",
+          "bytes": 336140,
+          "sha256": "0cf0aabfc370a51e7d330ae01e63ca380f88a9bb0fcfa94730374476183a12cf"
+        },
+        {
+          "path": "game/assets/environment/models/moss_01/textures/moss_01_diff_1k.jpg",
+          "bytes": 170297,
+          "sha256": "7c8d0794dd9db0a82f668a276896818d195c644cfed35f0fbf984a3260e70e50"
+        },
+        {
+          "path": "game/assets/environment/models/moss_01/textures/moss_01_nor_gl_1k.jpg",
+          "bytes": 388925,
+          "sha256": "531d6bea634ac956d87b176a89740f229ec7e8137a6413e290bab640c6a8b0ec"
+        }
+      ],
+      "assembly": "merge",
+      "target_height_m": 0.16,
+      "collider": "none",
+      "material_tint": "#c4c8ac"
+    },
+    {
+      "id": "shrub_02",
+      "category": "shrub",
+      "name": "Shrub 02",
+      "license": "CC0-1.0",
+      "source": "Poly Haven",
+      "source_url": "https://polyhaven.com/a/shrub_02",
+      "authors": [
+        "Rico Cilliers"
+      ],
+      "source_polycount": 52317,
+      "source_dimensions_mm": [
+        5340.904712677002,
+        2060.703456401825,
+        2070.5229938030243
+      ],
+      "tags": [
+        "vegetation",
+        "hedgerow",
+        "field"
+      ],
+      "source_tags": [
+        "sapling",
+        "vegetation",
+        "environment",
+        "ground cover",
+        "foliage",
+        "forest",
+        "leaves",
+        "bush",
+        "jungle",
+        "nature",
+        "leaf",
+        "plant",
+        "green"
+      ],
+      "entry": "game/assets/environment/models/shrub_02/shrub_02_1k.gltf",
+      "scale_hint": 1.0,
+      "fallback_model": "bush",
+      "collision": "none",
+      "files": [
+        {
+          "path": "game/assets/environment/models/shrub_02/shrub_02.bin",
+          "bytes": 758692,
+          "sha256": "5c1b79da1cfdbac90599542ccd1f75ba433a3a4d356b1ea03655adb39b0e2c96"
+        },
+        {
+          "path": "game/assets/environment/models/shrub_02/shrub_02_1k.gltf",
+          "bytes": 8083,
+          "sha256": "99de0a70fe88ad414615cc8d8e020617c8512e2abfe08b911b153a6fcc40d93e"
+        },
+        {
+          "path": "game/assets/environment/models/shrub_02/textures/shrub_02_arm_1k.jpg",
+          "bytes": 313715,
+          "sha256": "7186bf604d5c02f873aef6de2346cc06b6fa48f47d054edbef36d2c3772c0890"
+        },
+        {
+          "path": "game/assets/environment/models/shrub_02/textures/shrub_02_diff_1k.jpg",
+          "bytes": 395120,
+          "sha256": "9956eff294034d70516d867e9668428a23d782feb3d4c34061dce5e44bacd5a8"
+        },
+        {
+          "path": "game/assets/environment/models/shrub_02/textures/shrub_02_nor_gl_1k.jpg",
+          "bytes": 490815,
+          "sha256": "54c24e433365d5410223b7ebd2b33042b80831f80976e10768114db5ef6911d7"
+        }
+      ],
+      "assembly": "largest",
+      "target_height_m": 1.55,
+      "collider": "none",
+      "material_tint": "#c6cbb4"
+    },
+    {
+      "id": "shrub_04",
+      "category": "shrub",
+      "name": "Shrub 04",
+      "license": "CC0-1.0",
+      "source": "Poly Haven",
+      "source_url": "https://polyhaven.com/a/shrub_04",
+      "authors": [
+        "Rico Cilliers"
+      ],
+      "source_polycount": 47813,
+      "source_dimensions_mm": [
+        746.7864416539669,
+        186.9201734662056,
+        280.6698549538851
+      ],
+      "tags": [
+        "vegetation",
+        "hedgerow",
+        "field"
+      ],
+      "source_tags": [
+        "plant",
+        "shrub",
+        "bush",
+        "nature",
+        "green",
+        "leaf",
+        "foliage",
+        "ground cover",
+        "vegetation",
+        "undergrowth"
+      ],
+      "entry": "game/assets/environment/models/shrub_04/shrub_04_1k.gltf",
+      "scale_hint": 1.0,
+      "fallback_model": "bush",
+      "collision": "none",
+      "files": [
+        {
+          "path": "game/assets/environment/models/shrub_04/shrub_04.bin",
+          "bytes": 749084,
+          "sha256": "cb442c39682e54cc63f912aa78ab17a03566f947a61adbbbaaa6473166744f01"
+        },
+        {
+          "path": "game/assets/environment/models/shrub_04/shrub_04_1k.gltf",
+          "bytes": 2882,
+          "sha256": "782832cbc57e96686b78c6ef9df6234c25f564f78421c8ed4bd42c3631f5aeae"
+        },
+        {
+          "path": "game/assets/environment/models/shrub_04/textures/shrub_04_arm_1k.jpg",
+          "bytes": 332957,
+          "sha256": "d1085df021928b29b0f38dde7e58e9a2e304c4e8d838e390b37cf57f8aa492e8"
+        },
+        {
+          "path": "game/assets/environment/models/shrub_04/textures/shrub_04_diff_1k.jpg",
+          "bytes": 373350,
+          "sha256": "0b0fa0a474753d13f3093858cea79d0de05da1e6a0c5d6e181cd351080980b6c"
+        },
+        {
+          "path": "game/assets/environment/models/shrub_04/textures/shrub_04_nor_gl_1k.jpg",
+          "bytes": 449241,
+          "sha256": "200d791e0474495bfc876ba1c289dade669c6a5b124647c55bc840a875f6b51c"
+        }
+      ],
+      "assembly": "largest",
+      "target_height_m": 0.65,
+      "collider": "none",
+      "material_tint": "#c8ccb4"
+    },
+    {
+      "id": "rock_07",
+      "category": "rock",
+      "name": "Rock 07",
+      "license": "CC0-1.0",
+      "source": "Poly Haven",
+      "source_url": "https://polyhaven.com/a/rock_07",
+      "authors": [
+        "Jenelle van Heerden"
+      ],
+      "source_polycount": 27830,
+      "source_dimensions_mm": [
+        169.10234838724136,
+        320.554181933403,
+        143.77418451476842
+      ],
+      "tags": [
+        "rock",
+        "strongpoint",
+        "terrain"
+      ],
+      "source_tags": [
+        "rock",
+        "stones",
+        "landscape",
+        "geology",
+        "formation",
+        "weathered",
+        "boulder"
+      ],
+      "entry": "game/assets/environment/models/rock_07/rock_07_1k.gltf",
+      "scale_hint": 1.2,
+      "fallback_model": "rock_cluster",
+      "collision": "primitive",
+      "files": [
+        {
+          "path": "game/assets/environment/models/rock_07/rock_07.bin",
+          "bytes": 468936,
+          "sha256": "e4a532a6d6cf4a08c288f501b790f32cba0528136a29959ce774c3cd39369e7e"
+        },
+        {
+          "path": "game/assets/environment/models/rock_07/rock_07_1k.gltf",
+          "bytes": 2979,
+          "sha256": "efcc2dcaa133ff8ad5c865dc2135772e8f5dbc83fa38db2ee2cf25382436b6e6"
+        },
+        {
+          "path": "game/assets/environment/models/rock_07/textures/rock_07_arm_1k.jpg",
+          "bytes": 309735,
+          "sha256": "1ed76e9a8542c76bdc6b7b018720ae1f52cd75d9f5ae719f613de3f5032cf4da"
+        },
+        {
+          "path": "game/assets/environment/models/rock_07/textures/rock_07_diff_1k.jpg",
+          "bytes": 635452,
+          "sha256": "8ff1965aa1664cc4abcc0131c44ee2b97ab14d6e131d7a51429ff261eeb101c8"
+        },
+        {
+          "path": "game/assets/environment/models/rock_07/textures/rock_07_nor_gl_1k.jpg",
+          "bytes": 766986,
+          "sha256": "57cb2210951aeb376164fce5f7c65f03e5599def04873b56cad0f173c275d78d"
+        }
+      ],
+      "assembly": "largest",
+      "target_height_m": 0.85,
+      "collider": "box",
+      "material_tint": "#ddd8cc"
+    },
+    {
+      "id": "rock_09",
+      "category": "rock",
+      "name": "Rock 09",
+      "license": "CC0-1.0",
+      "source": "Poly Haven",
+      "source_url": "https://polyhaven.com/a/rock_09",
+      "authors": [
+        "Jenelle van Heerden"
+      ],
+      "source_polycount": 23280,
+      "source_dimensions_mm": [
+        74.13503155112267,
+        144.81624960899353,
+        32.94885210925713
+      ],
+      "tags": [
+        "rock",
+        "strongpoint",
+        "terrain"
+      ],
+      "source_tags": [
+        "rock",
+        "landscape",
+        "geology",
+        "formation",
+        "weathered",
+        "stone",
+        "dirt",
+        "boulder",
+        "terrain"
+      ],
+      "entry": "game/assets/environment/models/rock_09/rock_09_1k.gltf",
+      "scale_hint": 1.2,
+      "fallback_model": "rock_cluster",
+      "collision": "primitive",
+      "files": [
+        {
+          "path": "game/assets/environment/models/rock_09/rock_09.bin",
+          "bytes": 286592,
+          "sha256": "780c37d6fc11ca3a01c3763535ef883908b6007271a46bd446d2289ded820751"
+        },
+        {
+          "path": "game/assets/environment/models/rock_09/rock_09_1k.gltf",
+          "bytes": 2745,
+          "sha256": "636e57eb0090889627da18edaec202ff9f65f83101b94f91b7da4d21dc080ab9"
+        },
+        {
+          "path": "game/assets/environment/models/rock_09/textures/rock_09_arm_1k.jpg",
+          "bytes": 322950,
+          "sha256": "594e2cec49e6bb40bd9bab2649e37dcc261079456cf4d6f680f56770c19db5ea"
+        },
+        {
+          "path": "game/assets/environment/models/rock_09/textures/rock_09_diff_1k.jpg",
+          "bytes": 595103,
+          "sha256": "afb7ae5ae82238d304aba589391ac6bc87f7cf1dbfe50980c21f762cfdd87efd"
+        },
+        {
+          "path": "game/assets/environment/models/rock_09/textures/rock_09_nor_gl_1k.jpg",
+          "bytes": 757031,
+          "sha256": "2195b5c7da3a23af2a5f93dbb20f38bc069028509b106397bc8d2aee0bc55729"
+        }
+      ],
+      "assembly": "largest",
+      "target_height_m": 0.55,
+      "collider": "box",
+      "material_tint": "#dedad0"
+    },
+    {
+      "id": "boulder_01",
+      "category": "boulder",
+      "name": "Boulder 01",
+      "license": "CC0-1.0",
+      "source": "Poly Haven",
+      "source_url": "https://polyhaven.com/a/boulder_01",
+      "authors": [
+        "Rico Cilliers"
+      ],
+      "source_polycount": 123976,
+      "source_dimensions_mm": [
+        1272.6830840110779,
+        1830.7338953018188,
+        1003.8918256759644
+      ],
+      "tags": [
+        "rock",
+        "strongpoint",
+        "hero"
+      ],
+      "source_tags": [
+        "rocks",
+        "boulder",
+        "lichen",
+        "landscape",
+        "rock",
+        "geology",
+        "formation",
+        "weathered",
+        "rock face",
+        "cliff"
+      ],
+      "entry": "game/assets/environment/models/boulder_01/boulder_01_1k.gltf",
+      "scale_hint": 1.4,
+      "fallback_model": "rock_cluster",
+      "collision": "primitive",
+      "files": [
+        {
+          "path": "game/assets/environment/models/boulder_01/boulder_01.bin",
+          "bytes": 2938808,
+          "sha256": "7f5b06503d62bd95bfe9c6b8a354a5cc8ff04a4d271a8cf87a3e3125db4232d7"
+        },
+        {
+          "path": "game/assets/environment/models/boulder_01/boulder_01_1k.gltf",
+          "bytes": 2773,
+          "sha256": "51487934db898b4c24072780a451e34eca5c02e3ada24a62bbc600bbc4019e92"
+        },
+        {
+          "path": "game/assets/environment/models/boulder_01/textures/boulder_01_arm_1k.jpg",
+          "bytes": 659386,
+          "sha256": "c57187c5746b6be913fa53846cb44ff78743e7ca5000f131c9627b99563c2b87"
+        },
+        {
+          "path": "game/assets/environment/models/boulder_01/textures/boulder_01_diff_1k.jpg",
+          "bytes": 987467,
+          "sha256": "c38f0e918f6dc16b8d386ba3cdd89805c78320c119a1ceec85856f82b09a65b8"
+        },
+        {
+          "path": "game/assets/environment/models/boulder_01/textures/boulder_01_nor_gl_1k.jpg",
+          "bytes": 1183552,
+          "sha256": "0810cf6e89d89bb6eb065b4d2e2855288f5dcbd2c15c6e40ab90d462021b50aa"
+        }
+      ],
+      "assembly": "largest",
+      "target_height_m": 1.75,
+      "collider": "box",
+      "material_tint": "#dcd7cb"
+    },
+    {
+      "id": "dead_tree_trunk_02",
+      "category": "deadwood",
+      "name": "Dead Tree Trunk 02",
+      "license": "CC0-1.0",
+      "source": "Poly Haven",
+      "source_url": "https://polyhaven.com/a/dead_tree_trunk_02",
+      "authors": [
+        "Jenelle van Heerden",
+        "Rico Cilliers"
+      ],
+      "source_polycount": 155864,
+      "source_dimensions_mm": [
+        4053.7197589874268,
+        1056.6102862358093,
+        1055.4723739624023
+      ],
+      "tags": [
+        "woodland",
+        "deadwood",
+        "strongpoint"
+      ],
+      "source_tags": [
+        "trunk",
+        "log",
+        "tree trunk",
+        "dead",
+        "decayed",
+        "dry",
+        "rough texture",
+        "forest floor",
+        "stump",
+        "bark",
+        "woodland",
+        "debris",
+        "environment",
+        "ground cover"
+      ],
+      "entry": "game/assets/environment/models/dead_tree_trunk_02/dead_tree_trunk_02_1k.gltf",
+      "scale_hint": 1.0,
+      "fallback_model": "dead_tree",
+      "collision": "primitive",
+      "files": [
+        {
+          "path": "game/assets/environment/models/dead_tree_trunk_02/dead_tree_trunk_02.bin",
+          "bytes": 1974352,
+          "sha256": "2b1b7ca07d98396ddc1987e367dcff9734df16b62e997c14837512d134687ded"
+        },
+        {
+          "path": "game/assets/environment/models/dead_tree_trunk_02/dead_tree_trunk_02_1k.gltf",
+          "bytes": 2849,
+          "sha256": "b486ab1f0c7f4972e0eec97b19de53b26a34d09f07da5f9c2a70f8621f9e574c"
+        },
+        {
+          "path": "game/assets/environment/models/dead_tree_trunk_02/textures/dead_tree_trunk_02_arm_1k.jpg",
+          "bytes": 805609,
+          "sha256": "ea15561ce36572ebd0db3c997f70d68a76d4bcbfef7efb4f91c8fd3b5f766e62"
+        },
+        {
+          "path": "game/assets/environment/models/dead_tree_trunk_02/textures/dead_tree_trunk_02_diff_1k.jpg",
+          "bytes": 932059,
+          "sha256": "fac23e81ab5639dcde93db605e5dd94c65e0aa2b1fb4a303f37de9afbb9af5b4"
+        },
+        {
+          "path": "game/assets/environment/models/dead_tree_trunk_02/textures/dead_tree_trunk_02_nor_gl_1k.jpg",
+          "bytes": 1192056,
+          "sha256": "9b26c29b89afced0ddb91dbe6f917e59038bed5ba6076dfceb8d1b4b00ca04f7"
+        }
+      ],
+      "assembly": "largest",
+      "target_height_m": 0.75,
+      "collider": "box",
+      "material_tint": "#d8cfbc"
+    },
+    {
+      "id": "dry_branches_medium_01",
+      "category": "deadwood",
+      "name": "Dry Branches Medium 01",
+      "license": "CC0-1.0",
+      "source": "Poly Haven",
+      "source_url": "https://polyhaven.com/a/dry_branches_medium_01",
+      "authors": [
+        "Rico Cilliers"
+      ],
+      "source_polycount": 16803,
+      "source_dimensions_mm": [
+        1059.486210346222,
+        1299.152910709381,
+        340.9853130578995
+      ],
+      "tags": [
+        "woodland",
+        "hedgerow",
+        "deadwood"
+      ],
+      "source_tags": [
+        "branches",
+        "dead",
+        "dry",
+        "plants",
+        "nature",
+        "natural",
+        "plant",
+        "outdoor",
+        "foliage",
+        "forest",
+        "jungle",
+        "shrub",
+        "medium",
+        "stick",
+        "twig",
+        "botany",
+        "wood"
+      ],
+      "entry": "game/assets/environment/models/dry_branches_medium_01/dry_branches_medium_01_1k.gltf",
+      "scale_hint": 1.0,
+      "fallback_model": "dead_tree",
+      "collision": "none",
+      "files": [
+        {
+          "path": "game/assets/environment/models/dry_branches_medium_01/dry_branches_medium_01.bin",
+          "bytes": 465172,
+          "sha256": "969da1e8cbb2d8201e7fa0fc0dac5b19ef354b32c3d8c62dd9faa7cb3833d8ca"
+        },
+        {
+          "path": "game/assets/environment/models/dry_branches_medium_01/dry_branches_medium_01_1k.gltf",
+          "bytes": 5844,
+          "sha256": "23f328ded9be1e151ccd7994b303c70221551544c4857a71474c1c01a14b8a22"
+        },
+        {
+          "path": "game/assets/environment/models/dry_branches_medium_01/textures/dry_branches_medium_01_arm_1k.jpg",
+          "bytes": 831180,
+          "sha256": "6d1ba6f4763d2815301a15bf62eaf68c345cecafb107e2681d12f26fbc657f5a"
+        },
+        {
+          "path": "game/assets/environment/models/dry_branches_medium_01/textures/dry_branches_medium_01_diff_1k.jpg",
+          "bytes": 778799,
+          "sha256": "1fbaf810a9ca29d2faf0a179834e8dce10cf4854bafe13f63af111030b3ec660"
+        },
+        {
+          "path": "game/assets/environment/models/dry_branches_medium_01/textures/dry_branches_medium_01_nor_gl_1k.jpg",
+          "bytes": 1170647,
+          "sha256": "62f5205bfec599000bb7a430e003bbada939bc8d7976a7d3ab7709fd5893413c"
+        }
+      ],
+      "assembly": "largest",
+      "target_height_m": 0.55,
+      "collider": "none",
+      "material_tint": "#d4cab6"
+    },
+    {
+      "id": "old_military_crate",
+      "category": "crate",
+      "name": "Old Military Crate",
+      "license": "CC0-1.0",
+      "source": "Poly Haven",
+      "source_url": "https://polyhaven.com/a/old_military_crate",
+      "authors": [
+        "Jack Mavar"
+      ],
+      "source_polycount": 10476,
+      "source_dimensions_mm": [
+        1815.3856992721558,
+        979.0960550308228,
+        300.932839512825
+      ],
+      "tags": [
+        "depot",
+        "strongpoint",
+        "prop"
+      ],
+      "source_tags": [
+        "ammunition crate",
+        "military supply crate",
+        "hand-painted symbol",
+        "transport container",
+        "wooden",
+        "vintage",
+        "worn",
+        "military",
+        "army",
+        "weapon"
+      ],
+      "entry": "game/assets/environment/models/old_military_crate/old_military_crate_1k.gltf",
+      "scale_hint": 1.0,
+      "fallback_model": "crate",
+      "collision": "primitive",
+      "files": [
+        {
+          "path": "game/assets/environment/models/old_military_crate/old_military_crate.bin",
+          "bytes": 329004,
+          "sha256": "80eb5ad690aaa6f4f401df0f8e323666bf8f3f9943c7cb703eb37002f5084ce1"
+        },
+        {
+          "path": "game/assets/environment/models/old_military_crate/old_military_crate_1k.gltf",
+          "bytes": 10126,
+          "sha256": "ef4b69dca61542c4d724c4807233161129150220695742b5137ed65d8d2e1f24"
+        },
+        {
+          "path": "game/assets/environment/models/old_military_crate/textures/old_military_crate_arm_1k.jpg",
+          "bytes": 704105,
+          "sha256": "7b3a94f18f15783d9940fe4bd25316e8daffd0bdcbdfbe3e234b3cbb636bf5da"
+        },
+        {
+          "path": "game/assets/environment/models/old_military_crate/textures/old_military_crate_diff_1k.jpg",
+          "bytes": 709506,
+          "sha256": "9e74a72787364fee09a450e442db97a687d237051e98f8ed709af516434e895d"
+        },
+        {
+          "path": "game/assets/environment/models/old_military_crate/textures/old_military_crate_nor_gl_1k.jpg",
+          "bytes": 742682,
+          "sha256": "88935171626be79c4a44d0c52a33bc8d88b7b232ae48157d639a9ada0ab6e92b"
+        }
+      ],
+      "assembly": "merge",
+      "target_height_m": 0.34,
+      "collider": "box",
+      "material_tint": "#ddd5c4"
+    },
+    {
+      "id": "wooden_crate_02",
+      "category": "crate",
+      "name": "Wooden Crate 02",
+      "license": "CC0-1.0",
+      "source": "Poly Haven",
+      "source_url": "https://polyhaven.com/a/wooden_crate_02",
+      "authors": [
+        "James Ray Cock",
+        "Jurita Burger"
+      ],
+      "source_polycount": 5176,
+      "source_dimensions_mm": [
+        1166.325867176056,
+        529.1010439395905,
+        463.95453810691833
+      ],
+      "tags": [
+        "depot",
+        "village",
+        "prop"
+      ],
+      "source_tags": [
+        "vintage",
+        "wood",
+        "old",
+        "wooden",
+        "worn",
+        "colonial",
+        "commercial",
+        "maritime",
+        "chest",
+        "box",
+        "container",
+        "prop",
+        "farmhouse",
+        "crate",
+        "farm"
+      ],
+      "entry": "game/assets/environment/models/wooden_crate_02/wooden_crate_02_1k.gltf",
+      "scale_hint": 1.0,
+      "fallback_model": "crate",
+      "collision": "primitive",
+      "files": [
+        {
+          "path": "game/assets/environment/models/wooden_crate_02/textures/wooden_crate_02_arm_1k.jpg",
+          "bytes": 819577,
+          "sha256": "a76af97005a66fe8c7cdcabf20174f06813e6a6d5cd9502157c93a57f3c89d5a"
+        },
+        {
+          "path": "game/assets/environment/models/wooden_crate_02/textures/wooden_crate_02_diff_1k.jpg",
+          "bytes": 716110,
+          "sha256": "a6e57123110d2899af9493c22b1918174f1c96c707e7126ac67738d98ee10c07"
+        },
+        {
+          "path": "game/assets/environment/models/wooden_crate_02/textures/wooden_crate_02_nor_gl_1k.jpg",
+          "bytes": 546319,
+          "sha256": "59342f730c9f336950f796ef5e4c3b8c794ce5adbd54d98a2ecb679a7e4ae5e8"
+        },
+        {
+          "path": "game/assets/environment/models/wooden_crate_02/wooden_crate_02.bin",
+          "bytes": 150064,
+          "sha256": "e68e272641f704e5241e4108894f0b97363d511944db8b991a48787d0160ea5e"
+        },
+        {
+          "path": "game/assets/environment/models/wooden_crate_02/wooden_crate_02_1k.gltf",
+          "bytes": 4150,
+          "sha256": "e90985d317664668988cb95ce707784c94ab0ccc6d13c980ca789fa69a5cf7b6"
+        }
+      ],
+      "assembly": "merge",
+      "target_height_m": 0.72,
+      "collider": "box",
+      "material_tint": "#ddd4c2"
+    },
+    {
+      "id": "wine_barrel_01",
+      "category": "barrel",
+      "name": "Wine Barrel 01",
+      "license": "CC0-1.0",
+      "source": "Poly Haven",
+      "source_url": "https://polyhaven.com/a/wine_barrel_01",
+      "authors": [
+        "James Ray Cock"
+      ],
+      "source_polycount": 10820,
+      "source_dimensions_mm": [
+        741.9015169143677,
+        756.035715341568,
+        871.2633550167084
+      ],
+      "tags": [
+        "village",
+        "depot",
+        "prop"
+      ],
+      "source_tags": [
+        "barrel",
+        "wine",
+        "celler",
+        "old",
+        "worn",
+        "grape",
+        "farmhouse",
+        "farm"
+      ],
+      "entry": "game/assets/environment/models/wine_barrel_01/wine_barrel_01_1k.gltf",
+      "scale_hint": 1.0,
+      "fallback_model": "barrel",
+      "collision": "primitive",
+      "files": [
+        {
+          "path": "game/assets/environment/models/wine_barrel_01/textures/wine_barrel_01_arm_1k.jpg",
+          "bytes": 172531,
+          "sha256": "be658e1389dbe8669e847b8fc7df8affdce46d6582f01ac701555b6446a40b9d"
+        },
+        {
+          "path": "game/assets/environment/models/wine_barrel_01/textures/wine_barrel_01_diff_1k.jpg",
+          "bytes": 195980,
+          "sha256": "6bea25b4fadda0636b6b7e46e0cc15153eda21ef62c823d5ee2e06a5a7589214"
+        },
+        {
+          "path": "game/assets/environment/models/wine_barrel_01/textures/wine_barrel_01_nor_gl_1k.jpg",
+          "bytes": 163587,
+          "sha256": "86cdb0729b44d1687c75d895e6d0ef650f7580d70f3bcb52bce6fedc5fd79b6f"
+        },
+        {
+          "path": "game/assets/environment/models/wine_barrel_01/wine_barrel_01.bin",
+          "bytes": 385912,
+          "sha256": "d827c31afed824b923ea9168462c93ab3ad3a88c4a68b155bd35efb1a02cbf00"
+        },
+        {
+          "path": "game/assets/environment/models/wine_barrel_01/wine_barrel_01_1k.gltf",
+          "bytes": 6673,
+          "sha256": "503d3339677217c3241a3cdbc1c803ed1eb82d1a48f51436d1545ec5745ae8d8"
+        }
+      ],
+      "assembly": "merge",
+      "target_height_m": 1.02,
+      "collider": "cylinder",
+      "material_tint": "#d8cebb"
+    },
+    {
+      "id": "Lantern_01",
+      "category": "lantern",
+      "name": "Lantern 01",
+      "license": "CC0-1.0",
+      "source": "Poly Haven",
+      "source_url": "https://polyhaven.com/a/Lantern_01",
+      "authors": [
+        "Rajil Jose Macatangay"
+      ],
+      "source_polycount": 33902,
+      "source_dimensions_mm": [
+        122.08568677306175,
+        97.18310832977295,
+        294.2466139793396
+      ],
+      "tags": [
+        "village",
+        "strongpoint",
+        "prop"
+      ],
+      "source_tags": [
+        "prop",
+        "metal",
+        "glass",
+        "lantern",
+        "antique",
+        "vintage",
+        "hurricane",
+        "lamp",
+        "bronze",
+        "oldfashioned",
+        "brass",
+        "copper"
+      ],
+      "entry": "game/assets/environment/models/Lantern_01/Lantern_01_1k.gltf",
+      "scale_hint": 1.0,
+      "fallback_model": "lamp_post",
+      "collision": "none",
+      "files": [
+        {
+          "path": "game/assets/environment/models/Lantern_01/Lantern_01.bin",
+          "bytes": 864852,
+          "sha256": "cb0c7eaaea361546201ba1c4324581ac7147c221851657b6e23d2f854beabe49"
+        },
+        {
+          "path": "game/assets/environment/models/Lantern_01/Lantern_01_1k.gltf",
+          "bytes": 4866,
+          "sha256": "d3f8d7a7afec96d55d3b7f20c3e329c909d19d37047902a826bc157f77c27819"
+        },
+        {
+          "path": "game/assets/environment/models/Lantern_01/textures/Lantern_01_brass_arm_1k.jpg",
+          "bytes": 229054,
+          "sha256": "479e7105b170713373fdcca0c2f7dcce81913990f60cd4cfba1631f80f550191"
+        },
+        {
+          "path": "game/assets/environment/models/Lantern_01/textures/Lantern_01_brass_diff_1k.jpg",
+          "bytes": 140998,
+          "sha256": "d19d4c9417719a89ad824ce3a142f38f5e58c47b8640edca5eacca66918b608e"
+        },
+        {
+          "path": "game/assets/environment/models/Lantern_01/textures/Lantern_01_brass_nor_gl_1k.jpg",
+          "bytes": 180646,
+          "sha256": "95f89554c659712c7591a2a3d61178c9c0c0ef2c26e133005f24e2366a10f9b8"
+        }
+      ],
+      "assembly": "merge",
+      "target_height_m": 0.45,
+      "collider": "none",
+      "material_tint": "#d9cfbd"
+    },
+    {
+      "id": "ammo_box",
+      "category": "crate",
+      "name": "Ammo Box",
+      "license": "CC0-1.0",
+      "source": "Poly Haven",
+      "source_url": "https://polyhaven.com/a/ammo_box",
+      "authors": [
+        "DanKit"
+      ],
+      "source_polycount": 4382,
+      "source_dimensions_mm": [
+        86.56343817710876,
+        257.8783482313156,
+        177.47706174850464
+      ],
+      "tags": [
+        "depot",
+        "strongpoint",
+        "prop"
+      ],
+      "source_tags": [
+        "old",
+        "vintage",
+        "antique",
+        "metal",
+        "rusted",
+        "army",
+        "military",
+        "box",
+        "cartridge",
+        "storage",
+        "machinegun",
+        "crate"
+      ],
+      "entry": "game/assets/environment/models/ammo_box/ammo_box_1k.gltf",
+      "scale_hint": 1.0,
+      "fallback_model": "crate",
+      "collision": "primitive",
+      "files": [
+        {
+          "path": "game/assets/environment/models/ammo_box/ammo_box.bin",
+          "bytes": 153588,
+          "sha256": "7f7211c643fe5fc4e7ec033e644e4fdea18188e15bc55a27972b72e6ff7e1d03"
+        },
+        {
+          "path": "game/assets/environment/models/ammo_box/ammo_box_1k.gltf",
+          "bytes": 8802,
+          "sha256": "05dd0a1f2a09d170c1274e7d28d001177920d5c325de6c7460f10d4f314b5638"
+        },
+        {
+          "path": "game/assets/environment/models/ammo_box/textures/ammo_box_arm_1k.jpg",
+          "bytes": 583082,
+          "sha256": "fc4ce56bc139d7482ea6e59e5410a19f58af07631d02840a6f0bbf08a1b33189"
+        },
+        {
+          "path": "game/assets/environment/models/ammo_box/textures/ammo_box_diff_1k.jpg",
+          "bytes": 461002,
+          "sha256": "6a21a1ca96526f97bd05b52808986152d3266a056d1dbe90204bf191697f0f56"
+        },
+        {
+          "path": "game/assets/environment/models/ammo_box/textures/ammo_box_nor_gl_1k.jpg",
+          "bytes": 266201,
+          "sha256": "5fc921d93f97646944b4bacae9e8eed1325091103766a8e6477c54bf199e5579"
+        }
+      ],
+      "assembly": "merge",
+      "target_height_m": 0.3,
+      "collider": "box",
+      "material_tint": "#d5cdbc"
+    },
+    {
+      "id": "wooden_ladder",
+      "category": "prop",
+      "name": "Wooden Ladder",
+      "license": "CC0-1.0",
+      "source": "Poly Haven",
+      "source_url": "https://polyhaven.com/a/wooden_ladder",
+      "authors": [
+        "Miroslav Turura"
+      ],
+      "source_polycount": 8492,
+      "source_dimensions_mm": [
+        959.1718018054962,
+        500.0000149011612,
+        1334.923267364502
+      ],
+      "tags": [
+        "strongpoint",
+        "village",
+        "prop"
+      ],
+      "source_tags": [
+        "scaffolding",
+        "steps",
+        "construction",
+        "workshop",
+        "ladder",
+        "step-ladder",
+        "maintenance",
+        "utility",
+        "wooden"
+      ],
+      "entry": "game/assets/environment/models/wooden_ladder/wooden_ladder_1k.gltf",
+      "scale_hint": 1.0,
+      "fallback_model": "fence",
+      "collision": "primitive",
+      "files": [
+        {
+          "path": "game/assets/environment/models/wooden_ladder/textures/wooden_ladder_arm_1k.jpg",
+          "bytes": 798553,
+          "sha256": "ed5fc0f9b1f053dbb43adbfb1e8db0429c42f01af49da117499a44f743db5a91"
+        },
+        {
+          "path": "game/assets/environment/models/wooden_ladder/textures/wooden_ladder_diff_1k.jpg",
+          "bytes": 758088,
+          "sha256": "c4219c7c0516099c04a1620e74967d358e70438dda042eb99a18cf8471462cfb"
+        },
+        {
+          "path": "game/assets/environment/models/wooden_ladder/textures/wooden_ladder_nor_gl_1k.jpg",
+          "bytes": 750034,
+          "sha256": "4539a49d3834e423b0940d1f04c06704acb56025c5fda24a5451ea7120efac50"
+        },
+        {
+          "path": "game/assets/environment/models/wooden_ladder/wooden_ladder.bin",
+          "bytes": 282184,
+          "sha256": "a86818f7a4a6fbedf147d413cc761983fa03b2d5b88dfdda346ffb3ed71698ef"
+        },
+        {
+          "path": "game/assets/environment/models/wooden_ladder/wooden_ladder_1k.gltf",
+          "bytes": 4390,
+          "sha256": "ad20acb57354f726ef0970ba8e1e02ac12028581173d02b941a8dcf0325c333c"
+        }
+      ],
+      "assembly": "largest",
+      "target_height_m": 2.2,
+      "collider": "box",
+      "material_tint": "#d6ccb8"
+    }
+  ],
+  "world_texture_roles": {
+    "wood": "wood",
+    "plank": "wood",
+    "bark": "wood",
+    "metal": "metal",
+    "steel": "metal",
+    "plaster": "plaster",
+    "brick": "brick",
+    "concrete": "concrete",
+    "roof": "roof",
+    "rock": "rock",
+    "stone": "rock",
+    "fabric": "fabric",
+    "sandbag": "fabric",
+    "canvas": "fabric",
+    "ground_grass": "grass",
+    "ground_mud": "mud",
+    "ground_dirt": "dirt",
+    "ground_gravel": "gravel",
+    "cobble": "cobble"
+  },
+  "sector_themes": {
+    "village": {
+      "label": "Bocage village and orchard",
+      "palette": [
+        "plaster",
+        "brick",
+        "roof",
+        "wood",
+        "grass"
+      ],
+      "density": "orchards, hedgerow weeds, timber and stone outbuildings"
+    },
+    "strongpoint": {
+      "label": "Hill strongpoint",
+      "palette": [
+        "concrete",
+        "rock",
+        "mud",
+        "wood"
+      ],
+      "density": "rock outcrops, deadwood, bunker and shed"
+    },
+    "depot": {
+      "label": "Rail siding depot",
+      "palette": [
+        "metal",
+        "concrete",
+        "gravel",
+        "wood"
+      ],
+      "density": "warehouse, gatehouse, crates, barrels, ladders"
+    },
+    "farmstead": {
+      "label": "Marais woodland farmstead",
+      "palette": [
+        "forest_floor",
+        "wood",
+        "plaster",
+        "roof"
+      ],
+      "density": "dense firs, ferns, nettles, moss, logs and farmhouse"
+    }
+  },
+  "palette_name": "muted_overcast_earth"
+}
