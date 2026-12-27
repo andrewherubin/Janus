@@ -136,7 +136,10 @@ Implemented via the locally committed CC0 rigged era-character pool (see
   operative and roster cards stand still (held idle frame 0, no auto-spin by
   default) and render no weapon; drag-to-rotate remains optional. Mission
   actors animate with walk/run and hold their class weapons at the animated
-  right hand.
+  right hand. First-person hands/arms use an arm-only skinned extraction of the
+  same selected mercenary GLB (shared skeleton/skin/PBR maps) IK-posed onto
+  per-weapon grips, with a palette/skin/glove shader; the view guns are
+  detailed gun-only PBR meshes in the same grounded muted material envelope.
 - Materials use authored PBR maps with subtle identity palette washes,
   weather wetness gloss and restrained enemy/officer tints; legacy
   modular/primitive fallbacks remain for missing assets.

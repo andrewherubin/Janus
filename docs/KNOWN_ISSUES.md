@@ -162,6 +162,16 @@ playable solo and over local ENet LAN, but the following gaps are known.
   reference-GPU menu/loading profiling, manual visual/focus/contrast QA of the
   new tabs/contracts map/loading, slow-disk timeout and a real 2-PC LAN start
   through loading remain pending.
+- **First-person viewmodel limits:** first-person arms now come from a cached
+  arm/hand-only skinned extraction of the selected mercenary's rigged GLB
+  (same 24-bone skeleton/skin/PBR maps, two-bone IK grip pose and palette/
+  skin/glove shader) and the five `view_*` guns are detailed gun-only PBR
+  meshes; the old baked procedural arm blocks were removed. Remaining limits:
+  the source rigs have no finger bones, so hands are rigid posed skinned hands
+  rather than articulated finger-wrapped grips; full-ADS scoped rifle hides
+  the viewmodel behind the optical overlay instead of rendering through a
+  modeled scope; manual reference-hardware 1280x720/1600x900 visual QA remains
+  pending.
 - **Save/profile management:** single local profile policy only; atomic
   writes/automatic backup recovery and the in-game `Profile / Saves &
   Diagnostics` screen (paths, load status, backup restore, new/delete profile,

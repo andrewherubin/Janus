@@ -39,23 +39,46 @@ const RECIPES := {
 	"canvas_dark": {"tex": "char_canvas", "rough": 0.95, "metal": 0.0, "normal": 0.55, "uv": 4.6, "wet": 0.08, "ao": true},
 	"gear": {"tex": "char_canvas", "rough": 0.94, "metal": 0.0, "normal": 0.52, "uv": 4.8, "wet": 0.08, "ao": true},
 	"gear_dark": {"tex": "char_canvas", "rough": 0.95, "metal": 0.0, "normal": 0.55, "uv": 4.8, "wet": 0.08, "ao": true},
-	"wood": {"tex": "char_weapon_wood", "rough": 0.80, "metal": 0.0, "normal": 0.45, "uv": 5.0, "wet": 0.08, "ao": true},
-	"wood_light": {"tex": "char_weapon_wood", "rough": 0.78, "metal": 0.0, "normal": 0.45, "uv": 5.0, "wet": 0.08, "ao": true},
-	"wood_dark": {"tex": "char_weapon_wood", "rough": 0.82, "metal": 0.0, "normal": 0.48, "uv": 5.0, "wet": 0.08, "ao": true},
-	"wood_red": {"tex": "char_weapon_wood", "rough": 0.80, "metal": 0.0, "normal": 0.45, "uv": 5.0, "wet": 0.08, "ao": true},
-	"steel": {"tex": "char_weapon_steel", "rough": 0.80, "metal": 1.0, "normal": 0.40, "uv": 5.4, "wet": 0.08, "ao": true, "metal_tex": true},
-	"steel_dark": {"tex": "char_weapon_steel", "rough": 0.82, "metal": 1.0, "normal": 0.45, "uv": 5.4, "wet": 0.08, "ao": true, "metal_tex": true},
-	"steel_light": {"tex": "char_weapon_steel", "rough": 0.76, "metal": 1.0, "normal": 0.38, "uv": 5.6, "wet": 0.08, "ao": true, "metal_tex": true},
-	"chrome": {"tex": "char_weapon_steel", "rough": 0.72, "metal": 1.0, "normal": 0.35, "uv": 5.6, "wet": 0.06, "ao": true, "metal_tex": true},
-	"brass": {"tex": "char_weapon_steel", "rough": 0.74, "metal": 1.0, "normal": 0.40, "uv": 5.8, "wet": 0.06, "ao": true, "metal_tex": true},
-	"copper": {"tex": "char_weapon_steel", "rough": 0.76, "metal": 1.0, "normal": 0.40, "uv": 5.6, "wet": 0.06, "ao": true, "metal_tex": true},
+	"wood": {"tex": "char_weapon_wood", "rough": 0.78, "metal": 0.0, "normal": 0.55, "uv": 2.4, "wet": 0.08, "ao": true},
+	"wood_light": {"tex": "char_weapon_wood", "rough": 0.76, "metal": 0.0, "normal": 0.55, "uv": 2.4, "wet": 0.08, "ao": true},
+	"wood_dark": {"tex": "char_weapon_wood", "rough": 0.82, "metal": 0.0, "normal": 0.60, "uv": 2.6, "wet": 0.08, "ao": true},
+	"wood_red": {"tex": "char_weapon_wood", "rough": 0.78, "metal": 0.0, "normal": 0.55, "uv": 2.4, "wet": 0.08, "ao": true},
+	"steel": {"tex": "char_weapon_steel", "rough": 0.72, "metal": 1.0, "normal": 0.55, "uv": 3.2, "wet": 0.08, "ao": true, "metal_tex": true},
+	"steel_dark": {"tex": "char_weapon_steel", "rough": 0.76, "metal": 1.0, "normal": 0.60, "uv": 3.2, "wet": 0.08, "ao": true, "metal_tex": true},
+	"steel_light": {"tex": "char_weapon_steel", "rough": 0.64, "metal": 1.0, "normal": 0.50, "uv": 3.4, "wet": 0.08, "ao": true, "metal_tex": true},
+	"chrome": {"tex": "char_weapon_steel", "rough": 0.50, "metal": 1.0, "normal": 0.40, "uv": 3.4, "wet": 0.06, "ao": true, "metal_tex": true},
+	"brass": {"tex": "char_weapon_steel", "rough": 0.58, "metal": 1.0, "normal": 0.45, "uv": 3.4, "wet": 0.06, "ao": true, "metal_tex": true},
+	"copper": {"tex": "char_weapon_steel", "rough": 0.62, "metal": 1.0, "normal": 0.45, "uv": 3.4, "wet": 0.06, "ao": true, "metal_tex": true},
 	"barrel_green": {"tex": "char_helmet_paint", "rough": 0.80, "metal": 0.55, "normal": 0.50, "uv": 4.4, "wet": 0.08, "ao": true, "metal_tex": true},
 	"metal_rust": {"tex": "metal", "rough": 0.88, "metal": 0.16, "normal": 0.85, "uv": 2.6, "wet": 0.12, "ao": true},
+	"charred": {"tex": "char_canvas", "rough": 0.92, "metal": 0.0, "normal": 0.60, "uv": 4.0, "wet": 0.08, "ao": true},
 	"glass_dark": {"tex": "", "rough": 0.20, "metal": 0.18, "normal": 0.0, "uv": 1.0, "wet": 0.0},
 	"lens_amber": {"tex": "", "rough": 0.22, "metal": 0.0, "normal": 0.0, "uv": 1.0, "wet": 0.0},
 }
 
+const WEAPON_CALIBRATED_TINTS := {
+	"wood": Color(0.29, 0.24, 0.19, 1.0),
+	"wood_light": Color(0.35, 0.29, 0.23, 1.0),
+	"wood_dark": Color(0.20, 0.17, 0.14, 1.0),
+	"wood_red": Color(0.30, 0.19, 0.15, 1.0),
+	"steel": Color(0.56, 0.57, 0.58, 1.0),
+	"steel_dark": Color(0.36, 0.37, 0.38, 1.0),
+	"steel_light": Color(0.74, 0.75, 0.76, 1.0),
+	"chrome": Color(0.86, 0.87, 0.88, 1.0),
+	"brass": Color(0.72, 0.58, 0.31, 1.0),
+	"copper": Color(0.62, 0.41, 0.27, 1.0),
+	"leather": Color(0.36, 0.27, 0.18, 1.0),
+	"leather_dark": Color(0.23, 0.18, 0.12, 1.0),
+	"charred": Color(0.22, 0.20, 0.18, 1.0),
+}
+
 static var _texture_cache: Dictionary = {}
+
+
+static func calibrated_weapon_tint(mat_name: String) -> Variant:
+	if WEAPON_CALIBRATED_TINTS.has(mat_name):
+		return WEAPON_CALIBRATED_TINTS[mat_name] as Color
+	return null
 
 
 static func is_character_model(model_name: String) -> bool:
@@ -160,6 +183,10 @@ static func material_from_source(
 		tint = tint_override as Color
 		if mat_name == "skin_dark":
 			tint = tint.darkened(0.24)
+	else:
+		var calibrated: Variant = calibrated_weapon_tint(mat_name)
+		if calibrated != null:
+			tint = calibrated as Color
 	return build_material(mat_name, tint, wetness, source)
 
 

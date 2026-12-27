@@ -310,11 +310,11 @@ def test_detailed_models_meet_triangle_detail_budgets():
         "mg_browning": 2500,
         "shotgun_12ga": 1500,
         "rifle_30cal": 1500,
-        "view_rifle_m24": 6200,
-        "view_pistol_1911": 6000,
-        "view_mg_browning": 8200,
-        "view_shotgun_12ga": 6800,
-        "view_rifle_30cal": 6800,
+        "view_rifle_m24": 4600,
+        "view_pistol_1911": 3500,
+        "view_mg_browning": 8500,
+        "view_shotgun_12ga": 6500,
+        "view_rifle_30cal": 5000,
         "ally_torso": 14500,
         "ally_leg": 4300,
         "ally_arm_l": 3700,
@@ -469,6 +469,9 @@ def test_geometry_is_finite_and_helpers_have_valid_topology():
     b = assets.ObjBuilder("primitives")
     b.sweep([((0.0, 0.0, 0.0), 0.2, 0.2), ((0.0, 1.0, 0.0), 0.1, 0.1), ((0.0, 2.0, 0.0), 0.2, 0.2)], "steel", 6)
     assert len(b.tris["steel"]) == 2 * 6 * 2 + 6 + 6
+    b = assets.ObjBuilder("primitives")
+    b.squircle_sweep([((0.0, 0.0, 0.0), 0.2, 0.1), ((0.0, 1.0, 0.0), 0.1, 0.05)], "steel", 6, 3.0)
+    assert len(b.tris["steel"]) == 6 * 2 + 6 + 6
 
 
 def _material_bounds(built, material):
@@ -582,14 +585,24 @@ def test_character_models_have_realistic_anatomy_and_uniform_detail():
     arm_r_xs = _model_geometry("ally_arm_r")[2]
     assert arm_l_zs[1] > arm_r_zs[1] + 0.2, "left arm should reach forward to support the rifle forend"
     assert arm_r_xs[0] < -0.15, "right arm should tuck in to grip the rifle stock/wrist"
-    # First-person view models retain real hands, sleeves, cuffs and glove hardware.
-    for view_name in ("view_rifle_m24", "view_pistol_1911", "view_shotgun_12ga", "view_rifle_30cal", "view_mg_browning"):
+    # First-person view models are gun-only sculpted weapon meshes; arms come
+    # from the selected mercenary's rigged GLB skeleton/PBR skin.
+    expected_view_materials = {
+        "view_rifle_m24": {"wood", "wood_light", "wood_dark", "steel", "steel_dark", "steel_light", "brass", "leather"},
+        "view_pistol_1911": {"wood", "wood_dark", "steel", "steel_dark", "charred"},
+        "view_shotgun_12ga": {"wood", "wood_light", "steel", "steel_dark", "brass", "leather", "charred"},
+        "view_mg_browning": {"steel", "steel_dark", "steel_light", "wood", "wood_dark", "brass", "barrel_green", "metal_rust", "canvas", "charred"},
+        "view_rifle_30cal": {"wood", "wood_light", "wood_dark", "steel", "steel_dark", "steel_light", "glass_dark", "leather", "brass"},
+    }
+    for view_name, required in expected_view_materials.items():
         view = _build_model(view_name)
         mats = set(view.tris.keys())
-        assert {"sleeve_ally", "glove", "uniform_ally_dark", "leather_dark", "steel"}.issubset(mats)
-        assert len(view.tris["glove"]) >= 1800, f"{view_name} lost articulated gloved hands"
-        assert len(view.tris["sleeve_ally"]) >= 900, f"{view_name} lost folded sleeves"
-        assert len(view.tris["leather_dark"]) >= 800, f"{view_name} lost glove/cuff leather detail"
+        assert required.issubset(mats), f"{view_name} missing sculpted weapon materials {sorted(required - mats)}"
+        assert not {"sleeve_ally", "glove", "leather_dark"}.intersection(mats), f"{view_name} should not bake procedural arms"
+        view_tris = sum(len(v) for v in view.tris.values())
+        world_tris = sum(len(v) for v in _build_model(view_name.replace("view_", "")).tris.values())
+        assert view_tris > world_tris, f"{view_name} should carry extra first-person detail over the world model"
+        assert view_tris >= 3500, f"{view_name} lost first-person detail"
 
 
 def test_character_full_figures_and_material_identity_guard_against_blockouts():
@@ -654,8 +667,10 @@ def test_character_faces_hands_headgear_and_boots_are_sculpted_not_blockouts():
         assert len(arm.tris.get("leather", []) + arm.tris["leather_dark"]) >= 500
     for view_name in ("view_rifle_m24", "view_pistol_1911", "view_mg_browning", "view_shotgun_12ga", "view_rifle_30cal"):
         view = _build_model(view_name)
-        assert len(view.tris["glove"]) >= 2500, f"{view_name} lost high-detail view hands"
-        assert len(view.tris["leather_dark"]) >= 1000, f"{view_name} lost view glove/cuff leather detail"
+        mats = set(view.tris.keys())
+        assert "glove" not in mats and "sleeve_ally" not in mats, f"{view_name} should be a gun-only first-person mesh"
+        assert "steel" in mats and ("wood" in mats or "wood_dark" in mats), f"{view_name} lost gun material identity"
+        assert sum(len(v) for v in view.tris.values()) >= 3500, f"{view_name} lost high-detail gun geometry"
     ally_leg, enemy_leg = _build_model("ally_leg"), _build_model("enemy_leg")
     for leg_name, leg in (("ally_leg", ally_leg), ("enemy_leg", enemy_leg)):
         assert sum(len(v) for v in leg.tris.values()) >= 4500, f"{leg_name} lost trouser/boot detail"

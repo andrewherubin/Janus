@@ -2,7 +2,7 @@ extends "res://tests/framework/test_case.gd"
 
 ## Headless tests for the reusable 3D mercenary model preview component.
 
-const MODEL_SLEEVE_TEST := "res://game/assets/models/view_rifle_m24.obj"
+const MODEL_SLEEVE_TEST := "res://game/assets/models/ally_arm_r.obj"
 
 
 func _find_override_material(mesh_instance: MeshInstance3D, material_name: String) -> StandardMaterial3D:

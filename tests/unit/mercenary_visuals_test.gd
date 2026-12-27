@@ -55,10 +55,10 @@ func test_appearance_material_tints_and_overrides() -> void:
 	assert_is_null(mission._appearance_tint_for_material("wood", merc))
 	assert_is_null(mission._appearance_tint_for_material("uniform_ally", null))
 
-	var view_mesh: Mesh = mission._model_mesh("view_rifle_m24")
-	assert_is_not_null(view_mesh)
+	var arm_mesh: Mesh = mission._model_mesh("ally_arm_r")
+	assert_is_not_null(arm_mesh)
 	var mi := MeshInstance3D.new()
-	mi.mesh = view_mesh
+	mi.mesh = arm_mesh
 	mission._apply_appearance_material_overrides(mi, merc)
 	assert_eq(_find_override_color(mi, "sleeve_ally"), IdentityRules.uniform_color("khaki"))
 	assert_eq(_find_override_color(mi, "uniform_ally_dark"), IdentityRules.uniform_dark_color("khaki"))

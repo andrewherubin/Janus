@@ -762,6 +762,67 @@ class ObjBuilder:
             tangents[-1] if caps else None,
         )
 
+    def squircle_sweep(
+        self,
+        path: Sequence[Tuple[Vec3, float, float]],
+        mat: str,
+        segments: int = 16,
+        power: float = 3.0,
+        smooth: bool = True,
+        caps: bool = True,
+        up_hint: Vec3 = (0.0, 1.0, 0.0),
+    ) -> None:
+        """Smooth tube following a polyline with superellipse cross-sections."""
+        if len(path) < 2:
+            return
+        centers = [p[0] for p in path]
+        tangents: List[Vec3] = []
+        for i in range(len(path)):
+            if i == 0:
+                t = vsub(centers[1], centers[0])
+            elif i == len(path) - 1:
+                t = vsub(centers[-1], centers[-2])
+            else:
+                t = vsub(centers[i + 1], centers[i - 1])
+            tangents.append(vnorm(t))
+        ref = vnorm(up_hint)
+        if abs(vdot(tangents[0], ref)) > 0.95:
+            ref = (1.0, 0.0, 0.0) if abs(tangents[0][0]) < 0.9 else (0.0, 0.0, 1.0)
+        u = vnorm(vcross(ref, tangents[0]))
+        ring_pts: List[List[Vec3]] = []
+        p = max(power, 2.0)
+        exponent = 2.0 / p
+        for i, (center, ru, rv) in enumerate(path):
+            t = tangents[i]
+            if i > 0:
+                u = vsub(u, vmul(t, vdot(u, t)))
+                if vlen(u) < 1.0e-6:
+                    ref2 = (1.0, 0.0, 0.0) if abs(t[0]) < 0.9 else (0.0, 1.0, 0.0)
+                    u = vnorm(vcross(ref2, t))
+                else:
+                    u = vnorm(u)
+            v = vnorm(vcross(t, u))
+            ru = max(ru, 1.0e-4)
+            rv = max(rv, 1.0e-4)
+            pts: List[Vec3] = []
+            for k in range(segments):
+                ang = 2.0 * math.pi * k / segments
+                ca, sa = math.cos(ang), math.sin(ang)
+                ex = (1.0 if ca >= 0.0 else -1.0) * (abs(ca) ** exponent)
+                ey = (1.0 if sa >= 0.0 else -1.0) * (abs(sa) ** exponent)
+                pts.append(vadd(center, vadd(vmul(u, ex * ru), vmul(v, ey * rv))))
+            ring_pts.append(pts)
+        self._loft_grid(
+            ring_pts,
+            centers,
+            mat,
+            smooth,
+            centers[0] if caps else None,
+            centers[-1] if caps else None,
+            tangents[0] if caps else None,
+            tangents[-1] if caps else None,
+        )
+
     def faceted_rock(
         self,
         center: Vec3,
@@ -812,290 +873,777 @@ class ObjBuilder:
                     self.quad(quad, mat, outward)
 
 
-def _gun_rifle_m24(b: ObjBuilder) -> None:
-    # Bolt-action service rifle: buttstock, cheek comb, forend, bands, bolt, sights and sling.
-    b.beam((0.0, -0.070, 0.19), (0.0, -0.078, 0.42), 0.070, 0.112, 0.078, 0.168, "wood")
-    b.beam((0.0, -0.070, 0.42), (0.0, -0.078, 0.438), 0.080, 0.174, 0.080, 0.174, "steel_dark")
-    b.beam((0.0, 0.010, 0.22), (0.0, -0.018, 0.39), 0.048, 0.030, 0.056, 0.050, "wood_light")
-    b.beam((0.0, -0.034, 0.0), (0.0, -0.060, 0.20), 0.058, 0.070, 0.068, 0.100, "wood_light")
-    b.beam((0.0, -0.096, 0.07), (0.0, -0.108, 0.20), 0.052, 0.050, 0.058, 0.090, "wood")
-    # Forend and upper handguard over the barrel.
-    b.beam((0.0, -0.016, -0.04), (0.0, -0.010, -0.58), 0.062, 0.076, 0.052, 0.058, "wood")
-    b.beam((0.0, 0.020, -0.06), (0.0, 0.026, -0.46), 0.050, 0.036, 0.044, 0.030, "wood_light")
-    b.beam((0.0, 0.008, -0.13), (0.0, 0.014, -0.43), 0.040, 0.018, 0.036, 0.014, "wood_dark")
-    # Receiver, bridge, magazine floorplate and trigger group.
-    b.box((0.0, 0.032, -0.02), (0.062, 0.078, 0.27), "steel_dark")
-    b.box((0.0, 0.074, 0.015), (0.046, 0.022, 0.20), "steel")
-    b.cylinder((0.0, 0.066, -0.135), (0.0, 0.066, -0.105), 0.034, 0.034, "steel", 12)
-    b.cylinder((0.0, 0.062, -0.145), (0.0, 0.062, -0.130), 0.026, 0.026, "steel_dark", 12)
-    b.box((0.0, -0.052, 0.005), (0.054, 0.024, 0.16), "steel")
-    b.box((0.0, -0.064, -0.020), (0.050, 0.012, 0.085), "steel_dark")
-    b.beam((0.0, -0.064, 0.020), (0.0, -0.068, 0.115), 0.020, 0.014, 0.020, 0.014, "steel_dark")
-    b.beam((0.0, -0.026, 0.022), (0.0, -0.064, 0.022), 0.018, 0.012, 0.018, 0.012, "steel_dark")
-    b.beam((0.0, -0.026, 0.112), (0.0, -0.064, 0.112), 0.018, 0.012, 0.018, 0.012, "steel_dark")
-    b.beam((0.0, -0.030, 0.070), (0.0, -0.060, 0.062), 0.013, 0.011, 0.012, 0.010, "steel")
-    b.cylinder((0.0, -0.030, 0.070), (0.0, -0.036, 0.070), 0.006, 0.006, "steel_dark", 6)
-    # Bolt body, handle, knob, and safety flag.
-    b.cylinder((0.030, 0.046, 0.055), (0.060, 0.020, 0.080), 0.014, 0.011, "steel", 8)
-    b.ellipsoid((0.068, 0.014, 0.086), (0.020, 0.020, 0.020), "steel_light", 8, 5)
-    b.cylinder((0.028, 0.062, 0.090), (0.052, 0.075, 0.090), 0.016, 0.012, "steel_dark", 8)
-    b.box((-0.030, 0.060, 0.030), (0.010, 0.030, 0.030), "steel_dark")
-    # Barrel, muzzle crown, bore, cleaning rod and bayonet lug.
-    b.cylinder((0.0, 0.036, -0.15), (0.0, 0.038, -0.80), 0.021, 0.013, "steel_dark", 12)
-    b.ring((0.0, 0.038, -0.80), (0.0, 0.038, -0.865), 0.0175, 0.0105, "steel_light", 12, "steel_dark")
-    b.cylinder((0.0, 0.038, -0.805), (0.0, 0.038, -0.845), 0.0075, 0.0075, "steel_dark", 8)
-    b.cylinder((0.0, 0.004, -0.46), (0.0, 0.004, -0.80), 0.012, 0.008, "steel", 8)
-    b.box((0.0, 0.014, -0.79), (0.036, 0.058, 0.042), "steel_dark")
-    # Barrel bands with screw lugs.
-    for z in (-0.26, -0.43, -0.58):
-        b.cylinder((0.0, 0.014, z), (0.0, 0.014, z - 0.030), 0.041, 0.040, "steel", 12)
-        b.box((0.0, -0.030, z - 0.015), (0.024, 0.026, 0.022), "steel_dark")
-    # Rear tangent sight and front hooded sight.
-    b.box((0.0, 0.092, 0.070), (0.048, 0.018, 0.075), "steel_dark")
-    b.beam((0.0, 0.104, 0.040), (0.0, 0.118, 0.050), 0.030, 0.010, 0.036, 0.010, "steel")
-    b.box((0.0, 0.121, 0.050), (0.014, 0.022, 0.012), "steel_dark")
+def _gun_screw_x(b: ObjBuilder, x: float, y: float, z: float, r: float, length: float = 0.007, mat: str = "steel_dark", segments: int = 8) -> None:
+    b.cylinder((x - length * 0.5, y, z), (x + length * 0.5, y, z), r, r, mat, segments)
+
+
+def _gun_screw_z(b: ObjBuilder, x: float, y: float, z: float, r: float, length: float = 0.006, mat: str = "steel_dark", segments: int = 8) -> None:
+    b.cylinder((x, y, z - length * 0.5), (x, y, z + length * 0.5), r, r, mat, segments)
+
+
+def _gun_band_z(b: ObjBuilder, center: Vec3, half_len: float, rx: float, ry: float, mat: str, segments: int = 16, power: float = 2.6) -> None:
+    x, y, z = center
+    b.squircle_sweep(
+        [((x, y, z - half_len), rx * 0.92, ry * 0.92), ((x, y, z - half_len * 0.55), rx, ry), ((x, y, z + half_len * 0.55), rx, ry), ((x, y, z + half_len), rx * 0.92, ry * 0.92)],
+        mat,
+        segments,
+        power,
+    )
+
+
+def _gun_trigger_guard(b: ObjBuilder, points: Sequence[Vec3], mat: str = "steel_dark", radius: float = 0.006, segments: int = 8, flat: float = 0.8) -> None:
+    path = [(p, radius, radius * flat) for p in points]
+    b.sweep(path, mat, segments, True, True, up_hint=(1.0, 0.0, 0.0))
+
+
+def _gun_sling(b: ObjBuilder, points: Sequence[Tuple[Vec3, float]], mat: str = "leather", segments: int = 10, width: float = 0.013, thickness: float = 0.004) -> None:
+    path = [(p, width, thickness) for p, w in points]
+    b.sweep(path, mat, segments, True, True, up_hint=(1.0, 0.0, 0.0))
+
+
+def _gun_rifle_m24(b: ObjBuilder, detail: bool = False) -> None:
+    # Service rifle: sculpted walnut stock, rounded receiver, hooded sights, bolt, bands, sling.
+    seg = 20 if detail else 14
+    b.squircle_sweep(
+        [
+            ((0.0, -0.072, 0.452), 0.074, 0.116),
+            ((0.0, -0.074, 0.435), 0.078, 0.124),
+            ((0.0, -0.070, 0.400), 0.076, 0.122),
+            ((0.0, -0.064, 0.340), 0.070, 0.106),
+            ((0.0, -0.056, 0.270), 0.060, 0.084),
+            ((0.0, -0.050, 0.205), 0.050, 0.064),
+            ((0.0, -0.048, 0.155), 0.046, 0.058),
+            ((0.0, -0.046, 0.110), 0.050, 0.062),
+            ((0.0, -0.038, 0.040), 0.056, 0.066),
+            ((0.0, -0.030, -0.060), 0.060, 0.066),
+            ((0.0, -0.022, -0.200), 0.060, 0.062),
+            ((0.0, -0.018, -0.360), 0.058, 0.056),
+            ((0.0, -0.013, -0.500), 0.052, 0.050),
+            ((0.0, -0.010, -0.565), 0.050, 0.046),
+            ((0.0, -0.010, -0.582), 0.046, 0.042),
+        ],
+        "wood",
+        seg,
+        2.45,
+    )
+    # Butt plate with slightly rounded heel and toe.
+    b.squircle_sweep(
+        [((0.0, -0.074, 0.452), 0.077, 0.121), ((0.0, -0.074, 0.460), 0.076, 0.120), ((0.0, -0.074, 0.466), 0.070, 0.114)],
+        "steel_dark",
+        seg,
+        2.45,
+    )
+    # Raised comb/cheek surface and lower walnut grip swell.
+    b.squircle_sweep(
+        [((0.0, 0.012, 0.235), 0.030, 0.010), ((0.0, 0.022, 0.305), 0.038, 0.013), ((0.0, 0.026, 0.385), 0.042, 0.013)],
+        "wood_light",
+        12,
+        2.1,
+    )
+    if detail:
+        b.squircle_sweep(
+            [((0.0, -0.104, 0.115), 0.032, 0.010), ((0.0, -0.106, 0.165), 0.034, 0.012), ((0.0, -0.110, 0.205), 0.030, 0.010)],
+            "wood_dark",
+            12,
+            2.1,
+        )
+    # Forend upper handguard and finger groove strips.
+    b.squircle_sweep(
+        [((0.0, 0.046, -0.105), 0.030, 0.018), ((0.0, 0.050, -0.220), 0.031, 0.020), ((0.0, 0.050, -0.360), 0.028, 0.018), ((0.0, 0.046, -0.455), 0.024, 0.014)],
+        "wood_light",
+        14,
+        2.25,
+    )
+    for sx in (-0.012, 0.012):
+        b.squircle_sweep(
+            [((sx, -0.052, -0.150), 0.012, 0.006), ((sx, -0.046, -0.280), 0.013, 0.006), ((sx, -0.040, -0.450), 0.010, 0.005)],
+            "wood_dark",
+            8,
+            2.0,
+        )
+    # Receiver body, front ring, rear bridge, clip guide and top raceway.
+    b.squircle_sweep(
+        [
+            ((0.0, 0.044, 0.122), 0.029, 0.028),
+            ((0.0, 0.044, 0.096), 0.036, 0.034),
+            ((0.0, 0.044, 0.020), 0.040, 0.038),
+            ((0.0, 0.044, -0.080), 0.040, 0.038),
+            ((0.0, 0.043, -0.148), 0.039, 0.036),
+            ((0.0, 0.040, -0.174), 0.033, 0.031),
+        ],
+        "steel_dark",
+        seg,
+        3.3,
+    )
+    b.squircle_sweep(
+        [((0.0, 0.074, 0.098), 0.020, 0.010), ((0.0, 0.078, 0.010), 0.023, 0.011), ((0.0, 0.076, -0.120), 0.020, 0.010)],
+        "steel",
+        12,
+        2.5,
+    )
+    b.ring((0.0, 0.043, -0.174), (0.0, 0.043, -0.150), 0.037, 0.030, "steel", seg, "steel_dark")
+    b.box_beveled((0.0, 0.083, 0.055), (0.050, 0.020, 0.082), "steel_dark", 0.006)
     for sx in (-0.016, 0.016):
-        b.box((sx, 0.128, 0.050), (0.010, 0.028, 0.020), "steel_dark")
-    b.box((0.0, 0.066, -0.815), (0.030, 0.020, 0.060), "steel_dark")
-    for sx in (-0.019, 0.019):
-        b.box((sx, 0.084, -0.815), (0.008, 0.050, 0.060), "steel")
-    b.box((0.0, 0.104, -0.815), (0.046, 0.008, 0.060), "steel")
-    b.box((0.0, 0.090, -0.832), (0.006, 0.024, 0.010), "brass")
-    # Sling swivels and leather sling.
-    b.ring((-0.022, -0.128, 0.335), (0.022, -0.128, 0.335), 0.016, 0.011, "steel_dark", 10)
-    b.ring((-0.024, -0.050, -0.43), (0.020, -0.050, -0.43), 0.015, 0.010, "steel_dark", 10)
-    b.beam((0.0, -0.170, 0.30), (0.0, -0.090, -0.40), 0.012, 0.048, 0.012, 0.040, "leather")
-    b.box((0.0, -0.136, 0.045), (0.018, 0.028, 0.050), "steel", basis_from_euler(-15.0, 0.0, 0.0))
+        b.box_beveled((sx, 0.100, 0.052), (0.007, 0.026, 0.022), "steel", 0.002)
+    # Rear aperture sight ring and windage/elevation knobs (anchor: aperture center y=0.125, z=0.052).
+    b.ring((0.0, 0.125, 0.043), (0.0, 0.125, 0.061), 0.0092, 0.0048, "steel_dark", 14, "charred")
+    b.beam((0.0, 0.098, 0.082), (0.0, 0.116, 0.060), 0.028, 0.009, 0.034, 0.008, "steel")
+    b.cylinder((0.026, 0.086, 0.055), (0.040, 0.086, 0.055), 0.012, 0.011, "steel_dark", 10)
+    b.cylinder((0.040, 0.086, 0.055), (0.045, 0.086, 0.055), 0.009, 0.008, "steel", 10)
+    # Bolt body, handle, knob, shroud and safety flag.
+    b.cylinder((0.018, 0.064, 0.056), (0.056, 0.032, 0.086), 0.013, 0.011, "steel", 12)
+    b.ellipsoid((0.064, 0.025, 0.096), (0.019, 0.018, 0.021), "steel_light", 12, 6)
+    b.cylinder((0.020, 0.068, 0.102), (0.020, 0.068, 0.066), 0.017, 0.016, "steel_dark", 12)
+    b.box_beveled((-0.018, 0.079, 0.086), (0.010, 0.026, 0.014), "steel_dark", 0.002)
+    # Trigger guard, trigger, floorplate and action screws.
+    _gun_trigger_guard(
+        b,
+        [
+            (0.0, -0.068, -0.040),
+            (0.0, -0.092, -0.032),
+            (0.0, -0.100, 0.002),
+            (0.0, -0.100, 0.052),
+            (0.0, -0.092, 0.092),
+            (0.0, -0.070, 0.112),
+        ],
+        "steel_dark",
+        0.0065,
+        10,
+    )
+    b.beam((0.0, -0.066, 0.040), (0.0, -0.086, 0.034), 0.010, 0.008, 0.008, 0.006, "steel")
+    b.box_beveled((0.0, -0.108, 0.028), (0.054, 0.014, 0.162), "steel", 0.005)
+    b.box_beveled((0.0, -0.110, 0.100), (0.036, 0.012, 0.032), "steel_dark", 0.003)
+    for z in (-0.060, 0.015, 0.300):
+        for sx in (-1.0, 1.0):
+            _gun_screw_x(b, sx * (0.052 if z > 0.2 else 0.036), -0.030 if z > 0.2 else 0.030, z, 0.0055, 0.004, "steel_dark")
+    # Barrel, gas cylinder, cleaning rod and muzzle crown/bore.
+    b.cylinder((0.0, 0.038, -0.150), (0.0, 0.038, -0.760), 0.020, 0.0135, "steel_dark", seg)
+    b.ring((0.0, 0.038, -0.760), (0.0, 0.038, -0.822), 0.017, 0.0115, "steel", seg, "steel_dark")
+    b.ring((0.0, 0.038, -0.822), (0.0, 0.038, -0.862), 0.0165, 0.0082, "steel_light", seg, "steel_dark")
+    b.cylinder((0.0, 0.038, -0.800), (0.0, 0.038, -0.858), 0.0078, 0.0078, "steel_dark", 12)
+    b.cylinder((0.0, 0.006, -0.455), (0.0, 0.006, -0.785), 0.011, 0.010, "steel", 12)
+    b.cylinder((0.0, 0.006, -0.785), (0.0, 0.006, -0.812), 0.015, 0.014, "steel_dark", 12)
+    b.cylinder((0.0, 0.002, -0.455), (0.0, 0.002, -0.800), 0.006, 0.005, "steel", 8)
+    # Front sight ramp, protective ears and post (anchor: post top y=0.125, z=-0.832).
+    b.box_beveled((0.0, 0.078, -0.822), (0.042, 0.030, 0.088), "steel_dark", 0.005)
+    for sx in (-0.018, 0.018):
+        b.box_beveled((sx, 0.112, -0.832), (0.007, 0.052, 0.024), "steel", 0.002)
+    b.box_beveled((0.0, 0.108, -0.832), (0.0055, 0.034, 0.014), "steel_light", 0.0015)
+    b.box_beveled((0.0, 0.090, -0.860), (0.034, 0.036, 0.040), "steel_dark", 0.004)
+    b.box_beveled((0.0, 0.008, -0.788), (0.036, 0.054, 0.050), "steel_dark", 0.005)
+    # Barrel bands with screw lugs and band springs.
+    for z, rx, ry in ((-0.255, 0.061, 0.062), (-0.425, 0.059, 0.058), (-0.565, 0.053, 0.051)):
+        _gun_band_z(b, (0.0, -0.016, z), 0.017, rx, ry, "steel", seg, 2.45)
+        b.box_beveled((0.0, -0.070, z), (0.026, 0.030, 0.028), "steel_dark", 0.004)
+        _gun_screw_z(b, 0.0, -0.086, z, 0.0055, 0.010, "steel_dark")
+        if detail:
+            b.box_beveled((0.0, 0.014, z + 0.026), (0.010, 0.048, 0.006), "steel_dark", 0.0015)
+    # Sling swivels, leather sling and brass keeper.
+    b.ring((-0.004, -0.192, 0.338), (0.004, -0.192, 0.338), 0.015, 0.009, "steel_dark", 10)
+    b.ring((-0.004, -0.060, -0.430), (0.004, -0.060, -0.430), 0.014, 0.008, "steel_dark", 10)
+    _gun_sling(
+        b,
+        [
+            ((0.0, -0.194, 0.330), 0.0),
+            ((0.0, -0.222, 0.190), 0.0),
+            ((0.0, -0.238, 0.010), 0.0),
+            ((0.0, -0.225, -0.180), 0.0),
+            ((0.0, -0.180, -0.345), 0.0),
+            ((0.0, -0.070, -0.432), 0.0),
+        ],
+        "leather",
+        10,
+    )
+    b.box_beveled((0.0, -0.158, 0.040), (0.020, 0.030, 0.036), "brass", 0.004)
+    if detail:
+        # Extra action pins, sling keepers, buttplate screws and rear sight knurling.
+        for z in (0.060, 0.350):
+            b.ellipsoid((0.0, -0.182 if z > 0.2 else 0.068, z), (0.006, 0.006, 0.004), "brass", 8, 4)
+        for z in (-0.120, 0.010, 0.340):
+            _gun_screw_z(b, 0.0, -0.052 if z < 0.2 else -0.074, z, 0.0045, 0.006, "steel")
+        for z in (0.100, 0.150):
+            b.box_beveled((0.0, -0.158, z), (0.030, 0.010, 0.016), "leather", 0.003)
+        b.cylinder((0.0, 0.115, 0.062), (0.0, 0.115, 0.078), 0.005, 0.005, "steel_light", 8)
+        for sx in (-0.030, 0.030):
+            _gun_screw_x(b, sx, 0.044, -0.030, 0.0045, 0.004, "steel_light")
+        b.box_beveled((0.0, -0.058, -0.470), (0.018, 0.008, 0.060), "steel", 0.002)
 
 
-def _gun_pistol_1911(b: ObjBuilder) -> None:
-    # Semi-automatic pistol: slide, serrations, bushing, frame, trigger group and checkered grips.
-    b.box((0.0, 0.044, -0.082), (0.036, 0.044, 0.214), "steel_dark")
-    b.beam((0.0, 0.068, -0.184), (0.0, 0.068, 0.020), 0.030, 0.012, 0.032, 0.012, "steel")
-    b.beam((0.0, 0.024, -0.184), (0.0, 0.024, 0.020), 0.034, 0.014, 0.034, 0.014, "steel")
-    b.box((0.018, 0.052, -0.070), (0.006, 0.020, 0.060), "steel_dark")
-    b.box((0.0, 0.071, -0.045), (0.018, 0.010, 0.032), "steel_dark")
-    # Barrel bushing, muzzle crown and exposed barrel bore.
-    b.ring((0.0, 0.034, -0.193), (0.0, 0.034, -0.210), 0.016, 0.010, "steel", 12, "steel_dark")
-    b.cylinder((0.0, 0.034, -0.200), (0.0, 0.034, -0.208), 0.0105, 0.0105, "steel_dark", 10)
-    b.box((0.0, 0.075, -0.180), (0.007, 0.014, 0.016), "steel_dark")
-    b.box((0.0, 0.076, 0.006), (0.024, 0.013, 0.018), "steel_dark")
-    # Slide serrations on both sides.
-    for side in (-1.0, 1.0):
-        for i in range(7):
-            z = -0.020 + i * 0.007
-            b.box((side * 0.019, 0.046, z), (0.003, 0.032, 0.0025), "steel")
-    # Frame, dust cover, rail and recoil spring housing.
-    b.beam((0.0, -0.006, -0.140), (0.0, -0.006, 0.022), 0.033, 0.036, 0.036, 0.040, "steel")
-    b.box((0.0, -0.024, -0.105), (0.028, 0.010, 0.090), "steel_dark")
-    b.cylinder((0.0, -0.022, -0.145), (0.0, -0.022, -0.196), 0.013, 0.012, "steel_dark", 10)
-    b.cylinder((0.0, -0.022, -0.196), (0.0, -0.022, -0.205), 0.011, 0.011, "steel", 10)
-    # Grip frame, mainspring housing and magazine floor plate.
-    b.beam((0.0, -0.030, 0.014), (0.0, -0.138, 0.070), 0.034, 0.050, 0.040, 0.058, "steel_dark")
-    b.beam((0.0, -0.112, 0.066), (0.0, -0.148, 0.076), 0.038, 0.024, 0.042, 0.012, "steel")
-    b.box((0.0, -0.153, 0.076), (0.040, 0.012, 0.060), "steel_dark")
-    # Wood grip panels with diamond checkering ridges.
-    for side in (-1.0, 1.0):
-        b.beam((side * 0.020, -0.042, 0.024), (side * 0.023, -0.126, 0.070), 0.008, 0.046, 0.009, 0.050, "wood_dark")
-        for i in range(5):
-            t = i / 4.0
-            gy = -0.052 - t * 0.060
-            gz = 0.030 + t * 0.038
-            b.box((side * 0.026, gy, gz), (0.004, 0.010, 0.036), "wood", basis_from_euler(0.0, 0.0, 12.0 * side))
-    # Trigger guard, trigger, hammer, grip safety and thumb safety.
-    b.beam((0.0, -0.024, -0.088), (0.0, -0.060, -0.078), 0.014, 0.012, 0.014, 0.012, "steel_dark")
-    b.beam((0.0, -0.060, -0.078), (0.0, -0.060, -0.012), 0.014, 0.012, 0.014, 0.012, "steel_dark")
-    b.beam((0.0, -0.060, -0.012), (0.0, -0.020, -0.006), 0.014, 0.012, 0.014, 0.012, "steel_dark")
-    b.beam((0.0, -0.038, -0.044), (0.0, -0.056, -0.036), 0.010, 0.009, 0.010, 0.009, "steel")
-    b.beam((0.0, 0.056, 0.020), (0.0, 0.080, 0.044), 0.018, 0.022, 0.014, 0.016, "steel_dark")
-    b.box((0.0, 0.084, 0.040), (0.014, 0.012, 0.026), "steel")
-    b.box((0.0, -0.048, 0.032), (0.030, 0.046, 0.010), "steel_dark")
-    b.cylinder((0.018, 0.032, -0.010), (0.026, 0.032, -0.010), 0.009, 0.008, "steel", 8)
-    b.box((0.019, 0.044, -0.040), (0.008, 0.014, 0.036), "steel_dark")
-    # Lanyard loop and grip screw bushings.
-    b.ring((-0.010, -0.140, 0.062), (0.014, -0.148, 0.060), 0.012, 0.007, "steel_dark", 8)
-    for side in (-1.0, 1.0):
-        b.cylinder((side * 0.025, -0.080, 0.045), (side * 0.030, -0.080, 0.045), 0.009, 0.008, "steel", 8)
+def _gun_pistol_1911(b: ObjBuilder, detail: bool = False) -> None:
+    # Semi-automatic service pistol: rounded slide, bushing, frame, spur hammer, checkered walnut grips.
+    seg = 20 if detail else 14
+    # Slide body with rounded top and beveled lower edges.
+    b.squircle_sweep(
+        [
+            ((0.0, 0.043, 0.022), 0.0165, 0.019),
+            ((0.0, 0.044, 0.012), 0.019, 0.022),
+            ((0.0, 0.044, -0.050), 0.019, 0.022),
+            ((0.0, 0.044, -0.140), 0.018, 0.021),
+            ((0.0, 0.044, -0.184), 0.015, 0.018),
+        ],
+        "steel_dark",
+        seg,
+        3.0,
+    )
+    b.squircle_sweep(
+        [((0.0, 0.066, 0.014), 0.011, 0.006), ((0.0, 0.067, -0.080), 0.012, 0.006), ((0.0, 0.066, -0.178), 0.010, 0.005)],
+        "steel",
+        12,
+        2.2,
+    )
+    # Side slide flats/rails.
+    for sx in (-1.0, 1.0):
+        b.box_beveled((sx * 0.0185, 0.040, -0.075), (0.004, 0.018, 0.170), "steel", 0.0015)
+        for i in range(9 if detail else 7):
+            z = -0.008 - i * 0.0072
+            b.box_beveled((sx * 0.0202, 0.045, z), (0.0026, 0.028, 0.0034), "steel", 0.0008)
+    # Ejection port, extractor and sight cuts.
+    b.box_beveled((0.017, 0.052, -0.070), (0.006, 0.016, 0.060), "steel_dark", 0.002)
+    b.box_beveled((0.018, 0.049, -0.075), (0.004, 0.012, 0.052), "charred", 0.002)
+    b.box_beveled((0.019, 0.061, -0.075), (0.004, 0.004, 0.070), "steel", 0.001)
+    # Rear sight and front blade (anchors: rear y=0.083 z=0.006, front y=0.0825 z=-0.180).
+    b.box_beveled((0.0, 0.075, 0.006), (0.024, 0.012, 0.022), "steel_dark", 0.003)
+    for sx in (-0.0065, 0.0065):
+        b.box_beveled((sx, 0.0815, 0.006), (0.009, 0.010, 0.018), "steel", 0.002)
+    b.box_beveled((0.0, 0.076, -0.180), (0.007, 0.013, 0.016), "steel", 0.002)
+    # Barrel bushing, barrel, bore and recoil spring plug.
+    b.ring((0.0, 0.036, -0.185), (0.0, 0.036, -0.203), 0.0175, 0.0112, "steel", seg, "steel_dark")
+    b.cylinder((0.0, 0.036, -0.180), (0.0, 0.036, -0.206), 0.0118, 0.0112, "steel_dark", 14)
+    b.cylinder((0.0, 0.036, -0.196), (0.0, 0.036, -0.210), 0.0088, 0.0088, "charred", 12)
+    b.cylinder((0.0, 0.018, -0.150), (0.0, 0.018, -0.196), 0.0115, 0.0105, "steel_dark", 12)
+    b.cylinder((0.0, 0.018, -0.196), (0.0, 0.018, -0.204), 0.0085, 0.008, "steel", 10)
+    # Frame dust cover, rails, recoil spring housing and magazine well.
+    b.squircle_sweep(
+        [
+            ((0.0, 0.012, 0.022), 0.0145, 0.010),
+            ((0.0, 0.010, -0.050), 0.016, 0.011),
+            ((0.0, 0.008, -0.120), 0.0155, 0.010),
+            ((0.0, 0.006, -0.156), 0.013, 0.009),
+        ],
+        "steel",
+        seg,
+        3.0,
+    )
+    b.box_beveled((0.0, -0.004, -0.105), (0.026, 0.014, 0.080), "steel_dark", 0.004)
+    b.box_beveled((0.0, -0.014, 0.002), (0.034, 0.036, 0.064), "steel_dark", 0.005)
+    # Trigger guard, trigger, slide stop, magazine release, thumb and grip safeties.
+    _gun_trigger_guard(
+        b,
+        [
+            (0.0, -0.010, -0.086),
+            (0.0, -0.046, -0.094),
+            (0.0, -0.062, -0.070),
+            (0.0, -0.064, -0.034),
+            (0.0, -0.056, -0.006),
+            (0.0, -0.024, 0.005),
+        ],
+        "steel_dark",
+        0.0060,
+        10,
+        0.75,
+    )
+    b.beam((0.0, -0.026, -0.046), (0.0, -0.052, -0.038), 0.010, 0.008, 0.008, 0.006, "steel")
+    b.cylinder((0.020, 0.030, -0.012), (0.027, 0.030, -0.012), 0.0085, 0.0075, "steel", 10)
+    b.box_beveled((0.019, 0.038, -0.040), (0.008, 0.014, 0.040), "steel_dark", 0.002)
+    b.cylinder((-0.020, 0.000, -0.020), (-0.028, 0.000, -0.020), 0.0085, 0.008, "steel", 10)
+    b.box_beveled((-0.020, 0.004, -0.025), (0.008, 0.030, 0.014), "steel_dark", 0.002)
+    b.box_beveled((0.0, -0.018, 0.024), (0.030, 0.034, 0.014), "steel_dark", 0.004)
+    b.cylinder((0.0, 0.060, 0.026), (0.0, 0.076, 0.046), 0.012, 0.010, "steel_dark", 10)
+    b.box_beveled((0.0, 0.082, 0.040), (0.014, 0.012, 0.026), "steel", 0.003)
+    for sx in (-1.0, 1.0):
+        b.cylinder((sx * 0.018, 0.034, 0.004), (sx * 0.024, 0.034, 0.004), 0.006, 0.0055, "steel_dark", 8)
+    # Grip frame, mainspring housing, magazine baseplate and lanyard loop.
+    b.squircle_sweep(
+        [
+            ((0.0, -0.030, 0.026), 0.024, 0.024),
+            ((0.0, -0.070, 0.044), 0.026, 0.026),
+            ((0.0, -0.112, 0.062), 0.027, 0.026),
+            ((0.0, -0.146, 0.075), 0.027, 0.022),
+        ],
+        "steel_dark",
+        seg,
+        2.8,
+    )
+    b.squircle_sweep(
+        [((0.0, -0.090, 0.066), 0.021, 0.018), ((0.0, -0.120, 0.078), 0.022, 0.016), ((0.0, -0.146, 0.086), 0.022, 0.010)],
+        "steel",
+        12,
+        2.6,
+    )
+    b.box_beveled((0.0, -0.156, 0.076), (0.042, 0.012, 0.062), "steel_dark", 0.004)
+    # Walnut grip panels with diamond checkering and medallions.
+    for sx in (-1.0, 1.0):
+        b.squircle_sweep(
+            [
+                ((sx * 0.021, -0.047, 0.030), 0.009, 0.021),
+                ((sx * 0.023, -0.085, 0.046), 0.010, 0.023),
+                ((sx * 0.024, -0.124, 0.062), 0.009, 0.022),
+            ],
+            "wood_dark",
+            10,
+            2.4,
+        )
+        if detail:
+            for row in range(6):
+                gy = -0.052 - row * 0.013
+                gz = 0.033 + row * 0.0063
+                gx = sx * (0.0298 + row * 0.0004)
+                b.box_beveled((gx, gy, gz), (0.0035, 0.006, 0.030), "wood", 0.001, basis_from_euler(0.0, 0.0, 10.0 * sx))
+        else:
+            for row in range(4):
+                gy = -0.058 - row * 0.017
+                gz = 0.036 + row * 0.008
+                b.box_beveled((sx * 0.030, gy, gz), (0.0035, 0.007, 0.034), "wood", 0.001, basis_from_euler(0.0, 0.0, 10.0 * sx))
+        b.cylinder((sx * 0.026, -0.082, 0.046), (sx * 0.031, -0.082, 0.046), 0.0075, 0.0068, "steel", 10)
+        b.box_beveled((sx * 0.031, -0.082, 0.046), (0.002, 0.003, 0.012), "steel_dark", 0.0006)
+    b.ring((-0.011, -0.154, 0.068), (0.011, -0.160, 0.066), 0.011, 0.0065, "steel_dark", 10)
+    if detail:
+        for sx in (-1.0, 1.0):
+            for z in (-0.030, -0.010):
+                _gun_screw_x(b, sx * 0.019, 0.012, z, 0.0035, 0.003, "steel")
+        b.box_beveled((0.0, -0.030, -0.150), (0.018, 0.006, 0.022), "steel", 0.0015)
 
 
-def _gun_shotgun_12ga(b: ObjBuilder) -> None:
-    # Pump trench shotgun: wooden stock, ribbed forend, heat-shielded barrel, magazine tube and bead sight.
-    b.beam((0.0, -0.066, 0.14), (0.0, -0.086, 0.40), 0.068, 0.102, 0.076, 0.160, "wood")
-    b.beam((0.0, -0.086, 0.40), (0.0, -0.086, 0.418), 0.078, 0.166, 0.078, 0.166, "steel_dark")
-    b.beam((0.0, 0.004, 0.22), (0.0, -0.020, 0.37), 0.046, 0.026, 0.052, 0.044, "wood_light")
-    b.beam((0.0, -0.030, 0.02), (0.0, -0.056, 0.14), 0.056, 0.070, 0.064, 0.094, "wood_light")
-    b.beam((0.0, -0.104, 0.10), (0.0, -0.126, 0.21), 0.050, 0.050, 0.056, 0.070, "wood")
-    # Receiver, top tang, ejection port, loading gate and trigger group.
-    b.box((0.0, 0.018, -0.015), (0.056, 0.082, 0.27), "steel_dark")
-    b.beam((0.0, 0.062, -0.140), (0.0, 0.058, 0.120), 0.036, 0.014, 0.030, 0.014, "steel")
-    b.box((0.023, 0.038, -0.060), (0.010, 0.026, 0.095), "charred")
-    b.box((0.0, -0.030, -0.045), (0.040, 0.010, 0.080), "steel")
-    b.beam((0.0, -0.028, 0.015), (0.0, -0.070, 0.112), 0.020, 0.014, 0.020, 0.014, "steel_dark")
-    b.beam((0.0, -0.010, 0.018), (0.0, -0.032, 0.018), 0.018, 0.012, 0.018, 0.012, "steel_dark")
-    b.beam((0.0, -0.010, 0.112), (0.0, -0.070, 0.112), 0.018, 0.014, 0.018, 0.014, "steel_dark")
-    b.beam((0.0, -0.032, 0.062), (0.0, -0.060, 0.054), 0.013, 0.011, 0.013, 0.011, "steel")
-    b.ellipsoid((0.0, 0.058, 0.095), (0.022, 0.018, 0.032), "steel", 8, 5)
-    # Barrel, shiny bore, heat shield with vent holes and rib, bead sight.
-    b.cylinder((0.0, 0.044, -0.14), (0.0, 0.042, -0.855), 0.023, 0.019, "steel_dark", 12)
-    b.ring((0.0, 0.042, -0.855), (0.0, 0.042, -0.878), 0.022, 0.016, "steel", 12, "steel_dark")
-    b.cylinder((0.0, 0.042, -0.862), (0.0, 0.042, -0.872), 0.0155, 0.0155, "steel_dark", 10)
-    b.cylinder((0.0, 0.044, -0.27), (0.0, 0.042, -0.67), 0.034, 0.032, "steel_dark", 12, caps=False)
-    for i in range(9):
-        z = -0.30 - i * 0.042
-        b.cylinder((0.0, 0.043, z), (0.0, 0.043, z - 0.014), 0.038, 0.036, "steel", 12)
-    b.box((0.0, 0.076, -0.47), (0.012, 0.014, 0.40), "steel")
-    b.box((0.0, 0.085, -0.845), (0.010, 0.020, 0.022), "brass")
-    b.ellipsoid((0.0, 0.094, -0.848), (0.0042, 0.0042, 0.0042), "brass", 6, 3)
-    # Magazine tube, clamp rings, end cap and bayonet/wire-cutter lug.
-    b.cylinder((0.0, 0.006, -0.14), (0.0, 0.006, -0.790), 0.022, 0.020, "steel_dark", 12)
-    b.ring((0.0, 0.006, -0.790), (0.0, 0.006, -0.812), 0.026, 0.018, "steel", 12, "steel_dark")
-    for z in (-0.30, -0.62):
-        b.box((0.0, 0.025, z), (0.066, 0.058, 0.026), "steel")
-        b.box((0.0, 0.044, z), (0.068, 0.014, 0.030), "steel_dark")
-        b.box((0.0, 0.000, z), (0.046, 0.022, 0.024), "steel_dark")
-    b.box((0.0, 0.002, -0.822), (0.048, 0.070, 0.044), "steel_dark")
-    b.box((0.0, 0.046, -0.842), (0.028, 0.020, 0.030), "steel")
-    # Ribbed wooden pump forend with action bars.
-    b.cylinder((0.0, 0.006, -0.42), (0.0, 0.006, -0.59), 0.046, 0.043, "wood", 14)
-    for i in range(7):
-        z = -0.435 - i * 0.022
-        b.cylinder((0.0, 0.006, z), (0.0, 0.006, z - 0.011), 0.050, 0.050, "wood_light", 14)
+def _gun_shotgun_12ga(b: ObjBuilder, detail: bool = False) -> None:
+    # Pump trench shotgun: sculpted stock, rounded receiver, ribbed forend, vented heat shield, bead sight.
+    seg = 20 if detail else 14
+    b.squircle_sweep(
+        [
+            ((0.0, -0.070, 0.418), 0.068, 0.104),
+            ((0.0, -0.074, 0.400), 0.078, 0.146),
+            ((0.0, -0.072, 0.365), 0.076, 0.144),
+            ((0.0, -0.064, 0.300), 0.068, 0.116),
+            ((0.0, -0.054, 0.235), 0.056, 0.078),
+            ((0.0, -0.046, 0.185), 0.046, 0.056),
+            ((0.0, -0.038, 0.135), 0.043, 0.052),
+            ((0.0, -0.032, 0.090), 0.048, 0.058),
+            ((0.0, -0.028, 0.025), 0.056, 0.066),
+        ],
+        "wood",
+        seg,
+        2.35,
+    )
+    b.squircle_sweep(
+        [((0.0, -0.070, 0.418), 0.073, 0.149), ((0.0, -0.070, 0.428), 0.071, 0.146), ((0.0, -0.070, 0.434), 0.064, 0.138)],
+        "steel_dark",
+        seg,
+        2.35,
+    )
+    b.squircle_sweep(
+        [((0.0, 0.018, 0.212), 0.030, 0.011), ((0.0, 0.028, 0.272), 0.038, 0.014), ((0.0, 0.034, 0.342), 0.043, 0.014)],
+        "wood_light",
+        12,
+        2.2,
+    )
+    # Receiver body, top tang, ejection port, loading gate and bolt.
+    b.squircle_sweep(
+        [
+            ((0.0, 0.016, 0.130), 0.027, 0.028),
+            ((0.0, 0.016, 0.090), 0.034, 0.043),
+            ((0.0, 0.016, 0.010), 0.037, 0.047),
+            ((0.0, 0.014, -0.070), 0.036, 0.045),
+            ((0.0, 0.008, -0.145), 0.033, 0.038),
+            ((0.0, 0.004, -0.170), 0.030, 0.032),
+        ],
+        "steel_dark",
+        seg,
+        3.1,
+    )
+    b.squircle_sweep(
+        [((0.0, 0.062, 0.124), 0.024, 0.008), ((0.0, 0.060, 0.040), 0.026, 0.009), ((0.0, 0.052, -0.100), 0.022, 0.008)],
+        "steel",
+        12,
+        2.5,
+    )
+    b.box_beveled((0.024, 0.034, -0.055), (0.010, 0.030, 0.100), "steel_dark", 0.002)
+    b.box_beveled((0.025, 0.034, -0.058), (0.006, 0.024, 0.088), "charred", 0.002)
+    b.box_beveled((0.028, 0.048, -0.070), (0.006, 0.012, 0.070), "steel", 0.0015)
+    b.box_beveled((0.0, -0.036, -0.045), (0.040, 0.012, 0.090), "steel", 0.003)
+    # Exposed hammer, trigger guard and trigger.
+    b.squircle_sweep(
+        [((0.0, 0.060, 0.085), 0.014, 0.008), ((0.0, 0.074, 0.105), 0.012, 0.010), ((0.0, 0.080, 0.122), 0.010, 0.008)],
+        "steel",
+        10,
+        2.2,
+    )
+    _gun_trigger_guard(
+        b,
+        [
+            (0.0, -0.040, -0.030),
+            (0.0, -0.070, -0.020),
+            (0.0, -0.078, 0.020),
+            (0.0, -0.076, 0.070),
+            (0.0, -0.062, 0.104),
+            (0.0, -0.040, 0.118),
+        ],
+        "steel_dark",
+        0.0062,
+        10,
+    )
+    b.beam((0.0, -0.038, 0.045), (0.0, -0.062, 0.038), 0.010, 0.008, 0.008, 0.006, "steel")
+    # Barrel, bore, heat shield with vents, top rib and bead sight (anchor front y=0.095 z=-0.845).
+    b.cylinder((0.0, 0.042, -0.145), (0.0, 0.042, -0.855), 0.023, 0.019, "steel_dark", seg)
+    b.ring((0.0, 0.042, -0.845), (0.0, 0.042, -0.880), 0.022, 0.0155, "steel", seg, "steel_dark")
+    b.cylinder((0.0, 0.042, -0.852), (0.0, 0.042, -0.878), 0.0152, 0.0152, "charred", 12)
+    b.cylinder((0.0, 0.042, -0.255), (0.0, 0.042, -0.675), 0.034, 0.031, "steel_dark", seg, caps=False)
+    for i in range(11 if detail else 9):
+        z = -0.295 - i * 0.038
+        b.ring((0.0, 0.042, z), (0.0, 0.042, z - 0.013), 0.038, 0.0335, "steel", 16, "steel_dark")
+        if detail and i < 7:
+            for ang in (0.78, 1.57, 2.36):
+                hx = math.cos(ang) * 0.034
+                hy = 0.042 + math.sin(ang) * 0.034
+                b.ellipsoid((hx, hy, z - 0.025), (0.006, 0.006, 0.011), "charred", 8, 4, basis_from_euler(0.0, 0.0, math.degrees(ang)))
+    b.box_beveled((0.0, 0.078, -0.470), (0.012, 0.012, 0.420), "steel", 0.003)
+    b.box_beveled((0.0, 0.086, -0.842), (0.012, 0.016, 0.030), "steel_dark", 0.002)
+    b.ellipsoid((0.0, 0.095, -0.845), (0.0052, 0.0052, 0.0052), "brass", 10, 5)
+    # Rear ghost notch at the top tang (anchor rear y=0.077 z=0.095).
+    for sx in (-0.009, 0.009):
+        b.box_beveled((sx, 0.083, 0.095), (0.008, 0.014, 0.020), "steel", 0.002)
+    b.box_beveled((0.0, 0.075, 0.095), (0.026, 0.008, 0.026), "steel_dark", 0.002)
+    # Magazine tube, clamp rings, end cap, bayonet lug and action bars.
+    b.cylinder((0.0, 0.006, -0.145), (0.0, 0.006, -0.790), 0.022, 0.020, "steel_dark", seg)
+    b.ring((0.0, 0.006, -0.790), (0.0, 0.006, -0.818), 0.026, 0.017, "steel", seg, "steel_dark")
+    for z in (-0.300, -0.620):
+        b.box_beveled((0.0, 0.024, z), (0.064, 0.062, 0.028), "steel", 0.006)
+        b.box_beveled((0.0, 0.046, z), (0.068, 0.014, 0.032), "steel_dark", 0.003)
+        b.box_beveled((0.0, -0.002, z), (0.046, 0.022, 0.026), "steel_dark", 0.004)
+        _gun_screw_x(b, 0.034, 0.024, z, 0.011, 0.006, "steel_dark", 6)
+    b.box_beveled((0.0, 0.002, -0.824), (0.048, 0.070, 0.046), "steel_dark", 0.005)
+    b.box_beveled((0.0, 0.046, -0.846), (0.030, 0.020, 0.034), "steel", 0.003)
     for sx in (-0.020, 0.020):
-        b.beam((sx, 0.012, -0.41), (sx, 0.014, -0.23), 0.012, 0.024, 0.012, 0.024, "steel_dark")
-    # Sling swivels and canvas sling.
-    b.ring((-0.020, -0.162, 0.345), (0.020, -0.162, 0.345), 0.016, 0.010, "steel_dark", 10)
-    b.ring((-0.024, -0.060, -0.66), (0.020, -0.060, -0.66), 0.016, 0.010, "steel_dark", 10)
-    b.beam((0.0, -0.198, 0.30), (0.0, -0.086, -0.62), 0.012, 0.052, 0.012, 0.044, "leather")
+        b.beam((sx, 0.012, -0.405), (sx, 0.014, -0.230), 0.012, 0.024, 0.012, 0.024, "steel_dark")
+    # Ribbed wooden pump forend with rounded contour and action tube.
+    b.squircle_sweep(
+        [
+            ((0.0, 0.008, -0.405), 0.038, 0.032),
+            ((0.0, 0.008, -0.425), 0.046, 0.040),
+            ((0.0, 0.008, -0.500), 0.046, 0.040),
+            ((0.0, 0.008, -0.575), 0.044, 0.038),
+            ((0.0, 0.008, -0.598), 0.036, 0.030),
+        ],
+        "wood",
+        seg,
+        2.25,
+    )
+    for i in range(10 if detail else 8):
+        z = -0.432 - i * 0.017
+        _gun_band_z(b, (0.0, 0.008, z), 0.0055, 0.049 - i * 0.0005, 0.043, "wood_light", 14, 2.25)
+    if detail:
+        for z in (-0.450, -0.550):
+            _gun_screw_x(b, 0.046, 0.008, z, 0.006, 0.004, "steel_dark")
+    # Sling swivels, leather sling and brass keeper.
+    b.ring((-0.004, -0.206, 0.330), (0.004, -0.206, 0.330), 0.015, 0.009, "steel_dark", 10)
+    b.ring((-0.004, -0.060, -0.620), (0.004, -0.060, -0.620), 0.015, 0.009, "steel_dark", 10)
+    _gun_sling(
+        b,
+        [
+            ((0.0, -0.208, 0.322), 0.0),
+            ((0.0, -0.240, 0.160), 0.0),
+            ((0.0, -0.255, -0.040), 0.0),
+            ((0.0, -0.240, -0.250), 0.0),
+            ((0.0, -0.185, -0.440), 0.0),
+            ((0.0, -0.062, -0.618), 0.0),
+        ],
+        "leather",
+        10,
+    )
+    b.box_beveled((0.0, -0.168, 0.020), (0.020, 0.030, 0.036), "brass", 0.004)
+    if detail:
+        for sx in (-1.0, 1.0):
+            for z in (-0.030, 0.040, 0.320):
+                _gun_screw_x(b, sx * 0.036, 0.022 if z < 0.2 else -0.048, z, 0.0048, 0.004, "steel")
+        for z in (0.075, 0.115):
+            b.box_beveled((0.0, -0.174, z), (0.032, 0.010, 0.016), "leather", 0.003)
 
 
-def _gun_mg_browning(b: ObjBuilder) -> None:
-    # Medium machine gun: water-cooled jacket with cooling rings, booster, top cover, feed tray,
-    # spade grips, ammo box with belt, and a folding bipod.
-    b.box((0.0, 0.020, 0.0), (0.094, 0.122, 0.36), "steel_dark")
-    b.box((0.0, 0.088, -0.02), (0.082, 0.030, 0.28), "steel")
-    b.box_beveled((0.0, 0.111, -0.03), (0.084, 0.034, 0.26), "steel_dark", 0.012)
-    b.box((0.0, 0.020, 0.190), (0.100, 0.134, 0.028), "steel")
-    b.box((0.0, 0.020, 0.205), (0.062, 0.082, 0.020), "steel_dark")
-    # Rear spade grips, trigger bar, back plate and rear sight.
-    for x in (-0.046, 0.046):
-        b.cylinder((x, 0.078, 0.300), (x, 0.090, 0.300), 0.026, 0.026, "steel_dark", 10)
-        b.cylinder((x, 0.070, 0.300), (x, -0.020, 0.300), 0.019, 0.021, "wood_dark", 10)
-        b.cylinder((x, -0.020, 0.300), (x, -0.030, 0.300), 0.024, 0.024, "steel_dark", 10)
-    b.beam((-0.062, 0.084, 0.300), (0.062, 0.084, 0.300), 0.030, 0.024, 0.030, 0.024, "steel_dark")
-    b.beam((0.0, 0.054, 0.288), (0.0, 0.004, 0.272), 0.014, 0.011, 0.014, 0.011, "steel")
-    b.beam((0.0, 0.052, 0.312), (0.0, 0.008, 0.300), 0.012, 0.010, 0.012, 0.010, "steel")
-    b.box((0.0, 0.090, 0.212), (0.030, 0.050, 0.030), "steel")
-    b.box((0.0, 0.120, 0.070), (0.018, 0.030, 0.030), "steel_dark")
-    # Barrel, cooling jacket, recessed cooling rings and ventilated shroud.
-    b.cylinder((0.0, 0.030, -0.18), (0.0, 0.030, -0.98), 0.026, 0.022, "steel_dark", 12)
-    b.cylinder((0.0, 0.030, -0.25), (0.0, 0.030, -0.78), 0.046, 0.043, "steel_dark", 14)
-    for i in range(10):
-        z = -0.285 - i * 0.052
-        b.ring((0.0, 0.030, z), (0.0, 0.030, z - 0.020), 0.054, 0.044, "steel", 14, "steel_dark")
-        for k in range(4):
-            ang = k * math.pi * 0.5 + 0.4
-            hx = math.cos(ang) * 0.049
-            hz = z - 0.010
-            b.box((hx, 0.030 + math.sin(ang) * 0.049, hz), (0.010, 0.010, 0.010), "charred")
-    b.cylinder((0.0, 0.030, -0.78), (0.0, 0.030, -0.90), 0.040, 0.036, "steel", 12)
-    b.ring((0.0, 0.030, -0.98), (0.0, 0.030, -1.085), 0.034, 0.022, "steel", 14, "steel_dark")
+def _gun_mg_browning(b: ObjBuilder, detail: bool = False) -> None:
+    # Medium machine gun: rounded water-cooled jacket, ventilated shroud, receiver, spade grips,
+    # feed tray/belt, ammo box and folding bipod. Carry handle is the only wood_dark surface (ADS clearance).
+    seg = 20 if detail else 14
+    # Receiver body with rounded profile, side plates and rivets.
+    b.squircle_sweep(
+        [
+            ((0.0, 0.020, 0.196), 0.044, 0.054),
+            ((0.0, 0.020, 0.160), 0.049, 0.060),
+            ((0.0, 0.020, 0.020), 0.052, 0.063),
+            ((0.0, 0.020, -0.120), 0.050, 0.060),
+            ((0.0, 0.022, -0.180), 0.045, 0.054),
+        ],
+        "steel_dark",
+        seg,
+        3.1,
+    )
+    for sx in (-1.0, 1.0):
+        b.box_beveled((sx * 0.048, 0.018, 0.010), (0.007, 0.086, 0.250), "steel", 0.003)
+        if detail:
+            for z in (-0.090, -0.030, 0.030, 0.090, 0.140):
+                for y in (-0.014, 0.050):
+                    b.ellipsoid((sx * 0.052, y, z), (0.0045, 0.0045, 0.0045), "steel_dark", 8, 3)
+    # Top cover, feed tray, latch and rear backplate.
+    b.box_beveled((0.0, 0.086, -0.025), (0.084, 0.034, 0.265), "steel", 0.007)
+    b.squircle_sweep(
+        [((0.0, 0.102, 0.060), 0.032, 0.012), ((0.0, 0.104, -0.030), 0.034, 0.013), ((0.0, 0.100, -0.145), 0.028, 0.010)],
+        "steel_dark",
+        12,
+        2.4,
+    )
+    b.box_beveled((0.0, 0.020, 0.196), (0.098, 0.132, 0.026), "steel", 0.006)
+    b.box_beveled((0.0, 0.020, 0.212), (0.060, 0.080, 0.020), "steel_dark", 0.005)
+    b.box_beveled((0.0, 0.052, -0.020), (0.108, 0.030, 0.140), "steel_dark", 0.005)
+    # Spade grips (timber handles are 'wood' so ADS wood_dark clearance only hides the carry handle).
+    for x in (-0.052, 0.052):
+        b.cylinder((x, 0.026, 0.296), (x, 0.042, 0.296), 0.024, 0.024, "steel_dark", 12)
+        b.squircle_sweep(
+            [((x, 0.024, 0.296), 0.020, 0.020), ((x, -0.014, 0.296), 0.021, 0.021), ((x, -0.054, 0.296), 0.019, 0.019), ((x, -0.090, 0.296), 0.022, 0.022)],
+            "wood",
+            12,
+            2.0,
+        )
+        b.cylinder((x, -0.084, 0.296), (x, -0.098, 0.296), 0.023, 0.021, "steel_dark", 12)
+    b.box_beveled((0.0, 0.032, 0.296), (0.132, 0.026, 0.032), "steel_dark", 0.006)
+    b.beam((0.0, -0.004, 0.286), (0.0, -0.052, 0.270), 0.014, 0.011, 0.012, 0.010, "steel")
+    b.beam((0.0, -0.006, 0.312), (0.0, -0.054, 0.300), 0.012, 0.010, 0.010, 0.009, "steel")
+    # Rear sight leaf with aperture (anchor rear y=0.132 z=0.070).
+    b.box_beveled((0.0, 0.112, 0.070), (0.020, 0.034, 0.030), "steel_dark", 0.004)
+    b.ring((0.0, 0.132, 0.060), (0.0, 0.132, 0.080), 0.0090, 0.0046, "steel", 12, "charred")
+    b.cylinder((0.018, 0.122, 0.078), (0.030, 0.122, 0.078), 0.011, 0.010, "steel_dark", 10)
+    b.box_beveled((0.0, 0.108, 0.090), (0.032, 0.016, 0.024), "steel", 0.003)
+    # Barrel, water jacket, cooling rings, vents, booster and muzzle (muzzle at z=-1.085).
+    b.cylinder((0.0, 0.030, -0.180), (0.0, 0.030, -0.980), 0.026, 0.021, "steel_dark", seg)
+    b.squircle_sweep(
+        [((0.0, 0.030, -0.215), 0.041, 0.041), ((0.0, 0.030, -0.245), 0.047, 0.047), ((0.0, 0.030, -0.770), 0.045, 0.045), ((0.0, 0.030, -0.800), 0.040, 0.040)],
+        "steel_dark",
+        seg,
+        2.0,
+    )
+    ring_count = 11 if detail else 9
+    for i in range(ring_count):
+        z = -0.290 - i * (0.445 / (ring_count - 1))
+        b.ring((0.0, 0.030, z), (0.0, 0.030, z - 0.017), 0.0545, 0.0455, "steel", seg, "steel_dark")
+        if detail:
+            for ang in (0.6, 1.57, 2.54, 3.5):
+                hx = math.cos(ang) * 0.049
+                hy = 0.030 + math.sin(ang) * 0.049
+                b.ellipsoid((hx, hy, z - 0.0085), (0.0065, 0.0065, 0.010), "charred", 8, 4, basis_from_euler(0.0, 0.0, math.degrees(ang)))
+    b.ring((0.0, 0.030, -0.800), (0.0, 0.030, -0.905), 0.040, 0.030, "steel", seg, "steel_dark")
+    b.ring((0.0, 0.030, -0.970), (0.0, 0.030, -1.040), 0.034, 0.028, "steel", seg, "steel_dark")
+    b.ring((0.0, 0.030, -1.040), (0.0, 0.030, -1.082), 0.032, 0.021, "steel_dark", seg, "charred")
+    b.cylinder((0.0, 0.030, -1.060), (0.0, 0.030, -1.085), 0.018, 0.018, "charred", 12)
     for k in range(6):
         ang = k * math.pi / 3.0
-        b.box((math.cos(ang) * 0.030, 0.030 + math.sin(ang) * 0.030, -1.040), (0.016, 0.010, 0.032), "steel_dark", basis_from_euler(0.0, 0.0, math.degrees(ang)))
-    # Carry handle, gas tube, front sight tower.
-    b.cylinder((0.0, 0.128, 0.025), (0.0, 0.128, -0.10), 0.016, 0.016, "wood_dark", 10)
-    for z in (0.025, -0.10):
-        b.beam((0.0, 0.095, z), (0.0, 0.128, z), 0.016, 0.016, 0.016, 0.016, "steel_dark")
-    b.cylinder((0.0, 0.034, -0.10), (0.0, 0.034, -0.36), 0.011, 0.011, "steel", 8)
-    b.box((0.0, 0.086, -0.955), (0.024, 0.070, 0.022), "steel_dark")
+        b.box_beveled((math.cos(ang) * 0.029, 0.030 + math.sin(ang) * 0.029, -1.040), (0.016, 0.010, 0.032), "charred", 0.002, basis_from_euler(0.0, 0.0, math.degrees(ang)))
+    # Carry handle (wood_dark) on steel brackets above receiver.
+    b.squircle_sweep(
+        [((0.0, 0.128, 0.034), 0.017, 0.017), ((0.0, 0.130, -0.020), 0.018, 0.018), ((0.0, 0.128, -0.092), 0.018, 0.018), ((0.0, 0.126, -0.112), 0.016, 0.016)],
+        "wood_dark",
+        12,
+        2.0,
+    )
+    for z in (0.028, -0.105):
+        b.box_beveled((0.0, 0.104, z), (0.018, 0.044, 0.020), "steel_dark", 0.004)
+    # Front sight tower with protective wings and steel post (anchor front y=0.119 z=-0.955).
+    b.box_beveled((0.0, 0.084, -0.950), (0.036, 0.078, 0.040), "steel_dark", 0.005)
     for sx in (-0.020, 0.020):
-        b.box((sx, 0.078, -0.955), (0.008, 0.052, 0.024), "steel")
-    b.box((0.0, 0.114, -0.955), (0.048, 0.009, 0.024), "steel")
-    # Feed tray cover latch and belt feed chute.
-    b.box((0.0, 0.050, -0.02), (0.105, 0.030, 0.13), "steel_dark")
-    b.beam((-0.050, 0.070, 0.040), (0.050, 0.070, -0.060), 0.052, 0.064, 0.052, 0.064, "gear_dark")
-    for i in range(7):
-        t = i / 6.0
-        p = vmix((-0.060, 0.074, 0.040), (0.010, 0.096, -0.060), t)
-        b.cylinder(vadd(p, (-0.014, 0.0, 0.0)), vadd(p, (0.014, 0.0, 0.0)), 0.010, 0.010, "brass", 8)
-        b.box(vadd(p, (0.0, 0.0, 0.004)), (0.034, 0.020, 0.010), "steel_dark")
-    # Ammunition box with lid seam, latch, handle and stencil.
-    b.box_beveled((-0.160, -0.070, 0.045), (0.150, 0.180, 0.240), "barrel_green", 0.014)
-    b.box((-0.160, -0.070, 0.167), (0.120, 0.110, 0.010), "canvas")
-    b.box((-0.160, -0.070, 0.172), (0.082, 0.032, 0.008), "uniform_ally_dark")
-    b.box((-0.160, 0.022, 0.045), (0.158, 0.022, 0.248), "metal_rust")
-    b.box((-0.160, -0.164, 0.045), (0.158, 0.020, 0.248), "steel_dark")
-    b.beam((-0.20, 0.040, 0.045), (-0.12, 0.040, 0.045), 0.030, 0.022, 0.030, 0.022, "steel")
-    b.box((-0.160, 0.005, 0.170), (0.036, 0.046, 0.020), "steel_dark")
+        b.box_beveled((sx, 0.100, -0.955), (0.008, 0.056, 0.030), "steel", 0.002)
+    b.box_beveled((0.0, 0.100, -0.955), (0.006, 0.038, 0.016), "steel_light", 0.0015)
+    b.box_beveled((0.0, 0.018, -0.975), (0.048, 0.088, 0.040), "steel_dark", 0.006)
+    # Feed tray cover latch, belt feed chute with brass cartridges and steel links.
+    b.box_beveled((0.0, 0.042, -0.020), (0.112, 0.032, 0.132), "steel_dark", 0.005)
+    b.beam((-0.052, 0.072, 0.042), (0.050, 0.072, -0.062), 0.050, 0.060, 0.050, 0.060, "gear_dark")
+    for i in range(8):
+        t = i / 7.0
+        p = vmix((-0.062, 0.074, 0.042), (0.012, 0.096, -0.060), t)
+        b.cylinder(vadd(p, (-0.014, 0.0, 0.0)), vadd(p, (0.014, 0.0, 0.0)), 0.0095, 0.0095, "brass", 10)
+        b.box_beveled(vadd(p, (0.0, 0.0, 0.004)), (0.034, 0.020, 0.010), "steel_dark", 0.002)
+    # Ammunition box with rounded edges, lid seam, latch, handle, stencil and hinged bracket.
+    b.box_beveled((-0.160, -0.070, 0.045), (0.150, 0.180, 0.240), "barrel_green", 0.016)
+    b.box_beveled((-0.160, -0.070, 0.166), (0.118, 0.106, 0.010), "canvas", 0.004)
+    b.box_beveled((-0.160, -0.070, 0.171), (0.080, 0.030, 0.008), "uniform_ally_dark", 0.003)
+    b.box_beveled((-0.160, 0.024, 0.045), (0.154, 0.022, 0.242), "metal_rust", 0.005)
+    b.box_beveled((-0.160, -0.162, 0.045), (0.154, 0.020, 0.244), "steel_dark", 0.005)
+    b.beam((-0.205, 0.042, 0.045), (-0.115, 0.042, 0.045), 0.026, 0.020, 0.026, 0.020, "steel")
+    b.box_beveled((-0.160, 0.006, 0.168), (0.036, 0.044, 0.018), "steel_dark", 0.004)
     for sx in (-0.220, -0.100):
-        b.beam((sx, 0.082, 0.050), (sx, 0.070, -0.040), 0.026, 0.018, 0.026, 0.018, "steel_dark")
+        b.beam((sx, 0.082, 0.050), (sx, 0.070, -0.040), 0.024, 0.016, 0.024, 0.016, "steel_dark")
     # Folding bipod with spring collars and spiked feet.
     for side in (-1.0, 1.0):
         p0 = (0.0, -0.018, -0.855)
-        p1 = (side * 0.235, -0.335, -0.79)
-        b.beam(p0, p1, 0.024, 0.024, 0.018, 0.018, "steel_dark")
-        b.cylinder(vmix(p0, p1, 0.22), vmix(p0, p1, 0.30), 0.020, 0.020, "steel", 8)
-        b.cylinder((side * 0.235, -0.335, -0.79), (side * 0.235, -0.370, -0.79), 0.028, 0.024, "steel_dark", 8)
-        b.box((side * 0.235, -0.378, -0.79), (0.060, 0.016, 0.070), "metal_rust")
-    b.box((0.0, -0.008, -0.855), (0.060, 0.050, 0.060), "steel")
+        p1 = (side * 0.235, -0.335, -0.790)
+        b.cylinder(p0, p1, 0.020, 0.016, "steel_dark", 12)
+        b.cylinder(vmix(p0, p1, 0.22), vmix(p0, p1, 0.30), 0.022, 0.022, "steel", 10)
+        b.cylinder((side * 0.235, -0.335, -0.790), (side * 0.235, -0.370, -0.790), 0.026, 0.022, "steel_dark", 10)
+        b.box_beveled((side * 0.235, -0.378, -0.790), (0.056, 0.016, 0.066), "metal_rust", 0.004)
+    b.box_beveled((0.0, -0.010, -0.855), (0.060, 0.050, 0.060), "steel", 0.006)
+    if detail:
+        for z in (-0.140, -0.060, 0.020, 0.110):
+            for sx in (-0.044, 0.044):
+                _gun_screw_x(b, sx, 0.062, z, 0.0045, 0.004, "steel_light")
+        b.box_beveled((-0.160, 0.032, 0.045), (0.060, 0.008, 0.100), "barrel_green", 0.002)
 
 
-def _gun_rifle_30cal(b: ObjBuilder) -> None:
-    # Scoped marksman rifle: full stock, handguard, barrel bands, bolt, scope with mounts and sling.
-    b.beam((0.0, -0.072, 0.13), (0.0, -0.082, 0.44), 0.072, 0.110, 0.080, 0.174, "wood")
-    b.beam((0.0, -0.082, 0.44), (0.0, -0.082, 0.458), 0.082, 0.180, 0.082, 0.180, "steel_dark")
-    b.beam((0.0, 0.006, 0.23), (0.0, -0.024, 0.39), 0.050, 0.030, 0.056, 0.046, "wood_light")
-    b.beam((0.0, -0.034, 0.0), (0.0, -0.062, 0.14), 0.060, 0.072, 0.070, 0.098, "wood_dark")
-    b.beam((0.0, -0.098, 0.06), (0.0, -0.112, 0.22), 0.052, 0.052, 0.058, 0.088, "wood")
-    # Forend, upper handguard and finger grooves.
-    b.beam((0.0, -0.014, -0.04), (0.0, -0.008, -0.66), 0.064, 0.078, 0.052, 0.058, "wood")
-    b.beam((0.0, 0.024, -0.08), (0.0, 0.028, -0.60), 0.050, 0.036, 0.042, 0.028, "wood_light")
-    for sx in (-0.010, 0.010):
-        b.beam((sx, -0.044, -0.10), (sx, -0.038, -0.56), 0.018, 0.014, 0.016, 0.014, "wood_dark")
-    # Receiver, bolt, safety, magazine floorplate and trigger group.
-    b.box((0.0, 0.034, -0.04), (0.064, 0.080, 0.30), "steel_dark")
-    b.box((0.0, 0.078, 0.030), (0.046, 0.020, 0.21), "steel")
-    b.box((0.0, -0.050, 0.005), (0.054, 0.022, 0.16), "steel")
-    b.box((0.0, -0.062, -0.020), (0.050, 0.012, 0.085), "steel_dark")
-    b.cylinder((0.032, 0.046, 0.060), (0.060, 0.022, 0.085), 0.014, 0.011, "steel", 8)
-    b.ellipsoid((0.068, 0.016, 0.092), (0.020, 0.020, 0.020), "steel_light", 8, 5)
-    b.box((-0.032, 0.062, 0.020), (0.010, 0.028, 0.028), "steel_dark")
-    b.beam((0.0, -0.032, 0.022), (0.0, -0.064, 0.020), 0.018, 0.012, 0.018, 0.012, "steel_dark")
-    b.beam((0.0, -0.032, 0.112), (0.0, -0.064, 0.114), 0.018, 0.012, 0.018, 0.012, "steel_dark")
-    b.beam((0.0, -0.064, 0.020), (0.0, -0.068, 0.114), 0.020, 0.014, 0.020, 0.014, "steel_dark")
-    b.beam((0.0, -0.030, 0.066), (0.0, -0.060, 0.058), 0.013, 0.011, 0.012, 0.010, "steel")
-    # Barrel, muzzle crown, cleaning rod, bands, bayonet lug and front sight.
-    b.cylinder((0.0, 0.040, -0.18), (0.0, 0.038, -1.01), 0.020, 0.012, "steel_dark", 12)
-    b.ring((0.0, 0.038, -1.01), (0.0, 0.038, -1.06), 0.0165, 0.0095, "steel_light", 12, "steel_dark")
-    b.cylinder((0.0, 0.038, -1.015), (0.0, 0.038, -1.045), 0.007, 0.007, "steel_dark", 8)
-    b.cylinder((0.0, 0.004, -0.58), (0.0, 0.004, -0.99), 0.011, 0.007, "steel", 8)
-    for z in (-0.28, -0.48, -0.66):
-        b.cylinder((0.0, 0.012, z), (0.0, 0.012, z - 0.030), 0.041, 0.040, "steel", 12)
-        b.box((0.0, -0.030, z - 0.015), (0.024, 0.026, 0.022), "steel_dark")
-    b.box((0.0, 0.010, -0.99), (0.036, 0.060, 0.046), "steel_dark")
-    b.box((0.0, 0.068, -1.005), (0.030, 0.022, 0.055), "steel_dark")
-    for sx in (-0.020, 0.020):
-        b.box((sx, 0.086, -1.005), (0.008, 0.048, 0.055), "steel")
-    b.box((0.0, 0.108, -1.005), (0.048, 0.008, 0.055), "steel")
-    # Scope tube, bells, lenses, turrets, rings and mounts.
-    b.cylinder((0.0, 0.146, 0.17), (0.0, 0.146, -0.22), 0.027, 0.027, "steel_dark", 14)
-    b.cylinder((0.0, 0.146, -0.20), (0.0, 0.146, -0.285), 0.030, 0.041, "steel_dark", 14)
-    b.cylinder((0.0, 0.146, 0.15), (0.0, 0.146, 0.215), 0.030, 0.037, "steel_dark", 14)
-    b.ring((0.0, 0.146, -0.285), (0.0, 0.146, -0.295), 0.036, 0.031, "steel", 14, "glass_dark")
-    b.cylinder((0.0, 0.146, -0.298), (0.0, 0.146, -0.300), 0.032, 0.032, "glass_dark", 14)
-    b.cylinder((0.0, 0.146, 0.215), (0.0, 0.146, 0.222), 0.031, 0.031, "glass_dark", 14)
-    b.cylinder((0.0, 0.172, -0.04), (0.0, 0.202, -0.04), 0.017, 0.017, "steel", 10)
-    b.cylinder((0.0, 0.204, -0.04), (0.0, 0.210, -0.04), 0.020, 0.020, "steel_dark", 10)
-    b.cylinder((0.030, 0.146, -0.04), (0.058, 0.146, -0.04), 0.015, 0.015, "steel", 10)
-    b.cylinder((0.060, 0.146, -0.04), (0.066, 0.146, -0.04), 0.018, 0.018, "steel_dark", 10)
-    for z in (-0.15, 0.09):
-        b.ring((0.0, 0.146, z - 0.016), (0.0, 0.146, z + 0.016), 0.033, 0.026, "steel", 14)
-        b.box((0.0, 0.112, z), (0.034, 0.048, 0.030), "steel_dark")
-        b.box((0.0, 0.090, z), (0.052, 0.014, 0.040), "steel")
-    # Sling swivels and leather sling.
-    b.ring((-0.022, -0.140, 0.36), (0.022, -0.140, 0.36), 0.016, 0.010, "steel_dark", 10)
-    b.ring((-0.024, -0.050, -0.53), (0.020, -0.050, -0.53), 0.016, 0.010, "steel_dark", 10)
-    b.beam((0.0, -0.176, 0.32), (0.0, -0.092, -0.50), 0.012, 0.050, 0.012, 0.042, "leather")
+def _gun_rifle_30cal(b: ObjBuilder, detail: bool = False) -> None:
+    # Scoped marksman rifle: full stock, heavy barrel, top-mounted scope with turrets/lenses, sling.
+    seg = 20 if detail else 14
+    b.squircle_sweep(
+        [
+            ((0.0, -0.074, 0.452), 0.076, 0.118),
+            ((0.0, -0.078, 0.430), 0.080, 0.126),
+            ((0.0, -0.072, 0.390), 0.076, 0.120),
+            ((0.0, -0.064, 0.330), 0.068, 0.102),
+            ((0.0, -0.056, 0.260), 0.058, 0.080),
+            ((0.0, -0.052, 0.200), 0.048, 0.060),
+            ((0.0, -0.050, 0.145), 0.044, 0.054),
+            ((0.0, -0.042, 0.080), 0.052, 0.062),
+            ((0.0, -0.034, 0.010), 0.058, 0.066),
+            ((0.0, -0.026, -0.080), 0.060, 0.064),
+            ((0.0, -0.018, -0.240), 0.060, 0.058),
+            ((0.0, -0.012, -0.430), 0.056, 0.052),
+            ((0.0, -0.008, -0.600), 0.050, 0.046),
+            ((0.0, -0.008, -0.672), 0.044, 0.040),
+        ],
+        "wood",
+        seg,
+        2.45,
+    )
+    b.squircle_sweep(
+        [((0.0, -0.076, 0.452), 0.079, 0.123), ((0.0, -0.076, 0.462), 0.072, 0.115)],
+        "steel_dark",
+        seg,
+        2.45,
+    )
+    b.squircle_sweep(
+        [((0.0, 0.014, 0.220), 0.030, 0.010), ((0.0, 0.026, 0.290), 0.040, 0.014), ((0.0, 0.030, 0.380), 0.044, 0.014)],
+        "wood_light",
+        12,
+        2.1,
+    )
+    b.squircle_sweep(
+        [((0.0, 0.044, -0.100), 0.030, 0.019), ((0.0, 0.048, -0.250), 0.031, 0.020), ((0.0, 0.048, -0.470), 0.028, 0.018), ((0.0, 0.046, -0.610), 0.023, 0.013)],
+        "wood_light",
+        14,
+        2.25,
+    )
+    for sx in (-0.012, 0.012):
+        b.squircle_sweep(
+            [((sx, -0.048, -0.140), 0.012, 0.006), ((sx, -0.042, -0.310), 0.013, 0.006), ((sx, -0.034, -0.540), 0.010, 0.005)],
+            "wood_dark",
+            8,
+            2.0,
+        )
+    # Receiver, bolt, trigger group and floorplate.
+    b.squircle_sweep(
+        [
+            ((0.0, 0.042, 0.120), 0.030, 0.028),
+            ((0.0, 0.042, 0.090), 0.036, 0.034),
+            ((0.0, 0.042, 0.010), 0.040, 0.038),
+            ((0.0, 0.042, -0.100), 0.040, 0.038),
+            ((0.0, 0.040, -0.180), 0.038, 0.034),
+            ((0.0, 0.038, -0.210), 0.032, 0.030),
+        ],
+        "steel_dark",
+        seg,
+        3.3,
+    )
+    b.squircle_sweep(
+        [((0.0, 0.074, 0.094), 0.020, 0.010), ((0.0, 0.078, 0.000), 0.023, 0.011), ((0.0, 0.076, -0.140), 0.020, 0.010)],
+        "steel",
+        12,
+        2.5,
+    )
+    b.cylinder((0.018, 0.062, 0.054), (0.058, 0.030, 0.086), 0.013, 0.011, "steel", 12)
+    b.ellipsoid((0.066, 0.024, 0.096), (0.019, 0.018, 0.021), "steel_light", 12, 6)
+    b.cylinder((0.020, 0.068, 0.102), (0.020, 0.068, 0.066), 0.017, 0.016, "steel_dark", 12)
+    b.box_beveled((-0.018, 0.079, 0.086), (0.010, 0.026, 0.014), "steel_dark", 0.002)
+    _gun_trigger_guard(
+        b,
+        [
+            (0.0, -0.068, -0.042),
+            (0.0, -0.092, -0.034),
+            (0.0, -0.100, 0.000),
+            (0.0, -0.100, 0.052),
+            (0.0, -0.092, 0.094),
+            (0.0, -0.070, 0.114),
+        ],
+        "steel_dark",
+        0.0065,
+        10,
+    )
+    b.beam((0.0, -0.066, 0.040), (0.0, -0.086, 0.034), 0.010, 0.008, 0.008, 0.006, "steel")
+    b.box_beveled((0.0, -0.110, 0.026), (0.054, 0.014, 0.170), "steel", 0.005)
+    b.box_beveled((0.0, -0.112, 0.094), (0.036, 0.012, 0.034), "steel_dark", 0.003)
+    # Heavy barrel, muzzle crown/bore, cleaning rod, bands and bayonet lug.
+    b.cylinder((0.0, 0.036, -0.180), (0.0, 0.036, -0.960), 0.021, 0.013, "steel_dark", seg)
+    b.ring((0.0, 0.036, -0.960), (0.0, 0.036, -1.020), 0.0175, 0.0115, "steel", seg, "steel_dark")
+    b.ring((0.0, 0.036, -1.020), (0.0, 0.036, -1.058), 0.017, 0.008, "steel_light", seg, "steel_dark")
+    b.cylinder((0.0, 0.036, -0.995), (0.0, 0.036, -1.054), 0.0076, 0.0076, "steel_dark", 12)
+    b.cylinder((0.0, 0.004, -0.580), (0.0, 0.004, -0.980), 0.010, 0.009, "steel", 10)
+    b.box_beveled((0.0, 0.008, -0.988), (0.036, 0.058, 0.048), "steel_dark", 0.005)
+    b.box_beveled((0.0, 0.070, -0.985), (0.032, 0.022, 0.058), "steel_dark", 0.004)
+    for sx in (-0.021, 0.021):
+        b.box_beveled((sx, 0.090, -0.985), (0.008, 0.050, 0.058), "steel", 0.002)
+    b.box_beveled((0.0, 0.110, -0.985), (0.050, 0.008, 0.058), "steel", 0.002)
+    for z, rx, ry in ((-0.270, 0.062, 0.064), (-0.470, 0.060, 0.060), (-0.655, 0.052, 0.051)):
+        _gun_band_z(b, (0.0, -0.014, z), 0.017, rx, ry, "steel", seg, 2.45)
+        b.box_beveled((0.0, -0.070, z), (0.026, 0.030, 0.028), "steel_dark", 0.004)
+    # Scope: tube, objective/ocular bells, lenses, turrets, rings and mounts (axis y=0.146).
+    b.cylinder((0.0, 0.146, 0.180), (0.0, 0.146, -0.215), 0.0185, 0.0185, "steel_dark", seg)
+    b.squircle_sweep(
+        [((0.0, 0.146, -0.210), 0.020, 0.020), ((0.0, 0.146, -0.245), 0.026, 0.026), ((0.0, 0.146, -0.288), 0.032, 0.032), ((0.0, 0.146, -0.302), 0.031, 0.031)],
+        "steel_dark",
+        seg,
+        2.1,
+    )
+    b.squircle_sweep(
+        [((0.0, 0.146, 0.165), 0.020, 0.020), ((0.0, 0.146, 0.190), 0.025, 0.025), ((0.0, 0.146, 0.222), 0.024, 0.024), ((0.0, 0.146, 0.230), 0.022, 0.022)],
+        "steel_dark",
+        seg,
+        2.1,
+    )
+    b.ring((0.0, 0.146, -0.302), (0.0, 0.146, -0.310), 0.031, 0.025, "steel", seg, "glass_dark")
+    b.cylinder((0.0, 0.146, -0.300), (0.0, 0.146, -0.306), 0.025, 0.025, "glass_dark", 16)
+    b.cylinder((0.0, 0.146, 0.222), (0.0, 0.146, 0.228), 0.023, 0.023, "glass_dark", 16)
+    # Turrets with knurled caps.
+    b.cylinder((0.0, 0.164, -0.040), (0.0, 0.190, -0.040), 0.016, 0.016, "steel", 12)
+    b.cylinder((0.0, 0.190, -0.040), (0.0, 0.198, -0.040), 0.019, 0.019, "steel_dark", 12)
+    b.cylinder((0.0, 0.198, -0.040), (0.0, 0.204, -0.040), 0.014, 0.013, "steel_light", 10)
+    b.cylinder((0.018, 0.146, -0.040), (0.044, 0.146, -0.040), 0.015, 0.015, "steel", 12)
+    b.cylinder((0.044, 0.146, -0.040), (0.052, 0.146, -0.040), 0.018, 0.018, "steel_dark", 12)
+    for z in (-0.165, 0.090):
+        b.ring((0.0, 0.146, z - 0.015), (0.0, 0.146, z + 0.015), 0.0245, 0.0195, "steel", seg, "steel_dark")
+        b.box_beveled((0.0, 0.116, z), (0.030, 0.042, 0.032), "steel_dark", 0.004)
+        b.box_beveled((0.0, 0.092, z), (0.054, 0.014, 0.042), "steel", 0.003)
+        _gun_screw_x(b, 0.028, 0.092, z, 0.007, 0.004, "steel_dark")
+    # Sling swivels, leather sling, brass keeper and detail screws.
+    b.ring((-0.004, -0.200, 0.344), (0.004, -0.200, 0.344), 0.016, 0.009, "steel_dark", 10)
+    b.ring((-0.004, -0.062, -0.530), (0.004, -0.062, -0.530), 0.015, 0.009, "steel_dark", 10)
+    _gun_sling(
+        b,
+        [
+            ((0.0, -0.202, 0.336), 0.0),
+            ((0.0, -0.232, 0.180), 0.0),
+            ((0.0, -0.248, -0.030), 0.0),
+            ((0.0, -0.232, -0.250), 0.0),
+            ((0.0, -0.178, -0.420), 0.0),
+            ((0.0, -0.064, -0.528), 0.0),
+        ],
+        "leather",
+        10,
+    )
+    b.box_beveled((0.0, -0.164, 0.040), (0.020, 0.030, 0.036), "brass", 0.004)
+    if detail:
+        for sx in (-0.034, 0.034):
+            _gun_screw_x(b, sx, 0.042, -0.050, 0.0045, 0.004, "steel_light")
+        for z in (-0.090, 0.025, 0.350):
+            _gun_screw_z(b, 0.0, -0.060 if z < 0.2 else -0.078, z, 0.0045, 0.006, "steel")
+        for z in (0.090, 0.130):
+            b.box_beveled((0.0, -0.162, z), (0.030, 0.010, 0.016), "leather", 0.003)
+        # Knurled turret rings.
+        for k in range(8):
+            ang = k * math.pi / 4.0
+            b.box_beveled((math.cos(ang) * 0.019, 0.194, -0.040 + math.sin(ang) * 0.019), (0.0045, 0.005, 0.0045), "steel_dark", 0.001)
+
+
 
 
 def _basis_axes(x_axis: Vec3, y_axis: Vec3, z_axis: Vec3) -> Basis:
@@ -5779,23 +6327,33 @@ def _view(name: str, gun_fn, right_palm: Vec3, left_palm: Vec3) -> "callable":
     return build
 
 
+def _view_gun(name: str, gun_fn) -> "callable":
+    def build() -> ObjBuilder:
+        b = ObjBuilder(name)
+        gun_fn(b, True)
+        return b
+
+    return build
+
+
 def build_registry() -> "OrderedDict[str, callable]":
     """Return model filename stem -> builder callable for the full asset set."""
     reg: "OrderedDict[str, callable]" = OrderedDict()
 
-    # Weapon-only meshes (muzzle points -Z, stock +Z).
-    reg["rifle_m24"] = _part("rifle_m24", _gun_rifle_m24)
-    reg["pistol_1911"] = _part("pistol_1911", _gun_pistol_1911)
-    reg["mg_browning"] = _part("mg_browning", _gun_mg_browning)
-    reg["shotgun_12ga"] = _part("shotgun_12ga", _gun_shotgun_12ga)
-    reg["rifle_30cal"] = _part("rifle_30cal", _gun_rifle_30cal)
+    # Weapon-only world meshes (muzzle points -Z, stock +Z).
+    reg["rifle_m24"] = _part("rifle_m24", lambda b: _gun_rifle_m24(b, False))
+    reg["pistol_1911"] = _part("pistol_1911", lambda b: _gun_pistol_1911(b, False))
+    reg["mg_browning"] = _part("mg_browning", lambda b: _gun_mg_browning(b, False))
+    reg["shotgun_12ga"] = _part("shotgun_12ga", lambda b: _gun_shotgun_12ga(b, False))
+    reg["rifle_30cal"] = _part("rifle_30cal", lambda b: _gun_rifle_30cal(b, False))
 
-    # First-person view models with baked arms and hands.
-    reg["view_rifle_m24"] = _view("view_rifle_m24", _gun_rifle_m24, (0.0, -0.075, 0.07), (0.0, -0.030, -0.38))
-    reg["view_pistol_1911"] = _view("view_pistol_1911", _gun_pistol_1911, (0.0, -0.085, 0.055), (-0.035, -0.070, 0.070))
-    reg["view_mg_browning"] = _view("view_mg_browning", _gun_mg_browning, (0.055, 0.055, 0.295), (-0.055, 0.055, 0.295))
-    reg["view_shotgun_12ga"] = _view("view_shotgun_12ga", _gun_shotgun_12ga, (0.0, -0.075, 0.07), (0.0, -0.020, -0.38))
-    reg["view_rifle_30cal"] = _view("view_rifle_30cal", _gun_rifle_30cal, (0.0, -0.075, 0.065), (0.0, -0.030, -0.40))
+    # High-detail first-person weapon meshes (gun only; rigged first-person arms
+    # come from the selected mercenary's GLB character skeleton and PBR maps).
+    reg["view_rifle_m24"] = _view_gun("view_rifle_m24", _gun_rifle_m24)
+    reg["view_pistol_1911"] = _view_gun("view_pistol_1911", _gun_pistol_1911)
+    reg["view_mg_browning"] = _view_gun("view_mg_browning", _gun_mg_browning)
+    reg["view_shotgun_12ga"] = _view_gun("view_shotgun_12ga", _gun_shotgun_12ga)
+    reg["view_rifle_30cal"] = _view_gun("view_rifle_30cal", _gun_rifle_30cal)
 
     # Modular soldier parts and complete display/corpse figures.
     reg["ally_torso"] = _part("ally_torso", _ally_torso)
