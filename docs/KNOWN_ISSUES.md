@@ -54,7 +54,7 @@ playable solo and over local ENet LAN, but the following gaps are known.
   fictionally compressed historically inspired POIs (Sainte-Mère-Église town
   square, Pointe du Hoc battery ridge, Vire rail marshalling yard, La Fière
   causeway/farmstead) on one shared 2 km x 2 km battlefield with 18-defender
-  garrisons, 41 enterable buildings, 576 collidable props and 8,276-8,660
+  garrisons, 41 enterable buildings, 667 collidable props and 8,567-8,951
   MultiMesh instances, using `capture` and `extract` objectives plus an
   optional hold-`E` three-wave defense bonus. Additional data-driven objective kinds
   (plant/destroy, retrieve, rescue, etc.), encounter scripts, and JSON Schema
@@ -80,14 +80,17 @@ playable solo and over local ENet LAN, but the following gaps are known.
   The checked-in `site/Janus-Setup.exe` must be rebuilt whenever
   `tools/installer/Installer.cs` changes (see `docs/RELEASE_CHECKLIST.md`).
 - **Performance/visual QA:** Forward+ presentation, procedural/CC0 PBR assets,
-  2 km elevation terrain, 41 enterable buildings, weather, and particle/mesh/
-  MultiMesh budgets (<=9000 / graph <=3000) have automated structural tests and
-  local Forward+ probes across all four POIs, but no measured reference-
-  hardware 1080p 60 fps baseline/soak trace exists. Manual visual QA of the 2 km
-  map/POIs at gameplay resolution is still pending; known polish gaps are
-  planar field/mud overlays in close-up, heavy road-ribbon overlap at the
-  central star junction, simplified boxy bunker/rail geometry, brick-tinted
-  church walls and dark marsh water.
+  2 km elevation terrain (mesh-consistent grounding, water-carve protection,
+  feathered conforming ground/road overlays, merged road meshes with junction
+  caps and rural density detail layers), 41 enterable buildings, weather, and
+  particle/mesh/MultiMesh budgets (<=9000 / graph <=3000) have automated structural
+  tests and local Forward+ probes across all four POIs, but no measured
+  reference-hardware 1080p 60 fps baseline/soak trace exists. Manual visual QA of
+  the 2 km map/POIs at gameplay resolution is still pending; remaining polish
+  limits are feathered overlays rather than a true runtime terrain splat/alpha
+  layer at extreme grazing close-ups, simplified boxy bunker/rail procedural
+  geometry, flat procedural water shading up close, and simplified terrain/field
+  material variation.
 - **Save/profile management:** single local profile policy only; atomic
   writes/automatic backup recovery and the in-game `Profile / Saves &
   Diagnostics` screen (paths, load status, backup restore, new/delete profile,

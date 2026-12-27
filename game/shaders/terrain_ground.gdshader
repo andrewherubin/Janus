@@ -42,7 +42,7 @@ uniform float puddle_amount : hint_range(0.0, 1.0) = 0.10;
 uniform float wetness : hint_range(0.0, 1.0) = 0.25;
 uniform float rain_exposure : hint_range(0.0, 1.0) = 0.0;
 uniform float normal_strength = 0.9;
-uniform float macro_contrast = 0.26;
+uniform float macro_contrast = 0.16;
 uniform float distance_fade = 0.0042;
 uniform float distance_tint_strength = 0.38;
 uniform float sparkle = 0.18;
@@ -65,7 +65,7 @@ float hash21(vec2 p) {
 float value_noise(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
-	vec2 u = f * f * (3.0 - 2.0 * f);
+	vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
 	float a = hash21(i);
 	float b = hash21(i + vec2(1.0, 0.0));
 	float c = hash21(i + vec2(0.0, 1.0));
@@ -73,11 +73,17 @@ float value_noise(vec2 p) {
 	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
+vec2 rotate_noise(vec2 p) {
+	return vec2(p.x * 0.80 - p.y * 0.60, p.x * 0.60 + p.y * 0.80);
+}
+
 float fbm2(vec2 p) {
+	vec2 r = rotate_noise(p) + vec2(3.1, 1.7);
 	float v = 0.0;
-	v += 0.55 * value_noise(p);
-	v += 0.30 * value_noise(p * 2.07 + vec2(4.1, 9.2));
-	v += 0.15 * value_noise(p * 4.11 + vec2(-7.3, 3.4));
+	v += 0.52 * value_noise(r);
+	v += 0.28 * value_noise(rotate_noise(r * 2.03) + vec2(5.3, 1.7));
+	v += 0.14 * value_noise(rotate_noise(r * 4.01) + vec2(-3.1, 7.9));
+	v += 0.06 * value_noise(rotate_noise(r * 7.90) + vec2(1.3, -2.7));
 	return v;
 }
 
@@ -92,9 +98,14 @@ void fragment() {
 	vec2 dirt_uv = world_pos.xz * detail_scale * 0.84 + vec2(0.47, 0.19);
 	vec2 forest_uv = world_pos.xz * detail_scale * 0.93 + vec2(0.21, 0.57);
 
-	float macro_a = fbm2(macro_uv);
-	float macro_b = fbm2(macro_uv * 2.13 + vec2(13.7, 5.2));
-	float macro_c = fbm2(macro_uv * 0.46 + vec2(-4.1, 8.6));
+	vec2 macro_warp = vec2(
+		fbm2(macro_uv * 0.61 + vec2(1.7, 4.2)),
+		fbm2(macro_uv * 0.61 + vec2(8.3, 2.6))
+	) - 0.5;
+	vec2 warped_macro_uv = macro_uv + macro_warp * 1.05;
+	float macro_a = fbm2(warped_macro_uv);
+	float macro_b = fbm2(warped_macro_uv * 2.13 + vec2(13.7, 5.2));
+	float macro_c = fbm2(warped_macro_uv * 0.46 + vec2(-4.1, 8.6));
 
 	vec3 grass_alb = vec3(1.0);
 	vec3 mud_alb = vec3(1.0);
@@ -194,7 +205,7 @@ void fragment() {
 	// belts; stronger around the farmstead/woodland sector, softened in outer
 	// hills and on slopes.
 	float forest_noise = fbm2(macro_uv * 1.37 + vec2(7.3, 2.1)) * 0.55 + macro_c * 0.45;
-	float forest_weight = smoothstep(0.50, 0.74, forest_noise) * forest_amount;
+	float forest_weight = smoothstep(0.46, 0.80, forest_noise) * forest_amount;
 	forest_weight *= (1.0 - outer_grass * 0.82) * (1.0 - smoothstep(0.18, 0.42, slope));
 
 	vec3 albedo = mix(grass_col, forest_col, forest_weight);
@@ -202,8 +213,9 @@ void fragment() {
 	float surface_rough = mix(grass_r, forest_r, forest_weight);
 	float surface_ao = mix(grass_a, forest_a, forest_weight);
 
-	float mud_weight = smoothstep(0.56 - mud_amount * 0.34, 0.84 - mud_amount * 0.30, macro_b + slope * 0.55);
-	mud_weight = clamp(mud_weight + smoothstep(0.55, 0.9, macro_c) * mud_amount * 0.55, 0.0, 1.0);
+	float mud_weight = smoothstep(0.46, 0.86, macro_b + slope * 0.55);
+	mud_weight = clamp(mud_weight + smoothstep(0.50, 0.92, macro_c) * mud_amount * 0.45, 0.0, 1.0);
+	mud_weight *= mix(0.55, 1.0, mud_amount);
 	// Outer terrain stays grassier away from the playable lane.
 	mud_weight *= mix(1.0, 0.55, outer_grass);
 	mud_weight *= (1.0 - forest_weight * 0.55);
@@ -213,7 +225,7 @@ void fragment() {
 	surface_rough = mix(surface_rough, mud_r, mud_weight);
 	surface_ao = mix(surface_ao, mud_a, mud_weight);
 
-	float dirt_weight = clamp(smoothstep(0.60, 0.86, macro_a) * 0.42 + slope * 0.75, 0.0, 1.0);
+	float dirt_weight = clamp(smoothstep(0.52, 0.94, macro_a) * 0.34 + slope * 0.70, 0.0, 1.0);
 	dirt_weight *= mix(1.0, 0.5, outer_grass * 0.5);
 	dirt_weight *= (1.0 - forest_weight * 0.45);
 	albedo = mix(albedo, dirt_col, dirt_weight);
@@ -223,7 +235,7 @@ void fragment() {
 
 	// Exposed rock/cliff faces take over on steeper slopes and rugged patches.
 	float rock_weight = smoothstep(0.17, 0.44, slope);
-	rock_weight = clamp(rock_weight + smoothstep(0.68, 0.86, macro_b) * slope * 1.4, 0.0, 1.0);
+	rock_weight = clamp(rock_weight + smoothstep(0.64, 0.90, macro_b) * slope * 1.2, 0.0, 1.0);
 	rock_weight *= mix(0.70, 1.0, has_rock);
 	albedo = mix(albedo, rock_col, rock_weight);
 	normal_map = mix(normal_map, rock_n, rock_weight);
@@ -242,8 +254,8 @@ void fragment() {
 
 	// Standing water in flat hollows: darken, gloss and add fine ripple normal.
 	float flat_mask = smoothstep(0.16, 0.015, slope);
-	float puddle_noise = fbm2(world_pos.xz * 0.17 + vec2(3.7, 1.9));
-	float puddle_mask = smoothstep(0.58, 0.76, puddle_noise) * puddle_amount * flat_mask;
+	float puddle_noise = fbm2(warped_macro_uv * 0.52 + vec2(3.7, 1.9));
+	float puddle_mask = smoothstep(0.54, 0.80, puddle_noise) * puddle_amount * flat_mask;
 	puddle_mask *= mix(0.55, 1.0, wet);
 	vec3 puddle_tint = albedo * 0.38 + vec3(0.025, 0.035, 0.042);
 	albedo = mix(albedo, puddle_tint, puddle_mask);

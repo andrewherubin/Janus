@@ -51,10 +51,26 @@ three-wave counterattack for +25% XP.
   23 mud patches, 52 craters, 35 puddles, 6 hamlets, 18-point creek and a 176 m x 108 m
   flooded marsh pond.
 - Deterministic elevation: 16 m terrain mesh cells (128 x 128 quads / 32,768
-  triangles), 20 hills, 6 depressions, 83 graded pads, heights roughly -5.25 m to
-  +29.43 m, max grid grade ~31.3 deg under a 34 deg limit; sector centre heights:
-  village 12.01 m, battery ridge 25.39 m, rail yard 11.39 m, causeway farmstead
-  5.19 m, pond basin -5.25 m (water level -1.54 m).
+  triangles), 20 hills, 6 depressions, 83 graded pads, analytic relief roughly
+  -5.25 m to +29.43 m, max grid grade ~31.3 deg under a 34 deg limit; sector centre
+  heights: village 12.01 m, battery ridge 25.39 m, rail yard 11.39 m, causeway
+  farmstead 5.19 m, pond basin -5.25 m (water level -1.54 m). Runtime
+  `TerrainHeight.height_at` samples the same triangulated 16 m grid used by the
+  rendered/collision mesh (so grounding matches the visible surface between grid
+  vertices), and pond/creek carve protection keeps overlapping site pads from raising
+  the water basin; the parity fixture is mesh-sampled.
+- Surface conformance: fields, mud patches, craters, puddles, site pads and the merged
+  road network conform to the terrain triangles with feathered vertex-alpha edges
+  (`ground_patch.gdshader`); road segments are trimmed/merged into base/rut/puddle
+  meshes with junction caps at the central star junction and shared endpoints, while
+  pond/creek water uses depth-faded shorelines with the protected carved basin.
+- Rural density: 667 `EnvSolid_*` colliders across the map (trees, rocks, boulders,
+  deadwood, crates, barrels, ammo, ladders), 6 deterministic rural MultiMesh layers
+  (150 bocage hedgerows, 70 tree-line pines, ~31 orchard bushes, 50 stone-wall
+  segments, 45 fence segments, 48 telegraph poles) plus small colliding
+  checkpoint/wreck/ruin/farm clusters; crops capped at 2,050; total MultiMesh
+  instances 8,567-8,951 including depot rail sleepers (cap 9,000), measured graph
+  score up to ~2,702 (cap 3,000).
 - No exact historical unit orders of battle, road numbers, building names (beyond
   the landmark labels) or vehicle inventories are claimed; assets are the committed
   procedural models/textures plus the local CC0 Poly Haven environment set.

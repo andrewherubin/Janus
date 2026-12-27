@@ -252,11 +252,21 @@ func test_terrain_and_water_materials_follow_weather_wetness():
 		assert_is_not_null(dw.get_shader_parameter("water_roughness"))
 		assert_less(float(dw.get_shader_parameter("opacity")), 1.0, "water should keep a readable depth blend")
 
-	for kind in ["ground_grass", "ground_mud", "ground_dirt"]:
+	for kind in ["ground_grass", "ground_mud", "ground_dirt", "ground_gravel", "ground_cobble"]:
 		var gm: Material = mission._ground_patch_material(str(kind), Color(0.35, 0.36, 0.26))
-		assert_true(gm is ShaderMaterial, "ground patch kind %s should use terrain shader" % str(kind))
+		assert_true(gm is ShaderMaterial, "ground patch kind %s should use the conforming ground patch shader" % str(kind))
 		if gm is ShaderMaterial:
-			assert_eq((gm as ShaderMaterial).shader.resource_path, MissionScript.TERRAIN_SHADER_PATH)
+			var gsm := gm as ShaderMaterial
+			assert_eq(gsm.shader.resource_path, MissionScript.GROUND_PATCH_SHADER_PATH)
+			assert_true(gsm.shader.code.contains("ALPHA"), "ground patch shader should feather overlay edges")
+			assert_true(gsm.shader.code.contains("v_alpha"), "ground patch shader should read vertex alpha")
+			assert_greater_equal(float(gsm.get_shader_parameter("has_textures")), 0.5)
+			if str(kind) in ["ground_gravel", "ground_cobble"]:
+				assert_greater_equal(float(gsm.get_shader_parameter("has_single")), 0.5)
+				assert_is_not_null(gsm.get_shader_parameter("single_albedo"))
+			else:
+				assert_less(float(gsm.get_shader_parameter("single_mode")), 0.5)
+				assert_is_not_null(gsm.get_shader_parameter("grass_albedo"))
 	var fallback_palette: Dictionary = palette
 	assert_true(fallback_palette.has("fog_color"))
 	mission.free()
@@ -297,7 +307,7 @@ func test_water_feature_shader_geometry_reeds_and_avoid_zones():
 		if banks != null:
 			assert_true(banks.material_override is ShaderMaterial)
 			if banks.material_override is ShaderMaterial:
-				assert_eq((banks.material_override as ShaderMaterial).shader.resource_path, MissionScript.TERRAIN_SHADER_PATH)
+				assert_eq((banks.material_override as ShaderMaterial).shader.resource_path, MissionScript.GROUND_PATCH_SHADER_PATH)
 		for child in root.get_children():
 			assert_false(child is StaticBody3D or child is CollisionShape3D, "water must not add blocking collision")
 	var reeds := mission.get_node_or_null("PondReeds") as MultiMeshInstance3D

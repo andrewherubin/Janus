@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+import math
 from pathlib import Path
 
 import pytest
@@ -990,3 +991,56 @@ class TestElevationValidation:
         del elevation["pad_falloff_factor"]
         del elevation["water_carve"]
         validate_elevation(game_map, "Map")
+
+    def test_terrain_height_matches_sampled_mesh_grid_and_protects_water(self, real_maps):
+        game_map = _map(real_maps)
+        model = TerrainHeight(game_map)
+        assert model._mesh_steps == 128
+        half = model.half_extent
+        cell = model.cell_size
+        steps = model._mesh_steps
+        row = steps + 1
+        for x, z in [(-559.7, 521.3), (402.4, 628.1), (0.2, -0.3), (777.7, 311.2), (-1018.5, 1019.1)]:
+            fx = (x + half) / cell
+            fz = (z + half) / cell
+            ix = min(steps - 1, max(0, int(fx)))
+            iz = min(steps - 1, max(0, int(fz)))
+            u = fx - ix
+            v = fz - iz
+            i0 = iz * row + ix
+            h00 = model._mesh_grid[i0]
+            h10 = model._mesh_grid[i0 + 1]
+            h01 = model._mesh_grid[i0 + row]
+            h11 = model._mesh_grid[i0 + row + 1]
+            if u + v <= 1.0:
+                expected = h00 + u * (h10 - h00) + v * (h01 - h00)
+            else:
+                expected = h11 + (1.0 - u) * (h01 - h11) + (1.0 - v) * (h10 - h11)
+            assert model.height_at(x, z) == pytest.approx(expected, abs=1.0e-9)
+        # Outside the sampled playable grid the analytic height remains available.
+        assert model.height_at(half + 12.0, 0.0) == pytest.approx(model._analytic_height(half + 12.0, 0.0), abs=1.0e-9)
+        # Pond carving is protected from overlapping site pads: the interior basin
+        # stays under water level instead of being raised by the nearby farm pad.
+        pond = game_map["water"]["pond"]
+        cx, cz = pond["center"]
+        rx, rz = pond["radii"]
+        water = model.pond_water_level()
+        for frac in (0.5, 0.7, 0.82):
+            for step in range(12):
+                angle = step * math.pi / 6.0
+                x = cx + math.cos(angle) * rx * frac
+                z = cz + math.sin(angle) * rz * frac
+                assert model.height_at(x, z) < water - 0.2
+        assert model.height_at(460.0, 600.0) < 4.0
+        pond_map = copy.deepcopy(game_map)
+        pond_map["water"] = {"creek": pond_map["water"]["creek"]}
+        creek_model = TerrainHeight(pond_map)
+        assert creek_model.has_elevation
+        creek_x, creek_z = pond_map["water"]["creek"][0]
+        assert creek_model._water_protect_weight(creek_x, creek_z) > 0.0
+        no_water = copy.deepcopy(game_map)
+        no_water["water"] = {}
+        dry_model = TerrainHeight(no_water)
+        assert dry_model.pond_water_level() == 0.0
+        assert dry_model._water_protect_weight(0.0, 0.0) == 0.0
+        assert dry_model.height_at(0.0, 0.0) == pytest.approx(model.height_at(0.0, 0.0), abs=1.0e-9)

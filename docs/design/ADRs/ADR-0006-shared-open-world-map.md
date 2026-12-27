@@ -295,16 +295,21 @@ docs state explicitly what is inspired vs fictionalized.
 
 - Across the 4 km2 map: 67 roads, 47 fields (kept out of water/POI cores), 23 mud
   patches, 52 craters, 35 puddles, 6 hamlets, 18-point creek + pond; conforming
-  ground-overlay meshes are cached statically by terrain signature.
-- Environment scatter expanded to ~4,000 glTF MultiMesh instances (576 solid
-  `EnvSolid_*` colliders across sectors/rural map: fir trees 252, rocks/boulders
-  190, deadwood 23, crate/barrel/ammo/ladder 122) plus base crop (2,388), field
-  boundary (560), distant forest (360), perimeter treeline (520), pond reeds (160),
-  grass/rock/bush (1,960) and rail sleepers (384 in depot) MultiMesh scatter:
-  total **<= 9,000** MultiMesh instances (8,276-8,660 measured), **<= 3,000** static
-  body + direct-child graph score (up to ~2,559 measured), 576 env solids
-  (`>= 180` test floor); simple spatial grids speed accepted-point spacing, scatter
-  avoidance and road clearance.
+  furred ground-overlay meshes (`ground_patch.gdshader` vertex-alpha feathering,
+  superellipse/radial soft falloff) are cached statically by terrain signature;
+  roads are merged into base/rut/puddle meshes with trimmed polylines and junction
+  caps; runtime `TerrainHeight.height_at` samples the rendered 16 m mesh triangles
+  and pond/creek carve protection prevents site pads from raising the basin.
+- Environment scatter expanded with new rural detail layers (667 solid
+  `EnvSolid_*` colliders across sectors/rural map; 576 pre-polish) plus base crop
+  (2,050), field boundary (498), distant forest (360), perimeter treeline (520),
+  pond reeds (160), grass/rock/bush (1,960), rural layers (150 bocage, 70 tree
+  lines, ~31 orchards, 50 walls, 45 fences, 48 poles) and rail sleepers (384 in
+  depot) MultiMesh scatter: total **<= 9,000** MultiMesh instances (8,567-8,951
+  measured), **<= 3,000** static body + direct-child graph score (up to ~2,702
+  measured), 667 env solids (`>= 180` test floor); simple spatial grids speed
+  accepted-point spacing, scatter avoidance and road clearance; small colliding
+  rural checkpoint/wreck/ruin/farm clusters add authored detail.
 - New enterable building types/specs (church, townhouse, stone house, casemate,
   command post, large warehouse, engine shed, station, stone farmhouse, large barn,
   orchard cottage) with dimension-aware generic interiors, church bell tower/
@@ -326,6 +331,8 @@ docs state explicitly what is inspired vs fictionalized.
 Manual reference-GPU performance profiling/visual QA is still pending (local
 Forward+ 1600x900 probes of all POIs/interiors/rural/overview were inspected).
 Terrain is one cached mesh (no chunk streaming), outer terrain rim is visual/
-collision-bounded but not playable, AI remains direct steering without
-pathfinding/cover, and interiors are simplified single-material-style modular
-rooms rather than fully furnished historical reconstructions.
+collision-bounded but not playable (interior cells skipped so the coarser frame
+cannot poke through), AI remains direct steering without pathfinding/cover,
+interiors are simplified single-material-style modular rooms, ground overlays are
+feathered meshes rather than a runtime terrain splat, and bunker/rail/water
+shading remains simplified procedural work.

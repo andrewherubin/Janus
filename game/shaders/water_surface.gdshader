@@ -26,6 +26,8 @@ uniform float has_textures = 0.0;
 uniform float has_normals = 0.0;
 uniform float has_roughness = 0.0;
 
+varying float v_alpha;
+
 float hash21(vec2 p) {
 	p = fract(p * vec2(127.1, 311.7));
 	p += dot(p, p + 34.7);
@@ -33,6 +35,7 @@ float hash21(vec2 p) {
 }
 
 void vertex() {
+	v_alpha = COLOR.a;
 	vec3 world_v = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float wave = sin(world_v.x * 1.45 + TIME * ripple_speed * 7.0)
 		+ sin(world_v.z * 1.83 - TIME * ripple_speed * 5.6)
@@ -66,10 +69,13 @@ void fragment() {
 		tex_rough = clamp(texture(water_roughness, uv1 * 0.6 + vec2(0.11, 0.27)).r * 1.35, 0.06, 0.42);
 	}
 
-	// Faint procedural ripple so water still moves without textures.
-	float noise_a = sin(world_pos.x * 2.1 + TIME * ripple_speed * 4.0) * cos(world_pos.z * 2.6 - TIME * ripple_speed * 3.1);
-	float noise_b = sin(world_pos.z * 4.3 - TIME * ripple_speed * 5.2) * cos(world_pos.x * 3.7 + TIME * ripple_speed * 4.1);
-	normal_map = normalize(normal_map + vec3(noise_a * 0.05 * ripple_strength, noise_b * 0.05 * ripple_strength, 0.0));
+	// Faint procedural ripple so water still moves without textures. Keep the
+	// colour modulation broad and low-contrast so it does not read as a grid.
+	float wave_a = sin(world_pos.x * 0.42 + world_pos.z * 0.23 + TIME * ripple_speed * 1.6);
+	float wave_b = sin(world_pos.z * 0.36 - world_pos.x * 0.19 - TIME * ripple_speed * 1.1 + 1.7);
+	float noise_a = wave_a * 0.55 + wave_b * 0.45;
+	float noise_b = wave_b;
+	normal_map = normalize(normal_map + vec3(wave_a * 0.035 * ripple_strength, wave_b * 0.035 * ripple_strength, 0.0));
 
 	// Rain rings disturb the surface and lift specular sparkles.
 	if (rain_ripples > 0.01) {
@@ -82,7 +88,7 @@ void fragment() {
 		normal_map = normalize(normal_map);
 	}
 
-	float depth_mix = clamp(0.35 + noise_a * 0.22 + murk * 0.35, 0.0, 1.0);
+	float depth_mix = clamp(0.40 + noise_a * 0.07 + murk * 0.32, 0.0, 1.0);
 	vec3 water_col = mix(tinted_shallow, tinted_deep, depth_mix);
 	water_col = mix(water_col, mud_tint.rgb, murk * 0.35 * (1.0 - fresnel));
 
@@ -104,5 +110,5 @@ void fragment() {
 	AO = 0.85;
 	NORMAL_MAP = normal_map;
 	NORMAL_MAP_DEPTH = normal_strength;
-	ALPHA = clamp(opacity + fresnel * 0.10 + (1.0 - edge_fade) * 0.10, 0.0, 0.96);
+	ALPHA = clamp((opacity + fresnel * 0.10 + (1.0 - edge_fade) * 0.10) * clamp(v_alpha, 0.0, 1.0), 0.0, 0.96);
 }
