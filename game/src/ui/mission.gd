@@ -7697,20 +7697,37 @@ func _apply_enemy_damage_with_zone(enemy_index: int, hp: int, alive: bool, damag
 			mat.albedo_color = Color(0.62, 0.38, 0.26, 1.0) if ratio < 0.35 else Color(0.52, 0.58, 0.36, 1.0)
 			hp_bar.material_override = mat
 	if bool(enemy.get("use_models", false)):
-		var flash_mat := StandardMaterial3D.new()
-		flash_mat.albedo_color = Color(0.95, 0.35, 0.25, 1.0)
-		flash_mat.roughness = 0.85
-		var parts: Array = enemy.get("flash_parts", [])
-		for part in parts:
-			if is_instance_valid(part) and part is MeshInstance3D:
-				(part as MeshInstance3D).material_override = flash_mat
-		if is_inside_tree():
-			var flash_timer := get_tree().create_timer(0.08)
-			flash_timer.timeout.connect(func():
-				for part in parts:
-					if is_instance_valid(part) and part is MeshInstance3D:
-						(part as MeshInstance3D).material_override = null
-			)
+		var rig_root := enemy.get("root") as Node3D
+		var actor: CharacterActor = null
+		if rig_root != null and rig_root.has_meta("character_actor"):
+			actor = rig_root.get_meta("character_actor") as CharacterActor
+		if actor != null and actor.is_valid_actor():
+			var original_tint := actor.material_tint
+			var original_wetness := actor.wetness
+			actor.set_tint(Color(0.95, 0.35, 0.25, 1.0), original_wetness)
+			if is_inside_tree():
+				var flash_timer := get_tree().create_timer(0.08)
+				flash_timer.timeout.connect(func():
+					if is_instance_valid(actor):
+						actor.set_tint(original_tint, original_wetness)
+				)
+			else:
+				actor.set_tint(original_tint, original_wetness)
+		else:
+			var flash_mat := StandardMaterial3D.new()
+			flash_mat.albedo_color = Color(0.95, 0.35, 0.25, 1.0)
+			flash_mat.roughness = 0.85
+			var parts: Array = enemy.get("flash_parts", [])
+			for part in parts:
+				if is_instance_valid(part) and part is MeshInstance3D:
+					(part as MeshInstance3D).material_override = flash_mat
+			if is_inside_tree():
+				var flash_timer := get_tree().create_timer(0.08)
+				flash_timer.timeout.connect(func():
+					for part in parts:
+						if is_instance_valid(part) and part is MeshInstance3D:
+							(part as MeshInstance3D).material_override = null
+				)
 	else:
 		var body_mesh := enemy.get("mesh") as MeshInstance3D
 		if body_mesh != null and body_mesh.material_override is StandardMaterial3D:
