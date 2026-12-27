@@ -25,7 +25,7 @@ feature-complete V1. See [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md),
 | Area | Status |
 |---|---|
 | Pure-Python rules core (`core`, `content`, `platform_services`, `net`, `app`) | Implemented and tested |
-| Godot 4.8 client (Boot/Hub/Armory/Lobby/Mission/Results/Settings, 3D mission gameplay, local saves, real ENet LAN session flow) | Playable early playtest; audio/onboarding/settings depth/advanced AI/equipment economy incomplete |
+| Godot 4.8 client (Boot, tabbed command shell: Deploy/Mercenaries/Recruit/Contracts/Armory/Multiplayer, Lobby, Loading, Mission, Results, Settings, Profile; 3D mission gameplay, local saves, real ENet LAN session flow) | Playable early playtest; audio/onboarding/settings depth/advanced AI/equipment economy incomplete |
 | Content | 4 WWII missions across 4 large historically inspired POIs on one shared 2 km map, 5 weapons, 5 enemy/ally archetypes, 4 classes; ancient/medieval data is deferred/non-playable |
 | Imported/generated 3D models and PBR environment assets | Implemented (54 generated models + committed CC0 environment/character assets); primitive fallback remains if assets are missing |
 | Deterministic multiplayer session rules + harness (in-process) | Implemented and tested |
@@ -62,7 +62,9 @@ Current early-build notes:
 - Co-op is real ENet LAN play (host/join/lock-in/start in Lobby; 1 host + up to 6 clients). Matchmaking,
   reconnect, and full-gameplay replication are not implemented yet; automated
   headless ENet smoke passes, while a manual 2-PC LAN check is still pending.
-- Character/weapon animation, UI, and environment polish are still in progress.
+- Character/weapon animation, UI (tabbed Command Post/platforms/contracts map/
+  loading are implemented and GDScript-tested; manual visual/focus QA at
+  1280x720-1920x1080 is still pending), and environment polish are still in progress.
   A locally generated synthetic audio pass (52 WAVs: per-weapon/enemy fire,
   reloads, impacts, whiz-by, footsteps/jump/land, UI/cues, ambient beds and
   muted music layers), pooled 2D/3D audio manager, radio subtitles toggle and
@@ -83,12 +85,26 @@ Current early-build notes:
   host-authoritative validation; full player-side incoming armor/downed
   threshold parity remains incomplete.
   Equipment/inventory/economy is not implemented.
+- The Boot Play button opens the tabbed **Command Post**: **DEPLOY**
+  (mercenary platform bay + 6 LAN squad bays; lock in mercenary) ->
+  **MERCENARIES** (platform lineup, detail file, persisted era uniform/helmet/
+  class-kit appearance; early-build depth note) -> **RECRUIT** (3 candidates,
+  sign 1, roster cap 3, free refresh, no signing fee) -> **CONTRACTS** (custom-
+  drawn Cotentin tactical map with 4 historical WWII mission pins, hover/
+  click/keyboard selection, hidden risk/reward revealed on selection, refresh)
+  -> **ARMORY** (platform, class weapon equip/unequip, appearance, loadout/
+  readiness checklist, locked contract summary) -> **LOCK IN & DEPLOY** ->
+  loading screen (progress/status while mission scene/assets/content load;
+  headless fast path; failure retry/return to command) -> mission. A loud
+  **MULTIPLAYER** tab embeds the reusable LAN lobby (host/join, copyable
+  address, 4-step guide, live slots, lock-in/start through loading); the
+  standalone `lobby.tscn` screen remains reachable from Boot/Results.
 - First-run onboarding is a skippable Field Manual overlay (replayable from
-  Boot, Hub and the mission pause menu) plus in-mission contextual hints.
-  Profile / Saves & Diagnostics (Boot/Hub) manages the single local profile,
-  backup restore, recent journal and local-only diagnostics export; Results
-  explains outcome causes, completed/remaining objectives, survivors and lost
-  mercenaries.
+  Boot, Command Post and the mission pause menu) plus in-mission contextual
+  hints. Profile / Saves & Diagnostics (Boot/Command Post) manages the single
+  local profile, backup restore, recent journal and local-only diagnostics
+  export; Results explains outcome causes, completed/remaining objectives,
+  survivors and lost mercenaries.
 - Narrative voice consistently frames Janus as an interdimensional mercenary
   company pulling elite operators from their eras, currently contracted into
   occupied WWII Normandy; era pools currently expose WWII only.
@@ -146,7 +162,7 @@ game/src/platform_services/ Python local save system and logging
 game/src/net/               Python host-authoritative session state model + Godot ENet session wrapper
 game/src/app/               Python screen flow model + Godot game state/content/save services
 game/src/rules/             GDScript rules/data classes for the Godot runtime
-game/src/ui/                Godot scenes/scripts: Boot, Hub, Armory, Lobby, Mission, Results, Settings
+game/src/ui/                Godot scenes/scripts: Boot, tabbed command shell (hub.tscn: Deploy/Mercenaries/Recruit/Contracts/Armory/Multiplayer), platform bays, tactical contracts map, loading transition, Lobby, Mission, Results, Settings, Profile
 game/assets/models/         Generated OBJ + MTL 3D models (54 models)
 game/assets/environment/    Committed CC0 PBR environment textures/models + manifest
 game/assets/characters/     Committed CC0 rigged character GLBs + licenses/manifests

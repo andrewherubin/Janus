@@ -14,6 +14,18 @@ static func reward_multiplier_for_level(player_level: int) -> float:
 	return 1.0 + minf(MAX_REWARD_BONUS, float(level - 1) * 0.10)
 
 
+static func risk_label(contract: ContractData) -> String:
+	if contract == null or contract.difficulty_hidden:
+		return "???"
+	return "HARD" if contract.is_hard else "STANDARD"
+
+
+static func reward_label(contract: ContractData) -> String:
+	if contract == null or contract.reward_hidden:
+		return "???"
+	return "x%.2f" % contract.reward_multiplier
+
+
 static func _unique_mission_ids(mission_ids: Array) -> Array[String]:
 	var pool: Array[String] = []
 	for raw in mission_ids:

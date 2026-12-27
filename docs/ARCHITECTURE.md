@@ -47,8 +47,8 @@ game/
       transport.py              Pure-Python host-authoritative session model
       session_net.gd            Godot/ENet LAN session wrapper (host/join/lock-in/mission RPCs)
     app/
-      main.py                   Pure-Python screen flow state machine
-      game_state.gd             Godot runtime state/autoload
+      main.py                   Pure-Python screen flow state machine (Deploy/HUB -> Contracts -> Armory -> Loading -> Mission -> Results -> HUB)
+      game_state.gd             Godot runtime state/autoload (roster, recruit candidates, appearance customization, shell tab requests)
       content_service.gd        Godot content loader service (maps/missions/enemies)
       save_service.gd           Godot local save service
       net_smoke_driver.gd       Automated headless ENet smoke driver
@@ -60,10 +60,16 @@ game/
       story_copy.gd             Central company-voice briefing/onboarding/outcome copy catalog
       onboarding_rules.gd       Pure persisted onboarding state (seen/don't-show-again/replay)
       contextual_help.gd        Pure rate-limited in-mission hint selection
-    ui/                         Godot scenes/scripts: Boot, Hub, Armory, Lobby, Mission, Results, Settings, Profile, onboarding/field-manual overlay, shared UITheme + 3D mercenary model preview
+      strategic_map_rules.gd    Static Cotentin historical pin positions/labels for Contracts map
+      loading_rules.gd          Pure loading resource plan/progress/stage/failure helpers
+    ui/                         Godot scenes/scripts: Boot, tabbed Command shell (hub.tscn: Deploy/Mercenaries/Recruit/Contracts/Armory/Multiplayer tabs), platform bays, tactical contracts map, Loading, Lobby (reusable LobbyPanel), Mission, Results, Settings, Profile, onboarding/field-manual overlay, shared UITheme + 3D mercenary model preview
       battlefield_runtime.gd    LOD ambient battle actors, FX/feed hooks, host snapshot RPC
       profile.gd                Local-only profile/save/backup/journal/diagnostics screen
       onboarding_overlay.gd     Skippable onboarding + replayable field manual overlay
+      platform_bay.gd           Numbered platform bay (static unarmed 3D preview or open/remote placeholder)
+      tactical_map.gd           Custom-drawn Cotentin land/sea/roads/river/compass/pin map control
+      loading.gd / loading.tscn Full-screen loading transition (threaded preload/progress/timeout/failure/retry/handoff)
+      lobby_panel.gd            Reusable LAN lobby panel embedded in shell Multiplayer tab and lobby.tscn wrapper
   tests/
     unit/core/                  Module-level tests
     parity/                     Shared Python/GDScript golden fixtures (rewards, combat ballistics, terrain heights)
@@ -126,8 +132,11 @@ Additional enforced rules:
 - **Implemented:** Python core/content/platform/net/app modules tested via pytest,
   the deterministic in-process multiplayer harness, and branch coverage >= 95%.
   Runnable Godot 4.8 project with themed menu screens (shared `UITheme`,
-  3D mercenary model previews built from modular models, command-post Hub/Armory,
-  debrief Results, Lobby, Settings, local Profile/Saves & Diagnostics), a
+  3D mercenary platform bays/previews using rigged era characters and
+  modular fallbacks, tabbed command shell with Deploy/Mercenaries/Recruit/
+  Contracts/Armory/Multiplayer tabs, custom tactical contracts map, loading
+  transition, debrief Results, reusable Lobby panel, Settings, local
+  Profile/Saves & Diagnostics), a
   skippable first-run onboarding/field-manual overlay with in-mission contextual
   hints, a shared 2 km x 2 km historically inspired battlefield with four large POIs and
   data-defined mission sectors and 4 bound missions, deterministic playable

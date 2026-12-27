@@ -324,6 +324,34 @@ func test_preview_appearance_tint_and_weapon_helpers() -> void:
 	retained.clear()
 
 
+func test_preview_renders_once_on_change_and_disables_hidden_bay_rendering() -> void:
+	var preview := MercenaryModelPreview.new()
+	var merc := _make_preview_merc()
+	preview.set_merc(merc)
+	var viewport := preview.get_viewport_node()
+	assert_is_not_null(viewport)
+	assert_ne(viewport.render_target_update_mode, SubViewport.UPDATE_ALWAYS, "static platform previews must not continuously re-render")
+	assert_eq(viewport.render_target_update_mode, SubViewport.UPDATE_ONCE)
+	assert_false(preview.is_processing(), "static idle preview should not run _process every frame")
+	preview.set_render_active(false)
+	assert_false(preview.is_render_active())
+	assert_eq(viewport.render_target_update_mode, SubViewport.UPDATE_DISABLED)
+	preview.set_render_active(true)
+	assert_true(preview.is_render_active())
+	assert_eq(viewport.render_target_update_mode, SubViewport.UPDATE_ONCE)
+	preview.rotate_by(15.0)
+	assert_eq(viewport.render_target_update_mode, SubViewport.UPDATE_ONCE)
+	preview.set_showcase_animation("walk")
+	assert_true(preview.is_processing(), "explicit walk showcase enables processing")
+	preview.set_showcase_animation("idle")
+	assert_false(preview.is_processing())
+	preview.set_auto_rotate(true)
+	assert_true(preview.is_processing(), "auto-rotate explicitly opts into processing")
+	preview.set_auto_rotate(false)
+	assert_false(preview.is_processing())
+	preview.free()
+
+
 func test_preview_rebuild_releases_shared_asset_materials_cleanly() -> void:
 	var merc_a := MercenaryData.new("shared-preview-a", "vanguard", "common", 1)
 	var merc_b := MercenaryData.new("shared-preview-a", "vanguard", "common", 1)

@@ -42,15 +42,15 @@ func _build_ui() -> void:
 		StoryCopy.PROFILE_SUBTITLE
 	)
 	var header_right := header["right"] as HBoxContainer
-	var hub_btn := UITheme.make_button("Back to Hub", "secondary", Vector2(122.0, 38.0))
+	var hub_btn := UITheme.make_button("Back to Command", "secondary", Vector2(140.0, 38.0))
 	hub_btn.name = "BackToHubButton"
-	hub_btn.tooltip_text = "Return to the Hub roster."
-	hub_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://game/src/ui/hub.tscn"))
+	hub_btn.tooltip_text = "Return to the tabbed command post."
+	hub_btn.pressed.connect(func() -> void: UITheme.change_scene(self, "res://game/src/ui/hub.tscn"))
 	header_right.add_child(hub_btn)
 	var menu_btn := UITheme.make_button("Main Menu", "ghost", Vector2(98.0, 38.0))
 	menu_btn.name = "MainMenuButton"
 	menu_btn.tooltip_text = "Return to the main menu."
-	menu_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://game/src/ui/boot.tscn"))
+	menu_btn.pressed.connect(func() -> void: UITheme.change_scene(self, "res://game/src/ui/boot.tscn"))
 	header_right.add_child(menu_btn)
 
 	var body := HBoxContainer.new()
@@ -361,4 +361,4 @@ func _on_export_diagnostics() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
-		get_tree().change_scene_to_file("res://game/src/ui/hub.tscn")
+		UITheme.change_scene(self, "res://game/src/ui/hub.tscn")

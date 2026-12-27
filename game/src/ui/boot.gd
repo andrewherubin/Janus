@@ -202,9 +202,9 @@ func _build_ui() -> void:
 	left.add_child(left_spacer)
 	var hint_panel := UITheme.make_panel("rail", 10)
 	hint_panel.name = "BootStartHintPanel"
-	var hint_text := "Tip: start in Hub, recruit a merc, then deploy from Armory."
+	var hint_text := "Tip: Command Post flow - Deploy lock-in -> Contracts -> Armory -> mission."
 	if not has_roster:
-		hint_text = "START HERE: Click Play / Hub -> Recruit a mercenary -> Deploy."
+		hint_text = "START HERE: Play / Command -> Recruit a mercenary -> lock in on Deploy."
 	var hint := UITheme.make_label(hint_text, UITheme.FONT_SMALL, UITheme.COLOR_GOLD_BRIGHT, true)
 	hint.name = "StartHint"
 	hint_panel.add_child(hint)
@@ -254,7 +254,7 @@ func _build_ui() -> void:
 	else:
 		boot_preview.visible = false
 		boot_preview.set_merc(null)
-		op_summary.text = "No active mercenary yet.\nOpen the Hub to recruit your first operative."
+		op_summary.text = "No active mercenary yet.\nOpen the Command Post to recruit your first operative."
 
 	# Right: main menu
 	var right_panel := UITheme.make_panel("modal", 16)
@@ -275,23 +275,23 @@ func _build_ui() -> void:
 	right.add_child(menu_title)
 	right.add_child(UITheme.make_divider(Color(0.52, 0.45, 0.27, 0.75)))
 
-	var play := _make_button("START HERE - Play / Hub" if not has_roster else "Play / Hub", true)
+	var play := _make_button("START HERE - Play / Command" if not has_roster else "Play / Command", true)
 	play.name = "PlayButton"
 	play.custom_minimum_size = Vector2(280.0, 50.0)
-	play.tooltip_text = "Open the Hub to manage your roster and deploy."
-	play.pressed.connect(func(): get_tree().change_scene_to_file("res://game/src/ui/hub.tscn"))
+	play.tooltip_text = "Open the tabbed command post: Deploy, Mercenaries, Recruit, Contracts, Armory and Multiplayer."
+	play.pressed.connect(func() -> void: UITheme.change_scene(self, "res://game/src/ui/hub.tscn"))
 	right.add_child(play)
 
 	var multi := _make_button("Multiplayer Lobby", false)
 	multi.name = "LobbyButton"
 	multi.tooltip_text = "Host or join a LAN co-op session."
-	multi.pressed.connect(func(): get_tree().change_scene_to_file("res://game/src/ui/lobby.tscn"))
+	multi.pressed.connect(func() -> void: UITheme.change_scene(self, "res://game/src/ui/lobby.tscn"))
 	right.add_child(multi)
 
 	var settings := _make_button("Settings / Controls", false)
 	settings.name = "SettingsButton"
 	settings.tooltip_text = "Review controls and tune local preferences."
-	settings.pressed.connect(func(): get_tree().change_scene_to_file("res://game/src/ui/settings.tscn"))
+	settings.pressed.connect(func() -> void: UITheme.change_scene(self, "res://game/src/ui/settings.tscn"))
 	right.add_child(settings)
 
 	var field_manual := _make_button("Field Manual / Training", false)
@@ -303,7 +303,7 @@ func _build_ui() -> void:
 	var profile_btn := _make_button("Profile / Saves & Diagnostics", false)
 	profile_btn.name = "ProfileButton"
 	profile_btn.tooltip_text = "Manage the local profile, backups, journal and diagnostics."
-	profile_btn.pressed.connect(func(): get_tree().change_scene_to_file("res://game/src/ui/profile.tscn"))
+	profile_btn.pressed.connect(func() -> void: UITheme.change_scene(self, "res://game/src/ui/profile.tscn"))
 	right.add_child(profile_btn)
 
 	var menu_divider := UITheme.make_divider()
