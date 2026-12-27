@@ -15,6 +15,13 @@ const RECOIL_GROWTH_CAP: float = 1.6
 const RECOIL_PATTERN: Array[float] = [0.35, -0.45, 0.55, -0.45]
 const CROUCH_SPREAD_SCALE: float = 0.80
 const RECOIL_SNAP_EPSILON: float = 0.001
+const DEFAULT_BULLET_SPEED: float = 600.0
+const DEFAULT_BULLET_GRAVITY: float = 9.81
+const DEFAULT_BULLET_DRAG: float = 0.0
+const DEFAULT_PROJECTILE_LIFETIME: float = 1.2
+const DEFAULT_PROJECTILE_RANGE: float = 360.0
+const PROJECTILE_EPSILON: float = 1.0e-9
+const GROUND_HIT_ITERATIONS: int = 24
 
 const ZONE_MULTIPLIERS := {
 	"head": HEADSHOT_MULTIPLIER,
@@ -29,6 +36,7 @@ const WEAPON_PARAM_DEFAULTS := {
 	"recoil": 0.3,
 	"recoil_vertical": 1.5,
 	"recoil_horizontal": 0.5,
+	"recoil_horizontal_bias": 0.0,
 	"recoil_recovery": 9.0,
 	"recoil_growth": 0.08,
 	"spread_hip": 1.0,
@@ -41,6 +49,11 @@ const WEAPON_PARAM_DEFAULTS := {
 	"falloff_min": 0.6,
 	"pellet_count": 1,
 	"automatic": false,
+	"bullet_speed": DEFAULT_BULLET_SPEED,
+	"bullet_gravity": DEFAULT_BULLET_GRAVITY,
+	"bullet_drag": DEFAULT_BULLET_DRAG,
+	"projectile_lifetime": DEFAULT_PROJECTILE_LIFETIME,
+	"projectile_range": DEFAULT_PROJECTILE_RANGE,
 }
 
 const HITBOX_SHAPES := [
@@ -109,7 +122,8 @@ static func recoil_impulse(
 	recoil_growth: float,
 	shot_index: int,
 	aim_blend: float,
-	horizontal_roll: float
+	horizontal_roll: float,
+	horizontal_bias: float = 0.0
 ) -> Dictionary:
 	var index: int = maxi(0, shot_index)
 	var growth: float = maxf(0.0, recoil_growth)
@@ -117,10 +131,11 @@ static func recoil_impulse(
 	var aim: float = clamp_value(aim_blend, 0.0, 1.0)
 	var pattern: float = RECOIL_PATTERN[index % RECOIL_PATTERN.size()]
 	var roll: float = clamp_value(horizontal_roll, -1.0, 1.0)
+	var bias: float = clamp_value(horizontal_bias, -1.0, 1.0)
 	var vertical_scale: float = 1.0 - aim * (1.0 - ADS_RECOIL_VERTICAL_SCALE)
 	var horizontal_scale: float = 1.0 - aim * (1.0 - ADS_RECOIL_HORIZONTAL_SCALE)
 	var vertical: float = recoil_vertical * sustained * vertical_scale
-	var horizontal: float = recoil_horizontal * sustained * (pattern * 0.55 + roll * 0.45) * horizontal_scale
+	var horizontal: float = recoil_horizontal * sustained * (pattern * 0.55 + roll * 0.45 + bias) * horizontal_scale
 	return {"vertical": vertical, "horizontal": horizontal}
 
 
@@ -341,3 +356,173 @@ static func apply_spread(forward: Vector3, spread_deg: float, rng: RandomNumberG
 	if rng == null or spread_deg <= 0.0:
 		return forward.normalized()
 	return apply_spread_direction(forward, spread_deg, rng.randf(), rng.randf())
+
+
+static func locate_hit_segment(start: Vector3, end: Vector3, target_pos: Vector3, target_yaw_deg: float, alive: bool = true) -> Dictionary:
+	if not alive:
+		return {}
+	var segment: Vector3 = end - start
+	var length: float = segment.length()
+	if length <= PROJECTILE_EPSILON:
+		return {}
+	return locate_hit(start, segment / length, target_pos, target_yaw_deg, length, alive)
+
+
+static func initial_projectile_velocity(direction: Vector3, speed: float) -> Vector3:
+	var fwd: Vector3 = direction.normalized()
+	if fwd.length() < 0.5:
+		fwd = Vector3(0.0, 0.0, -1.0)
+	return fwd * maxf(0.0, speed)
+
+
+static func advance_projectile(
+	position: Vector3,
+	velocity: Vector3,
+	delta: float,
+	gravity: float = DEFAULT_BULLET_GRAVITY,
+	drag: float = DEFAULT_BULLET_DRAG
+) -> Dictionary:
+	var dt: float = maxf(0.0, delta)
+	var g: float = maxf(0.0, gravity)
+	var k: float = maxf(0.0, drag)
+	if dt <= 0.0:
+		return {"position": position, "velocity": velocity}
+	var ay: float = -g
+	if k <= PROJECTILE_EPSILON:
+		var half_dt2: float = 0.5 * dt * dt
+		var new_pos_flat: Vector3 = Vector3(position.x + velocity.x * dt, position.y + velocity.y * dt + ay * half_dt2, position.z + velocity.z * dt)
+		var new_vel_flat: Vector3 = Vector3(velocity.x, velocity.y + ay * dt, velocity.z)
+		return {"position": new_pos_flat, "velocity": new_vel_flat}
+	var decay: float = exp(-k * dt)
+	var factor: float = (1.0 - decay) / k
+	var pos_factor: float = (dt - factor) / k
+	var new_pos: Vector3 = Vector3(
+		position.x + velocity.x * factor,
+		position.y + velocity.y * factor + ay * pos_factor,
+		position.z + velocity.z * factor
+	)
+	var new_vel: Vector3 = Vector3(velocity.x * decay, velocity.y * decay + ay * factor, velocity.z * decay)
+	return {"position": new_pos, "velocity": new_vel}
+
+
+static func projectile_reach_time(distance: float, speed: float, drag: float = DEFAULT_BULLET_DRAG) -> Variant:
+	var dist: float = maxf(0.0, distance)
+	var v: float = maxf(0.0, speed)
+	var k: float = maxf(0.0, drag)
+	if v <= PROJECTILE_EPSILON:
+		if dist <= 0.0:
+			return 0.0
+		return null
+	if dist <= 0.0:
+		return 0.0
+	if k <= PROJECTILE_EPSILON:
+		return dist / v
+	var ratio: float = dist * k / v
+	if ratio >= 1.0:
+		return null
+	return -log(1.0 - ratio) / k
+
+
+static func projectile_drop_at_distance(
+	distance: float,
+	speed: float,
+	gravity: float = DEFAULT_BULLET_GRAVITY,
+	drag: float = DEFAULT_BULLET_DRAG
+) -> Variant:
+	var flight: Variant = projectile_reach_time(distance, speed, drag)
+	if flight == null:
+		return null
+	var t: float = float(flight)
+	var g: float = maxf(0.0, gravity)
+	var k: float = maxf(0.0, drag)
+	if k <= PROJECTILE_EPSILON:
+		return 0.5 * g * t * t
+	var factor: float = (1.0 - exp(-k * t)) / k
+	return g * (t - factor) / k
+
+
+static func simulate_projectile(
+	origin: Vector3,
+	direction: Vector3,
+	speed: float,
+	gravity: float = DEFAULT_BULLET_GRAVITY,
+	drag: float = DEFAULT_BULLET_DRAG,
+	delta: float = 0.05,
+	max_time: float = 2.0,
+	max_range: float = 1000.0,
+	ground_y: Variant = null
+) -> Dictionary:
+	var pos: Vector3 = origin
+	var vel: Vector3 = initial_projectile_velocity(direction, speed)
+	var samples: Array[Vector3] = [pos]
+	var times: Array[float] = [0.0]
+	var t: float = 0.0
+	var travelled: float = 0.0
+	var hit_ground: bool = false
+	var step_dt: float = maxf(1.0e-4, delta)
+	var limit_t: float = maxf(0.0, max_time)
+	var limit_r: float = maxf(0.0, max_range)
+	var has_ground: bool = ground_y != null
+	var ground: float = float(ground_y) if has_ground else 0.0
+	while t < limit_t - PROJECTILE_EPSILON and travelled < limit_r - PROJECTILE_EPSILON:
+		var dt: float = minf(step_dt, limit_t - t)
+		var nxt: Dictionary = advance_projectile(pos, vel, dt, gravity, drag)
+		var new_pos: Vector3 = nxt["position"]
+		var new_vel: Vector3 = nxt["velocity"]
+		var seg_len: float = (new_pos - pos).length()
+		if seg_len <= PROJECTILE_EPSILON:
+			break
+		var end_dt: float = dt
+		var hit_ground_step: bool = false
+		if has_ground and new_pos.y <= ground:
+			var lo: float = 0.0
+			var hi: float = dt
+			for _i in range(GROUND_HIT_ITERATIONS):
+				var mid: float = 0.5 * (lo + hi)
+				var mid_pos: Vector3 = advance_projectile(pos, vel, mid, gravity, drag)["position"]
+				if mid_pos.y <= ground:
+					hi = mid
+				else:
+					lo = mid
+			var grounded: Dictionary = advance_projectile(pos, vel, hi, gravity, drag)
+			var hit_pos: Vector3 = grounded["position"]
+			if hit_pos.y > ground:
+				hit_pos = Vector3(hit_pos.x, ground, hit_pos.z)
+			end_dt = hi
+			new_pos = hit_pos
+			new_vel = grounded["velocity"]
+			seg_len = (new_pos - pos).length()
+			hit_ground_step = true
+		var remaining: float = limit_r - travelled
+		var hit_range_step: bool = false
+		if seg_len >= remaining:
+			var frac: float = clamp_value(remaining / seg_len, 0.0, 1.0)
+			if frac < 1.0 - PROJECTILE_EPSILON:
+				var clipped: Dictionary = advance_projectile(pos, vel, end_dt * frac, gravity, drag)
+				new_pos = clipped["position"]
+				new_vel = clipped["velocity"]
+				end_dt *= frac
+				seg_len = remaining
+				hit_ground_step = false
+			hit_range_step = true
+			seg_len = minf(seg_len, remaining)
+		pos = new_pos
+		vel = new_vel
+		t += end_dt
+		travelled = minf(limit_r, travelled + seg_len)
+		samples.append(pos)
+		times.append(t)
+		if hit_ground_step:
+			hit_ground = true
+			break
+		if hit_range_step:
+			break
+	return {
+		"samples": samples,
+		"times": times,
+		"end_position": pos,
+		"end_velocity": vel,
+		"flight_time": t,
+		"distance": travelled,
+		"hit_ground": hit_ground,
+	}

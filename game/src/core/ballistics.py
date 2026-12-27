@@ -20,6 +20,13 @@ RECOIL_GROWTH_CAP = 1.6
 RECOIL_PATTERN: Tuple[float, ...] = (0.35, -0.45, 0.55, -0.45)
 CROUCH_SPREAD_SCALE = 0.80
 RECOIL_SNAP_EPSILON = 0.001
+DEFAULT_BULLET_SPEED = 600.0
+DEFAULT_BULLET_GRAVITY = 9.81
+DEFAULT_BULLET_DRAG = 0.0
+DEFAULT_PROJECTILE_LIFETIME = 1.2
+DEFAULT_PROJECTILE_RANGE = 360.0
+PROJECTILE_EPSILON = 1.0e-9
+GROUND_HIT_ITERATIONS = 24
 
 ZONE_MULTIPLIERS: Dict[str, float] = {
     "head": HEADSHOT_MULTIPLIER,
@@ -34,6 +41,7 @@ WEAPON_PARAM_DEFAULTS: Dict[str, Any] = {
     "recoil": 0.3,
     "recoil_vertical": 1.5,
     "recoil_horizontal": 0.5,
+    "recoil_horizontal_bias": 0.0,
     "recoil_recovery": 9.0,
     "recoil_growth": 0.08,
     "spread_hip": 1.0,
@@ -46,6 +54,11 @@ WEAPON_PARAM_DEFAULTS: Dict[str, Any] = {
     "falloff_min": 0.6,
     "pellet_count": 1,
     "automatic": False,
+    "bullet_speed": DEFAULT_BULLET_SPEED,
+    "bullet_gravity": DEFAULT_BULLET_GRAVITY,
+    "bullet_drag": DEFAULT_BULLET_DRAG,
+    "projectile_lifetime": DEFAULT_PROJECTILE_LIFETIME,
+    "projectile_range": DEFAULT_PROJECTILE_RANGE,
 }
 
 HITBOX_SHAPES: Tuple[Dict[str, Any], ...] = (
@@ -115,6 +128,7 @@ def recoil_impulse(
     shot_index: int,
     aim_blend: float,
     horizontal_roll: float,
+    horizontal_bias: float = 0.0,
 ) -> Dict[str, float]:
     """Per-shot recoil impulse in degrees, deterministic for fixed roll."""
     index = max(0, int(shot_index))
@@ -123,13 +137,14 @@ def recoil_impulse(
     aim = clamp(float(aim_blend), 0.0, 1.0)
     pattern = RECOIL_PATTERN[index % len(RECOIL_PATTERN)]
     roll = clamp(float(horizontal_roll), -1.0, 1.0)
+    bias = clamp(float(horizontal_bias), -1.0, 1.0)
     vertical_scale = 1.0 - aim * (1.0 - ADS_RECOIL_VERTICAL_SCALE)
     horizontal_scale = 1.0 - aim * (1.0 - ADS_RECOIL_HORIZONTAL_SCALE)
     vertical = float(recoil_vertical) * sustained * vertical_scale
     horizontal = (
         float(recoil_horizontal)
         * sustained
-        * (pattern * 0.55 + roll * 0.45)
+        * (pattern * 0.55 + roll * 0.45 + bias)
         * horizontal_scale
     )
     return {"vertical": vertical, "horizontal": horizontal}
@@ -388,3 +403,191 @@ def apply_spread_direction(
         _vec_scale(up, tangent * math.sin(roll)),
     )
     return _normalize(_vec_add(fwd, offset))
+
+
+def locate_hit_segment(
+    start: Sequence[float],
+    end: Sequence[float],
+    target_pos: Sequence[float],
+    target_yaw_deg: float,
+    alive: bool = True,
+) -> Optional[Dict[str, Any]]:
+    """Intersect a swept world segment against enemy-local hit zones."""
+    if not alive:
+        return None
+    start_v = (float(start[0]), float(start[1]), float(start[2]))
+    end_v = (float(end[0]), float(end[1]), float(end[2]))
+    segment = _vec_sub(end_v, start_v)
+    length = _vec_length(segment)
+    if length <= PROJECTILE_EPSILON:
+        return None
+    direction = _vec_scale(segment, 1.0 / length)
+    return locate_hit(start_v, direction, target_pos, target_yaw_deg, length, alive)
+
+
+def initial_projectile_velocity(direction: Sequence[float], speed: float) -> Vec3:
+    """Convert aim direction and muzzle speed into initial projectile velocity."""
+    fwd = _normalize(direction)
+    scalar = max(0.0, float(speed))
+    return _vec_scale(fwd, scalar)
+
+
+def advance_projectile(
+    position: Sequence[float],
+    velocity: Sequence[float],
+    delta: float,
+    gravity: float = DEFAULT_BULLET_GRAVITY,
+    drag: float = DEFAULT_BULLET_DRAG,
+) -> Dict[str, Vec3]:
+    """Exact analytic motion step for linear drag plus constant gravity."""
+    pos = (float(position[0]), float(position[1]), float(position[2]))
+    vel = (float(velocity[0]), float(velocity[1]), float(velocity[2]))
+    dt = max(0.0, float(delta))
+    g = max(0.0, float(gravity))
+    k = max(0.0, float(drag))
+    if dt <= 0.0:
+        return {"position": pos, "velocity": vel}
+    ay = -g
+    if k <= PROJECTILE_EPSILON:
+        half_dt2 = 0.5 * dt * dt
+        new_pos = (
+            pos[0] + vel[0] * dt,
+            pos[1] + vel[1] * dt + ay * half_dt2,
+            pos[2] + vel[2] * dt,
+        )
+        new_vel = (vel[0], vel[1] + ay * dt, vel[2])
+        return {"position": new_pos, "velocity": new_vel}
+    decay = math.exp(-k * dt)
+    factor = (1.0 - decay) / k
+    pos_factor = (dt - factor) / k
+    new_pos = (
+        pos[0] + vel[0] * factor,
+        pos[1] + vel[1] * factor + ay * pos_factor,
+        pos[2] + vel[2] * factor,
+    )
+    new_vel = (vel[0] * decay, vel[1] * decay + ay * factor, vel[2] * decay)
+    return {"position": new_pos, "velocity": new_vel}
+
+
+def projectile_reach_time(distance: float, speed: float, drag: float = DEFAULT_BULLET_DRAG) -> Optional[float]:
+    """Time for a horizontal launch to cover ``distance``; None if unreachable."""
+    dist = max(0.0, float(distance))
+    v = max(0.0, float(speed))
+    k = max(0.0, float(drag))
+    if v <= PROJECTILE_EPSILON:
+        if dist <= 0.0:
+            return 0.0
+        return None
+    if dist <= 0.0:
+        return 0.0
+    if k <= PROJECTILE_EPSILON:
+        return dist / v
+    ratio = dist * k / v
+    if ratio >= 1.0:
+        return None
+    return -math.log(1.0 - ratio) / k
+
+
+def projectile_drop_at_distance(
+    distance: float,
+    speed: float,
+    gravity: float = DEFAULT_BULLET_GRAVITY,
+    drag: float = DEFAULT_BULLET_DRAG,
+) -> Optional[float]:
+    """Vertical drop in metres for a level shot at a given horizontal distance."""
+    flight = projectile_reach_time(distance, speed, drag)
+    if flight is None:
+        return None
+    g = max(0.0, float(gravity))
+    k = max(0.0, float(drag))
+    if k <= PROJECTILE_EPSILON:
+        return 0.5 * g * flight * flight
+    factor = (1.0 - math.exp(-k * flight)) / k
+    return g * (flight - factor) / k
+
+
+def simulate_projectile(
+    origin: Sequence[float],
+    direction: Sequence[float],
+    speed: float,
+    gravity: float = DEFAULT_BULLET_GRAVITY,
+    drag: float = DEFAULT_BULLET_DRAG,
+    delta: float = 0.05,
+    max_time: float = 2.0,
+    max_range: float = 1000.0,
+    ground_y: Optional[float] = None,
+) -> Dict[str, Any]:
+    """Sample a deterministic projectile flight until time/range/ground limits."""
+    pos = (float(origin[0]), float(origin[1]), float(origin[2]))
+    vel = initial_projectile_velocity(direction, speed)
+    samples: List[Vec3] = [pos]
+    times: List[float] = [0.0]
+    t = 0.0
+    travelled = 0.0
+    hit_ground = False
+    step_dt = max(1.0e-4, float(delta))
+    limit_t = max(0.0, float(max_time))
+    limit_r = max(0.0, float(max_range))
+    ground = None if ground_y is None else float(ground_y)
+    while t < limit_t - PROJECTILE_EPSILON and travelled < limit_r - PROJECTILE_EPSILON:
+        dt = min(step_dt, limit_t - t)
+        nxt = advance_projectile(pos, vel, dt, gravity, drag)
+        new_pos = nxt["position"]
+        new_vel = nxt["velocity"]
+        seg_len = _vec_length(_vec_sub(new_pos, pos))
+        if seg_len <= PROJECTILE_EPSILON:
+            break
+        end_dt = dt
+        hit_ground_step = False
+        if ground is not None and new_pos[1] <= ground:
+            lo = 0.0
+            hi = dt
+            for _ in range(GROUND_HIT_ITERATIONS):
+                mid = 0.5 * (lo + hi)
+                mid_pos = advance_projectile(pos, vel, mid, gravity, drag)["position"]
+                if mid_pos[1] <= ground:
+                    hi = mid
+                else:
+                    lo = mid
+            grounded = advance_projectile(pos, vel, hi, gravity, drag)
+            hit_pos = grounded["position"]
+            if hit_pos[1] > ground:
+                hit_pos = (hit_pos[0], ground, hit_pos[2])
+            end_dt = hi
+            new_pos = hit_pos
+            new_vel = grounded["velocity"]
+            seg_len = _vec_length(_vec_sub(new_pos, pos))
+            hit_ground_step = True
+        remaining = limit_r - travelled
+        hit_range_step = False
+        if seg_len >= remaining:
+            frac = clamp(remaining / seg_len, 0.0, 1.0)
+            if frac < 1.0 - PROJECTILE_EPSILON:
+                clipped = advance_projectile(pos, vel, end_dt * frac, gravity, drag)
+                new_pos = clipped["position"]
+                new_vel = clipped["velocity"]
+                end_dt *= frac
+                seg_len = remaining
+                hit_ground_step = False
+            hit_range_step = True
+            seg_len = min(seg_len, remaining)
+        pos = new_pos
+        vel = new_vel
+        t += end_dt
+        travelled = min(limit_r, travelled + seg_len)
+        samples.append(pos)
+        times.append(t)
+        if hit_ground_step:
+            hit_ground = True
+            break
+        if hit_range_step:
+            break
+    return {
+        "samples": samples,
+        "times": times,
+        "end_position": pos,
+        "end_velocity": vel,
+        "flight_time": t,
+        "distance": travelled,
+        "hit_ground": hit_ground,
+    }

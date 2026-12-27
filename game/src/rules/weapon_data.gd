@@ -16,6 +16,7 @@ var reload_time: float = 1.5
 var recoil: float = 0.3
 var recoil_vertical: float = 1.5
 var recoil_horizontal: float = 0.5
+var recoil_horizontal_bias: float = 0.0
 var recoil_recovery: float = 9.0
 var recoil_growth: float = 0.08
 var spread_hip: float = 1.0
@@ -28,6 +29,11 @@ var falloff_start: float = 30.0
 var falloff_min: float = 0.6
 var pellet_count: int = 1
 var automatic: bool = false
+var bullet_speed: float = 600.0
+var bullet_gravity: float = 9.81
+var bullet_drag: float = 0.0
+var projectile_lifetime: float = 1.2
+var projectile_range: float = 360.0
 
 
 func _init(p_id: String = "rifle", p_name: String = "Rifle", p_damage_min: int = 35, p_damage_max: int = 45) -> void:
@@ -54,6 +60,7 @@ func apply_config(config: Dictionary) -> void:
 	recoil = float(params.get("recoil", recoil))
 	recoil_vertical = float(params.get("recoil_vertical", recoil_vertical))
 	recoil_horizontal = float(params.get("recoil_horizontal", recoil_horizontal))
+	recoil_horizontal_bias = float(params.get("recoil_horizontal_bias", recoil_horizontal_bias))
 	recoil_recovery = float(params.get("recoil_recovery", recoil_recovery))
 	recoil_growth = float(params.get("recoil_growth", recoil_growth))
 	spread_hip = float(params.get("spread_hip", spread_hip))
@@ -66,6 +73,11 @@ func apply_config(config: Dictionary) -> void:
 	falloff_min = float(params.get("falloff_min", falloff_min))
 	pellet_count = maxi(1, int(params.get("pellet_count", pellet_count)))
 	automatic = bool(params.get("automatic", automatic))
+	bullet_speed = float(params.get("bullet_speed", bullet_speed))
+	bullet_gravity = float(params.get("bullet_gravity", bullet_gravity))
+	bullet_drag = float(params.get("bullet_drag", bullet_drag))
+	projectile_lifetime = float(params.get("projectile_lifetime", projectile_lifetime))
+	projectile_range = float(params.get("projectile_range", projectile_range))
 
 
 static func from_config(config: Dictionary) -> WeaponData:

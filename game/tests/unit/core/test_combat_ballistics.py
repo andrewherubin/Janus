@@ -36,9 +36,24 @@ class TestWeaponParams:
             assert 0.0 <= params["falloff_min"] <= 1.0
             assert params["falloff_start"] <= params["range"]
             assert params["pellet_count"] >= 1
+            assert params["bullet_speed"] > 0
+            assert params["bullet_gravity"] > 0
+            assert params["bullet_drag"] >= 0
+            assert params["projectile_lifetime"] > 0
+            assert params["projectile_range"] > 0
+            assert -1.0 <= params["recoil_horizontal_bias"] <= 1.0
         assert b.weapon_params(weapons["shotgun_12ga"])["pellet_count"] == 8
         assert b.weapon_params(weapons["mg_browning"])["automatic"] is True
         assert b.weapon_params(weapons["rifle_m24"])["automatic"] is False
+        assert b.weapon_params(weapons["pistol_1911"])["bullet_speed"] < 450
+        assert b.weapon_params(weapons["shotgun_12ga"])["bullet_speed"] < 500
+        for rifle_id in ("rifle_m24", "rifle_30cal", "mg_browning"):
+            assert b.weapon_params(weapons[rifle_id])["bullet_speed"] >= 760
+            assert b.weapon_params(weapons[rifle_id])["bullet_gravity"] == pytest.approx(9.81)
+        speeds = {wid: b.weapon_params(cfg)["bullet_speed"] for wid, cfg in weapons.items()}
+        assert len(set(speeds.values())) >= 4
+        biases = {wid: b.weapon_params(cfg)["recoil_horizontal_bias"] for wid, cfg in weapons.items()}
+        assert len(set(biases.values())) >= 4
 
     def test_pistol_snaps_lighter_than_rifle_and_mg_recovers_slower(self):
         weapons = load_weapons()
@@ -57,6 +72,12 @@ class TestWeaponParams:
         assert params["pellet_count"] == 1
         assert params["automatic"] is False
         assert params["recoil_vertical"] == 1.5
+        assert params["recoil_horizontal_bias"] == 0.0
+        assert params["bullet_speed"] == b.DEFAULT_BULLET_SPEED
+        assert params["bullet_gravity"] == pytest.approx(9.81)
+        assert params["bullet_drag"] == 0.0
+        assert params["projectile_lifetime"] == b.DEFAULT_PROJECTILE_LIFETIME
+        assert params["projectile_range"] == b.DEFAULT_PROJECTILE_RANGE
 
 
 class TestRecoil:
@@ -89,6 +110,13 @@ class TestRecoil:
         assert signs == [1, -1, 1, -1]
         extreme = b.recoil_impulse(1.5, 0.5, 0.0, 0, 0.0, 5.0)
         assert abs(extreme["horizontal"]) <= 0.5 * (0.55 * 0.55 + 0.45) + 1e-9
+        centered = b.recoil_impulse(1.5, 0.5, 0.0, 0, 0.0, 0.0)
+        drifted = b.recoil_impulse(1.5, 0.5, 0.0, 0, 0.0, 0.0, 0.25)
+        assert drifted["horizontal"] > centered["horizontal"]
+        clamped = b.recoil_impulse(1.5, 0.5, 0.0, 0, 0.0, 0.0, 9.0)
+        assert clamped["horizontal"] == pytest.approx(
+            b.recoil_impulse(1.5, 0.5, 0.0, 0, 0.0, 0.0, 1.0)["horizontal"]
+        )
 
     def test_recovery_decays_toward_zero_without_permanent_drift(self):
         one = b.recover_recoil(4.0, -2.0, 8.5, 0.1)
@@ -257,6 +285,100 @@ class TestHitGeometry:
         assert angled["distance"] == pytest.approx(4.84, abs=1e-4)
 
 
+class TestProjectileBallistics:
+    def test_initial_velocity_and_analytic_advance(self):
+        vel = b.initial_projectile_velocity((0.0, 0.0, -1.0), 820.0)
+        assert vel == pytest.approx((0.0, 0.0, -820.0))
+        fallback = b.initial_projectile_velocity((0.0, 0.0, 0.0), 100.0)
+        assert fallback == pytest.approx((0.0, 0.0, -100.0))
+        assert b.initial_projectile_velocity((0.0, 0.0, -1.0), -50.0) == pytest.approx((0.0, 0.0, -0.0))
+
+        same = b.advance_projectile((1.0, 2.0, 3.0), (10.0, 0.0, -5.0), 0.0, 9.81, 0.02)
+        assert same["position"] == pytest.approx((1.0, 2.0, 3.0))
+        assert same["velocity"] == pytest.approx((10.0, 0.0, -5.0))
+
+        dragless = b.advance_projectile((0.0, 1.5, 0.0), (0.0, 0.0, -400.0), 0.5, 9.81, 0.0)
+        assert dragless["position"][0] == 0.0
+        assert dragless["position"][1] == pytest.approx(1.5 - 0.5 * 9.81 * 0.25)
+        assert dragless["position"][2] == pytest.approx(-200.0)
+        assert dragless["velocity"][1] == pytest.approx(-9.81 * 0.5)
+        assert dragless["velocity"][2] == pytest.approx(-400.0)
+
+        dragged = b.advance_projectile((0.0, 1.5, 0.0), (0.0, 0.0, -400.0), 0.5, 9.81, 0.2)
+        repeat = b.advance_projectile((0.0, 1.5, 0.0), (0.0, 0.0, -400.0), 0.5, 9.81, 0.2)
+        assert dragged == repeat
+        assert abs(dragged["position"][2]) < abs(dragless["position"][2])
+        assert dragged["velocity"][2] > dragless["velocity"][2]
+        assert dragged["position"][1] < 1.5
+        clamped = b.advance_projectile((1.0, 1.0, 0.0), (5.0, 0.0, 0.0), 0.2, -9.81, -1.0)
+        assert clamped["position"][1] == pytest.approx(1.0)
+        assert clamped["position"][0] == pytest.approx(2.0)
+
+    def test_reach_time_and_drop_differ_by_weapon_speed(self):
+        assert b.projectile_reach_time(0.0, 380.0) == 0.0
+        assert b.projectile_reach_time(100.0, 0.0) is None
+        assert b.projectile_reach_time(0.0, 0.0) == 0.0
+        assert b.projectile_reach_time(100.0, 500.0, 0.0) == pytest.approx(0.2)
+        dragged = b.projectile_reach_time(100.0, 500.0, 0.05)
+        assert dragged is not None and dragged > 0.2
+        assert b.projectile_reach_time(100.0, 50.0, 1.0) is None
+
+        no_drag = b.projectile_drop_at_distance(100.0, 500.0, 9.81, 0.0)
+        assert no_drag == pytest.approx(0.5 * 9.81 * 0.2 * 0.2)
+        drag_drop = b.projectile_drop_at_distance(100.0, 500.0, 9.81, 0.05)
+        assert drag_drop is not None and drag_drop > no_drag
+        assert b.projectile_drop_at_distance(100.0, 50.0, 9.81, 1.0) is None
+        assert b.projectile_drop_at_distance(0.0, 380.0, 9.81, 0.03) == 0.0
+
+        pistol = b.projectile_drop_at_distance(100.0, 380.0, 9.81, 0.03)
+        garand = b.projectile_drop_at_distance(100.0, 820.0, 9.81, 0.012)
+        assert pistol is not None and garand is not None
+        assert pistol > garand * 2.0
+        assert b.projectile_drop_at_distance(200.0, 380.0, 9.81, 0.03) > pistol
+
+    def test_simulate_projectile_range_time_and_ground_limits(self):
+        level = b.simulate_projectile((0.0, 1.5, 0.0), (0.0, 0.0, -1.0), 500.0, 9.81, 0.0, 0.05, 1.0, 100.0)
+        assert level["distance"] == pytest.approx(100.0, abs=1e-4)
+        assert level["hit_ground"] is False
+        assert level["flight_time"] == pytest.approx(0.2, abs=1e-3)
+        assert level["end_position"][2] == pytest.approx(-100.0, abs=1e-3)
+        assert len(level["samples"]) == len(level["times"])
+        assert level["samples"][0] == pytest.approx((0.0, 1.5, 0.0))
+        assert level["samples"][-1] == pytest.approx(level["end_position"])
+
+        ground = b.simulate_projectile((0.0, 1.5, 0.0), (0.0, 0.0, -1.0), 380.0, 9.81, 0.03, 0.05, 3.0, 500.0, 0.0)
+        assert ground["hit_ground"] is True
+        assert ground["end_position"][1] == pytest.approx(0.0, abs=1e-4)
+        assert ground["distance"] < 500.0
+        assert ground["flight_time"] > 0.0
+
+        timed = b.simulate_projectile((0.0, 1.0, 0.0), (0.0, 0.0, -1.0), 600.0, 9.81, 0.0, 0.05, 0.05, 1000.0)
+        assert timed["flight_time"] == pytest.approx(0.05)
+        assert timed["distance"] == pytest.approx(30.0)
+
+        none = b.simulate_projectile((0.0, 1.0, 0.0), (0.0, 0.0, -1.0), 600.0, 9.81, 0.0, 0.05, 1.0, 0.0)
+        assert none["distance"] == 0.0
+        assert len(none["samples"]) == 1
+        assert none["hit_ground"] is False
+
+        upward = b.simulate_projectile((0.0, 1.0, 0.0), (0.0, 1.0, 0.0), 5.0, 9.81, 0.0, 0.1, 1.0, 1000.0)
+        assert upward["end_position"][1] > 1.0
+        assert upward["end_velocity"][1] < 0.0
+
+    def test_locate_hit_segment_prevents_tunneling(self):
+        head = b.locate_hit_segment((0.0, 0.72, 5.0), (0.0, 0.72, -2.0), (0.0, 0.0, 0.0), 0.0)
+        assert head is not None
+        assert head["zone"] == "head"
+        assert head["distance"] == pytest.approx(4.84, abs=1e-5)
+        assert b.locate_hit_segment((0.0, 0.72, 5.0), (0.0, 0.72, 0.5), (0.0, 0.0, 0.0), 0.0) is None
+        assert b.locate_hit_segment((0.0, 0.72, 5.0), (0.0, 0.72, 5.0), (0.0, 0.0, 0.0), 0.0) is None
+        assert b.locate_hit_segment((0.0, 0.72, 5.0), (0.0, 0.72, 2.0), (0.0, 0.0, 0.0), 0.0, alive=False) is None
+        # A 41 m single-tick segment at rifle speed still crosses the target.
+        fast = b.locate_hit_segment((0.0, 0.72, 30.0), (0.0, 0.72, -11.0), (0.0, 0.0, 0.0), 0.0)
+        assert fast is not None
+        assert fast["zone"] == "head"
+
+
 class TestParityFixture:
     def test_fixture_matches_python_ballistics(self):
         fixture = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
@@ -276,6 +398,7 @@ class TestParityFixture:
                 case["shot_index"],
                 case["aim_blend"],
                 case["horizontal_roll"],
+                case.get("horizontal_bias", 0.0),
             )
             assert result["vertical"] == pytest.approx(case["expected"]["vertical"], abs=1e-4)
             assert result["horizontal"] == pytest.approx(case["expected"]["horizontal"], abs=1e-4)
@@ -330,6 +453,72 @@ class TestParityFixture:
             result = b.apply_spread_direction(case["forward"], case["spread"], case["roll_u"], case["roll_v"])
             for i in range(3):
                 assert result[i] == pytest.approx(case["expected"][i], abs=1e-4), case["name"]
+        for case in fixture["segment_cases"]:
+            hit = b.locate_hit_segment(
+                case["start"], case["end"], case["target_pos"], case["target_yaw"], case["alive"]
+            )
+            expected = case["expected"]
+            if not expected["hit"]:
+                assert hit is None, case["name"]
+                continue
+            assert hit is not None, case["name"]
+            assert hit["zone"] == expected["zone"], case["name"]
+            assert hit["part"] == expected["part"], case["name"]
+            assert hit["distance"] == pytest.approx(expected["distance"], abs=1e-4), case["name"]
+            for i in range(3):
+                assert hit["point"][i] == pytest.approx(expected["point"][i], abs=1e-4), case["name"]
+        for case in fixture["projectile_step_cases"]:
+            velocity = b.initial_projectile_velocity(case["direction"], case["speed"])
+            position = tuple(float(v) for v in case["origin"])
+            expected = case["expected"]
+            for i in range(3):
+                assert velocity[i] == pytest.approx(expected["initial_velocity"][i], abs=1e-4), case["name"]
+            for _ in range(int(case["steps"])):
+                stepped = b.advance_projectile(
+                    position, velocity, case["delta"], case["gravity"], case["drag"]
+                )
+                position = stepped["position"]
+                velocity = stepped["velocity"]
+            for i in range(3):
+                assert position[i] == pytest.approx(expected["position"][i], abs=1e-4), case["name"]
+                assert velocity[i] == pytest.approx(expected["velocity"][i], abs=1e-4), case["name"]
+        for case in fixture["drop_cases"]:
+            reach = b.projectile_reach_time(case["distance"], case["speed"], case["drag"])
+            drop = b.projectile_drop_at_distance(
+                case["distance"], case["speed"], case["gravity"], case["drag"]
+            )
+            expected = case["expected"]
+            if expected["reach_valid"]:
+                assert reach is not None, case["name"]
+                assert reach == pytest.approx(expected["reach_time"], abs=1e-4), case["name"]
+            else:
+                assert reach is None, case["name"]
+            if expected["drop_valid"]:
+                assert drop is not None, case["name"]
+                assert drop == pytest.approx(expected["drop"], abs=1e-4), case["name"]
+            else:
+                assert drop is None, case["name"]
+        for case in fixture["trajectory_cases"]:
+            result = b.simulate_projectile(
+                case["origin"],
+                case["direction"],
+                case["speed"],
+                case["gravity"],
+                case["drag"],
+                case["delta"],
+                case["max_time"],
+                case["max_range"],
+                case["ground_y"],
+            )
+            expected = case["expected"]
+            for i in range(3):
+                assert result["end_position"][i] == pytest.approx(expected["end_position"][i], abs=1e-3), case["name"]
+                assert result["end_velocity"][i] == pytest.approx(expected["end_velocity"][i], abs=1e-3), case["name"]
+            assert result["flight_time"] == pytest.approx(expected["flight_time"], abs=1e-3), case["name"]
+            assert result["distance"] == pytest.approx(expected["distance"], abs=1e-3), case["name"]
+            assert result["hit_ground"] == expected["hit_ground"], case["name"]
+            assert len(result["samples"]) == expected["samples"], case["name"]
+            assert len(result["times"]) == expected["times"], case["name"]
 
     def test_fixture_builder_reports_current(self):
         completed = subprocess.run(
@@ -365,6 +554,12 @@ class TestWeaponDataValidation:
                 "fire_rate": 0.2,
                 "reload_time": 1.2,
                 "magazine_size": 8,
+                "recoil_horizontal_bias": -0.15,
+                "bullet_speed": 700,
+                "bullet_gravity": 9.81,
+                "bullet_drag": 0.02,
+                "projectile_lifetime": 1.0,
+                "projectile_range": 450,
             }
         })
         invalid_entries = [
@@ -384,6 +579,15 @@ class TestWeaponDataValidation:
             {"fire_rate": -0.1},
             {"reload_time": 0},
             {"magazine_size": 0},
+            {"recoil_horizontal_bias": 1.5},
+            {"recoil_horizontal_bias": "right"},
+            {"bullet_speed": 0},
+            {"bullet_speed": -10},
+            {"bullet_gravity": 0},
+            {"bullet_drag": -0.01},
+            {"bullet_drag": "none"},
+            {"projectile_lifetime": 0},
+            {"projectile_range": -5},
         ]
         for extra in invalid_entries:
             weapon = {"damage_min": 10, "damage_max": 20}

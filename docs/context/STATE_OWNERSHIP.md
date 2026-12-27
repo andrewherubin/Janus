@@ -10,7 +10,7 @@
 | Contract offering | Host | 2-3 hidden options; difficulty/reward revealed only after selection |
 | Armory lock-in | Host | All connected players must lock in before mission start |
 | Mission objectives / extraction | Host | Sequential objectives; extraction only after all objectives for that merc |
-| Combat outcomes / downs / death | Host | 25% armor reduction/point, downed below 25% health, support-only revive, no regen |
+| Combat outcomes / downs / death | Host | 25% armor reduction/point, downed below 25% health, support-only revive, no regen; projectiles simulate host-side and damage/zones resolve on impact |
 | Session membership | Host | Host + up to 6 clients; late joins rejected after mission start |
 | Save file | Local player | Local filesystem only; atomic writes with backups; no cloud/telemetry |
 
@@ -19,7 +19,7 @@
 | Rule area | Implemented in | Notes |
 |-----------|----------------|-------|
 | Roster, recruitment, capacities, generated identity/appearance | `game/src/core/roster.py`, `game/src/core/identity.py` | Pure deterministic Python; persisted with legacy-v2 migration |
-| Combat | `game/src/core/combat.py`, `game/src/core/ballistics.py` | Pure Python, no engine deps; recoil/spread/hit zones/damage falloff parity with `game/src/rules/combat_ballistics.gd` |
+| Combat | `game/src/core/combat.py`, `game/src/core/ballistics.py` | Pure Python, no engine deps; recoil/spread/bias/projectile ballistics/hit zones/damage falloff parity with `game/src/rules/combat_ballistics.gd`; mission simulates host-authoritative projectiles and validates client fire/reload requests |
 | Contract offering/deployment | `game/src/core/contracts.py` | Host-side state machine |
 | Mission sequencing | `game/src/core/missions.py` | Pure Python |
 | Progression, mission rewards, player XP/levels, specialization unlocks | `game/src/core/progression.py` | `game/tests/unit/core/test_mission_rewards.py`, `game/tests/integration/core/test_paper_loop.py` |

@@ -156,6 +156,7 @@ def validate_weapons(data: Any) -> None:
         "spread_max",
         "spread_recovery",
         "falloff_start",
+        "bullet_drag",
     )
     for weapon_id, weapon in data.items():
         if not isinstance(weapon, dict):
@@ -175,14 +176,24 @@ def validate_weapons(data: Any) -> None:
             value = weapon["recoil_recovery"]
             if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
                 raise ValidationFailedError(f"Weapon {weapon_id!r} has invalid 'recoil_recovery'")
+        if "recoil_horizontal_bias" in weapon:
+            value = weapon["recoil_horizontal_bias"]
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(float(value))
+                or value < -1.0
+                or value > 1.0
+            ):
+                raise ValidationFailedError(f"Weapon {weapon_id!r} has invalid 'recoil_horizontal_bias'")
         if "falloff_min" in weapon:
             value = weapon["falloff_min"]
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1:
                 raise ValidationFailedError(f"Weapon {weapon_id!r} has invalid 'falloff_min'")
-        for field in ("range", "fire_rate", "reload_time"):
+        for field in ("range", "fire_rate", "reload_time", "bullet_speed", "bullet_gravity", "projectile_lifetime", "projectile_range"):
             if field in weapon:
                 value = weapon[field]
-                if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
+                if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)) or value <= 0:
                     raise ValidationFailedError(f"Weapon {weapon_id!r} has invalid {field!r}")
         if "magazine_size" in weapon:
             value = weapon["magazine_size"]

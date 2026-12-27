@@ -9,6 +9,13 @@ const GRAVITY := 18.0
 var _mouse_sensitivity := 0.002
 const SHOOT_RANGE := 80.0
 const CONTACT_DAMAGE_COOLDOWN := 0.75
+const MAX_ACTIVE_PROJECTILES := 96
+const PROJECTILE_FALLBACK_GROUND_Y := 0.0
+const PROJECTILE_EPSILON := 1.0e-6
+const HOST_MAX_SPREAD_DEGREES := 20.0
+const HOST_FIRE_ORIGIN_RADIUS := 2.5
+const HOST_FACING_MIN_DOT := 0.25
+const HOST_SHOT_ID_MEMORY := 256
 
 # Shared 1 km x 1 km battlefield bounds (also defined in game/data/maps.json).
 const MAP_HALF_EXTENT := 512.0
@@ -91,6 +98,17 @@ var _extraction_light: OmniLight3D
 var _near_objective_index := -1
 var _near_extraction := false
 var _enemies: Array[Dictionary] = []
+var _projectiles: Array[Dictionary] = []
+var _projectile_visual_pool: Array[MeshInstance3D] = []
+var _projectile_mesh: BoxMesh
+var _projectile_materials: Dictionary = {}
+var _next_shot_sequence := 0
+var _host_clock := 0.0
+var _peer_ammo_in_mag: Dictionary = {}
+var _peer_reload_until: Dictionary = {}
+var _peer_fire_ready_at: Dictionary = {}
+var _peer_last_shot_seq: Dictionary = {}
+var _peer_shot_ids: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
 var _content := ContentService.new()
 var _mission_def: Dictionary = {}
@@ -421,6 +439,7 @@ func _physics_process(delta: float) -> void:
 		_update_camera_motion(delta)
 		_refresh_hud()
 		return
+	_update_projectiles(delta)
 	if _is_net_mode() and multiplayer.is_server():
 		_tick_bleedouts(delta)
 	if _is_local_player_dead():
@@ -5803,7 +5822,8 @@ func _register_recoil_shot(aim_blend: float, moving: bool = false, crouched: boo
 		float(params.get("recoil_growth", 0.08)),
 		_recoil_shot_index,
 		clampf(aim_blend, 0.0, 1.0),
-		roll
+		roll,
+		float(params.get("recoil_horizontal_bias", 0.0))
 	)
 	var pitch_kick := float(impulse.get("vertical", 0.0))
 	var yaw_kick := float(impulse.get("horizontal", 0.0))
@@ -5844,98 +5864,9 @@ func _start_reload() -> void:
 		_notify_feedback("Magazine full.", MissionHudScript.COLOR_MUTED)
 		return
 	_reload_remaining = maxf(0.1, _reload_time)
+	if _is_net_mode() and not multiplayer.is_server():
+		rpc_id(1, "_request_reload_rpc")
 	_notify_feedback("Reloading...", MissionHudScript.COLOR_MUTED)
-
-
-func _trace_bullet_ray(from: Vector3, dir: Vector3, max_range: float, space: PhysicsDirectSpaceState3D) -> Dictionary:
-	var to := from + dir * max_range
-	var exclude: Array[RID] = []
-	if _player != null:
-		exclude.append(_player.get_rid())
-	for key in _players_by_peer.keys():
-		var player_node := _players_by_peer.get(key, null) as CollisionObject3D
-		if player_node != null:
-			exclude.append(player_node.get_rid())
-	for enemy in _enemies:
-		var enemy_node := enemy.get("node") as CollisionObject3D
-		if enemy_node != null:
-			exclude.append(enemy_node.get_rid())
-	var wall_hit := false
-	var wall_dist := max_range
-	var wall_point := to
-	var wall_normal := -dir
-	if space != null:
-		var query := PhysicsRayQueryParameters3D.create(from, to)
-		if not exclude.is_empty():
-			query.exclude = exclude
-		var hit := space.intersect_ray(query)
-		if not hit.is_empty():
-			wall_hit = true
-			wall_point = hit.get("position", to)
-			wall_normal = hit.get("normal", -dir)
-			wall_dist = clampf(from.distance_to(wall_point), 0.0, max_range)
-	var limit := minf(max_range, wall_dist)
-	var best_enemy: Dictionary = {}
-	var best_dist := limit + 1.0
-	for enemy in _enemies:
-		if not bool(enemy.get("alive", false)):
-			continue
-		var node := enemy.get("node") as Node3D
-		if node == null or not is_instance_valid(node):
-			continue
-		var zone_hit := CombatBallistics.locate_hit(
-			from,
-			dir,
-			node.global_position,
-			rad_to_deg(node.global_rotation.y),
-			limit,
-			true
-		)
-		if zone_hit.is_empty():
-			continue
-		var hit_distance := float(zone_hit.get("distance", 0.0))
-		if hit_distance < best_dist:
-			best_dist = hit_distance
-			best_enemy = {"enemy": enemy, "hit": zone_hit}
-	if not best_enemy.is_empty():
-		var zone_data: Dictionary = best_enemy.get("hit", {})
-		var enemy_data: Dictionary = best_enemy.get("enemy", {})
-		var point: Vector3 = zone_data.get("point", from + dir * best_dist)
-		var normal: Vector3 = zone_data.get("normal", -dir)
-		return {
-			"hit": true,
-			"enemy_hit": true,
-			"enemy_index": int(enemy_data.get("index", -1)),
-			"zone": str(zone_data.get("zone", "torso")),
-			"part": str(zone_data.get("part", "")),
-			"distance": best_dist,
-			"point": point,
-			"end_pos": point,
-			"normal": normal,
-		}
-	if wall_hit:
-		return {
-			"hit": true,
-			"enemy_hit": false,
-			"enemy_index": -1,
-			"zone": "",
-			"part": "",
-			"distance": wall_dist,
-			"point": wall_point,
-			"end_pos": wall_point,
-			"normal": wall_normal,
-		}
-	return {
-		"hit": false,
-		"enemy_hit": false,
-		"enemy_index": -1,
-		"zone": "",
-		"part": "",
-		"distance": max_range,
-		"point": to,
-		"end_pos": to,
-		"normal": -dir,
-	}
 
 
 func _shoot() -> void:
@@ -5978,79 +5909,618 @@ func _shoot() -> void:
 		_spread_bloom
 	)
 	var pellet_count := maxi(1, int(params.get("pellet_count", 1)))
-	var max_range := maxf(1.0, float(params.get("range", SHOOT_RANGE)))
+	var rolls: Array = []
+	for i in range(pellet_count):
+		rolls.append(Vector2(_rng.randf(), _rng.randf()))
 	var from := _camera.global_position
 	var forward := -_camera.global_transform.basis.z
-	var space := get_world_3d().direct_space_state
-	var hits: Array = []
-	var pellet_results: Array = []
-	var first_enemy_hit: Dictionary = {}
-	var first_wall_hit: Dictionary = {}
-	for i in range(pellet_count):
-		var dir := CombatBallistics.apply_spread(forward, spread, _rng)
-		var res := _trace_bullet_ray(from, dir, max_range, space)
-		pellet_results.append(res)
-		if not bool(res.get("hit", false)):
-			continue
-		if bool(res.get("enemy_hit", false)):
-			hits.append({
-				"enemy_index": int(res.get("enemy_index", -1)),
-				"zone": str(res.get("zone", "torso")),
-				"distance": float(res.get("distance", 0.0)),
-			})
-			if first_enemy_hit.is_empty():
-				first_enemy_hit = res
-		elif first_wall_hit.is_empty():
-			first_wall_hit = res
 	_register_recoil_shot(aim_blend, moving, crouched, kick)
-	var primary_end := from + forward * max_range
-	var primary_hit_enemy := false
-	if not pellet_results.is_empty():
-		var primary: Dictionary = pellet_results[0]
-		primary_end = primary.get("end_pos", primary_end)
-		primary_hit_enemy = bool(primary.get("enemy_hit", false))
-	for res in pellet_results:
-		_spawn_shot_fx(from, res.get("end_pos", primary_end), bool(res.get("enemy_hit", false)), true)
-	if _is_net_mode():
-		rpc("_net_shot_fx", multiplayer.get_unique_id(), from, primary_end, primary_hit_enemy)
-	if not first_enemy_hit.is_empty():
-		_spawn_impact_fx(
-			first_enemy_hit.get("point", primary_end),
-			true,
-			first_enemy_hit.get("normal", Vector3.UP),
-			str(first_enemy_hit.get("zone", ""))
-		)
-	elif not first_wall_hit.is_empty():
-		_spawn_impact_fx(first_wall_hit.get("point", primary_end), false, first_wall_hit.get("normal", Vector3.UP))
-	if not hits.is_empty():
-		_request_shot_hits(hits)
-		return
-	if first_wall_hit.is_empty():
-		_notify_feedback("Miss.", MissionHudScript.COLOR_DIM)
-		return
-	_notify_feedback("Hit cover.", MissionHudScript.COLOR_MUTED)
+	_dispatch_local_shot(_weapon_id, from, forward, spread, rolls)
 
 
-func _request_shot_hits(hits: Array) -> void:
-	if hits.is_empty():
-		return
-	if not _is_net_mode():
-		_host_apply_shot_hits(_local_peer_id(), hits)
-		return
-	if multiplayer.is_server():
-		_host_apply_shot_hits(_local_peer_id(), hits)
+func _local_authority() -> bool:
+	return not _is_net_mode() or multiplayer.is_server()
+
+
+func _is_finite_number(value: float) -> bool:
+	return not is_nan(value) and not is_inf(value)
+
+
+func _is_finite_vec3(value: Vector3) -> bool:
+	return _is_finite_number(value.x) and _is_finite_number(value.y) and _is_finite_number(value.z)
+
+
+func _projectile_material(is_local_shot: bool) -> StandardMaterial3D:
+	var key := "local" if is_local_shot else "remote"
+	if _projectile_materials.has(key):
+		return _projectile_materials[key] as StandardMaterial3D
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = false
+	if is_local_shot:
+		mat.albedo_color = Color(0.95, 0.85, 0.55, 0.72)
 	else:
-		rpc_id(1, "_request_shot_hits_rpc", hits)
+		mat.albedo_color = Color(0.62, 0.80, 0.95, 0.76)
+	_projectile_materials[key] = mat
+	return mat
+
+
+func _projectile_visual_acquire(owner_peer: int) -> MeshInstance3D:
+	var visual: MeshInstance3D = null
+	while visual == null and not _projectile_visual_pool.is_empty():
+		var pooled: MeshInstance3D = _projectile_visual_pool.pop_back()
+		if is_instance_valid(pooled):
+			visual = pooled
+	if visual == null:
+		visual = MeshInstance3D.new()
+		visual.name = "Projectile"
+		if _projectile_mesh == null:
+			_projectile_mesh = BoxMesh.new()
+			_projectile_mesh.size = Vector3(1.0, 1.0, 1.0)
+		visual.mesh = _projectile_mesh
+		visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(visual)
+	visual.visible = true
+	visual.material_override = _projectile_material(owner_peer == _local_peer_id())
+	return visual
+
+
+func _projectile_visual_release(proj: Dictionary) -> void:
+	var visual := proj.get("visual") as MeshInstance3D
+	proj["visual"] = null
+	if visual == null or not is_instance_valid(visual):
+		return
+	visual.visible = false
+	_projectile_visual_pool.append(visual)
+
+
+func _update_projectile_visual(proj: Dictionary) -> void:
+	var visual := proj.get("visual") as MeshInstance3D
+	if visual == null or not is_instance_valid(visual):
+		return
+	var vel: Vector3 = proj.get("velocity", Vector3(0.0, 0.0, -1.0))
+	var pos: Vector3 = proj.get("pos", Vector3.ZERO)
+	var dir := vel.normalized() if vel.length() > 0.01 else Vector3(0.0, 0.0, -1.0)
+	var up := Vector3.UP
+	if absf(dir.y) > 0.98:
+		up = Vector3.RIGHT
+	var streak_len := clampf(vel.length() * 0.012, 0.35, 5.0)
+	var basis := Basis.looking_at(dir, up)
+	visual.transform = Transform3D(basis * Basis.from_scale(Vector3(0.03, 0.03, streak_len)), pos)
+
+
+func _new_projectile(
+	shot_id: int,
+	pellet_index: int,
+	owner_peer: int,
+	weapon_id: String,
+	params: Dictionary,
+	origin: Vector3,
+	direction: Vector3,
+	authoritative: bool,
+	base_damage: int
+) -> Dictionary:
+	var speed := float(params.get("bullet_speed", CombatBallistics.DEFAULT_BULLET_SPEED))
+	var velocity := CombatBallistics.initial_projectile_velocity(direction, speed)
+	var proj := {
+		"shot_id": shot_id,
+		"pellet_index": pellet_index,
+		"owner_peer": owner_peer,
+		"weapon_id": weapon_id,
+		"params": params,
+		"authoritative": authoritative,
+		"base_damage": base_damage,
+		"origin": origin,
+		"prev_pos": origin,
+		"pos": origin,
+		"velocity": velocity,
+		"gravity": float(params.get("bullet_gravity", CombatBallistics.DEFAULT_BULLET_GRAVITY)),
+		"drag": float(params.get("bullet_drag", CombatBallistics.DEFAULT_BULLET_DRAG)),
+		"age": 0.0,
+		"travelled": 0.0,
+		"lifetime": float(params.get("projectile_lifetime", CombatBallistics.DEFAULT_PROJECTILE_LIFETIME)),
+		"max_range": float(params.get("projectile_range", CombatBallistics.DEFAULT_PROJECTILE_RANGE)),
+		"visual": null,
+	}
+	proj["visual"] = _projectile_visual_acquire(owner_peer)
+	_update_projectile_visual(proj)
+	return proj
+
+
+func _remove_projectile_at(index: int) -> void:
+	if index < 0 or index >= _projectiles.size():
+		return
+	var proj: Dictionary = _projectiles[index]
+	_projectile_visual_release(proj)
+	_projectiles.remove_at(index)
+
+
+func _push_projectile(proj: Dictionary) -> void:
+	while _projectiles.size() >= MAX_ACTIVE_PROJECTILES:
+		_remove_projectile_at(0)
+	_projectiles.append(proj)
+
+
+func _host_spawn_shot(
+	shooter_peer: int,
+	weapon_dict: Dictionary,
+	origin: Vector3,
+	forward: Vector3,
+	spread: float,
+	rolls: Array,
+	shot_id: int
+) -> Array:
+	var params := CombatBallistics.weapon_params(weapon_dict)
+	var weapon := WeaponData.from_config(weapon_dict)
+	var pellet_count := maxi(1, int(params.get("pellet_count", 1)))
+	var base_roll := CombatRules.calculate_base_damage(weapon, _rng)
+	var base_damage := base_roll
+	if pellet_count > 1:
+		base_damage = CombatBallistics.pellet_damage(base_roll, pellet_count)
+	var directions: Array = []
+	for i in range(pellet_count):
+		var roll := Vector2.ZERO
+		if i < rolls.size() and typeof(rolls[i]) == TYPE_VECTOR2:
+			roll = rolls[i]
+		directions.append(CombatBallistics.apply_spread_direction(forward, spread, roll.x, roll.y))
+	var weapon_id := str(weapon_dict.get("id", _weapon_id))
+	var spawned: Array = []
+	for i in range(directions.size()):
+		var proj := _new_projectile(shot_id, i, shooter_peer, weapon_id, params, origin, directions[i], true, base_damage)
+		_push_projectile(proj)
+		spawned.append(proj)
+	if _is_net_mode():
+		rpc("_net_projectile_spawn", shot_id, shooter_peer, weapon_id, origin, directions)
+	return spawned
+
+
+func _has_client_projectiles(shot_id: int) -> bool:
+	for proj in _projectiles:
+		if int(proj.get("shot_id", 0)) == shot_id and not bool(proj.get("authoritative", false)):
+			return true
+	return false
+
+
+func _spawn_visual_shot(shot_id: int, shooter_peer: int, weapon_id: String, origin: Vector3, directions: Array) -> void:
+	if _has_client_projectiles(shot_id):
+		return
+	var weapon_dict := _content.get_weapon(weapon_id)
+	if weapon_dict.is_empty():
+		weapon_dict = _weapon_config_for_peer(shooter_peer)
+	if weapon_dict.is_empty():
+		return
+	var params := CombatBallistics.weapon_params(weapon_dict)
+	for i in range(directions.size()):
+		var dir: Vector3 = directions[i] if typeof(directions[i]) == TYPE_VECTOR3 else Vector3(0.0, 0.0, -1.0)
+		var proj := _new_projectile(shot_id, i, shooter_peer, weapon_id, params, origin, dir, false, 0)
+		_push_projectile(proj)
+
+
+func _dispatch_local_shot(weapon_id: String, origin: Vector3, forward: Vector3, spread: float, rolls: Array) -> void:
+	_next_shot_sequence += 1
+	var shot_seq := _next_shot_sequence
+	var shot_id := shot_seq + _local_peer_id() * 100000
+	var weapon_dict := _content.get_weapon(weapon_id)
+	if weapon_dict.is_empty():
+		weapon_dict = _weapon_config_for_peer(_local_peer_id())
+	if _local_authority():
+		_host_spawn_shot(_local_peer_id(), weapon_dict, origin, forward, spread, rolls, shot_id)
+		return
+	rpc_id(1, "_request_fire_rpc", weapon_id, origin, forward, spread, rolls, shot_seq, shot_id)
+	var params := CombatBallistics.weapon_params(weapon_dict)
+	var pellet_count := maxi(1, int(params.get("pellet_count", 1)))
+	var directions: Array = []
+	for i in range(pellet_count):
+		var roll := Vector2.ZERO
+		if i < rolls.size() and typeof(rolls[i]) == TYPE_VECTOR2:
+			roll = rolls[i]
+		directions.append(CombatBallistics.apply_spread_direction(forward, spread, roll.x, roll.y))
+	_spawn_visual_shot(shot_id, _local_peer_id(), weapon_id, origin, directions)
+
+
+func _find_projectile_index(shot_id: int, pellet_index: int) -> int:
+	for i in range(_projectiles.size()):
+		var proj: Dictionary = _projectiles[i]
+		if int(proj.get("shot_id", 0)) == shot_id and int(proj.get("pellet_index", -1)) == pellet_index:
+			return i
+	return -1
+
+
+func _projectile_world_query(from_pos: Vector3, to_pos: Vector3) -> Dictionary:
+	if is_inside_tree():
+		var space := get_world_3d().direct_space_state
+		if space != null:
+			var exclude: Array[RID] = []
+			for key in _players_by_peer.keys():
+				var player_node := _players_by_peer.get(key, null) as CollisionObject3D
+				if player_node != null and is_instance_valid(player_node):
+					exclude.append(player_node.get_rid())
+			if _player != null and is_instance_valid(_player):
+				var local_rid := _player.get_rid()
+				if not exclude.has(local_rid):
+					exclude.append(local_rid)
+			for enemy in _enemies:
+				var enemy_node := enemy.get("node") as CollisionObject3D
+				if enemy_node != null and is_instance_valid(enemy_node):
+					exclude.append(enemy_node.get_rid())
+			var query := PhysicsRayQueryParameters3D.create(from_pos, to_pos)
+			if not exclude.is_empty():
+				query.exclude = exclude
+			var hit := space.intersect_ray(query)
+			if not hit.is_empty():
+				var hit_pos: Vector3 = hit.get("position", to_pos)
+				var hit_normal: Vector3 = hit.get("normal", Vector3.UP)
+				return {
+					"hit": true,
+					"position": hit_pos,
+					"normal": hit_normal,
+					"distance": from_pos.distance_to(hit_pos),
+					"collider": hit.get("collider"),
+				}
+	if to_pos.y <= PROJECTILE_FALLBACK_GROUND_Y and from_pos.y >= PROJECTILE_FALLBACK_GROUND_Y:
+		var denom := from_pos.y - to_pos.y
+		var frac := clampf(from_pos.y / denom, 0.0, 1.0) if denom > 1.0e-9 else 1.0
+		return {
+			"hit": true,
+			"position": from_pos.lerp(to_pos, frac),
+			"normal": Vector3.UP,
+			"distance": from_pos.distance_to(to_pos) * frac,
+		}
+	return {"hit": false}
+
+
+func _advance_visual_projectile(proj: Dictionary, delta: float) -> bool:
+	if delta <= 0.0:
+		return true
+	var step := CombatBallistics.advance_projectile(
+		proj.get("pos", Vector3.ZERO),
+		proj.get("velocity", Vector3.ZERO),
+		delta,
+		float(proj.get("gravity", CombatBallistics.DEFAULT_BULLET_GRAVITY)),
+		float(proj.get("drag", CombatBallistics.DEFAULT_BULLET_DRAG))
+	)
+	var next_pos: Vector3 = step.get("position", Vector3.ZERO)
+	var next_vel: Vector3 = step.get("velocity", Vector3.ZERO)
+	var seg_len := next_pos.distance_to(proj.get("pos", next_pos))
+	proj["prev_pos"] = proj.get("pos", next_pos)
+	proj["pos"] = next_pos
+	proj["velocity"] = next_vel
+	proj["age"] = float(proj.get("age", 0.0)) + delta
+	proj["travelled"] = float(proj.get("travelled", 0.0)) + seg_len
+	_update_projectile_visual(proj)
+	return float(proj["age"]) < float(proj.get("lifetime", 1.0)) and float(proj["travelled"]) < float(proj.get("max_range", 1000.0))
+
+
+func _advance_authoritative_projectile(proj: Dictionary, delta: float, world_hit_override: Dictionary = {}) -> Dictionary:
+	if delta <= 0.0:
+		return {"ended": false}
+	var prev: Vector3 = proj.get("pos", Vector3.ZERO)
+	var vel: Vector3 = proj.get("velocity", Vector3.ZERO)
+	var gravity := float(proj.get("gravity", CombatBallistics.DEFAULT_BULLET_GRAVITY))
+	var drag := float(proj.get("drag", CombatBallistics.DEFAULT_BULLET_DRAG))
+	var step := CombatBallistics.advance_projectile(prev, vel, delta, gravity, drag)
+	var next_pos: Vector3 = step.get("position", prev)
+	var next_vel: Vector3 = step.get("velocity", vel)
+	var segment := next_pos - prev
+	var seg_len := segment.length()
+	if seg_len <= PROJECTILE_EPSILON:
+		proj["age"] = float(proj.get("age", 0.0)) + delta
+		proj["velocity"] = next_vel
+		if float(proj["age"]) >= float(proj.get("lifetime", 1.0)):
+			return {"ended": true, "kind": "expire", "point": prev, "normal": Vector3.UP}
+		return {"ended": false}
+	var dir := segment / seg_len
+	var world_hit: Dictionary = world_hit_override if not world_hit_override.is_empty() else _projectile_world_query(prev, next_pos)
+	var world_valid := bool(world_hit.get("hit", false))
+	var world_dist := seg_len + 1.0
+	if world_valid:
+		var world_pos: Vector3 = world_hit.get("position", next_pos)
+		world_dist = float(world_hit.get("distance", prev.distance_to(world_pos)))
+		world_dist = clampf(world_dist, 0.0, seg_len)
+	var best_enemy: Dictionary = {}
+	var best_dist := seg_len + 1.0
+	for enemy in _enemies:
+		if not bool(enemy.get("alive", false)):
+			continue
+		var node := enemy.get("node") as Node3D
+		if node == null or not is_instance_valid(node):
+			continue
+		var node_pos := node.global_position if node.is_inside_tree() else node.position
+		var node_yaw := node.global_rotation.y if node.is_inside_tree() else node.rotation.y
+		var zone_hit := CombatBallistics.locate_hit_segment(prev, next_pos, node_pos, rad_to_deg(node_yaw), true)
+		if zone_hit.is_empty():
+			continue
+		var hit_dist := float(zone_hit.get("distance", 0.0))
+		if hit_dist < 0.0 or hit_dist > seg_len:
+			continue
+		if hit_dist < best_dist:
+			best_dist = hit_dist
+			best_enemy = {"enemy": enemy, "hit": zone_hit, "distance": hit_dist}
+	if not best_enemy.is_empty() and best_dist <= world_dist + PROJECTILE_EPSILON:
+		var enemy_data: Dictionary = best_enemy.get("enemy", {})
+		var zone_data: Dictionary = best_enemy.get("hit", {})
+		var hit_point: Vector3 = zone_data.get("point", prev + dir * best_dist)
+		var hit_normal: Vector3 = zone_data.get("normal", -dir)
+		var travel := float(proj.get("travelled", 0.0)) + best_dist
+		proj["prev_pos"] = prev
+		proj["pos"] = hit_point
+		proj["travelled"] = travel
+		proj["age"] = float(proj.get("age", 0.0)) + delta
+		_update_projectile_visual(proj)
+		return {
+			"ended": true,
+			"kind": "enemy",
+			"enemy_index": int(enemy_data.get("index", -1)),
+			"zone": str(zone_data.get("zone", "torso")),
+			"part": str(zone_data.get("part", "")),
+			"point": hit_point,
+			"normal": hit_normal,
+			"distance": travel,
+		}
+	if world_valid:
+		var wall_point: Vector3 = world_hit.get("position", next_pos)
+		var wall_normal: Vector3 = world_hit.get("normal", -dir)
+		var wall_travel := float(proj.get("travelled", 0.0)) + world_dist
+		proj["prev_pos"] = prev
+		proj["pos"] = wall_point
+		proj["travelled"] = wall_travel
+		proj["age"] = float(proj.get("age", 0.0)) + delta
+		return {
+			"ended": true,
+			"kind": "world",
+			"point": wall_point,
+			"normal": wall_normal,
+			"distance": wall_travel,
+		}
+	proj["prev_pos"] = prev
+	proj["pos"] = next_pos
+	proj["velocity"] = next_vel
+	proj["age"] = float(proj.get("age", 0.0)) + delta
+	proj["travelled"] = float(proj.get("travelled", 0.0)) + seg_len
+	_update_projectile_visual(proj)
+	if float(proj["age"]) >= float(proj.get("lifetime", 1.0)) or float(proj["travelled"]) >= float(proj.get("max_range", 1000.0)):
+		return {"ended": true, "kind": "expire", "point": next_pos, "normal": Vector3.UP}
+	return {"ended": false}
+
+
+func _host_apply_projectile_damage(enemy_index: int, zone: String, distance: float, proj: Dictionary) -> void:
+	var enemy := _enemy_by_index(enemy_index)
+	if enemy.is_empty() or not bool(enemy.get("alive", false)):
+		return
+	if not CombatBallistics.is_valid_zone(zone):
+		return
+	var params: Dictionary = proj.get("params", _runtime_weapon_params())
+	var weapon_range := float(params.get("range", SHOOT_RANGE))
+	var falloff_start := float(params.get("falloff_start", 30.0))
+	var falloff_min := float(params.get("falloff_min", 0.6))
+	var base_damage := maxi(1, int(proj.get("base_damage", 1)))
+	var damage := CombatBallistics.calculate_hit_damage(
+		base_damage,
+		zone,
+		distance,
+		weapon_range,
+		falloff_start,
+		falloff_min,
+		float(enemy.get("armor", 0.0))
+	)
+	var hp := maxi(0, int(enemy.get("health", 0)) - damage)
+	var alive := hp > 0
+	if damage <= 0:
+		return
+	if _is_net_mode():
+		rpc("_apply_enemy_damage_zone", enemy_index, hp, alive, damage, zone)
+	_apply_enemy_damage_with_zone(enemy_index, hp, alive, damage, zone)
+
+
+func _finish_projectile(proj: Dictionary, outcome: Dictionary) -> void:
+	var kind := str(outcome.get("kind", "expire"))
+	var shot_id := int(proj.get("shot_id", 0))
+	var pellet_index := int(proj.get("pellet_index", 0))
+	var point: Vector3 = outcome.get("point", proj.get("pos", Vector3.ZERO))
+	var normal: Vector3 = outcome.get("normal", Vector3.UP)
+	if kind == "enemy":
+		var enemy_index := int(outcome.get("enemy_index", -1))
+		var zone := str(outcome.get("zone", "torso"))
+		var distance := float(outcome.get("distance", float(proj.get("travelled", 0.0))))
+		_host_apply_projectile_damage(enemy_index, zone, distance, proj)
+		_spawn_impact_fx(point, true, normal, zone)
+		if _is_net_mode():
+			rpc("_net_projectile_end", shot_id, pellet_index, point, normal, true, zone, false)
+		return
+	if kind == "world":
+		_spawn_impact_fx(point, false, normal, "")
+		if _is_net_mode():
+			rpc("_net_projectile_end", shot_id, pellet_index, point, normal, false, "", true)
+		return
+	if _is_net_mode():
+		rpc("_net_projectile_end", shot_id, pellet_index, point, normal, false, "", false)
+
+
+func _update_projectiles(delta: float) -> void:
+	var dt := maxf(0.0, delta)
+	_host_clock += dt
+	var i := 0
+	while i < _projectiles.size():
+		var proj: Dictionary = _projectiles[i]
+		if not bool(proj.get("authoritative", false)):
+			if not _advance_visual_projectile(proj, dt):
+				_remove_projectile_at(i)
+				continue
+			_projectiles[i] = proj
+			i += 1
+			continue
+		var outcome := _advance_authoritative_projectile(proj, dt)
+		_projectiles[i] = proj
+		if bool(outcome.get("ended", false)):
+			_remove_projectile_at(i)
+			_finish_projectile(proj, outcome)
+			continue
+		i += 1
+
+
+func _host_validate_fire_request(
+	sender: int,
+	weapon_id: String,
+	origin: Vector3,
+	forward: Vector3,
+	spread: float,
+	rolls: Array,
+	shot_seq: int,
+	shot_id: int
+) -> Dictionary:
+	if _is_net_mode() and not multiplayer.is_server():
+		return {"ok": false, "error": "not_host"}
+	if sender <= 0:
+		return {"ok": false, "error": "invalid_sender"}
+	var state := str(_player_state_by_peer.get(sender, "alive"))
+	if state == "dead" or state == "downed":
+		return {"ok": false, "error": "shooter_dead"}
+	var weapon_dict := _weapon_config_for_peer(sender)
+	if weapon_dict.is_empty():
+		return {"ok": false, "error": "unknown_weapon"}
+	var expected_id := str(weapon_dict.get("id", ""))
+	if weapon_id == "" or weapon_id != expected_id:
+		return {"ok": false, "error": "weapon_mismatch"}
+	var params := CombatBallistics.weapon_params(weapon_dict)
+	if not _is_finite_vec3(origin) or not _is_finite_vec3(forward):
+		return {"ok": false, "error": "non_finite"}
+	if forward.length() < 0.5 or forward.length() > 2.0:
+		return {"ok": false, "error": "bad_direction"}
+	if not _is_finite_number(spread) or spread < 0.0 or spread > HOST_MAX_SPREAD_DEGREES:
+		return {"ok": false, "error": "bad_spread"}
+	var pellet_count := maxi(1, int(params.get("pellet_count", 1)))
+	if rolls.size() != pellet_count:
+		return {"ok": false, "error": "bad_rolls"}
+	for raw_roll in rolls:
+		if typeof(raw_roll) != TYPE_VECTOR2:
+			return {"ok": false, "error": "bad_rolls"}
+		var roll: Vector2 = raw_roll
+		if not _is_finite_number(roll.x) or not _is_finite_number(roll.y):
+			return {"ok": false, "error": "bad_rolls"}
+		if roll.x < 0.0 or roll.x > 1.0 or roll.y < 0.0 or roll.y > 1.0:
+			return {"ok": false, "error": "bad_rolls"}
+	if shot_seq <= 0 or shot_id <= 0:
+		return {"ok": false, "error": "bad_shot_id"}
+	var last_seq := int(_peer_last_shot_seq.get(sender, 0))
+	if shot_seq <= last_seq:
+		return {"ok": false, "error": "stale_shot"}
+	var used_ids: Dictionary = _peer_shot_ids.get(sender, {})
+	if used_ids.has(shot_id):
+		return {"ok": false, "error": "duplicate_shot"}
+	var shooter_node := _players_by_peer.get(sender, null) as Node3D
+	if _is_net_mode() and (shooter_node == null or not is_instance_valid(shooter_node)):
+		return {"ok": false, "error": "unknown_shooter"}
+	if shooter_node != null and is_instance_valid(shooter_node):
+		var shooter_pos := shooter_node.global_position if shooter_node.is_inside_tree() else shooter_node.position
+		var anchor := shooter_pos + Vector3(0.0, 1.0, 0.0)
+		if origin.distance_to(anchor) > HOST_FIRE_ORIGIN_RADIUS:
+			return {"ok": false, "error": "origin_too_far"}
+		var flat_forward := Vector3(forward.x, 0.0, forward.z)
+		if flat_forward.length() > 0.05:
+			var facing := Vector3(-sin(shooter_node.rotation.y), 0.0, -cos(shooter_node.rotation.y))
+			if facing.dot(flat_forward.normalized()) < HOST_FACING_MIN_DOT:
+				return {"ok": false, "error": "facing_away"}
+	if _host_clock < float(_peer_fire_ready_at.get(sender, -1.0)):
+		return {"ok": false, "error": "rate_limited"}
+	if _host_clock < float(_peer_reload_until.get(sender, -1.0)):
+		return {"ok": false, "error": "reloading"}
+	var magazine_size := maxi(1, int(weapon_dict.get("magazine_size", 1)))
+	if not _peer_ammo_in_mag.has(sender):
+		_peer_ammo_in_mag[sender] = magazine_size
+	if int(_peer_ammo_in_mag.get(sender, 0)) <= 0:
+		return {"ok": false, "error": "empty_magazine"}
+	return {"ok": true, "error": "", "weapon": weapon_dict, "params": params}
+
+
+func _host_handle_fire_request(
+	sender: int,
+	weapon_id: String,
+	origin: Vector3,
+	forward: Vector3,
+	spread: float,
+	rolls: Array,
+	shot_seq: int,
+	shot_id: int
+) -> Dictionary:
+	var check := _host_validate_fire_request(sender, weapon_id, origin, forward, spread, rolls, shot_seq, shot_id)
+	if not bool(check.get("ok", false)):
+		return check
+	var weapon_dict: Dictionary = check.get("weapon", {})
+	_peer_last_shot_seq[sender] = shot_seq
+	var used_ids: Dictionary = _peer_shot_ids.get(sender, {})
+	if used_ids.size() >= HOST_SHOT_ID_MEMORY:
+		used_ids.clear()
+	used_ids[shot_id] = true
+	_peer_shot_ids[sender] = used_ids
+	var magazine_size := maxi(1, int(weapon_dict.get("magazine_size", 1)))
+	var ammo_before := int(_peer_ammo_in_mag.get(sender, magazine_size))
+	_peer_ammo_in_mag[sender] = maxi(0, ammo_before - 1)
+	var fire_rate := float(weapon_dict.get("fire_rate", 0.25))
+	_peer_fire_ready_at[sender] = _host_clock + maxf(0.02, fire_rate * 0.7)
+	var spawned := _host_spawn_shot(sender, weapon_dict, origin, forward, spread, rolls, shot_id)
+	return {"ok": true, "error": "", "pellets": spawned.size(), "shot_id": shot_id}
+
+
+func _host_apply_reload_request(sender: int) -> bool:
+	if sender <= 0:
+		return false
+	var state := str(_player_state_by_peer.get(sender, "alive"))
+	if state == "dead" or state == "downed":
+		return false
+	var weapon_dict := _weapon_config_for_peer(sender)
+	if weapon_dict.is_empty():
+		return false
+	_peer_ammo_in_mag[sender] = maxi(1, int(weapon_dict.get("magazine_size", 1)))
+	var reload_time := float(weapon_dict.get("reload_time", 1.5))
+	_peer_reload_until[sender] = _host_clock + maxf(0.05, reload_time * 0.85)
+	return true
 
 
 @rpc("any_peer", "reliable")
-func _request_shot_hits_rpc(hits: Array) -> void:
+func _request_fire_rpc(
+	weapon_id: String,
+	origin: Vector3,
+	forward: Vector3,
+	spread: float,
+	rolls: Array,
+	shot_seq: int,
+	shot_id: int
+) -> void:
 	if not multiplayer.is_server():
 		return
 	var sender := multiplayer.get_remote_sender_id()
 	if sender <= 0:
 		return
-	_host_apply_shot_hits(sender, hits)
+	_host_handle_fire_request(sender, weapon_id, origin, forward, spread, rolls, shot_seq, shot_id)
+
+
+@rpc("any_peer", "reliable")
+func _request_reload_rpc() -> void:
+	if not multiplayer.is_server():
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	if sender <= 0:
+		return
+	_host_apply_reload_request(sender)
+
+
+@rpc("authority", "reliable")
+func _net_projectile_spawn(shot_id: int, shooter_peer: int, weapon_id: String, origin: Vector3, directions: Array) -> void:
+	if _is_net_mode() and multiplayer.is_server():
+		return
+	_spawn_visual_shot(shot_id, shooter_peer, weapon_id, origin, directions)
+
+
+@rpc("authority", "reliable")
+func _net_projectile_end(shot_id: int, pellet_index: int, pos: Vector3, normal: Vector3, hit_enemy: bool, zone: String, hit_wall: bool) -> void:
+	if _is_net_mode() and multiplayer.is_server():
+		return
+	var idx := _find_projectile_index(shot_id, pellet_index)
+	if idx >= 0:
+		_remove_projectile_at(idx)
+	if hit_enemy or hit_wall:
+		_spawn_impact_fx(pos, hit_enemy, normal, zone)
 
 
 func _weapon_config_for_peer(shooter_peer: int) -> Dictionary:
@@ -6185,33 +6655,6 @@ func _host_apply_shot_hits(shooter_peer: int, hits: Array) -> void:
 		if _is_net_mode():
 			rpc("_apply_enemy_damage_zone", idx, hp, alive, total_damage, hit_zone)
 		_apply_enemy_damage_with_zone(idx, hp, alive, total_damage, hit_zone)
-
-
-func _request_damage_enemy(enemy_index: int) -> void:
-	if enemy_index < 0:
-		return
-	if not _is_net_mode():
-		_host_damage_enemy(enemy_index)
-		return
-	if multiplayer.is_server():
-		_host_damage_enemy(enemy_index)
-	else:
-		rpc_id(1, "_request_damage_enemy_rpc", enemy_index)
-
-
-@rpc("any_peer", "reliable")
-func _request_damage_enemy_rpc(enemy_index: int) -> void:
-	if not multiplayer.is_server():
-		return
-	_host_damage_enemy(enemy_index)
-
-
-func _host_damage_enemy(enemy_index: int) -> void:
-	if _is_net_mode() and not multiplayer.is_server():
-		return
-	_host_apply_shot_hits(_local_peer_id(), [
-		{"enemy_index": enemy_index, "zone": "torso", "distance": 0.0}
-	])
 
 
 @rpc("authority", "reliable")
