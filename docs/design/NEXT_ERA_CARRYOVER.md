@@ -68,10 +68,10 @@ Keep unchanged in every era:
 
 | Area | What carries forward | Adaptation for WW1 |
 |---|---|---|
-| Python rules core | `game/src/core/*` pure deterministic rules, dataclasses, seeded RNG, scoring/XP/reward math | Add `ww1` catalogs/rules (roles, weapons, trench-sector phases); archive WW2 catalogs instead of deleting history |
-| Content pipeline | JSON UTF-8 LF data + strict `game/src/content/loaders.py` validation; CONTENT_FORMAT discipline | New `wwi` era/weapon/enemy/sector schemas; keep loader rejection tests; archive WW2 data under `game/data/archive/wwii/` |
+| Python rules core | `game/src/core/*` pure deterministic rules, dataclasses, seeded RNG, scoring/XP/reward math | Add `ww1` catalogs/rules (roles, weapons, trench-sector phases, side-parameterized contracts); delete WW2 catalogs as replaced (git history preserves them) |
+| Content pipeline | JSON UTF-8 LF data + strict `game/src/content/loaders.py` validation; CONTENT_FORMAT discipline | New `ww1` era/weapon/enemy/sector schemas; keep loader rejection tests; **delete retired WW2 content from the working tree** as replacements land (no in-repo archive; git history/releases preserve it) |
 | Networking | Host-authoritative session model, RPC snapshot pattern, ENet wrapper, 1 host + 6 clients (7 players), late-join reject, protocol/version checks | New compact `sector_state` snapshots (phase clock, barrage line, wire gaps, dugout, waves, relief); bump protocol version; reuse authority rules |
-| Persistence | Atomic local save with backups/recovery, profile/settings/roster schema, diagnostics export, local journal | Schema migration v2 -> v3 preserving XP/roster identity; explicit WW1 identity/class/kit regeneration policy (Open Decision) |
+| Persistence | Atomic local save with backups/recovery, profile/settings/roster schema, diagnostics export, local journal | Fresh WW1 save schema v3; **hard reset** existing v2 local profiles on WW1 activation (no WW2 progress carried; Gate 0 decision) |
 | Roster/progression/contracts | Roster cap 3, class capacities, 1-in-15 rare recruit, XP curve, mission reward math, specialization pattern, hidden 2-3 contract offering, contract lock-in | Reframe Janus as contracted specialist section; WW1 roles/kits; era-appropriate orders/trench map; keep hidden-offer and permadeath rules |
 | Combat simulation | Deterministic ballistic/recoil/spread/hit-zone/armor/falloff rules, projectile travel time/swept collision, host validation, fire modes/reserve reloads | Retune weapon stats/timings for bolt-action/LMG/grenade/bayonet; keep pure rules as timing authority; extend melee/grenade/wire/dugout timelines |
 | Enemy/ally AI concepts | Progressive discovery perception, fireteams of 3-4, shared contacts/callouts/overwatch/suppression/flanking/regroup, local leashes, bounded movement/turn/grounding | Rework navigation/cover for trench splines/traverses/dugouts and MG lanes; no open-field beelines; visual-only ambient actors stay non-authoritative |
@@ -101,7 +101,7 @@ The following are explicitly **not** carried into the WW1 era as production
 content or architecture. Preserve them in history/archive where useful; do not
 polish them further or treat their tests as acceptance of the new bar.
 
-### Content/design to archive
+### Content/design to delete
 
 - WW2 era/catalog records (weapons, enemies, origins, classes, story copy,
   map pins, contracts), 2 km shared Normandy map and four POIs (Sainte-Mère-
@@ -145,17 +145,22 @@ polish them further or treat their tests as acceptance of the new bar.
    `WW1_QUALITY_STANDARDS.md` and `WW1_VERTICAL_SLICE.md` gates relevant to its
    scope. Update `CURRENT_STATE.md`/`CHANGE_MAP.md` truthfully; do not mark
    WW1 implemented before code/tests exist.
-2. **Archive, don't erase:** move WW2 `game/data` content to
-   `game/data/archive/wwii/` and keep the shipped WW2 build recoverable via git
-   tag/commit and release artifact. Runtime switches to `era_id: "ww1"` only
-   when the vertical-slice slice is playable end-to-end.
-3. **Save compatibility:** bump save schema v2 -> v3. Preserve player XP/level,
-   settings, journal/roster slots and mercenary names; map/regenerate
-   class/kit/origin/callsign appearance fields via a deterministic migration
-   (policy decided in Open Decision 4). Never silently wipe a local profile.
+2. **Delete WW2 content from the tree:** as WW1 replacements land, remove
+   retired WW2 data/assets/runtime (`game/data`, WW2 maps/missions/catalog ids,
+   character GLBs, procedural gun OBJs, synthetic audio) from the working tree.
+   Do not create a `game/data/archive/wwii/` directory; git history, tags and
+   release artifacts preserve the legacy build. Do not leave half-deleted
+   broken tests/content; delete and replace in coherent PRs.
+3. **Hard reset local profiles:** bump save schema to v3; WW1 activation starts
+   a fresh local profile and clears existing v2 profile progress/backups
+   (Gate 0 decision). No WW2 XP/roster/identity migration; document the reset
+   in release notes/onboarding. Settings can be re-applied/defaulted by the v3
+   schema initialization without carrying roster progress.
 4. **Protocol compatibility:** bump network protocol to v3 with WW1 sector
    snapshot/commands; reject mismatched hosts/clients clearly as today. Keep
    host authority, late-join rejection and deterministic round-trip tests.
+   Player side is data in contracts/start payload (British or German);
+   the same sector/pocket is reusable from either side.
 5. **No half-migrated content:** a new era addition must include data +
    loader validation + Python/GDScript parity/rules tests + UI copy/flow update
    + docs in the same slice. Placeholder/synthetic assets may exist only behind
@@ -174,50 +179,44 @@ polish them further or treat their tests as acceptance of the new bar.
    `coverage`, harness, Godot tests and ENet smokes as applicable before merge;
    `ci-required` remains mandatory.
 
-## Open Decisions
+## Open Decisions & Gate 0 Decisions
 
-These are the questions the spikes surfaced for the user before Gate 0/1 work
-proceeds. Recommended defaults are noted; record the chosen answers in
-`WW1_VERTICAL_SLICE.md` before content authoring.
+All Gate 0 decisions were recorded by the user on 2026-12-27 and mirrored in
+`gate0_decisions` in `docs/design/ww1_standards.json` and the decisions table in
+`WW1_VERTICAL_SLICE.md`:
 
-1. **Faction and setting:** British/Commonwealth on the Somme (recommended,
-   fictionalized `Ancre sector, September 1916` with period-style trench names)
-   vs French/German player perspective or a real battle name.
-2. **Janus framing:** keep Janus Company as a contracted specialist section
-   attached to divisional staff (recommended) vs regular battalion / drop the
-   mercenary frame.
-3. **Art quality bar and production capacity:** grounded realistic PBR with
-   authored modular kits (recommended; requires 3D/art capacity — human artist,
-   commissioning, or approved asset purchase) vs lower stylized bar or fully
-   procedural/CC0-only (the spikes show CC0-only cannot reach the bar for WW1
-   kit). Decide who/what authors characters, uniforms, weapons, trench kit.
-4. **Existing saves on pivot:** deterministic migrate v2 WW2 rosters to v3 WW1
-   (keep XP/names, regenerate identity/kit fields; recommended) vs archive old
-   profile and start fresh.
-5. **Movement verbs:** keep Space jump / forward Shift sprint? Recommended:
-   replace jump with contextual mantle/vault/climb-ladder and a limited trench
-   sprint/double-time; this changes movement tests/feel.
-6. **Solo vs co-op:** should the vertical slice be fully solo-viable
-   (recommended, with slower generic fallbacks if Support-only revive remains)
-   or co-op-first?
-7. **Mission/campaign structure:** 10-15 min missions, 2 missions on one pocket
-   (assault + defense), shuffle/contracts later (recommended) vs short linear
-   campaign immediately.
-8. **WW2 disposition:** archive hidden in repo (recommended) vs delete
-   outright; keep WW2 as a second selectable era? (recommended no for now).
-9. **Gas/content rating:** include gas alarms/masks and wounded/prisoner themes
-   in the first slice or defer gas to later? Desired gore/casualty rating.
-10. **Scope/date and budget:** full 2-mission slice (~26-40 engineer-days for
-    code/content integration plus 8-15 weeks art/audio/terrain production) vs
-    1-mission proof (~18-26 engineer-days plus art look-dev); approve optional
-    one-time spend (Quaternius Pro/Source ~$10-15, weapon pack ~$25-80,
-    commissioning) if used.
-11. **Art direction target:** overcast dawn/mud-rain/mist palette and level of
-    post-processing/film grain/vignette; confirm references and realism vs
-    playability tradeoffs for trench visibility.
-12. **Trench traversal/cover:** confirm 0.4 m capsule/0.35 m floor snap/46°
-    floor angle assumptions work with 1.1-1.3 m trench floor, fire steps
-    <=0.34 m and ladder/vault assists; approve movement-rule changes.
+1. **Setting/side reuse:** British/Commonwealth anchor on the fictionalized
+   Ancre sector, September 1916; **same map/pocket reusable from either side,
+   contracts accepted from British or German side.**
+2. **Janus framing:** contracted specialist section attached to divisional
+   staff.
+3. **Visual bar/art pipeline:** grounded realistic PBR; in-house Blender 4.2
+   LTS + MPFB2 + CC0 first (`$0`); escalate to commission/paid packs only if
+   Gate 1 fails and a later purchase is approved.
+4. **Existing saves:** hard reset local profiles on WW1 activation; fresh v3
+   profile; no WW2 progress carried.
+5. **Movement:** heavy simulation — stamina-limited movement/sprint (no sprint
+   while aiming/crouched), slower ADS/handling, contextual vault/ladder/climb/
+   mantle, no decorative jump.
+6. **Solo viability:** fully solo-viable by any role with slower generic
+   fallbacks.
+7. **Slice/missions:** 2-mission Juniper Trench slice (`ww1_over_the_top` +
+   `ww1_stand_to`), side-parameterized; campaign later.
+8. **WW2 content:** delete from working tree as replaced; no in-repo archive;
+   git history/releases preserve legacy.
+9. **Gas/rating:** defer gas alarms/masks/warfare; first slice combat-only with
+   restrained casualty treatment.
+10. **Scope/spend:** 2-mission slice; in-house `$0` first; paid one-time spend
+    requires explicit approval.
+11. **Art direction:** grounded realistic overcast Somme dawn/mist/mud-rain,
+    restrained post (validate at Gate 1).
+12. **Traversal/capsule:** 0.4 m capsule/0.35 m floor snap/46 degree floor max
+    plus ladder/vault/climb assists; heavy-simulation tuning in Feel Lab.
+
+Remaining implementation-level questions (not blocking Look-Dev): exact
+stamina drain/recovery values, HUD/weapon-handling numbers and final palette
+will be tuned with measured telemetry + manual QA at Gates 1-4. Recorded
+decisions are binding; any change requires updating the manifest/docs/tests.
 
 ## Evidence and traceability
 

@@ -34,19 +34,26 @@ Related docs: [Carryover ledger](NEXT_ERA_CARRYOVER.md),
    control maps, physical material response (mud/earth/wet wood/canvas/steel),
    restrained post-processing and readable silhouettes; do not hide missing art
    with fog/grain.
-3. **Offline bake + streamed runtime.** Terrain, splat/control maps, trench
+3. **Map reused from either side / heavy simulation.** The same Ancre
+   sector/pocket is reused for British or German contracts; player side is
+   data (`player_side`) driving uniforms/weapons/spawns/objective orientation,
+   not hard-coded geometry. Movement is heavy simulation: stamina-limited
+   movement/sprint, no sprint while aiming/crouched, slower ADS/handling,
+   contextual vault/ladder/climb/mantle, no decorative jump. Gas/masks are
+   deferred from the first slice.
+4. **Offline bake + streamed runtime.** Terrain, splat/control maps, trench
    strips, chunk meshes, LODs, atlases, nav/cover data and anchors are built
    offline; runtime loads chunks/resources asynchronously instead of generating
    world meshes on the main thread.
-4. **Share resources.** Share mesh/material/texture/skeleton resources across
+5. **Share resources.** Share mesh/material/texture/skeleton resources across
    variants; instance via MultiMesh/chunks; use instance uniforms/vertex data
    instead of per-tint or per-UV materials. Unique meshes/materials multiply
    draw calls and are treated as a performance bug.
-5. **Gameplay timing is pure rules.** Weapon fire/bolt/reload, melee/grenade,
+6. **Gameplay timing is pure rules.** Weapon fire/bolt/reload, melee/grenade,
    barrage/counterattack windows and damage resolve in deterministic rules.
    Animations, audio and FX follow method/event tracks and never decide damage
    or action completion.
-6. **Every claim has a reproducible gate.** Fixed 1080p performance stations,
+7. **Every claim has a reproducible gate.** Fixed 1080p performance stations,
    automated structural budgets and manual visual/audio QA signs off the stated
    bar. Headless tests cannot prove realism or directionality.
 
@@ -96,6 +103,9 @@ machines skip cleanly; CI never requires a GPU.
   (rear -> support -> front -> ~270 m No Man's Land -> German front -> rear).
   First vertical slice uses the `Ancre / Trois Tilleuls` sector and a 256 m
   playable pocket.
+- **Side-agnostic reuse:** the sector/pocket is reused for British or German
+  player contracts; trench systems/landmarks/anchors are parameterized by
+  `player_side` and opposing side, not hard-coded to one player faction.
 - **Heightfield:** compiled 16-bit 0.5 m source of truth (8.4 MB/km2); replace
   analytic `TerrainHeight` with `TerrainField` + parity fixtures; 64 m chunk
   clipmap/LOD rings (evaluate MIT Terrain3D v1.1.0 for one day, fall back to
@@ -184,12 +194,18 @@ sockets; runtime maps <=2K (albedo + OpenGL normal + ORM; 1-2 material slots).
   stack (`TwoBoneIK3D` etc.) then a thin procedural camera/weapon spring layer.
 - Gameplay durations are pure rules; clips time-scaled to them. Method tracks
   emit audio/FX events; **no timer-only action completion**.
-- Timing targets: ADS raise 0.20-0.26 s / lower 0.16-0.22 s; sprint enter
-  <=0.15 s, out-to-fire <=0.20 s; bolt cycle 0.55-0.75 s (unlock/back/forward/
-  lock phases with casing at bolt-back); reload bolt clip 2.4-3.0 s, detachable
-  mag 2.0-2.6 s, MG feed 4.0-5.0 s, pistol 1.3-1.8 s, shotgun 0.45-0.65 s per
-  shell; footsteps within +/-33 ms, foot slide <=5 cm, contact height error
-  <=2 cm.
+- **Heavy simulation movement baseline:** walk ~2.4 m/s, crouch ~1.4 m/s,
+  double-time sprint ~4.2 m/s with limited stamina; sprint disabled while
+  aiming/crouched; no decorative jump (contextual vault/ladder/climb/mantle);
+  no sprint-while-ADS; movement/weapon handling deliberately weightier than the
+  legacy arcade prototype (tune exact stamina/drain and speeds in Feel Lab with
+  telemetry + manual QA).
+- Timing targets (heavy-simulation tuning supersedes earlier arcade values):
+  ADS raise 0.30-0.42 s / lower 0.24-0.34 s; sprint enter <=0.25 s,
+  out-to-fire <=0.45 s; bolt cycle 0.60-0.85 s (unlock/back/forward/lock phases
+  with casing at bolt-back); reload bolt clip 2.4-3.0 s, detachable mag
+  2.0-2.6 s, MG feed 4.0-5.0 s, pistol 1.3-1.8 s, shotgun 0.45-0.65 s per shell;
+  footsteps within +/-33 ms, foot slide <=5 cm, contact height error <=2 cm.
 - Camera/weapon feel: existing `ViewMotionRules` bounds + sprint/landing/
   flinch/reduced-motion; aim direction never altered by feel springs/FOV/bob;
   recoil additive from `CombatBallistics`; death clip -> ragdoll blend <=0.15 s,
@@ -228,9 +244,10 @@ sockets; runtime maps <=2K (albedo + OpenGL normal + ORM; 1-2 material slots).
 - **Sound identity:** recorded CC0 layered weapon fire/mechanics, surface
   footsteps, impacts/ricochets, multi-layer non-periodic ambience (wind/rain/
   drip/rats/wood creak, distant artillery/MG with in-range emitters), restrained
-  diegetic UI foley, little/no music in gameplay, gas alarm/duckboard/dugout
-  details. Manual headphone/speaker/2-PC LAN listening QA is mandatory before
-  claiming audio complete.
+  diegetic UI foley, little/no music in gameplay, duckboard/dugout/field-
+  telephone details. Gas alarm/mask filter sounds are deferred with gas from the
+  first slice. Manual headphone/speaker/2-PC LAN listening QA is mandatory
+  before claiming audio complete.
 
 ## Licensing & Provenance
 
