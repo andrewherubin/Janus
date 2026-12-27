@@ -1,20 +1,33 @@
-"""Render Godot 4.8 Forward+ look-dev probes for the WW1 weapon GLBs.
+"""Render Godot 4.8 Forward+ look-dev probes and contact sheets for WW1 weapons.
 
 A throw-away Godot project is created outside the repository (default
 %TEMP%/opencode/lookdev-shots/weapons/probe) with the weapon asset folders
-copied in; screenshots are written outside the repository. No Godot project or
-import cache is ever created inside the repo.
+copied in; screenshots, reports and contact sheets are written outside the
+repository. No Godot project or import cache is ever created inside the repo.
+
+Shot sets (exactly 9 per weapon per resolution, 27 per resolution):
+  rifles (smle_no1_mk3, gewehr_98):
+    side_right, side_left, three_quarter, closeup_action, hip, ads,
+    reload_bolt_open, side_lod1, side_world
+  mills_no5 (grenade; no shoulder/ADS shots):
+    side_right, side_left, three_quarter, inspect_close, inspect_held,
+    lever_detail, pin_pulled, side_lod1, side_world
 
 Usage:
-    python tools/ww1_art/render_probe.py --only smle_no1_mk3 --res 1920x1080
-    python tools/ww1_art/render_probe.py --res 1600x900 --sizes 1600x900
+    python tools/ww1_art/render_probe.py --res 1920x1080
+    python tools/ww1_art/render_probe.py --res 1600x900
+    python tools/ww1_art/render_probe.py --sheets
+    python tools/ww1_art/render_probe.py --verify
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -24,6 +37,42 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_GODOT = r"C:\Users\Andrew\Documents\Godot_v4.8-stable_win64_console.exe"
 DEFAULT_ASSETS = REPO_ROOT / "game" / "assets" / "ww1" / "weapons"
 WEAPONS = ("smle_no1_mk3", "gewehr_98", "mills_no5")
+RESOLUTIONS = ("1600x900", "1920x1080")
+
+SHOT_ORDER = {
+    "smle_no1_mk3": [
+        "side_right", "side_left", "three_quarter", "closeup_action", "hip", "ads",
+        "reload_bolt_open", "side_lod1", "side_world",
+    ],
+    "gewehr_98": [
+        "side_right", "side_left", "three_quarter", "closeup_action", "hip", "ads",
+        "reload_bolt_open", "side_lod1", "side_world",
+    ],
+    "mills_no5": [
+        "side_right", "side_left", "three_quarter", "inspect_close", "inspect_held",
+        "lever_detail", "pin_pulled", "side_lod1", "side_world",
+    ],
+}
+
+SHOT_LABELS = {
+    "side_right": "right profile (LOD0)",
+    "side_left": "left profile (LOD0)",
+    "three_quarter": "full product, three-quarter",
+    "closeup_action": "receiver / action / magazine close-up",
+    "hip": "first-person hip composition (FOV 74, sling hidden)",
+    "ads": "iron-sight alignment (FOV 52, 0.22 m eye relief, sling hidden)",
+    "reload_bolt_open": "bolt handle lifted 62 deg, retracted 85 mm",
+    "inspect_close": "primed close-up: top plug, lever, split-ring",
+    "inspect_held": "held / priming angle (top-right three-quarter)",
+    "lever_detail": "lever hinge, striker lever and safety ring detail",
+    "pin_pulled": "safety pin pulled out (primed state)",
+    "side_lod1": "LOD1 profile (downsampled 1K / 512 maps)",
+    "side_world": "world profile (downsampled 512 maps)",
+}
+
+MIN_BYTES = 20000
+MIN_STD = 0.03
+MIN_FG_FRAC = 0.02
 
 PROJECT_GODOT = """config_version=5
 
@@ -32,8 +81,8 @@ config/name="ww1-weapon-probe"
 run/max_fps=0
 
 [display]
-window/size/viewport_width=1920
-window/size/viewport_height=1080
+window/size/viewport_width={W}
+window/size/viewport_height={H}
 window/stretch/mode="disabled"
 
 [rendering]
@@ -43,10 +92,12 @@ anti_aliasing/quality/screen_space_aa=1
 textures/default_filters/anisotropic_filtering_level=4
 lights_and_shadows/directional_shadow/size=4096
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
-environment/defaults/default_clear_color=Color(0.11, 0.12, 0.13, 1)
+environment/defaults/default_clear_color=Color(0.36, 0.38, 0.40, 1)
 """
 
 GD_SCRIPT = r'''extends SceneTree
+
+const BACKGROUND := Color(0.36, 0.38, 0.40)
 
 var stage: Node3D
 var camera: Camera3D
@@ -81,7 +132,7 @@ func _build_stage() -> void:
 	var we := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.20, 0.21, 0.23)
+	env.background_color = BACKGROUND
 	var sky := Sky.new()
 	var sm := ProceduralSkyMaterial.new()
 	sm.sky_top_color = Color(0.50, 0.54, 0.60)
@@ -170,16 +221,16 @@ func _start_weapon(index: int) -> void:
 	phase = "next"
 
 func _build_shots(id: String) -> Array:
+	var names: Array = []
+	if id == "mills_no5":
+		names = ["side_right", "side_left", "three_quarter", "inspect_close", "inspect_held",
+			"lever_detail", "pin_pulled", "side_lod1", "side_world"]
+	else:
+		names = ["side_right", "side_left", "three_quarter", "closeup_action", "hip", "ads",
+			"reload_bolt_open", "side_lod1", "side_world"]
 	var list: Array = []
-	list.append({"name": "side_right", "kind": "side", "side": 1.0})
-	list.append({"name": "side_left", "kind": "side", "side": -1.0})
-	list.append({"name": "three_quarter", "kind": "tq"})
-	list.append({"name": "closeup_action", "kind": "close"})
-	list.append({"name": "hip", "kind": "hip"})
-	list.append({"name": "ads", "kind": "ads"})
-	list.append({"name": "reload_bolt_open", "kind": "reload"})
-	list.append({"name": "side_lod1", "kind": "lod_side", "lod": "lod1"})
-	list.append({"name": "side_world", "kind": "lod_side", "lod": "world"})
+	for nm in names:
+		list.append({"name": nm})
 	return list
 
 func _record_xforms(node: Node) -> void:
@@ -187,6 +238,12 @@ func _record_xforms(node: Node) -> void:
 		initial_xforms[node] = (node as Node3D).transform
 	for child in node.get_children():
 		_record_xforms(child)
+
+func _set_visible_all(node: Node, shown: bool) -> void:
+	if node is Node3D:
+		(node as Node3D).visible = shown
+	for child in node.get_children():
+		_set_visible_all(child, shown)
 
 func _socket_pos(name: String) -> Vector3:
 	if current_gun == null:
@@ -196,91 +253,138 @@ func _socket_pos(name: String) -> Vector3:
 		return Vector3.ZERO
 	return (n as Node3D).global_position
 
+func _hide_node(node_name: String) -> void:
+	if current_gun == null:
+		return
+	var n := current_gun.find_child(node_name, true, false)
+	if n != null and n is Node3D:
+		(n as Node3D).visible = false
+
+func _apply_rifle_side(side_sign: float) -> void:
+	camera.fov = 22.0
+	camera.position = Vector3(1.95 * side_sign, 0.0, -0.28)
+	camera.look_at(Vector3(0.0, -0.038, -0.28), Vector3.UP)
+
+func _apply_mills_side(side_sign: float) -> void:
+	camera.fov = 22.0
+	camera.position = Vector3(0.42 * side_sign, 0.0, 0.0)
+	camera.look_at(Vector3(0.0, -0.004, 0.0), Vector3.UP)
+
 func _apply_shot(shot: Dictionary) -> void:
+	var nm: String = shot["name"]
+	var is_mills: bool = current_id == "mills_no5"
 	if current_gun != null:
 		current_gun.transform = Transform3D.IDENTITY
 		current_gun.visible = true
+		_set_visible_all(current_gun, true)
 		for node in initial_xforms:
 			(node as Node3D).transform = initial_xforms[node]
 	for lod_name in lod_extras:
 		(lod_extras[lod_name] as Node3D).visible = false
-	var kind: String = shot["kind"]
-	if kind == "lod_side":
+
+	if nm == "side_lod1" or nm == "side_world":
 		current_gun.visible = false
-		(lod_extras[shot["lod"]] as Node3D).visible = true
-		var is_short2: bool = current_id == "mills_no5"
-		camera.fov = 22.0 if not is_short2 else 24.0
-		camera.position = Vector3(1.95, 0.0, -0.28) if not is_short2 else Vector3(0.47, 0.0, 0.0)
-		camera.look_at(Vector3(0.0, -0.038, -0.28) if not is_short2 else Vector3(0.0, -0.005, 0.0), Vector3.UP)
-	elif kind == "side":
-		var s: float = shot["side"]
-		var is_short := current_id == "mills_no5"
-		camera.fov = 22.0 if not is_short else 24.0
-		camera.position = Vector3(1.95 * s, 0.0, -0.28 if not is_short else 0.0)
-		var target := Vector3(0.0, -0.038 if not is_short else -0.005, -0.28 if not is_short else 0.0)
-		if is_short:
-			camera.position = Vector3(0.47 * s, 0.0, 0.0)
-		camera.look_at(target, Vector3.UP)
-	elif kind == "tq":
-		if current_id == "mills_no5":
-			camera.fov = 27.0
-			camera.position = Vector3(0.25, 0.16, 0.23)
+		(lod_extras["lod1" if nm == "side_lod1" else "world"] as Node3D).visible = true
+		if is_mills:
+			_apply_mills_side(1.0)
+		else:
+			_apply_rifle_side(1.0)
+	elif nm == "side_right":
+		if is_mills:
+			_apply_mills_side(1.0)
+		else:
+			_apply_rifle_side(1.0)
+	elif nm == "side_left":
+		if is_mills:
+			_apply_mills_side(-1.0)
+		else:
+			_apply_rifle_side(-1.0)
+	elif nm == "three_quarter":
+		if is_mills:
+			camera.fov = 26.0
+			camera.position = Vector3(0.23, 0.15, 0.21)
 			camera.look_at(Vector3(0.0, -0.002, 0.0), Vector3.UP)
 		else:
 			camera.fov = 30.0
 			camera.position = Vector3(0.95, 0.42, 0.52)
 			camera.look_at(Vector3(0.0, -0.03, -0.24), Vector3.UP)
-	elif kind == "close":
-		if current_id == "mills_no5":
-			camera.fov = 26.0
-			camera.position = Vector3(0.155, 0.115, 0.165)
-			camera.look_at(Vector3(0.0, 0.018, 0.006), Vector3.UP)
-		else:
-			camera.fov = 28.0
-			camera.position = Vector3(0.52, 0.20, 0.38 if current_id == "gewehr_98" else 0.34)
-			camera.look_at(Vector3(0.0, -0.01, -0.10), Vector3.UP)
-	elif kind == "hip":
+	elif nm == "closeup_action":
+		camera.fov = 28.0
+		camera.position = Vector3(0.52, 0.20, 0.38 if current_id == "gewehr_98" else 0.34)
+		camera.look_at(Vector3(0.0, -0.01, -0.10), Vector3.UP)
+	elif nm == "hip":
+		_hide_node("Sling")
 		camera.fov = 74.0
 		camera.position = Vector3.ZERO
 		camera.look_at(Vector3(0.0, 0.0, -1.0), Vector3.UP)
-		var grip := _socket_pos("right_hand_grip")
 		var root_node := current_gun.get_child(0) as Node3D
-		if current_id == "mills_no5":
-			root_node.position = Vector3(0.11, -0.10, -0.34)
-			root_node.rotation_degrees = Vector3(8.0, -25.0, 6.0)
-		else:
-			var local_grip: Vector3 = root_node.to_local(grip)
-			root_node.position = Vector3(0.145, -0.108, -0.300) - local_grip
-			root_node.rotation_degrees = Vector3(-2.0, 4.0, -6.0)
-	elif kind == "ads":
-		if current_id == "mills_no5":
-			camera.fov = 55.0
-			camera.position = Vector3(0.0, 0.09, 0.62)
-			camera.look_at(Vector3(0.0, 0.0, 0.0), Vector3.UP)
-		else:
-			camera.fov = 50.0
-			var rear := _socket_pos("sight_rear")
-			var front := _socket_pos("sight_front")
-			var dir := (front - rear).normalized()
-			camera.position = rear - dir * 0.20
-			camera.look_at(front, Vector3.UP)
-	elif kind == "reload":
-		if current_id == "mills_no5":
-			var pin := current_gun.find_child("SafetyPin", true, false) as Node3D
-			if pin != null:
-				pin.position.x -= 0.03
-				pin.rotation_degrees = Vector3(0.0, 0.0, 18.0)
-			camera.fov = 26.0
-			camera.position = Vector3(0.21, 0.13, 0.22)
-			camera.look_at(Vector3(0.0, 0.01, 0.0), Vector3.UP)
-		else:
-			var bolt := current_gun.find_child("Bolt", true, false) as Node3D
-			if bolt != null:
-				bolt.rotation_degrees.z = 62.0
-				bolt.position.z += 0.085
-			camera.fov = 28.0
-			camera.position = Vector3(0.42, 0.12, 0.28)
-			camera.look_at(Vector3(0.0, -0.02, -0.15), Vector3.UP)
+		var grip := _socket_pos("right_hand_grip")
+		var local_grip: Vector3 = root_node.to_local(grip)
+		root_node.rotation_degrees = Vector3(2.0, 8.5, -8.5)
+		root_node.position = Vector3(0.152, -0.132, -0.242) - root_node.transform.basis * local_grip
+	elif nm == "ads":
+		_hide_node("Sling")
+		camera.fov = 52.0
+		var rear := _socket_pos("sight_rear")
+		var front := _socket_pos("sight_front")
+		var dir := (front - rear).normalized()
+		camera.position = rear - dir * 0.22
+		camera.look_at(front, Vector3.UP)
+	elif nm == "reload_bolt_open":
+		var bolt := current_gun.find_child("Bolt", true, false) as Node3D
+		if bolt != null:
+			bolt.rotation_degrees.z = 62.0
+			bolt.position.z += 0.085
+		camera.fov = 28.0
+		camera.position = Vector3(0.42, 0.12, 0.28)
+		camera.look_at(Vector3(0.0, -0.02, -0.15), Vector3.UP)
+	elif nm == "inspect_close":
+		camera.fov = 26.0
+		camera.position = Vector3(0.14, 0.105, 0.15)
+		camera.look_at(Vector3(0.0, 0.022, 0.008), Vector3.UP)
+	elif nm == "inspect_held":
+		camera.fov = 28.0
+		camera.position = Vector3(0.19, 0.17, 0.17)
+		camera.look_at(Vector3(0.0, 0.004, 0.0), Vector3.UP)
+	elif nm == "lever_detail":
+		camera.fov = 26.0
+		camera.position = Vector3(0.085, 0.14, 0.115)
+		camera.look_at(Vector3(0.0, 0.045, 0.006), Vector3.UP)
+	elif nm == "pin_pulled":
+		var pin := current_gun.find_child("SafetyPin", true, false) as Node3D
+		if pin != null:
+			pin.position.x -= 0.032
+			pin.rotation_degrees = Vector3(0.0, 0.0, 15.0)
+		camera.fov = 26.0
+		camera.position = Vector3(0.18, 0.12, 0.17)
+		camera.look_at(Vector3(-0.006, 0.032, 0.0), Vector3.UP)
+
+func _image_stats(img: Image) -> Dictionary:
+	var w: int = img.get_width()
+	var h: int = img.get_height()
+	var bgc: Color = img.get_pixel(2, 2)
+	var step: int = max(1, int(w / 320))
+	var count: int = 0
+	var fg: int = 0
+	var sum: float = 0.0
+	var sumsq: float = 0.0
+	var y: int = 0
+	while y < h:
+		var x: int = 0
+		while x < w:
+			var c: Color = img.get_pixel(x, y)
+			var lum: float = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
+			sum += lum
+			sumsq += lum * lum
+			count += 1
+			var d: float = abs(c.r - bgc.r) + abs(c.g - bgc.g) + abs(c.b - bgc.b)
+			if d > 0.08:
+				fg += 1
+			x += step
+		y += step
+	var mean: float = sum / float(count)
+	var variance: float = max(0.0, sumsq / float(count) - mean * mean)
+	return {"mean": mean, "std": sqrt(variance), "fg_frac": float(fg) / float(count), "bg": [bgc.r, bgc.g, bgc.b]}
 
 func _process(_delta: float) -> bool:
 	if phase == "next":
@@ -308,19 +412,153 @@ func _process(_delta: float) -> bool:
 			var shot: Dictionary = shots[shot_index]
 			var fname := out_dir + "/" + current_id + "/" + str(shot["name"]) + ".png"
 			img.save_png(fname)
-			print("SHOT " + fname + " " + str(img.get_width()) + "x" + str(img.get_height()))
+			var st := _image_stats(img)
+			print("STAT|" + current_id + "|" + str(shot["name"]) + "|" + str(img.get_width()) + "|" + str(img.get_height()) + "|" + str(st["mean"]) + "|" + str(st["std"]) + "|" + str(st["fg_frac"]) + "|" + str(st["bg"][0]) + "," + str(st["bg"][1]) + "," + str(st["bg"][2]))
 			shot_index += 1
 			phase = "next"
 	return false
 '''
 
 
-def build_probe_project(project_dir: Path, assets_dir: Path, only: list[str]) -> None:
+SHEETS_GD = r'''extends SceneTree
+
+class SheetCanvas extends Control:
+	var sheet_data: Dictionary = {}
+	var textures: Dictionary = {}
+	var font: Font
+
+	func _draw() -> void:
+		var full := Rect2(0, 0, 2560, 1440)
+		draw_rect(full, Color("#121417"))
+		draw_rect(Rect2(0, 0, 2560, 6), Color("#8c7a4e"))
+		draw_string(font, Vector2(160, 58), str(sheet_data.get("title", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color("#f1f3f5"))
+		draw_string(font, Vector2(160, 86), str(sheet_data.get("subtitle", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color("#a9b0b8"))
+		var cols: int = int(sheet_data.get("cols", 3))
+		var rows: int = int(sheet_data.get("rows", 3))
+		var cell_w: float = 720.0
+		var img_h: float = 405.0
+		var label_h: float = 30.0
+		var gap_x: float = 40.0
+		var gap_y: float = 14.0
+		var total_w: float = cols * cell_w + (cols - 1) * gap_x
+		var start_x: float = (2560.0 - total_w) * 0.5
+		var start_y: float = 100.0
+		var cells: Array = sheet_data.get("cells", [])
+		for i in range(cells.size()):
+			var cell: Dictionary = cells[i]
+			var cx: float = start_x + (i % cols) * (cell_w + gap_x)
+			var cy: float = start_y + int(i / cols) * (img_h + label_h + gap_y)
+			draw_rect(Rect2(cx - 1, cy - 1, cell_w + 2, img_h + label_h + 2), Color("#383e46"))
+			var kind: String = str(cell.get("kind", "image"))
+			if kind == "info":
+				draw_rect(Rect2(cx, cy, cell_w, img_h + label_h), Color("#1c2127"))
+				draw_rect(Rect2(cx, cy, 6, img_h + label_h), Color("#8c7a4e"))
+				draw_string(font, Vector2(cx + 34, cy + 64), str(cell.get("title", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("#f1f3f5"))
+				var lines: Array = cell.get("lines", [])
+				for j in range(lines.size()):
+					draw_string(font, Vector2(cx + 34, cy + 108 + j * 34), str(lines[j]), HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color("#cfd5db"))
+			else:
+				draw_rect(Rect2(cx, cy, cell_w, img_h), Color("#1c1f23"))
+				var key: String = str(cell.get("path", ""))
+				if textures.has(key):
+					draw_texture_rect(textures[key], Rect2(cx, cy, cell_w, img_h), false)
+				draw_rect(Rect2(cx, cy + img_h, cell_w, label_h), Color("#1a1e22"))
+				draw_string(font, Vector2(cx + 10, cy + img_h + 21), str(cell.get("label", "")), HORIZONTAL_ALIGNMENT_LEFT, cell_w - 20, 19, Color("#e3e8ec"))
+
+var sub: SubViewport
+var canvas: SheetCanvas
+var jobs: Array = []
+var job_index: int = 0
+var wait_frames: int = 0
+
+func _initialize() -> void:
+	var f := FileAccess.open("res://sheets_job.json", FileAccess.READ)
+	if f == null:
+		push_error("missing sheets_job.json")
+		quit()
+		return
+	var parsed = JSON.parse_string(f.get_as_text())
+	jobs = parsed["sheets"]
+	sub = SubViewport.new()
+	sub.size = Vector2i(2560, 1440)
+	sub.transparent_bg = false
+	sub.disable_3d = true
+	sub.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(sub)
+	canvas = SheetCanvas.new()
+	canvas.size = Vector2(2560, 1440)
+	canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	canvas.font = ThemeDB.fallback_font
+	sub.add_child(canvas)
+	_prepare_job(0)
+
+func _prepare_job(index: int) -> void:
+	job_index = index
+	var job: Dictionary = jobs[index]
+	canvas.textures.clear()
+	var cells: Array = job["cells"]
+	for cell in cells:
+		if cell.get("kind", "image") != "image":
+			continue
+		var path: String = str(cell["path"])
+		if canvas.textures.has(path):
+			continue
+		var img := Image.load_from_file(path)
+		if img == null:
+			push_error("failed to load sheet cell image " + path)
+			continue
+		img.convert(Image.FORMAT_RGBA8)
+		img.resize(720, 405, Image.INTERPOLATE_LANCZOS)
+		canvas.textures[path] = ImageTexture.create_from_image(img)
+	canvas.sheet_data = job
+	canvas.queue_redraw()
+	wait_frames = 5
+
+func _process(_delta: float) -> bool:
+	wait_frames -= 1
+	if wait_frames <= 0:
+		var job: Dictionary = jobs[job_index]
+		var out_path: String = str(job["output"])
+		var img := sub.get_texture().get_image()
+		img.save_png(out_path)
+		print("SHEET|" + out_path + "|" + str(img.get_width()) + "|" + str(img.get_height()))
+		job_index += 1
+		if job_index >= jobs.size():
+			print("SHEETS_DONE")
+			quit()
+			return true
+		_prepare_job(job_index)
+	return false
+'''
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def png_size(path: Path) -> tuple[int, int]:
+    data = path.read_bytes()[:24]
+    if data[:8] != b"\x89PNG\r\n\x1a\n" or data[12:16] != b"IHDR":
+        raise ValueError(f"{path} is not a PNG")
+    return struct.unpack(">II", data[16:24])
+
+
+def write_project_files(project_dir: Path, res: str) -> None:
+    w, h = res.split("x")
+    (project_dir / "project.godot").write_text(PROJECT_GODOT.replace("{W}", w).replace("{H}", h), encoding="utf-8")
+    (project_dir / "probe.gd").write_text(GD_SCRIPT, encoding="utf-8")
+    (project_dir / "sheets.gd").write_text(SHEETS_GD, encoding="utf-8")
+
+
+def build_probe_project(project_dir: Path, assets_dir: Path, only: list[str], res: str) -> None:
     if project_dir.exists():
         shutil.rmtree(project_dir)
     project_dir.mkdir(parents=True)
-    (project_dir / "project.godot").write_text(PROJECT_GODOT.replace("1920", "{W}").replace("1080", "{H}"), encoding="utf-8")
-    (project_dir / "probe.gd").write_text(GD_SCRIPT, encoding="utf-8")
+    write_project_files(project_dir, res)
     for wid in only:
         src = assets_dir / wid
         if not src.is_dir():
@@ -336,12 +574,7 @@ def build_probe_project(project_dir: Path, assets_dir: Path, only: list[str]) ->
                 shutil.copy2(png, dst / "textures" / png.name)
 
 
-def run(project_dir: Path, godot: str, only: list[str], out_dir: Path, res: str, timeout: int = 300) -> None:
-    w, h = res.split("x")
-    project_text = (project_dir / "project.godot").read_text(encoding="utf-8").replace("{W}", w).replace("{H}", h)
-    (project_dir / "project.godot").write_text(project_text, encoding="utf-8")
-    for wid in only:
-        (out_dir / wid).mkdir(parents=True, exist_ok=True)
+def _run_godot(godot: str, project_dir: Path, script: str, extra_args: list[str], res: str, timeout: int, echo: bool = False) -> list[str]:
     cmd = [
         godot,
         "--path", str(project_dir),
@@ -349,18 +582,309 @@ def run(project_dir: Path, godot: str, only: list[str], out_dir: Path, res: str,
         "--resolution", res,
         "--windowed",
         "--position", "20,20",
-        "-s", "res://probe.gd",
+        "-s", script,
         "--",
-        f"--out={out_dir.as_posix()}",
-        f"--weapons={','.join(only)}",
-    ]
+    ] + extra_args
     print("RUN", " ".join(cmd), flush=True)
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
     lines = [ln for ln in (proc.stdout + "\n" + proc.stderr).splitlines() if ln.strip()]
-    for ln in lines[-80:]:
-        print("  " + ln)
+    if echo:
+        for ln in lines[-100:]:
+            print("  " + ln)
     if proc.returncode != 0:
-        raise RuntimeError(f"Godot probe failed with exit code {proc.returncode}")
+        for ln in lines[-40:]:
+            print("  " + ln)
+        raise RuntimeError(f"Godot failed with exit code {proc.returncode}")
+    return lines
+
+
+def render_probe(godot: str, project_dir: Path, only: list[str], out_dir: Path, res: str, timeout: int) -> dict:
+    write_project_files(project_dir, res)
+    if out_dir.exists():
+        shutil.rmtree(out_dir)
+    out_dir.mkdir(parents=True)
+    for wid in only:
+        (out_dir / wid).mkdir(parents=True)
+    lines = _run_godot(
+        godot, project_dir, "res://probe.gd",
+        [f"--out={out_dir.as_posix()}", f"--weapons={','.join(only)}"], res, timeout,
+    )
+    stats: dict[str, dict[str, dict]] = {}
+    for line in lines:
+        if line.startswith("STAT|"):
+            parts = line.split("|")
+            _, wid, shot, w, h, mean, std, fg, bg = parts[:9]
+            stats.setdefault(wid, {})[shot] = {
+                "width": int(w), "height": int(h), "mean": float(mean), "std": float(std),
+                "fg_frac": float(fg), "bg": [float(v) for v in bg.split(",")],
+            }
+    width, height = (int(v) for v in res.split("x"))
+    errors: list[str] = []
+    report = {
+        "resolution": res, "width": width, "height": height,
+        "shot_order": {wid: list(SHOT_ORDER[wid]) for wid in only},
+        "weapons": {}, "errors": [], "ok": False,
+    }
+    for wid in only:
+        expected = list(SHOT_ORDER[wid])
+        actual_files = sorted(p.stem for p in (out_dir / wid).glob("*.png"))
+        if sorted(expected) != actual_files:
+            errors.append(f"{wid}: rendered files {actual_files} != expected {sorted(expected)}")
+        shots_report = {}
+        for shot in expected:
+            path = out_dir / wid / f"{shot}.png"
+            if not path.is_file():
+                errors.append(f"{wid}/{shot}: missing file")
+                continue
+            st = stats.get(wid, {}).get(shot)
+            if st is None:
+                errors.append(f"{wid}/{shot}: missing STAT line")
+                continue
+            size = path.stat().st_size
+            try:
+                pw, ph = png_size(path)
+            except ValueError as exc:
+                errors.append(f"{wid}/{shot}: {exc}")
+                continue
+            entry = {
+                "file": path.name,
+                "bytes": size,
+                "sha256": sha256_file(path),
+                "png_width": pw,
+                "png_height": ph,
+                **st,
+            }
+            if pw != width or ph != height or st["width"] != width or st["height"] != height:
+                errors.append(f"{wid}/{shot}: resolution mismatch png={pw}x{ph} probe={st['width']}x{st['height']} expected={width}x{height}")
+            if size < MIN_BYTES:
+                errors.append(f"{wid}/{shot}: suspiciously small PNG ({size} bytes)")
+            if st["std"] < MIN_STD:
+                errors.append(f"{wid}/{shot}: near-uniform image (std={st['std']:.4f} < {MIN_STD})")
+            if st["fg_frac"] < MIN_FG_FRAC:
+                errors.append(f"{wid}/{shot}: almost no foreground content (fg_frac={st['fg_frac']:.4f} < {MIN_FG_FRAC})")
+            shots_report[shot] = entry
+        report["weapons"][wid] = {"expected_shots": expected, "shot_count": len(shots_report), "shots": shots_report}
+    report["totals"] = {"expected": sum(len(SHOT_ORDER[w]) for w in only), "rendered": sum(len(v["shots"]) for v in report["weapons"].values())}
+    report["errors"] = errors
+    report["ok"] = not errors
+    (out_dir / "probe_report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    for wid in only:
+        parts = []
+        for shot in SHOT_ORDER[wid]:
+            st = report["weapons"][wid]["shots"].get(shot)
+            if st:
+                parts.append(f"{shot}:{st['std']:.3f}/{st['fg_frac']:.2f}")
+        print(f"{wid}: {len(report['weapons'][wid]['shots'])}/{len(SHOT_ORDER[wid])} shots  " + " ".join(parts))
+    print(f"PROBE {res}: expected={report['totals']['expected']} rendered={report['totals']['rendered']} ok={report['ok']}")
+    if errors:
+        for err in errors:
+            print("  FAIL " + err)
+        raise RuntimeError(f"probe validation failed for {res}")
+    return report
+
+
+def _weapon_manifest(assets_dir: Path, wid: str) -> dict:
+    return json.loads((assets_dir / wid / "manifest.json").read_text(encoding="utf-8"))
+
+
+def _wrap_items(prefix: str, items: list[str], width: int = 50) -> list[str]:
+    lines: list[str] = []
+    current = prefix
+    for item in items:
+        joiner = "" if current.endswith(" ") or current == prefix else ", "
+        if len(current) + len(joiner) + len(item) > width and current.strip() and current != prefix:
+            lines.append(current.rstrip())
+            current = "    " + item
+        else:
+            current = current + joiner + item
+    if current.strip():
+        lines.append(current.rstrip())
+    return lines
+
+
+def _weapon_sheet_job(assets_dir: Path, renders_dir: Path, wid: str, sheets_dir: Path) -> dict:
+    m = _weapon_manifest(assets_dir, wid)
+    l0, l1, lw = m["lods"]["lod0"], m["lods"]["lod1"], m["lods"]["world"]
+    names = SHOT_ORDER[wid]
+    cells = []
+    for shot in names:
+        label = f"{shot} — {SHOT_LABELS[shot]}"
+        if shot == "side_lod1":
+            label = f"{shot} — LOD1 profile ({l1['tris']:,} tris, {l1['textures_px']} px maps)"
+        elif shot == "side_world":
+            label = f"{shot} — world profile ({lw['tris']:,} tris, {lw['textures_px']} px maps)"
+        cells.append({"kind": "image", "path": (renders_dir / wid / f"{shot}.png").resolve().as_posix(), "label": label})
+    title = f"{m['display_name']} — Gate 1 weapon look-dev"
+    subtitle = (
+        f"Godot 4.8 Forward+ · overcast studio · LOD0 {l0['tris']:,} tris · 1 material slot · "
+        f"{l0['textures_px']} px PBR (albedo / normal / ORM) · 1920x1080 probes · {m['faction'].replace('_', ' ').title()}"
+    )
+    return {"output": (sheets_dir / f"sheet_{wid}.png").resolve().as_posix(), "title": title, "subtitle": subtitle, "cols": 3, "rows": 3, "cells": cells}
+
+
+def _overview_job(renders_dir: Path, sheets_dir: Path) -> dict:
+    names = {"smle_no1_mk3": "SMLE No.1 MkIII", "gewehr_98": "Gewehr 98", "mills_no5": "Mills No.5"}
+    rows = [("side_right", "side_right"), ("three_quarter", "three_quarter"), ("reload_bolt_open", "reload_bolt_open")]
+    cells = []
+    for shot_r, _ in rows:
+        for wid in WEAPONS:
+            shot = shot_r if not (wid == "mills_no5" and shot_r == "reload_bolt_open") else "pin_pulled"
+            cells.append({
+                "kind": "image",
+                "path": (renders_dir / wid / f"{shot}.png").resolve().as_posix(),
+                "label": f"{names[wid]} — {shot}",
+            })
+    return {
+        "output": (sheets_dir / "overview_all_weapons.png").resolve().as_posix(),
+        "title": "WW1 Gate 1 weapon look-dev — overview",
+        "subtitle": "SMLE No.1 MkIII · Gewehr 98 · Mills No.5 — side profile / three-quarter / action pose, 1920x1080 Forward+ studio probes",
+        "cols": 3, "rows": 3, "cells": cells,
+    }
+
+
+def _lod_job(assets_dir: Path, renders_dir: Path, sheets_dir: Path) -> dict:
+    names = {"smle_no1_mk3": "SMLE No.1 MkIII", "gewehr_98": "Gewehr 98", "mills_no5": "Mills No.5"}
+    cells = []
+    for wid in WEAPONS:
+        cells.append({"kind": "image", "path": (renders_dir / wid / "side_lod1.png").resolve().as_posix(), "label": f"{names[wid]} — side_lod1"})
+    for wid in WEAPONS:
+        cells.append({"kind": "image", "path": (renders_dir / wid / "side_world.png").resolve().as_posix(), "label": f"{names[wid]} — side_world"})
+    for wid in WEAPONS:
+        m = _weapon_manifest(assets_dir, wid)
+        l0, l1, lw = m["lods"]["lod0"], m["lods"]["lod1"], m["lods"]["world"]
+        pkg = sum(p.stat().st_size for p in (assets_dir / wid).rglob("*") if p.is_file()) / 1e6
+        lines = [
+            f"LOD0: {l0['tris']:,} tris · 1 material slot · {l0['textures_px']} px maps",
+            f"LOD1: {l1['tris']:,} tris · 1 material slot · {l1['textures_px']} px maps",
+            f"World: {lw['tris']:,} tris · 1 material slot · {lw['textures_px']} px maps",
+            f"Package: {pkg:.2f} MB (GLBs + PNGs + manifest + provenance)",
+        ]
+        lines += _wrap_items("Nodes: ", list(m["part_nodes"].keys()))
+        lines += _wrap_items("Sockets: ", list(m["sockets"].keys()))
+        cells.append({
+            "kind": "info",
+            "title": f"{m['display_name']} — budget check",
+            "lines": lines,
+        })
+    return {
+        "output": (sheets_dir / "lod_compare.png").resolve().as_posix(),
+        "title": "LOD chain comparison and budget check",
+        "subtitle": "Rows 1-2: LOD1 and world GLBs rendered from their own downsampled texture sets · Row 3: measured asset budgets",
+        "cols": 3, "rows": 3, "cells": cells,
+    }
+
+
+def make_sheets(godot: str, project_dir: Path, assets_dir: Path, renders_dir: Path, sheets_dir: Path, timeout: int) -> dict:
+    sheets_dir.mkdir(parents=True, exist_ok=True)
+    jobs = [_weapon_sheet_job(assets_dir, renders_dir, wid, sheets_dir) for wid in WEAPONS]
+    jobs.append(_overview_job(renders_dir, sheets_dir))
+    jobs.append(_lod_job(assets_dir, renders_dir, sheets_dir))
+    (project_dir / "sheets_job.json").write_text(json.dumps({"sheets": jobs}, indent=2) + "\n", encoding="utf-8")
+    (project_dir / "sheets.gd").write_text(SHEETS_GD, encoding="utf-8")
+    lines = _run_godot(godot, project_dir, "res://sheets.gd", [], "1280x720", timeout)
+    report = {"sheets": [], "errors": [], "ok": False}
+    for job in jobs:
+        path = Path(job["output"])
+        if not path.is_file():
+            report["errors"].append(f"missing sheet {path}")
+            continue
+        w, h = png_size(path)
+        entry = {
+            "file": path.name, "path": str(path), "width": w, "height": h, "bytes": path.stat().st_size,
+            "sha256": sha256_file(path), "title": job["title"], "cells": len(job["cells"]),
+        }
+        if (w, h) != (2560, 1440):
+            report["errors"].append(f"{path.name}: size {w}x{h} != 2560x1440")
+        if path.stat().st_size < 100000:
+            report["errors"].append(f"{path.name}: suspiciously small ({path.stat().st_size} bytes)")
+        report["sheets"].append(entry)
+    report["ok"] = not report["errors"]
+    (sheets_dir / "sheets_report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    for entry in report["sheets"]:
+        print(f"SHEET {entry['file']} {entry['width']}x{entry['height']} {entry['bytes']/1e6:.2f} MB cells={entry['cells']}")
+    if report["errors"]:
+        for err in report["errors"]:
+            print("  FAIL " + err)
+        raise RuntimeError("contact sheet validation failed")
+    return report
+
+
+def verify_all(cache_root: Path) -> int:
+    errors: list[str] = []
+    reports: dict[str, dict] = {}
+    for res in RESOLUTIONS:
+        rdir = cache_root / "renders" / res
+        rep_path = rdir / "probe_report.json"
+        if not rep_path.is_file():
+            errors.append(f"missing {rep_path}")
+            continue
+        rep = json.loads(rep_path.read_text(encoding="utf-8"))
+        reports[res] = rep
+        if not rep.get("ok"):
+            errors.append(f"{res}: probe_report ok=false: {rep.get('errors')}")
+        w, h = (int(v) for v in res.split("x"))
+        total = 0
+        for wid in WEAPONS:
+            wrep = rep["weapons"].get(wid)
+            if not wrep:
+                errors.append(f"{res}: missing weapon {wid} in report")
+                continue
+            expected = list(SHOT_ORDER[wid])
+            if wrep.get("expected_shots") != expected:
+                errors.append(f"{res}/{wid}: expected shot list mismatch {wrep.get('expected_shots')}")
+            if sorted(wrep["shots"].keys()) != sorted(expected):
+                errors.append(f"{res}/{wid}: report shots {sorted(wrep['shots'].keys())} != {sorted(expected)}")
+            actual_files = sorted(p.stem for p in (rdir / wid).glob("*.png"))
+            if actual_files != sorted(expected):
+                errors.append(f"{res}/{wid}: files on disk {actual_files} != {sorted(expected)}")
+            for shot, st in wrep["shots"].items():
+                path = rdir / wid / f"{shot}.png"
+                if not path.is_file():
+                    errors.append(f"{res}/{wid}/{shot}: missing png")
+                    continue
+                total += 1
+                pw, ph = png_size(path)
+                if (pw, ph) != (w, h):
+                    errors.append(f"{res}/{wid}/{shot}: png {pw}x{ph} != {w}x{h}")
+                if path.stat().st_size != st["bytes"] or path.stat().st_size < MIN_BYTES:
+                    errors.append(f"{res}/{wid}/{shot}: bytes {path.stat().st_size} mismatch/invalid (report {st['bytes']})")
+                if sha256_file(path) != st["sha256"]:
+                    errors.append(f"{res}/{wid}/{shot}: sha256 mismatch")
+                if st["std"] < MIN_STD or st["fg_frac"] < MIN_FG_FRAC:
+                    errors.append(f"{res}/{wid}/{shot}: low content std={st['std']:.4f} fg={st['fg_frac']:.4f}")
+        print(f"VERIFY {res}: {total} pngs across {len(WEAPONS)} weapons")
+    if len(reports) == len(RESOLUTIONS):
+        sets = {res: {wid: tuple(r["weapons"][wid]["shots"].keys()) for wid in WEAPONS} for res, r in reports.items()}
+        if sets[RESOLUTIONS[0]] != sets[RESOLUTIONS[1]]:
+            errors.append(f"resolution parity mismatch: {sets}")
+        else:
+            print("VERIFY parity: 1600x900 and 1920x1080 shot sets identical (9 shots x 3 weapons each = 27 per resolution, 54 PNGs)")
+    sheets_dir = cache_root / "sheets"
+    sheets_rep = sheets_dir / "sheets_report.json"
+    if not sheets_rep.is_file():
+        errors.append(f"missing {sheets_rep}")
+    else:
+        srep = json.loads(sheets_rep.read_text(encoding="utf-8"))
+        if not srep.get("ok"):
+            errors.append(f"sheets report not ok: {srep.get('errors')}")
+        for entry in srep["sheets"]:
+            path = Path(entry["path"])
+            if not path.is_file():
+                errors.append(f"missing sheet {path}")
+                continue
+            w, h = png_size(path)
+            if (w, h) != (2560, 1440):
+                errors.append(f"{path.name}: {w}x{h} != 2560x1440")
+            if sha256_file(path) != entry["sha256"]:
+                errors.append(f"{path.name}: sha256 mismatch")
+        print(f"VERIFY sheets: {len(srep['sheets'])} contact sheets at 2560x1440")
+    if errors:
+        print(f"VERIFY FAILED ({len(errors)} errors)")
+        for err in errors:
+            print("  - " + err)
+        return 1
+    print("VERIFY PASS")
+    return 0
 
 
 def main() -> int:
@@ -370,11 +894,22 @@ def main() -> int:
     parser.add_argument("--cache-root", type=Path, default=Path(tempfile.gettempdir()) / "opencode" / "lookdev-shots" / "weapons")
     parser.add_argument("--res", default="1920x1080")
     parser.add_argument("--only", nargs="*", default=list(WEAPONS))
+    parser.add_argument("--sheets", action="store_true", help="generate contact sheets from 1920x1080 renders")
+    parser.add_argument("--verify", action="store_true", help="verify both resolutions, reports, PNG parity and contact sheets")
+    parser.add_argument("--timeout", type=int, default=420)
     args = parser.parse_args()
     project_dir = args.cache_root / "probe"
+    if args.verify and args.res == "1920x1080" and not args.only and not args.sheets:
+        return verify_all(args.cache_root)
+    if args.verify:
+        return verify_all(args.cache_root)
     out_dir = args.cache_root / "renders" / args.res
-    build_probe_project(project_dir, args.assets, args.only)
-    run(project_dir, args.godot, args.only, out_dir, args.res)
+    if args.sheets:
+        report = make_sheets(args.godot, project_dir, args.assets, args.cache_root / "renders" / "1920x1080", args.cache_root / "sheets", args.timeout)
+        print("SHEETS", args.cache_root / "sheets")
+        return 0
+    build_probe_project(project_dir, args.assets, args.only, args.res)
+    render_probe(args.godot, project_dir, args.only, out_dir, args.res, args.timeout)
     print("RENDERS", out_dir)
     return 0
 

@@ -363,32 +363,32 @@ def build_smle() -> dict:
 
     # ---------------- RearSight ----------------
     rear_sight = NodeBuilder("RearSight", pivot=(0, 0.346, 0.016))
-    rear_sight.add_box("blued", (0, 0.322, 0.0080), (0.020, 0.064, 0.017), bevel=0.0032, segments=3)
-    rear_sight.add_box("blued", (0, 0.324, 0.0015), (0.024, 0.034, 0.007), bevel=0.002, segments=2)
-    ear_outline = [(0.292, 0.014), (0.292, 0.0295), (0.295, 0.0330), (0.307, 0.0330), (0.315, 0.0275), (0.315, 0.014)]
-    rear_sight.add_extrude_x("blued", ear_outline, 0.0114, 0.0134, bevel=0.0010, segments=3)
-    rear_sight.add_extrude_x("blued", ear_outline, -0.0134, -0.0114, bevel=0.0010, segments=3)
+    rear_sight.add_box("blued", (0, 0.322, 0.0080), (0.0185, 0.064, 0.0165), bevel=0.0030, segments=3)
+    rear_sight.add_box("blued", (0, 0.324, 0.0015), (0.023, 0.034, 0.007), bevel=0.002, segments=2)
+    ear_outline = [(0.294, 0.014), (0.294, 0.0260), (0.297, 0.0292), (0.305, 0.0292), (0.311, 0.0252), (0.311, 0.014)]
+    rear_sight.add_extrude_x("blued", ear_outline, 0.0108, 0.0120, bevel=0.0007, segments=3)
+    rear_sight.add_extrude_x("blued", ear_outline, -0.0120, -0.0108, bevel=0.0007, segments=3)
     leaf_outline = [
-        (-0.0068, 0.015), (0.0068, 0.015), (0.0068, 0.0466), (0.0024, 0.0466),
-        (0.0, 0.0400), (-0.0024, 0.0466), (-0.0068, 0.0466), (-0.0068, 0.015),
+        (-0.0058, 0.015), (0.0058, 0.015), (0.0058, 0.0466), (0.0022, 0.0466),
+        (0.0, 0.0400), (-0.0022, 0.0466), (-0.0058, 0.0466), (-0.0058, 0.015),
     ]
-    rear_sight.add_extrude_y("blued", leaf_outline, 0.3345, 0.3398, bevel=0.0010, segments=3)
-    rear_sight.add_box("blued", (0, 0.321, 0.0190), (0.006, 0.052, 0.004), bevel=0.0012, segments=2)
-    rear_sight.add_cyl("dark_steel", (-0.0150, 0.346, 0.0150), (0.0150, 0.346, 0.0150), 0.0026, segs=16, bevel=0.0005)
+    rear_sight.add_extrude_y("blued", leaf_outline, 0.3352, 0.3392, bevel=0.0009, segments=3)
+    rear_sight.add_box("blued", (0, 0.321, 0.0190), (0.005, 0.052, 0.004), bevel=0.0012, segments=2)
+    rear_sight.add_cyl("dark_steel", (-0.0128, 0.346, 0.0150), (0.0128, 0.346, 0.0150), 0.0026, segs=16, bevel=0.0005)
     for gy in (0.3375, 0.3415, 0.3455):
-        rear_sight.add_box("blued", (0.0074, gy, 0.022 + (gy - 0.3375) * 0.55), (0.0012, 0.0018, 0.0022), bevel=0.0003, segments=1)
+        rear_sight.add_box("blued", (0.0062, gy, 0.022 + (gy - 0.3375) * 0.55), (0.0012, 0.0018, 0.0022), bevel=0.0003, segments=1)
     nodes["RearSight"] = rear_sight
 
     # ---------------- FrontSight ----------------
     front_sight = NodeBuilder("FrontSight", pivot=(0, 0.882, 0.008))
-    front_sight.add_box("blued", (0, 0.882, 0.0118), (0.021, 0.036, 0.0125), bevel=0.0022, segments=3)
-    front_sight.add_box("blued", (0, 0.882, 0.0040), (0.024, 0.022, 0.0065), bevel=0.0020, segments=2)
-    wing_outline = [(0.870, 0.014), (0.870, 0.036), (0.873, 0.0410), (0.8765, 0.0410), (0.879, 0.036), (0.879, 0.014)]
-    front_sight.add_extrude_x("blued", wing_outline, 0.0092, 0.0108, bevel=0.0009, segments=3)
-    front_sight.add_extrude_x("blued", wing_outline, -0.0108, -0.0092, bevel=0.0009, segments=3)
-    blade_outline = [(0.878, 0.014), (0.878, 0.0466), (0.8814, 0.0466), (0.8858, 0.019), (0.8858, 0.014)]
-    front_sight.add_extrude_x("blued", blade_outline, -0.0013, 0.0013, bevel=0.0004, segments=1)
-    front_sight.add_cyl("dark_steel", (-0.0112, 0.882, 0.0118), (0.0112, 0.882, 0.0118), 0.0024, segs=14)
+    front_sight.add_box("blued", (0, 0.882, 0.0118), (0.0195, 0.036, 0.0125), bevel=0.0022, segments=3)
+    front_sight.add_box("blued", (0, 0.882, 0.0040), (0.023, 0.022, 0.0065), bevel=0.0020, segments=2)
+    wing_outline = [(0.871, 0.014), (0.871, 0.0330), (0.874, 0.0382), (0.877, 0.0382), (0.8795, 0.0336), (0.8795, 0.014)]
+    front_sight.add_extrude_x("blued", wing_outline, 0.0082, 0.0094, bevel=0.0007, segments=3)
+    front_sight.add_extrude_x("blued", wing_outline, -0.0094, -0.0082, bevel=0.0007, segments=3)
+    blade_outline = [(0.8775, 0.014), (0.8775, 0.0466), (0.8816, 0.0466), (0.8860, 0.019), (0.8860, 0.014)]
+    front_sight.add_extrude_x("blued", blade_outline, -0.0015, 0.0015, bevel=0.0004, segments=1)
+    front_sight.add_cyl("dark_steel", (-0.0102, 0.882, 0.0118), (0.0102, 0.882, 0.0118), 0.0024, segs=14)
     nodes["FrontSight"] = front_sight
 
     # ---------------- Sling ----------------
@@ -639,23 +639,23 @@ def build_gew98() -> dict:
     rail_samples = 20
     top_pts = [(0.226 + (0.358 - 0.226) * i / rail_samples, arc_top(0.226 + (0.358 - 0.226) * i / rail_samples)) for i in range(rail_samples + 1)]
     leaf_outline = [(0.226, 0.0150), (0.226, arc_top(0.226) - 0.0020)] + [(y, z - 0.0020) for y, z in top_pts[1:]] + [(0.358, 0.0150)]
-    rear_sight.add_extrude_x("blued", leaf_outline, -0.0052, 0.0052, bevel=0.0010, segments=2)
+    rear_sight.add_extrude_x("blued", leaf_outline, -0.0044, 0.0044, bevel=0.0009, segments=2)
     rail_outline = [(0.226, 0.0150), (0.226, arc_top(0.226) + 0.0040), (0.231, arc_top(0.228) + 0.0045)] + [(y, z + 0.0040) for y, z in top_pts[2:]] + [(0.360, 0.023), (0.360, 0.0150)]
-    rear_sight.add_extrude_x("blued", rail_outline, 0.0062, 0.0092, bevel=0.0012, segments=2)
-    rear_sight.add_extrude_x("blued", rail_outline, -0.0092, -0.0062, bevel=0.0012, segments=2)
+    rear_sight.add_extrude_x("blued", rail_outline, 0.0052, 0.0078, bevel=0.0010, segments=2)
+    rear_sight.add_extrude_x("blued", rail_outline, -0.0078, -0.0052, bevel=0.0010, segments=2)
     for gy in (0.258, 0.276, 0.294, 0.312, 0.330, 0.346):
         gz = arc_top(gy) - 0.0075
-        rear_sight.add_box("blued", (0.0106, gy, gz), (0.0018, 0.004, 0.011), bevel=0.0005, segments=1)
-        rear_sight.add_box("blued", (-0.0106, gy, gz), (0.0018, 0.004, 0.011), bevel=0.0005, segments=1)
+        rear_sight.add_box("blued", (0.0088, gy, gz), (0.0016, 0.004, 0.010), bevel=0.0004, segments=1)
+        rear_sight.add_box("blued", (-0.0088, gy, gz), (0.0016, 0.004, 0.010), bevel=0.0004, segments=1)
     slider_outline = [
-        (-0.0082, 0.030), (0.0082, 0.030), (0.0082, 0.0595), (0.0020, 0.0595),
-        (0.0, 0.0500), (-0.0020, 0.0595), (-0.0082, 0.0595),
+        (-0.0068, 0.030), (0.0068, 0.030), (0.0068, 0.0588), (0.0018, 0.0588),
+        (0.0, 0.0500), (-0.0018, 0.0588), (-0.0068, 0.0588),
     ]
-    rear_sight.add_extrude_y("blued", slider_outline, 0.232, 0.254, bevel=0.0013, segments=2)
+    rear_sight.add_extrude_y("blued", slider_outline, 0.234, 0.253, bevel=0.0011, segments=2)
     for sx in (-1, 1):
-        rear_sight.add_cyl("dark_steel", (sx * 0.0080, 0.243, 0.042), (sx * 0.0112, 0.243, 0.042), 0.0060, segs=18, bevel=0.0010)
-    rear_sight.add_cyl("dark_steel", (-0.0098, 0.231, 0.0555), (0.0098, 0.231, 0.0555), 0.0034, segs=14, bevel=0.0006)
-    rear_sight.add_cyl("dark_steel", (-0.0150, 0.359, 0.0150), (0.0150, 0.359, 0.0150), 0.0028, segs=14)
+        rear_sight.add_cyl("dark_steel", (sx * 0.0066, 0.243, 0.042), (sx * 0.0096, 0.243, 0.042), 0.0052, segs=18, bevel=0.0009)
+    rear_sight.add_cyl("dark_steel", (-0.0082, 0.232, 0.0555), (0.0082, 0.232, 0.0555), 0.0032, segs=14, bevel=0.0006)
+    rear_sight.add_cyl("dark_steel", (-0.0125, 0.359, 0.0150), (0.0125, 0.359, 0.0150), 0.0028, segs=14)
     nodes["RearSight"] = rear_sight
 
     # ---------------- FrontSight ----------------

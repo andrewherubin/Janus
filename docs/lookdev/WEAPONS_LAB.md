@@ -14,11 +14,11 @@ and animation integration remain open (see "What remains").
 
 | Asset | Faction / role | LOD0 tris (target 25-38k, cap 45k) | LOD1 tris (target 8-12k) | World tris (target 1.5-4k) | Material slots (cap 2) | Textures LOD0 / LOD1 / world | Package size |
 |---|---|---:|---:|---:|---:|---|---:|
-| `smle_no1_mk3` — Lee-Enfield SMLE No.1 MkIII | British rifle | 26,752 | 9,674 | 2,488 | 1 / 1 / 1 | 2048 / 1024 / 512 px | 12.89 MB |
-| `gewehr_98` — Gewehr 98 | German rifle | 25,836 | 10,186 | 2,676 | 1 / 1 / 1 | 2048 / 1024 / 512 px | 13.05 MB |
+| `smle_no1_mk3` — Lee-Enfield SMLE No.1 MkIII | British rifle | 26,752 | 9,546 | 2,520 | 1 / 1 / 1 | 2048 / 1024 / 512 px | 12.85 MB |
+| `gewehr_98` — Gewehr 98 | German rifle | 25,836 | 10,186 | 2,676 | 1 / 1 / 1 | 2048 / 1024 / 512 px | 13.01 MB |
 | `mills_no5` — Mills Bomb No.5 | British grenade | 8,116 (target 6-15k) | 4,198 (target 3-6k) | 1,498 (target 0.8-2k) | 1 / 1 / 1 | 1024 / 512 / 512 px | 5.13 MB |
 
-Total committed weapon package: **31.07 MB** (standards hero weapon texture
+Total committed weapon package: **31.00 MB** (standards hero weapon texture
 budget 75 MB). Every LOD uses exactly **one** external-texture GLB material
 (albedo sRGB + OpenGL tangent normal + packed ORM), so a full LOD0 weapon is
 one draw call once bound (per-node meshes share the same material).
@@ -28,11 +28,11 @@ one draw call once bound (per-node meshes share the same material).
 | File | SMLE | Gewehr 98 | Mills No.5 |
 |---|---:|---:|---:|
 | `<id>_lod0.glb` (tris / bytes) | 26,752 / 0.87 MB | 25,836 / 0.83 MB | 8,116 / 0.29 MB |
-| `<id>_lod1.glb` | 9,674 / 0.37 MB | 10,186 / 0.38 MB | 4,198 / 0.17 MB |
-| `<id>_world.glb` | 2,488 / 0.13 MB | 2,676 / 0.14 MB | 1,498 / 0.08 MB |
-| `<id>_lod0_{albedo,normal,orm}.png` (2048/1024 px) | 2.72 + 2.96 + 2.72 MB | 2.73 + 3.13 + 2.68 MB | 0.70 + 1.16 + 0.96 MB |
-| `<id>_lod1_{albedo,normal,orm}.png` | 1024 px (0.80 + 0.71 + 0.90 MB) | 1024 px (0.80 + 0.74 + 0.90 MB) | 512 px (0.22 + 0.33 + 0.33 MB) |
-| `<id>_world_{albedo,normal,orm}.png` | 512 px (0.25 + 0.17 + 0.29 MB) | 512 px (0.25 + 0.18 + 0.29 MB) | 512 px (0.22 + 0.33 + 0.33 MB) |
+| `<id>_lod1.glb` | 9,546 / 0.36 MB | 10,186 / 0.38 MB | 4,198 / 0.17 MB |
+| `<id>_world.glb` | 2,520 / 0.13 MB | 2,676 / 0.14 MB | 1,498 / 0.08 MB |
+| `<id>_lod0_{albedo,normal,orm}.png` (2048/1024 px) | 2.70 + 2.97 + 2.70 MB | 2.72 + 3.12 + 2.67 MB | 0.70 + 1.16 + 0.96 MB |
+| `<id>_lod1_{albedo,normal,orm}.png` | 1024 px (0.80 + 0.71 + 0.90 MB) | 1024 px (0.79 + 0.74 + 0.90 MB) | 512 px (0.22 + 0.33 + 0.33 MB) |
+| `<id>_world_{albedo,normal,orm}.png` | 512 px (0.25 + 0.17 + 0.29 MB) | 512 px (0.25 + 0.18 + 0.28 MB) | 512 px (0.22 + 0.33 + 0.33 MB) |
 | `manifest.json` | yes | yes | yes |
 | `PROVENANCE.md` | yes | yes | yes |
 
@@ -73,12 +73,12 @@ the firearm envelope in X because of the bolt handle/knob (right, +X) and sling
 | `Safety` | – | 744 / 292 / 76 | – |
 | `Trigger` | 428 / 162 / 42 | 428 / 164 / 40 | – |
 | `Magazine` (internal floorplate on G98) | 980 / 276 / 107 | 592 / 232 / 60 | – |
-| `RearSight` | 1,672 / 280 / 33 | 3,740 / 1,476 / 390 | – |
-| `FrontSight` | 972 / 370 / 98 | 404 / 158 / 42 | – |
+| `RearSight` | 1,672 / 216 / 93 | 3,740 / 1,476 / 390 | – |
+| `FrontSight` | 972 / 306 / 70 | 404 / 158 / 42 | – |
 | `Sling` | 1,984 / 756 / 200 | 1,792 / 706 / 186 | – |
 | `Lever` | – | – | 576 / 298 / 106 |
 | `SafetyPin` | – | – | 1,036 / 536 / 190 |
-| **Total** | **26,752 / 9,674 / 2,488** | **25,836 / 10,186 / 2,676** | **8,116 / 4,198 / 1,498** |
+| **Total** | **26,752 / 9,546 / 2,520** | **25,836 / 10,186 / 2,676** | **8,116 / 4,198 / 1,498** |
 
 ## Node and socket contract
 
@@ -129,7 +129,7 @@ Contract notes:
 - `sight_rear`/`sight_front` share the same Y height (SMLE 0.0466 m, G98
   0.050 m), so an ADS camera placed on the line `sight_rear -> sight_front`
   looks through the rear notch with the front blade tip at the aim point. In
-  the probe, eye relief was 0.20 m at 50° FOV.
+  the probe, eye relief was 0.22 m at 52° FOV.
 - The G98 stripper clip is intentionally not a baked-in mesh: the internal
   magazine/floorplate is `Magazine`, and the 5-round charger clip should be a
   separate small prop spawned at the clip guide during reload (Feel Lab).
@@ -150,7 +150,7 @@ Reproducible scripted pipeline under `tools/ww1_art/`:
 | `ww1_glb.py` | Pure-stdlib GLB reader/writer; moves embedded bake textures out to relative `textures/*.png` URIs after export and rebuilds the binary chunk. |
 | `build_weapons.py` | Orchestrates each asset: build LOD0 geometry → shared 0-1 atlas unwrap/pack → 2K bake → 1K/512 downsample → decimated LOD1/world → GLB export → `manifest.json` and `PROVENANCE.md`. |
 | `validate_assets.py` | Pure-stdlib validation of budgets, node/socket contracts, bounds/orientation, material bindings, external texture references, PNG sizes and hashes. |
-| `render_probe.py` | Creates a temporary Godot 4.8 Forward+ project outside the repo, loads GLBs through `GLTFDocument`, renders the look-dev shot set at a requested resolution. |
+| `render_probe.py` | Creates a temporary Godot 4.8 Forward+ project outside the repo, loads GLBs through `GLTFDocument`, renders the exact per-weapon shot manifest at a requested resolution, records per-shot content statistics (`probe_report.json`), validates missing/blank/parity checks (`--verify`), and composes 2560x1440 contact sheets through a Godot SubViewport (`--sheets`). |
 
 Modelling approach: real-world dimensions in metres with beveled/rounded forms
 (sharpen threshold 40°, bevel segments 2-3). SMLE features the short carbine-
@@ -178,7 +178,7 @@ collapses walnut + beech variation, blued steel, dark aged steel, brass,
 leather, cast iron and bore into one ORM material per weapon.
 
 Bake outputs are deliberately small: 2K albedo ≈ 2.7 MB, normal ≈ 3.0 MB,
-ORM ≈ 2.7 MB per rifle; total package 31.1 MB for three weapons including all
+ORM ≈ 2.7 MB per rifle; total package 31.0 MB for three weapons including all
 LODs (≤ 75 MB standards budget).
 
 Quality issues found and fixed during iteration (recorded for traceability):
@@ -209,6 +209,22 @@ Quality issues found and fixed during iteration (recorded for traceability):
 10. Probe initially did not reset the gun root between shots and left hip
     transforms on ADS/reload — initial transforms are now recorded and restored
     per shot.
+11. Revision 2 preview audit: the shot manifest was implicit and only 9 shots
+    per weapon existed while the report text claimed 10; some hip/ADS frames
+    were sparse/clipped and Mills used rifle-only `hip`/`ads` names. The probe
+    now has an explicit 9-shot manifest per weapon (27 per resolution, 54 PNGs),
+    per-shot pixel statistics + hash report, strict missing/blank/size checks,
+    lighter mid-grey studio backdrop, re-framed hip/ADS with the sling hidden,
+    and Mills item shots (`inspect_close`, `inspect_held`, `lever_detail`,
+    `pin_pulled`). Stale files in the target resolution folder are deleted
+    before each render; `--verify` checks exact file sets and 1600x900 /
+    1920x1080 parity.
+12. Revision 2 art pass: SMLE rear-sight ears shortened/thinned, leaf narrowed
+    (4.0 mm thick, 11.6 mm wide) and front blade widened to 3.0 mm with thinner
+    wings; G98 Lange Visier leaf, rails, slider, thumb wheels and roller
+    narrowed so the notch reads more cleanly from the shooter's eye. LOD0 tri
+    counts are unchanged; SMLE LOD1/world decimation re-converged to 9,546 /
+    2,520 tris and all manifests/hashes were regenerated.
 
 ## Provenance and licensing
 
@@ -236,34 +252,102 @@ Quality issues found and fixed during iteration (recorded for traceability):
   the SMLE No.1 MkIII, Gewehr 98 and Mills No.5; no third-party mesh, texture
   or drawing was imported.
 
-## Godot 4.8 Forward+ render probes
+## Godot 4.8 Forward+ render probes, shot manifest and contact sheets
 
 Probe setup (`tools/ww1_art/render_probe.py`): temporary project under
 `C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\weapons\probe`
 (outside repo), Forward+ Vulkan on GTX 1070 Ti, MSAA 2x + FXAA, 4096
 directional shadow. Lighting: overcast ProceduralSky (cool top, light horizon)
-for ambient + sky reflections, background flat neutral grey `#333538`
-(display), key DirectionalLight (-46°, 38°, energy 1.25, warm-neutral, shadows),
-fill DirectionalLight (-18°, -125°, 0.45, cool), rim DirectionalLight
+for ambient + sky reflections, **mid-grey studio backdrop** `Color(0.36, 0.38,
+0.40)` (lighter than revision 1 so dark steel silhouettes and sight pictures
+separate clearly), key DirectionalLight (-46°, 38°, energy 1.25, warm-neutral,
+shadows), fill DirectionalLight (-18°, -125°, 0.45, cool), rim DirectionalLight
 (-28°, -150°, 0.65), Filmic tonemap exposure 1.05. GLBs are loaded at runtime
-via `GLTFDocument` (no editor import). Each shot resets transforms, applies a
-pose/camera, waits 6 frames, captures the viewport.
+via `GLTFDocument` (no editor import). Each shot resets transforms/visibility,
+applies a pose/camera, waits 6 frames, captures the viewport, and records
+per-shot statistics (mean luminance, luminance standard deviation, foreground
+fraction vs. corner backdrop colour, PNG bytes and SHA-256).
 
-Shot list per weapon (10 images per resolution):
-`side_right`, `side_left`, `three_quarter`, `closeup_action`, `hip`, `ads`
-(ADS camera on the `sight_rear` -> `sight_front` line, 0.20 m eye relief,
-50° FOV), `reload_bolt_open` (Bolt rotated +62° about Z and translated
-+0.085 m along +Z; Mills: SafetyPin pulled out), `side_lod1`, `side_world`.
-`hip` places `right_hand_grip` at camera + (0.145, -0.108, -0.300), pitch -2°,
-yaw +4°, roll -6°, FOV 74° (first-person-ish framing only — no arms).
-Mills uses a body hold at (0.11, -0.10, -0.34) with 8°/-25°/6° rotation.
+### Exact shot manifest — 9 shots per weapon, 27 per resolution, 54 PNGs total
 
-Rendered probe images (outside the repository, not committed):
+Rifles (`smle_no1_mk3`, `gewehr_98`) share one composition-check shot set:
+
+| # | Shot | Framing |
+|---|---|---|
+| 1 | `side_right` | full right profile (LOD0), orthographic-feel 22° FOV, weapon spans ~90% of frame width |
+| 2 | `side_left` | full left profile (LOD0), sling/bolt-stop side |
+| 3 | `three_quarter` | full product three-quarter product view, 30° FOV |
+| 4 | `closeup_action` | receiver / bolt / magazine / rear sight close-up, 28° FOV |
+| 5 | `hip` | first-person composition check: FOV 74°, `right_hand_grip` placed at camera + (0.152, -0.132, -0.242), pitch +2°, yaw +8.5°, roll -8.5°, `Sling` hidden; weapon fills lower-right with receiver, bolt, magazine, trigger guard and stock visible and muzzle near screen centre |
+| 6 | `ads` | iron-sight alignment check: FOV 52°, camera on the `sight_rear` -> `sight_front` line at 0.22 m eye relief, `Sling` hidden; rear notch/ears, front blade tip and receiver/barrel architecture visible against the mid-grey backdrop |
+| 7 | `reload_bolt_open` | Bolt rotated +62° about Z and translated +0.085 m along +Z (lifted and retracted); right-rear three-quarter close-up |
+| 8 | `side_lod1` | LOD1 GLB + 1024/512 px maps, same right-profile camera |
+| 9 | `side_world` | world GLB + 512 px maps, same right-profile camera |
+
+Mills No.5 is a thrown grenade/equipment item, so it has **no** shoulder `hip`,
+`ads` or `reload_bolt_open` shots. Its 9 shots are item-inspect views:
+
+| # | Shot | Framing |
+|---|---|---|
+| 1 | `side_right` | full right profile (LOD0), lever/ring side, 22° FOV, fills ~75% of frame height |
+| 2 | `side_left` | full left profile (LOD0), ring/lever opposite side |
+| 3 | `three_quarter` | full product three-quarter hero view, 26° FOV |
+| 4 | `inspect_close` | primed close-up filling the frame: top brass plug, lever hinge, safety ring, upper segmented body |
+| 5 | `inspect_held` | held / priming angle (top-right three-quarter) showing complete item with lever and ring readable |
+| 6 | `lever_detail` | tight detail of lever hinge, striker lever, split ring, top plug and casting marks |
+| 7 | `pin_pulled` | `SafetyPin` translated -0.032 m along X and rotated 15° about Z (pulled/primed state), camera framed on top assembly |
+| 8 | `side_lod1` | LOD1 GLB + 512 px maps, same right-profile camera |
+| 9 | `side_world` | world GLB + 512 px maps, same right-profile camera |
+
+### Render output, reports and programmatic checks
+
+Screenshots are written outside the repository (not committed):
 
 - `C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\weapons\renders\1920x1080\<weapon>\<shot>.png`
 - `C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\weapons\renders\1600x900\<weapon>\<shot>.png`
-  for `<weapon>` in `smle_no1_mk3`, `gewehr_98`, `mills_no5` and `<shot>` in
-  the list above (60 PNGs).
+
+for `<weapon>` in `smle_no1_mk3`, `gewehr_98`, `mills_no5` and `<shot>` in the
+9-shot lists above (**27 PNGs per resolution, 54 PNGs total**). Each render run
+deletes the target resolution folder first so no stale or misnamed shots can
+survive.
+
+Each resolution folder also contains `probe_report.json` recording: expected
+vs. rendered shot names per weapon, PNG width/height (must equal the target
+resolution), byte size (>= 20,000), SHA-256, mean luminance, luminance standard
+deviation (>= 0.03) and foreground fraction vs. the corner backdrop (>= 0.02).
+Any missing shot, wrong resolution, extra/misnamed file, tiny file, near-uniform
+frame or missing foreground fails the run. `python
+tools/ww1_art/render_probe.py --verify` re-checks both reports and every PNG on
+disk, proves 1600x900 and 1920x1080 shot sets are identical, and verifies the
+contact sheets.
+
+Measured probe statistics (1920x1080; std / foreground fraction):
+SMLE `side_right` 0.079/0.10, `hip` 0.048/0.06, `ads` 0.056/0.09,
+`closeup_action` 0.125/0.22; G98 `side_right` 0.077/0.09, `hip` 0.047/0.06,
+`ads` 0.056/0.08, `closeup_action` 0.115/0.20; Mills `side_right` 0.107/0.16,
+`inspect_close` 0.141/0.34, `lever_detail` 0.134/0.34, `pin_pulled` 0.123/0.23.
+`--verify` output: `VERIFY 1600x900: 27 pngs`, `VERIFY 1920x1080: 27 pngs`,
+`VERIFY parity: ... (9 shots x 3 weapons each = 27 per resolution, 54 PNGs)`,
+`VERIFY sheets: 5 contact sheets at 2560x1440`, `VERIFY PASS`.
+
+### Contact sheets (2560x1440, 3x3 grid, outside repo)
+
+Generated by `python tools/ww1_art/render_probe.py --sheets` from the 1920x1080
+renders through a Godot `SubViewport` canvas (720x405 cells downsampled with
+Lanczos, labelled tiles, dark neutral sheet background `#121417`, muted khaki
+accent, title + subtitle per sheet). Saved under
+`C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\weapons\sheets\`:
+
+| Sheet file | Content |
+|---|---|
+| `sheet_smle_no1_mk3.png` | all 9 SMLE shots in manifest order with labels, stats subtitle (26,752 tris LOD0, 1 material, 2048 px, British Commonwealth) |
+| `sheet_gewehr_98.png` | all 9 Gewehr 98 shots with labels and stats subtitle (25,836 tris LOD0, German Empire) |
+| `sheet_mills_no5.png` | all 9 Mills No.5 item-inspect shots (`side_*`, `three_quarter`, `inspect_close`, `inspect_held`, `lever_detail`, `pin_pulled`, `side_lod1`, `side_world`) |
+| `overview_all_weapons.png` | 3 weapons (columns) x 3 rows: `side_right`, `three_quarter`, action shot (`reload_bolt_open` for rifles, `pin_pulled` for Mills) |
+| `lod_compare.png` | 3 weapons (columns): LOD1 row, world row, and measured budget-check info cards (tris, material slots, texture px, package MB, node/socket lists) |
+
+`sheets/sheets_report.json` records each sheet's 2560x1440 size, byte count,
+SHA-256 and cell count (all 5 sheets ~0.46-0.95 MB, 9 cells each).
 
 ### Inspection findings (viewed at 1920x1080 and 1600x900)
 
@@ -275,17 +359,22 @@ Rendered probe images (outside the repository, not committed):
   separate clearly under the overcast key/fill/rim. LOD1 is visually near
   identical at normal inspect distance; world LOD still reads as an SMLE but
   the magazine collapses toward a wedge and the trigger guard thins (visible
-  in `side_world.png`).
+  in `side_world.png` and `lod_compare.png`).
 - **Gewehr 98**: long-rifle profile, Lange Visier curved sight, straight bolt
   handle, flag safety, internal-magazine floorplate, H-style bayonet lug and
   left-side sling all read correctly. The reload pose (bolt raised/retracted)
   is mechanically legible in `reload_bolt_open.png`. The upper handguard is
   intentionally short with exposed barrel ahead, matching the long-rifle look.
 - **Mills No.5**: 5 x 8 segmented cast-iron body, brass plugs, hinged lever
-  and split-ring pin read as a Mills bomb; world LOD keeps the silhouette.
-- **ADS**: both rifles place the front blade tip in the rear notch at screen
-  centre on the socket line. The SMLE leaf + protective ears and G98 slider
-  remain chunky close to the eye (see critique).
+  and split-ring pin read as a Mills bomb; `inspect_close`, `inspect_held`,
+  `lever_detail` and `pin_pulled` show the item as a complete, framed object
+  (no empty grey fields); world LOD keeps the silhouette.
+- **Hip / ADS**: hip frames the rifle in the lower-right with receiver, bolt,
+  magazine, trigger guard, stock and muzzle readable (sling hidden as planned
+  for first person). ADS shows the rear sight notch/leaf with the front blade
+  tip centred in it and receiver/barrel/stock architecture below, on the
+  lighter backdrop. After the revision 2 slimming pass, SMLE ears/leaf and G98
+  slider/rails read cleaner, though both sights remain stylised (see critique).
 - **LODs**: LOD1 and world GLBs load through the same path and reference their
   own downsampled PNGs; no missing textures or node names.
 
@@ -309,17 +398,19 @@ usable as Gate 1 look-dev hero candidates, but they are **not yet at the
    smooth lofted walnut with good silhouettes but lack hand-cut wrist/comb
    nuance, sling-slot lining detail and wood-to-metal fit seams (visible
    intersections are hidden by overlap rather than inletting).
-3. **Lange Visier and SMLE rear sight are stylised.** Both are recognisable in
-   profile and from behind, but the Lange Visier is a simplified curved rail
-   + block rather than a faithful graduated tangent leaf, and the SMLE sight
-   leaf/ears are chunky in ADS (large flat plate + oval ears close to the eye).
+3. **Lange Visier and SMLE rear sight are still stylised.** Both are
+   recognisable in profile and from behind, and revision 2 slimmed the SMLE
+   ears/leaf and G98 slider/rails, but the Lange Visier is still a simplified
+   curved rail + block rather than a faithful graduated tangent leaf, and the
+   SMLE rear sight remains a plain V-notch plate without the finer MkIII
+   tangent-leaf/windage detail close to the eye.
 4. **Brass is still slightly bright** on the Mills top plug in direct key
    light (reads more polished than tarnished field brass on the grenade);
    the rifle stock disc is acceptably muted.
 5. **Mills segmentation is clean/regular.** Real castings have slightly
    irregular panel depths, rounded groove roots and casting parting lines; the
    scripted panels read a little like uniformly bevelled tiles in extreme
-   close-up (`mills_no5/closeup_action.png`).
+   close-up (`mills_no5/inspect_close.png`, `lever_detail.png`).
 6. **Sling is a single sagging strap with simplified hardware.** It has a
    brass buckle frame, keepers and stitched-over overlay, but no stitch
    perforations, roller buckle or realistic soft-body drape; it sits beside
@@ -353,8 +444,8 @@ usable as Gate 1 look-dev hero candidates, but they are **not yet at the
 - **Art polish before scaling**: high-poly/bake pass for stamped markings,
   checkering, knurling, sight graduations, cast-in grenade detail; authored
   wear layers (bolt-handle polish, muzzle carbon, grip wear); hand-built world
-  LODs or per-node decimation clamps; slightly slimmer SMLE rear sight
-  ears/leaf and a more faithful Lange Visier; leather sling drape/strips.
+  LODs or per-node decimation clamps; a more faithful Lange Visier leaf and
+  finer SMLE rear-sight detail; leather sling drape/strips.
 - **Roster**: remaining slice weapons (Webley Mk VI, Luger P08, Lewis Gun,
   MG08/15, Stielhandgranate M1917, Pattern 1907 bayonet, trench club) reuse
   this pipeline/contract.
@@ -375,13 +466,20 @@ python tools/ww1_art/fetch_cc0_textures.py
 # 3. Validate budgets, node/socket contract, textures, bounds, hashes (stdlib Python)
 python tools/ww1_art/validate_assets.py
 
-# 4. Render Godot 4.8 Forward+ probes outside the repo
+# 4. Render Godot 4.8 Forward+ probes outside the repo (27 PNGs per resolution)
 python tools/ww1_art/render_probe.py --res 1920x1080
 python tools/ww1_art/render_probe.py --res 1600x900
+
+# 5. Compose contact sheets and verify reports/parity/content programmatically
+python tools/ww1_art/render_probe.py --sheets
+python tools/ww1_art/render_probe.py --verify
 ```
 
-`validate_assets.py` currently reports `PASS weapon asset validation` with:
-SMLE LOD0/LOD1/world 26,752 / 9,674 / 2,488 tris, G98 25,836 / 10,186 /
-2,676, Mills 8,116 / 4,198 / 1,498; 1 material slot per LOD; textures
-2048/1024/512 px for rifles and 1024/512/512 px for Mills; total package 31.07
-MB. `python tools/dev.py verify` also passes after adding these scripts/assets.
+`validate_assets.py` reports `PASS weapon asset validation` with: SMLE
+LOD0/LOD1/world 26,752 / 9,546 / 2,520 tris, G98 25,836 / 10,186 / 2,676,
+Mills 8,116 / 4,198 / 1,498; 1 material slot per LOD; textures 2048/1024/512
+px for rifles and 1024/512/512 px for Mills; total package 31.00 MB.
+`render_probe.py --verify` reports `VERIFY PASS` (27 PNGs at 1600x900, 27 PNGs
+at 1920x1080, identical shot sets = 54 screenshots, 5 contact sheets at
+2560x1440). `python tools/dev.py verify` also passes after adding these
+scripts/assets.

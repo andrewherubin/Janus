@@ -1,6 +1,6 @@
 # Provenance — Lee-Enfield SMLE No.1 MkIII (`smle_no1_mk3`)
 
-**Status:** Gate 1 look-dev hero candidate. Not integrated into gameplay code
+Status: Gate 1 look-dev hero candidate. Not integrated into gameplay code
 or mission content yet. See `docs/lookdev/WEAPONS_LAB.md`.
 
 ## Authorship and licence
@@ -31,32 +31,29 @@ or mission content yet. See `docs/lookdev/WEAPONS_LAB.md`.
 
 | File | Kind | Resolution | Bytes | SHA-256 (prefix) |
 |---|---|---:|---:|---|
-| `smle_no1_mk3_lod0.glb` | LOD0 GLB | - | 865,784 | `cb16d98d079f8e64...` |
-| `smle_no1_mk3_lod1.glb` | LOD1 GLB | - | 368,184 | `e8318ec6ab74f201...` |
-| `smle_no1_mk3_world.glb` | world GLB | - | 132,832 | `e4bfd5fc084bc191...` |
-| `textures/smle_no1_mk3_lod0_albedo.png` | lod0 albedo | 2048x2048 | 2,722,330 | `bf0c8cc026fbb89d...` |
-| `textures/smle_no1_mk3_lod0_normal.png` | lod0 normal | 2048x2048 | 2,957,623 | `a7abccc3476ee0b3...` |
-| `textures/smle_no1_mk3_lod0_orm.png` | lod0 orm | 2048x2048 | 2,716,756 | `af84e5aee39dc3da...` |
-| `textures/smle_no1_mk3_lod1_albedo.png` | lod1 albedo | 1024x1024 | 795,044 | `3372a019f3df8095...` |
-| `textures/smle_no1_mk3_lod1_normal.png` | lod1 normal | 1024x1024 | 705,400 | `7f1ee14d6078a57a...` |
-| `textures/smle_no1_mk3_lod1_orm.png` | lod1 orm | 1024x1024 | 904,359 | `78831c8bccabe4bb...` |
-| `textures/smle_no1_mk3_world_albedo.png` | world albedo | 512x512 | 247,316 | `7c0112389f2e48e0...` |
-| `textures/smle_no1_mk3_world_normal.png` | world normal | 512x512 | 172,858 | `bcc938fbde392523...` |
-| `textures/smle_no1_mk3_world_orm.png` | world orm | 512x512 | 286,074 | `4f40963a1524d0db...` |
+| `smle_no1_mk3_lod0.glb` | LOD0 GLB | - | 868,696 | `08e50d7742337e06...` |
+| `smle_no1_mk3_lod1.glb` | LOD1 GLB | - | 364,508 | `ed91457614ce00d9...` |
+| `smle_no1_mk3_world.glb` | world GLB | - | 134,372 | `b37edbf8dd96b6b7...` |
+| `textures/smle_no1_mk3_lod0_albedo.png` | lod0 albedo | 2048x2048 | 2,698,758 | `5c7ab8f50868d173...` |
+| `textures/smle_no1_mk3_lod0_normal.png` | lod0 normal | 2048x2048 | 2,965,888 | `d0fffb91995b4026...` |
+| `textures/smle_no1_mk3_lod0_orm.png` | lod0 orm | 2048x2048 | 2,696,453 | `5565a0af01b5cd08...` |
+| `textures/smle_no1_mk3_lod1_albedo.png` | lod1 albedo | 1024x1024 | 795,290 | `c6a4f362a525b72f...` |
+| `textures/smle_no1_mk3_lod1_normal.png` | lod1 normal | 1024x1024 | 709,599 | `54fa87a6e7cd3fde...` |
+| `textures/smle_no1_mk3_lod1_orm.png` | lod1 orm | 1024x1024 | 898,009 | `0eea522e7b14a715...` |
+| `textures/smle_no1_mk3_world_albedo.png` | world albedo | 512x512 | 247,078 | `27e12327d2877604...` |
+| `textures/smle_no1_mk3_world_normal.png` | world normal | 512x512 | 173,219 | `33ed065d5dbd15f6...` |
+| `textures/smle_no1_mk3_world_orm.png` | world orm | 512x512 | 285,504 | `7145fe1344b085aa...` |
 
 ## Dimensions and budgets
 
 - Bounds (m, glTF Y-up): min [-0.0297, -0.1316, -0.905] max [0.0693, 0.0466, 0.3523]
 - LOD0: 26,752 tris, 1 material slot, 2048 px maps
-- LOD1: 9,674 tris, 1 material slot, 1024 px maps
-- World: 2,488 tris, 1 material slot, 512 px maps
+- LOD1: 9,546 tris, 1 material slot, 1024 px maps
+- World: 2,520 tris, 1 material slot, 512 px maps
 - Node hierarchy and sockets: see `manifest.json`.
 
 ## Regeneration
 
-```bash
-python tools/ww1_art/fetch_cc0_textures.py
-blender --background --python tools/ww1_art/build_weapons.py -- \
-    --out game/assets/ww1/weapons --only smle_no1_mk3
-python tools/ww1_art/validate_assets.py
-```
+1. `python tools/ww1_art/fetch_cc0_textures.py`
+2. `blender --background --python tools/ww1_art/build_weapons.py -- --out game/assets/ww1/weapons --only smle_no1_mk3`
+3. `python tools/ww1_art/validate_assets.py`

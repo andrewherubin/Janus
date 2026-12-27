@@ -1,6 +1,6 @@
 # Provenance — Gewehr 98 (`gewehr_98`)
 
-**Status:** Gate 1 look-dev hero candidate. Not integrated into gameplay code
+Status: Gate 1 look-dev hero candidate. Not integrated into gameplay code
 or mission content yet. See `docs/lookdev/WEAPONS_LAB.md`.
 
 ## Authorship and licence
@@ -31,18 +31,18 @@ or mission content yet. See `docs/lookdev/WEAPONS_LAB.md`.
 
 | File | Kind | Resolution | Bytes | SHA-256 (prefix) |
 |---|---|---:|---:|---|
-| `gewehr_98_lod0.glb` | LOD0 GLB | - | 827,036 | `d8c3e2f9f947a98e...` |
-| `gewehr_98_lod1.glb` | LOD1 GLB | - | 381,568 | `7e17ad2d3f18a530...` |
-| `gewehr_98_world.glb` | world GLB | - | 138,540 | `b02b49657d2b3825...` |
-| `textures/gewehr_98_lod0_albedo.png` | lod0 albedo | 2048x2048 | 2,733,438 | `7ce1f8a348db96d6...` |
-| `textures/gewehr_98_lod0_normal.png` | lod0 normal | 2048x2048 | 3,128,781 | `5acf59876ecb7ec0...` |
-| `textures/gewehr_98_lod0_orm.png` | lod0 orm | 2048x2048 | 2,678,822 | `0cfb76fa427d4686...` |
-| `textures/gewehr_98_lod1_albedo.png` | lod1 albedo | 1024x1024 | 797,829 | `9b7a93dc93940831...` |
-| `textures/gewehr_98_lod1_normal.png` | lod1 normal | 1024x1024 | 736,856 | `b56da6a88415becc...` |
-| `textures/gewehr_98_lod1_orm.png` | lod1 orm | 1024x1024 | 897,554 | `c6b6fd938b450ad7...` |
-| `textures/gewehr_98_world_albedo.png` | world albedo | 512x512 | 247,802 | `401c9e193395c189...` |
-| `textures/gewehr_98_world_normal.png` | world normal | 512x512 | 178,909 | `b0780045c7ab958e...` |
-| `textures/gewehr_98_world_orm.png` | world orm | 512x512 | 285,101 | `64e96f5da178cc91...` |
+| `gewehr_98_lod0.glb` | LOD0 GLB | - | 827,036 | `0b80456998f9d996...` |
+| `gewehr_98_lod1.glb` | LOD1 GLB | - | 378,176 | `714267a9c73ccd62...` |
+| `gewehr_98_world.glb` | world GLB | - | 138,536 | `daa25b7664e1a4bc...` |
+| `textures/gewehr_98_lod0_albedo.png` | lod0 albedo | 2048x2048 | 2,717,222 | `f530166dd4d3e619...` |
+| `textures/gewehr_98_lod0_normal.png` | lod0 normal | 2048x2048 | 3,118,764 | `94808d25ab367d67...` |
+| `textures/gewehr_98_lod0_orm.png` | lod0 orm | 2048x2048 | 2,671,738 | `45654b6b3f8d3487...` |
+| `textures/gewehr_98_lod1_albedo.png` | lod1 albedo | 1024x1024 | 794,723 | `23c1426f54f16a8f...` |
+| `textures/gewehr_98_lod1_normal.png` | lod1 normal | 1024x1024 | 740,077 | `ce7fabbb922b2992...` |
+| `textures/gewehr_98_lod1_orm.png` | lod1 orm | 1024x1024 | 898,063 | `08e893817f4c0c04...` |
+| `textures/gewehr_98_world_albedo.png` | world albedo | 512x512 | 246,910 | `c8fad20f3ec1e47f...` |
+| `textures/gewehr_98_world_normal.png` | world normal | 512x512 | 179,732 | `07a9ebae8fba3cf8...` |
+| `textures/gewehr_98_world_orm.png` | world orm | 512x512 | 283,127 | `8383191dfc89da72...` |
 
 ## Dimensions and budgets
 
@@ -54,9 +54,6 @@ or mission content yet. See `docs/lookdev/WEAPONS_LAB.md`.
 
 ## Regeneration
 
-```bash
-python tools/ww1_art/fetch_cc0_textures.py
-blender --background --python tools/ww1_art/build_weapons.py -- \
-    --out game/assets/ww1/weapons --only gewehr_98
-python tools/ww1_art/validate_assets.py
-```
+1. `python tools/ww1_art/fetch_cc0_textures.py`
+2. `blender --background --python tools/ww1_art/build_weapons.py -- --out game/assets/ww1/weapons --only gewehr_98`
+3. `python tools/ww1_art/validate_assets.py`

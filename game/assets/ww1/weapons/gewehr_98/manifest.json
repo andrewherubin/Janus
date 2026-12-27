@@ -41,7 +41,7 @@
     "lod0": {
       "file": "gewehr_98_lod0.glb",
       "bytes": 827036,
-      "sha256": "d8c3e2f9f947a98ea95455fa559f25f67e47046717cd954a1768282cad5284fa",
+      "sha256": "0b80456998f9d9968a5f2cfbe0cc07de3237fe7c6b19301ed70f6164a7a7c55f",
       "tris": 25836,
       "node_tris": {
         "Body": 15152,
@@ -60,27 +60,27 @@
         "albedo": {
           "file": "textures/gewehr_98_lod0_albedo.png",
           "px": 2048,
-          "bytes": 2733438,
-          "sha256": "7ce1f8a348db96d6443a95835778664d0344ce8d4935019009b93679668d9b07"
+          "bytes": 2717222,
+          "sha256": "f530166dd4d3e619b0e4fced9a442ee884b69559ab03643cc23ecace7652a5ec"
         },
         "normal": {
           "file": "textures/gewehr_98_lod0_normal.png",
           "px": 2048,
-          "bytes": 3128781,
-          "sha256": "5acf59876ecb7ec07fc0bc37f4dd0c063a3422633fbab6e48e70f59dce71642a"
+          "bytes": 3118764,
+          "sha256": "94808d25ab367d678edf5c8fd1e484ff1ca227b3389bc91e508f6f61e94775cf"
         },
         "orm": {
           "file": "textures/gewehr_98_lod0_orm.png",
           "px": 2048,
-          "bytes": 2678822,
-          "sha256": "0cfb76fa427d4686f46e428a74249747753d7eefef9bf301e64bfc86350ff252"
+          "bytes": 2671738,
+          "sha256": "45654b6b3f8d3487f8d835f4ee7471f54a3007d352ab6064df28c688f9a25212"
         }
       }
     },
     "lod1": {
       "file": "gewehr_98_lod1.glb",
-      "bytes": 381568,
-      "sha256": "7e17ad2d3f18a530b09a1963a9517d7fcf8c985d49722e6b0b17c2ec3b1c1b07",
+      "bytes": 378176,
+      "sha256": "714267a9c73ccd62c5397e7eaf9db314953e7af6f53961174f3c4e12b8ededfa",
       "tris": 10186,
       "node_tris": {
         "Body": 5980,
@@ -99,27 +99,27 @@
         "albedo": {
           "file": "textures/gewehr_98_lod1_albedo.png",
           "px": 1024,
-          "bytes": 797829,
-          "sha256": "9b7a93dc9394083192a4b1942e51664007cf89978d617decc5aad9ff61fdbcee"
+          "bytes": 794723,
+          "sha256": "23c1426f54f16a8f3000dd4e7d06797992da030f26ba23ecdf1cc568358e4cfd"
         },
         "normal": {
           "file": "textures/gewehr_98_lod1_normal.png",
           "px": 1024,
-          "bytes": 736856,
-          "sha256": "b56da6a88415beccdf2d33041f4fb8e430c1f3b2c7c56f6b66b52dfae5416d31"
+          "bytes": 740077,
+          "sha256": "ce7fabbb922b2992c8745eb72196fa0ff8ce3b4f6b53f6f079870084dbe65001"
         },
         "orm": {
           "file": "textures/gewehr_98_lod1_orm.png",
           "px": 1024,
-          "bytes": 897554,
-          "sha256": "c6b6fd938b450ad76a6fc77406aebf40be4656b3acd6a6a423265eb43785ba82"
+          "bytes": 898063,
+          "sha256": "08e893817f4c0c040165f4f35922595466a883af569ca19ef4317aec024d7834"
         }
       }
     },
     "world": {
       "file": "gewehr_98_world.glb",
-      "bytes": 138540,
-      "sha256": "b02b49657d2b38252b8df7521cccbd735ad5015125e5e90299e733b87a04b25c",
+      "bytes": 138536,
+      "sha256": "daa25b7664e1a4bcc8d11d5322a4e825a81d01bacad03d7c04ec4c8c09844b96",
       "tris": 2676,
       "node_tris": {
         "Body": 1572,
@@ -138,20 +138,20 @@
         "albedo": {
           "file": "textures/gewehr_98_world_albedo.png",
           "px": 512,
-          "bytes": 247802,
-          "sha256": "401c9e193395c189f9ba5607af00e2998c448b9f2a0acd618c1fff1f3bad4fe4"
+          "bytes": 246910,
+          "sha256": "c8fad20f3ec1e47f791011d70c81a399d8907f8fb82ceebe32227e30b36baed9"
         },
         "normal": {
           "file": "textures/gewehr_98_world_normal.png",
           "px": 512,
-          "bytes": 178909,
-          "sha256": "b0780045c7ab958e0b37ca03f66ad85b8e85221bba88b527557fb47a4bd276fd"
+          "bytes": 179732,
+          "sha256": "07a9ebae8fba3cf86670ea5afd8520133e7ec0df0c1b0a26c70c7c85084f3710"
         },
         "orm": {
           "file": "textures/gewehr_98_world_orm.png",
           "px": 512,
-          "bytes": 285101,
-          "sha256": "64e96f5da178cc917a5159c03140dfd04e3e9192ea3c38906f42cd7b3375a312"
+          "bytes": 283127,
+          "sha256": "8383191dfc89da72ef7d8b91a518f85bc29a674e4761c3c72afc731ff0b67326"
         }
       }
     }

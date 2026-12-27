@@ -40,8 +40,8 @@
   "lods": {
     "lod0": {
       "file": "smle_no1_mk3_lod0.glb",
-      "bytes": 865784,
-      "sha256": "cb16d98d079f8e64561e3d6a6da58356bfc8d284f9226264349c08a8a19c42c8",
+      "bytes": 868696,
+      "sha256": "08e50d7742337e06977490c2c5eb4e69f47f6048537a075dc2ad1abb0f1e4fde",
       "tris": 26752,
       "node_tris": {
         "Body": 16760,
@@ -59,35 +59,35 @@
         "albedo": {
           "file": "textures/smle_no1_mk3_lod0_albedo.png",
           "px": 2048,
-          "bytes": 2722330,
-          "sha256": "bf0c8cc026fbb89d4ce6908b09b270cfb19b4f4d072bac9d5f48df984b8d1bf7"
+          "bytes": 2698758,
+          "sha256": "5c7ab8f50868d1737dffb1f5d227518e760a7b75142112ed13b3d2c7d153e90c"
         },
         "normal": {
           "file": "textures/smle_no1_mk3_lod0_normal.png",
           "px": 2048,
-          "bytes": 2957623,
-          "sha256": "a7abccc3476ee0b39af7257060def29d14953851a3e9b5ff3262f407ede7ad5e"
+          "bytes": 2965888,
+          "sha256": "d0fffb91995b4026ccc6a32b9fa8d1733ac18ea69978340940067b7a32573178"
         },
         "orm": {
           "file": "textures/smle_no1_mk3_lod0_orm.png",
           "px": 2048,
-          "bytes": 2716756,
-          "sha256": "af84e5aee39dc3daea0eab7faf2335f8131e0cfd355015ad99c6fa655af33f92"
+          "bytes": 2696453,
+          "sha256": "5565a0af01b5cd0838e192bd42b4df2caa9e1424b58749aa04478071aa5757ac"
         }
       }
     },
     "lod1": {
       "file": "smle_no1_mk3_lod1.glb",
-      "bytes": 368184,
-      "sha256": "e8318ec6ab74f20198bfd9c910725db516a8995146f10cf3e4f80ae59d6c612e",
-      "tris": 9674,
+      "bytes": 364508,
+      "sha256": "ed91457614ce00d9e4ecc42a1c985b591628e73e90ad6f36ba1e1a126c887dfe",
+      "tris": 9546,
       "node_tris": {
         "Body": 6362,
         "Bolt": 1468,
         "Trigger": 162,
         "Magazine": 276,
-        "RearSight": 280,
-        "FrontSight": 370,
+        "RearSight": 216,
+        "FrontSight": 306,
         "Sling": 756
       },
       "material_slots": 1,
@@ -97,35 +97,35 @@
         "albedo": {
           "file": "textures/smle_no1_mk3_lod1_albedo.png",
           "px": 1024,
-          "bytes": 795044,
-          "sha256": "3372a019f3df80951a51347872dcd6590c60e924edc8065dcdc15b0ef57602d1"
+          "bytes": 795290,
+          "sha256": "c6a4f362a525b72f24cebff5c5d62eeacbd6ab0bc82b3ef008975910d3cf0c07"
         },
         "normal": {
           "file": "textures/smle_no1_mk3_lod1_normal.png",
           "px": 1024,
-          "bytes": 705400,
-          "sha256": "7f1ee14d6078a57afef4ec93082c3b14c920f9e3672de2dd1efc7c69a8beea1b"
+          "bytes": 709599,
+          "sha256": "54fa87a6e7cd3fdecd50f7584b2cb773da94dfe6a89036bc897d9e74f687fb59"
         },
         "orm": {
           "file": "textures/smle_no1_mk3_lod1_orm.png",
           "px": 1024,
-          "bytes": 904359,
-          "sha256": "78831c8bccabe4bb55f8f09af120e615982fb1d200d3b2b9ea7a3edaecab4756"
+          "bytes": 898009,
+          "sha256": "0eea522e7b14a7158d6a03d84f2afeba9dee7ab935cc55c412669c2f7ec5aa12"
         }
       }
     },
     "world": {
       "file": "smle_no1_mk3_world.glb",
-      "bytes": 132832,
-      "sha256": "e4bfd5fc084bc1913c7116d0b4060510fa6a5d66db08d645b77fa8386d4901a6",
-      "tris": 2488,
+      "bytes": 134372,
+      "sha256": "b37edbf8dd96b6b789b044a6aa65f56355ba70fd2e04771abafc32f32dad1603",
+      "tris": 2520,
       "node_tris": {
         "Body": 1650,
         "Bolt": 358,
         "Trigger": 42,
         "Magazine": 107,
-        "RearSight": 33,
-        "FrontSight": 98,
+        "RearSight": 93,
+        "FrontSight": 70,
         "Sling": 200
       },
       "material_slots": 1,
@@ -135,20 +135,20 @@
         "albedo": {
           "file": "textures/smle_no1_mk3_world_albedo.png",
           "px": 512,
-          "bytes": 247316,
-          "sha256": "7c0112389f2e48e041bf344e5bb1ea00b1870da1ccc971d559349bbbec87173f"
+          "bytes": 247078,
+          "sha256": "27e12327d28776042ffb559c3cd305f1cfd69a0ee2c3148ac0ee8ceed422ebec"
         },
         "normal": {
           "file": "textures/smle_no1_mk3_world_normal.png",
           "px": 512,
-          "bytes": 172858,
-          "sha256": "bcc938fbde392523d767ce90a3f012f29c992cb33bb1237cbdf4c3438f4298c7"
+          "bytes": 173219,
+          "sha256": "33ed065d5dbd15f6331768a44a54f55334c8210b1e58f333facc247c3af004f6"
         },
         "orm": {
           "file": "textures/smle_no1_mk3_world_orm.png",
           "px": 512,
-          "bytes": 286074,
-          "sha256": "4f40963a1524d0db94ada1a81c0f790807ff31000b4c0d63a374d3bc9154666c"
+          "bytes": 285504,
+          "sha256": "7145fe1344b085aa3db7d486acf05d08ddfd4f7896fb10b4c6be9fd94ae21105"
         }
       }
     }
