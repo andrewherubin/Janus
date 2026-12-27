@@ -13,9 +13,12 @@
     "damage": 15,
     "spawn_rate": 0.5,
     "ai_role": "infantry",
+    "squad_role": "assault",
     "fov_degrees": 180,
     "cover_radius": 6.0,
-    "preferred_range": 12.0
+    "preferred_range": 12.0,
+    "hearing_range": 46,
+    "perception_gain": 1.0
   },
   "german_sergeant": {
     "id": "german_sergeant",
@@ -31,9 +34,12 @@
     "damage": 20,
     "spawn_rate": 0.3,
     "ai_role": "leader",
+    "squad_role": "leader",
     "fov_degrees": 180,
     "cover_radius": 6.5,
-    "preferred_range": 14.0
+    "preferred_range": 14.0,
+    "hearing_range": 55,
+    "perception_gain": 1.15
   },
   "german_machine_gunner": {
     "id": "german_machine_gunner",
@@ -49,9 +55,12 @@
     "damage": 18,
     "spawn_rate": 0.2,
     "ai_role": "gunner",
+    "squad_role": "support",
     "fov_degrees": 180,
     "cover_radius": 7.5,
-    "preferred_range": 18.0
+    "preferred_range": 18.0,
+    "hearing_range": 42,
+    "perception_gain": 0.9
   },
   "ally_soldier": {
     "id": "ally_soldier",
@@ -67,9 +76,12 @@
     "damage": 12,
     "spawn_rate": 0.5,
     "ai_role": "infantry",
+    "squad_role": "assault",
     "fov_degrees": 180,
     "cover_radius": 6.0,
-    "preferred_range": 12.0
+    "preferred_range": 12.0,
+    "hearing_range": 46,
+    "perception_gain": 1.0
   },
   "ally_sergeant": {
     "id": "ally_sergeant",
@@ -85,8 +97,11 @@
     "damage": 16,
     "spawn_rate": 0.3,
     "ai_role": "leader",
+    "squad_role": "leader",
     "fov_degrees": 180,
     "cover_radius": 6.5,
-    "preferred_range": 14.0
+    "preferred_range": 14.0,
+    "hearing_range": 52,
+    "perception_gain": 1.1
   }
 }

@@ -366,16 +366,18 @@ static func apply_material(
 		if not (source is StandardMaterial3D):
 			continue
 		var src := source as StandardMaterial3D
-		var mat := src.duplicate() as StandardMaterial3D
-		if mat == null:
-			continue
-		mat.resource_name = "authored_character"
+		var mat := mesh_instance.get_surface_override_material(surface_index) as StandardMaterial3D
+		if mat == null or str(mat.resource_name) != "authored_character":
+			mat = src.duplicate() as StandardMaterial3D
+			if mat == null:
+				continue
+			mat.resource_name = "authored_character"
+			mesh_instance.set_surface_override_material(surface_index, mat)
 		mat.albedo_color = Color(tint.r, tint.g, tint.b, 1.0)
 		mat.roughness = clampf(src.roughness - wet * 0.13, 0.06, 1.0)
 		mat.metallic = src.metallic
 		mat.metallic_specular = 0.42 + wet * 0.10
 		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-		mesh_instance.set_surface_override_material(surface_index, mat)
 		applied += 1
 	return applied
 
@@ -489,27 +491,69 @@ static func outfit_summary(asset_id: String) -> String:
 	return "%s (%s)" % [str(info.get("display_name", asset_id)), ", ".join(parts)]
 
 
+static func transform_in_space(node: Node3D, ancestor: Node3D) -> Transform3D:
+	if node == null or ancestor == null:
+		return Transform3D.IDENTITY
+	var to_ancestor := Transform3D.IDENTITY
+	var current: Node = node
+	while current != null and current != ancestor:
+		if current is Node3D:
+			to_ancestor = (current as Node3D).transform * to_ancestor
+		current = current.get_parent()
+	if current != ancestor:
+		return Transform3D.IDENTITY
+	return to_ancestor
+
+
+static func bone_local_pose(skeleton: Skeleton3D, bone_index: int) -> Transform3D:
+	if skeleton == null or bone_index < 0 or bone_index >= skeleton.get_bone_count():
+		return Transform3D.IDENTITY
+	var basis := Basis(skeleton.get_bone_pose_rotation(bone_index)).scaled(
+		skeleton.get_bone_pose_scale(bone_index)
+	)
+	return Transform3D(basis, skeleton.get_bone_pose_position(bone_index))
+
+
+static func bone_pose_global(skeleton: Skeleton3D, bone_index: int) -> Transform3D:
+	if skeleton == null or bone_index < 0 or bone_index >= skeleton.get_bone_count():
+		return Transform3D.IDENTITY
+	var chain: Array[int] = []
+	var walk := bone_index
+	while walk >= 0:
+		chain.append(walk)
+		walk = skeleton.get_bone_parent(walk)
+	chain.reverse()
+	var result := Transform3D.IDENTITY
+	for idx in chain:
+		result = result * bone_local_pose(skeleton, idx)
+	return result
+
+
+static func bone_transform_in_space(skeleton: Skeleton3D, ancestor: Node3D, bone_name: String) -> Transform3D:
+	if skeleton == null or ancestor == null:
+		return Transform3D.IDENTITY
+	var bone_index := skeleton.find_bone(bone_name)
+	if bone_index < 0:
+		return Transform3D.IDENTITY
+	var to_ancestor := transform_in_space(skeleton, ancestor)
+	var current: Node = skeleton
+	while current != null and current != ancestor:
+		current = current.get_parent()
+	if current != ancestor:
+		return Transform3D.IDENTITY
+	return to_ancestor * bone_pose_global(skeleton, bone_index)
+
+
 static func hand_anchor_in_space(skeleton: Skeleton3D, ancestor: Node3D, bone_name: String = WEAPON_HAND_BONE) -> Vector3:
 	if skeleton == null or ancestor == null:
 		return Vector3.ZERO
 	var bone_index := skeleton.find_bone(bone_name)
 	if bone_index < 0:
 		return Vector3.ZERO
-	var to_ancestor := Transform3D.IDENTITY
+	var to_ancestor := transform_in_space(skeleton, ancestor)
 	var current: Node = skeleton
 	while current != null and current != ancestor:
-		if current is Node3D:
-			to_ancestor = (current as Node3D).transform * to_ancestor
 		current = current.get_parent()
 	if current != ancestor:
 		return Vector3.ZERO
-	var bone_global := Transform3D.IDENTITY
-	var walk_index := bone_index
-	while walk_index >= 0:
-		var bone_local := Transform3D(
-			Basis(skeleton.get_bone_pose_rotation(walk_index)).scaled(skeleton.get_bone_pose_scale(walk_index)),
-			skeleton.get_bone_pose_position(walk_index)
-		)
-		bone_global = bone_local * bone_global
-		walk_index = skeleton.get_bone_parent(walk_index)
-	return (to_ancestor * bone_global).origin
+	return (to_ancestor * bone_pose_global(skeleton, bone_index)).origin

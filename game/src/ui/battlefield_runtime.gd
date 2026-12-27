@@ -505,7 +505,8 @@ func _update_actor(actor: Dictionary, member: Dictionary, delta: float) -> void:
 	var last_visual: Vector3 = actor.get("last_visual_pos", next_flat)
 	var moved := next_flat.distance_to(last_visual)
 	actor["last_visual_pos"] = next_flat
-	var speed := moved / maxf(dt, 0.0001) if dt > 0.0 else 0.0
+	var moved_step := next_flat.distance_to(current_flat)
+	var speed := moved_step / maxf(dt, 0.0001) if dt > 0.0 else 0.0
 	actor["speed"] = speed
 	var grounded_y := _terrain_y(next_flat.x, next_flat.z) + ACTOR_GROUND_Y
 	node.position = Vector3(next_flat.x, grounded_y, next_flat.z)
@@ -548,7 +549,10 @@ func _update_actor(actor: Dictionary, member: Dictionary, delta: float) -> void:
 			float(actor.get("anim_t", 0.0)),
 			speed,
 			float(actor.get("hit_t", 0.0)),
-			float(actor.get("recoil", 0.0))
+			float(actor.get("recoil", 0.0)),
+			0.0,
+			dt,
+			moved_step
 		)
 
 

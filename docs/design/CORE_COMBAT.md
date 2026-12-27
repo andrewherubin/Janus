@@ -159,22 +159,30 @@ Enemy-local hit shapes (target origin at capsule center, ~0.7 m above feet):
 
 - `EnemyAIRules` (`game/src/rules/enemy_ai_rules.gd`) is pure deterministic
   GDScript: data-driven `infantry`/`leader`/`gunner` profiles read
-  `enemies.json` (`ai_role`, `fov_degrees`, `cover_radius`, `preferred_range`
-  plus existing vision/attack/movement values), FOV cone/LOS perception,
-  state machine `patrol -> alert -> engage -> search -> regroup -> patrol`,
-  behavior selection (`patrol`/`hold`/`search`/`peek`/`advance`/`flank`/`suppress`/
-  `regroup`/`withdraw`), deterministic local cover candidates and selection,
-  leader local comms, suppression resistance and hit-zone reactions.
+  `enemies.json` (`ai_role`, `squad_role`, `fov_degrees`, `cover_radius`,
+  `preferred_range`, `hearing_range`, `perception_gain` plus existing
+  vision/attack/movement values), deterministic progressive `discovery_step`
+  awareness/state machine `patrol -> suspicious -> alert -> engage -> search ->
+  regroup -> patrol`, bounded fluid steering/turn/grounding/separation/avoidance
+  helpers, deterministic balanced fireteam builder (`build_squads` of 3-4 with
+  leaders), shared contact awareness (`shared_awareness`/`share_targets`),
+  bounding overwatch/suppression/flank/regroup tactic assignments with hard
+  contract scaling, deterministic local cover candidates and selection,
+  suppression resistance and hit-zone reactions.
 - Mission integration probes real world LOS/FOV and physics-raycast cover
   candidates around the enemy's local position inside the existing aggro/leash
   envelope (no NavMesh; headless/no-world cover probes fail closed to
-  strafing/hold). Gunners hold/suppress and withdraw/regroup under suppression
-  or low health, leaders advance/flank and alert nearby allies (local radius),
-  infantry peek from cover/advance/flank; suppressed or alert/regroup enemies
-  cancel aim/fire. Hit reactions add zone-based flinch/stagger/suppression
-  timers, conditional labels include role/state tags, and death keeps procedural
-  corpse fall with role-appropriate dropped weapon feedback (MG gunner drops MG,
-  officers drop rifles).
+  strafing/hold). Mission defenders face the rig's +Z forward, have `?`/`!` world
+  awareness cues, share squad contacts/callouts, and replicate `squad_id`/role/
+  tactic/awareness/last-seen/stimulus fields in host snapshots. Gunners hold/
+  suppress, leaders/riflemen bound between overwatch and flank elements, leaders
+  alert nearby allies; suppressed or alert/regroup enemies cancel aim/fire. Hit
+  reactions add zone-based flinch/stagger/suppression timers, conditional labels
+  include role/state tags, and death keeps procedural corpse fall with
+  role-appropriate dropped weapon feedback (MG gunner drops MG, officers drop
+  rifles). Rigged weapons are mounted body-relative and gripped by two-bone arm
+  IK with deterministic distance-driven blended walk/run poses; tint flashes reuse
+  material overrides in place.
 - Missed enemy shots compute deterministic near-miss offsets (`EnemyCombatRules.miss_target`) and
   emit throttled HUD whiz-by/suppression event-feed feedback without damage or
   hit feedback; fairness rules (aim telegraph, accuracy penalties, bursts,
@@ -240,6 +248,7 @@ Enemy-local hit shapes (target origin at capsule center, ~0.7 m above feet):
 - `tests/unit/combat_overhaul_test.gd`
 - `tests/unit/projectile_ballistics_test.gd`
 - `tests/unit/weapon_ai_backlog_test.gd`
+- `tests/unit/enemy_squad_ai_test.gd`
 - `tests/unit/combat_rules_test.gd`
 - `tests/unit/mission_revive_parity_test.gd`
 - `tests/unit/mission_hud_test.gd`
@@ -279,6 +288,6 @@ Enemy-local hit shapes (target origin at capsule center, ~0.7 m above feet):
 
 - Manual feel/visual QA of recoil patterns/bias, projectile streak/drop readability, ADS sight-picture alignment/scope-overlay readability (no permanent HUD dot), brief hit-marker visibility, headshot feedback timing and TTK across all five weapons on reference hardware/input.
 - Manual QA of new fire-mode switching/burst/reserve/partial-reload HUD and enemy cover peeking/suppression/whiz-by feedback; enemy projectile ballistics (enemy return fire is still a simplified line-of-sight attack), bullet penetration/ricochet/wind, destructible cover, and reserve-ammo economy/carry limits beyond per-weapon pools.
-- NavMesh/pathfinding and multi-unit squad pathing/flanking geometry beyond deterministic local cover candidates; manual playtest balance/soak QA.
+- NavMesh/route pathfinding and full squad path planning beyond deterministic local cover candidates and fireteam bounding/flank steering; manual playtest balance/soak QA.
 - Player-side incoming damage armor reduction and runtime downed `<25%` threshold parity (V1-042 remaining gaps; runtime co-op revive parity is implemented).
 - JSON Schema-based content validation (loaders currently validate inline).
