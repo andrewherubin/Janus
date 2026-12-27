@@ -948,36 +948,36 @@ func _environment_palette(era: String) -> Dictionary:
 			"puddle": Color(0.20, 0.21, 0.20, 1.0),
 		}
 	return {
-		"sky_top": Color(0.27, 0.33, 0.39, 1.0),
-		"sky_horizon": Color(0.64, 0.61, 0.54, 1.0),
-		"ground_bottom": Color(0.20, 0.20, 0.18, 1.0),
-		"ground_horizon": Color(0.50, 0.48, 0.42, 1.0),
-		"sun_color": Color(0.96, 0.88, 0.76, 1.0),
-		"sun_energy": 1.12,
-		"ambient_energy": 0.74,
-		"fog_color": Color(0.56, 0.57, 0.54, 1.0),
-		"fog_density": 0.00052,
+		"sky_top": Color(0.26, 0.31, 0.35, 1.0),
+		"sky_horizon": Color(0.59, 0.57, 0.51, 1.0),
+		"ground_bottom": Color(0.17, 0.17, 0.15, 1.0),
+		"ground_horizon": Color(0.45, 0.43, 0.37, 1.0),
+		"sun_color": Color(0.94, 0.86, 0.74, 1.0),
+		"sun_energy": 1.08,
+		"ambient_energy": 0.72,
+		"fog_color": Color(0.53, 0.54, 0.51, 1.0),
+		"fog_density": 0.00050,
 		"fog_aerial": 0.55,
-		"fog_sky": 0.48,
-		"fog_sun_scatter": 0.16,
-		"tonemap_exposure": 1.04,
+		"fog_sky": 0.46,
+		"fog_sun_scatter": 0.14,
+		"tonemap_exposure": 1.05,
 		"tonemap_white": 1.18,
-		"saturation": 0.86,
-		"contrast": 1.07,
+		"saturation": 0.82,
+		"contrast": 1.06,
 		"brightness": 0.99,
 		"sun_rotation": Vector3(-27.0, -54.0, 0.0),
 		"sun_angular": 1.2,
 		"sky_rotation_deg": 165.0,
-		"ground_color": Color(0.35, 0.36, 0.26, 1.0),
-		"outer_ground": Color(0.29, 0.31, 0.24, 1.0),
+		"ground_color": Color(0.34, 0.35, 0.27, 1.0),
+		"outer_ground": Color(0.28, 0.30, 0.23, 1.0),
 		"wall_color": Color(0.40, 0.39, 0.35, 1.0),
-		"field_olive": Color(0.39, 0.39, 0.28, 1.0),
-		"field_dry": Color(0.47, 0.41, 0.29, 1.0),
-		"field_green": Color(0.33, 0.38, 0.27, 1.0),
-		"dirt": Color(0.45, 0.38, 0.29, 1.0),
-		"mud": Color(0.27, 0.24, 0.19, 1.0),
-		"soil_dark": Color(0.21, 0.18, 0.14, 1.0),
-		"puddle": Color(0.19, 0.21, 0.22, 1.0),
+		"field_olive": Color(0.36, 0.37, 0.27, 1.0),
+		"field_dry": Color(0.44, 0.39, 0.28, 1.0),
+		"field_green": Color(0.30, 0.35, 0.25, 1.0),
+		"dirt": Color(0.43, 0.37, 0.28, 1.0),
+		"mud": Color(0.26, 0.23, 0.18, 1.0),
+		"soil_dark": Color(0.20, 0.17, 0.13, 1.0),
+		"puddle": Color(0.18, 0.20, 0.21, 1.0),
 	}
 
 
@@ -1113,55 +1113,55 @@ func _weather_sky_params(preset_id: String) -> Dictionary:
 	match preset_id:
 		"mud_rain":
 			return {
-				"cloud_coverage": 0.92,
-				"cloud_speed": 0.019,
+				"cloud_coverage": 0.94,
+				"cloud_speed": 0.017,
 				"cloud_scale": 2.8,
-				"horizon_break": 0.22,
-				"sun_glow": 0.26,
-				"haze": 0.82,
-				"fire_glow": 0.14,
+				"horizon_break": 0.20,
+				"sun_glow": 0.24,
+				"haze": 0.84,
+				"fire_glow": 0.12,
 				"fire_azimuth": 206.0,
-				"cloud_dark_mul": 0.58,
-				"cloud_light_mul": 0.92,
+				"cloud_dark_mul": 0.56,
+				"cloud_light_mul": 0.90,
 			}
 		"dusk_ember":
 			return {
-				"cloud_coverage": 0.82,
-				"cloud_speed": 0.012,
-				"cloud_scale": 2.5,
-				"horizon_break": 0.48,
-				"sun_glow": 0.46,
-				"haze": 0.62,
-				"fire_glow": 0.56,
+				"cloud_coverage": 0.85,
+				"cloud_speed": 0.011,
+				"cloud_scale": 2.6,
+				"horizon_break": 0.46,
+				"sun_glow": 0.44,
+				"haze": 0.64,
+				"fire_glow": 0.52,
 				"fire_azimuth": 154.0,
-				"cloud_dark_mul": 0.64,
-				"cloud_light_mul": 1.04,
+				"cloud_dark_mul": 0.62,
+				"cloud_light_mul": 1.02,
 			}
 		"misty_dawn":
 			return {
-				"cloud_coverage": 0.87,
-				"cloud_speed": 0.008,
-				"cloud_scale": 2.6,
-				"horizon_break": 0.34,
-				"sun_glow": 0.34,
-				"haze": 0.88,
-				"fire_glow": 0.18,
+				"cloud_coverage": 0.90,
+				"cloud_speed": 0.007,
+				"cloud_scale": 2.7,
+				"horizon_break": 0.30,
+				"sun_glow": 0.32,
+				"haze": 0.90,
+				"fire_glow": 0.16,
 				"fire_azimuth": 222.0,
-				"cloud_dark_mul": 0.66,
-				"cloud_light_mul": 0.96,
+				"cloud_dark_mul": 0.64,
+				"cloud_light_mul": 0.94,
 			}
 		_:
 			return {
-				"cloud_coverage": 0.76,
-				"cloud_speed": 0.010,
-				"cloud_scale": 2.3,
-				"horizon_break": 0.52,
-				"sun_glow": 0.58,
-				"haze": 0.55,
-				"fire_glow": 0.27,
+				"cloud_coverage": 0.80,
+				"cloud_speed": 0.009,
+				"cloud_scale": 2.4,
+				"horizon_break": 0.46,
+				"sun_glow": 0.50,
+				"haze": 0.62,
+				"fire_glow": 0.24,
 				"fire_azimuth": 198.0,
-				"cloud_dark_mul": 0.70,
-				"cloud_light_mul": 1.0,
+				"cloud_dark_mul": 0.68,
+				"cloud_light_mul": 0.98,
 			}
 
 
@@ -1264,6 +1264,24 @@ func _terrain_material(grass_tint: Color, mud_tint: Color, dirt_tint: Color, roc
 		mat.set_shader_parameter("grass_normal", grass_n)
 		mat.set_shader_parameter("mud_normal", mud_n)
 		mat.set_shader_parameter("dirt_normal", dirt_n)
+	var grass_r := _load_texture("ground_grass_r")
+	var mud_r := _load_texture("ground_mud_r")
+	var dirt_r := _load_texture("ground_dirt_r")
+	var has_roughness := grass_r != null and mud_r != null and dirt_r != null
+	mat.set_shader_parameter("has_roughness", 1.0 if has_roughness else 0.0)
+	if has_roughness:
+		mat.set_shader_parameter("grass_roughness", grass_r)
+		mat.set_shader_parameter("mud_roughness", mud_r)
+		mat.set_shader_parameter("dirt_roughness", dirt_r)
+	var grass_ao := _load_texture("ground_grass_ao")
+	var mud_ao := _load_texture("ground_mud_ao")
+	var dirt_ao := _load_texture("ground_dirt_ao")
+	var has_ao := grass_ao != null and mud_ao != null and dirt_ao != null
+	mat.set_shader_parameter("has_ao", 1.0 if has_ao else 0.0)
+	if has_ao:
+		mat.set_shader_parameter("grass_ao", grass_ao)
+		mat.set_shader_parameter("mud_ao", mud_ao)
+		mat.set_shader_parameter("dirt_ao", dirt_ao)
 	_material_cache[key] = mat
 	return mat
 
@@ -1327,6 +1345,10 @@ func _water_material(tint: Color, murk: float = 0.35, opacity: float = 0.82, rip
 		mat.set_shader_parameter("water_albedo", alb_tex)
 	if norm_tex != null:
 		mat.set_shader_parameter("water_normal", norm_tex)
+	var rough_tex := _load_texture("water_r")
+	mat.set_shader_parameter("has_roughness", 1.0 if rough_tex != null else 0.0)
+	if rough_tex != null:
+		mat.set_shader_parameter("water_roughness", rough_tex)
 	_material_cache[key] = mat
 	return mat
 
@@ -1425,6 +1447,25 @@ func _load_texture(tex_name: String) -> Texture2D:
 	return tex
 
 
+func _bind_pbr_companion_maps(mat: StandardMaterial3D, tex_key: String) -> void:
+	if mat == null or tex_key == "":
+		return
+	var rough_tex := _load_texture(tex_key + "_r")
+	if rough_tex != null:
+		mat.roughness_texture = rough_tex
+		mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	var ao_tex := _load_texture(tex_key + "_ao")
+	if ao_tex != null:
+		mat.ao_enabled = true
+		mat.ao_texture = ao_tex
+		mat.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+		mat.ao_light_affect = 0.32
+	var metal_tex := _load_texture(tex_key + "_m")
+	if metal_tex != null:
+		mat.metallic_texture = metal_tex
+		mat.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+
+
 func _material_recipe(mat_name: String) -> Dictionary:
 	match mat_name:
 		"wood", "wood_light", "wood_dark", "wood_red", "plank", "bark":
@@ -1506,6 +1547,7 @@ func _world_material(source: StandardMaterial3D) -> StandardMaterial3D:
 				mat.normal_enabled = true
 				mat.normal_texture = normal_tex
 				mat.normal_scale = float(recipe.get("normal", 0.8))
+			_bind_pbr_companion_maps(mat, tex_key)
 	if recipe.has("emission"):
 		mat.emission_enabled = true
 		mat.emission = source.albedo_color
@@ -1556,6 +1598,7 @@ func _textured_material(kind: String, tint: Color, uv_scale: Vector2, roughness:
 			mat.normal_enabled = true
 			mat.normal_texture = normal_tex
 			mat.normal_scale = normal_scale
+		_bind_pbr_companion_maps(mat, kind)
 	_material_cache[key] = mat
 	return mat
 
@@ -4073,6 +4116,7 @@ func _build_extraction() -> void:
 	if _extraction_mat.normal_enabled:
 		_extraction_mat.normal_texture = _load_texture("metal_n")
 		_extraction_mat.normal_scale = 0.7
+	_bind_pbr_companion_maps(_extraction_mat, "metal")
 	_extraction_mat.roughness = 0.72
 	_extraction_mat.metallic = 0.22
 	pad.material_override = _extraction_mat

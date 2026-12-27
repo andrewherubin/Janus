@@ -65,17 +65,17 @@ func test_world_shaders_exist_and_declare_expected_features():
 	var sky = load(MissionScript.SKY_SHADER_PATH)
 	if sky is Shader:
 		var sky_code := (sky as Shader).code
-		for token in ["shader_type sky", "fbm(", "TIME", "cloud_coverage", "horizon_break", "fire_glow_strength", "LIGHT0_DIRECTION"]:
+		for token in ["shader_type sky", "fbm(", "TIME", "cloud_coverage", "horizon_break", "fire_glow_strength", "LIGHT0_DIRECTION", "warp_uv"]:
 			assert_true(sky_code.contains(token), "sky shader missing %s" % token)
 	var terrain = load(MissionScript.TERRAIN_SHADER_PATH)
 	if terrain is Shader:
 		var terrain_code := (terrain as Shader).code
-		for token in ["shader_type spatial", "grass_albedo", "mud_albedo", "dirt_albedo", "macro_scale", "wetness", "puddle_amount", "distance_tint", "has_textures", "NORMAL_MAP"]:
+		for token in ["shader_type spatial", "grass_albedo", "mud_albedo", "dirt_albedo", "grass_roughness", "mud_roughness", "dirt_roughness", "grass_ao", "mud_ao", "dirt_ao", "has_roughness", "has_ao", "macro_scale", "wetness", "puddle_amount", "distance_tint", "has_textures", "NORMAL_MAP"]:
 			assert_true(terrain_code.contains(token), "terrain shader missing %s" % token)
 	var water = load(MissionScript.WATER_SHADER_PATH)
 	if water is Shader:
 		var water_code := (water as Shader).code
-		for token in ["shader_type spatial", "water_normal", "rain_ripples", "ripple_strength", "fresnel", "NORMAL_MAP", "ALPHA"]:
+		for token in ["shader_type spatial", "water_albedo", "water_normal", "water_roughness", "has_roughness", "rain_ripples", "ripple_strength", "fresnel", "NORMAL_MAP", "ALPHA"]:
 			assert_true(water_code.contains(token), "water shader missing %s" % token)
 
 
@@ -211,6 +211,14 @@ func test_terrain_and_water_materials_follow_weather_wetness():
 		assert_in_delta(float(wm.get_shader_parameter("rain_exposure")), 1.0, 0.001)
 		assert_greater_equal(float(dm.get_shader_parameter("has_textures")), 0.5, "terrain shader should bind existing ground albedo maps")
 		assert_greater_equal(float(dm.get_shader_parameter("has_normals")), 0.5, "terrain shader should bind existing ground normal maps")
+		assert_greater_equal(float(dm.get_shader_parameter("has_roughness")), 0.5, "terrain shader should bind ground roughness maps")
+		assert_greater_equal(float(dm.get_shader_parameter("has_ao")), 0.5, "terrain shader should bind ground AO maps")
+		assert_is_not_null(dm.get_shader_parameter("grass_roughness"))
+		assert_is_not_null(dm.get_shader_parameter("mud_roughness"))
+		assert_is_not_null(dm.get_shader_parameter("dirt_roughness"))
+		assert_is_not_null(dm.get_shader_parameter("grass_ao"))
+		assert_is_not_null(dm.get_shader_parameter("mud_ao"))
+		assert_is_not_null(dm.get_shader_parameter("dirt_ao"))
 		assert_true(dm.get_shader_parameter("grass_tint") is Color)
 		assert_true(dm.get_shader_parameter("distance_tint") is Color)
 		var wet_mat_again: Material = mission._terrain_material(args[0], args[1], args[2], args[3], args[4], 0.9)
@@ -233,6 +241,8 @@ func test_terrain_and_water_materials_follow_weather_wetness():
 		assert_true(dw.get_shader_parameter("shallow_color") is Color)
 		assert_greater_equal(float(dw.get_shader_parameter("has_textures")), 0.5)
 		assert_greater_equal(float(dw.get_shader_parameter("has_normals")), 0.5)
+		assert_greater_equal(float(dw.get_shader_parameter("has_roughness")), 0.5, "water shader should bind roughness map")
+		assert_is_not_null(dw.get_shader_parameter("water_roughness"))
 		assert_less(float(dw.get_shader_parameter("opacity")), 1.0, "water should keep a readable depth blend")
 
 	for kind in ["ground_grass", "ground_mud", "ground_dirt"]:

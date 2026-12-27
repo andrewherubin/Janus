@@ -14,6 +14,12 @@ uniform sampler2D mud_albedo : source_color, filter_linear_mipmap_anisotropic, r
 uniform sampler2D mud_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D dirt_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D dirt_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grass_roughness : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D mud_roughness : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D dirt_roughness : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grass_ao : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D mud_ao : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D dirt_ao : filter_linear_mipmap_anisotropic, repeat_enable;
 
 uniform vec4 grass_tint : source_color = vec4(0.35, 0.36, 0.26, 1.0);
 uniform vec4 mud_tint : source_color = vec4(0.27, 0.24, 0.19, 1.0);
@@ -34,6 +40,8 @@ uniform float distance_tint_strength = 0.38;
 uniform float sparkle = 0.18;
 uniform float has_textures = 0.0;
 uniform float has_normals = 0.0;
+uniform float has_roughness = 0.0;
+uniform float has_ao = 0.0;
 uniform float outer_grass : hint_range(0.0, 1.0) = 0.0;
 
 float hash21(vec2 p) {
@@ -79,15 +87,33 @@ void fragment() {
 	vec3 grass_n = vec3(0.5, 0.5, 1.0);
 	vec3 mud_n = vec3(0.5, 0.5, 1.0);
 	vec3 dirt_n = vec3(0.5, 0.5, 1.0);
+	float grass_r = 0.86;
+	float mud_r = 0.68;
+	float dirt_r = 0.90;
+	float grass_a = 0.94;
+	float mud_a = 0.92;
+	float dirt_a = 0.95;
+	vec2 mud_uv = uv * 1.1 + vec2(0.13, 0.31);
+	vec2 dirt_uv = uv * 0.85 + vec2(0.47, 0.19);
 	if (has_textures > 0.5) {
 		grass_alb = texture(grass_albedo, uv).rgb;
-		mud_alb = texture(mud_albedo, uv * 1.1 + vec2(0.13, 0.31)).rgb;
-		dirt_alb = texture(dirt_albedo, uv * 0.85 + vec2(0.47, 0.19)).rgb;
+		mud_alb = texture(mud_albedo, mud_uv).rgb;
+		dirt_alb = texture(dirt_albedo, dirt_uv).rgb;
 	}
 	if (has_normals > 0.5) {
 		grass_n = texture(grass_normal, uv).rgb;
-		mud_n = texture(mud_normal, uv * 1.1 + vec2(0.13, 0.31)).rgb;
-		dirt_n = texture(dirt_normal, uv * 0.85 + vec2(0.47, 0.19)).rgb;
+		mud_n = texture(mud_normal, mud_uv).rgb;
+		dirt_n = texture(dirt_normal, dirt_uv).rgb;
+	}
+	if (has_roughness > 0.5) {
+		grass_r = texture(grass_roughness, uv).r;
+		mud_r = texture(mud_roughness, mud_uv).r;
+		dirt_r = texture(dirt_roughness, dirt_uv).r;
+	}
+	if (has_ao > 0.5) {
+		grass_a = texture(grass_ao, uv).r;
+		mud_a = texture(mud_ao, mud_uv).r;
+		dirt_a = texture(dirt_ao, dirt_uv).r;
 	}
 
 	vec3 grass_col = grass_alb * grass_tint.rgb;
@@ -108,23 +134,30 @@ void fragment() {
 
 	vec3 albedo = mix(grass_col, mud_col, mud_weight);
 	vec3 normal_map = mix(grass_n, mud_n, mud_weight);
+	float surface_rough = mix(grass_r, mud_r, mud_weight);
+	float surface_ao = mix(grass_a, mud_a, mud_weight);
 
 	float dirt_weight = clamp(smoothstep(0.60, 0.86, macro_a) * 0.42 + slope * 0.9, 0.0, 1.0);
 	dirt_weight *= mix(1.0, 0.5, outer_grass * 0.5);
 	albedo = mix(albedo, dirt_col, dirt_weight);
 	normal_map = mix(normal_map, dirt_n, dirt_weight);
+	surface_rough = mix(surface_rough, dirt_r, dirt_weight);
+	surface_ao = mix(surface_ao, dirt_a, dirt_weight);
 
 	float rock_weight = clamp(smoothstep(0.28, 0.58, slope), 0.0, 1.0);
 	albedo = mix(albedo, rock_col, rock_weight * 0.65);
+	normal_map = mix(normal_map, mix(dirt_n, mud_n, 0.45), rock_weight * 0.5);
+	surface_rough = mix(surface_rough, min(0.96, surface_rough + 0.06), rock_weight * 0.5);
+	surface_ao *= mix(0.86, 1.0, rock_weight);
 
-	// Rain/wetness darkens soil and drops roughness; drier compacted ground
-	// still catches a light sheen on rocks/slopes.
+	// Rain/wetness darkens soil and lowers roughness; drier compacted ground
+	// still catches a light sheen on rocks/slopes. Baked roughness/AO maps
+	// drive the local wet/dry and crevice response.
 	float wet = clamp(wetness, 0.0, 1.0);
-	vec3 dry_albedo = albedo;
-	albedo *= mix(1.0, 0.60, wet * 0.72);
-	float roughness = mix(0.94, 0.62, wet * 0.62);
-	roughness = mix(roughness, 0.42, rock_weight * 0.4);
-	roughness = clamp(roughness, 0.24, 0.98);
+	albedo *= mix(1.0, 0.62, wet * 0.70);
+	float roughness = mix(surface_rough, surface_rough * 0.40, wet * 0.74);
+	roughness = mix(roughness, 0.30, rock_weight * wet * 0.16);
+	roughness = clamp(roughness, 0.22, 0.98);
 
 	// Standing water in flat hollows: darken, gloss and add fine ripple normal.
 	float flat_mask = smoothstep(0.16, 0.015, slope);
@@ -148,12 +181,12 @@ void fragment() {
 	float dist_f = (1.0 - exp(-view_dist * distance_fade)) * distance_tint_strength;
 	albedo = mix(albedo, distance_tint.rgb, dist_f);
 
-	float micro_ao = mix(0.88, 1.0, macro_a);
+	float micro_ao = mix(0.84, 1.0, macro_a) * mix(0.34, 1.0, clamp(surface_ao, 0.0, 1.0));
 	ALBEDO = clamp(albedo, vec3(0.012), vec3(0.92));
 	ROUGHNESS = roughness;
 	METALLIC = mix(0.0, 0.12, puddle_mask);
 	SPECULAR = mix(0.38, 0.78, puddle_mask) + wet * 0.10;
-	AO = mix(micro_ao, 0.72, puddle_mask);
+	AO = clamp(mix(micro_ao, 0.70, puddle_mask), 0.22, 1.0);
 	NORMAL_MAP = normal_map;
 	NORMAL_MAP_DEPTH = mix(normal_strength, normal_strength * 0.25, puddle_mask);
 }

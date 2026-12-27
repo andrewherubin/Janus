@@ -199,6 +199,56 @@ func test_material_recipes_and_prepared_meshes_use_textures():
 	mission.free()
 
 
+func test_pbr_companion_maps_import_and_bind_to_world_materials():
+	var base_materials := [
+		"ground_grass", "ground_mud", "ground_dirt", "plaster", "brick", "concrete",
+		"wood", "roof", "metal", "rock", "foliage", "fabric", "water",
+	]
+	var ao_materials := [
+		"ground_grass", "ground_mud", "ground_dirt", "plaster", "brick", "concrete",
+		"wood", "roof", "metal", "rock", "foliage", "fabric",
+	]
+	for base in base_materials:
+		for suffix in ["_r", "_n"]:
+			var rough_path := TEXTURE_DIR + str(base) + str(suffix) + ".png"
+			assert_true(ResourceLoader.exists(rough_path), "missing companion texture: %s" % rough_path)
+			assert_true(load(rough_path) is Texture2D, "companion texture should import: %s" % rough_path)
+		if ao_materials.has(base):
+			assert_true(ResourceLoader.exists(TEXTURE_DIR + str(base) + "_ao.png"), "missing AO map for %s" % str(base))
+		if base in ["metal", "roof"]:
+			assert_true(ResourceLoader.exists(TEXTURE_DIR + str(base) + "_m.png"), "missing metallic map for %s" % str(base))
+	var mission: Variant = _new_mission()
+	for base in base_materials:
+		var mat: StandardMaterial3D = mission._textured_material(str(base), Color(0.4, 0.4, 0.36, 1.0), Vector2(2.0, 2.0))
+		assert_is_not_null(mat.albedo_texture)
+		assert_true(mat.normal_enabled)
+		assert_is_not_null(mat.roughness_texture, "%s should bind roughness map" % str(base))
+		assert_eq(mat.roughness_texture_channel, BaseMaterial3D.TEXTURE_CHANNEL_RED)
+		if ao_materials.has(base):
+			assert_true(mat.ao_enabled, "%s should enable AO map" % str(base))
+			assert_is_not_null(mat.ao_texture, "%s should bind AO map" % str(base))
+			assert_eq(mat.ao_texture_channel, BaseMaterial3D.TEXTURE_CHANNEL_RED)
+			assert_greater(mat.ao_light_affect, 0.0)
+		if base in ["metal", "roof"]:
+			assert_is_not_null(mat.metallic_texture, "%s should bind metallic map" % str(base))
+			assert_eq(mat.metallic_texture_channel, BaseMaterial3D.TEXTURE_CHANNEL_RED)
+	for recipe_name in ["plaster", "brick", "concrete", "wood_dark", "roof_dark", "metal_rust", "rock", "pine", "sandbag", "earth", "charred"]:
+		var source := StandardMaterial3D.new()
+		source.resource_name = str(recipe_name)
+		source.albedo_color = Color(0.55, 0.53, 0.48, 1.0)
+		var world_mat: StandardMaterial3D = mission._world_material(source)
+		assert_is_not_null(world_mat)
+		assert_is_not_null(world_mat.albedo_texture, "%s world material should bind albedo" % str(recipe_name))
+		assert_is_not_null(world_mat.normal_texture, "%s world material should bind normal" % str(recipe_name))
+		assert_is_not_null(world_mat.roughness_texture, "%s world material should bind roughness" % str(recipe_name))
+		if recipe_name in ["roof_dark", "metal_rust"]:
+			assert_is_not_null(world_mat.metallic_texture, "%s world material should bind metallic" % str(recipe_name))
+		if recipe_name in ["plaster", "brick", "concrete", "wood_dark", "roof_dark", "metal_rust", "rock"]:
+			assert_true(world_mat.ao_enabled, "%s world material should enable AO" % str(recipe_name))
+			assert_is_not_null(world_mat.ao_texture, "%s world material should bind AO" % str(recipe_name))
+	mission.free()
+
+
 func test_ground_materials_bind_detail_and_normal_maps():
 	var mission: Variant = _new_mission()
 	for kind in ["ground_grass", "ground_mud", "ground_dirt", "water"]:
