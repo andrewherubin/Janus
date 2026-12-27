@@ -245,8 +245,8 @@ class TestRealContentMapBindings:
         missions = content["missions"]
         assert list(maps) == ["wwii_shared_front"]
         game_map = maps["wwii_shared_front"]
-        assert game_map["half_extent"] == 512.0
-        assert game_map["ground_size"] == 1028.0
+        assert game_map["half_extent"] == 1024.0
+        assert game_map["ground_size"] == 2052.0
         assert len(game_map["sites"]) == 4
         assert len(missions) == 4
         bound_sites = set()

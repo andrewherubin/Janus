@@ -2,21 +2,21 @@
   "wwii_shared_front": {
     "id": "wwii_shared_front",
     "era": "wwii",
-    "name": "Normandy Crossroads",
-    "description": "One contiguous 1 km x 1 km Normandy crossroads battlefield with four mission sectors spread across the map, linked by dirt roads, fields, bocage, a crossroads hub, and a pond/creek line; lower-detail outer terrain and horizon vista extend beyond the playable boundary.",
-    "half_extent": 512.0,
-    "ground_size": 1028.0,
-    "outer_terrain_extent": 768.0,
-    "outer_terrain_step": 16.0,
+    "name": "Normandy 1944: Cotentin Crossroads",
+    "description": "A fictionally compressed 2 km x 2 km Normandy battlefield inspired by Cotentin fighting in June-July 1944: four large mission sectors around a central market crossroads, modelled on Sainte-Mère-Église/Carentan, Pointe du Hoc/Hill 314, the Vire rail yards and the La Fière causeway. Dirt roads, bocage fields, orchards, a crossroads hamlet and a flooded marsh creek fill the ground between sectors; lower-detail outer terrain and horizon vista extend beyond the playable boundary.",
+    "half_extent": 1024.0,
+    "ground_size": 2052.0,
+    "outer_terrain_extent": 1536.0,
+    "outer_terrain_step": 32.0,
     "elevation": {
-      "cell_size": 8.0,
-      "base_height": 2.4,
+      "cell_size": 16.0,
+      "base_height": 2.6,
       "max_grade_degrees": 34.0,
       "rolling": {
-        "amplitude": 2.1,
-        "scale_x": 0.0063,
-        "scale_z": 0.0051,
-        "diagonal_scale": 0.0042,
+        "amplitude": 2.4,
+        "scale_x": 0.0042,
+        "scale_z": 0.0036,
+        "diagonal_scale": 0.0029,
         "phase_x": 0.7,
         "phase_z": -0.4,
         "phase_diag": 1.9
@@ -24,659 +24,1988 @@
       "hills": [
         {
           "id": "strongpoint_ridge",
-          "center": [-72.8, -347.2],
-          "radius": 74.0,
-          "falloff": 146.0,
-          "height": 20.0
+          "center": [
+            -560.0,
+            -540.0
+          ],
+          "radius": 120.0,
+          "falloff": 180.0,
+          "height": 22.0
         },
         {
-          "id": "village_rise",
-          "center": [-330.4, 291.2],
-          "radius": 58.0,
-          "falloff": 150.0,
-          "height": 7.2
+          "id": "strongpoint_east_spur",
+          "center": [
+            -420.0,
+            -660.0
+          ],
+          "radius": 60.0,
+          "falloff": 110.0,
+          "height": 7.0
         },
         {
-          "id": "depot_yard",
-          "center": [347.2, -313.6],
-          "radius": 110.0,
-          "falloff": 100.0,
+          "id": "strongpoint_north_shoulder",
+          "center": [
+            -680.0,
+            -430.0
+          ],
+          "radius": 55.0,
+          "falloff": 120.0,
+          "height": 5.5
+        },
+        {
+          "id": "village_terrace",
+          "center": [
+            -560.0,
+            520.0
+          ],
+          "radius": 95.0,
+          "falloff": 190.0,
           "height": 8.5
         },
         {
-          "id": "woodland_farmstead",
-          "center": [319.2, 313.6],
-          "radius": 62.0,
+          "id": "village_north_rise",
+          "center": [
+            -700.0,
+            380.0
+          ],
+          "radius": 70.0,
           "falloff": 140.0,
-          "height": 4.8
+          "height": 4.5
+        },
+        {
+          "id": "village_south_orchard",
+          "center": [
+            -430.0,
+            650.0
+          ],
+          "radius": 60.0,
+          "falloff": 120.0,
+          "height": 3.5
+        },
+        {
+          "id": "depot_yard",
+          "center": [
+            550.0,
+            -530.0
+          ],
+          "radius": 150.0,
+          "falloff": 160.0,
+          "height": 8.0
+        },
+        {
+          "id": "depot_west_bank",
+          "center": [
+            360.0,
+            -660.0
+          ],
+          "radius": 55.0,
+          "falloff": 100.0,
+          "height": 5.0
+        },
+        {
+          "id": "depot_east_bank",
+          "center": [
+            760.0,
+            -480.0
+          ],
+          "radius": 50.0,
+          "falloff": 110.0,
+          "height": 4.5
+        },
+        {
+          "id": "woodland_farmstead",
+          "center": [
+            560.0,
+            540.0
+          ],
+          "radius": 95.0,
+          "falloff": 150.0,
+          "height": 4.2
+        },
+        {
+          "id": "woodland_orchard_rise",
+          "center": [
+            700.0,
+            650.0
+          ],
+          "radius": 50.0,
+          "falloff": 100.0,
+          "height": 3.2
         },
         {
           "id": "crossroads_rise",
-          "center": [0.0, 0.0],
-          "radius": 26.0,
-          "falloff": 120.0,
+          "center": [
+            0.0,
+            0.0
+          ],
+          "radius": 60.0,
+          "falloff": 150.0,
           "height": 3.0
         },
         {
           "id": "north_ridge_spur",
-          "center": [-20.0, -474.0],
-          "radius": 44.0,
-          "falloff": 92.0,
-          "height": 8.5
+          "center": [
+            -40.0,
+            -840.0
+          ],
+          "radius": 80.0,
+          "falloff": 150.0,
+          "height": 10.0
         },
         {
-          "id": "depot_west_bank",
-          "center": [186.0, -366.0],
-          "radius": 30.0,
-          "falloff": 70.0,
-          "height": 5.2
+          "id": "south_ridge_spur",
+          "center": [
+            180.0,
+            860.0
+          ],
+          "radius": 90.0,
+          "falloff": 160.0,
+          "height": 7.0
         },
         {
-          "id": "depot_east_bank",
-          "center": [486.0, -355.0],
-          "radius": 24.0,
-          "falloff": 64.0,
-          "height": 4.4
+          "id": "west_ridge",
+          "center": [
+            -860.0,
+            60.0
+          ],
+          "radius": 90.0,
+          "falloff": 170.0,
+          "height": 8.0
+        },
+        {
+          "id": "east_ridge",
+          "center": [
+            860.0,
+            40.0
+          ],
+          "radius": 85.0,
+          "falloff": 160.0,
+          "height": 7.5
+        },
+        {
+          "id": "central_north_knoll",
+          "center": [
+            180.0,
+            -360.0
+          ],
+          "radius": 55.0,
+          "falloff": 130.0,
+          "height": 4.5
+        },
+        {
+          "id": "central_west_copse",
+          "center": [
+            -240.0,
+            -180.0
+          ],
+          "radius": 50.0,
+          "falloff": 120.0,
+          "height": 3.8
+        },
+        {
+          "id": "central_east_wood",
+          "center": [
+            300.0,
+            180.0
+          ],
+          "radius": 60.0,
+          "falloff": 150.0,
+          "height": 4.0
+        },
+        {
+          "id": "southwest_ridge",
+          "center": [
+            -810.0,
+            -90.0
+          ],
+          "radius": 65.0,
+          "falloff": 140.0,
+          "height": 5.5
         }
       ],
       "depressions": [
         {
           "id": "creek_meadow",
-          "center": [176.0, 241.6],
-          "radii": [134.0, 68.0],
-          "depth": 2.8,
-          "falloff": 92.0
+          "center": [
+            180.0,
+            520.0
+          ],
+          "radii": [
+            260.0,
+            140.0
+          ],
+          "depth": 3.2,
+          "falloff": 130.0
         },
         {
           "id": "creek_east_lowland",
-          "center": [420.0, 214.0],
-          "radii": [140.0, 52.0],
-          "depth": 2.0,
-          "falloff": 80.0
+          "center": [
+            520.0,
+            360.0
+          ],
+          "radii": [
+            230.0,
+            100.0
+          ],
+          "depth": 2.4,
+          "falloff": 100.0
+        },
+        {
+          "id": "central_lowland",
+          "center": [
+            0.0,
+            240.0
+          ],
+          "radii": [
+            180.0,
+            120.0
+          ],
+          "depth": 1.8,
+          "falloff": 100.0
+        },
+        {
+          "id": "north_hollow",
+          "center": [
+            180.0,
+            -560.0
+          ],
+          "radii": [
+            160.0,
+            100.0
+          ],
+          "depth": 1.8,
+          "falloff": 90.0
+        },
+        {
+          "id": "west_hollow",
+          "center": [
+            -200.0,
+            -320.0
+          ],
+          "radii": [
+            150.0,
+            100.0
+          ],
+          "depth": 1.5,
+          "falloff": 90.0
+        },
+        {
+          "id": "marsh_south",
+          "center": [
+            600.0,
+            760.0
+          ],
+          "radii": [
+            200.0,
+            120.0
+          ],
+          "depth": 1.5,
+          "falloff": 90.0
         }
       ],
       "water_carve": {
-        "pond_depth": 2.6,
-        "pond_bank": 8.0,
-        "creek_depth": 2.1,
-        "creek_core_width": 2.6,
-        "creek_falloff": 13.0
+        "pond_depth": 2.8,
+        "pond_bank": 10.0,
+        "creek_depth": 2.2,
+        "creek_core_width": 3.0,
+        "creek_falloff": 14.0
       },
       "pads": [
         {
-          "id": "crossroads",
-          "center": [0.0, 0.0],
-          "radius": 18.0,
-          "falloff": 26.0
+          "id": "crossroads_square",
+          "center": [
+            0.0,
+            0.0
+          ],
+          "radius": 46.0,
+          "falloff": 56.0
         },
         {
-          "id": "village_farm",
-          "center": [-240.8, 218.4],
-          "radius": 18.0,
-          "falloff": 22.0
+          "id": "village_square",
+          "center": [
+            -560.0,
+            520.0
+          ],
+          "radius": 105.0,
+          "falloff": 85.0
         },
         {
-          "id": "strongpoint_lane",
-          "center": [-145.6, -302.4],
-          "radius": 16.0,
-          "falloff": 22.0
+          "id": "village_east_orchard",
+          "center": [
+            -410.0,
+            480.0
+          ],
+          "radius": 40.0,
+          "falloff": 36.0
         },
         {
-          "id": "depot_rail_yard",
-          "center": [333.2, -311.6],
-          "radius": 44.0,
+          "id": "village_west_block",
+          "center": [
+            -700.0,
+            510.0
+          ],
+          "radius": 38.0,
           "falloff": 34.0
         },
         {
-          "id": "woodland_bridge",
-          "center": [360.0, 284.0],
-          "radius": 14.0,
-          "falloff": 20.0
+          "id": "village_north_block",
+          "center": [
+            -520.0,
+            390.0
+          ],
+          "radius": 40.0,
+          "falloff": 36.0
+        },
+        {
+          "id": "strongpoint_complex",
+          "center": [
+            -560.0,
+            -540.0
+          ],
+          "radius": 115.0,
+          "falloff": 95.0
+        },
+        {
+          "id": "strongpoint_battery_east",
+          "center": [
+            -420.0,
+            -620.0
+          ],
+          "radius": 40.0,
+          "falloff": 34.0
+        },
+        {
+          "id": "strongpoint_observation_west",
+          "center": [
+            -700.0,
+            -430.0
+          ],
+          "radius": 38.0,
+          "falloff": 32.0
+        },
+        {
+          "id": "strongpoint_north_apron",
+          "center": [
+            -560.0,
+            -690.0
+          ],
+          "radius": 38.0,
+          "falloff": 32.0
+        },
+        {
+          "id": "depot_rail_yard",
+          "center": [
+            550.0,
+            -530.0
+          ],
+          "radius": 120.0,
+          "falloff": 80.0
+        },
+        {
+          "id": "depot_west_yard",
+          "center": [
+            430.0,
+            -490.0
+          ],
+          "radius": 42.0,
+          "falloff": 36.0
+        },
+        {
+          "id": "depot_south_gate",
+          "center": [
+            550.0,
+            -680.0
+          ],
+          "radius": 40.0,
+          "falloff": 34.0
+        },
+        {
+          "id": "depot_north_sheds",
+          "center": [
+            560.0,
+            -380.0
+          ],
+          "radius": 40.0,
+          "falloff": 34.0
+        },
+        {
+          "id": "farmstead_court",
+          "center": [
+            560.0,
+            540.0
+          ],
+          "radius": 95.0,
+          "falloff": 85.0
+        },
+        {
+          "id": "farmstead_orchard",
+          "center": [
+            690.0,
+            480.0
+          ],
+          "radius": 42.0,
+          "falloff": 36.0
+        },
+        {
+          "id": "farmstead_west_barn",
+          "center": [
+            450.0,
+            480.0
+          ],
+          "radius": 36.0,
+          "falloff": 30.0
+        },
+        {
+          "id": "farmstead_east_lane",
+          "center": [
+            710.0,
+            570.0
+          ],
+          "radius": 34.0,
+          "falloff": 28.0
+        },
+        {
+          "id": "outlying_farm_west",
+          "center": [
+            -830.0,
+            70.0
+          ],
+          "radius": 26.0,
+          "falloff": 26.0
+        },
+        {
+          "id": "outlying_farm_north",
+          "center": [
+            -110.0,
+            -800.0
+          ],
+          "radius": 26.0,
+          "falloff": 26.0
+        },
+        {
+          "id": "outlying_farm_east",
+          "center": [
+            820.0,
+            130.0
+          ],
+          "radius": 26.0,
+          "falloff": 26.0
+        },
+        {
+          "id": "outlying_farm_south",
+          "center": [
+            80.0,
+            840.0
+          ],
+          "radius": 26.0,
+          "falloff": 26.0
+        },
+        {
+          "id": "outlying_farm_center_west",
+          "center": [
+            -250.0,
+            -120.0
+          ],
+          "radius": 24.0,
+          "falloff": 24.0
+        },
+        {
+          "id": "outlying_farm_center_east",
+          "center": [
+            270.0,
+            180.0
+          ],
+          "radius": 24.0,
+          "falloff": 24.0
         }
       ],
       "pad_radii": {
-        "center": 38.0,
-        "staging": 22.0,
-        "objective": 14.0,
-        "extraction": 12.0,
-        "spawn": 4.5
+        "center": 52.0,
+        "staging": 26.0,
+        "objective": 16.0,
+        "extraction": 15.0,
+        "spawn": 5.5
       },
-      "pad_falloff_factor": 1.4
+      "pad_falloff_factor": 1.5
     },
     "crossroads": {
       "center": [
         0.0,
         0.0
       ],
-      "name": "Crossroads",
-      "description": "Central junction linking the village, hill strongpoint, supply depot, and woodland farmstead."
+      "name": "Cotentin Crossroads Hamlet",
+      "description": "Central junction linking the town square, battery ridge, rail yard and causeway: a walled market hamlet with aid post, fuel dump, orchard and route signage."
     },
+    "hamlets": [
+      {
+        "id": "hamlet_west",
+        "name": "Le Hameau Ouest",
+        "center": [
+          -830.0,
+          70.0
+        ],
+        "yaw": 15.0
+      },
+      {
+        "id": "hamlet_north",
+        "name": "Ferme du Nord",
+        "center": [
+          -110.0,
+          -800.0
+        ],
+        "yaw": -20.0
+      },
+      {
+        "id": "hamlet_east",
+        "name": "Ferme de l'Est",
+        "center": [
+          820.0,
+          130.0
+        ],
+        "yaw": 35.0
+      },
+      {
+        "id": "hamlet_south",
+        "name": "Le Petit Sud",
+        "center": [
+          80.0,
+          840.0
+        ],
+        "yaw": -8.0
+      },
+      {
+        "id": "hamlet_center_west",
+        "name": "Bocage Farm West",
+        "center": [
+          -250.0,
+          -120.0
+        ],
+        "yaw": 22.0
+      },
+      {
+        "id": "hamlet_center_east",
+        "name": "Bocage Farm East",
+        "center": [
+          270.0,
+          180.0
+        ],
+        "yaw": -28.0
+      }
+    ],
     "roads": [
       {
         "id": "main_north_south",
         "from": [
           0.0,
-          481.6
+          1010.0
         ],
         "to": [
           0.0,
-          -481.6
+          -1010.0
+        ],
+        "width": 8.6
+      },
+      {
+        "id": "main_east_west",
+        "from": [
+          -1010.0,
+          0.0
+        ],
+        "to": [
+          1010.0,
+          0.0
         ],
         "width": 8.4
       },
       {
-        "id": "village_approach",
-        "from": [
-          0.0,
-          22.4
-        ],
-        "to": [
-          -162.4,
-          128.8
-        ],
-        "width": 6.2
-      },
-      {
-        "id": "village_lane",
-        "from": [
-          -162.4,
-          128.8
-        ],
-        "to": [
-          -330.4,
-          291.2
-        ],
-        "width": 5.9
-      },
-      {
-        "id": "village_staging_spur",
-        "from": [
-          -330.4,
-          291.2
-        ],
-        "to": [
-          -263.2,
-          403.2
-        ],
-        "width": 5.6
-      },
-      {
-        "id": "village_farm_spur",
-        "from": [
-          -330.4,
-          291.2
-        ],
-        "to": [
-          -240.8,
-          218.4
-        ],
-        "width": 5.3
-      },
-      {
-        "id": "village_extract_spur",
-        "from": [
-          -240.8,
-          218.4
-        ],
-        "to": [
-          -145.6,
-          330.4
-        ],
-        "width": 5.3
-      },
-      {
-        "id": "village_extract_link",
-        "from": [
-          -162.4,
-          128.8
-        ],
-        "to": [
-          -145.6,
-          330.4
-        ],
-        "width": 5.3
-      },
-      {
-        "id": "strongpoint_approach",
+        "id": "hub_village_approach",
         "from": [
           0.0,
           0.0
         ],
         "to": [
-          -84.0,
-          -162.4
+          -180.0,
+          150.0
+        ],
+        "width": 6.6
+      },
+      {
+        "id": "village_country_road",
+        "from": [
+          -180.0,
+          150.0
+        ],
+        "to": [
+          -340.0,
+          300.0
         ],
         "width": 6.2
       },
       {
-        "id": "strongpoint_extract_lane",
+        "id": "village_town_approach",
         "from": [
-          -84.0,
-          -162.4
+          -340.0,
+          300.0
         ],
         "to": [
-          -145.6,
-          -240.8
+          -450.0,
+          400.0
+        ],
+        "width": 6.4
+      },
+      {
+        "id": "village_square_approach",
+        "from": [
+          -450.0,
+          400.0
+        ],
+        "to": [
+          -560.0,
+          520.0
+        ],
+        "width": 7.0
+      },
+      {
+        "id": "village_staging_lane",
+        "from": [
+          -560.0,
+          520.0
+        ],
+        "to": [
+          -650.0,
+          420.0
         ],
         "width": 5.6
       },
       {
-        "id": "strongpoint_ridge_road",
+        "id": "village_staging_road",
         "from": [
-          -145.6,
-          -240.8
+          -650.0,
+          420.0
         ],
         "to": [
-          -134.4,
-          -302.4
+          -770.0,
+          330.0
         ],
         "width": 5.6
       },
       {
-        "id": "strongpoint_bunker_track",
+        "id": "village_extraction_spur",
         "from": [
-          -134.4,
-          -302.4
+          -340.0,
+          300.0
         ],
         "to": [
-          -50.4,
-          -375.2
+          -360.0,
+          350.0
         ],
-        "width": 5.3
+        "width": 5.2
       },
       {
-        "id": "strongpoint_staging_spur",
+        "id": "village_orchard_lane",
         "from": [
-          -134.4,
-          -302.4
+          -560.0,
+          520.0
         ],
         "to": [
-          -190.4,
-          -408.8
+          -410.0,
+          460.0
         ],
-        "width": 5.3
+        "width": 4.6
       },
       {
-        "id": "depot_approach",
+        "id": "village_east_lane",
+        "from": [
+          -450.0,
+          400.0
+        ],
+        "to": [
+          -320.0,
+          610.0
+        ],
+        "width": 4.4
+      },
+      {
+        "id": "village_south_lane",
+        "from": [
+          -560.0,
+          520.0
+        ],
+        "to": [
+          -480.0,
+          640.0
+        ],
+        "width": 4.0
+      },
+      {
+        "id": "hub_hill_approach",
         "from": [
           0.0,
           0.0
         ],
         "to": [
-          134.4,
-          -100.8
+          -160.0,
+          -140.0
+        ],
+        "width": 6.6
+      },
+      {
+        "id": "hill_country_road",
+        "from": [
+          -160.0,
+          -140.0
+        ],
+        "to": [
+          -320.0,
+          -300.0
         ],
         "width": 6.2
+      },
+      {
+        "id": "hill_ridge_approach",
+        "from": [
+          -320.0,
+          -300.0
+        ],
+        "to": [
+          -450.0,
+          -420.0
+        ],
+        "width": 6.0
+      },
+      {
+        "id": "hill_strongpoint_road",
+        "from": [
+          -450.0,
+          -420.0
+        ],
+        "to": [
+          -560.0,
+          -540.0
+        ],
+        "width": 5.8
+      },
+      {
+        "id": "hill_staging_lane",
+        "from": [
+          -560.0,
+          -540.0
+        ],
+        "to": [
+          -700.0,
+          -640.0
+        ],
+        "width": 5.6
+      },
+      {
+        "id": "hill_staging_road",
+        "from": [
+          -700.0,
+          -640.0
+        ],
+        "to": [
+          -760.0,
+          -760.0
+        ],
+        "width": 5.4
+      },
+      {
+        "id": "hill_extraction_lane",
+        "from": [
+          -450.0,
+          -420.0
+        ],
+        "to": [
+          -400.0,
+          -380.0
+        ],
+        "width": 5.0
+      },
+      {
+        "id": "hill_outpost_track",
+        "from": [
+          -560.0,
+          -540.0
+        ],
+        "to": [
+          -420.0,
+          -620.0
+        ],
+        "width": 4.6
+      },
+      {
+        "id": "hill_obs_track_a",
+        "from": [
+          -560.0,
+          -540.0
+        ],
+        "to": [
+          -650.0,
+          -480.0
+        ],
+        "width": 4.4
+      },
+      {
+        "id": "hill_obs_track_b",
+        "from": [
+          -650.0,
+          -480.0
+        ],
+        "to": [
+          -700.0,
+          -430.0
+        ],
+        "width": 4.2
+      },
+      {
+        "id": "hamlet_west_spur_a",
+        "from": [
+          -770.0,
+          330.0
+        ],
+        "to": [
+          -810.0,
+          180.0
+        ],
+        "width": 4.8
+      },
+      {
+        "id": "hamlet_west_spur_b",
+        "from": [
+          -810.0,
+          180.0
+        ],
+        "to": [
+          -830.0,
+          70.0
+        ],
+        "width": 4.4
+      },
+      {
+        "id": "west_outer_road_a",
+        "from": [
+          -830.0,
+          70.0
+        ],
+        "to": [
+          -880.0,
+          -180.0
+        ],
+        "width": 4.6
+      },
+      {
+        "id": "west_outer_road_b",
+        "from": [
+          -880.0,
+          -180.0
+        ],
+        "to": [
+          -790.0,
+          -400.0
+        ],
+        "width": 4.4
+      },
+      {
+        "id": "west_outer_road_c",
+        "from": [
+          -790.0,
+          -400.0
+        ],
+        "to": [
+          -760.0,
+          -760.0
+        ],
+        "width": 4.4
+      },
+      {
+        "id": "hub_depot_approach",
+        "from": [
+          0.0,
+          0.0
+        ],
+        "to": [
+          180.0,
+          -160.0
+        ],
+        "width": 6.6
       },
       {
         "id": "depot_country_road",
         "from": [
-          134.4,
-          -100.8
+          180.0,
+          -160.0
         ],
         "to": [
-          257.6,
-          -207.2
-        ],
-        "width": 5.9
-      },
-      {
-        "id": "depot_gate_road",
-        "from": [
-          257.6,
-          -207.2
-        ],
-        "to": [
-          302.4,
-          -347.2
-        ],
-        "width": 5.9
-      },
-      {
-        "id": "depot_staging_spur",
-        "from": [
-          302.4,
-          -347.2
-        ],
-        "to": [
-          268.8,
-          -414.4
-        ],
-        "width": 5.6
-      },
-      {
-        "id": "depot_artillery_spur",
-        "from": [
-          302.4,
-          -347.2
-        ],
-        "to": [
-          403.2,
-          -336.0
-        ],
-        "width": 5.3
-      },
-      {
-        "id": "depot_siding_link",
-        "from": [
-          257.6,
-          -207.2
-        ],
-        "to": [
-          336.0,
-          -212.8
-        ],
-        "width": 5.3
-      },
-      {
-        "id": "farm_approach",
-        "from": [
-          0.0,
-          22.4
-        ],
-        "to": [
-          156.8,
-          134.4
+          360.0,
+          -330.0
         ],
         "width": 6.2
       },
       {
-        "id": "farm_bridge_lane",
+        "id": "depot_gate_approach",
         "from": [
-          156.8,
-          134.4
+          360.0,
+          -330.0
         ],
         "to": [
-          296.8,
-          330.4
+          470.0,
+          -430.0
         ],
-        "width": 5.9
+        "width": 6.2
       },
       {
-        "id": "farm_staging_spur",
+        "id": "depot_yard_road",
         "from": [
-          296.8,
-          330.4
+          470.0,
+          -430.0
         ],
         "to": [
-          235.2,
-          408.8
+          550.0,
+          -530.0
+        ],
+        "width": 6.8
+      },
+      {
+        "id": "depot_staging_lane",
+        "from": [
+          550.0,
+          -530.0
+        ],
+        "to": [
+          450.0,
+          -650.0
+        ],
+        "width": 5.8
+      },
+      {
+        "id": "depot_staging_road",
+        "from": [
+          450.0,
+          -650.0
+        ],
+        "to": [
+          330.0,
+          -760.0
         ],
         "width": 5.6
       },
       {
-        "id": "farm_woodland_track",
+        "id": "depot_extract_spur",
         "from": [
-          296.8,
-          330.4
+          360.0,
+          -330.0
         ],
         "to": [
-          408.8,
-          324.8
+          330.0,
+          -320.0
         ],
-        "width": 5.3
+        "width": 5.0
       },
       {
-        "id": "farm_extract_lane",
+        "id": "depot_yard_loop_a",
         "from": [
-          408.8,
-          324.8
+          550.0,
+          -530.0
         ],
         "to": [
-          364.0,
-          190.4
+          550.0,
+          -690.0
         ],
-        "width": 5.3
+        "width": 5.6
       },
       {
-        "id": "farm_south_link",
+        "id": "depot_yard_loop_b",
         "from": [
-          364.0,
-          190.4
+          550.0,
+          -690.0
         ],
         "to": [
-          156.8,
-          134.4
+          650.0,
+          -690.0
         ],
-        "width": 5.3
+        "width": 5.4
+      },
+      {
+        "id": "depot_yard_loop_c",
+        "from": [
+          650.0,
+          -690.0
+        ],
+        "to": [
+          700.0,
+          -620.0
+        ],
+        "width": 5.2
+      },
+      {
+        "id": "depot_yard_loop_d",
+        "from": [
+          700.0,
+          -620.0
+        ],
+        "to": [
+          720.0,
+          -470.0
+        ],
+        "width": 5.0
+      },
+      {
+        "id": "depot_park_spur",
+        "from": [
+          450.0,
+          -650.0
+        ],
+        "to": [
+          420.0,
+          -600.0
+        ],
+        "width": 4.4
+      },
+      {
+        "id": "depot_works_spur",
+        "from": [
+          550.0,
+          -530.0
+        ],
+        "to": [
+          430.0,
+          -490.0
+        ],
+        "width": 4.8
+      },
+      {
+        "id": "depot_north_sheds_spur",
+        "from": [
+          550.0,
+          -530.0
+        ],
+        "to": [
+          560.0,
+          -380.0
+        ],
+        "width": 4.8
+      },
+      {
+        "id": "depot_rural_east_a",
+        "from": [
+          720.0,
+          -470.0
+        ],
+        "to": [
+          860.0,
+          -380.0
+        ],
+        "width": 5.0
+      },
+      {
+        "id": "depot_rural_east_b",
+        "from": [
+          860.0,
+          -380.0
+        ],
+        "to": [
+          900.0,
+          -160.0
+        ],
+        "width": 4.8
+      },
+      {
+        "id": "east_country_road_a",
+        "from": [
+          900.0,
+          -160.0
+        ],
+        "to": [
+          860.0,
+          140.0
+        ],
+        "width": 4.8
+      },
+      {
+        "id": "east_country_road_b",
+        "from": [
+          860.0,
+          140.0
+        ],
+        "to": [
+          790.0,
+          300.0
+        ],
+        "width": 4.8
+      },
+      {
+        "id": "east_country_road_c",
+        "from": [
+          790.0,
+          300.0
+        ],
+        "to": [
+          760.0,
+          420.0
+        ],
+        "width": 5.0
+      },
+      {
+        "id": "hub_farm_approach",
+        "from": [
+          0.0,
+          0.0
+        ],
+        "to": [
+          220.0,
+          220.0
+        ],
+        "width": 6.6
+      },
+      {
+        "id": "farm_country_road",
+        "from": [
+          220.0,
+          220.0
+        ],
+        "to": [
+          400.0,
+          380.0
+        ],
+        "width": 6.2
+      },
+      {
+        "id": "farm_approach_lane",
+        "from": [
+          400.0,
+          380.0
+        ],
+        "to": [
+          490.0,
+          460.0
+        ],
+        "width": 6.0
+      },
+      {
+        "id": "farm_approach_lane_b",
+        "from": [
+          490.0,
+          460.0
+        ],
+        "to": [
+          560.0,
+          540.0
+        ],
+        "width": 6.2
+      },
+      {
+        "id": "farm_staging_lane_a",
+        "from": [
+          560.0,
+          540.0
+        ],
+        "to": [
+          680.0,
+          500.0
+        ],
+        "width": 5.6
+      },
+      {
+        "id": "farm_staging_lane_b",
+        "from": [
+          680.0,
+          500.0
+        ],
+        "to": [
+          760.0,
+          420.0
+        ],
+        "width": 5.4
+      },
+      {
+        "id": "farm_extraction_spur",
+        "from": [
+          400.0,
+          380.0
+        ],
+        "to": [
+          420.0,
+          500.0
+        ],
+        "width": 5.0
+      },
+      {
+        "id": "farm_orchard_lane",
+        "from": [
+          560.0,
+          540.0
+        ],
+        "to": [
+          690.0,
+          470.0
+        ],
+        "width": 4.6
+      },
+      {
+        "id": "farm_causeway_road_a",
+        "from": [
+          560.0,
+          540.0
+        ],
+        "to": [
+          600.0,
+          590.0
+        ],
+        "width": 5.4
+      },
+      {
+        "id": "farm_causeway_road_b",
+        "from": [
+          600.0,
+          590.0
+        ],
+        "to": [
+          650.0,
+          655.0
+        ],
+        "width": 5.2
+      },
+      {
+        "id": "farm_causeway_road_c",
+        "from": [
+          650.0,
+          655.0
+        ],
+        "to": [
+          720.0,
+          730.0
+        ],
+        "width": 5.2
+      },
+      {
+        "id": "farm_causeway_road_d",
+        "from": [
+          720.0,
+          730.0
+        ],
+        "to": [
+          780.0,
+          800.0
+        ],
+        "width": 5.0
+      },
+      {
+        "id": "south_hamlet_lane_a",
+        "from": [
+          80.0,
+          840.0
+        ],
+        "to": [
+          360.0,
+          860.0
+        ],
+        "width": 4.6
+      },
+      {
+        "id": "south_hamlet_lane_b",
+        "from": [
+          360.0,
+          860.0
+        ],
+        "to": [
+          700.0,
+          850.0
+        ],
+        "width": 4.4
+      },
+      {
+        "id": "south_hamlet_lane_c",
+        "from": [
+          700.0,
+          850.0
+        ],
+        "to": [
+          780.0,
+          800.0
+        ],
+        "width": 4.4
+      },
+      {
+        "id": "north_hamlet_spur",
+        "from": [
+          0.0,
+          -800.0
+        ],
+        "to": [
+          -110.0,
+          -800.0
+        ],
+        "width": 4.4
+      },
+      {
+        "id": "east_hamlet_spur",
+        "from": [
+          820.0,
+          0.0
+        ],
+        "to": [
+          820.0,
+          130.0
+        ],
+        "width": 4.4
+      },
+      {
+        "id": "east_hamlet_link",
+        "from": [
+          820.0,
+          130.0
+        ],
+        "to": [
+          860.0,
+          140.0
+        ],
+        "width": 4.0
+      },
+      {
+        "id": "south_hamlet_spur",
+        "from": [
+          0.0,
+          840.0
+        ],
+        "to": [
+          80.0,
+          840.0
+        ],
+        "width": 4.4
+      },
+      {
+        "id": "center_west_spur",
+        "from": [
+          -250.0,
+          0.0
+        ],
+        "to": [
+          -250.0,
+          -120.0
+        ],
+        "width": 4.4
+      },
+      {
+        "id": "center_east_spur",
+        "from": [
+          220.0,
+          220.0
+        ],
+        "to": [
+          270.0,
+          180.0
+        ],
+        "width": 4.2
       }
     ],
     "fields": [
       {
         "center": [
-          -173.6,
-          179.2
+          -769.2,
+          637.8
         ],
         "size": [
-          95.2,
-          67.2
+          99.7,
+          54.1
         ],
-        "yaw": 12.0,
+        "yaw": 8.9,
         "kind": "field_olive"
       },
       {
         "center": [
-          -436.8,
-          358.4
+          -651.1,
+          805.5
         ],
         "size": [
-          67.2,
-          78.4
+          102.0,
+          67.3
         ],
-        "yaw": -10.0,
+        "yaw": 13.6,
         "kind": "field_dry"
       },
       {
         "center": [
-          -246.4,
-          106.4
+          -349.2,
+          807.1
         ],
         "size": [
-          84.0,
-          61.6
+          66.4,
+          71.6
         ],
-        "yaw": 4.0,
+        "yaw": 5.1,
         "kind": "field_green"
       },
       {
         "center": [
-          -386.4,
-          -67.2
+          -248.6,
+          626.9
         ],
         "size": [
-          89.6,
-          67.2
+          73.3,
+          52.2
         ],
-        "yaw": 8.0,
-        "kind": "field_dry"
-      },
-      {
-        "center": [
-          -229.6,
-          -212.8
-        ],
-        "size": [
-          89.6,
-          67.2
-        ],
-        "yaw": -12.0,
+        "yaw": 11.1,
         "kind": "field_olive"
       },
       {
         "center": [
-          -263.2,
-          -403.2
+          -706.2,
+          173.3
         ],
         "size": [
-          67.2,
-          50.4
+          65.7,
+          75.0
         ],
-        "yaw": 6.0,
-        "kind": "field_green"
-      },
-      {
-        "center": [
-          106.4,
-          -397.6
-        ],
-        "size": [
-          89.6,
-          56.0
-        ],
-        "yaw": -4.0,
+        "yaw": 1.2,
         "kind": "field_dry"
       },
       {
         "center": [
-          179.2,
-          -162.4
+          -590.8,
+          105.8
         ],
         "size": [
-          89.6,
-          67.2
+          78.8,
+          41.5
         ],
-        "yaw": 10.0,
-        "kind": "field_olive"
-      },
-      {
-        "center": [
-          459.2,
-          -436.8
-        ],
-        "size": [
-          50.4,
-          44.8
-        ],
-        "yaw": 20.0,
+        "yaw": -15.0,
         "kind": "field_green"
       },
       {
         "center": [
-          431.2,
-          -89.6
+          -437.4,
+          163.5
         ],
         "size": [
-          78.4,
-          61.6
+          70.3,
+          53.1
+        ],
+        "yaw": 7.8,
+        "kind": "field_olive"
+      },
+      {
+        "center": [
+          -262.1,
+          437.4
+        ],
+        "size": [
+          76.9,
+          55.5
+        ],
+        "yaw": 12.1,
+        "kind": "field_green"
+      },
+      {
+        "center": [
+          -894.2,
+          246.8
+        ],
+        "size": [
+          66.5,
+          66.7
+        ],
+        "yaw": -10.9,
+        "kind": "field_olive"
+      },
+      {
+        "center": [
+          -865.1,
+          544.8
+        ],
+        "size": [
+          95.6,
+          57.1
+        ],
+        "yaw": -6.7,
+        "kind": "field_dry"
+      },
+      {
+        "center": [
+          -836.4,
+          -190.6
+        ],
+        "size": [
+          81.1,
+          66.5
+        ],
+        "yaw": 0.5,
+        "kind": "field_green"
+      },
+      {
+        "center": [
+          -665.4,
+          -260.3
+        ],
+        "size": [
+          83.1,
+          57.5
+        ],
+        "yaw": 13.4,
+        "kind": "field_olive"
+      },
+      {
+        "center": [
+          -514.1,
+          -237.3
+        ],
+        "size": [
+          99.0,
+          62.9
+        ],
+        "yaw": 13.9,
+        "kind": "field_dry"
+      },
+      {
+        "center": [
+          -291.4,
+          -154.0
+        ],
+        "size": [
+          103.4,
+          51.5
+        ],
+        "yaw": 18.0,
+        "kind": "field_green"
+      },
+      {
+        "center": [
+          -241.9,
+          -309.4
+        ],
+        "size": [
+          59.0,
+          77.1
+        ],
+        "yaw": 1.3,
+        "kind": "field_olive"
+      },
+      {
+        "center": [
+          -228.0,
+          -664.9
+        ],
+        "size": [
+          82.0,
+          65.0
+        ],
+        "yaw": 30.0,
+        "kind": "field_olive"
+      },
+      {
+        "center": [
+          -363.4,
+          -839.6
+        ],
+        "size": [
+          64.8,
+          76.2
+        ],
+        "yaw": 0.8,
+        "kind": "field_dry"
+      },
+      {
+        "center": [
+          -577.7,
+          -886.1
+        ],
+        "size": [
+          102.5,
+          46.8
+        ],
+        "yaw": -10.3,
+        "kind": "field_green"
+      },
+      {
+        "center": [
+          -826.7,
+          -634.5
+        ],
+        "size": [
+          94.1,
+          62.5
+        ],
+        "yaw": 9.6,
+        "kind": "field_olive"
+      },
+      {
+        "center": [
+          -885.9,
+          -388.8
+        ],
+        "size": [
+          77.5,
+          42.7
+        ],
+        "yaw": -11.0,
+        "kind": "field_dry"
+      },
+      {
+        "center": [
+          -694.5,
+          -856.9
+        ],
+        "size": [
+          63.9,
+          51.7
+        ],
+        "yaw": -15.5,
+        "kind": "field_green"
+      },
+      {
+        "center": [
+          -103.2,
+          291.5
+        ],
+        "size": [
+          83.6,
+          46.6
+        ],
+        "yaw": 1.2,
+        "kind": "field_olive"
+      },
+      {
+        "center": [
+          -72.8,
+          -196.9
+        ],
+        "size": [
+          99.0,
+          76.1
+        ],
+        "yaw": -20.7,
+        "kind": "field_dry"
+      },
+      {
+        "center": [
+          116.6,
+          157.2
+        ],
+        "size": [
+          99.4,
+          53.3
+        ],
+        "yaw": 1.1,
+        "kind": "field_green"
+      },
+      {
+        "center": [
+          182.0,
+          -230.1
+        ],
+        "size": [
+          91.6,
+          42.7
+        ],
+        "yaw": 14.1,
+        "kind": "field_olive"
+      },
+      {
+        "center": [
+          -135.9,
+          -515.0
+        ],
+        "size": [
+          73.0,
+          58.9
+        ],
+        "yaw": 7.4,
+        "kind": "field_dry"
+      },
+      {
+        "center": [
+          340.5,
+          -187.9
+        ],
+        "size": [
+          67.6,
+          40.7
+        ],
+        "yaw": 15.7,
+        "kind": "field_green"
+      },
+      {
+        "center": [
+          139.2,
+          400.4
+        ],
+        "size": [
+          98.6,
+          64.6
+        ],
+        "yaw": -21.2,
+        "kind": "field_olive"
+      },
+      {
+        "center": [
+          262.2,
+          314.6
+        ],
+        "size": [
+          62.9,
+          69.2
+        ],
+        "yaw": 6.5,
+        "kind": "field_dry"
+      },
+      {
+        "center": [
+          -85.6,
+          567.5
+        ],
+        "size": [
+          91.5,
+          72.7
+        ],
+        "yaw": 19.0,
+        "kind": "field_green"
+      },
+      {
+        "center": [
+          -65.5,
+          877.6
+        ],
+        "size": [
+          61.3,
+          42.2
+        ],
+        "yaw": -14.0,
+        "kind": "field_olive"
+      },
+      {
+        "center": [
+          367.8,
+          82.6
+        ],
+        "size": [
+          99.4,
+          71.7
+        ],
+        "yaw": -11.8,
+        "kind": "field_dry"
+      },
+      {
+        "center": [
+          429.2,
+          30.2
+        ],
+        "size": [
+          73.5,
+          58.9
+        ],
+        "yaw": -1.7,
+        "kind": "field_green"
+      },
+      {
+        "center": [
+          301.4,
+          -896.9
+        ],
+        "size": [
+          83.1,
+          53.4
+        ],
+        "yaw": 20.3,
+        "kind": "field_dry"
+      },
+      {
+        "center": [
+          459.8,
+          -909.0
+        ],
+        "size": [
+          84.3,
+          57.2
+        ],
+        "yaw": -9.9,
+        "kind": "field_green"
+      },
+      {
+        "center": [
+          699.5,
+          -772.7
+        ],
+        "size": [
+          91.8,
+          73.8
+        ],
+        "yaw": 10.1,
+        "kind": "field_olive"
+      },
+      {
+        "center": [
+          816.1,
+          -585.2
+        ],
+        "size": [
+          78.5,
+          68.5
+        ],
+        "yaw": -12.3,
+        "kind": "field_dry"
+      },
+      {
+        "center": [
+          887.4,
+          -312.8
+        ],
+        "size": [
+          78.1,
+          67.8
+        ],
+        "yaw": 15.0,
+        "kind": "field_green"
+      },
+      {
+        "center": [
+          759.3,
+          -161.2
+        ],
+        "size": [
+          74.7,
+          55.3
+        ],
+        "yaw": -9.7,
+        "kind": "field_olive"
+      },
+      {
+        "center": [
+          707.8,
+          -56.1
+        ],
+        "size": [
+          83.2,
+          76.2
+        ],
+        "yaw": 9.5,
+        "kind": "field_dry"
+      },
+      {
+        "center": [
+          534.3,
+          -218.4
+        ],
+        "size": [
+          93.6,
+          72.3
+        ],
+        "yaw": 1.1,
+        "kind": "field_green"
+      },
+      {
+        "center": [
+          653.3,
+          43.9
+        ],
+        "size": [
+          82.0,
+          67.6
         ],
         "yaw": -8.0,
-        "kind": "field_dry"
-      },
-      {
-        "center": [
-          397.6,
-          22.4
-        ],
-        "size": [
-          72.8,
-          61.6
-        ],
-        "yaw": 6.0,
-        "kind": "field_green"
-      },
-      {
-        "center": [
-          67.2,
-          173.6
-        ],
-        "size": [
-          72.8,
-          56.0
-        ],
-        "yaw": -10.0,
         "kind": "field_olive"
       },
       {
         "center": [
-          425.6,
-          431.2
+          864.0,
+          308.7
         ],
         "size": [
-          61.6,
-          44.8
+          75.6,
+          73.4
         ],
-        "yaw": -6.0,
+        "yaw": -25.9,
         "kind": "field_dry"
       },
       {
         "center": [
-          72.8,
-          414.4
+          832.2,
+          515.3
         ],
         "size": [
-          78.4,
-          50.4
+          75.0,
+          40.3
         ],
-        "yaw": 5.0,
-        "kind": "field_dry"
-      },
-      {
-        "center": [
-          212.8,
-          39.2
-        ],
-        "size": [
-          72.8,
-          56.0
-        ],
-        "yaw": -6.0,
+        "yaw": -16.8,
         "kind": "field_green"
       },
       {
         "center": [
-          -448.0,
-          196.0
+          899.6,
+          858.7
         ],
         "size": [
-          56.0,
-          72.8
+          85.2,
+          46.8
         ],
-        "yaw": 0.0,
+        "yaw": 12.2,
+        "kind": "field_dry"
+      },
+      {
+        "center": [
+          443.6,
+          839.4
+        ],
+        "size": [
+          90.2,
+          67.8
+        ],
+        "yaw": -15.7,
+        "kind": "field_olive"
+      },
+      {
+        "center": [
+          693.0,
+          221.8
+        ],
+        "size": [
+          95.5,
+          45.8
+        ],
+        "yaw": 25.8,
         "kind": "field_olive"
       }
     ],
     "mud_patches": [
       {
         "center": [
-          -330.4,
-          291.2
+          -560.0,
+          520.0
         ],
         "size": [
-          72.8,
-          50.4
+          150.0,
+          115.0
         ],
         "yaw": 0.0
       },
       {
         "center": [
-          -72.8,
-          -347.2
+          -560.0,
+          -540.0
         ],
         "size": [
-          67.2,
-          50.4
+          150.0,
+          120.0
         ],
         "yaw": 4.0
       },
       {
         "center": [
-          347.2,
-          -313.6
+          550.0,
+          -530.0
         ],
         "size": [
-          78.4,
-          56.0
+          160.0,
+          120.0
         ],
         "yaw": -3.0
       },
       {
         "center": [
-          319.2,
-          313.6
+          560.0,
+          540.0
         ],
         "size": [
-          67.2,
-          50.4
+          130.0,
+          100.0
         ],
         "yaw": 8.0
       },
@@ -686,815 +2015,1423 @@
           0.0
         ],
         "size": [
-          33.6,
-          33.6
+          60.0,
+          55.0
         ],
         "yaw": 0.0
       },
       {
         "center": [
-          123.2,
-          235.2
+          -360.0,
+          350.0
         ],
         "size": [
-          61.6,
-          39.2
+          46.0,
+          30.0
         ],
         "yaw": 14.0
       },
       {
         "center": [
-          -145.6,
-          330.4
+          -400.0,
+          -380.0
         ],
         "size": [
-          39.2,
-          25.2
-        ],
-        "yaw": 8.0
-      },
-      {
-        "center": [
-          -145.6,
-          -240.8
-        ],
-        "size": [
-          39.2,
-          25.2
-        ],
-        "yaw": -4.0
-      },
-      {
-        "center": [
-          336.0,
-          -212.8
-        ],
-        "size": [
-          39.2,
-          25.2
-        ],
-        "yaw": 3.0
-      },
-      {
-        "center": [
-          364.0,
-          190.4
-        ],
-        "size": [
-          39.2,
-          25.2
-        ],
-        "yaw": -5.0
-      },
-      {
-        "center": [
-          -263.2,
-          403.2
-        ],
-        "size": [
-          39.2,
-          28.0
-        ],
-        "yaw": 0.0
-      },
-      {
-        "center": [
-          -190.4,
-          -408.8
-        ],
-        "size": [
-          39.2,
-          28.0
-        ],
-        "yaw": 0.0
-      },
-      {
-        "center": [
-          268.8,
-          -414.4
-        ],
-        "size": [
-          39.2,
-          28.0
-        ],
-        "yaw": 0.0
-      },
-      {
-        "center": [
-          235.2,
-          408.8
-        ],
-        "size": [
-          39.2,
-          28.0
-        ],
-        "yaw": 0.0
-      }
-    ],
-    "craters": [
-      {
-        "center": [
-          -218.4,
-          330.4
-        ],
-        "radius": 2.8
-      },
-      {
-        "center": [
-          -263.2,
-          173.6
-        ],
-        "radius": 2.4
-      },
-      {
-        "center": [
-          -392.0,
-          173.6
-        ],
-        "radius": 2.7
-      },
-      {
-        "center": [
-          -28.0,
-          162.4
-        ],
-        "radius": 2.4
-      },
-      {
-        "center": [
-          -201.6,
-          -145.6
-        ],
-        "radius": 2.6
-      },
-      {
-        "center": [
-          33.6,
-          -240.8
-        ],
-        "radius": 2.8
-      },
-      {
-        "center": [
-          -11.2,
-          -420.0
-        ],
-        "radius": 2.4
-      },
-      {
-        "center": [
-          100.8,
-          -291.2
-        ],
-        "radius": 2.5
-      },
-      {
-        "center": [
-          201.6,
-          -313.6
-        ],
-        "radius": 2.7
-      },
-      {
-        "center": [
-          380.8,
-          -431.2
-        ],
-        "radius": 2.6
-      },
-      {
-        "center": [
-          442.4,
-          -201.6
-        ],
-        "radius": 2.3
-      },
-      {
-        "center": [
-          257.6,
-          -84.0
-        ],
-        "radius": 2.5
-      },
-      {
-        "center": [
-          358.4,
-          -11.2
-        ],
-        "radius": 2.4
-      },
-      {
-        "center": [
-          218.4,
-          235.2
-        ],
-        "radius": 2.6
-      },
-      {
-        "center": [
-          268.8,
-          397.6
-        ],
-        "radius": 2.7
-      },
-      {
-        "center": [
-          453.6,
-          347.2
-        ],
-        "radius": 2.4
-      },
-      {
-        "center": [
-          50.4,
-          324.8
-        ],
-        "radius": 2.6
-      },
-      {
-        "center": [
-          -78.4,
-          369.6
-        ],
-        "radius": 2.5
-      },
-      {
-        "center": [
-          -285.6,
-          302.4
-        ],
-        "radius": 2.3
-      },
-      {
-        "center": [
-          -408.8,
-          -201.6
-        ],
-        "radius": 2.6
-      }
-    ],
-    "puddles": [
-      {
-        "center": [
-          -179.2,
-          145.6
-        ],
-        "size": [
-          4.4,
-          2.6
-        ],
-        "yaw": 18.0
-      },
-      {
-        "center": [
-          -268.8,
-          263.2
-        ],
-        "size": [
-          3.8,
-          2.3
-        ],
-        "yaw": -22.0
-      },
-      {
-        "center": [
-          -22.4,
-          201.6
-        ],
-        "size": [
-          4.0,
-          2.4
-        ],
-        "yaw": 42.0
-      },
-      {
-        "center": [
-          84.0,
-          95.2
-        ],
-        "size": [
-          4.8,
-          2.7
-        ],
-        "yaw": -12.0
-      },
-      {
-        "center": [
-          145.6,
-          -56.0
-        ],
-        "size": [
-          4.2,
-          2.4
-        ],
-        "yaw": 8.0
-      },
-      {
-        "center": [
-          -56.0,
-          -123.2
-        ],
-        "size": [
-          4.0,
-          2.3
-        ],
-        "yaw": 35.0
-      },
-      {
-        "center": [
-          -123.2,
-          -285.6
-        ],
-        "size": [
-          4.4,
-          2.5
-        ],
-        "yaw": -18.0
-      },
-      {
-        "center": [
-          95.2,
-          -212.8
-        ],
-        "size": [
-          3.6,
-          2.2
-        ],
-        "yaw": 24.0
-      },
-      {
-        "center": [
-          235.2,
-          -257.6
-        ],
-        "size": [
-          4.6,
-          2.6
+          48.0,
+          30.0
         ],
         "yaw": -8.0
       },
       {
         "center": [
-          408.8,
-          -257.6
+          330.0,
+          -320.0
         ],
         "size": [
-          4.0,
-          2.4
-        ],
-        "yaw": 15.0
-      },
-      {
-        "center": [
-          358.4,
-          -95.2
-        ],
-        "size": [
-          4.8,
-          2.6
+          44.0,
+          28.0
         ],
         "yaw": 6.0
       },
       {
         "center": [
-          268.8,
-          50.4
+          420.0,
+          500.0
         ],
         "size": [
-          4.2,
-          2.4
+          42.0,
+          28.0
         ],
-        "yaw": -28.0
+        "yaw": -10.0
       },
       {
         "center": [
-          196.0,
-          201.6
+          -770.0,
+          330.0
         ],
         "size": [
-          4.0,
-          2.3
+          48.0,
+          32.0
         ],
-        "yaw": 20.0
+        "yaw": 0.0
       },
       {
         "center": [
-          347.2,
-          268.8
+          -760.0,
+          -760.0
         ],
         "size": [
-          3.8,
-          2.2
+          48.0,
+          32.0
         ],
-        "yaw": -35.0
+        "yaw": 0.0
       },
       {
         "center": [
-          201.6,
-          369.6
+          330.0,
+          -760.0
         ],
         "size": [
-          4.4,
-          2.5
+          48.0,
+          32.0
+        ],
+        "yaw": 0.0
+      },
+      {
+        "center": [
+          760.0,
+          420.0
+        ],
+        "size": [
+          48.0,
+          32.0
+        ],
+        "yaw": 0.0
+      },
+      {
+        "center": [
+          160.0,
+          650.0
+        ],
+        "size": [
+          80.0,
+          42.0
         ],
         "yaw": 12.0
       },
       {
         "center": [
-          -61.6,
-          425.6
+          650.0,
+          710.0
         ],
         "size": [
-          4.0,
-          2.4
+          86.0,
+          38.0
+        ],
+        "yaw": -8.0
+      },
+      {
+        "center": [
+          -250.0,
+          -120.0
+        ],
+        "size": [
+          38.0,
+          28.0
+        ],
+        "yaw": 0.0
+      },
+      {
+        "center": [
+          270.0,
+          180.0
+        ],
+        "size": [
+          38.0,
+          28.0
+        ],
+        "yaw": 0.0
+      },
+      {
+        "center": [
+          -150.0,
+          -430.0
+        ],
+        "size": [
+          62.0,
+          36.0
+        ],
+        "yaw": 18.0
+      },
+      {
+        "center": [
+          270.0,
+          -760.0
+        ],
+        "size": [
+          58.0,
+          34.0
+        ],
+        "yaw": -14.0
+      },
+      {
+        "center": [
+          860.0,
+          40.0
+        ],
+        "size": [
+          58.0,
+          34.0
+        ],
+        "yaw": 8.0
+      },
+      {
+        "center": [
+          -700.0,
+          740.0
+        ],
+        "size": [
+          62.0,
+          34.0
+        ],
+        "yaw": -6.0
+      },
+      {
+        "center": [
+          -880.0,
+          -200.0
+        ],
+        "size": [
+          54.0,
+          34.0
+        ],
+        "yaw": 16.0
+      },
+      {
+        "center": [
+          180.0,
+          200.0
+        ],
+        "size": [
+          46.0,
+          30.0
+        ],
+        "yaw": -20.0
+      }
+    ],
+    "craters": [
+      {
+        "center": [
+          -590.0,
+          -520.0
+        ],
+        "radius": 2.8
+      },
+      {
+        "center": [
+          -540.0,
+          -580.0
+        ],
+        "radius": 3.2
+      },
+      {
+        "center": [
+          -505.0,
+          -520.0
+        ],
+        "radius": 2.6
+      },
+      {
+        "center": [
+          -612.0,
+          -566.0
+        ],
+        "radius": 2.4
+      },
+      {
+        "center": [
+          -568.0,
+          -486.0
+        ],
+        "radius": 2.9
+      },
+      {
+        "center": [
+          -470.0,
+          -608.0
+        ],
+        "radius": 2.7
+      },
+      {
+        "center": [
+          -448.0,
+          -632.0
+        ],
+        "radius": 2.3
+      },
+      {
+        "center": [
+          -660.0,
+          -540.0
+        ],
+        "radius": 2.6
+      },
+      {
+        "center": [
+          -612.0,
+          -640.0
+        ],
+        "radius": 2.5
+      },
+      {
+        "center": [
+          -502.0,
+          -440.0
+        ],
+        "radius": 2.4
+      },
+      {
+        "center": [
+          -690.0,
+          -460.0
+        ],
+        "radius": 2.3
+      },
+      {
+        "center": [
+          -436.0,
+          -562.0
+        ],
+        "radius": 2.5
+      },
+      {
+        "center": [
+          -532.0,
+          -616.0
+        ],
+        "radius": 2.2
+      },
+      {
+        "center": [
+          -586.0,
+          -574.0
+        ],
+        "radius": 2.6
+      },
+      {
+        "center": [
+          -610.0,
+          560.0
+        ],
+        "radius": 2.4
+      },
+      {
+        "center": [
+          -510.0,
+          610.0
+        ],
+        "radius": 2.6
+      },
+      {
+        "center": [
+          -430.0,
+          430.0
+        ],
+        "radius": 2.2
+      },
+      {
+        "center": [
+          -650.0,
+          470.0
+        ],
+        "radius": 2.4
+      },
+      {
+        "center": [
+          -470.0,
+          380.0
+        ],
+        "radius": 2.3
+      },
+      {
+        "center": [
+          -540.0,
+          320.0
+        ],
+        "radius": 2.2
+      },
+      {
+        "center": [
+          -350.0,
+          540.0
+        ],
+        "radius": 2.5
+      },
+      {
+        "center": [
+          -290.0,
+          480.0
+        ],
+        "radius": 2.2
+      },
+      {
+        "center": [
+          610.0,
+          -560.0
+        ],
+        "radius": 2.5
+      },
+      {
+        "center": [
+          500.0,
+          -470.0
+        ],
+        "radius": 2.6
+      },
+      {
+        "center": [
+          640.0,
+          -450.0
+        ],
+        "radius": 2.3
+      },
+      {
+        "center": [
+          460.0,
+          -600.0
+        ],
+        "radius": 2.4
+      },
+      {
+        "center": [
+          560.0,
+          -650.0
+        ],
+        "radius": 2.5
+      },
+      {
+        "center": [
+          680.0,
+          -540.0
+        ],
+        "radius": 2.2
+      },
+      {
+        "center": [
+          410.0,
+          -470.0
+        ],
+        "radius": 2.3
+      },
+      {
+        "center": [
+          600.0,
+          650.0
+        ],
+        "radius": 2.5
+      },
+      {
+        "center": [
+          680.0,
+          690.0
+        ],
+        "radius": 2.6
+      },
+      {
+        "center": [
+          520.0,
+          680.0
+        ],
+        "radius": 2.4
+      },
+      {
+        "center": [
+          470.0,
+          600.0
+        ],
+        "radius": 2.2
+      },
+      {
+        "center": [
+          760.0,
+          640.0
+        ],
+        "radius": 2.4
+      },
+      {
+        "center": [
+          660.0,
+          580.0
+        ],
+        "radius": 2.2
+      },
+      {
+        "center": [
+          380.0,
+          560.0
+        ],
+        "radius": 2.3
+      },
+      {
+        "center": [
+          80.0,
+          120.0
+        ],
+        "radius": 2.3
+      },
+      {
+        "center": [
+          -120.0,
+          -180.0
+        ],
+        "radius": 2.4
+      },
+      {
+        "center": [
+          180.0,
+          -420.0
+        ],
+        "radius": 2.2
+      },
+      {
+        "center": [
+          -300.0,
+          180.0
+        ],
+        "radius": 2.3
+      },
+      {
+        "center": [
+          240.0,
+          420.0
+        ],
+        "radius": 2.4
+      },
+      {
+        "center": [
+          -180.0,
+          680.0
+        ],
+        "radius": 2.5
+      },
+      {
+        "center": [
+          420.0,
+          -180.0
+        ],
+        "radius": 2.2
+      },
+      {
+        "center": [
+          -420.0,
+          -160.0
+        ],
+        "radius": 2.3
+      },
+      {
+        "center": [
+          40.0,
+          -280.0
+        ],
+        "radius": 2.4
+      },
+      {
+        "center": [
+          -220.0,
+          -620.0
+        ],
+        "radius": 2.2
+      },
+      {
+        "center": [
+          360.0,
+          360.0
+        ],
+        "radius": 2.3
+      },
+      {
+        "center": [
+          780.0,
+          -560.0
+        ],
+        "radius": 2.2
+      },
+      {
+        "center": [
+          -780.0,
+          280.0
+        ],
+        "radius": 2.3
+      },
+      {
+        "center": [
+          820.0,
+          360.0
+        ],
+        "radius": 2.4
+      },
+      {
+        "center": [
+          -340.0,
+          780.0
+        ],
+        "radius": 2.3
+      },
+      {
+        "center": [
+          520.0,
+          -880.0
+        ],
+        "radius": 2.2
+      }
+    ],
+    "puddles": [
+      {
+        "center": [
+          -520.0,
+          640.0
+        ],
+        "size": [
+          5.4,
+          3.2
+        ],
+        "yaw": 18.0
+      },
+      {
+        "center": [
+          -700.0,
+          600.0
+        ],
+        "size": [
+          4.8,
+          2.8
+        ],
+        "yaw": -22.0
+      },
+      {
+        "center": [
+          -640.0,
+          420.0
+        ],
+        "size": [
+          5.0,
+          3.0
+        ],
+        "yaw": 42.0
+      },
+      {
+        "center": [
+          -260.0,
+          540.0
+        ],
+        "size": [
+          5.6,
+          3.1
+        ],
+        "yaw": -12.0
+      },
+      {
+        "center": [
+          70.0,
+          560.0
+        ],
+        "size": [
+          5.2,
+          2.9
+        ],
+        "yaw": 8.0
+      },
+      {
+        "center": [
+          180.0,
+          720.0
+        ],
+        "size": [
+          6.0,
+          3.4
+        ],
+        "yaw": 35.0
+      },
+      {
+        "center": [
+          270.0,
+          640.0
+        ],
+        "size": [
+          4.8,
+          2.8
+        ],
+        "yaw": -18.0
+      },
+      {
+        "center": [
+          520.0,
+          700.0
+        ],
+        "size": [
+          6.4,
+          3.5
+        ],
+        "yaw": 24.0
+      },
+      {
+        "center": [
+          700.0,
+          640.0
+        ],
+        "size": [
+          4.6,
+          2.7
+        ],
+        "yaw": -8.0
+      },
+      {
+        "center": [
+          820.0,
+          560.0
+        ],
+        "size": [
+          5.2,
+          3.0
+        ],
+        "yaw": 15.0
+      },
+      {
+        "center": [
+          -120.0,
+          300.0
+        ],
+        "size": [
+          4.8,
+          2.8
+        ],
+        "yaw": 20.0
+      },
+      {
+        "center": [
+          -60.0,
+          140.0
+        ],
+        "size": [
+          4.6,
+          2.7
         ],
         "yaw": 30.0
+      },
+      {
+        "center": [
+          160.0,
+          420.0
+        ],
+        "size": [
+          5.4,
+          3.0
+        ],
+        "yaw": 12.0
+      },
+      {
+        "center": [
+          360.0,
+          160.0
+        ],
+        "size": [
+          5.0,
+          2.9
+        ],
+        "yaw": -30.0
+      },
+      {
+        "center": [
+          480.0,
+          260.0
+        ],
+        "size": [
+          5.6,
+          3.1
+        ],
+        "yaw": 22.0
+      },
+      {
+        "center": [
+          -250.0,
+          -120.0
+        ],
+        "size": [
+          4.4,
+          2.6
+        ],
+        "yaw": -16.0
+      },
+      {
+        "center": [
+          -150.0,
+          -320.0
+        ],
+        "size": [
+          5.4,
+          3.0
+        ],
+        "yaw": 28.0
+      },
+      {
+        "center": [
+          -380.0,
+          -740.0
+        ],
+        "size": [
+          4.8,
+          2.8
+        ],
+        "yaw": 14.0
+      },
+      {
+        "center": [
+          -620.0,
+          -760.0
+        ],
+        "size": [
+          5.0,
+          2.9
+        ],
+        "yaw": -24.0
+      },
+      {
+        "center": [
+          -840.0,
+          -340.0
+        ],
+        "size": [
+          4.6,
+          2.7
+        ],
+        "yaw": 10.0
+      },
+      {
+        "center": [
+          -880.0,
+          180.0
+        ],
+        "size": [
+          4.8,
+          2.8
+        ],
+        "yaw": -14.0
+      },
+      {
+        "center": [
+          270.0,
+          -240.0
+        ],
+        "size": [
+          5.2,
+          3.0
+        ],
+        "yaw": 36.0
+      },
+      {
+        "center": [
+          380.0,
+          -640.0
+        ],
+        "size": [
+          5.0,
+          2.9
+        ],
+        "yaw": 6.0
+      },
+      {
+        "center": [
+          720.0,
+          -660.0
+        ],
+        "size": [
+          4.8,
+          2.8
+        ],
+        "yaw": -20.0
+      },
+      {
+        "center": [
+          820.0,
+          -140.0
+        ],
+        "size": [
+          5.2,
+          3.0
+        ],
+        "yaw": 18.0
+      },
+      {
+        "center": [
+          660.0,
+          40.0
+        ],
+        "size": [
+          4.6,
+          2.7
+        ],
+        "yaw": -32.0
+      },
+      {
+        "center": [
+          420.0,
+          620.0
+        ],
+        "size": [
+          5.8,
+          3.3
+        ],
+        "yaw": 28.0
+      },
+      {
+        "center": [
+          -760.0,
+          120.0
+        ],
+        "size": [
+          4.6,
+          2.7
+        ],
+        "yaw": 4.0
+      },
+      {
+        "center": [
+          -430.0,
+          700.0
+        ],
+        "size": [
+          5.4,
+          3.1
+        ],
+        "yaw": -12.0
+      },
+      {
+        "center": [
+          90.0,
+          -520.0
+        ],
+        "size": [
+          4.8,
+          2.8
+        ],
+        "yaw": 26.0
+      },
+      {
+        "center": [
+          -100.0,
+          860.0
+        ],
+        "size": [
+          5.0,
+          2.9
+        ],
+        "yaw": 10.0
+      },
+      {
+        "center": [
+          300.0,
+          880.0
+        ],
+        "size": [
+          4.8,
+          2.8
+        ],
+        "yaw": -18.0
+      },
+      {
+        "center": [
+          880.0,
+          430.0
+        ],
+        "size": [
+          4.6,
+          2.7
+        ],
+        "yaw": 22.0
+      },
+      {
+        "center": [
+          620.0,
+          880.0
+        ],
+        "size": [
+          5.0,
+          2.9
+        ],
+        "yaw": -14.0
+      },
+      {
+        "center": [
+          -700.0,
+          -180.0
+        ],
+        "size": [
+          4.8,
+          2.8
+        ],
+        "yaw": 16.0
       }
     ],
     "water": {
       "pond": {
         "center": [
-          123.2,
-          252.0
+          400.0,
+          630.0
         ],
         "radii": [
-          22.4,
-          14.0
+          88.0,
+          54.0
         ]
       },
       "creek": [
         [
-          492.8,
-          201.6
+          -1010.0,
+          760.0
         ],
         [
-          420.0,
-          218.4
+          -860.0,
+          720.0
         ],
         [
-          347.2,
-          235.2
+          -720.0,
+          740.0
         ],
         [
-          274.4,
-          252.0
+          -580.0,
+          700.0
         ],
         [
-          207.2,
-          263.2
+          -430.0,
+          730.0
         ],
         [
-          156.8,
-          257.6
+          -280.0,
+          690.0
+        ],
+        [
+          -130.0,
+          720.0
+        ],
+        [
+          20.0,
+          700.0
+        ],
+        [
+          150.0,
+          680.0
+        ],
+        [
+          260.0,
+          660.0
+        ],
+        [
+          335.0,
+          645.0
+        ],
+        [
+          400.0,
+          630.0
+        ],
+        [
+          490.0,
+          628.0
+        ],
+        [
+          560.0,
+          660.0
+        ],
+        [
+          630.0,
+          680.0
+        ],
+        [
+          730.0,
+          670.0
+        ],
+        [
+          850.0,
+          700.0
+        ],
+        [
+          1000.0,
+          680.0
         ]
       ]
     },
     "sites": {
       "village_outskirts": {
         "id": "village_outskirts",
-        "name": "Sainte-Colombe Village",
-        "landmark": "Chapel of Sainte-Colombe",
-        "description": "Bocage village sector: chapel square, timber houses, barn, orchards, and a farm track east toward the extraction lane.",
-        "setting": "Sainte-Colombe village outskirts, Normandy",
+        "name": "Sainte-Mère-Église Town Square",
+        "landmark": "Church of Sainte-Mère-Église and town square",
+        "description": "Large bocage town sector inspired by the fighting around Sainte-Mère-Église and Carentan: a stone church with a tall bell tower, cobbled town square, stone townhouses and courtyards, side lanes, orchard rows, bombed ruins and a farm lane.",
+        "setting": "Sainte-Mère-Église-inspired town square, Cotentin, Normandy",
         "profile": "village",
         "center": [
-          -330.4,
-          291.2
+          -560.0,
+          520.0
         ],
-        "radius": 201.6,
+        "radius": 390.0,
         "staging_center": [
-          -263.2,
-          403.2
+          -770.0,
+          330.0
         ],
-        "staging_label": "Sainte-Colombe roadhead",
+        "staging_label": "Sainte-Mère-Église north-west roadhead",
         "insertion": [
           [
-            -263.2,
-            403.2
+            -770.0,
+            330.0
           ],
           [
-            -256.5,
-            403.2
+            -763.4,
+            330.0
           ],
           [
-            -269.9,
-            403.2
+            -776.6,
+            330.0
           ],
           [
-            -249.8,
-            403.2
+            -756.8,
+            330.0
           ]
         ],
         "objectives": [
           [
-            -330.4,
-            291.2
+            -560.0,
+            520.0
           ],
           [
-            -240.8,
-            218.4
+            -410.0,
+            460.0
           ],
           [
-            -145.6,
-            330.4
+            -320.0,
+            610.0
           ]
         ],
         "extraction": [
-          -145.6,
-          330.4
+          -360.0,
+          350.0
         ],
         "enemy_spawns": [
           [
-            -386.4,
-            268.8
+            -610.0,
+            470.0
           ],
           [
-            -274.4,
-            268.8
+            -500.0,
+            570.0
           ],
           [
-            -235.2,
-            274.4
+            -520.0,
+            450.0
           ],
           [
-            -352.8,
-            352.8
+            -620.0,
+            590.0
+          ],
+          [
+            -470.0,
+            520.0
           ]
         ],
         "reinforcement_spawns": [
           [
-            -425.6,
-            414.4
+            -770.0,
+            560.0
           ],
           [
-            -173.6,
-            229.6
+            -690.0,
+            290.0
           ],
           [
-            -207.2,
-            431.2
+            -410.0,
+            300.0
+          ],
+          [
+            -520.0,
+            760.0
           ]
         ]
       },
       "hill_strongpoint": {
         "id": "hill_strongpoint",
-        "name": "Hill 214 Strongpoint",
-        "landmark": "Concrete bunker and watchtower",
-        "description": "Fortified hill lane: forward trench outpost, concrete bunker, timber watchtower, artillery emplacement, wire and tank traps.",
-        "setting": "Hill 214 strongpoint, Normandy",
+        "name": "Pointe du Hoc Battery Ridge",
+        "landmark": "Concrete casemate complex, trench lines and observation post",
+        "description": "Fortified coastal-battery ridge inspired by Pointe du Hoc and Hill 314 (Mortain): multiple concrete casemates and command bunkers, zigzag trench lines, shell craters, barbed wire, tank traps, artillery pits and a forward observation outpost.",
+        "setting": "Pointe du Hoc / Hill 314-inspired battery ridge, Cotentin, Normandy",
         "profile": "strongpoint",
         "center": [
-          -72.8,
-          -347.2
+          -560.0,
+          -540.0
         ],
-        "radius": 201.6,
+        "radius": 400.0,
         "staging_center": [
-          -190.4,
-          -408.8
+          -760.0,
+          -760.0
         ],
-        "staging_label": "Hill 214 south track",
+        "staging_label": "Battery ridge south-west track",
         "insertion": [
           [
-            -190.4,
-            -408.8
+            -760.0,
+            -760.0
           ],
           [
-            -183.7,
-            -408.8
+            -753.4,
+            -760.0
           ],
           [
-            -197.1,
-            -408.8
+            -766.6,
+            -760.0
           ],
           [
-            -177.0,
-            -408.8
+            -746.8,
+            -760.0
           ]
         ],
         "objectives": [
           [
-            -134.4,
-            -302.4
+            -560.0,
+            -540.0
           ],
           [
-            -50.4,
-            -375.2
+            -420.0,
+            -620.0
           ],
           [
-            -145.6,
-            -240.8
+            -700.0,
+            -430.0
           ]
         ],
         "extraction": [
-          -145.6,
-          -240.8
+          -400.0,
+          -380.0
         ],
         "enemy_spawns": [
           [
-            -112.0,
-            -324.8
+            -600.0,
+            -500.0
           ],
           [
-            -28.0,
-            -336.0
+            -500.0,
+            -580.0
           ],
           [
-            -11.2,
-            -397.6
+            -520.0,
+            -470.0
           ],
           [
-            -89.6,
-            -408.8
+            -620.0,
+            -600.0
           ],
           [
-            -117.6,
-            -369.6
+            -470.0,
+            -530.0
           ]
         ],
         "reinforcement_spawns": [
           [
-            -252.0,
-            -420.0
+            -790.0,
+            -520.0
           ],
           [
-            -179.2,
-            -476.0
+            -640.0,
+            -810.0
           ],
           [
-            56.0,
-            -313.6
+            -360.0,
+            -720.0
+          ],
+          [
+            -530.0,
+            -860.0
           ]
         ]
       },
       "supply_depot": {
         "id": "supply_depot",
-        "name": "Vire Rail Siding Depot",
-        "landmark": "Marshalling yard and rail siding",
-        "description": "Rail-side supply sector: depot gate, timber warehouses, stacked crates and barrels, artillery park, and a short sidings track.",
-        "setting": "Vire rail siding supply depot, Normandy",
+        "name": "Vire Rail Marshalling Yard",
+        "landmark": "Rail station, engine shed and supply warehouses",
+        "description": "Rail-side logistics sector inspired by the Vire, Argentan and Saint-Lô rail yards: multiple parallel sidings, a station and signal hut, long engine shed and brick warehouses, loading platforms, a water tower, locomotive and wagon hulks, an artillery park, and stacked crates and barrels.",
+        "setting": "Vire-inspired rail marshalling yard, Normandy",
         "profile": "depot",
         "center": [
-          347.2,
-          -313.6
+          550.0,
+          -530.0
         ],
-        "radius": 190.4,
+        "radius": 395.0,
         "staging_center": [
-          268.8,
-          -414.4
+          330.0,
+          -760.0
         ],
-        "staging_label": "Vire depot approach",
+        "staging_label": "Vire yard south-west approach",
         "insertion": [
           [
-            268.8,
-            -414.4
+            330.0,
+            -760.0
           ],
           [
-            275.5,
-            -414.4
+            336.6,
+            -760.0
           ],
           [
-            262.1,
-            -414.4
+            323.4,
+            -760.0
           ],
           [
-            282.2,
-            -414.4
+            343.2,
+            -760.0
           ]
         ],
         "objectives": [
           [
-            302.4,
-            -347.2
+            550.0,
+            -530.0
           ],
           [
-            403.2,
-            -336.0
+            720.0,
+            -470.0
           ],
           [
-            336.0,
-            -212.8
+            420.0,
+            -600.0
           ]
         ],
         "extraction": [
-          336.0,
-          -212.8
+          330.0,
+          -320.0
         ],
         "enemy_spawns": [
           [
-            313.6,
-            -380.8
+            510.0,
+            -500.0
           ],
           [
-            369.6,
-            -313.6
+            480.0,
+            -570.0
           ],
           [
-            431.2,
-            -313.6
+            530.0,
+            -610.0
           ],
           [
-            403.2,
-            -369.6
+            470.0,
+            -460.0
+          ],
+          [
+            550.0,
+            -430.0
           ]
         ],
         "reinforcement_spawns": [
           [
-            464.8,
-            -414.4
+            760.0,
+            -420.0
           ],
           [
-            246.4,
-            -324.8
+            470.0,
+            -800.0
           ],
           [
-            336.0,
-            -173.6
+            330.0,
+            -450.0
+          ],
+          [
+            780.0,
+            -650.0
           ]
         ]
       },
       "woodland_bridge": {
         "id": "woodland_bridge",
-        "name": "Marais Farmstead & Woodland Bridge",
-        "landmark": "Stone farmhouse and timber creek bridge",
-        "description": "Southern farmstead sector: barn courtyard, orchard, narrow bridge over the creek line, and a dense woodland belt concealing an ambush.",
-        "setting": "Marais farmstead and woodland bridge, Normandy",
+        "name": "La Fière Causeway & Farmstead",
+        "landmark": "Stone farmhouse, flooded marsh and causeway bridge",
+        "description": "Flooded lowland sector inspired by the La Fière causeway, the Merderet marshes and Normandy bridge assaults: stone farmhouse and barns, orchard rows, walled courtyard, flooded marsh pond, causeway road crossing a stone bridge, and dense bocage and woodland ambush belts.",
+        "setting": "La Fière-inspired causeway and marsh farmstead, Cotentin, Normandy",
         "profile": "farmstead",
         "center": [
-          319.2,
-          313.6
+          560.0,
+          540.0
         ],
-        "radius": 196.0,
+        "radius": 395.0,
         "staging_center": [
-          235.2,
-          408.8
+          760.0,
+          420.0
         ],
-        "staging_label": "Marais farm track",
+        "staging_label": "La Fière orchard track",
         "insertion": [
           [
-            235.2,
-            408.8
+            760.0,
+            420.0
           ],
           [
-            241.9,
-            408.8
+            766.6,
+            420.0
           ],
           [
-            228.5,
-            408.8
+            753.4,
+            420.0
           ],
           [
-            248.6,
-            408.8
+            773.2,
+            420.0
           ]
         ],
         "objectives": [
           [
-            296.8,
-            330.4
+            560.0,
+            540.0
           ],
           [
-            408.8,
-            324.8
+            690.0,
+            470.0
           ],
           [
-            364.0,
-            190.4
+            610.0,
+            600.0
           ]
         ],
         "extraction": [
-          364.0,
-          190.4
+          420.0,
+          500.0
         ],
         "enemy_spawns": [
           [
-            263.2,
-            352.8
+            610.0,
+            520.0
           ],
           [
-            347.2,
-            291.2
+            520.0,
+            560.0
           ],
           [
-            392.0,
-            285.6
+            690.0,
+            560.0
           ],
           [
-            420.0,
-            352.8
+            590.0,
+            470.0
+          ],
+          [
+            480.0,
+            520.0
           ]
         ],
         "reinforcement_spawns": [
           [
-            442.4,
-            436.8
+            750.0,
+            620.0
           ],
           [
-            218.4,
-            313.6
+            820.0,
+            500.0
           ],
           [
-            369.6,
-            218.4
+            455.0,
+            505.0
+          ],
+          [
+            650.0,
+            780.0
           ]
         ]
       }

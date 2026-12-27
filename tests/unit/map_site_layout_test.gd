@@ -1,6 +1,6 @@
 extends "res://tests/framework/test_case.gd"
 
-## Shared 1 km map, mission sectors, streaming and runtime binding checks.
+## Shared 2 km map, mission sectors, streaming and runtime binding checks.
 
 const MissionScript = preload("res://game/src/ui/mission.gd")
 const MissionLayoutScript = preload("res://game/src/rules/mission_layout.gd")
@@ -48,10 +48,10 @@ func test_shared_map_data_has_km_dimensions_and_spread_sites() -> void:
 	var svc := _content()
 	var game_map := svc.get_map("wwii_shared_front")
 	assert_false(game_map.is_empty())
-	assert_eq(float(game_map.get("half_extent", 0.0)), 512.0)
-	assert_eq(float(game_map.get("ground_size", 0.0)), 1028.0)
-	assert_eq(float(game_map.get("outer_terrain_extent", 0.0)), 768.0)
-	assert_eq(float(game_map.get("outer_terrain_step", 0.0)), 16.0)
+	assert_eq(float(game_map.get("half_extent", 0.0)), 1024.0)
+	assert_eq(float(game_map.get("ground_size", 0.0)), 2052.0)
+	assert_eq(float(game_map.get("outer_terrain_extent", 0.0)), 1536.0)
+	assert_eq(float(game_map.get("outer_terrain_step", 0.0)), 32.0)
 	var sites: Dictionary = game_map.get("sites", {})
 	assert_eq(sites.size(), 4)
 	assert_has(sites.keys(), "village_outskirts")
@@ -63,14 +63,14 @@ func test_shared_map_data_has_km_dimensions_and_spread_sites() -> void:
 	for key in sites.keys():
 		var site: Dictionary = sites[key]
 		var center := MissionLayout.point_to_vec3(site.get("center", []))
-		assert_less_equal(absf(center.x), 506.0)
-		assert_less_equal(absf(center.z), 506.0)
+		assert_less_equal(absf(center.x), 1018.0)
+		assert_less_equal(absf(center.z), 1018.0)
 		centers.append(center)
 		profiles[str(site.get("profile", ""))] = true
 	assert_eq(profiles.size(), 4, "each sector should use a distinct dressing profile")
 	for i in range(centers.size()):
 		for j in range(i + 1, centers.size()):
-			assert_greater_equal(centers[i].distance_to(centers[j]), 400.0, "mission sectors should be spread across the 1 km map")
+			assert_greater_equal(centers[i].distance_to(centers[j]), 1000.0, "mission sectors should be spread across the 2 km map")
 
 
 func test_each_mission_resolves_distinct_site_and_layout() -> void:
@@ -163,11 +163,11 @@ func test_game_state_uses_bound_mission_objective_descriptions() -> void:
 	assert_eq(objectives[0].id, "wwii_woodland_obj_1")
 	assert_eq(objectives[0].kind, "capture")
 	assert_eq(objectives[0].description, str(descriptions[0]))
-	assert_true(objectives[0].description.contains("woodland"))
+	assert_true(objectives[0].description.contains("causeway"))
 	assert_eq(objectives[1].kind, "extract")
 	var fallback: Array = state._objectives_for_contract(ContractData.new("missing", "wwii", false, 1.0, ""))
 	assert_eq(fallback.size(), 2)
-	assert_true(fallback[0].description.contains("village"))
+	assert_true(fallback[0].description.contains("church"))
 	assert_eq(fallback[1].kind, "extract")
 	state.free()
 
@@ -231,8 +231,8 @@ func test_world_build_has_all_sites_landmarks_sparse_remotes_and_dense_active() 
 	assert_is_not_null(outer, "1 km playable map should sit inside outer visual terrain")
 	if outer != null and outer.mesh != null:
 		var aabb := outer.mesh.get_aabb()
-		assert_greater_equal(aabb.size.x, 1500.0)
-		assert_greater_equal(aabb.size.z, 1500.0)
+		assert_greater_equal(aabb.size.x, 3000.0)
+		assert_greater_equal(aabb.size.z, 3000.0)
 	var active_statics := _static_body_count(mission)
 	assert_greater_equal(active_statics, 55, "active mission sector should be fully dressed")
 	var remote_ids := ["hill_strongpoint", "supply_depot", "woodland_bridge"]
@@ -257,8 +257,8 @@ func test_world_build_has_all_sites_landmarks_sparse_remotes_and_dense_active() 
 		if child is MultiMeshInstance3D:
 			var mmi := child as MultiMeshInstance3D
 			total_multimesh += mmi.multimesh.instance_count
-	assert_less_equal(total_multimesh, 3300, "1 km world MultiMesh scatter must stay capped")
-	assert_less_equal(_static_body_count(mission) + mission.get_child_count(), 1600, "1 km world graph should stay bounded")
+	assert_less_equal(total_multimesh, 9000, "2 km world MultiMesh scatter must stay capped")
+	assert_less_equal(_static_body_count(mission) + mission.get_child_count(), 3000, "2 km world graph should stay bounded")
 	mission.free()
 
 

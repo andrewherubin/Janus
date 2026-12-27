@@ -50,7 +50,7 @@ Current early-build notes:
   ceilings. Traversal uses actual-distance stride motion with subtle bounded
   accel/strafe/turn/crouch weight and ADS-attenuated sway (no random camera shake).
 - Playable content is the WWII mission set (3 contracts); other era data exists but
-- Playable content is the WWII mission set (4 contracts across 4 mission sectors on one shared 1 km battlefield); other era data exists but has no playable missions yet.
+- Playable content is the WWII mission set (4 contracts across 4 mission sectors on one shared 2 km historical-inspiration battlefield); other era data exists but has no playable missions yet.
 - Co-op is real ENet LAN play (host/join/lock-in/start in Lobby). Matchmaking,
   reconnect, and full-gameplay replication are not implemented yet; automated
   headless ENet smoke passes, while a manual 2-PC LAN check is still pending.

@@ -125,6 +125,17 @@ static func resolve_map(map_def: Dictionary) -> Dictionary:
 		"name": str(crossroads_raw.get("name", "Crossroads")),
 		"description": str(crossroads_raw.get("description", "")),
 	}
+	var hamlets: Array = []
+	for raw_hamlet in map_def.get("hamlets", []):
+		if typeof(raw_hamlet) != TYPE_DICTIONARY:
+			continue
+		var hamlet: Dictionary = raw_hamlet
+		hamlets.append({
+			"id": str(hamlet.get("id", "hamlet")),
+			"name": str(hamlet.get("name", "")),
+			"center": point_to_vec3(hamlet.get("center", [0.0, 0.0])),
+			"yaw": float(hamlet.get("yaw", 0.0)),
+		})
 	var sites: Array = []
 	var sites_by_id: Dictionary = {}
 	var raw_sites: Variant = map_def.get("sites", {})
@@ -159,6 +170,7 @@ static func resolve_map(map_def: Dictionary) -> Dictionary:
 		"pond": pond,
 		"creek": creek,
 		"crossroads": crossroads,
+		"hamlets": hamlets,
 		"sites": sites,
 		"sites_by_id": sites_by_id,
 	}

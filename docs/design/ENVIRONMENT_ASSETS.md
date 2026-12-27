@@ -233,3 +233,41 @@ terrain flatness and existing static obstacles including scatter colliders):
   in `tests/unit/environment_assets_test.gd`.
 - Combined main verification: GDScript 338 tests / 38 files; Python 573 tests;
   branch coverage gate passes (>=95%).
+
+
+---
+
+## 2 km Battlefield Expansion (2026-12-27)
+
+- The shared map is now ~2048 m x 2048 m playable (`half_extent = 1024`,
+  `ground_size = 2052`, outer visual extent 1536 m half-extent at 32 m step).
+- **Dense collidable scatter:** **576 solid `EnvSolid_*` StaticBody3D colliders**
+  across all four big POIs and rural map (252 fir trees, 170 rocks/angles, 20
+  boulders, 23 deadwood, 111 crates/barrels/ammo/ladders) plus full-Map scatter:
+  non-colliding foliage/undergrowth MultiMesh (~1,600 instances across ferns,
+  nettles, grass clumps, moss, shrubs, branches) and base crops (2,388), field
+  boundary hedgerows (560), distant forest (360), perimeter treeline (520), pond
+  reeds (160), ground grass/rock/bush (1,960) and depot rail sleepers (384).
+  Total MultiMesh instances **8,276-8,660 <= 9,000 cap**; active world static +
+  direct-child graph score up to ~2,559 <= 3,000 budget. Signed 150 m nearby
+  collidable floor (>=24 per site) and key-point/road/water clearance are tested.
+- **Enterable buildings/interiors expanded:** 10-11 per active/streamed POI (41
+  placed across the four sectors): church with collidable bell tower/spire and
+  church interior, townhouses, stone houses, casemates, command post, large
+  warehouses, station, engine shed, stone farmhouses, large barns and orchard
+  cottages, plus existing farmhouse/barn/ruin/bunker/shed types. Same
+  one-StaticBody3D-per-building pattern with primitive box/cylinder colliders,
+  door ramps, windows, lights, dimension-aware furniture and tested clear
+  doorway/back-room paths.
+- **Procedural landmarks:** cobbled town square with fountain, market stalls and
+  walled crossroads hamlet + six outlying hamlets, large battery complex with
+  observation tower/trenches/gun pits, rail yard with parallel tracks, platform
+  canopy, water tower, signals, locomotive/wagon hulks, stone causeway bridges at
+  road/creek crossings with collidable decks/ramps, orchard grid rows, and bocage
+  rings around each POI.
+- **Terrain/scale:** deterministic `TerrainHeight` (Python/GDScript parity,
+  33-case fixture) expanded to 20 hills, 6 depressions, 83 pads, 16 m mesh cells
+  (32,768-triangle cached playable mesh + trimesh), 3072 m outer heightfield and
+  3800 m camera far plane. Manifest asset counts/paths/hashes are unchanged
+  (14 CC0 PBR texture sets / 18 CC0 glTF models, 112.8 MB <= 150 MiB budget);
+  sector_theme labels/density strings updated for the historical POIs.

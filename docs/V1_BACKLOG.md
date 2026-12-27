@@ -82,7 +82,7 @@ V1 is ready to call proper only when all of these are true:
 ### Epic V1-0 — Scope, ADRs, docs, and content foundation
 
 - [ ] **V1-001 (P0, S) Lock V1 scope and success rubric** — Depends: audit; Done when: ADR records V1 content scope (recommended: WWII only, 3-5 distinct missions across 2-3 map/layout variants, explicit weapon/enemy counts, 1-6 LAN co-op, no matchmaking/other eras unless scoped), performance target, realism bar, and explicit non-goals. Verify: review + `AGENTS.md` context update.
-  - **Decision note (2026-12-26):** scope locked in [ADR-0003](design/ADRs/ADR-0003.md): WWII only; 4 distinct missions initially across 3 data-defined map/layout variants (amended by ADR-0006: 4 missions across 4 sectors on one shared ~1 km map); existing 5 WWII weapons, 5 combatant archetypes, 4 classes; solo + LAN co-op host with up to 6 clients (up to 7 players total, matching existing `MAX_CLIENTS=6`); local-only progression/equipment economy; 60 fps at 1080p reference target and grounded realism/audio rubric; explicit non-goals incl. extra eras/matchmaking/cloud/paid services and deferred mid-mission reconnect. Checkbox closes on merge after required context-doc review/CI (`CURRENT_STATE`/`CHANGE_MAP` synced by concurrent docs work).
+  - **Decision note (2026-12-26):** scope locked in [ADR-0003](design/ADRs/ADR-0003.md): WWII only; 4 distinct missions initially across 3 data-defined map/layout variants (amended by ADR-0006 (and 2026-12-27 2 km amendment): 4 missions across 4 large sectors on one shared ~2 km historically inspired map); existing 5 WWII weapons, 5 combatant archetypes, 4 classes; solo + LAN co-op host with up to 6 clients (up to 7 players total, matching existing `MAX_CLIENTS=6`); local-only progression/equipment economy; 60 fps at 1080p reference target and grounded realism/audio rubric; explicit non-goals incl. extra eras/matchmaking/cloud/paid services and deferred mid-mission reconnect. Checkbox closes on merge after required context-doc review/CI (`CURRENT_STATE`/`CHANGE_MAP` synced by concurrent docs work).
 - [ ] **V1-002 (P0, S) Fix documentation and stale-code-comment drift** — Depends: none; Done when: `CURRENT_STATE.md` no longer claims Cold War/Modern eras; stale "skeleton"/"not implemented" comments and design docs are corrected or clearly historical; every implemented claim has evidence. Verify: `verify`, review.
 - [ ] **V1-003 (P0, S) Rules-source-of-truth + parity ADR** — Depends: none; Done when: ADR chooses Python-canonical vs GDScript-canonical/shared specs, defines parity tests and drift prevention; existing parity covered. Verify: tests + review.
   - **Decision note (2026-12-26):** decided in [ADR-0004](design/ADRs/ADR-0004.md): Python core remains canonical for rule semantics and tooling/tests; `game/data/*.json` is shared content source; GDScript `game/src/rules/*.gd` is the self-contained shipped runtime port; golden parity fixtures under `game/tests/parity/` (deterministic, no cross-PRNG stream checks) must be checked by both Python and GDScript suites, with rule changes updating Python + GDScript + fixtures in one PR. Follow-up tooling (`tools/build_parity_fixtures.py` + GDScript fixture test) tracked as residual; checkbox closes with that parity fixture slice/CI green.
@@ -259,3 +259,21 @@ performance profiling across all streamed sectors/peak FX and full manual
 visual QA; original procedural landmark buildings remain non-enterable and
 doors are open passages (no hinged/lootable/destructible interiors yet).
 - **Hand-held operative/enemy weapon note (2026-12-26, branch `fix/operative-preview-weapon-grip`):** showroom active-operative preview and mission rigged allies/enemies/officers mount their class weapon at the animated `RightHand` bone position via `CharacterAssetLibrary.hand_anchor_in_space`, instead of a fixed torso/hip offset; `_pose_rigged_character` updates hand-follow + aim/recoil/flinch each pose. Tests cover hand-anchor tracking, preview weapon hand placement/tracking and mission enemy/ally hand mount; manual gameplay-resolution QA remains open.
+
+
+## 2 km Historical Map Expansion Note (2026-12-27)
+
+`feat/2km-historical-battlefield` expands the shared map to 2048 m x 2048 m
+playable with deterministic 16 m-cell elevation (20 hills, 6 depressions, 83
+pads, -5.25..+29.43 m, 34 deg max grade), four large historically inspired POIs
+(Sainte-Mère-Église/Carentan town square, Pointe du Hoc/Hill 314 battery ridge,
+Vire rail marshalling yard, La Fière causeway/farmstead; 390-400 m radii, 10-11
+enterable buildings each / 41 across map), a central crossroads hamlet + six
+outlying farms, 67 roads, 47 fields, 23 mud patches, 52 craters, 35 puddles,
+576 solid env colliders, 8276-8660 MultiMesh instances (cap 9000), stone road
+bridges, orchard/bocage rows, 18-defender garrisons, larger battlefield hotspot
+radii, 33-case terrain parity fixture and updated validators/tests/docs
+(`docs/design/HISTORICAL_MAP_REFERENCE.md`). All Python, GDScript, coverage and
+ENet smoke gates remain green; manual reference-GPU perf/visual QA and technical
+debt (planar ground overlay edges, star-junction ribbon overlaps, simplified
+bunker/rail geometry, lake water darkness) remain open.

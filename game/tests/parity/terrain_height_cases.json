@@ -3,104 +3,202 @@
   "tolerance": 0.002,
   "cases": [
     {
-      "x": -330.4,
-      "z": 291.2,
-      "height": 9.569447
+      "label": "site:hill_strongpoint",
+      "x": -560.0,
+      "z": -540.0,
+      "height": 25.392293
     },
     {
-      "x": -72.8,
-      "z": -347.2,
-      "height": 22.244734
+      "label": "staging:hill_strongpoint",
+      "x": -760.0,
+      "z": -760.0,
+      "height": 3.42671
     },
     {
-      "x": 347.2,
-      "z": -313.6,
-      "height": 11.52291
+      "label": "extract:hill_strongpoint",
+      "x": -400.0,
+      "z": -380.0,
+      "height": 10.217515
     },
     {
-      "x": 319.2,
-      "z": 313.6,
-      "height": 5.482544
+      "label": "obj:hill_strongpoint",
+      "x": -560.0,
+      "z": -540.0,
+      "height": 25.392293
     },
     {
-      "x": 0,
-      "z": 0,
-      "height": 7.540318
+      "label": "site:supply_depot",
+      "x": 550.0,
+      "z": -530.0,
+      "height": 11.388356
     },
     {
-      "x": 123.2,
-      "z": 252.0,
-      "height": -1.986382
+      "label": "staging:supply_depot",
+      "x": 330.0,
+      "z": -760.0,
+      "height": 3.712517
     },
     {
-      "x": 492.8,
-      "z": 201.6,
-      "height": -3.685737
+      "label": "extract:supply_depot",
+      "x": 330.0,
+      "z": -320.0,
+      "height": 4.281573
     },
     {
-      "x": 156.8,
-      "z": 257.6,
-      "height": -1.113707
+      "label": "obj:supply_depot",
+      "x": 550.0,
+      "z": -530.0,
+      "height": 11.388356
     },
     {
-      "x": -263.2,
-      "z": 403.2,
-      "height": 6.893141
+      "label": "site:village_outskirts",
+      "x": -560.0,
+      "z": 520.0,
+      "height": 12.01327
     },
     {
-      "x": -240.8,
-      "z": 218.4,
-      "height": 7.002411
+      "label": "staging:village_outskirts",
+      "x": -770.0,
+      "z": 330.0,
+      "height": 6.603654
     },
     {
-      "x": -145.6,
-      "z": -302.4,
-      "height": 22.230168
+      "label": "extract:village_outskirts",
+      "x": -360.0,
+      "z": 350.0,
+      "height": 2.825119
     },
     {
-      "x": 302.4,
-      "z": -347.2,
-      "height": 11.229638
+      "label": "obj:village_outskirts",
+      "x": -560.0,
+      "z": 520.0,
+      "height": 12.01327
     },
     {
-      "x": 235.2,
-      "z": 408.8,
-      "height": 3.923366
+      "label": "site:woodland_bridge",
+      "x": 560.0,
+      "z": 540.0,
+      "height": 5.192691
     },
     {
-      "x": 408.8,
-      "z": 324.8,
-      "height": 5.693252
+      "label": "staging:woodland_bridge",
+      "x": 760.0,
+      "z": 420.0,
+      "height": -0.705853
     },
     {
-      "x": -436.8,
-      "z": 358.4,
-      "height": 7.193411
+      "label": "extract:woodland_bridge",
+      "x": 420.0,
+      "z": 500.0,
+      "height": 1.350073
     },
     {
-      "x": 512.0,
-      "z": 0.0,
-      "height": 0.288809
+      "label": "obj:woodland_bridge",
+      "x": 560.0,
+      "z": 540.0,
+      "height": 5.192691
     },
     {
+      "label": "crossroads",
       "x": 0.0,
-      "z": 512.0,
-      "height": 0.846253
+      "z": 0.0,
+      "height": 8.046077
     },
     {
-      "x": -512.0,
-      "z": -512.0,
-      "height": 2.96526
+      "label": "pond",
+      "x": 400.0,
+      "z": 630.0,
+      "height": -5.254089
     },
     {
+      "label": "creek0",
+      "x": -1010.0,
+      "z": 760.0,
+      "height": 0.748496
+    },
+    {
+      "label": "creek6",
+      "x": -130.0,
+      "z": 720.0,
+      "height": -0.30281
+    },
+    {
+      "label": "creek12",
+      "x": 490.0,
+      "z": 628.0,
+      "height": 4.227763
+    },
+    {
+      "label": "edge_e",
+      "x": 1024.0,
+      "z": 0.0,
+      "height": 3.038895
+    },
+    {
+      "label": "edge_s",
+      "x": 0.0,
+      "z": 1024.0,
+      "height": 0.060201
+    },
+    {
+      "label": "edge_corner",
+      "x": -1024.0,
+      "z": -1024.0,
+      "height": 2.821122
+    },
+    {
+      "label": "north_ridge",
+      "x": -40.0,
+      "z": -840.0,
+      "height": 10.775487
+    },
+    {
+      "label": "south_ridge",
+      "x": 180.0,
+      "z": 860.0,
+      "height": 6.394848
+    },
+    {
+      "label": "west_ridge",
+      "x": -860.0,
+      "z": 60.0,
+      "height": 10.766272
+    },
+    {
+      "label": "east_ridge",
+      "x": 860.0,
+      "z": 40.0,
+      "height": 6.899626
+    },
+    {
+      "label": "mid_rural",
       "x": 200.0,
       "z": 200.0,
-      "height": 1.209037
+      "height": 6.66193
     },
     {
+      "label": "mid_rural2",
       "x": -180.0,
       "z": -450.0,
-      "height": 13.102657
+      "height": 1.822123
+    },
+    {
+      "label": "hamlet_west",
+      "x": -830.0,
+      "z": 70.0,
+      "height": 10.726178
+    },
+    {
+      "label": "hamlet_east",
+      "x": 820.0,
+      "z": 130.0,
+      "height": 6.852884
+    },
+    {
+      "label": "far_field",
+      "x": 640.0,
+      "z": 60.0,
+      "height": 1.717458
     }
   ]
 }

@@ -11,10 +11,10 @@ const MISSION_IDS: Array[String] = [
 	"wwii_patrol", "wwii_strongpoint", "wwii_supply_raid", "wwii_woodland_ambush",
 ]
 const EXPECTED_BUILDING_TYPES := {
-	"village": ["farmhouse", "barn_shed", "stone_ruin"],
-	"strongpoint": ["bunker_room", "stone_ruin", "timber_shed"],
-	"depot": ["warehouse", "gatehouse", "timber_shed"],
-	"farmstead": ["farmhouse", "barn_shed", "woodland_shed"],
+	"village": ["church", "townhouse", "stone_house", "farmhouse", "barn_shed", "timber_shed", "stone_ruin"],
+	"strongpoint": ["casemate", "command_post", "bunker_room", "stone_ruin", "timber_shed"],
+	"depot": ["warehouse_large", "station", "warehouse", "engine_shed", "gatehouse", "timber_shed"],
+	"farmstead": ["stone_farmhouse", "barn_large", "orchard_cottage", "barn_shed", "woodland_shed", "timber_shed", "stone_ruin"],
 }
 const SOLID_SCATTER_MODELS: Array[String] = [
 	"fir_sapling", "rock_07", "rock_09", "boulder_01", "dead_tree_trunk_02",
@@ -206,7 +206,7 @@ func test_sector_buildings_and_dense_solid_dressing_are_enterable_and_clear() ->
 		var layout: Dictionary = mission._ensure_layout()
 		var profile := str(layout.get("site_profile", ""))
 		var expected_types: Array = EXPECTED_BUILDING_TYPES.get(profile, [])
-		assert_eq(mission._enterable_buildings.size(), 3, "%s should have three enterable buildings" % str(mission_id))
+		assert_greater_equal(mission._enterable_buildings.size(), 10, "%s should have a full district of enterable buildings" % str(mission_id))
 		var found_types: Array[String] = []
 		for raw_building in mission._enterable_buildings:
 			var b: Dictionary = raw_building as Dictionary
@@ -251,7 +251,7 @@ func test_sector_buildings_and_dense_solid_dressing_are_enterable_and_clear() ->
 				var required := float(point[1])
 				var dist := Vector2(bpos.x - pp.x, bpos.z - pp.z).length()
 				assert_greater(dist, building_radius + required * 0.35, "%s building should stay clear of key gameplay point" % str(mission_id))
-		assert_eq(found_types.size(), 3)
+		assert_greater_equal(found_types.size(), 10, "%s should place at least ten enterable buildings" % str(mission_id))
 		for expected in expected_types:
 			assert_has(found_types, str(expected), "%s missing enterable %s" % [str(mission_id), str(expected)])
 		if profile in ["village", "farmstead"]:
@@ -297,9 +297,9 @@ func test_sector_buildings_and_dense_solid_dressing_are_enterable_and_clear() ->
 			for raw_record in solids:
 				var r: Dictionary = raw_record as Dictionary
 				var rp: Vector3 = r.get("position", Vector3.ZERO)
-				if Vector2(rp.x - sc.x, rp.z - sc.z).length() <= 115.0:
+				if Vector2(rp.x - sc.x, rp.z - sc.z).length() <= 150.0:
 					nearby_solids += 1
-			assert_greater_equal(nearby_solids, 18, "%s should have dense nearby collidable dressing (%s)" % [str(site.get("id", "")), str(mission_id)])
+			assert_greater_equal(nearby_solids, 24, "%s should have dense nearby collidable dressing (%s)" % [str(site.get("id", "")), str(mission_id)])
 		var mm_total := 0
 		var mm_names: Array[String] = []
 		for child in mission.get_children():
@@ -307,14 +307,14 @@ func test_sector_buildings_and_dense_solid_dressing_are_enterable_and_clear() ->
 				var mmi := child as MultiMeshInstance3D
 				mm_total += mmi.multimesh.instance_count
 				mm_names.append(str(mmi.name))
-		assert_less_equal(mm_total, 3300, "MultiMesh scatter should stay within the 1 km budget")
+		assert_less_equal(mm_total, 9000, "MultiMesh scatter should stay within the 2 km budget")
 		for node_name in ["EnvTrees", "EnvFerns", "EnvGrassClumps", "EnvShrubs", "EnvRocks", "EnvBoulders", "EnvCrates", "EnvBarrels"]:
 			assert_has(mm_names, node_name, "%s missing env scatter node %s" % [str(mission_id), node_name])
 		var static_count := 0
 		for child in mission.get_children():
 			if child is StaticBody3D:
 				static_count += 1
-		assert_less_equal(static_count + mission.get_child_count(), 1600, "world graph and physics bodies should stay bounded")
+		assert_less_equal(static_count + mission.get_child_count(), 3000, "world graph and physics bodies should stay bounded")
 		mission.free()
 
 

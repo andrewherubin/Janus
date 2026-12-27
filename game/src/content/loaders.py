@@ -253,6 +253,21 @@ def validate_maps(data: Any, eras: Optional[Dict[str, Any]] = None) -> None:
         _require_in_bounds(_require_point(crossroads.get("center"), f"{label} crossroads center"), feature_limit, f"{label} crossroads center")
         _require_text(crossroads, "name", f"{label} crossroads")
 
+        hamlets = map_def.get("hamlets", [])
+        if not isinstance(hamlets, list):
+            raise ValidationFailedError(f"{label} hamlets must be a list")
+        hamlet_ids: set[str] = set()
+        for i, hamlet in enumerate(hamlets):
+            if not isinstance(hamlet, dict):
+                raise ValidationFailedError(f"{label} hamlets[{i}] must be an object")
+            hamlet_id = _require_text(hamlet, "id", f"{label} hamlets[{i}]")
+            if hamlet_id in hamlet_ids:
+                raise ValidationFailedError(f"{label} duplicate hamlet id {hamlet_id!r}")
+            hamlet_ids.add(hamlet_id)
+            _require_text(hamlet, "name", f"{label} hamlet {hamlet_id}")
+            _require_in_bounds(_require_point(hamlet.get("center"), f"{label} hamlet {hamlet_id} center"), feature_limit, f"{label} hamlet {hamlet_id} center")
+            _require_number(hamlet.get("yaw", 0.0), f"{label} hamlet {hamlet_id} yaw")
+
         roads = map_def.get("roads")
         if not isinstance(roads, list) or not roads:
             raise ValidationFailedError(f"{label} roads must be a non-empty list")
@@ -867,6 +882,7 @@ DEFAULT_WATER_CARVE = {
 }
 ROAD_CORE_MARGIN = 0.8
 ROAD_SHOULDER = 12.0
+TERRAIN_GRID_CELL = 32.0
 
 
 def _smoothstep(t: float) -> float:
@@ -914,6 +930,8 @@ class TerrainHeight:
         self.roads: List[Dict[str, Any]] = []
         self.pads: List[Dict[str, Any]] = []
         self.pond_floor = 0.0
+        self._road_grid: Dict[Tuple[int, int], List[int]] = {}
+        self._pad_grid: Dict[Tuple[int, int], List[int]] = {}
         raw_sites = map_def.get("sites")
         self._sites: Dict[str, Dict[str, Any]] = raw_sites if isinstance(raw_sites, dict) else {}
         if not self.has_elevation:
@@ -1031,18 +1049,23 @@ class TerrainHeight:
         for hill in self.hills:
             dx = x - hill["cx"]
             dz = z - hill["cz"]
-            dist = math.hypot(dx, dz)
             limit = hill["radius"] + hill["falloff"]
-            if dist < limit and hill["falloff"] > 0.0:
-                s = (limit - dist) / hill["falloff"]
-                h += hill["height"] * _smoothstep(s)
+            if hill["falloff"] > 0.0:
+                dist_sq = dx * dx + dz * dz
+                if dist_sq < limit * limit:
+                    s = (limit - math.sqrt(dist_sq)) / hill["falloff"]
+                    h += hill["height"] * _smoothstep(s)
         for depression in self.depressions:
-            e = math.hypot((x - depression["cx"]) / depression["rx"], (z - depression["cz"]) / depression["rz"])
+            ex = (x - depression["cx"]) / depression["rx"]
+            ez = (z - depression["cz"]) / depression["rz"]
             avg_r = max(1.0, (depression["rx"] + depression["rz"]) * 0.5)
             band = depression["falloff"] / avg_r
-            if band > 0.0 and e < 1.0 + band:
-                s = (1.0 + band - e) / band
-                h -= depression["depth"] * _smoothstep(s)
+            if band > 0.0:
+                limit_e = 1.0 + band
+                e_sq = ex * ex + ez * ez
+                if e_sq < limit_e * limit_e:
+                    s = (limit_e - math.sqrt(e_sq)) / band
+                    h -= depression["depth"] * _smoothstep(s)
         return h
 
     def _pond_weight(self, x: float, z: float) -> float:
@@ -1052,11 +1075,16 @@ class TerrainHeight:
         rz = self.pond["rz"]
         if rx <= 0.0 or rz <= 0.0:
             return 0.0
-        e = math.hypot((x - self.pond["cx"]) / rx, (z - self.pond["cz"]) / rz)
+        ex = (x - self.pond["cx"]) / rx
+        ez = (z - self.pond["cz"]) / rz
         band = self.water_carve["pond_bank"] / max(1.0, min(rx, rz))
-        if band <= 0.0 or e >= 1.0 + band:
+        if band <= 0.0:
             return 0.0
-        return _smoothstep((1.0 + band - e) / band)
+        limit_e = 1.0 + band
+        e_sq = ex * ex + ez * ez
+        if e_sq >= limit_e * limit_e:
+            return 0.0
+        return _smoothstep((limit_e - math.sqrt(e_sq)) / band)
 
     def _creek_weight(self, x: float, z: float) -> float:
         if len(self.creek) < 2:
@@ -1064,12 +1092,18 @@ class TerrainHeight:
         core = self.water_carve["creek_core_width"]
         falloff = self.water_carve["creek_falloff"]
         limit = core + falloff
+        if falloff <= 0.0:
+            return 0.0
         best = 0.0
         for i in range(len(self.creek) - 1):
             ax, az = self.creek[i]
             bx, bz = self.creek[i + 1]
+            if x < min(ax, bx) - limit or x > max(ax, bx) + limit:
+                continue
+            if z < min(az, bz) - limit or z > max(az, bz) + limit:
+                continue
             dist, _t = _point_segment_distance(x, z, ax, az, bx, bz)
-            if dist < limit and falloff > 0.0:
+            if dist < limit:
                 w = _smoothstep((limit - dist) / falloff)
                 if w > best:
                     best = w
@@ -1116,6 +1150,29 @@ class TerrainHeight:
         for pad in pads:
             pad["target"] = self._raw_height(pad["cx"], pad["cz"])
         self.pads = pads
+        self._build_grids()
+
+    def _build_grids(self) -> None:
+        self._road_grid = {}
+        self._pad_grid = {}
+        for index, road in enumerate(self.roads):
+            limit = road["width"] * 0.5 + ROAD_CORE_MARGIN + ROAD_SHOULDER
+            min_x = min(road["ax"], road["bx"]) - limit
+            max_x = max(road["ax"], road["bx"]) + limit
+            min_z = min(road["az"], road["bz"]) - limit
+            max_z = max(road["az"], road["bz"]) + limit
+            for cx in range(int(math.floor(min_x / TERRAIN_GRID_CELL)), int(math.floor(max_x / TERRAIN_GRID_CELL)) + 1):
+                for cz in range(int(math.floor(min_z / TERRAIN_GRID_CELL)), int(math.floor(max_z / TERRAIN_GRID_CELL)) + 1):
+                    self._road_grid.setdefault((cx, cz), []).append(index)
+        for index, pad in enumerate(self.pads):
+            limit = pad["radius"] + pad["falloff"]
+            cx0 = int(math.floor((pad["cx"] - limit) / TERRAIN_GRID_CELL))
+            cx1 = int(math.floor((pad["cx"] + limit) / TERRAIN_GRID_CELL))
+            cz0 = int(math.floor((pad["cz"] - limit) / TERRAIN_GRID_CELL))
+            cz1 = int(math.floor((pad["cz"] + limit) / TERRAIN_GRID_CELL))
+            for cx in range(cx0, cx1 + 1):
+                for cz in range(cz0, cz1 + 1):
+                    self._pad_grid.setdefault((cx, cz), []).append(index)
 
     def _derived_pad(self, pad_id: str, center: Tuple[float, float], kind: str) -> Dict[str, Any]:
         radius = self.pad_radii[kind]
@@ -1128,7 +1185,11 @@ class TerrainHeight:
         }
 
     def _apply_roads(self, x: float, z: float, h: float) -> float:
-        for road in self.roads:
+        bucket = self._road_grid.get((int(math.floor(x / TERRAIN_GRID_CELL)), int(math.floor(z / TERRAIN_GRID_CELL))))
+        if not bucket:
+            return h
+        for index in bucket:
+            road = self.roads[index]
             dist, t = _point_segment_distance(x, z, road["ax"], road["az"], road["bx"], road["bz"])
             core = road["width"] * 0.5 + ROAD_CORE_MARGIN
             limit = core + ROAD_SHOULDER
@@ -1145,17 +1206,26 @@ class TerrainHeight:
         return h
 
     def _apply_pads(self, x: float, z: float, h: float) -> float:
-        for pad in self.pads:
-            dist = math.hypot(x - pad["cx"], z - pad["cz"])
-            limit = pad["radius"] + pad["falloff"]
-            if dist >= limit:
+        bucket = self._pad_grid.get((int(math.floor(x / TERRAIN_GRID_CELL)), int(math.floor(z / TERRAIN_GRID_CELL))))
+        if not bucket:
+            return h
+        for index in bucket:
+            pad = self.pads[index]
+            dx = x - pad["cx"]
+            dz = z - pad["cz"]
+            radius = pad["radius"]
+            falloff = pad["falloff"]
+            limit = radius + falloff
+            dist_sq = dx * dx + dz * dz
+            if dist_sq >= limit * limit:
                 continue
-            if dist <= pad["radius"]:
+            dist = math.sqrt(dist_sq)
+            if dist <= radius:
                 weight = 1.0
-            elif pad["falloff"] <= 0.0:
+            elif falloff <= 0.0:
                 weight = 0.0
             else:
-                weight = _smoothstep((limit - dist) / pad["falloff"])
+                weight = _smoothstep((limit - dist) / falloff)
             h = h * (1.0 - weight) + pad["target"] * weight
         return h
 

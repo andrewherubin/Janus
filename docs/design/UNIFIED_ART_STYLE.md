@@ -162,3 +162,22 @@ Implemented via the locally committed CC0 rigged character pass (see
 - Budget: committed environment assets stay under 150 MiB
   (`budget.max_total_bytes = 157286400`), 1K textures, per-file cap 32 MiB,
   and MultiMesh scatter stays under the 3300-instance 1 km cap.
+
+
+---
+
+## 2 km Historical POI Note (2026-12-27)
+
+The shared 2048 m x 2048 m battlefield keeps the same muted, grounded semi-real
+WWII palette and capped scatter budgets while adding historically inspired,
+fictionally compressed POIs: a Sainte-Mère-Église/Carentan-style town square,
+Pointe du Hoc/Hill 314-style battery ridge, Vire-style rail marshalling yard and
+La Fière-style flooded causeway/farmstead, linked by a walled crossroads hamlet,
+six small farms, hedgerow field boundaries, orchard rows, bocage rings and cached
+conforming ground overlays. Forward+ probes at 1600x900 were captured for each
+POI (overview, approach, landmark, interior), crossroads/rural samples and an
+aerial overview: buildings, roads, rails, water, walls and scatter read grounded
+and coherent; field/mud overlays remain somewhat planar at close range, hub road
+ribbons overlap at the central star junction, and town/church walls use simple
+brick/stone tints rather than bespoke masonry. Manual reference-GPU perf QA is
+still pending.

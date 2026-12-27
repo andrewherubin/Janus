@@ -439,7 +439,7 @@ func test_hud_defense_guidance_states_and_results_bonus_label() -> void:
 	mission._near_assault = true
 	mission._refresh_hud()
 	assert_eq(mission._hud.objective_heading.text, "OBJ 1/2")
-	assert_eq(mission._hud_prompt.text, "Clear the position garrison first (14 left)")
+	assert_eq(mission._hud_prompt.text, "Clear the position garrison first (18 left)")
 	mission._hud.apply_prompt(MissionHudScript.format_prompt({
 		"near_objective": true,
 		"objective_kind": "capture",
