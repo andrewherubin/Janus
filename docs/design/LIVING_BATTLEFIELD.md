@@ -131,12 +131,19 @@ Each of the four missions in `game/data/missions.json` has:
   base 0.62 reduced by distance, -0.08 moving, -0.14 sprinting, -0.14 crouched,
   clamped), distance-scaled damage (1.0-0.65), and burst cadence (soldier 1,
   sergeant 2, MG 3 shots at 0.20 s spacing, then 2.5-3.5 s burst recovery).
-- Mission defenders also use deterministic `EnemyAIRules` roles
-  (`infantry`/`leader`/`gunner`), local perception states (`patrol`/`alert`/
-  `search`/`engage`/`regroup`), FOV/LOS checks, local cover candidate probing
-  (physics rays against existing world colliders; headless/no-world fails closed,
-  no NavMesh), leader local alert comms, suppression cancellation of aim/fire and
-  cover/regroup/withdraw behavior inside the same aggro/leash envelope.
+- Mission defenders use deterministic `EnemyAIRules` roles
+  (`infantry`/`leader`/`gunner`), data-driven validated `squad_role`/`hearing_range`/
+  `perception_gain` from `enemies.json`, progressive discovery (`patrol`/`suspicious`/
+  `alert`/`search`/`engage`/`regroup`) from FOV/LOS/distance/stance/motion/muzzle flash
+  and hearing with partial-glimpse investigation, broken-LOS search timeout and
+  suppression regroup, `?`/`!` world awareness cues, balanced fireteams of 3-4 with
+  shared contact awareness, leader local callouts, bounding overwatch swaps, support
+  suppression and flanking pincers (hard contracts sharpen coordination without
+  changing aim telegraph/accuracy/burst fairness), bounded accel/decel/turn/spacing/
+  grounding/obstacle steering, and local cover probing (physics rays; headless/no-world
+  fails closed, no NavMesh). Rigged enemy weapons use a stable body-relative mount with
+  two-bone arm IK and distance-driven blended idle/walk/run poses instead of following
+  the raw swinging hand bone. Fireteam/discovery fields replicate in snapshots.
 - The enemy LOS ray targets a lowered point while the player crouches, so low cover
   blocks sight; shot misses spawn an offset tracer with deterministic near-miss
   whiz-by/suppression event-feed feedback (throttled) and no damage or hit
@@ -241,9 +248,10 @@ Each of the four missions in `game/data/missions.json` has:
 
 - Enemy ranged fire is deterministic accuracy/burst with an aim-delay telegraph and
   offset tracer misses rather than simulated enemy projectiles; enemies now have
-  deterministic role/perception cues and local cover peek/regroup/suppression
-  behavior, but no dedicated aim/shoot/death animation clips, no NavMesh/squad
-  pathfinding, destructible cover or enemy projectile ballistics.
+  progressive discovery, fireteam coordination, bounded fluid movement, `?`/`!`
+  cues and body-relative IK weapon grips, but no dedicated aim/shoot/death
+  animation clips, no NavMesh/squad pathfinding, destructible cover or enemy
+  projectile ballistics; manual balance/visual QA remains pending.
 - Ambient battle actors use rigged GLBs with walk/run clips only (idle holds walk
   frame 0; no aim/death clips), rule-driven positions and simple obstacle steering;
   no NavMesh pathfinding. A later synthetic audio pass adds ambient beds and

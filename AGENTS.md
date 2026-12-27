@@ -25,12 +25,14 @@ Read it fully before editing. If instructions conflict, the stricter rule wins.
   versioned release build/verify + checksum/manifest-verified
   installer/updater flow with backup/rollback, local QA/save diagnostics helper
   (`tools/playtest_check.py`), first-run Field Manual/contextual help + Profile
-  / Saves & Diagnostics, combat fire modes/reserve reloads + local role/cover/
-  suppression AI, and a locally generated audio pass (buses/pools/ambient/music/
+  / Saves & Diagnostics, combat fire modes/reserve reloads + progressive enemy
+  discovery, fireteam coordination, local role/cover/suppression AI and stable
+  rigged weapon grip/arm IK, and a locally generated audio pass (buses/pools/ambient/music/
   cues + persisted volume/FOV/invert-Y/fullscreen/VSync/high-contrast/reduced-
   motion/subtitles/keybinding settings), and truthful playtest/release docs.
 - **Not implemented (yet):** full ENet gameplay replication/reconnect,
-  advanced enemy AI/pathfinding/cover, matchmaking, equipment/inventory economy,
+  NavMesh/pathfinding squad route planning, authored enemy combat animation clips,
+  matchmaking, equipment/inventory economy,
   full player-side incoming armor/downed threshold parity,
   resolution/quality/UI-scale/subtitle-style/full-axis
   settings depth, recorded foley/voice-over audio and manual listening QA,

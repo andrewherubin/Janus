@@ -364,6 +364,11 @@ func test_enemy_ai_rules_roles_perception_cover_and_suppression() -> void:
 	assert_in_delta(float(gunner_profile["preferred_range"]), 18.0, 0.0001)
 	assert_in_delta(float(gunner_profile["cover_radius"]), 7.5, 0.0001)
 	assert_in_delta(float(gunner_profile["fov_degrees"]), 180.0, 0.0001)
+	assert_eq(str(gunner_profile["squad_role"]), EnemyAIRules.SQUAD_ROLE_SUPPORT)
+	assert_in_delta(float(gunner_profile["hearing_range"]), 42.0, 0.0001)
+	assert_in_delta(float(gunner_profile["perception_gain"]), 0.9, 0.0001)
+	assert_eq(EnemyAIRules.squad_role_for("german_sergeant", leader_def), EnemyAIRules.SQUAD_ROLE_LEADER)
+	assert_eq(EnemyAIRules.squad_role_for("german_soldier", soldier_def), EnemyAIRules.SQUAD_ROLE_ASSAULT)
 	assert_greater(
 		EnemyAIRules.cover_hold_seconds("german_machine_gunner", gunner_def),
 		EnemyAIRules.cover_hold_seconds("german_sergeant", leader_def)
@@ -503,24 +508,33 @@ func test_mission_enemy_roles_perception_cover_suppression_and_comms() -> void:
 	assert_eq(str(near_ally.get("ai_role", "")), EnemyAIRules.ROLE_INFANTRY)
 	assert_eq(str(gunner.get("ai_state", "")), EnemyAIRules.STATE_PATROL)
 	assert_in_delta(float((gunner.get("ai_profile", {}) as Dictionary).get("preferred_range", 0.0)), 18.0, 0.0001)
+	# The rig faces +Z; visual discovery now progresses from suspicion to alert to engage.
 	var gunner_node := gunner.get("node") as CharacterBody3D
 	gunner_node.rotation.y = 0.0
 	var pos := Vector3(0.0, 1.0, 0.0)
-	var front := Vector3(0.0, 1.0, -6.0)
+	var front := Vector3(0.0, 1.0, 6.0)
 	mission._update_enemy_perception(gunner, gunner_node, pos, front, true, 0.016)
-	assert_eq(str(gunner.get("ai_state", "")), EnemyAIRules.STATE_ALERT)
-	mission._update_enemy_perception(gunner, gunner_node, pos, front, true, 0.6)
+	assert_eq(str(gunner.get("ai_state", "")), EnemyAIRules.STATE_PATROL, "one brief frame must not instantly identify")
+	for i in range(3):
+		mission._update_enemy_perception(gunner, gunner_node, pos, front, true, 0.1)
+	assert_eq(str(gunner.get("ai_state", "")), EnemyAIRules.STATE_SUSPICIOUS, "a partial glimpse raises suspicion first")
+	for i in range(18):
+		mission._update_enemy_perception(gunner, gunner_node, pos, front, true, 0.1)
 	assert_eq(str(gunner.get("ai_state", "")), EnemyAIRules.STATE_ENGAGE)
+	assert_true(bool(gunner.get("ai_state", "") == EnemyAIRules.STATE_ENGAGE))
 	assert_eq(Vector3(gunner.get("last_seen_pos", Vector3.ZERO)), front)
-	# Player behind the gunner leaves the FOV cone and drops to search.
-	mission._update_enemy_perception(gunner, gunner_node, pos, Vector3(0.0, 1.0, 8.0), true, 0.016)
+	# Player behind the gunner leaves the FOV cone; contact breaks into search.
+	for i in range(12):
+		mission._update_enemy_perception(gunner, gunner_node, pos, Vector3(0.0, 1.0, -8.0), true, 0.1)
 	assert_eq(str(gunner.get("ai_state", "")), EnemyAIRules.STATE_SEARCH)
+	assert_eq(Vector3(gunner.get("last_seen_pos", Vector3.ZERO)), front, "search remembers the last known position")
 	# Suppression forces regroup and decays over time.
 	gunner["suppressed_timer"] = 2.0
-	mission._update_enemy_perception(gunner, gunner_node, pos, Vector3(0.0, 1.0, 8.0), true, 0.016)
+	mission._update_enemy_perception(gunner, gunner_node, pos, Vector3(0.0, 1.0, -8.0), true, 0.016)
 	assert_eq(str(gunner.get("ai_state", "")), EnemyAIRules.STATE_REGROUP)
 	assert_true(float(gunner.get("suppressed_timer", 0.0)) > 0.0)
 	gunner["suppressed_timer"] = 0.0
+	gunner["awareness"] = 0.8
 	mission._update_enemy_perception(gunner, gunner_node, pos, front, true, 0.016)
 	assert_eq(str(gunner.get("ai_state", "")), EnemyAIRules.STATE_ALERT)
 
@@ -574,9 +588,13 @@ func test_mission_enemy_roles_perception_cover_suppression_and_comms() -> void:
 	leader_node.rotation.y = 0.0
 	near_ally["alert_timer"] = 0.0
 	far_ally["alert_timer"] = 0.0
+	near_ally["awareness"] = 0.0
+	far_ally["awareness"] = 0.0
 	var leader_pos := Vector3(20.0, 1.0, 0.0)
-	mission._update_enemy_perception(leader, leader_node, leader_pos, Vector3(20.0, 1.0, -8.0), true, 0.016)
+	for i in range(4):
+		mission._update_enemy_perception(leader, leader_node, leader_pos, Vector3(20.0, 1.0, 8.0), true, 0.1)
 	assert_greater(float(near_ally.get("alert_timer", 0.0)), 0.0, "leader alerts nearby squadmate")
+	assert_greater(float(near_ally.get("awareness", 0.0)), 0.0, "leader callout shares contact awareness")
 	assert_in_delta(float(far_ally.get("alert_timer", 0.0)), 0.0, 0.0001, "leader comms stay local")
 	assert_greater(float(leader.get("comm_cooldown", 0.0)), 0.0)
 
