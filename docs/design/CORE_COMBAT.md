@@ -1,6 +1,6 @@
 # Combat Rules and Vertical Slice
 
-**Status:** Implemented for deterministic rules, recoil/spread, body-zone hitboxes and location damage; manual feel/visual QA and deeper AI/economy tuning remain pending
+**Status:** Implemented for deterministic rules, recoil/spread, projectile exterior ballistics, swept projectile simulation, body-zone hitboxes and location damage; manual feel/visual QA and deeper AI/economy tuning remain pending
 **Date:** 2026-12-26
 
 ## Implemented (`game/src/core/combat.py`, `game/src/core/ballistics.py`)
@@ -20,12 +20,14 @@
 ### Deterministic weapon ballistics (`game/src/core/ballistics.py`, `game/src/rules/combat_ballistics.gd`)
 
 - Per-weapon recoil parameters from validated `game/data/weapons.json`
-  (`recoil_vertical`, `recoil_horizontal`, `recoil_recovery`, `recoil_growth`)
-  with normalized defaults for missing optional fields.
+  (`recoil`, `recoil_vertical`, `recoil_horizontal`, `recoil_horizontal_bias`,
+  `recoil_recovery`, `recoil_growth`) with normalized defaults for missing
+  optional fields.
 - `recoil_impulse(...)`: vertical climb plus pattern-driven horizontal drift
-  (`RECOIL_PATTERN`), sustained-fire growth capped at `RECOIL_GROWTH_CAP`,
-  ADS reduction scales (`ADS_RECOIL_VERTICAL_SCALE` 0.72,
-  `ADS_RECOIL_HORIZONTAL_SCALE` 0.80), deterministic for a fixed roll.
+  (`RECOIL_PATTERN`) with an optional per-weapon horizontal bias, sustained-fire
+  growth capped at `RECOIL_GROWTH_CAP`, ADS reduction scales
+  (`ADS_RECOIL_VERTICAL_SCALE` 0.72, `ADS_RECOIL_HORIZONTAL_SCALE` 0.80),
+  deterministic for a fixed roll.
 - `recover_recoil(...)`: exponential ease-back of stored pitch/yaw toward zero
   (snaps tiny residuals to zero), so recoil kicks the camera/weapon visually and
   recovers instead of permanently drifting aim.
@@ -41,6 +43,39 @@
   while armored sergeants can survive low rolls.
 - `pellet_damage(...)`: splits a rolled shell damage value across shotgun
   pellets (minimum 1 per pellet).
+
+### Per-weapon projectile data and exterior ballistics
+
+Weapons declare validated projectile fields: `bullet_speed` (m/s),
+`bullet_gravity` (m/s^2, 9.81 real gravity), `bullet_drag` (linear drag 1/s),
+`projectile_lifetime` (seconds) and `projectile_range` (metres). Each weapon
+also has a distinct recoil/ADS/spread profile via the handling fields above.
+
+| Weapon | Speed (m/s) | Gravity | Drag (1/s) | Lifetime (s) | Projectile range (m) | Recoil V/H/bias | Recovery/Growth |
+|--------|-------------|---------|------------|--------------|----------------------|-----------------|-----------------|
+| `rifle_m24` (M1 Garand) | 820 | 9.81 | 0.012 | 1.2 | 560 | 2.30 / 0.65 / +0.15 | 8.5 / 0.10 |
+| `rifle_30cal` (M1918 Enfield) | 780 | 9.81 | 0.015 | 1.1 | 500 | 1.65 / 0.60 / -0.10 | 10.0 / 0.08 |
+| `mg_browning` (M1919A4) | 800 | 9.81 | 0.020 | 1.0 | 460 | 0.85 / 0.70 / +0.05 | 6.5 / 0.075 |
+| `shotgun_12ga` (8 pellets) | 400 | 9.81 | 0.100 | 0.55 | 120 | 3.60 / 0.95 / -0.20 | 6.0 / 0.10 |
+| `pistol_1911` | 380 | 9.81 | 0.030 | 0.9 | 220 | 1.25 / 0.42 / +0.20 | 12.0 / 0.05 |
+
+- `initial_projectile_velocity(direction, speed)`: normalizes aim and scales by
+  muzzle speed.
+- `advance_projectile(position, velocity, delta, gravity, drag)`: exact
+  analytic step for linear drag plus constant gravity (zero-drag quadratic
+  fallback), deterministic and shared with GDScript.
+- `projectile_reach_time` / `projectile_drop_at_distance`: level-shot time of
+  flight and vertical drop at a horizontal distance (None when drag makes the
+  distance unreachable). Drop is subtle inside effective falloff range and
+  clearly observable at extended range: e.g. at 100 m pistol drops ~0.34 m vs
+  Garand ~0.073 m.
+- `simulate_projectile(...)`: sampled trajectory until max time, max range or
+  optional ground plane (bisection ground crossing); returns samples, times,
+  end position/velocity, flight time, distance and `hit_ground`.
+- `locate_hit_segment(start, end, ...)`: swept segment version of `locate_hit`
+  used for per-tick projectile CCD so fast rounds cannot tunnel through bodies.
+- Shared parity fixture covers weapon params, recoil bias, segment hits,
+  projectile steps, drop/reach and trajectory simulation.
 
 ### Body-zone hitboxes (`locate_hit(...)`)
 
@@ -69,25 +104,50 @@ Enemy-local hit shapes (target origin at capsule center, ~0.7 m above feet):
   sustains automatic fire for weapons flagged `automatic` (MG).
 - Camera recoil lives on a dedicated `RecoilPivot` between camera pivot and
   camera (`_recoil_pitch`/`_recoil_yaw`), decays every frame, and the view
-  weapon gets additive kick/sway; the base mouse look is untouched.
+  weapon gets additive kick/sway; the base mouse look is untouched. Each shot
+  uses the weapon's own vertical/horizontal/bias/growth/recovery and spread
+  profile.
 - Firing blooms `_spread_bloom` up to `spread_max` and recovers over time;
   movement and crouch state (read through a small optional helper) modify
-  spread. Bullets use the actual camera basis plus cone spread and weapon range;
-  shotgun fires `pellet_count` independent pellet rays.
-- World obstruction raycast excludes players and enemies, then body-zone
-  intersection runs up to the wall distance; dead enemies are ignored; capsule
-  colliders no longer decide hit location.
-- Host-authoritative damage pipeline `_host_apply_shot_hits(shooter, hits)`:
-  validates zone/enemy state/range (and for remote clients in ENet: shooter
-  node, facing, wall line-of-sight, zone plausibility), rolls base damage with
-  host RNG, splits shotgun pellets, applies zone/falloff/armor, aggregates
-  pellets per enemy (highest-priority zone), broadcasts
-  `_apply_enemy_damage_zone`, and drives HUD/event feedback:
-  `Headshot on <enemy> for <dmg>!`, `Hit <enemy> (arm|leg) for <dmg>.`,
-  torso `Hit <enemy> for <dmg>.`, and headshot kill `Headshot - <enemy> down!`.
-- Existing `_apply_enemy_damage(index, hp, alive, damage)` and
-  `_request_damage_enemy` remain compatible (torso/close-range wrappers); net
-  smoke payload shape is unchanged.
+  spread. There is **no hitscan weapon damage**: `_shoot` consumes ammo/recoil,
+  draws deterministic spread rolls per pellet and dispatches projectile(s).
+- **Projectile simulation:** host/solo authoritative projectiles spawn at the
+  camera origin with `bullet_speed` along spread-adjusted aim, then each physics
+  tick advance with exact gravity+drag (`_update_projectiles`). Per step a
+  swept segment (`_advance_authoritative_projectile`) runs a world raycast
+  (excluding players/enemies, blocked by cover/terrain/ground fallback) and
+  `locate_hit_segment` against every alive enemy's current world position/yaw
+  hitboxes; nearest hit wins and a closer wall blocks the zone hit. Projectiles
+  ignore dead enemies, never hit shooters/players, despawn at
+  `projectile_lifetime`/`projectile_range` or impact, and are capped at
+  `MAX_ACTIVE_PROJECTILES` (96) with pooled unshaded streak visuals instead of
+  collision nodes. Shotgun pellets each have their own trajectory; MG auto-fire
+  spawns sequential projectiles; ammo/reload are unchanged. Enemy return fire
+  remains a simplified line-of-sight attack (not part of player weapon
+  ballistics yet).
+- Impact resolves damage at projectile hit time: host rolls base damage at
+  spawn (split for shotgun pellets), applies zone multiplier, distance falloff
+  (based on flown distance) and armor via `calculate_hit_damage`, then calls
+  `_apply_enemy_damage_with_zone` so event-feed/hit-marker/kill feedback only
+  appears on actual impact. `_spawn_impact_fx` runs at the real hit point with
+  zone/headshot accent and wall dust/decal.
+- **Host-authoritative multiplayer firing:** clients send
+  `_request_fire_rpc(weapon_id, origin, forward, spread, rolls, shot_seq,
+  shot_id)` (and `_request_reload_rpc` on reload) and render a local visual-only
+  projectile immediately. Host validation (`_host_validate_fire_request`) checks
+  sender, shooter alive state, peer weapon match, finite normalized direction,
+  spread bounds, per-pellet roll count/range, monotonic shot sequence + unique
+  shot id, shooter proximity/origin, facing alignment, rate/cooldown, reload
+  lockout and host-tracked magazine ammo. Host spawns the authoritative
+  projectile(s) with host-rolled damage and broadcasts
+  `_net_projectile_spawn`/`_net_projectile_end` for moving streak visuals and
+  impact FX plus existing `_apply_enemy_damage_zone` damage/kill broadcasts.
+  Clients never submit zone/damage/hit results; legacy client hitscan RPCs
+  (`_request_shot_hits_rpc`, `_request_damage_enemy_rpc`) were removed.
+  `_host_apply_shot_hits` remains as an internal deterministic damage helper
+  covered by tests, and net-smoke mission completion still works via the
+  authoritative enemy-damage RPC path.
+
 - `MissionHud` center feedback: no permanent hip-fire or ADS reticle dot/crosshair.
   Only confirmed hits briefly show an `X` marker (rust body, amber `COLOR_HEADSHOT`
   headshot) for ~0.22-0.25 s; spread bloom no longer scales a center reticle.
@@ -102,6 +162,7 @@ Enemy-local hit shapes (target origin at capsule center, ~0.7 m above feet):
 - `game/tests/integration/core/test_combat_vertical_slice.py`
 - `game/tests/integration/core/test_paper_loop.py`
 - `tests/unit/combat_overhaul_test.gd`
+- `tests/unit/projectile_ballistics_test.gd`
 - `tests/unit/combat_rules_test.gd`
 - `tests/unit/mission_hud_test.gd`
 - `tests/unit/ads_sight_picture_test.gd`
@@ -109,12 +170,11 @@ Enemy-local hit shapes (target origin at capsule center, ~0.7 m above feet):
 
 ## Planned / Not Implemented Yet
 
-- Manual feel/visual QA of recoil patterns, ADS sight-picture alignment/scope
-  overlay readability (no permanent HUD dot), hit-marker feedback and TTK tuning
-  across all five weapons on reference hardware/input.
+- Manual feel/visual QA of recoil patterns/bias, projectile streak/drop readability, ADS sight-picture alignment/scope-overlay readability (no permanent HUD dot), brief hit-marker visibility, headshot feedback timing and TTK across all five weapons on reference hardware/input.
 - Full fire-mode selector (semi/auto/burst UI), reserve-ammo economy, magazine
-  partial-reload behavior, suppression/whiz-by feedback, deeper enemy
-  accuracy/ballistics and cover behavior, destructible cover.
+  partial-reload behavior, suppression/whiz-by feedback, enemy projectile
+  ballistics (enemy return fire is still a simplified line-of-sight attack),
+  bullet penetration/ricochet/wind, destructible cover.
 - Enemy AI nodes/state machine improvements (patrol/chase/attack, cover,
   pathfinding); current enemies still use simple chase/strafe/contact.
 - JSON Schema-based content validation (loaders currently validate inline).

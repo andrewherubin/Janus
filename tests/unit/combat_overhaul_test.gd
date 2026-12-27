@@ -68,10 +68,19 @@ func test_weapon_data_loads_recoil_spread_params() -> void:
 		assert_greater_equal(float(params["spread_max"]), float(params["spread_bloom"]))
 		assert_true(float(params["falloff_min"]) >= 0.0 and float(params["falloff_min"]) <= 1.0)
 		assert_less_equal(float(params["falloff_start"]), float(params["range"]))
+		assert_greater(float(params["bullet_speed"]), 0.0)
+		assert_greater(float(params["bullet_gravity"]), 0.0)
+		assert_greater_equal(float(params["bullet_drag"]), 0.0)
+		assert_greater(float(params["projectile_lifetime"]), 0.0)
+		assert_greater(float(params["projectile_range"]), 0.0)
+		assert_true(float(params["recoil_horizontal_bias"]) >= -1.0 and float(params["recoil_horizontal_bias"]) <= 1.0)
 		var data := WeaponData.from_config(weapons[weapon_id])
 		assert_eq(data.id, weapon_id)
 		assert_in_delta(data.recoil_vertical, float(params["recoil_vertical"]), 0.0001)
 		assert_in_delta(data.spread_hip, float(params["spread_hip"]), 0.0001)
+		assert_in_delta(data.bullet_speed, float(params["bullet_speed"]), 0.0001)
+		assert_in_delta(data.bullet_gravity, float(params["bullet_gravity"]), 0.0001)
+		assert_in_delta(data.projectile_range, float(params["projectile_range"]), 0.0001)
 	assert_eq(int(CombatBallistics.weapon_params(weapons["shotgun_12ga"])["pellet_count"]), 8)
 	assert_true(bool(CombatBallistics.weapon_params(weapons["mg_browning"])["automatic"]))
 	assert_false(bool(CombatBallistics.weapon_params(weapons["rifle_m24"])["automatic"]))
@@ -84,6 +93,12 @@ func test_weapon_data_loads_recoil_spread_params() -> void:
 	assert_greater(float(pistol["recoil_recovery"]), float(garand["recoil_recovery"]))
 	assert_greater(float(garand["recoil_recovery"]), float(mg["recoil_recovery"]))
 	assert_greater(float(mg["spread_hip"]), float(garand["spread_hip"]))
+	assert_less(float(pistol["bullet_speed"]), float(shotgun["bullet_speed"]))
+	assert_less(float(shotgun["bullet_speed"]), float(garand["bullet_speed"]))
+	assert_greater_equal(float(mg["bullet_speed"]), 760.0)
+	assert_in_delta(float(garand["bullet_gravity"]), 9.81, 0.0001)
+	assert_in_delta(float(pistol["bullet_gravity"]), 9.81, 0.0001)
+	assert_ne(float(pistol["recoil_horizontal_bias"]), float(garand["recoil_horizontal_bias"]))
 
 
 func test_recoil_growth_ads_recovery_and_spread_bloom() -> void:
@@ -291,7 +306,8 @@ func test_parity_fixture_matches_gdscript_ballistics() -> void:
 			float(c["growth"]),
 			int(c["shot_index"]),
 			float(c["aim_blend"]),
-			float(c["horizontal_roll"])
+			float(c["horizontal_roll"]),
+			float(c.get("horizontal_bias", 0.0))
 		)
 		var expected: Dictionary = c["expected"]
 		assert_in_delta(float(result["vertical"]), float(expected["vertical"]), 0.0001)
@@ -378,6 +394,106 @@ func test_parity_fixture_matches_gdscript_ballistics() -> void:
 		assert_in_delta(result.x, expected.x, 0.0002, str(c.get("name", "")))
 		assert_in_delta(result.y, expected.y, 0.0002, str(c.get("name", "")))
 		assert_in_delta(result.z, expected.z, 0.0002, str(c.get("name", "")))
+
+	var segment_cases: Array = fixture.get("segment_cases", [])
+	assert_true(segment_cases.size() >= 4)
+	for raw in segment_cases:
+		var c: Dictionary = raw
+		var hit := CombatBallistics.locate_hit_segment(
+			_vec3(c["start"]),
+			_vec3(c["end"]),
+			_vec3(c["target_pos"]),
+			float(c["target_yaw"]),
+			bool(c["alive"])
+		)
+		var expected: Dictionary = c["expected"]
+		if not bool(expected["hit"]):
+			assert_true(hit.is_empty(), str(c.get("name", "")))
+			continue
+		assert_false(hit.is_empty(), str(c.get("name", "")))
+		assert_eq(str(hit.get("zone", "")), str(expected["zone"]), str(c.get("name", "")))
+		assert_eq(str(hit.get("part", "")), str(expected["part"]), str(c.get("name", "")))
+		assert_in_delta(float(hit.get("distance", 0.0)), float(expected["distance"]), 0.0002, str(c.get("name", "")))
+		var point: Vector3 = hit.get("point", Vector3.ZERO)
+		var exp_point := _vec3(expected["point"])
+		assert_in_delta(point.x, exp_point.x, 0.0002)
+		assert_in_delta(point.y, exp_point.y, 0.0002)
+		assert_in_delta(point.z, exp_point.z, 0.0002)
+
+	var step_cases: Array = fixture.get("projectile_step_cases", [])
+	assert_true(step_cases.size() >= 4)
+	for raw in step_cases:
+		var c: Dictionary = raw
+		var velocity := CombatBallistics.initial_projectile_velocity(_vec3(c["direction"]), float(c["speed"]))
+		var position := _vec3(c["origin"])
+		var expected: Dictionary = c["expected"]
+		var exp_initial := _vec3(expected["initial_velocity"])
+		assert_in_delta(velocity.x, exp_initial.x, 0.0002, str(c.get("name", "")))
+		assert_in_delta(velocity.y, exp_initial.y, 0.0002, str(c.get("name", "")))
+		assert_in_delta(velocity.z, exp_initial.z, 0.0002, str(c.get("name", "")))
+		for _i in range(int(c["steps"])):
+			var step := CombatBallistics.advance_projectile(
+				position, velocity, float(c["delta"]), float(c["gravity"]), float(c["drag"])
+			)
+			position = step["position"]
+			velocity = step["velocity"]
+		var exp_position := _vec3(expected["position"])
+		var exp_velocity := _vec3(expected["velocity"])
+		assert_in_delta(position.x, exp_position.x, 0.001, str(c.get("name", "")))
+		assert_in_delta(position.y, exp_position.y, 0.001, str(c.get("name", "")))
+		assert_in_delta(position.z, exp_position.z, 0.001, str(c.get("name", "")))
+		assert_in_delta(velocity.x, exp_velocity.x, 0.001, str(c.get("name", "")))
+		assert_in_delta(velocity.y, exp_velocity.y, 0.001, str(c.get("name", "")))
+		assert_in_delta(velocity.z, exp_velocity.z, 0.001, str(c.get("name", "")))
+
+	for raw in fixture.get("drop_cases", []):
+		var c: Dictionary = raw
+		var reach: Variant = CombatBallistics.projectile_reach_time(float(c["distance"]), float(c["speed"]), float(c["drag"]))
+		var drop: Variant = CombatBallistics.projectile_drop_at_distance(float(c["distance"]), float(c["speed"]), float(c["gravity"]), float(c["drag"]))
+		var expected: Dictionary = c["expected"]
+		if bool(expected["reach_valid"]):
+			assert_true(reach != null, str(c.get("name", "")))
+			assert_in_delta(float(reach), float(expected["reach_time"]), 0.0002, str(c.get("name", "")))
+		else:
+			assert_is_null(reach, str(c.get("name", "")))
+		if bool(expected["drop_valid"]):
+			assert_true(drop != null, str(c.get("name", "")))
+			assert_in_delta(float(drop), float(expected["drop"]), 0.0002, str(c.get("name", "")))
+		else:
+			assert_is_null(drop, str(c.get("name", "")))
+
+	var trajectory_cases: Array = fixture.get("trajectory_cases", [])
+	assert_true(trajectory_cases.size() >= 4)
+	for raw in trajectory_cases:
+		var c: Dictionary = raw
+		var ground_value: Variant = c.get("ground_y", null)
+		var result := CombatBallistics.simulate_projectile(
+			_vec3(c["origin"]),
+			_vec3(c["direction"]),
+			float(c["speed"]),
+			float(c["gravity"]),
+			float(c["drag"]),
+			float(c["delta"]),
+			float(c["max_time"]),
+			float(c["max_range"]),
+			ground_value
+		)
+		var expected: Dictionary = c["expected"]
+		var end_pos: Vector3 = result["end_position"]
+		var end_vel: Vector3 = result["end_velocity"]
+		var exp_pos := _vec3(expected["end_position"])
+		var exp_vel := _vec3(expected["end_velocity"])
+		assert_in_delta(end_pos.x, exp_pos.x, 0.001, str(c.get("name", "")))
+		assert_in_delta(end_pos.y, exp_pos.y, 0.001, str(c.get("name", "")))
+		assert_in_delta(end_pos.z, exp_pos.z, 0.001, str(c.get("name", "")))
+		assert_in_delta(end_vel.x, exp_vel.x, 0.001, str(c.get("name", "")))
+		assert_in_delta(end_vel.y, exp_vel.y, 0.001, str(c.get("name", "")))
+		assert_in_delta(end_vel.z, exp_vel.z, 0.001, str(c.get("name", "")))
+		assert_in_delta(float(result["flight_time"]), float(expected["flight_time"]), 0.001, str(c.get("name", "")))
+		assert_in_delta(float(result["distance"]), float(expected["distance"]), 0.001, str(c.get("name", "")))
+		assert_eq(bool(result["hit_ground"]), bool(expected["hit_ground"]), str(c.get("name", "")))
+		assert_eq((result["samples"] as Array).size(), int(expected["samples"]), str(c.get("name", "")))
+		assert_eq((result["times"] as Array).size(), int(expected["times"]), str(c.get("name", "")))
 
 
 func test_host_damage_pipeline_headshots_limbs_falloff_pellets_and_validation() -> void:

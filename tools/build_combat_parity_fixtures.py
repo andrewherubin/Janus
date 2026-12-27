@@ -46,18 +46,19 @@ def build_fixture() -> dict:
         weapon_param_cases.append({"id": weapon_id, "expected": expected})
 
     recoil_inputs = [
-        ("rifle_hip_first", 2.3, 0.65, 0.10, 0, 0.0, 0.0),
-        ("rifle_hip_sixth_growth", 2.3, 0.65, 0.10, 5, 0.0, 0.75),
-        ("rifle_ads_first", 2.3, 0.65, 0.10, 0, 1.0, -0.5),
-        ("rifle_half_ads", 2.3, 0.65, 0.10, 2, 0.5, 0.25),
-        ("mg_sustained_cap", 0.85, 0.70, 0.075, 12, 0.0, 0.3),
-        ("shotgun_ads_third", 3.6, 0.95, 0.10, 2, 1.0, -1.0),
-        ("pistol_second", 1.25, 0.42, 0.05, 1, 0.0, 1.0),
-        ("negative_index_clamped", 1.5, 0.5, 0.08, -3, 0.0, -0.2),
+        ("rifle_hip_first", 2.3, 0.65, 0.10, 0, 0.0, 0.0, 0.15),
+        ("rifle_hip_sixth_growth", 2.3, 0.65, 0.10, 5, 0.0, 0.75, 0.15),
+        ("rifle_ads_first", 2.3, 0.65, 0.10, 0, 1.0, -0.5, 0.15),
+        ("rifle_half_ads", 2.3, 0.65, 0.10, 2, 0.5, 0.25, 0.0),
+        ("mg_sustained_cap", 0.85, 0.70, 0.075, 12, 0.0, 0.3, 0.05),
+        ("shotgun_ads_third", 3.6, 0.95, 0.10, 2, 1.0, -1.0, -0.20),
+        ("pistol_second", 1.25, 0.42, 0.05, 1, 0.0, 1.0, 0.20),
+        ("negative_index_clamped", 1.5, 0.5, 0.08, -3, 0.0, -0.2, 0.0),
+        ("bias_clamped", 1.5, 0.5, 0.0, 0, 0.0, 0.0, 5.0),
     ]
     recoil_cases = []
-    for name, vertical, horizontal, growth, index, aim, roll in recoil_inputs:
-        result = b.recoil_impulse(vertical, horizontal, growth, index, aim, roll)
+    for name, vertical, horizontal, growth, index, aim, roll, bias in recoil_inputs:
+        result = b.recoil_impulse(vertical, horizontal, growth, index, aim, roll, bias)
         recoil_cases.append({
             "name": name,
             "vertical": vertical,
@@ -66,6 +67,7 @@ def build_fixture() -> dict:
             "shot_index": index,
             "aim_blend": aim,
             "horizontal_roll": roll,
+            "horizontal_bias": bias,
             "expected": {
                 "vertical": _round(result["vertical"]),
                 "horizontal": _round(result["horizontal"]),
@@ -216,6 +218,132 @@ def build_fixture() -> dict:
             "expected": _round_vec(result),
         })
 
+    segment_specs = [
+        ("swept_head", [0.0, 0.72, 5.0], [0.0, 0.72, -2.0], [0.0, 0.0, 0.0], 0.0, True),
+        ("swept_too_short", [0.0, 0.72, 5.0], [0.0, 0.72, 0.5], [0.0, 0.0, 0.0], 0.0, True),
+        ("swept_through_torso", [0.0, 0.25, 5.0], [0.0, 0.25, -5.0], [0.0, 0.0, 0.0], 0.0, True),
+        ("swept_yaw45_torso", [13.535534, 0.23, 3.535534], [6.464466, 0.23, -3.535534], [10.0, 0.0, 0.0], 45.0, True),
+        ("swept_zero_length", [0.0, 0.72, 5.0], [0.0, 0.72, 5.0], [0.0, 0.0, 0.0], 0.0, True),
+        ("swept_dead_ignored", [0.0, 0.72, 5.0], [0.0, 0.72, -2.0], [0.0, 0.0, 0.0], 0.0, False),
+    ]
+    segment_cases = []
+    for name, start, end, target, yaw, alive in segment_specs:
+        result = b.locate_hit_segment(start, end, target, yaw, alive)
+        if result is None:
+            expected = {"hit": False, "zone": "", "part": "", "distance": 0.0, "point": [0.0, 0.0, 0.0]}
+        else:
+            expected = {
+                "hit": True,
+                "zone": result["zone"],
+                "part": result["part"],
+                "distance": _round(result["distance"]),
+                "point": _round_vec(result["point"]),
+            }
+        segment_cases.append({
+            "name": name,
+            "start": start,
+            "end": end,
+            "target_pos": target,
+            "target_yaw": yaw,
+            "alive": alive,
+            "expected": expected,
+        })
+
+    projectile_step_specs = [
+        ("rifle_level_drag", [0.0, 1.5, 0.0], [0.0, 0.0, -1.0], 820.0, 9.81, 0.012, 0.05, 6),
+        ("pistol_level_drag", [0.0, 1.4, 0.0], [0.0, 0.0, -1.0], 380.0, 9.81, 0.03, 0.05, 10),
+        ("shotgun_arc_drag", [0.0, 1.4, 0.0], [0.0, 0.1, -1.0], 400.0, 9.81, 0.10, 0.04, 8),
+        ("zero_drag_fall", [0.0, 2.0, 0.0], [0.0, 0.5, -1.0], 500.0, 9.81, 0.0, 0.1, 5),
+        ("zero_delta", [1.0, 2.0, 3.0], [0.0, 0.0, -1.0], 700.0, 9.81, 0.02, 0.0, 4),
+        ("upward_shot", [0.0, 1.0, 0.0], [0.0, 1.0, 0.0], 300.0, 9.81, 0.05, 0.25, 8),
+    ]
+    projectile_step_cases = []
+    for name, origin, direction, speed, gravity, drag, delta, steps in projectile_step_specs:
+        pos = (float(origin[0]), float(origin[1]), float(origin[2]))
+        vel = b.initial_projectile_velocity(direction, speed)
+        initial_velocity = vel
+        for _ in range(steps):
+            step = b.advance_projectile(pos, vel, delta, gravity, drag)
+            pos = step["position"]
+            vel = step["velocity"]
+        projectile_step_cases.append({
+            "name": name,
+            "origin": origin,
+            "direction": direction,
+            "speed": speed,
+            "gravity": gravity,
+            "drag": drag,
+            "delta": delta,
+            "steps": steps,
+            "expected": {
+                "initial_velocity": _round_vec(initial_velocity),
+                "position": _round_vec(pos),
+                "velocity": _round_vec(vel),
+            },
+        })
+
+    drop_specs = [
+        ("rifle_100m", 100.0, 820.0, 9.81, 0.012),
+        ("pistol_100m", 100.0, 380.0, 9.81, 0.03),
+        ("shotgun_60m", 60.0, 400.0, 9.81, 0.10),
+        ("no_drag_300m", 300.0, 780.0, 9.81, 0.0),
+        ("unreachable_high_drag", 100.0, 50.0, 9.81, 1.0),
+        ("zero_distance", 0.0, 380.0, 9.81, 0.03),
+    ]
+    drop_cases = []
+    for name, dist, speed, gravity, drag in drop_specs:
+        reach = b.projectile_reach_time(dist, speed, drag)
+        drop = b.projectile_drop_at_distance(dist, speed, gravity, drag)
+        drop_cases.append({
+            "name": name,
+            "distance": dist,
+            "speed": speed,
+            "gravity": gravity,
+            "drag": drag,
+            "expected": {
+                "reach_valid": reach is not None,
+                "reach_time": None if reach is None else _round(reach),
+                "drop_valid": drop is not None,
+                "drop": None if drop is None else _round(drop),
+            },
+        })
+
+    trajectory_specs = [
+        ("rifle_range_clip_100m", [0.0, 1.5, 0.0], [0.0, 0.0, -1.0], 820.0, 9.81, 0.012, 0.02, 1.0, 100.0, None),
+        ("pistol_range_clip_120m", [0.0, 1.4, 0.0], [0.0, 0.0, -1.0], 380.0, 9.81, 0.03, 0.05, 1.0, 120.0, None),
+        ("pistol_ground_hit", [0.0, 1.5, 0.0], [0.0, 0.0, -1.0], 380.0, 9.81, 0.03, 0.05, 3.0, 500.0, 0.0),
+        ("dragless_ground_hit", [0.0, 2.0, 0.0], [0.0, 0.0, -1.0], 500.0, 9.81, 0.0, 0.05, 3.0, 500.0, 0.0),
+        ("time_limit", [0.0, 1.0, 0.0], [0.0, 0.0, -1.0], 600.0, 9.81, 0.0, 0.05, 0.05, 1000.0, None),
+        ("zero_range", [0.0, 1.0, 0.0], [0.0, 0.0, -1.0], 600.0, 9.81, 0.0, 0.05, 1.0, 0.0, None),
+        ("upward_arc", [0.0, 1.0, 0.0], [0.0, 1.0, 0.0], 300.0, 9.81, 0.05, 0.1, 1.0, 1000.0, None),
+    ]
+    trajectory_cases = []
+    for name, origin, direction, speed, gravity, drag, delta, max_time, max_range, ground_y in trajectory_specs:
+        result = b.simulate_projectile(
+            origin, direction, speed, gravity, drag, delta, max_time, max_range, ground_y
+        )
+        trajectory_cases.append({
+            "name": name,
+            "origin": origin,
+            "direction": direction,
+            "speed": speed,
+            "gravity": gravity,
+            "drag": drag,
+            "delta": delta,
+            "max_time": max_time,
+            "max_range": max_range,
+            "ground_y": ground_y,
+            "expected": {
+                "end_position": _round_vec(result["end_position"]),
+                "end_velocity": _round_vec(result["end_velocity"]),
+                "flight_time": _round(result["flight_time"]),
+                "distance": _round(result["distance"]),
+                "hit_ground": result["hit_ground"],
+                "samples": len(result["samples"]),
+                "times": len(result["times"]),
+            },
+        })
+
     return {
         "weapon_param_cases": weapon_param_cases,
         "recoil_cases": recoil_cases,
@@ -225,6 +353,10 @@ def build_fixture() -> dict:
         "pellet_cases": pellet_cases,
         "hit_cases": hit_cases,
         "spread_dir_cases": spread_dir_cases,
+        "segment_cases": segment_cases,
+        "projectile_step_cases": projectile_step_cases,
+        "drop_cases": drop_cases,
+        "trajectory_cases": trajectory_cases,
     }
 
 

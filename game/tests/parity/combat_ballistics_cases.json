@@ -4,6 +4,9 @@
       "id": "mg_browning",
       "expected": {
         "automatic": true,
+        "bullet_drag": 0.02,
+        "bullet_gravity": 9.81,
+        "bullet_speed": 800.0,
         "damage_max": 35,
         "damage_min": 25,
         "falloff_min": 0.55,
@@ -12,10 +15,13 @@
         "id": "mg_browning",
         "magazine_size": 20,
         "pellet_count": 1,
+        "projectile_lifetime": 1.0,
+        "projectile_range": 460.0,
         "range": 60.0,
         "recoil": 0.8,
         "recoil_growth": 0.075,
         "recoil_horizontal": 0.7,
+        "recoil_horizontal_bias": 0.05,
         "recoil_recovery": 6.5,
         "recoil_vertical": 0.85,
         "reload_time": 3.0,
@@ -31,6 +37,9 @@
       "id": "pistol_1911",
       "expected": {
         "automatic": false,
+        "bullet_drag": 0.03,
+        "bullet_gravity": 9.81,
+        "bullet_speed": 380.0,
         "damage_max": 30,
         "damage_min": 20,
         "falloff_min": 0.42,
@@ -39,10 +48,13 @@
         "id": "pistol_1911",
         "magazine_size": 7,
         "pellet_count": 1,
+        "projectile_lifetime": 0.9,
+        "projectile_range": 220.0,
         "range": 30.0,
         "recoil": 0.2,
         "recoil_growth": 0.05,
         "recoil_horizontal": 0.42,
+        "recoil_horizontal_bias": 0.2,
         "recoil_recovery": 12.0,
         "recoil_vertical": 1.25,
         "reload_time": 1.0,
@@ -58,6 +70,9 @@
       "id": "rifle_30cal",
       "expected": {
         "automatic": false,
+        "bullet_drag": 0.015,
+        "bullet_gravity": 9.81,
+        "bullet_speed": 780.0,
         "damage_max": 40,
         "damage_min": 30,
         "falloff_min": 0.65,
@@ -66,10 +81,13 @@
         "id": "rifle_30cal",
         "magazine_size": 8,
         "pellet_count": 1,
+        "projectile_lifetime": 1.1,
+        "projectile_range": 500.0,
         "range": 90.0,
         "recoil": 0.4,
         "recoil_growth": 0.08,
         "recoil_horizontal": 0.6,
+        "recoil_horizontal_bias": -0.1,
         "recoil_recovery": 10.0,
         "recoil_vertical": 1.65,
         "reload_time": 1.8,
@@ -85,6 +103,9 @@
       "id": "rifle_m24",
       "expected": {
         "automatic": false,
+        "bullet_drag": 0.012,
+        "bullet_gravity": 9.81,
+        "bullet_speed": 820.0,
         "damage_max": 45,
         "damage_min": 35,
         "falloff_min": 0.62,
@@ -93,10 +114,13 @@
         "id": "rifle_m24",
         "magazine_size": 8,
         "pellet_count": 1,
+        "projectile_lifetime": 1.2,
+        "projectile_range": 560.0,
         "range": 80.0,
         "recoil": 0.3,
         "recoil_growth": 0.1,
         "recoil_horizontal": 0.65,
+        "recoil_horizontal_bias": 0.15,
         "recoil_recovery": 8.5,
         "recoil_vertical": 2.3,
         "reload_time": 1.5,
@@ -112,6 +136,9 @@
       "id": "shotgun_12ga",
       "expected": {
         "automatic": false,
+        "bullet_drag": 0.1,
+        "bullet_gravity": 9.81,
+        "bullet_speed": 400.0,
         "damage_max": 60,
         "damage_min": 40,
         "falloff_min": 0.25,
@@ -120,10 +147,13 @@
         "id": "shotgun_12ga",
         "magazine_size": 7,
         "pellet_count": 8,
+        "projectile_lifetime": 0.55,
+        "projectile_range": 120.0,
         "range": 20.0,
         "recoil": 1.0,
         "recoil_growth": 0.1,
         "recoil_horizontal": 0.95,
+        "recoil_horizontal_bias": -0.2,
         "recoil_recovery": 6.0,
         "recoil_vertical": 3.6,
         "reload_time": 2.0,
@@ -145,9 +175,10 @@
       "shot_index": 0,
       "aim_blend": 0.0,
       "horizontal_roll": 0.0,
+      "horizontal_bias": 0.15,
       "expected": {
         "vertical": 2.3,
-        "horizontal": 0.125125
+        "horizontal": 0.222625
       }
     },
     {
@@ -158,9 +189,10 @@
       "shot_index": 5,
       "aim_blend": 0.0,
       "horizontal_roll": 0.75,
+      "horizontal_bias": 0.15,
       "expected": {
         "vertical": 3.45,
-        "horizontal": 0.08775
+        "horizontal": 0.234
       }
     },
     {
@@ -171,9 +203,10 @@
       "shot_index": 0,
       "aim_blend": 1.0,
       "horizontal_roll": -0.5,
+      "horizontal_bias": 0.15,
       "expected": {
         "vertical": 1.656,
-        "horizontal": -0.0169
+        "horizontal": 0.0611
       }
     },
     {
@@ -184,6 +217,7 @@
       "shot_index": 2,
       "aim_blend": 0.5,
       "horizontal_roll": 0.25,
+      "horizontal_bias": 0.0,
       "expected": {
         "vertical": 2.3736,
         "horizontal": 0.29133
@@ -197,9 +231,10 @@
       "shot_index": 12,
       "aim_blend": 0.0,
       "horizontal_roll": 0.3,
+      "horizontal_bias": 0.05,
       "expected": {
         "vertical": 1.36,
-        "horizontal": 0.3668
+        "horizontal": 0.4228
       }
     },
     {
@@ -210,9 +245,10 @@
       "shot_index": 2,
       "aim_blend": 1.0,
       "horizontal_roll": -1.0,
+      "horizontal_bias": -0.2,
       "expected": {
         "vertical": 3.1104,
-        "horizontal": -0.13452
+        "horizontal": -0.31692
       }
     },
     {
@@ -223,9 +259,10 @@
       "shot_index": 1,
       "aim_blend": 0.0,
       "horizontal_roll": 1.0,
+      "horizontal_bias": 0.2,
       "expected": {
         "vertical": 1.3125,
-        "horizontal": 0.089302
+        "horizontal": 0.177502
       }
     },
     {
@@ -236,9 +273,24 @@
       "shot_index": -3,
       "aim_blend": 0.0,
       "horizontal_roll": -0.2,
+      "horizontal_bias": 0.0,
       "expected": {
         "vertical": 1.5,
         "horizontal": 0.05125
+      }
+    },
+    {
+      "name": "bias_clamped",
+      "vertical": 1.5,
+      "horizontal": 0.5,
+      "growth": 0.0,
+      "shot_index": 0,
+      "aim_blend": 0.0,
+      "horizontal_roll": 0.0,
+      "horizontal_bias": 5.0,
+      "expected": {
+        "vertical": 1.5,
+        "horizontal": 0.59625
       }
     }
   ],
@@ -1109,6 +1161,747 @@
         0.999315,
         0.0
       ]
+    }
+  ],
+  "segment_cases": [
+    {
+      "name": "swept_head",
+      "start": [
+        0.0,
+        0.72,
+        5.0
+      ],
+      "end": [
+        0.0,
+        0.72,
+        -2.0
+      ],
+      "target_pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "target_yaw": 0.0,
+      "alive": true,
+      "expected": {
+        "hit": true,
+        "zone": "head",
+        "part": "head",
+        "distance": 4.84,
+        "point": [
+          0.0,
+          0.72,
+          0.16
+        ]
+      }
+    },
+    {
+      "name": "swept_too_short",
+      "start": [
+        0.0,
+        0.72,
+        5.0
+      ],
+      "end": [
+        0.0,
+        0.72,
+        0.5
+      ],
+      "target_pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "target_yaw": 0.0,
+      "alive": true,
+      "expected": {
+        "hit": false,
+        "zone": "",
+        "part": "",
+        "distance": 0.0,
+        "point": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "swept_through_torso",
+      "start": [
+        0.0,
+        0.25,
+        5.0
+      ],
+      "end": [
+        0.0,
+        0.25,
+        -5.0
+      ],
+      "target_pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "target_yaw": 0.0,
+      "alive": true,
+      "expected": {
+        "hit": true,
+        "zone": "torso",
+        "part": "torso",
+        "distance": 4.85,
+        "point": [
+          0.0,
+          0.25,
+          0.15
+        ]
+      }
+    },
+    {
+      "name": "swept_yaw45_torso",
+      "start": [
+        13.535534,
+        0.23,
+        3.535534
+      ],
+      "end": [
+        6.464466,
+        0.23,
+        -3.535534
+      ],
+      "target_pos": [
+        10.0,
+        0.0,
+        0.0
+      ],
+      "target_yaw": 45.0,
+      "alive": true,
+      "expected": {
+        "hit": true,
+        "zone": "torso",
+        "part": "torso",
+        "distance": 4.85,
+        "point": [
+          10.106066,
+          0.23,
+          0.106066
+        ]
+      }
+    },
+    {
+      "name": "swept_zero_length",
+      "start": [
+        0.0,
+        0.72,
+        5.0
+      ],
+      "end": [
+        0.0,
+        0.72,
+        5.0
+      ],
+      "target_pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "target_yaw": 0.0,
+      "alive": true,
+      "expected": {
+        "hit": false,
+        "zone": "",
+        "part": "",
+        "distance": 0.0,
+        "point": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "swept_dead_ignored",
+      "start": [
+        0.0,
+        0.72,
+        5.0
+      ],
+      "end": [
+        0.0,
+        0.72,
+        -2.0
+      ],
+      "target_pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "target_yaw": 0.0,
+      "alive": false,
+      "expected": {
+        "hit": false,
+        "zone": "",
+        "part": "",
+        "distance": 0.0,
+        "point": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    }
+  ],
+  "projectile_step_cases": [
+    {
+      "name": "rifle_level_drag",
+      "origin": [
+        0.0,
+        1.5,
+        0.0
+      ],
+      "direction": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "speed": 820.0,
+      "gravity": 9.81,
+      "drag": 0.012,
+      "delta": 0.05,
+      "steps": 6,
+      "expected": {
+        "initial_velocity": [
+          0.0,
+          0.0,
+          -820.0
+        ],
+        "position": [
+          0.0,
+          1.059079,
+          -245.557731
+        ],
+        "velocity": [
+          0.0,
+          -2.937709,
+          -817.053307
+        ]
+      }
+    },
+    {
+      "name": "pistol_level_drag",
+      "origin": [
+        0.0,
+        1.4,
+        0.0
+      ],
+      "direction": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "speed": 380.0,
+      "gravity": 9.81,
+      "drag": 0.03,
+      "delta": 0.05,
+      "steps": 10,
+      "expected": {
+        "initial_velocity": [
+          0.0,
+          0.0,
+          -380.0
+        ],
+        "position": [
+          0.0,
+          0.179858,
+          -188.582098
+        ],
+        "velocity": [
+          0.0,
+          -4.868396,
+          -374.342537
+        ]
+      }
+    },
+    {
+      "name": "shotgun_arc_drag",
+      "origin": [
+        0.0,
+        1.4,
+        0.0
+      ],
+      "direction": [
+        0.0,
+        0.1,
+        -1.0
+      ],
+      "speed": 400.0,
+      "gravity": 9.81,
+      "drag": 0.1,
+      "delta": 0.04,
+      "steps": 8,
+      "expected": {
+        "initial_velocity": [
+          0.0,
+          39.801488,
+          -398.014876
+        ],
+        "position": [
+          0.0,
+          13.437892,
+          -125.348488
+        ],
+        "velocity": [
+          0.0,
+          35.458498,
+          -385.480027
+        ]
+      }
+    },
+    {
+      "name": "zero_drag_fall",
+      "origin": [
+        0.0,
+        2.0,
+        0.0
+      ],
+      "direction": [
+        0.0,
+        0.5,
+        -1.0
+      ],
+      "speed": 500.0,
+      "gravity": 9.81,
+      "drag": 0.0,
+      "delta": 0.1,
+      "steps": 5,
+      "expected": {
+        "initial_velocity": [
+          0.0,
+          223.606798,
+          -447.213595
+        ],
+        "position": [
+          0.0,
+          112.577149,
+          -223.606798
+        ],
+        "velocity": [
+          0.0,
+          218.701798,
+          -447.213595
+        ]
+      }
+    },
+    {
+      "name": "zero_delta",
+      "origin": [
+        1.0,
+        2.0,
+        3.0
+      ],
+      "direction": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "speed": 700.0,
+      "gravity": 9.81,
+      "drag": 0.02,
+      "delta": 0.0,
+      "steps": 4,
+      "expected": {
+        "initial_velocity": [
+          0.0,
+          0.0,
+          -700.0
+        ],
+        "position": [
+          1.0,
+          2.0,
+          3.0
+        ],
+        "velocity": [
+          0.0,
+          0.0,
+          -700.0
+        ]
+      }
+    },
+    {
+      "name": "upward_shot",
+      "origin": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "direction": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "speed": 300.0,
+      "gravity": 9.81,
+      "drag": 0.05,
+      "delta": 0.25,
+      "steps": 8,
+      "expected": {
+        "initial_velocity": [
+          0.0,
+          300.0,
+          0.0
+        ],
+        "position": [
+          0.0,
+          552.993463,
+          0.0
+        ],
+        "velocity": [
+          0.0,
+          252.780327,
+          0.0
+        ]
+      }
+    }
+  ],
+  "drop_cases": [
+    {
+      "name": "rifle_100m",
+      "distance": 100.0,
+      "speed": 820.0,
+      "gravity": 9.81,
+      "drag": 0.012,
+      "expected": {
+        "reach_valid": true,
+        "reach_time": 0.122041,
+        "drop_valid": true,
+        "drop": 0.073019
+      }
+    },
+    {
+      "name": "pistol_100m",
+      "distance": 100.0,
+      "speed": 380.0,
+      "gravity": 9.81,
+      "drag": 0.03,
+      "expected": {
+        "reach_valid": true,
+        "reach_time": 0.264202,
+        "drop_valid": true,
+        "drop": 0.34148
+      }
+    },
+    {
+      "name": "shotgun_60m",
+      "distance": 60.0,
+      "speed": 400.0,
+      "gravity": 9.81,
+      "drag": 0.1,
+      "expected": {
+        "reach_valid": true,
+        "reach_time": 0.151136,
+        "drop_valid": true,
+        "drop": 0.111479
+      }
+    },
+    {
+      "name": "no_drag_300m",
+      "distance": 300.0,
+      "speed": 780.0,
+      "gravity": 9.81,
+      "drag": 0.0,
+      "expected": {
+        "reach_valid": true,
+        "reach_time": 0.384615,
+        "drop_valid": true,
+        "drop": 0.725592
+      }
+    },
+    {
+      "name": "unreachable_high_drag",
+      "distance": 100.0,
+      "speed": 50.0,
+      "gravity": 9.81,
+      "drag": 1.0,
+      "expected": {
+        "reach_valid": false,
+        "reach_time": null,
+        "drop_valid": false,
+        "drop": null
+      }
+    },
+    {
+      "name": "zero_distance",
+      "distance": 0.0,
+      "speed": 380.0,
+      "gravity": 9.81,
+      "drag": 0.03,
+      "expected": {
+        "reach_valid": true,
+        "reach_time": 0.0,
+        "drop_valid": true,
+        "drop": 0.0
+      }
+    }
+  ],
+  "trajectory_cases": [
+    {
+      "name": "rifle_range_clip_100m",
+      "origin": [
+        0.0,
+        1.5,
+        0.0
+      ],
+      "direction": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "speed": 820.0,
+      "gravity": 9.81,
+      "drag": 0.012,
+      "delta": 0.02,
+      "max_time": 1.0,
+      "max_range": 100.0,
+      "ground_y": null,
+      "expected": {
+        "end_position": [
+          0.0,
+          1.426981,
+          -100.000144
+        ],
+        "end_velocity": [
+          0.0,
+          -1.196343,
+          -818.799998
+        ],
+        "flight_time": 0.122041,
+        "distance": 100.0,
+        "hit_ground": false,
+        "samples": 8,
+        "times": 8
+      }
+    },
+    {
+      "name": "pistol_range_clip_120m",
+      "origin": [
+        0.0,
+        1.4,
+        0.0
+      ],
+      "direction": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "speed": 380.0,
+      "gravity": 9.81,
+      "drag": 0.03,
+      "delta": 0.05,
+      "max_time": 1.0,
+      "max_range": 120.0,
+      "ground_y": null,
+      "expected": {
+        "end_position": [
+          0.0,
+          0.907732,
+          -120.00183
+        ],
+        "end_velocity": [
+          0.0,
+          -3.097942,
+          -376.399945
+        ],
+        "flight_time": 0.3173,
+        "distance": 120.0,
+        "hit_ground": false,
+        "samples": 8,
+        "times": 8
+      }
+    },
+    {
+      "name": "pistol_ground_hit",
+      "origin": [
+        0.0,
+        1.5,
+        0.0
+      ],
+      "direction": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "speed": 380.0,
+      "gravity": 9.81,
+      "drag": 0.03,
+      "delta": 0.05,
+      "max_time": 3.0,
+      "max_range": 500.0,
+      "ground_y": 0.0,
+      "expected": {
+        "end_position": [
+          0.0,
+          0.0,
+          -208.980011
+        ],
+        "end_velocity": [
+          0.0,
+          -5.394984,
+          -373.7306
+        ],
+        "flight_time": 0.554535,
+        "distance": 208.987194,
+        "hit_ground": true,
+        "samples": 13,
+        "times": 13
+      }
+    },
+    {
+      "name": "dragless_ground_hit",
+      "origin": [
+        0.0,
+        2.0,
+        0.0
+      ],
+      "direction": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "speed": 500.0,
+      "gravity": 9.81,
+      "drag": 0.0,
+      "delta": 0.05,
+      "max_time": 3.0,
+      "max_range": 500.0,
+      "ground_y": 0.0,
+      "expected": {
+        "end_position": [
+          0.0,
+          0.0,
+          -319.27543
+        ],
+        "end_velocity": [
+          0.0,
+          -6.264184,
+          -500.0
+        ],
+        "flight_time": 0.638551,
+        "distance": 319.283769,
+        "hit_ground": true,
+        "samples": 14,
+        "times": 14
+      }
+    },
+    {
+      "name": "time_limit",
+      "origin": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "direction": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "speed": 600.0,
+      "gravity": 9.81,
+      "drag": 0.0,
+      "delta": 0.05,
+      "max_time": 0.05,
+      "max_range": 1000.0,
+      "ground_y": null,
+      "expected": {
+        "end_position": [
+          0.0,
+          0.987738,
+          -30.0
+        ],
+        "end_velocity": [
+          0.0,
+          -0.4905,
+          -600.0
+        ],
+        "flight_time": 0.05,
+        "distance": 30.000003,
+        "hit_ground": false,
+        "samples": 2,
+        "times": 2
+      }
+    },
+    {
+      "name": "zero_range",
+      "origin": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "direction": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "speed": 600.0,
+      "gravity": 9.81,
+      "drag": 0.0,
+      "delta": 0.05,
+      "max_time": 1.0,
+      "max_range": 0.0,
+      "ground_y": null,
+      "expected": {
+        "end_position": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "end_velocity": [
+          0.0,
+          0.0,
+          -600.0
+        ],
+        "flight_time": 0.0,
+        "distance": 0.0,
+        "hit_ground": false,
+        "samples": 1,
+        "times": 1
+      }
+    },
+    {
+      "name": "upward_arc",
+      "origin": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "direction": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "speed": 300.0,
+      "gravity": 9.81,
+      "drag": 0.05,
+      "delta": 0.1,
+      "max_time": 1.0,
+      "max_range": 1000.0,
+      "ground_y": null,
+      "expected": {
+        "end_position": [
+          0.0,
+          288.799191,
+          0.0
+        ],
+        "end_velocity": [
+          0.0,
+          275.80004,
+          0.0
+        ],
+        "flight_time": 1.0,
+        "distance": 287.799191,
+        "hit_ground": false,
+        "samples": 11,
+        "times": 11
+      }
     }
   ]
 }

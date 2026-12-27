@@ -14,6 +14,7 @@
     "magazine_size": 8,
     "recoil_vertical": 2.3,
     "recoil_horizontal": 0.65,
+    "recoil_horizontal_bias": 0.15,
     "recoil_recovery": 8.5,
     "recoil_growth": 0.10,
     "spread_hip": 0.55,
@@ -25,7 +26,12 @@
     "falloff_start": 50,
     "falloff_min": 0.62,
     "pellet_count": 1,
-    "automatic": false
+    "automatic": false,
+    "bullet_speed": 820,
+    "bullet_gravity": 9.81,
+    "bullet_drag": 0.012,
+    "projectile_lifetime": 1.2,
+    "projectile_range": 560
   },
   "pistol_1911": {
     "id": "pistol_1911",
@@ -42,6 +48,7 @@
     "magazine_size": 7,
     "recoil_vertical": 1.25,
     "recoil_horizontal": 0.42,
+    "recoil_horizontal_bias": 0.20,
     "recoil_recovery": 12.0,
     "recoil_growth": 0.05,
     "spread_hip": 0.85,
@@ -53,7 +60,12 @@
     "falloff_start": 14,
     "falloff_min": 0.42,
     "pellet_count": 1,
-    "automatic": false
+    "automatic": false,
+    "bullet_speed": 380,
+    "bullet_gravity": 9.81,
+    "bullet_drag": 0.03,
+    "projectile_lifetime": 0.9,
+    "projectile_range": 220
   },
   "mg_browning": {
     "id": "mg_browning",
@@ -70,6 +82,7 @@
     "magazine_size": 20,
     "recoil_vertical": 0.85,
     "recoil_horizontal": 0.7,
+    "recoil_horizontal_bias": 0.05,
     "recoil_recovery": 6.5,
     "recoil_growth": 0.075,
     "spread_hip": 1.8,
@@ -81,7 +94,12 @@
     "falloff_start": 32,
     "falloff_min": 0.55,
     "pellet_count": 1,
-    "automatic": true
+    "automatic": true,
+    "bullet_speed": 800,
+    "bullet_gravity": 9.81,
+    "bullet_drag": 0.02,
+    "projectile_lifetime": 1.0,
+    "projectile_range": 460
   },
   "shotgun_12ga": {
     "id": "shotgun_12ga",
@@ -99,6 +117,7 @@
     "pellet_count": 8,
     "recoil_vertical": 3.6,
     "recoil_horizontal": 0.95,
+    "recoil_horizontal_bias": -0.20,
     "recoil_recovery": 6.0,
     "recoil_growth": 0.10,
     "spread_hip": 2.6,
@@ -109,7 +128,12 @@
     "spread_recovery": 4.5,
     "falloff_start": 7,
     "falloff_min": 0.25,
-    "automatic": false
+    "automatic": false,
+    "bullet_speed": 400,
+    "bullet_gravity": 9.81,
+    "bullet_drag": 0.10,
+    "projectile_lifetime": 0.55,
+    "projectile_range": 120
   },
   "rifle_30cal": {
     "id": "rifle_30cal",
@@ -126,6 +150,7 @@
     "magazine_size": 8,
     "recoil_vertical": 1.65,
     "recoil_horizontal": 0.6,
+    "recoil_horizontal_bias": -0.10,
     "recoil_recovery": 10.0,
     "recoil_growth": 0.08,
     "spread_hip": 0.7,
@@ -137,6 +162,11 @@
     "falloff_start": 55,
     "falloff_min": 0.65,
     "pellet_count": 1,
-    "automatic": false
+    "automatic": false,
+    "bullet_speed": 780,
+    "bullet_gravity": 9.81,
+    "bullet_drag": 0.015,
+    "projectile_lifetime": 1.1,
+    "projectile_range": 500
   }
 }

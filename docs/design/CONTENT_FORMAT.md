@@ -13,11 +13,14 @@ not present yet (inline validators remain the schema).
   numeric `damage_min`/`damage_max` (`1 <= min <= max`), fire_rate, ammo_type,
   reload_time, range, accuracy, recoil, magazine_size, plus optional validated
   combat tuning fields: `recoil_vertical`, `recoil_horizontal`,
-  `recoil_recovery`, `recoil_growth`, `spread_hip`, `spread_ads`,
-  `spread_move`, `spread_bloom`, `spread_max`, `spread_recovery`,
-  `falloff_start`, `falloff_min` (0..1), `pellet_count` (int >= 1),
-  `automatic` (bool). Missing optional fields fall back to deterministic
-  defaults in `core/ballistics.py` / `rules/combat_ballistics.gd`
+  `recoil_horizontal_bias` (-1..1), `recoil_recovery`, `recoil_growth`,
+  `spread_hip`, `spread_ads`, `spread_move`, `spread_bloom`, `spread_max`,
+  `spread_recovery`, `falloff_start`, `falloff_min` (0..1), `pellet_count`
+  (int >= 1), `automatic` (bool), plus projectile exterior ballistics fields:
+  `bullet_speed` (> 0 m/s), `bullet_gravity` (> 0 m/s^2), `bullet_drag`
+  (>= 0 1/s), `projectile_lifetime` (> 0 s) and `projectile_range` (> 0 m).
+  Missing optional fields fall back to deterministic defaults in
+  `core/ballistics.py` / `rules/combat_ballistics.gd`
 - `enemies.json` - enemies keyed by id (`german_soldier`, `german_sergeant`,
   `german_machine_gunner`, `ally_soldier`, `ally_sergeant`); each has id,
   faction, name, type, positive health, numeric armor_value, movement stats

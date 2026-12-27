@@ -54,14 +54,14 @@
   hold RMB ADS for tighter spread/lower recoil, move/crouch (if supported) to compare
   spread bloom; let recoil recover to the original aim. No viewmodel clipping through
   the sight picture; MG carry handle should disappear only during ADS and return.
-- Aim for enemy head, torso, arms and legs: verify headshots kill standard infantry reliably with rifles, limb hits deal less damage,
-  armored sergeants can survive a low-roll headshot, walls block shots, corpses/dead enemies ignore hits,
-  only confirmed hits flash a brief centered `X` hit marker (rust body / amber headshot) that fades, and the
-  hit feed text reflects the zone.
+- Projectile ballistics: verify no weapon deals damage on the trigger frame; bullets travel visibly as streaks and hits/impact FX/event-feed/kill text appear when the round arrives. Check pistol/shotgun rounds drop noticeably more than rifle/MG rounds at long range (aim high for 150 m+ pistol shots; shotgun 8 pellets spread and drop), MG streams sequential rounds, and walls/cover/ground stop projectiles. Each weapon should feel distinct in climb/bias/recovery and spread, and ADS reduces recoil/spread without changing the base mouse look.
+- Aim for enemy head, torso, arms and legs: verify headshots kill standard infantry reliably with long guns, limb hits deal less damage, armored sergeants can survive a low-roll headshot, walls/cover stop delayed projectiles, corpses/dead enemies ignore hits, only confirmed impacts flash the brief centered `X` hit marker (rust body / amber headshot), and hit-feed text reflects the zone.
 - Imported 3D visuals: player/ally/enemy models, view/world weapons, props,
   objective/extraction landmarks, muzzle flash, reload/casings, hit FX.
 - Optional co-op (LAN, 2 PCs): Host/Join in Lobby, lock in, start mission,
-  objective/extract/fail sync, disconnect handling.
+  objective/extract/fail sync, disconnect handling, and both players firing
+  (verify remote shots show moving tracers/impacts, damage/hit feedback matches
+  host, and rate/ammo/dead shooters cannot keep firing).
 
 ## Known limitations (early build)
 
@@ -70,7 +70,7 @@
 - Co-op is real ENet LAN (no matchmaking/reconnect/full gameplay replication).
   Automated headless ENet smoke passes; manual 2-PC LAN validation is pending.
 - Enemy AI is basic (chase/strafe/ranged/contact); no pathfinding/cover/squad tactics.
-- Character/weapon animation and environment polish are ongoing; recoil/spread/hit-zone tuning is implemented in data and automated tests, but physical-mouse feel, ADS sight-picture readability, hit-marker/scope-overlay visibility and per-weapon TTK still need manual playtest tuning on reference hardware.
+- Character/weapon animation and environment polish are ongoing; per-weapon recoil/spread/bias, projectile speed/gravity/drop/drag/travel-time impacts (no hitscan damage), ADS sight-picture/scope-overlay readability, brief hit-marker visibility and TTK are implemented in data and automated tests, but physical-mouse feel, projectile readability, scope overlay and per-weapon TTK still need manual playtest tuning on reference hardware. Enemy return fire remains a simplified line-of-sight attack rather than projectile ballistics.
 - No audio/music/SFX or tutorial.
 - Updater hidden launch/status/timeout logic is covered by automated tests and
   local marker/fixture probes; a full self-update + auto-relaunch against a real
