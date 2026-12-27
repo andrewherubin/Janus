@@ -1,6 +1,6 @@
 extends "res://tests/framework/test_case.gd"
 
-## Playable 1 km terrain elevation, grounding, seam, parity and budget checks.
+## Playable 2 km terrain elevation, grounding, seam, parity and budget checks.
 
 const MissionScript = preload("res://game/src/ui/mission.gd")
 const TerrainHeightScript = preload("res://game/src/rules/terrain_height.gd")
@@ -44,8 +44,8 @@ func test_elevation_model_is_deterministic_finite_and_sector_distinct() -> void:
 	assert_true(max_grade >= 20.0 and max_grade <= 35.0, "elevation max grade should stay traversable")
 	var min_h := 1000000.0
 	var max_h := -1000000.0
-	for iz in range(-8, 9):
-		for ix in range(-8, 9):
+	for iz in range(-16, 17):
+		for ix in range(-16, 17):
 			var x := float(ix) * 64.0
 			var z := float(iz) * 64.0
 			var h := first.height_at(x, z)
@@ -104,8 +104,8 @@ func test_site_anchors_routes_and_grid_stay_within_grade_limits() -> void:
 			assert_less_equal(model.slope_degrees_at(px, pz), max_grade + 0.5, "road %s should stay graded" % str(road.get("id", "")))
 	# Dense 16 m grid traversal check over the full playable 1 km square.
 	var worst_grade := 0.0
-	for iz in range(-32, 33):
-		for ix in range(-32, 33):
+	for iz in range(-64, 65):
+		for ix in range(-64, 65):
 			var x := float(ix) * 16.0
 			var z := float(iz) * 16.0
 			var h := model.height_at(x, z)
@@ -116,13 +116,15 @@ func test_site_anchors_routes_and_grid_stay_within_grade_limits() -> void:
 	assert_greater(worst_grade, 5.0, "playable terrain should carry real slopes")
 	var max_h := -1000.0
 	var min_h := 1000.0
-	for iz in range(-16, 17):
-		for ix in range(-16, 17):
+	for iz in range(-32, 33):
+		for ix in range(-32, 33):
 			var h2 := model.height_at(ix * 32.0, iz * 32.0)
 			max_h = maxf(max_h, h2)
 			min_h = minf(min_h, h2)
 	assert_greater(max_h - min_h, 15.0, "relief range should be readable across sectors")
-	assert_greater(model.pond_water_level(), model.height_at(123.2, 252.0), "pond water should sit above the carved basin floor")
+	var pond_data: Dictionary = layout.get("pond", {})
+	var pond_pos: Vector3 = pond_data.get("center", Vector3.ZERO)
+	assert_greater(model.pond_water_level(), model.height_at(pond_pos.x, pond_pos.z), "pond water should sit above the carved basin floor")
 
 
 func test_terrain_height_parity_fixture_matches_python_reference() -> void:
@@ -154,8 +156,8 @@ func test_playable_terrain_mesh_collision_and_outer_seam() -> void:
 		assert_true(playable.mesh is ArrayMesh)
 		if playable.mesh != null:
 			var aabb := playable.mesh.get_aabb()
-			assert_in_delta(aabb.size.x, 1024.0, 0.5)
-			assert_in_delta(aabb.size.z, 1024.0, 0.5)
+			assert_in_delta(aabb.size.x, 2048.0, 0.5)
+			assert_in_delta(aabb.size.z, 2048.0, 0.5)
 			assert_greater(aabb.position.y, -10.0)
 			assert_greater(aabb.size.y, 12.0, "playable terrain mesh should carry the sector relief")
 		assert_true(playable.material_override is ShaderMaterial)
@@ -173,26 +175,26 @@ func test_playable_terrain_mesh_collision_and_outer_seam() -> void:
 			assert_true(col.shape is ConcavePolygonShape3D)
 			if col.shape is ConcavePolygonShape3D:
 				var face_count := (col.shape as ConcavePolygonShape3D).get_faces().size() / 3
-				assert_greater_equal(face_count, 30000, "trimesh collision should cover the full 1 km heightfield")
+				assert_greater_equal(face_count, 30000, "trimesh collision should cover the full 2 km heightfield")
 				assert_less_equal(face_count, 200000, "collision mesh should stay within a sane budget")
 	var outer := mission.get_node_or_null("OuterTerrain") as MeshInstance3D
 	assert_is_not_null(outer)
 	if outer != null and outer.mesh != null:
 		var oaabb := outer.mesh.get_aabb()
-		assert_greater_equal(oaabb.size.x, 1500.0)
-		assert_greater_equal(oaabb.size.z, 1500.0)
+		assert_greater_equal(oaabb.size.x, 3000.0)
+		assert_greater_equal(oaabb.size.z, 3000.0)
 	for edge_point in [
-		Vector2(512.0, 0.0), Vector2(-512.0, 0.0), Vector2(0.0, 512.0), Vector2(0.0, -512.0),
-		Vector2(512.0, 512.0), Vector2(-512.0, 310.0), Vector2(240.0, -512.0), Vector2(-512.0, -512.0),
+		Vector2(1024.0, 0.0), Vector2(-1024.0, 0.0), Vector2(0.0, 1024.0), Vector2(0.0, -1024.0),
+		Vector2(1024.0, 1024.0), Vector2(-1024.0, 620.0), Vector2(480.0, -1024.0), Vector2(-1024.0, -1024.0),
 	]:
 		assert_in_delta(mission._outer_terrain_height(edge_point.x, edge_point.y), terrain.height_at(edge_point.x, edge_point.y), 0.0001, "outer terrain must meet playable edge at %s" % str(edge_point))
 		assert_less_equal(mission._outer_terrain_height(edge_point.x * 0.9, edge_point.y * 0.9), terrain.height_at(edge_point.x * 0.9, edge_point.y * 0.9) + 0.001)
-	assert_greater(mission._outer_terrain_height(700.0, 0.0), terrain.height_at(512.0, 0.0) + 3.0)
+	assert_greater(mission._outer_terrain_height(1300.0, 0.0), terrain.height_at(1024.0, 0.0) + 3.0)
 	var wall_count := 0
 	for child in mission.get_children():
 		if child is StaticBody3D and str(child.name).begins_with("BoundaryWall_"):
 			wall_count += 1
-	assert_eq(wall_count, 32, "boundary wall segments should still enclose +-512 m")
+	assert_eq(wall_count, 32, "boundary wall segments should still enclose +-1024 m")
 	mission.free()
 
 
@@ -317,6 +319,6 @@ func test_terrain_build_is_cached_bounded_and_headless_fast() -> void:
 		assert_true(first_playable.mesh == second_playable.mesh, "playable terrain mesh geometry should be cached across missions")
 	if first_outer != null and second_outer != null:
 		assert_true(first_outer.mesh == second_outer.mesh, "outer terrain mesh geometry should be cached across missions")
-	assert_less_equal(first.get_child_count(), 1600, "world graph budget should stay bounded with elevation")
+	assert_less_equal(first.get_child_count(), 2000, "world graph budget should stay bounded with elevation")
 	second.free()
 	first.free()

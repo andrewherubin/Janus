@@ -153,9 +153,9 @@ func test_mission_resolution_uses_bound_contract_mission() -> void:
 	var mission = MissionScript.new()
 	mission._setup_mission_def()
 	assert_eq(str(mission._mission_def.get("id", "")), "wwii_supply_raid")
-	assert_eq(str(mission._mission_def.get("name", "")), "Supply Raid")
+	assert_eq(str(mission._mission_def.get("name", "")), "Vire Rail Yard Raid")
 	assert_true(mission._mission_enemy_summary().contains("German Sergeant"))
-	assert_eq(mission._mission_setting(), "Vire rail siding supply depot, Normandy")
+	assert_eq(mission._mission_setting(), "Vire rail marshalling yard, Normandy")
 	mission.free()
 
 
@@ -179,7 +179,7 @@ func test_mission_hud_shows_bound_mission_name_and_enemy_composition() -> void:
 	mission._setup_mission_def()
 	var header_lines: Array[String] = mission._mission_header_lines()
 	var header_text := "\n".join(header_lines)
-	assert_true(header_text.contains("Supply Raid"))
+	assert_true(header_text.contains("Vire Rail Yard Raid"))
 	assert_true(header_text.contains("Enemy composition:"))
 	assert_true(header_text.contains("German Infantry"))
 	mission.free()

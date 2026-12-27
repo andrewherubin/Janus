@@ -17,7 +17,7 @@ so characters and environments must stay era-agnostic: no baked-in futuristic
 props in the shared landscape, and no WWII-only styling on the reusable
 character base.
 
-The shared 1 km battlefield reads as a believable semi-rural/industrial
+The shared 2 km historically inspired battlefield reads as a believable semi-rural/industrial
 European theater that can carry WWII missions now and be re-dressed for other
 eras through layered, swap-friendly dressing instead of changing the base
 terrain or character silhouettes.
@@ -63,7 +63,7 @@ Rules:
 - Fog and haze are restrained: thin horizontal haze for depth at distance,
   subtle ground mist banks (density capped low), aerial perspective on far
   hills; visibility of nearby buildings, foliage and terrain detail must stay
-  readable. Weather fog density stays clamped to 0.0003-0.002 for the 1 km map
+  readable. Weather fog density stays clamped to 0.0003-0.002 for the 2 km map
   (do not let a preset force heavy washout).
 - World text is contextual, not permanent: enemy name/HP labels appear only
   when aimed at/recently damaged/near, objective/extraction 3D labels wait
@@ -163,4 +163,23 @@ Implemented via the locally committed CC0 rigged era-character pool (see
   delete probe files before commit.
 - Budget: committed environment assets stay under 150 MiB
   (`budget.max_total_bytes = 157286400`), 1K textures, per-file cap 32 MiB,
-  and MultiMesh scatter stays under the 3300-instance 1 km cap.
+  and MultiMesh scatter stays under the 9000-instance 2 km cap (pre-2 km baseline was 3300).
+
+
+---
+
+## 2 km Historical POI Note (2026-12-27)
+
+The shared 2048 m x 2048 m battlefield keeps the same muted, grounded semi-real
+WWII palette and capped scatter budgets while adding historically inspired,
+fictionally compressed POIs: a Sainte-Mère-Église/Carentan-style town square,
+Pointe du Hoc/Hill 314-style battery ridge, Vire-style rail marshalling yard and
+La Fière-style flooded causeway/farmstead, linked by a walled crossroads hamlet,
+six small farms, hedgerow field boundaries, orchard rows, bocage rings and cached
+conforming ground overlays. Forward+ probes at 1600x900 were captured for each
+POI (overview, approach, landmark, interior), crossroads/rural samples and an
+aerial overview: buildings, roads, rails, water, walls and scatter read grounded
+and coherent; field/mud overlays remain somewhat planar at close range, hub road
+ribbons overlap at the central star junction, and town/church walls use simple
+brick/stone tints rather than bespoke masonry. Manual reference-GPU perf QA is
+still pending.

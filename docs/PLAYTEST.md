@@ -118,8 +118,10 @@ recovery, New/Delete profile, tutorial re-arm and read-only diagnostics export.
 Boot -> Hub/recruit 3D mercenary -> Armory/contract/loadout -> Deploy ->
 mission briefing -> assault objectives (`capture` then `extract`) -> optional
 hold-`E` counterattack defense for +25% mission/player XP -> Results/debrief
--> Hub/next contract. Four WWII contracts bind to four sectors of one shared
-1 km battlefield. Permadeath is permanent; saves are local-only.
+-> Hub/next contract. Four WWII contracts bind to four large historically inspired POIs
+(Sainte-Mère-Église town square, Pointe du Hoc battery ridge, Vire rail
+marshalling yard, La Fière causeway/farmstead) on one shared 2 km x 2 km
+battlefield. Permadeath is permanent; saves are local-only.
 
 ## Automated local QA
 
@@ -256,7 +258,7 @@ These items cannot be fully automated and need a human pass. Record build
       headshots; only confirmed impacts flash the brief hit marker; event feed
       reflects zone kills. (Enemy return fire is telegraphed deterministic
       accuracy/bursts, not projectile simulation — known limitation.)
-- [ ] Each of the 4 contracts picks its own sector/weather; objectives are
+- [ ] Each of the 4 contracts picks its own large POI/weather; objectives are
       `capture` (clear local garrison + hold E) then `extract`; optional
       counterattack defense (3 waves) is host-authoritative and grants +25%
       mission/player XP when fully repelled; early extraction forfeits it.
@@ -265,9 +267,9 @@ These items cannot be fully automated and need a human pass. Record build
       relaunch behave truthfully. (Runtime co-op revive enforces Support-only/
       25-health cost/heal cap; player-side incoming armor/downed threshold
       parity and equipment economy are incomplete — known gaps.)
-- [ ] All four sectors/weather presets render as distinct places; roads,
+- [ ] All four POIs/weather presets render as distinct places; roads,
       fields, water, bridges, buildings/interiors, props, spawns, objectives,
-      extraction, and markers sit on the terrain; remote sectors stream in on
+      extraction, and markers sit on the terrain; remote POIs stream in on
       approach. Check reference-hardware visuals separately (below).
 
 ### 3. Installer and updater (clean Windows PC if possible)
@@ -307,7 +309,7 @@ These items cannot be fully automated and need a human pass. Record build
 - [ ] Host sees copyable address; both see player list/ready/version chips;
       wrong-version client and a post-start late join are rejected with clear
       errors without breaking the existing session.
-- [ ] Both load the same contract/sector; movement/yaw, enemy damage/death,
+- [ ] Both load the same contract/POI; movement/yaw, enemy damage/death,
       objectives, extraction, fail/abort, and Results stay consistent with no
       split-brain.
 - [ ] Client cannot deal damage/complete objectives/extract/revive when
@@ -327,7 +329,7 @@ no sustained drops below 30 fps during peak ambient battle/FX. This has not
 been measured yet.
 
 - [ ] Record hardware/driver/build, renderer Forward+ (Vulkan), and resolution.
-- [ ] Measure FPS/frame-time entering each of the four sectors, during heavy
+- [ ] Measure FPS/frame-time entering each of the four POIs, during heavy
       ambient battle/counterattack waves, rain/weather presets, and inside
       enterable buildings; note dips and load/startup time (target <30 s on
       SSD excluding first import).
@@ -373,7 +375,7 @@ volume/mute persistence; check the log for audio/import warnings. Record
 Please include:
 
 - Build `VERSION` and short git SHA (shown on Boot screen and in `VERSION`).
-- What you did (solo or LAN; mission/sector; controls/settings).
+- What you did (solo or LAN; mission/POI; controls/settings).
 - What happened vs expected; screenshots/video if possible.
 - Save/local diagnostics path and contents when relevant:
   `%APPDATA%\Godot\app_userdata\Janus` (or output of

@@ -24,17 +24,17 @@ not present yet (inline validators remain the schema).
 - `enemies.json` - enemies keyed by id (`german_soldier`, `german_sergeant`,
   `german_machine_gunner`, `ally_soldier`, `ally_sergeant`); each has id,
   faction, name, type, positive health, numeric armor_value, movement stats
-- `maps.json` - shared map `wwii_shared_front` (Normandy Crossroads):
+- `maps.json` - shared map `wwii_shared_front` (Normandy 1944: Cotentin Crossroads):
   - `id`, `era`, `name`, `description`
-  - `half_extent` (512 m playable half-extent; 1024 m x 1024 m playable map),
-    `ground_size` (1028 m ground data footprint), `outer_terrain_extent`
-    (768 m half-extent outer visual heightfield = 1536 m x 1536 m, boundary
-    blended into the playable height), `outer_terrain_step` (16 m)
+  - `half_extent` (1024 m playable half-extent; 2048 m x 2048 m playable map),
+    `ground_size` (2052 m ground data footprint), `outer_terrain_extent`
+    (1536 m half-extent outer visual heightfield = 3072 m x 3072 m, boundary
+    blended into the playable height), `outer_terrain_step` (32 m)
   - optional `elevation` (when absent, map resolves as flat legacy terrain;
     when present it is validated):
-    - `cell_size` (4..16 m; current 8 m playable heightfield mesh/collision
-      cache grid), `base_height` (-20..20), `max_grade_degrees` (20..35;
-      current 34)
+    - `cell_size` (4..16 m; current 16 m playable heightfield mesh/collision
+      cache grid -> 128 x 128 quads / 32,768 triangles), `base_height` (-20..20;
+      current 2.6), `max_grade_degrees` (20..35; current 34)
     - `rolling`: `{amplitude (0..8), scale_x, scale_z, diagonal_scale
       (0.001..0.03), phase_x, phase_z, phase_diag (-6.2832..6.2832)}`
     - `hills`: non-empty list of `{id (unique), center: [x, z], radius
@@ -50,17 +50,19 @@ not present yet (inline validators remain the schema).
     - `pads` (optional list of explicit graded pads): `{id (unique), center:
       [x, z], radius (1..120), falloff (1..120)}`; site centers and every
       staging/objective/extraction/enemy/reinforcement anchor also derive a
-      flat pad from `pad_radii` (`center` 38, `staging` 22, `objective` 14,
-      `extraction` 12, `spawn` 4.5) with `pad_falloff_factor` (1..3; default
-      1.4)
+      flat pad from `pad_radii` (`center` 52, `staging` 26, `objective` 16,
+      `extraction` 15, `spawn` 5.5 in the shipped map) with
+      `pad_falloff_factor` (1..3; shipped 1.5)
     - roads grade across their corridor to the centerline terrain profile;
       terrain height = rolling base + hills - depressions -> pond/creek carve
       -> sorted road blending -> sorted pad flattening (target height sampled
       from the un-graded base at each pad center)
   - `crossroads`: `{center: [x, z], name, description}` central hub/signage
+  - `hamlets` (optional list): `{id (unique), name, center: [x, z], yaw}`
+    deterministic rural farm/hamlet anchors validated in bounds (6 shipped)
   - `roads`: list of `{id, from: [x, z], to: [x, z], width}` (unique ids,
-    endpoints within map bounds, positive width); 24 segments connect all
-    sectors and the central crossroads
+    endpoints within map bounds, positive width); 67 segments connect all
+    sectors, the central crossroads and the hamlets
   - `fields`: list of `{center: [x, z], size: [w, d], yaw, kind}` where kind
     is one of `field_olive`, `field_dry`, `field_green`
   - `mud_patches` / `puddles`: lists of `{center: [x, z], size: [rx, rz], yaw}`
@@ -116,14 +118,22 @@ not present yet (inline validators remain the schema).
     legacy fallback marks `assault_enabled = false`, uses site enemy spawns as
     garrison and has no defense waves.
 
-Current WWII site/mission mapping:
+Current WWII site/mission mapping (historically inspired, fictionally
+compressed; see `docs/design/HISTORICAL_MAP_REFERENCE.md`):
 
-| Mission | Site | Weather |
-|---------|------|---------|
-| `wwii_patrol` | `village_outskirts` (-330, 291) | `overcast_dawn` |
-| `wwii_strongpoint` | `hill_strongpoint` (-73, -347) | `mud_rain` |
-| `wwii_supply_raid` | `supply_depot` (347, -314) | `dusk_ember` |
-| `wwii_woodland_ambush` | `woodland_bridge` (319, 314) | `misty_dawn` |
+| Mission | Mission name | Site (radius) | Weather |
+|---------|------|---------|---------|
+| `wwii_patrol` | Sainte-Mère-Église Sweep | `village_outskirts` (-560, 520), 390 m | `overcast_dawn` |
+| `wwii_strongpoint` | Pointe du Hoc Battery Raid | `hill_strongpoint` (-560, -540), 400 m | `mud_rain` |
+| `wwii_supply_raid` | Vire Rail Yard Raid | `supply_depot` (550, -530), 395 m | `dusk_ember` |
+| `wwii_woodland_ambush` | La Fière Causeway Ambush | `woodland_bridge` (560, 540), 395 m | `misty_dawn` |
+
+Shipped map/POI counts: 2048 m x 2048 m playable (`half_extent` 1024), 16 m
+elevation cells, 20 hills / 6 depressions / 83 graded pads, 67 roads, 47 fields,
+23 mud patches, 52 craters, 35 puddles, 6 hamlets, 18-point creek + marsh pond,
+4 POIs with 10-11 enterable buildings each (41 placed across the map, built per
+active/streamed sector), 18-defender assault garrisons. Legacy maps without
+`elevation`/`hamlets` still validate.
 
 ## Loaders (`game/src/content/loaders.py`)
 
@@ -160,12 +170,13 @@ Current WWII site/mission mapping:
 - `tests/unit/content_service_test.gd`, `tests/unit/map_site_layout_test.gd`,
   `tests/unit/map_elevation_test.gd`
 - `game/tests/parity/terrain_height_cases.json` (Python/GDScript terrain height
-  parity fixture)
+  parity fixture; 33 cases covering sector centres, staging/extraction/objectives,
+  pond/creek, ridges, hamlets and map edges)
 - `tools/check_architecture.py` also checks JSON parseability/non-empty roots
 
 ## Planned (Not Implemented)
 
 - JSON Schema definitions under `game/schemas/` and schema-validator enforcement
 - Additional era/objective content and data-driven encounter-table schema
-- Larger-map (multi-kilometre) chunked terrain streaming/vehicles (deferred;
-  see ADR-0006)
+- Multi-kilometre chunked terrain streaming/vehicles beyond the current 2 km
+  shared map (deferred; see ADR-0006)

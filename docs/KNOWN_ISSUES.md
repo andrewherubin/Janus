@@ -50,9 +50,13 @@ playable solo and over local ENet LAN, but the following gaps are known.
   equipment mission effects. Specializations currently grant documented
   stacking +5%/+10% mission-XP bonuses with unlock visibility only; there is
   no specialization selection UI or active ability yet.
-- **Objectives/content:** four WWII contracts exist across four sectors on one
-  shared 1 km map, using `capture` and `extract` objectives plus an optional
-  hold-`E` three-wave defense bonus. Additional data-driven objective kinds
+- **Objectives/content:** four WWII contracts exist across four large,
+  fictionally compressed historically inspired POIs (Sainte-Mère-Église town
+  square, Pointe du Hoc battery ridge, Vire rail marshalling yard, La Fière
+  causeway/farmstead) on one shared 2 km x 2 km battlefield with 18-defender
+  garrisons, 41 enterable buildings, 576 collidable props and 8,276-8,660
+  MultiMesh instances, using `capture` and `extract` objectives plus an
+  optional hold-`E` three-wave defense bonus. Additional data-driven objective kinds
   (plant/destroy, retrieve, rescue, etc.), encounter scripts, and JSON Schema
   files are not implemented. Ancient/medieval records in `eras.json` are
   data-only and explicitly deferred/non-playable; they appear in content
@@ -76,10 +80,14 @@ playable solo and over local ENet LAN, but the following gaps are known.
   The checked-in `site/Janus-Setup.exe` must be rebuilt whenever
   `tools/installer/Installer.cs` changes (see `docs/RELEASE_CHECKLIST.md`).
 - **Performance/visual QA:** Forward+ presentation, procedural/CC0 PBR assets,
-  elevation terrain, interiors, weather, and particle/mesh budgets have
-  automated structural tests and local render probes, but no measured
-  reference-hardware 1080p 60 fps baseline/soak trace exists. Manual visual QA
-  of the 1 km map/sectors at gameplay resolution is still pending.
+  2 km elevation terrain, 41 enterable buildings, weather, and particle/mesh/
+  MultiMesh budgets (<=9000 / graph <=3000) have automated structural tests and
+  local Forward+ probes across all four POIs, but no measured reference-
+  hardware 1080p 60 fps baseline/soak trace exists. Manual visual QA of the 2 km
+  map/POIs at gameplay resolution is still pending; known polish gaps are
+  planar field/mud overlays in close-up, heavy road-ribbon overlap at the
+  central star junction, simplified boxy bunker/rail geometry, brick-tinted
+  church walls and dark marsh water.
 - **Save/profile management:** single local profile policy only; atomic
   writes/automatic backup recovery and the in-game `Profile / Saves &
   Diagnostics` screen (paths, load status, backup restore, new/delete profile,

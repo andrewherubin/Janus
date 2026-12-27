@@ -10,13 +10,17 @@
 ### What this build includes
 
 - Playable Godot 4.8 Forward+ client: Boot, Hub, Armory, Lobby, Mission,
-  Results, Settings, local save/load, and a shared 1 km battlefield with four
-  data-defined mission sectors, deterministic elevation heightfield, weather
-  presets, PBR/CC0 environment and character assets, enterable buildings,
+  Results, Settings, Profile, local save/load, and a shared 2 km x 2 km
+  historically inspired battlefield with four large POIs (Sainte-Mère-Église
+  town square, Pointe du Hoc battery ridge, Vire rail marshalling yard, La
+  Fière causeway/farmstead), deterministic 16 m elevation heightfield, weather
+  presets, PBR/CC0 environment and character assets, 41 enterable buildings,
   ambient two-sided battlefield simulation, and grounded visuals.
-- Four WWII contracts bound to distinct sectors/weather/objective descriptions,
-  each with a local assault garrison, `capture` -> `extract` objectives, and an
-  optional host-authoritative three-wave defense for a +25% XP bonus.
+- Four WWII contracts bound to distinct large POIs (Sainte-Mère-Église Sweep,
+  Pointe du Hoc Battery Raid, Vire Rail Yard Raid, La Fière Causeway Ambush),
+  weather presets and objective descriptions, each with an 18-defender local
+  assault garrison, `capture` -> `extract` objectives, and an optional
+  host-authoritative three-wave defense for a +25% XP bonus.
 - Five weapons with deterministic recoil/spread/ADS handling, real projectile
   travel with gravity/drag and swept-collision impacts (no hitscan damage),
   shotgun pellets, MG automatic fire, data-driven fire modes

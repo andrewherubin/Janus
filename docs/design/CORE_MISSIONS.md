@@ -54,7 +54,7 @@ two-sided Allied-vs-German battle (`game/src/rules/battlefield_rules.gd`,
 `game/src/ui/battlefield_runtime.gd`, see `docs/design/LIVING_BATTLEFIELD.md`):
 
 1. `<contract_id>_obj_1` — `capture` at the mission's sector-local fortified
-   assault position. First clear the 14-defender local garrison (mission
+   assault position. First clear the 18-defender local garrison (mission
    `assault.garrison_positions`, mission-tier composition cycling
    `enemy_ids`), then hold E at the position for 3 s to seize it.
 2. `<contract_id>_obj_2` — `extract`. Extraction unlocks immediately after the

@@ -265,7 +265,7 @@ Enemy-local hit shapes (target origin at capsule center, ~0.7 m above feet):
   return/reset when the player leaves the leash. Counterattack wave units
   advance toward the captured position within a 76 m leash. They no longer
   beeline across the map from far sectors.
-- Mission force remains the sole player-projectile target set; the 14-defender
+- Mission force remains the sole player-projectile target set; the 18-defender
   local assault garrison plus optional 4/5/6 defense waves are scoped to the
   mission sector and objective completion never depends on map-wide ambient
   groups.

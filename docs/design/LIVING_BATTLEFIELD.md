@@ -8,7 +8,7 @@ reference-hardware performance profiling and manual co-op visual QA are still pe
 
 ## Goals
 
-- The shared 1 km map is an ongoing Allied-vs-German battle independent of the player:
+- The shared 2 km historically inspired map (five scaled hotspots, 20 squads, 60 combatants) is an ongoing Allied-vs-German battle independent of the player:
   every mission sector and the central crossroads has opposing squads fighting,
   taking casualties, calling local replacements and contesting control even while the
   player is far away or in another sector.
@@ -76,7 +76,7 @@ dictionary; no engine nodes, no wall-clock time, no randomness outside the seede
 - Visible/audible feedback: muzzle flash timers, recoil, hit flinch, pooled tracer
   streaks/muzzle puffs near the camera, capped battle corpses (max 14, oldest freed),
   and rate-limited HUD event-feed messages such as "Allied squad engaging at
-  Sainte-Colombe Village", "German reserves commit at ...", or "Allied forces seize ...".
+  Sainte-Mère-Église Town Square", "German reserves commit at ...", or "Allied forces seize ...".
   Ambient shot FX are rate-limited to 3 per tick within 135 m and skipped when the
   mission is not in the scene tree (headless rules-only tests).
 - Obstacle fallback: actors follow rule positions with short physics ray probes
@@ -217,7 +217,7 @@ Each of the four missions in `game/data/missions.json` has:
   autonomous casualties, multi-sector evolution, reinforcement/control flip, full and
   compact snapshot round trips, LOD activation/deactivation/cleanup, client no-step,
   corpse/actor caps.
-- `tests/unit/mission_assault_defense_test.gd`: 14-defender local garrison and
+- `tests/unit/mission_assault_defense_test.gd`: 18-defender local garrison and
   data-driven defense for all missions, capture gate, immediate-extract base rewards,
   defense start gating, escalating waves/repel/bonus applied once, early-exit no bonus,
   bounded aggro/leash/gunfire alert/counterattack advance, host snapshot round trip
@@ -229,7 +229,7 @@ Each of the four missions in `game/data/missions.json` has:
   client bleed-out display countdown.
 - `tests/unit/map_site_layout_test.gd`, `map_elevation_test.gd`,
   `mission_realism_test.gd`, `mission_hud_test.gd`, `mission_rules_test.gd` updated
-  for the two-objective assault flow and 14-defender garrison; HUD tests cover
+  for the two-objective assault flow and 18-defender garrison; HUD tests cover
   extraction-marker staging/visibility, no duplicate extract marker, safe-area
   marker clamping and real extraction pad world position.
 - Python `game/tests/integration/content/test_maps_missions_validation.py` covers the
