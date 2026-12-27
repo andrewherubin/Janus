@@ -19,6 +19,17 @@
 | Loading transition | Local player | Preloads local res:// assets/content with progress/status/timeout; never mutates mission/network authority; headless tests take immediate deterministic fast path; failure returns to command shell |
 | Diagnostics report / export | Local player | Generated from local profile/save/journal/save-status only; written to `user://diagnostics-*.json`; no uploads |
 
+## Next-Era (WW1) Ownership & Standards (Adopted 2026-12-27; Not Implemented)
+
+| Area | Owner (target WW1 design) | Rules / standards |
+|------|---------------------------|-------------------|
+| Era pivot standards/carryover | Project docs + validator | `docs/design/ww1_standards.json` is canonical; `tools/validate_standards.py` runs in `verify`; no WW1 system exists yet and must not be claimed implemented |
+| Save/profile migration (WW2 v2 -> WW1 v3) | Local player (host validates roster rules) | Preserve XP/level/settings/journal/names; deterministic identity/class remap per chosen Open Decision; archive old profile rather than silent wipe |
+| Sector/mission state (once implemented) | Host | Pure deterministic sector phase clock/barrage/wire/counterattack/relief rules (Python + GDScript parity); compact host snapshots (`sector_state`), clients apply only; protocol v3 |
+| Character/weapon/terrain/audio assets | Local repo provenance | Authored/CC0-PD defaults; LOD/tri/material budgets from `ww1_standards.json`; per-asset provenance manifest required; procedural placeholder art/audio forbidden as production |
+| Trench movement/interaction | Host rules + local presentation | Fire-step/ladder/vault/wire/dugout/grenade/bayonet/bolt/reload timings owned by pure rules; animation events are cosmetic; no timer-only action completion |
+| Quality gates | User + reviewers | Gate 0 decisions recorded in `WW1_VERTICAL_SLICE.md`; Gates 1-5 (Look-Dev, hero benchmarks, Rifle Feel Lab, slice lock, release readiness) must be signed off honestly |
+
 ## Implementation Mapping
 
 | Rule area | Implemented in | Notes |

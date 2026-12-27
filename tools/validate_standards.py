@@ -1,0 +1,251 @@
+"""Validate next-era standards manifest, docs and spike references."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from typing import Any, Dict, List
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+STANDARDS_PATH = "docs/design/ww1_standards.json"
+
+REQUIRED_DOCS: Dict[str, List[str]] = {
+    "docs/design/NEXT_ERA_CARRYOVER.md": [
+        "Carry Forward",
+        "Retire",
+        "Migration Rules",
+        "Open Decisions",
+    ],
+    "docs/design/WW1_QUALITY_STANDARDS.md": [
+        "Performance",
+        "Terrain",
+        "Characters",
+        "Weapons",
+        "Animation",
+        "Audio",
+        "Licensing",
+    ],
+    "docs/design/WW1_VERTICAL_SLICE.md": [
+        "Juniper Trench",
+        "Ancre",
+        "Look-Dev",
+        "Build Order",
+    ],
+}
+REQUIRED_SPIKES = [
+    "docs/spikes/WW1_CORE_GAMEPLAY.md",
+    "docs/spikes/WW1_TERRAIN_MAP.md",
+    "docs/spikes/REALISTIC_CHARACTERS.md",
+    "docs/spikes/REALISTIC_WEAPONS.md",
+    "docs/spikes/ANIMATION_FEEL.md",
+    "docs/spikes/REALISTIC_AUDIO.md",
+    "docs/spikes/RENDERING_PERFORMANCE.md",
+]
+REQUIRED_AGENT_LINKS = [
+    "docs/design/NEXT_ERA_CARRYOVER.md",
+    "docs/design/WW1_QUALITY_STANDARDS.md",
+    "docs/design/WW1_VERTICAL_SLICE.md",
+    "docs/design/ww1_standards.json",
+]
+
+
+def _load_manifest(repo_root: Path) -> Dict[str, Any]:
+    return json.loads((repo_root / STANDARDS_PATH).read_text(encoding="utf-8"))
+
+
+def validate_standards(repo_root: Path | None = None) -> Dict[str, Any]:
+    root = repo_root or REPO_ROOT
+    errors: List[str] = []
+
+    manifest_path = root / STANDARDS_PATH
+    if not manifest_path.is_file():
+        return {"ok": False, "errors": [f"missing {STANDARDS_PATH}"], "summary": {}}
+    try:
+        data = _load_manifest(root)
+    except (OSError, json.JSONDecodeError) as exc:
+        return {"ok": False, "errors": [f"invalid {STANDARDS_PATH}: {exc}"], "summary": {}}
+
+    def expect(condition: bool, message: str) -> None:
+        if not condition:
+            errors.append(message)
+
+    expect(data.get("schema") == "janus-era-standards-v1", "schema must be janus-era-standards-v1")
+    expect(data.get("era_id") == "ww1", "era_id must be ww1")
+    expect(
+        data.get("status") == "adopted-standards-implementation-pending",
+        "standards status must truthfully say implementation pending",
+    )
+
+    frame = data.get("frame_budget_ms", {})
+    gpu_parts = (
+        frame.get("terrain_and_shadows", 0)
+        + frame.get("props_kit_ruins", 0)
+        + frame.get("characters_weapons_fx_ui", 0)
+    )
+    expect(gpu_parts <= frame.get("gpu_typical_max", 0), "GPU sub-budgets exceed gpu_typical_max")
+    expect(
+        frame.get("gpu_typical_max", 0) + frame.get("gpu_headroom_min", 0)
+        <= frame.get("target", 0) + 0.01,
+        "gpu_typical_max + gpu_headroom_min exceeds frame target",
+    )
+    expect(frame.get("p95_max", 99) <= 20.0, "p95 frame budget must stay near 60 fps")
+    expect(frame.get("cpu_physics_tick_max", 99) <= frame.get("cpu_typical_max", 0), "physics budget exceeds CPU budget")
+    expect(frame.get("mission_ready_warm_s_max", 99) <= frame.get("mission_ready_cold_s_max", 0), "warm load target exceeds cold")
+
+    render = data.get("render_budget", {})
+    draws = render.get("draw_calls", {})
+    expect(draws.get("main_pass_typical", 999) <= draws.get("main_pass_hard", 0), "main-pass draw target exceeds hard cap")
+    expect(draws.get("total_avg_high", 999) <= draws.get("total_peak_high", 0), "High draw avg exceeds peak")
+    expect(draws.get("total_peak_low", 999) <= draws.get("total_peak_medium", 0), "Low draw peak exceeds Medium")
+    expect(draws.get("total_peak_medium", 999) <= draws.get("total_peak_high", 0), "Medium draw peak exceeds High")
+    expect(render.get("primitives", {}).get("typical_max", 1) <= render.get("primitives", {}).get("peak_max", 0), "primitive typical exceeds peak")
+    expect(render.get("primitives", {}).get("peak_max", 0) <= 2500000, "primitive peak cap too high")
+    vram = render.get("texture_vram_mb", {})
+    expect(vram.get("textures_max", 1) <= vram.get("process_total_max", 0), "texture VRAM exceeds process VMEM")
+    expect(vram.get("terrain_max", 1) <= vram.get("textures_max", 0), "terrain VRAM exceeds texture VRAM")
+    expect(render.get("nodes", {}).get("scene_tree_max", 99999) <= 2500, "scene tree cap too high")
+    shadows = render.get("shadows", {})
+    expect(shadows.get("high_atlas_px") == 2048, "default High sun shadow atlas must be 2048")
+    expect(shadows.get("high_splits", 9) <= 2, "default High sun shadow splits must be <=2")
+    expect(shadows.get("ultra_atlas_px") == 4096, "Ultra shadow atlas should be 4096")
+    render_json = json.dumps(render)
+    expect("3000" not in render_json, "render budget must not keep 3000-node world graph target")
+
+    terrain = data.get("terrain", {})
+    expect(terrain.get("heightmap_resolution_m") == 0.5, "terrain heightmap resolution must be 0.5 m")
+    expect(terrain.get("heightmap_bits") == 16, "terrain heightmap must be 16-bit")
+    expect(terrain.get("shader_texture_samples_max", 99) <= 8, "terrain shader sample cap must be <=8")
+    expect(terrain.get("fragment_fbm_allowed") is False, "terrain fragment fbm must be disallowed")
+    expect(terrain.get("transparent_ground_overlay_layers_allowed") == 0, "transparent ground overlay layers must be 0")
+    expect(terrain.get("runtime_texture_max_px", 9999) <= 2048, "terrain runtime textures must stay <=2K")
+    expect(terrain.get("ssil_ssr_sdfgi_default") is False, "SSIL/SSR/SDFGI must be off by default")
+    expect(terrain.get("synchronous_world_build_allowed") is False, "synchronous world builds must be disallowed")
+    expect(
+        terrain.get("material_layers_hero_2k", 99) + terrain.get("material_layers_secondary_1k_max", 99)
+        <= terrain.get("material_layers_total_max", 0),
+        "terrain material layer totals inconsistent",
+    )
+    expect(terrain.get("terrain_tris_typical_max", 1) <= terrain.get("terrain_tris_worst_max", 0), "terrain typical tris exceed worst cap")
+    expect(terrain.get("trench_kit", {}).get("visible_multimesh_instances_max", 99999) <= 8000, "visible MultiMesh cap too high")
+
+    chars = data.get("characters", {})
+    expect(chars.get("skeleton_bones_min", 0) <= chars.get("skeleton_bones_max", 0), "character bone range invalid")
+    expect(chars.get("finger_bones") == 30, "character rig must reserve 30 finger bones")
+    expect(chars.get("skeleton_bones_min", 0) >= 50, "character skeleton minimum too low")
+    expect(chars.get("weights_per_vertex_max") == 4, "character skin weights must be capped at 4")
+    lod0 = chars.get("lod0_tris_target", [])
+    expect(len(lod0) == 2 and lod0[0] <= lod0[1] <= chars.get("lod0_tris_hard_cap", 0), "character LOD0 target invalid")
+    expect(chars.get("lod0_tris_hard_cap", 999999) <= 40000, "character LOD0 hard cap too high")
+    lods = chars.get("lod_tris", {})
+    expect(lods.get("lod1", [999, 0])[1] < lod0[1], "character LOD1 target must reduce triangles")
+    expect(lods.get("lod2", [999, 0])[1] < lods.get("lod1", [0, 999])[0], "character LOD2 target must reduce triangles")
+    expect(lods.get("lod3_or_impostor", [0, 0])[1] <= 2500, "character far LOD too heavy")
+    expect(chars.get("material_slots_target_max", 99) <= chars.get("material_slots_hard_max", 0), "character material target exceeds cap")
+    expect(chars.get("material_slots_hard_max", 99) <= 4, "character material hard cap too high")
+    expect(chars.get("roster_texture_vram_mib_max", 9999) <= 120, "character roster texture VRAM cap too high")
+    expect(chars.get("full_rate_animation_actors_max", 99) <= 12, "too many full-rate animated actors")
+    arms = chars.get("first_person_arms_tris_target", [])
+    expect(len(arms) == 2 and arms[1] <= chars.get("first_person_arms_tris_hard_cap", 0), "FP arm triangle budget invalid")
+
+    weapons = data.get("weapons", {})
+    hero = weapons.get("hero_lod0_tris_target", [])
+    expect(len(hero) == 2 and hero[0] <= hero[1] <= weapons.get("hero_lod0_tris_hard_cap", 0), "weapon hero triangle budget invalid")
+    expect(weapons.get("hero_lod0_tris_hard_cap", 999999) <= 45000, "weapon hero hard cap too high")
+    expect(weapons.get("lod1_tris", [99999, 0])[1] < hero[0], "weapon LOD1 not below hero LOD0")
+    expect(weapons.get("world_lod_tris", [99999, 0])[1] < weapons.get("lod1_tris", [0, 99999])[0], "weapon world LOD not below LOD1")
+    expect(weapons.get("material_slots_max", 99) <= 2, "hero weapon material slot cap must be <=2")
+    expect(weapons.get("procedural_obj_hero_allowed") is False, "procedural OBJ hero weapons must be disallowed")
+    expect(hero[1] + arms[1] <= weapons.get("first_person_assembly_tris_target_max", 0), "FP assembly target sum inconsistent")
+    expect(
+        weapons.get("hero_lod0_tris_hard_cap", 0) + chars.get("first_person_arms_tris_hard_cap", 0)
+        <= weapons.get("first_person_assembly_tris_hard_cap", 0),
+        "FP assembly hard cap inconsistent with weapon + arm hard caps",
+    )
+    expect(len(weapons.get("required_part_nodes", [])) >= 5, "weapon moving-part node contract incomplete")
+    expect(len(weapons.get("required_sockets", [])) >= 6, "weapon socket contract incomplete")
+
+    animation = data.get("animation", {})
+    expect(animation.get("clip_fps") == 30, "animation clips should be authored at 30 fps")
+    expect(animation.get("tracks_per_clip_max", 999) <= 100, "clip track cap too high")
+    expect(animation.get("animation_cpu_ms_max", 99) <= 1.0, "animation CPU budget too high")
+    expect(animation.get("gameplay_timing_authority") == "pure-deterministic-rules", "gameplay timing authority must be pure rules")
+    expect(animation.get("timer_only_action_completion_allowed") is False, "timer-only actions must be disallowed")
+    expect(animation.get("timer_only_actions_allowed") is None, "unexpected legacy animation key")
+    for key in ("ads_raise_s", "bolt_cycle_s"):
+        bounds = animation.get(key, [])
+        expect(len(bounds) == 2 and bounds[0] <= bounds[1], f"invalid animation timing range {key}")
+    expect(animation.get("foot_slide_m_max", 99) <= 0.05, "foot slide tolerance too loose")
+
+    audio = data.get("audio", {})
+    expect(audio.get("sample_rate_hz") == 48000, "audio sample rate must be 48 kHz")
+    expect(audio.get("bit_depth") == 16, "one-shot bit depth must be 16-bit")
+    expect(audio.get("one_shot_channels") == 1, "3D one-shots must be mono")
+    expect(audio.get("bed_format") == "stereo-ogg-vorbis", "ambience beds must be stereo OGG Vorbis")
+    expect(audio.get("storage_budget_mb", 0) <= 60, "audio storage budget must stay <=60 MB")
+    p0 = audio.get("p0_storage_mb", [])
+    expect(len(p0) == 2 and p0[1] <= audio.get("storage_budget_mb", 0), "P0 audio budget exceeds total")
+    expect(audio.get("master_true_peak_dbtp_max", 0) <= -1.0, "master true peak must be <=-1 dBTP")
+    expect(audio.get("voices_3d_max", 999) <= 64, "3D voice cap too high")
+    expect(audio.get("concurrent_streams_max", 999) <= 80, "concurrent stream cap too high")
+    expect(audio.get("synthetic_sine_ui_tones_allowed") is False, "synthetic sine UI tones must be disallowed")
+
+    licensing = data.get("licensing", {})
+    expect("CC0-1.0" in licensing.get("default_allowed", []), "CC0 must be default allowed license")
+    expect("Public Domain" in licensing.get("default_allowed", []), "public domain must be allowed")
+    expect(licensing.get("provenance_manifest_required") is True, "provenance manifest must be required")
+    expect(licensing.get("new_runtime_dependencies_allowed") is False, "new runtime deps must be disallowed")
+
+    for spike in data.get("source_spikes", []):
+        expect((root / spike).is_file(), f"missing spike report {spike}")
+    for spike in REQUIRED_SPIKES:
+        expect(spike in data.get("source_spikes", []), f"manifest missing spike {spike}")
+        expect((root / spike).is_file(), f"missing required spike {spike}")
+
+    for relative, terms in REQUIRED_DOCS.items():
+        path = root / relative
+        if not path.is_file():
+            errors.append(f"missing standards doc {relative}")
+            continue
+        text = path.read_text(encoding="utf-8")
+        for term in terms:
+            expect(term.lower() in text.lower(), f"{relative} missing required section/term {term!r}")
+        expect(STANDARDS_PATH in text, f"{relative} must reference {STANDARDS_PATH}")
+
+    agents_path = root / "AGENTS.md"
+    if agents_path.is_file():
+        agents_text = agents_path.read_text(encoding="utf-8")
+        for link in REQUIRED_AGENT_LINKS:
+            expect(link in agents_text, f"AGENTS.md must reference {link}")
+    else:
+        errors.append("missing AGENTS.md")
+
+    gates = data.get("quality_gates", [])
+    expect(len(gates) >= 6, "at least six quality gates required")
+    for gate in gates:
+        expect(bool(gate.get("id")) and bool(gate.get("criteria")), "quality gate missing id/criteria")
+
+    summary = {
+        "spikes": len(data.get("source_spikes", [])),
+        "gates": len(gates),
+        "era": data.get("era_id", ""),
+    }
+    return {"ok": not errors, "errors": errors, "summary": summary}
+
+
+def main() -> int:
+    result = validate_standards(REPO_ROOT)
+    if not result["ok"]:
+        for error in result["errors"]:
+            print(f"FAIL {error}")
+        return 1
+    summary = result["summary"]
+    print(
+        f"PASS next-era standards validation (era={summary['era']}, "
+        f"spikes={summary['spikes']}, gates={summary['gates']})"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

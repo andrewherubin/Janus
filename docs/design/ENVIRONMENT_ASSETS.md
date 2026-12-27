@@ -1,5 +1,11 @@
 # Environment Assets - Provenance, Budget and World Dressing
 
+> **Next-era note:** This document describes the current WW2 playtest build.
+> Binding WW1 next-era approach/quality/LOD standards live in
+> [`WW1_QUALITY_STANDARDS.md`](WW1_QUALITY_STANDARDS.md) and
+> [`NEXT_ERA_CARRYOVER.md`](NEXT_ERA_CARRYOVER.md).
+
+
 **Status:** Implemented (local CC0 assets + in-engine world/landscape pass)
 **Date:** 2026-12-26
 **Related:** `docs/design/UNIFIED_ART_STYLE.md`, `docs/design/GRAPHICS_TARGET.md`,

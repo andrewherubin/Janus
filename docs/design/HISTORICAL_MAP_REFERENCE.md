@@ -1,5 +1,11 @@
 # Historical Map Reference - Cotentin Crossroads (2 km)
 
+> **Next-era note:** This document describes the current WW2 playtest build.
+> Binding WW1 next-era approach/quality/LOD standards live in
+> [`WW1_QUALITY_STANDARDS.md`](WW1_QUALITY_STANDARDS.md) and
+> [`NEXT_ERA_CARRYOVER.md`](NEXT_ERA_CARRYOVER.md).
+
+
 **Status:** Design reference for the shared `wwii_shared_front` map (implemented in
 `game/data/maps.json`, `game/data/missions.json`, and the mission world builder).
 **Last updated:** 2026-12-27

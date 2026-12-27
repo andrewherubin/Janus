@@ -78,6 +78,10 @@ def verify() -> int:
             "Content validation",
             [sys.executable, str(REPO_ROOT / "tools" / "validate_content.py")],
         ),
+        (
+            "Next-era standards validation",
+            [sys.executable, str(REPO_ROOT / "tools" / "validate_standards.py")],
+        ),
     ]
 
     failed = False

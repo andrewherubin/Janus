@@ -12,6 +12,42 @@ Read it fully before editing. If instructions conflict, the stricter rule wins.
 5. `docs/context/COMMANDS.md` - exact local and CI commands
 6. `docs/context/STATE_OWNERSHIP.md` and `docs/context/CHANGE_MAP.md`
 7. `docs/V1_AUDIT.md` and `docs/V1_BACKLOG.md` - current V1 gap audit and prioritized backlog
+8. `docs/design/NEXT_ERA_CARRYOVER.md`, `docs/design/WW1_QUALITY_STANDARDS.md`,
+   `docs/design/WW1_VERTICAL_SLICE.md`, `docs/design/ww1_standards.json`, and
+   `docs/spikes/` - adopted WW1 next-era standards, carryover ledger, build order
+   and spike evidence
+
+## Next-Era (WW1) Standards (Binding)
+
+The project is pivoting its first era from WW2 to **WW1 Western Front (1916
+Somme/Ancre sector)**. The current shipped WW2 build remains the working
+playtest prototype until WW1 replacements pass the gates; do not describe WW1
+as implemented before code/assets/tests exist. All new-era work must obey:
+
+- **Carryover:** invariants, deterministic rules/parity, host authority, local
+  saves, `$0` recurring cost, roster/XP/contract patterns, release/update
+  tooling and asset governance carry forward. WW2 maps, POIs, mission chains,
+  camps, procedural hero art, 24-bone character GLBs, procedural gun OBJs and
+  generated synthetic audio are retired for the new era (archive, do not
+  polish).
+- **Quality/LOD limits:** numeric limits live only in
+  `docs/design/ww1_standards.json` (validated by `tools/validate_standards.py`
+  in `python tools/dev.py verify`). Key bar: reference GTX 1070 Ti at 1080p
+  60 fps High, <=13.5 ms typical GPU; compiled 0.5 m terrain with opaque baked
+  splat maps (<=8 samples, no fragment fbm/transparent ground overlays);
+  authored PBR characters with 50-65 bones/30 finger bones, LOD chain
+  (LOD0 25-35k tris, hard cap 40k, <=4 material slots); hero glTF weapons
+  (LOD0 25-38k tris, hard cap 45k, named moving parts/sockets, <=2 material
+  slots) with dedicated rigged FP arms (8-12k tris); AnimationTree/IK with
+  pure-rules timing and event-driven FX/audio; 48 kHz layered CC0/PD audio
+  (<=60 MB, Master <=-1 dBTP, directional/occluded/reverb zones); CC0/PD
+  provenance manifests for every committed external asset (CC-BY requires
+  written approval; no BBC RemArc/Sonniss/unverified packs; no paid cloud/paid
+  services/new runtime deps).
+- **Gates before scale:** record Gate 0 decisions in `WW1_VERTICAL_SLICE.md`,
+  then pass Gate 1 Look-Dev Lab and Gate 2/3 hero benchmarks + Rifle Feel Lab
+  before UI rewrite, broad content or 2 km map work. Never claim a milestone is
+  done without code/tests and the relevant gate sign-off.
 
 ## Truthful Implementation Status
 
@@ -39,6 +75,11 @@ Read it fully before editing. If instructions conflict, the stricter rule wins.
   separate 3D training range, runtime flags, debug overlay, JSON Schema files,
   and GDScript/Godot coverage tooling. See `docs/KNOWN_ISSUES.md` and
   `docs/V1_BACKLOG.md` for current status.
+- **Next-era WW1 pivot (standards adopted, implementation pending):** seven
+  feasibility spikes and binding quality/LOD/carryover standards are committed
+  under `docs/spikes/` and `docs/design/`; no WW1 gameplay, terrain, character,
+  weapon, animation or audio replacement is implemented yet. Gate 0 decisions
+  and the Look-Dev Lab come first.
 - `game/src/ui/`, `game/src/rules/`, `game/assets/models/`, and
   `project.godot` contain real implemented files. Do not replace real
   `.gd` files with stubs or documentation to simulate implementation.

@@ -1,5 +1,11 @@
 # Character Assets - Era-Pool Rigged CC0 Characters
 
+> **Next-era note:** This document describes the current WW2 playtest build.
+> Binding WW1 next-era approach/quality/LOD standards live in
+> [`WW1_QUALITY_STANDARDS.md`](WW1_QUALITY_STANDARDS.md) and
+> [`NEXT_ERA_CARRYOVER.md`](NEXT_ERA_CARRYOVER.md).
+
+
 **Last updated:** 2026-12-26
 **Status:** Implemented and tested (era-pool period portraits, static unarmed showroom, hand-held mission weapons)
 **Source catalog / runtime:** `game/src/ui/character_asset_library.gd`,
@@ -178,7 +184,7 @@ Armory, Lobby, Recruit reveal and Results cards:
 - `character_materials_test.gd`, `mercenary_visuals_test.gd`,
   `mission_graphics_test.gd`, `model_assets_test.gd` cover rigged mission
   actors, right-hand weapon mounts and gun-only PBR view models.
-- Current combined suite: **463 GDScript tests / 56 files**; Python suite (646 tests)
+- Current combined suite: **463 GDScript tests / 56 files**; Python suite (649 tests)
   includes `origin_era` identity/roster migration tests. Local Forward+
   renders verified all seven source characters, static unarmed showroom
   portraits, hand-held mission actors, all five WWII mercenary first-person

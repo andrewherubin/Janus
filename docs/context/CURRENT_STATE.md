@@ -21,6 +21,43 @@ manual movement feel QA, manual ADS sight-picture QA, manual QA of the 2 km shar
 This file is the single source of truth for what is implemented. Do not claim
 anything beyond this list without adding code and passing tests.
 
+## Next-Era (WW1) Pivot Standards & Spike Phase (Adopted 2026-12-27; Implementation Not Started)
+
+- **Standards adopted:** seven parallel feasibility spikes (`docs/spikes/`,
+  indexed in `docs/spikes/README.md`) drove a standards reset for the next era:
+  WW1 Western Front 1916 Somme/Ancre sector, British/Commonwealth vs German
+  Empire, trench warfare. The shipped playable build below remains the WW2
+  prototype; no WW1 gameplay/map/character/weapon/animation/audio replacement
+  is implemented yet.
+- **Canonical docs:** `docs/design/NEXT_ERA_CARRYOVER.md` (what carries
+  forward: invariants, deterministic Python/GDScript rules/parity, host
+  authority, local saves, roster/XP/contracts, UI shell, tests/release tooling;
+  what retires: WW2 POIs/chains/camps, procedural hero art, 24-bone character
+  GLBs, procedural gun OBJs, generated synthetic audio, 16 m terrain overlays;
+  migration rules v2->v3 and archive policy; open user decisions),
+  `docs/design/WW1_QUALITY_STANDARDS.md` (approach rules plus performance,
+  terrain/trench, character, weapon, animation, audio and licensing/LOD
+  standards), `docs/design/WW1_VERTICAL_SLICE.md` (`Ancre / Trois Tilleuls`
+  1024 m sector + `Juniper Trench` 256 m pocket, two missions, four roles,
+  Look-Dev/Feel Labs, build order, gates 0-5) and
+  `docs/design/ww1_standards.json` (canonical numeric budgets).
+- **Executable guard:** `tools/validate_standards.py` validates the manifest,
+  frame/render/terrain/character/weapon/animation/audio/licensing consistency,
+  required spike reports, required docs and `AGENTS.md` links;
+  `python tools/dev.py verify` runs it and `docs/design/ww1_standards.json` is
+  required by `tools/check_architecture.py`. Tests:
+  `game/tests/unit/tools/test_next_era_standards.py`.
+- **Evidence:** spike reports carry local measurements (terrain probe
+  7.8-12.3 ms; current build 1080p staging ~38-47 ms due mainly to 299
+  transparent ground overlays; MPFB2 base 35.7k tris/53 bones vs 300k-triangle
+  24-bone GLBs; MPFB WW1 blockout 57k tris/23 materials; AnimationTree ~20x
+  cheaper than GDScript bone sampling; 52 generated 22 kHz WAVs analysed as
+  synthetic). Gates 0-5 and the Look-Dev Lab are next; implementation has not
+  started.
+- **Known gap:** current shipped WW2 prototype does not meet the new WW1
+  standards and is not claimed as realistic; do not extend its procedural art
+  pipeline or `mission.gd` world builders for the new era.
+
 
 ## First-Person Rigged Viewmodel & Detailed PBR Weapon Overhaul (Implemented, 2026-12-27)
 
@@ -74,7 +111,7 @@ anything beyond this list without adding code and passing tests.
   `mercenary_visuals_test.gd`, `mercenary_model_preview_test.gd`,
   `test_build_3d_assets.py`. Merged branch (`main` with #169/#170/#171) passes
   GDScript `463 passed / 56 files` and `tools/dev.py verify`; Python suite /
-  coverage / harness / ENet smokes are re-verified in CI (`646 passed`,
+  coverage / harness / ENet smokes are re-verified in CI (`649 passed`,
   `95.28%` branch coverage on the combined tree). Local Forward+ probes
   rendered all 5 weapons in hip/idle, ADS, lowered, reload and firing states at
   1600x900 and 1280x720 and all 5 WWII mercenary arm assets. Remaining limits: source character rigs
@@ -135,7 +172,7 @@ anything beyond this list without adding code and passing tests.
   Forward+ 1600x900 before/after probes of all 4 POIs (overview/approach/
   interior), crossroads, hamlets, rural routes/gaps, fields, pond/creek/bridge
   and all 56 cluster closeups (temporary, not committed). Verification:
-  `python tools/dev.py verify` PASS; Python 646 passed; branch coverage gate
+  `python tools/dev.py verify` PASS; Python 649 passed; branch coverage gate
   PASS (95.28%); GDScript 455 passed / 55 files before the viewmodel merge
   (combined 463 passed / 56 files); multiplayer harness 5/5; ENet lobby +
   mission smokes PASS.

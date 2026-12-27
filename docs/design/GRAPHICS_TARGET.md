@@ -1,5 +1,11 @@
 # Graphics Target - Grounded WWII Realism
 
+> **Next-era note:** This document describes the current WW2 playtest build.
+> Binding WW1 next-era approach/quality/LOD standards live in
+> [`WW1_QUALITY_STANDARDS.md`](WW1_QUALITY_STANDARDS.md) and
+> [`NEXT_ERA_CARRYOVER.md`](NEXT_ERA_CARRYOVER.md).
+
+
 **Status:** Active direction for V1 (realism art-direction lock, V1-020).
 **Date:** 2026-12-26
 **Related:** `docs/design/ADRs/ADR-0003.md`, `docs/design/ADRs/ADR-0005-forward-plus-renderer.md`,

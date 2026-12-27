@@ -15,6 +15,8 @@ tools/
   dev.py                        Dev CLI: verify, test, coverage, godot-test, net-smoke, multi
   check_architecture.py         Guardrails: layers, stubs, docs-as-code, config/context files
   validate_content.py           Validate game/data JSON via production loaders
+  validate_standards.py         Validate next-era WW1 standards manifest, docs and spike references
+  spikes/                       One-off WW1 spike prototype scripts (not production runtime)
   build_3d_assets.py            Deterministic OBJ+MTL generator for 32 3D models
   requirements.txt              Python dev/test dependencies (pytest, coverage)
   installer/Installer.cs        Single-file Windows setup bootstrapper source
@@ -98,6 +100,12 @@ docs/
     COMMANDS.md                 Exact local/CI commands
     NET_SMOKE.md                ENet 2-instance manual/automated checklist
   design/                       Design specs and ADRs (some are design-only)
+    NEXT_ERA_CARRYOVER.md       WW1 pivot ledger: carry forward / retire / migration / open decisions
+    WW1_QUALITY_STANDARDS.md    Binding WW1 approach, quality, LOD and performance standards
+    WW1_VERTICAL_SLICE.md       WW1 slice definition, gates 0-5, Look-Dev/Feel Labs and build order
+    ww1_standards.json          Canonical numeric budgets/gates validated by tools/validate_standards.py
+  spikes/                       Seven committed WW1 feasibility spike reports + index (evidence only)
+tools/audio_spike_analysis.py   Spike-only WAV acoustic analyzer (not production audio generation)
 site/                           GitHub Pages landing/download page + installer artifact
 .github/
   workflows/ci.yml              static, unit-integration, coverage, multiplayer, godot-tests, net-smoke, ci-required
