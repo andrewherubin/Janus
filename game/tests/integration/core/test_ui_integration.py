@@ -16,17 +16,21 @@ from platform_services.save import (
 
 
 class TestUINavigation:
-    def test_complete_flow_hub_armory_mission_results_hub(self):
+    def test_complete_flow_deploy_contracts_armory_loading_mission_results_hub(self):
         flow = AppFlow()
         assert flow.current == Screen.HUB
+        assert flow.go_to_contracts() is True
         assert flow.go_to_armory() is True
+        assert flow.begin_loading() is True
         assert flow.start_mission() is True
         assert flow.finish_mission() is True
         assert flow.return_to_hub() is True
         assert flow.current == Screen.HUB
         assert flow.history == [
             Screen.HUB,
+            Screen.CONTRACTS,
             Screen.ARMORY,
+            Screen.LOADING,
             Screen.MISSION,
             Screen.RESULTS,
             Screen.HUB,
@@ -34,15 +38,28 @@ class TestUINavigation:
 
     def test_invalid_transition_rejected(self):
         flow = AppFlow()
-        assert flow.start_mission() is False  # Must visit armory first
+        assert flow.go_to_armory() is False  # Must visit Contracts first
+        assert flow.start_mission() is False  # Must lock contract/armory/loading first
         assert flow.finish_mission() is False
         assert flow.history == [Screen.HUB]
 
+    def test_loading_failure_can_return_to_command_shell(self):
+        flow = AppFlow()
+        assert flow.go_to_contracts() is True
+        assert flow.go_to_armory() is True
+        assert flow.begin_loading() is True
+        assert flow.return_to_hub() is True
+        assert flow.current == Screen.HUB
+
     def test_can_transition_queries(self):
         flow = AppFlow()
-        assert flow.can_transition(Screen.ARMORY) is True
+        assert flow.can_transition(Screen.CONTRACTS) is True
+        assert flow.can_transition(Screen.ARMORY) is False
         assert flow.can_transition(Screen.MISSION) is False
         assert flow.can_transition(Screen.RESULTS) is False
+        assert flow.go_to_contracts() is True
+        assert flow.can_transition(Screen.ARMORY) is True
+        assert flow.can_transition(Screen.LOADING) is False
 
 
 class TestArmoryCapacity:

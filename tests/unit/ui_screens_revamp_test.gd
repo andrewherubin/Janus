@@ -1,6 +1,7 @@
 extends "res://tests/framework/test_case.gd"
 
-## Headless UI tests for the revamped 3D showroom / command-post screens.
+## Headless UI tests for the tabbed command shell, platforms, recruit flow,
+## tactical contracts map, armory deployment and the existing utility screens.
 
 const SaveServiceScript = preload("res://game/src/app/save_service.gd")
 const UI_SAVE_PATH := "user://test_revamp_ui_save.json"
@@ -16,6 +17,7 @@ var _saved_player_xp := 0
 var _saved_player_level := 1
 var _saved_reward_summary: Dictionary = {}
 var _saved_reward_claimed := false
+var _saved_mission_started := false
 
 
 func before_each() -> void:
@@ -29,6 +31,7 @@ func before_each() -> void:
 	_saved_player_level = GameState.player_level
 	_saved_reward_summary = GameState.last_reward_summary.duplicate(true)
 	_saved_reward_claimed = GameState.mission_reward_claimed
+	_saved_mission_started = GameState.mission_started
 	_cleanup_ui_files()
 	GameState.save_service = SaveServiceScript.new(UI_SAVE_PATH, UI_JOURNAL_PATH)
 	GameState.profile = GameState.save_service.default_profile()
@@ -37,6 +40,8 @@ func before_each() -> void:
 	GameState.last_reward_summary = {}
 	GameState.mission_reward_claimed = false
 	GameState.roster.clear()
+	GameState.recruit_candidates.clear()
+	GameState.shell_tab_request = ""
 	var first := RosterRules.recruit_merc(501, 2, "vanguard")
 	var second := RosterRules.recruit_merc(502, 1, "support")
 	GameState.roster.append(first)
@@ -44,10 +49,13 @@ func before_each() -> void:
 	GameState.selected_merc_uuid = first.merc_uuid
 	GameState.last_result = ""
 	GameState.active_contract = null
+	GameState.mission_started = false
 
 
 func after_each() -> void:
 	GameState.roster.clear()
+	GameState.recruit_candidates.clear()
+	GameState.shell_tab_request = ""
 	for merc in _saved_roster:
 		GameState.roster.append(merc)
 	GameState.selected_merc_uuid = _saved_selected
@@ -59,6 +67,7 @@ func after_each() -> void:
 	GameState.player_level = _saved_player_level
 	GameState.last_reward_summary = _saved_reward_summary
 	GameState.mission_reward_claimed = _saved_reward_claimed
+	GameState.mission_started = _saved_mission_started
 	_cleanup_ui_files()
 
 
@@ -88,230 +97,478 @@ func _chip_text(chip: PanelContainer) -> String:
 	return label.text if label != null else ""
 
 
-func test_hub_showroom_roster_cards_class_recruit_and_reveal() -> void:
-	var hub: Control = (load("res://game/src/ui/hub.tscn") as PackedScene).instantiate() as Control
-	hub.call("_ready")
-	assert_is_not_null(hub.theme)
-	assert_is_not_null(hub.find_child("Backdrop", true, false))
-	assert_is_not_null(hub.find_child("ArmoryButton", true, false))
-	assert_is_not_null(hub.find_child("LobbyButton", true, false))
-	assert_is_not_null(hub.find_child("SettingsButton", true, false))
-	assert_is_not_null(hub.find_child("MenuButton", true, false))
+func _make_shell() -> Control:
+	var shell: Control = (load("res://game/src/ui/hub.tscn") as PackedScene).instantiate() as Control
+	shell.call("_ready")
+	return shell
 
-	var main_preview := hub.find_child("ModelPreview", true, false) as MercenaryModelPreview
-	assert_is_not_null(main_preview)
-	assert_eq(main_preview.get_merc(), GameState.roster[0])
-	assert_true(main_preview.is_using_models(), "showroom should assemble imported modular models")
-	assert_true(main_preview.visible)
 
-	var roster_box := hub.find_child("RosterBox", true, false) as VBoxContainer
-	assert_eq(roster_box.get_child_count(), 2)
-	var card0 := roster_box.get_child(0) as Button
-	assert_is_not_null(card0)
-	var card_preview := card0.find_child("CardModel_0", true, false) as MercenaryModelPreview
-	assert_is_not_null(card_preview)
-	assert_true(card_preview.compact)
-	assert_eq(card_preview.get_merc(), GameState.roster[0])
-	assert_is_not_null(card_preview.get_model_root())
+func _switch(shell: Control, tab: String) -> void:
+	shell.call("_switch_tab", tab, false)
 
-	var card1 := roster_box.get_child(1) as Button
-	card1.pressed.emit()
+
+func _lock_merc_and_contract(shell: Control) -> void:
+	_switch(shell, "deploy")
+	(shell.find_child("DeployLockButton", true, false) as Button).pressed.emit()
+	var lock_contract := shell.find_child("ContractLockButton", true, false) as Button
+	assert_is_not_null(lock_contract)
+	assert_false(lock_contract.disabled)
+	lock_contract.pressed.emit()
+
+
+func test_shell_tabs_chrome_flow_indicator_and_deploy_platform() -> void:
+	var shell := _make_shell()
+	assert_is_not_null(shell.theme)
+	assert_is_not_null(shell.find_child("Backdrop", true, false))
+	for tab in ["deploy", "mercenaries", "recruit", "contracts", "armory", "multiplayer"]:
+		assert_is_not_null(shell.find_child("Tab_%s" % tab, true, false), "missing top tab %s" % tab)
+	for utility in ["SettingsButton", "ProfileButton", "HelpButton", "MenuButton", "PlayerLevelChip", "CapacityChip"]:
+		assert_is_not_null(shell.find_child(utility, true, false), "missing utility/header node %s" % utility)
+	for flow_node in ["FlowStep_Deploy", "FlowStep_Contracts", "FlowStep_Armory"]:
+		assert_is_not_null(shell.find_child(flow_node, true, false), "missing flow indicator %s" % flow_node)
+	assert_true((shell.find_child("FlowStep_Deploy", true, false) as PanelContainer).find_child("ChipLabel", true, false) is Label)
+	assert_true(_chip_text(shell.find_child("FlowStep_Deploy", true, false) as PanelContainer).contains("NOW"))
+	assert_eq(_chip_text(shell.find_child("CapacityChip", true, false) as PanelContainer), "ROSTER 2 / 3")
+
+	var active_bay := shell.find_child("DeployActiveBay", true, false) as PlatformBay
+	assert_is_not_null(active_bay)
+	assert_eq(active_bay.get_merc(), GameState.roster[0])
+	var preview := active_bay.get_model()
+	assert_is_not_null(preview)
+	assert_true(preview.is_using_models(), "platform should use authored era models")
+	assert_true(preview.is_using_rigged_models(), "platform should use rigged human characters")
+	assert_true(preview.visible)
+	assert_eq(preview.get_viewport_node().render_target_update_mode, SubViewport.UPDATE_ONCE, "active platform renders statically once per change")
+	assert_is_null(preview.get_model_root().find_child("Gun*", true, true), "showroom platform stays unarmed")
+
+	var roster_list := shell.find_child("DeployRosterList", true, false) as VBoxContainer
+	assert_eq(roster_list.get_child_count(), 2)
+	var row0 := roster_list.get_child(0) as Button
+	var row1 := roster_list.get_child(1) as Button
+	assert_is_not_null(row0.find_child("CardActiveChip", true, false))
+	row1.pressed.emit()
 	assert_eq(GameState.selected_merc_uuid, GameState.roster[1].merc_uuid)
-	assert_eq(main_preview.get_merc(), GameState.roster[1])
-	var identity_label := hub.find_child("IdentityLabel", true, false) as Label
-	assert_true(identity_label.text.contains(GameState.roster[1].display_name()))
+	assert_eq(active_bay.get_merc(), GameState.roster[1])
+	assert_eq(preview.get_merc(), GameState.roster[1])
 
-	var capacity := hub.find_child("CapacityChip", true, false) as PanelContainer
-	assert_eq(_chip_text(capacity), "ROSTER 2 / 3")
-	assert_true((hub.find_child("NextStep", true, false) as Label).text.contains("NEXT STEP"))
+	var squad_grid := shell.find_child("DeploySquadGrid", true, false) as GridContainer
+	assert_eq(squad_grid.get_child_count(), 6)
+	var open_bay := squad_grid.get_child(0) as PlatformBay
+	assert_true(open_bay.is_open_slot())
+	assert_true((open_bay.find_child("BayName", true, false) as Label).text.contains("OPEN SLOT"))
+	var squad_summary := shell.find_child("DeploySquadSummary", true, false) as Label
+	assert_true(squad_summary.text.contains("No LAN session"))
 
-	var marksman_btn := hub.find_child("ClassButton_marksman", true, false) as Button
-	assert_is_not_null(marksman_btn)
-	assert_true(marksman_btn.text.contains("Marksman"))
-	marksman_btn.pressed.emit()
-	var detail := hub.find_child("ClassDetail", true, false) as Label
-	assert_true(detail.text.contains("12 Gauge Shotgun"))
-	assert_true(detail.text.contains("DMG"))
-	var recruit := hub.find_child("RecruitButton", true, false) as Button
-	assert_eq(recruit.text, "RECRUIT MARKSMAN")
+	open_bay.pressed.emit()
+	assert_eq(shell.get("_active_tab"), "multiplayer")
+	assert_is_not_null(shell.find_child("HostButton", true, false))
+	assert_is_not_null(shell.find_child("JoinButton", true, false))
+	assert_is_not_null(shell.find_child("CopyHostAddressButton", true, false))
+	assert_is_not_null(shell.find_child("LobbySteps", true, false))
 
-	recruit.pressed.emit()
-	assert_eq(GameState.roster.size(), 3)
-	assert_eq(GameState.selected_merc_uuid, GameState.roster[2].merc_uuid)
-	var overlay := hub.find_child("RecruitRevealOverlay", true, false) as Control
-	assert_is_not_null(overlay)
-	assert_true(overlay.visible)
-	var reveal_preview := hub.find_child("RecruitRevealPreview", true, false) as MercenaryModelPreview
-	assert_is_not_null(reveal_preview)
-	assert_eq(reveal_preview.get_merc(), GameState.roster[2])
-	assert_true(reveal_preview.is_using_models())
-	var reveal_stats := hub.find_child("RevealStatsLabel", true, false) as Label
-	assert_true(reveal_stats.text.contains("Marksman"))
-	assert_true(reveal_stats.text.contains("12 Gauge Shotgun"))
-	assert_true(reveal_stats.text.contains(GameState.roster[2].rarity.capitalize()))
-	var reveal_label := hub.find_child("RevealLabel", true, false) as Label
-	assert_true(reveal_label.visible)
-	assert_true(reveal_label.text.contains("NEW RECRUIT"))
-	assert_eq(main_preview.get_merc(), GameState.roster[2])
-	assert_true(recruit.disabled)
-	assert_true(recruit.text.contains("ROSTER FULL"))
-	assert_eq(_chip_text(capacity), "ROSTER 3 / 3")
-
-	var persisted: Dictionary = GameState.save_service.load_profile()
-	var persisted_profile: Dictionary = persisted.get("profile", {})
-	assert_eq(str(persisted_profile.get("active_merc_uuid", "")), GameState.roster[2].merc_uuid)
-	assert_eq((persisted_profile.get("roster", []) as Array).size(), 3)
-
-	var dismiss := hub.find_child("RevealDismissButton", true, false) as Button
-	assert_is_not_null(dismiss)
-	dismiss.pressed.emit()
-	assert_false(overlay.visible)
-	assert_false(reveal_label.visible)
-	hub.free()
+	# Hidden tabs should not keep rendering their previews.
+	_switch(shell, "deploy")
+	var hidden_side_preview := active_bay.get_model()
+	_switch(shell, "mercenaries")
+	assert_eq(hidden_side_preview.get_viewport_node().render_target_update_mode, SubViewport.UPDATE_DISABLED)
+	shell.free()
 
 
-func test_hub_empty_roster_and_class_switch_states() -> void:
+func test_shell_deploy_empty_roster_live_squad_bays_and_lock_flow() -> void:
 	GameState.roster.clear()
 	GameState.selected_merc_uuid = ""
-	var hub: Control = (load("res://game/src/ui/hub.tscn") as PackedScene).instantiate() as Control
-	hub.call("_ready")
-	var preview := hub.find_child("ModelPreview", true, false) as MercenaryModelPreview
-	assert_false(preview.visible)
-	assert_is_null(preview.get_merc())
-	var empty_label := hub.find_child("EmptyRosterLabel", true, false) as Label
-	assert_true(empty_label.visible)
-	var roster_box := hub.find_child("RosterBox", true, false) as VBoxContainer
-	assert_eq(roster_box.get_child_count(), 0)
-	var detail := hub.find_child("ClassDetail", true, false) as Label
-	var recruit := hub.find_child("RecruitButton", true, false) as Button
-	assert_false(recruit.disabled)
-	assert_eq(recruit.text, "RECRUIT VANGUARD")
-	var support_btn := hub.find_child("ClassButton_support", true, false) as Button
-	support_btn.pressed.emit()
-	assert_eq(recruit.text, "RECRUIT SUPPORT")
+	var shell := _make_shell()
+	var lock_btn := shell.find_child("DeployLockButton", true, false) as Button
+	assert_true(lock_btn.disabled)
+	assert_true((shell.find_child("EmptyRosterLabel", true, false) as Label).visible)
+	assert_true((shell.find_child("EmptyRosterPanel", true, false) as PanelContainer).visible)
+	var recruit_btn := shell.find_child("DeployRecruitButton", true, false) as Button
+	recruit_btn.pressed.emit()
+	assert_eq(shell.get("_active_tab"), "recruit")
+	var de_bay := shell.find_child("DeployActiveBay", true, false) as PlatformBay
+	assert_eq(de_bay.get_merc(), null)
+	shell.free()
+
+	# Restore a two-merc roster and seed a live LAN session.
+	var first := RosterRules.recruit_merc(501, 2, "vanguard")
+	var second := RosterRules.recruit_merc(502, 1, "support")
+	GameState.roster.append(first)
+	GameState.roster.append(second)
+	GameState.selected_merc_uuid = first.merc_uuid
+	var saved_session_players: Dictionary = SessionNet.players.duplicate(true)
+	var saved_is_host := SessionNet.is_host
+	SessionNet.players = {
+		1: {"peer_id": 1, "id": "p_1", "name": "SmokeHost", "locked": true, "connected": true},
+		2: {"peer_id": 2, "id": "p_2", "name": "SmokeClient", "locked": false, "connected": true},
+		3: {"peer_id": 3, "id": "p_3", "name": "SmokeClient2", "locked": true, "connected": true},
+	}
+	SessionNet.is_host = true
+	var live_shell := _make_shell()
+	var squad_grid := live_shell.find_child("DeploySquadGrid", true, false) as GridContainer
+	var first_bay := squad_grid.get_child(0) as PlatformBay
+	assert_eq((first_bay.find_child("BayName", true, false) as Label).text, "SmokeClient")
+	var first_status := first_bay.find_child("BayStatusChip", true, false) as PanelContainer
+	assert_eq((first_status.find_child("ChipLabel", true, false) as Label).text, "WAITING")
+	var second_bay := squad_grid.get_child(1) as PlatformBay
+	assert_eq((second_bay.find_child("BayName", true, false) as Label).text, "SmokeClient2")
+	assert_true((live_shell.find_child("DeploySquadSummary", true, false) as Label).text.contains("3 / 7 players"))
+	SessionNet.players = saved_session_players
+	SessionNet.is_host = saved_is_host
+	live_shell.free()
+
+	# Normal lock-in flow: Deploy -> Contracts -> Armory.
+	var flow_shell := _make_shell()
+	_switch(flow_shell, "deploy")
+	(flow_shell.find_child("DeployLockButton", true, false) as Button).pressed.emit()
+	assert_eq(flow_shell.get("_active_tab"), "contracts")
+	assert_eq(str(flow_shell.get("_locked_merc_uuid")), GameState.roster[0].merc_uuid)
+	var flow_merc := flow_shell.find_child("FlowStep_Deploy", true, false) as PanelContainer
+	assert_true(_chip_text(flow_merc).contains("OK"))
+	assert_true(_chip_text(flow_shell.find_child("FlowStep_Contracts", true, false) as PanelContainer).contains("NOW"))
+	var lock_contract := flow_shell.find_child("ContractLockButton", true, false) as Button
+	assert_false(lock_contract.disabled)
+	lock_contract.pressed.emit()
+	assert_eq(flow_shell.get("_active_tab"), "armory")
+	assert_false(str(flow_shell.get("_locked_contract_id")).is_empty())
+	var deploy_btn := flow_shell.find_child("DeployButton", true, false) as Button
+	assert_false(deploy_btn.disabled)
+	assert_eq(deploy_btn.text, "LOCK IN & DEPLOY")
+	assert_eq(_chip_text(flow_shell.find_child("ReadinessChip", true, false) as PanelContainer), "READY TO DEPLOY")
+	deploy_btn.pressed.emit()
+	assert_true(GameState.mission_started)
+	assert_eq(str(flow_shell.get_meta("last_scene_target", "")), "res://game/src/ui/loading.tscn")
+	flow_shell.free()
+
+
+func test_shell_mercenaries_lineup_details_customization_and_make_active() -> void:
+	var shell := _make_shell()
+	_switch(shell, "mercenaries")
+	var bays_row := shell.find_child("MercBayRow", true, false) as HBoxContainer
+	assert_eq(bays_row.get_child_count(), 3)
+	var bay0 := bays_row.get_child(0) as PlatformBay
+	var bay1 := bays_row.get_child(1) as PlatformBay
+	var bay2 := bays_row.get_child(2) as PlatformBay
+	assert_eq(bay0.get_merc(), GameState.roster[0])
+	assert_eq(bay1.get_merc(), GameState.roster[1])
+	assert_true(bay2.is_open_slot())
+	assert_true(bay0.is_selected())
+	var preview0 := bay0.get_model()
+	assert_is_not_null(preview0)
+	assert_true(preview0.is_using_rigged_models())
+	assert_eq(preview0.get_viewport_node().render_target_update_mode, SubViewport.UPDATE_ONCE)
+	assert_true((shell.find_child("MercDepthNote", true, false) as Label).text.contains("EARLY BUILD DEPTH"))
+
+	bay1.pressed.emit()
+	var detail_name := shell.find_child("MercDetailName", true, false) as Label
+	assert_eq(detail_name.text, GameState.roster[1].display_name())
+	var detail := shell.find_child("MercDetailLabel", true, false) as Label
+	assert_true(detail.text.contains(IdentityRules.role_title(GameState.roster[1].class_type)))
+	assert_true(detail.text.contains(IdentityRules.origin_label(GameState.roster[1].origin)))
+	assert_true(detail.text.contains("Permadeath") or detail.text.contains("permadeath"))
 	assert_true(detail.text.contains(".45 ACP Pistol"))
-	assert_true(detail.text.contains("Gear slots 2"))
-
-	recruit.pressed.emit()
-	assert_eq(GameState.roster.size(), 1)
-	assert_true(preview.visible)
-	assert_eq(preview.get_merc(), GameState.roster[0])
-	assert_false(empty_label.visible)
-	assert_false(recruit.disabled)
-	assert_eq(recruit.text, "RECRUIT SUPPORT")
-	var overlay := hub.find_child("RecruitRevealOverlay", true, false) as Control
-	assert_true(overlay.visible)
-	hub.free()
-
-
-func test_armory_showroom_roster_switch_loadout_feedback_and_contracts() -> void:
-	var armory: Control = (load("res://game/src/ui/armory.tscn") as PackedScene).instantiate() as Control
-	armory.call("_ready")
-	assert_is_not_null(armory.theme)
-	assert_is_not_null(armory.find_child("Backdrop", true, false))
-	assert_is_not_null(armory.find_child("BackToHubButton", true, false))
-	var preview := armory.find_child("ModelPreview", true, false) as MercenaryModelPreview
-	assert_is_not_null(preview)
-	assert_eq(preview.get_merc(), GameState.roster[0])
-	assert_true(preview.is_using_models())
-	var readiness := armory.find_child("ReadinessChip", true, false) as PanelContainer
-	assert_eq(_chip_text(readiness), "READY TO DEPLOY")
-
-	var equip := armory.find_child("EquipButton", true, false) as Button
-	var unequip := armory.find_child("UnequipButton", true, false) as Button
-	var feedback := armory.find_child("LoadoutFeedback", true, false) as Label
-	equip.pressed.emit()
-	assert_eq(GameState.roster[0].equipment.size(), 1)
-	assert_true(feedback.text.contains("Equipped"))
-	equip.pressed.emit()
-	assert_eq(GameState.roster[0].equipment.size(), 1)
-	assert_true(feedback.text.contains("already equipped"))
-	unequip.pressed.emit()
-	assert_eq(GameState.roster[0].equipment.size(), 0)
-	assert_true(feedback.text.contains("Unequipped"))
-
-	var roster_box := armory.find_child("RosterBox", true, false) as VBoxContainer
-	assert_eq(roster_box.get_child_count(), 2)
-	var second_row := roster_box.get_child(1) as Button
-	second_row.pressed.emit()
+	assert_true(detail.text.contains("Specializations:"))
+	var active_btn := shell.find_child("MakeActiveButton", true, false) as Button
+	assert_false(active_btn.disabled)
+	active_btn.pressed.emit()
 	assert_eq(GameState.selected_merc_uuid, GameState.roster[1].merc_uuid)
-	assert_eq(preview.get_merc(), GameState.roster[1])
-	var loadout_label := armory.find_child("LoadoutLabel", true, false) as Label
-	assert_true(loadout_label.text.contains(GameState.roster[1].display_name()))
-	assert_true(loadout_label.text.contains(".45 ACP Pistol"))
-	assert_true(loadout_label.text.contains("Equipped [0/2]"))
-	assert_true(feedback.text.contains("Active mercenary set to"))
+	assert_true((shell.find_child("MercCustomizeFeedback", true, false) as Label).text.contains("Active mercenary set"))
 
-	var cards_box := armory.find_child("ContractCards", true, false) as VBoxContainer
-	assert_greater_equal(cards_box.get_child_count(), 2)
+	# Customize uniform, helmet and class kit options; persists through save.
+	var target_palette := "khaki" if GameState.roster[1].uniform_palette != "khaki" else "forest"
+	var palette_btn := shell.find_child("MercUniformOption_%s" % target_palette, true, false) as Button
+	assert_is_not_null(palette_btn)
+	palette_btn.pressed.emit()
+	assert_eq(GameState.roster[1].uniform_palette, target_palette)
+	var target_helmet := "netted" if GameState.roster[1].helmet_variant != "netted" else "field_cap"
+	(shell.find_child("MercHelmetOption_%s" % target_helmet, true, false) as Button).pressed.emit()
+	assert_eq(GameState.roster[1].helmet_variant, target_helmet)
+	var gear_variants: Array = IdentityRules.CLASS_GEAR_VARIANTS[GameState.roster[1].class_type]
+	var target_gear := str(gear_variants[0]) if GameState.roster[1].gear_variant != str(gear_variants[0]) else str(gear_variants[1])
+	(shell.find_child("MercGearOption_%s" % target_gear, true, false) as Button).pressed.emit()
+	assert_eq(GameState.roster[1].gear_variant, target_gear)
+	var feedback := shell.find_child("MercCustomizeFeedback", true, false) as Label
+	assert_true(feedback.text.contains("Appearance updated and saved"))
+	var persisted: Dictionary = GameState.save_service.load_profile()
+	var roster_data: Array = (persisted.get("profile", {}) as Dictionary).get("roster", [])
+	var persisted_second: Dictionary = roster_data[1]
+	assert_eq(str(persisted_second.get("uniform_palette", "")), target_palette)
+	assert_eq(str(persisted_second.get("helmet_variant", "")), target_helmet)
+	assert_eq(str(persisted_second.get("gear_variant", "")), target_gear)
+	var bay1_model := bay1.get_model()
+	assert_is_not_null(bay1_model)
+	assert_true(bay1_model.is_using_rigged_models())
+	assert_is_null(bay1_model.get_model_root().find_child("Gun*", true, true))
+	shell.free()
+
+
+func test_shell_recruit_three_candidates_pick_one_cap_and_refresh() -> void:
+	GameState.roll_recruit_candidates(1234)
+	var candidate_uuids: Array[String] = []
+	var candidate_names: Array[String] = []
+	for candidate in GameState.recruit_candidates:
+		candidate_uuids.append(candidate.merc_uuid)
+		candidate_names.append(candidate.name)
+	var shell := _make_shell()
+	_switch(shell, "recruit")
+	var bays_row := shell.find_child("RecruitBayRow", true, false) as HBoxContainer
+	assert_eq(bays_row.get_child_count(), 3)
+	for i in range(3):
+		var bay := bays_row.get_child(i) as PlatformBay
+		assert_is_not_null(bay.get_merc())
+		assert_eq(bay.get_merc().merc_uuid, candidate_uuids[i])
+		var model := bay.get_model()
+		assert_is_not_null(model)
+		assert_true(model.is_using_rigged_models())
+		assert_eq(model.get_viewport_node().render_target_update_mode, SubViewport.UPDATE_ONCE)
+	var select_bay := bays_row.get_child(1) as PlatformBay
+	select_bay.pressed.emit()
+	var detail_name := shell.find_child("RecruitDetailName", true, false) as Label
+	assert_eq(detail_name.text, GameState.recruit_candidates[1].display_name())
+	var detail := shell.find_child("RecruitDetailLabel", true, false) as Label
+	assert_true(detail.text.contains(IdentityRules.role_title(GameState.recruit_candidates[1].class_type)))
+	assert_true(detail.text.contains("Signing fee: none"))
+	assert_true(detail.text.contains("Look:"))
+	var sign_btn := shell.find_child("SignRecruitButton", true, false) as Button
+	assert_false(sign_btn.disabled)
+	assert_eq(sign_btn.text, "SIGN RECRUIT")
+	sign_btn.pressed.emit()
+	assert_eq(GameState.roster.size(), 3)
+	assert_eq(GameState.roster[2].merc_uuid, candidate_uuids[1], "only the selected candidate is signed")
+	for merc in GameState.roster:
+		assert_ne(merc.merc_uuid, candidate_uuids[0])
+		assert_ne(merc.merc_uuid, candidate_uuids[2])
+	assert_eq(GameState.selected_merc_uuid, candidate_uuids[1])
+	assert_eq(GameState.recruit_candidates.size(), 3, "fresh candidates are posted after signing")
+	for candidate in GameState.recruit_candidates:
+		assert_ne(candidate.merc_uuid, candidate_uuids[1])
+		assert_false(candidate_names.has(candidate.name) and candidate.name == str(GameState.roster[2].name))
+	var feedback := shell.find_child("RecruitFeedback", true, false) as Label
+	assert_true(feedback.text.contains("Signed"))
+	assert_true(feedback.text.contains("Roster 3 / 3"))
+	assert_true(sign_btn.disabled)
+	assert_eq(sign_btn.text, "ROSTER FULL (3 / 3)")
+	assert_true((shell.find_child("RecruitRosterNote", true, false) as Label).text.contains("Roster full"))
+	var refresh_btn := shell.find_child("RefreshRecruitsButton", true, false) as Button
+	var before_refresh: Array[String] = []
+	for c in GameState.recruit_candidates:
+		before_refresh.append(c.merc_uuid)
+	refresh_btn.pressed.emit()
+	var changed := false
+	for c in GameState.recruit_candidates:
+		if not before_refresh.has(c.merc_uuid):
+			changed = true
+	assert_true(changed, "refresh should post a fresh candidate pool")
+	assert_eq(GameState.recruit_candidates.size(), 3)
+	assert_true((shell.find_child("RecruitFeedback", true, false) as Label).text.contains("refreshed"))
+	shell.free()
+
+
+func test_shell_contracts_map_pins_hidden_reveal_and_lock_validation() -> void:
+	var shell := _make_shell()
+	# Contracts without a locked mercenary: page is viewable but lock-in is gated.
+	_switch(shell, "contracts")
+	var lock_contract := shell.find_child("ContractLockButton", true, false) as Button
+	assert_true(lock_contract.disabled)
+	assert_true((shell.find_child("ContractLockHint", true, false) as Label).text.contains("Lock in a mercenary"))
+
+	# Lock in a mercenary and inspect the map/contracts page.
+	_switch(shell, "deploy")
+	(shell.find_child("DeployLockButton", true, false) as Button).pressed.emit()
+	var contracts: Array = shell.get("_contracts")
+	assert_greater_equal(contracts.size(), 2)
+	assert_less_equal(contracts.size(), 3)
+	var map := shell.find_child("TacticalMap", true, false) as TacticalMap
+	assert_is_not_null(map)
+	map.size = Vector2(600.0, 360.0)
+	assert_eq(map.get_active_pin_count(), contracts.size())
+	var pin_positions := map.get_pin_positions()
+	assert_eq(pin_positions.size(), contracts.size())
+	var selected_first: ContractData = contracts[0]
+	assert_ne(selected_first.mission_id, "")
+	assert_false(selected_first.difficulty_hidden)
+	assert_false(selected_first.reward_hidden)
+
+	# Select a different contract via a map pin click.
+	var target_index := 1 if contracts.size() > 1 else 0
+	var target_position: Vector2 = pin_positions[target_index]["position"]
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = target_position
+	map.call("_gui_input", click)
+	var selected_contract: ContractData = contracts[target_index]
+	assert_eq(GameState.active_contract.id, selected_contract.id)
+	assert_false(selected_contract.difficulty_hidden)
+	assert_false(selected_contract.reward_hidden)
 	var content := ContentService.new()
-	var first_contract: ContractData = GameState.active_contract
-	assert_is_not_null(first_contract)
-	assert_ne(first_contract.mission_id, "")
-	var first_mission := content.get_mission(first_contract.mission_id)
-	assert_false(first_mission.is_empty())
-	var first_mission_name := str(first_mission.get("name", ""))
-	var card0 := cards_box.get_child(0) as Button
-	assert_is_not_null(card0)
-	assert_true(card0.text.contains(first_contract.id.to_upper()))
-	assert_true(card0.text.contains(first_mission_name))
-	assert_true(card0.text.contains("[SELECTED]"))
-	assert_true(card0.text.contains("STANDARD") or card0.text.contains("HARD"))
-	assert_eq(GameState.active_contract.id, first_contract.id)
-	var checklist := armory.find_child("DeployChecklist", true, false) as Label
-	assert_true(checklist.text.contains("DEPLOYMENT CHECK"))
-	assert_true(checklist.text.contains("[OK] Active merc"))
-	assert_true(checklist.text.contains("[OK] Contract"))
-	var deploy := armory.find_child("DeployButton", true, false) as Button
-	assert_false(deploy.disabled)
-	assert_true(deploy.text.contains("DEPLOY SELECTED CONTRACT"))
-
-	var card1 := cards_box.get_child(1) as Button
-	card1.pressed.emit()
-	assert_ne(GameState.active_contract.id, first_contract.id)
-	assert_ne(GameState.active_contract.mission_id, first_contract.mission_id)
-	var second_mission := content.get_mission(GameState.active_contract.mission_id)
-	assert_false(second_mission.is_empty())
-	cards_box = armory.find_child("ContractCards", true, false) as VBoxContainer
-	var selected_card := cards_box.get_child(1) as Button
-	assert_true(selected_card.text.contains("[SELECTED]"))
-	assert_true(selected_card.text.contains(str(second_mission.get("name", ""))))
-	var detail := armory.find_child("ContractDetailLabel", true, false) as Label
-	assert_true(detail.text.contains("Active merc:"))
-	assert_true(detail.text.contains(GameState.roster[1].display_name()))
-	assert_true(detail.text.contains(str(second_mission.get("name", ""))))
+	var mission := content.get_mission(selected_contract.mission_id)
+	assert_false(mission.is_empty())
+	var detail := shell.find_child("ContractDetailLabel", true, false) as Label
+	assert_true(detail.text.contains(str(mission.get("name", ""))))
+	assert_true(detail.text.contains(str(mission.get("setting", ""))))
+	assert_true(detail.text.contains("JUNE 1944"))
+	assert_true(detail.text.contains("Weather:"))
+	assert_true(detail.text.contains("Risk:"))
+	assert_true(detail.text.contains("Reward:"))
 	assert_true(detail.text.contains("Objectives:"))
 	assert_true(detail.text.contains("Enemy forces:"))
-	armory.free()
+	assert_true(detail.text.contains("Active merc:"))
+	var cards_box := shell.find_child("ContractCards", true, false) as HBoxContainer
+	assert_eq(cards_box.get_child_count(), contracts.size())
+	var selected_card := cards_box.get_child(target_index) as Button
+	assert_true(selected_card.text.contains("[SELECTED]"))
+	assert_true(selected_card.text.contains(str(mission.get("name", ""))))
+	# Any unrevealed contracts still mask difficulty and reward.
+	for i in range(contracts.size()):
+		if i == target_index:
+			continue
+		var c: ContractData = contracts[i]
+		if c.difficulty_hidden:
+			assert_eq(ContractRules.risk_label(c), "???")
+			assert_true((cards_box.get_child(i) as Button).text.contains("RISK ???"))
+		if c.reward_hidden:
+			assert_eq(ContractRules.reward_label(c), "???")
+			assert_true((cards_box.get_child(i) as Button).text.contains("REWARD ???"))
+
+	# Refresh rolls a fresh offering and clears any lock state.
+	var refresh := shell.find_child("RefreshContractsButton", true, false) as Button
+	refresh.pressed.emit()
+	assert_false((shell.get("_contracts") as Array).is_empty())
+	assert_eq((shell.get("_locked_contract_id") as String), "")
+	# Lock in contract -> Armory.
+	(shell.find_child("ContractLockButton", true, false) as Button).pressed.emit()
+	assert_eq(shell.get("_active_tab"), "armory")
+	assert_eq(str(shell.get("_locked_contract_id")), GameState.active_contract.id)
+	shell.free()
 
 
-func test_armory_empty_roster_gating_and_messages() -> void:
+func test_shell_armory_loadout_customization_readiness_and_empty_gating() -> void:
+	var shell := _make_shell()
+	# Direct entry without locks shows a clear, non-dead-end checklist.
+	_switch(shell, "armory")
+	var deploy := shell.find_child("DeployButton", true, false) as Button
+	assert_true(deploy.disabled)
+	assert_eq(deploy.text, "LOCK IN ON DEPLOY")
+	assert_eq(_chip_text(shell.find_child("ReadinessChip", true, false) as PanelContainer), "LOCK IN MERCENARY")
+	var checklist := shell.find_child("DeployChecklist", true, false) as Label
+	assert_true(checklist.text.contains("DEPLOYMENT CHECK"))
+	assert_true(checklist.text.contains("[--] Mercenary not locked"))
+	assert_true(checklist.text.contains("[--] Contract"))
+	# Selecting a roster row relocks the merc; then contract still needed.
+	var roster_box := shell.find_child("RosterBox", true, false) as VBoxContainer
+	assert_eq(roster_box.get_child_count(), 2)
+	(roster_box.get_child(1) as Button).pressed.emit()
+	assert_eq(GameState.selected_merc_uuid, GameState.roster[1].merc_uuid)
+	assert_eq(_chip_text(shell.find_child("ReadinessChip", true, false) as PanelContainer), "LOCK IN CONTRACT")
+	assert_eq(deploy.text, "LOCK IN ON CONTRACTS")
+
+	# Full flow to Ready.
+	_lock_merc_and_contract(shell)
+	assert_eq(shell.get("_active_tab"), "armory")
+	var bay := shell.find_child("ArmoryBay", true, false) as PlatformBay
+	assert_is_not_null(bay)
+	assert_eq(bay.get_merc(), GameState.get_active_merc())
+	var bay_model := bay.get_model()
+	assert_is_not_null(bay_model)
+	assert_true(bay_model.is_using_rigged_models())
+	assert_eq(bay_model.get_viewport_node().render_target_update_mode, SubViewport.UPDATE_ONCE)
+	assert_is_null(bay_model.get_model_root().find_child("Gun*", true, true))
+	var loadout_label := shell.find_child("LoadoutLabel", true, false) as Label
+	assert_true(loadout_label.text.contains(GameState.get_active_merc().display_name()))
+
+	var equip := shell.find_child("EquipButton", true, false) as Button
+	var unequip := shell.find_child("UnequipButton", true, false) as Button
+	var feedback := shell.find_child("LoadoutFeedback", true, false) as Label
+	equip.pressed.emit()
+	assert_eq(GameState.get_active_merc().equipment.size(), 1)
+	assert_true(feedback.text.contains("Equipped"))
+	equip.pressed.emit()
+	assert_eq(GameState.get_active_merc().equipment.size(), 1)
+	assert_true(feedback.text.contains("already equipped"))
+	unequip.pressed.emit()
+	assert_eq(GameState.get_active_merc().equipment.size(), 0)
+	assert_true(feedback.text.contains("Unequipped"))
+	equip.pressed.emit()
+	assert_true(checklist.text.contains("[OK] Mercenary locked"))
+	assert_true(checklist.text.contains("[OK] Contract locked"))
+	assert_true(checklist.text.contains("[OK] Gear slots: 1"))
+	assert_true((shell.find_child("ContractDetailLabel", true, false) as Label).text.contains("Mission:"))
+	assert_true((shell.find_child("ContractDetailLabel", true, false) as Label).text.contains("Enemy forces:"))
+
+	var target_palette := "sand" if GameState.get_active_merc().uniform_palette != "sand" else "slate"
+	(shell.find_child("ArmoryUniformOption_%s" % target_palette, true, false) as Button).pressed.emit()
+	assert_eq(GameState.get_active_merc().uniform_palette, target_palette)
+	assert_true((shell.find_child("ArmoryAppearanceFeedback", true, false) as Label).text.contains("Appearance updated"))
+	assert_true((shell.find_child("ArmoryAppearanceSummary", true, false) as Label).text.contains("uniform"))
+	assert_eq(_chip_text(shell.find_child("ReadinessChip", true, false) as PanelContainer), "READY TO DEPLOY")
+	assert_false(deploy.disabled)
+	deploy.pressed.emit()
+	assert_true(GameState.mission_started)
+	assert_eq(str(shell.get_meta("last_scene_target", "")), "res://game/src/ui/loading.tscn")
+	shell.free()
+
+	# Empty roster armory gating.
 	GameState.roster.clear()
 	GameState.selected_merc_uuid = ""
-	var armory: Control = (load("res://game/src/ui/armory.tscn") as PackedScene).instantiate() as Control
-	armory.call("_ready")
-	var preview := armory.find_child("ModelPreview", true, false) as MercenaryModelPreview
-	assert_false(preview.visible)
-	var portrait := armory.find_child("PortraitPreview", true, false) as MercenaryPortrait
-	assert_false(portrait.visible)
-	var loadout_label := armory.find_child("LoadoutLabel", true, false) as Label
-	assert_true(loadout_label.text.contains("No mercenaries"))
-	var deploy := armory.find_child("DeployButton", true, false) as Button
-	assert_true(deploy.disabled)
-	assert_true(deploy.text.contains("Recruit"))
-	var readiness := armory.find_child("ReadinessChip", true, false) as PanelContainer
-	assert_eq(_chip_text(readiness), "NO MERCENARY")
-	var checklist := armory.find_child("DeployChecklist", true, false) as Label
-	assert_true(checklist.text.contains("[--] Active merc"))
-	armory.call("_equip_selected")
-	var feedback := armory.find_child("LoadoutFeedback", true, false) as Label
-	assert_eq(feedback.text, "No mercenary selected.")
-	armory.call("_unequip_selected")
-	assert_eq(feedback.text, "No mercenary selected.")
-	armory.call("_deploy_selected")
-	var status := armory.find_child("ContractStatus", true, false) as Label
-	assert_true(status.text.contains("Recruit a mercenary before deploying."))
-	armory.free()
+	GameState.active_contract = null
+	var empty_shell := _make_shell()
+	_switch(empty_shell, "armory")
+	var empty_deploy := empty_shell.find_child("DeployButton", true, false) as Button
+	assert_true(empty_deploy.disabled)
+	assert_true(empty_deploy.text.contains("RECRUIT"))
+	assert_is_not_null(empty_shell.find_child("EmptyRosterHint", true, false))
+	assert_true((empty_shell.find_child("EquipButton", true, false) as Button).disabled)
+	assert_true((empty_shell.find_child("UnequipButton", true, false) as Button).disabled)
+	assert_eq(_chip_text(empty_shell.find_child("ReadinessChip", true, false) as PanelContainer), "NO MERCENARY")
+	assert_true((empty_shell.find_child("DeployChecklist", true, false) as Label).text.contains("[--] Active merc"))
+	assert_true((empty_shell.find_child("ContractDetailLabel", true, false) as Label).text.contains("No contract locked in"))
+	empty_shell.call("_equip_selected")
+	assert_eq((empty_shell.find_child("LoadoutFeedback", true, false) as Label).text, "No mercenary selected.")
+	empty_shell.call("_unequip_selected")
+	assert_eq((empty_shell.find_child("LoadoutFeedback", true, false) as Label).text, "No mercenary selected.")
+	empty_shell.call("_deploy_selected")
+	assert_true((empty_shell.find_child("ContractStatus", true, false) as Label).text.contains("Recruit a mercenary before deploying."))
+	empty_shell.free()
+
+
+func test_shell_player_progress_and_specialization_views() -> void:
+	GameState.player_xp = 120
+	GameState.player_level = 2
+	GameState.roster[0].class_type = "vanguard"
+	GameState.roster[0].level = 5
+	GameState.roster[0].xp = 812
+	var shell := _make_shell()
+	assert_eq(_chip_text(shell.find_child("PlayerLevelChip", true, false) as PanelContainer), "PLAYER LV 2")
+	var progress := shell.find_child("PlayerProgressLabel", true, false) as Label
+	assert_true(progress.text.contains("Player XP: 120"))
+	assert_true(progress.text.contains("20 / 150 to next level"))
+	var xp_bar := shell.find_child("PlayerXpBar", true, false) as ProgressBar
+	assert_eq(xp_bar.max_value, 150.0)
+	assert_eq(xp_bar.value, 20.0)
+	_switch(shell, "mercenaries")
+	_switch(shell, "deploy")
+	# Inspect the vanguard's first specialization unlock via the Operative File.
+	_switch(shell, "mercenaries")
+	var bays_row := shell.find_child("MercBayRow", true, false) as HBoxContainer
+	(bays_row.get_child(0) as PlatformBay).pressed.emit()
+	var detail := shell.find_child("MercDetailLabel", true, false) as Label
+	assert_true(detail.text.contains("Shield Mastery"))
+	assert_true(detail.text.contains("+5% mission XP"))
+	assert_true(detail.text.contains("Weapon Specialist at Lv 10"))
+	GameState.player_xp = 260
+	GameState.player_level = 3
+	shell.call("_refresh_chrome")
+	assert_eq(_chip_text(shell.find_child("PlayerLevelChip", true, false) as PanelContainer), "PLAYER LV 3")
+	assert_true(progress.text.contains("Player XP: 260"))
+	_switch(shell, "armory")
+	var loadout := shell.find_child("LoadoutLabel", true, false) as Label
+	GameState.roster[0].level = 10
+	GameState.roster[0].xp = 7500
+	shell.call("_refresh_active_page")
+	loadout = shell.find_child("LoadoutLabel", true, false) as Label
+	assert_true(loadout.text.contains("Specs: Shield Mastery, Weapon Specialist"))
+	assert_true(loadout.text.contains("+15% XP"))
+	shell.free()
 
 
 func test_lobby_builds_themed_ui_and_active_merc_preview() -> void:
@@ -359,6 +616,11 @@ func test_results_builds_debrief_and_3d_manifest_for_outcomes() -> void:
 	var deploy_again := results.find_child("DeployAgainButton", true, false) as Button
 	assert_false(deploy_again.disabled)
 	assert_true((results.find_child("NextStepLabel", true, false) as Label).text.contains("NEXT STEP"))
+	var back_btn := results.find_child("ReturnToHubButton", true, false) as Button
+	back_btn.pressed.emit()
+	assert_eq(str(results.get_meta("last_scene_target", "")), "res://game/src/ui/hub.tscn")
+	assert_eq(GameState.shell_tab_request, "deploy")
+	GameState.shell_tab_request = ""
 	results.free()
 
 	GameState.last_result = "all_dead"
@@ -403,6 +665,9 @@ func test_settings_builds_controls_and_saves_preferences() -> void:
 	var saved_settings: Dictionary = saved.get("settings", {})
 	assert_in_delta(float(saved_settings.get("mouse_sensitivity", 0.0)), 1.5, 0.001)
 	assert_false(bool(saved_settings.get("fullscreen", true)))
+	var back_btn := settings.find_child("BackToHubButton", true, false) as Button
+	back_btn.pressed.emit()
+	assert_eq(str(settings.get_meta("last_scene_target", "")), "res://game/src/ui/hub.tscn")
 	settings.free()
 
 
@@ -411,7 +676,8 @@ func test_boot_layout_uses_theme_and_mentions_active_operative() -> void:
 	boot.call("_build_ui")
 	assert_is_not_null(boot.theme)
 	assert_is_not_null(boot.find_child("Backdrop", true, false))
-	assert_is_not_null(boot.find_child("PlayButton", true, false))
+	var play := boot.find_child("PlayButton", true, false) as Button
+	assert_is_not_null(play)
 	assert_is_not_null(boot.find_child("LobbyButton", true, false))
 	assert_is_not_null(boot.find_child("SettingsButton", true, false))
 	assert_is_not_null(boot.find_child("CheckUpdatesButton", true, false))
@@ -426,6 +692,8 @@ func test_boot_layout_uses_theme_and_mentions_active_operative() -> void:
 	assert_true(preview.is_using_models())
 	var summary := boot.find_child("BootOperativeSummary", true, false) as Label
 	assert_true(summary.text != "")
+	play.pressed.emit()
+	assert_eq(str(boot.get_meta("last_scene_target", "")), "res://game/src/ui/hub.tscn")
 	boot.free()
 
 	GameState.roster.clear()
@@ -437,55 +705,6 @@ func test_boot_layout_uses_theme_and_mentions_active_operative() -> void:
 	var empty_summary := empty_boot.find_child("BootOperativeSummary", true, false) as Label
 	assert_true(empty_summary.text.contains("No active mercenary"))
 	empty_boot.free()
-
-
-func test_hub_shows_player_level_xp_and_specialization_progress() -> void:
-	GameState.player_xp = 120
-	GameState.player_level = 2
-	GameState.roster[0].class_type = "vanguard"
-	GameState.roster[0].level = 5
-	GameState.roster[0].xp = 812
-	var hub: Control = (load("res://game/src/ui/hub.tscn") as PackedScene).instantiate() as Control
-	hub.call("_ready")
-	var player_chip := hub.find_child("PlayerLevelChip", true, false) as PanelContainer
-	assert_is_not_null(player_chip)
-	assert_eq(_chip_text(player_chip), "PLAYER LV 2")
-	var progress := hub.find_child("PlayerProgressLabel", true, false) as Label
-	assert_is_not_null(progress)
-	assert_true(progress.text.contains("Player XP: 120"))
-	assert_true(progress.text.contains("20 / 150 to next level"))
-	var spec_label := hub.find_child("SpecializationLabel", true, false) as Label
-	assert_is_not_null(spec_label)
-	assert_true(spec_label.text.contains("Shield Mastery"))
-	assert_true(spec_label.text.contains("+5% mission XP"))
-	assert_true(spec_label.text.contains("Weapon Specialist at Lv 10"))
-	GameState.player_xp = 260
-	GameState.player_level = 3
-	hub.call("_refresh")
-	assert_eq(_chip_text(player_chip), "PLAYER LV 3")
-	assert_true(progress.text.contains("Player XP: 260"))
-	hub.free()
-
-
-func test_armory_shows_player_progress_and_specialization_progress() -> void:
-	GameState.player_xp = 120
-	GameState.player_level = 2
-	GameState.roster[0].class_type = "vanguard"
-	GameState.roster[0].level = 10
-	GameState.roster[0].xp = 7500
-	var armory: Control = (load("res://game/src/ui/armory.tscn") as PackedScene).instantiate() as Control
-	armory.call("_ready")
-	var player_chip := armory.find_child("PlayerLevelChip", true, false) as PanelContainer
-	assert_is_not_null(player_chip)
-	assert_eq(_chip_text(player_chip), "PLAYER LV 2")
-	var progress := armory.find_child("PlayerProgressLabel", true, false) as Label
-	assert_is_not_null(progress)
-	assert_true(progress.text.contains("Player XP: 120"))
-	var loadout := armory.find_child("LoadoutLabel", true, false) as Label
-	assert_true(loadout.text.contains("Specializations: Shield Mastery, Weapon Specialist"))
-	assert_true(loadout.text.contains("+15% mission XP"))
-	assert_true(loadout.text.contains("All class specializations unlocked."))
-	armory.free()
 
 
 func test_results_shows_rewards_player_progression_and_specialization_unlock() -> void:

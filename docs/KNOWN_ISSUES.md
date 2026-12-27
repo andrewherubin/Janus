@@ -20,9 +20,21 @@ playable solo and over local ENet LAN, but the following gaps are known.
   ambient beds are global layers rather than placed emitters, and **manual
   listening/spatialization/mix QA is still pending**.
 - **Onboarding/tutorial:** a skippable 9-step first-run Field Manual overlay
-  (replayable from Boot/Hub/mission pause) and in-mission contextual hints are
-  included; there is no separate guided 3D training range and manual onboarding
-  visual QA is still pending.
+  (replayable from Boot/Command Post/mission pause) and in-mission contextual
+  hints are included; there is no separate guided 3D training range and manual
+  onboarding visual QA is still pending.
+- **Command Post UI / loading transition:** the tabbed command shell (Deploy/
+  Mercenaries/Recruit/Contracts/Armory/Multiplayer), platform bays, 3-candidate
+  recruit flow, custom Cotentin contracts map, era appearance presets and
+  loading screen are implemented and GDScript-tested with local Forward+
+  1600x900/1280x720 layout probes; manual visual/focus/contrast QA at
+  1280x720/1920x1080, high-contrast/reduced-motion review of every tab,
+  reference-hardware hidden-tab/loading performance checks, slow-disk timeout
+  checks and a real 2-PC LAN start through loading are still pending.
+- **Mercenary customization/economy:** the Mercenaries/Armory tabs support
+  class weapon equip/clear and era uniform/helmet/class-kit appearance presets
+  only; there is no inventory, skill tree, specialization selection or economy
+  (the UI shows an explicit early-build depth note and no signing fee).
 - **Settings/accessibility:** Settings persists Master/Music/SFX/Ambient/UI
   volume sliders + live preview + mute-all, mouse sensitivity, invert-Y, FOV
   (65-100, ADS-scaled), fullscreen, VSync, high-contrast UI, reduced motion
@@ -55,7 +67,9 @@ playable solo and over local ENet LAN, but the following gaps are known.
 - **Equipment/economy:** no inventory, requisition/currency, loot rewards, or
   equipment mission effects. Specializations currently grant documented
   stacking +5%/+10% mission-XP bonuses with unlock visibility only; there is
-  no specialization selection UI or active ability yet.
+  no specialization selection UI or active ability yet. Armory equips/clears
+  the class-default weapon only and mission ignores meaningful equipment
+  choices; appearance presets persist locally.
 - **Objectives/content:** four WWII contracts exist across four large,
   fictionally compressed historically inspired POIs (Sainte-Mère-Église town
   square, Pointe du Hoc battery ridge, Vire rail marshalling yard, La Fière
@@ -89,11 +103,14 @@ playable solo and over local ENet LAN, but the following gaps are known.
   2 km elevation terrain, 41 enterable buildings, weather, and particle/mesh/
   MultiMesh budgets (<=9000 / graph <=3000) have automated structural tests and
   local Forward+ probes across all four POIs, but no measured reference-
-  hardware 1080p 60 fps baseline/soak trace exists. Manual visual QA of the 2 km
-  map/POIs at gameplay resolution is still pending; known polish gaps are
-  planar field/mud overlays in close-up, heavy road-ribbon overlap at the
-  central star junction, simplified boxy bunker/rail geometry, brick-tinted
-  church walls and dark marsh water.
+  hardware 1080p 60 fps baseline/soak trace exists. Menu platform previews
+  render statically with `UPDATE_ONCE` on change and hidden tabs disable
+  preview viewports (automated structural tests + probes), but reference-GPU
+  menu/loading profiling is pending. Manual visual QA of the 2 km map/POIs at
+  gameplay resolution is still pending; known polish gaps are planar field/mud
+  overlays in close-up, heavy road-ribbon overlap at the central star junction,
+  simplified boxy bunker/rail geometry, brick-tinted church walls and dark
+  marsh water.
 - **Save/profile management:** single local profile policy only; atomic
   writes/automatic backup recovery and the in-game `Profile / Saves &
   Diagnostics` screen (paths, load status, backup restore, new/delete profile,

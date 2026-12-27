@@ -1,4 +1,4 @@
-"""App screen state machine (pure Python subset; Godot scenes drive this later)."""
+"""App screen state machine (pure Python subset; Godot scenes drive the UI)."""
 
 from __future__ import annotations
 
@@ -6,22 +6,27 @@ from enum import Enum
 
 
 class Screen(str, Enum):
-    HUB = "hub"
+    HUB = "hub"  # Tabbed command shell, Deploy tab
+    CONTRACTS = "contracts"
     ARMORY = "armory"
+    LOADING = "loading"
     MISSION = "mission"
     RESULTS = "results"
 
 
 TRANSITIONS = {
-    Screen.HUB: {Screen.ARMORY},
-    Screen.ARMORY: {Screen.MISSION},
+    Screen.HUB: {Screen.CONTRACTS},
+    Screen.CONTRACTS: {Screen.ARMORY},
+    Screen.ARMORY: {Screen.LOADING},
+    Screen.LOADING: {Screen.MISSION, Screen.HUB},
     Screen.MISSION: {Screen.RESULTS},
     Screen.RESULTS: {Screen.HUB},
 }
 
 
 class AppFlow:
-    """Screen navigation state machine: Hub -> Armory -> Mission -> Results -> Hub."""
+    """Screen navigation state machine for the locked deployment flow:
+    Command shell Deploy -> Contracts -> Armory -> Loading -> Mission -> Results -> Deploy."""
 
     def __init__(self, start: Screen = Screen.HUB):
         self.current = start
@@ -37,8 +42,14 @@ class AppFlow:
         self.history.append(target)
         return True
 
+    def go_to_contracts(self) -> bool:
+        return self.transition(Screen.CONTRACTS)
+
     def go_to_armory(self) -> bool:
         return self.transition(Screen.ARMORY)
+
+    def begin_loading(self) -> bool:
+        return self.transition(Screen.LOADING)
 
     def start_mission(self) -> bool:
         return self.transition(Screen.MISSION)

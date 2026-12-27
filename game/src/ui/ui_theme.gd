@@ -413,6 +413,21 @@ static func style_card_button(button: Button, selected: bool, accent: Color, cla
 		style_button(button, "card_selected" if selected else "card", accent)
 
 
+static func style_option_button(button: Button, selected: bool, accent: Color = COLOR_GOLD) -> void:
+	if button == null:
+		return
+	style_button(button, "card_selected" if selected else "card", accent)
+	for style_name in ["normal", "hover", "pressed", "disabled"]:
+		var box := button.get_theme_stylebox(style_name) as StyleBoxFlat
+		if box == null:
+			continue
+		box.content_margin_left = 4.0
+		box.content_margin_right = 4.0
+		box.content_margin_top = 4.0
+		box.content_margin_bottom = 4.0
+	button.add_theme_font_size_override("font_size", FONT_MICRO)
+
+
 static func make_button(
 	text: String,
 	variant: String = "secondary",
@@ -914,3 +929,17 @@ static func request_focus(control: Control) -> void:
 	if control is BaseButton and (control as BaseButton).disabled:
 		return
 	control.call_deferred("grab_focus")
+
+
+static func change_scene(owner: Node, path: String) -> bool:
+	if owner == null or path == "":
+		return false
+	if owner.has_method("set_meta"):
+		owner.set_meta("last_scene_target", path)
+	if not owner.is_inside_tree():
+		return false
+	var tree := owner.get_tree()
+	if tree == null:
+		return false
+	tree.change_scene_to_file(path)
+	return true

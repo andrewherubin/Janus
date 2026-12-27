@@ -1,0 +1,468 @@
+class_name LoadingScreen
+extends Control
+
+## Deployment loading transition shown after the Armory lock-in or LAN lobby
+## start. Loads mission resources asynchronously with a real progress bar and
+## status, keeps a minimum display time to avoid a flash, and hands off to the
+## mission scene once ready. Headless/test runs finish immediately and
+## deterministically without waiting on threaded resources.
+
+const POLL_INTERVAL := 0.05
+const CONTENT_LOAD_FILES: Array[String] = LoadingRules.CONTENT_PATHS
+
+var target_scene: String = LoadingRules.MISSION_SCENE
+var handoff_enabled: bool = true
+var last_handoff_scene: String = ""
+
+var _content: ContentService = ContentService.new()
+var _elapsed: float = 0.0
+var _poll_accum: float = 0.0
+var _min_display: float = LoadingRules.MIN_DISPLAY_SECONDS
+var _timeout: float = LoadingRules.TIMEOUT_SECONDS
+var _requested_paths: Array[String] = []
+var _requested_progress: Dictionary = {}
+var _content_units: int = 0
+var _skipped_units: int = 0
+var _total_units: int = 0
+var _last_percent: int = -1
+var _last_stage: String = ""
+var _resources_ready: bool = false
+var _failed: bool = false
+var _complete: bool = false
+var _handoff_pending: bool = false
+var _status_text: String = "Preparing deployment..."
+
+var _progress_bar: ProgressBar = null
+var _percent_label: Label = null
+var _status_label: Label = null
+var _mission_label: Label = null
+var _contract_chip: PanelContainer = null
+var _loading_panel: PanelContainer = null
+var _failure_panel: PanelContainer = null
+var _failure_label: Label = null
+var _return_btn: Button = null
+var _retry_btn: Button = null
+
+
+func _ready() -> void:
+	_build_ui()
+	_begin_loading()
+
+
+static func planned_resource_paths() -> Array[String]:
+	var paths: Array[String] = [LoadingRules.MISSION_SCENE]
+	paths.append_array(LoadingRules.SHADER_PATHS)
+	paths.append_array(LoadingRules.AUDIO_PATHS)
+	for asset_id in CharacterAssetLibrary.era_pool("wwii"):
+		if CharacterAssetLibrary.has_asset(asset_id):
+			paths.append(CharacterAssetLibrary.scene_path(asset_id))
+	for enemy_asset in ["modern_soldier", "female_soldier"]:
+		if CharacterAssetLibrary.has_asset(enemy_asset):
+			paths.append(CharacterAssetLibrary.scene_path(enemy_asset))
+	return paths
+
+
+func is_complete() -> bool:
+	return _complete
+
+
+func has_failed() -> bool:
+	return _failed
+
+
+func get_status_text() -> String:
+	return _status_text
+
+
+func get_progress_percent() -> int:
+	return _last_percent
+
+
+func _build_ui() -> void:
+	UITheme.apply_theme(self)
+	UITheme.add_backdrop(self)
+	var margin := UITheme.add_screen_margin(self)
+
+	var root := VBoxContainer.new()
+	root.name = "LoadingRoot"
+	root.add_theme_constant_override("separation", UITheme.SPACE_MD)
+	margin.add_child(root)
+
+	var header := UITheme.build_header(
+		root,
+		"JANUS COMPANY // DEPLOYMENT TRANSITION",
+		"Preparing Deployment",
+		"Loading mission assets, era characters, audio beds, shaders and local content."
+	)
+	var header_right := header["right"] as HBoxContainer
+	var stage_chip := UITheme.make_chip("MISSION LOAD", UITheme.COLOR_GOLD)
+	stage_chip.name = "LoadingStageChip"
+	header_right.add_child(stage_chip)
+
+	var spacer_top := Control.new()
+	spacer_top.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(spacer_top)
+
+	_loading_panel = UITheme.make_panel("hero", 20)
+	_loading_panel.name = "LoadingPanel"
+	root.add_child(_loading_panel)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 20)
+	_loading_panel.add_child(row)
+
+	var emblem := UITheme.make_emblem(92.0, UITheme.COLOR_BRASS_PALE, 0.85)
+	emblem.name = "LoadingEmblem"
+	emblem.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(emblem)
+
+	var content := VBoxContainer.new()
+	content.name = "LoadingContent"
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 8)
+	row.add_child(content)
+
+	var kicker_row := HBoxContainer.new()
+	kicker_row.add_theme_constant_override("separation", 8)
+	content.add_child(kicker_row)
+	var kicker := UITheme.make_label("OPERATION DEPLOYMENT", UITheme.FONT_MICRO, UITheme.COLOR_BRASS_PALE, false)
+	kicker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	kicker_row.add_child(kicker)
+	_contract_chip = UITheme.make_chip("CONTRACT PENDING", UITheme.COLOR_MUTED)
+	_contract_chip.name = "LoadingContractChip"
+	kicker_row.add_child(_contract_chip)
+
+	_mission_label = UITheme.make_label("Normandy Deployment", 25, UITheme.COLOR_GOLD, true)
+	_mission_label.name = "LoadingMissionLabel"
+	content.add_child(_mission_label)
+
+	var briefing_tip := UITheme.make_label(
+		"Clear the local garrison to seize the position. Hold E at the captured position to defend it for bonus pay, or extract immediately. Wounds do not heal - extract alive.",
+		UITheme.FONT_SMALL,
+		UITheme.COLOR_MUTED,
+		true
+	)
+	briefing_tip.name = "LoadingTipLabel"
+	content.add_child(briefing_tip)
+
+	var progress_panel := UITheme.make_panel("inset", 12)
+	progress_panel.name = "LoadingProgressPanel"
+	content.add_child(progress_panel)
+	var progress_col := VBoxContainer.new()
+	progress_col.add_theme_constant_override("separation", 6)
+	progress_panel.add_child(progress_col)
+	var status_row := HBoxContainer.new()
+	status_row.add_theme_constant_override("separation", 8)
+	progress_col.add_child(status_row)
+	_status_label = UITheme.make_label("Preparing deployment...", UITheme.FONT_SMALL, UITheme.COLOR_TEXT, true)
+	_status_label.name = "LoadingStatusLabel"
+	_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status_row.add_child(_status_label)
+	_percent_label = UITheme.make_label("0%", UITheme.FONT_SMALL, UITheme.COLOR_GOLD, false)
+	_percent_label.name = "LoadingPercentLabel"
+	_percent_label.custom_minimum_size = Vector2(44.0, 0.0)
+	_percent_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	status_row.add_child(_percent_label)
+	_progress_bar = UITheme.make_progress_bar(0.0, 100.0, UITheme.COLOR_GOLD, 16.0)
+	_progress_bar.name = "LoadingProgressBar"
+	_progress_bar.show_percentage = false
+	progress_col.add_child(_progress_bar)
+
+	_failure_panel = UITheme.make_panel("rail", 12)
+	_failure_panel.name = "LoadingFailurePanel"
+	_failure_panel.visible = false
+	content.add_child(_failure_panel)
+	var failure_col := VBoxContainer.new()
+	failure_col.add_theme_constant_override("separation", 8)
+	_failure_panel.add_child(failure_col)
+	_failure_label = UITheme.make_label("", UITheme.FONT_SMALL, UITheme.COLOR_DANGER, true)
+	_failure_label.name = "LoadingFailureLabel"
+	failure_col.add_child(_failure_label)
+	var failure_actions := HBoxContainer.new()
+	failure_actions.name = "LoadingFailureActions"
+	failure_actions.add_theme_constant_override("separation", 8)
+	failure_col.add_child(failure_actions)
+	_retry_btn = UITheme.make_button("Retry Loading", "secondary", Vector2(0.0, 38.0))
+	_retry_btn.name = "LoadingRetryButton"
+	_retry_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_retry_btn.tooltip_text = "Restart resource loading for this deployment."
+	_retry_btn.pressed.connect(_restart_loading)
+	failure_actions.add_child(_retry_btn)
+	_return_btn = UITheme.make_button("Return to Command", "primary", Vector2(0.0, 38.0))
+	_return_btn.name = "LoadingReturnButton"
+	_return_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_return_btn.tooltip_text = "Cancel this deployment and return to the command post."
+	_return_btn.pressed.connect(_on_return_to_command)
+	failure_actions.add_child(_return_btn)
+
+	var footer := HBoxContainer.new()
+	footer.name = "LoadingFooter"
+	footer.add_theme_constant_override("separation", 10)
+	root.add_child(footer)
+	var footer_hint := UITheme.make_label(
+		"Local saves only. Deployment state is already committed; losing your mercenary in the field is permanent.",
+		UITheme.FONT_MICRO,
+		UITheme.COLOR_DIM,
+		true
+	)
+	footer_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer.add_child(footer_hint)
+
+	var spacer_bottom := Control.new()
+	spacer_bottom.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(spacer_bottom)
+
+	UITheme.play_entrance(root, 0.0, 0.15)
+	_sync_mission_text()
+
+
+func _sync_mission_text() -> void:
+	if _mission_label == null:
+		return
+	var contract := GameState.active_contract
+	if contract == null:
+		_mission_label.text = "Normandy Deployment"
+		if _contract_chip != null:
+			UITheme.set_chip_text(_contract_chip, "CONTRACT PENDING")
+			UITheme.restyle_chip(_contract_chip, UITheme.COLOR_MUTED)
+		return
+	var mission := _content.get_mission_for_contract(contract.mission_id, contract.id, contract.era)
+	var mission_name := str(mission.get("name", "Normandy Deployment"))
+	_mission_label.text = mission_name
+	var setting := str(mission.get("setting", ""))
+	if setting != "":
+		_mission_label.text = "%s\n%s" % [mission_name, setting]
+	if _contract_chip != null:
+		UITheme.set_chip_text(_contract_chip, "CONTRACT %s  |  %s" % [str(contract.id).to_upper(), str(contract.era).to_upper()])
+		UITheme.restyle_chip(_contract_chip, UITheme.COLOR_GOLD)
+
+
+func _begin_loading() -> void:
+	_failed = false
+	_complete = false
+	_handoff_pending = false
+	_resources_ready = false
+	_elapsed = 0.0
+	_poll_accum = 0.0
+	_last_percent = -1
+	_last_stage = ""
+	_requested_progress.clear()
+	_requested_paths.clear()
+	if _loading_panel != null:
+		_loading_panel.visible = true
+	if _failure_panel != null:
+		_failure_panel.visible = false
+	_sync_mission_text()
+	if DisplayServer.get_name() == "headless":
+		_begin_headless_fast_path()
+		return
+	set_process(true)
+	_start_content_and_requests()
+
+
+func _begin_headless_fast_path() -> void:
+	var content_ok := _verify_content_files()
+	if not content_ok:
+		_show_failure("Required local content files are missing.")
+		return
+	_content_units = CONTENT_LOAD_FILES.size()
+	_total_units = _content_units
+	_set_progress(1.0, "Prepared (headless fast path)")
+	_min_display = 0.0
+	_resources_ready = true
+	_complete = true
+	set_process(false)
+	_finish_ready()
+
+
+func _verify_content_files() -> bool:
+	for path in CONTENT_LOAD_FILES:
+		if not FileAccess.file_exists(path):
+			return false
+	_content.load_weapons()
+	_content.load_enemies()
+	_content.load_missions()
+	_content.load_maps()
+	return true
+
+
+func _start_content_and_requests() -> void:
+	_content_units = 0
+	_skipped_units = 0
+	_total_units = 0
+	if not _verify_content_files():
+		_show_failure("Required local content files are missing.")
+		return
+	_content_units = CONTENT_LOAD_FILES.size()
+	_set_progress(clampf(float(_content_units) / float(_content_units + planned_resource_paths().size()), 0.0, 1.0), "Reading local content tables")
+	for path in planned_resource_paths():
+		_request_resource(path)
+		if _failed:
+			return
+	_total_units = _content_units + _requested_paths.size() + _skipped_units
+	if _total_units <= 0:
+		_total_units = 1
+	_poll_accum = 0.0
+
+
+func _request_resource(path: String) -> void:
+	if not ResourceLoader.exists(path):
+		if path == target_scene:
+			_show_failure("Mission scene is unavailable: %s" % path)
+			return
+		_skipped_units += 1
+		return
+	var status := ResourceLoader.load_threaded_get_status(path)
+	if status == ResourceLoader.THREAD_LOAD_LOADED:
+		_skipped_units += 1
+		return
+	if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		_requested_paths.append(path)
+		_requested_progress[path] = 0.0
+		return
+	var err := ResourceLoader.load_threaded_request(path)
+	if err != OK:
+		_show_failure("Could not start loading %s" % path.get_file())
+		return
+	_requested_paths.append(path)
+	_requested_progress[path] = 0.0
+
+
+func _process(delta: float) -> void:
+	if _failed or _complete:
+		return
+	_elapsed += delta
+	if _elapsed > _timeout:
+		_show_failure(LoadingRules.timeout_message())
+		return
+	_poll_accum += delta
+	if _poll_accum < POLL_INTERVAL:
+		return
+	_poll_accum = 0.0
+	_poll_resources()
+
+
+func _poll_resources() -> void:
+	if _failed:
+		return
+	var loaded_units := float(_content_units + _skipped_units)
+	var done_requests := 0
+	var active_stage := ""
+	for path in _requested_paths:
+		var progress_array: Array = []
+		var status := ResourceLoader.load_threaded_get_status(path, progress_array)
+		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			var frac := 0.0
+			if not progress_array.is_empty():
+				frac = clampf(float(progress_array[0]), 0.0, 1.0)
+			_requested_progress[path] = frac
+			loaded_units += frac
+			if active_stage == "":
+				active_stage = LoadingRules.stage_label_for_path(path)
+		elif status == ResourceLoader.THREAD_LOAD_LOADED:
+			_requested_progress[path] = 1.0
+			loaded_units += 1.0
+			done_requests += 1
+		elif status == ResourceLoader.THREAD_LOAD_FAILED or status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			_show_failure("Failed to load %s" % path.get_file())
+			return
+		else:
+			_active_fail_if_invalid(path, status)
+			if _failed:
+				return
+	var progress01 := LoadingRules.overall_progress(loaded_units, float(maxi(1, _total_units)))
+	var stage := active_stage if active_stage != "" else "Finalizing deployment resources"
+	if done_requests >= _requested_paths.size() and not _requested_paths.is_empty():
+		_consume_loaded_resources()
+		_resources_ready = true
+		progress01 = 1.0
+		stage = "Mission resources compiled"
+	_set_progress(progress01, stage)
+	if _resources_ready and _elapsed >= _min_display:
+		_complete = true
+		set_process(false)
+		_finish_ready()
+
+
+func _active_fail_if_invalid(path: String, status: int) -> void:
+	if status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		_show_failure("Failed to load %s" % path.get_file())
+
+
+func _consume_loaded_resources() -> void:
+	for path in _requested_paths:
+		if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED:
+			var res: Resource = ResourceLoader.load_threaded_get(path)
+			if res == null:
+				_show_failure("Failed to finalize %s" % path.get_file())
+				return
+
+
+func _set_progress(progress01: float, stage_text: String) -> void:
+	_last_percent = LoadingRules.percent(progress01)
+	if _progress_bar != null:
+		_progress_bar.max_value = 100.0
+		_progress_bar.value = float(_last_percent)
+	if _percent_label != null:
+		_percent_label.text = "%d%%" % _last_percent
+	if stage_text != "" and stage_text != _last_stage:
+		_last_stage = stage_text
+		_status_text = stage_text
+		if _status_label != null:
+			_status_label.text = stage_text
+
+
+func _show_failure(message: String) -> void:
+	if _complete:
+		return
+	_failed = true
+	_resources_ready = false
+	_complete = false
+	set_process(false)
+	var text_value := message.strip_edges()
+	if text_value == "":
+		text_value = LoadingRules.failure_message("")
+	_status_text = text_value
+	if _status_label != null:
+		_status_label.text = "Deployment preparation failed."
+	if _failure_label != null:
+		_failure_label.text = text_value
+	if _failure_panel != null:
+		_failure_panel.visible = true
+	if _retry_btn != null:
+		_retry_btn.disabled = false
+	if _return_btn != null:
+		_return_btn.disabled = false
+
+
+func _restart_loading() -> void:
+	if _failure_panel != null:
+		_failure_panel.visible = false
+	_begin_loading()
+
+
+func _finish_ready() -> void:
+	_set_progress(1.0, LoadingRules.ready_status())
+	_status_text = LoadingRules.ready_status()
+	if _status_label != null:
+		_status_label.text = _status_text
+	if handoff_enabled:
+		if is_inside_tree():
+			call_deferred("_perform_handoff")
+		else:
+			_perform_handoff()
+
+
+func _perform_handoff() -> void:
+	if _handoff_pending:
+		return
+	_handoff_pending = true
+	last_handoff_scene = target_scene
+	UITheme.change_scene(self, target_scene)
+
+
+func _on_return_to_command() -> void:
+	_failed = false
+	_complete = false
+	set_process(false)
+	UITheme.change_scene(self, LoadingRules.COMMAND_SCENE)

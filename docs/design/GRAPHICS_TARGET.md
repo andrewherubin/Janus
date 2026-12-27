@@ -708,7 +708,7 @@ model/texture assets while keeping forward-plus
   binding, building/enterability/density/clearance across all 4 missions,
   collider/doorway capsule-envelope ray checks) and
   `game/tests/unit/content/test_environment_assets.py` (29 tests: manifest
-  validator branches + committed manifest). Combined main GDScript suite 415 tests / 50 files (includes battlefield, rigged-character, enemy-combat/fireteam quality pass and combined spawn-clearance coverage).
+  validator branches + committed manifest). Combined main GDScript suite 429 tests / 52 files (includes battlefield, rigged-character, enemy-combat/fireteam quality pass and combined spawn-clearance coverage).
   Temporary engine probes verified a real CharacterBody3D capsule steps up the
   ramp through the doorway onto the floor, stops at side walls, and is blocked
   by solid props; Forward+ screenshots reviewed for exteriors/interiors/dense
@@ -818,4 +818,4 @@ ceiling, and cyborg/sci-fi/mannequin-base stand-ins were rejected. Seven CC0
 - **Tests:** `character_asset_library_test.gd` (6),
   `mercenary_model_preview_test.gd` (7), updated character/material/mission/
   model/UI tests, Python identity/roster migration tests with `origin_era`;
-  combined suite **415 GDScript tests / 50 files**.
+  combined suite **429 GDScript tests / 52 files**.
