@@ -36,8 +36,9 @@ python tools/validate_content.py
 python tools/build_3d_assets.py --check
 ```
 
-3D models and textures are generated deterministically (stdlib only). Run both
-after asset/tool changes and before Godot tests:
+3D models, textures and diagnostic audio are generated deterministically
+(stdlib only). Run the relevant generators after asset/tool changes and before
+Godot tests:
 
 ```bash
 python tools/build_3d_assets.py --list
@@ -46,7 +47,21 @@ python tools/build_3d_assets.py --check
 python tools/build_textures.py --list
 python tools/build_textures.py --out game/assets/textures
 python tools/build_textures.py --check
+python tools/build_audio_assets.py --list
+python tools/build_audio_assets.py --out game/assets/audio
+python tools/build_audio_assets.py --check
 ```
+
+Generated audio is 52 mono 16-bit PCM WAV files at 22,050 Hz under
+`game/assets/audio/` (~3.86 MB total, 15 MB budget, ~19 s to render). It covers
+per-weapon/enemy gunshots, reload/bolt/empty/ADS handling, dirt/metal/wood/thud
+impacts, bullet whiz variants, footsteps/jump/landing, UI hover/click/confirm/
+back/error, radio beep, briefing/extraction/hold/wave cues, six ambient beds
+(wind/rain/mud/fire/distant artillery/remote gunfire), four distant battle
+one-shots and three music tension loops + two stings. All sounds are synthesized
+synthetic diagnostics (not recorded sound); see `docs/design/AUDIO.md` for the
+inventory, runtime architecture and manual listening QA checklist. Godot's
+`--import` step imports the WAVs; generated `*.import`/`*.uid` files are ignored.
 
 Generated 3D assets stay deterministic OBJ + MTL with planar projected UVs.
 Existing model names, material names, scale, ground origins and orientation

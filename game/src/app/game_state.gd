@@ -37,16 +37,44 @@ func _ensure_save_service() -> void:
 		save_service = SaveServiceScript.new()
 
 
+func _audio_manager() -> Node:
+	var loop := Engine.get_main_loop()
+	var tree := loop as SceneTree
+	if tree == null or tree.root == null:
+		return null
+	return tree.root.get_node_or_null("AudioManager")
+
+
+func runtime_settings() -> Dictionary:
+	return AudioRules.normalize_settings(profile.get("settings", {}))
+
+
+func update_settings(raw_settings: Dictionary, persist: bool = true) -> bool:
+	var normalized := AudioRules.normalize_settings(raw_settings)
+	profile["settings"] = normalized
+	_apply_runtime_settings()
+	if persist:
+		return save()
+	return true
+
+
 func _apply_runtime_settings() -> void:
-	var settings: Dictionary = profile.get("settings", {})
-	if not settings.has("fullscreen"):
-		settings["fullscreen"] = true
-		profile["settings"] = settings
-	var fullscreen := bool(settings.get("fullscreen", true))
-	if fullscreen:
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
-	else:
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	var settings := AudioRules.normalize_settings(profile.get("settings", {}))
+	profile["settings"] = settings
+	if DisplayServer.get_name() != "headless":
+		var fullscreen := bool(settings.get("fullscreen", true))
+		if fullscreen:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		else:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		var vsync_enabled := bool(settings.get("vsync", true))
+		DisplayServer.window_set_vsync_mode(
+			DisplayServer.VSYNC_ENABLED if vsync_enabled else DisplayServer.VSYNC_DISABLED
+		)
+	var audio_manager := _audio_manager()
+	if audio_manager != null and audio_manager.has_method("apply_settings"):
+		audio_manager.call("apply_settings", settings)
+	AudioRules.apply_keybinds(settings.get("keybinds", null), true)
 
 
 func default_profile_fallback() -> Dictionary:

@@ -233,5 +233,5 @@ terrain flatness and existing static obstacles including scatter colliders):
   in `tests/unit/environment_assets_test.gd`.
 - Combined verification at the time of the environment-assets slice:
   GDScript 338 tests / 38 files; Python 573 tests (current truth-pass baseline:
-  GDScript 348 / 39 files; Python 601; see `docs/context/CURRENT_STATE.md`);
+  GDScript 401 / 48 files; Python 600; see `docs/context/CURRENT_STATE.md`);
   branch coverage gate passes (>=95%).

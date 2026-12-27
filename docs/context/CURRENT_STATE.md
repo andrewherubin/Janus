@@ -72,15 +72,79 @@ anything beyond this list without adding code and passing tests.
   links), `game/tests/unit/tools/test_launch_scripts.py`; CI `windows-scripts`
   job runs PowerShell/installer compile/tool tests on `windows-latest`, and
   `static` builds+verifies a release package. **Local truth-pass run
-  (2026-12-27):** `verify` PASS; Python `601 passed`; coverage `96.48%` branch
+  (2026-12-27):** `verify` PASS; Python `600 passed`; coverage `96.52%` branch
   PASS; multiplayer harness 5/5 PASS; Godot 4.8 `--import` + GDScript
-  `348 passed / 39 files`; ENet lobby + mission smokes PASS; release
+  `401 passed / 48 files`; ENet lobby + mission smokes PASS; release
   build+verify (648 files) PASS; PowerShell parser checks, `csc.exe` installer
   rebuild (`site/Janus-Setup.exe`), Windows updater fixture tests
   (apply/tamper/rollback/fallback), and hidden-launch marker smoke PASS.
   Remaining manual gaps: published GitHub release assets, clean-PC installer,
   full self-update + auto-relaunch on an installed copy, 2-PC LAN,
-  reference-GPU perf/visual QA, and audio listening QA (audio absent).
+  reference-GPU perf/visual QA, onboarding visual QA, and synthetic-audio listening QA (manual pass now unblocked).
+
+## Audio, Settings & Accessibility (Implemented, Manual Listening QA Pending)
+
+- **Generated diagnostic audio:** `tools/build_audio_assets.py` deterministically
+  synthesizes 52 mono 16-bit PCM WAVs at 22,050 Hz in `game/assets/audio/`
+  (~3.86 MB, 15 MB budget, stdlib only, `--list/--out/--check`): 5 per-weapon
+  player gunshots + 2 enemy fire variants, 4 reload variants + bolt/empty/ADS
+  handling, dirt/metal/wood/gear-thud impacts, 2 bullet whiz variants, 3 walk +
+  crouch/sprint footsteps, jump gear/landing thud, UI hover/click/confirm/back/
+  error, radio beep/briefing cue/extraction/hold/wave cues, 6 seamless ambient
+  loops (wind/rain/mud/fire/distant artillery/remote gunfire), 4 distant battle
+  one-shots, 3 muted music layers + extract/debrief stings. Assets are synthetic
+  diagnostics, not recorded sound. See `docs/design/AUDIO.md`.
+- **Runtime audio architecture:** `AudioRules` (pure settings/catalog/mapping/
+  keybind rules) + `AudioManager` autoload (`project.godot`, after `GameState`):
+  creates Master/Music/SFX/Ambient/UI buses with Master routing, pools 12 2D +
+  20 pooled `AudioStreamPlayer3D` voices with inverse-distance attenuation,
+  unit size/max distance, pitch/gain jitter and per-sound priority specs; loop
+  layers with smoothed gain crossfades; emphasis/focus pause ducking; headless
+  safe (streams still load and stats record outside the scene tree without
+  node playback errors); test hooks for bus/gain/voice/play-count assertions.
+- **Mission wiring (small isolated hooks in `mission.gd`):** player weapon fire
+  per weapon id, reload/bolt/empty/ADS, low-ammo radio warning; enemy MG/rifle
+  fire 3D, near-miss whiz/hit thud; impact surface selection (dirt/metal/wood/
+  thud) on impact FX; stride-driven footsteps (walk/crouch/sprint), jump gear,
+  landing thud; briefing cue, objective-complete/extraction/defense-wave/held
+  cues, assault-proximity/downed/revived/dead/radio messages as HUD subtitle
+  lines gated by the subtitles setting; dynamic music states
+  briefing/travel/combat/defense/extract/debrief with fade; weather-driven
+  ambient mix (rain/wetness wind+mud, fire, distant artillery/remote gunfire)
+  and ambient-battle event one-shots; pause/focus ducking; reduced-motion scales
+  mission camera view motion to 0.35x. Gameplay rules/damage/ammo unchanged.
+- **Settings & accessibility screen/state:** `game/src/ui/settings.gd`
+  expanded and compact enough for 1280x720; persisted through
+  `GameState.update_settings`/`SaveService` (`AudioRules.default_settings`
+  defaults; legacy `sound_enabled` migrates to `muted`): Master/Music/SFX/
+  Ambient/UI volume sliders 0-100 with live preview, mute-all, mouse
+  sensitivity 0.05-2.00, invert Y, FOV slider 65-100 (applied in mission,
+  ADS scaled), fullscreen, VSync, high-contrast UI, reduced motion, radio
+  subtitles toggle, and rebindable primary keys for 8 InputMap actions
+  (move forward/back/left/right, interact, crouch, sprint, jump) with click-
+  to-capture, Esc cancel, Reset Keys, and apply-on-save; control reference rows
+  reflect current keybinds. `UITheme` wires hover/press sounds for all
+  theme-styled buttons across Boot/Hub/Armory/Lobby/Settings/Results, applies
+  high-contrast text/panel boosts, skips entrance fades under reduced motion;
+  Results enters debrief music and plays the extract/debrief sting.
+- Evidence: Python `test_build_audio_assets.py` (8 tests: registry, WAV
+  headers/levels/DC, loop length+seams, weapon transients, UI/step/ambient
+  balance, determinism/check roundtrip, committed sync + 3.86 MB/15 MB budget,
+  CLI); GDScript `audio_assets_test.gd` (4, WAV import/mono/lengths/specs/buses/
+  autoload), `audio_rules_test.gd` (6, normalization/clamping/migration/bus dB/
+  music+ambient targets/mappings/keybinds), `audio_manager_test.gd` (6, bus
+  gains/mute, focus/pause ducking, pooled playback/no node leaks, music fade,
+  ambient layers, stings), `mission_audio_test.gd` (5, fire/reload/empty/
+  impacts, enemy fire/whiz/thud, radio subtitles/pause ducking, weather/defense/
+  extract/debrief state, ambient battle sync), `settings_accessibility_test.gd`
+  (5, controls/persistence/live preview/apply, rebinding, GameState normalize/
+  save, high contrast/reduced motion/FOV/invert-Y), `ui_audio_hooks_test.gd`
+  (5, all menu screens hover/press wiring + Results stings).
+- Gaps: synthetic waveforms are not final recorded SFX/foley; no original VO or
+  ally/enemy spoken barks; no insects/birds or radio-static loop; manual
+  listening/spatialization/mix QA pending (checklist in `docs/design/AUDIO.md`);
+  no resolution/quality presets, subtitle size/background, UI scale or full
+  axis/gamepad rebinding; 2-PC LAN audio continuity not manually checked.
 
 ## New-Player Onboarding, Contextual Help, Profile/Diagnostics & Narrative Voice (Implemented)
 
@@ -142,8 +206,8 @@ anything beyond this list without adding code and passing tests.
   `tests/unit/profile_diagnostics_test.gd` (5 tests: custom-path backup/recovery/
   status/delete/load-status, GameState new/delete/restore/settings/archive,
   diagnostics report/export/journal summary, profile screen UI actions/layout
-  fit); full GDScript suite 370 passed / 42 files; Python suite 592 passed;
-  coverage gate passes (96.48%). Remaining gaps: manual visual/UX playtest of
+  fit); full GDScript suite 401 passed / 48 files; Python suite 600 passed;
+  coverage gate passes (96.52%). Remaining gaps: manual visual/UX playtest of
   the new overlays/screens at 1280x720/1920x1080, no separate 3D training range
   (onboarding is briefing/field-manual cards + contextual hints), profile UI is
   single-profile by design, diagnostics bundle is local JSON only.
@@ -176,8 +240,8 @@ anything beyond this list without adding code and passing tests.
   preserved; snapshots carry AI role/state/cover/suppression plus ammo/reserve.
 - Evidence: `tests/unit/weapon_ai_backlog_test.gd` (6 tests), updated
   `mission_hud_test`/`mission_input_test` assertions, Python ballistic/content
-  validation tests + regenerated parity fixture, GDScript suite 370 passed / 42
-  files, Python suite 592 passed, coverage gate >=95% (96.5%), harness 5/5,
+  validation tests + regenerated parity fixture, GDScript suite 401 passed / 48
+  files, Python suite 600 passed, coverage gate >=95% (96.5%), harness 5/5,
   ENet lobby+mission smokes pass. Gaps: manual feel/cover/balance QA, enemy
   projectile ballistics, bullet penetration/ricochet, NavMesh pathfinding.
 
@@ -202,7 +266,7 @@ anything beyond this list without adding code and passing tests.
   auto-spin (drag rotate remains); preview rebuild clears old surface
   overrides before freeing shared-asset rigs. Mission actors still animate and
   hold hand-mounted guns.
-- Evidence: GDScript 348 passed / 39 files; Python identity/roster/save + full
+- Evidence: GDScript 401 passed / 48 files; Python identity/roster/save + full
   suite passes; local Forward+ probes of seven source characters and static
   unarmed showroom portraits. Remaining gaps: WWII enemy uniforms, aimed
   animation clips, full era outfit set swaps.
@@ -253,7 +317,7 @@ anything beyond this list without adding code and passing tests.
   telegraph/accuracy/burst/cancel, conditional labels, sprint-to-fire/semi-vs-
   auto/reload cancel, client bleed-out display), updated `mission_hud_test.gd`
   (14 tests incl. new marker plan, marker safe clamp, extraction pad position),
-  full GDScript suite 348 passed / 39 files; Python suite 573 passed; coverage
+  full GDScript suite 401 passed / 48 files; Python suite 573 passed; coverage
   gate unchanged (>=95%).
 
 ## Living Two-Sided Battlefield & Assault/Defense Missions (Implemented)
@@ -310,7 +374,7 @@ anything beyond this list without adding code and passing tests.
 | Godot content service + rules/data classes (parallel GDScript rules/content for runtime, including identity/appearance tables and migration, contract `mission_id` + bound/legacy mission resolution, enemy composition summaries, deterministic `TerrainHeight` elevation sampler + Python parity fixture) | `game/src/app/content_service.gd`, `game/src/rules/*.gd` (incl. `terrain_height.gd`), `game/data/*.json`, `game/tests/parity/terrain_height_cases.json` | `tests/unit/content_service_test.gd`, `tests/unit/roster_rules_test.gd`, `tests/unit/mercenary_identity_test.gd`, `tests/unit/contract_mission_binding_test.gd`, `tests/unit/map_elevation_test.gd` |
 | Contract-to-mission runtime binding: `GameState.new_contracts` binds 2-3 distinct era mission records (seedable, fallback when era has no missions); Armory cards/detail show bound mission name/setting/enemy forces/objectives; Mission resolves the bound mission and shows its name + enemy composition in the briefing (the compact gameplay HUD only shows the active objective tracker; `_mission_header_lines()` remains as the tested data helper); Results shows bound mission name; legacy/debug contracts without `mission_id` fall back to `pick_mission_for_era`/contract-id resolution | `game/src/app/game_state.gd`, `game/src/rules/contract_rules.gd`, `game/src/rules/contract_data.gd`, `game/src/app/content_service.gd`, `game/src/ui/armory.gd`, `game/src/ui/mission.gd`, `game/src/ui/results.gd` | `tests/unit/contract_mission_binding_test.gd`, `tests/unit/content_service_test.gd`, `tests/unit/ui_screens_revamp_test.gd`, `tests/unit/mission_rules_test.gd` |
 | Godot ENet LAN lobby/session flow: host/join, `VERSION`-derived same-version + protocol handshake (clear mismatch rejection), lock-in/start signaling, 1 host + 6 clients, late-join rejection while mission is active without altering existing roster/session state, host-authoritative objective/extract/enemy-damage/fail-result/abort + player HP/damage/downed-dead/revive RPCs, basic position/yaw sync, enemy/objective/player-state snapshots, disconnect handling | `game/src/net/session_net.gd`, `game/src/ui/lobby.gd`, `game/src/ui/mission.gd`, `game/src/app/net_smoke_driver.gd`, `project.godot` | `tests/unit/session_net_test.gd` (version resolution/mismatch and join-decision helpers), CI `net-smoke` (`--auto` lobby + `--auto --mode mission`) using real headless ENet; manual 2-PC checklist in `docs/context/NET_SMOKE.md` |
-| GDScript test runner + unit suite (42 files, 370 tests) | `tests/run_tests.gd`, `tests/framework/*`, `tests/unit/*_test.gd` | Run locally via `python tools/dev.py godot-test`; CI `godot-tests` job |
+| GDScript test runner + unit suite (48 files, 401 tests) | `tests/run_tests.gd`, `tests/framework/*`, `tests/unit/*_test.gd` | Run locally via `python tools/dev.py godot-test`; CI `godot-tests` job |
 | Shared brand emblem (`logo.svg`) and multi-size Windows icon (`janus.ico` 16-256 px) used by the client window/menus, desktop shortcut, installer EXE, README, and GitHub Pages | `game/assets/logo.svg`, `game/assets/janus.ico`, `site/logo.svg`, `site/favicon.svg`, `site/janus.ico` | `game/tests/unit/tools/test_brand_assets.py`, `tests/unit/bootstrap_smoke_test.gd` |
 | 2-step hidden-window in-game updater: Check for Updates runs `update.ps1 -CheckOnly` asynchronously (VERSION comparison plus git HEAD/remote commit check for main installs so new commits are detected even when VERSION matches, with git SHA fallback); Update & Restart enabled only when an update exists; `wscript.exe` + `launch-hidden.vbs` launches `update.ps1 -StatusFile` with run-id status JSON including 0-100 progress, terminal error/trap/timeout handling, streamed zip-download MB/percent progress, extraction/apply/import stages, atomic status writes, and hidden auto-relaunch via `Play Janus.cmd` (source/dev executable fallback); git pull/zip overlay, `--import --quit`, and desktop shortcut refresh complete before done; the shortcut points at `wscript.exe //B //Nologo launch.vbs` (hidden PowerShell calls `launch.ps1 -Detach`, which starts Godot in its own process and exits), `Play Janus.cmd` is rewritten as a windowless wrapper, and shortcut icons are copied to a content-hashed `%LOCALAPPDATA%\Janus\icons\janus-<sha256>.ico` path with a `SHChangeNotify` refresh so Windows icon cache does not revert to an old emblem | `game/src/ui/boot.gd`, `game/src/ui/updater_launcher.gd`, `launch-hidden.vbs`, `update.ps1`, `VERSION` | `tests/unit/updater_launcher_test.gd`; `game/tests/unit/tools/test_updater_scripts.py`; local hidden-launcher marker/probe (`IsWindowVisible=false`) and temp-fixture `-CheckOnly` smoke; `update.ps1` syntax parse verified; `VERSION` currently `0.1.0-playtest.16` |
 | Windowless detached Windows launcher: desktop shortcuts target `wscript.exe //B //Nologo launch.vbs`; ASCII `launch.vbs` starts hidden PowerShell `launch.ps1 -Detach` with quoted args; `-Detach` starts Godot via `Start-Process -WindowStyle Normal` and exits immediately (no console/PowerShell stays attached; GUI error dialog on failure); `launch.cmd`/`Play-Janus.cmd`/installer-generated `Play Janus.cmd` delegate to `launch.vbs`; `update.ps1 -RefreshShortcutOnly` refreshes legacy shortcuts/wrappers, and boot performs a one-time version-marker migration for old installs | `launch.vbs`, `launch.ps1`, `launch.cmd`, `Play-Janus.cmd`, `update.ps1`, `game/src/ui/boot.gd`, `game/src/ui/updater_launcher.gd`, `install.ps1`, `tools/installer/Installer.cs` | `game/tests/unit/tools/test_launch_scripts.py`, `tests/unit/updater_launcher_test.gd`, PowerShell parse checks, local dummy-root WSH hidden handoff smoke |
@@ -325,12 +389,12 @@ anything beyond this list without adding code and passing tests.
 - **Combat feel/balance manual QA:** deterministic recoil/spread/bias, projectile speed/gravity/drop/drag travel-time simulation, swept zone hits, host fire-request validation, data-driven fire modes/reserve pools/partial reloads, ADS sight-picture/scope-overlay/hit-marker readability, enemy aim telegraph/accuracy/burst fairness, role/perception/cover/suppression + whiz-by feedback, sprint-to-fire and conditional enemy labels exist and are tested, but physical-mouse feel, cover-peek/suppression QA, projectile/tracer readability, headshot feedback timing and per-weapon TTK/co-op fireplay across missions still need manual playtest tuning (V1-041/V1-048/V1-049); bullet penetration/ricochet and enemy projectile ballistics remain pending.
 - **Installed updater/installer end-to-end smoke:** hidden launcher/status/check mechanics, release packaging, checksum/manifest verification, non-destructive backup/rollback, updater/installer release-preference, and Windows PowerShell fixture tests pass; a full self-update + auto-relaunch against a real installed copy and a clean-PC `site/Janus-Setup.exe` install/uninstall/repair smoke still require manual verification. `tools/build_release.py` builds/verifies versioned release artifacts locally and `update.ps1`/`Installer.cs` prefer verified release assets with a clearly reported main-archive fallback when no release is published; actual published release assets remain a release-process step (see `docs/RELEASE_CHECKLIST.md`).
 - **Economy/equipment/specialization depth:** V1-063 inventory/requisition/currency/loot rewards and equipment mission effects are not implemented; specialization unlocks currently grant documented stacking +5%/+10% mission-XP bonuses with unlock/progress visibility only (no specialization selection UI or active abilities). Manual visual/UX QA of the new reward/progression debrief and Hub/Armory progress labels is still pending.
-- **Audio/music/SFX:** not included yet (an audio/settings/accessibility pass is in flight in a separate worktree, not yet merged). Settings currently exposes mouse sensitivity and fullscreen only (no key rebinding/volume/FOV/resolution/vsync/graphics quality/subtitles/UI scale/accessibility options). Onboarding is a skippable Field Manual card overlay + replayable help/contextual hints, not a separate guided 3D training range; manual onboarding/visual QA remains pending.
+- **Audio/music/SFX:** synthetic generated audio, pooled 2D/3D playback, ambient/music layers, mission/menu hooks, persisted volume/mute/FOV/invert-Y/fullscreen/VSync/high-contrast/reduced-motion/subtitles/primary-key rebinding settings are implemented and tested (see Audio, Settings & Accessibility section); manual listening/spatialization/mix QA, recorded foley assets, source VO/barks, insects/birds/radio-static layers and resolution/quality/UI-scale/subtitle-style/full-axis rebinding controls remain pending. Onboarding is a skippable Field Manual card overlay + replayable help/contextual hints, not a separate guided 3D training range; manual onboarding/visual QA remains pending.
 - **Runtime flags parser, debug overlay, JSON Schema files under `game/schemas/`:** not implemented; loaders validate inline. Diagnostics are covered by the new in-game Profile / Saves & Diagnostics screen and local `tools/playtest_check.py` (local JSON only, no telemetry); broader corrupt-content/network/install error UI remains pending.
 - **Runtime co-op revive parity:** mission `_host_revive_player()` still revives any downed peer without enforcing Support-only/`REVIVE_HEALTH_COST`; documented in `docs/KNOWN_ISSUES.md` and V1-042.
 - **Stale code comments/docs drift:** docs reflect current behavior, but a few stale comments remain in `game/src/ui/mission.gd` and `game/src/net/session_net.gd`; fix alongside the next mission/net patch.
-- **GDScript/Godot coverage tooling:** not implemented; the 95% branch coverage gate measures Python `game/src` only. GDScript correctness is covered by the 370-test suite (42 files) and ENet smoke.
-- **Visual polish:** the playable mission runs on Forward+ with four overcast/weather presets, deterministic 1 km elevation, PBR terrain/water/sky shaders, enterable buildings/interiors, dense collidable props/scatter, hand-held rigged character weapons and clean HUD/markers; still pending: manual GPU visual/perf QA on reference hardware (60 fps @ 1080p target), manual HUD QA at 1280x720/1920x1080, manual 1 km map/elevation/sector QA, runtime graphics-quality toggles, flares/aircraft/audio-synced ambient events, SSR/SSIL/SDFGI intentionally off, authored aim/shoot/death animation clips, full bone-oriented weapon sockets, dedicated WWII enemy uniform meshes, destructible cover, per-client multiplayer appearance replication, and audio/SFX.
+- **GDScript/Godot coverage tooling:** not implemented; the 95% branch coverage gate measures Python `game/src` only. GDScript correctness is covered by the 401-test suite (48 files) and ENet smoke.
+- **Visual polish:** the playable mission runs on Forward+ with four overcast/weather presets, deterministic 1 km elevation, PBR terrain/water/sky shaders, enterable buildings/interiors, dense collidable props/scatter, hand-held rigged character weapons and clean HUD/markers; still pending: manual GPU visual/perf QA on reference hardware (60 fps @ 1080p target), manual HUD QA at 1280x720/1920x1080, manual 1 km map/elevation/sector QA, runtime graphics-quality toggles, flares/aircraft/audio-synced ambient events, SSR/SSIL/SDFGI intentionally off, authored aim/shoot/death animation clips, full bone-oriented weapon sockets, dedicated WWII enemy uniform meshes, destructible cover, per-client multiplayer appearance replication; synthetic generated audio/SFX is implemented (see Audio section) but manual listening QA remains pending.
 
 ## Verification Baseline
 

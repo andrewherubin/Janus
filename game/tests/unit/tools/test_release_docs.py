@@ -29,7 +29,8 @@ def test_site_download_page_is_honest_about_early_build_state():
     assert 'src="logo.svg?v=2"' in site
     assert 'href="Janus-Setup.exe"' in site
     assert 'id="known-issues"' in site
-    assert "No audio yet" in site
+    assert "No recorded audio yet" in site
+    assert "synthetic audio" in site.lower()
     assert "1-7" in site
     assert "1-6" not in site
     assert "docs/PLAYTEST.md" in site
@@ -56,7 +57,8 @@ def test_readme_has_no_stale_duplicate_claims_and_links_truth_docs():
         "docs/V1_AUDIT.md",
     ):
         assert link in readme
-    assert "audio" in readme.lower() and "not included" in readme.lower()
+    assert "synthetic audio" in readme.lower()
+    assert "recorded" in readme.lower()
     assert "reset --hard" in readme
     assert "54 models" in readme
 
@@ -77,7 +79,7 @@ def test_playtest_guide_covers_install_qa_diagnostics_and_manual_checklists():
         "Listening QA",
         "Accessibility",
         "Installer and updater",
-        "No audio",
+        "synthetic audio",
         "git reset --hard",
         "main-archive",
     ):

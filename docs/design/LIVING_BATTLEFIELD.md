@@ -240,12 +240,15 @@ Each of the four missions in `game/data/missions.json` has:
 ## Known Gaps / Future Work
 
 - Enemy ranged fire is deterministic accuracy/burst with an aim-delay telegraph and
-  offset tracer misses rather than simulated enemy projectiles; enemies have no
-  dedicated aim/shoot death animation clips (pose raises the hand-held gun), no
-  NavMesh/cover-peeking/active cover-seeking, and no audio.
+  offset tracer misses rather than simulated enemy projectiles; enemies now have
+  deterministic role/perception cues and local cover peek/regroup/suppression
+  behavior, but no dedicated aim/shoot/death animation clips, no NavMesh/squad
+  pathfinding, destructible cover or enemy projectile ballistics.
 - Ambient battle actors use rigged GLBs with walk/run clips only (idle holds walk
   frame 0; no aim/death clips), rule-driven positions and simple obstacle steering;
-  no NavMesh pathfinding, no ambient audio/SFX yet.
+  no NavMesh pathfinding. A later synthetic audio pass adds ambient beds and
+  distant battle one-shots synced to these events; manual listening/spatialization
+  QA remains pending.
 - Ambient battle actors intentionally fight the opposing ambient faction only;
   they do not attack players or damage the mission counterattack waves (the
   mission garrison/waves remain the player-facing force). Ambient combatants also

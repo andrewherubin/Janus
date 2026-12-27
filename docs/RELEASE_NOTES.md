@@ -19,8 +19,22 @@
   optional host-authoritative three-wave defense for a +25% XP bonus.
 - Five weapons with deterministic recoil/spread/ADS handling, real projectile
   travel with gravity/drag and swept-collision impacts (no hitscan damage),
-  shotgun pellets, MG automatic fire, body-zone hits, range falloff, and
-  armor rules; telegraphed deterministic enemy ranged fire/bursts.
+  shotgun pellets, MG automatic fire, data-driven fire modes
+  (`single`/`burst`/`auto`, `B` cycles), reserve-ammo pools/partial reloads,
+  body-zone hits, range falloff, and armor rules; telegraphed deterministic
+  enemy ranged fire/bursts plus local role profiles (infantry/leader/gunner),
+  perception states, cover peek/advance, regroup/withdraw and suppression.
+- First-run onboarding: skippable 9-step Field Manual overlay (replayable from
+  Boot/Hub/mission pause), in-mission contextual hints, Profile / Saves &
+  Diagnostics screen (paths, backup restore/new/delete profile, local-only
+  diagnostics JSON export, recent journal), clearer Results causes/survivors.
+- Locally generated synthetic audio pass: 52 mono WAVs (weapon/enemy fire,
+  reloads, impacts, whiz-by, footsteps/jump/land, UI/cues, ambient beds,
+  muted music layers/stings), AudioManager buses/pools/pause-focus ducking,
+  mission/menu hooks and radio subtitle lines. Persisted settings now include
+  Master/Music/SFX/Ambient/UI volumes + mute, mouse sensitivity, invert-Y,
+  FOV, fullscreen, VSync, high-contrast UI, reduced motion, subtitles toggle
+  and click-to-capture primary-key rebinding.
 - Grounded FPS movement (accel/decel, sprint, crouch with headroom, single
   jump with coyote/buffer, embodied view motion), permadeath, downed/bleed-out
   rules, and local-only saves with atomic writes/backups.
@@ -45,12 +59,15 @@
 
 ### Known gaps in this build
 
-- No audio/music/SFX yet; Settings only covers mouse sensitivity and
-  fullscreen. No tutorial/onboarding, key rebinding, subtitles, UI scale, or
-  accessibility options.
-- Enemy AI lacks NavMesh/pathfinding, cover/squad tactics, and advanced
-  perception; runtime revive lacks canonical Support-only/health-cost parity;
-  equipment/inventory/economy is not implemented.
+- Audio is synthetic diagnostic sound, not recorded foley/voice-over; there
+  are no spoken ally/enemy barks, insects/birds/radio-static beds or placed
+  ambient emitters, and manual listening/spatialization/mix QA is pending.
+- Settings still lack resolution/quality presets, subtitle size/background,
+  UI scale, colorblind-palette support and full axis/gamepad rebinding.
+- Enemy AI lacks NavMesh/pathfinding, multi-unit squad pathing, destructible
+  cover and enemy projectile ballistics; runtime revive lacks canonical
+  Support-only/health-cost parity; equipment/inventory/economy is not
+  implemented.
 - Additional objective kinds, encounter scripts, JSON Schema files, runtime
   flags, and debug overlay are not implemented; ancient/medieval data records
   are deferred and non-playable.

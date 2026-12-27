@@ -138,8 +138,10 @@ Execute the checklists in `docs/PLAYTEST.md`:
       HUD readability at 1280x720/1600x900/1920x1080.
 - [ ] **Manual:** save persistence + corrupt-save recovery using
       `tools/playtest_check.py save`; confirm no network/telemetry activity.
-- [ ] **Manual (blocked while audio absent):** listening QA pass for SFX,
-      ambience, music, radio/command barks, spatialization, mix/clipping.
+- [ ] **Manual (synthetic audio pass present; sign-off pending):** listening
+      QA pass for SFX, ambience, music, `RADIO: ...` subtitle cues,
+      spatialization, mix/clipping, pause/focus ducking and volume/mute
+      persistence (see `docs/design/AUDIO.md`).
 - [ ] **Manual:** accessibility/contrast/keyboard focus; list any unimplemented
       options as known gaps (not regressions).
 

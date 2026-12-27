@@ -36,7 +36,7 @@ func default_profile() -> Dictionary:
 			"player_level": 1,
 		},
 		"deployment_journal": {"entries": []},
-		"settings": {"difficulty": "normal", "sound_enabled": true, "fullscreen": true, "mouse_sensitivity": 1.0},
+		"settings": AudioRules.default_settings(),
 	}
 
 
