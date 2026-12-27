@@ -779,9 +779,9 @@ func test_waypoint_plan_markers_filtering_and_labels() -> void:
 	assert_false(bool((plan["obj_1"] as Dictionary)["show"]))
 	assert_false(bool((plan["obj_2"] as Dictionary)["show"]))
 	assert_eq(str((plan["obj_0"] as Dictionary)["text"]), "OBJ 1")
-	assert_true(bool((plan["extract"] as Dictionary)["show"]))
+	assert_false(bool((plan["extract"] as Dictionary)["show"]), "extraction marker must stay hidden until the extract stage")
 	assert_eq(str((plan["extract"] as Dictionary)["text"]), "EXTRACT")
-	assert_eq((plan["extract"] as Dictionary)["color"], MissionHudScript.COLOR_DIM)
+	assert_eq((plan["extract"] as Dictionary)["color"], MissionHudScript.COLOR_AMBER)
 	for key in plan.keys():
 		assert_false(str((plan[key] as Dictionary)["text"]).contains("NEXT OBJ"))
 		assert_false(str((plan[key] as Dictionary)["text"]).contains("✓"))
@@ -791,16 +791,36 @@ func test_waypoint_plan_markers_filtering_and_labels() -> void:
 		{"kind": "eliminate", "description": "Eliminate enemy leaders", "completed": false},
 		{"kind": "extract", "description": "Reach extraction", "completed": false},
 	]
+	plan = MissionHudScript.marker_plan(second, 1, false)
+	assert_false(bool((plan["obj_0"] as Dictionary)["show"]))
+	assert_true(bool((plan["obj_1"] as Dictionary)["show"]))
+	assert_false(bool((plan["obj_2"] as Dictionary)["show"]))
+	assert_false(bool((plan["extract"] as Dictionary)["show"]), "locked extraction stays hidden while another objective is active")
 	plan = MissionHudScript.marker_plan(second, 1, true)
 	assert_false(bool((plan["obj_0"] as Dictionary)["show"]))
 	assert_true(bool((plan["obj_1"] as Dictionary)["show"]))
 	assert_false(bool((plan["obj_2"] as Dictionary)["show"]))
+	assert_true(bool((plan["extract"] as Dictionary)["show"]))
 	assert_eq((plan["extract"] as Dictionary)["color"], MissionHudScript.COLOR_OLIVE)
 	assert_eq(str((plan["obj_1"] as Dictionary)["text"]), "OBJ 2")
+
+	var extract_active := [
+		{"kind": "capture", "description": "Capture the objective", "completed": true},
+		{"kind": "eliminate", "description": "Eliminate enemy leaders", "completed": true},
+		{"kind": "extract", "description": "Reach extraction", "completed": false},
+	]
+	plan = MissionHudScript.marker_plan(extract_active, 2, false)
+	assert_false(bool((plan["obj_2"] as Dictionary)["show"]), "active extract objective must not duplicate the extraction marker")
+	assert_true(bool((plan["extract"] as Dictionary)["show"]))
+	assert_eq((plan["extract"] as Dictionary)["color"], MissionHudScript.COLOR_AMBER)
+	plan = MissionHudScript.marker_plan(extract_active, 2, true)
+	assert_false(bool((plan["obj_2"] as Dictionary)["show"]))
+	assert_eq((plan["extract"] as Dictionary)["color"], MissionHudScript.COLOR_OLIVE)
 
 	# Completed objectives must not show even if stale as next objective.
 	plan = MissionHudScript.marker_plan(second, 0, false)
 	assert_false(bool((plan["obj_0"] as Dictionary)["show"]))
+	assert_false(bool((plan["extract"] as Dictionary)["show"]))
 
 	assert_eq(MissionHudScript.format_waypoint("OBJ 2", 42.4, "ahead"), "OBJ 2 · 42m ahead")
 	assert_eq(MissionHudScript.format_waypoint("EXTRACT LOCKED", 10.0, ""), "EXTRACT LOCKED · 10m")
@@ -850,13 +870,13 @@ func test_waypoint_plan_markers_filtering_and_labels() -> void:
 	assert_false(label0.visible, "completed objective marker should be hidden")
 	assert_true(label1.visible, "active objective marker should be visible")
 	assert_false(label2.visible, "inactive objective marker should be hidden")
-	assert_true(extract_label.visible, "extraction marker should be visible")
+	assert_false(extract_label.visible, "extraction marker should stay hidden before the extract stage")
 	var visible_markers := 0
 	for key in mission._waypoint_labels.keys():
 		var marker_label := mission._waypoint_labels[key] as Label
 		if marker_label.visible:
 			visible_markers += 1
-	assert_eq(visible_markers, 2, "only active objective + extraction markers may be visible")
+	assert_eq(visible_markers, 1, "only the active objective marker may be visible before extraction")
 	assert_eq(label1.text, "OBJ 2")
 	assert_eq(extract_label.text, "EXTRACT")
 	assert_eq(label1.get_theme_font_size("font_size"), MissionHudScript.MARKER_FONT_SIZE)
@@ -869,16 +889,34 @@ func test_waypoint_plan_markers_filtering_and_labels() -> void:
 	hud_objectives[1].mark_completed("hud_test_merc")
 	mission._update_waypoint()
 	assert_false(label1.visible)
-	assert_true(label2.visible)
-	assert_eq(label2.text, "OBJ 3")
-	assert_true(mission._hud_waypoint.text.contains("OBJ 3"))
-	assert_true(mission._hud_waypoint.text.contains("20m"))
+	assert_false(label2.visible, "extract objective marker must not duplicate the extraction marker")
+	assert_true(extract_label.visible, "extraction marker should appear once extraction is the active stage")
+	assert_true(mission._hud_waypoint.text.contains("EXTRACT"))
+	assert_true(mission._hud_waypoint.text.contains("40m"), "waypoint distance should use the real extraction pad position")
 	visible_markers = 0
 	for key in mission._waypoint_labels.keys():
 		var marker_label := mission._waypoint_labels[key] as Label
 		if marker_label.visible:
 			visible_markers += 1
-	assert_eq(visible_markers, 2)
+	assert_eq(visible_markers, 1, "only the extraction marker should be visible during extraction")
+
+	hud_objectives[2].mark_completed("hud_test_merc")
+	mission._update_waypoint()
+	assert_false(extract_label.visible, "all objectives complete with no extract-ready roster hides the marker")
+
+	var marker_merc := MercenaryData.new("hud_marker_merc", "vanguard", "common", 1)
+	var marker_roster: Array[MercenaryData] = [marker_merc]
+	GameState.roster = marker_roster
+	GameState.selected_merc_uuid = marker_merc.merc_uuid
+	for obj in hud_objectives:
+		obj.completed_mercs.clear()
+		obj.mark_completed(marker_merc.merc_uuid)
+	assert_true(GameState.can_extract())
+	mission._update_waypoint()
+	assert_true(extract_label.visible)
+	assert_eq(extract_label.get_theme_color("font_color"), MissionHudScript.COLOR_OLIVE)
+	assert_true(mission._hud_waypoint.text.contains("EXTRACT"))
+	assert_true(mission._hud_waypoint.text.contains("40m"))
 
 	mission.free()
 	GameState.objectives = old_objectives
@@ -1076,3 +1114,40 @@ func test_mission_refresh_hud_covers_objective_vitals_weapon_and_prompts() -> vo
 	GameState.selected_merc_uuid = old_selected
 	GameState.mission_started = old_started
 	GameState.active_contract = old_contract
+
+
+func test_marker_clamp_avoids_corner_hud_clusters_at_supported_resolutions() -> void:
+	for viewport in [Vector2(1280.0, 720.0), Vector2(1920.0, 1080.0)]:
+		var top_left := MissionHudScript.clamp_marker_position(Vector2(-500.0, -500.0), viewport)
+		assert_greater_equal(top_left.x, MissionHudScript.MARKER_WIDTH * 0.5)
+		assert_greater_equal(top_left.y, MissionHudScript.MARKER_SAFE_TOP + 12.0, "marker must clear the top HUD band")
+		assert_less_equal(top_left.x, viewport.x - MissionHudScript.MARKER_WIDTH * 0.5)
+		assert_less_equal(top_left.y, viewport.y - MissionHudScript.MARKER_SAFE_BOTTOM - 12.0, "marker must clear the bottom HUD band")
+		var bottom_right := MissionHudScript.clamp_marker_position(viewport + Vector2(500.0, 500.0), viewport)
+		assert_less_equal(bottom_right.x, viewport.x - MissionHudScript.MARKER_WIDTH * 0.5 - MissionHudScript.MARKER_EDGE_PAD + 0.001)
+		assert_less_equal(bottom_right.y, viewport.y - MissionHudScript.MARKER_SAFE_BOTTOM - 12.0 + 0.001)
+		# The reserved bottom band keeps markers above the vitals/weapon clusters
+		# (which live within ~130 px of the bottom edge, including LOW HEALTH).
+		assert_less(bottom_right.y, viewport.y - 130.0, "markers must not overlap bottom-left vitals or bottom-right weapon readout")
+		var behind := MissionHudScript.clamp_marker_position(Vector2(viewport.x * 0.5, viewport.y + 10.0), viewport)
+		assert_less(behind.y, viewport.y - 130.0, "behind-camera markers sit above the bottom HUD clusters")
+		var centered := Vector2(viewport.x * 0.5, viewport.y * 0.5)
+		assert_eq(MissionHudScript.clamp_marker_position(centered, viewport), centered, "on-screen markers are not moved")
+		assert_eq(MissionHudScript.clamp_marker_position(centered, Vector2.ZERO), centered)
+
+
+func test_extraction_marker_uses_pad_world_position() -> void:
+	var mission = MissionScript.new()
+	var marker := Node3D.new()
+	marker.name = "ExtractionMarker"
+	marker.position = Vector3(12.0, 2.0, -8.0)
+	mission.add_child(marker)
+	mission._extraction_marker = marker
+	assert_eq(mission._extraction_world_position(), Vector3(12.0, 2.0, -8.0))
+	mission._extraction_marker = null
+	var fallback := Area3D.new()
+	fallback.position = Vector3(-4.0, 0.0, 6.0)
+	mission.add_child(fallback)
+	mission._extraction_area = fallback
+	assert_eq(mission._extraction_world_position(), Vector3(-4.0, 0.0, 6.0))
+	mission.free()
