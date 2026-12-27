@@ -122,3 +122,53 @@ to pass.
 - The desktop renderer is Forward+ (Vulkan-capable GPU required; ADR-0005). Headless
   CI uses Godot's dummy rendering driver so GDScript tests/ENet smoke do not need a
   GPU; manual visual/performance QA on reference hardware is still pending.
+
+## Environment Asset and Enterable World Pass (2026-12-26)
+
+- **Local CC0 environment assets:** 14 Poly Haven 1K PBR texture sets
+  (albedo/normal/roughness/AO/ARM metallic) and 18 glTF 1K models committed
+  under `game/assets/environment/` (~107.6 MiB, 150 MiB budget) with
+  provenance manifest `manifests/environment_assets.json` and `LICENSE.txt`.
+  Loader `game/src/ui/world_asset_library.gd` normalizes/tints/caches models
+  and resolves PBR maps with null/fallback behavior; validator
+  `game/src/content/environment_assets.py` + `tools/validate_content.py`
+  enforce license, local paths, hashes, magic/glTF structure and budget.
+  Evidence: `game/tests/unit/content/test_environment_assets.py` (29 tests),
+  `tests/unit/environment_assets_test.gd`.
+- **Unified realistic terrain/props:** `terrain_ground.gdshader` blends real
+  grass/forest floor/mud/dirt PBR maps + triplanar slope rock; world material
+  recipes, ground patches and triplanar building/furniture materials bind the
+  CC0 PBR sets with procedural textures as fallback. Overcast fog banks/height
+  fog/volumetric haze were reduced for readability; sky horizon cloud band
+  narrowed. Design rules in `docs/design/UNIFIED_ART_STYLE.md` (incl.
+  character direction) and provenance/limits in
+  `docs/design/ENVIRONMENT_ASSETS.md`.
+- **Dense collidable world dressing:** 235 solid `EnvSolid_*` StaticBody3D
+  colliders (layer 1) for 53 collidable firs, rocks/boulder (110), deadwood
+  (10), crates/boxes (40), barrels (18), ladders (4), placed deterministically
+  across all four sectors/roads/terrain with key-point/road/water avoidance
+  and spacing; non-colliding MultiMesh ferns/nettles/grass/moss/shrubs/
+  branches/lanterns (569 instances) add realistic undergrowth. Existing
+  procedural scatter reduced; total MultiMesh 3166-3167 <= 3300 cap; world
+  children ~712-724 and graph budget < 1600.
+- **Enterable buildings/interiors:** 3 per sector (12 total): village
+  farmhouse (2-room)/barn shed/stone ruin; strongpoint bunker/firing-slit
+  room/stone ruin/timber shed; depot warehouse/gatehouse/timber shed;
+  farmstead farmhouse (2-room)/barn shed/woodland shed. Each building is one
+  StaticBody3D with 18-45 primitive collision shapes (walls/floor/ceiling/
+  roof/ramp/furniture; 77-100 per active sector), open walkable doorways
+  (1.35-2.2 m wide x 2.2-2.8 m high), real window openings, graded floor +
+  walkable ramp, interior practical light and 5-13 collidable furniture/props
+  (tables/benches/shelves/stove+bunk/hay/crates/barrels/ammo/rocks).
+  Evidence: `tests/unit/environment_assets_test.gd` (doorway capsule envelope,
+  wall/floor/ceiling hit points, outside->interior and back-room path
+  clearance vs blocked flank paths, key-point clearance, density, budgets)
+  plus temporary headless physics probe: real CharacterBody3D capsule walked
+  up ramp through farmhouse doorway onto interior floor (inside=true,
+  on_floor=true), side-wall walk stopped at wall face, barrel prop blocked
+  capsule; temporary Forward+ probes reviewed exteriors/interiors/dressing.
+- **Known limits:** original procedural OBJ site landmarks remain solid
+  non-enterable set pieces; no hinged/lootable doors, destructibles,
+  multi-level stairs or enemy pathfinding through doorways; ground patch
+  quads show some edges; procedural sky remains; manual reference-GPU
+  performance/visual QA pending.

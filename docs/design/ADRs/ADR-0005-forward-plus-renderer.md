@@ -82,3 +82,15 @@ lobby/mission smokes.
   lobby/mission smokes pass under the Forward+ project configuration.
 - Manual GPU visual/performance QA on reference hardware remains tracked in
   `docs/design/GRAPHICS_TARGET.md` and V1-027/V1-028 follow-ups.
+
+---
+
+## Amendment (2026-12-26) - Environment PBR Materials on Forward+
+
+The CC0 environment PBR pass (14 1K texture sets with albedo/normal/
+roughness/AO/ARM metallic, triplanar slope rock, triplanar modular building
+materials, SSAO/filmic/volumetric fog tuning) remains Forward+ only; mobile
+profile stays configured as before. Environment maps are sampled through
+existing StandardMaterial3D/terrain shader hooks with generated-texture
+fallbacks, no new runtime dependency or rendering backend. See
+`docs/design/ENVIRONMENT_ASSETS.md`.

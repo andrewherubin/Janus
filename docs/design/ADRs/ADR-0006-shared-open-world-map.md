@@ -225,3 +225,20 @@ as implemented.
 *See also: ADR-0003 (V1 scope, amended here), ADR-0004 (rules/data parity),
 `docs/design/CONTENT_FORMAT.md`, `docs/design/GRAPHICS_TARGET.md`,
 `docs/context/CURRENT_STATE.md`, `docs/V1_BACKLOG.md`.*
+
+---
+
+## Amendment (2026-12-26) - CC0 Environment Layer, Colliders and Enterable Buildings
+
+The shared 1 km map now layers locally committed CC0 PBR terrain/prop
+materials, deterministic collidable scatter (235 layer-1 solid StaticBody
+props across sectors/roads/terrain) and 12 enterable modular buildings (3 per
+sector, placed after existing site dressing with road/water/key-zone/obstacle
+avoidance, built when a sector is active/streamed, one primitive-collider
+StaticBody3D each with open walkable doorways, ramps, windows, lighting and
+collidable interiors). `TerrainHeight` gameplay elevation, 58 pads, roads,
+sites, streaming radius and mission bindings are unchanged. Remaining
+constraints: procedural landmark buildings stay solid/non-enterable, remote
+sector buildings appear on streaming like dense site dressing, and manual
+reference-GPU perf/visual QA is still pending. See
+`docs/design/ENVIRONMENT_ASSETS.md` and `docs/design/UNIFIED_ART_STYLE.md`.

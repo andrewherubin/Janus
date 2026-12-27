@@ -1,12 +1,11 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx;
 
-// World-space ground/terrain shader: blends grass/mud/dirt by low-frequency
-// macro noise and slope, breaks tile repetition with large macro variation,
-// darkens and glosses the surface with weather wetness, adds standing-water
-// sheen in flat hollows and tints distant terrain toward the horizon haze.
-// Texture uniforms bind the existing game/assets/textures PNGs; when absent
-// (or has_textures == 0) flat palette tints keep the ground readable.
+// World-space ground/terrain shader: blends grass, woodland floor, mud, dirt
+// and rock layers by macro noise, slope and hollow masks. Real PBR maps from
+// Poly Haven (CC0) drive albedo/normal/roughness/AO when bound; procedural
+// fallback maps and flat palette tints keep the ground readable if absent.
+// The rock layer uses triplanar projection on steep faces.
 
 uniform sampler2D grass_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D grass_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -20,11 +19,20 @@ uniform sampler2D dirt_roughness : filter_linear_mipmap_anisotropic, repeat_enab
 uniform sampler2D grass_ao : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D mud_ao : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D dirt_ao : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D forest_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D forest_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D forest_roughness : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D forest_ao : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_roughness : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_ao : filter_linear_mipmap_anisotropic, repeat_enable;
 
 uniform vec4 grass_tint : source_color = vec4(0.35, 0.36, 0.26, 1.0);
 uniform vec4 mud_tint : source_color = vec4(0.27, 0.24, 0.19, 1.0);
 uniform vec4 dirt_tint : source_color = vec4(0.45, 0.38, 0.29, 1.0);
 uniform vec4 rock_tint : source_color = vec4(0.36, 0.35, 0.32, 1.0);
+uniform vec4 forest_tint : source_color = vec4(0.34, 0.31, 0.24, 1.0);
 uniform vec4 distance_tint : source_color = vec4(0.50, 0.50, 0.47, 1.0);
 
 uniform float detail_scale = 0.25;
@@ -42,6 +50,10 @@ uniform float has_textures = 0.0;
 uniform float has_normals = 0.0;
 uniform float has_roughness = 0.0;
 uniform float has_ao = 0.0;
+uniform float has_rock = 0.0;
+uniform float has_forest = 0.0;
+uniform float env_maps = 0.0;
+uniform float forest_amount : hint_range(0.0, 1.0) = 0.24;
 uniform float outer_grass : hint_range(0.0, 1.0) = 0.0;
 
 float hash21(vec2 p) {
@@ -76,6 +88,9 @@ void fragment() {
 
 	vec2 uv = world_pos.xz * detail_scale;
 	vec2 macro_uv = world_pos.xz * macro_scale;
+	vec2 mud_uv = world_pos.xz * detail_scale * 1.11 + vec2(0.13, 0.31);
+	vec2 dirt_uv = world_pos.xz * detail_scale * 0.84 + vec2(0.47, 0.19);
+	vec2 forest_uv = world_pos.xz * detail_scale * 0.93 + vec2(0.21, 0.57);
 
 	float macro_a = fbm2(macro_uv);
 	float macro_b = fbm2(macro_uv * 2.13 + vec2(13.7, 5.2));
@@ -84,71 +99,136 @@ void fragment() {
 	vec3 grass_alb = vec3(1.0);
 	vec3 mud_alb = vec3(1.0);
 	vec3 dirt_alb = vec3(1.0);
+	vec3 forest_alb = vec3(1.0);
 	vec3 grass_n = vec3(0.5, 0.5, 1.0);
 	vec3 mud_n = vec3(0.5, 0.5, 1.0);
 	vec3 dirt_n = vec3(0.5, 0.5, 1.0);
+	vec3 forest_n = vec3(0.5, 0.5, 1.0);
 	float grass_r = 0.86;
 	float mud_r = 0.68;
 	float dirt_r = 0.90;
+	float forest_r = 0.88;
 	float grass_a = 0.94;
 	float mud_a = 0.92;
 	float dirt_a = 0.95;
-	vec2 mud_uv = uv * 1.1 + vec2(0.13, 0.31);
-	vec2 dirt_uv = uv * 0.85 + vec2(0.47, 0.19);
+	float forest_a = 0.94;
 	if (has_textures > 0.5) {
 		grass_alb = texture(grass_albedo, uv).rgb;
 		mud_alb = texture(mud_albedo, mud_uv).rgb;
 		dirt_alb = texture(dirt_albedo, dirt_uv).rgb;
+		if (has_forest > 0.5) {
+			forest_alb = texture(forest_albedo, forest_uv).rgb;
+		}
 	}
 	if (has_normals > 0.5) {
 		grass_n = texture(grass_normal, uv).rgb;
 		mud_n = texture(mud_normal, mud_uv).rgb;
 		dirt_n = texture(dirt_normal, dirt_uv).rgb;
+		if (has_forest > 0.5) {
+			forest_n = texture(forest_normal, forest_uv).rgb;
+		}
 	}
 	if (has_roughness > 0.5) {
 		grass_r = texture(grass_roughness, uv).r;
 		mud_r = texture(mud_roughness, mud_uv).r;
 		dirt_r = texture(dirt_roughness, dirt_uv).r;
+		if (has_forest > 0.5) {
+			forest_r = texture(forest_roughness, forest_uv).r;
+		}
 	}
 	if (has_ao > 0.5) {
 		grass_a = texture(grass_ao, uv).r;
 		mud_a = texture(mud_ao, mud_uv).r;
 		dirt_a = texture(dirt_ao, dirt_uv).r;
+		if (has_forest > 0.5) {
+			forest_a = texture(forest_ao, forest_uv).r;
+		}
 	}
 
 	vec3 grass_col = grass_alb * grass_tint.rgb;
 	vec3 mud_col = mud_alb * mud_tint.rgb;
 	vec3 dirt_col = dirt_alb * dirt_tint.rgb;
-	vec3 rock_col = mix(dirt_col, vec3(dot(dirt_col, vec3(0.33))), 0.55) * rock_tint.rgb;
+	vec3 forest_col = forest_alb * forest_tint.rgb;
+
+	// Rock layer: triplanar PBR maps on steep faces when available, otherwise
+	// a grey-shifted dirt/rock palette fallback.
+	vec3 rock_col;
+	vec3 rock_n;
+	float rock_r;
+	float rock_a;
+	if (has_rock > 0.5) {
+		vec3 tri_w = pow(abs(world_normal), vec3(4.0));
+		tri_w /= max(tri_w.x + tri_w.y + tri_w.z, 0.0001);
+		vec2 rock_uv_x = world_pos.zy * detail_scale * 0.72;
+		vec2 rock_uv_y = world_pos.xz * detail_scale * 0.72;
+		vec2 rock_uv_z = world_pos.xy * detail_scale * 0.72;
+		vec3 rock_alb = texture(rock_albedo, rock_uv_x).rgb * tri_w.x
+			+ texture(rock_albedo, rock_uv_y).rgb * tri_w.y
+			+ texture(rock_albedo, rock_uv_z).rgb * tri_w.z;
+		rock_col = rock_alb * rock_tint.rgb * mix(0.86, 1.06, macro_c);
+		vec3 rn_x = texture(rock_normal, rock_uv_x).rgb;
+		vec3 rn_y = texture(rock_normal, rock_uv_y).rgb;
+		vec3 rn_z = texture(rock_normal, rock_uv_z).rgb;
+		rock_n = normalize(vec3((rn_x.xy * tri_w.x + rn_z.xy * tri_w.z + rn_y.xy * tri_w.y) * 2.0 - 1.0, 1.0)) * 0.5 + 0.5;
+		rock_r = texture(rock_roughness, rock_uv_y).r * tri_w.y
+			+ texture(rock_roughness, rock_uv_x).r * tri_w.x
+			+ texture(rock_roughness, rock_uv_z).r * tri_w.z;
+		rock_a = texture(rock_ao, rock_uv_y).r * tri_w.y
+			+ texture(rock_ao, rock_uv_x).r * tri_w.x
+			+ texture(rock_ao, rock_uv_z).r * tri_w.z;
+	} else {
+		rock_col = mix(dirt_col, vec3(dot(dirt_col, vec3(0.33))), 0.55) * rock_tint.rgb;
+		rock_n = mix(dirt_n, mud_n, 0.45);
+		rock_r = min(0.96, 0.90 + slope * 0.05);
+		rock_a = mix(dirt_a, mud_a, 0.45);
+	}
 
 	// Macro mottling breaks visible tiling across fields.
 	float tone = mix(1.0 - macro_contrast, 1.0 + macro_contrast, macro_a);
 	grass_col *= tone;
 	mud_col *= mix(0.86, 1.12, macro_c);
 	dirt_col *= mix(0.88, 1.10, macro_b);
+	forest_col *= mix(0.86, 1.10, macro_c);
+
+	// Woodland floor patches (leaf litter / needles / twigs) under the dense
+	// belts; stronger around the farmstead/woodland sector, softened in outer
+	// hills and on slopes.
+	float forest_noise = fbm2(macro_uv * 1.37 + vec2(7.3, 2.1)) * 0.55 + macro_c * 0.45;
+	float forest_weight = smoothstep(0.50, 0.74, forest_noise) * forest_amount;
+	forest_weight *= (1.0 - outer_grass * 0.82) * (1.0 - smoothstep(0.18, 0.42, slope));
+
+	vec3 albedo = mix(grass_col, forest_col, forest_weight);
+	vec3 normal_map = mix(grass_n, forest_n, forest_weight);
+	float surface_rough = mix(grass_r, forest_r, forest_weight);
+	float surface_ao = mix(grass_a, forest_a, forest_weight);
 
 	float mud_weight = smoothstep(0.56 - mud_amount * 0.34, 0.84 - mud_amount * 0.30, macro_b + slope * 0.55);
 	mud_weight = clamp(mud_weight + smoothstep(0.55, 0.9, macro_c) * mud_amount * 0.55, 0.0, 1.0);
 	// Outer terrain stays grassier away from the playable lane.
 	mud_weight *= mix(1.0, 0.55, outer_grass);
+	mud_weight *= (1.0 - forest_weight * 0.55);
 
-	vec3 albedo = mix(grass_col, mud_col, mud_weight);
-	vec3 normal_map = mix(grass_n, mud_n, mud_weight);
-	float surface_rough = mix(grass_r, mud_r, mud_weight);
-	float surface_ao = mix(grass_a, mud_a, mud_weight);
+	albedo = mix(albedo, mud_col, mud_weight);
+	normal_map = mix(normal_map, mud_n, mud_weight);
+	surface_rough = mix(surface_rough, mud_r, mud_weight);
+	surface_ao = mix(surface_ao, mud_a, mud_weight);
 
-	float dirt_weight = clamp(smoothstep(0.60, 0.86, macro_a) * 0.42 + slope * 0.9, 0.0, 1.0);
+	float dirt_weight = clamp(smoothstep(0.60, 0.86, macro_a) * 0.42 + slope * 0.75, 0.0, 1.0);
 	dirt_weight *= mix(1.0, 0.5, outer_grass * 0.5);
+	dirt_weight *= (1.0 - forest_weight * 0.45);
 	albedo = mix(albedo, dirt_col, dirt_weight);
 	normal_map = mix(normal_map, dirt_n, dirt_weight);
 	surface_rough = mix(surface_rough, dirt_r, dirt_weight);
 	surface_ao = mix(surface_ao, dirt_a, dirt_weight);
 
-	float rock_weight = clamp(smoothstep(0.28, 0.58, slope), 0.0, 1.0);
-	albedo = mix(albedo, rock_col, rock_weight * 0.65);
-	normal_map = mix(normal_map, mix(dirt_n, mud_n, 0.45), rock_weight * 0.5);
-	surface_rough = mix(surface_rough, min(0.96, surface_rough + 0.06), rock_weight * 0.5);
-	surface_ao *= mix(0.86, 1.0, rock_weight);
+	// Exposed rock/cliff faces take over on steeper slopes and rugged patches.
+	float rock_weight = smoothstep(0.17, 0.44, slope);
+	rock_weight = clamp(rock_weight + smoothstep(0.68, 0.86, macro_b) * slope * 1.4, 0.0, 1.0);
+	rock_weight *= mix(0.70, 1.0, has_rock);
+	albedo = mix(albedo, rock_col, rock_weight);
+	normal_map = mix(normal_map, rock_n, rock_weight);
+	surface_rough = mix(surface_rough, rock_r, rock_weight);
+	surface_ao = mix(surface_ao, rock_a, rock_weight);
 
 	// Rain/wetness darkens soil and lowers roughness; drier compacted ground
 	// still catches a light sheen on rocks/slopes. Baked roughness/AO maps

@@ -85,7 +85,7 @@ void sky() {
 	// Layered cloud deck with a slower upper layer for parallax. Domain-warped
 	// fbm layers give soft torn overcast edges instead of hard blobs.
 	if (dir.y > -0.02) {
-		float lift = max(dir.y + 0.26, 0.11);
+		float lift = max(dir.y + 0.26, 0.24);
 		vec2 cloud_uv = dir.xz * (cloud_scale / lift);
 		vec2 drift = vec2(TIME * cloud_speed, TIME * cloud_speed * 0.42);
 		vec2 warp_uv = cloud_uv * 0.55 + vec2(4.7, 9.1);
@@ -101,7 +101,7 @@ void sky() {
 		float cloud_mask = smoothstep(edge - 0.12, edge + 0.34, density);
 		// Fade the projected cloud deck into horizon haze above the hard
 		// perspective stretch band so the overcast reads as layered cloud.
-		cloud_mask *= smoothstep(0.01, 0.38, dir.y);
+		cloud_mask *= smoothstep(0.05, 0.42, dir.y);
 
 		// Muted slate cloud bellies with pale soft edges catching filtered sun.
 		float belly = smoothstep(0.18, 0.80, density);

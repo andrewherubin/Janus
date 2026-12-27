@@ -3,6 +3,7 @@ extends Node3D
 ## Playable 3D mission skeleton: move, shoot, complete objectives in order, extract.
 
 const MissionHudScript = preload("res://game/src/ui/mission_hud.gd")
+const WorldAssetLibraryScript = preload("res://game/src/ui/world_asset_library.gd")
 
 const MOVE_SPEED := MovementRules.RUN_SPEED
 const GRAVITY := 18.0
@@ -33,9 +34,31 @@ const MAX_CROP_INSTANCES := 1280
 const MAX_BOUNDARY_INSTANCES := 128
 const MAX_DISTANT_TREES := 240
 const MAX_TREELINE_INSTANCES := 260
-const MAX_GRASS_INSTANCES := 720
-const MAX_ROCK_INSTANCES := 140
-const MAX_BUSH_INSTANCES := 120
+const MAX_GRASS_INSTANCES := 320
+const MAX_ROCK_INSTANCES := 70
+const MAX_BUSH_INSTANCES := 60
+const MAX_ENV_TREES := 54
+const MAX_ENV_FERNS := 96
+const MAX_ENV_NETTLES := 70
+const MAX_ENV_GRASS := 130
+const MAX_ENV_MOSS := 70
+const MAX_ENV_SHRUBS := 64
+const MAX_ENV_ROCKS := 54
+const MAX_ENV_ROCK_ANGLES := 44
+const MAX_ENV_BOULDERS := 12
+const MAX_ENV_DEADWOOD := 10
+const MAX_ENV_BRANCHES := 24
+const MAX_ENV_CRATES := 16
+const MAX_ENV_CRATES_LONG := 14
+const MAX_ENV_BARRELS := 18
+const MAX_ENV_AMMO_BOXES := 10
+const MAX_ENV_LADDERS := 4
+const MAX_ENV_LANTERNS := 4
+const ENV_TREE_VISIBILITY := 215.0
+const ENV_SCATTER_VISIBILITY := 150.0
+const ENV_BUILDING_DOOR_WIDTH := 1.45
+const ENV_BUILDING_DOOR_HEIGHT := 2.25
+const ENV_BUILDING_WALL_THICKNESS := 0.22
 const MAX_POND_REEDS := 96
 const MAX_HORIZON_CRATERS := 28
 const BASE_CAMERA_FOV := 75.0
@@ -120,6 +143,9 @@ var _map_outer_step := OUTER_TERRAIN_STEP
 var _terrain: TerrainHeight = null
 var _remote_site_roots: Dictionary = {}
 var _remote_sites_built: Dictionary = {}
+var _enterable_buildings: Array[Dictionary] = []
+var _env_scatter_colliders: Array[Dictionary] = []
+var _building_sequence := 0
 var _stream_timer := 0.0
 var _weather_dust: CPUParticles3D
 var _site_prop_guard_enabled := true
@@ -676,12 +702,16 @@ func _build_world() -> void:
 	_build_roads(palette, layout)
 	_build_field_puddles(palette, layout)
 	_build_crossroads(palette, layout)
+	_enterable_buildings.clear()
+	_env_scatter_colliders.clear()
+	_building_sequence = 0
 	_build_sites(palette, layout)
 	_build_living_world(palette, layout)
 	_build_horizon_vista(era, palette, layout)
 	_build_tree_lines(layout)
 	_build_field_boundaries_and_crops(palette, layout)
 	_build_ground_scatter(palette, layout)
+	_build_environment_scatter(palette, layout)
 	_build_atmosphere_particles(palette)
 	_build_fog_banks(palette, _active_weather, layout)
 	_build_post_process(palette)
@@ -773,7 +803,7 @@ func _weather_preset_defs() -> Dictionary:
 			"sun_tint": Color(1.0, 0.98, 0.94, 1.0),
 			"sun_energy_scale": 1.0,
 			"ambient_scale": 1.0,
-			"volumetric_density": 0.0011,
+			"volumetric_density": 0.00055,
 			"volumetric_albedo": Color(0.78, 0.80, 0.80, 1.0),
 			"mist_density": 0.045,
 			"dust_color": Color(0.84, 0.81, 0.73, 1.0),
@@ -792,7 +822,7 @@ func _weather_preset_defs() -> Dictionary:
 			"sun_tint": Color(0.88, 0.92, 0.96, 1.0),
 			"sun_energy_scale": 0.72,
 			"ambient_scale": 1.05,
-			"volumetric_density": 0.0018,
+			"volumetric_density": 0.0009,
 			"volumetric_albedo": Color(0.70, 0.74, 0.76, 1.0),
 			"mist_density": 0.060,
 			"dust_color": Color(0.68, 0.72, 0.75, 1.0),
@@ -811,7 +841,7 @@ func _weather_preset_defs() -> Dictionary:
 			"sun_tint": Color(1.0, 0.86, 0.72, 1.0),
 			"sun_energy_scale": 0.86,
 			"ambient_scale": 0.94,
-			"volumetric_density": 0.0014,
+			"volumetric_density": 0.0007,
 			"volumetric_albedo": Color(0.78, 0.74, 0.68, 1.0),
 			"mist_density": 0.050,
 			"dust_color": Color(0.80, 0.75, 0.66, 1.0),
@@ -830,7 +860,7 @@ func _weather_preset_defs() -> Dictionary:
 			"sun_tint": Color(0.90, 0.94, 0.97, 1.0),
 			"sun_energy_scale": 0.78,
 			"ambient_scale": 1.0,
-			"volumetric_density": 0.0016,
+			"volumetric_density": 0.00085,
 			"volumetric_albedo": Color(0.74, 0.78, 0.80, 1.0),
 			"mist_density": 0.070,
 			"dust_color": Color(0.74, 0.78, 0.78, 1.0),
@@ -1070,7 +1100,7 @@ func _build_environment(palette: Dictionary) -> void:
 	environment.fog_aerial_perspective = float(palette.get("fog_aerial", 0.55))
 	environment.fog_sun_scatter = float(palette.get("fog_sun_scatter", 0.16))
 	environment.fog_height = 8.0
-	environment.fog_height_density = 0.025
+	environment.fog_height_density = 0.006
 	# Forward+ grounded lighting: contact shading in the trenches and around
 	# cover, restrained HDR glow for lamps/embers/muzzle flashes and low-density
 	# volumetric haze so the sun reads through the overcast air. SSR/SSIL/SDFGI
@@ -1252,24 +1282,54 @@ func _build_sky_material(palette: Dictionary, weather: Dictionary) -> Material:
 	return sky_mat
 
 
-func _terrain_material(grass_tint: Color, mud_tint: Color, dirt_tint: Color, rock_tint: Color, distance_tint: Color, wetness: float, mud_amount: float = 0.34, puddle_amount: float = 0.10, outer_grass: float = 0.0, detail_scale: float = 0.25, normal_strength: float = 0.9) -> Material:
+func _forest_amount_for_site() -> float:
+	var profile := str(_layout.get("site_profile", ""))
+	match profile:
+		"farmstead":
+			return 0.62
+		"village":
+			return 0.26
+		"strongpoint":
+			return 0.10
+		"depot":
+			return 0.08
+		_:
+			return 0.22
+
+
+func _env_terrain_tint(color: Color, strength: float = 0.86) -> Color:
+	return color.lerp(Color(0.94, 0.99, 0.88, 1.0), clampf(strength, 0.0, 1.0))
+
+
+func _terrain_material(grass_tint: Color, mud_tint: Color, dirt_tint: Color, rock_tint: Color, distance_tint: Color, wetness: float, mud_amount: float = 0.34, puddle_amount: float = 0.10, outer_grass: float = 0.0, detail_scale: float = 0.25, normal_strength: float = 0.9, forest_amount: float = -1.0, env_dim: float = 1.0) -> Material:
 	var shader := _load_shader(TERRAIN_SHADER_PATH)
 	if shader == null:
 		return _textured_material("ground_grass", grass_tint, Vector2(1.0, 1.0), 0.94, 0.0, normal_strength)
 	var wet := clampf(wetness, 0.0, 1.0)
-	var key := "terrain|%s|%s|%s|%s|%s|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f" % [
+	var effective_forest := _forest_amount_for_site() if forest_amount < 0.0 else clampf(forest_amount, 0.0, 1.0)
+	var dim := clampf(env_dim, 0.3, 1.2)
+	var key := "terrain|%s|%s|%s|%s|%s|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f" % [
 		grass_tint.to_html(true), mud_tint.to_html(true), dirt_tint.to_html(true),
 		rock_tint.to_html(true), distance_tint.to_html(true), wet, mud_amount,
-		puddle_amount, outer_grass, detail_scale, normal_strength,
+		puddle_amount, outer_grass, detail_scale, normal_strength, effective_forest, dim,
 	]
 	if _material_cache.has(key):
 		return _material_cache[key] as Material
+	var grass_set: Dictionary = WorldAssetLibraryScript.map_set_for_role("grass")
+	var mud_set: Dictionary = WorldAssetLibraryScript.map_set_for_role("mud")
+	var dirt_set: Dictionary = WorldAssetLibraryScript.map_set_for_role("dirt")
+	var rock_set: Dictionary = WorldAssetLibraryScript.map_set_for_role("rock")
+	var forest_set: Dictionary = WorldAssetLibraryScript.map_set_for_role("forest_floor")
+	var has_env := bool(grass_set.get("complete", false)) and bool(mud_set.get("complete", false)) and bool(dirt_set.get("complete", false))
+	var has_rock := bool(rock_set.get("complete", false))
+	var has_forest := bool(forest_set.get("complete", false))
 	var mat := ShaderMaterial.new()
 	mat.shader = shader
-	mat.set_shader_parameter("grass_tint", grass_tint)
-	mat.set_shader_parameter("mud_tint", mud_tint)
-	mat.set_shader_parameter("dirt_tint", dirt_tint)
-	mat.set_shader_parameter("rock_tint", rock_tint)
+	mat.set_shader_parameter("grass_tint", _scale_color(_env_terrain_tint(grass_tint), dim) if has_env else grass_tint)
+	mat.set_shader_parameter("mud_tint", _scale_color(_env_terrain_tint(mud_tint), dim) if has_env else mud_tint)
+	mat.set_shader_parameter("dirt_tint", _scale_color(_env_terrain_tint(dirt_tint), dim) if has_env else dirt_tint)
+	mat.set_shader_parameter("rock_tint", _scale_color(_env_terrain_tint(rock_tint), dim) if has_env else rock_tint)
+	mat.set_shader_parameter("forest_tint", _scale_color(_env_terrain_tint(Color(0.34, 0.31, 0.24, 1.0)), dim) if has_env else Color(0.34, 0.31, 0.24, 1.0))
 	mat.set_shader_parameter("distance_tint", distance_tint)
 	var rain := 1.0 if int(_current_weather().get("rain_amount", 0)) > 0 else 0.0
 	mat.set_shader_parameter("detail_scale", detail_scale)
@@ -1280,42 +1340,74 @@ func _terrain_material(grass_tint: Color, mud_tint: Color, dirt_tint: Color, roc
 	mat.set_shader_parameter("rain_exposure", rain)
 	mat.set_shader_parameter("normal_strength", normal_strength)
 	mat.set_shader_parameter("outer_grass", clampf(outer_grass, 0.0, 1.0))
-	var grass_tex := _load_texture("ground_grass")
-	var mud_tex := _load_texture("ground_mud")
-	var dirt_tex := _load_texture("ground_dirt")
-	var has_tex := grass_tex != null and mud_tex != null and dirt_tex != null
-	mat.set_shader_parameter("has_textures", 1.0 if has_tex else 0.0)
-	if has_tex:
-		mat.set_shader_parameter("grass_albedo", grass_tex)
-		mat.set_shader_parameter("mud_albedo", mud_tex)
-		mat.set_shader_parameter("dirt_albedo", dirt_tex)
-	var grass_n := _load_texture("ground_grass_n")
-	var mud_n := _load_texture("ground_mud_n")
-	var dirt_n := _load_texture("ground_dirt_n")
-	var has_normals := grass_n != null and mud_n != null and dirt_n != null
-	mat.set_shader_parameter("has_normals", 1.0 if has_normals else 0.0)
-	if has_normals:
-		mat.set_shader_parameter("grass_normal", grass_n)
-		mat.set_shader_parameter("mud_normal", mud_n)
-		mat.set_shader_parameter("dirt_normal", dirt_n)
-	var grass_r := _load_texture("ground_grass_r")
-	var mud_r := _load_texture("ground_mud_r")
-	var dirt_r := _load_texture("ground_dirt_r")
-	var has_roughness := grass_r != null and mud_r != null and dirt_r != null
-	mat.set_shader_parameter("has_roughness", 1.0 if has_roughness else 0.0)
-	if has_roughness:
-		mat.set_shader_parameter("grass_roughness", grass_r)
-		mat.set_shader_parameter("mud_roughness", mud_r)
-		mat.set_shader_parameter("dirt_roughness", dirt_r)
-	var grass_ao := _load_texture("ground_grass_ao")
-	var mud_ao := _load_texture("ground_mud_ao")
-	var dirt_ao := _load_texture("ground_dirt_ao")
-	var has_ao := grass_ao != null and mud_ao != null and dirt_ao != null
-	mat.set_shader_parameter("has_ao", 1.0 if has_ao else 0.0)
-	if has_ao:
-		mat.set_shader_parameter("grass_ao", grass_ao)
-		mat.set_shader_parameter("mud_ao", mud_ao)
-		mat.set_shader_parameter("dirt_ao", dirt_ao)
+	mat.set_shader_parameter("forest_amount", effective_forest)
+	mat.set_shader_parameter("env_maps", 1.0 if has_env else 0.0)
+	mat.set_shader_parameter("has_rock", 1.0 if has_rock else 0.0)
+	if has_env:
+		mat.set_shader_parameter("has_textures", 1.0)
+		mat.set_shader_parameter("grass_albedo", grass_set["albedo"])
+		mat.set_shader_parameter("mud_albedo", mud_set["albedo"])
+		mat.set_shader_parameter("dirt_albedo", dirt_set["albedo"])
+		mat.set_shader_parameter("has_normals", 1.0)
+		mat.set_shader_parameter("grass_normal", grass_set["normal"])
+		mat.set_shader_parameter("mud_normal", mud_set["normal"])
+		mat.set_shader_parameter("dirt_normal", dirt_set["normal"])
+		mat.set_shader_parameter("has_roughness", 1.0)
+		mat.set_shader_parameter("grass_roughness", grass_set["roughness"])
+		mat.set_shader_parameter("mud_roughness", mud_set["roughness"])
+		mat.set_shader_parameter("dirt_roughness", dirt_set["roughness"])
+		mat.set_shader_parameter("has_ao", 1.0)
+		mat.set_shader_parameter("grass_ao", grass_set["ao"])
+		mat.set_shader_parameter("mud_ao", mud_set["ao"])
+		mat.set_shader_parameter("dirt_ao", dirt_set["ao"])
+	else:
+		var grass_tex := _load_texture("ground_grass")
+		var mud_tex := _load_texture("ground_mud")
+		var dirt_tex := _load_texture("ground_dirt")
+		var has_tex := grass_tex != null and mud_tex != null and dirt_tex != null
+		mat.set_shader_parameter("has_textures", 1.0 if has_tex else 0.0)
+		if has_tex:
+			mat.set_shader_parameter("grass_albedo", grass_tex)
+			mat.set_shader_parameter("mud_albedo", mud_tex)
+			mat.set_shader_parameter("dirt_albedo", dirt_tex)
+		var grass_n := _load_texture("ground_grass_n")
+		var mud_n := _load_texture("ground_mud_n")
+		var dirt_n := _load_texture("ground_dirt_n")
+		var has_normals := grass_n != null and mud_n != null and dirt_n != null
+		mat.set_shader_parameter("has_normals", 1.0 if has_normals else 0.0)
+		if has_normals:
+			mat.set_shader_parameter("grass_normal", grass_n)
+			mat.set_shader_parameter("mud_normal", mud_n)
+			mat.set_shader_parameter("dirt_normal", dirt_n)
+		var grass_r := _load_texture("ground_grass_r")
+		var mud_r := _load_texture("ground_mud_r")
+		var dirt_r := _load_texture("ground_dirt_r")
+		var has_roughness := grass_r != null and mud_r != null and dirt_r != null
+		mat.set_shader_parameter("has_roughness", 1.0 if has_roughness else 0.0)
+		if has_roughness:
+			mat.set_shader_parameter("grass_roughness", grass_r)
+			mat.set_shader_parameter("mud_roughness", mud_r)
+			mat.set_shader_parameter("dirt_roughness", dirt_r)
+		var grass_ao := _load_texture("ground_grass_ao")
+		var mud_ao := _load_texture("ground_mud_ao")
+		var dirt_ao := _load_texture("ground_dirt_ao")
+		var has_ao := grass_ao != null and mud_ao != null and dirt_ao != null
+		mat.set_shader_parameter("has_ao", 1.0 if has_ao else 0.0)
+		if has_ao:
+			mat.set_shader_parameter("grass_ao", grass_ao)
+			mat.set_shader_parameter("mud_ao", mud_ao)
+			mat.set_shader_parameter("dirt_ao", dirt_ao)
+	mat.set_shader_parameter("has_forest", 1.0 if has_forest else 0.0)
+	if has_forest:
+		mat.set_shader_parameter("forest_albedo", forest_set["albedo"])
+		mat.set_shader_parameter("forest_normal", forest_set["normal"])
+		mat.set_shader_parameter("forest_roughness", forest_set["roughness"])
+		mat.set_shader_parameter("forest_ao", forest_set["ao"])
+	if has_rock:
+		mat.set_shader_parameter("rock_albedo", rock_set["albedo"])
+		mat.set_shader_parameter("rock_normal", rock_set["normal"])
+		mat.set_shader_parameter("rock_roughness", rock_set["roughness"])
+		mat.set_shader_parameter("rock_ao", rock_set["ao"])
 	_material_cache[key] = mat
 	return mat
 
@@ -1330,10 +1422,12 @@ func _ground_patch_material(kind: String, color: Color) -> Material:
 	var wall: Color = palette.get("wall_color", Color(0.40, 0.39, 0.35, 1.0))
 	var fog: Color = palette.get("fog_color", Color(0.56, 0.57, 0.54, 1.0))
 	if kind == "ground_mud":
-		return _terrain_material(color, color.darkened(0.06), dirt, wall, fog, wet, 0.92, 0.16, 0.0, 0.25)
+		return _terrain_material(color, color.darkened(0.06), dirt, wall, fog, wet, 0.92, 0.16, 0.0, 0.25, 0.9, 0.0, 0.84)
 	if kind == "ground_dirt":
-		return _terrain_material(color, mud, color, wall, fog, wet, 0.56, 0.10, 0.0, 0.25)
-	return _terrain_material(color, mud, dirt, wall, fog, wet, 0.30, 0.10, 0.0, 0.25)
+		return _terrain_material(color, mud, color, wall, fog, wet, 0.56, 0.10, 0.0, 0.25, 0.9, 0.0, 0.78)
+	if kind == "ground_gravel" or kind == "ground_cobble":
+		return _textured_material(kind, color, Vector2(1.0, 1.0), 0.92)
+	return _terrain_material(color, mud, dirt, wall, fog, wet, 0.30, 0.10, 0.0, 0.25, 0.9, 0.06, 0.88)
 
 
 func _water_material(tint: Color, murk: float = 0.35, opacity: float = 0.82, ripple_strength: float = 0.45, detail_scale: float = 0.35, flow_x: float = 0.045, flow_z: float = 0.02) -> Material:
@@ -1581,6 +1675,103 @@ func _material_recipe(mat_name: String) -> Dictionary:
 			return {}
 
 
+func _env_role_for_kind(kind: String) -> String:
+	match kind:
+		"ground_grass":
+			return "grass"
+		"ground_mud":
+			return "mud"
+		"ground_dirt":
+			return "dirt"
+		"ground_gravel":
+			return "gravel"
+		"ground_cobble":
+			return "cobble"
+		"water":
+			return ""
+	return WorldAssetLibraryScript.role_for_world_texture(kind)
+
+
+func _bind_environment_pbr_maps(mat: StandardMaterial3D, role: String, tint_color: Color, normal_scale: float, tint_strength: float = 0.86) -> bool:
+	if mat == null or role == "":
+		return false
+	var maps: Dictionary = WorldAssetLibraryScript.map_set_for_role(role)
+	if not bool(maps.get("complete", false)):
+		return false
+	var near_white := Color(0.97, 0.96, 0.92, 1.0)
+	mat.albedo_color = tint_color.lerp(near_white, clampf(tint_strength, 0.0, 1.0))
+	mat.albedo_texture = maps["albedo"] as Texture2D
+	mat.normal_enabled = true
+	mat.normal_texture = maps["normal"] as Texture2D
+	mat.normal_scale = normal_scale
+	mat.roughness_texture = maps["roughness"] as Texture2D
+	mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	mat.ao_enabled = true
+	mat.ao_texture = maps["ao"] as Texture2D
+	mat.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	mat.ao_light_affect = 0.32
+	var metal_map: Variant = maps.get("metallic", null)
+	if metal_map is Texture2D:
+		mat.metallic_texture = metal_map as Texture2D
+		mat.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return true
+
+
+func _env_role_grade(role: String) -> Color:
+	match role:
+		"dirt", "gravel":
+			return Color(0.84, 0.82, 0.78, 1.0)
+		"mud":
+			return Color(0.80, 0.79, 0.76, 1.0)
+		"brick":
+			return Color(0.82, 0.86, 0.84, 1.0)
+		"roof":
+			return Color(0.92, 0.92, 0.92, 1.0)
+		"metal":
+			return Color(0.88, 0.90, 0.90, 1.0)
+		"concrete":
+			return Color(0.90, 0.89, 0.86, 1.0)
+		"wood":
+			return Color(0.90, 0.88, 0.84, 1.0)
+		"foliage", "forest_floor":
+			return Color(0.90, 0.92, 0.86, 1.0)
+		_:
+			return Color(1.0, 1.0, 1.0, 1.0)
+
+
+func _triplanar_environment_material(kind: String, tint: Color, world_scale: float = 0.45, roughness: float = 0.94, metallic: float = 0.0, normal_scale: float = 0.9) -> StandardMaterial3D:
+	var role := _env_role_for_kind(kind)
+	if role == "":
+		role = kind
+	var wet := _weather_wetness()
+	var key := "tri|%s|%s|%.2f|%.2f|%.2f|%.2f|%.2f" % [role, tint.to_html(true), world_scale, roughness, metallic, normal_scale, wet]
+	if _material_cache.has(key):
+		return _material_cache[key] as StandardMaterial3D
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = tint
+	mat.roughness = clampf(roughness - wet * 0.10, 0.05, 1.0)
+	mat.metallic = metallic
+	mat.metallic_specular = 0.42 + wet * 0.06
+	if not _bind_environment_pbr_maps(mat, role, tint, normal_scale, 0.86):
+		# Graceful fallback to the procedural world material if env maps vanish.
+		mat.albedo_texture = _load_texture(kind)
+		if mat.albedo_texture != null:
+			mat.normal_enabled = true
+			mat.normal_texture = _load_texture(kind + "_n")
+			_bind_pbr_companion_maps(mat, kind)
+	else:
+		var grade := _env_role_grade(role)
+		mat.albedo_color = Color(mat.albedo_color.r * grade.r, mat.albedo_color.g * grade.g, mat.albedo_color.b * grade.b, mat.albedo_color.a)
+	mat.uv1_triplanar = true
+	mat.uv1_world_triplanar = true
+	mat.uv1_scale = Vector3(world_scale, world_scale, world_scale)
+	mat.uv1_triplanar_sharpness = 2.0
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_material_cache[key] = mat
+	return mat
+
+
 func _world_material(source: StandardMaterial3D) -> StandardMaterial3D:
 	if source == null:
 		return null
@@ -1601,18 +1792,23 @@ func _world_material(source: StandardMaterial3D) -> StandardMaterial3D:
 	mat.metallic_specular = 0.42 + wet * wet_sens * 0.8
 	var tex_key := str(recipe.get("tex", ""))
 	if tex_key != "":
-		var tex := _load_texture(tex_key)
-		if tex != null:
-			mat.albedo_texture = tex
-			var uv_factor := float(recipe.get("uv", 1.0))
+		var env_role: String = WorldAssetLibraryScript.role_for_world_texture(tex_key)
+		var uv_factor := float(recipe.get("uv", 1.0))
+		var bound_env := _bind_environment_pbr_maps(mat, env_role, mat.albedo_color, float(recipe.get("normal", 0.8)), 0.84)
+		if bound_env:
 			mat.uv1_scale = Vector3(uv_factor, uv_factor, 1.0)
-			mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-			var normal_tex := _load_texture(tex_key + "_n")
-			if normal_tex != null:
-				mat.normal_enabled = true
-				mat.normal_texture = normal_tex
-				mat.normal_scale = float(recipe.get("normal", 0.8))
-			_bind_pbr_companion_maps(mat, tex_key)
+		else:
+			var tex := _load_texture(tex_key)
+			if tex != null:
+				mat.albedo_texture = tex
+				mat.uv1_scale = Vector3(uv_factor, uv_factor, 1.0)
+				mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+				var normal_tex := _load_texture(tex_key + "_n")
+				if normal_tex != null:
+					mat.normal_enabled = true
+					mat.normal_texture = normal_tex
+					mat.normal_scale = float(recipe.get("normal", 0.8))
+				_bind_pbr_companion_maps(mat, tex_key)
 	if recipe.has("emission"):
 		mat.emission_enabled = true
 		mat.emission = source.albedo_color
@@ -1658,6 +1854,16 @@ func _textured_material(kind: String, tint: Color, uv_scale: Vector2, roughness:
 	mat.roughness = clampf(roughness - wet * 0.13, 0.04, 1.0)
 	mat.metallic = metallic + (wet * 0.05 if metallic > 0.0 or kind == "water" else 0.0)
 	mat.metallic_specular = 0.42 + wet * 0.12
+	var env_role := _env_role_for_kind(kind)
+	var env_strength := 0.86
+	if env_role in ["dirt", "gravel", "mud", "brick"]:
+		env_strength = 0.66
+	if env_role != "" and _bind_environment_pbr_maps(mat, env_role, damp_tint, normal_scale, env_strength):
+		var grade := _env_role_grade(env_role)
+		mat.albedo_color = Color(mat.albedo_color.r * grade.r, mat.albedo_color.g * grade.g, mat.albedo_color.b * grade.b, mat.albedo_color.a)
+		mat.uv1_scale = Vector3(uv_scale.x, uv_scale.y, 1.0)
+		_material_cache[key] = mat
+		return mat
 	var tex := _load_texture(kind)
 	if tex != null:
 		mat.albedo_texture = tex
@@ -1862,7 +2068,7 @@ func _conform_ribbon_mesh(a: Vector2, b: Vector2, width: float, y_offset: float,
 func _add_ground_patch(center: Vector3, size: Vector2, yaw_deg: float, color: Color, center_y: float = 0.014, kind: String = "", roughness: float = 0.96, metallic: float = 0.0) -> MeshInstance3D:
 	var patch := MeshInstance3D.new()
 	patch.mesh = _conform_rect_mesh(center, size, yaw_deg, center_y)
-	if kind in ["ground_grass", "ground_mud", "ground_dirt"]:
+	if kind in ["ground_grass", "ground_mud", "ground_dirt", "ground_gravel", "ground_cobble"]:
 		patch.material_override = _ground_patch_material(kind, color)
 	elif kind == "water":
 		patch.material_override = _water_material(color)
@@ -1881,7 +2087,7 @@ func _add_ground_ellipse(center: Vector3, radii: Vector2, yaw_deg: float, color:
 	patch.mesh = _conform_ellipse_mesh(center, radii, yaw_deg, center_y)
 	if kind == "water":
 		patch.material_override = _water_material(color, 0.35, 0.80, 0.35, 0.35)
-	elif kind in ["ground_grass", "ground_mud", "ground_dirt"]:
+	elif kind in ["ground_grass", "ground_mud", "ground_dirt", "ground_gravel", "ground_cobble"]:
 		patch.material_override = _ground_patch_material(kind, color)
 	else:
 		patch.material_override = _textured_material(kind, color, Vector2(radii.x * 2.0 / GROUND_TILE_M, radii.y * 2.0 / GROUND_TILE_M), roughness, metallic)
@@ -2371,8 +2577,8 @@ func _build_ground_and_fields(palette: Dictionary, layout: Dictionary) -> void:
 		var mrad: Vector2 = mp.get("size", Vector2(4.0, 3.0))
 		var myaw := float(mp.get("yaw", 0.0))
 		_add_ground_ellipse(mpos, mrad, myaw, mud, 0.021, "ground_mud", 0.60, 0.02)
-		_add_ground_ellipse(mpos + Vector3(mrad.x * 0.32, 0.0, -mrad.y * 0.22), Vector2(mrad.x * 0.62, mrad.y * 0.72), myaw + 34.0, mud.darkened(0.05), 0.023, "ground_mud", 0.58, 0.03)
-		_add_ground_ellipse(mpos + Vector3(-mrad.x * 0.12, 0.0, mrad.y * 0.10), Vector2(mrad.x * 0.52, mrad.y * 0.40), myaw - 12.0, puddle, 0.029, "water", 0.08, 0.08)
+		_add_ground_ellipse(mpos + Vector3(mrad.x * 0.07, 0.0, -mrad.y * 0.05), Vector2(mrad.x * 0.11, mrad.y * 0.085), myaw + 34.0, mud.darkened(0.05), 0.023, "ground_mud", 0.58, 0.03)
+		_add_ground_ellipse(mpos + Vector3(mrad.x * 0.04, 0.0, -mrad.y * 0.03), Vector2(mrad.x * 0.06, mrad.y * 0.045), myaw - 12.0, puddle, 0.029, "water", 0.08, 0.08)
 
 	var craters: Array = layout.get("craters", [])
 	var crater_avoid := _base_avoid_zones(layout)
@@ -2803,7 +3009,7 @@ func _build_fog_banks(palette: Dictionary, weather: Dictionary, layout: Dictiona
 		volume.size = defs[i][1]
 		volume.position = defs[i][0]
 		var fog_mat := FogMaterial.new()
-		fog_mat.density = clampf(base_density * (0.85 + 0.06 * float(i % 3)), 0.02, 0.09)
+		fog_mat.density = clampf(base_density * 0.32 * (0.85 + 0.06 * float(i % 3)), 0.008, 0.035)
 		fog_mat.albedo = fog_color
 		fog_mat.edge_fade = 0.55
 		fog_mat.height_falloff = 0.35
@@ -2870,6 +3076,16 @@ func _site_prop_allowed(site: Dictionary, layout: Dictionary, pos: Vector3, foot
 	for zone in _site_key_zones(site):
 		var zpos: Vector3 = zone[0]
 		if Vector2(pos.x - zpos.x, pos.z - zpos.z).length() < float(zone[1]) + footprint:
+			return false
+	for raw_col in _env_scatter_colliders:
+		var record: Dictionary = raw_col as Dictionary
+		var cpos: Vector3 = record.get("position", Vector3.ZERO)
+		var shape_info: Dictionary = record.get("shape", {})
+		var cradius := float(shape_info.get("radius", 0.4))
+		if shape_info.has("size"):
+			var csize: Vector3 = shape_info["size"]
+			cradius = Vector2(csize.x, csize.z).length() * 0.5
+		if Vector2(pos.x - cpos.x, pos.z - cpos.z).length() < footprint + cradius + 0.35:
 			return false
 	return true
 
@@ -2961,6 +3177,7 @@ func _build_site_full(site: Dictionary, palette: Dictionary, layout: Dictionary)
 		_:
 			_build_site_village(site, palette, layout)
 	_build_extraction_cluster(site, palette, layout)
+	_build_sector_buildings(site, palette, layout)
 
 
 func _build_site_sparse(site: Dictionary, palette: Dictionary, layout: Dictionary) -> void:
@@ -4110,9 +4327,9 @@ func _build_atmosphere_particles(_palette: Dictionary) -> void:
 	_weather_leaves = leaves
 
 
-func _spawn_multimesh(mesh: Mesh, transforms: Array[Transform3D], node_name: String, cast_shadow: bool = true) -> void:
+func _spawn_multimesh(mesh: Mesh, transforms: Array[Transform3D], node_name: String, cast_shadow: bool = true, _visibility_end: float = 0.0) -> MultiMeshInstance3D:
 	if mesh == null or transforms.is_empty():
-		return
+		return null
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.mesh = mesh
@@ -4124,6 +4341,1183 @@ func _spawn_multimesh(mesh: Mesh, transforms: Array[Transform3D], node_name: Str
 	instance.multimesh = multimesh
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(instance)
+	return instance
+
+
+func _environment_scatter_model_key(category: String) -> String:
+	match category:
+		"shrub":
+			return "shrub"
+		"ground_cover":
+			return "moss"
+		_:
+			return category
+
+
+const ENV_SCATTER_PROFILES := {
+	"tree": {"village": 10, "strongpoint": 6, "depot": 5, "farmstead": 24, "global": 8, "node": "EnvTrees", "extent": 62.0, "road_clear": 2.6, "model": "fir_sapling", "shadow": true, "visibility": ENV_TREE_VISIBILITY, "scale_min": 0.72, "scale_max": 1.12, "height_jitter": 0.10, "sink": 0.06},
+	"fern": {"village": 14, "strongpoint": 5, "depot": 6, "farmstead": 60, "global": 10, "node": "EnvFerns", "extent": 58.0, "road_clear": 0.8, "model": "fern_02", "shadow": false, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.72, "scale_max": 1.25, "height_jitter": 0.12, "sink": 0.02},
+	"nettle": {"village": 10, "strongpoint": 5, "depot": 6, "farmstead": 36, "global": 8, "node": "EnvNettles", "extent": 58.0, "road_clear": 0.7, "model": "nettle_plant", "shadow": false, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.70, "scale_max": 1.15, "height_jitter": 0.15, "sink": 0.02},
+	"grass_clump": {"village": 26, "strongpoint": 16, "depot": 12, "farmstead": 40, "global": 30, "node": "EnvGrassClumps", "extent": 72.0, "road_clear": 0.45, "model": "grass_bermuda_01", "shadow": false, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.75, "scale_max": 1.35, "height_jitter": 0.18, "sink": 0.01},
+	"moss": {"village": 12, "strongpoint": 6, "depot": 8, "farmstead": 30, "global": 14, "node": "EnvMoss", "extent": 58.0, "road_clear": 0.5, "model": "moss_01", "shadow": false, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.80, "scale_max": 1.50, "height_jitter": 0.10, "sink": 0.01},
+	"shrub_02": {"village": 12, "strongpoint": 8, "depot": 8, "farmstead": 24, "global": 12, "node": "EnvShrubs", "extent": 68.0, "road_clear": 1.1, "model": "shrub_02", "shadow": true, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.65, "scale_max": 1.05, "height_jitter": 0.10, "sink": 0.03},
+	"shrub_04": {"village": 14, "strongpoint": 10, "depot": 10, "farmstead": 20, "global": 10, "node": "EnvUndergrowth", "extent": 64.0, "road_clear": 0.8, "model": "shrub_04", "shadow": false, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.70, "scale_max": 1.20, "height_jitter": 0.12, "sink": 0.02},
+	"rock_07": {"village": 6, "strongpoint": 18, "depot": 8, "farmstead": 12, "global": 10, "node": "EnvRocks", "extent": 74.0, "road_clear": 1.6, "model": "rock_07", "shadow": true, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.65, "scale_max": 1.35, "height_jitter": 0.08, "sink": 0.05},
+	"rock_09": {"village": 4, "strongpoint": 14, "depot": 8, "farmstead": 10, "global": 8, "node": "EnvRockAngles", "extent": 74.0, "road_clear": 1.5, "model": "rock_09", "shadow": true, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.70, "scale_max": 1.40, "height_jitter": 0.08, "sink": 0.05},
+	"boulder": {"village": 1, "strongpoint": 5, "depot": 2, "farmstead": 2, "global": 2, "node": "EnvBoulders", "extent": 78.0, "road_clear": 2.4, "model": "boulder_01", "shadow": true, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.75, "scale_max": 1.25, "height_jitter": 0.08, "sink": 0.06},
+	"deadwood": {"village": 1, "strongpoint": 2, "depot": 1, "farmstead": 4, "global": 2, "node": "EnvDeadwood", "extent": 72.0, "road_clear": 2.0, "model": "dead_tree_trunk_02", "shadow": true, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.80, "scale_max": 1.15, "height_jitter": 0.06, "sink": 0.05},
+	"branches": {"village": 3, "strongpoint": 4, "depot": 3, "farmstead": 10, "global": 4, "node": "EnvBranches", "extent": 66.0, "road_clear": 0.8, "model": "dry_branches_medium_01", "shadow": false, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.80, "scale_max": 1.30, "height_jitter": 0.08, "sink": 0.02},
+	"crate_pair": {"village": 1, "strongpoint": 4, "depot": 9, "farmstead": 1, "global": 1, "node": "EnvCrates", "extent": 70.0, "road_clear": 1.8, "model": "old_military_crate", "shadow": true, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.85, "scale_max": 1.15, "height_jitter": 0.04, "sink": 0.02},
+	"crate_long": {"village": 2, "strongpoint": 2, "depot": 8, "farmstead": 1, "global": 1, "node": "EnvCratesLong", "extent": 70.0, "road_clear": 1.8, "model": "wooden_crate_02", "shadow": true, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.80, "scale_max": 1.15, "height_jitter": 0.04, "sink": 0.02},
+	"barrel": {"village": 4, "strongpoint": 2, "depot": 9, "farmstead": 2, "global": 1, "node": "EnvBarrels", "extent": 68.0, "road_clear": 1.7, "model": "wine_barrel_01", "shadow": true, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.85, "scale_max": 1.10, "height_jitter": 0.04, "sink": 0.02},
+	"ammo_box": {"village": 0, "strongpoint": 5, "depot": 5, "farmstead": 0, "global": 0, "node": "EnvAmmoBoxes", "extent": 66.0, "road_clear": 1.5, "model": "ammo_box", "shadow": true, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.85, "scale_max": 1.15, "height_jitter": 0.04, "sink": 0.02},
+	"ladder": {"village": 1, "strongpoint": 1, "depot": 2, "farmstead": 0, "global": 0, "node": "EnvLadders", "extent": 66.0, "road_clear": 1.8, "model": "wooden_ladder", "shadow": true, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.85, "scale_max": 1.05, "height_jitter": 0.0, "sink": 0.01},
+	"lantern": {"village": 1, "strongpoint": 1, "depot": 1, "farmstead": 1, "global": 0, "node": "EnvLanterns", "extent": 66.0, "road_clear": 1.4, "model": "Lantern_01", "shadow": false, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.80, "scale_max": 1.10, "height_jitter": 0.0, "sink": 0.0},
+}
+const ENV_SCATTER_PROFILE_KEYS: Array[String] = [
+	"tree", "fern", "nettle", "grass_clump", "moss", "shrub_02", "shrub_04",
+	"rock_07", "rock_09", "boulder", "deadwood", "branches",
+	"crate_pair", "crate_long", "barrel", "ammo_box", "ladder", "lantern",
+]
+
+
+func _existing_static_body_zones() -> Array:
+	var zones: Array = []
+	for child in get_children():
+		if not (child is StaticBody3D):
+			continue
+		var body := child as StaticBody3D
+		var body_name := str(body.name)
+		if body_name == "PlayableTerrainBody" or body_name == "OuterTerrainBody" or body_name.begins_with("BoundaryWall_") or body_name.begins_with("EnvSolid_"):
+			continue
+		var best_radius := 0.0
+		for sub in body.get_children():
+			if not (sub is CollisionShape3D):
+				continue
+			var col := sub as CollisionShape3D
+			if col.shape == null:
+				continue
+			var fp := _shape_footprint_radius(col.shape)
+			if fp.is_empty():
+				continue
+			var wc := body.transform * col.position
+			var dx := wc.x - body.position.x
+			var dz := wc.z - body.position.z
+			best_radius = maxf(best_radius, sqrt(dx * dx + dz * dz) + float(fp["radius"]))
+		if best_radius <= 0.0:
+			continue
+		var margin := 2.8 if body_name.begins_with("EnvBuilding_") else 0.9
+		zones.append([Vector3(body.position.x, 0.0, body.position.z), best_radius + margin])
+	return zones
+
+
+func _environment_avoid_zones(layout: Dictionary, include_obstacles: bool = true) -> Array:
+	var zones: Array = []
+	zones.append_array(_water_avoid_zones(layout))
+	for raw_site in layout.get("sites", []):
+		var site: Dictionary = raw_site
+		var center: Vector3 = site.get("center", Vector3.ZERO)
+		zones.append([Vector3(center.x, 0.0, center.z), 30.0])
+		var staging: Vector3 = site.get("staging_center", center)
+		zones.append([Vector3(staging.x, 0.0, staging.z), 15.0])
+		for raw_pos in site.get("insertion", []):
+			var p: Vector3 = raw_pos
+			zones.append([Vector3(p.x, 0.0, p.z), 4.0])
+		for raw_pos in site.get("objectives", []):
+			var p2: Vector3 = raw_pos
+			zones.append([Vector3(p2.x, 0.0, p2.z), 12.0])
+		var ext: Vector3 = site.get("extraction", Vector3.ZERO)
+		zones.append([Vector3(ext.x, 0.0, ext.z), 11.0])
+		for raw_pos in site.get("enemy_spawns", []):
+			var p3: Vector3 = raw_pos
+			zones.append([Vector3(p3.x, 0.0, p3.z), 2.4])
+		for raw_pos in site.get("reinforcement_spawns", []):
+			var p4: Vector3 = raw_pos
+			zones.append([Vector3(p4.x, 0.0, p4.z), 2.4])
+	for raw_spawn in layout.get("player_spawns", []):
+		var sp: Vector3 = raw_spawn
+		zones.append([Vector3(sp.x, 0.0, sp.z), 4.0])
+	if include_obstacles:
+		zones.append_array(_existing_static_body_zones())
+	return zones
+
+
+func _shape_footprint_radius(shape: Shape3D) -> Dictionary:
+	if shape is BoxShape3D:
+		var size := (shape as BoxShape3D).size
+		if maxf(size.x, size.z) > 14.0:
+			return {}
+		return {"radius": Vector2(size.x, size.z).length() * 0.5}
+	if shape is CylinderShape3D:
+		return {"radius": (shape as CylinderShape3D).radius}
+	if shape is CapsuleShape3D:
+		return {"radius": (shape as CapsuleShape3D).radius}
+	if shape is SphereShape3D:
+		return {"radius": (shape as SphereShape3D).radius}
+	return {}
+
+
+func _existing_static_obstacle_zones(_layout: Dictionary = {}, include_env_solids: bool = false) -> Array:
+	var zones: Array = []
+	for child in get_children():
+		if not (child is StaticBody3D):
+			continue
+		var body := child as StaticBody3D
+		var body_name := str(body.name)
+		if body_name == "PlayableTerrainBody" or body_name == "OuterTerrainBody" or body_name.begins_with("BoundaryWall_"):
+			continue
+		if not include_env_solids and body_name.begins_with("EnvSolid_"):
+			continue
+		for sub in body.get_children():
+			if not (sub is CollisionShape3D):
+				continue
+			var col := sub as CollisionShape3D
+			if col.shape == null:
+				continue
+			var fp := _shape_footprint_radius(col.shape)
+			if fp.is_empty():
+				continue
+			var world_center := body.transform * col.position
+			zones.append([Vector3(world_center.x, 0.0, world_center.z), float(fp["radius"]) + 0.75])
+	return zones
+
+
+func _placement_blocked(pos: Vector3, zones: Array, radius: float) -> bool:
+	for zone in zones:
+		var zpos: Vector3 = zone[0]
+		var limit := float(zone[1]) + radius
+		var dx := pos.x - zpos.x
+		var dz := pos.z - zpos.z
+		if dx * dx + dz * dz < limit * limit:
+			return true
+	return false
+
+
+func _env_collider_shape_for(model_id: String, aabb: AABB, scale_v: Vector3) -> Dictionary:
+	var collider_type: String = WorldAssetLibraryScript.model_collider_type(model_id)
+	if collider_type == "none":
+		return {}
+	if model_id == "fir_sapling":
+		return {"type": "cylinder", "radius": 0.34 * scale_v.x, "height": 3.25 * scale_v.y}
+	if collider_type == "cylinder":
+		var radius := maxf(0.18, maxf(aabb.size.x, aabb.size.z) * 0.5 * 0.92 * scale_v.x)
+		var height := maxf(0.25, aabb.size.y * 0.92 * scale_v.y)
+		return {"type": "cylinder", "radius": radius, "height": height}
+	var box_size := Vector3(
+		maxf(0.16, aabb.size.x * 0.86 * scale_v.x),
+		maxf(0.16, aabb.size.y * 0.92 * scale_v.y),
+		maxf(0.16, aabb.size.z * 0.86 * scale_v.z)
+	)
+	return {"type": "box", "size": box_size}
+
+
+func _add_env_solid_collider(model_id: String, transform: Transform3D, aabb: AABB, collider_shape: Dictionary, node_name: String) -> StaticBody3D:
+	if collider_shape.is_empty():
+		return null
+	var ground_x := transform.origin.x
+	var ground_z := transform.origin.z
+	var body := StaticBody3D.new()
+	body.name = node_name
+	body.position = Vector3(ground_x, _terrain_height(ground_x, ground_z), ground_z)
+	body.collision_layer = 1
+	body.collision_mask = 1
+	add_child(body)
+	var local_base_y := transform.origin.y - body.position.y
+	var col := CollisionShape3D.new()
+	if str(collider_shape.get("type", "box")) == "cylinder":
+		var cyl := CylinderShape3D.new()
+		cyl.radius = float(collider_shape.get("radius", 0.3))
+		cyl.height = float(collider_shape.get("height", 1.0))
+		col.shape = cyl
+		col.position = Vector3(0.0, local_base_y + cyl.height * 0.5, 0.0)
+	else:
+		var box := BoxShape3D.new()
+		var size: Vector3 = collider_shape.get("size", Vector3(0.5, 0.5, 0.5))
+		box.size = size
+		col.shape = box
+		col.position = Vector3(0.0, local_base_y + size.y * 0.5, 0.0)
+	body.add_child(col)
+	_env_scatter_colliders.append({
+		"model": model_id,
+		"node": body,
+		"position": body.position,
+		"shape": collider_shape,
+	})
+	return body
+
+
+func _build_environment_scatter(palette: Dictionary, layout: Dictionary = {}) -> void:
+	var resolved := _layout_or_resolve(layout)
+	if not WorldAssetLibraryScript.manifest_loaded():
+		return
+	var avoid: Array = _environment_avoid_zones(resolved)
+	var solid_avoid: Array = avoid.duplicate()
+	var half := float(resolved.get("half_extent", _map_half_extent))
+	var sites: Array = resolved.get("sites", [])
+	var site_index := 0
+	for key in ENV_SCATTER_PROFILE_KEYS:
+		var def: Dictionary = ENV_SCATTER_PROFILES[key]
+		var model_id := str(def["model"])
+		var mesh: ArrayMesh = WorldAssetLibraryScript.model_mesh(model_id)
+		if mesh == null:
+			continue
+		var aabb := mesh.get_aabb()
+		var is_solid := WorldAssetLibraryScript.model_collider_type(model_id) != "none"
+		var spacing := maxf(0.55, maxf(aabb.size.x, aabb.size.z) * 0.62) if is_solid else maxf(0.32, maxf(aabb.size.x, aabb.size.z) * 0.28)
+		var placements: Array = []
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 910001 + site_index * 7919 + absi(hash(key)) % 100000
+		var extent := float(def["extent"])
+		var road_clear := float(def["road_clear"])
+		var model_seed_base := 880001 + absi(hash(key)) % 100000
+		var profile_attempt := 0
+		for raw_site in sites:
+			var site: Dictionary = raw_site
+			var profile := str(site.get("profile", "village"))
+			var count := int(def.get(profile, 0))
+			if count <= 0:
+				continue
+			var center: Vector3 = site.get("center", Vector3.ZERO)
+			profile_attempt += 1
+			var positions := _scatter_positions(model_seed_base + profile_attempt * 101, count, extent, road_clear, solid_avoid if is_solid else avoid, resolved, center)
+			for raw_pos in positions:
+				placements.append(raw_pos)
+		var global_count := int(def.get("global", 0))
+		if global_count > 0:
+			var global_positions := _scatter_positions(model_seed_base + 9901, global_count, half - 12.0, road_clear, solid_avoid if is_solid else avoid, resolved)
+			for raw_pos in global_positions:
+				placements.append(raw_pos)
+		var transforms: Array[Transform3D] = []
+		var accepted: Array[Vector2] = []
+		for raw_pos in placements:
+			var p: Vector3 = raw_pos
+			var p2d := Vector2(p.x, p.z)
+			var too_close := false
+			for other in accepted:
+				if p2d.distance_to(other) < spacing:
+					too_close = true
+					break
+			if too_close:
+				continue
+			accepted.append(p2d)
+			var scale_xz := rng.randf_range(float(def["scale_min"]), float(def["scale_max"]))
+			var scale_y := scale_xz * rng.randf_range(1.0 - float(def["height_jitter"]), 1.0 + float(def["height_jitter"]))
+			var yaw := rng.randf_range(0.0, TAU)
+			var basis := Basis(Vector3.UP, yaw).scaled(Vector3(scale_xz, scale_y, scale_xz))
+			var origin := Vector3(p.x, _terrain_height(p.x, p.z) - float(def["sink"]), p.z)
+			var xf := Transform3D(basis, origin)
+			transforms.append(xf)
+			if is_solid:
+				var collider_shape := _env_collider_shape_for(model_id, aabb, Vector3(scale_xz, scale_y, scale_xz))
+				if not collider_shape.is_empty():
+					_add_env_solid_collider(model_id, xf, aabb, collider_shape, "EnvSolid_%s_%d" % [model_id, _env_scatter_colliders.size()])
+					solid_avoid.append([Vector3(p.x, 0.0, p.z), maxf(0.7, spacing * 0.58)])
+		if transforms.is_empty():
+			continue
+		_spawn_multimesh(mesh, transforms, str(def["node"]), bool(def.get("shadow", true)), float(def.get("visibility", ENV_SCATTER_VISIBILITY)))
+		site_index += 1
+
+
+func _building_specs() -> Dictionary:
+	return {
+		"farmhouse": {
+			"width": 8.6, "depth": 6.4, "wall_height": 2.95, "roof_height": 1.8, "roof_style": "gable",
+			"wall_kind": "plaster", "wall_tint": Color(0.97, 0.95, 0.89), "wall_scale": 0.46,
+			"floor_kind": "wood", "floor_tint": Color(0.86, 0.80, 0.69), "floor_scale": 0.65,
+			"ceiling_kind": "wood", "ceiling_tint": Color(0.72, 0.66, 0.56),
+			"roof_kind": "roof", "roof_tint": Color(0.88, 0.88, 0.86),
+			"foundation_kind": "rock", "foundation_tint": Color(0.82, 0.80, 0.76),
+			"partition": true, "partition_kind": "wood", "partition_tint": Color(0.80, 0.74, 0.63),
+			"door_x": 0.0, "door_width": 1.45, "door_height": 2.25,
+			"front_windows": [[-2.6, 1.15, 1.05, 2.05], [2.6, 1.15, 1.05, 2.05]],
+			"back_windows": [[-2.1, 1.1, 1.05, 2.05], [2.1, 1.1, 1.05, 2.05]],
+			"side_windows": [[0.0, 1.0, 1.05, 2.05]],
+			"interior": "farmhouse", "light_color": Color(1.0, 0.76, 0.50, 1.0), "light_energy": 1.55,
+		},
+		"barn_shed": {
+			"width": 10.4, "depth": 7.0, "wall_height": 3.7, "roof_height": 1.9, "roof_style": "gable",
+			"wall_kind": "wood", "wall_tint": Color(0.86, 0.80, 0.69), "wall_scale": 0.58,
+			"floor_kind": "concrete", "floor_tint": Color(0.82, 0.78, 0.70), "floor_scale": 0.48,
+			"ceiling_kind": "wood", "ceiling_tint": Color(0.68, 0.61, 0.50),
+			"roof_kind": "metal", "roof_tint": Color(0.84, 0.84, 0.82),
+			"foundation_kind": "rock", "foundation_tint": Color(0.78, 0.76, 0.71),
+			"partition": false, "partition_kind": "wood", "partition_tint": Color(0.80, 0.74, 0.63),
+			"door_x": 0.0, "door_width": 2.1, "door_height": 2.7,
+			"front_windows": [[-3.8, 1.0, 1.55, 2.35], [3.8, 1.0, 1.55, 2.35]],
+			"back_windows": [[0.0, 1.3, 1.55, 2.35]],
+			"side_windows": [[0.0, 1.0, 1.6, 2.35]],
+			"interior": "barn", "light_color": Color(1.0, 0.78, 0.54, 1.0), "light_energy": 1.6,
+		},
+		"stone_ruin": {
+			"width": 7.2, "depth": 5.4, "wall_height": 2.7, "roof_height": 1.15, "roof_style": "gable",
+			"wall_kind": "rock", "wall_tint": Color(0.82, 0.79, 0.72), "wall_scale": 0.52,
+			"floor_kind": "rock", "floor_tint": Color(0.76, 0.73, 0.66), "floor_scale": 0.5,
+			"ceiling_kind": "wood", "ceiling_tint": Color(0.66, 0.58, 0.46),
+			"roof_kind": "wood", "roof_tint": Color(0.68, 0.60, 0.48),
+			"foundation_kind": "rock", "foundation_tint": Color(0.78, 0.75, 0.68),
+			"partition": false, "partition_kind": "wood", "partition_tint": Color(0.80, 0.74, 0.63),
+			"door_x": 0.0, "door_width": 1.45, "door_height": 2.2, "partial_roof": true,
+			"front_windows": [[2.35, 0.9, 1.1, 1.95]],
+			"back_windows": [[-1.8, 0.95, 1.1, 1.95]],
+			"side_windows": [],
+			"interior": "ruin", "light_color": Color(1.0, 0.74, 0.48, 1.0), "light_energy": 0.8,
+		},
+		"bunker_room": {
+			"width": 7.6, "depth": 5.6, "wall_height": 2.6, "roof_height": 0.0, "roof_style": "flat",
+			"wall_kind": "concrete", "wall_tint": Color(0.86, 0.85, 0.80), "wall_scale": 0.44,
+			"floor_kind": "concrete", "floor_tint": Color(0.78, 0.77, 0.72), "floor_scale": 0.5,
+			"ceiling_kind": "concrete", "ceiling_tint": Color(0.76, 0.75, 0.70),
+			"roof_kind": "concrete", "roof_tint": Color(0.80, 0.79, 0.74),
+			"foundation_kind": "concrete", "foundation_tint": Color(0.74, 0.73, 0.68),
+			"partition": false, "partition_kind": "wood", "partition_tint": Color(0.80, 0.74, 0.63),
+			"door_x": 0.0, "door_width": 1.35, "door_height": 2.2,
+			"front_windows": [[-2.45, 1.1, 1.35, 1.72], [2.45, 1.1, 1.35, 1.72]],
+			"back_windows": [[0.0, 1.4, 1.35, 1.72]],
+			"side_windows": [[0.0, 1.3, 1.35, 1.72]],
+			"interior": "bunker", "light_color": Color(1.0, 0.78, 0.52, 1.0), "light_energy": 1.2,
+		},
+		"warehouse": {
+			"width": 12.0, "depth": 8.0, "wall_height": 4.0, "roof_height": 2.0, "roof_style": "gable",
+			"wall_kind": "brick", "wall_tint": Color(0.88, 0.84, 0.78), "wall_scale": 0.52,
+			"floor_kind": "concrete", "floor_tint": Color(0.82, 0.79, 0.72), "floor_scale": 0.46,
+			"ceiling_kind": "wood", "ceiling_tint": Color(0.68, 0.62, 0.52),
+			"roof_kind": "metal", "roof_tint": Color(0.82, 0.82, 0.80),
+			"foundation_kind": "rock", "foundation_tint": Color(0.78, 0.76, 0.71),
+			"partition": false, "partition_kind": "wood", "partition_tint": Color(0.80, 0.74, 0.63),
+			"door_x": 0.0, "door_width": 2.2, "door_height": 2.8,
+			"front_windows": [[-4.3, 1.25, 1.7, 2.6], [4.3, 1.25, 1.7, 2.6]],
+			"back_windows": [[-3.6, 1.2, 1.7, 2.6], [3.6, 1.2, 1.7, 2.6]],
+			"side_windows": [[-1.7, 1.2, 1.7, 2.6], [1.7, 1.2, 1.7, 2.6]],
+			"interior": "warehouse", "light_color": Color(1.0, 0.80, 0.56, 1.0), "light_energy": 1.85,
+		},
+		"gatehouse": {
+			"width": 6.6, "depth": 5.2, "wall_height": 2.85, "roof_height": 1.5, "roof_style": "gable",
+			"wall_kind": "brick", "wall_tint": Color(0.90, 0.86, 0.80), "wall_scale": 0.52,
+			"floor_kind": "wood", "floor_tint": Color(0.84, 0.78, 0.67), "floor_scale": 0.65,
+			"ceiling_kind": "wood", "ceiling_tint": Color(0.70, 0.64, 0.54),
+			"roof_kind": "roof", "roof_tint": Color(0.86, 0.86, 0.84),
+			"foundation_kind": "rock", "foundation_tint": Color(0.80, 0.78, 0.73),
+			"partition": false, "partition_kind": "wood", "partition_tint": Color(0.80, 0.74, 0.63),
+			"door_x": 0.0, "door_width": 1.4, "door_height": 2.25,
+			"front_windows": [[-2.1, 0.95, 1.05, 2.05], [2.1, 0.95, 1.05, 2.05]],
+			"back_windows": [[0.0, 1.0, 1.05, 2.05]],
+			"side_windows": [[0.0, 0.95, 1.05, 2.05]],
+			"interior": "gatehouse", "light_color": Color(1.0, 0.78, 0.52, 1.0), "light_energy": 1.25,
+		},
+		"timber_shed": {
+			"width": 6.4, "depth": 4.8, "wall_height": 2.75, "roof_height": 1.2, "roof_style": "gable",
+			"wall_kind": "wood", "wall_tint": Color(0.84, 0.78, 0.66), "wall_scale": 0.6,
+			"floor_kind": "concrete", "floor_tint": Color(0.80, 0.77, 0.70), "floor_scale": 0.5,
+			"ceiling_kind": "wood", "ceiling_tint": Color(0.68, 0.61, 0.50),
+			"roof_kind": "metal", "roof_tint": Color(0.82, 0.82, 0.80),
+			"foundation_kind": "rock", "foundation_tint": Color(0.78, 0.76, 0.71),
+			"partition": false, "partition_kind": "wood", "partition_tint": Color(0.80, 0.74, 0.63),
+			"door_x": 0.0, "door_width": 1.6, "door_height": 2.2,
+			"front_windows": [[-2.2, 0.8, 1.15, 2.0], [2.2, 0.8, 1.15, 2.0]],
+			"back_windows": [],
+			"side_windows": [[0.0, 0.8, 1.2, 2.0]],
+			"interior": "shed", "light_color": Color(1.0, 0.76, 0.50, 1.0), "light_energy": 1.15,
+		},
+		"woodland_shed": {
+			"width": 6.0, "depth": 4.6, "wall_height": 2.6, "roof_height": 1.15, "roof_style": "gable",
+			"wall_kind": "wood", "wall_tint": Color(0.80, 0.75, 0.64), "wall_scale": 0.6,
+			"floor_kind": "wood", "floor_tint": Color(0.82, 0.76, 0.65), "floor_scale": 0.66,
+			"ceiling_kind": "wood", "ceiling_tint": Color(0.68, 0.61, 0.50),
+			"roof_kind": "wood", "roof_tint": Color(0.68, 0.60, 0.48),
+			"foundation_kind": "rock", "foundation_tint": Color(0.78, 0.76, 0.71),
+			"partition": false, "partition_kind": "wood", "partition_tint": Color(0.80, 0.74, 0.63),
+			"door_x": 0.0, "door_width": 1.5, "door_height": 2.2,
+			"front_windows": [[2.05, 0.75, 1.2, 2.0]],
+			"back_windows": [],
+			"side_windows": [],
+			"interior": "woodland", "light_color": Color(1.0, 0.76, 0.50, 1.0), "light_energy": 1.05,
+		},
+	}
+
+
+func _building_types_for_profile(profile: String) -> Array[String]:
+	match profile:
+		"village":
+			return ["farmhouse", "barn_shed", "stone_ruin"]
+		"strongpoint":
+			return ["bunker_room", "stone_ruin", "timber_shed"]
+		"depot":
+			return ["warehouse", "gatehouse", "timber_shed"]
+		"farmstead":
+			return ["farmhouse", "barn_shed", "woodland_shed"]
+		_:
+			return ["timber_shed", "stone_ruin"]
+
+
+func _yaw_local_to_world(center: Vector3, yaw: float, lx: float, lz: float) -> Vector3:
+	return Vector3(
+		center.x + lx * cos(yaw) + lz * sin(yaw),
+		0.0,
+		center.z - lx * sin(yaw) + lz * cos(yaw)
+	)
+
+
+func _building_avoid_zones(layout: Dictionary) -> Array:
+	var zones: Array = _water_avoid_zones(layout)
+	for raw_site in layout.get("sites", []):
+		var site: Dictionary = raw_site
+		var center: Vector3 = site.get("center", Vector3.ZERO)
+		zones.append([Vector3(center.x, 0.0, center.z), 24.0])
+		var staging: Vector3 = site.get("staging_center", center)
+		zones.append([Vector3(staging.x, 0.0, staging.z), 12.0])
+		for raw_pos in site.get("insertion", []):
+			var p: Vector3 = raw_pos
+			zones.append([Vector3(p.x, 0.0, p.z), 3.4])
+		for raw_pos in site.get("objectives", []):
+			var p2: Vector3 = raw_pos
+			zones.append([Vector3(p2.x, 0.0, p2.z), 10.5])
+		var ext: Vector3 = site.get("extraction", Vector3.ZERO)
+		zones.append([Vector3(ext.x, 0.0, ext.z), 9.5])
+		for raw_pos in site.get("enemy_spawns", []):
+			var p3: Vector3 = raw_pos
+			zones.append([Vector3(p3.x, 0.0, p3.z), 2.4])
+		for raw_pos in site.get("reinforcement_spawns", []):
+			var p4: Vector3 = raw_pos
+			zones.append([Vector3(p4.x, 0.0, p4.z), 2.4])
+	for raw_spawn in layout.get("player_spawns", []):
+		var sp: Vector3 = raw_spawn
+		zones.append([Vector3(sp.x, 0.0, sp.z), 4.0])
+	for raw_obj in layout.get("objective_positions", []):
+		var op: Vector3 = raw_obj
+		zones.append([Vector3(op.x, 0.0, op.z), 10.5])
+	var extract_pos: Vector3 = layout.get("extraction_position", Vector3.ZERO)
+	if layout.has("extraction_position"):
+		zones.append([Vector3(extract_pos.x, 0.0, extract_pos.z), 9.5])
+	for raw_enemy in layout.get("enemy_spawns", []):
+		var ep: Vector3 = raw_enemy
+		zones.append([Vector3(ep.x, 0.0, ep.z), 2.4])
+	for raw_reinf in layout.get("reinforcement_spawns", []):
+		var rp: Vector3 = raw_reinf
+		zones.append([Vector3(rp.x, 0.0, rp.z), 2.4])
+	return zones
+
+
+func _building_ground_fits(pos: Vector3, yaw: float, width: float, depth: float) -> bool:
+	var samples: Array[float] = []
+	var hw := width * 0.5
+	var hd := depth * 0.5
+	for local in [
+		Vector2(0.0, 0.0), Vector2(-hw, -hd), Vector2(hw, -hd), Vector2(-hw, hd), Vector2(hw, hd),
+		Vector2(0.0, -hd), Vector2(0.0, hd), Vector2(-hw, 0.0), Vector2(hw, 0.0),
+		Vector2(0.0, hd + 3.0),
+	]:
+		var lv: Vector2 = local
+		var wp := _yaw_local_to_world(pos, yaw, lv.x, lv.y)
+		samples.append(_terrain_height(wp.x, wp.z))
+	var low := samples[0]
+	var high := samples[0]
+	for value in samples:
+		low = minf(low, value)
+		high = maxf(high, value)
+	return high - low <= 1.6
+
+
+func _find_building_spot(type: String, spec: Dictionary, site: Dictionary, layout: Dictionary, placed: Array, salt: int, zones: Array, obstacles: Array) -> Dictionary:
+	var width := float(spec.get("width", 7.0))
+	var depth := float(spec.get("depth", 5.0))
+	var half_diag := Vector2(width, depth).length() * 0.5
+	var clear_radius := half_diag + 3.0
+	var center: Vector3 = site.get("center", Vector3.ZERO)
+	var base_angle := fposmod(float(salt) * 1.7 + center.x * 0.013 + center.z * 0.017, TAU)
+	for ring in [30.0, 34.0, 38.0, 43.0, 49.0, 56.0, 64.0, 72.0]:
+		for k in range(16):
+			var ang := base_angle + float(k) * TAU / 16.0 + float(ring) * 0.019
+			var pos := Vector3(center.x + cos(ang) * float(ring), 0.0, center.z + sin(ang) * float(ring))
+			if _road_clearance(pos, layout) < half_diag + 2.4:
+				continue
+			if _inside_pond(pos.x, pos.z, half_diag + 2.0, layout):
+				continue
+			if _creek_distance(pos.x, pos.z, layout) < half_diag + 2.5:
+				continue
+			if _placement_blocked(pos, zones, clear_radius):
+				continue
+			if _placement_blocked(pos, obstacles, clear_radius):
+				continue
+			var overlap := false
+			for raw_other in placed:
+				var other: Dictionary = raw_other as Dictionary
+				var other_center: Vector3 = other.get("pos", Vector3.ZERO)
+				if Vector2(pos.x - other_center.x, pos.z - other_center.z).length() < clear_radius + float(other.get("clear_radius", 6.0)) + 1.0:
+					overlap = true
+					break
+			if overlap:
+				continue
+			var yaw := atan2(center.x - pos.x, center.z - pos.z)
+			if not _building_ground_fits(pos, yaw, width, depth):
+				continue
+			return {"pos": pos, "yaw": yaw, "clear_radius": clear_radius}
+	return {}
+
+
+func _build_sector_buildings(site: Dictionary, _palette: Dictionary, layout: Dictionary) -> void:
+	var profile := str(site.get("profile", "village"))
+	var types := _building_types_for_profile(profile)
+	var specs := _building_specs()
+	var zones := _building_avoid_zones(layout)
+	var obstacles := _existing_static_obstacle_zones(layout, true)
+	var placed: Array = []
+	for i in range(types.size()):
+		var type := types[i]
+		if not specs.has(type):
+			continue
+		var spec: Dictionary = specs[type]
+		var spot := _find_building_spot(type, spec, site, layout, placed, i, zones, obstacles)
+		if spot.is_empty():
+			continue
+		var record := _build_enterable_building(type, spec, spot["pos"], float(spot["yaw"]), site, profile)
+		if record.is_empty():
+			continue
+		record["clear_radius"] = spot["clear_radius"]
+		placed.append(record)
+		_enterable_buildings.append(record)
+
+
+func _add_building_box(body: StaticBody3D, size: Vector3, local_pos: Vector3, mat: Material, yaw: float = 0.0, with_collision: bool = true, cast_shadow: bool = true) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	mi.mesh = box
+	mi.material_override = mat
+	mi.position = local_pos
+	mi.rotation.y = yaw
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	body.add_child(mi)
+	if with_collision:
+		var col := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = size
+		col.shape = shape
+		col.position = local_pos
+		col.rotation.y = yaw
+		body.add_child(col)
+	return mi
+
+
+func _add_building_wall(body: StaticBody3D, axis: String, fixed: float, start: float, end: float, y_base: float, height: float, thickness: float, mat: Material, openings: Array) -> int:
+	var sorted_ops: Array = openings.duplicate()
+	sorted_ops.sort_custom(func(a, b): return float((a as Dictionary)["a"]) < float((b as Dictionary)["b"]))
+	var pieces: Array = []
+	var cursor := start
+	for raw_op in sorted_ops:
+		var op: Dictionary = raw_op as Dictionary
+		var oa := maxf(start, float(op.get("a", start)))
+		var ob := minf(end, float(op.get("b", end)))
+		if ob <= cursor + 0.002 or oa >= end - 0.002:
+			continue
+		oa = maxf(oa, cursor)
+		if oa > cursor + 0.002:
+			pieces.append([cursor, oa, 0.0, height])
+		var sill := maxf(0.0, float(op.get("sill", 0.0)))
+		var top := minf(height, float(op.get("top", height)))
+		if sill > 0.01:
+			pieces.append([oa, ob, 0.0, sill])
+		if top < height - 0.01:
+			pieces.append([oa, ob, top, height])
+		cursor = maxf(cursor, ob)
+	if cursor < end - 0.002:
+		pieces.append([cursor, end, 0.0, height])
+	for raw_piece in pieces:
+		var piece: Array = raw_piece as Array
+		var a := float(piece[0])
+		var b := float(piece[1])
+		var y0 := float(piece[2])
+		var y1 := float(piece[3])
+		if b - a <= 0.005 or y1 - y0 <= 0.005:
+			continue
+		var mid := (a + b) * 0.5
+		var ymid := y_base + (y0 + y1) * 0.5
+		if axis == "x":
+			_add_building_box(body, Vector3(b - a, y1 - y0, thickness), Vector3(mid, ymid, fixed), mat, 0.0, true)
+		else:
+			_add_building_box(body, Vector3(thickness, y1 - y0, b - a), Vector3(fixed, ymid, mid), mat, 0.0, true)
+	return pieces.size()
+
+
+func _add_opening_trim(body: StaticBody3D, axis: String, fixed: float, a: float, b: float, sill: float, top: float, y_base: float, thickness: float, mat: Material) -> void:
+	var jamb := 0.07
+	var depth := thickness + 0.07
+	if axis == "x":
+		for x in [a - jamb * 0.5, b + jamb * 0.5]:
+			_add_building_box(body, Vector3(jamb, top - sill, depth), Vector3(x, y_base + (sill + top) * 0.5, fixed), mat, 0.0, false, false)
+		if sill > 0.02:
+			_add_building_box(body, Vector3(b - a + jamb * 2.0, jamb, depth + 0.07), Vector3((a + b) * 0.5, y_base + sill - jamb * 0.5, fixed), mat, 0.0, false, false)
+		_add_building_box(body, Vector3(b - a + jamb * 2.0, jamb, depth + 0.07), Vector3((a + b) * 0.5, y_base + top + jamb * 0.5, fixed), mat, 0.0, false, false)
+	else:
+		for z in [a - jamb * 0.5, b + jamb * 0.5]:
+			_add_building_box(body, Vector3(depth, top - sill, jamb), Vector3(fixed, y_base + (sill + top) * 0.5, z), mat, 0.0, false, false)
+		if sill > 0.02:
+			_add_building_box(body, Vector3(depth + 0.07, jamb, b - a + jamb * 2.0), Vector3(fixed, y_base + sill - jamb * 0.5, (a + b) * 0.5), mat, 0.0, false, false)
+		_add_building_box(body, Vector3(depth + 0.07, jamb, b - a + jamb * 2.0), Vector3(fixed, y_base + top + jamb * 0.5, (a + b) * 0.5), mat, 0.0, false, false)
+
+
+func _sanitize_windows(raw_windows: Array, span: float, door_a: float, door_b: float, wall_height: float) -> Array:
+	var result: Array = []
+	var limit := span * 0.5 - 0.32
+	for raw in raw_windows:
+		if not (raw is Array) or (raw as Array).size() < 4:
+			continue
+		var item: Array = raw as Array
+		var center := float(item[0])
+		var width := float(item[1])
+		var sill := clampf(float(item[2]), 0.2, wall_height - 0.5)
+		var top := clampf(float(item[3]), sill + 0.3, wall_height - 0.25)
+		if width <= 0.2:
+			continue
+		var a := maxf(-limit, center - width * 0.5)
+		var b := minf(limit, center + width * 0.5)
+		if b - a < 0.35:
+			continue
+		if door_b > door_a and a < door_b + 0.18 and b > door_a - 0.18:
+			continue
+		result.append([(a + b) * 0.5, b - a, sill, top])
+	return result
+
+
+func _add_rotated_building_box(body: StaticBody3D, size: Vector3, local_pos: Vector3, rot_x: float, mat: Material) -> void:
+	var mi := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	mi.mesh = box
+	mi.material_override = mat
+	mi.position = local_pos
+	mi.rotation.x = rot_x
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	body.add_child(mi)
+	var col := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	col.shape = shape
+	col.position = local_pos
+	col.rotation.x = rot_x
+	body.add_child(col)
+
+
+func _build_enterable_building(type: String, spec: Dictionary, pos: Vector3, yaw: float, site: Dictionary, profile: String) -> Dictionary:
+	var width := float(spec.get("width", 7.0))
+	var depth := float(spec.get("depth", 5.0))
+	var wall_height := float(spec.get("wall_height", 2.8))
+	var roof_height := float(spec.get("roof_height", 1.4))
+	var hw := width * 0.5
+	var hd := depth * 0.5
+	var door_x := float(spec.get("door_x", 0.0))
+	var door_width := float(spec.get("door_width", ENV_BUILDING_DOOR_WIDTH))
+	var door_height := float(spec.get("door_height", ENV_BUILDING_DOOR_HEIGHT))
+	var partial_roof := bool(spec.get("partial_roof", false))
+	var open_front := bool(spec.get("open_front", false))
+	# Sample the graded site pad so the floor sits above the terrain and a ramp
+	# meets grade at the doorway.
+	var max_ground := -100000.0
+	for local in [
+		Vector2(0.0, 0.0), Vector2(-hw, -hd), Vector2(hw, -hd), Vector2(-hw, hd), Vector2(hw, hd),
+		Vector2(-hw, 0.0), Vector2(hw, 0.0), Vector2(0.0, -hd), Vector2(0.0, hd),
+		Vector2(door_x, hd + 3.2),
+	]:
+		var lv: Vector2 = local
+		var wp := _yaw_local_to_world(pos, yaw, lv.x, lv.y)
+		max_ground = maxf(max_ground, _terrain_height(wp.x, wp.z))
+	var floor_world_y := max_ground + 0.10
+	var body := StaticBody3D.new()
+	var site_id := str(site.get("id", "site"))
+	body.name = "EnvBuilding_%s_%s_%d" % [site_id, type, _building_sequence]
+	_building_sequence += 1
+	body.position = Vector3(pos.x, _terrain_height(pos.x, pos.z), pos.z)
+	body.rotation.y = yaw
+	body.collision_layer = 1
+	body.collision_mask = 1
+	add_child(body)
+	var y_base := floor_world_y - body.position.y
+
+	var wall_mat := _triplanar_environment_material(str(spec.get("wall_kind", "plaster")), spec.get("wall_tint", Color(0.9, 0.88, 0.82)), float(spec.get("wall_scale", 0.48)), 0.95)
+	var floor_mat := _triplanar_environment_material(str(spec.get("floor_kind", "wood")), spec.get("floor_tint", Color(0.84, 0.78, 0.68)), float(spec.get("floor_scale", 0.62)), 0.9)
+	var ceiling_mat := _triplanar_environment_material(str(spec.get("ceiling_kind", "wood")), spec.get("ceiling_tint", Color(0.72, 0.66, 0.56)), 0.62, 0.93)
+	var roof_mat := _triplanar_environment_material(str(spec.get("roof_kind", "roof")), spec.get("roof_tint", Color(0.86, 0.86, 0.84)), 0.66, 0.86, 0.06)
+	var foundation_mat := _triplanar_environment_material(str(spec.get("foundation_kind", "rock")), spec.get("foundation_tint", Color(0.8, 0.78, 0.74)), 0.5, 0.96)
+	var trim_mat := _triplanar_environment_material("wood", Color(0.76, 0.70, 0.60), 0.85, 0.9)
+	var partition_mat := _triplanar_environment_material(str(spec.get("partition_kind", "wood")), spec.get("partition_tint", Color(0.80, 0.74, 0.63)), 0.62, 0.92)
+
+	# Foundation skirt and floor slab (top at y_base) with real floor collision.
+	_add_building_box(body, Vector3(width + 0.3, 1.5, depth + 0.3), Vector3(0.0, y_base - 0.89, 0.0), foundation_mat, 0.0, false, false)
+	_add_building_box(body, Vector3(width + 0.44, 0.28, depth + 0.44), Vector3(0.0, y_base - 0.14, 0.0), floor_mat, 0.0, true, false)
+
+	var window_count := 0
+	var thick := ENV_BUILDING_WALL_THICKNESS
+	var door_a := door_x - door_width * 0.5
+	var door_b := door_x + door_width * 0.5
+	# Front wall (+Z) with doorway and windows, or open front posts for sheds.
+	if open_front:
+		for side in [-1.0, 1.0]:
+			_add_building_box(body, Vector3(0.26, wall_height, 0.26), Vector3(float(side) * (hw - 0.16), y_base + wall_height * 0.5, hd - 0.15), trim_mat, 0.0, true)
+		_add_building_box(body, Vector3(width, 0.34, 0.26), Vector3(0.0, y_base + wall_height - 0.17, hd - 0.15), trim_mat, 0.0, true)
+	else:
+		var front_ops: Array = [{"a": door_a, "b": door_b, "sill": 0.0, "top": door_height}]
+		_add_opening_trim(body, "x", hd, door_a, door_b, 0.0, door_height, y_base, thick, trim_mat)
+		var front_windows := _sanitize_windows(spec.get("front_windows", []), width, door_a, door_b, wall_height)
+		for raw_win in front_windows:
+			var win: Array = raw_win as Array
+			var wa := float(win[0]) - float(win[1]) * 0.5
+			var wb := float(win[0]) + float(win[1]) * 0.5
+			front_ops.append({"a": wa, "b": wb, "sill": float(win[2]), "top": float(win[3])})
+			_add_opening_trim(body, "x", hd, wa, wb, float(win[2]), float(win[3]), y_base, thick, trim_mat)
+			window_count += 1
+		_add_building_wall(body, "x", hd, -hw, hw, y_base, wall_height, thick, wall_mat, front_ops)
+	# Back wall (-Z).
+	var back_ops: Array = []
+	for raw_win in _sanitize_windows(spec.get("back_windows", []), width, 1.0, -1.0, wall_height):
+		var win2: Array = raw_win as Array
+		var ba := float(win2[0]) - float(win2[1]) * 0.5
+		var bb := float(win2[0]) + float(win2[1]) * 0.5
+		back_ops.append({"a": ba, "b": bb, "sill": float(win2[2]), "top": float(win2[3])})
+		_add_opening_trim(body, "x", -hd, ba, bb, float(win2[2]), float(win2[3]), y_base, thick, trim_mat)
+		window_count += 1
+	_add_building_wall(body, "x", -hd, -hw, hw, y_base, wall_height, thick, wall_mat, back_ops)
+	# Side walls (+/-X).
+	for side_sign in [-1.0, 1.0]:
+		var fixed_x := float(side_sign) * hw
+		var side_ops: Array = []
+		for raw_win in _sanitize_windows(spec.get("side_windows", []), depth, 1.0, -1.0, wall_height):
+			var win3: Array = raw_win as Array
+			var sa := float(win3[0]) - float(win3[1]) * 0.5
+			var sb := float(win3[0]) + float(win3[1]) * 0.5
+			side_ops.append({"a": sa, "b": sb, "sill": float(win3[2]), "top": float(win3[3])})
+			_add_opening_trim(body, "z", fixed_x, sa, sb, float(win3[2]), float(win3[3]), y_base, thick, trim_mat)
+			window_count += 1
+		_add_building_wall(body, "z", fixed_x, -hd, hd, y_base, wall_height, thick, wall_mat, side_ops)
+
+	# Optional interior partition (two-room farmhouse) with a passable door.
+	var partition := bool(spec.get("partition", false))
+	var split_z := -0.2
+	if partition:
+		var part_thick := 0.14
+		var p_start := -hw + 0.22
+		var p_end := hw - 0.22
+		var inner_door_w := 1.32
+		var inner_door_h := minf(2.15, wall_height - 0.35)
+		var inner_a := -inner_door_w * 0.5
+		var inner_b := inner_door_w * 0.5
+		_add_building_wall(body, "x", split_z, p_start, p_end, y_base, wall_height, part_thick, partition_mat, [{"a": inner_a, "b": inner_b, "sill": 0.0, "top": inner_door_h}])
+		_add_opening_trim(body, "x", split_z, inner_a, inner_b, 0.0, inner_door_h, y_base, part_thick, trim_mat)
+
+	# Ceiling + roof.
+	if str(spec.get("roof_style", "gable")) == "flat":
+		_add_building_box(body, Vector3(width + 0.5, 0.26, depth + 0.5), Vector3(0.0, y_base + wall_height + 0.13, 0.0), roof_mat, 0.0, true)
+		_add_building_box(body, Vector3(width - 0.14, 0.08, depth - 0.14), Vector3(0.0, y_base + wall_height - 0.04, 0.0), ceiling_mat, 0.0, false, false)
+	else:
+		var cover_ratio := 0.62 if partial_roof else 1.0
+		var roof_depth := (depth + 0.8) * cover_ratio
+		var roof_center_z := (-hd * 0.38) if partial_roof else 0.0
+		var prism := PrismMesh.new()
+		prism.size = Vector3(width + 0.8, roof_height, roof_depth)
+		var roof_mi := MeshInstance3D.new()
+		roof_mi.name = "Roof"
+		roof_mi.mesh = prism
+		roof_mi.material_override = roof_mat
+		roof_mi.position = Vector3(0.0, y_base + wall_height + 0.10 + roof_height * 0.5, roof_center_z)
+		roof_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		body.add_child(roof_mi)
+		var ceil_depth := depth * cover_ratio
+		var ceil_center_z := (-hd * 0.38) if partial_roof else 0.0
+		_add_building_box(body, Vector3(width + 0.4, 0.24, ceil_depth + 0.3 if not partial_roof else ceil_depth), Vector3(0.0, y_base + wall_height + 0.12, ceil_center_z), ceiling_mat, 0.0, true, false)
+		if not partial_roof:
+			_add_building_box(body, Vector3(width - 0.14, 0.08, depth - 0.14), Vector3(0.0, y_base + wall_height - 0.04, 0.0), ceiling_mat, 0.0, false, false)
+
+	# Walkable ramp from the doorway threshold down to the terrain.
+	var ramp_z0 := hd + 0.18
+	var ramp_guess := _yaw_local_to_world(pos, yaw, door_x, ramp_z0 + 2.4)
+	var guess_ground := _terrain_height(ramp_guess.x, ramp_guess.z) - body.position.y
+	var guess_drop := maxf(0.0, y_base - guess_ground)
+	var ramp_len := clampf(1.8 + guess_drop * 2.2, 2.0, 4.2)
+	var ramp_end := _yaw_local_to_world(pos, yaw, door_x, ramp_z0 + ramp_len)
+	var ramp_ground := _terrain_height(ramp_end.x, ramp_end.z) - body.position.y
+	var ramp_drop := maxf(0.0, y_base - ramp_ground)
+	ramp_len = clampf(1.8 + ramp_drop * 2.2, 2.0, 4.4)
+	ramp_end = _yaw_local_to_world(pos, yaw, door_x, ramp_z0 + ramp_len)
+	ramp_ground = _terrain_height(ramp_end.x, ramp_end.z) - body.position.y
+	ramp_drop = maxf(0.02, y_base - ramp_ground)
+	var ramp_angle := atan2(ramp_drop, ramp_len)
+	var ramp_size := Vector3(door_width + 0.55, 0.16, sqrt(ramp_len * ramp_len + ramp_drop * ramp_drop) + 0.12)
+	var ramp_mid_z := ramp_z0 + ramp_len * 0.5
+	var ramp_center := Vector3(
+		door_x,
+		(y_base + ramp_ground) * 0.5 - 0.08 * cos(ramp_angle),
+		ramp_mid_z - 0.08 * sin(ramp_angle)
+	)
+	var ramp_mat := _triplanar_environment_material(str(spec.get("foundation_kind", "rock")), spec.get("foundation_tint", Color(0.8, 0.78, 0.74)), 0.5, 0.95)
+	_add_rotated_building_box(body, ramp_size, ramp_center, ramp_angle, ramp_mat)
+
+	# Hanging lamp + practical interior light so rooms are readable from inside.
+	var light := OmniLight3D.new()
+	light.name = "InteriorLight"
+	light.position = Vector3(0.0, y_base + minf(wall_height - 0.45, 2.35), 0.0)
+	light.light_color = spec.get("light_color", Color(1.0, 0.76, 0.50, 1.0))
+	light.light_energy = float(spec.get("light_energy", 1.4))
+	light.omni_range = maxf(width, depth) * 0.72 + 2.2
+	light.omni_attenuation = 1.15
+	light.shadow_enabled = false
+	body.add_child(light)
+	var lamp_mat := StandardMaterial3D.new()
+	lamp_mat.albedo_color = Color(0.24, 0.21, 0.17, 1.0)
+	lamp_mat.metallic = 0.45
+	lamp_mat.roughness = 0.6
+	var glow_mat := StandardMaterial3D.new()
+	glow_mat.albedo_color = Color(1.0, 0.78, 0.48, 1.0)
+	glow_mat.emission_enabled = true
+	glow_mat.emission = Color(1.0, 0.72, 0.40, 1.0)
+	glow_mat.emission_energy_multiplier = 1.1
+	_add_building_box(body, Vector3(0.03, 0.55, 0.03), Vector3(0.0, y_base + wall_height - 0.32, 0.0), lamp_mat, 0.0, false, false)
+	_add_building_box(body, Vector3(0.26, 0.12, 0.26), Vector3(0.0, y_base + wall_height - 0.63, 0.0), lamp_mat, 0.0, false, false)
+	_add_building_box(body, Vector3(0.15, 0.2, 0.15), Vector3(0.0, y_base + wall_height - 0.78, 0.0), glow_mat, 0.0, false, false)
+
+	var furniture_count := _populate_building_interior(body, str(spec.get("interior", "shed")), width, depth, wall_height, y_base, split_z, partition)
+
+	var collision_shapes := 0
+	for sub in body.get_children():
+		if sub is CollisionShape3D:
+			collision_shapes += 1
+	var door_world := _yaw_local_to_world(pos, yaw, door_x, hd + 0.1)
+	var outside_world := _yaw_local_to_world(pos, yaw, door_x, hd + ramp_z0 - hd + ramp_len + 0.9)
+	var interior_world := _yaw_local_to_world(pos, yaw, 0.0, (split_z + hd) * 0.5 if partition else hd * 0.42)
+	var back_world := _yaw_local_to_world(pos, yaw, 0.0, (split_z - hd) * 0.5) if partition else interior_world
+	return {
+		"name": str(body.name),
+		"type": type,
+		"site_id": site_id,
+		"profile": profile,
+		"body": body,
+		"pos": pos,
+		"yaw": yaw,
+		"width": width,
+		"depth": depth,
+		"wall_height": wall_height,
+		"floor_y": floor_world_y,
+		"door_local_x": door_x,
+		"door_width": door_width,
+		"door_height": door_height,
+		"door_world": door_world,
+		"outside_world": outside_world,
+		"interior_world": interior_world,
+		"back_room_world": back_world,
+		"ramp_len": ramp_len,
+		"window_count": window_count,
+		"rooms": 2 if partition else 1,
+		"has_light": true,
+		"collision_shapes": collision_shapes,
+		"furniture_count": furniture_count,
+	}
+
+
+func _rotate_local_offset(offset: Vector3, yaw: float) -> Vector3:
+	return Vector3(
+		offset.x * cos(yaw) + offset.z * sin(yaw),
+		offset.y,
+		-offset.x * sin(yaw) + offset.z * cos(yaw)
+	)
+
+
+func _add_furniture_collider(body: StaticBody3D, size: Vector3, center: Vector3, yaw: float = 0.0) -> void:
+	var col := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	col.shape = shape
+	col.position = center
+	col.rotation.y = yaw
+	body.add_child(col)
+
+
+func _add_interior_table(body: StaticBody3D, floor_y: float, cx: float, cz: float, yaw_deg: float, wood_mat: Material) -> void:
+	var yaw := deg_to_rad(yaw_deg)
+	var top_size := Vector3(1.55, 0.07, 0.82)
+	var top_h := 0.78
+	_add_building_box(body, top_size, Vector3(cx, floor_y + top_h - 0.035, cz), wood_mat, yaw, false, false)
+	for raw_off in [[-0.66, -0.32], [0.66, -0.32], [-0.66, 0.32], [0.66, 0.32]]:
+		var off: Array = raw_off as Array
+		var local := _rotate_local_offset(Vector3(float(off[0]), 0.0, float(off[1])), yaw)
+		_add_building_box(body, Vector3(0.09, top_h - 0.07, 0.09), Vector3(cx + local.x, floor_y + (top_h - 0.07) * 0.5, cz + local.z), wood_mat, yaw, false, false)
+	for raw_stretcher in [[0.0, -0.32], [0.0, 0.32]]:
+		var st: Array = raw_stretcher as Array
+		var local_st := _rotate_local_offset(Vector3(float(st[0]), 0.0, float(st[1])), yaw)
+		_add_building_box(body, Vector3(1.24, 0.05, 0.05), Vector3(cx + local_st.x, floor_y + 0.24, cz + local_st.z), wood_mat, yaw, false, false)
+	_add_furniture_collider(body, Vector3(1.55, top_h, 0.82), Vector3(cx, floor_y + top_h * 0.5, cz), yaw)
+
+
+func _add_interior_bench(body: StaticBody3D, floor_y: float, cx: float, cz: float, yaw_deg: float, wood_mat: Material) -> void:
+	var yaw := deg_to_rad(yaw_deg)
+	_add_building_box(body, Vector3(1.4, 0.06, 0.38), Vector3(cx, floor_y + 0.42, cz), wood_mat, yaw, false, false)
+	for raw_off in [[-0.58, -0.13], [0.58, -0.13], [-0.58, 0.13], [0.58, 0.13]]:
+		var off: Array = raw_off as Array
+		var local := _rotate_local_offset(Vector3(float(off[0]), 0.0, float(off[1])), yaw)
+		_add_building_box(body, Vector3(0.07, 0.39, 0.07), Vector3(cx + local.x, floor_y + 0.195, cz + local.z), wood_mat, yaw, false, false)
+	_add_furniture_collider(body, Vector3(1.4, 0.45, 0.38), Vector3(cx, floor_y + 0.225, cz), yaw)
+
+
+func _add_interior_shelf(body: StaticBody3D, floor_y: float, cx: float, cz: float, yaw_deg: float, wood_mat: Material, height: float = 1.85) -> void:
+	var yaw := deg_to_rad(yaw_deg)
+	var width := 1.55
+	var depth := 0.36
+	for raw_side in [-1.0, 1.0]:
+		var local := _rotate_local_offset(Vector3(float(raw_side) * (width * 0.5 - 0.03), 0.0, 0.0), yaw)
+		_add_building_box(body, Vector3(0.06, height, depth), Vector3(cx + local.x, floor_y + height * 0.5, cz + local.z), wood_mat, yaw, false, false)
+	var back_local := _rotate_local_offset(Vector3(0.0, 0.0, -depth * 0.5 + 0.02), yaw)
+	_add_building_box(body, Vector3(width, height, 0.04), Vector3(cx + back_local.x, floor_y + height * 0.5, cz + back_local.z), wood_mat, yaw, false, false)
+	for shelf_h in [0.12, 0.58, 1.02, 1.46]:
+		_add_building_box(body, Vector3(width - 0.1, 0.045, depth - 0.04), Vector3(cx, floor_y + float(shelf_h), cz), wood_mat, yaw, false, false)
+	_add_furniture_collider(body, Vector3(width, height, depth), Vector3(cx, floor_y + height * 0.5, cz), yaw)
+
+
+func _add_interior_bunk(body: StaticBody3D, floor_y: float, cx: float, cz: float, yaw_deg: float, wood_mat: Material, canvas_mat: Material) -> void:
+	var yaw := deg_to_rad(yaw_deg)
+	var length := 2.0
+	var width := 0.86
+	var deck_h := 0.42
+	for raw_off in [[-0.94, -0.37], [0.94, -0.37], [-0.94, 0.37], [0.94, 0.37]]:
+		var off: Array = raw_off as Array
+		var local := _rotate_local_offset(Vector3(float(off[0]), 0.0, float(off[1])), yaw)
+		_add_building_box(body, Vector3(0.08, 0.72, 0.08), Vector3(cx + local.x, floor_y + 0.36, cz + local.z), wood_mat, yaw, false, false)
+	for z_side in [-0.37, 0.37]:
+		var local_rail := _rotate_local_offset(Vector3(0.0, 0.0, float(z_side)), yaw)
+		_add_building_box(body, Vector3(length - 0.12, 0.1, 0.05), Vector3(cx + local_rail.x, floor_y + deck_h, cz + local_rail.z), wood_mat, yaw, false, false)
+	_add_building_box(body, Vector3(length - 0.14, 0.16, width - 0.14), Vector3(cx, floor_y + deck_h + 0.13, cz), canvas_mat, yaw, false, false)
+	var blanket_local := _rotate_local_offset(Vector3(-0.35, 0.0, 0.0), yaw)
+	_add_building_box(body, Vector3(length * 0.48, 0.06, width - 0.16), Vector3(cx + blanket_local.x, floor_y + deck_h + 0.235, cz + blanket_local.z), canvas_mat, yaw, false, false)
+	var pillow_local := _rotate_local_offset(Vector3(0.74, 0.0, 0.0), yaw)
+	_add_building_box(body, Vector3(0.34, 0.09, width - 0.24), Vector3(cx + pillow_local.x, floor_y + deck_h + 0.255, cz + pillow_local.z), canvas_mat, yaw, false, false)
+	_add_furniture_collider(body, Vector3(length, 0.62, width), Vector3(cx, floor_y + 0.31, cz), yaw)
+
+
+func _add_interior_stove(body: StaticBody3D, floor_y: float, cx: float, cz: float, yaw_deg: float, metal_mat: Material, wall_height: float) -> void:
+	var yaw := deg_to_rad(yaw_deg)
+	_add_building_box(body, Vector3(0.64, 0.66, 0.54), Vector3(cx, floor_y + 0.45, cz), metal_mat, yaw, false, false)
+	_add_building_box(body, Vector3(0.74, 0.06, 0.62), Vector3(cx, floor_y + 0.80, cz), metal_mat, yaw, false, false)
+	for raw_foot in [[-0.25, -0.2], [0.25, -0.2], [-0.25, 0.2], [0.25, 0.2]]:
+		var foot: Array = raw_foot as Array
+		var local := _rotate_local_offset(Vector3(float(foot[0]), 0.0, float(foot[1])), yaw)
+		_add_building_box(body, Vector3(0.08, 0.14, 0.08), Vector3(cx + local.x, floor_y + 0.07, cz + local.z), metal_mat, yaw, false, false)
+	var door_local := _rotate_local_offset(Vector3(0.0, 0.0, 0.275), yaw)
+	_add_building_box(body, Vector3(0.34, 0.32, 0.03), Vector3(cx + door_local.x, floor_y + 0.47, cz + door_local.z), metal_mat, yaw, false, false)
+	var flue_h := maxf(0.4, wall_height - 0.92)
+	var flue := MeshInstance3D.new()
+	var flue_mesh := CylinderMesh.new()
+	flue_mesh.top_radius = 0.065
+	flue_mesh.bottom_radius = 0.075
+	flue_mesh.height = flue_h
+	flue_mesh.radial_segments = 10
+	flue.mesh = flue_mesh
+	flue.material_override = metal_mat
+	flue.position = Vector3(cx, floor_y + 0.84 + flue_h * 0.5, cz)
+	flue.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	body.add_child(flue)
+	_add_furniture_collider(body, Vector3(0.72, 0.84, 0.62), Vector3(cx, floor_y + 0.42, cz), yaw)
+
+
+func _add_hay_bale(body: StaticBody3D, base_y: float, cx: float, cz: float, yaw_deg: float, hay_mat: Material) -> void:
+	var yaw := deg_to_rad(yaw_deg)
+	_add_building_box(body, Vector3(1.15, 0.52, 0.62), Vector3(cx, base_y + 0.26, cz), hay_mat, yaw, true, false)
+
+
+func _add_interior_model(body: StaticBody3D, floor_y: float, model_id: String, lx: float, lz: float, yaw_deg: float, scale_f: float = 1.0, with_collision: bool = true) -> bool:
+	var mesh: ArrayMesh = WorldAssetLibraryScript.model_mesh(model_id)
+	if mesh == null:
+		return false
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.position = Vector3(lx, floor_y, lz)
+	mi.rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
+	mi.scale = Vector3(scale_f, scale_f, scale_f)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	body.add_child(mi)
+	if not with_collision:
+		return true
+	var collider_type: String = WorldAssetLibraryScript.model_collider_type(model_id)
+	if collider_type == "none":
+		return true
+	var aabb := mesh.get_aabb()
+	var col := CollisionShape3D.new()
+	if collider_type == "cylinder":
+		var cyl := CylinderShape3D.new()
+		cyl.radius = maxf(0.16, maxf(aabb.size.x, aabb.size.z) * 0.5 * 0.92 * scale_f)
+		cyl.height = maxf(0.22, aabb.size.y * 0.92 * scale_f)
+		col.shape = cyl
+		col.position = Vector3(lx, floor_y + cyl.height * 0.5, lz)
+	else:
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(maxf(0.16, aabb.size.x * 0.86 * scale_f), maxf(0.16, aabb.size.y * 0.92 * scale_f), maxf(0.16, aabb.size.z * 0.86 * scale_f))
+		col.shape = shape
+		col.position = Vector3(lx, floor_y + shape.size.y * 0.5, lz)
+		col.rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
+	body.add_child(col)
+	return true
+
+
+func _populate_building_interior(body: StaticBody3D, interior: String, width: float, depth: float, wall_height: float, y_base: float, split_z: float, partition: bool) -> int:
+	var hw := width * 0.5
+	var hd := depth * 0.5
+	var wood_mat := _triplanar_environment_material("wood", Color(0.80, 0.73, 0.61), 0.72, 0.9)
+	var dark_wood_mat := _triplanar_environment_material("wood", Color(0.70, 0.64, 0.54), 0.74, 0.92)
+	var canvas_mat := _triplanar_environment_material("fabric", Color(0.74, 0.70, 0.60), 0.85, 0.96)
+	var hay_mat := _triplanar_environment_material("fabric", Color(0.74, 0.63, 0.40), 0.9, 0.96)
+	var metal_mat := _triplanar_environment_material("metal", Color(0.70, 0.70, 0.68), 0.9, 0.78, 0.35)
+	var count := 0
+	match interior:
+		"farmhouse":
+			_add_interior_table(body, y_base, -2.7, 1.35, 0.0, wood_mat)
+			_add_interior_bench(body, y_base, -2.7, 0.55, 0.0, wood_mat)
+			_add_interior_shelf(body, y_base, 3.72, 0.9, 90.0, wood_mat)
+			_add_interior_stove(body, y_base, 3.45, 2.45, 0.0, metal_mat, wall_height)
+			count += 5
+			if _add_interior_model(body, y_base, "wine_barrel_01", -3.68, 2.55, 20.0, 0.82):
+				count += 1
+			if _add_interior_model(body, y_base, "ammo_box", -1.75, 2.15, 35.0, 0.82):
+				count += 1
+			if _add_interior_model(body, y_base + 0.80, "Lantern_01", -3.05, 1.55, 0.0, 0.8, false):
+				count += 1
+			# Back room: two bunks, shelf, barrel, crate.
+			_add_interior_bunk(body, y_base, -3.1, -1.65, 0.0, wood_mat, canvas_mat)
+			_add_interior_bunk(body, y_base, 3.1, -1.65, 180.0, wood_mat, canvas_mat)
+			_add_interior_shelf(body, y_base, 0.0, -3.0, 0.0, dark_wood_mat)
+			count += 3
+			if _add_interior_model(body, y_base, "wine_barrel_01", -1.6, -2.72, -15.0, 0.85):
+				count += 1
+			if _add_interior_model(body, y_base, "ammo_box", 1.7, -2.9, 12.0, 0.9):
+				count += 1
+		"barn":
+			if _add_interior_model(body, y_base, "wooden_crate_02", -3.8, -2.05, 90.0, 0.98):
+				count += 1
+			if _add_interior_model(body, y_base, "wooden_crate_02", 3.8, -2.05, 90.0, 0.98):
+				count += 1
+			if _add_interior_model(body, y_base, "old_military_crate", -3.55, 1.6, 0.0, 0.98):
+				count += 1
+			if _add_interior_model(body, y_base, "old_military_crate", 3.55, 1.6, 0.0, 0.98):
+				count += 1
+			if _add_interior_model(body, y_base, "wine_barrel_01", 4.35, 0.1, 12.0, 1.0):
+				count += 1
+			if _add_interior_model(body, y_base, "wine_barrel_01", 4.25, -0.7, -25.0, 0.94):
+				count += 1
+			_add_hay_bale(body, y_base, -4.3, -0.65, 90.0, hay_mat)
+			_add_hay_bale(body, y_base, -4.3, 0.62, 90.0, hay_mat)
+			_add_hay_bale(body, y_base + 0.52, -4.3, -0.02, 88.0, hay_mat)
+			count += 3
+			if _add_interior_model(body, y_base, "wooden_ladder", 4.22, -1.9, 78.0, 0.92, false):
+				count += 1
+			if _add_interior_model(body, y_base, "ammo_box", -2.1, 2.45, -18.0, 0.9):
+				count += 1
+		"warehouse":
+			_add_interior_shelf(body, y_base, -5.55, -2.4, 90.0, wood_mat, 2.1)
+			_add_interior_shelf(body, y_base, -5.55, -0.2, 90.0, wood_mat, 2.1)
+			_add_interior_shelf(body, y_base, -5.55, 2.0, 90.0, wood_mat, 2.1)
+			_add_interior_shelf(body, y_base, 5.55, -2.4, -90.0, wood_mat, 2.1)
+			_add_interior_shelf(body, y_base, 5.55, 0.2, -90.0, wood_mat, 2.1)
+			count += 5
+			if _add_interior_model(body, y_base, "wooden_crate_02", -3.4, -3.3, 90.0, 0.98):
+				count += 1
+			if _add_interior_model(body, y_base, "wooden_crate_02", 3.4, -3.3, 90.0, 0.98):
+				count += 1
+			if _add_interior_model(body, y_base, "old_military_crate", 3.2, 2.9, 0.0, 0.98):
+				count += 1
+			if _add_interior_model(body, y_base, "wine_barrel_01", 5.2, 3.2, 18.0, 0.95):
+				count += 1
+			if _add_interior_model(body, y_base, "wine_barrel_01", -5.2, 3.25, -14.0, 0.95):
+				count += 1
+			if _add_interior_model(body, y_base, "ammo_box", -4.45, 3.25, 22.0, 0.95):
+				count += 1
+			if _add_interior_model(body, y_base, "wooden_ladder", 5.25, -0.9, 70.0, 1.0, false):
+				count += 1
+			if _add_interior_model(body, y_base, "ammo_box", 1.9, -3.35, -12.0, 0.9):
+				count += 1
+		"gatehouse":
+			_add_interior_table(body, y_base, -1.85, 0.9, 0.0, wood_mat)
+			_add_interior_bench(body, y_base, -1.85, 1.72, 0.0, wood_mat)
+			_add_interior_shelf(body, y_base, 2.95, 0.9, 90.0, wood_mat)
+			count += 3
+			if _add_interior_model(body, y_base, "wine_barrel_01", 2.7, -1.85, 15.0, 0.88):
+				count += 1
+			if _add_interior_model(body, y_base, "ammo_box", -2.45, -1.85, -20.0, 0.95):
+				count += 1
+			if _add_interior_model(body, y_base, "ammo_box", -2.35, 0.95, 10.0, 0.85, false):
+				count += 1
+			if _add_interior_model(body, y_base + 0.78, "Lantern_01", -2.05, 1.05, 0.0, 0.75, false):
+				count += 1
+		"bunker":
+			_add_interior_bench(body, y_base, -3.32, -0.55, 90.0, dark_wood_mat)
+			_add_interior_bench(body, y_base, 3.32, -0.55, 90.0, dark_wood_mat)
+			_add_interior_table(body, y_base, -2.5, 1.55, 0.0, wood_mat)
+			count += 3
+			if _add_interior_model(body, y_base, "wooden_crate_02", 3.3, 1.55, 90.0, 0.96):
+				count += 1
+			if _add_interior_model(body, y_base, "ammo_box", -2.35, 1.55, 12.0, 0.9, false):
+				count += 1
+			if _add_interior_model(body, y_base, "ammo_box", -2.85, -1.9, -15.0, 0.95):
+				count += 1
+			if _add_interior_model(body, y_base, "wine_barrel_01", -3.28, -2.0, 18.0, 0.84):
+				count += 1
+		"ruin":
+			if _add_interior_model(body, y_base, "rock_07", -2.8, -1.95, 40.0, 1.05):
+				count += 1
+			if _add_interior_model(body, y_base, "rock_09", 2.75, -2.05, -25.0, 1.0):
+				count += 1
+			if _add_interior_model(body, y_base, "wine_barrel_01", -2.95, 1.55, 20.0, 0.9):
+				count += 1
+			if _add_interior_model(body, y_base, "wooden_crate_02", 2.6, -0.35, 90.0, 0.92):
+				count += 1
+			if _add_interior_model(body, y_base, "ammo_box", 1.95, 1.7, 28.0, 0.9):
+				count += 1
+			_add_hay_bale(body, y_base, -2.9, 0.35, 90.0, hay_mat)
+			count += 1
+		"woodland":
+			_add_interior_shelf(body, y_base, -1.3, -1.88, 0.0, dark_wood_mat, 1.7)
+			_add_interior_bench(body, y_base, 1.5, -1.75, 0.0, wood_mat)
+			count += 2
+			if _add_interior_model(body, y_base, "wooden_crate_02", 1.6, -1.1, 90.0, 0.9):
+				count += 1
+			if _add_interior_model(body, y_base, "old_military_crate", -1.95, 1.25, 180.0, 0.9):
+				count += 1
+			if _add_interior_model(body, y_base, "wine_barrel_01", -2.4, 0.15, 25.0, 0.82):
+				count += 1
+			if _add_interior_model(body, y_base, "ammo_box", 2.35, 1.55, -10.0, 0.85):
+				count += 1
+		_:
+			_add_interior_shelf(body, y_base, -1.75, -hd + 0.38, 0.0, dark_wood_mat)
+			count += 1
+			if _add_interior_model(body, y_base, "wooden_crate_02", 1.8, -hd + 0.62, 90.0, 0.9):
+				count += 1
+			if _add_interior_model(body, y_base, "wine_barrel_01", 2.5, 0.9, 15.0, 0.84):
+				count += 1
+			if _add_interior_model(body, y_base, "old_military_crate", -1.95, 1.35, 0.0, 0.9):
+				count += 1
+			if _add_interior_model(body, y_base, "ammo_box", 2.05, 1.65, 20.0, 0.85):
+				count += 1
+	return count
+
+
+func building_path_clear(record: Dictionary, from_xz: Vector2, to_xz: Vector2, radius: float = 0.4, capsule_height: float = 1.6) -> bool:
+	var body := record.get("body") as StaticBody3D
+	if body == null:
+		return false
+	var floor_y := float(record.get("floor_y", 0.0))
+	var heights: Array[float] = [floor_y + 0.35, floor_y + 0.9, floor_y + capsule_height - 0.15]
+	for step in range(0, 25):
+		var t := float(step) / 24.0
+		var wx := lerpf(from_xz.x, to_xz.x, t)
+		var wz := lerpf(from_xz.y, to_xz.y, t)
+		for height in heights:
+			var local := body.transform.affine_inverse() * Vector3(wx, height, wz)
+			for sub in body.get_children():
+				if not (sub is CollisionShape3D):
+					continue
+				var col := sub as CollisionShape3D
+				var p := col.transform.affine_inverse() * local
+				if col.shape is BoxShape3D:
+					var half := (col.shape as BoxShape3D).size * 0.5
+					if absf(p.x) <= half.x + radius and absf(p.z) <= half.z + radius and absf(p.y) <= half.y + 0.12:
+						return false
+				elif col.shape is CylinderShape3D:
+					var cyl := col.shape as CylinderShape3D
+					if Vector2(p.x, p.z).length() <= cyl.radius + radius and absf(p.y) <= cyl.height * 0.5 + 0.12:
+						return false
+	return true
 
 
 func _mercenary_for_peer(peer_id: int) -> MercenaryData:

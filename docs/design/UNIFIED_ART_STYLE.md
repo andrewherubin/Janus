@@ -1,0 +1,150 @@
+# Unified Art Style - Grounded Realistic Janus
+
+**Status:** Active direction (landscape/environment and character alignment)
+**Date:** 2026-12-26
+**Related:** `docs/design/GRAPHICS_TARGET.md`, `docs/design/ENVIRONMENT_ASSETS.md`,
+`docs/design/ADRs/ADR-0003.md`, `docs/design/ADRs/ADR-0005-forward-plus-renderer.md`,
+`docs/design/ADRs/ADR-0006-shared-open-world-map.md`
+
+## Intent
+
+Janus uses one grounded, semi-photoreal PBR art style across characters,
+weapons, terrain, vegetation, buildings and props. The reference bar is
+PUBG-scale believable game realism: real-world proportions, muted natural
+materials, overcast daylight and restrained atmosphere. The game is not a
+cartoon, toy-diorama or neon sci-fi shooter. The mercenaries are time travelers,
+so characters and environments must stay era-agnostic: no baked-in futuristic
+props in the shared landscape, and no WWII-only styling on the reusable
+character base.
+
+The shared 1 km battlefield reads as a believable semi-rural/industrial
+European theater that can carry WWII missions now and be re-dressed for other
+eras through layered, swap-friendly dressing instead of changing the base
+terrain or character silhouettes.
+
+## Palette
+
+All gameplay-facing surfaces sit in a muted earthy envelope. The committed
+environment palette in `game/assets/environment/manifests/environment_assets.json`
+is sampled from the CC0 source textures:
+
+| Role | Approximate swatch | Use |
+|------|--------------------|-----|
+| field grass / olive | `#5a5a45` | fields, meadow ground, hedgerow verges |
+| forest floor | `#4a4233` | woodland litter, damp undergrowth |
+| mud / damp soil | `#3f362c` | tracks, puddles, crater rims, yards |
+| packed dirt | `#6a5c48` | country roads, staging pads |
+| rock / cliff | `#5d574d` | steep slopes, boulders, ruins |
+| gravel / cobble | `#6b6558` / `#6a685f` | depot yards, village paving |
+| weathered plaster | `#8c877b` | rural houses, chapel outbuildings |
+| old brick | `#6e5a4c` | warehouses, gatehouses, chimneys |
+| slate / clay roof | `#575b5c` | village and farm roofs |
+| weathered wood | `#5c4e3d` | barns, sheds, crates, fences, furniture |
+| corrugated / dark metal | `#555a58` / `#3f4445` | depot roofs, stoves, rails, hardware |
+| worn concrete | `#77756c` | bunkers, fortifications, foundations |
+| hessian / sandbag | `#7c6b4f` | sandbags, sacking, hay/straw toning |
+| foliage | `#454f38` | firs, shrubs, ferns, nettles, hedges |
+
+Rules:
+- No saturated cartoon greens, bright primary reds/blues/yellows or plastic
+  highlights on hero surfaces. Accent colors are limited to muted rust, amber
+  lamp glow and desaturated brass.
+- Character uniforms, leather, canvas, steel, skin and helmet paint use the
+  same muted olive/khaki/leather/steel envelope (see Character direction).
+- Era-specific or faction-specific color/props belong to swapped dressing or
+  decals, not to the terrain material base.
+
+## Lighting and Atmosphere
+
+- Primary mood: overcast soft daylight (diffuse key, cool sky fill, low
+  contrast penumbra, filmic tonemapping, restrained desaturation), with
+  deterministic weather presets (`overcast_dawn`, `mud_rain`, `dusk_ember`,
+  `misty_dawn`) sharing the same muted envelope.
+- Fog and haze are restrained: thin horizontal haze for depth at distance,
+  subtle ground mist banks (density capped low), aerial perspective on far
+  hills; visibility of nearby buildings, foliage and terrain detail must stay
+  readable.
+- Interior spaces use practical warm lantern/fire light plus real window/door
+  openings; no flat fullbright lighting and no neon sci-fi glow.
+- Wetness darkens exposed ground/masonry/cloth and lowers roughness for
+  puddles/ruts; rain and dusk presets keep the same muted palette.
+- Backdrop/screens that show the landscape or command-post UI follow the same
+  bone/olive/brass/rust palette and grime level.
+
+## PBR Material Rules
+
+- Realistic surfaces use physically plausible albedo/normal/roughness/AO (plus
+  metallic where relevant). The committed environment set provides 1K CC0 PBR
+  maps (albedo, OpenGL normal, roughness, AO, and Poly Haven ARM/metallic)
+  locally under `game/assets/environment/textures/`.
+- Terrain blends `grass`, `forest_floor`, `mud`, `dirt` and `rock` in
+  world-space from elevation/slope/macro masks; rock uses triplanar sampling on
+  steep faces. Road/pad overlays use the same PBR materials, dark-tinted so
+  they blend with the base terrain instead of reading as flat colored decals.
+- Modular building shells and interior furniture use triplanar PBR materials
+  so walls, floors, roofs and timber keep consistent texel density and no
+  visible UV stretching.
+- Procedural generated textures remain the offline/fallback layer (UI, smoke,
+  water ripples, foliage) and for models whose silhouette/materials did not
+  need replacement; missing environment maps/glTF models must always degrade
+  gracefully to those generated textures/primitive models with no boot errors.
+- Texture resolution for the committed environment set stays at 1K (<= 2K
+  ceiling). No 4K/8K maps, no runtime downloads, no external vendor calls.
+- Vegetation uses realistic CC0 scanned/authoring models (firs, ferns, nettles,
+  grass clumps, moss, deadwood) tinted subtly toward the muted palette rather
+  than flat green cones/planes where visible up close.
+
+## Scale, Density and Interaction
+
+- One world scale: 1 unit = 1 metre. Human capsule ~1.8 m tall (0.4 m radius);
+  doorways are 1.35-2.2 m wide and >= 2.2 m high; walls ~2.6-4.0 m; firs
+  4-6 m; barrels ~1 m; crates 0.3-1.8 m; boulders 1-2 m.
+- The battlefield is dense and physical: trees have solid trunks, boulders,
+  rocks, crates, barrels, ammo boxes, ladders and built structures have real
+  collision; only micro foliage (ferns, nettles, grass clumps, moss, small
+  shrubs, loose branches, hanging lanterns) is non-colliding decorative
+  scatter. Every obvious solid object blocks movement and projectile/LOS
+  raycasts on the shared world layer (layer 1).
+- Enterable buildings are real walkable spaces: walls/floor/ceiling/ramp
+  collision, passable door openings, window openings, interior lighting and
+  furniture/cover. Buildings are placed clear of insertion/objective/
+  extraction/enemy/reinforcement/staging points and roads/water.
+- Scatter spacing/avoidance keeps spawns, pads, routes and doorways clear and
+  deterministic (seeded RNG).
+
+## Character Direction
+
+*(Coordinated with the parallel character workstream `feat/realistic-cc0-character-rigs`;
+append character-specific asset notes here rather than forking the palette.)*
+
+- Characters are grounded time-traveling mercenaries, not WWII-only figures:
+  base bodies/faces/hands and neutral gear should be reusable across eras;
+  WWII-specific uniform/helmet/kit layers are dressing that can be swapped for
+  other eras without changing the base anatomy or art language.
+- Realistic proportions, believable faces/hands/gear at gameplay and showroom
+  distance (CC0 rigged/scanned character assets when integrated, or the
+  highest-fidelity local generated fallback), with PBR skin/fabric/leather/
+  metal response and weather wetness.
+- Restricted palette matching this document: muted olive/khaki/field green,
+  worn leather, canvas, dark painted steel, muted skin tones, restrained
+  brass/rust accents. No cartoon proportions, neon trim or plastic shading.
+- Showroom lighting should match the overcast key/cool fill/rim + filmic
+  tonemap language of the mission so character and landscape read as one
+  product.
+- Do not bake WWII-specific symbols/text into the reusable character base or
+  the shared landscape base; era/faction dressing remains a separate layer.
+
+## Asset Governance
+
+- External assets are committed locally under `game/assets/` with provenance
+  records (source URL, license, authors, size, SHA-256) and a license file.
+  Only CC0/public-domain or clearly permissive licenses are acceptable.
+- `game/assets/environment/manifests/environment_assets.json` is the source of
+  truth for environment files and is validated by
+  `game/src/content/environment_assets.py` / `tools/validate_content.py`.
+- Reject assets that look stylized/blocky/cartoonish when rendered in the
+  actual Forward+ mission. Check visuals with a temporary render probe and
+  delete probe files before commit.
+- Budget: committed environment assets stay under 150 MiB
+  (`budget.max_total_bytes = 157286400`), 1K textures, per-file cap 32 MiB,
+  and MultiMesh scatter stays under the 3300-instance 1 km cap.

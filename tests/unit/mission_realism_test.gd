@@ -261,7 +261,11 @@ func test_pbr_companion_maps_import_and_bind_to_world_materials():
 			assert_greater(mat.ao_light_affect, 0.0)
 		if base in ["metal", "roof"]:
 			assert_is_not_null(mat.metallic_texture, "%s should bind metallic map" % str(base))
-			assert_eq(mat.metallic_texture_channel, BaseMaterial3D.TEXTURE_CHANNEL_RED)
+			var metal_path := mat.metallic_texture.resource_path if mat.metallic_texture != null else ""
+			if metal_path.contains("game/assets/environment/textures/"):
+				assert_eq(mat.metallic_texture_channel, BaseMaterial3D.TEXTURE_CHANNEL_BLUE, "Poly Haven ARM metallic map lives in the blue channel")
+			else:
+				assert_eq(mat.metallic_texture_channel, BaseMaterial3D.TEXTURE_CHANNEL_RED)
 	for recipe_name in ["plaster", "brick", "concrete", "wood_dark", "roof_dark", "metal_rust", "rock", "pine", "sandbag", "earth", "charred"]:
 		var source := StandardMaterial3D.new()
 		source.resource_name = str(recipe_name)
