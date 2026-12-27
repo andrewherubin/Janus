@@ -13,7 +13,12 @@
 ## What to test
 
 - Branding: boot screen and Hub show the new Janus emblem; the Windows taskbar/window icon, desktop shortcut, and installer EXE show the matching gold double-face icon. Updates copy the icon to a content-hashed path and notify the shell so Windows cache cannot revert the desktop shortcut to an older emblem.
+- New-player onboarding: on a fresh local profile, Boot opens the skippable Field Manual / first-run briefing (company/era framing, move/look/jump/sprint/crouch, shoot + ADS with no permanent reticle dot, reload, hold-E interact/optional defense, downed/revive/no regen, permadeath/roster cap, extraction, pause/help). Verify Back/Next/Skip, Don't show again, arrow/Esc keys, one-click skip, no auto-blocker on every launch after closing, and replay from Boot `Field Manual / Training`, Hub `Field Manual`, and the mission pause `Field Manual / Controls` button; mission pause Esc closes the manual before unpausing.
+- Contextual hints: in a mission check the transient feed hints (first controls reminder, low health/no regen, low/empty ammo while not reloading, downed bleed-out/revive, nearby revive, optional defense offer, extraction ready) stay readable/deduped and never appear during briefing or pause.
+- Profile / saves & diagnostics: open `Profile / Saves & Diagnostics` from Boot or Hub; confirm absolute local save/journal/backup paths and load/save status messaging; test Save Now, New Profile (archives old save as backup; keeps local settings), Delete Save & Start Fresh (removes save/journal/backups), Restore Latest Backup (including after corrupting the save file), Re-arm First-Run Tutorial, read-only diagnostics, Export Diagnostics (local `user://diagnostics-*.json` path shown; nothing uploaded), and recent journal entries. No cloud/telemetry.
+- Narrative consistency: Boot/Hub/Armory/Lobby/Mission briefing/Results/Profile copy reads as the Janus Company (interdimensional mercenary outfit pulling elite operators from their eras, currently contracted into WWII Normandy) with grounded controls/tips.
 - Boot -> Hub -> Armory -> Deploy/Mission -> Results -> Hub.
+- Results clarity: after completed/partial/failed/all-dead/aborted runs confirm cause + consequence, objective completion/remaining list, surviving roster count, lost mercenary names, and next-step guidance are clear.
 - Boot updater: Check for Updates reports update status (no PowerShell/console
   window visible while checking); Update & Restart stays disabled until an
   update is found; during update, the boot progress bar advances through
@@ -74,7 +79,7 @@
   Automated headless ENet smoke passes; manual 2-PC LAN validation is pending.
 - Enemy AI is basic (chase/strafe/ranged/contact); no pathfinding/cover/squad tactics.
 - Character/weapon animation and environment polish are ongoing; per-weapon recoil/spread/bias, projectile speed/gravity/drop/drag/travel-time impacts (no hitscan damage), ADS sight-picture/scope-overlay readability, brief hit-marker visibility and TTK are implemented in data and automated tests, but physical-mouse feel, projectile readability, scope overlay and per-weapon TTK still need manual playtest tuning on reference hardware. Enemy return fire remains a simplified line-of-sight attack rather than projectile ballistics.
-- No audio/music/SFX or tutorial.
+- No audio/music/SFX. Onboarding is a skippable first-run Field Manual overlay plus replayable help and in-mission contextual hints (no separate 3D training range); manual onboarding/visual QA is still pending.
 - Living battlefield/mission redesign: 5 hotspots (4 sectors + crossroads), 20
   squads / 60 rules combatants (12 rigged actors max 24 active within 205 m);
   each mission uses a data-driven 14-defender local assault garrison, 2
