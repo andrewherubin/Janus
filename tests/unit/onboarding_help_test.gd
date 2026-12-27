@@ -272,6 +272,15 @@ func test_onboarding_overlay_navigation_skip_and_dont_show() -> void:
 	overlay.closed.connect(func(dont: bool, skipped: bool) -> void: events.append([dont, skipped]))
 	overlay.open(false)
 	assert_true(overlay.visible)
+	var dont_hint := overlay.find_child("OnboardingDontShowHint", true, false) as Label
+	assert_is_not_null(dont_hint)
+	assert_eq(dont_hint.size_flags_horizontal, Control.SIZE_EXPAND_FILL, "dont-show hint must take remaining row width instead of collapsing to one character per line")
+	assert_greater_equal(dont_hint.custom_minimum_size.x, 200.0)
+	var panel := overlay.find_child("OnboardingPanel", true, false) as Control
+	assert_is_not_null(panel)
+	var min_size := panel.get_combined_minimum_size()
+	assert_greater(min_size.x, 0.0, "onboarding panel min width should be measurable")
+	assert_less_equal(min_size.y, 680.0, "onboarding panel must fit within 720p with actions visible, got %.1f" % min_size.y)
 	assert_eq(overlay.step_count(), StoryCopy.ONBOARDING_STEPS.size())
 	assert_eq(overlay.current_step_id(), "company")
 	assert_eq((overlay.find_child("OnboardingTitle", true, false) as Label).text, str(StoryCopy.ONBOARDING_STEPS[0]["title"]))
