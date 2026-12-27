@@ -152,9 +152,13 @@ var _player_shape: CollisionShape3D
 var _crouch_blend := 0.0
 var _crouch_target := 0.0
 var _sprinting := false
-var _camera_bob_phase := 0.0
-var _camera_bob_amount := 0.0
-var _camera_bob_speed_ratio := 0.0
+var _jump_buffer := 0.0
+var _coyote_timer := 0.0
+var _jump_held := false
+var _jump_lockout := false
+var _view_motion: Dictionary = ViewMotionRules.initial_state()
+var _view_prev_position := Vector3.ZERO
+var _view_prev_position_valid := false
 var _landing_dip := 0.0
 var _last_fall_speed := 0.0
 var _was_on_floor := true
@@ -270,6 +274,7 @@ func _mark_leaving() -> void:
 	_leaving = true
 	_aiming = false
 	_trigger_held = false
+	_clear_jump_timers()
 	_apply_mouse_mode()
 
 
@@ -338,6 +343,8 @@ func _handle_briefing_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not (event as InputEventKey).echo:
 		var k := (event as InputEventKey).keycode
 		if k == KEY_ENTER or k == KEY_SPACE:
+			if k == KEY_SPACE:
+				_jump_lockout = true
 			_dismiss_briefing()
 			_mark_input_handled()
 			return
@@ -395,23 +402,28 @@ func _tick_bleedouts(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if _player == null:
 		return
+	var jump_edge := _update_jump_edge(Input.is_action_pressed("jump"))
 	if _briefing_active:
+		_clear_jump_timers()
 		_update_feedback_fx(delta)
 		_update_camera_motion(delta)
 		_refresh_hud()
 		return
 	if _pause_active and not _is_net_mode():
+		_clear_jump_timers()
 		_update_camera_motion(delta)
 		_refresh_hud()
 		return
 	if _is_net_mode() and multiplayer.is_server():
 		_tick_bleedouts(delta)
 	if _is_local_player_dead():
-		# Dead/downed players cannot move or shoot.
+		# Dead/downed players cannot move or jump.
+		_clear_jump_timers()
 		_update_stance(delta, false, true)
 		var dead_on_floor := _player.is_on_floor()
 		var vv := MovementRules.accelerate_velocity(_player.velocity, Vector3.ZERO, delta, dead_on_floor)
 		vv.y = MovementRules.apply_gravity(_player.velocity.y, delta, dead_on_floor)
+		_player.floor_snap_length = MovementRules.floor_snap_length(dead_on_floor)
 		_player.velocity = vv
 		_player.move_and_slide()
 		_update_feedback_fx(delta)
@@ -431,9 +443,12 @@ func _physics_process(delta: float) -> void:
 			_notify_feedback("Reloaded.", MissionHudScript.COLOR_MUTED)
 	_update_objective_interaction(delta)
 	_update_feedback_fx(delta)
-	_update_stance(delta, not _pause_active)
+	var controls_enabled := not _pause_active
+	var on_floor := _player.is_on_floor()
+	var jump_launched := _step_jump(delta, jump_edge, on_floor)
+	_update_stance(delta, controls_enabled, false, jump_launched)
 	var local_input := Vector2.ZERO
-	if not _pause_active:
+	if controls_enabled:
 		if Input.is_action_pressed("move_forward"):
 			local_input.y += 1.0
 		if Input.is_action_pressed("move_back"):
@@ -452,10 +467,16 @@ func _physics_process(delta: float) -> void:
 	)
 	var move_speed := MovementRules.speed_for(_sprinting, _crouch_blend)
 	var target_velocity := MovementRules.desired_ground_velocity(local_input, _player.global_transform.basis, move_speed)
-	var on_floor := _player.is_on_floor()
-	_last_fall_speed = maxf(0.0, -_player.velocity.y) if not on_floor else 0.0
-	var velocity := MovementRules.accelerate_velocity(_player.velocity, target_velocity, delta, on_floor)
-	velocity.y = MovementRules.apply_gravity(_player.velocity.y, delta, on_floor)
+	var move_on_floor := on_floor and not jump_launched
+	_last_fall_speed = maxf(0.0, -_player.velocity.y) if not move_on_floor else 0.0
+	var velocity := MovementRules.accelerate_velocity(_player.velocity, target_velocity, delta, move_on_floor)
+	if jump_launched:
+		velocity = MovementRules.launch_velocity(velocity)
+		_jump_buffer = 0.0
+		_coyote_timer = 0.0
+	else:
+		velocity.y = MovementRules.apply_gravity(_player.velocity.y, delta, move_on_floor)
+	_player.floor_snap_length = MovementRules.floor_snap_length(on_floor, jump_launched)
 	_player.velocity = velocity
 	_player.move_and_slide()
 	_update_camera_motion(delta)
@@ -465,13 +486,55 @@ func _physics_process(delta: float) -> void:
 	_refresh_hud()
 
 
-func _update_stance(delta: float, can_crouch: bool, force_stand: bool = false) -> void:
-	if can_crouch:
+func _update_jump_edge(jump_pressed: bool) -> bool:
+	if _jump_lockout:
+		_jump_held = jump_pressed
+		if not jump_pressed:
+			_jump_lockout = false
+		return false
+	var edge := MovementRules.jump_pressed_edge(jump_pressed, _jump_held)
+	_jump_held = jump_pressed
+	return edge
+
+
+func _clear_jump_timers() -> void:
+	_jump_buffer = 0.0
+	_coyote_timer = 0.0
+
+
+func _step_jump(delta: float, jump_edge: bool, on_floor: bool) -> bool:
+	if _pause_active or _briefing_active or _leaving or _is_local_player_dead():
+		_clear_jump_timers()
+		return false
+	var timers := MovementRules.update_jump_timers(_jump_buffer, _coyote_timer, on_floor, jump_edge, delta)
+	_jump_buffer = timers.x
+	_coyote_timer = timers.y
+	var crouched := _crouch_target > 0.5 or _crouch_blend > 0.01
+	var can_stand := true
+	if crouched and _jump_buffer > 0.0 and (on_floor or _coyote_timer > 0.0):
+		can_stand = _can_stand_up()
+	var launched := MovementRules.can_launch_jump(
+		_jump_buffer,
+		_coyote_timer,
+		on_floor,
+		crouched,
+		can_stand,
+		true,
+		true
+	)
+	if launched:
+		_jump_buffer = 0.0
+		_coyote_timer = 0.0
+	return launched
+
+
+func _update_stance(delta: float, can_crouch: bool, force_stand: bool = false, jump_launching: bool = false) -> void:
+	if can_crouch and not jump_launching:
 		_crouch_target = 1.0 if Input.is_action_pressed("crouch") else 0.0
-	elif force_stand:
+	elif force_stand or jump_launching:
 		_crouch_target = 0.0
 	if _crouch_target < 0.5 and _crouch_blend > 0.0:
-		if not _can_stand_up():
+		if not jump_launching and not _can_stand_up():
 			_crouch_target = 1.0
 	_crouch_blend = MovementRules.blend_crouch(_crouch_blend, _crouch_target, delta)
 	_apply_stance_visuals()
@@ -529,32 +592,46 @@ func _update_camera_motion(delta: float) -> void:
 		_landing_dip = minf(_landing_dip, MovementRules.landing_dip_impulse(_last_fall_speed))
 	_landing_dip = MovementRules.recover_landing_dip(_landing_dip, delta)
 	_was_on_floor = on_floor
-	if _camera == null:
-		return
 	var active := not _pause_active and not _briefing_active and not _is_local_player_dead()
-	var horizontal_speed := 0.0
-	if active and _player != null and on_floor:
-		horizontal_speed = Vector2(_player.velocity.x, _player.velocity.z).length()
-	var moving := horizontal_speed > 0.2
-	_camera_bob_amount = lerpf(_camera_bob_amount, 1.0 if moving else 0.0, clampf(delta * 7.0, 0.0, 1.0))
-	_camera_bob_speed_ratio = lerpf(
-		_camera_bob_speed_ratio,
-		clampf(horizontal_speed / MovementRules.RUN_SPEED, 0.0, 1.25),
-		clampf(delta * 8.0, 0.0, 1.0)
-	)
-	var rate := MovementRules.head_bob_rate(horizontal_speed) if moving else MovementRules.BOB_IDLE_RATE
-	_camera_bob_phase = fmod(_camera_bob_phase + delta * rate, TAU)
-	if _camera_bob_phase < 0.0:
-		_camera_bob_phase += TAU
-	var bob := MovementRules.camera_bob_offset(
-		_camera_bob_phase,
-		_camera_bob_amount,
-		_camera_bob_speed_ratio,
-		_crouch_blend,
-		_aim_blend,
-		_sprinting and moving
-	)
-	_camera.position = Vector3(bob.x, bob.y + _landing_dip, 0.0)
+	var sample := {
+		"active": active,
+		"grounded": _player != null and on_floor,
+		"distance": 0.0,
+		"velocity_local": Vector2.ZERO,
+		"yaw": 0.0,
+		"crouch_blend": _crouch_blend,
+		"aim_blend": _aim_blend,
+		"sprinting": _sprinting,
+	}
+	if _player != null:
+		var in_tree := _player.is_inside_tree()
+		var player_pos := _player.global_position if in_tree else _player.position
+		var player_basis := _player.global_transform.basis if in_tree else _player.transform.basis
+		var horizontal_velocity := _player.velocity
+		horizontal_velocity.y = 0.0
+		sample["velocity_local"] = Vector2(
+			horizontal_velocity.dot(player_basis.x),
+			-horizontal_velocity.dot(player_basis.z)
+		)
+		sample["yaw"] = _player.rotation.y
+		if active and on_floor and _view_prev_position_valid:
+			var moved := player_pos - _view_prev_position
+			moved.y = 0.0
+			if moved.length() < 4.0:
+				sample["distance"] = moved.length()
+		_view_prev_position = player_pos
+		_view_prev_position_valid = true
+	else:
+		_view_prev_position_valid = false
+	var frame := ViewMotionRules.step(_view_motion, delta, sample)
+	_view_motion = frame.get("state", _view_motion)
+	var offset: Vector3 = frame.get("position", Vector3.ZERO)
+	var view_rotation: Vector3 = frame.get("rotation", Vector3.ZERO)
+	_bob_time = float(_view_motion.get("phase", 0.0)) * 2.0
+	_bob_amount = float(frame.get("stride_amplitude", 0.0))
+	if _camera != null:
+		_camera.position = Vector3(offset.x, offset.y + _landing_dip, offset.z)
+		_camera.rotation = view_rotation
 
 
 func _build_world() -> void:
@@ -4297,13 +4374,14 @@ func _build_briefing_overlay() -> void:
 
 
 func _briefing_controls_line() -> String:
-	return "Controls: WASD move | Shift sprint | Ctrl/C crouch (hold) | Mouse look | LMB shoot | RMB aim | R reload | Hold E interact | Esc pause/menu"
+	return "Controls: WASD move | Space jump | Shift sprint | Ctrl/C crouch (hold) | Mouse look | LMB shoot | RMB aim | R reload | Hold E interact | Esc pause/menu"
 
 
 func _dismiss_briefing() -> void:
 	if not _briefing_active:
 		return
 	_briefing_active = false
+	_jump_lockout = _jump_lockout or Input.is_action_pressed("jump")
 	if _briefing_layer != null:
 		_briefing_layer.queue_free()
 		_briefing_layer = null
@@ -4462,13 +4540,6 @@ func _update_feedback_fx(delta: float) -> void:
 		var spread_scale := 1.0 + float(reticle.get("spread", 0.0)) * 0.35
 		_crosshair_label.scale = Vector2(spread_scale, spread_scale)
 	_weapon_recoil = lerpf(_weapon_recoil, 0.0, clampf(delta * 9.0, 0.0, 1.0))
-	var moving := false
-	if _player != null:
-		var v := _player.velocity
-		v.y = 0.0
-		moving = v.length() > 0.2 and _player.is_on_floor()
-	_bob_amount = lerpf(_bob_amount, 1.0 if moving else 0.0, delta * 6.0)
-	_bob_time += delta * (7.5 if moving else 1.4)
 	var bob_scale := 1.0 - _aim_blend * 0.72
 	var bob_x := (sin(_bob_time * 0.5) * 0.008 + sin(_bob_time * 0.25) * 0.003) * _bob_amount * bob_scale
 	var bob_y := (sin(_bob_time) * 0.012 + cos(_bob_time * 0.5) * 0.003) * _bob_amount * bob_scale

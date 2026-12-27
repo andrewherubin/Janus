@@ -188,10 +188,20 @@ func test_crouch_and_sprint_actions_are_bound_in_input_map() -> void:
 	assert_has(sprint_keys, KEY_SHIFT, "sprint should bind Shift")
 
 
-func test_briefing_controls_document_crouch_sprint_and_existing_controls() -> void:
+func test_jump_action_is_bound_in_input_map() -> void:
+	assert_true(InputMap.has_action("jump"), "jump input action should exist")
+	var jump_keys: Array = []
+	for event in InputMap.action_get_events("jump"):
+		if event is InputEventKey:
+			jump_keys.append((event as InputEventKey).physical_keycode)
+	assert_has(jump_keys, KEY_SPACE, "jump should bind Space")
+
+
+func test_briefing_controls_document_crouch_sprint_jump_and_existing_controls() -> void:
 	var mission = MissionScript.new()
 	var line := mission._briefing_controls_line()
 	assert_true(line.contains("WASD move"))
+	assert_true(line.contains("Space jump"))
 	assert_true(line.contains("Shift sprint"))
 	assert_true(line.contains("Ctrl/C crouch"))
 	assert_true(line.contains("Mouse look"))

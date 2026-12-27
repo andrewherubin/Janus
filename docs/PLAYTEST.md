@@ -24,12 +24,23 @@
 - Recruit/roster/save persistence (close and relaunch).
 - Movement feel: WASD ground acceleration/deceleration and crisp stops (no ice/slide drift),
   Shift sprint while moving forward, reduced speed while strafing/backpedaling, stable
-  flat-ground/outer-bounds collisions, and subtle speed-scaled camera bob/landing dip that
-  does not fight ADS/recoil or mouse pitch/FOV.
+  flat-ground/outer-bounds/slope collisions, and distance-driven stride motion with
+  subtle fore-aft/lateral weight, accel/decel lean, small strafe roll/shift and turn
+  tilt that never delays aim; verify it stops bobbing against walls, in the air, while
+  paused/briefing and when dead/downed, and that ADS nearly removes the motion without
+  fighting weapon recoil/pitch/FOV.
+- Jump (Space): single grounded launch from the floor (and a short ~0.10 s coyote/buffer
+  window after leaving a ledge or just before landing), ~0.5 s airtime, no double jump,
+  and holding Space does not auto-repeat/bunny-hop. While crouched, jump stands and
+  launches only when headroom clears the standing capsule; under a low ceiling it stays
+  crouched. Landing restores ground acceleration/crouch/jump without bouncing on slopes
+  or terrain relief/embankments; jumping from briefing, pause, or downed/dead does
+  nothing (Space that dismisses the briefing does not also jump).
 - Crouch (hold Ctrl or C): smooth camera/collision drop, ~56% move speed, `CROUCH` stance
   label appears, standing under a low ceiling stays crouched until headroom clears,
-  pause/briefing and death/respawn transitions restore stance cleanly; `SPRINT` appears while
-  sprinting; briefing controls text lists both bindings.
+  pause/briefing and death/respawn transitions restore stance cleanly; `SPRINT` appears
+  while sprinting; crouch transition also adds a small damped weight settle; briefing
+  controls text lists Space jump, Shift sprint and Ctrl/C crouch.
 - Mission objectives in sequence: capture, eliminate, extract; hold E to interact.
 - Shared 1 km battlefield: four mission sectors (village, hill strongpoint, rail
   depot, woodland farmstead/bridge); check each contract inserts/plays at a

@@ -102,10 +102,16 @@ while staying readable and performant on the reference GPU budget."
   muzzle flash + light + smoke puff, and ejected casings that settle on the
   ground. No static gun glued to the camera.
 - Grounded first-person movement presentation: weighted ground acceleration and
-  crisp deceleration/no ice-sliding, forward-only sprint, hold-to-crouch with a
-  smooth collision/eye-height drop (feet planted), subtle speed/crouch/ADS-scaled
-  head bob and bounded landing dip kept separate from aim pitch/FOV/recoil, and
-  a tiny `CROUCH`/`SPRINT` HUD stance label shown only while active.
+  crisp deceleration/no ice-sliding, single grounded Space jump (~5.5 m/s launch /
+  ~0.69 m apex, no double jump or hold-repeat, coyote/buffer windows, crouch
+  requires headroom), forward-only sprint, hold-to-crouch with a smooth
+  collision/eye-height drop (feet planted), and an embodied view-motion layer kept
+  separate from aim pitch/FOV/recoil: distance-driven stride cycle (no time/rail
+  bob or wall bobbing), subtle idle breathing, damped accel/decel lean, small
+  strafe roll/shift, slight turn roll that never alters yaw/aim, crouch transition
+  weight, speed/crouch/ADS attenuation (ADS nearly still), bounded landing dip,
+  and coherent phase-fed weapon bob; plus a tiny `CROUCH`/`SPRINT` HUD stance
+  label shown only while active.
 - Combat FX: short unshaded tracer streaks, impact dust puffs, small sparks and
   capped dark scorch decals on world hits, dust puffs for enemy/remote muzzle
   fire, blood-free hit feedback.
@@ -390,8 +396,19 @@ Automated structural/behavioural checks:
   scaling, strafe/backpedal/diagonal limits, ground accel/decel + low stop
   drift + reversal, reduced air control/gravity/floor stick, crouch blend
   timing, capsule/eye geometry with fixed feet, ceiling headroom probe block
-  and clear behavior, camera bob/landing-dip bounds and scaling, mission
-  stance/camera safety (pitch/FOV untouched), and tiny stance HUD indicator.
+  and clear behavior, landing-dip bounds/recovery, mission stance/camera safety
+  (pitch/FOV untouched), and tiny stance HUD indicator.
+- `tests/unit/player_jump_test.gd`: grounded jump speed/apex/airtime,
+  pressed-edge/hold-lockout, jump buffer/coyote timing, no double jump,
+  pause/briefing/dead/leaving suppression, briefing Space lockout, crouch
+  headroom blocking/stand-launch, and airborne floor-snap disable/restore.
+- `tests/unit/view_motion_test.gd`: deterministic spring/damp helpers,
+  distance-driven stride phase and stop/blocked/airborne freezing, run/sprint/
+  crouch stride differences, bounded position/roll/pitch across mixed states,
+  smooth stop decay to idle breathing, pause/dead suppression, ADS attenuation,
+  accel/decel lean spring, strafe roll/shift, turn-roll inertia without yaw lag,
+  crouch weight settle/recovery, airborne decay/landing resume, and mission
+  camera/weapon-bob-hook integration.
 
 - CI `godot-tests` (headless) and `net-smoke` lobby/mission flows.
 - Local developer probe: shaders compiled and the built world rendered under a

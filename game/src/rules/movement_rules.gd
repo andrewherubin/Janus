@@ -17,6 +17,10 @@ const GRAVITY := 22.0
 const GROUND_STICK_VELOCITY := -0.2
 const FLOOR_SNAP_LENGTH := 0.35
 const MAX_FLOOR_ANGLE_DEG := 46.0
+const JUMP_VELOCITY := 5.5
+const JUMP_BUFFER_TIME := 0.10
+const JUMP_COYOTE_TIME := 0.10
+const AIR_FLOOR_SNAP_LENGTH := 0.0
 
 const PLAYER_RADIUS := 0.4
 const STAND_CAPSULE_HEIGHT := 1.6
@@ -103,6 +107,59 @@ static func apply_gravity(vertical_velocity: float, delta: float, on_floor: bool
 	if on_floor:
 		return GROUND_STICK_VELOCITY
 	return vertical_velocity - GRAVITY * delta
+
+
+static func jump_apex_height() -> float:
+	return JUMP_VELOCITY * JUMP_VELOCITY / (2.0 * GRAVITY)
+
+
+static func jump_air_time() -> float:
+	return 2.0 * JUMP_VELOCITY / GRAVITY
+
+
+static func jump_pressed_edge(pressed: bool, was_held: bool) -> bool:
+	return pressed and not was_held
+
+
+static func update_jump_timers(
+	action_buffer: float,
+	coyote_timer: float,
+	on_floor: bool,
+	jump_pressed: bool,
+	delta: float
+) -> Vector2:
+	var step := maxf(0.0, delta)
+	var next_buffer := JUMP_BUFFER_TIME if jump_pressed else maxf(0.0, action_buffer - step)
+	var next_coyote := JUMP_COYOTE_TIME if on_floor else maxf(0.0, coyote_timer - step)
+	return Vector2(next_buffer, next_coyote)
+
+
+static func can_launch_jump(
+	action_buffer: float,
+	coyote_timer: float,
+	on_floor: bool,
+	crouched: bool,
+	can_stand: bool,
+	controls_enabled: bool,
+	alive: bool
+) -> bool:
+	if not controls_enabled or not alive:
+		return false
+	if action_buffer <= 0.0:
+		return false
+	if crouched and not can_stand:
+		return false
+	return on_floor or coyote_timer > 0.0
+
+
+static func launch_velocity(current: Vector3) -> Vector3:
+	return Vector3(current.x, JUMP_VELOCITY, current.z)
+
+
+static func floor_snap_length(on_floor: bool, jump_launched: bool = false) -> float:
+	if on_floor and not jump_launched:
+		return FLOOR_SNAP_LENGTH
+	return AIR_FLOOR_SNAP_LENGTH
 
 
 static func blend_crouch(current: float, target: float, delta: float) -> float:
