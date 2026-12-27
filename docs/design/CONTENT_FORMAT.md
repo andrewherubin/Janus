@@ -94,54 +94,94 @@ not present yet (inline validators remain the schema).
     carve protection.
 - `missions.json` - missions keyed by id:
   - Required (legacy-compatible): `id` (matches key), `era`, `name`,
-    `objective_template` (non-empty list of non-empty kind strings),
-    `enemy_ids` (non-empty list of enemy ids)
+    `objective_template` (non-empty list of supported objective kind strings:
+    `capture`, `secure`, `clear`, `destroy`, `recon`, `retrieve`, `defend`,
+    `eliminate`, `extract`), `enemy_ids` (non-empty list of enemy ids)
   - Optional standalone / required when maps are present: `map_id`, `site_id`,
     `weather` (`overcast_dawn`, `mud_rain`, `dusk_ember`, `misty_dawn`),
-    `objective_descriptions` (if present: same length as template),
-    `time_of_day`, `setting`
-  - Shipped assault-mission blocks (optional but used by all four missions):
-    - `assault`: object with non-empty `label` (>=4 chars), optional `position`
-      `[x, z]` (must be in map bounds, inside the site radius, clear of water),
-      optional `radius` (4..80), optional `leash_radius` (20..140), and
-      `garrison_positions` (list of 8..24 `[x, z]` points; with maps present
-      each point must be inside the site radius, in bounds, and clear of water).
-    - `defense`: object with `waves` (list of 2..4 integer wave sizes 1..12),
+    `objective_descriptions` (if present: same length as template and matching
+    the `objectives` descriptions), `time_of_day`, `setting`
+  - Shipped allied-camp + local objective-chain blocks (optional; all four
+    missions use them; legacy missions with only `assault`/`defense` still
+    validate and resolve through synthesized legacy objectives):
+    - `camp`: `label` (>=4 chars), `description` (>=8 chars), `radius` (8..40 m),
+      optional `safe_radius` (12..70 m and at least radius + 4), optional
+      `spawn_positions` (4..8 `[x, z]` points inside the camp radius, map
+      bounds/site radius, clear of roads >=1.2 m and water >=4 m, spaced >=1.5 m).
+      The camp is anchored at the site's `staging_center`; when
+      `spawn_positions` is absent `player_spawns` falls back to the site's
+      legacy `insertion` anchors. The resolved enemy-free safe radius defaults
+      to `radius + 10` m.
+    - `objectives`: ordered list of 4..8 objective entries matching
+      `objective_template` length. Each entry has `kind` (matching template),
+      `description` (matching `objective_descriptions` when present), `label`,
+      `radius` (4..30), optional `prop` id (`checkpoint`, `observation`,
+      `signal`, `farmhouse`, `station`, `intel`, `radio`, `artillery`, `cache`,
+      `truck`, `flag`, `bunker`, `strongpoint`), `hold_seconds` (0..15),
+      `duration_seconds` (1..60; required for `defend`/`hold`), optional
+      `optional: true` side-objective flag, non-extract `position` `[x, z]`,
+      and optional `enemy_positions` (0..6 `[x, z]` local defenders <=32 m from
+      the objective, >=2 m apart; `clear` needs >=2). The final entry must be the
+      single `extract` objective (no explicit position; uses site `extraction`).
+      Only the final objective before extraction may omit `enemy_positions` and
+      inherit `assault.garrison_positions`; it must match `assault.position`.
+      With maps present: non-extract positions must be in bounds/site radius,
+      clear of water >=8 m, secondary objectives clear of roads >=4 m, secondary
+      objective spacing `r_i+r_j+8` (and from the final objective/extraction/
+      camp safe zone/site dressing anchors), and enemy points clear of water
+      >=6 m and outside the camp safe radius + 4 m. Total objective garrison
+      enemies are capped at 40.
+    - `assault`: final key capture/defense anchor object with non-empty `label`
+      (>=4 chars), optional `position` `[x, z]` matching the final objective,
+      `radius` (4..80), `leash_radius` (20..140), and `garrison_positions`
+      (8..24 `[x, z]` points validated in bounds/site radius/water).
+    - `defense`: object with `waves` (2..4 integer wave sizes 1..12),
       optional `wave_delay_seconds` (0.5..60), optional `bonus_xp_percent`
-      (0..1), optional non-empty `label`, and optional
-      `wave_spawn_positions` (2..16 points validated like garrison points).
+      (0..1), optional non-empty `label`, and optional `wave_spawn_positions`
+      (2..16 local approach points, validated like garrison points and outside
+      the camp safe radius + 4 m). When omitted, site enemy/reinforcement
+      anchors are used as wave lanes.
   - Cross-validation: mission map/site must exist; mission era matches map era
-    and known eras; all enemy ids exist; `objective_template` is independent of
-    the site's 3 decorative/objective anchor list (missions use 2 gameplay
-    objectives `capture`, `extract` while sites keep 3 anchors for dressing);
+    and known eras; all enemy ids exist; `objective_template` kinds are
+    supported and independent of the site's 3 decorative anchors;
     `len(enemy_ids) <= len(site.enemy_spawns)`; weather is valid; no two
     missions bind the same `(map_id, site_id)`; no two missions share the same
-    `(map_id, weather, objective_template, enemy_ids)` combination. A legacy
-    standalone mission with none of the new fields still validates via
-    `validate_missions(data)` when no maps are supplied.
-  - `MissionLayout` exposes `assault_enabled`, `assault_position`,
-    `assault_radius`, `garrison_positions`, `defense_waves`,
-    `defense_wave_delay`, `defense_bonus_percent`, `defense_wave_spawns`
-    (site enemy + reinforcement anchors), `assault_leash_radius`, and
-    `gameplay_objective_positions` (`[assault_position, extraction]`);
-    legacy fallback marks `assault_enabled = false`, uses site enemy spawns as
-    garrison and has no defense waves.
+    `(map_id, weather, enemy_ids)` composition. A legacy standalone mission
+    with none of the new fields still validates via `validate_missions(data)`
+    when no maps are supplied.
+  - `MissionLayout` exposes `camp_enabled`, `camp_center`, `camp_radius`,
+    `camp_safe_radius`, `camp_label`, `camp_description`, `camp` spawn-based
+    `player_spawns`, `mission_objectives` (per-objective kind/label/prop/
+    position/radius/hold/duration/optional/enemy_positions), `objective_enemy_positions`,
+    `gameplay_objective_positions` (one per objective, extraction at site
+    anchor), `garrison_positions` (all objective defenders flattened),
+    `final_objective_index`, `assault_enabled`, `assault_position`,
+    `assault_radius`, `defense_waves`, `defense_wave_delay`,
+    `defense_bonus_percent`, `defense_wave_spawns`, and
+    `assault_leash_radius`. Legacy fallback synthesizes a two-objective
+    `capture` + `extract` chain (`assault_enabled = false`, no defense waves)
+    and a default camp around the legacy staging center.
 
 Current WWII site/mission mapping (historically inspired, fictionally
 compressed; see `docs/design/HISTORICAL_MAP_REFERENCE.md`):
 
-| Mission | Mission name | Site (radius) | Weather |
-|---------|------|---------|---------|
-| `wwii_patrol` | Sainte-Mère-Église Sweep | `village_outskirts` (-560, 520), 390 m | `overcast_dawn` |
-| `wwii_strongpoint` | Pointe du Hoc Battery Raid | `hill_strongpoint` (-560, -540), 400 m | `mud_rain` |
-| `wwii_supply_raid` | Vire Rail Yard Raid | `supply_depot` (550, -530), 395 m | `dusk_ember` |
-| `wwii_woodland_ambush` | La Fière Causeway Ambush | `woodland_bridge` (560, 540), 395 m | `misty_dawn` |
+| Mission | Mission name | Site (radius) | Weather | Objective chain (one optional marked `?`) |
+|---------|------|---------|---------|---------|
+| `wwii_patrol` | Sainte-Mère-Église Sweep | `village_outskirts` (-560, 520), 390 m | `overcast_dawn` | `clear` checkpoint, `recon` orchard OP, `secure` farmhouse, `? retrieve` aid-post intel, `destroy` radio post, `capture` church square, `extract` |
+| `wwii_strongpoint` | Pointe du Hoc Battery Raid | `hill_strongpoint` (-560, -540), 400 m | `mud_rain` | `clear` ridge track, `destroy` artillery gun pit, `recon` signal post, `? retrieve` battery orders, `defend` observation post (8 s), `capture` casemates, `extract` |
+| `wwii_supply_raid` | Vire Rail Yard Raid | `supply_depot` (550, -530), 395 m | `dusk_ember` | `clear` yard gate, `destroy` supply cache, `? retrieve` rail manifests, `secure` station platform, `destroy` signal hut, `capture` rail yard, `extract` |
+| `wwii_woodland_ambush` | La Fière Causeway Ambush | `woodland_bridge` (560, 540), 395 m | `misty_dawn` | `clear` orchard checkpoint, `secure` stone farmhouse, `recon` causeway OP, `retrieve` dispatch case, `? destroy` supply truck, `capture` bridgehead, `extract` |
 
 Shipped map/POI counts: 2048 m x 2048 m playable (`half_extent` 1024), 16 m
 elevation cells, 20 hills / 6 depressions / 83 graded pads, 67 roads, 47 fields,
 23 mud patches, 52 craters, 35 puddles, 6 hamlets, 18-point creek + marsh pond,
 4 POIs with 10-11 enterable buildings each (41 placed across the map, built per
-active/streamed sector), 18-defender assault garrisons. Legacy maps without
+active/streamed sector). Each of the four missions now ships a 22 m-radius
+allied forward camp with 6 co-op spawn points, 32 m safe radius, a 7-entry
+objective chain (5 required tactical objectives + 1 optional side objective +
+`extract`), per-objective local defender squads, and a 12-defender final key
+objective garrison (25-26 local mission enemies total) plus optional 3-wave
+counterattack defense at the final key position. Legacy maps without
 `elevation`/`hamlets` still validate.
 
 ## Loaders (`game/src/content/loaders.py`)
@@ -154,6 +194,9 @@ active/streamed sector), 18-defender assault garrisons. Legacy maps without
 - Validates inline: required fields/types, numeric/bounds checks, era/faction/
   weapon basics, positive enemy health, strict map/site geometry + water
   exclusion + non-overlap + optional elevation fields/slopes/pads/relief range,
+  mission camp/objective schema (supported kinds/props, local objective spacing,
+  road/water/camp-safe clearance, local enemy squad placement, per-objective
+  extraction/final-anchor consistency, defense wave lane camp clearance),
   strict mission/map/site/enemy/era cross-references, unique sector
   binding/composition, and legacy standalone missions.
 - `load_maps()` cross-checks map eras when `eras.json` is present in the same
@@ -170,9 +213,10 @@ active/streamed sector), 18-defender assault garrisons. Legacy maps without
 
 - `game/tests/integration/content/test_loaders_validation.py`
 - `game/tests/integration/content/test_maps_missions_validation.py` (schema,
-  bounds, water, overlap, binding, uniqueness, elevation schema/bounds/
-  slopes/pads/water carve/flat-relief rejection/parity fixture, fallback,
-  loader missing files)
+  bounds, water, overlap, binding, uniqueness, camp/objective schema and
+  clearances, varied objective kinds/props/camps, road/water/camp-safe
+  rejection, elevation schema/bounds/slopes/pads/water carve/flat-relief
+  rejection/parity fixture, fallback, loader missing files)
 - `game/tests/integration/core/test_combat_vertical_slice.py`
 - `python tools/validate_content.py` (prints map/site/mission counts; currently
   `maps=1, missions=4`)

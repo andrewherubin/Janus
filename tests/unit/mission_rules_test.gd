@@ -5,10 +5,44 @@ extends "res://tests/framework/test_case.gd"
 
 func test_default_objectives_and_sequence() -> void:
 	var objectives := MissionRules.default_objectives("c1")
-	assert_eq(objectives.size(), 2)
+	assert_eq(objectives.size(), MissionRules.LEGACY_FALLBACK_OBJECTIVES)
 	assert_eq(objectives[0].id, "c1_obj_1")
 	assert_eq(objectives[0].kind, "capture")
 	assert_eq(objectives[1].kind, "extract")
+	assert_true(MissionRules.MIN_OBJECTIVES >= 4)
+	assert_true(MissionRules.MAX_OBJECTIVES >= MissionRules.MIN_OBJECTIVES)
+	for kind in ["capture", "secure", "clear", "destroy", "recon", "retrieve", "defend", "extract"]:
+		assert_true(MissionRules.SUPPORTED_KINDS.has(kind), "mission rules should support %s" % kind)
+
+
+func test_optional_side_objective_and_required_extraction() -> void:
+	var objectives: Array[ObjectiveData] = [
+		ObjectiveData.new("clear", "clear", "Clear checkpoint"),
+		ObjectiveData.new("intel", "retrieve", "Optional intel", true),
+		ObjectiveData.new("defend", "defend", "Hold the post"),
+		ObjectiveData.new("capture", "capture", "Seize the post"),
+		ObjectiveData.new("extract", "extract", "Reach extraction"),
+	]
+	assert_eq(objectives.size(), 5)
+	assert_false(MissionRules.complete_objective(objectives, "capture", "m1", true), "required sequence cannot skip ahead")
+	assert_true(MissionRules.complete_objective(objectives, "intel", "m1", true), "optional side objectives may be completed out of order")
+	assert_false(MissionRules.attempt_extraction(objectives, "m1", true))
+	assert_true(MissionRules.complete_objective(objectives, "clear", "m1", true))
+	assert_true(MissionRules.complete_objective(objectives, "defend", "m1", true))
+	assert_true(MissionRules.complete_objective(objectives, "capture", "m1", true))
+	assert_false(MissionRules.attempt_extraction(objectives, "m1", true))
+	assert_true(MissionRules.complete_objective(objectives, "extract", "m1", true))
+	assert_true(MissionRules.attempt_extraction(objectives, "m1", true))
+	assert_true(MissionRules.merc_completed_required(objectives, "m1"))
+	var objectives_without_optional: Array[ObjectiveData] = [
+		ObjectiveData.new("clear", "clear"),
+		ObjectiveData.new("intel", "retrieve", "", true),
+		ObjectiveData.new("extract", "extract"),
+	]
+	assert_true(MissionRules.complete_objective(objectives_without_optional, "clear", "m1", true))
+	assert_true(MissionRules.complete_objective(objectives_without_optional, "extract", "m1", true))
+	assert_true(MissionRules.attempt_extraction(objectives_without_optional, "m1", true), "optional objective is not required for extraction")
+	assert_false(MissionRules.merc_completed_all(objectives_without_optional, "m1"))
 
 
 func test_complete_objective_requires_sequence() -> void:

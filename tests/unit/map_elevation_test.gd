@@ -211,8 +211,13 @@ func test_mission_gameplay_and_site_props_are_grounded_on_terrain() -> void:
 		mission._build_world()
 		mission._build_players()
 		GameState.objectives.clear()
-		for obj in MissionRules.default_objectives(mission_id):
-			GameState.objectives.append(obj)
+		var template: Array = mission_def.get("objective_template", [])
+		var descriptions: Array = mission_def.get("objective_descriptions", [])
+		var raw_objectives: Array = mission_def.get("objectives", [])
+		for i in range(template.size()):
+			var raw_obj: Dictionary = raw_objectives[i] if i < raw_objectives.size() else {}
+			var desc := str(descriptions[i]) if i < descriptions.size() else str(raw_obj.get("description", ""))
+			GameState.objectives.append(ObjectiveData.new("%s_obj_%d" % [mission_id, i + 1], str(template[i]), desc, bool(raw_obj.get("optional", false))))
 		mission._build_objectives()
 		mission._build_extraction()
 		mission._build_enemies()
@@ -239,7 +244,9 @@ func test_mission_gameplay_and_site_props_are_grounded_on_terrain() -> void:
 		var player := mission._players_by_peer.values()[0] as Node3D
 		assert_in_delta(player.position.y, terrain.height_at(player_spawn.x, player_spawn.z) + 1.2, 0.02, "player spawn should sit above terrain")
 		var objectives: Array = layout.get("gameplay_objective_positions", [])
+		assert_greater_equal(objectives.size(), 4)
 		assert_eq(objectives.size(), mission._objective_markers.size())
+		assert_eq(objectives.size(), GameState.objectives.size())
 		for i in range(objectives.size()):
 			var raw_obj: Vector3 = objectives[i]
 			var marker: Node3D = mission._objective_markers[i]
@@ -248,6 +255,7 @@ func test_mission_gameplay_and_site_props_are_grounded_on_terrain() -> void:
 		var extraction_marker := mission._extraction_area.get_parent() as Node3D
 		assert_in_delta(extraction_marker.position.y, terrain.height_at(extraction.x, extraction.z), 0.02, "extraction marker should sit on terrain")
 		var spawns: Array = layout.get("garrison_positions", [])
+		assert_greater_equal(spawns.size(), 16)
 		assert_eq(mission._enemies.size(), spawns.size())
 		for i in range(spawns.size()):
 			var raw_enemy: Vector3 = spawns[i]

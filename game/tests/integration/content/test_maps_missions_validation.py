@@ -625,6 +625,161 @@ class TestMissionBindingValidation:
             with pytest.raises(ValidationFailedError):
                 validate_missions(bad, maps=real_maps, enemies=real_enemies, eras=real_eras)
 
+    def test_real_missions_have_varied_local_objective_chains_camps_and_props(
+        self, real_missions, real_maps, real_enemies, real_eras
+    ):
+        validate_missions(real_missions, maps=real_maps, enemies=real_enemies, eras=real_eras)
+        all_kinds = set()
+        all_props = set()
+        sequences = set()
+        for mission_id, mission in real_missions.items():
+            template = mission["objective_template"]
+            sequences.add(tuple(template))
+            assert 4 <= len(template) <= 8
+            assert template[-1] == "extract"
+            assert len(mission["objectives"]) == len(template)
+            assert any(entry.get("optional") for entry in mission["objectives"])
+            site = _site(real_maps, mission["site_id"])
+            camp = mission["camp"]
+            assert len(camp["spawn_positions"]) >= 4
+            for spawn in camp["spawn_positions"]:
+                assert math.hypot(spawn[0] - site["staging_center"][0], spawn[1] - site["staging_center"][1]) <= camp["radius"]
+            for entry in mission["objectives"]:
+                all_kinds.add(entry["kind"])
+                if entry.get("prop"):
+                    all_props.add(entry["prop"])
+                if entry["kind"] == "extract":
+                    continue
+                assert entry["position"] not in camp["spawn_positions"]
+                if entry["kind"] == "clear":
+                    assert len(entry["enemy_positions"]) >= 2
+                if entry["kind"] == "defend":
+                    assert 1.0 <= entry["duration_seconds"] <= 60.0
+                if entry.get("enemy_positions"):
+                    for enemy in entry["enemy_positions"]:
+                        assert math.hypot(enemy[0] - entry["position"][0], enemy[1] - entry["position"][1]) <= 32.0
+                        assert math.hypot(enemy[0] - site["staging_center"][0], enemy[1] - site["staging_center"][1]) > camp["radius"] + 10.0
+            # Objective chain stays local to its own sector rather than crossing the 2 km map.
+            positions = [entry["position"] for entry in mission["objectives"] if entry["kind"] != "extract"]
+            for index, point in enumerate(positions):
+                assert math.hypot(point[0] - site["center"][0], point[1] - site["center"][1]) <= site["radius"]
+                for other in positions[:index]:
+                    assert math.hypot(point[0] - other[0], point[1] - other[1]) >= 24.0
+        assert len(sequences) == 4
+        assert {"capture", "secure", "clear", "destroy", "recon", "retrieve", "defend", "extract"} <= all_kinds
+        assert {"cache", "radio", "artillery", "truck", "intel", "observation", "signal", "checkpoint"} <= all_props
+
+    def test_cross_validation_camp_and_objectives_schema_rejections(
+        self, real_missions, real_maps, real_enemies, real_eras
+    ):
+        mutations = [
+            lambda m: m.__setitem__("camp", "bad"),
+            lambda m: m["camp"].__setitem__("radius", 4.0),
+            lambda m: m["camp"].__setitem__("label", "x"),
+            lambda m: m["camp"].__setitem__("spawn_positions", m["camp"]["spawn_positions"][:3]),
+            lambda m: m["camp"].__setitem__("spawn_positions", [[0.0, 0.0]] * 4),
+            lambda m: m["camp"].__setitem__("description", ""),
+            lambda m: m.__setitem__("objectives", "bad"),
+            lambda m: m.__setitem__("objectives", m["objectives"][:3]),
+            lambda m: m["objectives"][0].__setitem__("kind", "unknown_kind"),
+            lambda m: m["objectives"][0].__setitem__("kind", "recon"),
+            lambda m: m["objectives"][0].__setitem__("description", "mismatched"),
+            lambda m: m["objectives"][0].__setitem__("description", ""),
+            lambda m: m["objectives"][0].__setitem__("prop", "spaceship"),
+            lambda m: m["objectives"][0].__setitem__("optional", "yes"),
+            lambda m: m["objectives"][0].__setitem__("radius", 0.0),
+            lambda m: m["objectives"][0].__setitem__("hold_seconds", 99.0),
+            lambda m: m["objectives"][-1].__setitem__("position", m["objectives"][0]["position"]),
+            lambda m: m["objectives"][0].pop("position"),
+            lambda m: m["objectives"][0].__setitem__("position", [2000.0, 2000.0]),
+            lambda m: m["objectives"][0].__setitem__("position", list(_map(real_maps)["water"]["pond"]["center"])),
+            lambda m: m["objectives"][0].__setitem__("position", list(m["objectives"][1]["position"])),
+            lambda m: m["objectives"][0].__setitem__("position", list(_site(real_maps, "village_outskirts")["staging_center"])),
+            lambda m: m["objectives"][0].__setitem__("enemy_positions", "bad"),
+            lambda m: m["objectives"][0].__setitem__("enemy_positions", [[2000.0, 2000.0]]),
+            lambda m: m["objectives"][0].__setitem__("enemy_positions", [m["objectives"][0]["position"]]),
+            lambda m: m["objectives"][0].__setitem__("enemy_positions", [list(_site(real_maps, "village_outskirts")["staging_center"])]),
+            lambda m: next(o for o in m["objectives"] if o["kind"] == "clear").__setitem__("enemy_positions", [[-680.0, 440.0]]),
+        ]
+        for mutate in mutations:
+            bad = copy.deepcopy(real_missions)
+            mutate(_mission(bad))
+            with pytest.raises(ValidationFailedError):
+                validate_missions(bad, maps=real_maps, enemies=real_enemies, eras=real_eras)
+        defend_mutations = [
+            lambda m: next(o for o in m["objectives"] if o["kind"] == "defend").pop("duration_seconds"),
+            lambda m: next(o for o in m["objectives"] if o["kind"] == "defend").__setitem__("duration_seconds", 0.0),
+        ]
+        for mutate in defend_mutations:
+            bad = copy.deepcopy(real_missions)
+            mutate(bad["wwii_strongpoint"])
+            with pytest.raises(ValidationFailedError):
+                validate_missions(bad, maps=real_maps, enemies=real_enemies, eras=real_eras)
+
+    def test_cross_validation_optional_camp_and_objective_edge_cases(
+        self, real_missions, real_maps, real_enemies, real_eras
+    ):
+        valid = copy.deepcopy(real_missions)
+        del valid["wwii_patrol"]["camp"]["spawn_positions"]
+        validate_missions(valid, maps=real_maps, enemies=real_enemies, eras=real_eras)
+        valid = copy.deepcopy(real_missions)
+        valid["wwii_patrol"]["camp"]["safe_radius"] = 30.0
+        validate_missions(valid, maps=real_maps, enemies=real_enemies, eras=real_eras)
+        invalid_mutations = [
+            lambda m: m["camp"].__setitem__("safe_radius", 24.0),
+            lambda m: m["camp"].__setitem__("description", "short"),
+            lambda m: m["camp"].__setitem__(
+                "spawn_positions",
+                m["camp"]["spawn_positions"] + m["camp"]["spawn_positions"][:3],
+            ),
+            lambda m: m["camp"]["spawn_positions"].__setitem__(1, m["camp"]["spawn_positions"][0]),
+            lambda m: m["objectives"][0].pop("label"),
+            lambda m: m["objectives"][0].__setitem__(
+                "enemy_positions", [m["objectives"][0]["enemy_positions"][0]] * 7
+            ),
+            lambda m: m["objectives"][0]["enemy_positions"].__setitem__(
+                0, [m["objectives"][0]["position"][0] + 40.0, m["objectives"][0]["position"][1]]
+            ),
+            lambda m: m["objectives"][0]["enemy_positions"].__setitem__(
+                1, list(m["objectives"][0]["enemy_positions"][0])
+            ),
+            lambda m: m["objectives"][-2].__setitem__(
+                "position", [m["objectives"][-2]["position"][0] + 1.0, m["objectives"][-2]["position"][1]]
+            ),
+        ]
+        for mutate in invalid_mutations:
+            bad = copy.deepcopy(real_missions)
+            mutate(_mission(bad))
+            with pytest.raises(ValidationFailedError):
+                validate_missions(bad, maps=real_maps, enemies=real_enemies, eras=real_eras)
+
+    def test_cross_validation_wrong_objective_count_or_template_kind_rejected(
+        self, real_missions, real_maps, real_enemies, real_eras
+    ):
+        bad = copy.deepcopy(real_missions)
+        _mission(bad)["objectives"] = _mission(bad)["objectives"][:2]
+        with pytest.raises(ValidationFailedError):
+            validate_missions(bad, maps=real_maps, enemies=real_enemies, eras=real_eras)
+        bad = copy.deepcopy(real_missions)
+        _mission(bad)["objective_template"][0] = "recon"
+        with pytest.raises(ValidationFailedError):
+            validate_missions(bad, maps=real_maps, enemies=real_enemies, eras=real_eras)
+        bad = copy.deepcopy(real_missions)
+        _mission(bad)["objective_template"][-1] = "capture"
+        with pytest.raises(ValidationFailedError):
+            validate_missions(bad, maps=real_maps, enemies=real_enemies, eras=real_eras)
+
+    def test_road_and_water_clearance_helpers_reject_blocked_objective_positions(
+        self, real_missions, real_maps, real_enemies, real_eras
+    ):
+        # Put a secondary objective directly on a main road and on the pond.
+        bad = copy.deepcopy(real_missions)
+        road = _map(real_maps)["roads"][0]
+        midpoint = [(road["from"][0] + road["to"][0]) * 0.5, (road["from"][1] + road["to"][1]) * 0.5]
+        _mission(bad)["objectives"][0]["position"] = midpoint
+        with pytest.raises(ValidationFailedError):
+            validate_missions(bad, maps=real_maps, enemies=real_enemies, eras=real_eras)
+
     def test_cross_validation_too_many_enemies(self, real_missions, real_maps, real_enemies, real_eras):
         _mission(real_missions)["enemy_ids"] = ["german_soldier"] * 6
         with pytest.raises(ValidationFailedError):

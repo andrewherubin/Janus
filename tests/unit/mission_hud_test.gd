@@ -540,7 +540,7 @@ func test_contextual_prompt_states_key_glyph_and_progress() -> void:
 		"objective_description": "Capture the objective",
 		"objective_completed": false,
 	})
-	assert_eq(str(secure["text"]), "Hold to secure: Capture the objective")
+	assert_eq(str(secure["text"]), "Hold to seize: Capture the objective")
 	assert_eq(str(secure["key"]), "E")
 
 	var holding := MissionHudScript.format_prompt({
@@ -1134,6 +1134,80 @@ func test_marker_clamp_avoids_corner_hud_clusters_at_supported_resolutions() -> 
 		var centered := Vector2(viewport.x * 0.5, viewport.y * 0.5)
 		assert_eq(MissionHudScript.clamp_marker_position(centered, viewport), centered, "on-screen markers are not moved")
 		assert_eq(MissionHudScript.clamp_marker_position(centered, Vector2.ZERO), centered)
+
+
+func test_varied_objective_kinds_optional_tracker_prompts_and_side_marker() -> void:
+	var objectives: Array = [
+		{"kind": "clear", "description": "Clear checkpoint", "completed": false, "gate_remaining": 3},
+		{"kind": "retrieve", "description": "Optional intel", "completed": false, "optional": true},
+		{"kind": "destroy", "description": "Sabotage cache", "completed": false},
+		{"kind": "defend", "description": "Hold observation post", "completed": false},
+		{"kind": "recon", "description": "Signal report", "completed": false},
+		{"kind": "capture", "description": "Seize square", "completed": false},
+		{"kind": "extract", "description": "Extract", "completed": false},
+	]
+	var status := MissionHudScript.objective_status(objectives, 0, false)
+	assert_eq(str(status["heading"]), "OBJ 1/7")
+	assert_eq(str(status["detail"]), "3 HOSTILES LEFT")
+	assert_eq(status["accent"], MissionHudScript.COLOR_AMBER)
+	objectives[0]["completed"] = true
+	status = MissionHudScript.objective_status(objectives, 0, false)
+	assert_eq(str(status["heading"]), "OBJ 3/7", "optional side objective should not become the active required objective")
+	assert_true(str(status["detail"]).contains("1 COMPLETE"))
+	assert_true(str(status["text"]).contains("Sabotage cache"))
+	var plan := MissionHudScript.marker_plan(objectives, 2, false)
+	assert_true(bool((plan["obj_2"] as Dictionary)["show"]))
+	assert_eq(str((plan["obj_2"] as Dictionary)["text"]), "OBJ 3")
+	assert_false(bool((plan["obj_0"] as Dictionary)["show"]))
+	assert_true(bool((plan["obj_1"] as Dictionary)["show"]), "optional side objective should show a side marker")
+	assert_eq(str((plan["obj_1"] as Dictionary)["text"]), "SIDE")
+	var clear_prompt := MissionHudScript.format_prompt({
+		"near_objective": true, "objective_kind": "clear", "objective_description": "Clear checkpoint",
+		"objective_gate_remaining": 3,
+	})
+	assert_eq(str(clear_prompt["text"]), "Clear the objective area first (3 left)")
+	var secure_prompt := MissionHudScript.format_prompt({
+		"near_objective": true, "objective_kind": "secure", "objective_description": "Secure farmhouse",
+		"objective_gate_remaining": 2,
+	})
+	assert_eq(str(secure_prompt["text"]), "Clear the area defenders first (2 left)")
+	var destroy_prompt := MissionHudScript.format_prompt({
+		"near_objective": true, "objective_kind": "destroy", "objective_description": "Sabotage cache",
+	})
+	assert_eq(str(destroy_prompt["text"]), "Hold to plant charge on: Sabotage cache")
+	var destroy_holding := MissionHudScript.format_prompt({
+		"near_objective": true, "objective_kind": "destroy", "objective_description": "Sabotage cache",
+		"holding_objective": true, "hold_percent": 35,
+	})
+	assert_eq(str(destroy_holding["text"]), "Planting charge: Sabotage cache (35%)")
+	var recon_prompt := MissionHudScript.format_prompt({
+		"near_objective": true, "objective_kind": "recon", "objective_description": "Signal report",
+	})
+	assert_eq(str(recon_prompt["text"]), "Hold to signal from: Signal report")
+	var retrieve_prompt := MissionHudScript.format_prompt({
+		"near_objective": true, "objective_kind": "retrieve", "objective_description": "Recover intel",
+	})
+	assert_eq(str(retrieve_prompt["text"]), "Hold to recover: Recover intel")
+	var defend_prompt := MissionHudScript.format_prompt({
+		"near_objective": true, "objective_kind": "defend", "objective_description": "Hold observation post",
+		"defend_progress": 0.0, "defend_duration": 8.0,
+	})
+	assert_eq(str(defend_prompt["text"]), "Hold the position for 8s")
+	var defend_holding := MissionHudScript.format_prompt({
+		"near_objective": true, "objective_kind": "defend", "objective_description": "Hold observation post",
+		"defend_progress": 3.0, "defend_duration": 8.0,
+	})
+	assert_eq(str(defend_holding["text"]), "Holding position: 3s / 8s")
+	# Optional objective still incomplete when all required objectives are done.
+	var entries: Array = [
+		{"kind": "clear", "description": "Clear", "completed": true},
+		{"kind": "retrieve", "description": "Optional intel", "completed": false, "optional": true},
+		{"kind": "extract", "description": "Extract", "completed": true},
+	]
+	status = MissionHudScript.objective_status(entries, 0, true)
+	assert_eq(str(status["heading"]), "EXTRACT")
+	assert_true(str(status["detail"]).contains("2/2"))
+	assert_true(str(status["detail"]).contains("1 SIDE"))
 
 
 func test_extraction_marker_uses_pad_world_position() -> void:

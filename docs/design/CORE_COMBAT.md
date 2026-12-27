@@ -269,15 +269,17 @@ Enemy-local hit shapes (target origin at capsule center, ~0.7 m above feet):
   apply; ambient actors are not mission targets and cannot hurt or be hurt by
   the player (friendly fire stays disabled).
 - Mission defenders (`mission._enemies`) use bounded local aggro/leash:
-  32-52 m aggro radius, 58 m assault-position leash, local post hold/patrol
-  when not engaged, 9 s alert from player gunfire within 42 m only, and
-  return/reset when the player leaves the leash. Counterattack wave units
-  advance toward the captured position within a 76 m leash. They no longer
-  beeline across the map from far sectors.
-- Mission force remains the sole player-projectile target set; the 18-defender
-  local assault garrison plus optional 4/5/6 defense waves are scoped to the
-  mission sector and objective completion never depends on map-wide ambient
-  groups.
+  32-52 m aggro radius, 46 m objective leash (68 m final assault leash), local
+  post hold/patrol when not engaged, 9 s alert from player gunfire within 42 m
+  only (suppressed for gunfire originating inside the allied camp safe radius),
+  and return/reset when the player leaves the leash. Enemies cannot aggro,
+  perceive or fire on players inside the 32 m allied camp safe radius and their
+  desired movement is clamped outside it. Counterattack wave units advance
+  toward the final captured key position within a 76 m leash.
+- Mission force remains the sole player-projectile target set; the local
+  per-objective defender squads + 12-defender final key garrison (25-26 enemies
+  total per mission) plus optional 4/5/6 defense waves are scoped to the mission
+  sector and objective completion never depends on map-wide ambient groups.
 - Mission garrison defenders also use deterministic `EnemyAIRules` roles
   (infantry/leader/gunner), local perception states (patrol/alert/search/engage/
   regroup), FOV/LOS checks, bounded cover probing/peek/regroup/withdraw and
