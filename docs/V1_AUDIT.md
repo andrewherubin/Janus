@@ -1,15 +1,56 @@
 # Janus V1 Audit
 
-**Status:** Audit complete; findings drive `docs/V1_BACKLOG.md`
-**Audit date:** 2026-12-26
-**Baseline:** `main` at commit `11a4ef8` (VERSION `0.1.0-playtest.9`)
-**Method:** static code/content/doc review, automated test inventory, CI/asset/tooling inspection. No real-window visual QA, physical mouse playtest, audio listening test, or 2-PC LAN test was performed for this audit.
+**Status:** Audit complete; refreshed truth pass 2026-12-27; findings drive `docs/V1_BACKLOG.md`
+**Audit date:** 2026-12-26 (historical baseline); truth-pass refresh 2026-12-27
+**Baseline:** original audit `main` at commit `11a4ef8` (VERSION `0.1.0-playtest.9`); truth pass `main` at `562395f` (`VERSION 0.1.0-playtest.16`) plus `feat/release-qa-docs` docs/QA/release slice.
+**Method:** static code/content/doc review, automated test inventory, CI/asset/tooling inspection plus local Python/GDScript/ENet-smoke/release/Windows-script fixture runs for the truth pass. No real-window visual QA on reference hardware, physical mouse playtest, audio listening test (audio absent), or real 2-PC LAN test has been completed; those remain pending as recorded in `docs/PLAYTEST.md` and `docs/V1_BACKLOG.md`.
 
-> Note: at audit time, three follow-up branches were in flight from the previous request:
-> `fix/updater-background-flow` (hidden updater launch), `feat/realistic-scenes`
-> (realism pass), and `feat/recruit-3d-ux-revamp` (3D recruits/UI revamp). They may
-> close parts of the findings below, but they do not by themselves satisfy the V1
-> experience target or the full backlog.
+> **Historical note:** the findings below describe the 2026-12-26 baseline.
+> Many were partially or substantially addressed by merged work through
+> `562395f`. See **Truth-Pass Refresh (2026-12-27)** immediately below for
+> current per-finding status and evidence; `docs/V1_BACKLOG.md` carries
+> per-item checkboxes/status. The original audit findings are kept for
+> historical context and are not current claims.
+
+## Truth-Pass Refresh (2026-12-27)
+
+Current baseline: `main` at `562395f` (`VERSION 0.1.0-playtest.16`) plus the
+`feat/release-qa-docs` slice (updater/installer release verification + rollback,
+local QA/diagnostics helper, truth docs/site). The game is a **playable early
+playtest slice**, not V1-complete. Remaining manual validation is tracked in
+`docs/PLAYTEST.md` and `docs/RELEASE_CHECKLIST.md`; user-facing gaps are in
+`docs/KNOWN_ISSUES.md`.
+
+| Original finding | Current status (2026-12-27) | Evidence / remaining gap |
+|---|---|---|
+| AUD-01 safe insertion/staging/phase flow | **Partial** | Data-defined insertion/staging/objective/extraction anchors, staging clusters/signs, briefing overlay, bounded enemy aggro; no explicit mission phase state machine, safe-zone damage/trigger gating, or fade/warp/exfil sequence (V1-010..015 open). |
+| AUD-02 living battlefield feel | **Partial** | Shared 1 km elevation battlefield with 4 sectors/weather presets, CC0 PBR environment assets/interiors/colliders, deterministic ambient two-sided squads/firefights/tracers/smoke/searchlights/patrols + host snapshots, 4 mission contracts; no audio, flares/aircraft, or manual GPU visual QA (V1-022..029 partial; V1-030..035 open). |
+| AUD-03 no audio/music/SFX | **Still open** | Zero audio players/assets in `game/src` on this branch; Settings has no volume/mute. In-flight audio work is not counted until merged/verified. |
+| AUD-04 combat/AI prototypes | **Partial** | Real projectile ballistics (speed/gravity/drag/travel-time swept hits), recoil/spread/ADS, shotgun pellets, body-zone damage, range falloff, telegraphed deterministic-accuracy enemy bursts, bounded local aggro/leash, counterattack waves, movement/crouch/jump/view-motion; **missing** NavMesh/pathfinding, cover/squad tactics, full player-side revive/armor parity, fire-mode selector/reserve pools, equipment effects, manual feel QA (V1-040..049). |
+| AUD-05 invariants not enforced in runtime | **Partial** | VERSION handshake + late-join rejection fixed/tested; host-authoritative fire/reload/projectile damage/objective/defense RPCs implemented; friendly fire/permadeath/no-regen core tests pass. **Gap:** mission `_host_revive_player()` does not enforce Support-only class or `REVIVE_HEALTH_COST`; host validation for all RPCs/negative tests incomplete; disconnect/host-loss behavior lacks dedicated integration tests (V1-042/081/082/088 open). |
+| AUD-06 no progression/economy loop | **Partial** | Contract-scaled XP rewards, player XP/levels, specialization XP-bonus unlocks, Results breakdown, persisted/claimed reward summaries and parity fixtures implemented/tested. **Gap:** equipment/inventory/requisition/loot economy and equipment mission effects/specialization selection remain unimplemented (V1-063 open). |
+| AUD-07 shallow disconnected content | **Partial** | 4 WWII missions across 4 sectors on one shared 1 km map, distinct sites/weather/enemy compositions/descriptions, contract->mission binding, assault/defense data blocks; **missing** additional data-driven objective kinds/encounter scripts/patrol tables, JSON schemas; ancient/medieval remain deferred data only (V1-004/046/060/065). |
+| AUD-08 arcade/prototype visuals | **Partial** | Forward+ renderer (ADR-0005), generated weathered PBR textures + character PBR sets, committed CC0 environment models/assets, terrain elevation/seam, weather/sky/fog/particles/decals, procedural+rigged character animation/hand-held weapons, enterable buildings; manual reference-GPU visual/performance QA still pending (V1-020/021/028 done; V1-022..029 partial/QA). |
+| AUD-09 thin UX/onboarding/settings/accessibility | **Partial** | Rigged 3D character previews in menu/recruit screens, shared command-post UI theme + screen-by-screen revamp, compact HUD, tooltips/guidance, mouse sensitivity/fullscreen settings; **missing** tutorial/training deployment, key rebinding, volume/audio/video/FOV/subtitles/UI-scale/high-contrast/reduced-motion options, full accessibility pass and manual visual QA (V1-067/072..079/099 open/partial). |
+| AUD-10 partial/unvalidated multiplayer | **Partial** | Real ENet lobby/join/version-check/lock-in/start, late-join rejection, host-authoritative mission/combat/objective RPCs and snapshots, automated lobby+mission smokes; **missing** full replication/interpolation/prediction, appearance sync, reconnect (deferred by ADR-0003 but lobby copy not clear), multi-client mission soak, manual 2-PC LAN sign-off (V1-081..088). |
+| AUD-11 updater gaps | **Substantially addressed; manual smoke pending** | Hidden-window async check/apply/relaunch, progress/status/stale-timeout handling, versioned release ZIP+manifest+`SHA256SUMS.txt`, updater/installer checksum+manifest verification, backup/rollback of overwritten files, dirty-git guard/`-Force`, no `git reset --hard`, documented main-archive fallback with warning, local saves untouched. Pending: real published release asset, clean-PC install and installed-copy self-update/relaunch/rollback smoke, uninstall/repair (V1-090 done; V1-091..094 partial). |
+| AUD-12 distribution/save/recovery polish | **Partial** | Deterministic release builder/verifier + installer/updater release consumption + rebuilt `site/Janus-Setup.exe`; truth-first site/download docs; local `tools/playtest_check.py save/release/checks/checklist` diagnostics, save backup/recovery; single-profile policy documented. **Missing:** published release assets, in-game profile/reset/recovery/diagnostic UI, clean-PC install/uninstall/repair smoke, measured min-spec/perf baseline (V1-092/093/095 open; V1-098 docs done). |
+| AUD-13 mission.gd monolith | **Partial** | Data/terrain/layout/runtime helper modules exist (`ContentService`, `MissionLayout`, `TerrainHeight`, `BattlefieldRuntime`, asset libraries), but `game/src/ui/mission.gd` is still ~11.1k lines and owns world/site/combat/net/HUD glue (V1-018 open). |
+| AUD-14 QA/CI/test gaps | **Partial** | Strong Python pytest + branch coverage >=95% gate + deterministic harness + GDScript suite (348 tests/39 files baseline) + real headless ENet lobby/mission smokes + structural asset/world/perf-budget tests + release build/verify + new Windows `windows-scripts` CI job (PowerShell parse, installer compile, tool tests incl. Windows updater fixture rollback/fallback) + local QA helper. **Missing:** GDScript lint/format/coverage tooling, gameplay input replay, long-session soak/memory checks, measured frame-time/GPU baseline, manual 2-PC LAN/GPU/audio QA (V1-027/086/096/097/099 open/partial). |
+| AUD-15 doc drift | **Mostly fixed in docs; residual code comments** | README/V1_AUDIT/V1_BACKLOG/CURRENT_STATE/CHANGE_MAP/COMMANDS/NET_SMOKE/PLAYTEST/KNOWN_ISSUES/RELEASE_* and site refreshed truthfully; `CURRENT_STATE` no longer claims Cold War/Modern. Residual stale comments in `mission.gd` ("skeleton") and `session_net.gd` ("not implemented") plus stale design-doc status headers remain for code/doc owners (V1-002 stays open until fixed). |
+
+**Current baseline snapshot (2026-12-27):** Python rules/loaders/save/net/app
+core + parity fixtures/coverage gate; Godot 4.8 client with Boot/Hub/Armory/
+Lobby/Mission/Results/Settings, 4 WWII missions on shared 1 km elevation map
+with weather/environment assets/interiors/ambient battle, real projectile
+combat & telegraphed enemy fire, local saves/backups, contracts/rewards/XP/
+unlock loop, ENet lobby+mission smokes; versioned release build/verify +
+verified updater/installer release flow with rollback/fallback; local QA/save
+diagnostics tool + truth docs/site. Not yet complete: audio, onboarding,
+settings/rebinding/accessibility depth, advanced AI/cover/squad roles,
+equipment economy, additional objective kinds, full co-op replication/
+reconnect, real 2-PC LAN sign-off, clean-PC installer/update smoke,
+reference-GPU performance/visual QA, long-session soak/input replay.
 
 ## 1. Executive Summary
 
@@ -103,7 +144,7 @@ The following is the acceptance bar the backlog is built around:
 - $0 recurring cost.
 - No placeholder/stub production code; implemented claims are tested.
 
-## 3. Current Baseline Snapshot
+## 3. Baseline Snapshot at Original Audit (2026-12-26; historical)
 
 | Area | Current state | Evidence | Verdict |
 |---|---|---|---|
@@ -119,7 +160,7 @@ The following is the acceptance bar the backlog is built around:
 | Updater/installer/Pages | 2-step updater, status file, auto-relaunch, hidden-window work in flight; single-exe bootstrapper | `boot.gd`, `update.ps1`, `Installer.cs` | **Working but rough** |
 | Engineering/CI | Python lint/compile/guardrails, coverage, multiplayer harness, Godot tests, ENet smoke, Pages deploy, PR gates | `.github/workflows/ci.yml` | **Strong** |
 
-## 4. Findings
+## 4. Findings (original audit; see Truth-Pass Refresh above for current status)
 
 Severity: **P0** = V1 blocker; **P1** = major V1 requirement; **P2** = quality/risk.
 
@@ -369,7 +410,7 @@ Specific gaps found:
 - Good foundation to scale: deterministic OBJ/MTL generator, headless Godot
   tests, guardrails, and clear invariant docs.
 
-## 6. Gap Summary vs. V1 Target
+## 6. Gap Summary vs. V1 Target (at original audit; see Truth-Pass Refresh for current)
 
 | V1 pillar | Current reality | Required for V1 |
 |---|---|---|

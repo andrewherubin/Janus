@@ -8,6 +8,15 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+if ($PSVersionTable.PSEdition -eq "Desktop") {
+    $desktopModules = @()
+    if ($env:SystemRoot) { $desktopModules += (Join-Path $env:SystemRoot "system32\WindowsPowerShell\v1.0\Modules") }
+    if ($env:ProgramFiles) { $desktopModules += (Join-Path $env:ProgramFiles "WindowsPowerShell\Modules") }
+    if ($desktopModules.Count -gt 0) {
+        $env:PSModulePath = ($desktopModules -join ";")
+    }
+}
+
 function Write-Step([string]$Message) {
     Write-Host ""
     Write-Host "==> $Message" -ForegroundColor Cyan
@@ -26,12 +35,27 @@ function Fail([string]$Message) {
     exit 1
 }
 
+function Get-Sha256Hex([string]$Path) {
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $stream = [System.IO.File]::OpenRead($Path)
+        try {
+            $digest = $sha.ComputeHash($stream)
+            return ([System.BitConverter]::ToString($digest)).Replace("-", "").ToLowerInvariant()
+        } finally {
+            $stream.Dispose()
+        }
+    } finally {
+        $sha.Dispose()
+    }
+}
+
 function Get-ShortcutIconPath([string]$Root) {
     # Use a content-hashed filename so Windows does not reuse a stale icon cache entry.
     $iconPath = Join-Path $Root "game\assets\janus.ico"
     if (-not (Test-Path -LiteralPath $iconPath)) { return "" }
     try {
-        $hash = (Get-FileHash -LiteralPath $iconPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        $hash = Get-Sha256Hex $iconPath
         $stamp = $hash.Substring(0, [Math]::Min(16, $hash.Length))
         $base = [Environment]::GetFolderPath("LocalApplicationData")
         if (-not $base) { $base = $Root }

@@ -20,6 +20,68 @@ manual movement feel QA, manual ADS sight-picture QA, manual QA of the 1 km shar
 This file is the single source of truth for what is implemented. Do not claim
 anything beyond this list without adding code and passing tests.
 
+
+## Release/Updater Truth, Rollback, and Local QA (Implemented, Manual Sign-Off Pending)
+
+- **Updater release flow (`update.ps1`):** resolves the remote `VERSION` and
+  prefers the versioned release asset
+  (`releases/download/v<version>/Janus-<version>.zip` + manifest +
+  `SHA256SUMS.txt`), verifies package/manifest SHA-256, manifest schema/version/
+  package metadata, and every manifest file hash before applying. Overwritten
+  files are backed up to a temp transaction directory and restored on any
+  apply/verification failure (`Update failed; previous files were restored`).
+  Clean git installs fall back to `git pull --ff-only`; if a release asset is
+  unavailable (or git pull fails), a documented main-archive fallback applies
+  with the same backup/rollback and no checksum warning. The update path never
+  runs `git reset --hard`; dirty git installs cancel unless `-Force` is passed,
+  and even then only overlay files without resetting git. Preserves `.git`,
+  `.venv`, `.godot`, and `tools/godot`; local saves live outside the install
+  folder (`%APPDATA%\Godot\app_userdata\Janus`) and are untouched. Status JSON
+  reports progress/errors/rollback and the final `source` (`release:<version>`,
+  `git`, or `main_archive_fallback`). `-SkipPostSteps` exists for fixture tests.
+- **Installer (`tools/installer/Installer.cs`, rebuilt to
+  `site/Janus-Setup.exe`):** looks up remote `VERSION`, downloads/verifies the
+  same versioned release package + manifest + checksums, backs up/rolls back
+  overwritten game files on apply failure, preserves local runtime dirs, and
+  falls back to the main archive with a clear warning when no release artifact
+  is published. Manual clean-PC/uninstall/repair smoke remains pending.
+- **Local QA/diagnostics (`tools/playtest_check.py`):** stdlib-only, offline,
+  no telemetry. `checks` runs verify/test/coverage/harness/release
+  build+verify and (when Godot 4.8 is found or `--godot`/`GODOT_BIN` is given)
+  Godot tests + ENet lobby/mission smokes, summarizing PASS/FAIL/SKIP;
+  `release` builds/verifies release artifacts; `save` inspects local
+  save/journal/backups (read-only, `--json`), exports a local backup copy
+  (`--backup-out`), and restores the newest valid backup over a corrupt
+  `save.json` while preserving `save.json.corrupt-<timestamp>` (`--recover`);
+  `checklist` prints manual QA items and local paths.
+- **Truth docs & site:** `docs/PLAYTEST.md` (install/update, controls, automated
+  commands, local save/log/diagnostic paths, manual checklists for
+  mouse/focus, combat, installer/update, saves, 2-PC LAN, reference-GPU
+  perf/visuals, accessibility, audio listening), `docs/KNOWN_ISSUES.md`,
+  `docs/RELEASE_CHECKLIST.md`, `docs/RELEASE_NOTES.md`, updated
+  README/V1_AUDIT/V1_BACKLOG with per-item truth status, and
+  `site/index.html` displays the current `VERSION` with an early-playtest
+  notice, known gaps, controls, save path, and download/update caveats.
+- Evidence: `game/tests/unit/tools/test_updater_scripts.py` (script contracts +
+  PowerShell syntax parse + Windows local-fixture tests for verified release
+  apply, tamper rejection, rollback, and main-archive fallback),
+  `game/tests/unit/tools/test_playtest_check.py` (save inspection/recovery/
+  backup, path defaults, injected gate runs, release CLI, checklist),
+  `game/tests/unit/tools/test_build_release.py`,
+  `game/tests/unit/tools/test_release_docs.py` (site/README/docs version/truth
+  links), `game/tests/unit/tools/test_launch_scripts.py`; CI `windows-scripts`
+  job runs PowerShell/installer compile/tool tests on `windows-latest`, and
+  `static` builds+verifies a release package. **Local truth-pass run
+  (2026-12-27):** `verify` PASS; Python `601 passed`; coverage `96.48%` branch
+  PASS; multiplayer harness 5/5 PASS; Godot 4.8 `--import` + GDScript
+  `348 passed / 39 files`; ENet lobby + mission smokes PASS; release
+  build+verify (648 files) PASS; PowerShell parser checks, `csc.exe` installer
+  rebuild (`site/Janus-Setup.exe`), Windows updater fixture tests
+  (apply/tamper/rollback/fallback), and hidden-launch marker smoke PASS.
+  Remaining manual gaps: published GitHub release assets, clean-PC installer,
+  full self-update + auto-relaunch on an installed copy, 2-PC LAN,
+  reference-GPU perf/visual QA, and audio listening QA (audio absent).
+
 ## New-Player Onboarding, Contextual Help, Profile/Diagnostics & Narrative Voice (Implemented)
 
 - **Skippable first-run onboarding / field manual:** `game/src/rules/story_copy.gd`
@@ -258,16 +320,17 @@ anything beyond this list without adding code and passing tests.
 ## Partial / Not Implemented Yet
 
 - **Full co-op gameplay replication/reconnect:** basic position/yaw sync and host snapshots exist, but interpolation/prediction, full combat replication, mid-mission disconnect freeze/removal semantics, late-session reconnect state sync, and matchmaking are not implemented. Automated headless ENet smoke passes; a real 2-PC LAN playtest has not been completed.
-- **Content breadth:** WWII has 4 playable mission records (`wwii_patrol`, `wwii_strongpoint`, `wwii_supply_raid`, `wwii_woodland_ambush`) bound to 4 distinct sectors on one shared 1 km map (`game/data/maps.json`), with per-mission site/insertion/objectives/extraction/enemy composition/spawns/weather/setting and objective descriptions. Objective template *kinds* remain the existing `capture`/`eliminate`/`extract` (additional data-driven objective kinds/interactions from V1-004/V1-046 and encounter/prefab scripting are still pending). Ancient/Medieval eras exist in `eras.json` but have no playable mission content (contract generation falls back cleanly when an era has no missions).
-- **Enemy AI:** bounded local roles/perception/cover/regroup/suppression behavior implemented with deterministic rules; no NavMesh/pathfinding, squad flanking pathing, destructible cover, or enemy projectile ballistics remain.
-- **Installed updater end-to-end smoke:** hidden launcher/status/check mechanics are covered by automated tests and local marker/fixture runs; a full self-update + auto-relaunch against a real installed copy still requires manual playtest verification. Versioned release artifacts with manifest/checksums can now be built and verified locally (`tools/build_release.py`), but the installer (`site/Janus-Setup.exe`/`tools/installer/Installer.cs`) still fetches the `main` archive and `update.ps1` does not yet consume the release ZIP/checksum/manifest feed; that integration and install smoke remain V1-092 follow-up work.
+- **Content breadth:** WWII has 4 playable mission records (`wwii_patrol`, `wwii_strongpoint`, `wwii_supply_raid`, `wwii_woodland_ambush`) bound to 4 distinct sectors on one shared 1 km map (`game/data/maps.json`), with per-mission site/insertion/objectives/extraction/enemy composition/spawns/weather/setting and objective descriptions. Objective template *kinds* remain `capture`/`extract` (plus legacy eliminate); additional data-driven objective kinds/interactions from V1-004/V1-046 and encounter/prefab scripting are pending. Ancient/Medieval eras exist in `eras.json` but have no playable mission content. A 2 km historical map expansion is in flight in a separate worktree, not yet merged.
+- **Enemy AI:** bounded local role profiles (infantry/leader/gunner), perception states (`patrol/alert/search/engage/regroup`), local cover candidate/peek/advance/regroup/withdraw and suppression behavior implemented with deterministic rules; no NavMesh/pathfinding, squad pathing, destructible cover or enemy projectile ballistics yet.
+- **Combat feel/balance manual QA:** deterministic recoil/spread/bias, projectile speed/gravity/drop/drag travel-time simulation, swept zone hits, host fire-request validation, data-driven fire modes/reserve pools/partial reloads, ADS sight-picture/scope-overlay/hit-marker readability, enemy aim telegraph/accuracy/burst fairness, role/perception/cover/suppression + whiz-by feedback, sprint-to-fire and conditional enemy labels exist and are tested, but physical-mouse feel, cover-peek/suppression QA, projectile/tracer readability, headshot feedback timing and per-weapon TTK/co-op fireplay across missions still need manual playtest tuning (V1-041/V1-048/V1-049); bullet penetration/ricochet and enemy projectile ballistics remain pending.
+- **Installed updater/installer end-to-end smoke:** hidden launcher/status/check mechanics, release packaging, checksum/manifest verification, non-destructive backup/rollback, updater/installer release-preference, and Windows PowerShell fixture tests pass; a full self-update + auto-relaunch against a real installed copy and a clean-PC `site/Janus-Setup.exe` install/uninstall/repair smoke still require manual verification. `tools/build_release.py` builds/verifies versioned release artifacts locally and `update.ps1`/`Installer.cs` prefer verified release assets with a clearly reported main-archive fallback when no release is published; actual published release assets remain a release-process step (see `docs/RELEASE_CHECKLIST.md`).
 - **Economy/equipment/specialization depth:** V1-063 inventory/requisition/currency/loot rewards and equipment mission effects are not implemented; specialization unlocks currently grant documented stacking +5%/+10% mission-XP bonuses with unlock/progress visibility only (no specialization selection UI or active abilities). Manual visual/UX QA of the new reward/progression debrief and Hub/Armory progress labels is still pending.
-- **Audio/music/SFX:** not included (focus is gameplay feel and visual clarity).
-- **Runtime flags parser, debug overlay, JSON Schema files under `game/schemas/`:** not implemented; loaders validate inline.
+- **Audio/music/SFX:** not included yet (an audio/settings/accessibility pass is in flight in a separate worktree, not yet merged). Settings currently exposes mouse sensitivity and fullscreen only (no key rebinding/volume/FOV/resolution/vsync/graphics quality/subtitles/UI scale/accessibility options). Onboarding is a skippable Field Manual card overlay + replayable help/contextual hints, not a separate guided 3D training range; manual onboarding/visual QA remains pending.
+- **Runtime flags parser, debug overlay, JSON Schema files under `game/schemas/`:** not implemented; loaders validate inline. Diagnostics are covered by the new in-game Profile / Saves & Diagnostics screen and local `tools/playtest_check.py` (local JSON only, no telemetry); broader corrupt-content/network/install error UI remains pending.
+- **Runtime co-op revive parity:** mission `_host_revive_player()` still revives any downed peer without enforcing Support-only/`REVIVE_HEALTH_COST`; documented in `docs/KNOWN_ISSUES.md` and V1-042.
+- **Stale code comments/docs drift:** docs reflect current behavior, but a few stale comments remain in `game/src/ui/mission.gd` and `game/src/net/session_net.gd`; fix alongside the next mission/net patch.
 - **GDScript/Godot coverage tooling:** not implemented; the 95% branch coverage gate measures Python `game/src` only. GDScript correctness is covered by the 370-test suite (42 files) and ENet smoke.
-- **Enemy AI:** bounded post-hold/perception/cover/regroup/withdraw/strafe/ranged burst/contact behavior with role data, telegraph/accuracy/distance rules and suppression remains local; no NavMesh pathfinding, destructible cover, or squad pathing remains.
-- **Combat feel/balance manual QA:** deterministic recoil/spread/bias, projectile speed/gravity/drop/drag travel-time simulation, swept zone hits, host fire-request validation, fire-mode selector/reserve pools/partial reloads, ADS sight-picture/scope-overlay/hit-marker readability, enemy aim telegraph/accuracy/burst fairness, role/perception/cover/suppression feedback, sprint-to-fire and conditional enemy labels now exist and are tested, but physical-mouse recoil feel, projectile streak/drop readability, headshot feedback timing, cover-cover peek QA, and per-weapon TTK/co-op fireplay across missions still need manual playtest tuning (V1-041/V1-048/V1-049); enemy projectile ballistics and bullet penetration/ricochet remain pending.
-- **Visual polish:** the playable mission now runs on Forward+ (Vulkan desktop, mobile profile configured) with four weather presets (`overcast_dawn`/`mud_rain`/`dusk_ember`/`misty_dawn`) on a shared 1 km battlefield of four mission sectors with deterministic playable elevation (-3.7..+29.4 m; 8 m-grid heightfield mesh + trimesh collision, rolling relief/20 m strongpoint ridge/village rise/flat depot yard/woodland terrace/pond basin, graded roads/site pads, terrain-grounded roads/water/craters/scatter/spawns/props): custom overcast sky shader (layered drifting clouds, horizon light break, haze sun glow, distant fire glow), 1536 m outer heightfield terrain with trimesh collision/ridges/landmark seating/distant forest, world-space terrain shader (grass/mud/dirt blend, macro variation, wetness/puddles, distance tint), water shader pond/creek/field puddles/crater pools with ripples/rain rings, sunken lane/embankments, 20 authored + 28 seeded shell craters, crops/hedgerow field boundaries/pond reeds, horizon fire glows, 3 searchlights, bird flock, haze banks, distant patrol silhouettes, wind leaves, shell smoke plumes and per-sector local ground fires; textured/normal-mapped PBR-style recipes for all model and character materials with weather wetness, layered fog/height fog/volumetric fog + capped FogVolume mist banks, SSAO/bounded glow/filmic desaturated grade, post-process vignette/grain shader, flickering lanterns, horizon ridge/hills/landmarks/smoke, deterministic capped distant battle flashes/tracers/shell smoke, sight-aligned weapon ADS/zoom (iron sights, magnified scoped overlay, no HUD dot)/sway/bob/recoil/reload/muzzle-smoke/casing handling, modular rig aim/walk/idle/flinch/recoil/corpse poses, impact dust/sparks/capped decals, restrained markers, 54 detailed deterministic models (~288.6k triangles, ~20.9 MB; PUBG-scale character pass: sculpted faces/eyes/lids/brows/nose/lips/ears, articulated gloved hands/finger segments, detailed uniforms/webbing/packs/headgear/puttees/jackboots across 9 modular parts, 3 LOD-composed full soldiers ~15-15.7k tris and 5 view arms; character assets ~158k tris / ~11.8 MB) and 85 procedural textures (55 weathered muted environment/ground/hero PNGs at 512px/256px + 30 `char_*` PNGs / 7 character PBR sets at 512px/256px: char_skin/wool/leather/canvas/helmet_paint/weapon_wood/weapon_steel; albedo/normal/roughness/AO plus metallic for helmet paint/weapon steel; companion maps bound on world/textured/extraction materials and sampled by terrain/water shaders; character/weapon models use CharacterMaterialLibrary PBR maps with identity tint overrides in preview and mission) with capped MultiMesh foliage/rock/crop/boundary/forest scatter across the 1 km map (4 mission sectors, active dense sector dressing with sparse remote-sector landmarks upgraded on approach, 1536 m outer vista); mercenary identity drives material/attachment variants on the existing modular ally models, and menu screens show them via lightweight turntable/drag 3D previews and a shared UI theme. The gameplay HUD is now a compact grounded set of edge-anchored corner clusters, no permanent center reticle (brief confirmed-hit marker only; scoped-rifle ADS optical overlay), contextual prompt/progress, a transient event feed and restrained damage feedback (see `game/src/ui/mission_hud.gd`). A temporary local Forward+ stage probe visually checked hip/ADS/no-dot/hit-marker/scoped-overlay frames across all five view weapons (not a full-mission manual QA). Manual visual QA of the weathered texture/PBR pass and overcast/ground/water shaders is still pending. Still partial/pending: ****manual HUD visual QA** at 1280x720/1920x1080 and **manual QA of the 1 km shared map/elevation/sector layouts** and **manual GPU visual/performance QA on reference hardware**** (60 fps @ 1080p target; budgets documented but not yet profiled), runtime graphics-quality toggles, flares/aircraft/audio-synced ambient events, SSR/SSIL/SDFGI intentionally off, skeletal/rigged animation beyond procedural limb poses (procedural modular character meshes are anatomically revamped; skeletal rigs/weighted animation and exported rigs remain pending), enterable building interiors, destructible cover, new exported meshes/rigs, per-client multiplayer appearance replication, and audio/SFX.
+- **Visual polish:** the playable mission runs on Forward+ with four overcast/weather presets, deterministic 1 km elevation, PBR terrain/water/sky shaders, enterable buildings/interiors, dense collidable props/scatter, hand-held rigged character weapons and clean HUD/markers; still pending: manual GPU visual/perf QA on reference hardware (60 fps @ 1080p target), manual HUD QA at 1280x720/1920x1080, manual 1 km map/elevation/sector QA, runtime graphics-quality toggles, flares/aircraft/audio-synced ambient events, SSR/SSIL/SDFGI intentionally off, authored aim/shoot/death animation clips, full bone-oriented weapon sockets, dedicated WWII enemy uniform meshes, destructible cover, per-client multiplayer appearance replication, and audio/SFX.
 
 ## Verification Baseline
 
