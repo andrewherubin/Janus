@@ -240,15 +240,113 @@ func test_runtime_lod_activates_nearby_sector_actors_and_cleans_up() -> void:
 	for member_id in initial_actor_ids:
 		if runtime._actors.has(int(member_id)):
 			assert_ne(str((runtime._actors[int(member_id)] as Dictionary).get("hotspot_id", "")), "village_outskirts")
-	# Move far from every hotspot: all actor nodes are cleaned up, rules keep running.
+	# Move far from every hotspot: all actor nodes are cleaned up and far hotspots sleep.
 	player.position = Vector3(980.0, 0.0, 980.0)
 	runtime.update(0.1)
 	assert_eq(runtime.active_actor_count(), 0, "far player should deactivate all rendered battle actors")
 	assert_eq(runtime.active_sector_ids().size(), 0)
+	assert_eq(runtime.sim_active_sector_ids().size(), 0, "far/unseen sectors should not be simulated")
 	var state_far_before: Dictionary = Rules.snapshot(runtime.state_ref())
 	runtime.update(3.0)
-	assert_ne(Rules.snapshot(runtime.state_ref()), state_far_before, "battle keeps evolving without active LOD actors")
+	assert_eq(Rules.snapshot(runtime.state_ref()), state_far_before, "far/unseen hotspots must not advance while sleeping")
 	mission.free()
+
+
+func test_runtime_visibility_gates_simulation_and_actors_with_hysteresis() -> void:
+	var layout := _layout("wwii_patrol")
+	var hill_site: Dictionary = (layout.get("sites_by_id", {}) as Dictionary).get("hill_strongpoint", {})
+	var hill_center: Vector3 = hill_site.get("center", Vector3.ZERO)
+	var pair := _new_runtime_host("wwii_patrol", Vector3(-300.0, 0.0, -760.0))
+	var mission: Variant = pair["mission"]
+	var player: Node3D = pair["player"]
+	var runtime = pair["runtime"]
+	var camera := Camera3D.new()
+	camera.fov = 75.0
+	camera.position = player.position + Vector3(0.0, 1.4, 0.0)
+	mission.add_child(camera)
+	mission._camera = camera
+	var to_hill := hill_center - player.position
+	to_hill.y = 0.0
+	camera.rotation = Basis.looking_at(to_hill.normalized(), Vector3.UP).get_euler()
+	runtime.update(0.1)
+	assert_true(runtime.sim_active_sector_ids().has("hill_strongpoint"), "sector in front of the camera within view range should simulate")
+	assert_false(runtime.sim_active_sector_ids().has("village_outskirts"), "distant off-camera sector should sleep")
+	assert_false(runtime.sim_active_sector_ids().has("crossroads"), "unrelated distant sector should sleep")
+	var before: Dictionary = Rules.snapshot(runtime.state_ref())
+	var village_before: Array = []
+	var hill_before: Array = []
+	for raw_member in before["members"]:
+		var member: Dictionary = raw_member
+		if str(member.get("hotspot_id", "")) == "village_outskirts":
+			village_before.append(member.duplicate(true))
+		elif str(member.get("hotspot_id", "")) == "hill_strongpoint":
+			hill_before.append(member.duplicate(true))
+	runtime.update(2.0)
+	var after: Dictionary = Rules.snapshot(runtime.state_ref())
+	var village_after: Array = []
+	var hill_after: Array = []
+	for raw_member in after["members"]:
+		var member2: Dictionary = raw_member
+		if str(member2.get("hotspot_id", "")) == "village_outskirts":
+			village_after.append(member2.duplicate(true))
+		elif str(member2.get("hotspot_id", "")) == "hill_strongpoint":
+			hill_after.append(member2.duplicate(true))
+	assert_eq(village_after, village_before, "inactive far sector members must stay frozen")
+	assert_ne(hill_after, hill_before, "visible sector should keep fighting")
+	# Turning away from the far (outside nearby radius) sector lets it sleep.
+	player.position = Vector3(-300.0, 0.0, -760.0)
+	camera.position = player.position + Vector3(0.0, 1.4, 0.0)
+	camera.rotation = Basis.looking_at(-to_hill.normalized(), Vector3.UP).get_euler()
+	var state_before_sleep: Dictionary = Rules.snapshot(runtime.state_ref())
+	runtime.update(0.1)
+	assert_false(runtime.sim_active_sector_ids().has("hill_strongpoint"), "visible sector far from player should sleep once out of view")
+	assert_eq(runtime.active_actor_count(), 0, "far sleeping sector should not keep rendered actors")
+	runtime.update(3.0)
+	assert_eq(Rules.snapshot(runtime.state_ref()), state_before_sleep, "sleeping sector state must remain frozen")
+	# A nearby sector still simulates when the player looks away (audio/proximity activation).
+	player.position = hill_center
+	runtime.update(0.1)
+	assert_true(runtime.sim_active_sector_ids().has("hill_strongpoint"), "nearby sector stays simulated even when facing away")
+	assert_greater(runtime.active_actor_count(), 0)
+	mission.free()
+
+
+func test_rules_step_subset_is_deterministic_and_network_compatible() -> void:
+	var layout := _layout("wwii_patrol")
+	var state_a := Rules.build_initial_state(layout, 909)
+	var state_b := Rules.build_initial_state(layout, 909)
+	var active := ["village_outskirts"]
+	var events_a: Array = []
+	var events_b: Array = []
+	for i in range(40):
+		events_a.append_array(Rules.step_subset(state_a, 0.25, active))
+		events_b.append_array(Rules.step_subset(state_b, 0.25, active))
+	assert_eq(Rules.snapshot(state_a), Rules.snapshot(state_b), "subset stepping must stay deterministic")
+	assert_eq(events_a.size(), events_b.size())
+	assert_greater(events_a.size(), 0, "active sector should see combat events")
+	for raw_event in events_a:
+		assert_eq(str((raw_event as Dictionary).get("hotspot_id", "")), "village_outskirts", "subset events must belong to active sectors")
+	var before_inactive: Dictionary = Rules.snapshot(state_a)
+	var village_index := Rules.hotspot_index_for_id(state_a, "village_outskirts")
+	var hill_index := Rules.hotspot_index_for_id(state_a, "hill_strongpoint")
+	var hill_hotspot: Dictionary = (before_inactive["hotspots"] as Array)[hill_index]
+	var hill_alive_progress := float(hill_hotspot.get("allies_progress", 0.0))
+	assert_eq(Rules.step_subset(state_a, 5.0, []), [], "empty active subset must not advance or emit events")
+	var inactive_snapshot: Dictionary = Rules.snapshot(state_a)
+	for raw_member in inactive_snapshot["members"]:
+		var member: Dictionary = raw_member
+		if str(member.get("hotspot_id", "")) == "hill_strongpoint":
+			assert_eq(member, ((before_inactive["members"] as Array)[int(member.get("id", 0))] as Dictionary), "inactive member must stay frozen")
+	assert_in_delta(float((inactive_snapshot["hotspots"] as Array)[hill_index].get("allies_progress", 0.0)), hill_alive_progress, 0.0001)
+	assert_true(village_index >= 0)
+	# Host snapshots of subset-stepped state remain compatible with client apply.
+	var net := Rules.net_snapshot(state_a)
+	var client := Rules.build_initial_state(layout, 909)
+	Rules.apply_net_snapshot(client, net)
+	assert_eq(Rules.net_snapshot(client), net, "client apply must round-trip subset-stepped host snapshots")
+	for i in range(8):
+		Rules.step_subset(state_a, 0.25, active)
+	assert_eq(Rules.net_snapshot(client), net, "client must not simulate on its own")
 
 
 func test_runtime_client_applies_host_snapshots_without_simulating() -> void:

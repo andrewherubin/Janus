@@ -94,3 +94,17 @@ profile stays configured as before. Environment maps are sampled through
 existing StandardMaterial3D/terrain shader hooks with generated-texture
 fallbacks, no new runtime dependency or rendering backend. See
 `docs/design/ENVIRONMENT_ASSETS.md`.
+
+## Amendment (2026-12-27) - Visibility/LOD Performance Pass
+
+After local GTX 1070 Ti Forward+ profiling measured SSAO at roughly 12-20 ms
+per frame in the 2 km battlefield, `project.godot` SSAO quality is lowered to
+1 and the mission Environment keeps `ssao_enabled` off by default; PBR/AO
+material maps and terrain AO carry contact shading. Forward+, bounded glow,
+volumetric fog/fog banks, soft shadows, FXAA, capped particles/decals, SSR/
+SSIL/SDFGI-off policy and headless CI behavior are unchanged. The pass also
+adds lightweight scatter proxies with visibility ranges, distance-gated lights,
+site visibility hysteresis, optimized terrain overlay/sky shaders and
+view/proximity-gated `BattlefieldRules.step_subset` simulation; evidence and
+remaining manual reference-GPU soak/visual QA are tracked in
+`docs/context/CURRENT_STATE.md` and V1-027.

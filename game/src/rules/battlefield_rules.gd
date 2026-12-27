@@ -25,6 +25,9 @@ const WITHDRAW_MORALE := 0.3
 const RALLY_MORALE := 0.5
 const MORALE_LOSS_PER_CASUALTY := 0.28
 const MAP_EDGE_MARGIN := 24.0
+const VIEW_ACTIVATION_RADIUS := 205.0
+const VIEW_RELEASE_HYSTERESIS := 45.0
+const VIEW_RANGE := 340.0
 const MIN_COMBAT_RADIUS := 52.0
 const MAX_COMBAT_RADIUS := 110.0
 const CROSSROADS_RADIUS := 96.0
@@ -322,6 +325,23 @@ static func _create_squad(
 
 
 static func step(state: Dictionary, delta: float) -> Array:
+	return _advance(state, delta, null)
+
+
+static func step_subset(state: Dictionary, delta: float, active_hotspot_ids: Array) -> Array:
+	if state.is_empty():
+		return []
+	var filter := {}
+	for raw_id in active_hotspot_ids:
+		var hotspot_index := hotspot_index_for_id(state, str(raw_id))
+		if hotspot_index >= 0:
+			filter[hotspot_index] = true
+	if filter.is_empty():
+		return []
+	return _advance(state, delta, filter)
+
+
+static func _advance(state: Dictionary, delta: float, active_filter: Variant) -> Array:
 	var events: Array = []
 	if state.is_empty():
 		return events
@@ -333,13 +353,19 @@ static func step(state: Dictionary, delta: float) -> Array:
 	while float(state["accumulator"]) >= TICK_SECONDS - 0.000001 and steps < MAX_SUBSTEPS:
 		state["accumulator"] = float(state["accumulator"]) - TICK_SECONDS
 		steps += 1
-		_tick(state, TICK_SECONDS, events)
+		_tick(state, TICK_SECONDS, events, active_filter)
 	if steps >= MAX_SUBSTEPS:
 		state["accumulator"] = 0.0
 	return events
 
 
-static func _tick(state: Dictionary, dt: float, events: Array) -> void:
+static func _hotspot_active(active_filter: Variant, hotspot_index: int) -> bool:
+	if active_filter == null:
+		return true
+	return (active_filter as Dictionary).has(hotspot_index)
+
+
+static func _tick(state: Dictionary, dt: float, events: Array, active_filter: Variant = null) -> void:
 	state["sim_time"] = float(state.get("sim_time", 0.0)) + dt
 	var sim_time := float(state["sim_time"])
 	var members: Array = state["members"]
@@ -347,6 +373,8 @@ static func _tick(state: Dictionary, dt: float, events: Array) -> void:
 	var hotspots: Array = state["hotspots"]
 	var shots_by_hotspot: Dictionary = {}
 	for squad in squads:
+		if not _hotspot_active(active_filter, int(squad.get("hotspot_index", -1))):
+			continue
 		var alive_count := int(squad.get("alive", 0))
 		if alive_count <= 0:
 			var respawn_timer := float(squad.get("respawn_timer", -1.0))
@@ -376,12 +404,15 @@ static func _tick(state: Dictionary, dt: float, events: Array) -> void:
 	for member in members:
 		if not bool(member.get("alive", false)):
 			continue
+		var member_hotspot := int(member.get("hotspot_index", -1))
+		if not _hotspot_active(active_filter, member_hotspot):
+			continue
 		var fire_timer := maxf(0.0, float(member.get("fire_timer", 0.0)) - dt)
 		member["fire_timer"] = fire_timer
 		var squad: Dictionary = squads[int(member.get("squad_id", 0))]
-		var hotspot_index := int(member.get("hotspot_index", 0))
+		var hotspot_index := member_hotspot
 		var hotspot: Dictionary = hotspots[hotspot_index]
-		var target := _nearest_enemy(member, members)
+		var target := _nearest_enemy(member, members, active_filter)
 		var position: Vector3 = member.get("pos", Vector3.ZERO)
 		if target.is_empty():
 			if str(squad.get("role", "")) == ROLE_ASSAULT or str(hotspot.get("control", "")) != str(member.get("faction", "")):
@@ -494,15 +525,23 @@ static func _tick(state: Dictionary, dt: float, events: Array) -> void:
 					"pos": target.get("pos", Vector3.ZERO),
 				})
 	for squad in squads:
+		if not _hotspot_active(active_filter, int(squad.get("hotspot_index", -1))):
+			continue
 		squad["alive"] = 0
 	for member in members:
+		if not _hotspot_active(active_filter, int(member.get("hotspot_index", -1))):
+			continue
 		if bool(member.get("alive", false)):
 			var squad: Dictionary = squads[int(member.get("squad_id", 0))]
 			squad["alive"] = int(squad.get("alive", 0)) + 1
 	for squad in squads:
+		if not _hotspot_active(active_filter, int(squad.get("hotspot_index", -1))):
+			continue
 		if int(squad.get("alive", 0)) <= 0 and float(squad.get("respawn_timer", -1.0)) < 0.0:
 			squad["respawn_timer"] = SQUAD_RESPAWN_SECONDS
 	for hotspot_index in range(hotspots.size()):
+		if not _hotspot_active(active_filter, hotspot_index):
+			continue
 		var hotspot: Dictionary = hotspots[hotspot_index]
 		var allies_alive := 0
 		var germans_alive := 0
@@ -580,7 +619,7 @@ static func _apply_movement(
 	member["pos"] = next_pos
 
 
-static func _nearest_enemy(member: Dictionary, members: Array) -> Dictionary:
+static func _nearest_enemy(member: Dictionary, members: Array, active_filter: Variant = null) -> Dictionary:
 	var best: Dictionary = {}
 	var best_dist := VISION_RANGE
 	var position: Vector3 = member.get("pos", Vector3.ZERO)
@@ -589,11 +628,70 @@ static func _nearest_enemy(member: Dictionary, members: Array) -> Dictionary:
 		var other: Dictionary = raw
 		if not bool(other.get("alive", false)) or str(other.get("faction", "")) == faction:
 			continue
+		if not _hotspot_active(active_filter, int(other.get("hotspot_index", -1))):
+			continue
 		var dist := _flat_distance(position, other.get("pos", Vector3.ZERO))
 		if dist <= best_dist:
 			best_dist = dist
 			best = other
 	return best
+
+
+static func hotspot_in_view(
+	hotspot: Dictionary,
+	camera_pos: Vector3,
+	view_forward: Vector3,
+	fov_degrees: float = 75.0,
+	aspect: float = 16.0 / 9.0,
+	view_range: float = VIEW_RANGE
+) -> bool:
+	var center: Vector3 = hotspot.get("center", Vector3.ZERO)
+	var radius := maxf(20.0, float(hotspot.get("radius", 52.0)))
+	var dx := center.x - camera_pos.x
+	var dz := center.z - camera_pos.z
+	var dist := sqrt(dx * dx + dz * dz)
+	if dist - radius > view_range:
+		return false
+	if dist <= radius:
+		return true
+	var flat_forward := Vector3(view_forward.x, 0.0, view_forward.z)
+	if flat_forward.length_squared() < 0.0001:
+		return false
+	flat_forward = flat_forward.normalized()
+	var dir := Vector3(dx, 0.0, dz) / dist
+	var half_fov := atan(tan(deg_to_rad(clampf(fov_degrees, 30.0, 120.0)) * 0.5) * clampf(aspect, 0.5, 3.0))
+	var angular_radius := asin(clampf(radius / dist, 0.0, 1.0))
+	return acos(clampf(flat_forward.dot(dir), -1.0, 1.0)) <= half_fov + angular_radius
+
+
+static func active_hotspot_ids_for_view(
+	state: Dictionary,
+	player_pos: Vector3,
+	camera_pos: Vector3,
+	view_forward: Vector3,
+	fov_degrees: float = 75.0,
+	aspect: float = 16.0 / 9.0,
+	previously_active_ids: Array = [],
+	activation_radius: float = VIEW_ACTIVATION_RADIUS,
+	release_radius: float = VIEW_ACTIVATION_RADIUS + VIEW_RELEASE_HYSTERESIS,
+	view_range: float = VIEW_RANGE
+) -> Array[String]:
+	var result: Array[String] = []
+	var previous: Dictionary = {}
+	for raw_previous in previously_active_ids:
+		previous[str(raw_previous)] = true
+	for raw_hotspot in state.get("hotspots", []):
+		var hotspot: Dictionary = raw_hotspot
+		var hotspot_id := str(hotspot.get("id", ""))
+		if hotspot_id == "":
+			continue
+		var center: Vector3 = hotspot.get("center", Vector3.ZERO)
+		var dist := Vector2(player_pos.x - center.x, player_pos.z - center.z).length()
+		var was_active := previous.has(hotspot_id)
+		var nearby := dist <= activation_radius or (was_active and dist <= release_radius)
+		if nearby or hotspot_in_view(hotspot, camera_pos, view_forward, fov_degrees, aspect, view_range):
+			result.append(hotspot_id)
+	return result
 
 
 static func _respawn_squad(state: Dictionary, squad: Dictionary, events: Array) -> void:

@@ -43,10 +43,13 @@ while staying readable and performant on the reference GPU budget."
   kept selectable (`rendering_method.mobile = "mobile"`). Headless CI uses
   Godot's dummy rendering driver, so GDScript tests and ENet smokes remain
   CI-safe.
-- Enabled by default in the mission Environment: SSAO, low-intensity
-  soft-light glow (bounded levels), low-density volumetric fog (64^3 project
-  volume, density ~0.008-0.013), height fog, and up to six soft ground-mist
-  `FogVolume` ellipsoids.
+- Enabled by default in the mission Environment: low-intensity soft-light glow
+  (bounded levels), low-density volumetric fog (64^3 project volume, density
+  ~0.008-0.013), height fog, and up to six soft ground-mist `FogVolume`
+  ellipsoids. SSAO parameters remain configured but `ssao_enabled` is off by
+  default in the mission Environment (project SSAO quality 1) after local
+  GTX 1070 Ti Forward+ probes measured ~12-20 ms for SSAO at 1080p-1440p;
+  PBR/AO material maps and terrain AO carry contact shading.
 - Post-process canvas shader (`game/shaders/post_process.gdshader`): subtle
   vignette, low-amplitude animated film grain, slight desaturation/contrast and
   cool-shadow/warm-highlight split. No heavy colour-LUT dependency.
@@ -238,7 +241,8 @@ Project defaults (`project.godot`):
 - `rendering_method = forward_plus`, `rendering_method.mobile = mobile`
 - FXAA (`screen_space_aa = 1`), anisotropic filtering level 3 (8x)
 - Directional shadow atlas 4096, soft shadow filter quality 3
-- SSAO quality 2, glow upscale mode 1, volumetric fog 64x64x64
+- SSAO quality 1 (disabled in the mission Environment by default; PBR/AO maps
+  carry contact shading), glow upscale mode 1, volumetric fog 64x64x64
 
 Scene budgets currently enforced by code/tests:
 
@@ -499,6 +503,22 @@ being generated.
   pass on reference hardware (V1-027), and folding companion maps into the
   per-merc appearance-override material helper (character slice).
 
+- **Performance/LOD budgets:** a 2026-12-27 visibility/LOD pass
+  (`mission_performance_test.gd`, `battlefield_test.gd`) adds lightweight
+  scatter proxies (<=220 tris/model; hedgerow proxy), structure 420 m / prop
+  230 m visibility ranges, shadow culls for far/soft scatter and small props,
+  distance-gated practical/interior/fire lights, 630 m/560 m site visibility
+  hysteresis with collider toggle, optimized terrain overlay/sky shaders,
+  in-mission SSAO off by default (project SSAO quality 1; local probe showed
+  SSAO costing ~12-20 ms), 20 Hz HUD/enemy-rig updates, cached enemy LOS/cover
+  probing, far-enemy throttle, lightweight ambient actors, and view/proximity-
+  gated `BattlefieldRules.step_subset` simulation. Local GTX 1070 Ti Forward+
+  probes (2560x1440 fullscreen and 1920x1080 windowed) cut MultiMesh primitives
+  ~52M -> ~0.9M/frame and staging gameplay from ~85 ms to ~10-12 ms (~87 fps);
+  live 1080p station averages measured ~9-17 ms (close-combat POI center
+  ~17 ms / ~59 fps, 40 m overview ~20 ms / ~50 fps). Manual
+  reference-hardware 1080p soak/visual QA remains pending (V1-027).
+
 ## Verification
 
 Automated structural/behavioural checks:
@@ -638,7 +658,10 @@ hardware with:
 
 - Runtime graphics-quality presets/toggles (SSAO, volumetric fog, particle
   density, shadow quality) wired to Settings.
-- Measured profiling on reference hardware and LOD/culling pass (V1-027).
+- Measured profiling on reference hardware, long-session soak and manual
+  visual QA of the 2026-12-27 LOD/culling/visibility-gating pass (local
+  profiling/LOD proxies/visibility ranges/view-gated simulation are
+  implemented; see above; V1-027 remains open for manual/CI soak evidence).
 - Optional high-end SSR/SSIL path behind quality settings.
 - Skeletal/rigged character exports or improved procedural limb articulation
   (procedural modular character anatomy/gear was revamped 2026-12-26; CC0

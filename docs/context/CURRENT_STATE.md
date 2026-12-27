@@ -21,6 +21,83 @@ This file is the single source of truth for what is implemented. Do not claim
 anything beyond this list without adding code and passing tests.
 
 
+## Performance, Visibility Culling, LOD and View-Gated Battlefield Simulation (Implemented, Manual Reference QA Pending, 2026-12-27)
+
+- **Profiled baseline (local GTX 1070 Ti, Forward+ fullscreen 2560x1440
+  default):** ~8,276 environment MultiMesh instances across high-poly CC0
+  glTF scatter (~52M primitives/frame at staging, 154M at overview), 30 lights,
+  ~1,373 collision shapes, mission ready ~10.8 s cold / ~3.7 s warm,
+  ~85-107 ms frames (9-12 fps), `BattlefieldRules.step` all 5 hotspots every
+  runtime update (~0.3 ms avg, ~4.1 ms on 0.25 s ticks), physics scripts
+  ~8 ms/tick, SSAO and terrain/overlay shading dominating GPU frame time.
+- **Lightweight scatter proxies/LOD:** `WorldAssetLibrary.scatter_mesh()`
+  builds deterministic low-poly proxy meshes (<=220 tris/model) for all 18
+  CC0 scatter models (tree, fern, shrub, nettle, grass, moss, rock, boulder,
+  deadwood, branches, crate, barrel, ammo box, ladder, lantern), keeping
+  PBR palette material maps; `proxy_mesh_for_base()` makes a low-poly hedgerow
+  proxy for `FieldBoundaries`; full `model_mesh()`/interior detail is
+  unchanged. MultiMesh shadow casting disabled for far/soft scatter
+  (`PerimeterTreeline`, `CropRows`, `FieldBoundaries`, `DistantForest`,
+  `PondReeds`, `GrassScatter`, `RockScatter`, `BushScatter`); caps remain
+  <=9000 instances. Environment scatter primitive load drops ~50x (~52M ->
+  ~0.9M primitives/frame at staging; ~2.2M in the densest town-square view).
+- **Selective rendering/visibility:** building/structure meshes get
+  `visibility_range_end = 420 m`; props 230 m (large props 420 m) with small
+  prop shadows disabled; practical/interior/fire lights are distance-gated
+  (hidden beyond `max(55 m, range * 4.2)`, flicker skipped while hidden)
+  and steady interior lights no longer flicker. Site nodes are tracked per
+  site: the active and streamed 560 m POIs are hidden beyond 630 m with
+  hysteresis (nodes hidden, collision shapes disabled, restored on return
+  without rebuilding); streaming checks stay throttled (0.5 s) and existing
+  560 m streaming behavior is preserved.
+- **Shader/quality budgets:** mission Environment keeps SSAO **off** by
+  default (measured ~12-20 ms on the local GTX 1070 Ti; material AO maps and
+  terrain AO carry contact shading); `project.godot` SSAO quality lowered to
+  1. `terrain_ground.gdshader` now uses single-layer `overlay_mode` for ground
+  patches (no stacked full blends), conditional rock/forest/puddle sampling,
+  2-octave macro noise and cheaper overlay maps; `overcast_sky.gdshader` uses
+  3 cloud layers + 2-octave warp fbm instead of 6 four-octave fbm calls.
+- **Script/ambient hot paths:** HUD refresh throttled to 20 Hz; solo
+  `_sync_network_transform` no-ops; enemy perception/label LOS raycasts
+  cached (0.12 s), cover probing budgeted (1 assignment/frame, 4 candidates,
+  staggered timers), rig poses 20 Hz and skipped >84 m, far unengaged enemies
+  (>72 m) throttled to ~5 Hz with accumulated delta; ambient battlefield
+  actors use a combined lightweight soldier+rifle model (2 mesh nodes),
+  spawn budget 1 actor/frame, far actors update at ~15 Hz, rig poses 20 Hz
+  and skipped beyond 110 m. Battlefield simulation now steps only the
+  view/proximity-gated hotspot subset (`BattlefieldRules.active_hotspot_ids_for_view`
+  + `step_subset`, with 205 m proximity / 340 m frustum / 45 m release
+  hysteresis and deterministic net snapshot compatibility); nearby or
+  frustum-visible sectors fight, far/unseen sectors sleep until approached.
+- **Local measured results (GTX 1070 Ti, Forward+):** 1920x1080 windowed
+  physics-off stations ~8.5-13.0 ms (staging ~97 fps, POI center ~110 fps,
+  crossroads ~118 fps, rural ~77 fps, 40 m overview ~51 fps); live gameplay
+  (warm 120 frames, 90-frame samples) staging ~11.5 ms avg / ~87 fps (p95
+  ~17 ms), crossroads ~9.0 ms / ~111 fps, rural ~13.1 ms / ~77 fps,
+  close-combat POI center ~17.1 ms avg / ~59 fps (p50 ~16.5 ms, p95 ~24.6
+  ms max ~46.6 ms under concurrent local test load), 40 m overview ~20 ms /
+  ~50 fps. 2560x1440 default fullscreen probe measured ~14-20 ms typical
+  stations (staging/center ~60 fps, rural ~50 fps, overview ~34 ms). Mission
+  ready ~7.6-8.2 s cold / ~3.2 s warm headless; streamed remote site build
+  still ~0.35 s one-time hitch.
+- **Evidence:** new `tests/unit/mission_performance_test.gd` (7 tests:
+  scatter proxies/caching, MMI triangle/shadow budget, building/prop ranges,
+  site visibility hysteresis + collider disable/restore without rebuild,
+  light gating/steady interiors, terrain overlay/sky shader budgets + SSAO
+  off, enemy far throttle, ambient actor spawn budget/visual), updated
+  `tests/unit/battlefield_test.gd` (visibility-gated simulation/actors with
+  hysteresis + deterministic `step_subset`/snapshot compatibility), updated
+  `tests/unit/mission_graphics_test.gd` (SSAO off) and shader/terrain tests;
+  full GDScript suite **418 passed / 50 files**; Python suite 628 passed;
+  branch coverage 96.48%; ENet lobby/mission smokes pass.
+- **Remaining gaps:** manual reference-GPU visual/perf soak QA still pending
+  (V1-027); runtime graphics-quality presets/debug overlay and frame-time CI
+  benchmark gate still not implemented; streamed POI full build is still a
+  ~0.35 s one-time hitch on first approach; 40 m downward overview ~20 ms
+  (50 fps) at 1080p; dense close-combat p95 spikes under concurrent load;
+  proxy foliage/building silhouettes need manual visual review at gameplay
+  resolution.
+
 ## 2 km Historical Battlefield, Expanded POIs and Full-Map Detail (Implemented, 2026-12-27)
 
 - **2 km map:** `wwii_shared_front` ("Normandy 1944: Cotentin Crossroads") uses

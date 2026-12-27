@@ -74,6 +74,11 @@ const MAX_ENV_LADDERS := 8
 const MAX_ENV_LANTERNS := 6
 const ENV_TREE_VISIBILITY := 215.0
 const ENV_SCATTER_VISIBILITY := 150.0
+const STRUCTURE_VISIBILITY_RANGE := 420.0
+const PROP_VISIBILITY_RANGE := 230.0
+const LAMP_VISIBILITY_RANGE := 200.0
+const SITE_VISIBLE_RADIUS := 630.0
+const LIGHT_CULL_MIN_RADIUS := 55.0
 const ENV_BUILDING_DOOR_WIDTH := 1.45
 const ENV_BUILDING_DOOR_HEIGHT := 2.25
 const ENV_BUILDING_WALL_THICKNESS := 0.22
@@ -168,6 +173,8 @@ var _terrain: TerrainHeight = null
 var _terrain_sig_cache := ""
 var _remote_site_roots: Dictionary = {}
 var _remote_sites_built: Dictionary = {}
+var _site_visual_nodes: Dictionary = {}
+var _site_visibility_state: Dictionary = {}
 var _enterable_buildings: Array[Dictionary] = []
 var _env_scatter_colliders: Array[Dictionary] = []
 var _actor_spawn_clearance_zones: Array = []
@@ -274,10 +281,14 @@ var _was_on_floor := true
 var _headroom_space: PhysicsDirectSpaceState3D
 var _world_anim_t := 0.0
 var _animated_props: Array[Dictionary] = []
+var _light_visibility_timer := 0.0
+var _light_visibility_pos := Vector3(999999.0, 0.0, 999999.0)
+var _hud_refresh_timer := 0.0
 var _material_cache: Dictionary = {}
 var _texture_cache: Dictionary = {}
 var _shader_cache: Dictionary = {}
 var _prepared_mesh_cache: Dictionary = {}
+var _scatter_proxy_cache: Dictionary = {}
 var _merc_style_materials: Array = []
 var _world_palette: Dictionary = {}
 var _sky_material: ShaderMaterial
@@ -562,12 +573,12 @@ func _physics_process(delta: float) -> void:
 		_clear_jump_timers()
 		_update_feedback_fx(delta)
 		_update_camera_motion(delta)
-		_refresh_hud()
+		_tick_hud_refresh(delta)
 		return
 	if _pause_active and not _is_net_mode():
 		_clear_jump_timers()
 		_update_camera_motion(delta)
-		_refresh_hud()
+		_tick_hud_refresh(delta)
 		return
 	_update_projectiles(delta)
 	if _is_net_mode() and multiplayer.is_server():
@@ -588,10 +599,10 @@ func _physics_process(delta: float) -> void:
 		_update_defense(delta)
 		_update_feedback_fx(delta)
 		_update_camera_motion(delta)
-		_refresh_hud()
+		_tick_hud_refresh(delta)
 		return
 	if _is_local_player_dead():
-		_refresh_hud()
+		_tick_hud_refresh(delta)
 		return
 	_fire_cooldown = maxf(0.0, _fire_cooldown - delta)
 	_tick_fire_control(delta)
@@ -648,6 +659,14 @@ func _physics_process(delta: float) -> void:
 	_update_defense(delta)
 	_update_battlefield(delta)
 	_update_proximity()
+	_tick_hud_refresh(delta)
+
+
+func _tick_hud_refresh(delta: float) -> void:
+	_hud_refresh_timer = maxf(0.0, _hud_refresh_timer - maxf(0.0, delta))
+	if _hud_refresh_timer > 0.0:
+		return
+	_hud_refresh_timer = 0.05
 	_refresh_hud()
 
 
@@ -1250,7 +1269,7 @@ func _build_environment(palette: Dictionary) -> void:
 	# cover, restrained HDR glow for lamps/embers/muzzle flashes and low-density
 	# volumetric haze so the sun reads through the overcast air. SSR/SSIL/SDFGI
 	# stay off on the reference GPU budget.
-	environment.ssao_enabled = true
+	environment.ssao_enabled = false
 	environment.ssao_radius = 1.4
 	environment.ssao_intensity = 2.2
 	environment.ssao_power = 1.5
@@ -1446,17 +1465,18 @@ func _env_terrain_tint(color: Color, strength: float = 0.86) -> Color:
 	return color.lerp(Color(0.94, 0.99, 0.88, 1.0), clampf(strength, 0.0, 1.0))
 
 
-func _terrain_material(grass_tint: Color, mud_tint: Color, dirt_tint: Color, rock_tint: Color, distance_tint: Color, wetness: float, mud_amount: float = 0.34, puddle_amount: float = 0.10, outer_grass: float = 0.0, detail_scale: float = 0.25, normal_strength: float = 0.9, forest_amount: float = -1.0, env_dim: float = 1.0) -> Material:
+func _terrain_material(grass_tint: Color, mud_tint: Color, dirt_tint: Color, rock_tint: Color, distance_tint: Color, wetness: float, mud_amount: float = 0.34, puddle_amount: float = 0.10, outer_grass: float = 0.0, detail_scale: float = 0.25, normal_strength: float = 0.9, forest_amount: float = -1.0, env_dim: float = 1.0, overlay_mode: float = 0.0, overlay_layer: float = 1.0) -> Material:
 	var shader := _load_shader(TERRAIN_SHADER_PATH)
 	if shader == null:
 		return _textured_material("ground_grass", grass_tint, Vector2(1.0, 1.0), 0.94, 0.0, normal_strength)
 	var wet := clampf(wetness, 0.0, 1.0)
 	var effective_forest := _forest_amount_for_site() if forest_amount < 0.0 else clampf(forest_amount, 0.0, 1.0)
 	var dim := clampf(env_dim, 0.3, 1.2)
-	var key := "terrain|%s|%s|%s|%s|%s|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f" % [
+	var key := "terrain|%s|%s|%s|%s|%s|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.1f|%.1f" % [
 		grass_tint.to_html(true), mud_tint.to_html(true), dirt_tint.to_html(true),
 		rock_tint.to_html(true), distance_tint.to_html(true), wet, mud_amount,
 		puddle_amount, outer_grass, detail_scale, normal_strength, effective_forest, dim,
+		overlay_mode, overlay_layer,
 	]
 	if _material_cache.has(key):
 		return _material_cache[key] as Material
@@ -1486,6 +1506,8 @@ func _terrain_material(grass_tint: Color, mud_tint: Color, dirt_tint: Color, roc
 	mat.set_shader_parameter("normal_strength", normal_strength)
 	mat.set_shader_parameter("outer_grass", clampf(outer_grass, 0.0, 1.0))
 	mat.set_shader_parameter("forest_amount", effective_forest)
+	mat.set_shader_parameter("overlay_mode", overlay_mode)
+	mat.set_shader_parameter("overlay_layer", overlay_layer)
 	mat.set_shader_parameter("env_maps", 1.0 if has_env else 0.0)
 	mat.set_shader_parameter("has_rock", 1.0 if has_rock else 0.0)
 	if has_env:
@@ -1567,14 +1589,14 @@ func _ground_patch_material(kind: String, color: Color) -> Material:
 	var wall: Color = palette.get("wall_color", Color(0.40, 0.39, 0.35, 1.0))
 	var fog: Color = palette.get("fog_color", Color(0.56, 0.57, 0.54, 1.0))
 	if kind == "ground_mud":
-		return _terrain_material(color, color.darkened(0.06), dirt, wall, fog, wet, 0.92, 0.16, 0.0, 0.25, 0.9, 0.0, 0.84)
+		return _terrain_material(color, color.darkened(0.06), dirt, wall, fog, wet, 0.92, 0.16, 0.0, 0.25, 0.9, 0.0, 0.84, 1.0, 2.0)
 	if kind == "ground_grass":
-		return _terrain_material(color, mud, dirt, wall, fog, wet, 0.30, 0.10, 0.0, 0.25, 0.9)
+		return _terrain_material(color, mud, dirt, wall, fog, wet, 0.30, 0.10, 0.0, 0.25, 0.9, 0.0, 1.0, 1.0, 1.0)
 	if kind == "ground_dirt":
-		return _terrain_material(color, mud, color, wall, fog, wet, 0.56, 0.10, 0.0, 0.25, 0.9, 0.0, 0.78)
+		return _terrain_material(color, mud, color, wall, fog, wet, 0.56, 0.10, 0.0, 0.25, 0.9, 0.0, 0.78, 1.0, 3.0)
 	if kind == "ground_gravel" or kind == "ground_cobble":
 		return _textured_material(kind, color, Vector2(1.0, 1.0), 0.92)
-	return _terrain_material(color, mud, dirt, wall, fog, wet, 0.30, 0.10, 0.0, 0.25, 0.9, 0.06, 0.88)
+	return _terrain_material(color, mud, dirt, wall, fog, wet, 0.30, 0.10, 0.0, 0.25, 0.9, 0.06, 0.88, 1.0, 1.0)
 
 
 func _water_material(tint: Color, murk: float = 0.35, opacity: float = 0.82, ripple_strength: float = 0.45, detail_scale: float = 0.35, flow_x: float = 0.045, flow_z: float = 0.02) -> Material:
@@ -1971,6 +1993,18 @@ func _world_material(source: StandardMaterial3D) -> StandardMaterial3D:
 	return mat
 
 
+func _prepared_scatter_proxy(model_name: String, style: String = "hedge") -> Mesh:
+	var cache_key := "%s|%s" % [model_name, style]
+	if _scatter_proxy_cache.has(cache_key):
+		return _scatter_proxy_cache[cache_key] as Mesh
+	var base := _prepared_model_mesh(model_name) as ArrayMesh
+	var proxy: Mesh = WorldAssetLibraryScript.proxy_mesh_for_base(base, style)
+	if proxy == null:
+		proxy = base
+	_scatter_proxy_cache[cache_key] = proxy
+	return proxy
+
+
 func _prepared_model_mesh(model_name: String) -> Mesh:
 	if _prepared_mesh_cache.has(model_name):
 		return _prepared_mesh_cache[model_name] as Mesh
@@ -2365,6 +2399,7 @@ func _add_lamp_post(pos: Vector3, light_color: Color, energy: float = 1.15, ligh
 	pole.mesh = pole_mesh
 	pole.material_override = _textured_material("wood", Color(0.30, 0.24, 0.18, 1.0), Vector2(1.2, 2.0), 0.9)
 	pole.position = Vector3(pos.x, base_y + 1.48, pos.z)
+	pole.visibility_range_end = LAMP_VISIBILITY_RANGE
 	add_child(pole)
 	var base := MeshInstance3D.new()
 	var base_mesh := CylinderMesh.new()
@@ -2375,6 +2410,7 @@ func _add_lamp_post(pos: Vector3, light_color: Color, energy: float = 1.15, ligh
 	base.mesh = base_mesh
 	base.material_override = _textured_material("rock", Color(0.32, 0.31, 0.28, 1.0), Vector2(0.8, 0.8), 0.94)
 	base.position = Vector3(pos.x, base_y + 0.12, pos.z)
+	base.visibility_range_end = LAMP_VISIBILITY_RANGE
 	add_child(base)
 	var arm := MeshInstance3D.new()
 	var arm_mesh := BoxMesh.new()
@@ -2382,6 +2418,7 @@ func _add_lamp_post(pos: Vector3, light_color: Color, energy: float = 1.15, ligh
 	arm.mesh = arm_mesh
 	arm.material_override = _shared_material(Color(0.16, 0.15, 0.14, 1.0), 0.7)
 	arm.position = Vector3(pos.x + 0.24, base_y + 2.86, pos.z)
+	arm.visibility_range_end = LAMP_VISIBILITY_RANGE
 	add_child(arm)
 	var bracket := MeshInstance3D.new()
 	var bracket_mesh := BoxMesh.new()
@@ -2391,6 +2428,7 @@ func _add_lamp_post(pos: Vector3, light_color: Color, energy: float = 1.15, ligh
 	bracket.position = Vector3(pos.x + 0.34, base_y + 2.72, pos.z)
 	bracket.rotation_degrees = Vector3(0.0, 0.0, 42.0)
 	bracket.scale = Vector3(1.0, 5.4, 1.0)
+	bracket.visibility_range_end = LAMP_VISIBILITY_RANGE
 	add_child(bracket)
 	var lamp := MeshInstance3D.new()
 	var lamp_mesh := BoxMesh.new()
@@ -2404,6 +2442,7 @@ func _add_lamp_post(pos: Vector3, light_color: Color, energy: float = 1.15, ligh
 	lamp_mat.roughness = 0.45
 	lamp.material_override = lamp_mat
 	lamp.position = Vector3(pos.x + 0.48, base_y + 2.60, pos.z)
+	lamp.visibility_range_end = LAMP_VISIBILITY_RANGE
 	add_child(lamp)
 	var cap := MeshInstance3D.new()
 	var cap_mesh := CylinderMesh.new()
@@ -2415,6 +2454,7 @@ func _add_lamp_post(pos: Vector3, light_color: Color, energy: float = 1.15, ligh
 	cap.material_override = _shared_material(Color(0.14, 0.14, 0.13, 1.0), 0.75)
 	cap.position = Vector3(pos.x + 0.48, base_y + 2.84, pos.z)
 	cap.rotation_degrees = Vector3(0.0, 45.0, 0.0)
+	cap.visibility_range_end = LAMP_VISIBILITY_RANGE
 	add_child(cap)
 	var light := OmniLight3D.new()
 	light.light_color = light_color
@@ -2430,6 +2470,7 @@ func _add_lamp_post(pos: Vector3, light_color: Color, energy: float = 1.15, ligh
 		"base_energy": energy * 0.62,
 		"phase": float(_flicker_lights.size()) * 1.71,
 		"speed": 8.5 + float(_flicker_lights.size() % 3) * 0.9,
+		"range": light.omni_range,
 	})
 
 
@@ -3301,6 +3342,7 @@ func _append_box_piece(body: StaticBody3D, pos: Vector3, size: Vector3, mat: Mat
 	mi.position = pos
 	mi.rotation_degrees = rot_deg
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = STRUCTURE_VISIBILITY_RANGE
 	body.add_child(mi)
 	if with_collision:
 		var col := CollisionShape3D.new()
@@ -3326,6 +3368,7 @@ func _append_cyl_piece(body: StaticBody3D, pos: Vector3, radius: float, height: 
 	mi.position = pos
 	mi.rotation_degrees = rot_deg
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = STRUCTURE_VISIBILITY_RANGE
 	body.add_child(mi)
 	if with_collision:
 		var col := CollisionShape3D.new()
@@ -3775,14 +3818,58 @@ func _build_sites(palette: Dictionary, layout: Dictionary) -> void:
 	var active_id := str(layout.get("site_id", ""))
 	_remote_site_roots.clear()
 	_remote_sites_built.clear()
+	_site_visual_nodes.clear()
+	_site_visibility_state.clear()
 	_remote_sites_built[active_id] = true
 	for raw_site in layout.get("sites", []):
 		var site: Dictionary = raw_site
 		var site_id := str(site.get("id", ""))
 		if site_id == active_id:
+			var before: Dictionary = {}
+			for child in get_children():
+				before[child.get_instance_id()] = true
 			_build_site_full(site, palette, layout)
+			_record_site_visual_nodes(site_id, before)
+			_site_visibility_state[site_id] = true
 		else:
 			_build_site_sparse(site, palette, layout)
+
+
+func _record_site_visual_nodes(site_id: String, before: Dictionary) -> void:
+	var nodes: Array = []
+	for child in get_children():
+		if not before.has(child.get_instance_id()) and child is Node3D:
+			nodes.append(child)
+	_site_visual_nodes[site_id] = nodes
+
+
+func _refresh_site_visibility(player_pos: Vector3, active_id: String) -> void:
+	for raw_site in _layout.get("sites", []):
+		var site: Dictionary = raw_site
+		var site_id := str(site.get("id", ""))
+		if not _site_visual_nodes.has(site_id):
+			continue
+		var center: Vector3 = site.get("center", Vector3.ZERO)
+		var dist := Vector2(player_pos.x - center.x, player_pos.z - center.z).length()
+		var was_visible := bool(_site_visibility_state.get(site_id, true))
+		var limit := SITE_VISIBLE_RADIUS if was_visible else SITE_STREAM_RADIUS
+		var show := dist <= limit
+		if show == was_visible:
+			continue
+		_site_visibility_state[site_id] = show
+		for node in _site_visual_nodes[site_id]:
+			var node3d := node as Node3D
+			if node3d == null or not is_instance_valid(node3d):
+				continue
+			node3d.visible = show
+			_disable_site_colliders(node3d, not show)
+
+
+func _disable_site_colliders(root: Node, disabled: bool) -> void:
+	if root is CollisionShape3D:
+		(root as CollisionShape3D).disabled = disabled
+	for child in root.get_children():
+		_disable_site_colliders(child, disabled)
 
 
 func _build_site_full(site: Dictionary, palette: Dictionary, layout: Dictionary) -> void:
@@ -3846,6 +3933,7 @@ func _update_world_streaming() -> void:
 	var active_id := str(layout.get("site_id", ""))
 	var player_pos := _player.global_position if _player.is_inside_tree() else _player.position
 	var palette := _world_palette
+	var built_any := false
 	for raw_site in layout.get("sites", []):
 		var site: Dictionary = raw_site
 		var site_id := str(site.get("id", ""))
@@ -3858,8 +3946,16 @@ func _update_world_streaming() -> void:
 			if sparse_root != null and is_instance_valid(sparse_root):
 				sparse_root.queue_free()
 			_remote_site_roots.erase(site_id)
+			var before: Dictionary = {}
+			for child in get_children():
+				before[child.get_instance_id()] = true
 			_build_site_full(site, palette, layout)
+			_record_site_visual_nodes(site_id, before)
+			_site_visibility_state[site_id] = true
 			_actor_spawn_clearance_zones.clear()
+			built_any = true
+	if built_any or not _site_visibility_state.is_empty():
+		_refresh_site_visibility(player_pos, active_id)
 
 
 func _build_staging_cluster(site: Dictionary, palette: Dictionary, layout: Dictionary) -> void:
@@ -4592,6 +4688,7 @@ func _add_ground_fire(pos: Vector3, scale_v: float, color: Color = Color(1.0, 0.
 		"base_energy": 1.15 * scale_v,
 		"phase": float(_flicker_lights.size()) * 1.71,
 		"speed": 11.0 + float(_flicker_lights.size() % 3) * 1.3,
+		"range": light.omni_range,
 	})
 
 
@@ -4615,6 +4712,7 @@ func _add_distant_fire(pos: Vector3, scale_v: float) -> void:
 		"base_energy": 1.15 * scale_v,
 		"phase": float(_flicker_lights.size()) * 1.31,
 		"speed": 7.2 + float(_flicker_lights.size() % 3) * 0.8,
+		"range": light.omni_range,
 	})
 
 
@@ -4832,7 +4930,7 @@ func _build_tree_lines(layout: Dictionary = {}) -> void:
 		var sc2 := rng.randf_range(2.3, 3.3)
 		var b2 := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc2, sc2 * rng.randf_range(0.92, 1.15), sc2))
 		transforms.append(Transform3D(b2, Vector3(px2, _outer_terrain_height(px2, pz2) - 0.06, pz2)))
-	_spawn_multimesh(tree_mesh, transforms, "PerimeterTreeline")
+	_spawn_multimesh(tree_mesh, transforms, "PerimeterTreeline", false)
 
 
 func _point_blocked_by_zones(p: Vector3, zones: Array) -> bool:
@@ -4957,7 +5055,7 @@ func _build_field_boundaries_and_crops(palette: Dictionary, layout: Dictionary =
 		var crop_transforms := _build_crop_transforms(avoid, resolved)
 		if not crop_transforms.is_empty():
 			_spawn_multimesh(crop_mesh, crop_transforms, "CropRows", false)
-	var hedge_mesh := _prepared_model_mesh("hedgerow")
+	var hedge_mesh := _prepared_scatter_proxy("hedgerow", "hedge")
 	if hedge_mesh != null:
 		var boundary_transforms := _build_field_boundary_transforms(avoid, resolved)
 		if not boundary_transforms.is_empty():
@@ -5142,7 +5240,7 @@ func _build_ground_scatter(palette: Dictionary, layout: Dictionary = {}) -> void
 			var sc2 := rng2.randf_range(0.18, 0.42)
 			var basis2 := Basis(Vector3.UP, rng2.randf_range(0.0, TAU)).scaled(Vector3(sc2, sc2 * rng2.randf_range(0.7, 1.05), sc2))
 			transforms2.append(Transform3D(basis2, Vector3(p.x, _terrain_height(p.x, p.z) - 0.02, p.z)))
-		_spawn_multimesh(rock_mesh, transforms2, "RockScatter", true)
+		_spawn_multimesh(rock_mesh, transforms2, "RockScatter", false)
 	var bush_local := int(MAX_BUSH_INSTANCES * 0.6)
 	var bush_positions := _scatter_positions(75013, bush_local, local_extent, 1.6, avoid, resolved, active_center)
 	bush_positions.append_array(_scatter_positions(75137, MAX_BUSH_INSTANCES - bush_local, global_extent, 1.6, avoid, resolved))
@@ -5155,7 +5253,7 @@ func _build_ground_scatter(palette: Dictionary, layout: Dictionary = {}) -> void
 			var sc3 := rng3.randf_range(0.9, 1.75)
 			var basis3 := Basis(Vector3.UP, rng3.randf_range(0.0, TAU)).scaled(Vector3(sc3, sc3 * rng3.randf_range(0.85, 1.2), sc3))
 			transforms3.append(Transform3D(basis3, Vector3(p.x, _terrain_height(p.x, p.z) - 0.04, p.z)))
-		_spawn_multimesh(bush_mesh, transforms3, "BushScatter", true)
+		_spawn_multimesh(bush_mesh, transforms3, "BushScatter", false)
 
 
 func _build_atmosphere_particles(_palette: Dictionary) -> void:
@@ -5549,7 +5647,7 @@ func _build_environment_scatter(palette: Dictionary, layout: Dictionary = {}) ->
 	for key in ENV_SCATTER_PROFILE_KEYS:
 		var def: Dictionary = ENV_SCATTER_PROFILES[key]
 		var model_id := str(def["model"])
-		var mesh: ArrayMesh = WorldAssetLibraryScript.model_mesh(model_id)
+		var mesh: ArrayMesh = WorldAssetLibraryScript.scatter_mesh(model_id)
 		if mesh == null:
 			continue
 		var aabb := mesh.get_aabb()
@@ -6086,6 +6184,7 @@ func _add_building_box(body: StaticBody3D, size: Vector3, local_pos: Vector3, ma
 	mi.position = local_pos
 	mi.rotation.y = yaw
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = STRUCTURE_VISIBILITY_RANGE
 	body.add_child(mi)
 	if with_collision:
 		var col := CollisionShape3D.new()
@@ -6187,6 +6286,7 @@ func _add_rotated_building_box(body: StaticBody3D, size: Vector3, local_pos: Vec
 	mi.position = local_pos
 	mi.rotation.x = rot_x
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	mi.visibility_range_end = STRUCTURE_VISIBILITY_RANGE
 	body.add_child(mi)
 	var col := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -6318,6 +6418,7 @@ func _build_enterable_building(type: String, spec: Dictionary, pos: Vector3, yaw
 		roof_mi.material_override = roof_mat
 		roof_mi.position = Vector3(0.0, y_base + wall_height + 0.10 + roof_height * 0.5, roof_center_z)
 		roof_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		roof_mi.visibility_range_end = STRUCTURE_VISIBILITY_RANGE
 		body.add_child(roof_mi)
 		var ceil_depth := depth * cover_ratio
 		var ceil_center_z := (-hd * 0.38) if partial_roof else 0.0
@@ -6357,6 +6458,7 @@ func _build_enterable_building(type: String, spec: Dictionary, pos: Vector3, yaw
 		spire.position = Vector3(0.0, tower_top + 0.24 + spire_h * 0.5, tower_z)
 		spire.rotation_degrees = Vector3(0.0, 45.0, 0.0)
 		spire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		spire.visibility_range_end = STRUCTURE_VISIBILITY_RANGE
 		body.add_child(spire)
 		var cross_mat := _shared_material(Color(0.20, 0.19, 0.17, 1.0), 0.7)
 		_add_building_box(body, Vector3(0.10, 1.15, 0.10), Vector3(0.0, tower_top + 0.24 + spire_h + 0.42, tower_z), cross_mat, 0.0, false, false)
@@ -6396,6 +6498,14 @@ func _build_enterable_building(type: String, spec: Dictionary, pos: Vector3, yaw
 	light.omni_attenuation = 1.15
 	light.shadow_enabled = false
 	body.add_child(light)
+	_flicker_lights.append({
+		"light": light,
+		"base_energy": light.light_energy,
+		"phase": 0.0,
+		"speed": 0.0,
+		"range": light.omni_range,
+		"steady": true,
+	})
 	var lamp_mat := StandardMaterial3D.new()
 	lamp_mat.albedo_color = Color(0.24, 0.21, 0.17, 1.0)
 	lamp_mat.metallic = 0.45
@@ -6546,6 +6656,7 @@ func _add_interior_stove(body: StaticBody3D, floor_y: float, cx: float, cz: floa
 	flue.material_override = metal_mat
 	flue.position = Vector3(cx, floor_y + 0.84 + flue_h * 0.5, cz)
 	flue.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	flue.visibility_range_end = STRUCTURE_VISIBILITY_RANGE
 	body.add_child(flue)
 	_add_furniture_collider(body, Vector3(0.72, 0.84, 0.62), Vector3(cx, floor_y + 0.42, cz), yaw)
 
@@ -6565,6 +6676,7 @@ func _add_interior_model(body: StaticBody3D, floor_y: float, model_id: String, l
 	mi.rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
 	mi.scale = Vector3(scale_f, scale_f, scale_f)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	mi.visibility_range_end = STRUCTURE_VISIBILITY_RANGE
 	body.add_child(mi)
 	if not with_collision:
 		return true
@@ -7425,6 +7537,7 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 		"root_base_y": rig_root.position.y if rig_root != null else 0.0,
 		"torso": rig_torso,
 		"arms": arms_arr,
+		"legs": [leg_l, leg_r],
 		"id": enemy_id,
 		"name": enemy_name,
 		"health": max_health,
@@ -7833,12 +7946,12 @@ func _update_feedback_fx(delta: float) -> void:
 	_damage_dir_timer = maxf(0.0, _damage_dir_timer - delta)
 	if _damage_dir_label != null:
 		if _damage_dir_timer > 0.0 and _player != null and _camera != null:
-			var to_src := _last_damage_source - _player.global_position
+			var to_src := _last_damage_source - _node_world_pos(_player)
 			to_src.y = 0.0
 			if to_src.length() > 0.1:
-				var cam_forward := -_camera.global_transform.basis.z
+				var cam_forward := -_camera.transform.basis.z if not _camera.is_inside_tree() else -_camera.global_transform.basis.z
 				cam_forward.y = 0.0
-				var cam_right := _camera.global_transform.basis.x
+				var cam_right := _camera.transform.basis.x if not _camera.is_inside_tree() else _camera.global_transform.basis.x
 				cam_right.y = 0.0
 				cam_forward = cam_forward.normalized()
 				cam_right = cam_right.normalized()
@@ -8623,7 +8736,7 @@ func _enemy_intent(enemy: Dictionary, pos: Vector3, player_pos: Vector3, player_
 	}
 
 
-func _update_enemy_perception(enemy: Dictionary, node: Node3D, pos: Vector3, player_pos: Vector3, player_alive: bool, delta: float) -> void:
+func _update_enemy_perception(enemy: Dictionary, node: Node3D, pos: Vector3, player_pos: Vector3, player_alive: bool, delta: float, forced_los: Variant = null) -> void:
 	var profile := _enemy_profile(enemy)
 	var ai_role := _enemy_role(enemy)
 	enemy["ai_role"] = ai_role
@@ -8643,7 +8756,9 @@ func _update_enemy_perception(enemy: Dictionary, node: Node3D, pos: Vector3, pla
 	var to_player := player_pos - pos
 	to_player.y = 0.0
 	var has_los := true
-	if player_alive and is_inside_tree() and _player != null and _player.is_inside_tree():
+	if forced_los != null:
+		has_los = bool(forced_los)
+	elif player_alive and is_inside_tree() and _player != null and _player.is_inside_tree():
 		has_los = _has_line_of_sight_to_player(pos + Vector3(0.0, 1.0, 0.0))
 	var visible := player_alive and EnemyAIRules.can_perceive(
 		facing,
@@ -8724,14 +8839,14 @@ func _cover_blocked_from_threat(candidate: Vector3, threat_pos: Vector3, enemy: 
 	return true
 
 
-func _assign_enemy_cover(enemy: Dictionary, pos: Vector3, threat_pos: Vector3, profile: Dictionary) -> void:
+func _assign_enemy_cover(enemy: Dictionary, pos: Vector3, threat_pos: Vector3, profile: Dictionary, candidate_count: int = EnemyAIRules.COVER_CANDIDATE_COUNT) -> void:
 	enemy["cover_valid"] = false
 	var radius := float(profile.get("cover_radius", 0.0))
 	if radius <= 0.1:
 		return
 	var leash_center: Vector3 = enemy.get("leash_center", pos)
 	var leash_radius := maxf(8.0, float(enemy.get("leash_radius", GARRISON_DEFAULT_LEASH)))
-	var raw_candidates := EnemyAIRules.cover_candidates(pos, threat_pos, radius)
+	var raw_candidates := EnemyAIRules.cover_candidates(pos, threat_pos, radius, candidate_count)
 	var candidates: Array = []
 	var blocked_flags: Array = []
 	for raw in raw_candidates:
@@ -8755,17 +8870,39 @@ func _assign_enemy_cover(enemy: Dictionary, pos: Vector3, threat_pos: Vector3, p
 func _update_enemies(delta: float) -> void:
 	_contact_damage_timer = maxf(0.0, _contact_damage_timer - delta)
 	_update_enemy_labels(delta)
+	var cover_budget := 1
+	var player_alive := not _is_local_player_dead()
 	for enemy in _enemies:
 		if not bool(enemy.get("alive", false)):
 			continue
 		var node := enemy.get("node") as CharacterBody3D
 		if node == null or _player == null:
 			continue
-		var pos := node.global_position
-		var player_pos := _player.global_position
-		_update_enemy_perception(enemy, node, pos, player_pos, not _is_local_player_dead(), delta)
-		enemy["stagger_timer"] = maxf(0.0, float(enemy.get("stagger_timer", 0.0)) - delta)
-		var cover_timer := maxf(0.0, float(enemy.get("cover_timer", 0.0)) - delta)
+		var pos := node.global_position if node.is_inside_tree() else node.position
+		var player_pos := _player.global_position if _player.is_inside_tree() else _player.position
+		if _flat_distance_2d(pos, player_pos) > 72.0 and not bool(enemy.get("aiming", false)) and int(enemy.get("burst_left", 0)) <= 0 and not bool(enemy.get("aggro", false)):
+			var pending := float(enemy.get("far_ai_pending", 0.0)) + delta
+			enemy["far_ai_pending"] = minf(0.25, pending)
+			var far_timer := maxf(0.0, float(enemy.get("far_ai_timer", 0.0)) - delta)
+			enemy["far_ai_timer"] = far_timer
+			if far_timer > 0.0:
+				continue
+			enemy["far_ai_timer"] = 0.2
+		var step_dt := minf(0.25, delta + float(enemy.get("far_ai_pending", 0.0)))
+		enemy["far_ai_pending"] = 0.0
+		var perception_timer := maxf(0.0, float(enemy.get("perception_timer", 0.0)) - step_dt)
+		var forced_los: Variant = null
+		if perception_timer <= 0.0:
+			perception_timer = 0.12 + float(int(enemy.get("index", 0)) % 4) * 0.025
+			var cached_los := true
+			if player_alive and is_inside_tree() and _player.is_inside_tree():
+				cached_los = _has_line_of_sight_to_player(pos + Vector3(0.0, 1.0, 0.0))
+			enemy["perception_los"] = cached_los
+			forced_los = cached_los
+		enemy["perception_timer"] = perception_timer
+		_update_enemy_perception(enemy, node, pos, player_pos, player_alive, step_dt, forced_los)
+		enemy["stagger_timer"] = maxf(0.0, float(enemy.get("stagger_timer", 0.0)) - step_dt)
+		var cover_timer := maxf(0.0, float(enemy.get("cover_timer", 0.0)) - step_dt)
 		enemy["cover_timer"] = cover_timer
 		var ai_state := str(enemy.get("ai_state", EnemyAIRules.STATE_PATROL))
 		var should_cover := (
@@ -8775,9 +8912,14 @@ func _update_enemies(delta: float) -> void:
 			or ai_state == EnemyAIRules.STATE_REGROUP
 		)
 		if cover_timer <= 0.0 and should_cover:
-			_assign_enemy_cover(enemy, pos, player_pos, _enemy_profile(enemy))
-			enemy["cover_timer"] = 1.2 + float(int(enemy.get("index", 0)) % 4) * 0.15
-		var intent := _enemy_intent(enemy, pos, player_pos, not _is_local_player_dead(), delta)
+			if cover_budget > 0 and _flat_distance_2d(pos, player_pos) <= 66.0:
+				_assign_enemy_cover(enemy, pos, player_pos, _enemy_profile(enemy), 4)
+				var enemy_index := int(enemy.get("index", 0))
+				enemy["cover_timer"] = 1.35 + float(enemy_index % 8) * 0.17 + float(enemy_index) * 0.03
+				cover_budget -= 1
+			else:
+				enemy["cover_timer"] = 0.22 + float(int(enemy.get("index", 0)) % 5) * 0.04
+		var intent := _enemy_intent(enemy, pos, player_pos, player_alive, step_dt)
 		var engaged := bool(intent.get("engaged", false))
 		var desired: Vector3 = intent.get("desired", Vector3.ZERO)
 		var face_dir: Vector3 = intent.get("face_dir", Vector3.ZERO)
@@ -8796,57 +8938,62 @@ func _update_enemies(delta: float) -> void:
 			node.velocity.x = move_toward(node.velocity.x, 0.0, 2.0)
 			node.velocity.z = move_toward(node.velocity.z, 0.0, 2.0)
 		if not node.is_on_floor():
-			node.velocity.y -= GRAVITY * delta
+			node.velocity.y -= GRAVITY * step_dt
 		else:
 			node.velocity.y = -0.1
-		node.move_and_slide()
+		if node.is_inside_tree():
+			node.move_and_slide()
 
 		# face player when fighting, otherwise face local patrol/advance direction
 		if engaged and dir.length() > 0.001:
-			node.rotation.y = lerp_angle(node.rotation.y, atan2(dir.x, dir.z), delta * 4.0)
+			node.rotation.y = lerp_angle(node.rotation.y, atan2(dir.x, dir.z), step_dt * 4.0)
 		elif face_dir.length() > 0.001:
-			node.rotation.y = lerp_angle(node.rotation.y, atan2(face_dir.x, face_dir.z), delta * 4.0)
-		var anim_t := float(enemy.get("anim_t", 0.0)) + delta
+			node.rotation.y = lerp_angle(node.rotation.y, atan2(face_dir.x, face_dir.z), step_dt * 4.0)
+		var anim_t := float(enemy.get("anim_t", 0.0)) + step_dt
 		enemy["anim_t"] = anim_t
 		var speed := Vector2(node.velocity.x, node.velocity.z).length()
-		var muzzle_t := maxf(0.0, float(enemy.get("muzzle_t", 0.0)) - delta)
+		var muzzle_t := maxf(0.0, float(enemy.get("muzzle_t", 0.0)) - step_dt)
 		enemy["muzzle_t"] = muzzle_t
 		var muzzle_node := enemy.get("muzzle") as MeshInstance3D
 		if muzzle_node != null:
 			muzzle_node.visible = muzzle_t > 0.0
-		var hit_t := maxf(0.0, float(enemy.get("hit_t", 0.0)) - delta)
+		var hit_t := maxf(0.0, float(enemy.get("hit_t", 0.0)) - step_dt)
 		enemy["hit_t"] = hit_t
-		var recoil := maxf(0.0, float(enemy.get("recoil", 0.0)) - delta * 4.5)
+		var recoil := maxf(0.0, float(enemy.get("recoil", 0.0)) - step_dt * 4.5)
 		enemy["recoil"] = recoil
-		_update_enemy_attack(enemy, node, pos, dist, dir, engaged, delta)
+		_update_enemy_attack(enemy, node, pos, dist, dir, engaged, step_dt)
 		var aim_target := 1.0 if (bool(enemy.get("aiming", false)) or int(enemy.get("burst_left", 0)) > 0) else 0.0
-		var aim_blend := move_toward(float(enemy.get("aim_blend", 0.0)), aim_target, delta * 6.0)
+		var aim_blend := move_toward(float(enemy.get("aim_blend", 0.0)), aim_target, step_dt * 6.0)
 		enemy["aim_blend"] = aim_blend
-		var legs: Array = [enemy.get("leg_l"), enemy.get("leg_r")]
+		var legs: Array = enemy.get("legs", [])
 		var root_node := enemy.get("root") as Node3D
 		var torso_node := enemy.get("torso") as Node3D
 		var gun_node := enemy.get("gun") as Node3D
 		var gun_base: Vector3 = enemy.get("gun_base", Vector3(0.28, 0.35, -0.35))
-		_pose_character_rig(
-			root_node,
-			torso_node,
-			legs,
-			enemy.get("arms", []),
-			gun_node,
-			gun_base,
-			float(enemy.get("leg_base_y", -0.55)),
-			float(enemy.get("root_base_y", 0.0)),
-			anim_t,
-			speed,
-			hit_t,
-			float(enemy.get("recoil", recoil)),
-			aim_blend
-		)
+		enemy["pose_accum"] = float(enemy.get("pose_accum", 0.0)) + step_dt
+		if enemy["pose_accum"] >= 0.05:
+			enemy["pose_accum"] = 0.0
+			if dist <= 84.0:
+				_pose_character_rig(
+					root_node,
+					torso_node,
+					legs,
+					enemy.get("arms", []),
+					gun_node,
+					gun_base,
+					float(enemy.get("leg_base_y", -0.55)),
+					float(enemy.get("root_base_y", 0.0)),
+					anim_t,
+					speed,
+					hit_t,
+					float(enemy.get("recoil", recoil)),
+					aim_blend
+				)
 
 		if dist < 1.5 and _contact_damage_timer <= 0.0 and not _is_local_player_dead():
-			_last_damage_source = node.global_position
+			_last_damage_source = pos
 			_damage_dir_timer = 1.2
-			_apply_player_contact_damage(delta, enemy)
+			_apply_player_contact_damage(step_dt, enemy)
 			_contact_damage_timer = CONTACT_DAMAGE_COOLDOWN
 
 
@@ -8880,7 +9027,15 @@ func _update_enemy_labels(delta: float) -> void:
 		var aimed := MissionHudScript.enemy_aimed_at(cam_forward, to_enemy, dist)
 		var line_of_sight := false
 		if alive and (timer > 0.0 or aimed or dist <= MissionHudScript.ENEMY_LABEL_NEAR_RANGE):
-			line_of_sight = _has_line_of_sight_to_player(enemy_pos + Vector3(0.0, 1.0, 0.0))
+			if is_inside_tree():
+				var label_los_timer := maxf(0.0, float(enemy.get("label_los_timer", 0.0)) - delta)
+				if label_los_timer <= 0.0 or not enemy.has("label_los"):
+					label_los_timer = 0.12
+					enemy["label_los"] = _has_line_of_sight_to_player(enemy_pos + Vector3(0.0, 1.0, 0.0))
+				enemy["label_los_timer"] = label_los_timer
+				line_of_sight = bool(enemy.get("label_los", false))
+			else:
+				line_of_sight = _has_line_of_sight_to_player(enemy_pos + Vector3(0.0, 1.0, 0.0))
 		var state := MissionHudScript.enemy_label_state(alive, timer, aimed, dist, line_of_sight)
 		var show_label := bool(state.get("visible", false))
 		if label != null:
@@ -8918,7 +9073,12 @@ func _update_enemy_attack(
 	var can_engage := engaged and bool(enemy.get("alive", true)) and dist <= EnemyCombatRules.effective_range(attack_range) and not _is_local_player_dead() and not suppressed and state_allows_fire
 	var has_los := false
 	if can_engage:
-		has_los = _has_line_of_sight_to_player(pos + Vector3(0.0, 1.0, 0.0))
+		var attack_los_timer := maxf(0.0, float(enemy.get("attack_los_timer", 0.0)) - delta)
+		if attack_los_timer <= 0.0 or not enemy.has("attack_los"):
+			attack_los_timer = 0.12
+			enemy["attack_los"] = _has_line_of_sight_to_player(pos + Vector3(0.0, 1.0, 0.0))
+		enemy["attack_los_timer"] = attack_los_timer
+		has_los = bool(enemy.get("attack_los", false))
 	if not can_engage or not has_los:
 		enemy["aiming"] = false
 		enemy["aim_timer"] = 0.0
@@ -9297,7 +9457,7 @@ func _model_mesh(model_name: String) -> Mesh:
 	return null
 
 
-func _add_model_instance(parent: Node3D, model_name: String, pos: Vector3 = Vector3.ZERO, rot_deg: Vector3 = Vector3.ZERO, scale_v: Vector3 = Vector3.ONE) -> MeshInstance3D:
+func _add_model_instance(parent: Node3D, model_name: String, pos: Vector3 = Vector3.ZERO, rot_deg: Vector3 = Vector3.ZERO, scale_v: Vector3 = Vector3.ONE, visibility_end: float = 360.0) -> MeshInstance3D:
 	var mesh := _prepared_model_mesh(model_name)
 	if mesh == null:
 		return null
@@ -9306,6 +9466,8 @@ func _add_model_instance(parent: Node3D, model_name: String, pos: Vector3 = Vect
 	inst.position = pos
 	inst.rotation_degrees = rot_deg
 	inst.scale = scale_v
+	if visibility_end > 0.0:
+		inst.visibility_range_end = visibility_end
 	parent.add_child(inst)
 	return inst
 
@@ -9789,10 +9951,68 @@ func _add_class_style_attachments(parent: Node3D, merc: MercenaryData) -> void:
 			_add_style_box(group, Vector3(0.08, 0.05, 0.12), Vector3(0.02, 0.42, 0.12), accent)
 
 
-func _build_character_visual(parent: Node3D, style: String, gun_id: String, with_muzzle: bool, scale_v: Vector3 = Vector3.ONE, offset_y: float = 0.0, merc: MercenaryData = null, enemy_id: String = "") -> Dictionary:
-	var rigged := _build_rigged_character_visual(parent, style, gun_id, with_muzzle, scale_v, offset_y, merc, enemy_id)
-	if not rigged.is_empty():
-		return rigged
+func _build_ambient_actor_visual(parent: Node3D, style: String, gun_id: String) -> Dictionary:
+	var model_name := "soldier_ally" if style == "ally" else ("soldier_officer" if style == "officer" else "soldier_enemy")
+	var soldier_mesh := _prepared_model_mesh(model_name)
+	if soldier_mesh == null:
+		return {}
+	var root := Node3D.new()
+	root.name = "ModelRoot"
+	parent.add_child(root)
+	var body := MeshInstance3D.new()
+	body.name = "AmbientSoldier"
+	body.mesh = soldier_mesh
+	body.position = Vector3(0.0, -0.95, 0.0)
+	body.scale = Vector3(0.95, 0.95, 0.95)
+	body.visibility_range_end = 220.0
+	root.add_child(body)
+	var gun := Node3D.new()
+	gun.name = "Gun"
+	gun.position = Vector3(0.24, 0.25, -0.35)
+	root.add_child(gun)
+	var gun_mesh := _prepared_model_mesh(_weapon_gun_model_name(gun_id))
+	if gun_mesh != null:
+		var gun_inst := MeshInstance3D.new()
+		gun_inst.mesh = gun_mesh
+		gun_inst.visibility_range_end = 180.0
+		gun.add_child(gun_inst)
+	var muzzle := MeshInstance3D.new()
+	var muzzle_box := BoxMesh.new()
+	muzzle_box.size = Vector3(0.07, 0.07, 0.10)
+	muzzle.mesh = muzzle_box
+	var mmat := StandardMaterial3D.new()
+	mmat.albedo_color = Color(1.0, 0.8, 0.3, 1.0)
+	mmat.emission_enabled = true
+	mmat.emission = Color(1.0, 0.7, 0.2, 1.0)
+	mmat.emission_energy_multiplier = 2.0
+	mmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	muzzle.material_override = mmat
+	muzzle.position = Vector3(0.0, 0.04, _weapon_muzzle_z(gun_id))
+	muzzle.visible = false
+	gun.add_child(muzzle)
+	return {
+		"use_models": true,
+		"root": root,
+		"mesh": body,
+		"legs": [],
+		"leg_l": null,
+		"leg_r": null,
+		"arm_l": null,
+		"arm_r": null,
+		"arms": [],
+		"gun": gun,
+		"gun_mesh": gun_mesh,
+		"muzzle": muzzle,
+		"torso": body,
+		"flash_parts": [body],
+	}
+
+
+func _build_character_visual(parent: Node3D, style: String, gun_id: String, with_muzzle: bool, scale_v: Vector3 = Vector3.ONE, offset_y: float = 0.0, merc: MercenaryData = null, enemy_id: String = "", prefer_rigged: bool = true) -> Dictionary:
+	if prefer_rigged:
+		var rigged := _build_rigged_character_visual(parent, style, gun_id, with_muzzle, scale_v, offset_y, merc, enemy_id)
+		if not rigged.is_empty():
+			return rigged
 	# Modular imported soldier parts with limb pivots ready for animation.
 	var torso_name := "ally_torso" if style == "ally" else ("officer_torso" if style == "officer" else "enemy_torso")
 	var leg_name := "ally_leg" if style == "ally" else "enemy_leg"
@@ -12337,6 +12557,8 @@ func _alive_enemy_count() -> int:
 func _sync_network_transform(delta: float) -> void:
 	if multiplayer.multiplayer_peer == null or _player == null:
 		return
+	if not _is_net_mode():
+		return
 	_net_sync_timer -= delta
 	if _net_sync_timer > 0.0:
 		return
@@ -13059,29 +13281,50 @@ func _update_mission_audio(delta: float) -> void:
 		}, false)
 
 
-func _update_weather_fx(_delta: float) -> void:
+func _update_weather_fx(delta: float) -> void:
 	if _weather_rain != null and _camera != null:
-		var cam := _camera.global_position
+		var cam := _node_world_pos(_camera)
 		_weather_rain.position = Vector3(cam.x, cam.y + 6.0, cam.z)
 	if _weather_dust != null and _player != null:
-		var dp := _player.global_position
+		var dp := _node_world_pos(_player)
 		_weather_dust.position = Vector3(dp.x, dp.y + 5.0, dp.z)
 	if _weather_mist != null and _player != null:
-		var p := _player.global_position
+		var p := _node_world_pos(_player)
 		_weather_mist.position = Vector3(p.x, _terrain_height(p.x, p.z) + 0.8, p.z)
 	if _weather_leaves != null and _player != null:
-		var lp := _player.global_position
+		var lp := _node_world_pos(_player)
 		_weather_leaves.position = Vector3(lp.x, lp.y + 2.6, lp.z)
-	for i in range(_flicker_lights.size()):
-		var item: Dictionary = _flicker_lights[i]
-		var light := item.get("light") as OmniLight3D
-		if light == null or not is_instance_valid(light):
+	if _player != null and not _flicker_lights.is_empty():
+		var player_pos: Vector3 = _player.position
+		if _player.is_inside_tree():
+			player_pos = _player.global_position
+		var moved := Vector2(player_pos.x - _light_visibility_pos.x, player_pos.z - _light_visibility_pos.z).length()
+		_light_visibility_timer = maxf(0.0, _light_visibility_timer - maxf(0.0, delta))
+		if _light_visibility_timer <= 0.0 or moved > 10.0:
+			_light_visibility_timer = 0.2
+			_light_visibility_pos = player_pos
+			for item in _flicker_lights:
+				var light := item.get("light") as Light3D
+				if light == null or not is_instance_valid(light):
+					continue
+				var light_range := float(item.get("range", 9.0))
+				var cull_radius := maxf(LIGHT_CULL_MIN_RADIUS, light_range * 4.2)
+				var light_pos: Vector3 = light.position
+				if light.is_inside_tree():
+					light_pos = light.global_position
+				var flat_dist := Vector2(light_pos.x - player_pos.x, light_pos.z - player_pos.z).length()
+				light.visible = flat_dist <= cull_radius
+	for item in _flicker_lights:
+		if bool(item.get("steady", false)):
+			continue
+		var light_node := item.get("light") as Light3D
+		if light_node == null or not is_instance_valid(light_node) or not light_node.visible:
 			continue
 		var phase := float(item.get("phase", 0.0))
 		var speed := float(item.get("speed", 8.5))
 		var base_energy := float(item.get("base_energy", 0.6))
 		var flicker := 0.9 + 0.07 * sin(_world_anim_t * speed + phase) + 0.035 * sin(_world_anim_t * speed * 2.3 + phase * 1.9)
-		light.light_energy = base_energy * clampf(flicker, 0.78, 1.02)
+		light_node.light_energy = base_energy * clampf(flicker, 0.78, 1.02)
 
 
 func _pose_character_rig(root: Node3D, torso: Node3D, legs: Variant, arms: Variant, gun: Node3D, gun_base: Vector3, leg_base_y: float, root_base_y: float, anim_t: float, speed: float, hit_t: float, recoil: float, aim: float = 0.0) -> void:
@@ -13191,10 +13434,16 @@ func _add_prop(model_name: String, ground_pos: Vector3, size: Vector3, yaw_deg: 
 	body.rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
 	add_child(body)
 	var mesh := _prepared_model_mesh(model_name)
+	var prop_visibility := PROP_VISIBILITY_RANGE
+	if maxf(size.x, maxf(size.y, size.z)) >= 2.2:
+		prop_visibility = STRUCTURE_VISIBILITY_RANGE
 	if mesh != null:
 		var inst := MeshInstance3D.new()
 		inst.mesh = mesh
 		inst.scale = scale_v
+		inst.visibility_range_end = prop_visibility
+		if maxf(size.x, maxf(size.y, size.z)) < 0.9:
+			inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		body.add_child(inst)
 	else:
 		var mi := MeshInstance3D.new()
@@ -13205,6 +13454,7 @@ func _add_prop(model_name: String, ground_pos: Vector3, size: Vector3, yaw_deg: 
 		mat.albedo_color = color
 		mi.material_override = mat
 		mi.position = Vector3(0.0, size.y * 0.5, 0.0)
+		mi.visibility_range_end = prop_visibility
 		body.add_child(mi)
 	if with_collision:
 		var col := CollisionShape3D.new()
