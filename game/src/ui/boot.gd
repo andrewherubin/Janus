@@ -1,6 +1,7 @@
 extends Control
 
-## Main menu / boot screen.
+## Main menu / boot screen: atmospheric command-post title composition with a
+## large operative showroom, compact icon menu and a quiet bottom-left updater.
 
 const UpdaterLauncher = preload("res://game/src/ui/updater_launcher.gd")
 const OnboardingOverlayScript = preload("res://game/src/ui/onboarding_overlay.gd")
@@ -11,6 +12,7 @@ const CHECK_TIMEOUT_MS := 60000
 const UPDATE_POLL_INTERVAL := 0.5
 const CHECK_POLL_INTERVAL := 0.25
 const RELAUNCH_DELAY_SEC := 1.2
+const TAG_GLYPHS: Array = ["flag", "clock", "skull", "shield"]
 
 var _version_label: Label
 var _status_label: Label
@@ -38,8 +40,8 @@ func _ready() -> void:
 	print("Janus foundation booted.")
 	_ensure_imported_models()
 	_build_ui()
-	_version_label.text = "Version: %s" % _local_version()
-	_status_label.text = "Update status: not checked."
+	_version_label.text = "v%s" % _local_version()
+	_status_label.text = "Not checked"
 	_refresh_legacy_launcher_once()
 	UITheme.request_focus(find_child("PlayButton", true, false) as Control)
 	_maybe_show_first_run_onboarding()
@@ -71,36 +73,33 @@ func _build_ui() -> void:
 	UITheme.apply_theme(self)
 	UITheme.add_backdrop(self)
 	var margin := UITheme.add_screen_margin(self)
-	var panel := UITheme.make_panel("hero", 20)
-	panel.name = "BootMainPanel"
-	margin.add_child(panel)
 
 	var root := HBoxContainer.new()
 	root.name = "BootLayout"
-	root.add_theme_constant_override("separation", UITheme.SPACE_LG)
-	panel.add_child(root)
+	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_theme_constant_override("separation", 14)
+	margin.add_child(root)
 
-	# Left: brand, pitch, version/status and updater controls
 	var left := VBoxContainer.new()
 	left.name = "BootBrandColumn"
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.size_flags_stretch_ratio = 1.25
-	left.add_theme_constant_override("separation", 8)
+	left.size_flags_stretch_ratio = 1.18
+	left.add_theme_constant_override("separation", 10)
 	root.add_child(left)
 
 	var brand_row := HBoxContainer.new()
 	brand_row.name = "BootBrandRow"
 	brand_row.add_theme_constant_override("separation", 14)
 	left.add_child(brand_row)
-
 	var logo_frame := PanelContainer.new()
 	logo_frame.name = "BootLogoFrame"
-	logo_frame.custom_minimum_size = Vector2(92.0, 92.0)
+	logo_frame.custom_minimum_size = Vector2(78.0, 78.0)
 	logo_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	logo_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var logo_style := UITheme.panel_box(Color(0.070, 0.085, 0.072, 0.97), UITheme.COLOR_BRASS_PALE, 1, 9, 10)
+	var logo_style := UITheme.panel_box(Color(0.070, 0.085, 0.072, 0.97), UITheme.COLOR_BRASS_PALE, 1, 8, 8)
 	logo_style.border_width_top = 2
-	logo_style.shadow_color = Color(0.0, 0.0, 0.0, 0.38)
+	logo_style.shadow_color = Color(0.0, 0.0, 0.0, 0.40)
 	logo_style.shadow_size = 8
 	logo_style.shadow_offset = Vector2(0.0, 3.0)
 	logo_frame.add_theme_stylebox_override("panel", logo_style)
@@ -112,11 +111,11 @@ func _build_ui() -> void:
 		logo.texture = logo_tex as Texture2D
 		logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		logo.custom_minimum_size = Vector2(70.0, 70.0)
+		logo.custom_minimum_size = Vector2(60.0, 60.0)
 		logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		logo_frame.add_child(logo)
 	else:
-		var fallback_emblem := UITheme.make_emblem(70.0, UITheme.COLOR_GOLD, 0.9)
+		var fallback_emblem := UITheme.make_emblem(60.0, UITheme.COLOR_GOLD, 0.9)
 		fallback_emblem.name = "BootLogo"
 		logo_frame.add_child(fallback_emblem)
 
@@ -126,127 +125,124 @@ func _build_ui() -> void:
 	brand_text.alignment = BoxContainer.ALIGNMENT_CENTER
 	brand_text.add_theme_constant_override("separation", 0)
 	brand_row.add_child(brand_text)
-
-	var eyebrow := UITheme.make_label(StoryCopy.BOOT_EYEBROW, UITheme.FONT_SMALL, UITheme.COLOR_BRASS_PALE, false)
+	var eyebrow := UITheme.make_label("INTERDIMENSIONAL MERCENARY COMPANY", UITheme.FONT_MICRO, UITheme.COLOR_BRASS_PALE, false)
 	eyebrow.name = "BootEyebrow"
 	brand_text.add_child(eyebrow)
-	var title := UITheme.make_label("JANUS", 52, UITheme.COLOR_GOLD, false)
+	var title := UITheme.make_label("JANUS", 54, UITheme.COLOR_GOLD, false)
 	title.name = "BootTitle"
 	brand_text.add_child(title)
-	var subtitle := UITheme.make_label(StoryCopy.BOOT_SUBTITLE, 15, UITheme.COLOR_TEXT, true)
-	brand_text.add_child(subtitle)
 
 	var tags := HBoxContainer.new()
 	tags.name = "BootTags"
 	tags.add_theme_constant_override("separation", 6)
 	left.add_child(tags)
-	for tag in StoryCopy.BOOT_TAGS:
-		var chip := UITheme.make_chip(str(tag), UITheme.COLOR_BRASS_PALE, false)
-		chip.name = "BootTag_%s" % str(tag).to_lower().replace(" ", "_")
-		tags.add_child(chip)
+	for i in range(StoryCopy.BOOT_TAGS.size()):
+		var tag_text := str(StoryCopy.BOOT_TAGS[i])
+		var badge := UITheme.make_panel("alt", 5)
+		badge.name = "BootTag_%s" % tag_text.to_lower().replace(" ", "_")
+		badge.custom_minimum_size = Vector2(36.0, 32.0)
+		badge.tooltip_text = tag_text
+		var glyph := UITheme.make_glyph(
+			str(TAG_GLYPHS[i % TAG_GLYPHS.size()]),
+			18.0,
+			UITheme.COLOR_BRASS_PALE if i % 2 == 0 else UITheme.COLOR_GOLD,
+			0.86
+		)
+		glyph.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		glyph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		badge.add_child(glyph)
+		tags.add_child(badge)
 
-	var divider := UITheme.make_divider(Color(0.55, 0.48, 0.29, 0.85), 2)
-	left.add_child(divider)
+	var left_spacer := Control.new()
+	left_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left.add_child(left_spacer)
 
-	var desc := UITheme.make_label(
-		StoryCopy.BOOT_DESCRIPTION,
-		UITheme.FONT_BODY,
-		UITheme.COLOR_MUTED,
-		true
-	)
-	left.add_child(desc)
-
-	var meta_panel := UITheme.make_panel("alt", 10)
+	var meta_panel := UITheme.make_panel("alt", 8)
 	meta_panel.name = "UpdaterPanel"
+	meta_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	meta_panel.custom_minimum_size = Vector2(340.0, 0.0)
 	left.add_child(meta_panel)
 	var meta_v := VBoxContainer.new()
 	meta_v.add_theme_constant_override("separation", 4)
 	meta_panel.add_child(meta_v)
-	var meta_title_row := UITheme.make_section_header("Build & Updater", "NO TELEMETRY", UITheme.COLOR_BRASS_PALE)
-	meta_v.add_child(meta_title_row)
-	_version_label = UITheme.make_label("", UITheme.FONT_SMALL, Color(0.82, 0.84, 0.78, 1.0), true)
+	var meta_top := HBoxContainer.new()
+	meta_top.add_theme_constant_override("separation", 6)
+	meta_v.add_child(meta_top)
+	var update_glyph := UITheme.make_glyph("signal", 13.0, UITheme.COLOR_BRASS_PALE, 0.8)
+	update_glyph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	meta_top.add_child(update_glyph)
+	_version_label = UITheme.make_label("", UITheme.FONT_MICRO, Color(0.82, 0.84, 0.78, 1.0), false)
 	_version_label.name = "VersionLabel"
-	meta_v.add_child(_version_label)
-	_status_label = UITheme.make_label("", UITheme.FONT_SMALL, UITheme.COLOR_MUTED, true)
+	_version_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	meta_top.add_child(_version_label)
+	_status_label = UITheme.make_label("", UITheme.FONT_MICRO, UITheme.COLOR_MUTED, false)
 	_status_label.name = "UpdateStatusLabel"
+	_status_label.clip_text = true
+	_status_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	meta_v.add_child(_status_label)
-	_update_progress = UITheme.make_progress_bar(0.0, 100.0, UITheme.COLOR_GOLD, 18.0)
+	_update_progress = UITheme.make_progress_bar(0.0, 100.0, UITheme.COLOR_GOLD, 12.0)
 	_update_progress.name = "UpdateProgressBar"
 	_update_progress.show_percentage = true
 	_update_progress.visible = false
 	meta_v.add_child(_update_progress)
-
-	_check_button = _make_button("Check for Updates", false)
+	_check_button = UITheme.make_button("Check Updates", "secondary", Vector2(0.0, 30.0))
 	_check_button.name = "CheckUpdatesButton"
 	_check_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_check_button.custom_minimum_size = Vector2(0.0, 36.0)
-	_check_button.tooltip_text = "Check VERSION and remote commits for a newer build."
+	_check_button.add_theme_font_size_override("font_size", UITheme.FONT_MICRO)
+	_check_button.tooltip_text = "Check for updates"
 	_check_button.pressed.connect(_on_check_updates_pressed)
-	_update_button = _make_button("Update & Restart", false)
+	_update_button = UITheme.make_button("Update & Restart", "secondary", Vector2(0.0, 30.0))
 	_update_button.name = "UpdateRestartButton"
 	_update_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_update_button.custom_minimum_size = Vector2(0.0, 36.0)
-	_update_button.tooltip_text = "Download, apply and relaunch when an update is available."
+	_update_button.add_theme_font_size_override("font_size", UITheme.FONT_MICRO)
+	_update_button.tooltip_text = "Download and restart"
 	_update_button.disabled = true
 	_update_button.pressed.connect(_on_update_pressed)
 	var updater_actions := HBoxContainer.new()
 	updater_actions.name = "UpdaterActions"
-	updater_actions.add_theme_constant_override("separation", 8)
+	updater_actions.add_theme_constant_override("separation", 6)
 	updater_actions.add_child(_check_button)
 	updater_actions.add_child(_update_button)
 	meta_v.add_child(updater_actions)
 
-	var has_roster := not GameState.roster.is_empty()
-	var left_spacer := Control.new()
-	left_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	left.add_child(left_spacer)
-	var hint_panel := UITheme.make_panel("rail", 10)
-	hint_panel.name = "BootStartHintPanel"
-	var hint_text := "Tip: Command Post flow - Deploy lock-in -> Contracts -> Armory -> mission."
-	if not has_roster:
-		hint_text = "START HERE: Play / Command -> Recruit a mercenary -> lock in on Deploy."
-	var hint := UITheme.make_label(hint_text, UITheme.FONT_SMALL, UITheme.COLOR_GOLD_BRIGHT, true)
-	hint.name = "StartHint"
-	hint_panel.add_child(hint)
-	left.add_child(hint_panel)
-
-	# Middle: active operative showcase
 	var middle := VBoxContainer.new()
 	middle.name = "BootOperativeColumn"
 	middle.custom_minimum_size = Vector2(250.0, 0.0)
 	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	middle.size_flags_stretch_ratio = 0.82
+	middle.size_flags_stretch_ratio = 0.95
 	middle.add_theme_constant_override("separation", 0)
 	root.add_child(middle)
-	var operative_panel := UITheme.make_panel("panel", 12)
+	var operative_panel := UITheme.make_panel("hero", 8)
 	operative_panel.name = "BootOperativePanel"
 	operative_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	middle.add_child(operative_panel)
 	var op_v := VBoxContainer.new()
-	op_v.add_theme_constant_override("separation", 7)
+	op_v.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	op_v.add_theme_constant_override("separation", 5)
 	operative_panel.add_child(op_v)
-	var op_header := HBoxContainer.new()
-	op_header.add_theme_constant_override("separation", 8)
-	op_v.add_child(op_header)
-	var op_title := UITheme.make_section_header("Active Operative", "SHOWROOM", UITheme.COLOR_GOLD)
-	op_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	op_header.add_child(op_title)
 	var active_merc: MercenaryData = GameState.get_active_merc()
+	var empty_glyph := UITheme.make_glyph("mercenaries", 88.0, UITheme.COLOR_BRASS_PALE, 0.55)
+	empty_glyph.name = "BootEmptyGlyph"
+	empty_glyph.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	empty_glyph.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	empty_glyph.visible = active_merc == null
+	op_v.add_child(empty_glyph)
 	var boot_preview := MercenaryModelPreview.new()
 	boot_preview.name = "BootModelPreview"
 	boot_preview.custom_minimum_size = Vector2(0.0, 220.0)
 	boot_preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	op_v.add_child(boot_preview)
-	var operative_stage := UITheme.make_panel("alt", 9)
+	var operative_stage := UITheme.make_panel("inset", 6)
 	operative_stage.name = "BootOperativeStage"
 	op_v.add_child(operative_stage)
 	var op_summary := UITheme.make_label("", UITheme.FONT_SMALL, UITheme.COLOR_TEXT, true)
 	op_summary.name = "BootOperativeSummary"
+	op_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	operative_stage.add_child(op_summary)
 	if active_merc != null:
 		boot_preview.visible = true
 		boot_preview.set_merc(active_merc)
-		op_summary.text = "%s\n%s  |  Level %d" % [
+		op_summary.text = "%s\n%s · LV %d" % [
 			active_merc.display_name(),
 			IdentityRules.role_title(active_merc.class_type),
 			active_merc.level,
@@ -254,74 +250,71 @@ func _build_ui() -> void:
 	else:
 		boot_preview.visible = false
 		boot_preview.set_merc(null)
-		op_summary.text = "No active mercenary yet.\nOpen the Command Post to recruit your first operative."
+		op_summary.text = "NO OPERATIVE"
 
-	# Right: main menu
-	var right_panel := UITheme.make_panel("modal", 16)
+	var right_panel := UITheme.make_panel("modal", 14)
 	right_panel.name = "BootMenuPanel"
-	right_panel.custom_minimum_size = Vector2(304.0, 0.0)
+	right_panel.custom_minimum_size = Vector2(286.0, 0.0)
+	right_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	root.add_child(right_panel)
 	var right := VBoxContainer.new()
 	right.name = "BootMenu"
 	right.alignment = BoxContainer.ALIGNMENT_CENTER
-	right.add_theme_constant_override("separation", 9)
+	right.add_theme_constant_override("separation", 7)
 	right_panel.add_child(right)
 
-	var menu_kicker := UITheme.make_label("COMMAND POST", UITheme.FONT_MICRO, UITheme.COLOR_BRASS_PALE, false)
-	menu_kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	right.add_child(menu_kicker)
-	var menu_title := UITheme.make_label("MAIN MENU", UITheme.FONT_HEADING, UITheme.COLOR_GOLD, false)
-	menu_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	right.add_child(menu_title)
-	right.add_child(UITheme.make_divider(Color(0.52, 0.45, 0.27, 0.75)))
-
-	var play := _make_button("START HERE - Play / Command" if not has_roster else "Play / Command", true)
+	var has_roster := not GameState.roster.is_empty()
+	var play := _make_menu_button("START HERE" if not has_roster else "PLAY", "deploy", true)
 	play.name = "PlayButton"
-	play.custom_minimum_size = Vector2(280.0, 50.0)
-	play.tooltip_text = "Open the tabbed command post: Deploy, Mercenaries, Recruit, Contracts, Armory and Multiplayer."
+	play.custom_minimum_size = Vector2(252.0, 46.0)
+	play.tooltip_text = "Command Post"
 	play.pressed.connect(func() -> void: UITheme.change_scene(self, "res://game/src/ui/hub.tscn"))
 	right.add_child(play)
 
-	var multi := _make_button("Multiplayer Lobby", false)
+	var multi := _make_menu_button("MULTIPLAYER", "multiplayer", false)
 	multi.name = "LobbyButton"
-	multi.tooltip_text = "Host or join a LAN co-op session."
+	multi.tooltip_text = "LAN co-op"
 	multi.pressed.connect(func() -> void: UITheme.change_scene(self, "res://game/src/ui/lobby.tscn"))
 	right.add_child(multi)
 
-	var settings := _make_button("Settings / Controls", false)
+	var settings := _make_menu_button("SETTINGS", "settings", false)
 	settings.name = "SettingsButton"
-	settings.tooltip_text = "Review controls and tune local preferences."
+	settings.tooltip_text = "Preferences"
 	settings.pressed.connect(func() -> void: UITheme.change_scene(self, "res://game/src/ui/settings.tscn"))
 	right.add_child(settings)
 
-	var field_manual := _make_button("Field Manual / Training", false)
+	var field_manual := _make_menu_button("FIELD MANUAL", "manual", false)
 	field_manual.name = "FieldManualButton"
-	field_manual.tooltip_text = "Replay the Janus field manual: controls, aiming, revive, extraction and permadeath."
+	field_manual.tooltip_text = "Controls and field guide"
 	field_manual.pressed.connect(func() -> void: _open_onboarding(true))
 	right.add_child(field_manual)
 
-	var profile_btn := _make_button("Profile / Saves & Diagnostics", false)
+	var profile_btn := _make_menu_button("PROFILE", "profile", false)
 	profile_btn.name = "ProfileButton"
-	profile_btn.tooltip_text = "Manage the local profile, backups, journal and diagnostics."
+	profile_btn.tooltip_text = "Saves and diagnostics"
 	profile_btn.pressed.connect(func() -> void: UITheme.change_scene(self, "res://game/src/ui/profile.tscn"))
 	right.add_child(profile_btn)
 
-	var menu_divider := UITheme.make_divider()
+	var menu_divider := UITheme.make_divider(UITheme.COLOR_BORDER_SOFT, 1)
 	right.add_child(menu_divider)
 
-	var quit := _make_button("Quit", false)
+	var quit := UITheme.make_button("QUIT", "ghost", Vector2(252.0, 36.0))
 	quit.name = "QuitButton"
-	quit.custom_minimum_size = Vector2(280.0, 40.0)
-	UITheme.style_button(quit, "ghost")
-	quit.tooltip_text = "Close Janus."
+	quit.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
+	UITheme.add_button_glyph(quit, "exit", UITheme.COLOR_MUTED, 15.0, 10.0)
+	quit.tooltip_text = "Close Janus"
 	quit.pressed.connect(func(): get_tree().quit())
 	right.add_child(quit)
 
-	var footer := UITheme.make_label("Local saves only. No telemetry. Zero recurring cost.", UITheme.FONT_MICRO, UITheme.COLOR_DIM, true)
-	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	right.add_child(footer)
 	UITheme.play_entrance(root, 0.0, 0.18)
 	_build_onboarding_overlay()
+
+
+func _make_menu_button(label_text: String, glyph_name: String, primary: bool) -> Button:
+	var button := UITheme.make_button(label_text, "primary" if primary else "secondary", Vector2(252.0, 38.0))
+	button.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
+	UITheme.add_button_glyph(button, glyph_name, UITheme.COLOR_GOLD_DARK if primary else UITheme.COLOR_BRASS_PALE, 16.0, 12.0)
+	return button
 
 
 func _build_onboarding_overlay() -> void:
@@ -356,14 +349,6 @@ func _on_onboarding_closed(dont_show_again: bool, skipped: bool) -> void:
 	else:
 		GameState.complete_onboarding(dont_show_again, skipped, _onboarding_overlay.current_step_index())
 	UITheme.request_focus(find_child("PlayButton", true, false) as Control)
-
-
-func _make_button(text: String, primary: bool) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.custom_minimum_size = Vector2(280.0, 42.0)
-	UITheme.style_button(b, "primary" if primary else "secondary")
-	return b
 
 
 func _project_root() -> String:
@@ -478,7 +463,7 @@ func _refresh_legacy_launcher_once() -> void:
 func _on_check_updates_pressed() -> void:
 	if _checking or _update_running:
 		return
-	_status_label.text = "Update status: checking..."
+	_status_label.text = "Checking..."
 	_check_button.disabled = true
 	_set_update_available(false)
 	if OS.get_name() == "Windows":

@@ -7,6 +7,7 @@ extends RefCounted
 
 const CommandBackdropScript = preload("res://game/src/ui/command_backdrop.gd")
 const CommandEmblemScript = preload("res://game/src/ui/command_emblem.gd")
+const CommandGlyphScript = preload("res://game/src/ui/command_glyph.gd")
 
 const COLOR_BG := Color(0.050, 0.060, 0.055, 1.0)
 const COLOR_BG_DEEP := Color(0.030, 0.038, 0.034, 1.0)
@@ -282,6 +283,53 @@ static func _card_box(bg: Color, border: Color, accent: Color, accent_width: int
 
 static func _button_style_set(variant: String, accent: Color = COLOR_GOLD) -> Dictionary:
 	match variant:
+		"tab":
+			var t_normal := _spaced_box(Color(0.048, 0.060, 0.052, 0.88), COLOR_BORDER_SOFT, 1, 5, 10, 7)
+			t_normal.content_margin_left = 32.0
+			_shadowed(t_normal, 2, 0.20, 1.0)
+			var t_hover := _spaced_box(Color(0.082, 0.100, 0.084, 0.96), COLOR_BORDER, 1, 5, 10, 7)
+			t_hover.content_margin_left = 32.0
+			_shadowed(t_hover, 3, 0.24, 1.0)
+			var t_pressed := _spaced_box(Color(0.105, 0.120, 0.094, 0.98), COLOR_BRASS_PALE, 1, 5, 10, 7)
+			t_pressed.content_margin_left = 32.0
+			var t_disabled := _spaced_box(Color(0.05, 0.055, 0.05, 0.7), COLOR_BORDER_SOFT, 1, 5, 10, 7)
+			t_disabled.content_margin_left = 32.0
+			return {
+				"normal": t_normal,
+				"hover": t_hover,
+				"pressed": t_pressed,
+				"disabled": t_disabled,
+				"focus": _focus_box(COLOR_GOLD),
+				"fg": COLOR_MUTED,
+				"fg_hover": COLOR_GOLD_BRIGHT,
+			}
+		"tab_active":
+			var a_normal := _spaced_box(Color(0.145, 0.148, 0.098, 0.98), COLOR_GOLD, 1, 5, 10, 7)
+			a_normal.content_margin_left = 32.0
+			a_normal.border_width_top = 0
+			a_normal.border_width_left = 0
+			a_normal.border_width_right = 0
+			a_normal.border_width_bottom = 3
+			a_normal.shadow_color = Color(0.90, 0.78, 0.45, 0.14)
+			a_normal.shadow_size = 5
+			var a_hover := _spaced_box(Color(0.175, 0.174, 0.112, 0.99), COLOR_GOLD_BRIGHT, 1, 5, 10, 7)
+			a_hover.content_margin_left = 32.0
+			a_hover.border_width_top = 0
+			a_hover.border_width_left = 0
+			a_hover.border_width_right = 0
+			a_hover.border_width_bottom = 3
+			_shadowed(a_hover, 5, 0.28, 2.0)
+			var a_disabled := _spaced_box(Color(0.10, 0.10, 0.08, 0.8), COLOR_BORDER_SOFT, 1, 5, 10, 7)
+			a_disabled.content_margin_left = 32.0
+			return {
+				"normal": a_normal,
+				"hover": a_hover,
+				"pressed": a_normal,
+				"disabled": a_disabled,
+				"focus": _focus_box(COLOR_FOCUS),
+				"fg": COLOR_GOLD_BRIGHT,
+				"fg_hover": COLOR_GOLD_BRIGHT,
+			}
 		"primary":
 			var p_normal := _spaced_box(COLOR_GOLD, COLOR_GOLD_BRIGHT, 1, 5, 16, 10)
 			_shadowed(p_normal, 5, 0.32, 2.0)
@@ -397,7 +445,7 @@ static func style_button(button: Button, variant: String = "secondary", accent: 
 	button.add_theme_color_override("font_focus_color", accessibility_text_color(styles["fg_hover"]))
 	button.add_theme_color_override("font_disabled_color", accessibility_text_color(COLOR_DIM))
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	if variant in ["card", "card_selected", "class", "class_selected"]:
+	if variant in ["card", "card_selected", "class", "class_selected", "tab", "tab_active"]:
 		button.add_theme_font_size_override("font_size", FONT_SMALL)
 	else:
 		button.add_theme_font_size_override("font_size", FONT_BODY)
@@ -605,6 +653,181 @@ static func make_emblem(size_px: float = 44.0, color: Color = COLOR_GOLD, alpha:
 	return emblem
 
 
+static func make_glyph(
+	glyph_name: String,
+	size_px: float = 22.0,
+	color: Color = COLOR_BRASS_PALE,
+	alpha: float = 0.9
+) -> CommandGlyph:
+	var glyph := CommandGlyphScript.new() as CommandGlyph
+	glyph.name = "Glyph"
+	glyph.custom_minimum_size = Vector2(size_px, size_px)
+	glyph.glyph = glyph_name
+	glyph.glyph_color = accessibility_text_color(color)
+	glyph.line_alpha = alpha
+	glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return glyph
+
+
+static func add_button_glyph(
+	button: Button,
+	glyph_name: String,
+	color: Color = COLOR_BRASS_PALE,
+	glyph_size: float = 17.0,
+	left_pad: float = 10.0
+) -> CommandGlyph:
+	if button == null:
+		return null
+	var glyph := make_glyph(glyph_name, glyph_size, color, 0.92)
+	glyph.name = "ButtonGlyph"
+	button.add_child(glyph)
+	var has_text := button.text.strip_edges() != ""
+	if has_text:
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		for style_name in ["normal", "hover", "pressed", "disabled"]:
+			var box := button.get_theme_stylebox(style_name) as StyleBoxFlat
+			if box == null:
+				continue
+			var current_left := box.content_margin_left
+			if current_left < 0.0:
+				current_left = float(maxi(0, int(round(left_pad))))
+			box.content_margin_left = maxf(current_left, left_pad + glyph_size + 6.0)
+		glyph.anchor_left = 0.0
+		glyph.anchor_right = 0.0
+		glyph.anchor_top = 0.5
+		glyph.anchor_bottom = 0.5
+		glyph.offset_left = left_pad
+		glyph.offset_right = left_pad + glyph_size
+		glyph.offset_top = -glyph_size * 0.5
+		glyph.offset_bottom = glyph_size * 0.5
+	else:
+		glyph.anchor_left = 0.5
+		glyph.anchor_right = 0.5
+		glyph.anchor_top = 0.5
+		glyph.anchor_bottom = 0.5
+		glyph.offset_left = -glyph_size * 0.5
+		glyph.offset_right = glyph_size * 0.5
+		glyph.offset_top = -glyph_size * 0.5
+		glyph.offset_bottom = glyph_size * 0.5
+	glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return glyph
+
+
+static func style_swatch_button(button: Button, swatch: Color, selected: bool) -> void:
+	if button == null:
+		return
+	var border := Color(0.98, 0.90, 0.62, 1.0) if selected else Color(0.22, 0.24, 0.19, 1.0)
+	var normal := _spaced_box(swatch.darkened(0.10), border, 2 if selected else 1, 5, 4, 4)
+	normal.shadow_color = Color(0.0, 0.0, 0.0, 0.34)
+	normal.shadow_size = 4 if selected else 2
+	normal.shadow_offset = Vector2(0.0, 1.0)
+	if selected:
+		normal.border_width_bottom = 3
+	var hover := _spaced_box(swatch.lightened(0.08), COLOR_GOLD_BRIGHT if selected else COLOR_BORDER_STRONG, 2 if selected else 1, 5, 4, 4)
+	_shadowed(hover, 4, 0.28, 1.0)
+	var pressed := _spaced_box(swatch.lightened(0.16), COLOR_GOLD_BRIGHT, 2, 5, 4, 4)
+	var disabled := _spaced_box(swatch.darkened(0.42), COLOR_BORDER_SOFT, 1, 5, 4, 4)
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_stylebox_override("disabled", disabled)
+	button.add_theme_stylebox_override("focus", _focus_box(COLOR_FOCUS))
+	button.add_theme_color_override("font_color", Color(0, 0, 0, 0))
+	button.add_theme_color_override("font_hover_color", Color(0, 0, 0, 0))
+	button.add_theme_color_override("font_pressed_color", Color(0, 0, 0, 0))
+	button.add_theme_color_override("font_focus_color", Color(0, 0, 0, 0))
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.set_meta("swatch_color", swatch)
+	button.set_meta("swatch_selected", selected)
+	if not button.has_meta("ui_sound_wired"):
+		wire_button_sound(button, "ui_click")
+
+
+static func wire_button_sound(button: Button, sound_name: String = "ui_click") -> void:
+	if button == null:
+		return
+	if not button.has_meta("ui_sound"):
+		button.set_meta("ui_sound", sound_name)
+	if button.has_meta("ui_sound_wired"):
+		return
+	button.set_meta("ui_sound_wired", true)
+	button.mouse_entered.connect(func() -> void: _play_ui_sound("ui_hover"))
+	button.pressed.connect(func() -> void: _play_ui_sound(str(button.get_meta("ui_sound", sound_name))))
+
+
+static func make_meter_row(
+	label_text: String,
+	value_text: String,
+	ratio: float,
+	color: Color = COLOR_GOLD,
+	label_width: float = 64.0
+) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = "MeterRow"
+	row.add_theme_constant_override("separation", 6)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var key := make_label(label_text.to_upper(), FONT_MICRO, COLOR_MUTED, false)
+	key.custom_minimum_size = Vector2(label_width, 0.0)
+	key.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(key)
+	var bar := make_progress_bar(clampf(ratio, 0.0, 1.0) * 100.0, 100.0, color, 6.0)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.name = "MeterBar"
+	row.add_child(bar)
+	var value := make_label(value_text, FONT_MICRO, accessibility_text_color(color), false)
+	value.custom_minimum_size = Vector2(36.0, 0.0)
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	value.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	value.name = "MeterValue"
+	row.add_child(value)
+	return row
+
+
+static func make_gear_pips(equipped: int, capacity: int, color: Color = COLOR_GOLD, pip_size: float = 7.0) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = "GearPips"
+	row.add_theme_constant_override("separation", 4)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for i in range(maxi(0, capacity)):
+		var dot := make_status_dot(color if i < equipped else Color(0.22, 0.24, 0.20, 1.0), pip_size)
+		dot.name = "Pip_%d" % i
+		row.add_child(dot)
+	return row
+
+
+static func gear_variant_glyph(variant: String) -> String:
+	match variant:
+		"ammo_bandolier":
+			return "kit_ammo"
+		"armor_plate":
+			return "kit_a"
+		"binoculars":
+			return "kit_optics"
+		"camo_veil":
+			return "kit_b"
+		"medic_satchel":
+			return "kit_medic"
+		"radio_pack":
+			return "kit_radio"
+		"tool_pack":
+			return "kit_tools"
+		"demo_charges":
+			return "kit_demo"
+		_:
+			return "gear"
+
+
+static func helmet_variant_glyph(variant: String) -> String:
+	match variant:
+		"netted":
+			return "helmet_netted"
+		"field_cap":
+			return "helmet_cap"
+		_:
+			return "helmet_steel"
+
+
 static func make_chip(text: String, color: Color, filled: bool = false) -> PanelContainer:
 	var chip := PanelContainer.new()
 	chip.name = "Chip"
@@ -626,7 +849,7 @@ static func restyle_chip(chip: PanelContainer, color: Color, filled: bool = fals
 	chip.add_theme_stylebox_override("panel", style)
 	chip.set_meta("chip_color", color)
 	chip.set_meta("chip_filled", filled)
-	var label := chip.get_node_or_null("ChipLabel") as Label
+	var label := chip.find_child("ChipLabel", true, false) as Label
 	if label != null:
 		label.add_theme_color_override("font_color", COLOR_GOLD_DARK if filled else color)
 
@@ -634,7 +857,7 @@ static func restyle_chip(chip: PanelContainer, color: Color, filled: bool = fals
 static func set_chip_text(chip: PanelContainer, text: String) -> void:
 	if chip == null:
 		return
-	var label := chip.get_node_or_null("ChipLabel") as Label
+	var label := chip.find_child("ChipLabel", true, false) as Label
 	if label != null:
 		label.text = text
 
@@ -760,9 +983,9 @@ static func add_backdrop(parent: Control) -> void:
 	var gradient := Gradient.new()
 	gradient.offsets = PackedFloat32Array([0.0, 0.48, 1.0])
 	gradient.colors = PackedColorArray([
-		Color(0.122, 0.138, 0.112, 1.0),
+		Color(0.145, 0.134, 0.094, 1.0),
 		COLOR_BG,
-		Color(0.028, 0.035, 0.030, 1.0),
+		Color(0.018, 0.024, 0.021, 1.0),
 	])
 	var tex := GradientTexture2D.new()
 	tex.gradient = gradient
@@ -828,7 +1051,7 @@ static func build_header(
 
 	var logo_frame := PanelContainer.new()
 	logo_frame.name = "HeaderLogoFrame"
-	logo_frame.custom_minimum_size = Vector2(54.0, 54.0)
+	logo_frame.custom_minimum_size = Vector2(46.0, 46.0)
 	logo_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	logo_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var frame_style := panel_box(Color(0.070, 0.085, 0.072, 0.96), COLOR_BORDER, 1, 7, 5)
@@ -843,7 +1066,7 @@ static func build_header(
 		var logo := TextureRect.new()
 		logo.name = "HeaderLogo"
 		logo.texture = logo_tex as Texture2D
-		logo.custom_minimum_size = Vector2(42.0, 42.0)
+		logo.custom_minimum_size = Vector2(36.0, 36.0)
 		logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -863,7 +1086,7 @@ static func build_header(
 	eyebrow_label.name = "HeaderEyebrow"
 	title_box.add_child(eyebrow_label)
 
-	var title := make_label(title_text, 30, COLOR_GOLD, false)
+	var title := make_label(title_text, 26, COLOR_GOLD, false)
 	title.name = "ScreenTitle"
 	title_box.add_child(title)
 

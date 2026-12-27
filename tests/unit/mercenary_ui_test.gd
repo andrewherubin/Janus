@@ -92,11 +92,13 @@ func test_shell_deploy_platform_and_mercenaries_identity_file_headless() -> void
 	var detail_label := shell.find_child("MercDetailLabel", true, false) as Label
 	var merc := GameState.roster[1]
 	assert_eq(detail_name.text, merc.display_name())
-	assert_true(detail_label.text.contains(IdentityRules.role_title(merc.class_type)))
+	assert_is_not_null(shell.find_child("MercChipClass", true, false))
+	assert_true(detail_label.text.contains("ORIGIN"))
 	assert_true(detail_label.text.contains(IdentityRules.origin_label(merc.origin)))
 	assert_true(detail_label.text.contains(IdentityRules.origin_era_label(merc.origin_era)))
+	assert_true(detail_label.text.contains("LOOK"))
 	assert_true(detail_label.text.contains(IdentityRules.appearance_summary(merc)))
-	assert_true(detail_label.text.contains("Look:"))
+	assert_true(detail_label.text.contains("PERMADEATH"))
 	# Open roster slot routes to Recruit.
 	(bay_row.get_child(2) as PlatformBay).pressed.emit()
 	assert_eq(shell.get("_active_tab"), "recruit")
@@ -116,7 +118,7 @@ func test_shell_armory_identity_loadout_and_platform_headless() -> void:
 	var loadout_label := shell.find_child("LoadoutLabel", true, false) as Label
 	assert_true(loadout_label.text.contains(GameState.roster[0].display_name()))
 	assert_true(loadout_label.text.contains("M1 Garand"))
-	var roster_box := shell.find_child("RosterBox", true, false) as VBoxContainer
+	var roster_box := shell.find_child("RosterBox", true, false) as HBoxContainer
 	assert_eq(roster_box.get_child_count(), 2)
 	var second_row := roster_box.get_child(1) as Button
 	second_row.pressed.emit()
@@ -125,8 +127,8 @@ func test_shell_armory_identity_loadout_and_platform_headless() -> void:
 	loadout_label = shell.find_child("LoadoutLabel", true, false) as Label
 	assert_true(loadout_label.text.contains(GameState.roster[1].display_name()))
 	assert_true(loadout_label.text.contains(".45 ACP Pistol"))
-	assert_true(loadout_label.text.contains("Equipped [0/2]"))
-	assert_true((shell.find_child("LoadoutFeedback", true, false) as Label).text.contains("Active mercenary set to"))
+	assert_true(loadout_label.text.contains("KIT 0/2"))
+	assert_true((shell.find_child("LoadoutFeedback", true, false) as Label).text.contains("ACTIVE"))
 	# Switching active merc in armory keeps the contract lock and relocks the merc.
 	assert_eq((shell.find_child("DeployButton", true, false) as Button).disabled, false)
 	shell.free()

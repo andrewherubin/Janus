@@ -103,6 +103,7 @@ func test_loading_screen_headless_fast_path_progress_and_handoff() -> void:
 	assert_true(mission_label.text.contains("Sainte"))
 	var contract_chip := screen.find_child("LoadingContractChip", true, false) as PanelContainer
 	assert_true(_chip_text(contract_chip).contains("WWII_PATROL"))
+	assert_is_null(screen.find_child("LoadingTipLabel", true, false), "loading screen should stay concise")
 	assert_eq(str(screen.get_meta("last_scene_target", "")), LoadingRules.MISSION_SCENE)
 	assert_eq(int((screen.get("_requested_paths") as Array).size()), 0, "headless fast path must not start threaded waits")
 	screen.free()
@@ -179,7 +180,7 @@ func test_lobby_and_multiplayer_tab_route_started_session_through_loading() -> v
 	assert_is_not_null(panel)
 	assert_is_not_null(shell.find_child("HostButton", true, false))
 	assert_is_not_null(shell.find_child("StartButton", true, false))
-	assert_is_not_null(shell.find_child("LobbySteps", true, false))
+	assert_is_not_null(shell.find_child("LobbyIdleHero", true, false))
 	panel.call("_on_mission_started", "wwii_patrol")
 	assert_true(GameState.mission_started)
 	assert_eq(str(shell.get_meta("last_scene_target", "")), "res://game/src/ui/loading.tscn")

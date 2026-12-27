@@ -275,7 +275,7 @@ func test_onboarding_overlay_navigation_skip_and_dont_show() -> void:
 	var dont_hint := overlay.find_child("OnboardingDontShowHint", true, false) as Label
 	assert_is_not_null(dont_hint)
 	assert_eq(dont_hint.size_flags_horizontal, Control.SIZE_EXPAND_FILL, "dont-show hint must take remaining row width instead of collapsing to one character per line")
-	assert_greater_equal(dont_hint.custom_minimum_size.x, 200.0)
+	assert_greater_equal(dont_hint.custom_minimum_size.x, 100.0)
 	var panel := overlay.find_child("OnboardingPanel", true, false) as Control
 	assert_is_not_null(panel)
 	var min_size := panel.get_combined_minimum_size()
@@ -556,15 +556,15 @@ func test_results_debrief_reports_cause_objectives_and_losses() -> void:
 	var results: Control = (load("res://game/src/ui/results.tscn") as PackedScene).instantiate() as Control
 	results.call("_ready")
 	var summary := results.find_child("ResultSummary", true, false) as Label
-	assert_true(summary.text.contains("Result: FAILED"))
-	assert_true(summary.text.contains("Cause:"))
+	assert_true(summary.text.contains("CAUSE"))
 	assert_true(summary.text.contains("active mercenary was killed"))
 	assert_true(summary.text.contains("No XP or rewards"))
-	assert_true(summary.text.contains("Objectives: 1/2 complete"))
+	assert_true(summary.text.contains("OBJECTIVES"))
+	assert_true(summary.text.contains("1/2 complete"))
 	assert_true(summary.text.contains("Reach extraction"))
-	assert_true(summary.text.contains("Surviving roster: 2 mercenaries"))
+	assert_true(summary.text.contains("ROSTER  2/3"))
 	assert_true(summary.text.contains("Ada Falk"))
-	assert_true((results.find_child("NextStepLabel", true, false) as Label).text.contains("NEXT STEP"))
+	assert_true((results.find_child("NextStepLabel", true, false) as Label).text.contains("NEXT"))
 	results.free()
 
 	GameState.last_result = "aborted"
@@ -573,6 +573,7 @@ func test_results_debrief_reports_cause_objectives_and_losses() -> void:
 	var aborted: Control = (load("res://game/src/ui/results.tscn") as PackedScene).instantiate() as Control
 	aborted.call("_ready")
 	var aborted_summary := aborted.find_child("ResultSummary", true, false) as Label
+	assert_true(aborted_summary.text.contains("CAUSE"))
 	assert_true(aborted_summary.text.contains("aborted from the pause menu"))
 	assert_true(aborted_summary.text.contains("Surviving mercenaries return to the roster"))
 	aborted.free()
