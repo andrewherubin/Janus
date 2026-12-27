@@ -1495,6 +1495,276 @@ def _render_smoke() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
     return out
 
 
+def _build_skin() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
+    # Tileable neutral skin detail: mottled tone, pores, fine wrinkles, freckles and grime.
+    w = h = 512
+    t = _Tex(w, h)
+    mottle = t.fbm((4, 4), 4, 8101)
+    tone = t.fbm((10, 10), 3, 8203)
+    pores = t.fbm((96, 96), 2, 8303, gain=0.6)
+    wrinkles = t.fbm((20, 20), 3, 8407)
+    freckles = _sstep_arr(t.fbm((28, 28), 2, 8501), 0.70, 0.86)
+    grime = _sstep_arr(t.fbm((6, 6), 3, 8603), 0.60, 0.82)
+    r: List[float] = []
+    g: List[float] = []
+    b: List[float] = []
+    hgt: List[float] = []
+    rough: List[float] = []
+    for y in range(h):
+        v = (y + 0.5) / h
+        for x in range(w):
+            i = y * w + x
+            u = (x + 0.5) / w
+            fold = math.sin((u * 6.0 + v * 3.0) * math.tau + (wrinkles[i] - 0.5) * 4.0)
+            crease = max(0.0, fold) * (wrinkles[i] * 0.6 + 0.4)
+            base = (
+                0.82
+                + (mottle[i] - 0.5) * 0.085
+                + (tone[i] - 0.5) * 0.05
+                + (pores[i] - 0.5) * 0.045
+                - freckles[i] * 0.055
+                - grime[i] * 0.035
+                - crease * 0.03
+            )
+            r.append(base * 1.02)
+            g.append(base * 0.985)
+            b.append(base * 0.955)
+            hgt.append(pores[i] * 0.34 + wrinkles[i] * 0.24 + mottle[i] * 0.18 - crease * 0.14 + freckles[i] * 0.04)
+            rough.append(
+                _clamp(
+                    0.60 + (mottle[i] - 0.5) * 0.12 + (pores[i] - 0.5) * 0.08 + grime[i] * 0.10 + crease * 0.04 - (tone[i] - 0.5) * 0.08,
+                    0.38,
+                    0.88,
+                )
+            )
+    return _bundle("char_skin", w, h, r, g, b, hgt, 1.0, rough, ao_strength=0.8)
+
+
+def _build_wool() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
+    # Tileable wool serge: diagonal twill weave, fibers, slubs, faint fading and mud stains.
+    w = h = 512
+    t = _Tex(w, h)
+    fiber = t.fbm((128, 128), 2, 8701, gain=0.6)
+    slub = t.fbm((24, 24), 3, 8803)
+    wear = t.fbm((5, 5), 3, 8903)
+    grime = _sstep_arr(t.fbm((4, 4), 4, 9001), 0.56, 0.80)
+    dust = t.fbm((12, 12), 3, 9103)
+    r: List[float] = []
+    g: List[float] = []
+    b: List[float] = []
+    hgt: List[float] = []
+    rough: List[float] = []
+    for y in range(h):
+        v = (y + 0.5) / h
+        for x in range(w):
+            i = y * w + x
+            u = (x + 0.5) / w
+            twill = 0.5 + 0.5 * math.sin((u * 76.0 + v * 76.0) * math.tau + (slub[i] - 0.5) * 1.8)
+            cross = 0.5 + 0.5 * math.sin((u * 152.0 - v * 152.0) * math.tau + (fiber[i] - 0.5) * 1.6)
+            weave = twill * 0.60 + cross * 0.40
+            base = (
+                0.79
+                + (weave - 0.5) * 0.065
+                + (fiber[i] - 0.5) * 0.075
+                + (slub[i] - 0.5) * 0.085
+                + (wear[i] - 0.5) * 0.08
+                - grime[i] * 0.11
+                + (dust[i] - 0.5) * 0.035
+            )
+            r.append(base * 1.01)
+            g.append(base * 0.99)
+            b.append(base * 0.93)
+            hgt.append(weave * 0.36 + fiber[i] * 0.28 + slub[i] * 0.20 + wear[i] * 0.10)
+            rough.append(
+                _clamp(0.87 + (weave - 0.5) * 0.06 + grime[i] * 0.05 + (fiber[i] - 0.5) * 0.06 - (wear[i] - 0.5) * 0.05, 0.72, 0.98)
+            )
+    return _bundle("char_wool", w, h, r, g, b, hgt, 1.1, rough, ao_strength=1.0)
+
+
+def _build_leather() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
+    # Tileable worn leather/boot grain: pebbled grain, creases, cracks, scuffs and polish variation.
+    w = h = 512
+    t = _Tex(w, h)
+    grain = t.fbm((36, 36), 3, 9203)
+    creases = t.fbm((8, 8), 3, 9303)
+    fine = t.fbm((96, 96), 2, 9403, gain=0.6)
+    crack_field = t.fbm((16, 16), 2, 9501)
+    cracks = [_sstep(0.055, 0.0, abs(v - 0.5)) for v in crack_field]
+    scuff_field = t.fbm((12, 12), 3, 9601)
+    scuffs = _sstep_arr(scuff_field, 0.68, 0.84)
+    dirt = _sstep_arr(t.fbm((4, 4), 3, 9703), 0.58, 0.82)
+    r: List[float] = []
+    g: List[float] = []
+    b: List[float] = []
+    hgt: List[float] = []
+    rough: List[float] = []
+    for i in range(w * h):
+        base = (
+            0.73
+            + (grain[i] - 0.5) * 0.18
+            + (creases[i] - 0.5) * 0.10
+            + (fine[i] - 0.5) * 0.06
+            - cracks[i] * 0.20
+            - scuffs[i] * 0.14
+            + dirt[i] * 0.05
+        )
+        r.append(base * 1.02)
+        g.append(base * 0.97)
+        b.append(base * 0.91)
+        hgt.append(grain[i] * 0.42 + (1.0 - cracks[i]) * 0.26 + creases[i] * 0.22 + scuffs[i] * 0.08)
+        rough.append(
+            _clamp(
+                0.54 + (grain[i] - 0.5) * 0.18 + scuffs[i] * 0.24 + dirt[i] * 0.14 + cracks[i] * 0.10 + (creases[i] - 0.5) * 0.10,
+                0.30,
+                0.95,
+            )
+        )
+    return _bundle("char_leather", w, h, r, g, b, hgt, 1.5, rough, ao_strength=1.2)
+
+
+def _build_canvas_webbing() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
+    # Tileable coarse canvas/webbing: plain basket weave, coarse fibers, stains and dust.
+    w = h = 256
+    t = _Tex(w, h)
+    fiber = t.fbm((64, 64), 2, 9803, gain=0.6)
+    slub = t.fbm((12, 12), 3, 9901)
+    wear = t.fbm((4, 4), 3, 10003)
+    dirt = _sstep_arr(t.fbm((5, 5), 3, 10103), 0.56, 0.82)
+    r: List[float] = []
+    g: List[float] = []
+    b: List[float] = []
+    hgt: List[float] = []
+    rough: List[float] = []
+    for y in range(h):
+        v = (y + 0.5) / h
+        for x in range(w):
+            i = y * w + x
+            u = (x + 0.5) / w
+            wu = 0.5 + 0.5 * math.sin((u * 64.0 + v * (2.0 if int(v * 64.0) % 2 == 0 else -2.0)) * math.tau)
+            wv = 0.5 + 0.5 * math.sin((v * 64.0 + u * (2.0 if int(u * 64.0) % 2 == 0 else -2.0)) * math.tau)
+            weave = wu * 0.5 + wv * 0.5
+            base = (
+                0.77
+                + (weave - 0.5) * 0.07
+                + (fiber[i] - 0.5) * 0.075
+                + (slub[i] - 0.5) * 0.085
+                + (wear[i] - 0.5) * 0.07
+                - dirt[i] * 0.11
+            )
+            r.append(base * 1.02)
+            g.append(base * 0.99)
+            b.append(base * 0.92)
+            hgt.append(weave * 0.38 + fiber[i] * 0.28 + slub[i] * 0.18 + wear[i] * 0.12)
+            rough.append(_clamp(0.90 + (weave - 0.5) * 0.05 + dirt[i] * 0.05 - (fiber[i] - 0.5) * 0.05, 0.78, 0.98))
+    return _bundle("char_canvas", w, h, r, g, b, hgt, 1.1, rough, ao_strength=1.0)
+
+
+def _build_helmet_paint() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
+    # Tileable painted steel helmet: matte paint mottling, scratches, paint chips, scuffs and rust dust.
+    w = h = 512
+    t = _Tex(w, h)
+    paint = t.fbm((6, 6), 4, 10203)
+    micro = t.fbm((64, 64), 2, 10303, gain=0.6)
+    dust = t.fbm((10, 10), 3, 10403)
+    scratches = [
+        _sstep(0.020, 0.0, abs(v - 0.5))
+        for v in t.fbm((64, 5), 2, 10501)
+    ]
+    scratches_cross = [
+        _sstep(0.016, 0.0, abs(v - 0.5))
+        for v in t.fbm((5, 64), 2, 10601)
+    ]
+    chip_field = t.fbm((22, 22), 3, 10703)
+    chip_mask = _sstep_arr(t.fbm((4, 4), 3, 10801), 0.52, 0.72)
+    chips = [max(0.0, (c - 0.72) / 0.16) * m for c, m in zip(chip_field, chip_mask)]
+    r: List[float] = []
+    g: List[float] = []
+    b: List[float] = []
+    hgt: List[float] = []
+    rough: List[float] = []
+    metal: List[float] = []
+    for i in range(w * h):
+        scratch = min(1.0, scratches[i] * 0.8 + scratches_cross[i] * 0.7)
+        chip = min(1.0, chips[i])
+        paint_tone = 0.78 + (paint[i] - 0.5) * 0.10 + (micro[i] - 0.5) * 0.045 + (dust[i] - 0.5) * 0.07
+        base = paint_tone - chip * 0.06 + chip * 0.22 + scratch * 0.14
+        r.append(base * 1.01 + chip * 0.04)
+        g.append(base * 1.00 + chip * 0.04)
+        b.append(base * 0.97 + chip * 0.05)
+        hgt.append(paint[i] * 0.30 + micro[i] * 0.20 + dust[i] * 0.10 + chip * 0.26 - scratch * 0.34)
+        rough.append(_clamp(0.50 + (paint[i] - 0.5) * 0.16 + dust[i] * 0.26 + chip * 0.20 - scratch * 0.18, 0.24, 0.94))
+        metal.append(_clamp(0.14 + chip * 0.78 + scratch * 0.55 + (paint[i] - 0.5) * 0.08, 0.05, 1.0))
+    return _bundle("char_helmet_paint", w, h, r, g, b, hgt, 1.2, rough, ao_strength=1.0, metal=metal)
+
+
+def _build_weapon_wood() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
+    # Tileable oiled gunstock wood: grain lines, pores, handling wear, dents and grime.
+    w = h = 256
+    t = _Tex(w, h)
+    grain = t.fbm((4, 48), 3, 10903)
+    fine = t.fbm((8, 128), 2, 11003, gain=0.6)
+    rings = t.fbm((3, 16), 3, 11101)
+    wear = t.fbm((5, 5), 3, 11203)
+    grime = _sstep_arr(t.fbm((6, 6), 3, 11303), 0.58, 0.84)
+    r: List[float] = []
+    g: List[float] = []
+    b: List[float] = []
+    hgt: List[float] = []
+    rough: List[float] = []
+    for y in range(h):
+        v = (y + 0.5) / h
+        for x in range(w):
+            i = y * w + x
+            u = (x + 0.5) / w
+            wave = 0.5 + 0.5 * math.sin((u * 4.0 + rings[i] * 1.4) * math.tau + (grain[i] - 0.5) * 3.0)
+            streak = 0.5 + 0.5 * math.sin((v * 28.0 + rings[i] * 2.0) * math.tau)
+            base = (
+                0.73
+                + (wave - 0.5) * 0.11
+                + (streak - 0.5) * 0.08
+                + (grain[i] - 0.5) * 0.10
+                + (fine[i] - 0.5) * 0.06
+                + (wear[i] - 0.5) * 0.08
+                - grime[i] * 0.09
+            )
+            r.append(base * 1.015)
+            g.append(base * 0.985)
+            b.append(base * 0.93)
+            hgt.append(wave * 0.28 + grain[i] * 0.34 + fine[i] * 0.24 + wear[i] * 0.14)
+            rough.append(_clamp(0.54 + (wave - 0.5) * 0.20 + grime[i] * 0.20 + (fine[i] - 0.5) * 0.12 - (wear[i] - 0.5) * 0.10, 0.26, 0.95))
+    return _bundle("char_weapon_wood", w, h, r, g, b, hgt, 1.1, rough, ao_strength=1.0)
+
+
+def _build_weapon_steel() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
+    # Tileable blued/phosphated gun steel: brushed grain, edge wear, oil sheen, fine scratches and rust specks.
+    w = h = 256
+    t = _Tex(w, h)
+    brushed = t.fbm((64, 4), 2, 11403, gain=0.6)
+    grain = t.fbm((32, 16), 3, 11503)
+    wear = t.fbm((6, 6), 3, 11603)
+    scratch_field = t.fbm((48, 3), 2, 11701)
+    scratches = [_sstep(0.022, 0.0, abs(v - 0.5)) for v in scratch_field]
+    rust_field = t.fbm((14, 14), 3, 11803)
+    rust = [max(0.0, (r - 0.70) / 0.20) * m for r, m in zip(rust_field, t.fbm((4, 4), 3, 11903))]
+    r: List[float] = []
+    g: List[float] = []
+    b: List[float] = []
+    hgt: List[float] = []
+    rough: List[float] = []
+    metal: List[float] = []
+    for i in range(w * h):
+        scratch = min(1.0, scratches[i])
+        rust_i = min(1.0, rust[i])
+        base = 0.69 + (brushed[i] - 0.5) * 0.16 + (grain[i] - 0.5) * 0.10 + (wear[i] - 0.5) * 0.10 + scratch * 0.12 - rust_i * 0.10
+        r.append(base * 0.99 + rust_i * 0.05)
+        g.append(base * 1.00)
+        b.append(base * 1.03 - rust_i * 0.02)
+        hgt.append(brushed[i] * 0.28 + grain[i] * 0.24 + wear[i] * 0.18 - scratch * 0.30 + rust_i * 0.22)
+        rough.append(_clamp(0.36 + (brushed[i] - 0.5) * 0.20 + (wear[i] - 0.5) * 0.16 + rust_i * 0.34 - scratch * 0.12, 0.18, 0.94))
+        metal.append(_clamp(0.76 + (wear[i] - 0.5) * 0.18 - rust_i * 0.48 + scratch * 0.12, 0.15, 1.0))
+    return _bundle("char_weapon_steel", w, h, r, g, b, hgt, 1.0, rough, ao_strength=0.9, metal=metal)
+
+
 TEXTURE_BUILDERS: "OrderedDict[str, Callable[[], OrderedDict[str, Tuple[int, int, List[List[int]]]]]]" = OrderedDict(
     [
         ("ground_grass", _build_ground_grass),
@@ -1510,11 +1780,21 @@ TEXTURE_BUILDERS: "OrderedDict[str, Callable[[], OrderedDict[str, Tuple[int, int
         ("foliage", _build_foliage),
         ("fabric", _build_fabric),
         ("water", _build_water),
+        ("char_skin", _build_skin),
+        ("char_wool", _build_wool),
+        ("char_leather", _build_leather),
+        ("char_canvas", _build_canvas_webbing),
+        ("char_helmet_paint", _build_helmet_paint),
+        ("char_weapon_wood", _build_weapon_wood),
+        ("char_weapon_steel", _build_weapon_steel),
     ]
 )
 
-AO_TEXTURES = {"ground_grass", "ground_mud", "ground_dirt", "plaster", "brick", "concrete", "wood", "roof", "metal", "rock", "foliage", "fabric"}
-METAL_TEXTURES = {"roof", "metal"}
+AO_TEXTURES = {
+    "ground_grass", "ground_mud", "ground_dirt", "plaster", "brick", "concrete", "wood", "roof", "metal", "rock", "foliage", "fabric",
+    "char_skin", "char_wool", "char_leather", "char_canvas", "char_helmet_paint", "char_weapon_wood", "char_weapon_steel",
+}
+METAL_TEXTURES = {"roof", "metal", "char_helmet_paint", "char_weapon_steel"}
 
 
 def texture_names() -> List[str]:

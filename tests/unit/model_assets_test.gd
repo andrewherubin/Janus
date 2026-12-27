@@ -66,12 +66,18 @@ const EXPECTED_MODELS: Array[String] = [
 const DETAILED_TEXTURE_BASES: Array[String] = [
 	"ground_grass", "ground_mud", "ground_dirt", "plaster", "brick", "concrete",
 	"wood", "roof", "metal", "rock", "foliage", "fabric", "water",
+	"char_skin", "char_wool", "char_leather", "char_canvas",
+	"char_helmet_paint", "char_weapon_wood", "char_weapon_steel",
 ]
 const DETAILED_AO_TEXTURES: Array[String] = [
 	"ground_grass", "ground_mud", "ground_dirt", "plaster", "brick", "concrete", "wood",
 	"roof", "metal", "rock", "foliage", "fabric",
+	"char_skin", "char_wool", "char_leather", "char_canvas",
+	"char_helmet_paint", "char_weapon_wood", "char_weapon_steel",
 ]
-const DETAILED_METAL_TEXTURES: Array[String] = ["roof", "metal"]
+const DETAILED_METAL_TEXTURES: Array[String] = [
+	"roof", "metal", "char_helmet_paint", "char_weapon_steel",
+]
 
 
 func _load_mesh(model_name: String) -> Mesh:
@@ -485,23 +491,23 @@ func test_detailed_models_have_enriched_materials_and_triangle_density() -> void
 	var minimum_faces := {
 		"rifle_m24": 900,
 		"mg_browning": 2500,
-		"view_rifle_m24": 3300,
-		"view_pistol_1911": 3000,
-		"view_mg_browning": 5000,
-		"view_shotgun_12ga": 3800,
-		"view_rifle_30cal": 3800,
-		"ally_torso": 6500,
-		"enemy_torso": 6500,
-		"officer_torso": 6000,
-		"ally_leg": 2100,
-		"enemy_leg": 2100,
-		"ally_arm_l": 1600,
-		"ally_arm_r": 1600,
-		"enemy_arm_l": 1600,
-		"enemy_arm_r": 1600,
-		"soldier_ally": 10000,
-		"soldier_enemy": 10000,
-		"soldier_officer": 10000,
+		"view_rifle_m24": 6200,
+		"view_pistol_1911": 6000,
+		"view_mg_browning": 8200,
+		"view_shotgun_12ga": 6800,
+		"view_rifle_30cal": 6800,
+		"ally_torso": 14500,
+		"enemy_torso": 14500,
+		"officer_torso": 12500,
+		"ally_leg": 4300,
+		"enemy_leg": 4300,
+		"ally_arm_l": 3700,
+		"ally_arm_r": 3700,
+		"enemy_arm_l": 3700,
+		"enemy_arm_r": 3700,
+		"soldier_ally": 13000,
+		"soldier_enemy": 13000,
+		"soldier_officer": 13000,
 		"crate": 1300,
 		"village_house": 6000,
 		"chapel": 9000,
@@ -697,4 +703,7 @@ func _check_mission_texture_helpers() -> void:
 	assert_is_not_null(mission._load_texture("brick_ao"), "mission helper should load AO map")
 	assert_is_not_null(mission._load_texture("metal_m"), "mission helper should load metallic map")
 	assert_is_not_null(mission._load_texture("sky_overcast"), "mission helper should load sky panorama")
+	assert_is_not_null(mission._load_texture("char_skin"), "mission helper should load character skin texture")
+	assert_is_not_null(mission._load_texture("char_wool_n"), "mission helper should load character wool normal map")
+	assert_is_not_null(mission._load_texture("char_helmet_paint_m"), "mission helper should load character metallic map")
 	mission.free()

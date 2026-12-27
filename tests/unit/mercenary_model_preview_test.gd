@@ -5,7 +5,7 @@ extends "res://tests/framework/test_case.gd"
 const MODEL_SLEEVE_TEST := "res://game/assets/models/view_rifle_m24.obj"
 
 
-func _find_override_color(mesh_instance: MeshInstance3D, material_name: String) -> Variant:
+func _find_override_material(mesh_instance: MeshInstance3D, material_name: String) -> StandardMaterial3D:
 	if mesh_instance == null or mesh_instance.mesh == null:
 		return null
 	for i in range(mesh_instance.mesh.get_surface_count()):
@@ -13,8 +13,13 @@ func _find_override_color(mesh_instance: MeshInstance3D, material_name: String) 
 		if source is StandardMaterial3D and str((source as StandardMaterial3D).resource_name) == material_name:
 			var override := mesh_instance.get_surface_override_material(i)
 			if override is StandardMaterial3D:
-				return (override as StandardMaterial3D).albedo_color
+				return override as StandardMaterial3D
 	return null
+
+
+func _find_override_color(mesh_instance: MeshInstance3D, material_name: String) -> Variant:
+	var mat := _find_override_material(mesh_instance, material_name)
+	return mat.albedo_color if mat != null else null
 
 
 func _make_preview_merc() -> MercenaryData:
@@ -55,6 +60,18 @@ func test_preview_builds_headless_stage_environment_lights_and_model() -> void:
 	assert_is_not_null(root.get_node_or_null("ArmL"))
 	assert_is_not_null(root.get_node_or_null("ArmR"))
 	assert_is_not_null(root.get_node_or_null("Gun/GunMesh"))
+	var gun_mesh := root.get_node_or_null("Gun/GunMesh") as MeshInstance3D
+	assert_is_not_null(gun_mesh)
+	if gun_mesh != null:
+		var gun_wood := _find_override_material(gun_mesh, "wood")
+		assert_is_not_null(gun_wood, "preview weapon should use character wood material")
+		if gun_wood != null:
+			assert_is_not_null(gun_wood.albedo_texture)
+			assert_true(gun_wood.normal_enabled)
+	assert_is_not_null(preview.get_viewport_node().get_node_or_null("ShowroomBackdrop"))
+	assert_is_not_null(preview.get_viewport_node().get_node_or_null("ShowroomFloor"))
+	assert_greater_equal(preview.get_light_nodes().size(), 4)
+	assert_less(preview.get_camera().position.z, 3.8, "showroom camera should frame the character tighter")
 
 	preview.set_merc(null)
 	assert_is_null(preview.get_merc())
@@ -73,7 +90,33 @@ func test_preview_applies_identity_material_overrides_and_attachments() -> void:
 	assert_eq(_find_override_color(torso, "uniform_ally"), IdentityRules.uniform_color("slate"))
 	assert_eq(_find_override_color(torso, "skin"), IdentityRules.skin_color("fair"))
 	assert_eq(_find_override_color(torso, "helmet_ally"), IdentityRules.helmet_color("field_cap", "slate"))
-	assert_is_null(_find_override_color(torso, "leather"))
+	var leather_mat := _find_override_material(torso, "leather")
+	assert_is_not_null(leather_mat, "preview should texture non-identity leather surfaces too")
+	if leather_mat != null:
+		assert_is_not_null(leather_mat.albedo_texture)
+		assert_true(leather_mat.normal_enabled)
+		assert_is_not_null(leather_mat.normal_texture)
+		assert_is_not_null(leather_mat.roughness_texture)
+	var uniform_mat := _find_override_material(torso, "uniform_ally")
+	assert_is_not_null(uniform_mat)
+	if uniform_mat != null:
+		assert_is_not_null(uniform_mat.albedo_texture)
+		assert_true(uniform_mat.normal_enabled)
+		assert_is_not_null(uniform_mat.roughness_texture)
+		assert_is_not_null(uniform_mat.ao_texture)
+		assert_true(uniform_mat.ao_enabled)
+	var skin_mat := _find_override_material(torso, "skin")
+	assert_is_not_null(skin_mat)
+	if skin_mat != null:
+		assert_is_not_null(skin_mat.albedo_texture)
+		assert_true(skin_mat.normal_enabled)
+		assert_is_not_null(skin_mat.roughness_texture)
+	var helmet_mat := _find_override_material(torso, "helmet_ally")
+	assert_is_not_null(helmet_mat)
+	if helmet_mat != null:
+		assert_is_not_null(helmet_mat.albedo_texture)
+		assert_is_not_null(helmet_mat.metallic_texture)
+		assert_true(helmet_mat.metallic_texture_channel == BaseMaterial3D.TEXTURE_CHANNEL_GRAYSCALE)
 	var arm := root.get_node("ArmL") as MeshInstance3D
 	assert_eq(_find_override_color(arm, "sleeve_ally"), IdentityRules.uniform_color("slate"))
 	var leg := root.get_node("LegL") as MeshInstance3D

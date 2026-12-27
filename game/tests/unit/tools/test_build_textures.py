@@ -69,6 +69,36 @@ EXPECTED_TEXTURES = [
     "water",
     "water_n",
     "water_r",
+    "char_skin",
+    "char_skin_n",
+    "char_skin_r",
+    "char_skin_ao",
+    "char_wool",
+    "char_wool_n",
+    "char_wool_r",
+    "char_wool_ao",
+    "char_leather",
+    "char_leather_n",
+    "char_leather_r",
+    "char_leather_ao",
+    "char_canvas",
+    "char_canvas_n",
+    "char_canvas_r",
+    "char_canvas_ao",
+    "char_helmet_paint",
+    "char_helmet_paint_n",
+    "char_helmet_paint_r",
+    "char_helmet_paint_ao",
+    "char_helmet_paint_m",
+    "char_weapon_wood",
+    "char_weapon_wood_n",
+    "char_weapon_wood_r",
+    "char_weapon_wood_ao",
+    "char_weapon_steel",
+    "char_weapon_steel_n",
+    "char_weapon_steel_r",
+    "char_weapon_steel_ao",
+    "char_weapon_steel_m",
     "sky_overcast",
     "smoke_puff",
 ]
@@ -103,6 +133,16 @@ AO_MATERIALS = {
     "fabric",
 }
 METAL_MATERIALS = {"roof", "metal"}
+CHARACTER_MATERIALS = [
+    "char_skin",
+    "char_wool",
+    "char_leather",
+    "char_canvas",
+    "char_helmet_paint",
+    "char_weapon_wood",
+    "char_weapon_steel",
+]
+CHARACTER_METAL_MATERIALS = {"char_helmet_paint", "char_weapon_steel"}
 
 
 def _decode_png(data: bytes):
@@ -565,3 +605,81 @@ def test_sky_and_smoke_are_soft_muted_and_non_clipped():
             max_alpha = max(max_alpha, row[x * 4 + 3])
     assert sum(smoke_sats) / len(smoke_sats) <= 0.18, "smoke should be neutral grey"
     assert 0.55 <= max_alpha / 255.0 <= 0.93, "smoke density should stay soft"
+def test_character_pbr_texture_sets_are_detailed_and_complete():
+    assets = textures.render_assets()
+    for base in CHARACTER_MATERIALS:
+        width, height, color_type, rows = assets[base]
+        assert color_type == 2
+        assert width in (256, 512) and height == width
+        expected_companions = [base + "_n", base + "_r", base + "_ao"]
+        if base in CHARACTER_METAL_MATERIALS:
+            expected_companions.append(base + "_m")
+        else:
+            assert base + "_m" not in assets
+        for stem in [base, *expected_companions]:
+            assert assets[stem][0] == width and assets[stem][1] == height
+        mean, low, high = _channel_stats(rows, color_type, 0)
+        assert 0.45 < mean < 0.90, f"{base} albedo mean out of range: {mean}"
+        assert high - low > 0.12, f"{base} albedo lacks detail contrast"
+        r_mean, r_low, r_high = _channel_stats(assets[base + "_r"][3], 2, 0)
+        assert 0.25 < r_mean < 0.97
+        assert r_high - r_low > 0.08, f"{base}_r lacks roughness variation"
+        a_mean, a_low, _a_high = _channel_stats(assets[base + "_ao"][3], 2, 0)
+        assert a_mean > 0.75 and a_low < 0.85
+        if base in CHARACTER_METAL_MATERIALS:
+            m_mean, m_low, m_high = _channel_stats(assets[base + "_m"][3], 2, 0)
+            assert 0.05 < m_mean < 0.95 and m_high - m_low > 0.20
+    # Skin is higher-resolution portrait detail, wool/leather/helmet are 512, utility maps 256.
+    assert assets["char_skin"][0] == 512
+    assert assets["char_wool"][0] == 512
+    assert assets["char_leather"][0] == 512
+    assert assets["char_helmet_paint"][0] == 512
+    assert assets["char_canvas"][0] == 256
+    assert assets["char_weapon_wood"][0] == 256
+    assert assets["char_weapon_steel"][0] == 256
+    # Glossy leather/boot grain should be smoother than coarse wool webbing.
+    leather_r = _channel_stats(assets["char_leather_r"][3], 2, 0)[0]
+    wool_r = _channel_stats(assets["char_wool_r"][3], 2, 0)[0]
+    steel_r = _channel_stats(assets["char_weapon_steel_r"][3], 2, 0)[0]
+    assert leather_r < wool_r and steel_r < wool_r
+
+
+def test_character_textures_tile_seamlessly():
+    assets = textures.render_assets()
+
+    def jump(a_row, ai, b_row, bi):
+        base_a = ai * 3
+        base_b = bi * 3
+        return (
+            abs(a_row[base_a] - b_row[base_b])
+            + abs(a_row[base_a + 1] - b_row[base_b + 1])
+            + abs(a_row[base_a + 2] - b_row[base_b + 2])
+        ) / 3.0
+
+    for base in CHARACTER_MATERIALS:
+        width, height, _ct, rows = assets[base]
+        seam = 0.0
+        seam_n = 0
+        internal_max = 0.0
+        internal_sum = 0.0
+        internal_n = 0
+        step = max(1, width // 96)
+        for y in range(0, height, step):
+            row = rows[y]
+            seam += jump(row, width - 1, row, 0)
+            seam_n += 1
+            for x in range(0, width - 1, step):
+                j = jump(row, x, row, x + 1)
+                internal_sum += j
+                internal_n += 1
+                internal_max = max(internal_max, j)
+        for x in range(0, width, step):
+            seam += jump(rows[height - 1], x, rows[0], x)
+            seam_n += 1
+        for y in range(0, height - 1, step):
+            row0, row1 = rows[y], rows[y + 1]
+            for x in range(0, width, max(1, step * 4)):
+                internal_max = max(internal_max, jump(row0, x, row1, x))
+        assert seam / max(1, seam_n) <= max(internal_max * 1.2, 8.0), f"{base} shows a tile seam"
+        assert internal_sum / max(1, internal_n) > 0.2, f"{base} albedo is unexpectedly flat"
+
