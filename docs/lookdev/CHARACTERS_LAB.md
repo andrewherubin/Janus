@@ -83,7 +83,7 @@ All tools are free/local ($0); no new runtime dependencies were added.
 
 ```powershell
 # 1. Download CC0 Poly Haven source maps to a local cache outside the repo
-python tools/ww1_art/fetch_cc0_textures.py `
+python tools/ww1_art/fetch_character_textures.py `
   --cache C:\Users\Andrew\AppData\Local\Temp\opencode\ww1_char_cache\polyhaven
 
 # 2. Headless Blender 4.2 LTS + MPFB2 2.0.18 generation, Cycles bake, LODs, GLBs, manifests
