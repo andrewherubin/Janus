@@ -242,3 +242,90 @@ constraints: procedural landmark buildings stay solid/non-enterable, remote
 sector buildings appear on streaming like dense site dressing, and manual
 reference-GPU perf/visual QA is still pending. See
 `docs/design/ENVIRONMENT_ASSETS.md` and `docs/design/UNIFIED_ART_STYLE.md`.
+
+
+---
+
+## Amendment (2026-12-27) - 2 km Historical Battlefield, Bigger POIs and Full-Map Detail
+
+The shared map `wwii_shared_front` (renamed "Normandy 1944: Cotentin Crossroads")
+is expanded to a **2048 m x 2048 m playable box** (`half_extent = 1024`,
+`ground_size = 2052`) with a **3072 m x 3072 m outer visual heightfield**
+(`outer_terrain_extent = 1536`, `outer_terrain_step = 32`) and a 16 m playable
+heightfield mesh grid (128 x 128 quads / 32,768 triangles, cached mesh + trimesh
+collision; 32 boundary-wall segments unchanged). Deterministic elevation now has
+20 hills, 6 depressions, 83 graded pads (center/staging/objective/extraction/spawn
+pad radii 52/26/16/15/5.5, falloff factor 1.5) and heights roughly **-5.25 m to
++29.43 m** (sector centres: town square +12.01 m, battery ridge +25.39 m, rail yard
++11.39 m, causeway farmstead +5.19 m; pond basin -5.25 m, water -1.54 m; grid
+slope peak ~31.3 deg under the 34 deg limit). The Python/GDScript `TerrainHeight`
+sampler now uses a deterministic 32 m spatial grid for roads/pads and squared
+prechecks (same analytic result; 33-case parity fixture).
+
+### Historical POIs (fictionally compressed; see `docs/design/HISTORICAL_MAP_REFERENCE.md`)
+
+Four large quadrant sectors (radii 390-400 m, centres about +-560 m from the
+central crossroads) inspired by real Cotentin fighting, plus a central crossroads
+market hamlet and six small outlying farms/hamlets:
+
+- `village_outskirts` - **Sainte-Mère-Église Town Square** (inspired by
+  Sainte-Mère-Église/Carentan): church with bell tower/steeple, cobbled square,
+  fountain, 11 enterable buildings (church, townhouses, stone houses, farmhouse,
+  barn, sheds, ruins) plus model houses/ruins/walls/orchards/bocage.
+- `hill_strongpoint` - **Pointe du Hoc Battery Ridge** (inspired by Pointe du Hoc /
+  Hill 314): 10 enterable concrete casemates/command post/bunker rooms plus
+  central observation tower, gun pits, trench/barbed-wire/tank-trap belts, craters.
+- `supply_depot` - **Vire Rail Marshalling Yard** (inspired by Vire/Argentan/
+  Saint-Lô rail logistics): 4 parallel/siding tracks with multi-mesh sleepers and
+  conforming rails, long platform/canopy, water tower, signal posts, locomotive and
+  wagon hulks, 10 enterable station/warehouses/engine shed/gatehouse/sheds, crate
+  and barrel stacks, artillery park.
+- `woodland_bridge` - **La Fière Causeway & Farmstead** (inspired by La Fière /
+  Merderet marshes and Normandy bridge assaults): flooded marsh pond, winding creek,
+  stone road bridges built at road/creek crossings, causeway walls/fences, stone
+  farmhouse/barns/orchard cottages/ruins (10 enterable), orchard rows and bocage
+  belts.
+
+All missions keep the existing `capture -> extract`/optional defense flow with 18
+local garrison defenders, same IDs/weather presets, updated names/settings/
+objective descriptions. IDs are preserved for compatibility; historical reference
+docs state explicitly what is inspired vs fictionalized.
+
+### World detail, budgets and validation
+
+- Across the 4 km2 map: 67 roads, 47 fields (kept out of water/POI cores), 23 mud
+  patches, 52 craters, 35 puddles, 6 hamlets, 18-point creek + pond; conforming
+  ground-overlay meshes are cached statically by terrain signature.
+- Environment scatter expanded to ~4,000 glTF MultiMesh instances (576 solid
+  `EnvSolid_*` colliders across sectors/rural map: fir trees 252, rocks/boulders
+  190, deadwood 23, crate/barrel/ammo/ladder 122) plus base crop (2,388), field
+  boundary (560), distant forest (360), perimeter treeline (520), pond reeds (160),
+  grass/rock/bush (1,960) and rail sleepers (384 in depot) MultiMesh scatter:
+  total **<= 9,000** MultiMesh instances (8,276-8,660 measured), **<= 3,000** static
+  body + direct-child graph score (up to ~2,559 measured), 576 env solids
+  (`>= 180` test floor); simple spatial grids speed accepted-point spacing, scatter
+  avoidance and road clearance.
+- New enterable building types/specs (church, townhouse, stone house, casemate,
+  command post, large warehouse, engine shed, station, stone farmhouse, large barn,
+  orchard cottage) with dimension-aware generic interiors, church bell tower/
+  steeple landmark geometry, collidable door ramps/walls/furniture and existing
+  doorway-walkability/spawn-clearance tests. POI sectors place 10-11 enterable
+  buildings each (41 across the map); remote sectors still stream full dressing
+  when approached (`SITE_STREAM_RADIUS = 560 m`).
+- Battlefield hotspots scale to the larger sectors (site combat radius clamp
+  52-110 m, crossroads radius 96 m, still 5 hotspots / 20 squads / 60 combatants);
+  camera far plane 3800 m, volumetric fog length 1600 m, horizon landmarks
+  relocated to the outer ridge line.
+- Validation remains strict: map/site bounds, water exclusion, non-overlap,
+  elevation slopes/pads/relief, optional `hamlets` list shape/id/name/bounds/yaw,
+  missions/assault/defense/dependencies. No JSON Schema files added; legacy
+  fallback layouts still resolve flat/small.
+
+### Confirmed limits
+
+Manual reference-GPU performance profiling/visual QA is still pending (local
+Forward+ 1600x900 probes of all POIs/interiors/rural/overview were inspected).
+Terrain is one cached mesh (no chunk streaming), outer terrain rim is visual/
+collision-bounded but not playable, AI remains direct steering without
+pathfinding/cover, and interiors are simplified single-material-style modular
+rooms rather than fully furnished historical reconstructions.

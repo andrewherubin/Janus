@@ -348,7 +348,7 @@ func test_scatter_is_deterministic_and_avoids_roads_and_objectives():
 			var zpos: Vector3 = zone[0]
 			assert_greater_equal(Vector2(p.x - zpos.x, p.z - zpos.z).length(), float(zone[1]) - 0.001)
 	assert_less(mission._road_clearance(Vector3(0, 0, 20)), 0.0, "main road centre should register as inside the road")
-	assert_greater(mission._road_clearance(Vector3(20, 0, 20)), 1.0, "open field should clear the road network")
+	assert_greater(mission._road_clearance(Vector3(60, 0, 90)), 1.0, "open field should clear the road network")
 	mission.free()
 
 

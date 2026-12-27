@@ -26,7 +26,7 @@ feature-complete V1. See [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md),
 |---|---|
 | Pure-Python rules core (`core`, `content`, `platform_services`, `net`, `app`) | Implemented and tested |
 | Godot 4.8 client (Boot/Hub/Armory/Lobby/Mission/Results/Settings, 3D mission gameplay, local saves, real ENet LAN session flow) | Playable early playtest; audio/onboarding/settings depth/advanced AI/equipment economy incomplete |
-| Content | 4 WWII missions on 4 sectors of one shared 1 km map, 5 weapons, 5 enemy/ally archetypes, 4 classes; ancient/medieval data is deferred/non-playable |
+| Content | 4 WWII missions across 4 large historically inspired POIs on one shared 2 km map, 5 weapons, 5 enemy/ally archetypes, 4 classes; ancient/medieval data is deferred/non-playable |
 | Imported/generated 3D models and PBR environment assets | Implemented (54 generated models + committed CC0 environment/character assets); primitive fallback remains if assets are missing |
 | Deterministic multiplayer session rules + harness (in-process) | Implemented and tested |
 | GDScript unit suite + real headless ENet smoke | Automated in CI |
@@ -58,7 +58,7 @@ Current early-build notes:
   camera/collision profile and slows movement; headroom blocks standing under low
   ceilings. Traversal uses actual-distance stride motion with subtle bounded
   accel/strafe/turn/crouch weight and ADS-attenuated sway (no random camera shake).
-- Playable content is the WWII mission set (4 contracts/missions across 4 sectors on one shared 1 km battlefield with weather presets and an optional defense bonus); ancient/medieval data exists but has no playable missions yet.
+- Playable content is the WWII mission set (4 contracts/missions across 4 large historically inspired POIs on one shared 2 km x 2 km battlefield with weather presets and an optional defense bonus); ancient/medieval data exists but has no playable missions yet.
 - Co-op is real ENet LAN play (host/join/lock-in/start in Lobby; 1 host + up to 6 clients). Matchmaking,
   reconnect, and full-gameplay replication are not implemented yet; automated
   headless ENet smoke passes, while a manual 2-PC LAN check is still pending.

@@ -2212,7 +2212,7 @@
   },
   "sector_themes": {
     "village": {
-      "label": "Bocage village and orchard",
+      "label": "Sainte-Mere-Eglise / Carentan town square",
       "palette": [
         "plaster",
         "brick",
@@ -2220,37 +2220,37 @@
         "wood",
         "grass"
       ],
-      "density": "orchards, hedgerow weeds, timber and stone outbuildings"
+      "density": "church square, stone townhouses, courtyards, orchards and ruins"
     },
     "strongpoint": {
-      "label": "Hill strongpoint",
+      "label": "Pointe du Hoc / Hill 314 battery ridge",
       "palette": [
         "concrete",
         "rock",
         "mud",
         "wood"
       ],
-      "density": "rock outcrops, deadwood, bunker and shed"
+      "density": "casemates, trench lines, shell craters, wire and rocks"
     },
     "depot": {
-      "label": "Rail siding depot",
+      "label": "Vire rail marshalling yard",
       "palette": [
         "metal",
         "concrete",
         "gravel",
         "wood"
       ],
-      "density": "warehouse, gatehouse, crates, barrels, ladders"
+      "density": "parallel rails, platform, engine shed, warehouses, crates and barrels"
     },
     "farmstead": {
-      "label": "Marais woodland farmstead",
+      "label": "La Fiere causeway marsh farmstead",
       "palette": [
         "forest_floor",
         "wood",
         "plaster",
         "roof"
       ],
-      "density": "dense firs, ferns, nettles, moss, logs and farmhouse"
+      "density": "flooded marsh, stone bridge, orchards, bocage and farmhouses"
     }
   },
   "palette_name": "muted_overcast_earth"

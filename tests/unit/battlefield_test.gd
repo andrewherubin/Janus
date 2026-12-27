@@ -52,7 +52,7 @@ func test_battlefield_spawns_two_factions_in_every_sector_and_crossroads() -> vo
 		var center: Vector3 = hotspot.get("center", Vector3.ZERO)
 		var radius := float(hotspot.get("radius", 0.0))
 		assert_greater(radius, 20.0)
-		assert_true(center.length() < 512.0)
+		assert_true(center.length() < 1024.0)
 		for raw_member in state["members"]:
 			var member: Dictionary = raw_member
 			if str(member.get("hotspot_id", "")) != hotspot_id:
@@ -61,8 +61,8 @@ func test_battlefield_spawns_two_factions_in_every_sector_and_crossroads() -> vo
 			faction_members[hotspot_id][faction] = int(faction_members[hotspot_id].get(faction, 0)) + 1
 			var pos: Vector3 = member.get("pos", Vector3.ZERO)
 			assert_less_equal(Vector2(pos.x - center.x, pos.z - center.z).length(), radius + 0.1)
-			assert_less_equal(absf(pos.x), 488.0)
-			assert_less_equal(absf(pos.z), 488.0)
+			assert_less_equal(absf(pos.x), 1000.0)
+			assert_less_equal(absf(pos.z), 1000.0)
 			assert_true(bool(member.get("alive", false)))
 			assert_greater(int(member.get("hp", 0)), 0)
 	for site_id in ["village_outskirts", "hill_strongpoint", "supply_depot", "woodland_bridge", "crossroads"]:
@@ -142,8 +142,8 @@ func test_battle_continues_in_several_sectors_and_stays_bounded_without_player()
 	for raw_member in state["members"]:
 		var member: Dictionary = raw_member
 		var pos: Vector3 = member.get("pos", Vector3.ZERO)
-		assert_less_equal(absf(pos.x), 488.0)
-		assert_less_equal(absf(pos.z), 488.0)
+		assert_less_equal(absf(pos.x), 1000.0)
+		assert_less_equal(absf(pos.z), 1000.0)
 	assert_greater(float(state.get("sim_time", 0.0)), 70.0)
 
 
@@ -241,7 +241,7 @@ func test_runtime_lod_activates_nearby_sector_actors_and_cleans_up() -> void:
 		if runtime._actors.has(int(member_id)):
 			assert_ne(str((runtime._actors[int(member_id)] as Dictionary).get("hotspot_id", "")), "village_outskirts")
 	# Move far from every hotspot: all actor nodes are cleaned up, rules keep running.
-	player.position = Vector3(-500.0, 0.0, -500.0)
+	player.position = Vector3(980.0, 0.0, 980.0)
 	runtime.update(0.1)
 	assert_eq(runtime.active_actor_count(), 0, "far player should deactivate all rendered battle actors")
 	assert_eq(runtime.active_sector_ids().size(), 0)
@@ -252,7 +252,7 @@ func test_runtime_lod_activates_nearby_sector_actors_and_cleans_up() -> void:
 
 
 func test_runtime_client_applies_host_snapshots_without_simulating() -> void:
-	var pair := _new_runtime_host("wwii_patrol", Vector3(-330.4, 0.0, 291.2))
+	var pair := _new_runtime_host("wwii_patrol", Vector3(-560.0, 0.0, 520.0))
 	var mission: Variant = pair["mission"]
 	var runtime = pair["runtime"]
 	var client_state := Rules.build_initial_state(mission._ensure_layout(), mission._battlefield_seed())
@@ -272,7 +272,7 @@ func test_runtime_client_applies_host_snapshots_without_simulating() -> void:
 
 
 func test_runtime_corpse_budget_and_visual_events_are_capped() -> void:
-	var pair := _new_runtime_host("wwii_patrol", Vector3(-330.4, 0.0, 291.2))
+	var pair := _new_runtime_host("wwii_patrol", Vector3(-560.0, 0.0, 520.0))
 	var mission: Variant = pair["mission"]
 	var runtime = pair["runtime"]
 	runtime.update(0.1)

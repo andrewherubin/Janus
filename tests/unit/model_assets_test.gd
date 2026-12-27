@@ -235,9 +235,9 @@ func test_mission_map_layout_is_expanded_and_spread_out() -> void:
 	var content := ContentService.new()
 	var game_map := content.get_map("wwii_shared_front")
 	assert_is_not_null(game_map)
-	assert_greater_equal(float(game_map.get("half_extent", 0.0)) * 2.0, 1000.0, "shared playable map should be about 1 km across")
+	assert_greater_equal(float(game_map.get("half_extent", 0.0)) * 2.0, 2000.0, "shared playable map should be about 2 km across")
 	var mission_ids := content.get_mission_ids_for_era("wwii")
-	assert_eq(mission_ids.size(), 4, "four missions should share the 1 km map")
+	assert_eq(mission_ids.size(), 4, "four missions should share the 2 km map")
 	var seen_sites: Dictionary = {}
 	var seen_staging: Dictionary = {}
 	for mission_id in mission_ids:
@@ -246,7 +246,7 @@ func test_mission_map_layout_is_expanded_and_spread_out() -> void:
 		var layout: Dictionary = mission._ensure_layout()
 		var half := float(layout.get("half_extent", 0.0))
 		var playable := half - 2.0
-		assert_greater_equal(half * 2.0, 1000.0)
+		assert_greater_equal(half * 2.0, 2000.0)
 		var site_id := str(layout.get("site_id", ""))
 		assert_false(seen_sites.has(site_id), "each mission should bind a distinct site")
 		seen_sites[site_id] = true
@@ -270,8 +270,9 @@ func test_mission_map_layout_is_expanded_and_spread_out() -> void:
 		var p2: Vector3 = objectives[2]
 		assert_greater(p0.distance_to(p1), 60.0, "objectives should be spread across the sector")
 		assert_greater(p1.distance_to(p2), 60.0, "objectives should be spread across the sector")
-		assert_less_equal(p2.distance_to(extract), 0.01)
 		var center: Vector3 = layout.get("site_center", Vector3.ZERO)
+		assert_less_equal(extract.distance_to(center), float(layout.get("site_radius", 0.0)) + 0.1)
+		assert_greater(p2.distance_to(extract), 30.0, "outpost objective and extraction should be distinct spread anchors")
 		assert_less_equal(center.distance_to(p0), float(layout.get("site_radius", 0.0)) + 0.1)
 		mission.free()
 

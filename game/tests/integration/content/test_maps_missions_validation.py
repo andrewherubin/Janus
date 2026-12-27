@@ -1,4 +1,4 @@
-"""Content schema and cross-reference tests for the shared 1 km map, sites, and missions."""
+"""Content schema and cross-reference tests for the shared 2 km map, sites, and missions."""
 
 from __future__ import annotations
 
@@ -62,15 +62,16 @@ class TestMapSchemaValidation:
     def test_real_map_dimensions_and_site_spread(self, real_maps, real_eras):
         validate_maps(real_maps, eras=real_eras)
         game_map = _map(real_maps)
-        assert game_map["half_extent"] == 512.0
-        assert game_map["ground_size"] == 1028.0
-        assert game_map["outer_terrain_extent"] == 768.0
-        assert game_map["outer_terrain_step"] == 16.0
+        assert game_map["half_extent"] == 1024.0
+        assert game_map["ground_size"] == 2052.0
+        assert game_map["outer_terrain_extent"] == 1536.0
+        assert game_map["outer_terrain_step"] == 32.0
         assert len(game_map["sites"]) == 4
         assert game_map["crossroads"]["name"]
-        assert len(game_map["roads"]) >= 10
-        assert len(game_map["fields"]) >= 8
-        assert len(game_map["water"]["creek"]) >= 4
+        assert len(game_map["roads"]) >= 40
+        assert len(game_map["fields"]) >= 30
+        assert len(game_map.get("hamlets", [])) == 6
+        assert len(game_map["water"]["creek"]) >= 8
 
     @pytest.mark.parametrize("data", [[], {}, None, "map"])
     def test_maps_root_must_be_non_empty_object(self, data):
@@ -124,7 +125,7 @@ class TestMapSchemaValidation:
             ("ground_size", 500.0),
             ("outer_terrain_extent", 512.0),
             ("outer_terrain_step", 0),
-            ("outer_terrain_step", 900.0),
+            ("outer_terrain_step", 1600.0),
             ("name", ""),
         ],
     )
@@ -147,6 +148,31 @@ class TestMapSchemaValidation:
         _map(real_maps)["crossroads"] = crossroads
         with pytest.raises(ValidationFailedError):
             validate_maps(real_maps)
+
+    def test_hamlets_validation(self, real_maps):
+        real_maps["wwii_shared_front"]["hamlets"][0]["name"] = "Checked Hamlet"
+        validate_maps(real_maps)
+        for bad_hamlets in ("bad", ["bad"]):
+            broken = copy.deepcopy(load_json("maps.json", REAL_DIR))
+            _map(broken)["hamlets"] = bad_hamlets
+            with pytest.raises(ValidationFailedError):
+                validate_maps(broken)
+        broken = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        _map(broken)["hamlets"][1]["id"] = _map(broken)["hamlets"][0]["id"]
+        with pytest.raises(ValidationFailedError):
+            validate_maps(broken)
+        broken = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        _map(broken)["hamlets"][0]["name"] = ""
+        with pytest.raises(ValidationFailedError):
+            validate_maps(broken)
+        broken = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        _map(broken)["hamlets"][0]["center"] = [2000.0, 0.0]
+        with pytest.raises(ValidationFailedError):
+            validate_maps(broken)
+        broken = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        _map(broken)["hamlets"][0]["yaw"] = "north"
+        with pytest.raises(ValidationFailedError):
+            validate_maps(broken)
 
     @pytest.mark.parametrize(
         "roads",
@@ -204,7 +230,7 @@ class TestMapSchemaValidation:
     @pytest.mark.parametrize(
         "mutation",
         [
-            ("center", [900.0, 0.0]),
+            ("center", [2000.0, 0.0]),
             ("size", [0.0, 10.0]),
             ("yaw", "east"),
             ("kind", "neon_field"),
@@ -226,7 +252,7 @@ class TestMapSchemaValidation:
         with pytest.raises(ValidationFailedError):
             validate_maps(real_maps)
         bad = copy.deepcopy(items)
-        bad[0]["center"] = [999.0, 0.0]
+        bad[0]["center"] = [2000.0, 0.0]
         _map(real_maps)[collection] = bad
         with pytest.raises(ValidationFailedError):
             validate_maps(real_maps)
@@ -250,7 +276,7 @@ class TestMapSchemaValidation:
         with pytest.raises(ValidationFailedError):
             validate_maps(real_maps)
         bad = copy.deepcopy(craters)
-        bad[0]["center"] = [899.0, 0.0]
+        bad[0]["center"] = [2000.0, 0.0]
         _map(real_maps)["craters"] = bad
         with pytest.raises(ValidationFailedError):
             validate_maps(real_maps)
@@ -269,8 +295,8 @@ class TestMapSchemaValidation:
             {"pond": {"center": [0, 0], "radii": [0, 3]}, "creek": [[0, 0], [1, 1]]},
             {"pond": {"center": [0, 0], "radii": [3, 3]}, "creek": [[0, 0]]},
             {"pond": {"center": [0, 0], "radii": [3, 3]}, "creek": "bad"},
-            {"pond": {"center": [0, 0], "radii": [3, 3]}, "creek": [[999, 0], [1, 1]]},
-            {"pond": {"center": [999, 0], "radii": [3, 3]}, "creek": [[0, 0], [1, 1]]},
+            {"pond": {"center": [0, 0], "radii": [3, 3]}, "creek": [[2000, 0], [1, 1]]},
+            {"pond": {"center": [2000, 0], "radii": [3, 3]}, "creek": [[0, 0], [1, 1]]},
             {"pond": {"center": [0, 0], "radii": [3, 0]}, "creek": [[0, 0], [1, 1]]},
         ],
     )
@@ -319,12 +345,12 @@ class TestMapSchemaValidation:
         "mutation",
         [
             ("profile", "castle"),
-            ("center", [900.0, 0.0]),
+            ("center", [2000.0, 0.0]),
             ("radius", 0),
             ("staging_center", [400.0, 400.0]),
             ("extraction", [400.0, 400.0]),
             ("insertion", []),
-            ("insertion", [[-330.0, 700.0]]),
+            ("insertion", [[-1200.0, 700.0]]),
             ("objectives", []),
             ("enemy_spawns", []),
             ("reinforcement_spawns", []),
@@ -337,11 +363,11 @@ class TestMapSchemaValidation:
 
     def test_site_points_must_stay_inside_site_radius_and_out_of_water(self, real_maps):
         site = _site(real_maps)
-        site["insertion"] = [[-900.0, 900.0]]
+        site["insertion"] = [[-1200.0, 900.0]]
         with pytest.raises(ValidationFailedError):
             validate_maps(real_maps)
         maps = copy.deepcopy(load_json("maps.json", REAL_DIR))
-        creek_point = _map(maps)["water"]["creek"][1]
+        creek_point = _map(maps)["water"]["creek"][13]
         site = _site(maps, "woodland_bridge")
         site["insertion"] = [list(creek_point)]
         site["objectives"] = [list(creek_point), list(creek_point), list(creek_point)]
@@ -564,11 +590,11 @@ class TestMissionBindingValidation:
         with pytest.raises(ValidationFailedError):
             validate_missions(bad, maps=real_maps, enemies=real_enemies, eras=real_eras)
         bad = copy.deepcopy(real_missions)
-        _mission(bad)["assault"]["garrison_positions"][0] = [900.0, 900.0]
+        _mission(bad)["assault"]["garrison_positions"][0] = [2000.0, 2000.0]
         with pytest.raises(ValidationFailedError):
             validate_missions(bad, maps=real_maps, enemies=real_enemies, eras=real_eras)
         bad = copy.deepcopy(real_missions)
-        _mission(bad)["assault"]["position"] = [900.0, 900.0]
+        _mission(bad)["assault"]["position"] = [2000.0, 2000.0]
         with pytest.raises(ValidationFailedError):
             validate_missions(bad, maps=real_maps, enemies=real_enemies, eras=real_eras)
         bad = copy.deepcopy(real_missions)
@@ -667,7 +693,7 @@ class TestElevationValidation:
         validate_maps(real_maps, eras=real_eras)
         game_map = _map(real_maps)
         elevation = game_map["elevation"]
-        assert elevation["cell_size"] == 8.0
+        assert elevation["cell_size"] == 16.0
         assert 20.0 <= elevation["max_grade_degrees"] <= 35.0
         assert len(elevation["hills"]) >= 4
         assert len(elevation["depressions"]) >= 1
@@ -688,8 +714,8 @@ class TestElevationValidation:
         assert model.creek_depth() > 0.5
         sample_heights = [
             model.height_at(x, z)
-            for x in range(-512, 513, 64)
-            for z in range(-512, 513, 64)
+            for x in range(-1024, 1025, 128)
+            for z in range(-1024, 1025, 128)
         ]
         assert max(sample_heights) - min(sample_heights) > 10.0
         assert model.height_at(0.0, 0.0) == model.height_at(0.0, 0.0)
@@ -789,7 +815,7 @@ class TestElevationValidation:
         "mutation",
         [
             ("id", ""),
-            ("center", [900.0, 0.0]),
+            ("center", [2000.0, 0.0]),
             ("center", [0.0]),
             ("radius", 0.0),
             ("radius", 999.0),
@@ -836,7 +862,7 @@ class TestElevationValidation:
         "mutation",
         [
             ("id", ""),
-            ("center", [900.0, 0.0]),
+            ("center", [2000.0, 0.0]),
             ("radii", [0.0, 10.0]),
             ("radii", [500.0, 10.0]),
             ("depth", -1.0),
@@ -878,7 +904,7 @@ class TestElevationValidation:
         "mutation",
         [
             ("id", ""),
-            ("center", [900.0, 0.0]),
+            ("center", [2000.0, 0.0]),
             ("radius", 0.0),
             ("radius", 200.0),
             ("falloff", 0.0),

@@ -33,6 +33,7 @@ const DEFAULT_WATER_CARVE := {
 }
 const ROAD_CORE_MARGIN := 0.8
 const ROAD_SHOULDER := 12.0
+const GRID_CELL := 32.0
 
 var has_elevation := false
 var cell_size := DEFAULT_CELL_SIZE
@@ -48,6 +49,66 @@ var _creek: Array = []
 var _water_carve: Dictionary = {}
 var _layout_sites: Array = []
 var _pond_floor := 0.0
+var _road_grid: Dictionary = {}
+var _pad_grid: Dictionary = {}
+
+var _roll_amp := 2.0
+var _roll_sx := 0.0063
+var _roll_sz := 0.0051
+var _roll_diag := 0.0042
+var _roll_px := 0.7
+var _roll_pz := -0.4
+var _roll_pd := 1.9
+
+var _h_cx := PackedFloat64Array()
+var _h_cz := PackedFloat64Array()
+var _h_limit := PackedFloat64Array()
+var _h_limit2 := PackedFloat64Array()
+var _h_falloff := PackedFloat64Array()
+var _h_height := PackedFloat64Array()
+
+var _d_cx := PackedFloat64Array()
+var _d_cz := PackedFloat64Array()
+var _d_inv_rx := PackedFloat64Array()
+var _d_inv_rz := PackedFloat64Array()
+var _d_band := PackedFloat64Array()
+var _d_depth := PackedFloat64Array()
+
+var _r_ax := PackedFloat64Array()
+var _r_az := PackedFloat64Array()
+var _r_bx := PackedFloat64Array()
+var _r_bz := PackedFloat64Array()
+var _r_core := PackedFloat64Array()
+var _r_limit := PackedFloat64Array()
+
+var _p_cx := PackedFloat64Array()
+var _p_cz := PackedFloat64Array()
+var _p_radius := PackedFloat64Array()
+var _p_falloff := PackedFloat64Array()
+var _p_limit := PackedFloat64Array()
+var _p_limit2 := PackedFloat64Array()
+var _p_target := PackedFloat64Array()
+
+var _pond_cx := 0.0
+var _pond_cz := 0.0
+var _pond_rx := 0.0
+var _pond_rz := 0.0
+var _pond_band := 0.0
+var _pond_active := false
+
+var _creek_count := 0
+var _c_ax := PackedFloat64Array()
+var _c_az := PackedFloat64Array()
+var _c_bx := PackedFloat64Array()
+var _c_bz := PackedFloat64Array()
+var _c_minx := PackedFloat64Array()
+var _c_maxx := PackedFloat64Array()
+var _c_minz := PackedFloat64Array()
+var _c_maxz := PackedFloat64Array()
+var _creek_limit := 0.0
+var _creek_falloff := 0.0
+var _creek_depth := 0.0
+var _creek_active := false
 
 
 func _init(layout: Dictionary = {}) -> void:
@@ -97,6 +158,11 @@ func _configure(layout: Dictionary) -> void:
 	_creek.clear()
 	_layout_sites = []
 	_pond_floor = 0.0
+	_road_grid.clear()
+	_pad_grid.clear()
+	_pond_active = false
+	_creek_active = false
+	_creek_count = 0
 	var elevation: Variant = layout.get("elevation", {})
 	if typeof(elevation) != TYPE_DICTIONARY or (elevation as Dictionary).is_empty():
 		base_height = 0.0
@@ -115,20 +181,53 @@ func _configure(layout: Dictionary) -> void:
 	if typeof(rolling) == TYPE_DICTIONARY:
 		for key in DEFAULT_ROLLING.keys():
 			_rolling[key] = float((rolling as Dictionary).get(key, DEFAULT_ROLLING[key]))
+	_roll_amp = float(_rolling["amplitude"])
+	_roll_sx = float(_rolling["scale_x"])
+	_roll_sz = float(_rolling["scale_z"])
+	_roll_diag = float(_rolling["diagonal_scale"])
+	_roll_px = float(_rolling["phase_x"])
+	_roll_pz = float(_rolling["phase_z"])
+	_roll_pd = float(_rolling["phase_diag"])
+	_h_cx = PackedFloat64Array()
+	_h_cz = PackedFloat64Array()
+	_h_limit = PackedFloat64Array()
+	_h_limit2 = PackedFloat64Array()
+	_h_falloff = PackedFloat64Array()
+	_h_height = PackedFloat64Array()
 	for raw in elev.get("hills", []):
 		if typeof(raw) != TYPE_DICTIONARY:
 			continue
 		var hill: Dictionary = raw
 		var center := point_2d(hill.get("center", []))
+		var radius := float(hill.get("radius", 1.0))
+		var falloff := float(hill.get("falloff", 1.0))
+		var height := float(hill.get("height", 0.0))
 		_hills.append({
 			"id": str(hill.get("id", "")),
 			"cx": center.x,
 			"cz": center.y,
-			"radius": float(hill.get("radius", 1.0)),
-			"falloff": float(hill.get("falloff", 1.0)),
-			"height": float(hill.get("height", 0.0)),
+			"radius": radius,
+			"falloff": falloff,
+			"height": height,
 		})
 	_hills.sort_custom(func(a, b): return str(a.get("id", "")) < str(b.get("id", "")))
+	for raw_hill in _hills:
+		var h: Dictionary = raw_hill
+		if float(h["falloff"]) <= 0.0:
+			continue
+		var lim := float(h["radius"]) + float(h["falloff"])
+		_h_cx.append(float(h["cx"]))
+		_h_cz.append(float(h["cz"]))
+		_h_limit.append(lim)
+		_h_limit2.append(lim * lim)
+		_h_falloff.append(float(h["falloff"]))
+		_h_height.append(float(h["height"]))
+	_d_cx = PackedFloat64Array()
+	_d_cz = PackedFloat64Array()
+	_d_inv_rx = PackedFloat64Array()
+	_d_inv_rz = PackedFloat64Array()
+	_d_band = PackedFloat64Array()
+	_d_depth = PackedFloat64Array()
 	for raw in elev.get("depressions", []):
 		if typeof(raw) != TYPE_DICTIONARY:
 			continue
@@ -145,6 +244,18 @@ func _configure(layout: Dictionary) -> void:
 			"falloff": float(depression.get("falloff", 1.0)),
 		})
 	_depressions.sort_custom(func(a, b): return str(a.get("id", "")) < str(b.get("id", "")))
+	for raw_dep in _depressions:
+		var d: Dictionary = raw_dep
+		var avg_r := maxf(1.0, (float(d["rx"]) + float(d["rz"])) * 0.5)
+		var band := float(d["falloff"]) / avg_r
+		if band <= 0.0:
+			continue
+		_d_cx.append(float(d["cx"]))
+		_d_cz.append(float(d["cz"]))
+		_d_inv_rx.append(1.0 / float(d["rx"]))
+		_d_inv_rz.append(1.0 / float(d["rz"]))
+		_d_band.append(band)
+		_d_depth.append(float(d["depth"]))
 	var pad_radii: Dictionary = DEFAULT_PAD_RADII.duplicate(true)
 	var raw_pad_radii: Variant = elev.get("pad_radii", {})
 	if typeof(raw_pad_radii) == TYPE_DICTIONARY:
@@ -170,29 +281,77 @@ func _configure(layout: Dictionary) -> void:
 		for key in DEFAULT_WATER_CARVE.keys():
 			_water_carve[key] = float((water_carve as Dictionary).get(key, DEFAULT_WATER_CARVE[key]))
 	var pond: Variant = layout.get("pond", {})
+	_pond_active = false
 	if typeof(pond) == TYPE_DICTIONARY and not (pond as Dictionary).is_empty():
 		var pc := point_2d((pond as Dictionary).get("center", []))
 		var pr := point_2d((pond as Dictionary).get("radii", [1.0, 1.0]), Vector2.ONE)
 		_pond = {"cx": pc.x, "cz": pc.y, "rx": pr.x, "rz": pr.y}
+		_pond_cx = pc.x
+		_pond_cz = pc.y
+		_pond_rx = pr.x
+		_pond_rz = pr.y
+		_pond_band = float(_water_carve["pond_bank"]) / maxf(1.0, minf(pr.x, pr.y))
+		_pond_active = pr.x > 0.0 and pr.y > 0.0 and _pond_band > 0.0
 	var creek: Variant = layout.get("creek", [])
+	_c_ax = PackedFloat64Array()
+	_c_az = PackedFloat64Array()
+	_c_bx = PackedFloat64Array()
+	_c_bz = PackedFloat64Array()
+	_c_minx = PackedFloat64Array()
+	_c_maxx = PackedFloat64Array()
+	_c_minz = PackedFloat64Array()
+	_c_maxz = PackedFloat64Array()
+	_creek_count = 0
 	if typeof(creek) == TYPE_ARRAY:
 		for raw_point in creek:
 			_creek.append(point_2d(raw_point))
+	_creek_depth = float(_water_carve["creek_depth"])
+	_creek_limit = float(_water_carve["creek_core_width"]) + float(_water_carve["creek_falloff"])
+	_creek_falloff = float(_water_carve["creek_falloff"])
+	_creek_active = _creek.size() >= 2 and _creek_falloff > 0.0
+	if _creek_active:
+		_creek_count = _creek.size() - 1
+		for i in range(_creek_count):
+			var a: Vector2 = _creek[i]
+			var b: Vector2 = _creek[i + 1]
+			_c_ax.append(a.x)
+			_c_az.append(a.y)
+			_c_bx.append(b.x)
+			_c_bz.append(b.y)
+			_c_minx.append(minf(a.x, b.x) - _creek_limit)
+			_c_maxx.append(maxf(a.x, b.x) + _creek_limit)
+			_c_minz.append(minf(a.y, b.y) - _creek_limit)
+			_c_maxz.append(maxf(a.y, b.y) + _creek_limit)
+	_r_ax = PackedFloat64Array()
+	_r_az = PackedFloat64Array()
+	_r_bx = PackedFloat64Array()
+	_r_bz = PackedFloat64Array()
+	_r_core = PackedFloat64Array()
+	_r_limit = PackedFloat64Array()
 	for raw_road in layout.get("roads", []):
 		if typeof(raw_road) != TYPE_DICTIONARY:
 			continue
 		var road: Dictionary = raw_road
-		var a := point_2d(road.get("a", road.get("from", [])))
-		var b := point_2d(road.get("b", road.get("to", [])))
+		var a2 := point_2d(road.get("a", road.get("from", [])))
+		var b2 := point_2d(road.get("b", road.get("to", [])))
 		_roads.append({
 			"id": str(road.get("id", "")),
-			"ax": a.x,
-			"az": a.y,
-			"bx": b.x,
-			"bz": b.y,
+			"ax": a2.x,
+			"az": a2.y,
+			"bx": b2.x,
+			"bz": b2.y,
 			"width": float(road.get("width", 4.0)),
 		})
 	_roads.sort_custom(func(a, b): return str(a.get("id", "")) < str(b.get("id", "")))
+	for raw_road2 in _roads:
+		var r: Dictionary = raw_road2
+		var core := float(r["width"]) * 0.5 + ROAD_CORE_MARGIN
+		_r_ax.append(float(r["ax"]))
+		_r_az.append(float(r["az"]))
+		_r_bx.append(float(r["bx"]))
+		_r_bz.append(float(r["bz"]))
+		_r_core.append(core)
+		_r_limit.append(core + ROAD_SHOULDER)
 	_prepare(pad_radii, pad_falloff_factor, explicit_pads)
 
 
@@ -227,6 +386,53 @@ func _prepare(pad_radii: Dictionary, pad_falloff_factor: float, explicit_pads: A
 		var p: Dictionary = pad
 		p["target"] = _raw_height(float(p["cx"]), float(p["cz"]))
 	_pads = pads
+	_p_cx = PackedFloat64Array()
+	_p_cz = PackedFloat64Array()
+	_p_radius = PackedFloat64Array()
+	_p_falloff = PackedFloat64Array()
+	_p_limit = PackedFloat64Array()
+	_p_limit2 = PackedFloat64Array()
+	_p_target = PackedFloat64Array()
+	for raw_pad in _pads:
+		var pd: Dictionary = raw_pad
+		var lim2 := float(pd["radius"]) + float(pd["falloff"])
+		_p_cx.append(float(pd["cx"]))
+		_p_cz.append(float(pd["cz"]))
+		_p_radius.append(float(pd["radius"]))
+		_p_falloff.append(float(pd["falloff"]))
+		_p_limit.append(lim2)
+		_p_limit2.append(lim2 * lim2)
+		_p_target.append(float(pd["target"]))
+	_build_grids()
+
+
+func _build_grids() -> void:
+	_road_grid.clear()
+	_pad_grid.clear()
+	for i in range(_r_ax.size()):
+		var limit := _r_limit[i]
+		var min_x := minf(_r_ax[i], _r_bx[i]) - limit
+		var max_x := maxf(_r_ax[i], _r_bx[i]) + limit
+		var min_z := minf(_r_az[i], _r_bz[i]) - limit
+		var max_z := maxf(_r_az[i], _r_bz[i]) + limit
+		for cx in range(int(floor(min_x / GRID_CELL)), int(floor(max_x / GRID_CELL)) + 1):
+			for cz in range(int(floor(min_z / GRID_CELL)), int(floor(max_z / GRID_CELL)) + 1):
+				var key := Vector2i(cx, cz)
+				if not _road_grid.has(key):
+					_road_grid[key] = []
+				(_road_grid[key] as Array).append(i)
+	for key in _road_grid.keys():
+		_road_grid[key] = PackedInt32Array(_road_grid[key])
+	for i in range(_p_cx.size()):
+		var limit2 := _p_limit[i]
+		for cx in range(int(floor((_p_cx[i] - limit2) / GRID_CELL)), int(floor((_p_cx[i] + limit2) / GRID_CELL)) + 1):
+			for cz in range(int(floor((_p_cz[i] - limit2) / GRID_CELL)), int(floor((_p_cz[i] + limit2) / GRID_CELL)) + 1):
+				var key2 := Vector2i(cx, cz)
+				if not _pad_grid.has(key2):
+					_pad_grid[key2] = []
+				(_pad_grid[key2] as Array).append(i)
+	for key2 in _pad_grid.keys():
+		_pad_grid[key2] = PackedInt32Array(_pad_grid[key2])
 
 
 func _derived_pad(pad_id: String, center: Vector2, kind: String, pad_radii: Dictionary, pad_falloff_factor: float) -> Dictionary:
@@ -241,65 +447,52 @@ func _derived_pad(pad_id: String, center: Vector2, kind: String, pad_radii: Dict
 
 
 func _raw_land(x: float, z: float) -> float:
-	var amplitude := float(_rolling["amplitude"])
 	var h := base_height
-	h += amplitude * (
-		sin(x * float(_rolling["scale_x"]) + float(_rolling["phase_x"]))
-		* cos(z * float(_rolling["scale_z"]) + float(_rolling["phase_z"]))
-		+ 0.45 * sin((x + z) * float(_rolling["diagonal_scale"]) + float(_rolling["phase_diag"]))
+	h += _roll_amp * (
+		sin(x * _roll_sx + _roll_px) * cos(z * _roll_sz + _roll_pz)
+		+ 0.45 * sin((x + z) * _roll_diag + _roll_pd)
 	)
-	for raw_hill in _hills:
-		var hill: Dictionary = raw_hill
-		var dx := x - float(hill["cx"])
-		var dz := z - float(hill["cz"])
-		var dist := sqrt(dx * dx + dz * dz)
-		var limit := float(hill["radius"]) + float(hill["falloff"])
-		var falloff := float(hill["falloff"])
-		if dist < limit and falloff > 0.0:
-			var s := (limit - dist) / falloff
-			h += float(hill["height"]) * smooth01(s)
-	for raw_depression in _depressions:
-		var depression: Dictionary = raw_depression
-		var ex := (x - float(depression["cx"])) / float(depression["rx"])
-		var ez := (z - float(depression["cz"])) / float(depression["rz"])
-		var e := sqrt(ex * ex + ez * ez)
-		var avg_r := maxf(1.0, (float(depression["rx"]) + float(depression["rz"])) * 0.5)
-		var band := float(depression["falloff"]) / avg_r
-		if band > 0.0 and e < 1.0 + band:
-			var s2 := (1.0 + band - e) / band
-			h -= float(depression["depth"]) * smooth01(s2)
+	for i in range(_h_cx.size()):
+		var dx := x - _h_cx[i]
+		var dz := z - _h_cz[i]
+		var dist_sq := dx * dx + dz * dz
+		if dist_sq < _h_limit2[i]:
+			var s := (_h_limit[i] - sqrt(dist_sq)) / _h_falloff[i]
+			h += _h_height[i] * smooth01(s)
+	for i in range(_d_cx.size()):
+		var ex := (x - _d_cx[i]) * _d_inv_rx[i]
+		var ez := (z - _d_cz[i]) * _d_inv_rz[i]
+		var band := _d_band[i]
+		var limit_e := 1.0 + band
+		var e_sq := ex * ex + ez * ez
+		if e_sq < limit_e * limit_e:
+			var s2 := (limit_e - sqrt(e_sq)) / band
+			h -= _d_depth[i] * smooth01(s2)
 	return h
 
 
 func _pond_weight(x: float, z: float) -> float:
-	if _pond.is_empty():
+	if not _pond_active:
 		return 0.0
-	var rx := float(_pond.get("rx", 0.0))
-	var rz := float(_pond.get("rz", 0.0))
-	if rx <= 0.0 or rz <= 0.0:
+	var ex := (x - _pond_cx) / _pond_rx
+	var ez := (z - _pond_cz) / _pond_rz
+	var limit_e := 1.0 + _pond_band
+	var e_sq := ex * ex + ez * ez
+	if e_sq >= limit_e * limit_e:
 		return 0.0
-	var ex := (x - float(_pond["cx"])) / rx
-	var ez := (z - float(_pond["cz"])) / rz
-	var e := sqrt(ex * ex + ez * ez)
-	var band := float(_water_carve["pond_bank"]) / maxf(1.0, minf(rx, rz))
-	if band <= 0.0 or e >= 1.0 + band:
-		return 0.0
-	return smooth01((1.0 + band - e) / band)
+	return smooth01((limit_e - sqrt(e_sq)) / _pond_band)
 
 
 func _creek_weight(x: float, z: float) -> float:
-	if _creek.size() < 2:
+	if not _creek_active:
 		return 0.0
-	var core := float(_water_carve["creek_core_width"])
-	var falloff := float(_water_carve["creek_falloff"])
-	var limit := core + falloff
 	var best := 0.0
-	for i in range(_creek.size() - 1):
-		var a: Vector2 = _creek[i]
-		var b: Vector2 = _creek[i + 1]
-		var info := _segment_distance(x, z, a.x, a.y, b.x, b.y)
-		if info.x < limit and falloff > 0.0:
-			var w := smooth01((limit - info.x) / falloff)
+	for i in range(_creek_count):
+		if x < _c_minx[i] or x > _c_maxx[i] or z < _c_minz[i] or z > _c_maxz[i]:
+			continue
+		var info := _segment_distance(x, z, _c_ax[i], _c_az[i], _c_bx[i], _c_bz[i])
+		if info.x < _creek_limit:
+			var w := smooth01((_creek_limit - info.x) / _creek_falloff)
 			if w > best:
 				best = w
 	return best
@@ -314,49 +507,51 @@ func _raw_height(x: float, z: float) -> float:
 		h = h * (1.0 - pond_w) + _pond_floor * pond_w
 	var creek_w := _creek_weight(x, z)
 	if creek_w > 0.0:
-		h -= float(_water_carve["creek_depth"]) * creek_w
+		h -= _creek_depth * creek_w
 	return h
 
 
 func _apply_roads(x: float, z: float, h_in: float) -> float:
 	var h := h_in
-	for raw_road in _roads:
-		var road: Dictionary = raw_road
-		var info := _segment_distance(x, z, float(road["ax"]), float(road["az"]), float(road["bx"]), float(road["bz"]))
-		var core := float(road["width"]) * 0.5 + ROAD_CORE_MARGIN
-		var limit := core + ROAD_SHOULDER
-		if info.x >= limit:
+	var candidates: Variant = _road_grid.get(Vector2i(int(floor(x / GRID_CELL)), int(floor(z / GRID_CELL))), null)
+	if candidates == null:
+		return h
+	for raw_index in candidates:
+		var i := int(raw_index)
+		var info := _segment_distance(x, z, _r_ax[i], _r_az[i], _r_bx[i], _r_bz[i])
+		if info.x >= _r_limit[i]:
 			continue
 		var t := info.y
-		var center_x := float(road["ax"]) + (float(road["bx"]) - float(road["ax"])) * t
-		var center_z := float(road["az"]) + (float(road["bz"]) - float(road["az"])) * t
+		var center_x := _r_ax[i] + (_r_bx[i] - _r_ax[i]) * t
+		var center_z := _r_az[i] + (_r_bz[i] - _r_az[i]) * t
 		var road_y := _raw_height(center_x, center_z)
 		var weight := 1.0
-		if info.x > core:
-			weight = smooth01((limit - info.x) / ROAD_SHOULDER)
+		if info.x > _r_core[i]:
+			weight = smooth01((_r_limit[i] - info.x) / ROAD_SHOULDER)
 		h = h * (1.0 - weight) + road_y * weight
 	return h
 
 
 func _apply_pads(x: float, z: float, h_in: float) -> float:
 	var h := h_in
-	for raw_pad in _pads:
-		var pad: Dictionary = raw_pad
-		var dx := x - float(pad["cx"])
-		var dz := z - float(pad["cz"])
-		var dist := sqrt(dx * dx + dz * dz)
-		var radius := float(pad["radius"])
-		var falloff := float(pad["falloff"])
-		var limit := radius + falloff
-		if dist >= limit:
+	var candidates: Variant = _pad_grid.get(Vector2i(int(floor(x / GRID_CELL)), int(floor(z / GRID_CELL))), null)
+	if candidates == null:
+		return h
+	for raw_index in candidates:
+		var i := int(raw_index)
+		var dx := x - _p_cx[i]
+		var dz := z - _p_cz[i]
+		var dist_sq := dx * dx + dz * dz
+		if dist_sq >= _p_limit2[i]:
 			continue
+		var dist := sqrt(dist_sq)
 		var weight := 1.0
-		if dist > radius:
-			if falloff <= 0.0:
+		if dist > _p_radius[i]:
+			if _p_falloff[i] <= 0.0:
 				weight = 0.0
 			else:
-				weight = smooth01((limit - dist) / falloff)
-		h = h * (1.0 - weight) + float(pad["target"]) * weight
+				weight = smooth01((_p_limit[i] - dist) / _p_falloff[i])
+		h = h * (1.0 - weight) + _p_target[i] * weight
 	return h
 
 
@@ -378,11 +573,10 @@ func slope_degrees_at(x: float, z: float, sample: float = 1.5) -> float:
 
 
 func pad_flat_coverage(x: float, z: float) -> bool:
-	for raw_pad in _pads:
-		var pad: Dictionary = raw_pad
-		var dx := x - float(pad["cx"])
-		var dz := z - float(pad["cz"])
-		if sqrt(dx * dx + dz * dz) <= float(pad["radius"]) + 1.0e-6:
+	for i in range(_p_cx.size()):
+		var dx := x - _p_cx[i]
+		var dz := z - _p_cz[i]
+		if sqrt(dx * dx + dz * dz) <= _p_radius[i] + 1.0e-6:
 			return true
 	return false
 

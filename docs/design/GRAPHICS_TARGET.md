@@ -70,39 +70,40 @@ while staying readable and performant on the reference GPU budget."
 
 ### Composition and scale
 
-- One shared **1 km x 1 km playable battlefield** (`1024 m x 1024 m`,
-  `half_extent 512 m`, full-map boundary at +-512 m) sits inside a
-  lower-detail **1536 m x 1536 m outer visual heightfield** (`outer extent
-  768 m`, `step 16 m`) whose edge samples the playable height and blends
-  continuously into rolling outer ridges/rims (with a small skirt under the
-  playable mesh to avoid z-fighting), plus horizon landmark silhouettes,
-  forest, smoke and haze. See `ADR-0006-shared-open-world-map.md`.
+- One shared **2 km x 2 km historically inspired playable battlefield**
+  (`2048 m x 2048 m`, `half_extent 1024 m`, full-map boundary at +-1024 m)
+  sits inside a lower-detail **3072 m x 3072 m outer visual heightfield**
+  (`outer extent 1536 m`, `step 32 m`) whose edge samples the playable height
+  and blends continuously into rolling outer ridges/rims (with a small skirt
+  under the playable mesh to avoid z-fighting), plus horizon landmark
+  silhouettes, forest, smoke and haze. See `ADR-0006-shared-open-world-map.md`
+  and its 2026-12-27 2 km amendment.
 - The playable interior is a deterministic authored + procedural **elevation
-  heightfield** (8 m cell playable mesh/cached trimesh collision, 128 x 128
-  cells): rolling relief plus a 20 m strongpoint ridge/hill, village rise,
-  elevated flat rail-depot yard with surrounding banks, woodland terrace and
-  a broad lowland valley with carved pond basin/creek channel; heights span
-  about -3.7 m to +29.4 m (sector centers: village +9.57 m, strongpoint
-  +22.24 m, depot +11.52 m, woodland +5.48 m; pond water -0.58 m). Roads,
-  field/mud patches, craters, puddles, banks, creek/pond water, rails and
-  scatter conform to the height; 58 flat/graded pads keep staging, insertion,
-  objectives, extraction and enemy/reinforcement spawns level and safe
-  (`max_grade_degrees 34`, local 1 m-sampled slopes <= ~31.4 deg, inside the
+  heightfield** (16 m cell playable mesh/cached 32,768-tri trimesh collision,
+  128 x 128 cells): rolling relief with 20 hills, 6 depressions and 83 graded
+  pads, battery ridge, town terrace, flat rail-yard, woodland/causeway
+  terrace and carved marsh pond/creek basin; heights span about -5.25 m to
+  +29.43 m (POI centers: town +12.01 m, ridge +25.39 m, rail yard +11.39 m,
+  farmstead +5.19 m; pond basin -5.25 m / water -1.54 m). Roads, field/mud
+  patches, craters, puddles, banks, creek/pond water, tracks and scatter
+  conform to the height; 83 pads keep staging, insertion, objectives,
+  extraction and enemy/reinforcement spawns level and safe
+  (`max_grade_degrees 34`, local 1 m-sampled slopes peak ~31.3 deg, inside the
   46 deg movement floor limit).
-- Four mission sectors are spread hundreds of metres apart across the 1 km map
-  (village -330,291; hill strongpoint -73,-347; rail depot 347,-314;
-  woodland farmstead 319,314), linked by 24 dirt road segments, a central
-  crossroads hub with route signage, 16 field patches, mud patches, craters,
-  puddles, a pond/creek line, field crops/hedgerows, and distant vista.
-  The active mission sector is fully dressed with authored landmarks/cover
-  grounded on the terrain; remote sectors start as sparse grounded landmarks
-  and stream in full deterministic dressing when the player comes within
-  420 m.
+- Four large historically inspired POIs (390-400 m radii: Sainte-Mère-Église
+  town square, Pointe du Hoc battery ridge, Vire rail marshalling yard, La
+  Fière causeway/farmstead) are spread across the 2 km map, linked by 67 roads,
+  a central market crossroads hamlet, six outlying farms, 47 field patches,
+  23 mud patches, 52 craters, 35 puddles, an 18-point creek + marsh pond,
+  field crops/hedgerows, and distant vista. The active POI is fully dressed
+  with authored landmarks/cover grounded on the terrain; remote POIs start as
+  sparse grounded landmarks and stream in full deterministic dressing when the
+  player comes within 560 m.
 - Objective and extraction sites are authored set pieces with quiet muted
   markers and practical lights, all seated on sampled terrain height; ground
   cover/spawn/pad/route tests cover all four active sites and must stay green.
 - Ambient battle backdrop: deterministic seeded schedule of distant shell
-  bursts, tracer streaks and gun flashes beyond the +-512 m boundary, capped
+  bursts, tracer streaks and gun flashes beyond the +-1024 m boundary, capped
   at 8 active effects; never neon and never damaging the player.
 
 ### Character, weapon, and combat presentation
@@ -243,17 +244,17 @@ Scene budgets currently enforced by code/tests:
 
 | Budget | Cap | Notes |
 |--------|-----|-------|
-| Same-frame ambient battle events | 8 active | deterministic 24-event cycle, ~5 s spacing, beyond the 512 m boundary |
+| Same-frame ambient battle events | 8 active | deterministic 24-event cycle, ~5 s spacing, beyond the 1024 m boundary |
 | Transient combat FX nodes | 48 | dust/spark/tracer, short lifetimes |
 | Impact decals | 24 | oldest replaced |
 | Fog bank volumes | 6 | density <= 0.09, soft ellipsoid falloff, sized for sectors |
 | Particle total (CPUParticles3D `amount`) | <= 1200 | typical ~200-700 (world + weather + leaves), lower in dry presets |
-| MultiMesh scatter instances (all scatter/forest/reeds/crops) | <= 3300 | caps: crops 1280, boundaries 128, distant forest 240, reeds <=96, grass 720, rocks 140, bushes 120, treeline 260; dense local scatter around active sector + global coverage |
-| Static bodies / active sector | ~55-75 props + terrain/boundary | dense active mission sector grounded props (staging + profile + extraction + crossroads), plus playable trimesh body, outer terrain body and 32 boundary wall segments; remote sectors sparse grounded landmarks until streamed |
-| Scene graph nodes (world build) | < 1600 enforced by test | active dense sector + shared 1 km elevation terrain/overlays composition; no million-node ready build |
-| Volumetric fog density | 0.0011-0.0018 | weather-dependent, `volumetric_fog_length = 900 m` for the 1 km vista |
+| MultiMesh scatter instances (all scatter/forest/reeds/crops) | <= 9000 | 2 km map: crops 2388, boundaries 560, distant forest 360, reeds 160, grass/rock/bush 1960, treeline 520, env scatter ~2340, rail sleepers 384; measured 8,276-8,660 |
+| Collidable env solids / world graph | 576 EnvSolid props; graph score <= 3000 | 2 km map (252 firs, 190 rocks/boulders, 23 deadwood, crates/barrels/ammo/ladders), measured graph ~2559; playable trimesh body, outer terrain body and 32 boundary wall segments; remote POIs sparse until 560 m stream |
+| Scene graph nodes (world build) | < 3000 enforced by test | 2 km terrain/overlays + active POI dressing; no million-node ready build |
+| Volumetric fog density | 0.0011-0.0018 | weather-dependent, `volumetric_fog_length = 1600 m` for the 2 km vista |
 | Directional shadows | 2 splits, 130 m max | 4096 atlas, soft filter (local realism budget) |
-| Camera far | 2200 m | outer vista/ridges + fog falloff |
+| Camera far | 3800 m | 2 km map + 3072 m outer vista/ridges + fog falloff |
 | SSR / SSIL / SDFGI | off | documented follow-ups behind quality settings |
 
 ## World Realism Pass (2026-12-26)
@@ -284,14 +285,13 @@ falling back cleanly when a shader or texture is absent.
   playable mesh, with trimesh collision body (`OuterTerrainBody`). Outer mesh
   geometry is cached by dimensions + terrain signature across mission
   instances for headless test speed.
-- `PlayableTerrain`: deterministic 1024 m x 1024 m heightfield mesh (128 x 128
-  cells at 8 m spacing, `terrain_ground.gdshader`, cached by terrain
-  signature) with trimesh collision (`PlayableTerrainBody`) covering the full
-  +-512 m playable square. Authored/procedural elevation in `maps.json`:
-  rolling relief, 8 hills (strongpoint ridge, village rise, depot yard +
-  west/east banks, woodland terrace, crossroads rise, north ridge spur),
-  2 depressions (creek meadow/east lowland), water carve (pond basin/creek
-  channel) and 58 graded/flat pads derived from explicit pads + site anchors.
+- `PlayableTerrain`: deterministic 2048 m x 2048 m heightfield mesh (128 x 128
+  cells at 16 m spacing, 32,768 triangles, `terrain_ground.gdshader`, cached by
+  terrain signature) with cached trimesh collision (`PlayableTerrainBody`)
+  covering the full +-1024 m playable square. Authored/procedural elevation in
+  `maps.json`: rolling relief with 20 hills, 6 depressions, water carve (marsh
+  pond basin/creek channel) and 83 graded/flat pads derived from explicit pads
+  + POI/spawn anchors; the 3072 m outer visual heightfield uses 32 m cells.
   Roads (with ruts/shoulders/puddles), field/mud patches, crater rims/pits/
   pools, field puddles, pond banks/creek banks/water ribbons, rail siding
   ballast/rails/sleepers, sunken-lane banks, embankment mounds, grass/rock/
@@ -548,14 +548,15 @@ Automated structural/behavioural checks:
   `char_*` texture import/companion map binding, PBR map wiring in preview and
   mission prepared meshes, character-vs-world weapon texture routing, and exact
   identity tint preservation.
-- `tests/unit/map_site_layout_test.gd`: shared 1 km map/4-site loading,
+- `tests/unit/map_site_layout_test.gd`: shared 2 km map/4-large-POI loading,
   per-mission distinct site/insertion/objective/extraction/weather/enemy
   layout, runtime spawn/objective/extraction/enemy placement, partial/legacy
   fallback, sparse remote landmarks + dense active sector + streaming upgrade
   on approach, all-site clearance/world build, scatter cap/scene bound.
-- `docs/design/ADRs/ADR-0006-shared-open-world-map.md`: shared 1 km map,
-  four sectors, deterministic playable elevation model/sector heights, grade
-  limits, outer seam, grounding and streaming; manual visual/perf QA pending.
+- `docs/design/ADRs/ADR-0006-shared-open-world-map.md` + 2026-12-27 2 km
+  amendment: shared 2 km historically inspired map, four large POIs,
+  deterministic elevation model/POI heights, grade limits, outer seam,
+  grounding and 560 m streaming; manual visual/perf QA pending.
 - `tests/unit/mission_hud_test.gd`: compact HUD layout/size bounds, edge
   anchors/margins, pointer-transparent controls, muted palette, objective
   tracker and eliminate count, vitals/low-health/downed/KIA + vignette,
@@ -626,11 +627,12 @@ hardware with:
    hover/pressed/focus/disabled visibility, 3D preview framing, reveal modal,
    lobby squad slots, results banner/manifest density, and keyboard focus order.
    Automated tests (`tests/unit/ui_polish_test.gd`) do not replace this check.
-7. 1080p frame-time capture at staging, village, strongpoint, depot, woodland
-   farmstead and extraction under peak battle FX on the reference GPU; tune
-   SSAO/volumetric fog/particle/scatter budgets and record measured results
-   (V1-027). Manual visual/performance QA of the 1 km map, session layout and
-   streaming upgrade is still pending.
+7. 1080p frame-time capture at staging, Sainte-Mère-Église town square,
+   Pointe du Hoc battery ridge, Vire rail marshalling yard, La Fière
+   causeway/farmstead and extraction under peak battle FX on the reference
+   GPU; tune SSAO/volumetric fog/particle/scatter budgets and record measured
+   results (V1-027). Manual visual/performance QA of the 2 km map, 41
+   enterable buildings/POIs and 560 m streaming upgrade is still pending.
 
 ## Planned Follow-ups
 
@@ -648,8 +650,9 @@ hardware with:
 
 ## External CC0 Environment PBR and Enterable World Pass (2026-12-26)
 
-This pass replaces the flat procedural look of the shared 1 km battlefield with
-locally committed Poly Haven CC0 PBR textures/models while keeping forward-plus
+This pass replaces the flat procedural look of the shared 1 km battlefield at
+that time (later expanded to 2 km) with locally committed Poly Haven CC0 PBR
+model/texture assets while keeping forward-plus
 (ADR-0005), procedural fallbacks and all map/gameplay geometry intact.
 
 - **Assets:** 14 1K PBR material sets (grass, forest floor, mud, dirt, rock,
@@ -680,14 +683,14 @@ locally committed Poly Haven CC0 PBR textures/models while keeping forward-plus
   without washing out exteriors) and replaced planar-stretched sky clouds with
   direction-sphere 3D fbm sampled on the view direction (no radial streak
   banding or azimuth seam) while keeping muted overcast contrast.
-- **Dense collidable dressing:** 235 solid `EnvSolid_*` StaticBody3D colliders
+- **Dense collidable dressing (pre-2 km baseline; expanded to 576 in the 2 km section above):** 235 solid `EnvSolid_*` StaticBody3D colliders
   on layer 1 (53 collidable firs, 54+44 rocks, 12 boulders, 10 logs, 40
   crates/boxes, 18 barrels, 4 ladders) distributed across all sectors and the
   wider map with deterministic seeds, spacing and key-point/road/water
   avoidance; non-colliding MultiMesh foliage layers for 95 ferns, 64-65
   nettles, 124 grass clumps, 70 moss, 64+64 shrubs, 24 branches, 4 lanterns.
   Existing procedural scatter reduced (Grass 720->320, Rock 140->70,
-  Bush 120->60) to keep total MultiMesh instances 3166-3167 <= 3300 cap.
+  Bush 120->60) to keep total MultiMesh instances 3166-3167 <= 3300 cap at the time (now <= 9000 on the 2 km map).
 - **Enterable buildings/interiors:** every sector builds 3 enterable
   structures from modular PBR boxes/prism roofs (12 total): village
   farmhouse/barn shed/stone ruin; strongpoint bunker room/stone ruin/timber
@@ -741,6 +744,30 @@ locally committed Poly Haven CC0 PBR textures/models while keeping forward-plus
   off-screen clamped extraction marker were rendered at 1600x900 and 1920x1080;
   probe files were temporary and deleted before commit. Manual reference-GPU
   visual/perf QA remains pending.
+## 2 km Historical Battlefield Update (2026-12-27)
+
+- Playable terrain: 2048 m x 2048 m (`half_extent=1024`), 16 m cells
+  (128 x 128 quads / 32,768 triangles; cached mesh + trimesh), outer visual
+  heightfield 3072 m x 3072 m at 32 m step, 32 boundary wall segments, 3800 m
+  camera far, 1600 m volumetric fog length, shadow distance stays 130 m.
+- POIs: four historically inspired large sectors (390-400 m radius) with 10-11
+  enterable buildings each (41 across map), procedural church steeple, rail yard
+  tracks/platform/water tower/locomotive/wagons, stone causeway bridges,
+  observation tower, fountain/market stalls/hamlets; 576 solid env colliders and
+  8276-8660 MultiMesh instances (cap 9000), world graph score <=3000 (measured
+  up to ~2559), particle cap unchanged (<=1200), 5 hotspots/20 squads/60
+  battlefield combatants with larger 52-110 m site radii.
+- Ground overlay meshes (fields/mud/craters/roads/rails/creek) cache by terrain
+  signature; static conform caches keep subsequent world builds ~1.8-2.2 s in
+  suite (cold isolated first build ~15 s including first asset/texture load).
+- Forward+ probes (1600x900, GTX 1070 Ti) of all POIs (overview/approach/
+  landmark/interior), crossroads hamlet, rural gap and aerial overview were
+  rendered and inspected: dense recognizable POIs and coherent muted look;
+  known visual limits: planar field/mud patch overlays in close-up, heavy road
+  ribbon overlap at the central star junction, simple boxy bunker/depot forms and
+  brick-tinted church walls, dark marsh water tone. Reference-GPU perf profiling
+  and manual gameplay pass remain pending.
+
 ## Authored Rigged Era Character Pools (2026-12-26)
 
 The procedural primitive/modular character pipeline reached its visual

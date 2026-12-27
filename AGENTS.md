@@ -19,8 +19,8 @@ Read it fully before editing. If instructions conflict, the stricter rule wins.
   save/logging services, app screen state machine, deterministic in-process
   multiplayer session rules, pytest suites, the deterministic harness, and the
   branch-coverage gate (>= 95% over `game/src`); plus the runnable Godot 4.8
-  project, menu loop, playable 3D mission loop on a shared 1 km elevation
-  battlefield, imported/generated 3D models and CC0 PBR assets, real ENet LAN
+  project, menu loop, playable 3D mission loop on a shared 2 km historically inspired
+  battlefield with four large POIs, imported/generated 3D models and CC0 PBR assets, real ENet LAN
   session flow, GDScript test suite, ENet smoke, hidden-window updater/relaunch,
   versioned release build/verify + checksum/manifest-verified
   installer/updater flow with backup/rollback, local QA/save diagnostics helper

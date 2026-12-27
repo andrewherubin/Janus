@@ -149,8 +149,8 @@ func test_outer_terrain_relief_bounds_and_collision():
 	assert_true(mi.mesh is ArrayMesh)
 	if mi.mesh != null:
 		var aabb := mi.mesh.get_aabb()
-		assert_greater_equal(aabb.size.x, 1500.0, "outer terrain should extend past the 1 km playable map")
-		assert_greater_equal(aabb.size.z, 1500.0)
+		assert_greater_equal(aabb.size.x, 3000.0, "outer terrain should extend past the 2 km playable map")
+		assert_greater_equal(aabb.size.z, 3000.0)
 		assert_greater(aabb.size.y, 5.0, "outer terrain should have real vertical relief")
 		assert_greater_equal(mi.mesh.get_surface_count(), 1)
 	assert_true(mi.material_override is ShaderMaterial)
@@ -166,11 +166,11 @@ func test_outer_terrain_relief_bounds_and_collision():
 		var outer_y: float = mission._outer_terrain_height(pos.x, pos.z)
 		assert_less_equal(outer_y, playable_y + 0.001, "outer terrain should skirt just below the playable heightfield")
 		assert_greater_equal(outer_y, playable_y - 0.26, "outer terrain interior should stay close to the playable heightfield")
-	# Boundary seam must match the playable heightfield exactly at +-512 m.
-	for pos in [Vector3(512, 0, 0), Vector3(-512, 0, 240), Vector3(0, 0, 512), Vector3(320, 0, -512)]:
+	# Boundary seam must match the playable heightfield exactly at +-1024 m.
+	for pos in [Vector3(1024, 0, 0), Vector3(-1024, 0, 480), Vector3(0, 0, 1024), Vector3(640, 0, -1024)]:
 		assert_in_delta(mission._outer_terrain_height(pos.x, pos.z), mission._terrain_height(pos.x, pos.z), 0.0001, "outer terrain must meet the playable edge without a cliff seam")
-	assert_greater(mission._outer_terrain_height(700.0, 0.0), 5.0, "outer terrain should rise into rims/hills")
-	assert_greater(mission._outer_terrain_height(-180.0, -740.0), 5.0, "north ridge should form a distant silhouette")
+	assert_greater(mission._outer_terrain_height(1300.0, 0.0), 5.0, "outer terrain should rise into rims/hills")
+	assert_greater(mission._outer_terrain_height(-180.0, -1200.0), 5.0, "north ridge should form a distant silhouette")
 	var body := mission.get_node_or_null("OuterTerrainBody") as StaticBody3D
 	assert_is_not_null(body)
 	if body != null:
@@ -358,7 +358,7 @@ func test_crops_boundaries_and_distant_forest_are_capped_and_deterministic():
 				assert_greater_equal(cnt, 60, "distant forest should form a readable ridge silhouette")
 	assert_greater(int(counts.get("CropRows", 0)), 60)
 	assert_greater(int(counts.get("FieldBoundaries", 0)), 8)
-	assert_less_equal(total_instances, 3300, "total MultiMesh scatter should stay within the 1 km budget")
+	assert_less_equal(total_instances, 9000, "total MultiMesh scatter should stay within the 2 km budget")
 	var avoid: Array = mission._field_scatter_avoid_zones(layout)
 	var crop_transforms: Array[Transform3D] = mission._build_crop_transforms(avoid, layout)
 	assert_less_equal(crop_transforms.size(), MissionScript.MAX_CROP_INSTANCES)
