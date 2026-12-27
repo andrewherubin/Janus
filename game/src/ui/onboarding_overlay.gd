@@ -203,7 +203,10 @@ func _ensure_built() -> void:
 		UITheme.COLOR_DIM,
 		true
 	)
+	dont_hint.name = "OnboardingDontShowHint"
+	dont_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	dont_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	dont_hint.custom_minimum_size = Vector2(220.0, 0.0)
 	_dont_show_row.add_child(dont_hint)
 
 	var actions := HBoxContainer.new()
