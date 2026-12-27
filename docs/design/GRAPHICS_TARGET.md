@@ -199,31 +199,38 @@ while staying readable and performant on the reference GPU budget."
   1920x1080 with 13-15 px body copy and 11 px micro labels reserved for
   metadata/chips.
 - **Backdrop and motif:** each screen stacks a deep vertical gradient, a
-  procedural `CommandBackdrop` (subtle grid, deterministic paper grain,
-  registration ticks, ruler ticks, compass-rose watermark and vignette) and
-  brass top rails. `CommandEmblem` insignia appear on branding/summary
+  procedural `CommandBackdrop` operations table (faint Cotentin map with
+  fields/contours/river/roads/towns/landing arrows, drafting grid, warm lamp
+  pools, deterministic paper grain/scratches, registration/ruler ticks,
+  compass and emblem watermarks, vignette; low-rate lamp/dust flicker skipped
+  in headless/reduced motion) and brass top rails. `CommandEmblem` insignia and
+  procedural `CommandGlyph` iconography appear on branding/navigation/summary
   surfaces. Art stays low-alpha under content and ignores mouse input.
 - **Surface hierarchy:** shadowed panel kinds (base, inset, hero with top
   accent rail, status strip, card, banner, brass callout, rail callout, modal)
-  plus framed header logo plate/rule. Buttons show unmistakable
+  plus framed header logo plate/rule. Buttons show unmistakable tab/
   primary/secondary/ghost/danger hierarchy with hover, pressed, disabled and
   expanded focus-ring states; cards/class cards use accent left rails and
-  active chips; chips, keycaps, status dots and stat tiles group dense data
-  into scannable units instead of text walls.
-- **Screen flow:** Boot presents identity, tag chips, grouped Build & Updater
-  card and a prominent Play action; Hub leads with a next-step command strip,
-  scannable roster cards, 3D showroom stat tiles/specialization rail and a
-  clear recruit path; Armory groups roster/loadout, contract cards and mission
-  brief/checklist with a single gated Deploy action; Lobby shows connection/
-  squad chips, copyable host address, squad slots and lock/start hierarchy;
-  Results is a scannable after-action report with outcome banner, meta chips,
-  grouped rewards/progression/unlock panels, squad manifest and context-aware
-  primary action; Settings groups Aim/Display preferences with keycap control
-  reference and explicit saved/unsaved feedback.
+  active dots; uniform palettes use color swatch buttons with check state,
+  headgear/class kits use glyph buttons, stats use meter rows and gear/roster
+  counts use pips. Minimal labels, tooltips for secondary detail and compact
+  detail drawers replace dense text/chip walls.
+- **Screen flow:** Boot pairs brand identity + glyph badges with a large active
+  showroom, compact icon menu and a quiet bottom-left updater; Command Post
+  leads with compact header/icon tabs/visual flow stepper, large platform bays
+  (Deploy/Mercenaries/Recruit/Armory), dominant layered contracts map with
+  selected mission drawer and compact pin tabs, minimal-until-connected LAN
+  lobby and glyph-led onboarding; Loading centers emblem/mission/progress;
+  Results leads with outcome banner + squad manifest cards and concise cause/
+  rewards/progression rows; Settings groups Audio/Aim/Display & Accessibility
+  preferences with keycap controls/keybind grid; Profile uses compact record
+  rows and action buttons. Visible text-density budgets guard main screens.
 - **Motion and focus:** short (<=0.2 s) headless-safe screen entrance fades
-  only (no blocking transitions), initial keyboard focus on the primary
-  action, tooltips on key actions/fields, and implicit Godot focus traversal
-  between controls. Headless tests never depend on animation timing.
+  only (no blocking transitions), low-rate 2D backdrop flicker disabled under
+  reduced motion, static `UPDATE_ONCE` platform previews disabled on hidden
+  tabs, initial keyboard focus on the primary action, short tooltips/icons on
+  key controls, and implicit Godot focus traversal between controls. Headless
+  tests never depend on animation timing.
 - **Readability/layout QA:** automated stress checks assert menu roots fit
   within 1280x720 content bounds with a full roster and hard contract; manual
   visual QA at 1280x720 and 1920x1080 on real scenes is still required before
@@ -601,12 +608,15 @@ Automated structural/behavioural checks:
   filtering/waypoint text, briefing/pause hiding + `H` toggle, and mission
   refresh integration.
 - `tests/unit/ui_polish_test.gd`: layered backdrop/emblem and headless-safe
-  entrance/focus helpers, panel/button depth/focus states, keycap/stat-tile/
-  divider/chip helpers, Boot identity/updater grouping/primary action, Hub
-  command strip/roster cards/empty state, Armory readiness/checklist/gating,
-  Lobby chips/squad slots/copyable host address, Results outcome banner/meta
-  chips/progression panels/primary-action swap, Settings grouping/keycaps, and
-  1280x720 full-roster/hard-contract fit checks.
+  entrance/focus helpers, procedural glyph/swatch/meter/pip helpers, visible
+  text-density budgets per screen (Boot, all command tabs, armory-ready,
+  Loading, Settings, Profile, Lobby, Results, onboarding), panel/button depth/
+  focus states, keycap/stat-tile/divider/chip helpers, Boot identity/updater
+  grouping/primary action, Shell tabs/flow/roster cards/empty state, Armory
+  readiness/checklist/gating/swatches, Lobby minimal-offline state/chips/slots/
+  copyable host address, Results outcome banner/meta chips/progression panels/
+  primary-action swap, Settings grouping/keycaps, and 1280x720 full-roster/
+  hard-contract fit checks.
 - `tests/unit/movement_controller_test.gd`: movement speed/crouch/sprint
   scaling, strafe/backpedal/diagonal limits, ground accel/decel + low stop
   drift + reversal, reduced air control/gravity/floor stick, crouch blend
@@ -657,11 +667,15 @@ hardware with:
 5. Enemy/ally/officer character review: anatomy/uniform/headgear silhouettes,
    gloved hand/grip legibility, boot/puttee read, foot sliding, arm/gun
    separation, flinch readability, corpse/dropped rifle placement.
-6. Menu UI visual QA (Boot, Hub, Armory, Lobby, Results, Settings) at
-   1280x720 and 1920x1080: backdrop/grain subtlety, contrast of chips/panels,
-   hover/pressed/focus/disabled visibility, 3D preview framing, reveal modal,
-   lobby squad slots, results banner/manifest density, and keyboard focus order.
-   Automated tests (`tests/unit/ui_polish_test.gd`) do not replace this check.
+6. Menu UI visual QA (Boot, Command Post tabs, Loading, Results, Settings,
+   Profile, Lobby/standalone, onboarding) at 1280x720 and 1920x1080:
+   operations-table backdrop/grain/lamp subtlety, legibility/contrast of sparse
+   text, glyph clarity, swatch/meter/pip states, hover/pressed/focus/disabled
+   visibility, 3D preview framing, reveal modal, minimal-until-connected lobby
+   and connected squad layout, results banner/manifest density, keyboard focus
+   order, high-contrast and reduced-motion (no flicker/backdrop redraw) checks.
+   Automated tests (`tests/unit/ui_polish_test.gd` text budgets/helpers and
+   fit checks) do not replace this manual check.
 7. 1080p frame-time capture at staging, Sainte-Mère-Église town square,
    Pointe du Hoc battery ridge, Vire rail marshalling yard, La Fière
    causeway/farmstead and extraction under peak battle FX on the reference

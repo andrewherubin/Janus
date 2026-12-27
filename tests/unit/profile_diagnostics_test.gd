@@ -323,11 +323,11 @@ func test_profile_screen_confirm_actions_export_and_layout_fit() -> void:
 	]:
 		assert_is_not_null(screen.find_child(node_name, true, false), "profile screen missing %s" % node_name)
 	var summary := screen.find_child("ProfileSummaryLabel", true, false) as Label
-	assert_true(summary.text.contains("Profile ID:"))
+	assert_true(summary.text.contains("PROFILE"))
 	assert_true(summary.text.contains(ProjectSettings.globalize_path(UI_SAVE_PATH)))
-	assert_true(summary.text.contains("Local backups:"))
-	assert_true(summary.text.contains("First-run tutorial:"))
-	assert_true(summary.text.contains("Player: Level 1  |  XP 133"))
+	assert_true(summary.text.contains("BACKUPS"))
+	assert_true(summary.text.contains("TUTORIAL"))
+	assert_true(summary.text.contains("LV 1 · 133 XP"))
 	var save_status := screen.find_child("SaveStatusLabel", true, false) as Label
 	assert_false(save_status.text.is_empty())
 	var diagnostics := screen.find_child("DiagnosticsText", true, false) as TextEdit
@@ -358,12 +358,12 @@ func test_profile_screen_confirm_actions_export_and_layout_fit() -> void:
 	assert_in_delta(float((GameState.profile.get("settings", {}) as Dictionary).get("mouse_sensitivity", 0.0)), 1.55, 0.001)
 	assert_true((screen.find_child("SaveStatusLabel", true, false) as Label).text.contains("New profile created"))
 	assert_greater(GameState.save_service.list_backups().size(), backups_before)
-	assert_true((screen.find_child("ProfileSummaryLabel", true, false) as Label).text.contains("XP 0"))
+	assert_true((screen.find_child("ProfileSummaryLabel", true, false) as Label).text.contains("0 XP"))
 
 	GameState.player_xp = 150
 	GameState.save()
 	screen.call("_refresh")
-	assert_true((screen.find_child("ProfileSummaryLabel", true, false) as Label).text.contains("XP 150"))
+	assert_true((screen.find_child("ProfileSummaryLabel", true, false) as Label).text.contains("150 XP"))
 	var restore_before_delete := screen.find_child("RestoreBackupButton", true, false) as Button
 	assert_false(restore_before_delete.disabled)
 	screen.call("_request_action", "delete_profile")

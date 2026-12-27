@@ -62,9 +62,11 @@ Current early-build notes:
 - Co-op is real ENet LAN play (host/join/lock-in/start in Lobby; 1 host + up to 6 clients). Matchmaking,
   reconnect, and full-gameplay replication are not implemented yet; automated
   headless ENet smoke passes, while a manual 2-PC LAN check is still pending.
-- Character/weapon animation, UI (tabbed Command Post/platforms/contracts map/
-  loading are implemented and GDScript-tested; manual visual/focus QA at
-  1280x720-1920x1080 is still pending), and environment polish are still in progress.
+- Character/weapon animation, UI polish (the atmospheric operations-table
+  Command Post/platforms/contracts map/loading/results/settings/profile are
+  implemented, GDScript-tested with visible text-density budgets, and probed
+  at 1280x720/1600x900; manual 1080p visual/focus/contrast/accessibility QA is
+  still pending), and environment polish are still in progress.
   A locally generated synthetic audio pass (52 WAVs: per-weapon/enemy fire,
   reloads, impacts, whiz-by, footsteps/jump/land, UI/cues, ambient beds and
   muted music layers), pooled 2D/3D audio manager, radio subtitles toggle and
@@ -85,26 +87,33 @@ Current early-build notes:
   host-authoritative validation; full player-side incoming armor/downed
   threshold parity remains incomplete.
   Equipment/inventory/economy is not implemented.
-- The Boot Play button opens the tabbed **Command Post**: **DEPLOY**
-  (mercenary platform bay + 6 LAN squad bays; lock in mercenary) ->
-  **MERCENARIES** (platform lineup, detail file, persisted era uniform/helmet/
-  class-kit appearance; early-build depth note) -> **RECRUIT** (3 candidates,
-  sign 1, roster cap 3, free refresh, no signing fee) -> **CONTRACTS** (custom-
-  drawn Cotentin tactical map with 4 historical WWII mission pins, hover/
-  click/keyboard selection, hidden risk/reward revealed on selection, refresh)
-  -> **ARMORY** (platform, class weapon equip/unequip, appearance, loadout/
-  readiness checklist, locked contract summary) -> **LOCK IN & DEPLOY** ->
-  loading screen (progress/status while mission scene/assets/content load;
-  headless fast path; failure retry/return to command) -> mission. A loud
-  **MULTIPLAYER** tab embeds the reusable LAN lobby (host/join, copyable
-  address, 4-step guide, live slots, lock-in/start through loading); the
-  standalone `lobby.tscn` screen remains reachable from Boot/Results.
-- First-run onboarding is a skippable Field Manual overlay (replayable from
-  Boot, Command Post and the mission pause menu) plus in-mission contextual
-  hints. Profile / Saves & Diagnostics (Boot/Command Post) manages the single
-  local profile, backup restore, recent journal and local-only diagnostics
-  export; Results explains outcome causes, completed/remaining objectives,
-  survivors and lost mercenaries.
+- The Boot Play button opens the atmospheric **Command Post** (operations-table
+  backdrop, procedural brass glyphs, compact header/tabs/visual flow stepper;
+  one title per panel and short cues/detail drawers instead of helper
+  paragraphs): **DEPLOY** (large active mercenary platform, class-colored
+  roster cards, 6 compact LAN squad bays; lock in mercenary) -> **MERCENARIES**
+  (3 platform bays, selected operative drawer with XP/HP meters and visual
+  uniform swatches + headgear/class-kit glyph presets; early-build look-presets
+  note) -> **RECRUIT** (3 candidate platforms, visual weapon stat bars,
+  selected candidate file, sign 1, roster cap 3, free refresh, no signing fee)
+  -> **CONTRACTS** (dominant custom-drawn Cotentin tactical map with 4
+  historical WWII pins, labels only on selected/hovered pins, compact pin tabs,
+  selected mission brief with risk/reward chips, objectives, enemy forces and
+  active merc lock, refresh) -> **ARMORY** (platform, EQUIP/CLEAR class weapon,
+  visual appearance options, compact readiness rows, locked contract panel) ->
+  **LOCK IN & DEPLOY** -> loading screen (centered emblem/mission/progress;
+  headless fast path; failure retry/return to command) -> mission. The
+  **MULTIPLAYER** tab/lobby stays minimal until connected (host/join fields and
+  LAN hero; once connected reveals squad slots, active merc, contract and
+  lock/start through loading); the standalone `lobby.tscn` screen remains
+  reachable from Boot/Results.
+- First-run onboarding is a glyph-led, skippable Field Manual overlay
+  (replayable from Boot, Command Post and the mission pause menu) plus
+  in-mission contextual hints. Profile / Saves & Diagnostics (Boot/Command
+  Post) manages the single local profile with compact record lines, backup
+  restore, recent journal and local-only diagnostics export; Results leads with
+  the outcome banner and squad manifest cards plus concise cause/consequence,
+  objectives, losses, rewards and player progression.
 - Narrative voice consistently frames Janus as an interdimensional mercenary
   company pulling elite operators from their eras, currently contracted into
   occupied WWII Normandy; era pools currently expose WWII only.

@@ -22,19 +22,21 @@ func _build_ui() -> void:
 
 	var header := UITheme.build_header(
 		root,
-		StoryCopy.LOBBY_EYEBROW,
-		"Multiplayer Lobby",
-		StoryCopy.LOBBY_SUBTITLE
+		"JANUS COMPANY // CO-OP",
+		"Multiplayer",
+		""
 	)
 	var header_right := header["right"] as HBoxContainer
-	var hub_btn := UITheme.make_button("Back to Hub", "secondary", Vector2(118.0, 38.0))
+	var hub_btn := UITheme.make_button("Back", "secondary", Vector2(78.0, 30.0))
 	hub_btn.name = "BackToHubButton"
-	hub_btn.tooltip_text = "Disconnect and return to the command post."
+	hub_btn.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
+	hub_btn.tooltip_text = "Back to Command"
 	hub_btn.pressed.connect(_on_back_to_command)
 	header_right.add_child(hub_btn)
-	var settings_btn := UITheme.make_button("Settings", "ghost", Vector2(84.0, 38.0))
+	var settings_btn := UITheme.make_button("Settings", "ghost", Vector2(76.0, 30.0))
 	settings_btn.name = "SettingsButton"
-	settings_btn.tooltip_text = "Controls reference and local preferences."
+	settings_btn.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
+	settings_btn.tooltip_text = "Preferences"
 	settings_btn.pressed.connect(func() -> void: UITheme.change_scene(self, "res://game/src/ui/settings.tscn"))
 	header_right.add_child(settings_btn)
 

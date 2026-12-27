@@ -168,6 +168,32 @@ Implemented via the locally committed CC0 rigged era-character pool (see
 
 ---
 
+## Command-Post UI Atmosphere (2026-12-27)
+
+- Menu/command/utility screens present the Janus Company as an atmospheric
+  operations table rather than a form dashboard: warm-offset `CommandBackdrop`
+  deep gradient with a faint Cotentin operations map (land/fields/contours/
+  river/roads/towns/landing arrows), drafting grid, warm lamp pools, paper
+  grain/scratches, compass and emblem watermarks, and a soft vignette.
+- Visual-first iconography uses procedural `CommandGlyph` line/silhouette
+  glyphs (tabs, classes, kits/headgear, objectives, status, rewards, map/radio,
+  onboarding) and `CommandEmblem`/logo plates. Photographic/generated assets are
+  not required; uniform palettes use color swatches, appearance options use
+  glyph buttons with tooltips/current-look summary, and stats use compact
+  meters/pips. Tactical map pins show labels only on selection/hover; the map
+  is the dominant element on Contracts.
+- Text hierarchy is deliberately sparse: one clear title per page/panel, short
+  labels/values/cues, primary action wording and critical status/errors;
+  selected-item details live in compact drawers (background/next-unlock in
+  tooltips), not always-visible paragraphs. Avoid duplicate headers, repeated
+  drag/helper text, decorative microcopy and dense chip/flow walls. Main-screen
+  visible text-density budgets are guarded by `ui_polish_test.gd`.
+- Motion/performance: SubViewport showroom previews stay static (`UPDATE_ONCE`
+  on change, disabled on hidden tabs/no idle process); backdrop lamp/dust
+  flicker is a low-rate 2D redraw skipped in headless and reduced-motion;
+  entrance fades stay short/headless-safe. High-contrast palette helpers and
+  keyboard focus rings remain applied across tab/utility/drawer controls.
+
 ## 2 km Historical POI Note (2026-12-27)
 
 The shared 2048 m x 2048 m battlefield keeps the same muted, grounded semi-real

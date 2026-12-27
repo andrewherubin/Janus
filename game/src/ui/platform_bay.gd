@@ -2,8 +2,9 @@ class_name PlatformBay
 extends Button
 
 ## Reusable numbered platform/bay card: shows a static unarmed era mercenary
-## model on a pedestal (drag to rotate) or a lightweight placeholder for open
-## multiplayer/roster slots. Previews render once per change, never continuously.
+## model on a pedestal (drag to rotate) or a compact open/remote bay. Visual
+## first: minimal name/role overlays and a single status chip. Previews render
+## once per change, never continuously.
 
 var slot_index: int = 0
 var role: String = "occupant"
@@ -14,12 +15,15 @@ var _merc: MercenaryData = null
 var _model: MercenaryModelPreview = null
 var _model_signature: String = ""
 var _vbox: VBoxContainer = null
+var _top_row: HBoxContainer = null
+var _name_row: HBoxContainer = null
 var _bay_chip: PanelContainer = null
 var _status_chip: PanelContainer = null
 var _placeholder: PanelContainer = null
-var _placeholder_emblem: CommandEmblem = null
+var _placeholder_glyph: CommandGlyph = null
 var _placeholder_title: Label = null
 var _placeholder_hint: Label = null
+var _compact_glyph: CommandGlyph = null
 var _name_label: Label = null
 var _role_label: Label = null
 var _meta_label: Label = null
@@ -50,34 +54,34 @@ func _build_body() -> void:
 	margin.name = "BayMargin"
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_theme_constant_override("margin_left", 9)
+	margin.add_theme_constant_override("margin_left", 8)
 	margin.add_theme_constant_override("margin_top", 6)
-	margin.add_theme_constant_override("margin_right", 9)
-	margin.add_theme_constant_override("margin_bottom", 7)
+	margin.add_theme_constant_override("margin_right", 8)
+	margin.add_theme_constant_override("margin_bottom", 6)
 	add_child(margin)
 
 	_vbox = VBoxContainer.new()
 	_vbox.name = "BayContent"
-	_vbox.add_theme_constant_override("separation", 4)
+	_vbox.add_theme_constant_override("separation", 2)
 	_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	margin.add_child(_vbox)
 
-	var top := HBoxContainer.new()
-	top.name = "BayTopRow"
-	top.add_theme_constant_override("separation", 6)
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_vbox.add_child(top)
+	_top_row = HBoxContainer.new()
+	_top_row.name = "BayTopRow"
+	_top_row.add_theme_constant_override("separation", 5)
+	_top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vbox.add_child(_top_row)
 
-	_bay_chip = UITheme.make_chip("BAY 01", UITheme.COLOR_BRASS_PALE)
+	_bay_chip = UITheme.make_chip("01", UITheme.COLOR_BRASS_PALE)
 	_bay_chip.name = "BayNumberChip"
-	top.add_child(_bay_chip)
+	_top_row.add_child(_bay_chip)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_child(spacer)
-	_status_chip = UITheme.make_chip("OPEN SLOT", UITheme.COLOR_DIM)
+	_top_row.add_child(spacer)
+	_status_chip = UITheme.make_chip("", UITheme.COLOR_DIM)
 	_status_chip.name = "BayStatusChip"
-	top.add_child(_status_chip)
+	_top_row.add_child(_status_chip)
 
 	_placeholder = UITheme.make_panel("inset", 8)
 	_placeholder.name = "BayPlaceholder"
@@ -87,13 +91,14 @@ func _build_body() -> void:
 	_vbox.add_child(_placeholder)
 	var placeholder_col := VBoxContainer.new()
 	placeholder_col.alignment = BoxContainer.ALIGNMENT_CENTER
-	placeholder_col.add_theme_constant_override("separation", 4)
+	placeholder_col.add_theme_constant_override("separation", 3)
 	placeholder_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_placeholder.add_child(placeholder_col)
-	_placeholder_emblem = UITheme.make_emblem(40.0, UITheme.COLOR_BRASS_PALE, 0.42)
-	_placeholder_emblem.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	placeholder_col.add_child(_placeholder_emblem)
-	_placeholder_title = UITheme.make_label("OPEN SLOT", UITheme.FONT_SMALL, UITheme.COLOR_BRASS_PALE, false)
+	_placeholder_glyph = UITheme.make_glyph("mercenaries", 46.0, UITheme.COLOR_BRASS_PALE, 0.55)
+	_placeholder_glyph.name = "BayPlaceholderGlyph"
+	_placeholder_glyph.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	placeholder_col.add_child(_placeholder_glyph)
+	_placeholder_title = UITheme.make_label("OPEN", UITheme.FONT_SMALL, UITheme.COLOR_BRASS_PALE, false)
 	_placeholder_title.name = "BayPlaceholderTitle"
 	_placeholder_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_placeholder_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -104,12 +109,23 @@ func _build_body() -> void:
 	_placeholder_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	placeholder_col.add_child(_placeholder_hint)
 
-	_name_label = UITheme.make_label("OPEN SLOT", 14, UITheme.COLOR_GOLD_BRIGHT, false)
+	_name_row = HBoxContainer.new()
+	_name_row.name = "BayNameRow"
+	_name_row.add_theme_constant_override("separation", 5)
+	_name_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vbox.add_child(_name_row)
+	_compact_glyph = UITheme.make_glyph("plus", 16.0, UITheme.COLOR_BRASS_PALE, 0.8)
+	_compact_glyph.name = "BayCompactGlyph"
+	_compact_glyph.visible = false
+	_compact_glyph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_name_row.add_child(_compact_glyph)
+	_name_label = UITheme.make_label("", 14, UITheme.COLOR_GOLD_BRIGHT, false)
 	_name_label.name = "BayName"
+	_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_name_label.clip_text = true
 	_name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_vbox.add_child(_name_label)
+	_name_row.add_child(_name_label)
 	_role_label = UITheme.make_label("", UITheme.FONT_MICRO, UITheme.COLOR_BRASS_PALE, false)
 	_role_label.name = "BayRole"
 	_role_label.clip_text = true
@@ -124,6 +140,7 @@ func _build_body() -> void:
 	_vbox.add_child(_meta_label)
 	_detail_label = UITheme.make_label("", UITheme.FONT_MICRO, UITheme.COLOR_DIM, true)
 	_detail_label.name = "BayDetail"
+	_detail_label.visible = false
 	_detail_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_vbox.add_child(_detail_label)
 
@@ -139,10 +156,10 @@ func configure(
 	p_role_text: String = "",
 	p_meta_text: String = "",
 	p_detail_text: String = "",
-	preview_height: float = 150.0,
+	preview_height: float = 220.0,
 	p_compact: bool = false,
 	p_open_slot: bool = false,
-	placeholder_title: String = "OPEN SLOT",
+	placeholder_title: String = "OPEN",
 	placeholder_hint: String = ""
 ) -> void:
 	ensure_built()
@@ -152,18 +169,19 @@ func configure(
 	compact_bay = p_compact
 	open_slot = p_open_slot
 	_merc = p_merc
-	custom_minimum_size.y = 78.0 if compact_bay else maxf(190.0, preview_height + 116.0)
+	custom_minimum_size.y = 64.0 if compact_bay else maxf(220.0, preview_height + 72.0)
+	_vbox.alignment = BoxContainer.ALIGNMENT_CENTER if compact_bay else BoxContainer.ALIGNMENT_BEGIN
 	var shown_merc := _merc if (not compact_bay and not open_slot) else null
-	if not compact_bay and shown_merc != null:
-		_meta_label.visible = true
-	UITheme.set_chip_text(_bay_chip, "BAY %02d" % (p_slot_index + 1))
 	var accent := UITheme.COLOR_BRASS_PALE
-	if shown_merc != null:
-		accent = IdentityRules.class_accent(shown_merc.class_type)
-	elif p_role == "open":
+	if _merc != null:
+		accent = IdentityRules.class_accent(_merc.class_type)
+	elif p_role == "open" or p_open_slot:
 		accent = UITheme.COLOR_BORDER_STRONG
+	UITheme.set_chip_text(_bay_chip, "%02d" % (p_slot_index + 1))
+	_bay_chip.visible = not compact_bay
 	UITheme.set_chip_text(_status_chip, p_status_text)
 	UITheme.restyle_chip(_status_chip, p_status_color)
+	_status_chip.visible = p_status_text != ""
 
 	if shown_merc != null:
 		_ensure_model()
@@ -176,64 +194,77 @@ func configure(
 				_model.set_merc(shown_merc)
 			_model.set_render_active(_page_active)
 		_placeholder.visible = false
+		_compact_glyph.visible = false
+		_name_row.visible = true
+		_name_row.alignment = BoxContainer.ALIGNMENT_BEGIN
+		_name_label.visible = true
 		_name_label.text = shown_merc.display_name()
 		_name_label.add_theme_color_override("font_color", UITheme.accessibility_text_color(UITheme.COLOR_GOLD_BRIGHT if p_selected else UITheme.COLOR_TEXT))
+		_role_label.visible = true
 		_role_label.text = p_role_text if p_role_text != "" else IdentityRules.role_title(shown_merc.class_type)
 		_role_label.add_theme_color_override("font_color", UITheme.accessibility_text_color(accent))
+		_meta_label.visible = true
 		_meta_label.text = p_meta_text if p_meta_text != "" else _default_meta_text(shown_merc)
-		_detail_label.text = p_detail_text
-		_detail_label.visible = p_detail_text != ""
+		_detail_label.text = ""
+		_detail_label.visible = false
 	else:
 		if _model != null:
 			_model.visible = false
 			_model.set_render_active(false)
-		_placeholder.visible = not compact_bay
+		_role_label.visible = false
+		_meta_label.visible = false
+		_detail_label.text = ""
+		_detail_label.visible = false
 		if compact_bay:
-			_placeholder.custom_minimum_size = Vector2.ZERO
-			_meta_label.visible = false
-			_detail_label.visible = false
-			_name_label.add_theme_font_size_override("font_size", 13)
+			_placeholder.visible = false
+			_name_row.visible = true
+			_compact_glyph.visible = true
+			if p_open_slot:
+				_name_row.alignment = BoxContainer.ALIGNMENT_CENTER
+				_name_label.visible = false
+				_name_label.text = ""
+				_compact_glyph.set_glyph("plus", accent, 0.72)
+			else:
+				_name_row.alignment = BoxContainer.ALIGNMENT_BEGIN
+				_name_label.visible = true
+				_compact_glyph.set_glyph("signal", accent, 0.95)
+				_name_label.add_theme_font_size_override("font_size", 12)
+				_name_label.text = p_name_text if p_name_text != "" else "EMPTY"
+				_name_label.add_theme_color_override("font_color", UITheme.accessibility_text_color(UITheme.COLOR_GOLD_BRIGHT if p_selected else UITheme.COLOR_TEXT))
 		else:
-			_meta_label.visible = true
+			_name_row.visible = false
+			_name_row.alignment = BoxContainer.ALIGNMENT_BEGIN
+			_name_label.visible = true
+			_placeholder.visible = true
 			_name_label.add_theme_font_size_override("font_size", 14)
-			_placeholder.custom_minimum_size = Vector2(0.0, maxf(90.0, preview_height * 0.72))
-			_placeholder_emblem.custom_minimum_size = Vector2(42.0, 42.0)
-			_placeholder_emblem.set_emblem_color(
+			_placeholder.custom_minimum_size = Vector2(0.0, maxf(120.0, preview_height * 0.88))
+			_placeholder_glyph.custom_minimum_size = Vector2(48.0, 48.0)
+			_placeholder_glyph.set_glyph(
+				"radio" if p_open_slot else ("mercenaries" if p_role == "unassigned" else "plus"),
 				UITheme.COLOR_GOLD if p_selected else UITheme.COLOR_BRASS_PALE,
-				0.72 if p_selected else 0.42
+				0.82 if p_selected else 0.55
 			)
-			_placeholder_title.text = placeholder_title if placeholder_title != "" else ("OPEN SLOT" if p_open_slot else "UNASSIGNED")
+			_placeholder_title.text = placeholder_title if placeholder_title != "" else ("OPEN LAN SLOT" if p_open_slot else "EMPTY BAY")
 			_placeholder_title.visible = true
 			_placeholder_hint.text = placeholder_hint
 			_placeholder_hint.visible = placeholder_hint != ""
-			_meta_label.text = p_meta_text
-			_detail_label.text = ""
-			_detail_label.visible = false
-		_name_label.text = p_name_text if p_name_text != "" else ("OPEN SLOT" if p_open_slot else "NO MERCENARY")
-		_name_label.add_theme_color_override("font_color", UITheme.accessibility_text_color(UITheme.COLOR_GOLD_BRIGHT if p_selected else (UITheme.COLOR_BRASS_PALE if p_open_slot else UITheme.COLOR_TEXT)))
-		_role_label.text = p_role_text
-		_role_label.add_theme_color_override("font_color", UITheme.accessibility_text_color(accent))
 
-	tooltip_text = _build_tooltip(shown_merc, p_name_text, p_role_text)
+	tooltip_text = _build_tooltip(shown_merc, p_name_text, p_role_text, p_open_slot)
 	UITheme.style_card_button(self, p_selected, accent)
-	# style_card_button updates font size to FONT_SMALL; keep labels unaffected.
-	_name_label.add_theme_font_size_override("font_size", 14)
+	_name_label.add_theme_font_size_override("font_size", 12 if compact_bay else 14)
 
 
 func _default_meta_text(merc: MercenaryData) -> String:
-	return "Lv %d  |  %s  |  %s  |  %s" % [
-		merc.level,
-		merc.rarity.capitalize(),
-		merc.class_type.capitalize(),
-		IdentityRules.origin_era_label(merc.origin_era),
-	]
+	return "LV %d · %s" % [merc.level, merc.rarity.capitalize()]
 
 
-func _build_tooltip(merc: MercenaryData, name_text: String, role_text: String) -> String:
+func _build_tooltip(merc: MercenaryData, name_text: String, role_text: String, is_open: bool) -> String:
 	if merc != null:
-		return "%s - %s. Click to select. Drag the model to rotate." % [merc.display_name(), IdentityRules.role_title(merc.class_type)]
+		return "%s · %s" % [merc.display_name(), IdentityRules.role_title(merc.class_type)]
+	if is_open:
+		return "Open LAN slot"
 	if name_text != "":
-		return "%s%s" % [name_text, (" - " + role_text) if role_text != "" else ""]
+		return "%s%s" % [name_text, (" · " + role_text) if role_text != "" else ""]
 	return "Platform bay"
 
 
@@ -254,7 +285,7 @@ func _ensure_model() -> void:
 		return
 	_model = MercenaryModelPreview.new()
 	_model.name = "BayModel"
-	_model.custom_minimum_size = Vector2(0.0, 150.0)
+	_model.custom_minimum_size = Vector2(0.0, 200.0)
 	_model.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_model.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_vbox.add_child(_model)

@@ -31,7 +31,6 @@ var _model_root: Node3D = null
 var _character_actor: CharacterActor = null
 var _character_asset_id: String = ""
 var _showcase_animation: String = "idle"
-var _hint: Label = null
 var _frame: Panel = null
 var _lights: Array[Light3D] = []
 var _override_materials: Array[Material] = []
@@ -222,19 +221,15 @@ func ensure_built() -> void:
 	add_child(_frame)
 
 	if not compact:
-		_hint = Label.new()
-		_hint.name = "DragHint"
-		_hint.text = "DRAG TO ROTATE"
-		_hint.add_theme_font_size_override("font_size", 10)
-		_hint.add_theme_color_override("font_color", Color(0.68, 0.72, 0.64, 0.72))
-		_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_hint.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-		_hint.offset_left = -116.0
-		_hint.offset_top = -20.0
-		_hint.offset_right = -8.0
-		_hint.offset_bottom = -6.0
-		add_child(_hint)
+		var hint_glyph := UITheme.make_glyph("rotate", 16.0, Color(0.68, 0.72, 0.64, 1.0), 0.62)
+		hint_glyph.name = "DragHint"
+		hint_glyph.tooltip_text = "Drag to rotate"
+		hint_glyph.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+		hint_glyph.offset_left = -28.0
+		hint_glyph.offset_top = -26.0
+		hint_glyph.offset_right = -8.0
+		hint_glyph.offset_bottom = -6.0
+		add_child(hint_glyph)
 
 
 func _build_showroom_backdrop() -> void:
