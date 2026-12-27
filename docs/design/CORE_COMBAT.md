@@ -1,7 +1,7 @@
 # Combat Rules and Vertical Slice
 
-**Status:** Implemented for deterministic rules, recoil/spread, projectile exterior ballistics, swept projectile simulation, body-zone hitboxes and location damage; manual feel/visual QA and deeper AI/economy tuning remain pending
-**Date:** 2026-12-26
+**Status:** Implemented for deterministic rules, recoil/spread, projectile exterior ballistics, swept projectile simulation, body-zone hitboxes, fire-mode/reserve/partial-reload fidelity and enemy roles/perception/cover/suppression; manual feel/visual QA and deeper pathfinding/economy tuning remain pending
+**Date:** 2026-12-27
 
 ## Implemented (`game/src/core/combat.py`, `game/src/core/ballistics.py`)
 
@@ -131,9 +131,60 @@ Enemy-local hit shapes (target origin at capsule center, ~0.7 m above feet):
   `_apply_enemy_damage_with_zone` so event-feed/hit-marker/kill feedback only
   appears on actual impact. `_spawn_impact_fx` runs at the real hit point with
   zone/headshot accent and wall dust/decal.
+### Fire modes, reserve pools and partial reloads (2026-12-27)
+
+- Weapons declare validated `fire_modes` (`single`/`burst`/`auto`; arrays are
+  unique valid modes, and `automatic` must match whether `auto` is present),
+  optional `burst_rounds` (1-10, default 3) and `reserve_ammo` (default
+  `magazine_size * 3`). Current data: M1 Garand, .45 pistol and shotgun are
+  `["single"]`; M1919A4 MG is `["auto"]`; M1918 Enfield is `["single","burst"]`
+  with 3-round bursts.
+- Mission `B` cycles available modes (single still reports SEMI), cancels any
+  ongoing burst, and updates the HUD fire-mode (`SEMI`/`BURST`/`AUTO`) plus
+  reserve readout (`RESERVE n` / `NO RESERVE`). Burst fire fires one round on
+  trigger press and follows up on weapon `fire_rate` cadence; single/hold
+  suppression and MG held auto-fire are unchanged.
+- `CombatBallistics.reload_result(ammo, magazine, reserve)` (Python + GDScript)
+  moves `min(magazine - ammo, reserve)` into the magazine: reloads consume the
+  reserve pool, allow partial fills when reserve is low, block full-mag or
+  empty-reserve reloads, and expose `NO AMMO`/`NO RESERVE` HUD states.
+- Host fire-request validation rejects modes outside the weapon's `fire_modes`
+  (`bad_fire_mode`), keeps rate/dead/ammo/spread/sequence checks, tracks per-peer
+  reserve and reload lockout, and performs partial reserve reloads; snapshots
+  replicate per-peer magazine and reserve ammo back to clients. Recoil, spread,
+  projectile exterior ballistics, zone multipliers, falloff, armor and shotgun
+  pellet/ballistic behavior are unchanged.
+
+### Enemy roles, perception, cover and suppression (2026-12-27)
+
+- `EnemyAIRules` (`game/src/rules/enemy_ai_rules.gd`) is pure deterministic
+  GDScript: data-driven `infantry`/`leader`/`gunner` profiles read
+  `enemies.json` (`ai_role`, `fov_degrees`, `cover_radius`, `preferred_range`
+  plus existing vision/attack/movement values), FOV cone/LOS perception,
+  state machine `patrol -> alert -> engage -> search -> regroup -> patrol`,
+  behavior selection (`patrol`/`hold`/`search`/`peek`/`advance`/`flank`/`suppress`/
+  `regroup`/`withdraw`), deterministic local cover candidates and selection,
+  leader local comms, suppression resistance and hit-zone reactions.
+- Mission integration probes real world LOS/FOV and physics-raycast cover
+  candidates around the enemy's local position inside the existing aggro/leash
+  envelope (no NavMesh; headless/no-world cover probes fail closed to
+  strafing/hold). Gunners hold/suppress and withdraw/regroup under suppression
+  or low health, leaders advance/flank and alert nearby allies (local radius),
+  infantry peek from cover/advance/flank; suppressed or alert/regroup enemies
+  cancel aim/fire. Hit reactions add zone-based flinch/stagger/suppression
+  timers, conditional labels include role/state tags, and death keeps procedural
+  corpse fall with role-appropriate dropped weapon feedback (MG gunner drops MG,
+  officers drop rifles).
+- Missed enemy shots compute deterministic near-miss offsets (`EnemyCombatRules.miss_target`) and
+  emit throttled HUD whiz-by/suppression event-feed feedback without damage or
+  hit feedback; fairness rules (aim telegraph, accuracy penalties, bursts,
+  distance scaling, crouch LOS reduction) remain intact.
+- Snapshot replication carries enemy `ai_role`/`ai_state`/`cover_pos`/
+  `suppressed_timer` alongside player ammo/reserve.
+
 - **Host-authoritative multiplayer firing:** clients send
   `_request_fire_rpc(weapon_id, origin, forward, spread, rolls, shot_seq,
-  shot_id)` (and `_request_reload_rpc` on reload) and render a local visual-only
+  shot_id, fire_mode)` (and `_request_reload_rpc` on reload) and render a local visual-only
   projectile immediately. Host validation (`_host_validate_fire_request`) checks
   sender, shooter alive state, peer weapon match, finite normalized direction,
   spread bounds, per-pellet roll count/range, monotonic shot sequence + unique
@@ -163,6 +214,7 @@ Enemy-local hit shapes (target origin at capsule center, ~0.7 m above feet):
 - `game/tests/integration/core/test_paper_loop.py`
 - `tests/unit/combat_overhaul_test.gd`
 - `tests/unit/projectile_ballistics_test.gd`
+- `tests/unit/weapon_ai_backlog_test.gd`
 - `tests/unit/combat_rules_test.gd`
 - `tests/unit/mission_hud_test.gd`
 - `tests/unit/ads_sight_picture_test.gd`
@@ -191,14 +243,15 @@ Enemy-local hit shapes (target origin at capsule center, ~0.7 m above feet):
   local assault garrison plus optional 4/5/6 defense waves are scoped to the
   mission sector and objective completion never depends on map-wide ambient
   groups.
+- Mission garrison defenders also use deterministic `EnemyAIRules` roles
+  (infantry/leader/gunner), local perception states (patrol/alert/search/engage/
+  regroup), FOV/LOS checks, bounded cover probing/peek/regroup/withdraw and
+  suppression against the same aggro/leash envelope; see `docs/design/CORE_COMBAT.md`.
+  No NavMesh pathfinding is used; headless/no-world cover probes fail closed.
 
 ## Planned / Not Implemented Yet
 
 - Manual feel/visual QA of recoil patterns/bias, projectile streak/drop readability, ADS sight-picture alignment/scope-overlay readability (no permanent HUD dot), brief hit-marker visibility, headshot feedback timing and TTK across all five weapons on reference hardware/input.
-- Full fire-mode selector (semi/auto/burst UI), reserve-ammo economy, magazine
-  partial-reload behavior, suppression/whiz-by feedback, enemy projectile
-  ballistics (enemy return fire is still a simplified line-of-sight attack),
-  bullet penetration/ricochet/wind, destructible cover.
-- Enemy AI nodes/state machine improvements (patrol/chase/attack, cover,
-  pathfinding); current enemies still use simple chase/strafe/contact.
+- Manual QA of new fire-mode switching/burst/reserve/partial-reload HUD and enemy cover peeking/suppression/whiz-by feedback; enemy projectile ballistics (enemy return fire is still a simplified line-of-sight attack), bullet penetration/ricochet/wind, destructible cover, and reserve-ammo economy/carry limits beyond per-weapon pools.
+- NavMesh/pathfinding and multi-unit squad pathing/flanking geometry beyond deterministic local cover candidates; manual playtest balance/soak QA.
 - JSON Schema-based content validation (loaders currently validate inline).

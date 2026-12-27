@@ -1,7 +1,7 @@
 # Janus Project Structure
 
 **Status:** Current (pure-Python core + runnable Godot 4.8 client; imported 3D model pipeline)
-**Last updated:** 2026-12-26
+**Last updated:** 2026-12-27
 
 ## Directory Layout
 
@@ -57,8 +57,13 @@ game/
       mission_rules.gd          Objective sequence/extraction rules
       battlefield_rules.gd      Deterministic seeded two-sided sector battle simulation
       terrain_height.gd         Deterministic analytic terrain elevation sampler (Python parity)
-    ui/                         Godot scenes/scripts: Boot, Hub, Armory, Lobby, Mission, Results, Settings, shared UITheme + 3D mercenary model preview
+      story_copy.gd             Central company-voice briefing/onboarding/outcome copy catalog
+      onboarding_rules.gd       Pure persisted onboarding state (seen/don't-show-again/replay)
+      contextual_help.gd        Pure rate-limited in-mission hint selection
+    ui/                         Godot scenes/scripts: Boot, Hub, Armory, Lobby, Mission, Results, Settings, Profile, onboarding/field-manual overlay, shared UITheme + 3D mercenary model preview
       battlefield_runtime.gd    LOD ambient battle actors, FX/feed hooks, host snapshot RPC
+      profile.gd                Local-only profile/save/backup/journal/diagnostics screen
+      onboarding_overlay.gd     Skippable onboarding + replayable field manual overlay
   tests/
     unit/core/                  Module-level tests
     parity/                     Shared Python/GDScript golden fixtures (rewards, combat ballistics, terrain heights)
@@ -122,7 +127,9 @@ Additional enforced rules:
   the deterministic in-process multiplayer harness, and branch coverage >= 95%.
   Runnable Godot 4.8 project with themed menu screens (shared `UITheme`,
   3D mercenary model previews built from modular models, command-post Hub/Armory,
-  debrief Results, Lobby, Settings), a shared 1 km x 1 km battlefield with four
+  debrief Results, Lobby, Settings, local Profile/Saves & Diagnostics), a
+  skippable first-run onboarding/field-manual overlay with in-mission contextual
+  hints, a shared 1 km x 1 km battlefield with four
   data-defined mission sectors and 4 bound missions, deterministic playable
   terrain elevation (8 m heightfield mesh + trimesh collision, graded routes/
   pads, conforming ground/water overlays, grounded gameplay/site positions),

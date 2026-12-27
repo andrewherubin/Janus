@@ -13,9 +13,12 @@ var active_contract: ContractData = null
 var objectives: Array[ObjectiveData] = []
 var mission_started: bool = false
 var last_result: String = ""
+var last_result_cause: String = ""
 var last_reward_summary: Dictionary = {}
 var mission_reward_claimed: bool = false
 var selected_merc_uuid: String = ""
+var last_save_ok: bool = true
+var last_save_message: String = ""
 
 
 func _ready() -> void:
@@ -89,6 +92,8 @@ func default_profile_fallback() -> Dictionary:
 		"settings": {},
 		"last_reward_summary": {},
 		"mission_reward_claimed": false,
+		"last_result_cause": "",
+		"onboarding": {},
 	}
 
 
@@ -106,8 +111,16 @@ func save() -> bool:
 	_ensure_save_service()
 	_sync_profile()
 	if save_service == null:
+		last_save_ok = false
+		last_save_message = "Save service unavailable."
 		return false
-	return save_service.save_profile(profile)
+	var ok: bool = save_service.save_profile(profile)
+	last_save_ok = ok
+	if ok:
+		last_save_message = "Saved to local profile on this PC."
+	else:
+		last_save_message = "Save failed - check disk space or folder permissions."
+	return ok
 
 
 func ensure_starter_roster() -> void:
@@ -177,6 +190,7 @@ func start_mission(contract: ContractData) -> void:
 	objectives = _objectives_for_contract(active_contract)
 	mission_started = true
 	mission_reward_claimed = false
+	last_result_cause = ""
 	_clear_last_reward_summary()
 	for merc in roster:
 		if merc.state == "dead":
@@ -236,7 +250,7 @@ func can_extract() -> bool:
 	return false
 
 
-func extract_all(bonus_xp_percent: float = 0.0) -> String:
+func extract_all(bonus_xp_percent: float = 0.0, cause: String = "") -> String:
 	if not ProgressionRules.should_apply_mission_rewards(mission_started, mission_reward_claimed):
 		return last_result
 	for merc in roster:
@@ -247,6 +261,9 @@ func extract_all(bonus_xp_percent: float = 0.0) -> String:
 		else:
 			merc.state = "active"
 	last_result = MissionRules.determine_end_state(roster)
+	last_result_cause = cause
+	if last_result_cause == "":
+		last_result_cause = "extracted_all" if last_result == "completed" else ("partial_extraction" if last_result == "partial" else last_result)
 	var bonus_percent := clampf(bonus_xp_percent, 0.0, 1.0)
 	var rewards := _apply_mission_reward_outcome(last_result, bonus_percent)
 	_apply_permadeath()
@@ -254,6 +271,7 @@ func extract_all(bonus_xp_percent: float = 0.0) -> String:
 	mission_reward_claimed = true
 	_record_journal("extract", {
 		"result": last_result,
+		"cause": last_result_cause,
 		"roster_size": roster.size(),
 		"rewards": rewards.duplicate(true),
 		"bonus_xp_percent": bonus_percent,
@@ -262,17 +280,19 @@ func extract_all(bonus_xp_percent: float = 0.0) -> String:
 	return last_result
 
 
-func abort_mission() -> String:
+func abort_mission(cause: String = "aborted_pause") -> String:
 	for merc in roster:
 		if merc.state != "dead":
 			merc.state = "active"
 	last_result = MissionRules.handle_unresolved_contract()
+	last_result_cause = cause if cause != "" else "aborted"
 	var rewards := _apply_mission_reward_outcome(last_result)
 	_apply_permadeath()
 	mission_started = false
 	mission_reward_claimed = true
 	_record_journal("abort", {
 		"result": last_result,
+		"cause": last_result_cause,
 		"roster_size": roster.size(),
 		"rewards": rewards.duplicate(true),
 	})
@@ -280,19 +300,21 @@ func abort_mission() -> String:
 	return last_result
 
 
-func fail_mission() -> String:
+func fail_mission(cause: String = "") -> String:
 	var all_dead := true
 	for merc in roster:
 		if merc.state != "dead":
 			all_dead = false
 			break
 	last_result = "all_dead" if all_dead else "failed"
+	last_result_cause = "all_dead" if all_dead else (cause if cause != "" else "active_merc_killed")
 	var rewards := _apply_mission_reward_outcome(last_result)
 	_apply_permadeath()
 	mission_started = false
 	mission_reward_claimed = true
 	_record_journal("failed", {
 		"result": last_result,
+		"cause": last_result_cause,
 		"roster_size": roster.size(),
 		"rewards": rewards.duplicate(true),
 	})
@@ -311,6 +333,13 @@ func _apply_mission_reward_outcome(outcome: String, bonus_xp_percent: float = 0.
 	)
 	player_xp = int(breakdown.get("player_xp_after", player_xp))
 	player_level = int(breakdown.get("player_level_after", player_level))
+	var lost_names: Array[String] = []
+	var entries: Variant = breakdown.get("mercenaries", [])
+	if typeof(entries) == TYPE_ARRAY:
+		for merc in roster:
+			if merc.state == "dead":
+				lost_names.append(merc.display_name())
+		breakdown["lost_mercenaries"] = lost_names
 	last_reward_summary = breakdown.duplicate(true)
 	profile["last_reward_summary"] = last_reward_summary.duplicate(true)
 	return breakdown
@@ -358,6 +387,7 @@ func _hydrate_from_profile() -> void:
 				if merc != null and not merc.merc_uuid.is_empty():
 					roster.append(merc)
 	last_result = str(profile.get("last_result", ""))
+	last_result_cause = str(profile.get("last_result_cause", ""))
 	selected_merc_uuid = str(p.get("active_merc_uuid", ""))
 	if profile.has("starter_created"):
 		profile["starter_created"] = bool(profile.get("starter_created", false))
@@ -393,10 +423,13 @@ func _sync_profile() -> void:
 	profile["profile"] = p
 	profile["version"] = SaveServiceScript.SCHEMA_VERSION
 	profile["last_result"] = last_result
+	profile["last_result_cause"] = last_result_cause
 	profile["last_reward_summary"] = last_reward_summary.duplicate(true)
 	profile["mission_reward_claimed"] = mission_reward_claimed
 	if bool(profile.get("starter_created", false)):
 		profile["starter_created"] = true
+	if profile.has("onboarding"):
+		profile["onboarding"] = OnboardingRules.normalized_state(profile.get("onboarding", {}))
 
 
 func _apply_permadeath() -> void:
@@ -423,3 +456,250 @@ func _record_journal(event_type: String, data: Dictionary) -> void:
 	}
 	entries.append(entry)
 	save_service.save_journal_entries(entries)
+
+
+func onboarding_state() -> Dictionary:
+	return OnboardingRules.normalized_state(profile.get("onboarding", {}))
+
+
+func should_show_onboarding() -> bool:
+	return OnboardingRules.should_auto_show(profile.get("onboarding", {}))
+
+
+func complete_onboarding(dont_show_again: bool, skipped: bool, last_step: int) -> Dictionary:
+	var next := OnboardingRules.record_close(
+		profile.get("onboarding", {}),
+		dont_show_again,
+		skipped,
+		last_step,
+		StoryCopy.ONBOARDING_STEPS.size()
+	)
+	profile["onboarding"] = next
+	save()
+	return next
+
+
+func record_onboarding_replay() -> Dictionary:
+	var next := OnboardingRules.record_replay(profile.get("onboarding", {}))
+	profile["onboarding"] = next
+	save()
+	return next
+
+
+func reset_onboarding() -> Dictionary:
+	var next := OnboardingRules.reset_onboarding(profile.get("onboarding", {}))
+	profile["onboarding"] = next
+	save()
+	return next
+
+
+func new_profile(preserve_settings: bool = true) -> bool:
+	_ensure_save_service()
+	var keep_settings := _captured_settings(profile) if preserve_settings else {}
+	profile = save_service.default_profile() if save_service != null else default_profile_fallback()
+	if preserve_settings and not keep_settings.is_empty():
+		profile["settings"] = keep_settings
+	_hydrate_from_profile()
+	_reset_runtime_profile_state()
+	ensure_starter_roster()
+	if save_service != null:
+		save_service.save_journal_entries([])
+	return save()
+
+
+func delete_profile(preserve_settings: bool = true) -> bool:
+	_ensure_save_service()
+	var keep_settings := _captured_settings(profile) if preserve_settings else {}
+	if save_service != null:
+		save_service.delete_all()
+	profile = save_service.default_profile() if save_service != null else default_profile_fallback()
+	if preserve_settings and not keep_settings.is_empty():
+		profile["settings"] = keep_settings
+	_hydrate_from_profile()
+	_reset_runtime_profile_state()
+	ensure_starter_roster()
+	return save()
+
+
+func restore_latest_backup() -> Dictionary:
+	_ensure_save_service()
+	if save_service == null:
+		return {"ok": false, "message": "Save service unavailable.", "backup_path": ""}
+	var found: Dictionary = save_service.find_valid_backup()
+	if found.is_empty():
+		return {"ok": false, "message": "No valid local backup found.", "backup_path": ""}
+	var recovered: Variant = found.get("profile", {})
+	if typeof(recovered) != TYPE_DICTIONARY:
+		return {"ok": false, "message": "No valid local backup found.", "backup_path": ""}
+	var backup_path := str(found.get("path", ""))
+	profile = recovered
+	_hydrate_from_profile()
+	ensure_starter_roster()
+	var ok := save()
+	if ok:
+		return {"ok": true, "message": "Profile restored from latest valid local backup.", "backup_path": backup_path}
+	return {"ok": false, "message": "Backup found but saving the restored profile failed.", "backup_path": backup_path}
+
+
+func _captured_settings(source_profile: Dictionary) -> Dictionary:
+	var settings: Variant = source_profile.get("settings", {})
+	if typeof(settings) == TYPE_DICTIONARY:
+		return (settings as Dictionary).duplicate(true)
+	return {}
+
+
+func _reset_runtime_profile_state() -> void:
+	roster.clear()
+	selected_merc_uuid = ""
+	player_xp = 0
+	player_level = 1
+	last_result = ""
+	last_result_cause = ""
+	last_reward_summary = {}
+	mission_reward_claimed = false
+	active_contract = null
+	objectives.clear()
+	mission_started = false
+
+
+func journal_summary(limit: int = 12) -> String:
+	_ensure_save_service()
+	if save_service == null:
+		return "Journal unavailable."
+	var entries: Array = save_service.load_journal_entries()
+	if entries.is_empty():
+		return "No deployments recorded yet."
+	var max_lines := maxi(1, limit)
+	var start := maxi(0, entries.size() - max_lines)
+	var lines: Array[String] = []
+	for i in range(start, entries.size()):
+		var raw: Variant = entries[i]
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var entry: Dictionary = raw
+		var event_name := str(entry.get("event", "event")).to_upper()
+		var timestamp := int(entry.get("timestamp_unix", 0))
+		var stamp := Time.get_datetime_string_from_unix_time(timestamp, true).replace("T", " ")
+		var detail_parts: Array[String] = []
+		var data: Variant = entry.get("data", {})
+		if typeof(data) == TYPE_DICTIONARY:
+			var data_dict: Dictionary = data
+			for key in ["result", "contract_id", "mission_id", "roster_size"]:
+				if data_dict.has(key):
+					detail_parts.append("%s=%s" % [key, str(data_dict[key])])
+		var line := "%s  %s" % [stamp, event_name]
+		if not detail_parts.is_empty():
+			line += "  " + "  ".join(detail_parts)
+		lines.append(line)
+	if lines.is_empty():
+		return "No deployments recorded yet."
+	return "\n".join(lines)
+
+
+func build_diagnostics_report() -> Dictionary:
+	_ensure_save_service()
+	var status: Dictionary = {}
+	if save_service != null:
+		status = save_service.save_status()
+	var roster_lines: Array = []
+	for merc in roster:
+		roster_lines.append({
+			"name": merc.display_name(),
+			"class_type": merc.class_type,
+			"rarity": merc.rarity,
+			"level": merc.level,
+			"xp": merc.xp,
+			"state": merc.state,
+			"origin": merc.origin,
+			"origin_era": merc.origin_era,
+		})
+	var journal_entries: Array = []
+	if save_service != null:
+		journal_entries = save_service.load_journal_entries()
+	var recent_journal: Array = []
+	if journal_entries.size() > 5:
+		recent_journal = journal_entries.slice(journal_entries.size() - 5)
+	else:
+		recent_journal = journal_entries.duplicate(true)
+	var profile_id := ""
+	var profile_dict: Variant = profile.get("profile", {})
+	if typeof(profile_dict) == TYPE_DICTIONARY:
+		profile_id = str((profile_dict as Dictionary).get("id", ""))
+	return {
+		"schema": "janus-diagnostics-v1",
+		"generated_at_unix": int(Time.get_unix_time_from_system()),
+		"local_only": true,
+		"telemetry": false,
+		"cloud": false,
+		"game": {
+			"name": "Janus",
+			"version": _read_version_file(),
+			"engine": str(Engine.get_version_info().get("string", "")),
+			"platform": OS.get_name(),
+		},
+		"profile": {
+			"id": profile_id,
+			"player_level": player_level,
+			"player_xp": player_xp,
+			"roster_count": roster.size(),
+			"roster": roster_lines,
+			"last_result": last_result,
+			"last_result_cause": last_result_cause,
+			"mission_started": mission_started,
+			"onboarding": onboarding_state(),
+		},
+		"storage": status,
+		"journal_entry_count": journal_entries.size(),
+		"recent_journal": recent_journal,
+		"save_state": {
+			"last_save_ok": last_save_ok,
+			"last_save_message": last_save_message,
+		},
+	}
+
+
+func export_diagnostics() -> Dictionary:
+	var report := build_diagnostics_report()
+	var base_dir := "user://"
+	if save_service != null:
+		base_dir = save_service.save_path.get_base_dir()
+		if base_dir.is_empty():
+			base_dir = "user://"
+	if not base_dir.ends_with("/"):
+		base_dir += "/"
+	var stamp := Time.get_datetime_string_from_system(true).replace(":", "").replace("-", "").replace("T", "-")
+	var path := "%sdiagnostics-%s.json" % [base_dir, stamp]
+	var suffix := 1
+	while FileAccess.file_exists(path):
+		path = "%sdiagnostics-%s-%d.json" % [base_dir, stamp, suffix]
+		suffix += 1
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		return {
+			"ok": false,
+			"path": "",
+			"absolute_path": "",
+			"message": "Could not write diagnostics file.",
+			"report": report,
+		}
+	file.store_string(JSON.stringify(report, "  ", true))
+	file.close()
+	return {
+		"ok": true,
+		"path": path,
+		"absolute_path": ProjectSettings.globalize_path(path),
+		"message": "Diagnostics exported locally. Nothing was uploaded.",
+		"report": report,
+	}
+
+
+func _read_version_file() -> String:
+	var version_path := ProjectSettings.globalize_path("res://VERSION")
+	if not FileAccess.file_exists(version_path):
+		return "dev"
+	var file := FileAccess.open(version_path, FileAccess.READ)
+	if file == null:
+		return "dev"
+	var version := file.get_as_text().strip_edges()
+	file.close()
+	return version if version != "" else "dev"

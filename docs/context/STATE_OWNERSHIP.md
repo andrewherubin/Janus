@@ -1,6 +1,6 @@
 # State Ownership - Janus
 
-**Last updated:** 2026-12-26
+**Last updated:** 2026-12-27
 
 ## Ownership Rules (Design Invariants)
 
@@ -14,7 +14,8 @@
 | Ambient battle state (hotspots, squads, members, casualties) | Host | `BattlefieldRules` deterministic state stepped on host/solo; compact net snapshots applied by clients (never stepped on clients); ambient actors never count for objectives or damage players (friendly fire disabled) |
 | Assault capture / optional defense phase / bonus flag | Host | Local garrison clear + hold-E capture; defense accept/wave progression/repel host-authoritative; bonus applied once by idempotent `extract_all` and replicated through snapshot/extract RPCs |
 | Session membership | Host | Host + up to 6 clients; late joins rejected after mission start |
-| Save file | Local player | Local filesystem only; atomic writes with backups; no cloud/telemetry |
+| Save file / profile / local settings / onboarding flags | Local player | Local filesystem only; atomic writes with backups; single local profile per PC (new/delete/restore/archive local actions); no cloud/telemetry |
+| Diagnostics report / export | Local player | Generated from local profile/save/journal/save-status only; written to `user://diagnostics-*.json`; no uploads |
 
 ## Implementation Mapping
 
@@ -27,7 +28,9 @@
 | Progression, mission rewards, player XP/levels, specialization unlocks | `game/src/core/progression.py` | `game/tests/unit/core/test_mission_rewards.py`, `game/tests/integration/core/test_paper_loop.py` |
 | Session membership/lock-in/host loss | `game/src/net/transport.py`, `game/src/net/session_net.gd` | Pure host-authoritative model + real Godot ENet LAN session wrapper (basic transform/snapshot sync; full replication/reconnect pending) |
 | Local save/logging | `game/src/platform_services/`, `game/src/app/save_service.gd` | Local filesystem only; Godot client uses `user://` |
-| Screen flow | `game/src/app/main.py`, `game/src/ui/*.gd` | Pure model + runnable Godot screens (Boot/Hub/Armory/Lobby/Mission/Results/Settings) |
+| Screen flow | `game/src/app/main.py`, `game/src/ui/*.gd` | Pure model + runnable Godot screens (Boot/Hub/Armory/Lobby/Mission/Results/Settings/Profile) plus reusable onboarding/field-manual overlay |
+| Onboarding/help copy + pure hint/state rules | `game/src/rules/story_copy.gd`, `game/src/rules/onboarding_rules.gd`, `game/src/rules/contextual_help.gd`, `game/src/ui/onboarding_overlay.gd` | Central company voice, persisted onboarding transitions, rate-limited in-mission hints |
+| Local profile/save management + diagnostics | `game/src/app/save_service.gd`, `game/src/app/game_state.gd`, `game/src/ui/profile.gd` | Backup listing/validity recovery, archive/reset/delete/restore, load/save status, journal summary, local-only diagnostics export |
 | Shared map/site layout, elevation + mission binding | `game/data/maps.json`, `game/data/missions.json`, `game/src/app/content_service.gd`, `game/src/rules/mission_layout.gd`, `game/src/rules/terrain_height.gd`, `game/src/ui/mission.gd` | Active contract resolves its map/site/weather/assault/defense layout and deterministic terrain heights; Python validation is strict, legacy 120 m flat fallback retained if maps content is missing |
 | Living two-sided battlefield rules + LOD runtime | `game/src/rules/battlefield_rules.gd`, `game/src/ui/battlefield_runtime.gd` | Pure deterministic seeded sector/hotspot simulation (4 sites + crossroads, 20 squads, 60 combatants) with capture/reinforce events, compact net snapshot; runtime actor LOD within 205 m (max 2 sectors/24 actors), capped corpses/FX, host snapshot RPC |
 
