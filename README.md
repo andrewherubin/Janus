@@ -62,19 +62,25 @@ Current early-build notes:
 - Co-op is real ENet LAN play (host/join/lock-in/start in Lobby; 1 host + up to 6 clients). Matchmaking,
   reconnect, and full-gameplay replication are not implemented yet; automated
   headless ENet smoke passes, while a manual 2-PC LAN check is still pending.
-- Character/weapon animation, UI, and environment polish are still in progress;
-  audio/SFX/music is not included yet, and Settings currently covers mouse
-  sensitivity and fullscreen only (no key rebinding/volume/FOV/etc.).
-  Per-weapon recoil/spread, real projectile ballistics (speed/gravity drag/
-  travel-time hits, no hitscan), body-zone hitboxes, data-driven fire modes
-  (`single`/`burst`/`auto`, B cycles), reserve ammo pools/partial reloads and
-  burst cadence are implemented and tested; manual feel/visual tuning is still
-  pending. Enemy AI uses bounded local aggro/leash, telegraphed deterministic
-  fire, role profiles (infantry/leader/gunner), perception states, local cover
-  peek/advance/regroup and suppression, but still has no NavMesh/pathfinding,
-  squad pathing, destructible cover or enemy projectile ballistics. Runtime
-  co-op revive does not yet enforce the canonical Support-only/health-cost
-  rules. Equipment/inventory/economy is not implemented.
+- Character/weapon animation, UI, and environment polish are still in progress.
+  A locally generated synthetic audio pass (52 WAVs: per-weapon/enemy fire,
+  reloads, impacts, whiz-by, footsteps/jump/land, UI/cues, ambient beds and
+  muted music layers), pooled 2D/3D audio manager, radio subtitles toggle and
+  persisted settings (Master/Music/SFX/Ambient/UI volumes + mute, sensitivity,
+  invert-Y, FOV, fullscreen, VSync, high-contrast UI, reduced motion, rebindable
+  primary keys) are implemented and tested; manual listening QA, recorded
+  foley/VO, resolution/quality presets, UI scale and subtitle styling remain
+  open (see `docs/design/AUDIO.md`). Per-weapon recoil/spread, real projectile
+  ballistics (speed/gravity drag/travel-time hits, no hitscan), body-zone
+  hitboxes, data-driven fire modes (`single`/`burst`/`auto`, B cycles), reserve
+  ammo pools/partial reloads and burst cadence are implemented and tested;
+  manual feel/visual tuning is still pending. Enemy AI uses bounded local
+  aggro/leash, telegraphed deterministic fire, role profiles
+  (infantry/leader/gunner), perception states, local cover peek/advance/regroup
+  and suppression, but still has no NavMesh/pathfinding, squad pathing,
+  destructible cover or enemy projectile ballistics. Runtime co-op revive does
+  not yet enforce the canonical Support-only/health-cost rules.
+  Equipment/inventory/economy is not implemented.
 - First-run onboarding is a skippable Field Manual overlay (replayable from
   Boot, Hub and the mission pause menu) plus in-mission contextual hints.
   Profile / Saves & Diagnostics (Boot/Hub) manages the single local profile,

@@ -642,8 +642,9 @@ hardware with:
   (procedural modular character anatomy/gear was revamped 2026-12-26; CC0
   rigged base characters landed 2026-12-26, see the section below; aim/shoot/
   death clips, bone-socketed weapons and era outfit meshes remain future work).
-- Enterable hero structures, destructible cover, audio/SFX synchronized to
-  ambient battle events.
+- Enterable hero structures, destructible cover, further ambient audio layers
+  beyond the synthesized pass (manual listening QA pending; see
+  `docs/design/AUDIO.md`).
 
 ## External CC0 Environment PBR and Enterable World Pass (2026-12-26)
 
@@ -704,7 +705,7 @@ locally committed Poly Haven CC0 PBR textures/models while keeping forward-plus
   binding, building/enterability/density/clearance across all 4 missions,
   collider/doorway capsule-envelope ray checks) and
   `game/tests/unit/content/test_environment_assets.py` (29 tests: manifest
-  validator branches + committed manifest). Combined main GDScript suite 348 tests / 39 files (includes battlefield, rigged-character, enemy-combat quality pass and combined spawn-clearance coverage).
+  validator branches + committed manifest). Combined main GDScript suite 401 tests / 48 files (includes battlefield, rigged-character, enemy-combat quality pass and combined spawn-clearance coverage).
   Temporary engine probes verified a real CharacterBody3D capsule steps up the
   ramp through the doorway onto the floor, stops at side walls, and is blocked
   by solid props; Forward+ screenshots reviewed for exteriors/interiors/dense
@@ -814,4 +815,4 @@ ceiling, and cyborg/sci-fi/mannequin-base stand-ins were rejected. Seven CC0
 - **Tests:** `character_asset_library_test.gd` (6),
   `mercenary_model_preview_test.gd` (7), updated character/material/mission/
   model/UI tests, Python identity/roster migration tests with `origin_era`;
-  combined suite **348 GDScript tests / 39 files**.
+  combined suite **401 GDScript tests / 48 files**.

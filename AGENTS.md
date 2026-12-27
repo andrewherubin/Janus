@@ -24,11 +24,16 @@ Read it fully before editing. If instructions conflict, the stricter rule wins.
   session flow, GDScript test suite, ENet smoke, hidden-window updater/relaunch,
   versioned release build/verify + checksum/manifest-verified
   installer/updater flow with backup/rollback, local QA/save diagnostics helper
-  (`tools/playtest_check.py`), and truthful playtest/release docs.
+  (`tools/playtest_check.py`), first-run Field Manual/contextual help + Profile
+  / Saves & Diagnostics, combat fire modes/reserve reloads + local role/cover/
+  suppression AI, and a locally generated audio pass (buses/pools/ambient/music/
+  cues + persisted volume/FOV/invert-Y/fullscreen/VSync/high-contrast/reduced-
+  motion/subtitles/keybinding settings), and truthful playtest/release docs.
 - **Not implemented (yet):** full ENet gameplay replication/reconnect,
-  advanced enemy AI/pathfinding/cover, matchmaking, audio/music, tutorial/
-  onboarding, equipment/inventory economy, runtime revive parity, settings
-  depth/accessibility options, runtime flags, debug overlay, JSON Schema files,
+  advanced enemy AI/pathfinding/cover, matchmaking, equipment/inventory economy,
+  runtime revive parity, resolution/quality/UI-scale/subtitle-style/full-axis
+  settings depth, recorded foley/voice-over audio and manual listening QA,
+  separate 3D training range, runtime flags, debug overlay, JSON Schema files,
   and GDScript/Godot coverage tooling. See `docs/KNOWN_ISSUES.md` and
   `docs/V1_BACKLOG.md` for current status.
 - `game/src/ui/`, `game/src/rules/`, `game/assets/models/`, and
@@ -50,6 +55,7 @@ game/src/rules/             GDScript rules/data classes for the Godot runtime
 game/assets/models/         Generated 54-model OBJ + MTL 3D asset set
 game/assets/environment/    Committed CC0 PBR environment textures/models
 game/assets/characters/     Committed CC0 rigged character GLBs
+game/assets/audio/          Generated diagnostic WAV SFX/music/ambience
 project.godot               Godot 4.8 project root (main scene: Boot)
 game/data/                  validated JSON content (eras, weapons, enemies, maps, missions)
 game/tests/unit/            isolated unit tests

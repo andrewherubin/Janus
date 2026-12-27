@@ -77,7 +77,7 @@ Creates `.venv`, installs `tools/requirements.txt` (`pytest`, `coverage`),
 runs static verification, and creates the windowless desktop shortcut.
 `update.cmd` runs `update.ps1` in a visible console for manual/dev updates.
 
-## Controls (default, not yet rebindable)
+## Controls (defaults; primary keys rebindable in Settings)
 
 | Input | Action |
 |---|---|
@@ -94,10 +94,15 @@ runs static verification, and creates the windowless desktop shortcut.
 | `H` | Toggle HUD visibility (in mission) |
 | `Esc` | Pause / menu (in mission) |
 
-Not implemented yet: key rebinding, volume controls, FOV, resolution/vsync,
-graphics-quality toggles, subtitles, UI scale, reduced-motion and
-high-contrast options. Settings currently persist mouse sensitivity and
-fullscreen in the local profile.
+Settings persist in the local profile: Master/Music/SFX/Ambient/UI volume
+sliders (0-100) with live preview and mute-all, mouse sensitivity (0.05-2.00),
+invert-Y, FOV (65-100, ADS-scaled), fullscreen, VSync, high-contrast UI,
+reduced motion (menu fade skip + 0.35x mission camera/weapon motion), radio
+subtitles toggle, and click-to-capture primary-key rebinding for move
+forward/back/left/right, interact, crouch, sprint and jump (Esc cancels,
+Reset Keys restores defaults). Remaining gaps: resolution/quality presets,
+subtitle size/background, UI scale, full axis/gamepad rebinding and manual
+visual QA.
 
 ## First-run flow
 
@@ -223,9 +228,12 @@ These items cannot be fully automated and need a human pass. Record build
       also trigger a jump.
 - [ ] `H` hides/shows HUD; HUD remains readable at 1280x720, 1600x900, and
       1920x1080 without clipping into markers.
-- [ ] Settings: mouse sensitivity and fullscreen toggle/save persist across
-      relaunch; unsaved status is clear. (Missing volume/rebinding/FOV/etc.
-      are known gaps, not regressions.)
+- [ ] Settings: volume sliders/mute with live preview, mouse sensitivity,
+      invert-Y, FOV, fullscreen, VSync, high-contrast UI, reduced motion,
+      radio subtitles toggle, key rebinding (click-to-capture, Esc cancel,
+      Reset Keys) and save/unsaved status persist across relaunch. Record
+      any missing resolution/quality/UI-scale/subtitle-style/gamepad option
+      as a known gap, not a regression.
 
 ### 2. Movement, combat, and mission loop
 
@@ -338,19 +346,26 @@ been measured yet.
       low-health vignette, hit markers, and event feed.
 - [ ] Windowed/fullscreen toggle behaves on the target monitor (including
       alt-tab/focus loss); 16:9 aspect is supported.
-- [ ] Colorblind/reduced-motion/subtitle/UI-scale options are **not
-      implemented** in this build; record any additional readability issue
-      with a screenshot.
+- [ ] High-contrast UI, reduced motion, radio subtitles toggle and primary-key
+      rebinding are implemented; verify them in menus/mission. UI scale,
+      subtitle size/background, colorblind-palette support and full gamepad
+      navigation are **not implemented**; record any additional readability
+      issue with a screenshot.
 
-### 8. Listening QA (audio; blocked until audio lands)
+### 8. Listening QA (audio; manual sign-off pending)
 
-No audio/music/SFX is present in this build. Once implemented, run a
-listening pass for weapon fire/reload/empty, footsteps/movement/landing,
-surface impacts, enemy fire/aim cues, ambient war soundscape, music
-transitions, radio/command barks with subtitles, UI sounds, spatial
-panning/attenuation, clipping, ducking, and volume/mute persistence. Until
-then, verify there are no placeholder/error audio warnings in the log and note
-"audio absent (known gap)" in playtest results.
+This build includes a locally generated synthetic audio pass (52 mono WAVs:
+weapon/enemy fire, reloads/bolt/empty/ADS, surface impacts, whiz-by,
+footsteps/jump/land, UI/cues, ambient beds, muted music layers/stings) wired
+through Master/Music/SFX/Ambient/UI buses and pooled 2D/3D players. It is not
+recorded foley or voice-over, and manual listening QA has **not** been signed
+off yet. Run a listening pass for weapon fire/reload/empty, footsteps/movement/
+landing, surface impacts, enemy fire/aim cues, ambient war soundscape, music
+transitions, `RADIO: ...` subtitle lines with the subtitles toggle on/off,
+UI sounds, spatial panning/attenuation, clipping, pause/focus ducking, and
+volume/mute persistence; check the log for audio/import warnings. Record
+"synthetic audio pass reviewed" or specific gaps in playtest results (see also
+`docs/design/AUDIO.md`).
 
 ## Bug reports
 

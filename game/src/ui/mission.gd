@@ -16,6 +16,16 @@ const DEFENSE_ACCEPT_HOLD := 1.2
 const DEFENSE_WAVE_LEASH := 76.0
 const DEFENSE_PROGRESS_INDEX := 997
 var _mouse_sensitivity := 0.002
+var _invert_y := false
+var _base_fov := 75.0
+var _reduced_motion := false
+var _audio_state_timer := 0.0
+var _combat_audio_timer := 0.0
+var _footstep_variant := 0
+var _low_ammo_warned := false
+var _assault_radio_played := false
+var _objective_radio_played := false
+var _revive_radio_pending := false
 const SHOOT_RANGE := 80.0
 const CONTACT_DAMAGE_COOLDOWN := 0.75
 const MAX_ACTIVE_PROJECTILES := 96
@@ -322,6 +332,7 @@ func _ready() -> void:
 			rpc_id(1, "_request_snapshot")
 	_hit_feedback = "Briefing: seize the position, extract immediately or hold it for a bonus."
 	_build_briefing_overlay()
+	_setup_audio()
 	_apply_mouse_mode()
 	_refresh_hud()
 
@@ -345,6 +356,9 @@ func _notification(what: int) -> void:
 
 func _on_window_focus_changed(focused: bool) -> void:
 	_window_focused = focused
+	var audio_manager := _audio()
+	if audio_manager != null and audio_manager.has_method("set_window_focused"):
+		audio_manager.call("set_window_focused", focused)
 	_apply_mouse_mode()
 
 
@@ -375,6 +389,7 @@ func _mark_leaving() -> void:
 	_queued_shot = false
 	_sprint_fire_delay = 0.0
 	_clear_jump_timers()
+	_stop_mission_audio()
 	_apply_mouse_mode()
 
 
@@ -428,7 +443,10 @@ func _input(event: InputEvent) -> void:
 			if _gameplay_mouse_active():
 				if mb.pressed:
 					_ensure_mouse_capture()
+				var was_aiming := _aiming
 				_aiming = mb.pressed and not _is_local_player_dead()
+				if _aiming and not was_aiming:
+					_play_audio("ads_in")
 				_mark_input_handled()
 			else:
 				_aiming = false
@@ -475,7 +493,8 @@ func _apply_mouse_look(relative: Vector2) -> void:
 		return
 	var sens := _mouse_sensitivity * lerpf(1.0, ADS_SENSITIVITY_SCALE, clampf(_aim_blend, 0.0, 1.0))
 	_player.rotate_y(-relative.x * sens)
-	var pitch := _camera_pivot.rotation.x - relative.y * sens
+	var vertical_sign := -1.0 if _invert_y else 1.0
+	var pitch := _camera_pivot.rotation.x - relative.y * sens * vertical_sign
 	_camera_pivot.rotation.x = clamp(pitch, deg_to_rad(-75), deg_to_rad(75))
 	_mouse_sway = Vector2(
 		clampf(_mouse_sway.x + relative.x, -26.0, 26.0),
@@ -529,6 +548,10 @@ func _tick_bleedout_display(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if _player == null:
 		return
+	_audio_state_timer += delta
+	if _audio_state_timer >= 0.25:
+		_update_mission_audio(_audio_state_timer)
+		_audio_state_timer = 0.0
 	_mission_clock += delta
 	_tick_contextual_hints(delta)
 	var jump_edge := _update_jump_edge(Input.is_action_pressed("jump"))
@@ -575,6 +598,8 @@ func _physics_process(delta: float) -> void:
 		_reload_remaining = maxf(0.0, _reload_remaining - delta)
 		if _reload_remaining <= 0.0:
 			_finish_reload()
+			_low_ammo_warned = false
+			_play_audio("bolt_cycle")
 			_notify_feedback("Reloaded.", MissionHudScript.COLOR_MUTED)
 	_update_objective_interaction(delta)
 	_update_feedback_fx(delta)
@@ -662,6 +687,7 @@ func _step_jump(delta: float, jump_edge: bool, on_floor: bool) -> bool:
 	if launched:
 		_jump_buffer = 0.0
 		_coyote_timer = 0.0
+		_play_audio("jump_gear")
 	return launched
 
 
@@ -727,6 +753,8 @@ func _update_camera_motion(delta: float) -> void:
 	var on_floor := _player != null and _player.is_on_floor()
 	if _player != null and on_floor and not _was_on_floor:
 		_landing_dip = minf(_landing_dip, MovementRules.landing_dip_impulse(_last_fall_speed))
+		if _last_fall_speed > 0.5:
+			_play_audio("land_thud")
 	_landing_dip = MovementRules.recover_landing_dip(_landing_dip, delta)
 	_was_on_floor = on_floor
 	var active := not _pause_active and not _briefing_active and not _is_local_player_dead()
@@ -760,12 +788,17 @@ func _update_camera_motion(delta: float) -> void:
 		_view_prev_position_valid = true
 	else:
 		_view_prev_position_valid = false
+	var prev_phase := float(_view_motion.get("phase", 0.0))
 	var frame := ViewMotionRules.step(_view_motion, delta, sample)
 	_view_motion = frame.get("state", _view_motion)
-	var offset: Vector3 = frame.get("position", Vector3.ZERO)
-	var view_rotation: Vector3 = frame.get("rotation", Vector3.ZERO)
+	var new_phase := float(_view_motion.get("phase", 0.0))
+	if active and on_floor and new_phase != prev_phase and floorf(prev_phase / PI) != floorf(new_phase / PI):
+		_play_footstep_audio()
+	var motion_scale := 0.35 if _reduced_motion else 1.0
+	var offset: Vector3 = (frame.get("position", Vector3.ZERO) as Vector3) * motion_scale
+	var view_rotation: Vector3 = (frame.get("rotation", Vector3.ZERO) as Vector3) * motion_scale
 	_bob_time = float(_view_motion.get("phase", 0.0)) * 2.0
-	_bob_amount = float(frame.get("stride_amplitude", 0.0))
+	_bob_amount = float(frame.get("stride_amplitude", 0.0)) * motion_scale
 	if _camera != null:
 		_camera.position = Vector3(offset.x, offset.y + _landing_dip, offset.z)
 		_camera.rotation = view_rotation
@@ -6965,6 +6998,7 @@ func _build_players() -> void:
 			_camera.current = true
 			_camera.near = CAMERA_NEAR_PLANE
 			_camera.far = 3800.0
+			_camera.fov = _base_fov
 			_recoil_pivot.add_child(_camera)
 			mesh.visible = false
 			name_label.visible = false
@@ -7520,6 +7554,9 @@ func _dismiss_briefing() -> void:
 		_briefing_layer = null
 	_apply_mouse_mode()
 	_sync_hud_visibility()
+	_play_audio("ui_confirm")
+	_radio_message("Command: Objective live. Good hunting.")
+	_update_mission_audio(0.0)
 
 
 func _toggle_pause_menu() -> void:
@@ -7535,6 +7572,9 @@ func _open_pause_menu() -> void:
 	_pause_active = true
 	_pause_help = null
 	_aiming = false
+	var audio_manager := _audio()
+	if audio_manager != null and audio_manager.has_method("set_paused"):
+		audio_manager.call("set_paused", true)
 	_apply_mouse_mode()
 	_sync_hud_visibility()
 	_pause_layer = CanvasLayer.new()
@@ -7645,6 +7685,9 @@ func _close_pause_menu(recapture: bool = true) -> void:
 	if not _pause_active:
 		return
 	_pause_active = false
+	var audio_manager := _audio()
+	if audio_manager != null and audio_manager.has_method("set_paused"):
+		audio_manager.call("set_paused", false)
 	_pause_help = null
 	if _pause_layer != null:
 		_pause_layer.queue_free()
@@ -7720,7 +7763,9 @@ func _update_feedback_fx(delta: float) -> void:
 		_camera.near = lerpf(CAMERA_NEAR_PLANE, ads_near, clampf(_aim_blend, 0.0, 1.0))
 	if _camera != null and not local_dead:
 		var ads_fov := float(_weapon_pose.get("ads_fov", 52.0))
-		var target_fov := lerpf(BASE_CAMERA_FOV, ads_fov, _aim_blend)
+		var fov_scale := _base_fov / BASE_CAMERA_FOV
+		var scaled_ads_fov := clampf(ads_fov * fov_scale, 20.0, _base_fov)
+		var target_fov := lerpf(_base_fov, scaled_ads_fov, _aim_blend)
 		_camera.fov = lerpf(_camera.fov, target_fov, clampf(delta * 12.0, 0.0, 1.0))
 	if _crosshair_label != null:
 		var reticle := MissionHudScript.reticle_state(
@@ -8147,11 +8192,18 @@ func _spawn_defense_wave(wave_idx: int) -> void:
 		specs.append({"index": idx, "id": enemy_id, "pos": spawn_pos, "role": "counterattack"})
 	_defense_wave_enemies = new_indices
 	_defense_wave_delay = 0.0
+	_combat_audio_timer = 6.0
 	_notify_feedback(
 		"Counterattack wave %d/%d incoming: %d hostiles!" % [wave_idx + 1, _defense_waves.size(), count],
 		MissionHudScript.COLOR_RUST
 	)
 	_show_banner("COUNTERATTACK %d/%d" % [wave_idx + 1, _defense_waves.size()], MissionHudScript.COLOR_RUST)
+	_play_audio("wave_warning")
+	_radio_message(
+		"Counterattack wave %d of %d inbound. Hold the position!" % [wave_idx + 1, _defense_waves.size()],
+		MissionHudScript.COLOR_RUST
+	)
+	_update_mission_audio(0.0)
 	_broadcast_defense_state(specs)
 
 
@@ -8181,6 +8233,9 @@ func _update_defense(delta: float) -> void:
 		MissionHudScript.COLOR_OLIVE
 	)
 	_show_banner("POSITION HELD  |  +%d%% XP BONUS" % _defense_bonus_percent_int(), MissionHudScript.COLOR_OLIVE)
+	_play_audio("extraction_chime")
+	_radio_message("Position held. Bonus secured. Proceed to exfil.", MissionHudScript.COLOR_OLIVE)
+	_update_mission_audio(0.0)
 	_broadcast_defense_state()
 
 
@@ -8924,6 +8979,15 @@ func _enemy_fire_shot(enemy: Dictionary, pos: Vector3, dist: float, dir: Vector3
 			_suppression_feedback()
 	_spawn_muzzle_puff(from_pos + dir * 0.8)
 	_spawn_shot_fx(from_pos, target, hit, false)
+	_combat_audio_timer = 5.0
+	var enemy_id := str(enemy.get("id", "german_soldier"))
+	if _is_finite_vec3(from_pos):
+		_play_audio_at(AudioRules.enemy_fire_sound(enemy_id), from_pos, 0.0)
+	if hit:
+		if _player != null and _is_finite_vec3(target):
+			_play_audio_at("impact_thud", target, -2.0)
+	else:
+		_play_audio_at(AudioRules.whiz_sound(int(enemy.get("index", 0))), target, 0.0)
 	enemy["recoil"] = 1.0
 	var muzzle_node := enemy.get("muzzle") as MeshInstance3D
 	if muzzle_node != null:
@@ -9026,11 +9090,23 @@ func _host_apply_player_damage(peer_id: int, damage: int) -> void:
 @rpc("authority", "reliable")
 func _apply_player_state(peer_id: int, hp: int, state: String, bleedout: float = 0.0) -> void:
 	var old_hp := int(_player_hp_by_peer.get(peer_id, hp))
+	var old_state := str(_player_state_by_peer.get(peer_id, "alive"))
 	_player_hp_by_peer[peer_id] = maxi(0, hp)
 	_player_state_by_peer[peer_id] = state
 	_player_bleedout_by_peer[peer_id] = bleedout
-	if peer_id == multiplayer.get_unique_id() and hp < old_hp:
+	var local_id := 1
+	if is_inside_tree() and multiplayer != null:
+		local_id = multiplayer.get_unique_id()
+	if peer_id == local_id and hp < old_hp:
 		_damage_flash = 1.0
+	if peer_id == local_id and state != old_state:
+		if state == "downed":
+			_radio_message("You are down! Hold out for a revive.", MissionHudScript.COLOR_RUST)
+			_play_audio("impact_thud")
+		elif state == "dead":
+			_radio_message("Operative down.", MissionHudScript.COLOR_RUST)
+		elif old_state == "downed" and state == "alive":
+			_radio_message("Revived. Back on your feet.", MissionHudScript.COLOR_OLIVE)
 	_refresh_hud()
 
 
@@ -9176,14 +9252,26 @@ func _mission_setting() -> String:
 
 
 func _apply_runtime_settings() -> void:
-	var settings: Dictionary = GameState.profile.get("settings", {})
+	var settings: Dictionary = AudioRules.normalize_settings(GameState.profile.get("settings", {}))
 	var sens := float(settings.get("mouse_sensitivity", 1.0))
-	_mouse_sensitivity = 0.002 * clampf(sens, 0.05, 2.0)
-	var fullscreen := bool(settings.get("fullscreen", false))
-	if fullscreen:
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
-	else:
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	_mouse_sensitivity = 0.002 * clampf(sens, AudioRules.SENS_MIN, AudioRules.SENS_MAX)
+	_invert_y = bool(settings.get("invert_y", false))
+	_base_fov = clampf(float(settings.get("fov", AudioRules.FOV_DEFAULT)), AudioRules.FOV_MIN, AudioRules.FOV_MAX)
+	_reduced_motion = bool(settings.get("reduced_motion", false))
+	if DisplayServer.get_name() != "headless":
+		var fullscreen := bool(settings.get("fullscreen", true))
+		if fullscreen:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		else:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		DisplayServer.window_set_vsync_mode(
+			DisplayServer.VSYNC_ENABLED if bool(settings.get("vsync", true)) else DisplayServer.VSYNC_DISABLED
+		)
+	var audio_manager := _audio()
+	if audio_manager != null and audio_manager.has_method("apply_settings"):
+		audio_manager.call("apply_settings", settings)
+	if _camera != null:
+		_camera.fov = _base_fov
 
 
 const MODEL_DIR := "res://game/assets/models/"
@@ -10096,6 +10184,7 @@ func _start_reload() -> void:
 	if _reload_remaining > 0.0:
 		return
 	if _ammo_in_mag >= _magazine_size:
+		_play_audio("empty_click", -4.0)
 		_notify_feedback("Magazine full.", MissionHudScript.COLOR_MUTED)
 		return
 	if _reserve_initialised and _reserve_ammo <= 0:
@@ -10104,6 +10193,7 @@ func _start_reload() -> void:
 	_queued_shot = false
 	_burst_remaining = 0
 	_reload_remaining = maxf(0.1, _reload_time)
+	_play_audio(AudioRules.reload_sound(_weapon_id))
 	if _is_net_mode() and not multiplayer.is_server():
 		rpc_id(1, "_request_reload_rpc")
 	_notify_feedback("Reloading...", MissionHudScript.COLOR_MUTED)
@@ -10132,6 +10222,7 @@ func _shoot() -> void:
 	if _fire_cooldown > 0.0:
 		return
 	if _ammo_in_mag <= 0:
+		_play_audio("empty_click")
 		if _reserve_initialised and _reserve_ammo <= 0:
 			_notify_feedback("Out of ammo - no reserve.", MissionHudScript.COLOR_AMBER)
 		else:
@@ -10151,8 +10242,14 @@ func _fire_round() -> void:
 	var params := _runtime_weapon_params()
 	_fire_cooldown = maxf(0.05, _fire_rate)
 	_ammo_in_mag -= 1
+	_play_audio(AudioRules.weapon_sound(_weapon_id))
+	_combat_audio_timer = 5.0
+	_audio_state_timer = 0.25
 	if _ammo_in_mag <= 0 and _burst_remaining > 0:
 		_burst_remaining = 0
+	if _ammo_in_mag <= maxi(1, int(_magazine_size / 4.0)) and _ammo_in_mag > 0 and not _low_ammo_warned:
+		_low_ammo_warned = true
+		_radio_message("Ammo low. Reload when able.", MissionHudScript.COLOR_AMBER)
 	_muzzle_flash_timer = 0.055
 	var kick := float(_weapon_pose.get("kick", 0.10))
 	if _muzzle_flash != null:
@@ -10323,6 +10420,8 @@ func _host_spawn_shot(
 ) -> Array:
 	var params := CombatBallistics.weapon_params(weapon_dict)
 	var weapon := WeaponData.from_config(weapon_dict)
+	if shooter_peer != _local_peer_id() and _is_finite_vec3(origin):
+		_play_audio_at(AudioRules.weapon_sound(str(weapon_dict.get("id", ""))), origin, -2.0)
 	var pellet_count := maxi(1, int(params.get("pellet_count", 1)))
 	var base_roll := CombatRules.calculate_base_damage(weapon, _rng)
 	var base_damage := base_roll
@@ -10355,6 +10454,8 @@ func _has_client_projectiles(shot_id: int) -> bool:
 func _spawn_visual_shot(shot_id: int, shooter_peer: int, weapon_id: String, origin: Vector3, directions: Array) -> void:
 	if _has_client_projectiles(shot_id):
 		return
+	if shooter_peer != _local_peer_id() and _is_finite_vec3(origin):
+		_play_audio_at(AudioRules.weapon_sound(weapon_id), origin, -2.0)
 	var weapon_dict := _content.get_weapon(weapon_id)
 	if weapon_dict.is_empty():
 		weapon_dict = _weapon_config_for_peer(shooter_peer)
@@ -11169,6 +11270,9 @@ func _update_proximity() -> void:
 	_near_assault = false
 	if _player != null and not _layout.is_empty():
 		_near_assault = _flat_distance_2d(_player.global_position, _assault_position()) <= _assault_radius() + 2.0
+	if _near_assault and not _assault_radio_played:
+		_assault_radio_played = true
+		_radio_message("Command: Garrison in sight. Clear the position.", MissionHudScript.COLOR_AMBER)
 
 
 func _is_player_near(area: Area3D) -> bool:
@@ -11226,6 +11330,8 @@ func _host_revive_player(target_peer_id: int) -> void:
 	_player_state_by_peer[target_peer_id] = "alive"
 	_player_hp_by_peer[target_peer_id] = PLAYER_REVIVE_HP
 	_player_bleedout_by_peer[target_peer_id] = 0.0
+	_play_audio("hold_progress_chime")
+	_radio_message("Revive complete. Back in the fight.", MissionHudScript.COLOR_OLIVE)
 	rpc("_apply_player_state", target_peer_id, PLAYER_REVIVE_HP, "alive", 0.0)
 	_apply_player_state(target_peer_id, PLAYER_REVIVE_HP, "alive", 0.0)
 
@@ -11266,6 +11372,7 @@ func _update_objective_interaction(delta: float) -> void:
 			_objective_progress = 0.0
 			_objective_progress_index = 999
 			_objective_progress_target = target
+			_play_audio("hold_progress_chime", -2.0)
 		_objective_progress += delta
 		if _objective_progress >= target:
 			_objective_progress = 0.0
@@ -11330,6 +11437,8 @@ func _complete_objective(obj: ObjectiveData, index: int) -> void:
 
 
 func _perform_extract() -> void:
+	_play_audio("extraction_chime")
+	_radio_message("Exfil confirmed. Extracting.", MissionHudScript.COLOR_OLIVE)
 	if _is_net_mode():
 		if multiplayer.is_server():
 			_host_request_extract(multiplayer.get_unique_id())
@@ -11354,6 +11463,9 @@ func _mark_objective_complete(index: int) -> void:
 		return
 	var marker := _objective_markers[index]
 	_show_banner("OBJECTIVE COMPLETE", MissionHudScript.COLOR_OLIVE)
+	_play_audio("hold_progress_chime")
+	_radio_message("Objective complete. Continue to exfil.", MissionHudScript.COLOR_OLIVE)
+	_update_mission_audio(0.0)
 	var spinner := marker.get_node_or_null("Spinner")
 	if spinner == null:
 		return
@@ -12386,6 +12498,9 @@ func _spawn_impact_fx(pos: Vector3, enemy_hit: bool, normal: Vector3 = Vector3.U
 		_register_transient(spark, 0.12 if head_accent else 0.09, "spark")
 		if not enemy_hit:
 			_spawn_impact_decal(pos, up)
+	var on_ground := pos.y <= _terrain_height(pos.x, pos.z) + 0.4
+	var variant_index := int(absf(pos.x * 13.7 + pos.z * 7.3 + pos.y * 3.1))
+	_play_audio_at(AudioRules.impact_sound(enemy_hit, on_ground, variant_index), pos, 0.0)
 
 
 func _spawn_death_marker(pos: Vector3, enemy_name: String) -> void:
@@ -12616,7 +12731,12 @@ func _spawn_ambient_battle_event(event: Dictionary) -> Node3D:
 		"peak_energy": (7.0 if kind == "shell" else 2.4) * scale_v,
 	}
 	_ambient_fx.append(entry)
+	var variant := _ambient_events_fired % 2
 	_ambient_events_fired += 1
+	if kind == "shell":
+		_play_audio_at("event_artillery_%d" % (variant + 1), root.position, 0.0)
+	else:
+		_play_audio_at("event_remote_gunfire_%d" % (variant + 1), root.position, 0.0)
 	return root
 
 
@@ -12693,6 +12813,107 @@ func _update_ambient_battle(delta: float) -> void:
 	if _ambient_battle_index >= _ambient_battle_plan.size() and _ambient_battle_time >= _ambient_battle_cycle:
 		_ambient_battle_time = 0.0
 		_ambient_battle_index = 0
+
+
+func _audio() -> Node:
+	var loop := Engine.get_main_loop()
+	var tree := loop as SceneTree
+	if tree == null or tree.root == null:
+		return null
+	return tree.root.get_node_or_null("AudioManager")
+
+
+func _play_audio(sound_name: String, volume_db: float = 0.0) -> void:
+	var manager := _audio()
+	if manager == null:
+		return
+	manager.call("play", sound_name, {"volume_db": volume_db})
+
+
+func _play_audio_at(sound_name: String, pos: Vector3, volume_db: float = 0.0) -> void:
+	var manager := _audio()
+	if manager == null:
+		return
+	manager.call("play_3d", sound_name, pos, {"volume_db": volume_db})
+
+
+func _stop_mission_audio() -> void:
+	var manager := _audio()
+	if manager == null:
+		return
+	if manager.has_method("set_music_state"):
+		manager.call("set_music_state", "debrief", true)
+	if manager.has_method("stop_ambient"):
+		manager.call("stop_ambient")
+
+
+func _setup_audio() -> void:
+	_play_audio("briefing_cue")
+	_update_mission_audio(0.0)
+
+
+func _subtitles_enabled() -> bool:
+	var settings := AudioRules.normalize_settings(GameState.profile.get("settings", {}))
+	return bool(settings.get("subtitles", true))
+
+
+func _radio_message(text_value: String, color: Color = Color(0.90, 0.89, 0.82, 0.95)) -> void:
+	_play_audio("radio_beep")
+	if not _subtitles_enabled():
+		return
+	if _hud != null and _hud.has_method("push_event"):
+		_hud.push_event("RADIO: %s" % text_value, color)
+
+
+func _play_footstep_audio() -> void:
+	if _player == null:
+		return
+	var sound := AudioRules.footstep_sound(_player_is_crouched(), _sprinting, _footstep_variant)
+	_footstep_variant += 1
+	var pos := _player.global_position if _player.is_inside_tree() else _player.position
+	_play_audio_at(sound, pos)
+
+
+func _update_mission_audio(delta: float) -> void:
+	_combat_audio_timer = maxf(0.0, _combat_audio_timer - delta)
+	var manager := _audio()
+	if manager == null:
+		return
+	var weather := _current_weather()
+	var rain := clampf(float(weather.get("rain_amount", 0.0)) / 360.0, 0.0, 1.0)
+	var wetness := _weather_wetness()
+	var defense_active := _defense_initialized and _defense_phase == "active"
+	var extract_ready := false
+	for obj in GameState.objectives:
+		if obj.kind == "extract" and not obj.is_completed():
+			extract_ready = _near_extraction or _defense_completed or _defense_phase == "repelled"
+			break
+	var music_state := "travel"
+	if _leaving:
+		music_state = "debrief"
+	elif defense_active:
+		music_state = "defense"
+	elif _combat_audio_timer > 0.0:
+		music_state = "combat"
+	elif extract_ready:
+		music_state = "extract"
+	elif _briefing_active:
+		music_state = "briefing"
+	if manager.has_method("set_music_state"):
+		manager.call("set_music_state", music_state, false)
+	var battle := 0.25 + 0.55 * clampf(_combat_audio_timer / 4.0, 0.0, 1.0)
+	if defense_active:
+		battle = 1.0
+	var fire_amount := 0.35 if str(weather.get("id", "")) == "dusk_ember" else 0.2
+	if manager.has_method("update_ambient"):
+		manager.call("update_ambient", {
+			"wind": 0.6 + 0.25 * wetness,
+			"rain": rain,
+			"mud": 0.25 + 0.55 * wetness,
+			"fire": fire_amount,
+			"artillery": 0.55 if _combat_audio_timer > 0.0 or defense_active else 0.32,
+			"battle": battle,
+		}, false)
 
 
 func _update_weather_fx(_delta: float) -> void:

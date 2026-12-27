@@ -10,17 +10,27 @@ playable solo and over local ENet LAN, but the following gaps are known.
 
 ## Missing or incomplete features
 
-- **Audio/music/SFX:** no weapon, movement, impact, enemy, UI, ambience,
-  music, or radio/command audio exists in this build. Settings has no volume
-  or mute controls because of this.
+- **Audio/music/SFX:** a locally generated synthetic audio pass is included
+  (52 mono WAVs covering per-weapon/enemy fire, reload/bolt/empty/ADS, surface
+  impacts, whiz-by, footsteps/jump/land, UI/cues, six ambient beds and muted
+  music layers/stings) with Master/Music/SFX/Ambient/UI buses, pooled 2D/3D
+  players, pause/focus ducking and persisted volumes/mute. It is synthetic
+  diagnostic sound, not recorded WWII foley; there is no original
+  voice-over/ally-enemy spoken barks, no insects/birds or radio-static beds,
+  ambient beds are global layers rather than placed emitters, and **manual
+  listening/spatialization/mix QA is still pending**.
 - **Onboarding/tutorial:** a skippable 9-step first-run Field Manual overlay
   (replayable from Boot/Hub/mission pause) and in-mission contextual hints are
   included; there is no separate guided 3D training range and manual onboarding
   visual QA is still pending.
-- **Settings/accessibility:** Settings only exposes mouse sensitivity and
-  fullscreen. Key rebinding, invert-Y/axis sensitivity, FOV, resolution/vsync,
-  graphics quality, subtitle sizing/background, UI scale, high-contrast, and
-  reduced-motion options are not implemented.
+- **Settings/accessibility:** Settings persists Master/Music/SFX/Ambient/UI
+  volume sliders + live preview + mute-all, mouse sensitivity, invert-Y, FOV
+  (65-100, ADS-scaled), fullscreen, VSync, high-contrast UI, reduced motion
+  (menu fade skip + 0.35x mission motion), radio subtitles toggle and
+  click-to-capture primary-key rebinding for 8 actions (Esc cancel, Reset
+  Keys). Still missing: resolution/quality presets, subtitle size/background,
+  UI scale, full axis/gamepad rebinding, colorblind-palette support and manual
+  visual/accessibility QA.
 - **Enemy AI:** local enemies use deterministic bounded aggro/leash,
   aim-telegraph ranged attacks with accuracy/burst rules, data-driven
   infantry/leader/gunner roles, perception states, local cover peek/advance,
