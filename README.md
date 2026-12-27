@@ -42,9 +42,13 @@ For a non-dev install, use the single-file installer:
   after updating.
 
 Current early-build notes:
-- Controls: WASD move, Shift sprint (forward), hold Ctrl or C to crouch, mouse look,
-  LMB shoot, RMB aim, R reload, hold E interact, Esc pause/menu. Crouching lowers the
-  camera/collision profile and slows movement; headroom blocks standing under low ceilings.
+- Controls: WASD move, Space jump, Shift sprint (forward), hold Ctrl or C to crouch, mouse look,
+  LMB shoot, RMB aim, R reload, hold E interact, Esc pause/menu. Jump is a single
+  grounded launch (no double jump or hold-to-repeat; coyote/buffer ~0.10 s) and
+  requires headroom when standing from crouch. Crouching lowers the
+  camera/collision profile and slows movement; headroom blocks standing under low
+  ceilings. Traversal uses actual-distance stride motion with subtle bounded
+  accel/strafe/turn/crouch weight and ADS-attenuated sway (no random camera shake).
 - Playable content is the WWII mission set (3 contracts); other era data exists but
 - Playable content is the WWII mission set (4 contracts across 4 mission sectors on one shared 1 km battlefield); other era data exists but has no playable missions yet.
 - Co-op is real ENet LAN play (host/join/lock-in/start in Lobby). Matchmaking,
