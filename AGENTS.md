@@ -22,8 +22,10 @@ Read it fully before editing. If instructions conflict, the stricter rule wins.
   project, menu loop, playable 3D mission loop, imported 3D models, real ENet
   LAN session flow, GDScript test suite, ENet smoke, and 2-step updater.
 - **Not implemented (yet):** full ENet gameplay replication/reconnect,
-  advanced enemy AI/pathfinding, matchmaking, audio/music, runtime flags,
-  debug overlay, JSON Schema files, and GDScript/Godot coverage tooling.
+  advanced enemy AI/pathfinding, matchmaking, runtime flags, debug overlay,
+  JSON Schema files, and GDScript/Godot coverage tooling. Synthetic generated
+  audio, audio settings and accessibility controls exist (manual listening QA
+  still pending; see `docs/design/AUDIO.md`).
 - `game/src/ui/`, `game/src/rules/`, `game/assets/models/`, and
   `project.godot` contain real implemented files. Do not replace real
   `.gd` files with stubs or documentation to simulate implementation.

@@ -642,8 +642,9 @@ hardware with:
   (procedural modular character anatomy/gear was revamped 2026-12-26; CC0
   rigged base characters landed 2026-12-26, see the section below; aim/shoot/
   death clips, bone-socketed weapons and era outfit meshes remain future work).
-- Enterable hero structures, destructible cover, audio/SFX synchronized to
-  ambient battle events.
+- Enterable hero structures, destructible cover, further ambient audio layers
+  beyond the synthesized pass (manual listening QA pending; see
+  `docs/design/AUDIO.md`).
 
 ## External CC0 Environment PBR and Enterable World Pass (2026-12-26)
 

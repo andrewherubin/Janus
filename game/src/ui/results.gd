@@ -19,6 +19,9 @@ var _return_hub_btn: Button
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_build_ui()
+	var audio_manager := UITheme._audio_manager()
+	if audio_manager != null and audio_manager.has_method("enter_result"):
+		audio_manager.call("enter_result", str(GameState.last_result))
 	var primary := _deploy_again_btn
 	if primary == null or primary.disabled:
 		primary = _return_hub_btn

@@ -55,7 +55,11 @@ Current early-build notes:
   reconnect, and full-gameplay replication are not implemented yet; automated
   headless ENet smoke passes, while a manual 2-PC LAN check is still pending.
 - Character/weapon animation, UI, and environment polish are still in progress;
-  sound/music is not included. Grounded per-weapon recoil/spread, real
+  a synthetic locally generated audio pass (52 WAVs: weapons, impacts,
+  footsteps, UI, cues, ambient beds, muted music layers) plus persisted
+  audio/video/accessibility/keybind settings are implemented and tested, while
+  manual listening QA and recorded foley/VO remain pending (see
+  `docs/design/AUDIO.md`). Grounded per-weapon recoil/spread, real
   projectile ballistics (bullet speed, gravity drop, travel-time hits, no
   hitscan), body-zone hitboxes (head/torso/arms/legs) and location damage are
   implemented and tested; manual feel/visual tuning is still pending.

@@ -130,10 +130,13 @@ Additional enforced rules:
   1.5 km outer vista terrain, real ENet LAN session flow/smoke, GDScript suite,
   and 2-step auto-relaunch updater.
 - **Planned (not present):** full ENet gameplay replication/reconnect and
-  matchmaking, advanced enemy AI/pathfinding, audio/music, runtime flags, debug
+  matchmaking, advanced enemy AI/pathfinding, runtime flags, debug
   overlay, JSON Schema files, Godot/GDScript coverage tooling, additional
   objective kinds/encounter scripts, larger multi-kilometre chunked/streamed
-  maps and vehicles (ADR-0006 deferred).
+  maps and vehicles (ADR-0006 deferred). Synthetic generated audio, pooled
+  playback, ambient/music layers, mission/UI hooks and persisted
+  audio/video/accessibility/keybind settings exist; manual listening QA,
+  recorded foley/VO and full audio mixing polish remain pending.
 
 ## Background Runtime Rules
 

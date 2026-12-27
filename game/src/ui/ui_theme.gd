@@ -68,17 +68,89 @@ static func class_color(class_type: String) -> Color:
 	return IdentityRules.class_accent(class_type)
 
 
+static func _audio_manager() -> Node:
+	var loop := Engine.get_main_loop()
+	var tree := loop as SceneTree
+	if tree == null or tree.root == null:
+		return null
+	return tree.root.get_node_or_null("AudioManager")
+
+
+static func runtime_settings() -> Dictionary:
+	var loop := Engine.get_main_loop()
+	var tree := loop as SceneTree
+	if tree == null or tree.root == null:
+		return {}
+	var game_state := tree.root.get_node_or_null("GameState")
+	if game_state == null:
+		return {}
+	var profile: Variant = game_state.get("profile")
+	if typeof(profile) != TYPE_DICTIONARY:
+		return {}
+	var raw: Variant = (profile as Dictionary).get("settings", {})
+	if typeof(raw) != TYPE_DICTIONARY:
+		return {}
+	return raw as Dictionary
+
+
+static func high_contrast_active() -> bool:
+	var raw := runtime_settings()
+	return bool(raw.get("high_contrast", false))
+
+
+static func reduced_motion_active() -> bool:
+	var raw := runtime_settings()
+	return bool(raw.get("reduced_motion", false))
+
+
+static func accessibility_text_color(color: Color) -> Color:
+	if not high_contrast_active():
+		return color
+	var high := maxf(color.r, maxf(color.g, color.b))
+	var low := minf(color.r, minf(color.g, color.b))
+	if high - low > 0.22:
+		var boosted := color.lightened(0.28)
+		boosted.a = maxf(color.a, 0.98)
+		return boosted
+	var bright := maxf(color.r, maxf(color.g, 0.94))
+	return Color(maxf(bright, 0.95), maxf(color.g, 0.96), maxf(color.b, 0.90), maxf(color.a, 0.96))
+
+
+static func _play_ui_sound(sound_name: String) -> void:
+	var manager := _audio_manager()
+	if manager != null and manager.has_method("play_ui"):
+		manager.call("play_ui", sound_name)
+
+
+static func _wire_button_sounds(button: Button, variant: String, text: String) -> void:
+	if button == null or button.has_meta("ui_sound_wired"):
+		return
+	button.set_meta("ui_sound_wired", true)
+	var click_sound := AudioRules.ui_sound_for_button(variant, text)
+	if not button.has_meta("ui_sound"):
+		button.set_meta("ui_sound", click_sound)
+	button.mouse_entered.connect(func() -> void: _play_ui_sound("ui_hover"))
+	button.pressed.connect(func() -> void: _play_ui_sound(str(button.get_meta("ui_sound", "ui_click"))))
+
+
 static func apply_theme(control: Control) -> void:
 	if control == null:
 		return
 	control.theme = build_theme()
+	var manager := _audio_manager()
+	if manager != null and manager.has_method("enter_menu"):
+		manager.call("enter_menu")
 
 
 static func build_theme() -> Theme:
 	var theme := Theme.new()
+	var text_color := accessibility_text_color(COLOR_TEXT)
+	var dim_color := accessibility_text_color(COLOR_DIM)
+	var gold_color := accessibility_text_color(COLOR_GOLD)
+	var gold_bright := accessibility_text_color(COLOR_GOLD_BRIGHT)
 	theme.default_font_size = FONT_BODY
 	theme.set_font_size("font_size", "Label", FONT_BODY)
-	theme.set_color("font_color", "Label", COLOR_TEXT)
+	theme.set_color("font_color", "Label", text_color)
 
 	var secondary := _button_style_set("secondary")
 	theme.set_stylebox("normal", "Button", secondary["normal"])
@@ -86,30 +158,30 @@ static func build_theme() -> Theme:
 	theme.set_stylebox("pressed", "Button", secondary["pressed"])
 	theme.set_stylebox("disabled", "Button", secondary["disabled"])
 	theme.set_stylebox("focus", "Button", secondary["focus"])
-	theme.set_color("font_color", "Button", secondary["fg"])
-	theme.set_color("font_hover_color", "Button", secondary["fg_hover"])
-	theme.set_color("font_pressed_color", "Button", secondary["fg_hover"])
-	theme.set_color("font_focus_color", "Button", secondary["fg_hover"])
-	theme.set_color("font_disabled_color", "Button", COLOR_DIM)
+	theme.set_color("font_color", "Button", accessibility_text_color(secondary["fg"]))
+	theme.set_color("font_hover_color", "Button", accessibility_text_color(secondary["fg_hover"]))
+	theme.set_color("font_pressed_color", "Button", accessibility_text_color(secondary["fg_hover"]))
+	theme.set_color("font_focus_color", "Button", accessibility_text_color(secondary["fg_hover"]))
+	theme.set_color("font_disabled_color", "Button", dim_color)
 	theme.set_font_size("font_size", "Button", FONT_BODY)
 
 	var line_normal := _spaced_box(Color(0.050, 0.064, 0.055, 1.0), COLOR_BORDER, 1, 5, 12, 8)
 	line_normal.shadow_color = Color(0.0, 0.0, 0.0, 0.22)
 	line_normal.shadow_size = 3
 	line_normal.shadow_offset = Vector2(0.0, 1.0)
-	var line_focus := _spaced_box(Color(0.062, 0.078, 0.064, 1.0), COLOR_GOLD, 2, 5, 12, 8)
-	line_focus.shadow_color = Color(COLOR_GOLD.r, COLOR_GOLD.g, COLOR_GOLD.b, 0.18)
+	var line_focus := _spaced_box(Color(0.062, 0.078, 0.064, 1.0), gold_color, 2, 5, 12, 8)
+	line_focus.shadow_color = Color(gold_color.r, gold_color.g, gold_color.b, 0.18)
 	line_focus.shadow_size = 4
 	theme.set_stylebox("normal", "LineEdit", line_normal)
 	theme.set_stylebox("focus", "LineEdit", line_focus)
-	theme.set_color("font_color", "LineEdit", COLOR_TEXT)
-	theme.set_color("font_placeholder_color", "LineEdit", COLOR_DIM)
-	theme.set_color("caret_color", "LineEdit", COLOR_GOLD)
+	theme.set_color("font_color", "LineEdit", text_color)
+	theme.set_color("font_placeholder_color", "LineEdit", dim_color)
+	theme.set_color("caret_color", "LineEdit", gold_color)
 	theme.set_font_size("font_size", "LineEdit", FONT_BODY)
 
-	theme.set_color("font_color", "CheckButton", COLOR_TEXT)
-	theme.set_color("font_hover_color", "CheckButton", COLOR_GOLD_BRIGHT)
-	theme.set_color("font_pressed_color", "CheckButton", COLOR_TEXT)
+	theme.set_color("font_color", "CheckButton", text_color)
+	theme.set_color("font_hover_color", "CheckButton", gold_bright)
+	theme.set_color("font_pressed_color", "CheckButton", text_color)
 	theme.set_font_size("font_size", "CheckButton", FONT_BODY)
 
 	var slider_track := _spaced_box(Color(0.11, 0.13, 0.11, 1.0), COLOR_BORDER_SOFT, 1, 4, 0, 4)
@@ -153,6 +225,9 @@ static func panel_box(
 	box.bg_color = bg
 	box.border_color = border
 	box.set_border_width_all(border_width)
+	if border_width > 0 and high_contrast_active():
+		box.border_color = Color(0.97, 0.96, 0.88, 1.0)
+		box.set_border_width_all(maxi(border_width, 2))
 	box.set_corner_radius_all(radius)
 	box.set_content_margin_all(margin)
 	box.anti_aliasing = true
@@ -316,16 +391,19 @@ static func style_button(button: Button, variant: String = "secondary", accent: 
 	button.add_theme_stylebox_override("pressed", styles["pressed"])
 	button.add_theme_stylebox_override("disabled", styles["disabled"])
 	button.add_theme_stylebox_override("focus", styles["focus"])
-	button.add_theme_color_override("font_color", styles["fg"])
-	button.add_theme_color_override("font_hover_color", styles["fg_hover"])
-	button.add_theme_color_override("font_pressed_color", styles["fg_hover"])
-	button.add_theme_color_override("font_focus_color", styles["fg_hover"])
-	button.add_theme_color_override("font_disabled_color", COLOR_DIM)
+	button.add_theme_color_override("font_color", accessibility_text_color(styles["fg"]))
+	button.add_theme_color_override("font_hover_color", accessibility_text_color(styles["fg_hover"]))
+	button.add_theme_color_override("font_pressed_color", accessibility_text_color(styles["fg_hover"]))
+	button.add_theme_color_override("font_focus_color", accessibility_text_color(styles["fg_hover"]))
+	button.add_theme_color_override("font_disabled_color", accessibility_text_color(COLOR_DIM))
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	if variant in ["card", "card_selected", "class", "class_selected"]:
 		button.add_theme_font_size_override("font_size", FONT_SMALL)
 	else:
 		button.add_theme_font_size_override("font_size", FONT_BODY)
+	if not button.has_meta("ui_sound"):
+		button.set_meta("ui_sound", AudioRules.ui_sound_for_button(variant, button.text))
+	_wire_button_sounds(button, variant, button.text)
 
 
 static func style_card_button(button: Button, selected: bool, accent: Color, class_card: bool = false) -> void:
@@ -360,7 +438,7 @@ static func make_label(
 	var label := Label.new()
 	label.text = text
 	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
+	label.add_theme_color_override("font_color", accessibility_text_color(color))
 	if wrap:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return label
@@ -813,6 +891,9 @@ static func set_label_color(label: Label, color: Color) -> void:
 static func play_entrance(control: Control, delay: float = 0.0, duration: float = 0.2) -> void:
 	# Headless/tests instantiate screens outside the tree; only animate in-game.
 	if control == null or not control.is_inside_tree():
+		return
+	if reduced_motion_active():
+		control.modulate.a = 1.0
 		return
 	control.modulate.a = 0.0
 	var tween := control.create_tween()
