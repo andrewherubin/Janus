@@ -11,7 +11,11 @@
     "vision_range": 40,
     "attack_range": 8,
     "damage": 15,
-    "spawn_rate": 0.5
+    "spawn_rate": 0.5,
+    "ai_role": "infantry",
+    "fov_degrees": 180,
+    "cover_radius": 6.0,
+    "preferred_range": 12.0
   },
   "german_sergeant": {
     "id": "german_sergeant",
@@ -25,7 +29,11 @@
     "vision_range": 50,
     "attack_range": 10,
     "damage": 20,
-    "spawn_rate": 0.3
+    "spawn_rate": 0.3,
+    "ai_role": "leader",
+    "fov_degrees": 180,
+    "cover_radius": 6.5,
+    "preferred_range": 14.0
   },
   "german_machine_gunner": {
     "id": "german_machine_gunner",
@@ -39,7 +47,11 @@
     "vision_range": 35,
     "attack_range": 15,
     "damage": 18,
-    "spawn_rate": 0.2
+    "spawn_rate": 0.2,
+    "ai_role": "gunner",
+    "fov_degrees": 180,
+    "cover_radius": 7.5,
+    "preferred_range": 18.0
   },
   "ally_soldier": {
     "id": "ally_soldier",
@@ -53,7 +65,11 @@
     "vision_range": 40,
     "attack_range": 8,
     "damage": 12,
-    "spawn_rate": 0.5
+    "spawn_rate": 0.5,
+    "ai_role": "infantry",
+    "fov_degrees": 180,
+    "cover_radius": 6.0,
+    "preferred_range": 12.0
   },
   "ally_sergeant": {
     "id": "ally_sergeant",
@@ -67,6 +83,10 @@
     "vision_range": 45,
     "attack_range": 10,
     "damage": 16,
-    "spawn_rate": 0.3
+    "spawn_rate": 0.3,
+    "ai_role": "leader",
+    "fov_degrees": 180,
+    "cover_radius": 6.5,
+    "preferred_range": 14.0
   }
 }
