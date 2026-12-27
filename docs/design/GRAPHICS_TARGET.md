@@ -909,7 +909,7 @@ ceiling, and cyborg/sci-fi/mannequin-base stand-ins were rejected. Seven CC0
 - **Tests:** `character_asset_library_test.gd` (6),
   `mercenary_model_preview_test.gd` (8), `viewmodel_quality_test.gd` (6),
   updated character/material/mission/model/UI tests, Python identity/roster
-  migration tests with `origin_era`; combined suite **461 GDScript tests / 56
+  migration tests with `origin_era`; combined suite **463 GDScript tests / 56
   files**.
 
 ## First-Person Viewmodel Realism Pass (2026-12-27)

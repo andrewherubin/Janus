@@ -72,9 +72,12 @@ anything beyond this list without adding code and passing tests.
   pose changes without rebuilds, asset-absent fallback/headless safety);
   updated `model_assets_test.gd`, `character_materials_test.gd`,
   `mercenary_visuals_test.gd`, `mercenary_model_preview_test.gd`,
-  `test_build_3d_assets.py`. Local Forward+ probes rendered all 5 weapons in
-  hip/idle, ADS, lowered, reload and firing states at 1600x900 and 1280x720 and
-  all 5 WWII mercenary arm assets. Remaining limits: source character rigs
+  `test_build_3d_assets.py`. Merged branch (`main` with #169/#170/#171) passes
+  GDScript `463 passed / 56 files` and `tools/dev.py verify`; Python suite /
+  coverage / harness / ENet smokes are re-verified in CI (`646 passed`,
+  `95.28%` branch coverage on the combined tree). Local Forward+ probes
+  rendered all 5 weapons in hip/idle, ADS, lowered, reload and firing states at
+  1600x900 and 1280x720 and all 5 WWII mercenary arm assets. Remaining limits: source character rigs
   have no finger bones (hand pose is a rigid skinned hand at the grip rather
   than articulated finger wrapping), scoped full ADS hides the viewmodel
   instead of rendering through the model scope, and manual reference-hardware
@@ -133,8 +136,9 @@ anything beyond this list without adding code and passing tests.
   interior), crossroads, hamlets, rural routes/gaps, fields, pond/creek/bridge
   and all 56 cluster closeups (temporary, not committed). Verification:
   `python tools/dev.py verify` PASS; Python 646 passed; branch coverage gate
-  PASS (95.28%); GDScript 455 passed / 55 files; multiplayer harness 5/5; ENet
-  lobby + mission smokes PASS.
+  PASS (95.28%); GDScript 455 passed / 55 files before the viewmodel merge
+  (combined 463 passed / 56 files); multiplayer harness 5/5; ENet lobby +
+  mission smokes PASS.
 - **Remaining gaps:** clusters (trucks/gliders/tents/artillery/guns/rubble) are
   lightweight merged procedural low-poly geometry, not scanned hero assets;
   ambient sentries/patrols reuse the full multi-surface soldier mesh (~15k
