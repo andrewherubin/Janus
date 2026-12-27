@@ -206,7 +206,7 @@ jobs:
         run: |
           $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
           $out = Join-Path $env:TEMP 'Janus-Setup-ci-check.exe'
-          & $csc /nologo /target:exe /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /out:$out /win32icon:game/assets/janus.ico tools/installer/Installer.cs
+          & $csc /nologo /target:exe /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /out:$out '/win32icon:game\assets\janus.ico' 'tools\installer\Installer.cs'
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - name: Run script, release, QA, and docs tests
