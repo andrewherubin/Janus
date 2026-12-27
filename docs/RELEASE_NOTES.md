@@ -1,0 +1,87 @@
+# Janus Release Notes
+
+## 0.1.0-playtest.16 (Early Playtest)
+
+**Status:** Early playtest slice, not feature-complete V1.
+**Date:** 2026-12-27
+**See also:** `docs/KNOWN_ISSUES.md`, `docs/PLAYTEST.md`,
+`docs/RELEASE_CHECKLIST.md`, `docs/context/CURRENT_STATE.md`.
+
+### What this build includes
+
+- Playable Godot 4.8 Forward+ client: Boot, Hub, Armory, Lobby, Mission,
+  Results, Settings, local save/load, and a shared 1 km battlefield with four
+  data-defined mission sectors, deterministic elevation heightfield, weather
+  presets, PBR/CC0 environment and character assets, enterable buildings,
+  ambient two-sided battlefield simulation, and grounded visuals.
+- Four WWII contracts bound to distinct sectors/weather/objective descriptions,
+  each with a local assault garrison, `capture` -> `extract` objectives, and an
+  optional host-authoritative three-wave defense for a +25% XP bonus.
+- Five weapons with deterministic recoil/spread/ADS handling, real projectile
+  travel with gravity/drag and swept-collision impacts (no hitscan damage),
+  shotgun pellets, MG automatic fire, data-driven fire modes
+  (`single`/`burst`/`auto`, `B` cycles), reserve-ammo pools/partial reloads,
+  body-zone hits, range falloff, and armor rules; telegraphed deterministic
+  enemy ranged fire/bursts plus local role profiles (infantry/leader/gunner),
+  perception states, cover peek/advance, regroup/withdraw and suppression.
+- First-run onboarding: skippable 9-step Field Manual overlay (replayable from
+  Boot/Hub/mission pause), in-mission contextual hints, Profile / Saves &
+  Diagnostics screen (paths, backup restore/new/delete profile, local-only
+  diagnostics JSON export, recent journal), clearer Results causes/survivors.
+- Locally generated synthetic audio pass: 52 mono WAVs (weapon/enemy fire,
+  reloads, impacts, whiz-by, footsteps/jump/land, UI/cues, ambient beds,
+  muted music layers/stings), AudioManager buses/pools/pause-focus ducking,
+  mission/menu hooks and radio subtitle lines. Persisted settings now include
+  Master/Music/SFX/Ambient/UI volumes + mute, mouse sensitivity, invert-Y,
+  FOV, fullscreen, VSync, high-contrast UI, reduced motion, subtitles toggle
+  and click-to-capture primary-key rebinding.
+- Grounded FPS movement (accel/decel, sprint, crouch with headroom, single
+  jump with coyote/buffer, embodied view motion), permadeath, downed/bleed-out
+  rules, and local-only saves with atomic writes/backups.
+- Progression/rewards: contract multipliers, XP/levels, specialization unlock
+  visibility with +5%/+10% XP bonuses, Results debrief breakdown, local
+  journal entries.
+- ENet LAN lobby/session flow (host + up to 6 clients): version handshake from
+  `VERSION`, lock-in gating, late-join rejection, host-authoritative mission
+  state and basic transform/snapshot sync.
+- Windowless Windows launcher and hidden-window updater/relaunch flow
+  (`launch.vbs`/`launch.ps1`/`launch-hidden.vbs`, `update.ps1`), async update
+  check/status/progress, stale-status protection and timeout handling.
+- Local-only QA/release tooling: deterministic versioned release builder +
+  manifest/checksum verifier (`tools/build_release.py`), local QA/save/release
+  helper (`tools/playtest_check.py`), and Windows script fixture tests.
+- Updater/installer release safety: prefer checksum-verified versioned release
+  artifacts with manifest validation; back up overwritten files and roll back
+  on apply failure; never `git reset --hard`; preserve local saves and ignore
+  local runtime dirs (`.venv`, `.godot`, `.git`, `tools/godot`); dirty git
+  checkouts require explicit `-Force`; clearly reported main-archive fallback
+  when no release asset exists.
+
+### Known gaps in this build
+
+- Audio is synthetic diagnostic sound, not recorded foley/voice-over; there
+  are no spoken ally/enemy barks, insects/birds/radio-static beds or placed
+  ambient emitters, and manual listening/spatialization/mix QA is pending.
+- Settings still lack resolution/quality presets, subtitle size/background,
+  UI scale, colorblind-palette support and full axis/gamepad rebinding.
+- Enemy AI lacks NavMesh/pathfinding, multi-unit squad pathing, destructible
+  cover and enemy projectile ballistics; runtime revive lacks canonical
+  Support-only/health-cost parity; equipment/inventory/economy is not
+  implemented.
+- Additional objective kinds, encounter scripts, JSON Schema files, runtime
+  flags, and debug overlay are not implemented; ancient/medieval data records
+  are deferred and non-playable.
+- Co-op has no matchmaking/reconnect and incomplete gameplay replication;
+  real 2-PC LAN validation and clean-PC installer/update smoke are pending.
+- Reference-hardware 1080p performance/visual QA and long-session soak/memory
+  verification are pending.
+- `site/Janus-Setup.exe` is rebuilt from `tools/installer/Installer.cs` when
+  installer source changes; release artifacts are built locally/published
+  separately (no automatic release workflow is claimed).
+
+### Verification for this build
+
+See the PR/commit for the latest local runs of `python tools/dev.py verify`,
+`test`, `coverage`, the multiplayer harness, GDScript tests, ENet lobby +
+mission smokes, release build/verify, and Windows PowerShell fixture tests.
+`docs/RELEASE_CHECKLIST.md` lists the manual sign-offs that remain required.

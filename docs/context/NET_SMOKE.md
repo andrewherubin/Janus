@@ -1,7 +1,7 @@
 # ENet 2-Instance Smoke (Manual / Automated)
 
 **Status:** Automated headless smoke in CI + manual 2-PC checklist
-**Last updated:** 2026-12-26
+**Last updated:** 2026-12-27
 
 Use this to smoke the real Godot ENet lobby/mission flow after net changes.
 
@@ -61,3 +61,23 @@ CI runs both `--auto` and `--auto --mode mission` after importing project resour
   not implemented.
 - Movement replication is basic (position + look yaw sync); manual real 2-PC LAN
   validation is still pending.
+- Mid-mission reconnect/session recovery is explicitly deferred out of V1
+  (ADR-0003). The Lobby screen does not yet spell out that limitation; document
+  it in playtest notes until UI copy is updated.
+- Host ENet listens on UDP port 7000 by default; allow it through Windows
+  Firewall on the host PC for a 2-PC LAN check.
+
+## Manual 2-PC LAN Sign-Off
+
+Record each run before claiming V1 multiplayer validation. Until this table
+has a real completed entry, manual 2-PC LAN validation is **pending**.
+
+| Date | Build VERSION / SHA | Host PC/OS | Client PC/OS | Network | Result | Tester / Notes |
+|---|---|---|---|---|---|---|
+| _(pending)_ | | | | | | |
+
+Checklist to attach to the sign-off row: host/join, lock-in/start, same
+contract/sector on both, movement/yaw sync, firing/tracers/impacts/enemy
+damage sync, objective/capture/defense/extract results consistency, downed/
+revive/fail/abort consistency, disconnect mid-mission, host close, wrong
+VERSION rejection, post-start late-join rejection, and no stuck input/cursor.

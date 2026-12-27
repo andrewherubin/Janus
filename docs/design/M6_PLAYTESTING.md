@@ -1,12 +1,16 @@
-# M6 Playtesting - Design Only
+# M6 Playtesting - Historical Design Notes
 
-**Status:** Not implemented (design target)
+**Status:** Historical design target (superseded for current playtesting instructions by `docs/PLAYTEST.md`, `docs/context/CURRENT_STATE.md`, and `docs/V1_BACKLOG.md`)
 **Date:** 2026-12-24
 
-M6 local playtesting is **not implemented**. The repository contains no Godot
-project file, scenes, autoloads, GDScript UI, or local co-op runtime.
+The original M6 design below predates the runnable Godot client. Current
+status: the Godot 4.8 project, Boot/Hub/Armory/Lobby/Mission/Results/Settings
+scenes, autoloads, local saves, 3D mission loop, and real ENet LAN session
+flow are implemented as documented in `docs/context/CURRENT_STATE.md`; manual
+playtest steps and checklists live in `docs/PLAYTEST.md`. Deterministic Python
+rules/tests/harness remain in place.
 
-## What Exists Instead
+## What Existed at the Time (Historical)
 
 - Deterministic pure-Python rules and integration tests:
   - `game/tests/integration/core/test_paper_loop.py`
@@ -16,13 +20,12 @@ project file, scenes, autoloads, GDScript UI, or local co-op runtime.
   - `game/tests/harness/test_multiplayer.py`
   - `python game/tests/harness/test_multiplayer.py`
 
-## Planned M6 Scope (Not Present)
+## Original Planned M6 Scope (Now Implemented/Partial Elsewhere)
 
-- Real Godot project opening in Godot 4.8-stable
-- Scene hierarchy: MainMenu -> Armory -> Mission -> Results
-- Autoloads for Log, SaveStore, SessionManager, LocalMultiplayer
-- Local co-op input/slot handling and FPS controller
-- Content validation at game startup
+The original bullets (Godot project opening, scene hierarchy, autoloads,
+co-op/input/FPS controller, content validation) are now implemented or
+partially implemented as tracked in `docs/context/CURRENT_STATE.md` and
+`docs/V1_BACKLOG.md`; this document is retained for historical context.
 - Performance overlay and debug console (F5/F3)
 - Godot-side end-to-end tests
 

@@ -1,9 +1,9 @@
 # Mission Screen
 
-**Status:** Design only - NOT implemented (Godot UI pending, M3)
+**Status:** Design target (historical M3 notes); Godot mission implemented in `game/src/ui/mission.gd` + `mission_hud.gd` with `MissionRules`/`MissionLayout`/`BattlefieldRuntime` and tests (`tests/unit/mission_*.gd`, `map_*.gd`, ENet mission smoke). Known gaps (safe insertion/phase state machine, extraction sequence, objective variety, advanced AI, audio) are tracked in `docs/V1_BACKLOG.md` and `docs/KNOWN_ISSUES.md`.
 
-> No Godot scenes or GDScript UI exist. The notes below are a design target,
-> not current code. Mission rules are implemented in `game/src/core/missions.py`.
+> The bullets below are the original design target, not a list of all current
+> code.
 
 ## Planned Scope
 

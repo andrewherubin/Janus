@@ -1,10 +1,13 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Net;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
 
 class Installer {
     const string RepoOwner = "andrewherubin";
@@ -12,6 +15,9 @@ class Installer {
     const string GodotVersion = "4.8";
     const string GodotUrl = "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_win64.exe.zip";
     const string GodotExeName = "Godot_v4.8-stable_win64.exe";
+    const string MainArchiveUrl = "https://github.com/andrewherubin/Janus/archive/refs/heads/main.zip";
+    const string RawVersionUrl = "https://raw.githubusercontent.com/andrewherubin/Janus/main/VERSION";
+    const string ReleaseBaseUrl = "https://github.com/andrewherubin/Janus/releases/download";
 
     static int Main(string[] args) {
         string defaultDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Janus", "game");
@@ -20,7 +26,8 @@ class Installer {
         Console.WriteLine("  ====================");
         Console.WriteLine();
         Console.WriteLine("  This will install Janus on this PC.");
-        Console.WriteLine("  It downloads the game files from GitHub and Godot 4.8 (if needed).");
+        Console.WriteLine("  It prefers a checksum-verified versioned release from GitHub and");
+        Console.WriteLine("  downloads Godot 4.8 if needed.");
         Console.WriteLine();
         Console.Write("  Install location [" + defaultDir + "]: ");
         string input = null;
@@ -45,7 +52,7 @@ class Installer {
             Console.WriteLine("  ERROR: " + ex.Message);
             Console.WriteLine();
             Console.WriteLine("  Manual install:");
-            Console.WriteLine("  1. Download https://github.com/andrewherubin/Janus");
+            Console.WriteLine("  1. Download https://github.com/andrewherubin/Janus/releases");
             Console.WriteLine("  2. Install Godot 4.8 stable");
             Console.WriteLine("  3. Run Godot with --path <repo-folder>");
             Pause();
@@ -58,36 +65,160 @@ class Installer {
         if (Directory.Exists(target) && Directory.Exists(Path.Combine(target, ".git"))) {
             if (hasGit) {
                 Console.WriteLine();
-                Console.WriteLine("  Existing install found. Updating via git pull...");
-                Run("git", "-C \"" + target + "\" pull --ff-only", false);
+                Console.WriteLine("  Existing git install found. Updating via git pull...");
+                Run("git", "-C \"" + target + "\" pull --ff-only", true);
                 return;
             }
             Console.WriteLine();
             Console.WriteLine("  Existing install found. Downloading latest version...");
-            DownloadAndExtractRepo(target);
+            DownloadAndInstallLatest(target);
             return;
         }
 
-        if (hasGit && !Directory.Exists(target)) {
+        if (Directory.Exists(target)) {
             Console.WriteLine();
-            Console.WriteLine("  Cloning Janus (git)...");
-            Run("git", "clone https://github.com/" + RepoOwner + "/" + RepoName + ".git \"" + target + "\"", false);
-            if (Directory.Exists(Path.Combine(target, ".git"))) return;
-            Console.WriteLine("  Git clone failed, falling back to zip download...");
+            Console.WriteLine("  Existing install found. Updating via release/fallback archive...");
+            DownloadAndInstallLatest(target);
+            return;
         }
 
         Console.WriteLine();
-        Console.WriteLine("  Downloading Janus...");
-        DownloadAndExtractRepo(target);
+        DownloadAndInstallLatest(target);
     }
 
-    static void DownloadAndExtractRepo(string target) {
-        string url = "https://github.com/" + RepoOwner + "/" + RepoName + "/archive/refs/heads/main.zip";
+    static void DownloadAndInstallLatest(string target) {
+        if (TryInstallFromRelease(target)) return;
+        Console.WriteLine("  Versioned release artifact unavailable. Using documented main archive fallback (no checksum available).");
+        DownloadAndExtractFallback(target);
+    }
+
+    static bool TryInstallFromRelease(string target) {
+        string version = "";
+        try {
+            version = (FetchText(RawVersionUrl) ?? "").Trim();
+        } catch {
+            version = "";
+        }
+        if (version.Length == 0) {
+            Console.WriteLine("  Could not read remote VERSION for release lookup.");
+            return false;
+        }
+        string baseUrl = ReleaseBaseUrl + "/v" + version;
+        string zipName = "Janus-" + version + ".zip";
+        string manifestName = "Janus-" + version + ".json";
+        string checksumsName = "SHA256SUMS.txt";
+        string tempRoot = Path.Combine(Path.GetTempPath(), "Janus-release-" + Guid.NewGuid().ToString("N"));
+        string zipPath = Path.Combine(tempRoot, zipName);
+        string manifestPath = Path.Combine(tempRoot, manifestName);
+        string checksumsPath = Path.Combine(tempRoot, checksumsName);
+        string extractDir = Path.Combine(tempRoot, "extract");
+
+        try {
+            Directory.CreateDirectory(tempRoot);
+            Console.WriteLine();
+            Console.WriteLine("  Downloading versioned release " + version + "...");
+            try {
+                DownloadFile(baseUrl + "/" + checksumsName, checksumsPath);
+                DownloadFile(baseUrl + "/" + manifestName, manifestPath);
+                DownloadFile(baseUrl + "/" + zipName, zipPath);
+            } catch (WebException ex) {
+                if (IsNotFound(ex)) {
+                    Console.WriteLine("  Versioned release artifact not found.");
+                    return false;
+                }
+                Console.WriteLine("  Versioned release download failed: " + ex.Message);
+                return false;
+            }
+            VerifyReleaseArtifacts(version, checksumsPath, manifestPath, zipPath);
+            Console.WriteLine("  Release checksum and manifest verified. Extracting...");
+            ZipFile.ExtractToDirectory(zipPath, extractDir);
+            string versionFile = Path.Combine(extractDir, "VERSION");
+            if (!File.Exists(versionFile) || File.ReadAllText(versionFile).Trim() != version) {
+                throw new Exception("Extracted release VERSION does not match expected " + version);
+            }
+            if (!File.Exists(Path.Combine(extractDir, "project.godot"))) {
+                throw new Exception("Extracted release is missing project.godot");
+            }
+            ApplyDirectoryWithBackup(extractDir, target);
+            Console.WriteLine("  Extracted verified release " + version + " to: " + target);
+            return true;
+        } finally {
+            try { if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true); } catch { }
+        }
+    }
+
+    static void VerifyReleaseArtifacts(string version, string checksumsPath, string manifestPath, string zipPath) {
+        string zipName = "Janus-" + version + ".zip";
+        string manifestName = "Janus-" + version + ".json";
+        Dictionary<string, string> checksums = ParseChecksums(checksumsPath);
+        if (!checksums.ContainsKey(zipName) || !checksums.ContainsKey(manifestName)) {
+            throw new Exception("SHA256SUMS.txt does not cover release package and manifest.");
+        }
+        string zipSha = ComputeSha256(zipPath);
+        string manifestSha = ComputeSha256(manifestPath);
+        if (!string.Equals(checksums[zipName], zipSha, StringComparison.OrdinalIgnoreCase)) {
+            throw new Exception("Release package checksum mismatch.");
+        }
+        if (!string.Equals(checksums[manifestName], manifestSha, StringComparison.OrdinalIgnoreCase)) {
+            throw new Exception("Release manifest checksum mismatch.");
+        }
+        string manifestText = File.ReadAllText(manifestPath);
+        long zipSize = new FileInfo(zipPath).Length;
+        if (!Regex.IsMatch(manifestText, "\"schema_version\"\\s*:\\s*1\\b")) {
+            throw new Exception("Unsupported release manifest schema.");
+        }
+        if (!Regex.IsMatch(manifestText, "\"format\"\\s*:\\s*\"" + Regex.Escape("janus-release-manifest") + "\"")) {
+            throw new Exception("Unexpected release manifest format.");
+        }
+        if (!Regex.IsMatch(manifestText, "\"version\"\\s*:\\s*\"" + Regex.Escape(version) + "\"")) {
+            throw new Exception("Release manifest version mismatch.");
+        }
+        if (!Regex.IsMatch(manifestText, "\"filename\"\\s*:\\s*\"" + Regex.Escape(zipName) + "\"")) {
+            throw new Exception("Release manifest package filename mismatch.");
+        }
+        if (!Regex.IsMatch(manifestText, "\"size\"\\s*:\\s*" + zipSize.ToString() + "\\b")) {
+            throw new Exception("Release manifest package size mismatch.");
+        }
+        if (!Regex.IsMatch(manifestText, "\"sha256\"\\s*:\\s*\"" + Regex.Escape(zipSha) + "\"")) {
+            throw new Exception("Release manifest package checksum mismatch.");
+        }
+    }
+
+    static Dictionary<string, string> ParseChecksums(string path) {
+        Dictionary<string, string> entries = new Dictionary<string, string>();
+        string[] lines = File.ReadAllLines(path);
+        Regex pattern = new Regex("^([0-9a-f]{64})  (.+)$");
+        foreach (string rawLine in lines) {
+            string line = rawLine.TrimEnd('\r');
+            if (line.Length == 0) continue;
+            Match match = pattern.Match(line);
+            if (!match.Success) throw new Exception("Invalid checksum line: " + line);
+            string digest = match.Groups[1].Value;
+            string name = match.Groups[2].Value;
+            if (entries.ContainsKey(name)) throw new Exception("Duplicate checksum entry: " + name);
+            entries[name] = digest;
+        }
+        return entries;
+    }
+
+    static string FetchText(string url) {
+        using (WebClient wc = new WebClient()) {
+            wc.Headers.Add("User-Agent", "Janus-Setup");
+            return wc.DownloadString(url);
+        }
+    }
+
+    static bool IsNotFound(WebException ex) {
+        HttpWebResponse response = ex.Response as HttpWebResponse;
+        return response != null && response.StatusCode == HttpStatusCode.NotFound;
+    }
+
+    static void DownloadAndExtractFallback(string target) {
         string tempZip = Path.Combine(Path.GetTempPath(), RepoName + "-setup-" + Guid.NewGuid().ToString("N") + ".zip");
         string tempExtract = Path.Combine(Path.GetTempPath(), RepoName + "-extract-" + Guid.NewGuid().ToString("N"));
 
         try {
-            DownloadFile(url, tempZip);
+            DownloadFile(MainArchiveUrl, tempZip);
             Console.WriteLine("  Download complete. Extracting...");
 
             if (Directory.Exists(tempExtract)) Directory.Delete(tempExtract, true);
@@ -95,18 +226,77 @@ class Installer {
 
             string[] dirs = Directory.GetDirectories(tempExtract);
             string source = dirs.Length == 1 ? dirs[0] : tempExtract;
-
-            if (Directory.Exists(target)) {
-                CopyDirectory(source, target);
-            } else {
-                DirectoryInfo parent = Directory.GetParent(target);
-                if (parent != null && !parent.Exists) parent.Create();
-                Directory.Move(source, target);
-            }
+            ApplyDirectoryWithBackup(source, target);
             Console.WriteLine("  Extracted to: " + target);
         } finally {
             try { if (File.Exists(tempZip)) File.Delete(tempZip); } catch { }
             try { if (Directory.Exists(tempExtract)) Directory.Delete(tempExtract, true); } catch { }
+        }
+    }
+
+    static bool ShouldSkipRelative(string relative) {
+        string normalized = relative.Replace('\\', '/');
+        if (normalized.StartsWith(".venv/") || normalized.StartsWith(".git/") || normalized.StartsWith(".godot/")) return true;
+        if (normalized.StartsWith("tools/godot/")) return true;
+        return false;
+    }
+
+    static void ApplyDirectoryWithBackup(string source, string target) {
+        if (!Directory.Exists(target)) {
+            DirectoryInfo parent = Directory.GetParent(target);
+            if (parent != null && !parent.Exists) parent.Create();
+            Directory.Move(source, target);
+            return;
+        }
+        string backupRoot = Path.Combine(Path.GetTempPath(), "Janus-backup-" + Guid.NewGuid().ToString("N"));
+        List<string[]> entries = new List<string[]>();
+        try {
+            Directory.CreateDirectory(backupRoot);
+            string sourceFull = Path.GetFullPath(source);
+            string[] files = Directory.GetFiles(sourceFull, "*", SearchOption.AllDirectories);
+            foreach (string file in files) {
+                string relative = file.Substring(sourceFull.Length).TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                if (ShouldSkipRelative(relative)) continue;
+                string dest = Path.Combine(target, relative);
+                bool existed = File.Exists(dest);
+                if (existed) {
+                    string backupFile = Path.Combine(backupRoot, relative);
+                    string backupParent = Path.GetDirectoryName(backupFile);
+                    if (!string.IsNullOrEmpty(backupParent)) Directory.CreateDirectory(backupParent);
+                    File.Copy(dest, backupFile, true);
+                }
+                entries.Add(new string[] { relative, existed ? "1" : "0" });
+                string destParent = Path.GetDirectoryName(dest);
+                if (!string.IsNullOrEmpty(destParent)) Directory.CreateDirectory(destParent);
+                File.Copy(file, dest, true);
+            }
+        } catch (Exception ex) {
+            for (int i = entries.Count - 1; i >= 0; i--) {
+                string relative = entries[i][0];
+                string dest = Path.Combine(target, relative);
+                try {
+                    if (entries[i][1] == "1") {
+                        string backupFile = Path.Combine(backupRoot, relative);
+                        if (File.Exists(backupFile)) {
+                            string destParent = Path.GetDirectoryName(dest);
+                            if (!string.IsNullOrEmpty(destParent)) Directory.CreateDirectory(destParent);
+                            File.Copy(backupFile, dest, true);
+                        }
+                    } else if (File.Exists(dest)) {
+                        File.Delete(dest);
+                    }
+                } catch { }
+            }
+            throw new Exception("Update failed; previous files were restored. " + ex.Message, ex);
+        } finally {
+            try { if (Directory.Exists(backupRoot)) Directory.Delete(backupRoot, true); } catch { }
+        }
+    }
+
+    static string ComputeSha256(string path) {
+        using (SHA256 sha = SHA256.Create())
+        using (FileStream stream = File.OpenRead(path)) {
+            return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
         }
     }
 
@@ -128,7 +318,6 @@ class Installer {
         try { File.Delete(zipPath); } catch { }
 
         if (!File.Exists(godotExe)) {
-            // Try to find exe in extracted folder
             string[] exes = Directory.GetFiles(toolsDir, "Godot_v*win64*.exe", SearchOption.AllDirectories);
             if (exes.Length > 0) godotExe = exes[0];
         }
@@ -243,21 +432,6 @@ class Installer {
         try {
             ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | (SecurityProtocolType)768 | (SecurityProtocolType)192 | (SecurityProtocolType)48;
         } catch { }
-    }
-
-    static void CopyDirectory(string source, string dest) {
-        Directory.CreateDirectory(dest);
-        foreach (string file in Directory.GetFiles(source)) {
-            string destFile = Path.Combine(dest, Path.GetFileName(file));
-            File.Copy(file, destFile, true);
-        }
-        foreach (string dir in Directory.GetDirectories(source)) {
-            string name = Path.GetFileName(dir);
-            if (name.Equals(".venv", StringComparison.OrdinalIgnoreCase)) continue;
-            if (name.Equals(".git", StringComparison.OrdinalIgnoreCase)) continue;
-            if (name.Equals(".godot", StringComparison.OrdinalIgnoreCase)) continue;
-            CopyDirectory(dir, Path.Combine(dest, name));
-        }
     }
 
     static void Run(string file, string args, bool throwOnFail) {

@@ -1,0 +1,120 @@
+# Known Issues and Limitations (Current Early Playtest Build)
+
+**Build:** `0.1.0-playtest.16` (see `VERSION`; the Boot screen shows the
+version and short git SHA when available)
+**Last updated:** 2026-12-27
+**Source of truth for implemented status:** `docs/context/CURRENT_STATE.md`.
+
+This build is an **early playtest slice**, not a complete V1 release. It is
+playable solo and over local ENet LAN, but the following gaps are known.
+
+## Missing or incomplete features
+
+- **Audio/music/SFX:** a locally generated synthetic audio pass is included
+  (52 mono WAVs covering per-weapon/enemy fire, reload/bolt/empty/ADS, surface
+  impacts, whiz-by, footsteps/jump/land, UI/cues, six ambient beds and muted
+  music layers/stings) with Master/Music/SFX/Ambient/UI buses, pooled 2D/3D
+  players, pause/focus ducking and persisted volumes/mute. It is synthetic
+  diagnostic sound, not recorded WWII foley; there is no original
+  voice-over/ally-enemy spoken barks, no insects/birds or radio-static beds,
+  ambient beds are global layers rather than placed emitters, and **manual
+  listening/spatialization/mix QA is still pending**.
+- **Onboarding/tutorial:** a skippable 9-step first-run Field Manual overlay
+  (replayable from Boot/Hub/mission pause) and in-mission contextual hints are
+  included; there is no separate guided 3D training range and manual onboarding
+  visual QA is still pending.
+- **Settings/accessibility:** Settings persists Master/Music/SFX/Ambient/UI
+  volume sliders + live preview + mute-all, mouse sensitivity, invert-Y, FOV
+  (65-100, ADS-scaled), fullscreen, VSync, high-contrast UI, reduced motion
+  (menu fade skip + 0.35x mission motion), radio subtitles toggle and
+  click-to-capture primary-key rebinding for 8 actions (Esc cancel, Reset
+  Keys). Still missing: resolution/quality presets, subtitle size/background,
+  UI scale, full axis/gamepad rebinding, colorblind-palette support and manual
+  visual/accessibility QA.
+- **Enemy AI:** local enemies use deterministic bounded aggro/leash,
+  aim-telegraph ranged attacks with accuracy/burst rules, data-driven
+  infantry/leader/gunner roles, perception states, local cover peek/advance,
+  regroup/withdraw, suppression, flanking nudges and counterattack waves.
+  There is no NavMesh/pathfinding, multi-unit squad pathing, destructible
+  cover, enemy projectile ballistics, or full patrol tables yet.
+- **Combat rules parity:** projectiles/body zones/falloff/armor and
+  host-authoritative fire/reload validation exist, but full player-side
+  damage/downed/revive parity is incomplete. In particular, the runtime
+  revive path does not yet enforce the canonical Support-only class check and
+  `REVIVE_HEALTH_COST` / heal cap from the Python core; treat co-op revive as
+  provisional until fixed. Fire-mode selector/reserve-ammo pools/partial
+  reloads are implemented; enemy projectile ballistics, bullet penetration and
+  ricochet remain unimplemented.
+- **Equipment/economy:** no inventory, requisition/currency, loot rewards, or
+  equipment mission effects. Specializations currently grant documented
+  stacking +5%/+10% mission-XP bonuses with unlock visibility only; there is
+  no specialization selection UI or active ability yet.
+- **Objectives/content:** four WWII contracts exist across four sectors on one
+  shared 1 km map, using `capture` and `extract` objectives plus an optional
+  hold-`E` three-wave defense bonus. Additional data-driven objective kinds
+  (plant/destroy, retrieve, rescue, etc.), encounter scripts, and JSON Schema
+  files are not implemented. Ancient/medieval records in `eras.json` are
+  data-only and explicitly deferred/non-playable; they appear in content
+  validation counts but have no missions.
+- **Co-op networking limits:** no matchmaking, dedicated servers, or
+  mid-mission reconnect/recovery. Full gameplay replication/smoothing
+  (interpolation/prediction, appearance sync, complete state restore) is
+  partial: basic movement/yaw, enemy/objective/player-state snapshots, and
+  host-authoritative mission/combat events exist. Disconnect and host-loss
+  behavior needs broader integration tests; a real 2-PC LAN sign-off has not
+  been completed. The Lobby screen does not yet explicitly explain that
+  mid-mission reconnect is unavailable.
+- **Updater/installer validation:** hidden-window check/apply/relaunch,
+  async status/progress, versioned release build/verify (ZIP + manifest +
+  SHA-256 checksums), updater/installer release-artifact preference, backup,
+  and rollback are implemented and locally tested. Still pending: a real
+  published GitHub release asset, a clean-PC installer smoke, a full
+  self-update + auto-relaunch smoke against an installed copy, and
+  uninstaller/repair flows. If no versioned release asset is published, the
+  installer/updater falls back to the unverified `main` archive with a warning.
+  The checked-in `site/Janus-Setup.exe` must be rebuilt whenever
+  `tools/installer/Installer.cs` changes (see `docs/RELEASE_CHECKLIST.md`).
+- **Performance/visual QA:** Forward+ presentation, procedural/CC0 PBR assets,
+  elevation terrain, interiors, weather, and particle/mesh budgets have
+  automated structural tests and local render probes, but no measured
+  reference-hardware 1080p 60 fps baseline/soak trace exists. Manual visual QA
+  of the 1 km map/sectors at gameplay resolution is still pending.
+- **Save/profile management:** single local profile policy only; atomic
+  writes/automatic backup recovery and the in-game `Profile / Saves &
+  Diagnostics` screen (paths, load status, backup restore, new/delete profile,
+  tutorial re-arm, diagnostics export, recent journal) exist. Multiple
+  profiles are not implemented; `tools/playtest_check.py save` remains
+  available for offline recovery.
+- **Diagnostics/runtime flags:** local file logging, save diagnostics and the
+  in-game Profile / Saves & Diagnostics local JSON export exist; there is no
+  in-game debug overlay, runtime flags parser, or broader corrupt-content/
+  network/install error UI. The repo has no telemetry/cloud support, and none
+  should be added.
+
+## Behavioral quirks / workarounds
+
+- **Corrupt save:** close the game, back up `%APPDATA%\Godot\app_userdata\Janus`,
+  then run `python tools/playtest_check.py save --save-dir <folder> --recover`
+  (restores the newest valid `save.json.bak.*`/`save.bak.*` and preserves the
+  corrupt file as `save.json.corrupt-<timestamp>`). If no valid backup exists,
+  rename `save.json` to start a fresh profile.
+- **Update cancelled because of local git changes:** commit/stash your edits,
+  or run `update.cmd -Force` to overlay the update without resetting git (the
+  updater backs up overwritten files and rolls back on failure).
+- **No visible console during update/play:** launch via the desktop shortcut
+  or `Play Janus.cmd`; `update.cmd`/`install.cmd` are visible developer
+  wrappers by design. If a stale console appears, run `update.ps1
+  -RefreshShortcutOnly` to refresh the shortcut and wrapper.
+- **No versioned release asset:** the installer/updater reports the fallback
+  and downloads the main archive; this path has no archive checksum. Prefer a
+  published release build when available.
+- **In-game co-op revive:** because Support-only/cost parity is not yet
+  enforced in the runtime path, avoid relying on revive class balance for
+  balance/QA sign-off.
+
+## Reporting bugs
+
+Open a GitHub issue with build `VERSION`/SHA, solo or LAN context, steps,
+expected vs actual, screenshots/video if possible, and local diagnostics
+(`python tools/playtest_check.py save --json` or a `--backup-out` folder).
+See `docs/PLAYTEST.md` for the full manual QA checklist.

@@ -1,7 +1,10 @@
 # Logging Service
 
 **Status:** Partially implemented - pure-Python structured logging helper exists
-in `game/src/platform_services/logging.py`; Godot autoload bridge pending
+in `game/src/platform_services/logging.py`; Godot runtime uses local
+`print`/`push_warning`/`push_error` and local updater status files rather than
+this Python helper. Local diagnostics/log paths are documented in
+`docs/PLAYTEST.md`; no telemetry/network logging exists.
 
 ## Implemented (`Log` class)
 

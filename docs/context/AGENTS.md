@@ -69,6 +69,12 @@ Required config files:
 - Use `python tools/dev.py verify`, `python tools/dev.py test`,
   `python tools/dev.py coverage`, the multiplayer harness, and (for Godot/net
   changes) `python tools/dev.py godot-test` + `net-smoke` before committing.
+- Local QA/diagnostics: `python tools/playtest_check.py checks` runs the
+  automated gates (Godot gates skipped unless Godot is found/`--godot`);
+  `tools/playtest_check.py save` inspects/backs up/recovers local saves;
+  `tools/playtest_check.py release --out-dir dist` builds/verifies release
+  artifacts. Manual QA checklists/gaps: `docs/PLAYTEST.md`,
+  `docs/KNOWN_ISSUES.md`, `docs/RELEASE_CHECKLIST.md`.
 - Keep `__init__.py` package markers only under `game/src/` and `game/tests/`.
 
 ## CI and Branch Protection
@@ -79,8 +85,14 @@ Required config files:
   `tools/requirements.txt` (`pytest`, `coverage`). Godot jobs download pinned
   Godot 4.8 stable on the runner and run `--import --quit` first.
 - `ci-required` aggregates `static`, `unit-integration`, `coverage` (>= 95%
-  branch), `multiplayer`, `godot-tests`, and `net-smoke` (lobby + mission
-  automated ENet smoke); coverage and all other jobs must pass before merge.
+  branch), `multiplayer`, `godot-tests`, `net-smoke` (lobby + mission
+  automated ENet smoke), and `windows-scripts`; coverage and all other jobs
+  must pass before merge.
+- `static` also builds and verifies a versioned release package in `dist/`.
+- `windows-scripts` runs on `windows-latest`: parses `update.ps1`/`launch.ps1`/
+  `install.ps1` with the PowerShell parser, compiles `tools/installer/Installer.cs`
+  with `csc.exe`, and runs script/release/QA/docs tool tests (including Windows
+  updater fixture apply/tamper/rollback/fallback tests).
 - `godot-tests` runs the GDScript suite (`tests/run_tests.gd`); `net-smoke`
   runs `python tools/dev.py net-smoke --auto` and `--auto --mode mission`.
 - Do not add a paid coverage service, cloud dependency, or runtime dependency.
