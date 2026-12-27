@@ -73,20 +73,34 @@ while staying readable and performant on the reference GPU budget."
 - One shared **1 km x 1 km playable battlefield** (`1024 m x 1024 m`,
   `half_extent 512 m`, full-map boundary at +-512 m) sits inside a
   lower-detail **1536 m x 1536 m outer visual heightfield** (`outer extent
-  768 m`, `step 16 m`, flat/safe inside the playable square; rolling outer
-  ridges/rims beyond it with trimesh collision, horizon landmark silhouettes,
-  forest, smoke and haze). See `ADR-0006-shared-open-world-map.md`.
+  768 m`, `step 16 m`) whose edge samples the playable height and blends
+  continuously into rolling outer ridges/rims (with a small skirt under the
+  playable mesh to avoid z-fighting), plus horizon landmark silhouettes,
+  forest, smoke and haze. See `ADR-0006-shared-open-world-map.md`.
+- The playable interior is a deterministic authored + procedural **elevation
+  heightfield** (8 m cell playable mesh/cached trimesh collision, 128 x 128
+  cells): rolling relief plus a 20 m strongpoint ridge/hill, village rise,
+  elevated flat rail-depot yard with surrounding banks, woodland terrace and
+  a broad lowland valley with carved pond basin/creek channel; heights span
+  about -3.7 m to +29.4 m (sector centers: village +9.57 m, strongpoint
+  +22.24 m, depot +11.52 m, woodland +5.48 m; pond water -0.58 m). Roads,
+  field/mud patches, craters, puddles, banks, creek/pond water, rails and
+  scatter conform to the height; 58 flat/graded pads keep staging, insertion,
+  objectives, extraction and enemy/reinforcement spawns level and safe
+  (`max_grade_degrees 34`, local 1 m-sampled slopes <= ~31.4 deg, inside the
+  46 deg movement floor limit).
 - Four mission sectors are spread hundreds of metres apart across the 1 km map
   (village -330,291; hill strongpoint -73,-347; rail depot 347,-314;
   woodland farmstead 319,314), linked by 24 dirt road segments, a central
   crossroads hub with route signage, 16 field patches, mud patches, craters,
   puddles, a pond/creek line, field crops/hedgerows, and distant vista.
-  The active mission sector is fully dressed with authored landmarks/cover;
-  remote sectors start as sparse non-blocking landmarks and stream in full
-  deterministic dressing when the player comes within 420 m.
+  The active mission sector is fully dressed with authored landmarks/cover
+  grounded on the terrain; remote sectors start as sparse grounded landmarks
+  and stream in full deterministic dressing when the player comes within
+  420 m.
 - Objective and extraction sites are authored set pieces with quiet muted
-  markers and practical lights; cover/clearance/spawn tests cover all four
-  active sites and must stay green.
+  markers and practical lights, all seated on sampled terrain height; ground
+  cover/spawn/pad/route tests cover all four active sites and must stay green.
 - Ambient battle backdrop: deterministic seeded schedule of distant shell
   bursts, tracer streaks and gun flashes beyond the +-512 m boundary, capped
   at 8 active effects; never neon and never damaging the player.
@@ -235,8 +249,8 @@ Scene budgets currently enforced by code/tests:
 | Fog bank volumes | 6 | density <= 0.09, soft ellipsoid falloff, sized for sectors |
 | Particle total (CPUParticles3D `amount`) | <= 1200 | typical ~200-700 (world + weather + leaves), lower in dry presets |
 | MultiMesh scatter instances (all scatter/forest/reeds/crops) | <= 3300 | caps: crops 1280, boundaries 128, distant forest 240, reeds <=96, grass 720, rocks 140, bushes 120, treeline 260; dense local scatter around active sector + global coverage |
-| Static bodies / active sector | ~55-75 | dense active mission sector (staging + profile + extraction + crossroads); remote sectors sparse non-blocking landmarks until streamed |
-| Scene graph nodes (world build) | < 1600 enforced by test | active dense sector + shared 1 km composition; no million-node ready build |
+| Static bodies / active sector | ~55-75 props + terrain/boundary | dense active mission sector grounded props (staging + profile + extraction + crossroads), plus playable trimesh body, outer terrain body and 32 boundary wall segments; remote sectors sparse grounded landmarks until streamed |
+| Scene graph nodes (world build) | < 1600 enforced by test | active dense sector + shared 1 km elevation terrain/overlays composition; no million-node ready build |
 | Volumetric fog density | 0.0011-0.0018 | weather-dependent, `volumetric_fog_length = 900 m` for the 1 km vista |
 | Directional shadows | 2 splits, 130 m max | 4096 atlas, soft filter (local realism budget) |
 | Camera far | 2200 m | outer vista/ridges + fog falloff |
@@ -264,11 +278,27 @@ falling back cleanly when a shader or texture is absent.
 ### Terrain and world composition
 
 - `OuterTerrain`: 1536 m x 1536 m heightfield mesh (96 x 96 cells at 16 m
-  spacing, deterministic ridges/rims up to ~30 m relief) outside the 1024 m
-  flat playable slab, with trimesh collision body (`OuterTerrainBody`). Mesh
-  geometry is cached by dimensions across mission instances for headless test
-  speed. The playable square stays flat at y=0 with full +-512 m boundary
-  wall/coping and clear spawn/objective/extraction routes.
+  spacing, deterministic outer ridges/rims up to ~30 m relief beyond the
+  boundary) whose boundary vertices sample the playable terrain height for a
+  continuous seam and whose interior sits on a slight skirt under the
+  playable mesh, with trimesh collision body (`OuterTerrainBody`). Outer mesh
+  geometry is cached by dimensions + terrain signature across mission
+  instances for headless test speed.
+- `PlayableTerrain`: deterministic 1024 m x 1024 m heightfield mesh (128 x 128
+  cells at 8 m spacing, `terrain_ground.gdshader`, cached by terrain
+  signature) with trimesh collision (`PlayableTerrainBody`) covering the full
+  +-512 m playable square. Authored/procedural elevation in `maps.json`:
+  rolling relief, 8 hills (strongpoint ridge, village rise, depot yard +
+  west/east banks, woodland terrace, crossroads rise, north ridge spur),
+  2 depressions (creek meadow/east lowland), water carve (pond basin/creek
+  channel) and 58 graded/flat pads derived from explicit pads + site anchors.
+  Roads (with ruts/shoulders/puddles), field/mud patches, crater rims/pits/
+  pools, field puddles, pond banks/creek banks/water ribbons, rail siding
+  ballast/rails/sleepers, sunken-lane banks, embankment mounds, grass/rock/
+  bush/crop/hedgerow scatter and boundary wall segments conform to sampled
+  heights. Playable surface range is ~ -3.7 m to +29.4 m; pond basin/water
+  levels and creek channel are carved into the lowland; legacy fallback maps
+  without `elevation` stay flat.
 - Outer terrain is rendered with `terrain_ground.gdshader`; 6 horizon ridge
   hill silhouettes, 9 horizon land/Bocage landmarks, 5 smoke columns and 3
   distant fire glows sit on the heightfield at deterministic positions; 20
@@ -278,11 +308,11 @@ falling back cleanly when a shader or texture is absent.
   deterministic MultiMesh scatter.
 - Sunken lane cut with raised banks and puddles near the hill sector, spoil
   banks, 20 authored shell craters plus 28 seeded extra craters in the
-  surrounding fields.
-- Water feature: scaled pond with two lobes, muddy bank, reeds, and a winding
-  creek ribbon across the east/south fields with bank ribbon (purely visual,
-  no blocking collision; water avoid zones keep scatter/crops/site points
-  clear).
+  surrounding fields, grounded on terrain.
+- Water feature: scaled pond with two lobes sitting on the carved basin water
+  level, muddy conforming bank, reeds, and a winding creek ribbon across the
+  east/south fields with conforming bank ribbon (purely visual, no blocking
+  collision; water avoid zones keep scatter/crops/site points clear).
 
 ### Ground and water shading
 
@@ -459,12 +489,19 @@ Automated structural/behavioural checks:
   determinism, restrained markers.
 - `tests/unit/mission_world_realism_test.gd`: world shader presence/features,
   sky shader material + weather sky parameters + environment wiring, outer
-  heightfield relief/bounds/determinism + trimesh collision, terrain/water
+  heightfield relief/bounds/seam/determinism + trimesh collision, terrain/water
   material wetness/rain/puddle uniforms + texture binding, water feature
   geometry/pond/creek/reeds/avoid zones, crop/field-boundary/distant-forest
   caps + road/pond avoidance + determinism, living battlefield node counts +
   particle budget across all three presets, shell smoke/fire glow animation,
-  gameplay clearance and flat playable slab preservation.
+  gameplay clearance and playable terrain mesh/trimesh preservation.
+- `tests/unit/map_elevation_test.gd`: deterministic/finite `TerrainHeight`
+  sampling, distinct sector heights/relief/pond/creek lowland, elevation
+  parameters/pads/grade validation (anchors, roads, dense playable grid),
+  Python/GDScript parity fixture, playable heightfield mesh/trimesh coverage
+  and material, seamless outer edge, grounded site props/players/objectives/
+  extraction/enemies across all four missions, sparse + streamed remote site
+  grounding, mesh caching and headless build/node budget.
 - `tests/unit/model_assets_test.gd`: imported model/material coverage, map
   bounds/spread, world build and spawn/objective/extraction/enemy clearance,
   plus character anatomy/uniform/headgear/boot/glove and silhouette/proportion
@@ -478,6 +515,9 @@ Automated structural/behavioural checks:
   layout, runtime spawn/objective/extraction/enemy placement, partial/legacy
   fallback, sparse remote landmarks + dense active sector + streaming upgrade
   on approach, all-site clearance/world build, scatter cap/scene bound.
+- `docs/design/ADRs/ADR-0006-shared-open-world-map.md`: shared 1 km map,
+  four sectors, deterministic playable elevation model/sector heights, grade
+  limits, outer seam, grounding and streaming; manual visual/perf QA pending.
 - `tests/unit/mission_hud_test.gd`: compact HUD layout/size bounds, edge
   anchors/margins, pointer-transparent controls, muted palette, objective
   tracker and eliminate count, vitals/low-health/downed/KIA + vignette,

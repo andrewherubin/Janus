@@ -358,6 +358,210 @@ def validate_maps(data: Any, eras: Optional[Dict[str, Any]] = None) -> None:
                 id_b, center_b, radius_b = resolved_sites[j]
                 if math.hypot(center_a[0] - center_b[0], center_a[1] - center_b[1]) < radius_a + radius_b:
                     raise ValidationFailedError(f"{label} sites {id_a!r} and {id_b!r} overlap")
+        validate_elevation(map_def, label)
+
+
+def _require_range(value: Any, label: str, low: float, high: float) -> float:
+    number = _require_number(value, label)
+    if not math.isfinite(number):
+        raise ValidationFailedError(f"{label} must be finite")
+    if number < low or number > high:
+        raise ValidationFailedError(f"{label} must be between {low} and {high}")
+    return number
+
+
+def _validate_elevation_hills(elevation: Dict[str, Any], label: str, feature_limit: float, max_grade: float) -> None:
+    hills = elevation.get("hills")
+    if not isinstance(hills, list) or not hills:
+        raise ValidationFailedError(f"{label} elevation hills must be a non-empty list")
+    seen: set[str] = set()
+    for index, hill in enumerate(hills):
+        if not isinstance(hill, dict):
+            raise ValidationFailedError(f"{label} elevation hills[{index}] must be an object")
+        hill_id = _require_text(hill, "id", f"{label} elevation hills[{index}]")
+        if hill_id in seen:
+            raise ValidationFailedError(f"{label} duplicate elevation hill id {hill_id!r}")
+        seen.add(hill_id)
+        center = _require_point(hill.get("center"), f"{label} elevation hill {hill_id} center")
+        _require_in_bounds(center, feature_limit, f"{label} elevation hill {hill_id} center")
+        _require_range(hill.get("radius"), f"{label} elevation hill {hill_id} radius", 1.0, 400.0)
+        falloff = _require_range(hill.get("falloff"), f"{label} elevation hill {hill_id} falloff", 1.0, 400.0)
+        height = _require_range(hill.get("height"), f"{label} elevation hill {hill_id} height", 0.0, 35.0)
+        if math.degrees(math.atan(1.5 * height / falloff)) > max_grade + 0.01:
+            raise ValidationFailedError(f"{label} elevation hill {hill_id} slope exceeds max_grade_degrees")
+
+
+def _validate_elevation_depressions(elevation: Dict[str, Any], label: str, feature_limit: float, max_grade: float) -> None:
+    depressions = elevation.get("depressions", [])
+    if not isinstance(depressions, list):
+        raise ValidationFailedError(f"{label} elevation depressions must be a list")
+    seen: set[str] = set()
+    for index, depression in enumerate(depressions):
+        if not isinstance(depression, dict):
+            raise ValidationFailedError(f"{label} elevation depressions[{index}] must be an object")
+        depression_id = _require_text(depression, "id", f"{label} elevation depressions[{index}]")
+        if depression_id in seen:
+            raise ValidationFailedError(f"{label} duplicate elevation depression id {depression_id!r}")
+        seen.add(depression_id)
+        center = _require_point(depression.get("center"), f"{label} elevation depression {depression_id} center")
+        _require_in_bounds(center, feature_limit, f"{label} elevation depression {depression_id} center")
+        rx, rz = _require_size(depression.get("radii"), f"{label} elevation depression {depression_id} radii")
+        if rx > 400.0 or rz > 400.0:
+            raise ValidationFailedError(f"{label} elevation depression {depression_id} radii too large")
+        depth = _require_range(depression.get("depth"), f"{label} elevation depression {depression_id} depth", 0.0, 12.0)
+        falloff = _require_range(depression.get("falloff"), f"{label} elevation depression {depression_id} falloff", 1.0, 400.0)
+        if math.degrees(math.atan(1.5 * depth / falloff)) > max_grade + 0.01:
+            raise ValidationFailedError(f"{label} elevation depression {depression_id} slope exceeds max_grade_degrees")
+
+
+def _validate_elevation_pads(elevation: Dict[str, Any], label: str, feature_limit: float, max_grade: float) -> None:
+    pads = elevation.get("pads", [])
+    if not isinstance(pads, list):
+        raise ValidationFailedError(f"{label} elevation pads must be a list")
+    seen: set[str] = set()
+    for index, pad in enumerate(pads):
+        if not isinstance(pad, dict):
+            raise ValidationFailedError(f"{label} elevation pads[{index}] must be an object")
+        pad_id = _require_text(pad, "id", f"{label} elevation pads[{index}]")
+        if pad_id in seen:
+            raise ValidationFailedError(f"{label} duplicate elevation pad id {pad_id!r}")
+        seen.add(pad_id)
+        center = _require_point(pad.get("center"), f"{label} elevation pad {pad_id} center")
+        _require_in_bounds(center, feature_limit, f"{label} elevation pad {pad_id} center")
+        _require_range(pad.get("radius"), f"{label} elevation pad {pad_id} radius", 1.0, 120.0)
+        _require_range(pad.get("falloff"), f"{label} elevation pad {pad_id} falloff", 1.0, 120.0)
+    pad_radii = elevation.get("pad_radii", {})
+    if not isinstance(pad_radii, dict):
+        raise ValidationFailedError(f"{label} elevation pad_radii must be an object")
+    for key in ("center", "staging", "objective", "extraction", "spawn"):
+        if key in pad_radii:
+            _require_range(pad_radii[key], f"{label} elevation pad_radii {key}", 1.0, 120.0)
+    if "pad_falloff_factor" in elevation:
+        _require_range(elevation["pad_falloff_factor"], f"{label} elevation pad_falloff_factor", 1.0, 3.0)
+    if "water_carve" in elevation:
+        water_carve = elevation["water_carve"]
+        if not isinstance(water_carve, dict):
+            raise ValidationFailedError(f"{label} elevation water_carve must be an object")
+        carve_ranges = {
+            "pond_depth": (0.0, 6.0),
+            "pond_bank": (1.0, 30.0),
+            "creek_depth": (0.0, 5.0),
+            "creek_core_width": (0.5, 8.0),
+            "creek_falloff": (1.0, 30.0),
+        }
+        for key, (low, high) in carve_ranges.items():
+            if key in water_carve:
+                _require_range(water_carve[key], f"{label} elevation water_carve {key}", low, high)
+        pond_depth = float(water_carve.get("pond_depth", DEFAULT_WATER_CARVE["pond_depth"]))
+        pond_bank = float(water_carve.get("pond_bank", DEFAULT_WATER_CARVE["pond_bank"]))
+        creek_depth = float(water_carve.get("creek_depth", DEFAULT_WATER_CARVE["creek_depth"]))
+        creek_falloff = float(water_carve.get("creek_falloff", DEFAULT_WATER_CARVE["creek_falloff"]))
+        if math.degrees(math.atan(1.5 * pond_depth / pond_bank)) > max_grade + 0.01:
+            raise ValidationFailedError(f"{label} elevation pond bank slope exceeds max_grade_degrees")
+        if math.degrees(math.atan(1.5 * creek_depth / creek_falloff)) > max_grade + 0.01:
+            raise ValidationFailedError(f"{label} elevation creek bank slope exceeds max_grade_degrees")
+
+
+def validate_elevation(map_def: Dict[str, Any], label: str) -> None:
+    elevation = map_def.get("elevation")
+    if elevation is None:
+        return
+    if not isinstance(elevation, dict) or not elevation:
+        raise ValidationFailedError(f"{label} elevation must be a non-empty object")
+    feature_limit = float(map_def["half_extent"]) - MAP_FEATURE_MARGIN
+    _require_range(elevation.get("cell_size"), f"{label} elevation cell_size", 4.0, 16.0)
+    max_grade = _require_range(elevation.get("max_grade_degrees"), f"{label} elevation max_grade_degrees", 20.0, 35.0)
+    _require_range(elevation.get("base_height"), f"{label} elevation base_height", -20.0, 20.0)
+    rolling = elevation.get("rolling")
+    if not isinstance(rolling, dict):
+        raise ValidationFailedError(f"{label} elevation rolling must be an object")
+    rolling_ranges = {
+        "amplitude": (0.0, 8.0),
+        "scale_x": (0.001, 0.03),
+        "scale_z": (0.001, 0.03),
+        "diagonal_scale": (0.001, 0.03),
+        "phase_x": (-6.2832, 6.2832),
+        "phase_z": (-6.2832, 6.2832),
+        "phase_diag": (-6.2832, 6.2832),
+    }
+    for key, (low, high) in rolling_ranges.items():
+        _require_range(rolling.get(key), f"{label} elevation rolling {key}", low, high)
+    _validate_elevation_hills(elevation, label, feature_limit, max_grade)
+    _validate_elevation_depressions(elevation, label, feature_limit, max_grade)
+    _validate_elevation_pads(elevation, label, feature_limit, max_grade)
+    model = TerrainHeight(map_def)
+    site_anchor_count = 0
+    height_min = 1.0e9
+    height_max = -1.0e9
+    check_points: List[Tuple[str, Tuple[float, float]]] = []
+    sites = map_def.get("sites") or {}
+    for site_id in sorted(sites):
+        site = sites[site_id]
+        if not isinstance(site, dict):
+            continue
+        site_points: List[Tuple[str, Tuple[float, float]]] = [
+            ("center", _require_point(site.get("center"), f"{label} site {site_id} center")),
+            ("staging_center", _require_point(site.get("staging_center"), f"{label} site {site_id} staging_center")),
+            ("extraction", _require_point(site.get("extraction"), f"{label} site {site_id} extraction")),
+        ]
+        for list_key in ("insertion", "objectives", "enemy_spawns", "reinforcement_spawns"):
+            for index, raw in enumerate(site.get(list_key, [])):
+                site_points.append((f"{list_key}[{index}]", _require_point(raw, f"{label} site {site_id} {list_key}[{index}]")))
+        for point_name, point in site_points:
+            site_anchor_count += 1
+            if not model.pad_flat_coverage(point[0], point[1]):
+                raise ValidationFailedError(f"{label} site {site_id} {point_name} is not on a graded terrain pad")
+            if model.slope_degrees_at(point[0], point[1]) > max_grade + 0.5:
+                raise ValidationFailedError(f"{label} site {site_id} {point_name} slope exceeds max_grade_degrees")
+            check_points.append((f"site {site_id} {point_name}", point))
+    if site_anchor_count == 0:
+        raise ValidationFailedError(f"{label} elevation requires at least one site anchor")
+    for raw_hill in elevation.get("hills", []):
+        if not isinstance(raw_hill, dict):
+            continue
+        hill_id = str(raw_hill.get("id", ""))
+        center = _require_point(raw_hill.get("center"), f"{label} elevation hill center")
+        radius = float(raw_hill.get("radius", 1.0))
+        falloff = float(raw_hill.get("falloff", 1.0))
+        check_points.append((f"hill {hill_id} crest", center))
+        ring_radius = radius + falloff * 0.5
+        for step in range(4):
+            angle = step * math.pi * 0.5
+            check_points.append(
+                (
+                    f"hill {hill_id} flank {step}",
+                    (center[0] + math.cos(angle) * ring_radius, center[1] + math.sin(angle) * ring_radius),
+                )
+            )
+    half_extent = float(map_def["half_extent"])
+    grid_step = max(64.0, half_extent / 4.0)
+    for gx in range(-4, 5):
+        for gz in range(-4, 5):
+            x = gx * grid_step
+            z = gz * grid_step
+            if abs(x) > half_extent or abs(z) > half_extent:
+                continue
+            check_points.append((f"grid ({x:.0f},{z:.0f})", (x, z)))
+    for raw_road in map_def.get("roads", []):
+        if not isinstance(raw_road, dict):
+            continue
+        ax, az = _require_point(raw_road.get("from"), f"{label} road from")
+        bx, bz = _require_point(raw_road.get("to"), f"{label} road to")
+        length = math.hypot(bx - ax, bz - az)
+        steps = max(2, int(math.ceil(length / 32.0)))
+        for step in range(steps + 1):
+            t = float(step) / float(steps)
+            check_points.append((f"road {raw_road.get('id', '')} sample", (ax + (bx - ax) * t, az + (bz - az) * t)))
+    for point_label, point in check_points:
+        h = model.height_at(point[0], point[1])
+        if not math.isfinite(h) or h < -25.0 or h > 60.0:
+            raise ValidationFailedError(f"{label} elevation height out of range at {point_label}")
+        height_min = min(height_min, h)
+        height_max = max(height_max, h)
+        if model.slope_degrees_at(point[0], point[1]) > max_grade + 1.0:
+            raise ValidationFailedError(f"{label} elevation slope exceeds max_grade_degrees at {point_label}")
+    if height_max - height_min < 2.0:
+        raise ValidationFailedError(f"{label} elevation must provide real relief across the playable map")
 
 
 def validate_missions(
@@ -520,3 +724,357 @@ WEAPON_BY_CLASS = {
 def get_weapon_by_class(class_type: str, data_dir: Optional[Path] = None) -> Optional[Dict[str, Any]]:
     weapon_id = WEAPON_BY_CLASS.get(class_type, "rifle_m24")
     return load_weapon_config(weapon_id, data_dir)
+
+
+DEFAULT_CELL_SIZE = 8.0
+DEFAULT_MAX_GRADE_DEGREES = 34.0
+DEFAULT_PAD_FALLOFF_FACTOR = 1.4
+DEFAULT_PAD_RADII = {
+    "center": 38.0,
+    "staging": 22.0,
+    "objective": 14.0,
+    "extraction": 12.0,
+    "spawn": 4.5,
+}
+DEFAULT_ROLLING = {
+    "amplitude": 2.0,
+    "scale_x": 0.0063,
+    "scale_z": 0.0051,
+    "diagonal_scale": 0.0042,
+    "phase_x": 0.7,
+    "phase_z": -0.4,
+    "phase_diag": 1.9,
+}
+DEFAULT_WATER_CARVE = {
+    "pond_depth": 2.6,
+    "pond_bank": 8.0,
+    "creek_depth": 2.1,
+    "creek_core_width": 2.6,
+    "creek_falloff": 13.0,
+}
+ROAD_CORE_MARGIN = 0.8
+ROAD_SHOULDER = 12.0
+
+
+def _smoothstep(t: float) -> float:
+    clamped = 0.0 if t <= 0.0 else (1.0 if t >= 1.0 else t)
+    return clamped * clamped * (3.0 - 2.0 * clamped)
+
+
+def _point_segment_distance(px: float, pz: float, ax: float, az: float, bx: float, bz: float) -> Tuple[float, float]:
+    abx = bx - ax
+    abz = bz - az
+    denom = abx * abx + abz * abz
+    if denom <= 1.0e-12:
+        return math.hypot(px - ax, pz - az), 0.0
+    t = ((px - ax) * abx + (pz - az) * abz) / denom
+    t = 0.0 if t <= 0.0 else (1.0 if t >= 1.0 else t)
+    cx = ax + abx * t
+    cz = az + abz * t
+    return math.hypot(px - cx, pz - cz), t
+
+
+def _xy_from_point(value: Any) -> Tuple[float, float]:
+    if isinstance(value, (list, tuple)) and len(value) >= 2:
+        return float(value[0]), float(value[1])
+    return 0.0, 0.0
+
+
+class TerrainHeight:
+    """Analytic deterministic height sampler for a map definition."""
+
+    def __init__(self, map_def: Dict[str, Any]) -> None:
+        elevation = map_def.get("elevation")
+        self.has_elevation = isinstance(elevation, dict) and bool(elevation)
+        self.cell_size = DEFAULT_CELL_SIZE
+        self.max_grade_degrees = DEFAULT_MAX_GRADE_DEGREES
+        self.base_height = 0.0
+        self.rolling: Dict[str, float] = dict(DEFAULT_ROLLING)
+        self.hills: List[Dict[str, Any]] = []
+        self.depressions: List[Dict[str, Any]] = []
+        self.explicit_pads: List[Dict[str, Any]] = []
+        self.pad_radii: Dict[str, float] = dict(DEFAULT_PAD_RADII)
+        self.pad_falloff_factor = DEFAULT_PAD_FALLOFF_FACTOR
+        self.water_carve: Dict[str, float] = dict(DEFAULT_WATER_CARVE)
+        self.pond: Dict[str, Any] = {}
+        self.creek: List[Tuple[float, float]] = []
+        self.roads: List[Dict[str, Any]] = []
+        self.pads: List[Dict[str, Any]] = []
+        self.pond_floor = 0.0
+        raw_sites = map_def.get("sites")
+        self._sites: Dict[str, Dict[str, Any]] = raw_sites if isinstance(raw_sites, dict) else {}
+        if not self.has_elevation:
+            return
+        elev = elevation  # type: ignore[assignment]
+        self.cell_size = float(elev.get("cell_size", DEFAULT_CELL_SIZE))
+        self.max_grade_degrees = float(elev.get("max_grade_degrees", DEFAULT_MAX_GRADE_DEGREES))
+        self.base_height = float(elev.get("base_height", 0.0))
+        rolling = elev.get("rolling")
+        if isinstance(rolling, dict):
+            for key, fallback in DEFAULT_ROLLING.items():
+                self.rolling[key] = float(rolling.get(key, fallback))
+        else:
+            self.rolling = dict(DEFAULT_ROLLING)
+        for raw in elev.get("hills", []):
+            if not isinstance(raw, dict):
+                continue
+            cx, cz = _xy_from_point(raw.get("center"))
+            self.hills.append(
+                {
+                    "id": str(raw.get("id", "")),
+                    "cx": cx,
+                    "cz": cz,
+                    "radius": float(raw.get("radius", 1.0)),
+                    "falloff": float(raw.get("falloff", 1.0)),
+                    "height": float(raw.get("height", 0.0)),
+                }
+            )
+        self.hills.sort(key=lambda item: item["id"])
+        for raw in elev.get("depressions", []):
+            if not isinstance(raw, dict):
+                continue
+            cx, cz = _xy_from_point(raw.get("center"))
+            radii = raw.get("radii", [1.0, 1.0])
+            rx = float(radii[0]) if isinstance(radii, (list, tuple)) and len(radii) >= 2 else 1.0
+            rz = float(radii[1]) if isinstance(radii, (list, tuple)) and len(radii) >= 2 else 1.0
+            self.depressions.append(
+                {
+                    "id": str(raw.get("id", "")),
+                    "cx": cx,
+                    "cz": cz,
+                    "rx": rx,
+                    "rz": rz,
+                    "depth": float(raw.get("depth", 0.0)),
+                    "falloff": float(raw.get("falloff", 1.0)),
+                }
+            )
+        self.depressions.sort(key=lambda item: item["id"])
+        pad_radii = elev.get("pad_radii")
+        if isinstance(pad_radii, dict):
+            for key, fallback in DEFAULT_PAD_RADII.items():
+                self.pad_radii[key] = float(pad_radii.get(key, fallback))
+        self.pad_falloff_factor = float(elev.get("pad_falloff_factor", DEFAULT_PAD_FALLOFF_FACTOR))
+        for raw in elev.get("pads", []):
+            if not isinstance(raw, dict):
+                continue
+            cx, cz = _xy_from_point(raw.get("center"))
+            radius = float(raw.get("radius", 1.0))
+            falloff = float(raw.get("falloff", radius * self.pad_falloff_factor))
+            self.explicit_pads.append(
+                {
+                    "id": str(raw.get("id", "")),
+                    "cx": cx,
+                    "cz": cz,
+                    "radius": radius,
+                    "falloff": falloff,
+                }
+            )
+        water_carve = elev.get("water_carve")
+        if isinstance(water_carve, dict):
+            for key, fallback in DEFAULT_WATER_CARVE.items():
+                self.water_carve[key] = float(water_carve.get(key, fallback))
+        else:
+            self.water_carve = dict(DEFAULT_WATER_CARVE)
+
+        water = map_def.get("water")
+        if isinstance(water, dict):
+            pond = water.get("pond")
+            if isinstance(pond, dict):
+                pcx, pcz = _xy_from_point(pond.get("center"))
+                radii = pond.get("radii", [1.0, 1.0])
+                prx = float(radii[0]) if isinstance(radii, (list, tuple)) and len(radii) >= 2 else 1.0
+                prz = float(radii[1]) if isinstance(radii, (list, tuple)) and len(radii) >= 2 else 1.0
+                self.pond = {"cx": pcx, "cz": pcz, "rx": prx, "rz": prz}
+            creek = water.get("creek")
+            if isinstance(creek, list):
+                self.creek = [_xy_from_point(point) for point in creek if isinstance(point, (list, tuple))]
+
+        for raw_road in map_def.get("roads", []):
+            if not isinstance(raw_road, dict):
+                continue
+            ax, az = _xy_from_point(raw_road.get("from", raw_road.get("a")))
+            bx, bz = _xy_from_point(raw_road.get("to", raw_road.get("b")))
+            self.roads.append(
+                {
+                    "id": str(raw_road.get("id", "")),
+                    "ax": ax,
+                    "az": az,
+                    "bx": bx,
+                    "bz": bz,
+                    "width": float(raw_road.get("width", 4.0)),
+                }
+            )
+        self.roads.sort(key=lambda item: item["id"])
+        self._prepare()
+
+    def _raw_land(self, x: float, z: float) -> float:
+        rolling = self.rolling
+        h = self.base_height
+        h += rolling["amplitude"] * (
+            math.sin(x * rolling["scale_x"] + rolling["phase_x"])
+            * math.cos(z * rolling["scale_z"] + rolling["phase_z"])
+            + 0.45 * math.sin((x + z) * rolling["diagonal_scale"] + rolling["phase_diag"])
+        )
+        for hill in self.hills:
+            dx = x - hill["cx"]
+            dz = z - hill["cz"]
+            dist = math.hypot(dx, dz)
+            limit = hill["radius"] + hill["falloff"]
+            if dist < limit and hill["falloff"] > 0.0:
+                s = (limit - dist) / hill["falloff"]
+                h += hill["height"] * _smoothstep(s)
+        for depression in self.depressions:
+            e = math.hypot((x - depression["cx"]) / depression["rx"], (z - depression["cz"]) / depression["rz"])
+            avg_r = max(1.0, (depression["rx"] + depression["rz"]) * 0.5)
+            band = depression["falloff"] / avg_r
+            if band > 0.0 and e < 1.0 + band:
+                s = (1.0 + band - e) / band
+                h -= depression["depth"] * _smoothstep(s)
+        return h
+
+    def _pond_weight(self, x: float, z: float) -> float:
+        if not self.pond:
+            return 0.0
+        rx = self.pond["rx"]
+        rz = self.pond["rz"]
+        if rx <= 0.0 or rz <= 0.0:
+            return 0.0
+        e = math.hypot((x - self.pond["cx"]) / rx, (z - self.pond["cz"]) / rz)
+        band = self.water_carve["pond_bank"] / max(1.0, min(rx, rz))
+        if band <= 0.0 or e >= 1.0 + band:
+            return 0.0
+        return _smoothstep((1.0 + band - e) / band)
+
+    def _creek_weight(self, x: float, z: float) -> float:
+        if len(self.creek) < 2:
+            return 0.0
+        core = self.water_carve["creek_core_width"]
+        falloff = self.water_carve["creek_falloff"]
+        limit = core + falloff
+        best = 0.0
+        for i in range(len(self.creek) - 1):
+            ax, az = self.creek[i]
+            bx, bz = self.creek[i + 1]
+            dist, _t = _point_segment_distance(x, z, ax, az, bx, bz)
+            if dist < limit and falloff > 0.0:
+                w = _smoothstep((limit - dist) / falloff)
+                if w > best:
+                    best = w
+        return best
+
+    def _raw_height(self, x: float, z: float) -> float:
+        if not self.has_elevation:
+            return 0.0
+        h = self._raw_land(x, z)
+        pond_w = self._pond_weight(x, z)
+        if pond_w > 0.0:
+            h = h * (1.0 - pond_w) + self.pond_floor * pond_w
+        creek_w = self._creek_weight(x, z)
+        if creek_w > 0.0:
+            h -= self.water_carve["creek_depth"] * creek_w
+        return h
+
+    def _prepare(self) -> None:
+        if not self.has_elevation:
+            return
+        if self.pond and self.pond["rx"] > 0.0 and self.pond["rz"] > 0.0:
+            self.pond_floor = self._raw_land(self.pond["cx"], self.pond["cz"]) - self.water_carve["pond_depth"]
+        pads: List[Dict[str, Any]] = []
+        for pad in self.explicit_pads:
+            pads.append(dict(pad))
+        sites = self._sites
+        for site_id in sorted(sites):
+            site = sites[site_id]
+            if not isinstance(site, dict):
+                continue
+            center = _xy_from_point(site.get("center"))
+            pads.append(self._derived_pad(f"site:{site_id}:center", center, "center"))
+            staging = _xy_from_point(site.get("staging_center", site.get("center")))
+            pads.append(self._derived_pad(f"site:{site_id}:staging", staging, "staging"))
+            for index, raw in enumerate(site.get("objectives", [])):
+                pads.append(self._derived_pad(f"site:{site_id}:objective:{index}", _xy_from_point(raw), "objective"))
+            extraction = _xy_from_point(site.get("extraction", site.get("center")))
+            pads.append(self._derived_pad(f"site:{site_id}:extraction", extraction, "extraction"))
+            for index, raw in enumerate(site.get("enemy_spawns", [])):
+                pads.append(self._derived_pad(f"site:{site_id}:enemy:{index}", _xy_from_point(raw), "spawn"))
+            for index, raw in enumerate(site.get("reinforcement_spawns", [])):
+                pads.append(self._derived_pad(f"site:{site_id}:reinforcement:{index}", _xy_from_point(raw), "spawn"))
+        pads.sort(key=lambda item: item["id"])
+        for pad in pads:
+            pad["target"] = self._raw_height(pad["cx"], pad["cz"])
+        self.pads = pads
+
+    def _derived_pad(self, pad_id: str, center: Tuple[float, float], kind: str) -> Dict[str, Any]:
+        radius = self.pad_radii[kind]
+        return {
+            "id": pad_id,
+            "cx": center[0],
+            "cz": center[1],
+            "radius": radius,
+            "falloff": radius * self.pad_falloff_factor,
+        }
+
+    def _apply_roads(self, x: float, z: float, h: float) -> float:
+        for road in self.roads:
+            dist, t = _point_segment_distance(x, z, road["ax"], road["az"], road["bx"], road["bz"])
+            core = road["width"] * 0.5 + ROAD_CORE_MARGIN
+            limit = core + ROAD_SHOULDER
+            if dist >= limit:
+                continue
+            center_x = road["ax"] + (road["bx"] - road["ax"]) * t
+            center_z = road["az"] + (road["bz"] - road["az"]) * t
+            road_y = self._raw_height(center_x, center_z)
+            if dist <= core:
+                weight = 1.0
+            else:
+                weight = _smoothstep((limit - dist) / ROAD_SHOULDER)
+            h = h * (1.0 - weight) + road_y * weight
+        return h
+
+    def _apply_pads(self, x: float, z: float, h: float) -> float:
+        for pad in self.pads:
+            dist = math.hypot(x - pad["cx"], z - pad["cz"])
+            limit = pad["radius"] + pad["falloff"]
+            if dist >= limit:
+                continue
+            if dist <= pad["radius"]:
+                weight = 1.0
+            elif pad["falloff"] <= 0.0:
+                weight = 0.0
+            else:
+                weight = _smoothstep((limit - dist) / pad["falloff"])
+            h = h * (1.0 - weight) + pad["target"] * weight
+        return h
+
+    def height_at(self, x: float, z: float) -> float:
+        if not self.has_elevation:
+            return 0.0
+        h = self._raw_height(x, z)
+        h = self._apply_roads(x, z, h)
+        h = self._apply_pads(x, z, h)
+        return h
+
+    def slope_degrees_at(self, x: float, z: float, sample: float = 1.5) -> float:
+        if sample <= 0.0:
+            sample = 1.5
+        dx = (self.height_at(x + sample, z) - self.height_at(x - sample, z)) / (2.0 * sample)
+        dz = (self.height_at(x, z + sample) - self.height_at(x, z - sample)) / (2.0 * sample)
+        return math.degrees(math.atan(math.hypot(dx, dz)))
+
+    def pad_flat_coverage(self, x: float, z: float) -> bool:
+        for pad in self.pads:
+            if math.hypot(x - pad["cx"], z - pad["cz"]) <= pad["radius"] + 1.0e-6:
+                return True
+        return False
+
+    def pond_water_level(self) -> float:
+        if not self.has_elevation:
+            return 0.0
+        if not self.pond:
+            return 0.0
+        return self.pond_floor + self.water_carve["pond_depth"] * 0.54
+
+    def creek_depth(self) -> float:
+        if not self.has_elevation:
+            return 0.0
+        return self.water_carve["creek_depth"]

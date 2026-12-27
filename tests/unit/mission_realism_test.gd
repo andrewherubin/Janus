@@ -282,24 +282,18 @@ func test_world_builds_scatter_particles_and_landmarks():
 			var cp := child as CPUParticles3D
 			assert_greater(cp.amount, 0)
 			assert_is_not_null(cp.mesh, "particles should use a soft quad mesh")
-		elif child is StaticBody3D:
-			var body := child as StaticBody3D
-			for sub in body.get_children():
-				if sub is CollisionShape3D and (sub as CollisionShape3D).shape is BoxShape3D:
-					var box := (sub as CollisionShape3D).shape as BoxShape3D
-					if box.size.x > 100.0 and box.size.z > 100.0:
-						var mesh_inst := body.get_child(0) as MeshInstance3D
-						if mesh_inst != null and mesh_inst.material_override is ShaderMaterial:
-							var gmat := mesh_inst.material_override as ShaderMaterial
-							if gmat.shader != null and gmat.shader.resource_path == MissionScript.TERRAIN_SHADER_PATH:
-								if float(gmat.get_shader_parameter("has_textures")) >= 0.5 and float(gmat.get_shader_parameter("has_normals")) >= 0.5:
-									has_textured_ground = true
+	var ground_mesh := mission.get_node_or_null("PlayableTerrain") as MeshInstance3D
+	if ground_mesh != null and ground_mesh.material_override is ShaderMaterial:
+		var gmat := ground_mesh.material_override as ShaderMaterial
+		if gmat.shader != null and gmat.shader.resource_path == MissionScript.TERRAIN_SHADER_PATH:
+			if float(gmat.get_shader_parameter("has_textures")) >= 0.5 and float(gmat.get_shader_parameter("has_normals")) >= 0.5:
+				has_textured_ground = true
 	assert_has(multimesh_names, "PerimeterTreeline")
 	assert_has(multimesh_names, "GrassScatter")
 	assert_has(multimesh_names, "RockScatter")
 	assert_has(multimesh_names, "BushScatter")
 	assert_greater(particle_count, 5, "world should include smoke columns, embers and drifting dust")
-	assert_true(has_textured_ground, "main ground slab should use textured grass with normal detail")
+	assert_true(has_textured_ground, "playable terrain heightfield should use textured grass with normal detail")
 	for model_name in ["barn", "chapel", "haystack", "well", "cart", "telegraph_pole", "tank_trap", "barbed_wire", "artillery", "wrecked_truck", "bush", "hedgerow", "rubble_pile", "grass_tuft", "stone_wall"]:
 		assert_is_not_null(mission._prepared_model_mesh(model_name), "new realism model should resolve: %s" % model_name)
 	mission.free()

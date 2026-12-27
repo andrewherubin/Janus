@@ -26,7 +26,7 @@
 | Session membership/lock-in/host loss | `game/src/net/transport.py`, `game/src/net/session_net.gd` | Pure host-authoritative model + real Godot ENet LAN session wrapper (basic transform/snapshot sync; full replication/reconnect pending) |
 | Local save/logging | `game/src/platform_services/`, `game/src/app/save_service.gd` | Local filesystem only; Godot client uses `user://` |
 | Screen flow | `game/src/app/main.py`, `game/src/ui/*.gd` | Pure model + runnable Godot screens (Boot/Hub/Armory/Lobby/Mission/Results/Settings) |
-| Shared map/site layout + mission binding | `game/data/maps.json`, `game/data/missions.json`, `game/src/app/content_service.gd`, `game/src/rules/mission_layout.gd`, `game/src/ui/mission.gd` | Active contract resolves its map/site/weather/positions; Python validation is strict, legacy 120 m fallback retained if maps content is missing |
+| Shared map/site layout, elevation + mission binding | `game/data/maps.json`, `game/data/missions.json`, `game/src/app/content_service.gd`, `game/src/rules/mission_layout.gd`, `game/src/rules/terrain_height.gd`, `game/src/ui/mission.gd` | Active contract resolves its map/site/weather/positions and deterministic terrain heights; Python validation is strict, legacy 120 m flat fallback retained if maps content is missing |
 
 ## Boundary Rules
 

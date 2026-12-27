@@ -10,12 +10,14 @@ import pytest
 from content.loaders import (
     DATA_DIR,
     MissingFileError,
+    TerrainHeight,
     ValidationFailedError,
     WEATHER_PRESET_IDS,
     load_all_content,
     load_json,
     load_maps,
     load_missions,
+    validate_elevation,
     validate_maps,
     validate_missions,
 )
@@ -622,3 +624,308 @@ class TestMissionBindingValidation:
         assert set(content) == {"eras", "weapons", "enemies", "maps", "missions"}
         assert len(content["maps"]["wwii_shared_front"]["sites"]) == 4
         assert len(content["missions"]) == 4
+
+
+
+class TestElevationValidation:
+    def test_real_map_elevation_schema_and_heights(self, real_maps, real_eras):
+        validate_maps(real_maps, eras=real_eras)
+        game_map = _map(real_maps)
+        elevation = game_map["elevation"]
+        assert elevation["cell_size"] == 8.0
+        assert 20.0 <= elevation["max_grade_degrees"] <= 35.0
+        assert len(elevation["hills"]) >= 4
+        assert len(elevation["depressions"]) >= 1
+        assert len(elevation["pads"]) >= 3
+        model = TerrainHeight(game_map)
+        assert model.has_elevation
+        sites = game_map["sites"]
+        heights = {
+            site_id: model.height_at(*site["center"])
+            for site_id, site in sites.items()
+        }
+        assert heights["hill_strongpoint"] > heights["village_outskirts"] + 6.0
+        assert heights["village_outskirts"] > heights["woodland_bridge"] + 2.0
+        pond = game_map["water"]["pond"]
+        pond_height = model.height_at(*pond["center"])
+        assert pond_height < heights["village_outskirts"] - 8.0
+        assert model.pond_water_level() > pond_height
+        assert model.creek_depth() > 0.5
+        sample_heights = [
+            model.height_at(x, z)
+            for x in range(-512, 513, 64)
+            for z in range(-512, 513, 64)
+        ]
+        assert max(sample_heights) - min(sample_heights) > 10.0
+        assert model.height_at(0.0, 0.0) == model.height_at(0.0, 0.0)
+        for site in sites.values():
+            for key in ("staging_center", "extraction"):
+                point = site[key]
+                assert model.pad_flat_coverage(*point)
+                assert model.slope_degrees_at(*point) <= model.max_grade_degrees + 0.1
+            for list_key in ("objectives", "enemy_spawns", "reinforcement_spawns", "insertion"):
+                for point in site[list_key]:
+                    assert model.slope_degrees_at(*point) <= model.max_grade_degrees + 0.1
+        assert model.slope_degrees_at(12.0, 12.0, 0.0) >= 0.0
+        legacy = TerrainHeight({"sites": {}})
+        assert not legacy.has_elevation
+        assert legacy.height_at(40.0, -20.0) == 0.0
+        assert legacy.slope_degrees_at(40.0, -20.0) == 0.0
+        assert not legacy.pad_flat_coverage(0.0, 0.0)
+        assert legacy.pond_water_level() == 0.0
+        assert legacy.creek_depth() == 0.0
+
+    def test_terrain_height_parity_fixture(self, real_maps):
+        fixture_path = DATA_DIR.parent / "tests" / "parity" / "terrain_height_cases.json"
+        fixture = json.loads(fixture_path.read_text(encoding="utf-8"))
+        assert fixture["map_id"] == "wwii_shared_front"
+        model = TerrainHeight(_map(real_maps))
+        assert len(fixture["cases"]) >= 15
+        for case in fixture["cases"]:
+            assert abs(model.height_at(case["x"], case["z"]) - case["height"]) <= fixture["tolerance"]
+
+    def test_missing_elevation_remains_valid_flat_legacy(self, real_maps):
+        del _map(real_maps)["elevation"]
+        validate_maps(real_maps)
+        model = TerrainHeight(_map(real_maps))
+        assert not model.has_elevation
+        assert model.height_at(0.0, 0.0) == 0.0
+
+    @pytest.mark.parametrize("elevation", ["bad", {}, [], 3])
+    def test_elevation_root_shape(self, real_maps, elevation):
+        _map(real_maps)["elevation"] = elevation
+        with pytest.raises(ValidationFailedError):
+            validate_maps(real_maps)
+
+    @pytest.mark.parametrize(
+        "field",
+        ["cell_size", "max_grade_degrees", "base_height", "rolling", "hills"],
+    )
+    def test_elevation_requires_core_fields(self, real_maps, field):
+        del _map(real_maps)["elevation"][field]
+        with pytest.raises(ValidationFailedError):
+            validate_maps(real_maps)
+
+    @pytest.mark.parametrize(
+        "field,value",
+        [
+            ("cell_size", 2.0),
+            ("cell_size", 32.0),
+            ("cell_size", "fine"),
+            ("max_grade_degrees", 10.0),
+            ("max_grade_degrees", 50.0),
+            ("base_height", 50.0),
+            ("base_height", float("nan")),
+            ("base_height", float("inf")),
+            ("rolling", "waves"),
+            ("rolling", {}),
+        ],
+    )
+    def test_elevation_core_value_bounds(self, real_maps, field, value):
+        _map(real_maps)["elevation"][field] = value
+        with pytest.raises(ValidationFailedError):
+            validate_maps(real_maps)
+
+    @pytest.mark.parametrize(
+        "key,value",
+        [
+            ("amplitude", -1.0),
+            ("amplitude", 20.0),
+            ("scale_x", 0.0),
+            ("scale_z", 1.0),
+            ("diagonal_scale", 0.0001),
+            ("phase_x", 100.0),
+            ("phase_z", "phase"),
+            ("phase_diag", 99.0),
+        ],
+    )
+    def test_elevation_rolling_validation(self, real_maps, key, value):
+        _map(real_maps)["elevation"]["rolling"][key] = value
+        with pytest.raises(ValidationFailedError):
+            validate_maps(real_maps)
+
+    @pytest.mark.parametrize("hills", ["hills", [], ["bad"]])
+    def test_elevation_hills_shape(self, real_maps, hills):
+        _map(real_maps)["elevation"]["hills"] = hills
+        with pytest.raises(ValidationFailedError):
+            validate_maps(real_maps)
+
+    @pytest.mark.parametrize(
+        "mutation",
+        [
+            ("id", ""),
+            ("center", [900.0, 0.0]),
+            ("center", [0.0]),
+            ("radius", 0.0),
+            ("radius", 999.0),
+            ("falloff", 0.0),
+            ("falloff", "steep"),
+            ("height", -1.0),
+            ("height", 99.0),
+            ("height", 35.0),
+        ],
+    )
+    def test_elevation_hill_values(self, real_maps, mutation):
+        hill = _map(real_maps)["elevation"]["hills"][0]
+        hill[mutation[0]] = mutation[1]
+        if mutation == ("height", 35.0):
+            hill["falloff"] = 10.0
+        with pytest.raises(ValidationFailedError):
+            validate_maps(real_maps)
+
+    def test_elevation_duplicate_hill_id_rejected(self, real_maps):
+        hills = _map(real_maps)["elevation"]["hills"]
+        duplicate = copy.deepcopy(hills[0])
+        duplicate["center"] = [200.0, -200.0]
+        hills.append(duplicate)
+        with pytest.raises(ValidationFailedError):
+            validate_maps(real_maps)
+
+    def test_elevation_overlapping_hills_slope_rejected(self, real_maps):
+        elevation = _map(real_maps)["elevation"]
+        elevation["hills"] = [
+            {"id": f"stack_{i}", "center": [20.0, 20.0], "radius": 1.0, "falloff": 100.0, "height": 8.0}
+            for i in range(4)
+        ]
+        elevation["max_grade_degrees"] = 20.0
+        with pytest.raises(ValidationFailedError):
+            validate_maps(real_maps)
+
+    @pytest.mark.parametrize("depressions", ["bad", ["bad"]])
+    def test_elevation_depressions_shape(self, real_maps, depressions):
+        _map(real_maps)["elevation"]["depressions"] = depressions
+        with pytest.raises(ValidationFailedError):
+            validate_maps(real_maps)
+
+    @pytest.mark.parametrize(
+        "mutation",
+        [
+            ("id", ""),
+            ("center", [900.0, 0.0]),
+            ("radii", [0.0, 10.0]),
+            ("radii", [500.0, 10.0]),
+            ("depth", -1.0),
+            ("depth", 20.0),
+            ("falloff", 0.0),
+            ("falloff", "wide"),
+        ],
+    )
+    def test_elevation_depression_values(self, real_maps, mutation):
+        depression = _map(real_maps)["elevation"]["depressions"][0]
+        depression[mutation[0]] = mutation[1]
+        if mutation == ("depth", 20.0):
+            depression["falloff"] = 50.0
+        with pytest.raises(ValidationFailedError):
+            validate_maps(real_maps)
+
+    def test_elevation_duplicate_depression_and_steep_slope(self, real_maps):
+        depressions = _map(real_maps)["elevation"]["depressions"]
+        duplicate = copy.deepcopy(depressions[0])
+        duplicate["center"] = [300.0, -100.0]
+        depressions.append(duplicate)
+        with pytest.raises(ValidationFailedError):
+            validate_maps(real_maps)
+        maps = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        depressions = _map(maps)["elevation"]["depressions"]
+        depressions[0]["depth"] = 10.0
+        depressions[0]["falloff"] = 5.0
+        _map(maps)["elevation"]["max_grade_degrees"] = 20.0
+        with pytest.raises(ValidationFailedError):
+            validate_maps(maps)
+
+    @pytest.mark.parametrize("pads", ["bad", ["bad"]])
+    def test_elevation_pads_shape(self, real_maps, pads):
+        _map(real_maps)["elevation"]["pads"] = pads
+        with pytest.raises(ValidationFailedError):
+            validate_maps(real_maps)
+
+    @pytest.mark.parametrize(
+        "mutation",
+        [
+            ("id", ""),
+            ("center", [900.0, 0.0]),
+            ("radius", 0.0),
+            ("radius", 200.0),
+            ("falloff", 0.0),
+            ("falloff", 200.0),
+        ],
+    )
+    def test_elevation_pad_values(self, real_maps, mutation):
+        pad = _map(real_maps)["elevation"]["pads"][0]
+        pad[mutation[0]] = mutation[1]
+        with pytest.raises(ValidationFailedError):
+            validate_maps(real_maps)
+
+    def test_elevation_duplicate_pad_and_pad_radii_validation(self, real_maps):
+        pads = _map(real_maps)["elevation"]["pads"]
+        duplicate = copy.deepcopy(pads[0])
+        duplicate["center"] = [100.0, 100.0]
+        pads.append(duplicate)
+        with pytest.raises(ValidationFailedError):
+            validate_maps(real_maps)
+        maps = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        _map(maps)["elevation"]["pad_radii"] = "large"
+        with pytest.raises(ValidationFailedError):
+            validate_maps(maps)
+        maps = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        _map(maps)["elevation"]["pad_radii"]["spawn"] = 0.0
+        with pytest.raises(ValidationFailedError):
+            validate_maps(maps)
+        maps = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        _map(maps)["elevation"]["pad_falloff_factor"] = 5.0
+        with pytest.raises(ValidationFailedError):
+            validate_maps(maps)
+
+    def test_elevation_water_carve_validation(self, real_maps):
+        maps = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        _map(maps)["elevation"]["water_carve"] = "deep"
+        with pytest.raises(ValidationFailedError):
+            validate_maps(maps)
+        for key, value in [
+            ("pond_depth", 20.0),
+            ("pond_bank", 0.0),
+            ("creek_depth", 20.0),
+            ("creek_core_width", 0.0),
+            ("creek_falloff", 0.0),
+        ]:
+            maps = copy.deepcopy(load_json("maps.json", REAL_DIR))
+            _map(maps)["elevation"]["water_carve"][key] = value
+            with pytest.raises(ValidationFailedError):
+                validate_maps(maps)
+        maps = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        _map(maps)["elevation"]["water_carve"]["pond_depth"] = 5.0
+        _map(maps)["elevation"]["water_carve"]["pond_bank"] = 1.0
+        _map(maps)["elevation"]["max_grade_degrees"] = 20.0
+        with pytest.raises(ValidationFailedError):
+            validate_maps(maps)
+        maps = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        _map(maps)["elevation"]["water_carve"]["creek_depth"] = 4.0
+        _map(maps)["elevation"]["water_carve"]["creek_falloff"] = 2.0
+        _map(maps)["elevation"]["max_grade_degrees"] = 20.0
+        with pytest.raises(ValidationFailedError):
+            validate_maps(maps)
+
+    def test_elevation_flat_relief_rejected(self, real_maps):
+        elevation = _map(real_maps)["elevation"]
+        elevation["base_height"] = 0.0
+        elevation["rolling"]["amplitude"] = 0.0
+        elevation["hills"] = [{"id": "tiny", "center": [0.0, 0.0], "radius": 10.0, "falloff": 20.0, "height": 0.1}]
+        elevation["depressions"] = []
+        elevation["water_carve"] = {"pond_depth": 0.0, "pond_bank": 8.0, "creek_depth": 0.0, "creek_core_width": 2.6, "creek_falloff": 13.0}
+        with pytest.raises(ValidationFailedError):
+            validate_maps(real_maps)
+
+    def test_elevation_requires_site_anchors(self, real_maps):
+        _map(real_maps)["sites"] = {}
+        with pytest.raises(ValidationFailedError):
+            validate_maps(real_maps)
+
+    def test_validate_elevation_direct_helpers_cover_optional_defaults(self, real_maps):
+        game_map = _map(real_maps)
+        elevation = game_map["elevation"]
+        del elevation["depressions"]
+        del elevation["pads"]
+        del elevation["pad_radii"]
+        del elevation["pad_falloff_factor"]
+        del elevation["water_carve"]
+        validate_elevation(game_map, "Map")

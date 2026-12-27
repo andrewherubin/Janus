@@ -27,9 +27,36 @@ not present yet (inline validators remain the schema).
 - `maps.json` - shared map `wwii_shared_front` (Normandy Crossroads):
   - `id`, `era`, `name`, `description`
   - `half_extent` (512 m playable half-extent; 1024 m x 1024 m playable map),
-    `ground_size` (1028 m flat safe slab), `outer_terrain_extent` (768 m
-    half-extent outer visual heightfield = 1536 m x 1536 m),
-    `outer_terrain_step` (16 m)
+    `ground_size` (1028 m ground data footprint), `outer_terrain_extent`
+    (768 m half-extent outer visual heightfield = 1536 m x 1536 m, boundary
+    blended into the playable height), `outer_terrain_step` (16 m)
+  - optional `elevation` (when absent, map resolves as flat legacy terrain;
+    when present it is validated):
+    - `cell_size` (4..16 m; current 8 m playable heightfield mesh/collision
+      cache grid), `base_height` (-20..20), `max_grade_degrees` (20..35;
+      current 34)
+    - `rolling`: `{amplitude (0..8), scale_x, scale_z, diagonal_scale
+      (0.001..0.03), phase_x, phase_z, phase_diag (-6.2832..6.2832)}`
+    - `hills`: non-empty list of `{id (unique), center: [x, z], radius
+      (1..400), falloff (1..400), height (0..35)}`; analytic smoothstep slope
+      `atan(1.5 * height / falloff)` must stay within `max_grade_degrees`
+    - `depressions` (optional list): `{id (unique), center: [x, z], radii:
+      [rx, rz] (<=400), depth (0..12), falloff (1..400)}` with same slope
+      bound
+    - `water_carve` (optional): `{pond_depth (0..6), pond_bank (1..30),
+      creek_depth (0..5), creek_core_width (0.5..8), creek_falloff (1..30)}`
+      carving the pond basin to a flat floor and the creek polyline into a
+      channel; bank slopes must stay within `max_grade_degrees`
+    - `pads` (optional list of explicit graded pads): `{id (unique), center:
+      [x, z], radius (1..120), falloff (1..120)}`; site centers and every
+      staging/objective/extraction/enemy/reinforcement anchor also derive a
+      flat pad from `pad_radii` (`center` 38, `staging` 22, `objective` 14,
+      `extraction` 12, `spawn` 4.5) with `pad_falloff_factor` (1..3; default
+      1.4)
+    - roads grade across their corridor to the centerline terrain profile;
+      terrain height = rolling base + hills - depressions -> pond/creek carve
+      -> sorted road blending -> sorted pad flattening (target height sampled
+      from the un-graded base at each pad center)
   - `crossroads`: `{center: [x, z], name, description}` central hub/signage
   - `roads`: list of `{id, from: [x, z], to: [x, z], width}` (unique ids,
     endpoints within map bounds, positive width); 24 segments connect all
@@ -48,7 +75,12 @@ not present yet (inline validators remain the schema).
     `objectives` (list of `[x, z]`), `extraction`, `enemy_spawns`,
     `reinforcement_spawns`. All anchor points must be inside map bounds
     (margin 6 m), inside the site radius from `center`, and clear of pond/creek
-    water; site circles (center/radius) may not overlap each other.
+    water; site circles (center/radius) may not overlap each other. With
+    elevation present, every anchor must be covered by a graded flat pad and
+    sampled anchor/road/grid slopes and heights must stay finite/in bounds.
+    `TerrainHeight` is mirrored in Python (`content.loaders.TerrainHeight`) and
+    GDScript (`game/src/rules/terrain_height.gd`) with parity fixture
+    `game/tests/parity/terrain_height_cases.json`.
 - `missions.json` - missions keyed by id:
   - Required (legacy-compatible): `id` (matches key), `era`, `name`,
     `objective_template` (non-empty list of non-empty kind strings),
@@ -83,8 +115,9 @@ Current WWII site/mission mapping:
 - Errors: `ContentError`, `MissingFileError`, `ValidationFailedError`
 - Validates inline: required fields/types, numeric/bounds checks, era/faction/
   weapon basics, positive enemy health, strict map/site geometry + water
-  exclusion + non-overlap, strict mission/map/site/enemy/era cross-references,
-  unique sector binding/composition, and legacy standalone missions.
+  exclusion + non-overlap + optional elevation fields/slopes/pads/relief range,
+  strict mission/map/site/enemy/era cross-references, unique sector
+  binding/composition, and legacy standalone missions.
 - `load_maps()` cross-checks map eras when `eras.json` is present in the same
   data directory; `load_missions()`/`load_all_content()` cross-validate
   maps/enemies/eras when present.
@@ -99,11 +132,16 @@ Current WWII site/mission mapping:
 
 - `game/tests/integration/content/test_loaders_validation.py`
 - `game/tests/integration/content/test_maps_missions_validation.py` (schema,
-  bounds, water, overlap, binding, uniqueness, fallback, loader missing files)
+  bounds, water, overlap, binding, uniqueness, elevation schema/bounds/
+  slopes/pads/water carve/flat-relief rejection/parity fixture, fallback,
+  loader missing files)
 - `game/tests/integration/core/test_combat_vertical_slice.py`
 - `python tools/validate_content.py` (prints map/site/mission counts; currently
   `maps=1, missions=4`)
-- `tests/unit/content_service_test.gd`, `tests/unit/map_site_layout_test.gd`
+- `tests/unit/content_service_test.gd`, `tests/unit/map_site_layout_test.gd`,
+  `tests/unit/map_elevation_test.gd`
+- `game/tests/parity/terrain_height_cases.json` (Python/GDScript terrain height
+  parity fixture)
 - `tools/check_architecture.py` also checks JSON parseability/non-empty roots
 
 ## Planned (Not Implemented)
