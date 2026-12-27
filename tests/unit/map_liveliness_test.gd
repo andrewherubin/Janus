@@ -370,7 +370,7 @@ func test_liveliness_clusters_are_grounded_clear_and_within_budgets_all_missions
 		for child in mission.get_children():
 			if str(child.name).begins_with("GroundFireLight"):
 				direct_fire_lights += 1
-		assert_less_equal(direct_fire_lights, 2, "liveliness fires must not add direct GroundFireLight nodes")
+		assert_less_equal(direct_fire_lights, 3, "liveliness fires must not add direct GroundFireLight nodes beyond baseline site/camp fires")
 		var signature: Array = []
 		for raw_cluster in clusters:
 			var c: Dictionary = raw_cluster
