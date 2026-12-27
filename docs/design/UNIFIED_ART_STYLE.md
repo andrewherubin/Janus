@@ -178,8 +178,12 @@ La Fière-style flooded causeway/farmstead, linked by a walled crossroads hamlet
 six small farms, hedgerow field boundaries, orchard rows, bocage rings and cached
 conforming ground overlays. Forward+ probes at 1600x900 were captured for each
 POI (overview, approach, landmark, interior), crossroads/rural samples and an
-aerial overview: buildings, roads, rails, water, walls and scatter read grounded
-and coherent; field/mud overlays remain somewhat planar at close range, hub road
-ribbons overlap at the central star junction, and town/church walls use simple
-brick/stone tints rather than bespoke masonry. Manual reference-GPU perf QA is
-still pending.
+aerial overview; buildings, roads, rails, water, walls and scatter read grounded
+and coherent. A 2026-12-27 polish pass made runtime heights mesh-consistent,
+protected the pond/creek carve from overlapping pads, feathered ground/road
+overlays with `ground_patch.gdshader`, merged roads with junction caps, reworked
+pond water/shader tone, cast the church in weathered plaster and added rural
+bocage/tree-line/orchard/wall/fence/pole density layers. Remaining limits:
+overlays are feathered meshes rather than a runtime terrain splat at extreme
+close-ups, bunker/rail geometry is simplified, and manual reference-GPU perf QA
+is still pending.

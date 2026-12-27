@@ -649,6 +649,38 @@ static func proxy_mesh_for_base(base: ArrayMesh, style: String = "hedge") -> Arr
 		var side_scale := Vector3(maxf(0.35, size.x * 0.42), maxf(0.25, size.y * 0.78), maxf(0.25, size.z * 0.9))
 		parts.append(_scatter_part(_scatter_sphere(6, 3), mat, Vector3(center.x - size.x * 0.24, aabb.position.y + side_scale.y * 0.5, center.z + size.z * 0.06), side_scale))
 		parts.append(_scatter_part(_scatter_sphere(6, 3), mat, Vector3(center.x + size.x * 0.22, aabb.position.y + side_scale.y * 0.5, center.z - size.z * 0.05), side_scale))
+	elif style == "conifer":
+		var h := maxf(0.8, size.y)
+		var radius := maxf(0.25, minf(size.x, size.z) * 0.5)
+		var base_y := aabb.position.y
+		parts.append(_scatter_part(_scatter_cylinder(radius * 0.09, radius * 0.15, h * 0.34, 5), mat, Vector3(center.x, base_y + h * 0.17, center.z)))
+		for level in range(3):
+			var lv := float(level)
+			var cone_h := h * (0.48 - lv * 0.06)
+			var cone_r := radius * (1.0 - lv * 0.24)
+			parts.append(_scatter_part(_scatter_cylinder(0.02, cone_r, cone_h, 7), mat, Vector3(center.x, base_y + h * (0.32 + lv * 0.20) + cone_h * 0.5, center.z)))
+	elif style == "wall":
+		var wall := BoxMesh.new()
+		wall.size = Vector3(maxf(0.3, size.x), maxf(0.2, size.y), maxf(0.2, size.z))
+		parts.append(_scatter_part(wall, mat, Vector3(center.x, aabb.position.y + wall.size.y * 0.5, center.z)))
+	elif style == "fence":
+		var fh := maxf(0.4, size.y)
+		var fw := maxf(0.5, size.x)
+		for side in [-1.0, 1.0]:
+			var post := BoxMesh.new()
+			post.size = Vector3(maxf(0.08, size.z * 0.45), fh, maxf(0.08, size.z * 0.45))
+			parts.append(_scatter_part(post, mat, Vector3(center.x + float(side) * fw * 0.42, aabb.position.y + fh * 0.5, center.z)))
+		for rail_y in [0.36, 0.74]:
+			var rail := BoxMesh.new()
+			rail.size = Vector3(fw, maxf(0.06, fh * 0.08), maxf(0.05, size.z * 0.28))
+			parts.append(_scatter_part(rail, mat, Vector3(center.x, aabb.position.y + fh * float(rail_y), center.z)))
+	elif style == "pole":
+		var ph := maxf(1.0, size.y)
+		var pr := maxf(0.04, minf(size.x, size.z) * 0.16)
+		parts.append(_scatter_part(_scatter_cylinder(pr * 0.80, pr, ph * 0.94, 6), mat, Vector3(center.x, aabb.position.y + ph * 0.47, center.z)))
+		var arm := BoxMesh.new()
+		arm.size = Vector3(maxf(1.0, size.x * 1.5), maxf(0.08, ph * 0.018), maxf(0.08, size.z * 0.22))
+		parts.append(_scatter_part(arm, mat, Vector3(center.x, aabb.position.y + ph * 0.82, center.z)))
 	else:
 		parts.append(_scatter_part(_scatter_sphere(6, 3), mat, Vector3(center.x, aabb.position.y + maxf(0.3, size.y) * 0.5, center.z), Vector3(maxf(0.4, size.x), maxf(0.3, size.y), maxf(0.4, size.z))))
 	return _combine_parts(parts, Transform3D.IDENTITY, Color.WHITE)

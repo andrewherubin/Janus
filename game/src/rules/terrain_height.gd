@@ -36,9 +36,12 @@ const ROAD_SHOULDER := 12.0
 const GRID_CELL := 32.0
 
 var has_elevation := false
+var half_extent := 1024.0
 var cell_size := DEFAULT_CELL_SIZE
 var max_grade_degrees := DEFAULT_MAX_GRADE_DEGREES
 var base_height := 0.0
+var _mesh_steps := 0
+var _mesh_grid := PackedFloat64Array()
 var _rolling: Dictionary = {}
 var _hills: Array = []
 var _depressions: Array = []
@@ -163,6 +166,9 @@ func _configure(layout: Dictionary) -> void:
 	_pond_active = false
 	_creek_active = false
 	_creek_count = 0
+	_mesh_steps = 0
+	_mesh_grid = PackedFloat64Array()
+	half_extent = float(layout.get("half_extent", 1024.0))
 	var elevation: Variant = layout.get("elevation", {})
 	if typeof(elevation) != TYPE_DICTIONARY or (elevation as Dictionary).is_empty():
 		base_height = 0.0
@@ -404,6 +410,18 @@ func _prepare(pad_radii: Dictionary, pad_falloff_factor: float, explicit_pads: A
 		_p_limit2.append(lim2 * lim2)
 		_p_target.append(float(pd["target"]))
 	_build_grids()
+	_build_mesh_grid()
+
+
+func _build_mesh_grid() -> void:
+	_mesh_steps = maxi(4, int(round(half_extent * 2.0 / maxf(0.001, cell_size))))
+	_mesh_grid = PackedFloat64Array()
+	_mesh_grid.resize((_mesh_steps + 1) * (_mesh_steps + 1))
+	for iz in range(_mesh_steps + 1):
+		var z := -half_extent + float(iz) * cell_size
+		for ix in range(_mesh_steps + 1):
+			var x := -half_extent + float(ix) * cell_size
+			_mesh_grid[iz * (_mesh_steps + 1) + ix] = _analytic_height(x, z)
 
 
 func _build_grids() -> void:
@@ -555,13 +573,64 @@ func _apply_pads(x: float, z: float, h_in: float) -> float:
 	return h
 
 
+func _water_protect_weight(x: float, z: float) -> float:
+	var protect := 0.0
+	if _pond_active:
+		var ex := (x - _pond_cx) / _pond_rx
+		var ez := (z - _pond_cz) / _pond_rz
+		var e := sqrt(ex * ex + ez * ez)
+		var start := 1.0 + _pond_band
+		var end := start + 0.35
+		if e <= start:
+			protect = 1.0
+		elif e < end:
+			protect = smooth01((end - e) / 0.35)
+	if protect < 1.0:
+		var creek_w := _creek_weight(x, z)
+		if creek_w > 0.0:
+			protect = maxf(protect, minf(1.0, creek_w * 1.4))
+	return protect
+
+
+func _analytic_height(x: float, z: float) -> float:
+	if not has_elevation:
+		return 0.0
+	var h_raw := _raw_height(x, z)
+	var h := _apply_roads(x, z, h_raw)
+	h = _apply_pads(x, z, h)
+	var protect := _water_protect_weight(x, z)
+	if protect > 0.0:
+		h = h * (1.0 - protect) + h_raw * protect
+	return h
+
+
+func _mesh_height(x: float, z: float) -> float:
+	var steps := _mesh_steps
+	var fx := (x + half_extent) / cell_size
+	var fz := (z + half_extent) / cell_size
+	if fx >= 0.0 and fx <= float(steps) and fz >= 0.0 and fz <= float(steps):
+		var ix := clampi(int(floor(fx)), 0, steps - 1)
+		var iz := clampi(int(floor(fz)), 0, steps - 1)
+		var u := clampf(fx - float(ix), 0.0, 1.0)
+		var v := clampf(fz - float(iz), 0.0, 1.0)
+		var row := steps + 1
+		var i0 := iz * row + ix
+		var h00 := _mesh_grid[i0]
+		var h10 := _mesh_grid[i0 + 1]
+		var h01 := _mesh_grid[i0 + row]
+		var h11 := _mesh_grid[i0 + row + 1]
+		if u + v <= 1.0:
+			return h00 + u * (h10 - h00) + v * (h01 - h00)
+		return h11 + (1.0 - u) * (h01 - h11) + (1.0 - v) * (h10 - h11)
+	return _analytic_height(x, z)
+
+
 func height_at(x: float, z: float) -> float:
 	if not has_elevation:
 		return 0.0
-	var h := _raw_height(x, z)
-	h = _apply_roads(x, z, h)
-	h = _apply_pads(x, z, h)
-	return h
+	if _mesh_steps <= 0 or _mesh_grid.is_empty():
+		return _analytic_height(x, z)
+	return _mesh_height(x, z)
 
 
 func slope_degrees_at(x: float, z: float, sample: float = 1.5) -> float:

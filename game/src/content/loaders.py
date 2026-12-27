@@ -965,9 +965,12 @@ class TerrainHeight:
     def __init__(self, map_def: Dict[str, Any]) -> None:
         elevation = map_def.get("elevation")
         self.has_elevation = isinstance(elevation, dict) and bool(elevation)
+        self.half_extent = float(map_def.get("half_extent", 1024.0))
         self.cell_size = DEFAULT_CELL_SIZE
         self.max_grade_degrees = DEFAULT_MAX_GRADE_DEGREES
         self.base_height = 0.0
+        self._mesh_steps = 0
+        self._mesh_grid: List[float] = []
         self.rolling: Dict[str, float] = dict(DEFAULT_ROLLING)
         self.hills: List[Dict[str, Any]] = []
         self.depressions: List[Dict[str, Any]] = []
@@ -1201,6 +1204,16 @@ class TerrainHeight:
             pad["target"] = self._raw_height(pad["cx"], pad["cz"])
         self.pads = pads
         self._build_grids()
+        self._build_mesh_grid()
+
+    def _build_mesh_grid(self) -> None:
+        self._mesh_steps = max(4, int(round(self.half_extent * 2.0 / max(0.001, self.cell_size))))
+        self._mesh_grid = []
+        for iz in range(self._mesh_steps + 1):
+            z = -self.half_extent + float(iz) * self.cell_size
+            for ix in range(self._mesh_steps + 1):
+                x = -self.half_extent + float(ix) * self.cell_size
+                self._mesh_grid.append(self._analytic_height(x, z))
 
     def _build_grids(self) -> None:
         self._road_grid = {}
@@ -1279,13 +1292,64 @@ class TerrainHeight:
             h = h * (1.0 - weight) + pad["target"] * weight
         return h
 
+    def _water_protect_weight(self, x: float, z: float) -> float:
+        protect = 0.0
+        pond = self.pond
+        if pond and pond["rx"] > 0.0 and pond["rz"] > 0.0:
+            band = self.water_carve["pond_bank"] / max(1.0, min(pond["rx"], pond["rz"]))
+            if band > 0.0:
+                ex = (x - pond["cx"]) / pond["rx"]
+                ez = (z - pond["cz"]) / pond["rz"]
+                e = math.sqrt(ex * ex + ez * ez)
+                start = 1.0 + band
+                end = start + 0.35
+                if e <= start:
+                    protect = 1.0
+                elif e < end:
+                    protect = _smoothstep((end - e) / 0.35)
+        if protect < 1.0:
+            creek_w = self._creek_weight(x, z)
+            if creek_w > 0.0:
+                protect = max(protect, min(1.0, creek_w * 1.4))
+        return protect
+
+    def _analytic_height(self, x: float, z: float) -> float:
+        if not self.has_elevation:
+            return 0.0
+        h_raw = self._raw_height(x, z)
+        h = self._apply_roads(x, z, h_raw)
+        h = self._apply_pads(x, z, h)
+        protect = self._water_protect_weight(x, z)
+        if protect > 0.0:
+            h = h * (1.0 - protect) + h_raw * protect
+        return h
+
+    def _mesh_height(self, x: float, z: float) -> float:
+        steps = self._mesh_steps
+        fx = (x + self.half_extent) / self.cell_size
+        fz = (z + self.half_extent) / self.cell_size
+        if 0.0 <= fx <= float(steps) and 0.0 <= fz <= float(steps):
+            ix = min(steps - 1, max(0, int(math.floor(fx))))
+            iz = min(steps - 1, max(0, int(math.floor(fz))))
+            u = min(1.0, max(0.0, fx - float(ix)))
+            v = min(1.0, max(0.0, fz - float(iz)))
+            row = steps + 1
+            i0 = iz * row + ix
+            h00 = self._mesh_grid[i0]
+            h10 = self._mesh_grid[i0 + 1]
+            h01 = self._mesh_grid[i0 + row]
+            h11 = self._mesh_grid[i0 + row + 1]
+            if u + v <= 1.0:
+                return h00 + u * (h10 - h00) + v * (h01 - h00)
+            return h11 + (1.0 - u) * (h01 - h11) + (1.0 - v) * (h10 - h11)
+        return self._analytic_height(x, z)
+
     def height_at(self, x: float, z: float) -> float:
         if not self.has_elevation:
             return 0.0
-        h = self._raw_height(x, z)
-        h = self._apply_roads(x, z, h)
-        h = self._apply_pads(x, z, h)
-        return h
+        if self._mesh_steps <= 0 or not self._mesh_grid:
+            return self._analytic_height(x, z)
+        return self._mesh_height(x, z)
 
     def slope_degrees_at(self, x: float, z: float, sample: float = 1.5) -> float:
         if sample <= 0.0:

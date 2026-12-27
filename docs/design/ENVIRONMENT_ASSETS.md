@@ -210,9 +210,10 @@ terrain flatness and existing static obstacles including scatter colliders):
 - Hinged doors/hatches, looting containers, destructible walls/furniture,
   navmesh/pathfinding for enemies through doorways (enemies use direct
   steering collision) and multi-level stairs/upper floors are not implemented.
-- Terrain/ground overlay patches remain conforming mesh quads with visible
-  edges on some field/site thresholds; no runtime terrain splat/alpha feather
-  shader yet.
+- Terrain/ground overlay patches now conform to the mesh-sampled terrain and use
+  vertex-alpha shader feathering (`ground_patch.gdshader`) with soft falloff, so
+  hard rectangular seams are removed; a true runtime terrain splat/alpha layer
+  (fully organic per-pixel field borders) is still not implemented.
 - Sky remains a procedural overcast shader (no HDRI); cloud projection seams
   are reduced near the horizon but not fully eliminated.
 - Manual full-mission GPU performance profiling on the reference GTX 1070 Ti
@@ -233,7 +234,7 @@ terrain flatness and existing static obstacles including scatter colliders):
   in `tests/unit/environment_assets_test.gd`.
 - Combined verification at the time of the environment-assets slice:
   GDScript 338 tests / 38 files; Python 573 tests (current truth-pass baseline:
-  GDScript 438 / 53 files; Python 636; see `docs/context/CURRENT_STATE.md`);
+  GDScript 443 / 54 files; Python 637; see `docs/context/CURRENT_STATE.md`);
   branch coverage gate passes (>=95%).
 
 
@@ -243,16 +244,25 @@ terrain flatness and existing static obstacles including scatter colliders):
 
 - The shared map is now ~2048 m x 2048 m playable (`half_extent = 1024`,
   `ground_size = 2052`, outer visual extent 1536 m half-extent at 32 m step).
-- **Dense collidable scatter:** **576 solid `EnvSolid_*` StaticBody3D colliders**
-  across all four big POIs and rural map (252 fir trees, 170 rocks/angles, 20
-  boulders, 23 deadwood, 111 crates/barrels/ammo/ladders) plus full-Map scatter:
-  non-colliding foliage/undergrowth MultiMesh (~1,600 instances across ferns,
-  nettles, grass clumps, moss, shrubs, branches) and base crops (2,388), field
-  boundary hedgerows (560), distant forest (360), perimeter treeline (520), pond
+- **Dense collidable scatter:** **667 solid `EnvSolid_*` StaticBody3D colliders**
+  across all four big POIs and rural map (trees, rocks/angles, boulders, deadwood,
+  crates/barrels/ammo/ladders) plus full-Map scatter:
+  non-colliding foliage/undergrowth MultiMesh (~2,700 instances across ferns,
+  nettles, grass clumps, moss, shrubs, branches) and base crops (2,050), field
+  boundary hedgerows (498), distant forest (360), perimeter treeline (520), pond
   reeds (160), ground grass/rock/bush (1,960) and depot rail sleepers (384).
-  Total MultiMesh instances **8,276-8,660 <= 9,000 cap**; active world static +
-  direct-child graph score up to ~2,559 <= 3,000 budget. Signed 150 m nearby
+  Six deterministic rural detail MultiMesh layers add bocage hedgerows (150),
+  tree-line pines (70), orchard bushes (~31), stone walls (50), fences (45) and
+  telegraph poles (48) plus colliding checkpoint/wreck/ruin/farm clusters.
+  Total MultiMesh instances **8,567-8,951 <= 9,000 cap**; active world static +
+  direct-child graph score up to ~2,702 <= 3,000 budget. Signed 150 m nearby
   collidable floor (>=24 per site) and key-point/road/water clearance are tested.
+- **Surface conformance and water:** terrain grounding uses mesh-sampled
+  `TerrainHeight` matching the rendered/collision 16 m triangles; pond/creek carve
+  protection prevents overlapping site pads from raising the basin; fields, mud
+  patches, craters, puddles, site pads and the merged road network conform with
+  feathered vertex-alpha `ground_patch.gdshader` overlays and junction caps; pond
+  water uses a depth-faded shoreline mesh and calmer non-grid ripple shading.
 - **Enterable buildings/interiors expanded:** 10-11 per active/streamed POI (41
   placed across the four sectors): church with collidable bell tower/spire and
   church interior, townhouses, stone houses, casemates, command post, large

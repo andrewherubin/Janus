@@ -74,7 +74,7 @@ playable solo and over local ENet LAN, but the following gaps are known.
   fictionally compressed historically inspired POIs (Sainte-Mère-Église town
   square, Pointe du Hoc battery ridge, Vire rail marshalling yard, La Fière
   causeway/farmstead) on one shared 2 km x 2 km battlefield with 18-defender
-  garrisons, 41 enterable buildings, 576 collidable props and 8,276-8,660
+  garrisons, 41 enterable buildings, 667 collidable props and 8,567-8,951
   MultiMesh instances, using `capture` and `extract` objectives plus an
   optional hold-`E` three-wave defense bonus. Additional data-driven objective kinds
   (plant/destroy, retrieve, rescue, etc.), encounter scripts, and JSON Schema
@@ -99,12 +99,12 @@ playable solo and over local ENet LAN, but the following gaps are known.
   installer/updater falls back to the unverified `main` archive with a warning.
   The checked-in `site/Janus-Setup.exe` must be rebuilt whenever
   `tools/installer/Installer.cs` changes (see `docs/RELEASE_CHECKLIST.md`).
-- **Performance/visual QA:** a 2026-12-27 LOD/culling pass adds lightweight
+- **Performance/visual QA:** the 2026-12-27 LOD/culling pass adds lightweight
   low-poly scatter proxies for all 18 CC0 glTF scatter models and hedgerow
   boundaries (MultiMesh primitive load cut ~50x), building/prop visibility
   ranges and small-prop shadow culls, distance-gated practical/interior lights,
   per-site visibility hysteresis (630 m visible / 560 m stream; far sites hide
-  nodes and disable colliders without rebuilding), terrain overlay/sky shader
+  nodes and disable colliders without rebuilding), terrain/overlay/sky shader
   reductions, SSAO off by default in the mission Environment (project SSAO
   quality 1; PBR/AO maps carry contact shading), 20 Hz HUD/enemy-rig updates,
   cached enemy LOS/cover probing, throttled far enemies, lightweight ambient
@@ -116,19 +116,22 @@ playable solo and over local ENet LAN, but the following gaps are known.
   ~13.1 ms rural (~77 fps), ~17.1 ms close-combat POI center (~59 fps, p95
   ~24.6 ms under concurrent test load) and ~20 ms at the 40 m overview
   (~50 fps); the 2560x1440 default fullscreen probe measured ~14-20 ms on
-  typical stations. **Still pending/open:** manual reference-hardware 1080p
-  soak/visual QA, 40 m downward overview ~50 fps at 1080p, ~0.35 s one-time
-  hitch when a remote POI first streams in full dressing, runtime
-  graphics-quality presets/debug overlay/frame-time CI gate, and visual review
-  of the low-poly scatter/prop silhouettes at gameplay resolution. Known
-  polish gaps remain: planar field/mud overlays in close-up, heavy road-ribbon
-  overlap at the central star junction, simplified boxy bunker/rail geometry,
-  brick-tinted church walls and dark marsh water.
-  Menu platform previews render statically with `UPDATE_ONCE` on change
-  and hidden tabs disable preview viewports; reference-GPU menu/loading
-  profiling, manual visual/focus/contrast QA of the new tabs/contracts
-  map/loading, slow-disk timeout and a real 2-PC LAN start through loading
-  remain pending.
+  typical stations. Map polish also adds mesh-consistent 2 km terrain grounding
+  (water-carve protection), feathered conforming ground/road overlays, merged
+  road meshes with junction caps, rural detail layers and 667 solid colliders /
+  8,567-8,951 MultiMesh instances. **Still pending/open:** manual reference-
+  hardware 1080p soak/visual QA, 40 m downward overview ~50 fps at 1080p,
+  ~0.35 s one-time hitch when a remote POI first streams in full dressing,
+  runtime graphics-quality presets/debug overlay/frame-time CI gate, and visual
+  review of the low-poly scatter/prop silhouettes at gameplay resolution.
+  Remaining polish limits are feathered overlays rather than a true runtime
+  terrain splat/alpha layer at extreme grazing close-ups, simplified boxy
+  bunker/rail geometry, flat procedural water shading up close, and simplified
+  terrain/field material variation. Menu platform previews render statically
+  with `UPDATE_ONCE` on change and hidden tabs disable preview viewports;
+  reference-GPU menu/loading profiling, manual visual/focus/contrast QA of the
+  new tabs/contracts map/loading, slow-disk timeout and a real 2-PC LAN start
+  through loading remain pending.
 - **Save/profile management:** single local profile policy only; atomic
   writes/automatic backup recovery and the in-game `Profile / Saves &
   Diagnostics` screen (paths, load status, backup restore, new/delete profile,

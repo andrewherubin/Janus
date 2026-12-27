@@ -225,15 +225,16 @@ func test_terrain_overlay_material_and_shader_budgets() -> void:
 	var mud_mat := mission._ground_patch_material("ground_mud", Color(0.28, 0.24, 0.19, 1.0)) as ShaderMaterial
 	assert_is_not_null(mud_mat)
 	if mud_mat != null:
-		assert_eq(mud_mat.shader.resource_path, MissionScript.TERRAIN_SHADER_PATH)
-		assert_in_delta(float(mud_mat.get_shader_parameter("overlay_mode")), 1.0, 0.001, "ground overlays should use the single-layer shader path")
-		assert_in_delta(float(mud_mat.get_shader_parameter("overlay_layer")), 2.0, 0.001)
+		assert_eq(mud_mat.shader.resource_path, MissionScript.GROUND_PATCH_SHADER_PATH)
+		assert_true(mud_mat.shader.code.contains("ALPHA"), "ground patches should feather via vertex alpha")
+		assert_true(mud_mat.shader.code.contains("single_mode"), "ground patches should support the single-layer gravel/cobble path")
+		assert_in_delta(float(mud_mat.get_shader_parameter("patch_opacity")), 1.0, 0.001)
 	var grass_mat := mission._ground_patch_material("ground_grass", Color(0.35, 0.36, 0.26, 1.0)) as ShaderMaterial
 	if grass_mat != null:
-		assert_in_delta(float(grass_mat.get_shader_parameter("overlay_layer")), 1.0, 0.001)
+		assert_eq(grass_mat.shader.resource_path, MissionScript.GROUND_PATCH_SHADER_PATH)
 	var dirt_mat := mission._ground_patch_material("ground_dirt", Color(0.45, 0.38, 0.29, 1.0)) as ShaderMaterial
 	if dirt_mat != null:
-		assert_in_delta(float(dirt_mat.get_shader_parameter("overlay_layer")), 3.0, 0.001)
+		assert_eq(dirt_mat.shader.resource_path, MissionScript.GROUND_PATCH_SHADER_PATH)
 	var terrain_mat := mission._terrain_material(
 		Color(0.35, 0.36, 0.26), Color(0.27, 0.24, 0.19), Color(0.45, 0.38, 0.29),
 		Color(0.40, 0.39, 0.35), Color(0.56, 0.57, 0.54), 0.25

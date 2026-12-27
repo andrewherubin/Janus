@@ -253,8 +253,8 @@ Scene budgets currently enforced by code/tests:
 | Impact decals | 24 | oldest replaced |
 | Fog bank volumes | 6 | density <= 0.09, soft ellipsoid falloff, sized for sectors |
 | Particle total (CPUParticles3D `amount`) | <= 1200 | typical ~200-700 (world + weather + leaves), lower in dry presets |
-| MultiMesh scatter instances (all scatter/forest/reeds/crops) | <= 9000 | 2 km map: crops 2388, boundaries 560, distant forest 360, reeds 160, grass/rock/bush 1960, treeline 520, env scatter ~2340, rail sleepers 384; measured 8,276-8,660 |
-| Collidable env solids / world graph | 576 EnvSolid props; graph score <= 3000 | 2 km map (252 firs, 190 rocks/boulders, 23 deadwood, crates/barrels/ammo/ladders), measured graph ~2559; playable trimesh body, outer terrain body and 32 boundary wall segments; remote POIs sparse until 560 m stream |
+| MultiMesh scatter instances (all scatter/forest/reeds/crops/rural layers) | <= 9000 | 2 km map: crops 2,050, field boundaries 498, distant forest 360, reeds 160, grass/rock/bush 1,960, treeline 520, env scatter ~2,700, rural layers ~394 (bocage/tree lines/orchards/walls/fences/poles), depot rail sleepers 384; measured 8,567-8,951 |
+| Collidable env solids / world graph | 667 EnvSolid props (plus rural colliding clusters); graph score <= 3000 | 2 km map (trees/rocks/boulders/deadwood/crates/barrels/ammo/ladders), measured graph max ~2,702; playable trimesh body, outer terrain frame body and 32 boundary wall segments; remote POIs sparse until 560 m stream |
 | Scene graph nodes (world build) | < 3000 enforced by test | 2 km terrain/overlays + active POI dressing; no million-node ready build |
 | Volumetric fog density | 0.0011-0.0018 | weather-dependent, `volumetric_fog_length = 1600 m` for the 2 km vista |
 | Directional shadows | 2 splits, 130 m max | 4096 atlas, soft filter (local realism budget) |
@@ -546,13 +546,17 @@ Automated structural/behavioural checks:
   caps + road/pond avoidance + determinism, living battlefield node counts +
   particle budget across all three presets, shell smoke/fire glow animation,
   gameplay clearance and playable terrain mesh/trimesh preservation.
-- `tests/unit/map_elevation_test.gd`: deterministic/finite `TerrainHeight`
-  sampling, distinct sector heights/relief/pond/creek lowland, elevation
-  parameters/pads/grade validation (anchors, roads, dense playable grid),
-  Python/GDScript parity fixture, playable heightfield mesh/trimesh coverage
-  and material, seamless outer edge, grounded site props/players/objectives/
-  extraction/enemies across all four missions, sparse + streamed remote site
-  grounding, mesh caching and headless build/node budget.
+- `tests/unit/map_elevation_test.gd`: mesh-sampled runtime height grounding,
+  distinct sector heights/relief/pond/creek lowland, elevation parameters/pads/
+  grade validation (anchors, roads, dense playable grid), Python/GDScript parity
+  fixture, playable heightfield mesh/trimesh coverage and material, seamless
+  outer edge, grounded site props/players/objectives/extraction/enemies across
+  all four missions, sparse + streamed remote site grounding, mesh caching and
+  headless build/node budget; `tests/unit/map_grounding_geometry_density_test.gd`
+  adds rendered-mesh triangle equality, pond water-carve protection and shoreline
+  alpha, merged conforming road/junction geometry, feathered overlay conformance,
+  rural layer grounding/clearance/determinism and total MultiMesh/graph budgets
+  including the active rail depot.
 - `tests/unit/model_assets_test.gd`: imported model/material coverage, map
   bounds/spread, world build and spawn/objective/extraction/enemy clearance,
   plus character anatomy/uniform/headgear/boot/glove and silhouette/proportion
@@ -706,7 +710,7 @@ model/texture assets while keeping forward-plus
   without washing out exteriors) and replaced planar-stretched sky clouds with
   direction-sphere 3D fbm sampled on the view direction (no radial streak
   banding or azimuth seam) while keeping muted overcast contrast.
-- **Dense collidable dressing (pre-2 km baseline; expanded to 576 in the 2 km section above):** 235 solid `EnvSolid_*` StaticBody3D colliders
+- **Dense collidable dressing (pre-2 km baseline; expanded to 667 in the 2 km section above):** 235 solid `EnvSolid_*` StaticBody3D colliders
   on layer 1 (53 collidable firs, 54+44 rocks, 12 boulders, 10 logs, 40
   crates/boxes, 18 barrels, 4 ladders) distributed across all sectors and the
   wider map with deterministic seeds, spacing and key-point/road/water
@@ -731,7 +735,7 @@ model/texture assets while keeping forward-plus
   binding, building/enterability/density/clearance across all 4 missions,
   collider/doorway capsule-envelope ray checks) and
   `game/tests/unit/content/test_environment_assets.py` (29 tests: manifest
-  validator branches + committed manifest). Combined main GDScript suite 438 tests / 53 files (includes battlefield, rigged-character, enemy-combat/fireteam quality pass and combined spawn-clearance coverage).
+  validator branches + committed manifest). Combined main GDScript suite 443 tests / 54 files (includes battlefield, rigged-character, enemy-combat/fireteam quality pass and combined spawn-clearance coverage).
   Temporary engine probes verified a real CharacterBody3D capsule steps up the
   ramp through the doorway onto the floor, stops at side walls, and is blocked
   by solid props; Forward+ screenshots reviewed for exteriors/interiors/dense
@@ -771,25 +775,48 @@ model/texture assets while keeping forward-plus
 
 - Playable terrain: 2048 m x 2048 m (`half_extent=1024`), 16 m cells
   (128 x 128 quads / 32,768 triangles; cached mesh + trimesh), outer visual
-  heightfield 3072 m x 3072 m at 32 m step, 32 boundary wall segments, 3800 m
-  camera far, 1600 m volumetric fog length, shadow distance stays 130 m.
+  heightfield 3072 m x 3072 m at 32 m step (playable interior cells skipped so
+  the coarser outer mesh cannot poke through), 32 boundary wall segments, 3800 m
+  camera far, 1600 m volumetric fog length, shadow distance stays 130 m. Runtime
+  `TerrainHeight.height_at` samples the same triangulated grid as the rendered/
+  collision mesh; pond/creek carve protection prevents site pads from raising the
+  water basin; the 33-case parity fixture is mesh-sampled.
 - POIs: four historically inspired large sectors (390-400 m radius) with 10-11
   enterable buildings each (41 across map), procedural church steeple, rail yard
   tracks/platform/water tower/locomotive/wagons, stone causeway bridges,
-  observation tower, fountain/market stalls/hamlets; 576 solid env colliders and
-  8276-8660 MultiMesh instances (cap 9000), world graph score <=3000 (measured
-  up to ~2559), particle cap unchanged (<=1200), 5 hotspots/20 squads/60
+  observation tower, fountain/market stalls/hamlets; 667 solid env colliders and
+  8,567-8,951 MultiMesh instances (cap 9000), world graph score <=3000 (measured
+  max ~2,702), particle cap unchanged (<=1200), 5 hotspots/20 squads/60
   battlefield combatants with larger 52-110 m site radii.
+- Ground overlay/water conformance: `ground_patch.gdshader` reuses terrain layer
+  recipes with vertex-alpha edge feathering and optional single-surface
+  gravel/cobble mode; fields, mud patches, craters, puddles, site pads and roads
+  conform to the actual mesh triangles with soft superellipse/radial falloff and
+  render priority below water. Large mud ellipses auto-subdivide (segments/rings)
+  to avoid visible 20-gons. Roads are merged into 3 nodes (`RoadSurfaces`,
+  `RoadRuts`, `RoadPuddles`) with resampled terrain conformance, trimmed/merged
+  chains, feathered shoulders and junction caps over the central star junction.
+  Pond water is a subdivided depth-alpha shoreline mesh; the water shader removes
+  the checker-like ripple modulation and uses calmer wave normal detail; church
+  walls use weathered plaster.
+- Rural density: 6 deterministic grounded MultiMesh layers (150 bocage hedges,
+  70 tree-line pines, ~31 orchard bushes, 50 stone-wall segments, 45 fence
+  segments, 48 telegraph poles), colliding checkpoint/farm-cart/ruin/convoy
+  clusters and expanded env scatter (576 -> 667 solids; crops capped at 2,050)
+  fill rural stretches while clearing spawns/objectives/extraction/roads/water/
+  existing structures.
 - Ground overlay meshes (fields/mud/craters/roads/rails/creek) cache by terrain
   signature; static conform caches keep subsequent world builds ~1.8-2.2 s in
   suite (cold isolated first build ~15 s including first asset/texture load).
 - Forward+ probes (1600x900, GTX 1070 Ti) of all POIs (overview/approach/
-  landmark/interior), crossroads hamlet, rural gap and aerial overview were
-  rendered and inspected: dense recognizable POIs and coherent muted look;
-  known visual limits: planar field/mud patch overlays in close-up, heavy road
-  ribbon overlap at the central star junction, simple boxy bunker/depot forms and
-  brick-tinted church walls, dark marsh water tone. Reference-GPU perf profiling
-  and manual gameplay pass remain pending.
+  landmark/interior), crossroads hamlet, fields/mud/close-ups, pond/creek/bridge,
+  rural gaps and low-angle/aerial views were rendered and inspected: dense
+  recognizable POIs, coherent road/junction integration, softer grounded overlays
+  and a coherent muted look; remaining visual limits: overlays are feathered
+  meshes rather than a runtime terrain splat (visible at extreme grazing
+  close-ups), simple boxy bunker/rail forms, flat procedural water shading up
+  close, and simplified terrain/field material variation. Reference-GPU perf
+  profiling and manual gameplay pass remain pending.
 
 ## Authored Rigged Era Character Pools (2026-12-26)
 
@@ -841,4 +868,4 @@ ceiling, and cyborg/sci-fi/mannequin-base stand-ins were rejected. Seven CC0
 - **Tests:** `character_asset_library_test.gd` (6),
   `mercenary_model_preview_test.gd` (7), updated character/material/mission/
   model/UI tests, Python identity/roster migration tests with `origin_era`;
-  combined suite **438 GDScript tests / 53 files**.
+  combined suite **443 GDScript tests / 54 files**.

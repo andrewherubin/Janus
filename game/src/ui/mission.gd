@@ -50,10 +50,11 @@ const GROUND_TILE_M := 4.0
 const POST_PROCESS_SHADER_PATH := "res://game/shaders/post_process.gdshader"
 const SKY_SHADER_PATH := "res://game/shaders/overcast_sky.gdshader"
 const TERRAIN_SHADER_PATH := "res://game/shaders/terrain_ground.gdshader"
+const GROUND_PATCH_SHADER_PATH := "res://game/shaders/ground_patch.gdshader"
 const WATER_SHADER_PATH := "res://game/shaders/water_surface.gdshader"
 const OUTER_TERRAIN_EXTENT := 1536.0
 const OUTER_TERRAIN_STEP := 24.0
-const MAX_CROP_INSTANCES := 2400
+const MAX_CROP_INSTANCES := 2050
 const MAX_BOUNDARY_INSTANCES := 560
 const MAX_DISTANT_TREES := 360
 const MAX_TREELINE_INSTANCES := 520
@@ -89,6 +90,19 @@ const ENV_BUILDING_DOOR_HEIGHT := 2.25
 const ENV_BUILDING_WALL_THICKNESS := 0.22
 const MAX_POND_REEDS := 160
 const MAX_HORIZON_CRATERS := 28
+const MAX_ROAD_PUDDLES := 120
+const MAX_RURAL_BOCAGE := 150
+const MAX_RURAL_TREELINES := 70
+const MAX_RURAL_STONE_WALLS := 50
+const MAX_RURAL_FENCES := 45
+const MAX_RURAL_TELEGRAPH_POLES := 48
+const MAX_RURAL_ORCHARD_BUSHES := 45
+const ROAD_BASE_OFFSET := 0.036
+const ROAD_JUNCTION_OFFSET := 0.040
+const ROAD_RUT_OFFSET := 0.052
+const ROAD_PUDDLE_OFFSET := 0.062
+const ROAD_SHOULDER_WIDTH := 1.9
+const ROAD_JUNCTION_FEATHER := 1.8
 const BASE_CAMERA_FOV := 75.0
 const CAMERA_NEAR_PLANE := 0.08
 const ADS_SENSITIVITY_SCALE := 0.62
@@ -186,6 +200,7 @@ var _site_visual_nodes: Dictionary = {}
 var _site_visibility_state: Dictionary = {}
 var _enterable_buildings: Array[Dictionary] = []
 var _env_scatter_colliders: Array[Dictionary] = []
+var _rural_layer_transforms: Dictionary = {}
 var _actor_spawn_clearance_zones: Array = []
 var _building_sequence := 0
 var _bridge_sequence := 0
@@ -865,6 +880,7 @@ func _build_world() -> void:
 	_build_field_boundaries_and_crops(palette, layout)
 	_build_ground_scatter(palette, layout)
 	_build_environment_scatter(palette, layout)
+	_build_rural_density(palette, layout)
 	_build_atmosphere_particles(palette)
 	_build_fog_banks(palette, _active_weather, layout)
 	_build_post_process(palette)
@@ -1490,6 +1506,21 @@ func _terrain_material(grass_tint: Color, mud_tint: Color, dirt_tint: Color, roc
 	]
 	if _material_cache.has(key):
 		return _material_cache[key] as Material
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	_apply_terrain_shader_params(
+		mat, grass_tint, mud_tint, dirt_tint, rock_tint, distance_tint, wet,
+		mud_amount, puddle_amount, outer_grass, detail_scale, normal_strength,
+		effective_forest, dim
+	)
+	mat.set_shader_parameter("overlay_mode", overlay_mode)
+	mat.set_shader_parameter("overlay_layer", overlay_layer)
+	_material_cache[key] = mat
+	return mat
+
+
+func _apply_terrain_shader_params(mat: ShaderMaterial, grass_tint: Color, mud_tint: Color, dirt_tint: Color, rock_tint: Color, distance_tint: Color, wetness: float, mud_amount: float, puddle_amount: float, outer_grass: float, detail_scale: float, normal_strength: float, effective_forest: float, dim: float, tint_lift: float = 0.86) -> void:
+	var wet := clampf(wetness, 0.0, 1.0)
 	var grass_set: Dictionary = WorldAssetLibraryScript.map_set_for_role("grass")
 	var mud_set: Dictionary = WorldAssetLibraryScript.map_set_for_role("mud")
 	var dirt_set: Dictionary = WorldAssetLibraryScript.map_set_for_role("dirt")
@@ -1498,17 +1529,16 @@ func _terrain_material(grass_tint: Color, mud_tint: Color, dirt_tint: Color, roc
 	var has_env := bool(grass_set.get("complete", false)) and bool(mud_set.get("complete", false)) and bool(dirt_set.get("complete", false))
 	var has_rock := bool(rock_set.get("complete", false))
 	var has_forest := bool(forest_set.get("complete", false))
-	var mat := ShaderMaterial.new()
-	mat.shader = shader
-	mat.set_shader_parameter("grass_tint", _scale_color(_env_terrain_tint(grass_tint), dim) if has_env else grass_tint)
-	mat.set_shader_parameter("mud_tint", _scale_color(_env_terrain_tint(mud_tint), dim) if has_env else mud_tint)
-	mat.set_shader_parameter("dirt_tint", _scale_color(_env_terrain_tint(dirt_tint), dim) if has_env else dirt_tint)
-	mat.set_shader_parameter("rock_tint", _scale_color(_env_terrain_tint(rock_tint), dim) if has_env else rock_tint)
-	mat.set_shader_parameter("forest_tint", _scale_color(_env_terrain_tint(Color(0.34, 0.31, 0.24, 1.0)), dim) if has_env else Color(0.34, 0.31, 0.24, 1.0))
+	mat.set_shader_parameter("grass_tint", _scale_color(_env_terrain_tint(grass_tint, tint_lift), dim) if has_env else grass_tint)
+	mat.set_shader_parameter("mud_tint", _scale_color(_env_terrain_tint(mud_tint, tint_lift), dim) if has_env else mud_tint)
+	mat.set_shader_parameter("dirt_tint", _scale_color(_env_terrain_tint(dirt_tint, tint_lift), dim) if has_env else dirt_tint)
+	mat.set_shader_parameter("rock_tint", _scale_color(_env_terrain_tint(rock_tint, tint_lift), dim) if has_env else rock_tint)
+	mat.set_shader_parameter("forest_tint", _scale_color(_env_terrain_tint(Color(0.34, 0.31, 0.24, 1.0), tint_lift), dim) if has_env else Color(0.34, 0.31, 0.24, 1.0))
 	mat.set_shader_parameter("distance_tint", distance_tint)
 	var rain := 1.0 if int(_current_weather().get("rain_amount", 0)) > 0 else 0.0
 	mat.set_shader_parameter("detail_scale", detail_scale)
 	mat.set_shader_parameter("macro_scale", 0.041)
+	mat.set_shader_parameter("macro_contrast", 0.16)
 	mat.set_shader_parameter("mud_amount", clampf(mud_amount, 0.0, 1.0))
 	mat.set_shader_parameter("puddle_amount", clampf(puddle_amount + wet * 0.10, 0.0, 0.6))
 	mat.set_shader_parameter("wetness", wet)
@@ -1516,8 +1546,6 @@ func _terrain_material(grass_tint: Color, mud_tint: Color, dirt_tint: Color, roc
 	mat.set_shader_parameter("normal_strength", normal_strength)
 	mat.set_shader_parameter("outer_grass", clampf(outer_grass, 0.0, 1.0))
 	mat.set_shader_parameter("forest_amount", effective_forest)
-	mat.set_shader_parameter("overlay_mode", overlay_mode)
-	mat.set_shader_parameter("overlay_layer", overlay_layer)
 	mat.set_shader_parameter("env_maps", 1.0 if has_env else 0.0)
 	mat.set_shader_parameter("has_rock", 1.0 if has_rock else 0.0)
 	if has_env:
@@ -1585,8 +1613,6 @@ func _terrain_material(grass_tint: Color, mud_tint: Color, dirt_tint: Color, roc
 		mat.set_shader_parameter("rock_normal", rock_set["normal"])
 		mat.set_shader_parameter("rock_roughness", rock_set["roughness"])
 		mat.set_shader_parameter("rock_ao", rock_set["ao"])
-	_material_cache[key] = mat
-	return mat
 
 
 func _ground_patch_material(kind: String, color: Color) -> Material:
@@ -1598,15 +1624,90 @@ func _ground_patch_material(kind: String, color: Color) -> Material:
 	var dirt: Color = palette.get("dirt", Color(0.45, 0.38, 0.29, 1.0))
 	var wall: Color = palette.get("wall_color", Color(0.40, 0.39, 0.35, 1.0))
 	var fog: Color = palette.get("fog_color", Color(0.56, 0.57, 0.54, 1.0))
-	if kind == "ground_mud":
-		return _terrain_material(color, color.darkened(0.06), dirt, wall, fog, wet, 0.92, 0.16, 0.0, 0.25, 0.9, 0.0, 0.84, 1.0, 2.0)
-	if kind == "ground_grass":
-		return _terrain_material(color, mud, dirt, wall, fog, wet, 0.30, 0.10, 0.0, 0.25, 0.9, 0.0, 1.0, 1.0, 1.0)
-	if kind == "ground_dirt":
-		return _terrain_material(color, mud, color, wall, fog, wet, 0.56, 0.10, 0.0, 0.25, 0.9, 0.0, 0.78, 1.0, 3.0)
-	if kind == "ground_gravel" or kind == "ground_cobble":
-		return _textured_material(kind, color, Vector2(1.0, 1.0), 0.92)
-	return _terrain_material(color, mud, dirt, wall, fog, wet, 0.30, 0.10, 0.0, 0.25, 0.9, 0.06, 0.88, 1.0, 1.0)
+	var shader := _load_shader(GROUND_PATCH_SHADER_PATH)
+	var single_kind := kind == "ground_gravel" or kind == "ground_cobble" or kind == "gravel" or kind == "cobble"
+	var grass_tint := color
+	var mud_tint := mud
+	var dirt_tint := dirt
+	var mud_amount := 0.30
+	var puddle_amount := 0.10
+	var effective_forest := _forest_amount_for_site()
+	var dim := 1.0
+	var single_tint := color
+	var single_role := ""
+	var tint_lift := 0.64
+	if single_kind:
+		single_role = "cobble" if (kind == "ground_cobble" or kind == "cobble") else "gravel"
+		single_tint = color.lerp(Color(0.94, 0.92, 0.86, 1.0), 0.42)
+	elif kind == "ground_mud":
+		grass_tint = color
+		mud_tint = color.darkened(0.06)
+		mud_amount = 0.92
+		puddle_amount = 0.16
+		effective_forest = 0.0
+		dim = 0.84
+		tint_lift = 0.56
+	elif kind == "ground_grass":
+		grass_tint = color
+		mud_amount = 0.30
+		effective_forest = _forest_amount_for_site() * 0.5
+		tint_lift = 0.68
+	elif kind == "ground_dirt":
+		grass_tint = color
+		mud_tint = mud
+		dirt_tint = color
+		mud_amount = 0.56
+		effective_forest = 0.0
+		dim = 0.78
+		tint_lift = 0.54
+	elif kind == "ground_road":
+		grass_tint = color.lerp(mud, 0.16)
+		mud_tint = color.darkened(0.20)
+		dirt_tint = color
+		mud_amount = 0.84
+		puddle_amount = 0.12
+		effective_forest = 0.0
+		dim = 1.0
+		tint_lift = 0.26
+	else:
+		effective_forest = 0.06
+		dim = 0.88
+	var key := "patch|%s|%s|%s|%s|%s|%s|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%s|%s" % [
+		kind, grass_tint.to_html(true), mud_tint.to_html(true), dirt_tint.to_html(true),
+		wall.to_html(true), fog.to_html(true), wet, mud_amount, puddle_amount, 0.0,
+		0.25, 0.9, effective_forest, dim, single_role, single_tint.to_html(true),
+	]
+	if _material_cache.has(key):
+		return _material_cache[key] as Material
+	var mat := ShaderMaterial.new()
+	if shader == null:
+		mat.shader = _load_shader(TERRAIN_SHADER_PATH)
+	else:
+		mat.shader = shader
+	_apply_terrain_shader_params(
+		mat, grass_tint, mud_tint, dirt_tint, wall, fog, wet,
+		mud_amount, puddle_amount, 0.0, 0.25, 0.9, effective_forest, dim, tint_lift
+	)
+	if shader != null:
+		mat.set_shader_parameter("patch_opacity", 1.0)
+		mat.set_shader_parameter("edge_noise_scale", 0.37)
+		mat.set_shader_parameter("single_mode", 1.0 if single_kind else 0.0)
+		mat.set_shader_parameter("single_tint", single_tint)
+		mat.set_shader_parameter("single_scale", 0.34 if single_role == "cobble" else 0.30)
+		mat.set_shader_parameter("single_roughness_scale", 0.95 if single_role == "cobble" else 1.0)
+		var has_single := false
+		if single_kind:
+			var single_maps: Dictionary = WorldAssetLibraryScript.map_set_for_role(single_role)
+			if bool(single_maps.get("complete", false)):
+				has_single = true
+				mat.set_shader_parameter("single_albedo", single_maps["albedo"])
+				mat.set_shader_parameter("single_normal", single_maps["normal"])
+				mat.set_shader_parameter("single_roughness", single_maps["roughness"])
+				mat.set_shader_parameter("single_ao", single_maps["ao"])
+		mat.set_shader_parameter("has_single", 1.0 if has_single else 0.0)
+	mat.render_priority = -1
+	_material_cache[key] = mat
+	return mat
 
 
 func _water_material(tint: Color, murk: float = 0.35, opacity: float = 0.82, ripple_strength: float = 0.45, detail_scale: float = 0.35, flow_x: float = 0.045, flow_z: float = 0.02) -> Material:
@@ -1630,15 +1731,16 @@ func _water_material(tint: Color, murk: float = 0.35, opacity: float = 0.82, rip
 	var fog: Color = palette.get("fog_color", Color(0.56, 0.57, 0.54, 1.0))
 	var sky_top: Color = palette.get("sky_top", Color(0.27, 0.33, 0.39, 1.0))
 	var mud: Color = palette.get("mud", Color(0.27, 0.24, 0.19, 1.0))
-	mat.set_shader_parameter("shallow_color", tint.lerp(fog, 0.10).darkened(0.08))
-	mat.set_shader_parameter("deep_color", mud.darkened(0.68).lerp(tint.darkened(0.58), 0.55))
-	mat.set_shader_parameter("sky_reflection_tint", sky_top.lerp(fog, 0.35).darkened(0.15))
-	mat.set_shader_parameter("mud_tint", mud)
+	mat.set_shader_parameter("shallow_color", tint.lerp(fog, 0.30).lightened(0.06))
+	mat.set_shader_parameter("deep_color", mud.darkened(0.34).lerp(tint.darkened(0.20), 0.48))
+	mat.set_shader_parameter("sky_reflection_tint", sky_top.lerp(fog, 0.42).lightened(0.05))
+	mat.set_shader_parameter("mud_tint", mud.lightened(0.08))
 	mat.set_shader_parameter("detail_scale", detail_scale)
 	mat.set_shader_parameter("opacity", clampf(opacity, 0.3, 1.0))
 	mat.set_shader_parameter("ripple_strength", clampf(ripple_strength, 0.0, 1.0))
 	mat.set_shader_parameter("ripple_speed", 0.18)
-	mat.set_shader_parameter("normal_strength", 0.42)
+	mat.set_shader_parameter("normal_strength", 0.24)
+	mat.render_priority = 1
 	mat.set_shader_parameter("wetness", wet)
 	mat.set_shader_parameter("rain_ripples", rain)
 	mat.set_shader_parameter("flow_x", flow_x)
@@ -1733,8 +1835,15 @@ func _build_outer_terrain(palette: Dictionary) -> MeshInstance3D:
 				st.set_normal(Vector3(slope_x, 1.0, slope_z).normalized())
 				st.set_uv(Vector2(x2, z2) / 8.0)
 				st.add_vertex(Vector3(x2, float(heights[idx]), z2))
+		var half_playable := float(_layout.get("half_extent", _map_half_extent)) if not _layout.is_empty() else _map_half_extent
 		for iz in range(steps):
+			var cz0 := -extent + float(iz) * step
+			var cz1 := cz0 + step
 			for ix in range(steps):
+				var cx0 := -extent + float(ix) * step
+				var cx1 := cx0 + step
+				if cx0 >= -half_playable - 0.01 and cx1 <= half_playable + 0.01 and cz0 >= -half_playable - 0.01 and cz1 <= half_playable + 0.01:
+					continue
 				var i0 := iz * (steps + 1) + ix
 				var i1 := i0 + 1
 				var i2 := i0 + (steps + 1)
@@ -2104,23 +2213,35 @@ func _add_up_tri(st: SurfaceTool, positions: Array, ia: int, ib: int, ic: int) -
 		st.add_index(ic)
 
 
-func _conform_rect_mesh(center: Vector3, size: Vector2, yaw_deg: float, y_offset: float, step_m: float = 6.0) -> ArrayMesh:
+func _conform_rect_mesh(center: Vector3, size: Vector2, yaw_deg: float, y_offset: float, step_m: float = 5.0) -> ArrayMesh:
 	var cache_key := "%s|R|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f" % [_terrain_cache_sig(), center.x, center.z, size.x, size.y, yaw_deg, y_offset, step_m]
 	if _conform_rect_cache.has(cache_key):
 		return _conform_rect_cache[cache_key] as ArrayMesh
-	var nx := clampi(int(ceil(size.x / step_m)), 1, 32)
-	var nz := clampi(int(ceil(size.y / step_m)), 1, 32)
+	var margin := clampf(minf(size.x, size.y) * 0.22, 2.0, 12.0)
+	var out_margin := margin * 0.5
+	var half_x := size.x * 0.5 + out_margin
+	var half_z := size.y * 0.5 + out_margin
+	var total_x := size.x + margin
+	var total_z := size.y + margin
+	var nx := clampi(int(ceil(total_x / maxf(1.0, step_m))), 2, 40)
+	var nz := clampi(int(ceil(total_z / maxf(1.0, step_m))), 2, 40)
 	var yaw := deg_to_rad(yaw_deg)
 	var cy := cos(yaw)
 	var sy := sin(yaw)
 	var positions: Array = []
+	var alphas: Array = []
 	for iz in range(nz + 1):
+		var lz := -half_z + total_z * float(iz) / float(nz)
 		for ix in range(nx + 1):
-			var lx := -size.x * 0.5 + size.x * float(ix) / float(nx)
-			var lz := -size.y * 0.5 + size.y * float(iz) / float(nz)
+			var lx := -half_x + total_x * float(ix) / float(nx)
 			var wx := lx * cy + lz * sy
 			var wz := -lx * sy + lz * cy
 			positions.append(Vector3(wx, _terrain_height(center.x + wx, center.z + wz) + y_offset, wz))
+			var nxr := lx / maxf(0.1, size.x * 0.5)
+			var nzr := lz / maxf(0.1, size.y * 0.5)
+			var super_d := sqrt(nxr * nxr * nxr * nxr + nzr * nzr * nzr * nzr)
+			var t := clampf((1.0 - super_d) / 0.72, 0.0, 1.0)
+			alphas.append(t * t * (3.0 - 2.0 * t))
 	var normals: Array = []
 	for iz in range(nz + 1):
 		for ix in range(nx + 1):
@@ -2140,6 +2261,7 @@ func _conform_rect_mesh(center: Vector3, size: Vector2, yaw_deg: float, y_offset
 		for ix in range(nx + 1):
 			var idx := iz * (nx + 1) + ix
 			st.set_normal(normals[idx])
+			st.set_color(Color(1.0, 1.0, 1.0, float(alphas[idx])))
 			st.set_uv(Vector2(float(ix) / float(nx), float(iz) / float(nz)))
 			st.add_vertex(positions[idx])
 	for iz in range(nz):
@@ -2161,16 +2283,27 @@ func _conform_ellipse_mesh(center: Vector3, radii: Vector2, yaw_deg: float, y_of
 	if _conform_ellipse_cache.has(cache_key):
 		return _conform_ellipse_cache[cache_key] as ArrayMesh
 	var seg := maxi(6, segments)
+	seg = maxi(seg, clampi(int(ceil(maxf(radii.x, radii.y) * 0.6)), 12, 64))
 	var ring_count := maxi(1, rings)
+	ring_count = maxi(ring_count, clampi(int(ceil(minf(radii.x, radii.y) / 18.0)), 2, 6))
+	var min_r := maxf(0.05, minf(radii.x, radii.y))
+	var margin := clampf(min_r * 0.22, 1.5, 10.0)
+	var outer_scale := 1.0 + (margin * 0.5) / min_r
+	var inner_scale := maxf(0.35, 1.0 - (margin * 0.5) / min_r)
+	var ring_rows := ring_count + 1
+	var ring_scales: Array = []
+	for row in range(1, ring_count + 1):
+		ring_scales.append(inner_scale * float(row) / float(ring_count))
+	ring_scales.append(outer_scale)
 	var yaw := deg_to_rad(yaw_deg)
 	var cy := cos(yaw)
 	var sy := sin(yaw)
 	var positions: Array = []
-	for ring_idx in range(ring_count + 1):
-		var frac := float(ring_idx) / float(ring_count)
-		if ring_idx == 0:
-			positions.append(Vector3(0.0, _terrain_height(center.x, center.z) + y_offset, 0.0))
-			continue
+	var alphas: Array = []
+	positions.append(Vector3(0.0, _terrain_height(center.x, center.z) + y_offset, 0.0))
+	alphas.append(1.0)
+	for row_idx in range(ring_rows):
+		var frac := float(ring_scales[row_idx])
 		for j in range(seg):
 			var ang := TAU * float(j) / float(seg)
 			var lx := cos(ang) * radii.x * frac
@@ -2178,39 +2311,46 @@ func _conform_ellipse_mesh(center: Vector3, radii: Vector2, yaw_deg: float, y_of
 			var wx := lx * cy + lz * sy
 			var wz := -lx * sy + lz * cy
 			positions.append(Vector3(wx, _terrain_height(center.x + wx, center.z + wz) + y_offset, wz))
+			if row_idx < ring_rows - 1:
+				var t := clampf((1.0 - frac) / 0.55, 0.0, 1.0)
+				alphas.append(t * t * (3.0 - 2.0 * t))
+			else:
+				alphas.append(0.0)
 	var normals: Array = [Vector3.UP]
-	for ring_idx in range(1, ring_count + 1):
+	for row_idx in range(ring_rows):
 		for j in range(seg):
-			var idx := 1 + (ring_idx - 1) * seg + j
-			var inner_idx := 0 if ring_idx == 1 else idx - seg
-			var outer_idx := idx + seg if ring_idx < ring_count else idx
+			var idx := 1 + row_idx * seg + j
+			var inner_idx := 0 if row_idx == 0 else idx - seg
+			var outer_idx := idx + seg if row_idx < ring_rows - 1 else idx
 			var radial: Vector3 = positions[outer_idx] - positions[inner_idx]
 			var jn := (j + 1) % seg
 			var jp := (j - 1 + seg) % seg
-			var tang: Vector3 = positions[1 + (ring_idx - 1) * seg + jn] - positions[1 + (ring_idx - 1) * seg + jp]
+			var tang: Vector3 = positions[1 + row_idx * seg + jn] - positions[1 + row_idx * seg + jp]
 			var n := radial.cross(tang)
 			if n.y < 0.0:
 				n = -n
 			normals.append(n.normalized())
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for idx in range(positions.size()):
-		st.set_normal(normals[idx])
-		if idx == 0:
-			st.set_uv(Vector2(0.5, 0.5))
-		else:
-			var ring_i := int(floor(float(idx - 1) / float(seg))) + 1
-			var jj := (idx - 1) % seg
-			var frac2 := float(ring_i) / float(ring_count)
-			var ang2 := TAU * float(jj) / float(seg)
+	st.set_normal(Vector3.UP)
+	st.set_color(Color(1.0, 1.0, 1.0, 1.0))
+	st.set_uv(Vector2(0.5, 0.5))
+	st.add_vertex(positions[0])
+	for row_idx in range(ring_rows):
+		var frac2 := float(ring_scales[row_idx])
+		for j in range(seg):
+			var idx2 := 1 + row_idx * seg + j
+			var ang2 := TAU * float(j) / float(seg)
+			st.set_normal(normals[idx2])
+			st.set_color(Color(1.0, 1.0, 1.0, float(alphas[idx2])))
 			st.set_uv(Vector2(0.5 + 0.5 * cos(ang2) * frac2, 0.5 + 0.5 * sin(ang2) * frac2))
-		st.add_vertex(positions[idx])
+			st.add_vertex(positions[idx2])
 	for j in range(seg):
 		var jn2 := (j + 1) % seg
 		_add_up_tri(st, positions, 0, 1 + j, 1 + jn2)
-	for ring_idx in range(1, ring_count):
-		var base_a := 1 + (ring_idx - 1) * seg
-		var base_b := 1 + ring_idx * seg
+	for row_idx in range(ring_rows - 1):
+		var base_a := 1 + row_idx * seg
+		var base_b := base_a + seg
 		for j in range(seg):
 			var jn3 := (j + 1) % seg
 			var a0 := base_a + j
@@ -2283,14 +2423,17 @@ func _conform_ribbon_mesh(a: Vector2, b: Vector2, width: float, y_offset: float,
 func _add_ground_patch(center: Vector3, size: Vector2, yaw_deg: float, color: Color, center_y: float = 0.014, kind: String = "", roughness: float = 0.96, metallic: float = 0.0) -> MeshInstance3D:
 	var patch := MeshInstance3D.new()
 	patch.mesh = _conform_rect_mesh(center, size, yaw_deg, center_y)
+	var patch_color := color
+	if (kind == "ground_grass" or kind == "ground_mud" or kind == "ground_dirt") and not _world_palette.is_empty() and _world_palette.has("ground_color"):
+		patch_color = color.lerp(_world_palette["ground_color"] as Color, 0.24)
 	if kind in ["ground_grass", "ground_mud", "ground_dirt", "ground_gravel", "ground_cobble"]:
-		patch.material_override = _ground_patch_material(kind, color)
+		patch.material_override = _ground_patch_material(kind, patch_color)
 	elif kind == "water":
-		patch.material_override = _water_material(color)
+		patch.material_override = _water_material(patch_color)
 	elif kind != "":
-		patch.material_override = _textured_material(kind, color, Vector2(size.x / GROUND_TILE_M, size.y / GROUND_TILE_M), roughness, metallic)
+		patch.material_override = _textured_material(kind, patch_color, Vector2(size.x / GROUND_TILE_M, size.y / GROUND_TILE_M), roughness, metallic)
 	else:
-		patch.material_override = _shared_material(color, roughness)
+		patch.material_override = _shared_material(patch_color, roughness)
 	patch.position = Vector3(center.x, 0.0, center.z)
 	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(patch)
@@ -2300,12 +2443,15 @@ func _add_ground_patch(center: Vector3, size: Vector2, yaw_deg: float, color: Co
 func _add_ground_ellipse(center: Vector3, radii: Vector2, yaw_deg: float, color: Color, center_y: float = 0.016, kind: String = "ground_mud", roughness: float = 0.9, metallic: float = 0.0) -> MeshInstance3D:
 	var patch := MeshInstance3D.new()
 	patch.mesh = _conform_ellipse_mesh(center, radii, yaw_deg, center_y)
+	var patch_color := color
+	if (kind == "ground_grass" or kind == "ground_mud" or kind == "ground_dirt") and not _world_palette.is_empty() and _world_palette.has("ground_color"):
+		patch_color = color.lerp(_world_palette["ground_color"] as Color, 0.26)
 	if kind == "water":
-		patch.material_override = _water_material(color, 0.35, 0.80, 0.35, 0.35)
+		patch.material_override = _water_material(patch_color, 0.35, 0.80, 0.35, 0.35)
 	elif kind in ["ground_grass", "ground_mud", "ground_dirt", "ground_gravel", "ground_cobble"]:
-		patch.material_override = _ground_patch_material(kind, color)
+		patch.material_override = _ground_patch_material(kind, patch_color)
 	else:
-		patch.material_override = _textured_material(kind, color, Vector2(radii.x * 2.0 / GROUND_TILE_M, radii.y * 2.0 / GROUND_TILE_M), roughness, metallic)
+		patch.material_override = _textured_material(kind, patch_color, Vector2(radii.x * 2.0 / GROUND_TILE_M, radii.y * 2.0 / GROUND_TILE_M), roughness, metallic)
 	patch.position = Vector3(center.x, 0.0, center.z)
 	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(patch)
@@ -2783,11 +2929,11 @@ func _build_ground_and_fields(palette: Dictionary, layout: Dictionary) -> void:
 		var fpos: Vector3 = field.get("center", Vector3.ZERO)
 		var fsize: Vector2 = field.get("size", Vector2(20.0, 20.0))
 		var fyaw := float(field.get("yaw", 0.0))
-		var field_tint: Color = base_ground.lerp(field_color, 0.24)
-		var soil_tint: Color = base_ground.lerp(palette["soil_dark"].lightened(0.10), 0.30)
-		_add_ground_patch(fpos, fsize, fyaw, field_tint, 0.014, "ground_grass", 0.97)
-		_add_ground_patch(fpos + Vector3(-fsize.x * 0.18, 0.0, fsize.y * 0.16), Vector2(fsize.x * 0.46, fsize.y * 0.36), fyaw + 3.0, soil_tint, 0.018, "ground_dirt", 0.98)
-		_add_ground_patch(fpos + Vector3(fsize.x * 0.28, 0.0, -fsize.y * 0.22), Vector2(fsize.x * 0.30, fsize.y * 0.32), fyaw - 4.0, field_tint.darkened(0.05), 0.019, "ground_grass", 0.97)
+		var field_tint: Color = base_ground.lerp(field_color, 0.15)
+		var soil_tint: Color = base_ground.lerp(palette["soil_dark"].lightened(0.14), 0.12)
+		_add_ground_patch(fpos, fsize, fyaw, field_tint, 0.016, "ground_grass", 0.97)
+		_add_ground_patch(fpos + Vector3(-fsize.x * 0.16, 0.0, fsize.y * 0.14), Vector2(fsize.x * 0.40, fsize.y * 0.32), fyaw + 3.0, soil_tint, 0.022, "ground_dirt", 0.98)
+		_add_ground_patch(fpos + Vector3(fsize.x * 0.26, 0.0, -fsize.y * 0.20), Vector2(fsize.x * 0.28, fsize.y * 0.30), fyaw - 4.0, field_tint.darkened(0.04), 0.024, "ground_grass", 0.97)
 
 	var mud: Color = palette["mud"]
 	var puddle: Color = palette["puddle"]
@@ -2817,13 +2963,504 @@ func _build_ground_and_fields(palette: Dictionary, layout: Dictionary) -> void:
 		_add_crater(extra_pos, crater_rng.randf_range(0.9, 2.1), palette)
 
 
-func _build_roads(palette: Dictionary, layout: Dictionary) -> void:
-	var dirt: Color = palette["dirt"]
-	for raw_road in layout.get("roads", []):
-		if typeof(raw_road) != TYPE_DICTIONARY:
+func _road_cross_2d(a: Vector2, b: Vector2, c: Vector2, d: Vector2) -> Vector2:
+	var r := b - a
+	var s := d - c
+	var denom := r.x * s.y - r.y * s.x
+	if absf(denom) < 0.000001:
+		return Vector2(-1.0, -1.0)
+	var ca := c - a
+	var t := (ca.x * s.y - ca.y * s.x) / denom
+	var u := (ca.x * r.y - ca.y * r.x) / denom
+	if t < -0.0001 or t > 1.0001 or u < -0.0001 or u > 1.0001:
+		return Vector2(-1.0, -1.0)
+	return Vector2(clampf(t, 0.0, 1.0), clampf(u, 0.0, 1.0))
+
+
+func _road_node_index(nodes: Array, lookup: Dictionary, pos: Vector2) -> int:
+	var key := Vector2i(int(round(pos.x * 20.0)), int(round(pos.y * 20.0)))
+	if lookup.has(key):
+		return int(lookup[key])
+	var idx := nodes.size()
+	lookup[key] = idx
+	nodes.append({"pos": pos, "edges": []})
+	return idx
+
+
+func _append_ground_vertex(positions: Array, normals: Array, alphas: Array, uvs: Array, x: float, z: float, y_offset: float, alpha: float) -> int:
+	positions.append(Vector3(x, _terrain_height(x, z) + y_offset, z))
+	normals.append(_terrain_normal(x, z, 1.2))
+	alphas.append(alpha)
+	uvs.append(Vector2(x, z) / 4.0)
+	return positions.size() - 1
+
+
+func _commit_ground_mesh(positions: Array, normals: Array, alphas: Array, uvs: Array, tris: Array, node_name: String, mat: Material, parent: Node3D) -> MeshInstance3D:
+	if positions.is_empty() or tris.is_empty():
+		return null
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(positions.size()):
+		var normal: Vector3 = normals[i] if i < normals.size() else Vector3.UP
+		var alpha := float(alphas[i]) if i < alphas.size() else 1.0
+		var uv := Vector2.ZERO
+		if i < uvs.size():
+			uv = uvs[i]
+		st.set_normal(normal)
+		st.set_color(Color(1.0, 1.0, 1.0, alpha))
+		st.set_uv(uv)
+		st.add_vertex(positions[i])
+	for raw_tri in tris:
+		var tri: Vector3i = raw_tri
+		_add_up_tri(st, positions, tri.x, tri.y, tri.z)
+	st.generate_tangents()
+	var mesh := st.commit()
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
+func _trimmed_road_chain(chain: Dictionary, extra_start: float, extra_end: float, nodes: Array, is_junction: Array) -> Dictionary:
+	var pts: Array = (chain.get("points", []) as Array).duplicate()
+	var widths: Array = (chain.get("widths", []) as Array).duplicate()
+	if pts.size() < 2:
+		return {"points": pts, "widths": widths}
+	var start_node := int(chain.get("start_node", -1))
+	var end_node := int(chain.get("end_node", -1))
+	var trim_start := extra_start
+	var trim_end := extra_end
+	if start_node >= 0 and start_node < is_junction.size() and bool(is_junction[start_node]):
+		trim_start += maxf(0.0, float(nodes[start_node].get("junction_radius", 0.0)) - 0.35)
+	if end_node >= 0 and end_node < is_junction.size() and bool(is_junction[end_node]):
+		trim_end += maxf(0.0, float(nodes[end_node].get("junction_radius", 0.0)) - 0.35)
+	if pts.size() == 2:
+		var p0: Vector2 = pts[0]
+		var p1: Vector2 = pts[1]
+		var seg_len := p0.distance_to(p1)
+		if seg_len <= 0.01:
+			return {"points": [], "widths": widths}
+		var dir := (p1 - p0) / seg_len
+		var actual_start := minf(trim_start, seg_len * 0.45)
+		var actual_end := minf(trim_end, seg_len * 0.45)
+		if seg_len - actual_start - actual_end < 0.8:
+			return {"points": [], "widths": widths}
+		pts[0] = p0 + dir * actual_start
+		pts[1] = p1 - dir * actual_end
+		return {"points": pts, "widths": widths}
+	var first_dir := ((pts[1] as Vector2) - (pts[0] as Vector2)).normalized()
+	var first_len := (pts[1] as Vector2).distance_to(pts[0] as Vector2)
+	if trim_start > 0.0 and first_len > 0.01:
+		pts[0] = (pts[0] as Vector2) + first_dir * minf(trim_start, first_len * 0.8)
+	var last_i := pts.size() - 1
+	var last_dir := ((pts[last_i - 1] as Vector2) - (pts[last_i] as Vector2)).normalized()
+	var last_len := (pts[last_i] as Vector2).distance_to(pts[last_i - 1] as Vector2)
+	if trim_end > 0.0 and last_len > 0.01:
+		pts[last_i] = (pts[last_i] as Vector2) + last_dir * minf(trim_end, last_len * 0.8)
+	return {"points": pts, "widths": widths}
+
+
+func _resample_road_chain(pts: Array, widths: Array, step: float) -> Dictionary:
+	var out_pts: Array[Vector2] = []
+	var out_w: Array[float] = []
+	if pts.size() < 2:
+		return {"points": out_pts, "widths": out_w}
+	out_pts.append(pts[0])
+	out_w.append(float(widths[0]) if not widths.is_empty() else 5.0)
+	for i in range(1, pts.size()):
+		var a: Vector2 = pts[i - 1]
+		var b: Vector2 = pts[i]
+		var seg_len := a.distance_to(b)
+		if seg_len < 0.01:
 			continue
-		var road: Dictionary = raw_road
-		_add_road_segment(road.get("a", Vector3.ZERO), road.get("b", Vector3.ZERO), float(road.get("width", 4.0)), dirt, palette)
+		var wa := float(widths[i - 1]) if i - 1 < widths.size() else 5.0
+		var wb := float(widths[i]) if i < widths.size() else wa
+		var n := maxi(1, int(ceil(seg_len / maxf(0.5, step))))
+		for k in range(1, n + 1):
+			var t := float(k) / float(n)
+			out_pts.append(a.lerp(b, t))
+			out_w.append(lerpf(wa, wb, t))
+	return {"points": out_pts, "widths": out_w}
+
+
+func _append_chain_ribbon_arrays(positions: Array, normals: Array, alphas: Array, uvs: Array, tris: Array, pts: Array, widths: Array, half_extra: float, y_offset: float, feather: bool) -> void:
+	if pts.size() < 2:
+		return
+	var base_index := positions.size()
+	var columns := 3 if not feather else 4
+	var col_offsets: Array[float] = []
+	var col_alphas: Array[float] = []
+	if feather:
+		col_offsets = [-1.0, -1.0, 1.0, 1.0]
+		col_alphas = [0.0, 1.0, 1.0, 0.0]
+	else:
+		col_offsets = [-1.0, 0.0, 1.0]
+		col_alphas = [0.0, 1.0, 0.0]
+	for i in range(pts.size()):
+		var p: Vector2 = pts[i]
+		var tangent := Vector2(1.0, 0.0)
+		if i == 0:
+			tangent = ((pts[1] as Vector2) - p).normalized()
+		elif i == pts.size() - 1:
+			tangent = (p - (pts[pts.size() - 2] as Vector2)).normalized()
+		else:
+			var d0 := (p - (pts[i - 1] as Vector2)).normalized()
+			var d1 := ((pts[i + 1] as Vector2) - p).normalized()
+			var avg := d0 + d1
+			tangent = avg.normalized() if avg.length_squared() > 0.0001 else d1
+		var perp := Vector2(-tangent.y, tangent.x)
+		var width := float(widths[i]) if i < widths.size() else float(widths[widths.size() - 1])
+		var half_w := width * 0.5
+		for c in range(columns):
+			var offset := 0.0
+			var alpha := 1.0
+			if feather:
+				if c == 0:
+					offset = -(half_w + half_extra)
+					alpha = 0.0
+				elif c == 1:
+					offset = -half_w
+					alpha = 1.0
+				elif c == 2:
+					offset = half_w
+					alpha = 1.0
+				else:
+					offset = half_w + half_extra
+					alpha = 0.0
+			else:
+				if c == 0:
+					offset = -half_extra
+					alpha = 0.0
+				elif c == 1:
+					offset = 0.0
+					alpha = 1.0
+				else:
+					offset = half_extra
+					alpha = 0.0
+			var wp := p + perp * offset
+			_append_ground_vertex(positions, normals, alphas, uvs, wp.x, wp.y, y_offset, alpha)
+	for i in range(pts.size() - 1):
+		for c in range(columns - 1):
+			var a := base_index + i * columns + c
+			var b := a + 1
+			var d := base_index + (i + 1) * columns + c
+			var e := d + 1
+			tris.append(Vector3i(a, b, d))
+			tris.append(Vector3i(b, e, d))
+
+
+func _append_junction_disk_arrays(positions: Array, normals: Array, alphas: Array, uvs: Array, tris: Array, node: Dictionary, junction_index: int) -> void:
+	var center: Vector2 = node.get("pos", Vector2.ZERO)
+	var radius := maxf(2.0, float(node.get("junction_radius", 4.0)))
+	var phase := float(junction_index) * 1.73
+	var seg := 24
+	var base_index := positions.size()
+	var center_idx := _append_ground_vertex(positions, normals, alphas, uvs, center.x, center.y, ROAD_JUNCTION_OFFSET, 1.0)
+	var ring_radii := [radius * 0.55, radius, radius + ROAD_JUNCTION_FEATHER]
+	var ring_alphas := [1.0, 1.0, 0.0]
+	for r_i in range(ring_radii.size()):
+		var base_rad := float(ring_radii[r_i])
+		for j in range(seg):
+			var ang := TAU * float(j) / float(seg)
+			var wobble := 1.0 + 0.05 * sin(ang * 3.0 + phase) + 0.03 * sin(ang * 5.0 + phase * 1.7)
+			var r := base_rad * wobble
+			var wx := center.x + cos(ang) * r
+			var wz := center.y + sin(ang) * r
+			_append_ground_vertex(positions, normals, alphas, uvs, wx, wz, ROAD_JUNCTION_OFFSET, float(ring_alphas[r_i]))
+	for j in range(seg):
+		var jn := (j + 1) % seg
+		tris.append(Vector3i(center_idx, base_index + 1 + j, base_index + 1 + jn))
+	for r_i in range(ring_radii.size() - 1):
+		var row_a := base_index + 1 + r_i * seg
+		var row_b := row_a + seg
+		for j in range(seg):
+			var jn2 := (j + 1) % seg
+			var a0 := row_a + j
+			var a1 := row_a + jn2
+			var b0 := row_b + j
+			var b1 := row_b + jn2
+			tris.append(Vector3i(a0, b0, a1))
+			tris.append(Vector3i(a1, b0, b1))
+
+
+func _append_conform_ellipse_world(positions: Array, normals: Array, alphas: Array, uvs: Array, tris: Array, center: Vector2, radii: Vector2, yaw_rad: float, y_offset: float, segments: int, feather_ratio: float = 0.35) -> void:
+	var seg := maxi(6, segments)
+	var min_r := maxf(0.05, minf(radii.x, radii.y))
+	var margin := clampf(min_r * feather_ratio, 0.25, 1.2)
+	var outer_scale := 1.0 + (margin * 0.5) / min_r
+	var inner_scale := maxf(0.40, 1.0 - (margin * 0.5) / min_r)
+	var cy := cos(yaw_rad)
+	var sy := sin(yaw_rad)
+	var base_index := positions.size()
+	var center_idx := _append_ground_vertex(positions, normals, alphas, uvs, center.x, center.y, y_offset, 1.0)
+	var scales := [inner_scale, outer_scale]
+	var ring_alphas := [1.0, 0.0]
+	for r_i in range(scales.size()):
+		var frac := float(scales[r_i])
+		for j in range(seg):
+			var ang := TAU * float(j) / float(seg)
+			var lx := cos(ang) * radii.x * frac
+			var lz := sin(ang) * radii.y * frac
+			var wx := center.x + lx * cy + lz * sy
+			var wz := center.y - lx * sy + lz * cy
+			_append_ground_vertex(positions, normals, alphas, uvs, wx, wz, y_offset, float(ring_alphas[r_i]))
+	for j in range(seg):
+		var jn := (j + 1) % seg
+		tris.append(Vector3i(center_idx, base_index + 1 + j, base_index + 1 + jn))
+	var row_a := base_index + 1
+	var row_b := row_a + seg
+	for j in range(seg):
+		var jn2 := (j + 1) % seg
+		var a0 := row_a + j
+		var a1 := row_a + jn2
+		var b0 := row_b + j
+		var b1 := row_b + jn2
+		tris.append(Vector3i(a0, b0, a1))
+		tris.append(Vector3i(a1, b0, b1))
+
+
+func _build_roads(palette: Dictionary, layout: Dictionary) -> void:
+	var raw_roads: Array = layout.get("roads", [])
+	if raw_roads.is_empty():
+		return
+	var segments: Array = []
+	for raw in raw_roads:
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var road: Dictionary = raw
+		var a3: Vector3 = road.get("a", Vector3.ZERO)
+		var b3: Vector3 = road.get("b", Vector3.ZERO)
+		var a := Vector2(a3.x, a3.z)
+		var b := Vector2(b3.x, b3.z)
+		if a.distance_to(b) < 0.5:
+			continue
+		segments.append({"a": a, "b": b, "width": maxf(1.0, float(road.get("width", 4.0))), "ts": [0.0, 1.0]})
+	for i in range(segments.size()):
+		var si: Dictionary = segments[i]
+		for j in range(i + 1, segments.size()):
+			var sj: Dictionary = segments[j]
+			var hit := _road_cross_2d(si["a"], si["b"], sj["a"], sj["b"])
+			if hit.x < 0.0:
+				continue
+			if hit.x > 0.0005 and hit.x < 0.9995:
+				(si["ts"] as Array).append(hit.x)
+			if hit.y > 0.0005 and hit.y < 0.9995:
+				(sj["ts"] as Array).append(hit.y)
+	var subsegments: Array = []
+	for raw_si in segments:
+		var seg: Dictionary = raw_si
+		var ts: Array = seg["ts"]
+		ts.sort()
+		var unique_ts: Array = []
+		for t in ts:
+			if unique_ts.is_empty() or absf(float(t) - float(unique_ts[unique_ts.size() - 1])) > 0.0002:
+				unique_ts.append(float(t))
+		var a: Vector2 = seg["a"]
+		var b: Vector2 = seg["b"]
+		for k in range(unique_ts.size() - 1):
+			var t0 := float(unique_ts[k])
+			var t1 := float(unique_ts[k + 1])
+			var p0 := a.lerp(b, t0)
+			var p1 := a.lerp(b, t1)
+			if p0.distance_to(p1) < 0.25:
+				continue
+			subsegments.append({"a": p0, "b": p1, "width": float(seg["width"])})
+	var nodes: Array = []
+	var node_lookup: Dictionary = {}
+	var edges: Array = []
+	for raw_sub in subsegments:
+		var sub: Dictionary = raw_sub
+		var n0 := _road_node_index(nodes, node_lookup, sub["a"])
+		var n1 := _road_node_index(nodes, node_lookup, sub["b"])
+		if n0 == n1:
+			continue
+		var eid := edges.size()
+		edges.append({"a": sub["a"], "b": sub["b"], "width": float(sub["width"]), "n0": n0, "n1": n1, "visited": false})
+		(nodes[n0]["edges"] as Array).append(eid)
+		(nodes[n1]["edges"] as Array).append(eid)
+	if edges.is_empty():
+		return
+	var is_junction: Array = []
+	for node in nodes:
+		var incident: Array = node["edges"]
+		var is_j := incident.size() >= 3
+		is_junction.append(is_j)
+		if is_j:
+			var max_half := 0.0
+			for raw_eid in incident:
+				max_half = maxf(max_half, float(edges[int(raw_eid)]["width"]) * 0.5)
+			node["junction_radius"] = max_half * 1.55 + 1.1
+		else:
+			node["junction_radius"] = 0.0
+	var chains: Array = []
+	for raw_eid in range(edges.size()):
+		var eid := int(raw_eid)
+		if bool(edges[eid]["visited"]):
+			continue
+		var edge0: Dictionary = edges[eid]
+		var start_node := int(edge0["n0"])
+		var deg0 := (nodes[start_node]["edges"] as Array).size()
+		var n1 := int(edge0["n1"])
+		var deg1 := (nodes[n1]["edges"] as Array).size()
+		if not (bool(is_junction[start_node]) or deg0 == 1):
+			if bool(is_junction[n1]) or deg1 == 1:
+				start_node = n1
+		var points: Array[Vector2] = []
+		var widths: Array[float] = []
+		var cur_edge := eid
+		var cur_from := start_node
+		var end_node := start_node
+		var steps := 0
+		while steps <= edges.size() + 1:
+			steps += 1
+			var edge: Dictionary = edges[cur_edge]
+			edge["visited"] = true
+			var to_node := int(edge["n1"]) if int(edge["n0"]) == cur_from else int(edge["n0"])
+			if points.is_empty():
+				points.append(nodes[cur_from]["pos"])
+				widths.append(float(edge["width"]))
+			points.append(nodes[to_node]["pos"])
+			widths.append(float(edge["width"]))
+			end_node = to_node
+			if bool(is_junction[to_node]):
+				break
+			var next_edge := -1
+			for raw_cand in nodes[to_node]["edges"]:
+				var cand := int(raw_cand)
+				if cand != cur_edge and not bool(edges[cand]["visited"]):
+					next_edge = cand
+					break
+			if next_edge < 0:
+				break
+			cur_edge = next_edge
+			cur_from = to_node
+		if points.size() >= 2:
+			chains.append({
+				"points": points,
+				"widths": widths,
+				"start_node": start_node,
+				"end_node": end_node,
+			})
+	var base_positions: Array = []
+	var base_normals: Array = []
+	var base_alphas: Array = []
+	var base_uvs: Array = []
+	var base_tris: Array = []
+	var rut_positions: Array = []
+	var rut_normals: Array = []
+	var rut_alphas: Array = []
+	var rut_uvs: Array = []
+	var rut_tris: Array = []
+	for raw_chain in chains:
+		var chain: Dictionary = raw_chain
+		var trimmed := _trimmed_road_chain(chain, 0.0, 0.0, nodes, is_junction)
+		var pts: Array = trimmed["points"]
+		var base_resampled := _resample_road_chain(pts, trimmed["widths"], 3.2)
+		if (base_resampled["points"] as Array).size() >= 2:
+			_append_chain_ribbon_arrays(base_positions, base_normals, base_alphas, base_uvs, base_tris, base_resampled["points"], base_resampled["widths"], ROAD_SHOULDER_WIDTH, ROAD_BASE_OFFSET, true)
+		var rut_chain := _trimmed_road_chain(chain, 2.6, 2.6, nodes, is_junction)
+		var rpts: Array = rut_chain["points"]
+		var rwidths: Array = rut_chain["widths"]
+		if rpts.size() < 2:
+			continue
+		var rut_resampled := _resample_road_chain(rpts, rwidths, 3.2)
+		var rpts_fine: Array = rut_resampled["points"]
+		var rwidths_fine: Array = rut_resampled["widths"]
+		if rpts_fine.size() < 2:
+			continue
+		for side in [-1.0, 1.0]:
+			var side_pts: Array[Vector2] = []
+			for i in range(rpts_fine.size()):
+				var p: Vector2 = rpts_fine[i]
+				var tangent := Vector2(1.0, 0.0)
+				if i == 0:
+					tangent = ((rpts_fine[1] as Vector2) - p).normalized()
+				elif i == rpts_fine.size() - 1:
+					tangent = (p - (rpts_fine[rpts_fine.size() - 2] as Vector2)).normalized()
+				else:
+					var d0 := (p - (rpts_fine[i - 1] as Vector2)).normalized()
+					var d1 := ((rpts_fine[i + 1] as Vector2) - p).normalized()
+					var avg := d0 + d1
+					tangent = avg.normalized() if avg.length_squared() > 0.0001 else d1
+				var perp := Vector2(-tangent.y, tangent.x)
+				var width := float(rwidths_fine[i]) if i < rwidths_fine.size() else 5.0
+				side_pts.append(p + perp * (float(side) * width * 0.24))
+			_append_chain_ribbon_arrays(rut_positions, rut_normals, rut_alphas, rut_uvs, rut_tris, side_pts, rwidths_fine, 0.48, ROAD_RUT_OFFSET, false)
+	var junction_index := 0
+	for node_i in range(nodes.size()):
+		if bool(is_junction[node_i]):
+			_append_junction_disk_arrays(base_positions, base_normals, base_alphas, base_uvs, base_tris, nodes[node_i], junction_index)
+			junction_index += 1
+	var road_root := Node3D.new()
+	road_root.name = "RoadNetwork"
+	add_child(road_root)
+	var dirt: Color = palette.get("dirt", Color(0.45, 0.38, 0.29, 1.0))
+	var base_color := dirt.lerp(Color(0.62, 0.50, 0.34, 1.0), 0.42)
+	var base_mat := _ground_patch_material("ground_road", base_color)
+	_commit_ground_mesh(base_positions, base_normals, base_alphas, base_uvs, base_tris, "RoadSurfaces", base_mat, road_root)
+	var rut_color := dirt.darkened(0.24)
+	var rut_mat := _ground_patch_material("ground_mud", rut_color)
+	_commit_ground_mesh(rut_positions, rut_normals, rut_alphas, rut_uvs, rut_tris, "RoadRuts", rut_mat, road_root)
+	# Standing water in wheel ruts along the road network.
+	var puddle_positions: Array = []
+	var puddle_normals: Array = []
+	var puddle_alphas: Array = []
+	var puddle_uvs: Array = []
+	var puddle_tris: Array = []
+	var puddle_count := 0
+	for chain_i in range(chains.size()):
+		if puddle_count >= MAX_ROAD_PUDDLES:
+			break
+		var chain2: Dictionary = chains[chain_i]
+		var pts2: Array = chain2["points"]
+		var widths2: Array = chain2["widths"]
+		if pts2.size() < 2:
+			continue
+		var cum: Array[float] = [0.0]
+		var total_len := 0.0
+		for i in range(1, pts2.size()):
+			total_len += (pts2[i] as Vector2).distance_to(pts2[i - 1] as Vector2)
+			cum.append(total_len)
+		if total_len < 26.0:
+			continue
+		var start_node2 := int(chain2["start_node"])
+		var end_node2 := int(chain2["end_node"])
+		var margin_start := 4.0
+		var margin_end := 4.0
+		if start_node2 >= 0 and bool(is_junction[start_node2]):
+			margin_start += float(nodes[start_node2]["junction_radius"]) + 2.5
+		if end_node2 >= 0 and bool(is_junction[end_node2]):
+			margin_end += float(nodes[end_node2]["junction_radius"]) + 2.5
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 88171 + chain_i * 977
+		var s := margin_start + rng.randf_range(4.0, 18.0)
+		while s < total_len - margin_end and puddle_count < MAX_ROAD_PUDDLES:
+			var seg_i := 0
+			for k in range(cum.size() - 1):
+				if s >= cum[k] and s <= cum[k + 1]:
+					seg_i = k
+					break
+			var a2: Vector2 = pts2[seg_i]
+			var b2: Vector2 = pts2[seg_i + 1]
+			var seg_len := maxf(0.01, a2.distance_to(b2))
+			var t := clampf((s - cum[seg_i]) / seg_len, 0.0, 1.0)
+			var dir := (b2 - a2) / seg_len
+			var perp2 := Vector2(-dir.y, dir.x)
+			var width2 := float(widths2[seg_i]) if seg_i < widths2.size() else 5.0
+			var side := 1.0 if (puddle_count % 2 == 0) else -1.0
+			var center := a2.lerp(b2, t) + perp2 * (side * width2 * 0.24 + rng.randf_range(-0.12, 0.12))
+			if not _inside_pond(center.x, center.y, 0.8, layout) and _creek_distance(center.x, center.y, layout) > 4.0:
+				var yaw_rad := atan2(-dir.y, dir.x)
+				var radii := Vector2(rng.randf_range(1.05, 1.75), rng.randf_range(0.48, 0.74))
+				_append_conform_ellipse_world(puddle_positions, puddle_normals, puddle_alphas, puddle_uvs, puddle_tris, center, radii, yaw_rad, ROAD_PUDDLE_OFFSET, 12, 0.38)
+				puddle_count += 1
+			s += rng.randf_range(22.0, 40.0)
+	if puddle_count > 0:
+		var puddle_mat := _water_material(palette.get("puddle", Color(0.19, 0.21, 0.22, 1.0)).lightened(0.05), 0.48, 0.76, 0.28, 0.4, 0.02, 0.015)
+		_commit_ground_mesh(puddle_positions, puddle_normals, puddle_alphas, puddle_uvs, puddle_tris, "RoadPuddles", puddle_mat, road_root)
 
 
 func _build_terrain_relief(palette: Dictionary, layout: Dictionary) -> void:
@@ -2983,6 +3620,64 @@ func _water_avoid_zones(layout: Dictionary = {}) -> Array:
 	return zones
 
 
+func _pond_water_mesh(center_x: float, center_z: float, radii: Vector2, yaw_deg: float, water_y: float, segments: int = 56, rings: int = 12) -> ArrayMesh:
+	var seg := maxi(16, segments)
+	var ring_count := maxi(4, rings)
+	var yaw := deg_to_rad(yaw_deg)
+	var cy := cos(yaw)
+	var sy := sin(yaw)
+	var outer_scale := 1.18
+	var positions: Array = []
+	var alphas: Array = []
+	var uvs: Array = []
+	var center_h := _terrain_height(center_x, center_z)
+	var center_depth := water_y - center_h
+	var center_t := clampf((center_depth - 0.02) / 0.55, 0.0, 1.0)
+	positions.append(Vector3.ZERO)
+	alphas.append(center_t * center_t * (3.0 - 2.0 * center_t))
+	uvs.append(Vector2(0.5, 0.5))
+	for ring_idx in range(1, ring_count + 1):
+		var base_frac := outer_scale * float(ring_idx) / float(ring_count)
+		for j in range(seg):
+			var ang := TAU * float(j) / float(seg)
+			var wobble := 1.0 + 0.045 * sin(ang * 3.0 + 0.7) + 0.028 * sin(ang * 7.0 + 1.9)
+			var frac := base_frac * (0.35 + 0.65 * wobble)
+			var lx_raw := cos(ang) * radii.x * frac
+			var lz_raw := sin(ang) * radii.y * frac
+			var lx := lx_raw * cy + lz_raw * sy
+			var lz := -lx_raw * sy + lz_raw * cy
+			var wx := center_x + lx
+			var wz := center_z + lz
+			var depth := water_y - _terrain_height(wx, wz)
+			var t := clampf((depth - 0.02) / 0.55, 0.0, 1.0)
+			positions.append(Vector3(lx, 0.0, lz))
+			alphas.append(t * t * (3.0 - 2.0 * t))
+			uvs.append(Vector2(0.5 + 0.5 * cos(ang) * frac, 0.5 + 0.5 * sin(ang) * frac))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for idx in range(positions.size()):
+		st.set_normal(Vector3.UP)
+		st.set_color(Color(1.0, 1.0, 1.0, float(alphas[idx])))
+		st.set_uv(uvs[idx])
+		st.add_vertex(positions[idx])
+	for j in range(seg):
+		var jn := (j + 1) % seg
+		_add_up_tri(st, positions, 0, 1 + j, 1 + jn)
+	for ring_idx in range(1, ring_count):
+		var base_a := 1 + (ring_idx - 1) * seg
+		var base_b := base_a + seg
+		for j in range(seg):
+			var jn2 := (j + 1) % seg
+			var a0 := base_a + j
+			var a1 := base_a + jn2
+			var b0 := base_b + j
+			var b1 := base_b + jn2
+			_add_up_tri(st, positions, a0, b0, a1)
+			_add_up_tri(st, positions, a1, b0, b1)
+	st.generate_tangents()
+	return st.commit()
+
+
 func _build_water_ribbon(parent: Node3D, node_name: String, points: Array, width: float, y: float, mat: Material) -> MeshInstance3D:
 	var center: Array[Vector3] = []
 	for i in range(points.size() - 1):
@@ -3051,34 +3746,26 @@ func _build_water_feature(palette: Dictionary, layout: Dictionary = {}) -> void:
 	var creek_water_offset := terrain_model.creek_depth() * 0.5 if terrain_model.has_elevation else 0.038
 	_add_ground_ellipse(Vector3(pond_center.x, 0.0, pond_center.z), Vector2(pond_radii.x + 2.2, pond_radii.y + 1.8), 14.0, mud, 0.022, "ground_mud", 0.66)
 	_add_ground_ellipse(Vector3(pond_center.x + pond_radii.x * 0.32, 0.0, pond_center.z - pond_radii.y * 0.30), Vector2(pond_radii.x * 0.55 + 1.6, pond_radii.y * 0.6 + 1.4), 38.0, mud.darkened(0.05), 0.024, "ground_mud", 0.62)
-	var pond_mesh := CylinderMesh.new()
-	pond_mesh.top_radius = 1.0
-	pond_mesh.bottom_radius = 1.02
-	pond_mesh.height = 0.03
-	pond_mesh.radial_segments = 28
-	pond_mesh.rings = 1
-	var pond_mat := _water_material(puddle_tint.darkened(0.10), 0.42, 0.86, 0.65, 0.30, 0.035, 0.012)
+	var pond_mat := _water_material(puddle_tint.lerp(Color(0.32, 0.37, 0.31, 1.0), 0.58), 0.48, 0.84, 0.55, 0.14, 0.03, 0.01)
 	var pond_water := MeshInstance3D.new()
 	pond_water.name = "PondWater"
-	pond_water.mesh = pond_mesh
+	pond_water.mesh = _pond_water_mesh(pond_center.x, pond_center.z, pond_radii, 14.0, pond_water_y)
 	pond_water.material_override = pond_mat
 	pond_water.position = Vector3(pond_center.x, pond_water_y, pond_center.z)
-	pond_water.rotation_degrees = Vector3(0.0, 14.0, 0.0)
-	pond_water.scale = Vector3(pond_radii.x, 1.0, pond_radii.y)
 	pond_water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(pond_water)
+	var lobe_center_x := pond_center.x + pond_radii.x * 0.30
+	var lobe_center_z := pond_center.z - pond_radii.y * 0.26
 	var lobe := MeshInstance3D.new()
 	lobe.name = "PondWaterLobe"
-	lobe.mesh = pond_mesh
+	lobe.mesh = _pond_water_mesh(lobe_center_x, lobe_center_z, Vector2(pond_radii.x * 0.56, pond_radii.y * 0.60), 38.0, pond_water_y - 0.004)
 	lobe.material_override = pond_mat
-	lobe.position = Vector3(pond_center.x + pond_radii.x * 0.32, pond_water_y - 0.003, pond_center.z - pond_radii.y * 0.28)
-	lobe.rotation_degrees = Vector3(0.0, 38.0, 0.0)
-	lobe.scale = Vector3(pond_radii.x * 0.55, 1.0, pond_radii.y * 0.60)
+	lobe.position = Vector3(lobe_center_x, pond_water_y - 0.004, lobe_center_z)
 	lobe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(lobe)
 	var bank_mat := _ground_patch_material("ground_mud", mud)
 	_build_water_ribbon(root, "CreekBanks", creek, 8.6, 0.018, bank_mat)
-	var creek_mat := _water_material(puddle_tint.darkened(0.04), 0.28, 0.76, 0.75, 0.42, 0.07, 0.02)
+	var creek_mat := _water_material(puddle_tint.lerp(Color(0.33, 0.38, 0.34, 1.0), 0.48), 0.28, 0.76, 0.62, 0.14, 0.07, 0.02)
 	_build_water_ribbon(root, "CreekWater", creek, 4.6, creek_water_offset, creek_mat)
 	var reed_mesh := _prepared_model_mesh("grass_tuft")
 	if reed_mesh != null:
@@ -3339,7 +4026,7 @@ func _add_site_prop_anchor(site: Dictionary, layout: Dictionary, anchor: Vector3
 func _add_site_patch(anchor: Vector3, size: Vector2, yaw_deg: float, color: Color, center_y: float, kind: String, roughness: float = 0.97) -> void:
 	var patch_color := color
 	if not _world_palette.is_empty() and _world_palette.has("ground_color"):
-		patch_color = (_world_palette["ground_color"] as Color).lerp(color, 0.68)
+		patch_color = (_world_palette["ground_color"] as Color).lerp(color, 0.48)
 	_add_ground_patch(Vector3(anchor.x, 0.0, anchor.z), size, yaw_deg, patch_color, center_y, kind, roughness)
 
 
@@ -3709,8 +4396,8 @@ func _build_crossroads(palette: Dictionary, layout: Dictionary) -> void:
 	var dirt: Color = palette["dirt"]
 	var cross_zones := _layout_key_anchor_zones(layout, Vector3(hub.x, 0.0, hub.z), 10.0)
 	cross_zones.append([Vector3(hub.x, 0.0, hub.z), 7.0])
-	_add_ground_patch(Vector3(hub.x, 0.0, hub.z), Vector2(40.0, 36.0), 0.0, Color(0.40, 0.38, 0.33, 1.0), 0.016, "ground_cobble", 0.95)
-	_add_ground_patch(Vector3(hub.x, 0.0, hub.z), Vector2(22.0, 20.0), 0.0, (dirt as Color).darkened(0.04), 0.019, "ground_dirt", 0.97)
+	_add_ground_patch(Vector3(hub.x, 0.0, hub.z), Vector2(42.0, 38.0), 0.0, Color(0.48, 0.46, 0.41, 1.0), 0.025, "ground_cobble", 0.95)
+	_add_ground_patch(Vector3(hub.x, 0.0, hub.z), Vector2(24.0, 22.0), 6.0, (dirt as Color).darkened(0.02), 0.030, "ground_dirt", 0.97)
 	var sign_angle := deg_to_rad(22.0)
 	var sign_pos := Vector3(hub.x + cos(sign_angle) * 22.0, 0.0, hub.z + sin(sign_angle) * 22.0)
 	_add_guarded_prop(layout, cross_zones, "telegraph_pole", sign_pos, Vector3(0.5, 7.2, 0.5), 18.0, Color(0.30, 0.24, 0.18, 1.0), Vector3(0.95, 0.92, 0.95), true)
@@ -5419,22 +6106,22 @@ func _environment_scatter_model_key(category: String) -> String:
 
 
 const ENV_SCATTER_PROFILES := {
-	"tree": {"village": 24, "strongpoint": 14, "depot": 12, "farmstead": 42, "global": 160, "node": "EnvTrees", "extent": 185.0, "road_clear": 2.6, "model": "fir_sapling", "shadow": true, "visibility": ENV_TREE_VISIBILITY, "scale_min": 0.72, "scale_max": 1.12, "height_jitter": 0.10, "sink": 0.06},
-	"fern": {"village": 40, "strongpoint": 16, "depot": 18, "farmstead": 100, "global": 120, "node": "EnvFerns", "extent": 170.0, "road_clear": 0.8, "model": "fern_02", "shadow": false, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.72, "scale_max": 1.25, "height_jitter": 0.12, "sink": 0.02},
-	"nettle": {"village": 32, "strongpoint": 14, "depot": 16, "farmstead": 64, "global": 80, "node": "EnvNettles", "extent": 165.0, "road_clear": 0.7, "model": "nettle_plant", "shadow": false, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.70, "scale_max": 1.15, "height_jitter": 0.15, "sink": 0.02},
-	"grass_clump": {"village": 95, "strongpoint": 55, "depot": 42, "farmstead": 120, "global": 280, "node": "EnvGrassClumps", "extent": 185.0, "road_clear": 0.45, "model": "grass_bermuda_01", "shadow": false, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.75, "scale_max": 1.35, "height_jitter": 0.18, "sink": 0.01},
-	"moss": {"village": 38, "strongpoint": 20, "depot": 24, "farmstead": 78, "global": 110, "node": "EnvMoss", "extent": 168.0, "road_clear": 0.5, "model": "moss_01", "shadow": false, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.80, "scale_max": 1.50, "height_jitter": 0.10, "sink": 0.01},
-	"shrub_02": {"village": 28, "strongpoint": 18, "depot": 16, "farmstead": 42, "global": 50, "node": "EnvShrubs", "extent": 175.0, "road_clear": 1.1, "model": "shrub_02", "shadow": true, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.65, "scale_max": 1.05, "height_jitter": 0.10, "sink": 0.03},
-	"shrub_04": {"village": 34, "strongpoint": 22, "depot": 22, "farmstead": 42, "global": 44, "node": "EnvUndergrowth", "extent": 170.0, "road_clear": 0.8, "model": "shrub_04", "shadow": false, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.70, "scale_max": 1.20, "height_jitter": 0.12, "sink": 0.02},
-	"rock_07": {"village": 10, "strongpoint": 26, "depot": 14, "farmstead": 16, "global": 30, "node": "EnvRocks", "extent": 178.0, "road_clear": 1.6, "model": "rock_07", "shadow": true, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.65, "scale_max": 1.35, "height_jitter": 0.08, "sink": 0.05},
-	"rock_09": {"village": 6, "strongpoint": 20, "depot": 12, "farmstead": 12, "global": 24, "node": "EnvRockAngles", "extent": 178.0, "road_clear": 1.5, "model": "rock_09", "shadow": true, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.70, "scale_max": 1.40, "height_jitter": 0.08, "sink": 0.05},
-	"boulder": {"village": 2, "strongpoint": 6, "depot": 3, "farmstead": 3, "global": 6, "node": "EnvBoulders", "extent": 182.0, "road_clear": 2.4, "model": "boulder_01", "shadow": true, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.75, "scale_max": 1.25, "height_jitter": 0.08, "sink": 0.06},
-	"deadwood": {"village": 3, "strongpoint": 4, "depot": 3, "farmstead": 7, "global": 6, "node": "EnvDeadwood", "extent": 175.0, "road_clear": 2.0, "model": "dead_tree_trunk_02", "shadow": true, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.80, "scale_max": 1.15, "height_jitter": 0.06, "sink": 0.05},
-	"branches": {"village": 10, "strongpoint": 10, "depot": 8, "farmstead": 22, "global": 18, "node": "EnvBranches", "extent": 170.0, "road_clear": 0.8, "model": "dry_branches_medium_01", "shadow": false, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.80, "scale_max": 1.30, "height_jitter": 0.08, "sink": 0.02},
-	"crate_pair": {"village": 3, "strongpoint": 6, "depot": 14, "farmstead": 3, "global": 4, "node": "EnvCrates", "extent": 170.0, "road_clear": 1.8, "model": "old_military_crate", "shadow": true, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.85, "scale_max": 1.15, "height_jitter": 0.04, "sink": 0.02},
-	"crate_long": {"village": 3, "strongpoint": 4, "depot": 12, "farmstead": 3, "global": 3, "node": "EnvCratesLong", "extent": 170.0, "road_clear": 1.8, "model": "wooden_crate_02", "shadow": true, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.80, "scale_max": 1.15, "height_jitter": 0.04, "sink": 0.02},
-	"barrel": {"village": 4, "strongpoint": 3, "depot": 14, "farmstead": 3, "global": 3, "node": "EnvBarrels", "extent": 168.0, "road_clear": 1.7, "model": "wine_barrel_01", "shadow": true, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.85, "scale_max": 1.10, "height_jitter": 0.04, "sink": 0.02},
-	"ammo_box": {"village": 2, "strongpoint": 8, "depot": 8, "farmstead": 2, "global": 2, "node": "EnvAmmoBoxes", "extent": 168.0, "road_clear": 1.5, "model": "ammo_box", "shadow": true, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.85, "scale_max": 1.15, "height_jitter": 0.04, "sink": 0.02},
+	"tree": {"village": 24, "strongpoint": 14, "depot": 12, "farmstead": 42, "global": 205, "node": "EnvTrees", "extent": 185.0, "road_clear": 2.6, "model": "fir_sapling", "shadow": true, "visibility": ENV_TREE_VISIBILITY, "scale_min": 0.72, "scale_max": 1.12, "height_jitter": 0.10, "sink": 0.06},
+	"fern": {"village": 40, "strongpoint": 16, "depot": 18, "farmstead": 100, "global": 156, "node": "EnvFerns", "extent": 170.0, "road_clear": 0.8, "model": "fern_02", "shadow": false, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.72, "scale_max": 1.25, "height_jitter": 0.12, "sink": 0.02},
+	"nettle": {"village": 32, "strongpoint": 14, "depot": 16, "farmstead": 64, "global": 100, "node": "EnvNettles", "extent": 165.0, "road_clear": 0.7, "model": "nettle_plant", "shadow": false, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.70, "scale_max": 1.15, "height_jitter": 0.15, "sink": 0.02},
+	"grass_clump": {"village": 95, "strongpoint": 55, "depot": 42, "farmstead": 120, "global": 340, "node": "EnvGrassClumps", "extent": 185.0, "road_clear": 0.45, "model": "grass_bermuda_01", "shadow": false, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.75, "scale_max": 1.35, "height_jitter": 0.18, "sink": 0.01},
+	"moss": {"village": 38, "strongpoint": 20, "depot": 24, "farmstead": 78, "global": 130, "node": "EnvMoss", "extent": 168.0, "road_clear": 0.5, "model": "moss_01", "shadow": false, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.80, "scale_max": 1.50, "height_jitter": 0.10, "sink": 0.01},
+	"shrub_02": {"village": 28, "strongpoint": 18, "depot": 16, "farmstead": 42, "global": 78, "node": "EnvShrubs", "extent": 175.0, "road_clear": 1.1, "model": "shrub_02", "shadow": true, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.65, "scale_max": 1.05, "height_jitter": 0.10, "sink": 0.03},
+	"shrub_04": {"village": 34, "strongpoint": 22, "depot": 22, "farmstead": 42, "global": 68, "node": "EnvUndergrowth", "extent": 170.0, "road_clear": 0.8, "model": "shrub_04", "shadow": false, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.70, "scale_max": 1.20, "height_jitter": 0.12, "sink": 0.02},
+	"rock_07": {"village": 10, "strongpoint": 26, "depot": 14, "farmstead": 16, "global": 42, "node": "EnvRocks", "extent": 178.0, "road_clear": 1.6, "model": "rock_07", "shadow": true, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.65, "scale_max": 1.35, "height_jitter": 0.08, "sink": 0.05},
+	"rock_09": {"village": 6, "strongpoint": 20, "depot": 12, "farmstead": 12, "global": 34, "node": "EnvRockAngles", "extent": 178.0, "road_clear": 1.5, "model": "rock_09", "shadow": true, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.70, "scale_max": 1.40, "height_jitter": 0.08, "sink": 0.05},
+	"boulder": {"village": 2, "strongpoint": 6, "depot": 3, "farmstead": 3, "global": 10, "node": "EnvBoulders", "extent": 182.0, "road_clear": 2.4, "model": "boulder_01", "shadow": true, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.75, "scale_max": 1.25, "height_jitter": 0.08, "sink": 0.06},
+	"deadwood": {"village": 3, "strongpoint": 4, "depot": 3, "farmstead": 7, "global": 9, "node": "EnvDeadwood", "extent": 175.0, "road_clear": 2.0, "model": "dead_tree_trunk_02", "shadow": true, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.80, "scale_max": 1.15, "height_jitter": 0.06, "sink": 0.05},
+	"branches": {"village": 10, "strongpoint": 10, "depot": 8, "farmstead": 22, "global": 36, "node": "EnvBranches", "extent": 170.0, "road_clear": 0.8, "model": "dry_branches_medium_01", "shadow": false, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.80, "scale_max": 1.30, "height_jitter": 0.08, "sink": 0.02},
+	"crate_pair": {"village": 3, "strongpoint": 6, "depot": 14, "farmstead": 3, "global": 9, "node": "EnvCrates", "extent": 170.0, "road_clear": 1.8, "model": "old_military_crate", "shadow": true, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.85, "scale_max": 1.15, "height_jitter": 0.04, "sink": 0.02},
+	"crate_long": {"village": 3, "strongpoint": 4, "depot": 12, "farmstead": 3, "global": 7, "node": "EnvCratesLong", "extent": 170.0, "road_clear": 1.8, "model": "wooden_crate_02", "shadow": true, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.80, "scale_max": 1.15, "height_jitter": 0.04, "sink": 0.02},
+	"barrel": {"village": 4, "strongpoint": 3, "depot": 14, "farmstead": 3, "global": 8, "node": "EnvBarrels", "extent": 168.0, "road_clear": 1.7, "model": "wine_barrel_01", "shadow": true, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.85, "scale_max": 1.10, "height_jitter": 0.04, "sink": 0.02},
+	"ammo_box": {"village": 2, "strongpoint": 8, "depot": 8, "farmstead": 2, "global": 5, "node": "EnvAmmoBoxes", "extent": 168.0, "road_clear": 1.5, "model": "ammo_box", "shadow": true, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.85, "scale_max": 1.15, "height_jitter": 0.04, "sink": 0.02},
 	"ladder": {"village": 1, "strongpoint": 2, "depot": 3, "farmstead": 1, "global": 0, "node": "EnvLadders", "extent": 168.0, "road_clear": 1.8, "model": "wooden_ladder", "shadow": true, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.85, "scale_max": 1.05, "height_jitter": 0.0, "sink": 0.01},
 	"lantern": {"village": 1, "strongpoint": 1, "depot": 1, "farmstead": 1, "global": 0, "node": "EnvLanterns", "extent": 168.0, "road_clear": 1.4, "model": "Lantern_01", "shadow": false, "visibility": ENV_SCATTER_VISIBILITY, "scale_min": 0.80, "scale_max": 1.10, "height_jitter": 0.0, "sink": 0.0},
 }
@@ -5732,6 +6419,330 @@ func _build_environment_scatter(palette: Dictionary, layout: Dictionary = {}) ->
 		site_index += 1
 
 
+func _rural_zone_grid(zones: Array, cell: float = 64.0) -> Dictionary:
+	var grid: Dictionary = {}
+	for raw_zone in zones:
+		if typeof(raw_zone) != TYPE_ARRAY or (raw_zone as Array).size() < 2:
+			continue
+		var zone: Array = raw_zone
+		var zpos: Vector3 = zone[0]
+		var zr := float(zone[1]) + 4.5
+		var x0 := int(floor((zpos.x - zr) / cell))
+		var x1 := int(floor((zpos.x + zr) / cell))
+		var z0 := int(floor((zpos.z - zr) / cell))
+		var z1 := int(floor((zpos.z + zr) / cell))
+		for cx in range(x0, x1 + 1):
+			for cz in range(z0, z1 + 1):
+				var key := Vector2i(cx, cz)
+				if not grid.has(key):
+					grid[key] = []
+				(grid[key] as Array).append(zone)
+	return grid
+
+
+func _rural_point_blocked(x: float, z: float, radius: float, zone_grid: Dictionary, cell: float = 64.0) -> bool:
+	var bucket: Variant = zone_grid.get(Vector2i(int(floor(x / cell)), int(floor(z / cell))), null)
+	if bucket == null:
+		return false
+	for raw_zone in bucket:
+		var zone: Array = raw_zone
+		var zpos: Vector3 = zone[0]
+		var limit := float(zone[1]) + radius
+		var dx := x - zpos.x
+		var dz := z - zpos.z
+		if dx * dx + dz * dz < limit * limit:
+			return true
+	return false
+
+
+func _rural_grid_free(used: Dictionary, x: float, z: float, radius: float, cell: float = 2.5) -> bool:
+	var cx := int(floor(x / cell))
+	var cz := int(floor(z / cell))
+	var p := Vector2(x, z)
+	for gx in range(cx - 1, cx + 2):
+		for gz in range(cz - 1, cz + 2):
+			var bucket: Variant = used.get(Vector2i(gx, gz), null)
+			if bucket == null:
+				continue
+			for raw_item in bucket:
+				var item: Array = raw_item
+				var ip: Vector2 = item[0]
+				var ir := float(item[1])
+				if ip.distance_to(p) < ir + radius + 0.2:
+					return false
+	return true
+
+
+func _rural_grid_add(used: Dictionary, x: float, z: float, radius: float, cell: float = 2.5) -> void:
+	var key := Vector2i(int(floor(x / cell)), int(floor(z / cell)))
+	if not used.has(key):
+		used[key] = []
+	(used[key] as Array).append([Vector2(x, z), radius])
+
+
+func _rural_can_place(layout: Dictionary, zone_grid: Dictionary, used: Dictionary, terrain: TerrainHeight, x: float, z: float, footprint: float, road_min: float, slope_max: float = 25.0, water_margin: float = 0.0) -> bool:
+	var half := float(layout.get("half_extent", _map_half_extent))
+	if absf(x) > half - 10.0 or absf(z) > half - 10.0:
+		return false
+	if terrain.slope_degrees_at(x, z, 1.5) > slope_max:
+		return false
+	if _road_clearance(Vector3(x, 0.0, z), layout) < road_min:
+		return false
+	if _inside_pond(x, z, footprint + 0.8 + water_margin, layout):
+		return false
+	if _creek_distance(x, z, layout) < footprint + 2.4 + water_margin:
+		return false
+	if _rural_point_blocked(x, z, footprint + 0.35, zone_grid):
+		return false
+	if not _rural_grid_free(used, x, z, footprint):
+		return false
+	_rural_grid_add(used, x, z, footprint)
+	return true
+
+
+func _rural_cluster_defs(kind: int) -> Array:
+	var sandbag := Color(0.37, 0.36, 0.29, 1.0)
+	var crate := Color(0.38, 0.34, 0.28, 1.0)
+	var barrel := Color(0.25, 0.28, 0.22, 1.0)
+	var ammo := Color(0.30, 0.32, 0.23, 1.0)
+	match kind % 4:
+		0:
+			return [
+				["sandbag", Vector3(-1.7, 0.0, 0.4), Vector3(2.4, 0.95, 0.9), 8.0, sandbag, Vector3.ONE],
+				["sandbag", Vector3(1.6, 0.0, -0.5), Vector3(2.4, 0.95, 0.9), -14.0, sandbag, Vector3.ONE],
+				["crate", Vector3(0.4, 0.0, 1.5), Vector3(1.25, 1.0, 1.0), 18.0, crate, Vector3(1.06, 1.0, 1.1)],
+				["barrel", Vector3(1.9, 0.0, 1.3), Vector3(0.68, 1.0, 0.68), 0.0, barrel, Vector3.ONE],
+				["ammo_box", Vector3(-0.6, 0.0, 1.9), Vector3(0.78, 0.44, 0.52), 12.0, ammo, Vector3.ONE],
+				["tank_trap", Vector3(-2.9, 0.0, -1.5), Vector3(1.9, 1.25, 1.4), 24.0, Color(0.28, 0.27, 0.25, 1.0), Vector3.ONE],
+			]
+		1:
+			return [
+				["cart", Vector3(0.0, 0.0, 0.0), Vector3(2.0, 1.9, 3.0), -24.0, Color(0.32, 0.23, 0.15, 1.0), Vector3.ONE],
+				["haystack", Vector3(-2.4, 0.0, 1.4), Vector3(2.4, 2.7, 2.4), 12.0, Color(0.44, 0.37, 0.24, 1.0), Vector3.ONE],
+				["crate", Vector3(1.8, 0.0, 1.6), Vector3(1.1, 0.9, 0.9), 20.0, crate, Vector3(0.92, 0.9, 0.96)],
+				["barrel", Vector3(1.1, 0.0, -1.7), Vector3(0.66, 0.95, 0.66), -12.0, barrel, Vector3.ONE],
+				["fence", Vector3(2.8, 0.0, 0.0), Vector3(3.3, 1.2, 0.32), 76.0, Color(0.36, 0.28, 0.18, 1.0), Vector3.ONE],
+				["rubble_pile", Vector3(-2.6, 0.0, -1.6), Vector3(2.4, 0.8, 1.6), 28.0, Color(0.36, 0.30, 0.24, 1.0), Vector3.ONE],
+			]
+		2:
+			return [
+				["ruin_wall", Vector3(0.0, 0.0, 0.0), Vector3(4.4, 2.7, 0.85), 10.0, Color(0.44, 0.25, 0.18, 1.0), Vector3.ONE],
+				["rubble_pile", Vector3(1.9, 0.0, 1.2), Vector3(2.4, 0.8, 1.6), -18.0, Color(0.36, 0.30, 0.24, 1.0), Vector3.ONE],
+				["rubble_pile", Vector3(-1.7, 0.0, 1.5), Vector3(2.0, 0.7, 1.4), 34.0, Color(0.34, 0.30, 0.25, 1.0), Vector3.ONE],
+				["stone_wall", Vector3(-2.6, 0.0, -1.6), Vector3(3.8, 1.15, 0.7), 18.0, Color(0.38, 0.37, 0.34, 1.0), Vector3.ONE],
+				["dead_tree", Vector3(2.7, 0.0, -1.2), Vector3(0.9, 3.4, 0.9), 44.0, Color(0.15, 0.14, 0.12, 1.0), Vector3.ONE],
+			]
+		_:
+			return [
+				["wrecked_truck", Vector3(0.0, 0.0, 0.0), Vector3(2.4, 2.1, 5.4), 28.0, Color(0.24, 0.21, 0.18, 1.0), Vector3.ONE],
+				["crate", Vector3(2.2, 0.0, 1.0), Vector3(1.25, 1.0, 1.0), 16.0, crate, Vector3(1.04, 1.0, 1.08)],
+				["barrel", Vector3(-1.8, 0.0, -1.4), Vector3(0.68, 1.0, 0.68), 22.0, barrel, Vector3.ONE],
+				["barrel", Vector3(-2.5, 0.0, -0.8), Vector3(0.66, 0.95, 0.66), -24.0, barrel, Vector3.ONE],
+				["sandbag", Vector3(1.5, 0.0, -2.0), Vector3(2.4, 0.95, 0.9), 52.0, sandbag, Vector3.ONE],
+				["ammo_box", Vector3(-0.8, 0.0, 2.4), Vector3(0.76, 0.43, 0.52), -12.0, ammo, Vector3.ONE],
+			]
+	return []
+
+
+func _add_rural_clusters(layout: Dictionary, zones: Array) -> void:
+	var roads: Array = layout.get("roads", [])
+	var placed_clusters := 0
+	var placed_props := 0
+	for i in range(roads.size()):
+		if placed_clusters >= 10 or placed_props >= 38:
+			break
+		if i % 3 != 1:
+			continue
+		var road: Dictionary = roads[i]
+		var a: Vector3 = road.get("a", Vector3.ZERO)
+		var b: Vector3 = road.get("b", Vector3.ZERO)
+		var flat := Vector2(b.x - a.x, b.z - a.z)
+		var length := flat.length()
+		if length < 55.0:
+			continue
+		var dir := flat / length
+		var perp := Vector2(-dir.y, dir.x)
+		var side := 1.0 if i % 2 == 0 else -1.0
+		var t := 0.32 + 0.36 * float((i * 7) % 5) / 4.0
+		var offset := float(road.get("width", 4.0)) * 0.5 + 8.4 + float(i % 3) * 0.8
+		var center2 := Vector2(a.x, a.z) + flat * t + perp * (side * offset)
+		var anchor := Vector3(center2.x, 0.0, center2.y)
+		var base_yaw := _yaw_for_dir_2d(dir)
+		var defs := _rural_cluster_defs(placed_clusters)
+		var cluster_placed := 0
+		for raw_def in defs:
+			if placed_props >= 38:
+				break
+			var def: Array = raw_def
+			var off: Vector3 = def[1]
+			var wx := anchor.x + dir.x * off.z + perp.x * off.x
+			var wz := anchor.z + dir.y * off.z + perp.y * off.x
+			var body := _add_guarded_prop(
+				layout, zones, str(def[0]), Vector3(wx, 0.0, wz), def[2],
+				base_yaw + float(def[3]), def[4], def[5], true
+			)
+			if body != null:
+				cluster_placed += 1
+				placed_props += 1
+		if cluster_placed >= 2:
+			placed_clusters += 1
+
+
+func _build_rural_density(palette: Dictionary, layout: Dictionary) -> void:
+	var resolved := _layout_or_resolve(layout)
+	_rural_layer_transforms.clear()
+	if not WorldAssetLibraryScript.manifest_loaded():
+		return
+	var terrain := _ensure_terrain()
+	var zones: Array = _environment_avoid_zones(resolved, true)
+	zones.append_array(_layout_key_anchor_zones(resolved))
+	zones.append_array(_existing_static_obstacle_zones(resolved, true))
+	_add_rural_clusters(resolved, zones)
+	var zone_grid := _rural_zone_grid(zones)
+	var used: Dictionary = {}
+	var fields: Array = resolved.get("fields", [])
+	var hamlets: Array = resolved.get("hamlets", [])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 93017
+	var bocage_transforms: Array[Transform3D] = []
+	var tree_transforms: Array[Transform3D] = []
+	var bush_transforms: Array[Transform3D] = []
+	for fi in range(fields.size()):
+		var field: Dictionary = fields[fi]
+		var center3: Vector3 = field.get("center", Vector3.ZERO)
+		var fsize: Vector2 = field.get("size", Vector2(20.0, 20.0))
+		var fyaw := deg_to_rad(float(field.get("yaw", 0.0)))
+		var tangent := Vector2(-sin(fyaw), cos(fyaw))
+		var side_yaw := _yaw_for_dir_2d(tangent)
+		for side in [-1.0, 1.0]:
+			var lx := float(side) * fsize.x * 0.5
+			var edge_count := maxi(1, int(ceil(fsize.y / 12.5)))
+			for e in range(edge_count):
+				var lz := -fsize.y * 0.5 + (float(e) + 0.5) * fsize.y / float(edge_count)
+				var wp := _field_local_to_world(center3, fyaw, lx, lz)
+				var jitter_x := rng.randf_range(-0.5, 0.5)
+				var jitter_z := rng.randf_range(-0.5, 0.5)
+				if bocage_transforms.size() < MAX_RURAL_BOCAGE:
+					var sc := rng.randf_range(1.02, 1.42)
+					var bx := wp.x + jitter_x
+					var bz := wp.z + jitter_z
+					if _rural_can_place(resolved, zone_grid, used, terrain, bx, bz, 1.5, 2.15, 25.0):
+						var byaw := deg_to_rad(side_yaw + rng.randf_range(-8.0, 8.0))
+						var basis := Basis(Vector3.UP, byaw).scaled(Vector3(sc, sc * rng.randf_range(0.9, 1.14), sc))
+						bocage_transforms.append(Transform3D(basis, Vector3(bx, terrain.height_at(bx, bz) - 0.04, bz)))
+				if e % 3 == 1 and tree_transforms.size() < MAX_RURAL_TREELINES:
+					var sc2 := rng.randf_range(1.05, 1.55)
+					var tx := wp.x - jitter_x
+					var tz := wp.z - jitter_z
+					if _rural_can_place(resolved, zone_grid, used, terrain, tx, tz, 1.25, 2.5, 25.0):
+						var tyaw := rng.randf_range(0.0, TAU)
+						var basis2 := Basis(Vector3.UP, tyaw).scaled(Vector3(sc2, sc2 * rng.randf_range(1.0, 1.15), sc2))
+						tree_transforms.append(Transform3D(basis2, Vector3(tx, terrain.height_at(tx, tz) - 0.04, tz)))
+	for hi in range(hamlets.size()):
+		var hamlet: Dictionary = hamlets[hi]
+		var hcenter: Vector3 = hamlet.get("center", Vector3.ZERO)
+		var hyaw := deg_to_rad(float(hamlet.get("yaw", 0.0)))
+		var hsign := 1.0 if hi % 2 == 0 else -1.0
+		var hy := Vector2(sin(hyaw), -cos(hyaw))
+		var hx := Vector2(cos(hyaw), sin(hyaw))
+		for oi in range(3):
+			for oj in range(2):
+				var ox := hsign * (31.0 + float(oi) * 6.0)
+				var oz := -6.0 + float(oj) * 5.5 + float(hi % 3) * 3.0
+				var hw2 := Vector2(hcenter.x, hcenter.z) + hx * ox + hy * oz
+				if (oi + oj) % 2 == 0 and tree_transforms.size() < MAX_RURAL_TREELINES:
+					var sc3 := rng.randf_range(1.1, 1.55)
+					if _rural_can_place(resolved, zone_grid, used, terrain, hw2.x, hw2.y, 1.3, 1.8, 25.0):
+						var basis3 := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc3, sc3 * rng.randf_range(1.0, 1.14), sc3))
+						tree_transforms.append(Transform3D(basis3, Vector3(hw2.x, terrain.height_at(hw2.x, hw2.y) - 0.04, hw2.y)))
+				elif bush_transforms.size() < MAX_RURAL_ORCHARD_BUSHES:
+					var sc4 := rng.randf_range(1.0, 1.65)
+					if _rural_can_place(resolved, zone_grid, used, terrain, hw2.x, hw2.y, 1.15, 1.8, 25.0):
+						var basis4 := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc4, sc4 * rng.randf_range(0.85, 1.1), sc4))
+						bush_transforms.append(Transform3D(basis4, Vector3(hw2.x, terrain.height_at(hw2.x, hw2.y) - 0.04, hw2.y)))
+	var wall_transforms: Array[Transform3D] = []
+	var fence_transforms: Array[Transform3D] = []
+	var pole_transforms: Array[Transform3D] = []
+	var roads: Array = resolved.get("roads", [])
+	for ri in range(roads.size()):
+		var road: Dictionary = roads[ri]
+		var a: Vector3 = road.get("a", Vector3.ZERO)
+		var b: Vector3 = road.get("b", Vector3.ZERO)
+		var flat := Vector2(b.x - a.x, b.z - a.z)
+		var length := flat.length()
+		if length < 40.0:
+			continue
+		var a2 := Vector2(a.x, a.z)
+		var b2 := Vector2(b.x, b.z)
+		var dir := flat / length
+		var perp := Vector2(-dir.y, dir.x)
+		var width := float(road.get("width", 4.0))
+		var dir_yaw := _yaw_for_dir_2d(dir)
+		if pole_transforms.size() < MAX_RURAL_TELEGRAPH_POLES and (ri % 2 == 0 or length > 120.0):
+			var pole_side := 1.0 if ri % 3 == 0 else -1.0
+			var pole_count := clampi(int(length / 68.0), 1, 4)
+			for k in range(pole_count):
+				if pole_transforms.size() >= MAX_RURAL_TELEGRAPH_POLES:
+					break
+				var t := (float(k) + 0.5) / float(pole_count)
+				var p := a2.lerp(b2, t) + perp * (pole_side * (width * 0.5 + 2.9))
+				if _rural_can_place(resolved, zone_grid, used, terrain, p.x, p.y, 0.6, 1.6, 28.0):
+					var basis_p := Basis(Vector3.UP, deg_to_rad(dir_yaw)).scaled(Vector3(0.95, 0.92, 0.95))
+					pole_transforms.append(Transform3D(basis_p, Vector3(p.x, terrain.height_at(p.x, p.y) - 0.03, p.y)))
+		if wall_transforms.size() < MAX_RURAL_STONE_WALLS and (ri * 7 + 3) % 13 < 3:
+			var wall_side := 1.0 if ri % 2 == 0 else -1.0
+			var w_t0 := 0.18
+			var w_t1 := 0.64
+			var w_count := maxi(1, int(length * (w_t1 - w_t0) / 3.9))
+			for k in range(w_count):
+				if wall_transforms.size() >= MAX_RURAL_STONE_WALLS:
+					break
+				var t := w_t0 + (w_t1 - w_t0) * (float(k) + 0.5) / float(w_count)
+				var p := a2.lerp(b2, t) + perp * (wall_side * (width * 0.5 + 2.4))
+				if _rural_can_place(resolved, zone_grid, used, terrain, p.x, p.y, 1.65, 1.35, 25.0):
+					var sc := rng.randf_range(0.95, 1.08)
+					var basis_w := Basis(Vector3.UP, deg_to_rad(dir_yaw + rng.randf_range(-2.0, 2.0))).scaled(Vector3(sc, sc, sc))
+					wall_transforms.append(Transform3D(basis_w, Vector3(p.x, terrain.height_at(p.x, p.y) - 0.03, p.y)))
+		if fence_transforms.size() < MAX_RURAL_FENCES and (ri * 5 + 1) % 13 < 2:
+			var fence_side := -1.0 if ri % 2 == 0 else 1.0
+			var f_t0 := 0.22
+			var f_t1 := 0.58
+			var f_count := maxi(1, int(length * (f_t1 - f_t0) / 3.4))
+			for k in range(f_count):
+				if fence_transforms.size() >= MAX_RURAL_FENCES:
+					break
+				var t := f_t0 + (f_t1 - f_t0) * (float(k) + 0.5) / float(f_count)
+				var p := a2.lerp(b2, t) + perp * (fence_side * (width * 0.5 + 1.9))
+				if _rural_can_place(resolved, zone_grid, used, terrain, p.x, p.y, 1.5, 1.25, 25.0):
+					var sc := rng.randf_range(0.94, 1.06)
+					var basis_f := Basis(Vector3.UP, deg_to_rad(dir_yaw + rng.randf_range(-2.0, 2.0))).scaled(Vector3(sc, sc, sc))
+					fence_transforms.append(Transform3D(basis_f, Vector3(p.x, terrain.height_at(p.x, p.y) - 0.03, p.y)))
+	_rural_layer_transforms["RuralBocage"] = bocage_transforms
+	_rural_layer_transforms["RuralTreeLines"] = tree_transforms
+	_rural_layer_transforms["RuralOrchards"] = bush_transforms
+	_rural_layer_transforms["RuralStoneWalls"] = wall_transforms
+	_rural_layer_transforms["RuralFences"] = fence_transforms
+	_rural_layer_transforms["RuralTelegraphPoles"] = pole_transforms
+	var hedge_mesh := _prepared_scatter_proxy("hedgerow", "hedge")
+	if hedge_mesh != null and not bocage_transforms.is_empty():
+		_spawn_multimesh(hedge_mesh, bocage_transforms, "RuralBocage", false)
+	var tree_mesh := _prepared_scatter_proxy("pine_tree", "conifer")
+	if tree_mesh != null and not tree_transforms.is_empty():
+		_spawn_multimesh(tree_mesh, tree_transforms, "RuralTreeLines", true, ENV_TREE_VISIBILITY)
+	var bush_mesh := _prepared_scatter_proxy("bush", "hedge")
+	if bush_mesh != null and not bush_transforms.is_empty():
+		_spawn_multimesh(bush_mesh, bush_transforms, "RuralOrchards", false)
+	var wall_mesh := _prepared_scatter_proxy("stone_wall", "wall")
+	if wall_mesh != null and not wall_transforms.is_empty():
+		_spawn_multimesh(wall_mesh, wall_transforms, "RuralStoneWalls", false)
+	var fence_mesh := _prepared_scatter_proxy("fence", "fence")
+	if fence_mesh != null and not fence_transforms.is_empty():
+		_spawn_multimesh(fence_mesh, fence_transforms, "RuralFences", false)
+	var pole_mesh := _prepared_scatter_proxy("telegraph_pole", "pole")
+	if pole_mesh != null and not pole_transforms.is_empty():
+		_spawn_multimesh(pole_mesh, pole_transforms, "RuralTelegraphPoles", false)
+
+
 func _building_specs() -> Dictionary:
 	return {
 		"farmhouse": {
@@ -5848,7 +6859,7 @@ func _building_specs() -> Dictionary:
 		},
 		"church": {
 			"width": 10.4, "depth": 18.0, "wall_height": 6.2, "roof_height": 2.8, "roof_style": "gable",
-			"wall_kind": "rock", "wall_tint": Color(0.86, 0.84, 0.78), "wall_scale": 0.42,
+			"wall_kind": "plaster", "wall_tint": Color(0.88, 0.86, 0.80), "wall_scale": 0.82,
 			"floor_kind": "cobble", "floor_tint": Color(0.80, 0.78, 0.72), "floor_scale": 0.5,
 			"ceiling_kind": "wood", "ceiling_tint": Color(0.64, 0.58, 0.48),
 			"roof_kind": "roof", "roof_tint": Color(0.78, 0.80, 0.78),

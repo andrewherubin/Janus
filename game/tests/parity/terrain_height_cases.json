@@ -66,7 +66,7 @@
       "label": "extract:village_outskirts",
       "x": -360.0,
       "z": 350.0,
-      "height": 2.825119
+      "height": 2.824834
     },
     {
       "label": "obj:village_outskirts",
@@ -108,25 +108,25 @@
       "label": "pond",
       "x": 400.0,
       "z": 630.0,
-      "height": -5.254089
+      "height": -4.702008
     },
     {
       "label": "creek0",
       "x": -1010.0,
       "z": 760.0,
-      "height": 0.748496
+      "height": 1.51997
     },
     {
       "label": "creek6",
       "x": -130.0,
       "z": 720.0,
-      "height": -0.30281
+      "height": -0.302706
     },
     {
       "label": "creek12",
       "x": 490.0,
       "z": 628.0,
-      "height": 4.227763
+      "height": -2.43034
     },
     {
       "label": "edge_e",
@@ -150,37 +150,37 @@
       "label": "north_ridge",
       "x": -40.0,
       "z": -840.0,
-      "height": 10.775487
+      "height": 10.777189
     },
     {
       "label": "south_ridge",
       "x": 180.0,
       "z": 860.0,
-      "height": 6.394848
+      "height": 6.392564
     },
     {
       "label": "west_ridge",
       "x": -860.0,
       "z": 60.0,
-      "height": 10.766272
+      "height": 10.753977
     },
     {
       "label": "east_ridge",
       "x": 860.0,
       "z": 40.0,
-      "height": 6.899626
+      "height": 6.892342
     },
     {
       "label": "mid_rural",
       "x": 200.0,
       "z": 200.0,
-      "height": 6.66193
+      "height": 6.660701
     },
     {
       "label": "mid_rural2",
       "x": -180.0,
       "z": -450.0,
-      "height": 1.822123
+      "height": 1.825077
     },
     {
       "label": "hamlet_west",
@@ -198,7 +198,7 @@
       "label": "far_field",
       "x": 640.0,
       "z": 60.0,
-      "height": 1.717458
+      "height": 1.714065
     }
   ]
 }

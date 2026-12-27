@@ -56,7 +56,14 @@ not present yet (inline validators remain the schema).
     - roads grade across their corridor to the centerline terrain profile;
       terrain height = rolling base + hills - depressions -> pond/creek carve
       -> sorted road blending -> sorted pad flattening (target height sampled
-      from the un-graded base at each pad center)
+      from the un-graded base at each pad center) -> pond/creek carve protection
+      (protects the carved basin/bank and creek channel from overlapping site pads)
+    - `TerrainHeight` (Python `content.loaders.TerrainHeight` and GDScript
+      `game/src/rules/terrain_height.gd`) evaluates the analytic field on the
+      16 m grid and exposes `height_at` as exact triangulated-grid interpolation
+      matching the rendered/collision heightfield, with an analytic fallback
+      outside the playable bounds; parity fixture
+      `game/tests/parity/terrain_height_cases.json` is mesh-sampled (33 cases).
   - `crossroads`: `{center: [x, z], name, description}` central hub/signage
   - `hamlets` (optional list): `{id (unique), name, center: [x, z], yaw}`
     deterministic rural farm/hamlet anchors validated in bounds (6 shipped)
@@ -82,7 +89,9 @@ not present yet (inline validators remain the schema).
     sampled anchor/road/grid slopes and heights must stay finite/in bounds.
     `TerrainHeight` is mirrored in Python (`content.loaders.TerrainHeight`) and
     GDScript (`game/src/rules/terrain_height.gd`) with parity fixture
-    `game/tests/parity/terrain_height_cases.json`.
+    `game/tests/parity/terrain_height_cases.json`; runtime heights match the
+    rendered 16 m triangle heightfield and tests cover mesh equality and water
+    carve protection.
 - `missions.json` - missions keyed by id:
   - Required (legacy-compatible): `id` (matches key), `era`, `name`,
     `objective_template` (non-empty list of non-empty kind strings),
@@ -170,8 +179,8 @@ active/streamed sector), 18-defender assault garrisons. Legacy maps without
 - `tests/unit/content_service_test.gd`, `tests/unit/map_site_layout_test.gd`,
   `tests/unit/map_elevation_test.gd`
 - `game/tests/parity/terrain_height_cases.json` (Python/GDScript terrain height
-  parity fixture; 33 cases covering sector centres, staging/extraction/objectives,
-  pond/creek, ridges, hamlets and map edges)
+  parity fixture; 33 mesh-sampled cases covering sector centres,
+  staging/extraction/objectives, pond/creek, ridges, hamlets and map edges)
 - `tools/check_architecture.py` also checks JSON parseability/non-empty roots
 
 ## Planned (Not Implemented)
