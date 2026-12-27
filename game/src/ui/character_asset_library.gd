@@ -444,6 +444,79 @@ static func identity_tint(merc: MercenaryData) -> Color:
 	return Color(1.0, 1.0, 1.0, 1.0).lerp(palette_wash, 0.18)
 
 
+static func first_person_palette_tint(merc: MercenaryData) -> Color:
+	if merc == null:
+		return Color(0.70, 0.68, 0.56, 1.0)
+	return IdentityRules.uniform_color(merc.uniform_palette).lightened(0.24)
+
+
+static func first_person_skin_tint(merc: MercenaryData) -> Color:
+	if merc == null:
+		return Color(0.76, 0.63, 0.53, 1.0)
+	return IdentityRules.skin_color(merc.skin_tone)
+
+
+static func first_person_glove_tint(merc: MercenaryData) -> Color:
+	if merc == null:
+		return Color(0.45, 0.38, 0.28, 1.0)
+	var base := Color(0.45, 0.38, 0.28, 1.0)
+	match merc.gear_variant:
+		"ammo_bandolier":
+			base = Color(0.42, 0.30, 0.20, 1.0)
+		"armor_plate":
+			base = Color(0.38, 0.40, 0.42, 1.0)
+		"binoculars":
+			base = Color(0.30, 0.26, 0.22, 1.0)
+		"camo_veil":
+			base = Color(0.34, 0.40, 0.27, 1.0)
+		"medic_satchel":
+			base = Color(0.62, 0.58, 0.46, 1.0)
+		"radio_pack":
+			base = Color(0.28, 0.30, 0.25, 1.0)
+		"tool_pack":
+			base = Color(0.40, 0.30, 0.20, 1.0)
+		"demo_charges":
+			base = Color(0.42, 0.25, 0.18, 1.0)
+		_:
+			base = Color(0.45, 0.38, 0.28, 1.0)
+	var palette := IdentityRules.uniform_color(merc.uniform_palette)
+	base = base.lerp(palette.darkened(0.12), 0.22)
+	match merc.class_type:
+		"support":
+			base = base.lightened(0.04)
+		"specialist":
+			base = base.darkened(0.05)
+		_:
+			pass
+	return base
+
+
+static func first_person_arm_tint(merc: MercenaryData) -> Color:
+	if merc == null:
+		return Color(1.0, 1.0, 1.0, 1.0)
+	var palette_wash: Color = IdentityRules.uniform_color(merc.uniform_palette).lightened(0.52)
+	var tint := Color(1.0, 1.0, 1.0, 1.0).lerp(palette_wash, 0.30)
+	var skin := IdentityRules.skin_color(merc.skin_tone)
+	tint = tint.lerp(skin, 0.08)
+	match merc.gear_variant:
+		"armor_plate", "radio_pack":
+			tint = tint.darkened(0.06)
+		"camo_veil":
+			tint = tint.lerp(Color(0.84, 0.88, 0.74, 1.0), 0.06)
+		"medic_satchel":
+			tint = tint.lerp(Color(0.95, 0.93, 0.88, 1.0), 0.04)
+		_:
+			pass
+	match merc.helmet_variant:
+		"netted":
+			tint = tint.darkened(0.03)
+		"field_cap":
+			tint = tint.lightened(0.02)
+		_:
+			pass
+	return Color(clampf(tint.r, 0.0, 1.0), clampf(tint.g, 0.0, 1.0), clampf(tint.b, 0.0, 1.0), 1.0)
+
+
 static func enemy_tint(style: String, enemy_id: String) -> Color:
 	var id_lower := enemy_id.to_lower()
 	if id_lower.begins_with("ally"):

@@ -140,8 +140,11 @@ func test_models_keep_expected_embedded_materials() -> void:
 	var view := _load_mesh("view_rifle_m24")
 	assert_is_not_null(view)
 	var view_mats := _material_names(view)
-	assert_true(view_mats.has("sleeve_ally"), "view model should include sleeve material")
-	assert_true(view_mats.has("glove"), "view model should include glove material")
+	assert_true(view_mats.has("wood"), "view model should keep wood stock material")
+	assert_true(view_mats.has("steel_dark"), "view model should keep steel receiver material")
+	assert_true(view_mats.has("brass"), "view model should keep brass sight/fitting material")
+	assert_false(view_mats.has("glove"), "view models should be gun-only; first-person arms come from rigged characters")
+	assert_false(view_mats.has("sleeve_ally"), "view models should not bake primitive sleeve geometry")
 
 	var soldier := _load_mesh("soldier_enemy")
 	assert_is_not_null(soldier)
@@ -478,7 +481,7 @@ func test_detailed_models_have_enriched_materials_and_triangle_density() -> void
 		"wrecked_truck": ["glass_dark", "brass", "grass", "wood_dark"],
 		"rifle_m24": ["wood_light", "wood_dark", "steel_light", "brass", "leather"],
 		"mg_browning": ["barrel_green", "metal_rust", "brass", "gear_dark", "canvas"],
-		"view_rifle_m24": ["sleeve_ally", "glove", "uniform_ally_dark", "leather_dark", "brass", "steel"],
+		"view_rifle_m24": ["wood", "wood_light", "wood_dark", "steel", "steel_dark", "steel_light", "brass", "leather"],
 		"ally_torso": ["uniform_ally", "uniform_ally_dark", "helmet_ally", "helmet_rim", "skin", "skin_dark", "canvas", "gear", "brass", "cloth_olive", "leather_dark"],
 		"enemy_torso": ["uniform_enemy", "uniform_enemy_dark", "helmet_enemy", "helmet_rim", "skin", "skin_dark", "cloth_white", "charred", "brass", "canvas", "gear"],
 		"officer_torso": ["uniform_enemy", "uniform_officer", "cloth_red", "cloth_white", "brass", "leather", "wood", "skin_dark", "leather_dark"],
@@ -501,11 +504,11 @@ func test_detailed_models_have_enriched_materials_and_triangle_density() -> void
 	var minimum_faces := {
 		"rifle_m24": 900,
 		"mg_browning": 2500,
-		"view_rifle_m24": 6200,
-		"view_pistol_1911": 6000,
-		"view_mg_browning": 8200,
-		"view_shotgun_12ga": 6800,
-		"view_rifle_30cal": 6800,
+		"view_rifle_m24": 4600,
+		"view_pistol_1911": 3500,
+		"view_mg_browning": 8500,
+		"view_shotgun_12ga": 6500,
+		"view_rifle_30cal": 5000,
 		"ally_torso": 14500,
 		"enemy_torso": 14500,
 		"officer_torso": 12500,
@@ -627,18 +630,23 @@ func test_character_models_have_realistic_anatomy_and_distinct_silhouettes() -> 
 	if arm_l != null and arm_r != null:
 		assert_greater(arm_l.get_aabb().end.z, arm_r.get_aabb().end.z + 0.2, "left arm should reach forward to support the forend")
 		assert_less(arm_r.get_aabb().position.x, -0.15, "right arm should tuck inward to grip the stock")
-	# First-person view models include gloved articulated hands and cuffed sleeves.
+	# First-person view models are detailed gun-only meshes; rigged arms are
+	# sourced from the character GLB pipeline (see viewmodel_quality_test.gd).
 	for view_name in ["view_rifle_m24", "view_pistol_1911", "view_mg_browning", "view_shotgun_12ga", "view_rifle_30cal"]:
 		var view := _load_mesh(str(view_name))
 		assert_is_not_null(view)
 		if view == null:
 			continue
 		var view_mats := _material_names(view)
-		for mat in ["sleeve_ally", "glove", "uniform_ally_dark", "leather_dark", "brass", "steel"]:
-			assert_true(view_mats.has(mat), "%s missing first-person hand material %s" % [str(view_name), mat])
-		var glove_box := _material_bounds(view, "glove")
-		assert_greater(glove_box.size.x, 0.18, "first-person hands should straddle the weapon")
-		assert_greater(glove_box.size.z, 0.25)
+		assert_false(view_mats.has("glove"), "%s should not bake primitive glove geometry" % str(view_name))
+		assert_false(view_mats.has("sleeve_ally"), "%s should not bake primitive sleeve geometry" % str(view_name))
+		assert_greater_equal(view_mats.size(), 5, "%s should keep sculpted multi-material gun detail" % str(view_name))
+		assert_true(view_mats.has("steel") and view_mats.has("steel_dark"), "%s should keep steel material detail" % str(view_name))
+		assert_true(view_mats.has("wood") or view_mats.has("wood_dark"), "%s should keep wood furniture material" % str(view_name))
+		var view_box := view.get_aabb()
+		var min_gun_length := 0.25 if str(view_name) == "view_pistol_1911" else 0.35
+		assert_greater(view_box.size.z, min_gun_length, "first-person gun should span a realistic weapon length")
+		assert_less(view_box.size.x, 0.62, "first-person view mesh should be gun-only, not baked arms")
 
 
 func test_detailed_models_preserve_scale_and_character_bounds() -> void:

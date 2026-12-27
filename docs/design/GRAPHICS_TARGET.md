@@ -866,6 +866,37 @@ ceiling, and cyborg/sci-fi/mannequin-base stand-ins were rejected. Seven CC0
   enemy uniform meshes and corpse upgrades remain open. Manual
   gameplay-resolution visual/performance QA remains pending.
 - **Tests:** `character_asset_library_test.gd` (6),
-  `mercenary_model_preview_test.gd` (7), updated character/material/mission/
-  model/UI tests, Python identity/roster migration tests with `origin_era`;
-  combined suite **443 GDScript tests / 54 files**.
+  `mercenary_model_preview_test.gd` (8), `viewmodel_quality_test.gd` (6),
+  updated character/material/mission/model/UI tests, Python identity/roster
+  migration tests with `origin_era`; combined suite **449 GDScript tests / 55
+  files**.
+
+## First-Person Viewmodel Realism Pass (2026-12-27)
+
+The player's first-person arms no longer use baked procedural cylinder/block
+arms: `ViewmodelRig` extracts and caches arm-only skinned geometry from the
+active mercenary's rigged GLB (same 24-bone skeleton, skin weights and 4K/2K
+PBR maps as the rest of the character pipeline), places it below/behind the
+camera and two-bone IK-poses both hands onto per-weapon grip anchors with
+palm/finger orientation and ADS clearance offsets. `first_person_arms.gdshader`
+grades textured sleeves/hands with the active mercenary uniform palette, skin
+tone, glove/gear variant, helmet variant and class plus wetness.
+
+All five deterministic weapon models were rebuilt with superellipse/squircle
+sweeps, rounded receivers/stocks/forends/barrels, chamfered plates, sights,
+bolts, trigger guards, slings, scopes/turrets and MG spade grips/ammo box;
+`view_*` assets are now gun-only high-detail first-person meshes (world guns
+also carry the improved forms) mapped onto calibrated `char_weapon_wood` /
+`char_weapon_steel` PBR sets with normal/roughness/AO/metallic maps instead of
+dark flat boxes. ADS anchors match the new sight geometry exactly (including
+pistol hammer near-plane clip, MG carry-handle `wood_dark` hide + raised near
+plane, shotgun/MG ADS clearance, scoped rifle full-ADS viewmodel hide); muzzle
+FX, casing, sway/bob, reload dip/roll/yaw, recoil, FOV, HUD and audio hooks are
+preserved. Generator output is 298,678 tris / 22.32 MB within the existing
+340k/24 MB caps; new `viewmodel_quality_test.gd` (6 tests) covers the new
+pipeline alongside updated asset/material tests; local Forward+ probes checked
+all 5 weapons in hip/ADS/lowered/reload/firing states at 1600x900/1280x720 and
+all 5 era mercenary arm assets. Remaining limits: the source GLBs have no
+finger bones (grips use rigid skinned hands, not articulated finger wrapping),
+full scoped ADS hides the viewmodel rather than seeing through the scope model,
+and manual reference-hardware visual QA remains pending.

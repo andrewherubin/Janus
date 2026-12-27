@@ -239,10 +239,10 @@ func test_preview_and_mission_character_meshes_use_character_pbr_materials():
 			var crate_tex_path := crate_wood.albedo_texture.resource_path if crate_wood.albedo_texture != null else ""
 			assert_true(crate_tex_path.ends_with("/wood.png") or crate_tex_path.contains("game/assets/environment/textures/"), "world prop crate should keep realistic world wood PBR, got %s" % crate_tex_path)
 	# Mercenary identity overrides keep exact palette colors and retain PBR textures.
-	var raw_view: Mesh = mission._model_mesh("view_rifle_m24")
-	assert_is_not_null(raw_view)
+	var raw_arm: Mesh = mission._model_mesh("ally_arm_r")
+	assert_is_not_null(raw_arm)
 	var mi := MeshInstance3D.new()
-	mi.mesh = raw_view
+	mi.mesh = raw_arm
 	var identity_merc := MercenaryData.new("char-mat-merc-2", "marksman", "uncommon", 2)
 	identity_merc.uniform_palette = "khaki"
 	identity_merc.skin_tone = "umber"
@@ -256,6 +256,21 @@ func test_preview_and_mission_character_meshes_use_character_pbr_materials():
 		assert_is_not_null(sleeve.roughness_texture)
 	assert_is_null(_find_override(mi, "wood"), "mission appearance override only replaces identity-tinted surfaces")
 	mi.free()
+	# View guns are gun-only PBR meshes with calibrated weapon tints (not flat black boxes).
+	var view_gun := mission._prepared_model_mesh("view_rifle_m24") as Mesh
+	assert_is_not_null(view_gun)
+	if view_gun != null:
+		var view_steel := _find_mesh_material(view_gun, "steel_dark")
+		assert_is_not_null(view_steel)
+		if view_steel != null:
+			assert_true(view_steel.albedo_texture.resource_path.ends_with("char_weapon_steel.png"))
+			assert_is_not_null(view_steel.metallic_texture)
+			assert_greater(view_steel.albedo_color.r, 0.2, "weapon steel must not render as flat black")
+		var view_wood := _find_mesh_material(view_gun, "wood")
+		assert_is_not_null(view_wood)
+		if view_wood != null:
+			assert_true(view_wood.albedo_texture.resource_path.ends_with("char_weapon_wood.png"))
+			assert_is_not_null(view_wood.normal_texture)
 	mission.free()
 
 

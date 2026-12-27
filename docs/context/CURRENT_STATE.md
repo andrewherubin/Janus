@@ -22,6 +22,64 @@ This file is the single source of truth for what is implemented. Do not claim
 anything beyond this list without adding code and passing tests.
 
 
+## First-Person Rigged Viewmodel & Detailed PBR Weapon Overhaul (Implemented, 2026-12-27)
+
+- **Rigged character-derived first-person arms:** new `game/src/ui/viewmodel_rig.gd`
+  (`ViewmodelRig`) replaces baked procedural OBJ arms with an arm/hand-only
+  skinned `ArrayMesh` extracted at runtime from the active mercenary's era GLB
+  and cached per asset (`LeftArm/LeftForeArm/LeftHand` +
+  `RightArm/RightForeArm/RightHand` bone weights; same 24-bone skeleton, skin
+  bindings, and PBR base-color/normal/metallic-roughness maps as the full
+  character). The arm rig is placed with shoulders below/behind the camera and
+  poses both wrists with two-bone IK plus per-weapon grip/palm/finger
+  orientation, grip targets and ADS hand-clearance offsets for all five
+  weapons (rifle/stock/forend, pistol two-hand grip, shotgun pump, MG spade
+  grips, scoped rifle); no full-body character is rendered. Arm meshes/materials
+  are cached per asset, per-frame updates only pose bones (cached bone chains,
+  no geometry/material rebuilds or new nodes), and `CharacterActor` reused the
+  optimized non-allocating pose path.
+- **Merc-driven sleeve/skin/glove appearance:** `game/shaders/first_person_arms.gdshader`
+  samples the character GLB maps and grades sleeves/hands using the active
+  mercenary's uniform palette, skin tone, gear/glove variant, helmet variant
+  and class (`CharacterAssetLibrary.first_person_palette_tint/skin_tint/glove_tint/arm_tint`),
+  plus weather wetness. PBR fallback arm meshes/materials remain only when
+  view/character assets are absent.
+- **Detailed PBR gun modeling:** deterministic `tools/build_3d_assets.py`
+  weapon builders were rebuilt with superellipse/squircle lofted and swept
+  curved stocks, forends, rounded receivers, barrels/jackets, bolts, trigger
+  guards, rings, beveled plates, slings, checkering, scopes/turrets, spade
+  grips and ammo boxes (new `ObjBuilder.squircle_sweep`). `view_*` assets are
+  now gun-only high-detail first-person meshes (world guns also upgraded);
+  `CharacterMaterialLibrary` gained calibrated wood/steel/brass/leather/charred
+  PBR tints and a textured `charred` recipe so gun metals render as readable
+  parkerized/machined steel and walnut wood instead of flat dark blocks. Total
+  generator output: 298,678 tris / 22.32 MB (caps 340k / 24 MB), largest OBJ
+  ~583 KB (<1.5 MB cap); `view_*` tris 3,896-8,920.
+- **Gameplay/ADS preserved:** sight anchors stay aligned to actual iron/scope
+  geometry (rifle_m24 rear aperture=(0,0.125,0.052)/front=(0,0.125,-0.832),
+  pistol same 0.083/0.0825 anchors with 0.235 ADS near plane, shotgun
+  (0,0.077,0.095)/(0,0.095,-0.845), MG (0,0.132,0.070)/(0,0.119,-0.955) with
+  `wood_dark` carry-handle ADS hide and 0.24 ADS near clearance, scoped
+  rifle_30cal (0,0.146,0.222)/(0,0.146,-0.300)); muzzle/flash/smoke/casing,
+  recoil, reload dip/roll/yaw, sway/bob, FOV/scope overlay, audio hooks and
+  fallbacks are unchanged. Shotgun/MG ADS use raised near planes and hand
+  offsets to keep sights clear; scoped full ADS hides the gun and arms behind
+  the optical overlay.
+- **Evidence:** new `tests/unit/viewmodel_quality_test.gd` (6 tests: GLB-skinned
+  arm extraction/PBR sourcing/cache, appearance palette/skin/glove/helmet/gear
+  material params, detailed textured PBR gun meshes/anchor bounds, ADS
+  anchors/clearance/arm scaling/scoped hiding, stable bounded grip IK across
+  pose changes without rebuilds, asset-absent fallback/headless safety);
+  updated `model_assets_test.gd`, `character_materials_test.gd`,
+  `mercenary_visuals_test.gd`, `mercenary_model_preview_test.gd`,
+  `test_build_3d_assets.py`. Local Forward+ probes rendered all 5 weapons in
+  hip/idle, ADS, lowered, reload and firing states at 1600x900 and 1280x720 and
+  all 5 WWII mercenary arm assets. Remaining limits: source character rigs
+  have no finger bones (hand pose is a rigid skinned hand at the grip rather
+  than articulated finger wrapping), scoped full ADS hides the viewmodel
+  instead of rendering through the model scope, and manual reference-hardware
+  QA remains pending.
+
 ## Performance, Visibility Culling, LOD and View-Gated Battlefield Simulation (Implemented, Manual Reference QA Pending, 2026-12-27)
 
 - **Profiled baseline (local GTX 1070 Ti, Forward+ fullscreen 2560x1440

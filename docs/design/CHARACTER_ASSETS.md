@@ -103,7 +103,14 @@ AI-assisted disclosure) and `manifest.json` beside the GLB.
   `modern_soldier` (or `female_soldier` for female-coded ids), tinted per
   archetype. Enemies are human soldiers; WWII-specific enemy uniforms remain
   a future asset upgrade.
-- **Tint approach:** `CharacterAssetLibrary.apply_material` duplicates the
+- **First-person viewmodels:** the player's first-person hands/arms are rendered by
+  `ViewmodelRig` from a cached arm-only skinned extraction of the active
+  mercenary's rigged GLB (same 24-bone skeleton, skin binds, PBR maps and
+  `first_person_arms.gdshader` palette/skin/glove grading), IK-posed onto
+  per-weapon grip anchors; the 5 `view_*` meshes are detailed gun-only PBR
+  models (no baked procedural arm blocks). Legacy modular/primitive fallbacks
+  remain for missing assets.
+- **Material tint approach:** `CharacterAssetLibrary.apply_material` duplicates the
   embedded `StandardMaterial3D` per instance and sets a subtle multiplying
   `albedo_color` (`identity_tint` = 18% blend toward the mercenary uniform
   palette lightened) plus weather wetness roughness/specular response.
@@ -163,10 +170,17 @@ Armory, Lobby, Recruit reveal and Results cards:
 - `tests/unit/mercenary_model_preview_test.gd` (7 tests): static unarmed
   showroom portrait, explicit walk/run helpers, legacy/primitive fallback,
   turntable/drag, attachments, and clean shared-asset material release.
+- `tests/unit/viewmodel_quality_test.gd` (6 tests): rigged GLB arm extraction/
+  weights/PBR map sourcing and cache, selected-merc palette/skin/glove/helmet/
+  gear material params, detailed PBR view gun meshes + sight-anchor bounds,
+  ADS anchors/clearance/arm scaling/scoped hide, stable bounded grip IK and
+  no per-frame rebuilds, and asset-absent fallback/headless safety.
 - `character_materials_test.gd`, `mercenary_visuals_test.gd`,
   `mission_graphics_test.gd`, `model_assets_test.gd` cover rigged mission
-  actors and right-hand weapon mounts.
-- Current combined suite: **443 GDScript tests / 54 files**; Python suite (637 tests)
+  actors, right-hand weapon mounts and gun-only PBR view models.
+- Current combined suite: **449 GDScript tests / 55 files**; Python suite (637 tests)
   includes `origin_era` identity/roster migration tests. Local Forward+
   renders verified all seven source characters, static unarmed showroom
-  portraits, and hand-held mission actors.
+  portraits, hand-held mission actors, all five WWII mercenary first-person
+  arm rigs and all five view guns in hip/ADS/lowered/reload/firing poses at
+  1600x900 and 1280x720.

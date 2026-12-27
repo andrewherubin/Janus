@@ -277,6 +277,8 @@ var _window_focused := true
 var _leaving := false
 var _weapon_mesh: MeshInstance3D
 var _weapon_holder: Node3D
+var _viewmodel_rig: ViewmodelRig = null
+var _viewmodel_fallback_arms: Node3D = null
 var _weapon_mag: MeshInstance3D
 var _ads_hide_material: StandardMaterial3D
 var _ads_hide_active := false
@@ -9013,6 +9015,11 @@ func _update_feedback_fx(delta: float) -> void:
 	elif _weapon_mesh != null:
 		_weapon_mesh.position = pose_pos + Vector3(bob_x + idle_x, bob_y + idle_y + reload_dip, muzzle_kick)
 		_weapon_mesh.rotation_degrees = pose_rot + Vector3(-muzzle_kick * 35.0 + reload_rot + sway_pitch, sway_yaw + reload_yaw, reload_roll)
+	if _viewmodel_rig != null:
+		var show_arms := _weapon_holder != null and _weapon_holder.visible
+		_viewmodel_rig.visible = show_arms
+		if show_arms and _weapon_holder != null:
+			_viewmodel_rig.update_pose(_weapon_holder, _aim_blend, reload_t)
 	if _weapon_mag != null:
 		var mag_pos := Vector3(0, -0.16, -0.05)
 		if reload_t > 0.0:
@@ -11087,15 +11094,15 @@ func _weapon_gun_model_name(weapon_id: String) -> String:
 func _weapon_muzzle_z(weapon_id: String) -> float:
 	match weapon_id:
 		"pistol_1911":
-			return -0.22
+			return -0.215
 		"mg_browning":
-			return -1.10
+			return -1.090
 		"shotgun_12ga":
-			return -0.80
+			return -0.885
 		"rifle_30cal":
-			return -1.05
+			return -1.060
 		_:
-			return -0.90
+			return -0.870
 
 
 static func ads_pose_from_sights(sight_rear: Vector3, sight_front: Vector3, eye_relief: float) -> Dictionary:
@@ -11149,32 +11156,32 @@ func _weapon_view_pose(weapon_id: String) -> Dictionary:
 	match weapon_id:
 		"pistol_1911":
 			return _sight_pose(
-				weapon_id, Vector3(0.24, -0.19, -0.36), Vector3.ZERO,
+				weapon_id, Vector3(0.18, -0.17, -0.30), Vector3.ZERO,
 				Vector3(0.0, 0.083, 0.006), Vector3(0.0, 0.0825, -0.180),
 				0.25, 58.0, 0.07, false, 0.235
 			)
 		"mg_browning":
 			return _sight_pose(
-				weapon_id, Vector3(0.22, -0.27, -0.56), Vector3.ZERO,
-				Vector3(0.0, 0.136, 0.070), Vector3(0.0, 0.119, -0.955),
-				0.30, 58.0, 0.05, false, 0.0, ["wood_dark"]
+				weapon_id, Vector3(0.20, -0.25, -0.74), Vector3.ZERO,
+				Vector3(0.0, 0.132, 0.070), Vector3(0.0, 0.119, -0.955),
+				0.45, 58.0, 0.05, false, 0.24, ["wood_dark"]
 			)
 		"shotgun_12ga":
 			return _sight_pose(
-				weapon_id, Vector3(0.24, -0.21, -0.48), Vector3.ZERO,
+				weapon_id, Vector3(0.20, -0.21, -0.36), Vector3.ZERO,
 				Vector3(0.0, 0.077, 0.095), Vector3(0.0, 0.095, -0.845),
-				0.30, 56.0, 0.14, false
+				0.28, 56.0, 0.14, false, 0.17
 			)
 		"rifle_30cal":
 			return _sight_pose(
-				weapon_id, Vector3(0.24, -0.22, -0.55), Vector3.ZERO,
+				weapon_id, Vector3(0.20, -0.21, -0.38), Vector3.ZERO,
 				Vector3(0.0, 0.146, 0.222), Vector3(0.0, 0.146, -0.300),
 				0.12, 24.0, 0.13, true
 			)
 		_:
 			return _sight_pose(
-				"rifle_m24", Vector3(0.24, -0.21, -0.50), Vector3.ZERO,
-				Vector3(0.0, 0.137, 0.050), Vector3(0.0, 0.096, -0.832),
+				"rifle_m24", Vector3(0.20, -0.21, -0.36), Vector3.ZERO,
+				Vector3(0.0, 0.125, 0.052), Vector3(0.0, 0.125, -0.832),
 				0.18, 52.0, 0.12, false
 			)
 
@@ -11266,13 +11273,14 @@ func _apply_ads_sight_clearance(active: bool) -> void:
 func _build_weapon_view() -> void:
 	if _camera == null:
 		return
+	_clear_viewmodel_arms()
 	_ads_hide_active = false
 	_ads_hide_material = null
 	_weapon_holder = Node3D.new()
 	_weapon_holder.name = "WeaponHolder"
 	_camera.add_child(_weapon_holder)
 	_weapon_pose = _weapon_view_pose(_weapon_id)
-	_weapon_base_pos = _weapon_pose.get("pos", Vector3(0.24, -0.21, -0.50))
+	_weapon_base_pos = _weapon_pose.get("pos", Vector3(0.20, -0.21, -0.36))
 	_weapon_base_rot = _weapon_pose.get("rot", Vector3.ZERO)
 	_weapon_holder.position = _weapon_base_pos
 	_weapon_holder.rotation_degrees = _weapon_base_rot
@@ -11286,6 +11294,7 @@ func _build_weapon_view() -> void:
 		_apply_appearance_material_overrides(_weapon_mesh, GameState.get_active_merc())
 		_weapon_holder.add_child(_weapon_mesh)
 		_weapon_mag = null
+		_build_viewmodel_arms()
 		_add_view_muzzle_fx(muzzle_z)
 		return
 
@@ -11333,6 +11342,77 @@ func _build_weapon_view() -> void:
 		_weapon_holder.add_child(arm)
 
 	_add_view_muzzle_fx(muzzle_z)
+
+
+func _clear_viewmodel_arms() -> void:
+	if _viewmodel_rig != null:
+		if _viewmodel_rig.get_parent() != null:
+			_viewmodel_rig.get_parent().remove_child(_viewmodel_rig)
+		_viewmodel_rig.free()
+		_viewmodel_rig = null
+	if _viewmodel_fallback_arms != null:
+		if _viewmodel_fallback_arms.get_parent() != null:
+			_viewmodel_fallback_arms.get_parent().remove_child(_viewmodel_fallback_arms)
+		_viewmodel_fallback_arms.free()
+		_viewmodel_fallback_arms = null
+
+
+func _build_viewmodel_arms() -> void:
+	if _camera == null or _weapon_holder == null:
+		return
+	var merc: MercenaryData = GameState.get_active_merc()
+	_viewmodel_rig = ViewmodelRig.new()
+	_viewmodel_rig.name = "ViewmodelRig"
+	_camera.add_child(_viewmodel_rig)
+	if not _viewmodel_rig.setup(merc, _weapon_id, _weather_wetness()):
+		_camera.remove_child(_viewmodel_rig)
+		_viewmodel_rig.free()
+		_viewmodel_rig = null
+		_add_fallback_view_arms()
+		return
+	_viewmodel_rig.update_pose(_weapon_holder, 0.0, 0.0)
+
+
+func _add_fallback_view_arms() -> void:
+	# Primitive legs/arms are only used when the rigged character assets are absent.
+	if _weapon_holder == null:
+		return
+	_viewmodel_fallback_arms = Node3D.new()
+	_viewmodel_fallback_arms.name = "FallbackViewArms"
+	_weapon_holder.add_child(_viewmodel_fallback_arms)
+	var merc: MercenaryData = GameState.get_active_merc()
+	var sleeve_tint := IdentityRules.uniform_color(merc.uniform_palette) if merc != null else Color(0.30, 0.32, 0.23, 1.0)
+	var glove_tint := IdentityRules.skin_color(merc.skin_tone) if merc != null else Color(0.42, 0.34, 0.26, 1.0)
+	var sleeve_mat := CharacterMaterialLibrary.build_material("sleeve_ally", sleeve_tint, _weather_wetness())
+	var glove_mat := CharacterMaterialLibrary.build_material("glove", glove_tint, _weather_wetness())
+	var grip := ViewmodelRig.grip_config(_weapon_id)
+	for side in ["right", "left"]:
+		var grip_pos: Vector3 = grip.get(side, Vector3(0.0, -0.05, -0.2))
+		var side_sign := 1.0 if side == "right" else -1.0
+		var suffix_text := "R" if side == "right" else "L"
+		var arm := MeshInstance3D.new()
+		arm.name = "FallbackViewArm%s" % suffix_text
+		var arm_mesh := CapsuleMesh.new()
+		arm_mesh.radius = 0.045
+		arm_mesh.height = 0.34
+		arm_mesh.radial_segments = 12
+		arm_mesh.rings = 4
+		arm.mesh = arm_mesh
+		arm.material_override = sleeve_mat
+		arm.position = grip_pos + Vector3(side_sign * 0.18, -0.22, 0.26)
+		arm.rotation_degrees = Vector3(-52.0, 0.0, side_sign * 20.0)
+		_viewmodel_fallback_arms.add_child(arm)
+		var hand := MeshInstance3D.new()
+		hand.name = "FallbackViewHand%s" % suffix_text
+		var hand_mesh := SphereMesh.new()
+		hand_mesh.radius = 0.045
+		hand_mesh.height = 0.08
+		hand_mesh.radial_segments = 10
+		hand_mesh.rings = 6
+		hand.mesh = hand_mesh
+		hand.material_override = glove_mat
+		hand.position = grip_pos
+		_viewmodel_fallback_arms.add_child(hand)
 
 
 func _character_style_for_enemy(enemy_id: String) -> String:

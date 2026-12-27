@@ -35,6 +35,10 @@ var model_root: Node3D = null
 var current_clip: String = ""
 var material_tint: Color = Color(1.0, 1.0, 1.0, 1.0)
 var wetness: float = 0.0
+var last_right_ik_error: float = 0.0
+var last_left_ik_error: float = 0.0
+
+var _bone_chains: Array = []
 
 var _time: float = 0.0
 var _clip_tracks: Dictionary = {}
@@ -100,6 +104,9 @@ func clear() -> void:
 	_stride_distance = 0.0
 	_bone_cache.clear()
 	_arm_cache.clear()
+	_bone_chains.clear()
+	last_right_ik_error = 0.0
+	last_left_ik_error = 0.0
 	_sample_rot.clear()
 	_sample_pos.clear()
 	_sample_scale.clear()
@@ -250,8 +257,45 @@ func apply_weapon_hold(
 	right_elbow_hint: Vector3 = Vector3(-0.8, -0.5, -0.2),
 	left_elbow_hint: Vector3 = Vector3(0.8, -0.5, -0.2)
 ) -> Dictionary:
+	var ok := _apply_weapon_hold_core(
+		ancestor, right_hand_target, left_hand_target, right_elbow_hint, left_elbow_hint,
+		Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO
+	)
+	return {"ok": ok, "right_error": last_right_ik_error, "left_error": last_left_ik_error}
+
+
+func pose_weapon_hold(
+	ancestor: Node3D,
+	right_hand_target: Vector3,
+	left_hand_target: Vector3,
+	right_elbow_hint: Vector3,
+	left_elbow_hint: Vector3,
+	right_fingers: Vector3 = Vector3.ZERO,
+	right_palm: Vector3 = Vector3.ZERO,
+	left_fingers: Vector3 = Vector3.ZERO,
+	left_palm: Vector3 = Vector3.ZERO
+) -> void:
+	_apply_weapon_hold_core(
+		ancestor, right_hand_target, left_hand_target, right_elbow_hint, left_elbow_hint,
+		right_fingers, right_palm, left_fingers, left_palm
+	)
+
+
+func _apply_weapon_hold_core(
+	ancestor: Node3D,
+	right_hand_target: Vector3,
+	left_hand_target: Vector3,
+	right_elbow_hint: Vector3,
+	left_elbow_hint: Vector3,
+	right_fingers: Vector3,
+	right_palm: Vector3,
+	left_fingers: Vector3,
+	left_palm: Vector3
+) -> bool:
+	last_right_ik_error = 0.0
+	last_left_ik_error = 0.0
 	if not is_valid_actor() or ancestor == null:
-		return {"ok": false, "right_error": 0.0, "left_error": 0.0}
+		return false
 	var to_ancestor := CharacterAssetLibrary.transform_in_space(skeleton, ancestor)
 	if to_ancestor.origin == Vector3.ZERO and skeleton.get_parent() != ancestor:
 		# Identity transforms are valid for real models; only reject when the
@@ -264,21 +308,79 @@ func apply_weapon_hold(
 				break
 			probe = probe.get_parent()
 		if not found:
-			return {"ok": false, "right_error": 0.0, "left_error": 0.0}
+			return false
 	var inverse := to_ancestor.affine_inverse()
 	var right_target_skel: Vector3 = inverse * right_hand_target
 	var left_target_skel: Vector3 = inverse * left_hand_target
-	var right_error := _solve_arm_ik(
+	last_right_ik_error = _solve_arm_ik(
 		"RightArm", "RightForeArm", "RightHand",
 		right_target_skel, inverse.basis * right_elbow_hint
 	)
-	var left_error := _solve_arm_ik(
+	last_left_ik_error = _solve_arm_ik(
 		"LeftArm", "LeftForeArm", "LeftHand",
 		left_target_skel, inverse.basis * left_elbow_hint
 	)
+	if right_fingers != Vector3.ZERO and right_palm != Vector3.ZERO:
+		_orient_hand_bone(to_ancestor, "RightHand", right_fingers, right_palm, 1.0)
+	if left_fingers != Vector3.ZERO and left_palm != Vector3.ZERO:
+		_orient_hand_bone(to_ancestor, "LeftHand", left_fingers, left_palm, -1.0)
 	if skeleton.has_method("force_update_all_bone_transforms"):
 		skeleton.call("force_update_all_bone_transforms")
-	return {"ok": true, "right_error": right_error, "left_error": left_error}
+	return true
+
+
+func _orient_hand_bone(
+	to_ancestor: Transform3D,
+	hand_name: String,
+	fingers_ancestor: Vector3,
+	palm_ancestor: Vector3,
+	palm_side: float
+) -> void:
+	if skeleton == null:
+		return
+	var hand_idx := skeleton.find_bone(hand_name)
+	if hand_idx < 0:
+		return
+	var inv_basis := to_ancestor.basis.inverse()
+	var df := inv_basis * fingers_ancestor
+	if df.length() < 0.0001:
+		return
+	df = df.normalized()
+	var dn := inv_basis * palm_ancestor
+	dn = dn - df * dn.dot(df)
+	if dn.length() < 0.0001:
+		dn = df.cross(Vector3.UP)
+		if dn.length() < 0.0001:
+			dn = df.cross(Vector3.RIGHT)
+	if dn.length() < 0.0001:
+		return
+	dn = dn.normalized()
+	var dt := df.cross(dn)
+	var rest_f := Vector3(0.0, -1.0, 0.0)
+	var rest_n := Vector3(palm_side, 0.0, 0.0)
+	var rest_t := rest_f.cross(rest_n)
+	var m_rest := Basis(rest_t, rest_f, rest_n)
+	var m_des := Basis(dt, df, dn)
+	var q := m_des * m_rest.transposed()
+	var h_rest_basis := skeleton.get_bone_global_rest(hand_idx).basis
+	var new_basis := q * h_rest_basis
+	var parent_idx := skeleton.get_bone_parent(hand_idx)
+	var parent_global := _bone_global_fast(parent_idx)
+	var local_basis := parent_global.basis.inverse() * new_basis
+	skeleton.set_bone_pose_rotation(hand_idx, local_basis.orthonormalized().get_rotation_quaternion())
+
+
+func _bone_global_fast(bone_idx: int) -> Transform3D:
+	if skeleton == null or bone_idx < 0 or bone_idx >= skeleton.get_bone_count():
+		return Transform3D.IDENTITY
+	if _bone_chains.size() == skeleton.get_bone_count():
+		var chain: Array = _bone_chains[bone_idx]
+		var result := Transform3D.IDENTITY
+		for i in range(chain.size()):
+			var idx: int = chain[i]
+			result = result * CharacterAssetLibrary.bone_local_pose(skeleton, idx)
+		return result
+	return CharacterAssetLibrary.bone_pose_global(skeleton, bone_idx)
 
 
 func _solve_arm_ik(
@@ -293,9 +395,9 @@ func _solve_arm_ik(
 	var hand_idx := skeleton.find_bone(hand_bone)
 	if arm_idx < 0 or fore_idx < 0 or hand_idx < 0:
 		return 0.0
-	var arm_global := CharacterAssetLibrary.bone_pose_global(skeleton, arm_idx)
-	var fore_global := CharacterAssetLibrary.bone_pose_global(skeleton, fore_idx)
-	var hand_global := CharacterAssetLibrary.bone_pose_global(skeleton, hand_idx)
+	var arm_global := _bone_global_fast(arm_idx)
+	var fore_global := _bone_global_fast(fore_idx)
+	var hand_global := _bone_global_fast(hand_idx)
 	var shoulder := arm_global.origin
 	var elbow_now := fore_global.origin
 	var wrist_now := hand_global.origin
@@ -325,7 +427,7 @@ func _solve_arm_ik(
 	bend = bend.normalized()
 	var elbow := shoulder + dir * along + bend * height
 	var new_wrist := shoulder + dir * clamped_dist
-	var arm_parent_global := CharacterAssetLibrary.bone_pose_global(skeleton, skeleton.get_bone_parent(arm_idx))
+	var arm_parent_global := _bone_global_fast(skeleton.get_bone_parent(arm_idx))
 	var upper_local := skeleton.get_bone_pose_position(fore_idx)
 	var upper_dir_local := upper_local.normalized()
 	if upper_dir_local.length() < 0.001:
@@ -383,6 +485,15 @@ func _build_sampler_cache() -> void:
 	_tmp_rot.resize(bone_count)
 	_tmp_pos.resize(bone_count)
 	_tmp_scale.resize(bone_count)
+	_bone_chains.clear()
+	for i in range(bone_count):
+		var chain: Array[int] = []
+		var walk := i
+		while walk >= 0:
+			chain.append(walk)
+			walk = skeleton.get_bone_parent(walk)
+		chain.reverse()
+		_bone_chains.append(chain)
 	for i in range(bone_count):
 		var rest := skeleton.get_bone_rest(i)
 		var rest_basis := rest.basis
