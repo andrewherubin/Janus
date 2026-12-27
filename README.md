@@ -38,6 +38,25 @@ source-of-truth status, [`docs/V1_AUDIT.md`](docs/V1_AUDIT.md) for the gap
 audit/truth-pass refresh, and [`docs/V1_BACKLOG.md`](docs/V1_BACKLOG.md) for
 the prioritized V1 backlog with per-item status.
 
+## Next-Era WW1 Pivot Standards
+
+The next era is a planned pivot to **WW1 Western Front trench warfare**
+(British/Commonwealth vs German Empire, 1916 Somme/Ancre sector). Seven
+feasibility spikes are committed under [`docs/spikes/`](docs/spikes/README.md);
+the binding carryover ledger, quality/LOD/performance standards, slice build
+order and machine-readable budgets are:
+
+- [`docs/design/NEXT_ERA_CARRYOVER.md`](docs/design/NEXT_ERA_CARRYOVER.md)
+- [`docs/design/WW1_QUALITY_STANDARDS.md`](docs/design/WW1_QUALITY_STANDARDS.md)
+- [`docs/design/WW1_VERTICAL_SLICE.md`](docs/design/WW1_VERTICAL_SLICE.md)
+- [`docs/design/ww1_standards.json`](docs/design/ww1_standards.json)
+
+**WW1 implementation has not started**; the current build above remains the
+WW2 playtest prototype and does not meet the new visual/audio bar. Gate 0
+decisions and the Look-Dev Lab come first. Run
+`python tools/validate_standards.py` (also part of `dev.py verify`) to check
+the encoded standards.
+
 ## Install (Windows, early playtest)
 
 For a non-dev install, use the single-file installer:

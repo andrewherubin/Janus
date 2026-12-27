@@ -8,6 +8,18 @@ version and short git SHA when available)
 This build is an **early playtest slice**, not a complete V1 release. It is
 playable solo and over local ENet LAN, but the following gaps are known.
 
+## Next-Era (WW1) Pivot Status
+
+- **WW1 is not implemented.** Seven feasibility spikes (`docs/spikes/`) and
+  adopted standards/carryover/build order
+  (`docs/design/NEXT_ERA_CARRYOVER.md`, `WW1_QUALITY_STANDARDS.md`,
+  `WW1_VERTICAL_SLICE.md`, `ww1_standards.json`) define the pivot to a realistic
+  WW1 Western Front trench-warfare co-op game, but Gate 0 decisions and the
+  Look-Dev Lab have not been started. The shipped WW2 build below is a legacy
+  prototype that does **not** meet the new WW1 visual/audio/performance bar;
+  its procedural maps/characters/weapons and synthetic audio are slated for
+  retirement after the new era passes look-dev gates.
+
 ## Missing or incomplete features
 
 - **Audio/music/SFX:** a locally generated synthetic audio pass is included

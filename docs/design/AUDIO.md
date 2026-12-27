@@ -1,5 +1,11 @@
 # Janus Audio, Music, and Accessibility
 
+> **Next-era note:** This document describes the current WW2 playtest build.
+> Binding WW1 next-era approach/quality/LOD standards live in
+> [`WW1_QUALITY_STANDARDS.md`](WW1_QUALITY_STANDARDS.md) and
+> [`NEXT_ERA_CARRYOVER.md`](NEXT_ERA_CARRYOVER.md).
+
+
 **Status:** Implemented synthetic diagnostic audio pass (manual listening QA pending)
 **Last updated:** 2026-12-27
 

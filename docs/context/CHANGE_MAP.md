@@ -5,6 +5,16 @@
 Use this map to find where a feature lives and which tests must be updated when
 changing it. Status must match `docs/context/CURRENT_STATE.md`.
 
+## Next-Era (WW1) Standards, Carryover & Spike Evidence (2026-12-27; Implementation Not Started)
+
+| Feature | Source | Primary tests |
+|---------|--------|---------------|
+| WW1 pivot spike reports (gameplay, terrain, characters, weapons, animation, audio, rendering) + index | `docs/spikes/*.md`, `tools/spikes/ww1_sector_prototype.py`, `tools/spikes/mpfb_ww1_soldier_prototype.py`, `tools/audio_spike_analysis.py` | `game/tests/unit/tools/test_next_era_standards.py`, `python tools/validate_standards.py` |
+| Carryover ledger (keep/retire/migrate + open user decisions) | `docs/design/NEXT_ERA_CARRYOVER.md` | `game/tests/unit/tools/test_next_era_standards.py`, `tools/check_architecture.py` |
+| Quality/LOD/performance/licensing standards + canonical JSON budgets + validator wired into verify | `docs/design/WW1_QUALITY_STANDARDS.md`, `docs/design/ww1_standards.json`, `tools/validate_standards.py`, `tools/dev.py` (`verify`) | `game/tests/unit/tools/test_next_era_standards.py`, `python tools/dev.py verify` |
+| WW1 vertical-slice definition, gates 0-5, build order, Look-Dev/Rifle Feel Lab plan | `docs/design/WW1_VERTICAL_SLICE.md` | `game/tests/unit/tools/test_next_era_standards.py` |
+| Agent/project contract & truth docs pointing at binding next-era standards (WW1 not implemented yet) | `AGENTS.md`, `docs/context/CURRENT_STATE.md`, `docs/ARCHITECTURE.md`, `docs/context/STATE_OWNERSHIP.md`, `README.md`, `docs/KNOWN_ISSUES.md` | `tools/check_architecture.py`, `game/tests/unit/tools/test_release_docs.py` |
+
 ## Map Liveliness, Authored Clusters & Ambient Visual Life (2026-12-27)
 
 | Feature | Source | Primary tests |

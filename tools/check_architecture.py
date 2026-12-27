@@ -36,6 +36,11 @@ REQUIRED_CONTEXT_FILES = [
     "docs/context/CURRENT_STATE.md",
     "docs/context/INVARIANTS.md",
     "docs/context/STATE_OWNERSHIP.md",
+    "docs/design/NEXT_ERA_CARRYOVER.md",
+    "docs/design/WW1_QUALITY_STANDARDS.md",
+    "docs/design/WW1_VERTICAL_SLICE.md",
+    "docs/design/ww1_standards.json",
+    "docs/spikes/README.md",
 ]
 
 REQUIRED_CONFIG_FILES = [

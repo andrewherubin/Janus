@@ -1,5 +1,11 @@
 # Unified Art Style - Grounded Realistic Janus
 
+> **Next-era note:** This document describes the current WW2 playtest build.
+> Binding WW1 next-era approach/quality/LOD standards live in
+> [`WW1_QUALITY_STANDARDS.md`](WW1_QUALITY_STANDARDS.md) and
+> [`NEXT_ERA_CARRYOVER.md`](NEXT_ERA_CARRYOVER.md).
+
+
 **Status:** Active direction (landscape/environment and character alignment)
 **Date:** 2026-12-26
 **Related:** `docs/design/GRAPHICS_TARGET.md`, `docs/design/ENVIRONMENT_ASSETS.md`,

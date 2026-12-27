@@ -27,12 +27,14 @@ Runs, failing on the first nonzero exit (all checks reported):
    - required context files exist
    - valid content JSON roots
 3. `python tools/validate_content.py` (production content loaders)
+4. `python tools/validate_standards.py` (next-era WW1 standards manifest, docs, spike links)
 
 Individual checks:
 
 ```bash
 python tools/check_architecture.py
 python tools/validate_content.py
+python tools/validate_standards.py
 python tools/build_3d_assets.py --check
 ```
 

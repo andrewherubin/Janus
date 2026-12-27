@@ -1,0 +1,210 @@
+# WW1 Vertical Slice & Build Order
+
+**Status:** Adopted slice definition (2026-12-27). Implementation not started;
+current shipped game remains the WW2 prototype. Governed by
+[`docs/design/ww1_standards.json`](ww1_standards.json),
+[`WW1_QUALITY_STANDARDS.md`](WW1_QUALITY_STANDARDS.md) and
+[`NEXT_ERA_CARRYOVER.md`](NEXT_ERA_CARRYOVER.md).
+
+## Slice Identity
+
+- **Era:** WW1 Western Front, September 1916, Somme/Ancre sector; British/
+  Commonwealth vs German Empire.
+- **Sector:** `ancre_trois_tilleuls` — 1024 x 1024 m depth-axis sector (depth Z
+  bands below), scalable later to 2000 x 1200 m. Art-directed overcast
+  dawn/mist/mud-rain palette; period-authentic trench names.
+- **First playable pocket:** `juniper_trench` (**Juniper Trench**) — a
+  256 x 256 m playable pocket inside the sector around the Allied front line,
+  the No Man's Land crater/wire belt and the German front line (about a quarter
+  of the full sector frontage).
+- **Framing:** keep **Janus Company** as a contracted specialist section
+  attached to divisional staff, so roster/orders/XP/permadeath carry over.
+- **Roles (4 classes + kit):** `rifleman` (SMLE / Mills / bayonet; Lewis Gun
+  as kit), `bomber` (grenades/demolition/wire cutting), `sniper` (scoped SMLE/
+  observation), `signaller` (field telephone/whistle/revive/report support).
+  Mission completable solo by any role with slower generic fallbacks.
+- **Weapons/core roster:** SMLE No.1 MkIII, Gewehr 98, Webley Mk VI, Luger P08,
+  Lewis Gun, MG08/15 (enemy world/emplacement), Mills No.5, Stielhandgranate
+  M1917, Pattern 1907 bayonet, trench club. Second wave: French/US (Berthier/
+  Lebel, Springfield M1903, Chauchat, M1911, Ruby, Vickers, F1).
+- **Client/network:** host-authoritative 1 host + 6 clients (7 players max);
+  compact `sector_state` snapshots; protocol bump v3; late-join rejected while
+  mission active.
+- **Missions in first slice (2 on same pocket):**
+  - `ww1_over_the_top` ("The Push" / Over the Top): assault from Allied
+    support/front line under a creeping barrage; breach wire lanes, cross No
+    Man's Land, clear German front trench/traverse, take strongpoint/ruin/
+    pillbox objective, repel counterattack, relief handover.
+  - `ww1_stand_to` ("Hold the Line" / Stand-to): defend Allied front trench/aid
+    post through escalating waves from No Man's Land/German line; relief
+    handover at the end.
+  - Deferred to second slice: night Trench Raid (stealth/prisoner/intel),
+    communication-trench strongpoint raid, rescue/relief, OP/wire-cutting.
+
+## Sector Layout (`ancre_trois_tilleuls`, 1024 m depth axis)
+
+| Z band (m) | Zone | Content |
+|---|---|---|
+| 0-170 | Allied rear/services | Dirt track/light railway spur, supply dump, field kitchen, aid post tent/Nissen hut, gun pits behind earth berms, billets/ruined farm, communication trench heads, casualty clearing post |
+| 170-300 | Allied support/reserve | Zigzag support line with fire steps/duckboards, dugouts every 40-60 m, MG/mortar posts, reserve dugouts 3-5 m deep, wire, latrines, bomb stores |
+| 300-430 | Allied front line | Fire bays + traverses every 5-7 m, sandbag parapets, revetment, duckboards/sumps, fire-step boards, listening posts/saps, strongpoints at sector boundaries, wire belts 8-25 m ahead with gaps/lanes |
+| 430-700 | No Man's Land (~270 m) | 250-500 craters (dense near lines, flooded basin), sunken road/drainage ditch, shattered orchard/wood, ruined farm "Ferme des Trois Tilleuls" on low spur with cellar, abandoned sap/listening post, tangled wire/debris, tasteful equipment/helmet silhouettes |
+| 700-830 | German front line | Deeper timber/corrugated/concrete revetment, traverses/fire bays, MG bunker/pillbox strongpoint, 3-4 m stair-entry dugouts, thick wire + knife rests, minenwerfer pits, concrete observation post |
+| 830-1024 | German support/rear | Support/communication trenches, ruined brick mill/chateau edge with enterable cellars (120-200 m2), battery positions, aid post, tram tip, counterattack staging |
+
+**Relief:** gentle rolling plateau (5-12 m variation, not flat); 3-5 m spur
+under farm/mill, 2-4 m sunken road notch, crater depressions 0.5-1.8 m;
+micro-relief from ruts/banks. No giant decorative hills.
+
+**Landmarks:** A ruined farm "Ferme des Trois Tilleuls" (NML centre-right,
+cellar, orchard stumps, well); B flooded crater basin/old mill pond with
+duckboard causeway fragments and half-submerged cart (NML centre-left); C
+"Strongpoint Pillbox" concrete MG bunker at German front right; D ruined brick
+mill/chateau + enterable cellar at German rear; E Allied aid post/dugout as
+spawn/defense anchor; micro landmarks (graves, crucifix, abandoned sap, shell
+dumps, crashed observation balloon/supply cart, shattered trees, lone pollard
+willow).
+
+**Trench network target:** two continuous front systems (~1 km each), 2-3
+support runs (~600 m each), 8-12 communication trenches (60-150 m), 2-3 saps/
+listening posts, 3-4 MG posts/strongpoints, 8-12 dugout entrances, total 3-4 km
+trench. Geometry uses flat/compiled height pads + additive modular kit for the
+first slice (do not carve 1.8 m trenches into the old 16 m grid); validate
+movement/collision/cover with the 0.4 m capsule, 0.35 m floor snap and 46
+degree floor angle. NavMesh/cover nodes follow trench splines.
+
+## Look-Dev & Feel Lab (the first build)
+
+**Look-Dev Lab (Gate 1) is the go/no-go before any broad content/code work.**
+
+Scope:
+- One 30 m trench bay on a 128-256 m terrain patch using compiled 0.5 m
+  heightfield + opaque baked-splat terrain material (<=8 samples, no fragment
+  fbm/alpha overlays, separate puddle/water mesh), overcast CC0 HDRI + low sun,
+  2048 2-split shadows, modest fog/glow, no SSAO default.
+- Modular Blender/CC0 PBR pieces: duckboards, revetment, sandbags, wire/
+  concertina, 2-4 craters, fire step, traverses, parapet/parados, shattered
+  tree/stump, rubble; ~30 m hero stretch + backdrop.
+- British and German 1916 soldier silhouettes (Brodie/Stahlhelm, khaki drab vs
+  feldgrau, tunic/webbing/puttees/boots, LOD0-2/impostor) at mature art quality.
+- Hero SMLE No.1 MkIII + Gewehr 98 (glTF LOD0 with moving bolt/trigger/mag,
+  sockets, 2K PBR), Mills bomb, wire, crater, first-person rigged arms with
+  fingers; Forward+ 1600x900 + 1920x1080 screenshots.
+- **Gate 1 review:** blind reviewers identify "WW1 Western Front trench", do
+  not call it placeholder/bad, helm/silhouette readable at 40 m, materials
+  respond to overcast lighting, measure frame time/draws/VRAM within standards.
+- **Rifle Feel Lab (Gate 3):** isolated scene with one character rig, SMLE or
+  Gewehr 98, traverse wall, AnimationTree layers, two-bone IK, camera/weapon
+  feel stack, event-driven audio/FX; scripted input sequences meeting
+  `ANIMATION_FEEL.md` targets (ADS raise, bolt cycle, reload, footstep/slide,
+  recoil/FX/audio sync, <=1 ms animation+IK CPU). Includes pure timeline rules
+  and headless fixtures.
+- **Grey-box trench gameplay (Gate 2 companion):** one fire bay + fire step +
+  ladder/vault + crouch/cover + wire gap + 2-3 enemy riflemen + MG08 arc; prove
+  5-30 m trench fight and movement feel before sector build.
+
+## Acceptance Criteria (Slice)
+
+- **Pacing:** solo and 2-4 player co-op median completion 10-15 min assault,
+  11-14 min defense; first contact 60-110 s; >60% of time in NML/trench combat
+  beats; no required objective >200 m path distance from spawn; relief end
+  <=90 s after last wave/objective.
+- **Role value:** every role has a unique mandatory-or-strongly-advantageous
+  action (Bomber wire/dugout; Sniper MG spot/overwatch; Signaller revive/report;
+  Rifleman bay assault), and solo is completable by any role via slower generic
+  paths.
+- **Combat feel:** bolt-action cycle, clip loading, grenade arc/fuse, wire cut,
+  bayonet and MG suppression feel responsive in grey-box and Feel Lab; enemies
+  use trench traverses/dugouts/MG lanes rather than open-field circling; barrage
+  timing readable without a text wall.
+- **Visual gate (Gate 4):** Forward+ 1080p probes of own fire bay, NML crossing
+  under barrage, traverse fight, relief handover identify as WW1 trench and are
+  not called placeholder/bad; stable >=60 fps at 1080p on GTX 1070 Ti stations;
+  mission ready <=4 s warm / <=6 s cold; budgets in standards met.
+- **Invariants/regressions:** permadeath, no regen, friendly fire off, host
+  authority, local saves, $0 verified; v2 save migrates to v3 preserving XP/
+  roster; deterministic sector snapshot round-trip; ENet lobby + trench mission
+  headless smoke passes; no new runtime dependency.
+- **UX:** Command Post -> Orders (trench map) -> Kit -> Loading -> Mission ->
+  Results works without dead ends; results show casualties, objective outcome,
+  XP and relief/withdrawal; text stays sparse/atmospheric per UI standards.
+- **Audio (Gate 5):** layered CC0 48 kHz directional soundscape, no synthetic
+  tones, loudness/master limiter targets met, manual headphone/speaker + 2-PC
+  LAN listening QA signed off.
+
+## Build Order
+
+Ordered so the look/feel risks fail early and cheaply; parallelizable by area
+once gates pass.
+
+| Step | Work | Gate / exit | Rough effort |
+|---|---|---|---|
+| 0 | Record user decisions in Open Decisions table below; approve roster/framing/save/movement policy | Gate 0 | 0.5 day |
+| 1 | Install Blender 4.2 LTS + MPFB2 2.0.18 locally; 1-day Terrain3D v1.1.0 eval vs in-house clipmap; terrain compiler (`TerrainField` 0.5 m + splat/water/trench spline data + parity fixtures) | Terrain path chosen; compile 1 km2 with no hitches | 3-5 days |
+| 2 | **Look-Dev Lab:** 30 m trench bay + terrain material stack + British/German cohort + SMLE/G98 + Mills/wire/crater + lighting; render/critique/iterate | **Gate 1 (go/no-go)** | 3-5 days code + art authoring; character/weapon authoring ~10-20 days |
+| 3 | **Rifle Feel Lab + grey-box trench:** rig/FP arms, weapon split parts/sockets, timeline rules, AnimationTree/IK, camera feel, event-driven audio/FX, trench movement/collision/cover test | **Gate 2/3** | 8-12 days |
+| 4 | Render/streaming foundation: kill legacy transparent ground patches/terrain shader; opaque baked-splat chunked terrain; shared materials/atlases; chunk MultiMesh/merged kits; async streaming; 2048 shadows; quality tiers; `perf_probe` + F3 overlay + structural tests | Station sweep within 1080p High budgets | 12-20 days |
+| 5 | Character/weapon production for slice: British+German kits (LOD0-3/shadow/impostor, code-one skeleton + fingers), FP arms; SMLE, G98, Webley, Luger, Lewis, MG08/15, Mills, Stielhandgranate, bayonet, club; provenance manifests | **Gate 2** hero benchmarks locked | Art ~8-15 weeks total (two artists faster) |
+| 6 | Trench kit + Juniper pocket build: ~30-35 modular pieces, craters, wire gaps, dugouts, ruins/landmarks, terrain paint, lighting/weather presets, collision/cover/nav data; 256 m playable pocket on 1024 m sector | Playable pocket meets art/perf review | 5-10 days + art |
+| 7 | WW1 rules/content pivot: archive WW2 data, add `ww1` eras/weapons/enemies/roles/identity/origins/copy, save v2->v3 migration, contract/order defaults, Python/GDScript parity + tests | All existing tests migrated green | 5-8 days |
+| 8 | Trench sector/mission runtime: pure sector phase/barrage/wire/wave/relief rules (Python+GDScript parity), lean `trench_mission.gd` reusing combat/player/enemy/net helpers, 2 missions, host-authoritative snapshots + protocol v3, ENet smoke | Both missions playable solo + co-op; smoke green | 8-12 days |
+| 9 | UI/orders/copy/audio content: WW1 trench map/orders/kit/copy/loading/onboarding/results, minimal atmospheric UI; CC0 audio catalog bus graph/3D occlusion/zones/surfaces, layered weapons/ambience/UI foley; source/licence manifest | UI flow passes; P0 audio integrated | UI 3-4 days; audio 3-5 weeks |
+| 10 | Slice lock, performance soak, manual QA, docs/site/release: 5-minute live barrage/gas soak at fixed stations, full regression suites/smokes, audio listening + 2-PC LAN + clean install/update + visual/accessibility QA; update CURRENT_STATE/CHANGE_MAP/KNOWN_ISSUES | **Gate 4/5** | 4-8 days |
+
+### Effort & cost summary
+
+- **Engineering:** ~40-65 engineer-days for the 2-mission slice (gameplay/rules/
+  runtime ~26-40 days + rendering foundation ~12-20 + tooling/QA/soak), excluding
+  art/audio content; a 1-mission cut is ~18-26 days plus art.
+- **Art (dominant cost):** terrain/trench kit ~10-14 weeks one artist + part-
+  time engineer; characters British+German ~2-5 weeks (full four factions 6-10
+  weeks); weapons 10-asset core ~50-75 person-days (~5-15 weeks per artist
+  count); animation P0 ~45-60 clips (35-55 person-days after the 8-12 day Feel
+  Lab); audio ~3-5 weeks. Without human 3D/animation/audio capacity, commission
+  or approve a licence-compatible asset purchase; code-only cannot reach the
+  visual bar.
+- **Mandatory cost:** $0 software (Godot 4.8, Blender, MPFB2/MakeHuman CC0
+  assets, Poly Haven/ambientCG, CMU/Quaternius CC0, 7-Zip/Python). Optional
+  one-time spends only with explicit approval: Quaternius Pro/Source ~$10-15,
+  weapon pack ~$25-80, commissioned art/audio.
+
+## Open Decisions Table (fill before Step 0 closes)
+
+| # | Decision | Spike recommendation | Chosen |
+|---|---|---|---|
+| 1 | Faction/setting & real vs fictional battle name | British/Commonwealth, Ancre sector Sept 1916 | TBD |
+| 2 | Janus framing | Contracted specialist section attached to divisional staff | TBD |
+| 3 | Art bar & authoring capacity (in-house artist, commission, asset purchase) | Grounded realistic PBR with authored modular kits | TBD |
+| 4 | Save migration policy | Deterministic v2->v3 preserving XP/names, regenerate class/kit fields | TBD |
+| 5 | Movement verbs | Contextual vault/ladder; limited sprint; no decorative jump | TBD |
+| 6 | Solo viability | Fully solo-viable with slower generic fallbacks | TBD |
+| 7 | Mission/campaign structure | 2-mission pocket shuffle/orders first, campaign later | TBD |
+| 8 | WW2 content disposition | Archive hidden in repo; keep git/release history | TBD |
+| 9 | Gas/content rating | Decide gas alarms/masks + casualty/gore rating | TBD |
+| 10 | Scope & optional one-time spend | 2-mission slice; $0 unless specific purchase approved | TBD |
+| 11 | Art direction palette/post | Overcast dawn/mist/mud-rain, restrained post | TBD |
+| 12 | Trench traversal/capsule rules | Approve 0.4 m capsule/0.35 m snap/46 deg + ladder/vault assists | TBD |
+
+## Top Risks & Mitigations
+
+1. **Art capacity is the real blocker** (not engine or code). Mitigate with
+   Gate 1 look-dev lab before content/code churn, modular kits, shared atlases,
+   and early decision on artist/commission/purchase.
+2. **CC0 WW1 kit scarcity:** no complete realistic rigged British/German WW1
+   uniform kit exists in CC0; MPFB2 bases + custom garments/gear/helmets are
+   required. Budget art time honestly; avoid tinted modern/civilian GLBs.
+3. **Trench geometry/navigation:** 1.1-1.3 m floor, fire steps <=0.34 m,
+   traverses, ladders/vaults, cover/nav along splines; prototype grey-box
+   early and validate with capsule/floor rules.
+4. **Performance:** old transparent ground overlays and unique materials must
+   be removed, not tuned; enforce `perf_probe` baseline before/after every
+   rendering PR and structural tests; avoid SSAO/SSIL/SDFGI default.
+5. **Audio licensing/directionality:** CC0-specific gun scarcity; layer
+   recorded bases + original foley; avoid BBC/Sonniss; no built-in HRTF (use
+   occlusion/reverb/tails/crack-boom); manual listening still required.
+6. **Animation/layout scope creep:** build Feel Lab first; keep gameplay timing
+   in pure rules; avoid growing `mission.gd`; extract shared helpers before
+   deleting legacy WW2 path.
+7. **Manual QA gaps:** headless tests cannot prove visual realism, directional
+   audio or game feel; schedule manual 1080p, headphone/speaker, 2-PC LAN and
+   reference-GPU review at each gate.
