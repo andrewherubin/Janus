@@ -161,9 +161,12 @@ class TestEnemyValidation:
                 "health": 60,
                 "armor_value": 1,
                 "ai_role": "gunner",
+                "squad_role": "support",
                 "fov_degrees": 180,
                 "cover_radius": 7.5,
                 "preferred_range": 18,
+                "hearing_range": 42,
+                "perception_gain": 0.9,
             }
         })
 
@@ -172,12 +175,19 @@ class TestEnemyValidation:
         [
             {"ai_role": "sniper"},
             {"ai_role": 3},
+            {"squad_role": "sniper"},
+            {"squad_role": 2},
             {"fov_degrees": 29},
             {"fov_degrees": 361},
             {"cover_radius": -1},
             {"cover_radius": 21},
             {"preferred_range": 0},
             {"preferred_range": "far"},
+            {"hearing_range": 4.9},
+            {"hearing_range": 120.1},
+            {"perception_gain": 0.24},
+            {"perception_gain": 3.01},
+            {"perception_gain": "fast"},
         ],
     )
     def test_invalid_enemy_ai_fields_rejected(self, extra):

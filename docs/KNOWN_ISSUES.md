@@ -33,10 +33,16 @@ playable solo and over local ENet LAN, but the following gaps are known.
   visual/accessibility QA.
 - **Enemy AI:** local enemies use deterministic bounded aggro/leash,
   aim-telegraph ranged attacks with accuracy/burst rules, data-driven
-  infantry/leader/gunner roles, perception states, local cover peek/advance,
-  regroup/withdraw, suppression, flanking nudges and counterattack waves.
-  There is no NavMesh/pathfinding, multi-unit squad pathing, destructible
-  cover, enemy projectile ballistics, or full patrol tables yet.
+  infantry/leader/gunner roles, progressive discovery/suspicion/alert/engage/
+  search awareness (LOS/FOV/distance/stance/motion/muzzle-flash/hearing),
+  deterministic fireteams of 3-4 with shared contact callouts, bounding overwatch
+  swaps, support suppression, flanking pincers, regroup/withdraw, `?`/`!`
+  awareness cues, bounded accel/decel/turn-rate/grounding/spacing movement and
+  counterattack waves; rigged weapons are held body-relative via two-bone arm IK
+  with distance-driven blended walk/run animation. There is no NavMesh/full
+  pathfinding, squad path planning, destructible cover, enemy projectile
+  ballistics, or full patrol tables yet; manual playtest/balance and visual QA
+  remain pending.
 - **Combat rules parity:** projectiles/body zones/falloff/armor and
   host-authoritative fire/reload validation exist, and runtime co-op revive
   enforces the canonical Support-only class check, 25-health reviver cost,
