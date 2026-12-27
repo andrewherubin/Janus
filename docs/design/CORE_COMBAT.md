@@ -88,8 +88,12 @@ Enemy-local hit shapes (target origin at capsule center, ~0.7 m above feet):
 - Existing `_apply_enemy_damage(index, hp, alive, damage)` and
   `_request_damage_enemy` remain compatible (torso/close-range wrappers); net
   smoke payload shape is unchanged.
-- `MissionHud` reticle: headshot hit marker uses amber `COLOR_HEADSHOT` (`X`);
-  hip reticle scales/dims with spread bloom; existing states/colors preserved.
+- `MissionHud` center feedback: no permanent hip-fire or ADS reticle dot/crosshair.
+  Only confirmed hits briefly show an `X` marker (rust body, amber `COLOR_HEADSHOT`
+  headshot) for ~0.22-0.25 s; spread bloom no longer scales a center reticle.
+  Iron-sight ADS uses the aligned viewmodel sights; the scoped rifle swaps to a
+  circular magnified optical overlay with thin open-center duplex reticle lines
+  once fully aimed.
 
 ## Tested By
 
@@ -100,12 +104,14 @@ Enemy-local hit shapes (target origin at capsule center, ~0.7 m above feet):
 - `tests/unit/combat_overhaul_test.gd`
 - `tests/unit/combat_rules_test.gd`
 - `tests/unit/mission_hud_test.gd`
+- `tests/unit/ads_sight_picture_test.gd`
 - `tests/unit/mission_graphics_test.gd`
 
 ## Planned / Not Implemented Yet
 
-- Manual feel/visual QA of recoil patterns, reticle bloom, headshot feedback and
-  TTK tuning across all five weapons on reference hardware/input.
+- Manual feel/visual QA of recoil patterns, ADS sight-picture alignment/scope
+  overlay readability (no permanent HUD dot), hit-marker feedback and TTK tuning
+  across all five weapons on reference hardware/input.
 - Full fire-mode selector (semi/auto/burst UI), reserve-ammo economy, magazine
   partial-reload behavior, suppression/whiz-by feedback, deeper enemy
   accuracy/ballistics and cover behavior, destructible cover.

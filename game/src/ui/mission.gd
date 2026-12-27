@@ -32,7 +32,12 @@ const MAX_BUSH_INSTANCES := 120
 const MAX_POND_REEDS := 96
 const MAX_HORIZON_CRATERS := 28
 const BASE_CAMERA_FOV := 75.0
+const CAMERA_NEAR_PLANE := 0.08
 const ADS_SENSITIVITY_SCALE := 0.62
+const SCOPED_VIEW_HIDE_BLEND := 0.84
+const ADS_SIGHT_CLEARANCE_BLEND := 0.8
+const HIT_MARKER_TIME := 0.22
+const HIT_MARKER_HEADSHOT_TIME := 0.25
 const MAX_IMPACT_DECALS := 24
 const MAX_TRANSIENT_FX := 48
 const AMBIENT_FX_CAP := 8
@@ -140,6 +145,8 @@ var _leaving := false
 var _weapon_mesh: MeshInstance3D
 var _weapon_holder: Node3D
 var _weapon_mag: MeshInstance3D
+var _ads_hide_material: StandardMaterial3D
+var _ads_hide_active := false
 var _muzzle_flash: MeshInstance3D
 var _muzzle_light: OmniLight3D
 var _muzzle_flash_timer := 0.0
@@ -3912,7 +3919,7 @@ func _build_players() -> void:
 			_camera_pivot.add_child(_recoil_pivot)
 			_camera = Camera3D.new()
 			_camera.current = true
-			_camera.near = 0.08
+			_camera.near = CAMERA_NEAR_PLANE
 			_camera.far = 2200.0
 			_recoil_pivot.add_child(_camera)
 			mesh.visible = false
@@ -4521,7 +4528,22 @@ func _update_feedback_fx(delta: float) -> void:
 		_trigger_held = false
 	_aim_blend = move_toward(_aim_blend, 1.0 if (_aiming and _reload_remaining <= 0.0 and not _is_local_player_dead()) else 0.0, delta * 7.5)
 	_mouse_sway = _mouse_sway.lerp(Vector2.ZERO, clampf(delta * 7.0, 0.0, 1.0))
-	if _camera != null and not _is_local_player_dead():
+	var local_dead := _is_local_player_dead()
+	var scoped := bool(_weapon_pose.get("scoped", false))
+	var scope_alpha := MissionHudScript.scope_overlay_alpha(_aim_blend, scoped, local_dead)
+	if _hud != null:
+		var viewport_size := Vector2.ZERO
+		if is_inside_tree() and get_viewport() != null:
+			viewport_size = get_viewport().get_visible_rect().size
+		_hud.set_scope_overlay(scope_alpha, viewport_size)
+	if _weapon_holder != null:
+		var hide_scoped_view := scoped and not local_dead and _aim_blend >= SCOPED_VIEW_HIDE_BLEND
+		_weapon_holder.visible = not hide_scoped_view
+	_apply_ads_sight_clearance(not local_dead and _aim_blend >= ADS_SIGHT_CLEARANCE_BLEND)
+	if _camera != null:
+		var ads_near := float(_weapon_pose.get("ads_near", CAMERA_NEAR_PLANE))
+		_camera.near = lerpf(CAMERA_NEAR_PLANE, ads_near, clampf(_aim_blend, 0.0, 1.0))
+	if _camera != null and not local_dead:
 		var ads_fov := float(_weapon_pose.get("ads_fov", 52.0))
 		var target_fov := lerpf(BASE_CAMERA_FOV, ads_fov, _aim_blend)
 		_camera.fov = lerpf(_camera.fov, target_fov, clampf(delta * 12.0, 0.0, 1.0))
@@ -4530,22 +4552,21 @@ func _update_feedback_fx(delta: float) -> void:
 			_aim_blend,
 			_hit_marker_timer,
 			_reload_remaining,
-			_is_local_player_dead(),
+			local_dead,
 			_hit_marker_headshot,
 			_current_spread_ratio()
 		)
-		_crosshair_label.visible = bool(reticle.get("visible", true))
+		_crosshair_label.visible = bool(reticle.get("visible", false))
 		_crosshair_label.text = str(reticle.get("text", ""))
 		_crosshair_label.add_theme_color_override("font_color", reticle.get("color", MissionHudScript.COLOR_BONE) as Color)
-		var spread_scale := 1.0 + float(reticle.get("spread", 0.0)) * 0.35
-		_crosshair_label.scale = Vector2(spread_scale, spread_scale)
+		_crosshair_label.scale = Vector2.ONE
 	_weapon_recoil = lerpf(_weapon_recoil, 0.0, clampf(delta * 9.0, 0.0, 1.0))
-	var bob_scale := 1.0 - _aim_blend * 0.72
+	var bob_scale := 1.0 - _aim_blend * 0.92
 	var bob_x := (sin(_bob_time * 0.5) * 0.008 + sin(_bob_time * 0.25) * 0.003) * _bob_amount * bob_scale
 	var bob_y := (sin(_bob_time) * 0.012 + cos(_bob_time * 0.5) * 0.003) * _bob_amount * bob_scale
-	var idle_x := sin(_world_anim_t * 1.3) * 0.0022 * (1.0 - _aim_blend * 0.5)
-	var idle_y := sin(_world_anim_t * 2.1 + 0.7) * 0.0018 * (1.0 - _aim_blend * 0.5)
-	var sway_scale := 1.0 - _aim_blend * 0.6
+	var idle_x := sin(_world_anim_t * 1.3) * 0.0022 * (1.0 - _aim_blend * 0.90)
+	var idle_y := sin(_world_anim_t * 2.1 + 0.7) * 0.0018 * (1.0 - _aim_blend * 0.90)
+	var sway_scale := 1.0 - _aim_blend * 0.88
 	var sway_pitch := rad_to_deg(clampf(-_mouse_sway.y * 0.0008, -0.025, 0.025) * sway_scale)
 	var sway_yaw := rad_to_deg(clampf(-_mouse_sway.x * 0.0009, -0.03, 0.03) * sway_scale)
 	var reload_dip := 0.0
@@ -5141,18 +5162,85 @@ func _weapon_muzzle_z(weapon_id: String) -> float:
 			return -0.90
 
 
+static func ads_pose_from_sights(sight_rear: Vector3, sight_front: Vector3, eye_relief: float) -> Dictionary:
+	var depth := sight_rear.z - sight_front.z
+	var drop := sight_rear.y - sight_front.y
+	var pitch := atan2(drop, depth) if depth > 0.0001 else 0.0
+	var rotated_rear := Basis(Vector3.RIGHT, pitch) * sight_rear
+	return {
+		"ads_pos": Vector3(-rotated_rear.x, -rotated_rear.y, -eye_relief - rotated_rear.z),
+		"ads_rot": Vector3(rad_to_deg(pitch), 0.0, 0.0),
+	}
+
+
+static func _sight_pose(
+	weapon_id: String,
+	hip_pos: Vector3,
+	hip_rot: Vector3,
+	sight_rear: Vector3,
+	sight_front: Vector3,
+	eye_relief: float,
+	ads_fov: float,
+	kick: float,
+	scoped: bool,
+	ads_near: float = 0.0,
+	hide_materials: Array = []
+) -> Dictionary:
+	var ads := ads_pose_from_sights(sight_rear, sight_front, eye_relief)
+	return {
+		"id": weapon_id,
+		"pos": hip_pos,
+		"rot": hip_rot,
+		"ads_pos": ads.get("ads_pos", Vector3.ZERO),
+		"ads_rot": ads.get("ads_rot", Vector3.ZERO),
+		"ads_fov": ads_fov,
+		"kick": kick,
+		"sight_rear": sight_rear,
+		"sight_front": sight_front,
+		"ads_eye_relief": eye_relief,
+		"scoped": scoped,
+		"ads_near": maxf(CAMERA_NEAR_PLANE, ads_near) if ads_near > 0.0 else CAMERA_NEAR_PLANE,
+		"ads_hide_materials": hide_materials.duplicate(),
+	}
+
+
 func _weapon_view_pose(weapon_id: String) -> Dictionary:
+	# Sight anchors match tools/build_3d_assets.py view-model geometry (muzzle -Z, stock +Z):
+	# rear/front reference points are aligned along the camera -Z axis at ADS.
+	# Clearance notes from mesh ray checks: the 1911 hammer sits above its sight plane
+	# (ads_near clips it behind the rear sight); the Browning carry handle uses the
+	# wood_dark surface (hidden only during ADS so the rear/front sight line is clear).
 	match weapon_id:
 		"pistol_1911":
-			return {"pos": Vector3(0.24, -0.19, -0.36), "rot": Vector3.ZERO, "ads_pos": Vector3(0.0, -0.13, -0.30), "ads_rot": Vector3.ZERO, "ads_fov": 58.0, "kick": 0.07}
+			return _sight_pose(
+				weapon_id, Vector3(0.24, -0.19, -0.36), Vector3.ZERO,
+				Vector3(0.0, 0.083, 0.006), Vector3(0.0, 0.0825, -0.180),
+				0.25, 58.0, 0.07, false, 0.235
+			)
 		"mg_browning":
-			return {"pos": Vector3(0.22, -0.27, -0.56), "rot": Vector3.ZERO, "ads_pos": Vector3(0.0, -0.21, -0.45), "ads_rot": Vector3.ZERO, "ads_fov": 58.0, "kick": 0.05}
+			return _sight_pose(
+				weapon_id, Vector3(0.22, -0.27, -0.56), Vector3.ZERO,
+				Vector3(0.0, 0.136, 0.070), Vector3(0.0, 0.119, -0.955),
+				0.30, 58.0, 0.05, false, 0.0, ["wood_dark"]
+			)
 		"shotgun_12ga":
-			return {"pos": Vector3(0.24, -0.21, -0.48), "rot": Vector3.ZERO, "ads_pos": Vector3(0.0, -0.16, -0.40), "ads_rot": Vector3.ZERO, "ads_fov": 56.0, "kick": 0.14}
+			return _sight_pose(
+				weapon_id, Vector3(0.24, -0.21, -0.48), Vector3.ZERO,
+				Vector3(0.0, 0.077, 0.095), Vector3(0.0, 0.095, -0.845),
+				0.30, 56.0, 0.14, false
+			)
 		"rifle_30cal":
-			return {"pos": Vector3(0.24, -0.22, -0.55), "rot": Vector3.ZERO, "ads_pos": Vector3(0.0, -0.17, -0.42), "ads_rot": Vector3.ZERO, "ads_fov": 52.0, "kick": 0.13}
+			return _sight_pose(
+				weapon_id, Vector3(0.24, -0.22, -0.55), Vector3.ZERO,
+				Vector3(0.0, 0.146, 0.222), Vector3(0.0, 0.146, -0.300),
+				0.12, 24.0, 0.13, true
+			)
 		_:
-			return {"pos": Vector3(0.24, -0.21, -0.50), "rot": Vector3.ZERO, "ads_pos": Vector3(0.0, -0.17, -0.39), "ads_rot": Vector3.ZERO, "ads_fov": 52.0, "kick": 0.12}
+			return _sight_pose(
+				"rifle_m24", Vector3(0.24, -0.21, -0.50), Vector3.ZERO,
+				Vector3(0.0, 0.137, 0.050), Vector3(0.0, 0.096, -0.832),
+				0.18, 52.0, 0.12, false
+			)
 
 
 func _add_view_muzzle_fx(muzzle_z: float) -> void:
@@ -5209,16 +5297,50 @@ func _add_view_muzzle_fx(muzzle_z: float) -> void:
 	_weapon_holder.add_child(_muzzle_light)
 
 
+func _apply_ads_sight_clearance(active: bool) -> void:
+	if _weapon_mesh == null or _weapon_mesh.mesh == null:
+		return
+	var hide_names: Array = _weapon_pose.get("ads_hide_materials", [])
+	if hide_names.is_empty():
+		return
+	if active:
+		if _ads_hide_active:
+			return
+		_ads_hide_active = true
+		if _ads_hide_material == null:
+			_ads_hide_material = StandardMaterial3D.new()
+			_ads_hide_material.resource_name = "ads_sight_clearance_hidden"
+			_ads_hide_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			_ads_hide_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			_ads_hide_material.albedo_color = Color(0.0, 0.0, 0.0, 0.0)
+		for i in range(_weapon_mesh.mesh.get_surface_count()):
+			var source := _weapon_mesh.mesh.surface_get_material(i)
+			if source != null and hide_names.has(str(source.resource_name)):
+				_weapon_mesh.set_surface_override_material(i, _ads_hide_material)
+		return
+	if not _ads_hide_active:
+		return
+	_ads_hide_active = false
+	for i in range(_weapon_mesh.mesh.get_surface_count()):
+		var source := _weapon_mesh.mesh.surface_get_material(i)
+		if source != null and hide_names.has(str(source.resource_name)):
+			_weapon_mesh.set_surface_override_material(i, null)
+
+
 func _build_weapon_view() -> void:
 	if _camera == null:
 		return
+	_ads_hide_active = false
+	_ads_hide_material = null
 	_weapon_holder = Node3D.new()
+	_weapon_holder.name = "WeaponHolder"
 	_camera.add_child(_weapon_holder)
 	_weapon_pose = _weapon_view_pose(_weapon_id)
 	_weapon_base_pos = _weapon_pose.get("pos", Vector3(0.24, -0.21, -0.50))
 	_weapon_base_rot = _weapon_pose.get("rot", Vector3.ZERO)
 	_weapon_holder.position = _weapon_base_pos
 	_weapon_holder.rotation_degrees = _weapon_base_rot
+	_weapon_holder.visible = true
 	var muzzle_z := _weapon_muzzle_z(_weapon_id)
 
 	var view_mesh := _prepared_model_mesh(_weapon_model_name())
@@ -6162,14 +6284,14 @@ func _apply_enemy_damage_with_zone(enemy_index: int, hp: int, alive: bool, damag
 			_notify_feedback("Hit %s (%s) for %d." % [enemy_name, zone, damage], MissionHudScript.COLOR_AMBER)
 		else:
 			_notify_feedback("Hit %s for %d." % [enemy_name, damage], MissionHudScript.COLOR_AMBER)
-		_hit_marker_timer = 0.22
+		_hit_marker_timer = HIT_MARKER_TIME
 		_hit_marker_headshot = zone == "head"
 	else:
 		if zone == "head":
 			_notify_feedback("Headshot - %s down!" % enemy_name, MissionHudScript.COLOR_HEADSHOT)
 		else:
 			_notify_feedback("%s down." % enemy_name, MissionHudScript.COLOR_OLIVE)
-		_hit_marker_timer = 0.35
+		_hit_marker_timer = HIT_MARKER_HEADSHOT_TIME
 		_hit_marker_headshot = zone == "head"
 		var node := enemy.get("node") as Node3D
 		if node != null:

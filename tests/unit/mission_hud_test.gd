@@ -122,6 +122,12 @@ func test_hud_layout_is_compact_edge_pinned_and_pointer_ignoring() -> void:
 	assert_greater_equal(hud.banner_label.get_theme_font_size("font_size"), 15)
 	assert_less_equal(hud.banner_label.get_theme_font_size("font_size"), 18)
 	assert_less_equal(hud.crosshair_label.get_theme_font_size("font_size"), 14)
+	assert_false(hud.crosshair_label.visible, "hip-fire should not show a HUD aiming dot")
+	assert_eq(hud.crosshair_label.text, "")
+	assert_is_not_null(hud.scope_overlay)
+	if hud.scope_overlay != null:
+		assert_false(hud.scope_overlay.visible, "scope overlay should start hidden")
+		assert_eq(hud.scope_overlay.mouse_filter, Control.MOUSE_FILTER_IGNORE)
 	assert_less_equal(hud.waypoint_label.get_theme_font_size("font_size"), 14)
 	assert_less_equal(hud.objective_label.custom_minimum_size.x, 280.0)
 	assert_greater_equal(hud.objective_box.offset_left, 16.0)
@@ -609,14 +615,16 @@ func test_contextual_prompt_states_key_glyph_and_progress() -> void:
 
 func test_reticle_damage_feedback_and_banner_fade() -> void:
 	var hip := MissionHudScript.reticle_state(0.0, 0.0, 0.0, false)
-	assert_eq(str(hip["text"]), "+")
-	assert_true(bool(hip["visible"]))
+	assert_false(bool(hip["visible"]), "no hip-fire aiming dot")
+	assert_eq(str(hip["text"]), "")
 	var aimed := MissionHudScript.reticle_state(0.8, 0.0, 0.0, false)
-	assert_eq(str(aimed["text"]), "·")
+	assert_false(bool(aimed["visible"]), "no generic HUD dot while aiming down sights")
+	assert_eq(str(aimed["text"]), "")
 	var reload := MissionHudScript.reticle_state(0.0, 0.0, 0.6, false)
-	assert_eq(str(reload["text"]), "·")
-	assert_eq(reload["color"], MissionHudScript.COLOR_AMBER)
+	assert_false(bool(reload["visible"]), "reload is shown in the weapon HUD, not as a center dot")
+	assert_eq(str(reload["text"]), "")
 	var hit := MissionHudScript.reticle_state(0.0, 0.2, 0.0, false)
+	assert_true(bool(hit["visible"]))
 	assert_eq(str(hit["text"]), "X")
 	assert_eq(hit["color"], MissionHudScript.COLOR_RUST)
 	var dead := MissionHudScript.reticle_state(0.0, 0.2, 0.0, true)
@@ -642,6 +650,7 @@ func test_reticle_damage_feedback_and_banner_fade() -> void:
 
 	var mission = MissionScript.new()
 	mission._build_hud()
+	assert_false(mission._crosshair_label.visible)
 	mission._hit_marker_timer = 0.2
 	mission._update_feedback_fx(0.01)
 	assert_eq(mission._crosshair_label.text, "X")
@@ -650,12 +659,13 @@ func test_reticle_damage_feedback_and_banner_fade() -> void:
 	mission._aiming = true
 	mission._aim_blend = 1.0
 	mission._update_feedback_fx(0.0)
-	assert_eq(mission._crosshair_label.text, "·")
+	assert_false(mission._crosshair_label.visible, "ADS uses the real weapon sight picture, not a HUD dot")
+	assert_eq(mission._crosshair_label.text, "")
 	mission._reload_time = 2.0
 	mission._reload_remaining = 0.5
 	mission._update_feedback_fx(0.0)
-	assert_eq(mission._crosshair_label.text, "·")
-	assert_eq(mission._crosshair_label.get_theme_color("font_color"), MissionHudScript.COLOR_AMBER)
+	assert_false(mission._crosshair_label.visible, "reload must not draw a center dot")
+	assert_eq(mission._crosshair_label.text, "")
 	mission._reload_remaining = 0.0
 	mission._player_state_by_peer[1] = "dead"
 	mission._update_feedback_fx(0.0)
