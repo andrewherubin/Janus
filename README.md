@@ -78,8 +78,10 @@ Current early-build notes:
   aggro/leash, telegraphed deterministic fire, role profiles
   (infantry/leader/gunner), perception states, local cover peek/advance/regroup
   and suppression, but still has no NavMesh/pathfinding, squad pathing,
-  destructible cover or enemy projectile ballistics. Runtime co-op revive does
-  not yet enforce the canonical Support-only/health-cost rules.
+  destructible cover or enemy projectile ballistics. Runtime co-op revive
+  enforces Support-only class, canonical 25-health cost/heal cap and
+  host-authoritative validation; full player-side incoming armor/downed
+  threshold parity remains incomplete.
   Equipment/inventory/economy is not implemented.
 - First-run onboarding is a skippable Field Manual overlay (replayable from
   Boot, Hub and the mission pause menu) plus in-mission contextual hints.

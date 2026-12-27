@@ -113,11 +113,13 @@ var _player_visual_by_peer: Dictionary = {}
 var _player_hp_by_peer: Dictionary = {}
 var _player_state_by_peer: Dictionary = {}
 var _player_bleedout_by_peer: Dictionary = {}
+var _player_class_by_peer: Dictionary = {}
+var _player_max_hp_by_peer: Dictionary = {}
 var _net_sync_timer := 0.0
 var _sync_snapshot_timer := 2.0
 const PLAYER_BLEEDOUT_SECONDS := 30.0
 const PLAYER_HIT_INVULN := 0.35
-const PLAYER_REVIVE_HP := 40
+const PLAYER_REVIVE_RANGE := 2.5
 var _hud
 var _hud_hidden_by_player := false
 var _hud_status: Label
@@ -327,6 +329,7 @@ func _ready() -> void:
 			if not multiplayer.peer_connected.is_connected(_on_peer_connected):
 				multiplayer.peer_connected.connect(_on_peer_connected)
 		else:
+			_send_merc_registration()
 			rpc_id(1, "_request_snapshot")
 	_hit_feedback = "Briefing: seize the position, extract immediately or hold it for a bonus."
 	_build_briefing_overlay()
@@ -5827,6 +5830,8 @@ func _build_players() -> void:
 	_player_hp_by_peer.clear()
 	_player_state_by_peer.clear()
 	_player_bleedout_by_peer.clear()
+	_player_class_by_peer.clear()
+	_player_max_hp_by_peer.clear()
 	var ids: Array[int] = []
 	var has_net_peer := is_inside_tree() and multiplayer != null and multiplayer.multiplayer_peer != null
 	var local_peer_id := multiplayer.get_unique_id() if has_net_peer else 1
@@ -5881,6 +5886,9 @@ func _build_players() -> void:
 		_player_hp_by_peer[peer_id] = _default_player_hp()
 		_player_state_by_peer[peer_id] = "alive"
 		_player_bleedout_by_peer[peer_id] = 0.0
+		if is_local and merc != null:
+			_player_class_by_peer[peer_id] = str(merc.class_type)
+			_player_max_hp_by_peer[peer_id] = maxi(1, int(merc.max_health))
 		if is_local:
 			_player = player
 			_player_shape = body
@@ -10183,19 +10191,29 @@ func _is_player_near(area: Area3D) -> bool:
 	return _player.global_position.distance_to(area.global_position) <= radius + 0.5
 
 
+func _local_can_revive() -> bool:
+	if _is_local_player_dead():
+		return false
+	var merc := GameState.get_active_merc()
+	if merc == null or not CombatRules.can_revive(merc):
+		return false
+	var vitals := _local_vitals()
+	return int(vitals.get("hp", 0)) > CombatRules.REVIVE_HEALTH_COST
+
+
 func _near_downed_peer() -> int:
-	if _player == null:
+	if _player == null or not _local_can_revive():
 		return -1
 	for key in _players_by_peer.keys():
 		var pid := int(key)
-		if pid == multiplayer.get_unique_id():
+		if pid == _local_peer_id():
 			continue
 		if str(_player_state_by_peer.get(pid, "alive")) != "downed":
 			continue
 		var node := _players_by_peer.get(pid, null) as Node3D
 		if node == null:
 			continue
-		if _player.global_position.distance_to(node.global_position) <= 2.5:
+		if _node_world_pos(_player).distance_to(_node_world_pos(node)) <= PLAYER_REVIVE_RANGE:
 			return pid
 	return -1
 
@@ -10206,8 +10224,9 @@ func _request_revive(target_peer_id: int) -> void:
 	if not _is_net_mode():
 		return
 	if multiplayer.is_server():
-		_host_revive_player(target_peer_id)
+		_host_revive_player(multiplayer.get_unique_id(), target_peer_id)
 	else:
+		_send_merc_registration()
 		rpc_id(1, "_request_revive_rpc", target_peer_id)
 
 
@@ -10215,21 +10234,143 @@ func _request_revive(target_peer_id: int) -> void:
 func _request_revive_rpc(target_peer_id: int) -> void:
 	if not multiplayer.is_server():
 		return
-	_host_revive_player(target_peer_id)
+	var sender := multiplayer.get_remote_sender_id()
+	if sender <= 0:
+		return
+	_host_revive_player(sender, target_peer_id)
 
 
-func _host_revive_player(target_peer_id: int) -> void:
+func _send_merc_registration() -> void:
+	if not _is_net_mode() or multiplayer.is_server():
+		return
+	var merc := GameState.get_active_merc()
+	var class_type := str(merc.class_type) if merc != null else "vanguard"
+	var max_hp := maxi(1, int(merc.max_health)) if merc != null else 100
+	rpc_id(1, "_request_register_merc_rpc", class_type, max_hp)
+
+
+@rpc("any_peer", "reliable")
+func _request_register_merc_rpc(class_type: String, max_health: int) -> void:
 	if not multiplayer.is_server():
 		return
-	if str(_player_state_by_peer.get(target_peer_id, "alive")) != "downed":
+	var sender := multiplayer.get_remote_sender_id()
+	if sender <= 0:
 		return
-	_player_state_by_peer[target_peer_id] = "alive"
-	_player_hp_by_peer[target_peer_id] = PLAYER_REVIVE_HP
-	_player_bleedout_by_peer[target_peer_id] = 0.0
+	_host_register_peer_merc(sender, class_type, max_health)
+
+
+func _host_register_peer_merc(peer_id: int, class_type: String, max_health: int) -> bool:
+	if _is_net_mode() and not multiplayer.is_server():
+		return false
+	if peer_id <= 0:
+		return false
+	if not _players_by_peer.has(peer_id) and not SessionNet.players.has(peer_id):
+		return false
+	if not RosterRules.CLASS_CAPACITY.has(class_type):
+		return false
+	if max_health <= 0:
+		return false
+	if _player_class_by_peer.has(peer_id):
+		var registered_class := str(_player_class_by_peer[peer_id])
+		var registered_max := int(_player_max_hp_by_peer.get(peer_id, 0))
+		return registered_class == class_type and registered_max == max_health
+	_player_class_by_peer[peer_id] = class_type
+	_player_max_hp_by_peer[peer_id] = maxi(1, max_health)
+	if not _player_hp_by_peer.has(peer_id):
+		_player_hp_by_peer[peer_id] = maxi(1, max_health)
+	if not _player_state_by_peer.has(peer_id):
+		_player_state_by_peer[peer_id] = "alive"
+	if not _player_bleedout_by_peer.has(peer_id):
+		_player_bleedout_by_peer[peer_id] = 0.0
+	return true
+
+
+func _peer_class_type(peer_id: int) -> String:
+	if _player_class_by_peer.has(peer_id):
+		return str(_player_class_by_peer[peer_id])
+	if peer_id == _local_peer_id():
+		var merc := GameState.get_active_merc()
+		if merc != null:
+			return str(merc.class_type)
+	return ""
+
+
+func _peer_max_hp(peer_id: int) -> int:
+	if _player_max_hp_by_peer.has(peer_id):
+		return maxi(1, int(_player_max_hp_by_peer[peer_id]))
+	if peer_id == _local_peer_id():
+		var merc := GameState.get_active_merc()
+		if merc != null:
+			return maxi(1, int(merc.max_health))
+	return maxi(1, _default_player_hp())
+
+
+func _host_validate_revive_request(reviver_peer_id: int, target_peer_id: int) -> Dictionary:
+	if _is_net_mode() and not multiplayer.is_server():
+		return {"ok": false, "error": "not_host"}
+	if reviver_peer_id <= 0:
+		return {"ok": false, "error": "invalid_sender"}
+	if target_peer_id <= 0:
+		return {"ok": false, "error": "invalid_target"}
+	if reviver_peer_id == target_peer_id:
+		return {"ok": false, "error": "self_revive"}
+	var reviver_value: Variant = _players_by_peer.get(reviver_peer_id, null)
+	if reviver_value == null or not is_instance_valid(reviver_value) or not (reviver_value is Node3D):
+		return {"ok": false, "error": "unknown_reviver"}
+	var reviver_node := reviver_value as Node3D
+	if not _player_state_by_peer.has(reviver_peer_id) or not _player_hp_by_peer.has(reviver_peer_id):
+		return {"ok": false, "error": "unknown_reviver"}
+	var target_value: Variant = _players_by_peer.get(target_peer_id, null)
+	if target_value == null or not is_instance_valid(target_value) or not (target_value is Node3D):
+		return {"ok": false, "error": "unknown_target"}
+	var target_node := target_value as Node3D
+	if not _player_state_by_peer.has(target_peer_id) or not _player_hp_by_peer.has(target_peer_id):
+		return {"ok": false, "error": "unknown_target"}
+	if not CombatRules.can_revive_class(_peer_class_type(reviver_peer_id)):
+		return {"ok": false, "error": "not_support"}
+	var reviver_state := str(_player_state_by_peer.get(reviver_peer_id, "alive"))
+	if reviver_state != "alive":
+		return {"ok": false, "error": "reviver_not_alive"}
+	var target_state := str(_player_state_by_peer.get(target_peer_id, "alive"))
+	if target_state == "dead":
+		return {"ok": false, "error": "target_dead"}
+	if target_state != "downed":
+		return {"ok": false, "error": "target_not_downed"}
+	var reviver_hp := maxi(0, int(_player_hp_by_peer.get(reviver_peer_id, 0)))
+	if reviver_hp <= CombatRules.REVIVE_HEALTH_COST:
+		return {"ok": false, "error": "reviver_too_weak"}
+	var target_hp := maxi(0, int(_player_hp_by_peer.get(target_peer_id, 0)))
+	var target_max_hp := _peer_max_hp(target_peer_id)
+	if not CombatRules.is_downed_health(target_hp, target_max_hp):
+		return {"ok": false, "error": "target_not_downed"}
+	if _node_world_pos(reviver_node).distance_to(_node_world_pos(target_node)) > PLAYER_REVIVE_RANGE:
+		return {"ok": false, "error": "out_of_range"}
+	var health_result := CombatRules.revive_health_result(reviver_hp, target_hp, target_max_hp)
+	return {
+		"ok": true,
+		"error": "",
+		"reviver_health": int(health_result.get("reviver_health", reviver_hp)),
+		"target_health": int(health_result.get("target_health", target_hp)),
+		"heal": int(health_result.get("heal", 0)),
+	}
+
+
+func _host_revive_player(reviver_peer_id: int, target_peer_id: int) -> bool:
+	if _is_net_mode() and not multiplayer.is_server():
+		return false
+	var validation := _host_validate_revive_request(reviver_peer_id, target_peer_id)
+	if not bool(validation.get("ok", false)):
+		return false
+	var reviver_hp := int(validation.get("reviver_health", 0))
+	var target_hp := int(validation.get("target_health", 0))
 	_play_audio("hold_progress_chime")
 	_radio_message("Revive complete. Back in the fight.", MissionHudScript.COLOR_OLIVE)
-	rpc("_apply_player_state", target_peer_id, PLAYER_REVIVE_HP, "alive", 0.0)
-	_apply_player_state(target_peer_id, PLAYER_REVIVE_HP, "alive", 0.0)
+	if _is_net_mode():
+		rpc("_apply_player_state", reviver_peer_id, reviver_hp, "alive", 0.0)
+		rpc("_apply_player_state", target_peer_id, target_hp, "alive", 0.0)
+	_apply_player_state(reviver_peer_id, reviver_hp, "alive", 0.0)
+	_apply_player_state(target_peer_id, target_hp, "alive", 0.0)
+	return true
 
 
 func _is_net_mode() -> bool:
@@ -10464,9 +10605,11 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	_player_hp_by_peer.erase(peer_id)
 	_player_state_by_peer.erase(peer_id)
 	_player_bleedout_by_peer.erase(peer_id)
+	_player_class_by_peer.erase(peer_id)
+	_player_max_hp_by_peer.erase(peer_id)
 	_refresh_hud()
 	# Host: if no active players remain, fail/abort cleanly.
-	if multiplayer.is_server() and _is_net_mode():
+	if _is_net_mode() and multiplayer.is_server():
 		if _player_state_by_peer.is_empty():
 			_host_request_abort()
 		elif _all_players_down_or_dead():

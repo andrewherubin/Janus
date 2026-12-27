@@ -31,7 +31,8 @@ Read it fully before editing. If instructions conflict, the stricter rule wins.
   motion/subtitles/keybinding settings), and truthful playtest/release docs.
 - **Not implemented (yet):** full ENet gameplay replication/reconnect,
   advanced enemy AI/pathfinding/cover, matchmaking, equipment/inventory economy,
-  runtime revive parity, resolution/quality/UI-scale/subtitle-style/full-axis
+  full player-side incoming armor/downed threshold parity,
+  resolution/quality/UI-scale/subtitle-style/full-axis
   settings depth, recorded foley/voice-over audio and manual listening QA,
   separate 3D training range, runtime flags, debug overlay, JSON Schema files,
   and GDScript/Godot coverage tooling. See `docs/KNOWN_ISSUES.md` and

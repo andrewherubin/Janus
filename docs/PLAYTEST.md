@@ -262,8 +262,9 @@ These items cannot be fully automated and need a human pass. Record build
       mission/player XP when fully repelled; early extraction forfeits it.
 - [ ] Downed/bleed-out/revive, fail/abort, permadeath pruning, Results reward
       breakdown/XP level-ups/unlocks, and Hub/Armory persistence across
-      relaunch behave truthfully. (Support-only paid revive parity and
-      equipment economy are incomplete — known gap.)
+      relaunch behave truthfully. (Runtime co-op revive enforces Support-only/
+      25-health cost/heal cap; player-side incoming armor/downed threshold
+      parity and equipment economy are incomplete — known gaps.)
 - [ ] All four sectors/weather presets render as distinct places; roads,
       fields, water, bridges, buildings/interiors, props, spawns, objectives,
       extraction, and markers sit on the terrain; remote sectors stream in on

@@ -23,8 +23,12 @@ static func check_friendly_fire(_attacker_id: String, _target_id: String) -> boo
 	return false
 
 
+static func is_downed_health(health: int, max_health: int) -> bool:
+	return float(health) < float(max_health) * DOWNED_THRESHOLD
+
+
 static func is_downed(merc: MercenaryData) -> bool:
-	return float(merc.health) < float(merc.max_health) * DOWNED_THRESHOLD
+	return is_downed_health(merc.health, merc.max_health)
 
 
 static func update_bleed_timer(merc: MercenaryData, delta: float) -> void:
@@ -33,8 +37,21 @@ static func update_bleed_timer(merc: MercenaryData, delta: float) -> void:
 		merc.state = "dead"
 
 
+static func can_revive_class(class_type: String) -> bool:
+	return class_type == "support"
+
+
 static func can_revive(merc: MercenaryData) -> bool:
-	return merc.class_type == "support"
+	return can_revive_class(merc.class_type)
+
+
+static func revive_health_result(reviver_health: int, target_health: int, target_max_health: int) -> Dictionary:
+	var heal := mini(REVIVE_MAX_HEAL, maxi(0, target_max_health - target_health))
+	return {
+		"reviver_health": maxi(0, reviver_health - REVIVE_HEALTH_COST),
+		"target_health": target_health + heal,
+		"heal": heal,
+	}
 
 
 static func perform_revive(reviver: MercenaryData, target: MercenaryData) -> bool:
@@ -46,10 +63,9 @@ static func perform_revive(reviver: MercenaryData, target: MercenaryData) -> boo
 		return false
 	if reviver.health <= REVIVE_HEALTH_COST:
 		return false
-
-	reviver.health -= REVIVE_HEALTH_COST
-	var heal := mini(REVIVE_MAX_HEAL, target.max_health - target.health)
-	target.health += heal
+	var result := revive_health_result(reviver.health, target.health, target.max_health)
+	reviver.health = int(result["reviver_health"])
+	target.health = int(result["target_health"])
 	return true
 
 
