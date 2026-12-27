@@ -159,15 +159,16 @@ func test_game_state_uses_bound_mission_objective_descriptions() -> void:
 	var objectives: Array = state._objectives_for_contract(contract)
 	var mission_def := content.get_mission("wwii_woodland_ambush")
 	var descriptions: Array = mission_def.get("objective_descriptions", [])
-	assert_eq(objectives.size(), 3)
+	assert_eq(objectives.size(), 2)
 	assert_eq(objectives[0].id, "wwii_woodland_obj_1")
 	assert_eq(objectives[0].kind, "capture")
 	assert_eq(objectives[0].description, str(descriptions[0]))
-	assert_true(objectives[0].description.contains("farmstead"))
-	assert_eq(objectives[2].kind, "extract")
+	assert_true(objectives[0].description.contains("woodland"))
+	assert_eq(objectives[1].kind, "extract")
 	var fallback: Array = state._objectives_for_contract(ContractData.new("missing", "wwii", false, 1.0, ""))
-	assert_eq(fallback.size(), 3)
+	assert_eq(fallback.size(), 2)
 	assert_true(fallback[0].description.contains("village"))
+	assert_eq(fallback[1].kind, "extract")
 	state.free()
 
 
@@ -186,11 +187,12 @@ func test_runtime_spawns_objectives_extraction_and_enemies_follow_active_site() 
 			GameState.objectives.append(obj)
 		mission._build_objectives()
 		mission._build_extraction()
-		assert_eq(mission._objective_markers.size(), 3)
-		var objective_positions: Array = layout.get("objective_positions", [])
-		for i in range(3):
+		var gameplay_positions: Array = layout.get("gameplay_objective_positions", [])
+		assert_eq(gameplay_positions.size(), 2)
+		assert_eq(mission._objective_markers.size(), gameplay_positions.size())
+		for i in range(gameplay_positions.size()):
 			var marker: Node3D = mission._objective_markers[i]
-			var expected: Vector3 = objective_positions[i]
+			var expected: Vector3 = gameplay_positions[i]
 			assert_in_delta(marker.position.x, expected.x, 0.01)
 			assert_in_delta(marker.position.z, expected.z, 0.01)
 		assert_is_not_null(mission._extraction_area)
@@ -199,7 +201,8 @@ func test_runtime_spawns_objectives_extraction_and_enemies_follow_active_site() 
 		assert_in_delta(marker_root.position.x, extraction.x, 0.01)
 		assert_in_delta(marker_root.position.z, extraction.z, 0.01)
 		mission._build_enemies()
-		var spawns: Array = layout.get("enemy_spawns", [])
+		var spawns: Array = layout.get("garrison_positions", [])
+		assert_greater_equal(spawns.size(), 12)
 		assert_eq(mission._enemies.size(), spawns.size())
 		var enemy_ids: Array = mission_def.get("enemy_ids", [])
 		for i in range(spawns.size()):

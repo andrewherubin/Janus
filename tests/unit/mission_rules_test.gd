@@ -5,9 +5,10 @@ extends "res://tests/framework/test_case.gd"
 
 func test_default_objectives_and_sequence() -> void:
 	var objectives := MissionRules.default_objectives("c1")
-	assert_eq(objectives.size(), 3)
+	assert_eq(objectives.size(), 2)
 	assert_eq(objectives[0].id, "c1_obj_1")
-	assert_eq(objectives[2].kind, "extract")
+	assert_eq(objectives[0].kind, "capture")
+	assert_eq(objectives[1].kind, "extract")
 
 
 func test_complete_objective_requires_sequence() -> void:
@@ -15,7 +16,6 @@ func test_complete_objective_requires_sequence() -> void:
 	assert_false(MissionRules.complete_objective(objectives, "c1_obj_2", "m1", true))
 	assert_true(MissionRules.complete_objective(objectives, "c1_obj_1", "m1", true))
 	assert_true(MissionRules.complete_objective(objectives, "c1_obj_2", "m1", true))
-	assert_true(MissionRules.complete_objective(objectives, "c1_obj_3", "m1", true))
 	assert_true(MissionRules.merc_completed_all(objectives, "m1"))
 
 
@@ -23,9 +23,8 @@ func test_extraction_requires_all_objectives() -> void:
 	var objectives := MissionRules.default_objectives("c1")
 	assert_false(MissionRules.attempt_extraction(objectives, "m1", true))
 	MissionRules.complete_objective(objectives, "c1_obj_1", "m1", true)
-	MissionRules.complete_objective(objectives, "c1_obj_2", "m1", true)
 	assert_false(MissionRules.attempt_extraction(objectives, "m1", true))
-	MissionRules.complete_objective(objectives, "c1_obj_3", "m1", true)
+	MissionRules.complete_objective(objectives, "c1_obj_2", "m1", true)
 	assert_true(MissionRules.attempt_extraction(objectives, "m1", true))
 
 

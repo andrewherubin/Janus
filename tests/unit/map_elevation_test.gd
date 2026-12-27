@@ -236,7 +236,8 @@ func test_mission_gameplay_and_site_props_are_grounded_on_terrain() -> void:
 		var player_spawn: Vector3 = insertion[0]
 		var player := mission._players_by_peer.values()[0] as Node3D
 		assert_in_delta(player.position.y, terrain.height_at(player_spawn.x, player_spawn.z) + 1.2, 0.02, "player spawn should sit above terrain")
-		var objectives: Array = layout.get("objective_positions", [])
+		var objectives: Array = layout.get("gameplay_objective_positions", [])
+		assert_eq(objectives.size(), mission._objective_markers.size())
 		for i in range(objectives.size()):
 			var raw_obj: Vector3 = objectives[i]
 			var marker: Node3D = mission._objective_markers[i]
@@ -244,7 +245,8 @@ func test_mission_gameplay_and_site_props_are_grounded_on_terrain() -> void:
 		var extraction: Vector3 = layout.get("extraction_position", Vector3.ZERO)
 		var extraction_marker := mission._extraction_area.get_parent() as Node3D
 		assert_in_delta(extraction_marker.position.y, terrain.height_at(extraction.x, extraction.z), 0.02, "extraction marker should sit on terrain")
-		var spawns: Array = layout.get("enemy_spawns", [])
+		var spawns: Array = layout.get("garrison_positions", [])
+		assert_eq(mission._enemies.size(), spawns.size())
 		for i in range(spawns.size()):
 			var raw_enemy: Vector3 = spawns[i]
 			var enemy_node := (mission._enemies[i] as Dictionary).get("node") as Node3D

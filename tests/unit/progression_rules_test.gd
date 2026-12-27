@@ -136,7 +136,8 @@ func test_shared_parity_fixture_mission_rewards() -> void:
 			str(case_data.get("outcome", "")),
 			float(case_data.get("reward_multiplier", 1.0)),
 			bool(case_data.get("is_hard", false)),
-			int(case_data.get("player_xp", 0))
+			int(case_data.get("player_xp", 0)),
+			float(case_data.get("bonus_xp_percent", 0.0))
 		)
 		var expected: Dictionary = case_data.get("expected", {})
 		var case_name := str(case_data.get("name", ""))

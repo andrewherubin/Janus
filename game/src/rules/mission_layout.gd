@@ -203,6 +203,40 @@ static func from_defs(
 	layout["extraction_position"] = site.get("extraction", Vector3.ZERO)
 	layout["enemy_spawns"] = (site.get("enemy_spawns", []) as Array).duplicate()
 	layout["reinforcement_spawns"] = (site.get("reinforcement_spawns", []) as Array).duplicate()
+	var assault_def: Dictionary = mission_def.get("assault", {}) if typeof(mission_def.get("assault", {})) == TYPE_DICTIONARY else {}
+	var site_objectives: Array = site.get("objectives", [])
+	var assault_position: Vector3 = point_to_vec3(assault_def.get("position", []))
+	if assault_position == Vector3.ZERO and not site_objectives.is_empty():
+		assault_position = site_objectives[0]
+	var garrison_positions := points_to_vec3_list(assault_def.get("garrison_positions", []))
+	if garrison_positions.is_empty():
+		garrison_positions = (site.get("enemy_spawns", []) as Array).duplicate()
+	var defense_def: Dictionary = mission_def.get("defense", {}) if typeof(mission_def.get("defense", {})) == TYPE_DICTIONARY else {}
+	var defense_waves: Array = []
+	for raw_wave in defense_def.get("waves", []):
+		var wave_size := int(raw_wave)
+		if wave_size > 0:
+			defense_waves.append(wave_size)
+	var wave_spawns: Array = []
+	for raw_pos in site.get("enemy_spawns", []):
+		wave_spawns.append(raw_pos)
+	for raw_reinforce in site.get("reinforcement_spawns", []):
+		if not wave_spawns.has(raw_reinforce):
+			wave_spawns.append(raw_reinforce)
+	var extraction_position: Vector3 = site.get("extraction", Vector3.ZERO)
+	var gameplay_objective_positions: Array = [assault_position, extraction_position]
+	layout["assault_enabled"] = not assault_def.is_empty()
+	layout["assault_position"] = assault_position
+	layout["assault_radius"] = maxf(4.0, float(assault_def.get("radius", 22.0)))
+	layout["assault_label"] = str(assault_def.get("label", ""))
+	layout["garrison_positions"] = garrison_positions
+	layout["defense_waves"] = defense_waves
+	layout["defense_wave_delay"] = maxf(0.5, float(defense_def.get("wave_delay_seconds", 4.0)))
+	layout["defense_bonus_percent"] = clampf(float(defense_def.get("bonus_xp_percent", 0.0)), 0.0, 1.0)
+	layout["defense_label"] = str(defense_def.get("label", ""))
+	layout["defense_wave_spawns"] = wave_spawns
+	layout["assault_leash_radius"] = maxf(30.0, float(assault_def.get("leash_radius", 58.0)))
+	layout["gameplay_objective_positions"] = gameplay_objective_positions
 	layout["map_def"] = map_def
 	layout["mission_def"] = mission_def
 	return layout
@@ -361,6 +395,18 @@ static func fallback_legacy(mission_def: Dictionary = {}, era: String = "wwii", 
 		"extraction_position": site["extraction"],
 		"enemy_spawns": site["enemy_spawns"],
 		"reinforcement_spawns": site["reinforcement_spawns"],
+		"assault_enabled": false,
+		"assault_position": site["objectives"][0] if not (site["objectives"] as Array).is_empty() else site["center"],
+		"assault_radius": 18.0,
+		"assault_label": "",
+		"garrison_positions": site["enemy_spawns"],
+		"defense_waves": [],
+		"defense_wave_delay": 4.0,
+		"defense_bonus_percent": 0.0,
+		"defense_label": "",
+		"defense_wave_spawns": site["enemy_spawns"] + site["reinforcement_spawns"],
+		"assault_leash_radius": 58.0,
+		"gameplay_objective_positions": [site["objectives"][0], site["extraction"]],
 		"map_def": {},
 		"mission_def": mission_def,
 	}

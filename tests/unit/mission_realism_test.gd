@@ -354,7 +354,7 @@ func test_objective_and_extraction_markers_are_muted():
 	GameState.start_mission(ContractData.new("realism_test_contract", "wwii", false, 1.0))
 	mission._build_objectives()
 	mission._build_extraction()
-	assert_eq(mission._objective_markers.size(), 3)
+	assert_eq(mission._objective_markers.size(), 2)
 	for marker in mission._objective_markers:
 		var spinner := (marker as Node3D).get_node_or_null("Spinner")
 		assert_is_not_null(spinner)

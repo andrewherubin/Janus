@@ -10,12 +10,10 @@
     "time_of_day": "dawn",
     "objective_template": [
       "capture",
-      "eliminate",
       "extract"
     ],
     "objective_descriptions": [
       "Seize the village square and radio post",
-      "Clear the German patrol at the orchard farm",
       "Reach the east village extraction lane"
     ],
     "enemy_ids": [
@@ -23,7 +21,84 @@
       "german_soldier",
       "german_sergeant",
       "german_soldier"
-    ]
+    ],
+    "assault": {
+      "label": "Seize the village square and radio post",
+      "position": [
+        -330.4,
+        291.2
+      ],
+      "radius": 22.0,
+      "leash_radius": 56.0,
+      "garrison_positions": [
+        [
+          -319.4,
+          291.2
+        ],
+        [
+          -322.6,
+          299.0
+        ],
+        [
+          -330.4,
+          280.2
+        ],
+        [
+          -322.6,
+          283.4
+        ],
+        [
+          -315.6,
+          297.3
+        ],
+        [
+          -324.2,
+          306.0
+        ],
+        [
+          -336.5,
+          306.0
+        ],
+        [
+          -345.2,
+          297.4
+        ],
+        [
+          -345.2,
+          285.1
+        ],
+        [
+          -336.6,
+          276.4
+        ],
+        [
+          -315.6,
+          285.0
+        ],
+        [
+          -315.5,
+          306.0
+        ],
+        [
+          -330.3,
+          312.2
+        ],
+        [
+          -345.2,
+          306.1
+        ]
+      ]
+    },
+    "defense": {
+      "label": "Hold the village square against the German counterattack",
+      "waves": [
+        4,
+        5,
+        6
+      ],
+      "wave_delay_seconds": 4.0,
+      "bonus_xp_percent": 0.25
+    }
   },
   "wwii_strongpoint": {
     "id": "wwii_strongpoint",
@@ -36,12 +111,10 @@
     "time_of_day": "day",
     "objective_template": [
       "capture",
-      "eliminate",
       "extract"
     ],
     "objective_descriptions": [
-      "Take the forward trench outpost below the hill",
-      "Storm the bunker strongpoint and machine-gun nest",
+      "Storm the forward trench outpost below Hill 214",
       "Reach the south slope extraction lane"
     ],
     "enemy_ids": [
@@ -50,7 +123,84 @@
       "german_sergeant",
       "german_soldier",
       "german_machine_gunner"
-    ]
+    ],
+    "assault": {
+      "label": "Storm the forward trench outpost below Hill 214",
+      "position": [
+        -134.4,
+        -302.4
+      ],
+      "radius": 22.0,
+      "leash_radius": 56.0,
+      "garrison_positions": [
+        [
+          -123.4,
+          -302.4
+        ],
+        [
+          -126.6,
+          -294.6
+        ],
+        [
+          -134.4,
+          -291.4
+        ],
+        [
+          -145.4,
+          -302.4
+        ],
+        [
+          -142.2,
+          -310.2
+        ],
+        [
+          -134.4,
+          -313.4
+        ],
+        [
+          -126.6,
+          -310.2
+        ],
+        [
+          -119.6,
+          -296.3
+        ],
+        [
+          -128.2,
+          -287.6
+        ],
+        [
+          -140.5,
+          -287.6
+        ],
+        [
+          -149.2,
+          -296.2
+        ],
+        [
+          -149.2,
+          -308.5
+        ],
+        [
+          -140.6,
+          -317.2
+        ],
+        [
+          -128.3,
+          -317.2
+        ]
+      ]
+    },
+    "defense": {
+      "label": "Hold the trench outpost against the German counterattack",
+      "waves": [
+        4,
+        5,
+        6
+      ],
+      "wave_delay_seconds": 4.0,
+      "bonus_xp_percent": 0.25
+    }
   },
   "wwii_supply_raid": {
     "id": "wwii_supply_raid",
@@ -63,12 +213,10 @@
     "time_of_day": "dusk",
     "objective_template": [
       "capture",
-      "eliminate",
       "extract"
     ],
     "objective_descriptions": [
       "Seize the depot gate and rail siding",
-      "Clear the German artillery park crews",
       "Reach the south siding extraction lane"
     ],
     "enemy_ids": [
@@ -76,7 +224,84 @@
       "german_sergeant",
       "german_soldier",
       "german_machine_gunner"
-    ]
+    ],
+    "assault": {
+      "label": "Seize the depot gate and rail siding",
+      "position": [
+        302.4,
+        -347.2
+      ],
+      "radius": 22.0,
+      "leash_radius": 56.0,
+      "garrison_positions": [
+        [
+          313.4,
+          -347.2
+        ],
+        [
+          310.2,
+          -339.4
+        ],
+        [
+          302.4,
+          -336.2
+        ],
+        [
+          294.6,
+          -339.4
+        ],
+        [
+          291.4,
+          -347.2
+        ],
+        [
+          294.6,
+          -355.0
+        ],
+        [
+          302.4,
+          -358.2
+        ],
+        [
+          310.2,
+          -355.0
+        ],
+        [
+          317.2,
+          -341.1
+        ],
+        [
+          308.6,
+          -332.4
+        ],
+        [
+          296.3,
+          -332.4
+        ],
+        [
+          287.6,
+          -341.0
+        ],
+        [
+          287.6,
+          -353.3
+        ],
+        [
+          296.2,
+          -362.0
+        ]
+      ]
+    },
+    "defense": {
+      "label": "Hold the depot gate against the German counterattack",
+      "waves": [
+        4,
+        5,
+        6
+      ],
+      "wave_delay_seconds": 4.0,
+      "bonus_xp_percent": 0.25
+    }
   },
   "wwii_woodland_ambush": {
     "id": "wwii_woodland_ambush",
@@ -89,12 +314,10 @@
     "time_of_day": "dawn",
     "objective_template": [
       "capture",
-      "eliminate",
       "extract"
     ],
     "objective_descriptions": [
-      "Seize the farmstead courtyard by the bridge",
-      "Clear the German ambush in the woodland belt",
+      "Seize the woodland belt and creek bridge approach",
       "Reach the south meadow extraction lane"
     ],
     "enemy_ids": [
@@ -102,6 +325,83 @@
       "german_machine_gunner",
       "german_soldier",
       "german_sergeant"
-    ]
+    ],
+    "assault": {
+      "label": "Seize the woodland belt and creek bridge approach",
+      "position": [
+        408.8,
+        324.8
+      ],
+      "radius": 22.0,
+      "leash_radius": 56.0,
+      "garrison_positions": [
+        [
+          419.8,
+          324.8
+        ],
+        [
+          416.6,
+          332.6
+        ],
+        [
+          408.8,
+          335.8
+        ],
+        [
+          401.0,
+          332.6
+        ],
+        [
+          397.8,
+          324.8
+        ],
+        [
+          401.0,
+          317.0
+        ],
+        [
+          408.8,
+          313.8
+        ],
+        [
+          423.6,
+          330.9
+        ],
+        [
+          415.0,
+          339.6
+        ],
+        [
+          402.7,
+          339.6
+        ],
+        [
+          394.0,
+          331.0
+        ],
+        [
+          394.0,
+          318.7
+        ],
+        [
+          402.6,
+          310.0
+        ],
+        [
+          414.9,
+          310.0
+        ]
+      ]
+    },
+    "defense": {
+      "label": "Hold the woodland bridge approach against the German counterattack",
+      "waves": [
+        4,
+        5,
+        6
+      ],
+      "wave_delay_seconds": 4.0,
+      "bonus_xp_percent": 0.25
+    }
   }
 }
