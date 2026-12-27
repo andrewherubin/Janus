@@ -27,6 +27,12 @@ DEFAULT_PROJECTILE_LIFETIME = 1.2
 DEFAULT_PROJECTILE_RANGE = 360.0
 PROJECTILE_EPSILON = 1.0e-9
 GROUND_HIT_ITERATIONS = 24
+FIRE_MODE_SINGLE = "single"
+FIRE_MODE_BURST = "burst"
+FIRE_MODE_AUTO = "auto"
+VALID_FIRE_MODES: Tuple[str, ...] = (FIRE_MODE_SINGLE, FIRE_MODE_BURST, FIRE_MODE_AUTO)
+DEFAULT_RESERVE_MAGAZINES = 3
+DEFAULT_BURST_ROUNDS = 3
 
 ZONE_MULTIPLIERS: Dict[str, float] = {
     "head": HEADSHOT_MULTIPLIER,
@@ -54,6 +60,7 @@ WEAPON_PARAM_DEFAULTS: Dict[str, Any] = {
     "falloff_min": 0.6,
     "pellet_count": 1,
     "automatic": False,
+    "burst_rounds": DEFAULT_BURST_ROUNDS,
     "bullet_speed": DEFAULT_BULLET_SPEED,
     "bullet_gravity": DEFAULT_BULLET_GRAVITY,
     "bullet_drag": DEFAULT_BULLET_DRAG,
@@ -79,18 +86,49 @@ def weapon_params(config: Dict[str, Any]) -> Dict[str, Any]:
         "fire_rate": float(config.get("fire_rate", 0.25)),
         "reload_time": float(config.get("reload_time", 1.5)),
         "magazine_size": int(config.get("magazine_size", 8)),
+        "reserve_ammo": int(
+            config.get("reserve_ammo", int(config.get("magazine_size", 8)) * DEFAULT_RESERVE_MAGAZINES)
+        ),
         "damage_min": int(config.get("damage_min", 20)),
         "damage_max": int(config.get("damage_max", 30)),
     }
     for key, default in WEAPON_PARAM_DEFAULTS.items():
         value = config.get(key, default)
-        if key in ("pellet_count", "magazine_size"):
+        if key in ("pellet_count", "magazine_size", "burst_rounds"):
             out[key] = max(1, int(value))
         elif key == "automatic":
             out[key] = bool(value)
         else:
             out[key] = float(value)
     return out
+
+
+def weapon_fire_modes(config: Dict[str, Any]) -> List[str]:
+    """Normalize data-driven selectable fire modes; default from automatic flag."""
+    raw = config.get("fire_modes")
+    modes: List[str] = []
+    if isinstance(raw, (list, tuple)):
+        for item in raw:
+            mode = str(item)
+            if mode in VALID_FIRE_MODES and mode not in modes:
+                modes.append(mode)
+    if not modes:
+        modes = [FIRE_MODE_AUTO] if bool(config.get("automatic", False)) else [FIRE_MODE_SINGLE]
+    return modes
+
+
+def reload_result(ammo_in_mag: int, magazine_size: int, reserve_ammo: int) -> Dict[str, int]:
+    """Partial magazine reload: move up to the missing rounds from reserve."""
+    mag = max(1, int(magazine_size))
+    current = max(0, min(mag, int(ammo_in_mag)))
+    reserve = max(0, int(reserve_ammo))
+    needed = mag - current
+    loaded = min(needed, reserve)
+    return {
+        "ammo_in_mag": current + loaded,
+        "reserve_ammo": reserve - loaded,
+        "loaded": loaded,
+    }
 
 
 def clamp(value: float, low: float, high: float) -> float:

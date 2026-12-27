@@ -21,6 +21,15 @@ const AIM_DELAY_BASE := 0.62
 const AIM_DELAY_STEP := 0.07
 const MIN_EFFECTIVE_RANGE := 12.0
 const MAX_EFFECTIVE_RANGE := 26.0
+const HIT_FLINCH_BASE := 0.18
+const HIT_FLINCH_HEAD := 0.26
+const HIT_FLINCH_LIMB := 0.21
+const HIT_STAGGER_SECONDS := 0.22
+const SUPPRESSION_BASE_SECONDS := 1.9
+const SUPPRESSION_MAX_SECONDS := 3.8
+const WHIZ_BY_RADIUS := 1.9
+const WHIZ_BY_EVENT_COOLDOWN := 0.35
+const WHIZ_BY_TEXT := "Whiz-by - keep your head down!"
 
 
 static func effective_range(attack_range: float) -> float:
@@ -102,3 +111,41 @@ static func resolve_shot(
 		"chance": chance,
 		"damage": scaled_damage(base_damage, distance, attack_range) if hit else 0,
 	}
+
+
+static func hit_flinch_seconds(zone: String) -> float:
+	if zone == "head":
+		return HIT_FLINCH_HEAD
+	if zone == "arm" or zone == "leg":
+		return HIT_FLINCH_LIMB
+	return HIT_FLINCH_BASE
+
+
+static func suppression_seconds(zone: String, damage: int) -> float:
+	var base := SUPPRESSION_BASE_SECONDS + clampf(float(maxi(0, damage)) * 0.02, 0.0, 1.2)
+	if zone == "head":
+		base += 0.4
+	elif zone == "arm" or zone == "leg":
+		base -= 0.2
+	return clampf(base, 0.8, SUPPRESSION_MAX_SECONDS)
+
+
+static func miss_target(target: Vector3, dir_flat: Vector3, enemy_index: int) -> Dictionary:
+	var side := Vector3(-dir_flat.z, 0.0, dir_flat.x)
+	if side.length() < 0.01:
+		side = Vector3.RIGHT
+	side = side.normalized()
+	var phase := float(absi(enemy_index))
+	var side_sign := 1.0 if cos(phase * 0.9) >= 0.0 else -1.0
+	var lateral := 0.55 + 0.35 * absf(cos(phase * 1.7))
+	var point := target + side * lateral * side_sign + Vector3.UP * 0.35
+	return {
+		"point": point,
+		"side": side * side_sign,
+		"lateral": lateral,
+		"whiz": point.distance_to(target) <= WHIZ_BY_RADIUS + 1.0e-6,
+	}
+
+
+static func whiz_by_feedback_ready(cooldown_remaining: float) -> bool:
+	return cooldown_remaining <= 0.0
