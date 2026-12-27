@@ -88,15 +88,15 @@ func _build_ui() -> void:
 		"Tune audio, aim, display, accessibility and rebind keys. Stored in your local profile only."
 	)
 	var header_right := header["right"] as HBoxContainer
-	var hub_btn := UITheme.make_button("Back to Hub", "secondary", Vector2(118.0, 38.0))
+	var hub_btn := UITheme.make_button("Back to Command", "secondary", Vector2(136.0, 38.0))
 	hub_btn.name = "BackToHubButton"
-	hub_btn.tooltip_text = "Return to the Hub roster."
-	hub_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://game/src/ui/hub.tscn"))
+	hub_btn.tooltip_text = "Return to the tabbed command post."
+	hub_btn.pressed.connect(func() -> void: UITheme.change_scene(self, "res://game/src/ui/hub.tscn"))
 	header_right.add_child(hub_btn)
 	var menu_top_btn := UITheme.make_button("Main Menu", "ghost", Vector2(94.0, 38.0))
 	menu_top_btn.name = "MainMenuButton"
 	menu_top_btn.tooltip_text = "Return to the main menu."
-	menu_top_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://game/src/ui/boot.tscn"))
+	menu_top_btn.pressed.connect(func() -> void: UITheme.change_scene(self, "res://game/src/ui/boot.tscn"))
 	header_right.add_child(menu_top_btn)
 
 	var body := HBoxContainer.new()
@@ -338,16 +338,16 @@ func _build_ui() -> void:
 	save_btn.pressed.connect(_save)
 	actions.add_child(save_btn)
 
-	var back_btn := UITheme.make_button("Back to Hub", "secondary", Vector2(130.0, 38.0))
+	var back_btn := UITheme.make_button("Back to Command", "secondary", Vector2(142.0, 38.0))
 	back_btn.name = "BackToHubFooterButton"
-	back_btn.tooltip_text = "Return to the Hub roster."
-	back_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://game/src/ui/hub.tscn"))
+	back_btn.tooltip_text = "Return to the tabbed command post."
+	back_btn.pressed.connect(func() -> void: UITheme.change_scene(self, "res://game/src/ui/hub.tscn"))
 	actions.add_child(back_btn)
 
 	var menu_btn := UITheme.make_button("Main Menu", "ghost", Vector2(110.0, 38.0))
 	menu_btn.name = "MainMenuFooterButton"
 	menu_btn.tooltip_text = "Return to the main menu."
-	menu_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://game/src/ui/boot.tscn"))
+	menu_btn.pressed.connect(func() -> void: UITheme.change_scene(self, "res://game/src/ui/boot.tscn"))
 	actions.add_child(menu_btn)
 	UITheme.play_entrance(root, 0.0, 0.18)
 
@@ -554,4 +554,4 @@ func _input(event: InputEvent) -> void:
 					get_viewport().set_input_as_handled()
 				return
 	if event.is_action_pressed("ui_cancel"):
-		get_tree().change_scene_to_file("res://game/src/ui/hub.tscn")
+		UITheme.change_scene(self, "res://game/src/ui/hub.tscn")

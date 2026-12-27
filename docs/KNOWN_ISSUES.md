@@ -20,9 +20,21 @@ playable solo and over local ENet LAN, but the following gaps are known.
   ambient beds are global layers rather than placed emitters, and **manual
   listening/spatialization/mix QA is still pending**.
 - **Onboarding/tutorial:** a skippable 9-step first-run Field Manual overlay
-  (replayable from Boot/Hub/mission pause) and in-mission contextual hints are
-  included; there is no separate guided 3D training range and manual onboarding
-  visual QA is still pending.
+  (replayable from Boot/Command Post/mission pause) and in-mission contextual
+  hints are included; there is no separate guided 3D training range and manual
+  onboarding visual QA is still pending.
+- **Command Post UI / loading transition:** the tabbed command shell (Deploy/
+  Mercenaries/Recruit/Contracts/Armory/Multiplayer), platform bays, 3-candidate
+  recruit flow, custom Cotentin contracts map, era appearance presets and
+  loading screen are implemented and GDScript-tested with local Forward+
+  1600x900/1280x720 layout probes; manual visual/focus/contrast QA at
+  1280x720/1920x1080, high-contrast/reduced-motion review of every tab,
+  reference-hardware hidden-tab/loading performance checks, slow-disk timeout
+  checks and a real 2-PC LAN start through loading are still pending.
+- **Mercenary customization/economy:** the Mercenaries/Armory tabs support
+  class weapon equip/clear and era uniform/helmet/class-kit appearance presets
+  only; there is no inventory, skill tree, specialization selection or economy
+  (the UI shows an explicit early-build depth note and no signing fee).
 - **Settings/accessibility:** Settings persists Master/Music/SFX/Ambient/UI
   volume sliders + live preview + mute-all, mouse sensitivity, invert-Y, FOV
   (65-100, ADS-scaled), fullscreen, VSync, high-contrast UI, reduced motion
@@ -33,10 +45,16 @@ playable solo and over local ENet LAN, but the following gaps are known.
   visual/accessibility QA.
 - **Enemy AI:** local enemies use deterministic bounded aggro/leash,
   aim-telegraph ranged attacks with accuracy/burst rules, data-driven
-  infantry/leader/gunner roles, perception states, local cover peek/advance,
-  regroup/withdraw, suppression, flanking nudges and counterattack waves.
-  There is no NavMesh/pathfinding, multi-unit squad pathing, destructible
-  cover, enemy projectile ballistics, or full patrol tables yet.
+  infantry/leader/gunner roles, progressive discovery/suspicion/alert/engage/
+  search awareness (LOS/FOV/distance/stance/motion/muzzle-flash/hearing),
+  deterministic fireteams of 3-4 with shared contact callouts, bounding overwatch
+  swaps, support suppression, flanking pincers, regroup/withdraw, `?`/`!`
+  awareness cues, bounded accel/decel/turn-rate/grounding/spacing movement and
+  counterattack waves; rigged weapons are held body-relative via two-bone arm IK
+  with distance-driven blended walk/run animation. There is no NavMesh/full
+  pathfinding, squad path planning, destructible cover, enemy projectile
+  ballistics, or full patrol tables yet; manual playtest/balance and visual QA
+  remain pending.
 - **Combat rules parity:** projectiles/body zones/falloff/armor and
   host-authoritative fire/reload validation exist, and runtime co-op revive
   enforces the canonical Support-only class check, 25-health reviver cost,
@@ -49,7 +67,9 @@ playable solo and over local ENet LAN, but the following gaps are known.
 - **Equipment/economy:** no inventory, requisition/currency, loot rewards, or
   equipment mission effects. Specializations currently grant documented
   stacking +5%/+10% mission-XP bonuses with unlock visibility only; there is
-  no specialization selection UI or active ability yet.
+  no specialization selection UI or active ability yet. Armory equips/clears
+  the class-default weapon only and mission ignores meaningful equipment
+  choices; appearance presets persist locally.
 - **Objectives/content:** four WWII contracts exist across four large,
   fictionally compressed historically inspired POIs (Sainte-Mère-Église town
   square, Pointe du Hoc battery ridge, Vire rail marshalling yard, La Fière
@@ -91,6 +111,10 @@ playable solo and over local ENet LAN, but the following gaps are known.
   layer at extreme grazing close-ups, simplified boxy bunker/rail procedural
   geometry, flat procedural water shading up close, and simplified terrain/field
   material variation.
+  Menu platform previews render statically with `UPDATE_ONCE` on change and
+  hidden tabs disable preview viewports; reference-GPU menu/loading profiling,
+  manual visual/focus/contrast QA of the new tabs/contracts map/loading,
+  slow-disk timeout and a real 2-PC LAN start through loading remain pending.
 - **Save/profile management:** single local profile policy only; atomic
   writes/automatic backup recovery and the in-game `Profile / Saves &
   Diagnostics` screen (paths, load status, backup restore, new/delete profile,

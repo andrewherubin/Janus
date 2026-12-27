@@ -36,7 +36,7 @@ user-facing gaps are in `docs/KNOWN_ISSUES.md`.
 | AUD-11 updater gaps | **Substantially addressed; manual smoke pending** | Hidden-window async check/apply/relaunch, progress/status/stale-timeout handling, versioned release ZIP+manifest+`SHA256SUMS.txt`, updater/installer checksum+manifest verification, backup/rollback of overwritten files, dirty-git guard/`-Force`, no `git reset --hard`, documented main-archive fallback with warning, local saves untouched. Pending: real published release asset, clean-PC install and installed-copy self-update/relaunch/rollback smoke, uninstall/repair (V1-090 done; V1-091..094 partial). |
 | AUD-12 distribution/save/recovery polish | **Partial** | Deterministic release builder/verifier + installer/updater release consumption + rebuilt `site/Janus-Setup.exe`; truth-first site/download docs; local `tools/playtest_check.py save/release/checks/checklist`, save backup/recovery; in-game Profile / Saves & Diagnostics (paths, load status, backup restore, new/delete profile, tutorial re-arm, local diagnostics JSON export, recent journal) and single-profile policy. **Missing:** published release assets, clean-PC install/uninstall/repair smoke, installed-copy self-update smoke, measured min-spec/perf baseline (V1-091..093/095 partial; V1-068 docs done). |
 | AUD-13 mission.gd monolith | **Partial** | Data/terrain/layout/runtime helper modules exist (`ContentService`, `MissionLayout`, `TerrainHeight`, `BattlefieldRuntime`, asset libraries), but `game/src/ui/mission.gd` is still ~11.1k lines and owns world/site/combat/net/HUD glue (V1-018 open). |
-| AUD-14 QA/CI/test gaps | **Partial** | Strong Python pytest (629 tests, 96.66% branch coverage gate) + deterministic harness + GDScript suite (414 tests/50 files incl. audio/settings/combat/revive-parity/onboarding/map-grounding) + real headless ENet lobby/mission smokes + structural asset/world/perf-budget tests + release build/verify + Windows `windows-scripts` CI job (PowerShell parse, installer compile, tool tests incl. Windows updater fixture rollback/fallback) + local QA helper. **Missing:** GDScript lint/format/coverage tooling, gameplay input replay, long-session soak/memory checks, measured frame-time/GPU baseline, manual 2-PC LAN/GPU/audio/visual QA (V1-027/086/096/097/099 open/partial). |
+| AUD-14 QA/CI/test gaps | **Partial** | Strong Python pytest (636 tests, 96.49% branch coverage gate) + deterministic harness + GDScript suite (429 tests/52 files incl. audio/settings/combat/fireteam-AI/revive-parity/onboarding/map-grounding + real headless ENet lobby/mission smokes + structural asset/world/perf-budget tests + release build/verify + Windows `windows-scripts` CI job (PowerShell parse, installer compile, tool tests incl. Windows updater fixture rollback/fallback) + local QA helper. **Missing:** GDScript lint/format/coverage tooling, gameplay input replay, long-session soak/memory checks, measured frame-time/GPU baseline, manual 2-PC LAN/GPU/audio/visual QA (V1-027/086/096/097/099 open/partial). |
 | AUD-15 doc drift | **Mostly fixed in docs; residual code comments** | README/V1_AUDIT/V1_BACKLOG/CURRENT_STATE/CHANGE_MAP/COMMANDS/NET_SMOKE/PLAYTEST/KNOWN_ISSUES/RELEASE_* and site refreshed truthfully; `CURRENT_STATE` no longer claims Cold War/Modern. Residual stale comments in `mission.gd` ("skeleton") and `session_net.gd` ("not implemented") plus stale design-doc status headers remain for code/doc owners (V1-002 stays open until fixed). |
 
 **Current baseline snapshot (2026-12-27):** Python rules/loaders/save/net/app
@@ -44,14 +44,14 @@ core + parity fixtures/coverage gate; Godot 4.8 client with Boot/Hub/Armory/
 Lobby/Mission/Results/Settings (+ Profile/Saves & Diagnostics, Field Manual),
 4 WWII missions on shared 2 km historically inspired elevation map/POIs with
 weather/environment assets/41 enterable buildings/ambient battle, real projectile combat + fire modes/reserve reloads
-+ role/perception/cover/suppression AI, local saves/backups, contracts/rewards/
++ progressive discovery/fireteam/suppression AI + body-relative rigged weapon grip, local saves/backups, contracts/rewards/
 XP/unlock loop, ENet lobby+mission smokes; synthetic generated audio pass +
 pooled 2D/3D audio manager + persisted audio/video/accessibility/keybind
 settings; versioned release build/verify + verified updater/installer release
 flow with rollback/fallback; local QA/save diagnostics tool + truth docs/site.
 Not yet complete: recorded foley/VO and manual listening QA, separate 3D
 training range, remaining settings depth (resolution/quality/UI scale/subtitle
-style/full axis/gamepad), NavMesh/squad pathing/destructible cover/enemy
+style/full axis/gamepad), NavMesh/squad path planning/destructible cover/enemy
 projectile ballistics, equipment economy, additional objective kinds, full
 co-op replication/reconnect, real 2-PC LAN sign-off, clean-PC installer/update
 smoke, reference-GPU performance/visual QA, long-running soak/input replay.

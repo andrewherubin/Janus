@@ -19,6 +19,9 @@ var mission_reward_claimed: bool = false
 var selected_merc_uuid: String = ""
 var last_save_ok: bool = true
 var last_save_message: String = ""
+var recruit_candidates: Array[MercenaryData] = []
+const RECRUIT_CANDIDATE_COUNT: int = 3
+var shell_tab_request: String = ""
 
 
 func _ready() -> void:
@@ -363,6 +366,7 @@ func recruit_merc(preferred_class: String = "", seed_override: int = -1) -> Merc
 	var merc_seed := int(rng.randi() & 0x7FFFFFFF)
 	var merc := RosterRules.recruit_merc(merc_seed, 1, class_type, _used_merc_names(), _used_merc_callsigns())
 	roster.append(merc)
+	recruit_candidates.clear()
 	if selected_merc_uuid == "":
 		selected_merc_uuid = merc.merc_uuid
 	_ensure_selection_valid()
@@ -371,11 +375,93 @@ func recruit_merc(preferred_class: String = "", seed_override: int = -1) -> Merc
 	return merc
 
 
+func roll_recruit_candidates(seed_override: int = -1, count: int = RECRUIT_CANDIDATE_COUNT) -> Array[MercenaryData]:
+	var total := clampi(count, 1, 6)
+	if seed_override >= 0:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = int(seed_override)
+		return _build_recruit_candidates(rng, total)
+	var rng_random := RandomNumberGenerator.new()
+	rng_random.randomize()
+	return _build_recruit_candidates(rng_random, total)
+
+
+func _build_recruit_candidates(rng: RandomNumberGenerator, count: int) -> Array[MercenaryData]:
+	var classes := ["vanguard", "marksman", "support", "specialist"]
+	var used_names := _used_merc_names()
+	var used_callsigns := _used_merc_callsigns()
+	recruit_candidates.clear()
+	for _i in range(count):
+		var class_type := str(classes[rng.randi_range(0, classes.size() - 1)])
+		var merc_seed := int(rng.randi() & 0x7FFFFFFF)
+		var candidate := RosterRules.recruit_merc(merc_seed, 1, class_type, used_names, used_callsigns)
+		if candidate == null:
+			continue
+		used_names.append(candidate.name)
+		used_callsigns.append(candidate.callsign)
+		recruit_candidates.append(candidate)
+	return recruit_candidates.duplicate()
+
+
+func ensure_recruit_candidates(seed_override: int = -1) -> Array[MercenaryData]:
+	if recruit_candidates.size() < RECRUIT_CANDIDATE_COUNT:
+		return roll_recruit_candidates(seed_override, RECRUIT_CANDIDATE_COUNT)
+	return recruit_candidates.duplicate()
+
+
+func refresh_recruit_candidates(seed_override: int = -1) -> Array[MercenaryData]:
+	return roll_recruit_candidates(seed_override, RECRUIT_CANDIDATE_COUNT)
+
+
+func recruit_candidate(index: int) -> MercenaryData:
+	if roster.size() >= 3:
+		return null
+	if index < 0 or index >= recruit_candidates.size():
+		return null
+	var merc: MercenaryData = recruit_candidates[index]
+	roster.append(merc)
+	recruit_candidates.clear()
+	selected_merc_uuid = merc.merc_uuid
+	_ensure_selection_valid()
+	_clear_last_reward_summary()
+	save()
+	return merc
+
+
+func customize_merc_appearance(merc_uuid: String, field: String, value: String, persist: bool = true) -> bool:
+	if not field in ["uniform_palette", "helmet_variant", "gear_variant"]:
+		return false
+	if not IdentityRules.is_valid_field(field, value):
+		return false
+	for merc in roster:
+		if merc.merc_uuid != merc_uuid:
+			continue
+		merc.set(field, value)
+		IdentityRules.ensure_identity(merc)
+		if persist:
+			save()
+		return true
+	return false
+
+
+func request_shell_tab(tab: String) -> void:
+	shell_tab_request = tab
+
+
+func consume_shell_tab_request(default_tab: String = "deploy") -> String:
+	var requested := shell_tab_request.strip_edges().to_lower()
+	shell_tab_request = ""
+	if requested in ["deploy", "mercenaries", "recruit", "contracts", "armory", "multiplayer"]:
+		return requested
+	return default_tab
+
+
 func _hydrate_from_profile() -> void:
 	_ensure_save_service()
 	if typeof(profile.get("profile")) != TYPE_DICTIONARY:
 		profile = save_service.default_profile() if save_service != null else default_profile_fallback()
 	roster.clear()
+	recruit_candidates.clear()
 	var p: Dictionary = profile["profile"]
 	if str(p.get("era_pref", "")) == "":
 		p["era_pref"] = "wwii"
@@ -550,6 +636,8 @@ func _captured_settings(source_profile: Dictionary) -> Dictionary:
 
 func _reset_runtime_profile_state() -> void:
 	roster.clear()
+	recruit_candidates.clear()
+	shell_tab_request = ""
 	selected_merc_uuid = ""
 	player_xp = 0
 	player_level = 1

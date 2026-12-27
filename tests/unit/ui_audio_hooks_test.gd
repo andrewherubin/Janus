@@ -38,6 +38,8 @@ func before_each() -> void:
 	GameState.last_reward_summary = {}
 	GameState.mission_reward_claimed = false
 	GameState.roster.clear()
+	GameState.recruit_candidates.clear()
+	GameState.shell_tab_request = ""
 	var first := RosterRules.recruit_merc(921, 2, "vanguard")
 	var second := RosterRules.recruit_merc(922, 1, "support")
 	GameState.roster.append(first)
@@ -61,6 +63,8 @@ func after_each() -> void:
 	AudioManager.update_ambient({}, true)
 	AudioManager.reset_play_stats()
 	GameState.roster.clear()
+	GameState.recruit_candidates.clear()
+	GameState.shell_tab_request = ""
 	for merc in _saved_roster:
 		GameState.roster.append(merc)
 	GameState.selected_merc_uuid = _saved_selected
@@ -113,30 +117,37 @@ func test_boot_screen_buttons_wire_hover_and_press_sounds():
 	boot.free()
 
 
-func test_hub_screen_plays_hover_and_safe_class_press_sounds():
+func test_shell_screen_plays_hover_and_safe_tab_press_sounds():
 	var hub: Control = (load("res://game/src/ui/hub.tscn") as PackedScene).instantiate() as Control
 	hub.call("_ready")
-	var favorite := _button(hub, "ArmoryButton")
-	_assert_wired(favorite, "ui_confirm")
+	var lock_btn := _button(hub, "DeployLockButton")
+	_assert_wired(lock_btn, "ui_confirm")
 	var settings_btn := _button(hub, "SettingsButton")
 	_assert_wired(settings_btn, "ui_click")
-	var class_btn := _button(hub, "ClassButton_marksman")
+	var tab_recruit := _button(hub, "Tab_recruit")
+	_assert_wired(tab_recruit, "ui_click")
+	var tab_deploy := _button(hub, "Tab_deploy")
+	_assert_wired(tab_deploy, "ui_confirm")
 	AudioManager.reset_play_stats()
-	class_btn.mouse_entered.emit()
+	var expected := str(tab_recruit.get_meta("ui_sound", "ui_click"))
+	tab_recruit.mouse_entered.emit()
 	assert_eq(AudioManager.play_counts.get("ui_hover", 0), 1)
-	class_btn.pressed.emit()
-	var expected := str(class_btn.get_meta("ui_sound", "ui_click"))
-	assert_greater(int(AudioManager.play_counts.get(expected, 0)), 0, "pressing a class card plays its click sound")
+	tab_recruit.pressed.emit()
+	assert_greater(int(AudioManager.play_counts.get(expected, 0)), 0, "pressing a tab plays its click sound")
 	assert_true(AudioRules.ALL_SOUNDS.has(expected))
 	hub.free()
 
 
-func test_armory_screen_plays_hover_and_equip_press_sounds():
-	var armory: Control = (load("res://game/src/ui/armory.tscn") as PackedScene).instantiate() as Control
+func test_shell_armory_equip_controls_play_hover_and_press_sounds():
+	var armory: Control = (load("res://game/src/ui/hub.tscn") as PackedScene).instantiate() as Control
 	armory.call("_ready")
-	var back_btn := _button(armory, "BackToHubButton")
-	_assert_wired(back_btn, "ui_back")
+	_button(armory, "DeployLockButton").pressed.emit()
+	_button(armory, "ContractLockButton").pressed.emit()
+	assert_eq(armory.get("_active_tab"), "armory")
+	var deploy_btn := _button(armory, "DeployButton")
+	_assert_wired(deploy_btn, "ui_confirm")
 	var equip := _button(armory, "EquipButton")
+	_assert_wired(equip, "ui_click")
 	AudioManager.reset_play_stats()
 	equip.mouse_entered.emit()
 	assert_eq(AudioManager.play_counts.get("ui_hover", 0), 1)

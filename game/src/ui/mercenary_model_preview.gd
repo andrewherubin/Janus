@@ -40,6 +40,7 @@ var _dragging: bool = false
 var _last_mouse_x: float = 0.0
 var _auto_rotate: bool = false
 var _spin_speed: float = 20.0
+var _render_active: bool = true
 
 
 func _ready() -> void:
@@ -49,7 +50,46 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE if compact else Control.MOUSE_FILTER_STOP
 	ensure_built()
 	_rebuild_model()
-	set_process(true)
+	_update_processing()
+	_request_render()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED:
+		if _viewport == null:
+			return
+		if is_inside_tree() and not is_visible_in_tree():
+			_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		elif _render_active:
+			_request_render()
+
+
+func set_render_active(active: bool) -> void:
+	_render_active = active
+	if _viewport == null:
+		return
+	if not active:
+		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	elif not is_inside_tree() or is_visible_in_tree():
+		_request_render()
+
+
+func is_render_active() -> bool:
+	return _render_active
+
+
+func _request_render() -> void:
+	if _viewport == null or not _render_active:
+		return
+	if is_inside_tree() and not is_visible_in_tree():
+		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		return
+	_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+func _update_processing() -> void:
+	var keep_running := _merc != null and (_auto_rotate or _showcase_animation != "idle")
+	set_process(keep_running)
 
 
 func ensure_built() -> void:
@@ -72,7 +112,7 @@ func ensure_built() -> void:
 	_viewport.own_world_3d = true
 	_viewport.transparent_bg = false
 	_viewport.size = Vector2i(192, 224) if compact else Vector2i(420, 460)
-	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_viewport.msaa_3d = Viewport.MSAA_DISABLED
 	_viewport.gui_disable_input = true
 	_viewport.handle_input_locally = false
@@ -283,6 +323,8 @@ func set_merc(merc: MercenaryData) -> void:
 	_rebuild_model()
 	if _container != null:
 		_container.visible = merc != null
+	_update_processing()
+	_request_render()
 
 
 func get_merc() -> MercenaryData:
@@ -317,6 +359,8 @@ func set_showcase_animation(anim_name: String) -> void:
 	_showcase_animation = anim_name if anim_name in ["walk", "run", "idle"] else "idle"
 	if _character_actor != null:
 		_character_actor.advance_showcase(0.0, _showcase_animation)
+	_update_processing()
+	_request_render()
 
 
 func get_viewport_node() -> SubViewport:
@@ -353,6 +397,7 @@ func get_yaw_degrees() -> float:
 
 func set_auto_rotate(enabled: bool) -> void:
 	_auto_rotate = enabled
+	_update_processing()
 
 
 func rotate_by(delta_degrees: float) -> void:
@@ -363,6 +408,8 @@ func rotate_by(delta_degrees: float) -> void:
 func _apply_yaw() -> void:
 	if _model_root != null:
 		_model_root.rotation_degrees = Vector3(0.0, _yaw_deg, 0.0)
+		if _render_active:
+			_request_render()
 
 
 func _retain_surface_overrides(mesh_instance: MeshInstance3D) -> void:
@@ -380,8 +427,9 @@ func _process(delta: float) -> void:
 	if _auto_rotate:
 		_yaw_deg = fmod(_yaw_deg + _spin_speed * delta, 360.0)
 		_apply_yaw()
-	if _character_actor != null and _character_actor.is_valid_actor():
+	if _showcase_animation != "idle" and _character_actor != null and _character_actor.is_valid_actor():
 		_character_actor.advance_showcase(delta, _showcase_animation)
+		_request_render()
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -429,15 +477,18 @@ func _rebuild_model() -> void:
 	_model_root.rotation_degrees = Vector3(0.0, _yaw_deg, 0.0)
 	_stage.add_child(_model_root)
 	if _merc == null:
+		_request_render()
 		return
 	var rigged := _build_rigged_character(_model_root, _merc)
 	if not rigged.is_empty():
 		_character_actor = rigged.get("actor") as CharacterActor
 		_character_asset_id = str(rigged.get("asset_id", ""))
 		_use_models = true
+		_request_render()
 		return
 	var result := _build_character(_model_root, _merc)
 	_use_models = bool(result.get("use_models", false))
+	_request_render()
 
 
 func _build_rigged_character(parent: Node3D, merc: MercenaryData) -> Dictionary:

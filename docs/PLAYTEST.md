@@ -109,16 +109,24 @@ visual QA.
 On a fresh local profile Boot opens the skippable **Field Manual** (9 cards:
 company/era framing, move/look/jump/sprint/crouch, shoot/ADS with no reticle dot,
 reload/fire-mode, interact/optional defense, downed/revive/no regen, permadeath/roster
-cap, extraction, pause/help). It can be replayed from Boot, Hub and the mission
-pause menu and disabled with Don't show again. In mission, one-shot/cooldown
-contextual hints appear in the event feed when relevant. Boot/Hub **Profile /
-Saves & Diagnostics** shows local save/journal/backup paths, load status, backup
-recovery, New/Delete profile, tutorial re-arm and read-only diagnostics export.
+cap, extraction, pause/help). It can be replayed from Boot, the Command Post and
+the mission pause menu and disabled with Don't show again. In mission,
+one-shot/cooldown contextual hints appear in the event feed when relevant.
+Boot/Command Post **Profile / Saves & Diagnostics** shows local
+save/journal/backup paths, load status, backup recovery, New/Delete profile,
+tutorial re-arm and read-only diagnostics export.
 
-Boot -> Hub/recruit 3D mercenary -> Armory/contract/loadout -> Deploy ->
-mission briefing -> assault objectives (`capture` then `extract`) -> optional
-hold-`E` counterattack defense for +25% mission/player XP -> Results/debrief
--> Hub/next contract. Four WWII contracts bind to four large historically inspired POIs
+Boot -> **Command Post** (tabbed shell) **DEPLOY** (select mercenary on the
+platform bay, lock in) -> **CONTRACTS** (select a historical map pin / contract
+card and lock in) -> **ARMORY** (fit class weapon/kit, era appearance, review
+readiness and locked contract) -> **LOCK IN & DEPLOY** -> loading transition
+(progress/status while mission resources load) -> mission briefing -> assault
+objectives (`capture` then `extract`) -> optional hold-`E` counterattack defense
+for +25% mission/player XP -> Results/debrief -> Command Post/next contract.
+The other tabs cover **MERCENARIES** (roster platforms, detail/customization,
+make active), **RECRUIT** (3 candidates, sign 1, roster cap 3, free refresh) and
+**MULTIPLAYER** (embedded LAN lobby; standalone Lobby also reachable from
+Boot/Results). Four WWII contracts bind to four large historically inspired POIs
 (Sainte-Mère-Église town square, Pointe du Hoc battery ridge, Vire rail
 marshalling yard, La Fière causeway/farmstead) on one shared 2 km x 2 km
 battlefield. Permadeath is permanent; saves are local-only.
@@ -206,7 +214,7 @@ These items cannot be fully automated and need a human pass. Record build
 ### 0. First-run onboarding and profile UX
 
 - Fresh profile: Boot opens the skippable Field Manual; test Back/Next/Skip,
-  Don't show again, arrow/Esc keys and replay from Boot/Hub/pause.
+  Don't show again, arrow/Esc keys and replay from Boot/Command Post/pause.
 - Contextual hints appear once/cooldown (first controls, low health/no regen,
   low/empty ammo, downed/nearby revive, defense offer, extraction ready) and are
   suppressed during briefing/pause.
@@ -219,9 +227,59 @@ These items cannot be fully automated and need a human pass. Record build
 
 ### 1. Boot / menu / mouse and focus
 
-- [ ] Boot -> Hub -> Armory -> Lobby -> Mission -> Results -> Settings -> Boot
-      navigation works with mouse and keyboard; no dead ends; initial focus
-      lands on the primary action.
+- [ ] Boot Play/Command -> Command Post tabs (Deploy -> Contracts -> Armory ->
+      Loading -> Mission -> Results -> Deploy) and utility paths (Settings,
+      Profile, Field Manual, Main Menu, standalone Lobby) work with mouse and
+      keyboard; no dead ends; initial focus lands on the primary action.
+- [ ] Deploy -> lock in mercenary -> Contracts -> lock in contract -> Armory ->
+      LOCK IN & DEPLOY shows the loading screen (progress/status, no blank or
+      frozen jump) and then enters the mission briefing; Results Return/Deploy
+      Again lands on the Command Post Deploy tab.
+- [ ] Command shell at 1280x720: all six tabs plus header/tab bar/flow strip
+      fit without clipping; hidden tabs do not keep rendering 3D previews.
+- [ ] 1b. Command Post tabs, platforms, contracts map and loading:
+      - [ ] Deploy: roster tiles select active merc; active platform shows a
+        static unarmed realistic 1940s human on a numbered bay with brass
+        selected outline/nameplate; 6 compact squad bays show OPEN SLOT and
+        route to Multiplayer; with a LAN session live player names/host/lock
+        states fill bays; empty roster routes to Recruit; LOCK IN disabled with
+        no mercenary.
+      - [ ] Mercenaries: all roster mercs on platform bays (up to 3) + open
+        roster slot routes to Recruit; clicking a bay shows full details and
+        MAKE ACTIVE; uniform palette/helmet/class-kit options update the
+        platform (still unarmed/human) and persist after relaunch; early-build
+        depth note is visible and truthful (no skill trees/economy/abilities).
+      - [ ] Recruit: 3 candidate platforms side-by-side with name/class/level/
+        era/status and candidate file (weapon, origin, appearance, no signing
+        fee); click picks one; SIGN RECRUIT signs only that candidate, makes it
+        active, re-rolls candidates, and disables with ROSTER FULL (3 / 3) at
+        cap; Refresh Recruits re-rolls all 3 for free.
+      - [ ] Contracts: custom-drawn Cotentin map shows coastline/water/grid/
+        roads/river/compass/scale and 4 historical mission landmarks (Sainte-
+        Mère-Église, Pointe du Hoc, Vire, La Fière); offered contract pins are
+        numbered, hoverable, clickable (and arrow-key selectable when map is
+        focused); cards are Tab-focusable; selected mission brief shows name/
+        location/JUNE 1944/weather/risk/reward/objectives/enemies/active merc;
+        unselected contracts keep risk/reward as ???; selecting reveals; refresh
+        rolls new offering; LOCK IN CONTRACT requires locked mercenary and
+        continues to Armory.
+      - [ ] Armory: selected mercenary platform (unarmed human), roster switch,
+        EQUIP CLASS WEAPON/UNEQUIP ALL feedback + capacity, era appearance
+        options, loadout summary, locked contract summary, readiness checklist/
+        chip, gated LOCK IN & DEPLOY; empty roster/direct armory entry explains
+        what is missing without dead ends.
+      - [ ] Loading: screenshot/slow-disk run shows progress %, bar, stage
+        status and mission/contract brief; failure/timeout shows message with
+        Retry and Return to Command (hub.tscn); headless tests take the fast
+        path; LAN host/client start also routes through loading.
+      - [ ] Multiplayer tab: embedded lobby controls (Host/Join/Lock In/Start),
+        copyable host address, 4-step guide, live slots, active merc preview;
+        Session stays open while switching tabs; standalone lobby screen still
+        works from Boot/Results.
+      - [ ] Visual QA: all tabs/loading at 1280x720, 1600x900 and 1920x1080,
+        high-contrast/reduced-motion settings, focus rings/readability. (Local
+        Forward+ 1600x900/1280x720 probes were captured during development but
+        full manual 1080p/2-PC LAN QA is still pending.)
 - [ ] Window title/icon, desktop shortcut, and taskbar icon show the Janus
       emblem; no console/PowerShell window appears during normal launch.
 - [ ] In mission, mouse is captured; `Esc` releases it for pause/menu; closing
@@ -263,8 +321,9 @@ These items cannot be fully automated and need a human pass. Record build
       counterattack defense (3 waves) is host-authoritative and grants +25%
       mission/player XP when fully repelled; early extraction forfeits it.
 - [ ] Downed/bleed-out/revive, fail/abort, permadeath pruning, Results reward
-      breakdown/XP level-ups/unlocks, and Hub/Armory persistence across
-      relaunch behave truthfully. (Runtime co-op revive enforces Support-only/
+      breakdown/XP level-ups/unlocks, and Command Post (Deploy/Mercenaries/
+      Recruit/Contracts/Armory) persistence across relaunch behave truthfully
+      (including era appearance edits and roster/selection). (Runtime co-op revive enforces Support-only/
       25-health cost/heal cap; player-side incoming armor/downed threshold
       parity and equipment economy are incomplete — known gaps.)
 - [ ] All four POIs/weather presets render as distinct places; roads,

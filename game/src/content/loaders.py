@@ -17,6 +17,7 @@ SITE_BOUNDS_MARGIN = 6.0
 MAP_FEATURE_MARGIN = 2.0
 WEAPON_FIRE_MODES = {"single", "burst", "auto"}
 ENEMY_AI_ROLES = {"infantry", "leader", "gunner"}
+ENEMY_SQUAD_ROLES = {"leader", "assault", "support"}
 
 
 class ContentError(Exception):
@@ -247,10 +248,15 @@ def validate_enemies(data: Any) -> None:
         if "ai_role" in enemy:
             if not isinstance(enemy["ai_role"], str) or enemy["ai_role"] not in ENEMY_AI_ROLES:
                 raise ValidationFailedError(f"Enemy {enemy_id!r} has invalid 'ai_role'")
+        if "squad_role" in enemy:
+            if not isinstance(enemy["squad_role"], str) or enemy["squad_role"] not in ENEMY_SQUAD_ROLES:
+                raise ValidationFailedError(f"Enemy {enemy_id!r} has invalid 'squad_role'")
         for field, low, high in (
             ("fov_degrees", 30.0, 360.0),
             ("cover_radius", 0.0, 20.0),
             ("preferred_range", 1.0, 200.0),
+            ("hearing_range", 5.0, 120.0),
+            ("perception_gain", 0.25, 3.0),
         ):
             if field in enemy:
                 value = enemy[field]

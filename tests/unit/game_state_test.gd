@@ -247,6 +247,103 @@ func test_corrupt_player_fields_fall_back_safely() -> void:
 	reloaded.free()
 
 
+func test_recruit_candidate_pool_is_deterministic_pick_one_and_respects_cap() -> void:
+	var starter: MercenaryData = _state.roster[0]
+	var first_pool: Array[MercenaryData] = _state.roll_recruit_candidates(4242)
+	assert_eq(first_pool.size(), 3)
+	assert_eq(_state.recruit_candidates.size(), 3)
+	var seen_uuids: Dictionary = {}
+	for candidate in first_pool:
+		assert_true(IdentityRules.has_complete_identity(candidate))
+		assert_false(seen_uuids.has(candidate.merc_uuid))
+		seen_uuids[candidate.merc_uuid] = true
+		assert_ne(candidate.name, starter.name)
+		assert_ne(candidate.callsign, starter.callsign)
+	var second_pool: Array[MercenaryData] = _state.roll_recruit_candidates(4242)
+	assert_eq(second_pool.size(), 3)
+	for i in range(3):
+		assert_eq(second_pool[i].merc_uuid, first_pool[i].merc_uuid)
+		assert_eq(second_pool[i].name, first_pool[i].name)
+		assert_eq(second_pool[i].class_type, first_pool[i].class_type)
+	assert_eq(_state.recruit_candidates.size(), 3)
+	var chosen_uuid := second_pool[1].merc_uuid
+	var chosen_name := second_pool[1].name
+	var recruited: MercenaryData = _state.recruit_candidate(1)
+	assert_is_not_null(recruited)
+	assert_eq(recruited.merc_uuid, chosen_uuid)
+	assert_eq(_state.roster.size(), 2)
+	assert_eq(_state.roster[1].merc_uuid, chosen_uuid)
+	assert_eq(_state.selected_merc_uuid, chosen_uuid)
+	assert_eq(_state.recruit_candidates.size(), 0, "signing re-rolls the candidate pool cleanly")
+	assert_is_null(_state.recruit_candidate(0))
+	for candidate in _state.roster:
+		assert_ne(candidate.merc_uuid, second_pool[0].merc_uuid, "only the chosen candidate should be signed")
+		assert_ne(candidate.merc_uuid, second_pool[2].merc_uuid)
+	var next_pool: Array[MercenaryData] = _state.ensure_recruit_candidates(5151)
+	assert_eq(next_pool.size(), 3)
+	for candidate in next_pool:
+		assert_ne(candidate.merc_uuid, chosen_uuid)
+		assert_ne(candidate.name, chosen_name)
+	var third: MercenaryData = _state.recruit_candidate(0)
+	assert_is_not_null(third)
+	assert_eq(_state.roster.size(), 3)
+	assert_eq(_state.selected_merc_uuid, third.merc_uuid)
+	_state.ensure_recruit_candidates(6161)
+	assert_is_null(_state.recruit_candidate(0), "roster cap 3 blocks signing further candidates")
+	assert_eq(_state.roster.size(), 3)
+	assert_is_null(_state.recruit_merc())
+	var reloaded = GameStateScript.new()
+	reloaded.save_service = SaveServiceScript.new(_save_path, _journal_path)
+	reloaded.load_profile_state()
+	assert_eq(reloaded.roster.size(), 3)
+	assert_eq(reloaded.selected_merc_uuid, third.merc_uuid)
+	reloaded.free()
+
+
+func test_recruit_merc_clears_stale_candidate_pool() -> void:
+	_state.ensure_recruit_candidates(9001)
+	assert_eq(_state.recruit_candidates.size(), 3)
+	var merc: MercenaryData = _state.recruit_merc("marksman", 902)
+	assert_is_not_null(merc)
+	assert_eq(_state.recruit_candidates.size(), 0)
+
+
+func test_customize_merc_appearance_validates_and_persists() -> void:
+	var merc: MercenaryData = _state.roster[0]
+	var target_palette := "khaki" if merc.uniform_palette != "khaki" else "forest"
+	var target_helmet := "netted" if merc.helmet_variant != "netted" else "field_cap"
+	var class_variants: Array = IdentityRules.CLASS_GEAR_VARIANTS.get(merc.class_type, [])
+	var target_gear := str(class_variants[0]) if merc.gear_variant != str(class_variants[0]) else str(class_variants[1])
+	assert_true(_state.customize_merc_appearance(merc.merc_uuid, "uniform_palette", target_palette))
+	assert_eq(merc.uniform_palette, target_palette)
+	assert_true(_state.customize_merc_appearance(merc.merc_uuid, "helmet_variant", target_helmet))
+	assert_eq(merc.helmet_variant, target_helmet)
+	assert_true(_state.customize_merc_appearance(merc.merc_uuid, "gear_variant", target_gear))
+	assert_eq(merc.gear_variant, target_gear)
+	assert_false(_state.customize_merc_appearance(merc.merc_uuid, "origin", "normandy_resistance"))
+	assert_false(_state.customize_merc_appearance(merc.merc_uuid, "uniform_palette", "neon"))
+	assert_false(_state.customize_merc_appearance("missing-uuid", "uniform_palette", "olive"))
+	assert_eq(merc.uniform_palette, target_palette)
+	var reloaded = GameStateScript.new()
+	reloaded.save_service = SaveServiceScript.new(_save_path, _journal_path)
+	reloaded.load_profile_state()
+	assert_eq(reloaded.roster[0].uniform_palette, target_palette)
+	assert_eq(reloaded.roster[0].helmet_variant, target_helmet)
+	assert_eq(reloaded.roster[0].gear_variant, target_gear)
+	reloaded.free()
+
+
+func test_shell_tab_requests_consume_once_and_reset_with_new_profile() -> void:
+	_state.request_shell_tab("contracts")
+	assert_eq(_state.consume_shell_tab_request("deploy"), "contracts")
+	assert_eq(_state.consume_shell_tab_request("deploy"), "deploy")
+	_state.request_shell_tab("not_a_tab")
+	assert_eq(_state.consume_shell_tab_request("deploy"), "deploy")
+	_state.request_shell_tab("multiplayer")
+	assert_true(_state.new_profile(true))
+	assert_eq(_state.consume_shell_tab_request("deploy"), "deploy")
+
+
 func test_legacy_save_without_player_fields_loads_defaults_and_saves_them() -> void:
 	var legacy_save := {
 		"version": 2,
