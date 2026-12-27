@@ -3,8 +3,11 @@ extends "res://tests/framework/test_case.gd"
 ## Local committed character GLB catalogue, licenses, rig metadata and actor adapter.
 
 const EXPECTED_ASSETS: Array[String] = [
-	"cyberpunk_merc", "female_soldier", "man_base",
-	"modern_soldier", "sci_fi_soldier", "woman_base",
+	"female_mechanic", "female_pilot", "female_soldier", "fisherman",
+	"jungle_explorer", "mechanic", "modern_soldier",
+]
+const WWII_ERA_POOL: Array[String] = [
+	"female_pilot", "mechanic", "jungle_explorer", "female_mechanic", "fisherman",
 ]
 
 
@@ -18,9 +21,11 @@ func _find_bone_name_index(skeleton: Skeleton3D, bone_name: String) -> int:
 func test_catalog_manifest_licenses_local_files_and_size_budget() -> void:
 	var ids := CharacterAssetLibrary.asset_ids()
 	assert_eq(ids, EXPECTED_ASSETS)
-	assert_eq(CharacterAssetLibrary.base_asset_ids().size(), 2)
-	assert_true(CharacterAssetLibrary.has_asset("man_base"))
+	assert_false(CharacterAssetLibrary.has_asset("cyberpunk_merc"), "cyborg/sci-fi assets are not part of the roster")
+	assert_false(CharacterAssetLibrary.has_asset("sci_fi_soldier"), "sci-fi armor is not part of the roster")
 	assert_false(CharacterAssetLibrary.has_asset("missing_asset"))
+	assert_eq(CharacterAssetLibrary.origin_eras(), ["wwii"] as Array[String])
+	assert_eq(CharacterAssetLibrary.era_pool("wwii"), WWII_ERA_POOL)
 	assert_eq(CharacterAssetLibrary.scene_path("missing_asset"), "")
 	assert_eq(CharacterAssetLibrary.license_path("missing_asset"), "")
 	assert_eq(CharacterAssetLibrary.manifest_path("missing_asset"), "")
@@ -199,34 +204,33 @@ func test_mercenary_and_enemy_variant_mapping_tints_and_era_overlays() -> void:
 	male.uniform_palette = "slate"
 	var first := CharacterAssetLibrary.mercenary_asset_for(male)
 	assert_eq(first, CharacterAssetLibrary.mercenary_asset_for(male), "variant selection should be deterministic")
-	assert_true(first in ["cyberpunk_merc", "modern_soldier"])
+	assert_true(first in ["mechanic", "fisherman"], "male WWII-era mercenaries draw from male period models")
 	assert_false(CharacterAssetLibrary.is_female_identity(male))
+	assert_eq(CharacterAssetLibrary.mercenary_era_for(male), "wwii")
 
 	var male_specialist := MercenaryData.new("variant-male-spec", "specialist", "common", 1)
 	male_specialist.name = "Bastian Kane"
-	assert_eq(CharacterAssetLibrary.mercenary_asset_for(male_specialist), "sci_fi_soldier")
-	var male_marksman := MercenaryData.new("variant-male-mark", "marksman", "common", 1)
-	male_marksman.name = "Cassian Thorne"
-	assert_eq(CharacterAssetLibrary.mercenary_asset_for(male_marksman), "modern_soldier")
+	assert_true(CharacterAssetLibrary.mercenary_asset_for(male_specialist) in ["mechanic", "fisherman"])
 
 	var female := MercenaryData.new("variant-female-support", "support", "common", 1)
 	female.name = "Ada Ashby"
 	assert_true(CharacterAssetLibrary.is_female_identity(female))
-	assert_eq(CharacterAssetLibrary.mercenary_asset_for(female), "female_soldier")
-	var female_specialist := MercenaryData.new("variant-female-spec", "specialist", "rare", 2)
-	female_specialist.name = "Brenna Hale"
-	assert_eq(CharacterAssetLibrary.mercenary_asset_for(female_specialist), "sci_fi_soldier")
-	assert_eq(CharacterAssetLibrary.mercenary_asset_for(null), "cyberpunk_merc")
+	var female_asset := CharacterAssetLibrary.mercenary_asset_for(female)
+	assert_true(female_asset in ["female_pilot", "jungle_explorer", "female_mechanic"])
+	assert_eq(CharacterAssetLibrary.mercenary_asset_for(null), "mechanic")
 	assert_false(CharacterAssetLibrary.is_female_identity(null))
+	assert_eq(CharacterAssetLibrary.mercenary_era_for(null), "wwii")
 
 	var seen: Dictionary = {}
-	for i in range(12):
+	for i in range(16):
 		var merc := RosterRules.recruit_merc(900 + i, 1, ["vanguard", "marksman", "support", "specialist"][i % 4])
+		assert_eq(merc.origin_era, "wwii", "only the WWII era pool is enabled currently")
 		var asset_id := CharacterAssetLibrary.mercenary_asset_for(merc)
 		assert_true(CharacterAssetLibrary.has_asset(asset_id))
-		assert_false(CharacterAssetLibrary.base_asset_ids().has(asset_id), "dressed mercenaries should not fall back to bare base meshes")
+		assert_true(WWII_ERA_POOL.has(asset_id), "mercenary portraits should draw from the era pool")
+		assert_true(CharacterAssetLibrary.entry(asset_id).get("era_tags", []).has("period"))
 		seen[asset_id] = true
-	assert_greater_equal(seen.size(), 3, "roster variety should span multiple rigged outfits")
+	assert_greater_equal(seen.size(), 4, "roster variety should span multiple period character models")
 
 	var tint_slate := CharacterAssetLibrary.identity_tint(male)
 	male.uniform_palette = "khaki"
@@ -259,8 +263,8 @@ func test_mercenary_and_enemy_variant_mapping_tints_and_era_overlays() -> void:
 	var wwii_tint := CharacterAssetLibrary.era_tint("wwii")
 	var future_tint := CharacterAssetLibrary.era_tint("future", Color(0.9, 0.9, 0.9, 1.0))
 	assert_ne(wwii_tint, future_tint)
-	assert_true(CharacterAssetLibrary.outfit_summary("cyberpunk_merc").contains("futuristic_jumpsuit"))
-	assert_true(CharacterAssetLibrary.outfit_summary("man_base").contains("base_layer"))
+	assert_true(CharacterAssetLibrary.outfit_summary("female_pilot").contains("aviator_jacket"))
+	assert_true(CharacterAssetLibrary.outfit_summary("mechanic").contains("work_apron"))
 
 
 func test_hand_anchor_in_space_tracks_right_hand_bone() -> void:

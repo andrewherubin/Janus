@@ -1,0 +1,25 @@
+{
+ "slug": "jungle-explorer",
+ "triangles": 300000,
+ "texture_px": 4096,
+ "files": {
+  "glb": {
+   "name": "jungle-explorer-rigged.glb",
+   "bytes": 14314540
+  }
+ },
+ "extras": {
+  "license": "CC0-1.0",
+  "source": "grab3d.com",
+  "dimensions_m": "1.0 x 0.3 x 1.70",
+  "triangles": 300000,
+  "variant": "rigged",
+  "generator": "Created by grab3d",
+  "created": "2026-11-30"
+ },
+ "origin": {
+  "method": "ai-assisted",
+  "detail": "Base mesh and textures generated with an AI image-to-3D tool (Meshy), then cleaned up, scaled, textured and checked in Blender.",
+  "ai_content": true
+ }
+}

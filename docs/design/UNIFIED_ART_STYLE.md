@@ -119,34 +119,36 @@ Rules:
 
 ## Character Direction
 
-Implemented via the locally committed CC0 rigged character pass (see
+Implemented via the locally committed CC0 rigged era-character pool (see
 `docs/design/CHARACTER_ASSETS.md` for hashes, licenses and provenance):
 
-- Base characters are **not WWII-locked**: Janus mercenaries are time
-  travelers from the future, so the base cast is neutral / futuristic /
-  modern tactical CC0 rigged GLBs (`game/assets/characters/`: `man_base`,
-  `woman_base`, `cyberpunk_merc`, `modern_soldier`, `female_soldier`,
-  `sci_fi_soldier`) on a shared 24-bone skeleton.
-- V1 WWII missions reuse those era-agnostic bases with muted olive/field-grey
-  palette washes (`ERA_OVERLAYS.wwii`), period weapon models, and future era
-  outfit/gear overlays on the shared skeleton instead of baking a WWII-only
-  body. Full WWII outfit meshes remain a future layer.
-- Materials use the authored 2K PBR maps (base color, normal, metallic-
-  roughness) with subtle identity palette washes, weather wetness gloss and
-  restrained enemy/officer tints; legacy modular/primitive fallbacks remain
-  for missing assets.
+- Janus mercenaries are elite heroes pulled out of their own eras into an
+  interdimensional mercenary company. Each recruit has a deterministic
+  `origin_era` and portrait/model selection from that era's local pool; only
+  the `wwii`/1940s era is enabled right now and adding future eras is a
+  data/catalog extension, not a rewrite.
+- The enabled WWII pool uses five human period characters (`female_pilot`,
+  `mechanic`, `jungle_explorer`, `female_mechanic`, `fisherman`) on a shared
+  24-bone skeleton with 4K PBR maps. The human combat rigs `modern_soldier`
+  and `female_soldier` remain for enemy/officer and allied mission slots.
+  No cyborgs, sci-fi armor, or bare mannequin bases are part of the roster.
+- Showroom/character portraits are **static and unarmed**: the active
+  operative and roster cards stand still (held idle frame 0, no auto-spin by
+  default) and render no weapon; drag-to-rotate remains optional. Mission
+  actors animate with walk/run and hold their class weapons at the animated
+  right hand.
+- Materials use authored PBR maps with subtle identity palette washes,
+  weather wetness gloss and restrained enemy/officer tints; legacy
+  modular/primitive fallbacks remain for missing assets.
 - Showroom lighting matches the overcast world target: soft neutral-warm key,
   cool fill, warm and cool rims, filmic tonemap, SSAO, muted olive/slate
   backdrop and pedestal with a subdued brass rim.
 - Actual Forward+ renders read as grounded, semi-realistic game-scale
-  characters (a major step beyond the old blocky primitives, but not
-  PUBG/AAA photoreal yet). Only `walk`/`run` clips exist (idle holds the
-  neutral walk frame), showroom/mission weapons follow the right-hand bone
-  position (held in hand with body-relative low-ready/aim/recoil orientation),
-  and aim/shoot/death clips, full bone-oriented sockets and corpse upgrades remain
-  future work.
-- No WWII-specific symbols/text baked into the reusable character base or the
-  shared landscape base; era/faction dressing stays a separate layer.
+  characters (not PUBG/AAA photoreal yet). Only `walk`/`run` clips exist;
+  aim/shoot/death clips, full bone-oriented weapon sockets, full era outfit
+  swaps and corpse upgrades remain future work.
+- No era-specific symbols/text are baked into the shared landscape base;
+  era/faction dressing stays a separate layer.
 
 ## Asset Governance
 

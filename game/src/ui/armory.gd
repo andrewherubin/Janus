@@ -481,7 +481,7 @@ func _update_loadout_label() -> void:
 	var xp_next := ProgressionRules.total_xp_for_level(merc.level + 1)
 	var needed := maxi(1, xp_next - xp_floor)
 	var into := maxi(0, merc.xp - xp_floor)
-	_loadout_label.text = "%s  |  %s\nWeapon: %s (%s)  |  Equipped [%d/%d]: %s\nLv %d  |  HP %d/%d  |  %s  |  Origin: %s\nXP %d (%d / %d to next)\n%s" % [
+	_loadout_label.text = "%s  |  %s\nWeapon: %s (%s)  |  Equipped [%d/%d]: %s\nLv %d  |  HP %d/%d  |  %s  |  Era: %s  |  Origin: %s\nXP %d (%d / %d to next)\n%s" % [
 		merc.display_name(),
 		IdentityRules.role_title(merc.class_type),
 		weapon_name,
@@ -493,6 +493,7 @@ func _update_loadout_label() -> void:
 		merc.health,
 		merc.max_health,
 		merc.rarity.capitalize(),
+		IdentityRules.origin_era_label(merc.origin_era),
 		IdentityRules.origin_label(merc.origin),
 		merc.xp,
 		into,

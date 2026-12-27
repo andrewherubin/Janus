@@ -675,7 +675,7 @@ func _refresh_identity_panel() -> void:
 	UITheme.set_stat_tile(_xp_tile, "%d / %d" % [into, needed], UITheme.COLOR_INFO)
 	var lines: Array[String] = []
 	lines.append("%s  |  %s" % [merc.display_name(), IdentityRules.role_title(merc.class_type)])
-	lines.append("Origin: %s  |  %s" % [IdentityRules.origin_label(merc.origin), merc.rarity.capitalize()])
+	lines.append("Era: %s  |  Origin: %s  |  %s" % [IdentityRules.origin_era_label(merc.origin_era), IdentityRules.origin_label(merc.origin), merc.rarity.capitalize()])
 	lines.append(merc.background)
 	lines.append("Look: %s" % IdentityRules.appearance_summary(merc))
 	_identity_label.text = "\n".join(lines)

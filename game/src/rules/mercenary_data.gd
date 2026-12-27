@@ -22,6 +22,7 @@ var uniform_palette: String = ""
 var helmet_variant: String = ""
 var gear_variant: String = ""
 var model_variant: String = ""
+var origin_era: String = ""
 
 
 func _init(
@@ -84,6 +85,7 @@ func to_dict() -> Dictionary:
 		"helmet_variant": helmet_variant,
 		"gear_variant": gear_variant,
 		"model_variant": model_variant,
+		"origin_era": origin_era,
 	}
 
 
@@ -113,5 +115,6 @@ static func from_dict(data: Dictionary) -> MercenaryData:
 	merc.helmet_variant = str(data.get("helmet_variant", ""))
 	merc.gear_variant = str(data.get("gear_variant", ""))
 	merc.model_variant = str(data.get("model_variant", ""))
+	merc.origin_era = str(data.get("origin_era", ""))
 	IdentityRules.ensure_identity(merc)
 	return merc
