@@ -23,18 +23,22 @@ playable solo and over local ENet LAN, but the following gaps are known.
   (replayable from Boot/Command Post/mission pause) and in-mission contextual
   hints are included; there is no separate guided 3D training range and manual
   onboarding visual QA is still pending.
-- **Command Post UI / loading transition:** the tabbed command shell (Deploy/
-  Mercenaries/Recruit/Contracts/Armory/Multiplayer), platform bays, 3-candidate
-  recruit flow, custom Cotentin contracts map, era appearance presets and
-  loading screen are implemented and GDScript-tested with local Forward+
-  1600x900/1280x720 layout probes; manual visual/focus/contrast QA at
+- **Command Post UI / loading transition:** the atmospheric operations-table
+  command shell (Deploy/Mercenaries/Recruit/Contracts/Armory/Multiplayer),
+  visual glyph/swatch/meter helpers, platform bays, 3-candidate recruit flow,
+  layered Cotentin contracts map, selected-item detail drawers, minimal-until-
+  connected LAN lobby, compact Results/Profile/Settings/Boot/Loading screens
+  and glyph-led onboarding are implemented, GDScript-tested with per-screen
+  visible text-density budgets, and locally probed in Forward+ at 1600x900 and
+  1280x720 (temporary probes outside repo). Manual visual/focus/contrast QA at
   1280x720/1920x1080, high-contrast/reduced-motion review of every tab,
   reference-hardware hidden-tab/loading performance checks, slow-disk timeout
   checks and a real 2-PC LAN start through loading are still pending.
 - **Mercenary customization/economy:** the Mercenaries/Armory tabs support
-  class weapon equip/clear and era uniform/helmet/class-kit appearance presets
-  only; there is no inventory, skill tree, specialization selection or economy
-  (the UI shows an explicit early-build depth note and no signing fee).
+  class weapon EQUIP/CLEAR and era uniform (color swatches) / helmet/class-kit
+  (glyph presets) appearance customization only; there is no inventory, skill
+  tree, specialization selection or economy (the UI shows a small early-build
+  look-presets note and SIGNING FEE NONE).
 - **Settings/accessibility:** Settings persists Master/Music/SFX/Ambient/UI
   volume sliders + live preview + mute-all, mouse sensitivity, invert-Y, FOV
   (65-100, ADS-scaled), fullscreen, VSync, high-contrast UI, reduced motion

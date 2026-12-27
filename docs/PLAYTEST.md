@@ -106,33 +106,38 @@ visual QA.
 
 ## First-run flow
 
-On a fresh local profile Boot opens the skippable **Field Manual** (9 cards:
-company/era framing, move/look/jump/sprint/crouch, shoot/ADS with no reticle dot,
-reload/fire-mode, interact/optional defense, downed/revive/no regen, permadeath/roster
-cap, extraction, pause/help). It can be replayed from Boot, the Command Post and
-the mission pause menu and disabled with Don't show again. In mission,
-one-shot/cooldown contextual hints appear in the event feed when relevant.
-Boot/Command Post **Profile / Saves & Diagnostics** shows local
-save/journal/backup paths, load status, backup recovery, New/Delete profile,
-tutorial re-arm and read-only diagnostics export.
+On a fresh local profile Boot opens the skippable **Field Manual** (9
+glyph-led cards: company/era framing, move/look/jump/sprint/crouch, shoot/ADS
+with no reticle dot, reload/fire-mode, interact/optional defense,
+downed/revive/no regen, permadeath/roster cap, extraction, pause/help). It can
+be replayed from Boot, the Command Post and the mission pause menu and disabled
+with Don't show again. In mission, one-shot/cooldown contextual hints appear in
+the event feed when relevant. Boot/Command Post **Profile** shows compact
+record lines with local save/journal/backup paths, load status, backup
+recovery, NEW PROFILE/DELETE SAVE, tutorial replay and read-only diagnostics
+export.
 
-Boot -> **Command Post** (tabbed shell) **DEPLOY** (select mercenary on the
-platform bay, lock in) -> **CONTRACTS** (select a historical map pin / contract
-card and lock in) -> **ARMORY** (fit class weapon/kit, era appearance, review
-readiness and locked contract) -> **LOCK IN & DEPLOY** -> loading transition
-(progress/status while mission resources load) -> mission briefing -> spawn in
-the allied forward camp -> varied local objective chain (clear/recon/secure/
-destroy/retrieve/defend/capture + optional side objective) -> final key capture
-unlocks extraction; optional hold-`E` counterattack defense at the captured
-position grants +25% mission/player XP -> Results/debrief -> Command Post/next
-contract.
-The other tabs cover **MERCENARIES** (roster platforms, detail/customization,
-make active), **RECRUIT** (3 candidates, sign 1, roster cap 3, free refresh) and
-**MULTIPLAYER** (embedded LAN lobby; standalone Lobby also reachable from
-Boot/Results). Four WWII contracts bind to four large historically inspired POIs
-(Sainte-Mère-Église town square, Pointe du Hoc battery ridge, Vire rail
-marshalling yard, La Fière causeway/farmstead) on one shared 2 km x 2 km
-battlefield. Permadeath is permanent; saves are local-only.
+Boot -> atmospheric **Command Post** (operations-table backdrop, glyph tabs,
+visual flow stepper, concise cues/detail drawers) **DEPLOY** (large active
+platform bay, roster cards, compact LAN bays; lock in) -> **CONTRACTS**
+(dominant tactical Cotentin map; select a numbered pin/pin tab, review selected
+brief, lock in) -> **ARMORY** (platform, EQUIP/CLEAR class weapon, visual
+appearance swatches/glyph presets, compact readiness rows, locked contract) ->
+**LOCK IN & DEPLOY** -> centered loading transition (emblem/mission/progress)
+-> mission briefing -> spawn in the allied forward camp -> varied local
+objective chain (clear/recon/secure/destroy/retrieve/defend/capture + optional
+side objective) -> final key capture unlocks extraction; optional hold-`E`
+counterattack defense at the captured position grants +25% mission/player XP ->
+Results (outcome banner, squad manifest, concise cause/rewards/progression) ->
+Command Post/next contract. The other tabs cover **MERCENARIES** (roster
+platform bays, selected operative drawer, uniform swatches + headgear/class-kit
+glyph presets, make active), **RECRUIT** (3 candidates, sign 1, roster cap 3,
+free refresh), **MULTIPLAYER** (LAN host/join, squad slots, lock/start through
+loading). Each mission takes place around a local site on one shared 2 km x
+2 km battlefield with four large historically inspired POIs
+(Sainte-Mère-Église town square, Pointe du Hoc battery ridge, Vire
+rail marshalling yard, La Fière causeway/farmstead). Permadeath is
+permanent; saves are local-only.
 
 ## Automated local QA
 
@@ -221,10 +226,10 @@ These items cannot be fully automated and need a human pass. Record build
 - Contextual hints appear once/cooldown (first controls, low health/no regen,
   low/empty ammo, downed/nearby revive, defense offer, extraction ready) and are
   suppressed during briefing/pause.
-- Profile / Saves & Diagnostics: verify absolute paths, status messages, New
-  Profile (archives backup/keeps settings), Delete Save & Start Fresh, Restore
-  Latest Backup, Re-arm First-Run Tutorial, Save Now, diagnostics Export (local
-  JSON only, nothing uploaded) and recent journal entries.
+- Profile: verify absolute paths, status messages, NEW PROFILE (archives
+  backup/keeps settings), DELETE SAVE, RESTORE, REPLAY TUTORIAL, SAVE,
+  diagnostics export (local JSON only, nothing uploaded) and recent journal
+  entries.
 - Results: cause/consequence, completed/remaining objectives, survivor count,
   lost mercenaries and next action are clear for completed/failed/aborted runs.
 
@@ -241,48 +246,60 @@ These items cannot be fully automated and need a human pass. Record build
 - [ ] Command shell at 1280x720: all six tabs plus header/tab bar/flow strip
       fit without clipping; hidden tabs do not keep rendering 3D previews.
 - [ ] 1b. Command Post tabs, platforms, contracts map and loading:
-      - [ ] Deploy: roster tiles select active merc; active platform shows a
-        static unarmed realistic 1940s human on a numbered bay with brass
-        selected outline/nameplate; 6 compact squad bays show OPEN SLOT and
-        route to Multiplayer; with a LAN session live player names/host/lock
-        states fill bays; empty roster routes to Recruit; LOCK IN disabled with
+      - [ ] Deploy: roster cards select active merc; large active platform shows
+        a static unarmed realistic 1940s human with brass selected outline and
+        compact name/role/level overlay (rotate glyph hint instead of repeated
+        text); 6 compact LAN squad bays show glyph-only open placeholders and
+        route to Multiplayer; with a LAN session live player names/status fill
+        bays; empty roster routes to Recruit; LOCK IN MERCENARY disabled with
         no mercenary.
       - [ ] Mercenaries: all roster mercs on platform bays (up to 3) + open
-        roster slot routes to Recruit; clicking a bay shows full details and
-        MAKE ACTIVE; uniform palette/helmet/class-kit options update the
-        platform (still unarmed/human) and persist after relaunch; early-build
-        depth note is visible and truthful (no skill trees/economy/abilities).
-      - [ ] Recruit: 3 candidate platforms side-by-side with name/class/level/
-        era/status and candidate file (weapon, origin, appearance, no signing
-        fee); click picks one; SIGN RECRUIT signs only that candidate, makes it
-        active, re-rolls candidates, and disables with ROSTER FULL (3 / 3) at
-        cap; Refresh Recruits re-rolls all 3 for free.
-      - [ ] Contracts: custom-drawn Cotentin map shows coastline/water/grid/
-        roads/river/compass/scale and 4 historical mission landmarks (Sainte-
-        Mère-Église, Pointe du Hoc, Vire, La Fière); offered contract pins are
-        numbered, hoverable, clickable (and arrow-key selectable when map is
-        focused); cards are Tab-focusable; selected mission brief shows name/
-        location/JUNE 1944/weather/risk/reward/objectives/enemies/active merc;
-        unselected contracts keep risk/reward as ???; selecting reveals; refresh
-        rolls new offering; LOCK IN CONTRACT requires locked mercenary and
-        continues to Armory.
-      - [ ] Armory: selected mercenary platform (unarmed human), roster switch,
-        EQUIP CLASS WEAPON/UNEQUIP ALL feedback + capacity, era appearance
-        options, loadout summary, locked contract summary, readiness checklist/
-        chip, gated LOCK IN & DEPLOY; empty roster/direct armory entry explains
-        what is missing without dead ends.
-      - [ ] Loading: screenshot/slow-disk run shows progress %, bar, stage
-        status and mission/contract brief; failure/timeout shows message with
-        Retry and Return to Command (hub.tscn); headless tests take the fast
-        path; LAN host/client start also routes through loading.
-      - [ ] Multiplayer tab: embedded lobby controls (Host/Join/Lock In/Start),
-        copyable host address, 4-step guide, live slots, active merc preview;
-        Session stays open while switching tabs; standalone lobby screen still
-        works from Boot/Results.
-      - [ ] Visual QA: all tabs/loading at 1280x720, 1600x900 and 1920x1080,
-        high-contrast/reduced-motion settings, focus rings/readability. (Local
-        Forward+ 1600x900/1280x720 probes were captured during development but
-        full manual 1080p/2-PC LAN QA is still pending.)
+        roster slot routes to Recruit; clicking a bay updates the selected
+        operative drawer (name, class/rarity/level/state chips, XP/HP meters,
+        origin/look/weapon/kit/specs/permadeath lines, tooltips for background/
+        next unlock) and MAKE ACTIVE; color swatches for uniform, glyph options
+        for headgear/class kit update the platform (still unarmed/human) and
+        persist after relaunch; tiny early-build look-presets note is visible
+        and truthful (no skill trees/economy/abilities).
+      - [ ] Recruit: 3 candidate platforms side-by-side; clicking picks one and
+        updates candidate drawer (name/chips, 4 visual weapon stat meters,
+        role/weapon/origin/look, SIGNING FEE NONE); SIGN RECRUIT signs only that
+        candidate, makes it active, re-rolls candidates, and disables with
+        ROSTER FULL · 3/3 at cap; REFRESH re-rolls all 3 for free.
+      - [ ] Contracts: dominant custom-drawn Cotentin map shows layered
+        sea/land/fields/contours/roads/river/towns/compass/scale and historical
+        POIs; offered pins are numbered, hoverable, clickable (and arrow-key
+        selectable when map is focused) with labels only on selected/hovered
+        pins; compact pin tabs are Tab-focusable; selected brief shows title,
+        location/date/weather, risk/reward/era chips, objective icons, enemy
+        list, active merc lock and faint emblem seal; unselected contract tabs
+        keep risk/reward as ???; refresh rolls new offering; LOCK IN CONTRACT
+        requires locked mercenary and continues to Armory.
+      - [ ] Armory: selected mercenary platform (unarmed human, rotate glyph
+        hint), concise operative pills, EQUIP/CLEAR feedback + gear pips,
+        visual appearance options + look summary, compact readiness rows
+        (MERCENARY/CONTRACT/KIT) and chip, locked contract panel, gated
+        LOCK IN & DEPLOY; empty roster/direct armory entry explains what is
+        missing without dead ends.
+      - [ ] Loading: centered emblem/mission/progress screen shows progress %,
+        bar, stage status and contract chip; no tip/footer paragraphs;
+        failure/timeout shows message with RETRY and RETURN TO COMMAND
+        (hub.tscn); headless tests take the fast path; LAN host/client start
+        also routes through loading.
+      - [ ] Multiplayer tab/standalone lobby: offline shows only status strip
+        (Ready/OFFLINE/0/7/version), Callsign/Host IP fields, HOST/JOIN, and LAN
+        co-op hero; hosting/joining reveals host address (host), squad slots,
+        active merc preview, contract line, LOCK IN/START MISSION/DISCONNECT;
+        Session stays open while switching tabs; standalone lobby works from
+        Boot/Results.
+      - [ ] Onboarding/Boot/utility visual QA: glyph-led onboarding card fits
+        720p, Boot has no pitch/tip paragraphs, Results/Profile/Settings use
+        compact icon-led groups; visible text budgets stay low (guarded by
+        `ui_polish_test.gd`).
+      - [ ] Visual QA: all tabs/loading/utility screens at 1280x720, 1600x900
+        and 1920x1080, high-contrast/reduced-motion settings, focus rings/
+        readability. (Local Forward+ 1600x900/1280x720 probes were captured
+        during development but full manual 1080p/2-PC LAN QA is still pending.)
 - [ ] Window title/icon, desktop shortcut, and taskbar icon show the Janus
       emblem; no console/PowerShell window appears during normal launch.
 - [ ] In mission, mouse is captured; `Esc` releases it for pause/menu; closing
