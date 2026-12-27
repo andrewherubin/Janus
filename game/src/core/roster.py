@@ -76,6 +76,7 @@ class Mercenary:
     helmet_variant: str = ""
     gear_variant: str = ""
     model_variant: str = ""
+    origin_era: str = ""
 
     def __post_init__(self) -> None:
         self.ensure_identity()

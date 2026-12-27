@@ -162,6 +162,10 @@ func test_display_name_and_migration_from_legacy_dict() -> void:
 	assert_eq(first.helmet_variant, second.helmet_variant)
 	assert_eq(first.gear_variant, second.gear_variant)
 	assert_eq(first.model_variant, "support_medic")
+	assert_eq(first.origin_era, "wwii")
+	assert_eq(IdentityRules.origin_era_label(first.origin_era), "World War II")
+	assert_eq(IdentityRules.origin_era_label("missing"), "Unknown Era")
+	assert_true(IdentityRules.ORIGIN_ERAS.has(first.origin_era))
 	assert_true((IdentityRules.CLASS_GEAR_VARIANTS["support"] as Array).has(first.gear_variant))
 	assert_eq(first.display_name(), "%s \"%s\"" % [first.name, first.callsign])
 
@@ -195,6 +199,8 @@ func test_partial_identity_preserves_valid_values_and_repairs_invalid() -> void:
 	assert_eq(loaded.helmet_variant, "netted")
 	assert_true(IdentityRules.GEAR_LABELS.has(loaded.gear_variant))
 	assert_eq(loaded.model_variant, "marksman_scout")
+	assert_eq(loaded.origin_era, "wwii", "legacy saves without origin_era migrate to the enabled era")
+	assert_eq(IdentityRules.recruit_reveal(loaded).contains("Era: World War II"), true)
 	IdentityRules.ensure_identity(null)
 	assert_true(IdentityRules.has_complete_identity(loaded))
 
@@ -210,7 +216,9 @@ func test_to_dict_from_dict_roundtrip_preserves_identity() -> void:
 	assert_has(payload, "helmet_variant")
 	assert_has(payload, "gear_variant")
 	assert_has(payload, "model_variant")
+	assert_eq(str(payload.get("origin_era", "")), "wwii")
 	var restored := MercenaryData.from_dict(payload)
+	assert_eq(restored.origin_era, "wwii")
 	assert_eq(restored.to_dict(), payload)
 	assert_eq(restored.display_name(), merc.display_name())
 

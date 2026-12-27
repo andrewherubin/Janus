@@ -17,6 +17,8 @@ from core.identity import (
     HELMET_VARIANTS,
     IDENTITY_FIELDS,
     LAST_NAMES,
+    ORIGIN_ERA_LABELS,
+    ORIGIN_ERAS,
     ORIGIN_IDS,
     ORIGINS,
     SKIN_TONE_COLORS,
@@ -206,5 +208,13 @@ class TestSeedAndMigration:
             "helmet_variant": HELMET_VARIANTS[0],
             "gear_variant": list(GEAR_LABELS.keys())[0],
             "model_variant": CLASS_MODEL_VARIANTS["vanguard"],
+            "origin_era": ORIGIN_ERAS[0],
         }
         assert fill_identity_fields(data, "vanguard", 1) == data
+
+    def test_origin_era_defaults_to_enabled_era(self):
+        identity = generate_identity(random.Random(42), "vanguard")
+        assert identity.origin_era == "wwii"
+        assert ORIGIN_ERA_LABELS[identity.origin_era] == "World War II"
+        legacy = fill_identity_fields({"name": "Old Timer"}, "vanguard", 7)
+        assert legacy["origin_era"] == "wwii"

@@ -93,4 +93,5 @@ static func recruit_merc(
 	merc.helmet_variant = str(identity.get("helmet_variant", ""))
 	merc.gear_variant = str(identity.get("gear_variant", ""))
 	merc.model_variant = str(identity.get("model_variant", ""))
+	merc.origin_era = str(identity.get("origin_era", ""))
 	return merc

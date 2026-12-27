@@ -86,6 +86,7 @@ func test_save_and_load_roundtrip_preserves_roster() -> void:
 	merc.helmet_variant = "netted"
 	merc.gear_variant = "binoculars"
 	merc.model_variant = "marksman_scout"
+	merc.origin_era = "wwii"
 	profile["profile"]["roster"] = [merc.to_dict()]
 	profile["profile"]["active_merc_uuid"] = "merc-1"
 	profile["last_result"] = "completed"
@@ -115,6 +116,7 @@ func test_save_and_load_roundtrip_preserves_roster() -> void:
 	assert_eq(loaded_merc.helmet_variant, "netted")
 	assert_eq(loaded_merc.gear_variant, "binoculars")
 	assert_eq(loaded_merc.model_variant, "marksman_scout")
+	assert_eq(loaded_merc.origin_era, "wwii")
 	assert_eq(loaded_merc.display_name(), "Ada Falk \"Ghost\"")
 
 

@@ -704,7 +704,7 @@ locally committed Poly Haven CC0 PBR textures/models while keeping forward-plus
   binding, building/enterability/density/clearance across all 4 missions,
   collider/doorway capsule-envelope ray checks) and
   `game/tests/unit/content/test_environment_assets.py` (29 tests: manifest
-  validator branches + committed manifest). Combined main GDScript suite 347 tests / 39 files (includes battlefield, rigged-character, enemy-combat quality pass and combined spawn-clearance coverage).
+  validator branches + committed manifest). Combined main GDScript suite 348 tests / 39 files (includes battlefield, rigged-character, enemy-combat quality pass and combined spawn-clearance coverage).
   Temporary engine probes verified a real CharacterBody3D capsule steps up the
   ramp through the doorway onto the floor, stops at side walls, and is blocked
   by solid props; Forward+ screenshots reviewed for exteriors/interiors/dense
@@ -740,43 +740,54 @@ locally committed Poly Haven CC0 PBR textures/models while keeping forward-plus
   off-screen clamped extraction marker were rendered at 1600x900 and 1920x1080;
   probe files were temporary and deleted before commit. Manual reference-GPU
   visual/perf QA remains pending.
-## Authored Rigged Character Assets (2026-12-26)
+## Authored Rigged Era Character Pools (2026-12-26)
 
 The procedural primitive/modular character pipeline reached its visual
-ceiling. Six CC0 1.0 rigged, PBR-textured humanoid GLBs from Grab3D are now
-committed locally under `game/assets/characters/` with their `LICENSE.txt`
-and `manifest.json` (`docs/design/CHARACTER_ASSETS.md` has hashes, sizes and
-full provenance):
+ceiling, and cyborg/sci-fi/mannequin-base stand-ins were rejected. Seven CC0
+1.0 rigged, PBR-textured human GLBs from Grab3D are committed locally under
+`game/assets/characters/` with `LICENSE.txt` and `manifest.json`
+(`docs/design/CHARACTER_ASSETS.md` has hashes, sizes and provenance):
 
-- Neutral base bodies: `man_base`, `woman_base` (era-agnostic, not WWII).
-- Dressed era-agnostic / futuristic mercenary bases: `cyberpunk_merc`
-  (future time-traveler jumpsuit), `modern_soldier`, `female_soldier`,
-  `sci_fi_soldier` (powered armor).
-- Shared 24-bone Mixamo-style skeleton across all six, embedded 2K PBR
-  base-color + normal + metallic-roughness maps, 239k-300k triangles each,
-  clips `walk` and `run` only (no idle/aim/shoot/death clips; idle holds the
-  neutral walk frame).
-- Local committed payload 79.9 MB (budget 180 MB). No runtime downloads or
-  vendor dependencies; Godot extracts the embedded maps beside each GLB on
-  import and those generated files are ignored.
-- `CharacterAssetLibrary` handles catalog, local loading, uniform 1.8 m
-  normalization (Y-up, feet at origin, +Z facing), PBR material tinting with
-  weather wetness, mercenary/enemy asset mapping and era-overlay metadata.
-  `CharacterActor` is the deterministic paused-AnimationPlayer seek adapter
-  shared by showroom and mission.
-- Showroom (`MercenaryModelPreview`) renders the rigged mercenary GLB with
-  identity tint, class weapon and softened overcast key/fill/rim lighting.
-  Fallback chain remains rigged GLB -> legacy modular OBJ -> primitive boxes.
-- Mission (`mission.gd`, isolated hooks) builds player/allies/enemies/officers
-  from the rigged GLBs through `CharacterActor`; walk/run/idle clip selection,
-  root lean/bob/flinch and gun recoil replace limb-pivot posing while hit
-  zones, projectiles, networking, labels and fallbacks stay unchanged.
-- Visual QA (local Forward+ render probes): grounded, semi-realistic
-  game-scale characters with readable faces, unit patches, gear, fabric folds
-  and PBR response; a major step beyond the blocky primitives. Not photoreal
-  PUBG parity, not AAA. Enemies reuse the modern tactical rig with era
-  palette wash; WWII-specific enemy/mercenary outfit meshes, aim/shoot/death
-  clips, full bone-oriented weapon sockets and corpse upgrades remain open; rigged showroom/mission weapons now follow the right-hand bone position (hand-held, body-relative orientation).
-- Tests: `character_asset_library_test.gd` (4), updated preview/material/
-  mission/model tests; character pass suite 314 tests / 35 files at its PR (combined main 347 / 39 after the quality pass). Manual gameplay-resolution
-  visual/performance QA on reference hardware remains pending.
+- **WWII/1940s mercenary era pool (5 human period characters):**
+  `female_pilot` (1940s aviator), `mechanic` (veteran mechanic),
+  `jungle_explorer` (expedition guide), `female_mechanic` (workshop
+  mechanic), `fisherman` (coastal fisherman). 4K PBR maps, 300k triangles
+  each.
+- **Human combat rigs:** `modern_soldier` and `female_soldier` remain for
+  enemy/officer and allied mission slots (2K PBR maps).
+- Removed from catalog/repository: `cyberpunk_merc`, `sci_fi_soldier`,
+  `man_base`, `woman_base` (no cyborgs, sci-fi armor, or bare mannequin
+  portraits).
+- Shared 24-bone Mixamo-style skeleton across all seven; `walk`/`run` clips
+  only (no idle/aim/shoot/death clips; idle holds neutral walk frame 0).
+  Local committed payload **100,989,520 bytes (~96.3 MiB)**, under the
+  180 MiB hard budget and 100 MiB compact test cap. No runtime downloads or
+  vendor dependencies; extracted maps are ignored generated artifacts.
+- **Era architecture:** `IdentityRules.ORIGIN_ERAS` and
+  `CharacterAssetLibrary.CHARACTER_ERA_IDS` currently expose only `wwii`;
+  `MercenaryData.origin_era` is persisted/migrated from the UUID and every
+  recruit's portrait is drawn deterministically from that era's local pool
+  with gender matching (`ERA_CHARACTER_POOLS`). Adding future era pools gives
+  each mercenary a random era/portrait without changing saves or roster code.
+  Era identity is shown in recruit reveal, Hub identity panel and Armory.
+- **Showroom portraits are static and unarmed:** `MercenaryModelPreview`
+  renders the selected era character standing still (default `idle`, held
+  walk frame 0, no auto-spin by default; drag rotate remains), with no weapon
+  in rigged, legacy or fallback paths. Rebuilding clears old surface
+  override materials before free so multiple portraits sharing one GLB
+  release cleanly.
+- **Mission actors:** rigged players/allies/enemies/officers use
+  `CharacterActor` with walk/run/idle locomotion, and their guns are mounted
+  at the animated `RightHand` bone position via `hand_anchor_in_space`
+  (low-ready/aim/recoil/flinch orientation, body-relative) instead of a fixed
+  hip offset. Legacy modular/primitive fallbacks remain.
+- **Visual QA (local Forward+ probes):** human, grounded, semi-realistic
+  game-scale characters with readable faces, period/varied outfits and PBR
+  response; a major step beyond blocky primitives, not PUBG/AAA photoreal.
+  Aim/shoot/death clips, full bone-oriented weapon sockets, dedicated WWII
+  enemy uniform meshes and corpse upgrades remain open. Manual
+  gameplay-resolution visual/performance QA remains pending.
+- **Tests:** `character_asset_library_test.gd` (6),
+  `mercenary_model_preview_test.gd` (7), updated character/material/mission/
+  model/UI tests, Python identity/roster migration tests with `origin_era`;
+  combined suite **348 GDScript tests / 39 files**.

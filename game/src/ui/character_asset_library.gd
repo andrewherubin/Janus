@@ -26,69 +26,6 @@ const SOURCE_SITE: String = "https://grab3d.com"
 const BUDGET_BYTES: int = 180 * 1024 * 1024
 
 const CATALOG: Dictionary = {
-	"man_base": {
-		"display_name": "Neutral Male Base",
-		"source_slug": "man-base-character",
-		"path": "man_base/man_base.glb",
-		"license_path": "man_base/LICENSE.txt",
-		"manifest_path": "man_base/manifest.json",
-		"source_page": "https://grab3d.com/models/characters/man-base-character/",
-		"download_url": "https://grab3d.com/dl/man-base-character-rigged/man-base-character-rigged.glb",
-		"license": "CC0-1.0",
-		"author": "Grab3D",
-		"origin": "ai_assisted_meshy_base_cleaned_in_blender",
-		"height_m": 1.80,
-		"triangles": 262348,
-		"textures_px": 2048,
-		"texture_maps": ["base_color", "normal", "metallic_roughness"],
-		"bytes": 11354468,
-		"sha256": "3038f56e1225d0ef9692189ed19ff688f1424e669281148a4cc6995fed568496",
-		"gender": "male",
-		"era_tags": ["neutral", "base", "era_agnostic", "modern", "future"],
-		"outfit_tags": ["base_layer", "neutral"],
-	},
-	"woman_base": {
-		"display_name": "Neutral Female Base",
-		"source_slug": "woman-base-character",
-		"path": "woman_base/woman_base.glb",
-		"license_path": "woman_base/LICENSE.txt",
-		"manifest_path": "woman_base/manifest.json",
-		"source_page": "https://grab3d.com/models/characters/woman-base-character/",
-		"download_url": "https://grab3d.com/dl/woman-base-character-rigged/woman-base-character-rigged.glb",
-		"license": "CC0-1.0",
-		"author": "Grab3D",
-		"origin": "ai_assisted_meshy_base_cleaned_in_blender",
-		"height_m": 1.68,
-		"triangles": 300000,
-		"textures_px": 2048,
-		"texture_maps": ["base_color", "normal", "metallic_roughness"],
-		"bytes": 12902608,
-		"sha256": "ea49ef6644dfcaa503b2e009f37b43cf6b2069501201552dc10a5b5ab1fc8bfa",
-		"gender": "female",
-		"era_tags": ["neutral", "base", "era_agnostic", "modern", "future"],
-		"outfit_tags": ["base_layer", "neutral"],
-	},
-	"cyberpunk_merc": {
-		"display_name": "Cyberpunk Mercenary",
-		"source_slug": "cyberpunk-character",
-		"path": "cyberpunk_merc/cyberpunk_merc.glb",
-		"license_path": "cyberpunk_merc/LICENSE.txt",
-		"manifest_path": "cyberpunk_merc/manifest.json",
-		"source_page": "https://grab3d.com/models/characters/cyberpunk-character/",
-		"download_url": "https://grab3d.com/dl/cyberpunk-character-rigged/cyberpunk-character-rigged.glb",
-		"license": "CC0-1.0",
-		"author": "Grab3D",
-		"origin": "ai_assisted_meshy_base_cleaned_in_blender",
-		"height_m": 1.82,
-		"triangles": 299998,
-		"textures_px": 2048,
-		"texture_maps": ["base_color", "normal", "metallic_roughness"],
-		"bytes": 14197348,
-		"sha256": "7e576aa204dcf841bd7c02c68c0d12505e540769d5ce638e173b472453d287f5",
-		"gender": "male",
-		"era_tags": ["future", "time_traveler", "modern"],
-		"outfit_tags": ["futuristic_jumpsuit", "tactical_mercenary"],
-	},
 	"female_soldier": {
 		"display_name": "Female Field Soldier",
 		"source_slug": "female-soldier",
@@ -109,27 +46,6 @@ const CATALOG: Dictionary = {
 		"gender": "female",
 		"era_tags": ["modern", "era_agnostic", "wwii_repaint_ready"],
 		"outfit_tags": ["tactical_infantry", "mercenary"],
-	},
-	"sci_fi_soldier": {
-		"display_name": "Sci-Fi Armored Trooper",
-		"source_slug": "sci-fi-soldier",
-		"path": "sci_fi_soldier/sci_fi_soldier.glb",
-		"license_path": "sci_fi_soldier/LICENSE.txt",
-		"manifest_path": "sci_fi_soldier/manifest.json",
-		"source_page": "https://grab3d.com/models/characters/sci-fi-soldier/",
-		"download_url": "https://grab3d.com/dl/sci-fi-soldier-rigged/sci-fi-soldier-rigged.glb",
-		"license": "CC0-1.0",
-		"author": "Grab3D",
-		"origin": "ai_assisted_meshy_base_cleaned_in_blender",
-		"height_m": 1.85,
-		"triangles": 238850,
-		"textures_px": 2048,
-		"texture_maps": ["base_color", "normal", "metallic_roughness"],
-		"bytes": 12766580,
-		"sha256": "db5d7336f896483da0a7d0904a6c02218f607525d47c94d864db4b784a0cab4f",
-		"gender": "unisex",
-		"era_tags": ["future", "time_traveler"],
-		"outfit_tags": ["powered_armor", "sci_fi"],
 	},
 	"modern_soldier": {
 		"display_name": "Modern Field Infantry",
@@ -152,9 +68,121 @@ const CATALOG: Dictionary = {
 		"era_tags": ["modern", "era_agnostic", "wwii_repaint_ready"],
 		"outfit_tags": ["tactical_infantry", "mercenary"],
 	},
+	"female_pilot": {
+		"display_name": "1940s Female Pilot",
+		"source_slug": "female-pilot",
+		"path": "female_pilot/female_pilot.glb",
+		"license_path": "female_pilot/LICENSE.txt",
+		"manifest_path": "female_pilot/manifest.json",
+		"source_page": "https://grab3d.com/models/characters/female-pilot/",
+		"download_url": "https://grab3d.com/dl/female-pilot-rigged/female-pilot-rigged.glb",
+		"license": "CC0-1.0",
+		"author": "Grab3D",
+		"origin": "ai_assisted_meshy_base_cleaned_in_blender",
+		"height_m": 1.72,
+		"triangles": 300000,
+		"textures_px": 4096,
+		"texture_maps": ["base_color", "normal", "metallic_roughness"],
+		"bytes": 14547796,
+		"sha256": "43ae16b900c09edb0c6464f1157a5b9d4c6c3709c0e6634c18d4a1f0c4dc1c09",
+		"gender": "female",
+		"era_tags": ["wwii", "1940s", "period", "time_traveler_pool"],
+		"outfit_tags": ["aviator_jacket", "flight_gear", "1940s"],
+	},
+	"mechanic": {
+		"display_name": "Veteran Mechanic",
+		"source_slug": "mechanic",
+		"path": "mechanic/mechanic.glb",
+		"license_path": "mechanic/LICENSE.txt",
+		"manifest_path": "mechanic/manifest.json",
+		"source_page": "https://grab3d.com/models/characters/mechanic/",
+		"download_url": "https://grab3d.com/dl/mechanic-rigged/mechanic-rigged.glb",
+		"license": "CC0-1.0",
+		"author": "Grab3D",
+		"origin": "ai_assisted_meshy_base_cleaned_in_blender",
+		"height_m": 1.80,
+		"triangles": 300000,
+		"textures_px": 4096,
+		"texture_maps": ["base_color", "normal", "metallic_roughness"],
+		"bytes": 14341128,
+		"sha256": "05142fc3469def0cf51d719b6f66b144e3737aa939f22f4f84f9a1a2f4992978",
+		"gender": "male",
+		"era_tags": ["wwii", "1940s", "period", "time_traveler_pool"],
+		"outfit_tags": ["work_apron", "mechanic", "1940s"],
+	},
+	"jungle_explorer": {
+		"display_name": "Jungle Explorer",
+		"source_slug": "jungle-explorer",
+		"path": "jungle_explorer/jungle_explorer.glb",
+		"license_path": "jungle_explorer/LICENSE.txt",
+		"manifest_path": "jungle_explorer/manifest.json",
+		"source_page": "https://grab3d.com/models/characters/jungle-explorer/",
+		"download_url": "https://grab3d.com/dl/jungle-explorer-rigged/jungle-explorer-rigged.glb",
+		"license": "CC0-1.0",
+		"author": "Grab3D",
+		"origin": "ai_assisted_meshy_base_cleaned_in_blender",
+		"height_m": 1.70,
+		"triangles": 300000,
+		"textures_px": 4096,
+		"texture_maps": ["base_color", "normal", "metallic_roughness"],
+		"bytes": 14314540,
+		"sha256": "b3c869c2f9c1f7c9b043e015455262b6dffa834ffbc29ed30e44ffe7bc0fa332",
+		"gender": "female",
+		"era_tags": ["wwii", "1940s", "period", "time_traveler_pool"],
+		"outfit_tags": ["field_explorer", "expedition", "1940s"],
+	},
+	"female_mechanic": {
+		"display_name": "Workshop Mechanic",
+		"source_slug": "female-mechanic",
+		"path": "female_mechanic/female_mechanic.glb",
+		"license_path": "female_mechanic/LICENSE.txt",
+		"manifest_path": "female_mechanic/manifest.json",
+		"source_page": "https://grab3d.com/models/characters/female-mechanic/",
+		"download_url": "https://grab3d.com/dl/female-mechanic-rigged/female-mechanic-rigged.glb",
+		"license": "CC0-1.0",
+		"author": "Grab3D",
+		"origin": "ai_assisted_meshy_base_cleaned_in_blender",
+		"height_m": 1.70,
+		"triangles": 300000,
+		"textures_px": 4096,
+		"texture_maps": ["base_color", "normal", "metallic_roughness"],
+		"bytes": 14612292,
+		"sha256": "253671b5eee8ea4b0b55f689d829f028996a99597c3a7cee5bf286f695300e71",
+		"gender": "female",
+		"era_tags": ["wwii", "1940s", "period", "time_traveler_pool"],
+		"outfit_tags": ["work_coverall", "mechanic", "1940s"],
+	},
+	"fisherman": {
+		"display_name": "Coastal Fisherman",
+		"source_slug": "fisherman",
+		"path": "fisherman/fisherman.glb",
+		"license_path": "fisherman/LICENSE.txt",
+		"manifest_path": "fisherman/manifest.json",
+		"source_page": "https://grab3d.com/models/characters/fisherman/",
+		"download_url": "https://grab3d.com/dl/fisherman-rigged/fisherman-rigged.glb",
+		"license": "CC0-1.0",
+		"author": "Grab3D",
+		"origin": "ai_assisted_meshy_base_cleaned_in_blender",
+		"height_m": 1.76,
+		"triangles": 300000,
+		"textures_px": 4096,
+		"texture_maps": ["base_color", "normal", "metallic_roughness"],
+		"bytes": 14512292,
+		"sha256": "3986f102ad6828cd1b54c24cfda640dbab4b55d577f2c13eb4967bf8830b387a",
+		"gender": "male",
+		"era_tags": ["wwii", "1940s", "period", "time_traveler_pool"],
+		"outfit_tags": ["knit_sweater", "fisherman", "1940s"],
+	},
 }
 
-const BASE_ASSET_IDS: Array[String] = ["man_base", "woman_base"]
+const CHARACTER_ERA_IDS: Array[String] = ["wwii"]
+const ERA_CHARACTER_POOLS: Dictionary = {
+	"wwii": {
+		"label": "World War II",
+		"assets": ["female_pilot", "mechanic", "jungle_explorer", "female_mechanic", "fisherman"],
+	},
+}
+const FALLBACK_MERC_ASSET: String = "mechanic"
 
 const ERA_OVERLAYS: Dictionary = {
 	"wwii": {
@@ -194,10 +222,6 @@ static func asset_ids() -> Array[String]:
 		ids.append(str(key))
 	ids.sort()
 	return ids
-
-
-static func base_asset_ids() -> Array[String]:
-	return BASE_ASSET_IDS.duplicate()
 
 
 static func has_asset(asset_id: String) -> bool:
@@ -365,28 +389,44 @@ static func is_female_identity(merc: MercenaryData) -> bool:
 	return false
 
 
+static func origin_eras() -> Array[String]:
+	return CHARACTER_ERA_IDS.duplicate()
+
+
+static func era_pool(era_id: String) -> Array[String]:
+	var result: Array[String] = []
+	var entry_data: Variant = ERA_CHARACTER_POOLS.get(era_id, {})
+	if typeof(entry_data) != TYPE_DICTIONARY:
+		return result
+	for raw_id in (entry_data as Dictionary).get("assets", []):
+		var asset_id := str(raw_id)
+		if CATALOG.has(asset_id):
+			result.append(asset_id)
+	return result
+
+
+static func mercenary_era_for(merc: MercenaryData) -> String:
+	if merc != null and CHARACTER_ERA_IDS.has(merc.origin_era):
+		return merc.origin_era
+	return CHARACTER_ERA_IDS[0] if not CHARACTER_ERA_IDS.is_empty() else "wwii"
+
+
 static func mercenary_asset_for(merc: MercenaryData) -> String:
 	if merc == null:
-		return "cyberpunk_merc"
-	var seed_value := IdentityRules.seed_from_uuid(merc.merc_uuid)
-	var class_type := merc.class_type
-	if is_female_identity(merc):
-		if class_type == "specialist":
-			return "sci_fi_soldier"
-		return "female_soldier"
-	match class_type:
-		"vanguard":
-			return "cyberpunk_merc"
-		"marksman":
-			return "modern_soldier"
-		"support":
-			if seed_value % 2 == 0:
-				return "modern_soldier"
-			return "cyberpunk_merc"
-		"specialist":
-			return "sci_fi_soldier"
-		_:
-			return "cyberpunk_merc"
+		return FALLBACK_MERC_ASSET
+	var pool := era_pool(mercenary_era_for(merc))
+	if pool.is_empty():
+		return FALLBACK_MERC_ASSET
+	var want_female := is_female_identity(merc)
+	var candidates: Array[String] = []
+	for asset_id in pool:
+		var gender := str(entry(asset_id).get("gender", "unisex"))
+		if (want_female and gender == "female") or (not want_female and gender == "male"):
+			candidates.append(asset_id)
+	if candidates.is_empty():
+		candidates = pool
+	var selection_seed := IdentityRules.seed_from_uuid("%s:%s" % [merc.merc_uuid, merc.class_type])
+	return candidates[selection_seed % candidates.size()]
 
 
 static func enemy_asset_for(_style: String, enemy_id: String) -> String:
