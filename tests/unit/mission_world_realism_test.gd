@@ -468,7 +468,7 @@ func test_living_world_ambience_and_particle_budget_across_presets():
 				distant_fires += 1
 		assert_eq(searchlights, 3, "distant searchlight beams should sweep the outer horizon beyond the 1 km map")
 		assert_greater_equal(ground_fires, 1, "each mission sector should have a local ground fire")
-		assert_less_equal(ground_fires, 2, "site fires should stay within budget")
+		assert_less_equal(ground_fires, 3, "site plus forward-camp fires should stay within budget")
 		assert_eq(distant_fires, 3, "three distant fires should glow beyond the wall")
 		var glow_count := 0
 		for prop in mission._animated_props:

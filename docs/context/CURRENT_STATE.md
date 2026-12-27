@@ -8,7 +8,7 @@ generated/imported 3D models, generated mercenary identities/appearance variants
 contracts map, a real mission loading transition, a shared UI theme across all
 screens, local saves, the 2-step hidden-window auto-relaunch updater, and automated
 Python/GDScript/ENet-smoke checks are implemented and covered by tests. The mission
-uses a shared 2 km historically inspired open battlefield with four large mission POIs and a Forward+ grounded-realism presentation (SSAO/glow/volumetric fog, weather
+uses a shared 2 km historically inspired open battlefield with four large mission POIs, authored allied forward camps and varied 7-entry local objective chains, and a Forward+ grounded-realism presentation (SSAO/glow/volumetric fog, weather
 presets, sight-aligned iron/scope ADS weapon handling with no permanent HUD reticle dot, rig animation, impact/ambient battle FX) with grounded
 acceleration/deceleration movement, single grounded Space jump (coyote/buffer, crouch
 headroom rule, no double jump/hold-repeat), hold-to-crouch, forward sprint, and
@@ -20,6 +20,115 @@ manual movement feel QA, manual ADS sight-picture QA, manual QA of the 2 km shar
 
 This file is the single source of truth for what is implemented. Do not claim
 anything beyond this list without adding code and passing tests.
+
+
+## Allied Forward Camps, Local Objective Chains & Varied Objective Mechanics (Implemented, Manual Visual/Balance QA Pending, 2026-12-27)
+
+- **Allied camp insertion per mission:** `missions.json` now defines a per-mission
+  `camp` (label, description, 22 m radius, 6 co-op spawn positions inside the
+  camp) anchored at each site staging center; `MissionLayout` resolves
+  `camp_center/camp_radius/camp_safe_radius` (32 m) and spawn-based
+  `player_spawns`. `mission.gd` `_build_staging_cluster` was replaced with a
+  substantial grounded authored encampment built from committed models and
+  procedural geometry: 4 canvas ridge tents (command, aid station with
+  cross/label, 2 squad tents), parked truck/jeep, mortar pit with sandbag/ammo,
+  weapons rack with rifles, flagpole/flag, camp sign/route board with route line
+  to OBJ 1, radio mast/set, supply dump crates/ammo/barrels, medical stores,
+  campfire with smoke/embers, warm lamps, 6-9 sandbag perimeter segments,
+  profile-specific dressing (tank trap/wire, depot crates/ammo, farm cart/hay,
+  village cart/fence), and 6 allied NPCs (rigged/static visual presence outside
+  enemies/objectives). Spawns face the first objective and sit in a clear
+  central courtyard; camp/objective/squad positions are added to site dressing,
+  building, scatter, crop and rural avoid zones.
+- **Safe staging behavior:** inside `camp_safe_radius` mission enemies cannot
+  gain aggro (`_enemy_intent`), cannot accumulate perception from player
+  sight/noise (`_update_enemy_perception`), gunfire originating in camp does not
+  alert defenders (`_alert_mission_enemies_to_gunfire`), enemy shots/attacks
+  cannot damage the player in camp (`_enemy_fire_shot`/`_update_enemy_attack`),
+  and enemy desired movement is clamped outside the safe zone. Validation keeps
+  objective enemy squads and defense wave lanes outside the camp safe radius.
+- **Distinct local 7-entry objective chains (4 missions):** each mission has 5
+  required tactical objectives + 1 optional side objective + `extract`
+  (`MissionRules.MIN_OBJECTIVES = 4`, `MAX_OBJECTIVES = 8`; legacy 2-objective
+  fallback retained). Shipped chains: `wwii_patrol` clear road checkpoint ->
+  recon orchard OP -> secure farmhouse -> optional retrieve aid-post intel ->
+  destroy radio post -> capture church square -> extract; `wwii_strongpoint`
+  clear ridge track -> destroy forward artillery -> recon signal post -> optional
+  retrieve battery orders -> defend observation post (8 s) -> capture casemates
+  -> extract; `wwii_supply_raid` clear yard gate -> destroy supply cache ->
+  optional retrieve rail manifests -> secure station platform -> destroy signal
+  hut -> capture rail yard -> extract; `wwii_woodland_ambush` clear orchard
+  checkpoint -> secure stone farmhouse -> recon causeway OP -> retrieve dispatch
+  case -> optional destroy supply truck -> capture bridgehead -> extract.
+- **Data-driven objective kinds and interactions:** Python/GDScript loaders
+  validate `objectives` entries (supported `capture`/`secure`/`clear`/`destroy`/
+  `recon`/`retrieve`/`defend`/`eliminate`/`extract`, prop ids, radius 4-30,
+  hold/duration seconds, optional flag, positions, per-objective local
+  `enemy_positions`, final extract/anchor consistency) plus camp schema,
+  road/water/camp-safe/spacing clearances and local enemy bounds. Runtime:
+  `clear`/`capture`/`secure` gate hold-E on assigned local defenders; `destroy`
+  plants a charge on a visible cache/radio/artillery/truck prop and swaps it for
+  a destroyed prop; `recon` holds E at a signal/observation prop; `retrieve`
+  holds E to pick up/hide an intel prop; `defend`/`hold` is an 8 s
+  stay-in-radius timed hold with host-authoritative progress; `eliminate` and
+  `extract` remain supported; optional side objectives show a `SIDE` marker,
+  can complete out of order and never block required progression, defense
+  unlock or extraction. Markers carry kind-specific grounded prop sets, labels
+  and HUD verbs/prompts; Results/debrief includes optional entries; optional
+  defense still unlocks after the final key objective (12-defender garrison;
+  25-26 local mission enemies total with local 3-4-defender objective squads,
+  46 m objective leash / 68 m final assault leash) and awards +25% XP at the
+  final key position.
+- **Host authority / co-op snapshots:** per-kind objective gate checks and
+  defend-timer completion are enforced in `_host_complete_objective`; objective
+  completions sync via `_request_complete_objective`/`_apply_objective_completed`;
+  snapshots carry enemy `objective_index`, objective completion states, defense
+  state, battlefield snapshot and `objective_timers` (`_apply_snapshot` defaults
+  keep compatibility); clients reconstruct objective squads and show defend
+  progress/prompts. Camp safe staging is deterministic on host/client.
+- **Legacy migration/fallback:** legacy maps/missions with only `assault` +
+  `defense` (`capture` + `extract`) still validate and resolve
+  (`MissionLayout.from_defs` synthesizes `mission_objectives`/
+  `objective_enemy_positions` and default camp); `MissionLayout.fallback_legacy`
+  keeps the flat 120 m field with a default camp/safe radius and synthesized
+  2-objective chain; `MissionRules.default_objectives` and Python
+  `default_objectives` retain the 2-objective contract fallback.
+- **Validation:** `game/src/content/loaders.py` validates camp/objective schema,
+  supported kinds/props, position bounds/site radius/water clearance/road
+  clearance (secondary objectives), objective spacing/camp-safe/extraction/site
+  dressing clearance, local enemy placement (within 32 m, outside camp safe
+  radius, water clear), wave lanes camp-safe, unique site binding and
+  `(map_id, weather, enemy_ids)` composition. `tools/validate_content.py` passes
+  (`maps=1, missions=4`).
+- **Evidence:** Python `test_maps_missions_validation.py` (real mission camp/
+  objective chain/variety/props/camp-safe/road/water assertions + 30+ schema
+  rejection cases), `test_loaders_validation.py`, `test_contracts_missions.py`
+  (optional/required sequencing, `objectives_for_mission`, MIN/MAX), `test_combat_vertical_slice.py`;
+  GDScript `mission_assault_defense_test.gd` (12 tests: camp/objective chain,
+  every objective kind/gate/prop swap/optional side objective, defend timer,
+  camp safe-zone anti-aggro/perception/gunfire/damage, snapshot timers/objective
+  indices, defense/bonus/results, HUD), updated `mission_rules_test.gd`,
+  `mission_hud_test.gd` (varied kind prompts/verbs/optional SIDE marker/tracker),
+  `map_site_layout_test.gd` (camp structure/grounded/spawn/objective/defender
+  clearance), `map_elevation_test.gd`, `mission_realism_test.gd`,
+  `mission_world_realism_test.gd`, `environment_assets_test.gd`,
+  `mission_performance_test.gd`, `enemy_squad_ai_test.gd`,
+  `game_state_mission_test.gd`, `onboarding_help_test.gd`, `mission_audio_test.gd`.
+  Local verification: `python tools/dev.py verify` PASS; Python suite 644
+  passed (`python tools/dev.py test`); `python tools/dev.py coverage` PASS at
+  95.25% branch (>=95%); `godot-test` 450 passed / 54 files; multiplayer
+  harness 5/5; ENet lobby + mission headless smokes PASS. Local Forward+ 1600x900 probes rendered camp overview, wider
+  route overview, first-objective landmark view and first-person start for all
+  four missions (temporary files outside repo; sign text scaled down after
+  close-up probe review, tent doorways added).
+- **Remaining gaps:** manual visual/balance/2-PC LAN QA of the new camps and
+  objective chains (local Forward+ 1600x900 probes of camp overview/first-person
+  start/route/first objective were rendered and inspected, not committed); no
+  rescue/escort/revive objectives, timed-exfil window variation, destructible
+  physics/explosions on objective props (visual target/destroyed swap only),
+  ally NPC interaction/walk cycles/voice, per-objective NavMesh routes/encounter
+  scripts, or JSON Schema files. See `docs/KNOWN_ISSUES.md` and
+  `docs/V1_BACKLOG.md` (V1-004/V1-046 stay open).
 
 
 ## Performance, Visibility Culling, LOD and View-Gated Battlefield Simulation (Implemented, Manual Reference QA Pending, 2026-12-27)
@@ -359,10 +468,13 @@ anything beyond this list without adding code and passing tests.
   layers 394, env glTF scatter ~2,700, depot rail sleepers 384.
 - **Gameplay integration:** battlefield hotspots scale to larger sectors
   (52-110 m site radius clamp, 96 m crossroads; 5 hotspots/20 squads/60
-  combatants); assault garrisons increased to 18 defenders per mission with the
-  same capture/extract/optional 3-wave +25% XP flow; mission names/settings/
-  descriptions updated (Sainte-Mère-Église Sweep, Pointe du Hoc Battery Raid,
-  Vire Rail Yard Raid, La Fière Causeway Ambush); streaming radius 560 m.
+  combatants); current mission flow (see the allied-camp/objective-chain section
+  above) uses per-objective local defender squads + a 12-defender final key
+  position (25-26 local enemies total), a 7-entry varied objective chain and
+  the optional 3-wave +25% XP defense at the final key position; mission
+  names/settings/descriptions updated (Sainte-Mère-Église Sweep, Pointe du Hoc
+  Battery Raid, Vire Rail Yard Raid, La Fière Causeway Ambush); streaming
+  radius 560 m.
 - **Honest gaps:** manual reference-GPU performance profiling and full manual
   gameplay/visual QA remain pending; field/mud/crater/puddle/road overlays are
   feathered conforming meshes rather than a runtime terrain splat/alpha layer
@@ -723,8 +835,8 @@ anything beyond this list without adding code and passing tests.
 
 - **Living two-sided battle:** `game/src/rules/battlefield_rules.gd` (pure deterministic seeded rules) + `game/src/ui/battlefield_runtime.gd` (LOD actor/FX runtime) simulate ongoing Allied vs German squads across the four large POIs and central crossroads (5 hotspots, 20 squads, 60 combatants) with firefights, casualties, 32 s local replacements, sector capture progress/control flips and a 205 m streaming radius (max 2 sectors / 24 rigged actors), visible tracers/corpses/feed notices and host-authoritative compact snapshot replication. Distant sectors stay rules-only and keep fighting when the player is elsewhere.
 - **Bounded mission enemy aggro:** mission defenders hold/patrol their local post, engage only within 32-52 m aggro + 58 m assault-position leash, are alerted by player gunfire only within 42 m, and counterattack wave units advance on the captured position within a 76 m leash; no map-wide beeline chase.
-- **Focused mission structure (all 4 missions):** data-driven `assault` (POI-local assault position, 18-defender local garrison) + `defense` (3 counterattack waves of 4/5/6, 4 s delay, +25% XP bonus) blocks in `game/data/missions.json`; objectives are `capture` (clear local garrison + hold E 3 s at the position) then `extract` (available immediately). Optional hold-E defend branch at the captured position spawns escalating counterattack waves, grants a truthful +25% merc/player mission-XP bonus on repelling all waves (wired through `ProgressionRules`/`core.progression` `bonus_xp_percent`, shared parity fixture cases, `GameState.extract_all(bonus)` idempotent, Results label), and early extraction forfeits the bonus. Host-authoritative defense/wave/bonus/snapshot RPCs updated; HUD prompts/objective detail/briefing/feed guidance added; `net_smoke_driver` and both ENet smokes pass.
-- Evidence: `tests/unit/battlefield_test.gd` (8), `tests/unit/mission_assault_defense_test.gd` (9), updated `map_site_layout_test.gd`, `map_elevation_test.gd`, `mission_realism_test.gd`, `mission_rules_test.gd`, `mission_hud_test.gd`, `mission_input_test.gd`, `progression_rules_test.gd`, Python mission/progression/content tests, GDScript suite 443 passed (54 files, including rigged character actors driving mission/battlefield visuals, combined world-clearance checks for garrison/ambient spawns, and the enemy combat/label/weapon-control quality tests), Python suite 637 passed, coverage gate passes (96.68%), headless lobby+mission ENet smokes pass, temporary Forward+ probes rendered active sectors/interiors/combat/briefing/pause/markers. Design: `docs/design/LIVING_BATTLEFIELD.md`. Remaining gaps: manual reference-hardware perf/manual LAN visual QA, ambient actor player-targeting intentionally excluded (friendly fire invariant), synthetic audio is implemented; NavMesh remains open.
+- **Mission structure (all 4 missions, updated 2026-12-27):** see the allied-camp/objective-chain section at the top of this file for the current data-driven camp + 7-entry varied objective chain + per-objective defender squads + 12-defender final key position + optional 3-wave defense (+25% XP) flow; the older 2-objective capture->extract/18-defender summary in this historical block is superseded.
+- Evidence: `tests/unit/battlefield_test.gd` (8), `tests/unit/mission_assault_defense_test.gd` (12, updated to the camp/varied-objective-chain flow), updated `map_site_layout_test.gd`, `map_elevation_test.gd`, `mission_realism_test.gd`, `mission_rules_test.gd`, `mission_hud_test.gd`, `mission_input_test.gd`, `progression_rules_test.gd`, Python mission/progression/content tests, current full-suite/coverage counts in the allied-camp section above, headless lobby+mission ENet smokes pass, temporary Forward+ probes rendered camp/route/objective shots. Design: `docs/design/LIVING_BATTLEFIELD.md` and `docs/design/CORE_MISSIONS.md`. Remaining gaps: manual reference-hardware perf/manual LAN visual QA, ambient actor player-targeting intentionally excluded (friendly fire invariant), synthetic audio is implemented; NavMesh remains open.
 
 ## Implemented and Tested
 
@@ -783,7 +895,7 @@ anything beyond this list without adding code and passing tests.
 ## Partial / Not Implemented Yet
 
 - **Full co-op gameplay replication/reconnect:** basic position/yaw sync and host snapshots exist, but interpolation/prediction, full combat replication, mid-mission disconnect freeze/removal semantics, late-session reconnect state sync, and matchmaking are not implemented. Automated headless ENet smoke passes; a real 2-PC LAN playtest has not been completed.
-- **Content breadth:** WWII has 4 playable mission records (`wwii_patrol`, `wwii_strongpoint`, `wwii_supply_raid`, `wwii_woodland_ambush`) bound to 4 large historically inspired POIs on one shared 2 km map (`game/data/maps.json`), with per-mission site/insertion/objectives/extraction/enemy composition/spawns/weather/setting and objective descriptions. Objective template *kinds* remain `capture`/`extract` (plus legacy eliminate); additional data-driven objective kinds/interactions from V1-004/V1-046 and encounter/prefab scripting are pending. Ancient/Medieval eras exist in `eras.json` but have no playable mission content. The 2 km historical map expansion is merged (four large POIs, 41 enterable buildings, 18-defender garrisons).
+- **Content breadth:** WWII has 4 playable mission records (`wwii_patrol`, `wwii_strongpoint`, `wwii_supply_raid`, `wwii_woodland_ambush`) bound to 4 large historically inspired POIs on one shared 2 km map (`game/data/maps.json`), now with per-mission allied camps, 7-entry varied objective chains (`clear`/`recon`/`secure`/`destroy`/`retrieve`/`defend`/`capture` + optional side + `extract`), local defender squads, final key garrison, optional defense wave lanes and extraction. Remaining breadth gaps: rescue/escort/revive objectives, timed-exfil window variation, encounter/prefab scripting, JSON Schema files, manual QA. Ancient/Medieval eras exist in `eras.json` but have no playable mission content; the 2 km map has four large POIs and 41 enterable buildings.
 - **Enemy AI:** bounded local role profiles (infantry/leader/gunner), progressive
   discovery/perception states (patrol/suspicious/alert/search/engage/regroup) with
   data-driven hearing/perception/squad roles, deterministic fireteams of 3-4 with

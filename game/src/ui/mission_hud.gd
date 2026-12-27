@@ -649,27 +649,43 @@ static func objective_status(objectives: Array, alive_enemies: int, can_extract:
 	if total == 0:
 		return {"visible": false, "heading": "", "text": "", "detail": "", "accent": COLOR_MUTED}
 	var active := -1
+	var required_total := 0
+	var required_done := 0
+	var optional_open := 0
 	for i in range(total):
 		var raw: Variant = objectives[i]
 		if typeof(raw) != TYPE_DICTIONARY:
 			continue
-		if not bool((raw as Dictionary).get("completed", false)):
+		var entry: Dictionary = raw as Dictionary
+		var is_optional := bool(entry.get("optional", false))
+		var completed := bool(entry.get("completed", false))
+		if is_optional:
+			if not completed:
+				optional_open += 1
+			continue
+		required_total += 1
+		if completed:
+			required_done += 1
+		elif active < 0:
 			active = i
-			break
+	var side_suffix := ""
+	if optional_open > 0:
+		side_suffix = " · %d SIDE" % optional_open
 	if active < 0:
+		var detail_all := "%d/%d" % [required_done, required_total] + side_suffix
 		if can_extract:
 			return {
 				"visible": true,
 				"heading": "EXTRACT",
 				"text": "Extraction ready - reach the beacon",
-				"detail": "%d/%d" % [total, total],
+				"detail": detail_all,
 				"accent": COLOR_OLIVE,
 			}
 		return {
 			"visible": true,
 			"heading": "OBJECTIVES COMPLETE",
 			"text": "All objectives complete",
-			"detail": "%d/%d" % [total, total],
+			"detail": detail_all,
 			"accent": COLOR_OLIVE,
 		}
 	var obj: Dictionary = objectives[active] as Dictionary
@@ -691,8 +707,13 @@ static func objective_status(objectives: Array, alive_enemies: int, can_extract:
 		elif not defense_hint.is_empty():
 			detail = defense_hint
 	else:
-		if active > 0:
-			detail = "%d COMPLETE" % active
+		var gate_remaining := int(obj.get("gate_remaining", -1))
+		if gate_remaining > 0 and (kind == "capture" or kind == "secure" or kind == "clear"):
+			detail = "%d HOSTILE%s LEFT" % [gate_remaining, "" if gate_remaining == 1 else "S"]
+		elif kind == "defend" or kind == "hold":
+			detail = "TIMED HOLD"
+		elif active > 0:
+			detail = "%d COMPLETE" % required_done
 	if description.is_empty():
 		description = "Objective %d" % (active + 1)
 	return {
@@ -937,13 +958,40 @@ static func format_prompt(context: Dictionary) -> Dictionary:
 			return _prompt_result("Eliminate all enemies first (%d left)" % remaining, "", true, COLOR_MUTED)
 		if kind == "eliminate":
 			return _prompt_result("Confirm objective: %s" % description, KEY_GLYPH, true, COLOR_BONE)
-		var assault_remaining := maxi(0, int(context.get("assault_remaining", 0)))
-		if kind == "capture" and assault_remaining > 0:
-			return _prompt_result("Clear the position garrison first (%d left)" % assault_remaining, "", true, COLOR_MUTED)
+		if kind == "defend" or kind == "hold":
+			var duration := maxf(1.0, float(context.get("defend_duration", 8.0)))
+			var progress := clampf(float(context.get("defend_progress", 0.0)), 0.0, duration)
+			if progress > 0.0:
+				return _prompt_result("Holding position: %.0fs / %.0fs" % [progress, duration], "", true, COLOR_AMBER)
+			return _prompt_result("Hold the position for %.0fs" % duration, "", true, COLOR_BONE)
+		var gate_remaining := maxi(0, int(context.get("objective_gate_remaining", context.get("assault_remaining", 0))))
+		if gate_remaining > 0 and (kind == "capture" or kind == "secure" or kind == "clear"):
+			if kind == "capture":
+				return _prompt_result("Clear the position garrison first (%d left)" % gate_remaining, "", true, COLOR_MUTED)
+			if kind == "clear":
+				return _prompt_result("Clear the objective area first (%d left)" % gate_remaining, "", true, COLOR_MUTED)
+			return _prompt_result("Clear the area defenders first (%d left)" % gate_remaining, "", true, COLOR_MUTED)
+		var verb_ing := "Securing"
+		var verb_hold := "secure"
+		if kind == "capture":
+			verb_ing = "Securing"
+			verb_hold = "seize"
+		elif kind == "clear":
+			verb_ing = "Confirming clear"
+			verb_hold = "confirm clear"
+		elif kind == "destroy":
+			verb_ing = "Planting charge"
+			verb_hold = "plant charge on"
+		elif kind == "recon":
+			verb_ing = "Signalling"
+			verb_hold = "signal from"
+		elif kind == "retrieve":
+			verb_ing = "Recovering intel"
+			verb_hold = "recover"
 		if bool(context.get("holding_objective", false)):
 			var pct := clampi(int(context.get("hold_percent", 0)), 0, 100)
-			return _prompt_result("Securing: %s (%d%%)" % [description, pct], KEY_GLYPH, true, COLOR_BONE)
-		return _prompt_result("Hold to secure: %s" % description, KEY_GLYPH, true, COLOR_BONE)
+			return _prompt_result("%s: %s (%d%%)" % [verb_ing, description, pct], KEY_GLYPH, true, COLOR_BONE)
+		return _prompt_result("Hold to %s: %s" % [verb_hold, description], KEY_GLYPH, true, COLOR_BONE)
 	if bool(context.get("can_extract", false)):
 		return _prompt_result("All objectives complete - reach the extraction beacon", "", true, COLOR_OLIVE)
 	return _prompt_result("", "", false, COLOR_BONE)
@@ -1003,18 +1051,29 @@ static func marker_plan(objectives: Array, next_obj: int, can_extract: bool) -> 
 		var completed := false
 		var raw: Variant = objectives[i]
 		var kind := ""
+		var optional_flag := false
 		if typeof(raw) == TYPE_DICTIONARY:
 			var entry: Dictionary = raw as Dictionary
 			completed = bool(entry.get("completed", false))
 			kind = str(entry.get("kind", ""))
-		var active := i == next_obj and not completed
+			optional_flag = bool(entry.get("optional", false))
+		var active := i == next_obj and not completed and not optional_flag
 		if active:
 			active_kind = kind
-		var show := active and kind != "extract"
+		var show := false
+		var text_value := "OBJ %d" % (i + 1)
+		var color_value := COLOR_DIM
+		if optional_flag and not completed:
+			show = true
+			text_value = "SIDE"
+			color_value = COLOR_MUTED
+		elif active and kind != "extract":
+			show = true
+			color_value = COLOR_AMBER
 		plan["obj_%d" % i] = {
 			"show": show,
-			"text": "OBJ %d" % (i + 1),
-			"color": COLOR_AMBER if active else COLOR_DIM,
+			"text": text_value,
+			"color": color_value,
 		}
 	var extract_available := can_extract or active_kind == "extract"
 	plan["extract"] = {
