@@ -131,10 +131,17 @@ Each of the four missions in `game/data/missions.json` has:
   base 0.62 reduced by distance, -0.08 moving, -0.14 sprinting, -0.14 crouched,
   clamped), distance-scaled damage (1.0-0.65), and burst cadence (soldier 1,
   sergeant 2, MG 3 shots at 0.20 s spacing, then 2.5-3.5 s burst recovery).
+- Mission defenders also use deterministic `EnemyAIRules` roles
+  (`infantry`/`leader`/`gunner`), local perception states (`patrol`/`alert`/
+  `search`/`engage`/`regroup`), FOV/LOS checks, local cover candidate probing
+  (physics rays against existing world colliders; headless/no-world fails closed,
+  no NavMesh), leader local alert comms, suppression cancellation of aim/fire and
+  cover/regroup/withdraw behavior inside the same aggro/leash envelope.
 - The enemy LOS ray targets a lowered point while the player crouches, so low cover
-  blocks sight; shot misses spawn an offset tracer with no damage or hit feedback.
-  Confirmed hits keep the existing restrained damage flash/direction indicator and
-  player hit-invulnerability window. Contact damage remains separate.
+  blocks sight; shot misses spawn an offset tracer with deterministic near-miss
+  whiz-by/suppression event-feed feedback (throttled) and no damage or hit
+  feedback. Confirmed hits keep the existing restrained damage flash/direction
+  indicator and player hit-invulnerability window. Contact damage remains separate.
 - Enemy world labels/HP bars start hidden and only show for recently damaged
   (2.8 s hold, 0.7 s fade), aimed-at (10-degree cone/48 m) or near (5.5 m) living
   targets with LOS; scale shrinks with distance and death/snapshots hide them.

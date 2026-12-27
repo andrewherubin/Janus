@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>JANUS — Co-op WWII Mercenary Shooter</title>
-    <meta name="description" content="Janus is a co-op WWII mercenary shooter. Build your squad, take dangerous contracts, fight through hostile territory, and get out alive." />
+    <title>JANUS — Co-op WWII Mercenary Shooter (Early Playtest)</title>
+    <meta name="description" content="Janus is an early-playtest co-op WWII mercenary shooter. Build your squad, take dangerous contracts, fight through hostile territory, and get out alive." />
     <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml" />
     <style>
       :root {
@@ -149,6 +149,15 @@
       .footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: center; }
       .footer a { color: #b8bea9; text-decoration: none; }
       .footer a:hover { color: var(--gold); }
+      .version-banner {
+        border: 1px solid rgba(216,196,106,0.35);
+        background: rgba(216,196,106,0.08);
+        color: #e7e2d2; padding: 12px 16px; border-radius: 4px;
+        margin-top: 18px; font-size: 0.92rem;
+      }
+      .version-banner strong { color: var(--gold); }
+      .status-list li { margin: 8px 0; }
+      .status-list strong { color: #efe9d8; }
       @media (max-width: 900px) {
         .hero-grid, .download-box, .split { grid-template-columns: 1fr; }
         .cards { grid-template-columns: 1fr; }
@@ -172,6 +181,7 @@
           <a href="#download">Play</a>
           <a href="#about">The Game</a>
           <a href="#squad">Your Squad</a>
+          <a href="#known-issues">Known Issues</a>
           <a href="https://github.com/andrewherubin/Janus">GitHub</a>
         </nav>
       </div>
@@ -181,7 +191,7 @@
       <div class="wrap">
         <div class="hero-grid">
           <div>
-            <p class="eyebrow">Co-op WWII Mercenary Shooter</p>
+            <p class="eyebrow">Early Playtest Build 0.1.0-playtest.16 · Co-op WWII Mercenary Shooter</p>
             <h1><span class="gold">JANUS</span><br />Take the contract.<br />Get out alive.</h1>
             <p class="lead">
               Build a crew of mercenaries, drop into dangerous WWII operations, and fight your way
@@ -192,7 +202,12 @@
               <a class="btn btn-primary" href="Janus-Setup.exe" download>Download for Windows</a>
               <a class="btn btn-secondary" href="#about">See how it plays</a>
             </div>
-            <p class="meta"><strong>Free to download.</strong> Install, launch, and jump into a contract.</p>
+            <p class="meta"><strong>Free early playtest build.</strong> Install, launch, and jump into a contract — this build is still in active development.</p>
+            <div class="version-banner">
+              <strong>Early playtest notice:</strong> the core WWII mission loop is playable, but audio/music,
+              tutorials, settings depth, advanced AI, and full co-op replication are not complete yet.
+              <a href="#known-issues">Read the known issues</a> before playing.
+            </div>
           </div>
           <div class="hero-mark">
             <img src="logo.svg?v=2" alt="Janus emblem" />
@@ -200,8 +215,8 @@
         </div>
 
         <div class="stats" aria-label="Game highlights">
-          <div class="stat"><div class="k">1-6</div><div class="l">Player Co-op</div></div>
-          <div class="stat"><div class="k">WWII</div><div class="l">Warzone Contracts</div></div>
+          <div class="stat"><div class="k">1-7</div><div class="l">LAN Co-op (Host + 6)</div></div>
+          <div class="stat"><div class="k">WWII</div><div class="l">4 Missions / 4 Sectors</div></div>
           <div class="stat"><div class="k">4</div><div class="l">Merc Roles</div></div>
           <div class="stat"><div class="k">Permadeath</div><div class="l">Every Loss Matters</div></div>
         </div>
@@ -264,33 +279,75 @@
         </div>
       </section>
 
+      <section class="block" id="known-issues">
+        <div class="wrap">
+          <div class="section-head">
+            <p class="eyebrow">Playtest Reality Check</p>
+            <h2>What works and what is still missing</h2>
+            <p>Current build: <strong>0.1.0-playtest.16</strong>. This is an early playtest slice, not a finished V1 release. The full, updated list is in the repository's known-issues and playtest docs.</p>
+          </div>
+          <div class="split">
+            <div class="card">
+              <div class="tag">In This Build</div>
+              <h3>Playable now</h3>
+              <ul class="status-list list">
+                <li><strong>WWII missions:</strong> 4 contracts across 4 mission sectors on one shared 1 km battlefield with elevation, PBR environment assets, enterable buildings, weather presets, and ambient battle backdrop.</li>
+                <li><strong>Combat:</strong> 5 weapons with real projectile travel/drop, recoil/spread, ADS iron sights/scope, body-zone hits, downed/bleed-out/revive rules, permadeath, and no regeneration.</li>
+                <li><strong>Progression:</strong> local saves, roster recruitment with 3D portraits, contracts, XP/levels, specialization bonuses, results/debrief, and persistent journal entries.</li>
+                <li><strong>LAN co-op:</strong> host/join/lock-in/start and host-authoritative mission state over ENet (1 host + up to 6 clients).</li>
+                <li><strong>Windows launcher/updater:</strong> windowless desktop shortcut, hidden async update check/apply with progress, and automatic relaunch.</li>
+              </ul>
+            </div>
+            <div class="card">
+              <div class="tag">Known Gaps</div>
+              <h3>Not ready yet</h3>
+              <ul class="status-list list">
+                <li><strong>No audio yet:</strong> weapons, movement, impacts, ambience, music, and command bark audio are not included in this build.</li>
+                <li><strong>Onboarding/settings:</strong> a skippable first-run Field Manual, replayable help/contextual hints, and a Profile / Saves &amp; Diagnostics screen are included; there is no separate 3D training range. Settings currently covers mouse sensitivity and fullscreen only (no key rebinding, audio volume, FOV, resolution/vsync, or accessibility options).</li>
+                <li><strong>Enemy AI:</strong> local aggro/leash, telegraphed ranged fire, role profiles, perception states, local cover peek/regroup and suppression exist, but there is no NavMesh pathfinding, multi-unit squad pathing, destructible cover or enemy projectile ballistics.</li>
+                <li><strong>Co-op limits:</strong> no matchmaking or mid-mission reconnect; gameplay replication is partial (basic movement/enemy/objective snapshots). A real 2-PC LAN validation is still pending.</li>
+                <li><strong>Install/update QA:</strong> the installer and updater verify release checksums and roll back failed file applies locally, but a clean-PC install and published-release self-update smoke are still pending. If no versioned release is published yet, the installer/updater uses the main-archive fallback without a package checksum.</li>
+                <li><strong>Performance:</strong> reference-hardware 1080p profiling and manual visual QA are still pending.</li>
+                <li><strong>Other eras:</strong> ancient/medieval records are data-only and not playable; equipment/inventory economy is not implemented.</li>
+              </ul>
+            </div>
+          </div>
+          <p class="small" style="color:var(--muted); margin-top:16px;">
+            Controls: WASD move · Space jump · Shift sprint · hold Ctrl/C crouch · mouse look · LMB shoot · RMB aim · R reload · hold E interact · H toggle HUD · Esc pause/menu.
+            Saves are local-only at <code>%APPDATA%\Godot\app_userdata\Janus</code> (no accounts, cloud, or telemetry).
+          </p>
+        </div>
+      </section>
+
       <section class="block" id="download">
         <div class="wrap">
           <div class="section-head">
             <p class="eyebrow">Play Now</p>
             <h2>Download Janus</h2>
-            <p>Grab the installer, rally your squad, and take your first contract.</p>
+            <p>Grab the installer, rally your squad, and take your first contract. Early playtest build 0.1.0-playtest.16.</p>
           </div>
           <div class="download-box">
             <div>
               <h3>Janus for Windows</h3>
-              <p>Quick install. Desktop shortcut. Ready to launch.</p>
+              <p>Quick install. Desktop shortcut. Ready to launch. Installs Godot 4.8 if needed.</p>
               <div class="cta-row">
                 <a class="btn btn-primary" href="Janus-Setup.exe" download>Download Janus-Setup.exe</a>
                 <a class="btn btn-secondary" href="https://github.com/andrewherubin/Janus">View on GitHub</a>
               </div>
-              <p class="small">Windows PC required. Internet connection needed for install and updates.</p>
-              <div class="notice"><strong>Windows SmartScreen:</strong> if Windows asks, choose <em>More info</em> → <em>Run anyway</em>.</div>
+              <p class="small">Windows 10/11 x64 required. Internet connection needed for install and updates. The installer prefers the checksum-verified versioned release package when published and uses the documented main-archive fallback if no release artifact is available; update applies back up changed files and roll back on failure. Local saves are left untouched.</p>
+              <div class="notice"><strong>Windows SmartScreen:</strong> this unsigned early build may trigger a warning. If Windows asks, choose <em>More info</em> → <em>Run anyway</em>.</div>
+              <div class="notice"><strong>Found a bug?</strong> Report it on <a href="https://github.com/andrewherubin/Janus/issues">GitHub Issues</a> with your build version, steps, screenshot/video if possible, and whether it happened solo or in LAN co-op. Playtest docs: <a href="https://github.com/andrewherubin/Janus/blob/main/docs/PLAYTEST.md">PLAYTEST.md</a> · <a href="https://github.com/andrewherubin/Janus/blob/main/docs/KNOWN_ISSUES.md">KNOWN_ISSUES.md</a>.</div>
             </div>
             <div>
               <h3>How to start</h3>
               <ol class="steps">
                 <li>Run <code>Janus-Setup.exe</code></li>
-                <li>Launch <strong>Janus</strong> from your desktop</li>
+                <li>Launch <strong>Janus</strong> from your desktop (or <code>Play Janus.cmd</code> in the install folder)</li>
                 <li>Recruit your merc</li>
                 <li>Deploy, complete the contract, extract</li>
+                <li>Use <strong>Check for Updates</strong> on the boot screen to update</li>
               </ol>
-              <p class="small">Want to play with friends? Host a lobby and have them join your session.</p>
+              <p class="small">Want to play with friends? Host a lobby on port 7000, share your LAN IP, have everyone lock in, then start. All players must be on the same version. Mid-mission reconnect is not available.</p>
             </div>
           </div>
         </div>
@@ -299,8 +356,8 @@
 
     <footer class="footer">
       <div class="wrap">
-        <div>© JANUS · <span style="color:#b8bea9">A co-op mercenary shooter by Andrew Herubin</span></div>
-        <div><a href="https://github.com/andrewherubin/Janus">GitHub</a></div>
+        <div>© JANUS · <span style="color:#b8bea9">A co-op mercenary shooter by Andrew Herubin</span> · Early playtest 0.1.0-playtest.16</div>
+        <div><a href="https://github.com/andrewherubin/Janus/blob/main/docs/PLAYTEST.md">Playtest Guide</a> · <a href="https://github.com/andrewherubin/Janus">GitHub</a></div>
       </div>
     </footer>
   </body>

@@ -1,13 +1,13 @@
 # Current State - Janus
 
-**Last updated:** 2026-12-26
+**Last updated:** 2026-12-27
 **Status:** Playable early build. Pure-Python deterministic rules/tooling, a runnable
 Godot 4.8 client (menu loop + 3D mission loop + real ENet LAN co-op session flow),
 generated/imported 3D models, generated mercenary identities/appearance variants,
 3D mercenary model previews in the menu/recruit screens, a shared UI theme across all
 screens, local saves, the 2-step hidden-window auto-relaunch updater, and automated
 Python/GDScript/ENet-smoke checks are implemented and covered by tests. The mission
-uses a shared 2 km historically inspired open battlefield with four large mission sectors and a Forward+ grounded-realism presentation (SSAO/glow/volumetric fog, weather
+uses a shared 2 km historically inspired open battlefield with four large mission POIs and a Forward+ grounded-realism presentation (SSAO/glow/volumetric fog, weather
 presets, sight-aligned iron/scope ADS weapon handling with no permanent HUD reticle dot, rig animation, impact/ambient battle FX) with grounded
 acceleration/deceleration movement, single grounded Space jump (coyote/buffer, crouch
 headroom rule, no double jump/hold-repeat), hold-to-crouch, forward sprint, and
@@ -15,14 +15,15 @@ distance-driven embodied stride/view motion (accel/strafe/turn/crouch weight, su
 idle breathing, ADS attenuation, bounded landing dip, cumulative amplitudes capped to
 prevent shake), host-authoritative projectile weaponry (per-weapon bullet speed/gravity/drop/drag, travel-time swept-collision impacts, no hitscan damage), and a 2026-12-26 core gameplay quality pass adding telegraphed deterministic-accuracy enemy fire/bursts, conditional enemy labels, sprint-to-fire weapon control, staged/safe-area HUD markers, centered themed briefing/pause overlays, and Forward+ scene polish (fog clamp fix, seam-free direction-sphere sky clouds, blended field/site patch tones, terrain readability, finer farmhouse plaster). Manual 2-PC
 LAN validation, full gameplay replication, manual GPU visual/performance review,
-manual movement feel QA, manual ADS sight-picture QA, manual QA of the 2 km shared map/sector layouts, and remaining content polish remain partial.
+manual movement feel QA, manual ADS sight-picture QA, manual QA of the 2 km shared map/POI layouts, and remaining content polish remain partial.
 
 This file is the single source of truth for what is implemented. Do not claim
 anything beyond this list without adding code and passing tests.
 
+
 ## 2 km Historical Battlefield, Expanded POIs and Full-Map Detail (Implemented, 2026-12-27)
 
-- **2 km map:** `wwii_shared_front` ("Normandy 1944: Cotentin Crossroads") now uses
+- **2 km map:** `wwii_shared_front` ("Normandy 1944: Cotentin Crossroads") uses
   `half_extent=1024`, `ground_size=2052`, `outer_terrain_extent=1536`,
   `outer_terrain_step=32`; 16 m playable heightfield grid (128x128 quads,
   32,768 triangles; cached mesh + trimesh; 32 boundary-wall segments), 20 hills,
@@ -31,7 +32,7 @@ anything beyond this list without adding code and passing tests.
   67 roads, 47 fields, 23 mud patches, 52 craters, 35 puddles, 6 hamlets,
   18-point creek + marsh pond, Python/GDScript `TerrainHeight` parity fixture
   (33 cases) with grid-accelerated deterministic road/pad lookup; camera far
-  3800 m, volumetric fog length 1600 m, static conform mesh caches.
+  3800 m, volumetric fog length 1600 m, cached conform mesh overlays.
 - **Historical POIs (fictionally compressed; see
   `docs/design/HISTORICAL_MAP_REFERENCE.md`):** Sainte-Mère-Église Town Square
   (church + steeple + cobbled square/fountain + 11 enterable buildings + model
@@ -41,38 +42,216 @@ anything beyond this list without adding code and passing tests.
   and conforming rails, platform canopy, water tower, signals, locomotive/wagon
   hulks, 10 enterable station/warehouses/engine shed/gatehouse/sheds, artillery
   park), La Fière Causeway & Farmstead (marsh pond + creek, collidable stone road
-  bridges/ramps at road-creek crossings, causeway walls, 10 enterable stone
-  farmhouses/barns/cottages/sheds/ruins, orchard rows, dense bocage belts);
-  central crossroads market hamlet (market stalls, fountain, walled houses,
-  fuel dump/aid post, signpost) + 6 small outlying farms/hamlets.
+  bridges/ramps, causeway walls, 10 enterable stone farmhouses/barns/cottages/
+  sheds/ruins, orchard rows, dense bocage belts); central crossroads market
+  hamlet (stalls, fountain, walled houses, fuel dump/aid post, signpost) + 6
+  outlying farms.
 - **Buildings/interiors:** 11 new building specs/types (church with collidable
   bell tower/spire, townhouse, stone house, casemate, command post,
   warehouse_large, engine_shed, station, stone_farmhouse, barn_large,
   orchard_cottage) with dimension-aware generic interiors and collidable
-  furniture; 10-11 buildings per active/streamed POI (41 across map) vs 3
-  previously; all doorway/back-room walkability, spawn-clearance and
-  ground-clearance tests pass.
+  furniture; 10-11 buildings per active/streamed POI (41 across map).
 - **Scatter/budgets:** 576 solid `EnvSolid_*` colliders (up from 235), 8,276-8,660
-  MultiMesh instances (cap 9000, up from 3300), 867-937 direct static bodies and
-  1,561-1,622 direct children (~2,550 graph score <=3000 budget), crops 2388,
-  boundary hedges 560, distant forest 360, treeline 520, reeds 160, ground
-  grass/rock/bush 1960, env glTF scatter ~2340 (252 fir trees, 190 rocks/boulders,
-  crates/barrels/ammo, foliage), depot rail sleepers 384.
+  MultiMesh instances (cap 9000, up from 3300), ~2,550 world graph score (<=3000
+  budget), crops 2388, boundary hedges 560, distant forest 360, treeline 520,
+  reeds 160, ground grass/rock/bush 1960, env glTF scatter ~2340, depot rail
+  sleepers 384.
 - **Gameplay integration:** battlefield hotspots scale to larger sectors
   (52-110 m site radius clamp, 96 m crossroads; 5 hotspots/20 squads/60
-  combatants unchanged); assault garrisons increased to 18 defenders per mission
-  with same capture/extract/optional 3-wave +25% XP flow; mission names/settings/
+  combatants); assault garrisons increased to 18 defenders per mission with the
+  same capture/extract/optional 3-wave +25% XP flow; mission names/settings/
   descriptions updated (Sainte-Mère-Église Sweep, Pointe du Hoc Battery Raid,
   Vire Rail Yard Raid, La Fière Causeway Ambush); streaming radius 560 m.
-- **Validation:** optional map `hamlets` validation (shape/unique id/name/bounds/
-  yaw) + tests; Python suite 574 passed, coverage gate 96.44% (>=95%), GDScript
-  suite 347 passed / 39 files (~124 s), multiplayer harness and ENet lobby+mission
-  smokes pass; local Forward+ 1600x900 probes inspected all 4 POIs (overview/
-  approach/landmark/interior), crossroads, rural gap and aerial overview.
 - **Honest gaps:** manual reference-GPU performance profiling and full manual
-  gameplay/visual QA remain pending; field/mud overlays are planar at close range,
-  central hub road ribbons overlap heavily, bunker/rail geometry is simple boxy
-  procedural work, and water reads dark in marshlight.
+  gameplay/visual QA remain pending; field/mud overlays are planar at close
+  range, central hub road ribbons overlap heavily, bunker/rail geometry is
+  simple boxy procedural work, and marsh water reads dark.
+
+## Release/Updater Truth, Rollback, and Local QA (Implemented, Manual Sign-Off Pending)
+
+- **Updater release flow (`update.ps1`):** resolves the remote `VERSION` and
+  prefers the versioned release asset
+  (`releases/download/v<version>/Janus-<version>.zip` + manifest +
+  `SHA256SUMS.txt`), verifies package/manifest SHA-256, manifest schema/version/
+  package metadata, and every manifest file hash before applying. Overwritten
+  files are backed up to a temp transaction directory and restored on any
+  apply/verification failure (`Update failed; previous files were restored`).
+  Clean git installs fall back to `git pull --ff-only`; if a release asset is
+  unavailable (or git pull fails), a documented main-archive fallback applies
+  with the same backup/rollback and no checksum warning. The update path never
+  runs `git reset --hard`; dirty git installs cancel unless `-Force` is passed,
+  and even then only overlay files without resetting git. Preserves `.git`,
+  `.venv`, `.godot`, and `tools/godot`; local saves live outside the install
+  folder (`%APPDATA%\Godot\app_userdata\Janus`) and are untouched. Status JSON
+  reports progress/errors/rollback and the final `source` (`release:<version>`,
+  `git`, or `main_archive_fallback`). `-SkipPostSteps` exists for fixture tests.
+- **Installer (`tools/installer/Installer.cs`, rebuilt to
+  `site/Janus-Setup.exe`):** looks up remote `VERSION`, downloads/verifies the
+  same versioned release package + manifest + checksums, backs up/rolls back
+  overwritten game files on apply failure, preserves local runtime dirs, and
+  falls back to the main archive with a clear warning when no release artifact
+  is published. Manual clean-PC/uninstall/repair smoke remains pending.
+- **Local QA/diagnostics (`tools/playtest_check.py`):** stdlib-only, offline,
+  no telemetry. `checks` runs verify/test/coverage/harness/release
+  build+verify and (when Godot 4.8 is found or `--godot`/`GODOT_BIN` is given)
+  Godot tests + ENet lobby/mission smokes, summarizing PASS/FAIL/SKIP;
+  `release` builds/verifies release artifacts; `save` inspects local
+  save/journal/backups (read-only, `--json`), exports a local backup copy
+  (`--backup-out`), and restores the newest valid backup over a corrupt
+  `save.json` while preserving `save.json.corrupt-<timestamp>` (`--recover`);
+  `checklist` prints manual QA items and local paths.
+- **Truth docs & site:** `docs/PLAYTEST.md` (install/update, controls, automated
+  commands, local save/log/diagnostic paths, manual checklists for
+  mouse/focus, combat, installer/update, saves, 2-PC LAN, reference-GPU
+  perf/visuals, accessibility, audio listening), `docs/KNOWN_ISSUES.md`,
+  `docs/RELEASE_CHECKLIST.md`, `docs/RELEASE_NOTES.md`, updated
+  README/V1_AUDIT/V1_BACKLOG with per-item truth status, and
+  `site/index.html` displays the current `VERSION` with an early-playtest
+  notice, known gaps, controls, save path, and download/update caveats.
+- Evidence: `game/tests/unit/tools/test_updater_scripts.py` (script contracts +
+  PowerShell syntax parse + Windows local-fixture tests for verified release
+  apply, tamper rejection, rollback, and main-archive fallback),
+  `game/tests/unit/tools/test_playtest_check.py` (save inspection/recovery/
+  backup, path defaults, injected gate runs, release CLI, checklist),
+  `game/tests/unit/tools/test_build_release.py`,
+  `game/tests/unit/tools/test_release_docs.py` (site/README/docs version/truth
+  links), `game/tests/unit/tools/test_launch_scripts.py`; CI `windows-scripts`
+  job runs PowerShell/installer compile/tool tests on `windows-latest`, and
+  `static` builds+verifies a release package. **Local truth-pass run
+  (2026-12-27):** `verify` PASS; Python `601 passed`; coverage `96.48%` branch
+  PASS; multiplayer harness 5/5 PASS; Godot 4.8 `--import` + GDScript
+  `348 passed / 39 files`; ENet lobby + mission smokes PASS; release
+  build+verify (648 files) PASS; PowerShell parser checks, `csc.exe` installer
+  rebuild (`site/Janus-Setup.exe`), Windows updater fixture tests
+  (apply/tamper/rollback/fallback), and hidden-launch marker smoke PASS.
+  Remaining manual gaps: published GitHub release assets, clean-PC installer,
+  full self-update + auto-relaunch on an installed copy, 2-PC LAN,
+  reference-GPU perf/visual QA, and audio listening QA (audio absent).
+
+## New-Player Onboarding, Contextual Help, Profile/Diagnostics & Narrative Voice (Implemented)
+
+- **Skippable first-run onboarding / field manual:** `game/src/rules/story_copy.gd`
+  (central narrative/onboarding/debrief copy), `game/src/rules/onboarding_rules.gd`
+  (pure persisted onboarding state: `seen`, `dont_show_again`, `completed`,
+  `last_step`, `replays`), and `game/src/ui/onboarding_overlay.gd` (9-step
+  card overlay covering company/era framing, WASD/mouse/jump/sprint/crouch,
+  LMB shoot + RMB ADS with no permanent reticle dot, R reload, hold-E
+  interact/optional defense, downed/revive/no regen, permadeath/roster cap,
+  extraction, pause/help; Back/Next/Skip, Don't show again checkbox, keyboard
+  arrows/Esc, mouse-focusable buttons). Boot auto-opens the briefing once when
+  the profile has not seen/skipped it (existing saves without the flag count as
+  not seen; never auto-opened in headless); Boot and Hub expose `Field Manual`
+  replay buttons; the mission pause menu has `Field Manual / Controls` opening
+  the same manual as an overlay above pause; onboarding flags persist in the
+  local profile and reset on a new profile. Headless/tests never show an
+  automatic blocker; skipping/don't-show-again stops auto-opening, manual
+  replay is always available.
+- **Contextual in-mission hints + transition clarity:** `game/src/rules/contextual_help.gd`
+  pure one-shot/rate-limited hints (first-steps control reminder, low health/no
+  regen, low/empty ammo while not reloading, downed bleed-out/revive, nearby
+  downed teammate, optional defense offer, extraction-ready) routed through the
+  existing compact event feed (0.25 s check, suppressed during briefing/pause/
+  leave, deduped in memory); pause overlay now lists controls and abort
+  consequence (`no XP or rewards; survivors return; fallen stay lost`), pause
+  Esc closes an opened manual before unpausing, and `_mark_leaving` clears
+  queued shot/trigger/aim/sprint-fire/jump timers + releases mouse capture.
+  `GameState.last_result_cause` records truthful cause codes (aborted_pause,
+  active_merc_killed, squad_wiped, all_dead, extracted/partial) in the profile
+  and journal; Results shows cause, consequence, objective completion/remaining,
+  survivor count and lost mercenary names (from `lost_mercenaries`) plus existing
+  reward/XP/unlock/manifest panels.
+- **Profile / save / backup / diagnostics UX (local-only, single-profile policy):**
+  `SaveService` adds load-status messaging (loaded/fresh/backup_recovered/
+  default), custom-path backup listing/sorting, valid-backup lookup, archive,
+  delete-all and save-status summary; `GameState` adds `new_profile` (archives
+  previous save as backup; fresh roster/progress/journal; keeps local settings),
+  `delete_profile` (removes save/journal/backups then starts fresh), `restore_latest_backup`,
+  `journal_summary`, `build_diagnostics_report` and `export_diagnostics`
+  (`user://diagnostics-*.json`, local-only, no telemetry/cloud). New
+  `game/src/ui/profile.gd`/`profile.tscn` screen (reachable from Boot and Hub)
+  shows profile/save/journal absolute paths, backup count/latest backup, load/save
+  status, read-only diagnostics JSON, recent journal, confirm-gated New Profile /
+  Delete Save / Restore Latest Backup / Re-arm First-Run Tutorial, Save Now, and
+  Export Diagnostics; `settings.gd` untouched.
+- **Narrative/worldbuilding voice:** Boot/Hub/Armory/Lobby/Mission briefing/
+  Results/Profile/onboarding copy now consistently frame the player as the
+  **Janus Company** - an interdimensional mercenary company of elite operators
+  pulled from their own eras, currently contracted into occupied WWII Normandy
+  (1944) - with grounded control/tip/outcome language; existing WWII-only era
+  pool (`IdentityRules.ORIGIN_ERAS`) unchanged; copy avoids sci-fi/cyborg or
+  developer-jargon terms and stays concise.
+- Evidence: `tests/unit/onboarding_help_test.gd` (11 tests: copy catalog/voice
+  invariants, onboarding state transitions + profile persistence, overlay
+  navigation/skip/don't-show/replay, Boot/Hub entry wiring, contextual hint
+  priorities/cooldowns/one-shot + mission tick/pause manual/Esc routing, failure
+  cause/abort consequence/leaving input reset, Results cause/objectives/losses);
+  `tests/unit/profile_diagnostics_test.gd` (5 tests: custom-path backup/recovery/
+  status/delete/load-status, GameState new/delete/restore/settings/archive,
+  diagnostics report/export/journal summary, profile screen UI actions/layout
+  fit); full GDScript suite 370 passed / 42 files; Python suite 592 passed;
+  coverage gate passes (96.48%). Remaining gaps: manual visual/UX playtest of
+  the new overlays/screens at 1280x720/1920x1080, no separate 3D training range
+  (onboarding is briefing/field-manual cards + contextual hints), profile UI is
+  single-profile by design, diagnostics bundle is local JSON only.
+
+## Combat Weapon Fidelity & Enemy AI Roles (Implemented 2026-12-27)
+
+- **Data-driven weapon fire modes and ammo pools:** `weapons.json` now declares
+  `fire_modes` (single/burst/auto; M1 Garand, pistol and shotgun single-only, MG
+  Browning auto-only, M1918 Enfield single/burst) plus `reserve_ammo` and burst
+  rounds; `B` cycles available modes with HUD `SEMI`/`BURST`/`AUTO` indicator.
+  Reloads draw from reserve pools with partial-magazine fills, block full-mag/empty
+  reserve reloads, reset bursts, and show `NO AMMO`/`NO RESERVE` states. Host
+  validation rejects invalid fire modes and rate/ammo spoofing, tracks per-peer
+  reserve, enforces reload lockout/partial reloads, and snapshots ammo/reserve back
+  to clients. Recoil/spread/drop/zone/armor/shotgun pellet ballistics are unchanged.
+- **Enemy roles, perception, cover and suppression:** data-driven roles
+  (`infantry`/`leader`/`gunner`, vision/FOV/cover radius/preferred range) in
+  `enemies.json`; deterministic `EnemyAIRules` perception states
+  (`patrol/alert/search/engage/regroup`), FOV/LOS gating, leader local comms,
+  cover candidate/selection helper, role movement behaviors (gunner suppression
+  hold, leader advance/flank, infantry cover peek/advance, regroup/withdraw under
+  suppression or low health) and bounded local cover probing using physics
+  raycasts against existing world colliders (no NavMesh; headless/no-world probes
+  fail closed to strafing/hold). Suppressed enemies cancel aim/fire; hits stagger,
+  worsen suppression and update conditional labels with role/state tags; death
+  keeps the procedural corpse fall/dropped-weapon feedback (gunner drops MG,
+  officers drop rifles). Missed enemy shots spawn deterministic near-miss offsets
+  and throttled HUD whiz-by/suppression event-feed feedback without damage.
+  Aggro/leash, friendly-fire-disabled and fairness aim/accuracy/burst rules are
+  preserved; snapshots carry AI role/state/cover/suppression plus ammo/reserve.
+- Evidence: `tests/unit/weapon_ai_backlog_test.gd` (6 tests), updated
+  `mission_hud_test`/`mission_input_test` assertions, Python ballistic/content
+  validation tests + regenerated parity fixture, GDScript suite 370 passed / 42
+  files, Python suite 592 passed, coverage gate >=95% (96.5%), harness 5/5,
+  ENet lobby+mission smokes pass. Gaps: manual feel/cover/balance QA, enemy
+  projectile ballistics, bullet penetration/ricochet, NavMesh pathfinding.
+
+## Era Character Pools & Static Unarmed Portraits (Implemented)
+
+- **Era-pool roster:** removed cyborg/sci-fi/mannequin assets (`cyberpunk_merc`,
+  `sci_fi_soldier`, `man_base`, `woman_base`) and added five locally committed
+  CC0 human 1940s-era characters (`female_pilot`, `mechanic`,
+  `jungle_explorer`, `female_mechanic`, `fisherman`, 4K PBR, 300k tris,
+  shared 24-bone rig); `modern_soldier`/`female_soldier` remain human combat
+  rigs for enemies/allies. Total character payload ~96.3 MiB under budget.
+- **Random-era-ready identity:** `MercenaryData.origin_era` (persisted and
+  deterministically migrated), `IdentityRules.ORIGIN_ERAS` (`["wwii"]` now),
+  `IdentityRules.origin_era_label`, and `CharacterAssetLibrary` era pools
+  (`CHARACTER_ERA_IDS`, `ERA_CHARACTER_POOLS`, `era_pool`, `mercenary_era_for`,
+  gender-matched deterministic `mercenary_asset_for`). Only WWII is enabled
+  now; adding future eras makes recruited portraits randomly draw from era
+  pools like elite heroes pulled from their own eras. Recruit reveal, Hub and
+  Armory display the era.
+- **Static unarmed showroom portraits:** Boot/Hub/Armory/Lobby/recruit/Results
+  `MercenaryModelPreview` defaults to a still idle frame with no weapon and no
+  auto-spin (drag rotate remains); preview rebuild clears old surface
+  overrides before freeing shared-asset rigs. Mission actors still animate and
+  hold hand-mounted guns.
+- Evidence: GDScript 348 passed / 39 files; Python identity/roster/save + full
+  suite passes; local Forward+ probes of seven source characters and static
+  unarmed showroom portraits. Remaining gaps: WWII enemy uniforms, aimed
+  animation clips, full era outfit set swaps.
 
 ## Core Gameplay, HUD and Scene Quality Pass (Implemented)
 
@@ -91,7 +270,7 @@ anything beyond this list without adding code and passing tests.
   and appear only for recently damaged, aimed-at (within a 10-degree cone and
   48 m), or very near living targets with LOS, fading/shrinking with distance and
   hiding on death/clients' dead snapshots (garrison exteriors stay clean).
-- **Hand-held character weapons:** showroom (`MercenaryModelPreview`) and mission rigged actors (`_build_rigged_character_visual` / `_pose_rigged_character`) now mount the weapon at the `RightHand` bone's animated position via `CharacterAssetLibrary.hand_anchor_in_space`, instead of a fixed torso/hip offset. The active operative's class rifle/shotgun/pistol follows the right hand in the showroom, and enemies/allies carry their guns at the right hand with low-ready/aim/recoil orientation; weapon orientation remains body-relative (no authored hand-bone orientation/animation clips yet).
+- **Character weapons and era portraits:** mission rigged actors (allies, enemies, officers, ambient battlefield actors) mount their class weapon at the animated `RightHand` bone position via `CharacterAssetLibrary.hand_anchor_in_space` with body-relative low-ready/aim/recoil/flinch orientation; enemies visibly hold their guns. Showroom/character portraits (`MercenaryModelPreview` in Boot, Hub, Armory, Lobby, recruit reveal, Results cards) now stand still (static idle, no auto-spin by default) and render **no weapon** (rigged, legacy and fallback paths).
 - **Weapon handling edge cases:** sprint-to-fire delay (0.18 s) with a queued
   shot, firing holds the weapon out of sprint, semi-auto remains press-per-shot
   while MG sustains held fire, reloading cancels the pending shot and shows
@@ -120,7 +299,7 @@ anything beyond this list without adding code and passing tests.
   telegraph/accuracy/burst/cancel, conditional labels, sprint-to-fire/semi-vs-
   auto/reload cancel, client bleed-out display), updated `mission_hud_test.gd`
   (14 tests incl. new marker plan, marker safe clamp, extraction pad position),
-  full GDScript suite 347 passed / 39 files; Python suite 573 passed; coverage
+  full GDScript suite 348 passed / 39 files; Python suite 573 passed; coverage
   gate unchanged (>=95%).
 
 ## Living Two-Sided Battlefield & Assault/Defense Missions (Implemented)
@@ -145,12 +324,12 @@ anything beyond this list without adding code and passing tests.
 | Progression, mission rewards, player XP/levels, specialization unlocks/effects: deterministic breakdown for completed/partial/failed/all_dead/aborted (120 base XP per extracted survivor x contract multiplier x 1.25 hard bonus x 1+optional defense bonus percent x partial extracted/eligible-survivor factor + stacking +5%/+10% specialization mission-XP bonuses; 60 base player XP with 0.5 partial factor, optionally scaled by the same defense bonus; zero on failed/all_dead/aborted), persisted `player_xp`/derived `player_level` with legacy-level migration and corrupt-field fallback, derived/persisted `unlocked_specializations`, `should_apply_mission_rewards` idempotency guard + persisted last reward summary, shared Python/GDScript parity fixture | `game/src/core/progression.py`, `game/src/rules/progression_rules.gd`, `game/tests/parity/rewards_progression_cases.json` | `game/tests/unit/core/test_mission_rewards.py`, `game/tests/unit/core/test_progression_xp.py`, `game/tests/integration/core/test_paper_loop.py`, `tests/unit/progression_rules_test.gd` |
 | Host-authoritative session state model: handshake versions, lock-in gating, 1 host + 6 clients max, late-join rejection, host-loss ending, disconnect freeze | `game/src/net/transport.py` | `game/tests/unit/core/test_net_session.py`, deterministic harness |
 | App screen flow model: Hub -> Armory -> Mission -> Results -> Hub | `game/src/app/main.py` | `game/tests/integration/core/test_ui_integration.py` |
-| Content loaders + validation for eras (3), weapons (5), enemies (5), shared maps (1 `wwii_shared_front`: 2048 m x 2048 m playable with deterministic authored+procedural elevation heightfield -5.25..+29.43 m / 16 m mesh + 32,768-tri cached trimesh collision / 83 graded pads / 20 hills / 6 depressions / max grade 34 deg, 3072 m seamless outer heightfield, 4 sites radius 390-400 m, 67 roads, 47 fields, 23 mud patches, 52 craters, 35 puddles, 6 hamlets, pond/creek), missions (4 bound to distinct sectors/weather; legacy standalone missions still accepted); strict schema/cross-reference checks (bounds, site radius containment, water exclusion, non-overlapping sectors, optional hamlets, elevation fields/slopes/pads/relief, unique site binding/composition, enemy/era refs) | `game/src/content/loaders.py`, `game/data/maps.json`, `game/data/missions.json`, `tools/validate_content.py` | `game/tests/integration/content/test_loaders_validation.py`, `game/tests/integration/content/test_maps_missions_validation.py`, `tools/validate_content.py` |
+| Content loaders + validation for eras (3), weapons (5), enemies (5), shared maps (1 `wwii_shared_front`: 1024 m x 1024 m playable with deterministic authored+procedural elevation heightfield -3.7..+29.4 m / 8 m mesh + trimesh collision / 58 graded pads / max grade 34 deg, 1536 m seamless outer heightfield, 4 sites, 24 roads, 16 fields, pond/creek/craters/puddles), missions (4 bound to distinct sectors/weather; legacy standalone missions still accepted); strict schema/cross-reference checks (bounds, site radius containment, water exclusion, non-overlapping sectors, elevation fields/slopes/pads/relief, unique site binding/composition, enemy/era refs) | `game/src/content/loaders.py`, `game/data/maps.json`, `game/data/missions.json`, `tools/validate_content.py` | `game/tests/integration/content/test_loaders_validation.py`, `game/tests/integration/content/test_maps_missions_validation.py`, `tools/validate_content.py` |
 | Local save system: schema v2, atomic write, backups, corruption errors, journal helpers, recovery, mercenary identity and active-merc persistence, default `player_xp=0`/`player_level=1`, optional v2-compatible reward summary/claimed fields | `game/src/platform_services/save.py`, `game/src/core/roster.py` | `game/tests/integration/platform_services/test_save_service.py`, `test_mercenary_persistence.py`, integration tests |
 | Structured JSONL logging helper | `game/src/platform_services/logging.py` | `game/tests/unit/platform_services/test_logging.py` |
 | Deterministic multiplayer scenario harness (in-process state machine; no sockets/Godot) | `game/tests/harness/test_multiplayer.py` | 5 passing scenarios, pytest + CI `multiplayer` job |
 | Repo guardrails, content validator, dev CLI | `tools/check_architecture.py`, `tools/validate_content.py`, `tools/dev.py` | `game/tests/unit/tools/test_repo_guardrails.py` |
-| Coverage gate: branch coverage over `game/src` >= 95% | `.coveragerc`, `tools/dev.py coverage` | CI `coverage` job; current measured baseline 96.48% |
+| Coverage gate: branch coverage over `game/src` >= 95% | `.coveragerc`, `tools/dev.py coverage` | CI `coverage` job; current measured baseline 96.52% |
 | Deterministic 3D asset generator: 54 models (5 world weapons, 5 view weapons, 9 modular soldier parts, 3 full soldiers, 32 props/landmarks incl. village house/chapel/barn/well/haystack/cart/ruins/bunker/trench/artillery/wrecked truck/telegraph pole/tank trap/barbed wire/hedgerow/bush/rubble/stone wall/grass tuft) as OBJ + MTL with projected UVs and a muted palette; detailed geometry pass (~288.5k triangles, ~20.9 MB committed output) with beveled boxes, lathe/ring/loft/sweep/faceted-rock primitives, layered tiled roofs with eave/ridge detail, half-timber framing, brick/plaster damage and stone foundations, detailed weapons (sights, bolts, slings, pump/forend detail, scope), spoked wheels/under-carriage/artillery shield detail, and faceted rocks/foliage clusters; character realism escalation rebuilds all 9 modular soldier parts, 3 full soldiers and 5 view arms/weapons (~158.1k character tris / ~11.8 MB) with natural torso/limb proportions, sculpted cranium/jaw/cheekbones/brow/sockets/eyelids/eyes(iris/pupil)/nose/lips/ears/neck and style-varied faces, articulated gloved fingers/knuckles/thumbs with layered gauntlets/guards gripping weapons, folded sleeves/patch/cuff/watch detail, tunic collar/lapels/placket/buttons/pockets/pleats/belt/frame-buckle/pouches/Y-straps, Brodie/Stahlhelm/peaked officer cap headgear with rims/rivets/nets/scrim/chinstraps/piping/cord/badge, packs/bedroll/canteen/mess tin/entrenching tool/bayonet/grenades/gas mask bag/bandolier/map case/binoculars/holster, allied puttees vs enemy tall jackboots and welted boots with soles/heels/tread/laces/eyelets; full soldiers compose a same-silhouette LOD path (~15.0k-15.7k tris each); preserves model names/registry order, scale, ground origins, weapon/soldier orientation/attachment origins and material names | `tools/build_3d_assets.py`, `game/assets/models/` | `game/tests/unit/tools/test_build_3d_assets.py` (17 tests: registry, materials, muted palette, UV/directives, model bounds, triangle/byte detail budgets (<=340k tris / <=24 MB, <=1.5 MB/OBJ), orientation/origin conventions, enriched material identities, character anatomy/uniform/headgear/boot/glove/face/hand detail + silhouette regressions, full-figure/material identity guards against blockouts, finite/normalized geometry + loft/sweep/lathe/ring/rock primitive helpers, determinism, drift check) |
 | Deterministic procedural texture generator: 85 PNGs = 20 grounded weathered tileable material sets (ground grass/mud/dirt; plaster, brick, concrete, wood, roof, metal, rock; foliage, fabric, water; plus 7 character PBR sets (30 PNGs): char_skin/char_wool/char_leather/char_helmet_paint 512px and char_canvas/char_weapon_wood/char_weapon_steel 256px, each with albedo+normal+roughness+AO and metallic for helmet paint/weapon steel) with sRGB albedo `<name>.png`, tangent-space normal `<name>_n.png`, grayscale roughness `<name>_r.png`, plus additive ambient-occlusion `<name>_ao.png` for 12 materials (including ground_dirt) and metallic `<name>_m.png` for roof/metal; high-resolution detail (512px ground sets + plaster/brick/concrete/wood/roof/metal/rock, 256px foliage/fabric/water; 1024x512 2:1 muted overcast sky panorama; 128x128 RGBA soft smoke sprite); all noise fields tile seamlessly using pixel-centre sampling; total committed output ~10.6 MB (~55 s generator time) | `tools/build_textures.py`, `game/assets/textures/` | `game/tests/unit/tools/test_build_textures.py` (15 tests: PNG validity, resolutions, normal maps, grounded variation, muted-palette/anti-cartoon/no-clipping guards, companion roughness/AO/metallic consistency, seamless tiling, weathering/cloud/smoke detail, multi-scale normal strength, sky/smoke softness, determinism, drift check, 15 MB budget, CLI); imported by `godot --import` |
 | Versioned release packaging and verification: deterministic `Janus-<version>.zip` + `Janus-<version>.json` manifest (schema v1, source state, file manifest, package hash) + `SHA256SUMS.txt`; offline stdlib-only build/verify CLI (`--repo-root`, `--out-dir`, `--verify`), tracked-file selection via `git ls-files` with deterministic filesystem fallback and generated-artifact exclusions | `tools/build_release.py` | `game/tests/unit/tools/test_build_release.py` (10 tests: reproducibility, include/exclude + fallback, git source state, manifest/checksums, tamper/missing-file/metadata detection, CLI build/verify, validation errors) |
@@ -159,12 +338,13 @@ anything beyond this list without adding code and passing tests.
 
 | Area | Location | Evidence / notes |
 |------|----------|------------------|
-| Godot project + autoloads (`GameState`, `SessionNet`, `NetSmokeDriver`) and scenes: Boot, Hub, Armory, Lobby, Mission, Results, Settings | `project.godot`, `game/src/ui/*.tscn`, `game/src/ui/*.gd` | `tests/unit/bootstrap_smoke_test.gd`, CI `godot-tests` |
-| Playable 3D mission: WASD/mouse-look FPS controller, mouse capture with pointer-ignoring HUD/briefing, pause/briefing/results/focus mouse-mode transitions, host-authoritative **projectile weapon simulation** (no hitscan damage: per-weapon speed/gravity/drag trajectories, per-tick swept world raycast + body-zone segment collision including moving enemies, shotguns fire 8 independent pellet projectiles, held-LMB automatic MG spawns sequential rounds, pooled streak visuals moving along flight path, impact FX/decals/dust at actual hit point, capped active projectiles, lifetime/range despawn, ground/world blocking with dead-enemy ignore; solo/host rolls damage and applies zone/falloff/armor only on impact; clients send validated fire/reload requests with rate/ammo/facing/origin/spread/roll/sequence checks and see host-broadcast projectile spawn/end/impact/damage events), per-weapon deterministic recoil climb/recovery/ADS reduction/horizontal bias, movement/crouch/firing spread bloom, weapon range/falloff, body-zone hitboxes (head/torso/arms/legs), brief transient confirmed-hit X marker only (no permanent HUD reticle dot; headshot amber accent), and hit-marker/event-feed zone feedback, ammo/reload, objective interaction (hold E), sequential objectives, enemy chase/ranged/contact damage, reinforcement wave, downed/bleed-out/revive, extraction gating, failure/abort, results, mission-end lobby reset; shared **2 km x 2 km historically inspired playable battlefield** (2048 m, +-1024 m bounds) with deterministic **playable elevation** (16 m heightfield mesh + cached trimesh collision, rolling relief, 20 m battery ridge, town terrace, flat depot rail yard, woodland/causeway terrace, marsh pond/creek basin, 83 graded roads/pads; heights -5.25..+29.43 m; slope limit 34 deg; terrain-conforming roads/fields/craters/puddles/tracks/bridges/water; grounded spawns/props/objectives/extraction/enemies/markers) and **4 large data-defined mission sectors** (Sainte-Mère-Église town square, Pointe du Hoc battery ridge, Vire rail marshalling yard, La Fière causeway/farmstead; 390-400 m radius) linked by roads/crossroads hamlet/6 farms/fields/creek, 4 weather presets (`overcast_dawn`/`mud_rain`/`dusk_ember`/`misty_dawn`), per-site insertion/staging/objective/extraction/enemy/reinforcement positions, active sector fully dressed, remote sectors sparse grounded landmarks (`RemoteSite_*`) upgraded to full deterministic dressing within 560 m (`_update_world_streaming`), spread enemies/reinforcements and long-range enemy approach | `game/src/ui/mission.gd`, `game/src/rules/terrain_height.gd`, `game/src/rules/mission_layout.gd`, `game/src/rules/mission_input.gd`, `game/src/rules/combat_ballistics.gd`, `game/data/maps.json`, `game/data/missions.json`, `game/data/weapons.json`, `game/src/app/content_service.gd`, `game/src/app/game_state.gd`, `game/src/ui/results.gd` | `tests/unit/map_site_layout_test.gd`, `tests/unit/map_elevation_test.gd`, `tests/unit/content_service_test.gd`, `tests/unit/game_state_mission_test.gd`, `tests/unit/mission_rules_test.gd`, `tests/unit/mission_input_test.gd`, `tests/unit/combat_overhaul_test.gd`, `tests/unit/projectile_ballistics_test.gd`, `tests/unit/ads_sight_picture_test.gd`, `tests/unit/model_assets_test.gd`, CI ENet mission smoke; manual playtest/visual QA pending |
+| Godot project + autoloads (`GameState`, `SessionNet`, `NetSmokeDriver`) and scenes: Boot, Hub, Armory, Lobby, Mission, Results, Settings, Profile | `project.godot`, `game/src/ui/*.tscn`, `game/src/ui/*.gd` | `tests/unit/bootstrap_smoke_test.gd`, `tests/unit/onboarding_help_test.gd`, `tests/unit/profile_diagnostics_test.gd`, CI `godot-tests` |
+| New-player onboarding/contextual help + profile/save/diagnostics UX | `game/src/rules/story_copy.gd`, `game/src/rules/onboarding_rules.gd`, `game/src/rules/contextual_help.gd`, `game/src/ui/onboarding_overlay.gd`, `game/src/ui/profile.gd`/`.tscn`, `game/src/app/save_service.gd`, `game/src/app/game_state.gd`, Boot/Hub/Results/Mission hooks | `tests/unit/onboarding_help_test.gd` (11), `tests/unit/profile_diagnostics_test.gd` (5), `tests/unit/mission_input_test.gd`; manual UX/visual QA pending |
+| Playable 3D mission: WASD/mouse-look FPS controller, mouse capture with pointer-ignoring HUD/briefing, pause/briefing/results/focus mouse-mode transitions, host-authoritative **projectile weapon simulation** (no hitscan damage: per-weapon speed/gravity/drag trajectories, per-tick swept world raycast + body-zone segment collision including moving enemies, shotguns fire 8 independent pellet projectiles, held-LMB automatic MG spawns sequential rounds, pooled streak visuals moving along flight path, impact FX/decals/dust at actual hit point, capped active projectiles, lifetime/range despawn, ground/world blocking with dead-enemy ignore; solo/host rolls damage and applies zone/falloff/armor only on impact; clients send validated fire/reload requests with rate/ammo/facing/origin/spread/roll/sequence checks and see host-broadcast projectile spawn/end/impact/damage events), per-weapon deterministic recoil climb/recovery/ADS reduction/horizontal bias, movement/crouch/firing spread bloom, weapon range/falloff, body-zone hitboxes (head/torso/arms/legs), brief transient confirmed-hit X marker only (no permanent HUD reticle dot; headshot amber accent), and hit-marker/event-feed zone feedback, ammo/reload, objective interaction (hold E), sequential objectives, enemy chase/ranged/contact damage, reinforcement wave, downed/bleed-out/revive, extraction gating, failure/abort, results, mission-end lobby reset; shared **1 km x 1 km playable battlefield** (1024 m, +-512 m bounds) with deterministic **playable elevation** (8 m heightfield mesh + trimesh collision, rolling relief, 20 m strongpoint ridge, village rise, flat depot yard/banks, woodland terrace, pond/creek basin, graded roads/pads; heights -3.7..+29.4 m; slope limit 34 deg; terrain-conforming roads/fields/craters/puddles/rails/water; grounded spawns/props/objectives/extraction/enemies/markers) and **4 data-defined mission sectors** (Sainte-Colombe village, Hill 214 strongpoint, Vire rail siding depot, Marais farmstead/woodland bridge) linked by roads/crossroads/fields/creek, 4 weather presets (`overcast_dawn`/`mud_rain`/`dusk_ember`/`misty_dawn`), per-site insertion/staging/objective/extraction/enemy/reinforcement positions, active sector fully dressed, remote sectors sparse grounded landmarks (`RemoteSite_*`) upgraded to full deterministic dressing within 420 m (`_update_world_streaming`), spread enemies/reinforcements and long-range enemy approach | `game/src/ui/mission.gd`, `game/src/rules/terrain_height.gd`, `game/src/rules/mission_layout.gd`, `game/src/rules/mission_input.gd`, `game/src/rules/combat_ballistics.gd`, `game/data/maps.json`, `game/data/missions.json`, `game/data/weapons.json`, `game/src/app/content_service.gd`, `game/src/app/game_state.gd`, `game/src/ui/results.gd` | `tests/unit/map_site_layout_test.gd`, `tests/unit/map_elevation_test.gd`, `tests/unit/content_service_test.gd`, `tests/unit/game_state_mission_test.gd`, `tests/unit/mission_rules_test.gd`, `tests/unit/mission_input_test.gd`, `tests/unit/combat_overhaul_test.gd`, `tests/unit/projectile_ballistics_test.gd`, `tests/unit/ads_sight_picture_test.gd`, `tests/unit/model_assets_test.gd`, CI ENet mission smoke; manual playtest/visual QA pending |
 | Grounded FPS movement, jump and embodied view motion: pure deterministic `MovementRules` (4.6 m/s run, 6.3 m/s forward-only Shift sprint, 56% crouch speed, 24/30 m/s^2 ground accel/decel with crisp low-drift stops, 90% strafe / 78% backpedal scaling, 5.5 m/s^2 air control + reduced air drag, 22 m/s^2 player gravity, 0.35 m floor snap + 46 deg slope limit, single grounded Space jump 5.5 m/s => ~0.69 m apex / ~0.50 s airtime with 0.10 s buffer/coyote, pressed-edge lockout preventing hold/bunny-hop, floor snap disabled while jumping/airborne and restored on landing) and pure deterministic `ViewMotionRules` (distance-driven stride cycle: 2.55 m walk / 3.25 m sprint / 0.78x crouch stride length, phase advances only from actual grounded horizontal distance moved, fast exponential decay to tiny idle breathing on stop; amp bounded vertical <= 0.035 m, lateral <= 0.03 m, fore-aft <= 0.015 m, roll <= 1.35 deg, pitch <= 0.9 deg; spring-damped 0.75 deg accel/decel lean, 0.85 deg strafe roll + 0.014 m shift, 0.35 deg turn roll with zero yaw/pitch lag, -0.010 m/0.25 deg crouch settle, 0.12x ADS attenuation; deterministic substepped spring/damp helpers), hold-to-crouch (Ctrl or C) with 0.16s/0.14s smooth blend of capsule height (1.6 -> 1.05 m, feet fixed) and eye height (1.4 -> 0.9 m), ceiling headroom probe blocking stand-up until clear and blocking crouched jump without headroom (clean stand+jump when clear), pause/briefing/dead/leaving jump suppression + Space-briefing-dismiss lockout, stance handling, landing dip kept separate from motion/FOV/aim pitch, first-person weapon bob fed from stride phase/amplitude, and briefing controls text documenting Space jump / Shift sprint / Ctrl/C crouch | `game/src/rules/movement_rules.gd`, `game/src/rules/view_motion_rules.gd`, `game/src/ui/mission.gd`, `project.godot` (`crouch`/`sprint`/`jump` input actions) | `tests/unit/movement_controller_test.gd` (15 tests: speeds/scaling/accel/decel/stop drift/air control/gravity/crouch blend/geometry/ceiling probe/legacy bob bounds/landing dip/mission stance/camera safety/HUD stance), `tests/unit/player_jump_test.gd` (8 tests: jump tuning/apex/airtime, edge/hold, buffer/coyote/no double jump, eligibility, floor snap, mission jump state/suppression, briefing lockout, crouch headroom jump), `tests/unit/view_motion_test.gd` (15 tests: spring/damp, distance-driven phase/freeze, run/sprint/crouch stride, bounds, stop decay/idle, pause/dead neutral, ADS attenuation, accel lean, strafe roll/shift, turn roll inertia, crouch weight, airborne/landing, idle breathing, determinism, mission camera/weapon hook), `tests/unit/mission_input_test.gd` (10 tests incl. jump binding + briefing controls), CI ENet mission smoke; scripted headless scene probe; manual feel QA still pending |
 | Mercenary mission presentation: selected active merc drives player weapon/HP/HUD/briefing; character/weapon models use `CharacterMaterialLibrary` PBR sets (char_skin/wool/leather/canvas/helmet_paint/weapon_wood/weapon_steel with albedo/normal/roughness/AO/metallic) and identity tints for skin tone/uniform palette/helmet variant with exact color overrides plus primitive attachments/fallbacks; world props stay on world material recipes; first-person sleeves tinted; co-op ally visuals use roster mercs | `game/src/ui/mission.gd`, `game/src/ui/character_material_library.gd`, `game/src/rules/identity_rules.gd` | `tests/unit/character_materials_test.gd`, `tests/unit/mercenary_visuals_test.gd`, `tests/unit/model_assets_test.gd` |
 | Mission world visuals using imported models and procedural textures: player/ally/enemy/officer characters with limb animation, world/view weapons, muzzle flash/light/smoke, reload/ADS/casing/hit FX, corpses with dropped rifles, crates/barrels/sandbags, village houses/chapel/barn/well/haystack/cart/ruins/bunker/trenches/artillery/watchtower/tank traps/barbed wire/wrecked trucks/telegraph poles/hedgerows/bushes/rubble/stone walls/fences/dead trees, weathered muted-albedo procedural textures (55 PNGs / 10.65 MB; 13 tileable material sets at 512px ground/hero and 256px foliage/fabric/water, 1024x512 sky, 128 smoke) with roughness/AO/metallic companions, terrain berm relief/field puddles/wet mud/craters/ruts, MultiMesh perimeter treeline plus grass/rock/bush scatter, custom world realism layer (`overcast_sky`/`terrain_ground`/`water_surface` shaders, 1536 m outer heightfield with trimesh collision + ridges/landmarks/forest, sunken lane/banks, shell-pocked craters, pond/creek+reeds, crop rows/hedgerow boundaries, sky shader cloud deck/horizon break/fire glow, ground/wind leaves, horizon fire glows, searchlights, bird flock, haze banks, distant patrol silhouettes), filmic tonemap/desaturated grade, layered fog/aerial haze/height fog, low angled soft sun shadow/fill, flickering practical lanterns, CPUParticles smoke/embers/dust/ground mist/rain, restrained objective/extraction markers and beacon; Forward+ Environment (SSAO, bounded soft glow, low-density volumetric fog, soft shadow atlas) + capped FogVolume mist banks + post-process vignette/grain shader; deterministic weather presets (`overcast_dawn`/`mud_rain`/`dusk_ember`/`misty_dawn`) selectable per mission with wetness-darkened/glossier PBR recipes for all model/uniform/equipment materials; `_r` roughness, `_ao` occlusion (12 materials) and `_m` metallic (roof/metal) maps bound into StandardMaterial3D world/textured/extraction materials and sampled by terrain/water shaders; muted sky/fog/ground palette with warp-layered overcast sky shader and restrained water reflection/roughness; seeded capped distant ambient battle flashes/tracers/shell smoke; horizon hills/landmark silhouettes + horizon smoke columns; sight-aligned ADS/zoom (per-weapon iron-sight pose/eye relief/FOV, MG carry-handle ADS clearance, 1911 hammer near-plane clip, magnified 24 deg scoped optical overlay with open-center reticle lines; no permanent HUD dot), sway/bob/recoil/reload weapon handling; rig aim/walk/idle/flinch/recoil/death poses; impact dust/sparks/capped scorch decals and transient FX budgets | `game/src/ui/mission.gd`, `game/shaders/post_process.gdshader`, `game/shaders/overcast_sky.gdshader`, `game/shaders/terrain_ground.gdshader`, `game/shaders/water_surface.gdshader`, `project.godot`, `game/assets/models/*.obj` + `*.mtl`, `game/assets/textures/*.png`, `docs/design/GRAPHICS_TARGET.md`, `docs/design/ADRs/ADR-0005-forward-plus-renderer.md` | `tests/unit/model_assets_test.gd` (model materials, UVs, new landmarks, map bounds/spread, world build, spawn/objective/extraction/enemy/reinforcement clearance), `tests/unit/mission_realism_test.gd` (textures, muted palettes, environment settings, material recipes, textured/prepared meshes, scatter determinism/clearance, particles, muted markers), `tests/unit/mission_graphics_test.gd` (Forward+ settings/quality, Environment post-processing/bounds, weather presets/palette muting, rain/fog banks/vista/particle budget, post-process layer order, weapon ADS/sway/reload/muzzle smoke, rig walk/idle/flinch/recoil/corpse, deterministic capped ambient battle, decal/transient caps, material coverage/wetness), `tests/unit/ads_sight_picture_test.gd` (per-weapon sight alignment/ADS convergence/FOV/near plane, no-dot HUD/transient hit marker, scope overlay/clearances), `tests/unit/mission_world_realism_test.gd` (world shader features, sky material/weather parameters/environment, outer terrain relief/bounds/collision/determinism, terrain/water material wetness/texture binding, water feature shader/geometry/reeds/avoid zones, crop/boundary/forest caps + determinism, living-world ambience + particle budget per preset, shell smoke/fire glow animation, clearance/flat playable slab); primitive fallbacks remain if imported assets are missing |
-| Authored rigged CC0 character assets: 6 locally committed 2K-PBR GLB characters under `game/assets/characters/` (neutral `man_base`/`woman_base`, futuristic `cyberpunk_merc`, tactical `modern_soldier`/`female_soldier`, armored `sci_fi_soldier`; 79.9 MB total, each with `LICENSE.txt` CC0-1.0 + `manifest.json` + SHA-256 in catalog), shared 24-bone Mixamo-style humanoid skeleton, `walk`/`run` clips only (idle holds neutral walk frame; no fake idle), Y-up feet-at-origin normalized to 1.8 m via `CharacterAssetLibrary`, deterministic paused-clip seeking via `CharacterActor`, era-agnostic time-traveler base with identity/enemy palette tints and `ERA_OVERLAYS` (WWII wash + future era outfit/gear plan; base meshes not WWII-locked); showroom `MercenaryModelPreview` renders rigged GLBs with identity tint/class weapon and rigged->legacy modular->primitive fallback; mission `_build_character_visual`/`_pose_character_rig` use `CharacterActor` for player/allies/enemies/officers (walk/run/idle, lean/bob/flinch/recoil) with hit zones/projectiles/net code and legacy fallbacks unchanged; visual QA: grounded semi-realistic game-scale (not PUBG-photoreal), manual gameplay-resolution QA pending | `game/assets/characters/`, `game/src/ui/character_asset_library.gd`, `game/src/ui/character_actor.gd`, `game/src/ui/mercenary_model_preview.gd`, `game/src/ui/mission.gd`, `docs/design/CHARACTER_ASSETS.md`, `docs/design/UNIFIED_ART_STYLE.md` | `tests/unit/character_asset_library_test.gd` (4 tests), `tests/unit/mercenary_model_preview_test.gd`, `tests/unit/character_materials_test.gd`, `tests/unit/mercenary_visuals_test.gd`, `tests/unit/mission_graphics_test.gd`, `tests/unit/model_assets_test.gd` |
+| Era-pool authored rigged CC0 character assets: 7 locally committed human GLBs under `game/assets/characters/` — WWII/1940s merc pool `female_pilot`, `mechanic`, `jungle_explorer`, `female_mechanic`, `fisherman`; human combat rigs `modern_soldier`, `female_soldier`; per-asset `LICENSE.txt`/`manifest.json`/SHA-256, shared 24-bone rig, 4K/2K PBR, `walk`/`run` clips, 100,989,520 bytes (~96.3 MiB); removed cyborg/sci-fi/base mannequins (`cyberpunk_merc`, `sci_fi_soldier`, `man_base`, `woman_base`). `IdentityRules.ORIGIN_ERAS` / `MercenaryData.origin_era` (persisted/migrated) / `CharacterAssetLibrary.CHARACTER_ERA_IDS` currently expose only `wwii`; `ERA_CHARACTER_POOLS` + deterministic gendered `mercenary_asset_for` assign a random pool portrait per recruit when more eras are added; Hub/Armory/recruit reveal show era label. `MercenaryModelPreview` static unarmed portraits and material cleanup; mission actors drive rigged GLBs through `CharacterActor` with right-hand weapon anchoring, root bob/flinch/recoil and fallbacks | `game/assets/characters/`, `game/src/ui/character_asset_library.gd`, `game/src/ui/character_actor.gd`, `game/src/ui/mercenary_model_preview.gd`, `game/src/ui/mission.gd`, `game/src/rules/identity_rules.gd`, `game/src/rules/mercenary_data.gd`, `game/src/rules/roster_rules.gd`, `game/src/core/identity.py`, `game/src/core/roster.py`, `docs/design/CHARACTER_ASSETS.md`, `docs/design/UNIFIED_ART_STYLE.md` | `tests/unit/character_asset_library_test.gd` (6), `tests/unit/mercenary_model_preview_test.gd` (7), `tests/unit/mercenary_identity_test.gd`, `tests/unit/save_service_test.gd`, `tests/unit/character_materials_test.gd`, `tests/unit/mercenary_visuals_test.gd`, `tests/unit/mission_graphics_test.gd`, `game/tests/unit/core/test_identity.py`, `game/tests/unit/core/test_roster_identity.py` |
 | Character material library: shared PBR-leaning character recipe table (`char_skin`/`char_wool`/`char_leather`/`char_canvas`/`char_helmet_paint`/`char_weapon_wood`/`char_weapon_steel`) binding albedo/normal/roughness/AO/metallic maps, UV scale, weather wetness darkening/gloss, palette tint overrides, model classification (character/weapon vs world), and flat source-color fallback when textures are missing | `game/src/ui/character_material_library.gd`, `game/src/ui/mercenary_model_preview.gd`, `game/src/ui/mission.gd` | `tests/unit/character_materials_test.gd`, `tests/unit/mercenary_model_preview_test.gd` |
 | Compact grounded-realism mission HUD: pointer-ignoring CanvasLayer (layer 2, above post-process) with edge-anchored low-opacity clusters — top-left active objective tracker (`OBJ n/total`, eliminate remaining count, completed summary / extraction-ready state), top-center waypoint line with distance+direction, bottom-left HP number + slim health bar with low-health/downed/KIA status + tiny hidden-by-default `CROUCH`/`SPRINT` stance label and co-op-only teammate rows, bottom-right weapon name + `mag / size` ammo with low/empty/reloading state — plus no permanent center reticle (hip/ADS/reload hidden; only a brief transient rust/amber `X` hit marker on confirmed hits, hidden while downed/dead; no spread-bloom reticle scaling) and scoped-rifle full-ADS circular optical overlay with thin open-center duplex reticle lines, center-lower contextual prompt with `E` keycap glyph and 160x5 progress bar (hold/reload only), 3-line upper-right transient event feed (dedupe/fade/expiry), 15-18px fading banner, restrained damage flash + low-health radial vignette + directional hit indicator, filtered 12px markers for the active objective and extraction only when the extract stage is active/ready (no duplicate text, safe-area clamped clear of top/bottom HUD clusters at 1280x720-1920x1080), hidden during briefing/pause, and `H` full-HUD visibility toggle for inspection | `game/src/ui/mission_hud.gd`, `game/src/ui/mission.gd` | `tests/unit/mission_hud_test.gd` (14 tests incl. marker safe clamp and extraction pad world position), `tests/unit/enemy_combat_test.gd` (enemy label state helpers), `tests/unit/ads_sight_picture_test.gd` (ADS sight alignment/no-dot/scope overlay/hit-marker states), `tests/unit/movement_controller_test.gd` (stance label helper/visibility/mouse filter/compact control budget) |
 | 3D model import pipeline: imported OBJ becomes multi-surface `ArrayMesh` with embedded `StandardMaterial3D` materials; CI runs `godot --headless --path . --import --quit`; `update.ps1` imports after updates; boot retries import on first launch if assets are not yet imported | `game/assets/models/`, `boot.gd`, `update.ps1`, `.github/workflows/ci.yml` | `tests/unit/model_assets_test.gd`; local missing-import boot probe; generated `*.import`/`*.uid` files are ignored |
@@ -176,7 +356,7 @@ anything beyond this list without adding code and passing tests.
 | Godot content service + rules/data classes (parallel GDScript rules/content for runtime, including identity/appearance tables and migration, contract `mission_id` + bound/legacy mission resolution, enemy composition summaries, deterministic `TerrainHeight` elevation sampler + Python parity fixture) | `game/src/app/content_service.gd`, `game/src/rules/*.gd` (incl. `terrain_height.gd`), `game/data/*.json`, `game/tests/parity/terrain_height_cases.json` | `tests/unit/content_service_test.gd`, `tests/unit/roster_rules_test.gd`, `tests/unit/mercenary_identity_test.gd`, `tests/unit/contract_mission_binding_test.gd`, `tests/unit/map_elevation_test.gd` |
 | Contract-to-mission runtime binding: `GameState.new_contracts` binds 2-3 distinct era mission records (seedable, fallback when era has no missions); Armory cards/detail show bound mission name/setting/enemy forces/objectives; Mission resolves the bound mission and shows its name + enemy composition in the briefing (the compact gameplay HUD only shows the active objective tracker; `_mission_header_lines()` remains as the tested data helper); Results shows bound mission name; legacy/debug contracts without `mission_id` fall back to `pick_mission_for_era`/contract-id resolution | `game/src/app/game_state.gd`, `game/src/rules/contract_rules.gd`, `game/src/rules/contract_data.gd`, `game/src/app/content_service.gd`, `game/src/ui/armory.gd`, `game/src/ui/mission.gd`, `game/src/ui/results.gd` | `tests/unit/contract_mission_binding_test.gd`, `tests/unit/content_service_test.gd`, `tests/unit/ui_screens_revamp_test.gd`, `tests/unit/mission_rules_test.gd` |
 | Godot ENet LAN lobby/session flow: host/join, `VERSION`-derived same-version + protocol handshake (clear mismatch rejection), lock-in/start signaling, 1 host + 6 clients, late-join rejection while mission is active without altering existing roster/session state, host-authoritative objective/extract/enemy-damage/fail-result/abort + player HP/damage/downed-dead/revive RPCs, basic position/yaw sync, enemy/objective/player-state snapshots, disconnect handling | `game/src/net/session_net.gd`, `game/src/ui/lobby.gd`, `game/src/ui/mission.gd`, `game/src/app/net_smoke_driver.gd`, `project.godot` | `tests/unit/session_net_test.gd` (version resolution/mismatch and join-decision helpers), CI `net-smoke` (`--auto` lobby + `--auto --mode mission`) using real headless ENet; manual 2-PC checklist in `docs/context/NET_SMOKE.md` |
-| GDScript test runner + unit suite (39 files, 347 tests) | `tests/run_tests.gd`, `tests/framework/*`, `tests/unit/*_test.gd` | Run locally via `python tools/dev.py godot-test`; CI `godot-tests` job |
+| GDScript test runner + unit suite (42 files, 370 tests) | `tests/run_tests.gd`, `tests/framework/*`, `tests/unit/*_test.gd` | Run locally via `python tools/dev.py godot-test`; CI `godot-tests` job |
 | Shared brand emblem (`logo.svg`) and multi-size Windows icon (`janus.ico` 16-256 px) used by the client window/menus, desktop shortcut, installer EXE, README, and GitHub Pages | `game/assets/logo.svg`, `game/assets/janus.ico`, `site/logo.svg`, `site/favicon.svg`, `site/janus.ico` | `game/tests/unit/tools/test_brand_assets.py`, `tests/unit/bootstrap_smoke_test.gd` |
 | 2-step hidden-window in-game updater: Check for Updates runs `update.ps1 -CheckOnly` asynchronously (VERSION comparison plus git HEAD/remote commit check for main installs so new commits are detected even when VERSION matches, with git SHA fallback); Update & Restart enabled only when an update exists; `wscript.exe` + `launch-hidden.vbs` launches `update.ps1 -StatusFile` with run-id status JSON including 0-100 progress, terminal error/trap/timeout handling, streamed zip-download MB/percent progress, extraction/apply/import stages, atomic status writes, and hidden auto-relaunch via `Play Janus.cmd` (source/dev executable fallback); git pull/zip overlay, `--import --quit`, and desktop shortcut refresh complete before done; the shortcut points at `wscript.exe //B //Nologo launch.vbs` (hidden PowerShell calls `launch.ps1 -Detach`, which starts Godot in its own process and exits), `Play Janus.cmd` is rewritten as a windowless wrapper, and shortcut icons are copied to a content-hashed `%LOCALAPPDATA%\Janus\icons\janus-<sha256>.ico` path with a `SHChangeNotify` refresh so Windows icon cache does not revert to an old emblem | `game/src/ui/boot.gd`, `game/src/ui/updater_launcher.gd`, `launch-hidden.vbs`, `update.ps1`, `VERSION` | `tests/unit/updater_launcher_test.gd`; `game/tests/unit/tools/test_updater_scripts.py`; local hidden-launcher marker/probe (`IsWindowVisible=false`) and temp-fixture `-CheckOnly` smoke; `update.ps1` syntax parse verified; `VERSION` currently `0.1.0-playtest.16` |
 | Windowless detached Windows launcher: desktop shortcuts target `wscript.exe //B //Nologo launch.vbs`; ASCII `launch.vbs` starts hidden PowerShell `launch.ps1 -Detach` with quoted args; `-Detach` starts Godot via `Start-Process -WindowStyle Normal` and exits immediately (no console/PowerShell stays attached; GUI error dialog on failure); `launch.cmd`/`Play-Janus.cmd`/installer-generated `Play Janus.cmd` delegate to `launch.vbs`; `update.ps1 -RefreshShortcutOnly` refreshes legacy shortcuts/wrappers, and boot performs a one-time version-marker migration for old installs | `launch.vbs`, `launch.ps1`, `launch.cmd`, `Play-Janus.cmd`, `update.ps1`, `game/src/ui/boot.gd`, `game/src/ui/updater_launcher.gd`, `install.ps1`, `tools/installer/Installer.cs` | `game/tests/unit/tools/test_launch_scripts.py`, `tests/unit/updater_launcher_test.gd`, PowerShell parse checks, local dummy-root WSH hidden handoff smoke |
@@ -186,16 +366,17 @@ anything beyond this list without adding code and passing tests.
 ## Partial / Not Implemented Yet
 
 - **Full co-op gameplay replication/reconnect:** basic position/yaw sync and host snapshots exist, but interpolation/prediction, full combat replication, mid-mission disconnect freeze/removal semantics, late-session reconnect state sync, and matchmaking are not implemented. Automated headless ENet smoke passes; a real 2-PC LAN playtest has not been completed.
-- **Content breadth:** WWII has 4 playable mission records (`wwii_patrol`, `wwii_strongpoint`, `wwii_supply_raid`, `wwii_woodland_ambush`) bound to 4 distinct sectors on one shared 2 km historically inspired map (`game/data/maps.json`), with per-mission site/insertion/objectives/extraction/enemy composition/spawns/weather/setting and objective descriptions. Objective template *kinds* remain the existing `capture`/`eliminate`/`extract` (additional data-driven objective kinds/interactions from V1-004/V1-046 and encounter/prefab scripting are still pending). Ancient/Medieval eras exist in `eras.json` but have no playable mission content (contract generation falls back cleanly when an era has no missions).
-- **Enemy AI:** simple chase/strafe/ranged/contact behavior only; no pathfinding, cover use, or squad tactics.
-- **Installed updater end-to-end smoke:** hidden launcher/status/check mechanics are covered by automated tests and local marker/fixture runs; a full self-update + auto-relaunch against a real installed copy still requires manual playtest verification. Versioned release artifacts with manifest/checksums can now be built and verified locally (`tools/build_release.py`), but the installer (`site/Janus-Setup.exe`/`tools/installer/Installer.cs`) still fetches the `main` archive and `update.ps1` does not yet consume the release ZIP/checksum/manifest feed; that integration and install smoke remain V1-092 follow-up work.
+- **Content breadth:** WWII has 4 playable mission records (`wwii_patrol`, `wwii_strongpoint`, `wwii_supply_raid`, `wwii_woodland_ambush`) bound to 4 large historically inspired POIs on one shared 2 km map (`game/data/maps.json`), with per-mission site/insertion/objectives/extraction/enemy composition/spawns/weather/setting and objective descriptions. Objective template *kinds* remain `capture`/`extract` (plus legacy eliminate); additional data-driven objective kinds/interactions from V1-004/V1-046 and encounter/prefab scripting are pending. Ancient/Medieval eras exist in `eras.json` but have no playable mission content. A 2 km historical map expansion is in flight in a separate worktree, not yet merged.
+- **Enemy AI:** bounded local role profiles (infantry/leader/gunner), perception states (`patrol/alert/search/engage/regroup`), local cover candidate/peek/advance/regroup/withdraw and suppression behavior implemented with deterministic rules; no NavMesh/pathfinding, squad pathing, destructible cover or enemy projectile ballistics yet.
+- **Combat feel/balance manual QA:** deterministic recoil/spread/bias, projectile speed/gravity/drop/drag travel-time simulation, swept zone hits, host fire-request validation, data-driven fire modes/reserve pools/partial reloads, ADS sight-picture/scope-overlay/hit-marker readability, enemy aim telegraph/accuracy/burst fairness, role/perception/cover/suppression + whiz-by feedback, sprint-to-fire and conditional enemy labels exist and are tested, but physical-mouse feel, cover-peek/suppression QA, projectile/tracer readability, headshot feedback timing and per-weapon TTK/co-op fireplay across missions still need manual playtest tuning (V1-041/V1-048/V1-049); bullet penetration/ricochet and enemy projectile ballistics remain pending.
+- **Installed updater/installer end-to-end smoke:** hidden launcher/status/check mechanics, release packaging, checksum/manifest verification, non-destructive backup/rollback, updater/installer release-preference, and Windows PowerShell fixture tests pass; a full self-update + auto-relaunch against a real installed copy and a clean-PC `site/Janus-Setup.exe` install/uninstall/repair smoke still require manual verification. `tools/build_release.py` builds/verifies versioned release artifacts locally and `update.ps1`/`Installer.cs` prefer verified release assets with a clearly reported main-archive fallback when no release is published; actual published release assets remain a release-process step (see `docs/RELEASE_CHECKLIST.md`).
 - **Economy/equipment/specialization depth:** V1-063 inventory/requisition/currency/loot rewards and equipment mission effects are not implemented; specialization unlocks currently grant documented stacking +5%/+10% mission-XP bonuses with unlock/progress visibility only (no specialization selection UI or active abilities). Manual visual/UX QA of the new reward/progression debrief and Hub/Armory progress labels is still pending.
-- **Audio/music/SFX:** not included (focus is gameplay feel and visual clarity).
-- **Runtime flags parser, debug overlay, JSON Schema files under `game/schemas/`:** not implemented; loaders validate inline.
-- **GDScript/Godot coverage tooling:** not implemented; the 95% branch coverage gate measures Python `game/src` only. GDScript correctness is covered by the 347-test suite (39 files) and ENet smoke.
-- **Enemy AI:** bounded post-hold/strafe/ranged burst/contact behavior with telegraph/accuracy/distance rules only; no pathfinding or active cover-seeking/squad tactics.
-- **Combat feel/balance manual QA:** deterministic recoil/spread/bias, projectile speed/gravity/drop/drag travel-time simulation, swept zone hits, host fire-request validation, ADS sight-picture/scope-overlay/hit-marker readability, enemy aim telegraph/accuracy/burst fairness, sprint-to-fire and conditional enemy labels now exist and are tested, but physical-mouse recoil feel, projectile streak/drop readability, headshot feedback timing, and per-weapon TTK/co-op fireplay across missions still need manual playtest tuning (V1-041/V1-048/V1-049); fire-mode selector UI, reserve-ammo pools, enemy projectile ballistics, bullet penetration/ricochet and deeper enemy cover behavior remain pending.
-- **Visual polish:** the playable mission now runs on Forward+ (Vulkan desktop, mobile profile configured) with four weather presets (`overcast_dawn`/`mud_rain`/`dusk_ember`/`misty_dawn`) on a shared 2 km battlefield of four large historically inspired mission sectors with deterministic playable elevation (-3.7..+29.4 m; 8 m-grid heightfield mesh + trimesh collision, rolling relief/20 m strongpoint ridge/village rise/flat depot yard/woodland terrace/pond basin, graded roads/site pads, terrain-grounded roads/water/craters/scatter/spawns/props): custom overcast sky shader (layered drifting clouds, horizon light break, haze sun glow, distant fire glow), 1536 m outer heightfield terrain with trimesh collision/ridges/landmark seating/distant forest, world-space terrain shader (grass/mud/dirt blend, macro variation, wetness/puddles, distance tint), water shader pond/creek/field puddles/crater pools with ripples/rain rings, sunken lane/embankments, 20 authored + 28 seeded shell craters, crops/hedgerow field boundaries/pond reeds, horizon fire glows, 3 searchlights, bird flock, haze banks, distant patrol silhouettes, wind leaves, shell smoke plumes and per-sector local ground fires; textured/normal-mapped PBR-style recipes for all model and character materials with weather wetness, layered fog/height fog/volumetric fog + capped FogVolume mist banks, SSAO/bounded glow/filmic desaturated grade, post-process vignette/grain shader, flickering lanterns, horizon ridge/hills/landmarks/smoke, deterministic capped distant battle flashes/tracers/shell smoke, sight-aligned weapon ADS/zoom (iron sights, magnified scoped overlay, no HUD dot)/sway/bob/recoil/reload/muzzle-smoke/casing handling, modular rig aim/walk/idle/flinch/recoil/corpse poses, impact dust/sparks/capped decals, restrained markers, 54 detailed deterministic models (~288.6k triangles, ~20.9 MB; PUBG-scale character pass: sculpted faces/eyes/lids/brows/nose/lips/ears, articulated gloved hands/finger segments, detailed uniforms/webbing/packs/headgear/puttees/jackboots across 9 modular parts, 3 LOD-composed full soldiers ~15-15.7k tris and 5 view arms; character assets ~158k tris / ~11.8 MB) and 85 procedural textures (55 weathered muted environment/ground/hero PNGs at 512px/256px + 30 `char_*` PNGs / 7 character PBR sets at 512px/256px: char_skin/wool/leather/canvas/helmet_paint/weapon_wood/weapon_steel; albedo/normal/roughness/AO plus metallic for helmet paint/weapon steel; companion maps bound on world/textured/extraction materials and sampled by terrain/water shaders; character/weapon models use CharacterMaterialLibrary PBR maps with identity tint overrides in preview and mission) with capped MultiMesh foliage/rock/crop/boundary/forest scatter across the 1 km map (4 mission sectors, active dense sector dressing with sparse remote-sector landmarks upgraded on approach, 1536 m outer vista); mercenary identity drives material/attachment variants on the existing modular ally models, and menu screens show them via lightweight turntable/drag 3D previews and a shared UI theme. The gameplay HUD is now a compact grounded set of edge-anchored corner clusters, no permanent center reticle (brief confirmed-hit marker only; scoped-rifle ADS optical overlay), contextual prompt/progress, a transient event feed and restrained damage feedback (see `game/src/ui/mission_hud.gd`). A temporary local Forward+ stage probe visually checked hip/ADS/no-dot/hit-marker/scoped-overlay frames across all five view weapons (not a full-mission manual QA). Manual visual QA of the weathered texture/PBR pass and overcast/ground/water shaders is still pending. Still partial/pending: ****manual HUD visual QA** at 1280x720/1920x1080 and **manual QA of the 1 km shared map/elevation/sector layouts** and **manual GPU visual/performance QA on reference hardware**** (60 fps @ 1080p target; budgets documented but not yet profiled), runtime graphics-quality toggles, flares/aircraft/audio-synced ambient events, SSR/SSIL/SDFGI intentionally off, skeletal/rigged animation beyond procedural limb poses (procedural modular character meshes are anatomically revamped; skeletal rigs/weighted animation and exported rigs remain pending), enterable building interiors, destructible cover, new exported meshes/rigs, per-client multiplayer appearance replication, and audio/SFX.
+- **Audio/music/SFX:** not included yet (an audio/settings/accessibility pass is in flight in a separate worktree, not yet merged). Settings currently exposes mouse sensitivity and fullscreen only (no key rebinding/volume/FOV/resolution/vsync/graphics quality/subtitles/UI scale/accessibility options). Onboarding is a skippable Field Manual card overlay + replayable help/contextual hints, not a separate guided 3D training range; manual onboarding/visual QA remains pending.
+- **Runtime flags parser, debug overlay, JSON Schema files under `game/schemas/`:** not implemented; loaders validate inline. Diagnostics are covered by the new in-game Profile / Saves & Diagnostics screen and local `tools/playtest_check.py` (local JSON only, no telemetry); broader corrupt-content/network/install error UI remains pending.
+- **Runtime co-op revive parity:** mission `_host_revive_player()` still revives any downed peer without enforcing Support-only/`REVIVE_HEALTH_COST`; documented in `docs/KNOWN_ISSUES.md` and V1-042.
+- **Stale code comments/docs drift:** docs reflect current behavior, but a few stale comments remain in `game/src/ui/mission.gd` and `game/src/net/session_net.gd`; fix alongside the next mission/net patch.
+- **GDScript/Godot coverage tooling:** not implemented; the 95% branch coverage gate measures Python `game/src` only. GDScript correctness is covered by the 370-test suite (42 files) and ENet smoke.
+- **Visual polish:** the playable mission runs on Forward+ with four overcast/weather presets, deterministic 1 km elevation, PBR terrain/water/sky shaders, enterable buildings/interiors, dense collidable props/scatter, hand-held rigged character weapons and clean HUD/markers; still pending: manual GPU visual/perf QA on reference hardware (60 fps @ 1080p target), manual HUD QA at 1280x720/1920x1080, manual 1 km map/elevation/sector QA, runtime graphics-quality toggles, flares/aircraft/audio-synced ambient events, SSR/SSIL/SDFGI intentionally off, authored aim/shoot/death animation clips, full bone-oriented weapon sockets, dedicated WWII enemy uniform meshes, destructible cover, per-client multiplayer appearance replication, and audio/SFX.
 
 ## Verification Baseline
 
@@ -255,7 +436,7 @@ to pass.
   narrowed. Design rules in `docs/design/UNIFIED_ART_STYLE.md` (incl.
   character direction) and provenance/limits in
   `docs/design/ENVIRONMENT_ASSETS.md`.
-- **Dense collidable world dressing:** 235 solid `EnvSolid_*` StaticBody3D (superseded by 576-solid 2 km pass above)
+- **Dense collidable world dressing:** 235 solid `EnvSolid_*` StaticBody3D
   colliders (layer 1) for 53 collidable firs, rocks/boulder (110), deadwood
   (10), crates/boxes (40), barrels (18), ladders (4), placed deterministically
   across all four sectors/roads/terrain with key-point/road/water avoidance

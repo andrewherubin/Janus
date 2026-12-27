@@ -37,9 +37,9 @@ func _build_ui() -> void:
 
 	var header := UITheme.build_header(
 		root,
-		"After-Action Report // Debrief",
+		StoryCopy.RESULTS_KICKER,
 		"Mission Results",
-		"Review the outcome, survivor status, and next deployment step."
+		"Review what happened, survivor status, and the next deployment step."
 	)
 	var header_right := header["right"] as HBoxContainer
 	_result_chip = UITheme.make_chip("REPORT", UITheme.COLOR_GOLD)
@@ -225,30 +225,25 @@ func _build_ui() -> void:
 	var summary: Dictionary = GameState.last_reward_summary
 	if GameState.active_contract != null:
 		var mission_name := _mission_name_for_contract(GameState.active_contract.id)
-		lines.append("Contract: %s (%s)" % [GameState.active_contract.id, mission_name])
-		lines.append("Era: %s  |  Hard: %s" % [GameState.active_contract.era.to_upper(), str(GameState.active_contract.is_hard)])
-	match result:
-		"completed":
-			lines.append("Result: COMPLETED")
-			lines.append("All objectives completed. Team extracted. Survivors gained XP.")
-		"partial":
-			lines.append("Result: PARTIAL")
-			lines.append("Partial extraction: only extracted survivors gained XP.")
-		"aborted":
-			lines.append("Result: ABORTED")
-			lines.append("Mission aborted. No rewards gained.")
-		"failed":
-			lines.append("Result: FAILED")
-			lines.append("Mission failed. No rewards gained.")
-		"all_dead":
-			lines.append("Result: ALL DEAD")
-			lines.append("All mercenaries were lost. No rewards gained. Recruit a replacement before deploying.")
-		_:
-			lines.append("Result: %s" % result)
-	lines.append("")
+		lines.append("Contract: %s (%s) - %s%s" % [
+			GameState.active_contract.id,
+			mission_name,
+			GameState.active_contract.era.to_upper(),
+			" HARD" if GameState.active_contract.is_hard else "",
+		])
+	var explanation := StoryCopy.outcome_explanation(result, {
+		"cause_code": GameState.last_result_cause,
+		"roster_empty": GameState.roster.is_empty(),
+	})
+	lines.append("Result: %s" % result.to_upper())
+	lines.append("Cause: %s" % str(explanation.get("cause", "")))
+	lines.append("Consequence: %s" % str(explanation.get("consequence", "")))
+	lines.append(StoryCopy.objective_progress_text(_objective_entries()))
+	var losses := _deployment_losses(result, summary)
 	var roster_n := GameState.roster.size()
 	var roster_noun := "mercenary" if roster_n == 1 else "mercenaries"
 	lines.append("Surviving roster: %d %s." % [roster_n, roster_noun])
+	lines.append(str(losses.get("line", "Mercenaries lost this deployment: none.")))
 	_status.text = "\n".join(lines)
 	_refresh_reward_labels(result, summary)
 
@@ -275,12 +270,7 @@ func _build_ui() -> void:
 		for merc in GameState.roster:
 			_manifest_box.add_child(_build_manifest_card(merc))
 
-	if GameState.roster.is_empty():
-		_next_step.text = "NEXT STEP: Return to Hub and recruit a replacement mercenary."
-	elif result == "completed" or result == "partial":
-		_next_step.text = "NEXT STEP: Return to Hub or Armory to review survivors and deploy another contract."
-	else:
-		_next_step.text = "NEXT STEP: Return to Hub, check roster and gear, then redeploy when ready."
+	_next_step.text = StoryCopy.results_next_step(result, GameState.roster.is_empty())
 
 	var footer := HBoxContainer.new()
 	footer.name = "ResultsFooter"
@@ -319,6 +309,43 @@ func _build_ui() -> void:
 		lobby.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://game/src/ui/lobby.tscn"))
 		footer.add_child(lobby)
 	UITheme.play_entrance(root, 0.0, 0.18)
+
+
+func _objective_entries() -> Array:
+	var entries: Array = []
+	for obj in GameState.objectives:
+		if obj == null:
+			continue
+		entries.append({
+			"kind": str(obj.kind),
+			"description": str(obj.description),
+			"completed": obj.is_completed(),
+		})
+	return entries
+
+
+func _deployment_losses(result: String, summary: Dictionary) -> Dictionary:
+	var deaths := 0
+	var names: Array = []
+	var entries: Array = []
+	if typeof(summary.get("mercenaries")) == TYPE_ARRAY:
+		entries = summary.get("mercenaries")
+	for raw in entries:
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var entry: Dictionary = raw
+		if str(entry.get("state", "")) == "dead":
+			deaths += 1
+			if names.is_empty():
+				names.append(_merc_display_name(str(entry.get("uuid", ""))))
+	if typeof(summary.get("lost_mercenaries")) == TYPE_ARRAY:
+		var recorded: Array = summary.get("lost_mercenaries")
+		if not recorded.is_empty():
+			names = recorded.duplicate()
+	return {
+		"deaths": deaths,
+		"line": StoryCopy.mercenary_loss_line(names, deaths, result),
+	}
 
 
 func _refresh_reward_labels(result: String, summary: Dictionary) -> void:

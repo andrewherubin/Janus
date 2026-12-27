@@ -35,6 +35,11 @@ jobs:
       - name: Python compile and content validation
         run: python tools/dev.py verify
 
+      - name: Build and verify versioned release package
+        run: |
+          python tools/build_release.py --out-dir dist
+          python tools/build_release.py --out-dir dist --verify
+
   unit-integration:
     name: Unit & Integration tests
     runs-on: ubuntu-24.04
@@ -166,10 +171,52 @@ jobs:
       - name: Run automated ENet mission-flow smoke
         run: python tools/dev.py net-smoke --auto --mode mission
 
+  windows-scripts:
+    name: Windows scripts, installer, and tooling
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r tools/requirements.txt
+
+      - name: PowerShell syntax checks
+        shell: pwsh
+        run: |
+          $files = @('update.ps1', 'launch.ps1', 'install.ps1')
+          foreach ($name in $files) {
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $name), [ref]$null, [ref]$errors)
+            if ($errors -and $errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Host $_.Message }
+              exit 1
+            }
+          }
+
+      - name: Compile installer
+        shell: pwsh
+        run: |
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          $out = Join-Path $env:TEMP 'Janus-Setup-ci-check.exe'
+          & $csc /nologo /target:exe /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /out:$out '/win32icon:game\assets\janus.ico' 'tools\installer\Installer.cs'
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Run script, release, QA, and docs tests
+        run: |
+          python -m pytest game/tests/unit/tools/test_updater_scripts.py game/tests/unit/tools/test_launch_scripts.py game/tests/unit/tools/test_playtest_check.py game/tests/unit/tools/test_release_docs.py game/tests/unit/tools/test_brand_assets.py game/tests/unit/tools/test_build_release.py -q
+
   ci-required:
     name: ci-required
     if: always()
-    needs: [static, unit-integration, coverage, multiplayer, godot-tests, net-smoke]
+    needs: [static, unit-integration, coverage, multiplayer, godot-tests, net-smoke, windows-scripts]
     runs-on: ubuntu-24.04
     steps:
       - name: Require all CI jobs to succeed
@@ -180,9 +227,11 @@ jobs:
           echo "multiplayer=${{ needs.multiplayer.result }}"
           echo "godot-tests=${{ needs.godot-tests.result }}"
           echo "net-smoke=${{ needs.net-smoke.result }}"
+          echo "windows-scripts=${{ needs.windows-scripts.result }}"
           test "${{ needs.static.result }}" = "success"
           test "${{ needs.unit-integration.result }}" = "success"
           test "${{ needs.coverage.result }}" = "success"
           test "${{ needs.multiplayer.result }}" = "success"
           test "${{ needs.godot-tests.result }}" = "success"
           test "${{ needs.net-smoke.result }}" = "success"
+          test "${{ needs.windows-scripts.result }}" = "success"

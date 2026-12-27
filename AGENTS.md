@@ -19,11 +19,18 @@ Read it fully before editing. If instructions conflict, the stricter rule wins.
   save/logging services, app screen state machine, deterministic in-process
   multiplayer session rules, pytest suites, the deterministic harness, and the
   branch-coverage gate (>= 95% over `game/src`); plus the runnable Godot 4.8
-  project, menu loop, playable 3D mission loop, imported 3D models, real ENet
-  LAN session flow, GDScript test suite, ENet smoke, and 2-step updater.
+  project, menu loop, playable 3D mission loop on a shared 1 km elevation
+  battlefield, imported/generated 3D models and CC0 PBR assets, real ENet LAN
+  session flow, GDScript test suite, ENet smoke, hidden-window updater/relaunch,
+  versioned release build/verify + checksum/manifest-verified
+  installer/updater flow with backup/rollback, local QA/save diagnostics helper
+  (`tools/playtest_check.py`), and truthful playtest/release docs.
 - **Not implemented (yet):** full ENet gameplay replication/reconnect,
-  advanced enemy AI/pathfinding, matchmaking, audio/music, runtime flags,
-  debug overlay, JSON Schema files, and GDScript/Godot coverage tooling.
+  advanced enemy AI/pathfinding/cover, matchmaking, audio/music, tutorial/
+  onboarding, equipment/inventory economy, runtime revive parity, settings
+  depth/accessibility options, runtime flags, debug overlay, JSON Schema files,
+  and GDScript/Godot coverage tooling. See `docs/KNOWN_ISSUES.md` and
+  `docs/V1_BACKLOG.md` for current status.
 - `game/src/ui/`, `game/src/rules/`, `game/assets/models/`, and
   `project.godot` contain real implemented files. Do not replace real
   `.gd` files with stubs or documentation to simulate implementation.
@@ -40,14 +47,17 @@ game/src/net/               pure-Python session state machine (stdlib only) + Go
 game/src/app/               screen flow model + Godot runtime services/scenes
 game/src/ui/                 Godot scenes/scripts (Boot, Hub, Armory, Lobby, Mission, Results, Settings)
 game/src/rules/             GDScript rules/data classes for the Godot runtime
-game/assets/models/         Generated 32-model OBJ + MTL 3D asset set
+game/assets/models/         Generated 54-model OBJ + MTL 3D asset set
+game/assets/environment/    Committed CC0 PBR environment textures/models
+game/assets/characters/     Committed CC0 rigged character GLBs
 project.godot               Godot 4.8 project root (main scene: Boot)
-game/data/                  validated JSON content
+game/data/                  validated JSON content (eras, weapons, enemies, maps, missions)
 game/tests/unit/            isolated unit tests
 game/tests/integration/     cross-module tests using real files via tmp_path
 game/tests/harness/         deterministic multiplayer scenario harness
-tools/                      dev CLI, content validator, architecture guardrails
-docs/                       design, ADRs, and required context files
+tools/                      dev CLI, validators, asset generators, release builder, QA helper, installer source
+site/                       GitHub Pages download page + rebuilt Janus-Setup.exe
+docs/                       design, ADRs, playtest/known-issues/release docs, required context files
 ```
 
 ## Non-Negotiable Conventions

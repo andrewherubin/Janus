@@ -215,6 +215,11 @@ SKIN_TONE_COLORS: Dict[str, Tuple[float, float, float]] = {
     "deep": (0.28, 0.20, 0.15),
 }
 
+ORIGIN_ERAS: Tuple[str, ...] = ("wwii",)
+ORIGIN_ERA_LABELS: Dict[str, str] = {
+    "wwii": "World War II",
+}
+
 UNIFORM_PALETTES: Tuple[str, ...] = ("olive", "khaki", "slate", "sand", "forest", "burgundy")
 UNIFORM_PALETTE_COLORS: Dict[str, Tuple[float, float, float]] = {
     "olive": (0.28, 0.31, 0.19),
@@ -281,6 +286,7 @@ IDENTITY_FIELDS: Tuple[str, ...] = (
     "helmet_variant",
     "gear_variant",
     "model_variant",
+    "origin_era",
 )
 
 _FIELD_CHOICES: Dict[str, Tuple[str, ...]] = {
@@ -290,6 +296,7 @@ _FIELD_CHOICES: Dict[str, Tuple[str, ...]] = {
     "helmet_variant": HELMET_VARIANTS,
     "gear_variant": tuple(GEAR_LABELS.keys()),
     "model_variant": tuple(CLASS_MODEL_VARIANTS.values()),
+    "origin_era": ORIGIN_ERAS,
 }
 
 
@@ -306,6 +313,7 @@ class MercenaryIdentity:
     helmet_variant: str
     gear_variant: str
     model_variant: str
+    origin_era: str
 
     def as_dict(self) -> Dict[str, str]:
         return {field: getattr(self, field) for field in IDENTITY_FIELDS}
@@ -367,6 +375,7 @@ def generate_identity(
     uniform_palette = _pick(rng, UNIFORM_PALETTES)
     helmet_variant = _pick(rng, HELMET_VARIANTS)
     gear_variant = _pick(rng, gear_options)
+    origin_era = ORIGIN_ERAS[0] if len(ORIGIN_ERAS) == 1 else _pick(rng, ORIGIN_ERAS)
     return MercenaryIdentity(
         name=name,
         callsign=callsign,
@@ -377,6 +386,7 @@ def generate_identity(
         helmet_variant=helmet_variant,
         gear_variant=gear_variant,
         model_variant=model_variant,
+        origin_era=origin_era,
     )
 
 

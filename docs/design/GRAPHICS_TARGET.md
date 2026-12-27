@@ -70,10 +70,10 @@ while staying readable and performant on the reference GPU budget."
 
 ### Composition and scale
 
-- One shared **2 km x 2 km playable battlefield** (`2048 m x 2048 m`,
+- One shared **1 km x 1 km playable battlefield** (`1024 m x 1024 m`,
   `half_extent 512 m`, full-map boundary at +-512 m) sits inside a
   lower-detail **1536 m x 1536 m outer visual heightfield** (`outer extent
-  1536 m`, `step 32 m`) whose edge samples the playable height and blends
+  768 m`, `step 16 m`) whose edge samples the playable height and blends
   continuously into rolling outer ridges/rims (with a small skirt under the
   playable mesh to avoid z-fighting), plus horizon landmark silhouettes,
   forest, smoke and haze. See `ADR-0006-shared-open-world-map.md`.
@@ -248,10 +248,10 @@ Scene budgets currently enforced by code/tests:
 | Impact decals | 24 | oldest replaced |
 | Fog bank volumes | 6 | density <= 0.09, soft ellipsoid falloff, sized for sectors |
 | Particle total (CPUParticles3D `amount`) | <= 1200 | typical ~200-700 (world + weather + leaves), lower in dry presets |
-| MultiMesh scatter instances (all scatter/forest/reeds/crops) | <= 9000 | caps: crops 2400, boundaries 560, distant forest 360, reeds 160, grass 1400, rocks 260, bushes 300, treeline 520, env glTF scatter + rail sleepers; measured 8276-8660 on 2 km map; dense local scatter around active sector + global/rural coverage |
+| MultiMesh scatter instances (all scatter/forest/reeds/crops) | <= 3300 | caps: crops 1280, boundaries 128, distant forest 240, reeds <=96, grass 720, rocks 140, bushes 120, treeline 260; dense local scatter around active sector + global coverage |
 | Static bodies / active sector | ~55-75 props + terrain/boundary | dense active mission sector grounded props (staging + profile + extraction + crossroads), plus playable trimesh body, outer terrain body and 32 boundary wall segments; remote sectors sparse grounded landmarks until streamed |
-| Scene graph score (static bodies + direct children + world children) | <= 3000 enforced by test | measured ~2200-2560 on 2 km map: active dense sector + shared terrain/overlays + 576 env solids + 41 POI buildings across sectors (10-11 active/streamed) |
-| Volumetric fog density | 0.0011-0.0018 | weather-dependent, `volumetric_fog_length = 1600 m`, camera far 3800 m for the 2 km vista |
+| Scene graph nodes (world build) | < 1600 enforced by test | active dense sector + shared 1 km elevation terrain/overlays composition; no million-node ready build |
+| Volumetric fog density | 0.0011-0.0018 | weather-dependent, `volumetric_fog_length = 900 m` for the 1 km vista |
 | Directional shadows | 2 splits, 130 m max | 4096 atlas, soft filter (local realism budget) |
 | Camera far | 2200 m | outer vista/ridges + fog falloff |
 | SSR / SSIL / SDFGI | off | documented follow-ups behind quality settings |
@@ -284,7 +284,7 @@ falling back cleanly when a shader or texture is absent.
   playable mesh, with trimesh collision body (`OuterTerrainBody`). Outer mesh
   geometry is cached by dimensions + terrain signature across mission
   instances for headless test speed.
-- `PlayableTerrain`: deterministic 2048 m x 2048 m heightfield mesh (128 x 128 cells at 16 m
+- `PlayableTerrain`: deterministic 1024 m x 1024 m heightfield mesh (128 x 128
   cells at 8 m spacing, `terrain_ground.gdshader`, cached by terrain
   signature) with trimesh collision (`PlayableTerrainBody`) covering the full
   +-512 m playable square. Authored/procedural elevation in `maps.json`:
@@ -704,7 +704,7 @@ locally committed Poly Haven CC0 PBR textures/models while keeping forward-plus
   binding, building/enterability/density/clearance across all 4 missions,
   collider/doorway capsule-envelope ray checks) and
   `game/tests/unit/content/test_environment_assets.py` (29 tests: manifest
-  validator branches + committed manifest). Combined main GDScript suite 347 tests / 39 files (includes battlefield, rigged-character, enemy-combat quality pass and combined spawn-clearance coverage).
+  validator branches + committed manifest). Combined main GDScript suite 348 tests / 39 files (includes battlefield, rigged-character, enemy-combat quality pass and combined spawn-clearance coverage).
   Temporary engine probes verified a real CharacterBody3D capsule steps up the
   ramp through the doorway onto the floor, stops at side walls, and is blocked
   by solid props; Forward+ screenshots reviewed for exteriors/interiors/dense
@@ -740,50 +740,6 @@ locally committed Poly Haven CC0 PBR textures/models while keeping forward-plus
   off-screen clamped extraction marker were rendered at 1600x900 and 1920x1080;
   probe files were temporary and deleted before commit. Manual reference-GPU
   visual/perf QA remains pending.
-## Authored Rigged Character Assets (2026-12-26)
-
-The procedural primitive/modular character pipeline reached its visual
-ceiling. Six CC0 1.0 rigged, PBR-textured humanoid GLBs from Grab3D are now
-committed locally under `game/assets/characters/` with their `LICENSE.txt`
-and `manifest.json` (`docs/design/CHARACTER_ASSETS.md` has hashes, sizes and
-full provenance):
-
-- Neutral base bodies: `man_base`, `woman_base` (era-agnostic, not WWII).
-- Dressed era-agnostic / futuristic mercenary bases: `cyberpunk_merc`
-  (future time-traveler jumpsuit), `modern_soldier`, `female_soldier`,
-  `sci_fi_soldier` (powered armor).
-- Shared 24-bone Mixamo-style skeleton across all six, embedded 2K PBR
-  base-color + normal + metallic-roughness maps, 239k-300k triangles each,
-  clips `walk` and `run` only (no idle/aim/shoot/death clips; idle holds the
-  neutral walk frame).
-- Local committed payload 79.9 MB (budget 180 MB). No runtime downloads or
-  vendor dependencies; Godot extracts the embedded maps beside each GLB on
-  import and those generated files are ignored.
-- `CharacterAssetLibrary` handles catalog, local loading, uniform 1.8 m
-  normalization (Y-up, feet at origin, +Z facing), PBR material tinting with
-  weather wetness, mercenary/enemy asset mapping and era-overlay metadata.
-  `CharacterActor` is the deterministic paused-AnimationPlayer seek adapter
-  shared by showroom and mission.
-- Showroom (`MercenaryModelPreview`) renders the rigged mercenary GLB with
-  identity tint, class weapon and softened overcast key/fill/rim lighting.
-  Fallback chain remains rigged GLB -> legacy modular OBJ -> primitive boxes.
-- Mission (`mission.gd`, isolated hooks) builds player/allies/enemies/officers
-  from the rigged GLBs through `CharacterActor`; walk/run/idle clip selection,
-  root lean/bob/flinch and gun recoil replace limb-pivot posing while hit
-  zones, projectiles, networking, labels and fallbacks stay unchanged.
-- Visual QA (local Forward+ render probes): grounded, semi-realistic
-  game-scale characters with readable faces, unit patches, gear, fabric folds
-  and PBR response; a major step beyond the blocky primitives. Not photoreal
-  PUBG parity, not AAA. Enemies reuse the modern tactical rig with era
-  palette wash; WWII-specific enemy/mercenary outfit meshes, aim/shoot/death
-  clips, full bone-oriented weapon sockets and corpse upgrades remain open; rigged showroom/mission weapons now follow the right-hand bone position (hand-held, body-relative orientation).
-- Tests: `character_asset_library_test.gd` (4), updated preview/material/
-  mission/model tests; character pass suite 314 tests / 35 files at its PR (combined main 347 / 39 after the quality pass). Manual gameplay-resolution
-  visual/performance QA on reference hardware remains pending.
-
-
----
-
 ## 2 km Historical Battlefield Update (2026-12-27)
 
 - Playable terrain: 2048 m x 2048 m (`half_extent=1024`), 16 m cells
@@ -798,9 +754,8 @@ full provenance):
   up to ~2559), particle cap unchanged (<=1200), 5 hotspots/20 squads/60
   battlefield combatants with larger 52-110 m site radii.
 - Ground overlay meshes (fields/mud/craters/roads/rails/creek) cache by terrain
-  signature; first cold headless world build ~15 s including asset/texture load
-  in isolation, ~1.8-2.2 s per subsequent world build in-suite; full GDScript
-  suite ~124 s / 347 tests, Python suite 574 tests, coverage gate 96.44%.
+  signature; static conform caches keep subsequent world builds ~1.8-2.2 s in
+  suite (cold isolated first build ~15 s including first asset/texture load).
 - Forward+ probes (1600x900, GTX 1070 Ti) of all POIs (overview/approach/
   landmark/interior), crossroads hamlet, rural gap and aerial overview were
   rendered and inspected: dense recognizable POIs and coherent muted look;
@@ -808,3 +763,55 @@ full provenance):
   ribbon overlap at the central star junction, simple boxy bunker/depot forms and
   brick-tinted church walls, dark marsh water tone. Reference-GPU perf profiling
   and manual gameplay pass remain pending.
+
+## Authored Rigged Era Character Pools (2026-12-26)
+
+The procedural primitive/modular character pipeline reached its visual
+ceiling, and cyborg/sci-fi/mannequin-base stand-ins were rejected. Seven CC0
+1.0 rigged, PBR-textured human GLBs from Grab3D are committed locally under
+`game/assets/characters/` with `LICENSE.txt` and `manifest.json`
+(`docs/design/CHARACTER_ASSETS.md` has hashes, sizes and provenance):
+
+- **WWII/1940s mercenary era pool (5 human period characters):**
+  `female_pilot` (1940s aviator), `mechanic` (veteran mechanic),
+  `jungle_explorer` (expedition guide), `female_mechanic` (workshop
+  mechanic), `fisherman` (coastal fisherman). 4K PBR maps, 300k triangles
+  each.
+- **Human combat rigs:** `modern_soldier` and `female_soldier` remain for
+  enemy/officer and allied mission slots (2K PBR maps).
+- Removed from catalog/repository: `cyberpunk_merc`, `sci_fi_soldier`,
+  `man_base`, `woman_base` (no cyborgs, sci-fi armor, or bare mannequin
+  portraits).
+- Shared 24-bone Mixamo-style skeleton across all seven; `walk`/`run` clips
+  only (no idle/aim/shoot/death clips; idle holds neutral walk frame 0).
+  Local committed payload **100,989,520 bytes (~96.3 MiB)**, under the
+  180 MiB hard budget and 100 MiB compact test cap. No runtime downloads or
+  vendor dependencies; extracted maps are ignored generated artifacts.
+- **Era architecture:** `IdentityRules.ORIGIN_ERAS` and
+  `CharacterAssetLibrary.CHARACTER_ERA_IDS` currently expose only `wwii`;
+  `MercenaryData.origin_era` is persisted/migrated from the UUID and every
+  recruit's portrait is drawn deterministically from that era's local pool
+  with gender matching (`ERA_CHARACTER_POOLS`). Adding future era pools gives
+  each mercenary a random era/portrait without changing saves or roster code.
+  Era identity is shown in recruit reveal, Hub identity panel and Armory.
+- **Showroom portraits are static and unarmed:** `MercenaryModelPreview`
+  renders the selected era character standing still (default `idle`, held
+  walk frame 0, no auto-spin by default; drag rotate remains), with no weapon
+  in rigged, legacy or fallback paths. Rebuilding clears old surface
+  override materials before free so multiple portraits sharing one GLB
+  release cleanly.
+- **Mission actors:** rigged players/allies/enemies/officers use
+  `CharacterActor` with walk/run/idle locomotion, and their guns are mounted
+  at the animated `RightHand` bone position via `hand_anchor_in_space`
+  (low-ready/aim/recoil/flinch orientation, body-relative) instead of a fixed
+  hip offset. Legacy modular/primitive fallbacks remain.
+- **Visual QA (local Forward+ probes):** human, grounded, semi-realistic
+  game-scale characters with readable faces, period/varied outfits and PBR
+  response; a major step beyond blocky primitives, not PUBG/AAA photoreal.
+  Aim/shoot/death clips, full bone-oriented weapon sockets, dedicated WWII
+  enemy uniform meshes and corpse upgrades remain open. Manual
+  gameplay-resolution visual/performance QA remains pending.
+- **Tests:** `character_asset_library_test.gd` (6),
+  `mercenary_model_preview_test.gd` (7), updated character/material/mission/
+  model/UI tests, Python identity/roster migration tests with `origin_era`;
+  combined suite **348 GDScript tests / 39 files**.

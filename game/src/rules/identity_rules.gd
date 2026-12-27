@@ -113,6 +113,11 @@ const SKIN_TONE_COLORS: Dictionary = {
 	"deep": Color(0.28, 0.20, 0.15, 1.0),
 }
 
+const ORIGIN_ERAS: Array[String] = ["wwii"]
+const ORIGIN_ERA_LABELS: Dictionary = {
+	"wwii": "World War II",
+}
+
 const UNIFORM_PALETTES: Array = ["olive", "khaki", "slate", "sand", "forest", "burgundy"]
 const UNIFORM_PALETTE_COLORS: Dictionary = {
 	"olive": Color(0.28, 0.31, 0.19, 1.0),
@@ -171,7 +176,7 @@ const CLASS_ACCENTS: Dictionary = {
 
 const IDENTITY_FIELDS: Array = [
 	"name", "callsign", "origin", "background", "skin_tone",
-	"uniform_palette", "helmet_variant", "gear_variant", "model_variant",
+	"uniform_palette", "helmet_variant", "gear_variant", "model_variant", "origin_era",
 ]
 
 
@@ -225,6 +230,7 @@ static func generate(
 	var uniform_palette := _pick(rng, UNIFORM_PALETTES)
 	var helmet_variant := _pick(rng, HELMET_VARIANTS)
 	var gear_variant := _pick(rng, gear_options)
+	var origin_era := ORIGIN_ERAS[0] if ORIGIN_ERAS.size() == 1 else _pick(rng, ORIGIN_ERAS)
 	return {
 		"name": merc_name,
 		"callsign": callsign,
@@ -235,6 +241,7 @@ static func generate(
 		"helmet_variant": helmet_variant,
 		"gear_variant": gear_variant,
 		"model_variant": model_variant,
+		"origin_era": origin_era,
 	}
 
 
@@ -254,6 +261,8 @@ static func is_valid_field(field: String, value: String) -> bool:
 			return GEAR_LABELS.has(value)
 		"model_variant":
 			return CLASS_MODEL_VARIANTS.values().has(value)
+		"origin_era":
+			return ORIGIN_ERAS.has(value)
 		_:
 			return true
 
@@ -310,6 +319,10 @@ static func role_title(class_type: String) -> String:
 	return str(CLASS_ROLE_TITLES.get(class_type, "Mercenary"))
 
 
+static func origin_era_label(era_id: String) -> String:
+	return str(ORIGIN_ERA_LABELS.get(era_id, "Unknown Era"))
+
+
 static func origin_label(origin_id: String) -> String:
 	var entry: Variant = ORIGINS.get(origin_id, {})
 	if typeof(entry) != TYPE_DICTIONARY:
@@ -335,11 +348,12 @@ static func appearance_summary(merc: MercenaryData) -> String:
 
 
 static func recruit_reveal(merc: MercenaryData) -> String:
-	return "NEW RECRUIT: %s\n%s | %s | %s rarity\nOrigin: %s - %s\nLook: %s" % [
+	return "NEW RECRUIT: %s\n%s | %s | %s rarity\nEra: %s | Origin: %s - %s\nLook: %s" % [
 		merc.display_name(),
 		role_title(merc.class_type),
 		merc.class_type.capitalize(),
 		merc.rarity.capitalize(),
+		origin_era_label(merc.origin_era),
 		origin_label(merc.origin),
 		merc.background,
 		appearance_summary(merc),

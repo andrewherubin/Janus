@@ -5,6 +5,7 @@ extends Node3D
 const MissionHudScript = preload("res://game/src/ui/mission_hud.gd")
 const WorldAssetLibraryScript = preload("res://game/src/ui/world_asset_library.gd")
 const BattlefieldRuntimeScript = preload("res://game/src/ui/battlefield_runtime.gd")
+const OnboardingOverlayScript = preload("res://game/src/ui/onboarding_overlay.gd")
 
 const MOVE_SPEED := MovementRules.RUN_SPEED
 const GRAVITY := 18.0
@@ -137,6 +138,8 @@ var _projectile_materials: Dictionary = {}
 var _next_shot_sequence := 0
 var _host_clock := 0.0
 var _peer_ammo_in_mag: Dictionary = {}
+var _peer_reserve_ammo: Dictionary = {}
+var _peer_fire_mode: Dictionary = {}
 var _peer_reload_until: Dictionary = {}
 var _peer_fire_ready_at: Dictionary = {}
 var _peer_last_shot_seq: Dictionary = {}
@@ -167,6 +170,17 @@ var _weapon_id := ""
 var _weapon_name := "Weapon"
 var _weapon_params: Dictionary = {}
 var _weapon_automatic := false
+var _weapon_fire_modes: Array[String] = []
+var _weapon_modes_id := ""
+var _fire_mode := ""
+var _fire_mode_index := 0
+var _burst_rounds := 3
+var _burst_remaining := 0
+var _reserve_ammo := 0
+var _reserve_ammo_max := 0
+var _reserve_initialised := false
+var _suppression_feedback_timer := 0.0
+var _suppression_events := 0
 var _trigger_held := false
 var _fire_rate := 0.25
 var _magazine_size := 8
@@ -212,6 +226,10 @@ var _briefing_active := false
 var _briefing_layer: CanvasLayer
 var _pause_active := false
 var _pause_layer: CanvasLayer
+var _pause_help = null
+var _seen_hints: Dictionary = {}
+var _hint_check_timer := 0.0
+var _mission_clock := 0.0
 var _window_focused := true
 var _leaving := false
 var _weapon_mesh: MeshInstance3D
@@ -354,6 +372,8 @@ func _mark_leaving() -> void:
 	_leaving = true
 	_aiming = false
 	_trigger_held = false
+	_queued_shot = false
+	_sprint_fire_delay = 0.0
 	_clear_jump_timers()
 	_apply_mouse_mode()
 
@@ -366,7 +386,10 @@ func _input(event: InputEvent) -> void:
 		return
 	if _pause_active:
 		if event.is_action_pressed("ui_cancel"):
-			_toggle_pause_menu()
+			if _pause_help != null and _pause_help.visible:
+				_pause_help.dismiss()
+			else:
+				_toggle_pause_menu()
 			_mark_input_handled()
 		return
 	if event is InputEventMouseMotion:
@@ -390,6 +413,10 @@ func _input(event: InputEvent) -> void:
 		var key := event as InputEventKey
 		if key.pressed and not key.echo and key.keycode == KEY_H:
 			_toggle_hud_visibility()
+			_mark_input_handled()
+			return
+		if key.pressed and not key.echo and key.keycode == KEY_B and not _is_local_player_dead():
+			_cycle_fire_mode()
 			_mark_input_handled()
 			return
 		if key.pressed and not key.echo and key.keycode == KEY_R and not _is_local_player_dead():
@@ -502,6 +529,8 @@ func _tick_bleedout_display(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if _player == null:
 		return
+	_mission_clock += delta
+	_tick_contextual_hints(delta)
 	var jump_edge := _update_jump_edge(Input.is_action_pressed("jump"))
 	if _briefing_active:
 		_clear_jump_timers()
@@ -545,7 +574,7 @@ func _physics_process(delta: float) -> void:
 	if _reload_remaining > 0.0:
 		_reload_remaining = maxf(0.0, _reload_remaining - delta)
 		if _reload_remaining <= 0.0:
-			_ammo_in_mag = _magazine_size
+			_finish_reload()
 			_notify_feedback("Reloaded.", MissionHudScript.COLOR_MUTED)
 	_update_objective_interaction(delta)
 	_update_feedback_fx(delta)
@@ -7168,6 +7197,7 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 	var enemy_name := str(enemy_def.get("name", enemy_id))
 	var max_health := int(enemy_def.get("health", 100))
 	var armor := float(enemy_def.get("armor_value", 0))
+	var ai_profile := EnemyAIRules.role_profile(enemy_id, enemy_def)
 
 	var style := _character_style_for_enemy(enemy_id)
 	var gun_id := _enemy_gun_model_id(enemy_id)
@@ -7380,6 +7410,19 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 		"alert_timer": 0.0,
 		"aggro": false,
 		"idle_time": float(index) * 0.7,
+		"ai_role": str(ai_profile.get("role", EnemyAIRules.ROLE_INFANTRY)),
+		"ai_profile": ai_profile,
+		"ai_state": EnemyAIRules.STATE_PATROL,
+		"ai_state_time": 0.0,
+		"last_seen_pos": Vector3(pos.x, pos.y, pos.z),
+		"behavior": EnemyAIRules.BEHAVIOR_PATROL,
+		"cover_pos": Vector3.ZERO,
+		"cover_valid": false,
+		"cover_timer": float(index) * 0.17,
+		"suppressed_timer": 0.0,
+		"stagger_timer": 0.0,
+		"comm_cooldown": 0.0,
+		"death_reaction": "",
 	})
 
 
@@ -7432,6 +7475,7 @@ func _build_briefing_overlay() -> void:
 	var active_merc := GameState.get_active_merc()
 	lines.append("Mission: %s" % mission_name)
 	lines.append("Era / Setting: %s - %s" % [era, setting])
+	lines.append(StoryCopy.briefing_company_note())
 	lines.append("Enemy composition: %s" % _mission_enemy_summary())
 	var assault_label := str(_ensure_layout().get("assault_label", ""))
 	if assault_label != "":
@@ -7452,7 +7496,7 @@ func _build_briefing_overlay() -> void:
 		lines.append("%d. [%s] %s" % [i + 1, obj.kind.to_upper(), obj.description])
 	lines.append("")
 	lines.append(_briefing_controls_line())
-	lines.append("Tip: clear the local garrison to seize the position. Extract alive.")
+	lines.append(StoryCopy.briefing_tip())
 	body.text = "\n".join(lines)
 	vbox.add_child(body)
 
@@ -7463,7 +7507,7 @@ func _build_briefing_overlay() -> void:
 
 
 func _briefing_controls_line() -> String:
-	return "Controls: WASD move | Space jump | Shift sprint | Ctrl/C crouch (hold) | Mouse look | LMB shoot | RMB aim | R reload | Hold E interact | Esc pause/menu"
+	return StoryCopy.controls_compact_line()
 
 
 func _dismiss_briefing() -> void:
@@ -7489,6 +7533,7 @@ func _open_pause_menu() -> void:
 	if _pause_active:
 		return
 	_pause_active = true
+	_pause_help = null
 	_aiming = false
 	_apply_mouse_mode()
 	_sync_hud_visibility()
@@ -7533,27 +7578,74 @@ func _open_pause_menu() -> void:
 	hint.custom_minimum_size = Vector2(396, 0)
 	vbox.add_child(hint)
 
+	var controls_hint := UITheme.make_label(
+		"WASD move | RMB aim | LMB fire | R reload | Hold E interact/extract | Esc pause",
+		UITheme.FONT_MICRO,
+		UITheme.COLOR_DIM,
+		true
+	)
+	controls_hint.name = "PauseControlsHint"
+	controls_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	controls_hint.custom_minimum_size = Vector2(396, 0)
+	vbox.add_child(controls_hint)
+
 	var resume := UITheme.make_button("Resume", "primary", Vector2(0, 40))
+	resume.name = "ResumeButton"
 	resume.pressed.connect(_close_pause_menu)
 	vbox.add_child(resume)
 
+	var manual := UITheme.make_button("Field Manual / Controls", "secondary", Vector2(0, 40))
+	manual.name = "PauseHelpButton"
+	manual.tooltip_text = "Replay the field manual: controls, aiming, revive, extraction and permadeath."
+	manual.pressed.connect(_open_pause_help)
+	vbox.add_child(manual)
+
 	var abort := UITheme.make_button("Abort Mission", "danger", Vector2(0, 40))
+	abort.name = "AbortMissionButton"
+	abort.tooltip_text = "Abort the mission: no XP or rewards. Survivors return to the roster; fallen mercenaries stay lost."
 	abort.pressed.connect(func():
 		_close_pause_menu(false)
 		_request_abort()
 	)
 	vbox.add_child(abort)
 
-	var note := UITheme.make_label("Aborting counts as mission failure.", UITheme.FONT_MICRO, UITheme.COLOR_DIM, true)
+	var note := UITheme.make_label(
+		"Abort: no XP or rewards. Survivors return to the roster; fallen mercenaries stay lost.",
+		UITheme.FONT_MICRO,
+		UITheme.COLOR_DIM,
+		true
+	)
+	note.name = "PauseAbortNote"
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.custom_minimum_size = Vector2(396, 0)
 	vbox.add_child(note)
+	UITheme.request_focus(resume)
+
+
+func _open_pause_help() -> void:
+	if not _pause_active:
+		return
+	if _pause_help == null:
+		_pause_help = OnboardingOverlayScript.new()
+		_pause_help.name = "PauseHelpOverlay"
+		if _pause_layer != null:
+			_pause_layer.add_child(_pause_help)
+		_pause_help.closed.connect(_on_pause_help_closed)
+	_pause_help.open(true)
+
+
+func _on_pause_help_closed(_dont_show_again: bool, _skipped: bool) -> void:
+	if _pause_help != null:
+		_pause_help.visible = false
+	if _pause_layer != null:
+		UITheme.request_focus(_pause_layer.find_child("ResumeButton", true, false) as Control)
 
 
 func _close_pause_menu(recapture: bool = true) -> void:
 	if not _pause_active:
 		return
 	_pause_active = false
+	_pause_help = null
 	if _pause_layer != null:
 		_pause_layer.queue_free()
 		_pause_layer = null
@@ -7566,6 +7658,7 @@ func _close_pause_menu(recapture: bool = true) -> void:
 
 func _update_feedback_fx(delta: float) -> void:
 	_damage_flash = maxf(0.0, _damage_flash - delta * 1.8)
+	_suppression_feedback_timer = maxf(0.0, _suppression_feedback_timer - delta)
 	if _hud != null:
 		_hud.set_damage_flash(_damage_flash)
 		_hud.tick_events(delta)
@@ -8238,6 +8331,75 @@ func _notify_feedback(text_value: String, color: Color = Color(0.90, 0.89, 0.82,
 		_hud.push_event(text_value, color)
 
 
+func _hint_color(severity: String) -> Color:
+	match severity:
+		"danger":
+			return MissionHudScript.COLOR_RUST
+		"warn":
+			return MissionHudScript.COLOR_AMBER
+		"success":
+			return MissionHudScript.COLOR_OLIVE
+		_:
+			return MissionHudScript.COLOR_BONE
+
+
+func _contextual_hint_context() -> Dictionary:
+	var local_vitals := _local_vitals()
+	return {
+		"briefing_active": _briefing_active,
+		"pause_active": _pause_active,
+		"local_state": str(local_vitals.get("state", "alive")),
+		"hp": int(local_vitals.get("hp", 0)),
+		"max_hp": int(local_vitals.get("max_hp", 100)),
+		"bleedout": float(local_vitals.get("bleedout", 0.0)),
+		"ammo": _ammo_in_mag,
+		"magazine": _magazine_size,
+		"reload_remaining": _reload_remaining,
+		"revive_target": _near_downed_peer(),
+		"defense_phase": _defense_phase if _defense_initialized else "none",
+		"defense_bonus_percent": _defense_bonus_percent_int(),
+		"near_assault": _near_assault,
+		"can_extract": GameState.can_extract() if GameState.mission_started else false,
+		"near_extraction": _near_extraction,
+	}
+
+
+func _tick_contextual_hints(delta: float) -> void:
+	if _briefing_active or _pause_active or _leaving:
+		return
+	_hint_check_timer -= delta
+	if _hint_check_timer > 0.0:
+		return
+	_hint_check_timer = 0.25
+	var hint := ContextualHelp.hint_for_state(
+		_contextual_hint_context(),
+		_seen_hints,
+		_mission_clock
+	)
+	if hint.is_empty():
+		return
+	_notify_feedback(str(hint.get("text", "")), _hint_color(str(hint.get("severity", "info"))))
+	ContextualHelp.record_hint(_seen_hints, hint, _mission_clock)
+
+
+func _enemy_role(enemy: Dictionary) -> String:
+	var stored := str(enemy.get("ai_role", ""))
+	if EnemyAIRules.VALID_ROLES.has(stored):
+		return stored
+	return EnemyAIRules.role_for(str(enemy.get("id", "german_soldier")))
+
+
+func _enemy_profile(enemy: Dictionary) -> Dictionary:
+	var stored: Variant = enemy.get("ai_profile", null)
+	if typeof(stored) == TYPE_DICTIONARY and not (stored as Dictionary).is_empty():
+		return stored as Dictionary
+	var enemy_id := str(enemy.get("id", "german_soldier"))
+	var profile := EnemyAIRules.role_profile(enemy_id, _content.get_enemy(enemy_id))
+	enemy["ai_profile"] = profile
+	enemy["ai_role"] = str(profile.get("role", EnemyAIRules.ROLE_INFANTRY))
+	return profile
+
+
 func _enemy_intent(enemy: Dictionary, pos: Vector3, player_pos: Vector3, player_alive: bool, delta: float) -> Dictionary:
 	if not enemy.has("home"):
 		enemy["home"] = Vector3(pos.x, 0.0, pos.z)
@@ -8254,6 +8416,9 @@ func _enemy_intent(enemy: Dictionary, pos: Vector3, player_pos: Vector3, player_
 	var leash_radius := maxf(8.0, float(enemy.get("leash_radius", GARRISON_DEFAULT_LEASH)))
 	var aggro_radius := maxf(8.0, float(enemy.get("aggro_radius", 42.0)))
 	var role := str(enemy.get("role", "garrison"))
+	var ai_role := _enemy_role(enemy)
+	var profile := _enemy_profile(enemy)
+	var preferred_range := float(profile.get("preferred_range", 12.0))
 	var alert_timer := maxf(0.0, float(enemy.get("alert_timer", 0.0)) - delta)
 	enemy["alert_timer"] = alert_timer
 	var to_player := player_pos - pos
@@ -8278,15 +8443,67 @@ func _enemy_intent(enemy: Dictionary, pos: Vector3, player_pos: Vector3, player_
 	var strafe := Vector3(-dir.z, 0.0, dir.x) * strafe_sign
 	var desired := Vector3.ZERO
 	var face_dir := dir
-	if engaged:
-		if dist > 18.0:
-			desired = dir * 1.7 + strafe * 0.35
-		elif dist > 7.0:
-			desired = dir * 0.9 + strafe * 0.65
-		elif dist > 4.0:
-			desired = strafe * 0.9
-		elif dist > 0.1:
-			desired = (-dir * 0.8) + strafe * 0.3
+	var ai_state := str(enemy.get("ai_state", EnemyAIRules.STATE_PATROL))
+	var effective_state := ai_state
+	if engaged and (ai_state == EnemyAIRules.STATE_PATROL or ai_state == EnemyAIRules.STATE_ALERT):
+		effective_state = EnemyAIRules.STATE_ENGAGE
+	var suppressed := float(enemy.get("suppressed_timer", 0.0)) > 0.0
+	var max_health := maxi(1, int(enemy.get("max_health", 100)))
+	var health_ratio := clampf(float(enemy.get("health", max_health)) / float(max_health), 0.0, 1.0)
+	var cover_pos: Vector3 = enemy.get("cover_pos", Vector3.ZERO)
+	var has_cover := bool(enemy.get("cover_valid", false))
+	var behavior := EnemyAIRules.movement_behavior(
+		ai_role, effective_state, suppressed, health_ratio, has_cover, dist, preferred_range
+	)
+	enemy["behavior"] = behavior
+	var to_cover := cover_pos - pos
+	to_cover.y = 0.0
+	var cover_dist := to_cover.length()
+	if behavior == EnemyAIRules.BEHAVIOR_WITHDRAW or behavior == EnemyAIRules.BEHAVIOR_REGROUP:
+		if has_cover and cover_dist > 0.45:
+			desired = to_cover.normalized() * (1.15 if behavior == EnemyAIRules.BEHAVIOR_WITHDRAW else 0.95)
+			face_dir = to_cover.normalized()
+		elif behavior == EnemyAIRules.BEHAVIOR_WITHDRAW:
+			desired = (-dir * 1.0) + strafe * 0.3
+			face_dir = dir
+		else:
+			desired = strafe * 0.5 - dir * 0.35
+			face_dir = dir
+	elif engaged:
+		match behavior:
+			EnemyAIRules.BEHAVIOR_SUPPRESS:
+				if has_cover and cover_dist > 0.6:
+					desired = to_cover.normalized() * 0.9
+					face_dir = to_cover.normalized()
+				else:
+					desired = strafe * 0.12
+					face_dir = dir
+			EnemyAIRules.BEHAVIOR_PEEK:
+				if has_cover and cover_dist > 0.6:
+					desired = to_cover.normalized() * 1.25
+					face_dir = to_cover.normalized()
+				else:
+					desired = strafe * 0.12
+					face_dir = dir
+			EnemyAIRules.BEHAVIOR_ADVANCE:
+				if dist > maxf(18.0, preferred_range * 1.5):
+					desired = dir * 1.7 + strafe * 0.35
+				elif dist > preferred_range * 0.55:
+					desired = dir * 0.9 + strafe * float(profile.get("strafe_speed", 0.65))
+				elif dist > 4.0:
+					desired = strafe * 0.9
+				elif dist > 0.1:
+					desired = (-dir * 0.8) + strafe * 0.3
+			EnemyAIRules.BEHAVIOR_FLANK:
+				if dist > 7.0:
+					desired = dir * 0.35 + strafe * 0.85
+				elif dist > 4.0:
+					desired = strafe * 0.9
+				elif dist > 0.1:
+					desired = (-dir * 0.8) + strafe * 0.3
+			_:
+				desired = strafe * 0.2
+				face_dir = dir
 	elif role == "counterattack":
 		var to_assault := leash_center - pos
 		to_assault.y = 0.0
@@ -8298,6 +8515,15 @@ func _enemy_intent(enemy: Dictionary, pos: Vector3, player_pos: Vector3, player_
 			var hold_dir := Vector3(cos(hold_angle), 0.0, sin(hold_angle))
 			desired = hold_dir * 0.55
 			face_dir = hold_dir
+	elif ai_state == EnemyAIRules.STATE_SEARCH and enemy.has("last_seen_pos"):
+		var to_last: Vector3 = enemy.get("last_seen_pos", home) - pos
+		to_last.y = 0.0
+		if to_last.length() > 1.5:
+			desired = to_last.normalized() * 1.25
+			face_dir = to_last.normalized()
+		else:
+			desired = strafe * 0.2
+			face_dir = dir
 	else:
 		var to_home := home - pos
 		to_home.y = 0.0
@@ -8329,7 +8555,138 @@ func _enemy_intent(enemy: Dictionary, pos: Vector3, player_pos: Vector3, player_
 		"face_dir": face_dir,
 		"dist": dist,
 		"dir": dir,
+		"behavior": behavior,
+		"ai_state": ai_state,
 	}
+
+
+func _update_enemy_perception(enemy: Dictionary, node: Node3D, pos: Vector3, player_pos: Vector3, player_alive: bool, delta: float) -> void:
+	var profile := _enemy_profile(enemy)
+	var ai_role := _enemy_role(enemy)
+	enemy["ai_role"] = ai_role
+	var state := str(enemy.get("ai_state", EnemyAIRules.STATE_PATROL))
+	var state_time := float(enemy.get("ai_state_time", 0.0))
+	var alert_timer := maxf(0.0, float(enemy.get("alert_timer", 0.0)))
+	var suppressed_timer := maxf(0.0, float(enemy.get("suppressed_timer", 0.0)) - delta)
+	enemy["suppressed_timer"] = suppressed_timer
+	var comm_cooldown := maxf(0.0, float(enemy.get("comm_cooldown", 0.0)) - delta)
+	enemy["comm_cooldown"] = comm_cooldown
+	var dist := _flat_distance_2d(pos, player_pos)
+	var facing := Vector3.ZERO
+	if node != null and is_instance_valid(node):
+		var basis := node.global_transform.basis if node.is_inside_tree() else node.transform.basis
+		facing = -basis.z
+		facing.y = 0.0
+	var to_player := player_pos - pos
+	to_player.y = 0.0
+	var has_los := true
+	if player_alive and is_inside_tree() and _player != null and _player.is_inside_tree():
+		has_los = _has_line_of_sight_to_player(pos + Vector3(0.0, 1.0, 0.0))
+	var visible := player_alive and EnemyAIRules.can_perceive(
+		facing,
+		to_player,
+		dist,
+		float(profile.get("vision_range", 40.0)),
+		float(profile.get("fov_degrees", 180.0)),
+		has_los
+	)
+	var result := EnemyAIRules.perception_step(
+		state,
+		state_time,
+		delta,
+		visible,
+		dist,
+		float(profile.get("vision_range", 40.0)),
+		alert_timer,
+		suppressed_timer > 0.0,
+		bool(enemy.get("alive", true))
+	)
+	var new_state := str(result.get("state", state))
+	enemy["ai_state"] = new_state
+	enemy["ai_state_time"] = float(result.get("state_time", 0.0))
+	if visible:
+		enemy["last_seen_pos"] = Vector3(player_pos.x, player_pos.y, player_pos.z)
+	if ai_role == EnemyAIRules.ROLE_LEADER and visible and comm_cooldown <= 0.0 and new_state != EnemyAIRules.STATE_PATROL:
+		var allies: Array = []
+		for other in _enemies:
+			if not bool(other.get("alive", false)):
+				continue
+			var other_index := int(other.get("index", -1))
+			if other_index == int(enemy.get("index", -2)):
+				continue
+			var other_node := other.get("node") as Node3D
+			if other_node == null or not is_instance_valid(other_node):
+				continue
+			var other_pos := other_node.global_position if other_node.is_inside_tree() else other_node.position
+			allies.append({"index": other_index, "pos": other_pos})
+		var alerted := EnemyAIRules.leader_alert_allies(int(enemy.get("index", -1)), pos, allies)
+		for idx in alerted:
+			var ally := _enemy_by_index(idx)
+			if not ally.is_empty() and bool(ally.get("alive", false)):
+				ally["alert_timer"] = maxf(float(ally.get("alert_timer", 0.0)), ENEMY_ALERT_SECONDS * 0.65)
+		enemy["comm_cooldown"] = 6.0
+
+
+func _cover_blocked_from_threat(candidate: Vector3, threat_pos: Vector3, enemy: Dictionary) -> bool:
+	if not is_inside_tree():
+		return false
+	var space := get_world_3d().direct_space_state
+	if space == null:
+		return false
+	var query := PhysicsRayQueryParameters3D.create(
+		threat_pos + Vector3(0.0, 1.15, 0.0),
+		candidate + Vector3(0.0, 0.85, 0.0)
+	)
+	var exclude: Array[RID] = []
+	var enemy_node := enemy.get("node") as CollisionObject3D
+	if enemy_node != null and is_instance_valid(enemy_node):
+		exclude.append(enemy_node.get_rid())
+	for other in _enemies:
+		var other_node := other.get("node") as CollisionObject3D
+		if other_node != null and is_instance_valid(other_node):
+			var rid := other_node.get_rid()
+			if not exclude.has(rid):
+				exclude.append(rid)
+	if _player != null and is_instance_valid(_player):
+		var local_rid := _player.get_rid()
+		if not exclude.has(local_rid):
+			exclude.append(local_rid)
+	query.exclude = exclude
+	var hit := space.intersect_ray(query)
+	if hit.is_empty():
+		return false
+	var collider: Variant = hit.get("collider")
+	if collider == null or collider == enemy_node or collider == _player:
+		return false
+	return true
+
+
+func _assign_enemy_cover(enemy: Dictionary, pos: Vector3, threat_pos: Vector3, profile: Dictionary) -> void:
+	enemy["cover_valid"] = false
+	var radius := float(profile.get("cover_radius", 0.0))
+	if radius <= 0.1:
+		return
+	var leash_center: Vector3 = enemy.get("leash_center", pos)
+	var leash_radius := maxf(8.0, float(enemy.get("leash_radius", GARRISON_DEFAULT_LEASH)))
+	var raw_candidates := EnemyAIRules.cover_candidates(pos, threat_pos, radius)
+	var candidates: Array = []
+	var blocked_flags: Array = []
+	for raw in raw_candidates:
+		var candidate: Vector3 = raw
+		var grounded := Vector3(candidate.x, _terrain_height(candidate.x, candidate.z), candidate.z)
+		if _flat_distance_2d(grounded, leash_center) > leash_radius:
+			continue
+		if absf(grounded.x) > _map_half_extent - 4.0 or absf(grounded.z) > _map_half_extent - 4.0:
+			continue
+		candidates.append(grounded)
+		blocked_flags.append(_cover_blocked_from_threat(grounded, threat_pos, enemy))
+	if candidates.is_empty():
+		return
+	var best := EnemyAIRules.choose_cover_index(candidates, blocked_flags, pos, radius + 2.0)
+	if best < 0:
+		return
+	enemy["cover_pos"] = candidates[best]
+	enemy["cover_valid"] = true
 
 
 func _update_enemies(delta: float) -> void:
@@ -8343,14 +8700,32 @@ func _update_enemies(delta: float) -> void:
 			continue
 		var pos := node.global_position
 		var player_pos := _player.global_position
+		_update_enemy_perception(enemy, node, pos, player_pos, not _is_local_player_dead(), delta)
+		enemy["stagger_timer"] = maxf(0.0, float(enemy.get("stagger_timer", 0.0)) - delta)
+		var cover_timer := maxf(0.0, float(enemy.get("cover_timer", 0.0)) - delta)
+		enemy["cover_timer"] = cover_timer
+		var ai_state := str(enemy.get("ai_state", EnemyAIRules.STATE_PATROL))
+		var should_cover := (
+			float(enemy.get("suppressed_timer", 0.0)) > 0.0
+			or ai_state == EnemyAIRules.STATE_ALERT
+			or ai_state == EnemyAIRules.STATE_ENGAGE
+			or ai_state == EnemyAIRules.STATE_REGROUP
+		)
+		if cover_timer <= 0.0 and should_cover:
+			_assign_enemy_cover(enemy, pos, player_pos, _enemy_profile(enemy))
+			enemy["cover_timer"] = 1.2 + float(int(enemy.get("index", 0)) % 4) * 0.15
 		var intent := _enemy_intent(enemy, pos, player_pos, not _is_local_player_dead(), delta)
 		var engaged := bool(intent.get("engaged", false))
 		var desired: Vector3 = intent.get("desired", Vector3.ZERO)
 		var face_dir: Vector3 = intent.get("face_dir", Vector3.ZERO)
 		var dist := float(intent.get("dist", 0.0))
 		var dir: Vector3 = intent.get("dir", Vector3.ZERO)
-		if bool(enemy.get("aiming", false)) or int(enemy.get("burst_left", 0)) > 0:
+		var behavior := str(intent.get("behavior", ""))
+		var defensive := behavior == EnemyAIRules.BEHAVIOR_WITHDRAW or behavior == EnemyAIRules.BEHAVIOR_REGROUP
+		if not defensive and (bool(enemy.get("aiming", false)) or int(enemy.get("burst_left", 0)) > 0):
 			desired *= 0.35
+		if float(enemy.get("stagger_timer", 0.0)) > 0.0:
+			desired *= 0.45
 		if desired.length() > 0.001:
 			node.velocity.x = desired.x
 			node.velocity.z = desired.z
@@ -8474,7 +8849,10 @@ func _update_enemy_attack(
 	var enemy_index := int(enemy.get("index", 0))
 	var attack_range := float(enemy.get("attack_range", 8.0))
 	var glint := enemy.get("aim_glint") as MeshInstance3D
-	var can_engage := engaged and bool(enemy.get("alive", true)) and dist <= EnemyCombatRules.effective_range(attack_range) and not _is_local_player_dead()
+	var suppressed := float(enemy.get("suppressed_timer", 0.0)) > 0.0
+	var ai_state := str(enemy.get("ai_state", ""))
+	var state_allows_fire := ai_state == "" or ai_state == EnemyAIRules.STATE_ENGAGE
+	var can_engage := engaged and bool(enemy.get("alive", true)) and dist <= EnemyCombatRules.effective_range(attack_range) and not _is_local_player_dead() and not suppressed and state_allows_fire
 	var has_los := false
 	if can_engage:
 		has_los = _has_line_of_sight_to_player(pos + Vector3(0.0, 1.0, 0.0))
@@ -8540,12 +8918,10 @@ func _enemy_fire_shot(enemy: Dictionary, pos: Vector3, dist: float, dir: Vector3
 			_last_damage_source = pos
 			_damage_dir_timer = 1.2
 	else:
-		var side := Vector3(-dir.z, 0.0, dir.x)
-		if side.length() < 0.01:
-			side = Vector3.RIGHT
-		var enemy_index := float(int(enemy.get("index", 0)))
-		var side_sign := 1.0 if cos(enemy_index * 0.9) >= 0.0 else -1.0
-		target += side.normalized() * (0.55 + 0.35 * absf(cos(enemy_index * 1.7))) * side_sign + Vector3.UP * 0.35
+		var miss := EnemyCombatRules.miss_target(target, dir, int(enemy.get("index", 0)))
+		target = miss.get("point", target)
+		if bool(miss.get("whiz", false)):
+			_suppression_feedback()
 	_spawn_muzzle_puff(from_pos + dir * 0.8)
 	_spawn_shot_fx(from_pos, target, hit, false)
 	enemy["recoil"] = 1.0
@@ -8553,6 +8929,15 @@ func _enemy_fire_shot(enemy: Dictionary, pos: Vector3, dist: float, dir: Vector3
 	if muzzle_node != null:
 		muzzle_node.visible = true
 		enemy["muzzle_t"] = 0.06
+
+
+func _suppression_feedback() -> void:
+	_suppression_events += 1
+	if _suppression_feedback_timer > 0.0:
+		return
+	_suppression_feedback_timer = EnemyCombatRules.WHIZ_BY_EVENT_COOLDOWN
+	if _hud != null:
+		_hud.push_event(EnemyCombatRules.WHIZ_BY_TEXT, MissionHudScript.COLOR_MUTED)
 
 
 func _apply_player_contact_damage(_delta: float, _enemy: Dictionary) -> void:
@@ -8589,7 +8974,7 @@ func _request_abort() -> void:
 	_fail_requested = true
 	_mark_leaving()
 	if not _is_net_mode():
-		GameState.abort_mission()
+		GameState.abort_mission("aborted_pause")
 		get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
 		return
 	if multiplayer.is_server():
@@ -8694,13 +9079,22 @@ func _request_fail() -> void:
 	_fail_requested = true
 	_mark_leaving()
 	if not _is_net_mode():
-		GameState.fail_mission()
+		GameState.fail_mission(_failure_cause())
 		get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
 		return
 	if multiplayer.is_server():
 		_host_request_fail()
 	else:
 		rpc_id(1, "_request_fail_rpc")
+
+
+func _failure_cause() -> String:
+	if _is_net_mode() and _all_players_down_or_dead():
+		return "squad_wiped"
+	for merc in GameState.roster:
+		if merc.state != "dead":
+			return "active_merc_killed"
+	return "all_dead"
 
 
 @rpc("any_peer", "reliable")
@@ -8715,7 +9109,7 @@ func _host_request_abort() -> void:
 		return
 	if not GameState.mission_started:
 		return
-	var result := GameState.abort_mission()
+	var result := GameState.abort_mission("aborted_pause")
 	if _is_net_mode():
 		SessionNet.end_mission()
 	rpc("_apply_fail_result", result)
@@ -8734,7 +9128,7 @@ func _host_request_fail() -> void:
 		return
 	if not GameState.mission_started:
 		return
-	var result := GameState.fail_mission()
+	var result := GameState.fail_mission(_failure_cause())
 	if _is_net_mode():
 		SessionNet.end_mission()
 	rpc("_apply_fail_result", result)
@@ -9495,10 +9889,16 @@ func _setup_weapon() -> void:
 	_weapon_id = str(weapon_dict.get("id", "rifle_m24"))
 	_weapon_name = str(weapon_dict.get("name", "Weapon"))
 	_weapon_params = CombatBallistics.weapon_params(weapon_dict)
-	_weapon_automatic = bool(_weapon_params.get("automatic", false))
 	_fire_rate = float(weapon_dict.get("fire_rate", 0.25))
 	_magazine_size = int(weapon_dict.get("magazine_size", 8))
 	_reload_time = float(weapon_dict.get("reload_time", 1.5))
+	_reserve_ammo = maxi(0, int(_weapon_params.get("reserve_ammo", _magazine_size * CombatBallistics.DEFAULT_RESERVE_MAGAZINES)))
+	_reserve_ammo_max = _reserve_ammo
+	_reserve_initialised = true
+	_sync_fire_modes(weapon_dict)
+	_fire_mode_index = 0
+	_fire_mode = _weapon_fire_modes[0] if not _weapon_fire_modes.is_empty() else CombatBallistics.FIRE_MODE_SINGLE
+	_burst_remaining = 0
 	_ammo_in_mag = _magazine_size
 	_fire_cooldown = 0.0
 	_reload_remaining = 0.0
@@ -9512,15 +9912,63 @@ func _setup_weapon() -> void:
 	_queued_shot = false
 
 
+func _sync_fire_modes(weapon_dict: Dictionary) -> void:
+	_weapon_fire_modes = CombatBallistics.weapon_fire_modes(weapon_dict)
+	_weapon_modes_id = _weapon_id
+	_weapon_automatic = _weapon_fire_modes.has(CombatBallistics.FIRE_MODE_AUTO)
+	if _weapon_fire_modes.is_empty():
+		_weapon_fire_modes.append(CombatBallistics.FIRE_MODE_SINGLE)
+	if _fire_mode == "" or not _weapon_fire_modes.has(_fire_mode):
+		_fire_mode = _weapon_fire_modes[0]
+		_fire_mode_index = 0
+	else:
+		_fire_mode_index = maxi(0, _weapon_fire_modes.find(_fire_mode))
+	_burst_rounds = maxi(1, int(CombatBallistics.weapon_params(weapon_dict).get("burst_rounds", CombatBallistics.DEFAULT_BURST_ROUNDS)))
+
+
+func _available_fire_modes() -> Array[String]:
+	_runtime_weapon_params()
+	return _weapon_fire_modes
+
+
+func _current_fire_mode() -> String:
+	var modes := _available_fire_modes()
+	if modes.is_empty():
+		return CombatBallistics.FIRE_MODE_SINGLE
+	if not modes.has(_fire_mode):
+		_fire_mode = modes[0]
+		_fire_mode_index = 0
+	return _fire_mode
+
+
+func _cycle_fire_mode() -> void:
+	var modes := _available_fire_modes()
+	if modes.is_empty():
+		return
+	if not modes.has(_fire_mode):
+		_fire_mode_index = 0
+		_fire_mode = modes[0]
+	elif modes.size() > 1:
+		_fire_mode_index = (maxi(0, modes.find(_fire_mode)) + 1) % modes.size()
+		_fire_mode = modes[_fire_mode_index]
+	_burst_remaining = 0
+	_notify_feedback("Fire mode: %s" % MissionHudScript.fire_mode_text(_fire_mode), MissionHudScript.COLOR_MUTED)
+
+
 func _runtime_weapon_params() -> Dictionary:
 	var weapon_key := _weapon_id if _weapon_id != "" else "rifle_m24"
 	if not _weapon_params.is_empty() and str(_weapon_params.get("id", "")) == weapon_key:
+		if _weapon_modes_id != weapon_key or _weapon_fire_modes.is_empty():
+			var cached_dict := _content.get_weapon(weapon_key)
+			if cached_dict.is_empty():
+				cached_dict = _content.get_weapon_for_class("vanguard")
+			_sync_fire_modes(cached_dict)
 		return _weapon_params
 	var weapon_dict := _content.get_weapon(_weapon_id)
 	if weapon_dict.is_empty():
 		weapon_dict = _content.get_weapon_for_class("vanguard")
 	_weapon_params = CombatBallistics.weapon_params(weapon_dict)
-	_weapon_automatic = bool(_weapon_params.get("automatic", false))
+	_sync_fire_modes(weapon_dict)
 	return _weapon_params
 
 
@@ -9608,6 +10056,26 @@ func _tick_fire_control(delta: float) -> void:
 		_queued_shot = false
 		if not _is_local_player_dead() and not _pause_active and not _briefing_active:
 			_shoot()
+	_update_burst_fire()
+
+
+func _update_burst_fire() -> void:
+	if _burst_remaining <= 0:
+		return
+	if _pause_active or _briefing_active or _is_local_player_dead() or _reload_remaining > 0.0:
+		_burst_remaining = 0
+		return
+	if _fire_cooldown > 0.0 or _sprinting or _sprint_fire_delay > 0.0:
+		return
+	if _ammo_in_mag <= 0:
+		_burst_remaining = 0
+		if _reserve_initialised and _reserve_ammo <= 0:
+			_notify_feedback("Out of ammo - no reserve.", MissionHudScript.COLOR_AMBER)
+		else:
+			_notify_feedback("Empty - press R to reload.", MissionHudScript.COLOR_AMBER)
+		return
+	_burst_remaining -= 1
+	_fire_round()
 
 
 func _update_auto_fire() -> void:
@@ -9619,7 +10087,7 @@ func _update_auto_fire() -> void:
 		return
 	if _reload_remaining > 0.0 or _fire_cooldown > 0.0 or _ammo_in_mag <= 0:
 		return
-	if not bool(_runtime_weapon_params().get("automatic", false)):
+	if _current_fire_mode() != CombatBallistics.FIRE_MODE_AUTO:
 		return
 	_shoot()
 
@@ -9630,11 +10098,24 @@ func _start_reload() -> void:
 	if _ammo_in_mag >= _magazine_size:
 		_notify_feedback("Magazine full.", MissionHudScript.COLOR_MUTED)
 		return
+	if _reserve_initialised and _reserve_ammo <= 0:
+		_notify_feedback("No reserve ammo.", MissionHudScript.COLOR_AMBER)
+		return
 	_queued_shot = false
+	_burst_remaining = 0
 	_reload_remaining = maxf(0.1, _reload_time)
 	if _is_net_mode() and not multiplayer.is_server():
 		rpc_id(1, "_request_reload_rpc")
 	_notify_feedback("Reloading...", MissionHudScript.COLOR_MUTED)
+
+
+func _finish_reload() -> void:
+	if _reserve_initialised:
+		var reloaded := CombatBallistics.reload_result(_ammo_in_mag, _magazine_size, _reserve_ammo)
+		_ammo_in_mag = int(reloaded.get("ammo_in_mag", _magazine_size))
+		_reserve_ammo = int(reloaded.get("reserve_ammo", _reserve_ammo))
+	else:
+		_ammo_in_mag = _magazine_size
 
 
 func _shoot() -> void:
@@ -9651,11 +10132,27 @@ func _shoot() -> void:
 	if _fire_cooldown > 0.0:
 		return
 	if _ammo_in_mag <= 0:
-		_notify_feedback("Empty - press R to reload.", MissionHudScript.COLOR_AMBER)
+		if _reserve_initialised and _reserve_ammo <= 0:
+			_notify_feedback("Out of ammo - no reserve.", MissionHudScript.COLOR_AMBER)
+		else:
+			_notify_feedback("Empty - press R to reload.", MissionHudScript.COLOR_AMBER)
+		return
+	var mode := _current_fire_mode()
+	if mode == CombatBallistics.FIRE_MODE_BURST and _burst_remaining > 0:
+		return
+	if mode == CombatBallistics.FIRE_MODE_BURST:
+		_burst_remaining = maxi(0, _burst_rounds - 1)
+	_fire_round()
+
+
+func _fire_round() -> void:
+	if _camera == null:
 		return
 	var params := _runtime_weapon_params()
 	_fire_cooldown = maxf(0.05, _fire_rate)
 	_ammo_in_mag -= 1
+	if _ammo_in_mag <= 0 and _burst_remaining > 0:
+		_burst_remaining = 0
 	_muzzle_flash_timer = 0.055
 	var kick := float(_weapon_pose.get("kick", 0.10))
 	if _muzzle_flash != null:
@@ -9881,7 +10378,7 @@ func _dispatch_local_shot(weapon_id: String, origin: Vector3, forward: Vector3, 
 	if _local_authority():
 		_host_spawn_shot(_local_peer_id(), weapon_dict, origin, forward, spread, rolls, shot_id)
 		return
-	rpc_id(1, "_request_fire_rpc", weapon_id, origin, forward, spread, rolls, shot_seq, shot_id)
+	rpc_id(1, "_request_fire_rpc", weapon_id, origin, forward, spread, rolls, shot_seq, shot_id, _current_fire_mode())
 	var params := CombatBallistics.weapon_params(weapon_dict)
 	var pellet_count := maxi(1, int(params.get("pellet_count", 1)))
 	var directions: Array = []
@@ -10141,7 +10638,8 @@ func _host_validate_fire_request(
 	spread: float,
 	rolls: Array,
 	shot_seq: int,
-	shot_id: int
+	shot_id: int,
+	fire_mode: String = ""
 ) -> Dictionary:
 	if _is_net_mode() and not multiplayer.is_server():
 		return {"ok": false, "error": "not_host"}
@@ -10156,6 +10654,8 @@ func _host_validate_fire_request(
 	var expected_id := str(weapon_dict.get("id", ""))
 	if weapon_id == "" or weapon_id != expected_id:
 		return {"ok": false, "error": "weapon_mismatch"}
+	if fire_mode != "" and not CombatBallistics.weapon_fire_modes(weapon_dict).has(fire_mode):
+		return {"ok": false, "error": "bad_fire_mode"}
 	var params := CombatBallistics.weapon_params(weapon_dict)
 	if not _is_finite_vec3(origin) or not _is_finite_vec3(forward):
 		return {"ok": false, "error": "non_finite"}
@@ -10200,11 +10700,18 @@ func _host_validate_fire_request(
 	if _host_clock < float(_peer_reload_until.get(sender, -1.0)):
 		return {"ok": false, "error": "reloading"}
 	var magazine_size := maxi(1, int(weapon_dict.get("magazine_size", 1)))
-	if not _peer_ammo_in_mag.has(sender):
-		_peer_ammo_in_mag[sender] = magazine_size
+	_host_ensure_peer_ammo(sender, weapon_dict)
 	if int(_peer_ammo_in_mag.get(sender, 0)) <= 0:
 		return {"ok": false, "error": "empty_magazine"}
 	return {"ok": true, "error": "", "weapon": weapon_dict, "params": params}
+
+
+func _host_ensure_peer_ammo(sender: int, weapon_dict: Dictionary) -> void:
+	if not _peer_ammo_in_mag.has(sender):
+		_peer_ammo_in_mag[sender] = maxi(1, int(weapon_dict.get("magazine_size", 1)))
+	if not _peer_reserve_ammo.has(sender):
+		var params := CombatBallistics.weapon_params(weapon_dict)
+		_peer_reserve_ammo[sender] = maxi(0, int(params.get("reserve_ammo", 24)))
 
 
 func _host_handle_fire_request(
@@ -10215,12 +10722,15 @@ func _host_handle_fire_request(
 	spread: float,
 	rolls: Array,
 	shot_seq: int,
-	shot_id: int
+	shot_id: int,
+	fire_mode: String = ""
 ) -> Dictionary:
-	var check := _host_validate_fire_request(sender, weapon_id, origin, forward, spread, rolls, shot_seq, shot_id)
+	var check := _host_validate_fire_request(sender, weapon_id, origin, forward, spread, rolls, shot_seq, shot_id, fire_mode)
 	if not bool(check.get("ok", false)):
 		return check
 	var weapon_dict: Dictionary = check.get("weapon", {})
+	if fire_mode != "":
+		_peer_fire_mode[sender] = fire_mode
 	_peer_last_shot_seq[sender] = shot_seq
 	var used_ids: Dictionary = _peer_shot_ids.get(sender, {})
 	if used_ids.size() >= HOST_SHOT_ID_MEMORY:
@@ -10228,6 +10738,7 @@ func _host_handle_fire_request(
 	used_ids[shot_id] = true
 	_peer_shot_ids[sender] = used_ids
 	var magazine_size := maxi(1, int(weapon_dict.get("magazine_size", 1)))
+	_host_ensure_peer_ammo(sender, weapon_dict)
 	var ammo_before := int(_peer_ammo_in_mag.get(sender, magazine_size))
 	_peer_ammo_in_mag[sender] = maxi(0, ammo_before - 1)
 	var fire_rate := float(weapon_dict.get("fire_rate", 0.25))
@@ -10239,13 +10750,25 @@ func _host_handle_fire_request(
 func _host_apply_reload_request(sender: int) -> bool:
 	if sender <= 0:
 		return false
+	if _host_clock < float(_peer_reload_until.get(sender, -1.0)):
+		return false
 	var state := str(_player_state_by_peer.get(sender, "alive"))
 	if state == "dead" or state == "downed":
 		return false
 	var weapon_dict := _weapon_config_for_peer(sender)
 	if weapon_dict.is_empty():
 		return false
-	_peer_ammo_in_mag[sender] = maxi(1, int(weapon_dict.get("magazine_size", 1)))
+	var magazine_size := maxi(1, int(weapon_dict.get("magazine_size", 1)))
+	_host_ensure_peer_ammo(sender, weapon_dict)
+	var ammo_before := clampi(int(_peer_ammo_in_mag.get(sender, magazine_size)), 0, magazine_size)
+	if ammo_before >= magazine_size:
+		return false
+	var reserve_before := maxi(0, int(_peer_reserve_ammo.get(sender, 0)))
+	var reloaded := CombatBallistics.reload_result(ammo_before, magazine_size, reserve_before)
+	if int(reloaded.get("loaded", 0)) <= 0:
+		return false
+	_peer_ammo_in_mag[sender] = int(reloaded.get("ammo_in_mag", magazine_size))
+	_peer_reserve_ammo[sender] = int(reloaded.get("reserve_ammo", reserve_before))
 	var reload_time := float(weapon_dict.get("reload_time", 1.5))
 	_peer_reload_until[sender] = _host_clock + maxf(0.05, reload_time * 0.85)
 	return true
@@ -10259,14 +10782,15 @@ func _request_fire_rpc(
 	spread: float,
 	rolls: Array,
 	shot_seq: int,
-	shot_id: int
+	shot_id: int,
+	fire_mode: String = ""
 ) -> void:
 	if not multiplayer.is_server():
 		return
 	var sender := multiplayer.get_remote_sender_id()
 	if sender <= 0:
 		return
-	_host_handle_fire_request(sender, weapon_id, origin, forward, spread, rolls, shot_seq, shot_id)
+	_host_handle_fire_request(sender, weapon_id, origin, forward, spread, rolls, shot_seq, shot_id, fire_mode)
 
 
 @rpc("any_peer", "reliable")
@@ -10441,21 +10965,48 @@ func _apply_enemy_damage_zone(enemy_index: int, hp: int, alive: bool, damage: in
 	_apply_enemy_damage_with_zone(enemy_index, hp, alive, damage, zone)
 
 
+func _enemy_label_text(enemy: Dictionary, hp: int) -> String:
+	var enemy_name := str(enemy.get("name", "Enemy"))
+	var max_health := int(enemy.get("max_health", 100))
+	var role := _enemy_role(enemy)
+	var role_tag := "INF"
+	if role == EnemyAIRules.ROLE_LEADER:
+		role_tag = "LDR"
+	elif role == EnemyAIRules.ROLE_GUNNER:
+		role_tag = "MG"
+	var state := str(enemy.get("ai_state", ""))
+	if state != "" and state != EnemyAIRules.STATE_PATROL and state != EnemyAIRules.STATE_DEAD:
+		role_tag += "/" + state.to_upper()
+	return "%s [%s]  HP %d/%d" % [enemy_name, role_tag, maxi(0, hp), maxi(1, max_health)]
+
+
 func _apply_enemy_damage_with_zone(enemy_index: int, hp: int, alive: bool, damage: int, zone: String) -> void:
 	var enemy := _enemy_by_index(enemy_index)
 	if enemy.is_empty():
 		return
+	var was_alive := bool(enemy.get("alive", true))
 	enemy["health"] = hp
 	enemy["alive"] = alive
 	enemy["last_hit_zone"] = zone
 	if alive and damage > 0:
-		enemy["hit_t"] = 0.18
+		enemy["hit_t"] = maxf(float(enemy.get("hit_t", 0.0)), EnemyCombatRules.hit_flinch_seconds(zone))
+		enemy["stagger_timer"] = maxf(float(enemy.get("stagger_timer", 0.0)), EnemyCombatRules.HIT_STAGGER_SECONDS)
+		var role := _enemy_role(enemy)
+		var suppress_seconds := EnemyAIRules.suppression_effect(
+			role,
+			zone,
+			EnemyCombatRules.suppression_seconds(zone, damage)
+		)
+		enemy["suppressed_timer"] = maxf(float(enemy.get("suppressed_timer", 0.0)), suppress_seconds)
+		enemy["hit_reaction"] = EnemyAIRules.hit_zone_behavior(zone)
 		enemy["damage_label_timer"] = MissionHudScript.ENEMY_LABEL_HOLD
+		if was_alive:
+			enemy["behavior"] = EnemyAIRules.BEHAVIOR_REGROUP if zone != "head" else EnemyAIRules.BEHAVIOR_WITHDRAW
 	var label := enemy.get("label") as Label3D
 	var enemy_name := str(enemy.get("name", "Enemy"))
 	var max_health := int(enemy.get("max_health", 100))
 	if label != null:
-		label.text = "%s  HP %d/%d" % [enemy_name, maxi(0, hp), max_health]
+		label.text = _enemy_label_text(enemy, hp)
 		label.modulate = Color(0.92, 0.55, 0.42, 1.0) if hp <= maxi(1, max_health / 3) else Color(0.90, 0.86, 0.80, 1.0)
 	var hp_bar := enemy.get("hp_bar") as MeshInstance3D
 	if hp_bar != null:
@@ -10533,6 +11084,11 @@ func _apply_enemy_damage_with_zone(enemy_index: int, hp: int, alive: bool, damag
 		enemy["damage_label_timer"] = 0.0
 		enemy["aiming"] = false
 		enemy["burst_left"] = 0
+		enemy["ai_state"] = EnemyAIRules.STATE_DEAD
+		enemy["ai_state_time"] = 0.0
+		enemy["suppressed_timer"] = 0.0
+		enemy["stagger_timer"] = 0.0
+		enemy["death_reaction"] = EnemyAIRules.hit_zone_behavior(zone)
 		if label != null:
 			label.visible = false
 		if hp_bar != null:
@@ -10545,7 +11101,11 @@ func _apply_enemy_damage_with_zone(enemy_index: int, hp: int, alive: bool, damag
 			var node_pos := node.global_position if node.is_inside_tree() else node.position
 			_spawn_death_marker(node_pos, enemy_name)
 			var enemy_id_str := str(enemy.get("id", ""))
-			_spawn_corpse(node_pos, "officer" in enemy_id_str or "sergeant" in enemy_id_str)
+			_spawn_corpse(
+				node_pos,
+				"officer" in enemy_id_str or "sergeant" in enemy_id_str,
+				_enemy_gun_model_id(enemy_id_str)
+			)
 			node.visible = false
 			node.process_mode = Node.PROCESS_MODE_DISABLED
 		if _all_enemies_dead():
@@ -10932,6 +11492,10 @@ func _snapshot_payload() -> Dictionary:
 			"role": str(enemy.get("role", "garrison")),
 			"home": enemy.get("home", Vector3.ZERO),
 			"leash_center": enemy.get("leash_center", _assault_position_flat()),
+			"ai_role": str(enemy.get("ai_role", "")),
+			"ai_state": str(enemy.get("ai_state", "")),
+			"cover_pos": enemy.get("cover_pos", Vector3.ZERO),
+			"suppressed_timer": float(enemy.get("suppressed_timer", 0.0)),
 		})
 	var player_hp: Dictionary = {}
 	for key in _player_hp_by_peer.keys():
@@ -10942,6 +11506,12 @@ func _snapshot_payload() -> Dictionary:
 	var player_bleedouts: Dictionary = {}
 	for key in _player_bleedout_by_peer.keys():
 		player_bleedouts[str(key)] = float(_player_bleedout_by_peer[key])
+	var player_ammo: Dictionary = {}
+	for key in _peer_ammo_in_mag.keys():
+		player_ammo[str(key)] = int(_peer_ammo_in_mag[key])
+	var player_reserve: Dictionary = {}
+	for key in _peer_reserve_ammo.keys():
+		player_reserve[str(key)] = int(_peer_reserve_ammo[key])
 	return {
 		"objectives": objective_states,
 		"enemies": enemy_states,
@@ -10951,6 +11521,8 @@ func _snapshot_payload() -> Dictionary:
 		"reinforcement_spawned": _reinforcement_wave_spawned,
 		"battlefield": _battlefield.snapshot_for_net() if _battlefield != null else {},
 		"defense": _defense_state_snapshot() if _defense_initialized else {},
+		"player_ammo": player_ammo,
+		"player_reserve": player_reserve,
 	}
 
 
@@ -10968,7 +11540,9 @@ func _send_snapshot_to(peer_id: int) -> void:
 		p["player_bleedouts"],
 		bool(p["reinforcement_spawned"]),
 		p.get("battlefield", {}),
-		p.get("defense", {})
+		p.get("defense", {}),
+		p.get("player_ammo", {}),
+		p.get("player_reserve", {})
 	)
 
 
@@ -10985,7 +11559,9 @@ func _broadcast_snapshot() -> void:
 		p["player_bleedouts"],
 		bool(p["reinforcement_spawned"]),
 		p.get("battlefield", {}),
-		p.get("defense", {})
+		p.get("defense", {}),
+		p.get("player_ammo", {}),
+		p.get("player_reserve", {})
 	)
 
 
@@ -10998,7 +11574,9 @@ func _apply_snapshot(
 	player_bleedouts: Dictionary = {},
 	reinforcement_spawned: bool = false,
 	battlefield_snapshot: Dictionary = {},
-	defense_state: Dictionary = {}
+	defense_state: Dictionary = {},
+	player_ammo: Dictionary = {},
+	player_reserve: Dictionary = {}
 ) -> void:
 	if reinforcement_spawned and not _reinforcement_wave_spawned:
 		_spawn_reinforcement_wave()
@@ -11041,6 +11619,14 @@ func _apply_snapshot(
 		enemy["health"] = hp
 		enemy["alive"] = alive
 		enemy["aggro"] = false
+		if d.has("ai_role") and str(d.get("ai_role", "")) != "":
+			enemy["ai_role"] = str(d.get("ai_role", ""))
+		if d.has("ai_state") and str(d.get("ai_state", "")) != "":
+			enemy["ai_state"] = str(d.get("ai_state", ""))
+		if d.has("cover_pos"):
+			enemy["cover_pos"] = d.get("cover_pos", Vector3.ZERO)
+		if d.has("suppressed_timer"):
+			enemy["suppressed_timer"] = maxf(0.0, float(d.get("suppressed_timer", 0.0)))
 		if alive and hp < old_hp:
 			enemy["damage_label_timer"] = MissionHudScript.ENEMY_LABEL_HOLD
 		if not alive:
@@ -11049,7 +11635,7 @@ func _apply_snapshot(
 		var enemy_name := str(enemy.get("name", "Enemy"))
 		var max_health := int(enemy.get("max_health", maxi(100, hp)))
 		if label != null:
-			label.text = "%s  HP %d/%d" % [enemy_name, maxi(0, hp), max_health]
+			label.text = _enemy_label_text(enemy, hp)
 			label.modulate = Color(0.92, 0.55, 0.42, 1.0) if hp <= maxi(1, max_health / 3) else Color(0.90, 0.86, 0.80, 1.0)
 			if not alive:
 				label.visible = false
@@ -11081,6 +11667,19 @@ func _apply_snapshot(
 	for key in player_bleedouts.keys():
 		var pid := int(str(key))
 		_player_bleedout_by_peer[pid] = float(player_bleedouts[key])
+	for key in player_ammo.keys():
+		var pid := int(str(key))
+		var mag_size := maxi(1, _magazine_size)
+		var ammo_value := clampi(int(player_ammo[key]), 0, mag_size)
+		_peer_ammo_in_mag[pid] = ammo_value
+		if pid == _local_peer_id() and _reserve_initialised:
+			_ammo_in_mag = ammo_value
+	for key in player_reserve.keys():
+		var pid := int(str(key))
+		var reserve_value := maxi(0, int(player_reserve[key]))
+		_peer_reserve_ammo[pid] = reserve_value
+		if pid == _local_peer_id() and _reserve_initialised:
+			_reserve_ammo = reserve_value
 	if not defense_state.is_empty():
 		_apply_defense_state(defense_state)
 	elif _defense_initialized:
@@ -11407,6 +12006,8 @@ func _refresh_hud() -> void:
 		"ammo": _ammo_in_mag,
 		"magazine": _magazine_size,
 		"reload_remaining": _reload_remaining,
+		"fire_mode": _fire_mode,
+		"reserve_ammo": _reserve_ammo if _reserve_initialised else -1,
 		"stance": MissionHudScript.stance_text(_crouch_blend, _sprinting),
 		"prompt": prompt_state,
 	})
@@ -11583,7 +12184,7 @@ func _net_shot_fx(peer_id: int, from_pos: Vector3, end_pos: Vector3, hit_enemy: 
 	_spawn_shot_fx(from_pos, end_pos, hit_enemy, false)
 
 
-func _spawn_corpse(pos: Vector3, is_officer: bool = false) -> Node3D:
+func _spawn_corpse(pos: Vector3, is_officer: bool = false, dropped_weapon_id: String = "rifle_30cal") -> Node3D:
 	var corpse := Node3D.new()
 	corpse.name = "Corpse"
 	var ground_y := _terrain_height(pos.x, pos.z)
@@ -11641,7 +12242,9 @@ func _spawn_corpse(pos: Vector3, is_officer: bool = false) -> Node3D:
 
 	# A dropped rifle beside the body breaks the "stiff upright mesh toppled
 	# over" read and sells the aftermath of the firefight.
-	var rifle_mesh := _prepared_model_mesh("rifle_30cal")
+	var rifle_mesh := _prepared_model_mesh(dropped_weapon_id if dropped_weapon_id != "" else "rifle_30cal")
+	if rifle_mesh == null and dropped_weapon_id != "rifle_30cal":
+		rifle_mesh = _prepared_model_mesh("rifle_30cal")
 	if rifle_mesh != null:
 		var dropped := MeshInstance3D.new()
 		dropped.name = "DroppedRifle"

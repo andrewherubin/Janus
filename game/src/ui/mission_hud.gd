@@ -131,7 +131,9 @@ var vitals_status_label: Label
 var teammate_container: VBoxContainer
 var teammate_rows: Array[Label] = []
 var weapon_name_label: Label
+var fire_mode_label: Label
 var ammo_label: Label
+var reserve_ammo_label: Label
 var ammo_state_label: Label
 var prompt_root: VBoxContainer
 var prompt_row: HBoxContainer
@@ -464,7 +466,7 @@ func _build_weapon_cluster() -> void:
 	weapon_box.alignment = BoxContainer.ALIGNMENT_END
 	weapon_box.add_theme_constant_override("separation", 0)
 	_anchor_corner(
-		weapon_box, 1.0, 1.0, WEAPON_WIDTH, 58.0,
+		weapon_box, 1.0, 1.0, WEAPON_WIDTH, 82.0,
 		Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_BEGIN, MARGIN, MARGIN
 	)
 	root.add_child(weapon_box)
@@ -474,10 +476,22 @@ func _build_weapon_cluster() -> void:
 	weapon_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	weapon_box.add_child(weapon_name_label)
 
+	fire_mode_label = _make_label("", FONT_MICRO, COLOR_MUTED)
+	fire_mode_label.name = "FireMode"
+	fire_mode_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	fire_mode_label.visible = false
+	weapon_box.add_child(fire_mode_label)
+
 	ammo_label = _make_label("0 / 0", FONT_AMMO, COLOR_BONE)
 	ammo_label.name = "AmmoLabel"
 	ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	weapon_box.add_child(ammo_label)
+
+	reserve_ammo_label = _make_label("", FONT_MICRO, COLOR_MUTED)
+	reserve_ammo_label.name = "ReserveAmmo"
+	reserve_ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	reserve_ammo_label.visible = false
+	weapon_box.add_child(reserve_ammo_label)
 
 	ammo_state_label = _make_label("", FONT_MICRO, COLOR_AMBER)
 	ammo_state_label.name = "AmmoState"
@@ -621,7 +635,9 @@ func refresh(state: Dictionary) -> void:
 		str(state.get("weapon_name", "")),
 		int(state.get("ammo", 0)),
 		int(state.get("magazine", 0)),
-		float(state.get("reload_remaining", 0.0))
+		float(state.get("reload_remaining", 0.0)),
+		str(state.get("fire_mode", "")),
+		int(state.get("reserve_ammo", -1))
 	)
 	var prompt_value: Variant = state.get("prompt", {})
 	if typeof(prompt_value) == TYPE_DICTIONARY:
@@ -801,10 +817,12 @@ func _refresh_teammates(teammates: Array) -> void:
 		teammate_container.visible = not teammates.is_empty()
 
 
-static func ammo_state(ammo: int, magazine: int, reload_remaining: float) -> Dictionary:
+static func ammo_state(ammo: int, magazine: int, reload_remaining: float, reserve_ammo: int = -1) -> Dictionary:
 	if reload_remaining > 0.0:
 		return {"text": "RELOADING", "color": COLOR_AMBER}
 	if ammo <= 0:
+		if reserve_ammo == 0:
+			return {"text": "NO AMMO", "color": COLOR_RUST}
 		return {"text": "EMPTY · R", "color": COLOR_RUST}
 	var low_mark := maxi(1, int(magazine / 4))
 	if magazine > 0 and ammo <= low_mark:
@@ -812,10 +830,45 @@ static func ammo_state(ammo: int, magazine: int, reload_remaining: float) -> Dic
 	return {"text": "", "color": COLOR_MUTED}
 
 
-func _refresh_weapon(weapon_name: String, ammo: int, magazine: int, reload_remaining: float) -> void:
+static func fire_mode_text(mode: String) -> String:
+	match mode:
+		"single":
+			return "SEMI"
+		"burst":
+			return "BURST"
+		"auto":
+			return "AUTO"
+		_:
+			return mode.to_upper()
+
+
+static func reserve_text(reserve_ammo: int) -> String:
+	if reserve_ammo < 0:
+		return ""
+	if reserve_ammo == 0:
+		return "NO RESERVE"
+	return "RESERVE %d" % reserve_ammo
+
+
+func _refresh_weapon(
+	weapon_name: String,
+	ammo: int,
+	magazine: int,
+	reload_remaining: float,
+	fire_mode: String = "",
+	reserve_ammo: int = -1
+) -> void:
 	_set_label_text(weapon_name_label, weapon_name)
+	_set_label_text(fire_mode_label, fire_mode_text(fire_mode))
+	if fire_mode_label != null:
+		fire_mode_label.visible = not fire_mode.is_empty()
 	_set_label_text(ammo_label, "%d / %d" % [maxi(0, ammo), maxi(0, magazine)])
-	var state := ammo_state(ammo, magazine, reload_remaining)
+	var reserve_value := reserve_text(reserve_ammo)
+	_set_label_text(reserve_ammo_label, reserve_value)
+	if reserve_ammo_label != null:
+		reserve_ammo_label.visible = not reserve_value.is_empty()
+		_set_label_color(reserve_ammo_label, COLOR_RUST if reserve_ammo == 0 else COLOR_MUTED)
+	var state := ammo_state(ammo, magazine, reload_remaining, reserve_ammo)
 	var state_text := str(state.get("text", ""))
 	var state_color: Color = state.get("color", COLOR_MUTED) as Color
 	_set_label_text(ammo_state_label, state_text)

@@ -79,7 +79,9 @@ func test_preview_builds_rigged_showroom_character_and_stage() -> void:
 		assert_true(actor.get_clip_names().has("walk"))
 		assert_true(actor.get_clip_names().has("run"))
 		assert_eq(preview.get_animation_player(), actor.animation_player)
-		assert_eq(preview.get_showcase_animation(), "walk")
+		assert_eq(preview.get_showcase_animation(), "idle")
+		assert_eq(actor.current_clip, "walk", "idle holds the neutral walk frame as a still portrait")
+		assert_in_delta(actor.get_current_time(), 0.0, 0.001)
 		var mesh := actor.mesh_instance
 		assert_is_not_null(mesh)
 		assert_greater_equal(mesh.mesh.get_surface_count(), 1)
@@ -93,17 +95,8 @@ func test_preview_builds_rigged_showroom_character_and_stage() -> void:
 			assert_is_not_null(mat.metallic_texture)
 			assert_true(mat.normal_enabled)
 	assert_is_not_null(root.get_node_or_null("CharacterRig"))
-	assert_is_not_null(root.get_node_or_null("Gun/GunMesh"))
-	var gun_mesh := root.get_node_or_null("Gun/GunMesh") as MeshInstance3D
-	assert_is_not_null(gun_mesh)
-	var showroom_gun := root.get_node_or_null("Gun") as Node3D
-	if actor != null and showroom_gun != null:
-		var hand_anchor := CharacterAssetLibrary.hand_anchor_in_space(actor.skeleton, root)
-		assert_less(
-			showroom_gun.position.distance_to(hand_anchor),
-			0.08,
-			"showroom weapon should rest in the operative's right hand instead of floating at chest height"
-		)
+	assert_is_null(root.get_node_or_null("Gun"), "showroom portraits should not display a weapon")
+	assert_true(root.find_child("Gun*", true, false) == null, "no rigged or fallback weapon mesh should render in the showroom")
 	assert_is_not_null(preview.get_viewport_node().get_node_or_null("ShowroomBackdrop"))
 	assert_is_not_null(preview.get_viewport_node().get_node_or_null("ShowroomFloor"))
 	assert_greater_equal(preview.get_light_nodes().size(), 4)
@@ -112,7 +105,8 @@ func test_preview_builds_rigged_showroom_character_and_stage() -> void:
 	var female := MercenaryData.new("preview-merc-f", "marksman", "common", 1)
 	female.name = "Ada Ashby"
 	preview.set_merc(female)
-	assert_eq(preview.get_character_asset_id(), "female_soldier", "female identities use the female rigged asset")
+	assert_eq(preview.get_character_asset_id(), CharacterAssetLibrary.mercenary_asset_for(female), "female identities use the selected WWII-era female rigged asset")
+	assert_true(preview.get_character_asset_id() in ["female_pilot", "jungle_explorer", "female_mechanic"])
 
 	preview.set_merc(null)
 	assert_is_null(preview.get_merc())
@@ -138,15 +132,14 @@ func test_preview_drives_walk_run_and_idle_clips_on_the_skeleton() -> void:
 	assert_greater_equal(leg_index, 0)
 	var idle_rotation := skeleton.get_bone_pose_rotation(leg_index)
 	assert_eq(actor.current_clip, "walk")
-	var root := preview.get_model_root()
-	var gun := root.get_node_or_null("Gun") as Node3D
 	preview.call("_process", 0.3)
-	assert_greater(actor.get_current_time(), 0.2, "showroom should advance the walk cycle")
+	assert_in_delta(actor.get_current_time(), 0.0, 0.001, "default showroom portrait should stand still")
+	assert_true(idle_rotation == skeleton.get_bone_pose_rotation(leg_index), "still portrait should not advance the walk cycle")
+	preview.set_showcase_animation("walk")
+	preview.call("_process", 0.3)
+	assert_greater(actor.get_current_time(), 0.2, "explicit walk showcase should still advance the walk cycle when requested")
 	var walk_rotation := skeleton.get_bone_pose_rotation(leg_index)
 	assert_true(idle_rotation != walk_rotation, "seeking the walk clip should pose the skeleton")
-	if gun != null:
-		var hand_while_walking := CharacterAssetLibrary.hand_anchor_in_space(skeleton, root)
-		assert_less(gun.position.distance_to(hand_while_walking), 0.08, "weapon should follow the right hand during walk")
 	preview.set_showcase_animation("run")
 	assert_eq(preview.get_showcase_animation(), "run")
 	assert_eq(actor.current_clip, "run")
@@ -157,7 +150,7 @@ func test_preview_drives_walk_run_and_idle_clips_on_the_skeleton() -> void:
 	assert_eq(actor.current_clip, "walk", "no idle clip exists; idle holds the neutral walk frame")
 	assert_in_delta(actor.get_current_time(), 0.0, 0.001)
 	preview.set_showcase_animation("unsupported")
-	assert_eq(preview.get_showcase_animation(), "walk")
+	assert_eq(preview.get_showcase_animation(), "idle")
 	preview.free()
 
 
@@ -208,7 +201,7 @@ func test_preview_legacy_modular_and_primitive_fallbacks() -> void:
 	assert_is_not_null(root.get_node_or_null("FallbackHelmet"))
 	assert_is_not_null(root.get_node_or_null("FallbackLeg"))
 	assert_is_not_null(root.get_node_or_null("FallbackArm"))
-	assert_is_not_null(root.get_node_or_null("Gun/GunFallback"))
+	assert_is_null(root.get_node_or_null("Gun"), "fallback showroom portraits should also be unarmed")
 	assert_is_not_null(root.get_node_or_null("AppearanceStyle"))
 
 	var empty_loader := MercenaryModelPreview.new()
@@ -226,6 +219,9 @@ func test_preview_turntable_drag_rotation_and_compact_state() -> void:
 	var merc := _make_preview_merc()
 	preview.set_merc(merc)
 	var start_yaw := preview.get_yaw_degrees()
+	preview.call("_process", 0.5)
+	assert_in_delta(preview.get_yaw_degrees(), start_yaw, 0.001, "showroom portrait should stand still by default")
+	preview.set_auto_rotate(true)
 	preview.call("_process", 0.5)
 	assert_ne(preview.get_yaw_degrees(), start_yaw)
 	preview.set_auto_rotate(false)
@@ -326,3 +322,19 @@ func test_preview_appearance_tint_and_weapon_helpers() -> void:
 	assert_greater(retained.size(), 0)
 	mi.free()
 	retained.clear()
+
+
+func test_preview_rebuild_releases_shared_asset_materials_cleanly() -> void:
+	var merc_a := MercenaryData.new("shared-preview-a", "vanguard", "common", 1)
+	var merc_b := MercenaryData.new("shared-preview-a", "vanguard", "common", 1)
+	var preview_a := MercenaryModelPreview.new()
+	var preview_b := MercenaryModelPreview.new()
+	preview_a.set_merc(merc_a)
+	preview_b.set_merc(merc_b)
+	assert_eq(preview_a.get_character_asset_id(), preview_b.get_character_asset_id())
+	preview_a.set_merc(merc_b)
+	assert_true(preview_a.is_using_rigged_models())
+	preview_b.set_merc(merc_a)
+	assert_true(preview_b.is_using_rigged_models())
+	preview_a.free()
+	preview_b.free()

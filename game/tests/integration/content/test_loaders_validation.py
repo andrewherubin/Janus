@@ -98,6 +98,36 @@ class TestWeaponValidation:
 
     def test_valid_weapon_passes(self):
         validate_weapons({"rifle": {"damage_min": 1, "damage_max": 1}})
+        validate_weapons({
+            "rifle": {
+                "damage_min": 1,
+                "damage_max": 2,
+                "automatic": True,
+                "fire_modes": ["auto", "burst"],
+                "reserve_ammo": 30,
+                "burst_rounds": 4,
+            }
+        })
+
+    @pytest.mark.parametrize(
+        "extra",
+        [
+            {"fire_modes": []},
+            {"fire_modes": ["auto"]},
+            {"fire_modes": ["auto"], "automatic": False},
+            {"fire_modes": ["single", "single"]},
+            {"fire_modes": ["single", "invalid"]},
+            {"reserve_ammo": 0},
+            {"reserve_ammo": True},
+            {"burst_rounds": 0},
+            {"burst_rounds": 12},
+        ],
+    )
+    def test_invalid_weapon_fire_mode_or_ammo_fields_rejected(self, extra):
+        weapon = {"damage_min": 1, "damage_max": 2}
+        weapon.update(extra)
+        with pytest.raises(ValidationFailedError):
+            validate_weapons({"rifle": weapon})
 
 
 class TestEnemyValidation:
@@ -126,6 +156,35 @@ class TestEnemyValidation:
 
     def test_valid_enemy_passes(self):
         validate_enemies({"soldier": {"health": 1, "armor_value": 0}})
+        validate_enemies({
+            "soldier": {
+                "health": 60,
+                "armor_value": 1,
+                "ai_role": "gunner",
+                "fov_degrees": 180,
+                "cover_radius": 7.5,
+                "preferred_range": 18,
+            }
+        })
+
+    @pytest.mark.parametrize(
+        "extra",
+        [
+            {"ai_role": "sniper"},
+            {"ai_role": 3},
+            {"fov_degrees": 29},
+            {"fov_degrees": 361},
+            {"cover_radius": -1},
+            {"cover_radius": 21},
+            {"preferred_range": 0},
+            {"preferred_range": "far"},
+        ],
+    )
+    def test_invalid_enemy_ai_fields_rejected(self, extra):
+        enemy = {"health": 60, "armor_value": 1}
+        enemy.update(extra)
+        with pytest.raises(ValidationFailedError):
+            validate_enemies({"soldier": enemy})
 
 
 class TestLoadHelpers:

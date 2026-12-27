@@ -1,7 +1,6 @@
 # Save System - Local Persistence
 
-**Status:** Partially implemented - pure-Python local save system exists in
-`game/src/platform_services/save.py`; Godot autoload bridge pending
+**Status:** Implemented for local Python save service (`game/src/platform_services/save.py`) and Godot client (`game/src/app/save_service.gd`, `user://save.json` + `journal.json` + `save.json.bak.*` with automatic backup recovery). No accounts/cloud/telemetry; profile-management UI remains a known gap (V1-068). Local inspection/backup/recovery CLI: `python tools/playtest_check.py save`; see `docs/PLAYTEST.md`/`docs/KNOWN_ISSUES.md`.
 
 ## Implemented
 

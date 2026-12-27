@@ -15,6 +15,8 @@ SITE_PROFILES = {"village", "strongpoint", "depot", "farmstead"}
 FIELD_KINDS = {"field_olive", "field_dry", "field_green"}
 SITE_BOUNDS_MARGIN = 6.0
 MAP_FEATURE_MARGIN = 2.0
+WEAPON_FIRE_MODES = {"single", "burst", "auto"}
+ENEMY_AI_ROLES = {"infantry", "leader", "gunner"}
 
 
 class ContentError(Exception):
@@ -205,6 +207,30 @@ def validate_weapons(data: Any) -> None:
                 raise ValidationFailedError(f"Weapon {weapon_id!r} has invalid 'pellet_count'")
         if "automatic" in weapon and not isinstance(weapon["automatic"], bool):
             raise ValidationFailedError(f"Weapon {weapon_id!r} has invalid 'automatic'")
+        if "reserve_ammo" in weapon:
+            value = weapon["reserve_ammo"]
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                raise ValidationFailedError(f"Weapon {weapon_id!r} has invalid 'reserve_ammo'")
+        if "burst_rounds" in weapon:
+            value = weapon["burst_rounds"]
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1 or value > 10:
+                raise ValidationFailedError(f"Weapon {weapon_id!r} has invalid 'burst_rounds'")
+        if "fire_modes" in weapon:
+            modes = weapon["fire_modes"]
+            if not isinstance(modes, list) or not modes:
+                raise ValidationFailedError(f"Weapon {weapon_id!r} 'fire_modes' must be a non-empty list")
+            seen: List[str] = []
+            for mode in modes:
+                if not isinstance(mode, str) or mode not in WEAPON_FIRE_MODES or mode in seen:
+                    raise ValidationFailedError(f"Weapon {weapon_id!r} has invalid 'fire_modes'")
+                seen.append(mode)
+            expected_auto = "auto" in seen
+            if "automatic" in weapon and not isinstance(weapon["automatic"], bool):
+                raise ValidationFailedError(f"Weapon {weapon_id!r} has invalid 'automatic'")
+            if bool(weapon.get("automatic", False)) != expected_auto:
+                raise ValidationFailedError(
+                    f"Weapon {weapon_id!r} 'automatic' must match whether 'auto' is in 'fire_modes'"
+                )
 
 
 def validate_enemies(data: Any) -> None:
@@ -218,6 +244,24 @@ def validate_enemies(data: Any) -> None:
                 raise ValidationFailedError(f"Enemy {enemy_id!r} missing numeric {field!r}")
         if enemy["health"] <= 0:
             raise ValidationFailedError(f"Enemy {enemy_id!r} health must be positive")
+        if "ai_role" in enemy:
+            if not isinstance(enemy["ai_role"], str) or enemy["ai_role"] not in ENEMY_AI_ROLES:
+                raise ValidationFailedError(f"Enemy {enemy_id!r} has invalid 'ai_role'")
+        for field, low, high in (
+            ("fov_degrees", 30.0, 360.0),
+            ("cover_radius", 0.0, 20.0),
+            ("preferred_range", 1.0, 200.0),
+        ):
+            if field in enemy:
+                value = enemy[field]
+                if (
+                    isinstance(value, bool)
+                    or not isinstance(value, (int, float))
+                    or not math.isfinite(float(value))
+                    or float(value) < low
+                    or float(value) > high
+                ):
+                    raise ValidationFailedError(f"Enemy {enemy_id!r} has invalid {field!r}")
 
 
 def validate_maps(data: Any, eras: Optional[Dict[str, Any]] = None) -> None:

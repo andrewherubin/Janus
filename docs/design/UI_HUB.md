@@ -1,9 +1,9 @@
 # Hub Screen
 
-**Status:** Design only - NOT implemented (Godot UI pending, M3)
+**Status:** Design target (historical M3 notes); Godot screen implemented in `game/src/ui/hub.gd` with `UITheme`/roster/3D showroom/recruit reveal and tests (`tests/unit/ui_screens_revamp_test.gd`, `mercenary_ui_test.gd`, `save_service_test.gd`). See `docs/context/CURRENT_STATE.md` for current behavior.
 
-> No Godot scenes or GDScript UI exist. The notes below are a design target,
-> not current code. Screen flow logic implemented in `game/src/app/main.py`.
+> The bullets below are the original design target, not a list of all current
+> code.
 
 ## Planned Scope
 

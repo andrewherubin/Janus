@@ -8,59 +8,91 @@
 
 Co-op historical mercenary shooter (Godot 4.8) with a pure-Python deterministic rules core.
 
-Janus is a 1-6 player PvE extraction shooter concept: persistent rosters (up to 3
-mercenaries per player), randomized contracts, permadeath, and historical eras.
-The project is built around **local-only saves**, **host-authoritative
+Janus is an early-playtest co-op PvE extraction shooter: persistent rosters (up
+to 3 mercenaries per player), randomized contracts, permadeath, and historical
+eras. LAN co-op supports **1 host + up to 6 clients (up to 7 players)**. The
+project is built around **local-only saves**, **host-authoritative
 multiplayer**, and **zero recurring operating cost**.
+
+**Current build:** `0.1.0-playtest.16` — an early playtest slice, not
+feature-complete V1. See [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md),
+[`docs/PLAYTEST.md`](docs/PLAYTEST.md),
+[`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md), and
+[`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md).
 
 ## Status
 
 | Area | Status |
 |---|---|
 | Pure-Python rules core (`core`, `content`, `platform_services`, `net`, `app`) | Implemented and tested |
-| Godot 4.8 client (Boot/Hub/Armory/Lobby/Mission/Results/Settings, 3D mission gameplay, local saves, real ENet LAN session flow) | Playable early build |
-| Imported 3D models (weapons, view weapons, modular soldiers, props/landmarks) | Implemented; primitive fallback remains if assets are missing |
+| Godot 4.8 client (Boot/Hub/Armory/Lobby/Mission/Results/Settings, 3D mission gameplay, local saves, real ENet LAN session flow) | Playable early playtest; audio/onboarding/settings depth/advanced AI/equipment economy incomplete |
+| Content | 4 WWII missions on 4 sectors of one shared 1 km map, 5 weapons, 5 enemy/ally archetypes, 4 classes; ancient/medieval data is deferred/non-playable |
+| Imported/generated 3D models and PBR environment assets | Implemented (54 generated models + committed CC0 environment/character assets); primitive fallback remains if assets are missing |
 | Deterministic multiplayer session rules + harness (in-process) | Implemented and tested |
 | GDScript unit suite + real headless ENet smoke | Automated in CI |
 | Branch coverage gate (`game/src`, branch) | Enforced at >= 95% |
+| Versioned release packaging + hidden updater/rollback + local QA diagnostics | Implemented/tested locally; published release asset, clean-PC installer/update smoke, 2-PC LAN, and reference-GPU QA pending |
 
 See [`docs/context/CURRENT_STATE.md`](docs/context/CURRENT_STATE.md) for the
-source-of-truth status and remaining partial work. See
-[`docs/V1_AUDIT.md`](docs/V1_AUDIT.md) for the current V1 gap audit and
-[`docs/V1_BACKLOG.md`](docs/V1_BACKLOG.md) for the prioritized V1 backlog.
+source-of-truth status, [`docs/V1_AUDIT.md`](docs/V1_AUDIT.md) for the gap
+audit/truth-pass refresh, and [`docs/V1_BACKLOG.md`](docs/V1_BACKLOG.md) for
+the prioritized V1 backlog with per-item status.
 
-## Install (Windows)
+## Install (Windows, early playtest)
 
 For a non-dev install, use the single-file installer:
 
-- Download/run `site/Janus-Setup.exe` (or build it from `tools/installer/Installer.cs`)
-- It installs the game files and downloads Godot 4.8 if needed
+- Download/run `site/Janus-Setup.exe` (or rebuild it from `tools/installer/Installer.cs` when installer source changes; see `docs/RELEASE_CHECKLIST.md`)
+- It looks up the current `VERSION`, prefers the checksum-verified versioned release package (`Janus-<version>.zip` + manifest + `SHA256SUMS.txt`) when published, falls back to the main archive with a clear warning if no release artifact exists yet, verifies package/manifest checksums where available, backs up overwritten files, rolls back on apply failure, and downloads Godot 4.8 if needed
 - Launch from the created **Janus** desktop shortcut (or `Play Janus.cmd` in the install folder); both hand off to `launch.vbs`/`launch.ps1 -Detach` so no console or PowerShell window stays attached to the game
 - The installer, desktop shortcut, game window, and site share the Janus emblem; updates refresh the shortcut icon via a content-hashed copy so Windows does not restore a cached old icon
 - Use **Check for Updates** on the boot screen first; **Update & Restart** becomes
   available only when an update is found, and the game relaunches automatically
-  after updating.
+  after updating. Updates use verified versioned release artifacts when available (or `git pull --ff-only` for clean git installs), never run `git reset --hard`, preserve local saves, and roll back failed file applies. Local git changes cancel updates unless you explicitly pass `-Force`.
 
 Current early-build notes:
 - Controls: WASD move, Space jump, Shift sprint (forward), hold Ctrl or C to crouch, mouse look,
-  LMB shoot, RMB aim, R reload, hold E interact, Esc pause/menu. Jump is a single
+  LMB shoot, RMB aim down sights/scope, R reload, hold E interact, H toggle HUD, Esc pause/menu. Jump is a single
   grounded launch (no double jump or hold-to-repeat; coyote/buffer ~0.10 s) and
   requires headroom when standing from crouch. Crouching lowers the
   camera/collision profile and slows movement; headroom blocks standing under low
   ceilings. Traversal uses actual-distance stride motion with subtle bounded
   accel/strafe/turn/crouch weight and ADS-attenuated sway (no random camera shake).
-- Playable content is the WWII mission set (3 contracts); other era data exists but
-- Playable content is the WWII mission set (4 contracts across 4 mission sectors on one shared 2 km historical-inspiration battlefield); other era data exists but has no playable missions yet.
-- Co-op is real ENet LAN play (host/join/lock-in/start in Lobby). Matchmaking,
+- Playable content is the WWII mission set (4 contracts/missions across 4 large historically inspired POIs on one shared 2 km x 2 km battlefield with weather presets and an optional defense bonus); ancient/medieval data exists but has no playable missions yet.
+- Co-op is real ENet LAN play (host/join/lock-in/start in Lobby; 1 host + up to 6 clients). Matchmaking,
   reconnect, and full-gameplay replication are not implemented yet; automated
   headless ENet smoke passes, while a manual 2-PC LAN check is still pending.
 - Character/weapon animation, UI, and environment polish are still in progress;
-  sound/music is not included. Grounded per-weapon recoil/spread, real
-  projectile ballistics (bullet speed, gravity drop, travel-time hits, no
-  hitscan), body-zone hitboxes (head/torso/arms/legs) and location damage are
-  implemented and tested; manual feel/visual tuning is still pending.
-- Saves/logs are local (`user://` / `%APPDATA%\Godot\app_userdata\Janus`); no
-  accounts, cloud, or telemetry.
+  audio/SFX/music is not included yet, and Settings currently covers mouse
+  sensitivity and fullscreen only (no key rebinding/volume/FOV/etc.).
+  Per-weapon recoil/spread, real projectile ballistics (speed/gravity drag/
+  travel-time hits, no hitscan), body-zone hitboxes, data-driven fire modes
+  (`single`/`burst`/`auto`, B cycles), reserve ammo pools/partial reloads and
+  burst cadence are implemented and tested; manual feel/visual tuning is still
+  pending. Enemy AI uses bounded local aggro/leash, telegraphed deterministic
+  fire, role profiles (infantry/leader/gunner), perception states, local cover
+  peek/advance/regroup and suppression, but still has no NavMesh/pathfinding,
+  squad pathing, destructible cover or enemy projectile ballistics. Runtime
+  co-op revive does not yet enforce the canonical Support-only/health-cost
+  rules. Equipment/inventory/economy is not implemented.
+- First-run onboarding is a skippable Field Manual overlay (replayable from
+  Boot, Hub and the mission pause menu) plus in-mission contextual hints.
+  Profile / Saves & Diagnostics (Boot/Hub) manages the single local profile,
+  backup restore, recent journal and local-only diagnostics export; Results
+  explains outcome causes, completed/remaining objectives, survivors and lost
+  mercenaries.
+- Narrative voice consistently frames Janus as an interdimensional mercenary
+  company pulling elite operators from their eras, currently contracted into
+  occupied WWII Normandy; era pools currently expose WWII only.
+- Saves/logs are local (`user://` / `%APPDATA%\Godot\app_userdata\Janus`);
+  backups are kept beside `save.json`; no accounts, cloud, or telemetry.
+  `python tools/playtest_check.py save --save-dir <path> [--backup-out <dir>] [--recover]`
+  inspects/backs up/recovers local saves.
+- Local QA/release helper: `python tools/playtest_check.py checklist` prints
+  the manual QA checklist and local paths; `checks` runs verify/test/coverage/
+  harness/release verify plus Godot tests/ENet smokes when Godot 4.8 is found;
+  `release --out-dir dist` builds+verifies deterministic versioned release
+  artifacts.
 
 ## Quick Start (Development)
 
@@ -79,11 +111,15 @@ python tools/dev.py verify      # compile + guardrails + content validation
 python tools/dev.py test        # Python unit + integration tests
 python tools/dev.py coverage    # branch coverage over game/src, fails below 95%
 python game/tests/harness/test_multiplayer.py   # all 5 deterministic scenarios
+python tools/playtest_check.py release --out-dir dist   # build + verify release package
 
 # With Godot 4.8 available:
 python tools/dev.py godot-test
 python tools/dev.py net-smoke --auto
 python tools/dev.py net-smoke --auto --mode mission
+# Or run local automated QA gates plus save/release checks:
+python tools/playtest_check.py checks
+python tools/playtest_check.py checklist
 ```
 
 Run a single Python test file:
@@ -103,19 +139,31 @@ game/src/net/               Python host-authoritative session state model + Godo
 game/src/app/               Python screen flow model + Godot game state/content/save services
 game/src/rules/             GDScript rules/data classes for the Godot runtime
 game/src/ui/                Godot scenes/scripts: Boot, Hub, Armory, Lobby, Mission, Results, Settings
-game/assets/models/         Generated OBJ + MTL 3D models (32 models)
-game/assets/                Logo/icon assets
-game/data/                  Validated JSON content (eras, weapons, enemies, missions)
-game/tests/                 Python unit/integration tests + deterministic harness
+game/assets/models/         Generated OBJ + MTL 3D models (54 models)
+game/assets/environment/    Committed CC0 PBR environment textures/models + manifest
+game/assets/characters/     Committed CC0 rigged character GLBs + licenses/manifests
+game/assets/textures/       Generated PBR texture maps
+game/data/                  Validated JSON content (eras, weapons, enemies, maps, missions)
+game/tests/                 Python unit/integration/parity tests + deterministic harness
 tests/                      GDScript test runner, framework, and unit suite
-tools/                      Dev CLI, content validator, guardrails, 3D asset generator, installer source
-docs/                       Architecture, design specs, ADRs, agent context
-.github/workflows/          CI (Python + GDScript + ENet smoke) and Pages deploy
+tools/                      Dev CLI, content validator, guardrails, asset generators, release builder, QA helper, installer source
+update.ps1 / launch*.vbs/.ps1 / installer  Windows updater, windowless launcher, installer source
+docs/                       Architecture, design specs, ADRs, playtest/known-issues/release docs, agent context
+site/                       GitHub Pages download/landing page + installer EXE
+.github/workflows/          CI (Python + GDScript + ENet smoke + Windows script/release checks) and Pages deploy
 ```
 
+See [`docs/PLAYTEST.md`](docs/PLAYTEST.md) for player/developer playtest
+instructions, local save/diagnostic paths, automated commands, and manual QA
+checklists (mouse/focus, 2-PC LAN, installer/update, reference GPU perf,
+listening QA, accessibility).
+
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for boundaries and dependency rules.
-3D models are generated deterministically by `tools/build_3d_assets.py`; generated
-`.import` files and new `.uid` sidecars are ignored and should not be committed.
+Generated 3D models are produced deterministically by `tools/build_3d_assets.py`
+(and textures by `tools/build_textures.py`); generated `.import` files and new
+`.uid` sidecars are ignored and should not be committed. `site/Janus-Setup.exe`
+is rebuilt from `tools/installer/Installer.cs` when installer source changes
+(see `docs/RELEASE_CHECKLIST.md`).
 
 ## Design Pillars
 
