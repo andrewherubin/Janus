@@ -1,11 +1,13 @@
 # Current State - Janus
 
-**Last updated:** 2026-12-26
+**Last updated:** 2026-12-27
 **Status:** Playable early build. Pure-Python deterministic rules/tooling, a runnable
 Godot 4.8 client (menu loop + 3D mission loop + real ENet LAN co-op session flow),
 generated/imported 3D models, generated mercenary identities/appearance variants,
 3D mercenary model previews in the menu/recruit screens, a shared UI theme across all
-screens, local saves, the 2-step hidden-window auto-relaunch updater, and automated
+screens, local saves, the 2-step hidden-window auto-relaunch updater, versioned
+release packaging + checksum/manifest verification + updater/installer release
+consumption with backup/rollback, local QA/save diagnostics tooling, and automated
 Python/GDScript/ENet-smoke checks are implemented and covered by tests. The mission
 uses a shared 1 km open battlefield with four mission sectors and a Forward+ grounded-realism presentation (SSAO/glow/volumetric fog, weather
 presets, sight-aligned iron/scope ADS weapon handling with no permanent HUD reticle dot, rig animation, impact/ambient battle FX) with grounded
@@ -19,6 +21,67 @@ manual movement feel QA, manual ADS sight-picture QA, manual QA of the 1 km shar
 
 This file is the single source of truth for what is implemented. Do not claim
 anything beyond this list without adding code and passing tests.
+
+## Release/Updater Truth, Rollback, and Local QA (Implemented, Manual Sign-Off Pending)
+
+- **Updater release flow (`update.ps1`):** resolves the remote `VERSION` and
+  prefers the versioned release asset
+  (`releases/download/v<version>/Janus-<version>.zip` + manifest +
+  `SHA256SUMS.txt`), verifies package/manifest SHA-256, manifest schema/version/
+  package metadata, and every manifest file hash before applying. Overwritten
+  files are backed up to a temp transaction directory and restored on any
+  apply/verification failure (`Update failed; previous files were restored`).
+  Clean git installs fall back to `git pull --ff-only`; if a release asset is
+  unavailable (or git pull fails), a documented main-archive fallback applies
+  with the same backup/rollback and no checksum warning. The update path never
+  runs `git reset --hard`; dirty git installs cancel unless `-Force` is passed,
+  and even then only overlay files without resetting git. Preserves `.git`,
+  `.venv`, `.godot`, and `tools/godot`; local saves live outside the install
+  folder (`%APPDATA%\Godot\app_userdata\Janus`) and are untouched. Status JSON
+  reports progress/errors/rollback and the final `source` (`release:<version>`,
+  `git`, or `main_archive_fallback`). `-SkipPostSteps` exists for fixture tests.
+- **Installer (`tools/installer/Installer.cs`, rebuilt to
+  `site/Janus-Setup.exe`):** looks up remote `VERSION`, downloads/verifies the
+  same versioned release package + manifest + checksums, backs up/rolls back
+  overwritten game files on apply failure, preserves local runtime dirs, and
+  falls back to the main archive with a clear warning when no release artifact
+  is published. Manual clean-PC/uninstall/repair smoke remains pending.
+- **Local QA/diagnostics (`tools/playtest_check.py`):** stdlib-only, offline,
+  no telemetry. `checks` runs verify/test/coverage/harness/release
+  build+verify and (when Godot 4.8 is found or `--godot`/`GODOT_BIN` is given)
+  Godot tests + ENet lobby/mission smokes, summarizing PASS/FAIL/SKIP;
+  `release` builds/verifies release artifacts; `save` inspects local
+  save/journal/backups (read-only, `--json`), exports a local backup copy
+  (`--backup-out`), and restores the newest valid backup over a corrupt
+  `save.json` while preserving `save.json.corrupt-<timestamp>` (`--recover`);
+  `checklist` prints manual QA items and local paths.
+- **Truth docs & site:** `docs/PLAYTEST.md` (install/update, controls, automated
+  commands, local save/log/diagnostic paths, manual checklists for
+  mouse/focus, combat, installer/update, saves, 2-PC LAN, reference-GPU
+  perf/visuals, accessibility, audio listening), `docs/KNOWN_ISSUES.md`,
+  `docs/RELEASE_CHECKLIST.md`, `docs/RELEASE_NOTES.md`, updated
+  README/V1_AUDIT/V1_BACKLOG with per-item truth status, and
+  `site/index.html` displays the current `VERSION` with an early-playtest
+  notice, known gaps, controls, save path, and download/update caveats.
+- Evidence: `game/tests/unit/tools/test_updater_scripts.py` (script contracts +
+  PowerShell syntax parse + Windows local-fixture tests for verified release
+  apply, tamper rejection, rollback, and main-archive fallback),
+  `game/tests/unit/tools/test_playtest_check.py` (save inspection/recovery/
+  backup, path defaults, injected gate runs, release CLI, checklist),
+  `game/tests/unit/tools/test_build_release.py`,
+  `game/tests/unit/tools/test_release_docs.py` (site/README/docs version/truth
+  links), `game/tests/unit/tools/test_launch_scripts.py`; CI `windows-scripts`
+  job runs PowerShell/installer compile/tool tests on `windows-latest`, and
+  `static` builds+verifies a release package. **Local truth-pass run
+  (2026-12-27):** `verify` PASS; Python `601 passed`; coverage `96.48%` branch
+  PASS; multiplayer harness 5/5 PASS; Godot 4.8 `--import` + GDScript
+  `348 passed / 39 files`; ENet lobby + mission smokes PASS; release
+  build+verify (648 files) PASS; PowerShell parser checks, `csc.exe` installer
+  rebuild (`site/Janus-Setup.exe`), Windows updater fixture tests
+  (apply/tamper/rollback/fallback), and hidden-launch marker smoke PASS.
+  Remaining manual gaps: published GitHub release assets, clean-PC installer,
+  full self-update + auto-relaunch on an installed copy, 2-PC LAN,
+  reference-GPU perf/visual QA, and audio listening QA (audio absent).
 
 ## Era Character Pools & Static Unarmed Portraits (Implemented)
 
@@ -92,15 +155,15 @@ anything beyond this list without adding code and passing tests.
   telegraph/accuracy/burst/cancel, conditional labels, sprint-to-fire/semi-vs-
   auto/reload cancel, client bleed-out display), updated `mission_hud_test.gd`
   (14 tests incl. new marker plan, marker safe clamp, extraction pad position),
-  full GDScript suite 348 passed / 39 files; Python suite 573 passed; coverage
-  gate unchanged (>=95%).
+  full GDScript suite 348 passed / 39 files; Python suite 601 passed on the
+  2026-12-27 truth-pass run; coverage gate passes (96.48% branch, >=95%).
 
 ## Living Two-Sided Battlefield & Assault/Defense Missions (Implemented)
 
 - **Living two-sided battle:** `game/src/rules/battlefield_rules.gd` (pure deterministic seeded rules) + `game/src/ui/battlefield_runtime.gd` (LOD actor/FX runtime) simulate ongoing Allied vs German squads across the four map sectors and central crossroads (5 hotspots, 20 squads, 60 combatants) with firefights, casualties, 32 s local replacements, sector capture progress/control flips and a 205 m streaming radius (max 2 sectors / 24 rigged actors), visible tracers/corpses/feed notices and host-authoritative compact snapshot replication. Distant sectors stay rules-only and keep fighting when the player is elsewhere.
 - **Bounded mission enemy aggro:** mission defenders hold/patrol their local post, engage only within 32-52 m aggro + 58 m assault-position leash, are alerted by player gunfire only within 42 m, and counterattack wave units advance on the captured position within a 76 m leash; no map-wide beeline chase.
 - **Focused mission structure (all 4 missions):** data-driven `assault` (sector-local assault position, 14-defender local garrison) + `defense` (3 counterattack waves of 4/5/6, 4 s delay, +25% XP bonus) blocks in `game/data/missions.json`; objectives are `capture` (clear local garrison + hold E 3 s at the position) then `extract` (available immediately). Optional hold-E defend branch at the captured position spawns escalating counterattack waves, grants a truthful +25% merc/player mission-XP bonus on repelling all waves (wired through `ProgressionRules`/`core.progression` `bonus_xp_percent`, shared parity fixture cases, `GameState.extract_all(bonus)` idempotent, Results label), and early extraction forfeits the bonus. Host-authoritative defense/wave/bonus/snapshot RPCs updated; HUD prompts/objective detail/briefing/feed guidance added; `net_smoke_driver` and both ENet smokes pass.
-- Evidence: `tests/unit/battlefield_test.gd` (8), `tests/unit/mission_assault_defense_test.gd` (9), updated `map_site_layout_test.gd`, `map_elevation_test.gd`, `mission_realism_test.gd`, `mission_rules_test.gd`, `mission_hud_test.gd`, `mission_input_test.gd`, `progression_rules_test.gd`, Python mission/progression/content tests, GDScript suite 347 passed (39 files, including rigged character actors driving mission/battlefield visuals, combined world-clearance checks for garrison/ambient spawns, and the enemy combat/label/weapon-control quality tests), Python suite 573 passed, coverage gate passes (>=95%), headless lobby+mission ENet smokes pass, temporary Forward+ probes rendered active sectors/interiors/combat/briefing/pause/markers. Design: `docs/design/LIVING_BATTLEFIELD.md`. Remaining gaps: manual reference-hardware perf/manual LAN visual QA, ambient actor player-targeting intentionally excluded (friendly fire invariant), no NavMesh/audio.
+- Evidence: `tests/unit/battlefield_test.gd` (8), `tests/unit/mission_assault_defense_test.gd` (9), updated `map_site_layout_test.gd`, `map_elevation_test.gd`, `mission_realism_test.gd`, `mission_rules_test.gd`, `mission_hud_test.gd`, `mission_input_test.gd`, `progression_rules_test.gd`, Python mission/progression/content tests, GDScript suite 348 passed (39 files, including rigged character actors driving mission/battlefield visuals, combined world-clearance checks for garrison/ambient spawns, and the enemy combat/label/weapon-control quality tests), Python suite passes (601 on 2026-12-27 truth-pass run), coverage gate passes (96.48% branch, >=95%), headless lobby+mission ENet smokes pass, temporary Forward+ probes rendered active sectors/interiors/combat/briefing/pause/markers. Design: `docs/design/LIVING_BATTLEFIELD.md`. Remaining gaps: manual reference-hardware perf/manual LAN visual QA, ambient actor player-targeting intentionally excluded (friendly fire invariant), no NavMesh/audio.
 
 ## Implemented and Tested
 
@@ -160,10 +223,11 @@ anything beyond this list without adding code and passing tests.
 - **Full co-op gameplay replication/reconnect:** basic position/yaw sync and host snapshots exist, but interpolation/prediction, full combat replication, mid-mission disconnect freeze/removal semantics, late-session reconnect state sync, and matchmaking are not implemented. Automated headless ENet smoke passes; a real 2-PC LAN playtest has not been completed.
 - **Content breadth:** WWII has 4 playable mission records (`wwii_patrol`, `wwii_strongpoint`, `wwii_supply_raid`, `wwii_woodland_ambush`) bound to 4 distinct sectors on one shared 1 km map (`game/data/maps.json`), with per-mission site/insertion/objectives/extraction/enemy composition/spawns/weather/setting and objective descriptions. Objective template *kinds* remain the existing `capture`/`eliminate`/`extract` (additional data-driven objective kinds/interactions from V1-004/V1-046 and encounter/prefab scripting are still pending). Ancient/Medieval eras exist in `eras.json` but have no playable mission content (contract generation falls back cleanly when an era has no missions).
 - **Enemy AI:** simple chase/strafe/ranged/contact behavior only; no pathfinding, cover use, or squad tactics.
-- **Installed updater end-to-end smoke:** hidden launcher/status/check mechanics are covered by automated tests and local marker/fixture runs; a full self-update + auto-relaunch against a real installed copy still requires manual playtest verification. Versioned release artifacts with manifest/checksums can now be built and verified locally (`tools/build_release.py`), but the installer (`site/Janus-Setup.exe`/`tools/installer/Installer.cs`) still fetches the `main` archive and `update.ps1` does not yet consume the release ZIP/checksum/manifest feed; that integration and install smoke remain V1-092 follow-up work.
+- **Installed updater/installer end-to-end smoke:** hidden launcher/status/check mechanics, release packaging, checksum/manifest verification, non-destructive backup/rollback, and Windows-fallback logic are covered by automated tests and Windows PowerShell fixture smoke; a full self-update + auto-relaunch against a real installed copy and a clean-PC `site/Janus-Setup.exe` install/uninstall/repair smoke still require manual verification. `tools/build_release.py` builds/verifies versioned release artifacts locally and `update.ps1`/`Installer.cs` now prefer those verified release assets with a clearly reported main-archive fallback when no release asset is published; actual published release assets and release automation remain a release-process step (see `docs/RELEASE_CHECKLIST.md`).
 - **Economy/equipment/specialization depth:** V1-063 inventory/requisition/currency/loot rewards and equipment mission effects are not implemented; specialization unlocks currently grant documented stacking +5%/+10% mission-XP bonuses with unlock/progress visibility only (no specialization selection UI or active abilities). Manual visual/UX QA of the new reward/progression debrief and Hub/Armory progress labels is still pending.
 - **Audio/music/SFX:** not included (focus is gameplay feel and visual clarity).
-- **Runtime flags parser, debug overlay, JSON Schema files under `game/schemas/`:** not implemented; loaders validate inline.
+- **Runtime flags parser, debug overlay, JSON Schema files under `game/schemas/`:** not implemented; loaders validate inline. Local diagnostics remain file/CLI based (`tools/playtest_check.py`); there is no in-game diagnostics/error-recovery screen yet (corrupt-save recovery still logs via `print` in `save_service.gd`). Settings currently only exposes mouse sensitivity/fullscreen (no rebinding/volume/FOV/resolution/vsync/graphics quality/subtitles/UI scale/accessibility options).
+- **Stale code comments/docs drift:** `docs/` reflect current behavior (README/V1 audit/backlog refreshed 2026-12-27), but stale comments remain in `game/src/ui/mission.gd` ("skeleton") and `game/src/net/session_net.gd` ("gameplay-state replication is not implemented yet" / `pass` comment) owned by code changes; fix alongside next mission/net patch.
 - **GDScript/Godot coverage tooling:** not implemented; the 95% branch coverage gate measures Python `game/src` only. GDScript correctness is covered by the 348-test suite (39 files) and ENet smoke.
 - **Enemy AI:** bounded post-hold/strafe/ranged burst/contact behavior with telegraph/accuracy/distance rules only; no pathfinding or active cover-seeking/squad tactics.
 - **Combat feel/balance manual QA:** deterministic recoil/spread/bias, projectile speed/gravity/drop/drag travel-time simulation, swept zone hits, host fire-request validation, ADS sight-picture/scope-overlay/hit-marker readability, enemy aim telegraph/accuracy/burst fairness, sprint-to-fire and conditional enemy labels now exist and are tested, but physical-mouse recoil feel, projectile streak/drop readability, headshot feedback timing, and per-weapon TTK/co-op fireplay across missions still need manual playtest tuning (V1-041/V1-048/V1-049); fire-mode selector UI, reserve-ammo pools, enemy projectile ballistics, bullet penetration/ricochet and deeper enemy cover behavior remain pending.

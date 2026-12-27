@@ -86,8 +86,9 @@ def test_installers_wire_and_refresh_the_desktop_shortcut_icon():
     install_script = (REPO_ROOT / "install.ps1").read_text(encoding="utf-8")
     assert 'Join-Path $repoRoot "game\\assets\\janus.ico"' in install_script
     assert "function Get-ShortcutIconPath" in install_script
+    assert "function Get-Sha256Hex" in install_script
     assert "Get-ShortcutIconPath $repoRoot" in install_script
-    assert "Get-FileHash" in install_script
+    assert "Get-Sha256Hex $iconPath" in install_script
     assert "SHA256" in install_script
     assert 'Join-Path $base "Janus\\icons"' in install_script
     assert '"janus-" + $stamp + ".ico"' in install_script
@@ -97,8 +98,9 @@ def test_installers_wire_and_refresh_the_desktop_shortcut_icon():
     assert "function Update-DesktopShortcutIcon" in update_script
     assert 'Join-Path $Root "game\\assets\\janus.ico"' in update_script
     assert "function Get-ShortcutIconPath" in update_script
+    assert "function Get-Sha256Hex" in update_script
     assert "Get-ShortcutIconPath $Root" in update_script
-    assert "Get-FileHash" in update_script
+    assert "Get-Sha256Hex $iconPath" in update_script
     assert "SHA256" in update_script
     assert 'Join-Path $base "Janus\\icons"' in update_script
     assert '"janus-" + $stamp + ".ico"' in update_script

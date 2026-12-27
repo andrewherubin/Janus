@@ -12,6 +12,15 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+if ($PSVersionTable.PSEdition -eq "Desktop") {
+    $desktopModules = @()
+    if ($env:SystemRoot) { $desktopModules += (Join-Path $env:SystemRoot "system32\WindowsPowerShell\v1.0\Modules") }
+    if ($env:ProgramFiles) { $desktopModules += (Join-Path $env:ProgramFiles "WindowsPowerShell\Modules") }
+    if ($desktopModules.Count -gt 0) {
+        $env:PSModulePath = ($desktopModules -join ";")
+    }
+}
+
 function Show-LaunchError([string]$Message) {
     if ($Detach) {
         try {

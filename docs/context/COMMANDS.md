@@ -1,7 +1,7 @@
 # Commands - Janus Development Environment
 
 **Status:** Active
-**Last updated:** 2026-12-26
+**Last updated:** 2026-12-27
 
 All commands run from the repository root.
 
@@ -102,8 +102,61 @@ Stdlib-only and offline. Reads `VERSION` without editing it and writes into
 identity, validates deterministic ZIP metadata, confirms every archive entry
 matches the manifest file list/size/hash, and checks the packaged `VERSION`
 matches the repository `VERSION`. Any tampering or missing artifact exits
-non-zero. Release packaging is not yet wired into the installer or updater;
-those still consume the existing update paths (V1-092 follow-up).
+non-zero.
+
+`update.ps1` and `tools/installer/Installer.cs` prefer the corresponding
+versioned release asset URLs
+(`https://github.com/andrewherubin/Janus/releases/download/v<version>/...`),
+verify the package/manifest checksums and manifest metadata, back up
+overwritten files, and roll back on failure. If a release asset is not
+published yet, they clearly warn and fall back to the main archive (or
+`git pull --ff-only` for clean git installs); `update.ps1` never runs
+`git reset --hard`. `-SkipPostSteps` exists for local update fixture tests.
+Publish release artifacts separately when cutting a release (see
+`docs/RELEASE_CHECKLIST.md`); `site/Janus-Setup.exe` is rebuilt from
+`Installer.cs` when installer source changes.
+
+```powershell
+# Rebuild the Windows setup EXE (Windows .NET Framework csc)
+C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:exe `
+  /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll `
+  /out:site\Janus-Setup.exe /win32icon:game\assets\janus.ico `
+  tools\installer\Installer.cs
+```
+
+## Local QA, Diagnostics, and Release Helper
+
+```bash
+python tools/playtest_check.py checks
+python tools/playtest_check.py checks --godot "<path-to-Godot-4.8>"
+python tools/playtest_check.py checks --skip-coverage --skip-godot
+python tools/playtest_check.py release --out-dir dist
+python tools/playtest_check.py release --out-dir dist --verify
+python tools/playtest_check.py save
+python tools/playtest_check.py save --save-dir "%APPDATA%\Godot\app_userdata\Janus" --json
+python tools/playtest_check.py save --save-dir "<folder>" --backup-out "<dir>"
+python tools/playtest_check.py save --save-dir "<folder>" --recover
+python tools/playtest_check.py checklist
+```
+
+Stdlib-only, offline, local-only (no telemetry). `checks` runs verify, pytest,
+coverage (unless `--skip-coverage`), multiplayer harness, release build +
+verify (in a temp dir), and Godot tests + ENet lobby/mission smokes when Godot
+is found (or skips them with `SKIP` unless `--require-godot`). `save` is
+read-only unless `--backup-out` or `--recover` is given; `--recover` restores
+the newest valid `save.json.bak.*`/`save.bak.*` backup and preserves the
+corrupt save as `save.json.corrupt-<timestamp>`. Local paths: Godot
+`user://` is `%APPDATA%\Godot\app_userdata\Janus` on Windows; Python core
+saves default to `%USERPROFILE%\.janus` (`JANUS_SAVE_DIR` override). Manual
+QA checklists and known gaps are in `docs/PLAYTEST.md` and
+`docs/KNOWN_ISSUES.md`.
+
+Windows script syntax/parse/fixture checks (also run on `windows-latest` CI):
+
+```powershell
+powershell -NoProfile -Command "$errors = $null; [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path update.ps1).Path, [ref]$null, [ref]$errors); if ($errors.Count) { $errors | ForEach-Object { $_.Message }; exit 1 }"
+python -m pytest game/tests/unit/tools/test_updater_scripts.py game/tests/unit/tools/test_launch_scripts.py -q
+```
 
 ## Run Tests
 
@@ -173,12 +226,13 @@ Rules:
 
 | Job | Command |
 |-----|---------|
-| `static` | `python tools/dev.py verify` |
+| `static` | `python tools/dev.py verify` plus release build + `--verify` into `dist/` |
 | `unit-integration` | `python -m pytest game/tests/unit game/tests/integration -v --tb=short` |
 | `coverage` | `python tools/dev.py coverage` (branch coverage >= 95%) |
 | `multiplayer` | deterministic harness scenarios 01-05 (2-client + 6-client + failure/host-loss cases) |
 | `godot-tests` | imports assets, then `python tools/dev.py godot-test` (Godot 4.8 headless, GDScript suite) |
 | `net-smoke` | imports assets, then `python tools/dev.py net-smoke --auto` and `--auto --mode mission` (real ENet 2-process headless smoke) |
+| `windows-scripts` | `windows-latest`: PowerShell parse checks for `update.ps1`/`launch.ps1`/`install.ps1`, `csc.exe` compile check for `tools/installer/Installer.cs`, and script/release/QA/docs tool pytest files (includes Windows updater fixture rollback/fallback tests) |
 | `ci-required` | aggregate gate; passes only if all above pass |
 
 All jobs use `ubuntu-24.04`, Python 3.13, and `pip install -r tools/requirements.txt`.

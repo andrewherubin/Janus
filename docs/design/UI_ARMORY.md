@@ -1,10 +1,10 @@
 # Armory Screen
 
-**Status:** Design only - NOT implemented (Godot UI pending, M3)
+**Status:** Design target (historical M3 notes); Godot screen implemented in `game/src/ui/armory.gd` with `UITheme`/`MercenaryModelPreview` and tests (`tests/unit/ui_screens_revamp_test.gd`, `mercenary_ui_test.gd`, `contract_mission_binding_test.gd`). Equipment/inventory selection described below is still a planned gap (V1-063); see `docs/context/CURRENT_STATE.md`.
 
-> No Godot scenes or GDScript UI exist. The notes below are a design target,
-> not current code. Core roster/contract logic backing it is implemented in
-> `game/src/core/roster.py` and `game/src/core/contracts.py`.
+> The bullets below are the original design target. Current implemented
+> behavior is documented in `docs/context/CURRENT_STATE.md`; do not treat
+> planned equipment selection as implemented.
 
 ## Planned Scope
 

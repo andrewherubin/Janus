@@ -1,96 +1,345 @@
-# Janus Install (Windows)
+# Janus Playtest Guide (Windows Early Build)
 
-## Install (single EXE)
+**Current build:** `0.1.0-playtest.16` (`VERSION` file)
+**Status:** Early playtest slice; not feature-complete V1. See
+[`KNOWN_ISSUES.md`](KNOWN_ISSUES.md) for the canonical gap list and
+[`context/CURRENT_STATE.md`](context/CURRENT_STATE.md) for the source-of-truth
+implemented status.
 
-1. Run `site/Janus-Setup.exe` (Janus Setup).
-2. Choose install location (default: `%LOCALAPPDATA%\Janus\game`).
-3. The installer downloads game files and Godot 4.8 (if needed).
-4. Launch using the **Janus** desktop shortcut (or `Play Janus.cmd` in the install folder). The shortcut hands off to a hidden detached launcher, so no console/PowerShell window remains attached to the game; closing any unrelated terminal must not close Janus.
-5. On the boot screen, use **Check for Updates** first; **Update & Restart** is
-   enabled only when an update is found, and the game relaunches automatically
-   after updating.
+Janus is a local-only, co-op WWII mercenary extraction shooter built with
+Godot 4.8 (Forward+). Saves, logs, and diagnostics stay on your PC; there are
+no accounts, cloud storage, or telemetry.
 
-## What to test
+## Install and Update (Windows)
 
-- Branding: boot screen and Hub show the new Janus emblem; the Windows taskbar/window icon, desktop shortcut, and installer EXE show the matching gold double-face icon. Updates copy the icon to a content-hashed path and notify the shell so Windows cache cannot revert the desktop shortcut to an older emblem.
-- Boot -> Hub -> Armory -> Deploy/Mission -> Results -> Hub.
-- Boot updater: Check for Updates reports update status (no PowerShell/console
-  window visible while checking); Update & Restart stays disabled until an
-  update is found; during update, the boot progress bar advances through
-  fetching/downloading/extracting/applying/importing with stage text (and MB
-  progress during zip download); after updating the game relaunches
-  automatically with no console window left open. Also verify from an install
-  path with spaces and non-ASCII characters if possible.
-- Recruit/roster/save persistence (close and relaunch).
-- Movement feel: WASD ground acceleration/deceleration and crisp stops (no ice/slide drift),
-  Shift sprint while moving forward, reduced speed while strafing/backpedaling, stable
-  terrain/outer-bounds collisions while walking up and down elevation (no falling through
-  terrain or sliding through the +-512 m boundary), and distance-driven stride motion with
-  subtle fore-aft/lateral weight, accel/decel lean, small strafe roll/shift and turn
-  tilt that never delays aim; verify it stops bobbing against walls, in the air, while
-  paused/briefing and when dead/downed, and that ADS nearly removes the motion without
-  fighting weapon recoil/pitch/FOV.
-- Jump (Space): single grounded launch from the floor (and a short ~0.10 s coyote/buffer
-  window after leaving a ledge or just before landing), ~0.5 s airtime, no double jump,
-  and holding Space does not auto-repeat/bunny-hop. While crouched, jump stands and
-  launches only when headroom clears the standing capsule; under a low ceiling it stays
-  crouched. Landing restores ground acceleration/crouch/jump without bouncing on slopes
-  or terrain relief/embankments; jumping from briefing, pause, or downed/dead does
-  nothing (Space that dismisses the briefing does not also jump).
-- Crouch (hold Ctrl or C): smooth camera/collision drop, ~56% move speed, `CROUCH` stance
-  label appears, standing under a low ceiling stays crouched until headroom clears,
-  pause/briefing and death/respawn transitions restore stance cleanly; `SPRINT` appears
-  while sprinting; crouch transition also adds a small damped weight settle; briefing
-  controls text lists Space jump, Shift sprint and Ctrl/C crouch.
-- Mission objectives in sequence: capture, eliminate, extract; hold E to interact.
-- Shared 1 km battlefield: four mission sectors (village, hill strongpoint, rail
-  depot, woodland farmstead/bridge) on the deterministic elevation heightfield;
-  check each contract inserts/plays at a different sector with its own
-  elevation/weather/atmosphere, roads/fields/pond/creek/bridge conform to slopes,
-  spawns/objectives/extraction/enemies/props sit on terrain, and remote sectors
-  stay visible as grounded landmarks until approached and streamed in.
-- Downed/bleed-out/revive, fail/abort cases, permadeath and results flow.
-- Enter a mission and check grounded gunplay: no HUD aiming dot/crosshair is drawn at
-  hip or while aiming; hold RMB to raise each weapon's real metallic iron sights (or
-  the marksman scope's magnified circular overlay) centered on screen, hold LMB with
-  the machine gun for sustained fire (heavier climb/spread), tap pistols/rifles/shotgun,
-  hold RMB ADS for tighter spread/lower recoil, move/crouch (if supported) to compare
-  spread bloom; let recoil recover to the original aim. No viewmodel clipping through
-  the sight picture; MG carry handle should disappear only during ADS and return.
-- Projectile ballistics: verify no weapon deals damage on the trigger frame; bullets travel visibly as streaks and hits/impact FX/event-feed/kill text appear when the round arrives. Check pistol/shotgun rounds drop noticeably more than rifle/MG rounds at long range (aim high for 150 m+ pistol shots; shotgun 8 pellets spread and drop), MG streams sequential rounds, and walls/cover/ground stop projectiles. Each weapon should feel distinct in climb/bias/recovery and spread, and ADS reduces recoil/spread without changing the base mouse look.
-- Aim for enemy head, torso, arms and legs: verify headshots kill standard infantry reliably with long guns, limb hits deal less damage, armored sergeants can survive a low-roll headshot, walls/cover stop delayed projectiles, corpses/dead enemies ignore hits, only confirmed impacts flash the brief centered `X` hit marker (rust body / amber headshot), and hit-feed text reflects the zone.
-- Imported 3D visuals: player/ally/enemy models, view/world weapons, props,
-  objective/extraction landmarks, muzzle flash, reload/casings, hit FX.
-- Optional co-op (LAN, 2 PCs): Host/Join in Lobby, lock in, start mission,
-  objective/extract/fail sync, disconnect handling, and both players firing
-  (verify remote shots show moving tracers/impacts, damage/hit feedback matches
-  host, and rate/ammo/dead shooters cannot keep firing).
+### Install with the setup EXE
 
-## Known limitations (early build)
+1. Run `site/Janus-Setup.exe` (Janus Setup, rebuilt from
+   `tools/installer/Installer.cs`).
+2. Choose an install location (default: `%LOCALAPPDATA%\Janus\game`). Paths
+   with spaces or non-ASCII characters are supported; include that scenario
+   in manual QA when possible.
+3. The installer:
+   - looks up the current `VERSION` from the repository;
+   - prefers the checksum-verified versioned release package
+     (`Janus-<version>.zip` + `Janus-<version>.json` + `SHA256SUMS.txt`) when
+     that release has been published;
+   - falls back to the documented `main` archive (with a clear warning and
+     **no package checksum**) if no versioned release artifact exists yet;
+   - downloads Godot 4.8 if it is not already present;
+   - backs up existing game files before overwriting and restores them if an
+     apply fails;
+   - creates the **Janus** desktop shortcut (windowless
+     `wscript.exe launch.vbs` handoff) and `Play Janus.cmd` wrapper.
+4. Launch from the desktop shortcut or `Play Janus.cmd`. No console/PowerShell
+   window should remain attached to the game; closing an unrelated terminal
+   must not close Janus.
+5. The installer creates the desktop shortcut and refreshes its icon through
+   a content-hashed copy under `%LOCALAPPDATA%\Janus\icons` so Windows does not
+   keep an old cached emblem.
 
-- Playable content is the WWII mission set (4 contracts/sectors on one shared
-  1 km battlefield); other eras have data but no playable missions yet.
-- Co-op is real ENet LAN (no matchmaking/reconnect/full gameplay replication).
-  Automated headless ENet smoke passes; manual 2-PC LAN validation is pending.
-- Enemy AI is basic (chase/strafe/ranged/contact); no pathfinding/cover/squad tactics.
-- Character/weapon animation and environment polish are ongoing; per-weapon recoil/spread/bias, projectile speed/gravity/drop/drag/travel-time impacts (no hitscan damage), ADS sight-picture/scope-overlay readability, brief hit-marker visibility and TTK are implemented in data and automated tests, but physical-mouse feel, projectile readability, scope overlay and per-weapon TTK still need manual playtest tuning on reference hardware. Enemy return fire remains a simplified line-of-sight attack rather than projectile ballistics.
-- No audio/music/SFX or tutorial.
-- Living battlefield/mission redesign: 5 hotspots (4 sectors + crossroads), 20
-  squads / 60 rules combatants (12 rigged actors max 24 active within 205 m);
-  each mission uses a data-driven 14-defender local assault garrison, 2
-  objectives (`capture` after clearing local garrison -> `extract`), and an
-  optional hold-E defense of 3 waves (4/5/6) for +25% mission/player XP.
-  Ambient battle actors are visual/simulated background forces (not player
-  targets, do not damage the player); manual performance/LAN QA for the new
-  LOD/defense flows is still pending.
-- Updater hidden launch/status/timeout logic is covered by automated tests and
-  local marker/fixture probes; a full self-update + auto-relaunch against a real
-  installed copy still requires manual verification.
+### Update from the boot screen
+
+1. On the Boot screen, click **Check for Updates** first.
+   - The check runs asynchronously via hidden PowerShell (`update.ps1
+     -CheckOnly`), compares `VERSION` plus git commits for git installs, and
+     reports checking / up-to-date / update-available / error states.
+   - **Update & Restart** stays disabled until an update is available.
+   - The version line shows `VERSION` and the short git SHA when available.
+2. Click **Update & Restart** when enabled.
+   - Progress shows download MB/percent, extracting, verifying, applying, and
+     importing stages.
+   - If a versioned release asset is available, the updater downloads the ZIP
+     plus manifest and `SHA256SUMS.txt`, verifies the package and every
+     manifest file hash, backs up overwritten files, and restores the previous
+     files if applying or verifying fails. Failed updates report the error to
+     the boot screen.
+   - If no versioned release asset is available, git installs use
+     `git pull --ff-only` (no `git reset --hard`); zip installs or failed
+     pulls use the documented main-archive fallback with backup/rollback. The
+     fallback has **no archive checksum** and is clearly reported.
+   - Local changes in a git checkout cancel the update unless you explicitly
+     run `update.cmd -Force`; even then the updater never runs `git reset
+     --hard` and backs up overwritten files.
+   - After a successful update, the game relaunches automatically with no
+     visible console. If relaunch fails, the boot screen asks you to restart
+     manually.
+3. Local-only saves live outside the install folder (`%APPDATA%\Godot\app_userdata\Janus`)
+   and are never touched by the installer or updater.
+
+### Manual development install (optional)
+
+```powershell
+.\install.cmd
+```
+
+Creates `.venv`, installs `tools/requirements.txt` (`pytest`, `coverage`),
+runs static verification, and creates the windowless desktop shortcut.
+`update.cmd` runs `update.ps1` in a visible console for manual/dev updates.
+
+## Controls (default, not yet rebindable)
+
+| Input | Action |
+|---|---|
+| `W A S D` | Move (ground accel/decel, crouch and sprint modifiers) |
+| Mouse | Look / aim |
+| `Space` | Single grounded jump (coyote/buffer ~0.10 s; no double jump or hold-repeat; crouched jump needs headroom) |
+| `Shift` | Sprint forward (~6.3 m/s) |
+| Hold `Ctrl` or `C` | Crouch (~56% speed, lower camera/collision profile; standing requires headroom) |
+| `LMB` | Shoot (semi-auto tap; MG supports held automatic fire) |
+| `RMB` | Aim down sights / scope (tighter spread/lower recoil) |
+| `R` | Reload |
+| Hold `E` | Interact / capture / revive / extract |
+| `H` | Toggle HUD visibility (in mission) |
+| `Esc` | Pause / menu (in mission) |
+
+Not implemented yet: key rebinding, volume controls, FOV, resolution/vsync,
+graphics-quality toggles, subtitles, UI scale, reduced-motion and
+high-contrast options. Settings currently persist mouse sensitivity and
+fullscreen in the local profile.
+
+## First-run flow
+
+Boot -> Hub/recruit 3D mercenary -> Armory/contract/loadout -> Deploy ->
+mission briefing -> assault objectives (`capture` then `extract`) -> optional
+hold-`E` counterattack defense for +25% mission/player XP -> Results/debrief
+-> Hub/next contract. Four WWII contracts bind to four sectors of one shared
+1 km battlefield. Permadeath is permanent; saves are local-only.
+
+## Automated local QA
+
+Run these from the repository root. They need only local tools; no network,
+cloud, or telemetry is used.
+
+```bash
+python tools/dev.py verify
+python tools/dev.py test
+python tools/dev.py coverage
+python game/tests/harness/test_multiplayer.py
+python tools/playtest_check.py release --out-dir dist
+python tools/playtest_check.py release --out-dir dist --verify
+```
+
+With Godot 4.8 available (`GODOT_BIN` or `--godot <path>`):
+
+```bash
+python tools/dev.py godot-test
+python tools/dev.py net-smoke --auto
+python tools/dev.py net-smoke --auto --mode mission
+```
+
+Or run the combined local helper (it skips Godot gates with a clear `SKIP`
+when Godot is not found unless `--require-godot` is passed):
+
+```bash
+python tools/playtest_check.py checks
+python tools/playtest_check.py checks --godot "C:\path\to\Godot_v4.8-stable_win64_console.exe"
+python tools/playtest_check.py checks --skip-coverage --skip-godot
+python tools/playtest_check.py checklist
+```
+
+What the automated gates cover: Python compile/architecture/content
+guardrails, pytest unit/integration suites, Python `game/src` branch coverage
+(>=95%), deterministic 5-scenario multiplayer harness, release
+build/verify manifest+checksums, GDScript suite, and headless ENet lobby +
+mission smokes. They do **not** replace the manual checks below (GPU visuals,
+physical mouse feel, listening QA, 2-PC LAN, and clean-PC install/update
+smoke).
+
+## Local saves, backups, and diagnostics
+
+Paths (local only):
+
+- Godot client saves/logs: `%APPDATA%\Godot\app_userdata\Janus`
+  (`user://`; e.g. `save.json`, `journal.json`, `save.json.bak.*` backups,
+  `update-check.json` / `update-status.json` updater status files,
+  `launcher-refresh.txt`).
+- Python core save default: `%USERPROFILE%\.janus` (`JANUS_SAVE_DIR` override;
+  `save.json`, `journal.json`, `save.bak.*`).
+- Release artifacts: `dist/` (gitignored) produced by
+  `tools/build_release.py`.
+
+Diagnostics and recovery (inspect is read-only; recovery preserves the
+corrupt file):
+
+```bash
+# Inspect the default Godot save folder (or pass --save-dir <path>)
+python tools/playtest_check.py save
+python tools/playtest_check.py save --save-dir "%APPDATA%\Godot\app_userdata\Janus" --json
+
+# Export a local copy for a bug report / before manual edits
+python tools/playtest_check.py save --save-dir "%APPDATA%\Godot\app_userdata\Janus" --backup-out "%TEMP%\janus-save-backup"
+
+# If save.json is corrupt and a valid backup exists, restore it and keep
+# the corrupt file as save.json.corrupt-<timestamp>
+python tools/playtest_check.py save --save-dir "%APPDATA%\Godot\app_userdata\Janus" --recover
+```
+
+The Godot client also attempts automatic recovery from its newest valid backup
+on load failure and reports recovery/default fallback in its local log. If
+both save and backups are invalid, remove or rename `save.json` to start a
+fresh profile (back up the folder first). Never edit saves while the game is
+running.
+
+## Manual QA checklists
+
+These items cannot be fully automated and need a human pass. Record build
+`VERSION`/SHA and steps with any failure.
+
+### 1. Boot / menu / mouse and focus
+
+- [ ] Boot -> Hub -> Armory -> Lobby -> Mission -> Results -> Settings -> Boot
+      navigation works with mouse and keyboard; no dead ends; initial focus
+      lands on the primary action.
+- [ ] Window title/icon, desktop shortcut, and taskbar icon show the Janus
+      emblem; no console/PowerShell window appears during normal launch.
+- [ ] In mission, mouse is captured; `Esc` releases it for pause/menu; closing
+      and returning restores capture without stuck input/camera.
+- [ ] Briefing dismisses with click/Enter/Space; that Space press does not
+      also trigger a jump.
+- [ ] `H` hides/shows HUD; HUD remains readable at 1280x720, 1600x900, and
+      1920x1080 without clipping into markers.
+- [ ] Settings: mouse sensitivity and fullscreen toggle/save persist across
+      relaunch; unsaved status is clear. (Missing volume/rebinding/FOV/etc.
+      are known gaps, not regressions.)
+
+### 2. Movement, combat, and mission loop
+
+- [ ] WASD ground acceleration/deceleration feels crisp (no ice-slide drift);
+      Shift sprint only while moving forward; crouch/stand transitions are
+      smooth with no ceiling clipping; Space single jump obeys coyote/buffer,
+      no bunny-hop, crouched jump under a low ceiling stays crouched.
+- [ ] Collision on the elevation heightfield and `±512 m` boundary is stable
+      while walking up/down slopes and embankments; no falling through terrain
+      or crossing the boundary.
+- [ ] No permanent hip/ADS reticle dot; RMB raises each weapon's iron sights
+      (or marksman scope overlay) aligned with the center; no viewmodel
+      clipping; MG carry handle hides only during ADS and returns.
+- [ ] Projectile trails/impacts appear at travel time (not the trigger frame);
+      pistol/shotgun drop more than rifle/MG at range; walls/cover/ground stop
+      shots; shotgun fires 8 pellets; MG fires sequential rounds while held;
+      reload cancels pending shots; sprint-to-fire delay behaves.
+- [ ] Head/torso/arm/leg hits produce distinct damage/feedback; headshots kill
+      standard infantry reliably; armored sergeants can survive low-roll
+      headshots; only confirmed impacts flash the brief hit marker; event feed
+      reflects zone kills. (Enemy return fire is telegraphed deterministic
+      accuracy/bursts, not projectile simulation — known limitation.)
+- [ ] Each of the 4 contracts picks its own sector/weather; objectives are
+      `capture` (clear local garrison + hold E) then `extract`; optional
+      counterattack defense (3 waves) is host-authoritative and grants +25%
+      mission/player XP when fully repelled; early extraction forfeits it.
+- [ ] Downed/bleed-out/revive, fail/abort, permadeath pruning, Results reward
+      breakdown/XP level-ups/unlocks, and Hub/Armory persistence across
+      relaunch behave truthfully. (Support-only paid revive parity and
+      equipment economy are incomplete — known gap.)
+- [ ] All four sectors/weather presets render as distinct places; roads,
+      fields, water, bridges, buildings/interiors, props, spawns, objectives,
+      extraction, and markers sit on the terrain; remote sectors stream in on
+      approach. Check reference-hardware visuals separately (below).
+
+### 3. Installer and updater (clean Windows PC if possible)
+
+- [ ] `site/Janus-Setup.exe` installs on a clean machine/VM, installs Godot
+      4.8 if needed, creates the desktop shortcut, and launches with no
+      console. Note whether it used a verified versioned release artifact or
+      the main-archive fallback.
+- [ ] Repeat in an install path with spaces and non-ASCII characters.
+- [ ] `Check for Updates` shows checking/up-to-date/available/error states
+      without freezing; `Update & Restart` stays disabled until update exists.
+- [ ] Apply an update (published release asset when available; otherwise
+      documented fallback): progress reaches 100%, files update, assets import,
+      game auto-relaunches with no console, and an open save/roster survives.
+- [ ] Failure/rollback: simulate offline/slow network and a blocked/corrupt
+      artifact if practical; update reports an error, leaves previous files
+      usable, and never runs `git reset --hard`.
+- [ ] Refresh shortcut/icon after updating the emblem; no stale icon.
+
+### 4. Saves / diagnostics / recovery
+
+- [ ] Recruit/save/relaunch preserves roster, active merc, XP/level,
+      specializations, journal, settings, and contracts; saves are only under
+      `%APPDATA%\Godot\app_userdata\Janus`.
+- [ ] Corrupt `save.json` intentionally (after backing up) and launch: the
+      game recovers from the newest valid backup or falls back with a clear
+      log message; `python tools/playtest_check.py save --recover` works on a
+      copy and preserves `save.json.corrupt-*`.
+- [ ] Run `python tools/playtest_check.py save --json` and
+      `--backup-out`; verify the report matches the actual files and contains
+      no network/telemetry behavior.
+
+### 5. 2-PC LAN co-op (manual sign-off required)
+
+- [ ] Two physical PCs on the same LAN run the same `VERSION`: host session,
+      join by host IP/port 7000, both lock in, host starts.
+- [ ] Host sees copyable address; both see player list/ready/version chips;
+      wrong-version client and a post-start late join are rejected with clear
+      errors without breaking the existing session.
+- [ ] Both load the same contract/sector; movement/yaw, enemy damage/death,
+      objectives, extraction, fail/abort, and Results stay consistent with no
+      split-brain.
+- [ ] Client cannot deal damage/complete objectives/extract/revive when
+      dead/out-of-range/lying about state; host validation rejects bad input.
+- [ ] Disconnect a client mid-mission and close the host: surviving side
+      returns safely/aborts without hang; no duplicate rewards. Mid-mission
+      reconnect is documented as unsupported (not a failure if clearly
+      rejected).
+- [ ] Record PCs/OS/network/result in the `docs/context/NET_SMOKE.md` sign-off
+      section (currently pending).
+
+### 6. Reference GPU performance and visuals
+
+Reference target from ADR-0003: 4-core ~3.0 GHz CPU, 8 GB RAM,
+GTX 1050 2 GB / Intel Iris Xe class or better, 1920x1080, 60 fps average with
+no sustained drops below 30 fps during peak ambient battle/FX. This has not
+been measured yet.
+
+- [ ] Record hardware/driver/build, renderer Forward+ (Vulkan), and resolution.
+- [ ] Measure FPS/frame-time entering each of the four sectors, during heavy
+      ambient battle/counterattack waves, rain/weather presets, and inside
+      enterable buildings; note dips and load/startup time (target <30 s on
+      SSD excluding first import).
+- [ ] Visual review: grounded muted palette, terrain/elevation seams, roads/
+      fields/water conforming to terrain, building interiors/doorways,
+      character/weapon hand placement, weather/sky/fog, markers/HUD readability
+      at 1080p. No flat blockout/neon placeholders on hero surfaces.
+- [ ] Note any GPU crash/driver issue or memory growth during a 15-30 minute
+      soak session. (Automated long-session soak/memory checks are not yet
+      implemented.)
+
+### 7. Accessibility and compatibility
+
+- [ ] Keyboard focus order and visible focus rings work on all menus;
+      controls work without mouse where supported.
+- [ ] HUD/text contrast is readable at 1280x720 and 1920x1080, including
+      low-health vignette, hit markers, and event feed.
+- [ ] Windowed/fullscreen toggle behaves on the target monitor (including
+      alt-tab/focus loss); 16:9 aspect is supported.
+- [ ] Colorblind/reduced-motion/subtitle/UI-scale options are **not
+      implemented** in this build; record any additional readability issue
+      with a screenshot.
+
+### 8. Listening QA (audio; blocked until audio lands)
+
+No audio/music/SFX is present in this build. Once implemented, run a
+listening pass for weapon fire/reload/empty, footsteps/movement/landing,
+surface impacts, enemy fire/aim cues, ambient war soundscape, music
+transitions, radio/command barks with subtitles, UI sounds, spatial
+panning/attenuation, clipping, ducking, and volume/mute persistence. Until
+then, verify there are no placeholder/error audio warnings in the log and note
+"audio absent (known gap)" in playtest results.
 
 ## Bug reports
 
 Please include:
-- What you did
-- What happened / expected
-- Screenshot/video if possible
-- `user://` logs/save location (`%APPDATA%\Godot\app_userdata\Janus`)
+
+- Build `VERSION` and short git SHA (shown on Boot screen and in `VERSION`).
+- What you did (solo or LAN; mission/sector; controls/settings).
+- What happened vs expected; screenshots/video if possible.
+- Save/local diagnostics path and contents when relevant:
+  `%APPDATA%\Godot\app_userdata\Janus` (or output of
+  `python tools/playtest_check.py save --json` / `--backup-out <dir>`).
+- Whether the issue reproduces after relaunch and whether it happened in LAN
+  co-op (include host/client roles and connection state).
+
+Do not attach personal/account data — the game does not collect accounts,
+cloud saves, or telemetry.
