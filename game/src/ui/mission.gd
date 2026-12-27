@@ -250,6 +250,8 @@ var _objective_progress_index := -1
 var _reinforcement_wave_spawned := false
 var _battlefield = null
 var _garrison_enemy_indices: Array[int] = []
+var _objective_enemy_indices: Array = []
+var _defend_progress: Dictionary = {}
 var _defense_initialized := false
 var _defense_phase := "none"
 var _defense_waves: Array = []
@@ -370,7 +372,7 @@ func _ready() -> void:
 		else:
 			_send_merc_registration()
 			rpc_id(1, "_request_snapshot")
-	_hit_feedback = "Briefing: seize the position, extract immediately or hold it for a bonus."
+	_hit_feedback = "Briefing: move out from the forward camp and complete the objective chain before extraction."
 	_build_briefing_overlay()
 	_setup_audio()
 	_apply_mouse_mode()
@@ -643,6 +645,7 @@ func _physics_process(delta: float) -> void:
 			_play_audio("bolt_cycle")
 			_notify_feedback("Reloaded.", MissionHudScript.COLOR_MUTED)
 	_update_objective_interaction(delta)
+	_update_defend_objectives(delta)
 	_update_feedback_fx(delta)
 	var controls_enabled := not _pause_active
 	var on_floor := _player.is_on_floor()
@@ -3955,6 +3958,27 @@ func _build_post_process(_palette: Dictionary) -> void:
 	_post_layer.add_child(_post_rect)
 
 
+func _mission_avoid_zones(obj_margin: float, camp_margin: float, enemy_margin: float = 2.5, layout: Dictionary = {}) -> Array:
+	var zones: Array = []
+	if layout.is_empty() and _layout.is_empty():
+		return zones
+	var resolved := _layout_or_resolve(layout)
+	var camp_center: Vector3 = resolved.get("camp_center", Vector3.ZERO)
+	zones.append([Vector3(camp_center.x, 0.0, camp_center.z), float(resolved.get("camp_radius", 22.0)) + camp_margin])
+	for raw_meta in resolved.get("mission_objectives", []):
+		if typeof(raw_meta) != TYPE_DICTIONARY:
+			continue
+		var meta: Dictionary = raw_meta
+		if str(meta.get("kind", "")) == "extract":
+			continue
+		var pos: Vector3 = meta.get("position", Vector3.ZERO)
+		zones.append([Vector3(pos.x, 0.0, pos.z), float(meta.get("radius", 10.0)) + obj_margin])
+		for raw_enemy in meta.get("enemy_positions", []):
+			var ep: Vector3 = raw_enemy
+			zones.append([Vector3(ep.x, 0.0, ep.z), 2.0 + enemy_margin])
+	return zones
+
+
 func _site_key_zones(site: Dictionary) -> Array:
 	var zones: Array = []
 	var staging: Vector3 = site.get("staging_center", Vector3.ZERO)
@@ -3973,6 +3997,8 @@ func _site_key_zones(site: Dictionary) -> Array:
 	for raw_pos in site.get("reinforcement_spawns", []):
 		var p4: Vector3 = raw_pos
 		zones.append([Vector3(p4.x, 0.0, p4.z), 1.2])
+	if not _layout.is_empty() and str(site.get("id", "")) == str(_layout.get("site_id", "")):
+		zones.append_array(_mission_avoid_zones(3.0, 2.0, 2.0))
 	return zones
 
 
@@ -4657,44 +4683,370 @@ func _update_world_streaming() -> void:
 		_refresh_site_visibility(player_pos, active_id)
 
 
+func _camp_local_point(anchor: Vector3, forward: Vector2, right: Vector2, lateral: float, depth: float) -> Vector3:
+	return Vector3(
+		anchor.x + right.x * lateral + forward.x * depth,
+		0.0,
+		anchor.z + right.y * lateral + forward.y * depth
+	)
+
+
+func _camp_point_allowed(layout: Dictionary, anchor: Vector3, pos: Vector3, footprint: float, placed: Array) -> bool:
+	if not is_finite(pos.x) or not is_finite(pos.z):
+		return false
+	if absf(pos.x) > _map_half_extent - 4.0 or absf(pos.z) > _map_half_extent - 4.0:
+		return false
+	if _road_clearance(pos, layout) < footprint + 1.0:
+		return false
+	if _inside_pond(pos.x, pos.z, footprint + 1.6, layout):
+		return false
+	if _creek_distance(pos.x, pos.z, layout) < footprint + 2.2:
+		return false
+	if _flat_distance_2d(pos, anchor) < footprint + 8.4:
+		return false
+	for raw_item in placed:
+		var item: Dictionary = raw_item
+		var other: Vector3 = item.get("pos", Vector3.ZERO)
+		if _flat_distance_2d(pos, other) < footprint + float(item.get("footprint", 1.0)) + 0.45:
+			return false
+	return true
+
+
+func _camp_reserve(placed: Array, pos: Vector3, footprint: float) -> void:
+	placed.append({"pos": pos, "footprint": footprint})
+
+
+func _add_camp_prop_item(
+	site: Dictionary, layout: Dictionary, anchor: Vector3, forward: Vector2, right: Vector2,
+	placed: Array, model_name: String, lateral: float, depth: float, size: Vector3,
+	yaw_offset: float, color: Color, scale_v: Vector3 = Vector3.ONE
+) -> StaticBody3D:
+	var pos := _camp_local_point(anchor, forward, right, lateral, depth)
+	var footprint := maxf(size.x, maxf(size.z, 0.4)) * 0.5
+	if not _camp_point_allowed(layout, anchor, pos, footprint, placed):
+		return null
+	var camp_yaw := rad_to_deg(atan2(forward.x, forward.y))
+	var body := _add_prop(model_name, Vector3(pos.x, 0.0, pos.z), size, camp_yaw + yaw_offset, color, true, scale_v)
+	if body != null:
+		body.name = "CampProp_%s_%d" % [model_name, placed.size()]
+	_camp_reserve(placed, pos, footprint)
+	return body
+
+
+func _camp_structure_allowed(layout: Dictionary, anchor: Vector3, forward: Vector2, right: Vector2, placed: Array, lateral: float, depth: float, footprint: float) -> Vector3:
+	var pos := _camp_local_point(anchor, forward, right, lateral, depth)
+	if not _camp_point_allowed(layout, anchor, pos, footprint, placed):
+		return Vector3(1.0e9, 1.0e9, 1.0e9)
+	return pos
+
+
+func _camp_tent(
+	node_name: String, pos: Vector3, yaw_deg: float, size: Vector3, canvas_color: Color, with_medical_cross: bool = false
+) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = node_name
+	body.position = Vector3(pos.x, _terrain_height(pos.x, pos.z), pos.z)
+	body.rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
+	add_child(body)
+	var canvas := _triplanar_environment_material("fabric", canvas_color, 0.95, 0.94)
+	var canvas_dark := _triplanar_environment_material("fabric", canvas_color.darkened(0.18), 0.95, 0.95)
+	var wood := _triplanar_environment_material("wood", Color(0.30, 0.23, 0.15, 1.0), 0.8, 0.9)
+	var white := _triplanar_environment_material("fabric", Color(0.82, 0.80, 0.72, 1.0), 1.0, 0.92)
+	var w := size.x
+	var d := size.z
+	var h := size.y
+	var slope := sqrt(pow(w * 0.5, 2.0) + pow(h * 0.56, 2.0))
+	var angle := rad_to_deg(atan2(h * 0.56, w * 0.5))
+	_append_box_piece(body, Vector3(-w * 0.24, h * 0.70, 0.0), Vector3(slope, 0.11, d), canvas, Vector3(0.0, 0.0, angle), true, true)
+	_append_box_piece(body, Vector3(w * 0.24, h * 0.70, 0.0), Vector3(slope, 0.11, d), canvas, Vector3(0.0, 0.0, -angle), true, true)
+	_append_box_piece(body, Vector3(-w * 0.47, h * 0.25, 0.0), Vector3(0.08, h * 0.50, d * 0.92), canvas_dark, Vector3.ZERO, false, true)
+	_append_box_piece(body, Vector3(w * 0.47, h * 0.25, 0.0), Vector3(0.08, h * 0.50, d * 0.92), canvas_dark, Vector3.ZERO, false, true)
+	_append_box_piece(body, Vector3(0.0, h * 0.30, -d * 0.48), Vector3(w * 0.86, h * 0.60, 0.08), canvas_dark, Vector3.ZERO, true, true)
+	_append_box_piece(body, Vector3(-w * 0.32, h * 0.28, d * 0.48), Vector3(w * 0.32, h * 0.56, 0.07), canvas_dark, Vector3(0.0, 24.0, 0.0), false, true)
+	_append_box_piece(body, Vector3(w * 0.32, h * 0.28, d * 0.48), Vector3(w * 0.32, h * 0.56, 0.07), canvas_dark, Vector3(0.0, -24.0, 0.0), false, true)
+	_append_box_piece(body, Vector3(0.0, h * 0.28, d * 0.47), Vector3(w * 0.30, h * 0.56, 0.05), _shared_material(Color(0.10, 0.11, 0.09, 1.0), 0.96), Vector3.ZERO, false, false)
+	_append_cyl_piece(body, Vector3(0.0, h * 0.93, 0.0), 0.055, d + 0.5, wood, Vector3(90.0, 0.0, 0.0), false, true, 8)
+	_append_cyl_piece(body, Vector3(0.0, h * 0.50, d * 0.52), 0.05, h * 1.02, wood, Vector3.ZERO, false, true, 8)
+	_append_cyl_piece(body, Vector3(0.0, h * 0.50, -d * 0.52), 0.05, h * 1.02, wood, Vector3.ZERO, false, true, 8)
+	if with_medical_cross:
+		var c1 := _append_box_piece(body, Vector3(w * 0.50, h * 0.48, 0.0), Vector3(0.05, 0.55, 0.18), white, Vector3.ZERO, false, false)
+		c1.name = "MedicalCrossVertical"
+		var c2 := _append_box_piece(body, Vector3(w * 0.50, h * 0.48, 0.0), Vector3(0.05, 0.18, 0.55), white, Vector3.ZERO, false, false)
+		c2.name = "MedicalCrossHorizontal"
+	return body
+
+
+func _camp_vehicle(node_name: String, pos: Vector3, yaw_deg: float, jeep: bool = false) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = node_name
+	body.position = Vector3(pos.x, _terrain_height(pos.x, pos.z), pos.z)
+	body.rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
+	add_child(body)
+	var olive := _triplanar_environment_material("metal", Color(0.27, 0.31, 0.22, 1.0), 0.8, 0.82, 0.28)
+	var canvas := _triplanar_environment_material("fabric", Color(0.33, 0.35, 0.25, 1.0), 0.95, 0.93)
+	var dark := _triplanar_environment_material("metal", Color(0.15, 0.15, 0.14, 1.0), 0.9, 0.86, 0.2)
+	var length := 3.4 if jeep else 4.7
+	var width := 1.85 if jeep else 2.25
+	_append_box_piece(body, Vector3(0.0, 0.82, 0.0), Vector3(width, 0.52, length), olive, Vector3.ZERO, true, true)
+	_append_box_piece(body, Vector3(0.0, 1.40, length * 0.20), Vector3(width * 0.88, 0.72, length * 0.34), olive, Vector3.ZERO, true, true)
+	_append_box_piece(body, Vector3(0.0, 1.32, length * 0.42), Vector3(width * 0.82, 0.42, length * 0.20), olive, Vector3.ZERO, true, true)
+	if not jeep:
+		_append_box_piece(body, Vector3(0.0, 1.78, -length * 0.20), Vector3(width * 0.94, 1.24, length * 0.48), canvas, Vector3.ZERO, true, true)
+	else:
+		_append_box_piece(body, Vector3(0.0, 1.58, -length * 0.18), Vector3(width * 0.88, 0.08, length * 0.38), canvas, Vector3.ZERO, false, true)
+		_append_box_piece(body, Vector3(-width * 0.42, 1.55, -length * 0.18), Vector3(0.07, 0.42, length * 0.38), olive, Vector3.ZERO, false, true)
+		_append_box_piece(body, Vector3(width * 0.42, 1.55, -length * 0.18), Vector3(0.07, 0.42, length * 0.38), olive, Vector3.ZERO, false, true)
+	for wz in [-length * 0.31, length * 0.31]:
+		for wx in [-width * 0.52, width * 0.52]:
+			_append_cyl_piece(body, Vector3(wx, 0.48, wz), 0.45, 0.30, dark, Vector3(0.0, 0.0, 90.0), false, true, 12)
+	return body
+
+
+func _camp_mortar(node_name: String, pos: Vector3, yaw_deg: float) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = node_name
+	body.position = Vector3(pos.x, _terrain_height(pos.x, pos.z), pos.z)
+	body.rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
+	add_child(body)
+	var metal := _triplanar_environment_material("metal", Color(0.22, 0.23, 0.21, 1.0), 0.9, 0.8, 0.35)
+	var wood := _triplanar_environment_material("wood", Color(0.31, 0.24, 0.16, 1.0), 0.8, 0.9)
+	_append_cyl_piece(body, Vector3(0.0, 0.10, 0.0), 0.48, 0.16, metal, Vector3.ZERO, true, true, 14)
+	_append_cyl_piece(body, Vector3(0.0, 0.76, 0.14), 0.085, 1.45, metal, Vector3(-42.0, 0.0, 0.0), true, true, 10)
+	_append_cyl_piece(body, Vector3(-0.34, 0.55, 0.16), 0.035, 1.05, metal, Vector3(0.0, 0.0, 26.0), false, true, 8)
+	_append_cyl_piece(body, Vector3(0.34, 0.55, 0.16), 0.035, 1.05, metal, Vector3(0.0, 0.0, -26.0), false, true, 8)
+	_append_box_piece(body, Vector3(0.0, 0.22, -0.34), Vector3(0.32, 0.16, 0.38), wood, Vector3.ZERO, false, true)
+	_append_box_piece(body, Vector3(0.0, 0.20, 0.38), Vector3(0.32, 0.16, 0.38), wood, Vector3.ZERO, false, true)
+	return body
+
+
+func _camp_weapons_rack(node_name: String, pos: Vector3, yaw_deg: float) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = node_name
+	body.position = Vector3(pos.x, _terrain_height(pos.x, pos.z), pos.z)
+	body.rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
+	add_child(body)
+	var wood := _triplanar_environment_material("wood", Color(0.30, 0.23, 0.15, 1.0), 0.8, 0.9)
+	_append_box_piece(body, Vector3(-1.25, 0.76, 0.0), Vector3(0.10, 1.52, 0.10), wood, Vector3.ZERO, true, true)
+	_append_box_piece(body, Vector3(1.25, 0.76, 0.0), Vector3(0.10, 1.52, 0.10), wood, Vector3.ZERO, true, true)
+	_append_box_piece(body, Vector3(0.0, 0.48, 0.0), Vector3(2.65, 0.09, 0.36), wood, Vector3.ZERO, true, true)
+	_append_box_piece(body, Vector3(0.0, 1.42, 0.0), Vector3(2.65, 0.08, 0.12), wood, Vector3.ZERO, true, true)
+	for i in range(3):
+		_add_model_instance(body, "rifle_m24", Vector3(-0.72 + float(i) * 0.72, 0.92, -0.16), Vector3(-72.0, 0.0, 5.0 - float(i) * 4.0), Vector3(0.86, 0.86, 0.86))
+	return body
+
+
+func _add_camp_npc(index: int, pos: Vector3, yaw_deg: float, gun_id: String) -> Node3D:
+	var node := Node3D.new()
+	node.name = "CampAlly_%d" % index
+	node.position = Vector3(pos.x, _terrain_height(pos.x, pos.z) + 0.82, pos.z)
+	node.rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
+	add_child(node)
+	var visual := _build_character_visual(node, "ally", gun_id, false, Vector3(0.95, 0.95, 0.95), 0.0, null, "", true)
+	if not bool(visual.get("use_models", false)):
+		var mesh := _prepared_model_mesh("soldier_ally")
+		if mesh != null:
+			var fallback := MeshInstance3D.new()
+			fallback.mesh = mesh
+			fallback.position = Vector3(0.0, -0.82, 0.0)
+			fallback.scale = Vector3(0.95, 0.95, 0.95)
+			node.add_child(fallback)
+	return node
+
+
 func _build_staging_cluster(site: Dictionary, palette: Dictionary, layout: Dictionary) -> void:
-	var anchor: Vector3 = site.get("staging_center", Vector3.ZERO)
+	var anchor: Vector3 = layout.get("camp_center", site.get("staging_center", Vector3.ZERO))
+	var site_center: Vector3 = site.get("center", anchor + Vector3(0.0, 0.0, 1.0))
+	var forward := Vector2(site_center.x - anchor.x, site_center.z - anchor.z)
+	if forward.length() < 1.0:
+		forward = Vector2(0.0, 1.0)
+	forward = forward.normalized()
+	var right := Vector2(-forward.y, forward.x)
+	var camp_yaw := rad_to_deg(atan2(forward.x, forward.y))
+	var camp_radius := float(layout.get("camp_radius", 22.0))
+	var camp_label := str(layout.get("camp_label", site.get("staging_label", "ALLIED FORWARD CAMP")))
 	var dirt: Color = palette["dirt"]
-	_add_site_patch(anchor, Vector2(32.0, 22.0), 0.0, (dirt as Color).darkened(0.05), 0.017, "ground_dirt")
-	var post := _add_site_prop_anchor(site, layout, anchor, "telegraph_pole", Vector3(-5.4, 0.0, -3.8), Vector3(0.22, 2.9, 0.22), 0.0, Color(0.30, 0.22, 0.14, 1.0), true, Vector3(0.45, 0.4, 0.45))
-	if post != null:
-		var sign := Label3D.new()
-		sign.name = "StagingSign"
-		sign.text = "%s (WWII)\n%s\n%s" % [str(site.get("staging_label", "STAGING AREA")).to_upper(), str(site.get("name", "")), str(site.get("setting", ""))]
-		sign.position = Vector3(anchor.x - 5.4, _terrain_height(anchor.x - 5.4, anchor.z - 3.6) + 2.6, anchor.z - 3.6)
-		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		sign.modulate = Color(0.92, 0.89, 0.75, 1.0)
-		add_child(sign)
-	_add_world_flag(Vector3(anchor.x - 8.6, 0.0, anchor.z + 2.6), 0.0)
-	var items := [
-		["hut", Vector3(-13.0, 0, -1.8), Vector3(3.3, 2.9, 2.8), 26.0, Color(0.32, 0.30, 0.25, 1.0), Vector3(1.18, 1.28, 1.2)],
-		["radio", Vector3(-10.0, 0, 2.2), Vector3(1.05, 1.35, 0.75), 14.0, Color(0.30, 0.34, 0.26, 1.0), Vector3(1.0, 1.05, 1.0)],
-		["sandbag", Vector3(-6.4, 0, 2.8), Vector3(0.95, 0.95, 2.3), 72.0, Color(0.36, 0.35, 0.29, 1.0), Vector3.ONE],
-		["sandbag", Vector3(7.6, 0, 2.6), Vector3(0.95, 0.95, 2.3), -66.0, Color(0.36, 0.35, 0.29, 1.0), Vector3.ONE],
-		["sandbag", Vector3(8.0, 0, -3.2), Vector3(2.3, 0.95, 0.9), 8.0, Color(0.36, 0.35, 0.29, 1.0), Vector3.ONE],
-		["crate", Vector3(7.8, 0, 0.2), Vector3(1.4, 1.15, 1.1), 18.0, Color(0.38, 0.34, 0.28, 1.0), Vector3(1.2, 1.15, 1.15)],
-		["crate", Vector3(8.8, 0, -0.8), Vector3(0.96, 0.74, 0.78), -22.0, Color(0.36, 0.31, 0.23, 1.0), Vector3(0.82, 0.78, 0.78)],
-		["barrel", Vector3(-5.6, 0, -2.0), Vector3(0.68, 1.0, 0.68), 12.0, Color(0.25, 0.28, 0.22, 1.0), Vector3.ONE],
-		["barrel", Vector3(-6.3, 0, -2.6), Vector3(0.68, 1.0, 0.68), -30.0, Color(0.25, 0.28, 0.22, 1.0), Vector3.ONE],
-		["crate", Vector3(-7.6, 0, -3.2), Vector3(1.2, 0.95, 0.95), 8.0, Color(0.38, 0.34, 0.28, 1.0), Vector3.ONE],
-		["telegraph_pole", Vector3(-11.4, 0, 4.2), Vector3(0.5, 7.2, 0.5), 16.0, Color(0.30, 0.24, 0.18, 1.0), Vector3(0.95, 0.92, 0.95)],
-		["haystack", Vector3(13.6, 0, 4.0), Vector3(2.5, 2.9, 2.5), 12.0, Color(0.44, 0.37, 0.24, 1.0), Vector3.ONE],
-		["cart", Vector3(12.6, 0, -6.8), Vector3(2.0, 1.9, 3.0), -38.0, Color(0.32, 0.23, 0.15, 1.0), Vector3.ONE],
-		["stone_wall", Vector3(-10.8, 0, 7.6), Vector3(3.8, 1.15, 0.7), 8.0, Color(0.38, 0.37, 0.34, 1.0), Vector3.ONE],
-		["stone_wall", Vector3(-14.8, 0, 6.8), Vector3(3.8, 1.15, 0.7), 14.0, Color(0.38, 0.37, 0.34, 1.0), Vector3.ONE],
-		["stone_wall", Vector3(11.2, 0, 7.8), Vector3(3.8, 1.15, 0.7), -9.0, Color(0.38, 0.37, 0.34, 1.0), Vector3.ONE],
-		["hedgerow", Vector3(-14.8, 0, -9.2), Vector3(4.0, 1.65, 1.3), 12.0, Color(0.18, 0.24, 0.16, 1.0), Vector3.ONE],
-		["rubble_pile", Vector3(9.6, 0, -8.8), Vector3(2.4, 0.8, 1.6), -20.0, Color(0.36, 0.30, 0.24, 1.0), Vector3.ONE],
-		["fence", Vector3(3.2, 0, 5.8), Vector3(3.3, 1.2, 0.32), 3.0, Color(0.36, 0.28, 0.18, 1.0), Vector3.ONE],
+	_add_site_patch(anchor, Vector2(camp_radius * 2.0 + 2.0, camp_radius * 1.7 + 2.0), 0.0, (dirt as Color).darkened(0.06), 0.017, "ground_dirt")
+	_add_site_patch(anchor, Vector2(camp_radius * 1.35, camp_radius * 1.15), 0.0, (dirt as Color).darkened(0.02), 0.019, "ground_dirt")
+	var placed: Array = []
+
+	# Canvas tents: command, medical, two squad tents.
+	var tent_specs := [
+		["CampTent_Command", -13.5, 5.5, Vector3(4.8, 2.35, 4.4), Color(0.33, 0.35, 0.26, 1.0), false],
+		["CampTent_Medical", -13.8, -6.0, Vector3(4.5, 2.25, 4.1), Color(0.54, 0.53, 0.44, 1.0), true],
+		["CampTent_SquadA", 13.5, 5.5, Vector3(4.6, 2.25, 4.2), Color(0.34, 0.36, 0.26, 1.0), false],
+		["CampTent_SquadB", 14.0, -5.0, Vector3(4.4, 2.20, 4.0), Color(0.31, 0.33, 0.25, 1.0), false],
 	]
-	for item in items:
-		_add_site_prop_anchor(site, layout, anchor, str(item[0]), item[1], item[2], float(item[3]), item[4], true, item[5])
-	_add_lamp_post(Vector3(anchor.x - 4.6, 0, anchor.z - 5.4), Color(1.0, 0.74, 0.44, 1.0), 1.1, 10.0)
+	for raw_tent in tent_specs:
+		var spec: Array = raw_tent
+		var footprint := Vector2(float((spec[3] as Vector3).x), float((spec[3] as Vector3).z)).length() * 0.5
+		var tent_pos := _camp_structure_allowed(layout, anchor, forward, right, placed, float(spec[1]), float(spec[2]), footprint)
+		if tent_pos == Vector3(1.0e9, 1.0e9, 1.0e9):
+			continue
+		var tent_yaw := camp_yaw + (90.0 if (spec[0] as String) == "CampTent_Command" else (-90.0 if (spec[0] as String) == "CampTent_Medical" else 0.0))
+		_camp_tent(str(spec[0]), tent_pos, tent_yaw, spec[3], spec[4], bool(spec[5]))
+		_camp_reserve(placed, tent_pos, footprint)
+		if bool(spec[5]):
+			var aid_label := Label3D.new()
+			aid_label.name = "AidStationLabel"
+			aid_label.text = "AID STATION"
+			aid_label.position = Vector3(tent_pos.x, _terrain_height(tent_pos.x, tent_pos.z) + 3.1, tent_pos.z)
+			aid_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			aid_label.modulate = Color(0.92, 0.90, 0.80, 0.95)
+			add_child(aid_label)
+
+	# Parked vehicle (truck or jeep) beside the rear of the camp.
+	var profile := str(site.get("profile", "village"))
+	var vehicle_candidates := [[6.5, -15.5], [-7.0, -15.5], [15.5, -10.0], [-15.5, 10.0]]
+	var vehicle_pos := Vector3(1.0e9, 1.0e9, 1.0e9)
+	var vehicle_jeep := profile == "village" or profile == "farmstead"
+	var vehicle_footprint := 2.2 if vehicle_jeep else 2.8
+	for raw_candidate in vehicle_candidates:
+		var cand: Array = raw_candidate
+		var p := _camp_structure_allowed(layout, anchor, forward, right, placed, float(cand[0]), float(cand[1]), vehicle_footprint)
+		if p != Vector3(1.0e9, 1.0e9, 1.0e9):
+			vehicle_pos = p
+			break
+	if vehicle_pos != Vector3(1.0e9, 1.0e9, 1.0e9):
+		_camp_vehicle("CampVehicle", vehicle_pos, camp_yaw, vehicle_jeep)
+		_camp_reserve(placed, vehicle_pos, vehicle_footprint)
+
+	# Mortar pit on a flank with sandbag cover.
+	var mortar_candidates := [[16.8, 10.8], [-17.0, 10.5], [17.0, -10.5], [-16.5, -11.0]]
+	var mortar_pos := Vector3(1.0e9, 1.0e9, 1.0e9)
+	for raw_candidate in mortar_candidates:
+		var cand: Array = raw_candidate
+		var p := _camp_structure_allowed(layout, anchor, forward, right, placed, float(cand[0]), float(cand[1]), 2.1)
+		if p != Vector3(1.0e9, 1.0e9, 1.0e9):
+			mortar_pos = p
+			break
+	if mortar_pos != Vector3(1.0e9, 1.0e9, 1.0e9):
+		_camp_mortar("CampMortar", mortar_pos, camp_yaw + 30.0)
+		_camp_reserve(placed, mortar_pos, 2.0)
+		_add_camp_prop_item(site, layout, anchor, forward, right, placed, "sandbag", 14.8, 13.2, Vector3(2.3, 0.95, 0.9), 15.0, Color(0.36, 0.35, 0.29, 1.0))
+		_add_camp_prop_item(site, layout, anchor, forward, right, placed, "ammo_box", 18.0, 8.6, Vector3(0.8, 0.45, 0.55), 12.0, Color(0.30, 0.32, 0.23, 1.0))
+
+	# Weapons rack near the squad tents.
+	var rack_candidates := [[10.6, 9.8], [-11.0, 10.5], [9.5, -10.5]]
+	for raw_candidate in rack_candidates:
+		var cand: Array = raw_candidate
+		var p := _camp_structure_allowed(layout, anchor, forward, right, placed, float(cand[0]), float(cand[1]), 1.5)
+		if p != Vector3(1.0e9, 1.0e9, 1.0e9):
+			_camp_weapons_rack("CampWeaponsRack", p, camp_yaw)
+			_camp_reserve(placed, p, 1.5)
+			break
+
+	# Flagpole and route signpost at the camp exit.
+	var flag_pos := _camp_local_point(anchor, forward, right, -8.4, 10.8)
+	if _camp_point_allowed(layout, anchor, flag_pos, 0.8, placed):
+		_add_world_flag(Vector3(flag_pos.x, 0.0, flag_pos.z), camp_yaw)
+		_camp_reserve(placed, flag_pos, 0.8)
+	var sign_pos := Vector3(1.0e9, 1.0e9, 1.0e9)
+	for raw_sign_candidate in [[8.2, 11.2], [-7.8, 11.4], [10.8, 8.8], [-10.8, 8.6], [0.0, 12.6]]:
+		var sign_candidate: Array = raw_sign_candidate
+		var candidate_pos := _camp_structure_allowed(layout, anchor, forward, right, placed, float(sign_candidate[0]), float(sign_candidate[1]), 0.6)
+		if candidate_pos != Vector3(1.0e9, 1.0e9, 1.0e9):
+			sign_pos = candidate_pos
+			break
+	var sign_has_ground := sign_pos != Vector3(1.0e9, 1.0e9, 1.0e9)
+	if not sign_has_ground:
+		sign_pos = _camp_local_point(anchor, forward, right, 8.2, 11.2)
+	if sign_has_ground:
+		var post := _add_prop("telegraph_pole", Vector3(sign_pos.x, 0.0, sign_pos.z), Vector3(0.24, 3.1, 0.24), camp_yaw, Color(0.30, 0.22, 0.14, 1.0), true, Vector3(0.48, 0.43, 0.48))
+		if post != null:
+			post.name = "CampSign"
+		_camp_reserve(placed, sign_pos, 0.6)
+	var first_label := ""
+	var first_distance := 0
+	var meta_list: Array = layout.get("mission_objectives", [])
+	if not meta_list.is_empty() and typeof(meta_list[0]) == TYPE_DICTIONARY:
+		var first_meta: Dictionary = meta_list[0]
+		first_label = str(first_meta.get("label", first_meta.get("description", "")))
+		var first_pos: Vector3 = first_meta.get("position", anchor)
+		first_distance = int(round(_flat_distance_2d(anchor, first_pos)))
+	var sign := Label3D.new()
+	sign.name = "StagingSign"
+	var route_line := "TO OBJ 1: %s (%dm)" % [first_label, first_distance] if first_label != "" else ""
+	sign.text = "%s\n%s\n%s" % [camp_label.to_upper(), str(site.get("name", "")), route_line]
+	sign.font_size = 32
+	sign.pixel_size = 0.0026
+	sign.outline_size = 5
+	sign.position = Vector3(sign_pos.x, _terrain_height(sign_pos.x, sign_pos.z) + 3.35, sign_pos.z)
+	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sign.modulate = Color(0.92, 0.89, 0.75, 1.0)
+	add_child(sign)
+
+	# Radio mast and set, supply dump, medical stores, fuel barrels and campfire.
+	_add_camp_prop_item(site, layout, anchor, forward, right, placed, "telegraph_pole", -17.5, -1.0, Vector3(0.5, 7.2, 0.5), 12.0, Color(0.30, 0.24, 0.18, 1.0), Vector3(0.95, 0.92, 0.95))
+	_add_camp_prop_item(site, layout, anchor, forward, right, placed, "radio", -16.0, -2.2, Vector3(1.05, 1.35, 0.75), 18.0, Color(0.30, 0.34, 0.26, 1.0))
+	_add_camp_prop_item(site, layout, anchor, forward, right, placed, "crate", -17.9, -2.6, Vector3(1.25, 1.0, 1.05), 12.0, Color(0.38, 0.34, 0.28, 1.0))
+	_add_camp_prop_item(site, layout, anchor, forward, right, placed, "crate", -9.2, -15.2, Vector3(1.45, 1.15, 1.1), 18.0, Color(0.38, 0.34, 0.28, 1.0), Vector3(1.15, 1.1, 1.12))
+	_add_camp_prop_item(site, layout, anchor, forward, right, placed, "crate", -10.7, -15.5, Vector3(1.05, 0.80, 0.85), -22.0, Color(0.36, 0.31, 0.23, 1.0), Vector3(0.85, 0.82, 0.88))
+	_add_camp_prop_item(site, layout, anchor, forward, right, placed, "ammo_box", -8.5, -13.5, Vector3(0.8, 0.45, 0.55), 8.0, Color(0.30, 0.32, 0.23, 1.0))
+	_add_camp_prop_item(site, layout, anchor, forward, right, placed, "ammo_box", -11.8, -13.3, Vector3(0.8, 0.45, 0.55), -16.0, Color(0.30, 0.32, 0.23, 1.0))
+	_add_camp_prop_item(site, layout, anchor, forward, right, placed, "barrel", 8.5, -14.8, Vector3(0.68, 1.0, 0.68), 10.0, Color(0.25, 0.28, 0.22, 1.0))
+	_add_camp_prop_item(site, layout, anchor, forward, right, placed, "barrel", 9.3, -15.6, Vector3(0.68, 1.0, 0.68), -24.0, Color(0.25, 0.28, 0.22, 1.0))
+	_add_camp_prop_item(site, layout, anchor, forward, right, placed, "crate", 8.8, -12.7, Vector3(1.15, 0.9, 0.95), 14.0, Color(0.38, 0.34, 0.28, 1.0))
+	_add_camp_prop_item(site, layout, anchor, forward, right, placed, "haystack", 15.0, 0.8, Vector3(2.4, 2.7, 2.4), 12.0, Color(0.44, 0.37, 0.24, 1.0))
+	_add_camp_prop_item(site, layout, anchor, forward, right, placed, "crate", -12.3, -9.8, Vector3(1.05, 0.82, 0.88), 15.0, Color(0.38, 0.34, 0.28, 1.0))
+	_add_camp_prop_item(site, layout, anchor, forward, right, placed, "barrel", -18.4, -8.2, Vector3(0.68, 1.0, 0.68), 12.0, Color(0.25, 0.28, 0.22, 1.0))
+	_add_camp_prop_item(site, layout, anchor, forward, right, placed, "barrel", -19.1, -9.0, Vector3(0.68, 1.0, 0.68), -30.0, Color(0.25, 0.28, 0.22, 1.0))
+
+	# Sandbag perimeter arcs on the flanks and rear.
+	var sandbag_defs := [
+		[-20.5, 6.5, 94.0], [-20.8, -1.5, 90.0], [20.5, 6.0, 86.0], [20.8, -1.8, 94.0],
+		[-12.0, -19.0, 4.0], [12.0, -19.2, -4.0], [-5.0, 19.2, 92.0], [5.5, 19.4, 88.0],
+	]
+	for raw_bag in sandbag_defs:
+		var bag: Array = raw_bag
+		_add_camp_prop_item(site, layout, anchor, forward, right, placed, "sandbag", float(bag[0]), float(bag[1]), Vector3(2.3, 0.95, 0.9), float(bag[2]), Color(0.36, 0.35, 0.29, 1.0), Vector3(1.06, 1.0, 1.0))
+
+	# Profile-specific camp dressing.
+	match profile:
+		"strongpoint":
+			_add_camp_prop_item(site, layout, anchor, forward, right, placed, "tank_trap", 9.0, 16.8, Vector3(2.0, 1.3, 1.5), 15.0, Color(0.28, 0.27, 0.25, 1.0))
+			_add_camp_prop_item(site, layout, anchor, forward, right, placed, "barbed_wire", -9.5, 16.8, Vector3(3.8, 1.35, 0.7), 8.0, Color(0.30, 0.26, 0.20, 1.0))
+		"depot":
+			_add_camp_prop_item(site, layout, anchor, forward, right, placed, "crate", -18.0, 5.0, Vector3(1.25, 1.0, 1.05), 16.0, Color(0.38, 0.34, 0.28, 1.0))
+			_add_camp_prop_item(site, layout, anchor, forward, right, placed, "ammo_box", -18.6, 3.4, Vector3(0.8, 0.45, 0.55), -12.0, Color(0.30, 0.32, 0.23, 1.0))
+		"farmstead":
+			_add_camp_prop_item(site, layout, anchor, forward, right, placed, "cart", -9.5, 16.5, Vector3(2.0, 1.9, 3.0), -28.0, Color(0.32, 0.23, 0.15, 1.0))
+			_add_camp_prop_item(site, layout, anchor, forward, right, placed, "haystack", 18.8, 4.2, Vector3(2.4, 2.7, 2.4), 8.0, Color(0.44, 0.37, 0.24, 1.0))
+		_:
+			_add_camp_prop_item(site, layout, anchor, forward, right, placed, "cart", 18.8, 4.2, Vector3(2.0, 1.9, 3.0), 24.0, Color(0.32, 0.23, 0.15, 1.0))
+			_add_camp_prop_item(site, layout, anchor, forward, right, placed, "fence", 11.0, 15.8, Vector3(3.3, 1.2, 0.32), 2.0, Color(0.36, 0.28, 0.18, 1.0))
+
+	# Campfire with smoke, embers and log seats.
+	var fire_pos := _camp_local_point(anchor, forward, right, 4.6, -9.8)
+	if _camp_point_allowed(layout, anchor, fire_pos, 1.2, placed):
+		_add_smoke_column(_grounded(fire_pos.x, 1.0, fire_pos.z), 3, 0.55)
+		_add_ember_particles(_grounded(fire_pos.x, 0.7, fire_pos.z), 0.9)
+		_add_ground_fire(Vector3(fire_pos.x, 0.0, fire_pos.z), 0.72)
+		_camp_reserve(placed, fire_pos, 1.2)
+		for seat in [[2.2, -10.6], [7.0, -10.2]]:
+			var s: Array = seat
+			_add_camp_prop_item(site, layout, anchor, forward, right, placed, "crate", float(s[0]), float(s[1]), Vector3(1.05, 0.65, 0.85), 12.0, Color(0.30, 0.24, 0.17, 1.0), Vector3(0.85, 0.75, 0.9))
+
+	# Warm practical lights.
+	for lamp_local in [[-10.2, 3.2], [10.2, 3.0], [1.8, -8.6]]:
+		var lp: Array = lamp_local
+		var lamp_pos := _camp_local_point(anchor, forward, right, float(lp[0]), float(lp[1]))
+		if _road_clearance(lamp_pos, layout) > 1.8 and not _inside_pond(lamp_pos.x, lamp_pos.z, 1.5, layout) and _flat_distance_2d(lamp_pos, anchor) > 8.6:
+			_add_lamp_post(Vector3(lamp_pos.x, 0.0, lamp_pos.z), Color(1.0, 0.74, 0.44, 1.0), 1.0, 9.5)
+
+	# Allied NPC presence (visual/ambient only, outside enemies/objectives).
+	var npc_defs := [
+		[-9.2, 5.0, 135.0, "rifle_m24"], [10.4, 5.2, 225.0, "rifle_m24"],
+		[10.6, -3.6, 260.0, "rifle_30cal"], [-4.2, -8.4, 65.0, "rifle_m24"],
+		[-9.5, -5.0, 120.0, "pistol_1911"], [4.8, 11.2, 180.0, "rifle_m24"],
+	]
+	var npc_index := 0
+	for raw_npc in npc_defs:
+		var nd: Array = raw_npc
+		var npc_pos := _camp_local_point(anchor, forward, right, float(nd[0]), float(nd[1]))
+		if _inside_pond(npc_pos.x, npc_pos.z, 1.0, layout):
+			continue
+		_add_camp_npc(npc_index, npc_pos, camp_yaw + float(nd[2]), str(nd[3]))
+		npc_index += 1
 
 
 func _build_extraction_cluster(site: Dictionary, palette: Dictionary, layout: Dictionary) -> void:
@@ -5801,6 +6153,8 @@ func _base_avoid_zones(layout: Dictionary = {}) -> Array:
 	for raw_garrison in resolved.get("garrison_positions", []):
 		var gp: Vector3 = raw_garrison
 		zones.append([Vector3(gp.x, 0.0, gp.z), 4.0])
+	for raw_zone in _mission_avoid_zones(6.0, 4.5, 2.5, resolved):
+		zones.append(raw_zone)
 	return zones
 
 
@@ -6202,6 +6556,8 @@ func _environment_avoid_zones(layout: Dictionary, include_obstacles: bool = true
 	for raw_spawn in layout.get("player_spawns", []):
 		var sp: Vector3 = raw_spawn
 		zones.append([Vector3(sp.x, 0.0, sp.z), 4.0])
+	for raw_zone in _mission_avoid_zones(8.0, 4.0, 3.0, layout):
+		zones.append(raw_zone)
 	if include_obstacles:
 		zones.append_array(_existing_static_body_zones())
 	return zones
@@ -7088,6 +7444,8 @@ func _building_avoid_zones(layout: Dictionary) -> Array:
 	for raw_reinf in layout.get("reinforcement_spawns", []):
 		var rp: Vector3 = raw_reinf
 		zones.append([Vector3(rp.x, 0.0, rp.z), 3.5])
+	for raw_zone in _mission_avoid_zones(10.0, 4.0, 3.0, layout):
+		zones.append(raw_zone)
 	return zones
 
 
@@ -8091,6 +8449,10 @@ func _build_players() -> void:
 		player.name = "Player_%d" % peer_id
 		var raw_spawn: Vector3 = spawn_positions[i % spawn_positions.size()]
 		player.position = Vector3(raw_spawn.x, _terrain_height(raw_spawn.x, raw_spawn.z) + 1.2, raw_spawn.z)
+		var first_obj_pos := _objective_position(0)
+		var spawn_to_first := Vector2(first_obj_pos.x - raw_spawn.x, first_obj_pos.z - raw_spawn.z)
+		if spawn_to_first.length() > 1.0:
+			player.rotation.y = atan2(-spawn_to_first.x, -spawn_to_first.y)
 		add_child(player)
 
 		var body := CollisionShape3D.new()
@@ -8151,6 +8513,166 @@ func _build_players() -> void:
 		_player = _players_by_peer[first_key]
 
 
+func _add_objective_box(parent: Node3D, node_name: String, pos: Vector3, size: Vector3, color: Color, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	var box := BoxMesh.new()
+	box.size = size
+	mi.mesh = box
+	mi.position = pos
+	mi.rotation_degrees = rot_deg
+	mi.material_override = _shared_material(color, 0.92)
+	parent.add_child(mi)
+	return mi
+
+
+func _objective_marker_color(kind: String) -> Color:
+	match kind:
+		"capture":
+			return Color(0.42, 0.55, 0.40, 1.0)
+		"secure":
+			return Color(0.58, 0.52, 0.36, 1.0)
+		"clear":
+			return Color(0.55, 0.45, 0.35, 1.0)
+		"destroy":
+			return Color(0.58, 0.36, 0.32, 1.0)
+		"recon":
+			return Color(0.40, 0.48, 0.56, 1.0)
+		"retrieve":
+			return Color(0.54, 0.50, 0.38, 1.0)
+		"defend", "hold":
+			return Color(0.56, 0.47, 0.34, 1.0)
+		"eliminate":
+			return Color(0.58, 0.32, 0.27, 1.0)
+		_:
+			return Color(0.52, 0.48, 0.36, 1.0)
+
+
+func _objective_action_text(kind: String, meta: Dictionary) -> String:
+	match kind:
+		"capture":
+			return "Hold E to seize"
+		"secure":
+			return "Hold E to secure"
+		"clear":
+			return "Clear defenders, hold E to confirm"
+		"destroy":
+			return "Hold E to plant charge"
+		"recon":
+			return "Hold E to signal report"
+		"retrieve":
+			return "Hold E to recover intel"
+		"defend", "hold":
+			return "Hold position for %ds" % int(round(float(meta.get("duration_seconds", 8.0))))
+		"eliminate":
+			return "Clear enemies"
+		"extract":
+			return "Hold E to extract"
+		_:
+			return "Hold E"
+
+
+func _populate_destroy_objective_props(prop_root: Node3D, prop: String) -> void:
+	var target := Node3D.new()
+	target.name = "TargetProp"
+	prop_root.add_child(target)
+	var destroyed := Node3D.new()
+	destroyed.name = "DestroyedProp"
+	destroyed.visible = false
+	prop_root.add_child(destroyed)
+	match prop:
+		"artillery":
+			_add_model_instance(target, "artillery", Vector3(0.0, 0.0, 0.0), Vector3(0.0, 20.0, 0.0), Vector3(1.0, 1.0, 1.0))
+			_add_model_instance(target, "ammo_box", Vector3(1.4, 0.0, 0.8), Vector3(0.0, -15.0, 0.0))
+			_add_model_instance(target, "sandbag", Vector3(-1.5, 0.0, 1.0), Vector3(0.0, 70.0, 0.0), Vector3(0.85, 0.9, 0.9))
+			_add_model_instance(destroyed, "rubble_pile", Vector3(0.0, 0.0, 0.0), Vector3(0.0, 15.0, 0.0), Vector3(1.25, 1.0, 1.25))
+			_add_objective_box(destroyed, "WreckedTube", Vector3(0.2, 0.45, 0.2), Vector3(0.24, 0.24, 2.1), Color(0.15, 0.15, 0.14, 1.0), Vector3(0.0, 35.0, 24.0))
+			_add_objective_box(destroyed, "WreckedCarriage", Vector3(-0.35, 0.3, -0.25), Vector3(1.1, 0.42, 1.4), Color(0.20, 0.18, 0.15, 1.0), Vector3(0.0, 12.0, 18.0))
+		"truck":
+			_add_objective_box(target, "TruckBed", Vector3(0.0, 0.95, -0.3), Vector3(2.15, 0.70, 3.1), Color(0.27, 0.31, 0.22, 1.0))
+			_add_objective_box(target, "TruckCab", Vector3(0.0, 1.42, 1.45), Vector3(1.95, 0.95, 1.0), Color(0.24, 0.28, 0.20, 1.0))
+			_add_objective_box(target, "TruckCanopy", Vector3(0.0, 1.72, -0.65), Vector3(2.02, 0.82, 2.05), Color(0.33, 0.35, 0.25, 1.0))
+			for wz in [-1.35, 1.35]:
+				for wx in [-1.05, 1.05]:
+					_add_objective_box(target, "TruckWheel", Vector3(wx, 0.48, wz), Vector3(0.30, 0.82, 0.82), Color(0.13, 0.13, 0.12, 1.0))
+			_add_objective_box(destroyed, "TruckWreck", Vector3(0.0, 0.48, 0.0), Vector3(2.15, 0.65, 3.4), Color(0.14, 0.13, 0.12, 1.0), Vector3(0.0, 8.0, 8.0))
+			_add_model_instance(destroyed, "rubble_pile", Vector3(0.3, 0.0, 0.2), Vector3(0.0, 20.0, 0.0), Vector3(1.0, 0.8, 1.0))
+		"radio":
+			_add_model_instance(target, "crate", Vector3(0.0, 0.0, 0.0), Vector3(0.0, 12.0, 0.0), Vector3(1.1, 0.95, 1.0))
+			_add_model_instance(target, "radio", Vector3(0.0, 0.68, 0.0), Vector3(0.0, 18.0, 0.0), Vector3(1.0, 1.05, 1.0))
+			_add_model_instance(target, "telegraph_pole", Vector3(-1.1, 0.0, -0.4), Vector3(0.0, 0.0, 0.0), Vector3(0.42, 0.72, 0.42))
+			_add_model_instance(target, "ammo_box", Vector3(1.0, 0.0, 0.5), Vector3(0.0, -20.0, 0.0))
+			_add_model_instance(destroyed, "rubble_pile", Vector3(0.0, 0.0, 0.0), Vector3(0.0, 25.0, 0.0), Vector3(0.95, 0.7, 0.95))
+			_add_objective_box(destroyed, "WreckedRadio", Vector3(0.0, 0.28, 0.0), Vector3(0.62, 0.38, 0.42), Color(0.10, 0.10, 0.09, 1.0), Vector3(18.0, 24.0, 36.0))
+		_:
+			_add_model_instance(target, "crate", Vector3(0.0, 0.0, 0.0), Vector3(0.0, 12.0, 0.0), Vector3(1.05, 0.98, 1.0))
+			_add_model_instance(target, "crate", Vector3(0.95, 0.0, 0.35), Vector3(0.0, -22.0, 0.0), Vector3(0.86, 0.82, 0.9))
+			_add_model_instance(target, "barrel", Vector3(-1.0, 0.0, 0.45), Vector3(0.0, 18.0, 0.0))
+			_add_model_instance(target, "barrel", Vector3(-1.65, 0.0, -0.2), Vector3(0.0, -34.0, 0.0))
+			_add_model_instance(target, "ammo_box", Vector3(0.85, 0.0, -0.85), Vector3(0.0, 16.0, 0.0))
+			_add_model_instance(target, "ammo_box", Vector3(1.45, 0.0, 0.8), Vector3(0.0, -8.0, 0.0))
+			_add_model_instance(destroyed, "rubble_pile", Vector3(0.0, 0.0, 0.0), Vector3(0.0, 20.0, 0.0), Vector3(1.2, 0.85, 1.1))
+			_add_objective_box(destroyed, "CharredCrate", Vector3(0.55, 0.24, -0.25), Vector3(0.95, 0.48, 0.82), Color(0.13, 0.12, 0.11, 1.0), Vector3(0.0, 22.0, 12.0))
+			_add_model_instance(destroyed, "barrel", Vector3(-0.85, 0.0, 0.35), Vector3(0.0, 30.0, 0.0), Vector3(0.85, 0.85, 0.85))
+	_add_objective_box(target, "PlantedCharge", Vector3(0.0, 0.42, 0.0), Vector3(0.32, 0.22, 0.24), Color(0.23, 0.18, 0.12, 1.0), Vector3(0.0, 30.0, 0.0))
+
+
+func _populate_objective_props(prop_root: Node3D, kind: String, prop: String) -> void:
+	match kind:
+		"capture":
+			_add_model_instance(prop_root, "flagpole", Vector3(-0.85, 0.0, -0.8), Vector3(0.0, -20.0, 0.0), Vector3(0.9, 0.95, 0.9))
+			var hostile_flag := _add_model_instance(prop_root, "flag", Vector3(-0.79, 2.38, -0.745), Vector3(0.0, -20.0, 0.0), Vector3(0.95, 0.9, 0.95))
+			if hostile_flag != null:
+				var red_flag := StandardMaterial3D.new()
+				red_flag.albedo_color = Color(0.46, 0.19, 0.16, 1.0)
+				red_flag.roughness = 0.9
+				hostile_flag.material_override = red_flag
+			_add_model_instance(prop_root, "radio", Vector3(0.6, 0.0, 0.0), Vector3(0.0, 20.0, 0.0), Vector3(0.9, 0.92, 0.9))
+			_add_model_instance(prop_root, "sandbag", Vector3(0.9, 0.0, 0.7), Vector3(0.0, 30.0, 0.0), Vector3(0.75, 0.82, 0.85))
+		"secure", "defend", "hold":
+			_add_model_instance(prop_root, "sandbag", Vector3(-1.2, 0.0, 0.2), Vector3(0.0, 24.0, 0.0), Vector3(0.85, 0.9, 0.95))
+			_add_model_instance(prop_root, "sandbag", Vector3(1.2, 0.0, -0.2), Vector3(0.0, -24.0, 0.0), Vector3(0.85, 0.9, 0.95))
+			_add_model_instance(prop_root, "crate", Vector3(0.0, 0.0, 0.0), Vector3(0.0, 12.0, 0.0), Vector3(1.0, 0.9, 1.0))
+			_add_model_instance(prop_root, "radio", Vector3(-0.15, 0.72, 0.0), Vector3(0.0, 20.0, 0.0), Vector3(0.86, 0.88, 0.86))
+			_add_model_instance(prop_root, "ammo_box", Vector3(0.95, 0.0, 0.75), Vector3(0.0, -18.0, 0.0))
+		"clear":
+			_add_model_instance(prop_root, "sandbag", Vector3(-1.25, 0.0, 0.0), Vector3(0.0, 78.0, 0.0), Vector3(0.9, 0.94, 0.96))
+			_add_model_instance(prop_root, "sandbag", Vector3(1.25, 0.0, 0.0), Vector3(0.0, -78.0, 0.0), Vector3(0.9, 0.94, 0.96))
+			_add_model_instance(prop_root, "tank_trap", Vector3(0.0, 0.0, 1.5), Vector3(0.0, 18.0, 0.0), Vector3(0.8, 0.85, 0.8))
+			_add_model_instance(prop_root, "barbed_wire", Vector3(0.0, 0.0, -1.6), Vector3(0.0, 4.0, 0.0), Vector3(0.9, 0.9, 0.9))
+			_add_model_instance(prop_root, "crate", Vector3(-0.7, 0.0, -0.55), Vector3(0.0, 16.0, 0.0), Vector3(0.82, 0.78, 0.88))
+		"recon":
+			_add_model_instance(prop_root, "telegraph_pole", Vector3(-0.9, 0.0, -0.4), Vector3(0.0, 8.0, 0.0), Vector3(0.44, 0.78, 0.44))
+			_add_model_instance(prop_root, "radio", Vector3(0.25, 0.0, 0.15), Vector3(0.0, 24.0, 0.0), Vector3(0.96, 1.02, 0.96))
+			_add_model_instance(prop_root, "crate", Vector3(0.0, 0.0, 0.1), Vector3(0.0, 12.0, 0.0), Vector3(0.9, 0.78, 0.95))
+			_add_model_instance(prop_root, "ammo_box", Vector3(1.05, 0.0, -0.5), Vector3(0.0, -14.0, 0.0))
+			_add_objective_box(prop_root, "SignalLamp", Vector3(-1.15, 0.45, 0.55), Vector3(0.22, 0.34, 0.22), Color(0.62, 0.57, 0.36, 1.0), Vector3(0.0, 25.0, 0.0))
+		"retrieve":
+			var intel_prop := Node3D.new()
+			intel_prop.name = "IntelProp"
+			prop_root.add_child(intel_prop)
+			_add_model_instance(intel_prop, "crate", Vector3(0.0, 0.0, 0.0), Vector3(0.0, 12.0, 0.0), Vector3(0.88, 0.72, 0.95))
+			_add_model_instance(intel_prop, "ammo_box", Vector3(-0.85, 0.0, 0.6), Vector3(0.0, -16.0, 0.0), Vector3(0.85, 0.85, 0.85))
+			_add_objective_box(intel_prop, "IntelCase", Vector3(0.0, 0.76, 0.0), Vector3(0.42, 0.18, 0.30), Color(0.24, 0.20, 0.14, 1.0), Vector3(0.0, 18.0, 0.0))
+			_add_objective_box(intel_prop, "IntelPapers", Vector3(0.05, 0.87, 0.02), Vector3(0.24, 0.035, 0.18), Color(0.62, 0.59, 0.48, 1.0), Vector3(0.0, -12.0, 0.0))
+			_add_model_instance(prop_root, "telegraph_pole", Vector3(1.35, 0.0, -0.8), Vector3(0.0, 20.0, 0.0), Vector3(0.38, 0.62, 0.38))
+		"destroy":
+			_populate_destroy_objective_props(prop_root, prop)
+		"eliminate":
+			_add_model_instance(prop_root, "flagpole", Vector3(-0.85, 0.0, -0.8), Vector3(0.0, -20.0, 0.0), Vector3(0.9, 0.95, 0.9))
+			var enemy_flag := _add_model_instance(prop_root, "flag", Vector3(-0.79, 2.38, -0.745), Vector3(0.0, -20.0, 0.0), Vector3(0.95, 0.9, 0.95))
+			if enemy_flag != null:
+				var red_flag2 := StandardMaterial3D.new()
+				red_flag2.albedo_color = Color(0.46, 0.19, 0.16, 1.0)
+				red_flag2.roughness = 0.9
+				enemy_flag.material_override = red_flag2
+			_add_model_instance(prop_root, "sandbag", Vector3(0.9, 0.0, 0.5), Vector3(0.0, 30.0, 0.0), Vector3(0.7, 0.8, 0.85))
+		_:
+			_add_model_instance(prop_root, "crate", Vector3(0.0, 0.0, 0.0), Vector3(0.0, 12.0, 0.0), Vector3(1.0, 0.9, 1.0))
+			_add_model_instance(prop_root, "crate", Vector3(0.75, 0.0, 0.35), Vector3(0.0, -20.0, 0.0), Vector3(0.72, 0.66, 0.78))
+			_add_model_instance(prop_root, "barrel", Vector3(-0.75, 0.0, 0.45), Vector3(0.0, 15.0, 0.0), Vector3(0.9, 0.9, 0.9))
+
+
 func _build_objectives() -> void:
 	_objective_areas.clear()
 	_objective_markers.clear()
@@ -8161,6 +8683,7 @@ func _build_objectives() -> void:
 		var raw_pos: Vector3 = positions[i] if i < positions.size() else site_center + Vector3(float(i) * 3.0, 0.0, 0.0)
 		var pos := Vector3(raw_pos.x, _terrain_height(raw_pos.x, raw_pos.z) + 0.5, raw_pos.z)
 		var marker := Node3D.new()
+		marker.name = "ObjectiveMarker_%d" % i
 		marker.position = pos
 		add_child(marker)
 		_objective_markers.append(marker)
@@ -8169,37 +8692,32 @@ func _build_objectives() -> void:
 		if i < GameState.objectives.size():
 			obj_kind = str(GameState.objectives[i].kind)
 			description = str(GameState.objectives[i].description)
+		var meta := _mission_objective_meta(i)
+		var label_name := str(meta.get("label", ""))
+		var prop_kind := str(meta.get("prop", ""))
+		var kind := str(meta.get("kind", obj_kind))
+		var optional_flag := bool(meta.get("optional", false))
+		marker.set_meta("objective_kind", kind)
+		marker.set_meta("optional", optional_flag)
 
-		# Grounded landmark props that make the objective type readable.
+		if kind == "extract":
+			var label_extract := Label3D.new()
+			label_extract.name = "ObjectiveLabel"
+			label_extract.text = "EXTRACTION OBJECTIVE\n%s\n(%s)" % [description, _objective_action_text(kind, meta)]
+			label_extract.position = Vector3(0, 2.2, 0)
+			label_extract.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			label_extract.modulate = Color(0.93, 0.90, 0.82, 1.0)
+			label_extract.visible = false
+			marker.add_child(label_extract)
+			continue
+
 		var prop_root := Node3D.new()
 		prop_root.name = "Props"
 		prop_root.position = Vector3(0.0, -0.5, 0.0)
 		marker.add_child(prop_root)
-		if obj_kind == "capture":
-			_add_model_instance(prop_root, "radio", Vector3(0.0, 0.0, 0.0), Vector3(0.0, 20.0, 0.0))
-			_add_model_instance(prop_root, "crate", Vector3(-0.85, 0.0, 0.35), Vector3(0.0, -15.0, 0.0), Vector3(0.62, 0.58, 0.66))
-			_add_model_instance(prop_root, "sandbag", Vector3(0.9, 0.0, -0.45), Vector3(0.0, 70.0, 0.0), Vector3(0.75, 0.85, 0.9))
-		elif obj_kind == "eliminate":
-			_add_model_instance(prop_root, "flagpole", Vector3(-0.85, 0.0, -0.8), Vector3(0.0, -20.0, 0.0), Vector3(0.9, 0.95, 0.9))
-			var hostile_flag := _add_model_instance(prop_root, "flag", Vector3(-0.79, 2.38, -0.745), Vector3(0.0, -20.0, 0.0), Vector3(0.95, 0.9, 0.95))
-			if hostile_flag != null:
-				var red_flag := StandardMaterial3D.new()
-				red_flag.albedo_color = Color(0.46, 0.19, 0.16, 1.0)
-				red_flag.roughness = 0.9
-				hostile_flag.material_override = red_flag
-			_add_model_instance(prop_root, "sandbag", Vector3(0.9, 0.0, 0.5), Vector3(0.0, 30.0, 0.0), Vector3(0.7, 0.8, 0.85))
-		else:
-			_add_model_instance(prop_root, "crate", Vector3(0.0, 0.0, 0.0), Vector3(0.0, 12.0, 0.0), Vector3(1.0, 0.9, 1.0))
-			_add_model_instance(prop_root, "crate", Vector3(0.75, 0.0, 0.35), Vector3(0.0, -20.0, 0.0), Vector3(0.72, 0.66, 0.78))
-			_add_model_instance(prop_root, "barrel", Vector3(-0.75, 0.0, 0.45), Vector3(0.0, 15.0, 0.0), Vector3(0.9, 0.9, 0.9))
+		_populate_objective_props(prop_root, kind, prop_kind)
 
-		var marker_color := Color(0.58, 0.32, 0.27, 1.0)
-		if obj_kind == "capture":
-			marker_color = Color(0.40, 0.55, 0.40, 1.0)
-		elif obj_kind != "eliminate":
-			marker_color = Color(0.62, 0.49, 0.30, 1.0)
-
-		# Floating objective indicator (bobs, spins, and pulses independently of the props).
+		var marker_color := _objective_marker_color(kind)
 		var spinner := Node3D.new()
 		spinner.name = "Spinner"
 		spinner.position = Vector3(0.0, 1.45, 0.0)
@@ -8236,7 +8754,8 @@ func _build_objectives() -> void:
 
 		var area := Area3D.new()
 		var sphere := SphereShape3D.new()
-		sphere.radius = 2.0
+		var meta_radius := float(meta.get("radius", 10.0))
+		sphere.radius = clampf(meta_radius * 0.7, 3.0, 9.0)
 		var shape_node := CollisionShape3D.new()
 		shape_node.shape = sphere
 		area.add_child(shape_node)
@@ -8244,11 +8763,10 @@ func _build_objectives() -> void:
 		_objective_areas.append(area)
 
 		var obj_label := Label3D.new()
-		var action := "Hold E"
-		if obj_kind == "eliminate":
-			action = "Clear enemies"
 		obj_label.name = "ObjectiveLabel"
-		obj_label.text = "OBJ %d [%s]\n%s\n(%s)" % [i + 1, obj_kind.to_upper(), description, action]
+		var heading_prefix := "SIDE OBJ" if optional_flag else "OBJ %d" % (i + 1)
+		var heading_text := "%s [%s] %s" % [heading_prefix, kind.to_upper(), label_name] if label_name != "" else "%s [%s]" % [heading_prefix, kind.to_upper()]
+		obj_label.text = "%s\n%s\n(%s)" % [heading_text, description, _objective_action_text(kind, meta)]
 		obj_label.position = Vector3(0, 2.45, 0)
 		obj_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		obj_label.modulate = Color(0.93, 0.90, 0.82, 1.0)
@@ -8350,24 +8868,60 @@ func _build_extraction() -> void:
 func _build_enemies() -> void:
 	_enemies.clear()
 	_garrison_enemy_indices.clear()
+	_objective_enemy_indices.clear()
+	_defend_progress.clear()
 	_enemy_squads.clear()
 	_squad_sequence = 0
 	var layout := _ensure_layout()
-	var positions: Array = layout.get("garrison_positions", [])
-	if positions.is_empty():
-		positions = layout.get("enemy_spawns", [])
-	if positions.is_empty():
-		var center: Vector3 = layout.get("site_center", Vector3.ZERO)
-		positions = [center + Vector3(12.0, 0.0, 8.0)]
-	var enemy_ids: Array = _mission_def.get("enemy_ids", [])
-	if enemy_ids.is_empty():
-		enemy_ids = _content.get_default_enemy_ids()
-	for i in range(positions.size()):
-		var enemy_id := str(enemy_ids[i % enemy_ids.size()])
-		var raw_pos: Vector3 = positions[i]
-		_spawn_enemy(i, Vector3(raw_pos.x, _terrain_height(raw_pos.x, raw_pos.z) + 1.0, raw_pos.z), enemy_id)
-		_garrison_enemy_indices.append(i)
-	_assign_mission_squads(_garrison_enemy_indices)
+	var objective_enemy_positions: Array = layout.get("objective_enemy_positions", [])
+	if objective_enemy_positions.is_empty():
+		var fallback_positions: Array = layout.get("garrison_positions", [])
+		if fallback_positions.is_empty():
+			fallback_positions = layout.get("enemy_spawns", [])
+		if fallback_positions.is_empty():
+			var center: Vector3 = layout.get("site_center", Vector3.ZERO)
+			fallback_positions = [center + Vector3(12.0, 0.0, 8.0)]
+		var fallback_indices: Array[int] = []
+		var enemy_ids_fb: Array = _mission_def.get("enemy_ids", [])
+		if enemy_ids_fb.is_empty():
+			enemy_ids_fb = _content.get_default_enemy_ids()
+		for i in range(fallback_positions.size()):
+			var raw_pos_fb: Vector3 = fallback_positions[i]
+			_spawn_enemy(i, Vector3(raw_pos_fb.x, _terrain_height(raw_pos_fb.x, raw_pos_fb.z) + 1.0, raw_pos_fb.z), str(enemy_ids_fb[i % enemy_ids_fb.size()]))
+			fallback_indices.append(i)
+			_garrison_enemy_indices.append(i)
+		_objective_enemy_indices.append(fallback_indices)
+	else:
+		var enemy_ids: Array = _mission_def.get("enemy_ids", [])
+		if enemy_ids.is_empty():
+			enemy_ids = _content.get_default_enemy_ids()
+		var final_index := int(layout.get("final_objective_index", -1))
+		for obj_idx in range(objective_enemy_positions.size()):
+			var indices: Array[int] = []
+			var raw_list: Variant = objective_enemy_positions[obj_idx]
+			var positions: Array = raw_list if typeof(raw_list) == TYPE_ARRAY else []
+			var meta := _mission_objective_meta(obj_idx)
+			var obj_pos: Vector3 = meta.get("position", Vector3.ZERO)
+			var leash_radius := float(layout.get("assault_leash_radius", GARRISON_DEFAULT_LEASH)) if obj_idx == final_index else 46.0
+			for raw_pos in positions:
+				var p: Vector3 = raw_pos
+				var idx := _enemies.size()
+				var enemy_id := str(enemy_ids[idx % enemy_ids.size()])
+				_spawn_enemy(idx, Vector3(p.x, _terrain_height(p.x, p.z) + 1.0, p.z), enemy_id)
+				var enemy := _enemy_by_index(idx)
+				if not enemy.is_empty():
+					enemy["objective_index"] = obj_idx
+					enemy["leash_center"] = Vector3(obj_pos.x, 0.0, obj_pos.z)
+					enemy["leash_radius"] = leash_radius
+					enemy["home"] = Vector3(p.x, 0.0, p.z)
+					enemy["aggro_radius"] = clampf(float(enemy.get("aggro_radius", 42.0)), 32.0, 52.0)
+				indices.append(idx)
+				_garrison_enemy_indices.append(idx)
+			_objective_enemy_indices.append(indices)
+	var squad_indices: Array = []
+	for raw_idx in _garrison_enemy_indices:
+		squad_indices.append(int(raw_idx))
+	_assign_mission_squads(squad_indices)
 	_reset_defense_state()
 	_sync_defense_phase_from_objectives()
 
@@ -8616,6 +9170,7 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 		"use_models": use_models,
 		"flash_parts": flash_parts,
 		"role": "garrison",
+		"objective_index": -1,
 		"home": Vector3(pos.x, 0.0, pos.z),
 		"leash_center": assault_flat,
 		"leash_radius": float(_ensure_layout().get("assault_leash_radius", GARRISON_DEFAULT_LEASH)),
@@ -8710,15 +9265,23 @@ func _build_briefing_overlay() -> void:
 	lines.append("Era / Setting: %s - %s" % [era, setting])
 	lines.append(StoryCopy.briefing_company_note())
 	lines.append("Enemy composition: %s" % _mission_enemy_summary())
+	var camp_label := str(_ensure_layout().get("camp_label", "Allied forward camp"))
+	var camp_description := str(_ensure_layout().get("camp_description", ""))
+	if camp_description != "":
+		lines.append("Insertion: %s - %s" % [camp_label, camp_description])
+	else:
+		lines.append("Insertion: %s" % camp_label)
 	var assault_label := str(_ensure_layout().get("assault_label", ""))
+	var local_defenders := (_ensure_layout().get("garrison_positions", []) as Array).size()
 	if assault_label != "":
-		var garrison_size := (_ensure_layout().get("garrison_positions", []) as Array).size()
-		lines.append("Assault: %s (%d local defenders)" % [assault_label, garrison_size])
-		if _defense_configured():
-			lines.append(
-				"Optional: after seizure extract immediately, or hold the captured position to repel %d counterattack waves for +%d%% XP."
-				% [_defense_waves_list().size(), int(round(_defense_bonus_config() * 100.0))]
-			)
+		lines.append("Final objective: %s (%d local defenders across the objective chain)" % [assault_label, local_defenders])
+	else:
+		lines.append("Local defenders across the objective chain: %d" % local_defenders)
+	if _defense_configured():
+		lines.append(
+			"Optional: after the final objective, extract immediately or hold the captured position to repel %d counterattack waves for +%d%% XP."
+			% [_defense_waves_list().size(), int(round(_defense_bonus_config() * 100.0))]
+		)
 	if active_merc != null:
 		lines.append("Mercenary: %s | %s" % [active_merc.display_name(), IdentityRules.role_title(active_merc.class_type)])
 	lines.append("Weapon: %s (%s)" % [_weapon_name, _weapon_id])
@@ -8754,7 +9317,7 @@ func _dismiss_briefing() -> void:
 	_apply_mouse_mode()
 	_sync_hud_visibility()
 	_play_audio("ui_confirm")
-	_radio_message("Command: Objective live. Good hunting.")
+	_radio_message("Command: Forward camp secure. Move out to OBJ 1. Good hunting.")
 	_update_mission_audio(0.0)
 
 
@@ -9150,6 +9713,127 @@ func _flat_distance_2d(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
 
 
+func _mission_objective_meta(index: int) -> Dictionary:
+	if _layout.is_empty():
+		_ensure_layout()
+	var metas: Array = _layout.get("mission_objectives", [])
+	if index >= 0 and index < metas.size() and typeof(metas[index]) == TYPE_DICTIONARY:
+		return metas[index]
+	return {}
+
+
+func _objective_kind_for(index: int, fallback: String = "") -> String:
+	if fallback != "":
+		return fallback
+	var meta := _mission_objective_meta(index)
+	if meta.is_empty():
+		return "capture"
+	return str(meta.get("kind", "capture"))
+
+
+func _objective_position(index: int) -> Vector3:
+	var meta := _mission_objective_meta(index)
+	if not meta.is_empty():
+		return meta.get("position", Vector3.ZERO)
+	if index >= 0 and index < _objective_markers.size():
+		return (_objective_markers[index] as Node3D).position
+	return Vector3.ZERO
+
+
+func _objective_enemy_indices_for(index: int) -> Array[int]:
+	var result: Array[int] = []
+	if index >= 0 and index < _objective_enemy_indices.size():
+		for raw in _objective_enemy_indices[index]:
+			result.append(int(raw))
+		return result
+	for enemy in _enemies:
+		if int(enemy.get("objective_index", -1)) == index:
+			result.append(int(enemy.get("index", -1)))
+	return result
+
+
+func _objective_enemies_alive(index: int) -> int:
+	var alive := 0
+	for raw_idx in _objective_enemy_indices_for(index):
+		var enemy := _enemy_by_index(int(raw_idx))
+		if not enemy.is_empty() and bool(enemy.get("alive", false)):
+			alive += 1
+	return alive
+
+
+func _objective_is_required(index: int) -> bool:
+	if index < 0 or index >= GameState.objectives.size():
+		return false
+	return not bool(GameState.objectives[index].optional)
+
+
+func _objective_chain_ready(index: int) -> bool:
+	for previous_index in range(index):
+		if not _objective_is_required(previous_index):
+			continue
+		if not GameState.objectives[previous_index].is_completed():
+			return false
+	return true
+
+
+func _camp_safe_radius() -> float:
+	if _layout.is_empty():
+		_ensure_layout()
+	return maxf(12.0, float(_layout.get("camp_safe_radius", float(_layout.get("camp_radius", 22.0)) + 10.0)))
+
+
+func _in_safe_camp(pos: Vector3) -> bool:
+	if _layout.is_empty():
+		_ensure_layout()
+	var center: Vector3 = _layout.get("camp_center", Vector3.ZERO)
+	return _flat_distance_2d(pos, center) <= _camp_safe_radius()
+
+
+func _clamp_outside_safe_camp(pos: Vector3, desired: Vector3, delta: float) -> Vector3:
+	if desired.length() < 0.0001 or _layout.is_empty():
+		return desired
+	var center: Vector3 = _layout.get("camp_center", Vector3.ZERO)
+	var safe := _camp_safe_radius()
+	var next_flat := pos + desired * delta
+	var from_center := Vector3(next_flat.x - center.x, 0.0, next_flat.z - center.z)
+	if from_center.length() >= safe:
+		return desired
+	var current_from_center := Vector3(pos.x - center.x, 0.0, pos.z - center.z)
+	if current_from_center.length() < 0.01:
+		return desired
+	var push_dir := current_from_center.normalized()
+	var required_step := maxf(0.0, safe - current_from_center.length() + 0.1) / maxf(delta, 0.0001)
+	return push_dir * maxf(desired.length(), required_step)
+
+
+func _key_objective_completed() -> bool:
+	if _layout.is_empty():
+		_ensure_layout()
+	var final_index := int(_layout.get("final_objective_index", -1))
+	if final_index >= 0 and final_index < GameState.objectives.size():
+		return GameState.objectives[final_index].is_completed()
+	return _capture_objective_completed()
+
+
+func _defend_objective_state(index: int) -> Dictionary:
+	var meta := _mission_objective_meta(index)
+	var duration := maxf(1.0, float(meta.get("duration_seconds", 8.0)))
+	var progress := clampf(float(_defend_progress.get(index, 0.0)), 0.0, duration)
+	return {"progress": progress, "duration": duration}
+
+
+func _active_defend_objective_index() -> int:
+	for i in range(GameState.objectives.size()):
+		var obj: ObjectiveData = GameState.objectives[i]
+		if obj.is_completed() or obj.optional:
+			continue
+		if _objective_kind_for(i, str(obj.kind)) != "defend" and _objective_kind_for(i, str(obj.kind)) != "hold":
+			continue
+		if _objective_chain_ready(i):
+			return i
+	return -1
+
+
 func _assault_position() -> Vector3:
 	return _ensure_layout().get("assault_position", Vector3.ZERO)
 
@@ -9222,6 +9906,10 @@ func _capture_objective_completed() -> bool:
 
 
 func _assault_garrison_indices() -> Array[int]:
+	if not _layout.is_empty():
+		var final_index := int(_layout.get("final_objective_index", -1))
+		if final_index >= 0 and final_index < _objective_enemy_indices.size():
+			return _objective_enemy_indices_for(final_index)
 	if not _garrison_enemy_indices.is_empty():
 		return _garrison_enemy_indices
 	var fallback: Array[int] = []
@@ -9246,12 +9934,12 @@ func _sync_defense_phase_from_objectives() -> void:
 	_ensure_defense_initialized()
 	if _defense_waves.is_empty():
 		return
-	if _defense_phase == "locked" and _capture_objective_completed():
+	if _defense_phase == "locked" and _key_objective_completed():
 		_defense_phase = "available"
 	if _defense_phase == "available" and not _defense_offer_notified:
 		_defense_offer_notified = true
 		_notify_feedback(
-			"Position seized: extract now, or hold E at the position to defend for +%d%% XP."
+			"Key position seized: extract now, or hold E at the position to defend for +%d%% XP."
 			% _defense_bonus_percent_int(),
 			MissionHudScript.COLOR_OLIVE
 		)
@@ -9334,7 +10022,7 @@ func _begin_defense() -> bool:
 		return false
 	if _defense_phase != "available":
 		return false
-	if not _capture_objective_completed():
+	if not _key_objective_completed():
 		return false
 	if _defense_phase == "repelled":
 		return false
@@ -9543,6 +10231,8 @@ func _apply_battlefield_snapshot(snapshot_data: Dictionary) -> void:
 func _alert_mission_enemies_to_gunfire(origin: Vector3) -> void:
 	_last_player_shot_timer = ENEMY_GUNFIRE_MEMORY
 	_last_player_shot_origin = origin
+	if _in_safe_camp(origin):
+		return
 	for enemy in _enemies:
 		if not bool(enemy.get("alive", false)):
 			continue
@@ -9990,9 +10680,10 @@ func _enemy_intent(enemy: Dictionary, pos: Vector3, player_pos: Vector3, player_
 	to_player.y = 0.0
 	var dist := to_player.length()
 	var dir := to_player.normalized() if dist > 0.001 else Vector3.ZERO
-	var player_in_leash := _flat_distance_2d(player_pos, leash_center) <= leash_radius + 4.0
+	var player_safe_in_camp := _in_safe_camp(player_pos)
+	var player_in_leash := (not player_safe_in_camp) and _flat_distance_2d(player_pos, leash_center) <= leash_radius + 4.0
 	var aggro_envelope := bool(enemy.get("aggro", false))
-	if player_alive and player_in_leash:
+	if player_alive and not player_safe_in_camp and player_in_leash:
 		if dist <= aggro_radius:
 			aggro_envelope = true
 		elif alert_timer > 0.0 and dist <= aggro_radius * 1.45:
@@ -10160,6 +10851,7 @@ func _enemy_intent(enemy: Dictionary, pos: Vector3, player_pos: Vector3, player_
 			var clamped := leash_center + leash_offset.normalized() * leash_radius
 			var corrected := Vector3(clamped.x - pos.x, 0.0, clamped.z - pos.z)
 			desired = corrected / maxf(delta, 0.0001)
+	desired = _clamp_outside_safe_camp(pos, desired, delta)
 	return {
 		"engaged": aggro_envelope,
 		"combat_ready": combat_ready,
@@ -10192,11 +10884,15 @@ func _update_enemy_perception(enemy: Dictionary, node: Node3D, pos: Vector3, pla
 		facing.y = 0.0
 	var to_player := player_pos - pos
 	to_player.y = 0.0
+	var player_safe_in_camp := _in_safe_camp(player_pos)
+	var observable_player := player_alive and not player_safe_in_camp
 	var has_los := true
 	var sight_cap := maxf(float(profile.get("vision_range", 40.0)) * 1.2, float(profile.get("hearing_range", 46.0)) * 1.7)
-	if forced_los != null and dist <= sight_cap:
+	if player_safe_in_camp:
+		has_los = false
+	elif forced_los != null and dist <= sight_cap:
 		has_los = bool(forced_los)
-	elif player_alive and is_inside_tree() and _player != null and _player.is_inside_tree() and dist <= sight_cap:
+	elif observable_player and is_inside_tree() and _player != null and _player.is_inside_tree() and dist <= sight_cap:
 		has_los = _has_line_of_sight_to_player(pos + Vector3(0.0, 1.0, 0.0))
 	var in_fov := EnemyAIRules.in_detection_cone(
 		facing,
@@ -10210,7 +10906,7 @@ func _update_enemy_perception(enemy: Dictionary, node: Node3D, pos: Vector3, pla
 	var firing_recent := _last_player_shot_timer > 0.0
 	var noise_gain := 0.0
 	var noise_pos: Variant = null
-	if player_alive:
+	if observable_player:
 		if firing_recent:
 			var gunfire_radius := EnemyAIRules.hearing_radius(profile, _sprinting, player_moving, true)
 			if dist <= gunfire_radius:
@@ -10229,7 +10925,7 @@ func _update_enemy_perception(enemy: Dictionary, node: Node3D, pos: Vector3, pla
 		"player_moving": player_moving,
 		"player_crouched": player_crouched,
 		"player_sprinting": _sprinting,
-		"player_firing": firing_recent and dist <= float(profile.get("hearing_range", 46.0)) * 1.4,
+		"player_firing": observable_player and firing_recent and dist <= float(profile.get("hearing_range", 46.0)) * 1.4,
 		"is_hard": hard,
 		"suppressed": suppressed_timer > 0.0,
 		"noise_gain": noise_gain,
@@ -10566,7 +11262,7 @@ func _update_enemies(delta: float) -> void:
 					moved_flat
 				)
 
-		if dist < 1.5 and _contact_damage_timer <= 0.0 and not _is_local_player_dead():
+		if dist < 1.5 and _contact_damage_timer <= 0.0 and not _is_local_player_dead() and not _in_safe_camp(pos):
 			_last_damage_source = pos
 			_damage_dir_timer = 1.2
 			_apply_player_contact_damage(step_dt, enemy)
@@ -10664,7 +11360,8 @@ func _update_enemy_attack(
 	var suppressed := float(enemy.get("suppressed_timer", 0.0)) > 0.0
 	var ai_state := str(enemy.get("ai_state", ""))
 	var state_allows_fire := ai_state == "" or ai_state == EnemyAIRules.STATE_ENGAGE
-	var can_engage := engaged and bool(enemy.get("alive", true)) and dist <= EnemyCombatRules.effective_range(attack_range) and not _is_local_player_dead() and not suppressed and state_allows_fire
+	var player_safe := _player != null and _in_safe_camp(_node_world_pos(_player))
+	var can_engage := engaged and bool(enemy.get("alive", true)) and dist <= EnemyCombatRules.effective_range(attack_range) and not _is_local_player_dead() and not suppressed and state_allows_fire and not player_safe
 	var has_los := false
 	if can_engage:
 		var attack_los_timer := maxf(0.0, float(enemy.get("attack_los_timer", 0.0)) - delta)
@@ -10715,6 +11412,8 @@ func _update_enemy_attack(
 
 func _enemy_fire_shot(enemy: Dictionary, pos: Vector3, dist: float, dir: Vector3) -> void:
 	if _player == null:
+		return
+	if _in_safe_camp(_node_world_pos(_player)):
 		return
 	var enemy_name := str(enemy.get("name", "Enemy"))
 	var attack_range := float(enemy.get("attack_range", 8.0))
@@ -13369,13 +14068,70 @@ func _is_net_mode() -> bool:
 
 
 func _objective_hold_seconds(objective: ObjectiveData) -> float:
-	match objective.kind:
+	if objective != null:
+		for i in range(GameState.objectives.size()):
+			if GameState.objectives[i] == objective:
+				var meta := _mission_objective_meta(i)
+				if not meta.is_empty() and meta.has("hold_seconds"):
+					return maxf(0.0, float(meta.get("hold_seconds", 0.0)))
+				break
+	match (objective.kind if objective != null else ""):
 		"extract":
 			return 2.0
-		"eliminate":
+		"eliminate", "defend", "hold":
 			return 0.0
+		"clear", "retrieve":
+			return 1.5
+		"destroy", "recon":
+			return 2.4
 		_:
 			return 3.0
+
+
+func _objective_gate_prompt_text(kind: String, remaining: int) -> String:
+	match kind:
+		"capture":
+			return "Clear the position garrison first (%d left)." % remaining
+		"clear":
+			return "Clear the objective area first (%d left)." % remaining
+		"secure":
+			return "Clear the area defenders first (%d left)." % remaining
+		_:
+			return "Clear the objective area first (%d left)." % remaining
+
+
+func _update_defend_objectives(delta: float) -> void:
+	var idx := _active_defend_objective_index()
+	if idx < 0:
+		return
+	if not _local_authority():
+		return
+	var meta := _mission_objective_meta(idx)
+	var radius := maxf(4.0, float(meta.get("radius", 14.0)))
+	var duration := maxf(1.0, float(meta.get("duration_seconds", 8.0)))
+	var pos := _objective_position(idx)
+	var any_in_zone := false
+	if not _players_by_peer.is_empty():
+		for key in _players_by_peer.keys():
+			var pid := int(key)
+			if str(_player_state_by_peer.get(pid, "alive")) != "alive":
+				continue
+			var node := _players_by_peer.get(key, null) as Node3D
+			if node == null or not is_instance_valid(node):
+				continue
+			if _flat_distance_2d(_node_world_pos(node), pos) <= radius + 2.0:
+				any_in_zone = true
+				break
+	elif _player != null and not _is_local_player_dead():
+		any_in_zone = _flat_distance_2d(_node_world_pos(_player), pos) <= radius + 2.0
+	if not any_in_zone:
+		return
+	var current := float(_defend_progress.get(idx, 0.0))
+	current = minf(duration, current + delta)
+	_defend_progress[idx] = current
+	if current >= duration - 0.0001:
+		_defend_progress[idx] = duration
+		_complete_objective(GameState.objectives[idx], idx)
 
 
 func _update_objective_interaction(delta: float) -> void:
@@ -13424,19 +14180,34 @@ func _update_objective_interaction(delta: float) -> void:
 		return
 	var obj: ObjectiveData = GameState.objectives[_near_objective_index]
 	if obj.is_completed():
+		_objective_progress = 0.0
+		_objective_progress_index = -1
 		return
-	if obj.kind == "eliminate":
+	var kind := _objective_kind_for(_near_objective_index, str(obj.kind))
+	if kind == "eliminate":
 		if not _all_enemies_dead():
 			_hud_prompt.text = "Eliminate all enemies first (%d left)." % _alive_enemy_count()
+			_objective_progress = 0.0
+			_objective_progress_index = -1
 			return
-		# complete instantly
 		_complete_objective(obj, _near_objective_index)
 		return
-	if obj.kind == "capture" and _assault_gate_enabled() and _assault_garrison_alive() > 0:
-		_hud_prompt.text = "Clear the position garrison first (%d left)." % _assault_garrison_alive()
+	if kind == "defend" or kind == "hold":
+		_objective_progress = 0.0
+		_objective_progress_index = -1
 		return
-
+	if kind == "capture" or kind == "secure" or kind == "clear":
+		var remaining := _objective_enemies_alive(_near_objective_index)
+		if kind == "capture" and remaining <= 0 and _assault_gate_enabled() and _near_objective_index == int(_ensure_layout().get("final_objective_index", -1)):
+			remaining = _assault_garrison_alive()
+		if remaining > 0:
+			_hud_prompt.text = _objective_gate_prompt_text(kind, remaining)
+			_objective_progress = 0.0
+			_objective_progress_index = -1
+			return
 	var target_secs := _objective_hold_seconds(obj)
+	if target_secs <= 0.0:
+		return
 	if _objective_progress_index != _near_objective_index:
 		_objective_progress = 0.0
 		_objective_progress_index = _near_objective_index
@@ -13490,12 +14261,34 @@ func _mark_objective_complete(index: int) -> void:
 	var marker := _objective_markers[index]
 	_show_banner("OBJECTIVE COMPLETE", MissionHudScript.COLOR_OLIVE)
 	_play_audio("hold_progress_chime")
-	_radio_message("Objective complete. Continue to exfil.", MissionHudScript.COLOR_OLIVE)
+	var next_hint := "Proceed to exfil."
+	for next_index in range(index + 1, GameState.objectives.size()):
+		var next_obj: ObjectiveData = GameState.objectives[next_index]
+		if next_obj.optional or next_obj.is_completed():
+			continue
+		next_hint = "Next: %s." % next_obj.description
+		break
+	if next_hint == "Proceed to exfil." and GameState.can_extract():
+		next_hint = "Proceed to exfil."
+	_radio_message("Objective complete. %s" % next_hint, MissionHudScript.COLOR_OLIVE)
 	_update_mission_audio(0.0)
+	var props := marker.get_node_or_null("Props") as Node3D
+	if props != null:
+		var target_prop := props.get_node_or_null("TargetProp") as Node3D
+		var destroyed_prop := props.get_node_or_null("DestroyedProp") as Node3D
+		if target_prop != null and destroyed_prop != null:
+			target_prop.visible = false
+			destroyed_prop.visible = true
+		var intel_prop := props.get_node_or_null("IntelProp") as Node3D
+		if intel_prop != null:
+			intel_prop.visible = false
+	_defend_progress.erase(index)
 	var spinner := marker.get_node_or_null("Spinner")
-	if spinner == null:
-		return
-	spinner.visible = false
+	if spinner != null:
+		spinner.visible = false
+	var obj_label := marker.get_node_or_null("ObjectiveLabel") as Label3D
+	if obj_label != null:
+		obj_label.visible = false
 
 
 func _on_peer_connected(peer_id: int) -> void:
@@ -13522,6 +14315,10 @@ func _ensure_net_player(peer_id: int) -> void:
 			var p: Vector3 = raw
 			spawn_positions.append(Vector3(p.x, 1.2, p.z))
 	player.position = spawn_positions[idx % spawn_positions.size()]
+	var first_obj_pos := _objective_position(0)
+	var spawn_to_first := Vector2(first_obj_pos.x - player.position.x, first_obj_pos.z - player.position.z)
+	if spawn_to_first.length() > 1.0:
+		player.rotation.y = atan2(-spawn_to_first.x, -spawn_to_first.y)
 	add_child(player)
 
 	var body := CollisionShape3D.new()
@@ -13630,6 +14427,7 @@ func _snapshot_payload() -> Dictionary:
 			"id": str(enemy.get("id", "german_soldier")),
 			"pos": node_pos,
 			"role": str(enemy.get("role", "garrison")),
+			"objective_index": int(enemy.get("objective_index", -1)),
 			"home": enemy.get("home", Vector3.ZERO),
 			"leash_center": enemy.get("leash_center", _assault_position_flat()),
 			"leash_radius": float(enemy.get("leash_radius", GARRISON_DEFAULT_LEASH)),
@@ -13673,6 +14471,7 @@ func _snapshot_payload() -> Dictionary:
 		"defense": _defense_state_snapshot() if _defense_initialized else {},
 		"player_ammo": player_ammo,
 		"player_reserve": player_reserve,
+		"objective_timers": _defend_progress.duplicate(true),
 	}
 
 
@@ -13692,7 +14491,8 @@ func _send_snapshot_to(peer_id: int) -> void:
 		p.get("battlefield", {}),
 		p.get("defense", {}),
 		p.get("player_ammo", {}),
-		p.get("player_reserve", {})
+		p.get("player_reserve", {}),
+		p.get("objective_timers", {})
 	)
 
 
@@ -13711,7 +14511,8 @@ func _broadcast_snapshot() -> void:
 		p.get("battlefield", {}),
 		p.get("defense", {}),
 		p.get("player_ammo", {}),
-		p.get("player_reserve", {})
+		p.get("player_reserve", {}),
+		p.get("objective_timers", {})
 	)
 
 
@@ -13726,7 +14527,8 @@ func _apply_snapshot(
 	battlefield_snapshot: Dictionary = {},
 	defense_state: Dictionary = {},
 	player_ammo: Dictionary = {},
-	player_reserve: Dictionary = {}
+	player_reserve: Dictionary = {},
+	objective_timers: Dictionary = {}
 ) -> void:
 	if reinforcement_spawned and not _reinforcement_wave_spawned:
 		_spawn_reinforcement_wave()
@@ -13760,12 +14562,22 @@ func _apply_snapshot(
 			enemy = _enemy_by_index(idx)
 			if not enemy.is_empty():
 				enemy["role"] = str(d.get("role", "garrison"))
+				enemy["objective_index"] = int(d.get("objective_index", -1))
 				enemy["home"] = d.get("home", Vector3(spawn_pos.x, 0.0, spawn_pos.z))
 				enemy["leash_center"] = d.get("leash_center", _assault_position_flat())
 				enemy["leash_radius"] = float(d.get("leash_radius", DEFENSE_WAVE_LEASH if str(enemy.get("role", "")) == "counterattack" else float(_ensure_layout().get("assault_leash_radius", GARRISON_DEFAULT_LEASH))))
 				enemy["aggro_radius"] = float(d.get("aggro_radius", 42.0))
+				var obj_index := int(enemy.get("objective_index", -1))
+				if obj_index >= 0:
+					while _objective_enemy_indices.size() <= obj_index:
+						_objective_enemy_indices.append([])
+					var bucket: Array = _objective_enemy_indices[obj_index]
+					if not bucket.has(idx):
+						bucket.append(idx)
 		if enemy.is_empty():
 			continue
+		if d.has("objective_index"):
+			enemy["objective_index"] = int(d.get("objective_index", -1))
 		var old_hp := int(enemy.get("health", hp))
 		enemy["health"] = hp
 		enemy["alive"] = alive
@@ -13858,6 +14670,10 @@ func _apply_snapshot(
 		_peer_reserve_ammo[pid] = reserve_value
 		if pid == _local_peer_id() and _reserve_initialised:
 			_reserve_ammo = reserve_value
+	if not objective_timers.is_empty():
+		_defend_progress.clear()
+		for raw_key in objective_timers.keys():
+			_defend_progress[int(raw_key)] = float(objective_timers[raw_key])
 	if not defense_state.is_empty():
 		_apply_defense_state(defense_state)
 	elif _defense_initialized:
@@ -13979,9 +14795,15 @@ func _update_player_visuals(delta: float) -> void:
 func _update_waypoint() -> void:
 	if _interact_progress != null:
 		var show_progress := _objective_progress_index != -1 and _objective_progress_target > 0.0 and Input.is_action_pressed("interact")
-		var show_reload := (not show_progress) and _reload_remaining > 0.0 and _reload_time > 0.0
-		_interact_progress.visible = show_progress or show_reload
-		if show_progress:
+		var defend_idx := _active_defend_objective_index()
+		var show_defend := defend_idx >= 0 and _near_objective_index == defend_idx and not _near_extraction
+		var show_reload := (not show_progress) and (not show_defend) and _reload_remaining > 0.0 and _reload_time > 0.0
+		_interact_progress.visible = show_progress or show_defend or show_reload
+		if show_defend:
+			var defend_state := _defend_objective_state(defend_idx)
+			var defend_duration := maxf(1.0, float(defend_state.get("duration", 8.0)))
+			_interact_progress.value = clampf((float(defend_state.get("progress", 0.0)) / defend_duration) * 100.0, 0.0, 100.0)
+		elif show_progress:
 			_interact_progress.value = clampf((_objective_progress / _objective_progress_target) * 100.0, 0.0, 100.0)
 		elif show_reload:
 			_interact_progress.value = clampf((1.0 - (_reload_remaining / _reload_time)) * 100.0, 0.0, 100.0)
@@ -13994,11 +14816,12 @@ func _update_waypoint() -> void:
 	for i in range(GameState.objectives.size()):
 		var obj: ObjectiveData = GameState.objectives[i]
 		objective_state.append({
-			"kind": str(obj.kind),
+			"kind": _objective_kind_for(i, str(obj.kind)),
 			"description": str(obj.description),
 			"completed": obj.is_completed(),
+			"optional": obj.optional,
 		})
-		if next_obj < 0 and not obj.is_completed():
+		if next_obj < 0 and not obj.is_completed() and not obj.optional:
 			next_obj = i
 	var can_extract := GameState.can_extract()
 	var plan := MissionHudScript.marker_plan(objective_state, next_obj, can_extract)
@@ -14085,10 +14908,11 @@ func _mission_header_lines() -> Array[String]:
 		net_label = "HOST (CO-OP)" if multiplayer.is_server() else "CLIENT (CO-OP)"
 	lines.append("%s | %s (%s) | %s" % [mission_name, era_name, contract_id, net_label])
 	lines.append("Setting: %s" % setting)
+	lines.append("Camp: %s" % str(_ensure_layout().get("camp_label", "Allied forward camp")))
 	lines.append("Enemy composition: %s" % _mission_enemy_summary())
 	var assault_label := str(_ensure_layout().get("assault_label", ""))
 	if assault_label != "":
-		lines.append("Assault: %s" % assault_label)
+		lines.append("Final objective: %s" % assault_label)
 	return lines
 
 
@@ -14110,11 +14934,17 @@ func _refresh_hud() -> void:
 		return
 	var objective_state: Array = []
 	for i in range(GameState.objectives.size()):
-		var obj: ObjectiveData = GameState.objectives[i]
+		var obj_meta: ObjectiveData = GameState.objectives[i]
+		var obj_kind := _objective_kind_for(i, str(obj_meta.kind))
+		var gate_remaining := -1
+		if obj_kind == "capture" or obj_kind == "secure" or obj_kind == "clear":
+			gate_remaining = _objective_enemies_alive(i)
 		objective_state.append({
-			"kind": str(obj.kind),
-			"description": str(obj.description),
-			"completed": obj.is_completed(),
+			"kind": obj_kind,
+			"description": str(obj_meta.description),
+			"completed": obj_meta.is_completed(),
+			"optional": obj_meta.optional,
+			"gate_remaining": gate_remaining,
 		})
 	var local_vitals := _local_vitals()
 	var local_state := str(local_vitals.get("state", "alive"))
@@ -14128,11 +14958,20 @@ func _refresh_hud() -> void:
 	var near_kind := ""
 	var near_description := ""
 	var near_completed := false
+	var near_gate_remaining := 0
+	var near_defend_progress := 0.0
+	var near_defend_duration := 8.0
 	if near_objective:
 		var near_obj: ObjectiveData = GameState.objectives[_near_objective_index]
-		near_kind = str(near_obj.kind)
+		near_kind = _objective_kind_for(_near_objective_index, str(near_obj.kind))
 		near_description = str(near_obj.description)
 		near_completed = near_obj.is_completed()
+		if near_kind == "capture" or near_kind == "secure" or near_kind == "clear":
+			near_gate_remaining = _objective_enemies_alive(_near_objective_index)
+		if near_kind == "defend" or near_kind == "hold":
+			var near_defend := _defend_objective_state(_near_objective_index)
+			near_defend_progress = float(near_defend.get("progress", 0.0))
+			near_defend_duration = float(near_defend.get("duration", 8.0))
 	var holding_objective := (
 		near_objective
 		and _objective_progress_index == _near_objective_index
@@ -14158,6 +14997,9 @@ func _refresh_hud() -> void:
 		"objective_completed": near_completed,
 		"objective_kind": near_kind,
 		"objective_description": near_description,
+		"objective_gate_remaining": near_gate_remaining,
+		"defend_progress": near_defend_progress,
+		"defend_duration": near_defend_duration,
 		"eliminate_remaining": alive,
 		"assault_remaining": assault_remaining,
 		"holding_objective": holding_objective,
@@ -14309,10 +15151,19 @@ func _host_complete_objective(_peer_id: int, objective_id: String) -> void:
 			continue
 		if obj.is_completed():
 			return
-		if obj.kind == "eliminate" and not _all_enemies_dead():
+		var kind := _objective_kind_for(i, str(obj.kind))
+		if kind == "eliminate" and not _all_enemies_dead():
 			return
-		if obj.kind == "capture" and _assault_gate_enabled() and _assault_garrison_alive() > 0:
-			return
+		if kind == "capture" or kind == "secure" or kind == "clear":
+			var remaining := _objective_enemies_alive(i)
+			if kind == "capture" and remaining <= 0 and _assault_gate_enabled() and i == int(_ensure_layout().get("final_objective_index", -1)):
+				remaining = _assault_garrison_alive()
+			if remaining > 0:
+				return
+		if kind == "defend" or kind == "hold":
+			var duration := maxf(1.0, float(_mission_objective_meta(i).get("duration_seconds", 8.0)))
+			if float(_defend_progress.get(i, 0.0)) < duration - 0.001:
+				return
 		var ok := GameState.complete_objective(obj.id)
 		if ok:
 			_mark_objective_complete(i)

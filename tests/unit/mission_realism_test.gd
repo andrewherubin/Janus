@@ -358,9 +358,14 @@ func test_objective_and_extraction_markers_are_muted():
 	GameState.start_mission(ContractData.new("realism_test_contract", "wwii", false, 1.0))
 	mission._build_objectives()
 	mission._build_extraction()
-	assert_eq(mission._objective_markers.size(), 2)
+	assert_eq(mission._objective_markers.size(), GameState.objectives.size())
+	assert_greater_equal(mission._objective_markers.size(), 4)
 	for marker in mission._objective_markers:
-		var spinner := (marker as Node3D).get_node_or_null("Spinner")
+		var marker_node := marker as Node3D
+		var spinner := marker_node.get_node_or_null("Spinner")
+		if str(marker_node.get_meta("objective_kind", "")) == "extract":
+			assert_is_null(spinner, "extraction objective marker should not duplicate the extraction pad spinner")
+			continue
 		assert_is_not_null(spinner)
 		if spinner != null:
 			var has_mesh := false
@@ -377,6 +382,8 @@ func test_objective_and_extraction_markers_are_muted():
 					has_light = true
 					assert_less_equal((child as OmniLight3D).light_energy, 0.45)
 			assert_true(has_mesh and has_light)
+			var props := marker_node.get_node_or_null("Props")
+			assert_is_not_null(props, "non-extraction objectives should carry grounded landmark props")
 	assert_is_not_null(mission._extraction_light)
 	if mission._extraction_light != null:
 		assert_less_equal(mission._extraction_light.light_energy, 0.2, "locked extraction beacon should be subtle")

@@ -7,8 +7,20 @@ from typing import Iterable, List, Set
 
 from core.roster import Mercenary
 
-MIN_OBJECTIVES = 2
-MAX_OBJECTIVES = 3
+MIN_OBJECTIVES = 4
+MAX_OBJECTIVES = 8
+LEGACY_FALLBACK_OBJECTIVES = 2
+SUPPORTED_OBJECTIVE_KINDS = (
+    "capture",
+    "secure",
+    "clear",
+    "destroy",
+    "recon",
+    "retrieve",
+    "defend",
+    "eliminate",
+    "extract",
+)
 
 
 @dataclass
@@ -17,6 +29,7 @@ class Objective:
     kind: str = "capture"
     description: str = ""
     completed_mercs: Set[str] = field(default_factory=set)
+    optional: bool = False
 
     @property
     def completed(self) -> bool:
@@ -24,7 +37,7 @@ class Objective:
 
 
 def default_objectives(contract_id: str) -> List[Objective]:
-    """Deterministic 2-objective assault + extraction template for a contract."""
+    """Legacy two-objective capture + extraction fallback for contract-only data."""
     return [
         Objective(id=f"{contract_id}_obj_1", kind="capture", description="Seize the objective"),
         Objective(id=f"{contract_id}_obj_2", kind="extract", description="Reach extraction"),
@@ -33,6 +46,34 @@ def default_objectives(contract_id: str) -> List[Objective]:
 
 def get_objectives(contract_id: str) -> List[Objective]:
     return default_objectives(contract_id)
+
+
+def objectives_for_mission(contract_id: str, mission_def: dict | None = None) -> List[Objective]:
+    """Build ordered objectives from a mission record with legacy fallback."""
+    if not mission_def:
+        return default_objectives(contract_id)
+    template = mission_def.get("objective_template") or []
+    if not template:
+        return default_objectives(contract_id)
+    descriptions = mission_def.get("objective_descriptions") or []
+    raw_objectives = mission_def.get("objectives") or []
+    result: List[Objective] = []
+    for index, kind in enumerate(template):
+        raw = raw_objectives[index] if index < len(raw_objectives) and isinstance(raw_objectives[index], dict) else {}
+        description = str(raw.get("description", ""))
+        if not description and index < len(descriptions):
+            description = str(descriptions[index])
+        if not description:
+            description = f"Objective {index + 1}"
+        result.append(
+            Objective(
+                id=f"{contract_id}_obj_{index + 1}",
+                kind=str(kind),
+                description=description,
+                optional=bool(raw.get("optional", False)),
+            )
+        )
+    return result
 
 
 class MissionManager:
@@ -55,14 +96,22 @@ class MissionManager:
         return True
 
     def complete_objective(self, objective_id: str, merc_uuid: str) -> bool:
-        """Mark objective complete for a merc; requires previous objectives done."""
+        """Mark objective complete for a merc; required objectives stay ordered.
+
+        Optional side objectives may be completed at any point once the mission
+        has started and never block later required objectives or extraction.
+        """
         if not self.started:
             return False
         for index, obj in enumerate(self.objectives):
             if obj.id != objective_id:
                 continue
-            if index > 0 and merc_uuid not in self.objectives[index - 1].completed_mercs:
-                return False
+            if not obj.optional:
+                for previous in self.objectives[:index]:
+                    if previous.optional:
+                        continue
+                    if merc_uuid not in previous.completed_mercs:
+                        return False
             obj.completed_mercs.add(merc_uuid)
             return True
         return False
@@ -72,11 +121,16 @@ class MissionManager:
             return False
         return all(merc_uuid in obj.completed_mercs for obj in self.objectives)
 
+    def merc_completed_required(self, merc_uuid: str) -> bool:
+        if not self.objectives:
+            return False
+        return all(merc_uuid in obj.completed_mercs for obj in self.objectives if not obj.optional)
+
     def attempt_extraction(self, merc_uuid: str) -> bool:
-        """Extraction succeeds only when the merc completed every objective in order."""
+        """Extraction succeeds once every required objective is completed."""
         if not self.started or not self.objectives:
             return False
-        return self.merc_completed_all(merc_uuid)
+        return self.merc_completed_required(merc_uuid)
 
 
 def determine_end_state(mercenaries: Iterable[Mercenary]) -> str:
