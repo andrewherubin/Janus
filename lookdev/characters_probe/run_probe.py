@@ -39,6 +39,7 @@ def main() -> int:
     ap.add_argument("--shots", default=r"C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\characters\final_shots")
     ap.add_argument("--slug", default="british_rifleman")
     ap.add_argument("--german-slug", default="german_rifleman")
+    ap.add_argument("--kit-dir", default="", help="optional trench_kit asset root (GLBs+textures) for cohesion renders")
     args = ap.parse_args()
     assets = Path(args.assets).resolve()
     work = Path(args.work).resolve()
@@ -47,12 +48,24 @@ def main() -> int:
         shutil.rmtree(work)
     (work / "assets").mkdir(parents=True, exist_ok=True)
     shots.mkdir(parents=True, exist_ok=True)
-    for name in ("project.godot", "main.tscn", "main.gd"):
+    for name in ("project.godot", "main.tscn", "main.gd", "mud_ground.gdshader"):
         shutil.copy2(PROBE_DIR / name, work / name)
     for faction in ("british", "german"):
         fdir = assets / faction
         for glb in sorted(fdir.glob("*.glb")):
             shutil.copy2(glb, work / "assets" / glb.name)
+    kit_dir = Path(args.kit_dir).resolve() if args.kit_dir else None
+    if kit_dir and (kit_dir / "glb").is_dir():
+        (work / "kit" / "glb").mkdir(parents=True, exist_ok=True)
+        (work / "kit" / "textures").mkdir(parents=True, exist_ok=True)
+        for mid in ("sandbag_parapet_4m", "sandbag_pile_a", "crate_ammo_a", "duckboard_2p4_a", "barrel_a"):
+            src = kit_dir / "glb" / f"{mid}.glb"
+            if src.is_file():
+                shutil.copy2(src, work / "kit" / "glb" / src.name)
+        tdir = kit_dir / "textures"
+        if tdir.is_dir():
+            for tex in sorted(tdir.glob("*.jpg")):
+                shutil.copy2(tex, work / "kit" / "textures" / tex.name)
     print("probe assets:", sha_files(work / "assets"))
     r = subprocess.run([args.godot, "--headless", "--path", str(work), "--import"], capture_output=True, text=True)
     if r.returncode != 0:

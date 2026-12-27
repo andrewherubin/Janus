@@ -124,20 +124,27 @@ class TunicSurface:
         self.metrics = metrics
         self.params = params
         self.anchor_z = 0.86
-        # torso cross-sections only exist above the crotch; the skirt below the
-        # hips is draped around both thighs using the measured leg envelopes
-        self.anchor_profile = metrics.torso_at(self.anchor_z)
+        self.hip_bump = 0.034
+        # torso cross-sections only exist above the crotch; below the hip anchor the
+        # skirt is draped around both the hip section and the breeches/thigh envelopes
+        raw = metrics.torso_at(self.anchor_z)
+        self.anchor_raw = raw
+        self.anchor_profile = (raw[0], raw[1], raw[2] + 0.036, raw[3] + 0.004)
         leg_ext = []
-        ry_vals = []
-        cy_vals = []
+        leg_fronts = []
+        leg_backs = []
         for side in (-1, 1):
             cx, cy, rx, ry = metrics.leg_at(side, params.hem_z + 0.015)
-            leg_ext.append(abs(cx) + rx)
-            ry_vals.append(ry)
-            cy_vals.append(cy)
-        hem_rx = max(leg_ext) + 0.006
-        hem_ry = max(ry_vals) + 0.012
-        hem_cy = sum(cy_vals) / len(cy_vals) - 0.006
+            leg_ext.append(abs(cx) + rx + 0.012 + 0.010)  # breeches ease + fold clearance
+            leg_fronts.append(cy - ry - 0.012 - 0.010)
+            leg_backs.append(cy + ry + 0.012 + 0.010)
+        anchor_front = self.anchor_profile[1] - self.anchor_profile[3]
+        anchor_back = self.anchor_profile[1] + self.anchor_profile[3]
+        hem_rx = max(self.anchor_profile[2], max(leg_ext)) + 0.012
+        hem_front = min(anchor_front - 0.006, min(leg_fronts) - 0.006)
+        hem_back = max(anchor_back + 0.008, max(leg_backs) + 0.006)
+        hem_cy = 0.5 * (hem_front + hem_back)
+        hem_ry = 0.5 * (hem_back - hem_front)
         self.hem_profile = (0.0, hem_cy, hem_rx, hem_ry)
 
     def base(self, z: float) -> Tuple[float, float, float, float]:
@@ -145,7 +152,8 @@ class TunicSurface:
         ease = piecewise(z, p.ease_table)
         if z >= self.anchor_z:
             cx, cy, rx, ry = self.metrics.torso_at(z)
-            return cx, cy, rx + ease, ry + ease
+            hip = self.hip_bump * gauss(z, self.anchor_z + 0.005, 0.045)
+            return cx, cy, rx + ease + hip, ry + ease + 0.004 * gauss(z, self.anchor_z + 0.005, 0.045)
         t = clamp((self.anchor_z - z) / max(self.anchor_z - p.hem_z, 1e-4), 0.0, 1.0)
         ts = t * t * (3.0 - 2.0 * t)
         a = self.anchor_profile
@@ -154,7 +162,6 @@ class TunicSurface:
         cy = lerp(a[1], b[1], ts)
         rx = lerp(a[2], b[2], ts)
         ry = lerp(a[3], b[3], ts)
-        # ease tapers toward the hem; the computed hem envelope already includes drape
         e = ease * (1.0 - ts) + 0.002 * ts
         return cx, cy, rx + e, ry + e
 
@@ -207,7 +214,7 @@ def make_tunic_body(ctx: BuildContext, surf: TunicSurface, zone: str) -> bpy.typ
             pt = surf.point(theta, zz)
             ring.append(Vector((pt.x, pt.y, zz)))
         rings.append(ring)
-    obj = loft_object("TunicBody", rings, smooth=True)
+    obj = loft_object("TunicBody", rings, smooth=True, cap_end=True)
     add_solidify(obj, p.thickness, offset=-1.0)
     recalc_normals(obj)
     ctx.add(obj, zone)
@@ -231,8 +238,8 @@ def make_collar(ctx: BuildContext, metrics: BodyMetrics, zone: str, height: floa
         t = j / (nring - 1)
         z = base_z + height * t
         # collar sits slightly away from neck at top (a little flare)
-        rx = 0.062 + 0.004 * t
-        ry = 0.068 + 0.004 * t
+        rx = 0.069 + 0.004 * t
+        ry = 0.075 + 0.004 * t
         ring = []
         for i in range(segs):
             if closed:
@@ -338,13 +345,13 @@ def add_pocket(
     pleat: bool = False,
     button_zone: str = "gear_brass",
     button: bool = True,
-    base_offset: float = 0.0025,
-    thickness: float = 0.0028,
+    base_offset: float = 0.0045,
+    thickness: float = 0.0020,
 ) -> None:
     theta_c = math.radians(angle_deg)
     body = make_surface_patch(
         "Pocket", surf, theta_c, z_center, width, height,
-        nu=7, nv=6, base_offset=base_offset, bulge=0.0042,
+        nu=7, nv=6, base_offset=base_offset, bulge=0.0028,
         bottom_curve=-0.004, top_curve=0.0,
     )
     add_solidify(body, thickness, offset=-1.0)
@@ -355,7 +362,7 @@ def add_pocket(
     z_flap_c = z_center + height * 0.5 - flap_height * 0.2
     flap = make_surface_patch(
         "PocketFlap", surf, theta_c, z_flap_c, width * 1.07, flap_height,
-        nu=7, nv=5, base_offset=base_offset + 0.0042, bulge=0.0030,
+        nu=7, nv=5, base_offset=base_offset + 0.0045, bulge=0.0018,
         bottom_curve=0.012, top_curve=0.0,
     )
     add_solidify(flap, thickness, offset=-1.0)
@@ -374,7 +381,7 @@ def add_pocket(
                 rmean = 0.5 * (rx + ry)
                 theta = theta_c + (u - 0.5) * 0.014 / max(rmean, 0.05)
                 bump = 0.0025 * (1.0 - abs(u - 0.5) * 2.0)
-                verts.append(surf.point(theta, z, base_offset + 0.008 + bump))
+                verts.append(surf.point(theta, z, base_offset + 0.0045 + bump))
         faces = []
         for j in range(4):
             for i in range(2):
@@ -387,7 +394,7 @@ def add_pocket(
 
     if button:
         zb = z_center + height * 0.5 - flap_height * 0.55
-        p = surf.point(theta_c, zb, base_offset + 0.009)
+        p = surf.point(theta_c, zb, base_offset + 0.0105)
         n = surf.normal(theta_c, zb)
         add_button(ctx, "PocketButton", p, n, radius=0.0088, height=0.0038, zone=button_zone)
 
@@ -419,7 +426,7 @@ def add_placket(ctx: BuildContext, surf: TunicSurface, zone: str, z0: float, z1:
         t = k / max(1, button_count - 1)
         z = lerp(z0 + 0.06, top, t)
         theta = math.radians(2.5)
-        p = surf.point(theta, z, 0.0050)
+        p = surf.point(theta, z, 0.0064)
         n = surf.normal(theta, z)
         add_button(ctx, "FrontButton", p, n, radius=0.0102, height=0.0048, zone=button_zone)
 
@@ -458,7 +465,7 @@ def add_shoulder_strap(ctx: BuildContext, surf: TunicSurface, side: int, zone: s
     ctx.add(obj, zone)
     # button at collar end
     p0 = pts[0]
-    add_button(ctx, "ShoulderStrapButton", p0, Vector((0.0, -0.3, 1.0)).normalized(), radius=0.0088, height=0.0035, zone=brass_zone(ctx))
+    add_button(ctx, "ShoulderStrapButton", p0 + Vector((0.0, 0.0, 0.0032)), Vector((0.0, -0.3, 1.0)).normalized(), radius=0.0088, height=0.0035, zone=brass_zone(ctx))
 
 
 def build_sleeves(ctx: BuildContext, zone: str, cuff_zone: Optional[str] = None, wrist_ease: float = 0.010, shoulder_ease: float = 0.014, segments: int = 14, stations: int = 12, thickness: float = 0.0035, cuff_band: bool = True, cuff_button: bool = True, cuff_len: float = 0.058) -> None:
@@ -514,9 +521,9 @@ def build_sleeves(ctx: BuildContext, zone: str, cuff_zone: Optional[str] = None,
             for i in range(segments):
                 phi = 2.0 * math.pi * i / segments
                 # elbow bunching creases on inner/back side and forearm wrinkles
-                crease = 0.0020 * math.sin(phi * 3.0 + t * 22.0) * gauss(t, 0.52, 0.14)
-                crease += 0.0014 * math.sin(phi * 2.0 - t * 34.0 + 0.5) * smoothstep(0.6, 0.95, t)
-                crease += 0.0012 * math.sin(phi * 4.0 + t * 15.0) * gauss(t, 0.15, 0.12)
+                crease = 0.0032 * math.sin(phi * 3.0 + t * 22.0) * gauss(t, 0.52, 0.14)
+                crease += 0.0023 * math.sin(phi * 2.0 - t * 34.0 + 0.5) * smoothstep(0.6, 0.95, t)
+                crease += 0.0020 * math.sin(phi * 4.0 + t * 15.0) * gauss(t, 0.15, 0.12)
                 # elongate along vertical radius so sleeves drape a bit
                 rr = r0 + crease
                 # rings slightly taller in the vertical axis
@@ -577,6 +584,14 @@ def build_breeches(ctx: BuildContext, zone: str, hem_z: float, waist_z: float = 
             z = lerp(hem_z, waist_z, t)
             z_prof = min(z, 0.80)
             cx, cy, rx_b, ry_b = metrics.leg_at(side, z_prof)
+            if z > 0.80:
+                # taper the hidden upper breeches into the hip/waist so they stay inside
+                # the tunic instead of bulging out through the skirt
+                th = smoothstep(0.80, 0.99, z)
+                cx = lerp(cx, side * 0.052, th)
+                cy = lerp(cy, -0.045, th)
+                rx_b = lerp(rx_b, 0.060, th)
+                ry_b = lerp(ry_b, 0.078, th)
             # fitted thigh, gentle knee blouse hanging over the puttee/boot top
             ease = 0.012
             ease += 0.006 * gauss(z, 0.56, 0.075)
@@ -594,12 +609,12 @@ def build_breeches(ctx: BuildContext, zone: str, hem_z: float, waist_z: float = 
                 theta = 2.0 * math.pi * i / segments
                 sx = math.sin(theta)
                 sy = -math.cos(theta)
-                fold = 0.0028 * math.sin(theta * 3.0 + z * 52.0 + (0.7 if side > 0 else 2.2)) * gauss(z, 0.55, 0.07)
-                fold += 0.0015 * math.sin(theta * 5.0 - z * 30.0) * smoothstep(0.58, 0.85, z)
-                fold += 0.0012 * math.sin(theta * 4.0 + z * 38.0 + 0.4) * gauss(z, 0.71, 0.10)
+                fold = 0.0036 * math.sin(theta * 3.0 + z * 52.0 + (0.7 if side > 0 else 2.2)) * gauss(z, 0.55, 0.07)
+                fold += 0.0020 * math.sin(theta * 5.0 - z * 30.0) * smoothstep(0.58, 0.85, z)
+                fold += 0.0016 * math.sin(theta * 4.0 + z * 38.0 + 0.4) * gauss(z, 0.71, 0.10)
                 # knee/thigh creases mostly on the back and inner leg
                 back_w = 0.5 + 0.5 * math.cos(theta)
-                fold += 0.0022 * math.sin(z * 95.0 + theta * 1.5) * gauss(z, 0.535, 0.045) * (0.4 + 0.6 * back_w)
+                fold += 0.0030 * math.sin(z * 95.0 + theta * 1.5) * gauss(z, 0.535, 0.045) * (0.4 + 0.6 * back_w)
                 rr_x = rx + fold
                 rr_y = ry + fold
                 ring.append(Vector((cx + rr_x * sx, cy + rr_y * sy, z)))
@@ -610,7 +625,7 @@ def build_breeches(ctx: BuildContext, zone: str, hem_z: float, waist_z: float = 
         ctx.add(obj, zone)
 
 
-def build_puttees(ctx: BuildContext, zone: str, z0: float, z1: float, segments: int = 12, rings: int = 18, paste_amp: float = 0.0036, thickness: float = 0.0026, ease: float = 0.0045) -> None:
+def build_puttees(ctx: BuildContext, zone: str, z0: float, z1: float, segments: int = 12, rings: int = 18, paste_amp: float = 0.0040, thickness: float = 0.0026, ease: float = 0.0082) -> None:
     """Snug spiral-wrapped wool puttees over the calf and shin."""
     metrics = ctx.metrics
     pitch = (z1 - z0) / 5.0
@@ -621,7 +636,7 @@ def build_puttees(ctx: BuildContext, zone: str, z0: float, z1: float, segments: 
             z = lerp(z0, z1, t)
             cx, cy, rx_b, ry_b = metrics.leg_at(side, z)
             # wraps are slightly thicker over the calf belly and taper to the ankle
-            calf = 0.0018 * gauss(z, 0.34, 0.09)
+            calf = 0.0015 * gauss(z, 0.34, 0.09)
             rx = rx_b + ease + calf
             ry = ry_b + ease + calf
             ring: List[Vector] = []
@@ -649,7 +664,7 @@ def build_puttees(ctx: BuildContext, zone: str, z0: float, z1: float, segments: 
             for i in range(segments):
                 theta = 2.0 * math.pi * i / segments
                 rr = 0.0016
-                ring.append(Vector((cx + (rx_b + ease + 0.0030 + rr) * math.sin(theta), cy + (ry_b + ease + 0.0030 + rr) * (-math.cos(theta)), z)))
+                ring.append(Vector((cx + (rx_b + ease + 0.0032 + rr) * math.sin(theta), cy + (ry_b + ease + 0.0032 + rr) * (-math.cos(theta)), z)))
             band_rings.append(ring)
         band = loft_object("PutteeTopBand", band_rings, smooth=True)
         add_solidify(band, 0.0018, offset=-1.0)
@@ -657,21 +672,27 @@ def build_puttees(ctx: BuildContext, zone: str, z0: float, z1: float, segments: 
         ctx.add(band, zone)
 
 
-def extract_foot_shell(ctx: BuildContext, name: str, side: int, max_z: float = 0.165, offset: float = 0.010, sole_top: float = 0.030) -> bpy.types.Object:
-    """Copy the body's foot geometry for one side into a boot upper shell."""
+def extract_foot_shell(ctx: BuildContext, name: str, side: int, max_z: float = 0.16, offset: float = 0.010, sole_top: float = 0.030, offset_top: Optional[float] = None, smooth_iters: int = 2, decimate_target: int = 1100) -> bpy.types.Object:
+    """Copy the continuous body foot/ankle/lower-leg surface for one side as a boot upper.
+
+    Keeping the leg section continuous through the ankle avoids separate foot/shaft
+    meshes that intersect or leave notches; the upper cut edge is always hidden under
+    puttees or breeches. Offsets can taper toward the hidden top edge.
+    """
     body = ctx.bodymesh
-    gnames = {g.index: g.name for g in body.vertex_groups}
-    foot_bones = ("foot_l", "foot_r", "ball_l", "ball_r")
-    foot_groups = {body.vertex_groups[n].index for n in foot_bones if body.vertex_groups.get(n)}
+    leg_prefixes = ("thigh_", "calf_", "foot_", "ball_")
+    leg_groups = {body.vertex_groups[n].index for n in body.vertex_groups.keys() if n.startswith(leg_prefixes)}
     me = body.data
+    body_vg = body.vertex_groups.get("body")
+    body_idx = body_vg.index if body_vg is not None else -1
     verts_ok: Dict[int, float] = {}
     for v in me.vertices:
-        if v.co.x * side <= 0.0:
+        if v.co.x * side <= 0.0 or v.co.z > max_z:
             continue
-        if v.co.z > max_z:
+        if body_idx >= 0 and not any(ge.group == body_idx and ge.weight > 0.5 for ge in v.groups):
             continue
-        wsum = sum(ge.weight for ge in v.groups if ge.group in foot_groups)
-        if wsum > 0.42:
+        wsum = sum(ge.weight for ge in v.groups if ge.group in leg_groups)
+        if wsum > 0.30:
             verts_ok[v.index] = wsum
     faces = []
     used = set()
@@ -679,29 +700,48 @@ def extract_foot_shell(ctx: BuildContext, name: str, side: int, max_z: float = 0
         if all(vi in verts_ok for vi in p.vertices):
             faces.append(tuple(p.vertices))
             used.update(p.vertices)
+    if not faces:
+        return mesh_from_pydata(name, [], [], smooth=True)
     remap = {old: new for new, old in enumerate(sorted(used))}
     new_verts = [body.data.vertices[i].co.copy() for i in sorted(used)]
     new_faces = [tuple(remap[i] for i in f) for f in faces]
     obj = mesh_from_pydata(name, new_verts, new_faces, smooth=True)
-    # offset along vertex normals outward and clamp bottom onto sole
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    for _ in range(max(0, smooth_iters)):
+        bmesh.ops.smooth_vert(bm, verts=list(bm.verts), factor=0.38, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    bm.to_mesh(obj.data)
+    bm.free()
     obj.data.update()
+    top_off = offset if offset_top is None else offset_top
     normals = [v.normal.copy() for v in obj.data.vertices]
     for v, n in zip(obj.data.vertices, normals):
-        if n.length < 1e-6:
-            continue
-        v.co += n * offset
-        if v.co.z < sole_top:
-            v.co.z = sole_top
+        if n.length > 1e-6:
+            if offset_top is not None:
+                t = smoothstep(0.075, max(max_z - 0.012, 0.085), v.co.z)
+                off = lerp(offset, top_off, t)
+            else:
+                off = offset
+            v.co += n * off
+        if v.co.z < sole_top - 0.0025:
+            v.co.z = sole_top - 0.0025
     obj.data.update()
     recalc_normals(obj)
     obj.data.calc_loop_triangles()
     cur = len(obj.data.loop_triangles)
-    if cur > 950:
+    if cur > decimate_target:
         dec = obj.modifiers.new("DecimateShell", "DECIMATE")
-        dec.ratio = 950.0 / cur
+        dec.ratio = decimate_target / cur
         dec.use_collapse_triangulate = True
         set_active(obj)
         bpy.ops.object.modifier_apply(modifier=dec.name)
+    bm2 = bmesh.new()
+    bm2.from_mesh(obj.data)
+    bmesh.ops.remove_doubles(bm2, verts=list(bm2.verts), dist=1e-5)
+    bmesh.ops.recalc_face_normals(bm2, faces=list(bm2.faces))
+    bm2.to_mesh(obj.data)
+    bm2.free()
+    obj.data.update()
     return obj
 
 
@@ -743,129 +783,46 @@ def build_boot_sole(ctx: BuildContext, shell: bpy.types.Object, name_prefix: str
 
 
 def build_boot_laces(ctx: BuildContext, shell: bpy.types.Object, side: int, zone: str, ground_z: float) -> None:
-    """Simple laces and eyelet pairs across the instep of a boot shell."""
-    # sample shell vertices along the top of the instep
-    top_pts = [v.co.copy() for v in shell.data.vertices if v.co.z > ground_z + 0.055 and -0.10 < v.co.y < -0.01 and abs(v.co.x - side * 0.18) < 0.05]
-    if not top_pts:
+    """Four short lace bars across the instep/vamp only (never around the ankle)."""
+    cx0 = side * 0.180
+    pts = [v.co.copy() for v in shell.data.vertices if v.co.z > ground_z + 0.030 and -0.152 < v.co.y < -0.068 and abs(v.co.x - cx0) < 0.052]
+    if len(pts) < 8:
         return
-    # approximate centreline & width per y slice, create 5 lace bars
-    for k in range(5):
-        y_target = lerp(-0.025, -0.085, k / 4.0)
-        near = [p for p in top_pts if abs(p.y - y_target) < 0.012]
-        if len(near) < 2:
-            near = sorted(top_pts, key=lambda p: abs(p.y - y_target))[:6]
-        if len(near) < 2:
+    for k in range(4):
+        y_target = lerp(-0.085, -0.143, k / 3.0)
+        band = [p for p in pts if abs(p.y - y_target) < 0.009]
+        if len(band) < 2:
             continue
-        near_sorted = sorted(near, key=lambda p: p.x)
-        left = near_sorted[0]
-        right = near_sorted[-1]
-        if abs(right.x - left.x) < 0.025:
-            left.x -= 0.011
-            right.x += 0.011
-        # lift slightly above leather surface
-        z = max(left.z, right.z) + 0.003
-        p0 = Vector((left.x, y_target, z))
-        p1 = Vector((right.x, y_target, z))
-        lace = cylinder_object("BootLace", p0, p1, 0.0022, 0.0022, segments=5, caps=True, smooth=True)
+        top_z = max(p.z for p in band)
+        crest = [p for p in band if p.z > top_z - 0.010]
+        if len(crest) < 2:
+            continue
+        left = min(crest, key=lambda p: p.x)
+        right = max(crest, key=lambda p: p.x)
+        length = right.x - left.x
+        if length < 0.018 or length > 0.085:
+            continue
+        x0 = left.x + 0.004
+        x1 = right.x - 0.004
+        p0 = Vector((x0, y_target, top_z + 0.0012))
+        p1 = Vector((x1, y_target, top_z + 0.0012))
+        lace = cylinder_object("BootLace", p0, p1, 0.0020, 0.0020, segments=5, caps=True, smooth=True)
         ctx.add(lace, zone)
-        for p in (p0, p1):
-            eye = cylinder_object("BootEyelet", p + Vector((0, 0, 0.001)), p + Vector((0, 0, 0.003)), 0.0042, 0.0042, segments=6, caps=True, smooth=True)
-            ctx.add(eye, brass_zone(ctx) if ("ger_brass" in ctx.zones or "gear_brass" in ctx.zones) else zone)
 
 
-def build_ankle_boot(ctx: BuildContext, side: int, leather_zone: str, sole_zone: str = "gear_leather_black", lace_zone: Optional[str] = None, shaft_top: float = 0.155, ground_z: float = 0.0, sole_top: float = 0.032) -> None:
-    shell = extract_foot_shell(ctx, f"BootFoot_{'L' if side>0 else 'R'}", side, max_z=0.16, offset=0.010, sole_top=sole_top)
+def build_ankle_boot(ctx: BuildContext, side: int, leather_zone: str, sole_zone: str = "gear_leather_black", lace_zone: Optional[str] = None, shaft_top: float = 0.165, ground_z: float = 0.0, sole_top: float = 0.030) -> None:
+    # continuous foot/ankle upper; the top edge sits inside the puttees
+    shell = extract_foot_shell(ctx, f"BootUpper_{'L' if side>0 else 'R'}", side, max_z=shaft_top, offset=0.011, sole_top=sole_top, offset_top=0.0045, smooth_iters=2, decimate_target=1700)
     ctx.add(shell, leather_zone)
     build_boot_sole(ctx, shell, f"Boot_{'L' if side>0 else 'R'}_", sole_zone, sole_bottom=ground_z + 0.014, sole_top=sole_top, heel_bottom=ground_z, heel_len=0.078)
-    # ankle shaft loft
-    metrics = ctx.metrics
-    rings = []
-    n = 6
-    for j in range(n):
-        t = j / (n - 1)
-        z = lerp(0.070, shaft_top, t)
-        cx, cy, rx_b, ry_b = metrics.leg_at(side, z)
-        ease = 0.008 + 0.003 * smoothstep(0.08, 0.15, z)
-        ring = []
-        for i in range(14):
-            theta = 2.0 * math.pi * i / 14
-            crease = 0.0020 * math.sin(theta * 3.0 + z * 85.0) * gauss(z, 0.12, 0.04)
-            ring.append(Vector((cx + (rx_b + ease + crease) * math.sin(theta), cy - (ry_b + ease + crease) * math.cos(theta), z + ground_z)))
-        rings.append(ring)
-    shaft = loft_object("BootShaft", rings, smooth=True, cap_start=False, cap_end=False)
-    add_solidify(shaft, 0.004, offset=-1.0)
-    recalc_normals(shaft)
-    ctx.add(shaft, leather_zone)
-    # toe cap seam ridge: duplicate toe faces slightly raised
-    toe_faces = []
-    ys = [v.co.y for v in shell.data.vertices]
-    y_min = min(ys) if ys else -0.2
-    for p in shell.data.polygons:
-        if all(shell.data.vertices[vi].co.y < y_min + 0.075 for vi in p.vertices):
-            toe_faces.append(tuple(p.vertices))
-    if toe_faces:
-        used = sorted({vi for f in toe_faces for vi in f})
-        remap = {o: n_i for n_i, o in enumerate(used)}
-        verts = []
-        for oi in used:
-            v = shell.data.vertices[oi]
-            verts.append(v.co + v.normal * 0.0028)
-        faces = [tuple(remap[i] for i in f) for f in toe_faces]
-        toe = mesh_from_pydata("BootToeCap", verts, faces, smooth=True)
-        recalc_normals(toe)
-        toe.data.calc_loop_triangles()
-        if len(toe.data.loop_triangles) > 320:
-            dec = toe.modifiers.new("DecimateToe", "DECIMATE")
-            dec.ratio = 320.0 / len(toe.data.loop_triangles)
-            dec.use_collapse_triangulate = True
-            set_active(toe)
-            bpy.ops.object.modifier_apply(modifier=dec.name)
-        ctx.add(toe, leather_zone)
     build_boot_laces(ctx, shell, side, lace_zone or leather_zone, ground_z)
 
 
-def build_jackboot(ctx: BuildContext, side: int, leather_zone: str, sole_zone: str = "gear_leather_black", shaft_top: float = 0.445, ground_z: float = 0.0, sole_top: float = 0.034) -> None:
-    shell = extract_foot_shell(ctx, f"JackbootFoot_{'L' if side>0 else 'R'}", side, max_z=0.16, offset=0.012, sole_top=sole_top)
+def build_jackboot(ctx: BuildContext, side: int, leather_zone: str, sole_zone: str = "gear_leather_black", shaft_top: float = 0.468, ground_z: float = 0.0, sole_top: float = 0.032) -> None:
+    # tall continuous foot-to-calf leather upper; top edge sits inside the breeches blouse
+    shell = extract_foot_shell(ctx, f"JackbootUpper_{'L' if side>0 else 'R'}", side, max_z=shaft_top, offset=0.010, sole_top=sole_top, offset_top=0.0060, smooth_iters=2, decimate_target=2400)
     ctx.add(shell, leather_zone)
     build_boot_sole(ctx, shell, f"Jackboot_{'L' if side>0 else 'R'}_", sole_zone, sole_bottom=ground_z + 0.014, sole_top=sole_top, heel_bottom=ground_z, heel_len=0.086)
-    metrics = ctx.metrics
-    rings = []
-    n = 12
-    for j in range(n):
-        t = j / (n - 1)
-        z = lerp(0.065, shaft_top, t)
-        cx, cy, rx_b, ry_b = metrics.leg_at(side, z)
-        # stiff leather shaft: fits closer than puttees, flares slightly at top cuff
-        ease = 0.0075 + 0.0015 * smoothstep(0.1, 0.25, z) + 0.0030 * smoothstep(shaft_top - 0.045, shaft_top, z)
-        # skip the calf bulge slightly to keep a tailored shaft silhouette
-        ring = []
-        for i in range(14):
-            theta = 2.0 * math.pi * i / 14
-            # horizontal ankle creases and a couple of diagonal creases behind the knee
-            crease = 0.0014 * math.sin(z * 150.0 + theta * 2.0) * gauss(z, 0.13, 0.045)
-            crease += 0.0012 * math.sin(theta * 3.0 - z * 30.0) * gauss(z, 0.36, 0.05)
-            rr = 1.0 + crease / max(rx_b + ease, 0.05)
-            ring.append(Vector((cx + (rx_b + ease) * rr * math.sin(theta), cy - (ry_b + ease) * rr * math.cos(theta), z + ground_z)))
-        rings.append(ring)
-    shaft = loft_object("JackbootShaft", rings, smooth=True, cap_start=False, cap_end=False)
-    add_solidify(shaft, 0.0036, offset=-1.0)
-    recalc_normals(shaft)
-    ctx.add(shaft, leather_zone)
-    # top rim band
-    rim_rings = []
-    for j in range(3):
-        z = shaft_top + ground_z - 0.010 + 0.006 * j
-        cx, cy, rx_b, ry_b = metrics.leg_at(side, z)
-        ease = 0.0115
-        ring = []
-        for i in range(14):
-            theta = 2.0 * math.pi * i / 14
-            ring.append(Vector((cx + (rx_b + ease) * math.sin(theta), cy - (ry_b + ease) * math.cos(theta), z)))
-        rim_rings.append(ring)
-    rim = loft_object("JackbootRim", rim_rings, smooth=True)
-    add_solidify(rim, 0.003, offset=-1.0)
-    recalc_normals(rim)
-    ctx.add(rim, leather_zone)
 
 
 # ---------------------------------------------------------------------------
@@ -1078,31 +1035,30 @@ def build_chinstrap(ctx: BuildContext, strap_zone: str, buckle_zone: str, top_z:
                 low_band = [p for p in pts if p.z < lowest + 0.030]
                 chin_z = lowest - 0.002
                 chin_y = min(p.y for p in low_band) - 0.005
-    jaw_y = (cy + chin_y) * 0.5 - 0.004
-    chin_side_y = lerp(jaw_y, chin_y, 0.55)
-    ctrl = [
-        Vector((-half_w, cy - 0.005, top_z)),
-        Vector((-half_w * 0.98, cy - 0.032, top_z - 0.048)),
-        Vector((-half_w * 0.74, jaw_y, chin_z + 0.030)),
-        Vector((-half_w * 0.34, chin_side_y, chin_z + 0.008)),
-        Vector((0.0, chin_y, chin_z)),
-        Vector((half_w * 0.34, chin_side_y, chin_z + 0.008)),
-        Vector((half_w * 0.74, jaw_y, chin_z + 0.030)),
-        Vector((half_w * 0.98, cy - 0.032, top_z - 0.048)),
-        Vector((half_w, cy - 0.005, top_z)),
-    ]
-    path = sample_polyline(catmull_rom(ctrl, 8), 26)
+    # smooth parametric U around the jaw from one helmet side under the chin to the other
+    n = 32
+    y_start = cy - 0.005
+    path: List[Vector] = []
+    for i in range(n + 1):
+        phi = -math.pi * 0.5 + math.pi * i / n
+        s = math.sin(phi)
+        c = max(0.0, math.cos(phi))
+        x = half_w * s * (0.90 + 0.10 * (1.0 - c))
+        y = y_start + (chin_y - y_start) * (c ** 1.25)
+        z = top_z + (chin_z - top_z) * (c ** 1.60)
+        path.append(Vector((x, y, z)))
     normals = []
-    axis_y = cy - 0.020
+    axis_y = cy - 0.025
     for p in path:
-        n = Vector((p.x, p.y - axis_y, 0.42 * (p.z - chin_z)))
-        if n.length < 1e-5:
-            n = Vector((0.0, -1.0, 0.0))
-        normals.append(n.normalized())
-    widths = [0.0150 + 0.0022 * math.sin(math.pi * i / (len(path) - 1)) for i in range(len(path))]
+        nrm_v = Vector((p.x, p.y - axis_y, 0.30 * (p.z - chin_z)))
+        if nrm_v.length < 1e-5:
+            nrm_v = Vector((0.0, -1.0, 0.0))
+        normals.append(nrm_v.normalized())
+    widths = [0.0150 + 0.0022 * math.sin(math.pi * i / n) for i in range(n + 1)]
     strap = ribbon_mesh("Chinstrap", path, widths, normals, thickness=0.0026)
     ctx.add(strap, strap_zone, weighting="rigid", bone="head")
-    bp = ctrl[2]
-    nrm = Vector((bp.x, bp.y - axis_y, 0.2)).normalized()
+    bi = int(n * 0.30)
+    bp = path[bi]
+    nrm = normals[bi]
     buckle = cylinder_object("ChinstrapBuckle", bp + nrm * 0.002, bp + nrm * 0.007, 0.0078, 0.0078, segments=8, caps=True, smooth=False)
     ctx.add(buckle, buckle_zone, weighting="rigid", bone="head")

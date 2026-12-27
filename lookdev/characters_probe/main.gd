@@ -8,6 +8,9 @@ var fill: DirectionalLight3D
 var camera: Camera3D
 var ground: MeshInstance3D
 var models_root: Node3D
+var kit_root: Node3D
+var kit_materials: Dictionary = {}
+var kit_available := false
 var loaded: Dictionary = {}
 var shot_dir := DEFAULT_SHOTS
 var out_w := 1920
@@ -39,6 +42,10 @@ func _ready() -> void:
 	models_root = Node3D.new()
 	models_root.name = "Models"
 	add_child(models_root)
+	kit_root = Node3D.new()
+	kit_root.name = "Kit"
+	add_child(kit_root)
+	_load_kit()
 	await _run()
 	_write_results()
 	print("PROBE_DONE")
@@ -46,7 +53,8 @@ func _ready() -> void:
 
 
 func _setup_world() -> void:
-	# Project settings override equivalent
+	# Matched to the terrain/trench-kit look-dev environment: overcast sky,
+	# muted low sun, cool fill, ACES exposure 0.88, contrast 1.15, saturation 0.90.
 	RenderingServer.directional_shadow_atlas_set_size(2048, true)
 	get_viewport().msaa_3d = Viewport.MSAA_2X
 	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
@@ -56,27 +64,31 @@ func _setup_world() -> void:
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color(0.38, 0.42, 0.47)
-	sm.sky_horizon_color = Color(0.66, 0.67, 0.64)
-	sm.sky_curve = 0.12
-	sm.ground_bottom_color = Color(0.19, 0.17, 0.15)
-	sm.ground_horizon_color = Color(0.52, 0.52, 0.48)
+	sm.sky_top_color = Color(0.60, 0.63, 0.66)
+	sm.sky_horizon_color = Color(0.86, 0.86, 0.82)
+	sm.sky_curve = 0.11
+	sm.ground_bottom_color = Color(0.16, 0.14, 0.12)
+	sm.ground_horizon_color = Color(0.50, 0.49, 0.45)
 	sm.ground_curve = 0.06
 	sm.sun_angle_max = 28.0
-	sm.sun_curve = 0.12
-	sm.sky_energy_multiplier = 0.85
+	sm.sun_curve = 0.10
+	sm.sky_energy_multiplier = 1.02
 	sky.sky_material = sm
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_color = Color(0.72, 0.76, 0.80)
-	env.ambient_light_sky_contribution = 1.0
-	env.ambient_light_energy = 0.85
+	env.ambient_light_color = Color(0.72, 0.75, 0.78)
+	env.ambient_light_sky_contribution = 0.92
+	env.ambient_light_energy = 0.95
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.0
+	env.tonemap_exposure = 0.88
 	env.tonemap_white = 6.0
+	env.adjustment_enabled = true
+	env.adjustment_brightness = 1.0
+	env.adjustment_contrast = 1.15
+	env.adjustment_saturation = 0.90
 	env.glow_enabled = true
-	env.glow_intensity = 0.25
+	env.glow_intensity = 0.20
 	env.glow_strength = 0.9
 	env.ssao_enabled = false
 	env.ssil_enabled = false
@@ -84,47 +96,54 @@ func _setup_world() -> void:
 	env.sdfgi_enabled = false
 	env.volumetric_fog_enabled = false
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.57, 0.60, 0.61)
-	env.fog_light_energy = 0.8
-	env.fog_density = 0.0022
-	env.fog_sky_affect = 0.25
+	env.fog_light_color = Color(0.62, 0.64, 0.64)
+	env.fog_light_energy = 0.85
+	env.fog_density = 0.0065
+	env.fog_sky_affect = 0.35
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 
 	sun = DirectionalLight3D.new()
-	sun.light_color = Color(1.0, 0.96, 0.89)
-	sun.light_energy = 1.45
-	sun.rotation_degrees = Vector3(-50.0, 34.0, 0.0)
+	sun.light_color = Color(1.0, 0.95, 0.88)
+	sun.light_energy = 1.52
+	sun.rotation_degrees = Vector3(-47.0, 36.0, 0.0)
 	sun.shadow_enabled = true
 	sun.light_angular_distance = 0.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 60.0
 	sun.directional_shadow_split_1 = 0.32
 	sun.directional_shadow_fade_start = 0.85
-	sun.shadow_bias = 0.03
-	sun.shadow_normal_bias = 1.2
-	sun.shadow_blur = 1.8
+	sun.shadow_bias = 0.05
+	sun.shadow_normal_bias = 1.6
+	sun.shadow_blur = 0.0
 	add_child(sun)
 
 	fill = DirectionalLight3D.new()
-	fill.light_color = Color(0.72, 0.80, 0.95)
-	fill.light_energy = 0.34
+	fill.light_color = Color(0.74, 0.81, 0.95)
+	fill.light_energy = 0.42
 	fill.rotation_degrees = Vector3(-28.0, -150.0, 0.0)
 	fill.shadow_enabled = false
 	add_child(fill)
 
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(240.0, 240.0)
-	pm.subdivide_width = 0
-	pm.subdivide_depth = 0
+	pm.size = Vector2(140.0, 140.0)
+	pm.subdivide_width = 160
+	pm.subdivide_depth = 160
 	ground = MeshInstance3D.new()
 	ground.mesh = pm
-	var gm := StandardMaterial3D.new()
-	gm.albedo_color = Color(0.215, 0.195, 0.165)
-	gm.roughness = 0.94
-	gm.metallic = 0.0
-	ground.material_override = gm
+	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var shader_path := "res://mud_ground.gdshader"
+	if ResourceLoader.exists(shader_path):
+		var gm := ShaderMaterial.new()
+		gm.shader = load(shader_path)
+		ground.material_override = gm
+	else:
+		var gm2 := StandardMaterial3D.new()
+		gm2.albedo_color = Color(0.145, 0.125, 0.102)
+		gm2.roughness = 0.78
+		gm2.metallic = 0.0
+		ground.material_override = gm2
 	add_child(ground)
 
 	camera = Camera3D.new()
@@ -133,6 +152,67 @@ func _setup_world() -> void:
 	camera.far = 400.0
 	camera.current = true
 	add_child(camera)
+
+
+func _kit_material(name: String) -> Material:
+	if kit_materials.has(name):
+		return kit_materials[name]
+	var alb_path := "res://kit/textures/%s_albedo.jpg" % name
+	var nor_path := "res://kit/textures/%s_normal.jpg" % name
+	var orm_path := "res://kit/textures/%s_orm.jpg" % name
+	var m := ORMMaterial3D.new()
+	if ResourceLoader.exists(alb_path):
+		m.albedo_texture = load(alb_path)
+	if ResourceLoader.exists(nor_path):
+		m.normal_enabled = true
+		m.normal_texture = load(nor_path)
+	if ResourceLoader.exists(orm_path):
+		m.orm_texture = load(orm_path)
+	m.vertex_color_use_as_albedo = true
+	m.ao_enabled = true
+	m.roughness = 1.0
+	m.metallic = 1.0
+	kit_materials[name] = m
+	return m
+
+
+func _load_kit() -> void:
+	kit_available = ResourceLoader.exists("res://kit/glb/sandbag_parapet_4m.glb")
+	if not kit_available:
+		return
+	var placements := [
+		["sandbag_parapet_4m", Vector3(0.0, 0.0, -1.35), 0.0],
+		["sandbag_pile_a", Vector3(2.05, 0.0, -0.55), -18.0],
+		["crate_ammo_a", Vector3(-1.85, 0.0, -0.65), 14.0],
+		["duckboard_2p4_a", Vector3(-2.45, 0.0, 0.35), 8.0],
+		["barrel_a", Vector3(1.72, 0.0, -1.05), 20.0],
+	]
+	for item in placements:
+		var id: String = item[0]
+		var path := "res://kit/glb/%s.glb" % id
+		if not ResourceLoader.exists(path):
+			continue
+		var scene = load(path)
+		if scene == null:
+			continue
+		var inst: Node3D = scene.instantiate()
+		inst.position = item[1]
+		inst.rotation_degrees = Vector3(0.0, item[2], 0.0)
+		var stack: Array = [inst]
+		while not stack.is_empty():
+			var n: Node = stack.pop_back()
+			for c in n.get_children():
+				stack.append(c)
+			if n is MeshInstance3D:
+				var mi: MeshInstance3D = n
+				if mi.mesh != null:
+					for si in range(mi.mesh.get_surface_count()):
+						var src = mi.mesh.surface_get_material(si)
+						if src != null and src.resource_name != "":
+							mi.set_surface_override_material(si, _kit_material(src.resource_name))
+		kit_root.add_child(inst)
+	kit_root.visible = false
+	print("PROBE_KIT loaded")
 
 
 func _load_glb(path: String) -> Node3D:
@@ -274,6 +354,23 @@ func _render_all(prefix: String) -> void:
 		# face / helmet close 1.05 m
 		_aim(Vector3(0.33, 1.63, 0.98), Vector3(0.0, 1.56, 0.0), 34.0)
 		await _snap(prefix + faction + "_face")
+		# detail close-ups: collar/head, shoulder/chest, waist/belt, cuff/hand, legs/boots, back
+		_aim(Vector3(0.36, 1.54, 1.02), Vector3(0.0, 1.49, 0.0), 32.0)
+		await _snap(prefix + faction + "_detail_head_collar")
+		_aim(Vector3(0.58, 1.38, 0.80), Vector3(0.0, 1.31, 0.0), 34.0)
+		await _snap(prefix + faction + "_detail_shoulder_chest")
+		_aim(Vector3(0.30, 1.06, 1.02), Vector3(0.0, 1.00, 0.0), 36.0)
+		await _snap(prefix + faction + "_detail_waist_belt")
+		_aim(Vector3(0.86, 1.13, 0.74), Vector3(0.44, 1.00, 0.15), 32.0)
+		await _snap(prefix + faction + "_detail_cuff_hand")
+		_aim(Vector3(0.36, 0.48, 1.16), Vector3(0.0, 0.36, 0.02), 36.0)
+		await _snap(prefix + faction + "_detail_legs_boots")
+		_aim(Vector3(-0.36, 1.42, -1.16), Vector3(0.0, 1.33, 0.0), 38.0)
+		await _snap(prefix + faction + "_detail_back_upper")
+		_aim(Vector3(-0.32, 1.06, -1.06), Vector3(0.0, 0.96, 0.0), 36.0)
+		await _snap(prefix + faction + "_detail_back_hips")
+		_aim(Vector3(0.56, 1.61, 0.38), Vector3(0.0, 1.58, 0.0), 30.0)
+		await _snap(prefix + faction + "_detail_helmet_side")
 		# side
 		_aim(Vector3(3.35, 1.08, 0.25), Vector3(0.0, 0.93, 0.0), 38.0)
 		await _snap(prefix + faction + "_side")
@@ -288,6 +385,9 @@ func _render_all(prefix: String) -> void:
 		_place_model(slug + "_lod1.glb", Vector3.ZERO, 0.0, "soldier_lod1")
 		_aim(Vector3(1.4, 1.45, 20.0), Vector3(0.0, 0.95, 0.0), 50.0)
 		await _snap(prefix + faction + "_mid_20m_lod1")
+		# LOD1 seam/decimation check at 8 m
+		_aim(Vector3(0.55, 1.18, 8.0), Vector3(0.0, 0.95, 0.0), 42.0)
+		await _snap(prefix + faction + "_lod1_8m_check")
 		# far 40 m LOD2
 		await _clear_models()
 		_place_model(slug + "_lod2.glb", Vector3.ZERO, 0.0, "soldier_lod2")
@@ -295,6 +395,9 @@ func _render_all(prefix: String) -> void:
 		await _snap(prefix + faction + "_far_40m_lod2")
 		_aim(Vector3(2.5, 1.50, 40.0), Vector3(0.0, 0.95, 0.0), 16.0)
 		await _snap(prefix + faction + "_far_40m_lod2_zoom")
+		# LOD2 seam/decimation check at 8 m
+		_aim(Vector3(0.55, 1.18, 8.0), Vector3(0.0, 0.95, 0.0), 42.0)
+		await _snap(prefix + faction + "_lod2_8m_check")
 		# far 40 m LOD0 for comparison (not standard path, visual check)
 		await _clear_models()
 		_place_model(slug + "_lod0.glb", Vector3.ZERO, 0.0, "soldier_lod0")
@@ -313,6 +416,30 @@ func _render_all(prefix: String) -> void:
 	await _snap(prefix + "duo_gameplay_10m")
 	_aim(Vector3(-3.6, 1.55, -3.9), Vector3(0.0, 0.95, 0.0), 42.0)
 	await _snap(prefix + "duo_back_3q")
+	_aim(Vector3(0.8, 1.35, 20.0), Vector3(0.0, 0.95, 0.0), 44.0)
+	await _snap(prefix + "duo_gameplay_20m")
+
+	# side-by-side cohesion shots against the trench-kit palette/props (when --kit-dir supplied)
+	if kit_available:
+		kit_root.visible = true
+		_aim(Vector3(0.55, 1.24, 4.6), Vector3(0.0, 0.92, 0.0), 42.0)
+		await _snap(prefix + "cohesion_duo_front_5m")
+		_aim(Vector3(0.48, 1.42, 3.1), Vector3(0.0, 1.12, 0.0), 42.0)
+		await _snap(prefix + "cohesion_duo_closeup_3m")
+		_aim(Vector3(0.95, 1.42, 10.0), Vector3(0.0, 0.95, 0.0), 50.0)
+		await _snap(prefix + "cohesion_duo_gameplay_10m")
+		_aim(Vector3(-3.6, 1.55, -3.9), Vector3(0.0, 0.95, 0.0), 42.0)
+		await _snap(prefix + "cohesion_duo_back_3q")
+		# single-figure cohesion checks next to the sandbag parapet
+		await _clear_models()
+		_place_model(branch_slug + "_lod0.glb", Vector3(-0.55, 0.0, 0.0), 18.0, "british")
+		_aim(Vector3(0.55, 1.16, 3.1), Vector3(-0.55, 0.92, 0.0), 40.0)
+		await _snap(prefix + "cohesion_british_3m")
+		await _clear_models()
+		_place_model(german_slug + "_lod0.glb", Vector3(0.55, 0.0, 0.0), -18.0, "german")
+		_aim(Vector3(-0.55, 1.16, 3.1), Vector3(0.55, 0.92, 0.0), 40.0)
+		await _snap(prefix + "cohesion_german_3m")
+		kit_root.visible = false
 
 	# LOD draw-call / primitive sweep at 1920x1080 only
 	if prefix == "1920x1080_" and not results["stats"].has("draw_sweep"):

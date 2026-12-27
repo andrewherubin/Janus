@@ -352,18 +352,29 @@ def make_cloth_zone(
     col = nb.mix(fade_fac, tex_col, nb.rgb(scale_color(tint, 0.62)), blend="MIX")
 
     # Dirt / mud gradient at lower legs and splatter patches
-    zlow = nb.map_range(pz, ground_z + 0.12, ground_z + 0.75, 1.0, 0.0)
+    zlow = nb.map_range(pz, ground_z + 0.10, ground_z + 0.88, 1.0, 0.0)
     splat = nb.noise(obj_co, 7.0, 5.0, 0.62, 0.4)
-    splat_mask = nb.map_range(splat, 0.52, 0.72, 0.0, 1.0)
+    splat_mask = nb.map_range(splat, 0.48, 0.72, 0.0, 1.0)
     z_mask = nb.math("MULTIPLY", zlow, dirt_amount)
-    patch_mask = nb.math("MULTIPLY", splat_mask, dirt_amount * 0.55)
+    patch_mask = nb.math("MULTIPLY", splat_mask, dirt_amount * 0.62)
     dirt_mask = nb.math("MAXIMUM", z_mask, patch_mask, clamp=True)
     dirt_mask = nb.math("MULTIPLY", dirt_mask, nb.map_range(nb.noise(obj_co, 22.0, 4.0, 0.6), 0.32, 0.68, 0.55, 1.15), clamp=True)
     col = nb.mix(dirt_mask, col, nb.rgb(hex_lin(dirt_hex)), blend="MIX")
     # Wet/dark staining bands
     stain = nb.noise(obj_co, 3.6, 5.0, 0.6, 0.7)
-    stain_mask = nb.map_range(stain, 0.58, 0.75, 0.0, 0.28)
-    col = nb.mix(stain_mask, col, nb.rgb(scale_color(tint, 0.42)), blend="MULTIPLY")
+    stain_mask = nb.map_range(stain, 0.56, 0.74, 0.0, 0.34)
+    col = nb.mix(stain_mask, col, nb.rgb(scale_color(tint, 0.40)), blend="MULTIPLY")
+    # Soaked cloth at the lower legs and in damp patches: darker and glossier
+    wet_noise = nb.noise(obj_co, 4.4, 5.0, 0.6, 0.8)
+    wet_z = nb.map_range(pz, ground_z + 0.08, ground_z + 0.58, 0.90, 0.0)
+    wet_patch = nb.map_range(wet_noise, 0.46, 0.70, 0.0, 0.50)
+    wet_mask = nb.math("MAXIMUM", wet_z, wet_patch, clamp=True)
+    wet_mask = nb.math("MULTIPLY", wet_mask, 0.60, clamp=True)
+    col = nb.mix(wet_mask, col, nb.rgb(scale_color(hex_lin(dirt_hex), 0.66)), blend="MULTIPLY")
+    # Coarse mud clods near the hem / lower legs
+    clod_n = nb.noise(obj_co, 34.0, 4.0, 0.65, 1.3)
+    clod_mask = nb.math("MULTIPLY", nb.map_range(clod_n, 0.58, 0.74, 0.0, 1.0), nb.map_range(pz, ground_z + 0.05, ground_z + 0.50, 1.0, 0.0), clamp=True)
+    col = nb.mix(nb.math("MULTIPLY", clod_mask, 0.70), col, nb.rgb(hex_lin("#332b22")), blend="MIX")
 
     # Roughness
     if "Rough" in mats:
@@ -372,7 +383,10 @@ def make_cloth_zone(
         rough = nb.map_range(r_gray, 0.2, 0.8, rough_base - 0.10, clamp(rough_base + 0.08, 0.0, 1.0))
     else:
         rough = nb.value(rough_base)
-    rough = nb.math("ADD", rough, nb.math("MULTIPLY", dirt_mask, 0.06), clamp=True)
+    rvar = nb.noise(obj_co, 24.0, 4.0, 0.6, 0.5)
+    rough = nb.math("ADD", rough, nb.map_range(rvar, 0.3, 0.7, -0.05, 0.07), clamp=True)
+    rough = nb.math("ADD", rough, nb.math("MULTIPLY", dirt_mask, 0.05), clamp=True)
+    rough = nb.math("SUBTRACT", rough, nb.math("MULTIPLY", wet_mask, 0.26), clamp=True)
 
     # Normal: source normal map + procedural fabric weave bump
     normal = None
@@ -421,12 +435,15 @@ def make_leather_zone(
     scuff_n = nb.noise(obj_co, 26.0, 5.0, 0.65, 1.0)
     scuff_mask = nb.map_range(scuff_n, 0.6, 0.75, 0.0, scuff)
     col = nb.mix(scuff_mask, col, nb.rgb(hex_lin("#7a6a52")), blend="MIX")
-    # mud at low z
-    zlow = nb.map_range(pz, ground_z + 0.03, ground_z + 0.42, 1.0, 0.0)
+    # mud at low z + wet mud clods (Somme soup)
+    zlow = nb.map_range(pz, ground_z + 0.03, ground_z + 0.48, 1.0, 0.0)
     dirt_n = nb.noise(obj_co, 9.0, 5.0, 0.6, 0.5)
     dirt_mask = nb.math("MULTIPLY", zlow, nb.map_range(dirt_n, 0.3, 0.7, 0.4, 1.0), clamp=True)
     dirt_mask = nb.math("MULTIPLY", dirt_mask, dirt_amount, clamp=True)
     col = nb.mix(dirt_mask, col, nb.rgb(hex_lin(dirt_hex)), blend="MIX")
+    clod_n = nb.noise(obj_co, 30.0, 4.0, 0.65, 1.3)
+    clod_mask = nb.math("MULTIPLY", nb.map_range(clod_n, 0.56, 0.72, 0.0, 1.0), zlow, clamp=True)
+    col = nb.mix(nb.math("MULTIPLY", clod_mask, 0.75), col, nb.rgb(hex_lin("#342c23")), blend="MIX")
 
     if "Rough" in mats:
         rt = nb.box_image(mats["Rough"], tile_scale, "Non-Color", vec=vec)
@@ -434,15 +451,22 @@ def make_leather_zone(
         rough = nb.map_range(rgray, 0.2, 0.8, rough_base - 0.12, rough_base + 0.16)
     else:
         rough = nb.value(rough_base)
-    rough = nb.math("ADD", rough, nb.math("MULTIPLY", dirt_mask, 0.25), clamp=True)
+    rough = nb.math("ADD", rough, nb.math("MULTIPLY", dirt_mask, 0.17), clamp=True)
     rough = nb.math("ADD", rough, nb.math("MULTIPLY", scuff_mask, 0.18), clamp=True)
+    wet_band = nb.map_range(pz, ground_z + 0.02, ground_z + 0.30, 1.0, 0.0)
+    wet_leather = nb.math("MULTIPLY", wet_band, nb.map_range(var, 0.35, 0.7, 0.25, 0.65), clamp=True)
+    rough = nb.math("SUBTRACT", rough, nb.math("MULTIPLY", wet_leather, 0.16), clamp=True)
 
     normal = None
     if "nor_gl" in mats:
         nt = nb.box_image(mats["nor_gl"], tile_scale, "Non-Color", vec=vec)
         normal = nb.normal_map(nt, strength=normal_strength)
     grain = nb.noise(obj_co, 120.0, 3.0, 0.6)
-    normal = nb.bump(grain, strength=0.18, distance=0.0006, normal=normal)
+    crease = nb.wave(obj_co, 38.0, distortion=2.4, detail=3.0, wave_type="BANDS", bands_dir="Z")
+    crease2 = nb.noise(nb.mapping(obj_co, scale=(1.0, 1.0, 2.2)), 58.0, 4.0, 0.55, 1.1)
+    h = nb.math("ADD", nb.math("MULTIPLY", grain, 0.30), nb.math("MULTIPLY", crease, 0.38))
+    h = nb.math("ADD", h, nb.math("MULTIPLY", crease2, 0.32))
+    normal = nb.bump(h, strength=0.34, distance=0.0014, normal=normal)
     return finalize_zone(name, group, nb, col, rough, nb.value(0.0), normal)
 
 
@@ -475,20 +499,27 @@ def make_metal_zone(
         col = nb.rgb(tint)
     # Noise for paint chipping / worn bare steel exposure
     mottle = nb.noise(obj_co, 6.5, 5.0, 0.6, 0.8)
-    col = nb.mix(nb.map_range(mottle, 0.35, 0.72, 0.0, 0.42), col, nb.rgb(scale_color(tint, 0.48)), blend="MIX")
-    chip_n = nb.noise(obj_co, 18.0, 6.0, 0.7, 1.4)
-    chip_mask = nb.map_range(chip_n, 0.58, 0.70, 0.0, 1.0)
+    col = nb.mix(nb.map_range(mottle, 0.32, 0.72, 0.0, 0.52), col, nb.rgb(scale_color(tint, 0.46)), blend="MIX")
+    chip_n = nb.noise(obj_co, 19.0, 6.0, 0.7, 1.4)
+    chip_mask = nb.map_range(chip_n, 0.57, 0.69, 0.0, 1.0)
     if paint:
-        chip_mask = nb.math("MULTIPLY", chip_mask, 0.7)
+        chip_mask = nb.math("MULTIPLY", chip_mask, 0.82)
     else:
         chip_mask = nb.math("MULTIPLY", chip_mask, 0.45)
     col = nb.mix(chip_mask, col, nb.rgb(hex_lin(worn_metal_hex)), blend="MIX")
-    # Mud/dirt
-    zlow = nb.map_range(pz, ground_z + 0.15, ground_z + 0.85, 1.0, 0.0)
+    # Rust/damp streaks running down
+    streak = nb.wave(obj_co, 26.0, distortion=2.6, detail=2.0, wave_type="BANDS", bands_dir="X")
+    streak_mask = nb.map_range(nb.noise(obj_co, 11.0, 4.0, 0.6, 0.8), 0.5, 0.75, 0.0, 1.0)
+    streak_mask = nb.math("MULTIPLY", streak_mask, nb.map_range(streak, 0.45, 0.8, 0.0, 0.45), clamp=True)
+    col = nb.mix(streak_mask, col, nb.rgb(hex_lin("#4a3728")), blend="MIX")
+    # Mud/dirt + wet mud splashes
+    zlow = nb.map_range(pz, ground_z + 0.10, ground_z + 0.85, 1.0, 0.0)
     splat = nb.noise(obj_co, 8.0, 5.0, 0.65, 0.7)
-    dirtsplat = nb.map_range(splat, 0.48, 0.72, 0.0, 1.0)
-    dirt_mask = nb.math("MAXIMUM", nb.math("MULTIPLY", zlow, dirt_amount), nb.math("MULTIPLY", dirtsplat, dirt_amount * 0.5), clamp=True)
-    col = nb.mix(dirt_mask, col, nb.rgb(hex_lin("#3e3529")), blend="MIX")
+    dirtsplat = nb.map_range(splat, 0.44, 0.72, 0.0, 1.0)
+    dirt_mask = nb.math("MAXIMUM", nb.math("MULTIPLY", zlow, dirt_amount), nb.math("MULTIPLY", dirtsplat, dirt_amount * 0.62), clamp=True)
+    col = nb.mix(dirt_mask, col, nb.rgb(hex_lin("#3a3228")), blend="MIX")
+    wet_metal = nb.math("MULTIPLY", nb.map_range(splat, 0.38, 0.62, 0.0, 1.0), 0.30, clamp=True)
+    col = nb.mix(wet_metal, col, nb.rgb(scale_color(tint, 0.55)), blend="MULTIPLY")
 
     if "Rough" in mats:
         rt = nb.box_image(mats["Rough"], tile_scale, "Non-Color", vec=vec)
@@ -496,10 +527,11 @@ def make_metal_zone(
         rough = nb.map_range(rgray, 0.2, 0.8, rough_base - 0.12, rough_base + 0.15)
     else:
         rough = nb.value(rough_base)
-    rough = nb.math("ADD", rough, nb.math("MULTIPLY", dirt_mask, 0.32), clamp=True)
-    rough = nb.math("ADD", rough, nb.math("MULTIPLY", chip_mask, 0.1), clamp=True)
-    metal_val = nb.mix_float(chip_mask, nb.value(metallic * (0.28 if paint else 0.55)), nb.value(metallic))
-    metal_val = nb.math("MULTIPLY", metal_val, nb.math("SUBTRACT", 1.0, nb.math("MULTIPLY", dirt_mask, 0.85)), clamp=True)
+    rough = nb.math("ADD", rough, nb.math("MULTIPLY", dirt_mask, 0.30), clamp=True)
+    rough = nb.math("ADD", rough, nb.math("MULTIPLY", chip_mask, 0.10), clamp=True)
+    rough = nb.math("SUBTRACT", rough, nb.math("MULTIPLY", wet_metal, 0.35), clamp=True)
+    metal_val = nb.mix_float(chip_mask, nb.value(metallic * (0.24 if paint else 0.55)), nb.value(metallic))
+    metal_val = nb.math("MULTIPLY", metal_val, nb.math("SUBTRACT", 1.0, nb.math("MULTIPLY", dirt_mask, 0.88)), clamp=True)
 
     # box-projected normal maps stripe badly on curved domes; use procedural dents/scratches instead
     dents = nb.noise(obj_co, 18.0, 4.0, 0.55, 0.4)
@@ -509,31 +541,107 @@ def make_metal_zone(
     return finalize_zone(name, group, nb, col, rough, metal_val, normal)
 
 
-def make_skin_zone(name: str, skin_diffuse_path: str, group: str = "skin", tint_hex: str = "#ffffff", stubble: float = 0.0, grime: float = 0.28, ground_z: float = 0.0) -> ZoneMaterial:
+def make_skin_zone(name: str, skin_diffuse_path: str, group: str = "skin", tint_hex: str = "#ffffff", stubble: float = 0.0, grime: float = 0.28, ground_z: float = 0.0, hair_params: Optional[dict] = None) -> ZoneMaterial:
     mat, nb = new_zone_material(name, group)
     tex = nb.uv_image(skin_diffuse_path, "UVMap", "sRGB")
     col = tex.outputs["Color"]
-    pg = nb.texcoord("Generated")
     # bring colour slightly toward weathered field complexion
     tint = hex_lin(tint_hex)
     col = nb.mix(1.0, col, nb.rgb(tint), blend="MULTIPLY")
     # subtle blood/ruddy variation and dirt smudges
     obj_co = nb.texcoord("Object")
+    px, py, pz = nb.separate_xyz(obj_co)
     noise_l = nb.noise(obj_co, 9.0, 4.0, 0.55, 0.4)
-    col = nb.mix(nb.map_range(noise_l, 0.42, 0.72, 0.0, 0.10), col, nb.rgb(hex_lin("#4d4036")), blend="MIX")
+    col = nb.mix(nb.map_range(noise_l, 0.42, 0.72, 0.0, 0.12), col, nb.rgb(hex_lin("#463b31")), blend="MIX")
     grime_n = nb.noise(obj_co, 16.0, 5.0, 0.65, 1.2)
-    grime_mask = nb.map_range(grime_n, 0.58, 0.78, 0.0, grime)
-    col = nb.mix(grime_mask, col, nb.rgb(hex_lin("#463a2d")), blend="MIX")
+    grime_mask = nb.map_range(grime_n, 0.54, 0.76, 0.0, grime * 1.45)
+    col = nb.mix(grime_mask, col, nb.rgb(hex_lin("#3f3428")), blend="MIX")
+    # field grime on hands/forearms (object X reaches out to the wrists/hands) and neck
+    hand_mask = nb.map_range(nb.math("ABSOLUTE", px), 0.30, 0.40, 0.0, 1.0)
+    hand_grime = nb.math("MULTIPLY", hand_mask, nb.map_range(grime_n, 0.34, 0.72, 0.35, 1.0), clamp=True)
+    hand_grime = nb.math("MULTIPLY", hand_grime, 0.55, clamp=True)
+    col = nb.mix(hand_grime, col, nb.rgb(hex_lin("#3b3025")), blend="MIX")
+    # soot/mud smudges across cheeks and brow
+    smudge_n = nb.noise(nb.mapping(obj_co, scale=(1.0, 1.0, 2.2)), 26.0, 5.0, 0.62, 1.4)
+    smudge_mask = nb.map_range(smudge_n, 0.58, 0.78, 0.0, 0.22)
+    col = nb.mix(smudge_mask, col, nb.rgb(hex_lin("#3a3026")), blend="MIX")
 
-    # roughness: slightly oily T-zone variation
+    # roughness: dry, matte field skin with faint sweat sheen
     rn = nb.noise(obj_co, 30.0, 4.0, 0.55, 0.5)
-    rough = nb.map_range(rn, 0.25, 0.75, 0.44, 0.62)
+    rough = nb.map_range(rn, 0.25, 0.75, 0.52, 0.70)
+    if hair_params:
+        hc_y = float(hair_params["center_y"])
+        eye_z = float(hair_params["eye_z"])
+        top = float(hair_params["top"])
+        t_zone = nb.map_range(pz, eye_z - 0.015, eye_z + 0.035, 0.0, 1.0)
+        t_zone = nb.math("MULTIPLY", t_zone, nb.map_range(pz, top - 0.085, top - 0.060, 1.0, 0.0), clamp=True)
+        t_zone = nb.math("MULTIPLY", t_zone, nb.map_range(py, hc_y - 0.075, hc_y - 0.045, 1.0, 0.0), clamp=True)
+        rough = nb.math("SUBTRACT", rough, nb.math("MULTIPLY", t_zone, 0.10), clamp=True)
 
     # procedural pores / fine wrinkles normal
     pores = nb.noise(obj_co, 420.0, 3.0, 0.65, 0.2)
     wrinkle = nb.noise(obj_co, 55.0, 4.0, 0.6, 1.1)
     h = nb.math("ADD", nb.math("MULTIPLY", pores, 0.7), nb.math("MULTIPLY", wrinkle, 0.3))
-    normal = nb.bump(h, strength=0.24, distance=0.00045)
+    normal = nb.bump(h, strength=0.28, distance=0.0005)
+
+    # cropped hair painted directly onto the scalp/nape in object space:
+    # avoids a separate offset shell that could intersect ears or z-fight with skin
+    if stubble > 0.001 and hair_params:
+        hc_y = float(hair_params["center_y"])
+        eye_z = float(hair_params["eye_z"])
+        abs_x = nb.math("ABSOLUTE", px)
+        front = nb.map_range(py, hc_y - 0.075, hc_y - 0.025, 1.0, 0.0)
+        jaw_z = nb.math("MULTIPLY",
+            nb.map_range(pz, eye_z - 0.110, eye_z - 0.088, 0.0, 1.0),
+            nb.map_range(pz, eye_z - 0.048, eye_z - 0.028, 1.0, 0.0))
+        jaw_x = nb.map_range(abs_x, 0.058, 0.080, 1.0, 0.0)
+        jaw = nb.math("MULTIPLY", nb.math("MULTIPLY", front, jaw_z), jaw_x)
+        stache_z = nb.math("MULTIPLY",
+            nb.map_range(pz, eye_z - 0.056, eye_z - 0.048, 0.0, 1.0),
+            nb.map_range(pz, eye_z - 0.040, eye_z - 0.032, 1.0, 0.0))
+        stache = nb.math("MULTIPLY", nb.math("MULTIPLY", front, stache_z), nb.map_range(abs_x, 0.026, 0.036, 1.0, 0.0))
+        beard = nb.math("MAXIMUM", jaw, stache, clamp=True)
+        stubble_n = nb.noise(obj_co, 70.0, 4.0, 0.6, 0.9)
+        beard = nb.math("MULTIPLY", beard, nb.map_range(stubble_n, 0.25, 0.75, 0.55, 1.25), clamp=True)
+        beard_mask = nb.math("MULTIPLY", beard, stubble, clamp=True)
+        col = nb.mix(beard_mask, col, nb.rgb(hex_lin("#3b332b")), blend="MIX")
+        rough = nb.math("ADD", rough, nb.math("MULTIPLY", beard_mask, 0.08), clamp=True)
+        stubble_h = nb.math("MULTIPLY", nb.noise(obj_co, 240.0, 2.0, 0.6, 0.3), beard_mask)
+        normal = nb.bump(stubble_h, strength=0.20, distance=0.0004, normal=normal)
+
+    if hair_params:
+        hc_y = float(hair_params["center_y"])
+        eye_z = float(hair_params["eye_z"])
+        top = float(hair_params["top"])
+        hair_tint = hex_lin(hair_params.get("tint", "#3a2d21"))
+        abs_x = nb.math("ABSOLUTE", px)
+        m_back = nb.math("MULTIPLY",
+            nb.map_range(py, hc_y + 0.025, hc_y + 0.050, 0.0, 1.0),
+            nb.map_range(pz, eye_z - 0.085, eye_z - 0.055, 0.0, 1.0))
+        m_side = nb.math("MULTIPLY",
+            nb.map_range(py, hc_y - 0.020, hc_y + 0.005, 0.0, 1.0),
+            nb.map_range(pz, eye_z + 0.025, eye_z + 0.050, 0.0, 1.0))
+        m_crown = nb.math("MULTIPLY",
+            nb.map_range(pz, top - 0.110, top - 0.085, 0.0, 1.0),
+            nb.map_range(py, hc_y - 0.030, hc_y - 0.010, 0.0, 1.0))
+        mask = nb.math("MAXIMUM", nb.math("MAXIMUM", m_back, m_side), m_crown)
+        ear_y = nb.math("MULTIPLY",
+            nb.map_range(py, hc_y - 0.042, hc_y - 0.030, 0.0, 1.0),
+            nb.map_range(py, hc_y + 0.022, hc_y + 0.034, 1.0, 0.0))
+        ear_z = nb.math("MULTIPLY",
+            nb.map_range(pz, eye_z - 0.050, eye_z - 0.035, 0.0, 1.0),
+            nb.map_range(pz, eye_z + 0.032, eye_z + 0.047, 1.0, 0.0))
+        ear_x = nb.map_range(abs_x, 0.068, 0.078, 0.0, 1.0)
+        ear_mask = nb.math("MULTIPLY", nb.math("MULTIPLY", ear_y, ear_z), ear_x)
+        hair_mask = nb.math("MULTIPLY", mask, nb.math("SUBTRACT", 1.0, ear_mask), clamp=True)
+        streak_vec = nb.mapping(obj_co, scale=(110.0, 110.0, 28.0))
+        streak = nb.noise(streak_vec, 1.0, 4.0, 0.65, 0.8)
+        hair_col = nb.mix(streak, nb.rgb(scale_color(hair_tint, 0.55)), nb.rgb(scale_color(hair_tint, 1.55)))
+        col = nb.mix(hair_mask, col, hair_col)
+        hair_rough = nb.map_range(streak, 0.3, 0.7, 0.58, 0.74)
+        rough = nb.mix_float(hair_mask, rough, hair_rough)
+        hair_h = nb.math("MULTIPLY", streak, hair_mask)
+        normal = nb.bump(hair_h, strength=0.42, distance=0.0012, normal=normal)
     return finalize_zone(name, group, nb, col, rough, nb.value(0.0), normal)
 
 

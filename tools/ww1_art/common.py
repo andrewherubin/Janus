@@ -635,9 +635,14 @@ def ribbon_mesh(
     thickness: float = 0.004,
     smooth: bool = True,
 ) -> bpy.types.Object:
-    """Create a strap ribbon along points; normals give outward surface direction."""
+    """Create a strap ribbon along points; normals give outward surface direction.
+
+    Normals are projected perpendicular to the path tangent and the side vector is
+    carried continuously so the ribbon cannot twist or flip between segments.
+    """
     n = len(points)
     verts: List[Vector] = []
+    prev_side: Optional[Vector] = None
     for i in range(n):
         if i == 0:
             tangent = points[1] - points[0]
@@ -646,18 +651,31 @@ def ribbon_mesh(
         else:
             tangent = points[i + 1] - points[i - 1]
         tangent.normalize()
-        normal = normals[i].normalized()
+        normal = normals[i].copy()
+        normal -= tangent * normal.dot(tangent)
+        if normal.length < 1e-5:
+            if prev_side is not None:
+                normal = prev_side.cross(tangent)
+            else:
+                normal = Vector((0.0, 0.0, 1.0))
+            normal -= tangent * normal.dot(tangent)
+        if normal.length < 1e-6:
+            normal = Vector((1.0, 0.0, 0.0))
+        normal.normalize()
         side = tangent.cross(normal)
         if side.length < 1e-6:
-            side = Vector((1.0, 0.0, 0.0))
+            side = prev_side.copy() if prev_side is not None else Vector((1.0, 0.0, 0.0))
         side.normalize()
+        if prev_side is not None and side.dot(prev_side) < 0.0:
+            side = -side
+        prev_side = side.copy()
         half = widths[i] * 0.5
         verts.append(points[i] - side * half)
         verts.append(points[i] + side * half)
     faces: List[Tuple[int, ...]] = []
     for i in range(n - 1):
-        a, b, c, d = i * 2, i * 2 + 1, (i + 1) * 2 + 1, (i + 1) * 2
-        faces.append((a, b, c, d))
+        a, b, c2, d = i * 2, i * 2 + 1, (i + 1) * 2 + 1, (i + 1) * 2
+        faces.append((a, b, c2, d))
     obj = mesh_from_pydata(name, verts, faces, smooth=smooth)
     recalc_normals(obj)
     if thickness > 0:

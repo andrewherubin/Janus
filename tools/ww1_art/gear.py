@@ -22,6 +22,7 @@ from common import (
     ribbon_mesh,
     sample_polyline,
     smoothstep,
+    piecewise,
     add_bevel,
     add_solidify,
     uv_sphere_parts,
@@ -170,7 +171,7 @@ def tie_strap(ctx: BuildContext, surf: TunicSurface, zone: str, angle_deg: float
     ctx.add(obj, zone)
 
 
-def shoulder_strap_path(ctx: BuildContext, surf: TunicSurface, side: int, front_theta_deg: float, rear_theta_deg: float, x_over_top: float = 0.082, z_low: float = 1.06, z_high: float = 1.432, extra: float = 0.012, samples: int = 28) -> Tuple[List[Vector], List[Vector]]:
+def shoulder_strap_path(ctx: BuildContext, surf: TunicSurface, side: int, front_theta_deg: float, rear_theta_deg: float, x_over_top: float = 0.078, z_low: float = 1.06, z_high: float = 1.432, extra: float = 0.016, samples: int = 30) -> Tuple[List[Vector], List[Vector]]:
     """Path of a webbing/leather strap over one shoulder from front belt to rear belt."""
     from mathutils.bvhtree import BVHTree
 
@@ -180,19 +181,19 @@ def shoulder_strap_path(ctx: BuildContext, surf: TunicSurface, side: int, front_
         tf = [tuple(p.vertices) for p in ctx.tunic_obj.data.polygons]
         bvh = BVHTree.FromPolygons(tv, tf)
     pts: List[Vector] = []
-    nf = 9
+    nf = 10
     for i in range(nf):
         t = i / nf
         z = lerp(z_low, z_high, t)
-        ang = math.radians(lerp(front_theta_deg, 44.0, smoothstep(0.0, 1.0, t)))
-        pts.append(surf.point(side * ang, z, extra=extra, use_folds=False))
+        ang_deg = piecewise(t, [(0.0, front_theta_deg), (0.22, front_theta_deg - 4.0), (0.55, front_theta_deg - 5.5), (0.80, 30.0), (1.0, 46.0)])
+        pts.append(surf.point(side * math.radians(ang_deg), z, extra=extra, use_folds=False))
     front_edge = pts[-1]
-    nr = 9
+    nr = 10
     back_pts = []
     for i in range(nr + 1):
         t = i / nr
         z = lerp(z_high, z_low, t)
-        alpha = lerp(44.0, rear_theta_deg, smoothstep(0.0, 1.0, t))
+        alpha = piecewise(t, [(0.0, 46.0), (0.30, 30.0), (0.65, rear_theta_deg + 3.0), (1.0, rear_theta_deg)])
         theta = math.pi - side * math.radians(alpha)
         back_pts.append(surf.point(theta, z, extra=extra, use_folds=False))
     back_edge = back_pts[0]
@@ -206,22 +207,23 @@ def shoulder_strap_path(ctx: BuildContext, surf: TunicSurface, side: int, front_
             loc, _n, _idx, _d = bvh.ray_cast(Vector((x, y, 2.08)), Vector((0.0, 0.0, -1.0)))
             if loc is not None:
                 z_surf = loc.z
-        pts.append(Vector((x, y, z_surf + extra * 1.15 + 0.004 * math.sin(math.pi * t))))
+        pts.append(Vector((x, y, z_surf + extra * 1.10 + 0.003 * math.sin(math.pi * t))))
     pts.extend(back_pts)
     path = sample_polyline(pts, samples)
     normals = []
     cy = surf.base(1.2)[1]
     for p in path:
-        n = Vector((p.x * 1.1, (p.y - cy) * 0.55, 0.0))
-        if p.z > z_high - 0.03:
+        if p.z > z_high - 0.035:
             n = Vector((p.x * 0.6, (p.y - cy) * 0.35, 1.0))
+        else:
+            n = Vector((p.x * 1.1, (p.y - cy) * 0.6, 0.0))
         if n.length < 1e-5:
             n = Vector((0, 0, 1))
         normals.append(n.normalized())
     return path, normals
 
 
-def build_shoulder_strap(ctx: BuildContext, surf: TunicSurface, zone: str, side: int, front_theta: float, rear_theta: float, width: float = 0.044, thickness: float = 0.0038, extra: float = 0.012, name: str = "ShoulderStrapWeave") -> Tuple[List[Vector], List[Vector]]:
+def build_shoulder_strap(ctx: BuildContext, surf: TunicSurface, zone: str, side: int, front_theta: float, rear_theta: float, width: float = 0.044, thickness: float = 0.0038, extra: float = 0.016, name: str = "ShoulderStrapWeave") -> Tuple[List[Vector], List[Vector]]:
     path, normals = shoulder_strap_path(ctx, surf, side, front_theta, rear_theta, extra=extra)
     widths = [width * (1.0 + 0.06 * math.sin(math.pi * i / (len(path) - 1))) for i in range(len(path))]
     obj = ribbon_mesh(name, path, widths, normals, thickness=thickness)
@@ -231,7 +233,7 @@ def build_shoulder_strap(ctx: BuildContext, surf: TunicSurface, zone: str, side:
 
 def buckle_small(ctx: BuildContext, pos: Vector, normal: Vector, zone: str, width: float = 0.036, height: float = 0.030, name: str = "StrapBuckle") -> None:
     n = normal.normalized()
-    mat = frame_matrix(pos + n * 0.005, n, Vector((0, 0, 1)))
+    mat = frame_matrix(pos + n * 0.0065, n, Vector((0, 0, 1)))
     bar = 0.006
     for sx, sz, sw, sh in (
         (0.0, height * 0.5 - bar * 0.5, width, bar),
@@ -409,60 +411,87 @@ def build_bayonet_frog(ctx: BuildContext, surf: TunicSurface, leather_zone: str,
 
 
 def build_german_y_straps(ctx: BuildContext, surf: TunicSurface, leather_zone: str, metal_zone: str) -> None:
-    # front left/right straps from belt over shoulders to a back pad, then to rear belt
+    from mathutils.bvhtree import BVHTree
+
+    extra = 0.016
+    bvh = None
+    if ctx.tunic_obj is not None:
+        tv = [v.co.copy() for v in ctx.tunic_obj.data.vertices]
+        tf = [tuple(p.vertices) for p in ctx.tunic_obj.data.polygons]
+        bvh = BVHTree.FromPolygons(tv, tf)
+    cy_mid = surf.base(1.2)[1]
+    cx_pad, cy_pad, rx_pad, ry_pad = surf.base(1.21)
+    pad_center = Vector((0.0, cy_pad + ry_pad + extra + 0.004, 1.21))
     for side in (-1, 1):
-        path, normals = shoulder_strap_path(ctx, surf, side, front_theta_deg=22.0, rear_theta_deg=34.0, x_over_top=0.080, extra=0.012, z_low=1.06, z_high=1.432)
-        # replace lower rear part with convergence toward the centre back ring
-        # find the index where z drops below 1.31 on the rear run
-        front_part = []
-        for i, p in enumerate(path):
-            if i < len(path) * 0.62 or p.z > 1.27:
-                front_part.append((p, normals[i]))
-        # build main strap from front belt over shoulder to upper back centre
-        pts = [p for p, _ in front_part]
-        ns = [n for _, n in front_part]
-        # append convergence from last shoulder-back point to centre back pad at z=1.24
-        last_p = pts[-1]
-        cx, cy, rx, ry = surf.base(1.26)
-        pad_center = Vector((0.0, cy + ry + 0.012, 1.255))
+        pts: List[Vector] = []
+        nf = 10
+        for i in range(nf):
+            t = i / nf
+            z = lerp(1.06, 1.432, t)
+            ang = piecewise(t, [(0.0, 22.0), (0.25, 18.0), (0.55, 17.0), (0.80, 30.0), (1.0, 46.0)])
+            pts.append(surf.point(side * math.radians(ang), z, extra=extra, use_folds=False))
+        front_edge = pts[-1]
+        back_pts: List[Vector] = []
+        nr = 8
+        for i in range(nr + 1):
+            t = i / nr
+            z = lerp(1.432, 1.30, t)
+            alpha = piecewise(t, [(0.0, 46.0), (0.45, 32.0), (1.0, 16.0)])
+            theta = math.pi - side * math.radians(alpha)
+            back_pts.append(surf.point(theta, z, extra=extra, use_folds=False))
+        back_edge = back_pts[0]
+        for i in range(1, 4):
+            t = i / 4.0
+            y = lerp(front_edge.y, back_edge.y, t)
+            x = side * 0.078
+            z_surf = max(front_edge.z, back_edge.z)
+            if bvh is not None:
+                loc, _n, _idx, _d = bvh.ray_cast(Vector((x, y, 2.08)), Vector((0.0, 0.0, -1.0)))
+                if loc is not None:
+                    z_surf = loc.z
+            pts.append(Vector((x, y, z_surf + extra * 1.08 + 0.003 * math.sin(math.pi * t))))
+        pts.extend(back_pts)
+        last = back_pts[-1]
         for i in range(1, 5):
             t = i / 4.0
-            p = last_p.lerp(pad_center + Vector((side * 0.024, 0, 0)), t)
-            p.y += 0.010 * math.sin(math.pi * t)
+            p = last.lerp(pad_center + Vector((side * 0.020, 0.0, 0.0)), t)
+            p.y += 0.003 * math.sin(math.pi * t)
             pts.append(p)
-            ns.append(Vector((side * 0.4, 0.85, 0.1)).normalized())
-        full = sample_polyline(pts, 30)
-        nfull = []
-        for p in full:
-            nfull.append(Vector((p.x * 1.0, 0.65, 0.35 if p.z > 1.33 else 0.1)).normalized())
-        obj = ribbon_mesh("YStrap", full, [0.043] * len(full), nfull, thickness=0.0042)
+        path = sample_polyline(pts, 34)
+        normals = []
+        for p in path:
+            if p.z > 1.39:
+                n = Vector((p.x * 0.6, (p.y - cy_mid) * 0.35, 1.0))
+            else:
+                n = Vector((p.x * 0.9, (p.y - cy_mid) * 0.65, 0.15))
+            if n.length < 1e-5:
+                n = Vector((0, 1, 0))
+            normals.append(n.normalized())
+        obj = ribbon_mesh("YStrap", path, [0.042] * len(path), normals, thickness=0.0036)
         ctx.add(obj, leather_zone)
-        # small buckle at chest level
-        idx = int(len(full) * 0.32)
-        buckle_small(ctx, full[idx], nfull[idx], metal_zone, width=0.014, height=0.024, name="YStrapBuckle")
+        idx = int(len(path) * 0.30)
+        buckle_small(ctx, path[idx], normals[idx], metal_zone, width=0.014, height=0.024, name="YStrapBuckle")
 
-        # lower rear strap from pad to rear belt side
-        cx2, cy2, rx2, ry2 = surf.base(1.06)
-        rear_theta = math.pi - side * math.radians(22.0)
-        belt_back = surf.point(rear_theta, 1.06, extra=0.010, use_folds=False)
+        # lower rear strap from the back pad down to the rear belt
+        rear_theta = math.pi - side * math.radians(23.0)
+        belt_back = surf.point(rear_theta, 1.06, extra=extra, use_folds=False)
         lower = []
         nl = []
         for i in range(10):
             t = i / 9.0
             p = pad_center.lerp(belt_back, t)
-            p.y += 0.012 * math.sin(math.pi * t) + 0.012
+            cx2, cy2, rx2, ry2 = surf.base(p.z)
+            surf_y = cy2 + ry2 + extra
+            p.y = max(p.y, surf_y) + 0.002 * math.sin(math.pi * t)
             lower.append(p)
-            nl.append(Vector((p.x * 0.8, 0.9, 0.15)).normalized())
-        low_obj = ribbon_mesh("YStrapRear", lower, [0.040] * len(lower), nl, thickness=0.0042)
+            nl.append(Vector((p.x * 0.7, 1.0, 0.12)).normalized())
+        low_obj = ribbon_mesh("YStrapRear", lower, [0.040] * len(lower), nl, thickness=0.0036)
         ctx.add(low_obj, leather_zone)
 
-    # central leather back pad + iron D-ring
-    cx, cy, rx, ry = surf.base(1.26)
-    pad_c = Vector((0.0, cy + ry + 0.024, 1.262))
-    mat = frame_matrix(pad_c, Vector((0, 1, 0)), Vector((0, 0, 1)))
-    pad = box_object("YStrapBackPad", (0.090, 0.016, 0.064), matrix=mat, bevel=0.010, segments=2, smooth=True)
+    mat = frame_matrix(pad_center, Vector((0, 1, 0)), Vector((0, 0, 1)))
+    pad = box_object("YStrapBackPad", (0.082, 0.014, 0.056), matrix=mat, bevel=0.009, segments=2, smooth=True)
     ctx.add(pad, leather_zone)
-    ring = cylinder_object("YStrapRing", pad_c + Vector((0, 0.012, -0.030)), pad_c + Vector((0, 0.019, -0.030)), 0.020, 0.020, segments=12, caps=True, smooth=True)
+    ring = cylinder_object("YStrapRing", pad_center + Vector((0, 0.012, -0.030)), pad_center + Vector((0, 0.018, -0.030)), 0.018, 0.018, segments=12, caps=True, smooth=True)
     ctx.add(ring, metal_zone)
 
 
@@ -526,9 +555,9 @@ def build_german_belt_kit(ctx: BuildContext, surf: TunicSurface, leather_zone: s
 
     # gas-mask canister (Bereitschaftsbüchse) on the back, worn over the Y-straps
     cx, cy, rx, ry = surf.base(1.16)
-    can_x = 0.065
-    can_y = cy + ry + 0.088
-    z0, z1 = 1.045, 1.295
+    can_x = 0.0
+    can_y = cy + ry + 0.074
+    z0, z1 = 1.075, 1.290
     can = cylinder_object("GasMaskCanister", Vector((can_x, can_y, z0)), Vector((can_x, can_y, z1)), 0.057, 0.057, segments=20, caps=False, smooth=True)
     ctx.add(can, metal_zone)
     can_top = cylinder_object("GasMaskCanisterLid", Vector((can_x, can_y, z1 - 0.002)), Vector((can_x, can_y, z1 + 0.016)), 0.060, 0.056, segments=20, caps=True, smooth=True)
@@ -536,12 +565,13 @@ def build_german_belt_kit(ctx: BuildContext, surf: TunicSurface, leather_zone: s
     can_bottom = cylinder_object("GasMaskCanisterBase", Vector((can_x, can_y, z0 - 0.012)), Vector((can_x, can_y, z0 + 0.002)), 0.056, 0.059, segments=20, caps=True, smooth=True)
     ctx.add(can_bottom, metal_zone)
     # carry strap around the canister diagonally to the belt / shoulder
+    bx16, by16, brx16, bry16 = surf.base(1.06)
     pts = [
         Vector((can_x - 0.02, can_y - 0.02, z1 + 0.006)),
         Vector((can_x, can_y - 0.057, z1 - 0.03)),
         Vector((can_x, can_y - 0.062, 1.16)),
         Vector((can_x + 0.01, can_y - 0.045, z0)),
-        Vector((can_x + 0.03, cy + ry + 0.012, 1.06)),
+        Vector((can_x + 0.03, by16 + bry16 + 0.010, 1.06)),
     ]
     ns = [Vector((0, 1, 0.25)).normalized()] * len(pts)
     strap = ribbon_mesh("CanisterStrap", sample_polyline(pts, 12), [0.028] * 13, [Vector((0, 1, 0.3)).normalized()] * 13, thickness=0.0035)
@@ -575,7 +605,7 @@ def build_british_ammo_belt(ctx: BuildContext, surf: TunicSurface, canvas_zone: 
         pouch(ctx, surf, canvas_zone, ang, zc, width=0.098, height=0.112, depth=0.048, cells=0, button_zone=metal_zone, stud=True, extra_out=0.007, name="BasicPouch")
     # cross straps over both shoulders
     for side in (-1, 1):
-        path, normals = build_shoulder_strap(ctx, surf, strap_zone, side, front_theta=23.0, rear_theta=27.0, width=0.044, thickness=0.0036, extra=0.012, name="WebbingShoulderStrap")
+        path, normals = build_shoulder_strap(ctx, surf, strap_zone, side, front_theta=23.0, rear_theta=27.0, width=0.044, thickness=0.0036, extra=0.016, name="WebbingShoulderStrap")
         # brass adjusting buckle on the chest
         idx = int(len(path) * 0.26)
         buckle_small(ctx, path[idx], normals[idx], metal_zone, width=0.030, height=0.026, name="WebbingAdjuster")
