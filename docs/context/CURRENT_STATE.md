@@ -22,6 +22,82 @@ This file is the single source of truth for what is implemented. Do not claim
 anything beyond this list without adding code and passing tests.
 
 
+## Performance, Visibility Culling, LOD and View-Gated Battlefield Simulation (Implemented, Manual Reference QA Pending, 2026-12-27)
+
+- **Profiled baseline (local GTX 1070 Ti, Forward+ fullscreen 2560x1440
+  default):** ~8,276 environment MultiMesh instances across high-poly CC0
+  glTF scatter (~52M primitives/frame at staging, 154M at overview), 30 lights,
+  ~1,373 collision shapes, mission ready ~10.8 s cold / ~3.7 s warm,
+  ~85-107 ms frames (9-12 fps), `BattlefieldRules.step` all 5 hotspots every
+  runtime update (~0.3 ms avg, ~4.1 ms on 0.25 s ticks), physics scripts
+  ~8 ms/tick, SSAO and terrain/overlay shading dominating GPU frame time.
+- **Lightweight scatter proxies/LOD:** `WorldAssetLibrary.scatter_mesh()`
+  builds deterministic low-poly proxy meshes (<=220 tris/model) for all 18
+  CC0 scatter models (tree, fern, shrub, nettle, grass, moss, rock, boulder,
+  deadwood, branches, crate, barrel, ammo box, ladder, lantern), keeping
+  PBR palette material maps; `proxy_mesh_for_base()` makes a low-poly hedgerow
+  proxy for `FieldBoundaries`; full `model_mesh()`/interior detail is
+  unchanged. MultiMesh shadow casting disabled for far/soft scatter
+  (`PerimeterTreeline`, `CropRows`, `FieldBoundaries`, `DistantForest`,
+  `PondReeds`, `GrassScatter`, `RockScatter`, `BushScatter`); caps remain
+  <=9000 instances. Environment scatter primitive load drops ~50x (~52M ->
+  ~0.9M primitives/frame at staging; ~2.2M in the densest town-square view).
+- **Selective rendering/visibility:** building/structure meshes get
+  `visibility_range_end = 420 m`; props 230 m (large props 420 m) with small
+  prop shadows disabled; practical/interior/fire lights are distance-gated
+  (hidden beyond `max(55 m, range * 4.2)`, flicker skipped while hidden)
+  and steady interior lights no longer flicker. Site nodes are tracked per
+  site: the active and streamed 560 m POIs are hidden beyond 630 m with
+  hysteresis (nodes hidden, collision shapes disabled, restored on return
+  without rebuilding); streaming checks stay throttled (0.5 s) and existing
+  560 m streaming behavior is preserved.
+- **Shader/quality budgets:** mission Environment keeps SSAO **off** by
+  default (measured ~12-20 ms on the local GTX 1070 Ti; material AO maps and
+  terrain AO carry contact shading); `project.godot` SSAO quality lowered to
+  1. `terrain_ground.gdshader` now uses single-layer `overlay_mode` for ground
+  patches (no stacked full blends), conditional rock/forest/puddle sampling,
+  2-octave macro noise and cheaper overlay maps; `overcast_sky.gdshader` uses
+  3 cloud layers + 2-octave warp fbm instead of 6 four-octave fbm calls.
+- **Script/ambient hot paths:** HUD refresh throttled to 20 Hz; solo
+  `_sync_network_transform` no-ops; enemy perception/label LOS raycasts
+  cached (0.12 s), cover probing budgeted (1 assignment/frame, 4 candidates,
+  staggered timers), rig poses 20 Hz and skipped >84 m, far unengaged enemies
+  (>72 m) throttled to ~5 Hz with accumulated delta; ambient battlefield
+  actors use a combined lightweight soldier+rifle model (2 mesh nodes),
+  spawn budget 1 actor/frame, far actors update at ~15 Hz, rig poses 20 Hz
+  and skipped beyond 110 m. Battlefield simulation now steps only the
+  view/proximity-gated hotspot subset (`BattlefieldRules.active_hotspot_ids_for_view`
+  + `step_subset`, with 205 m proximity / 340 m frustum / 45 m release
+  hysteresis and deterministic net snapshot compatibility); nearby or
+  frustum-visible sectors fight, far/unseen sectors sleep until approached.
+- **Local measured results (GTX 1070 Ti, Forward+):** 1920x1080 windowed
+  physics-off stations ~8.5-13.0 ms (staging ~97 fps, POI center ~110 fps,
+  crossroads ~118 fps, rural ~77 fps, 40 m overview ~51 fps); live gameplay
+  (warm 120 frames, 90-frame samples) staging ~11.5 ms avg / ~87 fps (p95
+  ~17 ms), crossroads ~9.0 ms / ~111 fps, rural ~13.1 ms / ~77 fps,
+  close-combat POI center ~17.1 ms avg / ~59 fps (p50 ~16.5 ms, p95 ~24.6
+  ms max ~46.6 ms under concurrent local test load), 40 m overview ~20 ms /
+  ~50 fps. 2560x1440 default fullscreen probe measured ~14-20 ms typical
+  stations (staging/center ~60 fps, rural ~50 fps, overview ~34 ms). Mission
+  ready ~7.6-8.2 s cold / ~3.2 s warm headless; streamed remote site build
+  still ~0.35 s one-time hitch.
+- **Evidence:** new `tests/unit/mission_performance_test.gd` (7 tests:
+  scatter proxies/caching, MMI triangle/shadow budget, building/prop ranges,
+  site visibility hysteresis + collider disable/restore without rebuild,
+  light gating/steady interiors, terrain overlay/sky shader budgets + SSAO
+  off, enemy far throttle, ambient actor spawn budget/visual), updated
+  `tests/unit/battlefield_test.gd` (visibility-gated simulation/actors with
+  hysteresis + deterministic `step_subset`/snapshot compatibility), updated
+  `tests/unit/mission_graphics_test.gd` (SSAO off) and shader/terrain tests;
+  full GDScript suite **438 passed / 53 files**; Python suite 636 passed;
+  branch coverage 96.49%; ENet lobby/mission smokes pass.
+- **Remaining gaps:** manual reference-GPU visual/perf soak QA still pending
+  (V1-027); runtime graphics-quality presets/debug overlay and frame-time CI
+  benchmark gate still not implemented; streamed POI full build is still a
+  ~0.35 s one-time hitch on first approach; 40 m downward overview ~20 ms
+  (50 fps) at 1080p; dense close-combat p95 spikes under concurrent load;
+  proxy foliage/building silhouettes need manual visual review at gameplay
+  resolution.
 ## Tabbed Command Shell, Platform Bays, Contracts Map & Loading Transition (Implemented, 2026-12-27)
 
 - **Tabbed command shell (`game/src/ui/hub.gd`/`hub.tscn`, root `CommandShell`,
@@ -146,7 +222,7 @@ anything beyond this list without adding code and passing tests.
   loading handoff), `ui_theme_test.gd`; Python `test_ui_integration.py` updated
   flow tests. Local verification (2026-12-27): `verify` PASS; Python `636 passed`;
   coverage `96.49%` branch PASS; multiplayer harness 5/5 PASS; Godot 4.8
-  GDScript `429 passed / 52 files`; ENet lobby+mission smokes PASS; real
+  GDScript `438 passed / 53 files`; ENet lobby+mission smokes PASS; real
   headless loading->Mission tree handoff PASS. Local Forward+ 1600x900 and
   1280x720 probes of all tabs/loading captured (temporary, not committed;
   real threaded loading completed in ~1.2-1.8 s with progress/status visible).
@@ -211,7 +287,7 @@ anything beyond this list without adding code and passing tests.
   grip stability/IK/recoil/flinch/material reuse); updated
   `tests/unit/weapon_ai_backlog_test.gd` and Python
   `game/tests/integration/content/test_loaders_validation.py`; full GDScript
-  suite 429 passed / 52 files; Python suite 636 passed; coverage gate 96.49%
+  suite 438 passed / 53 files; Python suite 636 passed; coverage gate 96.49%
   branch PASS; multiplayer harness 5/5; ENet lobby+mission headless smokes PASS;
   local Forward+ rig probe rendered (idle/walk/aim/recoil/flinch/MG front+side).
   Remaining gaps: no NavMesh route planning/squad path pathfinding, destructible
@@ -318,7 +394,7 @@ anything beyond this list without adding code and passing tests.
   `static` builds+verifies a release package. **Local truth-pass run
   (2026-12-27):** `verify` PASS; Python `636 passed`; coverage `96.49%` branch
   PASS; multiplayer harness 5/5 PASS; Godot 4.8 `--import` + GDScript
-  `429 passed / 52 files`; ENet lobby + mission smokes PASS; release
+  `438 passed / 53 files`; ENet lobby + mission smokes PASS; release
   build+verify PASS; PowerShell parser checks, `csc.exe` installer
   rebuild (`site/Janus-Setup.exe`), Windows updater fixture tests
   (apply/tamper/rollback/fallback), and hidden-launch marker smoke PASS.
@@ -450,7 +526,7 @@ anything beyond this list without adding code and passing tests.
   `tests/unit/profile_diagnostics_test.gd` (5 tests: custom-path backup/recovery/
   status/delete/load-status, GameState new/delete/restore/settings/archive,
   diagnostics report/export/journal summary, profile screen UI actions/layout
-  fit); full GDScript suite 429 passed / 52 files; Python suite 636 passed;
+  fit); full GDScript suite 438 passed / 53 files; Python suite 636 passed;
   coverage gate passes (96.49%). Remaining gaps: manual visual/UX playtest of
   the new overlays/screens at 1280x720/1920x1080, no separate 3D training range
   (onboarding is briefing/field-manual cards + contextual hints), profile UI is
@@ -488,7 +564,7 @@ anything beyond this list without adding code and passing tests.
   and unregistered reviver rejection, self/dead/downed/weak/target-state
   rejection, range/freed-target rejection, disconnected peer cleanup, solo
   unchanged + local prompt Support/cost gating); `tests/unit/combat_rules_test.gd`,
-  `tests/unit/onboarding_help_test.gd`; full GDScript suite 429 passed / 52
+  `tests/unit/onboarding_help_test.gd`; full GDScript suite 438 passed / 53
   files; Python suite 636 passed; branch coverage 96.49% PASS; harness 5/5;
   ENet lobby+mission smokes pass.
 - Remaining gaps: player-side incoming damage armor reduction and runtime
@@ -523,7 +599,7 @@ anything beyond this list without adding code and passing tests.
   preserved; snapshots carry AI role/state/cover/suppression plus ammo/reserve.
 - Evidence: `tests/unit/weapon_ai_backlog_test.gd` (6 tests), updated
   `mission_hud_test`/`mission_input_test` assertions, Python ballistic/content
-  validation tests + regenerated parity fixture, GDScript suite 429 passed / 52
+  validation tests + regenerated parity fixture, GDScript suite 438 passed / 53
   files, Python suite 636 passed, coverage gate >=95% (96.49%), harness 5/5,
   ENet lobby+mission smokes pass. Gaps: manual feel/cover/balance QA, enemy
   projectile ballistics, bullet penetration/ricochet, NavMesh pathfinding.
@@ -549,7 +625,7 @@ anything beyond this list without adding code and passing tests.
   auto-spin (drag rotate remains); preview rebuild clears old surface
   overrides before freeing shared-asset rigs. Mission actors still animate and
   hold hand-mounted guns.
-- Evidence: GDScript 429 passed / 52 files; Python identity/roster/save + full
+- Evidence: GDScript 438 passed / 53 files; Python identity/roster/save + full
   suite passes; local Forward+ probes of seven source characters and static
   unarmed showroom portraits. Remaining gaps: WWII enemy uniforms, aimed
   animation clips, full era outfit set swaps.
@@ -600,7 +676,7 @@ anything beyond this list without adding code and passing tests.
   telegraph/accuracy/burst/cancel, conditional labels, sprint-to-fire/semi-vs-
   auto/reload cancel, client bleed-out display), updated `mission_hud_test.gd`
   (14 tests incl. new marker plan, marker safe clamp, extraction pad position),
-  full GDScript suite 429 passed / 52 files; Python suite 636 passed; coverage
+  full GDScript suite 438 passed / 53 files; Python suite 636 passed; coverage
   gate 96.49% (>=95%).
 
 ## Living Two-Sided Battlefield & Assault/Defense Missions (Implemented)
@@ -608,7 +684,7 @@ anything beyond this list without adding code and passing tests.
 - **Living two-sided battle:** `game/src/rules/battlefield_rules.gd` (pure deterministic seeded rules) + `game/src/ui/battlefield_runtime.gd` (LOD actor/FX runtime) simulate ongoing Allied vs German squads across the four large POIs and central crossroads (5 hotspots, 20 squads, 60 combatants) with firefights, casualties, 32 s local replacements, sector capture progress/control flips and a 205 m streaming radius (max 2 sectors / 24 rigged actors), visible tracers/corpses/feed notices and host-authoritative compact snapshot replication. Distant sectors stay rules-only and keep fighting when the player is elsewhere.
 - **Bounded mission enemy aggro:** mission defenders hold/patrol their local post, engage only within 32-52 m aggro + 58 m assault-position leash, are alerted by player gunfire only within 42 m, and counterattack wave units advance on the captured position within a 76 m leash; no map-wide beeline chase.
 - **Focused mission structure (all 4 missions):** data-driven `assault` (POI-local assault position, 18-defender local garrison) + `defense` (3 counterattack waves of 4/5/6, 4 s delay, +25% XP bonus) blocks in `game/data/missions.json`; objectives are `capture` (clear local garrison + hold E 3 s at the position) then `extract` (available immediately). Optional hold-E defend branch at the captured position spawns escalating counterattack waves, grants a truthful +25% merc/player mission-XP bonus on repelling all waves (wired through `ProgressionRules`/`core.progression` `bonus_xp_percent`, shared parity fixture cases, `GameState.extract_all(bonus)` idempotent, Results label), and early extraction forfeits the bonus. Host-authoritative defense/wave/bonus/snapshot RPCs updated; HUD prompts/objective detail/briefing/feed guidance added; `net_smoke_driver` and both ENet smokes pass.
-- Evidence: `tests/unit/battlefield_test.gd` (8), `tests/unit/mission_assault_defense_test.gd` (9), updated `map_site_layout_test.gd`, `map_elevation_test.gd`, `mission_realism_test.gd`, `mission_rules_test.gd`, `mission_hud_test.gd`, `mission_input_test.gd`, `progression_rules_test.gd`, Python mission/progression/content tests, GDScript suite 429 passed (52 files, including rigged character actors driving mission/battlefield visuals, combined world-clearance checks for garrison/ambient spawns, and the enemy combat/label/weapon-control quality tests), Python suite 636 passed, coverage gate passes (96.49%), headless lobby+mission ENet smokes pass, temporary Forward+ probes rendered active sectors/interiors/combat/briefing/pause/markers. Design: `docs/design/LIVING_BATTLEFIELD.md`. Remaining gaps: manual reference-hardware perf/manual LAN visual QA, ambient actor player-targeting intentionally excluded (friendly fire invariant), synthetic audio is implemented; NavMesh remains open.
+- Evidence: `tests/unit/battlefield_test.gd` (8), `tests/unit/mission_assault_defense_test.gd` (9), updated `map_site_layout_test.gd`, `map_elevation_test.gd`, `mission_realism_test.gd`, `mission_rules_test.gd`, `mission_hud_test.gd`, `mission_input_test.gd`, `progression_rules_test.gd`, Python mission/progression/content tests, GDScript suite 438 passed (53 files, including rigged character actors driving mission/battlefield visuals, combined world-clearance checks for garrison/ambient spawns, and the enemy combat/label/weapon-control quality tests), Python suite 636 passed, coverage gate passes (96.49%), headless lobby+mission ENet smokes pass, temporary Forward+ probes rendered active sectors/interiors/combat/briefing/pause/markers. Design: `docs/design/LIVING_BATTLEFIELD.md`. Remaining gaps: manual reference-hardware perf/manual LAN visual QA, ambient actor player-targeting intentionally excluded (friendly fire invariant), synthetic audio is implemented; NavMesh remains open.
 
 ## Implemented and Tested
 
@@ -657,7 +733,7 @@ anything beyond this list without adding code and passing tests.
 | Godot content service + rules/data classes (parallel GDScript rules/content for runtime, including identity/appearance tables and migration, contract `mission_id` + bound/legacy mission resolution, enemy composition summaries, deterministic `TerrainHeight` elevation sampler + Python parity fixture) | `game/src/app/content_service.gd`, `game/src/rules/*.gd` (incl. `terrain_height.gd`), `game/data/*.json`, `game/tests/parity/terrain_height_cases.json` | `tests/unit/content_service_test.gd`, `tests/unit/roster_rules_test.gd`, `tests/unit/mercenary_identity_test.gd`, `tests/unit/contract_mission_binding_test.gd`, `tests/unit/map_elevation_test.gd` |
 | Contract-to-mission runtime binding: `GameState.new_contracts` binds 2-3 distinct era mission records (seedable, fallback when era has no missions); Contracts map pins/brief + Armory summary show bound mission name/setting/enemy forces/objectives; Mission resolves the bound mission and shows its name + enemy composition in the briefing (the compact gameplay HUD only shows the active objective tracker; `_mission_header_lines()` remains as the tested data helper); Results shows bound mission name; legacy/debug contracts without `mission_id` fall back to `pick_mission_for_era`/contract-id resolution | `game/src/app/game_state.gd`, `game/src/rules/contract_rules.gd`, `game/src/rules/contract_data.gd`, `game/src/rules/strategic_map_rules.gd`, `game/src/app/content_service.gd`, `game/src/ui/hub.gd`, `game/src/ui/tactical_map.gd`, `game/src/ui/mission.gd`, `game/src/ui/results.gd` | `tests/unit/contract_mission_binding_test.gd`, `tests/unit/strategic_map_test.gd`, `tests/unit/content_service_test.gd`, `tests/unit/ui_screens_revamp_test.gd`, `tests/unit/mission_rules_test.gd` |
 | Godot ENet LAN lobby/session flow: host/join, `VERSION`-derived same-version + protocol handshake (clear mismatch rejection), lock-in/start signaling, 1 host + 6 clients, late-join rejection while mission is active without altering existing roster/session state, host-authoritative objective/extract/enemy-damage/fail-result/abort + player HP/damage/downed-dead/revive RPCs, basic position/yaw sync, enemy/objective/player-state snapshots, disconnect handling; reusable `LobbyPanel` in standalone `lobby.tscn` + shell Multiplayer tab, start routed through loading, `SessionNet.peer`-based connected state | `game/src/net/session_net.gd`, `game/src/ui/lobby_panel.gd`, `game/src/ui/lobby.gd`, `game/src/ui/hub.gd`, `game/src/ui/loading.gd`, `game/src/ui/mission.gd`, `game/src/app/net_smoke_driver.gd`, `project.godot` | `tests/unit/session_net_test.gd` (version resolution/mismatch and join-decision helpers), `tests/unit/loading_screen_test.gd`, `tests/unit/ui_screens_revamp_test.gd`, CI `net-smoke` (`--auto` lobby + `--auto --mode mission`) using real headless ENet; manual 2-PC checklist in `docs/context/NET_SMOKE.md` |
-| GDScript test runner + unit suite (52 files, 429 tests) | `tests/run_tests.gd`, `tests/framework/*`, `tests/unit/*_test.gd` | Run locally via `python tools/dev.py godot-test`; CI `godot-tests` job |
+| GDScript test runner + unit suite (53 files, 438 tests) | `tests/run_tests.gd`, `tests/framework/*`, `tests/unit/*_test.gd` | Run locally via `python tools/dev.py godot-test`; CI `godot-tests` job |
 | Shared brand emblem (`logo.svg`) and multi-size Windows icon (`janus.ico` 16-256 px) used by the client window/menus, desktop shortcut, installer EXE, README, and GitHub Pages | `game/assets/logo.svg`, `game/assets/janus.ico`, `site/logo.svg`, `site/favicon.svg`, `site/janus.ico` | `game/tests/unit/tools/test_brand_assets.py`, `tests/unit/bootstrap_smoke_test.gd` |
 | 2-step hidden-window in-game updater: Check for Updates runs `update.ps1 -CheckOnly` asynchronously (VERSION comparison plus git HEAD/remote commit check for main installs so new commits are detected even when VERSION matches, with git SHA fallback); Update & Restart enabled only when an update exists; `wscript.exe` + `launch-hidden.vbs` launches `update.ps1 -StatusFile` with run-id status JSON including 0-100 progress, terminal error/trap/timeout handling, streamed zip-download MB/percent progress, extraction/apply/import stages, atomic status writes, and hidden auto-relaunch via `Play Janus.cmd` (source/dev executable fallback); git pull/zip overlay, `--import --quit`, and desktop shortcut refresh complete before done; the shortcut points at `wscript.exe //B //Nologo launch.vbs` (hidden PowerShell calls `launch.ps1 -Detach`, which starts Godot in its own process and exits), `Play Janus.cmd` is rewritten as a windowless wrapper, and shortcut icons are copied to a content-hashed `%LOCALAPPDATA%\Janus\icons\janus-<sha256>.ico` path with a `SHChangeNotify` refresh so Windows icon cache does not revert to an old emblem | `game/src/ui/boot.gd`, `game/src/ui/updater_launcher.gd`, `launch-hidden.vbs`, `update.ps1`, `VERSION` | `tests/unit/updater_launcher_test.gd`; `game/tests/unit/tools/test_updater_scripts.py`; local hidden-launcher marker/probe (`IsWindowVisible=false`) and temp-fixture `-CheckOnly` smoke; `update.ps1` syntax parse verified; `VERSION` currently `0.1.0-playtest.16` |
 | Windowless detached Windows launcher: desktop shortcuts target `wscript.exe //B //Nologo launch.vbs`; ASCII `launch.vbs` starts hidden PowerShell `launch.ps1 -Detach` with quoted args; `-Detach` starts Godot via `Start-Process -WindowStyle Normal` and exits immediately (no console/PowerShell stays attached; GUI error dialog on failure); `launch.cmd`/`Play-Janus.cmd`/installer-generated `Play Janus.cmd` delegate to `launch.vbs`; `update.ps1 -RefreshShortcutOnly` refreshes legacy shortcuts/wrappers, and boot performs a one-time version-marker migration for old installs | `launch.vbs`, `launch.ps1`, `launch.cmd`, `Play-Janus.cmd`, `update.ps1`, `game/src/ui/boot.gd`, `game/src/ui/updater_launcher.gd`, `install.ps1`, `tools/installer/Installer.cs` | `game/tests/unit/tools/test_launch_scripts.py`, `tests/unit/updater_launcher_test.gd`, PowerShell parse checks, local dummy-root WSH hidden handoff smoke |
@@ -687,7 +763,7 @@ anything beyond this list without adding code and passing tests.
   reduction and downed `<25%` threshold parity for damage remain incomplete
   (V1-042 stays open; documented in `docs/KNOWN_ISSUES.md`).
 - **Stale code comments/docs drift:** docs reflect current behavior, but a few stale comments remain in `game/src/ui/mission.gd` and `game/src/net/session_net.gd`; fix alongside the next mission/net patch.
-- **GDScript/Godot coverage tooling:** not implemented; the 95% branch coverage gate measures Python `game/src` only. GDScript correctness is covered by the 429-test suite (52 files) and ENet smoke.
+- **GDScript/Godot coverage tooling:** not implemented; the 95% branch coverage gate measures Python `game/src` only. GDScript correctness is covered by the 438-test suite (53 files) and ENet smoke.
 - **Visual polish:** the playable mission runs on Forward+ with four overcast/weather presets on a shared 2 km historically inspired map (four large POIs, 16 m elevation/83 pads, 41 enterable buildings/interiors, 576 colliders, 8,276-8,660 MultiMesh instances), PBR terrain/water/sky shaders, dense collidable props/scatter, hand-held rigged character weapons and clean HUD/markers; still pending: manual GPU visual/perf QA on reference hardware (60 fps @ 1080p target), manual HUD QA at 1280x720/1920x1080, manual 2 km map/POI/elevation QA and polish of planar field/mud overlays, star-junction road overlaps, simplified bunker/rail geometry and dark marsh water, runtime graphics-quality toggles, flares/aircraft/audio-synced ambient events, SSR/SSIL/SDFGI intentionally off, authored aim/shoot/death animation clips, full bone-oriented weapon sockets, dedicated WWII enemy uniform meshes, destructible cover, per-client multiplayer appearance replication; synthetic generated audio/SFX is implemented (see Audio section) but manual listening QA remains pending.
 
 ## Verification Baseline

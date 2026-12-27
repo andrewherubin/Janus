@@ -56,7 +56,7 @@ func test_environment_enables_forward_post_processing_within_budget():
 	assert_is_not_null(env_node)
 	if env_node != null:
 		var env: Environment = env_node.environment
-		assert_true(env.ssao_enabled, "SSAO should ground contact shading")
+		assert_false(env.ssao_enabled, "SSAO stays off on the reference GPU frame budget (PBR/terrain AO carries contact shading)")
 		assert_greater(env.ssao_intensity, 0.5)
 		assert_less_equal(env.ssao_intensity, 4.0)
 		assert_true(env.glow_enabled, "restrained glow should lift lamps/embers/muzzle flashes")

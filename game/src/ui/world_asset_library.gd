@@ -18,6 +18,8 @@ static var _texture_cache: Dictionary = {}
 static var _map_set_cache: Dictionary = {}
 static var _scene_cache: Dictionary = {}
 static var _mesh_cache: Dictionary = {}
+static var _scatter_mesh_cache: Dictionary = {}
+static var _scatter_material_cache: Dictionary = {}
 static var _resolve_cache: Dictionary = {}
 
 
@@ -28,6 +30,8 @@ static func reset_cache() -> void:
 	_map_set_cache.clear()
 	_scene_cache.clear()
 	_mesh_cache.clear()
+	_scatter_mesh_cache.clear()
+	_scatter_material_cache.clear()
 	_resolve_cache.clear()
 
 
@@ -436,3 +440,215 @@ static func model_collider_type(model_id: String) -> String:
 	if entry.is_empty():
 		return "none"
 	return str(entry.get("collider", "none"))
+
+
+static func _scatter_material(role: String, tint: Color) -> StandardMaterial3D:
+	var key := "%s|%s" % [role, tint.to_html(true)]
+	if _scatter_material_cache.has(key):
+		return _scatter_material_cache[key] as StandardMaterial3D
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = tint
+	mat.roughness = 0.92
+	mat.metallic = 0.0
+	var maps := map_set_for_role(role)
+	var albedo: Variant = maps.get("albedo", null)
+	if albedo is Texture2D:
+		mat.albedo_texture = albedo as Texture2D
+		mat.albedo_color = tint.lerp(Color(0.94, 0.93, 0.89, 1.0), 0.76)
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		mat.uv1_scale = Vector3(1.6, 1.6, 1.6)
+		var rough: Variant = maps.get("roughness", null)
+		if rough is Texture2D:
+			mat.roughness_texture = rough as Texture2D
+			mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+		var ao: Variant = maps.get("ao", null)
+		if ao is Texture2D:
+			mat.ao_enabled = true
+			mat.ao_texture = ao as Texture2D
+			mat.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+			mat.ao_light_affect = 0.28
+	_scatter_material_cache[key] = mat
+	return mat
+
+
+static func _scatter_tint(category: String) -> Color:
+	var pal := palette()
+	match category:
+		"tree", "shrub", "fern", "grass_clump", "ground_cover":
+			var foliage := _hex_color(str(pal.get("foliage", "#454f38")), Color(0.27, 0.31, 0.22, 1.0))
+			return foliage.darkened(0.08)
+		"rock", "boulder":
+			var rock := _hex_color(str(pal.get("rock", "#5d574d")), Color(0.36, 0.34, 0.30, 1.0))
+			return rock.lerp(Color(0.42, 0.40, 0.37, 1.0), 0.25)
+		"deadwood", "crate", "barrel", "prop":
+			var wood := _hex_color(str(pal.get("wood", "#5c4e3d")), Color(0.36, 0.31, 0.24, 1.0))
+			return wood.lerp(Color(0.42, 0.36, 0.28, 1.0), 0.25)
+		"lantern":
+			return _hex_color(str(pal.get("metal", "#555a58")), Color(0.33, 0.35, 0.34, 1.0))
+		_:
+			return _hex_color(str(pal.get("dirt", "#6a5c48")), Color(0.42, 0.36, 0.28, 1.0))
+
+
+static func _scatter_role(category: String) -> String:
+	match category:
+		"tree", "shrub", "fern", "ground_cover":
+			return "forest_floor"
+		"grass_clump":
+			return "grass"
+		"rock", "boulder":
+			return "rock"
+		"deadwood", "crate", "barrel", "prop":
+			return "wood"
+		"lantern":
+			return "metal"
+		_:
+			return "wood"
+
+
+static func _scatter_part(mesh: PrimitiveMesh, mat: Material, pos: Vector3, scale_v: Vector3 = Vector3.ONE, rot: Vector3 = Vector3.ZERO) -> Dictionary:
+	var arrays := mesh.get_mesh_arrays()
+	var surface := ArrayMesh.new()
+	surface.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	surface.surface_set_material(0, mat)
+	return {
+		"mesh": surface,
+		"transform": Transform3D(Basis.from_euler(rot).scaled(scale_v), pos),
+	}
+
+
+static func _scatter_cylinder(top_radius: float, bottom_radius: float, height: float, segments: int = 6, rings: int = 1) -> CylinderMesh:
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = top_radius
+	cyl.bottom_radius = bottom_radius
+	cyl.height = height
+	cyl.radial_segments = segments
+	cyl.rings = rings
+	return cyl
+
+
+static func _scatter_sphere(segments: int = 6, rings: int = 3) -> SphereMesh:
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.5
+	sphere.height = 1.0
+	sphere.radial_segments = segments
+	sphere.rings = rings
+	return sphere
+
+
+static func _build_scatter_parts(model_id: String, category: String, mat: Material) -> Array:
+	var entry := model_entry(model_id)
+	var h := maxf(0.16, float(entry.get("target_height_m", 1.0)))
+	var parts: Array = []
+	match category:
+		"tree":
+			var radius := h * 0.27
+			parts.append(_scatter_part(_scatter_cylinder(radius * 0.12, radius * 0.20, h * 0.42, 6), mat, Vector3(0.0, h * 0.21, 0.0)))
+			for level in range(3):
+				var lv := float(level)
+				var cone_h := h * (0.44 - lv * 0.07)
+				var cone_r := radius * (1.0 - lv * 0.24)
+				var base_y := h * (0.28 + lv * 0.21)
+				parts.append(_scatter_part(_scatter_cylinder(0.02, cone_r, cone_h, 8), mat, Vector3(0.0, base_y + cone_h * 0.5, 0.0), Vector3.ONE, Vector3(0.0, lv * 0.8, 0.0)))
+		"shrub":
+			var blobs := [
+				[Vector3(0.0, h * 0.46, 0.0), h * 0.82],
+				[Vector3(h * 0.24, h * 0.32, h * 0.10), h * 0.52],
+				[Vector3(-h * 0.22, h * 0.30, -h * 0.13), h * 0.48],
+			]
+			for blob in blobs:
+				var bp: Vector3 = blob[0]
+				var bd := float(blob[1])
+				parts.append(_scatter_part(_scatter_sphere(6, 3), mat, bp, Vector3(bd, bd * 0.92, bd)))
+		"fern":
+			for i in range(3):
+				var ang := float(i) * TAU / 3.0
+				var off := Vector3(cos(ang) * h * 0.26, h * 0.16, sin(ang) * h * 0.26)
+				parts.append(_scatter_part(_scatter_sphere(5, 2), mat, off, Vector3(h * 0.85, h * 0.30, h * 0.70), Vector3(0.0, ang, 0.25)))
+		"grass_clump":
+			for i in range(2):
+				var gx := (float(i) - 0.5) * h * 0.28
+				parts.append(_scatter_part(_scatter_cylinder(0.015, h * 0.34, h, 5), mat, Vector3(gx, h * 0.5, 0.0), Vector3.ONE, Vector3(0.0, float(i) * 1.3, 0.16 if i == 0 else -0.14)))
+		"ground_cover":
+			parts.append(_scatter_part(_scatter_cylinder(h * 1.8, h * 2.25, h * 0.42, 8), mat, Vector3(0.0, h * 0.21, 0.0)))
+			parts.append(_scatter_part(_scatter_cylinder(h * 1.1, h * 1.5, h * 0.34, 7), mat, Vector3(h * 0.9, h * 0.17, h * 0.4)))
+		"rock", "boulder":
+			var rw := h * (1.18 if category == "boulder" else 1.05)
+			parts.append(_scatter_part(_scatter_sphere(7, 3), mat, Vector3(0.0, h * 0.42, 0.0), Vector3(rw, h * 1.02, h * 0.92), Vector3(0.0, h, 0.0)))
+			parts.append(_scatter_part(_scatter_sphere(6, 2), mat, Vector3(rw * 0.28, h * 0.26, h * 0.10), Vector3(rw * 0.58, h * 0.56, h * 0.54), Vector3(0.3, 1.1, 0.0)))
+		"deadwood":
+			parts.append(_scatter_part(_scatter_cylinder(h * 0.09, h * 0.16, h * 0.86, 6), mat, Vector3(0.0, h * 0.43, 0.0), Vector3.ONE, Vector3(0.0, 0.0, 0.10)))
+			parts.append(_scatter_part(_scatter_cylinder(h * 0.035, h * 0.06, h * 0.48, 5), mat, Vector3(h * 0.22, h * 0.58, h * 0.05), Vector3.ONE, Vector3(0.2, 0.0, -0.95)))
+			parts.append(_scatter_part(_scatter_cylinder(h * 0.03, h * 0.05, h * 0.34, 5), mat, Vector3(-h * 0.16, h * 0.42, -h * 0.04), Vector3.ONE, Vector3(-0.3, 0.0, 1.05)))
+		"crate":
+			var crate := BoxMesh.new()
+			crate.size = Vector3(h * 1.45, h, h * 1.10)
+			parts.append(_scatter_part(crate, mat, Vector3(0.0, h * 0.5, 0.0)))
+			var lid := BoxMesh.new()
+			lid.size = Vector3(h * 1.5, h * 0.10, h * 1.15)
+			parts.append(_scatter_part(lid, mat, Vector3(0.0, h * 1.0, 0.0)))
+		"barrel":
+			parts.append(_scatter_part(_scatter_cylinder(h * 0.34, h * 0.37, h, 8), mat, Vector3(0.0, h * 0.5, 0.0)))
+			for band_y in [h * 0.24, h * 0.76]:
+				parts.append(_scatter_part(_scatter_cylinder(h * 0.375, h * 0.375, h * 0.07, 8), mat, Vector3(0.0, float(band_y), 0.0)))
+		"prop":
+			var rail_w := maxf(0.34, h * 0.24)
+			for side in [-1.0, 1.0]:
+				var rail := BoxMesh.new()
+				rail.size = Vector3(h * 0.025, h, h * 0.03)
+				parts.append(_scatter_part(rail, mat, Vector3(float(side) * rail_w * 0.5, h * 0.5, 0.0)))
+			for rung in range(5):
+				var rung_mesh := BoxMesh.new()
+				rung_mesh.size = Vector3(rail_w, h * 0.022, h * 0.028)
+				parts.append(_scatter_part(rung_mesh, mat, Vector3(0.0, h * (0.14 + float(rung) * 0.18), 0.0)))
+		"lantern":
+			var body := BoxMesh.new()
+			body.size = Vector3(h * 0.52, h * 0.58, h * 0.52)
+			parts.append(_scatter_part(body, mat, Vector3(0.0, h * 0.36, 0.0)))
+			var cap := BoxMesh.new()
+			cap.size = Vector3(h * 0.68, h * 0.12, h * 0.68)
+			parts.append(_scatter_part(cap, mat, Vector3(0.0, h * 0.80, 0.0), Vector3.ONE, Vector3(0.0, PI * 0.25, 0.0)))
+			var top := BoxMesh.new()
+			top.size = Vector3(h * 0.30, h * 0.14, h * 0.30)
+			parts.append(_scatter_part(top, mat, Vector3(0.0, h * 0.95, 0.0)))
+		_:
+			var box := BoxMesh.new()
+			box.size = Vector3(h * 0.8, h, h * 0.8)
+			parts.append(_scatter_part(box, mat, Vector3(0.0, h * 0.5, 0.0)))
+	return parts
+
+
+static func scatter_mesh(model_id: String) -> ArrayMesh:
+	if _scatter_mesh_cache.has(model_id):
+		return _scatter_mesh_cache[model_id] as ArrayMesh
+	var entry := model_entry(model_id)
+	if entry.is_empty():
+		_scatter_mesh_cache[model_id] = null
+		return null
+	var category := str(entry.get("category", ""))
+	var mat := _scatter_material(_scatter_role(category), _scatter_tint(category))
+	var parts := _build_scatter_parts(model_id, category, mat)
+	var mesh := _combine_parts(parts, Transform3D.IDENTITY, Color.WHITE)
+	if mesh.get_surface_count() <= 0:
+		_scatter_mesh_cache[model_id] = null
+		return null
+	_scatter_mesh_cache[model_id] = mesh
+	return mesh
+
+
+static func proxy_mesh_for_base(base: ArrayMesh, style: String = "hedge") -> ArrayMesh:
+	if base == null or base.get_surface_count() <= 0:
+		return null
+	var aabb := base.get_aabb()
+	var mat: Material = base.surface_get_material(0)
+	var size := aabb.size
+	var center := aabb.position + size * 0.5
+	var parts: Array = []
+	if style == "hedge":
+		var main_scale := Vector3(maxf(0.5, size.x * 0.98), maxf(0.3, size.y), maxf(0.3, size.z * 0.94))
+		parts.append(_scatter_part(_scatter_sphere(8, 4), mat, Vector3(center.x, aabb.position.y + main_scale.y * 0.5, center.z), main_scale))
+		var side_scale := Vector3(maxf(0.35, size.x * 0.42), maxf(0.25, size.y * 0.78), maxf(0.25, size.z * 0.9))
+		parts.append(_scatter_part(_scatter_sphere(6, 3), mat, Vector3(center.x - size.x * 0.24, aabb.position.y + side_scale.y * 0.5, center.z + size.z * 0.06), side_scale))
+		parts.append(_scatter_part(_scatter_sphere(6, 3), mat, Vector3(center.x + size.x * 0.22, aabb.position.y + side_scale.y * 0.5, center.z - size.z * 0.05), side_scale))
+	else:
+		parts.append(_scatter_part(_scatter_sphere(6, 3), mat, Vector3(center.x, aabb.position.y + maxf(0.3, size.y) * 0.5, center.z), Vector3(maxf(0.4, size.x), maxf(0.3, size.y), maxf(0.4, size.z))))
+	return _combine_parts(parts, Transform3D.IDENTITY, Color.WHITE)
