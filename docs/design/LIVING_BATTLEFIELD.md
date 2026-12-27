@@ -59,12 +59,20 @@ dictionary; no engine nodes, no wall-clock time, no randomness outside the seede
 - `BattlefieldRuntime` is a `Node3D` child named `Battlefield` under the mission scene.
   Host/solo steps the rules; clients do not step and instead apply host snapshots.
 - Streaming/LOD: only hotspots within `205 m` of the local player (max 2 sectors,
-  max 24 actors) spawn lightweight rigged actors. Actors reuse the existing modular
-  procedural soldier models (`ally` uniform parts for Allies, `enemy` parts for
-  Germans, `rifle_m24` vs `rifle_30cal`), positioned on sampled terrain height and
-  animated with the existing walk/aim/flinch/recoil pose helper. Far sectors stay
-  rules-only (no actor nodes), and actor nodes are freed when a sector deactivates or
-  when the player moves far away.
+  max 24 actors) spawn lightweight rigged actors. Actors reuse the mission
+  `_build_character_visual` path, so on main they render the locally committed CC0
+  rigged GLB characters (`ally` tint for Allies, `enemy` tint for Germans;
+  `rifle_m24` vs `rifle_30cal`) with walk/run clip posing, root lean and
+  flinch/recoil; legacy modular procedural models remain the fallback if GLBs are
+  unavailable. They sit on sampled terrain height. Far sectors stay rules-only (no
+  actor nodes), and actor nodes are freed when a sector deactivates or when the
+  player moves far away.
+- World clearance: runtime visual targets/spawns pass through the host
+  `find_clear_actor_spawn` helper (mission static-obstacle zones) so ambient
+  actors resolve outside enterable buildings, solid props and colliders instead of
+  spawning inside world geometry; targets are re-resolved periodically. Combined
+  clearance coverage lives in `tests/unit/environment_assets_test.gd`
+  (`test_resolved_mission_spawns_clear_of_enterable_buildings_and_solids`).
 - Visible/audible feedback: muzzle flash timers, recoil, hit flinch, pooled tracer
   streaks/muzzle puffs near the camera, capped battle corpses (max 14, oldest freed),
   and rate-limited HUD event-feed messages such as "Allied squad engaging at
@@ -195,8 +203,9 @@ Each of the four missions in `game/data/missions.json` has:
 
 ## Known Gaps / Future Work
 
-- Ambient battle actors use procedural rigs and rule-driven positions; no skeletal
-  animation, no NavMesh pathfinding, no ambient audio/SFX yet.
+- Ambient battle actors use rigged GLBs with walk/run clips only (idle holds walk
+  frame 0; no aim/death clips), rule-driven positions and simple obstacle steering;
+  no NavMesh pathfinding, no ambient audio/SFX yet.
 - Ambient battle actors intentionally fight the opposing ambient faction only;
   they do not attack players or damage the mission counterattack waves (the
   mission garrison/waves remain the player-facing force). Ambient combatants also

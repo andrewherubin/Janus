@@ -268,6 +268,16 @@ func _deactivate_sector(sector_id: String) -> void:
 		_actors.erase(key)
 
 
+func _clear_actor_flat(flat_pos: Vector3, member_id: int) -> Vector3:
+	var resolved := Vector3(flat_pos.x, 0.0, flat_pos.z)
+	if _host != null and _host.has_method("find_clear_actor_spawn"):
+		var host_result: Variant = _host.call("find_clear_actor_spawn", resolved, member_id, 0.62)
+		if host_result is Vector3:
+			var host_vec: Vector3 = host_result
+			resolved = Vector3(host_vec.x, 0.0, host_vec.z)
+	return resolved
+
+
 func _spawn_actor(member: Dictionary) -> void:
 	var member_id := int(member.get("id", -1))
 	var faction := str(member.get("faction", BattlefieldRules.FACTION_ALLIES))
@@ -284,7 +294,7 @@ func _spawn_actor(member: Dictionary) -> void:
 		_build_fallback_visual(node, style)
 		rig = {"use_models": false}
 	var member_pos: Vector3 = member.get("pos", Vector3.ZERO)
-	var flat_pos := Vector3(member_pos.x, 0.0, member_pos.z)
+	var flat_pos := _clear_actor_flat(Vector3(member_pos.x, 0.0, member_pos.z), member_id)
 	var actor := {
 		"node": node,
 		"member_id": member_id,
@@ -308,6 +318,8 @@ func _spawn_actor(member: Dictionary) -> void:
 		"speed": 0.0,
 		"visual_pos": flat_pos,
 		"last_visual_pos": flat_pos,
+		"clear_target": flat_pos,
+		"clear_target_timer": 0.0,
 		"stuck_timer": 0.0,
 		"nudge_sign": 1.0 if member_id % 2 == 0 else -1.0,
 	}
@@ -361,7 +373,13 @@ func _update_actor(actor: Dictionary, member: Dictionary, delta: float) -> void:
 	if node == null or not is_instance_valid(node):
 		return
 	var rule_pos: Vector3 = member.get("pos", Vector3.ZERO)
-	var target_flat := Vector3(rule_pos.x, 0.0, rule_pos.z)
+	var target_flat: Vector3 = actor.get("clear_target", Vector3(rule_pos.x, 0.0, rule_pos.z))
+	var clear_timer := float(actor.get("clear_target_timer", 0.0)) - delta
+	if clear_timer <= 0.0:
+		target_flat = _clear_actor_flat(Vector3(rule_pos.x, 0.0, rule_pos.z), int(member.get("id", -1)))
+		actor["clear_target"] = target_flat
+		clear_timer = 0.35
+	actor["clear_target_timer"] = clear_timer
 	var current_flat: Vector3 = actor.get("visual_pos", target_flat)
 	var dist_to_target := current_flat.distance_to(target_flat)
 	if dist_to_target > ACTOR_VISUAL_CATCHUP_DISTANCE:

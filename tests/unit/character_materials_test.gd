@@ -236,7 +236,8 @@ func test_preview_and_mission_character_meshes_use_character_pbr_materials():
 		var crate_wood := _find_mesh_material(crate, "wood_dark")
 		assert_is_not_null(crate_wood)
 		if crate_wood != null:
-			assert_true(crate_wood.albedo_texture.resource_path.ends_with("/wood.png"))
+			var crate_tex_path := crate_wood.albedo_texture.resource_path if crate_wood.albedo_texture != null else ""
+			assert_true(crate_tex_path.ends_with("/wood.png") or crate_tex_path.contains("game/assets/environment/textures/"), "world prop crate should keep realistic world wood PBR, got %s" % crate_tex_path)
 	# Mercenary identity overrides keep exact palette colors and retain PBR textures.
 	var raw_view: Mesh = mission._model_mesh("view_rifle_m24")
 	assert_is_not_null(raw_view)

@@ -241,3 +241,20 @@ V1 is ready to call proper only when all of these are true:
   mark partially implemented work complete.
 - Re-run the V1 exit criteria checklist at each milestone review and record remaining
   risks/open items in release notes.
+
+## Implementation Note - External CC0 Environment Assets and Enterable World (2026-12-26)
+
+Branch `feat/realistic-cc0-landscape-assets` keeps the grounded-realism scope
+of V1-020..V1-023/V1-027 moving with locally committed Poly Haven CC0 1K PBR
+materials and glTF models, real PBR terrain/world shading, dense collidable
+dressing (235 layer-1 solid scatter bodies) and 12 enterable modular buildings
+with real interiors/doorways/ramps/lighting and one primitive-shape
+StaticBody3D per building. Asset provenance/licensing/budget rules and
+palette/lighting/character alignment are documented in
+`docs/design/UNIFIED_ART_STYLE.md` and `docs/design/ENVIRONMENT_ASSETS.md`;
+verification is in `tests/unit/environment_assets_test.gd` and
+`game/tests/unit/content/test_environment_assets.py` plus temporary engine
+physics/render probes. Remaining for V1-027/V1-028 exit: manual reference-GPU
+performance profiling across all streamed sectors/peak FX and full manual
+visual QA; original procedural landmark buildings remain non-enterable and
+doors are open passages (no hinged/lootable/destructible interiors yet).

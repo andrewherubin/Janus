@@ -177,7 +177,7 @@ can merge cleanly:
   `character_materials_test.gd` (rigged preview PBR + legacy/mission PBR),
   `mercenary_visuals_test.gd`, `mission_graphics_test.gd`, and
   `model_assets_test.gd` for the rigged mission actor.
-- Full local suite at character PR: **314 GDScript tests across 35 files** (combined living-battlefield main: 331 tests / 37 files), clean headless
+- Full local suite at character PR: **314 GDScript tests across 35 files** (combined main after battlefield + environment passes: 338 tests / 38 files), clean headless
   `--import`, Forward+ local render probes of six raw GLBs, the showroom
   preview and mission-built actors. Visual assessment: authored, grounded,
   2K-PBR game-scale characters with clear faces/gear/fabric detail, a large

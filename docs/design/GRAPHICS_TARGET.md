@@ -645,6 +645,67 @@ hardware with:
 - Enterable hero structures, destructible cover, audio/SFX synchronized to
   ambient battle events.
 
+## External CC0 Environment PBR and Enterable World Pass (2026-12-26)
+
+This pass replaces the flat procedural look of the shared 1 km battlefield with
+locally committed Poly Haven CC0 PBR textures/models while keeping forward-plus
+(ADR-0005), procedural fallbacks and all map/gameplay geometry intact.
+
+- **Assets:** 14 1K PBR material sets (grass, forest floor, mud, dirt, rock,
+  gravel, cobble, plaster, brick, slate roof, weathered wood, corrugated metal,
+  concrete, hessian; albedo/normal/roughness/AO/ARM metallic JPGs) and 18 glTF
+  1K models (fir sapling, fern, nettle, grass clump, moss, shrubs, rocks,
+  boulder, deadwood, crates, barrel, lantern, ammo box, ladder), ~107.6 MiB
+  total (150 MiB budget). See `ENVIRONMENT_ASSETS.md` and
+  `UNIFIED_ART_STYLE.md`; manifest validated by
+  `game/src/content/environment_assets.py` and `tools/validate_content.py`.
+- **World shading/materials:** `terrain_ground.gdshader` now blends real PBR
+  maps for grass/forest floor/mud/dirt and triplanar rock on steep slopes with
+  wetness/puddles/AO/distance tint; `mission.gd` binds CC0 PBR sets to world
+  recipes, ground patches and triplanar modular buildings/furniture instead of
+  procedural maps where available (procedural maps remain the fallback).
+  Terrain/road/patch tints are lifted toward neutral so photo albedo reads
+  correctly, hard patch edges are darker/blended, oversized mud-patch puddle
+  overlays were reduced to small realistic pools, and building shells retain
+  their intended palette grade.
+- **Atmosphere:** restrained overcast lighting/palette kept; fog banks
+  reduced to 0.008-0.035 density, height fog density 0.025 -> 0.006 and
+  volumetric densities to 0.00055-0.0009 so site/buildings/foliage read
+  clearly while distance haze remains; sky shader horizon cloud band narrowed.
+- **Dense collidable dressing:** 235 solid `EnvSolid_*` StaticBody3D colliders
+  on layer 1 (53 collidable firs, 54+44 rocks, 12 boulders, 10 logs, 40
+  crates/boxes, 18 barrels, 4 ladders) distributed across all sectors and the
+  wider map with deterministic seeds, spacing and key-point/road/water
+  avoidance; non-colliding MultiMesh foliage layers for 95 ferns, 64-65
+  nettles, 124 grass clumps, 70 moss, 64+64 shrubs, 24 branches, 4 lanterns.
+  Existing procedural scatter reduced (Grass 720->320, Rock 140->70,
+  Bush 120->60) to keep total MultiMesh instances 3166-3167 <= 3300 cap.
+- **Enterable buildings/interiors:** every sector builds 3 enterable
+  structures from modular PBR boxes/prism roofs (12 total): village
+  farmhouse/barn shed/stone ruin; strongpoint bunker room/stone ruin/timber
+  shed; depot warehouse/gatehouse/timber shed; farmstead farmhouse/barn
+  shed/woodland shed. Each has one StaticBody3D per building (18-45 primitive
+  collision shapes; 77-100 per active sector) covering walls/floor/ceiling/
+  roof/furniture/ramp, open walkable doorways (1.35-2.2 m x 2.2-2.8 m), real
+  window/slit openings with trim, floor slab + walkable ramp on uneven
+  terrain, warm interior light + lamp visual, and 5-13 collidable interior
+  furniture/props (tables, benches, shelves, stove+flue, bunks, hay bales,
+  crates, barrels, rocks, ammo boxes); farmhouses add a partition wall and
+  back room.
+- **Tests:** `tests/unit/environment_assets_test.gd` (6 tests: manifest/
+  palette/budget, PBR imports, glTF normalization/fallback, terrain/world PBR
+  binding, building/enterability/density/clearance across all 4 missions,
+  collider/doorway capsule-envelope ray checks) and
+  `game/tests/unit/content/test_environment_assets.py` (29 tests: manifest
+  validator branches + committed manifest). Combined main GDScript suite 338 tests / 38 files (includes battlefield, rigged-character and combined spawn-clearance coverage).
+  Temporary engine probes verified a real CharacterBody3D capsule steps up the
+  ramp through the doorway onto the floor, stops at side walls, and is blocked
+  by solid props; Forward+ screenshots reviewed for exteriors/interiors/dense
+  dressing.
+- **Remaining limits:** procedural site landmark buildings stay solid (not
+  enterable), no hinged doors/lootable containers/destructibles/upper floors,
+  ground patch quads still show edges, procedural sky remains, full reference-
+  GPU performance profiling/manual QA pending.
 ## Authored Rigged Character Assets (2026-12-26)
 
 The procedural primitive/modular character pipeline reached its visual
@@ -683,5 +744,5 @@ full provenance):
   palette wash; WWII-specific enemy/mercenary outfit meshes, aim/shoot/death
   clips, hand-bone weapon sockets and corpse upgrades remain open.
 - Tests: `character_asset_library_test.gd` (4), updated preview/material/
-  mission/model tests; character pass suite 314 tests / 35 files (combined living-battlefield main 331 / 37). Manual gameplay-resolution
+  mission/model tests; character pass suite 314 tests / 35 files at its PR (combined main 338 / 38). Manual gameplay-resolution
   visual/performance QA on reference hardware remains pending.
