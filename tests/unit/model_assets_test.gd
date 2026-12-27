@@ -391,9 +391,18 @@ func test_mission_weapon_view_uses_view_model_and_keeps_fallback() -> void:
 func test_mission_character_and_prop_fallbacks() -> void:
 	var mission: Variant = _new_mission()
 	var character: Dictionary = mission._build_character_visual(mission, "enemy", "german_machine_gunner", false)
-	assert_true(bool(character.get("use_models", false)), "enemy character should use imported models")
-	assert_greater((character.get("legs", []) as Array).size(), 1, "character should have two legs")
-	assert_greater((character.get("arms", []) as Array).size(), 1, "character should have two arms")
+	assert_true(bool(character.get("use_models", false)), "enemy character should use authored rigged models")
+	assert_true(bool(character.get("rigged", false)), "enemy character should be skeleton-driven")
+	var enemy_root := character.get("root") as Node3D
+	assert_is_not_null(enemy_root)
+	if enemy_root != null:
+		var actor := enemy_root.get_meta("character_actor") as CharacterActor
+		assert_is_not_null(actor)
+		if actor != null:
+			assert_true(actor.is_valid_actor())
+			assert_eq(actor.asset_id, "modern_soldier")
+			assert_eq(actor.skeleton.get_bone_count(), CharacterAssetLibrary.BONE_COUNT)
+			assert_true((character.get("flash_parts", []) as Array).size() >= 1)
 	var gun := character.get("gun") as Node3D
 	assert_is_not_null(gun, "character should carry a gun")
 	if gun != null:
