@@ -50,9 +50,9 @@ func _build_ui() -> void:
 
 	var header := UITheme.build_header(
 		root,
-		"Janus Co-op // LAN Session",
+		StoryCopy.LOBBY_EYEBROW,
 		"Multiplayer Lobby",
-		"Host or join a session, lock in, and launch together. All players must use the same game version."
+		StoryCopy.LOBBY_SUBTITLE
 	)
 	var header_right := header["right"] as HBoxContainer
 	var hub_btn := UITheme.make_button("Back to Hub", "secondary", Vector2(118.0, 38.0))

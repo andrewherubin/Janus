@@ -13,23 +13,28 @@ playable solo and over local ENet LAN, but the following gaps are known.
 - **Audio/music/SFX:** no weapon, movement, impact, enemy, UI, ambience,
   music, or radio/command audio exists in this build. Settings has no volume
   or mute controls because of this.
-- **Onboarding/tutorial:** no first-run tutorial or training deployment;
-  training/guided onboarding is tracked as in-flight/backlog work.
+- **Onboarding/tutorial:** a skippable 9-step first-run Field Manual overlay
+  (replayable from Boot/Hub/mission pause) and in-mission contextual hints are
+  included; there is no separate guided 3D training range and manual onboarding
+  visual QA is still pending.
 - **Settings/accessibility:** Settings only exposes mouse sensitivity and
   fullscreen. Key rebinding, invert-Y/axis sensitivity, FOV, resolution/vsync,
   graphics quality, subtitle sizing/background, UI scale, high-contrast, and
   reduced-motion options are not implemented.
 - **Enemy AI:** local enemies use deterministic bounded aggro/leash,
-  aim-telegraph ranged attacks with accuracy/burst rules, and counterattack
-  waves. There is no NavMesh/pathfinding, cover use, suppression, flanking,
-  squad tactics, or full data-driven patrol tables.
+  aim-telegraph ranged attacks with accuracy/burst rules, data-driven
+  infantry/leader/gunner roles, perception states, local cover peek/advance,
+  regroup/withdraw, suppression, flanking nudges and counterattack waves.
+  There is no NavMesh/pathfinding, multi-unit squad pathing, destructible
+  cover, enemy projectile ballistics, or full patrol tables yet.
 - **Combat rules parity:** projectiles/body zones/falloff/armor and
   host-authoritative fire/reload validation exist, but full player-side
   damage/downed/revive parity is incomplete. In particular, the runtime
   revive path does not yet enforce the canonical Support-only class check and
   `REVIVE_HEALTH_COST` / heal cap from the Python core; treat co-op revive as
-  provisional until fixed. Reserve-ammo pools, fire-mode selector UI, enemy
-  projectile ballistics, and bullet penetration are not implemented.
+  provisional until fixed. Fire-mode selector/reserve-ammo pools/partial
+  reloads are implemented; enemy projectile ballistics, bullet penetration and
+  ricochet remain unimplemented.
 - **Equipment/economy:** no inventory, requisition/currency, loot rewards, or
   equipment mission effects. Specializations currently grant documented
   stacking +5%/+10% mission-XP bonuses with unlock visibility only; there is
@@ -64,14 +69,17 @@ playable solo and over local ENet LAN, but the following gaps are known.
   automated structural tests and local render probes, but no measured
   reference-hardware 1080p 60 fps baseline/soak trace exists. Manual visual QA
   of the 1 km map/sectors at gameplay resolution is still pending.
-- **Save/profile management:** single local profile only; atomic writes and
-  backup recovery exist, but there is no in-game profile management UI
-  (new/delete/reset/multiple profiles) or user-facing recovery screen. Use
-  `tools/playtest_check.py save` for local inspection/backup/recovery.
-- **Diagnostics/runtime flags:** local file logging/save diagnostics exist,
-  but there is no in-game debug overlay, runtime flags parser, or diagnostic
-  export UI. The repo has no telemetry/cloud support, and none should be
-  added.
+- **Save/profile management:** single local profile policy only; atomic
+  writes/automatic backup recovery and the in-game `Profile / Saves &
+  Diagnostics` screen (paths, load status, backup restore, new/delete profile,
+  tutorial re-arm, diagnostics export, recent journal) exist. Multiple
+  profiles are not implemented; `tools/playtest_check.py save` remains
+  available for offline recovery.
+- **Diagnostics/runtime flags:** local file logging, save diagnostics and the
+  in-game Profile / Saves & Diagnostics local JSON export exist; there is no
+  in-game debug overlay, runtime flags parser, or broader corrupt-content/
+  network/install error UI. The repo has no telemetry/cloud support, and none
+  should be added.
 
 ## Behavioral quirks / workarounds
 

@@ -22,6 +22,12 @@ const DEFAULT_PROJECTILE_LIFETIME: float = 1.2
 const DEFAULT_PROJECTILE_RANGE: float = 360.0
 const PROJECTILE_EPSILON: float = 1.0e-9
 const GROUND_HIT_ITERATIONS: int = 24
+const FIRE_MODE_SINGLE: String = "single"
+const FIRE_MODE_BURST: String = "burst"
+const FIRE_MODE_AUTO: String = "auto"
+const VALID_FIRE_MODES: Array[String] = [FIRE_MODE_SINGLE, FIRE_MODE_BURST, FIRE_MODE_AUTO]
+const DEFAULT_RESERVE_MAGAZINES: int = 3
+const DEFAULT_BURST_ROUNDS: int = 3
 
 const ZONE_MULTIPLIERS := {
 	"head": HEADSHOT_MULTIPLIER,
@@ -49,6 +55,7 @@ const WEAPON_PARAM_DEFAULTS := {
 	"falloff_min": 0.6,
 	"pellet_count": 1,
 	"automatic": false,
+	"burst_rounds": DEFAULT_BURST_ROUNDS,
 	"bullet_speed": DEFAULT_BULLET_SPEED,
 	"bullet_gravity": DEFAULT_BULLET_GRAVITY,
 	"bullet_drag": DEFAULT_BULLET_DRAG,
@@ -73,19 +80,46 @@ static func weapon_params(config: Dictionary) -> Dictionary:
 		"fire_rate": float(config.get("fire_rate", 0.25)),
 		"reload_time": float(config.get("reload_time", 1.5)),
 		"magazine_size": int(config.get("magazine_size", 8)),
+		"reserve_ammo": int(config.get("reserve_ammo", int(config.get("magazine_size", 8)) * DEFAULT_RESERVE_MAGAZINES)),
 		"damage_min": int(config.get("damage_min", 20)),
 		"damage_max": int(config.get("damage_max", 30)),
 	}
 	for key in WEAPON_PARAM_DEFAULTS.keys():
 		var default_value: Variant = WEAPON_PARAM_DEFAULTS[key]
 		var value: Variant = config.get(key, default_value)
-		if key == "pellet_count":
+		if key in ["pellet_count", "magazine_size", "burst_rounds"]:
 			out[key] = maxi(1, int(value))
 		elif key == "automatic":
 			out[key] = bool(value)
 		else:
 			out[key] = float(value)
 	return out
+
+
+static func weapon_fire_modes(config: Dictionary) -> Array[String]:
+	var modes: Array[String] = []
+	var raw: Variant = config.get("fire_modes", null)
+	if typeof(raw) == TYPE_ARRAY:
+		for item in raw:
+			var mode := str(item)
+			if VALID_FIRE_MODES.has(mode) and not modes.has(mode):
+				modes.append(mode)
+	if modes.is_empty():
+		modes.append(FIRE_MODE_AUTO if bool(config.get("automatic", false)) else FIRE_MODE_SINGLE)
+	return modes
+
+
+static func reload_result(ammo_in_mag: int, magazine_size: int, reserve_ammo: int) -> Dictionary:
+	var mag := maxi(1, magazine_size)
+	var current := clampi(ammo_in_mag, 0, mag)
+	var reserve := maxi(0, reserve_ammo)
+	var needed := mag - current
+	var loaded := mini(needed, reserve)
+	return {
+		"ammo_in_mag": current + loaded,
+		"reserve_ammo": reserve - loaded,
+		"loaded": loaded,
+	}
 
 
 static func clamp_value(value: float, low: float, high: float) -> float:

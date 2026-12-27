@@ -16,7 +16,7 @@
     "recoil_horizontal": 0.65,
     "recoil_horizontal_bias": 0.15,
     "recoil_recovery": 8.5,
-    "recoil_growth": 0.10,
+    "recoil_growth": 0.1,
     "spread_hip": 0.55,
     "spread_ads": 0.08,
     "spread_move": 0.9,
@@ -31,7 +31,11 @@
     "bullet_gravity": 9.81,
     "bullet_drag": 0.012,
     "projectile_lifetime": 1.2,
-    "projectile_range": 560
+    "projectile_range": 560,
+    "fire_modes": [
+      "single"
+    ],
+    "reserve_ammo": 40
   },
   "pistol_1911": {
     "id": "pistol_1911",
@@ -48,7 +52,7 @@
     "magazine_size": 7,
     "recoil_vertical": 1.25,
     "recoil_horizontal": 0.42,
-    "recoil_horizontal_bias": 0.20,
+    "recoil_horizontal_bias": 0.2,
     "recoil_recovery": 12.0,
     "recoil_growth": 0.05,
     "spread_hip": 0.85,
@@ -65,7 +69,11 @@
     "bullet_gravity": 9.81,
     "bullet_drag": 0.03,
     "projectile_lifetime": 0.9,
-    "projectile_range": 220
+    "projectile_range": 220,
+    "fire_modes": [
+      "single"
+    ],
+    "reserve_ammo": 21
   },
   "mg_browning": {
     "id": "mg_browning",
@@ -99,7 +107,11 @@
     "bullet_gravity": 9.81,
     "bullet_drag": 0.02,
     "projectile_lifetime": 1.0,
-    "projectile_range": 460
+    "projectile_range": 460,
+    "fire_modes": [
+      "auto"
+    ],
+    "reserve_ammo": 100
   },
   "shotgun_12ga": {
     "id": "shotgun_12ga",
@@ -117,9 +129,9 @@
     "pellet_count": 8,
     "recoil_vertical": 3.6,
     "recoil_horizontal": 0.95,
-    "recoil_horizontal_bias": -0.20,
+    "recoil_horizontal_bias": -0.2,
     "recoil_recovery": 6.0,
-    "recoil_growth": 0.10,
+    "recoil_growth": 0.1,
     "spread_hip": 2.6,
     "spread_ads": 1.9,
     "spread_move": 1.0,
@@ -131,9 +143,13 @@
     "automatic": false,
     "bullet_speed": 400,
     "bullet_gravity": 9.81,
-    "bullet_drag": 0.10,
+    "bullet_drag": 0.1,
     "projectile_lifetime": 0.55,
-    "projectile_range": 120
+    "projectile_range": 120,
+    "fire_modes": [
+      "single"
+    ],
+    "reserve_ammo": 28
   },
   "rifle_30cal": {
     "id": "rifle_30cal",
@@ -150,7 +166,7 @@
     "magazine_size": 8,
     "recoil_vertical": 1.65,
     "recoil_horizontal": 0.6,
-    "recoil_horizontal_bias": -0.10,
+    "recoil_horizontal_bias": -0.1,
     "recoil_recovery": 10.0,
     "recoil_growth": 0.08,
     "spread_hip": 0.7,
@@ -167,6 +183,12 @@
     "bullet_gravity": 9.81,
     "bullet_drag": 0.015,
     "projectile_lifetime": 1.1,
-    "projectile_range": 500
+    "projectile_range": 500,
+    "fire_modes": [
+      "single",
+      "burst"
+    ],
+    "reserve_ammo": 40,
+    "burst_rounds": 3
   }
 }

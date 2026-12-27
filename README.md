@@ -63,17 +63,27 @@ Current early-build notes:
   reconnect, and full-gameplay replication are not implemented yet; automated
   headless ENet smoke passes, while a manual 2-PC LAN check is still pending.
 - Character/weapon animation, UI, and environment polish are still in progress;
-  sound/music/SFX is not included yet. Settings currently covers mouse
-  sensitivity and fullscreen only (no key rebinding/volume/FOV/etc.). Grounded
-  per-weapon recoil/spread, real projectile ballistics (bullet speed, gravity
-  drop, travel-time hits, no hitscan), body-zone hitboxes
-  (head/torso/arms/legs) and location damage are implemented and tested;
-  manual feel/visual tuning is still pending.
-- Enemy AI uses bounded local aggro/leash, telegraphed deterministic ranged
-  fire, and counterattack waves, but has no NavMesh/pathfinding, cover/squad
-  tactics, or advanced perception. Runtime co-op revive does not yet enforce the
-  canonical Support-only/health-cost rules. Equipment/inventory/economy is not
-  implemented.
+  audio/SFX/music is not included yet, and Settings currently covers mouse
+  sensitivity and fullscreen only (no key rebinding/volume/FOV/etc.).
+  Per-weapon recoil/spread, real projectile ballistics (speed/gravity drag/
+  travel-time hits, no hitscan), body-zone hitboxes, data-driven fire modes
+  (`single`/`burst`/`auto`, B cycles), reserve ammo pools/partial reloads and
+  burst cadence are implemented and tested; manual feel/visual tuning is still
+  pending. Enemy AI uses bounded local aggro/leash, telegraphed deterministic
+  fire, role profiles (infantry/leader/gunner), perception states, local cover
+  peek/advance/regroup and suppression, but still has no NavMesh/pathfinding,
+  squad pathing, destructible cover or enemy projectile ballistics. Runtime
+  co-op revive does not yet enforce the canonical Support-only/health-cost
+  rules. Equipment/inventory/economy is not implemented.
+- First-run onboarding is a skippable Field Manual overlay (replayable from
+  Boot, Hub and the mission pause menu) plus in-mission contextual hints.
+  Profile / Saves & Diagnostics (Boot/Hub) manages the single local profile,
+  backup restore, recent journal and local-only diagnostics export; Results
+  explains outcome causes, completed/remaining objectives, survivors and lost
+  mercenaries.
+- Narrative voice consistently frames Janus as an interdimensional mercenary
+  company pulling elite operators from their eras, currently contracted into
+  occupied WWII Normandy; era pools currently expose WWII only.
 - Saves/logs are local (`user://` / `%APPDATA%\Godot\app_userdata\Janus`);
   backups are kept beside `save.json`; no accounts, cloud, or telemetry.
   `python tools/playtest_check.py save --save-dir <path> [--backup-out <dir>] [--recover]`

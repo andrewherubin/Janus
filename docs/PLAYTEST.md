@@ -86,9 +86,10 @@ runs static verification, and creates the windowless desktop shortcut.
 | `Space` | Single grounded jump (coyote/buffer ~0.10 s; no double jump or hold-repeat; crouched jump needs headroom) |
 | `Shift` | Sprint forward (~6.3 m/s) |
 | Hold `Ctrl` or `C` | Crouch (~56% speed, lower camera/collision profile; standing requires headroom) |
-| `LMB` | Shoot (semi-auto tap; MG supports held automatic fire) |
+| `LMB` | Shoot (single/press-per-shot, MG held automatic, Enfield 3-round burst) |
+| `B` | Cycle available fire mode (`SEMI`/`BURST`/`AUTO`) |
 | `RMB` | Aim down sights / scope (tighter spread/lower recoil) |
-| `R` | Reload |
+| `R` | Reload from reserve (partial magazine fills allowed; blocked when full/empty reserve) |
 | Hold `E` | Interact / capture / revive / extract |
 | `H` | Toggle HUD visibility (in mission) |
 | `Esc` | Pause / menu (in mission) |
@@ -99,6 +100,15 @@ high-contrast options. Settings currently persist mouse sensitivity and
 fullscreen in the local profile.
 
 ## First-run flow
+
+On a fresh local profile Boot opens the skippable **Field Manual** (9 cards:
+company/era framing, move/look/jump/sprint/crouch, shoot/ADS with no reticle dot,
+reload/fire-mode, interact/optional defense, downed/revive/no regen, permadeath/roster
+cap, extraction, pause/help). It can be replayed from Boot, Hub and the mission
+pause menu and disabled with Don't show again. In mission, one-shot/cooldown
+contextual hints appear in the event feed when relevant. Boot/Hub **Profile /
+Saves & Diagnostics** shows local save/journal/backup paths, load status, backup
+recovery, New/Delete profile, tutorial re-arm and read-only diagnostics export.
 
 Boot -> Hub/recruit 3D mercenary -> Armory/contract/loadout -> Deploy ->
 mission briefing -> assault objectives (`capture` then `extract`) -> optional
@@ -185,6 +195,20 @@ running.
 
 These items cannot be fully automated and need a human pass. Record build
 `VERSION`/SHA and steps with any failure.
+
+### 0. First-run onboarding and profile UX
+
+- Fresh profile: Boot opens the skippable Field Manual; test Back/Next/Skip,
+  Don't show again, arrow/Esc keys and replay from Boot/Hub/pause.
+- Contextual hints appear once/cooldown (first controls, low health/no regen,
+  low/empty ammo, downed/nearby revive, defense offer, extraction ready) and are
+  suppressed during briefing/pause.
+- Profile / Saves & Diagnostics: verify absolute paths, status messages, New
+  Profile (archives backup/keeps settings), Delete Save & Start Fresh, Restore
+  Latest Backup, Re-arm First-Run Tutorial, Save Now, diagnostics Export (local
+  JSON only, nothing uploaded) and recent journal entries.
+- Results: cause/consequence, completed/remaining objectives, survivor count,
+  lost mercenaries and next action are clear for completed/failed/aborted runs.
 
 ### 1. Boot / menu / mouse and focus
 

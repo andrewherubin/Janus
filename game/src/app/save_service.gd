@@ -11,6 +11,11 @@ const DEFAULT_JOURNAL_FILE := "user://journal.json"
 var save_path: String = DEFAULT_SAVE_FILE
 var journal_path: String = DEFAULT_JOURNAL_FILE
 var backup_prefix: String = "user://save.bak."
+var last_load_status: Dictionary = {
+	"source": "not_loaded",
+	"message": "",
+	"backup_path": "",
+}
 
 
 func _init(p_save_path: String = DEFAULT_SAVE_FILE, p_journal_path: String = DEFAULT_JOURNAL_FILE) -> void:
@@ -37,6 +42,11 @@ func default_profile() -> Dictionary:
 
 func load_profile() -> Dictionary:
 	if not FileAccess.file_exists(save_path):
+		_set_load_status(
+			"fresh",
+			"No local save found - starting a fresh profile on this PC.",
+			""
+		)
 		return default_profile()
 	var file := FileAccess.open(save_path, FileAccess.READ)
 	if file == null:
@@ -49,6 +59,7 @@ func load_profile() -> Dictionary:
 	var data: Dictionary = parsed
 	if not validate_profile(data):
 		return _recover_or_default("Janus: save file failed validation")
+	_set_load_status("loaded", "Loaded local save.", "")
 	return data
 
 
@@ -100,28 +111,90 @@ func validate_profile(data: Variant) -> bool:
 
 
 func recover_from_backup() -> Dictionary:
-	var dir := DirAccess.open("user://")
-	if dir == null:
+	var found := find_valid_backup()
+	if found.is_empty():
 		return {}
-	var candidates: Array[String] = []
+	var profile: Variant = found.get("profile", {})
+	if typeof(profile) != TYPE_DICTIONARY:
+		return {}
+	return profile
+
+
+func find_valid_backup() -> Dictionary:
+	return _find_valid_backup()
+
+
+func list_backups() -> Array[String]:
+	var out: Array[String] = []
+	var dir_path := save_path.get_base_dir()
+	if dir_path.is_empty():
+		dir_path = "user://"
+	var dir := DirAccess.open(dir_path)
+	if dir == null:
+		return out
+	var prefix := save_path.get_file() + ".bak."
+	var names: Array[String] = []
 	dir.list_dir_begin()
-	var name := dir.get_next()
-	while name != "":
-		if not dir.current_is_dir() and name.begins_with("save.bak."):
-			candidates.append("user://" + name)
-		name = dir.get_next()
+	var entry := dir.get_next()
+	while entry != "":
+		if not dir.current_is_dir() and entry.begins_with(prefix):
+			names.append(entry)
+		entry = dir.get_next()
 	dir.list_dir_end()
-	candidates.sort()
-	candidates.reverse()
-	for path in candidates:
-		var file := FileAccess.open(path, FileAccess.READ)
-		if file == null:
-			continue
-		var parsed: Variant = _parse_json(file.get_as_text())
-		file.close()
-		if validate_profile(parsed):
-			return parsed
-	return {}
+	names.sort()
+	names.reverse()
+	for name in names:
+		out.append(_join_dir_file(dir_path, name))
+	return out
+
+
+func latest_backup_path() -> String:
+	var backups := list_backups()
+	if backups.is_empty():
+		return ""
+	return backups[0]
+
+
+func archive_current_save() -> String:
+	if not FileAccess.file_exists(save_path):
+		return ""
+	var file := FileAccess.open(save_path, FileAccess.READ)
+	if file == null:
+		return ""
+	var text := file.get_as_text()
+	file.close()
+	return _write_backup(text)
+
+
+func delete_all() -> int:
+	var removed := 0
+	var paths: Array[String] = [save_path, save_path + ".tmp", journal_path, journal_path + ".tmp"]
+	paths.append_array(list_backups())
+	for path in paths:
+		if FileAccess.file_exists(path):
+			if DirAccess.remove_absolute(ProjectSettings.globalize_path(path)) == OK:
+				removed += 1
+	return removed
+
+
+func save_status() -> Dictionary:
+	var backups := list_backups()
+	var latest := ""
+	if not backups.is_empty():
+		latest = backups[0]
+	return {
+		"save_path": save_path,
+		"save_absolute": ProjectSettings.globalize_path(save_path),
+		"save_exists": FileAccess.file_exists(save_path),
+		"journal_path": journal_path,
+		"journal_absolute": ProjectSettings.globalize_path(journal_path),
+		"journal_exists": FileAccess.file_exists(journal_path),
+		"backup_prefix": backup_prefix,
+		"backup_count": backups.size(),
+		"latest_backup": latest,
+		"latest_backup_absolute": ProjectSettings.globalize_path(latest) if latest != "" else "",
+		"last_load": last_load_status.duplicate(true),
+	}
 
 
 func load_journal_entries() -> Array:
@@ -157,23 +230,72 @@ func save_journal_entries(entries: Array) -> bool:
 	return true
 
 
-func _write_backup(old_text: String) -> void:
-	var stamp := str(Time.get_unix_time_from_system()).replace(".", "") + str(Time.get_ticks_msec())
+func _write_backup(old_text: String) -> String:
+	var stamp := "%013d-%06d" % [
+		int(Time.get_unix_time_from_system() * 1000.0),
+		int(Time.get_ticks_usec() % 1000000),
+	]
 	var backup_path := backup_prefix + stamp
+	var suffix := 1
+	while FileAccess.file_exists(backup_path):
+		backup_path = "%s%s_%d" % [backup_prefix, stamp, suffix]
+		suffix += 1
 	var backup_file := FileAccess.open(backup_path, FileAccess.WRITE)
 	if backup_file == null:
-		return
+		return ""
 	backup_file.store_string(old_text)
 	backup_file.close()
+	return backup_path
+
+
+func _find_valid_backup() -> Dictionary:
+	for path in list_backups():
+		if not FileAccess.file_exists(path):
+			continue
+		var file := FileAccess.open(path, FileAccess.READ)
+		if file == null:
+			continue
+		var parsed: Variant = _parse_json(file.get_as_text())
+		file.close()
+		if validate_profile(parsed):
+			return {"profile": parsed, "path": path}
+	return {}
 
 
 func _recover_or_default(reason: String) -> Dictionary:
-	var recovered := recover_from_backup()
-	if not recovered.is_empty():
+	var found := _find_valid_backup()
+	if not found.is_empty():
 		print(reason + ", recovered from backup")
-		return recovered
+		var recovered: Variant = found.get("profile", {})
+		_set_load_status(
+			"backup_recovered",
+			reason + ". Recovered the latest valid local backup.",
+			str(found.get("path", ""))
+		)
+		if typeof(recovered) == TYPE_DICTIONARY:
+			return recovered
+		return default_profile()
 	print(reason + ", using default profile")
+	_set_load_status(
+		"default",
+		reason + ". No valid backup found - starting a fresh profile on this PC.",
+		""
+	)
 	return default_profile()
+
+
+func _set_load_status(source: String, message: String, backup_path: String) -> void:
+	last_load_status = {
+		"source": source,
+		"message": message,
+		"backup_path": backup_path,
+	}
+
+
+func _join_dir_file(dir_path: String, file_name: String) -> String:
+	if dir_path.ends_with("/"):
+		return dir_path + file_name
+	return dir_path + "/" + file_name
 
 
 func _parse_json(text: String) -> Variant:
