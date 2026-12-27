@@ -75,6 +75,7 @@ const SCOPED_VIEW_HIDE_BLEND := 0.84
 const ADS_SIGHT_CLEARANCE_BLEND := 0.8
 const HIT_MARKER_TIME := 0.22
 const HIT_MARKER_HEADSHOT_TIME := 0.25
+const SPRINT_FIRE_DELAY := 0.18
 const MAX_IMPACT_DECALS := 24
 const MAX_TRANSIENT_FX := 48
 const AMBIENT_FX_CAP := 8
@@ -122,6 +123,7 @@ var _banner_timer := 0.0
 var _objective_areas: Array[Area3D] = []
 var _objective_markers: Array[Node3D] = []
 var _extraction_area: Area3D
+var _extraction_marker: Node3D
 var _extraction_mat: StandardMaterial3D
 var _extraction_label: Label3D
 var _extraction_light: OmniLight3D
@@ -170,6 +172,8 @@ var _reload_time := 1.5
 var _ammo_in_mag := 8
 var _fire_cooldown := 0.0
 var _reload_remaining := 0.0
+var _sprint_fire_delay := 0.0
+var _queued_shot := false
 var _recoil_pivot: Node3D
 var _recoil_pitch := 0.0
 var _recoil_yaw := 0.0
@@ -405,7 +409,12 @@ func _input(event: InputEvent) -> void:
 				if not _is_local_player_dead() and _gameplay_mouse_active():
 					_ensure_mouse_capture()
 					_trigger_held = true
-					_shoot()
+					if _sprinting or _sprint_fire_delay > 0.0:
+						_sprinting = false
+						_sprint_fire_delay = SPRINT_FIRE_DELAY
+						_queued_shot = true
+					else:
+						_shoot()
 					_mark_input_handled()
 			else:
 				_trigger_held = false
@@ -473,6 +482,21 @@ func _tick_bleedouts(delta: float) -> void:
 			_host_request_fail()
 
 
+func _tick_bleedout_display(delta: float) -> void:
+	# Clients show the host-authored bleed-out countdown locally; the host remains
+	# authoritative for the downed -> dead transition and broadcasts it.
+	var changed := false
+	for key in _player_state_by_peer.keys():
+		var pid := int(key)
+		if str(_player_state_by_peer[key]) != "downed":
+			continue
+		var remaining := maxf(0.0, float(_player_bleedout_by_peer.get(pid, 0.0)) - delta)
+		_player_bleedout_by_peer[pid] = remaining
+		changed = true
+	if changed:
+		_refresh_hud()
+
+
 func _physics_process(delta: float) -> void:
 	if _player == null:
 		return
@@ -491,6 +515,8 @@ func _physics_process(delta: float) -> void:
 	_update_projectiles(delta)
 	if _is_net_mode() and multiplayer.is_server():
 		_tick_bleedouts(delta)
+	elif _is_net_mode():
+		_tick_bleedout_display(delta)
 	if _is_local_player_dead():
 		# Dead/downed players cannot move or jump.
 		_clear_jump_timers()
@@ -511,6 +537,7 @@ func _physics_process(delta: float) -> void:
 		_refresh_hud()
 		return
 	_fire_cooldown = maxf(0.0, _fire_cooldown - delta)
+	_tick_fire_control(delta)
 	_update_auto_fire()
 	_player_hit_invuln = maxf(0.0, _player_hit_invuln - delta)
 	if _reload_remaining > 0.0:
@@ -541,7 +568,7 @@ func _physics_process(delta: float) -> void:
 		Input.is_action_pressed("sprint"),
 		_crouch_target > 0.5 or _crouch_blend > 0.5,
 		_aiming
-	)
+	) and not _trigger_held and _sprint_fire_delay <= 0.0
 	var move_speed := MovementRules.speed_for(_sprinting, _crouch_blend)
 	var target_velocity := MovementRules.desired_ground_velocity(local_input, _player.global_transform.basis, move_speed)
 	var move_on_floor := on_floor and not jump_launched
@@ -814,6 +841,18 @@ func _ground_point(p: Vector3) -> Vector3:
 	return _grounded(p.x, p.y, p.z)
 
 
+func _node_world_pos(node: Node3D) -> Vector3:
+	if node == null:
+		return Vector3.ZERO
+	return node.global_position if node.is_inside_tree() else node.position
+
+
+func _node_world_basis(node: Node3D) -> Basis:
+	if node == null:
+		return Basis.IDENTITY
+	return node.global_transform.basis if node.is_inside_tree() else node.transform.basis
+
+
 func _terrain_signature() -> String:
 	var elev: Variant = _layout.get("elevation", {})
 	return "%s|%.2f|%s" % [str(_layout.get("id", "")), float(_layout.get("half_extent", _map_half_extent)), JSON.stringify(elev)]
@@ -957,7 +996,7 @@ func _tint_color(base: Color, tint: Color) -> Color:
 func _apply_weather_to_palette(base: Dictionary, preset: Dictionary) -> Dictionary:
 	var palette := base.duplicate(true)
 	var fog_scale := float(preset.get("fog_density_scale", 1.0))
-	palette["fog_density"] = maxf(0.006, float(palette["fog_density"]) * fog_scale)
+	palette["fog_density"] = clampf(float(palette["fog_density"]) * fog_scale, 0.0003, 0.002)
 	var base_fog: Color = palette["fog_color"]
 	var preset_fog: Color = preset.get("fog_color", base_fog)
 	palette["fog_color"] = base_fog.lerp(preset_fog, 0.55)
@@ -1059,15 +1098,15 @@ func _environment_palette(era: String) -> Dictionary:
 		"sun_rotation": Vector3(-27.0, -54.0, 0.0),
 		"sun_angular": 1.2,
 		"sky_rotation_deg": 165.0,
-		"ground_color": Color(0.34, 0.35, 0.27, 1.0),
-		"outer_ground": Color(0.28, 0.30, 0.23, 1.0),
-		"wall_color": Color(0.40, 0.39, 0.35, 1.0),
-		"field_olive": Color(0.36, 0.37, 0.27, 1.0),
-		"field_dry": Color(0.44, 0.39, 0.28, 1.0),
-		"field_green": Color(0.30, 0.35, 0.25, 1.0),
-		"dirt": Color(0.43, 0.37, 0.28, 1.0),
-		"mud": Color(0.26, 0.23, 0.18, 1.0),
-		"soil_dark": Color(0.20, 0.17, 0.13, 1.0),
+		"ground_color": Color(0.41, 0.42, 0.32, 1.0),
+		"outer_ground": Color(0.34, 0.35, 0.27, 1.0),
+		"wall_color": Color(0.42, 0.41, 0.36, 1.0),
+		"field_olive": Color(0.42, 0.43, 0.31, 1.0),
+		"field_dry": Color(0.49, 0.44, 0.32, 1.0),
+		"field_green": Color(0.36, 0.40, 0.29, 1.0),
+		"dirt": Color(0.47, 0.41, 0.31, 1.0),
+		"mud": Color(0.30, 0.27, 0.21, 1.0),
+		"soil_dark": Color(0.25, 0.22, 0.16, 1.0),
 		"puddle": Color(0.18, 0.20, 0.21, 1.0),
 	}
 
@@ -1450,6 +1489,8 @@ func _ground_patch_material(kind: String, color: Color) -> Material:
 	var fog: Color = palette.get("fog_color", Color(0.56, 0.57, 0.54, 1.0))
 	if kind == "ground_mud":
 		return _terrain_material(color, color.darkened(0.06), dirt, wall, fog, wet, 0.92, 0.16, 0.0, 0.25, 0.9, 0.0, 0.84)
+	if kind == "ground_grass":
+		return _terrain_material(color, mud, dirt, wall, fog, wet, 0.30, 0.10, 0.0, 0.25, 0.9)
 	if kind == "ground_dirt":
 		return _terrain_material(color, mud, color, wall, fog, wet, 0.56, 0.10, 0.0, 0.25, 0.9, 0.0, 0.78)
 	if kind == "ground_gravel" or kind == "ground_cobble":
@@ -2584,6 +2625,7 @@ func _build_ground_and_fields(palette: Dictionary, layout: Dictionary) -> void:
 	_build_playable_terrain(palette, layout)
 	_build_boundary_wall(palette, layout)
 	var half := float(layout.get("half_extent", _map_half_extent))
+	var base_ground: Color = palette["ground_color"]
 	var fields: Array = layout.get("fields", [])
 	for i in range(fields.size()):
 		var field: Dictionary = fields[i]
@@ -2591,9 +2633,11 @@ func _build_ground_and_fields(palette: Dictionary, layout: Dictionary) -> void:
 		var fpos: Vector3 = field.get("center", Vector3.ZERO)
 		var fsize: Vector2 = field.get("size", Vector2(20.0, 20.0))
 		var fyaw := float(field.get("yaw", 0.0))
-		_add_ground_patch(fpos, fsize, fyaw, field_color, 0.014, "ground_grass", 0.97)
-		_add_ground_patch(fpos + Vector3(-fsize.x * 0.18, 0.0, fsize.y * 0.16), Vector2(fsize.x * 0.56, fsize.y * 0.46), fyaw + 3.0, palette["soil_dark"].lightened(0.10), 0.018, "ground_dirt", 0.98)
-		_add_ground_patch(fpos + Vector3(fsize.x * 0.28, 0.0, -fsize.y * 0.22), Vector2(fsize.x * 0.34, fsize.y * 0.38), fyaw - 4.0, field_color.darkened(0.08), 0.019, "ground_grass", 0.97)
+		var field_tint: Color = base_ground.lerp(field_color, 0.36)
+		var soil_tint: Color = base_ground.lerp(palette["soil_dark"].lightened(0.10), 0.50)
+		_add_ground_patch(fpos, fsize, fyaw, field_tint, 0.014, "ground_grass", 0.97)
+		_add_ground_patch(fpos + Vector3(-fsize.x * 0.18, 0.0, fsize.y * 0.16), Vector2(fsize.x * 0.56, fsize.y * 0.46), fyaw + 3.0, soil_tint, 0.018, "ground_dirt", 0.98)
+		_add_ground_patch(fpos + Vector3(fsize.x * 0.28, 0.0, -fsize.y * 0.22), Vector2(fsize.x * 0.34, fsize.y * 0.38), fyaw - 4.0, field_tint.darkened(0.07), 0.019, "ground_grass", 0.97)
 
 	var mud: Color = palette["mud"]
 	var puddle: Color = palette["puddle"]
@@ -3134,7 +3178,10 @@ func _add_site_prop_anchor(site: Dictionary, layout: Dictionary, anchor: Vector3
 
 
 func _add_site_patch(anchor: Vector3, size: Vector2, yaw_deg: float, color: Color, center_y: float, kind: String, roughness: float = 0.97) -> void:
-	_add_ground_patch(Vector3(anchor.x, 0.0, anchor.z), size, yaw_deg, color, center_y, kind, roughness)
+	var patch_color := color
+	if not _world_palette.is_empty() and _world_palette.has("ground_color"):
+		patch_color = (_world_palette["ground_color"] as Color).lerp(color, 0.68)
+	_add_ground_patch(Vector3(anchor.x, 0.0, anchor.z), size, yaw_deg, patch_color, center_y, kind, roughness)
 
 
 func _build_crossroads(palette: Dictionary, layout: Dictionary) -> void:
@@ -4673,7 +4720,7 @@ func _building_specs() -> Dictionary:
 	return {
 		"farmhouse": {
 			"width": 8.6, "depth": 6.4, "wall_height": 2.95, "roof_height": 1.8, "roof_style": "gable",
-			"wall_kind": "plaster", "wall_tint": Color(0.97, 0.95, 0.89), "wall_scale": 0.46,
+			"wall_kind": "plaster", "wall_tint": Color(0.97, 0.95, 0.89), "wall_scale": 1.20,
 			"floor_kind": "wood", "floor_tint": Color(0.86, 0.80, 0.69), "floor_scale": 0.65,
 			"ceiling_kind": "wood", "ceiling_tint": Color(0.72, 0.66, 0.56),
 			"roof_kind": "roof", "roof_tint": Color(0.88, 0.88, 0.86),
@@ -5890,10 +5937,12 @@ func _build_objectives() -> void:
 		var action := "Hold E"
 		if obj_kind == "eliminate":
 			action = "Clear enemies"
+		obj_label.name = "ObjectiveLabel"
 		obj_label.text = "OBJ %d [%s]\n%s\n(%s)" % [i + 1, obj_kind.to_upper(), description, action]
 		obj_label.position = Vector3(0, 2.45, 0)
 		obj_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		obj_label.modulate = Color(0.93, 0.90, 0.82, 1.0)
+		obj_label.visible = false
 		marker.add_child(obj_label)
 
 
@@ -5901,8 +5950,10 @@ func _build_extraction() -> void:
 	var layout := _ensure_layout()
 	var raw_extract: Vector3 = layout.get("extraction_position", Vector3.ZERO)
 	var marker := Node3D.new()
+	marker.name = "ExtractionMarker"
 	marker.position = Vector3(raw_extract.x, _terrain_height(raw_extract.x, raw_extract.z), raw_extract.z)
 	add_child(marker)
+	_extraction_marker = marker
 
 	var pad := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
@@ -5982,6 +6033,7 @@ func _build_extraction() -> void:
 	_extraction_label.position = Vector3(0, 2.9, 0)
 	_extraction_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_extraction_label.modulate = Color(0.92, 0.88, 0.76, 1.0)
+	_extraction_label.visible = false
 	marker.add_child(_extraction_label)
 
 
@@ -6141,9 +6193,13 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 
 	var label := Label3D.new()
 	label.text = "%s  HP %d/%d" % [enemy_name, max_health, max_health]
-	label.position = Vector3(0, 1.25, 0)
+	label.position = Vector3(0, 1.32, 0)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.modulate = Color(0.90, 0.86, 0.80, 0.82)
+	label.font_size = 36
+	label.pixel_size = 0.0042
+	label.outline_size = 6
+	label.modulate = Color(0.90, 0.86, 0.80, 1.0)
+	label.visible = false
 	enemy.add_child(label)
 
 	var hp_bar := MeshInstance3D.new()
@@ -6153,8 +6209,26 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 	var hbmat := StandardMaterial3D.new()
 	hbmat.albedo_color = Color(0.52, 0.58, 0.36, 1.0)
 	hp_bar.material_override = hbmat
-	hp_bar.position = Vector3(0, 1.05, 0)
+	hp_bar.position = Vector3(0, 1.12, 0)
+	hp_bar.visible = false
 	enemy.add_child(hp_bar)
+
+	var aim_glint: MeshInstance3D = null
+	if gun != null:
+		aim_glint = MeshInstance3D.new()
+		aim_glint.name = "AimGlint"
+		var glint_mesh := SphereMesh.new()
+		glint_mesh.radius = 0.035
+		glint_mesh.height = 0.07
+		aim_glint.mesh = glint_mesh
+		var glint_mat := StandardMaterial3D.new()
+		glint_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		glint_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		glint_mat.albedo_color = Color(1.0, 0.68, 0.32, 0.78)
+		aim_glint.material_override = glint_mat
+		aim_glint.position = Vector3(0.0, 0.06, _weapon_muzzle_z(gun_id) - 0.04)
+		aim_glint.visible = false
+		gun.add_child(aim_glint)
 
 	_enemies.append({
 		"index": index,
@@ -6183,6 +6257,12 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 		"alive": true,
 		"label": label,
 		"hp_bar": hp_bar,
+		"damage_label_timer": 0.0,
+		"aim_glint": aim_glint,
+		"aiming": false,
+		"aim_timer": 0.0,
+		"aim_blend": 0.0,
+		"burst_left": 0,
 		"fire_cooldown": 1.0 + float(index) * 0.2,
 		"damage": int(enemy_def.get("damage", 10)),
 		"attack_range": float(enemy_def.get("attack_range", 8.0)),
@@ -6208,33 +6288,42 @@ func _build_briefing_overlay() -> void:
 	_briefing_layer.layer = 10
 	add_child(_briefing_layer)
 
-	var panel := PanelContainer.new()
-	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.custom_minimum_size = Vector2(720, 0)
-	_briefing_layer.add_child(panel)
+	var dim := ColorRect.new()
+	dim.name = "BriefingDim"
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0.0, 0.0, 0.0, 0.34)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_briefing_layer.add_child(dim)
 
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 20)
-	margin.add_theme_constant_override("margin_top", 20)
-	margin.add_theme_constant_override("margin_right", 20)
-	margin.add_theme_constant_override("margin_bottom", 20)
-	panel.add_child(margin)
+	var center := CenterContainer.new()
+	center.name = "BriefingCenter"
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_briefing_layer.add_child(center)
+
+	var panel := UITheme.make_panel("hero", 22)
+	panel.name = "BriefingPanel"
+	panel.custom_minimum_size = Vector2(760, 0)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center.add_child(panel)
 
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 8)
-	margin.add_child(vbox)
+	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(vbox)
 
-	var title := Label.new()
+	var title := UITheme.make_label("MISSION BRIEFING", UITheme.FONT_TITLE, UITheme.COLOR_GOLD)
+	title.name = "BriefingTitle"
+	vbox.add_child(title)
+	vbox.add_child(UITheme.make_divider())
+
+	var body := UITheme.make_label("", 14, UITheme.COLOR_TEXT, true)
+	body.name = "BriefingBody"
+	body.custom_minimum_size = Vector2(712, 0)
+	body.add_theme_constant_override("line_spacing", 3)
 	var mission_name := str(_mission_def.get("name", "Mission"))
 	var era := str(GameState.active_contract.era).to_upper() if GameState.active_contract != null else "WWII"
 	var setting := _mission_setting()
-	title.text = "MISSION BRIEFING"
-	title.add_theme_font_size_override("font_size", 28)
-	title.add_theme_color_override("font_color", Color(0.92, 0.84, 0.58, 1))
-	vbox.add_child(title)
-
-	var body := Label.new()
-	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var lines: Array[String] = []
 	var active_merc := GameState.get_active_merc()
 	lines.append("Mission: %s" % mission_name)
@@ -6263,9 +6352,8 @@ func _build_briefing_overlay() -> void:
 	body.text = "\n".join(lines)
 	vbox.add_child(body)
 
-	var prompt := Label.new()
-	prompt.text = "Press Enter / Left Click to deploy"
-	prompt.add_theme_color_override("font_color", Color(0.95, 0.9, 0.6, 1))
+	var prompt := UITheme.make_label("Press Enter / Left Click to deploy", UITheme.FONT_SMALL, UITheme.COLOR_GOLD_BRIGHT)
+	prompt.name = "BriefingPrompt"
 	vbox.add_child(prompt)
 	MissionInput.allow_gameplay_mouse(_briefing_layer)
 
@@ -6308,55 +6396,53 @@ func _open_pause_menu() -> void:
 	var dim := ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.color = Color(0, 0, 0, 0.45)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pause_layer.add_child(dim)
 
-	var panel := PanelContainer.new()
-	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.custom_minimum_size = Vector2(420, 0)
-	_pause_layer.add_child(panel)
+	var center := CenterContainer.new()
+	center.name = "PauseCenter"
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_pause_layer.add_child(center)
 
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 18)
-	margin.add_theme_constant_override("margin_top", 18)
-	margin.add_theme_constant_override("margin_right", 18)
-	margin.add_theme_constant_override("margin_bottom", 18)
-	panel.add_child(margin)
+	var panel := UITheme.make_panel("modal", 22)
+	panel.name = "PausePanel"
+	panel.custom_minimum_size = Vector2(440, 0)
+	center.add_child(panel)
 
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 10)
-	margin.add_child(vbox)
+	panel.add_child(vbox)
 
-	var title := Label.new()
-	title.text = "PAUSED"
+	var title := UITheme.make_label("PAUSED", UITheme.FONT_TITLE, UITheme.COLOR_GOLD)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 28)
-	title.add_theme_color_override("font_color", Color(0.92, 0.84, 0.58, 1))
 	vbox.add_child(title)
+	vbox.add_child(UITheme.make_divider())
 
-	var hint := Label.new()
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var hint := UITheme.make_label(
+		"Mission is still in progress." if _is_net_mode() else "Take a breather. The mission is paused.",
+		UITheme.FONT_SMALL,
+		UITheme.COLOR_MUTED,
+		true
+	)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.text = "Mission is still in progress." if _is_net_mode() else "Take a breather. The mission is paused."
+	hint.custom_minimum_size = Vector2(396, 0)
 	vbox.add_child(hint)
 
-	var resume := Button.new()
-	resume.text = "Resume"
+	var resume := UITheme.make_button("Resume", "primary", Vector2(0, 40))
 	resume.pressed.connect(_close_pause_menu)
 	vbox.add_child(resume)
 
-	var abort := Button.new()
-	abort.text = "Abort Mission"
+	var abort := UITheme.make_button("Abort Mission", "danger", Vector2(0, 40))
 	abort.pressed.connect(func():
 		_close_pause_menu(false)
 		_request_abort()
 	)
 	vbox.add_child(abort)
 
-	var note := Label.new()
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.add_theme_font_size_override("font_size", 12)
-	note.add_theme_color_override("font_color", Color(0.8, 0.72, 0.68, 1))
-	note.text = "Aborting counts as mission failure."
+	var note := UITheme.make_label("Aborting counts as mission failure.", UITheme.FONT_MICRO, UITheme.COLOR_DIM, true)
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.custom_minimum_size = Vector2(396, 0)
 	vbox.add_child(note)
 
 
@@ -6416,6 +6502,8 @@ func _update_feedback_fx(delta: float) -> void:
 	if _is_local_player_dead() or _pause_active or _briefing_active:
 		_aiming = false
 		_trigger_held = false
+		_queued_shot = false
+		_sprint_fire_delay = 0.0
 	_aim_blend = move_toward(_aim_blend, 1.0 if (_aiming and _reload_remaining <= 0.0 and not _is_local_player_dead()) else 0.0, delta * 7.5)
 	_mouse_sway = _mouse_sway.lerp(Vector2.ZERO, clampf(delta * 7.0, 0.0, 1.0))
 	var local_dead := _is_local_player_dead()
@@ -6527,6 +6615,11 @@ func _update_feedback_fx(delta: float) -> void:
 		var m := _objective_markers[i] as Node3D
 		if m == null:
 			continue
+		var obj_label := m.get_node_or_null("ObjectiveLabel") as Label3D
+		if obj_label != null:
+			var completed_obj := i < GameState.objectives.size() and GameState.objectives[i].is_completed()
+			var near_obj := _player != null and _flat_distance_2d(_player.position, m.position) <= 16.0
+			obj_label.visible = near_obj and not completed_obj
 		var spinner := m.get_node_or_null("Spinner") as Node3D
 		if spinner == null:
 			continue
@@ -7137,6 +7230,7 @@ func _enemy_intent(enemy: Dictionary, pos: Vector3, player_pos: Vector3, player_
 
 func _update_enemies(delta: float) -> void:
 	_contact_damage_timer = maxf(0.0, _contact_damage_timer - delta)
+	_update_enemy_labels(delta)
 	for enemy in _enemies:
 		if not bool(enemy.get("alive", false)):
 			continue
@@ -7151,6 +7245,8 @@ func _update_enemies(delta: float) -> void:
 		var face_dir: Vector3 = intent.get("face_dir", Vector3.ZERO)
 		var dist := float(intent.get("dist", 0.0))
 		var dir: Vector3 = intent.get("dir", Vector3.ZERO)
+		if bool(enemy.get("aiming", false)) or int(enemy.get("burst_left", 0)) > 0:
+			desired *= 0.35
 		if desired.length() > 0.001:
 			node.velocity.x = desired.x
 			node.velocity.z = desired.z
@@ -7180,6 +7276,10 @@ func _update_enemies(delta: float) -> void:
 		enemy["hit_t"] = hit_t
 		var recoil := maxf(0.0, float(enemy.get("recoil", 0.0)) - delta * 4.5)
 		enemy["recoil"] = recoil
+		_update_enemy_attack(enemy, node, pos, dist, dir, engaged, delta)
+		var aim_target := 1.0 if (bool(enemy.get("aiming", false)) or int(enemy.get("burst_left", 0)) > 0) else 0.0
+		var aim_blend := move_toward(float(enemy.get("aim_blend", 0.0)), aim_target, delta * 6.0)
+		enemy["aim_blend"] = aim_blend
 		var legs: Array = [enemy.get("leg_l"), enemy.get("leg_r")]
 		var root_node := enemy.get("root") as Node3D
 		var torso_node := enemy.get("torso") as Node3D
@@ -7197,32 +7297,9 @@ func _update_enemies(delta: float) -> void:
 			anim_t,
 			speed,
 			hit_t,
-			recoil
+			float(enemy.get("recoil", recoil)),
+			aim_blend
 		)
-
-		# Ranged attack (simple line-of-sight hit) only when locally engaged.
-		var fire_cd := maxf(0.0, float(enemy.get("fire_cooldown", 0.0)) - delta)
-		enemy["fire_cooldown"] = fire_cd
-		if engaged and fire_cd <= 0.0 and dist < maxf(12.0, float(enemy.get("attack_range", 12.0))) and not _is_local_player_dead():
-			if _has_line_of_sight_to_player(node.global_position + Vector3(0, 1.0, 0)):
-				var dmg := int(enemy.get("damage", 10))
-				_apply_player_damage(dmg)
-				_notify_feedback("%s fired! (-%d)" % [str(enemy.get("name", "Enemy")), dmg], MissionHudScript.COLOR_RUST)
-				_damage_flash = 1.0
-				_last_damage_source = node.global_position
-				_damage_dir_timer = 1.2
-				_spawn_muzzle_puff(node.global_position + Vector3(0, 1.0, 0) + dir * 0.8)
-				_spawn_shot_fx(node.global_position + Vector3(0, 1.0, 0), _player.global_position + Vector3(0, 1.0, 0), true, false)
-				var gun_node_fire := enemy.get("gun") as Node3D
-				if gun_node_fire != null:
-					gun_node_fire.position.z = gun_base.z - 0.10
-				enemy["recoil"] = 1.0
-				var muzzle_node_fire := enemy.get("muzzle") as MeshInstance3D
-				if muzzle_node_fire != null:
-					muzzle_node_fire.visible = true
-					enemy["muzzle_t"] = 0.06
-				enemy["fire_cooldown"] = 1.8
-				_contact_damage_timer = maxf(_contact_damage_timer, 0.25)
 
 		if dist < 1.5 and _contact_damage_timer <= 0.0 and not _is_local_player_dead():
 			_last_damage_source = node.global_position
@@ -7231,31 +7308,175 @@ func _update_enemies(delta: float) -> void:
 			_contact_damage_timer = CONTACT_DAMAGE_COOLDOWN
 
 
+func _update_enemy_labels(delta: float) -> void:
+	if _player == null:
+		return
+	var cam_pos := _node_world_pos(_player) + Vector3(0.0, 1.1, 0.0)
+	var cam_forward := -_node_world_basis(_player).z
+	if _camera != null and is_instance_valid(_camera):
+		cam_pos = _node_world_pos(_camera)
+		cam_forward = -_node_world_basis(_camera).z
+	for enemy in _enemies:
+		var label := enemy.get("label") as Label3D
+		var hp_bar := enemy.get("hp_bar") as MeshInstance3D
+		if label == null and hp_bar == null:
+			continue
+		var alive := bool(enemy.get("alive", false))
+		var timer := maxf(0.0, float(enemy.get("damage_label_timer", 0.0)) - delta)
+		enemy["damage_label_timer"] = timer
+		var node := enemy.get("node") as Node3D
+		if node == null or not is_instance_valid(node):
+			if label != null:
+				label.visible = false
+			if hp_bar != null:
+				hp_bar.visible = false
+			continue
+		var enemy_pos := node.global_position if node.is_inside_tree() else node.position
+		var center := enemy_pos + Vector3(0.0, 0.9, 0.0)
+		var to_enemy := center - cam_pos
+		var dist := to_enemy.length()
+		var aimed := MissionHudScript.enemy_aimed_at(cam_forward, to_enemy, dist)
+		var line_of_sight := false
+		if alive and (timer > 0.0 or aimed or dist <= MissionHudScript.ENEMY_LABEL_NEAR_RANGE):
+			line_of_sight = _has_line_of_sight_to_player(enemy_pos + Vector3(0.0, 1.0, 0.0))
+		var state := MissionHudScript.enemy_label_state(alive, timer, aimed, dist, line_of_sight)
+		var show_label := bool(state.get("visible", false))
+		if label != null:
+			label.visible = show_label
+			if show_label:
+				var alpha := clampf(float(state.get("alpha", 1.0)), 0.0, 1.0)
+				label.modulate.a = alpha
+				var s := float(state.get("scale", 1.0))
+				label.scale = Vector3(s, s, s)
+		if hp_bar != null:
+			hp_bar.visible = show_label
+			if show_label:
+				var hs := float(state.get("scale", 1.0))
+				hp_bar.scale = Vector3(hp_bar.scale.x, hs, hs)
+
+
+func _update_enemy_attack(
+	enemy: Dictionary,
+	_node: Node3D,
+	pos: Vector3,
+	dist: float,
+	dir: Vector3,
+	engaged: bool,
+	delta: float
+) -> void:
+	var fire_cd := maxf(0.0, float(enemy.get("fire_cooldown", 0.0)) - delta)
+	enemy["fire_cooldown"] = fire_cd
+	var enemy_id := str(enemy.get("id", "german_soldier"))
+	var enemy_index := int(enemy.get("index", 0))
+	var attack_range := float(enemy.get("attack_range", 8.0))
+	var glint := enemy.get("aim_glint") as MeshInstance3D
+	var can_engage := engaged and bool(enemy.get("alive", true)) and dist <= EnemyCombatRules.effective_range(attack_range) and not _is_local_player_dead()
+	var has_los := false
+	if can_engage:
+		has_los = _has_line_of_sight_to_player(pos + Vector3(0.0, 1.0, 0.0))
+	if not can_engage or not has_los:
+		enemy["aiming"] = false
+		enemy["aim_timer"] = 0.0
+		enemy["burst_left"] = 0
+		if glint != null:
+			glint.visible = false
+		return
+	var burst_left := int(enemy.get("burst_left", 0))
+	if burst_left > 0:
+		if fire_cd <= 0.0:
+			_enemy_fire_shot(enemy, pos, dist, dir)
+			burst_left -= 1
+			enemy["burst_left"] = burst_left
+			if burst_left > 0:
+				enemy["fire_cooldown"] = EnemyCombatRules.INTRA_BURST_INTERVAL
+			else:
+				enemy["aiming"] = false
+				enemy["fire_cooldown"] = EnemyCombatRules.burst_cooldown(enemy_index, enemy_id)
+	elif bool(enemy.get("aiming", false)):
+		var aim_timer := maxf(0.0, float(enemy.get("aim_timer", 0.0)) - delta)
+		enemy["aim_timer"] = aim_timer
+		if aim_timer <= 0.0:
+			_enemy_fire_shot(enemy, pos, dist, dir)
+			var extra_shots := EnemyCombatRules.burst_count(enemy_id) - 1
+			enemy["burst_left"] = extra_shots
+			if extra_shots > 0:
+				enemy["aiming"] = true
+				enemy["fire_cooldown"] = EnemyCombatRules.INTRA_BURST_INTERVAL
+			else:
+				enemy["aiming"] = false
+				enemy["aim_timer"] = 0.0
+				enemy["fire_cooldown"] = EnemyCombatRules.burst_cooldown(enemy_index, enemy_id)
+	elif fire_cd <= 0.0:
+		enemy["aiming"] = true
+		enemy["aim_timer"] = EnemyCombatRules.aim_delay(enemy_index, enemy_id)
+		enemy["burst_left"] = 0
+	if glint != null:
+		glint.visible = bool(enemy.get("aiming", false)) or int(enemy.get("burst_left", 0)) > 0
+
+
+func _enemy_fire_shot(enemy: Dictionary, pos: Vector3, dist: float, dir: Vector3) -> void:
+	if _player == null:
+		return
+	var enemy_name := str(enemy.get("name", "Enemy"))
+	var attack_range := float(enemy.get("attack_range", 8.0))
+	var base_damage := int(enemy.get("damage", 10))
+	var moving := _player_is_moving()
+	var crouched := _player_is_crouched()
+	var outcome := EnemyCombatRules.resolve_shot(
+		_rng.randf(), dist, attack_range, moving, crouched, _sprinting, base_damage
+	)
+	var hit := bool(outcome.get("hit", false))
+	var dmg := int(outcome.get("damage", 0))
+	var from_pos := pos + Vector3(0.0, 1.0, 0.0)
+	var target := _node_world_pos(_player) + Vector3(0.0, lerpf(1.0, 0.62, clampf(_crouch_blend, 0.0, 1.0)), 0.0)
+	if hit and dmg > 0:
+		if _apply_player_damage(dmg):
+			_notify_feedback("%s fired! (-%d)" % [enemy_name, dmg], MissionHudScript.COLOR_RUST)
+			_damage_flash = 1.0
+			_last_damage_source = pos
+			_damage_dir_timer = 1.2
+	else:
+		var side := Vector3(-dir.z, 0.0, dir.x)
+		if side.length() < 0.01:
+			side = Vector3.RIGHT
+		var enemy_index := float(int(enemy.get("index", 0)))
+		var side_sign := 1.0 if cos(enemy_index * 0.9) >= 0.0 else -1.0
+		target += side.normalized() * (0.55 + 0.35 * absf(cos(enemy_index * 1.7))) * side_sign + Vector3.UP * 0.35
+	_spawn_muzzle_puff(from_pos + dir * 0.8)
+	_spawn_shot_fx(from_pos, target, hit, false)
+	enemy["recoil"] = 1.0
+	var muzzle_node := enemy.get("muzzle") as MeshInstance3D
+	if muzzle_node != null:
+		muzzle_node.visible = true
+		enemy["muzzle_t"] = 0.06
+
+
 func _apply_player_contact_damage(_delta: float, _enemy: Dictionary) -> void:
 	_apply_player_damage(10)
 
 
-func _apply_player_damage(damage: int) -> void:
+func _apply_player_damage(damage: int) -> bool:
 	# Local player damage; net mode routes through host for shared HP state.
 	if _player_hit_invuln > 0.0:
-		return
+		return false
 	if _is_net_mode():
 		var peer_id := multiplayer.get_unique_id()
 		_request_player_damage(peer_id, damage)
 		_damage_flash = 1.0
 		_player_hit_invuln = PLAYER_HIT_INVULN
-		return
+		return true
 	if GameState.roster.is_empty():
-		return
+		return false
 	var merc: MercenaryData = GameState.get_active_merc()
 	if merc == null or merc.state == "dead":
-		return
+		return false
 	merc.health = maxi(0, merc.health - damage)
 	_damage_flash = 1.0
 	_player_hit_invuln = PLAYER_HIT_INVULN
 	if merc.health <= 0:
 		merc.state = "dead"
 		_request_fail()
+	return true
 
 
 func _request_abort() -> void:
@@ -7327,8 +7548,13 @@ func _apply_player_state(peer_id: int, hp: int, state: String, bleedout: float =
 func _has_line_of_sight_to_player(from_pos: Vector3) -> bool:
 	if _player == null:
 		return false
-	var to_pos := _player.global_position + Vector3(0, 1.0, 0)
+	if not is_inside_tree():
+		return true
+	var target_height := lerpf(1.0, 0.62, clampf(_crouch_blend, 0.0, 1.0))
+	var to_pos := _node_world_pos(_player) + Vector3(0, target_height, 0)
 	var space := get_world_3d().direct_space_state
+	if space == null:
+		return true
 	var query := PhysicsRayQueryParameters3D.create(from_pos, to_pos)
 	query.exclude = [_player]
 	var hit := space.intersect_ray(query)
@@ -8177,6 +8403,8 @@ func _setup_weapon() -> void:
 	_recoil_shot_index = 0
 	_recoil_reset_timer = 0.0
 	_spread_bloom = 0.0
+	_sprint_fire_delay = 0.0
+	_queued_shot = false
 
 
 func _runtime_weapon_params() -> Dictionary:
@@ -8269,10 +8497,20 @@ func _register_recoil_shot(aim_blend: float, moving: bool = false, crouched: boo
 	return Vector2(pitch_kick, yaw_kick)
 
 
+func _tick_fire_control(delta: float) -> void:
+	_sprint_fire_delay = maxf(0.0, _sprint_fire_delay - delta)
+	if _sprint_fire_delay <= 0.0 and _queued_shot:
+		_queued_shot = false
+		if not _is_local_player_dead() and not _pause_active and not _briefing_active:
+			_shoot()
+
+
 func _update_auto_fire() -> void:
 	if not _trigger_held:
 		return
 	if _pause_active or _briefing_active or _is_local_player_dead():
+		return
+	if _sprint_fire_delay > 0.0 or _sprinting:
 		return
 	if _reload_remaining > 0.0 or _fire_cooldown > 0.0 or _ammo_in_mag <= 0:
 		return
@@ -8287,6 +8525,7 @@ func _start_reload() -> void:
 	if _ammo_in_mag >= _magazine_size:
 		_notify_feedback("Magazine full.", MissionHudScript.COLOR_MUTED)
 		return
+	_queued_shot = false
 	_reload_remaining = maxf(0.1, _reload_time)
 	if _is_net_mode() and not multiplayer.is_server():
 		rpc_id(1, "_request_reload_rpc")
@@ -8295,6 +8534,11 @@ func _start_reload() -> void:
 
 func _shoot() -> void:
 	if _camera == null:
+		return
+	if _sprinting or _sprint_fire_delay > 0.0:
+		_sprinting = false
+		_sprint_fire_delay = SPRINT_FIRE_DELAY
+		_queued_shot = true
 		return
 	if _reload_remaining > 0.0:
 		_notify_feedback("Reloading...", MissionHudScript.COLOR_MUTED)
@@ -8336,8 +8580,8 @@ func _shoot() -> void:
 	var rolls: Array = []
 	for i in range(pellet_count):
 		rolls.append(Vector2(_rng.randf(), _rng.randf()))
-	var from := _camera.global_position
-	var forward := -_camera.global_transform.basis.z
+	var from := _node_world_pos(_camera)
+	var forward := -_node_world_basis(_camera).z
 	_register_recoil_shot(aim_blend, moving, crouched, kick)
 	_dispatch_local_shot(_weapon_id, from, forward, spread, rolls)
 
@@ -8363,9 +8607,9 @@ func _projectile_material(is_local_shot: bool) -> StandardMaterial3D:
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.vertex_color_use_as_albedo = false
 	if is_local_shot:
-		mat.albedo_color = Color(0.95, 0.85, 0.55, 0.72)
+		mat.albedo_color = Color(0.95, 0.85, 0.55, 0.82)
 	else:
-		mat.albedo_color = Color(0.62, 0.80, 0.95, 0.76)
+		mat.albedo_color = Color(0.68, 0.84, 0.96, 0.84)
 	_projectile_materials[key] = mat
 	return mat
 
@@ -8409,9 +8653,9 @@ func _update_projectile_visual(proj: Dictionary) -> void:
 	var up := Vector3.UP
 	if absf(dir.y) > 0.98:
 		up = Vector3.RIGHT
-	var streak_len := clampf(vel.length() * 0.012, 0.35, 5.0)
+	var streak_len := clampf(vel.length() * 0.014, 0.5, 6.5)
 	var basis := Basis.looking_at(dir, up)
-	visual.transform = Transform3D(basis * Basis.from_scale(Vector3(0.03, 0.03, streak_len)), pos)
+	visual.transform = Transform3D(basis * Basis.from_scale(Vector3(0.042, 0.042, streak_len)), pos)
 
 
 func _new_projectile(
@@ -9101,12 +9345,13 @@ func _apply_enemy_damage_with_zone(enemy_index: int, hp: int, alive: bool, damag
 	enemy["last_hit_zone"] = zone
 	if alive and damage > 0:
 		enemy["hit_t"] = 0.18
+		enemy["damage_label_timer"] = MissionHudScript.ENEMY_LABEL_HOLD
 	var label := enemy.get("label") as Label3D
 	var enemy_name := str(enemy.get("name", "Enemy"))
 	var max_health := int(enemy.get("max_health", 100))
 	if label != null:
 		label.text = "%s  HP %d/%d" % [enemy_name, maxi(0, hp), max_health]
-		label.modulate = Color(0.92, 0.55, 0.42, 0.88) if hp <= maxi(1, max_health / 3) else Color(0.90, 0.86, 0.80, 0.82)
+		label.modulate = Color(0.92, 0.55, 0.42, 1.0) if hp <= maxi(1, max_health / 3) else Color(0.90, 0.86, 0.80, 1.0)
 	var hp_bar := enemy.get("hp_bar") as MeshInstance3D
 	if hp_bar != null:
 		var ratio := clampf(float(maxi(0, hp)) / float(maxi(1, max_health)), 0.0, 1.0)
@@ -9180,6 +9425,16 @@ func _apply_enemy_damage_with_zone(enemy_index: int, hp: int, alive: bool, damag
 			_notify_feedback("%s down." % enemy_name, MissionHudScript.COLOR_OLIVE)
 		_hit_marker_timer = HIT_MARKER_HEADSHOT_TIME
 		_hit_marker_headshot = zone == "head"
+		enemy["damage_label_timer"] = 0.0
+		enemy["aiming"] = false
+		enemy["burst_left"] = 0
+		if label != null:
+			label.visible = false
+		if hp_bar != null:
+			hp_bar.visible = false
+		var glint := enemy.get("aim_glint") as MeshInstance3D
+		if glint != null:
+			glint.visible = false
 		var node := enemy.get("node") as Node3D
 		if node != null:
 			var node_pos := node.global_position if node.is_inside_tree() else node.position
@@ -9437,16 +9692,7 @@ func _mark_objective_complete(index: int) -> void:
 	var spinner := marker.get_node_or_null("Spinner")
 	if spinner == null:
 		return
-	for child in spinner.get_children():
-		if child is MeshInstance3D:
-			var mi := child as MeshInstance3D
-			if mi.material_override is StandardMaterial3D:
-				var mat := (mi.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
-				mat.albedo_color = Color(0.2, 0.8, 0.3, 1.0)
-				mat.emission = Color(0.2, 0.8, 0.3, 1.0)
-				mi.material_override = mat
-		elif child is Light3D:
-			(child as Light3D).light_color = Color(0.2, 0.8, 0.3, 1.0)
+	spinner.visible = false
 
 
 func _on_peer_connected(peer_id: int) -> void:
@@ -9686,15 +9932,22 @@ func _apply_snapshot(
 				enemy["leash_radius"] = DEFENSE_WAVE_LEASH if str(enemy.get("role", "")) == "counterattack" else float(_ensure_layout().get("assault_leash_radius", GARRISON_DEFAULT_LEASH))
 		if enemy.is_empty():
 			continue
+		var old_hp := int(enemy.get("health", hp))
 		enemy["health"] = hp
 		enemy["alive"] = alive
 		enemy["aggro"] = false
+		if alive and hp < old_hp:
+			enemy["damage_label_timer"] = MissionHudScript.ENEMY_LABEL_HOLD
+		if not alive:
+			enemy["damage_label_timer"] = 0.0
 		var label := enemy.get("label") as Label3D
 		var enemy_name := str(enemy.get("name", "Enemy"))
 		var max_health := int(enemy.get("max_health", maxi(100, hp)))
 		if label != null:
 			label.text = "%s  HP %d/%d" % [enemy_name, maxi(0, hp), max_health]
-			label.modulate = Color(0.92, 0.55, 0.42, 0.88) if hp <= maxi(1, max_health / 3) else Color(0.90, 0.86, 0.80, 0.82)
+			label.modulate = Color(0.92, 0.55, 0.42, 1.0) if hp <= maxi(1, max_health / 3) else Color(0.90, 0.86, 0.80, 1.0)
+			if not alive:
+				label.visible = false
 		var hp_bar := enemy.get("hp_bar") as MeshInstance3D
 		if hp_bar != null:
 			var ratio := clampf(float(maxi(0, hp)) / float(maxi(1, max_health)), 0.0, 1.0)
@@ -9704,6 +9957,12 @@ func _apply_snapshot(
 				mat = mat.duplicate()
 				mat.albedo_color = Color(0.62, 0.38, 0.26, 1.0) if ratio < 0.35 else Color(0.52, 0.58, 0.36, 1.0)
 				hp_bar.material_override = mat
+			if not alive:
+				hp_bar.visible = false
+		if not alive:
+			var glint := enemy.get("aim_glint") as MeshInstance3D
+			if glint != null:
+				glint.visible = false
 		var node := enemy.get("node") as Node3D
 		if node != null:
 			node.visible = alive
@@ -9749,12 +10008,20 @@ func _ensure_waypoint_label(key: String) -> Label:
 	return l
 
 
+func _extraction_world_position() -> Vector3:
+	if _extraction_marker != null and is_instance_valid(_extraction_marker):
+		return _extraction_marker.global_position if _extraction_marker.is_inside_tree() else _extraction_marker.position
+	if _extraction_area != null and is_instance_valid(_extraction_area):
+		return _extraction_area.global_position if _extraction_area.is_inside_tree() else _extraction_area.position
+	return Vector3.ZERO
+
+
 func _update_screen_marker(key: String, world_pos: Vector3, text: String, color: Color, show: bool) -> void:
 	var l := _ensure_waypoint_label(key)
+	l.text = text
 	l.visible = show
 	if not show:
 		return
-	l.text = text
 	l.add_theme_color_override("font_color", color)
 	if _camera == null or _player == null:
 		return
@@ -9763,11 +10030,9 @@ func _update_screen_marker(key: String, world_pos: Vector3, text: String, color:
 	var behind := local.z > 0.0
 	var screen_pos := _camera.unproject_position(world_pos)
 	var viewport_size := get_viewport().get_visible_rect().size
-	var margin := MissionHudScript.MARKER_MARGIN
 	if behind:
-		screen_pos.y = viewport_size.y - margin * 2.0
-	screen_pos.x = clampf(screen_pos.x, margin, viewport_size.x - margin)
-	screen_pos.y = clampf(screen_pos.y, margin, viewport_size.y - margin)
+		screen_pos.y = viewport_size.y + 10.0
+	screen_pos = MissionHudScript.clamp_marker_position(screen_pos, viewport_size)
 	l.position = screen_pos - MissionHudScript.MARKER_LABEL_OFFSET
 
 
@@ -9858,7 +10123,8 @@ func _update_waypoint() -> void:
 		var show := bool(spec.get("show", false)) and i < _objective_markers.size()
 		var pos := Vector3.ZERO
 		if show:
-			pos = (_objective_markers[i] as Node3D).position + Vector3(0, 1.8, 0)
+			var marker_node := _objective_markers[i] as Node3D
+			pos = marker_node.position + Vector3(0, 1.8, 0)
 		_update_screen_marker(
 			key,
 			pos,
@@ -9866,24 +10132,33 @@ func _update_waypoint() -> void:
 			spec.get("color", MissionHudScript.COLOR_AMBER) as Color,
 			show
 		)
-	if _extraction_area != null:
+	var has_extraction := _extraction_area != null or _extraction_marker != null
+	var extract_pos := _extraction_world_position()
+	if has_extraction:
 		var extract_spec: Dictionary = plan.get("extract", {}) as Dictionary
 		_update_screen_marker(
 			"extract",
-			_extraction_area.position + Vector3(0, 2.5, 0),
+			extract_pos + Vector3(0, 2.5, 0),
 			str(extract_spec.get("text", "EXTRACT")),
-			extract_spec.get("color", MissionHudScript.COLOR_DIM) as Color,
-			bool(extract_spec.get("show", true))
+			extract_spec.get("color", MissionHudScript.COLOR_AMBER) as Color,
+			bool(extract_spec.get("show", false))
 		)
 	var target_pos := Vector3.ZERO
 	var label := ""
 	var has_target := false
-	if next_obj >= 0 and next_obj < _objective_markers.size():
-		target_pos = (_objective_markers[next_obj] as Node3D).position
-		label = "OBJ %d" % (next_obj + 1)
-		has_target = true
-	elif _extraction_area != null:
-		target_pos = _extraction_area.position
+	if next_obj >= 0 and next_obj < objective_state.size():
+		var next_state: Dictionary = objective_state[next_obj] as Dictionary
+		if str(next_state.get("kind", "")) == "extract":
+			if has_extraction:
+				target_pos = extract_pos
+				label = "EXTRACT"
+				has_target = true
+		elif next_obj < _objective_markers.size():
+			target_pos = (_objective_markers[next_obj] as Node3D).position
+			label = "OBJ %d" % (next_obj + 1)
+			has_target = true
+	elif has_extraction:
+		target_pos = extract_pos
 		label = "EXTRACT" if can_extract else "EXTRACT LOCKED"
 		has_target = true
 	if not has_target:
@@ -9940,6 +10215,12 @@ func _refresh_hud() -> void:
 	if _extraction_label != null:
 		_extraction_label.text = "EXTRACTION POINT (READY - Hold E)" if can_extract else "EXTRACTION POINT (LOCKED)"
 		_extraction_label.modulate = Color(0.76, 0.90, 0.72, 1.0) if can_extract else Color(0.92, 0.88, 0.76, 1.0)
+		var extraction_dist := 9999.0
+		if _player != null:
+			extraction_dist = _flat_distance_2d(_player.position, _extraction_world_position())
+		elif _extraction_marker != null:
+			extraction_dist = 0.0
+		_extraction_label.visible = extraction_dist <= 24.0
 	if _hud == null:
 		return
 	var objective_state: Array = []
@@ -10426,7 +10707,7 @@ func _spawn_death_marker(pos: Vector3, enemy_name: String) -> void:
 
 
 func _spawn_casing() -> void:
-	if _camera == null:
+	if _camera == null or not is_inside_tree():
 		return
 	var casing := MeshInstance3D.new()
 	var box := BoxMesh.new()
@@ -10469,19 +10750,21 @@ func _spawn_shot_fx(from_pos: Vector3, end_pos: Vector3, _hit_enemy: bool, is_lo
 	mesh_instance.name = "Tracer"
 	var box := BoxMesh.new()
 	var length := maxf(0.2, from_pos.distance_to(end_pos))
-	box.size = Vector3(0.022, 0.022, length)
+	box.size = Vector3(0.034, 0.034, length)
 	mesh_instance.mesh = box
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(0.94, 0.84, 0.55, 0.60) if is_local else Color(0.58, 0.77, 0.90, 0.68)
+	mat.albedo_color = Color(0.94, 0.84, 0.55, 0.74) if is_local else Color(0.66, 0.82, 0.94, 0.78)
 	mat.vertex_color_use_as_albedo = false
 	mesh_instance.material_override = mat
 	add_child(mesh_instance)
 	var mid := (from_pos + end_pos) * 0.5
 	mesh_instance.position = mid
-	if (end_pos - from_pos).length() > 0.01:
-		mesh_instance.look_at(end_pos, Vector3.UP)
+	var tracer_dir := end_pos - from_pos
+	if tracer_dir.length() > 0.01:
+		var up_axis := Vector3.UP if absf(tracer_dir.normalized().y) < 0.98 else Vector3.RIGHT
+		mesh_instance.transform = Transform3D(Basis.looking_at(tracer_dir.normalized(), up_axis), mid)
 	_register_transient(mesh_instance, 0.065, "tracer")
 
 
@@ -10729,9 +11012,10 @@ func _update_weather_fx(_delta: float) -> void:
 		light.light_energy = base_energy * clampf(flicker, 0.78, 1.02)
 
 
-func _pose_character_rig(root: Node3D, torso: Node3D, legs: Variant, arms: Variant, gun: Node3D, gun_base: Vector3, leg_base_y: float, root_base_y: float, anim_t: float, speed: float, hit_t: float, recoil: float) -> void:
+func _pose_character_rig(root: Node3D, torso: Node3D, legs: Variant, arms: Variant, gun: Node3D, gun_base: Vector3, leg_base_y: float, root_base_y: float, anim_t: float, speed: float, hit_t: float, recoil: float, aim: float = 0.0) -> void:
+	var aim_blend := clampf(aim, 0.0, 1.0)
 	if root != null and bool(root.get_meta("rigged_character", false)):
-		_pose_rigged_character(root, gun, gun_base, root_base_y, anim_t, speed, hit_t, recoil)
+		_pose_rigged_character(root, gun, gun_base, root_base_y, anim_t, speed, hit_t, recoil, aim_blend)
 		return
 	var move_blend := clampf(speed / 2.2, 0.0, 1.0)
 	var phase := anim_t * 8.0
@@ -10751,10 +11035,10 @@ func _pose_character_rig(root: Node3D, torso: Node3D, legs: Variant, arms: Varia
 	if root != null:
 		var breathe := sin(anim_t * 1.7) * 0.008 * (1.0 - move_blend * 0.6)
 		root.position.y = root_base_y + absf(sin(phase)) * 0.035 * move_blend + breathe
-		root.rotation.x = deg_to_rad(3.0) * move_blend - flinch * 0.22
+		root.rotation.x = deg_to_rad(3.0) * move_blend - flinch * 0.22 + aim_blend * 0.05
 		root.rotation.z = sin(phase * 0.5) * 0.025 * move_blend
 	if torso != null:
-		torso.rotation.x = lerpf(torso.rotation.x, deg_to_rad(4.0) * move_blend - flinch * 0.16, 0.4)
+		torso.rotation.x = lerpf(torso.rotation.x, deg_to_rad(4.0) * move_blend - flinch * 0.16 - aim_blend * 0.08, 0.4)
 		torso.rotation.z = sin(phase) * 0.035 * move_blend
 		torso.position.z = -flinch * 0.03
 	var arm_swing := 0.10 * move_blend
@@ -10762,17 +11046,18 @@ func _pose_character_rig(root: Node3D, torso: Node3D, legs: Variant, arms: Varia
 		var arm_l := (arms as Array)[0] as Node3D
 		var arm_r := (arms as Array)[1] as Node3D
 		if arm_l != null:
-			arm_l.rotation.x = -arm_swing * sin(phase) + sin(anim_t * 1.5) * 0.01
+			arm_l.rotation.x = -arm_swing * sin(phase) + sin(anim_t * 1.5) * 0.01 - aim_blend * 0.35
 			arm_l.rotation.z = 0.04 + flinch * 0.12
 		if arm_r != null:
-			arm_r.rotation.x = arm_swing * sin(phase) - recoil * 0.22 + cos(anim_t * 1.4) * 0.008
+			arm_r.rotation.x = arm_swing * sin(phase) - recoil * 0.22 + cos(anim_t * 1.4) * 0.008 - aim_blend * 0.40
 			arm_r.rotation.z = -0.05 - flinch * 0.10
 	if gun != null:
-		gun.position = gun_base + Vector3(0.0, sin(anim_t * 1.7 + 0.6) * 0.006, -recoil * 0.10)
-		gun.rotation_degrees = Vector3(-recoil * 6.0 - flinch * 4.0, 180.0, 0.0)
+		gun.position = gun_base + Vector3(-0.10 * aim_blend, sin(anim_t * 1.7 + 0.6) * 0.006 + 0.04 * aim_blend, -recoil * 0.10 - 0.04 * aim_blend)
+		gun.rotation_degrees = Vector3(-recoil * 6.0 - flinch * 4.0 - aim_blend * 8.0, 180.0, 0.0)
 
 
-func _pose_rigged_character(root: Node3D, gun: Node3D, gun_base: Vector3, root_base_y: float, anim_t: float, speed: float, hit_t: float, recoil: float) -> void:
+func _pose_rigged_character(root: Node3D, gun: Node3D, gun_base: Vector3, root_base_y: float, anim_t: float, speed: float, hit_t: float, recoil: float, aim: float = 0.0) -> void:
+	var aim_blend := clampf(aim, 0.0, 1.0)
 	var move_blend := clampf(speed / 2.2, 0.0, 1.0)
 	var phase := anim_t * 8.0
 	var flinch := clampf(hit_t / 0.18, 0.0, 1.0)
@@ -10781,11 +11066,11 @@ func _pose_rigged_character(root: Node3D, gun: Node3D, gun_base: Vector3, root_b
 		actor.pose_locomotion(anim_t, speed)
 	var breathe := sin(anim_t * 1.7) * 0.006 * (1.0 - move_blend * 0.6)
 	root.position.y = root_base_y + absf(sin(phase)) * 0.03 * move_blend + breathe
-	root.rotation.x = deg_to_rad(2.5) * move_blend - flinch * 0.20
+	root.rotation.x = deg_to_rad(2.5) * move_blend - flinch * 0.20 + aim_blend * 0.05
 	root.rotation.z = sin(phase * 0.5) * 0.02 * move_blend
 	if gun != null:
-		gun.position = gun_base + Vector3(0.0, sin(anim_t * 1.7 + 0.6) * 0.006, -recoil * 0.10)
-		gun.rotation_degrees = Vector3(-recoil * 6.0 - flinch * 4.0, 180.0, 0.0)
+		gun.position = gun_base + Vector3(-0.10 * aim_blend, sin(anim_t * 1.7 + 0.6) * 0.006 + 0.05 * aim_blend, -recoil * 0.10 - 0.05 * aim_blend)
+		gun.rotation_degrees = Vector3(-recoil * 6.0 - flinch * 4.0 - aim_blend * 9.0, 180.0, 0.0)
 
 
 func _on_session_error(message: String) -> void:

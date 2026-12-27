@@ -2,8 +2,10 @@ shader_type sky;
 
 // Layered overcast WWII battlefield sky. Produces a heavy drifting cloud deck
 // with a low horizon light break, soft sun glow through haze and a distant
-// muted fire glow near the horizon. Palette uniforms are driven by the mission
-// weather/era presets so overcast_dawn, mud_rain and dusk_ember stay coherent.
+// muted fire glow near the horizon. Cloud noise is sampled on the view
+// direction sphere (instead of a stretched planar projection) so the deck
+// keeps soft, rounded overcast structure near the horizon without streak
+// banding or azimuth seams.
 
 uniform vec4 sky_top_color : source_color = vec4(0.27, 0.33, 0.39, 1.0);
 uniform vec4 sky_horizon_color : source_color = vec4(0.64, 0.61, 0.54, 1.0);
@@ -23,29 +25,37 @@ uniform float fire_glow_strength = 0.28;
 uniform float haze_amount : hint_range(0.0, 1.0) = 0.5;
 uniform float exposure = 1.0;
 
-float hash21(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
+float hash31(vec3 p) {
+	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+	p += dot(p, p.yxz + 33.33);
+	return fract((p.x + p.y) * p.z);
 }
 
-float value_noise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	vec2 u = f * f * (3.0 - 2.0 * f);
-	float a = hash21(i);
-	float b = hash21(i + vec2(1.0, 0.0));
-	float c = hash21(i + vec2(0.0, 1.0));
-	float d = hash21(i + vec2(1.0, 1.0));
-	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+float value_noise3(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	vec3 u = f * f * (3.0 - 2.0 * f);
+	float n000 = hash31(i);
+	float n100 = hash31(i + vec3(1.0, 0.0, 0.0));
+	float n010 = hash31(i + vec3(0.0, 1.0, 0.0));
+	float n110 = hash31(i + vec3(1.0, 1.0, 0.0));
+	float n001 = hash31(i + vec3(0.0, 0.0, 1.0));
+	float n101 = hash31(i + vec3(1.0, 0.0, 1.0));
+	float n011 = hash31(i + vec3(0.0, 1.0, 1.0));
+	float n111 = hash31(i + vec3(1.0, 1.0, 1.0));
+	float nx00 = mix(n000, n100, u.x);
+	float nx10 = mix(n010, n110, u.x);
+	float nx01 = mix(n001, n101, u.x);
+	float nx11 = mix(n011, n111, u.x);
+	return mix(mix(nx00, nx10, u.y), mix(nx01, nx11, u.y), u.z);
 }
 
-float fbm(vec2 p) {
+float fbm(vec3 p) {
 	float value = 0.0;
 	float amp = 0.5;
-	for (int i = 0; i < 5; i++) {
-		value += amp * value_noise(p);
-		p = p * 2.03 + vec2(11.7, 5.3);
+	for (int i = 0; i < 4; i++) {
+		value += amp * value_noise3(p);
+		p = p * 2.02 + vec3(11.7, 5.3, 7.9);
 		amp *= 0.5;
 	}
 	return value;
@@ -82,39 +92,41 @@ void sky() {
 	float break_band = low_band * horizon_break * (0.30 + 0.58 * pow(az_sun, 2.2));
 	col = mix(col, mix(col, horizon_break_color.rgb, 0.62), break_band);
 
-	// Layered cloud deck with a slower upper layer for parallax. Domain-warped
-	// fbm layers give soft torn overcast edges instead of hard blobs.
+	// Layered cloud deck sampled on the direction sphere: no planar radial
+	// stretching and no azimuth seam. A warped base layer plus a slower/ finer
+	// pair keeps soft torn overcast structure all the way down to the haze.
 	if (dir.y > -0.02) {
-		float lift = max(dir.y + 0.26, 0.24);
-		vec2 cloud_uv = dir.xz * (cloud_scale / lift);
-		vec2 drift = vec2(TIME * cloud_speed, TIME * cloud_speed * 0.42);
-		vec2 warp_uv = cloud_uv * 0.55 + vec2(4.7, 9.1);
-		vec2 warp = vec2(fbm(warp_uv + drift * 0.4), fbm(warp_uv + vec2(13.4, 2.8) - drift * 0.25)) - 0.5;
-		vec2 shaped_uv = cloud_uv + warp * 0.42;
-		float layer_a = fbm(shaped_uv + drift);
-		float layer_b = fbm(shaped_uv * 1.65 + drift * 1.25 + vec2(3.1, 8.4));
-		float layer_c = fbm(shaped_uv * 0.62 + vec2(-drift.x * 0.5, drift.y * 0.35) + vec2(17.3, 2.2));
-		float layer_d = fbm(shaped_uv * 3.1 + drift * 1.7 + vec2(-6.4, 5.7));
-		float density = layer_a * 0.50 + layer_b * 0.26 + layer_c * 0.16 + layer_d * 0.08;
+		vec3 drift = vec3(TIME * cloud_speed, TIME * cloud_speed * 0.22, TIME * cloud_speed * 0.42);
+		vec3 warp_uv = dir * (cloud_scale * 0.55) + vec3(4.7, 9.1, 2.3) + drift * 0.4;
+		vec3 warp = vec3(
+			fbm(warp_uv),
+			fbm(warp_uv + vec3(13.4, 2.8, 7.1) - drift * 0.25),
+			0.5
+		) - 0.5;
+		vec3 shaped = dir * cloud_scale + warp * 0.42;
+		float layer_a = fbm(shaped + drift);
+		float layer_b = fbm(shaped * 1.65 + drift * 1.25 + vec3(3.1, 8.4, 1.7));
+		float layer_c = fbm(shaped * 0.62 + vec3(-drift.x * 0.5, drift.y * 0.35, drift.z * 0.45) + vec3(17.3, 2.2, 9.9));
+		float layer_d = fbm(shaped * 2.75 + drift * 1.6 + vec3(-6.4, 5.7, 2.1));
+		float density = layer_a * 0.46 + layer_b * 0.28 + layer_c * 0.18 + layer_d * 0.08;
 
 		float edge = 1.0 - cloud_coverage;
-		float cloud_mask = smoothstep(edge - 0.12, edge + 0.34, density);
-		// Fade the projected cloud deck into horizon haze above the hard
-		// perspective stretch band so the overcast reads as layered cloud.
-		cloud_mask *= smoothstep(0.05, 0.42, dir.y);
+		float cloud_mask = smoothstep(edge - 0.18, edge + 0.30, density);
+		// Fade the deck into horizon haze instead of compressing it into a band.
+		cloud_mask *= smoothstep(0.02, 0.34, dir.y);
 
 		// Muted slate cloud bellies with pale soft edges catching filtered sun.
-		float belly = smoothstep(0.18, 0.80, density);
-		vec3 cloud_col = mix(cloud_light_color.rgb, cloud_dark_color.rgb, 0.20 + belly * 0.68);
-		float rim = smoothstep(edge + 0.02, edge + 0.24, density) * (1.0 - smoothstep(edge + 0.24, edge + 0.52, density));
-		cloud_col = mix(cloud_col, horizon_break_color.rgb, rim * (0.12 + 0.22 * az_sun) * horizon_break);
+		float belly = smoothstep(0.26, 0.72, density);
+		vec3 cloud_col = mix(cloud_light_color.rgb, cloud_dark_color.rgb, 0.14 + belly * 0.70);
+		float rim = smoothstep(edge + 0.02, edge + 0.22, density) * (1.0 - smoothstep(edge + 0.22, edge + 0.50, density));
+		cloud_col = mix(cloud_col, horizon_break_color.rgb, rim * (0.10 + 0.20 * az_sun) * horizon_break);
 		cloud_col += sun_col * pow(sun_dot, 3.0) * 0.10 * (1.0 - belly * 0.55);
 
 		// Low cloud underside picks up the horizon break near the horizon.
 		float low_haze = smoothstep(0.26, 0.0, up) * haze_amount;
-		cloud_col = mix(cloud_col, horizon_tint, low_haze * 0.42);
+		cloud_col = mix(cloud_col, horizon_tint, low_haze * 0.46);
 
-		col = mix(col, cloud_col, cloud_mask * (0.84 + low_haze * 0.10));
+		col = mix(col, cloud_col, cloud_mask * (0.86 + low_haze * 0.10));
 	}
 
 	// Distant battle/fire glow smeared along the horizon.

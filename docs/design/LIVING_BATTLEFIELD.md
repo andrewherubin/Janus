@@ -122,6 +122,25 @@ Each of the four missions in `game/data/missions.json` has:
   lanes with a 76 m leash around the captured position and assault inward even when
   the player is away; they engage the player within their aggro radius when close.
 
+### Enemy fire readability and fairness
+
+- `EnemyCombatRules` (`game/src/rules/enemy_combat_rules.gd`, deterministic static
+  rules) drives enemy ranged attacks: a 0.62-0.90 s staggered aim telegraph before
+  the first shot (emissive muzzle `AimGlint`, reduced strafing while aiming, gun/
+  shoulder raise in the pose), deterministic accuracy roll (0.10-0.70 hit chance,
+  base 0.62 reduced by distance, -0.08 moving, -0.14 sprinting, -0.14 crouched,
+  clamped), distance-scaled damage (1.0-0.65), and burst cadence (soldier 1,
+  sergeant 2, MG 3 shots at 0.20 s spacing, then 2.5-3.5 s burst recovery).
+- The enemy LOS ray targets a lowered point while the player crouches, so low cover
+  blocks sight; shot misses spawn an offset tracer with no damage or hit feedback.
+  Confirmed hits keep the existing restrained damage flash/direction indicator and
+  player hit-invulnerability window. Contact damage remains separate.
+- Enemy world labels/HP bars start hidden and only show for recently damaged
+  (2.8 s hold, 0.7 s fade), aimed-at (10-degree cone/48 m) or near (5.5 m) living
+  targets with LOS; scale shrinks with distance and death/snapshots hide them.
+  Aggro, leashes, friendly-fire disabled, downed/revive and host authority rules
+  are unchanged.
+
 ### Branch A - extract immediately
 
 - After capture the `extract` objective is available at the site extraction pad.
@@ -174,6 +193,9 @@ Each of the four missions in `game/data/missions.json` has:
 | Ambient LOD | 205 m activation, max 2 sectors / 24 actors |
 | Mission garrison | 14 local defenders per mission (data-driven 8-24 validated) |
 | Garrison aggro / leash | 32-52 m aggro, 58 m assault-position leash |
+| Enemy aim telegraph / accuracy | 0.62-0.90 s aim delay; hit chance 0.10-0.70 (distance/move/sprint/crouch modifiers); damage scale 1.0-0.65 |
+| Enemy burst cadence | 1 / 2 / 3 shots (infantry/sergeant/MG), 0.20 s spacing, 2.5-3.5 s recovery |
+| Enemy label visibility | Damaged (2.8 s hold), aimed (10 deg/48 m) or near (5.5 m) with LOS; hidden otherwise/dead |
 | Gunfire alert | 42 m radius, 9 s alert |
 | Counterattack waves | 3 waves of 4 / 5 / 6 (15 total), 4 s wave delay |
 | Counterattack leash | 76 m around captured position |
@@ -193,9 +215,16 @@ Each of the four missions in `game/data/missions.json` has:
   defense start gating, escalating waves/repel/bonus applied once, early-exit no bonus,
   bounded aggro/leash/gunfire alert/counterattack advance, host snapshot round trip
   into a client mission, HUD defense prompts/briefing, results bonus label.
+- `tests/unit/enemy_combat_test.gd` (6 tests): deterministic enemy accuracy/
+  damage/burst/aim-delay rules and bounds, mission telegraph/cancel/accuracy/
+  burst/contact state machine, conditional enemy world labels/visibility/death,
+  aim-cone pure helper, sprint-to-fire/semi-vs-auto/reload-cancel weapon control,
+  client bleed-out display countdown.
 - `tests/unit/map_site_layout_test.gd`, `map_elevation_test.gd`,
   `mission_realism_test.gd`, `mission_hud_test.gd`, `mission_rules_test.gd` updated
-  for the two-objective assault flow and 14-defender garrison.
+  for the two-objective assault flow and 14-defender garrison; HUD tests cover
+  extraction-marker staging/visibility, no duplicate extract marker, safe-area
+  marker clamping and real extraction pad world position.
 - Python `game/tests/integration/content/test_maps_missions_validation.py` covers the
   new `assault`/`defense` schema validation; `game/tests/unit/core/test_mission_rewards.py`
   and `tests/unit/progression_rules_test.gd` cover the shared bonus parity cases.
@@ -203,6 +232,10 @@ Each of the four missions in `game/data/missions.json` has:
 
 ## Known Gaps / Future Work
 
+- Enemy ranged fire is deterministic accuracy/burst with an aim-delay telegraph and
+  offset tracer misses rather than simulated enemy projectiles; enemies have no
+  dedicated aim/shoot death animation clips (pose raises the root-held gun), no
+  NavMesh/cover-peeking/active cover-seeking, and no audio.
 - Ambient battle actors use rigged GLBs with walk/run clips only (idle holds walk
   frame 0; no aim/death clips), rule-driven positions and simple obstacle steering;
   no NavMesh pathfinding, no ambient audio/SFX yet.

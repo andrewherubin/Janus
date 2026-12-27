@@ -68,6 +68,19 @@ const MARKER_FONT_SIZE := 12
 const MARKER_WIDTH := 78.0
 const MARKER_MARGIN := 26.0
 const MARKER_LABEL_OFFSET := Vector2(39.0, 9.0)
+const MARKER_SAFE_TOP := 104.0
+const MARKER_SAFE_BOTTOM := 166.0
+const MARKER_EDGE_PAD := 6.0
+
+const ENEMY_LABEL_HOLD := 2.8
+const ENEMY_LABEL_FADE := 0.7
+const ENEMY_LABEL_AIM_RANGE := 48.0
+const ENEMY_LABEL_AIM_DOT := 0.985
+const ENEMY_LABEL_NEAR_RANGE := 5.5
+const ENEMY_LABEL_FADE_START := 34.0
+const ENEMY_LABEL_HIDE_RANGE := 54.0
+const ENEMY_LABEL_MIN_SCALE := 0.62
+const ENEMY_LABEL_MAX_SCALE := 1.0
 
 const LOW_HEALTH_THRESHOLD := 30
 const LOW_HEALTH_VIGNETTE_ALPHA := 0.20
@@ -932,23 +945,81 @@ static func format_waypoint(label: String, distance: float, direction: String) -
 
 static func marker_plan(objectives: Array, next_obj: int, can_extract: bool) -> Dictionary:
 	var plan: Dictionary = {}
+	var active_kind := ""
 	for i in range(objectives.size()):
 		var completed := false
 		var raw: Variant = objectives[i]
+		var kind := ""
 		if typeof(raw) == TYPE_DICTIONARY:
-			completed = bool((raw as Dictionary).get("completed", false))
+			var entry: Dictionary = raw as Dictionary
+			completed = bool(entry.get("completed", false))
+			kind = str(entry.get("kind", ""))
 		var active := i == next_obj and not completed
+		if active:
+			active_kind = kind
+		var show := active and kind != "extract"
 		plan["obj_%d" % i] = {
-			"show": active,
+			"show": show,
 			"text": "OBJ %d" % (i + 1),
 			"color": COLOR_AMBER if active else COLOR_DIM,
 		}
+	var extract_available := can_extract or active_kind == "extract"
 	plan["extract"] = {
-		"show": true,
+		"show": extract_available,
 		"text": "EXTRACT",
-		"color": COLOR_OLIVE if can_extract else COLOR_DIM,
+		"color": COLOR_OLIVE if can_extract else COLOR_AMBER,
 	}
 	return plan
+
+
+static func clamp_marker_position(pos: Vector2, viewport_size: Vector2) -> Vector2:
+	if viewport_size.x <= 1.0 or viewport_size.y <= 1.0:
+		return pos
+	var half_w := MARKER_WIDTH * 0.5 + MARKER_EDGE_PAD
+	var half_h := 12.0
+	var min_x := half_w
+	var max_x := maxf(min_x, viewport_size.x - half_w)
+	var min_y := MARKER_SAFE_TOP + half_h
+	var max_y := maxf(min_y, viewport_size.y - MARKER_SAFE_BOTTOM - half_h)
+	return Vector2(clampf(pos.x, min_x, max_x), clampf(pos.y, min_y, max_y))
+
+
+static func enemy_label_state(
+	alive: bool,
+	damage_timer: float,
+	aimed: bool,
+	distance: float,
+	line_of_sight: bool
+) -> Dictionary:
+	if not alive or not line_of_sight:
+		return {"visible": false, "alpha": 0.0, "scale": ENEMY_LABEL_MIN_SCALE}
+	var timer := maxf(0.0, damage_timer)
+	var in_aim := aimed and distance <= ENEMY_LABEL_AIM_RANGE
+	var nearby := distance <= ENEMY_LABEL_NEAR_RANGE
+	if not (timer > 0.0 or in_aim or nearby):
+		return {"visible": false, "alpha": 0.0, "scale": ENEMY_LABEL_MIN_SCALE}
+	if distance > ENEMY_LABEL_HIDE_RANGE:
+		return {"visible": false, "alpha": 0.0, "scale": ENEMY_LABEL_MIN_SCALE}
+	var alpha := 1.0
+	if timer > 0.0:
+		alpha = minf(alpha, clampf(timer / ENEMY_LABEL_FADE, 0.0, 1.0))
+	if distance > ENEMY_LABEL_FADE_START:
+		var far_t := clampf(
+			(distance - ENEMY_LABEL_FADE_START) / maxf(0.01, ENEMY_LABEL_HIDE_RANGE - ENEMY_LABEL_FADE_START),
+			0.0,
+			1.0
+		)
+		alpha = minf(alpha, 1.0 - far_t)
+	var scale := clampf(1.05 - distance * 0.008, ENEMY_LABEL_MIN_SCALE, ENEMY_LABEL_MAX_SCALE)
+	return {"visible": alpha > 0.01, "alpha": clampf(alpha, 0.0, 1.0), "scale": scale}
+
+
+static func enemy_aimed_at(camera_forward: Vector3, to_enemy: Vector3, distance: float) -> bool:
+	if distance <= 0.05 or distance > ENEMY_LABEL_AIM_RANGE:
+		return false
+	if camera_forward.length() < 0.5 or to_enemy.length() < 0.0001:
+		return false
+	return camera_forward.normalized().dot(to_enemy.normalized()) >= ENEMY_LABEL_AIM_DOT
 
 
 static func damage_direction_text(forward_dot: float, right_dot: float) -> String:

@@ -665,13 +665,20 @@ locally committed Poly Haven CC0 PBR textures/models while keeping forward-plus
   recipes, ground patches and triplanar modular buildings/furniture instead of
   procedural maps where available (procedural maps remain the fallback).
   Terrain/road/patch tints are lifted toward neutral so photo albedo reads
-  correctly, hard patch edges are darker/blended, oversized mud-patch puddle
+  correctly, field overlay tints blend toward surrounding terrain with matching
+  shader parameters, site-pad contrast is reduced, oversized mud-patch puddle
   overlays were reduced to small realistic pools, and building shells retain
-  their intended palette grade.
+  their intended palette grade (farmhouse plaster tiling tightened from 0.46
+  to 1.20 scale to stop oversized blotches).
 - **Atmosphere:** restrained overcast lighting/palette kept; fog banks
   reduced to 0.008-0.035 density, height fog density 0.025 -> 0.006 and
   volumetric densities to 0.00055-0.0009 so site/buildings/foliage read
-  clearly while distance haze remains; sky shader horizon cloud band narrowed.
+  clearly while distance haze remains. The 2026-12-26 gameplay quality pass
+  fixed a weather fog clamp bug (`_apply_weather_to_palette` forced all
+  presets to density 0.006; now clamps to 0.0003-0.002 so presets scale fog
+  without washing out exteriors) and replaced planar-stretched sky clouds with
+  direction-sphere 3D fbm sampled on the view direction (no radial streak
+  banding or azimuth seam) while keeping muted overcast contrast.
 - **Dense collidable dressing:** 235 solid `EnvSolid_*` StaticBody3D colliders
   on layer 1 (53 collidable firs, 54+44 rocks, 12 boulders, 10 logs, 40
   crates/boxes, 18 barrels, 4 ladders) distributed across all sectors and the
@@ -697,15 +704,42 @@ locally committed Poly Haven CC0 PBR textures/models while keeping forward-plus
   binding, building/enterability/density/clearance across all 4 missions,
   collider/doorway capsule-envelope ray checks) and
   `game/tests/unit/content/test_environment_assets.py` (29 tests: manifest
-  validator branches + committed manifest). Combined main GDScript suite 338 tests / 38 files (includes battlefield, rigged-character and combined spawn-clearance coverage).
+  validator branches + committed manifest). Combined main GDScript suite 346 tests / 39 files (includes battlefield, rigged-character, enemy-combat quality pass and combined spawn-clearance coverage).
   Temporary engine probes verified a real CharacterBody3D capsule steps up the
   ramp through the doorway onto the floor, stops at side walls, and is blocked
   by solid props; Forward+ screenshots reviewed for exteriors/interiors/dense
   dressing.
 - **Remaining limits:** procedural site landmark buildings stay solid (not
   enterable), no hinged doors/lootable containers/destructibles/upper floors,
-  ground patch quads still show edges, procedural sky remains, full reference-
-  GPU performance profiling/manual QA pending.
+  ground patch quads still show subtle edges at grazing angles, procedural sky
+  remains, full reference-GPU performance profiling/manual QA pending.
+
+## Core Gameplay, HUD and Scene Quality Pass (2026-12-26)
+
+- **Enemy readability/fairness:** garrison 3D name/HP labels and bars start
+  hidden and show only for recently damaged, aimed-at (10-degree cone/48 m) or
+  very near living defenders with LOS, fading/shrinking with distance and
+  hiding on death; enemy fire uses deterministic aim telegraphs (0.62-0.90 s,
+  emissive muzzle bead, reduced strafing, raised weapon pose), accuracy rolls
+  (0.10-0.70 hit chance with distance/movement/sprint/crouch modifiers and
+  crouch-height LOS), distance damage scaling (1.0-0.65) and burst cadence
+  (1/2/3 shots, 0.20 s spacing, 2.5-3.5 s recovery) with miss tracers.
+- **HUD flow:** extraction marker/waypoint now use the real extraction pad
+  world position and the extraction marker shows only during the active/ready
+  extract stage without duplicating the objective marker; markers clamp inside
+  a safe band clear of the top/bottom corner HUD clusters at 1280x720 through
+  1920x1080; briefing and pause overlays are centered `CenterContainer` +
+  `UITheme` panels/buttons; near-only 3D objective/extraction labels reduce
+  world text clutter; completed objective spinners hide.
+- **Weapon handling:** 0.18 s sprint-to-fire delay with queued shot, sprint
+  suppressed while the trigger is held, semi-auto press-per-shot preserved,
+  MG held auto fire preserved, reload cancels queued shots; tracer streaks are
+  slightly thicker/brighter.
+- **Local Forward+ probe verification:** all four sectors, farmhouse/bunker/
+  warehouse interiors, combat/damaged-label state, briefing, pause and an
+  off-screen clamped extraction marker were rendered at 1600x900 and 1920x1080;
+  probe files were temporary and deleted before commit. Manual reference-GPU
+  visual/perf QA remains pending.
 ## Authored Rigged Character Assets (2026-12-26)
 
 The procedural primitive/modular character pipeline reached its visual
@@ -744,5 +778,5 @@ full provenance):
   palette wash; WWII-specific enemy/mercenary outfit meshes, aim/shoot/death
   clips, hand-bone weapon sockets and corpse upgrades remain open.
 - Tests: `character_asset_library_test.gd` (4), updated preview/material/
-  mission/model tests; character pass suite 314 tests / 35 files at its PR (combined main 338 / 38). Manual gameplay-resolution
+  mission/model tests; character pass suite 314 tests / 35 files at its PR (combined main 346 / 39 after the quality pass). Manual gameplay-resolution
   visual/performance QA on reference hardware remains pending.

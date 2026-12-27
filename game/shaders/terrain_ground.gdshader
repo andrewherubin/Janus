@@ -234,7 +234,8 @@ void fragment() {
 	// still catches a light sheen on rocks/slopes. Baked roughness/AO maps
 	// drive the local wet/dry and crevice response.
 	float wet = clamp(wetness, 0.0, 1.0);
-	albedo *= mix(1.0, 0.62, wet * 0.70);
+	albedo *= 1.10;
+	albedo *= mix(1.0, 0.72, wet * 0.70);
 	float roughness = mix(surface_rough, surface_rough * 0.40, wet * 0.74);
 	roughness = mix(roughness, 0.30, rock_weight * wet * 0.16);
 	roughness = clamp(roughness, 0.22, 0.98);
@@ -261,7 +262,7 @@ void fragment() {
 	float dist_f = (1.0 - exp(-view_dist * distance_fade)) * distance_tint_strength;
 	albedo = mix(albedo, distance_tint.rgb, dist_f);
 
-	float micro_ao = mix(0.84, 1.0, macro_a) * mix(0.34, 1.0, clamp(surface_ao, 0.0, 1.0));
+	float micro_ao = mix(0.84, 1.0, macro_a) * mix(0.42, 1.0, clamp(surface_ao, 0.0, 1.0));
 	ALBEDO = clamp(albedo, vec3(0.012), vec3(0.92));
 	ROUGHNESS = roughness;
 	METALLIC = mix(0.0, 0.12, puddle_mask);

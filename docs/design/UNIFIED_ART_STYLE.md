@@ -63,7 +63,12 @@ Rules:
 - Fog and haze are restrained: thin horizontal haze for depth at distance,
   subtle ground mist banks (density capped low), aerial perspective on far
   hills; visibility of nearby buildings, foliage and terrain detail must stay
-  readable.
+  readable. Weather fog density stays clamped to 0.0003-0.002 for the 1 km map
+  (do not let a preset force heavy washout).
+- World text is contextual, not permanent: enemy name/HP labels appear only
+  when aimed at/recently damaged/near, objective/extraction 3D labels wait
+  until the player is close, and HUD markers stay in a safe band clear of the
+  bottom-left vitals and bottom-right weapon clusters.
 - Interior spaces use practical warm lantern/fire light plus real window/door
   openings; no flat fullbright lighting and no neon sci-fi glow.
 - Wetness darkens exposed ground/masonry/cloth and lowers roughness for
