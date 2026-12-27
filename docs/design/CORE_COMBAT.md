@@ -168,6 +168,30 @@ Enemy-local hit shapes (target origin at capsule center, ~0.7 m above feet):
 - `tests/unit/ads_sight_picture_test.gd`
 - `tests/unit/mission_graphics_test.gd`
 
+## Living Battlefield and Bounded Enemy Aggro (Implemented, Godot runtime)
+
+- `game/src/rules/battlefield_rules.gd` runs a deterministic seeded two-sided
+  Allied/German battle across all four map sectors plus the crossroads
+  (20 squads, 60 combatants) independent of the player. Squads fight with
+  deterministic hits/casualties, regroup after 32 s with local replacements,
+  and flip sector control after 8 s of uncontested presence.
+- `game/src/ui/battlefield_runtime.gd` streams rigged ambient actors only for
+  sectors within 205 m (max 2 sectors / 24 actors), with corpse/transient caps,
+  simple static-body steering fallback and event-feed notices; distant sectors
+  stay rules-only. Host simulates and replicates compact snapshots/clients
+  apply; ambient actors are not mission targets and cannot hurt or be hurt by
+  the player (friendly fire stays disabled).
+- Mission defenders (`mission._enemies`) use bounded local aggro/leash:
+  32-52 m aggro radius, 58 m assault-position leash, local post hold/patrol
+  when not engaged, 9 s alert from player gunfire within 42 m only, and
+  return/reset when the player leaves the leash. Counterattack wave units
+  advance toward the captured position within a 76 m leash. They no longer
+  beeline across the map from far sectors.
+- Mission force remains the sole player-projectile target set; the 14-defender
+  local assault garrison plus optional 4/5/6 defense waves are scoped to the
+  mission sector and objective completion never depends on map-wide ambient
+  groups.
+
 ## Planned / Not Implemented Yet
 
 - Manual feel/visual QA of recoil patterns/bias, projectile streak/drop readability, ADS sight-picture alignment/scope-overlay readability (no permanent HUD dot), brief hit-marker visibility, headshot feedback timing and TTK across all five weapons on reference hardware/input.

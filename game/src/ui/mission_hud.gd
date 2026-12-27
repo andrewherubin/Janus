@@ -590,7 +590,8 @@ func refresh(state: Dictionary) -> void:
 	var objectives: Array = state.get("objectives", [])
 	var alive_enemies := int(state.get("alive_enemies", 0))
 	var can_extract := bool(state.get("can_extract", false))
-	_refresh_objectives(objectives, alive_enemies, can_extract)
+	var defense_hint := str(state.get("defense_hint", ""))
+	_refresh_objectives(objectives, alive_enemies, can_extract, defense_hint)
 	_refresh_vitals(
 		int(state.get("local_hp", 0)),
 		int(state.get("local_max_hp", 100)),
@@ -614,7 +615,7 @@ func refresh(state: Dictionary) -> void:
 		apply_prompt(prompt_value as Dictionary)
 
 
-static func objective_status(objectives: Array, alive_enemies: int, can_extract: bool) -> Dictionary:
+static func objective_status(objectives: Array, alive_enemies: int, can_extract: bool, defense_hint: String = "") -> Dictionary:
 	var total := objectives.size()
 	if total == 0:
 		return {"visible": false, "heading": "", "text": "", "detail": "", "accent": COLOR_MUTED}
@@ -658,6 +659,8 @@ static func objective_status(objectives: Array, alive_enemies: int, can_extract:
 		if can_extract:
 			detail = "READY"
 			accent = COLOR_OLIVE
+		elif not defense_hint.is_empty():
+			detail = defense_hint
 	else:
 		if active > 0:
 			detail = "%d COMPLETE" % active
@@ -672,8 +675,8 @@ static func objective_status(objectives: Array, alive_enemies: int, can_extract:
 	}
 
 
-func _refresh_objectives(objectives: Array, alive_enemies: int, can_extract: bool) -> void:
-	var status := objective_status(objectives, alive_enemies, can_extract)
+func _refresh_objectives(objectives: Array, alive_enemies: int, can_extract: bool, defense_hint: String = "") -> void:
+	var status := objective_status(objectives, alive_enemies, can_extract, defense_hint)
 	if objective_box != null:
 		objective_box.visible = bool(status.get("visible", false))
 	_set_label_text(objective_heading, str(status.get("heading", "")))
@@ -831,6 +834,31 @@ static func format_prompt(context: Dictionary) -> Dictionary:
 		if revive_name.is_empty():
 			revive_name = "teammate"
 		return _prompt_result("Revive %s (p%d)" % [revive_name, revive_target], KEY_GLYPH, true, COLOR_BONE)
+	var defense_phase := str(context.get("defense_phase", "none"))
+	var defense_bonus := int(context.get("defense_bonus_percent", 0))
+	if bool(context.get("near_extraction", false)):
+		var can_extract_now := bool(context.get("can_extract", false))
+		if bool(context.get("extraction_holding", false)):
+			var pct2 := clampi(int(context.get("extraction_percent", 0)), 0, 100)
+			return _prompt_result("Extracting... (%d%%)" % pct2, KEY_GLYPH, true, COLOR_BONE)
+		if defense_phase == "active":
+			return _prompt_result("Hold to extract early (forfeits defense bonus)", KEY_GLYPH, true, COLOR_AMBER)
+		if defense_phase == "available" or defense_phase == "repelled" or can_extract_now:
+			return _prompt_result("Hold to extract", KEY_GLYPH, true, COLOR_BONE)
+		return _prompt_result("Extraction locked - complete all objectives", "", true, COLOR_AMBER)
+	if defense_phase == "active":
+		var wave_num := maxi(1, int(context.get("defense_wave", 1)))
+		var wave_total := maxi(wave_num, int(context.get("defense_waves", wave_num)))
+		var wave_remaining := maxi(0, int(context.get("defense_remaining", 0)))
+		if wave_remaining > 0:
+			return _prompt_result("Defending wave %d/%d - %d hostiles left" % [wave_num, wave_total, wave_remaining], "", true, COLOR_AMBER)
+		return _prompt_result("Wave %d/%d repelled - hold the position" % [wave_num, wave_total], "", true, COLOR_OLIVE)
+	if bool(context.get("defense_offer", false)) and defense_phase == "available":
+		return _prompt_result("Hold to defend position (+%d%% XP bonus, optional)" % defense_bonus, KEY_GLYPH, true, COLOR_AMBER)
+	if defense_phase == "available":
+		return _prompt_result("Position seized - extract now, or hold E at the position to defend (+%d%% XP)" % defense_bonus, "", true, COLOR_OLIVE)
+	if defense_phase == "repelled":
+		return _prompt_result("Position held (+%d%% XP bonus) - reach extraction" % defense_bonus, "", true, COLOR_OLIVE)
 	if bool(context.get("near_objective", false)):
 		var description := str(context.get("objective_description", "")).strip_edges()
 		if description.is_empty():
@@ -843,18 +871,13 @@ static func format_prompt(context: Dictionary) -> Dictionary:
 			return _prompt_result("Eliminate all enemies first (%d left)" % remaining, "", true, COLOR_MUTED)
 		if kind == "eliminate":
 			return _prompt_result("Confirm objective: %s" % description, KEY_GLYPH, true, COLOR_BONE)
+		var assault_remaining := maxi(0, int(context.get("assault_remaining", 0)))
+		if kind == "capture" and assault_remaining > 0:
+			return _prompt_result("Clear the position garrison first (%d left)" % assault_remaining, "", true, COLOR_MUTED)
 		if bool(context.get("holding_objective", false)):
 			var pct := clampi(int(context.get("hold_percent", 0)), 0, 100)
 			return _prompt_result("Securing: %s (%d%%)" % [description, pct], KEY_GLYPH, true, COLOR_BONE)
 		return _prompt_result("Hold to secure: %s" % description, KEY_GLYPH, true, COLOR_BONE)
-	if bool(context.get("near_extraction", false)):
-		var can_extract := bool(context.get("can_extract", false))
-		if bool(context.get("extraction_holding", false)):
-			var pct2 := clampi(int(context.get("extraction_percent", 0)), 0, 100)
-			return _prompt_result("Extracting... (%d%%)" % pct2, KEY_GLYPH, true, COLOR_BONE)
-		if can_extract:
-			return _prompt_result("Hold to extract", KEY_GLYPH, true, COLOR_BONE)
-		return _prompt_result("Extraction locked - complete all objectives", "", true, COLOR_AMBER)
 	if bool(context.get("can_extract", false)):
 		return _prompt_result("All objectives complete - reach the extraction beacon", "", true, COLOR_OLIVE)
 	return _prompt_result("", "", false, COLOR_BONE)

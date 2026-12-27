@@ -75,6 +75,14 @@
 - Enemy AI is basic (chase/strafe/ranged/contact); no pathfinding/cover/squad tactics.
 - Character/weapon animation and environment polish are ongoing; per-weapon recoil/spread/bias, projectile speed/gravity/drop/drag/travel-time impacts (no hitscan damage), ADS sight-picture/scope-overlay readability, brief hit-marker visibility and TTK are implemented in data and automated tests, but physical-mouse feel, projectile readability, scope overlay and per-weapon TTK still need manual playtest tuning on reference hardware. Enemy return fire remains a simplified line-of-sight attack rather than projectile ballistics.
 - No audio/music/SFX or tutorial.
+- Living battlefield/mission redesign: 5 hotspots (4 sectors + crossroads), 20
+  squads / 60 rules combatants (12 rigged actors max 24 active within 205 m);
+  each mission uses a data-driven 14-defender local assault garrison, 2
+  objectives (`capture` after clearing local garrison -> `extract`), and an
+  optional hold-E defense of 3 waves (4/5/6) for +25% mission/player XP.
+  Ambient battle actors are visual/simulated background forces (not player
+  targets, do not damage the player); manual performance/LAN QA for the new
+  LOD/defense flows is still pending.
 - Updater hidden launch/status/timeout logic is covered by automated tests and
   local marker/fixture probes; a full self-update + auto-relaunch against a real
   installed copy still requires manual verification.

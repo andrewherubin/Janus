@@ -191,6 +191,7 @@ def calculate_mission_rewards(
     reward_multiplier: float = 1.0,
     is_hard: bool = False,
     player_xp: int = 0,
+    bonus_xp_percent: float = 0.0,
 ) -> Dict[str, Any]:
     """Deterministically calculate mission rewards without mutating state.
 
@@ -199,16 +200,21 @@ def calculate_mission_rewards(
       - ``mission_factor`` = 1.0 for completed; extracted / eligible survivors
         (non-dead roster members) for partial; 0.0 otherwise.
       - Per extracted survivor base XP = floor(120 * reward_multiplier *
-        (1.25 if hard else 1.0) * mission_factor), then increased by that
-        mercenary's unlocked specialization XP bonus percent.
-      - Player XP = floor(60 * reward_multiplier * hard bonus * factor), where
-        factor is 1.0 for completed and 0.5 * mission_factor for partial.
+        (1.25 if hard else 1.0) * (1 + bonus_xp_percent) * mission_factor), then
+        increased by that mercenary's unlocked specialization XP bonus percent.
+      - Player XP = floor(60 * reward_multiplier * hard bonus * (1 + bonus) *
+        factor), where factor is 1.0 for completed and 0.5 * mission_factor for
+        partial.
       - Dead, non-extracted and failed/all-dead/aborted mercenaries gain 0 XP.
+      - ``bonus_xp_percent`` is the optional defended-position bonus earned by
+        completing the stay-and-defend phase (0.0 by default).
     """
     xp_before = max(0, int(player_xp))
     level_before = player_level_for_xp(xp_before)
     multiplier = max(0.0, float(reward_multiplier))
     hard_bonus = HARD_MISSION_BONUS if is_hard else 1.0
+    bonus = max(0.0, float(bonus_xp_percent))
+    bonus_multiplier = 1.0 + bonus
     combined = multiplier * hard_bonus
 
     extracted_count = 0
@@ -237,10 +243,10 @@ def calculate_mission_rewards(
 
     merc_base_xp = 0
     if mission_factor > 0.0:
-        merc_base_xp = int(math.floor(BASE_MISSION_XP * combined * mission_factor))
+        merc_base_xp = int(math.floor(BASE_MISSION_XP * combined * mission_factor * bonus_multiplier))
     player_gain = 0
     if player_factor > 0.0:
-        player_gain = int(math.floor(BASE_PLAYER_XP * combined * player_factor))
+        player_gain = int(math.floor(BASE_PLAYER_XP * combined * player_factor * bonus_multiplier))
 
     merc_entries: List[Dict[str, Any]] = []
     total_merc_xp = 0
@@ -295,6 +301,9 @@ def calculate_mission_rewards(
         "is_hard": bool(is_hard),
         "hard_bonus": hard_bonus,
         "combined_multiplier": combined,
+        "bonus_xp_percent": bonus,
+        "bonus_multiplier": bonus_multiplier,
+        "defense_bonus_applied": bonus > 0.0,
         "mission_factor": mission_factor,
         "player_factor": player_factor,
         "extracted_count": extracted_count,
@@ -320,6 +329,7 @@ def apply_mission_rewards(
     reward_multiplier: float = 1.0,
     is_hard: bool = False,
     player_xp: int = 0,
+    bonus_xp_percent: float = 0.0,
 ) -> Dict[str, Any]:
     """Calculate and apply mercenary XP rewards, returning the breakdown.
 
@@ -333,6 +343,7 @@ def apply_mission_rewards(
         reward_multiplier=reward_multiplier,
         is_hard=is_hard,
         player_xp=player_xp,
+        bonus_xp_percent=bonus_xp_percent,
     )
     entries = breakdown["mercenaries"]
     for merc, entry in zip(mercenaries, entries):

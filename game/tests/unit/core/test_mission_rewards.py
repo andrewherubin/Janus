@@ -61,6 +61,7 @@ class TestParityFixture:
                 reward_multiplier=float(case["reward_multiplier"]),
                 is_hard=bool(case["is_hard"]),
                 player_xp=int(case["player_xp"]),
+                bonus_xp_percent=float(case.get("bonus_xp_percent", 0.0)),
             )
             expected = case["expected"]
             assert breakdown["rewarded"] is expected["rewarded"], case["name"]
@@ -183,6 +184,35 @@ class TestRewardFormula:
         assert dead_partial["mission_factor"] == 0.0
         assert dead_partial["total_merc_xp"] == 0
         assert dead_partial["total_player_xp"] == 0
+
+    def test_defense_bonus_multiplies_mercenary_and_player_xp(self):
+        merc = Mercenary(uuid="m1")
+        merc.state = "extracted"
+        base = calculate_mission_rewards([merc], "completed")
+        boosted = calculate_mission_rewards(
+            [merc], "completed", bonus_xp_percent=0.25
+        )
+        assert base["total_merc_xp"] == 120
+        assert boosted["total_merc_xp"] == 150
+        assert base["total_player_xp"] == 60
+        assert boosted["total_player_xp"] == 75
+        assert boosted["bonus_xp_percent"] == pytest.approx(0.25)
+        assert boosted["defense_bonus_applied"] is True
+        assert base["defense_bonus_applied"] is False
+        # Failed/aborted outcomes still grant no defense bonus XP.
+        for outcome in ("failed", "all_dead", "aborted"):
+            denied = calculate_mission_rewards(
+                [merc], outcome, bonus_xp_percent=0.25
+            )
+            assert denied["total_merc_xp"] == 0
+            assert denied["total_player_xp"] == 0
+            assert denied["rewarded"] is False
+        # Negative bonus is clamped to zero.
+        negative = calculate_mission_rewards(
+            [merc], "completed", bonus_xp_percent=-1.0
+        )
+        assert negative["bonus_xp_percent"] == 0.0
+        assert negative["total_merc_xp"] == 120
 
     def test_partial_with_no_extracted_survivors_grants_zero(self):
         active = Mercenary(uuid="a1")

@@ -683,5 +683,5 @@ full provenance):
   palette wash; WWII-specific enemy/mercenary outfit meshes, aim/shoot/death
   clips, hand-bone weapon sockets and corpse upgrades remain open.
 - Tests: `character_asset_library_test.gd` (4), updated preview/material/
-  mission/model tests; suite 314 tests / 35 files. Manual gameplay-resolution
+  mission/model tests; character pass suite 314 tests / 35 files (combined living-battlefield main 331 / 37). Manual gameplay-resolution
   visual/performance QA on reference hardware remains pending.

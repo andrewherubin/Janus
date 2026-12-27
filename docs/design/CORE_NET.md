@@ -43,3 +43,24 @@ Aliases from older doc names are accepted by the harness.
 - Real ENet peer/transport wrapper, message protocol/serialization
 - Multi-process client harness, reconnect state sync, artifact collection
 - Godot lobby/network scenes
+
+## Godot ENet Mission Replication Additions (Implemented)
+
+- `mission.gd` snapshot payloads include `enemies` fields (`id`, `pos`, `role`,
+  `home`, `leash_center`), `battlefield` (compact `BattlefieldRules.net_snapshot`
+  of hotspots/members) and `defense` (phase, wave index, wave enemy indices,
+  wave delay, bonus/completed flags); send/broadcast/apply keep defaults for
+  older callers.
+- `BattlefieldRuntime` (`Mission/Battlefield`) steps rules only on host/solo
+  and broadcasts compact snapshots at 4 Hz via reliable authority RPC
+  `_net_battlefield_snapshot`; clients apply them and never step rules.
+- Defense choice/product flow is host-authoritative: hold-E request RPC
+  `_request_start_defense_rpc` -> host validation (alive, near assault
+  position, capture complete) -> `_begin_defense`; wave spawns/repel/finish are
+  replicated by `_net_defense_state` (spawn specs, indices, phase) and the
+  mission snapshot. Bonus XP is applied once by `GameState.extract_all` on the
+  host and replicated via the existing `_apply_extract_result` flow; clients
+  receive the completed result after host extraction.
+- `net_smoke_driver.gd` clears the designated mission force for `capture`
+  objectives before completing capture, then completes `extract`; automated
+  lobby and mission ENet smokes pass on this branch.

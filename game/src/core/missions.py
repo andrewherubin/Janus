@@ -24,11 +24,10 @@ class Objective:
 
 
 def default_objectives(contract_id: str) -> List[Objective]:
-    """Deterministic 2-3 objective template for a contract."""
+    """Deterministic 2-objective assault + extraction template for a contract."""
     return [
-        Objective(id=f"{contract_id}_obj_1", kind="capture", description="Capture the objective"),
-        Objective(id=f"{contract_id}_obj_2", kind="eliminate", description="Eliminate enemy leaders"),
-        Objective(id=f"{contract_id}_obj_3", kind="extract", description="Reach extraction"),
+        Objective(id=f"{contract_id}_obj_1", kind="capture", description="Seize the objective"),
+        Objective(id=f"{contract_id}_obj_2", kind="extract", description="Reach extraction"),
     ]
 
 

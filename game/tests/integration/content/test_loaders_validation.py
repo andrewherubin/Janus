@@ -255,8 +255,16 @@ class TestRealContentMapBindings:
             assert mission["map_id"] == "wwii_shared_front"
             site = game_map["sites"][mission["site_id"]]
             bound_sites.add(mission["site_id"])
-            assert mission["objective_template"] == ["capture", "eliminate", "extract"]
-            assert len(site["objectives"]) == len(mission["objective_template"])
+            assert mission["objective_template"] == ["capture", "extract"]
+            assert len(mission["objective_descriptions"]) == 2
+            assault = mission["assault"]
+            defense = mission["defense"]
+            assert len(site["objectives"]) == 3
+            assert len(assault["garrison_positions"]) >= 12
+            assert 4.0 <= assault["radius"] <= 30.0
+            assert len(defense["waves"]) == 3
+            assert defense["waves"] == sorted(defense["waves"])
+            assert 0.0 < defense["bonus_xp_percent"] <= 1.0
             assert mission["weather"] in WEATHER_PRESET_IDS
             assert len(mission["enemy_ids"]) <= len(site["enemy_spawns"])
             key_positions = (
@@ -266,6 +274,9 @@ class TestRealContentMapBindings:
             )
             assert key_positions not in bound_positions, f"{mission_id} reuses another mission's coordinates"
             bound_positions.add(key_positions)
+            assert tuple(assault["position"]) not in {
+                tuple(other["assault"]["position"]) for other in missions.values() if other is not mission
+            }
         assert len(bound_sites) == 4
         assert {m["weather"] for m in missions.values()} == {
             "overcast_dawn",
