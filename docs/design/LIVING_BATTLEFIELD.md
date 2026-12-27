@@ -234,7 +234,7 @@ Each of the four missions in `game/data/missions.json` has:
 
 - Enemy ranged fire is deterministic accuracy/burst with an aim-delay telegraph and
   offset tracer misses rather than simulated enemy projectiles; enemies have no
-  dedicated aim/shoot death animation clips (pose raises the root-held gun), no
+  dedicated aim/shoot death animation clips (pose raises the hand-held gun), no
   NavMesh/cover-peeking/active cover-seeking, and no audio.
 - Ambient battle actors use rigged GLBs with walk/run clips only (idle holds walk
   frame 0; no aim/death clips), rule-driven positions and simple obstacle steering;

@@ -8322,12 +8322,13 @@ func _build_rigged_character_visual(parent: Node3D, style: String, gun_id: Strin
 	root.set_meta("character_asset_id", asset_id)
 	actor.position = Vector3(0.0, feet_y, 0.0)
 	actor.set_tint(tint, _weather_wetness())
-
-	var gun_pos := Vector3(0.22, feet_y + 1.04, 0.18)
+	actor.advance_showcase(0.0, CharacterActor.WALK_CLIP)
+	var hand_anchor := CharacterAssetLibrary.hand_anchor_in_space(actor.skeleton, root)
+	var gun_pos := hand_anchor + CharacterAssetLibrary.HAND_GRIP_OFFSET if hand_anchor != Vector3.ZERO else Vector3(0.22, feet_y + 1.04, 0.18)
 	var gun := Node3D.new()
 	gun.name = "Gun"
 	gun.position = gun_pos
-	gun.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+	gun.rotation_degrees = Vector3(-16.0, 180.0, 0.0)
 	root.add_child(gun)
 	var gun_mesh := _prepared_model_mesh(_weapon_gun_model_name(gun_id))
 	if gun_mesh != null:
@@ -11069,8 +11070,20 @@ func _pose_rigged_character(root: Node3D, gun: Node3D, gun_base: Vector3, root_b
 	root.rotation.x = deg_to_rad(2.5) * move_blend - flinch * 0.20 + aim_blend * 0.05
 	root.rotation.z = sin(phase * 0.5) * 0.02 * move_blend
 	if gun != null:
-		gun.position = gun_base + Vector3(-0.10 * aim_blend, sin(anim_t * 1.7 + 0.6) * 0.006 + 0.05 * aim_blend, -recoil * 0.10 - 0.05 * aim_blend)
-		gun.rotation_degrees = Vector3(-recoil * 6.0 - flinch * 4.0 - aim_blend * 9.0, 180.0, 0.0)
+		var hand_mounted := false
+		if actor != null and actor.is_valid_actor():
+			var hand := CharacterAssetLibrary.hand_anchor_in_space(actor.skeleton, root)
+			if hand != Vector3.ZERO:
+				gun.position = hand + CharacterAssetLibrary.HAND_GRIP_OFFSET + Vector3(
+					0.035 * aim_blend,
+					0.025 * aim_blend + sin(anim_t * 1.7 + 0.6) * 0.004,
+					-recoil * 0.10
+				)
+				gun.rotation_degrees = Vector3(-16.0 - recoil * 6.0 - flinch * 4.0 + aim_blend * 14.0, 180.0, 0.0)
+				hand_mounted = true
+		if not hand_mounted:
+			gun.position = gun_base + Vector3(-0.10 * aim_blend, sin(anim_t * 1.7 + 0.6) * 0.006 + 0.05 * aim_blend, -recoil * 0.10 - 0.05 * aim_blend)
+			gun.rotation_degrees = Vector3(-recoil * 6.0 - flinch * 4.0 - aim_blend * 9.0, 180.0, 0.0)
 
 
 func _on_session_error(message: String) -> void:

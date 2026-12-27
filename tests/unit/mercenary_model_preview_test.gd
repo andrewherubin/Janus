@@ -96,6 +96,14 @@ func test_preview_builds_rigged_showroom_character_and_stage() -> void:
 	assert_is_not_null(root.get_node_or_null("Gun/GunMesh"))
 	var gun_mesh := root.get_node_or_null("Gun/GunMesh") as MeshInstance3D
 	assert_is_not_null(gun_mesh)
+	var showroom_gun := root.get_node_or_null("Gun") as Node3D
+	if actor != null and showroom_gun != null:
+		var hand_anchor := CharacterAssetLibrary.hand_anchor_in_space(actor.skeleton, root)
+		assert_less(
+			showroom_gun.position.distance_to(hand_anchor),
+			0.08,
+			"showroom weapon should rest in the operative's right hand instead of floating at chest height"
+		)
 	assert_is_not_null(preview.get_viewport_node().get_node_or_null("ShowroomBackdrop"))
 	assert_is_not_null(preview.get_viewport_node().get_node_or_null("ShowroomFloor"))
 	assert_greater_equal(preview.get_light_nodes().size(), 4)
@@ -130,10 +138,15 @@ func test_preview_drives_walk_run_and_idle_clips_on_the_skeleton() -> void:
 	assert_greater_equal(leg_index, 0)
 	var idle_rotation := skeleton.get_bone_pose_rotation(leg_index)
 	assert_eq(actor.current_clip, "walk")
+	var root := preview.get_model_root()
+	var gun := root.get_node_or_null("Gun") as Node3D
 	preview.call("_process", 0.3)
 	assert_greater(actor.get_current_time(), 0.2, "showroom should advance the walk cycle")
 	var walk_rotation := skeleton.get_bone_pose_rotation(leg_index)
 	assert_true(idle_rotation != walk_rotation, "seeking the walk clip should pose the skeleton")
+	if gun != null:
+		var hand_while_walking := CharacterAssetLibrary.hand_anchor_in_space(skeleton, root)
+		assert_less(gun.position.distance_to(hand_while_walking), 0.08, "weapon should follow the right hand during walk")
 	preview.set_showcase_animation("run")
 	assert_eq(preview.get_showcase_animation(), "run")
 	assert_eq(actor.current_clip, "run")

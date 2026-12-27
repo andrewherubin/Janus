@@ -29,6 +29,7 @@ var _stage: Node3D = null
 var _model_root: Node3D = null
 var _character_actor: CharacterActor = null
 var _character_asset_id: String = ""
+var _gun_holder: Node3D = null
 var _showcase_animation: String = "walk"
 var _hint: Label = null
 var _frame: Panel = null
@@ -316,6 +317,7 @@ func set_showcase_animation(anim_name: String) -> void:
 	_showcase_animation = anim_name if anim_name in ["walk", "run", "idle"] else "walk"
 	if _character_actor != null:
 		_character_actor.advance_showcase(0.0, _showcase_animation)
+	_update_rigged_weapon_pose()
 
 
 func get_viewport_node() -> SubViewport:
@@ -381,6 +383,7 @@ func _process(delta: float) -> void:
 		_apply_yaw()
 	if _character_actor != null and _character_actor.is_valid_actor():
 		_character_actor.advance_showcase(delta, _showcase_animation)
+		_update_rigged_weapon_pose()
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -412,6 +415,7 @@ func _rebuild_model() -> void:
 	_use_models = false
 	_character_actor = null
 	_character_asset_id = ""
+	_gun_holder = null
 	if _stage == null:
 		return
 	_model_root = Node3D.new()
@@ -425,6 +429,7 @@ func _rebuild_model() -> void:
 		_character_actor = rigged.get("actor") as CharacterActor
 		_character_asset_id = str(rigged.get("asset_id", ""))
 		_use_models = true
+		_update_rigged_weapon_pose()
 		return
 	var result := _build_character(_model_root, _merc)
 	_use_models = bool(result.get("use_models", false))
@@ -443,9 +448,34 @@ func _build_rigged_character(parent: Node3D, merc: MercenaryData) -> Dictionary:
 	actor.position = Vector3(0.0, -0.80, 0.0)
 	parent.add_child(actor)
 	actor.set_tint(CharacterAssetLibrary.identity_tint(merc), 0.0)
-	_add_weapon(parent, merc, Vector3(0.22, 0.28, 0.18))
+	_gun_holder = _add_weapon(parent, merc, Vector3.ZERO)
 	actor.advance_showcase(0.0, _showcase_animation)
+	_update_rigged_weapon_pose()
 	return {"actor": actor, "asset_id": asset_id, "use_models": true}
+
+
+func _update_rigged_weapon_pose() -> void:
+	if _gun_holder == null or _character_actor == null or _model_root == null:
+		return
+	if not _character_actor.is_valid_actor():
+		return
+	var hand := CharacterAssetLibrary.hand_anchor_in_space(_character_actor.skeleton, _model_root)
+	if hand == Vector3.ZERO:
+		return
+	var weapon_id := weapon_model_for_class(_merc.class_type) if _merc != null else "rifle_m24"
+	var pitch := -20.0
+	var yaw := 200.0
+	var roll := -5.0
+	var grip := CharacterAssetLibrary.HAND_GRIP_OFFSET
+	if weapon_id == "pistol_1911":
+		pitch = -12.0
+		yaw = 190.0
+		roll = -2.0
+	elif weapon_id == "rifle_30cal":
+		pitch = -22.0
+		yaw = 202.0
+	_gun_holder.position = hand + grip
+	_gun_holder.rotation_degrees = Vector3(pitch, yaw, roll)
 
 
 func _model_mesh(model_name: String) -> Mesh:
@@ -525,7 +555,7 @@ func _build_modular_character(
 	return {"use_models": true, "meshes": meshes}
 
 
-func _add_weapon(parent: Node3D, merc: MercenaryData, holder_pos: Vector3 = Vector3(0.10, 0.24, 0.17)) -> void:
+func _add_weapon(parent: Node3D, merc: MercenaryData, holder_pos: Vector3 = Vector3(0.10, 0.24, 0.17)) -> Node3D:
 	var gun := Node3D.new()
 	gun.name = "Gun"
 	gun.position = holder_pos
@@ -541,7 +571,7 @@ func _add_weapon(parent: Node3D, merc: MercenaryData, holder_pos: Vector3 = Vect
 			apply_appearance_overrides(gun_inst, merc)
 			_retain_surface_overrides(gun_inst)
 		gun.add_child(gun_inst)
-		return
+		return gun
 	var box := BoxMesh.new()
 	box.size = Vector3(0.08, 0.08, 0.58)
 	var fallback := MeshInstance3D.new()
@@ -552,6 +582,7 @@ func _add_weapon(parent: Node3D, merc: MercenaryData, holder_pos: Vector3 = Vect
 	mat.roughness = 0.7
 	fallback.material_override = mat
 	gun.add_child(fallback)
+	return gun
 
 
 func _build_primitive_character(parent: Node3D, merc: MercenaryData) -> Dictionary:

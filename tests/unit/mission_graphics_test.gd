@@ -288,6 +288,8 @@ func test_character_rig_walk_flinch_recoil_and_corpse():
 			assert_is_not_null(authored_mat.roughness_texture)
 			assert_is_not_null(authored_mat.metallic_texture)
 	assert_eq(gun.rotation_degrees.y, 180.0)
+	var hand_anchor := CharacterAssetLibrary.hand_anchor_in_space(actor.skeleton, root)
+	assert_less(gun.position.distance_to(hand_anchor), 0.08, "rigged enemy weapon should be held at the right hand")
 	var leg_index := -1
 	for i in range(actor.skeleton.get_bone_count()):
 		if actor.skeleton.get_bone_name(i) == "LeftUpLeg":
