@@ -386,7 +386,7 @@ def build_smle() -> dict:
     wing_outline = [(0.871, 0.014), (0.871, 0.0330), (0.874, 0.0382), (0.877, 0.0382), (0.8795, 0.0336), (0.8795, 0.014)]
     front_sight.add_extrude_x("blued", wing_outline, 0.0082, 0.0094, bevel=0.0007, segments=3)
     front_sight.add_extrude_x("blued", wing_outline, -0.0094, -0.0082, bevel=0.0007, segments=3)
-    blade_outline = [(0.8775, 0.014), (0.8775, 0.0466), (0.8816, 0.0466), (0.8860, 0.019), (0.8860, 0.014)]
+    blade_outline = [(0.8775, 0.014), (0.8775, 0.0460), (0.8816, 0.0460), (0.8860, 0.019), (0.8860, 0.014)]
     front_sight.add_extrude_x("blued", blade_outline, -0.0015, 0.0015, bevel=0.0004, segments=1)
     front_sight.add_cyl("dark_steel", (-0.0102, 0.882, 0.0118), (0.0102, 0.882, 0.0118), 0.0024, segs=14)
     nodes["FrontSight"] = front_sight
@@ -627,44 +627,65 @@ def build_gew98() -> dict:
 
     # ---------------- RearSight (Lange Visier) ----------------
     rear_sight = NodeBuilder("RearSight", pivot=(0, 0.358, 0.016))
-    rear_sight.add_box("blued", (0, 0.290, 0.0088), (0.022, 0.140, 0.0155), bevel=0.0032, segments=3)
-    rear_sight.add_box("blued", (0, 0.290, 0.0015), (0.026, 0.050, 0.007), bevel=0.002, segments=2)
-    rear_sight.add_box("blued", (0, 0.342, 0.0150), (0.019, 0.030, 0.004), bevel=0.0015, segments=2)
+    # low slim sight base clamped on the barrel ahead of the receiver ring
+    rear_sight.add_box("blued", (0, 0.292, 0.0065), (0.019, 0.138, 0.011), bevel=0.0028, segments=3)
+    rear_sight.add_box("blued", (0, 0.236, 0.0015), (0.0210, 0.024, 0.015), bevel=0.0028, segments=3)
+    rear_sight.add_box("blued", (0, 0.346, 0.0015), (0.0210, 0.024, 0.015), bevel=0.0028, segments=3)
+    rear_sight.add_box("blued", (0, 0.352, 0.0135), (0.0170, 0.016, 0.007), bevel=0.0018, segments=2)
+    rear_sight.add_cyl("dark_steel", (-0.0105, 0.354, 0.0135), (0.0105, 0.354, 0.0135), 0.0024, segs=16, bevel=0.0004)
 
-    def arc_top(y: float) -> float:
-        t = (y - 0.226) / (0.358 - 0.226)
-        t = max(0.0, min(1.0, t))
-        return 0.0560 - 0.0360 * (t ** 1.55)
+    def leaf_top(y: float) -> float:
+        t_leaf = (y - 0.232) / (0.356 - 0.232)
+        t_leaf = max(0.0, min(1.0, t_leaf))
+        return 0.0338 - 0.0203 * (t_leaf ** 1.55)
 
-    rail_samples = 20
-    top_pts = [(0.226 + (0.358 - 0.226) * i / rail_samples, arc_top(0.226 + (0.358 - 0.226) * i / rail_samples)) for i in range(rail_samples + 1)]
-    leaf_outline = [(0.226, 0.0150), (0.226, arc_top(0.226) - 0.0020)] + [(y, z - 0.0020) for y, z in top_pts[1:]] + [(0.358, 0.0150)]
-    rear_sight.add_extrude_x("blued", leaf_outline, -0.0044, 0.0044, bevel=0.0009, segments=2)
-    rail_outline = [(0.226, 0.0150), (0.226, arc_top(0.226) + 0.0040), (0.231, arc_top(0.228) + 0.0045)] + [(y, z + 0.0040) for y, z in top_pts[2:]] + [(0.360, 0.023), (0.360, 0.0150)]
-    rear_sight.add_extrude_x("blued", rail_outline, 0.0052, 0.0078, bevel=0.0010, segments=2)
-    rear_sight.add_extrude_x("blued", rail_outline, -0.0078, -0.0052, bevel=0.0010, segments=2)
-    for gy in (0.258, 0.276, 0.294, 0.312, 0.330, 0.346):
-        gz = arc_top(gy) - 0.0075
-        rear_sight.add_box("blued", (0.0088, gy, gz), (0.0016, 0.004, 0.010), bevel=0.0004, segments=1)
-        rear_sight.add_box("blued", (-0.0088, gy, gz), (0.0016, 0.004, 0.010), bevel=0.0004, segments=1)
+    leaf_ys = [0.232 + (0.356 - 0.232) * i / 22 for i in range(23)]
+    leaf_outline = ([(y, leaf_top(y) - 0.0028) for y in reversed(leaf_ys)]
+                    + [(y, leaf_top(y)) for y in leaf_ys])
+    rear_sight.add_extrude_x("blued", leaf_outline, -0.0042, 0.0042, bevel=0.0008, segments=2)
+    rail_ys = [0.232 + (0.356 - 0.232) * i / 20 for i in range(21)]
+    rail_outline = ([(y, leaf_top(y) - 0.0060) for y in reversed(rail_ys)]
+                    + [(y, leaf_top(y) + 0.0018) for y in rail_ys])
+    rear_sight.add_extrude_x("blued", rail_outline, 0.0046, 0.0062, bevel=0.0007, segments=2)
+    rear_sight.add_extrude_x("blued", rail_outline, -0.0062, -0.0046, bevel=0.0007, segments=2)
+    # range graduation ridges along the outside of both rails
+    for k in range(9):
+        gy = 0.266 + k * 0.0098
+        gz = leaf_top(gy) - 0.0004
+        rear_sight.add_box("blued", (0.0070, gy, gz), (0.0014, 0.0034, 0.0052), bevel=0.0004, segments=1)
+        rear_sight.add_box("blued", (-0.0070, gy, gz), (0.0014, 0.0034, 0.0052), bevel=0.0004, segments=1)
+    # rear slider: a small block with an open V-notch cut into its top edge
     slider_outline = [
-        (-0.0068, 0.030), (0.0068, 0.030), (0.0068, 0.0588), (0.0018, 0.0588),
-        (0.0, 0.0500), (-0.0018, 0.0588), (-0.0068, 0.0588),
+        (-0.0068, 0.0288), (0.0068, 0.0288), (0.0068, 0.0390), (0.0062, 0.0395),
+        (0.0028, 0.0395), (0.0004, 0.0338), (-0.0004, 0.0338), (-0.0028, 0.0395),
+        (-0.0062, 0.0395), (-0.0068, 0.0390),
     ]
-    rear_sight.add_extrude_y("blued", slider_outline, 0.234, 0.253, bevel=0.0011, segments=2)
+    rear_sight.add_extrude_y("blued", slider_outline, 0.2242, 0.2445, bevel=0.0009, segments=2)
+    # knurled thumb wheels either side of the slider
     for sx in (-1, 1):
-        rear_sight.add_cyl("dark_steel", (sx * 0.0066, 0.243, 0.042), (sx * 0.0096, 0.243, 0.042), 0.0052, segs=18, bevel=0.0009)
-    rear_sight.add_cyl("dark_steel", (-0.0082, 0.232, 0.0555), (0.0082, 0.232, 0.0555), 0.0032, segs=14, bevel=0.0006)
-    rear_sight.add_cyl("dark_steel", (-0.0125, 0.359, 0.0150), (0.0125, 0.359, 0.0150), 0.0028, segs=14)
+        rear_sight.add_cyl("dark_steel", (sx * 0.0066, 0.2335, 0.0344), (sx * 0.0098, 0.2335, 0.0344), 0.0046, segs=24, bevel=0.0007)
+        for kr in range(12):
+            ang = 2.0 * math.pi * kr / 12.0
+            ry = 0.2335 + math.cos(ang) * 0.0046
+            rz = 0.0344 + math.sin(ang) * 0.0046
+            rot = Matrix.Rotation(ang, 3, "X")
+            rear_sight.add_box("dark_steel", (sx * 0.0082, ry, rz), (0.0020, 0.0009, 0.0011), bevel=0.0002, segments=1, rot=rot)
+    # rear roller on slim cheeks behind the slider
+    for sx in (-1, 1):
+        rear_sight.add_box("blued", (sx * 0.0054, 0.2218, 0.0342), (0.0016, 0.0072, 0.0066), bevel=0.0005, segments=1)
+    rear_sight.add_cyl("dark_steel", (-0.0066, 0.2192, 0.0346), (0.0066, 0.2192, 0.0346), 0.0027, segs=20, bevel=0.0005)
     nodes["RearSight"] = rear_sight
 
     # ---------------- FrontSight ----------------
     front_sight = NodeBuilder("FrontSight", pivot=(0, 0.898, 0.008))
-    front_sight.add_box("blued", (0, 0.898, 0.0118), (0.019, 0.034, 0.0135), bevel=0.0022, segments=3)
-    front_sight.add_box("blued", (0, 0.898, 0.0035), (0.023, 0.020, 0.007), bevel=0.002, segments=2)
-    blade_outline = [(0.893, 0.014), (0.893, 0.0500), (0.8970, 0.0500), (0.9030, 0.019), (0.9030, 0.014)]
-    front_sight.add_extrude_x("blued", blade_outline, -0.0014, 0.0014, bevel=0.0004, segments=1)
-    front_sight.add_cyl("dark_steel", (-0.0105, 0.898, 0.0118), (0.0105, 0.898, 0.0118), 0.0024, segs=14)
+    front_sight.add_box("blued", (0, 0.898, 0.0108), (0.0170, 0.032, 0.012), bevel=0.0022, segments=3)
+    front_sight.add_box("blued", (0, 0.898, 0.0035), (0.0205, 0.018, 0.006), bevel=0.0018, segments=2)
+    wing_outline = [(0.8925, 0.0145), (0.8925, 0.0300), (0.8950, 0.0338), (0.8985, 0.0338), (0.9010, 0.0300), (0.9010, 0.0145)]
+    front_sight.add_extrude_x("blued", wing_outline, 0.0058, 0.0070, bevel=0.0006, segments=2)
+    front_sight.add_extrude_x("blued", wing_outline, -0.0070, -0.0058, bevel=0.0006, segments=2)
+    blade_outline = [(0.8940, 0.0130), (0.8940, 0.0400), (0.8972, 0.0400), (0.9015, 0.0180), (0.9015, 0.0130)]
+    front_sight.add_extrude_x("blued", blade_outline, -0.0015, 0.0015, bevel=0.0004, segments=1)
+    front_sight.add_cyl("dark_steel", (-0.0098, 0.898, 0.0108), (0.0098, 0.898, 0.0108), 0.0021, segs=14)
     nodes["FrontSight"] = front_sight
 
     # ---------------- Sling ----------------
@@ -683,8 +704,8 @@ def build_gew98() -> dict:
         "ejection": (0.020, 0.120, 0.008),
         "right_hand_grip": (0.0, -0.052, -0.028),
         "left_hand_grip": (0.0, 0.455, -0.033),
-        "sight_rear": (0.0, 0.243, 0.0500),
-        "sight_front": (0.0, 0.895, 0.0500),
+        "sight_rear": (0.0, 0.234, 0.0405),
+        "sight_front": (0.0, 0.8956, 0.0405),
         "sling_front": (-0.0250, 0.605, -0.032),
         "sling_rear": (-0.0245, -0.225, -0.047),
         "bolt_handle": (0.060, 0.135, -0.0098),
@@ -706,8 +727,9 @@ def build_gew98() -> dict:
         "reference_notes": [
             "Overall length 1.250 m, barrel 740 mm, internal 5-round magazine with long steel floorplate",
             "Straight bolt handle with large ball knob, flag safety on bolt shroud, stripper clip guide",
-            "Lange Visier curved tangent rear sight with sliding V-notch and graduated rails",
+            "Lange Visier low curved tangent ramp sight with slim rails, open V-notch slider, thumb wheels and roller",
             "Full-length stock, long exposed barrel ahead of short handguard, H-style bayonet lug",
+            "Low tapered front blade with minimal protective wings; sight line 0.0405 m above bore",
             "Left-side leather sling through buttstock slot to rear band swivel",
         ],
     }

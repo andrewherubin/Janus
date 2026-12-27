@@ -37,6 +37,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_GODOT = r"C:\Users\Andrew\Documents\Godot_v4.8-stable_win64_console.exe"
 DEFAULT_ASSETS = REPO_ROOT / "game" / "assets" / "ww1" / "weapons"
 WEAPONS = ("smle_no1_mk3", "gewehr_98", "mills_no5")
+RIFLES = ("smle_no1_mk3", "gewehr_98")
 RESOLUTIONS = ("1600x900", "1920x1080")
 
 SHOT_ORDER = {
@@ -60,7 +61,7 @@ SHOT_LABELS = {
     "three_quarter": "full product, three-quarter",
     "closeup_action": "receiver / action / magazine close-up",
     "hip": "first-person hip composition (FOV 74, sling hidden)",
-    "ads": "iron-sight alignment (FOV 52, 0.22 m eye relief, sling hidden)",
+    "ads": "iron-sight alignment (FOV 48, 0.20 m eye relief, sling hidden)",
     "reload_bolt_open": "bolt handle lifted 62 deg, retracted 85 mm",
     "inspect_close": "primed close-up: top plug, lever, split-ring",
     "inspect_held": "held / priming angle (top-right three-quarter)",
@@ -324,11 +325,11 @@ func _apply_shot(shot: Dictionary) -> void:
 		root_node.position = Vector3(0.152, -0.132, -0.242) - root_node.transform.basis * local_grip
 	elif nm == "ads":
 		_hide_node("Sling")
-		camera.fov = 52.0
+		camera.fov = 48.0
 		var rear := _socket_pos("sight_rear")
 		var front := _socket_pos("sight_front")
 		var dir := (front - rear).normalized()
-		camera.position = rear - dir * 0.22
+		camera.position = rear - dir * 0.20
 		camera.look_at(front, Vector3.UP)
 	elif nm == "reload_bolt_open":
 		var bolt := current_gun.find_child("Bolt", true, false) as Node3D
@@ -358,6 +359,114 @@ func _apply_shot(shot: Dictionary) -> void:
 		camera.fov = 26.0
 		camera.position = Vector3(0.18, 0.12, 0.17)
 		camera.look_at(Vector3(-0.006, 0.032, 0.0), Vector3.UP)
+
+func _vmin3(a: Vector3, b: Vector3, c: Vector3) -> Vector3:
+	return Vector3(min(a.x, min(b.x, c.x)), min(a.y, min(b.y, c.y)), min(a.z, min(b.z, c.z)))
+
+func _vmax3(a: Vector3, b: Vector3, c: Vector3) -> Vector3:
+	return Vector3(max(a.x, max(b.x, c.x)), max(a.y, max(b.y, c.y)), max(a.z, max(b.z, c.z)))
+
+func _dist_point_seg(p: Vector3, a: Vector3, b: Vector3) -> float:
+	var ab := b - a
+	var denom: float = max(ab.length_squared(), 1e-12)
+	var t: float = clamp((p - a).dot(ab) / denom, 0.0, 1.0)
+	return p.distance_to(a + ab * t)
+
+func _ray_tri(o: Vector3, d: Vector3, v0: Vector3, v1: Vector3, v2: Vector3) -> float:
+	var e1 := v1 - v0
+	var e2 := v2 - v0
+	var pv := d.cross(e2)
+	var det := e1.dot(pv)
+	if abs(det) < 1e-10:
+		return -1.0
+	var inv := 1.0 / det
+	var tv := o - v0
+	var u := tv.dot(pv) * inv
+	if u < 0.0 or u > 1.0:
+		return -1.0
+	var qv := tv.cross(e1)
+	var v := d.dot(qv) * inv
+	if v < 0.0 or u + v > 1.0:
+		return -1.0
+	return e2.dot(qv) * inv
+
+func _collect_triangles(node: Node, tris: Array) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.is_visible_in_tree() and mi.mesh != null:
+			var xf := mi.global_transform
+			var nm := String(mi.name)
+			for s in range(mi.mesh.get_surface_count()):
+				var arrays := mi.mesh.surface_get_arrays(s)
+				var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+				var indices = arrays[Mesh.ARRAY_INDEX]
+				var idx_count: int = indices.size() if indices != null else 0
+				if idx_count > 0:
+					var i: int = 0
+					while i + 2 < idx_count:
+						tris.append([xf * verts[indices[i]], xf * verts[indices[i + 1]], xf * verts[indices[i + 2]], nm])
+						i += 3
+				else:
+					var j: int = 0
+					while j + 2 < verts.size():
+						tris.append([xf * verts[j], xf * verts[j + 1], xf * verts[j + 2], nm])
+						j += 3
+	for ch in node.get_children():
+		_collect_triangles(ch, tris)
+
+func _sightline_check() -> Dictionary:
+	var rear := _socket_pos("sight_rear")
+	var front := _socket_pos("sight_front")
+	var dir := (front - rear).normalized()
+	var eye := camera.global_position
+	var target := front + dir * 0.45
+	var ray := target - eye
+	var ray_len := ray.length()
+	var d := ray / ray_len
+	var tris: Array = []
+	_collect_triangles(current_gun, tris)
+	var pad := Vector3(0.012, 0.012, 0.012)
+	var bmin := Vector3(min(eye.x, target.x), min(eye.y, target.y), min(eye.z, target.z)) - pad
+	var bmax := Vector3(max(eye.x, target.x), max(eye.y, target.y), max(eye.z, target.z)) + pad
+	var hits: int = 0
+	var hit_nodes: Dictionary = {}
+	var min_dist: float = 1e9
+	var tested: int = 0
+	for tri in tris:
+		var a: Vector3 = tri[0]
+		var b: Vector3 = tri[1]
+		var c: Vector3 = tri[2]
+		var lo := _vmin3(a, b, c)
+		var hi := _vmax3(a, b, c)
+		if hi.x < bmin.x or lo.x > bmax.x or hi.y < bmin.y or lo.y > bmax.y or hi.z < bmin.z or lo.z > bmax.z:
+			continue
+		tested += 1
+		var th := _ray_tri(eye, d, a, b, c)
+		if th > 0.0002 and th < ray_len - 0.0002:
+			hits += 1
+			var nm: String = tri[3]
+			hit_nodes[nm] = int(hit_nodes.get(nm, 0)) + 1
+		var dd: float = min(_dist_point_seg(a, eye, target), min(_dist_point_seg(b, eye, target), _dist_point_seg(c, eye, target)))
+		if dd < min_dist:
+			min_dist = dd
+	var vp_size: Vector2 = Vector2(camera.get_viewport().get_visible_rect().size)
+	var p_rear: Vector2 = camera.unproject_position(rear)
+	var p_front: Vector2 = camera.unproject_position(front)
+	var center: Vector2 = vp_size * 0.5
+	var align_px: float = max(p_rear.distance_to(center), p_front.distance_to(center))
+	var right: Vector3 = camera.global_transform.basis.x
+	var p_b1: Vector2 = camera.unproject_position(front - right * 0.0015 - dir * 0.002)
+	var p_b2: Vector2 = camera.unproject_position(front + right * 0.0015 - dir * 0.002)
+	var blade_px: float = abs(p_b2.x - p_b1.x)
+	var behind_m: float = -((eye - rear).dot(dir))
+	return {
+		"clear": hits == 0, "hits": hits, "hit_nodes": str(hit_nodes),
+		"clearance_mm": min_dist * 1000.0, "tris_tested": tested,
+		"rear_px": str(snapped(p_rear.x, 0.1)) + "," + str(snapped(p_rear.y, 0.1)),
+		"front_px": str(snapped(p_front.x, 0.1)) + "," + str(snapped(p_front.y, 0.1)),
+		"align_px": align_px, "blade_px": blade_px, "behind_m": behind_m, "ray_len_m": ray_len,
+		"eye": str(eye), "rear": str(rear), "front": str(front), "target": str(target),
+	}
 
 func _image_stats(img: Image) -> Dictionary:
 	var w: int = img.get_width()
@@ -414,6 +523,9 @@ func _process(_delta: float) -> bool:
 			img.save_png(fname)
 			var st := _image_stats(img)
 			print("STAT|" + current_id + "|" + str(shot["name"]) + "|" + str(img.get_width()) + "|" + str(img.get_height()) + "|" + str(st["mean"]) + "|" + str(st["std"]) + "|" + str(st["fg_frac"]) + "|" + str(st["bg"][0]) + "," + str(st["bg"][1]) + "," + str(st["bg"][2]))
+			if str(shot["name"]) == "ads" and current_id != "mills_no5":
+				var sl := _sightline_check()
+				print("SIGHTLINE|" + current_id + "|" + ("1" if sl["clear"] else "0") + "|" + str(sl["hits"]) + "|" + str(sl["hit_nodes"]) + "|" + str(sl["clearance_mm"]) + "|" + str(sl["tris_tested"]) + "|" + str(sl["rear_px"]) + "|" + str(sl["front_px"]) + "|" + str(sl["align_px"]) + "|" + str(sl["blade_px"]) + "|" + str(sl["behind_m"]) + "|" + str(sl["ray_len_m"]) + "|" + str(sl["eye"]) + "|" + str(sl["rear"]) + "|" + str(sl["front"]) + "|" + str(sl["target"]))
 			shot_index += 1
 			phase = "next"
 	return false
@@ -618,13 +730,42 @@ def render_probe(godot: str, project_dir: Path, only: list[str], out_dir: Path, 
                 "width": int(w), "height": int(h), "mean": float(mean), "std": float(std),
                 "fg_frac": float(fg), "bg": [float(v) for v in bg.split(",")],
             }
+    sightlines: dict[str, dict] = {}
+    for line in lines:
+        if line.startswith("SIGHTLINE|"):
+            parts = line.split("|")
+            if len(parts) >= 17:
+                sightlines[parts[1]] = {
+                    "clear": parts[2] == "1", "hits": int(parts[3]), "hit_nodes": parts[4],
+                    "clearance_mm": round(float(parts[5]), 3), "tris_tested": int(parts[6]),
+                    "rear_px": parts[7], "front_px": parts[8],
+                    "align_px": round(float(parts[9]), 3), "blade_px": round(float(parts[10]), 2),
+                    "behind_m": round(float(parts[11]), 4), "ray_len_m": round(float(parts[12]), 4),
+                    "eye": parts[13], "rear": parts[14], "front": parts[15], "target": parts[16],
+                }
     width, height = (int(v) for v in res.split("x"))
     errors: list[str] = []
     report = {
         "resolution": res, "width": width, "height": height,
         "shot_order": {wid: list(SHOT_ORDER[wid]) for wid in only},
-        "weapons": {}, "errors": [], "ok": False,
+        "weapons": {}, "sightline": {}, "errors": [], "ok": False,
     }
+    for wid in only:
+        if wid == "mills_no5":
+            continue
+        sl = sightlines.get(wid)
+        if sl is None:
+            errors.append(f"{wid}: missing ADS sight-line check output")
+            continue
+        report["sightline"][wid] = sl
+        if not sl["clear"] or sl["hits"] != 0:
+            errors.append(f"{wid}: ADS sight line blocked (hits={sl['hits']} by {sl['hit_nodes']})")
+        if sl["align_px"] > 2.0:
+            errors.append(f"{wid}: ADS socket projection misaligned ({sl['align_px']} px from screen centre)")
+        if sl["behind_m"] < 0.10:
+            errors.append(f"{wid}: ADS eye not behind rear sight (behind={sl['behind_m']} m)")
+        if sl["clearance_mm"] < 0.25:
+            errors.append(f"{wid}: ADS sight-line clearance too tight ({sl['clearance_mm']} mm)")
     for wid in only:
         expected = list(SHOT_ORDER[wid])
         actual_files = sorted(p.stem for p in (out_dir / wid).glob("*.png"))
@@ -675,6 +816,8 @@ def render_probe(godot: str, project_dir: Path, only: list[str], out_dir: Path, 
             if st:
                 parts.append(f"{shot}:{st['std']:.3f}/{st['fg_frac']:.2f}")
         print(f"{wid}: {len(report['weapons'][wid]['shots'])}/{len(SHOT_ORDER[wid])} shots  " + " ".join(parts))
+    for wid, sl in report["sightline"].items():
+        print(f"SIGHTLINE {wid}: clear={sl['clear']} hits={sl['hits']} clearance={sl['clearance_mm']}mm align={sl['align_px']}px blade={sl['blade_px']}px behind={sl['behind_m']}m tris_tested={sl['tris_tested']}")
     print(f"PROBE {res}: expected={report['totals']['expected']} rendered={report['totals']['rendered']} ok={report['ok']}")
     if errors:
         for err in errors:
@@ -852,6 +995,16 @@ def verify_all(cache_root: Path) -> int:
                     errors.append(f"{res}/{wid}/{shot}: sha256 mismatch")
                 if st["std"] < MIN_STD or st["fg_frac"] < MIN_FG_FRAC:
                     errors.append(f"{res}/{wid}/{shot}: low content std={st['std']:.4f} fg={st['fg_frac']:.4f}")
+        for wid in RIFLES:
+            sl = rep.get("sightline", {}).get(wid)
+            if not sl:
+                errors.append(f"{res}/{wid}: missing ADS sight-line check in report")
+                continue
+            if not sl.get("clear") or sl.get("hits", 1) != 0:
+                errors.append(f"{res}/{wid}: ADS sight-line check blocked ({sl})")
+            if sl.get("align_px", 99) > 2.0 or sl.get("behind_m", 0) < 0.10 or sl.get("clearance_mm", 0) < 0.25:
+                errors.append(f"{res}/{wid}: ADS sight-line check thresholds failed ({sl})")
+            print(f"VERIFY {res}/{wid} ADS sightline: clear={sl['clear']} hits={sl['hits']} clearance={sl['clearance_mm']}mm align={sl['align_px']}px blade={sl['blade_px']}px behind={sl['behind_m']}m")
         print(f"VERIFY {res}: {total} pngs across {len(WEAPONS)} weapons")
     if len(reports) == len(RESOLUTIONS):
         sets = {res: {wid: tuple(r["weapons"][wid]["shots"].keys()) for wid in WEAPONS} for res, r in reports.items()}

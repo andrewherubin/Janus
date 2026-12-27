@@ -31,25 +31,25 @@ or mission content yet. See `docs/lookdev/WEAPONS_LAB.md`.
 
 | File | Kind | Resolution | Bytes | SHA-256 (prefix) |
 |---|---|---:|---:|---|
-| `gewehr_98_lod0.glb` | LOD0 GLB | - | 827,036 | `0b80456998f9d996...` |
-| `gewehr_98_lod1.glb` | LOD1 GLB | - | 378,176 | `714267a9c73ccd62...` |
-| `gewehr_98_world.glb` | world GLB | - | 138,536 | `daa25b7664e1a4bc...` |
-| `textures/gewehr_98_lod0_albedo.png` | lod0 albedo | 2048x2048 | 2,717,222 | `f530166dd4d3e619...` |
-| `textures/gewehr_98_lod0_normal.png` | lod0 normal | 2048x2048 | 3,118,764 | `94808d25ab367d67...` |
-| `textures/gewehr_98_lod0_orm.png` | lod0 orm | 2048x2048 | 2,671,738 | `45654b6b3f8d3487...` |
-| `textures/gewehr_98_lod1_albedo.png` | lod1 albedo | 1024x1024 | 794,723 | `23c1426f54f16a8f...` |
-| `textures/gewehr_98_lod1_normal.png` | lod1 normal | 1024x1024 | 740,077 | `ce7fabbb922b2992...` |
-| `textures/gewehr_98_lod1_orm.png` | lod1 orm | 1024x1024 | 898,063 | `08e893817f4c0c04...` |
-| `textures/gewehr_98_world_albedo.png` | world albedo | 512x512 | 246,910 | `c8fad20f3ec1e47f...` |
-| `textures/gewehr_98_world_normal.png` | world normal | 512x512 | 179,732 | `07a9ebae8fba3cf8...` |
-| `textures/gewehr_98_world_orm.png` | world orm | 512x512 | 283,127 | `8383191dfc89da72...` |
+| `gewehr_98_lod0.glb` | LOD0 GLB | - | 990,884 | `c7ffedce56f67f2e...` |
+| `gewehr_98_lod1.glb` | LOD1 GLB | - | 405,656 | `8cae8991734e69eb...` |
+| `gewehr_98_world.glb` | world GLB | - | 144,348 | `378fd7d0e26908b4...` |
+| `textures/gewehr_98_lod0_albedo.png` | lod0 albedo | 2048x2048 | 2,665,374 | `c7bd26166c117dee...` |
+| `textures/gewehr_98_lod0_normal.png` | lod0 normal | 2048x2048 | 2,981,510 | `6e18b7ee36cdf593...` |
+| `textures/gewehr_98_lod0_orm.png` | lod0 orm | 2048x2048 | 2,682,769 | `906e2215e42e21f6...` |
+| `textures/gewehr_98_lod1_albedo.png` | lod1 albedo | 1024x1024 | 791,272 | `14dcfb85584a16c5...` |
+| `textures/gewehr_98_lod1_normal.png` | lod1 normal | 1024x1024 | 713,869 | `55502438c555ba74...` |
+| `textures/gewehr_98_lod1_orm.png` | lod1 orm | 1024x1024 | 906,194 | `adcf54480ebf9f4d...` |
+| `textures/gewehr_98_world_albedo.png` | world albedo | 512x512 | 248,537 | `bb5d9b9de3e00110...` |
+| `textures/gewehr_98_world_normal.png` | world normal | 512x512 | 175,262 | `e4a2f6d4604122a5...` |
+| `textures/gewehr_98_world_orm.png` | world orm | 512x512 | 288,065 | `712ab7996777ab0b...` |
 
 ## Dimensions and budgets
 
-- Bounds (m, glTF Y-up): min [-0.0295, -0.1376, -0.915] max [0.0734, 0.0604, 0.3523]
-- LOD0: 25,836 tris, 1 material slot, 2048 px maps
-- LOD1: 10,186 tris, 1 material slot, 1024 px maps
-- World: 2,676 tris, 1 material slot, 512 px maps
+- Bounds (m, glTF Y-up): min [-0.0295, -0.1376, -0.914] max [0.0734, 0.04, 0.3523]
+- LOD0: 29,928 tris, 1 material slot, 2048 px maps
+- LOD1: 10,178 tris, 1 material slot, 1024 px maps
+- World: 2,668 tris, 1 material slot, 512 px maps
 - Node hierarchy and sockets: see `manifest.json`.
 
 ## Regeneration

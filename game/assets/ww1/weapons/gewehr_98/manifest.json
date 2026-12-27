@@ -16,19 +16,19 @@
     "centered_x": true
   },
   "dimensions_m": {
-    "length_z": 1.2673,
-    "height_y": 0.198,
+    "length_z": 1.2663,
+    "height_y": 0.1776,
     "width_x": 0.1029
   },
   "bounds_m": {
     "min": [
       -0.0295,
       -0.1376,
-      -0.915
+      -0.914
     ],
     "max": [
       0.0734,
-      0.0604,
+      0.04,
       0.3523
     ]
   },
@@ -40,17 +40,17 @@
   "lods": {
     "lod0": {
       "file": "gewehr_98_lod0.glb",
-      "bytes": 827036,
-      "sha256": "0b80456998f9d9968a5f2cfbe0cc07de3237fe7c6b19301ed70f6164a7a7c55f",
-      "tris": 25836,
+      "bytes": 990884,
+      "sha256": "c7ffedce56f67f2e3da942bbc4a1734432c65e97083585dfb154d9e714e3b982",
+      "tris": 29928,
       "node_tris": {
         "Body": 15152,
         "Bolt": 2984,
         "Safety": 744,
         "Trigger": 428,
         "Magazine": 592,
-        "RearSight": 3740,
-        "FrontSight": 404,
+        "RearSight": 7504,
+        "FrontSight": 732,
         "Sling": 1792
       },
       "material_slots": 1,
@@ -60,37 +60,37 @@
         "albedo": {
           "file": "textures/gewehr_98_lod0_albedo.png",
           "px": 2048,
-          "bytes": 2717222,
-          "sha256": "f530166dd4d3e619b0e4fced9a442ee884b69559ab03643cc23ecace7652a5ec"
+          "bytes": 2665374,
+          "sha256": "c7bd26166c117dee8e16c0fa3ee1b2cd1feda4d69cdb3b6ef4393d018a774198"
         },
         "normal": {
           "file": "textures/gewehr_98_lod0_normal.png",
           "px": 2048,
-          "bytes": 3118764,
-          "sha256": "94808d25ab367d678edf5c8fd1e484ff1ca227b3389bc91e508f6f61e94775cf"
+          "bytes": 2981510,
+          "sha256": "6e18b7ee36cdf593695c023e2456648b089ca3df9a127389597ea9743f3dfe16"
         },
         "orm": {
           "file": "textures/gewehr_98_lod0_orm.png",
           "px": 2048,
-          "bytes": 2671738,
-          "sha256": "45654b6b3f8d3487f8d835f4ee7471f54a3007d352ab6064df28c688f9a25212"
+          "bytes": 2682769,
+          "sha256": "906e2215e42e21f686f61e6597ba7286000c882131bc7c1b27d097f7b9c34c79"
         }
       }
     },
     "lod1": {
       "file": "gewehr_98_lod1.glb",
-      "bytes": 378176,
-      "sha256": "714267a9c73ccd62c5397e7eaf9db314953e7af6f53961174f3c4e12b8ededfa",
-      "tris": 10186,
+      "bytes": 405656,
+      "sha256": "8cae8991734e69eb7265b68a737cc0d38601025b4abbf3147b56fd618dbf5f3e",
+      "tris": 10178,
       "node_tris": {
-        "Body": 5980,
-        "Bolt": 1178,
-        "Safety": 292,
-        "Trigger": 164,
-        "Magazine": 232,
-        "RearSight": 1476,
-        "FrontSight": 158,
-        "Sling": 706
+        "Body": 5164,
+        "Bolt": 1016,
+        "Safety": 252,
+        "Trigger": 140,
+        "Magazine": 200,
+        "RearSight": 2548,
+        "FrontSight": 248,
+        "Sling": 610
       },
       "material_slots": 1,
       "material_name": "gewehr_98_lod1_pbr",
@@ -99,37 +99,37 @@
         "albedo": {
           "file": "textures/gewehr_98_lod1_albedo.png",
           "px": 1024,
-          "bytes": 794723,
-          "sha256": "23c1426f54f16a8f3000dd4e7d06797992da030f26ba23ecdf1cc568358e4cfd"
+          "bytes": 791272,
+          "sha256": "14dcfb85584a16c5cc96395ba5b4cea0c3753461a95179e1ab38db25a416f620"
         },
         "normal": {
           "file": "textures/gewehr_98_lod1_normal.png",
           "px": 1024,
-          "bytes": 740077,
-          "sha256": "ce7fabbb922b2992c8745eb72196fa0ff8ce3b4f6b53f6f079870084dbe65001"
+          "bytes": 713869,
+          "sha256": "55502438c555ba74123473ffc7da967181cba06e5eb53c416c50af9ec2cea0c0"
         },
         "orm": {
           "file": "textures/gewehr_98_lod1_orm.png",
           "px": 1024,
-          "bytes": 898063,
-          "sha256": "08e893817f4c0c040165f4f35922595466a883af569ca19ef4317aec024d7834"
+          "bytes": 906194,
+          "sha256": "adcf54480ebf9f4dbeb1e0c8de29b58812e2232078a4694318599b5c5b36395f"
         }
       }
     },
     "world": {
       "file": "gewehr_98_world.glb",
-      "bytes": 138536,
-      "sha256": "daa25b7664e1a4bcc8d11d5322a4e825a81d01bacad03d7c04ec4c8c09844b96",
-      "tris": 2676,
+      "bytes": 144348,
+      "sha256": "378fd7d0e26908b4a21411dbce98a7be78b5e0d3d40b00dccce4e4dae14767cd",
+      "tris": 2668,
       "node_tris": {
-        "Body": 1572,
-        "Bolt": 310,
-        "Safety": 76,
-        "Trigger": 40,
-        "Magazine": 60,
-        "RearSight": 390,
-        "FrontSight": 42,
-        "Sling": 186
+        "Body": 1355,
+        "Bolt": 268,
+        "Safety": 66,
+        "Trigger": 34,
+        "Magazine": 52,
+        "RearSight": 667,
+        "FrontSight": 66,
+        "Sling": 160
       },
       "material_slots": 1,
       "material_name": "gewehr_98_world_pbr",
@@ -138,20 +138,20 @@
         "albedo": {
           "file": "textures/gewehr_98_world_albedo.png",
           "px": 512,
-          "bytes": 246910,
-          "sha256": "c8fad20f3ec1e47f791011d70c81a399d8907f8fb82ceebe32227e30b36baed9"
+          "bytes": 248537,
+          "sha256": "bb5d9b9de3e0011006dbdd8f840b9ff673ca2bcf5949090af77696129f292463"
         },
         "normal": {
           "file": "textures/gewehr_98_world_normal.png",
           "px": 512,
-          "bytes": 179732,
-          "sha256": "07a9ebae8fba3cf86670ea5afd8520133e7ec0df0c1b0a26c70c7c85084f3710"
+          "bytes": 175262,
+          "sha256": "e4a2f6d4604122a57ac3a9bc32896ac55dd4db59ad96dfdc8f8fc52babe735e3"
         },
         "orm": {
           "file": "textures/gewehr_98_world_orm.png",
           "px": 512,
-          "bytes": 283127,
-          "sha256": "8383191dfc89da72ef7d8b91a518f85bc29a674e4761c3c72afc731ff0b67326"
+          "bytes": 288065,
+          "sha256": "712ab7996777ab0bcee8d0cb288780e3305c2f6480a336a314e54508851e26ca"
         }
       }
     }
@@ -219,7 +219,7 @@
         0.016,
         -0.358
       ],
-      "lod0_tris": 3740,
+      "lod0_tris": 7504,
       "moving": true
     },
     "FrontSight": {
@@ -229,7 +229,7 @@
         0.008,
         -0.898
       ],
-      "lod0_tris": 404,
+      "lod0_tris": 732,
       "moving": true
     },
     "Sling": {
@@ -279,16 +279,16 @@
     "sight_rear": {
       "pos_m": [
         0.0,
-        0.05,
-        -0.243
+        0.0405,
+        -0.234
       ],
       "description": "rear sight notch / aperture aim point"
     },
     "sight_front": {
       "pos_m": [
         0.0,
-        0.05,
-        -0.895
+        0.0405,
+        -0.8956
       ],
       "description": "front sight blade tip aim point"
     },
@@ -345,8 +345,9 @@
   "reference_notes": [
     "Overall length 1.250 m, barrel 740 mm, internal 5-round magazine with long steel floorplate",
     "Straight bolt handle with large ball knob, flag safety on bolt shroud, stripper clip guide",
-    "Lange Visier curved tangent rear sight with sliding V-notch and graduated rails",
+    "Lange Visier low curved tangent ramp sight with slim rails, open V-notch slider, thumb wheels and roller",
     "Full-length stock, long exposed barrel ahead of short handguard, H-style bayonet lug",
+    "Low tapered front blade with minimal protective wings; sight line 0.0405 m above bore",
     "Left-side leather sling through buttstock slot to rear band swivel"
   ],
   "source_maps": [

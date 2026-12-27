@@ -31,18 +31,18 @@ or mission content yet. See `docs/lookdev/WEAPONS_LAB.md`.
 
 | File | Kind | Resolution | Bytes | SHA-256 (prefix) |
 |---|---|---:|---:|---|
-| `smle_no1_mk3_lod0.glb` | LOD0 GLB | - | 868,696 | `08e50d7742337e06...` |
-| `smle_no1_mk3_lod1.glb` | LOD1 GLB | - | 364,508 | `ed91457614ce00d9...` |
-| `smle_no1_mk3_world.glb` | world GLB | - | 134,372 | `b37edbf8dd96b6b7...` |
-| `textures/smle_no1_mk3_lod0_albedo.png` | lod0 albedo | 2048x2048 | 2,698,758 | `5c7ab8f50868d173...` |
-| `textures/smle_no1_mk3_lod0_normal.png` | lod0 normal | 2048x2048 | 2,965,888 | `d0fffb91995b4026...` |
-| `textures/smle_no1_mk3_lod0_orm.png` | lod0 orm | 2048x2048 | 2,696,453 | `5565a0af01b5cd08...` |
-| `textures/smle_no1_mk3_lod1_albedo.png` | lod1 albedo | 1024x1024 | 795,290 | `c6a4f362a525b72f...` |
-| `textures/smle_no1_mk3_lod1_normal.png` | lod1 normal | 1024x1024 | 709,599 | `54fa87a6e7cd3fde...` |
-| `textures/smle_no1_mk3_lod1_orm.png` | lod1 orm | 1024x1024 | 898,009 | `0eea522e7b14a715...` |
-| `textures/smle_no1_mk3_world_albedo.png` | world albedo | 512x512 | 247,078 | `27e12327d2877604...` |
-| `textures/smle_no1_mk3_world_normal.png` | world normal | 512x512 | 173,219 | `33ed065d5dbd15f6...` |
-| `textures/smle_no1_mk3_world_orm.png` | world orm | 512x512 | 285,504 | `7145fe1344b085aa...` |
+| `smle_no1_mk3_lod0.glb` | LOD0 GLB | - | 868,696 | `5282ba6968249543...` |
+| `smle_no1_mk3_lod1.glb` | LOD1 GLB | - | 364,508 | `91a82ba30f9e87cf...` |
+| `smle_no1_mk3_world.glb` | world GLB | - | 134,340 | `ec59bba32ba09b6a...` |
+| `textures/smle_no1_mk3_lod0_albedo.png` | lod0 albedo | 2048x2048 | 2,698,769 | `f4d5e87bc46bf806...` |
+| `textures/smle_no1_mk3_lod0_normal.png` | lod0 normal | 2048x2048 | 2,959,810 | `83b10895ea7cbf26...` |
+| `textures/smle_no1_mk3_lod0_orm.png` | lod0 orm | 2048x2048 | 2,699,254 | `7cd413216a6bebb5...` |
+| `textures/smle_no1_mk3_lod1_albedo.png` | lod1 albedo | 1024x1024 | 796,048 | `1e197bb57cbd5b42...` |
+| `textures/smle_no1_mk3_lod1_normal.png` | lod1 normal | 1024x1024 | 708,296 | `de8bf41b0892f71b...` |
+| `textures/smle_no1_mk3_lod1_orm.png` | lod1 orm | 1024x1024 | 900,520 | `07a6a6fe75b5aaae...` |
+| `textures/smle_no1_mk3_world_albedo.png` | world albedo | 512x512 | 247,685 | `e035430d3d6054f3...` |
+| `textures/smle_no1_mk3_world_normal.png` | world normal | 512x512 | 172,573 | `6baaf4e8fa9997fd...` |
+| `textures/smle_no1_mk3_world_orm.png` | world orm | 512x512 | 285,685 | `1173088c1cb23b8c...` |
 
 ## Dimensions and budgets
 

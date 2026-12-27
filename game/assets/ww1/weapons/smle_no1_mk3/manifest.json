@@ -41,7 +41,7 @@
     "lod0": {
       "file": "smle_no1_mk3_lod0.glb",
       "bytes": 868696,
-      "sha256": "08e50d7742337e06977490c2c5eb4e69f47f6048537a075dc2ad1abb0f1e4fde",
+      "sha256": "5282ba69682495436637b55ef935cc69b7c99aa8ba4cd41d853bcb86f0ad161f",
       "tris": 26752,
       "node_tris": {
         "Body": 16760,
@@ -59,27 +59,27 @@
         "albedo": {
           "file": "textures/smle_no1_mk3_lod0_albedo.png",
           "px": 2048,
-          "bytes": 2698758,
-          "sha256": "5c7ab8f50868d1737dffb1f5d227518e760a7b75142112ed13b3d2c7d153e90c"
+          "bytes": 2698769,
+          "sha256": "f4d5e87bc46bf8067f7b7faae731dc6560e7f5800a569b1c7ead837b1bc60aee"
         },
         "normal": {
           "file": "textures/smle_no1_mk3_lod0_normal.png",
           "px": 2048,
-          "bytes": 2965888,
-          "sha256": "d0fffb91995b4026ccc6a32b9fa8d1733ac18ea69978340940067b7a32573178"
+          "bytes": 2959810,
+          "sha256": "83b10895ea7cbf261aa767b973d1d67f55240898328e4f492c68c5342e9ef8d7"
         },
         "orm": {
           "file": "textures/smle_no1_mk3_lod0_orm.png",
           "px": 2048,
-          "bytes": 2696453,
-          "sha256": "5565a0af01b5cd0838e192bd42b4df2caa9e1424b58749aa04478071aa5757ac"
+          "bytes": 2699254,
+          "sha256": "7cd413216a6bebb5dfadf872886276b0e0d2e883a073ac7e0d1cf27ac13a19d6"
         }
       }
     },
     "lod1": {
       "file": "smle_no1_mk3_lod1.glb",
       "bytes": 364508,
-      "sha256": "ed91457614ce00d9e4ecc42a1c985b591628e73e90ad6f36ba1e1a126c887dfe",
+      "sha256": "91a82ba30f9e87cf889e18b84e77680ad3514a6f146472670d9280f957667f21",
       "tris": 9546,
       "node_tris": {
         "Body": 6362,
@@ -97,27 +97,27 @@
         "albedo": {
           "file": "textures/smle_no1_mk3_lod1_albedo.png",
           "px": 1024,
-          "bytes": 795290,
-          "sha256": "c6a4f362a525b72f24cebff5c5d62eeacbd6ab0bc82b3ef008975910d3cf0c07"
+          "bytes": 796048,
+          "sha256": "1e197bb57cbd5b42673870b5060a949bceec7e4888ddf37a6c8f7c05344e2ff4"
         },
         "normal": {
           "file": "textures/smle_no1_mk3_lod1_normal.png",
           "px": 1024,
-          "bytes": 709599,
-          "sha256": "54fa87a6e7cd3fdecd50f7584b2cb773da94dfe6a89036bc897d9e74f687fb59"
+          "bytes": 708296,
+          "sha256": "de8bf41b0892f71b33048cfb1a7a2dab7c00e0d960ae760f2fb0f4ff7c0d6190"
         },
         "orm": {
           "file": "textures/smle_no1_mk3_lod1_orm.png",
           "px": 1024,
-          "bytes": 898009,
-          "sha256": "0eea522e7b14a7158d6a03d84f2afeba9dee7ab935cc55c412669c2f7ec5aa12"
+          "bytes": 900520,
+          "sha256": "07a6a6fe75b5aaae5c7918e339e6f9aa42750dd01c328eca83acbf3c19b5e449"
         }
       }
     },
     "world": {
       "file": "smle_no1_mk3_world.glb",
-      "bytes": 134372,
-      "sha256": "b37edbf8dd96b6b789b044a6aa65f56355ba70fd2e04771abafc32f32dad1603",
+      "bytes": 134340,
+      "sha256": "ec59bba32ba09b6a98f90244afc0f7ec8a58426bb41c9de725e71e29f15aa5a5",
       "tris": 2520,
       "node_tris": {
         "Body": 1650,
@@ -135,20 +135,20 @@
         "albedo": {
           "file": "textures/smle_no1_mk3_world_albedo.png",
           "px": 512,
-          "bytes": 247078,
-          "sha256": "27e12327d28776042ffb559c3cd305f1cfd69a0ee2c3148ac0ee8ceed422ebec"
+          "bytes": 247685,
+          "sha256": "e035430d3d6054f345e89758c049185ddf6215e8525dff3c89b7beeea244991e"
         },
         "normal": {
           "file": "textures/smle_no1_mk3_world_normal.png",
           "px": 512,
-          "bytes": 173219,
-          "sha256": "33ed065d5dbd15f6331768a44a54f55334c8210b1e58f333facc247c3af004f6"
+          "bytes": 172573,
+          "sha256": "6baaf4e8fa9997fddac6457cd357a583f860b5db20e0a2e3309dec20a3e4dae8"
         },
         "orm": {
           "file": "textures/smle_no1_mk3_world_orm.png",
           "px": 512,
-          "bytes": 285504,
-          "sha256": "7145fe1344b085aa3db7d486acf05d08ddfd4f7896fb10b4c6be9fd94ae21105"
+          "bytes": 285685,
+          "sha256": "1173088c1cb23b8ca8278ba06a9e695d7fdc9e9d8e3f57a32c81cbe5ef21f20e"
         }
       }
     }

@@ -15,7 +15,7 @@ and animation integration remain open (see "What remains").
 | Asset | Faction / role | LOD0 tris (target 25-38k, cap 45k) | LOD1 tris (target 8-12k) | World tris (target 1.5-4k) | Material slots (cap 2) | Textures LOD0 / LOD1 / world | Package size |
 |---|---|---:|---:|---:|---:|---|---:|
 | `smle_no1_mk3` — Lee-Enfield SMLE No.1 MkIII | British rifle | 26,752 | 9,546 | 2,520 | 1 / 1 / 1 | 2048 / 1024 / 512 px | 12.85 MB |
-| `gewehr_98` — Gewehr 98 | German rifle | 25,836 | 10,186 | 2,676 | 1 / 1 / 1 | 2048 / 1024 / 512 px | 13.01 MB |
+| `gewehr_98` — Gewehr 98 | German rifle | 29,928 | 10,178 | 2,668 | 1 / 1 / 1 | 2048 / 1024 / 512 px | 13.01 MB |
 | `mills_no5` — Mills Bomb No.5 | British grenade | 8,116 (target 6-15k) | 4,198 (target 3-6k) | 1,498 (target 0.8-2k) | 1 / 1 / 1 | 1024 / 512 / 512 px | 5.13 MB |
 
 Total committed weapon package: **31.00 MB** (standards hero weapon texture
@@ -27,12 +27,12 @@ one draw call once bound (per-node meshes share the same material).
 
 | File | SMLE | Gewehr 98 | Mills No.5 |
 |---|---:|---:|---:|
-| `<id>_lod0.glb` (tris / bytes) | 26,752 / 0.87 MB | 25,836 / 0.83 MB | 8,116 / 0.29 MB |
-| `<id>_lod1.glb` | 9,546 / 0.36 MB | 10,186 / 0.38 MB | 4,198 / 0.17 MB |
-| `<id>_world.glb` | 2,520 / 0.13 MB | 2,676 / 0.14 MB | 1,498 / 0.08 MB |
-| `<id>_lod0_{albedo,normal,orm}.png` (2048/1024 px) | 2.70 + 2.97 + 2.70 MB | 2.72 + 3.12 + 2.67 MB | 0.70 + 1.16 + 0.96 MB |
-| `<id>_lod1_{albedo,normal,orm}.png` | 1024 px (0.80 + 0.71 + 0.90 MB) | 1024 px (0.79 + 0.74 + 0.90 MB) | 512 px (0.22 + 0.33 + 0.33 MB) |
-| `<id>_world_{albedo,normal,orm}.png` | 512 px (0.25 + 0.17 + 0.29 MB) | 512 px (0.25 + 0.18 + 0.28 MB) | 512 px (0.22 + 0.33 + 0.33 MB) |
+| `<id>_lod0.glb` (tris / bytes) | 26,752 / 0.87 MB | 29,928 / 0.99 MB | 8,116 / 0.29 MB |
+| `<id>_lod1.glb` | 9,546 / 0.36 MB | 10,178 / 0.41 MB | 4,198 / 0.17 MB |
+| `<id>_world.glb` | 2,520 / 0.13 MB | 2,668 / 0.14 MB | 1,498 / 0.08 MB |
+| `<id>_lod0_{albedo,normal,orm}.png` (2048/1024 px) | 2.70 + 2.96 + 2.70 MB | 2.67 + 2.98 + 2.68 MB | 0.70 + 1.16 + 0.96 MB |
+| `<id>_lod1_{albedo,normal,orm}.png` | 1024 px (0.80 + 0.71 + 0.90 MB) | 1024 px (0.79 + 0.71 + 0.91 MB) | 512 px (0.22 + 0.33 + 0.33 MB) |
+| `<id>_world_{albedo,normal,orm}.png` | 512 px (0.25 + 0.17 + 0.29 MB) | 512 px (0.25 + 0.18 + 0.29 MB) | 512 px (0.22 + 0.33 + 0.33 MB) |
 | `manifest.json` | yes | yes | yes |
 | `PROVENANCE.md` | yes | yes | yes |
 
@@ -55,7 +55,7 @@ Notes:
 | Asset | Length Z | Height Y | Width X | Bounds min (x, y, z) | Bounds max (x, y, z) |
 |---|---:|---:|---:|---|---|
 | `smle_no1_mk3` | 1.257 | 0.178 | 0.099 | (-0.0297, -0.1316, -0.9050) | (0.0693, 0.0466, 0.3523) |
-| `gewehr_98` | 1.267 | 0.198 | 0.103 | (-0.0295, -0.1376, -0.9150) | (0.0734, 0.0604, 0.3523) |
+| `gewehr_98` | 1.266 | 0.178 | 0.103 | (-0.0295, -0.1376, -0.9140) | (0.0734, 0.0400, 0.3523) |
 | `mills_no5` | 0.080 | 0.115 | 0.073 | (-0.0364, -0.0545, -0.0418) | (0.0364, 0.0603, 0.0386) |
 
 Reference dimensions used: SMLE No.1 MkIII overall 1.245 m, barrel 640 mm;
@@ -68,17 +68,17 @@ the firearm envelope in X because of the bolt handle/knob (right, +X) and sling
 
 | Node | SMLE | Gewehr 98 | Mills No.5 |
 |---|---|---|---|
-| `Body` | 16,760 / 6,362 / 1,650 | 15,152 / 5,980 / 1,572 | 6,504 / 3,364 / 1,202 |
-| `Bolt` | 3,956 / 1,468 / 358 | 2,984 / 1,178 / 310 | – |
-| `Safety` | – | 744 / 292 / 76 | – |
-| `Trigger` | 428 / 162 / 42 | 428 / 164 / 40 | – |
-| `Magazine` (internal floorplate on G98) | 980 / 276 / 107 | 592 / 232 / 60 | – |
-| `RearSight` | 1,672 / 216 / 93 | 3,740 / 1,476 / 390 | – |
-| `FrontSight` | 972 / 306 / 70 | 404 / 158 / 42 | – |
-| `Sling` | 1,984 / 756 / 200 | 1,792 / 706 / 186 | – |
+| `Body` | 16,760 / 6,362 / 1,650 | 15,152 / 5,164 / 1,355 | 6,504 / 3,364 / 1,202 |
+| `Bolt` | 3,956 / 1,468 / 358 | 2,984 / 1,016 / 268 | – |
+| `Safety` | – | 744 / 252 / 66 | – |
+| `Trigger` | 428 / 162 / 42 | 428 / 140 / 34 | – |
+| `Magazine` (internal floorplate on G98) | 980 / 276 / 107 | 592 / 200 / 52 | – |
+| `RearSight` | 1,672 / 216 / 93 | 7,504 / 2,548 / 667 | – |
+| `FrontSight` | 972 / 306 / 70 | 732 / 248 / 66 | – |
+| `Sling` | 1,984 / 756 / 200 | 1,792 / 610 / 160 | – |
 | `Lever` | – | – | 576 / 298 / 106 |
 | `SafetyPin` | – | – | 1,036 / 536 / 190 |
-| **Total** | **26,752 / 9,546 / 2,520** | **25,836 / 10,186 / 2,676** | **8,116 / 4,198 / 1,498** |
+| **Total** | **26,752 / 9,546 / 2,520** | **29,928 / 10,178 / 2,668** | **8,116 / 4,198 / 1,498** |
 
 ## Node and socket contract
 
@@ -112,8 +112,8 @@ re-basing.
 | `ejection` | 0.020, 0.007, -0.176 | 0.020, 0.008, -0.120 | – |
 | `right_hand_grip` | 0, -0.026, 0.060 | 0, -0.028, 0.052 | 0, -0.008, 0.004 (body hold) |
 | `left_hand_grip` | 0, -0.032, -0.430 | 0, -0.033, -0.455 | 0, 0.046, -0.024 (top/lever) |
-| `sight_rear` | 0, 0.0466, -0.336 | 0, 0.050, -0.243 | – |
-| `sight_front` | 0, 0.0466, -0.881 | 0, 0.050, -0.895 | – |
+| `sight_rear` | 0, 0.0466, -0.336 | 0, 0.0405, -0.234 | – |
+| `sight_front` | 0, 0.0466, -0.881 | 0, 0.0405, -0.8956 | – |
 | `sling_front` | -0.0255, -0.031, -0.485 | -0.025, -0.032, -0.605 | – |
 | `sling_rear` | -0.022, -0.088, 0.265 | -0.0245, -0.047, 0.225 | – |
 | `bolt_handle` | 0.0565, -0.0345, -0.163 | 0.060, -0.0098, -0.135 | – |
@@ -127,9 +127,14 @@ Contract notes:
   `right_hand_grip`, `left_hand_grip`, `sight_rear`, `sight_front`) are present
   in all three LODs and checked by `tools/ww1_art/validate_assets.py`.
 - `sight_rear`/`sight_front` share the same Y height (SMLE 0.0466 m, G98
-  0.050 m), so an ADS camera placed on the line `sight_rear -> sight_front`
+  0.0405 m), so an ADS camera placed on the line `sight_rear -> sight_front`
   looks through the rear notch with the front blade tip at the aim point. In
-  the probe, eye relief was 0.22 m at 52° FOV.
+  the probe, eye relief is 0.20 m at 48° FOV. For the revised G98 Lange Visier
+  the aim line runs 6.7 mm above the V-notch vertex (0.0338 m), 1.0 mm above
+  the slider shoulders (0.0395 m) and 0.5 mm above the front blade tip
+  (0.0400 m); the SMLE blade tip sits 0.6 mm below the socket line (0.0460 m
+  blade top vs 0.0466 m rear-sight shoulders). Both lines are verified clear
+  by the probe's automated sight-line ray test.
 - The G98 stripper clip is intentionally not a baked-in mesh: the internal
   magazine/floorplate is `Magazine`, and the 5-round charger clip should be a
   separate small prop spawned at the clip guide during reload (Feel Lab).
@@ -150,7 +155,7 @@ Reproducible scripted pipeline under `tools/ww1_art/`:
 | `ww1_glb.py` | Pure-stdlib GLB reader/writer; moves embedded bake textures out to relative `textures/*.png` URIs after export and rebuilds the binary chunk. |
 | `build_weapons.py` | Orchestrates each asset: build LOD0 geometry → shared 0-1 atlas unwrap/pack → 2K bake → 1K/512 downsample → decimated LOD1/world → GLB export → `manifest.json` and `PROVENANCE.md`. |
 | `validate_assets.py` | Pure-stdlib validation of budgets, node/socket contracts, bounds/orientation, material bindings, external texture references, PNG sizes and hashes. |
-| `render_probe.py` | Creates a temporary Godot 4.8 Forward+ project outside the repo, loads GLBs through `GLTFDocument`, renders the exact per-weapon shot manifest at a requested resolution, records per-shot content statistics (`probe_report.json`), validates missing/blank/parity checks (`--verify`), and composes 2560x1440 contact sheets through a Godot SubViewport (`--sheets`). |
+| `render_probe.py` | Creates a temporary Godot 4.8 Forward+ project outside the repo, loads GLBs through `GLTFDocument`, renders the exact per-weapon shot manifest at a requested resolution, records per-shot content statistics and the ADS sight-line/occlusion check (`probe_report.json`), validates missing/blank/parity checks (`--verify`), and composes 2560x1440 contact sheets through a Godot SubViewport (`--sheets`). |
 
 Modelling approach: real-world dimensions in metres with beveled/rounded forms
 (sharpen threshold 40°, bevel segments 2-3). SMLE features the short carbine-
@@ -160,10 +165,13 @@ detachable box magazine with pressed rib and floorplate, winged front sight,
 tangent leaf rear sight, walnut stock + upper handguard, leather sling with
 brass buckle/keepers and steel swivels. Gewehr 98 features the long rifle stock
 with semi-pistol grip, exposed barrel ahead of the short handguard, Lange
-Visier curved tangent rear sight (graded rails, sliding V-notch block, thumb
-wheels, roller), straight bolt handle with large ball knob, flag safety,
-stripper-clip guide, internal magazine with long steel floorplate, H-style
-bayonet lug nose cap, left-side sling through a buttstock slot. Mills No.5 has
+Visier low curved tangent ramp sight (thin curved leaf between slim rails with
+graduation ridges, low barrel-clamped base, small open V-notch slider at the
+rear, knurled thumb wheels both sides, small roller on slim cheeks, hinge pin),
+straight bolt handle with large ball knob, flag safety, stripper-clip guide,
+internal magazine with long steel floorplate, H-style bayonet lug nose cap,
+low tapered front-blade sight (3.0 mm tip, minimal protective wings), left-side
+sling through a buttstock slot. Mills No.5 has
 a cast-iron segmented body (5 x 8 raised panels over a domed core), brass
 filler top plug and base plug, hinged steel lever with thumb plate, and safety
 pin with split-ring pull.
@@ -225,6 +233,22 @@ Quality issues found and fixed during iteration (recorded for traceability):
     narrowed so the notch reads more cleanly from the shooter's eye. LOD0 tri
     counts are unchanged; SMLE LOD1/world decimation re-converged to 9,546 /
     2,520 tris and all manifests/hashes were regenerated.
+13. Revision 3 (blocking G98 ADS fix): the revision 2 Lange Visier still had a
+    29.5 mm tall slider wall and rails that enclosed the rear view, and the
+    curved leaf sat directly behind the V opening, so ADS read as a tall block
+    hiding the front sight. The G98 rear sight was redesigned as a low curved
+    tangent ramp: rear leaf top lowered from 0.056/0.050 m to 0.0338 m, small
+    13.6 x 10.7 x 20 mm slider with a 5.6 mm-wide open V-notch cut into its top
+    (no enclosing ring/ears/wall), slim 1.6 mm rails with graduation ridges,
+    low barrel-clamped base, knurled thumb wheels, rear roller and hinge pin.
+    The front sight was lowered from 0.050 m to a 0.0400 m tapered blade with
+    minimal wings (top 0.0338 m). Sockets moved to `sight_rear (0, 0.0405,
+    -0.234)` and `sight_front (0, 0.0405, -0.8956)` (0.0405 m sight line above
+    the bore). G98 LOD0 is now 29,928 tris (RearSight 7,504, FrontSight 732),
+    LOD1 10,178, world 2,668. The SMLE front blade top was lowered 0.6 mm
+    (0.0466 -> 0.0460 m) so the ray test clears it; SMLE sockets are unchanged.
+    ADS camera moved to 0.20 m eye relief at 48° FOV, and the probe now runs an
+    automated sight-line/occlusion check (see below).
 
 ## Provenance and licensing
 
@@ -279,7 +303,7 @@ Rifles (`smle_no1_mk3`, `gewehr_98`) share one composition-check shot set:
 | 3 | `three_quarter` | full product three-quarter product view, 30° FOV |
 | 4 | `closeup_action` | receiver / bolt / magazine / rear sight close-up, 28° FOV |
 | 5 | `hip` | first-person composition check: FOV 74°, `right_hand_grip` placed at camera + (0.152, -0.132, -0.242), pitch +2°, yaw +8.5°, roll -8.5°, `Sling` hidden; weapon fills lower-right with receiver, bolt, magazine, trigger guard and stock visible and muzzle near screen centre |
-| 6 | `ads` | iron-sight alignment check: FOV 52°, camera on the `sight_rear` -> `sight_front` line at 0.22 m eye relief, `Sling` hidden; rear notch/ears, front blade tip and receiver/barrel architecture visible against the mid-grey backdrop |
+| 6 | `ads` | iron-sight alignment check: FOV 48°, camera 0.20 m behind the rear sight on the `sight_rear` -> `sight_front` line (above the notch vertex), `Sling` hidden; open V-notch with front blade post centred and receiver/barrel/stock architecture visible below; validated by the automated sight-line/occlusion check |
 | 7 | `reload_bolt_open` | Bolt rotated +62° about Z and translated +0.085 m along +Z (lifted and retracted); right-rear three-quarter close-up |
 | 8 | `side_lod1` | LOD1 GLB + 1024/512 px maps, same right-profile camera |
 | 9 | `side_world` | world GLB + 512 px maps, same right-profile camera |
@@ -321,10 +345,45 @@ tools/ww1_art/render_probe.py --verify` re-checks both reports and every PNG on
 disk, proves 1600x900 and 1920x1080 shot sets are identical, and verifies the
 contact sheets.
 
+### Automated ADS sight-line / occlusion check
+
+For every rifle `ads` shot the probe collects all triangles of the visible LOD0
+mesh nodes in world space (hidden `Sling` excluded) and runs a Möller–Trumbore
+segment/triangle test along the aiming ray from the ADS camera eye through the
+rear sight socket and front sight socket to a target 0.45 m beyond the front
+sight. The result is printed as `SIGHTLINE|...`, stored in `probe_report.json`
+under `sightline`, and enforced by both the render run and `--verify`:
+
+- `clear = true` and `hits = 0` (no geometry blocks the ray through the rear
+  V-notch to and past the front blade);
+- both socket projections within 2 px of the screen centre (`align_px`, proving
+  the front blade is centred in the notch on the aim line — measured 0.0 px);
+- camera eye at least 0.10 m behind the rear sight (`behind_m`);
+- minimum line-of-sight clearance to nearby geometry >= 0.25 mm
+  (`clearance_mm`, the margin above the blade tip / notch shoulders);
+- reported front-blade width in screen pixels (`blade_px`) so the blade is a
+  visible post, not a sub-pixel sliver.
+
+| Resolution | Weapon | Clear | Hits | Clearance | Eye behind rear sight | Align error | Blade width | Tris tested |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| 1600x900 | `smle_no1_mk3` | true | 0 | 1.253 mm | 0.20 m | 0.0 px | 4.08 px | 509 |
+| 1600x900 | `gewehr_98` | true | 0 | 1.208 mm | 0.20 m | 0.0 px | 3.53 px | 3,840 |
+| 1920x1080 | `smle_no1_mk3` | true | 0 | 1.253 mm | 0.20 m | 0.0 px | 4.90 px | 509 |
+| 1920x1080 | `gewehr_98` | true | 0 | 1.208 mm | 0.20 m | 0.0 px | 4.23 px | 3,840 |
+
+Geometry context: the G98 aim ray (height 0.0405 m) passes 6.7 mm above the
+V-notch vertex (0.0338 m), 1.0 mm above the slider shoulders (0.0395 m) and
+0.5 mm above the front blade tip (0.0400 m); the SMLE ray (0.0466 m) passes
+0.6 mm above its front blade tip (0.0460 m) and through its open rear V-notch.
+`--verify` re-checks these stored sightline results in both resolution reports.
+(Residual risk: this is a geometric centimetre-scale studio check against the
+LOD0 render meshes; it does not simulate eye-box head movement, hand/arm
+geometry or mission lighting.)
+
 Measured probe statistics (1920x1080; std / foreground fraction):
-SMLE `side_right` 0.079/0.10, `hip` 0.048/0.06, `ads` 0.056/0.09,
-`closeup_action` 0.125/0.22; G98 `side_right` 0.077/0.09, `hip` 0.047/0.06,
-`ads` 0.056/0.08, `closeup_action` 0.115/0.20; Mills `side_right` 0.107/0.16,
+SMLE `side_right` 0.079/0.10, `hip` 0.047/0.06, `ads` 0.046/0.08,
+`closeup_action` 0.126/0.22; G98 `side_right` 0.075/0.09, `hip` 0.046/0.05,
+`ads` 0.060/0.10, `closeup_action` 0.113/0.20; Mills `side_right` 0.107/0.16,
 `inspect_close` 0.141/0.34, `lever_detail` 0.134/0.34, `pin_pulled` 0.123/0.23.
 `--verify` output: `VERIFY 1600x900: 27 pngs`, `VERIFY 1920x1080: 27 pngs`,
 `VERIFY parity: ... (9 shots x 3 weapons each = 27 per resolution, 54 PNGs)`,
@@ -341,13 +400,13 @@ accent, title + subtitle per sheet). Saved under
 | Sheet file | Content |
 |---|---|
 | `sheet_smle_no1_mk3.png` | all 9 SMLE shots in manifest order with labels, stats subtitle (26,752 tris LOD0, 1 material, 2048 px, British Commonwealth) |
-| `sheet_gewehr_98.png` | all 9 Gewehr 98 shots with labels and stats subtitle (25,836 tris LOD0, German Empire) |
+| `sheet_gewehr_98.png` | all 9 Gewehr 98 shots with labels and stats subtitle (29,928 tris LOD0, German Empire; ADS cell shows the revised open V-notch sight picture) |
 | `sheet_mills_no5.png` | all 9 Mills No.5 item-inspect shots (`side_*`, `three_quarter`, `inspect_close`, `inspect_held`, `lever_detail`, `pin_pulled`, `side_lod1`, `side_world`) |
 | `overview_all_weapons.png` | 3 weapons (columns) x 3 rows: `side_right`, `three_quarter`, action shot (`reload_bolt_open` for rifles, `pin_pulled` for Mills) |
 | `lod_compare.png` | 3 weapons (columns): LOD1 row, world row, and measured budget-check info cards (tris, material slots, texture px, package MB, node/socket lists) |
 
 `sheets/sheets_report.json` records each sheet's 2560x1440 size, byte count,
-SHA-256 and cell count (all 5 sheets ~0.46-0.95 MB, 9 cells each).
+SHA-256 and cell count (all 5 sheets ~0.45-0.95 MB, 9 cells each; `sheet_gewehr_98.png` 0.65 MB).
 
 ### Inspection findings (viewed at 1920x1080 and 1600x900)
 
@@ -360,21 +419,30 @@ SHA-256 and cell count (all 5 sheets ~0.46-0.95 MB, 9 cells each).
   identical at normal inspect distance; world LOD still reads as an SMLE but
   the magazine collapses toward a wedge and the trigger guard thins (visible
   in `side_world.png` and `lod_compare.png`).
-- **Gewehr 98**: long-rifle profile, Lange Visier curved sight, straight bolt
+- **Gewehr 98**: long-rifle profile, low curved Lange Visier tangent ramp
+  (thin curved leaf, slim graduated rails, barrel-clamped base, compact open
+  V-notch slider, knurled thumb wheels, roller, hinge pin), straight bolt
   handle, flag safety, internal-magazine floorplate, H-style bayonet lug and
-  left-side sling all read correctly. The reload pose (bolt raised/retracted)
-  is mechanically legible in `reload_bolt_open.png`. The upper handguard is
-  intentionally short with exposed barrel ahead, matching the long-rifle look.
+  left-side sling all read correctly. The revision 3 sight removes the tall
+  enclosed block of earlier revisions: from the side/three-quarter/closeup it
+  reads as a long low ramp with a small slider at the rear, and from another
+  angle the V-notch is cut into the top of the slider with open space through
+  it. The reload pose (bolt raised/retracted) is mechanically legible in
+  `reload_bolt_open.png`. The upper handguard is intentionally short with
+  exposed barrel ahead, matching the long-rifle look.
 - **Mills No.5**: 5 x 8 segmented cast-iron body, brass plugs, hinged lever
   and split-ring pin read as a Mills bomb; `inspect_close`, `inspect_held`,
   `lever_detail` and `pin_pulled` show the item as a complete, framed object
   (no empty grey fields); world LOD keeps the silhouette.
 - **Hip / ADS**: hip frames the rifle in the lower-right with receiver, bolt,
   magazine, trigger guard, stock and muzzle readable (sling hidden as planned
-  for first person). ADS shows the rear sight notch/leaf with the front blade
-  tip centred in it and receiver/barrel/stock architecture below, on the
-  lighter backdrop. After the revision 2 slimming pass, SMLE ears/leaf and G98
-  slider/rails read cleaner, though both sights remain stylised (see critique).
+  for first person). Rifle ADS (FOV 48, 0.20 m eye relief) now shows an open
+  sight picture: on the G98 the compact rear slider sits at upper-centre with
+  its V-notch cut into the top edge, the 3.0 mm front blade post is visibly
+  centred in the notch (4.2 px wide at 1920x1080) with sky above the shoulders
+  and receiver ring/bolt/stock/barrel filling the lower frame; on the SMLE the
+  slimmed leaf/ears frame its front blade post (4.9 px wide at 1920x1080).
+  Both pass the automated sight-line/occlusion check above.
 - **LODs**: LOD1 and world GLBs load through the same path and reference their
   own downsampled PNGs; no missing textures or node names.
 
@@ -398,12 +466,15 @@ usable as Gate 1 look-dev hero candidates, but they are **not yet at the
    smooth lofted walnut with good silhouettes but lack hand-cut wrist/comb
    nuance, sling-slot lining detail and wood-to-metal fit seams (visible
    intersections are hidden by overlap rather than inletting).
-3. **Lange Visier and SMLE rear sight are still stylised.** Both are
-   recognisable in profile and from behind, and revision 2 slimmed the SMLE
-   ears/leaf and G98 slider/rails, but the Lange Visier is still a simplified
-   curved rail + block rather than a faithful graduated tangent leaf, and the
-   SMLE rear sight remains a plain V-notch plate without the finer MkIII
-   tangent-leaf/windage detail close to the eye.
+3. **Lange Visier and SMLE rear sight are simplified.** After revision 3 the
+   G98 sight reads as a low curved tangent ramp with an open V-notch slider
+   and passes the ADS sight-line check, but it is still a stylised model: range
+   markings are simple raised ridges (no numerals or fine graduations), the
+   slider/leaf do not have separate animation pivots/nodes beyond `RearSight`,
+   and the sight leaf is a fixed modelled elevation rather than a multi-leaf
+   folding assembly. The SMLE rear sight remains a plain V-notch leaf/ear
+   assembly without the finer MkIII tangent-leaf/windage detail close to the
+   eye; its ADS is clear and readable but less distinctive than the real sight.
 4. **Brass is still slightly bright** on the Mills top plug in direct key
    light (reads more polished than tarnished field brass on the grenade);
    the rifle stock disc is acceptably muted.
@@ -444,7 +515,8 @@ usable as Gate 1 look-dev hero candidates, but they are **not yet at the
 - **Art polish before scaling**: high-poly/bake pass for stamped markings,
   checkering, knurling, sight graduations, cast-in grenade detail; authored
   wear layers (bolt-handle polish, muzzle carbon, grip wear); hand-built world
-  LODs or per-node decimation clamps; a more faithful Lange Visier leaf and
+  LODs or per-node decimation clamps; finer Lange Visier range markings and
+  separate slider/leaf animation or flip-up states if the Feel Lab needs them;
   finer SMLE rear-sight detail; leather sling drape/strips.
 - **Roster**: remaining slice weapons (Webley Mk VI, Luger P08, Lewis Gun,
   MG08/15, Stielhandgranate M1917, Pattern 1907 bayonet, trench club) reuse
@@ -476,10 +548,12 @@ python tools/ww1_art/render_probe.py --verify
 ```
 
 `validate_assets.py` reports `PASS weapon asset validation` with: SMLE
-LOD0/LOD1/world 26,752 / 9,546 / 2,520 tris, G98 25,836 / 10,186 / 2,676,
+LOD0/LOD1/world 26,752 / 9,546 / 2,520 tris, G98 29,928 / 10,178 / 2,668,
 Mills 8,116 / 4,198 / 1,498; 1 material slot per LOD; textures 2048/1024/512
 px for rifles and 1024/512/512 px for Mills; total package 31.00 MB.
 `render_probe.py --verify` reports `VERIFY PASS` (27 PNGs at 1600x900, 27 PNGs
 at 1920x1080, identical shot sets = 54 screenshots, 5 contact sheets at
-2560x1440). `python tools/dev.py verify` also passes after adding these
-scripts/assets.
+2560x1440, ADS sight-line clear for both rifles at both resolutions: SMLE
+hits=0 clearance 1.253 mm blade 4.08/4.90 px; G98 hits=0 clearance 1.208 mm
+blade 3.53/4.23 px). `python tools/dev.py verify` also passes after adding
+these scripts/assets.
