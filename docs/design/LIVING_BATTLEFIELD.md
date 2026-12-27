@@ -1,0 +1,214 @@
+# Living Two-Sided Battlefield & Sector Assault Missions
+
+**Status:** Implemented in the Godot 4.8 runtime (`game/src/rules/battlefield_rules.gd`,
+`game/src/ui/battlefield_runtime.gd`, `game/src/ui/mission.gd` integration hooks) and
+mission data (`game/data/missions.json`); covered by GDScript and Python tests, the
+headless ENet lobby/mission smokes, and a temporary Forward+ render probe. Manual
+reference-hardware performance profiling and manual co-op visual QA are still pending.
+
+## Goals
+
+- The shared 1 km map is an ongoing Allied-vs-German battle independent of the player:
+  every mission sector and the central crossroads has opposing squads fighting,
+  taking casualties, calling local replacements and contesting control even while the
+  player is far away or in another sector.
+- Mission enemies are a bounded, sector-local force rather than map-wide pursuers.
+- Each mission is one focused local assault followed by a branching extraction choice:
+  seize the position and leave immediately for the base reward, or stay and defend the
+  captured position against escalating counterattack waves for an honest bonus.
+
+## Persistent Battle Rules (`game/src/rules/battlefield_rules.gd`)
+
+Pure deterministic GDScript rules (`BattlefieldRules`, static functions over a state
+dictionary; no engine nodes, no wall-clock time, no randomness outside the seeded
+32-bit LCG stored in state).
+
+### Layout and forces
+
+- Hotspots: the four data-defined map sites (`village_outskirts`, `hill_strongpoint`,
+  `supply_depot`, `woodland_bridge`) plus `crossroads` from `maps.json`.
+- Each site hotspot has 2 Allied squads and 2 German squads (3 members each = 12
+  combatants per sector). `crossroads` also has 2 squads per faction (12 members).
+  Total: 5 hotspots, 20 squads, 60 combatants.
+- Sector combat radius is `clamp(site.radius * 0.38, 34, 72)` m (`crossroads` = 64 m).
+  Spawn/post ring points avoid site key anchors (9 m clearance), stay inside the map
+  bounds, and are deterministic for a seed.
+- Sector control starts as: mission site contested; the other sites alternate Allied /
+  German held (sorted by site id); crossroads contested.
+- Squads hold/patrol their post, assault toward the sector's inner objective ring when
+  their faction does not control the sector or their role is assault, and regroup with
+  local replacements 32 s after being wiped (population stays bounded at 60).
+- Vision range 46 m, fire range 34 m, preferred range 19 m, capture time 8 s,
+  squad morale drops on casualties and assault squads can withdraw when broken.
+- Fixed simulation substeps (`0.25 s`, max 4 per call). A shot event includes
+  `faction`, `from`, `to`, `hit`, `damage`, `killed`, `hotspot_id`; kill, reinforce and
+  sector control-flip events are also emitted for runtime FX/feed.
+
+### Determinism and snapshots
+
+- `build_initial_state(layout, seed)` is deterministic for the same layout + seed.
+- `step(state, delta)` returns events and mutates bounded state (60 members,
+  20 squads, 5 hotspots).
+- `snapshot(state)` / `apply_snapshot(state, snapshot)` are a full deterministic
+  round trip (tests assert identical state and identical continued simulation).
+- `net_snapshot(state)` / `apply_net_snapshot(state, net_snapshot)` send only mutable
+  hotspot and member fields for compact multiplayer replication.
+
+## Runtime Presentation and LOD (`game/src/ui/battlefield_runtime.gd`)
+
+- `BattlefieldRuntime` is a `Node3D` child named `Battlefield` under the mission scene.
+  Host/solo steps the rules; clients do not step and instead apply host snapshots.
+- Streaming/LOD: only hotspots within `205 m` of the local player (max 2 sectors,
+  max 24 actors) spawn lightweight rigged actors. Actors reuse the mission
+  `_build_character_visual` path, so on main they render the locally committed CC0
+  rigged GLB characters (`ally` tint for Allies, `enemy` tint for Germans;
+  `rifle_m24` vs `rifle_30cal`) with walk/run clip posing, root lean and
+  flinch/recoil; legacy modular procedural models remain the fallback if GLBs are
+  unavailable. They sit on sampled terrain height. Far sectors stay rules-only (no
+  actor nodes), and actor nodes are freed when a sector deactivates or when the
+  player moves far away.
+- World clearance: runtime visual targets/spawns pass through the host
+  `find_clear_actor_spawn` helper (mission static-obstacle zones) so ambient
+  actors resolve outside enterable buildings, solid props and colliders instead of
+  spawning inside world geometry; targets are re-resolved periodically. Combined
+  clearance coverage lives in `tests/unit/environment_assets_test.gd`
+  (`test_resolved_mission_spawns_clear_of_enterable_buildings_and_solids`).
+- Visible/audible feedback: muzzle flash timers, recoil, hit flinch, pooled tracer
+  streaks/muzzle puffs near the camera, capped battle corpses (max 14, oldest freed),
+  and rate-limited HUD event-feed messages such as "Allied squad engaging at
+  Sainte-Colombe Village", "German reserves commit at ...", or "Allied forces seize ...".
+  Ambient shot FX are rate-limited to 3 per tick within 135 m and skipped when the
+  mission is not in the scene tree (headless rules-only tests).
+- Obstacle fallback: actors follow rule positions with short physics ray probes
+  (1.05 m above terrain) against static bodies; they slide on collision normals, nudge
+  sideways while stuck, and fall back to the rules position after 4.5 s without
+  permanent sticking. Buildings are not pathfound with a NavMesh.
+- Ambient battle actors are intentionally outside `mission._enemies`: they never
+  count for objectives, are not targeted by player projectiles, cannot trigger
+  friendly fire, and do not damage players. They fight the opposing ambient faction
+  and provide the visible wider battle; the mission garrison/defense force is the
+  player-facing threat.
+
+## Mission Flow: Assault, Optional Defense, Extraction
+
+Each of the four missions in `game/data/missions.json` has:
+
+- `objective_template`: `["capture", "extract"]` (two objectives, no map-wide
+  eliminate objective).
+- `assault`: `label`, `position` (sector-local assault position), `radius`,
+  `leash_radius`, and `garrison_positions` (14 local defender points in the current
+  data; validator allows 8-24). `MissionLayout` resolves these into
+  `assault_position`, `assault_enabled`, `garrison_positions`,
+  `gameplay_objective_positions` (`[assault_position, extraction]`) and defense fields.
+- `defense`: `label`, `waves` (`[4, 5, 6]` = 15 counterattackers total over 3 waves),
+  `wave_delay_seconds` (4.0), and `bonus_xp_percent` (0.25 = +25%).
+
+### Seize the position
+
+- Mission spawns exactly the 14 assault defenders (`_garrison_enemy_indices`) at
+  the mission's `garrison_positions`; map `enemy_spawns` + `reinforcement_spawns`
+  remain cleared map anchors and become the local counterattack approach lanes.
+- The primary objective is `capture` at the assault position. Capturing is gated by
+  the local assault garrison: while any designated garrison defender is alive the HUD
+  prompt says "Clear the position garrison first (N left)" and hold-E progress does
+  not advance (also enforced by host `_host_complete_objective`).
+- Once the local garrison is cleared, holding E at the assault position for 3 s
+  completes the capture objective, unlocks extraction immediately, and switches the
+  optional defense phase from `locked` to `available`. No wave spawns automatically.
+- Defenders hold/patrol their local post and engage only within bounded aggro
+  (32-52 m vision-based) and within the assault position leash (default 58 m); they
+  do not chase across the map. Player gunfire alerts only enemies within 42 m for 9 s.
+- Counterattack wave enemies (`role = "counterattack"`) spawn at the local approach
+  lanes with a 76 m leash around the captured position and assault inward even when
+  the player is away; they engage the player within their aggro radius when close.
+
+### Branch A - extract immediately
+
+- After capture the `extract` objective is available at the site extraction pad.
+  Completing it and holding E to extract ends the mission with base rewards
+  (`120` mercenary XP per extracted survivor x contract/hard multipliers, `60` player
+  XP; specialization bonuses still apply). No defense bonus is applied.
+
+### Branch B - stay and defend (optional, host-authoritative)
+
+- While `available`, being near the captured position shows "Hold to defend position
+  (+25% XP bonus, optional)"; holding E for 1.2 s starts defense (offline directly,
+  co-op via client request -> host validation: sender alive, near the assault position,
+  capture complete). Defense cannot start before seizure.
+- Active defense spawns waves sequentially (`4`, `5`, `6` hostiles) from the local
+  approach lanes. When a wave is wiped the next wave spawns after `wave_delay_seconds`
+  (4 s). HUD shows the current wave/remaining hostiles and objective detail
+  "DEFENDING WAVE 1/3 - 4 HOSTILES".
+- Wiping the final wave sets phase `repelled`, marks `_defense_bonus_earned`, shows
+  "POSITION HELD | +25% XP BONUS", and from then on extraction applies the +25%
+  defense bonus to mercenary and player mission XP through the shared progression
+  rules (`bonus_xp_percent` parameter, Python/GDScript parity fixture cases).
+- Early extraction during `available` or active defense is allowed once the extract
+  objective is completed, but forfeits the bonus (`_earned_defense_bonus()` returns
+  0, UI warns "forfeits defense bonus"); rewards are base only.
+- Permadeath, downed/bleed-out/revive and failure rules are unchanged during defense.
+
+## Multiplayer Authority
+
+- Host/solo runs the authoritative battle rules (`_authority` true when offline or
+  host). Clients build the same deterministic initial layout but never step the rules;
+  they apply host snapshots.
+- Host `BattlefieldRuntime` broadcasts compact `net_snapshot` data at 4 Hz via
+  `@rpc("authority", "reliable") _net_battlefield_snapshot`, skipped while leaving the
+  scene. `mission._snapshot_payload()` includes `battlefield` (compact snapshot) and
+  `defense` (phase, wave index, wave enemy indices, wave delay, bonus/completed flags);
+  `_send_snapshot_to`/`_broadcast_snapshot`/`_apply_snapshot` carry both fields with
+  defaults for compatibility.
+- Enemy snapshot entries include `id`, `pos`, `role`, `home`, `leash_center` so a
+  client can reconstruct newly spawned counterattack enemies. Defense RPC
+  `_net_defense_state` reliably replicates start/wave/repel state and spawn specs.
+- Bonus application remains idempotent through `GameState.extract_all(bonus_percent)`
+  and `should_apply_mission_rewards` (repeated extraction never double-grants).
+
+## Tuning Summary
+
+| Item | Value |
+|------|-------|
+| Map hotspots | 4 sector sites + crossroads |
+| Ambient groups | 20 squads / 60 combatants (12 per hotspot) |
+| Ambient LOD | 205 m activation, max 2 sectors / 24 actors |
+| Mission garrison | 14 local defenders per mission (data-driven 8-24 validated) |
+| Garrison aggro / leash | 32-52 m aggro, 58 m assault-position leash |
+| Gunfire alert | 42 m radius, 9 s alert |
+| Counterattack waves | 3 waves of 4 / 5 / 6 (15 total), 4 s wave delay |
+| Counterattack leash | 76 m around captured position |
+| Defense accept hold | 1.2 s at captured position |
+| Defense bonus | +25% mission and player XP (data `bonus_xp_percent = 0.25`) |
+| Base reward | 120 merc XP / 60 player XP per extracted survivor (unchanged) |
+| Battle sim tick | 0.25 s fixed substep, seeded deterministic LCG |
+
+## Tests
+
+- `tests/unit/battlefield_test.gd`: two-faction sector spawns, seeded determinism,
+  autonomous casualties, multi-sector evolution, reinforcement/control flip, full and
+  compact snapshot round trips, LOD activation/deactivation/cleanup, client no-step,
+  corpse/actor caps.
+- `tests/unit/mission_assault_defense_test.gd`: 14-defender local garrison and
+  data-driven defense for all missions, capture gate, immediate-extract base rewards,
+  defense start gating, escalating waves/repel/bonus applied once, early-exit no bonus,
+  bounded aggro/leash/gunfire alert/counterattack advance, host snapshot round trip
+  into a client mission, HUD defense prompts/briefing, results bonus label.
+- `tests/unit/map_site_layout_test.gd`, `map_elevation_test.gd`,
+  `mission_realism_test.gd`, `mission_hud_test.gd`, `mission_rules_test.gd` updated
+  for the two-objective assault flow and 14-defender garrison.
+- Python `game/tests/integration/content/test_maps_missions_validation.py` covers the
+  new `assault`/`defense` schema validation; `game/tests/unit/core/test_mission_rewards.py`
+  and `tests/unit/progression_rules_test.gd` cover the shared bonus parity cases.
+- Headless ENet smokes (lobby and mission) pass with the new net fields.
+
+## Known Gaps / Future Work
+
+- Ambient battle actors use rigged GLBs with walk/run clips only (idle holds walk
+  frame 0; no aim/death clips), rule-driven positions and simple obstacle steering;
+  no NavMesh pathfinding, no ambient audio/SFX yet.
+- Ambient battle actors intentionally fight the opposing ambient faction only;
+  they do not attack players or damage the mission counterattack waves (the
+  mission garrison/waves remain the player-facing force). Ambient combatants also
+  cannot be targeted by player projectiles to preserve friendly fire disabled.
+- Manual 2-PC LAN defense/choice sync QA and reference-hardware performance profiling
+  of the LOD actor budget remain pending.

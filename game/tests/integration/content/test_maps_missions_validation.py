@@ -557,11 +557,46 @@ class TestMissionBindingValidation:
         with pytest.raises(ValidationFailedError):
             validate_missions(real_missions, maps=real_maps, enemies=real_enemies, eras=real_eras)
 
-    def test_cross_validation_objective_count_mismatch(self, real_missions, real_maps, real_enemies, real_eras):
-        site = _site(real_maps)
-        site["objectives"] = site["objectives"][:2]
+    def test_cross_validation_assault_and_defense_fields(self, real_missions, real_maps, real_enemies, real_eras):
+        # Assault garrison must be sizable and sector-bounded.
+        bad = copy.deepcopy(real_missions)
+        _mission(bad)["assault"]["garrison_positions"] = _mission(bad)["assault"]["garrison_positions"][:7]
         with pytest.raises(ValidationFailedError):
-            validate_missions(real_missions, maps=real_maps, enemies=real_enemies, eras=real_eras)
+            validate_missions(bad, maps=real_maps, enemies=real_enemies, eras=real_eras)
+        bad = copy.deepcopy(real_missions)
+        _mission(bad)["assault"]["garrison_positions"][0] = [900.0, 900.0]
+        with pytest.raises(ValidationFailedError):
+            validate_missions(bad, maps=real_maps, enemies=real_enemies, eras=real_eras)
+        bad = copy.deepcopy(real_missions)
+        _mission(bad)["assault"]["position"] = [900.0, 900.0]
+        with pytest.raises(ValidationFailedError):
+            validate_missions(bad, maps=real_maps, enemies=real_enemies, eras=real_eras)
+        bad = copy.deepcopy(real_missions)
+        _mission(bad)["assault"]["position"] = list(_map(real_maps)["water"]["pond"]["center"])
+        with pytest.raises(ValidationFailedError):
+            validate_missions(bad, maps=real_maps, enemies=real_enemies, eras=real_eras)
+        bad = copy.deepcopy(real_missions)
+        _mission(bad)["assault"]["radius"] = 0.0
+        with pytest.raises(ValidationFailedError):
+            validate_missions(bad, maps=real_maps, enemies=real_enemies, eras=real_eras)
+        bad = copy.deepcopy(real_missions)
+        del _mission(bad)["assault"]["label"]
+        with pytest.raises(ValidationFailedError):
+            validate_missions(bad, maps=real_maps, enemies=real_enemies, eras=real_eras)
+        # Optional defense waves/bonus validation.
+        for mutation in (
+            lambda m: m["defense"].__setitem__("waves", [4]),
+            lambda m: m["defense"].__setitem__("waves", ["4", 5, 6]),
+            lambda m: m["defense"].__setitem__("waves", [4, 5, 99]),
+            lambda m: m["defense"].__setitem__("bonus_xp_percent", 1.5),
+            lambda m: m["defense"].__setitem__("wave_delay_seconds", 0.0),
+            lambda m: m.__setitem__("assault", "bad"),
+            lambda m: m.__setitem__("defense", "bad"),
+        ):
+            bad = copy.deepcopy(real_missions)
+            mutation(_mission(bad))
+            with pytest.raises(ValidationFailedError):
+                validate_missions(bad, maps=real_maps, enemies=real_enemies, eras=real_eras)
 
     def test_cross_validation_too_many_enemies(self, real_missions, real_maps, real_enemies, real_eras):
         _mission(real_missions)["enemy_ids"] = ["german_soldier"] * 6

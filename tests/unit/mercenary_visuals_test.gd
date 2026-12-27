@@ -72,6 +72,7 @@ func test_appearance_material_tints_and_overrides() -> void:
 func test_ally_character_visual_uses_mercenary_appearance() -> void:
 	var mission: Variant = MissionScript.new()
 	var merc := MercenaryData.new("merc-visual-1", "support", "rare", 2)
+	merc.name = "Nolan Frost"
 	merc.uniform_palette = "slate"
 	merc.skin_tone = "fair"
 	merc.helmet_variant = "field_cap"
@@ -79,22 +80,39 @@ func test_ally_character_visual_uses_mercenary_appearance() -> void:
 	var visual: Dictionary = mission._build_character_visual(
 		mission, "ally", "pistol_1911", false, Vector3.ONE, 0.0, merc
 	)
-	assert_true(bool(visual.get("use_models", false)), "ally visual should use imported modular models")
+	assert_true(bool(visual.get("use_models", false)), "ally visual should use authored character models")
+	assert_true(bool(visual.get("rigged", false)), "ally visual should use the rigged GLB character")
 	var root := visual.get("root") as Node3D
 	assert_is_not_null(root)
-	var style_root := root.get_node_or_null("AppearanceStyle")
-	assert_is_not_null(style_root, "ally visual should have appearance attachments")
-	assert_is_not_null(style_root.get_node_or_null("Class_support"))
-	assert_is_not_null(style_root.get_node_or_null("Gear_medic_satchel"))
-	assert_is_not_null(style_root.get_node_or_null("Helmet_field_cap"))
+	assert_true(bool(root.get_meta("rigged_character", false)))
+	var actor := root.get_meta("character_actor") as CharacterActor
+	assert_is_not_null(actor)
+	if actor != null:
+		assert_true(actor.is_valid_actor())
+		assert_eq(actor.asset_id, CharacterAssetLibrary.mercenary_asset_for(merc))
+		assert_eq(actor.skeleton.get_bone_count(), CharacterAssetLibrary.BONE_COUNT)
+		assert_in_delta(actor.position.y, -0.80, 0.01, "ally feet align with the player capsule bottom")
+		assert_true(actor.get_clip_names().has("walk"))
+		var rig_mesh := actor.mesh_instance
+		assert_is_not_null(rig_mesh)
+		if rig_mesh != null:
+			var rig_mat := rig_mesh.get_surface_override_material(0) as StandardMaterial3D
+			assert_is_not_null(rig_mat)
+			if rig_mat != null:
+				assert_eq(rig_mat.albedo_color, CharacterAssetLibrary.identity_tint(merc))
+				assert_is_not_null(rig_mat.albedo_texture)
+				assert_is_not_null(rig_mat.normal_texture)
+				assert_is_not_null(rig_mat.roughness_texture)
 	var torso := visual.get("mesh") as MeshInstance3D
-	assert_eq(_find_override_color(torso, "uniform_ally"), IdentityRules.uniform_color("slate"))
-	assert_eq(_find_override_color(torso, "skin"), IdentityRules.skin_color("fair"))
-	assert_eq(_find_override_color(torso, "helmet_ally"), IdentityRules.helmet_color("field_cap", "slate"))
-	var arm_l := visual.get("arm_l") as MeshInstance3D
-	assert_eq(_find_override_color(arm_l, "sleeve_ally"), IdentityRules.uniform_color("slate"))
-	var leg_l := visual.get("leg_l") as MeshInstance3D
-	assert_eq(_find_override_color(leg_l, "uniform_ally_dark"), IdentityRules.uniform_dark_color("slate"))
+	assert_is_not_null(torso)
+	assert_eq(visual.get("torso"), torso)
+	assert_true((visual.get("legs", []) as Array).is_empty(), "rigged character drives limbs through the skeleton, not limb meshes")
+	assert_true((visual.get("arms", []) as Array).is_empty())
+	assert_is_not_null(root.get_node_or_null("Gun"))
+	assert_is_not_null(visual.get("muzzle"))
+	var flash_parts: Array = visual.get("flash_parts", [])
+	assert_eq(flash_parts.size(), 1)
+	assert_eq(flash_parts[0], torso)
 	mission.free()
 
 
@@ -127,6 +145,7 @@ func test_all_appearance_variants_create_named_attachments() -> void:
 func test_player_visual_uses_mercenary_model_style() -> void:
 	var mission: Variant = MissionScript.new()
 	var merc := MercenaryData.new("merc-player-1", "marksman", "uncommon", 3)
+	merc.name = "Cassian Thorne"
 	merc.uniform_palette = "forest"
 	merc.skin_tone = "tan"
 	merc.helmet_variant = "netted"
@@ -134,9 +153,13 @@ func test_player_visual_uses_mercenary_model_style() -> void:
 	var visual: Dictionary = mission._build_player_visual(mission, Color(0.3, 0.8, 0.4, 1.0), merc)
 	var mesh := visual.get("mesh") as Node3D
 	assert_is_not_null(mesh)
-	assert_is_not_null(mesh.find_child("AppearanceStyle", true, false))
-	var torso := mesh.find_child("ModelRoot", true, false)
-	assert_is_not_null(torso)
+	assert_is_not_null(mesh.find_child("ModelRoot", true, false))
+	var actor := mesh.find_child("CharacterRig", true, false) as CharacterActor
+	assert_is_not_null(actor)
+	if actor != null:
+		assert_true(actor.is_valid_actor())
+		assert_eq(actor.asset_id, CharacterAssetLibrary.mercenary_asset_for(merc))
+		assert_eq(actor.skeleton.get_bone_count(), CharacterAssetLibrary.BONE_COUNT)
 	var gun := visual.get("gun") as Node3D
 	assert_is_not_null(gun)
 	assert_greater(gun.get_child_count(), 0, "ally weapon model should match selected mercenary class")

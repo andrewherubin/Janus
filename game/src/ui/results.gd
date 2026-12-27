@@ -353,6 +353,9 @@ func _refresh_reward_labels(result: String, summary: Dictionary) -> void:
 			total_merc_xp,
 			total_player_xp,
 		]
+		var defense_bonus_pct := int(round(float(summary.get("bonus_xp_percent", 0.0)) * 100.0))
+		if defense_bonus_pct > 0:
+			_reward_summary_label.text += "\nDefense bonus: +%d%% mission XP earned." % defense_bonus_pct
 	else:
 		_reward_summary_label.text = "Rewards: none - %s deployments grant no mercenary XP, no player XP, and no level-ups." % outcome_text
 

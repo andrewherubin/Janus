@@ -89,13 +89,32 @@ not present yet (inline validators remain the schema).
     `weather` (`overcast_dawn`, `mud_rain`, `dusk_ember`, `misty_dawn`),
     `objective_descriptions` (if present: same length as template),
     `time_of_day`, `setting`
+  - Shipped assault-mission blocks (optional but used by all four missions):
+    - `assault`: object with non-empty `label` (>=4 chars), optional `position`
+      `[x, z]` (must be in map bounds, inside the site radius, clear of water),
+      optional `radius` (4..80), optional `leash_radius` (20..140), and
+      `garrison_positions` (list of 8..24 `[x, z]` points; with maps present
+      each point must be inside the site radius, in bounds, and clear of water).
+    - `defense`: object with `waves` (list of 2..4 integer wave sizes 1..12),
+      optional `wave_delay_seconds` (0.5..60), optional `bonus_xp_percent`
+      (0..1), optional non-empty `label`, and optional
+      `wave_spawn_positions` (2..16 points validated like garrison points).
   - Cross-validation: mission map/site must exist; mission era matches map era
-    and known eras; all enemy ids exist; objective count equals site
-    `objectives` length; `len(enemy_ids) <= len(site.enemy_spawns)`; weather
-    is valid; no two missions bind the same `(map_id, site_id)`; no two
-    missions share the same `(map_id, weather, objective_template, enemy_ids)`
-    combination. A legacy standalone mission with none of the new fields still
-    validates via `validate_missions(data)` when no maps are supplied.
+    and known eras; all enemy ids exist; `objective_template` is independent of
+    the site's 3 decorative/objective anchor list (missions use 2 gameplay
+    objectives `capture`, `extract` while sites keep 3 anchors for dressing);
+    `len(enemy_ids) <= len(site.enemy_spawns)`; weather is valid; no two
+    missions bind the same `(map_id, site_id)`; no two missions share the same
+    `(map_id, weather, objective_template, enemy_ids)` combination. A legacy
+    standalone mission with none of the new fields still validates via
+    `validate_missions(data)` when no maps are supplied.
+  - `MissionLayout` exposes `assault_enabled`, `assault_position`,
+    `assault_radius`, `garrison_positions`, `defense_waves`,
+    `defense_wave_delay`, `defense_bonus_percent`, `defense_wave_spawns`
+    (site enemy + reinforcement anchors), `assault_leash_radius`, and
+    `gameplay_objective_positions` (`[assault_position, extraction]`);
+    legacy fallback marks `assault_enabled = false`, uses site enemy spawns as
+    garrison and has no defense waves.
 
 Current WWII site/mission mapping:
 

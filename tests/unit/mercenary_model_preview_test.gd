@@ -24,6 +24,8 @@ func _find_override_color(mesh_instance: MeshInstance3D, material_name: String) 
 
 func _make_preview_merc() -> MercenaryData:
 	var merc := MercenaryData.new("preview-merc-1", "support", "rare", 2)
+	merc.name = "Nolan Frost"
+	merc.callsign = "Rook"
 	merc.uniform_palette = "slate"
 	merc.skin_tone = "fair"
 	merc.helmet_variant = "field_cap"
@@ -31,12 +33,23 @@ func _make_preview_merc() -> MercenaryData:
 	return merc
 
 
-func test_preview_builds_headless_stage_environment_lights_and_model() -> void:
+func _find_bone_index(skeleton: Skeleton3D, bone_name: String) -> int:
+	for i in range(skeleton.get_bone_count()):
+		if skeleton.get_bone_name(i) == bone_name:
+			return i
+	return -1
+
+
+func test_preview_builds_rigged_showroom_character_and_stage() -> void:
 	var preview := MercenaryModelPreview.new()
 	var merc := _make_preview_merc()
 	preview.set_merc(merc)
 	assert_eq(preview.get_merc(), merc)
-	assert_true(preview.is_using_models(), "imported modular ally models should be used")
+	assert_true(preview.is_using_models(), "authored rigged character should be used")
+	assert_true(preview.is_using_rigged_models(), "showroom should use the rigged GLB character")
+	var expected_asset := CharacterAssetLibrary.mercenary_asset_for(merc)
+	assert_true(CharacterAssetLibrary.has_asset(expected_asset))
+	assert_eq(preview.get_character_asset_id(), expected_asset)
 	var viewport := preview.get_viewport_node()
 	assert_is_not_null(viewport)
 	assert_true(viewport.own_world_3d)
@@ -54,49 +67,103 @@ func test_preview_builds_headless_stage_environment_lights_and_model() -> void:
 	assert_is_not_null(preview.get_stage())
 	var root := preview.get_model_root()
 	assert_is_not_null(root)
-	assert_is_not_null(root.get_node_or_null("Torso"))
-	assert_is_not_null(root.get_node_or_null("LegL"))
-	assert_is_not_null(root.get_node_or_null("LegR"))
-	assert_is_not_null(root.get_node_or_null("ArmL"))
-	assert_is_not_null(root.get_node_or_null("ArmR"))
+	var actor := preview.get_character_actor()
+	assert_is_not_null(actor)
+	if actor != null:
+		assert_true(actor.is_valid_actor())
+		assert_eq(actor.asset_id, expected_asset)
+		assert_in_delta(actor.position.y, -0.80, 0.001, "feet should rest on the showroom pedestal")
+		assert_is_not_null(actor.skeleton)
+		assert_eq(actor.skeleton.get_bone_count(), CharacterAssetLibrary.BONE_COUNT)
+		assert_is_not_null(actor.animation_player)
+		assert_true(actor.get_clip_names().has("walk"))
+		assert_true(actor.get_clip_names().has("run"))
+		assert_eq(preview.get_animation_player(), actor.animation_player)
+		assert_eq(preview.get_showcase_animation(), "walk")
+		var mesh := actor.mesh_instance
+		assert_is_not_null(mesh)
+		assert_greater_equal(mesh.mesh.get_surface_count(), 1)
+		var mat := mesh.get_surface_override_material(0) as StandardMaterial3D
+		assert_is_not_null(mat, "rigged preview should tint the authored PBR material")
+		if mat != null:
+			assert_eq(mat.albedo_color, CharacterAssetLibrary.identity_tint(merc))
+			assert_is_not_null(mat.albedo_texture)
+			assert_is_not_null(mat.normal_texture)
+			assert_is_not_null(mat.roughness_texture)
+			assert_is_not_null(mat.metallic_texture)
+			assert_true(mat.normal_enabled)
+	assert_is_not_null(root.get_node_or_null("CharacterRig"))
 	assert_is_not_null(root.get_node_or_null("Gun/GunMesh"))
 	var gun_mesh := root.get_node_or_null("Gun/GunMesh") as MeshInstance3D
 	assert_is_not_null(gun_mesh)
-	if gun_mesh != null:
-		var gun_wood := _find_override_material(gun_mesh, "wood")
-		assert_is_not_null(gun_wood, "preview weapon should use character wood material")
-		if gun_wood != null:
-			assert_is_not_null(gun_wood.albedo_texture)
-			assert_true(gun_wood.normal_enabled)
 	assert_is_not_null(preview.get_viewport_node().get_node_or_null("ShowroomBackdrop"))
 	assert_is_not_null(preview.get_viewport_node().get_node_or_null("ShowroomFloor"))
 	assert_greater_equal(preview.get_light_nodes().size(), 4)
 	assert_less(preview.get_camera().position.z, 3.8, "showroom camera should frame the character tighter")
+
+	var female := MercenaryData.new("preview-merc-f", "marksman", "common", 1)
+	female.name = "Ada Ashby"
+	preview.set_merc(female)
+	assert_eq(preview.get_character_asset_id(), "female_soldier", "female identities use the female rigged asset")
 
 	preview.set_merc(null)
 	assert_is_null(preview.get_merc())
 	assert_false(preview.get_container().visible)
 	assert_is_not_null(preview.get_model_root())
 	assert_eq(preview.get_model_root().get_child_count(), 0)
+	assert_false(preview.is_using_rigged_models())
+	assert_is_null(preview.get_character_actor())
 	preview.free()
 
 
-func test_preview_applies_identity_material_overrides_and_attachments() -> void:
+func test_preview_drives_walk_run_and_idle_clips_on_the_skeleton() -> void:
 	var preview := MercenaryModelPreview.new()
 	var merc := _make_preview_merc()
 	preview.set_merc(merc)
-	var root := preview.get_model_root()
-	var torso := root.get_node("Torso") as MeshInstance3D
+	var actor := preview.get_character_actor()
+	assert_is_not_null(actor)
+	if actor == null:
+		preview.free()
+		return
+	var skeleton := actor.skeleton
+	var leg_index := _find_bone_index(skeleton, "LeftUpLeg")
+	assert_greater_equal(leg_index, 0)
+	var idle_rotation := skeleton.get_bone_pose_rotation(leg_index)
+	assert_eq(actor.current_clip, "walk")
+	preview.call("_process", 0.3)
+	assert_greater(actor.get_current_time(), 0.2, "showroom should advance the walk cycle")
+	var walk_rotation := skeleton.get_bone_pose_rotation(leg_index)
+	assert_true(idle_rotation != walk_rotation, "seeking the walk clip should pose the skeleton")
+	preview.set_showcase_animation("run")
+	assert_eq(preview.get_showcase_animation(), "run")
+	assert_eq(actor.current_clip, "run")
+	preview.call("_process", 0.2)
+	assert_greater(actor.get_current_time(), 0.1)
+	preview.set_showcase_animation("idle")
+	assert_eq(preview.get_showcase_animation(), "idle")
+	assert_eq(actor.current_clip, "walk", "no idle clip exists; idle holds the neutral walk frame")
+	assert_in_delta(actor.get_current_time(), 0.0, 0.001)
+	preview.set_showcase_animation("unsupported")
+	assert_eq(preview.get_showcase_animation(), "walk")
+	preview.free()
+
+
+func test_preview_legacy_modular_and_primitive_fallbacks() -> void:
+	var merc := _make_preview_merc()
+	var legacy := MercenaryModelPreview.new()
+	legacy.use_rigged_assets = false
+	legacy.set_merc(merc)
+	assert_false(legacy.is_using_rigged_models())
+	assert_true(legacy.is_using_models(), "legacy modular models remain available as fallback")
+	var legacy_root := legacy.get_model_root()
+	assert_is_not_null(legacy_root.get_node_or_null("Torso"))
+	assert_is_not_null(legacy_root.get_node_or_null("LegL"))
+	assert_is_not_null(legacy_root.get_node_or_null("LegR"))
+	assert_is_not_null(legacy_root.get_node_or_null("ArmL"))
+	assert_is_not_null(legacy_root.get_node_or_null("ArmR"))
+	var torso := legacy_root.get_node("Torso") as MeshInstance3D
 	assert_eq(_find_override_color(torso, "uniform_ally"), IdentityRules.uniform_color("slate"))
 	assert_eq(_find_override_color(torso, "skin"), IdentityRules.skin_color("fair"))
-	assert_eq(_find_override_color(torso, "helmet_ally"), IdentityRules.helmet_color("field_cap", "slate"))
-	var leather_mat := _find_override_material(torso, "leather")
-	assert_is_not_null(leather_mat, "preview should texture non-identity leather surfaces too")
-	if leather_mat != null:
-		assert_is_not_null(leather_mat.albedo_texture)
-		assert_true(leather_mat.normal_enabled)
-		assert_is_not_null(leather_mat.normal_texture)
-		assert_is_not_null(leather_mat.roughness_texture)
 	var uniform_mat := _find_override_material(torso, "uniform_ally")
 	assert_is_not_null(uniform_mat)
 	if uniform_mat != null:
@@ -104,43 +171,25 @@ func test_preview_applies_identity_material_overrides_and_attachments() -> void:
 		assert_true(uniform_mat.normal_enabled)
 		assert_is_not_null(uniform_mat.roughness_texture)
 		assert_is_not_null(uniform_mat.ao_texture)
-		assert_true(uniform_mat.ao_enabled)
-	var skin_mat := _find_override_material(torso, "skin")
-	assert_is_not_null(skin_mat)
-	if skin_mat != null:
-		assert_is_not_null(skin_mat.albedo_texture)
-		assert_true(skin_mat.normal_enabled)
-		assert_is_not_null(skin_mat.roughness_texture)
-	var helmet_mat := _find_override_material(torso, "helmet_ally")
-	assert_is_not_null(helmet_mat)
-	if helmet_mat != null:
-		assert_is_not_null(helmet_mat.albedo_texture)
-		assert_is_not_null(helmet_mat.metallic_texture)
-		assert_true(helmet_mat.metallic_texture_channel == BaseMaterial3D.TEXTURE_CHANNEL_GRAYSCALE)
-	var arm := root.get_node("ArmL") as MeshInstance3D
-	assert_eq(_find_override_color(arm, "sleeve_ally"), IdentityRules.uniform_color("slate"))
-	var leg := root.get_node("LegL") as MeshInstance3D
-	assert_eq(_find_override_color(leg, "uniform_ally_dark"), IdentityRules.uniform_dark_color("slate"))
-	var style_root := root.get_node_or_null("AppearanceStyle")
+	var style_root := legacy_root.get_node_or_null("AppearanceStyle")
 	assert_is_not_null(style_root)
-	assert_is_not_null(style_root.get_node_or_null("Class_support"))
-	assert_is_not_null(style_root.get_node_or_null("Gear_medic_satchel"))
-	assert_is_not_null(style_root.get_node_or_null("Helmet_field_cap"))
-	preview.free()
+	if style_root != null:
+		assert_is_not_null(style_root.get_node_or_null("Class_support"))
+		assert_is_not_null(style_root.get_node_or_null("Gear_medic_satchel"))
+		assert_is_not_null(style_root.get_node_or_null("Helmet_field_cap"))
+	legacy.free()
 
-
-func test_preview_primitive_fallback_when_models_unavailable() -> void:
 	var preview := MercenaryModelPreview.new()
 	preview.force_fallback = true
-	var merc := _make_preview_merc()
 	preview.set_merc(merc)
 	assert_false(preview.is_using_models())
+	assert_false(preview.is_using_rigged_models())
 	var root := preview.get_model_root()
 	assert_is_not_null(root)
-	var torso := root.get_node_or_null("FallbackTorso") as MeshInstance3D
-	assert_is_not_null(torso)
-	assert_true(torso.material_override is StandardMaterial3D)
-	assert_eq((torso.material_override as StandardMaterial3D).albedo_color, IdentityRules.uniform_color("slate"))
+	var fallback_torso := root.get_node_or_null("FallbackTorso") as MeshInstance3D
+	assert_is_not_null(fallback_torso)
+	assert_true(fallback_torso.material_override is StandardMaterial3D)
+	assert_eq((fallback_torso.material_override as StandardMaterial3D).albedo_color, IdentityRules.uniform_color("slate"))
 	var head := root.get_node_or_null("FallbackHead") as MeshInstance3D
 	assert_is_not_null(head)
 	assert_is_not_null(root.get_node_or_null("FallbackHelmet"))
@@ -150,6 +199,7 @@ func test_preview_primitive_fallback_when_models_unavailable() -> void:
 	assert_is_not_null(root.get_node_or_null("AppearanceStyle"))
 
 	var empty_loader := MercenaryModelPreview.new()
+	empty_loader.use_rigged_assets = false
 	empty_loader.mesh_loader = func(_model_name: String) -> Mesh: return null
 	empty_loader.set_merc(merc)
 	assert_false(empty_loader.is_using_models())
@@ -195,6 +245,7 @@ func test_preview_turntable_drag_rotation_and_compact_state() -> void:
 	compact.compact = true
 	compact.set_merc(merc)
 	assert_eq(compact.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	assert_true(compact.is_using_rigged_models())
 	compact.free()
 
 

@@ -114,25 +114,33 @@ Rules:
 
 ## Character Direction
 
-*(Coordinated with the parallel character workstream `feat/realistic-cc0-character-rigs`;
-append character-specific asset notes here rather than forking the palette.)*
+Implemented via the locally committed CC0 rigged character pass (see
+`docs/design/CHARACTER_ASSETS.md` for hashes, licenses and provenance):
 
-- Characters are grounded time-traveling mercenaries, not WWII-only figures:
-  base bodies/faces/hands and neutral gear should be reusable across eras;
-  WWII-specific uniform/helmet/kit layers are dressing that can be swapped for
-  other eras without changing the base anatomy or art language.
-- Realistic proportions, believable faces/hands/gear at gameplay and showroom
-  distance (CC0 rigged/scanned character assets when integrated, or the
-  highest-fidelity local generated fallback), with PBR skin/fabric/leather/
-  metal response and weather wetness.
-- Restricted palette matching this document: muted olive/khaki/field green,
-  worn leather, canvas, dark painted steel, muted skin tones, restrained
-  brass/rust accents. No cartoon proportions, neon trim or plastic shading.
-- Showroom lighting should match the overcast key/cool fill/rim + filmic
-  tonemap language of the mission so character and landscape read as one
-  product.
-- Do not bake WWII-specific symbols/text into the reusable character base or
-  the shared landscape base; era/faction dressing remains a separate layer.
+- Base characters are **not WWII-locked**: Janus mercenaries are time
+  travelers from the future, so the base cast is neutral / futuristic /
+  modern tactical CC0 rigged GLBs (`game/assets/characters/`: `man_base`,
+  `woman_base`, `cyberpunk_merc`, `modern_soldier`, `female_soldier`,
+  `sci_fi_soldier`) on a shared 24-bone skeleton.
+- V1 WWII missions reuse those era-agnostic bases with muted olive/field-grey
+  palette washes (`ERA_OVERLAYS.wwii`), period weapon models, and future era
+  outfit/gear overlays on the shared skeleton instead of baking a WWII-only
+  body. Full WWII outfit meshes remain a future layer.
+- Materials use the authored 2K PBR maps (base color, normal, metallic-
+  roughness) with subtle identity palette washes, weather wetness gloss and
+  restrained enemy/officer tints; legacy modular/primitive fallbacks remain
+  for missing assets.
+- Showroom lighting matches the overcast world target: soft neutral-warm key,
+  cool fill, warm and cool rims, filmic tonemap, SSAO, muted olive/slate
+  backdrop and pedestal with a subdued brass rim.
+- Actual Forward+ renders read as grounded, semi-realistic game-scale
+  characters (a major step beyond the old blocky primitives, but not
+  PUBG/AAA photoreal yet). Only `walk`/`run` clips exist (idle holds the
+  neutral walk frame), weapons are hip/root-held rather than bone-socketed,
+  and aim/shoot/death clips, hand-bone sockets and corpse upgrades remain
+  future work.
+- No WWII-specific symbols/text baked into the reusable character base or the
+  shared landscape base; era/faction dressing stays a separate layer.
 
 ## Asset Governance
 

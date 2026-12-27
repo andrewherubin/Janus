@@ -9,9 +9,8 @@ const MAX_OBJECTIVES: int = 3
 
 static func default_objectives(contract_id: String) -> Array[ObjectiveData]:
 	return [
-		ObjectiveData.new("%s_obj_1" % contract_id, "capture", "Capture the objective"),
-		ObjectiveData.new("%s_obj_2" % contract_id, "eliminate", "Eliminate enemy leaders"),
-		ObjectiveData.new("%s_obj_3" % contract_id, "extract", "Reach extraction"),
+		ObjectiveData.new("%s_obj_1" % contract_id, "capture", "Seize the objective"),
+		ObjectiveData.new("%s_obj_2" % contract_id, "extract", "Reach extraction"),
 	]
 
 

@@ -173,12 +173,15 @@ static func calculate_mission_rewards(
 	outcome: String,
 	reward_multiplier: float = 1.0,
 	is_hard: bool = false,
-	player_xp: int = 0
+	player_xp: int = 0,
+	bonus_xp_percent: float = 0.0
 ) -> Dictionary:
 	var xp_before := maxi(0, player_xp)
 	var level_before := player_level_for_xp(xp_before)
 	var multiplier := maxf(0.0, reward_multiplier)
 	var hard_bonus := HARD_MISSION_BONUS if is_hard else 1.0
+	var bonus_percent := maxf(0.0, bonus_xp_percent)
+	var defense_bonus_multiplier := 1.0 + bonus_percent
 	var combined := multiplier * hard_bonus
 
 	var extracted_count := 0
@@ -207,10 +210,10 @@ static func calculate_mission_rewards(
 
 	var merc_base_xp := 0
 	if mission_factor > 0.0:
-		merc_base_xp = int(floor(float(BASE_MISSION_XP) * combined * mission_factor))
+		merc_base_xp = int(floor(float(BASE_MISSION_XP) * combined * mission_factor * defense_bonus_multiplier))
 	var player_gain := 0
 	if player_factor > 0.0:
-		player_gain = int(floor(float(BASE_PLAYER_XP) * combined * player_factor))
+		player_gain = int(floor(float(BASE_PLAYER_XP) * combined * player_factor * defense_bonus_multiplier))
 
 	var entries: Array = []
 	var total_merc_xp := 0
@@ -220,10 +223,10 @@ static func calculate_mission_rewards(
 		var merc_xp_before := merc.xp
 		var merc_level_before := merc.level
 		var extracted := merc.state == "extracted"
-		var bonus_percent := specialization_xp_bonus_percent(merc.class_type, merc_level_before)
+		var bonus_percent_spec := specialization_xp_bonus_percent(merc.class_type, merc_level_before)
 		var gained := 0
 		if rewarded and extracted and merc_base_xp > 0:
-			gained = int(floor(float(merc_base_xp * (100 + bonus_percent)) / 100.0))
+			gained = int(floor(float(merc_base_xp * (100 + bonus_percent_spec)) / 100.0))
 		var merc_xp_after := merc_xp_before + gained
 		var merc_level_after := merc_level_before
 		while merc_xp_after >= total_xp_for_level(merc_level_after + 1):
@@ -250,7 +253,7 @@ static func calculate_mission_rewards(
 			"level_before": merc_level_before,
 			"level_after": merc_level_after,
 			"leveled_up": merc_level_after > merc_level_before,
-			"specialization_bonus_percent": bonus_percent,
+			"specialization_bonus_percent": bonus_percent_spec,
 			"unlocked_specializations": get_unlocked_specializations(
 				merc.class_type, merc_level_after
 			),
@@ -267,6 +270,9 @@ static func calculate_mission_rewards(
 		"is_hard": is_hard,
 		"hard_bonus": hard_bonus,
 		"combined_multiplier": combined,
+		"bonus_xp_percent": bonus_percent,
+		"bonus_multiplier": defense_bonus_multiplier,
+		"defense_bonus_applied": bonus_percent > 0.0,
 		"mission_factor": mission_factor,
 		"player_factor": player_factor,
 		"extracted_count": extracted_count,
@@ -291,10 +297,11 @@ static func apply_mission_rewards(
 	outcome: String,
 	reward_multiplier: float = 1.0,
 	is_hard: bool = false,
-	player_xp: int = 0
+	player_xp: int = 0,
+	bonus_xp_percent: float = 0.0
 ) -> Dictionary:
 	var breakdown := calculate_mission_rewards(
-		mercenaries, outcome, reward_multiplier, is_hard, player_xp
+		mercenaries, outcome, reward_multiplier, is_hard, player_xp, bonus_xp_percent
 	)
 	var entries: Array = breakdown.get("mercenaries", [])
 	for index in range(mercenaries.size()):

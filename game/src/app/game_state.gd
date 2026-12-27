@@ -208,7 +208,7 @@ func can_extract() -> bool:
 	return false
 
 
-func extract_all() -> String:
+func extract_all(bonus_xp_percent: float = 0.0) -> String:
 	if not ProgressionRules.should_apply_mission_rewards(mission_started, mission_reward_claimed):
 		return last_result
 	for merc in roster:
@@ -219,7 +219,8 @@ func extract_all() -> String:
 		else:
 			merc.state = "active"
 	last_result = MissionRules.determine_end_state(roster)
-	var rewards := _apply_mission_reward_outcome(last_result)
+	var bonus_percent := clampf(bonus_xp_percent, 0.0, 1.0)
+	var rewards := _apply_mission_reward_outcome(last_result, bonus_percent)
 	_apply_permadeath()
 	mission_started = false
 	mission_reward_claimed = true
@@ -227,6 +228,7 @@ func extract_all() -> String:
 		"result": last_result,
 		"roster_size": roster.size(),
 		"rewards": rewards.duplicate(true),
+		"bonus_xp_percent": bonus_percent,
 	})
 	save()
 	return last_result
@@ -270,14 +272,14 @@ func fail_mission() -> String:
 	return last_result
 
 
-func _apply_mission_reward_outcome(outcome: String) -> Dictionary:
+func _apply_mission_reward_outcome(outcome: String, bonus_xp_percent: float = 0.0) -> Dictionary:
 	var multiplier := 1.0
 	var is_hard := false
 	if active_contract != null:
 		multiplier = float(active_contract.reward_multiplier)
 		is_hard = bool(active_contract.is_hard)
 	var breakdown: Dictionary = ProgressionRules.apply_mission_rewards(
-		roster, outcome, multiplier, is_hard, player_xp
+		roster, outcome, multiplier, is_hard, player_xp, bonus_xp_percent
 	)
 	player_xp = int(breakdown.get("player_xp_after", player_xp))
 	player_level = int(breakdown.get("player_level_after", player_level))

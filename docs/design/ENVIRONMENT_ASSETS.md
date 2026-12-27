@@ -218,3 +218,18 @@ terrain flatness and existing static obstacles including scatter colliders):
 - Manual full-mission GPU performance profiling on the reference GTX 1070 Ti
   (all four sectors streamed, peak battle FX) and manual UI/visual QA remain
   pending; only local Forward+ smoke screenshots/probes were run.
+
+## Combined Battlefield and Character Integration (2026-12-26)
+
+- The environment pass is merged with the rigged-character and living-battlefield
+  passes. Mission and ambient battlefield actors render rigged `CharacterActor`
+  visuals through `_build_character_visual`; legacy modular characters remain the
+  fallback.
+- World buildings/props stay physically real for all systems: player/enemy capsules
+  and projectile/LOS raycasts use static layer 1, and garrison/ambient actor spawn
+  points are resolved through `mission.find_clear_actor_spawn` so they cannot
+  materialize inside an enterable building or solid prop. The combined clearance
+  guard is `test_resolved_mission_spawns_clear_of_enterable_buildings_and_solids`
+  in `tests/unit/environment_assets_test.gd`.
+- Combined main verification: GDScript 338 tests / 38 files; Python 573 tests;
+  branch coverage gate passes (>=95%).

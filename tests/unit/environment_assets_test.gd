@@ -5,6 +5,7 @@ extends "res://tests/framework/test_case.gd"
 
 const MissionScript = preload("res://game/src/ui/mission.gd")
 const WorldAssetLibraryScript = preload("res://game/src/ui/world_asset_library.gd")
+const BattlefieldRulesScript = preload("res://game/src/rules/battlefield_rules.gd")
 
 const MISSION_IDS: Array[String] = [
 	"wwii_patrol", "wwii_strongpoint", "wwii_supply_raid", "wwii_woodland_ambush",
@@ -431,3 +432,54 @@ func test_physics_colliders_cover_walls_props_and_doorway_clearance() -> void:
 				break
 	assert_true(furniture_hit, "interior furniture should carry real collider boxes")
 	mission.free()
+
+
+func _spawn_in_building(building: Dictionary, p: Vector3, margin: float = 0.35) -> bool:
+	var bpos: Vector3 = building["pos"]
+	var yaw := float(building.get("yaw", 0.0))
+	var local := Vector3(p.x - bpos.x, 0.0, p.z - bpos.z).rotated(Vector3.UP, -yaw)
+	var hw := float(building.get("width", 6.0)) * 0.5 + margin
+	var hd := float(building.get("depth", 5.0)) * 0.5 + margin
+	return absf(local.x) <= hw and absf(local.z) <= hd
+
+
+func _spawn_in_solid(record: Dictionary, p: Vector3, margin: float = 0.2) -> bool:
+	var cpos: Vector3 = record["position"]
+	var shape: Dictionary = record["shape"]
+	var dx := absf(p.x - cpos.x)
+	var dz := absf(p.z - cpos.z)
+	if str(shape.get("type", "box")) == "cylinder":
+		var r := float(shape.get("radius", 0.3)) + margin
+		return Vector2(dx, dz).length() <= r
+	var size: Vector3 = shape.get("size", Vector3(0.5, 0.5, 0.5))
+	return dx <= size.x * 0.5 + margin and dz <= size.z * 0.5 + margin
+
+
+func test_resolved_mission_spawns_clear_of_enterable_buildings_and_solids() -> void:
+	for mission_id in MISSION_IDS:
+		var mission: Variant = _new_mission(str(mission_id))
+		mission._build_world()
+		var layout: Dictionary = mission._ensure_layout()
+		var points: Array = []
+		for raw in layout.get("garrison_positions", []):
+			points.append([raw, 0, "garrison"])
+		points.append([layout.get("assault_position", Vector3.ZERO), 1, "assault"])
+		var battle_state := BattlefieldRulesScript.build_initial_state(layout, 1337)
+		for raw_member in battle_state.get("members", []):
+			var member: Dictionary = raw_member
+			points.append([member.get("pos", Vector3.ZERO), int(member.get("id", 0)), "ambient"])
+		for item in points:
+			var raw_point: Vector3 = item[0]
+			var member_id := int(item[1])
+			var resolved: Vector3 = mission.find_clear_actor_spawn(raw_point, member_id, 0.62)
+			for raw_building in mission._enterable_buildings:
+				assert_false(
+					_spawn_in_building(raw_building, resolved),
+					"%s %s spawn should resolve clear of enterable buildings" % [str(mission_id), str(item[2])]
+				)
+			for raw_solid in mission._env_scatter_colliders:
+				assert_false(
+					_spawn_in_solid(raw_solid, resolved),
+					"%s %s spawn should resolve clear of solid props" % [str(mission_id), str(item[2])]
+				)
+		mission.free()

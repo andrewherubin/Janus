@@ -186,8 +186,8 @@ func _drive_host_mission(mission: Node) -> void:
 		print("NET_SMOKE obj=%s kind=%s completed=%s" % [str(obj.id), str(obj.kind), str(obj.is_completed())])
 		if obj.is_completed():
 			continue
-		if obj.kind == "eliminate":
-			# kill enemies via host RPC path
+		if obj.kind == "eliminate" or obj.kind == "capture":
+			# clear the designated mission force / local garrison via host damage path
 			var enemies = mission._enemies if "_enemies" in mission else []
 			for enemy in enemies:
 				if not is_instance_valid(mission) or not GameState.mission_started:

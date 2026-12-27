@@ -619,6 +619,7 @@ def validate_missions(
                     raise ValidationFailedError(f"{label} references unknown enemy {enemy_id!r}")
         if eras is not None and mission.get("era") not in eras:
             raise ValidationFailedError(f"{label} references unknown era {mission.get('era')!r}")
+        site_def: Optional[Dict[str, Any]] = None
         if maps is not None:
             if not isinstance(map_id, str) or not map_id or not isinstance(site_id, str) or not site_id:
                 raise ValidationFailedError(f"{label} must bind map_id and site_id")
@@ -632,8 +633,6 @@ def validate_missions(
                 raise ValidationFailedError(f"{label} era does not match map era")
             if weather is None or not isinstance(weather, str) or weather not in WEATHER_PRESET_IDS:
                 raise ValidationFailedError(f"{label} must bind a valid weather preset")
-            if len(site_def.get("objectives", [])) != len(template):
-                raise ValidationFailedError(f"{label} objective count does not match site objectives")
             if len(enemy_ids) > len(site_def.get("enemy_spawns", [])):
                 raise ValidationFailedError(f"{label} has more enemies than site spawn anchors")
             site_key = (map_id, site_id)
@@ -642,10 +641,124 @@ def validate_missions(
                     f"{label} reuses site {site_id!r} already bound by {bound_sites[site_key]!r}"
                 )
             bound_sites[site_key] = mission_id
+        _validate_mission_assault(label, mission, site_def, _map_for_site(maps, site_id) if maps is not None else None)
+        _validate_mission_defense(label, mission, site_def, _map_for_site(maps, site_id) if maps is not None else None)
+        if maps is not None:
             composition = (map_id, weather, tuple(template), tuple(enemy_ids))
             if composition in compositions:
                 raise ValidationFailedError(f"{label} duplicates another mission composition")
             compositions[composition] = mission_id
+
+
+def _map_for_site(maps: Optional[Dict[str, Any]], site_id: Any) -> Optional[Dict[str, Any]]:
+    if not isinstance(maps, dict) or not isinstance(site_id, str) or not site_id:
+        return None
+    for map_def in maps.values():
+        if not isinstance(map_def, dict):
+            continue
+        sites = map_def.get("sites")
+        if isinstance(sites, dict) and site_id in sites:
+            return map_def
+    return None
+
+
+def _validate_site_point_list(
+    points: Any,
+    label: str,
+    site_def: Optional[Dict[str, Any]],
+    map_def: Optional[Dict[str, Any]],
+    minimum: int,
+    maximum: int,
+) -> None:
+    if not isinstance(points, list) or len(points) < minimum or len(points) > maximum:
+        raise ValidationFailedError(f"{label} must be a list of {minimum}-{maximum} points")
+    parsed: List[Tuple[float, float]] = []
+    for index, raw in enumerate(points):
+        parsed.append(_require_point(raw, f"{label}[{index}]"))
+    if site_def is None or map_def is None:
+        return
+    center = _require_point(site_def.get("center"), f"{label} site center")
+    radius = _require_positive(site_def.get("radius"), f"{label} site radius")
+    water = map_def.get("water")
+    half_extent = _require_positive(map_def.get("half_extent"), f"{label} map half_extent")
+    for index, point in enumerate(parsed):
+        if math.hypot(point[0] - center[0], point[1] - center[1]) > radius:
+            raise ValidationFailedError(f"{label}[{index}] outside site radius")
+        _require_in_bounds(point, half_extent, f"{label}[{index}]")
+        if isinstance(water, dict) and _point_in_water(point, water):
+            raise ValidationFailedError(f"{label}[{index}] overlaps water")
+
+
+def _validate_mission_assault(
+    label: str,
+    mission: Dict[str, Any],
+    site_def: Optional[Dict[str, Any]],
+    map_def: Optional[Dict[str, Any]],
+) -> None:
+    assault = mission.get("assault")
+    if assault is None:
+        return
+    if not isinstance(assault, dict):
+        raise ValidationFailedError(f"{label} assault must be an object")
+    _require_text(assault, "label", f"{label} assault")
+    if len(str(assault.get("label", "")).strip()) < 4:
+        raise ValidationFailedError(f"{label} assault label is too short")
+    if "position" in assault:
+        position = _require_point(assault.get("position"), f"{label} assault position")
+        if site_def is not None and map_def is not None:
+            center = _require_point(site_def.get("center"), f"{label} assault site center")
+            radius = _require_positive(site_def.get("radius"), f"{label} assault site radius")
+            if math.hypot(position[0] - center[0], position[1] - center[1]) > radius:
+                raise ValidationFailedError(f"{label} assault position outside site radius")
+            half_extent = _require_positive(map_def.get("half_extent"), f"{label} assault map half_extent")
+            _require_in_bounds(position, half_extent, f"{label} assault position")
+            water = map_def.get("water")
+            if isinstance(water, dict) and _point_in_water(position, water):
+                raise ValidationFailedError(f"{label} assault position overlaps water")
+    if "radius" in assault:
+        _require_range(assault.get("radius"), f"{label} assault radius", 4.0, 80.0)
+    if "leash_radius" in assault:
+        _require_range(assault.get("leash_radius"), f"{label} assault leash_radius", 20.0, 140.0)
+    garrison = assault.get("garrison_positions")
+    _validate_site_point_list(
+        garrison, f"{label} assault garrison_positions", site_def, map_def, minimum=8, maximum=24
+    )
+
+
+def _validate_mission_defense(
+    label: str,
+    mission: Dict[str, Any],
+    site_def: Optional[Dict[str, Any]],
+    map_def: Optional[Dict[str, Any]],
+) -> None:
+    defense = mission.get("defense")
+    if defense is None:
+        return
+    if not isinstance(defense, dict):
+        raise ValidationFailedError(f"{label} defense must be an object")
+    waves = defense.get("waves")
+    if not isinstance(waves, list) or not (2 <= len(waves) <= 4):
+        raise ValidationFailedError(f"{label} defense waves must contain 2-4 waves")
+    for index, raw_wave in enumerate(waves):
+        if isinstance(raw_wave, bool) or not isinstance(raw_wave, int):
+            raise ValidationFailedError(f"{label} defense waves[{index}] must be an integer")
+        if raw_wave < 1 or raw_wave > 12:
+            raise ValidationFailedError(f"{label} defense waves[{index}] must be between 1 and 12")
+    if "wave_delay_seconds" in defense:
+        _require_range(defense.get("wave_delay_seconds"), f"{label} defense wave_delay_seconds", 0.5, 60.0)
+    if "bonus_xp_percent" in defense:
+        _require_range(defense.get("bonus_xp_percent"), f"{label} defense bonus_xp_percent", 0.0, 1.0)
+    if "label" in defense:
+        _require_text(defense, "label", f"{label} defense")
+    if "wave_spawn_positions" in defense:
+        _validate_site_point_list(
+            defense.get("wave_spawn_positions"),
+            f"{label} defense wave_spawn_positions",
+            site_def,
+            map_def,
+            minimum=2,
+            maximum=16,
+        )
 
 
 def load_eras(data_dir: Optional[Path] = None) -> Dict[str, Any]:

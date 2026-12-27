@@ -4,9 +4,16 @@ extends Node3D
 
 const MissionHudScript = preload("res://game/src/ui/mission_hud.gd")
 const WorldAssetLibraryScript = preload("res://game/src/ui/world_asset_library.gd")
+const BattlefieldRuntimeScript = preload("res://game/src/ui/battlefield_runtime.gd")
 
 const MOVE_SPEED := MovementRules.RUN_SPEED
 const GRAVITY := 18.0
+const GUNFIRE_ALERT_RADIUS := 42.0
+const ENEMY_ALERT_SECONDS := 9.0
+const GARRISON_DEFAULT_LEASH := 58.0
+const DEFENSE_ACCEPT_HOLD := 1.2
+const DEFENSE_WAVE_LEASH := 76.0
+const DEFENSE_PROGRESS_INDEX := 997
 var _mouse_sensitivity := 0.002
 const SHOOT_RANGE := 80.0
 const CONTACT_DAMAGE_COOLDOWN := 0.75
@@ -145,6 +152,7 @@ var _remote_site_roots: Dictionary = {}
 var _remote_sites_built: Dictionary = {}
 var _enterable_buildings: Array[Dictionary] = []
 var _env_scatter_colliders: Array[Dictionary] = []
+var _actor_spawn_clearance_zones: Array = []
 var _building_sequence := 0
 var _stream_timer := 0.0
 var _weather_dust: CPUParticles3D
@@ -177,6 +185,19 @@ var _objective_progress := 0.0
 var _objective_progress_target := 0.0
 var _objective_progress_index := -1
 var _reinforcement_wave_spawned := false
+var _battlefield = null
+var _garrison_enemy_indices: Array[int] = []
+var _defense_initialized := false
+var _defense_phase := "none"
+var _defense_waves: Array = []
+var _defense_wave_index := 0
+var _defense_wave_enemies: Array[int] = []
+var _defense_wave_delay := 0.0
+var _defense_bonus_percent := 0.0
+var _defense_completed := false
+var _defense_bonus_earned := false
+var _defense_offer_notified := false
+var _near_assault := false
 var _damage_flash := 0.0
 var _damage_flash_rect: ColorRect
 var _crosshair_label: Label
@@ -264,6 +285,7 @@ func _ready() -> void:
 	_build_extraction()
 	_build_enemies()
 	_build_hud()
+	_build_battlefield()
 	if not SessionNet.session_error.is_connected(_on_session_error):
 		SessionNet.session_error.connect(_on_session_error)
 	if _is_net_mode():
@@ -274,7 +296,7 @@ func _ready() -> void:
 				multiplayer.peer_connected.connect(_on_peer_connected)
 		else:
 			rpc_id(1, "_request_snapshot")
-	_hit_feedback = "Briefing: secure the area, eliminate hostiles, then extract."
+	_hit_feedback = "Briefing: seize the position, extract immediately or hold it for a bonus."
 	_build_briefing_overlay()
 	_apply_mouse_mode()
 	_refresh_hud()
@@ -479,6 +501,8 @@ func _physics_process(delta: float) -> void:
 		_player.floor_snap_length = MovementRules.floor_snap_length(dead_on_floor)
 		_player.velocity = vv
 		_player.move_and_slide()
+		_update_battlefield(delta)
+		_update_defense(delta)
 		_update_feedback_fx(delta)
 		_update_camera_motion(delta)
 		_refresh_hud()
@@ -535,6 +559,8 @@ func _physics_process(delta: float) -> void:
 	_update_camera_motion(delta)
 	_sync_network_transform(delta)
 	_update_enemies(delta)
+	_update_defense(delta)
+	_update_battlefield(delta)
 	_update_proximity()
 	_refresh_hud()
 
@@ -704,6 +730,7 @@ func _build_world() -> void:
 	_build_crossroads(palette, layout)
 	_enterable_buildings.clear()
 	_env_scatter_colliders.clear()
+	_actor_spawn_clearance_zones.clear()
 	_building_sequence = 0
 	_build_sites(palette, layout)
 	_build_living_world(palette, layout)
@@ -3238,6 +3265,7 @@ func _update_world_streaming() -> void:
 				sparse_root.queue_free()
 			_remote_site_roots.erase(site_id)
 			_build_site_full(site, palette, layout)
+			_actor_spawn_clearance_zones.clear()
 
 
 func _build_staging_cluster(site: Dictionary, palette: Dictionary, layout: Dictionary) -> void:
@@ -4491,6 +4519,29 @@ func _placement_blocked(pos: Vector3, zones: Array, radius: float) -> bool:
 		if dx * dx + dz * dz < limit * limit:
 			return true
 	return false
+
+
+func _actor_spawn_zones() -> Array:
+	if _actor_spawn_clearance_zones.is_empty():
+		_actor_spawn_clearance_zones = _existing_static_obstacle_zones(_layout, true)
+	return _actor_spawn_clearance_zones
+
+
+func find_clear_actor_spawn(pos: Vector3, member_id: int = 0, radius: float = 0.62) -> Vector3:
+	var origin := Vector3(pos.x, 0.0, pos.z)
+	var zones := _actor_spawn_zones()
+	if zones.is_empty():
+		return origin
+	if not _placement_blocked(origin, zones, radius):
+		return origin
+	var base_angle := float(member_id) * 0.73
+	for attempt in range(40):
+		var ring := 0.9 + 0.4 * float(attempt)
+		var angle := base_angle + float(attempt) * 2.399963
+		var candidate := Vector3(pos.x + cos(angle) * ring, 0.0, pos.z + sin(angle) * ring)
+		if not _placement_blocked(candidate, zones, radius):
+			return candidate
+	return origin
 
 
 func _env_collider_shape_for(model_id: String, aabb: AABB, scale_v: Vector3) -> Dictionary:
@@ -5747,7 +5798,7 @@ func _build_objectives() -> void:
 	_objective_areas.clear()
 	_objective_markers.clear()
 	var layout := _ensure_layout()
-	var positions: Array = layout.get("objective_positions", [])
+	var positions: Array = layout.get("gameplay_objective_positions", layout.get("objective_positions", []))
 	var site_center: Vector3 = layout.get("site_center", Vector3.ZERO)
 	for i in range(GameState.objectives.size()):
 		var raw_pos: Vector3 = positions[i] if i < positions.size() else site_center + Vector3(float(i) * 3.0, 0.0, 0.0)
@@ -5936,8 +5987,11 @@ func _build_extraction() -> void:
 
 func _build_enemies() -> void:
 	_enemies.clear()
+	_garrison_enemy_indices.clear()
 	var layout := _ensure_layout()
-	var positions: Array = layout.get("enemy_spawns", [])
+	var positions: Array = layout.get("garrison_positions", [])
+	if positions.is_empty():
+		positions = layout.get("enemy_spawns", [])
 	if positions.is_empty():
 		var center: Vector3 = layout.get("site_center", Vector3.ZERO)
 		positions = [center + Vector3(12.0, 0.0, 8.0)]
@@ -5948,6 +6002,9 @@ func _build_enemies() -> void:
 		var enemy_id := str(enemy_ids[i % enemy_ids.size()])
 		var raw_pos: Vector3 = positions[i]
 		_spawn_enemy(i, Vector3(raw_pos.x, _terrain_height(raw_pos.x, raw_pos.z) + 1.0, raw_pos.z), enemy_id)
+		_garrison_enemy_indices.append(i)
+	_reset_defense_state()
+	_sync_defense_phase_from_objectives()
 
 
 func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
@@ -5971,7 +6028,7 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 	enemy.floor_snap_length = MovementRules.FLOOR_SNAP_LENGTH
 	enemy.floor_max_angle = deg_to_rad(MovementRules.MAX_FLOOR_ANGLE_DEG)
 
-	var visual := _build_character_visual(enemy, style, gun_id, true, Vector3(0.95, 0.95, 0.95), 0.06)
+	var visual := _build_character_visual(enemy, style, gun_id, true, Vector3(0.95, 0.95, 0.95), 0.06, null, enemy_id)
 	var mesh_instance: MeshInstance3D = null
 	var head: MeshInstance3D = null
 	var leg_l: MeshInstance3D = null
@@ -6131,6 +6188,14 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 		"attack_range": float(enemy_def.get("attack_range", 8.0)),
 		"use_models": use_models,
 		"flash_parts": flash_parts,
+		"role": "garrison",
+		"home": Vector3(pos.x, 0.0, pos.z),
+		"leash_center": _assault_position_flat(),
+		"leash_radius": float(_ensure_layout().get("assault_leash_radius", GARRISON_DEFAULT_LEASH)),
+		"aggro_radius": clampf(float(enemy_def.get("vision_range", 40.0)), 32.0, 52.0),
+		"alert_timer": 0.0,
+		"aggro": false,
+		"idle_time": float(index) * 0.7,
 	})
 
 
@@ -6175,6 +6240,15 @@ func _build_briefing_overlay() -> void:
 	lines.append("Mission: %s" % mission_name)
 	lines.append("Era / Setting: %s - %s" % [era, setting])
 	lines.append("Enemy composition: %s" % _mission_enemy_summary())
+	var assault_label := str(_ensure_layout().get("assault_label", ""))
+	if assault_label != "":
+		var garrison_size := (_ensure_layout().get("garrison_positions", []) as Array).size()
+		lines.append("Assault: %s (%d local defenders)" % [assault_label, garrison_size])
+		if _defense_configured():
+			lines.append(
+				"Optional: after seizure extract immediately, or hold the captured position to repel %d counterattack waves for +%d%% XP."
+				% [_defense_waves_list().size(), int(round(_defense_bonus_config() * 100.0))]
+			)
 	if active_merc != null:
 		lines.append("Mercenary: %s | %s" % [active_merc.display_name(), IdentityRules.role_title(active_merc.class_type)])
 	lines.append("Weapon: %s (%s)" % [_weapon_name, _weapon_id])
@@ -6185,7 +6259,7 @@ func _build_briefing_overlay() -> void:
 		lines.append("%d. [%s] %s" % [i + 1, obj.kind.to_upper(), obj.description])
 	lines.append("")
 	lines.append(_briefing_controls_line())
-	lines.append("Tip: enemies may reinforce after first objective. Extract alive.")
+	lines.append("Tip: clear the local garrison to seize the position. Extract alive.")
 	body.text = "\n".join(lines)
 	vbox.add_child(body)
 
@@ -6520,12 +6594,401 @@ func _update_feedback_fx(delta: float) -> void:
 
 
 func _maybe_spawn_reinforcements() -> void:
+	if _defense_configured():
+		_sync_defense_phase_from_objectives()
+		return
 	var completed := 0
 	for obj in GameState.objectives:
 		if obj.is_completed():
 			completed += 1
 	if completed >= 1:
 		_spawn_reinforcement_wave()
+
+
+# Living battlefield + assault/defense integration block.
+
+func _flat_distance_2d(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+func _assault_position() -> Vector3:
+	return _ensure_layout().get("assault_position", Vector3.ZERO)
+
+
+func _assault_position_flat() -> Vector3:
+	var raw := _assault_position()
+	return Vector3(raw.x, 0.0, raw.z)
+
+
+func _assault_radius() -> float:
+	return maxf(4.0, float(_ensure_layout().get("assault_radius", 22.0)))
+
+
+func _assault_gate_enabled() -> bool:
+	if _layout.is_empty():
+		return false
+	return bool(_layout.get("assault_enabled", false))
+
+
+func _defense_configured() -> bool:
+	if _layout.is_empty():
+		return false
+	return not (_layout.get("defense_waves", []) as Array).is_empty()
+
+
+func _defense_waves_list() -> Array:
+	var waves: Array = []
+	if _layout.is_empty():
+		return waves
+	for raw_wave in _layout.get("defense_waves", []):
+		var count := int(raw_wave)
+		if count > 0:
+			waves.append(count)
+	return waves
+
+
+func _defense_bonus_config() -> float:
+	if _layout.is_empty():
+		return 0.0
+	return clampf(float(_layout.get("defense_bonus_percent", 0.0)), 0.0, 1.0)
+
+
+func _defense_bonus_percent_int() -> int:
+	return int(round(_defense_bonus_percent * 100.0))
+
+
+func _reset_defense_state() -> void:
+	_defense_initialized = true
+	_defense_waves = _defense_waves_list()
+	_defense_bonus_percent = _defense_bonus_config()
+	_defense_wave_index = 0
+	_defense_wave_enemies.clear()
+	_defense_wave_delay = 0.0
+	_defense_completed = false
+	_defense_bonus_earned = false
+	_defense_offer_notified = false
+	_defense_phase = "locked" if not _defense_waves.is_empty() else "none"
+
+
+func _ensure_defense_initialized() -> void:
+	if not _defense_initialized:
+		_reset_defense_state()
+
+
+func _capture_objective_completed() -> bool:
+	for obj in GameState.objectives:
+		if obj.kind == "capture" and obj.is_completed():
+			return true
+	return false
+
+
+func _assault_garrison_indices() -> Array[int]:
+	if not _garrison_enemy_indices.is_empty():
+		return _garrison_enemy_indices
+	var fallback: Array[int] = []
+	for enemy in _enemies:
+		if str(enemy.get("role", "garrison")) != "counterattack":
+			fallback.append(int(enemy.get("index", -1)))
+	return fallback
+
+
+func _assault_garrison_alive() -> int:
+	var alive := 0
+	for idx in _assault_garrison_indices():
+		var enemy := _enemy_by_index(idx)
+		if enemy.is_empty():
+			continue
+		if bool(enemy.get("alive", false)):
+			alive += 1
+	return alive
+
+
+func _sync_defense_phase_from_objectives() -> void:
+	_ensure_defense_initialized()
+	if _defense_waves.is_empty():
+		return
+	if _defense_phase == "locked" and _capture_objective_completed():
+		_defense_phase = "available"
+	if _defense_phase == "available" and not _defense_offer_notified:
+		_defense_offer_notified = true
+		_notify_feedback(
+			"Position seized: extract now, or hold E at the position to defend for +%d%% XP."
+			% _defense_bonus_percent_int(),
+			MissionHudScript.COLOR_OLIVE
+		)
+
+
+func _defense_hud_hint() -> String:
+	if not _defense_initialized:
+		return ""
+	if _defense_phase == "available":
+		return "OPTIONAL DEFENSE: hold E at captured position (+%d%% XP)" % _defense_bonus_percent_int()
+	if _defense_phase == "active":
+		return "DEFENDING WAVE %d/%d - %d HOSTILES" % [
+			_defense_wave_index + 1,
+			_defense_waves.size(),
+			_defense_wave_alive(),
+		]
+	if _defense_phase == "repelled":
+		return "POSITION HELD - DEFENSE BONUS +%d%% XP" % _defense_bonus_percent_int()
+	return ""
+
+
+func _defense_wave_alive() -> int:
+	var alive := 0
+	for idx in _defense_wave_enemies:
+		var enemy := _enemy_by_index(int(idx))
+		if not enemy.is_empty() and bool(enemy.get("alive", false)):
+			alive += 1
+	return alive
+
+
+func _defense_state_snapshot() -> Dictionary:
+	if not _defense_initialized:
+		return {}
+	return {
+		"phase": _defense_phase,
+		"wave_index": _defense_wave_index,
+		"wave_enemies": _defense_wave_enemies.duplicate(),
+		"wave_delay": _defense_wave_delay,
+		"bonus_earned": _defense_bonus_earned,
+		"completed": _defense_completed,
+	}
+
+
+func _earned_defense_bonus() -> float:
+	if not _defense_initialized or not _defense_bonus_earned:
+		return 0.0
+	return clampf(_defense_bonus_percent, 0.0, 1.0)
+
+
+func _request_start_defense() -> void:
+	if _is_net_mode():
+		if multiplayer.is_server():
+			_host_start_defense(multiplayer.get_unique_id())
+		else:
+			rpc_id(1, "_request_start_defense_rpc")
+		return
+	_begin_defense()
+
+
+func _host_start_defense(peer_id: int) -> bool:
+	if _is_net_mode() and not multiplayer.is_server():
+		return false
+	if not _is_net_mode():
+		return _begin_defense()
+	var state := str(_player_state_by_peer.get(peer_id, "alive"))
+	if state == "dead" or state == "downed":
+		return false
+	var node := _players_by_peer.get(peer_id, null) as Node3D
+	if node == null or not is_instance_valid(node):
+		return false
+	var node_pos := node.global_position if node.is_inside_tree() else node.position
+	if _flat_distance_2d(node_pos, _assault_position_flat()) > _assault_radius() + 6.0:
+		return false
+	return _begin_defense()
+
+
+func _begin_defense() -> bool:
+	_ensure_defense_initialized()
+	if _defense_waves.is_empty():
+		return false
+	if _defense_phase != "available":
+		return false
+	if not _capture_objective_completed():
+		return false
+	if _defense_phase == "repelled":
+		return false
+	_defense_phase = "active"
+	_defense_wave_index = 0
+	_defense_completed = false
+	_defense_bonus_earned = false
+	_defense_wave_delay = 0.0
+	_defense_wave_enemies.clear()
+	_spawn_defense_wave(0)
+	return true
+
+
+@rpc("any_peer", "reliable")
+func _request_start_defense_rpc() -> void:
+	if not multiplayer.is_server():
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	if sender <= 0:
+		return
+	_host_start_defense(sender)
+
+
+func _spawn_defense_wave(wave_idx: int) -> void:
+	_ensure_defense_initialized()
+	if wave_idx < 0 or wave_idx >= _defense_waves.size():
+		return
+	var count := int(_defense_waves[wave_idx])
+	var enemy_ids: Array = _mission_def.get("enemy_ids", [])
+	if enemy_ids.is_empty():
+		enemy_ids = _content.get_default_enemy_ids()
+	var layout := _ensure_layout()
+	var wave_spawns: Array = layout.get("defense_wave_spawns", [])
+	if wave_spawns.is_empty():
+		wave_spawns = layout.get("reinforcement_spawns", [])
+	if wave_spawns.is_empty():
+		wave_spawns = [_assault_position()]
+	var assault_flat := _assault_position_flat()
+	var new_indices: Array[int] = []
+	var specs: Array = []
+	for i in range(count):
+		var raw_pos: Vector3 = wave_spawns[(i + wave_idx * 2) % wave_spawns.size()]
+		var enemy_id := str(enemy_ids[(i + wave_idx) % maxi(1, enemy_ids.size())])
+		var spawn_pos := Vector3(raw_pos.x, _terrain_height(raw_pos.x, raw_pos.z) + 1.0, raw_pos.z)
+		var idx := _enemies.size()
+		_spawn_enemy(idx, spawn_pos, enemy_id)
+		var enemy := _enemy_by_index(idx)
+		if not enemy.is_empty():
+			enemy["role"] = "counterattack"
+			enemy["home"] = Vector3(raw_pos.x, 0.0, raw_pos.z)
+			enemy["leash_center"] = assault_flat
+			enemy["leash_radius"] = DEFENSE_WAVE_LEASH
+			enemy["aggro_radius"] = clampf(float(enemy.get("aggro_radius", 42.0)), 38.0, 54.0)
+			enemy["alert_timer"] = 0.0
+			enemy["aggro"] = false
+			enemy["wave_index"] = wave_idx
+			enemy["fire_cooldown"] = 1.0 + float(i) * 0.25
+		new_indices.append(idx)
+		specs.append({"index": idx, "id": enemy_id, "pos": spawn_pos, "role": "counterattack"})
+	_defense_wave_enemies = new_indices
+	_defense_wave_delay = 0.0
+	_notify_feedback(
+		"Counterattack wave %d/%d incoming: %d hostiles!" % [wave_idx + 1, _defense_waves.size(), count],
+		MissionHudScript.COLOR_RUST
+	)
+	_show_banner("COUNTERATTACK %d/%d" % [wave_idx + 1, _defense_waves.size()], MissionHudScript.COLOR_RUST)
+	_broadcast_defense_state(specs)
+
+
+func _update_defense(delta: float) -> void:
+	if not _defense_initialized or not _local_authority():
+		return
+	if _defense_phase != "active":
+		return
+	if _defense_wave_alive() > 0:
+		return
+	if _defense_wave_index + 1 < _defense_waves.size():
+		if _defense_wave_delay <= 0.0:
+			_defense_wave_delay = maxf(0.5, float(_ensure_layout().get("defense_wave_delay", 4.0)))
+			_broadcast_defense_state()
+		_defense_wave_delay = maxf(0.0, _defense_wave_delay - delta)
+		if _defense_wave_delay <= 0.0:
+			_defense_wave_index += 1
+			_spawn_defense_wave(_defense_wave_index)
+		return
+	_defense_phase = "repelled"
+	_defense_completed = true
+	_defense_bonus_earned = true
+	_defense_wave_enemies.clear()
+	_defense_wave_delay = 0.0
+	_notify_feedback(
+		"Position held! Defense bonus earned (+%d%% mission XP)." % _defense_bonus_percent_int(),
+		MissionHudScript.COLOR_OLIVE
+	)
+	_show_banner("POSITION HELD  |  +%d%% XP BONUS" % _defense_bonus_percent_int(), MissionHudScript.COLOR_OLIVE)
+	_broadcast_defense_state()
+
+
+func _broadcast_defense_state(spawn_specs: Array = []) -> void:
+	if not _is_net_mode() or not multiplayer.is_server() or not is_inside_tree():
+		return
+	var payload := _defense_state_snapshot()
+	payload["spawn"] = spawn_specs.duplicate(true)
+	rpc("_net_defense_state", payload)
+
+
+@rpc("authority", "reliable")
+func _net_defense_state(payload: Dictionary) -> void:
+	if _is_net_mode() and multiplayer.is_server():
+		return
+	_apply_defense_state(payload)
+
+
+func _apply_defense_state(payload: Dictionary) -> void:
+	if payload.is_empty():
+		return
+	_ensure_defense_initialized()
+	var spawned_wave := false
+	for raw_spec in payload.get("spawn", []):
+		if typeof(raw_spec) != TYPE_DICTIONARY:
+			continue
+		var spec: Dictionary = raw_spec
+		var idx := int(spec.get("index", -1))
+		if idx < 0 or not _enemy_by_index(idx).is_empty():
+			continue
+		var spawn_pos: Vector3 = spec.get("pos", Vector3.ZERO)
+		var enemy_id := str(spec.get("id", "german_soldier"))
+		_spawn_enemy(idx, spawn_pos, enemy_id)
+		spawned_wave = true
+		var created := _enemy_by_index(idx)
+		if not created.is_empty():
+			var assault_flat := _assault_position_flat()
+			created["role"] = "counterattack"
+			created["home"] = Vector3(spawn_pos.x, 0.0, spawn_pos.z)
+			created["leash_center"] = assault_flat
+			created["leash_radius"] = DEFENSE_WAVE_LEASH
+			created["aggro_radius"] = clampf(float(created.get("aggro_radius", 42.0)), 38.0, 54.0)
+			created["alert_timer"] = 0.0
+			created["aggro"] = false
+			created["wave_index"] = int(payload.get("wave_index", 0))
+	var was_repelled := _defense_phase == "repelled"
+	_defense_phase = str(payload.get("phase", _defense_phase))
+	_defense_wave_index = int(payload.get("wave_index", _defense_wave_index))
+	_defense_wave_enemies.clear()
+	for raw_idx in payload.get("wave_enemies", []):
+		_defense_wave_enemies.append(int(raw_idx))
+	_defense_wave_delay = float(payload.get("wave_delay", 0.0))
+	_defense_bonus_earned = bool(payload.get("bonus_earned", false))
+	_defense_completed = bool(payload.get("completed", false))
+	if spawned_wave and _defense_phase == "active":
+		var wave_total := maxi(1, _defense_waves.size())
+		var wave_num := clampi(_defense_wave_index + 1, 1, wave_total)
+		var hostiles := int(payload.get("spawn", []).size())
+		_notify_feedback("Counterattack wave %d/%d incoming: %d hostiles!" % [wave_num, wave_total, hostiles], MissionHudScript.COLOR_RUST)
+		_show_banner("COUNTERATTACK %d/%d" % [wave_num, wave_total], MissionHudScript.COLOR_RUST)
+	if _defense_phase == "repelled" and not was_repelled:
+		_notify_feedback("Position held! Defense bonus earned (+%d%% mission XP)." % _defense_bonus_percent_int(), MissionHudScript.COLOR_OLIVE)
+		_show_banner("POSITION HELD  |  +%d%% XP BONUS" % _defense_bonus_percent_int(), MissionHudScript.COLOR_OLIVE)
+
+
+func _battlefield_seed() -> int:
+	return (abs(_ambient_battle_seed()) + 7919) & 0x7fffffff
+
+
+func _build_battlefield() -> void:
+	if _battlefield != null:
+		return
+	_battlefield = BattlefieldRuntimeScript.new()
+	_battlefield.name = "Battlefield"
+	add_child(_battlefield)
+	_battlefield.setup(self, _ensure_layout(), _battlefield_seed())
+
+
+func _update_battlefield(delta: float) -> void:
+	if _battlefield != null:
+		_battlefield.update(delta)
+
+
+func _apply_battlefield_snapshot(snapshot_data: Dictionary) -> void:
+	if _battlefield != null and not snapshot_data.is_empty():
+		_battlefield.apply_net_snapshot(snapshot_data)
+
+
+func _alert_mission_enemies_to_gunfire(origin: Vector3) -> void:
+	for enemy in _enemies:
+		if not bool(enemy.get("alive", false)):
+			continue
+		var node := enemy.get("node") as Node3D
+		if node == null or not is_instance_valid(node):
+			continue
+		var node_pos := node.global_position if node.is_inside_tree() else node.position
+		if _flat_distance_2d(origin, node_pos) <= GUNFIRE_ALERT_RADIUS:
+			enemy["alert_timer"] = maxf(float(enemy.get("alert_timer", 0.0)), ENEMY_ALERT_SECONDS)
 
 
 func _spawn_reinforcement_wave() -> void:
@@ -6578,6 +7041,100 @@ func _notify_feedback(text_value: String, color: Color = Color(0.90, 0.89, 0.82,
 		_hud.push_event(text_value, color)
 
 
+func _enemy_intent(enemy: Dictionary, pos: Vector3, player_pos: Vector3, player_alive: bool, delta: float) -> Dictionary:
+	if not enemy.has("home"):
+		enemy["home"] = Vector3(pos.x, 0.0, pos.z)
+	if not enemy.has("leash_center"):
+		enemy["leash_center"] = enemy.get("home", Vector3(pos.x, 0.0, pos.z))
+	if not enemy.has("leash_radius"):
+		enemy["leash_radius"] = GARRISON_DEFAULT_LEASH
+	if not enemy.has("aggro_radius"):
+		enemy["aggro_radius"] = clampf(float(enemy.get("attack_range", 8.0)) + 26.0, 34.0, 52.0)
+	if not enemy.has("role"):
+		enemy["role"] = "garrison"
+	var home: Vector3 = enemy["home"]
+	var leash_center: Vector3 = enemy["leash_center"]
+	var leash_radius := maxf(8.0, float(enemy.get("leash_radius", GARRISON_DEFAULT_LEASH)))
+	var aggro_radius := maxf(8.0, float(enemy.get("aggro_radius", 42.0)))
+	var role := str(enemy.get("role", "garrison"))
+	var alert_timer := maxf(0.0, float(enemy.get("alert_timer", 0.0)) - delta)
+	enemy["alert_timer"] = alert_timer
+	var to_player := player_pos - pos
+	to_player.y = 0.0
+	var dist := to_player.length()
+	var dir := to_player.normalized() if dist > 0.001 else Vector3.ZERO
+	var player_in_leash := _flat_distance_2d(player_pos, leash_center) <= leash_radius + 4.0
+	var engaged := bool(enemy.get("aggro", false))
+	if player_alive and player_in_leash:
+		if dist <= aggro_radius:
+			engaged = true
+		elif alert_timer > 0.0 and dist <= aggro_radius * 1.45:
+			engaged = true
+		elif engaged and dist <= aggro_radius * 1.9:
+			engaged = true
+	else:
+		engaged = false
+	if not player_alive:
+		engaged = false
+	enemy["aggro"] = engaged
+	var strafe_sign := 1.0 if int(enemy.get("index", 0)) % 2 == 0 else -1.0
+	var strafe := Vector3(-dir.z, 0.0, dir.x) * strafe_sign
+	var desired := Vector3.ZERO
+	var face_dir := dir
+	if engaged:
+		if dist > 18.0:
+			desired = dir * 1.7 + strafe * 0.35
+		elif dist > 7.0:
+			desired = dir * 0.9 + strafe * 0.65
+		elif dist > 4.0:
+			desired = strafe * 0.9
+		elif dist > 0.1:
+			desired = (-dir * 0.8) + strafe * 0.3
+	elif role == "counterattack":
+		var to_assault := leash_center - pos
+		to_assault.y = 0.0
+		if to_assault.length() > 7.0:
+			desired = to_assault.normalized() * 1.85
+			face_dir = to_assault.normalized()
+		else:
+			var hold_angle := float(enemy.get("index", 0)) * 1.3 + _world_anim_t * 0.25
+			var hold_dir := Vector3(cos(hold_angle), 0.0, sin(hold_angle))
+			desired = hold_dir * 0.55
+			face_dir = hold_dir
+	else:
+		var to_home := home - pos
+		to_home.y = 0.0
+		if to_home.length() > 1.8:
+			desired = to_home.normalized() * 1.35
+			face_dir = to_home.normalized()
+		else:
+			var idle_time := maxf(0.0, float(enemy.get("idle_time", 0.0)) + delta)
+			enemy["idle_time"] = idle_time
+			if int(enemy.get("index", 0)) % 2 == 0:
+				var idle_angle := idle_time * 0.45 + float(enemy.get("index", 0))
+				var idle_dir := Vector3(cos(idle_angle), 0.0, sin(idle_angle))
+				desired = idle_dir * 0.35
+				face_dir = idle_dir
+			else:
+				desired = strafe * 0.15
+				face_dir = dir
+	if desired.length() > 0.001:
+		var next_pos := pos + desired * delta
+		var leash_offset := next_pos - leash_center
+		leash_offset.y = 0.0
+		if leash_offset.length() > leash_radius:
+			var clamped := leash_center + leash_offset.normalized() * leash_radius
+			var corrected := Vector3(clamped.x - pos.x, 0.0, clamped.z - pos.z)
+			desired = corrected / maxf(delta, 0.0001)
+	return {
+		"engaged": engaged,
+		"desired": desired,
+		"face_dir": face_dir,
+		"dist": dist,
+		"dir": dir,
+	}
+
+
 func _update_enemies(delta: float) -> void:
 	_contact_damage_timer = maxf(0.0, _contact_damage_timer - delta)
 	for enemy in _enemies:
@@ -6586,23 +7143,15 @@ func _update_enemies(delta: float) -> void:
 		var node := enemy.get("node") as CharacterBody3D
 		if node == null or _player == null:
 			continue
-		var to_player := _player.global_position - node.global_position
-		to_player.y = 0.0
-		var dist := to_player.length()
-		var dir := to_player.normalized() if dist > 0.001 else Vector3.ZERO
-		var strafe_sign := 1.0 if int(enemy.get("index", 0)) % 2 == 0 else -1.0
-		var strafe := Vector3(-dir.z, 0.0, dir.x) * strafe_sign
-		var desired := Vector3.ZERO
-		if dist > 18.0:
-			# Advance across the larger map instead of idling at range.
-			desired = dir * 1.7 + strafe * 0.35
-		elif dist > 7.0:
-			desired = dir * 0.9 + strafe * 0.65
-		elif dist > 4.0:
-			desired = strafe * 0.9
-		elif dist > 0.1:
-			desired = (-dir * 0.8) + strafe * 0.3
-		if desired != Vector3.ZERO:
+		var pos := node.global_position
+		var player_pos := _player.global_position
+		var intent := _enemy_intent(enemy, pos, player_pos, not _is_local_player_dead(), delta)
+		var engaged := bool(intent.get("engaged", false))
+		var desired: Vector3 = intent.get("desired", Vector3.ZERO)
+		var face_dir: Vector3 = intent.get("face_dir", Vector3.ZERO)
+		var dist := float(intent.get("dist", 0.0))
+		var dir: Vector3 = intent.get("dir", Vector3.ZERO)
+		if desired.length() > 0.001:
 			node.velocity.x = desired.x
 			node.velocity.z = desired.z
 		else:
@@ -6614,9 +7163,11 @@ func _update_enemies(delta: float) -> void:
 			node.velocity.y = -0.1
 		node.move_and_slide()
 
-		# face player + grounded walk/aim/flinch pose
-		if dir.length() > 0.001:
+		# face player when fighting, otherwise face local patrol/advance direction
+		if engaged and dir.length() > 0.001:
 			node.rotation.y = lerp_angle(node.rotation.y, atan2(dir.x, dir.z), delta * 4.0)
+		elif face_dir.length() > 0.001:
+			node.rotation.y = lerp_angle(node.rotation.y, atan2(face_dir.x, face_dir.z), delta * 4.0)
 		var anim_t := float(enemy.get("anim_t", 0.0)) + delta
 		enemy["anim_t"] = anim_t
 		var speed := Vector2(node.velocity.x, node.velocity.z).length()
@@ -6649,10 +7200,10 @@ func _update_enemies(delta: float) -> void:
 			recoil
 		)
 
-		# Ranged attack (simple line-of-sight hit).
+		# Ranged attack (simple line-of-sight hit) only when locally engaged.
 		var fire_cd := maxf(0.0, float(enemy.get("fire_cooldown", 0.0)) - delta)
 		enemy["fire_cooldown"] = fire_cd
-		if fire_cd <= 0.0 and dist < maxf(12.0, float(enemy.get("attack_range", 12.0))) and not _is_local_player_dead():
+		if engaged and fire_cd <= 0.0 and dist < maxf(12.0, float(enemy.get("attack_range", 12.0))) and not _is_local_player_dead():
 			if _has_line_of_sight_to_player(node.global_position + Vector3(0, 1.0, 0)):
 				var dmg := int(enemy.get("damage", 10))
 				_apply_player_damage(dmg)
@@ -7418,7 +7969,10 @@ func _add_class_style_attachments(parent: Node3D, merc: MercenaryData) -> void:
 			_add_style_box(group, Vector3(0.08, 0.05, 0.12), Vector3(0.02, 0.42, 0.12), accent)
 
 
-func _build_character_visual(parent: Node3D, style: String, gun_id: String, with_muzzle: bool, scale_v: Vector3 = Vector3.ONE, offset_y: float = 0.0, merc: MercenaryData = null) -> Dictionary:
+func _build_character_visual(parent: Node3D, style: String, gun_id: String, with_muzzle: bool, scale_v: Vector3 = Vector3.ONE, offset_y: float = 0.0, merc: MercenaryData = null, enemy_id: String = "") -> Dictionary:
+	var rigged := _build_rigged_character_visual(parent, style, gun_id, with_muzzle, scale_v, offset_y, merc, enemy_id)
+	if not rigged.is_empty():
+		return rigged
 	# Modular imported soldier parts with limb pivots ready for animation.
 	var torso_name := "ally_torso" if style == "ally" else ("officer_torso" if style == "officer" else "enemy_torso")
 	var leg_name := "ally_leg" if style == "ally" else "enemy_leg"
@@ -7510,6 +8064,95 @@ func _build_character_visual(parent: Node3D, style: String, gun_id: String, with
 		"muzzle": muzzle,
 		"torso": torso,
 		"flash_parts": [torso, legs[0], legs[1], arm_l, arm_r],
+	}
+
+
+func _build_rigged_character_visual(parent: Node3D, style: String, gun_id: String, with_muzzle: bool, scale_v: Vector3, _offset_y: float, merc: MercenaryData, enemy_id: String) -> Dictionary:
+	var asset_id := ""
+	var tint := Color(1.0, 1.0, 1.0, 1.0)
+	var target_height := CharacterAssetLibrary.DEFAULT_HEIGHT_M
+	var feet_y := -0.80
+	if style == "ally":
+		asset_id = CharacterAssetLibrary.mercenary_asset_for(merc)
+		if merc != null:
+			tint = CharacterAssetLibrary.identity_tint(merc)
+		target_height = CharacterAssetLibrary.DEFAULT_HEIGHT_M * maxf(scale_v.x, 0.1)
+	else:
+		asset_id = CharacterAssetLibrary.enemy_asset_for(style, enemy_id)
+		tint = CharacterAssetLibrary.enemy_tint(style, enemy_id)
+		target_height = CharacterAssetLibrary.DEFAULT_HEIGHT_M * maxf(scale_v.x, 0.1)
+		feet_y = -0.70
+	var actor := CharacterActor.new()
+	actor.name = "CharacterRig"
+	if not actor.setup(asset_id, target_height, CharacterActor.WALK_CLIP):
+		actor.free()
+		return {}
+	var root := Node3D.new()
+	root.name = "ModelRoot"
+	parent.add_child(root)
+	root.add_child(actor)
+	root.set_meta("rigged_character", true)
+	root.set_meta("character_actor", actor)
+	root.set_meta("character_asset_id", asset_id)
+	actor.position = Vector3(0.0, feet_y, 0.0)
+	actor.set_tint(tint, _weather_wetness())
+
+	var gun_pos := Vector3(0.22, feet_y + 1.04, 0.18)
+	var gun := Node3D.new()
+	gun.name = "Gun"
+	gun.position = gun_pos
+	gun.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+	root.add_child(gun)
+	var gun_mesh := _prepared_model_mesh(_weapon_gun_model_name(gun_id))
+	if gun_mesh != null:
+		var gun_inst := MeshInstance3D.new()
+		gun_inst.name = "GunMesh"
+		gun_inst.mesh = gun_mesh
+		gun.add_child(gun_inst)
+	else:
+		var box := BoxMesh.new()
+		box.size = Vector3(0.08, 0.08, 0.55)
+		var fallback := MeshInstance3D.new()
+		fallback.name = "GunFallback"
+		fallback.mesh = box
+		var gmat := StandardMaterial3D.new()
+		gmat.albedo_color = Color(0.13, 0.13, 0.13, 1.0)
+		fallback.material_override = gmat
+		gun.add_child(fallback)
+	var muzzle := MeshInstance3D.new()
+	muzzle.name = "Muzzle"
+	var muzzle_box := BoxMesh.new()
+	muzzle_box.size = Vector3(0.07, 0.07, 0.10)
+	muzzle.mesh = muzzle_box
+	var mmat := StandardMaterial3D.new()
+	mmat.albedo_color = Color(1.0, 0.8, 0.3, 1.0)
+	mmat.emission_enabled = true
+	mmat.emission = Color(1.0, 0.7, 0.2, 1.0)
+	mmat.emission_energy_multiplier = 2.0
+	mmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	muzzle.material_override = mmat
+	muzzle.position = Vector3(0.0, 0.04, _weapon_muzzle_z(gun_id))
+	muzzle.visible = false
+	gun.add_child(muzzle)
+	var actor_mesh := actor.mesh_instance
+	return {
+		"use_models": true,
+		"rigged": true,
+		"root": root,
+		"mesh": actor_mesh,
+		"legs": [],
+		"leg_l": null,
+		"leg_r": null,
+		"arm_l": null,
+		"arm_r": null,
+		"arms": [],
+		"gun": gun,
+		"gun_mesh": gun_mesh,
+		"muzzle": muzzle,
+		"torso": actor_mesh,
+		"flash_parts": [actor_mesh],
+		"actor": actor,
+		"asset_id": asset_id,
 	}
 
 
@@ -7879,6 +8522,7 @@ func _spawn_visual_shot(shot_id: int, shooter_peer: int, weapon_id: String, orig
 
 
 func _dispatch_local_shot(weapon_id: String, origin: Vector3, forward: Vector3, spread: float, rolls: Array) -> void:
+	_alert_mission_enemies_to_gunfire(origin)
 	_next_shot_sequence += 1
 	var shot_seq := _next_shot_sequence
 	var shot_id := shot_seq + _local_peer_id() * 100000
@@ -8473,32 +9117,51 @@ func _apply_enemy_damage_with_zone(enemy_index: int, hp: int, alive: bool, damag
 			mat.albedo_color = Color(0.62, 0.38, 0.26, 1.0) if ratio < 0.35 else Color(0.52, 0.58, 0.36, 1.0)
 			hp_bar.material_override = mat
 	if bool(enemy.get("use_models", false)):
-		var flash_mat := StandardMaterial3D.new()
-		flash_mat.albedo_color = Color(0.95, 0.35, 0.25, 1.0)
-		flash_mat.roughness = 0.85
-		var parts: Array = enemy.get("flash_parts", [])
-		for part in parts:
-			if is_instance_valid(part) and part is MeshInstance3D:
-				(part as MeshInstance3D).material_override = flash_mat
-		var flash_timer := get_tree().create_timer(0.08)
-		flash_timer.timeout.connect(func():
+		var rig_root := enemy.get("root") as Node3D
+		var actor: CharacterActor = null
+		if rig_root != null and rig_root.has_meta("character_actor"):
+			actor = rig_root.get_meta("character_actor") as CharacterActor
+		if actor != null and actor.is_valid_actor():
+			var original_tint := actor.material_tint
+			var original_wetness := actor.wetness
+			actor.set_tint(Color(0.95, 0.35, 0.25, 1.0), original_wetness)
+			if is_inside_tree():
+				var flash_timer := get_tree().create_timer(0.08)
+				flash_timer.timeout.connect(func():
+					if is_instance_valid(actor):
+						actor.set_tint(original_tint, original_wetness)
+				)
+			else:
+				actor.set_tint(original_tint, original_wetness)
+		else:
+			var flash_mat := StandardMaterial3D.new()
+			flash_mat.albedo_color = Color(0.95, 0.35, 0.25, 1.0)
+			flash_mat.roughness = 0.85
+			var parts: Array = enemy.get("flash_parts", [])
 			for part in parts:
 				if is_instance_valid(part) and part is MeshInstance3D:
-					(part as MeshInstance3D).material_override = null
-		)
+					(part as MeshInstance3D).material_override = flash_mat
+			if is_inside_tree():
+				var flash_timer := get_tree().create_timer(0.08)
+				flash_timer.timeout.connect(func():
+					for part in parts:
+						if is_instance_valid(part) and part is MeshInstance3D:
+							(part as MeshInstance3D).material_override = null
+				)
 	else:
 		var body_mesh := enemy.get("mesh") as MeshInstance3D
 		if body_mesh != null and body_mesh.material_override is StandardMaterial3D:
 			var bmat := (body_mesh.material_override as StandardMaterial3D).duplicate()
 			bmat.albedo_color = Color(0.95, 0.35, 0.25, 1.0)
 			body_mesh.material_override = bmat
-			var t := get_tree().create_timer(0.08)
-			t.timeout.connect(func():
-				if is_instance_valid(body_mesh) and body_mesh.material_override is StandardMaterial3D:
-					var m2 := (body_mesh.material_override as StandardMaterial3D).duplicate()
-					m2.albedo_color = Color(0.45, 0.46, 0.40, 1.0)
-					body_mesh.material_override = m2
-			)
+			if is_inside_tree():
+				var t := get_tree().create_timer(0.08)
+				t.timeout.connect(func():
+					if is_instance_valid(body_mesh) and body_mesh.material_override is StandardMaterial3D:
+						var m2 := (body_mesh.material_override as StandardMaterial3D).duplicate()
+						m2.albedo_color = Color(0.45, 0.46, 0.40, 1.0)
+						body_mesh.material_override = m2
+				)
 	_last_hit_zone = zone
 	_last_hit_damage = damage
 	if alive:
@@ -8519,9 +9182,10 @@ func _apply_enemy_damage_with_zone(enemy_index: int, hp: int, alive: bool, damag
 		_hit_marker_headshot = zone == "head"
 		var node := enemy.get("node") as Node3D
 		if node != null:
-			_spawn_death_marker(node.global_position, enemy_name)
+			var node_pos := node.global_position if node.is_inside_tree() else node.position
+			_spawn_death_marker(node_pos, enemy_name)
 			var enemy_id_str := str(enemy.get("id", ""))
-			_spawn_corpse(node.global_position, "officer" in enemy_id_str or "sergeant" in enemy_id_str)
+			_spawn_corpse(node_pos, "officer" in enemy_id_str or "sergeant" in enemy_id_str)
 			node.visible = false
 			node.process_mode = Node.PROCESS_MODE_DISABLED
 		if _all_enemies_dead():
@@ -8582,6 +9246,9 @@ func _update_proximity() -> void:
 			_near_objective_index = i
 			break
 	_near_extraction = _extraction_area != null and _is_player_near(_extraction_area)
+	_near_assault = false
+	if _player != null and not _layout.is_empty():
+		_near_assault = _flat_distance_2d(_player.global_position, _assault_position()) <= _assault_radius() + 2.0
 
 
 func _is_player_near(area: Area3D) -> bool:
@@ -8686,6 +9353,18 @@ func _update_objective_interaction(delta: float) -> void:
 			_perform_extract()
 		return
 
+	if _defense_initialized and _defense_phase == "available" and _near_assault:
+		var accept_target := DEFENSE_ACCEPT_HOLD
+		if _objective_progress_index != DEFENSE_PROGRESS_INDEX:
+			_objective_progress = 0.0
+			_objective_progress_index = DEFENSE_PROGRESS_INDEX
+			_objective_progress_target = accept_target
+		_objective_progress += delta
+		if _objective_progress >= accept_target:
+			_objective_progress = 0.0
+			_objective_progress_index = -1
+			_request_start_defense()
+		return
 	if _near_objective_index < 0 or _near_objective_index >= GameState.objectives.size():
 		_objective_progress = 0.0
 		_objective_progress_index = -1
@@ -8699,6 +9378,9 @@ func _update_objective_interaction(delta: float) -> void:
 			return
 		# complete instantly
 		_complete_objective(obj, _near_objective_index)
+		return
+	if obj.kind == "capture" and _assault_gate_enabled() and _assault_garrison_alive() > 0:
+		_hud_prompt.text = "Clear the position garrison first (%d left)." % _assault_garrison_alive()
 		return
 
 	var target_secs := _objective_hold_seconds(obj)
@@ -8735,7 +9417,7 @@ func _perform_extract() -> void:
 			rpc_id(1, "_request_extract")
 	else:
 		_mark_leaving()
-		GameState.extract_all()
+		GameState.extract_all(_earned_defense_bonus())
 		get_tree().change_scene_to_file("res://game/src/ui/results.tscn")
 
 
@@ -8886,10 +9568,19 @@ func _snapshot_payload() -> Dictionary:
 		objective_states.append({"id": str(obj.id), "completed": obj.is_completed()})
 	var enemy_states: Array = []
 	for enemy in _enemies:
+		var enemy_node := enemy.get("node") as Node3D
+		var node_pos := Vector3.ZERO
+		if enemy_node != null and is_instance_valid(enemy_node):
+			node_pos = enemy_node.position
 		enemy_states.append({
 			"index": int(enemy.get("index", -1)),
 			"health": int(enemy.get("health", 0)),
 			"alive": bool(enemy.get("alive", false)),
+			"id": str(enemy.get("id", "german_soldier")),
+			"pos": node_pos,
+			"role": str(enemy.get("role", "garrison")),
+			"home": enemy.get("home", Vector3.ZERO),
+			"leash_center": enemy.get("leash_center", _assault_position_flat()),
 		})
 	var player_hp: Dictionary = {}
 	for key in _player_hp_by_peer.keys():
@@ -8907,6 +9598,8 @@ func _snapshot_payload() -> Dictionary:
 		"player_states": player_states,
 		"player_bleedouts": player_bleedouts,
 		"reinforcement_spawned": _reinforcement_wave_spawned,
+		"battlefield": _battlefield.snapshot_for_net() if _battlefield != null else {},
+		"defense": _defense_state_snapshot() if _defense_initialized else {},
 	}
 
 
@@ -8914,18 +9607,48 @@ func _send_snapshot_to(peer_id: int) -> void:
 	if not multiplayer.is_server():
 		return
 	var p := _snapshot_payload()
-	rpc_id(peer_id, "_apply_snapshot", p["objectives"], p["enemies"], p["player_hp"], p["player_states"], p["player_bleedouts"], bool(p["reinforcement_spawned"]))
+	rpc_id(
+		peer_id,
+		"_apply_snapshot",
+		p["objectives"],
+		p["enemies"],
+		p["player_hp"],
+		p["player_states"],
+		p["player_bleedouts"],
+		bool(p["reinforcement_spawned"]),
+		p.get("battlefield", {}),
+		p.get("defense", {})
+	)
 
 
 func _broadcast_snapshot() -> void:
 	if not multiplayer.is_server() or not _is_net_mode():
 		return
 	var p := _snapshot_payload()
-	rpc("_apply_snapshot", p["objectives"], p["enemies"], p["player_hp"], p["player_states"], p["player_bleedouts"], bool(p["reinforcement_spawned"]))
+	rpc(
+		"_apply_snapshot",
+		p["objectives"],
+		p["enemies"],
+		p["player_hp"],
+		p["player_states"],
+		p["player_bleedouts"],
+		bool(p["reinforcement_spawned"]),
+		p.get("battlefield", {}),
+		p.get("defense", {})
+	)
 
 
 @rpc("authority", "reliable")
-func _apply_snapshot(objective_states: Array, enemy_states: Array, player_hp: Dictionary = {}, player_states: Dictionary = {}, player_bleedouts: Dictionary = {}, reinforcement_spawned: bool = false) -> void:
+func _apply_snapshot(
+	objective_states: Array,
+	enemy_states: Array,
+	player_hp: Dictionary = {},
+	player_states: Dictionary = {},
+	player_bleedouts: Dictionary = {},
+	reinforcement_spawned: bool = false,
+	battlefield_snapshot: Dictionary = {},
+	defense_state: Dictionary = {}
+) -> void:
 	if reinforcement_spawned and not _reinforcement_wave_spawned:
 		_spawn_reinforcement_wave()
 		_hit_feedback = ""
@@ -8952,10 +9675,20 @@ func _apply_snapshot(objective_states: Array, enemy_states: Array, player_hp: Di
 		var hp := int(d.get("health", 0))
 		var alive := bool(d.get("alive", false))
 		var enemy := _enemy_by_index(idx)
+		if enemy.is_empty() and alive and idx >= 0:
+			var spawn_pos: Vector3 = d.get("pos", Vector3.ZERO)
+			_spawn_enemy(idx, spawn_pos, str(d.get("id", "german_soldier")))
+			enemy = _enemy_by_index(idx)
+			if not enemy.is_empty():
+				enemy["role"] = str(d.get("role", "garrison"))
+				enemy["home"] = d.get("home", Vector3(spawn_pos.x, 0.0, spawn_pos.z))
+				enemy["leash_center"] = d.get("leash_center", _assault_position_flat())
+				enemy["leash_radius"] = DEFENSE_WAVE_LEASH if str(enemy.get("role", "")) == "counterattack" else float(_ensure_layout().get("assault_leash_radius", GARRISON_DEFAULT_LEASH))
 		if enemy.is_empty():
 			continue
 		enemy["health"] = hp
 		enemy["alive"] = alive
+		enemy["aggro"] = false
 		var label := enemy.get("label") as Label3D
 		var enemy_name := str(enemy.get("name", "Enemy"))
 		var max_health := int(enemy.get("max_health", maxi(100, hp)))
@@ -8984,6 +9717,11 @@ func _apply_snapshot(objective_states: Array, enemy_states: Array, player_hp: Di
 	for key in player_bleedouts.keys():
 		var pid := int(str(key))
 		_player_bleedout_by_peer[pid] = float(player_bleedouts[key])
+	if not defense_state.is_empty():
+		_apply_defense_state(defense_state)
+	elif _defense_initialized:
+		_sync_defense_phase_from_objectives()
+	_apply_battlefield_snapshot(battlefield_snapshot)
 	_refresh_hud()
 
 
@@ -9188,6 +9926,9 @@ func _mission_header_lines() -> Array[String]:
 	lines.append("%s | %s (%s) | %s" % [mission_name, era_name, contract_id, net_label])
 	lines.append("Setting: %s" % setting)
 	lines.append("Enemy composition: %s" % _mission_enemy_summary())
+	var assault_label := str(_ensure_layout().get("assault_label", ""))
+	if assault_label != "":
+		lines.append("Assault: %s" % assault_label)
 	return lines
 
 
@@ -9238,6 +9979,10 @@ func _refresh_hud() -> void:
 	var extraction_percent := 0
 	if extraction_holding:
 		extraction_percent = int(clampf(_objective_progress / _objective_progress_target, 0.0, 1.0) * 100.0)
+	var defense_phase := _defense_phase if _defense_initialized else "none"
+	var defense_bonus_int := _defense_bonus_percent_int()
+	var defense_offer := _defense_initialized and defense_phase == "available" and _near_assault
+	var assault_remaining := _assault_garrison_alive() if _assault_gate_enabled() else 0
 	var prompt_state := MissionHudScript.format_prompt({
 		"local_state": local_state,
 		"bleedout": float(local_vitals.get("bleedout", 0.0)),
@@ -9248,17 +9993,25 @@ func _refresh_hud() -> void:
 		"objective_kind": near_kind,
 		"objective_description": near_description,
 		"eliminate_remaining": alive,
+		"assault_remaining": assault_remaining,
 		"holding_objective": holding_objective,
 		"hold_percent": hold_percent,
 		"near_extraction": _near_extraction,
 		"can_extract": can_extract,
 		"extraction_holding": extraction_holding,
 		"extraction_percent": extraction_percent,
+		"defense_phase": defense_phase,
+		"defense_offer": defense_offer,
+		"defense_wave": _defense_wave_index + 1,
+		"defense_waves": _defense_waves.size(),
+		"defense_remaining": _defense_wave_alive(),
+		"defense_bonus_percent": defense_bonus_int,
 	})
 	_hud.refresh({
 		"objectives": objective_state,
 		"alive_enemies": alive,
 		"can_extract": can_extract,
+		"defense_hint": _defense_hud_hint(),
 		"local_hp": int(local_vitals.get("hp", 0)),
 		"local_max_hp": int(local_vitals.get("max_hp", 100)),
 		"local_state": local_state,
@@ -9388,6 +10141,8 @@ func _host_complete_objective(_peer_id: int, objective_id: String) -> void:
 			return
 		if obj.kind == "eliminate" and not _all_enemies_dead():
 			return
+		if obj.kind == "capture" and _assault_gate_enabled() and _assault_garrison_alive() > 0:
+			return
 		var ok := GameState.complete_objective(obj.id)
 		if ok:
 			_mark_objective_complete(i)
@@ -9420,7 +10175,7 @@ func _host_request_extract(_peer_id: int) -> void:
 		return
 	if not GameState.can_extract():
 		return
-	var result := GameState.extract_all()
+	var result := GameState.extract_all(_earned_defense_bonus())
 	if _is_net_mode():
 		SessionNet.end_mission()
 	rpc("_apply_extract_result", result)
@@ -9975,6 +10730,9 @@ func _update_weather_fx(_delta: float) -> void:
 
 
 func _pose_character_rig(root: Node3D, torso: Node3D, legs: Variant, arms: Variant, gun: Node3D, gun_base: Vector3, leg_base_y: float, root_base_y: float, anim_t: float, speed: float, hit_t: float, recoil: float) -> void:
+	if root != null and bool(root.get_meta("rigged_character", false)):
+		_pose_rigged_character(root, gun, gun_base, root_base_y, anim_t, speed, hit_t, recoil)
+		return
 	var move_blend := clampf(speed / 2.2, 0.0, 1.0)
 	var phase := anim_t * 8.0
 	var stride := 0.52 * move_blend
@@ -10009,6 +10767,22 @@ func _pose_character_rig(root: Node3D, torso: Node3D, legs: Variant, arms: Varia
 		if arm_r != null:
 			arm_r.rotation.x = arm_swing * sin(phase) - recoil * 0.22 + cos(anim_t * 1.4) * 0.008
 			arm_r.rotation.z = -0.05 - flinch * 0.10
+	if gun != null:
+		gun.position = gun_base + Vector3(0.0, sin(anim_t * 1.7 + 0.6) * 0.006, -recoil * 0.10)
+		gun.rotation_degrees = Vector3(-recoil * 6.0 - flinch * 4.0, 180.0, 0.0)
+
+
+func _pose_rigged_character(root: Node3D, gun: Node3D, gun_base: Vector3, root_base_y: float, anim_t: float, speed: float, hit_t: float, recoil: float) -> void:
+	var move_blend := clampf(speed / 2.2, 0.0, 1.0)
+	var phase := anim_t * 8.0
+	var flinch := clampf(hit_t / 0.18, 0.0, 1.0)
+	var actor := root.get_meta("character_actor") as CharacterActor
+	if actor != null and actor.is_valid_actor():
+		actor.pose_locomotion(anim_t, speed)
+	var breathe := sin(anim_t * 1.7) * 0.006 * (1.0 - move_blend * 0.6)
+	root.position.y = root_base_y + absf(sin(phase)) * 0.03 * move_blend + breathe
+	root.rotation.x = deg_to_rad(2.5) * move_blend - flinch * 0.20
+	root.rotation.z = sin(phase * 0.5) * 0.02 * move_blend
 	if gun != null:
 		gun.position = gun_base + Vector3(0.0, sin(anim_t * 1.7 + 0.6) * 0.006, -recoil * 0.10)
 		gun.rotation_degrees = Vector3(-recoil * 6.0 - flinch * 4.0, 180.0, 0.0)

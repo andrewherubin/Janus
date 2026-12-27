@@ -16,6 +16,7 @@ const FALLBACK_HELMET := Color(0.23, 0.26, 0.18, 1.0)
 
 var compact: bool = false
 var force_fallback: bool = false
+var use_rigged_assets: bool = true
 var mesh_loader: Callable = Callable()
 var _merc: MercenaryData = null
 var _built: bool = false
@@ -26,6 +27,9 @@ var _environment: WorldEnvironment = null
 var _camera: Camera3D = null
 var _stage: Node3D = null
 var _model_root: Node3D = null
+var _character_actor: CharacterActor = null
+var _character_asset_id: String = ""
+var _showcase_animation: String = "walk"
 var _hint: Label = null
 var _frame: Panel = null
 var _lights: Array[Light3D] = []
@@ -99,8 +103,8 @@ func ensure_built() -> void:
 
 	var key := DirectionalLight3D.new()
 	key.name = "KeyLight"
-	key.light_color = Color(1.0, 0.94, 0.84, 1.0)
-	key.light_energy = 1.65
+	key.light_color = Color(0.96, 0.94, 0.88, 1.0)
+	key.light_energy = 1.50
 	key.rotation_degrees = Vector3(-42.0, -34.0, 0.0)
 	key.shadow_enabled = not compact
 	key.directional_shadow_max_distance = 6.0
@@ -111,8 +115,8 @@ func ensure_built() -> void:
 	var fill := OmniLight3D.new()
 	fill.name = "FillLight"
 	fill.position = Vector3(1.55, 1.05, 2.05)
-	fill.light_color = Color(0.62, 0.75, 0.92, 1.0)
-	fill.light_energy = 0.95
+	fill.light_color = Color(0.64, 0.74, 0.86, 1.0)
+	fill.light_energy = 0.85
 	fill.omni_range = 6.5
 	fill.omni_attenuation = 1.35
 	_viewport.add_child(fill)
@@ -121,8 +125,8 @@ func ensure_built() -> void:
 	var rim := OmniLight3D.new()
 	rim.name = "RimLight"
 	rim.position = Vector3(-1.30, 1.35, -1.15)
-	rim.light_color = Color(0.98, 0.84, 0.58, 1.0)
-	rim.light_energy = 1.75
+	rim.light_color = Color(0.94, 0.84, 0.64, 1.0)
+	rim.light_energy = 1.45
 	rim.omni_range = 5.5
 	rim.omni_attenuation = 1.2
 	_viewport.add_child(rim)
@@ -132,7 +136,7 @@ func ensure_built() -> void:
 	face_fill.name = "FaceFillLight"
 	face_fill.position = Vector3(-0.45, 0.75, 2.65)
 	face_fill.light_color = Color(0.86, 0.90, 0.94, 1.0)
-	face_fill.light_energy = 0.42
+	face_fill.light_energy = 0.36
 	face_fill.omni_range = 4.5
 	face_fill.omni_attenuation = 1.5
 	_viewport.add_child(face_fill)
@@ -155,10 +159,10 @@ func ensure_built() -> void:
 
 	_camera = Camera3D.new()
 	_camera.name = "PreviewCamera"
-	_camera.fov = 29.0
+	_camera.fov = 30.0
 	_camera.near = 0.05
 	_camera.far = 30.0
-	_camera.position = Vector3(0.0, 0.025, 3.62)
+	_camera.position = Vector3(0.0, 0.12, 3.72)
 	_camera.rotation_degrees = Vector3(-0.6, 0.0, 0.0)
 	_viewport.add_child(_camera)
 	_camera.current = true
@@ -288,6 +292,32 @@ func is_using_models() -> bool:
 	return _use_models
 
 
+func is_using_rigged_models() -> bool:
+	return _character_actor != null and _character_actor.is_valid_actor()
+
+
+func get_character_asset_id() -> String:
+	return _character_asset_id
+
+
+func get_character_actor() -> CharacterActor:
+	return _character_actor
+
+
+func get_animation_player() -> AnimationPlayer:
+	return _character_actor.animation_player if _character_actor != null else null
+
+
+func get_showcase_animation() -> String:
+	return _showcase_animation
+
+
+func set_showcase_animation(anim_name: String) -> void:
+	_showcase_animation = anim_name if anim_name in ["walk", "run", "idle"] else "walk"
+	if _character_actor != null:
+		_character_actor.advance_showcase(0.0, _showcase_animation)
+
+
 func get_viewport_node() -> SubViewport:
 	return _viewport
 
@@ -349,6 +379,8 @@ func _process(delta: float) -> void:
 	if _auto_rotate:
 		_yaw_deg = fmod(_yaw_deg + _spin_speed * delta, 360.0)
 		_apply_yaw()
+	if _character_actor != null and _character_actor.is_valid_actor():
+		_character_actor.advance_showcase(delta, _showcase_animation)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -378,6 +410,8 @@ func _rebuild_model() -> void:
 		_model_root = null
 	_override_materials.clear()
 	_use_models = false
+	_character_actor = null
+	_character_asset_id = ""
 	if _stage == null:
 		return
 	_model_root = Node3D.new()
@@ -386,8 +420,32 @@ func _rebuild_model() -> void:
 	_stage.add_child(_model_root)
 	if _merc == null:
 		return
+	var rigged := _build_rigged_character(_model_root, _merc)
+	if not rigged.is_empty():
+		_character_actor = rigged.get("actor") as CharacterActor
+		_character_asset_id = str(rigged.get("asset_id", ""))
+		_use_models = true
+		return
 	var result := _build_character(_model_root, _merc)
 	_use_models = bool(result.get("use_models", false))
+
+
+func _build_rigged_character(parent: Node3D, merc: MercenaryData) -> Dictionary:
+	if force_fallback or not use_rigged_assets or merc == null:
+		return {}
+	var asset_id := CharacterAssetLibrary.mercenary_asset_for(merc)
+	var actor := CharacterActor.new()
+	actor.name = "CharacterRig"
+	if not actor.setup(asset_id, CharacterAssetLibrary.DEFAULT_HEIGHT_M, _showcase_animation):
+		actor.free()
+		return {}
+	# Feet rest on the pedestal top, normalized rig is 1.8 m tall.
+	actor.position = Vector3(0.0, -0.80, 0.0)
+	parent.add_child(actor)
+	actor.set_tint(CharacterAssetLibrary.identity_tint(merc), 0.0)
+	_add_weapon(parent, merc, Vector3(0.22, 0.28, 0.18))
+	actor.advance_showcase(0.0, _showcase_animation)
+	return {"actor": actor, "asset_id": asset_id, "use_models": true}
 
 
 func _model_mesh(model_name: String) -> Mesh:
@@ -467,10 +525,10 @@ func _build_modular_character(
 	return {"use_models": true, "meshes": meshes}
 
 
-func _add_weapon(parent: Node3D, merc: MercenaryData) -> void:
+func _add_weapon(parent: Node3D, merc: MercenaryData, holder_pos: Vector3 = Vector3(0.10, 0.24, 0.17)) -> void:
 	var gun := Node3D.new()
 	gun.name = "Gun"
-	gun.position = Vector3(0.10, 0.24, 0.17)
+	gun.position = holder_pos
 	gun.rotation_degrees = Vector3(0.0, 180.0, 0.0)
 	parent.add_child(gun)
 	var weapon_id := weapon_model_for_class(merc.class_type) if merc != null else "rifle_m24"

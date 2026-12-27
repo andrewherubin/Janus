@@ -54,8 +54,11 @@ game/
       net_smoke_driver.gd       Automated headless ENet smoke driver
     rules/                      GDScript rules/data classes for the Godot runtime
       mission_layout.gd         Pure map/site/mission layout resolver + legacy fallback
+      mission_rules.gd          Objective sequence/extraction rules
+      battlefield_rules.gd      Deterministic seeded two-sided sector battle simulation
       terrain_height.gd         Deterministic analytic terrain elevation sampler (Python parity)
     ui/                         Godot scenes/scripts: Boot, Hub, Armory, Lobby, Mission, Results, Settings, shared UITheme + 3D mercenary model preview
+      battlefield_runtime.gd    LOD ambient battle actors, FX/feed hooks, host snapshot RPC
   tests/
     unit/core/                  Module-level tests
     parity/                     Shared Python/GDScript golden fixtures (rewards, combat ballistics, terrain heights)
