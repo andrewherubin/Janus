@@ -161,7 +161,14 @@ func test_outer_terrain_relief_bounds_and_collision():
 		assert_greater_equal(float(mat.get_shader_parameter("has_textures")), 0.5)
 		assert_greater_equal(float(mat.get_shader_parameter("has_normals")), 0.5)
 	for pos in [Vector3(0, 0, 0), Vector3(480, 0, -350), Vector3(-480, 0, 480), Vector3(350, 0, 490)]:
-		assert_less_equal(mission._outer_terrain_height(pos.x, pos.z), -0.05, "playable interior terrain must stay flat and below the slab")
+		var playable_y: float = mission._terrain_height(pos.x, pos.z)
+		assert_true(is_finite(playable_y), "playable terrain height must be finite")
+		var outer_y: float = mission._outer_terrain_height(pos.x, pos.z)
+		assert_less_equal(outer_y, playable_y + 0.001, "outer terrain should skirt just below the playable heightfield")
+		assert_greater_equal(outer_y, playable_y - 0.26, "outer terrain interior should stay close to the playable heightfield")
+	# Boundary seam must match the playable heightfield exactly at +-512 m.
+	for pos in [Vector3(512, 0, 0), Vector3(-512, 0, 240), Vector3(0, 0, 512), Vector3(320, 0, -512)]:
+		assert_in_delta(mission._outer_terrain_height(pos.x, pos.z), mission._terrain_height(pos.x, pos.z), 0.0001, "outer terrain must meet the playable edge without a cliff seam")
 	assert_greater(mission._outer_terrain_height(700.0, 0.0), 5.0, "outer terrain should rise into rims/hills")
 	assert_greater(mission._outer_terrain_height(-180.0, -740.0), 5.0, "north ridge should form a distant silhouette")
 	var body := mission.get_node_or_null("OuterTerrainBody") as StaticBody3D
@@ -511,7 +518,8 @@ func test_world_water_embankments_and_outer_terrain_preserve_clearance():
 	var layout: Dictionary = mission._ensure_layout()
 	mission._build_world()
 	for pos in layout.get("player_spawns", []):
-		assert_less_equal(mission._outer_terrain_height((pos as Vector3).x, (pos as Vector3).z), -0.05)
+		var spawn_pos: Vector3 = pos
+		assert_true(is_finite(mission._terrain_height(spawn_pos.x, spawn_pos.z)), "player spawn terrain height should be finite")
 		assert_true(_static_point_clear(mission, pos, 0.6), "player spawn should stay clear: %s" % str(pos))
 	for pos in layout.get("objective_positions", []):
 		assert_true(_static_point_clear(mission, pos, 0.8), "objective area should stay clear: %s" % str(pos))
@@ -520,18 +528,20 @@ func test_world_water_embankments_and_outer_terrain_preserve_clearance():
 		assert_true(_static_point_clear(mission, pos, 0.55), "enemy spawn should stay clear: %s" % str(pos))
 	for pos in layout.get("reinforcement_spawns", []):
 		assert_true(_static_point_clear(mission, pos, 0.55), "reinforcement spawn should stay clear: %s" % str(pos))
-	var slab_found := false
-	for child in mission.get_children():
-		if child is StaticBody3D:
-			var body := child as StaticBody3D
-			for sub in body.get_children():
-				if sub is CollisionShape3D and (sub as CollisionShape3D).shape is BoxShape3D:
-					var box := (sub as CollisionShape3D).shape as BoxShape3D
-					if is_equal_approx(box.size.x, MissionScript.MAP_GROUND_SIZE) and is_equal_approx(box.size.z, MissionScript.MAP_GROUND_SIZE):
-						var top := body.position.y + (sub as CollisionShape3D).position.y + box.size.y * 0.5
-						assert_in_delta(top, 0.0, 0.001, "playable ground slab should stay at y=0")
-						slab_found = true
-	assert_true(slab_found, "main ground slab collision should remain")
+	var terrain_mesh := mission.get_node_or_null("PlayableTerrain") as MeshInstance3D
+	assert_is_not_null(terrain_mesh, "playable 1 km heightfield mesh should exist")
+	if terrain_mesh != null and terrain_mesh.mesh != null:
+		var terrain_aabb := terrain_mesh.mesh.get_aabb()
+		assert_greater_equal(terrain_aabb.size.x, 1024.0)
+		assert_greater_equal(terrain_aabb.size.z, 1024.0)
+		assert_greater(terrain_aabb.size.y, 8.0, "playable terrain should have real elevation relief")
+	var terrain_body := mission.get_node_or_null("PlayableTerrainBody") as StaticBody3D
+	assert_is_not_null(terrain_body, "playable terrain should carry trimesh collision")
+	if terrain_body != null:
+		var terrain_col := terrain_body.get_child(0) as CollisionShape3D
+		assert_is_not_null(terrain_col)
+		if terrain_col != null and terrain_col.shape is ConcavePolygonShape3D:
+			assert_greater((terrain_col.shape as ConcavePolygonShape3D).get_faces().size(), 1000, "playable terrain collision should cover the full map")
 	for name in ["Embankments", "WaterFeature", "DistantPatrol", "BirdsFlock", "HorizonHaze"]:
 		var node: Node = mission.get_node_or_null(str(name))
 		assert_is_not_null(node, "missing world node %s" % str(name))

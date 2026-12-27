@@ -8,6 +8,141 @@
     "ground_size": 1028.0,
     "outer_terrain_extent": 768.0,
     "outer_terrain_step": 16.0,
+    "elevation": {
+      "cell_size": 8.0,
+      "base_height": 2.4,
+      "max_grade_degrees": 34.0,
+      "rolling": {
+        "amplitude": 2.1,
+        "scale_x": 0.0063,
+        "scale_z": 0.0051,
+        "diagonal_scale": 0.0042,
+        "phase_x": 0.7,
+        "phase_z": -0.4,
+        "phase_diag": 1.9
+      },
+      "hills": [
+        {
+          "id": "strongpoint_ridge",
+          "center": [-72.8, -347.2],
+          "radius": 74.0,
+          "falloff": 146.0,
+          "height": 20.0
+        },
+        {
+          "id": "village_rise",
+          "center": [-330.4, 291.2],
+          "radius": 58.0,
+          "falloff": 150.0,
+          "height": 7.2
+        },
+        {
+          "id": "depot_yard",
+          "center": [347.2, -313.6],
+          "radius": 110.0,
+          "falloff": 100.0,
+          "height": 8.5
+        },
+        {
+          "id": "woodland_farmstead",
+          "center": [319.2, 313.6],
+          "radius": 62.0,
+          "falloff": 140.0,
+          "height": 4.8
+        },
+        {
+          "id": "crossroads_rise",
+          "center": [0.0, 0.0],
+          "radius": 26.0,
+          "falloff": 120.0,
+          "height": 3.0
+        },
+        {
+          "id": "north_ridge_spur",
+          "center": [-20.0, -474.0],
+          "radius": 44.0,
+          "falloff": 92.0,
+          "height": 8.5
+        },
+        {
+          "id": "depot_west_bank",
+          "center": [186.0, -366.0],
+          "radius": 30.0,
+          "falloff": 70.0,
+          "height": 5.2
+        },
+        {
+          "id": "depot_east_bank",
+          "center": [486.0, -355.0],
+          "radius": 24.0,
+          "falloff": 64.0,
+          "height": 4.4
+        }
+      ],
+      "depressions": [
+        {
+          "id": "creek_meadow",
+          "center": [176.0, 241.6],
+          "radii": [134.0, 68.0],
+          "depth": 2.8,
+          "falloff": 92.0
+        },
+        {
+          "id": "creek_east_lowland",
+          "center": [420.0, 214.0],
+          "radii": [140.0, 52.0],
+          "depth": 2.0,
+          "falloff": 80.0
+        }
+      ],
+      "water_carve": {
+        "pond_depth": 2.6,
+        "pond_bank": 8.0,
+        "creek_depth": 2.1,
+        "creek_core_width": 2.6,
+        "creek_falloff": 13.0
+      },
+      "pads": [
+        {
+          "id": "crossroads",
+          "center": [0.0, 0.0],
+          "radius": 18.0,
+          "falloff": 26.0
+        },
+        {
+          "id": "village_farm",
+          "center": [-240.8, 218.4],
+          "radius": 18.0,
+          "falloff": 22.0
+        },
+        {
+          "id": "strongpoint_lane",
+          "center": [-145.6, -302.4],
+          "radius": 16.0,
+          "falloff": 22.0
+        },
+        {
+          "id": "depot_rail_yard",
+          "center": [333.2, -311.6],
+          "radius": 44.0,
+          "falloff": 34.0
+        },
+        {
+          "id": "woodland_bridge",
+          "center": [360.0, 284.0],
+          "radius": 14.0,
+          "falloff": 20.0
+        }
+      ],
+      "pad_radii": {
+        "center": 38.0,
+        "staging": 22.0,
+        "objective": 14.0,
+        "extraction": 12.0,
+        "spawn": 4.5
+      },
+      "pad_falloff_factor": 1.4
+    },
     "crossroads": {
       "center": [
         0.0,

@@ -24,7 +24,8 @@
 - Recruit/roster/save persistence (close and relaunch).
 - Movement feel: WASD ground acceleration/deceleration and crisp stops (no ice/slide drift),
   Shift sprint while moving forward, reduced speed while strafing/backpedaling, stable
-  flat-ground/outer-bounds/slope collisions, and distance-driven stride motion with
+  terrain/outer-bounds collisions while walking up and down elevation (no falling through
+  terrain or sliding through the +-512 m boundary), and distance-driven stride motion with
   subtle fore-aft/lateral weight, accel/decel lean, small strafe roll/shift and turn
   tilt that never delays aim; verify it stops bobbing against walls, in the air, while
   paused/briefing and when dead/downed, and that ADS nearly removes the motion without
@@ -43,9 +44,11 @@
   controls text lists Space jump, Shift sprint and Ctrl/C crouch.
 - Mission objectives in sequence: capture, eliminate, extract; hold E to interact.
 - Shared 1 km battlefield: four mission sectors (village, hill strongpoint, rail
-  depot, woodland farmstead/bridge); check each contract inserts/plays at a
-  different sector with its own weather/atmosphere and remote sectors stay
-  visible as landmarks until approached.
+  depot, woodland farmstead/bridge) on the deterministic elevation heightfield;
+  check each contract inserts/plays at a different sector with its own
+  elevation/weather/atmosphere, roads/fields/pond/creek/bridge conform to slopes,
+  spawns/objectives/extraction/enemies/props sit on terrain, and remote sectors
+  stay visible as grounded landmarks until approached and streamed in.
 - Downed/bleed-out/revive, fail/abort cases, permadeath and results flow.
 - Enter a mission and check grounded gunplay: no HUD aiming dot/crosshair is drawn at
   hip or while aiming; hold RMB to raise each weapon's real metallic iron sights (or

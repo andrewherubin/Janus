@@ -117,6 +117,7 @@ var _map_half_extent := MAP_HALF_EXTENT
 var _map_ground_size := MAP_GROUND_SIZE
 var _map_outer_extent := OUTER_TERRAIN_EXTENT
 var _map_outer_step := OUTER_TERRAIN_STEP
+var _terrain: TerrainHeight = null
 var _remote_site_roots: Dictionary = {}
 var _remote_sites_built: Dictionary = {}
 var _stream_timer := 0.0
@@ -725,7 +726,40 @@ func _ensure_layout(force: bool = false) -> Dictionary:
 	_map_ground_size = float(_layout.get("ground_size", MAP_GROUND_SIZE))
 	_map_outer_extent = float(_layout.get("outer_terrain_extent", OUTER_TERRAIN_EXTENT))
 	_map_outer_step = float(_layout.get("outer_terrain_step", OUTER_TERRAIN_STEP))
+	_terrain = null
 	return _layout
+
+
+func _ensure_terrain() -> TerrainHeight:
+	if _terrain == null:
+		var layout := _ensure_layout()
+		_terrain = TerrainHeight.new(layout)
+	return _terrain
+
+
+func _terrain_height(x: float, z: float) -> float:
+	return _ensure_terrain().height_at(x, z)
+
+
+func _terrain_normal(x: float, z: float, sample: float = 1.5) -> Vector3:
+	var t := _ensure_terrain()
+	var e := maxf(0.05, sample)
+	var hx := t.height_at(x + e, z) - t.height_at(x - e, z)
+	var hz := t.height_at(x, z + e) - t.height_at(x, z - e)
+	return Vector3(-hx, 2.0 * e, -hz).normalized()
+
+
+func _grounded(x: float, y_offset: float, z: float) -> Vector3:
+	return Vector3(x, _terrain_height(x, z) + y_offset, z)
+
+
+func _ground_point(p: Vector3) -> Vector3:
+	return _grounded(p.x, p.y, p.z)
+
+
+func _terrain_signature() -> String:
+	var elev: Variant = _layout.get("elevation", {})
+	return "%s|%.2f|%s" % [str(_layout.get("id", "")), float(_layout.get("half_extent", _map_half_extent)), JSON.stringify(elev)]
 
 
 func _weather_preset_defs() -> Dictionary:
@@ -1354,13 +1388,13 @@ func _water_material(tint: Color, murk: float = 0.35, opacity: float = 0.82, rip
 
 
 static var _outer_terrain_mesh_cache: Dictionary = {}
+static var _playable_terrain_mesh_cache: Dictionary = {}
+static var _playable_terrain_shape_cache: Dictionary = {}
 
 
-func _outer_terrain_height(x: float, z: float) -> float:
+func _outer_relative_relief(x: float, z: float) -> float:
 	var inner := maxf(absf(x), absf(z))
 	var flat := _map_half_extent + 8.0
-	if inner <= flat:
-		return -0.06
 	var outer := maxf(_map_outer_extent, flat + 24.0)
 	var rolling := sin(x * 0.011 + 1.3) * cos(z * 0.009 - 0.4) * 3.0 + sin((x + z) * 0.007 + 2.1) * 1.8 + sin(x * 0.023 - z * 0.017 + 0.8) * 0.6
 	var low := smoothstep(flat, flat + 40.0, inner) * (2.0 + rolling * 0.55)
@@ -1368,7 +1402,21 @@ func _outer_terrain_height(x: float, z: float) -> float:
 	var high := smoothstep(flat + 120.0, outer - 8.0, inner) * (14.0 + sin(x * 0.008 + z * 0.006) * 4.0 + rolling * 1.6)
 	var north := (1.0 - smoothstep(-outer, -outer + 140.0, z)) * (9.0 + sin(x * 0.009 + 0.7) * 3.0)
 	var south := smoothstep(outer - 160.0, outer - 8.0, z) * (4.0 + sin(x * 0.008) * 1.5)
-	return -0.06 + maxf(0.0, low + mid + high + north + south)
+	return maxf(0.0, low + mid + high + north + south)
+
+
+func _outer_terrain_height(x: float, z: float) -> float:
+	var half := _map_half_extent
+	var inner := maxf(absf(x), absf(z))
+	if inner <= half:
+		# Slight skirt under the detailed playable heightfield avoids z-fighting
+		# while staying exact at the +-512 m seam.
+		var drop := 0.25 * (1.0 - smoothstep(half - 16.0, half, inner))
+		return _terrain_height(x, z) - drop
+	var qx := clampf(x, -half, half)
+	var qz := clampf(z, -half, half)
+	var edge := _terrain_height(qx, qz)
+	return edge + _outer_relative_relief(x, z)
 
 
 func _build_outer_terrain(palette: Dictionary) -> MeshInstance3D:
@@ -1379,25 +1427,36 @@ func _build_outer_terrain(palette: Dictionary) -> MeshInstance3D:
 		_ensure_layout()
 	var extent := _map_outer_extent
 	var step := _map_outer_step
-	var cache_key := "%.2f|%.2f" % [extent, step]
+	var cache_key := "%.2f|%.2f|%s" % [extent, step, _terrain_signature()]
 	var mesh: ArrayMesh = null
 	if _outer_terrain_mesh_cache.has(cache_key):
 		mesh = _outer_terrain_mesh_cache[cache_key] as ArrayMesh
 	else:
 		var steps := maxi(4, int(round(extent * 2.0 / step)))
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var heights: Array = []
 		for iz in range(steps + 1):
 			var z := -extent + float(iz) * step
 			for ix in range(steps + 1):
 				var x := -extent + float(ix) * step
-				var y := _outer_terrain_height(x, z)
-				var e := 2.0
-				var hx := _outer_terrain_height(x + e, z) - _outer_terrain_height(x - e, z)
-				var hz := _outer_terrain_height(x, z + e) - _outer_terrain_height(x, z - e)
-				st.set_normal(Vector3(-hx, 2.0 * e, -hz).normalized())
-				st.set_uv(Vector2(x, z) / 8.0)
-				st.add_vertex(Vector3(x, y, z))
+				heights.append(_outer_terrain_height(x, z))
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for iz in range(steps + 1):
+			var z2 := -extent + float(iz) * step
+			for ix in range(steps + 1):
+				var x2 := -extent + float(ix) * step
+				var idx := iz * (steps + 1) + ix
+				var ix0 := maxi(0, ix - 1)
+				var ix1 := mini(steps, ix + 1)
+				var iz0 := maxi(0, iz - 1)
+				var iz1 := mini(steps, iz + 1)
+				var span_x := float(ix1 - ix0) * step
+				var span_z := float(iz1 - iz0) * step
+				var slope_x := (float(heights[iz * (steps + 1) + ix0]) - float(heights[iz * (steps + 1) + ix1])) / maxf(0.001, span_x)
+				var slope_z := (float(heights[iz0 * (steps + 1) + ix]) - float(heights[iz1 * (steps + 1) + ix])) / maxf(0.001, span_z)
+				st.set_normal(Vector3(slope_x, 1.0, slope_z).normalized())
+				st.set_uv(Vector2(x2, z2) / 8.0)
+				st.add_vertex(Vector3(x2, float(heights[idx]), z2))
 		for iz in range(steps):
 			for ix in range(steps):
 				var i0 := iz * (steps + 1) + ix
@@ -1615,11 +1674,183 @@ func _shared_material(color: Color, roughness: float = 0.95) -> StandardMaterial
 	return mat
 
 
+func _add_up_tri(st: SurfaceTool, positions: Array, ia: int, ib: int, ic: int) -> void:
+	var a: Vector3 = positions[ia]
+	var b: Vector3 = positions[ib]
+	var c: Vector3 = positions[ic]
+	var cross_y := (b - a).cross(c - a).y
+	if cross_y > 0.0:
+		st.add_index(ia)
+		st.add_index(ic)
+		st.add_index(ib)
+	else:
+		st.add_index(ia)
+		st.add_index(ib)
+		st.add_index(ic)
+
+
+func _conform_rect_mesh(center: Vector3, size: Vector2, yaw_deg: float, y_offset: float, step_m: float = 6.0) -> ArrayMesh:
+	var nx := clampi(int(ceil(size.x / step_m)), 1, 32)
+	var nz := clampi(int(ceil(size.y / step_m)), 1, 32)
+	var yaw := deg_to_rad(yaw_deg)
+	var cy := cos(yaw)
+	var sy := sin(yaw)
+	var positions: Array = []
+	for iz in range(nz + 1):
+		for ix in range(nx + 1):
+			var lx := -size.x * 0.5 + size.x * float(ix) / float(nx)
+			var lz := -size.y * 0.5 + size.y * float(iz) / float(nz)
+			var wx := lx * cy + lz * sy
+			var wz := -lx * sy + lz * cy
+			positions.append(Vector3(wx, _terrain_height(center.x + wx, center.z + wz) + y_offset, wz))
+	var normals: Array = []
+	for iz in range(nz + 1):
+		for ix in range(nx + 1):
+			var ix0 := maxi(0, ix - 1)
+			var ix1 := mini(nx, ix + 1)
+			var iz0 := maxi(0, iz - 1)
+			var iz1 := mini(nz, iz + 1)
+			var dxv: Vector3 = positions[iz * (nx + 1) + ix1] - positions[iz * (nx + 1) + ix0]
+			var dzv: Vector3 = positions[iz1 * (nx + 1) + ix] - positions[iz0 * (nx + 1) + ix]
+			var n := dxv.cross(dzv)
+			if n.y < 0.0:
+				n = -n
+			normals.append(n.normalized())
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for iz in range(nz + 1):
+		for ix in range(nx + 1):
+			var idx := iz * (nx + 1) + ix
+			st.set_normal(normals[idx])
+			st.set_uv(Vector2(float(ix) / float(nx), float(iz) / float(nz)))
+			st.add_vertex(positions[idx])
+	for iz in range(nz):
+		for ix in range(nx):
+			var i0 := iz * (nx + 1) + ix
+			var i1 := i0 + 1
+			var i2 := i0 + (nx + 1)
+			var i3 := i2 + 1
+			_add_up_tri(st, positions, i0, i1, i2)
+			_add_up_tri(st, positions, i1, i3, i2)
+	st.generate_tangents()
+	return st.commit()
+
+
+func _conform_ellipse_mesh(center: Vector3, radii: Vector2, yaw_deg: float, y_offset: float, segments: int = 20, rings: int = 2) -> ArrayMesh:
+	var seg := maxi(6, segments)
+	var ring_count := maxi(1, rings)
+	var yaw := deg_to_rad(yaw_deg)
+	var cy := cos(yaw)
+	var sy := sin(yaw)
+	var positions: Array = []
+	for ring_idx in range(ring_count + 1):
+		var frac := float(ring_idx) / float(ring_count)
+		if ring_idx == 0:
+			positions.append(Vector3(0.0, _terrain_height(center.x, center.z) + y_offset, 0.0))
+			continue
+		for j in range(seg):
+			var ang := TAU * float(j) / float(seg)
+			var lx := cos(ang) * radii.x * frac
+			var lz := sin(ang) * radii.y * frac
+			var wx := lx * cy + lz * sy
+			var wz := -lx * sy + lz * cy
+			positions.append(Vector3(wx, _terrain_height(center.x + wx, center.z + wz) + y_offset, wz))
+	var normals: Array = [Vector3.UP]
+	for ring_idx in range(1, ring_count + 1):
+		for j in range(seg):
+			var idx := 1 + (ring_idx - 1) * seg + j
+			var inner_idx := 0 if ring_idx == 1 else idx - seg
+			var outer_idx := idx + seg if ring_idx < ring_count else idx
+			var radial: Vector3 = positions[outer_idx] - positions[inner_idx]
+			var jn := (j + 1) % seg
+			var jp := (j - 1 + seg) % seg
+			var tang: Vector3 = positions[1 + (ring_idx - 1) * seg + jn] - positions[1 + (ring_idx - 1) * seg + jp]
+			var n := radial.cross(tang)
+			if n.y < 0.0:
+				n = -n
+			normals.append(n.normalized())
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for idx in range(positions.size()):
+		st.set_normal(normals[idx])
+		if idx == 0:
+			st.set_uv(Vector2(0.5, 0.5))
+		else:
+			var ring_i := int(floor(float(idx - 1) / float(seg))) + 1
+			var jj := (idx - 1) % seg
+			var frac2 := float(ring_i) / float(ring_count)
+			var ang2 := TAU * float(jj) / float(seg)
+			st.set_uv(Vector2(0.5 + 0.5 * cos(ang2) * frac2, 0.5 + 0.5 * sin(ang2) * frac2))
+		st.add_vertex(positions[idx])
+	for j in range(seg):
+		var jn2 := (j + 1) % seg
+		_add_up_tri(st, positions, 0, 1 + j, 1 + jn2)
+	for ring_idx in range(1, ring_count):
+		var base_a := 1 + (ring_idx - 1) * seg
+		var base_b := 1 + ring_idx * seg
+		for j in range(seg):
+			var jn3 := (j + 1) % seg
+			var a0 := base_a + j
+			var a1 := base_a + jn3
+			var b0 := base_b + j
+			var b1 := base_b + jn3
+			_add_up_tri(st, positions, a0, b0, a1)
+			_add_up_tri(st, positions, a1, b0, b1)
+	st.generate_tangents()
+	return st.commit()
+
+
+func _conform_ribbon_mesh(a: Vector2, b: Vector2, width: float, y_offset: float, step_m: float = 4.0, uv_tile: float = 4.0) -> ArrayMesh:
+	var flat := b - a
+	var length := flat.length()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if length <= 0.001:
+		return st.commit()
+	var dir := flat / length
+	var across := Vector2(dir.y, -dir.x)
+	var steps := maxi(1, int(ceil(length / step_m)))
+	var positions: Array = []
+	for i in range(steps + 1):
+		var t := float(i) / float(steps)
+		var c := a + flat * t
+		for side in [-0.5, 0.5]:
+			var p := c + across * (width * float(side))
+			positions.append(Vector3(p.x, _terrain_height(p.x, p.y) + y_offset, p.y))
+	var normals: Array = []
+	for i in range(steps + 1):
+		var prev_i := maxi(0, i - 1)
+		var next_i := mini(steps, i + 1)
+		for side_i in range(2):
+			var idx := i * 2 + side_i
+			var along: Vector3 = positions[next_i * 2 + side_i] - positions[prev_i * 2 + side_i]
+			var other: Vector3 = positions[i * 2 + (1 - side_i)] - positions[idx]
+			var n := along.cross(other)
+			if n.y < 0.0:
+				n = -n
+			normals.append(n.normalized())
+	for i in range(steps + 1):
+		var t2 := float(i) / float(steps)
+		for side_i in range(2):
+			var idx2 := i * 2 + side_i
+			var width_frac := 0.25 + 0.5 * float(side_i)
+			st.set_normal(normals[idx2])
+			st.set_uv(Vector2(width * width_frac / uv_tile, length * t2 / uv_tile))
+			st.add_vertex(positions[idx2])
+	for i in range(steps):
+		var i0 := i * 2
+		var i1 := i0 + 1
+		var i2 := i0 + 2
+		var i3 := i0 + 3
+		_add_up_tri(st, positions, i0, i1, i2)
+		_add_up_tri(st, positions, i1, i3, i2)
+	st.generate_tangents()
+	return st.commit()
+
+
 func _add_ground_patch(center: Vector3, size: Vector2, yaw_deg: float, color: Color, center_y: float = 0.014, kind: String = "", roughness: float = 0.96, metallic: float = 0.0) -> MeshInstance3D:
 	var patch := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(size.x, 0.02, size.y)
-	patch.mesh = box
+	patch.mesh = _conform_rect_mesh(center, size, yaw_deg, center_y)
 	if kind in ["ground_grass", "ground_mud", "ground_dirt"]:
 		patch.material_override = _ground_patch_material(kind, color)
 	elif kind == "water":
@@ -1628,8 +1859,7 @@ func _add_ground_patch(center: Vector3, size: Vector2, yaw_deg: float, color: Co
 		patch.material_override = _textured_material(kind, color, Vector2(size.x / GROUND_TILE_M, size.y / GROUND_TILE_M), roughness, metallic)
 	else:
 		patch.material_override = _shared_material(color, roughness)
-	patch.position = Vector3(center.x, center_y, center.z)
-	patch.rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
+	patch.position = Vector3(center.x, 0.0, center.z)
 	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(patch)
 	return patch
@@ -1637,22 +1867,14 @@ func _add_ground_patch(center: Vector3, size: Vector2, yaw_deg: float, color: Co
 
 func _add_ground_ellipse(center: Vector3, radii: Vector2, yaw_deg: float, color: Color, center_y: float = 0.016, kind: String = "ground_mud", roughness: float = 0.9, metallic: float = 0.0) -> MeshInstance3D:
 	var patch := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 1.0
-	cyl.bottom_radius = 1.04
-	cyl.height = 0.02
-	cyl.radial_segments = 20
-	cyl.rings = 1
-	patch.mesh = cyl
+	patch.mesh = _conform_ellipse_mesh(center, radii, yaw_deg, center_y)
 	if kind == "water":
 		patch.material_override = _water_material(color, 0.35, 0.80, 0.35, 0.35)
 	elif kind in ["ground_grass", "ground_mud", "ground_dirt"]:
 		patch.material_override = _ground_patch_material(kind, color)
 	else:
 		patch.material_override = _textured_material(kind, color, Vector2(radii.x * 2.0 / GROUND_TILE_M, radii.y * 2.0 / GROUND_TILE_M), roughness, metallic)
-	patch.position = Vector3(center.x, center_y, center.z)
-	patch.rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
-	patch.scale = Vector3(radii.x, 1.0, radii.y)
+	patch.position = Vector3(center.x, 0.0, center.z)
 	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(patch)
 	return patch
@@ -1674,42 +1896,50 @@ func _add_decal_box(parent: Node3D, local_pos: Vector3, size: Vector3, color: Co
 	return decal
 
 
+func _add_ribbon_node(parent: Node3D, a: Vector2, b: Vector2, width: float, y_offset: float, mat: Material, uv_tile: float = 4.0) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = _conform_ribbon_mesh(a, b, width, y_offset, 4.0, uv_tile)
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
 func _add_road_segment(a: Vector3, b: Vector3, width: float, color: Color, palette: Dictionary = {}) -> void:
 	var flat := Vector2(b.x - a.x, b.z - a.z)
 	var length := flat.length()
 	if length < 0.5:
 		return
 	var root := Node3D.new()
-	root.position = Vector3((a.x + b.x) * 0.5, 0.0, (a.z + b.z) * 0.5)
-	root.rotation.y = atan2(flat.x, flat.y)
 	add_child(root)
-	_add_decal_box(root, Vector3(0.0, 0.055, 0.0), Vector3(width, 0.03, length + 0.8), color, 0.97, "ground_dirt")
+	var a2 := Vector2(a.x, a.z)
+	var b2 := Vector2(b.x, b.z)
+	var base_mat := _textured_material("ground_dirt", color, Vector2.ONE, 0.97)
+	_add_ribbon_node(root, a2, b2, width, 0.026, base_mat)
+	var dir := flat / length
+	var across := Vector2(dir.y, -dir.x)
 	var wet_mud: Color = (palette.get("mud", color.darkened(0.25)) as Color).darkened(0.06)
 	var rut_col := color.darkened(0.20)
-	for sx in [-width * 0.25, width * 0.25]:
-		_add_decal_box(root, Vector3(sx, 0.079, 0.0), Vector3(0.72, 0.022, maxf(0.6, length - 0.4)), rut_col, 0.62, "ground_mud", 0.02)
+	var rut_mat := _textured_material("ground_mud", rut_col, Vector2.ONE, 0.62, 0.02)
+	for offset in [-width * 0.25, width * 0.25]:
+		var shift: Vector2 = across * float(offset)
+		_add_ribbon_node(root, a2 + shift, b2 + shift, 0.72, 0.050, rut_mat)
 	# Irregular muddy shoulders and standing water in the wheel ruts.
-	var edge := wet_mud.darkened(0.05)
-	for sx in [-width * 0.5, width * 0.5]:
-		_add_decal_box(root, Vector3(sx, 0.049, 0.0), Vector3(0.42, 0.026, length + 0.6), edge, 0.72, "ground_mud")
-	var puddle_mat: Color = palette.get("puddle", Color(0.19, 0.21, 0.22, 1.0))
-	var puddle_mesh := CylinderMesh.new()
-	puddle_mesh.top_radius = 1.0
-	puddle_mesh.bottom_radius = 1.0
-	puddle_mesh.height = 0.012
-	puddle_mesh.radial_segments = 14
-	puddle_mesh.rings = 1
+	var edge_mat := _textured_material("ground_mud", wet_mud, Vector2.ONE, 0.72)
+	for side in [-1.0, 1.0]:
+		var shoulder_shift := across * (float(side) * (width * 0.5 + 0.21))
+		_add_ribbon_node(root, a2 + shoulder_shift, b2 + shoulder_shift, 0.42, 0.020, edge_mat)
+	var puddle_mat := _water_material(palette.get("puddle", Color(0.19, 0.21, 0.22, 1.0)), 0.5, 0.78, 0.28, 0.4, 0.02, 0.015)
 	var steps := clampi(int(length / 18.0), 1, 8)
 	for i in range(steps):
 		var t := (float(i) + 0.5) / float(steps)
-		var pz := (t - 0.5) * length
-		var side := 1.0 if i % 2 == 0 else -1.0
+		var side_sign := 1.0 if i % 2 == 0 else -1.0
+		var puddle_center := a2.lerp(b2, t) + across * (side_sign * width * 0.24)
 		var puddle := MeshInstance3D.new()
-		puddle.mesh = puddle_mesh
-		puddle.material_override = _water_material(puddle_mat, 0.5, 0.78, 0.28, 0.4, 0.02, 0.015)
-		puddle.position = Vector3(side * width * 0.24, 0.092, pz)
-		puddle.rotation.y = float(i) * 1.1
-		puddle.scale = Vector3(0.85 + 0.22 * float(i % 3), 1.0, 1.7 + 0.45 * float((i + 1) % 3))
+		var radii := Vector2(0.85 + 0.22 * float(i % 3), 1.7 + 0.45 * float((i + 1) % 3))
+		puddle.mesh = _conform_ellipse_mesh(Vector3(puddle_center.x, 0.0, puddle_center.y), radii, float(i) * 63.0, 0.060, 14, 2)
+		puddle.material_override = puddle_mat
+		puddle.position = Vector3(puddle_center.x, 0.0, puddle_center.y)
 		puddle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(puddle)
 
@@ -1717,44 +1947,31 @@ func _add_road_segment(a: Vector3, b: Vector3, width: float, color: Color, palet
 func _add_crater(pos: Vector3, radius: float, palette: Dictionary) -> void:
 	var mud: Color = palette["mud"]
 	var soil: Color = palette["soil_dark"]
+	var center := Vector3(pos.x, 0.0, pos.z)
 	var rim := MeshInstance3D.new()
-	var rim_mesh := CylinderMesh.new()
-	rim_mesh.top_radius = radius * 1.12
-	rim_mesh.bottom_radius = radius * 1.32
-	rim_mesh.height = 0.045
-	rim_mesh.radial_segments = 18
-	rim.mesh = rim_mesh
+	rim.mesh = _conform_ellipse_mesh(center, Vector2(radius * 1.32, radius * 1.32), 0.0, 0.030, 18, 2)
 	rim.material_override = _textured_material("ground_mud", (soil as Color).lightened(0.05), Vector2(radius * 0.7, radius * 0.7), 0.95, 0.0)
-	rim.position = Vector3(pos.x, 0.030, pos.z)
+	rim.position = center
 	rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(rim)
 	var pit := MeshInstance3D.new()
-	var pit_mesh := CylinderMesh.new()
-	pit_mesh.top_radius = radius * 0.86
-	pit_mesh.bottom_radius = radius * 0.62
-	pit_mesh.height = 0.03
-	pit_mesh.radial_segments = 18
-	pit.mesh = pit_mesh
+	pit.mesh = _conform_ellipse_mesh(center, Vector2(radius * 0.86, radius * 0.86), 0.0, 0.052, 18, 2)
 	pit.material_override = _textured_material("ground_mud", (mud as Color).darkened(0.12), Vector2(radius * 0.6, radius * 0.6), 0.82, 0.0)
-	pit.position = Vector3(pos.x, 0.052, pos.z)
+	pit.position = center
 	pit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(pit)
 	if radius >= 1.15:
 		var water := MeshInstance3D.new()
-		var water_mesh := CylinderMesh.new()
-		water_mesh.top_radius = radius * 0.48
-		water_mesh.bottom_radius = radius * 0.44
-		water_mesh.height = 0.012
-		water_mesh.radial_segments = 16
-		water.mesh = water_mesh
+		water.mesh = _conform_ellipse_mesh(center, Vector2(radius * 0.48, radius * 0.48), 0.0, 0.069, 16, 2)
 		water.material_override = _water_material(palette.get("puddle", Color(0.19, 0.21, 0.22, 1.0)), 0.6, 0.82, 0.3, 0.45)
-		water.position = Vector3(pos.x, 0.069, pos.z)
+		water.position = center
 		water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(water)
 
 
 func _add_lamp_post(pos: Vector3, light_color: Color, energy: float = 1.15, light_range: float = 9.0) -> void:
 	# Rustic timber pole with an iron lantern bracket for practical warm pools of light.
+	var base_y := _terrain_height(pos.x, pos.z) + pos.y
 	var pole := MeshInstance3D.new()
 	var pole_mesh := CylinderMesh.new()
 	pole_mesh.top_radius = 0.085
@@ -1763,7 +1980,7 @@ func _add_lamp_post(pos: Vector3, light_color: Color, energy: float = 1.15, ligh
 	pole_mesh.radial_segments = 8
 	pole.mesh = pole_mesh
 	pole.material_override = _textured_material("wood", Color(0.30, 0.24, 0.18, 1.0), Vector2(1.2, 2.0), 0.9)
-	pole.position = Vector3(pos.x, 1.48, pos.z)
+	pole.position = Vector3(pos.x, base_y + 1.48, pos.z)
 	add_child(pole)
 	var base := MeshInstance3D.new()
 	var base_mesh := CylinderMesh.new()
@@ -1773,21 +1990,21 @@ func _add_lamp_post(pos: Vector3, light_color: Color, energy: float = 1.15, ligh
 	base_mesh.radial_segments = 8
 	base.mesh = base_mesh
 	base.material_override = _textured_material("rock", Color(0.32, 0.31, 0.28, 1.0), Vector2(0.8, 0.8), 0.94)
-	base.position = Vector3(pos.x, 0.12, pos.z)
+	base.position = Vector3(pos.x, base_y + 0.12, pos.z)
 	add_child(base)
 	var arm := MeshInstance3D.new()
 	var arm_mesh := BoxMesh.new()
 	arm_mesh.size = Vector3(0.62, 0.075, 0.075)
 	arm.mesh = arm_mesh
 	arm.material_override = _shared_material(Color(0.16, 0.15, 0.14, 1.0), 0.7)
-	arm.position = Vector3(pos.x + 0.24, 2.86, pos.z)
+	arm.position = Vector3(pos.x + 0.24, base_y + 2.86, pos.z)
 	add_child(arm)
 	var bracket := MeshInstance3D.new()
 	var bracket_mesh := BoxMesh.new()
 	bracket_mesh.size = Vector3(0.055, 0.055, 0.055)
 	bracket.mesh = bracket_mesh
 	bracket.material_override = arm.material_override
-	bracket.position = Vector3(pos.x + 0.34, 2.72, pos.z)
+	bracket.position = Vector3(pos.x + 0.34, base_y + 2.72, pos.z)
 	bracket.rotation_degrees = Vector3(0.0, 0.0, 42.0)
 	bracket.scale = Vector3(1.0, 5.4, 1.0)
 	add_child(bracket)
@@ -1802,7 +2019,7 @@ func _add_lamp_post(pos: Vector3, light_color: Color, energy: float = 1.15, ligh
 	lamp_mat.emission_energy_multiplier = 0.85
 	lamp_mat.roughness = 0.45
 	lamp.material_override = lamp_mat
-	lamp.position = Vector3(pos.x + 0.48, 2.60, pos.z)
+	lamp.position = Vector3(pos.x + 0.48, base_y + 2.60, pos.z)
 	add_child(lamp)
 	var cap := MeshInstance3D.new()
 	var cap_mesh := CylinderMesh.new()
@@ -1812,7 +2029,7 @@ func _add_lamp_post(pos: Vector3, light_color: Color, energy: float = 1.15, ligh
 	cap_mesh.radial_segments = 4
 	cap.mesh = cap_mesh
 	cap.material_override = _shared_material(Color(0.14, 0.14, 0.13, 1.0), 0.75)
-	cap.position = Vector3(pos.x + 0.48, 2.84, pos.z)
+	cap.position = Vector3(pos.x + 0.48, base_y + 2.84, pos.z)
 	cap.rotation_degrees = Vector3(0.0, 45.0, 0.0)
 	add_child(cap)
 	var light := OmniLight3D.new()
@@ -1822,7 +2039,7 @@ func _add_lamp_post(pos: Vector3, light_color: Color, energy: float = 1.15, ligh
 	light.omni_attenuation = 1.7
 	light.shadow_enabled = false
 	light.light_volumetric_fog_energy = 1.1
-	light.position = Vector3(pos.x + 0.48, 2.52, pos.z)
+	light.position = Vector3(pos.x + 0.48, base_y + 2.52, pos.z)
 	add_child(light)
 	_flicker_lights.append({
 		"light": light,
@@ -1833,8 +2050,9 @@ func _add_lamp_post(pos: Vector3, light_color: Color, energy: float = 1.15, ligh
 
 
 func _add_world_flag(pole_pos: Vector3, yaw_deg: float = 0.0, override_mat: Material = null) -> void:
-	_add_prop("flagpole", pole_pos, Vector3(0.45, 3.1, 0.45), yaw_deg, Color(0.45, 0.42, 0.38, 1.0), true, Vector3(0.95, 0.97, 0.95))
-	var flag_pos := pole_pos + Vector3(0.0, 2.48, 0.0)
+	var base_y := _terrain_height(pole_pos.x, pole_pos.z) + pole_pos.y
+	_add_prop("flagpole", Vector3(pole_pos.x, pole_pos.y, pole_pos.z), Vector3(0.45, 3.1, 0.45), yaw_deg, Color(0.45, 0.42, 0.38, 1.0), true, Vector3(0.95, 0.97, 0.95))
+	var flag_pos := Vector3(pole_pos.x, base_y + 2.48, pole_pos.z)
 	var flag := _add_model_instance(self, "flag", flag_pos, Vector3(0.0, yaw_deg, 0.0), Vector3(1.05, 1.0, 1.0))
 	if flag == null:
 		flag = MeshInstance3D.new()
@@ -1978,31 +2196,150 @@ func _add_box_textured(pos: Vector3, size: Vector3, color: Color, with_collision
 	return body
 
 
-func _build_ground_and_fields(palette: Dictionary, layout: Dictionary) -> void:
-	# Heightfield terrain beyond the playable 1 km square embeds it in a wider
-	# low-detail outer battlefield with rolling rims and ridges.
-	_build_outer_terrain(palette)
-	var ground_size := float(layout.get("ground_size", _map_ground_size))
-	var ground_body := _add_box_textured(Vector3(0, -0.5, 0), Vector3(ground_size, 1.0, ground_size), palette["ground_color"], true, "ground_grass", 4.0, 0.97)
-	var ground_mesh := ground_body.get_child(0) as MeshInstance3D
-	if ground_mesh != null:
-		ground_mesh.material_override = _terrain_material(
-			palette["ground_color"], palette["mud"], palette["dirt"], palette["wall_color"],
-			palette["fog_color"], _weather_wetness(), 0.30, 0.10, 0.0, 0.25, 0.9
-		)
-	var half := float(layout.get("half_extent", _map_half_extent))
-	var wall_color: Color = palette["wall_color"]
-	var wall_h := 2.7
-	_add_box_textured(Vector3(0.0, wall_h * 0.5, -half - 0.5), Vector3(half * 2.0 + 2.0, wall_h, 1.0), wall_color, true, "rock", 3.0)
-	_add_box_textured(Vector3(0.0, wall_h * 0.5, half + 0.5), Vector3(half * 2.0 + 2.0, wall_h, 1.0), wall_color, true, "rock", 3.0)
-	_add_box_textured(Vector3(-half - 0.5, wall_h * 0.5, 0.0), Vector3(1.0, wall_h, half * 2.0 + 2.0), wall_color, true, "rock", 3.0)
-	_add_box_textured(Vector3(half + 0.5, wall_h * 0.5, 0.0), Vector3(1.0, wall_h, half * 2.0 + 2.0), wall_color, true, "rock", 3.0)
-	var coping: Color = wall_color.lightened(0.10)
-	_add_box_textured(Vector3(0.0, wall_h + 0.08, -half - 0.5), Vector3(half * 2.0 + 2.4, 0.16, 1.28), coping, false, "rock", 2.2)
-	_add_box_textured(Vector3(0.0, wall_h + 0.08, half + 0.5), Vector3(half * 2.0 + 2.4, 0.16, 1.28), coping, false, "rock", 2.2)
-	_add_box_textured(Vector3(-half - 0.5, wall_h + 0.08, 0.0), Vector3(1.28, 0.16, half * 2.0 + 2.4), coping, false, "rock", 2.2)
-	_add_box_textured(Vector3(half + 0.5, wall_h + 0.08, 0.0), Vector3(1.28, 0.16, half * 2.0 + 2.4), coping, false, "rock", 2.2)
+func _boundary_ground_height(x: float, z: float, half: float) -> float:
+	return _terrain_height(clampf(x, -half, half), clampf(z, -half, half))
 
+
+func _build_playable_terrain(palette: Dictionary, layout: Dictionary) -> MeshInstance3D:
+	var existing := get_node_or_null("PlayableTerrain") as MeshInstance3D
+	if existing != null:
+		return existing
+	var half := float(layout.get("half_extent", _map_half_extent))
+	var terrain := _ensure_terrain()
+	var step := terrain.cell_size if terrain.has_elevation else 8.0
+	var steps := maxi(4, int(round(half * 2.0 / step)))
+	var cache_key := "%.2f|%.2f|%s" % [half, step, _terrain_signature()]
+	var mesh: ArrayMesh = null
+	var shape: ConcavePolygonShape3D = null
+	if _playable_terrain_mesh_cache.has(cache_key):
+		mesh = _playable_terrain_mesh_cache[cache_key] as ArrayMesh
+		shape = _playable_terrain_shape_cache.get(cache_key, null) as ConcavePolygonShape3D
+	if mesh == null:
+		var heights: Array = []
+		for iz in range(steps + 1):
+			var z := -half + float(iz) * step
+			for ix in range(steps + 1):
+				var x := -half + float(ix) * step
+				heights.append(_terrain_height(x, z))
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for iz in range(steps + 1):
+			var z2 := -half + float(iz) * step
+			for ix in range(steps + 1):
+				var x2 := -half + float(ix) * step
+				var idx := iz * (steps + 1) + ix
+				var ix0 := maxi(0, ix - 1)
+				var ix1 := mini(steps, ix + 1)
+				var iz0 := maxi(0, iz - 1)
+				var iz1 := mini(steps, iz + 1)
+				var span_x := float(ix1 - ix0) * step
+				var span_z := float(iz1 - iz0) * step
+				var slope_x := (float(heights[iz * (steps + 1) + ix0]) - float(heights[iz * (steps + 1) + ix1])) / maxf(0.001, span_x)
+				var slope_z := (float(heights[iz0 * (steps + 1) + ix]) - float(heights[iz1 * (steps + 1) + ix])) / maxf(0.001, span_z)
+				st.set_normal(Vector3(slope_x, 1.0, slope_z).normalized())
+				st.set_uv(Vector2(x2, z2) / 8.0)
+				st.add_vertex(Vector3(x2, float(heights[idx]), z2))
+		for iz in range(steps):
+			for ix in range(steps):
+				var i0 := iz * (steps + 1) + ix
+				var i1 := i0 + 1
+				var i2 := i0 + (steps + 1)
+				var i3 := i2 + 1
+				st.add_index(i0)
+				st.add_index(i1)
+				st.add_index(i2)
+				st.add_index(i1)
+				st.add_index(i3)
+				st.add_index(i2)
+		st.generate_tangents()
+		mesh = st.commit()
+		shape = mesh.create_trimesh_shape() as ConcavePolygonShape3D
+		_playable_terrain_mesh_cache[cache_key] = mesh
+		_playable_terrain_shape_cache[cache_key] = shape
+	var mat := _terrain_material(
+		palette["ground_color"], palette["mud"], palette["dirt"], palette["wall_color"],
+		palette["fog_color"], _weather_wetness(), 0.30, 0.10, 0.0, 0.25, 0.9
+	)
+	var mi := MeshInstance3D.new()
+	mi.name = "PlayableTerrain"
+	mi.mesh = mesh
+	mi.material_override = mat
+	add_child(mi)
+	var body := StaticBody3D.new()
+	body.name = "PlayableTerrainBody"
+	var col := CollisionShape3D.new()
+	col.shape = shape
+	body.add_child(col)
+	add_child(body)
+	return mi
+
+
+func _build_boundary_wall(palette: Dictionary, layout: Dictionary) -> void:
+	var half := float(layout.get("half_extent", _map_half_extent))
+	var wall_h := 2.7
+	var wall_color: Color = palette["wall_color"]
+	var coping: Color = wall_color.lightened(0.10)
+	var wall_mat := _textured_material("rock", wall_color, Vector2(2.0, 1.0), 0.95, 0.0)
+	var coping_mat := _textured_material("rock", coping, Vector2(2.0, 0.4), 0.95, 0.0)
+	var segments := 8
+	var edge := half + 0.5
+	var sides := [
+		[Vector3(-edge, 0.0, -edge), Vector3(edge, 0.0, -edge)],
+		[Vector3(edge, 0.0, -edge), Vector3(edge, 0.0, edge)],
+		[Vector3(edge, 0.0, edge), Vector3(-edge, 0.0, edge)],
+		[Vector3(-edge, 0.0, edge), Vector3(-edge, 0.0, -edge)],
+	]
+	for side_idx in range(4):
+		var a: Vector3 = sides[side_idx][0]
+		var b: Vector3 = sides[side_idx][1]
+		for i in range(segments):
+			var t0 := float(i) / float(segments)
+			var t1 := float(i + 1) / float(segments)
+			var p0 := a.lerp(b, t0)
+			var p1 := a.lerp(b, t1)
+			p0.y = _boundary_ground_height(p0.x, p0.z, half)
+			p1.y = _boundary_ground_height(p1.x, p1.z, half)
+			var mid := (p0 + p1) * 0.5
+			var seg_len := p0.distance_to(p1)
+			var forward := (p1 - p0).normalized()
+			var right := Vector3.UP.cross(forward).normalized()
+			if right.length() < 0.01:
+				right = Vector3.RIGHT
+			var up := forward.cross(right).normalized()
+			var basis := Basis(right, up, forward)
+			var body := StaticBody3D.new()
+			body.name = "BoundaryWall_%d_%d" % [side_idx, i]
+			body.transform = Transform3D(basis, mid + up * (wall_h * 0.5 - 0.20))
+			add_child(body)
+			var wall_size := Vector3(1.0, wall_h, seg_len + 0.35)
+			var mi := MeshInstance3D.new()
+			var box := BoxMesh.new()
+			box.size = wall_size
+			mi.mesh = box
+			mi.material_override = wall_mat
+			body.add_child(mi)
+			var col := CollisionShape3D.new()
+			var shape := BoxShape3D.new()
+			shape.size = wall_size
+			col.shape = shape
+			body.add_child(col)
+			var cap := MeshInstance3D.new()
+			var cap_box := BoxMesh.new()
+			cap_box.size = Vector3(1.3, 0.16, seg_len + 0.35)
+			cap.mesh = cap_box
+			cap.material_override = coping_mat
+			cap.position = Vector3(0.0, wall_h * 0.5 + 0.06, 0.0)
+			cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			body.add_child(cap)
+
+
+func _build_ground_and_fields(palette: Dictionary, layout: Dictionary) -> void:
+	# Detailed playable 1 km heightfield plus a lower-detail outer battlefield
+	# that blends seamlessly from the playable boundary out into ridges.
+	_build_outer_terrain(palette)
+	_build_playable_terrain(palette, layout)
+	_build_boundary_wall(palette, layout)
+	var half := float(layout.get("half_extent", _map_half_extent))
 	var fields: Array = layout.get("fields", [])
 	for i in range(fields.size()):
 		var field: Dictionary = fields[i]
@@ -2079,7 +2416,8 @@ func _build_terrain_relief(palette: Dictionary, layout: Dictionary) -> void:
 		var mound := MeshInstance3D.new()
 		mound.name = "FieldBerm_%d" % i
 		mound.mesh = mound_mesh
-		mound.position = b[0]
+		var base_pos: Vector3 = b[0]
+		mound.position = Vector3(base_pos.x, _terrain_height(base_pos.x, base_pos.z) + base_pos.y, base_pos.z)
 		mound.rotation_degrees = Vector3(0.0, float(b[2]), 0.0)
 		mound.scale = b[1]
 		mound.material_override = _ground_patch_material(str(b[3]), b[4])
@@ -2107,40 +2445,33 @@ func _build_embankments(palette: Dictionary, layout: Dictionary) -> void:
 		var hill_site: Dictionary = sites[1]
 		hill_center = hill_site.get("center", hill_center)
 	var lane_center := hill_center + Vector3(-64.0, 0.0, 44.0)
-	var lane_root := Node3D.new()
-	lane_root.name = "SunkenLane"
-	lane_root.position = Vector3(lane_center.x, 0.0, lane_center.z)
-	lane_root.rotation_degrees = Vector3(0.0, 90.0, 0.0)
-	root.add_child(lane_root)
 	var lane_mud: Color = (palette["mud"] as Color).darkened(0.10)
-	_add_decal_box(lane_root, Vector3(0.0, 0.026, 0.0), Vector3(4.2, 0.022, 46.0), lane_mud, 0.86, "ground_dirt")
-	_add_decal_box(lane_root, Vector3(0.0, 0.040, 0.0), Vector3(1.8, 0.020, 44.0), (palette["soil_dark"] as Color).darkened(0.08), 0.78, "ground_mud")
-	var lane_water := CylinderMesh.new()
-	lane_water.top_radius = 1.0
-	lane_water.bottom_radius = 1.0
-	lane_water.height = 0.012
-	lane_water.radial_segments = 12
-	lane_water.rings = 1
+	_add_ground_patch(Vector3(lane_center.x, 0.0, lane_center.z), Vector2(4.2, 46.0), 90.0, lane_mud, 0.026, "ground_dirt", 0.86)
+	_add_ground_patch(Vector3(lane_center.x, 0.0, lane_center.z), Vector2(1.8, 44.0), 90.0, (palette["soil_dark"] as Color).darkened(0.08), 0.040, "ground_mud", 0.78)
 	var lane_water_mat := _water_material(palette.get("puddle", Color(0.19, 0.21, 0.22, 1.0)), 0.55, 0.76, 0.25, 0.5, 0.015, 0.01)
 	for i in range(7):
+		var local_z := -18.0 + float(i) * 6.0
+		var local_x := 0.4 if i % 2 == 0 else -0.34
+		var puddle_center := Vector3(lane_center.x + local_z, 0.0, lane_center.z - local_x)
 		var puddle := MeshInstance3D.new()
 		puddle.name = "LanePuddle_%d" % i
-		puddle.mesh = lane_water
+		var radii := Vector2(0.85 + float(i % 3) * 0.18, 1.6 + float(i % 2) * 0.45)
+		puddle.mesh = _conform_ellipse_mesh(puddle_center, radii, rad_to_deg(float(i) * 1.3), 0.048, 14, 2)
 		puddle.material_override = lane_water_mat
-		puddle.position = Vector3((0.4 if i % 2 == 0 else -0.34), 0.048, -18.0 + float(i) * 6.0)
-		puddle.rotation.y = float(i) * 1.3
-		puddle.scale = Vector3(0.85 + float(i % 3) * 0.18, 1.0, 1.6 + float(i % 2) * 0.45)
+		puddle.position = puddle_center
 		puddle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		lane_root.add_child(puddle)
+		root.add_child(puddle)
 	for i in range(11):
-		var bx := -23.0 + float(i) * 4.6
+		var lane_z := -23.0 + float(i) * 4.6
 		for side in [-1.0, 1.0]:
+			var wx := lane_center.x + lane_z
+			var wz := lane_center.z - float(side) * 3.6
 			var bank := MeshInstance3D.new()
 			bank.name = "LaneBank_%d_%s" % [i, "N" if side < 0.0 else "S"]
 			bank.mesh = bank_mesh
-			bank.position = Vector3(bx, 0.06, -16.0 + side * 3.85)
-			bank.rotation_degrees = Vector3(0.0, 90.0 + float(i % 3 - 1) * 4.0, 0.0)
-			bank.scale = Vector3(3.3, 0.78 + 0.08 * float(i % 2), 2.8)
+			bank.position = Vector3(wx, _terrain_height(wx, wz) + 0.06, wz)
+			bank.rotation_degrees = Vector3(0.0, float(i % 3 - 1) * 4.0, 0.0)
+			bank.scale = Vector3(2.9, 0.78 + 0.08 * float(i % 2), 2.1)
 			bank.material_override = grass_mat if (i + (1 if side > 0.0 else 0)) % 3 != 0 else soil_mat
 			bank.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root.add_child(bank)
@@ -2155,7 +2486,8 @@ func _build_embankments(palette: Dictionary, layout: Dictionary) -> void:
 		var mound := MeshInstance3D.new()
 		mound.name = "ShoulderBank_%d" % i
 		mound.mesh = bank_mesh
-		mound.position = sb[0]
+		var bank_pos: Vector3 = sb[0]
+		mound.position = Vector3(bank_pos.x, _terrain_height(bank_pos.x, bank_pos.z) + bank_pos.y, bank_pos.z)
 		mound.rotation_degrees = Vector3(0.0, float(sb[1]), 0.0)
 		mound.scale = Vector3(4.6, 0.68, 2.6)
 		mound.material_override = soil_mat if str(sb[2]) == "ground_mud" else grass_mat
@@ -2239,9 +2571,9 @@ func _build_water_ribbon(parent: Node3D, node_name: String, points: Array, width
 			dist += p.distance_to(center[i - 1])
 		for side in [-1.0, 1.0]:
 			var v: Vector3 = p + perp * (half_w * float(side))
-			st.set_normal(Vector3.UP)
+			st.set_normal(_terrain_normal(v.x, v.z))
 			st.set_uv(Vector2(0.0 if side < 0.0 else 1.0, dist / 3.2))
-			st.add_vertex(Vector3(v.x, y, v.z))
+			st.add_vertex(Vector3(v.x, _terrain_height(v.x, v.z) + y, v.z))
 	for i in range(center.size() - 1):
 		var i0 := i * 2
 		var i1 := i * 2 + 1
@@ -2265,6 +2597,7 @@ func _build_water_ribbon(parent: Node3D, node_name: String, points: Array, width
 
 func _build_water_feature(palette: Dictionary, layout: Dictionary = {}) -> void:
 	var resolved := _layout_or_resolve(layout)
+	var terrain_model := _ensure_terrain()
 	var root := Node3D.new()
 	root.name = "WaterFeature"
 	add_child(root)
@@ -2276,6 +2609,8 @@ func _build_water_feature(palette: Dictionary, layout: Dictionary = {}) -> void:
 	var creek: Array = resolved.get("creek", [])
 	if creek.size() < 2:
 		creek = [Vector3(pond_center.x + pond_radii.x, 0, pond_center.z), Vector3(pond_center.x, 0, pond_center.z)]
+	var pond_water_y := terrain_model.pond_water_level() if terrain_model.has_elevation else 0.038
+	var creek_water_offset := terrain_model.creek_depth() * 0.5 if terrain_model.has_elevation else 0.038
 	_add_ground_ellipse(Vector3(pond_center.x, 0.0, pond_center.z), Vector2(pond_radii.x + 2.2, pond_radii.y + 1.8), 14.0, mud, 0.022, "ground_mud", 0.66)
 	_add_ground_ellipse(Vector3(pond_center.x + pond_radii.x * 0.32, 0.0, pond_center.z - pond_radii.y * 0.30), Vector2(pond_radii.x * 0.55 + 1.6, pond_radii.y * 0.6 + 1.4), 38.0, mud.darkened(0.05), 0.024, "ground_mud", 0.62)
 	var pond_mesh := CylinderMesh.new()
@@ -2289,7 +2624,7 @@ func _build_water_feature(palette: Dictionary, layout: Dictionary = {}) -> void:
 	pond_water.name = "PondWater"
 	pond_water.mesh = pond_mesh
 	pond_water.material_override = pond_mat
-	pond_water.position = Vector3(pond_center.x, 0.038, pond_center.z)
+	pond_water.position = Vector3(pond_center.x, pond_water_y, pond_center.z)
 	pond_water.rotation_degrees = Vector3(0.0, 14.0, 0.0)
 	pond_water.scale = Vector3(pond_radii.x, 1.0, pond_radii.y)
 	pond_water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -2298,7 +2633,7 @@ func _build_water_feature(palette: Dictionary, layout: Dictionary = {}) -> void:
 	lobe.name = "PondWaterLobe"
 	lobe.mesh = pond_mesh
 	lobe.material_override = pond_mat
-	lobe.position = Vector3(pond_center.x + pond_radii.x * 0.32, 0.035, pond_center.z - pond_radii.y * 0.28)
+	lobe.position = Vector3(pond_center.x + pond_radii.x * 0.32, pond_water_y - 0.003, pond_center.z - pond_radii.y * 0.28)
 	lobe.rotation_degrees = Vector3(0.0, 38.0, 0.0)
 	lobe.scale = Vector3(pond_radii.x * 0.55, 1.0, pond_radii.y * 0.60)
 	lobe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -2306,7 +2641,7 @@ func _build_water_feature(palette: Dictionary, layout: Dictionary = {}) -> void:
 	var bank_mat := _ground_patch_material("ground_mud", mud)
 	_build_water_ribbon(root, "CreekBanks", creek, 8.6, 0.018, bank_mat)
 	var creek_mat := _water_material(puddle_tint.darkened(0.04), 0.28, 0.76, 0.75, 0.42, 0.07, 0.02)
-	_build_water_ribbon(root, "CreekWater", creek, 4.6, 0.038, creek_mat)
+	_build_water_ribbon(root, "CreekWater", creek, 4.6, creek_water_offset, creek_mat)
 	var reed_mesh := _prepared_model_mesh("grass_tuft")
 	if reed_mesh != null:
 		var rng := RandomNumberGenerator.new()
@@ -2320,7 +2655,7 @@ func _build_water_feature(palette: Dictionary, layout: Dictionary = {}) -> void:
 			var pz := pond_center.z + sin(ang) * pond_radii.y * rad
 			var sc := rng.randf_range(1.2, 2.2)
 			var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc * 0.85, sc * 1.1, sc * 0.85))
-			transforms.append(Transform3D(basis, Vector3(px, 0.0, pz)))
+			transforms.append(Transform3D(basis, Vector3(px, _terrain_height(px, pz), pz)))
 		_spawn_multimesh(reed_mesh, transforms, "PondReeds", false)
 
 
@@ -2329,12 +2664,6 @@ func _build_field_puddles(palette: Dictionary, layout: Dictionary = {}) -> void:
 	var root := Node3D.new()
 	root.name = "FieldPuddles"
 	add_child(root)
-	var puddle_mesh := CylinderMesh.new()
-	puddle_mesh.top_radius = 1.0
-	puddle_mesh.bottom_radius = 1.02
-	puddle_mesh.height = 0.012
-	puddle_mesh.radial_segments = 16
-	puddle_mesh.rings = 1
 	var puddle_tint: Color = palette.get("puddle", Color(0.19, 0.21, 0.22, 1.0))
 	var mat := _water_material(puddle_tint, 0.4, 0.80, 0.30, 0.35)
 	var defs: Array = resolved.get("puddles", [])
@@ -2347,12 +2676,10 @@ func _build_field_puddles(palette: Dictionary, layout: Dictionary = {}) -> void:
 			continue
 		var puddle := MeshInstance3D.new()
 		puddle.name = "FieldPuddle_%d" % i
-		puddle.mesh = puddle_mesh
-		puddle.material_override = mat
-		puddle.position = Vector3(pos.x, 0.028 + float(i % 3) * 0.001, pos.z)
-		puddle.rotation_degrees = Vector3(0.0, float(d.get("yaw", 0.0)), 0.0)
 		var size_v: Vector2 = d.get("size", Vector2(1.4, 0.9))
-		puddle.scale = Vector3(size_v.x, 1.0, size_v.y)
+		puddle.mesh = _conform_ellipse_mesh(pos, size_v, float(d.get("yaw", 0.0)), 0.028 + float(i % 3) * 0.001, 16, 2)
+		puddle.material_override = mat
+		puddle.position = Vector3(pos.x, 0.0, pos.z)
 		puddle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(puddle)
 
@@ -2451,12 +2778,12 @@ func _build_fog_banks(palette: Dictionary, weather: Dictionary, layout: Dictiona
 	var sites: Array = resolved.get("sites", [])
 	for site in sites:
 		var sc: Vector3 = (site as Dictionary).get("center", Vector3.ZERO)
-		defs.append([Vector3(sc.x, 5.0, sc.z), Vector3(190.0, 26.0, 150.0)])
+		defs.append([Vector3(sc.x, _terrain_height(sc.x, sc.z) + 5.0, sc.z), Vector3(190.0, 26.0, 150.0)])
 	var hub: Vector3 = (resolved.get("crossroads", {}) as Dictionary).get("center", Vector3.ZERO)
-	defs.append([Vector3(hub.x - 60.0, 4.5, hub.z + 40.0), Vector3(220.0, 22.0, 170.0)])
+	defs.append([Vector3(hub.x - 60.0, _terrain_height(hub.x - 60.0, hub.z + 40.0) + 4.5, hub.z + 40.0), Vector3(220.0, 22.0, 170.0)])
 	var pond: Dictionary = resolved.get("pond", {})
 	var pc: Vector3 = pond.get("center", Vector3.ZERO)
-	defs.append([Vector3(pc.x, 4.0, pc.z), Vector3(180.0, 20.0, 150.0)])
+	defs.append([Vector3(pc.x, _terrain_height(pc.x, pc.z) + 4.0, pc.z), Vector3(180.0, 20.0, 150.0)])
 	var count := mini(defs.size(), MAX_FOG_BANKS)
 	for i in range(count):
 		var volume := FogVolume.new()
@@ -2540,7 +2867,7 @@ func _add_site_prop_at(site: Dictionary, layout: Dictionary, model_name: String,
 	var footprint := maxf(size.x, maxf(size.z, 0.4)) * 0.5
 	if _site_prop_guard_enabled and not _site_prop_allowed(site, layout, pos, footprint):
 		return null
-	return _add_prop(model_name, Vector3(pos.x, 0.0, pos.z), size, yaw_deg, color, with_collision, scale_v)
+	return _add_prop(model_name, Vector3(pos.x, pos.y, pos.z), size, yaw_deg, color, with_collision, scale_v)
 
 
 func _add_site_prop_rel(site: Dictionary, layout: Dictionary, model_name: String, offset: Vector3, size: Vector3, yaw_deg: float = 0.0, color: Color = Color(0.38, 0.34, 0.28, 1.0), with_collision: bool = true, scale_v: Vector3 = Vector3.ONE) -> StaticBody3D:
@@ -2575,7 +2902,7 @@ func _build_crossroads(palette: Dictionary, layout: Dictionary) -> void:
 		var sign := Label3D.new()
 		sign.name = "CrossroadsSign"
 		sign.text = "\n".join(lines)
-		sign.position = Vector3(hub.x + 8.5, 3.1, hub.z + 9.8)
+		sign.position = Vector3(hub.x + 8.5, _terrain_height(hub.x + 8.5, hub.z + 9.8) + 3.1, hub.z + 9.8)
 		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		sign.modulate = Color(0.92, 0.89, 0.76, 1.0)
 		add_child(sign)
@@ -2634,29 +2961,29 @@ func _build_site_sparse(site: Dictionary, palette: Dictionary, layout: Dictionar
 	var profile := str(site.get("profile", "village"))
 	match profile:
 		"strongpoint":
-			_add_model_instance(root, "bunker", Vector3(center.x - 4.0, 0.0, center.z - 12.0), Vector3(0.0, 10.0, 0.0), Vector3(1.5, 1.45, 1.5))
-			_add_model_instance(root, "watchtower", Vector3(center.x - 24.0, 0.0, center.z - 6.0), Vector3(0.0, 24.0, 0.0), Vector3(1.5, 1.5, 1.5))
-			_add_model_instance(root, "barbed_wire", Vector3(center.x + 12.0, 0.0, center.z + 18.0), Vector3(0.0, 30.0, 0.0), Vector3(1.4, 1.4, 1.4))
+			_add_model_instance(root, "bunker", _ground_point(Vector3(center.x - 4.0, 0.0, center.z - 12.0)), Vector3(0.0, 10.0, 0.0), Vector3(1.5, 1.45, 1.5))
+			_add_model_instance(root, "watchtower", _ground_point(Vector3(center.x - 24.0, 0.0, center.z - 6.0)), Vector3(0.0, 24.0, 0.0), Vector3(1.5, 1.5, 1.5))
+			_add_model_instance(root, "barbed_wire", _ground_point(Vector3(center.x + 12.0, 0.0, center.z + 18.0)), Vector3(0.0, 30.0, 0.0), Vector3(1.4, 1.4, 1.4))
 		"depot":
-			_add_model_instance(root, "barn", Vector3(center.x - 16.0, 0.0, center.z - 10.0), Vector3(0.0, 18.0, 0.0), Vector3(1.6, 1.55, 1.6))
-			_add_model_instance(root, "hut", Vector3(center.x + 14.0, 0.0, center.z + 12.0), Vector3(0.0, -32.0, 0.0), Vector3(1.5, 1.5, 1.5))
-			_add_model_instance(root, "telegraph_pole", Vector3(center.x + 20.0, 0.0, center.z - 18.0), Vector3(0.0, 22.0, 0.0), Vector3(1.3, 1.25, 1.3))
+			_add_model_instance(root, "barn", _ground_point(Vector3(center.x - 16.0, 0.0, center.z - 10.0)), Vector3(0.0, 18.0, 0.0), Vector3(1.6, 1.55, 1.6))
+			_add_model_instance(root, "hut", _ground_point(Vector3(center.x + 14.0, 0.0, center.z + 12.0)), Vector3(0.0, -32.0, 0.0), Vector3(1.5, 1.5, 1.5))
+			_add_model_instance(root, "telegraph_pole", _ground_point(Vector3(center.x + 20.0, 0.0, center.z - 18.0)), Vector3(0.0, 22.0, 0.0), Vector3(1.3, 1.25, 1.3))
 		"farmstead":
-			_add_model_instance(root, "barn", Vector3(center.x - 12.0, 0.0, center.z - 8.0), Vector3(0.0, 18.0, 0.0), Vector3(1.55, 1.5, 1.55))
-			_add_model_instance(root, "village_house", Vector3(center.x + 10.0, 0.0, center.z + 8.0), Vector3(0.0, -12.0, 0.0), Vector3(1.45, 1.4, 1.45))
-			_add_model_instance(root, "cart", Vector3(center.x + 2.0, 0.0, center.z + 16.0), Vector3(0.0, 40.0, 0.0), Vector3(1.3, 1.25, 1.3))
+			_add_model_instance(root, "barn", _ground_point(Vector3(center.x - 12.0, 0.0, center.z - 8.0)), Vector3(0.0, 18.0, 0.0), Vector3(1.55, 1.5, 1.55))
+			_add_model_instance(root, "village_house", _ground_point(Vector3(center.x + 10.0, 0.0, center.z + 8.0)), Vector3(0.0, -12.0, 0.0), Vector3(1.45, 1.4, 1.45))
+			_add_model_instance(root, "cart", _ground_point(Vector3(center.x + 2.0, 0.0, center.z + 16.0)), Vector3(0.0, 40.0, 0.0), Vector3(1.3, 1.25, 1.3))
 		_:
-			_add_model_instance(root, "chapel", Vector3(center.x - 10.0, 0.0, center.z), Vector3(0.0, 90.0, 0.0), Vector3(1.5, 1.45, 1.5))
-			_add_model_instance(root, "village_house", Vector3(center.x + 12.0, 0.0, center.z + 10.0), Vector3(0.0, 14.0, 0.0), Vector3(1.45, 1.4, 1.45))
-			_add_model_instance(root, "barn", Vector3(center.x + 18.0, 0.0, center.z - 14.0), Vector3(0.0, 20.0, 0.0), Vector3(1.45, 1.4, 1.45))
+			_add_model_instance(root, "chapel", _ground_point(Vector3(center.x - 10.0, 0.0, center.z)), Vector3(0.0, 90.0, 0.0), Vector3(1.5, 1.45, 1.5))
+			_add_model_instance(root, "village_house", _ground_point(Vector3(center.x + 12.0, 0.0, center.z + 10.0)), Vector3(0.0, 14.0, 0.0), Vector3(1.45, 1.4, 1.45))
+			_add_model_instance(root, "barn", _ground_point(Vector3(center.x + 18.0, 0.0, center.z - 14.0)), Vector3(0.0, 20.0, 0.0), Vector3(1.45, 1.4, 1.45))
 	var staging: Vector3 = site.get("staging_center", center)
-	var pole := _add_model_instance(root, "flagpole", Vector3(staging.x + 4.0, 6.5, staging.z + 4.0), Vector3.ZERO, Vector3(1.2, 1.3, 1.2))
+	var pole := _add_model_instance(root, "flagpole", _ground_point(Vector3(staging.x + 4.0, 0.0, staging.z + 4.0)), Vector3.ZERO, Vector3(1.2, 1.3, 1.2))
 	if pole != null:
 		pole.name = "RemoteStagingFlag_%s" % site_id
 	var label := Label3D.new()
 	label.name = "RemoteSiteLabel_%s" % site_id
 	label.text = "%s\n%s" % [str(site.get("name", site_id)), str(site.get("landmark", ""))]
-	label.position = Vector3(staging.x, 4.2, staging.z)
+	label.position = Vector3(staging.x, _terrain_height(staging.x, staging.z) + 4.2, staging.z)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.modulate = Color(0.90, 0.87, 0.78, 0.85)
 	root.add_child(label)
@@ -2694,7 +3021,7 @@ func _build_staging_cluster(site: Dictionary, palette: Dictionary, layout: Dicti
 		var sign := Label3D.new()
 		sign.name = "StagingSign"
 		sign.text = "%s (WWII)\n%s\n%s" % [str(site.get("staging_label", "STAGING AREA")).to_upper(), str(site.get("name", "")), str(site.get("setting", ""))]
-		sign.position = Vector3(anchor.x - 5.4, 2.6, anchor.z - 3.6)
+		sign.position = Vector3(anchor.x - 5.4, _terrain_height(anchor.x - 5.4, anchor.z - 3.6) + 2.6, anchor.z - 3.6)
 		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		sign.modulate = Color(0.92, 0.89, 0.75, 1.0)
 		add_child(sign)
@@ -2798,7 +3125,7 @@ func _build_site_village(site: Dictionary, palette: Dictionary, layout: Dictiona
 		_add_site_prop_rel(site, layout, str(item[0]), item[1], item[2], float(item[3]), item[4], true, item[5])
 	_add_lamp_post(Vector3(center.x - 4.5, 0, center.z + 2.5), Color(1.0, 0.74, 0.44, 1.0), 1.1, 10.0)
 	_add_lamp_post(Vector3(center.x + 4.5, 0, center.z + 1.8), Color(1.0, 0.74, 0.44, 1.0), 0.95, 9.0)
-	_add_smoke_column(Vector3(center.x - 2.0, 1.0, center.z + 13.0), 4, 0.8)
+	_add_smoke_column(_grounded(center.x - 2.0, 1.0, center.z + 13.0), 4, 0.8)
 	_add_ground_fire(Vector3(center.x - 2.0, 0.0, center.z + 13.0), 0.78)
 	var objectives: Array = site.get("objectives", [])
 	if objectives.size() > 1:
@@ -2856,9 +3183,9 @@ func _build_site_strongpoint(site: Dictionary, palette: Dictionary, layout: Dict
 	]
 	for item in items:
 		_add_site_prop_rel(site, layout, str(item[0]), item[1], item[2], float(item[3]), item[4], true, item[5])
-	_add_smoke_column(Vector3(center.x - 10.5, 5.4, center.z - 5.0), 5, 1.0)
-	_add_smoke_column(Vector3(center.x - 20.5, 1.4, center.z + 7.5), 3, 0.6)
-	_add_ember_particles(Vector3(center.x - 20.5, 0.9, center.z + 7.5), 1.0)
+	_add_smoke_column(_grounded(center.x - 10.5, 5.4, center.z - 5.0), 5, 1.0)
+	_add_smoke_column(_grounded(center.x - 20.5, 1.4, center.z + 7.5), 3, 0.6)
+	_add_ember_particles(_grounded(center.x - 20.5, 0.9, center.z + 7.5), 1.0)
 	_add_ground_fire(Vector3(center.x - 20.5, 0.0, center.z + 7.5), 0.85)
 	_add_lamp_post(Vector3(center.x - 6.6, 0, center.z - 3.0), Color(1.0, 0.72, 0.42, 1.0), 1.15, 10.0)
 	_add_lamp_post(Vector3(center.x + 7.8, 0, center.z + 3.0), Color(1.0, 0.72, 0.42, 1.0), 0.9, 8.5)
@@ -2883,15 +3210,14 @@ func _build_site_strongpoint(site: Dictionary, palette: Dictionary, layout: Dict
 func _add_rail_siding(root: Node3D, center: Vector3, length: float) -> void:
 	var ballast := Color(0.24, 0.23, 0.21, 1.0)
 	_add_ground_patch(Vector3(center.x, 0.0, center.z), Vector2(8.4, length), 0.0, ballast, 0.020, "ground_dirt", 0.98)
-	var rail_mat := _textured_material("metal", Color(0.22, 0.22, 0.21, 1.0), Vector2(1.0, 24.0), 0.55, 0.35)
-	var sleeper_mat := _textured_material("wood", Color(0.25, 0.19, 0.13, 1.0), Vector2(1.0, 1.0), 0.92, 0.0)
+	var rail_mat := _textured_material("metal", Color(0.22, 0.22, 0.21, 1.0), Vector2.ONE, 0.55, 0.35)
+	var sleeper_mat := _textured_material("wood", Color(0.25, 0.19, 0.13, 1.0), Vector2.ONE, 0.92, 0.0)
+	var z_start := center.z - length * 0.5
+	var z_end := center.z + length * 0.5
 	for side in [-0.72, 0.72]:
 		var rail := MeshInstance3D.new()
-		var rail_box := BoxMesh.new()
-		rail_box.size = Vector3(0.10, 0.12, length)
-		rail.mesh = rail_box
+		rail.mesh = _conform_ribbon_mesh(Vector2(center.x + float(side), z_start), Vector2(center.x + float(side), z_end), 0.10, 0.09, 3.0, 4.0)
 		rail.material_override = rail_mat
-		rail.position = Vector3(center.x + float(side), 0.09, center.z)
 		rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(rail)
 	var sleeper_count := maxi(8, int(length / 4.0))
@@ -2902,7 +3228,11 @@ func _add_rail_siding(root: Node3D, center: Vector3, length: float) -> void:
 		sleeper.mesh = sleeper_box
 		sleeper.material_override = sleeper_mat
 		var z := -length * 0.5 + (float(i) + 0.5) * (length / float(sleeper_count))
-		sleeper.position = Vector3(center.x, 0.045, center.z + z)
+		var wx := center.x
+		var wz := center.z + z
+		var slope := atan((_terrain_height(wx, wz + 0.5) - _terrain_height(wx, wz - 0.5)) / 1.0)
+		sleeper.position = Vector3(wx, _terrain_height(wx, wz) + 0.045, wz)
+		sleeper.rotation = Vector3(slope, 0.0, 0.0)
 		sleeper.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(sleeper)
 
@@ -2919,7 +3249,7 @@ func _build_site_depot(site: Dictionary, palette: Dictionary, layout: Dictionary
 	var sign := Label3D.new()
 	sign.name = "RailSidingLabel"
 	sign.text = "VIRE RAIL SIDING"
-	sign.position = Vector3(rail_center.x - 4.0, 2.4, rail_center.z - 34.0)
+	sign.position = Vector3(rail_center.x - 4.0, _terrain_height(rail_center.x - 4.0, rail_center.z - 34.0) + 2.4, rail_center.z - 34.0)
 	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	sign.modulate = Color(0.90, 0.87, 0.76, 0.9)
 	add_child(sign)
@@ -2942,8 +3272,8 @@ func _build_site_depot(site: Dictionary, palette: Dictionary, layout: Dictionary
 	]
 	for item in items:
 		_add_site_prop_rel(site, layout, str(item[0]), item[1], item[2], float(item[3]), item[4], true, item[5])
-	_add_smoke_column(Vector3(center.x - 12.0, 5.8, center.z - 10.0), 4, 0.9)
-	_add_smoke_column(Vector3(center.x - 20.0, 1.5, center.z - 2.0), 3, 0.55)
+	_add_smoke_column(_grounded(center.x - 12.0, 5.8, center.z - 10.0), 4, 0.9)
+	_add_smoke_column(_grounded(center.x - 20.0, 1.5, center.z - 2.0), 3, 0.55)
 	_add_ground_fire(Vector3(center.x - 20.0, 0.0, center.z - 2.0), 0.85)
 	var objectives: Array = site.get("objectives", [])
 	if not objectives.is_empty():
@@ -2978,24 +3308,36 @@ func _build_site_depot(site: Dictionary, palette: Dictionary, layout: Dictionary
 		for item in park_items:
 			_add_site_prop_anchor(site, layout, park, str(item[0]), item[1], item[2], float(item[3]), item[4], true)
 		_add_lamp_post(Vector3(park.x - 6.0, 0, park.z + 4.0), Color(1.0, 0.76, 0.46, 1.0), 0.85, 8.5)
-		_add_smoke_column(Vector3(park.x, 1.5, park.z - 12.0), 3, 0.55)
+		_add_smoke_column(_grounded(park.x, 1.5, park.z - 12.0), 3, 0.55)
 		_add_ground_fire(Vector3(park.x, 0.0, park.z - 12.0), 0.8)
 
 
-func _add_bridge_visual(center: Vector3, yaw_dir: Vector3) -> void:
+func _add_bridge_visual(center: Vector3, yaw_dir: Vector3) -> float:
 	var root := Node3D.new()
 	root.name = "CreekBridge"
 	add_child(root)
-	var yaw := atan2(yaw_dir.x, yaw_dir.z)
+	var dir2 := Vector2(yaw_dir.x, yaw_dir.z)
+	if dir2.length() < 0.001:
+		dir2 = Vector2(0.0, 1.0)
+	dir2 = dir2.normalized()
+	var yaw := atan2(dir2.x, dir2.y)
+	var end_a := Vector2(center.x, center.z) - dir2 * 4.5
+	var end_b := Vector2(center.x, center.z) + dir2 * 4.5
+	var bank_y := maxf(_terrain_height(end_a.x, end_a.y), _terrain_height(end_b.x, end_b.y))
+	var deck_y := bank_y + 0.16
+	var bridge_axis := Vector2(sin(yaw), cos(yaw))
+	var bridge_side := Vector2(cos(yaw), -sin(yaw))
 	var plank_mat := _textured_material("wood", Color(0.30, 0.23, 0.16, 1.0), Vector2(2.0, 2.0), 0.9, 0.0)
 	var rail_mat := _textured_material("wood", Color(0.24, 0.18, 0.12, 1.0), Vector2(1.0, 1.0), 0.92, 0.0)
 	for i in range(14):
 		var plank := MeshInstance3D.new()
 		var pbox := BoxMesh.new()
-		pbox.size = Vector3(5.2, 0.12, 0.62)
+		pbox.size = Vector3(4.8 + 0.06 * float(i % 2), 0.12, 0.62)
 		plank.mesh = pbox
 		plank.material_override = plank_mat
-		plank.position = center + Vector3(0.0, 0.085, -4.3 + float(i) * 0.66)
+		var along := -4.3 + float(i) * 0.66
+		var wp := Vector2(center.x, center.z) + bridge_axis * along
+		plank.position = Vector3(wp.x, deck_y, wp.y)
 		plank.rotation.y = yaw
 		plank.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(plank)
@@ -3006,9 +3348,9 @@ func _add_bridge_visual(center: Vector3, yaw_dir: Vector3) -> void:
 			post_box.size = Vector3(0.16, 1.1, 0.16)
 			post.mesh = post_box
 			post.material_override = rail_mat
-			var local := Vector3(float(side), 0.62, -4.4 + float(post_i) * 2.9)
-			var rotated := Vector3(local.x * cos(yaw) + local.z * sin(yaw), local.y, -local.x * sin(yaw) + local.z * cos(yaw))
-			post.position = center + rotated
+			var along_post := -4.4 + float(post_i) * 2.9
+			var world2d := Vector2(center.x, center.z) + bridge_axis * along_post + bridge_side * float(side)
+			post.position = Vector3(world2d.x, deck_y + 0.55, world2d.y)
 			post.rotation.y = yaw
 			post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root.add_child(post)
@@ -3017,12 +3359,12 @@ func _add_bridge_visual(center: Vector3, yaw_dir: Vector3) -> void:
 		rail_box.size = Vector3(0.12, 0.10, 9.0)
 		rail.mesh = rail_box
 		rail.material_override = rail_mat
-		var rlocal := Vector3(float(side), 1.12, 0.0)
-		var rrot := Vector3(rlocal.x * cos(yaw) + rlocal.z * sin(yaw), rlocal.y, -rlocal.x * sin(yaw) + rlocal.z * cos(yaw))
-		rail.position = center + rrot
+		var rail2d := Vector2(center.x, center.z) + bridge_side * float(side)
+		rail.position = Vector3(rail2d.x, deck_y + 1.12, rail2d.y)
 		rail.rotation.y = yaw
 		rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(rail)
+	return deck_y + 0.06
 
 
 func _build_site_farmstead(site: Dictionary, palette: Dictionary, layout: Dictionary) -> void:
@@ -3050,7 +3392,7 @@ func _build_site_farmstead(site: Dictionary, palette: Dictionary, layout: Dictio
 		_add_site_prop_rel(site, layout, str(item[0]), item[1], item[2], float(item[3]), item[4], true, item[5])
 	_add_lamp_post(Vector3(center.x - 4.0, 0, center.z + 2.5), Color(1.0, 0.74, 0.44, 1.0), 1.05, 9.5)
 	_add_lamp_post(Vector3(center.x + 4.5, 0, center.z - 1.8), Color(1.0, 0.74, 0.44, 1.0), 0.9, 8.5)
-	_add_smoke_column(Vector3(center.x - 3.0, 1.0, center.z + 12.0), 4, 0.8)
+	_add_smoke_column(_grounded(center.x - 3.0, 1.0, center.z + 12.0), 4, 0.8)
 	_add_ground_fire(Vector3(center.x - 3.0, 0.0, center.z + 12.0), 0.74)
 	var objectives: Array = site.get("objectives", [])
 	var woods := center
@@ -3079,11 +3421,11 @@ func _build_site_farmstead(site: Dictionary, palette: Dictionary, layout: Dictio
 	if objectives.size() > 2:
 		var extract_anchor: Vector3 = objectives[2]
 		var bridge_pos := woods.lerp(extract_anchor, 0.68)
-		_add_bridge_visual(Vector3(bridge_pos.x, 0.0, bridge_pos.z), extract_anchor - woods)
+		var bridge_y := _add_bridge_visual(Vector3(bridge_pos.x, 0.0, bridge_pos.z), extract_anchor - woods)
 		var sign := Label3D.new()
 		sign.name = "BridgeLabel"
 		sign.text = "OLD CREEK BRIDGE"
-		sign.position = Vector3(bridge_pos.x, 2.6, bridge_pos.z)
+		sign.position = Vector3(bridge_pos.x, bridge_y + 2.5, bridge_pos.z)
 		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		sign.modulate = Color(0.90, 0.87, 0.76, 0.9)
 		add_child(sign)
@@ -3119,8 +3461,9 @@ func _add_fire_glow(parent: Node3D, pos: Vector3, size: float, color: Color, alp
 
 
 func _add_ground_fire(pos: Vector3, scale_v: float, color: Color = Color(1.0, 0.56, 0.25, 1.0)) -> void:
-	_add_fire_glow(self, pos + Vector3(0.0, 0.55 * scale_v, 0.0), 2.3 * scale_v, color, 0.62)
-	_add_ember_particles(pos + Vector3(0.0, 0.2, 0.0), 0.8 * scale_v)
+	var base_y := _terrain_height(pos.x, pos.z) + pos.y
+	_add_fire_glow(self, Vector3(pos.x, base_y + 0.55 * scale_v, pos.z), 2.3 * scale_v, color, 0.62)
+	_add_ember_particles(Vector3(pos.x, base_y + 0.2, pos.z), 0.8 * scale_v)
 	var light := OmniLight3D.new()
 	light.name = "GroundFireLight_%d" % _flicker_lights.size()
 	light.light_color = color
@@ -3129,7 +3472,7 @@ func _add_ground_fire(pos: Vector3, scale_v: float, color: Color = Color(1.0, 0.
 	light.omni_attenuation = 1.8
 	light.shadow_enabled = false
 	light.light_volumetric_fog_energy = 1.6
-	light.position = pos + Vector3(0.0, 0.85 * scale_v, 0.0)
+	light.position = Vector3(pos.x, base_y + 0.85 * scale_v, pos.z)
 	add_child(light)
 	_flicker_lights.append({
 		"light": light,
@@ -3439,7 +3782,7 @@ func _build_crop_transforms(avoid: Array, layout: Dictionary = {}) -> Array[Tran
 					continue
 				var sc := rng.randf_range(1.3, 2.1)
 				var basis := Basis(Vector3.UP, yaw + rng.randf_range(-0.22, 0.22)).scaled(Vector3(sc * 0.62, sc * rng.randf_range(1.7, 2.3), sc * 0.62))
-				crop_transforms.append(Transform3D(basis, Vector3(wp.x, -0.01, wp.z)))
+				crop_transforms.append(Transform3D(basis, Vector3(wp.x, _terrain_height(wp.x, wp.z) - 0.01, wp.z)))
 	return crop_transforms
 
 
@@ -3469,7 +3812,7 @@ func _build_field_boundary_transforms(avoid: Array, layout: Dictionary = {}) -> 
 					continue
 				var sc2 := rng2.randf_range(1.25, 1.8)
 				var b2 := Basis(Vector3.UP, yaw2 + (0.0 if side < 0.0 else PI) + rng2.randf_range(-0.07, 0.07)).scaled(Vector3(sc2, sc2 * rng2.randf_range(0.9, 1.15), sc2))
-				boundary_transforms.append(Transform3D(b2, Vector3(wp2.x, -0.04, wp2.z)))
+				boundary_transforms.append(Transform3D(b2, Vector3(wp2.x, _terrain_height(wp2.x, wp2.z) - 0.04, wp2.z)))
 	return boundary_transforms
 
 
@@ -3601,7 +3944,7 @@ func _build_ground_scatter(palette: Dictionary, layout: Dictionary = {}) -> void
 		for p in grass_positions:
 			var sc := rng.randf_range(0.9, 1.9)
 			var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc, sc * rng.randf_range(0.85, 1.25), sc))
-			transforms.append(Transform3D(basis, Vector3(p.x, -0.02, p.z)))
+			transforms.append(Transform3D(basis, Vector3(p.x, _terrain_height(p.x, p.z) - 0.02, p.z)))
 		_spawn_multimesh(grass_mesh, transforms, "GrassScatter", false)
 	var rock_local := int(MAX_ROCK_INSTANCES * 0.6)
 	var rock_positions := _scatter_positions(73091, rock_local, local_extent, 0.9, avoid, resolved, active_center)
@@ -3614,7 +3957,7 @@ func _build_ground_scatter(palette: Dictionary, layout: Dictionary = {}) -> void
 		for p in rock_positions:
 			var sc2 := rng2.randf_range(0.18, 0.42)
 			var basis2 := Basis(Vector3.UP, rng2.randf_range(0.0, TAU)).scaled(Vector3(sc2, sc2 * rng2.randf_range(0.7, 1.05), sc2))
-			transforms2.append(Transform3D(basis2, Vector3(p.x, -0.02, p.z)))
+			transforms2.append(Transform3D(basis2, Vector3(p.x, _terrain_height(p.x, p.z) - 0.02, p.z)))
 		_spawn_multimesh(rock_mesh, transforms2, "RockScatter", true)
 	var bush_local := int(MAX_BUSH_INSTANCES * 0.6)
 	var bush_positions := _scatter_positions(75013, bush_local, local_extent, 1.6, avoid, resolved, active_center)
@@ -3627,7 +3970,7 @@ func _build_ground_scatter(palette: Dictionary, layout: Dictionary = {}) -> void
 		for p in bush_positions:
 			var sc3 := rng3.randf_range(0.9, 1.75)
 			var basis3 := Basis(Vector3.UP, rng3.randf_range(0.0, TAU)).scaled(Vector3(sc3, sc3 * rng3.randf_range(0.85, 1.2), sc3))
-			transforms3.append(Transform3D(basis3, Vector3(p.x, -0.04, p.z)))
+			transforms3.append(Transform3D(basis3, Vector3(p.x, _terrain_height(p.x, p.z) - 0.04, p.z)))
 		_spawn_multimesh(bush_mesh, transforms3, "BushScatter", true)
 
 
@@ -3773,7 +4116,8 @@ func _spawn_multimesh(mesh: Mesh, transforms: Array[Transform3D], node_name: Str
 
 
 func _mercenary_for_peer(peer_id: int) -> MercenaryData:
-	var local_peer := multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 1
+	var has_net_peer := is_inside_tree() and multiplayer != null and multiplayer.multiplayer_peer != null
+	var local_peer := multiplayer.get_unique_id() if has_net_peer else 1
 	var active := GameState.get_active_merc()
 	if peer_id == local_peer:
 		return active
@@ -3919,12 +4263,14 @@ func _build_players() -> void:
 	_player_state_by_peer.clear()
 	_player_bleedout_by_peer.clear()
 	var ids: Array[int] = []
-	if multiplayer.multiplayer_peer != null and not SessionNet.players.is_empty():
+	var has_net_peer := is_inside_tree() and multiplayer != null and multiplayer.multiplayer_peer != null
+	var local_peer_id := multiplayer.get_unique_id() if has_net_peer else 1
+	if has_net_peer and not SessionNet.players.is_empty():
 		for key in SessionNet.players.keys():
 			ids.append(int(key))
 		ids.sort()
 	else:
-		ids = [multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 1]
+		ids = [local_peer_id]
 
 	var layout := _ensure_layout()
 	var spawn_positions: Array = layout.get("player_spawns", [])
@@ -3935,7 +4281,7 @@ func _build_players() -> void:
 		var player := CharacterBody3D.new()
 		player.name = "Player_%d" % peer_id
 		var raw_spawn: Vector3 = spawn_positions[i % spawn_positions.size()]
-		player.position = Vector3(raw_spawn.x, 1.2, raw_spawn.z)
+		player.position = Vector3(raw_spawn.x, _terrain_height(raw_spawn.x, raw_spawn.z) + 1.2, raw_spawn.z)
 		add_child(player)
 
 		var body := CollisionShape3D.new()
@@ -3948,7 +4294,7 @@ func _build_players() -> void:
 		player.floor_snap_length = MovementRules.FLOOR_SNAP_LENGTH
 		player.floor_max_angle = deg_to_rad(MovementRules.MAX_FLOOR_ANGLE_DEG)
 
-		var is_local := peer_id == (multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 1)
+		var is_local := peer_id == local_peer_id
 		var body_col := Color(0.3, 0.8, 0.4, 1.0) if is_local else Color(0.2, 0.45, 0.9, 1.0)
 		var merc := _mercenary_for_peer(peer_id)
 		var visual := _build_player_visual(player, body_col, merc)
@@ -4000,7 +4346,7 @@ func _build_objectives() -> void:
 	var site_center: Vector3 = layout.get("site_center", Vector3.ZERO)
 	for i in range(GameState.objectives.size()):
 		var raw_pos: Vector3 = positions[i] if i < positions.size() else site_center + Vector3(float(i) * 3.0, 0.0, 0.0)
-		var pos := Vector3(raw_pos.x, 0.5, raw_pos.z)
+		var pos := Vector3(raw_pos.x, _terrain_height(raw_pos.x, raw_pos.z) + 0.5, raw_pos.z)
 		var marker := Node3D.new()
 		marker.position = pos
 		add_child(marker)
@@ -4099,7 +4445,7 @@ func _build_extraction() -> void:
 	var layout := _ensure_layout()
 	var raw_extract: Vector3 = layout.get("extraction_position", Vector3.ZERO)
 	var marker := Node3D.new()
-	marker.position = Vector3(raw_extract.x, 0.0, raw_extract.z)
+	marker.position = Vector3(raw_extract.x, _terrain_height(raw_extract.x, raw_extract.z), raw_extract.z)
 	add_child(marker)
 
 	var pad := MeshInstance3D.new()
@@ -4196,7 +4542,7 @@ func _build_enemies() -> void:
 	for i in range(positions.size()):
 		var enemy_id := str(enemy_ids[i % enemy_ids.size()])
 		var raw_pos: Vector3 = positions[i]
-		_spawn_enemy(i, Vector3(raw_pos.x, 1.0, raw_pos.z), enemy_id)
+		_spawn_enemy(i, Vector3(raw_pos.x, _terrain_height(raw_pos.x, raw_pos.z) + 1.0, raw_pos.z), enemy_id)
 
 
 func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
@@ -4217,6 +4563,8 @@ func _spawn_enemy(index: int, pos: Vector3, enemy_id: String) -> void:
 	shape.height = 1.4
 	col.shape = shape
 	enemy.add_child(col)
+	enemy.floor_snap_length = MovementRules.FLOOR_SNAP_LENGTH
+	enemy.floor_max_angle = deg_to_rad(MovementRules.MAX_FLOOR_ANGLE_DEG)
 
 	var visual := _build_character_visual(enemy, style, gun_id, true, Vector3(0.95, 0.95, 0.95), 0.06)
 	var mesh_instance: MeshInstance3D = null
@@ -4788,7 +5136,7 @@ func _spawn_reinforcement_wave() -> void:
 	for i in range(positions.size()):
 		var enemy_id := str(enemy_ids[(i + 1) % max(1, enemy_ids.size())])
 		var raw_pos: Vector3 = positions[i]
-		_spawn_enemy(base_index + i, Vector3(raw_pos.x, 1.0, raw_pos.z), enemy_id)
+		_spawn_enemy(base_index + i, Vector3(raw_pos.x, _terrain_height(raw_pos.x, raw_pos.z) + 1.0, raw_pos.z), enemy_id)
 	_notify_feedback("Reinforcements arrived! Stay sharp.", MissionHudScript.COLOR_AMBER)
 
 
@@ -7708,7 +8056,8 @@ func _net_shot_fx(peer_id: int, from_pos: Vector3, end_pos: Vector3, hit_enemy: 
 func _spawn_corpse(pos: Vector3, is_officer: bool = false) -> Node3D:
 	var corpse := Node3D.new()
 	corpse.name = "Corpse"
-	corpse.position = Vector3(pos.x, 0.84, pos.z)
+	var ground_y := _terrain_height(pos.x, pos.z)
+	corpse.position = Vector3(pos.x, ground_y + 0.84, pos.z)
 	var yaw := randf() * 360.0
 	corpse.rotation_degrees = Vector3(0.0, yaw, 0.0)
 	add_child(corpse)
@@ -7754,11 +8103,11 @@ func _spawn_corpse(pos: Vector3, is_officer: bool = false) -> Node3D:
 	if is_inside_tree():
 		var tween := create_tween()
 		tween.tween_property(corpse, "rotation_degrees", target_rot, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		tween.parallel().tween_property(corpse, "position:y", 0.30, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tween.parallel().tween_property(corpse, "position:y", ground_y + 0.30, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		tween.tween_property(corpse, "rotation_degrees:x", -2.0, 0.12).set_trans(Tween.TRANS_SINE)
 	else:
 		corpse.rotation_degrees = target_rot
-		corpse.position.y = 0.30
+		corpse.position.y = ground_y + 0.30
 
 	# A dropped rifle beside the body breaks the "stiff upright mesh toppled
 	# over" read and sells the aftermath of the firefight.
@@ -7767,7 +8116,9 @@ func _spawn_corpse(pos: Vector3, is_officer: bool = false) -> Node3D:
 		var dropped := MeshInstance3D.new()
 		dropped.name = "DroppedRifle"
 		dropped.mesh = rifle_mesh
-		dropped.position = Vector3(pos.x + randf_range(-0.65, 0.65), 0.075, pos.z + randf_range(0.45, 1.0))
+		var drop_x := pos.x + randf_range(-0.65, 0.65)
+		var drop_z := pos.z + randf_range(0.45, 1.0)
+		dropped.position = Vector3(drop_x, _terrain_height(drop_x, drop_z) + 0.075, drop_z)
 		dropped.rotation_degrees = Vector3(0.0, randf() * 360.0, 88.0)
 		add_child(dropped)
 	return corpse
@@ -7906,7 +8257,7 @@ func _spawn_impact_fx(pos: Vector3, enemy_hit: bool, normal: Vector3 = Vector3.U
 
 func _spawn_death_marker(pos: Vector3, enemy_name: String) -> void:
 	var marker := Node3D.new()
-	marker.position = Vector3(pos.x, 0.05, pos.z)
+	marker.position = Vector3(pos.x, _terrain_height(pos.x, pos.z) + 0.05, pos.z)
 	add_child(marker)
 	var mesh := MeshInstance3D.new()
 	var box := BoxMesh.new()
@@ -7945,12 +8296,13 @@ func _spawn_casing() -> void:
 	casing.global_position = start
 	casing.rotation = Vector3(randf() * 3.0, randf() * 3.0, randf() * 3.0)
 	var end := start + (_camera.global_transform.basis.x * randf_range(0.2, 0.35)) + Vector3(0, -0.5, 0) + (-_camera.global_transform.basis.z * randf_range(-0.05, 0.05))
-	var ground_pos := Vector3(end.x, 0.04, end.z)
+	var casing_ground_y := _terrain_height(end.x, end.z) + 0.04
+	var ground_pos := Vector3(end.x, casing_ground_y, end.z)
 	var tw := create_tween()
 	tw.tween_property(casing, "global_position", ground_pos, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.parallel().tween_property(casing, "rotation", casing.rotation + Vector3(randf_range(4.0, 8.0), randf_range(2.0, 6.0), 0.0), 0.5)
-	tw.tween_property(casing, "global_position:y", 0.16, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(casing, "global_position:y", 0.04, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(casing, "global_position:y", casing_ground_y + 0.12, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(casing, "global_position:y", casing_ground_y, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_interval(2.0)
 	tw.tween_callback(casing.queue_free)
 
@@ -8034,7 +8386,9 @@ func _spawn_ambient_battle_event(event: Dictionary) -> Node3D:
 	var dist := float(event.get("dist", 78.0))
 	var root := Node3D.new()
 	root.name = "AmbientBattle_%s" % kind
-	root.position = Vector3(sin(angle) * dist, float(event.get("y", 1.2)), cos(angle) * dist)
+	var world_x := sin(angle) * dist
+	var world_z := cos(angle) * dist
+	root.position = Vector3(world_x, _outer_terrain_height(world_x, world_z) + float(event.get("y", 1.2)), world_z)
 	root.rotation.y = float(event.get("yaw", 0.0))
 	add_child(root)
 
@@ -8215,7 +8569,7 @@ func _update_weather_fx(_delta: float) -> void:
 		_weather_dust.position = Vector3(dp.x, dp.y + 5.0, dp.z)
 	if _weather_mist != null and _player != null:
 		var p := _player.global_position
-		_weather_mist.position = Vector3(p.x, 0.8, p.z)
+		_weather_mist.position = Vector3(p.x, _terrain_height(p.x, p.z) + 0.8, p.z)
 	if _weather_leaves != null and _player != null:
 		var lp := _player.global_position
 		_weather_leaves.position = Vector3(lp.x, lp.y + 2.6, lp.z)
@@ -8301,7 +8655,7 @@ func _add_box(pos: Vector3, size: Vector3, color: Color, with_collision: bool) -
 
 func _add_prop(model_name: String, ground_pos: Vector3, size: Vector3, yaw_deg: float = 0.0, color: Color = Color(0.38, 0.34, 0.28, 1.0), with_collision: bool = true, scale_v: Vector3 = Vector3.ONE) -> StaticBody3D:
 	var body := StaticBody3D.new()
-	body.position = ground_pos
+	body.position = Vector3(ground_pos.x, ground_pos.y + _terrain_height(ground_pos.x, ground_pos.z), ground_pos.z)
 	body.rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
 	add_child(body)
 	var mesh := _prepared_model_mesh(model_name)

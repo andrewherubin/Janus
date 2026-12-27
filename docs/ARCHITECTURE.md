@@ -27,7 +27,7 @@ game/
     eras.json                   Eras, factions, environments, weapons
     weapons.json                Weapon stats
     enemies.json                Enemy archetypes
-    maps.json                   Shared 1 km map, 4 mission sectors/sites, roads/fields/water
+    maps.json                   Shared 1 km map, 4 mission sectors/sites, elevation heightfield, roads/fields/water
     missions.json               Mission records bound to map/site/weather/enemies/objectives
   src/
     core/                       Pure deterministic rules, stdlib only
@@ -54,10 +54,11 @@ game/
       net_smoke_driver.gd       Automated headless ENet smoke driver
     rules/                      GDScript rules/data classes for the Godot runtime
       mission_layout.gd         Pure map/site/mission layout resolver + legacy fallback
+      terrain_height.gd         Deterministic analytic terrain elevation sampler (Python parity)
     ui/                         Godot scenes/scripts: Boot, Hub, Armory, Lobby, Mission, Results, Settings, shared UITheme + 3D mercenary model preview
   tests/
     unit/core/                  Module-level tests
-    parity/                     Shared Python/GDScript golden fixtures (rewards, combat ballistics)
+    parity/                     Shared Python/GDScript golden fixtures (rewards, combat ballistics, terrain heights)
     unit/platform_services/     Logging service unit tests
     unit/tools/                 Tooling/guardrail/asset-generator tests
     integration/core/           Cross-module + filesystem tests
@@ -119,9 +120,12 @@ Additional enforced rules:
   Runnable Godot 4.8 project with themed menu screens (shared `UITheme`,
   3D mercenary model previews built from modular models, command-post Hub/Armory,
   debrief Results, Lobby, Settings), a shared 1 km x 1 km battlefield with four
-  data-defined mission sectors and 4 bound missions, local saves, imported
-  OBJ/MTL 3D models with primitive fallbacks, outer 1.5 km vista terrain, real
-  ENet LAN session flow/smoke, GDScript suite, and 2-step auto-relaunch updater.
+  data-defined mission sectors and 4 bound missions, deterministic playable
+  terrain elevation (8 m heightfield mesh + trimesh collision, graded routes/
+  pads, conforming ground/water overlays, grounded gameplay/site positions),
+  local saves, imported OBJ/MTL 3D models with primitive fallbacks, seamless
+  1.5 km outer vista terrain, real ENet LAN session flow/smoke, GDScript suite,
+  and 2-step auto-relaunch updater.
 - **Planned (not present):** full ENet gameplay replication/reconnect and
   matchmaking, advanced enemy AI/pathfinding, audio/music, runtime flags, debug
   overlay, JSON Schema files, Godot/GDScript coverage tooling, additional

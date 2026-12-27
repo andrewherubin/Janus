@@ -28,23 +28,51 @@ headless CI and developer tests without a streaming engine.
 - `game/data/maps.json` defines the single shared WWII map
   `wwii_shared_front` ("Normandy Crossroads"):
   - **Playable footprint:** `1024 m x 1024 m` (`half_extent = 512 m`,
-    `ground_size = 1028 m`), flat safe ground at `y = 0` inside the full-map
-    perimeter wall (no old +-60 m arena wall; collision boundary is the full
-    +-512 m square).
+    `ground_size = 1028 m`), full-map collision/perimeter boundary at the
+    +-512 m square (no old +-60 m arena wall). The playable interior is no
+    longer flat: it is a deterministic **authored + procedural elevation
+    heightfield** (`elevation` object in `maps.json`, 8 m mesh cells cached
+    across missions) with rolling relief, a 20 m central ridge/hill under the
+    strongpoint, a slight village rise, an elevated flat rail-depot yard with
+    surrounding embankment banks, a woodland/farmstead terrace, a broad
+    lowland valley around the pond/creek with carved pond basin and creek
+    channel, locally graded road corridors, and smooth flat pads for every
+    site/staging/objective/extraction/spawn anchor. Playable surface heights
+    span roughly **-3.7 m to +29.4 m**; sector center heights are village
+    +9.57 m, strongpoint +22.24 m, depot +11.52 m, woodland +5.48 m (pond
+    basin floor -1.99 m, water level -0.58 m). Authored control points:
+    8 hills, 2 depressions (creek meadow / east lowland), 5 explicit pads
+    (crossroads, village farm, strongpoint lane, depot rail yard, woodland
+    bridge), water-carve parameters and per-anchor derived pads (58 pads
+    total). `max_grade_degrees = 34` is validated against hills, banks,
+    anchors, road routes and sampled terrain; local slope sampling peaks
+    around ~31-33 deg on short shoulder transitions, safely inside the 46 deg
+    movement floor limit. Legacy maps without an `elevation` object remain
+    valid and resolve as flat fallback terrain.
   - **Lower-detail outer visual heightfield:** `outer_terrain_extent = 768 m`
     (`1536 m x 1536 m`, `outer_terrain_step = 16 m` heightfield mesh with
     deterministic ridges, a trimesh collision body, horizon landmark
     silhouettes, horizon smoke columns, ridge forest, haze banks and searchlight
-    beams) beyond the playable boundary. Terrain stays flat/below the playable
-    slab inside the playable square.
+    beams) beyond the playable boundary. It now samples the playable height at
+    the +-512 m boundary and blends continuously into outer ridges (with a
+    small skirt under the playable mesh to avoid z-fighting), so there is no
+    cliff seam at the map edge.
   - **Shared features:** 24 dirt road segments linking four sectors to the
     central crossroads and around the map, 16 field patches, 14 mud patches,
     20 craters, 16 puddles, a pond/creek water feature, and crossroad route
-    signage listing all four sectors and distances.
-- Dimensions and all layout positions are data-driven in `maps.json`; the
-  Godot runtime resolves them through `ContentService` + `MissionLayout` and
-  keeps a legacy 120 m fallback for missing content (`MissionLayout.fallback_legacy`
-  plus standalone legacy mission records with no map/site fields).
+    signage listing all four sectors and distances. Roads, field/mud patches,
+    craters, puddles, pond banks, creek ribbons, rails, shoulder banks and
+    scatter conform to the sampled heightfield; gameplay positions, props,
+    markers, lamps, flags, fires, smoke, spawns and corpses sit on it.
+- Dimensions and all layout/elevation positions are data-driven in
+  `maps.json`; the Godot runtime resolves them through `ContentService` +
+  `MissionLayout` + `TerrainHeight` and keeps a legacy 120 m fallback for
+  missing content (`MissionLayout.fallback_legacy` plus standalone legacy
+  mission records with no map/site fields). `TerrainHeight` in
+  `game/src/rules/terrain_height.gd` mirrors the Python validator's
+  `TerrainHeight` in `game/src/content/loaders.py`; the shared parity fixture
+  `game/tests/parity/terrain_height_cases.json` guards deterministic heights
+  across both implementations.
 
 ### 2. Four data-defined mission sectors on the shared map
 
@@ -88,8 +116,18 @@ as implemented.
   per mission scene, builds the **active mission sector** with full site
   dressing (staging cluster, profile buildings/cover, objective approach
   clusters, extraction dressing, local fire/smoke/lamps), `_build_objectives`,
-  `_build_extraction`, `_build_enemies` and `_build_players` all use the active
-  site layout.
+  `_build_extraction`, `_build_enemies`, `_build_players` and `_build_site_*`
+  all ground themselves on `TerrainHeight.height_at(x, z)`. The playable
+  terrain is a single deterministic 8 m heightfield `ArrayMesh`
+  (`PlayableTerrain`, 128 x 128 cells / 32,768 triangles) with a cached
+  `ConcavePolygonShape3D` trimesh body (`PlayableTerrainBody`) covering the
+  full +-512 m square, plus 32 terrain-following boundary wall segments.
+  Terrain-compatible ground overlays (roads/fields/mud/craters/puddles/pond/
+  creek/rails) are built as conforming sub-meshes with grid-derived normals;
+  pond water uses the carved basin level and the creek ribbon follows the
+  carved channel. Player/enemy spawns drop from terrain+lift through gravity
+  and CharacterBody3D slope/foot-snap settings; enemy/reinforcement contact and
+  ranged paths use the same collision height.
 - The other three sectors are built as **sparse low-detail landmarks**
   (`RemoteSite_<id>` nodes with a few non-blocking signature models plus a
   labelled staging flag) plus the shared road/field/creek/horizon
@@ -109,13 +147,15 @@ as implemented.
 ### 4. Schema, validation, and tests
 
 - `maps.json` schema: map `id`, `era`, `name`, `description`, `half_extent`,
-  `ground_size`, `outer_terrain_extent`, `outer_terrain_step`, `crossroads`,
-  `roads`, `fields`, `mud_patches`, `craters`, `puddles`, `water` (pond/creek),
-  and `sites` keyed by site id. Each site requires `id`, `name`, `landmark`,
-  `description`, `setting`, `profile` (`village`/`strongpoint`/`depot`/
-  `farmstead`), `center`, `radius`, `staging_center`, `staging_label`,
-  `insertion`, `objectives`, `extraction`, `enemy_spawns`,
-  `reinforcement_spawns`.
+  `ground_size`, `outer_terrain_extent`, `outer_terrain_step`, optional
+  `elevation` (`cell_size`, `base_height`, `max_grade_degrees`, `rolling`,
+  `hills`, `depressions`, `water_carve`, `pads`, `pad_radii`,
+  `pad_falloff_factor`), `crossroads`, `roads`, `fields`, `mud_patches`,
+  `craters`, `puddles`, `water` (pond/creek), and `sites` keyed by site id.
+  Each site requires `id`, `name`, `landmark`, `description`, `setting`,
+  `profile` (`village`/`strongpoint`/`depot`/`farmstead`), `center`, `radius`,
+  `staging_center`, `staging_label`, `insertion`, `objectives`, `extraction`,
+  `enemy_spawns`, `reinforcement_spawns`.
 - `missions.json` stays backward-compatible for standalone legacy records
   (`objective_template`/`enemy_ids` still required) and adds `map_id`,
   `site_id`, `weather`, `time_of_day`, `setting`, `objective_descriptions`.
@@ -123,12 +163,17 @@ as implemented.
   bounds, site radius containment, water clearance, non-overlapping site
   sectors, mission-map/site references, era/enemy cross-references,
   weather/objective/enemy-spawn constraints, unique site binding, duplicate
-  compositions, and optional legacy standalone missions. `tools/validate_content.py`
-  reports `maps=1, missions=4`. No JSON Schema files are added (still deferred).
+  compositions, optional legacy standalone missions, and elevation data when
+  present (finite/in-range numeric parameters, hill/depression/pad bounds and
+  ids, analytic slope grades, site-anchor flat pad coverage and grades, road
+  corridor grades, sampled grid heights/slopes, and non-flat relief range).
+  `tools/validate_content.py` reports `maps=1, missions=4`. No JSON Schema
+  files are added (still deferred).
 - GDScript runtime uses the same JSON via `ContentService`, `MissionLayout`
-  and a pure-data `_site_prop_allowed` guard that keeps all authored key sites
-  (staging/insertion/objective/extraction/enemy/reinforcement) clear of site
-  props, roads and water.
+  (resolved elevation metadata), `TerrainHeight` (deterministic height sampler
+  mirrored with Python) and a pure-data `_site_prop_allowed` guard that keeps
+  all authored key sites (staging/insertion/objective/extraction/enemy/
+  reinforcement) clear of site props, roads and water.
 
 ### 5. Scope and non-goals confirmed
 
@@ -159,9 +204,15 @@ as implemented.
 
 ### Cons / limits
 
-- The playable 1 km interior is flat safe ground for reliable existing
-  movement/AI (outer heightfield relief is visual/collision outside the wall);
-  no terrain chunk/LOD streaming yet.
+- The playable 1 km interior now carries real authored/procedural elevation
+  (hills/ridge/valley/basin, graded roads and site pads) with a single cached
+  8 m heightfield mesh/trimesh, conforming ground overlays and grounded
+  gameplay/site logic; no terrain chunk/LOD streaming or runtime terrain
+  editing yet.
+- Elevation and grades are validated analytically/at sample points, but
+  generated mesh/collision visuals still need manual GPU visual QA and
+  reference-hardware profiling; out-of-bounds ridges remain visual/rim
+  silhouette geometry rather than playable terrain.
 - Only the active sector is fully dressed at startup; remote sectors are
   sparse landmarks until approached.
 - Full visual/performance QA on reference hardware and real 2-PC LAN playtest

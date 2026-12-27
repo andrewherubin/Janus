@@ -150,6 +150,7 @@ static func resolve_map(map_def: Dictionary) -> Dictionary:
 		"ground_size": maxf(half_extent * 2.0, float(map_def.get("ground_size", half_extent * 2.0 + 4.0))),
 		"outer_terrain_extent": outer_extent,
 		"outer_terrain_step": maxf(1.0, float(map_def.get("outer_terrain_step", LEGACY_OUTER_TERRAIN_STEP))),
+		"elevation": map_def.get("elevation", {}),
 		"roads": roads,
 		"fields": fields,
 		"mud_patches": mud_patches,
@@ -161,6 +162,11 @@ static func resolve_map(map_def: Dictionary) -> Dictionary:
 		"sites": sites,
 		"sites_by_id": sites_by_id,
 	}
+
+
+static func terrain_height_at(layout: Dictionary, x: float, z: float) -> float:
+	var model := TerrainHeight.new(layout)
+	return model.height_at(x, z)
 
 
 static func from_defs(
@@ -321,6 +327,7 @@ static func fallback_legacy(mission_def: Dictionary = {}, era: String = "wwii", 
 		"ground_size": LEGACY_GROUND_SIZE,
 		"outer_terrain_extent": LEGACY_OUTER_TERRAIN_EXTENT,
 		"outer_terrain_step": LEGACY_OUTER_TERRAIN_STEP,
+		"elevation": {},
 		"roads": _legacy_roads(),
 		"fields": _legacy_fields(),
 		"mud_patches": _legacy_mud_patches(),
