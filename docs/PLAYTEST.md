@@ -120,9 +120,12 @@ Boot -> **Command Post** (tabbed shell) **DEPLOY** (select mercenary on the
 platform bay, lock in) -> **CONTRACTS** (select a historical map pin / contract
 card and lock in) -> **ARMORY** (fit class weapon/kit, era appearance, review
 readiness and locked contract) -> **LOCK IN & DEPLOY** -> loading transition
-(progress/status while mission resources load) -> mission briefing -> assault
-objectives (`capture` then `extract`) -> optional hold-`E` counterattack defense
-for +25% mission/player XP -> Results/debrief -> Command Post/next contract.
+(progress/status while mission resources load) -> mission briefing -> spawn in
+the allied forward camp -> varied local objective chain (clear/recon/secure/
+destroy/retrieve/defend/capture + optional side objective) -> final key capture
+unlocks extraction; optional hold-`E` counterattack defense at the captured
+position grants +25% mission/player XP -> Results/debrief -> Command Post/next
+contract.
 The other tabs cover **MERCENARIES** (roster platforms, detail/customization,
 make active), **RECRUIT** (3 candidates, sign 1, roster cap 3, free refresh) and
 **MULTIPLAYER** (embedded LAN lobby; standalone Lobby also reachable from
@@ -316,10 +319,23 @@ These items cannot be fully automated and need a human pass. Record build
       headshots; only confirmed impacts flash the brief hit marker; event feed
       reflects zone kills. (Enemy return fire is telegraphed deterministic
       accuracy/bursts, not projectile simulation — known limitation.)
-- [ ] Each of the 4 contracts picks its own large POI/weather; objectives are
-      `capture` (clear local garrison + hold E) then `extract`; optional
-      counterattack defense (3 waves) is host-authoritative and grants +25%
-      mission/player XP when fully repelled; early extraction forfeits it.
+- [ ] Each of the 4 contracts picks its own large POI/weather and starts inside
+      its authored allied forward camp (tents, aid station, vehicle, mortar,
+      weapons rack, radio, sign/route board, sandbag line, campfire, allied NPCs,
+      spawn clearing). Enemies do not aggro, hear/see the player, alert from
+      camp gunfire or damage the player while inside the 32 m camp safe radius;
+      leaving it restores normal aggro. Spawn facing/waypoint/sign lead toward
+      OBJ 1.
+- [ ] Each mission has a distinct 7-entry local objective chain (5 required +
+      1 optional side + extract): `clear` gated checkpoint, `recon` signal post,
+      `secure` farmhouse/platform, `destroy` radio/cache/artillery/truck prop
+      swap, `retrieve` intel pickup, `defend` 8 s timed hold and final `capture`
+      + `extract`; optional side objective never blocks required progression or
+      extraction; HUD OBJ count/prompts/SIDE marker/results summary match.
+- [ ] Optional counterattack defense (3 waves at the final key position) is
+      host-authoritative, unlocks after the final objective completes even with
+      the optional side objective open, grants +25% mission/player XP when fully
+      repelled; early extraction forfeits it.
 - [ ] Downed/bleed-out/revive, fail/abort, permadeath pruning, Results reward
       breakdown/XP level-ups/unlocks, and Command Post (Deploy/Mercenaries/
       Recruit/Contracts/Armory) persistence across relaunch behave truthfully
@@ -327,8 +343,9 @@ These items cannot be fully automated and need a human pass. Record build
       25-health cost/heal cap; player-side incoming armor/downed threshold
       parity and equipment economy are incomplete — known gaps.)
 - [ ] All four POIs/weather presets render as distinct places; roads,
-      fields, water, bridges, buildings/interiors, props, spawns, objectives,
-      extraction, and markers sit on the terrain; remote POIs stream in on
+      fields, water, bridges, buildings/interiors, camp structures, objective
+      props/markers, spawns, extraction, and enemy squads sit on/clear of the
+      terrain and do not overlap roads/water/buildings; remote POIs stream in on
       approach. Check reference-hardware visuals separately (below).
 
 ### 3. Installer and updater (clean Windows PC if possible)

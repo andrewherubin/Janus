@@ -36,6 +36,32 @@ MAP_FEATURE_MARGIN = 2.0
 WEAPON_FIRE_MODES = {"single", "burst", "auto"}
 ENEMY_AI_ROLES = {"infantry", "leader", "gunner"}
 ENEMY_SQUAD_ROLES = {"leader", "assault", "support"}
+SUPPORTED_OBJECTIVE_KINDS = {
+    "capture",
+    "secure",
+    "clear",
+    "destroy",
+    "recon",
+    "retrieve",
+    "defend",
+    "eliminate",
+    "extract",
+}
+OBJECTIVE_PROP_IDS = {
+    "checkpoint",
+    "observation",
+    "signal",
+    "farmhouse",
+    "station",
+    "intel",
+    "radio",
+    "artillery",
+    "cache",
+    "truck",
+    "flag",
+    "bunker",
+    "strongpoint",
+}
 
 
 class ContentError(Exception):
@@ -687,6 +713,9 @@ def validate_missions(
             raise ValidationFailedError(f"{label} objective_template must be a non-empty list")
         if any(not isinstance(kind, str) or not kind.strip() for kind in template):
             raise ValidationFailedError(f"{label} objective_template kinds must be non-empty strings")
+        for kind in template:
+            if kind not in SUPPORTED_OBJECTIVE_KINDS:
+                raise ValidationFailedError(f"{label} has unsupported objective kind {kind!r}")
         descriptions = mission.get("objective_descriptions")
         if descriptions is not None:
             if (
@@ -740,10 +769,13 @@ def validate_missions(
                     f"{label} reuses site {site_id!r} already bound by {bound_sites[site_key]!r}"
                 )
             bound_sites[site_key] = mission_id
-        _validate_mission_assault(label, mission, site_def, _map_for_site(maps, site_id) if maps is not None else None)
-        _validate_mission_defense(label, mission, site_def, _map_for_site(maps, site_id) if maps is not None else None)
+        map_def_for_site = _map_for_site(maps, site_id) if maps is not None else None
+        _validate_mission_camp(label, mission, site_def, map_def_for_site)
+        _validate_mission_objectives(label, mission, site_def, map_def_for_site)
+        _validate_mission_assault(label, mission, site_def, map_def_for_site)
+        _validate_mission_defense(label, mission, site_def, map_def_for_site)
         if maps is not None:
-            composition = (map_id, weather, tuple(template), tuple(enemy_ids))
+            composition = (map_id, weather, tuple(enemy_ids))
             if composition in compositions:
                 raise ValidationFailedError(f"{label} duplicates another mission composition")
             compositions[composition] = mission_id
@@ -786,6 +818,271 @@ def _validate_site_point_list(
         _require_in_bounds(point, half_extent, f"{label}[{index}]")
         if isinstance(water, dict) and _point_in_water(point, water):
             raise ValidationFailedError(f"{label}[{index}] overlaps water")
+
+
+def _road_edge_clearance(point: Tuple[float, float], map_def: Dict[str, Any]) -> float:
+    best = 1.0e9
+    for raw_road in map_def.get("roads", []):
+        if not isinstance(raw_road, dict):
+            continue
+        a = _require_point(raw_road.get("from"), "map road from")
+        b = _require_point(raw_road.get("to"), "map road to")
+        width = _require_positive(raw_road.get("width"), "map road width")
+        distance, _ = _point_segment_distance(point[0], point[1], a[0], a[1], b[0], b[1])
+        best = min(best, distance - width * 0.5)
+    return best
+
+
+def _water_clearance(point: Tuple[float, float], water: Dict[str, Any]) -> float:
+    pond = water.get("pond", {})
+    if isinstance(pond, dict) and pond:
+        pond_center = _require_point(pond.get("center"), "pond center")
+        rx, rz = _require_size(pond.get("radii"), "pond radii")
+        dx = (point[0] - pond_center[0]) / rx
+        dz = (point[1] - pond_center[1]) / rz
+        pond_gap = (math.hypot(dx, dz) - 1.0) * min(rx, rz)
+    else:
+        pond_gap = 1.0e9
+    creek = water.get("creek", [])
+    creek_gap = 1.0e9
+    if isinstance(creek, list) and len(creek) >= 2:
+        creek_points = [_require_point(raw, f"creek[{i}]") for i, raw in enumerate(creek)]
+        for i in range(len(creek_points) - 1):
+            ax, az = creek_points[i]
+            bx, bz = creek_points[i + 1]
+            distance, _ = _point_segment_distance(point[0], point[1], ax, az, bx, bz)
+            creek_gap = min(creek_gap, distance)
+    return min(pond_gap, creek_gap)
+
+
+def _mission_camp_radius(mission: Dict[str, Any]) -> float:
+    camp = mission.get("camp")
+    if isinstance(camp, dict) and _is_number(camp.get("radius")):
+        return float(camp["radius"])
+    return 22.0
+
+
+def _mission_camp_safe_radius(mission: Dict[str, Any]) -> float:
+    camp = mission.get("camp")
+    if isinstance(camp, dict) and _is_number(camp.get("safe_radius")):
+        return float(camp["safe_radius"])
+    return _mission_camp_radius(mission) + 10.0
+
+
+def _validate_mission_camp(
+    label: str,
+    mission: Dict[str, Any],
+    site_def: Optional[Dict[str, Any]],
+    map_def: Optional[Dict[str, Any]],
+) -> None:
+    camp = mission.get("camp")
+    if camp is None:
+        return
+    if not isinstance(camp, dict):
+        raise ValidationFailedError(f"{label} camp must be an object")
+    camp_label = _require_text(camp, "label", f"{label} camp")
+    if len(camp_label.strip()) < 4:
+        raise ValidationFailedError(f"{label} camp label is too short")
+    camp_description = _require_text(camp, "description", f"{label} camp")
+    if len(camp_description.strip()) < 8:
+        raise ValidationFailedError(f"{label} camp description is too short")
+    radius = _require_range(camp.get("radius"), f"{label} camp radius", 8.0, 40.0)
+    if "safe_radius" in camp:
+        safe_radius = _require_range(camp.get("safe_radius"), f"{label} camp safe_radius", 12.0, 70.0)
+        if safe_radius < radius + 4.0:
+            raise ValidationFailedError(f"{label} camp safe_radius must clear camp radius")
+    if "spawn_positions" not in camp:
+        return
+    spawns = camp.get("spawn_positions")
+    if not isinstance(spawns, list) or not (4 <= len(spawns) <= 8):
+        raise ValidationFailedError(f"{label} camp spawn_positions must contain 4-8 points")
+    parsed: List[Tuple[float, float]] = []
+    for index, raw in enumerate(spawns):
+        point = _require_point(raw, f"{label} camp spawn_positions[{index}]")
+        parsed.append(point)
+    if site_def is None or map_def is None:
+        return
+    center = _require_point(site_def.get("staging_center"), f"{label} camp staging center")
+    site_center = _require_point(site_def.get("center"), f"{label} camp site center")
+    site_radius = _require_positive(site_def.get("radius"), f"{label} camp site radius")
+    half_extent = _require_positive(map_def.get("half_extent"), f"{label} camp map half_extent")
+    water = map_def.get("water")
+    for index, point in enumerate(parsed):
+        if math.hypot(point[0] - site_center[0], point[1] - site_center[1]) > site_radius:
+            raise ValidationFailedError(f"{label} camp spawn_positions[{index}] outside site radius")
+        _require_in_bounds(point, half_extent, f"{label} camp spawn_positions[{index}]")
+        if math.hypot(point[0] - center[0], point[1] - center[1]) > max(1.0, radius - 0.5):
+            raise ValidationFailedError(f"{label} camp spawn_positions[{index}] outside camp radius")
+        if _road_edge_clearance(point, map_def) < 1.2:
+            raise ValidationFailedError(f"{label} camp spawn_positions[{index}] overlaps road")
+        if isinstance(water, dict) and _water_clearance(point, water) < 4.0:
+            raise ValidationFailedError(f"{label} camp spawn_positions[{index}] overlaps water")
+        for other_index in range(index):
+            other = parsed[other_index]
+            if math.hypot(point[0] - other[0], point[1] - other[1]) < 1.5:
+                raise ValidationFailedError(f"{label} camp spawn_positions are too close together")
+
+
+def _validate_mission_objectives(
+    label: str,
+    mission: Dict[str, Any],
+    site_def: Optional[Dict[str, Any]],
+    map_def: Optional[Dict[str, Any]],
+) -> None:
+    objectives = mission.get("objectives")
+    if objectives is None:
+        return
+    if not isinstance(objectives, list):
+        raise ValidationFailedError(f"{label} objectives must be a list")
+    template = mission.get("objective_template") or []
+    if not (4 <= len(objectives) <= 8):
+        raise ValidationFailedError(f"{label} objectives must contain 4-8 entries")
+    if len(objectives) != len(template):
+        raise ValidationFailedError(f"{label} objectives must match objective_template length")
+    descriptions = mission.get("objective_descriptions")
+    parsed_positions: List[Tuple[float, float]] = []
+    radii: List[float] = []
+    kinds: List[str] = []
+    enemy_total = 0
+    all_enemy_points: List[Tuple[float, float]] = []
+    for index, raw in enumerate(objectives):
+        if not isinstance(raw, dict):
+            raise ValidationFailedError(f"{label} objectives[{index}] must be an object")
+        obj_label = f"{label} objectives[{index}]"
+        kind = _require_text(raw, "kind", obj_label)
+        if kind not in SUPPORTED_OBJECTIVE_KINDS:
+            raise ValidationFailedError(f"{obj_label} has unsupported kind {kind!r}")
+        if index < len(template) and kind != template[index]:
+            raise ValidationFailedError(f"{obj_label} kind does not match objective_template")
+        description = _require_text(raw, "description", obj_label)
+        if isinstance(descriptions, list) and index < len(descriptions) and description != descriptions[index]:
+            raise ValidationFailedError(f"{obj_label} description does not match objective_descriptions")
+        _require_text(raw, "label", obj_label)
+        prop = raw.get("prop")
+        if prop is not None and prop != "" and (not isinstance(prop, str) or prop not in OBJECTIVE_PROP_IDS):
+            raise ValidationFailedError(f"{obj_label} has invalid prop id")
+        if "optional" in raw and not isinstance(raw.get("optional"), bool):
+            raise ValidationFailedError(f"{obj_label} optional must be a boolean")
+        radius = _require_range(raw.get("radius"), f"{obj_label} radius", 4.0, 30.0)
+        if kind == "extract":
+            if index != len(objectives) - 1:
+                raise ValidationFailedError(f"{obj_label} extract objective must be last")
+            if "position" in raw:
+                raise ValidationFailedError(f"{obj_label} extract must use site extraction")
+            positions_value = None
+        else:
+            if kind == "extract":
+                raise ValidationFailedError(f"{obj_label} only one extract objective allowed")
+            if "position" not in raw:
+                raise ValidationFailedError(f"{obj_label} missing position")
+            positions_value = _require_point(raw.get("position"), f"{obj_label} position")
+            parsed_positions.append(positions_value)
+        radii.append(radius)
+        kinds.append(kind)
+        if "hold_seconds" in raw:
+            _require_range(raw.get("hold_seconds"), f"{obj_label} hold_seconds", 0.0, 15.0)
+        if kind in ("defend", "hold"):
+            if "duration_seconds" not in raw:
+                raise ValidationFailedError(f"{obj_label} defend duration_seconds required")
+            _require_range(raw.get("duration_seconds"), f"{obj_label} duration_seconds", 1.0, 60.0)
+        elif "duration_seconds" in raw:
+            _require_range(raw.get("duration_seconds"), f"{obj_label} duration_seconds", 1.0, 60.0)
+        enemies = raw.get("enemy_positions", [])
+        if not isinstance(enemies, list) or len(enemies) > 6:
+            raise ValidationFailedError(f"{obj_label} enemy_positions must be a list of at most 6 points")
+        if kind == "clear" and len(enemies) < 2:
+            raise ValidationFailedError(f"{obj_label} clear objective requires at least 2 enemy_positions")
+        enemy_points: List[Tuple[float, float]] = []
+        for enemy_index, enemy_raw in enumerate(enemies):
+            enemy_point = _require_point(enemy_raw, f"{obj_label} enemy_positions[{enemy_index}]")
+            enemy_points.append(enemy_point)
+            if positions_value is not None:
+                distance = math.hypot(enemy_point[0] - positions_value[0], enemy_point[1] - positions_value[1])
+                if distance < 2.0 or distance > 32.0:
+                    raise ValidationFailedError(f"{obj_label} enemy_positions[{enemy_index}] must stay near objective")
+        enemy_total += len(enemy_points)
+        all_enemy_points.extend(enemy_points)
+        if site_def is None or map_def is None:
+            continue
+        site_center = _require_point(site_def.get("center"), f"{obj_label} site center")
+        site_radius = _require_positive(site_def.get("radius"), f"{obj_label} site radius")
+        half_extent = _require_positive(map_def.get("half_extent"), f"{obj_label} map half_extent")
+        water = map_def.get("water")
+        camp_center = _require_point(site_def.get("staging_center"), f"{obj_label} staging center")
+        camp_radius = _mission_camp_radius(mission)
+        if positions_value is not None:
+            position = positions_value
+            if math.hypot(position[0] - site_center[0], position[1] - site_center[1]) > site_radius:
+                raise ValidationFailedError(f"{obj_label} position outside site radius")
+            _require_in_bounds(position, half_extent, f"{obj_label} position")
+            if isinstance(water, dict) and _water_clearance(position, water) < 8.0:
+                raise ValidationFailedError(f"{obj_label} position overlaps water")
+            final_entry_exempt_from_road = (
+                index == len(objectives) - 2 and isinstance(mission.get("assault"), dict)
+            )
+            if not final_entry_exempt_from_road and _road_edge_clearance(position, map_def) < 4.0:
+                raise ValidationFailedError(f"{obj_label} position overlaps road")
+            if math.hypot(position[0] - camp_center[0], position[1] - camp_center[1]) < camp_radius + radius + 10.0:
+                raise ValidationFailedError(f"{obj_label} position too close to allied camp")
+        for enemy_index, enemy_point in enumerate(enemy_points):
+            if math.hypot(enemy_point[0] - site_center[0], enemy_point[1] - site_center[1]) > site_radius:
+                raise ValidationFailedError(f"{obj_label} enemy_positions[{enemy_index}] outside site radius")
+            _require_in_bounds(enemy_point, half_extent, f"{obj_label} enemy_positions[{enemy_index}]")
+            if isinstance(water, dict) and _water_clearance(enemy_point, water) < 6.0:
+                raise ValidationFailedError(f"{obj_label} enemy_positions[{enemy_index}] overlaps water")
+            if math.hypot(enemy_point[0] - camp_center[0], enemy_point[1] - camp_center[1]) < _mission_camp_safe_radius(mission) + 4.0:
+                raise ValidationFailedError(f"{obj_label} enemy_positions[{enemy_index}] inside camp safe radius")
+            for other_index in range(enemy_index):
+                other = enemy_points[other_index]
+                if math.hypot(enemy_point[0] - other[0], enemy_point[1] - other[1]) < 2.0:
+                    raise ValidationFailedError(f"{obj_label} enemy_positions are too close together")
+    if kinds and kinds[-1] != "extract":
+        raise ValidationFailedError(f"{label} objectives must end with extract")
+    if kinds.count("extract") != 1:
+        raise ValidationFailedError(f"{label} objectives must contain exactly one extract")
+    if enemy_total > 40:
+        raise ValidationFailedError(f"{label} has too many objective garrison enemies")
+    non_extract_count = len(objectives) - 1
+    if non_extract_count < 4:
+        raise ValidationFailedError(f"{label} needs at least 4 tactical objectives before extraction")
+    if site_def is None or map_def is None:
+        return
+    key_index = non_extract_count - 1
+    key_position = parsed_positions[key_index]
+    site_center = _require_point(site_def.get("center"), f"{label} site center")
+    site_radius = _require_positive(site_def.get("radius"), f"{label} site radius")
+    half_extent = _require_positive(map_def.get("half_extent"), f"{label} map half_extent")
+    water = map_def.get("water")
+    camp_center = _require_point(site_def.get("staging_center"), f"{label} staging center")
+    extraction = _require_point(site_def.get("extraction"), f"{label} extraction")
+    assault = mission.get("assault")
+    if isinstance(assault, dict) and "position" in assault:
+        assault_pos = _require_point(assault.get("position"), f"{label} assault position")
+        if math.hypot(key_position[0] - assault_pos[0], key_position[1] - assault_pos[1]) > 0.5:
+            raise ValidationFailedError(f"{label} final objective must match assault position")
+    for index, position in enumerate(parsed_positions):
+        radius = radii[index]
+        if index != key_index:
+            if math.hypot(position[0] - key_position[0], position[1] - key_position[1]) < radius + radii[key_index] + 8.0:
+                raise ValidationFailedError(f"{label} objectives[{index}] overlaps final objective clearance")
+            if math.hypot(position[0] - extraction[0], position[1] - extraction[1]) < radius + 10.0:
+                raise ValidationFailedError(f"{label} objectives[{index}] overlaps extraction")
+            if math.hypot(position[0] - camp_center[0], position[1] - camp_center[1]) < _mission_camp_safe_radius(mission) + radius + 6.0:
+                raise ValidationFailedError(f"{label} objectives[{index}] too close to camp safe radius")
+            for anchor_index, anchor_raw in enumerate(site_def.get("objectives", [])[1:], start=1):
+                anchor = _require_point(anchor_raw, f"{label} site objective anchor[{anchor_index}]")
+                if math.hypot(position[0] - anchor[0], position[1] - anchor[1]) < radius + 6.0:
+                    raise ValidationFailedError(f"{label} objectives[{index}] overlaps site dressing anchor")
+        for other_index in range(index):
+            other = parsed_positions[other_index]
+            if math.hypot(position[0] - other[0], position[1] - other[1]) < radius + radii[other_index] + 8.0:
+                raise ValidationFailedError(f"{label} objectives[{index}] overlaps objectives[{other_index}]")
+    # All key points still need bounds/site/water sanity even for the finale.
+    if math.hypot(key_position[0] - site_center[0], key_position[1] - site_center[1]) > site_radius:
+        raise ValidationFailedError(f"{label} final objective outside site radius")
+    _require_in_bounds(key_position, half_extent, f"{label} final objective")
+    if isinstance(water, dict) and _water_clearance(key_position, water) < 8.0:
+        raise ValidationFailedError(f"{label} final objective overlaps water")
 
 
 def _validate_mission_assault(
@@ -858,6 +1155,15 @@ def _validate_mission_defense(
             minimum=2,
             maximum=16,
         )
+        if site_def is not None and map_def is not None:
+            camp_center = _require_point(site_def.get("staging_center"), f"{label} defense camp center")
+            safe_radius = _mission_camp_safe_radius(mission)
+            for index, raw in enumerate(defense.get("wave_spawn_positions", [])):
+                point = _require_point(raw, f"{label} defense wave_spawn_positions[{index}]")
+                if math.hypot(point[0] - camp_center[0], point[1] - camp_center[1]) < safe_radius + 4.0:
+                    raise ValidationFailedError(
+                        f"{label} defense wave_spawn_positions[{index}] inside camp safe radius"
+                    )
 
 
 def load_eras(data_dir: Optional[Path] = None) -> Dict[str, Any]:

@@ -11,6 +11,7 @@ const DEFAULT_JOURNAL_FILE := "user://journal.json"
 var save_path: String = DEFAULT_SAVE_FILE
 var journal_path: String = DEFAULT_JOURNAL_FILE
 var backup_prefix: String = "user://save.bak."
+var _last_backup_stamp: int = 0
 var last_load_status: Dictionary = {
 	"source": "not_loaded",
 	"message": "",
@@ -230,15 +231,18 @@ func save_journal_entries(entries: Array) -> bool:
 	return true
 
 
+static func monotonic_backup_stamp(now_usec: int, last_usec: int) -> int:
+	return maxi(now_usec, last_usec + 1)
+
+
 func _write_backup(old_text: String) -> String:
-	var stamp := "%013d-%06d" % [
-		int(Time.get_unix_time_from_system() * 1000.0),
-		int(Time.get_ticks_usec() % 1000000),
-	]
+	var now_usec := int(Time.get_unix_time_from_system() * 1000000.0)
+	_last_backup_stamp = monotonic_backup_stamp(now_usec, _last_backup_stamp)
+	var stamp := "%016d" % _last_backup_stamp
 	var backup_path := backup_prefix + stamp
 	var suffix := 1
 	while FileAccess.file_exists(backup_path):
-		backup_path = "%s%s_%d" % [backup_prefix, stamp, suffix]
+		backup_path = "%s%s_%03d" % [backup_prefix, stamp, suffix]
 		suffix += 1
 	var backup_file := FileAccess.open(backup_path, FileAccess.WRITE)
 	if backup_file == null:

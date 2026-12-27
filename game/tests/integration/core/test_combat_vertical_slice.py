@@ -108,6 +108,7 @@ class TestCombatContentIntegration:
         assert missions.start_objective_sequence()
         objectives = missions.get_objectives()
         assert len(objectives) >= 2
+        assert missions.merc_completed_required("merc_001") is False
         squad = [Mercenary(uuid="merc_001"), Mercenary(uuid="merc_002")]
         for objective in objectives:
             for merc in squad:

@@ -193,6 +193,62 @@ static func terrain_height_at(layout: Dictionary, x: float, z: float) -> float:
 	return model.height_at(x, z)
 
 
+static func _default_hold_seconds(kind: String) -> float:
+	match kind:
+		"capture":
+			return 3.0
+		"secure":
+			return 2.6
+		"clear":
+			return 1.5
+		"destroy":
+			return 2.5
+		"recon":
+			return 2.2
+		"retrieve":
+			return 1.4
+		"defend", "hold":
+			return 0.0
+		"extract":
+			return 2.0
+		_:
+			return 2.5
+
+
+static func _default_prop_for_kind(kind: String) -> String:
+	match kind:
+		"capture":
+			return "flag"
+		"secure":
+			return "farmhouse"
+		"clear":
+			return "checkpoint"
+		"destroy":
+			return "cache"
+		"recon":
+			return "observation"
+		"retrieve":
+			return "intel"
+		"defend", "hold":
+			return "observation"
+		_:
+			return ""
+
+
+static func _default_objective_radius(kind: String) -> float:
+	match kind:
+		"capture", "secure":
+			return 11.0
+		"defend", "hold":
+			return 14.0
+		"retrieve":
+			return 8.0
+		"extract":
+			return 4.0
+		_:
+			return 10.0
+
+
 static func from_defs(
 	map_def: Dictionary, site_id: String, mission_def: Dictionary, era: String, contract_id: String
 ) -> Dictionary:
@@ -222,19 +278,116 @@ static func from_defs(
 	layout["site_center"] = site.get("center", Vector3.ZERO)
 	layout["staging_center"] = site.get("staging_center", Vector3.ZERO)
 	layout["staging_label"] = str(site.get("staging_label", site_id))
-	layout["player_spawns"] = (site.get("insertion", []) as Array).duplicate()
 	layout["objective_positions"] = (site.get("objectives", []) as Array).duplicate()
 	layout["extraction_position"] = site.get("extraction", Vector3.ZERO)
 	layout["enemy_spawns"] = (site.get("enemy_spawns", []) as Array).duplicate()
 	layout["reinforcement_spawns"] = (site.get("reinforcement_spawns", []) as Array).duplicate()
+
 	var assault_def: Dictionary = mission_def.get("assault", {}) if typeof(mission_def.get("assault", {})) == TYPE_DICTIONARY else {}
 	var site_objectives: Array = site.get("objectives", [])
+	var extraction_position: Vector3 = site.get("extraction", Vector3.ZERO)
+	var site_center: Vector3 = site.get("center", Vector3.ZERO)
 	var assault_position: Vector3 = point_to_vec3(assault_def.get("position", []))
 	if assault_position == Vector3.ZERO and not site_objectives.is_empty():
 		assault_position = site_objectives[0]
-	var garrison_positions := points_to_vec3_list(assault_def.get("garrison_positions", []))
-	if garrison_positions.is_empty():
-		garrison_positions = (site.get("enemy_spawns", []) as Array).duplicate()
+	if assault_position == Vector3.ZERO:
+		assault_position = site_center
+	var assault_garrison := points_to_vec3_list(assault_def.get("garrison_positions", []))
+	if assault_garrison.is_empty():
+		assault_garrison = points_to_vec3_list(site.get("enemy_spawns", []))
+
+	var camp_def: Dictionary = mission_def.get("camp", {}) if typeof(mission_def.get("camp", {})) == TYPE_DICTIONARY else {}
+	var camp_center: Vector3 = site.get("staging_center", Vector3.ZERO)
+	var camp_radius := clampf(float(camp_def.get("radius", 22.0)), 8.0, 40.0)
+	var camp_safe_radius := maxf(camp_radius + 4.0, float(camp_def.get("safe_radius", camp_radius + 10.0)))
+	var camp_label := str(camp_def.get("label", site.get("staging_label", site_id)))
+	var camp_description := str(camp_def.get("description", "Allied forward staging camp"))
+	var player_spawns := points_to_vec3_list(camp_def.get("spawn_positions", []))
+	if player_spawns.is_empty():
+		player_spawns = (site.get("insertion", []) as Array).duplicate()
+	layout["player_spawns"] = player_spawns
+	layout["camp_center"] = camp_center
+	layout["camp_radius"] = camp_radius
+	layout["camp_safe_radius"] = camp_safe_radius
+	layout["camp_label"] = camp_label
+	layout["camp_description"] = camp_description
+	layout["camp_enabled"] = not camp_def.is_empty()
+
+	var template_raw: Variant = mission_def.get("objective_template", [])
+	var template: Array = template_raw if typeof(template_raw) == TYPE_ARRAY else []
+	if template.is_empty():
+		template = ["capture", "extract"]
+	var descriptions_raw: Variant = mission_def.get("objective_descriptions", [])
+	var descriptions: Array = descriptions_raw if typeof(descriptions_raw) == TYPE_ARRAY else []
+	var raw_objectives: Array = mission_def.get("objectives", []) if typeof(mission_def.get("objectives", [])) == TYPE_ARRAY else []
+	var last_non_extract := -1
+	for i in range(template.size() - 1, -1, -1):
+		if str(template[i]) != "extract":
+			last_non_extract = i
+			break
+	if last_non_extract < 0:
+		last_non_extract = maxi(0, template.size() - 1)
+
+	var mission_objectives: Array = []
+	var gameplay_positions: Array = []
+	var objective_enemy_positions: Array = []
+	var all_enemies: Array = []
+	for i in range(template.size()):
+		var kind := str(template[i])
+		var raw_obj: Dictionary = {}
+		if i < raw_objectives.size() and typeof(raw_objectives[i]) == TYPE_DICTIONARY:
+			raw_obj = raw_objectives[i]
+		var description := str(raw_obj.get("description", ""))
+		if description == "" and i < descriptions.size():
+			description = str(descriptions[i])
+		if description == "":
+			description = "Objective %d" % (i + 1)
+		var label := str(raw_obj.get("label", kind.capitalize()))
+		var prop := str(raw_obj.get("prop", _default_prop_for_kind(kind)))
+		var optional_flag := bool(raw_obj.get("optional", false))
+		var pos := Vector3.ZERO
+		if kind == "extract":
+			pos = extraction_position
+		elif raw_obj.has("position"):
+			pos = point_to_vec3(raw_obj.get("position"))
+		elif i == last_non_extract:
+			pos = assault_position
+		elif i < site_objectives.size():
+			pos = site_objectives[i]
+		else:
+			pos = site_center + Vector3(float(i) * 3.0, 0.0, 0.0)
+		var radius := _default_objective_radius(kind)
+		if raw_obj.has("radius"):
+			radius = float(raw_obj.get("radius", radius))
+		radius = clampf(radius, 3.0, 30.0)
+		var hold_seconds := _default_hold_seconds(kind)
+		if raw_obj.has("hold_seconds"):
+			hold_seconds = clampf(float(raw_obj.get("hold_seconds", hold_seconds)), 0.0, 15.0)
+		var duration_seconds := clampf(float(raw_obj.get("duration_seconds", 8.0)), 1.0, 60.0)
+		var enemies := points_to_vec3_list(raw_obj.get("enemy_positions", []))
+		if enemies.is_empty() and kind != "extract" and i == last_non_extract and not assault_garrison.is_empty():
+			enemies = assault_garrison.duplicate()
+		var enemy_flat: Array[Vector3] = []
+		for enemy_pos in enemies:
+			var epos: Vector3 = enemy_pos
+			enemy_flat.append(epos)
+			all_enemies.append(epos)
+		gameplay_positions.append(pos)
+		objective_enemy_positions.append(enemy_flat)
+		mission_objectives.append({
+			"index": i,
+			"kind": kind,
+			"description": description,
+			"label": label,
+			"prop": prop,
+			"position": pos,
+			"radius": radius,
+			"hold_seconds": hold_seconds,
+			"duration_seconds": duration_seconds,
+			"optional": optional_flag,
+			"enemy_positions": enemy_flat,
+		})
+
 	var defense_def: Dictionary = mission_def.get("defense", {}) if typeof(mission_def.get("defense", {})) == TYPE_DICTIONARY else {}
 	var defense_waves: Array = []
 	for raw_wave in defense_def.get("waves", []):
@@ -242,25 +395,32 @@ static func from_defs(
 		if wave_size > 0:
 			defense_waves.append(wave_size)
 	var wave_spawns: Array = []
-	for raw_pos in site.get("enemy_spawns", []):
-		wave_spawns.append(raw_pos)
-	for raw_reinforce in site.get("reinforcement_spawns", []):
-		if not wave_spawns.has(raw_reinforce):
-			wave_spawns.append(raw_reinforce)
-	var extraction_position: Vector3 = site.get("extraction", Vector3.ZERO)
-	var gameplay_objective_positions: Array = [assault_position, extraction_position]
+	var explicit_wave_spawns := points_to_vec3_list(defense_def.get("wave_spawn_positions", []))
+	if not explicit_wave_spawns.is_empty():
+		for raw_pos in explicit_wave_spawns:
+			wave_spawns.append(raw_pos)
+	else:
+		for raw_pos in site.get("enemy_spawns", []):
+			wave_spawns.append(raw_pos)
+		for raw_reinforce in site.get("reinforcement_spawns", []):
+			if not wave_spawns.has(raw_reinforce):
+				wave_spawns.append(raw_reinforce)
+
 	layout["assault_enabled"] = not assault_def.is_empty()
 	layout["assault_position"] = assault_position
 	layout["assault_radius"] = maxf(4.0, float(assault_def.get("radius", 22.0)))
 	layout["assault_label"] = str(assault_def.get("label", ""))
-	layout["garrison_positions"] = garrison_positions
+	layout["garrison_positions"] = all_enemies if not all_enemies.is_empty() else assault_garrison.duplicate()
+	layout["mission_objectives"] = mission_objectives
+	layout["objective_enemy_positions"] = objective_enemy_positions
+	layout["final_objective_index"] = last_non_extract
 	layout["defense_waves"] = defense_waves
 	layout["defense_wave_delay"] = maxf(0.5, float(defense_def.get("wave_delay_seconds", 4.0)))
 	layout["defense_bonus_percent"] = clampf(float(defense_def.get("bonus_xp_percent", 0.0)), 0.0, 1.0)
 	layout["defense_label"] = str(defense_def.get("label", ""))
 	layout["defense_wave_spawns"] = wave_spawns
 	layout["assault_leash_radius"] = maxf(30.0, float(assault_def.get("leash_radius", 58.0)))
-	layout["gameplay_objective_positions"] = gameplay_objective_positions
+	layout["gameplay_objective_positions"] = gameplay_positions
 	layout["map_def"] = map_def
 	layout["mission_def"] = mission_def
 	return layout
@@ -416,6 +576,12 @@ static func fallback_legacy(mission_def: Dictionary = {}, era: String = "wwii", 
 		"site_center": site["center"],
 		"staging_center": site["staging_center"],
 		"staging_label": str(site.get("staging_label", "")),
+		"camp_center": site["staging_center"],
+		"camp_radius": 22.0,
+		"camp_safe_radius": 32.0,
+		"camp_label": str(site.get("staging_label", "Legacy field staging area")),
+		"camp_description": "Legacy field staging area",
+		"camp_enabled": false,
 		"player_spawns": site["insertion"],
 		"objective_positions": site["objectives"],
 		"extraction_position": site["extraction"],
@@ -433,7 +599,28 @@ static func fallback_legacy(mission_def: Dictionary = {}, era: String = "wwii", 
 		"defense_wave_spawns": site["enemy_spawns"] + site["reinforcement_spawns"],
 		"assault_leash_radius": 58.0,
 		"gameplay_objective_positions": [site["objectives"][0], site["extraction"]],
+		"final_objective_index": 0,
 		"map_def": {},
 		"mission_def": mission_def,
 	}
+	var legacy_pos0: Vector3 = site["objectives"][0] if not (site["objectives"] as Array).is_empty() else site["center"]
+	var legacy_pos1: Vector3 = site["extraction"]
+	var legacy_enemy_arr: Array[Vector3] = []
+	for raw_enemy in site["enemy_spawns"]:
+		var ep: Vector3 = raw_enemy
+		legacy_enemy_arr.append(ep)
+	var legacy_empty: Array[Vector3] = []
+	layout["mission_objectives"] = [
+		{
+			"index": 0, "kind": "capture", "description": "Seize the objective", "label": "Objective",
+			"prop": "flag", "position": legacy_pos0, "radius": 11.0, "hold_seconds": 3.0,
+			"duration_seconds": 8.0, "optional": false, "enemy_positions": legacy_enemy_arr,
+		},
+		{
+			"index": 1, "kind": "extract", "description": "Reach extraction", "label": "Extraction",
+			"prop": "", "position": legacy_pos1, "radius": 4.0, "hold_seconds": 2.0,
+			"duration_seconds": 8.0, "optional": false, "enemy_positions": legacy_empty,
+		},
+	]
+	layout["objective_enemy_positions"] = [legacy_enemy_arr, legacy_empty]
 	return layout

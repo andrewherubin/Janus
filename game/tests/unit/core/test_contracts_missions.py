@@ -10,11 +10,14 @@ from core.contracts import (
     reward_multiplier_for_level,
 )
 from core.missions import (
+    MAX_OBJECTIVES,
+    MIN_OBJECTIVES,
     MissionManager,
     Objective,
     determine_end_state,
     get_objectives,
     handle_unresolved_contract,
+    objectives_for_mission,
 )
 from core.roster import Mercenary, PlayerRoster
 
@@ -202,9 +205,58 @@ class TestDeploymentLifecycle:
 
 
 class TestMissions:
-    def test_contracts_have_two_to_three_objectives(self):
+    def test_legacy_contract_fallback_and_objective_range_constants(self):
         objectives = get_objectives("contract_1")
-        assert 2 <= len(objectives) <= 3
+        assert len(objectives) == 2
+        assert len(objectives) <= MAX_OBJECTIVES
+        assert MIN_OBJECTIVES == 4
+        assert MAX_OBJECTIVES == 8
+
+    def test_objectives_for_mission_reads_varied_kinds_and_optional_side_objectives(self):
+        mission_def = {
+            "objective_template": ["clear", "destroy", "retrieve", "defend", "capture", "extract"],
+            "objective_descriptions": ["Clear", "Destroy", "Optional intel", "Hold", "Seize", "Extract"],
+            "objectives": [
+                {"kind": "clear", "description": "Clear", "label": "Checkpoint"},
+                {"kind": "destroy", "description": "Destroy", "label": "Cache"},
+                {"kind": "retrieve", "description": "Optional intel", "label": "Intel", "optional": True},
+                {"kind": "defend", "description": "Hold", "label": "Hold"},
+                {"kind": "capture", "description": "Seize", "label": "Seize"},
+                {"kind": "extract", "description": "Extract", "label": "Extract"},
+            ],
+        }
+        objectives = objectives_for_mission("m1", mission_def)
+        assert [objective.kind for objective in objectives] == [
+            "clear", "destroy", "retrieve", "defend", "capture", "extract"
+        ]
+        assert MIN_OBJECTIVES <= len(objectives) <= MAX_OBJECTIVES
+        assert objectives[2].optional is True
+        manager = MissionManager("m1", objectives)
+        assert manager.start_objective_sequence() is True
+        for objective in objectives:
+            if not objective.optional:
+                assert manager.complete_objective(objective.id, "merc_1") is True
+        assert manager.attempt_extraction("merc_1") is True
+        assert manager.merc_completed_all("merc_1") is False
+        assert manager.complete_objective(objectives[2].id, "merc_1") is True
+        assert manager.merc_completed_all("merc_1") is True
+
+    def test_optional_objective_can_complete_out_of_order_and_does_not_unlock_required(self):
+        objectives = [
+            Objective(id="clear", kind="clear"),
+            Objective(id="intel", kind="retrieve", optional=True),
+            Objective(id="capture", kind="capture"),
+            Objective(id="extract", kind="extract"),
+        ]
+        manager = MissionManager("m_optional", objectives)
+        manager.start_objective_sequence()
+        assert manager.complete_objective("intel", "merc_1") is True
+        assert manager.complete_objective("capture", "merc_1") is False
+        assert manager.complete_objective("clear", "merc_1") is True
+        assert manager.complete_objective("capture", "merc_1") is True
+        assert manager.attempt_extraction("merc_1") is False
+        assert manager.complete_objective("extract", "merc_1") is True
+        assert manager.attempt_extraction("merc_1") is True
 
     def test_objectives_must_be_completed_in_sequence(self):
         missions = MissionManager("contract_1")

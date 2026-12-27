@@ -159,16 +159,25 @@ func test_game_state_uses_bound_mission_objective_descriptions() -> void:
 	var objectives: Array = state._objectives_for_contract(contract)
 	var mission_def := content.get_mission("wwii_woodland_ambush")
 	var descriptions: Array = mission_def.get("objective_descriptions", [])
-	assert_eq(objectives.size(), 2)
+	var template: Array = mission_def.get("objective_template", [])
+	assert_eq(objectives.size(), template.size())
+	assert_greater_equal(objectives.size(), 4)
 	assert_eq(objectives[0].id, "wwii_woodland_obj_1")
-	assert_eq(objectives[0].kind, "capture")
+	assert_eq(objectives[0].kind, str(template[0]))
 	assert_eq(objectives[0].description, str(descriptions[0]))
-	assert_true(objectives[0].description.contains("causeway"))
-	assert_eq(objectives[1].kind, "extract")
+	assert_true(objectives[0].description.contains("bocage"))
+	assert_eq(objectives[objectives.size() - 1].kind, "extract")
+	var optional_count := 0
+	for obj in objectives:
+		if obj.optional:
+			optional_count += 1
+	assert_greater_equal(optional_count, 1, "missions should expose optional side objectives to the runtime")
 	var fallback: Array = state._objectives_for_contract(ContractData.new("missing", "wwii", false, 1.0, ""))
-	assert_eq(fallback.size(), 2)
-	assert_true(fallback[0].description.contains("church"))
-	assert_eq(fallback[1].kind, "extract")
+	assert_greater_equal(fallback.size(), 4)
+	assert_eq(fallback[fallback.size() - 1].kind, "extract")
+	var default_legacy: Array = MissionRules.default_objectives("legacy_contract")
+	assert_eq(default_legacy.size(), 2)
+	assert_eq(default_legacy[0].kind, "capture")
 	state.free()
 
 
@@ -182,13 +191,25 @@ func test_runtime_spawns_objectives_extraction_and_enemies_follow_active_site() 
 		var mission: Variant = MissionScript.new()
 		mission._mission_def = mission_def
 		var layout: Dictionary = mission._ensure_layout()
+		assert_true(bool(layout.get("camp_enabled", false)), "mission should resolve an authored allied camp")
+		assert_false(str(layout.get("camp_label", "")).is_empty())
+		assert_greater_equal(float(layout.get("camp_radius", 0.0)), 12.0)
+		var camp_center: Vector3 = layout.get("camp_center", Vector3.ZERO)
+		var staging: Vector3 = layout.get("staging_center", Vector3.ZERO)
+		assert_less_equal(Vector2(camp_center.x - staging.x, camp_center.z - staging.z).length(), 0.1)
 		GameState.objectives.clear()
-		for obj in MissionRules.default_objectives(mission_id):
-			GameState.objectives.append(obj)
+		var template: Array = mission_def.get("objective_template", [])
+		var descriptions: Array = mission_def.get("objective_descriptions", [])
+		var raw_objectives: Array = mission_def.get("objectives", [])
+		for i in range(template.size()):
+			var raw_obj: Dictionary = raw_objectives[i] if i < raw_objectives.size() else {}
+			var desc := str(descriptions[i]) if i < descriptions.size() else str(raw_obj.get("description", ""))
+			GameState.objectives.append(ObjectiveData.new("%s_obj_%d" % [mission_id, i + 1], str(template[i]), desc, bool(raw_obj.get("optional", false))))
 		mission._build_objectives()
 		mission._build_extraction()
 		var gameplay_positions: Array = layout.get("gameplay_objective_positions", [])
-		assert_eq(gameplay_positions.size(), 2)
+		assert_greater_equal(gameplay_positions.size(), 4)
+		assert_eq(gameplay_positions.size(), GameState.objectives.size())
 		assert_eq(mission._objective_markers.size(), gameplay_positions.size())
 		for i in range(gameplay_positions.size()):
 			var marker: Node3D = mission._objective_markers[i]
@@ -202,7 +223,7 @@ func test_runtime_spawns_objectives_extraction_and_enemies_follow_active_site() 
 		assert_in_delta(marker_root.position.z, extraction.z, 0.01)
 		mission._build_enemies()
 		var spawns: Array = layout.get("garrison_positions", [])
-		assert_greater_equal(spawns.size(), 12)
+		assert_greater_equal(spawns.size(), 16)
 		assert_eq(mission._enemies.size(), spawns.size())
 		var enemy_ids: Array = mission_def.get("enemy_ids", [])
 		for i in range(spawns.size()):
@@ -212,9 +233,10 @@ func test_runtime_spawns_objectives_extraction_and_enemies_follow_active_site() 
 			assert_in_delta(node.position.x, spawn.x, 0.01)
 			assert_in_delta(node.position.z, spawn.z, 0.01)
 			assert_eq(str(enemy.get("id", "")), str(enemy_ids[i % enemy_ids.size()]))
-		var first_spawn: Vector3 = (layout.get("player_spawns", []) as Array)[0]
-		var staging: Vector3 = layout.get("staging_center", Vector3.ZERO)
-		assert_less_equal(Vector2(first_spawn.x - staging.x, first_spawn.z - staging.z).length(), 20.0)
+		var camp_radius := float(layout.get("camp_radius", 22.0))
+		for raw_spawn in layout.get("player_spawns", []):
+			var spawn_pos: Vector3 = raw_spawn
+			assert_less_equal(Vector2(spawn_pos.x - camp_center.x, spawn_pos.z - camp_center.z).length(), camp_radius, "player spawn should sit inside the allied camp")
 		mission.free()
 	GameState.objectives.clear()
 	for obj in saved_objectives:
@@ -304,6 +326,45 @@ func test_each_mission_site_clearance_and_weather_world_build() -> void:
 		for pos in layout.get("reinforcement_spawns", []):
 			assert_true(_point_clear(mission, pos, 0.55), "reinforcement spawn blocked in %s" % mission_id)
 		assert_true(_point_clear(mission, layout.get("extraction_position", Vector3.ZERO), 1.0), "extraction blocked in %s" % mission_id)
+		# Allied camp: readable, substantial, grounded and clear around the parade/spawn clearing.
+		var camp_center: Vector3 = layout.get("camp_center", Vector3.ZERO)
+		var camp_radius := float(layout.get("camp_radius", 22.0))
+		assert_true(_point_clear(mission, camp_center, 3.0), "camp center clearing blocked in %s" % mission_id)
+		assert_equal_float_safe(mission._camp_safe_radius(), maxf(camp_radius + 4.0, float(layout.get("camp_safe_radius", camp_radius + 10.0))))
+		var camp_tents := 0
+		var camp_allies := 0
+		var camp_props := 0
+		for child in mission.get_children():
+			var child_name := str(child.name)
+			if child_name.begins_with("CampTent_"):
+				camp_tents += 1
+				assert_true(child is StaticBody3D, "camp tents should carry collision")
+			elif child_name.begins_with("CampAlly_"):
+				camp_allies += 1
+			elif child_name.begins_with("Camp"):
+				camp_props += 1
+			if child_name.begins_with("CampTent_") and child is Node3D:
+				var tent_pos := (child as Node3D).position
+				assert_less_equal(Vector2(tent_pos.x - camp_center.x, tent_pos.z - camp_center.z).length(), camp_radius + 1.0, "camp tent should sit inside camp radius")
+				assert_in_delta(tent_pos.y, mission._terrain_height(tent_pos.x, tent_pos.z), 0.1, "camp tent should be grounded")
+		assert_greater_equal(camp_tents, 3, "camp should include authored canvas tents in %s" % mission_id)
+		assert_greater_equal(camp_allies, 4, "camp should show allied NPC presence in %s" % mission_id)
+		assert_greater_equal(camp_props, 12, "camp should be a substantial position in %s" % mission_id)
+		assert_is_not_null(mission.get_node_or_null("StagingSign"), "camp should carry a readable sign/route board")
+		assert_greater_equal(mission._flicker_lights.size() + mission.get_child_count(), 1)
+		for raw_meta in layout.get("mission_objectives", []):
+			var meta: Dictionary = raw_meta
+			if str(meta.get("kind", "")) == "extract":
+				continue
+			var objective_pos: Vector3 = meta.get("position", Vector3.ZERO)
+			assert_true(_point_clear(mission, objective_pos, 1.4), "objective landmark blocked by static dressing in %s: %s" % [mission_id, str(meta.get("label", ""))])
+			for raw_enemy_pos in meta.get("enemy_positions", []):
+				var enemy_pos: Vector3 = raw_enemy_pos
+				assert_true(_point_clear(mission, enemy_pos, 0.7), "objective defender spawn blocked in %s: %s" % [mission_id, str(meta.get("label", ""))])
 		assert_greater_equal(_static_body_count(mission), 50, "active sector should be densely dressed for %s" % mission_id)
 		assert_less_equal(mission._fog_banks.size(), MissionScript.MAX_FOG_BANKS)
 		mission.free()
+
+
+func assert_equal_float_safe(actual: float, expected: float) -> void:
+	assert_in_delta(actual, expected, 0.001)

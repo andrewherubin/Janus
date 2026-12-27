@@ -329,6 +329,7 @@ func _objective_entries() -> Array:
 			"kind": str(obj.kind),
 			"description": str(obj.description),
 			"completed": obj.is_completed(),
+			"optional": bool(obj.optional),
 		})
 	return entries
 

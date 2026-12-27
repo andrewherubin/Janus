@@ -222,13 +222,20 @@ func _objectives_for_contract(contract: ContractData) -> Array[ObjectiveData]:
 	if template.is_empty():
 		return MissionRules.default_objectives(contract_id)
 	var descriptions: Array = mission_def.get("objective_descriptions", [])
+	var raw_objectives: Array = mission_def.get("objectives", []) if typeof(mission_def.get("objectives", [])) == TYPE_ARRAY else []
 	var result: Array[ObjectiveData] = []
 	for i in range(template.size()):
 		var kind := str(template[i])
-		var description := str(descriptions[i]) if i < descriptions.size() else ""
+		var raw_obj: Dictionary = {}
+		if i < raw_objectives.size() and typeof(raw_objectives[i]) == TYPE_DICTIONARY:
+			raw_obj = raw_objectives[i]
+		var description := str(raw_obj.get("description", ""))
+		if description == "" and i < descriptions.size():
+			description = str(descriptions[i])
 		if description == "":
 			description = "Objective %d" % (i + 1)
-		result.append(ObjectiveData.new("%s_obj_%d" % [contract_id, i + 1], kind, description))
+		var optional := bool(raw_obj.get("optional", false))
+		result.append(ObjectiveData.new("%s_obj_%d" % [contract_id, i + 1], kind, description, optional))
 	return result
 
 
