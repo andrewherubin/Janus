@@ -39,10 +39,15 @@ farmsteads that fill the ground between sectors.
 | `wwii_supply_raid` | Vire Rail Yard Raid | `supply_depot` | `dusk_ember` / dusk |
 | `wwii_woodland_ambush` | La Fière Causeway Ambush | `woodland_bridge` | `misty_dawn` / dawn |
 
-Mission flow is unchanged from the documented living-battlefield pass: insert at
-the sector staging area, clear the local 18-defender garrison around the assault
-anchor, hold E to seize it, then extract immediately or accept the optional
-three-wave counterattack for +25% XP.
+Each mission inserts the squad inside a substantial allied forward camp (tents,
+aid station, supply dump, parked vehicle, mortar/radio/weapons rack, flag/sign,
+sandbag perimeter, allied NPC presence and a 32 m enemy-free safe radius) around
+the site staging area. A local 7-entry objective chain (5 required tactical
+objectives + 1 optional side objective + extraction; e.g. clear checkpoint,
+recon signal post, secure farmhouse, destroy radio/cache/artillery/truck,
+retrieve intel, timed defend) leads around the POI within the sector, then the
+final 12-defender key-position capture unlocks extraction and the optional
+three-wave counterattack defense at that final position (+25% XP).
 
 ## Layout and scale notes
 

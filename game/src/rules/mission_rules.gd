@@ -3,8 +3,12 @@ extends RefCounted
 
 ## Sequential objective and extraction rules (GDScript runtime port).
 
-const MIN_OBJECTIVES: int = 2
-const MAX_OBJECTIVES: int = 3
+const MIN_OBJECTIVES: int = 4
+const MAX_OBJECTIVES: int = 8
+const LEGACY_FALLBACK_OBJECTIVES: int = 2
+const SUPPORTED_KINDS: Array[String] = [
+	"capture", "secure", "clear", "destroy", "recon", "retrieve", "defend", "eliminate", "extract",
+]
 
 
 static func default_objectives(contract_id: String) -> Array[ObjectiveData]:
@@ -23,8 +27,13 @@ static func complete_objective(
 		var obj := objectives[index]
 		if obj.id != objective_id:
 			continue
-		if index > 0 and not objectives[index - 1].is_completed_by(merc_uuid):
-			return false
+		if not obj.optional:
+			for previous_index in range(index):
+				var previous := objectives[previous_index]
+				if previous.optional:
+					continue
+				if not previous.is_completed_by(merc_uuid):
+					return false
 		obj.mark_completed(merc_uuid)
 		return true
 	return false
@@ -39,10 +48,21 @@ static func merc_completed_all(objectives: Array[ObjectiveData], merc_uuid: Stri
 	return true
 
 
+static func merc_completed_required(objectives: Array[ObjectiveData], merc_uuid: String) -> bool:
+	if objectives.is_empty():
+		return false
+	for obj in objectives:
+		if obj.optional:
+			continue
+		if not obj.is_completed_by(merc_uuid):
+			return false
+	return true
+
+
 static func attempt_extraction(objectives: Array[ObjectiveData], merc_uuid: String, started: bool) -> bool:
 	if not started or objectives.is_empty():
 		return false
-	return merc_completed_all(objectives, merc_uuid)
+	return merc_completed_required(objectives, merc_uuid)
 
 
 static func determine_end_state(mercenaries: Array[MercenaryData]) -> String:

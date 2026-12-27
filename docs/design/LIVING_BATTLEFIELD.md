@@ -89,38 +89,59 @@ dictionary; no engine nodes, no wall-clock time, no randomness outside the seede
   and provide the visible wider battle; the mission garrison/defense force is the
   player-facing threat.
 
-## Mission Flow: Assault, Optional Defense, Extraction
+## Mission Flow: Allied Camp, Local Objective Chain, Optional Defense, Extraction
 
 Each of the four missions in `game/data/missions.json` has:
 
-- `objective_template`: `["capture", "extract"]` (two objectives, no map-wide
-  eliminate objective).
-- `assault`: `label`, `position` (sector-local assault position), `radius`,
-  `leash_radius`, and `garrison_positions` (14 local defender points in the current
-  data; validator allows 8-24). `MissionLayout` resolves these into
-  `assault_position`, `assault_enabled`, `garrison_positions`,
-  `gameplay_objective_positions` (`[assault_position, extraction]`) and defense fields.
-- `defense`: `label`, `waves` (`[4, 5, 6]` = 15 counterattackers total over 3 waves),
-  `wave_delay_seconds` (4.0), and `bonus_xp_percent` (0.25 = +25%).
+- `camp`: `label`, `description`, `radius` (22 m), 6 `spawn_positions` inside
+  the camp, and a derived 32 m safe radius. `MissionLayout` resolves the camp at
+  the site staging center; `mission.gd` builds a substantial allied forward camp
+  there (4 tents, vehicle, mortar, weapons rack, flag, sign/route board, radio,
+  supply/medical stores, campfire, lamps, sandbag perimeter, profile dressing,
+  6 visual allied NPCs) and keeps the central spawn clearing clear.
+- `objective_template` + `objectives`: 7 entries per shipped mission — 5
+  required tactical objectives (varied `clear`/`recon`/`secure`/`destroy`/
+  `retrieve`/`defend`/`capture`) + 1 optional side objective + final `extract`
+  (4-8 total validated). Each entry resolves to kind, label, prop, position,
+  radius, hold/duration seconds, optional flag and local `enemy_positions`.
+- `assault`: final key objective metadata (`label`, `position` matching the
+  final objective, `radius`, `leash_radius`, and `garrison_positions`: 12 final
+  defenders in current data; validator allows 8-24).
+- `defense`: `label`, `waves` (`[4, 5, 6]` = 15 counterattackers over 3 waves),
+  `wave_delay_seconds` (4.0), `bonus_xp_percent` (0.25 = +25%), and optional
+  `wave_spawn_positions` (4 local approach lanes clear of the camp safe radius;
+  site enemy/reinforcement anchors remain the fallback).
 
-### Seize the position
+### Local objective chain
 
-- Mission spawns exactly the 14 assault defenders (`_garrison_enemy_indices`) at
-  the mission's `garrison_positions`; map `enemy_spawns` + `reinforcement_spawns`
-  remain cleared map anchors and become the local counterattack approach lanes.
-- The primary objective is `capture` at the assault position. Capturing is gated by
-  the local assault garrison: while any designated garrison defender is alive the HUD
-  prompt says "Clear the position garrison first (N left)" and hold-E progress does
-  not advance (also enforced by host `_host_complete_objective`).
-- Once the local garrison is cleared, holding E at the assault position for 3 s
-  completes the capture objective, unlocks extraction immediately, and switches the
-  optional defense phase from `locked` to `available`. No wave spawns automatically.
+- Mission enemies are spawned per objective from `objective_enemy_positions`
+  (3-4 local defenders around each tactical objective, 2 around some side/
+  sabotage objectives, 12 at the final key objective; 25-26 total per mission).
+  Each enemy carries `objective_index`, a local home/leash center at its
+  objective and bounded 46 m (68 m final) leash; map `enemy_spawns` +
+  `reinforcement_spawns` remain cleared anchors and wave/defense fallback lanes.
+- `clear`/`capture`/`secure` objectives gate hold-E on their assigned local
+  defenders being cleared (HUD prompt "Clear the objective area/position ...
+  first (N left)"; also enforced in host `_host_complete_objective`). `destroy`
+  (plant charge/sabotage visible prop), `recon` (hold-E signal report),
+  `retrieve` (hold-E pickup) and `defend` (8 s stay-in-radius timed hold with
+  host timer) use distinct props/markers/HUD verbs. Optional side objectives
+  never block required progression or extraction.
+- Once the final key objective (and its 12-defender garrison) is cleared and
+  seized, extraction unlocks and the optional defense phase switches from
+  `locked` to `available`. No wave spawns automatically.
 - Defenders hold/patrol their local post and engage only within bounded aggro
-  (32-52 m vision-based) and within the assault position leash (default 58 m); they
-  do not chase across the map. Player gunfire alerts only enemies within 42 m for 9 s.
-- Counterattack wave enemies (`role = "counterattack"`) spawn at the local approach
-  lanes with a 76 m leash around the captured position and assault inward even when
-  the player is away; they engage the player within their aggro radius when close.
+  (32-52 m vision-based) and local leash; they do not chase across the map.
+  Player gunfire alerts only enemies within 42 m for 9 s.
+- **Camp safe staging:** inside the camp safe radius (32 m), enemies cannot
+  gain aggro, cannot build perception from player sight/noise, gunfire does not
+  alert defenders, enemy attacks cannot damage the player, and enemy movement
+  is clamped outside the safe radius. Defenders/wave lanes are validated outside
+  the safe zone; leaving it restores normal local aggro.
+- Counterattack wave enemies (`role = "counterattack"`) spawn at the local
+  approach lanes with a 76 m leash around the final captured position and
+  assault inward even when the player is away; they engage the player within
+  their aggro radius when close.
 
 ### Enemy fire readability and fairness
 
@@ -205,8 +226,10 @@ Each of the four missions in `game/data/missions.json` has:
 | Map hotspots | 4 sector sites + crossroads |
 | Ambient groups | 20 squads / 60 combatants (12 per hotspot) |
 | Ambient LOD | 205 m activation, max 2 sectors / 24 actors |
-| Mission garrison | 14 local defenders per mission (data-driven 8-24 validated) |
-| Garrison aggro / leash | 32-52 m aggro, 58 m assault-position leash |
+| Camp / safe staging | 22 m authored camp, 6 spawns, 32 m enemy-free safe radius |
+| Mission enemies | 25-26 local defenders per mission (objective squads + 12 final key garrison); `assault.garrison_positions` 8-24 validated |
+| Objective chain | 7 entries: 5 required tactical + 1 optional side + `extract` (4-8 validated) |
+| Garrison aggro / leash | 32-52 m aggro; 46 m objective leash (68 m final assault leash) |
 | Enemy aim telegraph / accuracy | 0.62-0.90 s aim delay; hit chance 0.10-0.70 (distance/move/sprint/crouch modifiers); damage scale 1.0-0.65 |
 | Enemy burst cadence | 1 / 2 / 3 shots (infantry/sergeant/MG), 0.20 s spacing, 2.5-3.5 s recovery |
 | Enemy label visibility | Damaged (2.8 s hold), aimed (10 deg/48 m) or near (5.5 m) with LOS; hidden otherwise/dead |
@@ -224,11 +247,13 @@ Each of the four missions in `game/data/missions.json` has:
   autonomous casualties, multi-sector evolution, reinforcement/control flip, full and
   compact snapshot round trips, LOD activation/deactivation/cleanup, client no-step,
   corpse/actor caps.
-- `tests/unit/mission_assault_defense_test.gd`: 18-defender local garrison and
-  data-driven defense for all missions, capture gate, immediate-extract base rewards,
-  defense start gating, escalating waves/repel/bonus applied once, early-exit no bonus,
-  bounded aggro/leash/gunfire alert/counterattack advance, host snapshot round trip
-  into a client mission, HUD defense prompts/briefing, results bonus label.
+- `tests/unit/mission_assault_defense_test.gd`: all objective kinds/gates/props
+  (clear/recon/secure/destroy/retrieve/defend/capture/extract), optional side
+  objective, camp/safe-zone anti-aggro/perception/gunfire/damage, final key
+  capture gate, immediate-extract base rewards, defense start gating, escalating
+  waves/repel/bonus applied once, early-exit no bonus, bounded aggro/leash/
+  gunfire alert/counterattack advance, host snapshot/timers round trip into a
+  client mission, HUD defense prompts/briefing, results bonus label.
 - `tests/unit/enemy_combat_test.gd` (6 tests): deterministic enemy accuracy/
   damage/burst/aim-delay rules and bounds, mission telegraph/cancel/accuracy/
   burst/contact state machine, conditional enemy world labels/visibility/death,
@@ -236,7 +261,7 @@ Each of the four missions in `game/data/missions.json` has:
   client bleed-out display countdown.
 - `tests/unit/map_site_layout_test.gd`, `map_elevation_test.gd`,
   `mission_realism_test.gd`, `mission_hud_test.gd`, `mission_rules_test.gd` updated
-  for the two-objective assault flow and 18-defender garrison; HUD tests cover
+  for the camp + 7-entry varied objective chain + local squads / 12-defender final key garrison; HUD tests cover
   extraction-marker staging/visibility, no duplicate extract marker, safe-area
   marker clamping and real extraction pad world position.
 - Python `game/tests/integration/content/test_maps_missions_validation.py` covers the

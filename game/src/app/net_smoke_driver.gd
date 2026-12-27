@@ -168,7 +168,7 @@ func _monitor_mission_flow() -> void:
 			if mission != null and mission.has_method("_host_complete_objective"):
 				_mission_steps_done = true
 				print("NET_SMOKE driving mission")
-				_drive_host_mission(mission)
+				await _drive_host_mission(mission)
 
 	if not _done:
 		_quit_fail("mission_timeout")
@@ -179,24 +179,40 @@ func _drive_host_mission(mission: Node) -> void:
 	if mission == null or not is_instance_valid(mission):
 		return
 	print("NET_SMOKE drive start objs=%d" % GameState.objectives.size())
-	# complete objectives in order
-	for obj in GameState.objectives:
+	# complete objectives in order with per-kind gates satisfied
+	for obj_index in range(GameState.objectives.size()):
+		var obj: ObjectiveData = GameState.objectives[obj_index]
 		if _done or not is_instance_valid(mission):
 			return
 		print("NET_SMOKE obj=%s kind=%s completed=%s" % [str(obj.id), str(obj.kind), str(obj.is_completed())])
 		if obj.is_completed():
 			continue
-		if obj.kind == "eliminate" or obj.kind == "capture":
-			# clear the designated mission force / local garrison via host damage path
-			var enemies = mission._enemies if "_enemies" in mission else []
-			for enemy in enemies:
+		var meta: Dictionary = mission.call("_mission_objective_meta", obj_index) if mission.has_method("_mission_objective_meta") else {}
+		var kind := str(meta.get("kind", obj.kind))
+		if kind == "eliminate" or kind == "capture" or kind == "secure" or kind == "clear":
+			var indices: Array = []
+			if kind == "eliminate":
+				var enemies = mission.get("_enemies") if "_enemies" in mission else []
+				if typeof(enemies) == TYPE_ARRAY:
+					for raw_enemy in enemies:
+						if typeof(raw_enemy) == TYPE_DICTIONARY:
+							indices.append(int((raw_enemy as Dictionary).get("index", -1)))
+			elif mission.has_method("_objective_enemy_indices_for"):
+				for raw_idx in mission.call("_objective_enemy_indices_for", obj_index):
+					indices.append(int(raw_idx))
+			for raw_idx in indices:
 				if not is_instance_valid(mission) or not GameState.mission_started:
 					return
-				if typeof(enemy) == TYPE_DICTIONARY and bool(enemy.get("alive", false)):
-					var idx := int(enemy.get("index", -1))
-					mission.rpc("_apply_enemy_damage", idx, 0, false, 999)
-					mission._apply_enemy_damage(idx, 0, false, 999)
+				var enemy: Dictionary = mission.call("_enemy_by_index", int(raw_idx))
+				if not enemy.is_empty() and bool(enemy.get("alive", false)):
+					mission.rpc("_apply_enemy_damage", int(raw_idx), 0, false, 999)
+					mission._apply_enemy_damage(int(raw_idx), 0, false, 999)
 			await get_tree().create_timer(0.2).timeout
+		if kind == "defend" or kind == "hold":
+			var duration := maxf(1.0, float(meta.get("duration_seconds", 8.0)))
+			if "_defend_progress" in mission:
+				var progress: Dictionary = mission.get("_defend_progress")
+				progress[obj_index] = duration
 		# complete objective
 		if is_instance_valid(mission) and mission.has_method("_host_complete_objective"):
 			mission._host_complete_objective(multiplayer.get_unique_id(), obj.id)

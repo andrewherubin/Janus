@@ -47,7 +47,8 @@ playable solo and over local ENet LAN, but the following gaps are known.
   Keys). Still missing: resolution/quality presets, subtitle size/background,
   UI scale, full axis/gamepad rebinding, colorblind-palette support and manual
   visual/accessibility QA.
-- **Enemy AI:** local enemies use deterministic bounded aggro/leash,
+- **Enemy AI:** local enemies use deterministic bounded aggro/leash and respect
+  the allied camp safe-zone (no aggro/perception/gunfire-alert/fire inside it),
   aim-telegraph ranged attacks with accuracy/burst rules, data-driven
   infantry/leader/gunner roles, progressive discovery/suspicion/alert/engage/
   search awareness (LOS/FOV/distance/stance/motion/muzzle-flash/hearing),
@@ -77,14 +78,26 @@ playable solo and over local ENet LAN, but the following gaps are known.
 - **Objectives/content:** four WWII contracts exist across four large,
   fictionally compressed historically inspired POIs (Sainte-Mère-Église town
   square, Pointe du Hoc battery ridge, Vire rail marshalling yard, La Fière
-  causeway/farmstead) on one shared 2 km x 2 km battlefield with 18-defender
-  garrisons, 41 enterable buildings, 667 collidable props and 8,567-8,951
-  MultiMesh instances, using `capture` and `extract` objectives plus an
-  optional hold-`E` three-wave defense bonus. Additional data-driven objective kinds
-  (plant/destroy, retrieve, rescue, etc.), encounter scripts, and JSON Schema
-  files are not implemented. Ancient/medieval records in `eras.json` are
-  data-only and explicitly deferred/non-playable; they appear in content
-  validation counts but have no missions.
+  causeway/farmstead) on one shared 2 km x 2 km battlefield with 41 enterable
+  buildings, 667 collidable props and 8,567-8,951 MultiMesh instances. Each
+  mission now inserts inside an authored 22 m allied forward camp (4 canvas
+  tents, aid station, parked vehicle, mortar pit, weapons rack, radio mast,
+  supply/medical stores, campfire, flag/sign route board, sandbag perimeter,
+  6 visual allied NPCs, 6 co-op spawns) with a 32 m enemy-free safe staging
+  radius. Each mission runs a distinct 7-entry local objective chain (5 required
+  tactical objectives + 1 optional side objective + extraction) using `clear`,
+  `recon`, `secure`, `destroy` (cache/radio/artillery/truck prop swap), `retrieve`
+  (intel pickup), `defend` (8 s timed hold), `capture` and `extract`, per-objective
+  local defender squads, a 12-defender final key objective, optional hold-`E`
+  three-wave defense at the final position and +25% XP bonus; validation covers
+  camp/objective schema, roads/water/camp-safe/spacing clearances and legacy
+  migration. **Remaining gaps:** no rescue/escort/revive objective, destructible
+  physics for objective props (visual target/destroyed swap only), timed exfil
+  windows, general patrol/encounter script tables, JSON Schema files, and manual
+  visual/balance/2-PC LAN QA of the new camps/objective tours (local Forward+
+  probes only). Ancient/medieval records in `eras.json` are data-only and
+  explicitly deferred/non-playable; they appear in content validation counts but
+  have no missions.
 - **Co-op networking limits:** no matchmaking, dedicated servers, or
   mid-mission reconnect/recovery. Full gameplay replication/smoothing
   (interpolation/prediction, appearance sync, complete state restore) is

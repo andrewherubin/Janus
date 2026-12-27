@@ -173,3 +173,28 @@ func test_load_invalid_json_falls_back_to_default() -> void:
 	var loaded: Dictionary = _service.load_profile()
 	assert_true(_service.validate_profile(loaded))
 	assert_eq(int(loaded["version"]), 2)
+
+
+func test_backup_stamps_stay_monotonic_when_clock_repeats_or_rewinds() -> void:
+	assert_eq(SaveServiceScript.monotonic_backup_stamp(1000, 0), 1000)
+	assert_eq(SaveServiceScript.monotonic_backup_stamp(1000, 1000), 1001)
+	assert_eq(SaveServiceScript.monotonic_backup_stamp(900, 1000), 1001)
+
+
+func test_rapid_backups_sort_newest_first() -> void:
+	for xp in [10, 20, 30]:
+		var profile: Dictionary = _service.default_profile()
+		profile["profile"]["player_xp"] = xp
+		assert_true(_service.save_profile(profile))
+	var backups: Array[String] = _service.list_backups()
+	assert_eq(backups.size(), 2)
+	var newest := FileAccess.open(backups[0], FileAccess.READ)
+	assert_is_not_null(newest)
+	var newest_parsed: Variant = JSON.parse_string(newest.get_as_text())
+	newest.close()
+	assert_eq(int((newest_parsed as Dictionary)["profile"]["player_xp"]), 20)
+	var oldest := FileAccess.open(backups[1], FileAccess.READ)
+	assert_is_not_null(oldest)
+	var oldest_parsed: Variant = JSON.parse_string(oldest.get_as_text())
+	oldest.close()
+	assert_eq(int((oldest_parsed as Dictionary)["profile"]["player_xp"]), 10)

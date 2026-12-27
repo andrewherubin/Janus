@@ -236,6 +236,8 @@ static func objective_progress_text(entries: Array) -> String:
 			description = str(entry.get("kind", "objective")).strip_edges()
 		if description == "":
 			description = "unnamed objective"
+		if bool(entry.get("optional", false)):
+			description = "optional: %s" % description
 		remaining.append(description)
 	if total == 0:
 		return "Objectives: none recorded for this deployment."

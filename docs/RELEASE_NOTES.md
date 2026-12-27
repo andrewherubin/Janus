@@ -18,7 +18,7 @@
   ambient two-sided battlefield simulation, and grounded visuals.
 - Four WWII contracts bound to distinct large POIs (Sainte-Mère-Église Sweep,
   Pointe du Hoc Battery Raid, Vire Rail Yard Raid, La Fière Causeway Ambush),
-  weather presets and objective descriptions, each with an 18-defender local
+  weather presets and objective descriptions, each with an local objective squads + 12-defender final key
   assault garrison, `capture` -> `extract` objectives, and an optional
   host-authoritative three-wave defense for a +25% XP bonus.
 - Five weapons with deterministic recoil/spread/ADS handling, real projectile

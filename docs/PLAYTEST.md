@@ -119,23 +119,25 @@ export.
 
 Boot -> atmospheric **Command Post** (operations-table backdrop, glyph tabs,
 visual flow stepper, concise cues/detail drawers) **DEPLOY** (large active
-platform, roster cards, compact LAN bays; lock in) -> **CONTRACTS** (dominant
-Cotentin map; select a numbered pin/pin tab, review selected brief, lock in) ->
-**ARMORY** (platform, EQUIP/CLEAR class weapon, visual appearance swatches/
-glyph presets, compact readiness rows, locked contract) -> **LOCK IN & DEPLOY**
--> centered loading transition (emblem/mission/progress) -> mission briefing ->
-assault objectives (`capture` then `extract`) -> optional hold-`E` counterattack
-defense for +25% mission/player XP -> Results (outcome banner, squad manifest,
-concise cause/rewards/progression) -> Command Post/next contract. The other
-tabs cover **MERCENARIES** (roster platform bays, selected operative drawer,
-uniform swatches + headgear/class-kit glyph presets, make active), **RECRUIT**
-(3 candidate platforms, visual weapon stat bars, sign 1, roster cap 3, free
-refresh) and **MULTIPLAYER** (minimal host/join + LAN hero until connected,
-then squad slots/active merc/contract/lock/start; standalone Lobby also
-reachable from Boot/Results). Four WWII contracts bind to four large
-historically inspired POIs (Sainte-Mère-Église town square, Pointe du Hoc
-battery ridge, Vire rail marshalling yard, La Fière causeway/farmstead) on one
-shared 2 km x 2 km battlefield. Permadeath is permanent; saves are local-only.
+platform bay, roster cards, compact LAN bays; lock in) -> **CONTRACTS**
+(dominant tactical Cotentin map; select a numbered pin/pin tab, review selected
+brief, lock in) -> **ARMORY** (platform, EQUIP/CLEAR class weapon, visual
+appearance swatches/glyph presets, compact readiness rows, locked contract) ->
+**LOCK IN & DEPLOY** -> centered loading transition (emblem/mission/progress)
+-> mission briefing -> spawn in the allied forward camp -> varied local
+objective chain (clear/recon/secure/destroy/retrieve/defend/capture + optional
+side objective) -> final key capture unlocks extraction; optional hold-`E`
+counterattack defense at the captured position grants +25% mission/player XP ->
+Results (outcome banner, squad manifest, concise cause/rewards/progression) ->
+Command Post/next contract. The other tabs cover **MERCENARIES** (roster
+platform bays, selected operative drawer, uniform swatches + headgear/class-kit
+glyph presets, make active), **RECRUIT** (3 candidates, sign 1, roster cap 3,
+free refresh), **MULTIPLAYER** (LAN host/join, squad slots, lock/start through
+loading). Each mission takes place around a local site on one shared 2 km x
+2 km battlefield with four large historically inspired POIs
+(Sainte-Mère-Église town square, Pointe du Hoc battery ridge, Vire
+rail marshalling yard, La Fière causeway/farmstead). Permadeath is
+permanent; saves are local-only.
 
 ## Automated local QA
 
@@ -334,10 +336,23 @@ These items cannot be fully automated and need a human pass. Record build
       headshots; only confirmed impacts flash the brief hit marker; event feed
       reflects zone kills. (Enemy return fire is telegraphed deterministic
       accuracy/bursts, not projectile simulation — known limitation.)
-- [ ] Each of the 4 contracts picks its own large POI/weather; objectives are
-      `capture` (clear local garrison + hold E) then `extract`; optional
-      counterattack defense (3 waves) is host-authoritative and grants +25%
-      mission/player XP when fully repelled; early extraction forfeits it.
+- [ ] Each of the 4 contracts picks its own large POI/weather and starts inside
+      its authored allied forward camp (tents, aid station, vehicle, mortar,
+      weapons rack, radio, sign/route board, sandbag line, campfire, allied NPCs,
+      spawn clearing). Enemies do not aggro, hear/see the player, alert from
+      camp gunfire or damage the player while inside the 32 m camp safe radius;
+      leaving it restores normal aggro. Spawn facing/waypoint/sign lead toward
+      OBJ 1.
+- [ ] Each mission has a distinct 7-entry local objective chain (5 required +
+      1 optional side + extract): `clear` gated checkpoint, `recon` signal post,
+      `secure` farmhouse/platform, `destroy` radio/cache/artillery/truck prop
+      swap, `retrieve` intel pickup, `defend` 8 s timed hold and final `capture`
+      + `extract`; optional side objective never blocks required progression or
+      extraction; HUD OBJ count/prompts/SIDE marker/results summary match.
+- [ ] Optional counterattack defense (3 waves at the final key position) is
+      host-authoritative, unlocks after the final objective completes even with
+      the optional side objective open, grants +25% mission/player XP when fully
+      repelled; early extraction forfeits it.
 - [ ] Downed/bleed-out/revive, fail/abort, permadeath pruning, Results reward
       breakdown/XP level-ups/unlocks, and Command Post (Deploy/Mercenaries/
       Recruit/Contracts/Armory) persistence across relaunch behave truthfully
@@ -345,8 +360,9 @@ These items cannot be fully automated and need a human pass. Record build
       25-health cost/heal cap; player-side incoming armor/downed threshold
       parity and equipment economy are incomplete — known gaps.)
 - [ ] All four POIs/weather presets render as distinct places; roads,
-      fields, water, bridges, buildings/interiors, props, spawns, objectives,
-      extraction, and markers sit on the terrain; remote POIs stream in on
+      fields, water, bridges, buildings/interiors, camp structures, objective
+      props/markers, spawns, extraction, and enemy squads sit on/clear of the
+      terrain and do not overlap roads/water/buildings; remote POIs stream in on
       approach. Check reference-hardware visuals separately (below).
 
 ### 3. Installer and updater (clean Windows PC if possible)
