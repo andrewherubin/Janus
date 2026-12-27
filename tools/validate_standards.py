@@ -77,6 +77,26 @@ def validate_standards(repo_root: Path | None = None) -> Dict[str, Any]:
         "standards status must truthfully say implementation pending",
     )
 
+    gate0 = data.get("gate0_decisions", {})
+    expect(gate0.get("status") == "recorded", "Gate 0 decisions must be recorded")
+    for key in (
+        "setting", "player_sides", "map_reused_by_both_sides", "side_selectable_contracts",
+        "janus_framing", "visual_bar", "art_pipeline", "save_policy", "movement_mode",
+        "solo_viability", "slice_scope", "ww2_disposition", "gas_policy", "spend_policy",
+        "tooling_policy",
+    ):
+        expect(bool(gate0.get(key)), f"missing Gate 0 decision {key}")
+    expect(gate0.get("movement_mode") == "heavy_simulation", "movement decision must be heavy_simulation")
+    expect(gate0.get("save_policy", "").startswith("hard reset"), "save decision must be hard reset")
+    expect(gate0.get("ww2_disposition", "").startswith("delete"), "WW2 content decision must be delete")
+    expect("deferred" in gate0.get("gas_policy", "").lower(), "gas decision must be deferred first slice")
+    movement = data.get("movement", {})
+    expect(movement.get("mode") == "heavy_simulation", "movement block must be heavy_simulation")
+    expect(movement.get("stamina_limited_sprint") is True, "heavy simulation requires stamina-limited sprint")
+    expect(movement.get("sprint_while_aiming") is False, "heavy simulation disables sprint while aiming")
+    expect(movement.get("jump_enabled") is False, "heavy simulation disables decorative jump")
+    expect(movement.get("walk_speed_m_s", 99) <= movement.get("sprint_speed_m_s", 0), "movement speeds inconsistent")
+
     frame = data.get("frame_budget_ms", {})
     gpu_parts = (
         frame.get("terrain_and_shadows", 0)
@@ -220,6 +240,13 @@ def validate_standards(repo_root: Path | None = None) -> Dict[str, Any]:
     else:
         errors.append("missing AGENTS.md")
 
+    vs = data.get("vertical_slice", {})
+    expect(vs.get("map_reused_by_both_sides") is True, "vertical slice must reuse map for both sides")
+    expect(vs.get("side_selectable_contracts") is True, "vertical slice must support side-selectable contracts")
+    expect(len(vs.get("player_sides", [])) >= 2, "vertical slice must support British and German player sides")
+    expect(vs.get("gas_in_first_slice") is False, "gas must be deferred from first slice")
+    expect(vs.get("ww2_content_policy") == "delete", "WW2 content policy must be delete")
+    expect(vs.get("save_policy") == "hard_reset", "save policy must be hard_reset")
     gates = data.get("quality_gates", [])
     expect(len(gates) >= 6, "at least six quality gates required")
     for gate in gates:

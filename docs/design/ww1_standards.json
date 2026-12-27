@@ -92,7 +92,10 @@
   },
   "terrain": {
     "sector_size_m": 1024,
-    "sector_scalable_to_m": [2000, 1200],
+    "sector_scalable_to_m": [
+      2000,
+      1200
+    ],
     "heightmap_resolution_m": 0.5,
     "heightmap_bits": 16,
     "terrain_tris_typical_max": 150000,
@@ -124,7 +127,10 @@
     "skeleton_bones_max": 65,
     "finger_bones": 30,
     "weights_per_vertex_max": 4,
-    "lod0_tris_target": [25000, 35000],
+    "lod0_tris_target": [
+      25000,
+      35000
+    ],
     "lod0_tris_hard_cap": 40000,
     "lod_distances_m": {
       "lod0_end": 15,
@@ -133,10 +139,22 @@
       "impostor_beyond": 70
     },
     "lod_tris": {
-      "lod1": [10000, 15000],
-      "lod2": [4000, 6000],
-      "lod3_or_impostor": [1200, 2500],
-      "shadow_proxy": [800, 1500]
+      "lod1": [
+        10000,
+        15000
+      ],
+      "lod2": [
+        4000,
+        6000
+      ],
+      "lod3_or_impostor": [
+        1200,
+        2500
+      ],
+      "shadow_proxy": [
+        800,
+        1500
+      ]
     },
     "material_slots_target_max": 3,
     "material_slots_hard_max": 4,
@@ -146,23 +164,47 @@
       "lod1_lod2": 1024,
       "impostor": 512
     },
-    "compressed_vram_mib_per_variant": [8, 14],
+    "compressed_vram_mib_per_variant": [
+      8,
+      14
+    ],
     "roster_texture_vram_mib_max": 120,
     "full_rate_animation_within_m": 30,
     "full_rate_animation_actors_max": 12,
     "active_ai_actors_max": 24,
-    "first_person_arms_tris_target": [8000, 12000],
+    "first_person_arms_tris_target": [
+      8000,
+      12000
+    ],
     "first_person_arms_tris_hard_cap": 15000
   },
   "weapons": {
-    "hero_lod0_tris_target": [25000, 38000],
+    "hero_lod0_tris_target": [
+      25000,
+      38000
+    ],
     "hero_lod0_tris_hard_cap": 45000,
-    "lod1_tris": [8000, 12000],
-    "world_lod_tris": [1500, 4000],
+    "lod1_tris": [
+      8000,
+      12000
+    ],
+    "world_lod_tris": [
+      1500,
+      4000
+    ],
     "pistol_grenade_melee_tris": {
-      "hero": [6000, 15000],
-      "lod1": [3000, 6000],
-      "world": [800, 2000]
+      "hero": [
+        6000,
+        15000
+      ],
+      "lod1": [
+        3000,
+        6000
+      ],
+      "world": [
+        800,
+        2000
+      ]
     },
     "first_person_assembly_tris_target_max": 50000,
     "first_person_assembly_tris_hard_cap": 60000,
@@ -197,18 +239,43 @@
     "root_motion_traversals_only": true,
     "gameplay_timing_authority": "pure-deterministic-rules",
     "timer_only_action_completion_allowed": false,
-    "ads_raise_s": [0.20, 0.26],
-    "bolt_cycle_s": [0.55, 0.75],
+    "ads_raise_s": [
+      0.3,
+      0.42
+    ],
+    "bolt_cycle_s": [
+      0.6,
+      0.85
+    ],
     "reload_s": {
-      "bolt_stripper_clip": [2.4, 3.0],
-      "detachable_magazine": [2.0, 2.6],
-      "mg_feed": [4.0, 5.0],
-      "pistol": [1.3, 1.8],
-      "shotgun_per_shell": [0.45, 0.65]
+      "bolt_stripper_clip": [
+        2.4,
+        3.0
+      ],
+      "detachable_magazine": [
+        2.0,
+        2.6
+      ],
+      "mg_feed": [
+        4.0,
+        5.0
+      ],
+      "pistol": [
+        1.3,
+        1.8
+      ],
+      "shotgun_per_shell": [
+        0.45,
+        0.65
+      ]
     },
     "footstep_event_tolerance_ms": 33,
     "foot_slide_m_max": 0.05,
-    "sprint_out_to_fire_s_max": 0.20
+    "sprint_out_to_fire_s_max": 0.45,
+    "ads_lower_s": [
+      0.24,
+      0.34
+    ]
   },
   "audio": {
     "sample_rate_hz": 48000,
@@ -216,12 +283,18 @@
     "one_shot_channels": 1,
     "bed_format": "stereo-ogg-vorbis",
     "storage_budget_mb": 60,
-    "p0_storage_mb": [25, 35],
+    "p0_storage_mb": [
+      25,
+      35
+    ],
     "p0_one_shots_target": 300,
     "p0_beds_target": 8,
     "master_true_peak_dbtp_max": -1.0,
     "gameplay_integrated_lufs_target": -16.0,
-    "ui_lufs_range": [-28.0, -24.0],
+    "ui_lufs_range": [
+      -28.0,
+      -24.0
+    ],
     "voices_2d_max": 24,
     "voices_3d_max": 64,
     "beds_active_max": 5,
@@ -231,8 +304,13 @@
     "synthetic_sine_ui_tones_allowed": false
   },
   "licensing": {
-    "default_allowed": ["CC0-1.0", "Public Domain"],
-    "requires_written_approval": ["CC-BY-4.0"],
+    "default_allowed": [
+      "CC0-1.0",
+      "Public Domain"
+    ],
+    "requires_written_approval": [
+      "CC-BY-4.0"
+    ],
     "repo_redistribution_disallowed": [
       "BBC RemArc",
       "Sonniss GDC bundles",
@@ -249,9 +327,20 @@
     "sector_size_m": 1024,
     "playable_pocket_m": 256,
     "era_id": "ww1",
-    "factions": ["british_commonwealth", "german_empire"],
-    "roles": ["rifleman", "bomber", "sniper", "signaller"],
-    "mission_ids": ["ww1_over_the_top", "ww1_stand_to"],
+    "factions": [
+      "british_commonwealth",
+      "german_empire"
+    ],
+    "roles": [
+      "rifleman",
+      "bomber",
+      "sniper",
+      "signaller"
+    ],
+    "mission_ids": [
+      "ww1_over_the_top",
+      "ww1_stand_to"
+    ],
     "weapon_roster": [
       "smle_no1_mk3",
       "gewehr_98",
@@ -263,7 +352,19 @@
       "stielhandgranate_m1917",
       "pattern_1907_bayonet",
       "trench_club"
-    ]
+    ],
+    "anchor_side": "british_commonwealth",
+    "player_sides": [
+      "british_commonwealth",
+      "german_empire"
+    ],
+    "side_selectable_contracts": true,
+    "map_reused_by_both_sides": true,
+    "movement_mode": "heavy_simulation",
+    "solo_viable": true,
+    "save_policy": "hard_reset",
+    "ww2_content_policy": "delete",
+    "gas_in_first_slice": false
   },
   "quality_gates": [
     {
@@ -296,5 +397,55 @@
       "name": "release-readiness",
       "criteria": "Manual audio listening QA, 2-PC LAN, clean install/update, visual/accessibility QA and reference-GPU soak signed off."
     }
-  ]
+  ],
+  "gate0_decisions": {
+    "status": "recorded",
+    "date": "2026-12-27",
+    "setting": "British/Commonwealth anchor, Sept 1916 Somme/Ancre sector; shared map/pocket reusable from either side; contracts accepted from British or German side",
+    "player_sides": [
+      "british_commonwealth",
+      "german_empire"
+    ],
+    "map_reused_by_both_sides": true,
+    "side_selectable_contracts": true,
+    "janus_framing": "contracted specialist section attached to divisional staff",
+    "visual_bar": "grounded realistic PBR (Battlefield 1/Verdun-class in-engine fidelity)",
+    "art_pipeline": "in-house Blender 4.2 LTS + MPFB2 + CC0 assets first, $0; paid/commission only if Gate 1 fails with later approval",
+    "save_policy": "hard reset local profiles; fresh v3 profile; no WW2 progress carried",
+    "movement_mode": "heavy_simulation",
+    "solo_viability": "solo-viable by any role with slower generic fallbacks",
+    "slice_scope": "2-mission Juniper Trench slice (assault + defense), side-parameterized, on 1024 m Ancre sector",
+    "ww2_disposition": "delete retired WW2 content from working tree as replaced; no in-repo archive; git history/releases preserve legacy",
+    "gas_policy": "deferred from first slice; combat only with restrained casualty treatment",
+    "spend_policy": "in-house $0 first; any paid one-time spend requires explicit approval",
+    "art_direction": "overcast Somme dawn/mist/mud-rain, restrained post, validated at Gate 1",
+    "traversal": "0.4 m capsule, 0.35 m floor snap, 46 degree max floor angle, ladder/vault/climb assists",
+    "tooling_policy": "free local tools install approved (Blender/MPFB2/CC0 downloads/CC0 probes)"
+  },
+  "movement": {
+    "mode": "heavy_simulation",
+    "walk_speed_m_s": 2.4,
+    "crouch_speed_m_s": 1.4,
+    "sprint_speed_m_s": 4.2,
+    "stamina_limited_sprint": true,
+    "sprint_while_aiming": false,
+    "sprint_while_crouched": false,
+    "jump_enabled": false,
+    "traversal": [
+      "vault",
+      "ladder",
+      "climb",
+      "mantle"
+    ],
+    "weapon_handling_multiplier": 1.25,
+    "ads_raise_s": [
+      0.3,
+      0.42
+    ],
+    "ads_lower_s": [
+      0.24,
+      0.34
+    ],
+    "sprint_out_to_fire_s_max": 0.45
+  }
 }

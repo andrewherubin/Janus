@@ -32,9 +32,13 @@ anything beyond this list without adding code and passing tests.
 - **Canonical docs:** `docs/design/NEXT_ERA_CARRYOVER.md` (what carries
   forward: invariants, deterministic Python/GDScript rules/parity, host
   authority, local saves, roster/XP/contracts, UI shell, tests/release tooling;
-  what retires: WW2 POIs/chains/camps, procedural hero art, 24-bone character
-  GLBs, procedural gun OBJs, generated synthetic audio, 16 m terrain overlays;
-  migration rules v2->v3 and archive policy; open user decisions),
+  what retires/deletes: WW2 POIs/chains/camps, procedural hero art, 24-bone
+  character GLBs, procedural gun OBJs, generated synthetic audio, 16 m terrain
+  overlays; hard-reset v3 fresh-profile policy; Gate 0 decisions recorded
+  2026-12-27: British/Commonwealth anchor with shared map reusable from either
+  side (contracts accepted from British or German side), in-house Blender-first
+  grounded-realistic pipeline, heavy simulation movement/stamina, solo-viable,
+  2-mission Juniper Trench slice, delete WW2 content, gas deferred),
   `docs/design/WW1_QUALITY_STANDARDS.md` (approach rules plus performance,
   terrain/trench, character, weapon, animation, audio and licensing/LOD
   standards), `docs/design/WW1_VERTICAL_SLICE.md` (`Ancre / Trois Tilleuls`

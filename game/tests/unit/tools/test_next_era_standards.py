@@ -59,6 +59,22 @@ def test_manifest_encodes_reconciled_performance_and_lod_limits():
     assert audio["synthetic_sine_ui_tones_allowed"] is False
     assert data["licensing"]["provenance_manifest_required"] is True
     assert data["licensing"]["new_runtime_dependencies_allowed"] is False
+    gate0 = data["gate0_decisions"]
+    assert gate0["status"] == "recorded"
+    assert gate0["movement_mode"] == "heavy_simulation"
+    assert gate0["map_reused_by_both_sides"] is True
+    assert gate0["side_selectable_contracts"] is True
+    assert gate0["save_policy"].startswith("hard reset")
+    assert gate0["ww2_disposition"].startswith("delete")
+    assert "deferred" in gate0["gas_policy"].lower()
+    movement = data["movement"]
+    assert movement["sprint_while_aiming"] is False
+    assert movement["jump_enabled"] is False
+    assert movement["stamina_limited_sprint"] is True
+    assert movement["ads_raise_s"] == [0.30, 0.42]
+    vs = data["vertical_slice"]
+    assert vs["player_sides"] == ["british_commonwealth", "german_empire"]
+    assert vs["gas_in_first_slice"] is False
 
 
 def test_validator_rejects_inconsistent_budget_and_missing_docs(tmp_path):

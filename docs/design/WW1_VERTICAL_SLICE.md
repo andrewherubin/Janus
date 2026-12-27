@@ -9,7 +9,12 @@ current shipped game remains the WW2 prototype. Governed by
 ## Slice Identity
 
 - **Era:** WW1 Western Front, September 1916, Somme/Ancre sector; British/
-  Commonwealth vs German Empire.
+  Commonwealth vs German Empire. British/Commonwealth is the anchor art/UX
+  identity, **but the map is reusable from either side: the player accepts
+  contracts from either the British or German side** and plays that side's
+  uniforms, weapons, spawns and objectives on the same sector/pocket. Side is
+  data (`player_side`), not hard-coded player-vs-enemy geometry; attack/defense
+  directions, trench lines and spawn anchors parameterize for both sides.
 - **Sector:** `ancre_trois_tilleuls` — 1024 x 1024 m depth-axis sector (depth Z
   bands below), scalable later to 2000 x 1200 m. Art-directed overcast
   dawn/mist/mud-rain palette; period-authentic trench names.
@@ -19,6 +24,13 @@ current shipped game remains the WW2 prototype. Governed by
   of the full sector frontage).
 - **Framing:** keep **Janus Company** as a contracted specialist section
   attached to divisional staff, so roster/orders/XP/permadeath carry over.
+- **Movement/feel:** heavy simulation movement — slower stamina-limited
+  movement, limited double-time sprint (disabled while aiming/crouched),
+  slower weapon handling/ADS, contextual vault/ladder/climb/mantle; no
+  decorative jump. Solo-viable by any role with slower generic fallbacks.
+- **First-slice exclusions:** gas alarms/masks/gas warfare, vehicles, campaign
+  meta, second pocket, French/US factions, full raid/rescue/OP/strongpoint
+  mission set.
 - **Roles (4 classes + kit):** `rifleman` (SMLE / Mills / bayonet; Lewis Gun
   as kit), `bomber` (grenades/demolition/wire cutting), `sniper` (scoped SMLE/
   observation), `signaller` (field telephone/whistle/revive/report support).
@@ -30,16 +42,22 @@ current shipped game remains the WW2 prototype. Governed by
 - **Client/network:** host-authoritative 1 host + 6 clients (7 players max);
   compact `sector_state` snapshots; protocol bump v3; late-join rejected while
   mission active.
-- **Missions in first slice (2 on same pocket):**
-  - `ww1_over_the_top` ("The Push" / Over the Top): assault from Allied
-    support/front line under a creeping barrage; breach wire lanes, cross No
-    Man's Land, clear German front trench/traverse, take strongpoint/ruin/
-    pillbox objective, repel counterattack, relief handover.
-  - `ww1_stand_to` ("Hold the Line" / Stand-to): defend Allied front trench/aid
-    post through escalating waves from No Man's Land/German line; relief
-    handover at the end.
-  - Deferred to second slice: night Trench Raid (stealth/prisoner/intel),
-    communication-trench strongpoint raid, rescue/relief, OP/wire-cutting.
+- **Missions in first slice (2 on same pocket, side-parameterized; both sides
+  contractable):**
+  - `ww1_over_the_top` ("The Push" / Over the Top): assault under a creeping
+    barrage from the contracted side's support/front line; breach wire lanes,
+    cross No Man's Land, clear the opposing front trench/traverse, take
+    strongpoint/ruin/pillbox objective, repel counterattack, relief handover.
+  - `ww1_stand_to` ("Hold the Line" / Stand-to): defend the contracted side's
+    front trench/aid post through escalating waves from No Man's Land/opposing
+    line; relief handover at the end.
+  - The same `juniper_trench` pocket and `ancre_trois_tilleuls` sector must
+    accept orders from both British and German sides (side drives kit/weapon
+    set, spawn/objective anchors and enemy faction); the first slice must smoke
+    both contract sides.
+  - Deferred to second slice: gas/masks, night Trench Raid (stealth/prisoner/
+    intel), communication-trench strongpoint raid, rescue/relief,
+    OP/wire-cutting.
 
 ## Sector Layout (`ancre_trois_tilleuls`, 1024 m depth axis)
 
@@ -121,10 +139,18 @@ Scope:
   under barrage, traverse fight, relief handover identify as WW1 trench and are
   not called placeholder/bad; stable >=60 fps at 1080p on GTX 1070 Ti stations;
   mission ready <=4 s warm / <=6 s cold; budgets in standards met.
+- **Side reuse:** both British and German contracts can be accepted on the
+  shared sector/pocket; side drives kit/weapons/uniforms/spawn/objective
+  orientation and enemy faction; Trench network/landmarks are not player-side
+  hard-coded.
+- **Heavy simulation movement:** stamina-limited movement/sprint (no sprint
+  while aiming/crouched), slower ADS/handling, contextual vault/ladder/climb/
+  mantle, no decorative jump; movement/capsule/cover tests pass.
 - **Invariants/regressions:** permadeath, no regen, friendly fire off, host
-  authority, local saves, $0 verified; v2 save migrates to v3 preserving XP/
-  roster; deterministic sector snapshot round-trip; ENet lobby + trench mission
-  headless smoke passes; no new runtime dependency.
+  authority, local saves, $0 verified; **hard reset** v2 profiles into a fresh
+  v3 profile (no WW2 progress carried); deterministic sector snapshot
+  round-trip; ENet lobby + trench mission headless smoke passes for both sides;
+  no new runtime dependency; gas/masks not required in this slice.
 - **UX:** Command Post -> Orders (trench map) -> Kit -> Loading -> Mission ->
   Results works without dead ends; results show casualties, objective outcome,
   XP and relief/withdrawal; text stays sparse/atmospheric per UI standards.
@@ -139,17 +165,17 @@ once gates pass.
 
 | Step | Work | Gate / exit | Rough effort |
 |---|---|---|---|
-| 0 | Record user decisions in Open Decisions table below; approve roster/framing/save/movement policy | Gate 0 | 0.5 day |
-| 1 | Install Blender 4.2 LTS + MPFB2 2.0.18 locally; 1-day Terrain3D v1.1.0 eval vs in-house clipmap; terrain compiler (`TerrainField` 0.5 m + splat/water/trench spline data + parity fixtures) | Terrain path chosen; compile 1 km2 with no hitches | 3-5 days |
+| 0 | **Gate 0 decisions recorded (2026-12-27)** — see decisions table below | Gate 0 complete | done |
+| 1 | Install Blender 4.2 LTS + MPFB2 2.0.18 locally (approved); 1-day Terrain3D v1.1.0 eval vs in-house clipmap; terrain compiler (`TerrainField` 0.5 m + splat/water/trench spline data + parity fixtures) | Terrain path chosen; compile 1 km2 with no hitches | 3-5 days |
 | 2 | **Look-Dev Lab:** 30 m trench bay + terrain material stack + British/German cohort + SMLE/G98 + Mills/wire/crater + lighting; render/critique/iterate | **Gate 1 (go/no-go)** | 3-5 days code + art authoring; character/weapon authoring ~10-20 days |
-| 3 | **Rifle Feel Lab + grey-box trench:** rig/FP arms, weapon split parts/sockets, timeline rules, AnimationTree/IK, camera feel, event-driven audio/FX, trench movement/collision/cover test | **Gate 2/3** | 8-12 days |
+| 3 | **Rifle Feel Lab + grey-box trench:** rig/FP arms, weapon split parts/sockets, timeline rules, AnimationTree/IK, camera feel, event-driven audio/FX, heavy-simulation movement/stamina/grey-box trench/cover test | **Gate 2/3** | 8-12 days |
 | 4 | Render/streaming foundation: kill legacy transparent ground patches/terrain shader; opaque baked-splat chunked terrain; shared materials/atlases; chunk MultiMesh/merged kits; async streaming; 2048 shadows; quality tiers; `perf_probe` + F3 overlay + structural tests | Station sweep within 1080p High budgets | 12-20 days |
 | 5 | Character/weapon production for slice: British+German kits (LOD0-3/shadow/impostor, code-one skeleton + fingers), FP arms; SMLE, G98, Webley, Luger, Lewis, MG08/15, Mills, Stielhandgranate, bayonet, club; provenance manifests | **Gate 2** hero benchmarks locked | Art ~8-15 weeks total (two artists faster) |
 | 6 | Trench kit + Juniper pocket build: ~30-35 modular pieces, craters, wire gaps, dugouts, ruins/landmarks, terrain paint, lighting/weather presets, collision/cover/nav data; 256 m playable pocket on 1024 m sector | Playable pocket meets art/perf review | 5-10 days + art |
-| 7 | WW1 rules/content pivot: archive WW2 data, add `ww1` eras/weapons/enemies/roles/identity/origins/copy, save v2->v3 migration, contract/order defaults, Python/GDScript parity + tests | All existing tests migrated green | 5-8 days |
-| 8 | Trench sector/mission runtime: pure sector phase/barrage/wire/wave/relief rules (Python+GDScript parity), lean `trench_mission.gd` reusing combat/player/enemy/net helpers, 2 missions, host-authoritative snapshots + protocol v3, ENet smoke | Both missions playable solo + co-op; smoke green | 8-12 days |
+| 7 | WW1 rules/content pivot: delete retired WW2 data/assets/code from working tree (git history/release only, no in-repo archive), add `ww1` eras/weapons/enemies/roles/identity/origins/copy, fresh v3 save schema with hard-reset local profiles, side-selectable contracts/orders, Python/GDScript parity + tests | All existing tests migrated green | 5-8 days |
+| 8 | Trench sector/mission runtime: pure sector phase/barrage/wire/wave/relief rules (Python+GDScript parity), lean `trench_mission.gd` reusing combat/player/enemy/net helpers, 2 missions parameterized by side, host-authoritative snapshots + protocol v3, ENet smoke for both sides | Both missions playable solo + co-op from British or German contract; smoke green | 8-12 days |
 | 9 | UI/orders/copy/audio content: WW1 trench map/orders/kit/copy/loading/onboarding/results, minimal atmospheric UI; CC0 audio catalog bus graph/3D occlusion/zones/surfaces, layered weapons/ambience/UI foley; source/licence manifest | UI flow passes; P0 audio integrated | UI 3-4 days; audio 3-5 weeks |
-| 10 | Slice lock, performance soak, manual QA, docs/site/release: 5-minute live barrage/gas soak at fixed stations, full regression suites/smokes, audio listening + 2-PC LAN + clean install/update + visual/accessibility QA; update CURRENT_STATE/CHANGE_MAP/KNOWN_ISSUES | **Gate 4/5** | 4-8 days |
+| 10 | Slice lock, performance soak, manual QA, docs/site/release: 5-minute live barrage/combat soak at fixed stations (gas deferred), full regression suites/smokes, audio listening + 2-PC LAN + clean install/update + visual/accessibility QA; update CURRENT_STATE/CHANGE_MAP/KNOWN_ISSUES | **Gate 4/5** | 4-8 days |
 
 ### Effort & cost summary
 
@@ -168,22 +194,26 @@ once gates pass.
   one-time spends only with explicit approval: Quaternius Pro/Source ~$10-15,
   weapon pack ~$25-80, commissioned art/audio.
 
-## Open Decisions Table (fill before Step 0 closes)
+## Gate 0 Decisions (Recorded 2026-12-27)
 
-| # | Decision | Spike recommendation | Chosen |
-|---|---|---|---|
-| 1 | Faction/setting & real vs fictional battle name | British/Commonwealth, Ancre sector Sept 1916 | TBD |
-| 2 | Janus framing | Contracted specialist section attached to divisional staff | TBD |
-| 3 | Art bar & authoring capacity (in-house artist, commission, asset purchase) | Grounded realistic PBR with authored modular kits | TBD |
-| 4 | Save migration policy | Deterministic v2->v3 preserving XP/names, regenerate class/kit fields | TBD |
-| 5 | Movement verbs | Contextual vault/ladder; limited sprint; no decorative jump | TBD |
-| 6 | Solo viability | Fully solo-viable with slower generic fallbacks | TBD |
-| 7 | Mission/campaign structure | 2-mission pocket shuffle/orders first, campaign later | TBD |
-| 8 | WW2 content disposition | Archive hidden in repo; keep git/release history | TBD |
-| 9 | Gas/content rating | Decide gas alarms/masks + casualty/gore rating | TBD |
-| 10 | Scope & optional one-time spend | 2-mission slice; $0 unless specific purchase approved | TBD |
-| 11 | Art direction palette/post | Overcast dawn/mist/mud-rain, restrained post | TBD |
-| 12 | Trench traversal/capsule rules | Approve 0.4 m capsule/0.35 m snap/46 deg + ladder/vault assists | TBD |
+These decisions are binding and mirrored in `gate0_decisions` in
+`docs/design/ww1_standards.json`. No TBD decisions remain before the Look-Dev
+Lab.
+
+| # | Decision | Chosen (2026-12-27) |
+|---|---|---|
+| 1 | Faction/setting, side reuse & battle name | British/Commonwealth anchor, fictionalized Ancre sector Sept 1916; **shared map/pocket reusable from either side — contracts accepted from British or German side**; both sides need player kit/side-parameterized missions |
+| 2 | Janus framing | Contracted specialist section attached to divisional staff |
+| 3 | Visual bar & art pipeline | Grounded realistic PBR (Battlefield 1/Verdun-class in-engine fidelity); in-house Blender 4.2 LTS + MPFB2 + CC0 pipeline first, `$0`; no paid packs unless Gate 1 fails and a later purchase is approved |
+| 4 | Existing save policy | **Hard reset local profiles** on WW1 activation: fresh v3 profile; no WW2 XP/roster/identity carried over |
+| 5 | Movement verbs | **Heavy simulation movement:** stamina-limited walk/sprint (sprint disabled while aiming/crouched), slower weapon handling/ADS, contextual vault/ladder/climb/mantle, no decorative jump |
+| 6 | Solo viability | Fully solo-viable by any role with slower generic fallbacks; co-op 1-7 first class |
+| 7 | First slice & mission structure | 2-mission `Juniper Trench` slice (`ww1_over_the_top` assault + `ww1_stand_to` defense) on same 256 m pocket, both sides contractable; campaign later |
+| 8 | WW2 content disposition | **Delete WW2 content** from working tree as WW1 replaces it (no in-repo archive/data/archive/wwii); git history/tags/releases preserve legacy build |
+| 9 | Gas & content rating | **Defer gas alarms/masks/warfare**; first slice is combat-only (barrage, wire, trenches, rifles/MGs/grenades/bayonet) with restrained casualty treatment |
+| 10 | Scope & spend | 2-mission slice; in-house `$0` first; any paid one-time spend requires separate explicit approval |
+| 11 | Art direction palette/post | Grounded realistic overcast Somme dawn/mist/mud-rain, restrained post; validate against reference at Gate 1 |
+| 12 | Trench traversal/capsule | 0.4 m capsule/0.35 m floor snap/46 degree floor max + ladder/vault/climb assists; heavy-simulation stamina/handling tuned in Feel Lab |
 
 ## Top Risks & Mitigations
 

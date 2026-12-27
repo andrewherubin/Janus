@@ -15,10 +15,14 @@ playable solo and over local ENet LAN, but the following gaps are known.
   (`docs/design/NEXT_ERA_CARRYOVER.md`, `WW1_QUALITY_STANDARDS.md`,
   `WW1_VERTICAL_SLICE.md`, `ww1_standards.json`) define the pivot to a realistic
   WW1 Western Front trench-warfare co-op game, but Gate 0 decisions and the
-  Look-Dev Lab have not been started. The shipped WW2 build below is a legacy
-  prototype that does **not** meet the new WW1 visual/audio/performance bar;
-  its procedural maps/characters/weapons and synthetic audio are slated for
-  retirement after the new era passes look-dev gates.
+  Look-Dev Lab are next (Gate 0 decisions recorded 2026-12-27: British/
+  Commonwealth anchor with shared map reusable from either side, in-house
+  Blender-first grounded-realistic pipeline, heavy-simulation movement,
+  solo-viable, 2-mission Juniper Trench slice, delete WW2 content, hard-reset
+  profiles, gas deferred, free local tools approved). The shipped WW2 build
+  below is a legacy prototype that does **not** meet the new WW1 visual/audio/
+  performance bar; its procedural maps/characters/weapons and synthetic audio
+  are slated for deletion as the new era replaces them.
 
 ## Missing or incomplete features
 
