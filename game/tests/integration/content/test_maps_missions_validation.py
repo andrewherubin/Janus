@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from content.loaders import (
     DATA_DIR,
+    LANDMARK_KINDS,
     MissingFileError,
     TerrainHeight,
     ValidationFailedError,
@@ -174,6 +175,58 @@ class TestMapSchemaValidation:
         _map(broken)["hamlets"][0]["yaw"] = "north"
         with pytest.raises(ValidationFailedError):
             validate_maps(broken)
+
+    def test_landmarks_validation(self, real_maps):
+        real_maps["wwii_shared_front"]["landmarks"] = _map(real_maps)["landmarks"][:-1]
+        validate_maps(real_maps)
+        for bad_landmarks in ("bad", ["bad"]):
+            broken = copy.deepcopy(load_json("maps.json", REAL_DIR))
+            _map(broken)["landmarks"] = bad_landmarks
+            with pytest.raises(ValidationFailedError):
+                validate_maps(broken)
+        broken = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        _map(broken)["landmarks"][0]["id"] = ""
+        with pytest.raises(ValidationFailedError):
+            validate_maps(broken)
+        broken = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        _map(broken)["landmarks"][1]["id"] = _map(broken)["landmarks"][0]["id"]
+        with pytest.raises(ValidationFailedError):
+            validate_maps(broken)
+        broken = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        _map(broken)["landmarks"][0]["kind"] = "neon_arcade"
+        with pytest.raises(ValidationFailedError):
+            validate_maps(broken)
+        broken = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        _map(broken)["landmarks"][0]["center"] = [2000.0, 0.0]
+        with pytest.raises(ValidationFailedError):
+            validate_maps(broken)
+        broken = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        _map(broken)["landmarks"][0]["center"] = [0.0]
+        with pytest.raises(ValidationFailedError):
+            validate_maps(broken)
+        broken = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        _map(broken)["landmarks"][0]["yaw"] = "north"
+        with pytest.raises(ValidationFailedError):
+            validate_maps(broken)
+        broken = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        del _map(broken)["landmarks"]
+        validate_maps(broken)
+
+    def test_real_map_landmarks_are_diverse_and_clear_of_water(self, real_maps, real_eras):
+        validate_maps(real_maps, eras=real_eras)
+        landmarks = _map(real_maps)["landmarks"]
+        assert len(landmarks) == 56
+        assert {item["kind"] for item in landmarks} == LANDMARK_KINDS
+        assert len({item["id"] for item in landmarks}) == len(landmarks)
+        pond = _map(real_maps)["water"]["pond"]
+        px, pz = pond["center"]
+        prx, prz = pond["radii"]
+        half = float(_map(real_maps)["half_extent"])
+        for landmark in landmarks:
+            x, z = landmark["center"]
+            assert abs(x) <= half - 2.0 and abs(z) <= half - 2.0
+            # Landmarks stay outside the flooded pond basin.
+            assert ((x - px) / (prx + 2.0)) ** 2 + ((z - pz) / (prz + 2.0)) ** 2 > 1.0
 
     @pytest.mark.parametrize(
         "roads",
