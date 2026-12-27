@@ -166,7 +166,7 @@ Armory, Lobby, Recruit reveal and Results cards:
 - `character_materials_test.gd`, `mercenary_visuals_test.gd`,
   `mission_graphics_test.gd`, `model_assets_test.gd` cover rigged mission
   actors and right-hand weapon mounts.
-- Current combined suite: **429 GDScript tests / 52 files**; Python suite (636 tests)
+- Current combined suite: **443 GDScript tests / 54 files**; Python suite (637 tests)
   includes `origin_era` identity/roster migration tests. Local Forward+
   renders verified all seven source characters, static unarmed showroom
   portraits, and hand-held mission actors.

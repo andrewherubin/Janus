@@ -99,22 +99,39 @@ playable solo and over local ENet LAN, but the following gaps are known.
   installer/updater falls back to the unverified `main` archive with a warning.
   The checked-in `site/Janus-Setup.exe` must be rebuilt whenever
   `tools/installer/Installer.cs` changes (see `docs/RELEASE_CHECKLIST.md`).
-- **Performance/visual QA:** Forward+ presentation, procedural/CC0 PBR assets,
-  2 km elevation terrain (mesh-consistent grounding, water-carve protection,
-  feathered conforming ground/road overlays, merged road meshes with junction
-  caps and rural density detail layers), 41 enterable buildings, weather, and
-  particle/mesh/MultiMesh budgets (<=9000 / graph <=3000) have automated structural
-  tests and local Forward+ probes across all four POIs, but no measured
-  reference-hardware 1080p 60 fps baseline/soak trace exists. Manual visual QA of
-  the 2 km map/POIs at gameplay resolution is still pending; remaining polish
-  limits are feathered overlays rather than a true runtime terrain splat/alpha
-  layer at extreme grazing close-ups, simplified boxy bunker/rail procedural
-  geometry, flat procedural water shading up close, and simplified terrain/field
-  material variation.
-  Menu platform previews render statically with `UPDATE_ONCE` on change and
-  hidden tabs disable preview viewports; reference-GPU menu/loading profiling,
-  manual visual/focus/contrast QA of the new tabs/contracts map/loading,
-  slow-disk timeout and a real 2-PC LAN start through loading remain pending.
+- **Performance/visual QA:** the 2026-12-27 LOD/culling pass adds lightweight
+  low-poly scatter proxies for all 18 CC0 glTF scatter models and hedgerow
+  boundaries (MultiMesh primitive load cut ~50x), building/prop visibility
+  ranges and small-prop shadow culls, distance-gated practical/interior lights,
+  per-site visibility hysteresis (630 m visible / 560 m stream; far sites hide
+  nodes and disable colliders without rebuilding), terrain/overlay/sky shader
+  reductions, SSAO off by default in the mission Environment (project SSAO
+  quality 1; PBR/AO maps carry contact shading), 20 Hz HUD/enemy-rig updates,
+  cached enemy LOS/cover probing, throttled far enemies, lightweight ambient
+  soldiers with 1/frame spawns, and view/proximity-gated `BattlefieldRules`
+  `step_subset` simulation (far/unseen hotspots sleep; deterministic host
+  snapshots stay compatible). Local GTX 1070 Ti Forward+ probes measured
+  ~52M -> ~0.9M MultiMesh primitives/frame; at 1920x1080 windowed live
+  gameplay averaged ~11.5 ms staging (~87 fps), ~9.0 ms crossroads (~111 fps),
+  ~13.1 ms rural (~77 fps), ~17.1 ms close-combat POI center (~59 fps, p95
+  ~24.6 ms under concurrent test load) and ~20 ms at the 40 m overview
+  (~50 fps); the 2560x1440 default fullscreen probe measured ~14-20 ms on
+  typical stations. Map polish also adds mesh-consistent 2 km terrain grounding
+  (water-carve protection), feathered conforming ground/road overlays, merged
+  road meshes with junction caps, rural detail layers and 667 solid colliders /
+  8,567-8,951 MultiMesh instances. **Still pending/open:** manual reference-
+  hardware 1080p soak/visual QA, 40 m downward overview ~50 fps at 1080p,
+  ~0.35 s one-time hitch when a remote POI first streams in full dressing,
+  runtime graphics-quality presets/debug overlay/frame-time CI gate, and visual
+  review of the low-poly scatter/prop silhouettes at gameplay resolution.
+  Remaining polish limits are feathered overlays rather than a true runtime
+  terrain splat/alpha layer at extreme grazing close-ups, simplified boxy
+  bunker/rail geometry, flat procedural water shading up close, and simplified
+  terrain/field material variation. Menu platform previews render statically
+  with `UPDATE_ONCE` on change and hidden tabs disable preview viewports;
+  reference-GPU menu/loading profiling, manual visual/focus/contrast QA of the
+  new tabs/contracts map/loading, slow-disk timeout and a real 2-PC LAN start
+  through loading remain pending.
 - **Save/profile management:** single local profile policy only; atomic
   writes/automatic backup recovery and the in-game `Profile / Saves &
   Diagnostics` screen (paths, load status, backup restore, new/delete profile,

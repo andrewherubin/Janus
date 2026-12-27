@@ -53,12 +53,16 @@ float value_noise3(vec3 p) {
 float fbm(vec3 p) {
 	float value = 0.0;
 	float amp = 0.5;
-	for (int i = 0; i < 4; i++) {
+	for (int i = 0; i < 3; i++) {
 		value += amp * value_noise3(p);
 		p = p * 2.02 + vec3(11.7, 5.3, 7.9);
 		amp *= 0.5;
 	}
 	return value;
+}
+
+float fbm_lite(vec3 p) {
+	return 0.65 * value_noise3(p) + 0.35 * value_noise3(p * 2.02 + vec3(11.7, 5.3, 7.9));
 }
 
 void sky() {
@@ -99,16 +103,15 @@ void sky() {
 		vec3 drift = vec3(TIME * cloud_speed, TIME * cloud_speed * 0.22, TIME * cloud_speed * 0.42);
 		vec3 warp_uv = dir * (cloud_scale * 0.55) + vec3(4.7, 9.1, 2.3) + drift * 0.4;
 		vec3 warp = vec3(
-			fbm(warp_uv),
-			fbm(warp_uv + vec3(13.4, 2.8, 7.1) - drift * 0.25),
+			fbm_lite(warp_uv),
+			fbm_lite(warp_uv + vec3(13.4, 2.8, 7.1) - drift * 0.25),
 			0.5
 		) - 0.5;
 		vec3 shaped = dir * cloud_scale + warp * 0.42;
 		float layer_a = fbm(shaped + drift);
 		float layer_b = fbm(shaped * 1.65 + drift * 1.25 + vec3(3.1, 8.4, 1.7));
 		float layer_c = fbm(shaped * 0.62 + vec3(-drift.x * 0.5, drift.y * 0.35, drift.z * 0.45) + vec3(17.3, 2.2, 9.9));
-		float layer_d = fbm(shaped * 2.75 + drift * 1.6 + vec3(-6.4, 5.7, 2.1));
-		float density = layer_a * 0.46 + layer_b * 0.28 + layer_c * 0.18 + layer_d * 0.08;
+		float density = layer_a * 0.52 + layer_b * 0.30 + layer_c * 0.18;
 
 		float edge = 1.0 - cloud_coverage;
 		float cloud_mask = smoothstep(edge - 0.18, edge + 0.30, density);
