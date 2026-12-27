@@ -113,6 +113,132 @@ func _assert_fits(root: Control, label: String) -> void:
 	assert_less_equal(min_size.y, SAFE_HEIGHT, "%s min height %.1f exceeds safe content height %.1f" % [label, min_size.y, SAFE_HEIGHT])
 
 
+func _visible_text_stats(root: Node, acc: Dictionary) -> void:
+	if root is CanvasItem and not (root as CanvasItem).visible:
+		return
+	var text_value := ""
+	if root is Label:
+		text_value = (root as Label).text
+	elif root is Button:
+		text_value = (root as Button).text
+	var clean := text_value.strip_edges()
+	if clean != "":
+		acc["chars"] = int(acc.get("chars", 0)) + clean.length()
+		acc["words"] = int(acc.get("words", 0)) + clean.split(" ", false).size()
+		for line in clean.split("\n"):
+			acc["max_line"] = maxi(int(acc.get("max_line", 0)), line.length())
+	for child in root.get_children():
+		_visible_text_stats(child, acc)
+
+
+func _assert_text_budget(label: String, root: Node, char_budget: int, word_budget: int, max_line_budget: int = 130) -> void:
+	var acc := {"chars": 0, "words": 0, "max_line": 0}
+	_visible_text_stats(root, acc)
+	assert_less_equal(int(acc["chars"]), char_budget, "%s visible text too dense (%d chars > %d)" % [label, int(acc["chars"]), char_budget])
+	assert_less_equal(int(acc["words"]), word_budget, "%s visible words too dense (%d words > %d)" % [label, int(acc["words"]), word_budget])
+	assert_less_equal(int(acc["max_line"]), max_line_budget, "%s has a long visible line (%d chars > %d)" % [label, int(acc["max_line"]), max_line_budget])
+
+
+func test_atmospheric_shell_and_utility_text_density_budgets() -> void:
+	var boot: Control = (load("res://game/src/ui/boot.tscn") as PackedScene).instantiate() as Control
+	boot.call("_build_ui")
+	_assert_text_budget("boot", boot, 220, 35, 60)
+	boot.free()
+
+	var shell: Control = (load("res://game/src/ui/hub.tscn") as PackedScene).instantiate() as Control
+	shell.call("_ready")
+	var budgets := {
+		"deploy": [430, 85],
+		"mercenaries": [700, 130],
+		"recruit": [700, 130],
+		"contracts": [620, 115],
+		"armory": [760, 145],
+		"multiplayer": [340, 60],
+	}
+	for tab_id in ["deploy", "mercenaries", "recruit", "contracts", "armory", "multiplayer"]:
+		shell.call("_switch_tab", tab_id, false)
+		var budget: Array = budgets[tab_id]
+		_assert_text_budget("hub_%s" % tab_id, shell, int(budget[0]), int(budget[1]))
+	shell.call("_switch_tab", "deploy", false)
+	(shell.find_child("DeployLockButton", true, false) as Button).pressed.emit()
+	(shell.find_child("ContractLockButton", true, false) as Button).pressed.emit()
+	_assert_text_budget("hub_armory_ready", shell, 780, 150)
+	shell.free()
+
+	GameState.active_contract = ContractData.new("wwii_patrol", "wwii", false, 1.0, "wwii_patrol")
+	var loading: Control = (load("res://game/src/ui/loading.tscn") as PackedScene).instantiate() as Control
+	loading.set("handoff_enabled", false)
+	loading.call("_build_ui")
+	_assert_text_budget("loading", loading, 220, 30, 80)
+	loading.free()
+
+	var settings: Control = (load("res://game/src/ui/settings.tscn") as PackedScene).instantiate() as Control
+	settings.call("_ready")
+	_assert_text_budget("settings", settings, 560, 110, 60)
+	settings.free()
+
+	var profile: Control = (load("res://game/src/ui/profile.tscn") as PackedScene).instantiate() as Control
+	profile.call("_ready")
+	_assert_text_budget("profile", profile, 760, 100, 130)
+	profile.free()
+
+	var lobby: Control = (load("res://game/src/ui/lobby.tscn") as PackedScene).instantiate() as Control
+	lobby.call("_ready")
+	_assert_text_budget("lobby", lobby, 200, 40, 60)
+	lobby.free()
+
+	GameState.last_result = "completed"
+	GameState.last_result_cause = ""
+	GameState.objectives.clear()
+	GameState.last_reward_summary = ProgressionRules.apply_mission_rewards(GameState.roster, "completed", 1.0, false, 0)
+	var results: Control = (load("res://game/src/ui/results.tscn") as PackedScene).instantiate() as Control
+	results.call("_ready")
+	_assert_text_budget("results", results, 760, 140, 100)
+	results.free()
+
+	var overlay := OnboardingOverlay.new()
+	overlay.open(true)
+	_assert_text_budget("onboarding", overlay, 240, 35, 120)
+	overlay.free()
+
+
+func test_visual_glyph_swatch_and_meter_helpers() -> void:
+	var glyph := UITheme.make_glyph("deploy", 22.0, UITheme.COLOR_GOLD, 0.9)
+	assert_true(glyph is CommandGlyph)
+	assert_eq(glyph.custom_minimum_size, Vector2(22.0, 22.0))
+	assert_eq(glyph.glyph, "deploy")
+	glyph.set_glyph("skull", UITheme.COLOR_DANGER, 0.7)
+	assert_eq(glyph.glyph, "skull")
+	assert_in_delta(glyph.line_alpha, 0.7, 0.001)
+	glyph.free()
+	for glyph_name in ["rotate", "map", "medic", "ammo", "kit_medic", "kit_radio"]:
+		var g := UITheme.make_glyph(glyph_name, 18.0)
+		assert_eq(g.glyph, glyph_name)
+		g.free()
+
+	var swatch := Button.new()
+	UITheme.style_swatch_button(swatch, UITheme.COLOR_INFO, true)
+	assert_true(bool(swatch.get_meta("swatch_selected")))
+	assert_eq(swatch.get_meta("swatch_color"), UITheme.COLOR_INFO)
+	var swatch_box := swatch.get_theme_stylebox("normal") as StyleBoxFlat
+	assert_eq(swatch_box.border_width_bottom, 3)
+	assert_true(bool(swatch.get_meta("ui_sound_wired", false)))
+	swatch.free()
+
+	var meter := UITheme.make_meter_row("DMG", "35-45", 0.7, UITheme.COLOR_GOLD, 40.0)
+	assert_eq(meter.get_node("MeterValue").text, "35-45")
+	var bar := meter.find_child("MeterBar", true, false) as ProgressBar
+	assert_in_delta(bar.value, 70.0, 0.001)
+	meter.free()
+
+	var pips := UITheme.make_gear_pips(2, 4, UITheme.COLOR_GOLD, 6.0)
+	assert_eq(pips.get_child_count(), 4)
+	assert_eq(pips.get_node("Pip_0").custom_minimum_size, Vector2(6.0, 6.0))
+	pips.free()
+	assert_eq(UITheme.helmet_variant_glyph("netted"), "helmet_netted")
+	assert_eq(UITheme.gear_variant_glyph("medic_satchel"), "kit_medic")
+
+
 func test_backdrop_layers_emblem_and_headless_safe_motion_helpers() -> void:
 	var root := Control.new()
 	UITheme.add_backdrop(root)
@@ -234,6 +360,8 @@ func test_boot_identity_hierarchy_updater_group_and_primary_action() -> void:
 	var tags := boot.find_child("BootTags", true, false) as HBoxContainer
 	assert_is_not_null(tags)
 	assert_greater_equal(tags.get_child_count(), 4)
+	for tag in tags.get_children():
+		assert_true((tag as Control).find_child("Glyph", true, false) is CommandGlyph, "boot tags should be visual glyph badges")
 	var play := boot.find_child("PlayButton", true, false) as Button
 	assert_is_not_null(play)
 	assert_eq(_bg(play), UITheme.COLOR_GOLD)
@@ -259,8 +387,9 @@ func test_boot_identity_hierarchy_updater_group_and_primary_action() -> void:
 	var empty_boot: Control = (load("res://game/src/ui/boot.tscn") as PackedScene).instantiate() as Control
 	empty_boot.call("_build_ui")
 	assert_true((empty_boot.find_child("PlayButton", true, false) as Button).text.contains("START HERE"))
-	assert_true((empty_boot.find_child("StartHint", true, false) as Label).text.contains("START HERE"))
-	assert_true((empty_boot.find_child("BootOperativeSummary", true, false) as Label).text.contains("No active mercenary"))
+	assert_true((empty_boot.find_child("BootEmptyGlyph", true, false) as CommandGlyph).visible)
+	assert_true((empty_boot.find_child("BootOperativeSummary", true, false) as Label).text.contains("NO OPERATIVE"))
+	assert_is_null(empty_boot.find_child("StartHint", true, false))
 	empty_boot.free()
 
 
@@ -276,11 +405,16 @@ func test_shell_command_chrome_tabs_flow_and_empty_deploy_state() -> void:
 	assert_eq(xp_bar.max_value, 150.0)
 	assert_eq(xp_bar.value, 20.0)
 	var active_tab := hub.find_child("Tab_deploy", true, false) as Button
-	assert_eq(_bg(active_tab), UITheme.COLOR_GOLD)
 	var inactive_tab := hub.find_child("Tab_contracts", true, false) as Button
-	assert_ne(_bg(inactive_tab), UITheme.COLOR_GOLD)
+	assert_ne(_bg(active_tab), _bg(inactive_tab))
+	var active_box := active_tab.get_theme_stylebox("normal") as StyleBoxFlat
+	assert_eq(active_box.border_width_bottom, 3, "active tab should carry a brass underline rail")
+	assert_eq(active_box.border_color, UITheme.COLOR_GOLD)
+	assert_is_not_null(active_tab.find_child("ButtonGlyph", true, false))
 	for flow_id in ["FlowStep_Deploy", "FlowStep_Contracts", "FlowStep_Armory"]:
-		assert_is_not_null(hub.find_child(flow_id, true, false))
+		var flow_node := hub.find_child(flow_id, true, false) as PanelContainer
+		assert_is_not_null(flow_node)
+		assert_is_not_null(flow_node.find_child("FlowGlyph", true, false))
 	var empty_panel := hub.find_child("EmptyRosterPanel", true, false) as PanelContainer
 	assert_is_not_null(empty_panel)
 	assert_false(empty_panel.visible)
@@ -289,9 +423,10 @@ func test_shell_command_chrome_tabs_flow_and_empty_deploy_state() -> void:
 	assert_eq(roster_box.get_child_count(), 2)
 	var card0 := roster_box.get_child(0) as Button
 	var card1 := roster_box.get_child(1) as Button
-	assert_greater_equal(card0.custom_minimum_size.y, 40.0)
+	assert_greater_equal(card0.custom_minimum_size.y, 34.0)
 	assert_is_not_null(card0.find_child("CardActiveChip", true, false))
 	assert_is_null(card1.find_child("CardActiveChip", true, false))
+	assert_is_not_null(card0.find_child("Glyph", true, false))
 	var selected_style := card0.get_theme_stylebox("normal") as StyleBoxFlat
 	var idle_style := card1.get_theme_stylebox("normal") as StyleBoxFlat
 	assert_eq(selected_style.border_width_left, 5)
@@ -309,7 +444,7 @@ func test_shell_command_chrome_tabs_flow_and_empty_deploy_state() -> void:
 	assert_true(empty_panel.visible)
 	assert_true((hub.find_child("EmptyRosterLabel", true, false) as Label).visible)
 	assert_true((hub.find_child("DeployLockButton", true, false) as Button).disabled)
-	assert_eq(_chip_text(hub.find_child("CapacityChip", true, false) as PanelContainer), "ROSTER 0 / 3")
+	assert_eq(_chip_text(hub.find_child("CapacityChip", true, false) as PanelContainer), "ROSTER 0/3")
 	_assert_fits(hub.find_child("CommandShellRoot", true, false) as Control, "CommandShellRoot")
 	hub.free()
 
@@ -325,21 +460,23 @@ func test_shell_armory_readiness_checklist_and_empty_gating() -> void:
 	var deploy := shell.find_child("DeployButton", true, false) as Button
 	assert_false(deploy.disabled)
 	assert_eq(_bg(deploy), UITheme.COLOR_GOLD)
-	assert_greater_equal(deploy.custom_minimum_size.y, 46.0)
+	assert_greater_equal(deploy.custom_minimum_size.y, 40.0)
 	var check_panel := shell.find_child("DeployCheckPanel", true, false) as PanelContainer
 	assert_is_not_null(check_panel)
 	assert_eq(_panel_style(check_panel).border_color, UITheme.COLOR_SUCCESS)
-	assert_eq(_chip_text(shell.find_child("ReadinessChip", true, false) as PanelContainer), "READY TO DEPLOY")
-	var row0 := (shell.find_child("RosterBox", true, false) as VBoxContainer).get_child(0) as Button
+	assert_eq(_chip_text(shell.find_child("ReadinessChip", true, false) as PanelContainer), "READY")
+	var row0 := (shell.find_child("RosterBox", true, false) as HBoxContainer).get_child(0) as Button
 	var row0_style := row0.get_theme_stylebox("normal") as StyleBoxFlat
 	assert_eq(row0_style.border_width_left, 5)
 	var target_palette := "khaki" if GameState.roster[0].uniform_palette != "khaki" else "forest"
 	var option := shell.find_child("ArmoryUniformOption_%s" % target_palette, true, false) as Button
 	assert_is_not_null(option)
+	assert_eq(option.get_meta("swatch_color"), IdentityRules.uniform_color(target_palette))
 	option.pressed.emit()
 	assert_eq(GameState.roster[0].uniform_palette, target_palette)
-	var selected_opt_style := option.get_theme_stylebox("normal") as StyleBoxFlat
-	assert_eq(selected_opt_style.border_color, IdentityRules.uniform_color(target_palette))
+	assert_true(bool(option.get_meta("swatch_selected", false)))
+	assert_true((option.find_child("SwatchCheck", true, false) as Control).visible)
+	assert_eq(_chip_text(shell.find_child("ReadinessChip", true, false) as PanelContainer), "READY")
 	# Changing tab away disables preview rendering on the armory bay.
 	var armory_bay := shell.find_child("ArmoryBay", true, false) as PlatformBay
 	var armory_model := armory_bay.get_model()
@@ -359,7 +496,7 @@ func test_shell_armory_readiness_checklist_and_empty_gating() -> void:
 	assert_is_not_null(empty.find_child("EmptyRosterHint", true, false))
 	assert_true((empty.find_child("EquipButton", true, false) as Button).disabled)
 	assert_true((empty.find_child("UnequipButton", true, false) as Button).disabled)
-	assert_eq(_chip_text(empty.find_child("ReadinessChip", true, false) as PanelContainer), "NO MERCENARY")
+	assert_eq(_chip_text(empty.find_child("ReadinessChip", true, false) as PanelContainer), "NO OPERATIVE")
 	var empty_check := empty.find_child("DeployCheckPanel", true, false) as PanelContainer
 	assert_eq(_panel_style(empty_check).border_color, UITheme.COLOR_DANGER)
 	_assert_fits(empty.find_child("Page_armory", true, false) as Control, "ArmoryPage")
@@ -370,13 +507,16 @@ func test_lobby_status_chips_squad_slots_and_copyable_host_address() -> void:
 	var lobby: Control = (load("res://game/src/ui/lobby.tscn") as PackedScene).instantiate() as Control
 	lobby.call("_ready")
 	assert_eq(_chip_text(lobby.find_child("ConnectionChip", true, false) as PanelContainer), "OFFLINE")
-	assert_eq(_chip_text(lobby.find_child("SquadChip", true, false) as PanelContainer), "0 / 7 PLAYERS")
-	assert_true(_chip_text(lobby.find_child("VersionChip", true, false) as PanelContainer).contains("VERSION"))
+	assert_eq(_chip_text(lobby.find_child("SquadChip", true, false) as PanelContainer), "0/7")
+	assert_true(_chip_text(lobby.find_child("VersionChip", true, false) as PanelContainer).begins_with("v"))
 	var host_btn := lobby.find_child("HostButton", true, false) as Button
 	assert_eq(_bg(host_btn), UITheme.COLOR_GOLD)
 	var start_btn := lobby.find_child("StartButton", true, false) as Button
 	assert_true(start_btn.disabled)
 	assert_true((lobby.find_child("DisconnectButton", true, false) as Button).disabled)
+	assert_false((lobby.find_child("ConnectedActions", true, false) as Control).visible)
+	assert_true((lobby.find_child("LobbyIdleHero", true, false) as Control).visible)
+	assert_false((lobby.find_child("LobbyConnectedPanel", true, false) as Control).visible)
 	var info := lobby.find_child("HostAddressInfo", true, false) as LineEdit
 	assert_is_not_null(info)
 	assert_false(info.editable)
@@ -388,8 +528,8 @@ func test_lobby_status_chips_squad_slots_and_copyable_host_address() -> void:
 	assert_is_not_null(copy_btn)
 	lobby.call("_on_copy_host_address")
 	var status := lobby.find_child("LobbyStatus", true, false) as Label
-	assert_true(status.text.contains("Copied host address"))
-	assert_eq(copy_btn.text, "Copied")
+	assert_true(status.text.contains("Copied"))
+	assert_eq(copy_btn.text, "COPIED")
 	var status_row := lobby.find_child("LobbyStatusPanel", true, false) as PanelContainer
 	assert_is_not_null(status_row)
 	_assert_fits(lobby.find_child("LobbyRoot", true, false) as Control, "LobbyRoot")
@@ -411,7 +551,7 @@ func test_results_outcome_banner_meta_chips_and_primary_action_swap() -> void:
 	assert_is_not_null(emblem)
 	assert_eq(emblem.emblem_color, UITheme.COLOR_SUCCESS)
 	assert_true(_chip_text(results.find_child("ContractMetaChip", true, false) as PanelContainer).contains("CONTRACT_0"))
-	assert_true(_chip_text(results.find_child("MissionMetaChip", true, false) as PanelContainer).contains("MISSION:"))
+	assert_false(_chip_text(results.find_child("MissionMetaChip", true, false) as PanelContainer).is_empty())
 	assert_true(_chip_text(results.find_child("EraMetaChip", true, false) as PanelContainer).contains("WWII"))
 	assert_true(_chip_text(results.find_child("RiskMetaChip", true, false) as PanelContainer).contains("STANDARD"))
 	assert_is_not_null(results.find_child("RewardsPanel", true, false))

@@ -494,6 +494,7 @@ func test_results_summary_shows_defense_bonus_truthfully() -> void:
 	results._player_progress_label = Label.new()
 	results._unlocked_specs_label = Label.new()
 	results._refresh_reward_labels(result, GameState.last_reward_summary)
-	assert_true(results._reward_summary_label.text.contains("Defense bonus: +25% mission XP earned."))
+	assert_true(results._reward_summary_label.text.contains("DEF +25%"))
+	assert_true(results._reward_summary_label.text.contains("XP / SURVIVOR"))
 	results.free()
 	_teardown(pair)

@@ -126,9 +126,11 @@ func test_shell_tabs_chrome_flow_indicator_and_deploy_platform() -> void:
 		assert_is_not_null(shell.find_child(utility, true, false), "missing utility/header node %s" % utility)
 	for flow_node in ["FlowStep_Deploy", "FlowStep_Contracts", "FlowStep_Armory"]:
 		assert_is_not_null(shell.find_child(flow_node, true, false), "missing flow indicator %s" % flow_node)
-	assert_true((shell.find_child("FlowStep_Deploy", true, false) as PanelContainer).find_child("ChipLabel", true, false) is Label)
-	assert_true(_chip_text(shell.find_child("FlowStep_Deploy", true, false) as PanelContainer).contains("NOW"))
-	assert_eq(_chip_text(shell.find_child("CapacityChip", true, false) as PanelContainer), "ROSTER 2 / 3")
+	var deploy_flow := shell.find_child("FlowStep_Deploy", true, false) as PanelContainer
+	assert_true(deploy_flow.find_child("ChipLabel", true, false) is Label)
+	assert_eq(str(deploy_flow.get_meta("flow_state", "")), "current")
+	assert_eq(_chip_text(shell.find_child("CapacityChip", true, false) as PanelContainer), "ROSTER 2/3")
+	assert_true((shell.find_child("PlayerLevelChip", true, false) as PanelContainer).find_child("ChipLabel", true, false) is Label)
 
 	var active_bay := shell.find_child("DeployActiveBay", true, false) as PlatformBay
 	assert_is_not_null(active_bay)
@@ -155,16 +157,19 @@ func test_shell_tabs_chrome_flow_indicator_and_deploy_platform() -> void:
 	assert_eq(squad_grid.get_child_count(), 6)
 	var open_bay := squad_grid.get_child(0) as PlatformBay
 	assert_true(open_bay.is_open_slot())
-	assert_true((open_bay.find_child("BayName", true, false) as Label).text.contains("OPEN SLOT"))
+	assert_true((open_bay.find_child("BayCompactGlyph", true, false) as CommandGlyph).visible)
+	assert_false((open_bay.find_child("BayName", true, false) as Label).visible)
+	assert_eq(open_bay.tooltip_text, "Open LAN slot")
 	var squad_summary := shell.find_child("DeploySquadSummary", true, false) as Label
-	assert_true(squad_summary.text.contains("No LAN session"))
+	assert_true(squad_summary.text.contains("OFFLINE"))
 
 	open_bay.pressed.emit()
 	assert_eq(shell.get("_active_tab"), "multiplayer")
 	assert_is_not_null(shell.find_child("HostButton", true, false))
 	assert_is_not_null(shell.find_child("JoinButton", true, false))
 	assert_is_not_null(shell.find_child("CopyHostAddressButton", true, false))
-	assert_is_not_null(shell.find_child("LobbySteps", true, false))
+	assert_is_not_null(shell.find_child("LobbyIdleHero", true, false))
+	assert_is_not_null(shell.find_child("LobbyConnectedPanel", true, false))
 
 	# Hidden tabs should not keep rendering their previews.
 	_switch(shell, "deploy")
@@ -181,6 +186,7 @@ func test_shell_deploy_empty_roster_live_squad_bays_and_lock_flow() -> void:
 	var lock_btn := shell.find_child("DeployLockButton", true, false) as Button
 	assert_true(lock_btn.disabled)
 	assert_true((shell.find_child("EmptyRosterLabel", true, false) as Label).visible)
+	assert_true((shell.find_child("EmptyRosterLabel", true, false) as Label).text.contains("NO OPERATIVE"))
 	assert_true((shell.find_child("EmptyRosterPanel", true, false) as PanelContainer).visible)
 	var recruit_btn := shell.find_child("DeployRecruitButton", true, false) as Button
 	recruit_btn.pressed.emit()
@@ -208,10 +214,10 @@ func test_shell_deploy_empty_roster_live_squad_bays_and_lock_flow() -> void:
 	var first_bay := squad_grid.get_child(0) as PlatformBay
 	assert_eq((first_bay.find_child("BayName", true, false) as Label).text, "SmokeClient")
 	var first_status := first_bay.find_child("BayStatusChip", true, false) as PanelContainer
-	assert_eq((first_status.find_child("ChipLabel", true, false) as Label).text, "WAITING")
+	assert_eq((first_status.find_child("ChipLabel", true, false) as Label).text, "WAIT")
 	var second_bay := squad_grid.get_child(1) as PlatformBay
 	assert_eq((second_bay.find_child("BayName", true, false) as Label).text, "SmokeClient2")
-	assert_true((live_shell.find_child("DeploySquadSummary", true, false) as Label).text.contains("3 / 7 players"))
+	assert_true((live_shell.find_child("DeploySquadSummary", true, false) as Label).text.contains("3 / 7 LAN"))
 	SessionNet.players = saved_session_players
 	SessionNet.is_host = saved_is_host
 	live_shell.free()
@@ -223,8 +229,8 @@ func test_shell_deploy_empty_roster_live_squad_bays_and_lock_flow() -> void:
 	assert_eq(flow_shell.get("_active_tab"), "contracts")
 	assert_eq(str(flow_shell.get("_locked_merc_uuid")), GameState.roster[0].merc_uuid)
 	var flow_merc := flow_shell.find_child("FlowStep_Deploy", true, false) as PanelContainer
-	assert_true(_chip_text(flow_merc).contains("OK"))
-	assert_true(_chip_text(flow_shell.find_child("FlowStep_Contracts", true, false) as PanelContainer).contains("NOW"))
+	assert_eq(str(flow_merc.get_meta("flow_state", "")), "done")
+	assert_eq(str((flow_shell.find_child("FlowStep_Contracts", true, false) as PanelContainer).get_meta("flow_state", "")), "current")
 	var lock_contract := flow_shell.find_child("ContractLockButton", true, false) as Button
 	assert_false(lock_contract.disabled)
 	lock_contract.pressed.emit()
@@ -233,7 +239,7 @@ func test_shell_deploy_empty_roster_live_squad_bays_and_lock_flow() -> void:
 	var deploy_btn := flow_shell.find_child("DeployButton", true, false) as Button
 	assert_false(deploy_btn.disabled)
 	assert_eq(deploy_btn.text, "LOCK IN & DEPLOY")
-	assert_eq(_chip_text(flow_shell.find_child("ReadinessChip", true, false) as PanelContainer), "READY TO DEPLOY")
+	assert_eq(_chip_text(flow_shell.find_child("ReadinessChip", true, false) as PanelContainer), "READY")
 	deploy_btn.pressed.emit()
 	assert_true(GameState.mission_started)
 	assert_eq(str(flow_shell.get_meta("last_scene_target", "")), "res://game/src/ui/loading.tscn")
@@ -256,22 +262,23 @@ func test_shell_mercenaries_lineup_details_customization_and_make_active() -> vo
 	assert_is_not_null(preview0)
 	assert_true(preview0.is_using_rigged_models())
 	assert_eq(preview0.get_viewport_node().render_target_update_mode, SubViewport.UPDATE_ONCE)
-	assert_true((shell.find_child("MercDepthNote", true, false) as Label).text.contains("EARLY BUILD DEPTH"))
+	assert_true((shell.find_child("MercDepthNote", true, false) as Label).text.contains("EARLY BUILD"))
 
 	bay1.pressed.emit()
 	var detail_name := shell.find_child("MercDetailName", true, false) as Label
 	assert_eq(detail_name.text, GameState.roster[1].display_name())
 	var detail := shell.find_child("MercDetailLabel", true, false) as Label
-	assert_true(detail.text.contains(IdentityRules.role_title(GameState.roster[1].class_type)))
+	assert_true(detail.text.contains("ORIGIN"))
 	assert_true(detail.text.contains(IdentityRules.origin_label(GameState.roster[1].origin)))
-	assert_true(detail.text.contains("Permadeath") or detail.text.contains("permadeath"))
+	assert_true(detail.text.contains("PERMADEATH"))
 	assert_true(detail.text.contains(".45 ACP Pistol"))
-	assert_true(detail.text.contains("Specializations:"))
+	assert_true(detail.text.contains("SPECS"))
+	assert_true(detail.tooltip_text.contains(GameState.roster[1].background))
 	var active_btn := shell.find_child("MakeActiveButton", true, false) as Button
 	assert_false(active_btn.disabled)
 	active_btn.pressed.emit()
 	assert_eq(GameState.selected_merc_uuid, GameState.roster[1].merc_uuid)
-	assert_true((shell.find_child("MercCustomizeFeedback", true, false) as Label).text.contains("Active mercenary set"))
+	assert_true((shell.find_child("MercCustomizeFeedback", true, false) as Label).text.contains("ACTIVE"))
 
 	# Customize uniform, helmet and class kit options; persists through save.
 	var target_palette := "khaki" if GameState.roster[1].uniform_palette != "khaki" else "forest"
@@ -287,7 +294,7 @@ func test_shell_mercenaries_lineup_details_customization_and_make_active() -> vo
 	(shell.find_child("MercGearOption_%s" % target_gear, true, false) as Button).pressed.emit()
 	assert_eq(GameState.roster[1].gear_variant, target_gear)
 	var feedback := shell.find_child("MercCustomizeFeedback", true, false) as Label
-	assert_true(feedback.text.contains("Appearance updated and saved"))
+	assert_true(feedback.text.contains("SAVED"))
 	var persisted: Dictionary = GameState.save_service.load_profile()
 	var roster_data: Array = (persisted.get("profile", {}) as Dictionary).get("roster", [])
 	var persisted_second: Dictionary = roster_data[1]
@@ -326,8 +333,10 @@ func test_shell_recruit_three_candidates_pick_one_cap_and_refresh() -> void:
 	assert_eq(detail_name.text, GameState.recruit_candidates[1].display_name())
 	var detail := shell.find_child("RecruitDetailLabel", true, false) as Label
 	assert_true(detail.text.contains(IdentityRules.role_title(GameState.recruit_candidates[1].class_type)))
-	assert_true(detail.text.contains("Signing fee: none"))
-	assert_true(detail.text.contains("Look:"))
+	assert_true(detail.text.contains("SIGNING FEE  NONE"))
+	assert_true(detail.text.contains("LOOK"))
+	var stats_box := shell.find_child("RecruitStatsBox", true, false) as VBoxContainer
+	assert_eq(stats_box.get_child_count(), 4)
 	var sign_btn := shell.find_child("SignRecruitButton", true, false) as Button
 	assert_false(sign_btn.disabled)
 	assert_eq(sign_btn.text, "SIGN RECRUIT")
@@ -343,11 +352,10 @@ func test_shell_recruit_three_candidates_pick_one_cap_and_refresh() -> void:
 		assert_ne(candidate.merc_uuid, candidate_uuids[1])
 		assert_false(candidate_names.has(candidate.name) and candidate.name == str(GameState.roster[2].name))
 	var feedback := shell.find_child("RecruitFeedback", true, false) as Label
-	assert_true(feedback.text.contains("Signed"))
-	assert_true(feedback.text.contains("Roster 3 / 3"))
+	assert_true(feedback.text.contains("SIGNED"))
 	assert_true(sign_btn.disabled)
-	assert_eq(sign_btn.text, "ROSTER FULL (3 / 3)")
-	assert_true((shell.find_child("RecruitRosterNote", true, false) as Label).text.contains("Roster full"))
+	assert_eq(sign_btn.text, "ROSTER FULL · 3/3")
+	assert_true((shell.find_child("RecruitRosterNote", true, false) as Label).text.contains("ROSTER FULL"))
 	var refresh_btn := shell.find_child("RefreshRecruitsButton", true, false) as Button
 	var before_refresh: Array[String] = []
 	for c in GameState.recruit_candidates:
@@ -359,7 +367,7 @@ func test_shell_recruit_three_candidates_pick_one_cap_and_refresh() -> void:
 			changed = true
 	assert_true(changed, "refresh should post a fresh candidate pool")
 	assert_eq(GameState.recruit_candidates.size(), 3)
-	assert_true((shell.find_child("RecruitFeedback", true, false) as Label).text.contains("refreshed"))
+	assert_true((shell.find_child("RecruitFeedback", true, false) as Label).text.contains("REFRESHED"))
 	shell.free()
 
 
@@ -369,7 +377,7 @@ func test_shell_contracts_map_pins_hidden_reveal_and_lock_validation() -> void:
 	_switch(shell, "contracts")
 	var lock_contract := shell.find_child("ContractLockButton", true, false) as Button
 	assert_true(lock_contract.disabled)
-	assert_true((shell.find_child("ContractLockHint", true, false) as Label).text.contains("Lock in a mercenary"))
+	assert_true((shell.find_child("ContractLockHint", true, false) as Label).text.contains("LOCK MERC"))
 
 	# Lock in a mercenary and inspect the map/contracts page.
 	_switch(shell, "deploy")
@@ -403,21 +411,26 @@ func test_shell_contracts_map_pins_hidden_reveal_and_lock_validation() -> void:
 	var content := ContentService.new()
 	var mission := content.get_mission(selected_contract.mission_id)
 	assert_false(mission.is_empty())
-	var detail := shell.find_child("ContractDetailLabel", true, false) as Label
-	assert_true(detail.text.contains(str(mission.get("name", ""))))
-	assert_true(detail.text.contains(str(mission.get("setting", ""))))
-	assert_true(detail.text.contains("JUNE 1944"))
-	assert_true(detail.text.contains("Weather:"))
-	assert_true(detail.text.contains("Risk:"))
-	assert_true(detail.text.contains("Reward:"))
-	assert_true(detail.text.contains("Objectives:"))
-	assert_true(detail.text.contains("Enemy forces:"))
-	assert_true(detail.text.contains("Active merc:"))
+	var detail_title := shell.find_child("ContractDetailTitle", true, false) as Label
+	assert_true(detail_title.text.contains(str(mission.get("name", ""))))
+	assert_true(detail_title.tooltip_text.contains(str(mission.get("setting", ""))))
+	var detail_meta := shell.find_child("ContractDetailMeta", true, false) as Label
+	assert_true(detail_meta.text.contains("JUNE 1944"))
+	assert_true(detail_meta.text.contains(StrategicMapRules.weather_label(str(mission.get("weather", "")))))
+	assert_true(detail_meta.text.contains(StrategicMapRules.time_label(str(mission.get("time_of_day", "")))))
+	var risk_chip := shell.find_child("ContractRiskChip", true, false) as PanelContainer
+	var reward_chip := shell.find_child("ContractRewardChip", true, false) as PanelContainer
+	assert_eq(_chip_text(risk_chip), ContractRules.risk_label(selected_contract))
+	assert_eq(_chip_text(reward_chip), ContractRules.reward_label(selected_contract))
+	var objectives_box := shell.find_child("ContractObjectives", true, false) as HBoxContainer
+	assert_greater(objectives_box.get_child_count(), 0)
+	assert_true((shell.find_child("ContractEnemyLabel", true, false) as Label).text.contains("ENEMY"))
+	assert_true((shell.find_child("ContractEnemyLabel", true, false) as Label).text.length() > 8)
+	assert_true((shell.find_child("ContractMercLabel", true, false) as Label).text.contains(GameState.get_active_merc().display_name()))
 	var cards_box := shell.find_child("ContractCards", true, false) as HBoxContainer
 	assert_eq(cards_box.get_child_count(), contracts.size())
 	var selected_card := cards_box.get_child(target_index) as Button
-	assert_true(selected_card.text.contains("[SELECTED]"))
-	assert_true(selected_card.text.contains(str(mission.get("name", ""))))
+	assert_true(selected_card.text.contains(ContractRules.risk_label(selected_contract)))
 	# Any unrevealed contracts still mask difficulty and reward.
 	for i in range(contracts.size()):
 		if i == target_index:
@@ -425,10 +438,10 @@ func test_shell_contracts_map_pins_hidden_reveal_and_lock_validation() -> void:
 		var c: ContractData = contracts[i]
 		if c.difficulty_hidden:
 			assert_eq(ContractRules.risk_label(c), "???")
-			assert_true((cards_box.get_child(i) as Button).text.contains("RISK ???"))
+			assert_true((cards_box.get_child(i) as Button).text.contains("???"))
 		if c.reward_hidden:
 			assert_eq(ContractRules.reward_label(c), "???")
-			assert_true((cards_box.get_child(i) as Button).text.contains("REWARD ???"))
+			assert_true((cards_box.get_child(i) as Button).text.contains("???"))
 
 	# Refresh rolls a fresh offering and clears any lock state.
 	var refresh := shell.find_child("RefreshContractsButton", true, false) as Button
@@ -448,19 +461,19 @@ func test_shell_armory_loadout_customization_readiness_and_empty_gating() -> voi
 	_switch(shell, "armory")
 	var deploy := shell.find_child("DeployButton", true, false) as Button
 	assert_true(deploy.disabled)
-	assert_eq(deploy.text, "LOCK IN ON DEPLOY")
-	assert_eq(_chip_text(shell.find_child("ReadinessChip", true, false) as PanelContainer), "LOCK IN MERCENARY")
-	var checklist := shell.find_child("DeployChecklist", true, false) as Label
-	assert_true(checklist.text.contains("DEPLOYMENT CHECK"))
-	assert_true(checklist.text.contains("[--] Mercenary not locked"))
-	assert_true(checklist.text.contains("[--] Contract"))
+	assert_eq(deploy.text, "LOCK MERC ON DEPLOY")
+	assert_eq(_chip_text(shell.find_child("ReadinessChip", true, false) as PanelContainer), "LOCK MERCENARY")
+	var checklist := shell.find_child("DeployChecklist", true, false) as VBoxContainer
+	assert_eq(checklist.get_child_count(), 3)
+	assert_true((checklist.get_node("CheckMerc/CheckLabel") as Label).text.contains("UNLOCKED"))
+	assert_true((checklist.get_node("CheckContract/CheckLabel") as Label).text.contains("NONE"))
 	# Selecting a roster row relocks the merc; then contract still needed.
-	var roster_box := shell.find_child("RosterBox", true, false) as VBoxContainer
+	var roster_box := shell.find_child("RosterBox", true, false) as HBoxContainer
 	assert_eq(roster_box.get_child_count(), 2)
 	(roster_box.get_child(1) as Button).pressed.emit()
 	assert_eq(GameState.selected_merc_uuid, GameState.roster[1].merc_uuid)
-	assert_eq(_chip_text(shell.find_child("ReadinessChip", true, false) as PanelContainer), "LOCK IN CONTRACT")
-	assert_eq(deploy.text, "LOCK IN ON CONTRACTS")
+	assert_eq(_chip_text(shell.find_child("ReadinessChip", true, false) as PanelContainer), "LOCK CONTRACT")
+	assert_eq(deploy.text, "LOCK CONTRACT ON CONTRACTS")
 
 	# Full flow to Ready.
 	_lock_merc_and_contract(shell)
@@ -473,34 +486,39 @@ func test_shell_armory_loadout_customization_readiness_and_empty_gating() -> voi
 	assert_true(bay_model.is_using_rigged_models())
 	assert_eq(bay_model.get_viewport_node().render_target_update_mode, SubViewport.UPDATE_ONCE)
 	assert_is_null(bay_model.get_model_root().find_child("Gun*", true, true))
+	var active_content := ContentService.new()
+	var active_weapon := active_content.get_weapon_for_class(GameState.get_active_merc().class_type)
+	var active_weapon_name := str(active_weapon.get("name", ""))
 	var loadout_label := shell.find_child("LoadoutLabel", true, false) as Label
 	assert_true(loadout_label.text.contains(GameState.get_active_merc().display_name()))
+	assert_true(loadout_label.text.contains(active_weapon_name))
+	assert_true((shell.find_child("ArmoryWeaponLabel", true, false) as Label).text.contains(active_weapon_name.to_upper()))
 
 	var equip := shell.find_child("EquipButton", true, false) as Button
 	var unequip := shell.find_child("UnequipButton", true, false) as Button
 	var feedback := shell.find_child("LoadoutFeedback", true, false) as Label
 	equip.pressed.emit()
 	assert_eq(GameState.get_active_merc().equipment.size(), 1)
-	assert_true(feedback.text.contains("Equipped"))
+	assert_true(feedback.text.contains("EQUIPPED"))
 	equip.pressed.emit()
 	assert_eq(GameState.get_active_merc().equipment.size(), 1)
-	assert_true(feedback.text.contains("already equipped"))
+	assert_true(feedback.text.contains("ALREADY EQUIPPED"))
 	unequip.pressed.emit()
 	assert_eq(GameState.get_active_merc().equipment.size(), 0)
-	assert_true(feedback.text.contains("Unequipped"))
+	assert_true(feedback.text.contains("CLEARED"))
 	equip.pressed.emit()
-	assert_true(checklist.text.contains("[OK] Mercenary locked"))
-	assert_true(checklist.text.contains("[OK] Contract locked"))
-	assert_true(checklist.text.contains("[OK] Gear slots: 1"))
-	assert_true((shell.find_child("ContractDetailLabel", true, false) as Label).text.contains("Mission:"))
-	assert_true((shell.find_child("ContractDetailLabel", true, false) as Label).text.contains("Enemy forces:"))
+	assert_true((shell.find_child("DeployChecklist", true, false).get_node("CheckMerc/CheckLabel") as Label).text.contains("LOCKED"))
+	assert_true((shell.find_child("DeployChecklist", true, false).get_node("CheckContract/CheckLabel") as Label).text.contains("LOCKED"))
+	assert_true((shell.find_child("DeployChecklist", true, false).get_node("CheckGear/CheckLabel") as Label).text.contains("1/%d" % RosterRules.get_class_capacity(GameState.get_active_merc().class_type)))
+	assert_false((shell.find_child("ArmoryContractTitle", true, false) as Label).text.is_empty())
+	assert_true((shell.find_child("ArmoryContractDetail", true, false) as Label).text.contains("ENEMY"))
 
 	var target_palette := "sand" if GameState.get_active_merc().uniform_palette != "sand" else "slate"
 	(shell.find_child("ArmoryUniformOption_%s" % target_palette, true, false) as Button).pressed.emit()
 	assert_eq(GameState.get_active_merc().uniform_palette, target_palette)
-	assert_true((shell.find_child("ArmoryAppearanceFeedback", true, false) as Label).text.contains("Appearance updated"))
+	assert_true((shell.find_child("ArmoryAppearanceFeedback", true, false) as Label).text.contains("SAVED"))
 	assert_true((shell.find_child("ArmoryAppearanceSummary", true, false) as Label).text.contains("uniform"))
-	assert_eq(_chip_text(shell.find_child("ReadinessChip", true, false) as PanelContainer), "READY TO DEPLOY")
+	assert_eq(_chip_text(shell.find_child("ReadinessChip", true, false) as PanelContainer), "READY")
 	assert_false(deploy.disabled)
 	deploy.pressed.emit()
 	assert_true(GameState.mission_started)
@@ -519,15 +537,15 @@ func test_shell_armory_loadout_customization_readiness_and_empty_gating() -> voi
 	assert_is_not_null(empty_shell.find_child("EmptyRosterHint", true, false))
 	assert_true((empty_shell.find_child("EquipButton", true, false) as Button).disabled)
 	assert_true((empty_shell.find_child("UnequipButton", true, false) as Button).disabled)
-	assert_eq(_chip_text(empty_shell.find_child("ReadinessChip", true, false) as PanelContainer), "NO MERCENARY")
-	assert_true((empty_shell.find_child("DeployChecklist", true, false) as Label).text.contains("[--] Active merc"))
-	assert_true((empty_shell.find_child("ContractDetailLabel", true, false) as Label).text.contains("No contract locked in"))
+	assert_eq(_chip_text(empty_shell.find_child("ReadinessChip", true, false) as PanelContainer), "NO OPERATIVE")
+	assert_true((empty_shell.find_child("DeployChecklist", true, false).get_node("CheckMerc/CheckLabel") as Label).text.contains("NONE"))
+	assert_true((empty_shell.find_child("ArmoryContractTitle", true, false) as Label).text.contains("NO CONTRACT"))
 	empty_shell.call("_equip_selected")
-	assert_eq((empty_shell.find_child("LoadoutFeedback", true, false) as Label).text, "No mercenary selected.")
+	assert_eq((empty_shell.find_child("LoadoutFeedback", true, false) as Label).text, "NO OPERATIVE")
 	empty_shell.call("_unequip_selected")
-	assert_eq((empty_shell.find_child("LoadoutFeedback", true, false) as Label).text, "No mercenary selected.")
+	assert_eq((empty_shell.find_child("LoadoutFeedback", true, false) as Label).text, "NO OPERATIVE")
 	empty_shell.call("_deploy_selected")
-	assert_true((empty_shell.find_child("ContractStatus", true, false) as Label).text.contains("Recruit a mercenary before deploying."))
+	assert_true((empty_shell.find_child("ContractStatus", true, false) as Label).text.contains("RECRUIT FIRST"))
 	empty_shell.free()
 
 
@@ -538,10 +556,9 @@ func test_shell_player_progress_and_specialization_views() -> void:
 	GameState.roster[0].level = 5
 	GameState.roster[0].xp = 812
 	var shell := _make_shell()
-	assert_eq(_chip_text(shell.find_child("PlayerLevelChip", true, false) as PanelContainer), "PLAYER LV 2")
+	assert_eq(_chip_text(shell.find_child("PlayerLevelChip", true, false) as PanelContainer), "LV 2")
 	var progress := shell.find_child("PlayerProgressLabel", true, false) as Label
-	assert_true(progress.text.contains("Player XP: 120"))
-	assert_true(progress.text.contains("20 / 150 to next level"))
+	assert_true(progress.text.contains("20/150"))
 	var xp_bar := shell.find_child("PlayerXpBar", true, false) as ProgressBar
 	assert_eq(xp_bar.max_value, 150.0)
 	assert_eq(xp_bar.value, 20.0)
@@ -553,21 +570,23 @@ func test_shell_player_progress_and_specialization_views() -> void:
 	(bays_row.get_child(0) as PlatformBay).pressed.emit()
 	var detail := shell.find_child("MercDetailLabel", true, false) as Label
 	assert_true(detail.text.contains("Shield Mastery"))
-	assert_true(detail.text.contains("+5% mission XP"))
-	assert_true(detail.text.contains("Weapon Specialist at Lv 10"))
+	assert_true(detail.text.contains("+5%"))
+	assert_true(detail.tooltip_text.contains("Weapon Specialist"))
 	GameState.player_xp = 260
 	GameState.player_level = 3
 	shell.call("_refresh_chrome")
-	assert_eq(_chip_text(shell.find_child("PlayerLevelChip", true, false) as PanelContainer), "PLAYER LV 3")
-	assert_true(progress.text.contains("Player XP: 260"))
+	assert_eq(_chip_text(shell.find_child("PlayerLevelChip", true, false) as PanelContainer), "LV 3")
+	assert_true(progress.text.contains("XP"))
 	_switch(shell, "armory")
 	var loadout := shell.find_child("LoadoutLabel", true, false) as Label
 	GameState.roster[0].level = 10
 	GameState.roster[0].xp = 7500
 	shell.call("_refresh_active_page")
 	loadout = shell.find_child("LoadoutLabel", true, false) as Label
-	assert_true(loadout.text.contains("Specs: Shield Mastery, Weapon Specialist"))
-	assert_true(loadout.text.contains("+15% XP"))
+	assert_true(loadout.text.contains("HP"))
+	assert_true(loadout.text.contains("KIT"))
+	assert_true(loadout.tooltip_text.contains("Shield Mastery, Weapon Specialist"))
+	assert_true(loadout.tooltip_text.contains("+15%"))
 	shell.free()
 
 
@@ -590,8 +609,12 @@ func test_lobby_builds_themed_ui_and_active_merc_preview() -> void:
 	var summary := lobby.find_child("ActiveMercSummary", true, false) as Label
 	assert_true(summary.text.contains(GameState.get_active_merc().display_name()))
 	var players_label := lobby.find_child("PlayersLabel", true, false) as Label
-	assert_true(players_label.text.contains("Version:"))
+	assert_true(players_label.text.contains("OFFLINE"))
 	assert_true((lobby.find_child("LobbyStatus", true, false) as Label).text != "")
+	assert_is_not_null(lobby.find_child("LobbyIdleHero", true, false))
+	assert_false((lobby.find_child("HostAddressPanel", true, false) as Control).visible)
+	assert_is_not_null(lobby.find_child("HostAddressInfo", true, false))
+	assert_false((lobby.find_child("LobbyContractPanel", true, false) as Control).visible)
 	lobby.free()
 
 
@@ -603,7 +626,7 @@ func test_results_builds_debrief_and_3d_manifest_for_outcomes() -> void:
 	assert_is_not_null(results.theme)
 	assert_is_not_null(results.find_child("Backdrop", true, false))
 	assert_eq((results.find_child("Title", true, false) as Label).text, "MISSION COMPLETE")
-	assert_true((results.find_child("ResultSummary", true, false) as Label).text.contains("COMPLETED"))
+	assert_true((results.find_child("ResultSummary", true, false) as Label).text.contains("CAUSE"))
 	var chip := results.find_child("ResultChip", true, false) as PanelContainer
 	assert_eq(_chip_text(chip), "COMPLETED")
 	var manifest := results.find_child("RosterManifest", true, false) as VBoxContainer
@@ -615,7 +638,7 @@ func test_results_builds_debrief_and_3d_manifest_for_outcomes() -> void:
 	assert_eq(card_preview.get_merc(), GameState.roster[0])
 	var deploy_again := results.find_child("DeployAgainButton", true, false) as Button
 	assert_false(deploy_again.disabled)
-	assert_true((results.find_child("NextStepLabel", true, false) as Label).text.contains("NEXT STEP"))
+	assert_false((results.find_child("NextStepLabel", true, false) as Label).visible)
 	var back_btn := results.find_child("ReturnToHubButton", true, false) as Button
 	back_btn.pressed.emit()
 	assert_eq(str(results.get_meta("last_scene_target", "")), "res://game/src/ui/hub.tscn")
@@ -636,7 +659,7 @@ func test_results_builds_debrief_and_3d_manifest_for_outcomes() -> void:
 	assert_is_not_null(failed.find_child("EmptyManifestLabel", true, false))
 	var failed_deploy := failed.find_child("DeployAgainButton", true, false) as Button
 	assert_true(failed_deploy.disabled)
-	assert_true((failed.find_child("NextStepLabel", true, false) as Label).text.contains("recruit"))
+	assert_true((failed.find_child("NextStepLabel", true, false) as Label).text.contains("RECRUIT"))
 	failed.free()
 
 
@@ -652,7 +675,7 @@ func test_settings_builds_controls_and_saves_preferences() -> void:
 	var slider := settings.find_child("SensitivitySlider", true, false) as HSlider
 	slider.value = 1.5
 	settings.call("_on_sensitivity_changed", 1.5)
-	assert_eq(sens_label.text, "Mouse sensitivity: 1.50")
+	assert_eq(sens_label.text, "Sensitivity 1.50")
 	var status := settings.find_child("SettingsStatus", true, false) as Label
 	assert_true(status.text.contains("not saved yet"))
 	var fullscreen := settings.find_child("FullscreenToggle", true, false) as CheckButton
@@ -703,7 +726,7 @@ func test_boot_layout_uses_theme_and_mentions_active_operative() -> void:
 	var empty_preview := empty_boot.find_child("BootModelPreview", true, false) as MercenaryModelPreview
 	assert_false(empty_preview.visible)
 	var empty_summary := empty_boot.find_child("BootOperativeSummary", true, false) as Label
-	assert_true(empty_summary.text.contains("No active mercenary"))
+	assert_true(empty_summary.text.contains("NO OPERATIVE"))
 	empty_boot.free()
 
 
@@ -730,29 +753,32 @@ func test_results_shows_rewards_player_progression_and_specialization_unlock() -
 	results.call("_ready")
 	assert_eq((results.find_child("Title", true, false) as Label).text, "MISSION COMPLETE")
 	var summary_label := results.find_child("ResultSummary", true, false) as Label
-	assert_true(summary_label.text.contains("Result: COMPLETED"))
+	assert_true(summary_label.text.contains("CAUSE"))
+	assert_true(summary_label.text.contains("OBJECTIVES"))
 	var rewards_label := results.find_child("RewardSummaryLabel", true, false) as Label
 	assert_is_not_null(rewards_label)
-	assert_true(rewards_label.text.contains("120 base XP per extracted survivor"))
-	assert_true(rewards_label.text.contains("Squad XP gained: 120"))
-	assert_true(rewards_label.text.contains("Player XP gained: 60"))
+	assert_true(rewards_label.text.contains("120 XP / SURVIVOR"))
+	assert_true(rewards_label.text.contains("SQUAD +120"))
+	assert_true(rewards_label.text.contains("PLAYER +60"))
+	assert_true(rewards_label.tooltip_text.contains("EXTRACTION FACTOR"))
 	var player_label := results.find_child("PlayerProgressLabel", true, false) as Label
 	assert_is_not_null(player_label)
-	assert_true(player_label.text.contains("Player Level 1 -> 2 (LEVEL UP!)"))
-	assert_true(player_label.text.contains("Player XP 60 -> 120 (+60)"))
+	assert_true(player_label.text.contains("LV 1 → 2"))
+	assert_true(player_label.text.contains("LEVEL UP"))
+	assert_true(player_label.text.contains("+60 XP"))
 	var unlocks_label := results.find_child("UnlockedSpecializationsLabel", true, false) as Label
 	assert_is_not_null(unlocks_label)
 	assert_true(unlocks_label.text.contains("Shield Mastery (+5% mission XP)"))
 	assert_true(unlocks_label.text.contains("Ada Falk"))
 	var reward_row := results.find_child("ManifestReward_reward-merc", true, false) as Label
 	assert_is_not_null(reward_row)
-	assert_true(reward_row.text.contains("Reward: +120 XP"))
-	assert_true(reward_row.text.contains("Lv 4 -> 5"))
-	assert_true(reward_row.text.contains("LEVEL UP!"))
-	assert_true(reward_row.text.contains("Unlocked: Shield Mastery (+5% mission XP)"))
+	assert_true(reward_row.text.contains("+120 XP"))
+	assert_true(reward_row.text.contains("LV 4→5"))
+	assert_true(reward_row.text.contains("LEVEL UP"))
+	assert_true(reward_row.text.contains("Shield Mastery (+5% mission XP)"))
 	var state_row := results.find_child("ManifestState_reward-merc", true, false) as Label
 	assert_is_not_null(state_row)
-	assert_true(state_row.text.contains("Extracted"))
+	assert_true(state_row.text.contains("EXTRACTED"))
 	results.free()
 
 
@@ -772,14 +798,14 @@ func test_results_shows_zero_rewards_for_failed_and_aborted_outcomes() -> void:
 	var failed_chip := failed.find_child("ResultChip", true, false) as PanelContainer
 	assert_eq(_chip_text(failed_chip), "FAILED")
 	var failed_rewards := failed.find_child("RewardSummaryLabel", true, false) as Label
-	assert_true(failed_rewards.text.contains("Rewards: none"))
-	assert_true(failed_rewards.text.contains("failed deployments grant no mercenary XP"))
+	assert_true(failed_rewards.text.contains("NO REWARDS"))
+	assert_true(failed_rewards.text.contains("FAILED"))
 	var failed_player := failed.find_child("PlayerProgressLabel", true, false) as Label
-	assert_true(failed_player.text.contains("Player Level 1 -> 1"))
-	assert_true(failed_player.text.contains("Player XP 40 -> 40 (+0)"))
+	assert_true(failed_player.text.contains("LV 1 → 1"))
+	assert_true(failed_player.text.contains("+0 XP"))
 	var failed_row := failed.find_child("ManifestReward_%s" % GameState.roster[0].merc_uuid, true, false) as Label
 	assert_is_not_null(failed_row)
-	assert_true(failed_row.text.contains("Reward: none"))
+	assert_true(failed_row.text.contains("NO REWARD"))
 	failed.free()
 
 	GameState.last_reward_summary = ProgressionRules.apply_mission_rewards(
@@ -792,6 +818,6 @@ func test_results_shows_zero_rewards_for_failed_and_aborted_outcomes() -> void:
 	var aborted_chip := aborted.find_child("ResultChip", true, false) as PanelContainer
 	assert_eq(_chip_text(aborted_chip), "ABORTED")
 	var aborted_rewards := aborted.find_child("RewardSummaryLabel", true, false) as Label
-	assert_true(aborted_rewards.text.contains("Rewards: none"))
-	assert_true(aborted_rewards.text.contains("aborted deployments grant no mercenary XP"))
+	assert_true(aborted_rewards.text.contains("NO REWARDS"))
+	assert_true(aborted_rewards.text.contains("ABORTED"))
 	aborted.free()

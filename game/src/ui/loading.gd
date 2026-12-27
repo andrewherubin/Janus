@@ -36,6 +36,7 @@ var _progress_bar: ProgressBar = null
 var _percent_label: Label = null
 var _status_label: Label = null
 var _mission_label: Label = null
+var _meta_label: Label = null
 var _contract_chip: PanelContainer = null
 var _loading_panel: PanelContainer = null
 var _failure_panel: PanelContainer = null
@@ -85,72 +86,76 @@ func _build_ui() -> void:
 
 	var root := VBoxContainer.new()
 	root.name = "LoadingRoot"
-	root.add_theme_constant_override("separation", UITheme.SPACE_MD)
+	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_theme_constant_override("separation", 8)
 	margin.add_child(root)
 
-	var header := UITheme.build_header(
-		root,
-		"JANUS COMPANY // DEPLOYMENT TRANSITION",
-		"Preparing Deployment",
-		"Loading mission assets, era characters, audio beds, shaders and local content."
-	)
-	var header_right := header["right"] as HBoxContainer
-	var stage_chip := UITheme.make_chip("MISSION LOAD", UITheme.COLOR_GOLD)
-	stage_chip.name = "LoadingStageChip"
-	header_right.add_child(stage_chip)
-
-	var spacer_top := Control.new()
-	spacer_top.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root.add_child(spacer_top)
-
-	_loading_panel = UITheme.make_panel("hero", 20)
-	_loading_panel.name = "LoadingPanel"
-	root.add_child(_loading_panel)
-
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 20)
-	_loading_panel.add_child(row)
-
-	var emblem := UITheme.make_emblem(92.0, UITheme.COLOR_BRASS_PALE, 0.85)
-	emblem.name = "LoadingEmblem"
-	emblem.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(emblem)
-
-	var content := VBoxContainer.new()
-	content.name = "LoadingContent"
-	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	content.add_theme_constant_override("separation", 8)
-	row.add_child(content)
-
-	var kicker_row := HBoxContainer.new()
-	kicker_row.add_theme_constant_override("separation", 8)
-	content.add_child(kicker_row)
-	var kicker := UITheme.make_label("OPERATION DEPLOYMENT", UITheme.FONT_MICRO, UITheme.COLOR_BRASS_PALE, false)
-	kicker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	kicker_row.add_child(kicker)
-	_contract_chip = UITheme.make_chip("CONTRACT PENDING", UITheme.COLOR_MUTED)
+	var top_row := HBoxContainer.new()
+	top_row.name = "LoadingTopRow"
+	top_row.add_theme_constant_override("separation", 8)
+	root.add_child(top_row)
+	var top_logo_frame := PanelContainer.new()
+	top_logo_frame.custom_minimum_size = Vector2(30.0, 30.0)
+	top_logo_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top_logo_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var top_logo_style := UITheme.panel_box(Color(0.070, 0.085, 0.072, 0.96), UITheme.COLOR_BORDER, 1, 5, 2)
+	top_logo_frame.add_theme_stylebox_override("panel", top_logo_style)
+	top_row.add_child(top_logo_frame)
+	var logo_tex := load("res://game/assets/logo.svg")
+	if logo_tex is Texture2D:
+		var top_logo := TextureRect.new()
+		top_logo.texture = logo_tex as Texture2D
+		top_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		top_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		top_logo.custom_minimum_size = Vector2(24.0, 24.0)
+		top_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		top_logo_frame.add_child(top_logo)
+	else:
+		top_logo_frame.add_child(UITheme.make_emblem(24.0, UITheme.COLOR_GOLD, 0.9))
+	var top_kicker := UITheme.make_label("JANUS COMPANY // DEPLOYMENT", UITheme.FONT_MICRO, UITheme.COLOR_BRASS_PALE, false)
+	top_kicker.name = "LoadingKicker"
+	top_kicker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_kicker.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top_row.add_child(top_kicker)
+	_contract_chip = UITheme.make_chip("NO CONTRACT", UITheme.COLOR_MUTED)
 	_contract_chip.name = "LoadingContractChip"
-	kicker_row.add_child(_contract_chip)
+	_contract_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top_row.add_child(_contract_chip)
 
-	_mission_label = UITheme.make_label("Normandy Deployment", 25, UITheme.COLOR_GOLD, true)
+	var center := CenterContainer.new()
+	center.name = "LoadingCenter"
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(center)
+
+	var stack := VBoxContainer.new()
+	stack.name = "LoadingStack"
+	stack.custom_minimum_size = Vector2(620.0, 0.0)
+	stack.add_theme_constant_override("separation", 7)
+	center.add_child(stack)
+	var emblem := UITheme.make_emblem(88.0, UITheme.COLOR_BRASS_PALE, 0.88)
+	emblem.name = "LoadingEmblem"
+	emblem.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	stack.add_child(emblem)
+	var kicker := UITheme.make_label("DEPLOYING", UITheme.FONT_MICRO, UITheme.COLOR_BRASS_PALE, false)
+	kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(kicker)
+	_mission_label = UITheme.make_label("Normandy Deployment", 28, UITheme.COLOR_GOLD, true)
 	_mission_label.name = "LoadingMissionLabel"
-	content.add_child(_mission_label)
+	_mission_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(_mission_label)
+	_meta_label = UITheme.make_label("", UITheme.FONT_SMALL, UITheme.COLOR_MUTED, true)
+	_meta_label.name = "LoadingMetaLabel"
+	_meta_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(_meta_label)
 
-	var briefing_tip := UITheme.make_label(
-		"Clear the local garrison to seize the position. Hold E at the captured position to defend it for bonus pay, or extract immediately. Wounds do not heal - extract alive.",
-		UITheme.FONT_SMALL,
-		UITheme.COLOR_MUTED,
-		true
-	)
-	briefing_tip.name = "LoadingTipLabel"
-	content.add_child(briefing_tip)
-
-	var progress_panel := UITheme.make_panel("inset", 12)
-	progress_panel.name = "LoadingProgressPanel"
-	content.add_child(progress_panel)
+	_loading_panel = UITheme.make_panel("inset", 12)
+	_loading_panel.name = "LoadingPanel"
+	stack.add_child(_loading_panel)
 	var progress_col := VBoxContainer.new()
 	progress_col.add_theme_constant_override("separation", 6)
-	progress_panel.add_child(progress_col)
+	_loading_panel.add_child(progress_col)
 	var status_row := HBoxContainer.new()
 	status_row.add_theme_constant_override("separation", 8)
 	progress_col.add_child(status_row)
@@ -163,54 +168,49 @@ func _build_ui() -> void:
 	_percent_label.custom_minimum_size = Vector2(44.0, 0.0)
 	_percent_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	status_row.add_child(_percent_label)
-	_progress_bar = UITheme.make_progress_bar(0.0, 100.0, UITheme.COLOR_GOLD, 16.0)
+	_progress_bar = UITheme.make_progress_bar(0.0, 100.0, UITheme.COLOR_GOLD, 14.0)
 	_progress_bar.name = "LoadingProgressBar"
 	_progress_bar.show_percentage = false
 	progress_col.add_child(_progress_bar)
 
-	_failure_panel = UITheme.make_panel("rail", 12)
+	_failure_panel = UITheme.make_panel("rail", 10)
 	_failure_panel.name = "LoadingFailurePanel"
 	_failure_panel.visible = false
-	content.add_child(_failure_panel)
+	stack.add_child(_failure_panel)
 	var failure_col := VBoxContainer.new()
-	failure_col.add_theme_constant_override("separation", 8)
+	failure_col.add_theme_constant_override("separation", 7)
 	_failure_panel.add_child(failure_col)
 	_failure_label = UITheme.make_label("", UITheme.FONT_SMALL, UITheme.COLOR_DANGER, true)
 	_failure_label.name = "LoadingFailureLabel"
 	failure_col.add_child(_failure_label)
 	var failure_actions := HBoxContainer.new()
 	failure_actions.name = "LoadingFailureActions"
-	failure_actions.add_theme_constant_override("separation", 8)
+	failure_actions.add_theme_constant_override("separation", 7)
 	failure_col.add_child(failure_actions)
-	_retry_btn = UITheme.make_button("Retry Loading", "secondary", Vector2(0.0, 38.0))
+	_retry_btn = UITheme.make_button("RETRY", "secondary", Vector2(0.0, 36.0))
 	_retry_btn.name = "LoadingRetryButton"
 	_retry_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_retry_btn.tooltip_text = "Restart resource loading for this deployment."
+	_retry_btn.tooltip_text = "Retry loading"
 	_retry_btn.pressed.connect(_restart_loading)
 	failure_actions.add_child(_retry_btn)
-	_return_btn = UITheme.make_button("Return to Command", "primary", Vector2(0.0, 38.0))
+	_return_btn = UITheme.make_button("RETURN TO COMMAND", "primary", Vector2(0.0, 36.0))
 	_return_btn.name = "LoadingReturnButton"
 	_return_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_return_btn.tooltip_text = "Cancel this deployment and return to the command post."
+	_return_btn.tooltip_text = "Return to command post"
 	_return_btn.pressed.connect(_on_return_to_command)
 	failure_actions.add_child(_return_btn)
 
 	var footer := HBoxContainer.new()
-	footer.name = "LoadingFooter"
-	footer.add_theme_constant_override("separation", 10)
+	footer.name = "LoadingFooterGlyphs"
+	footer.alignment = BoxContainer.ALIGNMENT_CENTER
+	footer.add_theme_constant_override("separation", 12)
 	root.add_child(footer)
-	var footer_hint := UITheme.make_label(
-		"Local saves only. Deployment state is already committed; losing your mercenary in the field is permanent.",
-		UITheme.FONT_MICRO,
-		UITheme.COLOR_DIM,
-		true
-	)
-	footer_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	footer.add_child(footer_hint)
-
-	var spacer_bottom := Control.new()
-	spacer_bottom.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root.add_child(spacer_bottom)
+	var shield_glyph := UITheme.make_glyph("shield", 15.0, UITheme.COLOR_DIM, 0.75)
+	shield_glyph.tooltip_text = "Local save"
+	footer.add_child(shield_glyph)
+	var skull_glyph := UITheme.make_glyph("skull", 15.0, UITheme.COLOR_DIM, 0.75)
+	skull_glyph.tooltip_text = "Permadeath"
+	footer.add_child(skull_glyph)
 
 	UITheme.play_entrance(root, 0.0, 0.15)
 	_sync_mission_text()
@@ -222,18 +222,19 @@ func _sync_mission_text() -> void:
 	var contract := GameState.active_contract
 	if contract == null:
 		_mission_label.text = "Normandy Deployment"
+		if _meta_label != null:
+			_meta_label.text = ""
 		if _contract_chip != null:
-			UITheme.set_chip_text(_contract_chip, "CONTRACT PENDING")
+			UITheme.set_chip_text(_contract_chip, "NO CONTRACT")
 			UITheme.restyle_chip(_contract_chip, UITheme.COLOR_MUTED)
 		return
 	var mission := _content.get_mission_for_contract(contract.mission_id, contract.id, contract.era)
 	var mission_name := str(mission.get("name", "Normandy Deployment"))
 	_mission_label.text = mission_name
-	var setting := str(mission.get("setting", ""))
-	if setting != "":
-		_mission_label.text = "%s\n%s" % [mission_name, setting]
+	if _meta_label != null:
+		_meta_label.text = str(mission.get("setting", ""))
 	if _contract_chip != null:
-		UITheme.set_chip_text(_contract_chip, "CONTRACT %s  |  %s" % [str(contract.id).to_upper(), str(contract.era).to_upper()])
+		UITheme.set_chip_text(_contract_chip, "%s · %s" % [str(contract.id).to_upper(), str(contract.era).to_upper()])
 		UITheme.restyle_chip(_contract_chip, UITheme.COLOR_GOLD)
 
 

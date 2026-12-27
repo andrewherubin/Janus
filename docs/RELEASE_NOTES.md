@@ -28,10 +28,17 @@
   body-zone hits, range falloff, and armor rules; telegraphed deterministic
   enemy ranged fire/bursts plus local role profiles (infantry/leader/gunner),
   perception states, cover peek/advance, regroup/withdraw and suppression.
-- First-run onboarding: skippable 9-step Field Manual overlay (replayable from
-  Boot/Hub/mission pause), in-mission contextual hints, Profile / Saves &
-  Diagnostics screen (paths, backup restore/new/delete profile, local-only
-  diagnostics JSON export, recent journal), clearer Results causes/survivors.
+- First-run onboarding: skippable 9-step glyph-led Field Manual overlay
+  (replayable from Boot/Hub/mission pause), in-mission contextual hints,
+  Profile / Saves & Diagnostics screen (paths, backup restore/new/delete
+  profile, local-only diagnostics JSON export, recent journal), clearer Results
+  causes/survivors.
+- Atmospheric command-post UI pass: richer procedural operations-table backdrop
+  and brass glyph icon set, compact visual-first tabs/flow stepper/platform
+  bays/Contracts map drawer/visual appearance swatches + stat meters, minimal
+  until connected LAN lobby, centered loading screen, compact Results/
+  Settings/Profile/Boot/onboarding layouts, and automated visible text-density
+  budgets across menu/utility screens.
 - Locally generated synthetic audio pass: 52 mono WAVs (weapon/enemy fire,
   reloads, impacts, whiz-by, footsteps/jump/land, UI/cues, ambient beds,
   muted music layers/stings), AudioManager buses/pools/pause-focus ducking,

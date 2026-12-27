@@ -1,9 +1,8 @@
 class_name OnboardingOverlay
 extends Control
 
-## Reusable, skippable onboarding/field-manual overlay. Works on the Boot
-## screen (first-run briefing with "Don't show again"), as a manual replay
-## from Boot/Hub or the pause menu, and headless in tests.
+## Reusable, skippable onboarding/field-manual overlay. Compact visual cards
+## with a per-step glyph, progress dots, concise copy and keycaps.
 
 signal closed(dont_show_again: bool, skipped: bool)
 
@@ -20,6 +19,9 @@ var _title_label: Label
 var _body_label: Label
 var _progress_label: Label
 var _keys_box: HBoxContainer
+var _step_glyph: CommandGlyph
+var _dots_box: HBoxContainer
+var _dot_panels: Array[Panel] = []
 var _back_button: Button
 var _next_button: Button
 var _skip_button: Button
@@ -131,7 +133,7 @@ func _ensure_built() -> void:
 	var dim := ColorRect.new()
 	dim.name = "OnboardingDim"
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.012, 0.016, 0.014, 0.78)
+	dim.color = Color(0.012, 0.016, 0.014, 0.80)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(dim)
 
@@ -141,9 +143,9 @@ func _ensure_built() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 
-	var panel := UITheme.make_panel("modal", 20)
+	var panel := UITheme.make_panel("modal", 16)
 	panel.name = "OnboardingPanel"
-	panel.custom_minimum_size = Vector2(680.0, 0.0)
+	panel.custom_minimum_size = Vector2(620.0, 0.0)
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	center.add_child(panel)
 
@@ -154,37 +156,58 @@ func _ensure_built() -> void:
 
 	var top_row := HBoxContainer.new()
 	top_row.name = "OnboardingTopRow"
-	top_row.add_theme_constant_override("separation", 10)
+	top_row.add_theme_constant_override("separation", 8)
 	root.add_child(top_row)
-	var manual_kicker := UITheme.make_label("FIELD MANUAL // JANUS COMPANY", UITheme.FONT_MICRO, UITheme.COLOR_BRASS_PALE, false)
-	manual_kicker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_row.add_child(manual_kicker)
-	_progress_label = UITheme.make_label("", UITheme.FONT_MICRO, UITheme.COLOR_GOLD, false)
+	_dots_box = HBoxContainer.new()
+	_dots_box.name = "OnboardingDots"
+	_dots_box.add_theme_constant_override("separation", 5)
+	top_row.add_child(_dots_box)
+	var dot_spacer := Control.new()
+	dot_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_row.add_child(dot_spacer)
+	_progress_label = UITheme.make_label("1/9", UITheme.FONT_MICRO, UITheme.COLOR_GOLD, false)
 	_progress_label.name = "OnboardingProgress"
 	_progress_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	top_row.add_child(_progress_label)
 
+	var main_row := HBoxContainer.new()
+	main_row.name = "OnboardingMainRow"
+	main_row.add_theme_constant_override("separation", 12)
+	root.add_child(main_row)
+	var glyph_frame := UITheme.make_panel("inset", 10)
+	glyph_frame.name = "OnboardingGlyphFrame"
+	glyph_frame.custom_minimum_size = Vector2(86.0, 86.0)
+	glyph_frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	main_row.add_child(glyph_frame)
+	_step_glyph = UITheme.make_glyph("compass", 52.0, UITheme.COLOR_GOLD, 0.92)
+	_step_glyph.name = "OnboardingGlyph"
+	_step_glyph.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_step_glyph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	glyph_frame.add_child(_step_glyph)
+
+	var content_col := VBoxContainer.new()
+	content_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content_col.add_theme_constant_override("separation", 3)
+	main_row.add_child(content_col)
+
 	_kicker_label = UITheme.make_label("", UITheme.FONT_MICRO, UITheme.COLOR_BRASS_PALE, false)
 	_kicker_label.name = "OnboardingKicker"
-	root.add_child(_kicker_label)
+	content_col.add_child(_kicker_label)
 
-	_title_label = UITheme.make_label("", UITheme.FONT_TITLE, UITheme.COLOR_GOLD, false)
+	_title_label = UITheme.make_label("", 21, UITheme.COLOR_GOLD, false)
 	_title_label.name = "OnboardingTitle"
 	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	root.add_child(_title_label)
-
-	root.add_child(UITheme.make_divider())
+	content_col.add_child(_title_label)
 
 	_body_label = UITheme.make_label("", UITheme.FONT_BODY, UITheme.COLOR_TEXT, true)
 	_body_label.name = "OnboardingBody"
-	_body_label.custom_minimum_size = Vector2(620.0, 96.0)
-	_body_label.add_theme_constant_override("line_spacing", 3)
-	root.add_child(_body_label)
+	_body_label.custom_minimum_size = Vector2(430.0, 62.0)
+	_body_label.add_theme_constant_override("line_spacing", 2)
+	content_col.add_child(_body_label)
 
 	_keys_box = HBoxContainer.new()
 	_keys_box.name = "OnboardingKeys"
-	_keys_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	_keys_box.add_theme_constant_override("separation", 6)
+	_keys_box.add_theme_constant_override("separation", 5)
 	root.add_child(_keys_box)
 
 	_dont_show_row = HBoxContainer.new()
@@ -195,29 +218,30 @@ func _ensure_built() -> void:
 	_dont_show_check.name = "OnboardingDontShowCheck"
 	_dont_show_check.text = "Don't show again"
 	_dont_show_check.focus_mode = Control.FOCUS_ALL
-	_dont_show_check.tooltip_text = "Do not open this briefing automatically again. Replay it anytime from the Field Manual."
+	_dont_show_check.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
+	_dont_show_check.tooltip_text = "Skip auto-open next launch"
 	_dont_show_row.add_child(_dont_show_check)
-	var dont_hint := UITheme.make_label(
-		"Replay anytime from Boot, Hub, or the pause menu.",
-		UITheme.FONT_MICRO,
-		UITheme.COLOR_DIM,
-		true
-	)
+	var dont_spacer := Control.new()
+	dont_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_dont_show_row.add_child(dont_spacer)
+	var dont_hint := UITheme.make_label("REPLAY: FIELD MANUAL", UITheme.FONT_MICRO, UITheme.COLOR_DIM, false)
 	dont_hint.name = "OnboardingDontShowHint"
 	dont_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	dont_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	dont_hint.custom_minimum_size = Vector2(220.0, 0.0)
+	dont_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	dont_hint.custom_minimum_size = Vector2(120.0, 0.0)
 	_dont_show_row.add_child(dont_hint)
 
 	var actions := HBoxContainer.new()
 	actions.name = "OnboardingActions"
 	actions.alignment = BoxContainer.ALIGNMENT_END
-	actions.add_theme_constant_override("separation", 8)
+	actions.add_theme_constant_override("separation", 7)
 	root.add_child(actions)
 
-	_skip_button = UITheme.make_button("Skip Briefing", "ghost", Vector2(128.0, 40.0))
+	_skip_button = UITheme.make_button("Skip", "ghost", Vector2(96.0, 36.0))
 	_skip_button.name = "OnboardingSkipButton"
-	_skip_button.tooltip_text = "Skip the briefing. You can replay it later from the Field Manual."
+	_skip_button.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
+	_skip_button.tooltip_text = "Skip briefing"
 	_skip_button.pressed.connect(skip)
 	actions.add_child(_skip_button)
 
@@ -225,15 +249,26 @@ func _ensure_built() -> void:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	actions.add_child(spacer)
 
-	_back_button = UITheme.make_button("Back", "secondary", Vector2(96.0, 40.0))
+	_back_button = UITheme.make_button("Back", "secondary", Vector2(82.0, 36.0))
 	_back_button.name = "OnboardingBackButton"
+	_back_button.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
 	_back_button.pressed.connect(previous_step)
 	actions.add_child(_back_button)
 
-	_next_button = UITheme.make_button("Next", "primary", Vector2(136.0, 40.0))
+	_next_button = UITheme.make_button("Next", "primary", Vector2(112.0, 36.0))
 	_next_button.name = "OnboardingNextButton"
+	_next_button.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
 	_next_button.pressed.connect(next_step)
 	actions.add_child(_next_button)
+
+	for i in range(step_count()):
+		var dot := Panel.new()
+		dot.name = "StepDot_%d" % i
+		dot.custom_minimum_size = Vector2(7.0, 7.0)
+		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_dots_box.add_child(dot)
+		_dot_panels.append(dot)
 
 	_refresh_step()
 
@@ -244,13 +279,15 @@ func _refresh_step() -> void:
 	if step.is_empty():
 		return
 	if _progress_label != null:
-		_progress_label.text = "STEP %d / %d" % [_step_index + 1, total]
+		_progress_label.text = "%d/%d" % [_step_index + 1, total]
 	if _kicker_label != null:
 		_kicker_label.text = str(step.get("kicker", ""))
 	if _title_label != null:
 		_title_label.text = str(step.get("title", ""))
 	if _body_label != null:
 		_body_label.text = str(step.get("body", ""))
+	if _step_glyph != null:
+		_step_glyph.set_glyph(str(step.get("glyph", "compass")), UITheme.COLOR_GOLD_BRIGHT, 0.94)
 	if _keys_box != null:
 		for child in _keys_box.get_children():
 			_keys_box.remove_child(child)
@@ -258,6 +295,18 @@ func _refresh_step() -> void:
 		for raw_key in step.get("keys", []):
 			var key_chip := UITheme.make_keycap(str(raw_key), UITheme.COLOR_GOLD)
 			_keys_box.add_child(key_chip)
+	for i in range(_dot_panels.size()):
+		var dot := _dot_panels[i]
+		if dot == null:
+			continue
+		var color := UITheme.COLOR_DIM
+		if i == _step_index:
+			color = UITheme.COLOR_GOLD_BRIGHT
+		elif i < _step_index:
+			color = UITheme.COLOR_SUCCESS
+		var style := UITheme.panel_box(color, color, 0, 4, 0)
+		dot.add_theme_stylebox_override("panel", style)
+		dot.custom_minimum_size = Vector2(9.0 if i == _step_index else 6.0, 9.0 if i == _step_index else 6.0)
 	if _back_button != null:
 		_back_button.disabled = _step_index <= 0
 		_back_button.visible = _step_index > 0
