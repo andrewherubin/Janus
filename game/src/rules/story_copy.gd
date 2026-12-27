@@ -260,4 +260,4 @@ static func results_next_step(result: String, roster_empty: bool) -> String:
 
 
 static func controls_compact_line() -> String:
-	return "Controls: WASD move | Space jump | Shift sprint | Ctrl/C crouch (hold) | Mouse look | LMB shoot | RMB aim | R reload | Hold E interact | Esc pause/menu"
+	return "Controls: WASD move | Space jump | Shift sprint | Ctrl/C crouch (hold) | Mouse look | LMB shoot | RMB aim | B fire mode | R reload | Hold E interact | Esc pause/menu"

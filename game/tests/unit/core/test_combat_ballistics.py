@@ -78,6 +78,33 @@ class TestWeaponParams:
         assert params["bullet_drag"] == 0.0
         assert params["projectile_lifetime"] == b.DEFAULT_PROJECTILE_LIFETIME
         assert params["projectile_range"] == b.DEFAULT_PROJECTILE_RANGE
+        assert params["reserve_ammo"] == 24
+        assert params["burst_rounds"] == b.DEFAULT_BURST_ROUNDS
+
+    def test_fire_modes_reserve_ammo_and_reload_result(self):
+        weapons = load_weapons()
+        assert b.weapon_fire_modes(weapons["rifle_m24"]) == ["single"]
+        assert b.weapon_fire_modes(weapons["pistol_1911"]) == ["single"]
+        assert b.weapon_fire_modes(weapons["shotgun_12ga"]) == ["single"]
+        assert b.weapon_fire_modes(weapons["mg_browning"]) == ["auto"]
+        assert b.weapon_fire_modes(weapons["rifle_30cal"]) == ["single", "burst"]
+        for weapon_id, config in weapons.items():
+            modes = b.weapon_fire_modes(config)
+            assert ("auto" in modes) is bool(config["automatic"]), weapon_id
+        assert b.weapon_fire_modes({"automatic": True}) == ["auto"]
+        assert b.weapon_fire_modes({"automatic": False}) == ["single"]
+        assert b.weapon_fire_modes(
+            {"automatic": True, "fire_modes": ["auto", "invalid", "auto", "burst"]}
+        ) == ["auto", "burst"]
+        assert b.weapon_fire_modes({"fire_modes": []}) == ["single"]
+        assert b.weapon_params(weapons["rifle_m24"])["reserve_ammo"] == 40
+        assert b.weapon_params(weapons["mg_browning"])["reserve_ammo"] == 100
+        assert b.weapon_params(weapons["rifle_30cal"])["burst_rounds"] == 3
+        assert b.reload_result(2, 8, 5) == {"ammo_in_mag": 7, "reserve_ammo": 0, "loaded": 5}
+        assert b.reload_result(6, 8, 10) == {"ammo_in_mag": 8, "reserve_ammo": 8, "loaded": 2}
+        assert b.reload_result(8, 8, 10) == {"ammo_in_mag": 8, "reserve_ammo": 10, "loaded": 0}
+        assert b.reload_result(0, 8, 0) == {"ammo_in_mag": 0, "reserve_ammo": 0, "loaded": 0}
+        assert b.reload_result(-4, 0, -9) == {"ammo_in_mag": 0, "reserve_ammo": 0, "loaded": 0}
 
 
 class TestRecoil:
@@ -550,6 +577,9 @@ class TestWeaponDataValidation:
                 "falloff_min": 0.5,
                 "pellet_count": 1,
                 "automatic": False,
+                "fire_modes": ["single", "burst"],
+                "reserve_ammo": 24,
+                "burst_rounds": 3,
                 "range": 50,
                 "fire_rate": 0.2,
                 "reload_time": 1.2,
@@ -588,6 +618,19 @@ class TestWeaponDataValidation:
             {"bullet_drag": "none"},
             {"projectile_lifetime": 0},
             {"projectile_range": -5},
+            {"fire_modes": []},
+            {"fire_modes": "single"},
+            {"fire_modes": ["invalid"]},
+            {"fire_modes": ["single", "single"]},
+            {"fire_modes": ["auto"], "automatic": False},
+            {"fire_modes": ["single"], "automatic": True},
+            {"reserve_ammo": 0},
+            {"reserve_ammo": -3},
+            {"reserve_ammo": 2.5},
+            {"reserve_ammo": True},
+            {"burst_rounds": 0},
+            {"burst_rounds": 11},
+            {"burst_rounds": "3"},
         ]
         for extra in invalid_entries:
             weapon = {"damage_min": 10, "damage_max": 20}
