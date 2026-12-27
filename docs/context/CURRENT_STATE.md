@@ -71,16 +71,17 @@ anything beyond this list without adding code and passing tests.
   Manual/Boot/Results). SubViewport previews remain `UPDATE_ONCE` on change and
   disabled on hidden tabs/no idle process; backdrop flicker is low-rate 2D
   redraw only when non-headless and reduced motion is off.
-- **Evidence:** GDScript suite 445 passed / 54 files (adds two `ui_polish_test`
-  cases plus rewritten `ui_screens_revamp_test.gd`, `ui_polish_test.gd`,
+- **Evidence:** GDScript suite includes two new `ui_polish_test` cases plus
+  rewritten `ui_screens_revamp_test.gd`, `ui_polish_test.gd`,
   `mercenary_ui_test.gd`, `ui_audio_hooks_test.gd`, `onboarding_help_test.gd`,
-  `loading_screen_test.gd`, `profile_diagnostics_test.gd`, `ui_theme_test.gd`);
+  `loading_screen_test.gd`, `profile_diagnostics_test.gd`, `ui_theme_test.gd`;
   local Forward+ 1600x900 and 1280x720 probes captured for Boot, all six command
   tabs, Loading, Results, Settings, Profile, Lobby and onboarding (temporary
   probes/screenshots kept outside the repo and removed before commit). Local
-  verification (2026-12-27): Godot `--import` PASS; `python tools/dev.py verify`
-  PASS; Python `637 passed`; branch coverage `96.68%` PASS; multiplayer harness
-  5/5 PASS; ENet lobby + mission smokes PASS; GDScript `445 passed / 54 files`.
+  verification (2026-12-27, merged with #169): Godot `--import` PASS;
+  `python tools/dev.py verify` PASS; Python `644 passed`; branch coverage
+  `95.25%` PASS; multiplayer harness 5/5 PASS; ENet lobby + mission smokes PASS;
+  GDScript `452 passed / 54 files` PASS.
   **Remaining gaps:** manual 1920x1080/1080p visual contrast/focus/reduced-
   motion/high-contrast/accessibility QA, reference-hardware menu/loading perf
   and 2-PC LAN start through loading remain pending; the UI remains English-only
