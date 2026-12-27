@@ -1,6 +1,6 @@
 # Combat Rules and Vertical Slice
 
-**Status:** Implemented for deterministic rules, recoil/spread, projectile exterior ballistics, swept projectile simulation, body-zone hitboxes, fire-mode/reserve/partial-reload fidelity and enemy roles/perception/cover/suppression; manual feel/visual QA and deeper pathfinding/economy tuning remain pending
+**Status:** Implemented for deterministic rules, recoil/spread, projectile exterior ballistics, swept projectile simulation, body-zone hitboxes, fire-mode/reserve/partial-reload fidelity, host-authoritative Support-only paid revive parity and enemy roles/perception/cover/suppression; manual feel/visual QA, remaining player-side incoming armor/downed parity and deeper pathfinding/economy tuning remain pending
 **Date:** 2026-12-27
 
 ## Implemented (`game/src/core/combat.py`, `game/src/core/ballistics.py`)
@@ -206,6 +206,31 @@ Enemy-local hit shapes (target origin at capsule center, ~0.7 m above feet):
   circular magnified optical overlay with thin open-center duplex reticle lines
   once fully aimed.
 
+### Runtime co-op revive parity (2026-12-27)
+
+- `CombatRules` adds pure helpers `can_revive_class`, `is_downed_health` and
+  `revive_health_result`, and `perform_revive` now uses them so Support-only,
+  `REVIVE_HEALTH_COST` (25), `REVIVE_MAX_HEAL` (50), target-max-health cap and
+  downed `<25%` remain single-sourced with `game/src/core/combat.py`.
+- `mission.gd` registers each client's active mercenary class/max health with
+  the host (`_request_register_merc_rpc`/`_host_register_peer_merc`, validating
+  known class/positive health, idempotent and immutable after first
+  registration). `_request_revive_rpc` derives the reviver from the
+  authenticated remote sender; `_host_validate_revive_request` rejects
+  non-host/invalid/self/unknown/disconnected/freed peers, non-Support classes,
+  dead/downed revivers, dead/non-downed targets, targets at or above the
+  canonical downed threshold, revivers at or below 25 health, and pairs beyond
+  the 2.5 m revive range. `_host_revive_player` applies the canonical 25-health
+  reviver cost and `min(50, target.max_health - target.health)` heal, broadcasts
+  both reviver and target states, and preserves revive chime/radio feedback;
+  repeat revives reject because the target transitions to alive. Local revive
+  prompts require a living Support mercenary above cost; solo/offline flow stays
+  unchanged (no peer revive, zero HP ends the deployment). Field Manual and
+  contextual downed copy name Support-only revival.
+- Remaining V1-042 gap: player-side incoming damage armor reduction and runtime
+  downed `<25%` threshold parity for damage; runtime revive is covered by
+  `tests/unit/mission_revive_parity_test.gd` (8 tests).
+
 ## Tested By
 
 - `game/tests/unit/core/test_combat_damage.py`
@@ -216,6 +241,7 @@ Enemy-local hit shapes (target origin at capsule center, ~0.7 m above feet):
 - `tests/unit/projectile_ballistics_test.gd`
 - `tests/unit/weapon_ai_backlog_test.gd`
 - `tests/unit/combat_rules_test.gd`
+- `tests/unit/mission_revive_parity_test.gd`
 - `tests/unit/mission_hud_test.gd`
 - `tests/unit/ads_sight_picture_test.gd`
 - `tests/unit/mission_graphics_test.gd`
@@ -254,4 +280,5 @@ Enemy-local hit shapes (target origin at capsule center, ~0.7 m above feet):
 - Manual feel/visual QA of recoil patterns/bias, projectile streak/drop readability, ADS sight-picture alignment/scope-overlay readability (no permanent HUD dot), brief hit-marker visibility, headshot feedback timing and TTK across all five weapons on reference hardware/input.
 - Manual QA of new fire-mode switching/burst/reserve/partial-reload HUD and enemy cover peeking/suppression/whiz-by feedback; enemy projectile ballistics (enemy return fire is still a simplified line-of-sight attack), bullet penetration/ricochet/wind, destructible cover, and reserve-ammo economy/carry limits beyond per-weapon pools.
 - NavMesh/pathfinding and multi-unit squad pathing/flanking geometry beyond deterministic local cover candidates; manual playtest balance/soak QA.
+- Player-side incoming damage armor reduction and runtime downed `<25%` threshold parity (V1-042 remaining gaps; runtime co-op revive parity is implemented).
 - JSON Schema-based content validation (loaders currently validate inline).

@@ -69,9 +69,10 @@
 - Settings still lack resolution/quality presets, subtitle size/background,
   UI scale, colorblind-palette support and full axis/gamepad rebinding.
 - Enemy AI lacks NavMesh/pathfinding, multi-unit squad pathing, destructible
-  cover and enemy projectile ballistics; runtime revive lacks canonical
-  Support-only/health-cost parity; equipment/inventory/economy is not
-  implemented.
+  cover and enemy projectile ballistics; full player-side incoming armor/downed
+  threshold parity remains incomplete (runtime co-op revive enforces
+  Support-only/cost/heal-cap host-authoritative rules);
+  equipment/inventory/economy is not implemented.
 - Additional objective kinds, encounter scripts, JSON Schema files, runtime
   flags, and debug overlay are not implemented; ancient/medieval data records
   are deferred and non-playable.

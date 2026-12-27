@@ -38,13 +38,14 @@ playable solo and over local ENet LAN, but the following gaps are known.
   There is no NavMesh/pathfinding, multi-unit squad pathing, destructible
   cover, enemy projectile ballistics, or full patrol tables yet.
 - **Combat rules parity:** projectiles/body zones/falloff/armor and
-  host-authoritative fire/reload validation exist, but full player-side
-  damage/downed/revive parity is incomplete. In particular, the runtime
-  revive path does not yet enforce the canonical Support-only class check and
-  `REVIVE_HEALTH_COST` / heal cap from the Python core; treat co-op revive as
-  provisional until fixed. Fire-mode selector/reserve-ammo pools/partial
-  reloads are implemented; enemy projectile ballistics, bullet penetration and
-  ricochet remain unimplemented.
+  host-authoritative fire/reload validation exist, and runtime co-op revive
+  enforces the canonical Support-only class check, 25-health reviver cost,
+  50/max-health heal cap, and sender/proximity/state validation on the host
+  (`_host_validate_revive_request`/`_host_revive_player`,
+  `tests/unit/mission_revive_parity_test.gd`). Full player-side incoming
+  damage/armor and downed `<25%` threshold parity remain incomplete. Fire-mode
+  selector/reserve-ammo pools/partial reloads are implemented; enemy projectile
+  ballistics, bullet penetration and ricochet remain unimplemented.
 - **Equipment/economy:** no inventory, requisition/currency, loot rewards, or
   equipment mission effects. Specializations currently grant documented
   stacking +5%/+10% mission-XP bonuses with unlock visibility only; there is
@@ -116,9 +117,6 @@ playable solo and over local ENet LAN, but the following gaps are known.
 - **No versioned release asset:** the installer/updater reports the fallback
   and downloads the main archive; this path has no archive checksum. Prefer a
   published release build when available.
-- **In-game co-op revive:** because Support-only/cost parity is not yet
-  enforced in the runtime path, avoid relying on revive class balance for
-  balance/QA sign-off.
 
 ## Reporting bugs
 

@@ -58,9 +58,9 @@ static func hint_for_state(context: Dictionary, seen: Dictionary, now: float = 0
 		return {}
 	if local_state == "downed":
 		var bleed := maxf(0.0, float(context.get("bleedout", 0.0)))
-		var downed_text := "DOWNED - wait for a teammate to revive you with E."
+		var downed_text := "DOWNED - wait for a Support teammate to revive you with E."
 		if bleed > 0.0:
-			downed_text = "DOWNED - bleed-out in %ds. A teammate must revive you with E." % int(ceil(bleed))
+			downed_text = "DOWNED - bleed-out in %ds. A Support teammate must revive you with E." % int(ceil(bleed))
 		return _accept("downed", downed_text, seen, now)
 
 	var revive_target := int(context.get("revive_target", -1))

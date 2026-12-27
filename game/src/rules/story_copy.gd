@@ -84,7 +84,7 @@ const ONBOARDING_STEPS: Array = [
 		"id": "revive",
 		"kicker": "STEP 6 // CASUALTIES",
 		"title": "DOWNED & REVIVE",
-		"body": "Wounds do not heal on their own. In co-op a downed mercenary can be revived by a teammate pressing E nearby before the bleed-out timer ends. Reaching zero HP in solo ends the deployment.",
+		"body": "Wounds do not heal on their own. In co-op, a downed mercenary can only be revived by a living Support-class teammate pressing E nearby before the bleed-out timer ends; the reviver pays 25 health and the revive restores up to 50. Reaching zero HP in solo ends the deployment.",
 		"keys": ["E (HOLD)", "NO REGENERATION"],
 	},
 	{
