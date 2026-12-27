@@ -256,7 +256,8 @@ func test_weapon_view_ads_reload_sway_and_muzzle_smoke():
 func test_character_rig_walk_flinch_recoil_and_corpse():
 	var mission: Variant = _new_mission()
 	var rig: Dictionary = mission._build_character_visual(mission, "enemy", "german_soldier", true)
-	assert_true(bool(rig.get("use_models", false)), "enemy rig should use modular models")
+	assert_true(bool(rig.get("use_models", false)), "enemy rig should use authored models")
+	assert_true(bool(rig.get("rigged", false)), "enemy rig should use the shared skinned skeleton")
 	var root := rig.get("root") as Node3D
 	var torso := rig.get("mesh") as Node3D
 	var legs: Array = rig.get("legs", [])
@@ -265,36 +266,53 @@ func test_character_rig_walk_flinch_recoil_and_corpse():
 	assert_is_not_null(root)
 	assert_is_not_null(torso)
 	assert_is_not_null(gun)
-	assert_greater(legs.size(), 1)
-	assert_greater(arms.size(), 1)
+	assert_true(legs.is_empty(), "rigged enemies animate through the skeleton instead of limb meshes")
+	assert_true(arms.is_empty())
+	var actor := root.get_meta("character_actor") as CharacterActor
+	assert_is_not_null(actor)
+	if actor == null:
+		mission.free()
+		return
+	assert_true(actor.is_valid_actor())
+	assert_eq(actor.asset_id, "modern_soldier")
+	assert_eq(actor.skeleton.get_bone_count(), CharacterAssetLibrary.BONE_COUNT)
+	assert_eq(actor.current_clip, "walk")
 	var gun_base: Vector3 = gun.position
 	var torso_mesh := torso as MeshInstance3D
 	if torso_mesh != null and torso_mesh.mesh != null:
-		var uniform_mat := _find_material(torso_mesh.mesh, "uniform_enemy")
-		assert_is_not_null(uniform_mat, "enemy torso should keep its uniform material name")
-		if uniform_mat != null:
-			assert_is_not_null(uniform_mat.albedo_texture, "enemy uniform should use cloth detail texture")
-			assert_true(uniform_mat.normal_enabled)
+		var authored_mat := torso_mesh.get_surface_override_material(0) as StandardMaterial3D
+		assert_is_not_null(authored_mat, "enemy body should use the tinted authored PBR material")
+		if authored_mat != null:
+			assert_is_not_null(authored_mat.albedo_texture, "authored enemy texture should be bound")
+			assert_true(authored_mat.normal_enabled)
+			assert_is_not_null(authored_mat.roughness_texture)
+			assert_is_not_null(authored_mat.metallic_texture)
 	assert_eq(gun.rotation_degrees.y, 180.0)
+	var leg_index := -1
+	for i in range(actor.skeleton.get_bone_count()):
+		if actor.skeleton.get_bone_name(i) == "LeftUpLeg":
+			leg_index = i
+			break
+	assert_greater_equal(leg_index, 0)
+	var idle_leg_rotation := actor.skeleton.get_bone_pose_rotation(leg_index)
 
 	mission._pose_character_rig(root, torso, legs, arms, gun, gun_base, 0.0, root.position.y, 0.45, 2.2, 0.0, 0.0)
-	var leg_l := legs[0] as Node3D
-	var leg_r := legs[1] as Node3D
-	assert_greater(absf(leg_l.rotation.x), 0.1, "walking should swing legs")
-	assert_greater(absf(leg_r.rotation.x), 0.1)
-	assert_greater(maxf(leg_l.position.y, leg_r.position.y), 0.005, "walk cycle should lift a foot")
+	assert_eq(actor.current_clip, "walk", "walking speed should play the walk clip")
+	assert_greater(actor.get_current_time(), 0.0, "walk clip should advance")
+	assert_true(idle_leg_rotation != actor.skeleton.get_bone_pose_rotation(leg_index), "walk clip should pose leg bones")
 	assert_greater(root.position.y, 0.0)
 	assert_greater(root.rotation.x, 0.0, "walking should lean slightly forward")
 
+	mission._pose_character_rig(root, torso, legs, arms, gun, gun_base, 0.0, root.position.y, 0.45, 3.6, 0.0, 0.0)
+	assert_eq(actor.current_clip, "run", "sustained sprint speed should switch to the run clip")
 	mission._pose_character_rig(root, torso, legs, arms, gun, gun_base, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0)
-	assert_in_delta(leg_l.rotation.x, 0.0, 0.001, "idle legs should settle to their aim stance")
+	assert_eq(actor.current_clip, "walk", "idle holds the neutral walk frame when no idle clip exists")
+	assert_in_delta(actor.get_current_time(), 0.0, 0.001)
 	assert_in_delta(root.rotation.x, 0.0, 0.001)
 	assert_less_equal(absf(root.position.y), 0.02, "idle should only breathe subtly")
 
 	mission._pose_character_rig(root, torso, legs, arms, gun, gun_base, 0.0, 0.0, 10.0, 0.0, 0.18, 0.0)
 	assert_less(root.rotation.x, -0.1, "hit flinch should rock the torso back")
-	if torso != null:
-		assert_less(torso.rotation.x, 0.0)
 	mission._pose_character_rig(root, torso, legs, arms, gun, gun_base, 0.0, 0.0, 10.0, 0.0, 0.0, 1.0)
 	assert_greater(absf(gun.position.z - gun_base.z), 0.05, "firing recoil should kick the rifle back")
 

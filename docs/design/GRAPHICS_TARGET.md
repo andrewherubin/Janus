@@ -639,7 +639,49 @@ hardware with:
 - Measured profiling on reference hardware and LOD/culling pass (V1-027).
 - Optional high-end SSR/SSIL path behind quality settings.
 - Skeletal/rigged character exports or improved procedural limb articulation
-  (procedural modular character anatomy/gear was revamped 2026-12-26; skeletal
-  rigs/weighted animation and facial variants remain future work).
+  (procedural modular character anatomy/gear was revamped 2026-12-26; CC0
+  rigged base characters landed 2026-12-26, see the section below; aim/shoot/
+  death clips, bone-socketed weapons and era outfit meshes remain future work).
 - Enterable hero structures, destructible cover, audio/SFX synchronized to
   ambient battle events.
+
+## Authored Rigged Character Assets (2026-12-26)
+
+The procedural primitive/modular character pipeline reached its visual
+ceiling. Six CC0 1.0 rigged, PBR-textured humanoid GLBs from Grab3D are now
+committed locally under `game/assets/characters/` with their `LICENSE.txt`
+and `manifest.json` (`docs/design/CHARACTER_ASSETS.md` has hashes, sizes and
+full provenance):
+
+- Neutral base bodies: `man_base`, `woman_base` (era-agnostic, not WWII).
+- Dressed era-agnostic / futuristic mercenary bases: `cyberpunk_merc`
+  (future time-traveler jumpsuit), `modern_soldier`, `female_soldier`,
+  `sci_fi_soldier` (powered armor).
+- Shared 24-bone Mixamo-style skeleton across all six, embedded 2K PBR
+  base-color + normal + metallic-roughness maps, 239k-300k triangles each,
+  clips `walk` and `run` only (no idle/aim/shoot/death clips; idle holds the
+  neutral walk frame).
+- Local committed payload 79.9 MB (budget 180 MB). No runtime downloads or
+  vendor dependencies; Godot extracts the embedded maps beside each GLB on
+  import and those generated files are ignored.
+- `CharacterAssetLibrary` handles catalog, local loading, uniform 1.8 m
+  normalization (Y-up, feet at origin, +Z facing), PBR material tinting with
+  weather wetness, mercenary/enemy asset mapping and era-overlay metadata.
+  `CharacterActor` is the deterministic paused-AnimationPlayer seek adapter
+  shared by showroom and mission.
+- Showroom (`MercenaryModelPreview`) renders the rigged mercenary GLB with
+  identity tint, class weapon and softened overcast key/fill/rim lighting.
+  Fallback chain remains rigged GLB -> legacy modular OBJ -> primitive boxes.
+- Mission (`mission.gd`, isolated hooks) builds player/allies/enemies/officers
+  from the rigged GLBs through `CharacterActor`; walk/run/idle clip selection,
+  root lean/bob/flinch and gun recoil replace limb-pivot posing while hit
+  zones, projectiles, networking, labels and fallbacks stay unchanged.
+- Visual QA (local Forward+ render probes): grounded, semi-realistic
+  game-scale characters with readable faces, unit patches, gear, fabric folds
+  and PBR response; a major step beyond the blocky primitives. Not photoreal
+  PUBG parity, not AAA. Enemies reuse the modern tactical rig with era
+  palette wash; WWII-specific enemy/mercenary outfit meshes, aim/shoot/death
+  clips, hand-bone weapon sockets and corpse upgrades remain open.
+- Tests: `character_asset_library_test.gd` (4), updated preview/material/
+  mission/model tests; suite 314 tests / 35 files. Manual gameplay-resolution
+  visual/performance QA on reference hardware remains pending.

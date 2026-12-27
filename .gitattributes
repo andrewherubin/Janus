@@ -24,5 +24,6 @@ LICENSE text eol=lf
 *.wav binary
 *.ogg binary
 *.mp3 binary
+*.glb binary
 *.ttf binary
 *.otf binary
