@@ -7,6 +7,7 @@ render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specula
 
 uniform sampler2D water_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D water_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D water_roughness : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec4 shallow_color : source_color = vec4(0.24, 0.26, 0.25, 1.0);
 uniform vec4 deep_color : source_color = vec4(0.075, 0.095, 0.105, 1.0);
 uniform vec4 sky_reflection_tint : source_color = vec4(0.55, 0.60, 0.63, 1.0);
@@ -23,6 +24,7 @@ uniform float flow_z = 0.02;
 uniform float murk : hint_range(0.0, 1.0) = 0.45;
 uniform float has_textures = 0.0;
 uniform float has_normals = 0.0;
+uniform float has_roughness = 0.0;
 
 float hash21(vec2 p) {
 	p = fract(p * vec2(127.1, 311.7));
@@ -49,15 +51,19 @@ void fragment() {
 	vec3 tinted_shallow = shallow_color.rgb;
 	vec3 tinted_deep = deep_color.rgb;
 	vec3 normal_map = vec3(0.5, 0.5, 1.0);
+	float tex_rough = 0.20;
 	if (has_textures > 0.5) {
 		vec3 alb = texture(water_albedo, uv1 * 0.6).rgb;
-		tinted_shallow *= mix(vec3(1.0), alb * 0.85, 0.55);
-		tinted_deep *= mix(vec3(1.0), alb * 0.80, 0.40);
+		tinted_shallow *= mix(vec3(1.0), alb * 1.05, 0.50);
+		tinted_deep *= mix(vec3(1.0), alb * 0.92, 0.36);
 	}
 	if (has_normals > 0.5) {
 		vec3 n1 = texture(water_normal, uv1).rgb;
 		vec3 n2 = texture(water_normal, uv2).rgb;
 		normal_map = normalize(vec3((n1.xy + n2.xy) - 1.0, n1.z * n2.z));
+	}
+	if (has_roughness > 0.5) {
+		tex_rough = clamp(texture(water_roughness, uv1 * 0.6 + vec2(0.11, 0.27)).r * 1.35, 0.06, 0.42);
 	}
 
 	// Faint procedural ripple so water still moves without textures.
@@ -82,7 +88,7 @@ void fragment() {
 
 	// Fake sky reflection: a restrained fresnel-weighted cool tint that reads as
 	// wet sky sheen without turning the surface into a pale mirror.
-	vec3 reflection = sky_reflection_tint.rgb * (0.04 + fresnel * 0.24);
+	vec3 reflection = sky_reflection_tint.rgb * (0.022 + fresnel * 0.20 + fresnel * fresnel * 0.14);
 	water_col += reflection;
 
 	vec3 n_view = normalize(NORMAL);
@@ -90,7 +96,9 @@ void fragment() {
 	float edge_fade = smoothstep(0.0, 0.16, facing);
 
 	ALBEDO = clamp(water_col, vec3(0.01), vec3(0.62));
-	ROUGHNESS = clamp(mix(0.30, 0.11, fresnel) - wetness * 0.02 + murk * 0.10, 0.08, 0.7);
+	float water_rough = mix(tex_rough, tex_rough * 0.55 + 0.03, fresnel);
+	water_rough = mix(water_rough, 0.36, murk * 0.20);
+	ROUGHNESS = clamp(water_rough - wetness * 0.015 + murk * 0.05 + (1.0 - facing) * 0.08, 0.045, 0.58);
 	METALLIC = 0.0;
 	SPECULAR = 0.45;
 	AO = 0.85;

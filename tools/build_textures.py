@@ -5,10 +5,10 @@ Python standard library so the set can be regenerated and verified without
 external art tooling or binary dependencies.
 
 Conventions:
-- ``<name>.png``: sRGB albedo.
+- ``<name>.png``: sRGB albedo with muted, weathered grounded palettes.
 - ``<name>_n.png``: tangent-space normal map derived from the height field.
-- ``<name>_r.png``: grayscale roughness map (R=G=B).
-- ``<name>_ao.png``: grayscale ambient-occlusion/cavity map (selected materials).
+- ``<name>_r.png``: grayscale roughness map (R=G=B), wet/glossy areas darker.
+- ``<name>_ao.png``: grayscale ambient-occlusion/cavity map (12 materials).
 - ``<name>_m.png``: grayscale metallic map (metal and roof).
 - ``sky_overcast.png``: 2:1 overcast sky panorama.
 - ``smoke_puff.png``: RGBA soft smoke particle sprite.
@@ -258,22 +258,33 @@ def _ao_array(height: Sequence[float], w: int, h: int, strength: float) -> List[
     for y in range(h):
         ym = ((y - 1) % h) * w
         yp = ((y + 1) % h) * w
+        ym2 = ((y - 2) % h) * w
+        yp2 = ((y + 2) % h) * w
         base = y * w
         for x in range(w):
             xm = (x - 1) % w
             xp = (x + 1) % w
+            xm2 = (x - 2) % w
+            xp2 = (x + 2) % w
             i = base + x
+            hv = height[i]
             avg = (
                 height[base + xm] + height[base + xp]
                 + height[ym + x] + height[yp + x]
                 + height[ym + xm] + height[ym + xp]
                 + height[yp + xm] + height[yp + xp]
             ) * 0.125
-            cavity = (avg - height[i]) * strength * 5.0
+            avg_far = (
+                height[base + xm2] + height[base + xp2]
+                + height[ym2 + x] + height[yp2 + x]
+                + height[ym2 + xm2] + height[ym2 + xp2]
+                + height[yp2 + xm2] + height[yp2 + xp2]
+            ) * 0.125
+            cavity = (avg - hv) * strength * 5.8 + (avg_far - hv) * strength * 2.2
             ao = 1.0 - cavity
             if cavity < 0.0:
-                ao += cavity * 0.15
-            out[i] = _clamp(ao, 0.30, 1.0)
+                ao += cavity * 0.12
+            out[i] = _clamp(ao, 0.26, 1.0)
     return out
 
 
@@ -334,125 +345,350 @@ def _add_stud(
             height[i] += 0.16 * m
 
 
+def _tint_blob(
+    r: List[float],
+    g: List[float],
+    b: List[float],
+    w: int,
+    h: int,
+    u: float,
+    v: float,
+    radius: float,
+    tr: float,
+    tg: float,
+    tb: float,
+    strength: float,
+) -> None:
+    cx = int(round(u * w))
+    cy = int(round(v * h))
+    rad_px = max(1, int(math.ceil(radius * w)))
+    for dy in range(-rad_px, rad_px + 1):
+        yy = (cy + dy) % h
+        for dx in range(-rad_px, rad_px + 1):
+            d = math.sqrt(dx * dx + dy * dy) / max(1.0, radius * w)
+            if d >= 1.0:
+                continue
+            t = 1.0 - d
+            m = strength * t * t * (3.0 - 2.0 * t)
+            xx = (cx + dx) % w
+            i = yy * w + xx
+            r[i] = _clip01(_mix(r[i], tr, m))
+            g[i] = _clip01(_mix(g[i], tg, m))
+            b[i] = _clip01(_mix(b[i], tb, m))
+
+
 def _build_ground_grass() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
     w = h = 512
     t = _Tex(w, h)
-    patches = t.fbm((4, 4), 5, 101)
-    clumps = t.fbm((16, 16), 3, 211)
-    blades = t.fbm((72, 72), 2, 307, gain=0.6)
-    dry = _sstep_arr(t.fbm((3, 3), 3, 401), 0.55, 0.78)
-    soil = _sstep_arr(t.fbm((9, 9), 3, 503), 0.34, 0.20)
-    mott = t.fbm((7, 7), 3, 601)
-    base = [
-        0.50 + (p - 0.5) * 0.34 + (c - 0.5) * 0.24 + (bl - 0.5) * 0.16 - s * 0.18 + (m - 0.5) * 0.10
-        for p, c, bl, s, m in zip(patches, clumps, blades, soil, mott)
-    ]
-    r = [v * (0.80 + d * 0.36) for v, d in zip(base, dry)]
-    g = [v * (0.94 + d * 0.08 + (m - 0.5) * 0.10) for v, d, m in zip(base, dry, mott)]
-    b = [v * (0.70 + d * 0.12) for v, d in zip(base, dry)]
-    hgt = [
-        0.32 + c * 0.42 + bl * 0.32 + p * 0.16 - s * 0.22 + (m - 0.5) * 0.08
-        for c, bl, p, s, m in zip(clumps, blades, patches, soil, mott)
-    ]
-    rough = [_clamp(0.88 + (bl - 0.5) * 0.10 + (d - 0.5) * 0.06 + s * 0.04, 0.6, 0.98) for bl, d, s in zip(blades, dry, soil)]
-    return _bundle("ground_grass", w, h, r, g, b, hgt, 2.8, rough, ao_strength=2.2)
-
-
-def _build_ground_mud() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
-    w = h = 512
-    t = _Tex(w, h)
-    churn = t.fbm((4, 4), 5, 503)
-    ruts = t.fbm((2, 22), 3, 601)
-    ruts2 = t.fbm((22, 2), 2, 655)
-    wet = _sstep_arr(t.fbm((5, 5), 3, 709), 0.44, 0.64)
-    crack_field = t.fbm((8, 8), 3, 811)
-    crack = [_sstep(0.040, 0.0, abs(v - 0.5)) for v in crack_field]
-    pebbles = _sstep_arr(t.fbm((44, 44), 2, 907), 0.82, 0.94)
-    fine = t.fbm((48, 48), 2, 1009)
-    base = [
-        0.43 + (c - 0.5) * 0.24 + (ru - 0.5) * 0.16 + (r2 - 0.5) * 0.08 + (f - 0.5) * 0.08
-        - wt * 0.14 + pb * 0.16 - ck * 0.16 * (1.0 - wt)
-        for c, ru, r2, f, wt, pb, ck in zip(churn, ruts, ruts2, fine, wet, pebbles, crack)
-    ]
-    r = [v * 1.03 for v in base]
-    g = [v * 0.90 + wt * 0.02 for v, wt in zip(base, wet)]
-    b = [v * 0.74 + wt * 0.04 for v, wt in zip(base, wet)]
-    hgt = [
-        0.38 + c * 0.36 + ru * 0.28 + r2 * 0.10 + pb * 0.34 - wt * 0.55 - ck * 0.18 * (1.0 - wt)
-        for c, ru, r2, pb, wt, ck in zip(churn, ruts, ruts2, pebbles, wet, crack)
-    ]
-    rough = [
-        _clamp(0.92 - wt * 0.50 + (f - 0.5) * 0.08 - pb * 0.04 + ck * 0.04 * (1.0 - wt), 0.22, 0.98)
-        for wt, f, pb, ck in zip(wet, fine, pebbles, crack)
-    ]
-    return _bundle("ground_mud", w, h, r, g, b, hgt, 2.8, rough, ao_strength=1.5)
-
-
-def _build_ground_dirt() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
-    w = h = 512
-    t = _Tex(w, h)
-    dust = t.fbm((4, 4), 5, 1207)
-    tracks = t.fbm((2, 22), 3, 1309)
-    patches = t.fbm((6, 6), 3, 1409)
-    grit = t.fbm((64, 64), 2, 1511)
-    stones = _sstep_arr(t.fbm((36, 36), 2, 1607), 0.83, 0.94)
-    twigs = _sstep_arr(t.fbm((56, 28), 2, 1709), 0.91, 0.97)
-    base = [
-        0.50 + (d - 0.5) * 0.30 + (tr - 0.5) * 0.18 + (p - 0.5) * 0.14 + (gr - 0.5) * 0.10 + st * 0.15 + tw * 0.08
-        for d, tr, p, gr, st, tw in zip(dust, tracks, patches, grit, stones, twigs)
-    ]
-    r = [v * 1.06 for v in base]
-    g = [v * 0.93 for v in base]
-    b = [v * 0.77 for v in base]
-    hgt = [
-        0.30 + d * 0.35 + tr * 0.28 + gr * 0.18 + st * 0.42 + tw * 0.22 + p * 0.10
-        for d, tr, gr, st, tw, p in zip(dust, tracks, grit, stones, twigs, patches)
-    ]
-    rough = [_clamp(0.92 + (gr - 0.5) * 0.08 - st * 0.06 + (p - 0.5) * 0.08, 0.6, 0.98) for gr, st, p in zip(grit, stones, patches)]
-    return _bundle("ground_dirt", w, h, r, g, b, hgt, 2.6, rough)
-
-
-def _build_plaster() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
-    w = h = 256
-    t = _Tex(w, h)
-    stain = t.fbm((3, 3), 5, 1901)
-    fine = t.fbm((18, 18), 3, 2003)
-    streak = t.fbm((18, 3), 3, 2101)
-    crack1 = [_sstep(0.022, 0.0, abs(v - 0.5)) for v in t.fbm((5, 5), 3, 2203)]
-    crack2 = [_sstep(0.016, 0.0, abs(v - 0.5)) for v in t.fbm((9, 9), 2, 2309)]
-    chips = _sstep_arr(t.fbm((4, 4), 3, 2411), 0.22, 0.10)
-    soot = _sstep_arr(t.fbm((3, 3), 2, 2503), 0.58, 0.80)
+    patches = t.fbm((5, 5), 5, 101)
+    clumps = t.fbm((14, 14), 4, 211)
+    blades = t.fbm((84, 24), 2, 307, gain=0.55)
+    blades2 = t.fbm((24, 84), 2, 313, gain=0.55)
+    fine = t.fbm((64, 64), 2, 409)
+    dry = _sstep_arr(t.fbm((4, 4), 3, 401), 0.52, 0.78)
+    bare = _sstep_arr(t.fbm((7, 7), 4, 503), 0.37, 0.21)
+    damp = _sstep_arr(t.fbm((3, 3), 3, 601), 0.56, 0.78)
     r: List[float] = []
     g: List[float] = []
     b: List[float] = []
     hgt: List[float] = []
     rough: List[float] = []
-    for s, f, st, c1, c2, ch, so in zip(stain, fine, streak, crack1, crack2, chips, soot):
-        ck = c1 if c1 > c2 else c2
-        base = 0.72 + (s - 0.5) * 0.24 + (f - 0.5) * 0.14 + (st - 0.5) * 0.10
-        base -= ck * 0.30
-        if ch > 0.0:
-            under = 0.40 + (f - 0.5) * 0.12 + (s - 0.5) * 0.08
-            base = _mix(base, under, ch * 0.55)
-        base *= 1.0 - so * 0.12
-        r.append(base * 1.03)
-        g.append(base * 0.96)
-        b.append(base * 0.86)
-        hgt.append(0.36 + f * 0.40 + s * 0.22 + st * 0.10 - ck * 0.95 - ch * 0.40 + so * 0.05)
-        rough.append(_clamp(0.90 + (f - 0.5) * 0.10 + ch * 0.03 - so * 0.03, 0.65, 0.98))
-    return _bundle("plaster", w, h, r, g, b, hgt, 2.4, rough, ao_strength=2.4)
+    for p, c, bl, b2, f, d, ba, wt in zip(patches, clumps, blades, blades2, fine, dry, bare, damp):
+        tone = 0.45 + (p - 0.5) * 0.22 + (c - 0.5) * 0.20 + (f - 0.5) * 0.08
+        blade = ((bl * 0.6 + b2 * 0.4) - 0.5) * 0.14
+        rr = tone * (0.84 + (p - 0.5) * 0.16 + (c - 0.5) * 0.10) + blade * 0.85
+        gg = tone * (1.00 + (p - 0.5) * 0.10 + (c - 0.5) * 0.08) + blade
+        bb = tone * (0.68 + (p - 0.5) * 0.12) + blade * 0.55
+        if d > 0.0:
+            dr = 0.52 + (c - 0.5) * 0.12 + (f - 0.5) * 0.08
+            dg = 0.47 + (c - 0.5) * 0.10 + (f - 0.5) * 0.07
+            db = 0.32 + (c - 0.5) * 0.07 + (f - 0.5) * 0.05
+            k = d * 0.55
+            rr = _mix(rr, dr, k)
+            gg = _mix(gg, dg, k)
+            bb = _mix(bb, db, k)
+        if ba > 0.0:
+            sr = 0.33 + (f - 0.5) * 0.10 + (c - 0.5) * 0.08
+            sg = 0.26 + (f - 0.5) * 0.08 + (c - 0.5) * 0.06
+            sb = 0.19 + (f - 0.5) * 0.06 + (c - 0.5) * 0.04
+            k = ba * 0.82
+            rr = _mix(rr, sr, k)
+            gg = _mix(gg, sg, k)
+            bb = _mix(bb, sb, k)
+        rr *= 1.0 - wt * 0.16
+        gg *= 1.0 - wt * 0.12
+        bb *= 1.0 - wt * 0.10
+        speck = (f - 0.5) * 0.05
+        r.append(_clip01(rr + speck))
+        g.append(_clip01(gg + speck))
+        b.append(_clip01(bb + speck))
+        hgt.append(0.30 + c * 0.34 + (bl * 0.5 + b2 * 0.5) * 0.36 + p * 0.12 - ba * 0.26 - wt * 0.08 + (f - 0.5) * 0.08)
+        rough.append(_clamp(0.88 + (f - 0.5) * 0.10 + d * 0.05 - wt * 0.15 - ba * 0.02, 0.62, 0.98))
+    return _bundle("ground_grass", w, h, r, g, b, hgt, 5.0, rough, ao_strength=2.2)
+
+
+def _build_ground_mud() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
+    w = h = 512
+    t = _Tex(w, h)
+    churn = t.fbm((5, 5), 5, 503)
+    ruts = t.fbm((2, 26), 3, 601)
+    ruts2 = t.fbm((26, 2), 2, 655)
+    wet = _sstep_arr(t.fbm((4, 4), 4, 709), 0.44, 0.66)
+    puddle = _sstep_arr(t.fbm((3, 3), 3, 711), 0.54, 0.70)
+    crack_field = t.fbm((9, 9), 3, 811)
+    crack_patch = t.fbm((4, 4), 3, 815)
+    dry_crust = _sstep_arr(t.fbm((7, 7), 3, 821), 0.52, 0.72)
+    pebbles = _sstep_arr(t.fbm((44, 44), 2, 907), 0.83, 0.95)
+    fine = t.fbm((56, 56), 2, 1009)
+    clay = t.fbm((8, 8), 3, 1013)
+    r: List[float] = []
+    g: List[float] = []
+    b: List[float] = []
+    hgt: List[float] = []
+    rough: List[float] = []
+    for k_i in range(len(churn)):
+        ch = churn[k_i]
+        ru = ruts[k_i]
+        r2 = ruts2[k_i]
+        wt = wet[k_i]
+        pd = puddle[k_i]
+        ckf = crack_field[k_i]
+        dc = dry_crust[k_i]
+        pb = pebbles[k_i]
+        f = fine[k_i]
+        cl = clay[k_i]
+        ck = _sstep(0.015, 0.0, abs(ckf + (f - 0.5) * 0.05 - 0.5)) * _sstep(0.44, 0.66, crack_patch[k_i]) * dc
+        depth = _clamp(ch * 0.55 + ru * 0.30 + r2 * 0.15, 0.0, 1.0)
+        rr = _mix(0.44, 0.27, depth)
+        gg = _mix(0.38, 0.23, depth)
+        bb = _mix(0.31, 0.19, depth)
+        if dc > 0.0:
+            k = dc * 0.62 * (1.0 - wt * 0.75)
+            rr = _mix(rr, 0.49 + (f - 0.5) * 0.10, k)
+            gg = _mix(gg, 0.41 + (f - 0.5) * 0.08, k)
+            bb = _mix(bb, 0.30 + (f - 0.5) * 0.06, k)
+        if cl > 0.58:
+            k = _sstep(0.58, 0.78, cl) * 0.25
+            rr = _mix(rr, 0.34, k)
+            gg = _mix(gg, 0.32, k)
+            bb = _mix(bb, 0.27, k)
+        if wt > 0.0:
+            rr = _mix(rr, 0.16, wt * 0.58)
+            gg = _mix(gg, 0.14, wt * 0.58)
+            bb = _mix(bb, 0.11, wt * 0.58)
+        if pd > 0.0:
+            k = pd * 0.55
+            rr = _mix(rr, 0.095, k)
+            gg = _mix(gg, 0.095, k)
+            bb = _mix(bb, 0.085, k)
+        if ck > 0.0:
+            k = ck * 0.55 * (1.0 - wt * 0.85)
+            rr *= 1.0 - k * 0.48
+            gg *= 1.0 - k * 0.48
+            bb *= 1.0 - k * 0.42
+        if pb > 0.0:
+            k = pb * 0.80
+            rr = _mix(rr, 0.43, k)
+            gg = _mix(gg, 0.40, k)
+            bb = _mix(bb, 0.34, k)
+        micro = (f - 0.5) * 0.05
+        r.append(_clip01(rr + micro))
+        g.append(_clip01(gg + micro))
+        b.append(_clip01(bb + micro))
+        hgt.append(
+            0.38 + ch * 0.30 + ru * 0.24 + r2 * 0.08 + pb * 0.30 + dc * 0.08
+            - wt * 0.24 - pd * 0.30 - ck * 0.20 * (1.0 - wt) + (f - 0.5) * 0.06
+        )
+        rough.append(
+            _clamp(
+                0.90 - wt * 0.34 - pd * 0.36 + dc * 0.05 - pb * 0.06 + ck * 0.04 + (f - 0.5) * 0.08,
+                0.10,
+                0.98,
+            )
+        )
+    return _bundle("ground_mud", w, h, r, g, b, hgt, 5.0, rough, ao_strength=1.8)
+
+
+def _build_ground_dirt() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
+    w = h = 512
+    t = _Tex(w, h)
+    dust = t.fbm((5, 5), 5, 1207)
+    tracks = t.fbm((2, 24), 3, 1309)
+    patches = t.fbm((7, 7), 3, 1409)
+    grit = t.fbm((64, 64), 2, 1511)
+    stones = _sstep_arr(t.fbm((40, 40), 2, 1607), 0.80, 0.93)
+    twigs = _sstep_arr(t.fbm((64, 24), 2, 1709), 0.92, 0.97)
+    crack_field = t.fbm((11, 11), 3, 1711)
+    crack_patch = t.fbm((4, 4), 3, 1713)
+    dry = _sstep_arr(t.fbm((4, 4), 3, 1717), 0.52, 0.76)
+    r: List[float] = []
+    g: List[float] = []
+    b: List[float] = []
+    hgt: List[float] = []
+    rough: List[float] = []
+    for k_i in range(len(dust)):
+        d = dust[k_i]
+        tr = tracks[k_i]
+        p = patches[k_i]
+        gr = grit[k_i]
+        st = stones[k_i]
+        tw = twigs[k_i]
+        cf = crack_field[k_i]
+        dy = dry[k_i]
+        ck = _sstep(0.015, 0.0, abs(cf + (gr - 0.5) * 0.06 - 0.5)) * _sstep(0.44, 0.66, crack_patch[k_i]) * dy
+        tone = 0.45 + (d - 0.5) * 0.24 + (tr - 0.5) * 0.16 + (p - 0.5) * 0.14 + (gr - 0.5) * 0.10
+        rr = _mix(tone * 0.90, 0.52, dy * 0.35)
+        gg = _mix(tone * 0.84, 0.46, dy * 0.35)
+        bb = _mix(tone * 0.68, 0.34, dy * 0.35)
+        if st > 0.0:
+            k = st * 0.80
+            rr = _mix(rr, 0.48, k)
+            gg = _mix(gg, 0.45, k)
+            bb = _mix(bb, 0.39, k)
+        if tw > 0.0:
+            k = tw * 0.80
+            rr = _mix(rr, 0.22, k)
+            gg = _mix(gg, 0.17, k)
+            bb = _mix(bb, 0.11, k)
+        if ck > 0.0:
+            dim = 1.0 - ck * 0.34
+            rr *= dim
+            gg *= dim
+            bb *= dim
+        if tr > 0.62:
+            k = _sstep(0.62, 0.82, tr) * 0.14
+            rr *= 1.0 - k
+            gg *= 1.0 - k
+            bb *= 1.0 - k
+        r.append(_clip01(rr))
+        g.append(_clip01(gg))
+        b.append(_clip01(bb))
+        hgt.append(
+            0.30 + d * 0.34 + tr * 0.24 + gr * 0.20 + st * 0.38 + tw * 0.18 + p * 0.10
+            - ck * 0.20 + (dy - 0.5) * 0.08
+        )
+        rough.append(
+            _clamp(
+                0.92 + (gr - 0.5) * 0.10 - st * 0.06 + (p - 0.5) * 0.08
+                - dy * 0.05 + ck * 0.03 - _sstep(0.58, 0.80, tr) * 0.08,
+                0.68,
+                0.98,
+            )
+        )
+    return _bundle("ground_dirt", w, h, r, g, b, hgt, 4.8, rough, ao_strength=1.6)
+
+
+def _build_plaster() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
+    w = h = 512
+    t = _Tex(w, h)
+    stain = t.fbm((3, 3), 5, 1901)
+    damp = _sstep_arr(t.fbm((4, 4), 4, 1913), 0.50, 0.74)
+    fine = t.fbm((48, 48), 3, 2003)
+    trowel = t.fbm((10, 10), 3, 2007)
+    streak = t.fbm((16, 3), 3, 2101)
+    crack1 = t.fbm((6, 6), 3, 2203)
+    crack2 = t.fbm((12, 12), 2, 2309)
+    crack_patch = t.fbm((4, 4), 3, 2251)
+    chips = _sstep_arr(t.fbm((5, 5), 3, 2411), 0.30, 0.17)
+    soot = _sstep_arr(t.fbm((3, 3), 3, 2503), 0.62, 0.82)
+    efflor = _sstep_arr(t.fbm((9, 9), 3, 2551), 0.68, 0.84)
+    chip_edge = t.fbm((32, 32), 2, 2561)
+    r: List[float] = []
+    g: List[float] = []
+    b: List[float] = []
+    hgt: List[float] = []
+    rough: List[float] = []
+    rows_n, cols_n = 12, 6
+    for y in range(h):
+        v = (y + 0.5) / h
+        for x in range(w):
+            i = y * w + x
+            u = (x + 0.5) / w
+            s = stain[i]
+            f = fine[i]
+            tr = trowel[i]
+            st = streak[i]
+            ck1 = _sstep(0.013, 0.0, abs(crack1[i] + (f - 0.5) * 0.05 - 0.5))
+            ck2 = _sstep(0.008, 0.0, abs(crack2[i] + (tr - 0.5) * 0.04 - 0.5)) * 0.65
+            ck = (ck1 if ck1 > ck2 else ck2) * _sstep(0.44, 0.66, crack_patch[i])
+            ch_raw = chips[i] + (chip_edge[i] - 0.5) * 0.10
+            ch = _sstep(0.22, 0.42, ch_raw)
+            so = soot[i]
+            ef = efflor[i]
+            da = damp[i]
+            base = 0.60 + (s - 0.5) * 0.22 + (tr - 0.5) * 0.10 + (f - 0.5) * 0.10 + (st - 0.5) * 0.08
+            rr = base * 1.02
+            gg = base * 0.98
+            bb = base * 0.89
+            if da > 0.0:
+                k = da * 0.34
+                rr = _mix(rr, 0.41, k)
+                gg = _mix(gg, 0.42, k)
+                bb = _mix(bb, 0.38, k)
+            if ef > 0.0:
+                k = ef * 0.18
+                rr = _mix(rr, rr + 0.10, k)
+                gg = _mix(gg, gg + 0.10, k)
+                bb = _mix(bb, bb + 0.09, k)
+            if so > 0.0:
+                dim = 1.0 - so * 0.22
+                rr *= dim
+                gg *= dim
+                bb *= dim
+            if ch > 0.0:
+                row_i = math.floor(v * rows_n)
+                fu = u * cols_n + (0.5 if row_i % 2 == 0 else 0.0)
+                col_i = math.floor(fu) % cols_n
+                fx = fu - math.floor(fu)
+                fy = (v * rows_n) - row_i
+                h1 = _hash_value(col_i, row_i, (cols_n, rows_n), 2601)
+                mortar_line = 1.0 if (min(fx, 1.0 - fx) < 0.09 or min(fy, 1.0 - fy) < 0.14) else 0.0
+                if mortar_line > 0.0:
+                    ur, ug, ub = 0.43 + (f - 0.5) * 0.10, 0.40 + (f - 0.5) * 0.08, 0.34 + (f - 0.5) * 0.06
+                else:
+                    ur = (0.36 + h1 * 0.10) * (0.94 + (f - 0.5) * 0.14)
+                    ug = (0.24 + h1 * 0.07) * (0.94 + (f - 0.5) * 0.14)
+                    ub = (0.18 + h1 * 0.05) * (0.94 + (f - 0.5) * 0.14)
+                k = ch * 0.92
+                rr = _mix(rr, ur, k)
+                gg = _mix(gg, ug, k)
+                bb = _mix(bb, ub, k)
+            if ck > 0.0:
+                dim = 1.0 - ck * 0.42
+                rr *= dim
+                gg *= dim
+                bb *= dim
+            r.append(_clip01(rr))
+            g.append(_clip01(gg))
+            b.append(_clip01(bb))
+            hgt.append(
+                0.42 + tr * 0.28 + s * 0.18 + f * 0.10 + st * 0.06
+                - ck * 0.62 - ch * (0.66 + f * 0.20) - so * 0.05 + ef * 0.03
+            )
+            rough.append(
+                _clamp(
+                    0.89 + (f - 0.5) * 0.10 - da * 0.18 - ch * 0.04 - so * 0.04 + ck * 0.04 - ef * 0.03,
+                    0.56,
+                    0.98,
+                )
+            )
+    return _bundle("plaster", w, h, r, g, b, hgt, 4.4, rough, ao_strength=2.4)
 
 
 def _build_brick() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
-    w = h = 256
+    w = h = 512
     t = _Tex(w, h)
-    micro = t.fbm((24, 24), 3, 2609)
+    micro = t.fbm((48, 48), 3, 2609)
     stain = t.fbm((4, 4), 4, 2707)
-    soot = _sstep_arr(t.fbm((3, 3), 2, 2803), 0.58, 0.80)
-    eff = _sstep_arr(t.fbm((7, 7), 3, 2909), 0.62, 0.80)
-    chip_noise = t.fbm((30, 30), 2, 3109)
+    soot = _sstep_arr(t.fbm((3, 3), 3, 2803), 0.56, 0.80)
+    eff = _sstep_arr(t.fbm((7, 7), 3, 2909), 0.68, 0.86)
+    damp = _sstep_arr(t.fbm((5, 5), 3, 2951), 0.54, 0.78)
+    chip_noise = t.fbm((28, 28), 3, 3109)
+    mortar_noise = t.fbm((40, 40), 2, 3113)
+    moss = _sstep_arr(t.fbm((8, 8), 3, 3121), 0.68, 0.86)
+    edge_noise = t.fbm((48, 48), 2, 3137)
     rows_n, cols_n = 10, 5
-    mx, my = 0.050, 0.095
+    mx, my = 0.042, 0.078
     r: List[float] = []
     g: List[float] = []
     b: List[float] = []
@@ -469,44 +705,108 @@ def _build_brick() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
             fu = u * cols_n + (0.5 if row_i % 2 == 0 else 0.0)
             col_i = math.floor(fu) % cols_n
             fx = fu - math.floor(fu)
-            ex = min(fx, 1.0 - fx)
-            ey = min(fy, 1.0 - fy)
-            mi = micro[i]
+            jitter = (edge_noise[i] - 0.5) * 0.042
+            ex = min(fx, 1.0 - fx) + jitter
+            ey = min(fy, 1.0 - fy) + jitter * 0.55
+            mo = micro[i]
             si = stain[i]
             so = soot[i]
             ef = eff[i]
+            da = damp[i]
+            ms = moss[i]
             if ex < mx or ey < my:
-                base = 0.55 + (mi - 0.5) * 0.16 + (si - 0.5) * 0.08 - so * 0.10 + ef * 0.06
-                r.append(base * 0.98)
-                g.append(base * 0.96)
-                b.append(base * 0.90)
-                hgt.append(0.24 + mi * 0.10 - so * 0.04)
-                rough.append(_clamp(0.95 + (mi - 0.5) * 0.06, 0.82, 0.99))
+                base = 0.42 + (mo - 0.5) * 0.14 + (mortar_noise[i] - 0.5) * 0.10 + (si - 0.5) * 0.08
+                base *= 1.0 - so * 0.22
+                rr = base * 1.00
+                gg = base * 0.96
+                bb = base * 0.88
+                if ms > 0.0:
+                    k = ms * 0.56
+                    rr = _mix(rr, 0.25, k)
+                    gg = _mix(gg, 0.30, k)
+                    bb = _mix(bb, 0.21, k)
+                if da > 0.0:
+                    k = da * 0.28
+                    rr = _mix(rr, 0.31, k)
+                    gg = _mix(gg, 0.31, k)
+                    bb = _mix(bb, 0.28, k)
+                r.append(_clip01(rr))
+                g.append(_clip01(gg))
+                b.append(_clip01(bb))
+                hgt.append(0.26 + mo * 0.08 + mortar_noise[i] * 0.06 - ms * 0.04 + si * 0.03)
+                rough.append(_clamp(0.93 + (mo - 0.5) * 0.06 + ms * 0.03 - da * 0.12, 0.78, 0.99))
             else:
                 h1 = _hash_value(col_i, row_i, (cols_n, rows_n), 3001)
                 h2 = _hash_value(col_i, row_i, (cols_n, rows_n), 3007)
-                near_edge = 1.0 if (ex < mx * 2.6 or ey < my * 2.6) else 0.0
-                chip = near_edge * _sstep(0.52, 0.72, chip_noise[i])
-                tone = 0.82 + h1 * 0.28
-                base = tone * (0.62 + (mi - 0.5) * 0.22 + (si - 0.5) * 0.12) - so * 0.10 + ef * 0.10 - chip * 0.10
-                r.append(base * 1.07 * (0.96 + h2 * 0.10))
-                g.append(base * 0.80 * (0.99 - h2 * 0.07))
-                b.append(base * 0.67 * (1.0 - h2 * 0.05))
-                hgt.append(0.58 + mi * 0.12 + (h1 - 0.5) * 0.06 - chip * 0.24)
-                rough.append(_clamp(0.85 + (mi - 0.5) * 0.12 - ef * 0.08 + so * 0.05, 0.65, 0.98))
-    return _bundle("brick", w, h, r, g, b, hgt, 3.4, rough, ao_strength=2.0)
+                near_edge = 1.0 if (ex < mx * 2.7 or ey < my * 2.7) else 0.0
+                chip = near_edge * _sstep(0.50, 0.72, chip_noise[i])
+                if h2 < 0.18:
+                    br, bg, bb0 = 0.24, 0.21, 0.18
+                elif h2 < 0.40:
+                    br, bg, bb0 = 0.34, 0.31, 0.27
+                elif h2 < 0.78:
+                    br, bg, bb0 = 0.40, 0.27, 0.21
+                else:
+                    br, bg, bb0 = 0.43, 0.37, 0.30
+                tone = 0.86 + h1 * 0.26
+                mod = 1.0 + (mo - 0.5) * 0.26 + (si - 0.5) * 0.14
+                rr = br * tone * mod * 1.02
+                gg = bg * tone * mod * 0.99
+                bb = bb0 * tone * mod * 0.96
+                if chip > 0.0:
+                    k = chip * 0.62
+                    rr = _mix(rr, 0.47, k)
+                    gg = _mix(gg, 0.35, k)
+                    bb = _mix(bb, 0.28, k)
+                if so > 0.0:
+                    dim = 1.0 - so * 0.30
+                    rr *= dim
+                    gg *= dim
+                    bb *= dim
+                if ef > 0.0:
+                    k = ef * 0.14
+                    rr = _mix(rr, rr + 0.11, k)
+                    gg = _mix(gg, gg + 0.11, k)
+                    bb = _mix(bb, bb + 0.10, k)
+                if da > 0.0:
+                    k = da * 0.26
+                    rr = _mix(rr, 0.29, k)
+                    gg = _mix(gg, 0.29, k)
+                    bb = _mix(bb, 0.27, k)
+                if ms > 0.0 and near_edge > 0.0:
+                    k = ms * 0.38
+                    rr = _mix(rr, 0.26, k)
+                    gg = _mix(gg, 0.30, k)
+                    bb = _mix(bb, 0.21, k)
+                r.append(_clip01(rr))
+                g.append(_clip01(gg))
+                b.append(_clip01(bb))
+                hgt.append(
+                    0.58 + mo * 0.12 + (h1 - 0.5) * 0.06 - chip * 0.30
+                    + (mortar_noise[i] - 0.5) * 0.05 + so * 0.01
+                )
+                rough.append(
+                    _clamp(
+                        0.86 + (mo - 0.5) * 0.12 - ef * 0.06 - da * 0.14 + so * 0.05 + chip * 0.03,
+                        0.64,
+                        0.98,
+                    )
+                )
+    return _bundle("brick", w, h, r, g, b, hgt, 5.0, rough, ao_strength=2.2)
 
 
 def _build_concrete() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
-    w = h = 256
+    w = h = 512
     t = _Tex(w, h)
     mottle = t.fbm((4, 4), 5, 3301)
     grit = t.fbm((64, 64), 2, 3407)
-    aggregate = _sstep_arr(t.fbm((40, 40), 2, 3503), 0.84, 0.94)
-    pit = _sstep_arr(t.fbm((48, 48), 2, 3607), 0.86, 0.96)
-    streak = t.fbm((14, 4), 3, 3701)
-    crack = [_sstep(0.018, 0.0, abs(v - 0.52)) for v in t.fbm((6, 6), 3, 3803)]
-    water = _sstep_arr(t.fbm((3, 3), 3, 3907), 0.55, 0.80)
+    aggregate = _sstep_arr(t.fbm((44, 44), 2, 3503), 0.85, 0.95)
+    pit = _sstep_arr(t.fbm((52, 52), 2, 3607), 0.87, 0.96)
+    streak = t.fbm((16, 3), 3, 3701)
+    crack = t.fbm((6, 6), 3, 3803)
+    crack_patch = t.fbm((4, 4), 3, 3811)
+    damp = _sstep_arr(t.fbm((4, 4), 3, 3907), 0.58, 0.80)
+    pores = t.fbm((96, 96), 2, 3911)
     r: List[float] = []
     g: List[float] = []
     b: List[float] = []
@@ -514,42 +814,87 @@ def _build_concrete() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
     rough: List[float] = []
     for y in range(h):
         v = (y + 0.5) / h
+        dv = abs(v - math.floor(v * 2.0 + 0.5) / 2.0)
         for x in range(w):
             i = y * w + x
             u = (x + 0.5) / w
             du = abs(u - math.floor(u * 2.0 + 0.5) / 2.0)
-            dv = abs(v - math.floor(v * 2.0 + 0.5) / 2.0)
-            seam = max(_sstep(0.014, 0.0, du), _sstep(0.014, 0.0, dv))
+            seam = max(_sstep(0.013, 0.0, du), _sstep(0.013, 0.0, dv))
             mo = mottle[i]
             gr = grit[i]
             ag = aggregate[i]
             pi = pit[i]
             st = streak[i]
-            ck = crack[i]
-            wa = water[i]
-            base = 0.66 + (mo - 0.5) * 0.26 + (gr - 0.5) * 0.12 + ag * 0.10 - pi * 0.14 - seam * 0.22 - ck * 0.24 - wa * 0.08
-            base += (st - 0.5) * 0.08
-            r.append(base * 1.00)
-            g.append(base * 0.99)
-            b.append(base * 0.95 + wa * 0.01)
-            hgt.append(0.40 + mo * 0.35 + gr * 0.15 - pi * 0.50 - seam * 0.50 - ck * 0.50 + ag * 0.25)
-            rough.append(_clamp(0.88 + (gr - 0.5) * 0.12 + pi * 0.06 - wa * 0.05, 0.68, 0.98))
-    return _bundle("concrete", w, h, r, g, b, hgt, 2.6, rough, ao_strength=1.8)
+            ck = _sstep(0.010, 0.0, abs(crack[i] + (gr - 0.5) * 0.06 - 0.52)) * _sstep(0.44, 0.66, crack_patch[i])
+            da = damp[i]
+            po = pores[i]
+            base = 0.47 + (mo - 0.5) * 0.22 + (gr - 0.5) * 0.10 + (po - 0.5) * 0.06
+            rr = base * 1.00
+            gg = base * 0.99
+            bb = base * 0.95
+            if ag > 0.0:
+                k = ag * 0.30
+                rr = _mix(rr, 0.57, k)
+                gg = _mix(gg, 0.56, k)
+                bb = _mix(bb, 0.52, k)
+            if pi > 0.0:
+                k = pi * 0.50
+                rr = _mix(rr, 0.24, k)
+                gg = _mix(gg, 0.24, k)
+                bb = _mix(bb, 0.23, k)
+            if st > 0.56:
+                k = _sstep(0.56, 0.80, st) * 0.34
+                rr = _mix(rr, 0.37, k)
+                gg = _mix(gg, 0.36, k)
+                bb = _mix(bb, 0.32, k)
+            if da > 0.0:
+                k = da * 0.42
+                rr = _mix(rr, 0.31, k)
+                gg = _mix(gg, 0.33, k)
+                bb = _mix(bb, 0.30, k)
+            if ck > 0.0:
+                dim = 1.0 - ck * 0.36
+                rr *= dim
+                gg *= dim
+                bb *= dim
+            if seam > 0.0:
+                dim = 1.0 - seam * 0.30
+                rr *= dim
+                gg *= dim
+                bb *= dim
+            r.append(_clip01(rr))
+            g.append(_clip01(gg))
+            b.append(_clip01(bb))
+            hgt.append(
+                0.42 + mo * 0.30 + gr * 0.14 - pi * 0.46 - seam * 0.44 - ck * 0.46
+                + ag * 0.22 + (po - 0.5) * 0.14
+            )
+            rough.append(
+                _clamp(
+                    0.87 + (gr - 0.5) * 0.12 + pi * 0.08 - da * 0.20 - ag * 0.04 + ck * 0.04 + seam * 0.03,
+                    0.58,
+                    0.98,
+                )
+            )
+    return _bundle("concrete", w, h, r, g, b, hgt, 4.2, rough, ao_strength=2.0)
 
 
 def _build_wood() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
-    w = h = 256
+    w = h = 512
     t = _Tex(w, h)
-    grain = t.fbm((3, 18), 4, 4001)
-    fine = t.fbm((6, 64), 2, 4103)
-    weather = t.fbm((4, 4), 3, 4303)
-    crack = [_sstep(0.024, 0.0, abs(v - 0.5)) for v in t.fbm((4, 18), 2, 4501)]
+    grain = t.fbm((3, 24), 4, 4001)
+    fine = t.fbm((6, 96), 2, 4103)
+    weather = t.fbm((4, 4), 4, 4303)
+    stain = t.fbm((5, 5), 3, 4313)
+    damp = _sstep_arr(t.fbm((6, 6), 3, 4511), 0.64, 0.84)
+    crack = [_sstep(0.022, 0.0, abs(v - 0.5)) for v in t.fbm((4, 28), 3, 4501)]
     rows_n = 5
     knots = (
         (0.18, 0.11, 0.050, 0.020),
         (0.64, 0.53, 0.058, 0.024),
         (0.38, 0.87, 0.044, 0.017),
         (0.86, 0.30, 0.036, 0.014),
+        (0.72, 0.73, 0.032, 0.012),
     )
     r: List[float] = []
     g: List[float] = []
@@ -561,8 +906,8 @@ def _build_wood() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
         plank_f = v * rows_n
         plank_i = math.floor(plank_f)
         ply = plank_f - plank_i
-        seam = _sstep(0.040, 0.0, min(ply, 1.0 - ply))
-        tone_off = (_hash_value(plank_i, 0, (rows_n, 1), 4311) - 0.5) * 0.16
+        seam = _sstep(0.038, 0.0, min(ply, 1.0 - ply))
+        tone_off = (_hash_value(plank_i, 0, (rows_n, 1), 4311) - 0.5) * 0.14
         butt_u = 0.12 + _hash_value(plank_i, 1, (rows_n, 1), 4409) * 0.76
         for x in range(w):
             i = y * w + x
@@ -573,38 +918,64 @@ def _build_wood() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
             butt = _sstep(0.006, 0.0, du)
             knot_m = 0.0
             for ku, kv, kr, kh in knots:
-                dx = (u - ku) / kr
-                dy = (v - kv) / kh
-                d = math.sqrt(dx * dx + dy * dy)
+                dxk = (u - ku) / kr
+                dyk = (v - kv) / kh
+                d = math.sqrt(dxk * dxk + dyk * dyk)
                 if d < 1.35:
                     m = _sstep(1.35, 0.55, d)
                     knob = m * (0.72 + 0.28 * math.cos(d * 18.0))
                     if knob > knot_m:
                         knot_m = knob
+            we = weather[i]
+            st = stain[i]
+            da = damp[i]
             ck = crack[i]
-            base = 0.62 + (gval - 0.5) * 0.30 + tone_off + (weather[i] - 0.5) * 0.12 - seam * 0.34 - butt * 0.28 - ck * 0.12 - knot_m * 0.16
-            r.append(base * 1.06)
-            g.append(base * 0.86)
-            b.append(base * 0.68)
-            hgt.append(0.42 + gval * 0.32 + weather[i] * 0.10 - seam * 0.55 - butt * 0.45 - ck * 0.35 - knot_m * 0.18)
-            rough.append(_clamp(0.84 + (fine[i] - 0.5) * 0.12 - knot_m * 0.05, 0.66, 0.98))
-    # Iron nail heads at plank ends.
+            base = 0.39 + (gval - 0.5) * 0.28 + tone_off + (we - 0.5) * 0.14 + (st - 0.5) * 0.08
+            # Weathered brown-grey timber with silvered exposed faces.
+            rr = base * (0.98 + (we - 0.5) * 0.06)
+            gg = base * (0.86 + (we - 0.5) * 0.04)
+            bb = base * 0.72
+            if we > 0.56:
+                k = _sstep(0.56, 0.82, we) * 0.34
+                rr = _mix(rr, base * 1.05, k)
+                gg = _mix(gg, base * 1.01, k)
+                bb = _mix(bb, base * 0.94, k)
+            if da > 0.0:
+                k = da * 0.30
+                rr = _mix(rr, 0.22, k)
+                gg = _mix(gg, 0.24, k)
+                bb = _mix(bb, 0.18, k)
+            dim = 1.0 - seam * 0.62 - butt * 0.52 - ck * 0.32 - knot_m * 0.28 + (fine[i] - 0.5) * 0.06
+            rr *= dim
+            gg *= dim
+            bb *= dim
+            r.append(_clip01(rr))
+            g.append(_clip01(gg))
+            b.append(_clip01(bb))
+            hgt.append(
+                0.42 + gval * 0.32 + we * 0.10 - seam * 0.55 - butt * 0.45
+                - ck * 0.40 - knot_m * 0.20 + (fine[i] - 0.5) * 0.06
+            )
+            rough.append(_clamp(0.84 + (fine[i] - 0.5) * 0.12 - knot_m * 0.06 - da * 0.14 + seam * 0.05, 0.64, 0.98))
     for plank in range(rows_n):
         for nv in (0.24, 0.76):
             v = (plank + nv) / rows_n
             for nu in (0.055, 0.945):
-                _add_stud(r, g, b, hgt, w, h, nu, v, 0.010, tone=-0.08, bright=0.14)
-    return _bundle("wood", w, h, r, g, b, hgt, 2.2, rough, ao_strength=1.7)
+                _tint_blob(r, g, b, w, h, nu, v, 0.016, 0.24, 0.13, 0.08, 0.50)
+                _add_stud(r, g, b, hgt, w, h, nu, v, 0.009, tone=-0.08, bright=0.14)
+    return _bundle("wood", w, h, r, g, b, hgt, 4.0, rough, ao_strength=1.9)
 
 
 def _build_roof() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
-    w = h = 256
+    w = h = 512
     t = _Tex(w, h)
     weather = t.fbm((5, 5), 4, 4701)
-    fine = t.fbm((40, 40), 2, 4751)
-    moss_field = _sstep_arr(t.fbm((4, 4), 3, 4801), 0.62, 0.82)
-    lichen_field = _sstep_arr(t.fbm((7, 7), 3, 4851), 0.68, 0.84)
-    rows_n, cols_n = 8, 6
+    fine = t.fbm((48, 48), 2, 4751)
+    moss_field = _sstep_arr(t.fbm((4, 4), 3, 4801), 0.60, 0.82)
+    lichen_field = _sstep_arr(t.fbm((7, 7), 3, 4851), 0.66, 0.84)
+    soot = _sstep_arr(t.fbm((3, 3), 3, 4863), 0.58, 0.80)
+    crack = [_sstep(0.028, 0.0, abs(v - 0.5)) for v in t.fbm((10, 10), 3, 4871)]
+    rows_n, cols_n = 9, 7
     r: List[float] = []
     g: List[float] = []
     b: List[float] = []
@@ -622,47 +993,91 @@ def _build_roof() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
             fu = u * cols_n + (0.5 if row_i % 2 == 0 else 0.0)
             col_i = math.floor(fu) % cols_n
             fx = fu - math.floor(fu)
-            edge_x = _sstep(0.085, 0.0, min(fx, 1.0 - fx))
-            edge_y = _sstep(0.115, 0.0, fy)
-            lip = _sstep(0.78, 0.99, fy)
-            h1 = _hash_value(col_i, row_i, (cols_n, rows_n), 4703)
-            h2 = _hash_value(col_i, row_i, (cols_n, rows_n), 4709)
-            tile_tone = (h1 - 0.5) * 0.22
             we = weather[i]
             fi = fine[i]
-            body = 0.43 + tile_tone + (we - 0.5) * 0.18 + (fi - 0.5) * 0.10 - edge_x * 0.16 - edge_y * 0.22 + lip * 0.07
-            rr = body * (1.00 + h2 * 0.06)
-            gg = body * (0.93 - h2 * 0.03)
-            bb = body * (0.85 - h2 * 0.04)
+            edge_noise = (fi - 0.5) * 0.045
+            edge_x = _sstep(0.095 + edge_noise, 0.0, min(fx, 1.0 - fx))
+            edge_y = _sstep(0.115 + edge_noise, 0.0, fy)
+            lip = _sstep(0.74, 0.99, fy)
+            h1 = _hash_value(col_i, row_i, (cols_n, rows_n), 4703)
+            h2 = _hash_value(col_i, row_i, (cols_n, rows_n), 4709)
+            h3 = _hash_value(col_i, row_i, (cols_n, rows_n), 4711)
+            if h3 < 0.30:
+                tr, tg, tb = 0.29, 0.30, 0.30
+            elif h3 < 0.46:
+                tr, tg, tb = 0.24, 0.21, 0.19
+            else:
+                tr, tg, tb = 0.37, 0.26, 0.21
+            tone = 0.84 + h1 * 0.30
+            mod = 1.0 + (we - 0.5) * 0.24 + (fi - 0.5) * 0.10 + (h2 - 0.5) * 0.14
+            rr = tr * tone * mod
+            gg = tg * tone * mod
+            bb = tb * tone * mod
+            chip = 0.0
+            if edge_x > 0.35 and edge_y > 0.25:
+                chip = edge_x * edge_y * _sstep(0.40, 0.72, fi + h2 * 0.35)
+            if chip > 0.0:
+                k = chip * 0.55
+                rr = _mix(rr, 0.24, k)
+                gg = _mix(gg, 0.23, k)
+                bb = _mix(bb, 0.21, k)
             ms = moss_field[i]
             if ms > 0.0:
-                k = ms * 0.55
-                rr = _mix(rr, 0.24 + fi * 0.12, k)
-                gg = _mix(gg, 0.31 + fi * 0.12, k)
-                bb = _mix(bb, 0.19 + fi * 0.08, k)
-            lf = lichen_field[i] * 0.16
-            rr += lf
-            gg += lf * 1.06
-            bb += lf * 0.74
-            r.append(rr)
-            g.append(gg)
-            b.append(bb)
-            hgt.append(0.44 + tile_tone * 0.45 + (fi - 0.5) * 0.10 - edge_x * 0.28 - edge_y * 0.42 + lip * 0.06 - ms * 0.08)
-            rough.append(_clamp(0.78 + (we - 0.5) * 0.12 + ms * 0.10 + edge_y * 0.04, 0.58, 0.97))
-            metal.append(_clip01(0.12 * (1.0 - ms) * (1.0 - edge_x * 0.5) + (we - 0.5) * 0.04))
-    return _bundle("roof", w, h, r, g, b, hgt, 2.8, rough, ao_strength=2.0, metal=metal)
+                k = ms * 0.58
+                rr = _mix(rr, 0.22, k)
+                gg = _mix(gg, 0.27, k)
+                bb = _mix(bb, 0.18, k)
+            so = soot[i]
+            if so > 0.0:
+                dim = 1.0 - so * 0.26
+                rr *= dim
+                gg *= dim
+                bb *= dim
+            lf = lichen_field[i] * 0.22
+            if lf > 0.0:
+                rr = _mix(rr, 0.46, lf)
+                gg = _mix(gg, 0.48, lf)
+                bb = _mix(bb, 0.40, lf)
+            dim = 1.0 - edge_x * 0.16 - edge_y * 0.20 + lip * 0.05
+            rr *= dim
+            gg *= dim
+            bb *= dim
+            r.append(_clip01(rr))
+            g.append(_clip01(gg))
+            b.append(_clip01(bb))
+            ck = crack[i]
+            hgt.append(
+                0.44 + (h1 - 0.5) * 0.20 + (fi - 0.5) * 0.08 - edge_x * 0.26 - edge_y * 0.40
+                + lip * 0.06 - ms * 0.08 - chip * 0.16 - ck * 0.24 + (we - 0.5) * 0.08
+            )
+            rough.append(
+                _clamp(
+                    0.78 + (we - 0.5) * 0.14 + ms * 0.12 + edge_y * 0.03 - so * 0.06 + lf * 0.04 + chip * 0.05,
+                    0.58,
+                    0.97,
+                )
+            )
+            metal.append(
+                _clip01(
+                    0.10 * (1.0 - ms) * (1.0 - edge_x * 0.5) * (1.0 - so * 0.5)
+                    + (we - 0.5) * 0.05 + chip * 0.16 + edge_y * 0.04
+                )
+            )
+    return _bundle("roof", w, h, r, g, b, hgt, 4.6, rough, ao_strength=2.0, metal=metal)
 
 
 def _build_metal() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
-    w = h = 256
+    w = h = 512
     t = _Tex(w, h)
-    brushed = t.fbm((4, 36), 3, 5001)
-    brushed2 = t.fbm((12, 8), 2, 5101)
+    brushed = t.fbm((4, 48), 3, 5001)
+    brushed2 = t.fbm((24, 8), 2, 5101)
     rust_field = t.fbm((5, 5), 5, 5201)
-    rust_detail = t.fbm((24, 24), 2, 5303)
-    scratch = _sstep_arr(t.fbm((64, 16), 2, 5407), 0.95, 1.0)
-    stain = t.fbm((4, 4), 3, 5503)
-    pitted = _sstep_arr(t.fbm((48, 48), 2, 5601), 0.88, 0.97)
+    rust_detail = t.fbm((32, 32), 3, 5303)
+    paint_field = t.fbm((6, 6), 4, 5351)
+    scratch = _sstep_arr(t.fbm((96, 24), 2, 5407), 0.94, 1.0)
+    stain = t.fbm((4, 14), 3, 5503)
+    pitted = _sstep_arr(t.fbm((56, 56), 2, 5601), 0.88, 0.97)
+    patina = _sstep_arr(t.fbm((7, 7), 3, 5611), 0.62, 0.82)
     r: List[float] = []
     g: List[float] = []
     b: List[float] = []
@@ -677,21 +1092,72 @@ def _build_metal() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
             du = abs(u - math.floor(u * 2.0 + 0.5) / 2.0)
             dv = abs(v - math.floor(v * 2.0 + 0.5) / 2.0)
             seam = max(_sstep(0.012, 0.0, du), _sstep(0.012, 0.0, dv))
-            rb = _sstep(0.56, 0.78, rust_field[i])
-            rust = _clamp(rb * (0.78 + rust_detail[i] * 0.44), 0.0, 1.0)
             br = brushed[i]
             br2 = brushed2[i]
+            rf = rust_field[i]
+            rd = rust_detail[i]
+            pf = paint_field[i]
             sc = scratch[i]
             st = stain[i]
             pi = pitted[i]
-            base = 0.50 + (br - 0.5) * 0.18 + (br2 - 0.5) * 0.10 + (st - 0.5) * 0.12 - seam * 0.26 + sc * 0.14 - pi * 0.12
-            r.append(base * (1.0 + rust * 0.36))
-            g.append(base * (1.0 + rust * 0.04))
-            b.append(base * (1.0 - rust * 0.32))
-            hgt.append(0.40 + br * 0.15 + br2 * 0.10 + rust * 0.32 + sc * 0.08 - seam * 0.40 - pi * 0.20)
-            rough.append(_clamp(0.48 + rust * 0.38 + (br - 0.5) * 0.10 + st * 0.08 + pi * 0.08 - sc * 0.08, 0.28, 0.96))
-            metal.append(_clamp(0.78 * (1.0 - rust * 0.78) + sc * 0.10, 0.0, 1.0))
-    # Raised panel rivets along seams and corners.
+            pa = patina[i]
+            near_edge = max(_sstep(0.045, 0.0, du), _sstep(0.045, 0.0, dv))
+            rust = _clamp(_sstep(0.53, 0.78, rf + near_edge * 0.10) * (0.72 + rd * 0.46), 0.0, 1.0)
+            bare = _clamp(
+                _sstep(0.66, 0.86, pf * 0.82 + near_edge * 0.30 + sc * 0.42 + (br - 0.5) * 0.16)
+                * (1.0 - rust * 0.85),
+                0.0,
+                1.0,
+            )
+            paint = _clip01(1.0 - rust - bare)
+            # Dark painted steel, bare scuffed steel and muted rust.
+            paint_r = 0.28 + (br - 0.5) * 0.09 + (st - 0.5) * 0.08
+            paint_g = 0.30 + (br - 0.5) * 0.08 + (st - 0.5) * 0.07
+            paint_b = 0.28 + (br2 - 0.5) * 0.07 + (st - 0.5) * 0.06
+            steel_r = 0.46 + (br - 0.5) * 0.14
+            steel_g = 0.47 + (br - 0.5) * 0.14
+            steel_b = 0.46 + (br2 - 0.5) * 0.12
+            rust_t = 0.56 + (rd - 0.5) * 0.58
+            rust_r = _mix(0.27, 0.43, rust_t)
+            rust_g = _mix(0.17, 0.26, rust_t)
+            rust_b = _mix(0.10, 0.15, rust_t)
+            if pa > 0.0:
+                k = pa * 0.24 * paint
+                paint_r = _mix(paint_r, 0.25, k)
+                paint_g = _mix(paint_g, 0.30, k)
+                paint_b = _mix(paint_b, 0.26, k)
+            rr = paint_r * paint + steel_r * bare + rust_r * rust
+            gg = paint_g * paint + steel_g * bare + rust_g * rust
+            bb = paint_b * paint + steel_b * bare + rust_b * rust
+            if sc > 0.0:
+                rr += sc * 0.08
+                gg += sc * 0.08
+                bb += sc * 0.07
+            if pi > 0.0:
+                k = pi * 0.40 * rust
+                rr = _mix(rr, 0.17, k)
+                gg = _mix(gg, 0.12, k)
+                bb = _mix(bb, 0.08, k)
+            dim = 1.0 - seam * 0.46
+            rr *= dim
+            gg *= dim
+            bb *= dim
+            r.append(_clip01(rr))
+            g.append(_clip01(gg))
+            b.append(_clip01(bb))
+            hgt.append(
+                0.40 + br * 0.12 + br2 * 0.08 + rust * 0.30 + bare * 0.04
+                - seam * 0.40 - pi * 0.22 + sc * 0.05 + (rd - 0.5) * 0.10
+            )
+            rough.append(
+                _clamp(
+                    0.54 * paint + 0.34 * bare + 0.90 * rust
+                    + (br - 0.5) * 0.08 + pi * 0.08 - sc * 0.10 + seam * 0.16,
+                    0.26,
+                    0.97,
+                )
+            )
+            metal.append(_clamp(0.08 * paint + 0.92 * bare + 0.03 * rust + sc * 0.12 - seam * 0.05, 0.0, 1.0))
     rivet_uv = (
         (0.03, 0.03), (0.47, 0.03), (0.53, 0.03), (0.97, 0.03),
         (0.03, 0.47), (0.97, 0.47), (0.03, 0.53), (0.97, 0.53),
@@ -699,20 +1165,25 @@ def _build_metal() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
         (0.03, 0.97), (0.47, 0.97), (0.53, 0.97), (0.97, 0.97),
     )
     for ru, rv in rivet_uv:
-        _add_stud(r, g, b, hgt, w, h, ru, rv, 0.014, tone=0.02, bright=0.16)
-    return _bundle("metal", w, h, r, g, b, hgt, 1.8, rough, ao_strength=1.6, metal=metal)
+        _tint_blob(r, g, b, w, h, ru, rv, 0.018, 0.26, 0.17, 0.11, 0.34)
+        _add_stud(r, g, b, hgt, w, h, ru, rv, 0.012, tone=0.02, bright=0.07)
+    return _bundle("metal", w, h, r, g, b, hgt, 4.0, rough, ao_strength=1.8, metal=metal)
 
 
 def _build_rock() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
-    w = h = 256
+    w = h = 512
     t = _Tex(w, h)
     base_n = t.fbm((4, 4), 5, 6001)
     ridged_raw = t.fbm((6, 6), 4, 6101)
     ridge = [1.0 - abs(2.0 * v - 1.0) for v in ridged_raw]
-    crack = [_sstep(0.035, 0.0, abs(v - 0.48)) for v in t.fbm((5, 5), 3, 6203)]
-    grain = t.fbm((48, 48), 2, 6307)
+    fracture = t.fbm((7, 7), 3, 6203)
+    fracture2 = t.fbm((14, 14), 2, 6211)
+    fracture_patch = t.fbm((4, 4), 3, 6217)
+    grain = t.fbm((80, 80), 2, 6307)
     lichen_field = t.fbm((7, 7), 3, 6401)
     warp = t.fbm((3, 3), 3, 6501)
+    sediment = t.fbm((4, 18), 3, 6511)
+    damp = _sstep_arr(t.fbm((5, 5), 3, 6521), 0.62, 0.82)
     r: List[float] = []
     g: List[float] = []
     b: List[float] = []
@@ -723,48 +1194,82 @@ def _build_rock() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
         for x in range(w):
             i = y * w + x
             u = (x + 0.5) / w
-            phase = v * 6.0 + (warp[i] - 0.5) * 0.9 + 0.25 * math.sin(u * math.tau * 2.0)
+            phase = v * 7.0 + (warp[i] - 0.5) * 1.1 + 0.20 * math.sin(u * math.tau * 2.0)
             band = 0.5 + 0.5 * math.sin(phase * math.tau)
             bn = base_n[i]
             rg = ridge[i]
-            ck = crack[i]
+            ck_raw = fracture[i] * 0.68 + fracture2[i] * 0.32
+            ck = _sstep(0.012, 0.0, abs(ck_raw + (grain[i] - 0.5) * 0.06 - 0.49)) * _sstep(0.42, 0.64, fracture_patch[i])
             gr = grain[i]
+            sed = sediment[i]
             lf = _sstep(0.66, 0.82, lichen_field[i])
-            base = 0.46 + (bn - 0.5) * 0.18 + (rg - 0.5) * 0.16 + (band - 0.5) * 0.12 + (gr - 0.5) * 0.08 - ck * 0.24
-            rr = base * 1.04 + band * 0.02
-            gg = base * 0.99
-            bb = base * 0.92
+            da = damp[i]
+            base = 0.34 + (bn - 0.5) * 0.18 + (rg - 0.5) * 0.16 + (band - 0.5) * 0.11 + (gr - 0.5) * 0.14
+            rr = base * (0.98 + band * 0.04 + (sed - 0.5) * 0.12)
+            gg = base * (0.94 + (sed - 0.5) * 0.09)
+            bb = base * (0.86 - band * 0.02 + (sed - 0.5) * 0.05)
+            if da > 0.0:
+                k = da * 0.28
+                rr = _mix(rr, 0.22, k)
+                gg = _mix(gg, 0.21, k)
+                bb = _mix(bb, 0.18, k)
             if lf > 0.0:
-                k = lf * 0.35
-                rr = _mix(rr, 0.47, k)
-                gg = _mix(gg, 0.51, k)
-                bb = _mix(bb, 0.40, k)
-            r.append(rr)
-            g.append(gg)
-            b.append(bb)
-            hgt.append(0.30 + bn * 0.25 + rg * 0.42 + band * 0.10 - ck * 0.45 + gr * 0.08)
-            rough.append(_clamp(0.90 + (gr - 0.5) * 0.10 + lf * 0.05, 0.7, 0.99))
-    return _bundle("rock", w, h, r, g, b, hgt, 3.0, rough, ao_strength=2.0)
+                k = lf * 0.42
+                rr = _mix(rr, 0.40, k)
+                gg = _mix(gg, 0.44, k)
+                bb = _mix(bb, 0.34, k)
+            dim = 1.0 - ck * 0.36 + (gr - 0.5) * 0.10
+            rr *= dim
+            gg *= dim
+            bb *= dim
+            r.append(_clip01(rr))
+            g.append(_clip01(gg))
+            b.append(_clip01(bb))
+            hgt.append(
+                0.28 + bn * 0.24 + rg * 0.40 + band * 0.10 - ck * 0.34
+                + gr * 0.16 + (sed - 0.5) * 0.08 + lf * 0.04
+            )
+            rough.append(_clamp(0.89 + (gr - 0.5) * 0.10 + lf * 0.06 - da * 0.14 + ck * 0.03, 0.68, 0.99))
+    return _bundle("rock", w, h, r, g, b, hgt, 5.4, rough, ao_strength=2.2)
 
 
 def _build_foliage() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
     w = h = 256
     t = _Tex(w, h)
-    clump = t.fbm((6, 6), 4, 6501)
-    leaves = t.fbm((24, 24), 2, 6601)
-    gaps = _sstep_arr(t.fbm((10, 10), 3, 6801), 0.34, 0.20)
-    highlight = _sstep_arr(t.fbm((14, 14), 3, 6901), 0.62, 0.80)
-    dry = _sstep_arr(t.fbm((5, 5), 2, 7001), 0.68, 0.84)
-    base = [
-        0.47 + (c - 0.5) * 0.30 + (lv - 0.5) * 0.24 - gp * 0.20 + hl * 0.10
-        for c, lv, gp, hl in zip(clump, leaves, gaps, highlight)
-    ]
-    r = [v * (0.90 + d * 0.18) for v, d in zip(base, dry)]
-    g = [v * 1.02 for v in base]
-    b = [v * (0.76 - d * 0.06) for v, d in zip(base, dry)]
-    hgt = [0.38 + c * 0.32 + lv * 0.38 - gp * 0.55 + hl * 0.08 for c, lv, gp, hl in zip(clump, leaves, gaps, highlight)]
-    rough = [_clamp(0.88 + (lv - 0.5) * 0.12 + gp * 0.06, 0.68, 0.98) for lv, gp in zip(leaves, gaps)]
-    return _bundle("foliage", w, h, r, g, b, hgt, 2.8, rough, ao_strength=2.0)
+    clump = t.fbm((8, 8), 4, 6501)
+    leaves_a = t.fbm((48, 16), 2, 6601, gain=0.55)
+    leaves_b = t.fbm((16, 48), 2, 6607, gain=0.55)
+    leaves_c = t.fbm((64, 32), 2, 6609, gain=0.55)
+    fine = t.fbm((64, 64), 2, 6611)
+    gaps = _sstep_arr(t.fbm((16, 16), 3, 6801), 0.38, 0.22)
+    highlight = _sstep_arr(t.fbm((18, 18), 3, 6901), 0.66, 0.84)
+    dry = _sstep_arr(t.fbm((5, 5), 3, 7001), 0.56, 0.78)
+    r: List[float] = []
+    g: List[float] = []
+    b: List[float] = []
+    hgt: List[float] = []
+    rough: List[float] = []
+    for c, la, lb, lc, f, gp, hl, d in zip(clump, leaves_a, leaves_b, leaves_c, fine, gaps, highlight, dry):
+        lv = la * 0.40 + lb * 0.32 + lc * 0.28
+        tone = 0.32 + (c - 0.5) * 0.26 + (lv - 0.5) * 0.34 + (f - 0.5) * 0.10
+        rr = tone * 0.86 + hl * 0.055
+        gg = tone * 0.98 + hl * 0.050
+        bb = tone * 0.68 + hl * 0.030
+        if d > 0.0:
+            k = d * 0.52
+            rr = _mix(rr, 0.40 + (f - 0.5) * 0.09, k)
+            gg = _mix(gg, 0.34 + (f - 0.5) * 0.07, k)
+            bb = _mix(bb, 0.20 + (f - 0.5) * 0.04, k)
+        dim = 1.0 - gp * 0.62
+        rr *= dim
+        gg *= dim
+        bb *= dim
+        r.append(_clip01(rr))
+        g.append(_clip01(gg))
+        b.append(_clip01(bb))
+        hgt.append(0.34 + c * 0.28 + lv * 0.48 - gp * 0.58 + hl * 0.08 + (f - 0.5) * 0.06)
+        rough.append(_clamp(0.87 + (lv - 0.5) * 0.14 + gp * 0.08 + d * 0.03, 0.66, 0.98))
+    return _bundle("foliage", w, h, r, g, b, hgt, 4.4, rough, ao_strength=2.0)
 
 
 def _build_fabric() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
@@ -772,9 +1277,11 @@ def _build_fabric() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
     t = _Tex(w, h)
     warp = t.fbm((32, 4), 2, 7101)
     weft = t.fbm((4, 32), 2, 7201)
+    slub = t.fbm((8, 8), 3, 7251)
     stain = t.fbm((4, 4), 4, 7301)
     fold = t.fbm((3, 6), 3, 7401)
     grit = t.fbm((64, 64), 2, 7501)
+    wear = t.fbm((6, 6), 3, 7511)
     r: List[float] = []
     g: List[float] = []
     b: List[float] = []
@@ -785,26 +1292,46 @@ def _build_fabric() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
         for x in range(w):
             i = y * w + x
             u = (x + 0.5) / w
-            weave_u = 0.5 + 0.5 * math.sin(u * math.tau * 32.0 + (warp[i] - 0.5) * 2.2)
-            weave_v = 0.5 + 0.5 * math.sin(v * math.tau * 32.0 + (weft[i] - 0.5) * 2.2)
-            weave = 0.5 * (weave_u + weave_v)
-            base = 0.56 + (weave - 0.5) * 0.16 + (stain[i] - 0.5) * 0.18 + (fold[i] - 0.5) * 0.16 + (grit[i] - 0.5) * 0.10
-            r.append(base * 1.02)
-            g.append(base * 0.98)
-            b.append(base * 0.88)
-            hgt.append(weave * 0.55 + fold[i] * 0.18 + grit[i] * 0.08 + stain[i] * 0.10)
-            rough.append(_clamp(0.88 + (grit[i] - 0.5) * 0.10, 0.7, 0.98))
-    return _bundle("fabric", w, h, r, g, b, hgt, 1.8, rough, ao_strength=1.4)
+            wu = math.sin(u * math.tau * 32.0 + (warp[i] - 0.5) * 2.8 + (slub[i] - 0.5) * 0.9)
+            wv = math.sin(v * math.tau * 32.0 + (weft[i] - 0.5) * 2.8 + (slub[i] - 0.5) * 0.9)
+            weave = (wu * 0.40 + wv * 0.40 + wu * wv * 0.20) * 0.5 + 0.5
+            we = wear[i]
+            st = stain[i]
+            base = 0.41 + (weave - 0.5) * 0.13 + (st - 0.5) * 0.19 + (fold[i] - 0.5) * 0.16 + (grit[i] - 0.5) * 0.09 + (slub[i] - 0.5) * 0.10
+            rr = base * (1.00 + (we - 0.5) * 0.06)
+            gg = base * 0.95
+            bb = base * 0.80
+            if we > 0.60:
+                k = _sstep(0.60, 0.84, we) * 0.20
+                rr = _mix(rr, base * 1.02, k)
+                gg = _mix(gg, base * 0.99, k)
+                bb = _mix(bb, base * 0.90, k)
+            if st > 0.62:
+                dim = 1.0 - _sstep(0.62, 0.86, st) * 0.22
+                rr *= dim
+                gg *= dim
+                bb *= dim
+            r.append(_clip01(rr))
+            g.append(_clip01(gg))
+            b.append(_clip01(bb))
+            hgt.append(
+                weave * 0.52 + fold[i] * 0.22 + grit[i] * 0.11 + slub[i] * 0.10
+                + stain[i] * 0.05
+            )
+            rough.append(_clamp(0.88 + (grit[i] - 0.5) * 0.10 + (weave - 0.5) * 0.04 - st * 0.03, 0.70, 0.98))
+    return _bundle("fabric", w, h, r, g, b, hgt, 2.6, rough, ao_strength=1.3)
 
 
 def _build_water() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
     w = h = 256
     t = _Tex(w, h)
-    ripple = t.fbm((5, 5), 3, 7601)
-    ripple2 = t.fbm((9, 9), 2, 7701)
-    currents = t.fbm((3, 6), 3, 7801)
-    foam = _sstep_arr(t.fbm((32, 32), 2, 7901), 0.88, 0.96)
+    ripple = t.fbm((6, 6), 4, 7601)
+    ripple2 = t.fbm((14, 14), 3, 7701)
+    currents = t.fbm((3, 8), 3, 7801)
+    fine = t.fbm((48, 48), 2, 7811)
+    foam = _sstep_arr(t.fbm((36, 36), 2, 7901), 0.90, 0.97)
     scum = _sstep_arr(t.fbm((6, 6), 2, 8001), 0.64, 0.80)
+    sediment = t.fbm((4, 4), 3, 8011)
     r: List[float] = []
     g: List[float] = []
     b: List[float] = []
@@ -815,19 +1342,43 @@ def _build_water() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
         for x in range(w):
             i = y * w + x
             u = (x + 0.5) / w
-            w1 = math.sin((u * 4.0 + v * 2.0) * math.tau) * 0.16
-            w2 = math.sin((u * -2.0 + v * 6.0) * math.tau) * 0.10
-            w3 = math.sin((u * 6.0 - v * 4.0) * math.tau) * 0.05
-            base = 0.36 + (ripple[i] - 0.5) * 0.26 + (ripple2[i] - 0.5) * 0.10 + (currents[i] - 0.5) * 0.14
-            rr = base * 0.88 + scum[i] * 0.10 + foam[i] * 0.22
-            gg = base * 0.98 + scum[i] * 0.08 + foam[i] * 0.22
-            bb = base * 1.00 + scum[i] * 0.02 + foam[i] * 0.20
-            r.append(rr)
-            g.append(gg)
-            b.append(bb)
-            hgt.append(0.40 + ripple[i] * 0.40 + ripple2[i] * 0.12 + w1 + w2 + w3 + foam[i] * 0.10 + currents[i] * 0.10)
-            rough.append(_clamp(0.12 + currents[i] * 0.10 + ripple[i] * 0.08 + scum[i] * 0.10 - foam[i] * 0.04, 0.06, 0.34))
-    return _bundle("water", w, h, r, g, b, hgt, 2.8, rough)
+            w1 = math.sin((u * 4.0 + v * 2.0) * math.tau) * 0.13
+            w2 = math.sin((u * -2.0 + v * 6.0) * math.tau) * 0.09
+            w3 = math.sin((u * 6.0 - v * 4.0) * math.tau) * 0.045
+            ri = ripple[i]
+            r2 = ripple2[i]
+            cu = currents[i]
+            se = sediment[i]
+            fi = fine[i]
+            base = 0.24 + (ri - 0.5) * 0.18 + (r2 - 0.5) * 0.09 + (cu - 0.5) * 0.12
+            rr = base * 0.84 + se * 0.05
+            gg = base * 0.96 + se * 0.025
+            bb = base * 0.86
+            sc = scum[i]
+            if sc > 0.0:
+                k = sc * 0.32
+                rr = _mix(rr, 0.24, k)
+                gg = _mix(gg, 0.28, k)
+                bb = _mix(bb, 0.19, k)
+            fo = foam[i]
+            if fo > 0.0:
+                k = fo * 0.42
+                rr = _mix(rr, 0.42, k)
+                gg = _mix(gg, 0.44, k)
+                bb = _mix(bb, 0.41, k)
+            micro = (fi - 0.5) * 0.04
+            r.append(_clip01(rr + micro))
+            g.append(_clip01(gg + micro))
+            b.append(_clip01(bb + micro))
+            hgt.append(0.40 + ri * 0.38 + r2 * 0.12 + w1 + w2 + w3 + cu * 0.08 + fo * 0.08)
+            rough.append(
+                _clamp(
+                    0.12 + cu * 0.10 + ri * 0.06 + sc * 0.14 + fo * 0.12 + (fi - 0.5) * 0.04,
+                    0.06,
+                    0.42,
+                )
+            )
+    return _bundle("water", w, h, r, g, b, hgt, 4.4, rough)
 
 
 def _render_sky() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
@@ -842,9 +1393,9 @@ def _render_sky() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
     for y in range(h):
         v = (y + 0.5) / h
         z = _sstep(0.52, 0.0, v)
-        sky_r = _mix(0.68, 0.30, z)
-        sky_g = _mix(0.66, 0.36, z)
-        sky_b = _mix(0.61, 0.44, z)
+        sky_r = _mix(0.55, 0.26, z)
+        sky_g = _mix(0.54, 0.31, z)
+        sky_b = _mix(0.51, 0.35, z)
         below = _sstep(0.52, 0.92, v)
         haze = _sstep(0.62, 0.50, v) * _sstep(0.42, 0.50, v)
         row: List[int] = []
@@ -855,42 +1406,46 @@ def _render_sky() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
             de = detail[i]
             wi = wisps[i]
             if v <= 0.62:
-                cloud_val = cl * 0.70 + de * 0.30
-                cover = _sstep(0.34, 0.68, cloud_val)
-                shade_base = _sstep(0.15, 0.88, cl * 0.55 + de * 0.45)
-                shade = _mix(0.34, 0.80, shade_base) - (1.0 - wi) * 0.06
+                cloud_val = cl * 0.68 + de * 0.32
+                cover = _sstep(0.32, 0.70, cloud_val)
+                shade_base = _sstep(0.14, 0.88, cl * 0.52 + de * 0.36 + wi * 0.12)
+                # Soft overcast layer: muted slate bellies, pale grey edges.
+                shade_r = _mix(0.27, 0.66, shade_base) - (1.0 - wi) * 0.04
+                shade_g = _mix(0.29, 0.66, shade_base) - (1.0 - wi) * 0.04
+                shade_b = _mix(0.32, 0.63, shade_base) - (1.0 - wi) * 0.04
                 du = abs(u - sun_u)
                 if du > 0.5:
                     du = 1.0 - du
                 dv = (v - sun_v) * 0.62
                 dist = math.sqrt(du * du * 2.4 + dv * dv)
-                glow = math.exp(-dist * 9.0) * 0.42 + math.exp(-dist * 3.1) * 0.20
-                shade += glow * 0.28
-                r = sky_r + (shade * 1.01 - sky_r) * cover * 0.78
-                g = sky_g + (shade * 0.98 - sky_g) * cover * 0.78
-                b = sky_b + (shade * 0.94 - sky_b) * cover * 0.78
-                # Warm diffused sun glow leaking through thinner cloud.
-                r += glow * 0.66 * (1.0 - cover * 0.25)
-                g += glow * 0.56 * (1.0 - cover * 0.25)
-                b += glow * 0.36 * (1.0 - cover * 0.25)
-                # Muted horizon haze band.
-                r = _mix(r, 0.66, haze * 0.34)
-                g = _mix(g, 0.63, haze * 0.34)
-                b = _mix(b, 0.56, haze * 0.34)
+                glow = math.exp(-dist * 9.0) * 0.36 + math.exp(-dist * 3.1) * 0.16
+                shade_r += glow * 0.22
+                shade_g += glow * 0.18
+                shade_b += glow * 0.11
+                r = _mix(sky_r, shade_r, cover * 0.82)
+                g = _mix(sky_g, shade_g, cover * 0.82)
+                b = _mix(sky_b, shade_b, cover * 0.82)
+                # Muted pale sun break leaking through thinner cloud.
+                r += glow * 0.50 * (1.0 - cover * 0.30)
+                g += glow * 0.43 * (1.0 - cover * 0.30)
+                b += glow * 0.27 * (1.0 - cover * 0.30)
+                r = _mix(r, 0.59, haze * 0.30)
+                g = _mix(g, 0.58, haze * 0.30)
+                b = _mix(b, 0.54, haze * 0.30)
                 if v > 0.52:
                     gf = ground_field[i]
-                    gr = 0.34 + (gf - 0.5) * 0.14 - below * 0.10
-                    gg = 0.33 + (gf - 0.5) * 0.12 - below * 0.09
-                    gb = 0.28 + (gf - 0.5) * 0.10 - below * 0.07
+                    gr = 0.32 + (gf - 0.5) * 0.12 - below * 0.09
+                    gg = 0.32 + (gf - 0.5) * 0.10 - below * 0.08
+                    gb = 0.28 + (gf - 0.5) * 0.08 - below * 0.07
                     dr = _sstep(0.52, 0.68, v)
                     r = _mix(r, gr, dr)
                     g = _mix(g, gg, dr)
                     b = _mix(b, gb, dr)
             else:
                 gf = ground_field[i]
-                r = 0.28 + (gf - 0.5) * 0.12 - (v - 0.62) * 0.16
-                g = 0.27 + (gf - 0.5) * 0.10 - (v - 0.62) * 0.14
-                b = 0.23 + (gf - 0.5) * 0.08 - (v - 0.62) * 0.11
+                r = 0.26 + (gf - 0.5) * 0.11 - (v - 0.62) * 0.15
+                g = 0.26 + (gf - 0.5) * 0.09 - (v - 0.62) * 0.13
+                b = 0.22 + (gf - 0.5) * 0.07 - (v - 0.62) * 0.10
             row.extend((_to_byte(r), _to_byte(g), _to_byte(b)))
         rows.append(row)
     out: "OrderedDict[str, Tuple[int, int, List[List[int]]]]" = OrderedDict()
@@ -917,14 +1472,23 @@ def _render_smoke() -> "OrderedDict[str, Tuple[int, int, List[List[int]]]]":
             a = n1[i]
             b = n2[i]
             c = n3[i]
-            arg = 1.02 - rad * (0.84 + 0.18 * (a - 0.5)) + (a - 0.5) * 0.55 + (b - 0.5) * 0.28
-            alpha = _sstep(0.35, 0.98, arg)
-            alpha *= _sstep(1.16, 0.70, rad)
-            alpha *= 0.88 + 0.12 * _sstep(0.2, 0.8, c)
-            alpha = min(alpha, 0.93)
-            shade = 0.56 + (a - 0.5) * 0.38 + (b - 0.5) * 0.16 + (0.5 - v) * 0.10 - rad * 0.08
-            shade = _clamp(shade, 0.22, 0.93)
-            row.extend((_to_byte(shade * 0.98), _to_byte(shade * 0.97), _to_byte(shade * 0.93), _to_byte(alpha)))
+            warp_r = rad + (a - 0.5) * 0.58 + (b - 0.5) * 0.32 + (0.10 * math.sin(dx * 3.1 + dy * 1.7))
+            warp_r += (u - 0.5) * 0.14
+            density = _sstep(0.98, 0.36, warp_r)
+            density *= 0.64 + 0.36 * _sstep(0.16, 0.84, c * 0.55 + b * 0.45)
+            alpha = _clip01(density * (1.04 + (a - 0.5) * 0.52 + (b - 0.5) * 0.24))
+            alpha *= 0.90
+            alpha = min(alpha, 0.86)
+            shade = 0.57 + (a - 0.5) * 0.34 + (b - 0.5) * 0.18 + (0.5 - v) * 0.08 - rad * 0.06
+            shade = _clamp(shade, 0.26, 0.90)
+            row.extend(
+                (
+                    _to_byte(shade * 0.98),
+                    _to_byte(shade * 0.97),
+                    _to_byte(shade * 0.93),
+                    _to_byte(alpha),
+                )
+            )
         rows.append(row)
     out: "OrderedDict[str, Tuple[int, int, List[List[int]]]]" = OrderedDict()
     out["smoke_puff"] = (w, h, rows)
@@ -949,7 +1513,7 @@ TEXTURE_BUILDERS: "OrderedDict[str, Callable[[], OrderedDict[str, Tuple[int, int
     ]
 )
 
-AO_TEXTURES = {"ground_grass", "ground_mud", "plaster", "brick", "concrete", "wood", "roof", "metal", "rock", "foliage", "fabric"}
+AO_TEXTURES = {"ground_grass", "ground_mud", "ground_dirt", "plaster", "brick", "concrete", "wood", "roof", "metal", "rock", "foliage", "fabric"}
 METAL_TEXTURES = {"roof", "metal"}
 
 

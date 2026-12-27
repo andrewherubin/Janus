@@ -356,6 +356,88 @@ contract used by the mission rig and 3D preview.
   changed by this pass; manual GPU visual QA on reference hardware remains
   pending.
 
+## Grounded Texture and PBR Realism Pass (2026-12-26)
+
+The procedural texture generator (`tools/build_textures.py`) was rebuilt away
+from simple bright procedural patterns toward muted, weathered WWII surfaces,
+and the companion PBR maps are now wired into the renderer instead of only
+being generated.
+
+### Texture set (55 PNGs, ~10.6 MB, ~55 s deterministic generation)
+
+- **Palette/guards:** all 13 material albedos use desaturated dirty-earth,
+  olive, slate, rust-brown and bone-grey palettes (mean sampled saturation
+  <= 0.40; vivid pixel fraction <= 6% only for tiny rust/lichen accents; no
+  clipped highlights) with multi-scale grain, wear, stains and irregular
+  structure rather than flat colours or cartoon blobs.
+- **Ground sets (512px):** `ground_grass` is patchy damp/dry grass with bare
+  churned earth, stubble and muted olive/straw variation; `ground_mud` has dark
+  wet/dry churned mud, ruts, pebbles, sparse dry cracks and low-roughness
+  puddles; `ground_dirt` is compacted dusty earth with pebbles, twigs, dry
+  patches and subtle wheel tracks. `ground_dirt_ao.png` was added (AO now 12
+  materials).
+- **Masonry/wood/roof/metal/rock (512px):** `plaster` is aged stained off-white
+  stucco with damp patches, sparse cracks and spalled brick/mortar patches;
+  `brick` has irregular eroded mortar, chipped corners, varied muted red/grey/
+  dark bricks with soot/damp/moss; `concrete` has board-form seams, aggregate/
+  pits, stains, sparse cracks and damp/moss; `wood` is aged grey-brown planks
+  with grain, knots, splits, weathered silvering, damp and rust-stained nails;
+  `roof` has muted clay/slate tiles with chipped edges, moss/lichen and damp/
+  soot; `metal` is dark painted steel with chipped bare-steel edges/scratches,
+  muted rust blooms, patina/oil streaks, seams and rust-haloed rivets; `rock`
+  is layered/fractured grey-brown strata with mineral grain, cracks, lichen and
+  damp crevices.
+- **Foliage/fabric/water (256px):** `foliage` is dark muted mixed olive/forest
+  green with organic leaf-cluster noise, dry yellow-brown variation and deep
+  gaps; `fabric` is irregular muted khaki/grey wool-canvas weave with slubs,
+  folds, stains and wear; `water` is dark murky green-brown/grey with subtle
+  ripples, sediment, scum and faint foam.
+- **Normals/AO/roughness/metallic:** tangent-space normal maps now carry
+  visibly stronger, physically plausible multi-scale relief (std > 2% of range);
+  roughness encodes wetness/material roles (mud puddles low, grass/cloth/earth
+  matte, metal paint/rust split, water glossy); AO covers 12 materials with
+  broad cavity occlusion; metallic stays mostly non-metallic painted steel/
+  weathered roof with bare-steel chips reaching high values.
+- **Sky/smoke:** `sky_overcast.png` (1024x512 2:1) is a muted layered overcast
+  panorama with softer cloud contrast, pale horizon break, restrained glow and
+  non-clipped highlights; `smoke_puff.png` (128x128 RGBA) is softer, neutral
+  grey and more irregular, with a transparent border.
+- **Budgets:** 55 files total ~10.6 MB (15 MB test-enforced ceiling); generator
+  runs in ~55 s stdlib-only; filenames and existing base/normal stems preserved
+  (`--out/--check/--list` unchanged; character-specific additions remain owned
+  by the character realism slice).
+
+### PBR wiring and shaders
+
+- `mission.gd` binds companion maps via `_bind_pbr_companion_maps`:
+  `StandardMaterial3D.roughness_texture` (RED channel), `ao_enabled` +
+  `ao_texture` (RED, `ao_light_affect ~0.32`) and `metallic_texture` (RED) on
+  world materials (`_world_material`), textured/ground/water fallback materials
+  (`_textured_material`) and the extraction pad material; missing files degrade
+  cleanly without errors. Roughness/AO/metallic base values and weather wetness
+  still modulate the maps.
+- `terrain_ground.gdshader` now samples ground grass/mud/dirt roughness and AO
+  maps (with `has_roughness`/`has_ao` fallbacks), drives blended roughness/wet
+  sheen and AO from them, keeps puddle gloss/darkening, and blends rock normal/
+  roughness variation.
+- `water_surface.gdshader` samples `water_r`, derives fresnel/murk-modulated
+  roughness, and uses a darker, more restrained fresnel sky reflection; ripple/
+  rain-ring normal detail retained.
+- `overcast_sky.gdshader` uses domain-warped layered fbm clouds, softer cloud/
+  rim contrast, muted sun/haze/fire glow and lower clipping ceiling.
+- WWII environment palette and weather sky params are slightly darker/more
+  desaturated (slate-grey sky, muted olive/earth fields, cooler fog) while
+  keeping all weather preset relations and Forward+ environment settings.
+- Automated guards: `test_build_textures.py` (15 tests incl. muted/anti-cartoon/
+  no-clipping, PBR-map consistency, sky/smoke softness, 15 MB budget, committed
+  sync), `mission_realism_test.gd` (PBR companion map import/binding),
+  `mission_world_realism_test.gd` (terrain/water roughness/AO shader params),
+  `model_assets_test.gd` (12 AO maps incl. `ground_dirt`) — 259 GDScript tests/
+  28 files. Clean `--import` + shader compile probe passed.
+- **Still pending:** manual visual QA of the new textures/PBR/shader/palette
+  pass on reference hardware (V1-027), and folding companion maps into the
+  per-merc appearance-override material helper (character slice).
+
 ## Verification
 
 Automated structural/behavioural checks:
@@ -372,8 +454,9 @@ Automated structural/behavioural checks:
   pose + corpse/dropped rifle, deterministic/capped ambient battle schedule,
   impact decals/transient caps, material coverage + wetness.
 - `tests/unit/mission_realism_test.gd`: textures import, muted palettes,
-  custom sky shader/fog/filmic environment baseline, material recipes/prepared meshes,
-  scatter determinism, restrained markers.
+  custom sky shader/fog/filmic environment baseline, material recipes/prepared
+  meshes, PBR companion-map import/binding (roughness/AO/metallic), scatter
+  determinism, restrained markers.
 - `tests/unit/mission_world_realism_test.gd`: world shader presence/features,
   sky shader material + weather sky parameters + environment wiring, outer
   heightfield relief/bounds/determinism + trimesh collision, terrain/water

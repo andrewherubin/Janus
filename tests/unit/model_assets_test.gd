@@ -68,7 +68,7 @@ const DETAILED_TEXTURE_BASES: Array[String] = [
 	"wood", "roof", "metal", "rock", "foliage", "fabric", "water",
 ]
 const DETAILED_AO_TEXTURES: Array[String] = [
-	"ground_grass", "ground_mud", "plaster", "brick", "concrete", "wood",
+	"ground_grass", "ground_mud", "ground_dirt", "plaster", "brick", "concrete", "wood",
 	"roof", "metal", "rock", "foliage", "fabric",
 ]
 const DETAILED_METAL_TEXTURES: Array[String] = ["roof", "metal"]

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import struct
 import sys
 import zlib
@@ -26,6 +27,7 @@ EXPECTED_TEXTURES = [
     "ground_dirt",
     "ground_dirt_n",
     "ground_dirt_r",
+    "ground_dirt_ao",
     "plaster",
     "plaster_n",
     "plaster_r",
@@ -89,6 +91,7 @@ BASE_MATERIALS = [
 AO_MATERIALS = {
     "ground_grass",
     "ground_mud",
+    "ground_dirt",
     "plaster",
     "brick",
     "concrete",
@@ -199,7 +202,7 @@ def test_albedo_detail_textures_have_grounded_variation():
         _, _, color_type, rows = assets[stem]
         assert color_type == 2
         means = [_channel_stats(rows, color_type, c)[0] for c in range(3)]
-        assert all(0.20 < m < 0.92 for m in means), f"{stem} mean too extreme: {means}"
+        assert all(0.17 < m < 0.92 for m in means), f"{stem} mean too extreme: {means}"
         spreads = []
         for c in range(3):
             _, low, high = _channel_stats(rows, color_type, c)
@@ -253,8 +256,10 @@ def test_committed_textures_match_generator_output():
     assert textures_dir.is_dir()
     checked = textures.build_all(textures_dir, check=True)
     assert len(checked) == len(EXPECTED_TEXTURES)
+    total_bytes = 0
     for stem in EXPECTED_TEXTURES:
         path = textures_dir / f"{stem}.png"
+        total_bytes += path.stat().st_size
         width, height, color_type, _rows = _decode_png(path.read_bytes())
         if stem == "smoke_puff":
             assert color_type == 6
@@ -264,6 +269,7 @@ def test_committed_textures_match_generator_output():
             assert width == height * 2
         else:
             assert width == height
+    assert total_bytes <= 15 * 1024 * 1024, f"texture set exceeds 15 MB budget: {total_bytes}"
 
 
 def test_cli_list_out_and_check(tmp_path, capsys):
@@ -284,6 +290,8 @@ def test_higher_resolution_detail_maps_and_panorama():
     assert assets["ground_grass"][0] == 512
     assert assets["ground_mud"][0] == 512
     assert assets["ground_dirt"][0] == 512
+    for hero in ("plaster", "brick", "concrete", "wood", "roof", "metal", "rock"):
+        assert assets[hero][0] == assets[hero][1] == 512, f"{hero} should use higher-resolution detail"
     for base in BASE_MATERIALS:
         if not base.startswith("ground_"):
             assert assets[base][0] >= 256 and assets[base][1] >= 256, f"{base} resolution too low"
@@ -329,9 +337,11 @@ def test_companion_roughness_ao_and_metallic_maps_are_meaningful():
     metal_r = _channel_stats(assets["metal_r"][3], 2, 0)[0]
     grass_r = _channel_stats(assets["ground_grass_r"][3], 2, 0)[0]
     assert metal_r < grass_r, "metal should be smoother than grass"
-    metal_m = _channel_stats(assets["metal_m"][3], 2, 0)[0]
+    metal_m, metal_m_low, metal_m_high = _channel_stats(assets["metal_m"][3], 2, 0)
     roof_m = _channel_stats(assets["roof_m"][3], 2, 0)[0]
-    assert metal_m > 0.45 and roof_m < 0.35, "metallic maps should distinguish bare metal from painted roof"
+    assert metal_m < 0.30, "weathered painted steel should stay mostly non-metallic"
+    assert metal_m_high > 0.75 and metal_m_low < 0.12, "metal chips/edge wear should carry bare-steel metallic response"
+    assert roof_m < 0.20, "weathered roof should stay low metallic"
     water_r = _channel_stats(assets["water_r"][3], 2, 0)[0]
     assert water_r < 0.35, "water roughness map should be wet/glossy"
     mud_r = assets["ground_mud_r"]
@@ -456,3 +466,102 @@ def test_normal_maps_have_multi_scale_detail():
         assert mb > 0.72, f"{base}_n should be blue-dominant"
         assert 0.35 < mr < 0.65 and 0.35 < mg < 0.65
         assert (max(r) - min(r)) > 8 and (max(g) - min(g)) > 8, f"{base}_n lacks detail"
+        mean_r = mr * 255.0
+        variance = sum((v - mean_r) ** 2 for v in r) / len(r)
+        assert math.sqrt(variance) / 255.0 > 0.02, f"{base}_n is too flat physically"
+
+
+def test_grounded_muted_palette_and_no_cartoon_guards():
+    assets = textures.render_assets()
+    for base in BASE_MATERIALS:
+        rows = assets[base][3]
+        width = assets[base][0]
+        sats = []
+        vivid = 0
+        clipped = 0
+        reds = []
+        for y in range(0, len(rows), 4):
+            row = rows[y]
+            for x in range(0, width, 4):
+                rr = row[x * 3] / 255.0
+                gg = row[x * 3 + 1] / 255.0
+                bb = row[x * 3 + 2] / 255.0
+                high = max(rr, gg, bb)
+                low = min(rr, gg, bb)
+                sat = (high - low) / max(1e-6, high)
+                sats.append(sat)
+                if sat > 0.55:
+                    vivid += 1
+                if high >= 0.97:
+                    clipped += 1
+                reds.append(rr)
+        count = len(sats)
+        assert sum(sats) / count <= 0.40, f"{base} palette is too saturated"
+        assert vivid / count <= 0.06, f"{base} contains too many vivid/cartoonish pixels"
+        assert clipped / count <= 0.005, f"{base} has clipped highlights"
+        mean_r = sum(reds) / count
+        variance = sum((v - mean_r) ** 2 for v in reds) / count
+        assert math.sqrt(variance) > 0.02, f"{base} lacks local weathered variation"
+
+
+def test_pbr_maps_are_consistent_with_surface_moisture_and_material_roles():
+    assets = textures.render_assets()
+
+    def pct(rows, q):
+        vals = sorted(row[i] for row in rows[::2] for i in range(0, len(row), 6))
+        return vals[min(len(vals) - 1, int(len(vals) * q))] / 255.0
+
+    water_r = assets["water_r"][3]
+    assert pct(water_r, 0.0) < 0.15 and pct(water_r, 0.95) < 0.35, "water should stay glossy"
+    mud_r = assets["ground_mud_r"][3]
+    assert pct(mud_r, 0.0) < 0.30 and pct(mud_r, 0.90) > 0.80, "mud needs wet/dry roughness contrast"
+    assert pct(assets["ground_grass_r"][3], 0.50) > 0.80, "grass should be matte"
+    assert pct(assets["fabric_r"][3], 0.50) > 0.80, "cloth should be rough and matte"
+    metal_r = assets["metal_r"][3]
+    assert pct(metal_r, 0.10) < 0.65 and pct(metal_r, 0.10) < pct(metal_r, 0.90), "metal needs paint/rust roughness spread"
+    metal_m = assets["metal_m"][3]
+    assert pct(metal_m, 0.5) < 0.20 and pct(metal_m, 0.99) > 0.65, "only bare chips/scratches on metal should be metallic"
+    assert pct(assets["roof_m"][3], 0.99) < 0.40, "weathered roof tiles should remain mostly non-metallic"
+    for base in ("ground_grass", "ground_mud", "ground_dirt", "plaster", "brick", "concrete", "wood", "roof", "metal", "rock", "foliage", "fabric"):
+        ao = assets[base + "_ao"][3]
+        _, ao_low, _ = _channel_stats(ao, 2, 0)
+        assert ao_low < 0.75, f"{base}_ao lacks deep occlusion crevices"
+        assert pct(ao, 0.50) > 0.72, f"{base}_ao is too dark overall"
+
+
+def test_sky_and_smoke_are_soft_muted_and_non_clipped():
+    assets = textures.render_assets()
+    width, height, color_type, rows = assets["sky_overcast"]
+    sats = []
+    clipped = 0
+    count = 0
+    for y in range(0, height, 8):
+        row = rows[y]
+        for x in range(0, width, 16):
+            rr = row[x * 3] / 255.0
+            gg = row[x * 3 + 1] / 255.0
+            bb = row[x * 3 + 2] / 255.0
+            high = max(rr, gg, bb)
+            low = min(rr, gg, bb)
+            sats.append((high - low) / max(1e-6, high))
+            if high >= 0.97:
+                clipped += 1
+            count += 1
+    assert sum(sats) / count <= 0.30, "overcast sky should stay desaturated"
+    assert clipped / count <= 0.002, "overcast sky should not clip to white"
+    sw, sh, smoke_type, smoke_rows = assets["smoke_puff"]
+    assert smoke_type == 6
+    smoke_sats = []
+    max_alpha = 0
+    for y in range(0, sh, 4):
+        row = smoke_rows[y]
+        for x in range(0, sw, 4):
+            rr = row[x * 4] / 255.0
+            gg = row[x * 4 + 1] / 255.0
+            bb = row[x * 4 + 2] / 255.0
+            high = max(rr, gg, bb)
+            low = min(rr, gg, bb)
+            smoke_sats.append((high - low) / max(1e-6, high))
+            max_alpha = max(max_alpha, row[x * 4 + 3])
+    assert sum(smoke_sats) / len(smoke_sats) <= 0.18, "smoke should be neutral grey"
+    assert 0.55 <= max_alpha / 255.0 <= 0.93, "smoke density should stay soft"

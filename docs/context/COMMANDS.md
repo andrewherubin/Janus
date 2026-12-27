@@ -60,16 +60,18 @@ Generated texture map convention (all PNG, deterministic, stdlib-only):
 | `<name>.png` | sRGB albedo (existing mission names preserved) |
 | `<name>_n.png` | tangent-space normal map derived from the height field |
 | `<name>_r.png` | grayscale roughness map (`R=G=B`) |
-| `<name>_ao.png` | grayscale ambient-occlusion/cavity map (additive; 11 materials) |
+| `<name>_ao.png` | grayscale ambient-occlusion/cavity map (additive; 12 materials incl. `ground_dirt`) |
 | `<name>_m.png` | grayscale metallic map (additive; `metal`, `roof`) |
-| `sky_overcast.png` | 1024x512 (2:1) equirectangular overcast sky panorama |
+| `sky_overcast.png` | 1024x512 (2:1) equirectangular muted overcast sky panorama |
 | `smoke_puff.png` | 128x128 RGBA soft smoke particle sprite |
 
 Base materials: `ground_grass`, `ground_mud`, `ground_dirt`, `plaster`,
 `brick`, `concrete`, `wood`, `roof`, `metal`, `rock`, `foliage`, `fabric`,
-`water` (512px for ground materials, 256px for the rest). Companion maps are
-additive; existing albedo/normal filenames remain valid for current renderer
-code.
+`water` (512px for ground sets and plaster/brick/concrete/wood/roof/metal/rock,
+256px for foliage/fabric/water). The set is 55 PNGs (~10.6 MB, 15 MB budget) and
+regenerates in ~55 s. Companion `_r`/`_ao`/`_m` maps are bound on
+StandardMaterial3D world/textured/extraction materials and sampled by the
+terrain/water shaders (R channel); existing albedo/normal filenames remain valid.
 
 ## Release Packaging and Verification
 
