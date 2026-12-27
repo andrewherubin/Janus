@@ -16,7 +16,7 @@ const BOOT_TAGS := ["WWII NORMANDY", "OUT OF TIME", "PERMADEATH", "LOCAL SAVES"]
 
 const HUB_EYEBROW := "Janus Company // Command Post"
 const HUB_SUBTITLE := "Command post for the Janus Company. Operators are pulled from their own eras for this front - permadeath is permanent."
-const HUB_FIELD_NOTES := "Roster cap: 3. The active mercenary carries their name, look, and class weapon into missions. Wounds do not heal in the field, and fallen mercenaries are gone for good."
+const HUB_FIELD_NOTES := "Flow: Deploy lock-in -> Contracts -> Armory -> mission. Roster cap 3; the active mercenary carries their name, look, and class weapon into missions. Wounds do not heal in the field, and fallen mercenaries are gone for good."
 
 const ARMORY_EYEBROW := "Janus Company // Armory & Contracts"
 const ARMORY_SUBTITLE := "Fit your active mercenary, choose a company contract, and deploy to the Normandy front."
@@ -91,7 +91,7 @@ const ONBOARDING_STEPS: Array = [
 		"id": "permadeath",
 		"kicker": "STEP 7 // CONSEQUENCES",
 		"title": "PERMADEATH IS PERMANENT",
-		"body": "Mercenaries who die are gone for good, along with their earned XP, gear and specialization. Survivors keep what they earned. You can recruit replacements in the Hub up to a roster of three.",
+		"body": "Mercenaries who die are gone for good, along with their earned XP, gear and specialization. Survivors keep what they earned. You can recruit replacements on the Recruit tab of the Command Post up to a roster of three.",
 		"keys": ["ROSTER MAX 3", "NO RELOAD"],
 	},
 	{
@@ -105,7 +105,7 @@ const ONBOARDING_STEPS: Array = [
 		"id": "help",
 		"kicker": "STEP 9 // FIELD MANUAL",
 		"title": "PAUSE & REPLAY HELP",
-		"body": "Press Esc for pause, abort, controls and the field manual. Press H in a mission to hide or show the HUD. You can replay this briefing from the Boot menu, the Hub, or the pause menu at any time.",
+		"body": "Press Esc for pause, abort, controls and the field manual. Press H in a mission to hide or show the HUD. You can replay this briefing from the Boot menu, the Command Post, or the pause menu at any time.",
 		"keys": ["ESC", "H", "REPLAY ANYTIME"],
 	},
 ]
@@ -253,10 +253,10 @@ static func mercenary_loss_line(lost_names: Array, deaths: int, result: String =
 
 static func results_next_step(result: String, roster_empty: bool) -> String:
 	if roster_empty:
-		return "NEXT STEP: Return to Hub and recruit a replacement mercenary."
+		return "NEXT STEP: Return to the Command Post and recruit a replacement mercenary on the Recruit tab."
 	if result == "completed" or result == "partial":
-		return "NEXT STEP: Return to Hub or Armory to review survivors and deploy another contract."
-	return "NEXT STEP: Return to Hub, check roster and gear, then redeploy when ready."
+		return "NEXT STEP: Return to the Command Post to review survivors, lock in on Deploy and deploy another contract."
+	return "NEXT STEP: Return to the Command Post, check roster and gear, then redeploy when ready."
 
 
 static func controls_compact_line() -> String:

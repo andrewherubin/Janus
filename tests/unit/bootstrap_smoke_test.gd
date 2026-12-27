@@ -42,7 +42,8 @@ func test_project_icon_is_usable_brand_logo() -> void:
 func test_flow_scenes_load() -> void:
 	var paths := [
 		"res://game/src/ui/hub.tscn",
-		"res://game/src/ui/armory.tscn",
+		"res://game/src/ui/loading.tscn",
+		"res://game/src/ui/lobby.tscn",
 		"res://game/src/ui/mission.tscn",
 		"res://game/src/ui/results.tscn",
 	]

@@ -260,7 +260,7 @@ func _build_ui() -> void:
 		empty_emblem.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		empty_v.add_child(empty_emblem)
 		var empty_label := UITheme.make_label(
-			"No mercenaries remain.\nReturn to Hub and recruit a replacement mercenary before redeploying.",
+			"No mercenaries remain.\nReturn to the Command Post and recruit a replacement on the Recruit tab before redeploying.",
 			UITheme.FONT_SMALL,
 			UITheme.COLOR_MUTED,
 			true
@@ -286,18 +286,24 @@ func _build_ui() -> void:
 	footer_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	footer.add_child(footer_hint)
 
-	var back := UITheme.make_button("Return to Hub", "secondary" if not GameState.roster.is_empty() else "primary", Vector2(150.0, 42.0))
+	var back := UITheme.make_button("Return to Command", "secondary" if not GameState.roster.is_empty() else "primary", Vector2(158.0, 42.0))
 	back.name = "ReturnToHubButton"
-	back.tooltip_text = "Review the roster and recruit replacements."
-	back.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://game/src/ui/hub.tscn"))
+	back.tooltip_text = "Return to the tabbed command post to review the roster and recruit replacements."
+	back.pressed.connect(func() -> void:
+		GameState.request_shell_tab("deploy")
+		UITheme.change_scene(self, "res://game/src/ui/hub.tscn")
+	)
 	footer.add_child(back)
 	_return_hub_btn = back
 
-	var armory := UITheme.make_button("Deploy Again (Armory)", "primary" if not GameState.roster.is_empty() else "secondary", Vector2(190.0, 42.0))
+	var armory := UITheme.make_button("Deploy Again", "primary" if not GameState.roster.is_empty() else "secondary", Vector2(150.0, 42.0))
 	armory.name = "DeployAgainButton"
 	armory.disabled = GameState.roster.is_empty()
-	armory.tooltip_text = "Open Armory to choose the next contract." if not armory.disabled else "Recruit a mercenary in Hub first."
-	armory.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://game/src/ui/armory.tscn"))
+	armory.tooltip_text = "Open the Command Post Deploy tab to lock in a mercenary, contract and kit for the next deployment." if not armory.disabled else "Recruit a mercenary on the Recruit tab first."
+	armory.pressed.connect(func() -> void:
+		GameState.request_shell_tab("deploy")
+		UITheme.change_scene(self, "res://game/src/ui/hub.tscn")
+	)
 	footer.add_child(armory)
 	_deploy_again_btn = armory
 
@@ -309,7 +315,7 @@ func _build_ui() -> void:
 		var lobby := UITheme.make_button("Return to Lobby", "secondary", Vector2(150.0, 42.0))
 		lobby.name = "ReturnToLobbyButton"
 		lobby.tooltip_text = "Rejoin the LAN lobby with your squad."
-		lobby.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://game/src/ui/lobby.tscn"))
+		lobby.pressed.connect(func() -> void: UITheme.change_scene(self, "res://game/src/ui/lobby.tscn"))
 		footer.add_child(lobby)
 	UITheme.play_entrance(root, 0.0, 0.18)
 
@@ -553,4 +559,5 @@ func _mission_name_for_contract(contract_id: String) -> String:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
-		get_tree().change_scene_to_file("res://game/src/ui/hub.tscn")
+		GameState.request_shell_tab("deploy")
+		UITheme.change_scene(self, "res://game/src/ui/hub.tscn")

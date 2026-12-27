@@ -41,6 +41,8 @@ func before_each() -> void:
 	GameState.last_reward_summary = {}
 	GameState.mission_reward_claimed = false
 	GameState.roster.clear()
+	GameState.recruit_candidates.clear()
+	GameState.shell_tab_request = ""
 	var first := RosterRules.recruit_merc(501, 2, "vanguard")
 	var second := RosterRules.recruit_merc(502, 1, "support")
 	GameState.roster.append(first)
@@ -52,6 +54,8 @@ func before_each() -> void:
 
 func after_each() -> void:
 	GameState.roster.clear()
+	GameState.recruit_candidates.clear()
+	GameState.shell_tab_request = ""
 	for merc in _saved_roster:
 		GameState.roster.append(merc)
 	GameState.selected_merc_uuid = _saved_selected
@@ -260,85 +264,96 @@ func test_boot_identity_hierarchy_updater_group_and_primary_action() -> void:
 	empty_boot.free()
 
 
-func test_hub_command_strip_roster_cards_showroom_and_empty_state() -> void:
+func test_shell_command_chrome_tabs_flow_and_empty_deploy_state() -> void:
 	GameState.player_xp = 120
 	GameState.player_level = 2
 	var hub: Control = (load("res://game/src/ui/hub.tscn") as PackedScene).instantiate() as Control
 	hub.call("_ready")
-	assert_is_not_null(hub.find_child("CommandStrip", true, false))
-	assert_is_not_null(hub.find_child("RosterHeader", true, false))
+	assert_is_not_null(hub.find_child("FlowStrip", true, false))
+	assert_is_not_null(hub.find_child("TabBar", true, false))
 	var xp_bar := hub.find_child("PlayerXpBar", true, false) as ProgressBar
 	assert_is_not_null(xp_bar)
 	assert_eq(xp_bar.max_value, 150.0)
 	assert_eq(xp_bar.value, 20.0)
-	var armory_btn := hub.find_child("ArmoryButton", true, false) as Button
-	assert_eq(_bg(armory_btn), UITheme.COLOR_GOLD)
-	assert_is_not_null(hub.find_child("EmptyRosterPanel", true, false))
+	var active_tab := hub.find_child("Tab_deploy", true, false) as Button
+	assert_eq(_bg(active_tab), UITheme.COLOR_GOLD)
+	var inactive_tab := hub.find_child("Tab_contracts", true, false) as Button
+	assert_ne(_bg(inactive_tab), UITheme.COLOR_GOLD)
+	for flow_id in ["FlowStep_Deploy", "FlowStep_Contracts", "FlowStep_Armory"]:
+		assert_is_not_null(hub.find_child(flow_id, true, false))
 	var empty_panel := hub.find_child("EmptyRosterPanel", true, false) as PanelContainer
+	assert_is_not_null(empty_panel)
 	assert_false(empty_panel.visible)
 
-	var roster_box := hub.find_child("RosterBox", true, false) as VBoxContainer
+	var roster_box := hub.find_child("DeployRosterList", true, false) as VBoxContainer
 	assert_eq(roster_box.get_child_count(), 2)
 	var card0 := roster_box.get_child(0) as Button
 	var card1 := roster_box.get_child(1) as Button
-	assert_greater_equal(card0.custom_minimum_size.y, 90.0)
-	assert_is_not_null(card0.find_child("CardHpBar", true, false))
+	assert_greater_equal(card0.custom_minimum_size.y, 40.0)
 	assert_is_not_null(card0.find_child("CardActiveChip", true, false))
 	assert_is_null(card1.find_child("CardActiveChip", true, false))
 	var selected_style := card0.get_theme_stylebox("normal") as StyleBoxFlat
 	var idle_style := card1.get_theme_stylebox("normal") as StyleBoxFlat
 	assert_eq(selected_style.border_width_left, 5)
 	assert_eq(idle_style.border_width_left, 3)
-
-	var tiles := hub.find_child("IdentityTiles", true, false) as HBoxContainer
-	assert_is_not_null(tiles)
-	assert_eq(tiles.get_child_count(), 3)
-	assert_is_not_null(hub.find_child("SpecializationPanel", true, false))
-	var detail_panel := hub.find_child("ClassDetailPanel", true, false) as PanelContainer
-	var detail_style := _panel_style(detail_panel)
-	assert_eq(detail_style.border_width_left, 4)
-	assert_eq(detail_style.border_color, IdentityRules.class_accent("vanguard"))
+	var active_bay := hub.find_child("DeployActiveBay", true, false) as PlatformBay
+	assert_is_not_null(active_bay)
+	assert_true(active_bay.is_selected())
+	var active_bay_style := active_bay.get_theme_stylebox("normal") as StyleBoxFlat
+	assert_greater_equal(active_bay_style.border_width_left, 5)
 
 	GameState.roster.clear()
 	GameState.selected_merc_uuid = ""
-	hub.call("_refresh")
+	hub.call("_refresh_deploy")
+	hub.call("_refresh_chrome")
 	assert_true(empty_panel.visible)
 	assert_true((hub.find_child("EmptyRosterLabel", true, false) as Label).visible)
-	assert_false((hub.find_child("ModelPreview", true, false) as MercenaryModelPreview).visible)
+	assert_true((hub.find_child("DeployLockButton", true, false) as Button).disabled)
 	assert_eq(_chip_text(hub.find_child("CapacityChip", true, false) as PanelContainer), "ROSTER 0 / 3")
-	_assert_fits(hub.find_child("HubRoot", true, false) as Control, "HubRoot")
+	_assert_fits(hub.find_child("CommandShellRoot", true, false) as Control, "CommandShellRoot")
 	hub.free()
 
 
-func test_armory_deploy_readiness_checklist_and_empty_gating() -> void:
-	var armory: Control = (load("res://game/src/ui/armory.tscn") as PackedScene).instantiate() as Control
-	armory.call("_ready")
-	assert_is_not_null(armory.find_child("DeployStrip", true, false))
-	assert_is_not_null(armory.find_child("PlayerXpBar", true, false))
-	assert_is_not_null(armory.find_child("BriefDetailPanel", true, false))
-	assert_is_not_null(armory.find_child("ContractsHeader", true, false))
-	var deploy := armory.find_child("DeployButton", true, false) as Button
+func test_shell_armory_readiness_checklist_and_empty_gating() -> void:
+	var shell: Control = (load("res://game/src/ui/hub.tscn") as PackedScene).instantiate() as Control
+	shell.call("_ready")
+	shell.call("_switch_tab", "deploy", false)
+	(shell.find_child("DeployLockButton", true, false) as Button).pressed.emit()
+	(shell.find_child("ContractLockButton", true, false) as Button).pressed.emit()
+	assert_eq(shell.get("_active_tab"), "armory")
+	assert_is_not_null(shell.find_child("ArmoryContractPanel", true, false))
+	var deploy := shell.find_child("DeployButton", true, false) as Button
 	assert_false(deploy.disabled)
 	assert_eq(_bg(deploy), UITheme.COLOR_GOLD)
 	assert_greater_equal(deploy.custom_minimum_size.y, 46.0)
-	var check_panel := armory.find_child("DeployCheckPanel", true, false) as PanelContainer
+	var check_panel := shell.find_child("DeployCheckPanel", true, false) as PanelContainer
 	assert_is_not_null(check_panel)
 	assert_eq(_panel_style(check_panel).border_color, UITheme.COLOR_SUCCESS)
-	assert_eq(_chip_text(armory.find_child("ReadinessChip", true, false) as PanelContainer), "READY TO DEPLOY")
-	var row0 := (armory.find_child("RosterBox", true, false) as VBoxContainer).get_child(0) as Button
-	assert_is_not_null(row0.find_child("SelectedMarker", true, false))
-
-	armory.set("_selected_contract_index", -1)
-	armory.call("_update_next_step")
-	assert_true(deploy.disabled)
-	assert_eq(_chip_text(armory.find_child("ReadinessChip", true, false) as PanelContainer), "SELECT CONTRACT")
-	assert_eq(_panel_style(check_panel).border_color, UITheme.COLOR_WARNING)
-	armory.free()
+	assert_eq(_chip_text(shell.find_child("ReadinessChip", true, false) as PanelContainer), "READY TO DEPLOY")
+	var row0 := (shell.find_child("RosterBox", true, false) as VBoxContainer).get_child(0) as Button
+	var row0_style := row0.get_theme_stylebox("normal") as StyleBoxFlat
+	assert_eq(row0_style.border_width_left, 5)
+	var target_palette := "khaki" if GameState.roster[0].uniform_palette != "khaki" else "forest"
+	var option := shell.find_child("ArmoryUniformOption_%s" % target_palette, true, false) as Button
+	assert_is_not_null(option)
+	option.pressed.emit()
+	assert_eq(GameState.roster[0].uniform_palette, target_palette)
+	var selected_opt_style := option.get_theme_stylebox("normal") as StyleBoxFlat
+	assert_eq(selected_opt_style.border_color, IdentityRules.uniform_color(target_palette))
+	# Changing tab away disables preview rendering on the armory bay.
+	var armory_bay := shell.find_child("ArmoryBay", true, false) as PlatformBay
+	var armory_model := armory_bay.get_model()
+	shell.call("_switch_tab", "deploy", false)
+	assert_eq(armory_model.get_viewport_node().render_target_update_mode, SubViewport.UPDATE_DISABLED)
+	shell.call("_switch_tab", "armory", false)
+	shell.free()
 
 	GameState.roster.clear()
 	GameState.selected_merc_uuid = ""
-	var empty: Control = (load("res://game/src/ui/armory.tscn") as PackedScene).instantiate() as Control
+	GameState.active_contract = null
+	var empty: Control = (load("res://game/src/ui/hub.tscn") as PackedScene).instantiate() as Control
 	empty.call("_ready")
+	empty.call("_switch_tab", "armory", false)
 	var empty_deploy := empty.find_child("DeployButton", true, false) as Button
 	assert_true(empty_deploy.disabled)
 	assert_is_not_null(empty.find_child("EmptyRosterHint", true, false))
@@ -347,7 +362,7 @@ func test_armory_deploy_readiness_checklist_and_empty_gating() -> void:
 	assert_eq(_chip_text(empty.find_child("ReadinessChip", true, false) as PanelContainer), "NO MERCENARY")
 	var empty_check := empty.find_child("DeployCheckPanel", true, false) as PanelContainer
 	assert_eq(_panel_style(empty_check).border_color, UITheme.COLOR_DANGER)
-	_assert_fits(empty.find_child("ArmoryRoot", true, false) as Control, "ArmoryRoot")
+	_assert_fits(empty.find_child("Page_armory", true, false) as Control, "ArmoryPage")
 	empty.free()
 
 
@@ -468,13 +483,23 @@ func test_request_focus_headless_safe_and_full_roster_fits_720p() -> void:
 
 	var hub: Control = (load("res://game/src/ui/hub.tscn") as PackedScene).instantiate() as Control
 	hub.call("_ready")
-	_assert_fits(hub.find_child("HubRoot", true, false) as Control, "HubRoot full roster")
+	_assert_fits(hub.find_child("CommandShellRoot", true, false) as Control, "CommandShellRoot full roster")
+	var chrome_height := (hub.find_child("ScreenHeader", true, false) as Control).get_combined_minimum_size().y
+	chrome_height += (hub.find_child("HeaderRule", true, false) as Control).get_combined_minimum_size().y
+	chrome_height += (hub.find_child("TabBar", true, false) as Control).get_combined_minimum_size().y
+	chrome_height += (hub.find_child("FlowStrip", true, false) as Control).get_combined_minimum_size().y
+	chrome_height += 24.0
+	for tab_id in ["deploy", "mercenaries", "recruit", "contracts", "armory", "multiplayer"]:
+		hub.call("_switch_tab", tab_id, false)
+		var page := hub.find_child("Page_%s" % tab_id, true, false) as Control
+		var page_min := page.get_combined_minimum_size()
+		_assert_fits(page, "Page_%s full roster" % tab_id)
+		assert_less_equal(
+			chrome_height + page_min.y,
+			SAFE_HEIGHT,
+			"Page_%s with command chrome needs %.1f px (safe %.1f)" % [tab_id, chrome_height + page_min.y, SAFE_HEIGHT]
+		)
 	hub.free()
-
-	var armory: Control = (load("res://game/src/ui/armory.tscn") as PackedScene).instantiate() as Control
-	armory.call("_ready")
-	_assert_fits(armory.find_child("ArmoryRoot", true, false) as Control, "ArmoryRoot full roster")
-	armory.free()
 
 	var lobby: Control = (load("res://game/src/ui/lobby.tscn") as PackedScene).instantiate() as Control
 	lobby.call("_ready")
