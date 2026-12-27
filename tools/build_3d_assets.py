@@ -945,6 +945,7 @@ def _gun_shotgun_12ga(b: ObjBuilder) -> None:
         b.cylinder((0.0, 0.043, z), (0.0, 0.043, z - 0.014), 0.038, 0.036, "steel", 12)
     b.box((0.0, 0.076, -0.47), (0.012, 0.014, 0.40), "steel")
     b.box((0.0, 0.085, -0.845), (0.010, 0.020, 0.022), "brass")
+    b.ellipsoid((0.0, 0.094, -0.848), (0.0042, 0.0042, 0.0042), "brass", 6, 3)
     # Magazine tube, clamp rings, end cap and bayonet/wire-cutter lug.
     b.cylinder((0.0, 0.006, -0.14), (0.0, 0.006, -0.790), 0.022, 0.020, "steel_dark", 12)
     b.ring((0.0, 0.006, -0.790), (0.0, 0.006, -0.812), 0.026, 0.018, "steel", 12, "steel_dark")
@@ -1163,8 +1164,11 @@ def _fold(
     b.sweep(path, mat, segments, True, True)
 
 
-def _button(b: ObjBuilder, x: float, y: float, z: float, r: float = 0.008, mat: str = "brass") -> None:
-    b.cylinder((x, y, z - 0.002), (x, y, z + 0.007), r, r * 0.86, mat, 6)
+def _button(b: ObjBuilder, x: float, y: float, z: float, r: float = 0.008, mat: str = "brass", detail: bool = False) -> None:
+    b.cylinder((x, y, z - 0.002), (x, y, z + 0.0045), r, r * 0.90, mat, 8 if detail else 6)
+    if detail:
+        b.cylinder((x, y, z + 0.0045), (x, y, z + 0.0070), r * 0.66, r * 0.52, mat, 8)
+        b.ring((x, y, z + 0.0005), (x, y, z + 0.0025), r * 1.12, r * 0.94, mat, 8, mat, caps=False)
 
 
 def _ellipse_point(cx: float, cz: float, rx: float, rz: float, ang: float) -> Tuple[float, float, float]:
@@ -1173,6 +1177,38 @@ def _ellipse_point(cx: float, cz: float, rx: float, rz: float, ang: float) -> Tu
 
 def _ellipse_yaw(nx: float, nz: float) -> float:
     return math.degrees(math.atan2(nx, nz))
+
+
+def _strap(
+    b: ObjBuilder,
+    points: Sequence[Vec3],
+    width: float,
+    thick: float,
+    mat: str,
+    segments: int = 5,
+) -> None:
+    path = [(p, width * 0.5, thick * 0.5) for p in points]
+    b.sweep(path, mat, segments, True, True)
+
+
+def _buckle(
+    b: ObjBuilder,
+    center: Vec3,
+    width: float,
+    height: float,
+    depth: float,
+    frame_mat: str = "brass",
+    inner_mat: str = "leather_dark",
+    basis: Optional[Basis] = None,
+) -> None:
+    b.box_beveled(center, (width, height, depth), frame_mat, min(width, height) * 0.14, basis)
+    inset = vadd(center, apply_basis(basis or basis_identity(), (0.0, 0.0, depth * 0.62)))
+    b.box(inset, (width * 0.58, height * 0.54, depth * 0.34), inner_mat, basis)
+    b.box(vadd(inset, apply_basis(basis or basis_identity(), (0.0, 0.0, depth * 0.24))), (width * 0.14, height * 0.72, depth * 0.28), frame_mat, basis)
+
+
+def _rivet(b: ObjBuilder, pos: Vec3, r: float, mat: str = "brass", flat: bool = True) -> None:
+    b.ellipsoid(pos, (r, r, r * (0.55 if flat else 0.85)), mat, 5, 3)
 
 
 def _pouch(
@@ -1190,11 +1226,21 @@ def _pouch(
         if lod:
             b.box((0.0, 0.0, 0.0), (width, height, depth), body_mat)
             b.box((0.0, height * 0.5 - 0.014, depth * 0.36), (width + 0.007, height * 0.36, depth * 0.76), flap_mat)
+            b.cylinder((0.0, height * 0.5 - 0.020, depth * 0.74), (0.0, height * 0.5 - 0.020, depth * 0.82), 0.0055, 0.0050, "brass", 6)
         else:
             b.box_beveled((0.0, 0.0, 0.0), (width, height, depth), body_mat, 0.008)
-            b.box_beveled((0.0, height * 0.5 - 0.014, depth * 0.36), (width + 0.007, height * 0.36, depth * 0.76), flap_mat, 0.006)
-            b.cylinder((0.0, height * 0.5 - 0.020, depth * 0.74), (0.0, height * 0.5 - 0.020, depth * 0.82), 0.0055, 0.0050, "brass", 7)
-            b.box((0.0, height * 0.5 + 0.002, -depth * 0.38), (width * 0.52, height * 0.25, 0.012), "leather_dark")
+            b.box((0.0, -height * 0.22, depth * 0.48), (width * 0.86, height * 0.42, 0.006), body_mat)
+            b.box((0.0, height * 0.5 - 0.014, depth * 0.36), (width + 0.007, height * 0.38, depth * 0.78), flap_mat)
+            b.box_beveled((0.0, height * 0.5 - 0.028, depth * 0.40), (width * 0.94, height * 0.20, depth * 0.75), body_mat, 0.004)
+            _strap(b, [(-width * 0.16, height * 0.5 - 0.006, depth * 0.69), (-width * 0.16, height * 0.5 - 0.050, depth * 0.72)], 0.012, 0.007, "leather_dark", 4)
+            b.cylinder((0.0, height * 0.5 - 0.036, depth * 0.72), (0.0, height * 0.5 - 0.036, depth * 0.84), 0.0058, 0.0050, "brass", 7)
+            for sx in (-1.0, 1.0):
+                b.box((sx * (width * 0.5 - 0.003), 0.0, 0.0), (0.007, height * 0.80, depth * 0.74), flap_mat)
+                _rivet(b, (sx * width * 0.36, height * 0.16, depth * 0.53), 0.0034, "brass")
+            b.box((0.0, 0.0, -depth * 0.48), (width * 0.44, height * 0.72, 0.012), "canvas_dark")
+        # Belt loops behind the pouch.
+        for sx in (-1.0, 1.0):
+            b.box((sx * width * 0.28, height * 0.16, -depth * 0.50), (width * 0.22, height * 0.56, 0.012), "leather_dark")
 
 
 def _add_hand(
@@ -1217,44 +1263,82 @@ def _add_hand(
     if vlen(to_palm) < 1.0e-5:
         to_palm = fwd
     axis = vnorm(to_palm)
-    # Gauntlet cuff from the sleeve wrist to the palm.
+    seg_hand = 8 if lod else 12
+    # Layered leather gauntlet cuff with rolled edge, strap, buckle and brass studs.
     gauntlet_start = vsub(wrist, vmul(axis, gauntlet_len * scale))
+    g_pts = [
+        (gauntlet_start, 0.050 * scale, 0.047 * scale),
+        (vmix(gauntlet_start, wrist, 0.22), 0.052 * scale, 0.048 * scale),
+        (vmix(gauntlet_start, wrist, 0.58), 0.047 * scale, 0.044 * scale),
+        (wrist, 0.044 * scale, 0.041 * scale),
+        (vmix(wrist, palm, 0.52), 0.040 * scale, 0.029 * scale),
+    ]
+    b.sweep(g_pts, glove, seg_hand, True, True)
     b.sweep(
         [
-            (gauntlet_start, 0.049 * scale, 0.046 * scale),
-            (vmix(gauntlet_start, wrist, 0.55), 0.047 * scale, 0.044 * scale),
-            (wrist, 0.044 * scale, 0.041 * scale),
-            (vmix(wrist, palm, 0.60), 0.040 * scale, 0.028 * scale),
+            (vmix(gauntlet_start, wrist, 0.02), 0.053 * scale, 0.050 * scale),
+            (vmix(gauntlet_start, wrist, 0.22), 0.054 * scale, 0.050 * scale),
         ],
-        glove,
-        8 if lod else 10,
+        "leather_dark",
+        seg_hand,
         True,
         True,
     )
-    b.cylinder(vmix(gauntlet_start, wrist, 0.45), vmix(gauntlet_start, wrist, 0.62), 0.050 * scale, 0.047 * scale, "leather_dark", 8 if lod else 10, caps=False)
-    b.box(vadd(vmix(gauntlet_start, wrist, 0.53), vadd(vmul(across, 0.042 * scale), vmul(norm, 0.012 * scale))),
-          (0.026, 0.018, 0.010), "brass", hand_basis)
-    # Glove palm, back-of-hand leather guard, seam and knuckle pads.
-    b.ellipsoid(palm, (0.043 * scale, 0.022 * scale, 0.054 * scale), glove, 8 if lod else 10, 4 if lod else 5, hand_basis)
-    thenar = vadd(palm, vadd(vmul(across, 0.026 * thumb_sign * scale), vadd(vmul(fwd, 0.010 * scale), vmul(norm, 0.008 * scale))))
-    b.ellipsoid(thenar, (0.021 * scale, 0.017 * scale, 0.030 * scale), glove, 7 if lod else 8, 3 if lod else 4, hand_basis)
-    guard_c = vadd(palm, vadd(vmul(norm, -0.018 * scale), vmul(fwd, -0.002 * scale)))
+    b.sweep(
+        [
+            (vmix(gauntlet_start, wrist, 0.42), 0.050 * scale, 0.047 * scale),
+            (vmix(gauntlet_start, wrist, 0.56), 0.050 * scale, 0.046 * scale),
+        ],
+        "leather_dark",
+        seg_hand,
+        True,
+        True,
+    )
+    if not lod:
+        for t in (0.22, 0.36, 0.50):
+            p = vmix(gauntlet_start, wrist, t)
+            for k in (-1.0, 1.0):
+                q = vadd(p, vadd(vmul(across, 0.048 * scale * k), vmul(norm, 0.012 * scale)))
+                _rivet(b, q, 0.0042 * scale, "brass", False)
+    buckle_c = vadd(vmix(gauntlet_start, wrist, 0.36), vadd(vmul(across, 0.040 * scale), vmul(norm, 0.024 * scale)))
+    b.box(buckle_c, (0.024 * scale, 0.018 * scale, 0.012 * scale), "brass", hand_basis)
+    b.box(vadd(buckle_c, vmul(norm, 0.007 * scale)), (0.013 * scale, 0.010 * scale, 0.006 * scale), "leather_dark", hand_basis)
+    # Glove palm, heel pads, back-of-hand leather guard and knuckle pads.
+    b.ellipsoid(palm, (0.044 * scale, 0.022 * scale, 0.055 * scale), glove, 10 if lod else 14, 5 if lod else 7, hand_basis)
+    thenar = vadd(palm, vadd(vmul(across, 0.026 * thumb_sign * scale), vadd(vmul(fwd, 0.010 * scale), vmul(norm, 0.007 * scale))))
+    b.ellipsoid(thenar, (0.022 * scale, 0.017 * scale, 0.031 * scale), glove, 8 if lod else 10, 4 if lod else 5, hand_basis)
+    hypothenar = vadd(palm, vadd(vmul(across, -0.026 * thumb_sign * scale), vadd(vmul(fwd, -0.006 * scale), vmul(norm, 0.006 * scale))))
+    b.ellipsoid(hypothenar, (0.017 * scale, 0.015 * scale, 0.032 * scale), glove, 7 if lod else 9, 4 if lod else 5, hand_basis)
+    guard_c = vadd(palm, vadd(vmul(norm, -0.018 * scale), vmul(fwd, -0.003 * scale)))
     if lod:
-        b.box(guard_c, (0.060 * scale, 0.012 * scale, 0.058 * scale), "leather_dark", hand_basis)
+        b.box(guard_c, (0.062 * scale, 0.012 * scale, 0.060 * scale), "leather_dark", hand_basis)
     else:
-        b.box_beveled(guard_c, (0.060 * scale, 0.012 * scale, 0.058 * scale), "leather_dark", 0.004, hand_basis)
-        for i in range(4):
-            kx = (i - 1.5) * 0.020 * scale
-            kc = vadd(palm, vadd(vmul(across, kx), vadd(vmul(fwd, 0.041 * scale), vmul(norm, -0.010 * scale))))
-            b.ellipsoid(kc, (0.012 * scale, 0.010 * scale, 0.013 * scale), "leather_dark", 6, 3, hand_basis)
-    # Four articulated fingers curled around the weapon furniture.
-    finger_lengths = (0.030, 0.025, 0.021)
-    finger_scales = (0.93, 1.03, 1.0, 0.86)
+        b.box_beveled(guard_c, (0.062 * scale, 0.012 * scale, 0.060 * scale), "leather_dark", 0.005, hand_basis)
+        b.box(vadd(palm, vadd(vmul(norm, 0.017 * scale), vmul(fwd, 0.006 * scale))), (0.046 * scale, 0.007 * scale, 0.050 * scale), "leather_dark", hand_basis)
+        b.sweep(
+            [
+                (vadd(palm, vadd(vmul(across, -0.032 * scale), vadd(vmul(norm, 0.020 * scale), vmul(fwd, 0.010 * scale)))), 0.0024 * scale, 0.0020 * scale),
+                (vadd(palm, vadd(vmul(across, 0.0), vadd(vmul(norm, 0.022 * scale), vmul(fwd, 0.028 * scale)))), 0.0024 * scale, 0.0020 * scale),
+                (vadd(palm, vadd(vmul(across, 0.032 * scale), vadd(vmul(norm, 0.020 * scale), vmul(fwd, 0.010 * scale)))), 0.0024 * scale, 0.0020 * scale),
+            ],
+            "leather_dark",
+            4,
+            True,
+            True,
+        )
+    for i in range(4):
+        kx = (i - 1.5) * 0.0205 * scale
+        kc = vadd(palm, vadd(vmul(across, kx), vadd(vmul(fwd, 0.041 * scale), vmul(norm, -0.010 * scale))))
+        b.ellipsoid(kc, (0.012 * scale, 0.010 * scale, 0.014 * scale), "leather_dark", 6 if lod else 8, 3 if lod else 4, hand_basis)
+    # Four articulated fingers with knuckle joints, rounded tips and leather fingertip guards.
+    finger_lengths = (0.032, 0.026, 0.022)
+    finger_scales = (0.92, 1.03, 1.0, 0.86)
     theta0 = curl[0]
     theta1 = curl[0] + curl[1]
     theta2 = curl[0] + curl[1] + curl[2]
+    f_seg = 5 if lod else 7
     for i in range(4):
-        ax = (i - 1.5) * 0.021 * scale
+        ax = (i - 1.5) * 0.0205 * scale
         fs = finger_scales[i] * scale
         p0 = vadd(palm, vadd(vmul(across, ax), vadd(vmul(fwd, 0.045 * scale), vmul(norm, 0.002 * scale))))
         d0 = vadd(vmul(fwd, math.cos(theta0)), vmul(norm, math.sin(theta0)))
@@ -1265,17 +1349,22 @@ def _add_hand(
         p3 = vadd(p2, vmul(d2, finger_lengths[2] * fs))
         b.sweep(
             [
-                (p0, 0.0115 * scale, 0.0110 * scale),
-                (p1, 0.0108 * scale, 0.0102 * scale),
-                (p2, 0.0096 * scale, 0.0090 * scale),
-                (p3, 0.0072 * scale, 0.0068 * scale),
+                (p0, 0.0122 * scale, 0.0116 * scale),
+                (p1, 0.0118 * scale, 0.0110 * scale),
+                (p2, 0.0102 * scale, 0.0096 * scale),
+                (p3, 0.0078 * scale, 0.0073 * scale),
             ],
             glove,
-            4 if lod else 6,
+            f_seg,
             True,
             True,
         )
-    # Opposing thumb with two joints and a leather thumb guard.
+        b.ellipsoid(p1, (0.0124 * scale, 0.0120 * scale, 0.0124 * scale), glove, 6 if lod else 8, 3 if lod else 4)
+        b.ellipsoid(p2, (0.0108 * scale, 0.0104 * scale, 0.0108 * scale), glove, 6 if lod else 8, 3 if lod else 4)
+        b.ellipsoid(p3, (0.0078 * scale, 0.0074 * scale, 0.0078 * scale), glove, 6 if lod else 8, 3 if lod else 4)
+        if not lod:
+            b.ellipsoid(vadd(p3, vmul(d2, -0.003 * scale)), (0.0068 * scale, 0.0062 * scale, 0.0072 * scale), "leather_dark", 7, 3)
+    # Opposing thumb with knuckle joints, thenar guard and reinforced tip.
     t0 = vadd(palm, vadd(vmul(across, 0.036 * thumb_sign * scale), vadd(vmul(fwd, 0.012 * scale), vmul(norm, 0.010 * scale))))
     td0 = vnorm(vadd(vmul(across, 0.72 * thumb_sign), vadd(vmul(fwd, 0.48), vmul(norm, 0.40))))
     t1 = vadd(t0, vmul(td0, 0.026 * scale))
@@ -1285,55 +1374,76 @@ def _add_hand(
     t3 = vadd(t2, vmul(td2, 0.018 * scale))
     b.sweep(
         [
-            (t0, 0.0125 * scale, 0.0120 * scale),
-            (t1, 0.0118 * scale, 0.0112 * scale),
-            (t2, 0.0102 * scale, 0.0096 * scale),
-            (t3, 0.0076 * scale, 0.0072 * scale),
+            (t0, 0.0132 * scale, 0.0126 * scale),
+            (t1, 0.0124 * scale, 0.0118 * scale),
+            (t2, 0.0106 * scale, 0.0100 * scale),
+            (t3, 0.0080 * scale, 0.0076 * scale),
         ],
         glove,
-        4 if lod else 6,
+        5 if lod else 8,
         True,
         True,
     )
-    # Glove stitched seam across the back and a small leather pull tab.
+    b.ellipsoid(t1, (0.0134 * scale, 0.0128 * scale, 0.0134 * scale), glove, 6 if lod else 8, 3 if lod else 4)
+    b.ellipsoid(t2, (0.0112 * scale, 0.0106 * scale, 0.0112 * scale), glove, 6 if lod else 8, 3 if lod else 4)
+    b.ellipsoid(t3, (0.0082 * scale, 0.0078 * scale, 0.0082 * scale), glove, 6 if lod else 8, 3 if lod else 4)
     if not lod:
-        seam_a = vadd(palm, vadd(vmul(across, -0.030 * scale), vadd(vmul(norm, -0.024 * scale), vmul(fwd, 0.006 * scale))))
-        seam_b = vadd(palm, vadd(vmul(across, 0.030 * scale), vadd(vmul(norm, -0.024 * scale), vmul(fwd, 0.006 * scale))))
-        b.sweep([(seam_a, 0.0022, 0.0022), (vmix(seam_a, seam_b, 0.5), 0.0022, 0.0022), (seam_b, 0.0022, 0.0022)], "leather_dark", 4, True, True)
-        b.box(vadd(palm, vadd(vmul(fwd, 0.048 * scale), vmul(norm, -0.022 * scale))), (0.018 * scale, 0.007 * scale, 0.012 * scale), uniform_dark, hand_basis)
+        b.ellipsoid(vadd(t3, vmul(td2, -0.002 * scale)), (0.0068 * scale, 0.0064 * scale, 0.0072 * scale), "leather_dark", 7, 3)
+        b.ellipsoid(vadd(t1, vadd(vmul(norm, 0.010 * scale), vmul(across, 0.004 * thumb_sign * scale))), (0.015 * scale, 0.008 * scale, 0.019 * scale), "leather_dark", 7, 3, hand_basis)
+    # Stitched glove seam across the back and leather pull tab.
+    if not lod:
+        seam_a = vadd(palm, vadd(vmul(across, -0.032 * scale), vadd(vmul(norm, -0.024 * scale), vmul(fwd, 0.006 * scale))))
+        seam_b = vadd(palm, vadd(vmul(across, 0.032 * scale), vadd(vmul(norm, -0.024 * scale), vmul(fwd, 0.006 * scale))))
+        b.sweep([(seam_a, 0.0024 * scale, 0.0024 * scale), (vmix(seam_a, seam_b, 0.5), 0.0024 * scale, 0.0024 * scale), (seam_b, 0.0024 * scale, 0.0024 * scale)], "leather_dark", 4, True, True)
+        b.box(vadd(palm, vadd(vmul(fwd, 0.050 * scale), vmul(norm, -0.020 * scale))), (0.018 * scale, 0.007 * scale, 0.012 * scale), uniform_dark, hand_basis)
+        b.ellipsoid(vadd(palm, vadd(vmul(across, 0.030 * scale), vmul(norm, 0.026 * scale))), (0.006 * scale, 0.005 * scale, 0.006 * scale), "brass", 6, 3)
 
 
 def _add_view_arm(b: ObjBuilder, palm: Vec3, side: float) -> None:
     elbow = vadd(palm, (0.22 * side, -0.23, 0.34 if side > 0.0 else 0.27))
     cuff = vmix(palm, elbow, 0.16)
     fore_dir = vnorm(vsub(cuff, elbow))
-    # Bunched sleeve from the elbow to the wrist with soft cloth folds.
+    # Bunched sleeve from elbow to wrist with layered folds.
     b.sweep(
         [
-            (elbow, 0.072, 0.072),
-            (vmix(elbow, cuff, 0.30), 0.068, 0.064),
-            (vmix(elbow, cuff, 0.62), 0.061, 0.056),
-            (vmix(elbow, cuff, 0.88), 0.054, 0.050),
+            (elbow, 0.073, 0.073),
+            (vmix(elbow, cuff, 0.18), 0.070, 0.066),
+            (vmix(elbow, cuff, 0.36), 0.065, 0.060),
+            (vmix(elbow, cuff, 0.56), 0.060, 0.055),
+            (vmix(elbow, cuff, 0.74), 0.055, 0.051),
+            (vmix(elbow, cuff, 0.90), 0.052, 0.048),
             (cuff, 0.050, 0.047),
         ],
         "sleeve_ally",
-        12,
+        14,
         True,
         True,
     )
-    b.ellipsoid(elbow, (0.071, 0.069, 0.073), "sleeve_ally", 9, 5)
-    for t, rad in ((0.20, 0.053), (0.42, 0.059), (0.64, 0.060), (0.80, 0.056)):
+    b.ellipsoid(elbow, (0.073, 0.070, 0.075), "sleeve_ally", 11, 6)
+    for t, rad in ((0.14, 0.055), (0.28, 0.058), (0.43, 0.061), (0.58, 0.060), (0.72, 0.057), (0.85, 0.053)):
         p = vmix(cuff, elbow, t)
-        b.cylinder(vadd(p, vmul(fore_dir, -0.010)), vadd(p, vmul(fore_dir, 0.010)), rad, rad, "sleeve_ally", 11, caps=False)
-    for t, mat in ((0.34, "sleeve_ally"), (0.58, "sleeve_ally"), (0.74, "uniform_ally_dark")):
+        b.cylinder(vadd(p, vmul(fore_dir, -0.010)), vadd(p, vmul(fore_dir, 0.010)), rad, rad, "sleeve_ally", 13, caps=False)
+    for t, mat in ((0.24, "sleeve_ally"), (0.40, "sleeve_ally"), (0.56, "sleeve_ally"), (0.70, "uniform_ally_dark")):
         p = vmix(cuff, elbow, t)
-        b.cylinder(vadd(p, vmul(fore_dir, -0.006)), vadd(p, vmul(fore_dir, 0.006)), 0.059 - t * 0.014, 0.058 - t * 0.014, mat, 11, caps=False)
-    # Cuff band, strap, watch and brass button.
-    b.cylinder(vmix(cuff, palm, -0.10), vmix(cuff, palm, 0.08), 0.050, 0.049, "uniform_ally_dark", 11, caps=False)
-    b.cylinder(vmix(cuff, palm, 0.03), vmix(cuff, palm, 0.11), 0.052, 0.051, "leather_dark", 11, caps=False)
+        b.sweep(
+            [
+                (vadd(p, (0.0, 0.044 - t * 0.020, 0.030)), 0.0055, 0.0045),
+                (vadd(p, (0.0, 0.010, 0.046 - t * 0.018)), 0.0058, 0.0046),
+                (vadd(p, (0.0, -0.030 + t * 0.010, 0.036)), 0.0055, 0.0045),
+            ],
+            mat,
+            5,
+            True,
+            True,
+        )
+    # Cuff bands, leather strap, wrist watch and brass button.
+    b.cylinder(vmix(cuff, palm, -0.12), vmix(cuff, palm, 0.06), 0.051, 0.050, "uniform_ally_dark", 14, caps=False)
+    b.cylinder(vmix(cuff, palm, 0.00), vmix(cuff, palm, 0.09), 0.053, 0.052, "leather_dark", 14, caps=False)
+    b.cylinder(vmix(cuff, palm, 0.06), vmix(cuff, palm, 0.10), 0.050, 0.049, "uniform_ally_dark", 13, caps=False)
     watch_c = vadd(cuff, (0.045 * side, 0.012, -0.004))
-    b.cylinder(watch_c, vadd(watch_c, (0.004 * side, 0.0, 0.0)), 0.021, 0.019, "steel_dark", 8)
-    b.cylinder(vadd(watch_c, (0.003 * side, 0.0, 0.0)), vadd(watch_c, (0.006 * side, 0.0, 0.0)), 0.017, 0.016, "steel", 8)
+    b.cylinder(watch_c, vadd(watch_c, (0.004 * side, 0.0, 0.0)), 0.022, 0.020, "steel_dark", 10)
+    b.cylinder(vadd(watch_c, (0.003 * side, 0.0, 0.0)), vadd(watch_c, (0.006 * side, 0.0, 0.0)), 0.017, 0.016, "steel", 10)
+    b.box(vadd(watch_c, (0.006 * side, 0.0, 0.0)), (0.003, 0.002, 0.020), "charred")
     b.box(vadd(cuff, (0.034 * side, 0.010, 0.014)), (0.016, 0.024, 0.018), "brass")
     # First-person gloved hand gripping the weapon.
     if side > 0.0:
@@ -1345,8 +1455,9 @@ def _add_view_arm(b: ObjBuilder, palm: Vec3, side: float) -> None:
         palm_normal = vnorm((0.20, 0.95, 0.22))
         wrist = vadd(palm, (-0.060, -0.038, 0.050))
     _add_hand(b, wrist, palm, forward, palm_normal, side, "glove", "uniform_ally_dark", (0.12, 0.66, 1.18), 1.0, 0.075)
-    # Sleeve patch and shoulder seam hint near the elbow.
+    # Shoulder patch near the elbow with stitching.
     b.box(vadd(elbow, (-0.040 * side, 0.055, -0.010)), (0.044, 0.036, 0.016), "cloth_olive", basis_from_euler(0.0, 0.0, 25.0 * side))
+    b.box(vadd(elbow, (-0.043 * side, 0.055, -0.020)), (0.030, 0.022, 0.006), "gear_dark", basis_from_euler(0.0, 0.0, 25.0 * side))
 
 
 def _build_view_model(builder_name: str, gun_fn, right_palm: Vec3, left_palm: Vec3) -> ObjBuilder:
@@ -1359,137 +1470,245 @@ def _build_view_model(builder_name: str, gun_fn, right_palm: Vec3, left_palm: Ve
 
 def _head_profile(style: str) -> Tuple[Sequence[Tuple[float, float, float, float, float]], float, float]:
     if style == "ally":
-        rx, jaw, chin = 0.085, 0.072, 0.030
-        brow, nose = 0.010, 0.017
+        rx, jaw, chin = 0.086, 0.073, 0.031
+        brow, nose = 0.010, 0.018
     elif style == "officer":
         rx, jaw, chin = 0.081, 0.066, 0.026
         brow, nose = 0.012, 0.015
     else:
-        rx, jaw, chin = 0.083, 0.068, 0.027
-        brow, nose = 0.011, 0.015
+        rx, jaw, chin = 0.084, 0.070, 0.028
+        brow, nose = 0.011, 0.016
     profile = (
-        (0.548, 0.026, 0.034, 0.0, 0.030),
-        (0.562, jaw * 0.62, 0.062, 0.0, 0.020),
-        (0.585, jaw * 0.92, 0.080, 0.0, 0.009),
-        (0.615, rx * 0.93, 0.091, 0.0, 0.004),
-        (0.648, rx, 0.097, 0.0, 0.0),
-        (0.682, rx + 0.001, 0.099, 0.0, -0.002),
-        (0.714, rx - 0.002, 0.096, 0.0, -0.006),
-        (0.744, rx - 0.011, 0.086, 0.0, -0.010),
-        (0.766, rx - 0.033, 0.061, 0.0, -0.013),
-        (0.778, rx - 0.064, 0.029, 0.0, -0.014),
+        (0.546, chin * 0.86, 0.036, 0.0, 0.030),
+        (0.557, jaw * 0.60, 0.058, 0.0, 0.023),
+        (0.570, jaw * 0.82, 0.073, 0.0, 0.015),
+        (0.586, jaw * 0.94, 0.083, 0.0, 0.009),
+        (0.604, rx * 0.955, 0.090, 0.0, 0.005),
+        (0.624, rx * 0.975, 0.094, 0.0, 0.002),
+        (0.646, rx, 0.097, 0.0, 0.0),
+        (0.668, rx + 0.001, 0.099, 0.0, -0.001),
+        (0.686, rx + 0.001, 0.100, 0.0, -0.002),
+        (0.704, rx, 0.098, 0.0, -0.004),
+        (0.720, rx - 0.001, 0.096, 0.0, -0.006),
+        (0.736, rx - 0.005, 0.091, 0.0, -0.008),
+        (0.752, rx - 0.014, 0.083, 0.0, -0.010),
+        (0.766, rx - 0.032, 0.065, 0.0, -0.012),
+        (0.777, rx - 0.058, 0.036, 0.0, -0.013),
     )
     return profile, brow, nose
 
 
 def _add_head(b: ObjBuilder, style: str, lod: bool = False) -> None:
     profile, brow_h, nose_w = _head_profile(style)
-    # Neck with sternocleidomastoid and throat hints.
+    seg = 14 if lod else 20
+    # Sculpted neck with sternocleidomastoid, throat and trapezius transitions.
     b.loft(
         [
-            ((0.0, 0.435, 0.0), 0.063, 0.065),
-            ((0.0, 0.470, -0.002), 0.052, 0.056),
-            ((0.0, 0.505, -0.004), 0.048, 0.052),
-            ((0.0, 0.545, -0.002), 0.049, 0.053),
-            ((0.0, 0.570, 0.002), 0.050, 0.055),
+            ((0.0, 0.420, 0.0), 0.062, 0.064),
+            ((0.0, 0.445, -0.002), 0.056, 0.059),
+            ((0.0, 0.474, -0.003), 0.051, 0.055),
+            ((0.0, 0.505, -0.003), 0.048, 0.052),
+            ((0.0, 0.535, -0.001), 0.049, 0.053),
+            ((0.0, 0.560, 0.002), 0.052, 0.057),
         ],
         "skin",
-        12,
+        10 if lod else 16,
     )
-    for side in (-1.0, 1.0):
-        if not lod:
-            b.ellipsoid((side * 0.043, 0.492, 0.026), (0.012, 0.030, 0.015), "skin", 6, 3, basis_from_euler(0.0, 0.0, -24.0 * side))
-            b.ellipsoid((side * 0.058, 0.452, 0.004), (0.030, 0.024, 0.036), "uniform_ally_dark" if style == "ally" else "uniform_enemy_dark", 8, 4)
-    b.ellipsoid((0.0, 0.504, 0.046), (0.014, 0.018, 0.012), "skin", 7, 3)
-    # Head mass: cranium, jaw, cheekbones and chin.
-    b.loft([((cx, cy, cz), rx, rz) for cy, rx, rz, cx, cz in profile], "skin", 14 if lod else 16)
-    jaw_rx = profile[2][1]
     if not lod:
-        b.ellipsoid((0.0, 0.560, 0.070), (profile[0][1] * 1.25, 0.024, 0.024), "skin", 8, 4)
-    for side in (-1.0, 1.0):
-        b.ellipsoid((side * jaw_rx * 0.78, 0.592, 0.040), (0.026, 0.037, 0.028), "skin", 7, 4, basis_from_euler(0.0, 0.0, -10.0 * side))
-        b.ellipsoid((side * 0.050, 0.648, 0.060), (0.028, 0.019, 0.026), "skin", 7, 4)
-        # Ears: helix, concha and lobe.
-        ear_pos = (side * 0.087, 0.655, -0.008)
-        b.ellipsoid(ear_pos, (0.014, 0.030, 0.021), "skin", 7, 4, basis_from_euler(0.0, -14.0 * side, 0.0))
-        b.ellipsoid((side * 0.093, 0.655, 0.001), (0.007, 0.019, 0.011), "skin_dark", 6, 3)
-        if not lod:
-            b.ellipsoid((side * 0.087, 0.632, -0.001), (0.010, 0.011, 0.012), "skin", 6, 3)
-        # Hair at nape, sideburns and under the headgear edge.
-        b.ellipsoid((side * 0.061, 0.628, -0.025), (0.024, 0.050, 0.046), "gear_dark", 7, 4)
-        if not lod:
-            b.ellipsoid((side * 0.040, 0.585, -0.070), (0.040, 0.052, 0.034), "gear_dark", 7, 4)
-        # Brow ridge and eyebrow.
-        b.ellipsoid((side * 0.032, 0.694, 0.086), (0.034, brow_h + 0.002, 0.017), "skin", 7, 4, basis_from_euler(0.0, 0.0, -8.0 * side))
-        brow_p0 = (side * 0.014, 0.699, 0.102)
-        brow_p1 = (side * 0.054, 0.694, 0.090)
-        b.sweep([(brow_p0, 0.0042, 0.0032), (vmix(brow_p0, brow_p1, 0.5), 0.0046, 0.0034), (brow_p1, 0.0034, 0.0026)], "charred", 5, True, True)
-        # Eye socket, white, iris, pupil and upper lid.
-        b.ellipsoid((side * 0.033, 0.676, 0.088), (0.023, 0.012, 0.011), "skin_dark", 7, 4)
-        b.ellipsoid((side * 0.033, 0.677, 0.094), (0.0135, 0.0092, 0.0092), "cloth_white", 7, 4)
-        b.ellipsoid((side * 0.033, 0.677, 0.100), (0.0062, 0.0062, 0.0046), "steel_dark", 6, 3)
-        b.ellipsoid((side * 0.033, 0.677, 0.102), (0.0030, 0.0030, 0.0024), "charred", 5, 3)
-        b.ellipsoid((side * 0.033, 0.686, 0.093), (0.019, 0.0058, 0.011), "skin", 6, 3)
-        if not lod:
-            b.ellipsoid((side * 0.033, 0.668, 0.093), (0.017, 0.0050, 0.010), "skin", 6, 3)
-            # Cheek hollow / nasolabial line and stubble shadow.
-            b.sweep(
+        for side in (-1.0, 1.0):
+            _fold(
+                b,
                 [
-                    ((side * 0.024, 0.612, 0.094), 0.0038, 0.0028),
-                    ((side * 0.040, 0.595, 0.082), 0.0034, 0.0026),
-                    ((side * 0.048, 0.575, 0.064), 0.0024, 0.0020),
+                    (side * 0.042, 0.545, -0.014),
+                    (side * 0.036, 0.510, 0.028),
+                    (side * 0.018, 0.472, 0.048),
+                    (side * 0.006, 0.446, 0.056),
                 ],
+                0.0062,
+                "skin",
+                5,
+            )
+            b.ellipsoid((side * 0.053, 0.446, -0.004), (0.030, 0.020, 0.033), "skin", 7, 4)
+        b.ellipsoid((0.0, 0.503, 0.047), (0.013, 0.017, 0.011), "skin", 7, 4)
+        b.ellipsoid((0.0, 0.478, 0.049), (0.009, 0.010, 0.008), "skin_dark", 6, 3)
+    else:
+        b.ellipsoid((0.0, 0.502, 0.046), (0.014, 0.018, 0.012), "skin", 7, 3)
+
+    # Head mass: cranium, temples, cheek planes, jaw and chin.
+    b.loft([((cx, cy, cz), rx, rz) for cy, rx, rz, cx, cz in profile], "skin", seg, True, True, True)
+    jaw_rx = profile[3][1]
+    chin_rx = profile[0][1]
+    if not lod:
+        # Chin and jawline refinement.
+        b.ellipsoid((0.0, 0.549, 0.074), (chin_rx * 1.25, 0.020, 0.024), "skin", 9, 4)
+        for side in (-1.0, 1.0):
+            b.ellipsoid((side * jaw_rx * 0.74, 0.580, 0.044), (0.025, 0.032, 0.028), "skin", 8, 4, basis_from_euler(0.0, 0.0, -10.0 * side))
+            # Zygomatic cheekbone and subtle hollow under it.
+            b.ellipsoid((side * 0.052, 0.648, 0.060), (0.027, 0.017, 0.025), "skin", 8, 4, basis_from_euler(0.0, 0.0, -8.0 * side))
+            b.ellipsoid((side * 0.050, 0.606, 0.066), (0.020, 0.024, 0.013), "skin", 7, 4, basis_from_euler(0.0, 0.0, 14.0 * side))
+            if style in ("officer", "enemy"):
+                b.ellipsoid((side * 0.049, 0.604, 0.068), (0.018, 0.025, 0.010), "skin_dark", 6, 3)
+            # Nasolabial fold down from the nose wing.
+            _fold(
+                b,
+                [
+                    (side * 0.022, 0.624, 0.107),
+                    (side * 0.033, 0.606, 0.094),
+                    (side * 0.040, 0.588, 0.080),
+                ],
+                0.0034,
                 "skin_dark",
                 4,
-                True,
-                True,
             )
-            b.ellipsoid((side * 0.048, 0.580, 0.052), (0.022, 0.030, 0.016), "skin_dark", 6, 3)
-    # Nose bridge, tip, wings and nostrils.
+            # Ears: helix rim, antihelix ridge, concha bowl, tragus and lobe.
+            ear_x = side * 0.087
+            b.ellipsoid((ear_x, 0.656, -0.006), (0.013, 0.029, 0.020), "skin", 7, 4, basis_from_euler(0.0, -14.0 * side, 0.0))
+            helix: List[Vec3] = []
+            for k in range(9):
+                ang = -math.pi * 0.62 + k * (math.pi * 1.42 / 8.0)
+                helix.append((ear_x + side * (0.0075 + 0.0045 * math.cos(ang)), 0.656 + math.sin(ang) * 0.026, -0.006 + math.cos(ang) * 0.019 - 0.004))
+            _fold(b, helix, 0.0042, "skin", 5)
+            _fold(
+                b,
+                [
+                    (ear_x + side * 0.010, 0.669, 0.001),
+                    (ear_x + side * 0.012, 0.657, -0.011),
+                    (ear_x + side * 0.010, 0.641, 0.000),
+                ],
+                0.0032,
+                "skin_dark",
+                4,
+            )
+            b.ellipsoid((ear_x + side * 0.011, 0.654, 0.001), (0.006, 0.015, 0.009), "skin_dark", 6, 3)
+            b.ellipsoid((ear_x + side * 0.010, 0.647, 0.011), (0.005, 0.007, 0.005), "skin", 6, 3)
+            b.ellipsoid((ear_x + side * 0.006, 0.632, -0.002), (0.008, 0.009, 0.010), "skin", 6, 3)
+        # Philtrum and chin crease.
+        b.ellipsoid((0.0, 0.611, 0.100), (0.0038, 0.010, 0.004), "skin_dark", 5, 3)
+        b.ellipsoid((0.0, 0.568, 0.086), (0.018, 0.005, 0.006), "skin_dark", 6, 3)
+
+    # Brows, sockets, eyeballs with iris/pupil, eyelids and eyelashes.
+    for side in (-1.0, 1.0):
+        b.ellipsoid((side * 0.032, 0.695, 0.086), (0.034, brow_h + 0.002, 0.017), "skin", 8, 4, basis_from_euler(0.0, 0.0, -8.0 * side))
+        brow_pts = [
+            (side * 0.012, 0.699, 0.102),
+            (side * 0.031, 0.702, 0.100),
+            (side * 0.054, 0.696, 0.090),
+        ]
+        b.sweep([(p, 0.0042, 0.0032) for p in brow_pts], "charred", 5 if lod else 6, True, True)
+        b.ellipsoid((side * 0.033, 0.676, 0.087), (0.024, 0.013, 0.011), "skin_dark", 8 if lod else 10, 4)
+        b.ellipsoid((side * 0.033, 0.676, 0.094), (0.0138, 0.0098, 0.0100), "cloth_white", 10 if lod else 12, 5)
+        b.ellipsoid((side * 0.033, 0.676, 0.1005), (0.0063, 0.0063, 0.0042), "steel_dark", 8 if lod else 9, 4)
+        b.ellipsoid((side * 0.033, 0.676, 0.1025), (0.0030, 0.0030, 0.0024), "charred", 6, 3)
+        # Upper and lower eyelids wrap the eyeball; upper crease and lash line.
+        upper = [
+            (side * 0.019, 0.677, 0.095),
+            (side * 0.026, 0.6855, 0.098),
+            (side * 0.037, 0.6865, 0.097),
+            (side * 0.047, 0.679, 0.091),
+        ]
+        lower = [
+            (side * 0.020, 0.676, 0.095),
+            (side * 0.027, 0.6675, 0.098),
+            (side * 0.038, 0.6670, 0.097),
+            (side * 0.047, 0.675, 0.091),
+        ]
+        b.sweep([(p, 0.0050, 0.0042) for p in upper], "skin", 5 if lod else 6, True, True)
+        b.sweep([(p, 0.0042, 0.0036) for p in lower], "skin", 5 if lod else 6, True, True)
+        if not lod:
+            _fold(
+                b,
+                [
+                    (side * 0.018, 0.688, 0.094),
+                    (side * 0.032, 0.6955, 0.095),
+                    (side * 0.048, 0.687, 0.089),
+                ],
+                0.0026,
+                "skin_dark",
+                4,
+            )
+            _fold(
+                b,
+                [
+                    (side * 0.021, 0.683, 0.096),
+                    (side * 0.030, 0.687, 0.100),
+                    (side * 0.039, 0.687, 0.099),
+                    (side * 0.045, 0.682, 0.095),
+                ],
+                0.0018,
+                "charred",
+                4,
+            )
+            # Under-eye bag.
+            b.ellipsoid((side * 0.033, 0.663, 0.094), (0.014, 0.005, 0.006), "skin", 6, 3)
+        # Sideburn and temple hair below the headgear edge.
+        b.ellipsoid((side * 0.070, 0.652, -0.014), (0.014, 0.044, 0.030), "charred", 7 if lod else 8, 4)
+        if not lod:
+            b.ellipsoid((side * 0.062, 0.682, 0.020), (0.012, 0.022, 0.022), "charred", 6, 3)
+
+    # Hair cap at the back/nape (mostly under the helmet/cap).
+    b.ellipsoid((0.0, 0.694, -0.044), (0.079, 0.060, 0.060), "charred", 10 if lod else 14, 5 if lod else 7)
+    if not lod:
+        for side in (-1.0, 1.0):
+            b.ellipsoid((side * 0.040, 0.606, -0.072), (0.040, 0.048, 0.027), "charred", 8, 4)
+        b.ellipsoid((0.0, 0.604, -0.084), (0.052, 0.036, 0.022), "charred", 9, 4)
+
+    # Nose bridge, dorsum, tip, wings, nostrils and columella.
     b.sweep(
         [
-            ((0.0, 0.686, 0.094), nose_w * 0.62, 0.010),
-            ((0.0, 0.658, 0.108), nose_w * 0.74, 0.012),
-            ((0.0, 0.636, 0.118), nose_w * 0.85, 0.013),
+            ((0.0, 0.690, 0.094), nose_w * 0.58, 0.009),
+            ((0.0, 0.672, 0.103), nose_w * 0.70, 0.010),
+            ((0.0, 0.654, 0.111), nose_w * 0.82, 0.011),
+            ((0.0, 0.638, 0.118), nose_w * 0.96, 0.012),
         ],
         "skin",
-        8 if not lod else 6,
+        8 if lod else 10,
         True,
         True,
     )
-    b.ellipsoid((0.0, 0.629, 0.119), (nose_w, 0.014, nose_w * 1.05), "skin", 7, 4)
+    b.ellipsoid((0.0, 0.630, 0.121), (nose_w, 0.0135, nose_w * 1.04), "skin", 8 if lod else 10, 4)
     for side in (-1.0, 1.0):
-        b.ellipsoid((side * nose_w * 0.95, 0.626, 0.108), (nose_w * 0.55, 0.010, nose_w * 0.62), "skin", 6, 3)
-        b.ellipsoid((side * nose_w * 0.62, 0.620, 0.113), (nose_w * 0.28, 0.0038, 0.0050), "skin_dark", 5, 3)
-    # Lips: upper, lower, mouth line and philtrum.
-    b.ellipsoid((0.0, 0.600, 0.095), (0.024, 0.0058, 0.010), "skin_dark", 7, 3)
-    b.ellipsoid((0.0, 0.590, 0.096), (0.023, 0.0095, 0.011), "skin", 8, 3)
-    b.sweep(
-        [((-0.026, 0.595, 0.101), 0.0024, 0.0020), ((0.0, 0.593, 0.105), 0.0026, 0.0022), ((0.026, 0.595, 0.101), 0.0024, 0.0020)],
-        "skin_dark",
-        5,
-        True,
-        True,
-    )
-    b.ellipsoid((0.0, 0.575, 0.084), (0.022, 0.010, 0.014), "skin", 7, 3)
+        b.ellipsoid((side * nose_w * 0.95, 0.627, 0.111), (nose_w * 0.54, 0.010, nose_w * 0.64), "skin", 7 if lod else 8, 4)
+        b.ellipsoid((side * nose_w * 0.62, 0.6205, 0.115), (nose_w * 0.29, 0.0038, 0.0052), "skin_dark", 5 if lod else 6, 3)
+    b.ellipsoid((0.0, 0.623, 0.115), (0.0045, 0.0065, 0.0055), "skin", 6, 3)
+
+    # Lips: Cupid's bow upper lip, fuller lower lip, mouth line and corners.
+    b.ellipsoid((0.0, 0.600, 0.0955), (0.022, 0.0052, 0.009), "skin_dark", 8 if lod else 9, 3)
+    for side in (-1.0, 1.0):
+        b.ellipsoid((side * 0.014, 0.6005, 0.096), (0.012, 0.0046, 0.008), "skin_dark", 7 if lod else 8, 3)
+    b.ellipsoid((0.0, 0.5905, 0.0965), (0.021, 0.0092, 0.0105), "skin", 9 if lod else 11, 4)
+    mouth_pts = [
+        (-0.026, 0.5965, 0.1015),
+        (-0.012, 0.5940, 0.1050),
+        (0.0, 0.5935, 0.1060),
+        (0.012, 0.5940, 0.1050),
+        (0.026, 0.5965, 0.1015),
+    ]
+    b.sweep([(p, 0.0022, 0.0019) for p in mouth_pts], "skin_dark", 5, True, True)
+    for side in (-1.0, 1.0):
+        b.ellipsoid((side * 0.027, 0.596, 0.100), (0.004, 0.004, 0.004), "skin_dark", 5, 3)
     if style == "officer":
         for side in (-1.0, 1.0):
-            b.ellipsoid((side * 0.016, 0.609, 0.104), (0.017, 0.0050, 0.0065), "gear_dark", 6, 3, basis_from_euler(0.0, 0.0, -12.0 * side))
+            b.ellipsoid((side * 0.016, 0.609, 0.104), (0.017, 0.0050, 0.0065), "charred", 6, 3, basis_from_euler(0.0, 0.0, -12.0 * side))
     elif style == "ally":
-        b.ellipsoid((0.0, 0.566, 0.078), (0.028, 0.010, 0.016), "skin_dark", 6, 3)
+        b.ellipsoid((0.0, 0.567, 0.080), (0.027, 0.009, 0.015), "skin_dark", 6, 3)
+        for side in (-1.0, 1.0):
+            b.ellipsoid((side * 0.038, 0.578, 0.068), (0.018, 0.020, 0.014), "skin_dark", 6, 3)
     else:
         b.ellipsoid((0.0, 0.611, 0.103), (0.018, 0.0030, 0.0045), "skin_dark", 6, 3)
+        b.ellipsoid((0.0, 0.568, 0.079), (0.024, 0.009, 0.015), "skin_dark", 6, 3)
+        for side in (-1.0, 1.0):
+            b.ellipsoid((side * 0.040, 0.580, 0.070), (0.018, 0.022, 0.014), "skin_dark", 6, 3)
 
 
 def _helmet_net(b: ObjBuilder, base_y: float, radius_x: float, radius_z: float, dome_y: float, mat: str, lod: bool = False) -> None:
-    count = 4 if lod else 6
+    count = 5 if lod else 9
     seg = 3 if lod else 4
     for k in range(count):
         ang = 2.0 * math.pi * k / count
         pts: List[Vec3] = []
-        for t in range(5):
-            f = t / 4.0
-            lat = f * 1.30
+        for t in range(6):
+            f = t / 5.0
+            lat = f * 1.32
             r = math.cos(lat)
             y = base_y + (dome_y - base_y) * math.sin(lat)
             if f == 0.0:
@@ -1497,224 +1716,519 @@ def _helmet_net(b: ObjBuilder, base_y: float, radius_x: float, radius_z: float, 
             rx = radius_x * max(0.12, r)
             rz = radius_z * max(0.12, r)
             pts.append((math.cos(ang) * rx, y, math.sin(ang) * rz))
-        path = [(p, 0.0036, 0.0036) for p in pts]
-        b.sweep(path, mat, seg, True, True)
-    if lod:
-        return
-    for lat, rad_scale in ((0.28, 1.0), (0.66, 0.98)):
+        b.sweep([(p, 0.0038, 0.0038) for p in pts], mat, seg, True, True)
+    ring_lats = (0.26, 0.86) if lod else (0.16, 0.44, 0.72, 0.98)
+    for lat in ring_lats:
         y = base_y + (dome_y - base_y) * math.sin(lat)
-        rx = radius_x * math.cos(lat) * rad_scale
-        rz = radius_z * math.cos(lat) * rad_scale
+        rx = radius_x * math.cos(lat) + 0.004
+        rz = radius_z * math.cos(lat) + 0.004
         b.loft(
-            [((0.0, y - 0.007, 0.0), rx + 0.004, rz + 0.004), ((0.0, y + 0.007, 0.0), rx + 0.004, rz + 0.004)],
+            [((0.0, y - 0.007, 0.0), rx, rz), ((0.0, y + 0.007, 0.0), rx, rz)],
             mat,
-            16,
+            14 if lod else 20,
             True,
             False,
             False,
         )
+    if not lod:
+        # Knots where the net strands cross the horizontal cords.
+        for ring_i, lat in enumerate((0.16, 0.44, 0.72)):
+            y = base_y + (dome_y - base_y) * math.sin(lat)
+            rx = radius_x * math.cos(lat)
+            rz = radius_z * math.cos(lat)
+            for k in range(count):
+                ang = 2.0 * math.pi * k / count
+                r_n = 0.0062 if ring_i == 1 else 0.0048
+                b.ellipsoid((math.cos(ang) * rx, y, math.sin(ang) * rz), (r_n, r_n, r_n), mat, 5, 3)
 
 
 def _add_helmet_ally(b: ObjBuilder, lod: bool = False) -> None:
-    # Brodie helmet: shallow bowl crown, wide brim, rim band, net/scrim and chinstrap.
-    b.loft(
-        [
-            ((0.0, 0.727, 0.0), 0.116, 0.123),
-            ((0.0, 0.752, 0.0), 0.119, 0.126),
-            ((0.0, 0.785, 0.0), 0.113, 0.119),
-            ((0.0, 0.818, 0.0), 0.096, 0.101),
-            ((0.0, 0.846, 0.0), 0.064, 0.068),
-            ((0.0, 0.864, 0.0), 0.026, 0.029),
-        ],
-        "helmet_ally",
-        16,
-        True,
-        True,
-        True,
+    # Brodie helmet: shallow sculpted crown, wide downturned brim, rim band, rivets, net/scrim and chinstrap.
+    seg = 16 if lod else 24
+    crown = (
+        (0.727, 0.116, 0.123),
+        (0.738, 0.121, 0.128),
+        (0.754, 0.120, 0.127),
+        (0.772, 0.116, 0.123),
+        (0.792, 0.108, 0.114),
+        (0.812, 0.097, 0.102),
+        (0.830, 0.082, 0.087),
+        (0.848, 0.061, 0.065),
+        (0.862, 0.036, 0.039),
+        (0.870, 0.019, 0.021),
     )
-    b.ellipsoid((0.0, 0.733, 0.0), (0.205, 0.013, 0.214), "helmet_ally", 18, 5)
+    b.loft([((0.0, y, 0.0), rx, rz) for y, rx, rz in crown], "helmet_ally", seg, True, True, True)
+    # Broad brim disc with rolled outer lip and underside shadow.
+    b.ellipsoid((0.0, 0.733, 0.0), (0.205, 0.0135, 0.214), "helmet_ally", seg + 2 if not lod else 16, 6 if not lod else 4)
     if not lod:
-        b.ellipsoid((0.0, 0.721, 0.0), (0.178, 0.018, 0.187), "helmet_ally", 16, 4, lat_max=0.0)
+        b.ellipsoid((0.0, 0.720, 0.0), (0.178, 0.018, 0.187), "helmet_ally", 18, 4, lat_max=0.0)
+        for k in range(12):
+            ang = 2.0 * math.pi * k / 12.0
+            b.ellipsoid((math.cos(ang) * 0.199, 0.736, math.sin(ang) * 0.208), (0.0075, 0.0075, 0.0075), "steel_dark", 5, 3)
     b.loft(
         [
-            ((0.0, 0.721, 0.0), 0.191, 0.199),
-            ((0.0, 0.725, 0.0), 0.208, 0.217),
-            ((0.0, 0.737, 0.0), 0.208, 0.217),
-            ((0.0, 0.743, 0.0), 0.198, 0.207),
+            ((0.0, 0.719, 0.0), 0.193, 0.201),
+            ((0.0, 0.724, 0.0), 0.207, 0.216),
+            ((0.0, 0.735, 0.0), 0.209, 0.218),
+            ((0.0, 0.742, 0.0), 0.199, 0.208),
         ],
         "helmet_rim",
-        18,
+        seg,
         True,
         True,
         True,
     )
-    if not lod:
-        for k in range(8):
-            ang = 2.0 * math.pi * k / 8.0
-            b.ellipsoid((math.cos(ang) * 0.197, 0.738, math.sin(ang) * 0.205), (0.0065, 0.0065, 0.0065), "steel_dark", 5, 3)
-    _helmet_net(b, 0.742, 0.124, 0.131, 0.866, "gear_dark", lod)
+    # Cloth helmet band under the net and torn scrim/foliage strips.
     b.loft(
-        [((0.0, 0.738, 0.0), 0.122, 0.129), ((0.0, 0.752, 0.0), 0.122, 0.129)],
+        [((0.0, 0.737, 0.0), 0.123, 0.130), ((0.0, 0.752, 0.0), 0.123, 0.130)],
         "cloth_olive",
-        16,
+        seg,
         True,
         False,
         False,
     )
-    # Chinstrap and chin cup.
+    _helmet_net(b, 0.742, 0.125, 0.132, 0.869, "gear_dark", lod)
+    if not lod:
+        for k in range(5):
+            ang = 0.6 + k * 1.25
+            bx, bz = math.cos(ang) * 0.116, math.sin(ang) * 0.122
+            b.box((bx, 0.797, bz), (0.028, 0.050, 0.010), "canvas_dark", basis_from_euler(0.0, math.degrees(ang) + 90.0, 0.0))
+            b.box((math.cos(ang + 0.4) * 0.173, 0.735, math.sin(ang + 0.4) * 0.180), (0.028, 0.008, 0.060), "cloth_olive", basis_from_euler(0.0, math.degrees(ang + 0.4) + 90.0, 0.0))
+    # Chinstrap, leather chincup and brass adjuster buckles.
     for side in (-1.0, 1.0):
-        p0 = (side * 0.114, 0.727, 0.022)
-        p1 = (side * 0.094, 0.640, 0.050)
-        p2 = (side * 0.046, 0.568, 0.070)
-        b.sweep([(p0, 0.0065, 0.0038), (p1, 0.0060, 0.0034), (p2, 0.0055, 0.0032)], "leather", 5, True, True)
-        b.box((side * 0.093, 0.648, 0.055), (0.020, 0.024, 0.014), "brass", basis_from_euler(0.0, 0.0, 12.0 * side))
-    b.ellipsoid((0.0, 0.552, 0.070), (0.032, 0.012, 0.014), "leather_dark", 8, 4)
-    b.ellipsoid((0.0, 0.757, 0.128), (0.026, 0.018, 0.017), "helmet_rim", 7, 4)
+        p0 = (side * 0.114, 0.724, 0.022)
+        p1 = (side * 0.100, 0.676, 0.045)
+        p2 = (side * 0.072, 0.612, 0.062)
+        p3 = (side * 0.044, 0.562, 0.071)
+        b.sweep([(p0, 0.0075, 0.0042), (p1, 0.0068, 0.0040), (p2, 0.0062, 0.0036), (p3, 0.0058, 0.0034)], "leather", 6 if lod else 7, True, True)
+        b.box((side * 0.095, 0.664, 0.051), (0.020, 0.025, 0.014), "brass", basis_from_euler(0.0, 0.0, 12.0 * side))
+    b.ellipsoid((0.0, 0.550, 0.070), (0.034, 0.012, 0.015), "leather_dark", 8 if lod else 10, 4)
+    # Crown ventilation/rim lugs and front badge plate.
+    b.ellipsoid((0.0, 0.757, 0.128), (0.026, 0.018, 0.017), "helmet_rim", 8, 4)
     b.box((0.0, 0.758, 0.145), (0.014, 0.012, 0.008), "steel_dark")
 
 
 def _add_helmet_enemy(b: ObjBuilder, lod: bool = False) -> None:
-    # Stahlhelm: tall dome, flared neck/ear skirt, rim band, lugs, rivets, chinstrap and net.
-    b.loft(
-        [
-            ((0.0, 0.700, -0.010), 0.152, 0.170),
-            ((0.0, 0.724, -0.006), 0.140, 0.153),
-            ((0.0, 0.752, 0.0), 0.123, 0.132),
-            ((0.0, 0.790, 0.0), 0.114, 0.121),
-            ((0.0, 0.826, 0.0), 0.098, 0.105),
-            ((0.0, 0.854, 0.0), 0.070, 0.075),
-            ((0.0, 0.872, 0.0), 0.030, 0.033),
-        ],
-        "helmet_enemy",
-        16,
-        True,
-        True,
-        True,
+    # Stahlhelm: tall dome, flared neck/ear skirt, rolled rim, visor lip, side lugs, rivets, chinstrap, net and scrim.
+    seg = 16 if lod else 24
+    shell = (
+        (0.695, 0.152, 0.170),
+        (0.708, 0.146, 0.162),
+        (0.722, 0.139, 0.152),
+        (0.740, 0.129, 0.140),
+        (0.760, 0.122, 0.132),
+        (0.784, 0.118, 0.127),
+        (0.808, 0.110, 0.118),
+        (0.830, 0.097, 0.104),
+        (0.850, 0.076, 0.081),
+        (0.866, 0.048, 0.052),
+        (0.877, 0.022, 0.024),
     )
+    b.loft([((0.0, y, -0.012 + (y - 0.695) * 0.18), rx, rz) for y, rx, rz in shell], "helmet_enemy", seg, True, True, True)
     b.loft(
         [
-            ((0.0, 0.695, -0.012), 0.156, 0.176),
-            ((0.0, 0.702, -0.011), 0.160, 0.180),
-            ((0.0, 0.712, -0.008), 0.154, 0.170),
-            ((0.0, 0.716, -0.006), 0.146, 0.159),
+            ((0.0, 0.690, -0.012), 0.156, 0.176),
+            ((0.0, 0.699, -0.011), 0.161, 0.181),
+            ((0.0, 0.710, -0.008), 0.155, 0.171),
+            ((0.0, 0.717, -0.006), 0.146, 0.160),
         ],
         "helmet_rim",
-        16,
+        seg,
         True,
         True,
         True,
     )
-    # Forward visor lip and swept side skirt.
-    b.ellipsoid((0.0, 0.733, 0.134), (0.118, 0.014, 0.050), "helmet_enemy", 14, 4)
-    b.ellipsoid((0.0, 0.721, 0.146), (0.112, 0.009, 0.034), "helmet_rim", 14, 3)
+    # Forward visor lip and rolled edge.
+    b.ellipsoid((0.0, 0.733, 0.134), (0.120, 0.014, 0.052), "helmet_enemy", seg - 2 if not lod else 14, 5 if not lod else 4)
+    b.ellipsoid((0.0, 0.721, 0.148), (0.114, 0.009, 0.036), "helmet_rim", seg - 2 if not lod else 14, 4)
     for side in (-1.0, 1.0):
-        b.ellipsoid((side * 0.142, 0.714, -0.020), (0.026, 0.034, 0.060), "helmet_enemy", 8, 4)
+        b.ellipsoid((side * 0.143, 0.714, -0.020), (0.027, 0.036, 0.062), "helmet_enemy", 9 if lod else 12, 5)
         if not lod:
-            b.ellipsoid((side * 0.132, 0.756, 0.006), (0.012, 0.016, 0.012), "steel_dark", 6, 3)
-            b.cylinder((side * 0.132, 0.756, 0.006), (side * 0.145, 0.756, 0.006), 0.009, 0.007, "steel", 6)
-        p0 = (side * 0.132, 0.712, 0.005)
-        p1 = (side * 0.100, 0.632, 0.050)
-        p2 = (side * 0.045, 0.566, 0.072)
-        b.sweep([(p0, 0.0065, 0.0038), (p1, 0.0060, 0.0034), (p2, 0.0055, 0.0032)], "leather", 5, True, True)
-        b.box((side * 0.104, 0.640, 0.054), (0.020, 0.022, 0.014), "brass", basis_from_euler(0.0, 0.0, 12.0 * side))
-        if not lod:
-            for k in range(2):
-                ang = -0.55 + k * 1.1
-                b.ellipsoid((side * (0.132 + 0.012 * math.cos(ang)), 0.742 + 0.016 * math.sin(ang), 0.048), (0.006, 0.006, 0.006), "steel_dark", 5, 3)
-    b.ellipsoid((0.0, 0.552, 0.070), (0.032, 0.012, 0.014), "leather_dark", 8, 4)
+            b.ellipsoid((side * 0.133, 0.756, 0.006), (0.012, 0.016, 0.012), "steel_dark", 6, 3)
+            b.cylinder((side * 0.133, 0.756, 0.006), (side * 0.147, 0.756, 0.006), 0.009, 0.007, "steel", 7)
+            for k in range(3):
+                ang = -0.55 + k * 0.55
+                b.ellipsoid((side * (0.132 + 0.012 * math.cos(ang)), 0.730 + 0.020 * math.sin(ang), 0.050), (0.006, 0.006, 0.006), "steel_dark", 5, 3)
+        p0 = (side * 0.132, 0.710, 0.005)
+        p1 = (side * 0.112, 0.660, 0.040)
+        p2 = (side * 0.082, 0.606, 0.060)
+        p3 = (side * 0.045, 0.560, 0.072)
+        b.sweep([(p0, 0.0072, 0.0040), (p1, 0.0066, 0.0038), (p2, 0.0060, 0.0036), (p3, 0.0056, 0.0034)], "leather", 6 if lod else 7, True, True)
+        b.box((side * 0.100, 0.640, 0.053), (0.020, 0.023, 0.014), "brass", basis_from_euler(0.0, 0.0, 12.0 * side))
+    b.ellipsoid((0.0, 0.550, 0.070), (0.034, 0.012, 0.015), "leather_dark", 8 if lod else 10, 4)
     b.loft(
         [((0.0, 0.746, 0.0), 0.128, 0.138), ((0.0, 0.760, 0.0), 0.128, 0.138)],
         "helmet_rim",
-        16,
+        seg,
         True,
         False,
         False,
     )
-    _helmet_net(b, 0.768, 0.122, 0.131, 0.873, "gear_dark", lod)
-    # Torn foliage netting strips in canvas/gear tones.
+    _helmet_net(b, 0.768, 0.123, 0.132, 0.876, "gear_dark", lod)
+    # Torn foliage netting strips in canvas/cloth tones around the crown and skirt.
     for side in (-1.0, 1.0):
-        if not lod:
+        if lod:
             b.box((side * 0.055, 0.832, 0.064), (0.050, 0.016, 0.012), "canvas_dark", basis_from_euler(0.0, 0.0, -20.0 * side))
-            b.box((side * 0.092, 0.790, -0.015), (0.012, 0.036, 0.044), "canvas_dark", basis_from_euler(0.0, 0.0, 10.0 * side))
+        else:
+            b.box((side * 0.055, 0.834, 0.066), (0.052, 0.016, 0.012), "canvas_dark", basis_from_euler(0.0, 0.0, -20.0 * side))
+            b.box((side * 0.092, 0.790, -0.015), (0.012, 0.040, 0.048), "canvas_dark", basis_from_euler(0.0, 0.0, 10.0 * side))
+            b.box((side * 0.075, 0.812, 0.072), (0.040, 0.026, 0.010), "cloth_olive", basis_from_euler(0.0, 0.0, 28.0 * side))
+            b.box((side * 0.145, 0.706, -0.018), (0.016, 0.030, 0.050), "canvas_dark", basis_from_euler(0.0, 0.0, 12.0 * side))
 
 
 def _add_officer_cap(b: ObjBuilder, lod: bool = False) -> None:
-    # Peaked officer cap: band, flared crown, visor, piping, cord, badge and cockade.
+    # Peaked officer cap: band, flared crown with front rise, piping, leather visor, cord, buttons, wreath and cockade.
+    seg = 16 if lod else 24
     b.loft(
         [
             ((0.0, 0.735, 0.0), 0.090, 0.097),
-            ((0.0, 0.762, 0.0), 0.093, 0.100),
-            ((0.0, 0.770, 0.0), 0.101, 0.108),
+            ((0.0, 0.752, 0.0), 0.092, 0.099),
+            ((0.0, 0.764, 0.0), 0.096, 0.103),
+            ((0.0, 0.774, 0.0), 0.102, 0.109),
         ],
         "uniform_enemy_dark",
-        18,
+        seg,
         True,
         True,
         True,
     )
     b.loft(
         [
-            ((0.0, 0.766, 0.0), 0.100, 0.108),
-            ((0.0, 0.792, 0.002), 0.122, 0.132),
-            ((0.0, 0.820, 0.004), 0.138, 0.148),
-            ((0.0, 0.840, 0.004), 0.136, 0.146),
-            ((0.0, 0.848, 0.004), 0.120, 0.129),
+            ((0.0, 0.768, 0.0), 0.101, 0.108),
+            ((0.0, 0.784, 0.002), 0.122, 0.130),
+            ((0.0, 0.806, 0.004), 0.139, 0.148),
+            ((0.0, 0.828, 0.006), 0.146, 0.155),
+            ((0.0, 0.844, 0.006), 0.142, 0.151),
+            ((0.0, 0.851, 0.006), 0.128, 0.137),
         ],
         "uniform_officer",
-        20,
+        seg,
         True,
         True,
         True,
     )
-    for y, rx, rz in ((0.763, 0.096, 0.103), (0.848, 0.122, 0.131)):
+    # Top crown dimple/crease and red piping rings.
+    b.ellipsoid((0.0, 0.850, 0.006), (0.110, 0.012, 0.118), "uniform_officer", seg - 2 if not lod else 14, 4)
+    for y, rx, rz in ((0.766, 0.096, 0.103), (0.775, 0.104, 0.111), (0.847, 0.126, 0.135)):
         b.loft(
-            [((0.0, y - 0.005, 0.0), rx, rz), ((0.0, y + 0.005, 0.0), rx, rz)],
+            [((0.0, y - 0.0045, 0.0), rx, rz), ((0.0, y + 0.0045, 0.0), rx, rz)],
             "cloth_red",
-            20,
+            seg,
             True,
             False,
             False,
         )
-    b.ellipsoid((0.0, 0.725, 0.108), (0.112, 0.011, 0.072), "leather_dark", 18, 6, basis_from_euler(-16.0, 0.0, 0.0))
-    b.ellipsoid((0.0, 0.733, 0.130), (0.108, 0.006, 0.034), "leather", 16, 5)
-    # Gold/silver chin cord above the visor and side buttons.
+    # Leather visor with rolled edge, underside shadow and stitched band.
+    b.ellipsoid((0.0, 0.726, 0.109), (0.113, 0.011, 0.073), "leather_dark", seg, 6, basis_from_euler(-16.0, 0.0, 0.0))
+    b.ellipsoid((0.0, 0.733, 0.132), (0.109, 0.006, 0.035), "leather", seg - 2, 4)
+    if not lod:
+        b.ellipsoid((0.0, 0.721, 0.112), (0.104, 0.006, 0.062), "leather_dark", 16, 3, basis_from_euler(-16.0, 0.0, 0.0))
+    # Gold/silver chin cord with braided side runs and side buttons.
     b.sweep(
-        [((-0.090, 0.756, 0.070), 0.0048, 0.0048), ((-0.060, 0.753, 0.104), 0.0050, 0.0050), ((0.0, 0.750, 0.119), 0.0052, 0.0052), ((0.060, 0.753, 0.104), 0.0050, 0.0050), ((0.090, 0.756, 0.070), 0.0048, 0.0048)],
+        [
+            ((-0.092, 0.756, 0.070), 0.0050, 0.0050),
+            ((-0.062, 0.753, 0.105), 0.0052, 0.0052),
+            ((0.0, 0.750, 0.120), 0.0054, 0.0054),
+            ((0.062, 0.753, 0.105), 0.0052, 0.0052),
+            ((0.092, 0.756, 0.070), 0.0050, 0.0050),
+        ],
         "brass",
-        6,
+        7 if not lod else 5,
         True,
         True,
     )
     if not lod:
+        b.sweep(
+            [
+                ((-0.076, 0.764, 0.078), 0.0034, 0.0034),
+                ((-0.052, 0.760, 0.107), 0.0034, 0.0034),
+                ((0.0, 0.757, 0.123), 0.0034, 0.0034),
+                ((0.052, 0.760, 0.107), 0.0034, 0.0034),
+                ((0.076, 0.764, 0.078), 0.0034, 0.0034),
+            ],
+            "brass",
+            5,
+            True,
+            True,
+        )
+    for side in (-1.0, 1.0):
+        b.cylinder((side * 0.090, 0.754, 0.070), (side * 0.104, 0.754, 0.070), 0.013, 0.011, "brass", 9 if not lod else 7)
+        if not lod:
+            b.cylinder((side * 0.104, 0.754, 0.070), (side * 0.108, 0.754, 0.070), 0.009, 0.007, "brass", 8)
+    # Cloth backing, brass wreath/eagle, cockade and top crest.
+    b.box((0.0, 0.796, 0.134), (0.060, 0.044, 0.010), "cloth_red", basis_from_euler(-8.0, 0.0, 0.0))
+    b.ellipsoid((0.0, 0.798, 0.142), (0.024, 0.025, 0.008), "brass", 10 if not lod else 8, 4, basis_from_euler(-8.0, 0.0, 0.0))
+    if not lod:
         for side in (-1.0, 1.0):
-            b.cylinder((side * 0.090, 0.753, 0.070), (side * 0.103, 0.753, 0.070), 0.013, 0.011, "brass", 8)
-    # Eagle/cockade badge with cloth backing.
-    b.box((0.0, 0.794, 0.133), (0.058, 0.040, 0.010), "cloth_red", basis_from_euler(-8.0, 0.0, 0.0))
-    b.ellipsoid((0.0, 0.797, 0.141), (0.023, 0.023, 0.007), "brass", 10, 4, basis_from_euler(-8.0, 0.0, 0.0))
-    b.ellipsoid((0.0, 0.797, 0.147), (0.013, 0.013, 0.005), "cloth_white", 9, 4)
-    b.ellipsoid((0.0, 0.797, 0.151), (0.006, 0.006, 0.003), "charred", 7, 3)
-    b.box((0.0, 0.822, 0.135), (0.044, 0.022, 0.008), "brass", basis_from_euler(-26.0, 0.0, 0.0))
+            for k in range(4):
+                ang = 0.4 + k * 0.32
+                b.ellipsoid((side * 0.021 * math.sin(ang), 0.798 + 0.021 * math.cos(ang), 0.146), (0.0055, 0.0040, 0.0040), "brass", 5, 3)
+    b.ellipsoid((0.0, 0.798, 0.148), (0.0135, 0.0135, 0.005), "cloth_white", 9, 4)
+    b.ellipsoid((0.0, 0.798, 0.152), (0.0062, 0.0062, 0.0032), "charred", 7, 3)
+    b.box((0.0, 0.826, 0.136), (0.046, 0.024, 0.008), "brass", basis_from_euler(-26.0, 0.0, 0.0))
 
 
 def _add_shoulder_tabs(
-    b: ObjBuilder, style: str, profile: Sequence[Tuple[float, float, float, float, float]], uniform_dark: str
+    b: ObjBuilder, style: str, profile: Sequence[Tuple[float, float, float, float, float]], uniform_dark: str, lod: bool = False
 ) -> None:
     for side in (-1.0, 1.0):
-        x = side * 0.145
+        x = side * 0.143
         zf = _profile_front(profile, x, 0.402, 0.012)
         zb = _profile_back(profile, x, 0.402, 0.012)
-        b.beam((x, 0.405, zf), (x, 0.432, 0.0), 0.042, 0.014, 0.040, 0.014, uniform_dark, (1.0, 0.0, 0.0))
-        b.beam((x, 0.432, 0.0), (x, 0.405, zb), 0.040, 0.014, 0.040, 0.014, uniform_dark, (1.0, 0.0, 0.0))
-        b.cylinder((x, 0.436, 0.0), (x, 0.442, 0.0), 0.010, 0.009, "brass", 8)
+        b.beam((x, 0.405, zf), (x, 0.432, 0.0), 0.043, 0.015, 0.041, 0.015, uniform_dark, (1.0, 0.0, 0.0))
+        b.beam((x, 0.432, 0.0), (x, 0.405, zb), 0.041, 0.015, 0.043, 0.015, uniform_dark, (1.0, 0.0, 0.0))
+        b.cylinder((x, 0.436, 0.0), (x, 0.444, 0.0), 0.0105, 0.0092, "brass", 8 if not lod else 6)
         if style == "officer":
-            b.box((x, 0.408, zf), (0.034, 0.010, 0.010), "cloth_white", basis_from_euler(0.0, 0.0, 0.0))
+            b.box((x, 0.408, zf), (0.034, 0.010, 0.010), "cloth_white")
             b.box((x, 0.418, (zf + 0.012) * 0.5), (0.032, 0.010, 0.010), "brass", basis_from_euler(-35.0, 0.0, 0.0))
+            if not lod:
+                _button(b, x, 0.398, zf + 0.004, 0.0060)
         elif style == "enemy":
             b.box((x, 0.410, zf), (0.032, 0.010, 0.008), "cloth_white")
             b.box((x, 0.420, (zf + 0.010) * 0.5), (0.030, 0.010, 0.008), "gear_dark", basis_from_euler(-35.0, 0.0, 0.0))
+            if not lod:
+                b.box((x, 0.404, zf + 0.002), (0.014, 0.014, 0.006), "cloth_white", basis_from_euler(0.0, 0.0, 0.0))
         else:
             b.box((x, 0.410, zf), (0.032, 0.010, 0.008), "cloth_olive")
             b.box((x, 0.420, (zf + 0.010) * 0.5), (0.028, 0.010, 0.008), "gear_dark", basis_from_euler(-35.0, 0.0, 0.0))
+            if not lod:
+                b.box((x, 0.404, zf + 0.002), (0.014, 0.012, 0.006), "cloth_olive")
+
+
+def _add_tunic_details(
+    b: ObjBuilder,
+    style: str,
+    profile: Sequence[Tuple[float, float, float, float, float]],
+    uniform: str,
+    uniform_dark: str,
+    lod: bool,
+) -> None:
+    hem_y = profile[0][0]
+    front_z = _profile_front(profile, 0.0, hem_y + 0.062, 0.006)
+    if lod:
+        b.box((0.0, hem_y + 0.060, front_z), (0.118, 0.112, 0.014), uniform)
+    else:
+        b.box_beveled((0.0, hem_y + 0.060, front_z), (0.120, 0.114, 0.015), uniform, 0.007)
+        b.box((0.0, hem_y + 0.136, front_z - 0.002), (0.120, 0.008, 0.010), uniform_dark)
+        # Hem crease and vent shadow.
+        b.box((0.0, hem_y + 0.008, front_z - 0.002), (0.112, 0.008, 0.008), uniform_dark)
+    for side in (-1.0, 1.0):
+        b.box((side * 0.070, hem_y + 0.052, _profile_front(profile, side * 0.070, hem_y + 0.052, 0.002)), (0.012, 0.096, 0.010), uniform_dark)
+    if style == "officer":
+        b.box((0.0, hem_y + 0.070, _profile_back(profile, 0.0, hem_y + 0.070, 0.004)), (0.017, 0.145, 0.012), uniform_dark)
+    else:
+        b.box((0.0, hem_y + 0.060, _profile_back(profile, 0.0, hem_y + 0.060, 0.004)), (0.012, 0.120, 0.010), uniform_dark)
+    # Side seams and pressed/cloth folds around waist, armpits and back.
+    side_ys = (-0.150, -0.075, 0.0, 0.070, 0.145, 0.220, 0.300, 0.370) if not lod else (-0.150, 0.040, 0.240, 0.360)
+    for side in (-1.0, 1.0):
+        seam_pts: List[Vec3] = []
+        for y in side_ys:
+            cx, cz, rx, _rz = _profile_sample(profile, y)
+            seam_pts.append((cx + side * rx * 0.985, y, cz))
+        _fold(b, seam_pts, 0.0048, uniform_dark, 5 if not lod else 4)
+        folds = (
+            (0.060, 0.012, 0.105, 0.005, 0.0060),
+            (0.100, 0.045, 0.135, 0.005, 0.0054),
+            (0.155, 0.115, 0.160, 0.004, 0.0048),
+            (-0.060, -0.110, 0.125, 0.004, 0.0052),
+        ) if not lod else ((0.060, 0.012, 0.105, 0.005, 0.0060),)
+        for y0, y1, x0, zoff, rad in folds:
+            p0 = (side * x0, y0, _profile_front(profile, side * x0, y0, zoff))
+            ym = (y0 + y1) * 0.5
+            p1 = (side * (x0 - 0.020), ym, _profile_front(profile, side * (x0 - 0.020), ym, zoff + 0.002))
+            p2 = (side * (x0 - 0.040), y1, _profile_front(profile, side * (x0 - 0.040), y1, zoff))
+            _fold(b, [p0, p1, p2], rad, uniform if (y0 + 0.1) > 0.0 else uniform_dark, 5 if not lod else 4)
+        if not lod:
+            for y0, x0, rad in ((0.060, 0.095, 0.0052), (-0.070, 0.115, 0.0058), (0.210, 0.125, 0.0048)):
+                p0 = (side * x0, y0, _profile_back(profile, side * x0, y0, 0.003))
+                p1 = (side * (x0 - 0.015), y0 - 0.045, _profile_back(profile, side * (x0 - 0.015), y0 - 0.045, 0.005))
+                p2 = (side * (x0 - 0.030), y0 - 0.080, _profile_back(profile, side * (x0 - 0.030), y0 - 0.080, 0.003))
+                _fold(b, [p0, p1, p2], rad, uniform, 5)
+    # High collar band, rolled edge, shirt V and folded lapels with collar tabs.
+    b.loft(
+        [
+            ((0.0, 0.436, 0.0), 0.081, 0.084),
+            ((0.0, 0.462, 0.0), 0.075, 0.079),
+            ((0.0, 0.490, 0.0), 0.072, 0.076),
+            ((0.0, 0.504, 0.0), 0.074, 0.078),
+        ],
+        uniform,
+        seg_from_lod(lod),
+        True,
+        False,
+        False,
+    )
+    b.loft(
+        [((0.0, 0.446, 0.0), 0.080, 0.083), ((0.0, 0.500, 0.0), 0.072, 0.076)],
+        uniform_dark,
+        seg_from_lod(lod),
+        True,
+        True,
+        False,
+    )
+    v_z = _profile_front(profile, 0.0, 0.405, 0.010)
+    b.box((0.0, 0.420, v_z), (0.058, 0.062, 0.012), "gear_dark")
+    if style == "officer":
+        b.box((0.0, 0.428, v_z + 0.008), (0.042, 0.056, 0.010), "cloth_white")
+        b.box((0.0, 0.438, v_z + 0.014), (0.016, 0.038, 0.008), "charred")
+        _button(b, 0.0, 0.446, v_z + 0.018, 0.0055)
+    else:
+        _button(b, 0.0, 0.452, v_z + 0.008, 0.0050)
+    for side in (-1.0, 1.0):
+        lapel_a = (side * 0.020, 0.498, 0.082)
+        lapel_b = (side * 0.052, 0.462, 0.105)
+        lapel_c = (side * 0.076, 0.392, _profile_front(profile, side * 0.062, 0.392, 0.012))
+        b.beam(lapel_a, lapel_b, 0.027, 0.012, 0.033, 0.012, uniform_dark, (0.0, 0.0, 1.0))
+        b.beam(lapel_b, lapel_c, 0.033, 0.012, 0.019, 0.012, uniform_dark, (0.0, 0.0, 1.0))
+        if not lod:
+            b.beam(vadd(lapel_a, (0.0, 0.0, 0.006)), vadd(lapel_b, (0.0, 0.0, 0.006)), 0.009, 0.006, 0.010, 0.006, uniform, (0.0, 0.0, 1.0))
+            b.sweep([(vadd(lapel_b, (0.0, 0.0, 0.009)), 0.0020, 0.0020), (vadd(lapel_c, (0.0, 0.0, 0.009)), 0.0020, 0.0020)], "cloth_white" if style == "officer" else uniform_dark, 4, True, True)
+        b.box((side * 0.051, 0.474, 0.093), (0.028, 0.030, 0.010), uniform, basis_from_euler(0.0, 22.0 * side, 0.0))
+        if style == "ally":
+            b.box((side * 0.053, 0.476, 0.099), (0.016, 0.018, 0.008), "brass", basis_from_euler(0.0, 22.0 * side, 0.0))
+        elif style == "enemy":
+            b.box((side * 0.053, 0.474, 0.099), (0.018, 0.020, 0.008), "cloth_white", basis_from_euler(0.0, 22.0 * side, 0.0))
+            if not lod:
+                b.box((side * 0.053, 0.474, 0.104), (0.008, 0.012, 0.004), "cloth_olive", basis_from_euler(0.0, 22.0 * side, 0.0))
+        else:
+            b.box((side * 0.053, 0.478, 0.099), (0.019, 0.023, 0.008), "cloth_red", basis_from_euler(0.0, 22.0 * side, 0.0))
+            if not lod:
+                b.box((side * 0.053, 0.478, 0.104), (0.012, 0.015, 0.004), "cloth_white", basis_from_euler(0.0, 22.0 * side, 0.0))
+        _button(b, side * 0.052, 0.464, 0.104, 0.0055)
+    _add_shoulder_tabs(b, style, profile, uniform_dark, lod)
+    # Front placket with raised edge seams, topstitching and buttons.
+    placket_ys = (0.405, 0.330, 0.250, 0.165, 0.085, 0.005, -0.075, -0.155) if not lod else (0.405, 0.200, -0.045, -0.150)
+    placket_pts = [(0.0, y, _profile_front(profile, 0.0, y, 0.0065)) for y in placket_ys]
+    for i in range(len(placket_pts) - 1):
+        p0, p1 = placket_pts[i], placket_pts[i + 1]
+        b.beam(p0, p1, 0.036, 0.011, 0.036, 0.011, uniform_dark, (1.0, 0.0, 0.0))
+        if not lod:
+            b.beam(vadd(p0, (0.0, 0.0, 0.006)), vadd(p1, (0.0, 0.0, 0.006)), 0.024, 0.007, 0.024, 0.007, uniform, (1.0, 0.0, 0.0))
+            for k in (-1.0, 1.0):
+                _fold(b, [vadd(p0, (k * 0.016, 0.0, 0.004)), vadd(vmix(p0, p1, 0.5), (k * 0.016, 0.0, 0.004)), vadd(p1, (k * 0.016, 0.0, 0.004))], 0.0022, uniform_dark, 4)
+    button_ys = (0.382, 0.332, 0.282, 0.228, 0.172, 0.116, 0.060, 0.004) if not lod else (0.360, 0.220, 0.060)
+    for i, y in enumerate(button_ys):
+        _button(b, 0.0, y, _profile_front(profile, 0.0, y, 0.014), 0.0090, detail=(not lod and i in (0, 2, 4)))
+    # Chest and hip pockets with bellows pleat, scalloped flap, button and stitching.
+    for side in (-1.0, 1.0):
+        for y_c, w, h in ((0.292, 0.108, 0.108), (-0.048, 0.118, 0.112)):
+            cx = side * (0.112 if y_c > 0.0 else 0.122)
+            z_c = _profile_front(profile, cx, y_c, 0.006)
+            yaw = -14.0 * side
+            with b.placed((cx, y_c, z_c), yaw):
+                if lod:
+                    b.box((0.0, 0.0, 0.0), (w, h, 0.022), uniform)
+                    b.box((0.0, h * 0.45, 0.003), (w + 0.008, 0.006, 0.010), uniform_dark)
+                else:
+                    b.box_beveled((0.0, 0.0, 0.0), (w, h, 0.023), uniform, 0.006)
+                    b.box((0.0, 0.0, 0.011), (w * 0.86, 0.005, 0.006), uniform_dark)
+                    b.box((0.0, 0.0, 0.012), (0.007, h * 0.82, 0.006), uniform)
+                    b.box((0.0, h * 0.45, 0.003), (w + 0.008, 0.006, 0.010), uniform_dark)
+                    for sx in (-1.0, 1.0):
+                        _fold(b, [(sx * w * 0.48, h * 0.46, 0.010), (sx * w * 0.46, 0.0, 0.012), (sx * w * 0.48, -h * 0.46, 0.010)], 0.0022, uniform_dark, 4)
+            flap_y = y_c + h * 0.35
+            flap_z = _profile_front(profile, cx, flap_y, 0.017)
+            with b.placed((cx, flap_y, flap_z), yaw):
+                if lod:
+                    b.box((0.0, 0.0, 0.0), (w + 0.010, 0.040, 0.018), uniform)
+                else:
+                    b.box_beveled((0.0, 0.0, 0.0), (w + 0.011, 0.042, 0.019), uniform, 0.006)
+                    b.ellipsoid((0.0, -0.020, 0.002), (w * 0.50, 0.007, 0.010), uniform, 8, 3)
+                    b.box((0.0, -0.019, 0.009), (w + 0.006, 0.005, 0.006), uniform_dark)
+                    b.box((0.0, 0.008, 0.011), (w * 0.72, 0.004, 0.004), uniform_dark)
+                _button(b, 0.0, -0.008, 0.017, 0.0075, detail=not lod)
+    # Officer greatcoat double-breasted front overlap, seam and button rows.
+    if style == "officer":
+        edge_pts = [(0.055, y, _profile_front(profile, 0.055, y, 0.014)) for y in (0.392, 0.300, 0.200, 0.100, 0.0, -0.100, -0.200, -0.225)]
+        for i in range(len(edge_pts) - 1):
+            b.beam(edge_pts[i], edge_pts[i + 1], 0.012, 0.010, 0.012, 0.010, uniform_dark, (1.0, 0.0, 0.0))
+        for y in (0.300, 0.160, 0.020, -0.120, -0.200):
+            _button(b, 0.082, y, _profile_front(profile, 0.082, y, 0.017), 0.0085, detail=not lod)
+            _button(b, 0.028, y, _profile_front(profile, 0.028, y, 0.017), 0.0085)
+    # Belt, keepers, frame buckle with prong and belt holes.
+    belt_y = 0.018
+    belt_seg = seg_from_lod(lod)
+    b.loft(
+        [
+            ((0.0, belt_y - 0.032, 0.0), 0.178, 0.129),
+            ((0.0, belt_y - 0.023, 0.0), 0.183, 0.134),
+            ((0.0, belt_y + 0.022, 0.0), 0.183, 0.134),
+            ((0.0, belt_y + 0.032, 0.0), 0.178, 0.129),
+        ],
+        "leather_dark",
+        belt_seg,
+        True,
+        False,
+        False,
+    )
+    bz = _profile_front(profile, 0.0, belt_y, 0.018)
+    _buckle(b, (0.0, belt_y, bz), 0.078, 0.054, 0.020, "brass", "leather_dark")
+    if not lod:
+        for xk in (0.055, 0.105, 0.155):
+            for side in (-1.0, 1.0):
+                kz = _profile_front(profile, side * xk, belt_y, 0.014)
+                b.box((side * xk, belt_y, kz), (0.023, 0.064, 0.017), "leather")
+                if xk < 0.12:
+                    _rivet(b, (side * xk, belt_y, kz + 0.011), 0.0042, "brass")
+        for side in (-1.0, 1.0):
+            for k in range(3):
+                hz = _profile_front(profile, side * 0.045, belt_y, 0.013)
+                b.box((side * (0.036 + k * 0.012), belt_y, hz), (0.004, 0.004, 0.004), "leather_dark")
+    # Belt pouches and ammo pouches with flaps/buckles.
+    pouch_mats = ("gear", "leather") if style != "officer" else ("leather_dark", "leather")
+    pouch_count = 3 if style == "enemy" else (2 if style != "officer" else 1)
+    for side in (-1.0, 1.0):
+        for i in range(pouch_count):
+            ang = math.radians(90.0 - side * (26.0 + i * 36.0))
+            px = math.cos(ang) * 0.184
+            pz = math.sin(ang) * 0.136 + 0.010
+            nx = math.cos(ang) / 0.184
+            nz = math.sin(ang) / 0.136
+            yaw = _ellipse_yaw(nx, nz)
+            _pouch(b, (px, belt_y - 0.010, pz), yaw, pouch_mats[0], pouch_mats[1], 0.062 if style != "enemy" else 0.056, 0.086, 0.046, lod)
+    # Y-straps / suspenders with leather adjusters, buckles and back cross strap.
+    for side in (-1.0, 1.0):
+        strap_pts = [
+            (side * 0.095, 0.048, _profile_front(profile, side * 0.095, 0.048, 0.016)),
+            (side * 0.104, 0.120, _profile_front(profile, side * 0.104, 0.120, 0.017)),
+            (side * 0.112, 0.195, _profile_front(profile, side * 0.112, 0.195, 0.017)),
+            (side * 0.110, 0.280, _profile_front(profile, side * 0.110, 0.280, 0.017)),
+            (side * 0.108, 0.368, _profile_front(profile, side * 0.108, 0.368, 0.017)),
+            (side * 0.104, 0.420, 0.030),
+            (side * 0.108, 0.390, _profile_back(profile, side * 0.108, 0.390, 0.017)),
+            (side * 0.110, 0.280, _profile_back(profile, side * 0.110, 0.280, 0.017)),
+            (side * 0.110, 0.210, _profile_back(profile, side * 0.110, 0.210, 0.017)),
+            (side * 0.100, 0.080, _profile_back(profile, side * 0.100, 0.080, 0.017)),
+        ]
+        _strap(b, strap_pts, 0.034, 0.013, "gear", 5 if lod else 6)
+        if not lod:
+            for k in (-0.012, 0.012):
+                inner = [(p[0] + k, p[1], p[2] + 0.008) for p in strap_pts]
+                _fold(b, inner, 0.0018, "gear_dark", 4)
+        chest_y = 0.245
+        chest_z = _profile_front(profile, side * 0.108, chest_y, 0.026)
+        b.box((side * 0.108, chest_y, chest_z), (0.044, 0.030, 0.014), "leather", basis_from_euler(0.0, 0.0, -8.0 * side))
+        _buckle(b, (side * 0.108, chest_y, chest_z + 0.010), 0.036, 0.026, 0.012, "brass", "leather_dark")
+        if not lod:
+            for yb in (0.130, 0.340):
+                zb = _profile_front(profile, side * 0.110, yb, 0.025)
+                b.box((side * 0.110, yb, zb), (0.044, 0.020, 0.012), "leather", basis_from_euler(0.0, 0.0, -4.0 * side))
+                _rivet(b, (side * 0.110, yb, zb + 0.009), 0.0040, "brass")
+    if not lod:
+        back_y = 0.205
+        cross_pts = [
+            (-0.112, back_y, _profile_back(profile, -0.112, back_y, 0.020)),
+            (-0.030, back_y + 0.024, _profile_back(profile, -0.030, back_y + 0.024, 0.025)),
+            (0.030, back_y + 0.024, _profile_back(profile, 0.030, back_y + 0.024, 0.025)),
+            (0.112, back_y, _profile_back(profile, 0.112, back_y, 0.020)),
+        ]
+        _strap(b, cross_pts, 0.030, 0.012, "gear", 5)
+        b.box((0.0, back_y + 0.024, _profile_back(profile, 0.0, back_y + 0.024, 0.030)), (0.034, 0.034, 0.012), "leather")
+        _rivet(b, (0.0, back_y + 0.024, _profile_back(profile, 0.0, back_y + 0.024, 0.040)), 0.0065, "brass")
+
+
+def seg_from_lod(lod: bool) -> int:
+    return 12 if lod else 22
 
 
 def _add_soldier_body(b: ObjBuilder, uniform: str, uniform_dark: str, headgear: str, lod: bool = False) -> None:
@@ -1727,226 +2241,56 @@ def _add_soldier_body(b: ObjBuilder, uniform: str, uniform_dark: str, headgear: 
     # Tunic / greatcoat body profile (cy, rx, rz, cx, cz).
     if style == "officer":
         profile_rows = (
-            (-0.235, 0.213, 0.153, 0.0, 0.002),
+            (-0.244, 0.216, 0.155, 0.0, 0.002),
+            (-0.222, 0.213, 0.153, 0.0, 0.002),
             (-0.160, 0.205, 0.148, 0.0, 0.001),
-            (-0.080, 0.190, 0.136, 0.0, 0.0),
+            (-0.100, 0.194, 0.140, 0.0, 0.0),
+            (-0.045, 0.180, 0.129, 0.0, 0.0),
             (-0.015, 0.174, 0.124, 0.0, 0.0),
-            (0.040, 0.175, 0.124, 0.0, 0.0),
-            (0.100, 0.184, 0.133, 0.0, 0.0),
-            (0.170, 0.199, 0.144, 0.0, 0.0),
-            (0.240, 0.212, 0.152, 0.0, 0.0),
-            (0.315, 0.220, 0.153, 0.0, 0.0),
+            (0.020, 0.174, 0.123, 0.0, 0.0),
+            (0.060, 0.180, 0.128, 0.0, 0.0),
+            (0.100, 0.185, 0.133, 0.0, 0.0),
+            (0.140, 0.193, 0.140, 0.0, 0.0),
+            (0.175, 0.201, 0.145, 0.0, 0.0),
+            (0.215, 0.209, 0.150, 0.0, 0.0),
+            (0.260, 0.215, 0.152, 0.0, 0.0),
+            (0.305, 0.220, 0.153, 0.0, 0.0),
+            (0.345, 0.223, 0.150, 0.0, 0.0),
             (0.382, 0.226, 0.146, 0.0, 0.0),
-            (0.426, 0.204, 0.127, 0.0, 0.0),
-            (0.452, 0.150, 0.098, 0.0, 0.0),
+            (0.408, 0.218, 0.137, 0.0, 0.0),
+            (0.430, 0.195, 0.122, 0.0, 0.0),
+            (0.446, 0.164, 0.105, 0.0, 0.0),
+            (0.456, 0.132, 0.090, 0.0, 0.0),
         )
     else:
         profile_rows = (
-            (-0.188, 0.203, 0.145, 0.0, 0.002),
+            (-0.198, 0.205, 0.146, 0.0, 0.002),
+            (-0.180, 0.203, 0.145, 0.0, 0.002),
             (-0.130, 0.197, 0.141, 0.0, 0.001),
-            (-0.070, 0.186, 0.133, 0.0, 0.0),
-            (-0.015, 0.171, 0.122, 0.0, 0.0),
-            (0.020, 0.169, 0.120, 0.0, 0.0),
-            (0.060, 0.176, 0.126, 0.0, 0.0),
-            (0.110, 0.186, 0.135, 0.0, 0.0),
-            (0.170, 0.198, 0.143, 0.0, 0.0),
-            (0.235, 0.210, 0.151, 0.0, 0.0),
-            (0.305, 0.219, 0.152, 0.0, 0.0),
-            (0.372, 0.225, 0.146, 0.0, 0.0),
-            (0.415, 0.205, 0.128, 0.0, 0.0),
-            (0.440, 0.152, 0.099, 0.0, 0.0),
+            (-0.095, 0.191, 0.137, 0.0, 0.0),
+            (-0.060, 0.184, 0.132, 0.0, 0.0),
+            (-0.025, 0.175, 0.125, 0.0, 0.0),
+            (0.010, 0.169, 0.121, 0.0, 0.0),
+            (0.040, 0.171, 0.122, 0.0, 0.0),
+            (0.075, 0.178, 0.128, 0.0, 0.0),
+            (0.115, 0.187, 0.135, 0.0, 0.0),
+            (0.155, 0.195, 0.141, 0.0, 0.0),
+            (0.195, 0.204, 0.146, 0.0, 0.0),
+            (0.235, 0.212, 0.151, 0.0, 0.0),
+            (0.275, 0.218, 0.153, 0.0, 0.0),
+            (0.310, 0.222, 0.152, 0.0, 0.0),
+            (0.345, 0.225, 0.149, 0.0, 0.0),
+            (0.380, 0.225, 0.145, 0.0, 0.0),
+            (0.405, 0.216, 0.136, 0.0, 0.0),
+            (0.428, 0.193, 0.121, 0.0, 0.0),
+            (0.445, 0.160, 0.104, 0.0, 0.0),
+            (0.455, 0.128, 0.088, 0.0, 0.0),
         )
     profile = profile_rows
-    b.loft([((cx, cy, cz), rx, rz) for cy, rx, rz, cx, cz in profile], uniform, 16 if lod else 18, True, True, True)
-    # Tunic skirt: overlapping front panel, side vents and crease folds.
-    hem_y = profile[0][0]
-    front_z = _profile_front(profile, 0.0, hem_y + 0.055, 0.006)
-    if lod:
-        b.box((0.0, hem_y + 0.058, front_z), (0.118, 0.108, 0.014), uniform)
-    else:
-        b.box_beveled((0.0, hem_y + 0.058, front_z), (0.118, 0.108, 0.014), uniform, 0.006)
-    b.box((-0.070, hem_y + 0.052, _profile_front(profile, -0.070, hem_y + 0.052, 0.002)), (0.012, 0.095, 0.010), uniform_dark)
-    b.box((0.070, hem_y + 0.052, _profile_front(profile, 0.070, hem_y + 0.052, 0.002)), (0.012, 0.095, 0.010), uniform_dark)
-    if style == "officer":
-        b.box((0.0, hem_y + 0.070, _profile_back(profile, 0.0, hem_y + 0.070, 0.004)), (0.016, 0.140, 0.012), uniform_dark)
-    # Side seams and waist/armpit fabric folds.
-    for side in (-1.0, 1.0):
-        pts = []
-        for y in ((-0.150, -0.060, 0.040, 0.150, 0.260, 0.350) if not lod else (-0.150, 0.040, 0.260)):
-            cx, cz, rx, _rz = _profile_sample(profile, y)
-            pts.append((cx + side * rx * 0.985, y, cz))
-        _fold(b, pts, 0.0048, uniform_dark, 5 if not lod else 4)
-        for y0, y1, x0, zoff, rad in (
-            (0.060, 0.012, 0.105, 0.004, 0.0058),
-            (0.100, 0.045, 0.135, 0.004, 0.0052),
-        ) if not lod else ((0.060, 0.012, 0.105, 0.004, 0.0058),):
-            p0 = (side * x0, y0, _profile_front(profile, side * x0, y0, zoff))
-            p1 = (side * (x0 - 0.020), (y0 + y1) * 0.5, _profile_front(profile, side * (x0 - 0.020), (y0 + y1) * 0.5, zoff + 0.002))
-            p2 = (side * (x0 - 0.040), y1, _profile_front(profile, side * (x0 - 0.040), y1, zoff))
-            _fold(b, [p0, p1, p2], rad, uniform, 5 if not lod else 4)
-        # Back folds below the pack and at the waist.
-        if not lod:
-            for y0, x0, rad in ((0.060, 0.095, 0.0050), (-0.070, 0.115, 0.0055)):
-                p0 = (side * x0, y0, _profile_back(profile, side * x0, y0, 0.003))
-                p1 = (side * (x0 - 0.015), y0 - 0.045, _profile_back(profile, side * (x0 - 0.015), y0 - 0.045, 0.005))
-                p2 = (side * (x0 - 0.030), y0 - 0.080, _profile_back(profile, side * (x0 - 0.030), y0 - 0.080, 0.003))
-                _fold(b, [p0, p1, p2], rad, uniform, 5)
-    # Collar band, shirt V, folded lapels and collar tabs.
-    b.loft(
-        [
-            ((0.0, 0.438, 0.0), 0.080, 0.083),
-            ((0.0, 0.468, 0.0), 0.073, 0.077),
-            ((0.0, 0.502, 0.0), 0.070, 0.074),
-        ],
-        uniform,
-        18,
-        True,
-        False,
-        False,
-    )
-    b.loft(
-        [((0.0, 0.446, 0.0), 0.079, 0.082), ((0.0, 0.500, 0.0), 0.071, 0.075)],
-        uniform_dark,
-        18,
-        True,
-        True,
-        False,
-    )
-    v_z = _profile_front(profile, 0.0, 0.405, 0.010)
-    b.box((0.0, 0.420, v_z), (0.056, 0.060, 0.012), "gear_dark")
-    if style == "officer":
-        b.box((0.0, 0.428, v_z + 0.008), (0.040, 0.054, 0.010), "cloth_white")
-        b.box((0.0, 0.438, v_z + 0.014), (0.016, 0.036, 0.008), "charred", basis_from_euler(0.0, 0.0, 0.0))
-    for side in (-1.0, 1.0):
-        lapel_a = (side * 0.020, 0.498, 0.080)
-        lapel_b = (side * 0.050, 0.462, 0.103)
-        lapel_c = (side * 0.074, 0.392, _profile_front(profile, side * 0.060, 0.392, 0.012))
-        b.beam(lapel_a, lapel_b, 0.026, 0.012, 0.032, 0.012, uniform_dark, (0.0, 0.0, 1.0))
-        b.beam(lapel_b, lapel_c, 0.032, 0.012, 0.018, 0.012, uniform_dark, (0.0, 0.0, 1.0))
-        b.box((side * 0.050, 0.474, 0.092), (0.026, 0.030, 0.010), uniform, basis_from_euler(0.0, 22.0 * side, 0.0))
-        if style == "ally":
-            b.box((side * 0.052, 0.476, 0.098), (0.016, 0.018, 0.008), "brass", basis_from_euler(0.0, 22.0 * side, 0.0))
-        elif style == "enemy":
-            b.box((side * 0.052, 0.474, 0.098), (0.018, 0.020, 0.008), "cloth_white", basis_from_euler(0.0, 22.0 * side, 0.0))
-        else:
-            b.box((side * 0.052, 0.478, 0.098), (0.018, 0.022, 0.008), "cloth_red", basis_from_euler(0.0, 22.0 * side, 0.0))
-        _button(b, side * 0.052, 0.464, 0.104, 0.0055)
-    _add_shoulder_tabs(b, style, profile, uniform_dark)
-    # Front placket, seam and buttons.
-    placket_pts: List[Vec3] = []
-    for y in ((0.405, 0.305, 0.200, 0.095, -0.045) if not lod else (0.405, 0.200, -0.045)):
-        placket_pts.append((0.0, y, _profile_front(profile, 0.0, y, 0.006)))
-    for i in range(len(placket_pts) - 1):
-        p0 = placket_pts[i]
-        p1 = placket_pts[i + 1]
-        b.beam(p0, p1, 0.034, 0.012, 0.034, 0.012, uniform_dark, (1.0, 0.0, 0.0))
-        if not lod:
-            b.beam(vadd(p0, (0.0, 0.0, 0.006)), vadd(p1, (0.0, 0.0, 0.006)), 0.022, 0.008, 0.022, 0.008, uniform, (1.0, 0.0, 0.0))
-    for y in ((0.380, 0.320, 0.255, 0.185, 0.115, 0.045) if not lod else (0.360, 0.220, 0.060)):
-        _button(b, 0.0, y, _profile_front(profile, 0.0, y, 0.014), 0.0090)
-    # Chest and hip pockets with scalloped flaps, buttons and stitched edges.
-    for side in (-1.0, 1.0):
-        for y_c, w, h in ((0.292, 0.108, 0.108), (-0.048, 0.118, 0.112)):
-            cx = side * (0.112 if y_c > 0.0 else 0.122)
-            z_c = _profile_front(profile, cx, y_c, 0.006)
-            yaw = -14.0 * side
-            with b.placed((cx, y_c, z_c), yaw):
-                if lod:
-                    b.box((0.0, 0.0, 0.0), (w, h, 0.022), uniform)
-                    b.box((0.0, h * 0.45, 0.003), (w + 0.008, 0.006, 0.010), uniform_dark)
-                else:
-                    b.box_beveled((0.0, 0.0, 0.0), (w, h, 0.022), uniform, 0.006)
-                    b.box((0.0, 0.0, 0.010), (w * 0.86, 0.004, 0.006), uniform_dark)
-                    b.box((0.0, h * 0.45, 0.003), (w + 0.008, 0.006, 0.010), uniform_dark)
-            flap_y = y_c + h * 0.35
-            flap_z = _profile_front(profile, cx, flap_y, 0.016)
-            with b.placed((cx, flap_y, flap_z), yaw):
-                if lod:
-                    b.box((0.0, 0.0, 0.0), (w + 0.010, 0.040, 0.018), uniform)
-                else:
-                    b.box_beveled((0.0, 0.0, 0.0), (w + 0.010, 0.040, 0.018), uniform, 0.006)
-                    b.box((0.0, -0.019, 0.008), (w + 0.006, 0.006, 0.006), uniform_dark)
-                _button(b, 0.0, -0.008, 0.016, 0.0075)
-                if not lod:
-                    b.box((0.0, 0.008, 0.011), (w * 0.72, 0.004, 0.004), uniform_dark)
-    # Officer greatcoat front edge / double-breasted overlap line.
-    if style == "officer":
-        edge_pts = [(0.055, y, _profile_front(profile, 0.055, y, 0.014)) for y in (0.390, 0.300, 0.200, 0.100, 0.0, -0.100, -0.200)]
-        for i in range(len(edge_pts) - 1):
-            b.beam(edge_pts[i], edge_pts[i + 1], 0.012, 0.010, 0.012, 0.010, uniform_dark, (1.0, 0.0, 0.0))
-        for y in (0.300, 0.160, 0.020, -0.120):
-            _button(b, 0.082, y, _profile_front(profile, 0.082, y, 0.016), 0.0085)
-            _button(b, 0.028, y, _profile_front(profile, 0.028, y, 0.016), 0.0085)
-    # Belt, brass buckle, keepers and ammunition pouches.
-    belt_y = 0.018
-    b.loft(
-        [
-            ((0.0, belt_y - 0.030, 0.0), 0.178, 0.129),
-            ((0.0, belt_y - 0.022, 0.0), 0.182, 0.133),
-            ((0.0, belt_y + 0.022, 0.0), 0.182, 0.133),
-            ((0.0, belt_y + 0.030, 0.0), 0.178, 0.129),
-        ],
-        "leather_dark",
-        20,
-        True,
-        False,
-        False,
-    )
-    bz = _profile_front(profile, 0.0, belt_y, 0.018)
-    b.box_beveled((0.0, belt_y, bz), (0.078, 0.054, 0.018), "brass", 0.008)
-    b.box((0.0, belt_y, bz + 0.011), (0.048, 0.032, 0.006), "brass")
-    b.box((0.0, belt_y, bz + 0.015), (0.020, 0.020, 0.004), "steel_dark")
-    for side in (-1.0, 1.0):
-        for xk in (0.095, 0.160):
-            kz = _profile_front(profile, side * xk, belt_y, 0.014)
-            b.box((side * xk, belt_y, kz), (0.024, 0.062, 0.016), "leather")
-    pouch_mats = ("gear", "leather") if style != "officer" else ("leather_dark", "leather")
-    pouch_count = 2 if style != "officer" else 1
-    for side in (-1.0, 1.0):
-        for i in range(pouch_count):
-            ang = math.radians(90.0 - side * (26.0 + i * 36.0))
-            px = math.cos(ang) * 0.184
-            pz = math.sin(ang) * 0.136 + 0.010
-            nx = math.cos(ang) / 0.184
-            nz = math.sin(ang) / 0.136
-            yaw = _ellipse_yaw(nx, nz)
-            _pouch(b, (px, belt_y - 0.010, pz), yaw, pouch_mats[0], pouch_mats[1], 0.062, 0.086, 0.046, lod)
-    # Y-straps / suspenders with leather adjusters and buckles.
-    for side in (-1.0, 1.0):
-        strap_pts = [
-            (side * 0.095, 0.052, _profile_front(profile, side * 0.095, 0.052, 0.016)),
-            (side * 0.110, 0.190, _profile_front(profile, side * 0.110, 0.190, 0.016)),
-            (side * 0.108, 0.368, _profile_front(profile, side * 0.108, 0.368, 0.016)),
-            (side * 0.104, 0.420, 0.030),
-            (side * 0.108, 0.390, _profile_back(profile, side * 0.108, 0.390, 0.016)),
-            (side * 0.110, 0.210, _profile_back(profile, side * 0.110, 0.210, 0.016)),
-            (side * 0.100, 0.080, _profile_back(profile, side * 0.100, 0.080, 0.016)),
-        ]
-        for i in range(len(strap_pts) - 1):
-            b.beam(strap_pts[i], strap_pts[i + 1], 0.034, 0.013, 0.034, 0.013, "gear", (1.0, 0.0, 0.0))
-        if not lod:
-            chest_y = 0.245
-            chest_z = _profile_front(profile, side * 0.114, chest_y, 0.025)
-            b.box((side * 0.114, chest_y, chest_z), (0.042, 0.028, 0.014), "leather", basis_from_euler(0.0, 0.0, -8.0 * side))
-            b.box((side * 0.114, chest_y, chest_z + 0.010), (0.022, 0.016, 0.008), "brass")
-    if not lod:
-        back_y = 0.205
-        cross_pts = [
-            (-0.112, back_y, _profile_back(profile, -0.112, back_y, 0.020)),
-            (0.0, back_y + 0.028, _profile_back(profile, 0.0, back_y + 0.028, 0.026)),
-            (0.112, back_y, _profile_back(profile, 0.112, back_y, 0.020)),
-        ]
-        for i in range(2):
-            b.beam(cross_pts[i], cross_pts[i + 1], 0.030, 0.012, 0.030, 0.012, "gear", (0.0, 1.0, 0.0))
-    # Front closure strap, buttons and waist detail for the greatcoat.
-    if style == "officer":
-        # Sam Browne leather belt, cross strap, holster and sword/baton hanger.
-        b.beam((0.158, 0.390, 0.060), (-0.145, 0.000, 0.118), 0.042, 0.014, 0.044, 0.014, "leather", (0.0, 1.0, 0.0))
-        b.beam((0.158, 0.390, 0.060), (0.190, 0.250, 0.070), 0.042, 0.014, 0.044, 0.014, "leather", (0.0, 1.0, 0.0))
-        b.box((0.183, -0.060, 0.040), (0.070, 0.130, 0.055), "leather", basis_from_euler(0.0, 0.0, -10.0))
-        b.box((0.207, -0.115, 0.045), (0.044, 0.070, 0.040), "leather_dark", basis_from_euler(0.0, 0.0, -10.0))
-        b.box((0.196, -0.060, 0.070), (0.048, 0.024, 0.018), "brass")
-    # Backpack, bedroll, straps, buckles, mess tin and style-specific kit.
+    body_seg = 14 if lod else 24
+    b.loft([((cx, cy, cz), rx, rz) for cy, rx, rz, cx, cz in profile], uniform, body_seg, True, True, True)
+    _add_tunic_details(b, style, profile, uniform, uniform_dark, lod)
+    # Gear and webbing: allied/enemy packs, bedrolls, tools and officer field kit.
     if style == "ally":
         pack_w, pack_h, pack_d = 0.300, 0.310, 0.145
         pack_y, pack_z = 0.255, -0.205
@@ -1956,91 +2300,151 @@ def _add_soldier_body(b: ObjBuilder, uniform: str, uniform_dark: str, headgear: 
             b.box((0.0, pack_y - 0.060, pack_z - 0.082), (0.220, 0.150, 0.060), "canvas")
         else:
             b.box_beveled((0.0, pack_y - 0.060, pack_z - 0.082), (0.220, 0.150, 0.060), "canvas", 0.014)
+            b.box((0.0, pack_y - 0.060, pack_z - 0.114), (0.190, 0.012, 0.010), "gear_dark")
+            b.box((0.0, pack_y + 0.070, pack_z - 0.076), (0.200, 0.010, 0.010), "gear_dark")
+            for sx in (-0.070, 0.070):
+                _button(b, sx, pack_y + 0.086, pack_z - 0.068, 0.0070)
         for side in (-1.0, 1.0):
             b.box((side * 0.118, pack_y, pack_z - 0.082), (0.032, 0.260, 0.020), "leather")
             if not lod:
-                b.box((side * 0.118, pack_y + 0.092, pack_z - 0.095), (0.046, 0.038, 0.014), "brass")
+                _buckle(b, (side * 0.118, pack_y + 0.070, pack_z - 0.095), 0.038, 0.032, 0.014, "brass", "leather_dark")
                 b.box((side * 0.118, pack_y - 0.128, pack_z - 0.090), (0.040, 0.030, 0.014), "steel_dark")
             b.box((side * 0.160, pack_y - 0.010, pack_z - 0.014), (0.030, 0.175, 0.112), "gear")
-        roll_seg = 8 if lod else 14
+            if not lod:
+                b.box((side * 0.176, pack_y - 0.010, pack_z - 0.014), (0.006, 0.120, 0.090), "gear_dark")
+        roll_seg = 10 if lod else 16
         b.cylinder((-0.188, 0.430, -0.205), (0.188, 0.430, -0.205), 0.056, 0.056, "canvas", roll_seg)
+        if not lod:
+            b.cylinder((-0.166, 0.430, -0.205), (0.166, 0.430, -0.205), 0.0575, 0.0575, "canvas_dark", 14, caps=False)
+            for k in range(5):
+                ang = 2.0 * math.pi * k / 5.0
+                _fold(b, [(-0.165, 0.430 + math.sin(ang) * 0.056, -0.205 + math.cos(ang) * 0.056), (0.0, 0.430 + math.sin(ang + 0.2) * 0.058, -0.205 + math.cos(ang + 0.2) * 0.058), (0.165, 0.430 + math.sin(ang) * 0.056, -0.205 + math.cos(ang) * 0.056)], 0.0042, "canvas_dark", 4)
         for side in (-1.0, 1.0):
             b.cylinder((side * 0.170, 0.430, -0.205), (side * 0.198, 0.430, -0.205), 0.061, 0.061, "leather", roll_seg)
             if not lod:
                 b.cylinder((side * 0.148, 0.430, -0.205), (side * 0.162, 0.430, -0.205), 0.059, 0.059, "leather_dark", 12, caps=False)
-        b.ellipsoid((-0.080, 0.475, -0.182), (0.060, 0.044, 0.045), "steel", 8 if lod else 10, 4 if lod else 5)
+                _rivet(b, (side * 0.184, 0.446, -0.190), 0.0055, "brass", False)
+        # Mess tin with lid and wire handle.
+        b.ellipsoid((-0.080, 0.475, -0.182), (0.060, 0.044, 0.045), "steel", 8 if lod else 12, 4 if lod else 6)
         b.box((-0.080, 0.475, -0.150), (0.090, 0.060, 0.015), "steel_dark")
-        # Gas mask bag, canteen, entrenching tool, bayonet and two Mills grenades.
+        if not lod:
+            _fold(b, [(-0.128, 0.486, -0.198), (-0.080, 0.518, -0.190), (-0.032, 0.486, -0.198)], 0.0040, "steel_dark", 5)
+        # Gas mask bag, canteen, entrenching tool, bayonet and Mills grenades.
         if lod:
             b.box((-0.125, -0.045, 0.120), (0.095, 0.132, 0.062), "canvas_dark")
             b.box((-0.125, 0.015, 0.154), (0.100, 0.036, 0.014), "canvas")
         else:
             b.box_beveled((-0.125, -0.045, 0.120), (0.095, 0.132, 0.062), "canvas_dark", 0.012)
             b.box((-0.125, 0.015, 0.154), (0.100, 0.036, 0.014), "canvas")
-            b.box((-0.125, 0.032, 0.160), (0.028, 0.020, 0.010), "brass")
-        b.ellipsoid((-0.212, -0.025, -0.030), (0.054, 0.088, 0.050), "gear", 8, 4)
-        b.cylinder((-0.212, 0.058, -0.030), (-0.212, 0.104, -0.030), 0.025, 0.021, "steel_dark", 8)
-        b.cylinder((-0.212, 0.090, -0.030), (-0.212, 0.102, -0.030), 0.029, 0.029, "steel", 8)
+            _buckle(b, (-0.125, 0.015, 0.160), 0.040, 0.028, 0.012, "brass", "canvas_dark")
+            b.sweep([((-0.172, 0.042, 0.118), 0.007, 0.004), ((-0.125, 0.046, 0.156), 0.007, 0.004), ((-0.078, 0.042, 0.118), 0.007, 0.004)], "leather", 5, True, True)
+            _fold(b, [(-0.165, -0.098, 0.122), (-0.125, -0.110, 0.152), (-0.085, -0.098, 0.122)], 0.0042, "gear_dark", 3 + 2)
+        b.ellipsoid((-0.212, -0.025, -0.030), (0.054, 0.088, 0.050), "gear", 8 if lod else 10, 4 if lod else 5)
+        b.cylinder((-0.212, 0.058, -0.030), (-0.212, 0.104, -0.030), 0.025, 0.021, "steel_dark", 8 if lod else 9)
+        b.cylinder((-0.212, 0.090, -0.030), (-0.212, 0.102, -0.030), 0.029, 0.029, "steel", 8 if lod else 9)
+        if not lod:
+            b.sweep([((-0.212, 0.072, -0.030), 0.007, 0.004), ((-0.246, 0.010, -0.030), 0.007, 0.004), ((-0.212, -0.050, -0.030), 0.007, 0.004)], "canvas_dark", 5, True, True)
         b.beam((0.165, -0.160, -0.112), (0.252, 0.070, -0.126), 0.028, 0.042, 0.028, 0.042, "wood")
         b.box((0.262, 0.092, -0.130), (0.092, 0.112, 0.045), "steel_dark")
         b.box((0.180, -0.082, -0.112), (0.046, 0.044, 0.030), "steel")
         b.box((0.275, 0.032, -0.124), (0.040, 0.070, 0.025), "wood_dark")
         b.beam((-0.160, -0.175, -0.048), (-0.140, 0.125, -0.120), 0.040, 0.022, 0.034, 0.020, "wood_dark")
         b.box((-0.186, 0.146, -0.122), (0.095, 0.072, 0.030), "steel_dark")
+        if not lod:
+            for side in (-1.0, 1.0):
+                b.box((0.165 + side * 0.026, -0.150, -0.112), (0.012, 0.070, 0.030), "leather_dark")
         for side in (-1.0, 1.0):
             gx = side * 0.105
             gz = _profile_front(profile, gx, 0.045, 0.045)
-            b.ellipsoid((gx, 0.060, gz), (0.031, 0.039, 0.030), "gear_dark", 7, 4)
+            b.ellipsoid((gx, 0.060, gz), (0.031, 0.039, 0.030), "gear_dark", 7 if lod else 9, 4)
             b.cylinder((gx, 0.094, gz), (gx, 0.106, gz), 0.016, 0.014, "steel", 7)
             if not lod:
                 b.box((gx, 0.031, gz + 0.018), (0.034, 0.010, 0.012), "brass")
-        # Chest bandolier, rank chevrons and cloth patch.
-        b.beam((0.158, 0.400, 0.104), (-0.155, 0.112, _profile_front(profile, -0.155, 0.112, 0.018)), 0.038, 0.016, 0.038, 0.016, "canvas_dark", (0.0, 0.0, 1.0))
+                _fold(b, [(gx - 0.030, 0.060, gz + 0.010), (gx - 0.012, 0.060, gz + 0.030), (gx + 0.012, 0.060, gz + 0.030), (gx + 0.030, 0.060, gz + 0.010)], 0.0034, "gear_dark", 4)
+                b.sweep([((gx + 0.014, 0.098, gz), 0.004, 0.004), ((gx + 0.024, 0.082, gz), 0.004, 0.004), ((gx + 0.018, 0.070, gz), 0.004, 0.004)], "steel", 4, True, True)
+        # Chest bandolier with cartridge loops, buckle and stitching.
+        band_pts = [
+            (0.158, 0.400, 0.104),
+            (0.095, 0.330, _profile_front(profile, 0.095, 0.330, 0.024)),
+            (0.010, 0.255, _profile_front(profile, 0.010, 0.255, 0.024)),
+            (-0.075, 0.180, _profile_front(profile, -0.075, 0.180, 0.023)),
+            (-0.155, 0.112, _profile_front(profile, -0.155, 0.112, 0.018)),
+        ]
+        _strap(b, band_pts, 0.038, 0.016, "canvas_dark", 6)
         if not lod:
-            b.beam((0.158, 0.400, 0.110), (-0.155, 0.112, _profile_front(profile, -0.155, 0.112, 0.024)), 0.020, 0.010, 0.020, 0.010, "leather", (0.0, 0.0, 1.0))
-            for i in range(4):
-                t = 0.18 + i * 0.18
-                p = vmix((0.158, 0.400, 0.118), (-0.155, 0.112, _profile_front(profile, -0.155, 0.112, 0.032)), t)
-                b.cylinder(vadd(p, (-0.011, 0.010, 0.0)), vadd(p, (0.011, 0.010, 0.0)), 0.013, 0.013, "brass", 7)
+            _strap(b, [(p[0], p[1], p[2] + 0.008) for p in band_pts], 0.020, 0.010, "leather", 5)
+            for i in range(7):
+                t = 0.12 + i * 0.125
+                p = vadd(band_pts[0], vmul(vsub(band_pts[4], band_pts[0]), t))
+                pz = _profile_front(profile, p[0], p[1], 0.032)
+                b.cylinder((p[0] - 0.010, p[1] + 0.006, pz), (p[0] + 0.010, p[1] + 0.006, pz), 0.0115, 0.0115, "brass", 7)
+            _buckle(b, (0.054, 0.296, _profile_front(profile, 0.054, 0.296, 0.040)), 0.036, 0.030, 0.012, "brass", "leather_dark")
         b.box((-0.160, 0.360, _profile_front(profile, -0.160, 0.360, 0.020)), (0.054, 0.022, 0.012), "gear_dark")
         b.box((-0.160, 0.360, _profile_front(profile, -0.160, 0.360, 0.026)), (0.040, 0.012, 0.008), "cloth_olive")
+        if not lod:
+            for k in range(3):
+                b.box((-0.160 + (k - 1) * 0.012, 0.372, _profile_front(profile, -0.160 + (k - 1) * 0.012, 0.372, 0.021)), (0.008, 0.014, 0.006), "cloth_olive", basis_from_euler(0.0, 0.0, 20.0 * (k - 1)))
+            for side in (-1.0, 1.0):
+                b.sweep([((-0.246, 0.012, -0.070), 0.008, 0.008), ((-0.266, 0.060, -0.090), 0.008, 0.008), ((-0.246, 0.100, -0.070), 0.008, 0.008)], "leather_dark", 5, True, True)
     elif style == "enemy":
         pack_w, pack_h, pack_d = 0.275, 0.270, 0.125
         pack_y, pack_z = 0.255, -0.195
         b.box_beveled((0.0, pack_y, pack_z), (pack_w, pack_h, pack_d), "canvas_dark", 0.020 if not lod else 0.012)
         b.box_beveled((0.0, pack_y + 0.100, pack_z - 0.004), (pack_w + 0.012, 0.085, pack_d + 0.010), "canvas", 0.014 if not lod else 0.008)
+        if not lod:
+            b.box((0.0, pack_y - 0.010, pack_z - 0.068), (0.190, 0.012, 0.010), "gear_dark")
+            for sx in (-0.065, 0.065):
+                _button(b, sx, pack_y + 0.074, pack_z - 0.062, 0.0070)
         for side in (-1.0, 1.0):
             b.box((side * 0.104, pack_y, pack_z - 0.072), (0.030, 0.235, 0.018), "leather")
             if not lod:
-                b.box((side * 0.104, pack_y + 0.078, pack_z - 0.084), (0.044, 0.036, 0.014), "brass")
+                _buckle(b, (side * 0.104, pack_y + 0.060, pack_z - 0.084), 0.038, 0.032, 0.014, "brass", "leather_dark")
             b.box((side * 0.148, pack_y, pack_z - 0.010), (0.030, 0.155, 0.100), "gear")
+            if not lod:
+                b.box((side * 0.164, pack_y, pack_z - 0.010), (0.006, 0.112, 0.080), "gear_dark")
         # Torn blanket roll, mess tin, gas mask canister and bread bag.
-        b.cylinder((-0.172, 0.412, -0.200), (0.150, 0.412, -0.200), 0.060, 0.058, "canvas", 8 if lod else 14)
+        b.cylinder((-0.172, 0.412, -0.200), (0.150, 0.412, -0.200), 0.060, 0.058, "canvas", 10 if lod else 16)
+        if not lod:
+            for k in range(4):
+                ang = 2.0 * math.pi * k / 4.0
+                _fold(b, [(-0.160, 0.412 + math.sin(ang) * 0.060, -0.200 + math.cos(ang) * 0.060), (0.0, 0.412 + math.sin(ang + 0.25) * 0.062, -0.200 + math.cos(ang + 0.25) * 0.062), (0.142, 0.412 + math.sin(ang) * 0.059, -0.200 + math.cos(ang) * 0.059)], 0.0044, "canvas_dark", 4)
         for side in (-1.0, 1.0):
-            b.cylinder((side * 0.150, 0.412, -0.200), (side * 0.180, 0.412, -0.200), 0.065, 0.065, "leather", 8 if lod else 14)
+            b.cylinder((side * 0.150, 0.412, -0.200), (side * 0.180, 0.412, -0.200), 0.065, 0.065, "leather", 9 if lod else 14)
+            if not lod:
+                b.cylinder((side * 0.132, 0.412, -0.200), (side * 0.146, 0.412, -0.200), 0.063, 0.063, "leather_dark", 12, caps=False)
         b.box((0.020, 0.435, -0.205), (0.095, 0.050, 0.050), "charred", basis_from_euler(0.0, 12.0, 6.0))
-        b.ellipsoid((0.070, 0.475, -0.180), (0.056, 0.042, 0.044), "steel", 8 if lod else 10, 4 if lod else 5)
+        b.ellipsoid((0.070, 0.475, -0.180), (0.056, 0.042, 0.044), "steel", 8 if lod else 11, 4 if lod else 5)
         b.box((0.070, 0.475, -0.150), (0.086, 0.058, 0.015), "steel_dark")
-        b.cylinder((-0.218, -0.070, -0.100), (-0.210, 0.095, -0.130), 0.052, 0.052, "steel_dark", 8 if lod else 12)
-        b.ellipsoid((-0.210, 0.108, -0.132), (0.045, 0.030, 0.045), "steel_dark", 8 if lod else 9, 4)
+        b.cylinder((-0.218, -0.070, -0.100), (-0.210, 0.095, -0.130), 0.052, 0.052, "steel_dark", 9 if lod else 14)
+        b.ellipsoid((-0.210, 0.108, -0.132), (0.045, 0.030, 0.045), "steel_dark", 8 if lod else 10, 4)
         b.box((-0.214, 0.025, -0.070), (0.028, 0.150, 0.020), "leather")
+        if not lod:
+            b.sweep([((-0.214, 0.118, -0.132), 0.006, 0.004), ((-0.214, 0.160, -0.120), 0.006, 0.004), ((-0.214, 0.190, -0.080), 0.006, 0.004), ((-0.214, 0.196, -0.040), 0.006, 0.004)], "canvas_dark", 5, True, True)
+            _buckle(b, (-0.245, 0.030, -0.110), 0.034, 0.028, 0.012, "brass", "leather_dark")
         # Canteen, bread bag, entrenching tool, bayonet and stick grenades.
-        b.ellipsoid((-0.212, -0.020, -0.018), (0.052, 0.088, 0.050), "gear", 8, 4)
+        b.ellipsoid((-0.212, -0.020, -0.018), (0.052, 0.088, 0.050), "gear", 8 if lod else 10, 4 if lod else 5)
         b.cylinder((-0.212, 0.062, -0.018), (-0.212, 0.106, -0.018), 0.025, 0.020, "steel_dark", 8)
         b.cylinder((-0.212, 0.092, -0.018), (-0.212, 0.104, -0.018), 0.028, 0.028, "steel", 8)
+        if not lod:
+            b.sweep([((-0.212, 0.074, -0.018), 0.006, 0.004), ((-0.244, 0.010, -0.018), 0.006, 0.004), ((-0.212, -0.050, -0.018), 0.006, 0.004)], "canvas_dark", 5, True, True)
         if lod:
             b.box((0.215, -0.005, 0.010), (0.060, 0.130, 0.120), "gear")
             b.box((0.220, 0.058, 0.010), (0.068, 0.038, 0.128), "canvas_dark")
         else:
             b.box_beveled((0.215, -0.005, 0.010), (0.060, 0.130, 0.120), "gear", 0.014)
             b.box((0.220, 0.058, 0.010), (0.068, 0.038, 0.128), "canvas_dark")
-            b.box((0.222, 0.070, 0.074), (0.026, 0.022, 0.012), "brass")
+            _buckle(b, (0.222, 0.070, 0.074), 0.032, 0.026, 0.012, "brass", "leather_dark")
+            b.box((0.188, -0.005, 0.010), (0.014, 0.100, 0.090), "canvas_dark")
         b.beam((0.155, -0.155, -0.104), (0.258, 0.072, -0.122), 0.030, 0.044, 0.030, 0.044, "wood")
         b.box((0.268, 0.094, -0.126), (0.092, 0.110, 0.045), "steel_dark")
         b.box((0.174, -0.084, -0.108), (0.048, 0.046, 0.030), "steel")
         b.box((0.280, 0.030, -0.124), (0.040, 0.070, 0.025), "wood_dark")
         b.beam((-0.162, -0.170, -0.058), (-0.150, 0.130, -0.122), 0.038, 0.020, 0.034, 0.020, "wood_dark")
         b.box((-0.194, 0.146, -0.122), (0.098, 0.070, 0.030), "steel_dark")
+        if not lod:
+            b.box((-0.194, 0.146, -0.140), (0.070, 0.040, 0.012), "leather_dark")
+            for side in (-1.0, 1.0):
+                b.sweep([((-0.160 + side * 0.006, 0.020, -0.116), 0.006, 0.004), ((-0.152 + side * 0.006, 0.090, -0.122), 0.006, 0.004), ((-0.154 + side * 0.006, 0.150, -0.126), 0.006, 0.004)], "leather_dark", 5, True, True)
         for side in (-1.0, 1.0):
             if lod and side > 0.0:
                 continue
@@ -2050,15 +2454,31 @@ def _add_soldier_body(b: ObjBuilder, uniform: str, uniform_dark: str, headgear: 
             b.cylinder((gx, 0.110, gz + 0.008), (gx, 0.162, gz + 0.011), 0.029, 0.025, "steel_dark", 8)
             if not lod:
                 b.ellipsoid((gx, 0.114, gz + 0.008), (0.030, 0.014, 0.030), "steel", 8, 4)
+                b.cylinder((gx, 0.010, gz), (gx, 0.018, gz), 0.016, 0.014, "steel", 7)
         # Chest Y-strap webbing, collar litzen and rank chevrons.
-        b.beam((0.155, 0.392, 0.104), (-0.155, 0.112, _profile_front(profile, -0.155, 0.112, 0.018)), 0.036, 0.014, 0.036, 0.014, "gear", (0.0, 0.0, 1.0))
-        for i in range(3 if not lod else 1):
-            t = 0.24 + i * 0.24
-            p = vmix((0.155, 0.392, 0.116), (-0.155, 0.112, _profile_front(profile, -0.155, 0.112, 0.028)), t)
-            b.box((p[0], p[1], p[2]), (0.040, 0.050, 0.022), "gear_dark", basis_from_euler(0.0, 0.0, 28.0))
-            b.box((p[0], p[1], p[2] + 0.012), (0.026, 0.012, 0.008), "brass")
+        band_pts = [
+            (0.155, 0.392, 0.104),
+            (0.090, 0.320, _profile_front(profile, 0.090, 0.320, 0.024)),
+            (0.010, 0.250, _profile_front(profile, 0.010, 0.250, 0.024)),
+            (-0.075, 0.180, _profile_front(profile, -0.075, 0.180, 0.023)),
+            (-0.155, 0.112, _profile_front(profile, -0.155, 0.112, 0.018)),
+        ]
+        _strap(b, band_pts, 0.036, 0.014, "gear", 6)
+        if not lod:
+            for k in (-0.012, 0.012):
+                _fold(b, [(p[0] + k, p[1], p[2] + 0.008) for p in band_pts], 0.0018, "gear_dark", 4)
+            _buckle(b, (0.050, 0.290, _profile_front(profile, 0.050, 0.290, 0.040)), 0.036, 0.030, 0.012, "brass", "leather_dark")
+        for i in range(4 if not lod else 2):
+            t = 0.18 + i * 0.18
+            p = vmix(band_pts[0], band_pts[-1], t)
+            pz = _profile_front(profile, p[0], p[1], 0.030)
+            b.box((p[0], p[1], pz), (0.040, 0.050, 0.022), "gear_dark", basis_from_euler(0.0, 0.0, 28.0))
+            b.box((p[0], p[1] + 0.008, pz + 0.012), (0.026, 0.012, 0.008), "brass")
         b.box((0.150, 0.348, _profile_front(profile, 0.150, 0.348, 0.016)), (0.048, 0.018, 0.010), "cloth_white")
         b.box((0.150, 0.332, _profile_front(profile, 0.150, 0.332, 0.016)), (0.034, 0.028, 0.010), "charred")
+        if not lod:
+            b.box((0.176, 0.380, _profile_front(profile, 0.176, 0.380, 0.016)), (0.028, 0.055, 0.012), "gear_dark")
+            b.box((0.176, 0.380, _profile_front(profile, 0.176, 0.380, 0.022)), (0.018, 0.040, 0.008), "cloth_olive")
     else:
         # Officer field kit: map case, rolled documents, binoculars, holster and canteen.
         if lod:
@@ -2067,29 +2487,61 @@ def _add_soldier_body(b: ObjBuilder, uniform: str, uniform_dark: str, headgear: 
         else:
             b.box_beveled((0.0, 0.240, -0.205), (0.250, 0.220, 0.105), "leather", 0.020)
             b.box_beveled((0.0, 0.325, -0.208), (0.260, 0.078, 0.112), "leather_dark", 0.012)
+            b.box((0.0, 0.240, -0.148), (0.210, 0.012, 0.010), "leather_dark")
+            b.box((0.0, 0.300, -0.146), (0.232, 0.010, 0.010), "leather_dark")
         for side in (-1.0, 1.0):
             if not lod:
                 b.box((side * 0.090, 0.270, -0.266), (0.030, 0.160, 0.014), "leather_dark")
-                b.box((side * 0.090, 0.305, -0.276), (0.042, 0.032, 0.012), "brass")
+                _buckle(b, (side * 0.090, 0.300, -0.276), 0.042, 0.032, 0.012, "brass", "leather_dark")
+                for yb in (0.180, 0.230, 0.280):
+                    _rivet(b, (side * 0.120 if side > 0 else side * 0.120, yb, -0.254), 0.0042, "brass")
             b.box((side * 0.128, 0.240, -0.185), (0.026, 0.155, 0.086), "gear")
-        b.cylinder((-0.140, 0.392, -0.190), (0.140, 0.392, -0.190), 0.045, 0.045, "wood", 8 if lod else 12)
-        b.cylinder((-0.145, 0.392, -0.190), (-0.160, 0.392, -0.190), 0.050, 0.050, "leather", 8 if lod else 12)
-        b.cylinder((0.145, 0.392, -0.190), (0.160, 0.392, -0.190), 0.050, 0.050, "leather", 8 if lod else 12)
+        b.cylinder((-0.140, 0.392, -0.190), (0.140, 0.392, -0.190), 0.045, 0.045, "wood", 10 if lod else 14)
+        b.cylinder((-0.145, 0.392, -0.190), (-0.162, 0.392, -0.190), 0.050, 0.050, "leather", 10 if lod else 14)
+        b.cylinder((0.145, 0.392, -0.190), (0.162, 0.392, -0.190), 0.050, 0.050, "leather", 10 if lod else 14)
         b.box((0.020, 0.392, -0.190), (0.018, 0.096, 0.096), "leather_dark")
+        if not lod:
+            for side in (-1.0, 1.0):
+                _rivet(b, (side * 0.155, 0.392, -0.174), 0.0055, "brass", False)
         # Binoculars on chest strap and map case strap.
         b.beam((0.100, 0.390, 0.115), (-0.080, 0.285, _profile_front(profile, -0.080, 0.285, 0.020)), 0.026, 0.012, 0.026, 0.012, "leather", (0.0, 0.0, 1.0))
         for side in (-1.0, 1.0):
-            b.cylinder((side * 0.036, 0.278, _profile_front(profile, side * 0.036, 0.278, 0.030)), (side * 0.036, 0.304, _profile_front(profile, side * 0.036, 0.278, 0.030)), 0.024, 0.020, "steel_dark", 7)
+            bc = (side * 0.036, 0.278, _profile_front(profile, side * 0.036, 0.278, 0.034))
+            b.cylinder(bc, (side * 0.036, 0.306, bc[2]), 0.024, 0.020, "steel_dark", 8 if lod else 10)
             if not lod:
-                b.cylinder((side * 0.036, 0.283, _profile_front(profile, side * 0.036, 0.278, 0.030)), (side * 0.036, 0.303, _profile_front(profile, side * 0.036, 0.278, 0.030)), 0.023, 0.023, "brass", 8, caps=False)
+                b.cylinder((side * 0.036, 0.283, bc[2]), (side * 0.036, 0.303, bc[2]), 0.023, 0.023, "brass", 8, caps=False)
+                b.cylinder((side * 0.036, 0.266, bc[2]), (side * 0.036, 0.271, bc[2]), 0.026, 0.026, "steel_dark", 8)
         b.box((0.0, 0.290, _profile_front(profile, 0.0, 0.278, 0.030)), (0.040, 0.026, 0.030), "steel_dark")
-        # Canteen, map tube, holster and marker flags.
-        b.ellipsoid((-0.215, -0.020, -0.020), (0.053, 0.088, 0.050), "gear", 8, 4)
+        if not lod:
+            _buckle(b, (0.0, 0.260, _profile_front(profile, 0.0, 0.260, 0.034)), 0.036, 0.028, 0.010, "brass", "leather_dark")
+        # Canteen, map tube, holster, Sam Browne belt, cross strap and marker flags.
+        b.ellipsoid((-0.215, -0.020, -0.020), (0.053, 0.088, 0.050), "gear", 8 if lod else 10, 4 if lod else 5)
         b.cylinder((-0.215, 0.062, -0.020), (-0.215, 0.106, -0.020), 0.025, 0.020, "steel_dark", 8)
-        b.cylinder((0.185, -0.060, -0.075), (0.205, 0.205, -0.105), 0.034, 0.034, "wood", 8 if lod else 12)
-        b.cylinder((0.205, 0.205, -0.105), (0.208, 0.232, -0.108), 0.038, 0.038, "leather", 8 if lod else 12)
+        b.cylinder((0.185, -0.060, -0.075), (0.205, 0.205, -0.105), 0.034, 0.034, "wood", 9 if lod else 13)
+        b.cylinder((0.205, 0.205, -0.105), (0.208, 0.232, -0.108), 0.038, 0.038, "leather", 9 if lod else 13)
         b.box((0.188, -0.060, -0.020), (0.062, 0.105, 0.045), "leather_dark", basis_from_euler(0.0, 0.0, 8.0))
         b.box((0.188, -0.025, 0.006), (0.044, 0.030, 0.018), "brass")
+        if not lod:
+            b.box((0.188, 0.000, 0.016), (0.030, 0.014, 0.008), "leather")
+            _rivet(b, (0.210, -0.075, 0.000), 0.0055, "brass", False)
+            _strap(b, [(0.158, 0.390, 0.068), (0.110, 0.300, _profile_front(profile, 0.110, 0.300, 0.024)), (0.040, 0.200, _profile_front(profile, 0.040, 0.200, 0.024)), (-0.050, 0.100, _profile_front(profile, -0.050, 0.100, 0.022)), (-0.145, 0.000, _profile_front(profile, -0.145, 0.000, 0.020))], 0.040, 0.013, "leather", 6)
+            _buckle(b, (0.060, 0.232, _profile_front(profile, 0.060, 0.232, 0.036)), 0.042, 0.034, 0.012, "brass", "leather")
+            _buckle(b, (0.183, -0.050, 0.036), 0.050, 0.040, 0.014, "brass", "leather_dark")
+            b.box((0.183, 0.030, 0.024), (0.060, 0.070, 0.030), "leather", basis_from_euler(0.0, 0.0, 6.0))
+        b.box((0.158, 0.380, 0.066), (0.062, 0.085, 0.040), "leather", basis_from_euler(0.0, 0.0, -8.0))
+        if not lod:
+            for k in range(3):
+                _fold(
+                    b,
+                    [
+                        (0.138 + k * 0.018, 0.060, _profile_front(profile, 0.138 + k * 0.018, 0.060, 0.022)),
+                        (0.150 + k * 0.018, 0.110, 0.150),
+                        (0.142 + k * 0.018, 0.160, 0.148),
+                    ],
+                    0.0045,
+                    "cloth_red" if k == 0 else "cloth_white",
+                    4,
+                )
     # Head and headgear.
     _add_head(b, style, lod)
     if headgear == "helmet_ally":
@@ -2101,12 +2553,13 @@ def _add_soldier_body(b: ObjBuilder, uniform: str, uniform_dark: str, headgear: 
 
 
 def _add_boot_foot(b: ObjBuilder, sole_mat: str, boot_mat: str, lod: bool = False) -> None:
-    # Welted sole with separate heel block, toe cap, instep, heel counter and laces.
-    seg = 10 if lod else 14
+    # Welted boot: layered sole with heel block, tread lugs, toe cap, vamp, tongue, laces, eyelets and ankle strap.
+    seg = 12 if lod else 18
     b.loft(
         [
-            ((0.0, -0.806, 0.050), 0.066, 0.142),
-            ((0.0, -0.818, 0.050), 0.060, 0.132),
+            ((0.0, -0.806, 0.052), 0.066, 0.142),
+            ((0.0, -0.814, 0.052), 0.064, 0.138),
+            ((0.0, -0.822, 0.052), 0.060, 0.132),
         ],
         sole_mat,
         seg,
@@ -2114,10 +2567,12 @@ def _add_boot_foot(b: ObjBuilder, sole_mat: str, boot_mat: str, lod: bool = Fals
         True,
         True,
     )
+    # Welt strip and stitched edge around the sole.
     b.loft(
         [
-            ((0.0, -0.792, 0.050), 0.068, 0.144),
-            ((0.0, -0.788, 0.050), 0.069, 0.145),
+            ((0.0, -0.792, 0.052), 0.068, 0.144),
+            ((0.0, -0.787, 0.052), 0.0695, 0.1455),
+            ((0.0, -0.782, 0.052), 0.068, 0.144),
         ],
         "leather",
         seg,
@@ -2125,185 +2580,216 @@ def _add_boot_foot(b: ObjBuilder, sole_mat: str, boot_mat: str, lod: bool = Fals
         True,
         True,
     )
-    b.box_beveled((0.0, -0.806, -0.052), (0.112, 0.028, 0.076), sole_mat, 0.008 if not lod else 0.004)
+    b.box_beveled((0.0, -0.808, -0.052), (0.114, 0.030, 0.078), sole_mat, 0.008 if not lod else 0.004)
     if not lod:
-        for i in range(3):
-            z = 0.096 + i * 0.036
+        for i in range(4):
+            z = 0.090 + i * 0.030
             for side in (-1.0, 1.0):
-                b.box((side * 0.024, -0.829, z), (0.032, 0.010, 0.019), "charred", basis_from_euler(0.0, 0.0, 0.0))
+                b.box((side * 0.025, -0.830, z), (0.032, 0.010, 0.018), "charred")
         for i in range(2):
-            z = -0.072 + i * 0.036
+            z = -0.074 + i * 0.032
             for side in (-1.0, 1.0):
-                b.box((side * 0.026, -0.829, z), (0.034, 0.010, 0.020), "charred")
-    b.ellipsoid((0.0, -0.752, 0.036), (0.060, 0.054, 0.108), boot_mat, 9 if lod else 11, 4 if lod else 5)
-    b.ellipsoid((0.0, -0.770, 0.114), (0.061, 0.047, 0.070), boot_mat, 9 if lod else 11, 4 if lod else 5)
+                b.box((side * 0.027, -0.830, z), (0.034, 0.010, 0.018), "charred")
+        for k in range(12):
+            ang = 2.0 * math.pi * k / 12.0
+            b.ellipsoid((math.cos(ang) * 0.068, -0.790, 0.052 + math.sin(ang) * 0.144), (0.0050, 0.0030, 0.0050), "canvas_dark", 5, 3)
+    # Foot volume, toe cap, heel counter, quarter panels and instep.
+    b.ellipsoid((0.0, -0.752, 0.038), (0.060, 0.054, 0.110), boot_mat, 10 if lod else 14, 5 if lod else 7)
+    b.ellipsoid((0.0, -0.770, 0.116), (0.061, 0.047, 0.071), boot_mat, 10 if lod else 14, 5 if lod else 7)
     if not lod:
-        b.ellipsoid((0.0, -0.774, 0.155), (0.055, 0.034, 0.040), "leather_dark", 10, 4)
-    b.ellipsoid((0.0, -0.758, -0.052), (0.057, 0.058, 0.050), "leather_dark", 8 if lod else 10, 4)
-    b.ellipsoid((0.0, -0.742, 0.010), (0.058, 0.042, 0.070), boot_mat, 8 if lod else 10, 4)
-    # Tongue, laces, eyelets and toe seam.
-    b.beam((0.0, -0.697, 0.062), (0.0, -0.765, 0.105), 0.050, 0.014, 0.058, 0.014, "leather_dark", (1.0, 0.0, 0.0))
-    for i in range(4 if not lod else 2):
-        t = i / (3.0 if not lod else 1.0)
-        y = -0.704 - t * 0.056
-        z = 0.080 + t * 0.052
-        b.beam((-0.031, y + 0.006, z), (0.031, y - 0.004, z + 0.012), 0.0070, 0.0050, 0.0070, 0.0050, "canvas_dark")
-        b.beam((0.031, y + 0.006, z), (-0.031, y - 0.004, z + 0.012), 0.0070, 0.0050, 0.0070, 0.0050, "canvas_dark")
+        b.ellipsoid((0.0, -0.774, 0.158), (0.056, 0.036, 0.041), "leather_dark", 11, 5)
+        b.sweep([((-0.056, -0.756, 0.124), 0.0030, 0.0030), ((0.0, -0.730, 0.150), 0.0032, 0.0032), ((0.056, -0.756, 0.124), 0.0030, 0.0030)], "leather_dark", 5, True, True)
         for side in (-1.0, 1.0):
-            b.ellipsoid((side * 0.034, y, z + 0.004), (0.008, 0.008, 0.006), "brass", 5, 3)
+            _fold(b, [(side * 0.060, -0.778, 0.080), (side * 0.060, -0.748, 0.070), (side * 0.056, -0.716, 0.030)], 0.0028, "leather_dark", 4)
+    b.ellipsoid((0.0, -0.758, -0.052), (0.058, 0.058, 0.050), "leather_dark", 9 if lod else 12, 4 if lod else 6)
+    b.ellipsoid((0.0, -0.740, 0.010), (0.059, 0.044, 0.072), boot_mat, 9 if lod else 12, 4 if lod else 6)
+    # Tongue, laces, brass eyelets and stitching.
+    b.beam((0.0, -0.700, 0.062), (0.0, -0.766, 0.106), 0.052, 0.014, 0.060, 0.014, "leather_dark", (1.0, 0.0, 0.0))
+    lace_rows = 2 if lod else 6
+    for i in range(lace_rows):
+        t = i / (lace_rows - 1.0)
+        y = -0.702 - t * 0.060
+        z = 0.078 + t * 0.056
+        b.beam((-0.032, y + 0.006, z), (0.032, y - 0.004, z + 0.013), 0.0072, 0.0052, 0.0072, 0.0052, "canvas_dark")
+        b.beam((0.032, y + 0.006, z), (-0.032, y - 0.004, z + 0.013), 0.0072, 0.0052, 0.0072, 0.0052, "canvas_dark")
+        for side in (-1.0, 1.0):
+            b.ellipsoid((side * 0.035, y, z + 0.004), (0.0085, 0.0085, 0.0065), "brass", 5 if lod else 6, 3)
     if not lod:
-        b.sweep([((-0.041, -0.722, 0.036), 0.0030, 0.0030), ((0.0, -0.760, 0.112), 0.0032, 0.0032), ((0.041, -0.722, 0.036), 0.0030, 0.0030)], "leather_dark", 4, True, True)
-    # Ankle strap with brass buckle.
+        b.sweep([((-0.042, -0.718, 0.034), 0.0030, 0.0030), ((0.0, -0.758, 0.110), 0.0034, 0.0034), ((0.042, -0.718, 0.034), 0.0030, 0.0030)], "leather_dark", 5, True, True)
+        b.sweep([((-0.014, -0.694, 0.084), 0.0026, 0.0026), ((-0.026, -0.706, 0.094), 0.0024, 0.0024), ((-0.040, -0.712, 0.090), 0.0020, 0.0020)], "canvas_dark", 4, True, True)
+        b.sweep([((0.014, -0.694, 0.084), 0.0026, 0.0026), ((0.028, -0.706, 0.094), 0.0024, 0.0024), ((0.042, -0.712, 0.090), 0.0020, 0.0020)], "canvas_dark", 4, True, True)
+    # Ankle strap around the boot with brass buckle.
     b.loft(
-        [((0.0, -0.688, 0.002), 0.061, 0.066), ((0.0, -0.672, 0.002), 0.063, 0.068)],
+        [((0.0, -0.690, 0.002), 0.061, 0.066), ((0.0, -0.682, 0.002), 0.063, 0.068), ((0.0, -0.670, 0.002), 0.062, 0.067)],
         "leather_dark",
-        10 if lod else 12,
+        11 if lod else 14,
         True,
         False,
         False,
     )
-    b.box((0.040, -0.680, 0.048), (0.024, 0.026, 0.014), "brass", basis_from_euler(0.0, 20.0, 0.0))
+    b.box((0.040, -0.678, 0.050), (0.026, 0.028, 0.014), "brass", basis_from_euler(0.0, 20.0, 0.0))
+    b.box((0.044, -0.678, 0.058), (0.012, 0.014, 0.006), "leather_dark", basis_from_euler(0.0, 20.0, 0.0))
 
 
 def _add_puttees(b: ObjBuilder, uniform: str, uniform_dark: str, lod: bool = False) -> None:
+    seg = 12 if lod else 18
     b.loft(
         [
-            ((0.0, -0.455, 0.006), 0.067, 0.072),
-            ((0.0, -0.510, 0.004), 0.068, 0.074),
-            ((0.0, -0.580, 0.000), 0.060, 0.066),
-            ((0.0, -0.645, -0.004), 0.052, 0.057),
-            ((0.0, -0.692, -0.006), 0.048, 0.052),
+            ((0.0, -0.452, 0.006), 0.068, 0.073),
+            ((0.0, -0.490, 0.005), 0.070, 0.075),
+            ((0.0, -0.530, 0.002), 0.066, 0.071),
+            ((0.0, -0.580, -0.001), 0.060, 0.066),
+            ((0.0, -0.625, -0.004), 0.055, 0.060),
+            ((0.0, -0.662, -0.006), 0.050, 0.055),
+            ((0.0, -0.694, -0.006), 0.048, 0.052),
         ],
         uniform_dark,
-        12 if lod else 16,
+        seg,
         True,
         True,
         True,
     )
-    # Spiral wrap ridge from knee to ankle with overlapping binding cords.
+    # Spiral wrap ridges from knee to ankle with overlapping binding cords.
     turns = 2.35
-    pts: List[Vec3] = []
-    steps = 14 if lod else 22
-    for i in range(steps + 1):
-        t = i / steps
-        y = -0.465 - t * 0.225
-        ang = math.pi * 1.1 + t * turns * 2.0 * math.pi
-        cx, cz, rx, rz = 0.0, 0.006 - t * 0.012, 0.071 - t * 0.024, 0.077 - t * 0.026
-        pts.append((cx + math.cos(ang) * rx, y, cz + math.sin(ang) * rz))
-    b.sweep([(p, 0.0065, 0.0040) for p in pts], uniform, 3 if lod else 4, True, True)
-    if not lod:
-        pts2: List[Vec3] = []
+    steps = 16 if lod else 30
+    for phase, mat, turns_p, y0, y1 in ((0.0, uniform, turns, -0.462, -0.675), (0.5, uniform_dark, turns - 0.35, -0.484, -0.676)):
+        pts: List[Vec3] = []
         for i in range(steps + 1):
             t = i / steps
-            y = -0.490 - t * 0.180
-            ang = math.pi * 0.2 + t * 1.75 * 2.0 * math.pi
-            cx, cz, rx, rz = 0.0, 0.003 - t * 0.010, 0.067 - t * 0.019, 0.072 - t * 0.021
-            pts2.append((cx + math.cos(ang) * rx, y, cz + math.sin(ang) * rz))
-        b.sweep([(p, 0.0050, 0.0032) for p in pts2], uniform_dark, 4, True, True)
-    for y, rx, rz in ((-0.458, 0.070, 0.075), (-0.684, 0.050, 0.054)):
-        b.loft([((0.0, y - 0.010, 0.0), rx, rz), ((0.0, y + 0.010, 0.0), rx, rz)], "canvas_dark", 10 if lod else 14, True, False, False)
-    b.box((0.046, -0.468, 0.046), (0.024, 0.030, 0.018), "leather_dark", basis_from_euler(0.0, 35.0, 0.0))
-    b.box((0.050, -0.468, 0.058), (0.018, 0.018, 0.010), "brass", basis_from_euler(0.0, 35.0, 0.0))
+            y = y0 + (y1 - y0) * t
+            ang = math.pi * 1.1 + t * turns_p * 2.0 * math.pi + phase
+            cx, cz = 0.0, 0.006 - t * 0.012
+            rx, rz = 0.0715 - t * 0.0235, 0.0775 - t * 0.0255
+            pts.append((cx + math.cos(ang) * rx, y, cz + math.sin(ang) * rz))
+        b.sweep([(p, 0.0068, 0.0040) for p in pts], mat, 4, True, True)
+    if not lod:
+        for t in (0.20, 0.50, 0.78):
+            y = -0.462 + (-0.675 + 0.462) * t
+            rx, rz = 0.072 - t * 0.024, 0.078 - t * 0.026
+            b.loft([((0.0, y - 0.005, 0.006 - t * 0.012), rx, rz), ((0.0, y + 0.005, 0.006 - t * 0.012), rx, rz)], "canvas_dark", 14, True, False, False)
+    for y, rx, rz in ((-0.458, 0.071, 0.076), (-0.686, 0.051, 0.055)):
+        b.loft([((0.0, y - 0.010, 0.0), rx, rz), ((0.0, y + 0.010, 0.0), rx, rz)], "canvas_dark", 11 if lod else 15, True, False, False)
+    b.box((0.046, -0.468, 0.046), (0.025, 0.031, 0.019), "leather_dark", basis_from_euler(0.0, 35.0, 0.0))
+    b.box((0.050, -0.468, 0.058), (0.019, 0.019, 0.010), "brass", basis_from_euler(0.0, 35.0, 0.0))
+    if not lod:
+        b.box((0.050, -0.468, 0.064), (0.010, 0.010, 0.006), "leather_dark", basis_from_euler(0.0, 35.0, 0.0))
+        # Canvas gaiter tie and repair patch on the inner calf.
+        b.box((-0.042, -0.690, 0.038), (0.032, 0.038, 0.020), "canvas_dark", basis_from_euler(0.0, -22.0, 0.0))
 
 
 def _add_jackboot(b: ObjBuilder, lod: bool = False) -> None:
-    # Tall leather marschstiefel: shaft, top cuff, ankle straps, front seam and shaft creases.
-    b.loft(
-        [
-            ((0.0, -0.405, 0.008), 0.074, 0.081),
-            ((0.0, -0.455, 0.006), 0.070, 0.078),
-            ((0.0, -0.520, 0.004), 0.065, 0.072),
-            ((0.0, -0.590, 0.000), 0.058, 0.064),
-            ((0.0, -0.650, -0.004), 0.053, 0.058),
-            ((0.0, -0.700, -0.004), 0.052, 0.056),
-            ((0.0, -0.742, -0.002), 0.054, 0.058),
-        ],
-        "leather",
-        12 if lod else 16,
-        True,
-        True,
-        True,
+    # Tall leather marschstiefel: shaft, rolled top cuff, trouser blousing, straps, front seam and creases.
+    seg = 12 if lod else 18
+    shaft = (
+        (-0.400, 0.075, 0.082),
+        (-0.430, 0.071, 0.079),
+        (-0.462, 0.068, 0.076),
+        (-0.505, 0.064, 0.071),
+        (-0.555, 0.060, 0.066),
+        (-0.605, 0.056, 0.062),
+        (-0.655, 0.053, 0.058),
+        (-0.700, 0.052, 0.056),
+        (-0.742, 0.054, 0.058),
     )
-    # Rolled top cuff and trouser blousing overhang.
+    b.loft([((0.0, y, 0.006 - (y + 0.400) * -0.015), rx, rz) for y, rx, rz in shaft], "leather", seg, True, True, True)
     b.loft(
-        [((0.0, -0.420, 0.008), 0.078, 0.085), ((0.0, -0.398, 0.008), 0.080, 0.087)],
+        [((0.0, -0.420, 0.009), 0.079, 0.086), ((0.0, -0.402, 0.009), 0.082, 0.089), ((0.0, -0.392, 0.009), 0.078, 0.084)],
         "leather_dark",
-        10 if lod else 14,
+        11 if lod else 15,
         True,
         False,
         False,
     )
     if not lod:
-        for y, rx, rz in ((-0.448, 0.072, 0.079), (-0.548, 0.063, 0.070), (-0.642, 0.055, 0.060)):
-            b.loft([((0.0, y - 0.008, 0.003), rx, rz), ((0.0, y + 0.008, 0.003), rx, rz)], "leather_dark", 14, True, False, False)
-    b.box((0.046, -0.455, 0.046), (0.024, 0.030, 0.018), "leather_dark", basis_from_euler(0.0, 35.0, 0.0))
-    b.box((0.050, -0.455, 0.058), (0.018, 0.018, 0.010), "brass", basis_from_euler(0.0, 35.0, 0.0))
-    b.box((0.0, -0.690, 0.048), (0.030, 0.120, 0.016), "leather_dark")
-    b.sweep([((0.0, -0.410, 0.084), 0.0030, 0.0030), ((0.0, -0.560, 0.073), 0.0030, 0.0030), ((0.0, -0.700, 0.058), 0.0030, 0.0030)], "leather_dark", 4 if lod else 5, True, True)
+        for y, rx, rz in ((-0.445, 0.072, 0.079), (-0.488, 0.066, 0.073), (-0.545, 0.061, 0.067), (-0.598, 0.057, 0.063), (-0.642, 0.054, 0.060), (-0.686, 0.052, 0.057)):
+            b.loft([((0.0, y - 0.007, 0.004), rx, rz), ((0.0, y + 0.007, 0.004), rx, rz)], "leather_dark", 15, True, False, False)
+    # Top strap/buckle, ankle strap, front seam and leather creases across the shaft.
+    b.box((0.046, -0.448, 0.047), (0.024, 0.030, 0.018), "leather_dark", basis_from_euler(0.0, 35.0, 0.0))
+    b.box((0.050, -0.448, 0.058), (0.018, 0.018, 0.010), "brass", basis_from_euler(0.0, 35.0, 0.0))
+    b.box((0.0, -0.690, 0.049), (0.030, 0.120, 0.016), "leather_dark")
+    b.sweep([((0.0, -0.410, 0.087), 0.0032, 0.0032), ((0.0, -0.500, 0.078), 0.0032, 0.0032), ((0.0, -0.590, 0.069), 0.0032, 0.0032), ((0.0, -0.700, 0.058), 0.0030, 0.0030)], "leather_dark", 5, True, True)
     if not lod:
         for side in (-1.0, 1.0):
-            for y, rad in ((-0.500, 0.0060), (-0.590, 0.0052), (-0.610, 0.0046)):
+            for y, rad in ((-0.492, 0.0062), (-0.570, 0.0054), (-0.598, 0.0048), (-0.630, 0.0044)):
                 b.sweep(
-                    [((side * 0.060, y + 0.012, 0.020), rad, rad), ((side * 0.045, y - 0.004, 0.052), rad, rad), ((side * 0.020, y - 0.014, 0.070), rad * 0.8, rad * 0.8)],
+                    [
+                        ((side * 0.062, y + 0.014, 0.020), rad, rad),
+                        ((side * 0.048, y - 0.003, 0.052), rad, rad),
+                        ((side * 0.022, y - 0.014, 0.071), rad * 0.85, rad * 0.85),
+                    ],
                     "leather",
                     5,
                     True,
                     True,
                 )
+            _fold(b, [(side * 0.064, -0.430, 0.050), (side * 0.059, -0.560, 0.036), (side * 0.052, -0.680, 0.030)], 0.0026, "leather_dark", 4)
+            _rivet(b, (side * 0.068, -0.420, 0.030), 0.0048, "brass", False)
+            if side > 0:
+                _buckle(b, (side * 0.072, -0.440, 0.040), 0.030, 0.030, 0.012, "brass", "leather_dark")
 
 
 def _build_leg(b: ObjBuilder, uniform: str, uniform_dark: str, lod: bool = False) -> None:
-    if uniform == "uniform_ally":
-        style = "ally"
-    else:
-        style = "enemy"
-    # Trousers thigh, knee, calf and bloused hem.
+    style = "ally" if uniform == "uniform_ally" else "enemy"
+    # Trousers thigh, knee, calf and bloused hem with more sculpted rings.
     if style == "ally":
         rings = (
-            ("y", 0.002, 0.093, 0.102, 0.0, 0.0),
-            (-0.060, 0.096, 0.105, 0.0, 0.001),
-            (-0.150, 0.092, 0.100, 0.0, 0.003),
-            (-0.245, 0.083, 0.089, 0.0, 0.006),
-            (-0.335, 0.074, 0.080, 0.0, 0.010),
-            (-0.405, 0.070, 0.075, 0.0, 0.012),
-            (-0.455, 0.067, 0.072, 0.0, 0.010),
-            (-0.478, 0.060, 0.065, 0.0, 0.008),
+            (0.002, 0.094, 0.103, 0.0, 0.0),
+            (-0.035, 0.096, 0.105, 0.0, 0.0),
+            (-0.075, 0.095, 0.104, 0.0, 0.001),
+            (-0.115, 0.093, 0.102, 0.0, 0.002),
+            (-0.155, 0.091, 0.099, 0.0, 0.004),
+            (-0.200, 0.087, 0.094, 0.0, 0.006),
+            (-0.245, 0.083, 0.089, 0.0, 0.008),
+            (-0.290, 0.078, 0.084, 0.0, 0.010),
+            (-0.335, 0.074, 0.080, 0.0, 0.011),
+            (-0.375, 0.071, 0.076, 0.0, 0.012),
+            (-0.410, 0.069, 0.074, 0.0, 0.012),
+            (-0.445, 0.066, 0.071, 0.0, 0.010),
+            (-0.470, 0.061, 0.066, 0.0, 0.009),
+            (-0.482, 0.056, 0.060, 0.0, 0.008),
         )
     else:
         rings = (
-            ("y", 0.002, 0.095, 0.103, 0.0, 0.0),
-            (-0.060, 0.097, 0.106, 0.0, 0.001),
-            (-0.150, 0.092, 0.100, 0.0, 0.003),
-            (-0.245, 0.084, 0.091, 0.0, 0.006),
+            (0.002, 0.096, 0.104, 0.0, 0.0),
+            (-0.035, 0.097, 0.106, 0.0, 0.0),
+            (-0.075, 0.096, 0.104, 0.0, 0.001),
+            (-0.115, 0.093, 0.102, 0.0, 0.002),
+            (-0.155, 0.090, 0.098, 0.0, 0.004),
+            (-0.200, 0.086, 0.094, 0.0, 0.006),
+            (-0.245, 0.084, 0.091, 0.0, 0.007),
+            (-0.290, 0.080, 0.087, 0.0, 0.008),
             (-0.330, 0.078, 0.084, 0.0, 0.009),
+            (-0.365, 0.080, 0.086, 0.0, 0.010),
             (-0.392, 0.082, 0.088, 0.0, 0.010),
-            (-0.428, 0.079, 0.085, 0.0, 0.010),
-            (-0.448, 0.069, 0.075, 0.0, 0.010),
+            (-0.415, 0.080, 0.086, 0.0, 0.010),
+            (-0.435, 0.074, 0.080, 0.0, 0.010),
+            (-0.450, 0.066, 0.072, 0.0, 0.010),
         )
-    prof: List[Tuple[float, float, float, float, float]] = []
-    for row in rings:
-        if row[0] == "y":
-            row = row[1:]
-        cy, rx, rz, cx, cz = row
-        prof.append((cy, rx, rz, cx, cz))
-    b.loft([((cx, cy, cz), rx, rz) for cy, rx, rz, cx, cz in prof], uniform, 12 if lod else 16, True, True, True)
-    # Knee reinforcement and crease folds.
-    b.ellipsoid((0.0, -0.392, 0.070), (0.062, 0.074, 0.034), uniform_dark, 8 if lod else 10, 4 if lod else 5)
+    prof: List[Tuple[float, float, float, float, float]] = list(rings)
+    b.loft([((cx, cy, cz), rx, rz) for cy, rx, rz, cx, cz in prof], uniform, 14 if lod else 20, True, True, True)
+    # Knee reinforcement patch and sculpted cloth folds.
+    b.ellipsoid((0.0, -0.392, 0.071), (0.062, 0.075, 0.033), uniform_dark, 9 if lod else 12, 4 if lod else 6)
+    if not lod:
+        for y, rx, rz in ((-0.388, 0.061, 0.034), (-0.354, 0.058, 0.031), (-0.426, 0.057, 0.030)):
+            b.loft([((0.0, y - 0.008, 0.104), rx, rz), ((0.0, y + 0.008, 0.104), rx, rz)], uniform, 12, True, False, False)
     for side in (-1.0, 1.0):
         folds = (
-            (-0.080, -0.135, 0.0058, uniform),
-            (-0.160, -0.205, 0.0052, uniform),
-            (-0.300, -0.345, 0.0050, uniform),
-            (-0.350, -0.385, 0.0046, uniform_dark),
-        ) if not lod else ((-0.080, -0.135, 0.0058, uniform), (-0.300, -0.345, 0.0050, uniform))
+            (-0.080, -0.140, 0.0062, uniform),
+            (-0.150, -0.210, 0.0056, uniform),
+            (-0.235, -0.280, 0.0052, uniform),
+            (-0.300, -0.350, 0.0054, uniform),
+            (-0.360, -0.405, 0.0048, uniform_dark),
+            (-0.430, -0.465, 0.0044, uniform),
+        ) if not lod else ((-0.080, -0.135, 0.0058, uniform), (-0.300, -0.345, 0.0050, uniform), (-0.430, -0.465, 0.0044, uniform))
         for y0, y1, rad, mat in folds:
-            p0 = (side * 0.040, y0, 0.086)
-            p1 = (side * 0.025, (y0 + y1) * 0.5, 0.091)
+            p0 = (side * 0.042, y0, 0.085)
+            p1 = (side * 0.027, (y0 + y1) * 0.5, 0.092)
             p2 = (side * 0.008, y1, 0.089)
             _fold(b, [p0, p1, p2], rad, mat, 4 if lod else 5)
-        # Side seam and cargo/hip pocket.
-        seam_pts = []
-        for y in (((-0.030, -0.130, -0.240, -0.340, -0.430)) if not lod else (-0.030, -0.240, -0.430)):
+        # Side seam and cargo/hip pocket with flap, pleat and button.
+        seam_ys = (-0.030, -0.100, -0.180, -0.260, -0.340, -0.420, -0.460) if not lod else (-0.030, -0.240, -0.430)
+        seam_pts: List[Vec3] = []
+        for y in seam_ys:
             cx, cz, rx, rz = _profile_sample(prof, y)
             seam_pts.append((side * rx * 0.965, y, cz + 0.006))
         _fold(b, seam_pts, 0.0044, uniform_dark, 4 if lod else 5)
@@ -2312,43 +2798,51 @@ def _build_leg(b: ObjBuilder, uniform: str, uniform_dark: str, lod: bool = False
             b.box((side * 0.096, -0.096, 0.036), (0.014, 0.036, 0.102), uniform_dark, basis_from_euler(0.0, 0.0, -6.0 * side))
         else:
             b.box_beveled((side * 0.084, -0.150, 0.034), (0.028, 0.124, 0.098), uniform, 0.010)
+            b.box((side * 0.099, -0.150, 0.034), (0.010, 0.088, 0.080), uniform_dark)
             b.box((side * 0.096, -0.096, 0.036), (0.014, 0.036, 0.102), uniform_dark, basis_from_euler(0.0, 0.0, -6.0 * side))
             b.box((side * 0.100, -0.180, 0.084), (0.008, 0.070, 0.008), uniform_dark)
-        _button(b, side * 0.100, -0.090, 0.088, 0.0060)
-    # Back knee crease and seat seam.
-    if not lod:
-        for y0, y1 in ((-0.340, -0.300), (-0.375, -0.410)):
-            p0 = (-0.048, y0, -0.078)
-            p1 = (0.0, (y0 + y1) * 0.5, -0.086)
-            p2 = (0.048, y1, -0.078)
-            _fold(b, [p0, p1, p2], 0.0052, uniform_dark if y0 < -0.35 else uniform, 5)
+            b.box((side * 0.101, -0.212, 0.050), (0.014, 0.012, 0.060), leather_stitch_mat())
+            _fold(b, [(side * 0.090, -0.092, 0.038), (side * 0.084, -0.150, 0.090), (side * 0.090, -0.208, 0.038)], 0.0024, uniform_dark, 4)
+        _button(b, side * 0.100, -0.090, 0.088, 0.0060, detail=not lod)
+        # Back-of-knee creases and seat/hem folds.
+        if not lod:
+            for y0, y1 in ((-0.340, -0.300), (-0.375, -0.410), (-0.285, -0.250)):
+                p0 = (-0.050, y0, -0.078)
+                p1 = (0.0, (y0 + y1) * 0.5, -0.087)
+                p2 = (0.050, y1, -0.078)
+                _fold(b, [p0, p1, p2], 0.0052, uniform_dark if y0 < -0.35 else uniform, 5)
     if style == "ally":
         _add_puttees(b, uniform, uniform_dark, lod)
         _add_boot_foot(b, "leather_dark", "leather", lod)
-        # Canvas gaiter tie and small canvas repair / ankle wrap.
-        b.box((-0.042, -0.690, 0.038), (0.030, 0.036, 0.018), "canvas_dark", basis_from_euler(0.0, -22.0, 0.0))
+        if not lod:
+            # Canvas gaiter tie, ankle wrap and puttee tape end.
+            b.box((-0.042, -0.690, 0.038), (0.032, 0.038, 0.020), "canvas_dark", basis_from_euler(0.0, -22.0, 0.0))
+            _fold(b, [(0.048, -0.640, 0.040), (0.062, -0.655, 0.030), (0.050, -0.676, 0.024)], 0.0040, "canvas_dark", 4)
     else:
         _add_jackboot(b, lod)
         _add_boot_foot(b, "leather_dark", "leather", lod)
-    # Hip strap and small torn cloth tie high on the thigh.
+    # Hip strap, brass buckle and small torn cloth tie high on the thigh.
     b.loft(
-        [((0.0, -0.100, 0.002), 0.094, 0.102), ((0.0, -0.086, 0.002), 0.095, 0.103)],
+        [((0.0, -0.100, 0.002), 0.094, 0.102), ((0.0, -0.092, 0.002), 0.096, 0.104), ((0.0, -0.084, 0.002), 0.095, 0.103)],
         "gear_dark",
-        12 if lod else 14,
+        12 if lod else 16,
         True,
         False,
         False,
     )
     b.box((0.062, -0.092, 0.090), (0.032, 0.036, 0.018), "brass")
     if not lod:
+        b.box((0.064, -0.092, 0.100), (0.014, 0.018, 0.008), "gear_dark")
         b.box((-0.030, -0.220, 0.086), (0.038, 0.050, 0.012), "charred", basis_from_euler(0.0, 0.0, 16.0))
+        _fold(b, [(0.0, -0.010, 0.098), (0.008, -0.045, 0.102), (0.0, -0.080, 0.098)], 0.0034, uniform_dark, 4)
+
+
+def leather_stitch_mat() -> str:
+    return "leather_dark"
 
 
 def _build_arm(b: ObjBuilder, side: float, sleeve: str, uniform_dark: str, glove: str, lod: bool = False) -> None:
-    if sleeve == "sleeve_ally":
-        style = "ally"
-    else:
-        style = "enemy"
+    style = "ally" if sleeve == "sleeve_ally" else "enemy"
     if side > 0.0:
         elbow = (0.050, -0.280, 0.100)
         wrist = (-0.130, -0.180, 0.180)
@@ -2358,85 +2852,98 @@ def _build_arm(b: ObjBuilder, side: float, sleeve: str, uniform_dark: str, glove
         wrist = (0.280, -0.160, 0.440)
         hand = (0.360, -0.150, 0.480)
     origin = (0.0, 0.0, 0.0)
-    # Deltoid shoulder cap and epaulette.
-    b.ellipsoid((0.004 * side, -0.012, 0.0), (0.082, 0.086, 0.084), sleeve, 10 if lod else 14, 5 if lod else 8)
-    b.box((0.010 * side, 0.064, 0.004), (0.088, 0.022, 0.112), uniform_dark)
-    b.cylinder((0.022 * side, 0.076, 0.008), (0.022 * side, 0.083, 0.008), 0.010, 0.009, "brass", 7)
-    # Continuous sculpted upper arm: deltoid, biceps/triceps, elbow taper.
+    arm_seg = 12 if lod else 18
+    # Deltoid shoulder cap with epaulette seam and brass button.
+    b.ellipsoid((0.004 * side, -0.012, 0.0), (0.084, 0.088, 0.086), sleeve, 12 if lod else 16, 6 if lod else 9)
+    b.box((0.010 * side, 0.064, 0.004), (0.090, 0.023, 0.114), uniform_dark)
+    b.cylinder((0.022 * side, 0.076, 0.008), (0.022 * side, 0.083, 0.008), 0.010, 0.009, "brass", 7 if lod else 8)
+    if not lod:
+        _fold(b, [(0.010 * side, 0.074, 0.050), (0.080 * side, 0.040, 0.030), (0.086 * side, -0.010, 0.020)], 0.0044, uniform_dark, 5)
+        _fold(b, [(-0.040 * side, 0.050, 0.030), (-0.076 * side, 0.010, 0.012), (-0.080 * side, -0.040, 0.000)], 0.0040, uniform_dark, 5)
+    # Sculpted upper arm: deltoid/biceps/triceps masses tapering to the elbow.
     upper_dir = vnorm(vsub(elbow, origin))
     upper_pts = [
-        (vmix(origin, elbow, 0.12), 0.078, 0.075),
-        (vmix(origin, elbow, 0.30), 0.073, 0.070),
-        (vmix(origin, elbow, 0.52), 0.065, 0.062),
-        (vmix(origin, elbow, 0.76), 0.058, 0.056),
+        (vmix(origin, elbow, 0.10), 0.080, 0.078),
+        (vmix(origin, elbow, 0.24), 0.077, 0.074),
+        (vmix(origin, elbow, 0.40), 0.071, 0.068),
+        (vmix(origin, elbow, 0.56), 0.065, 0.062),
+        (vmix(origin, elbow, 0.72), 0.059, 0.057),
+        (vmix(origin, elbow, 0.86), 0.056, 0.055),
         (vmix(origin, elbow, 0.96), 0.055, 0.054),
     ]
-    b.sweep(upper_pts, sleeve, 10 if lod else 14, True, True)
-    b.ellipsoid(elbow, (0.057, 0.058, 0.058), sleeve, 8 if lod else 11, 4 if lod else 6)
-    # Sleeve folds around biceps and elbow.
-    upper_folds = ((0.28, 0.068, sleeve), (0.42, 0.063, sleeve), (0.60, 0.059, sleeve), (0.78, 0.056, uniform_dark))
-    if lod:
-        upper_folds = (upper_folds[0], upper_folds[3])
+    b.sweep(upper_pts, sleeve, arm_seg, True, True)
+    b.ellipsoid(elbow, (0.058, 0.059, 0.059), sleeve, 9 if lod else 13, 5 if lod else 7)
+    # Biceps/triceps bulge and sleeve folds around the upper arm.
+    b.ellipsoid(vmix(origin, elbow, 0.42), (0.070, 0.052, 0.064), sleeve, 8 if lod else 11, 4 if lod else 6, basis_from_euler(0.0, 0.0, 10.0 * side))
+    upper_folds = ((0.22, 0.070, sleeve), (0.34, 0.067, sleeve), (0.48, 0.063, sleeve), (0.62, 0.059, sleeve), (0.76, 0.056, uniform_dark)) if not lod else ((0.24, 0.070, sleeve), (0.58, 0.059, sleeve), (0.78, 0.056, uniform_dark))
     for t, rad, mat in upper_folds:
         p = vmix(origin, elbow, t)
-        b.cylinder(vadd(p, vmul(upper_dir, -0.012)), vadd(p, vmul(upper_dir, 0.012)), rad, rad, mat, 8 if lod else 11, caps=False)
+        b.cylinder(vadd(p, vmul(upper_dir, -0.012)), vadd(p, vmul(upper_dir, 0.012)), rad, rad, mat, 9 if lod else 12, caps=False)
     if not lod:
-        for t in (0.34, 0.50, 0.68):
+        for t in (0.30, 0.46, 0.62, 0.74):
             p = vmix(origin, elbow, t)
             lat = vnorm(vcross(upper_dir, (0.0, 0.0, 1.0)))
-            q0 = vadd(p, vadd(vmul(lat, 0.035 * side), (0.0, 0.0, 0.045)))
-            q1 = vadd(p, vadd(vmul(lat, -0.020 * side), (0.0, 0.0, 0.058)))
-            _fold(b, [q0, q1, vadd(q1, (0.0, -0.020, -0.005))], 0.0050, sleeve if t != 0.50 else uniform_dark, 5)
-    # Elbow reinforcement patch and sleeve seam/rank chevrons.
+            q0 = vadd(p, vadd(vmul(lat, 0.036 * side), (0.0, 0.0, 0.046)))
+            q1 = vadd(p, vadd(vmul(lat, -0.020 * side), (0.0, 0.0, 0.060)))
+            _fold(b, [q0, q1, vadd(q1, (0.0, -0.018, -0.005))], 0.0050, sleeve if t != 0.46 else uniform_dark, 5)
+    # Elbow reinforcement patch with seam and elbow-crease folds.
     if lod:
         b.box(vadd(elbow, (-0.020 * side, 0.004, -0.046)), (0.056, 0.078, 0.024), uniform_dark, basis_from_euler(12.0, 0.0, 20.0 * side))
     else:
-        b.box(vadd(elbow, (-0.020 * side, 0.004, -0.046)), (0.056, 0.078, 0.024), uniform_dark, basis_from_euler(12.0, 0.0, 20.0 * side))
-        b.box(vadd(elbow, (-0.028 * side, 0.008, -0.058)), (0.038, 0.056, 0.012), sleeve, basis_from_euler(12.0, 0.0, 20.0 * side))
-    # Sculpted forearm from elbow to wrist: brachioradialis bulge and taper.
+        b.box_beveled(vadd(elbow, (-0.020 * side, 0.004, -0.046)), (0.058, 0.080, 0.025), uniform_dark, 0.006, basis_from_euler(12.0, 0.0, 20.0 * side))
+        b.box(vadd(elbow, (-0.028 * side, 0.008, -0.059)), (0.039, 0.058, 0.012), sleeve, basis_from_euler(12.0, 0.0, 20.0 * side))
+        for oy in (-0.034, 0.034):
+            _fold(b, [vadd(elbow, (-0.050 * side, oy, -0.040)), vadd(elbow, (0.010 * side, oy, -0.058)), vadd(elbow, (0.044 * side, oy, -0.030))], 0.0024, uniform_dark, 4)
+    # Sculpted forearm: brachioradialis bulge and wrist taper.
     fore_dir = vnorm(vsub(wrist, elbow))
     fore_pts = [
-        (elbow, 0.055, 0.054),
-        (vmix(elbow, wrist, 0.18), 0.061, 0.058),
-        (vmix(elbow, wrist, 0.40), 0.058, 0.054),
+        (elbow, 0.056, 0.054),
+        (vmix(elbow, wrist, 0.16), 0.062, 0.058),
+        (vmix(elbow, wrist, 0.32), 0.060, 0.056),
+        (vmix(elbow, wrist, 0.50), 0.055, 0.052),
         (vmix(elbow, wrist, 0.68), 0.050, 0.046),
-        (vmix(elbow, wrist, 0.90), 0.044, 0.041),
-        (wrist, 0.043, 0.040),
+        (vmix(elbow, wrist, 0.84), 0.046, 0.042),
+        (wrist, 0.044, 0.041),
     ]
-    b.sweep(fore_pts, sleeve, 10 if lod else 14, True, True)
-    fore_folds = ((0.16, 0.057, sleeve), (0.36, 0.054, sleeve), (0.58, 0.049, sleeve), (0.78, 0.045, uniform_dark))
-    if lod:
-        fore_folds = (fore_folds[0], fore_folds[3])
+    b.sweep(fore_pts, sleeve, arm_seg, True, True)
+    fore_folds = ((0.14, 0.058, sleeve), (0.30, 0.056, sleeve), (0.46, 0.052, sleeve), (0.62, 0.048, sleeve), (0.78, 0.045, uniform_dark)) if not lod else ((0.16, 0.058, sleeve), (0.56, 0.049, sleeve), (0.78, 0.045, uniform_dark))
     for t, rad, mat in fore_folds:
         p = vmix(elbow, wrist, t)
-        b.cylinder(vadd(p, vmul(fore_dir, -0.010)), vadd(p, vmul(fore_dir, 0.010)), rad, rad, mat, 8 if lod else 11, caps=False)
+        b.cylinder(vadd(p, vmul(fore_dir, -0.010)), vadd(p, vmul(fore_dir, 0.010)), rad, rad, mat, 9 if lod else 12, caps=False)
     if not lod:
-        for t in (0.30, 0.52):
+        for t in (0.26, 0.44, 0.62):
             p = vmix(elbow, wrist, t)
             lat = vnorm(vcross(fore_dir, (0.0, 0.0, 1.0)))
-            _fold(b, [vadd(p, vmul(lat, 0.025)), vadd(p, vadd(vmul(lat, -0.018), vmul(fore_dir, 0.010))), vadd(p, vmul(lat, -0.040))], 0.0046, sleeve, 5)
-    # Cuff, leather strap, wrist watch and sleeve patch.
+            _fold(b, [vadd(p, vmul(lat, 0.026)), vadd(p, vadd(vmul(lat, -0.018), vmul(fore_dir, 0.010))), vadd(p, vmul(lat, -0.042))], 0.0046, sleeve, 5)
+    # Cuff, folded edge, leather strap with buckle, wrist watch and sleeve patch.
     b.sweep(
         [
-            (vmix(wrist, elbow, 0.10), 0.045, 0.043),
-            (vmix(wrist, elbow, 0.28), 0.047, 0.045),
+            (vmix(wrist, elbow, 0.12), 0.046, 0.044),
+            (vmix(wrist, elbow, 0.24), 0.049, 0.047),
+            (vmix(wrist, elbow, 0.34), 0.048, 0.046),
             (wrist, 0.045, 0.043),
         ],
         uniform_dark,
-        9 if lod else 13,
+        10 if lod else 14,
         True,
         True,
     )
-    b.cylinder(vmix(wrist, elbow, 0.10), vmix(wrist, elbow, 0.20), 0.049, 0.049, "leather_dark", 8 if lod else 11, caps=False)
+    b.cylinder(vmix(wrist, elbow, 0.12), vmix(wrist, elbow, 0.22), 0.050, 0.050, "leather_dark", 9 if lod else 12, caps=False)
     if not lod:
-        wc = vadd(vmix(wrist, elbow, 0.16), vadd(vmul(vnorm(vcross(fore_dir, (0.0, 1.0, 0.0))), 0.042), (0.0, 0.0, 0.0)))
-        b.cylinder(wc, vadd(wc, vmul(fore_dir, 0.004)), 0.020, 0.019, "steel_dark", 9)
-        b.cylinder(vadd(wc, vmul(fore_dir, 0.003)), vadd(wc, vmul(fore_dir, 0.007)), 0.016, 0.015, "steel", 9)
+        wc = vadd(vmix(wrist, elbow, 0.17), vadd(vmul(vnorm(vcross(fore_dir, (0.0, 1.0, 0.0))), 0.043), (0.0, 0.0, 0.0)))
+        b.cylinder(wc, vadd(wc, vmul(fore_dir, 0.004)), 0.021, 0.019, "steel_dark", 10)
+        b.cylinder(vadd(wc, vmul(fore_dir, 0.003)), vadd(wc, vmul(fore_dir, 0.007)), 0.016, 0.015, "steel", 10)
+        b.box(vadd(wc, vmul(fore_dir, 0.009)), (0.003, 0.002, 0.018), "charred", basis_from_euler(0.0, 0.0, 0.0))
+        b.box(vadd(vmix(wrist, elbow, 0.18), vmul(norm_from_axis(fore_dir), 0.046)), (0.016, 0.022, 0.016), "brass", basis_from_euler(0.0, 0.0, 0.0))
     patch_mat = "cloth_olive" if style == "ally" else "gear_dark"
     patch_p = vmix(origin, elbow, 0.68)
-    b.box(vadd(patch_p, (0.048 * side, 0.0, 0.030)), (0.018, 0.048, 0.038), "gear_dark")
+    b.box(vadd(patch_p, (0.048 * side, 0.0, 0.030)), (0.019, 0.050, 0.040), "gear_dark")
     for k in range(2 if not lod else 1):
         b.box(vadd(patch_p, (0.056 * side, 0.014 - k * 0.026, 0.030)), (0.010, 0.012, 0.034), patch_mat)
+    if not lod:
+        _fold(b, [vadd(patch_p, (0.056 * side, 0.032, 0.012)), vadd(patch_p, (0.060 * side, 0.000, 0.011)), vadd(patch_p, (0.056 * side, -0.032, 0.012))], 0.0040, "leather_dark", 4)
+        # Shoulder sleeve seam and rank chevron.
+        _fold(b, [(0.072 * side, 0.030, -0.010), (0.084 * side, -0.010, -0.006), (0.076 * side, -0.060, 0.004)], 0.0036, uniform_dark, 4)
     # Gloved hand gripping or supporting the weapon.
     if side > 0.0:
         forward = vnorm((-0.20, 0.34, 0.92))
@@ -2449,8 +2956,11 @@ def _build_arm(b: ObjBuilder, side: float, sleeve: str, uniform_dark: str, glove
         thumb = -1.0
         curl = (0.22, 0.76, 1.22)
     _add_hand(b, wrist, hand, forward, palm_normal, thumb, glove, uniform_dark, curl, 1.0, 0.062, lod)
-    # Small brass glove snap on the gauntlet.
     b.ellipsoid(vadd(vmix(wrist, hand, 0.20), (0.032 * side, 0.014, 0.0)), (0.010, 0.010, 0.007), "brass", 6, 4)
+
+
+def norm_from_axis(axis: Vec3) -> Vec3:
+    return vnorm(vcross(axis, (0.0, 0.0, 1.0)))
 
 
 def _prop_crate(b: ObjBuilder) -> None:

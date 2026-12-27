@@ -383,8 +383,8 @@ func test_material_recipes_cover_character_materials_and_wetness():
 		if tex_key != "":
 			assert_true(ResourceLoader.exists(TEXTURE_DIR + tex_key + ".png"), "recipe texture missing for %s" % mat_name)
 		if mat_name == "skin":
-			assert_eq(tex_key, "", "skin should stay untextured and matte")
-			assert_less(float(recipe.get("rough", 1.0)), 0.75)
+			assert_eq(tex_key, "char_skin", "skin should bind the dedicated character skin detail set")
+			assert_less(float(recipe.get("rough", 1.0)), 0.85)
 	var raw_mesh: Mesh = mission._model_mesh("enemy_torso")
 	assert_is_not_null(raw_mesh)
 	if raw_mesh != null:

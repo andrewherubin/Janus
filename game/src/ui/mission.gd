@@ -1554,15 +1554,21 @@ func _material_recipe(mat_name: String) -> Dictionary:
 		"straw", "straw_dark":
 			return {"tex": "fabric", "rough": 0.95, "metal": 0.0, "normal": 0.55, "uv": 1.5, "wet": 0.05}
 		"uniform_ally", "uniform_ally_dark", "uniform_enemy", "uniform_enemy_dark", "uniform_officer", "sleeve_ally", "sleeve_enemy":
-			return {"tex": "fabric", "rough": 0.92, "metal": 0.0, "normal": 0.65, "uv": 1.35, "wet": 0.05}
+			return {"tex": "char_wool", "rough": 0.92, "metal": 0.0, "normal": 0.85, "uv": 3.6, "wet": 0.10}
+		"cloth_olive", "cloth_red":
+			return {"tex": "char_wool", "rough": 0.93, "metal": 0.0, "normal": 0.70, "uv": 4.4, "wet": 0.08}
 		"helmet_ally", "helmet_enemy", "helmet_rim":
-			return {"tex": "metal", "rough": 0.68, "metal": 0.26, "normal": 0.7, "uv": 1.6, "wet": 0.06}
+			return {"tex": "char_helmet_paint", "rough": 0.78, "metal": 0.35, "normal": 0.75, "uv": 3.2, "wet": 0.10}
 		"skin", "skin_dark":
-			return {"tex": "", "rough": 0.62, "metal": 0.0, "normal": 0.0, "uv": 1.0, "wet": 0.0}
+			return {"tex": "char_skin", "rough": 0.72, "metal": 0.0, "normal": 0.55, "uv": 3.0, "wet": 0.0}
 		"leather", "leather_dark", "glove", "glove_enemy":
-			return {"tex": "fabric", "rough": 0.78, "metal": 0.0, "normal": 0.45, "uv": 1.2, "wet": 0.04}
-		"sandbag", "sandbag_dark", "canvas", "canvas_dark", "cloth_red", "cloth_olive", "cloth_white", "gear", "gear_dark":
+			return {"tex": "char_leather", "rough": 0.74, "metal": 0.0, "normal": 0.9, "uv": 4.0, "wet": 0.06}
+		"sandbag", "sandbag_dark":
 			return {"tex": "fabric", "rough": 0.90, "metal": 0.0, "normal": 0.55, "uv": 1.0, "wet": 0.05}
+		"canvas", "canvas_dark", "gear", "gear_dark":
+			return {"tex": "char_canvas", "rough": 0.94, "metal": 0.0, "normal": 0.9, "uv": 4.0, "wet": 0.08}
+		"cloth_white":
+			return {"tex": "", "rough": 0.48, "metal": 0.0, "normal": 0.0, "uv": 1.0, "wet": 0.0}
 		"earth", "earth_dark":
 			return {"tex": "ground_mud", "rough": 0.95, "metal": 0.0, "normal": 0.85, "uv": 1.0, "wet": 0.14}
 		"charred":
@@ -1629,7 +1635,12 @@ func _prepared_model_mesh(model_name: String) -> Mesh:
 		for i in range(prepared.get_surface_count()):
 			var embedded = prepared.surface_get_material(i)
 			if embedded is StandardMaterial3D:
-				var world_mat := _world_material(embedded as StandardMaterial3D)
+				var src_mat := embedded as StandardMaterial3D
+				var world_mat: StandardMaterial3D
+				if CharacterMaterialLibrary.is_character_model(model_name):
+					world_mat = CharacterMaterialLibrary.material_from_source(src_mat, _weather_wetness())
+				else:
+					world_mat = _world_material(src_mat)
 				if world_mat != null:
 					prepared.surface_set_material(i, world_mat)
 	_prepared_mesh_cache[model_name] = prepared
@@ -5836,26 +5847,10 @@ func _apply_appearance_material_overrides(mi: MeshInstance3D, merc: MercenaryDat
 		var tint: Variant = _appearance_tint_for_material(str(source.resource_name), merc)
 		if tint == null:
 			continue
-		var recipe := _material_recipe(str(source.resource_name))
-		var override_mat := StandardMaterial3D.new()
-		override_mat.resource_name = str(source.resource_name)
-		override_mat.albedo_color = tint
-		override_mat.roughness = float(recipe.get("rough", maxf(0.55, source.roughness)))
-		override_mat.metallic = float(recipe.get("metal", source.metallic))
+		var override_mat := CharacterMaterialLibrary.material_from_source(source, 0.0, tint)
+		if override_mat == null:
+			continue
 		override_mat.metallic_specular = 0.42
-		var tex_key := str(recipe.get("tex", ""))
-		if tex_key != "":
-			var cloth_tex := _load_texture(tex_key)
-			if cloth_tex != null:
-				override_mat.albedo_texture = cloth_tex
-				var uv_factor := float(recipe.get("uv", 1.0))
-				override_mat.uv1_scale = Vector3(uv_factor, uv_factor, 1.0)
-				override_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-				var normal_tex := _load_texture(tex_key + "_n")
-				if normal_tex != null:
-					override_mat.normal_enabled = true
-					override_mat.normal_texture = normal_tex
-					override_mat.normal_scale = float(recipe.get("normal", 0.6))
 		_merc_style_materials.append(override_mat)
 		mi.set_surface_override_material(surface_index, override_mat)
 

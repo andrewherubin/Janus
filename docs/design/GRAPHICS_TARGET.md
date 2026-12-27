@@ -342,49 +342,80 @@ falling back cleanly when a shader or texture is absent.
 
 ## Character Realism Pass (2026-12-26)
 
-The procedural character set was rebuilt from primitive-looking mannequins into
-anatomically layered, grounded WWII soldiers while preserving the modular
-contract used by the mission rig and 3D preview.
+The procedural character set was rebuilt in two passes: first from primitive
+mannequins to modular anatomical soldiers, then a PUBG-level grounded realism
+escalation focused on what reads at showroom and in-mission distance rather than
+microscopic sculpt density or AAA/offline-render parity.
 
 - **Coverage:** 9 modular parts (`ally_torso`, `ally_leg`, `ally_arm_l/r`,
   `enemy_torso`, `enemy_leg`, `enemy_arm_l/r`, `officer_torso`), 3 composed
   full soldiers (`soldier_ally/enemy/officer`), and 5 first-person view
-  arms/weapons (`view_*`).
-- **Anatomy/silhouette:** smooth `loft`/`sweep` surfaces replace box-beam
-  torsos/limbs; cranium, jaw, chin, cheekbones, brow ridge, nose, lips, eyes,
-  ears and neck with style-varied facial structure; deltoid/bicep/forearm
-  taper, elbow/cuff/sleeve folds and watch; articulated gloved hands with
-  palms, back-of-hand leather guards, thumbs and three-segment fingers curled
-  around grips/forend; thigh/knee/calf trouser taper; boots with welted soles,
-  heels, toe caps, laces/eyelets and ankle straps.
-- **Uniform/gear:** tunic collars, lapels, placket, buttons, chest/hip pockets
-  and flaps, belt/buckle/keepers, ammunition pouches, Y-straps/suspenders,
-  chest bandolier/rank patches; allied Brodie helmet (wide brim, rim band,
-  net/scrim, chinstrap), enemy Stahlhelm (flared skirt, visor lip, lugs,
-  net/canvas strips, chinstrap), officer peaked cap (band, crown, leather
-  visor, piping, gold cord, badge/cockade); packs/bedroll/mess tin, canteen,
-  bread/gas-mask bags, entrenching tool, bayonet/scabbard, grenades, officer
-  map case/rolled documents, binoculars and holster; allied puttees vs enemy
-  tall leather jackboots.
+  arms/weapons (`view_*`), plus the 5 world weapon models.
+- **Anatomy/silhouette:** smooth `loft`/`sweep` surfaces for shoulder/clavicle/
+  chest/waist/hip taper, deltoid/bicep/tricep/forearm shaping, sculpted thigh/
+  knee/calf trousers and boots; simplified but readable heads with cranium, jaw,
+  chin, cheekbones, brow ridge, recessed eye sockets, sclera/iris/pupil eyes,
+  upper/lower eyelids, brows, nose bridge/tip/wings/nostrils, philtrum, lips,
+  jawline and textured hair/sideburns; ears with helix/antihelix/concha/tragus/
+  lobe; neck with sternocleidomastoid and throat; style-varied ally/enemy/
+  officer faces.
+- **Hands/arms:** layered gauntlet cuffs with rolled edges/straps/buckles/
+  rivets; palm/thenar/hypothenar/knuckle pads and back-of-hand leather guards;
+  four three-segment fingers with knuckle joints, rounded tips and leather tip
+  guards plus an articulated opposing thumb gripping the weapon; sleeve folds,
+  elbow reinforcement patches, cuffs, watches and sleeve/rank patches.
+- **Uniform/gear:** tunic collars/rolled edges/lapels/collar tabs/placket/
+  buttons/chest-and-hip pockets with pleats/flaps/stitching, belt/keepers/
+  frame-buckle/prong, 4-6 ammunition pouches, Y-straps/adjusters/D-ring cross
+  strap, enlisted packs/bedroll/straps/mess tin/gas-mask bag/canteen/entrenching
+  tool/bayonet/grenades/bandolier with cartridge loops, officer map case/rolled
+  documents/binoculars/holster/Sam-Browne cross strap/marker flags; Brodie
+  helmet with wide brim/rolled rim/rivets/cloth band/netted scrim/chinstrap,
+  Stahlhelm with flared skirt/visor lip/lugs/rivets/net/foliage strips, officer
+  peaked cap with band/flared crown/red piping/leather visor/cord/buttons/
+  wreath-and-cockade badge; allied puttees with wrapped cords/binding straps vs
+  enemy tall leather jackboots with shaft creases/straps/buckles; welted boots
+  with layered soles/heel blocks/tread lugs/welt stitch/toe caps/laces/eyelets.
+- **Materials/textures:** dedicated controllable character PBR sets
+  (`char_skin`, `char_wool`, `char_leather`, `char_canvas`,
+  `char_helmet_paint`, `char_weapon_wood`, `char_weapon_steel`) at 512px
+  (skin/wool/leather/helmet) and 256px (canvas/weapon wood/steel) with tileable
+  albedo, tangent-space normal `_n`, grayscale roughness `_r`, ambient occlusion
+  `_ao`, and metallic `_m` for painted steel/armor + weapon steel (30 PNGs,
+  ~5.2 MB). `CharacterMaterialLibrary` binds albedo/normal/roughness/AO/metallic
+  maps, UV scale, wetness darkening/gloss and palette tint overrides, falling
+  back to source colors/roughness if textures are missing.
+- **Presentation/wiring:** `MercenaryModelPreview` applies the character
+  material library to every modular/weapon surface, preserves identity palette/
+  skin/helmet color overrides, and uses a neutral showroom back wall/floor,
+  layered key/fill/face-fill/warm-and-cool rim lights, subtle glow/SSAO/
+  filmic tonemap, contact shadows, refined pedestal and tighter full-body
+  camera framing. Mission `_prepared_model_mesh` routes character/weapon models
+  through `CharacterMaterialLibrary` (world props stay on world recipes), and
+  mercenary appearance overrides retain PBR textures while keeping exact
+  identity color tints.
 - **Compatibility:** model names/registry order, native ~1.70 m scale,
   feet-on-ground origin, humanoid +Z facing, torso/leg/arm attachment origins,
-  all existing embedded material names (no new material names), primitive
-  preview/mission fallbacks and deterministic stdlib-only output / `--check`.
-- **Budgets:** 54-model set 218,290 triangles / 16,412,549 bytes (~16.4 MB)
-  against 300k-triangle / 20 MB caps; character assets 87,840 triangles /
-  ~6.9 MB; composed full soldiers use a same-silhouette LOD path (10.5k-11.2k
-  triangles, 825-872 KB per OBJ) and remain under the 1.2 MB per-OBJ cap.
-- **Verification:** `test_build_3d_assets.py` (16 tests) and
-  `tests/unit/model_assets_test.gd` (24-file/214-test GDScript suite) guard
-  anatomy detail counts, facial/headgear extents, boot/leg proportions,
-  glove/finger geometry, arm grip poses, full-figure material variety and
-  anti-blockout budgets; clean `godot --headless --path . --import --quit`
-  imports all 54 OBJs (54 `.obj.import`, 0 `valid=false`, 0 import errors).
+  all existing embedded material names, primitive preview/mission fallbacks and
+  deterministic stdlib-only output / `--check` are preserved.
+- **Budgets:** 54-model set 288,562 triangles / 21,865,466 bytes (~20.85 MB)
+  against 340k-triangle / 24 MB caps and a 1.5 MB per-OBJ cap; character assets
+  (17 modular/full/view models) 158,088 triangles / ~11.76 MB; full soldiers use
+  a same-silhouette LOD path (~15.0k-15.7k triangles, ~1.12-1.22 MB per OBJ)
+  and modular parts stay practical (~4.2k-16.5k triangles per part).
+- **Verification:** `test_build_3d_assets.py` (17 tests), `test_build_textures.py`
+  (14 tests), `character_materials_test.gd` (3 tests), updated
+  `mercenary_model_preview_test.gd`/`model_assets_test.gd`/
+  `mission_realism_test.gd`/`mission_graphics_test.gd`, clean
+  `godot --headless --path . --import --quit` importing all 54 OBJs + all
+  textures/character sets, and local Forward+ GPU render probes of the showroom
+  preview.
 - **Remaining limits:** procedural mid-poly geometry without skeletal rigs,
-  weight painting, cloth/hair/skin shaders beyond existing material recipes,
-  scanned likenesses or facial blendshapes; non-character assets were not
-  changed by this pass; manual GPU visual QA on reference hardware remains
-  pending.
+  weight painting, cloth/hair/skin shaders beyond generated PBR maps, scanned
+  likenesses or facial blendshapes; faces/hands are believable game-scale
+  sculpts rather than AAA hero close-ups; test-only local Forward+ showroom
+  probes are not a substitute for manual GPU visual QA on reference hardware at
+  gameplay resolutions.
 
 ## Grounded Texture and PBR Realism Pass (2026-12-26)
 
@@ -508,8 +539,15 @@ Automated structural/behavioural checks:
   regression guards and full-figure anti-blockout checks.
 - `game/tests/unit/tools/test_build_3d_assets.py`: deterministic generator
   registry/material/palette/UV/orientation checks, loft/sweep/lathe/ring/rock
-  topology, character anatomy/uniform/silhouette guards, 300k-triangle / 20 MB
-  total budgets and committed-asset `--check` sync.
+  topology, character anatomy/uniform/silhouette guards, 340k-triangle / 24 MB
+  total + 1.5 MB per-OBJ budgets and committed-asset `--check` sync.
+- `game/tests/unit/tools/test_build_textures.py`: 85 PNGs including 7 character
+  PBR sets (30 maps) with albedo/normal/roughness/AO/metallic variation, sizes,
+  seamless tiling, determinism and committed `--check` sync.
+- `tests/unit/character_materials_test.gd`: character material recipe coverage,
+  `char_*` texture import/companion map binding, PBR map wiring in preview and
+  mission prepared meshes, character-vs-world weapon texture routing, and exact
+  identity tint preservation.
 - `tests/unit/map_site_layout_test.gd`: shared 1 km map/4-site loading,
   per-mission distinct site/insertion/objective/extraction/weather/enemy
   layout, runtime spawn/objective/extraction/enemy placement, partial/legacy

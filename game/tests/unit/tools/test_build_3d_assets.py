@@ -310,23 +310,23 @@ def test_detailed_models_meet_triangle_detail_budgets():
         "mg_browning": 2500,
         "shotgun_12ga": 1500,
         "rifle_30cal": 1500,
-        "view_rifle_m24": 3300,
-        "view_pistol_1911": 3000,
-        "view_mg_browning": 5000,
-        "view_shotgun_12ga": 3800,
-        "view_rifle_30cal": 3800,
-        "ally_torso": 6500,
-        "ally_leg": 2100,
-        "ally_arm_l": 1600,
-        "ally_arm_r": 1600,
-        "enemy_torso": 6500,
-        "enemy_leg": 2100,
-        "enemy_arm_l": 1600,
-        "enemy_arm_r": 1600,
-        "officer_torso": 6000,
-        "soldier_ally": 10000,
-        "soldier_enemy": 10000,
-        "soldier_officer": 10000,
+        "view_rifle_m24": 6200,
+        "view_pistol_1911": 6000,
+        "view_mg_browning": 8200,
+        "view_shotgun_12ga": 6800,
+        "view_rifle_30cal": 6800,
+        "ally_torso": 14500,
+        "ally_leg": 4300,
+        "ally_arm_l": 3700,
+        "ally_arm_r": 3700,
+        "enemy_torso": 14500,
+        "enemy_leg": 4300,
+        "enemy_arm_l": 3700,
+        "enemy_arm_r": 3700,
+        "officer_torso": 12500,
+        "soldier_ally": 13000,
+        "soldier_enemy": 13000,
+        "soldier_officer": 13000,
         "crate": 1300,
         "sandbag": 2500,
         "barrel": 1800,
@@ -371,10 +371,10 @@ def test_detailed_models_meet_triangle_detail_budgets():
             assert tris >= minimums[name], f"{name} lost detail: {tris} tris < {minimums[name]}"
         obj_text, mtl_text = _render_model(name)
         total_bytes += len(obj_text) + len(mtl_text)
-        assert len(obj_text) < 1_200_000, f"{name} OBJ is unreasonably large"
+        assert len(obj_text) < 1_500_000, f"{name} OBJ is unreasonably large"
     # Keep the deterministic set within a sane runtime/import budget.
-    assert total_tris <= 300_000, f"triangle budget exceeded: {total_tris}"
-    assert total_bytes <= 20_000_000, f"asset byte budget exceeded: {total_bytes}"
+    assert total_tris <= 340_000, f"triangle budget exceeded: {total_tris}"
+    assert total_bytes <= 24_000_000, f"asset byte budget exceeded: {total_bytes}"
 
 
 def test_models_keep_orientation_and_origin_conventions():
@@ -515,9 +515,9 @@ def test_character_models_have_realistic_anatomy_and_uniform_detail():
         present = set(built.tris.keys())
         assert mats.issubset(present), f"{name} torso missing {sorted(mats - present)}"
         assert len(present) >= 14, f"{name} torso lost layered material variety: {len(present)}"
-        assert sum(len(v) for v in built.tris.values()) >= 6000, f"{name} torso lost detail"
+        assert sum(len(v) for v in built.tris.values()) >= 12500, f"{name} torso lost detail"
         skin = built.tris["skin"]
-        assert len(skin) >= 800, f"{name} head/face lost anatomical detail"
+        assert len(skin) >= 1400, f"{name} head/face lost anatomical detail"
         xs, ys, zs = [], [], []
         for tri in skin:
             for pos, _n in tri:
@@ -548,7 +548,7 @@ def test_character_models_have_realistic_anatomy_and_uniform_detail():
         leg = _build_model(leg_name)
         present = set(leg.tris.keys())
         assert {uniform_mat, dark_mat, "leather", "leather_dark", "brass", "canvas_dark"}.issubset(present)
-        assert sum(len(v) for v in leg.tris.values()) >= 2300
+        assert sum(len(v) for v in leg.tris.values()) >= 4200
         xs, ys, zs = [], [], []
         for tris in leg.tris.values():
             for tri in tris:
@@ -571,10 +571,10 @@ def test_character_models_have_realistic_anatomy_and_uniform_detail():
         arm = _build_model(arm_name)
         present = set(arm.tris.keys())
         assert {sleeve_mat, glove_mat, dark_mat, "leather_dark", "brass"}.issubset(present)
-        assert len(arm.tris[glove_mat]) >= 350, f"{arm_name} gloved hand/fingers lost detail"
-        assert len(arm.tris[sleeve_mat]) >= 700, f"{arm_name} sleeve lost anatomical folds"
-        assert len(arm.tris["leather_dark"]) >= 120, f"{arm_name} glove guard/cuff detail lost"
-        assert sum(len(v) for v in arm.tris.values()) >= 1800
+        assert len(arm.tris[glove_mat]) >= 900, f"{arm_name} gloved hand/fingers lost detail"
+        assert len(arm.tris[sleeve_mat]) >= 1100, f"{arm_name} sleeve lost anatomical folds"
+        assert len(arm.tris["leather_dark"]) >= 400, f"{arm_name} glove guard/cuff detail lost"
+        assert sum(len(v) for v in arm.tris.values()) >= 3600
         _b, _t, xs, ys, zs = _model_geometry(arm_name)
         assert ys[1] >= 0.05 and ys[0] >= -0.4
     arm_l_zs = _model_geometry("ally_arm_l")[4]
@@ -587,9 +587,9 @@ def test_character_models_have_realistic_anatomy_and_uniform_detail():
         view = _build_model(view_name)
         mats = set(view.tris.keys())
         assert {"sleeve_ally", "glove", "uniform_ally_dark", "leather_dark", "steel"}.issubset(mats)
-        assert len(view.tris["glove"]) >= 800, f"{view_name} lost articulated gloved hands"
-        assert len(view.tris["sleeve_ally"]) >= 500, f"{view_name} lost folded sleeves"
-        assert len(view.tris["leather_dark"]) >= 300, f"{view_name} lost glove/cuff leather detail"
+        assert len(view.tris["glove"]) >= 1800, f"{view_name} lost articulated gloved hands"
+        assert len(view.tris["sleeve_ally"]) >= 900, f"{view_name} lost folded sleeves"
+        assert len(view.tris["leather_dark"]) >= 800, f"{view_name} lost glove/cuff leather detail"
 
 
 def test_character_full_figures_and_material_identity_guard_against_blockouts():
@@ -602,8 +602,8 @@ def test_character_full_figures_and_material_identity_guard_against_blockouts():
         built = _build_model(name)
         present = set(built.tris.keys())
         assert set(mats).issubset(present), f"{name} missing {sorted(set(mats) - present)}"
-        assert sum(len(v) for v in built.tris.values()) >= 10000
-        assert len(present) >= 20, f"{name} lost detail material variety"
+        assert sum(len(v) for v in built.tris.values()) >= 13000
+        assert len(present) >= 22, f"{name} lost detail material variety"
         # All three archetypes keep distinct headgear/gear combinations.
     ally_mats = set(_build_model("soldier_ally").tris.keys())
     enemy_mats = set(_build_model("soldier_enemy").tris.keys())
@@ -620,3 +620,51 @@ def test_generation_is_deterministic_for_individual_models():
         first = assets.render_obj(builder())
         second = assets.render_obj(builder())
         assert first == second, f"{name} generation is not deterministic"
+
+
+def test_character_faces_hands_headgear_and_boots_are_sculpted_not_blockouts():
+    torsos = {name: _build_model(name) for name in ("ally_torso", "enemy_torso", "officer_torso")}
+    for name, built in torsos.items():
+        counts = {mat: len(tris) for mat, tris in built.tris.items()}
+        assert counts["skin"] >= 2000, f"{name} lost sculpted head/neck detail"
+        assert counts["skin_dark"] >= 500, f"{name} lost facial shading/eye-socket/lip detail"
+        assert counts["cloth_white"] >= 150, f"{name} lost eyeball sclera/collar detail"
+        assert counts["steel_dark"] >= 250, f"{name} lost iris/buckle/detail geometry"
+        assert counts["charred"] >= 500, f"{name} lost brows/hair/facial feature geometry"
+        skin_x, skin_y, skin_z = _material_bounds(built, "skin")
+        assert skin_x[1] - skin_x[0] <= 0.23, f"{name} head is too wide"
+        assert skin_y[0] >= 0.42 and skin_y[1] >= 0.75, f"{name} neck/head height drifted"
+        assert skin_z[1] >= 0.125, f"{name} face lacks a projecting sculpted nose/brow"
+        assert counts["leather"] >= 500 and counts["leather_dark"] >= 500, f"{name} lost headgear/straps/leather detail"
+    ally, enemy, officer = torsos["ally_torso"], torsos["enemy_torso"], torsos["officer_torso"]
+    assert len(ally.tris["gear_dark"]) >= 1200, "allied Brodie net/scrim/webbing lost detail"
+    assert len(ally.tris["canvas_dark"]) >= 300, "allied pack/scrim/net cloth lost detail"
+    assert len(enemy.tris["gear_dark"]) >= 1200, "enemy Stahlhelm net/webbing lost detail"
+    assert len(enemy.tris["canvas_dark"]) >= 300, "enemy pack/scrim cloth lost detail"
+    assert len(officer.tris["cloth_red"]) >= 150, "officer cap piping/wreath lost geometry"
+    assert len(officer.tris["cloth_white"]) >= 300, "officer cockade/collar/gloves detail lost"
+    assert len(officer.tris["leather_dark"]) >= 800, "officer visor/map case/belt leather lost detail"
+    for arm_name, glove_mat in (
+        ("ally_arm_l", "glove"), ("ally_arm_r", "glove"),
+        ("enemy_arm_l", "glove_enemy"), ("enemy_arm_r", "glove_enemy"),
+    ):
+        arm = _build_model(arm_name)
+        assert len(arm.tris[glove_mat]) >= 1200, f"{arm_name} lost articulated fingers/knuckle geometry"
+        assert len(arm.tris["leather_dark"]) >= 500, f"{arm_name} lost cuff/guard/fingertip leather detail"
+        assert len(arm.tris.get("leather", []) + arm.tris["leather_dark"]) >= 500
+    for view_name in ("view_rifle_m24", "view_pistol_1911", "view_mg_browning", "view_shotgun_12ga", "view_rifle_30cal"):
+        view = _build_model(view_name)
+        assert len(view.tris["glove"]) >= 2500, f"{view_name} lost high-detail view hands"
+        assert len(view.tris["leather_dark"]) >= 1000, f"{view_name} lost view glove/cuff leather detail"
+    ally_leg, enemy_leg = _build_model("ally_leg"), _build_model("enemy_leg")
+    for leg_name, leg in (("ally_leg", ally_leg), ("enemy_leg", enemy_leg)):
+        assert sum(len(v) for v in leg.tris.values()) >= 4500, f"{leg_name} lost trouser/boot detail"
+        assert len(leg.tris["leather_dark"]) >= 500
+        assert len(leg.tris["brass"]) >= 150, f"{leg_name} lost buckles/eyelets"
+    assert len(enemy_leg.tris["leather"]) >= 1000 and len(enemy_leg.tris["leather"]) > len(ally_leg.tris["leather"])
+    assert len(ally_leg.tris["uniform_ally_dark"]) > len(enemy_leg.tris["uniform_enemy_dark"])
+    for soldier_name in ("soldier_ally", "soldier_enemy", "soldier_officer"):
+        soldier = _build_model(soldier_name)
+        assert sum(len(v) for v in soldier.tris.values()) >= 13000
+        assert len(soldier.tris["skin"]) >= 900
+        assert len(soldier.tris.get("glove", []) + soldier.tris.get("glove_enemy", [])) >= 1400

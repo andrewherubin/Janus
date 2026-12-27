@@ -75,44 +75,78 @@ func ensure_built() -> void:
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.050, 0.064, 0.056, 1.0)
+	env.background_color = Color(0.042, 0.050, 0.044, 1.0)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.58, 0.64, 0.58, 1.0)
+	env.ambient_light_color = Color(0.50, 0.57, 0.54, 1.0)
 	env.ambient_light_energy = 0.68
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.04
+	env.tonemap_exposure = 1.08
+	env.tonemap_white = 1.35
+	env.glow_enabled = true
+	env.glow_intensity = 0.22
+	env.glow_bloom = 0.04
+	env.glow_hdr_threshold = 1.15
+	env.ssao_enabled = not compact
+	env.ssao_radius = 0.45
+	env.ssao_intensity = 1.35
+	env.ssao_power = 1.4
 	_environment = WorldEnvironment.new()
 	_environment.name = "PreviewEnvironment"
 	_environment.environment = env
 	_viewport.add_child(_environment)
 
+	_build_showroom_backdrop()
+
 	var key := DirectionalLight3D.new()
 	key.name = "KeyLight"
-	key.light_color = Color(1.0, 0.94, 0.82, 1.0)
-	key.light_energy = 1.55
-	key.rotation_degrees = Vector3(-38.0, -32.0, 0.0)
+	key.light_color = Color(1.0, 0.94, 0.84, 1.0)
+	key.light_energy = 1.65
+	key.rotation_degrees = Vector3(-42.0, -34.0, 0.0)
 	key.shadow_enabled = not compact
-	key.directional_shadow_max_distance = 8.0
+	key.directional_shadow_max_distance = 6.0
+	key.shadow_blur = 2.0
 	_viewport.add_child(key)
 	_lights.append(key)
 
 	var fill := OmniLight3D.new()
 	fill.name = "FillLight"
-	fill.position = Vector3(1.6, 1.15, 2.2)
-	fill.light_color = Color(0.58, 0.74, 0.95, 1.0)
-	fill.light_energy = 1.25
-	fill.omni_range = 7.0
+	fill.position = Vector3(1.55, 1.05, 2.05)
+	fill.light_color = Color(0.62, 0.75, 0.92, 1.0)
+	fill.light_energy = 0.95
+	fill.omni_range = 6.5
+	fill.omni_attenuation = 1.35
 	_viewport.add_child(fill)
 	_lights.append(fill)
 
 	var rim := OmniLight3D.new()
 	rim.name = "RimLight"
-	rim.position = Vector3(-1.5, 1.5, -1.6)
-	rim.light_color = Color(0.95, 0.82, 0.55, 1.0)
-	rim.light_energy = 1.45
-	rim.omni_range = 6.0
+	rim.position = Vector3(-1.30, 1.35, -1.15)
+	rim.light_color = Color(0.98, 0.84, 0.58, 1.0)
+	rim.light_energy = 1.75
+	rim.omni_range = 5.5
+	rim.omni_attenuation = 1.2
 	_viewport.add_child(rim)
 	_lights.append(rim)
+
+	var face_fill := OmniLight3D.new()
+	face_fill.name = "FaceFillLight"
+	face_fill.position = Vector3(-0.45, 0.75, 2.65)
+	face_fill.light_color = Color(0.86, 0.90, 0.94, 1.0)
+	face_fill.light_energy = 0.42
+	face_fill.omni_range = 4.5
+	face_fill.omni_attenuation = 1.5
+	_viewport.add_child(face_fill)
+	_lights.append(face_fill)
+
+	var rim_cool := OmniLight3D.new()
+	rim_cool.name = "RimFillLight"
+	rim_cool.position = Vector3(1.20, 1.15, -1.25)
+	rim_cool.light_color = Color(0.58, 0.72, 0.88, 1.0)
+	rim_cool.light_energy = 0.65
+	rim_cool.omni_range = 5.0
+	rim_cool.omni_attenuation = 1.3
+	_viewport.add_child(rim_cool)
+	_lights.append(rim_cool)
 
 	_stage = Node3D.new()
 	_stage.name = "Stage"
@@ -121,10 +155,11 @@ func ensure_built() -> void:
 
 	_camera = Camera3D.new()
 	_camera.name = "PreviewCamera"
-	_camera.fov = 30.0
+	_camera.fov = 29.0
 	_camera.near = 0.05
 	_camera.far = 30.0
-	_camera.position = Vector3(0.0, 0.0, 3.85)
+	_camera.position = Vector3(0.0, 0.025, 3.62)
+	_camera.rotation_degrees = Vector3(-0.6, 0.0, 0.0)
 	_viewport.add_child(_camera)
 	_camera.current = true
 
@@ -157,6 +192,36 @@ func ensure_built() -> void:
 		add_child(_hint)
 
 
+func _build_showroom_backdrop() -> void:
+	var backdrop := MeshInstance3D.new()
+	backdrop.name = "ShowroomBackdrop"
+	var wall_mesh := QuadMesh.new()
+	wall_mesh.size = Vector2(8.5, 5.2)
+	backdrop.mesh = wall_mesh
+	backdrop.position = Vector3(0.0, 0.65, -1.65)
+	var wall_mat := StandardMaterial3D.new()
+	wall_mat.albedo_color = Color(0.105, 0.122, 0.110, 1.0)
+	wall_mat.roughness = 0.96
+	wall_mat.metallic = 0.0
+	backdrop.material_override = wall_mat
+	backdrop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_viewport.add_child(backdrop)
+
+	var floor_plane := MeshInstance3D.new()
+	floor_plane.name = "ShowroomFloor"
+	var plane_mesh := PlaneMesh.new()
+	plane_mesh.size = Vector2(9.0, 9.0)
+	floor_plane.mesh = plane_mesh
+	floor_plane.position = Vector3(0.0, -0.86, 0.0)
+	var floor_mat := StandardMaterial3D.new()
+	floor_mat.albedo_color = Color(0.072, 0.082, 0.074, 1.0)
+	floor_mat.roughness = 0.92
+	floor_mat.metallic = 0.04
+	floor_plane.material_override = floor_mat
+	floor_plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_viewport.add_child(floor_plane)
+
+
 func _build_pedestal() -> void:
 	var base := MeshInstance3D.new()
 	base.name = "Pedestal"
@@ -164,13 +229,13 @@ func _build_pedestal() -> void:
 	base_mesh.top_radius = 0.60
 	base_mesh.bottom_radius = 0.64
 	base_mesh.height = 0.05
-	base_mesh.radial_segments = 28
+	base_mesh.radial_segments = 36
 	base.mesh = base_mesh
 	base.position = Vector3(0.0, -0.825, 0.0)
 	var base_mat := StandardMaterial3D.new()
-	base_mat.albedo_color = Color(0.085, 0.100, 0.088, 1.0)
-	base_mat.roughness = 0.95
-	base_mat.metallic = 0.05
+	base_mat.albedo_color = Color(0.075, 0.088, 0.080, 1.0)
+	base_mat.roughness = 0.93
+	base_mat.metallic = 0.06
 	base.material_override = base_mat
 	_viewport.add_child(base)
 
@@ -180,15 +245,31 @@ func _build_pedestal() -> void:
 	rim_mesh.top_radius = 0.65
 	rim_mesh.bottom_radius = 0.67
 	rim_mesh.height = 0.018
-	rim_mesh.radial_segments = 28
+	rim_mesh.radial_segments = 36
 	rim.mesh = rim_mesh
 	rim.position = Vector3(0.0, -0.812, 0.0)
 	var rim_mat := StandardMaterial3D.new()
-	rim_mat.albedo_color = Color(0.47, 0.40, 0.23, 1.0)
+	rim_mat.albedo_color = Color(0.44, 0.38, 0.23, 1.0)
 	rim_mat.roughness = 0.55
 	rim_mat.metallic = 0.35
 	rim.material_override = rim_mat
 	_viewport.add_child(rim)
+
+	var inner := MeshInstance3D.new()
+	inner.name = "PedestalInset"
+	var inner_mesh := CylinderMesh.new()
+	inner_mesh.top_radius = 0.46
+	inner_mesh.bottom_radius = 0.46
+	inner_mesh.height = 0.006
+	inner_mesh.radial_segments = 36
+	inner.mesh = inner_mesh
+	inner.position = Vector3(0.0, -0.798, 0.0)
+	var inner_mat := StandardMaterial3D.new()
+	inner_mat.albedo_color = Color(0.052, 0.062, 0.056, 1.0)
+	inner_mat.roughness = 0.86
+	inner_mat.metallic = 0.05
+	inner.material_override = inner_mat
+	_viewport.add_child(inner)
 
 
 func set_merc(merc: MercenaryData) -> void:
@@ -392,12 +473,15 @@ func _add_weapon(parent: Node3D, merc: MercenaryData) -> void:
 	gun.position = Vector3(0.10, 0.24, 0.17)
 	gun.rotation_degrees = Vector3(0.0, 180.0, 0.0)
 	parent.add_child(gun)
-	var weapon_id := weapon_model_for_class(merc.class_type)
+	var weapon_id := weapon_model_for_class(merc.class_type) if merc != null else "rifle_m24"
 	var gun_mesh := _model_mesh(weapon_id)
 	if gun_mesh != null:
 		var gun_inst := MeshInstance3D.new()
 		gun_inst.name = "GunMesh"
 		gun_inst.mesh = gun_mesh
+		if merc != null:
+			apply_appearance_overrides(gun_inst, merc)
+			_retain_surface_overrides(gun_inst)
 		gun.add_child(gun_inst)
 		return
 	var box := BoxMesh.new()
@@ -477,10 +561,22 @@ func _box_mesh(
 	return inst
 
 
-static func _flat_material(color: Color) -> StandardMaterial3D:
+static func _flat_material(color: Color, surface_kind: String = "cloth") -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
+	if surface_kind == "skin":
+		mat.resource_name = "skin"
+		mat.albedo_color = color
+		mat.roughness = 0.62
+		return mat
+	if surface_kind == "metal":
+		mat.resource_name = "brass"
+		mat.albedo_color = color
+		mat.roughness = 0.52
+		mat.metallic = 0.45
+		return mat
+	mat.resource_name = "uniform_ally_dark"
 	mat.albedo_color = color
-	mat.roughness = 0.82
+	mat.roughness = 0.86
 	return mat
 
 
@@ -503,24 +599,7 @@ static func appearance_tint_for_material(mat_name: String, merc: MercenaryData) 
 static func apply_appearance_overrides(mesh_instance: MeshInstance3D, merc: MercenaryData) -> int:
 	if mesh_instance == null or mesh_instance.mesh == null or merc == null:
 		return 0
-	var applied := 0
-	var mesh: Mesh = mesh_instance.mesh
-	for surface_index in range(mesh.get_surface_count()):
-		var mat := mesh.surface_get_material(surface_index)
-		if not (mat is StandardMaterial3D):
-			continue
-		var source := mat as StandardMaterial3D
-		var tint: Variant = appearance_tint_for_material(str(source.resource_name), merc)
-		if tint == null:
-			continue
-		var override_mat := StandardMaterial3D.new()
-		override_mat.resource_name = str(source.resource_name)
-		override_mat.albedo_color = tint as Color
-		override_mat.roughness = source.roughness
-		override_mat.metallic = source.metallic
-		mesh_instance.set_surface_override_material(surface_index, override_mat)
-		applied += 1
-	return applied
+	return CharacterMaterialLibrary.apply_to_mesh(mesh_instance, merc, 0.0)
 
 
 static func build_style_attachments(root: Node3D, merc: MercenaryData) -> Node3D:
@@ -555,7 +634,7 @@ static func _style_mesh(
 ) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
-	instance.material_override = _flat_material(color)
+	instance.material_override = CharacterMaterialLibrary.build_material("canvas", color)
 	instance.position = pos
 	instance.rotation_degrees = rot_deg
 	instance.scale = scale_v
