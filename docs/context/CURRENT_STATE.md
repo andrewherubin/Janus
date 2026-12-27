@@ -116,7 +116,7 @@ anything beyond this list without adding code and passing tests.
   `game_state_mission_test.gd`, `onboarding_help_test.gd`, `mission_audio_test.gd`.
   Local verification: `python tools/dev.py verify` PASS; Python suite 644
   passed (`python tools/dev.py test`); `python tools/dev.py coverage` PASS at
-  95.25% branch (>=95%); `godot-test` 448 passed / 54 files; multiplayer
+  95.25% branch (>=95%); `godot-test` 450 passed / 54 files; multiplayer
   harness 5/5; ENet lobby + mission headless smokes PASS. Local Forward+ 1600x900 probes rendered camp overview, wider
   route overview, first-objective landmark view and first-person start for all
   four missions (temporary files outside repo; sign text scaled down after
