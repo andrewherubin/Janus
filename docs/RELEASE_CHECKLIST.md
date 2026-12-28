@@ -1,6 +1,6 @@
 # Janus Release Checklist (Local-Only, No Paid Services)
 
-**Last updated:** 2026-12-27
+**Last updated:** 2026-12-28
 **Current build:** `0.1.0-playtest.16` (see `VERSION`)
 **Related docs:** `docs/PLAYTEST.md`, `docs/KNOWN_ISSUES.md`,
 `docs/RELEASE_NOTES.md`, `docs/context/COMMANDS.md`,
@@ -30,12 +30,16 @@ Run from the repository root (all must exit 0):
 
 ```bash
 python tools/dev.py verify
-python tools/dev.py test
 python tools/dev.py coverage
 python game/tests/harness/test_multiplayer.py
 python tools/playtest_check.py release --out-dir dist
 python tools/playtest_check.py release --out-dir dist --verify
 ```
+
+`coverage` runs the full pytest unit/integration suite once under the >=95%
+branch gate (parallel file shards by default); no separate `dev.py test` pass
+is required before release. Use `python tools/dev.py quick --changed` for
+scoped iteration during development (see `docs/design/TEST_LOOP_SPEEDUP.md`).
 
 With Godot 4.8 (`GODOT_BIN` or `--godot`):
 
@@ -51,8 +55,8 @@ Or run everything local through:
 python tools/playtest_check.py checks --godot "<path-to-Godot-4.8>"
 ```
 
-- [ ] All gates above pass (`ci-required` includes static,
-      unit-integration, coverage >=95%, multiplayer harness, godot-tests,
+- [ ] All gates above pass (`ci-required` includes static, coverage (full
+      Python tests + >=95% branch), multiplayer harness, godot-tests,
       net-smoke, and the Windows scripts/release job).
 - [ ] `python tools/playtest_check.py save --save-dir <test-copy> --json`
       reports a healthy save/backup state on your QA profile copy.

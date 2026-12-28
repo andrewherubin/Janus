@@ -1014,7 +1014,7 @@ def validate_ww1_missions(
         _validate_mission(str(mission_id), raw, sector, roles)
 
 
-IDENTITY_SCHEMA = "janus-ww1-identity-v1"
+IDENTITY_SCHEMA = "janus-identity-v1"
 ROLE_CLASS_MAP = {
     "rifleman": "vanguard",
     "bomber": "specialist",
@@ -1022,6 +1022,33 @@ ROLE_CLASS_MAP = {
     "signaller": "support",
 }
 CLASS_CAPACITIES = {"vanguard": 4, "marksman": 3, "support": 2, "specialist": 3}
+
+
+WW1_MODERN_CALLSIGNS = (
+    "Aces", "Badger", "Bishop", "Cinder", "Cobra", "Dingo", "Echo", "Falcon",
+    "Ghost", "Grizzly", "Havoc", "Hawk", "Jackal", "Kodiak", "Lancer",
+    "Maverick", "Moose", "Nitro", "Nomad", "Onyx", "Ranger", "Reaper",
+    "Striker", "Talon", "Titan", "Vandal", "Viper", "Whiskey", "Wraith",
+    "Yeti", "Zephyr",
+)
+IDENTITY_VISUAL_SIDES = ("british_commonwealth", "german_empire")
+
+
+def _validate_identity_pool(
+    doc: Mapping[str, Any],
+    key: str,
+    minimum: int,
+    *,
+    forbidden: Sequence[str] = (),
+) -> List[str]:
+    values = _require_list(doc.get(key), f"identity {key}")
+    if len(values) < minimum or len(set(values)) != len(values):
+        _fail(f"identity {key} must contain at least {minimum} unique strings")
+    if any(not isinstance(value, str) or not value.strip() for value in values):
+        _fail(f"identity {key} entries must be non-empty strings")
+    if forbidden and any(value in forbidden for value in values):
+        _fail(f"identity {key} must use period nicknames, not modern callsigns")
+    return values
 
 
 def validate_ww1_identity(data: Any) -> None:
@@ -1040,15 +1067,65 @@ def validate_ww1_identity(data: Any) -> None:
         ("first_names", 20),
         ("last_names", 20),
         ("callsigns", 20),
+    ):
+        _validate_identity_pool(doc, list_key, minimum, forbidden=WW1_MODERN_CALLSIGNS)
+    nicknames = _validate_identity_pool(doc, "nicknames", 20, forbidden=WW1_MODERN_CALLSIGNS)
+    if "callsigns" in doc and set(doc["callsigns"]) != set(nicknames):
+        _fail("identity callsigns must mirror period nicknames")
+    for list_key, minimum in (
         ("skin_tones", 4),
+        ("ages", 2),
+        ("builds", 2),
+        ("facial_hair", 2),
         ("uniform_palettes", 4),
         ("helmet_variants", 2),
     ):
-        values = _require_list(doc.get(list_key), f"identity {list_key}")
-        if len(values) < minimum or len(set(values)) != len(values):
-            _fail(f"identity {list_key} must contain at least {minimum} unique strings")
-        if any(not isinstance(value, str) or not value.strip() for value in values):
-            _fail(f"identity {list_key} entries must be non-empty strings")
+        _validate_identity_pool(doc, list_key, minimum)
+    look = _require_mapping(doc.get("look"), "identity look")
+    if set(look) != {"skin_tones", "ages", "builds", "facial_hair"}:
+        _fail("identity look must define skin_tones, ages, builds and facial_hair")
+    for look_key, top_key, minimum in (
+        ("skin_tones", "skin_tones", 4),
+        ("ages", "ages", 2),
+        ("builds", "builds", 2),
+        ("facial_hair", "facial_hair", 2),
+    ):
+        pool = look.get(look_key)
+        if (
+            not isinstance(pool, list)
+            or len(pool) < minimum
+            or len(set(pool)) != len(pool)
+            or any(not isinstance(value, str) or not value.strip() for value in pool)
+        ):
+            _fail(f"identity look.{look_key} must contain at least {minimum} unique strings")
+        if list(doc.get(top_key, [])) != pool:
+            _fail(f"identity {top_key} must mirror look.{look_key}")
+    visual = _require_mapping(doc.get("visual_identity"), "identity visual_identity")
+    if set(visual) != set(IDENTITY_VISUAL_SIDES):
+        _fail("identity visual_identity must map both ww1 sides")
+    for side, entry in visual.items():
+        side_entry = _require_mapping(entry, f"identity visual_identity[{side}]")
+        if set(side_entry) != {"uniform", "headgear", "palette", "insignia", "tier_trim"}:
+            _fail(f"identity visual_identity[{side}] must define uniform/headgear/palette/insignia/tier_trim")
+        for key in ("uniform", "headgear", "palette", "insignia"):
+            if not isinstance(side_entry.get(key), str) or not side_entry[key].strip():
+                _fail(f"identity visual_identity[{side}].{key} must be non-empty")
+        trim = _require_mapping(
+            side_entry.get("tier_trim"), f"identity visual_identity[{side}].tier_trim"
+        )
+        if set(trim) != {"issue", "veteran", "signature"}:
+            _fail(f"identity visual_identity[{side}].tier_trim must cover issue/veteran/signature")
+        for tier_key, value in trim.items():
+            if not isinstance(value, str) or not value.strip():
+                _fail(f"identity visual_identity[{side}].tier_trim[{tier_key}] must be non-empty")
+    if "legacy_transitional_fields" in doc:
+        legacy = _require_list(
+            doc.get("legacy_transitional_fields"), "identity legacy_transitional_fields"
+        )
+        if any(not isinstance(value, str) or not value.strip() for value in legacy):
+            _fail("identity legacy_transitional_fields entries must be non-empty strings")
+        if len(set(legacy)) != len(legacy):
+            _fail("identity legacy_transitional_fields contains duplicates")
     origins = _require_mapping(doc.get("origins"), "identity origins")
     if len(origins) < 10:
         _fail("identity origins must define at least 10 entries")

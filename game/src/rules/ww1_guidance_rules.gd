@@ -70,7 +70,7 @@ static func briefing_route_text(kind: String) -> String:
 
 static func briefing_controls_text() -> String:
 	return (
-		"WASD move · Mouse look · Shift sprint · C crouch · LMB fire · RMB aim · R reload\n"
+		"WASD move · Mouse look · Space jump · Shift sprint · C crouch · LMB fire · RMB aim · R reload\n"
 		+ "G grenade · V bayonet · E interact (hold) · Esc free mouse · First click captures the mouse"
 	)
 

@@ -13,6 +13,182 @@
     "hardcoded_era_ids_in_shared_components_allowed": false,
     "next_save_schema": 4
   },
+  "mercenary_section_work": {
+    "design_doc": "docs/design/MERCENARY_AND_SECTION_WORK.md",
+    "roadmap_doc": "docs/design/PLAYTEST_ROADMAP.md",
+    "source_spikes": [
+      "docs/spikes/MERCENARY_SYSTEM_CRITIQUE.md",
+      "docs/spikes/MERCENARY_HUNTER_MODEL.md",
+      "docs/spikes/COOP_WITHOUT_CLASSES.md",
+      "docs/spikes/ERA_KIT_FAMILIES.md",
+      "docs/spikes/RECRUITMENT_LEGENDS.md"
+    ],
+    "source_prototypes": [
+      "tools/spikes/mercenary_system_prototype.py",
+      "tools/spikes/mercenary_hunter_model_prototype.py",
+      "tools/spikes/coop_section_prototype.py",
+      "tools/spikes/era_kit_families_prototype.py",
+      "tools/spikes/recruitment_legends_prototype.py"
+    ],
+    "status": "signed-off-design-implementation-pending",
+    "save_schema": 4,
+    "save_schema_id": "janus-company-v1",
+    "save_migration_policy": "hard-reset-no-migration",
+    "roster_size": 3,
+    "deployed_per_player": 1,
+    "max_traits": 3,
+    "max_positives": 2,
+    "max_bonded_mods": 2,
+    "capability_modifier_clamp": [
+      0.75,
+      1.25
+    ],
+    "universal_patterns": 10,
+    "ww1_patterns": 8,
+    "capability_domains": 14,
+    "mod_families": 6,
+    "kit_tiers": [
+      "issue",
+      "veteran",
+      "signature"
+    ],
+    "kit_tier_odds_free": [
+      0.6,
+      0.32,
+      0.08
+    ],
+    "kit_tier_odds_notice": [
+      0.2,
+      0.5,
+      0.3
+    ],
+    "signature_max_total_gain": 0.2,
+    "signature_max_single_domain_gain": 1,
+    "recruit_tiers": {
+      "founder": {
+        "cost": 0,
+        "candidates": 1,
+        "positives": 1,
+        "flaw_rule": "1 any",
+        "starting_mod_chance": 0
+      },
+      "volunteer": {
+        "cost": 0,
+        "candidates": 3,
+        "positives": 1,
+        "flaw_rule": "1-2 any",
+        "starting_mod_chance": 0
+      },
+      "contractor": {
+        "cost": 40,
+        "candidates": 2,
+        "positives": 1,
+        "flaw_rule": "1 any",
+        "starting_mod_chance": 0.1
+      },
+      "specialist": {
+        "cost": 80,
+        "candidates": 2,
+        "positives": 2,
+        "flaw_rule": "1 any",
+        "starting_mod_chance": 0.35
+      },
+      "renowned": {
+        "cost": 140,
+        "candidates": 2,
+        "positives": 2,
+        "flaw_rule": "1 mild",
+        "starting_mod_chance": 1.0
+      }
+    },
+    "notice_limit_per_cycle": 1,
+    "notice_candidates": 2,
+    "free_intake_candidates": 3,
+    "starting_ledger": 120,
+    "standard_fee": 120,
+    "hard_fee": 180,
+    "optional_bonus": 30,
+    "wound_treatment": 15,
+    "death_gratuity": 15,
+    "fit_max_health": 100,
+    "wounded_max_health": 70,
+    "veteran_pension_cap": 40,
+    "legend_pension_cap": 150,
+    "legacy_fixture_costs": [
+      40,
+      60,
+      80
+    ],
+    "benevolent_fund_increment": 25,
+    "deed_count": 13,
+    "legend_min_extractions": 3,
+    "legend_min_distinct_deeds": 3,
+    "legend_min_notable_deeds": 1,
+    "retirement_paths": [
+      "keep_serving",
+      "veteran",
+      "legend"
+    ],
+    "revive": {
+      "capability": "aid",
+      "min_effective_aid": 2,
+      "channel_s": 4.0,
+      "trait_channel_s": 3.0,
+      "hp_cost": 25,
+      "heal": 50,
+      "bleed_out_s": 30,
+      "self_revive": false
+    },
+    "abandon_downed_hold_s": 3,
+    "scaling_player_counts": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "scaling_levers": [
+      "enemy_counts",
+      "active_lanes",
+      "frontage",
+      "extra_sites"
+    ],
+    "scaling_forbids": [
+      "enemy_hp",
+      "enemy_accuracy",
+      "enemy_damage",
+      "telegraph_timing"
+    ],
+    "canonical_crew_tasks": 9,
+    "crew_tasks_per_era_range": [
+      8,
+      9
+    ],
+    "field_stores_persisted": false,
+    "session_protocol": 4,
+    "tabs": [
+      "deploy",
+      "section",
+      "lan"
+    ],
+    "hall_global_across_eras": true,
+    "hall_stacking_perks": false,
+    "paid_real_money": false,
+    "rejected_mechanics": [
+      "levels",
+      "xp",
+      "skill_trees",
+      "class_locks",
+      "class_capacities",
+      "rarity_labels",
+      "shared_stash",
+      "gear_shop",
+      "per_mission_kit_assembly",
+      "paid_real_money"
+    ]
+  },
   "status": "adopted-standards-implementation-pending",
   "source_spikes": [
     "docs/spikes/WW1_CORE_GAMEPLAY.md",
@@ -438,7 +614,8 @@
     "gas_policy": "deferred from first slice; combat only with restrained casualty treatment",
     "spend_policy": "in-house $0 first; any paid one-time spend requires explicit approval",
     "art_direction": "overcast Somme dawn/mist/mud-rain, restrained post, validated at Gate 1",
-    "traversal": "0.4 m capsule, 0.35 m floor snap, 46 degree max floor angle, ladder/vault/climb assists",
+    "traversal": "0.4 m capsule, 0.35 m floor snap, 0.55 m step-up, 46 degree max floor angle, ladder/vault/climb assists, grounded jump 0.98 m apex (playtest 2026-12-28: reverses no-jump decision for low-obstacle traversal; trench walls still unjumpable)",
+    "movement_playtest_update": "2026-12-28 playtest feedback: grounded jump enabled (~0.98 m apex, clears low sandbag/parapet steps/debris but not 2.3 m trench walls), step-up raised to 0.55 m with kit collider support/blocking, sprint stamina raised to 180 (20 s sprint at 9/s, 18/s recovery, 1.0 s exhaust cooldown)",
     "tooling_policy": "free local tools install approved (Blender/MPFB2/CC0 downloads/CC0 probes)"
   },
   "movement": {
@@ -446,10 +623,28 @@
     "walk_speed_m_s": 2.4,
     "crouch_speed_m_s": 1.4,
     "sprint_speed_m_s": 4.2,
+    "ads_speed_multiplier": 0.62,
+    "capsule_radius_m": 0.4,
+    "capsule_diameter_m": 0.8,
+    "floor_snap_m": 0.35,
+    "max_floor_angle_deg": 46.0,
+    "step_height_m": 0.55,
     "stamina_limited_sprint": true,
+    "max_stamina": 180.0,
+    "sprint_drain_per_s": 9.0,
+    "sprint_recovery_per_s": 18.0,
+    "sprint_exhaust_cooldown_s": 1.0,
+    "sprint_min_start_stamina": 5.0,
+    "aim_recovery_multiplier": 0.75,
+    "crouch_recovery_multiplier": 0.9,
     "sprint_while_aiming": false,
     "sprint_while_crouched": false,
-    "jump_enabled": false,
+    "jump_enabled": true,
+    "jump_velocity_m_s": 5.7,
+    "jump_gravity_m_s2": 16.5,
+    "jump_apex_m": 0.984545,
+    "jump_coyote_s": 0.1,
+    "jump_buffer_s": 0.1,
     "traversal": [
       "vault",
       "ladder",

@@ -1,6 +1,8 @@
 """Unit and integration test runner.
 
 Run from anywhere: ``python game/tests/test_runner.py``.
+Delegates to the sharded dev CLI so the convenience runner uses the same
+parallel defaults and coverage-safe file selection as ``python tools/dev.py test``.
 """
 
 from __future__ import annotations
@@ -13,21 +15,13 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def run_tests() -> bool:
-    """Run all unit and integration tests with pytest from the repo root."""
+    """Run all unit and integration tests via tools/dev.py from the repo root."""
     result = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "pytest",
-            "game/tests/unit",
-            "game/tests/integration",
-            "-v",
-            "--tb=short",
-        ],
+        [sys.executable, str(REPO_ROOT / "tools" / "dev.py"), "test"],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
-        timeout=300,
+        timeout=1800,
     )
     if result.stdout:
         print(result.stdout)

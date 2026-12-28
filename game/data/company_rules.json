@@ -1,0 +1,248 @@
+{
+  "schema": "janus-company-rules-v1",
+  "max_roster": 3,
+  "trait_rules": {
+    "max_traits": 3,
+    "max_positives": 2,
+    "max_flaws": 2,
+    "max_mods": 2,
+    "modifier_clamp_percent": {
+      "min": 75,
+      "max": 125
+    },
+    "disjoint_candidate_domains": true,
+    "no_duplicate_traits": true
+  },
+  "recruitment": {
+    "intake_count": 3,
+    "notice_candidates": 2,
+    "notice_per_cycle": 1,
+    "emergency_refill_count": 3,
+    "free_draft": true,
+    "free_signing": true,
+    "reroll_allowed": false,
+    "notice_tiers": [
+      "contractor",
+      "specialist",
+      "renowned"
+    ],
+    "volunteer_two_flaw_percent": 35,
+    "volunteer_one_flaw_percent": 65,
+    "tiers": {
+      "founder": {
+        "label": "Founder",
+        "cost": 0,
+        "candidates": 1,
+        "positives": 1,
+        "flaws_min": 1,
+        "flaws_max": 1,
+        "mild_flaws_only": false,
+        "mod_chance_percent": 0,
+        "guaranteed_mods": 0,
+        "kit_tier_odds_percent": {
+          "issue": 100,
+          "veteran": 0,
+          "signature": 0
+        },
+        "fixed_pattern": "line",
+        "pattern_choice": false,
+        "obtained": "fresh_company",
+        "description": "Founding member: one edge, one flaw, fixed line pattern and standard issue kit."
+      },
+      "volunteer": {
+        "label": "Volunteer",
+        "cost": 0,
+        "candidates": 3,
+        "positives": 1,
+        "flaws_min": 1,
+        "flaws_max": 2,
+        "mild_flaws_only": false,
+        "mod_chance_percent": 0,
+        "guaranteed_mods": 0,
+        "kit_tier_odds_percent": {
+          "issue": 60,
+          "veteran": 32,
+          "signature": 8
+        },
+        "fixed_pattern": null,
+        "pattern_choice": false,
+        "obtained": "free_intake_or_emergency_refill",
+        "description": "Free intake: one edge, one or two flaws, no bonded mod, three distinct patterns per draft."
+      },
+      "contractor": {
+        "label": "Contractor",
+        "cost": 40,
+        "candidates": 2,
+        "positives": 1,
+        "flaws_min": 1,
+        "flaws_max": 1,
+        "mild_flaws_only": false,
+        "mod_chance_percent": 10,
+        "guaranteed_mods": 0,
+        "kit_tier_odds_percent": {
+          "issue": 20,
+          "veteran": 50,
+          "signature": 30
+        },
+        "fixed_pattern": null,
+        "pattern_choice": true,
+        "obtained": "paid_notice",
+        "description": "Clean professional: one edge, one flaw, small bonded mod chance, chosen pattern guaranteed."
+      },
+      "specialist": {
+        "label": "Specialist",
+        "cost": 80,
+        "candidates": 2,
+        "positives": 2,
+        "flaws_min": 1,
+        "flaws_max": 1,
+        "mild_flaws_only": false,
+        "mod_chance_percent": 35,
+        "guaranteed_mods": 0,
+        "kit_tier_odds_percent": {
+          "issue": 20,
+          "veteran": 50,
+          "signature": 30
+        },
+        "fixed_pattern": null,
+        "pattern_choice": true,
+        "obtained": "paid_notice",
+        "description": "Two edges, one flaw, moderate bonded mod chance, chosen pattern guaranteed."
+      },
+      "renowned": {
+        "label": "Renowned",
+        "cost": 140,
+        "candidates": 2,
+        "positives": 2,
+        "flaws_min": 1,
+        "flaws_max": 1,
+        "mild_flaws_only": true,
+        "mod_chance_percent": 100,
+        "guaranteed_mods": 1,
+        "kit_tier_odds_percent": {
+          "issue": 20,
+          "veteran": 50,
+          "signature": 30
+        },
+        "fixed_pattern": null,
+        "pattern_choice": true,
+        "obtained": "paid_notice",
+        "description": "Two edges, one mild flaw, one guaranteed bonded mod, chosen pattern guaranteed."
+      }
+    }
+  },
+  "ledger": {
+    "starting_funds": 120,
+    "standard_fee": 120,
+    "hard_fee": 180,
+    "hard_multiplier_percent": 150,
+    "optional_bonus": 30,
+    "wound_treatment_cost": 15,
+    "death_gratuity": 15,
+    "notice_cost_by_tier": {
+      "contractor": 40,
+      "specialist": 80,
+      "renowned": 140
+    },
+    "no_debt": true,
+    "free_signing": true
+  },
+  "health": {
+    "fit_max": 100,
+    "wounded_max": 70
+  },
+  "deeds": {
+    "legend_min_extractions": 3,
+    "legend_min_distinct_deeds": 3,
+    "legend_min_notable_deeds": 1,
+    "remarkable_min_extractions": 2,
+    "remarkable_min_distinct_deeds": 2,
+    "veteran_min_extractions": 1
+  },
+  "pensions": {
+    "veteran": {
+      "cap": 40,
+      "per_extra_after_first": 10,
+      "per_hard_extraction": 10,
+      "zero_extraction_pays": 0
+    },
+    "legend": {
+      "base": 40,
+      "per_extraction": 15,
+      "per_hard_extraction": 10,
+      "per_distinct_deed": 5,
+      "cap": 150
+    }
+  },
+  "legacy": {
+    "fixtures": {
+      "oak_cabinet": {
+        "label": "Oak Memorial Cabinet",
+        "cost": 40
+      },
+      "regimental_silver": {
+        "label": "Regimental Silver",
+        "cost": 60
+      },
+      "trench_map_table": {
+        "label": "Trench Map Table",
+        "cost": 80
+      }
+    },
+    "benevolent_fund": {
+      "increment": 25,
+      "patron_tiers": [
+        {
+          "id": "well_wisher",
+          "label": "Well-Wisher",
+          "threshold": 25
+        },
+        {
+          "id": "patron",
+          "label": "Patron",
+          "threshold": 50
+        },
+        {
+          "id": "benefactor",
+          "label": "Benefactor",
+          "threshold": 100
+        },
+        {
+          "id": "grand_benefactor",
+          "label": "Grand Benefactor",
+          "threshold": 250
+        }
+      ]
+    }
+  },
+  "keepsakes": [
+    "engraved_pocket_watch",
+    "silk_section_scarf",
+    "regimental_cufflinks",
+    "brass_trench_lighter"
+  ],
+  "keepsake_labels": {
+    "engraved_pocket_watch": "Engraved Pocket Watch",
+    "silk_section_scarf": "Silk Section Scarf",
+    "regimental_cufflinks": "Regimental Cufflinks",
+    "brass_trench_lighter": "Brass Trench Lighter"
+  },
+  "hard_modifiers": [
+    "no_preliminary_barrage",
+    "stronger_garrison",
+    "tighter_relief",
+    "extra_patrol_wire"
+  ],
+  "settlement_copy_keys": [
+    "contract_extracted",
+    "contract_not_extracted",
+    "contract_killed",
+    "wound_treatment",
+    "veteran_pension",
+    "legend_pension",
+    "benevolent_fund",
+    "legacy_fixture",
+    "emergency_volunteer_intake",
+    "recruitment_notice"
+  ]
+}

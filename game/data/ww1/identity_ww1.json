@@ -1,29 +1,133 @@
 {
-  "schema": "janus-ww1-identity-v1",
+  "schema": "janus-identity-v1",
+  "identity_schema": "janus-identity-v1",
   "era": "ww1",
-  "origin_eras": ["ww1"],
+  "origin_eras": [
+    "ww1"
+  ],
   "origin_era_labels": {
     "ww1": "World War I"
   },
   "first_names": [
-    "Ada", "Aldric", "Bastian", "Brenna", "Cassian", "Dagny", "Eamon", "Elsa",
-    "Fenris", "Freya", "Gareth", "Greta", "Halden", "Hilde", "Ivo", "Ingrid",
-    "Jorund", "Kara", "Kestrel", "Lucian", "Maren", "Mira", "Nadia", "Nolan",
-    "Orson", "Petra", "Rurik", "Soren", "Talia", "Ulrich", "Vera", "Viktor",
-    "Willem", "Yorick", "Zane"
+    "Ada",
+    "Aldric",
+    "Bastian",
+    "Brenna",
+    "Cassian",
+    "Dagny",
+    "Eamon",
+    "Elsa",
+    "Fenris",
+    "Freya",
+    "Gareth",
+    "Greta",
+    "Halden",
+    "Hilde",
+    "Ivo",
+    "Ingrid",
+    "Jorund",
+    "Kara",
+    "Kestrel",
+    "Lucian",
+    "Maren",
+    "Mira",
+    "Nadia",
+    "Nolan",
+    "Orson",
+    "Petra",
+    "Rurik",
+    "Soren",
+    "Talia",
+    "Ulrich",
+    "Vera",
+    "Viktor",
+    "Willem",
+    "Yorick",
+    "Zane"
   ],
   "last_names": [
-    "Ashby", "Blackwood", "Bramwell", "Carrow", "Crane", "Draven", "Dunmore",
-    "Ellery", "Falk", "Frost", "Graves", "Grimm", "Hawke", "Holloway", "Ironwood",
-    "Kane", "Kessler", "Larkin", "Lowell", "Mercer", "North", "Oakes", "Pike",
-    "Quill", "Rourke", "Stone", "Thorne", "Vance", "Wolfe", "Yates"
+    "Ashby",
+    "Blackwood",
+    "Bramwell",
+    "Carrow",
+    "Crane",
+    "Draven",
+    "Dunmore",
+    "Ellery",
+    "Falk",
+    "Frost",
+    "Graves",
+    "Grimm",
+    "Hawke",
+    "Holloway",
+    "Ironwood",
+    "Kane",
+    "Kessler",
+    "Larkin",
+    "Lowell",
+    "Mercer",
+    "North",
+    "Oakes",
+    "Pike",
+    "Quill",
+    "Rourke",
+    "Stone",
+    "Thorne",
+    "Vance",
+    "Wolfe",
+    "Yates"
+  ],
+  "nicknames": [
+    "Dusty",
+    "Paddy",
+    "Taffy",
+    "Nobby",
+    "Ginger",
+    "Snowy",
+    "Sapper",
+    "Padre",
+    "Sandy",
+    "Lofty",
+    "Buster",
+    "Smiler",
+    "Jock",
+    "Mac",
+    "Topper",
+    "Tiny",
+    "Frost",
+    "Brick",
+    "Sparrow",
+    "Grit",
+    "Cobber",
+    "Digger",
+    "Chalky",
+    "Nipper"
   ],
   "callsigns": [
-    "Aces", "Badger", "Bishop", "Brick", "Cinder", "Cobra", "Dingo", "Dusty",
-    "Echo", "Falcon", "Flint", "Ghost", "Grit", "Grizzly", "Havoc", "Hawk",
-    "Jackal", "Kodiak", "Lancer", "Maverick", "Moose", "Nitro", "Nomad", "Onyx",
-    "Ranger", "Reaper", "Rook", "Sparrow", "Striker", "Talon", "Titan", "Vandal",
-    "Viper", "Whiskey", "Wraith", "Yeti", "Zephyr"
+    "Dusty",
+    "Paddy",
+    "Taffy",
+    "Nobby",
+    "Ginger",
+    "Snowy",
+    "Sapper",
+    "Padre",
+    "Sandy",
+    "Lofty",
+    "Buster",
+    "Smiler",
+    "Jock",
+    "Mac",
+    "Topper",
+    "Tiny",
+    "Frost",
+    "Brick",
+    "Sparrow",
+    "Grit",
+    "Cobber",
+    "Digger",
+    "Chalky",
+    "Nipper"
   ],
   "origins": {
     "scottish_highlander": {
@@ -91,25 +195,172 @@
       "background": "Dug seams in the Ruhr; strong-backed, suspicious of officers, and steady underground."
     }
   },
-  "skin_tones": ["fair", "light", "olive", "tan", "umber", "deep"],
+  "look": {
+    "skin_tones": [
+      "fair",
+      "light",
+      "olive",
+      "tan",
+      "umber",
+      "deep"
+    ],
+    "ages": [
+      "young",
+      "seasoned",
+      "weathered"
+    ],
+    "builds": [
+      "lean",
+      "wiry",
+      "stocky",
+      "broad"
+    ],
+    "facial_hair": [
+      "clean",
+      "moustache",
+      "stubble",
+      "beard"
+    ]
+  },
+  "skin_tones": [
+    "fair",
+    "light",
+    "olive",
+    "tan",
+    "umber",
+    "deep"
+  ],
+  "ages": [
+    "young",
+    "seasoned",
+    "weathered"
+  ],
+  "builds": [
+    "lean",
+    "wiry",
+    "stocky",
+    "broad"
+  ],
+  "facial_hair": [
+    "clean",
+    "moustache",
+    "stubble",
+    "beard"
+  ],
   "skin_tone_colors": {
-    "fair": [0.86, 0.73, 0.64],
-    "light": [0.80, 0.64, 0.52],
-    "olive": [0.68, 0.53, 0.38],
-    "tan": [0.57, 0.42, 0.29],
-    "umber": [0.42, 0.30, 0.21],
-    "deep": [0.28, 0.20, 0.15]
+    "fair": [
+      0.86,
+      0.73,
+      0.64
+    ],
+    "light": [
+      0.8,
+      0.64,
+      0.52
+    ],
+    "olive": [
+      0.68,
+      0.53,
+      0.38
+    ],
+    "tan": [
+      0.57,
+      0.42,
+      0.29
+    ],
+    "umber": [
+      0.42,
+      0.3,
+      0.21
+    ],
+    "deep": [
+      0.28,
+      0.2,
+      0.15
+    ]
   },
-  "uniform_palettes": ["khaki", "feldgrau", "olive", "slate", "sand", "field_brown"],
+  "visual_identity": {
+    "british_commonwealth": {
+      "uniform": "Khaki 1902 service dress",
+      "headgear": "Brodie Mk I with scrim net",
+      "palette": "khaki and olive",
+      "insignia": "divisional patch",
+      "tier_trim": {
+        "issue": "plain service dress",
+        "veteran": "worn khaki with veteran chevrons",
+        "signature": "tailored khaki with brass buttons and section flashes"
+      }
+    },
+    "german_empire": {
+      "uniform": "Feldgrau M1910/15 tunic",
+      "headgear": "Stahlhelm M1916",
+      "palette": "feldgrau and steel",
+      "insignia": "regimental cockade",
+      "tier_trim": {
+        "issue": "plain fieldgrey",
+        "veteran": "weathered fieldgrey with veteran marks",
+        "signature": "fitted fieldgrey with NCO braid and regimental buttons"
+      }
+    }
+  },
+  "legacy_transitional_fields": [
+    "callsigns",
+    "uniform_palettes",
+    "uniform_palette_colors",
+    "helmet_variants",
+    "helmet_labels",
+    "class_gear_variants",
+    "gear_labels",
+    "class_model_variants",
+    "class_role_titles",
+    "class_accents"
+  ],
+  "uniform_palettes": [
+    "khaki",
+    "feldgrau",
+    "olive",
+    "slate",
+    "sand",
+    "field_brown"
+  ],
   "uniform_palette_colors": {
-    "khaki": [0.48, 0.42, 0.28],
-    "feldgrau": [0.36, 0.40, 0.36],
-    "olive": [0.28, 0.31, 0.19],
-    "slate": [0.27, 0.32, 0.38],
-    "sand": [0.56, 0.48, 0.33],
-    "field_brown": [0.34, 0.27, 0.18]
+    "khaki": [
+      0.48,
+      0.42,
+      0.28
+    ],
+    "feldgrau": [
+      0.36,
+      0.4,
+      0.36
+    ],
+    "olive": [
+      0.28,
+      0.31,
+      0.19
+    ],
+    "slate": [
+      0.27,
+      0.32,
+      0.38
+    ],
+    "sand": [
+      0.56,
+      0.48,
+      0.33
+    ],
+    "field_brown": [
+      0.34,
+      0.27,
+      0.18
+    ]
   },
-  "helmet_variants": ["brodie", "stahlhelm", "brodie_netted", "stahlhelm_netted"],
+  "helmet_variants": [
+    "brodie",
+    "stahlhelm",
+    "brodie_netted",
+    "stahlhelm_netted"
+  ],
   "helmet_labels": {
     "brodie": "Brodie Helmet",
     "stahlhelm": "Stahlhelm",
@@ -117,10 +368,24 @@
     "stahlhelm_netted": "Netted Stahlhelm"
   },
   "class_gear_variants": {
-    "vanguard": ["ammo_bandolier", "wire_cutters", "entrenching_tool"],
-    "marksman": ["binoculars", "scrim"],
-    "support": ["field_telephone", "first_aid_satchel"],
-    "specialist": ["demolition_satchel", "smoke_bomb", "wire_cutters"]
+    "vanguard": [
+      "ammo_bandolier",
+      "wire_cutters",
+      "entrenching_tool"
+    ],
+    "marksman": [
+      "binoculars",
+      "scrim"
+    ],
+    "support": [
+      "field_telephone",
+      "first_aid_satchel"
+    ],
+    "specialist": [
+      "demolition_satchel",
+      "smoke_bomb",
+      "wire_cutters"
+    ]
   },
   "gear_labels": {
     "ammo_bandolier": "Ammo Bandolier",
@@ -146,9 +411,25 @@
     "specialist": "Bomber - Sapper"
   },
   "class_accents": {
-    "vanguard": [0.82, 0.62, 0.25],
-    "marksman": [0.45, 0.72, 0.82],
-    "support": [0.80, 0.34, 0.32],
-    "specialist": [0.75, 0.55, 0.85]
+    "vanguard": [
+      0.82,
+      0.62,
+      0.25
+    ],
+    "marksman": [
+      0.45,
+      0.72,
+      0.82
+    ],
+    "support": [
+      0.8,
+      0.34,
+      0.32
+    ],
+    "specialist": [
+      0.75,
+      0.55,
+      0.85
+    ]
   }
 }

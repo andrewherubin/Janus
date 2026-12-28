@@ -20,6 +20,11 @@ migration plan live in
 [`docs/design/MULTI_ERA_ARCHITECTURE.md`](MULTI_ERA_ARCHITECTURE.md) with the
 drop-in checklist in
 [`docs/design/MULTI_ERA_DROP_IN_GUIDE.md`](MULTI_ERA_DROP_IN_GUIDE.md).
+The signed playtest-stage Mercenary & Section Work redesign lives in
+[`docs/design/MERCENARY_AND_SECTION_WORK.md`](MERCENARY_AND_SECTION_WORK.md)
+(sequenced in [`docs/design/PLAYTEST_ROADMAP.md`](PLAYTEST_ROADMAP.md)); it
+supersedes the roster/XP/class/rarity/shared-stash carryover wording for the
+current phase and is design-only until its roadmap phases land.
 
 ## Multi-Era Amendment (2026-12-28)
 
@@ -98,7 +103,7 @@ Keep unchanged in every era:
 | Content pipeline | JSON UTF-8 LF data + strict `game/src/content/loaders.py` validation; CONTENT_FORMAT discipline | New `ww1` era/weapon/enemy/sector schemas; keep loader rejection tests; **delete retired WW2 content from the working tree** as replacements land (no in-repo archive; git history/releases preserve it) |
 | Networking | Host-authoritative session model, RPC snapshot pattern, ENet wrapper, 1 host + 6 clients (7 players), late-join reject, protocol/version checks | New compact `sector_state` snapshots (phase clock, barrage line, wire gaps, dugout, waves, relief); bump protocol version; reuse authority rules |
 | Persistence | Atomic local save with backups/recovery, profile/settings/roster schema, diagnostics export, local journal | Fresh WW1 save schema v3; **hard reset** existing v2 local profiles on WW1 activation (no WW2 progress carried; Gate 0 decision) |
-| Roster/progression/contracts | Roster cap 3, class capacities, 1-in-15 rare recruit, XP curve, mission reward math, specialization pattern, hidden 2-3 contract offering, contract lock-in | Reframe Janus as contracted specialist section; WW1 roles/kits; era-appropriate orders/trench map; keep hidden-offer and permadeath rules |
+| Roster/progression/contracts | Roster cap 3, class capacities, 1-in-15 rare recruit, XP curve, mission reward math, specialization pattern, hidden 2-3 contract offering, contract lock-in | Reframe Janus as contracted specialist section; WW1 roles/kits; era-appropriate orders/trench map; hidden-offer and permadeath rules. **Signed redesign (2026-12-28, design only):** replaces classes/XP/rarity/hidden offers/lock-in with personal mercenaries, 3-trait/2-mod caps, pattern/manifest kit recipes, tiered recruitment, transparent fees/hard modifiers, deeds/Legend/Hall and v4 `janus-company-v1` save — see `MERCENARY_AND_SECTION_WORK.md` |
 | Combat simulation | Deterministic ballistic/recoil/spread/hit-zone/armor/falloff rules, projectile travel time/swept collision, host validation, fire modes/reserve reloads | Retune weapon stats/timings for bolt-action/LMG/grenade/bayonet; keep pure rules as timing authority; extend melee/grenade/wire/dugout timelines |
 | Enemy/ally AI concepts | Progressive discovery perception, fireteams of 3-4, shared contacts/callouts/overwatch/suppression/flanking/regroup, local leashes, bounded movement/turn/grounding | Rework navigation/cover for trench splines/traverses/dugouts and MG lanes; no open-field beelines; visual-only ambient actors stay non-authoritative |
 | UI shell/foundation | Screen/state flow, tabbed Command shell framework, UITheme/glyph/backdrop patterns, static SubViewport previews, text-density budgets, focus/keyboard/reduced-motion/high-contrast hooks, audio hooks, onboarding/profile/settings/results/loading machinery | Re-theme to WW1 operations/trench map; update copy/map pins/orders; do not claim final art until Gate 1/4 |
@@ -223,7 +228,9 @@ All Gate 0 decisions were recorded by the user on 2026-12-27 and mirrored in
    profile; no WW2 progress carried.
 5. **Movement:** heavy simulation — stamina-limited movement/sprint (no sprint
    while aiming/crouched), slower ADS/handling, contextual vault/ladder/climb/
-   mantle, no decorative jump.
+   mantle, grounded jump enabled by the 2026-12-28 playtest revision (~0.98 m
+   apex; low obstacles only, not trench walls) superseding the earlier no-jump
+   decision, 0.55 m step-up/step-down with kit collider support/blocking.
 6. **Solo viability:** fully solo-viable by any role with slower generic
    fallbacks.
 7. **Slice/missions:** 2-mission Juniper Trench slice (`ww1_over_the_top` +
@@ -236,13 +243,16 @@ All Gate 0 decisions were recorded by the user on 2026-12-27 and mirrored in
     requires explicit approval.
 11. **Art direction:** grounded realistic overcast Somme dawn/mist/mud-rain,
     restrained post (validate at Gate 1).
-12. **Traversal/capsule:** 0.4 m capsule/0.35 m floor snap/46 degree floor max
-    plus ladder/vault/climb assists; heavy-simulation tuning in Feel Lab.
+12. **Traversal/capsule:** 0.4 m capsule/0.35 m floor snap/0.55 m step-up/46
+    degree floor max plus ladder/vault/climb assists and grounded jump
+    (~0.98 m apex, not trench walls); heavy-simulation tuning in Feel Lab.
 
-Remaining implementation-level questions (not blocking Look-Dev): exact
-stamina drain/recovery values, HUD/weapon-handling numbers and final palette
-will be tuned with measured telemetry + manual QA at Gates 1-4. Recorded
-decisions are binding; any change requires updating the manifest/docs/tests.
+Playtest revision (2026-12-28): stamina is set to 180 max / 9 per s drain /
+18 per s recovery / 1.0 s exhaustion cooldown; the grounded jump, step-up and
+kit collider proxies are implemented. Remaining implementation-level questions
+(not blocking Look-Dev): exact weapon-handling feel and final palette will be
+tuned with measured telemetry + manual QA at Gates 1-4. Recorded decisions are
+binding; any change requires updating the manifest/docs/tests.
 
 ## Evidence and traceability
 

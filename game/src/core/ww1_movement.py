@@ -22,13 +22,19 @@ CAPSULE_DIAMETER_M = 0.8
 FLOOR_SNAP_M = 0.35
 MAX_FLOOR_ANGLE_DEG = 46.0
 
-MAX_STAMINA = 100.0
-SPRINT_DRAIN_PER_S = 16.0
-SPRINT_RECOVERY_PER_S = 12.0
-SPRINT_EXHAUST_COOLDOWN_S = 1.5
+MAX_STAMINA = 180.0
+SPRINT_DRAIN_PER_S = 9.0
+SPRINT_RECOVERY_PER_S = 18.0
+SPRINT_EXHAUST_COOLDOWN_S = 1.0
 SPRINT_MIN_START_STAMINA = 5.0
 AIM_RECOVERY_MULTIPLIER = 0.75
 CROUCH_RECOVERY_MULTIPLIER = 0.9
+STEP_HEIGHT_M = 0.55
+JUMP_ENABLED = True
+JUMP_VELOCITY_MPS = 5.7
+JUMP_GRAVITY_MPS2 = 16.5
+JUMP_COYOTE_S = 0.10
+JUMP_BUFFER_S = 0.10
 
 STANCES = ("stand", "crouch")
 TRAVERSAL_KINDS = ("vault", "ladder", "climb", "mantle")
@@ -311,6 +317,38 @@ def weapon_handling_multiplier() -> float:
     return WEAPON_HANDLING_MULTIPLIER
 
 
+def jump_apex_height() -> float:
+    return JUMP_VELOCITY_MPS * JUMP_VELOCITY_MPS / (2.0 * JUMP_GRAVITY_MPS2)
+
+
+def movement_constants() -> Dict[str, Any]:
+    return {
+        "walk_speed_m_s": WALK_SPEED_MPS,
+        "crouch_speed_m_s": CROUCH_SPEED_MPS,
+        "sprint_speed_m_s": SPRINT_SPEED_MPS,
+        "ads_speed_multiplier": ADS_SPEED_MULTIPLIER,
+        "weapon_handling_multiplier": WEAPON_HANDLING_MULTIPLIER,
+        "capsule_radius_m": CAPSULE_RADIUS_M,
+        "capsule_diameter_m": CAPSULE_DIAMETER_M,
+        "floor_snap_m": FLOOR_SNAP_M,
+        "max_floor_angle_deg": MAX_FLOOR_ANGLE_DEG,
+        "max_stamina": MAX_STAMINA,
+        "sprint_drain_per_s": SPRINT_DRAIN_PER_S,
+        "sprint_recovery_per_s": SPRINT_RECOVERY_PER_S,
+        "sprint_exhaust_cooldown_s": SPRINT_EXHAUST_COOLDOWN_S,
+        "sprint_min_start_stamina": SPRINT_MIN_START_STAMINA,
+        "aim_recovery_multiplier": AIM_RECOVERY_MULTIPLIER,
+        "crouch_recovery_multiplier": CROUCH_RECOVERY_MULTIPLIER,
+        "jump_enabled": JUMP_ENABLED,
+        "jump_velocity_m_s": JUMP_VELOCITY_MPS,
+        "jump_gravity_m_s2": JUMP_GRAVITY_MPS2,
+        "jump_apex_m": jump_apex_height(),
+        "jump_coyote_s": JUMP_COYOTE_S,
+        "jump_buffer_s": JUMP_BUFFER_S,
+        "step_height_m": STEP_HEIGHT_M,
+    }
+
+
 def effective_handling_time(base_seconds: float) -> float:
     base = _finite(base_seconds, "base_seconds")
     if base <= 0.0:
@@ -318,13 +356,18 @@ def effective_handling_time(base_seconds: float) -> float:
     return base * WEAPON_HANDLING_MULTIPLIER
 
 
-def capsule_profile() -> Dict[str, float]:
+def capsule_profile() -> Dict[str, Any]:
     return {
         "radius_m": CAPSULE_RADIUS_M,
         "diameter_m": CAPSULE_DIAMETER_M,
         "floor_snap_m": FLOOR_SNAP_M,
         "max_floor_angle_deg": MAX_FLOOR_ANGLE_DEG,
         "weapon_handling_multiplier": WEAPON_HANDLING_MULTIPLIER,
+        "step_height_m": STEP_HEIGHT_M,
+        "jump_enabled": JUMP_ENABLED,
+        "jump_velocity_m_s": JUMP_VELOCITY_MPS,
+        "jump_gravity_m_s2": JUMP_GRAVITY_MPS2,
+        "jump_apex_m": jump_apex_height(),
     }
 
 
@@ -484,7 +527,15 @@ class MovementState:
         )
 
     def request_jump(self) -> MovementActionResult:
-        return MovementActionResult(False, "jump_disabled")
+        if not JUMP_ENABLED:
+            return MovementActionResult(False, "jump_disabled")
+        if self.traversal is not None:
+            return MovementActionResult(False, "traversal")
+        if self.aiming:
+            return MovementActionResult(False, "aiming")
+        if self.stance == "crouch":
+            return MovementActionResult(False, "crouched")
+        return MovementActionResult(True, action="jump")
 
     def _recovery_multiplier(self) -> float:
         if self.aiming:

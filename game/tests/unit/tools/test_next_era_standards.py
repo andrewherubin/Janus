@@ -83,12 +83,86 @@ def test_manifest_encodes_reconciled_performance_and_lod_limits():
     assert "deferred" in gate0["gas_policy"].lower()
     movement = data["movement"]
     assert movement["sprint_while_aiming"] is False
-    assert movement["jump_enabled"] is False
+    assert movement["sprint_while_crouched"] is False
+    assert movement["jump_enabled"] is True
     assert movement["stamina_limited_sprint"] is True
+    assert movement["max_stamina"] == 180.0
+    assert movement["sprint_drain_per_s"] == 9.0
+    assert movement["sprint_recovery_per_s"] == 18.0
+    assert movement["sprint_exhaust_cooldown_s"] == 1.0
+    assert movement["sprint_min_start_stamina"] == 5.0
+    assert movement["max_stamina"] / movement["sprint_drain_per_s"] >= 18.0
+    assert 0.85 <= movement["jump_apex_m"] <= 1.1
+    assert movement["jump_apex_m"] > movement["step_height_m"]
+    assert movement["step_height_m"] == 0.55
+    assert movement["capsule_radius_m"] == 0.4
+    assert movement["floor_snap_m"] == 0.35
+    assert movement["max_floor_angle_deg"] == 46.0
     assert movement["ads_raise_s"] == [0.30, 0.42]
+    assert "playtest" in gate0["movement_playtest_update"].lower()
     vs = data["vertical_slice"]
     assert vs["player_sides"] == ["british_commonwealth", "german_empire"]
     assert vs["gas_in_first_slice"] is False
+
+
+def test_manifest_encodes_signed_mercenary_section_work_contract():
+    data = _manifest()
+    mercenary = data["mercenary_section_work"]
+    assert mercenary["status"] == "signed-off-design-implementation-pending"
+    assert mercenary["design_doc"] == "docs/design/MERCENARY_AND_SECTION_WORK.md"
+    assert mercenary["roadmap_doc"] == "docs/design/PLAYTEST_ROADMAP.md"
+    assert mercenary["save_schema"] == 4
+    assert mercenary["save_schema_id"] == "janus-company-v1"
+    assert mercenary["save_migration_policy"] == "hard-reset-no-migration"
+    assert mercenary["roster_size"] == 3
+    assert mercenary["deployed_per_player"] == 1
+    assert mercenary["max_traits"] == 3
+    assert mercenary["max_positives"] == 2
+    assert mercenary["max_bonded_mods"] == 2
+    assert mercenary["capability_modifier_clamp"] == [0.75, 1.25]
+    assert mercenary["universal_patterns"] == 10
+    assert mercenary["ww1_patterns"] == 8
+    assert mercenary["capability_domains"] == 14
+    assert mercenary["mod_families"] == 6
+    assert mercenary["kit_tiers"] == ["issue", "veteran", "signature"]
+    assert mercenary["signature_max_total_gain"] == 0.20
+    assert mercenary["signature_max_single_domain_gain"] == 1
+    assert mercenary["kit_tier_odds_free"] == [0.60, 0.32, 0.08]
+    assert mercenary["kit_tier_odds_notice"] == [0.20, 0.50, 0.30]
+    tiers = mercenary["recruit_tiers"]
+    assert set(tiers) == {"founder", "volunteer", "contractor", "specialist", "renowned"}
+    assert {k: v["cost"] for k, v in tiers.items()} == {
+        "founder": 0, "volunteer": 0, "contractor": 40, "specialist": 80, "renowned": 140,
+    }
+    assert {k: v["positives"] for k, v in tiers.items()} == {
+        "founder": 1, "volunteer": 1, "contractor": 1, "specialist": 2, "renowned": 2,
+    }
+    assert mercenary["starting_ledger"] == 120
+    assert (mercenary["standard_fee"], mercenary["hard_fee"], mercenary["optional_bonus"]) == (120, 180, 30)
+    assert (mercenary["wound_treatment"], mercenary["death_gratuity"]) == (15, 15)
+    assert (mercenary["veteran_pension_cap"], mercenary["legend_pension_cap"]) == (40, 150)
+    assert mercenary["legacy_fixture_costs"] == [40, 60, 80]
+    assert mercenary["benevolent_fund_increment"] == 25
+    assert mercenary["deed_count"] == 13
+    assert (mercenary["legend_min_extractions"], mercenary["legend_min_distinct_deeds"], mercenary["legend_min_notable_deeds"]) == (3, 3, 1)
+    revive = mercenary["revive"]
+    assert (revive["channel_s"], revive["trait_channel_s"], revive["hp_cost"], revive["heal"], revive["bleed_out_s"]) == (4.0, 3.0, 25, 50, 30)
+    assert revive["self_revive"] is False
+    assert mercenary["abandon_downed_hold_s"] == 3
+    assert mercenary["scaling_player_counts"] == [1, 2, 3, 4, 5, 6, 7]
+    assert set(mercenary["scaling_levers"]) == {"enemy_counts", "active_lanes", "frontage", "extra_sites"}
+    assert mercenary["crew_tasks_per_era_range"] == [8, 9]
+    assert mercenary["canonical_crew_tasks"] == 9
+    assert mercenary["field_stores_persisted"] is False
+    assert mercenary["session_protocol"] == 4
+    assert mercenary["tabs"] == ["deploy", "section", "lan"]
+    assert mercenary["hall_global_across_eras"] is True
+    assert mercenary["hall_stacking_perks"] is False
+    assert mercenary["paid_real_money"] is False
+    for relative in mercenary["source_spikes"] + mercenary["source_prototypes"]:
+        assert (REPO_ROOT / relative).is_file(), relative
+    for doc in (mercenary["design_doc"], mercenary["roadmap_doc"]):
+        assert (REPO_ROOT / doc).is_file(), doc
 
 
 def test_validator_rejects_inconsistent_budget_and_missing_docs(tmp_path):
@@ -99,6 +173,8 @@ def test_validator_rejects_inconsistent_budget_and_missing_docs(tmp_path):
     data = json.loads(manifest_path.read_text(encoding="utf-8"))
     data["frame_budget_ms"]["gpu_typical_max"] = 25.0
     data["multi_era"]["company_persistent_across_eras"] = False
+    data["mercenary_section_work"]["max_traits"] = 4
+    data["mercenary_section_work"]["revive"]["self_revive"] = True
     manifest_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
     (tmp_path / "docs/design/WW1_VERTICAL_SLICE.md").unlink()
     result = standards.validate_standards(tmp_path)
@@ -106,4 +182,6 @@ def test_validator_rejects_inconsistent_budget_and_missing_docs(tmp_path):
     joined = " | ".join(result["errors"])
     assert "gpu_typical_max" in joined
     assert "company persistent across eras" in joined
+    assert "max_traits" in joined
+    assert "revive" in joined
     assert "WW1_VERTICAL_SLICE.md" in joined or "missing standards doc" in joined

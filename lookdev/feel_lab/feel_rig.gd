@@ -104,6 +104,9 @@ var hip_xf: Transform3D
 var ads_xf: Transform3D
 var sprint_xf: Transform3D
 var reload_xf: Transform3D
+var ladder_xf: Transform3D
+var _current_ladder_blend: float = 0.0
+var _current_ladder_phase: float = 0.0
 var hand_local: Dictionary = {}
 
 var arms_model_xf: Transform3D
@@ -332,6 +335,9 @@ func _build_poses() -> void:
 	var sprint_basis: Basis = Basis.from_euler(Vector3(deg_to_rad(-20.0), deg_to_rad(30.0), deg_to_rad(18.0)))
 	var sprint_anchor: Vector3 = Vector3(0.14, -0.155, -0.245)
 	sprint_xf = Transform3D(sprint_basis, sprint_anchor - sprint_basis * _grip_local)
+	var ladder_basis: Basis = Basis.from_euler(Vector3(deg_to_rad(-62.0), deg_to_rad(26.0), deg_to_rad(24.0)))
+	var ladder_anchor: Vector3 = Vector3(0.26, -0.64, -0.10)
+	ladder_xf = Transform3D(ladder_basis, ladder_anchor - ladder_basis * _grip_local)
 	if weapon_id == "gewehr_98":
 		var g98_reload_basis: Basis = Basis.from_euler(Vector3(deg_to_rad(13.0), deg_to_rad(12.0), deg_to_rad(-33.0)))
 		var g98_reload_anchor: Vector3 = Vector3(0.150, -0.118, -0.235)
@@ -637,8 +643,11 @@ func reset_visual_state() -> void:
 		"frame": {},
 	}
 	_last_manip_diag = {}
+	_current_ladder_blend = 0.0
+	_current_ladder_phase = 0.0
 	if weapon_root != null:
 		weapon_root.transform = hip_xf
+		weapon_root.visible = true
 	if arms_root != null:
 		_current_arms_xf = arms_model_xf
 		arms_root.transform = arms_model_xf
@@ -1109,8 +1118,67 @@ func _compute_right_manip(snapshot: Dictionary) -> Dictionary:
 	return _manip_result("grip", "", grip, _w_grip(), "grip", _grip_contact_local, false)
 
 
-func _update_arms_ik(weapon_xf: Transform3D, snapshot: Dictionary) -> void:
+func _ladder_contact(side: String, phase: float) -> Dictionary:
+	var s: float = 1.0 if side == "r" else -1.0
+	var swing: float = sin(phase) * s
+	var y: float = -0.255 + 0.125 * swing
+	var z: float = -0.395 - 0.02 * maxf(0.0, cos(phase) * s)
+	var contact: Vector3 = Vector3(0.195 * s, y, z)
+	var finger_dir: Vector3 = Vector3(-0.06 * s, 0.46, -0.88).normalized()
+	var palm_normal: Vector3 = Vector3(0.08 * s, -0.88, -0.46)
+	palm_normal = (palm_normal - finger_dir * palm_normal.dot(finger_dir)).normalized()
+	var wrist: Vector3 = contact - finger_dir * 0.052 - palm_normal * 0.014
+	return {"wrist": wrist, "finger": finger_dir, "palm": palm_normal}
+
+
+func _update_ladder_arms(ladder_blend: float, ladder_phase: float) -> void:
 	if poser == null:
+		return
+	var inv_model: Transform3D = _current_arms_xf.affine_inverse()
+	var inv_basis: Basis = _current_arms_xf.basis.inverse()
+	var rc: Dictionary = _ladder_contact("r", ladder_phase)
+	var lc: Dictionary = _ladder_contact("l", ladder_phase)
+	var wr_m: Vector3 = inv_model * (rc["wrist"] as Vector3)
+	var wl_m: Vector3 = inv_model * (lc["wrist"] as Vector3)
+	var fr_m: Vector3 = (inv_basis * (rc["finger"] as Vector3)).normalized()
+	var nr_m: Vector3 = (inv_basis * (rc["palm"] as Vector3)).normalized()
+	var fl_m: Vector3 = (inv_basis * (lc["finger"] as Vector3)).normalized()
+	var nl_m: Vector3 = (inv_basis * (lc["palm"] as Vector3)).normalized()
+	poser.reset()
+	poser.add_world_offset("upperarm_r", inv_basis * Vector3(-0.02, 0.0, 0.03))
+	poser.add_world_offset("upperarm_l", inv_basis * Vector3(0.02, 0.0, 0.03))
+	poser.solve_fk()
+	poser.ik_arm_oriented("r", wr_m, fr_m, nr_m, Vector3(-0.75, -0.55, -0.35))
+	poser.ik_arm_oriented("l", wl_m, fl_m, nl_m, Vector3(0.75, -0.55, -0.35))
+	poser.solve_fk()
+	if not grip_doc.is_empty():
+		poser.apply_grip_pose(grip_doc, "r", "rifle_right_grip")
+		poser.apply_grip_pose(grip_doc, "l", "rifle_left_support")
+		poser.solve_fk()
+	poser.apply()
+	if poser.has_method("bone_pos"):
+		_ik_err_r = (poser.bone_pos("hand_r") as Vector3).distance_to(wr_m)
+		_ik_err_l = (poser.bone_pos("hand_l") as Vector3).distance_to(wl_m)
+		_ik_err_peak = maxf(_ik_err_peak, maxf(_ik_err_r, _ik_err_l))
+		_last_manip_diag = {
+			"ladder": true,
+			"ladder_blend": ladder_blend,
+			"ladder_phase": ladder_phase,
+			"right_wrist_local": wr_m,
+			"left_wrist_local": wl_m,
+		}
+
+
+func _update_arms_ik(
+	weapon_xf: Transform3D,
+	snapshot: Dictionary,
+	ladder_blend: float = 0.0,
+	ladder_phase: float = 0.0
+) -> void:
+	if poser == null:
+		return
+	if ladder_blend > 0.5:
+		_update_ladder_arms(ladder_blend, ladder_phase)
 		return
 	var manip: Dictionary = _compute_right_manip(snapshot)
 	_manip = manip
@@ -1189,10 +1257,16 @@ func apply_snapshot(snapshot: Dictionary, delta: float, ctx: Dictionary) -> void
 	var sprint: float = clampf(float(snapshot.get("sprint_blend", 0.0)), 0.0, 1.0)
 	var reload_pose: float = clampf(float(snapshot.get("reload_pose", 0.0)), 0.0, 1.0)
 	var crouch: float = clampf(float(ctx.get("crouch_blend", 0.0)), 0.0, 1.0)
+	var ladder_blend: float = clampf(float(ctx.get("ladder_blend", 0.0)), 0.0, 1.0)
+	var ladder_phase: float = float(ctx.get("ladder_phase", 0.0))
+	_current_ladder_blend = ladder_blend
+	_current_ladder_phase = ladder_phase
 	var weapon_xf: Transform3D = _weapon_pose_for(snapshot)
 	weapon_xf.origin += Vector3(-0.008 * crouch, -0.014 * crouch, 0.010 * crouch)
 	weapon_xf = Transform3D(weapon_xf.basis * Basis(Vector3(1.0, 0.0, 0.0), deg_to_rad(1.5 * crouch)), weapon_xf.origin)
 	weapon_xf.origin += Vector3(0.0, -0.006 * reload_pose, 0.0)
+	if ladder_blend > 0.0001:
+		weapon_xf = _blend_xf(weapon_xf, ladder_xf, _smooth01(ladder_blend))
 	_last_weapon_xf = weapon_xf
 	if dt > 0.0:
 		_kick_pitch_spring(dt)
@@ -1228,13 +1302,21 @@ func apply_snapshot(snapshot: Dictionary, delta: float, ctx: Dictionary) -> void
 	var vm_xf: Transform3D = Transform3D(Basis.from_euler(Vector3(deg_to_rad(vm_deg.x), deg_to_rad(vm_deg.y), deg_to_rad(vm_deg.z))), vm_pos)
 	_last_viewmodel_xf = vm_xf
 	viewmodel_root.transform = vm_xf
-	weapon_root.transform = weapon_xf
+	if weapon_root != null:
+		weapon_root.transform = weapon_xf
+		weapon_root.visible = ladder_blend < 0.5
 	_current_arms_xf = arms_model_xf
 	_current_arms_xf.origin += Vector3(0.015 * aim, 0.02 * aim, 0.07 * aim)
+	if ladder_blend > 0.0001:
+		_current_arms_xf.origin += Vector3(
+			sin(ladder_phase) * 0.012 * ladder_blend,
+			sin(ladder_phase * 2.0) * 0.014 * ladder_blend,
+			0.0
+		)
 	if arms_root != null:
 		arms_root.transform = _current_arms_xf
 	_apply_part_animation(snapshot)
-	_update_arms_ik(weapon_xf, snapshot)
+	_update_arms_ik(weapon_xf, snapshot, ladder_blend, ladder_phase)
 	_apply_fx_visuals()
 
 

@@ -1,0 +1,31 @@
+Janus WW1 third-person rifle combat animation library
+=====================================================
+
+Asset folder: game/assets/ww1/animations
+Library:      ww1_rifle_combat_library.res (AnimationLibrary, 20 clips)
+Built by:     tools/ww1_anim/author_rifle_combat.gd,
+              tools/ww1_anim/build_rifle_combat_library.gd,
+              tools/ww1_anim/build_manifest.py
+Date:         2026-12-28
+
+License of the authored output
+------------------------------
+The project-authored pose data, baked animation tracks, weapon-attach tracks,
+event/part schedules, manifest and provenance files are original work released
+under CC0-1.0 (public domain dedication).
+
+Basis assets (all CC0-1.0, committed in this repository)
+--------------------------------------------------------
+- British/German 53-bone MPFB2 game_engine character rigs and grip_poses.json
+  v3 weapon_fit solves (game/assets/ww1/characters, CC0-1.0).
+- SMLE No.1 MkIII and Gewehr 98 LOD0 weapon meshes, part pivots and sockets
+  (game/assets/ww1/weapons, project-authored CC0-1.0).
+- Lower-body base motion for rifle_aim_walk, rifle_aim_jog and rifle_death_fall
+  is derived from CC0-1.0 clips in game/assets/ww1/animations/
+  ww1_animation_library.res (Quaternius UAL1/UAL2 Standard, see LICENSE.txt).
+
+No paid, cloud, account-gated, CC-BY, BBC RemArc, Sonniss or AI-generated
+inputs were used. Godot 4.8 is an authoring/validation tool only and not a
+runtime dependency added by this folder.
+
+Full CC0 1.0 Universal text: https://creativecommons.org/publicdomain/zero/1.0/legalcode

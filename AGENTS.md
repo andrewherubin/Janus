@@ -11,7 +11,13 @@ Read it fully before editing. If instructions conflict, the stricter rule wins.
 4. `docs/ARCHITECTURE.md` - module boundaries and dependency direction
 5. `docs/context/COMMANDS.md` - exact local and CI commands
 6. `docs/context/STATE_OWNERSHIP.md` and `docs/context/CHANGE_MAP.md`
-7. `docs/V1_AUDIT.md` and `docs/V1_BACKLOG.md` - current V1 gap audit and prioritized backlog
+7. `docs/design/MERCENARY_AND_SECTION_WORK.md` and
+   `docs/design/PLAYTEST_ROADMAP.md` - **signed-off canonical Mercenary &
+   Section Work redesign (no levels/XP/classes/rarity/shared stash/gear shop;
+   personal kit patterns resolved by era manifests; Section Work co-op; v4
+   company save) and the current playtest roadmap** which supersedes
+   `docs/V1_AUDIT.md` / `docs/V1_BACKLOG.md` planning for this phase (V1 docs
+   remain historical gap/audit references)
 8. `docs/design/NEXT_ERA_CARRYOVER.md`, `docs/design/WW1_QUALITY_STANDARDS.md`,
    `docs/design/WW1_VERTICAL_SLICE.md`, `docs/design/ww1_standards.json`,
    `docs/design/MULTI_ERA_ARCHITECTURE.md`,
@@ -36,8 +42,12 @@ describe WW1 as implemented before code/assets/tests exist. All new-era work
 must obey:
 
 - **Carryover:** invariants, deterministic rules/parity, host authority, local
-  saves, `$0` recurring cost, roster/XP/contract patterns, release/update
-  tooling and asset governance carry forward. WW2 maps, POIs, mission chains,
+  saves, `$0` recurring cost, named-person/roster/permadeath/contract patterns,
+  release/update tooling and asset governance carry forward. For the current
+  playtest phase the signed Mercenary & Section Work design supersedes the
+  inherited levels/XP/specialization/class/rarity/shared-stash/gear-shop layer
+  (see `docs/design/MERCENARY_AND_SECTION_WORK.md` + `PLAYTEST_ROADMAP.md`);
+  WW2 maps, POIs, mission chains,
   camps, procedural hero art, 24-bone character GLBs, procedural gun OBJs and
   generated synthetic audio are retired for the new era (archive, do not
   polish).
@@ -90,7 +100,22 @@ must obey:
   re-theme, pocket world and solo trench mission runtime implemented; co-op
   replication/Gates pending):** seven feasibility spikes, Gate 0 decisions and
   binding quality/LOD/carryover standards are committed under `docs/spikes/`
-  and `docs/design/`; a WW1 audio foundation and `WW1AudioRuntime` module exist
+  and `docs/design/`; the **signed-off Mercenary & Section Work redesign**
+  (`docs/design/MERCENARY_AND_SECTION_WORK.md`, enforced headline values in
+  `docs/design/ww1_standards.json` `mercenary_section_work`) and **current
+  playtest roadmap** (`docs/design/PLAYTEST_ROADMAP.md`) are design-only:
+  implementation has not started; in-flight playtest fixes (mouse look, jump/
+  step-up/clipping, stamina, ladder/reload animation, mission clarity) are
+  handled in Phase 0. The design replaces levels/XP/classes/rarity/capacities/
+  shared stash/gear shop with personal mercenaries (max 3 traits, max 2 bonded
+  mods, kit pattern/tier recipe resolved by era manifests, v4 `janus-company-
+  v1` save with hard reset and no migration, tiered recruitment, deeds/Legend/
+  Hall/Roll of Honour), Section Work co-op (soft labels, crew tasks with
+  generic fallbacks + field stores, team relief/abandon-downed, capability
+  revive, 1-7 count/lane/frontage/site scaling, credits/citations, host-
+  authoritative session protocol v4) and a 3-tab DEPLOY/SECTION/LAN shell; the
+  roadmap phases (0-5) are the ordering contract for this work; a WW1 audio
+  foundation and `WW1AudioRuntime` module exist
   and are headless-tested (wired into Feel Lab/trench mission runtime; manual
   listening QA pending); the multi-era architecture contract
   (`docs/design/MULTI_ERA_ARCHITECTURE.md` + drop-in guide),
@@ -108,7 +133,13 @@ must obey:
   implemented and tested; the compiled 256 m Juniper Trench pocket world
   (`WW1TerrainField`, `WW1PocketWorld`, look-dev lab) backs the WW1 trench
   mission runtime (`trench_mission.tscn/.gd` + player/enemy/FX/HUD/compass,
-  `ww1_trench_mission_rules.gd`, `docs/lookdev/TRENCH_MISSION.md`); the generic
+  `ww1_trench_mission_rules.gd`, `ww1_kit_colliders.gd`,
+  `docs/lookdev/TRENCH_MISSION.md`); the 2026-12-28 playtest control pass
+  fixes mouse-look X inversion, enables a grounded Space jump (~0.98 m apex;
+  cannot clear trench walls), raises sprint stamina to 180 (9/s drain, 18/s
+  recovery, 1.0 s cooldown), adds 0.55 m step-up/step-down with kit collider
+  support/blocking, and gives ladder traversal smooth mount/climb/dismount
+  motion with procedural FP rail-hand/weapon-lowered animation; the generic
   `mission_flow.tscn/.gd` host + `LoadingRules`/`EraContext`/`EraRegistry`/
   `MissionRuntimeRegistry`/`MissionFlowRules` wire the normal local solo
   contract flow (Orders -> `start_mission` -> Loading -> configured runtime ->
@@ -204,12 +235,32 @@ docs/                       design, ADRs, playtest/known-issues/release docs, re
    `docs/context/CURRENT_STATE.md` and `docs/context/CHANGE_MAP.md` when
    features/structure change.
 5. If the change affects user-facing install/play/update flow, visuals shown on the web/download page, or public project status, update GitHub Pages / site artifacts in the same PR when relevant (`site/index.html`, `site/Janus-Setup.exe`, icons/assets, README links). Keep the Pages/download experience truthful.
-6. Run locally and require exit code 0:
+6. During iteration, run scoped checks (see `docs/design/TEST_LOOP_SPEEDUP.md`):
    ```bash
    python tools/dev.py verify
-   python tools/dev.py test
+   python tools/dev.py quick --changed
+   python tools/dev.py test --changed
+   python tools/dev.py godot-test --changed --parallel 4
+   python tools/dev.py impact --changed
+   ```
+   `test`/`coverage`/`godot-test` default to parallel tasks (`--parallel auto`,
+   capped 8 Python / 4 Godot workers; pass `--parallel 1` for serial output);
+   `test --changed`/`godot-test --changed`/`quick` map changed paths against
+   `--base` (default merge-base with `origin/main`/`main`) to focused tests;
+   `docs/design/TEST_LOOP_SPEEDUP.md` documents the transparent mapping and
+   full-fallback rules. `test` and `coverage` are not both needed: `coverage`
+   runs the full Python suite once under the branch gate.
+   Before merge, run locally and require exit code 0:
+   ```bash
+   python tools/dev.py verify
    python tools/dev.py coverage
    python game/tests/harness/test_multiplayer.py
+   ```
+   With Godot 4.8 for Godot/net changes:
+   ```bash
+   python tools/dev.py godot-test
+   python tools/dev.py net-smoke --auto
+   python tools/dev.py net-smoke --auto --mode mission
    ```
 7. Commit with sign-off (`git commit --signoff`), open/use a PR, and wait for
    required check `ci-required` to pass. Do not bypass branch protection.
@@ -220,8 +271,9 @@ docs/                       design, ADRs, playtest/known-issues/release docs, re
 - [ ] Code is implemented, not stubbed or doc-only, and follows layer rules.
 - [ ] Tests cover new behaviour and regression cases; all tests pass.
 - [ ] `python tools/dev.py verify` passes (compile, guardrails, content).
-- [ ] `python tools/dev.py test` passes.
-- [ ] `python tools/dev.py coverage` passes (branch coverage >= 95% on `game/src`).
+- [ ] Scoped `python tools/dev.py test --changed` / `quick` checks were used
+      during iteration; `python tools/dev.py coverage` passes the full Python
+      suite once (branch coverage >= 95% on `game/src`) before merge.
 - [ ] Multiplayer harness scenarios pass when net/session logic is touched.
 - [ ] Godot GDScript tests pass when Godot code/tests change.
 - [ ] Real headless ENet smoke (lobby and mission) passes when net code changes.

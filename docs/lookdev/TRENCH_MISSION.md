@@ -3,7 +3,15 @@
 **Status:** Implemented on branch `ww1/trench-runtime` (2026-12-28, base
 `afe530c`, including the 2026-12-28 review polish pass `52116ef`) and **now
 wired into the normal local solo game flow on `ww1/mission-flow`** via the
-generic data-driven `mission_flow.tscn/.gd` host. A lean solo-playable trench
+generic data-driven `mission_flow.tscn/.gd` host; the 2026-12-28 playtest
+control-fix pass (mouse-look X right-turn, grounded Space jump, 180 stamina/
+HUD scale, 0.55 m step-up + kit colliders/support, smooth ladder traversal
+with procedural FP rail-hand/weapon-lowered pose) and the 2026-12-28 playtest
+guidance/wayfinding + FP reload-presentation pass (objective card/checklist,
+briefings, compass, subtle 3D beacons, objective-space zones/glow, screen
+pointer, improved SMLE/G98 procedural reload; HUD WINDED now only at <=25 %
+stamina or exhaustion/cooldown) are merged here. A lean
+solo-playable trench
 mission scene (`game/src/ui/trench_mission.tscn` / `.gd`) runs both
 side-parameterized WW1 missions on the compiled 256 m Juniper Trench pocket:
 `ww1_over_the_top` (assault) and `ww1_stand_to` (defense), from either
@@ -54,23 +62,28 @@ are the hooks for later UI/co-op wiring.
 
 | Input | Action |
 |---|---|
-| `W A S D` + mouse | Move / look (first click captures the mouse; `Esc` releases/re-captures) |
-| `Shift` (hold) | Double-time sprint 4.2 m/s; stamina-limited, blocked while aiming/crouched/exhausted/cooldown |
+| `W A S D` + mouse | Move / look (mouse right turns view right; classic non-inverted Y; first click captures the mouse; `Esc` releases/re-captures) |
+| `Shift` (hold) | Double-time sprint 4.2 m/s; 180 stamina (9/s drain = 20 s full sprint, 18/s recovery, 1.0 s exhaustion cooldown, 5 restart threshold); blocked while aiming/crouched/exhausted/cooldown |
+| `Space` | Grounded jump (~0.98 m apex, 0.10 s coyote/buffer, edge-triggered so holding does not repeat; blocked while aiming/crouched/traversing; clears low sandbag/fire-step/debris steps, not ~2.3 m trench walls) |
 | `C` / `Ctrl` | Toggle stand/crouch (eye 1.60 m -> 1.15 m over 0.18 s, 1.4 m/s crouch walk) |
 | Right mouse (hold) | ADS 0.36 s raise / 0.29 s lower, FOV 74 -> 48, sight-aligned SMLE/Gewehr 98 |
 | Left mouse | Fire single shot (0.04 s trigger offset, pooled flash/smoke/casing, ballistic spread/recoil); automatic 0.72 s bolt cycle blocks the next shot |
 | `R` | Reload: SMLE 2.45 s magazine, Gewehr 98 2.62 s stripper clip; reserve consumed on completion, partial reloads respected |
 | `G` | Grenade (Mills No.5 / Stielhandgranate M1917 visual throw, 3.6 s fuse, 3 carried, arc/bounce/explosion) |
 | `V` / `F` | Bayonet/melee lunge (0.45 s, hit window at 0.15-0.22 s, ~2.2 m cone) |
-| `E` (tap) | Climb/descend a ladder or vault (runtime traversal uses `WW1MovementRules` timing/stamina) |
+| `E` (tap) | Climb/descend a ladder or vault (smooth mount/climb/dismount path, aligned camera, procedural FP rail-hand/weapon-lowered pose; `WW1MovementRules` timing/stamina; fire/movement locked during traversal) |
 | `E` (hold) | Clear/capture an objective node, plant a dugout charge (3 s plant + 3 s fuse), or cut intact wire (9 s) |
 | `Esc` | Isolated scene: release/recapture mouse during play; leave scene on result screen. Normal flow: host pause/resume overlay (mouse released, recaptured on resume) / abort |
 
-There is no jump input/action. No permanent reticle dot; a brief hit marker and
-damage vignette report hits. The HUD shows only sparse atmospheric text:
-mission/phase clock, five-line objective tracker, compass strip with objective
-bearing/range, health/stamina bars, ammo/reserve/grenade/state readout,
-interaction prompt and a briefing/result overlay.
+No permanent reticle dot; a brief hit marker and damage vignette report hits.
+The HUD shows an objective card (current objective headline + distance/phase
+line + action hint + numbered checklist/optional wire row), compass strip with
+cardinals/objective index-range markers/contact ticks, phase clock + wave
+readout, health/stamina bars (stamina full scale 180; WINDED shows only when
+stamina is below 25 % max or exhausted/cooldown), ammo/reserve/grenade/state
+readout, interaction prompt pill, objective-space `IN OBJECTIVE AREA` badge +
+soft edge glow, subtle 3D beacons/ground perimeter rings, screen-space pointer,
+and structured briefing/result overlays.
 
 ## What is implemented
 
@@ -107,9 +120,22 @@ interaction prompt and a briefing/result overlay.
   Objective interaction points and the 17 initial assault defenders use the
   snapped anchors (`german_front_bay_1`, etc.) on walkable trench floors.
 - Player grounding/collision uses `WW1TerrainField`: bilinear/strip/mesh
-  `ground_height`, 0.46 m max floor angle (`46 deg`), 0.4 m capsule ring with
-  0.35 m floor snap (`capsule_standable`), axis-separated slide, and arena
-  clamps. No physics bodies/HeightMapShape are needed for the player controller.
+  `ground_height`, 0.46 m max floor angle (`46 deg`), 0.4 m capsule ring,
+  0.35 m floor snap/terrain ring baseline with a 0.55 m step-up/step-down
+  budget (`WW1MovementRules.STEP_HEIGHT_M`), substep axis-separated slide, and
+  arena clamps. No physics bodies/HeightMapShape are needed for the player
+  controller.
+- `WW1KitColliders` (`game/src/rules/ww1_kit_colliders.gd`) builds deterministic
+  support/blocking proxies from the committed `trench_kit/manifest.json`
+  colliders + `pocket_kit.json` instance transforms: low walkable props
+  (duckboards, fire-step boards, low sandbag clusters, low crates, rubble) act
+  as exact-height step-up support surfaces; tall props (crates/barrels beyond
+  step height, sandbag parapets/piles as stepped cover, ruin walls, trees,
+  dugout flanks/lintel) block the capsule. Wire belts stay owned by the mission
+  wire-gap proxy, ladders by traversal anchors, and revetment panels by the
+  steep terrain wall (their thick leaning collider boxes are skipped so fire
+  steps/duckboards stay usable). Vertical support/overlap uses exact OBB
+  intersection + spatial hashing (~400 primitive proxies).
 - Wire belts are minimal collision proxies: crossing is blocked outside the
   built wire gap; tracked defender-side belts stay blocked while `pending` or
   `intact` (including the future shell-cut gap) and become passable when the
@@ -119,12 +145,19 @@ interaction prompt and a briefing/result overlay.
   any side near the ladder base or its computed outside landing point (so the
   player can climb out of their own trench and descend into the opposing
   trench); vault anchors (6) are usable near their base. Timings/stamina come
-  from `WW1MovementRules.request_traversal`.
-- Trench fire steps are not carved as separate walkable heights in the pocket
-  heightfield; fighting from a parapet is done by climbing the ladder to the
-  outside parapet lip (probe screenshots use that position). Auto-climb when
-  pushing against a fire-step remains awkward and is still not claimed as a
-  raised walk surface; ladder/vault remains the supported traversal.
+  from `WW1MovementRules.request_traversal`; mission passes ladder base/top
+  hints into the player path. Ladder motion is a smooth three-phase path
+  (mount to a body offset behind the ladder plane, eased climb along the leaned
+  ladder line, eased dismount to the landing/step-off), with yaw/pitch aligned
+  toward/up the ladder, fire/reload/ADS/crouch locked during traversal, weapon
+  lowered/slung away during the climb and both FP arms posed alternating on
+  ladder rails/rungs (procedural, no authored clip).
+- Fire steps and duckboards now support stepping up/walking across them
+  (0.52 m observed fire-step rise, 0.32 m crate rise) without jumping; a
+  grounded jump (~0.98 m apex) clears low sandbag steps/debris/low walls but
+  cannot clear the ~2.3 m trench walls (jump attempts stay inside the trench).
+  Large crates/barrels block the capsule (0.76 m barrel center distance at
+  contact) instead of clipping through.
 
 ### 2. Player controller and heavy-simulation feel
 
@@ -140,10 +173,19 @@ interaction prompt and a briefing/result overlay.
   range 1.35 at the barrel, and tones duplicated viewmodel materials
   (metallic <=0.30, specular <=0.20, roughness >=0.86, metal albedo darkened
   0.14) so sights stay readable while firing and steel is not chrome/gold.
-- Movement/stamina/crouch/sprint gates run through `WW1MovementRules`;
+- Movement/stamina/crouch/sprint/jump gates run through `WW1MovementRules`;
   camera/weapon motion through `ViewMotionRules` + `CombatBallistics` recoil
   (crouch transition, landing dip, sprint FOV +4, ADS FOV 48, zero-drift aim;
   feel springs only move pivots/viewmodel, aim direction comes from yaw/pitch).
+  Runtime vertical physics integrates `JUMP_VELOCITY_MPS=5.7` against
+  `JUMP_GRAVITY_MPS2=16.5` (~0.98 m apex), with 0.10 s coyote/buffer timers,
+  edge/hold prevention, ADS/crouch/traversal gating, landing dip/audio on
+  impacts >2.2 m/s, and 180 stamina (9/s drain = 20 s full sprint, 18/s
+  recovery, 1.0 s cooldown, 5 restart minimum). Mouse look uses
+  `mouse_look_delta` (right drag -> positive look.x -> yaw decreases/right;
+  down drag -> negative look.y -> pitch decreases/down, non-inverted Y);
+  virtual input follows the same convention. Snapshot/restore persists
+  vertical velocity, grounded and jump timer state in addition to movement.
 - Weapon handling is the pure `WW1ActionTimeline` (ADS raise 0.36/lower 0.29,
   fire 0.10 s with 0.04 s shot event, bolt cycle 0.72 s, SMLE 2.45 s/G98
   2.62 s reload, sprint-out-to-fire, 0.18 s input buffer, bayonet/grenade
@@ -161,8 +203,9 @@ interaction prompt and a briefing/result overlay.
   every 1.6 m for parapet/ground blocks and spawn pooled tracers/impacts.
 - Player vitals use `WW1TrenchMissionRules.PlayerVitals`: 100 health, no
   passive regeneration, friendly fire rejected, downed at 0 with a 12 s
-  bleed-out timer; solo bleed-out fails the mission (`bled_out`). No jump
-  action exists; optional `try_revive_support(health)` is the co-op host hook.
+  bleed-out timer; solo bleed-out fails the mission (`bled_out`). Grounded
+  Space jump is implemented (playtest revision); optional
+  `try_revive_support(health)` is the co-op host hook.
 - Shots/melee/grenades resolve only against the opposing side; self-grenade
   and dugout blast hazards are bounded by distance.
 
@@ -282,20 +325,20 @@ interaction prompt and a briefing/result overlay.
   major visual revision replaced the opaque faceted sphere puffs with soft
   billboards and raised the puff pool to keep zero-hour creeping-barrage smoke
   dense instead of recycling early.
-- **HUD (`trench_mission_hud.gd` + `trench_compass.gd`):** khaki/brass
-  palette, larger fonts (14-44 px: phase 18, objective 17, clock 16, wave 15,
-  banner 32/17, ammo 38, reserve 16, prompt 18, briefing 40/20, result 44/18),
-  briefing overlay with concise copy, top-left phase + objective list,
-  top-centre compass strip with objective diamond/range (drawn `_draw`), phase
-  clock + wave/barrage/probe readout, bottom-left health/stamina/status,
-  bottom-right ammo/reserve/state, centre hit marker, interaction prompt,
-  damage/low-health vignette shader and result debrief card. Mission-specific
-  phase banners (`OVER THE TOP`, `STAND TO`, `COUNTERATTACK`, `RELIEF`, etc.)
-  replace the old generic copy; the gameplay HUD is hidden while briefing or
-  result overlays are up; the debrief adds a kicker/subtitle and reports the
-  real simulation stats (time/objectives/kills/shots-hits/wounds/waves) with
-  shade alpha 0.62. No permanent reticle dot; captured/verified at
-  1280x720, 1600x900 and 1920x1080.
+- **HUD (`trench_mission_hud.gd` + `trench_compass.gd` + guidance overlay/marker):**
+  khaki/brass palette; top-left objective card with phase/mission/side kicker,
+  live objective headline/distance/action hint, numbered checklist and optional
+  row; 420x66 compass strip with cardinals/intercardinals, active/secondary
+  objective diamonds with index/range and edge stagger, and rust contact ticks;
+  phase clock + wave/barrage/probe/counterattack readout; bottom-left
+  health/stamina/status (WINDED only <=25 % max or exhaustion/cooldown),
+  bottom-right ammo/reserve/state, centre hit marker, prompt pill, zone badge,
+  subtle 3D beacons/perimeter rings, screen-space pointer, damage/low-health/
+  zone edge-glow vignette shader, structured briefing and debrief cards.
+  Mission-specific phase banners and next-objective subtitles replace the old
+  generic copy; the gameplay HUD is hidden while briefing/result overlays are
+  up; debrief reports real simulation stats with shade alpha 0.62. No permanent
+  reticle dot; captured/verified at 1280x720, 1600x900 and 1920x1080.
 
 ### 5. Mission guidance, waypoint markers and objective spaces (2026-12-28 playtest fix)
 
@@ -412,19 +455,23 @@ interaction prompt and a briefing/result overlay.
 |---|---|
 | `game/src/ui/mission_flow.tscn/.gd` | Generic era-agnostic mission host: data-resolves runtime scene/options, instantiates/configures runtime via `configure_runtime(options)` (contract/era/mission/side/seed/flow mode/briefing), connects `mission_ready`/`mission_ended`, owns pause/resume/abort UI (era copy/theme tokens), maps normalized result through `MissionFlowRules.apply_result` to GameState progression/permadeath/journal/save, hands off to `results.tscn`. |
 | `game/src/rules/era_registry.gd`, `era_context.gd`, `mission_runtime_registry.gd`, `mission_flow_rules.gd` | Data-driven era profile registry (`game/data/era_profiles.json`, `EraProfile`/`EraThemeTokens`), cached flow context + test registry override, mission runtime/flow scene resolution through profile runtime maps, normalized `janus-mission-result-v1` result/apply-to-state mapping + deterministic seed/runtime options. |
-| `game/src/ui/trench_mission.tscn/.gd` | Mission scene/controller: async pocket world + player + FX + HUD load sequence, sector rules loop/events, enemy AI/spawning, projectile/hitscan/melee/grenade resolution, interactions/traversal/wires, barrage/probe/wave scheduling, snapshot/restore/host hooks, isolated probe-friendly args; minimal flow hooks (`configure_runtime(options)` maps mission_id/side/seed/flow_mode/briefing; `flow_mode` keeps briefing, skips window reconfigure, suppresses own result panel and Escape/click quit, still emits `mission_ended(result)`). |
-| `game/src/ui/trench_player.gd` | First-person controller: camera stack, FeelRig/FeelAudio reuse, movement/stamina/traversal grounding/collision, timeline input requests, reserve/grenade/byonet handling, recoil/spread/crouch/landing, vitals/death hook, player snapshot. |
+| `game/src/ui/trench_mission.tscn/.gd` | Mission scene/controller: async pocket world + player + FX + HUD load sequence, `WW1KitColliders` setup, sector rules loop/events, enemy AI/spawning, projectile/hitscan/melee/grenade resolution, interactions/traversal/wires (incl. ladder base/top hints), barrage/probe/wave scheduling, guidance/zone/waypoint updates, snapshot/restore/host hooks, isolated probe-friendly args; minimal flow hooks (`configure_runtime(options)` maps mission_id/side/seed/flow_mode/briefing; `flow_mode` keeps briefing, skips window reconfigure, suppresses own result panel and Escape/click quit, still emits `mission_ended(result)`). |
+| `game/src/ui/trench_player.gd` | First-person controller: camera stack, FeelRig/FeelAudio reuse, `mouse_look_delta`/`apply_look_input` right-turn fix, 180-stamina sprint, grounded Space jump/coyote/buffer/gating, 0.55 m step-up + `WW1KitColliders` support/blocking, smooth ladder traversal + rail-hand pose ctx, timeline input requests, reserve/grenade/bayonet handling, recoil/spread/crouch/landing, vitals/death hook, player snapshot. |
 | `game/src/ui/trench_enemy_actor.gd` | Enemy presentation: cached GLB template duplicates, LOD0/1/2 swap, shared AnimationTree locomotion/crouch, weapon in hands, near-only SoldierPoser arm IK overlay, death clip. |
 | `game/src/ui/trench_fx.gd` | Pooled tracer/flash/smoke/dust/explosion FX. |
-| `game/src/ui/trench_mission_hud.gd`, `trench_compass.gd`, `trench_guidance_overlay.gd`, `trench_waypoint_marker.gd` | Atmospheric objective-card HUD, structured briefing/result overlays, expanded compass strip, 3D beacons + objective-space perimeter rings, screen-space pointer, zone badge + soft edge-glow vignette. |
+| `game/src/ui/trench_mission_hud.gd`, `trench_compass.gd`, `trench_guidance_overlay.gd`, `trench_waypoint_marker.gd` | Objective-card HUD, briefing/result overlays, expanded compass, 3D beacons/objective-space perimeter rings, screen-space pointer, zone badge + soft edge-glow vignette. |
 | `game/src/rules/ww1_guidance_rules.gd` | Pure guidance rules: assault/defense active objective sequencing, briefing route/summary/controls copy, distance formatting, pointer safe-rect layout, zone/corridor membership helpers. |
 | `game/src/rules/ww1_trench_mission_rules.gd` | Pure rules: side mirroring, arena clamp, weapon profiles, reserve/reload plan, `PlayerVitals`, archetype rosters, wave roles, defense probe schedule, enemy hit chance/damage, player hit damage, mission snapshot build/validate. |
-| `tests/unit/ww1_trench_mission_test.gd` | 9 headless deterministic tests (rules, vitals/no-FF/bleed/revive, enemy math, sector assault/defense both sides, movement/stamina/traversal, weapon ADS/fire/bolt/reload/reserve/events, snapshot, file/scene contract incl. new guidance/reload files). |
+| `tests/unit/ww1_trench_mission_test.gd` | 10 headless deterministic tests (rules, vitals/no-FF/bleed/revive, enemy math, sector assault/defense both sides, movement/stamina/traversal/jump gating, mouse-look right-turn/non-inverted-Y semantics, weapon ADS/fire/bolt/reload/reserve/events, snapshot, file/scene contract incl. kit colliders + guidance/reload files). |
 | `tests/unit/ww1_guidance_test.gd` | 6 headless tests: assault route sequencing, defense threat/lost priority, route/briefing copy per mission, distance formatting, zone + NML corridor membership, pointer on-screen/edge/behind/safe-rect layout at 1920/1600/1280. |
 | `tests/unit/ww1_reload_presentation_test.gd` | 3 headless tests: SMLE/G98 reload phase/event order, exact timings, eased reload-pose no-snap envelope, clip/mag state, ammo refill on reload_ready, early-cancel/committed consistency. |
+| `tests/unit/ww1_kit_colliders_test.gd` | 3 tests for committed kit collider loading/skipped wire+ladders, duckboard/firestep/crate step support + tall blocking, synthetic rotated/scaled OBB/cylinder/wire-skip support/overlap behavior. |
+| `game/src/rules/ww1_kit_colliders.gd` | Deterministic kit collider/support proxy (manifest boxes/cylinders + instance transforms, exact vertical top, spatial hash; skips wire/ladder/revetment modules owned by wire/traversal/terrain). |
+| `lookdev/trench_runtime/mission_controls_probe.gd` | Headless runtime probe: hardware+virtual look right/down signs, 180 stamina/HUD/20 s exhaustion/36-point 2 s recovery, 0.94 m jump apex + hold/ADS/crouch/trench-wall gating, fire-step 0.52 m/crate 0.32 m step-up, barrel volumetric block, no clipping; HUD status clean at 173/180, WINDED at 30/180 and exhausted/cooldown. |
+| `lookdev/trench_runtime/mission_ladder_probe.gd` | Headless ladder telemetry + optional Forward+ frame shots (start/mount/climb/mid/top step-off/exited): smooth per-frame step/yaw, aligned pitch/yaw, ladder blend/weapon hide, completion/no stuck. |
 | `tests/unit/mission_flow_test.gd` (+ shared `game/tests/fixtures/multi_era/synthetic_era_profiles.json`) | 5 tests: era-registry-driven runtime/loading plan/config; victory/failure/death confirmation/bonus/side/mission `janus-mission-result-v1` mapping with persistence; synthetic `test_1918_front` routing/loading/result/theme/copy/selections without code changes; generic host runtime configuration/pause UI. |
 | `lookdev/trench_runtime/mission_flow_probe.gd` | Headless end-to-end probe: native contract -> `mission_flow` -> real trench runtime configured from contract/seed -> real `_finish_mission` -> GameState/Results handoff for German assault victory and British defense line-breach failure. |
-| `lookdev/trench_runtime/mission_smoke_probe.gd` | Headless 4-combo load/movement/stamina/ADS/fire/bolt/reload/reserve/crouch/grenade/audio/snapshot probe with clean teardown. |
+| `lookdev/trench_runtime/mission_smoke_probe.gd` | Headless 4-combo load/guidance/zone outside-inside-outside/movement/stamina/ADS/fire/bolt/reload-reserve-with-mid-reload-check/crouch/grenade/audio/snapshot probe with clean teardown. |
 | `lookdev/trench_runtime/mission_gameplay_probe.gd` | Headless full-loop probe: assault both sides, defense victory, defense breach loss, friendly fire/bleed-out death, snapshot replay equality, wire collision/cut, ladder up+enemy ladder descent, real player-shot kill, defenders walkable. |
 | `lookdev/trench_runtime/mission_soak_probe.gd` | 60 s assault combat + 60 s defense wave soak; CPU update timing, cap/FX/node/grounding/NaN bounds. |
 | `lookdev/trench_runtime/mission_visual_probe.gd` | Forward+ 16-shot staged evidence capture at 1920x1080 / 1600x900 / 1280x720 (+ 2 contact sheets per resolution) and 6-station vsync-off perf bench. Staged shots use probe teleports/group placement plus probe-forced clearing of probe defenders for pacing, while enemies fire/aim through real mission AI and the result shot completes the real mission objective/wave loop. |
@@ -445,9 +492,10 @@ services or legacy scene gameplay edits were made.
 ## Verification and evidence
 
 Temp evidence root (outside repo):
-`C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\trench_runtime\` (original slice)
-and `C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\playtest_fixes\guidance\`
-(2026-12-28 playtest guidance/reload fixes: `mission\{1920x1080,1600x900,1280x720}`, `mission\sheets_*`, `reload\british_smle`, `reload\german_g98`, `reload\sheets`).
+`C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\trench_runtime\` (original slice and controls/ladder
+under `...\playtest_fixes\controls\`) and `...\lookdev-shots\playtest_fixes\guidance\`
+(guidance `mission\{1920x1080,1600x900,1280x720}` + `mission\sheets_*`, reload
+`british_smle\`, `german_g98\`, `reload\sheets`).
 
 ### Commands
 
@@ -464,6 +512,9 @@ python game/tests/harness/test_multiplayer.py
 & $godot --headless --path . --script res://lookdev/trench_runtime/mission_flow_probe.gd
 & $godot --headless --path . --quit-after 50000 --script res://lookdev/trench_runtime/mission_smoke_probe.gd -- --out=<temp>\smoke.json
 & $godot --headless --path . --quit-after 800000 --script res://lookdev/trench_runtime/mission_gameplay_probe.gd -- --out=<temp>\gameplay.json
+& $godot --headless --path . --script res://lookdev/trench_runtime/mission_controls_probe.gd -- --out=<temp>\controls.json
+& $godot --headless --path . --script res://lookdev/trench_runtime/mission_ladder_probe.gd -- --out=<temp>\ladder.json
+& $godot --path . --script res://lookdev/trench_runtime/mission_ladder_probe.gd -- --out=<temp>\ladder\ladder.json --shots=<temp>\ladder --width=1280 --height=720
 & $godot --headless --path . --quit-after 500000 --script res://lookdev/trench_runtime/mission_soak_probe.gd -- --out=<temp>\soak.json --seconds=60
 & $godot --path . --script res://lookdev/trench_runtime/mission_visual_probe.gd -- --mode=shots --shots=<temp>\shots_1080 --width=1920 --height=1080 --bench=<temp>\shots_1080\shots_1920x1080.json
 & $godot --path . --script res://lookdev/trench_runtime/mission_visual_probe.gd -- --mode=shots --shots=<temp>\shots_900 --width=1600 --height=900 --bench=<temp>\shots_900\shots_1600x900.json
@@ -477,25 +528,27 @@ python game/tests/harness/test_multiplayer.py
 
 ### Repository gate results
 
-Current `fix/playtest-guidance` branch (2026-12-28, based on `ww1/mission-flow`
-`a0b4896`, including guidance/wayfinding + reload presentation playtest fixes):
-headless `--import` PASS; `python tools/dev.py verify` PASS (guardrails,
-content, multi-era profile validation `profiles=1, default=ww1`, WW1 content,
-standards, performance budgets); `python tools/dev.py test`: **1336 passed / 1
-skipped**; `python tools/dev.py coverage`: PASS, branch coverage **97.38%**
-(`content/era_profiles.py` 100 %; Python sources unchanged by this pass);
-`python tools/dev.py godot-test --godot $godot`: **553 passed / 0 failed / 73
-files** (includes new guidance 6 and reload-presentation 3 tests + extended
-manip runtime test); multiplayer harness **5/5 PASS**; `mission_flow_probe`
-PASS 2/2; `mission_smoke_probe` PASS 4/4 (guidance/zone/mid-reload telemetry);
-`mission_gameplay_probe` PASS 6/6; `mission_guidance_probe` PASS (18 shots x
-1920x1080 / 1600x900 / 1280x720, zone assertions, sheets); `mission_reload_probe`
+Current `fix/playtest-guidance` branch (2026-12-28, merged with `origin/main`
+`e19ae87`: PR #184 playtest controls, #185 Phase 1A rules/data, #183 test-loop
+speedup, #180 rifle combat animations, #182 redesign docs): headless
+`--import` PASS; `python tools/dev.py verify` PASS (guardrails, content,
+multi-era profile validation `profiles=1, default=ww1`, WW1 content, company
+catalog validation, standards, performance budgets); `python tools/dev.py
+coverage` (full Python suite under the gate) PASS, branch coverage **97.55%**
+(`ww1_movement.py` 99.58%, `content/era_profiles.py` 100%); `python
+tools/dev.py godot-test --godot $godot` (parallel default) **576 passed / 0
+failed / 78 files** in 140.7 s (4 workers) incl. controls/kit-collider/
+guidance/reload suites; multiplayer harness **5/5 PASS**; `mission_flow_probe`
+PASS 2/2; `mission_smoke_probe` PASS 4/4 (guidance/zone/mid-reload/kits);
+`mission_gameplay_probe` PASS 6/6 (smooth ladder telemetry); `mission_controls_probe`
+PASS (incl. HUD winded assertions); `mission_ladder_probe` PASS headless +
+Forward+ 1280x720 frames; `mission_guidance_probe` PASS (18 shots x
+1920x1080/1600x900/1280x720, zone assertions, sheets); `mission_reload_probe`
 PASS (SMLE + G98 12 frames each, telemetry bounds); Feel Lab headless telemetry
-**109 checks/weapon, 0 failed** after regenerating fixtures. No network code was
-changed in this pass, so ENet smokes were not re-run; previous `ww1/mission-flow`
-ENet headless lobby+mission smoke results remain historical. Pre-existing
-exit-time object/RID warnings still appear in the full headless suite; the
-isolated trench test file and trench probes run clean.
+**109 checks/weapon, 0 failed** after regenerating fixtures. ENet smokes were
+not re-run (no network code changed in this pass). Pre-existing exit-time
+object/RID warnings still appear in the full headless suite; the isolated
+trench test file and trench probes run clean.
 
 Historical `ww1/mission-flow` snapshot (2026-12-28, before this pass):
 GDScript 544 passed / 71 files; Python 1336 passed / 1 skipped; coverage
@@ -513,19 +566,17 @@ GDScript 544 passed / 71 files; Python 1336 passed / 1 skipped; coverage
   defense `line_breached` loss produced `all_dead`/permanent roster removal,
   0 XP and Results handoff. Runtime suppressed its own result panel in flow
   mode; repeated probe run also clean (`ok=true cases=2 errors=0`).
-- `mission_smoke_probe.gd`: **PASS** all 4 mission/side cases; ready 2,583-2,879
-  ms warm on the playtest-fix run; movement 1.20 m in 0.5 s walk; sprint drains
-  stamina; ADS settles; 1 shot decrements rounds; automatic bolt cycles; R
-  reload mid-reload check at 0.5 s confirms rounds/reserve unchanged while
+- `mission_smoke_probe.gd`: **PASS** all 4 mission/side cases (merged run ready
+  2,641-2,812 ms warm); movement 1.20 m in 0.5 s walk; sprint/ADS/crouch-eye/
+  grenade/audio limiter/beds/snapshot checks unchanged and clean; R reload
+  mid-reload check at 0.5 s confirms rounds/reserve unchanged while
   `reload_in_progress` (SMLE 9/40 mid -> 10/39 at 2.467 s; G98 4/30 mid ->
-  5/29 at 2.633 s); crouch eye 1.15 m, stand 1.60 m, sprint denied crouched;
-  grenade count 3->2; audio initialized with limiter `hard_cap_ok=true`, 4
-  beds, 0 missing assets; snapshot restore true; guidance telemetry: assault
-  headline `1/5 CLEAR FIRE BAY I` (2 markers, 5 rows), defense `HOLD FIRE BAY
-  I` (3 markers, 3 rows), 2/3 visible waypoint markers; zone transition
-  outside spawn -> inside active objective center (`IN OBJECTIVE AREA`,
-  radius 5.8 m, active marker `_inside_zone=true`, pointer inactive) ->
-  outside restored false for all four mission/side cases; clean teardown.
+  5/29 at 2.633 s); guidance telemetry: assault headline `1/5 CLEAR FIRE BAY
+  I` (2 markers, 5 rows), defense `HOLD FIRE BAY I` (3 markers, 3 rows);
+  zone transition outside spawn -> inside active objective center (`IN
+  OBJECTIVE AREA`, radius 5.8 m, active marker `_inside_zone=true`, pointer
+  inactive) -> outside restored false for all four mission/side cases; clean
+  teardown.
 - `mission_gameplay_probe.gd`: **PASS** 6/6 cases:
   - assault British: full assault victory through the real loop, wire
     north pending->open, own gap passable / own+enemy outside-wire blocked /
@@ -545,45 +596,90 @@ GDScript 544 passed / 71 files; Python 1336 passed / 1 skipped; coverage
     (cosmetic audio seed counter excluded).
   - German assault mapping: hero spawn (18.06,-89.18), first objective snapped
     (27.94,89.18), Gewehr 98, 17 British defenders, no errors/leaks.
-- `mission_guidance_probe.gd`: **PASS** 18 shots x 3 resolutions (1920x1080,
-  1600x900, 1280x720; `ok=true errors=0`, exact dimensions, save_err=0) +
-  contact sheets `guidance_all_<res>.png` (4 columns) and `guidance_play_<res>.png`
-  (13 key progression/zone shots, 4 columns) under
-  `...\playtest_fixes\guidance\mission\sheets_<res>\`. Shot list: assault
-  briefing/spawn British, barrage NML, NML zone, dugout outside/defenders/plant,
-  strongpoint outside/inside, counterattack; assault briefing/spawn German;
-  defense briefing/spawn/threat/inside-zone/counterattack British; defense spawn
-  German. Outside->inside zone assertions passed (dugout outside false ->
-  defenders/plant true; strongpoint outside false -> inside true; defense
-  spawn/threat false -> inside zone true; NML zone kind `nml` with
-  `CROSSING NO MAN'S LAND · FOLLOW THE BARRAGE`). Visual inspection confirmed
-  small thin beacons/labels and small pointer chevrons outside zones, hidden
-  active beacon/pointer + `IN OBJECTIVE AREA · <name>` badge + soft brass/rust
-  edge glow + ground perimeter ring inside zones, readable 420x66 compass with
-  cardinals/index·range/staggered clamped markers/contact ticks, no HUD
-  overlap at 1280x720/1600x900/1920x1080.
-- `mission_reload_probe.gd`: **PASS** both weapons on the real mission at
-  1920x1080 (`ok=true errors=0`): SMLE observed 2.467 s (8 phases in order),
-  rounds 9->10, reserve 40->39, mid-reload rounds max 9 and reserve constant
-  40, weapon step <=0.0074 m / 6.73 deg per frame, right-wrist step 0.0503 m max,
-  contact error 0.0161 m, left-palm error 0.0149 m, IK error 0, return to hip
-  0.0000 m/0.000 deg; G98 observed 2.633 s (7 phases), rounds 4->5, reserve
-  30->29, mid rounds 4/reserve 30, weapon step 0.0028 m / 4.76 deg, wrist step
-  0.0357 m, contact 0.0156 m, left 0.0149 m, IK 0, return 0.0000 m/0.000 deg.
-  Per-frame PNGs, per-weapon/combined contact sheets (`sheets\`) and
-  `mission_reload_probe_1920x1080.json` under `...\playtest_fixes\guidance\reload\.`
-- Unit tests: `ww1_guidance_test.gd` 6/6 PASS, `ww1_reload_presentation_test.gd`
-  3/3 PASS, `ww1_trench_mission_test.gd` 9/9 PASS; `ww1_feel_manip_runtime_test.gd`
-  PASS (phase order, timings, no-snap step bounds, ammo refill, hip-pose return).
-- `mission_soak_probe.gd` (60 s each): **PASS** (previous run; soak not re-run
-  for this UI/rig-only pass); assault combat 3,600 frames,
+- `mission_soak_probe.gd` (60 s each): **PASS**; assault combat 3,600 frames,
   46 shots (auto reload/reserve reset), 0 kills (aimed at trench parapet from
   approach), 17 active max, 41 active FX max, 1,142 active nodes max, 0 ground
   error, 0 cap violations, 0 out-of-bounds/NaN; defense wave 6 active max, 15
   FX max, 973 nodes max. Headless advance update timing on this run: assault
   avg 10.0 ms / p95 12.9 / p99 13.6 / max 28.7; defense avg 9.8 / p95 14.0 /
   p99 14.7 / max 23.4. No leak errors at exit.
-- Unit tests: `tests/unit/ww1_trench_mission_test.gd` **9/9 PASS**.
+- Unit tests: `tests/unit/ww1_trench_mission_test.gd` **10/10 PASS** (merged controls + guidance/reload contract assertions).
+
+### Playtest control-fix verification (2026-12-28)
+
+Evidence outside repo: `...\lookdev-shots\playtest_fixes\controls\`
+(`controls.json`, `ladder\ladder.json`, `ladder\01_ladder_start_1280x720.png`,
+`03_ladder_climb`, `04_ladder_mid`, `05_ladder_mantle`, `06_ladder_top_step`,
+`07_ladder_exited`, `smoke.json`, `gameplay.json`, `soak.json`, `visual\`).
+
+- `mission_controls_probe.gd`: **PASS**. Hardware mouse right (look.x +0.352)
+  decreases yaw (-20.17 deg) and aim.x +0.3448 (turns right); mouse down gives
+  look.y -0.352, pitch -20.17 deg, aim.y -0.3448 (non-inverted); virtual look
+  right yaw -14.32 deg. Stamina max/HUD scale 180; 10 s sprint leaves 90.0 and
+  still sprinting; exhaustion at 20.0 s with 1.0 s cooldown; 2 s recovery
+  +36.0. Single jump apex 0.937 m (sampled), one launch, lands grounded,
+  holding jump for 2 s gives one launch, release+press launches again, ADS and
+  crouch block jump, forward+jump attempts stay inside the trench
+  (wall max y 4.66 vs start 3.20, z min 88.21). Fire-step walk-up rises 0.52 m
+  over 0.76 m with no jump; low crate walk-over rises 0.32 m and crosses;
+  barrel blocks at 0.76 m center distance (no clip-through); HUD winded
+  assertions: 173/180 shows `STAND` (no WINDED), 30/180 shows `STAND · WINDED
+  30`, exhausted/cooldown shows WINDED; `ok=true`.
+- `mission_ladder_probe.gd`: **PASS**. Headless telemetry max frame step
+  0.047 m, max yaw step <1 deg, 180-frame completion, ladder blend peak 1.0,
+  weapon hidden mid-climb and restored on exit, prompt `E — CLIMB LADDER`,
+  y span ~2.44 m, final at outside landing no longer traversing. Forward+
+  1280x720 frames inspected: start shows ladder/prompt; climb/mid show aligned
+  camera up the ladder with alternating FP hand(s) on ladder rails/rungs and
+  weapon stowed; mantle/top shows weapon returned and leveled view stepping
+  off; exited shows outside landing with descend prompt.
+- `mission_gameplay_probe.gd`: **PASS 6/6**; assault ladder telemetry
+  max step 0.141 m, blend peak 1.0, y span 2.07 m, complete/no stuck; enemy
+  ladder descent still lands at (57.63,-88.15) with dy -1.93 m; snapshot
+  replay equal; all mission/defense/death/FF cases unchanged.
+- `mission_smoke_probe.gd`: **PASS 4/4** mission/side cases (including new kit
+  collider build in player load, snapshot restore, movement/ADS/reload/crouch/
+  grenade/audio). `mission_flow_probe.gd`: **PASS 2/2**.
+- `mission_soak_probe.gd` 60 s x2: **PASS**; max ground error 0.0, 0
+  bounds/NaN/cap violations, 17/6 max active enemies (parallel headless run
+  update avg 15.2/13.3 ms, p95 19.5/18.5 ms due concurrent probes; serial
+  baseline remains ~10 ms).
+- `mission_visual_probe.gd` 1920x1080: **PASS** 16 shots + 2 contact sheets
+  (`save_err=0`, non-blank; draw calls 205-360, primitives 1.44-2.12M).
+- Unit suites (merged run): full Godot suite **576 passed / 0 failed / 78
+  files** in 140.7 s (4 workers); `tests/unit/ww1_guidance_test.gd` 6/6,
+  `ww1_reload_presentation_test.gd` 3/3, `ww1_trench_mission_test.gd` 10/10,
+  `ww1_kit_colliders_test.gd` 3/3; Python coverage gate **97.55%** branch
+  coverage (`ww1_movement.py` 99.58%); `python tools/dev.py verify` PASS;
+  parity fixture check PASS; multiplayer harness 5/5 PASS. Historical
+  controls-pass snapshot: Godot 548 passed / 72 files, Python 1336 passed /
+  1 skipped, coverage 97.37%.
+
+### Playtest guidance/reload probe results (merged run, 2026-12-28)
+
+- `mission_guidance_probe.gd`: **PASS** 18 shots x 3 resolutions (1920x1080,
+  1600x900, 1280x720; `ok=true errors=0`, exact dimensions, save_err=0) + 2
+  contact sheets per resolution; outside->inside zone assertions passed for
+  dugout/strongpoint/defense hold and NML corridor (`zone_kind=nml` with
+  `CROSSING NO MAN'S LAND · FOLLOW THE BARRAGE`). Shot list: assault
+  briefing/spawn British, barrage NML, NML zone, dugout outside/defenders/plant,
+  strongpoint outside/inside, counterattack; assault briefing/spawn German;
+  defense briefing/spawn/threat/inside-zone/counterattack British; defense
+  spawn German.
+- `mission_reload_probe.gd`: **PASS** both weapons on real mission at
+  1920x1080 (`ok=true errors=0`): SMLE 2.467 s (8 phases), rounds 9->10,
+  reserve 40->39, mid-reload rounds max 9/reserve constant 40, weapon step
+  0.0074 m / 6.73 deg per frame, right-wrist step 0.0503 m max, contact 0.0161
+  m, left 0.0149 m, IK 0, hip return 0.0000 m/0.000 deg; G98 2.633 s (7
+  phases), rounds 4->5, reserve 30->29, mid rounds 4/reserve 30, weapon step
+  0.0028 m / 4.76 deg, wrist step 0.0357 m, contact 0.0156 m, left 0.0149 m,
+  IK 0, return 0.0000 m/0.000 deg.
+- `mission_controls_probe.gd` (merged) **PASS**; `mission_ladder_probe.gd`
+  (headless + Forward+ 1280x720 frames regenerated under
+  `...\playtest_fixes\controls\ladder\`) **PASS** max_step=0.047,
+  completed_frame=180; `mission_smoke_probe.gd` **PASS 4/4**;
+  `mission_gameplay_probe.gd` **PASS 6/6**; `mission_flow_probe.gd` **PASS
+  2/2**.
 
 ### Forward+ visual evidence
 
@@ -599,22 +695,21 @@ strongpoint ADS fire, ruin farm contact, result debrief, defense stand-to
 front, defense counterattack wave, defense wave ADS fire, German-side defense
 front, German-side front contact.
 
-**2026-12-28 playtest-fix evidence (outside repo):**
-`...\lookdev-shots\playtest_fixes\guidance\mission\{1920x1080,1600x900,1280x720}\*.png`
-(18 full PNGs per resolution), contact sheets in
-`...\mission\sheets_<res>\`, JSON reports `guidance_probe_<res>.json`; reload
-frames/sheets/JSON in `...\playtest_fixes\guidance\reload\` (`british_smle\`,
+**2026-12-28 playtest-fix guidance/reload evidence (outside repo):**
+`...\playtest_fixes\guidance\mission\{1920x1080,1600x900,1280x720}\*.png`
+(18 full PNGs per resolution; JSON `guidance_probe_<res>.json`; contact sheets
+`sheets_<res>\guidance_all_<res>.png` 4 cols and `guidance_play_<res>.png` 13
+key shots 4 cols) and `...\playtest_fixes\guidance\reload\` (`british_smle\`,
 `german_g98\`, `sheets\`, `mission_reload_probe_1920x1080.json`). Inspected
-key full-size frames across all three resolutions and the reload sheets: new
+key full-size frames across all three resolutions and both reload sheets: new
 objective card/checklist/hints, compass, briefings (assault/defense, both
 sides), small 3D beacons + pointer outside zones, hidden beacon/pointer +
 `IN OBJECTIVE AREA` badge/edge glow/perimeter ring inside dugout/strongpoint/
 Fire Bay I spaces, `CROSSING NO MAN'S LAND` corridor badge, defense threat
 (`DEFEND FIRE BAY I`, `! Fire Bay I — UNDER ATTACK`, prompt), and SMLE/G98
 reload sequences with live HUD `RELOADING <phase>` / ammo unchanged mid-reload
-and 10/39, 5/29 at completion. Note: original 16-shot visual evidence below
-was captured on `ww1/mission-flow` before this UI pass and was not regenerated
-for this branch.
+and 10/39, 5/29 at completion. Ladder/controls Forward+ evidence remains under
+`...\playtest_fixes\controls\`.
 
 Visual inspection of 1920x1080, 1600x900 and 1280x720 sheets plus key full-size
 frames confirmed: start spawn is the dressed hero fire bay (revetments,
@@ -691,14 +786,23 @@ remains an honest review item. Bench JSON lives at
   static chest-attached rifle pose driven by the AnimationTree); GDScript IK
   remains CPU-heavy and no `SkeletonModifier3D` migration was done. No authored
   enemy melee, flinch, fallback/traverse or death variants (single `death_front`).
-- **Collision/geometry:** no kit mesh colliders; movement relies on
-  terrain/strip capsule occupancy plus wire-belt proxies and traversal anchors.
-  Fire steps are not separate walkable heights, so seeing/fighting over a
-  parapet requires the ladder or vault. Enemy movement snaps to terrain height
-  without capsule collision/wire blocking and can clip through wire visuals.
-  Cutting a wire belt opens the whole belt. The strongpoint/german dugout
-  visuals/positions use snapped anchors; part of the farm/mill ruins remain
-  walk-through outside terrain cellars.
+- **Collision/geometry:** player collision uses terrain/strip capsule
+  occupancy, `WW1KitColliders` manifest-collider support/blocking proxies,
+  wire-belt proxies and traversal anchors; kit meshes are not physics bodies.
+  Revetment panels are terrain-owned (their thicker leaning manifest boxes are
+  skipped so fire steps remain usable), ladder meshes use traversal anchors,
+  and low decorative debris/crater-rim pieces have no colliders. Fire
+  steps/duckboards/low crates/sandbag courses are step-up support surfaces
+  (0.55 m budget); low parapets stay climbable via jump/step. Enemy movement
+  snaps to terrain height without capsule kit/wire collision or jump and can
+  clip through wire/props; cutting a wire belt opens the whole belt. The
+  strongpoint/german dugout visuals/positions use snapped anchors; part of the
+  farm/mill ruins remain walk-through outside terrain cellars.
+- **Ladder animation:** traversal is smooth path motion with aligned camera
+  and procedural FP rail-hand/weapon-lowered pose (no authored ladder climb
+  clip/animation in the CC0 library); camera rises above the short fire-step
+  ladder midway as expected and the hands transition back to the rifle during
+  the top mantle.
 - **Audio:** no dedicated whistle/sergeant voice/bugle samples exist in the
   65-event CC0 manifest (order/zero-hour cues map to `ui.field_telephone`,
   `ui.metal.click`, `artillery.fire`, etc.); no listening QA was performed
@@ -714,7 +818,7 @@ remains an honest review item. Bench JSON lives at
   presentation remains procedural (no authored clips/AnimationTree or per-digit
   finger IK; the open-cut FP sleeve and right forearm still read large in some
   angles, especially the G98 clip raise), and the mission reload probe uses
-  spawned-probe staging only for the fire/r esequence (`R` is driven through
+  spawned-probe staging only for the fire/reload sequence (`R` is driven through
   the real virtual-input path). Manual interactive playtest QA of the new
   guidance markers/zones/reload in the normal menu flow is still pending.
 - **FX/UI:** smoke puffs are now soft billboard quads with a runtime-generated
@@ -771,16 +875,19 @@ remains an honest review item. Bench JSON lives at
    assigning duplicated materials on mesh surfaces instead; (h) smoke puffs
    changed from faceted spheres to pooled soft billboard quads and puff pool
    raised to 128 so the creeping barrage reads on the horizon.
-6. Playtest guidance/reload fix (2026-12-28): (a) replaced the tiny objective
-   list with the objective card/checklist/hint + route order; (b) added 3D
-   beacons/perimeter rings, small on-screen chevron/edge pointer, compass
-   cardinals/objective index-range/edge staggering/contact ticks; (c) added
-   objective-space/NML zones with in-zone badge + soft edge glow and hidden
-   active beacon/pointer while inside; (d) structured mission/side briefing
-   with numbered route and concise controls; (e) earlier/labelled interaction
-   prompts, wire belt guidance and defense pressure prompts; (f) reload rig
-   rework: G98 clockwise cant, SMLE pouch visible, eased quintic envelope,
-   phase motion, clip belt->guide->flick path, half-open finger blends and
-   contact continuity; (g) new guidance/reload unit tests, smoke zone/reload
-   telemetry, guidance/reload Forward+ probes and regenerated Feel Lab
-   telemetry fixtures.
+6. Playtest guidance/reload fix (2026-12-28, merged with playtest controls pass
+   from main `e19ae87`): (a) replaced the tiny objective list with the
+   objective card/checklist/hint + route order; (b) added 3D beacons/perimeter
+   rings, small on-screen chevron/edge pointer, compass cardinals/objective
+   index-range/edge staggering/contact ticks; (c) added objective-space/NML
+   zones with in-zone badge + soft edge glow and hidden active beacon/pointer
+   while inside; (d) structured mission/side briefing with numbered route,
+   Space jump in controls, and concise instructions; (e) earlier/labelled
+   interaction prompts, wire belt guidance and defense pressure prompts;
+   (f) WINDED HUD state now only shows at <=25 % max stamina or exhausted/
+   cooldown (not 173/180); (g) reload rig rework on top of main's ladder
+   rail-hand pose: G98 clockwise cant, SMLE pouch visible, eased quintic
+   envelope, phase motion, clip belt->guide->flick path, half-open finger
+   blends and contact continuity; (h) new guidance/reload unit tests, smoke
+   zone/reload/winded telemetry, guidance/reload Forward+ probes and regenerated
+   Feel Lab telemetry fixtures.

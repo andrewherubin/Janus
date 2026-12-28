@@ -27,6 +27,146 @@ multi-era architecture stream. Manual 2-PC LAN validation, full gameplay replica
 manual GPU visual/performance review, manual movement feel QA, ADS sight-picture QA,
 legacy 2 km map/POI QA, WW1 co-op replication and manual WW1 UI/trench gameplay
 1080p/1280x720 visual/accessibility/listening QA remain partial/pending.
+**Mercenary & Section Work redesign (2026-12-28): Phase 1A pure rules/data/save-v4 slice implemented and tested on branch `ww1/p1-company-mercenary`; not yet wired into GameState/UI/runtime.** See the Phase 1A and roadmap sections below and `docs/design/MERCENARY_AND_SECTION_WORK.md` / `docs/design/PLAYTEST_ROADMAP.md`. The current shipped game path still runs levels/XP/class/rarity/equip/active save v3 until Phase 2/3 migration; in-flight playtest fixes are handled by the Phase 0 stream (see below).
+
+## Mercenary & Section Work Redesign + Playtest Roadmap (Phase 1A Pure Rules/Data/Save-v4 Implemented 2026-12-28; UI/GameState/Runtime Wiring Pending)
+
+### Phase 1A - Company, Mercenary, Recruitment, Deeds/Legends/Hall & Save v4 (Pure Rules/Data Implemented & Tested 2026-12-28; Not Wired Into GameState/UI/Runtime)
+
+- **Catalogs added/updated (strict validators wired into `python tools/dev.py verify`):**
+  `game/data/company_traits.json` (`janus-company-traits-v1`: canonical 9 positives /
+  7 flaws = 4 mild + 3 rough, capability-domain int-percent modifiers/grants, no
+  action-keyed traits), `game/data/deeds.json` (`janus-deeds-v1`: 13 shared deeds with
+  notable/solo/co-op tags), `game/data/company_rules.json`
+  (`janus-company-rules-v1`: Founder..Renowned tier costs/pools/flaw odds/mod chances/
+  kit-tier odds 60-32-8 vs 20-50-30, ledger constants, trait/mod caps + 75-125 clamp,
+  deed/Legend thresholds, Veteran/Legend pension formulas/caps, legacy fixtures
+  GBP 40/60/80, GBP 25 Benevolent Fund increments + patron tiers 25/50/100/250, keepsakes,
+  hard-modifier/copy keys; no real-money/time fields), and `game/data/ww1/identity_ww1.json`
+  (`janus-identity-v1`: period nicknames replacing modern callsigns, origins/backgrounds,
+  look pools `skin_tones`/`ages`/`builds`/`facial_hair`, per-side `visual_identity`
+  uniform/headgear/palette/insignia/tier trim). Validators/loaders in
+  `content/loaders.py` + `content/ww1_validation.py`; `era_profiles.json` adds the three
+  1A shared catalog paths/preload entries (leaves `content.catalogs.kit` for Phase 1B;
+  save metadata remains v3 until Phase 2).
+- **Pure Python rules (stdlib + core only, deterministic SplitMix64 + FNV-1a):**
+  `game/src/core/mercenary.py` (strict v4 Person/Origin/Look/KitRecipe/DeedEntry/Scar/
+  Record, rejects legacy fields and concrete item/slot ids, 100/70 wounded health,
+  display_name, catalog look/origin hooks), `core/deeds.py` (13 deed definitions,
+  event/mission-binding derivation, Legend tiers/eligibility/pensions/checklist,
+  deterministic keepsake), `core/recruitment.py` (portable SplitMix64/FNV `seed_for`,
+  TierDef, tier-budget/disjoint-domain candidate generation, kit-tier/mod rolls,
+  persisted intake/notice generation, free signing, roster cap, once-per-cycle notice,
+  advance_cycle, emergency free floor at zero funds), `core/company.py` (Company/Ledger/
+  Intake/Notice/Hall/Veterans/Memorial/Legacy states, found_company Founder + 3 Volunteers
+  + GBP 120, find_merc, settlement matrix with fees/hard+optional/deeds/wounds/scars/wear/
+  death gratuity clamped/memorial/kit loss/field-mod offers, treatment, Veteran/Legend
+  retirement with deployed block/Hall vs Veterans/keepsake/pensions, donations/patron
+  tiers/legacy fixtures, ledger append helpers, v4 profile conversion). New modules do
+  not import legacy progression/roster level/XP/class/rarity logic.
+- **Additive compatibility helpers:** `core/identity.py` period-nickname callsign pool
+  + catalog-driven name/nickname/origin/look/fallback helpers (`side_visual_identity`);
+  legacy `generate_identity`/`fill_identity_fields`/roster/UI identity path preserved
+  for unmigrated screens. `core/contracts.py` adds transparent `contract_terms`/fee/
+  risk/optional/intel/hard-modifier helpers and option fields without removing legacy
+  hidden/level fields yet. `core/combat.py` adds capability-revive constants/helpers
+  (4.0 s / 3.0 s Stretcher-Bearer channel, 25 HP cost, +50 heal, 30 s bleed, no
+  self-revive, effective aid >= 2) while keeping legacy Support-only check. Legacy
+  `core/roster.py`/`core/progression.py` and GDScript legacy UI fields remain until
+  Phase 2/3 (deferred deletions listed below).
+- **Clean v4 save helpers (additive; active save still v3):**
+  `platform_services/save.py` adds `janus-company-v1` schema v4 constants,
+  `validate_company_profile`/`CompanySchemaError`, `fresh_company_profile`/
+  `default_company_profile` (Founder + 3 free Volunteers + GBP 120, company-global +
+  `eras.<era_id>` buckets), `load_company_profile`/`save_company_profile` atomic writes
+  + backup rotation, `hard_reset_below_v4` (clears saves/backups/journal, no v3->v4
+  migration), `recover_company_from_backup` (v4-only), `is_below_company_v4`,
+  `company_patron_tier`, and `company_profile_summary`; strict validation rejects
+  legacy fields, unknown item ids/slots, invalid traits/kits/snapshots/era buckets.
+  Existing `default_profile`/`validate_profile`/`get_profile`/`save_profile`/
+  `recover_from_backup` v3 path is unchanged; Phase 2 switches GameState/SaveService
+  to v4.
+- **GDScript parity mirrors + shared fixtures:** `game/src/rules/mercenary_data.gd`
+  (inner v4 Origin/Look/KitRecipe/Record/DeedEntry/Scar/Person classes + strict
+  `v4_validation_error`/`validate_v4`/`from_v4_dict` while retaining legacy
+  `MercenaryData` fields for unmigrated UI), `company_rules.gd`,
+  `recruitment_rules.gd`, `deeds_rules.gd` (identical SplitMix64/FNV/portable outputs);
+  `game/src/rules/identity_rules.gd` callsign list switched to period nicknames.
+  Shared golden fixtures `game/tests/parity/company_v4_cases.json` +
+  `recruitment_legends_cases.json` generated by `tools/build_company_parity_fixtures.py`
+  (`--check` gated) and replayed by Python and GDScript tests.
+- **Tests added:** `game/tests/unit/core/test_mercenary_v4.py`,
+  `test_company_recruitment_v4.py`, `test_company_v4_edges.py`,
+  `test_company_v4_parity.py`, `game/tests/integration/content/
+  test_company_catalogs_validation.py`, `game/tests/integration/platform_services/
+  test_save_v4_company.py`, `test_save_v4_edges.py`, plus GDScript
+  `tests/unit/company_parity_test.gd` and `tests/unit/company_v4_rules_test.gd`
+  (catalog negatives, settlement/retirement/legacy flows, save v4 validation/
+  hard-reset/backup/recovery, deterministic parity).
+- **Transitional compatibility / deferred deletions (Phase 2/3):** active
+  GameState/SaveService/UI still consume legacy `MercenaryData` fields/callsigns,
+  levels/XP/class/rarity/equipment, hidden contract flags/player-level multiplier,
+  Support-only revive and save v3; `identity_ww1.json` keeps `legacy_transitional_fields`
+  (`callsigns`, uniform palettes/helmets, `class_gear_variants`, `class_model_variants`,
+  `class_role_titles`, `class_accents`, gear labels) because unmigrated UI/validators/tests
+  still read them, while new canonical look/visual_identity/nickname fields are the new
+  source. Deferred destructive deletions: legacy identity class tables/origin-uniform
+  coupling, `core/roster.py` rarity/capacity/class/equipment, `core/progression.py` XP/
+  spec/player level, `roles_ww1.json` role/class/kit blocks (Phase 1B), hidden contract
+  fields/`reward_multiplier_for_level`, Support-only `can_revive_class` checks,
+  `MercenaryData` legacy fields, v3 save path/`era_pref` metadata, and legacy UI tests.
+  Not yet wired: GameState/UI/runtime consumption, 1B kit manifest/capability/Section
+  Work, ENet protocol v4, manual QA/Gates.
+
+- **Signed-off canonical design:** `docs/design/MERCENARY_AND_SECTION_WORK.md`
+  (user-approved direction + critical review resolving contradictions across
+  five follow-up spikes) defines the playtest-stage redesign: personal
+  Hunt-style mercenaries (named person record, 3-trait max capability-domain
+  traits, max 2 bonded mod families, pattern + kit tier + mods/wear recipe with
+  no concrete item ids), 10 universal kit patterns / 14 capability domains / 6
+  mod families / 3 bounded kit tiers (Issue/Veteran/Signature ≤ +20% total and
+  ≤ +1/domain vs Issue, no new verbs/exclusives), era kit manifests per
+  side/item/labels/visuals/8–9 crew tasks with black-powder policy and zero
+  cross-era/wrong-side resolution; tiered recruitment (Founder/Volunteer free,
+  Contractor £40, Specialist £80, Renowned £140, one paid notice/cycle for 2
+  candidates + guaranteed pattern, free Volunteer intake/emergency floor);
+  ledger economy (start £120, fees £120/£180, optional +£30, treatment/gratuity
+  £15 clamped, no debt/gear shop); 13 shared deeds + Veteran/Remarkable/
+  Legend-Elect thresholds, bounded Veteran/Legend pensions, Hall of Fame vs
+  Roll of Honour, cosmetic legacy sinks; Section Work co-op without classes
+  (soft labels, advisory coverage, crew tasks with generic fallbacks +
+  contract-only field stores, 4 s/3 s capability revive channel 25 HP cost/50
+  heal/30 s bleed/no self-revive, team relief + 3 s abandon-downed, credits/
+  citations/notable feed only, exact 1–7 count/lane/frontage/site scaling never
+  HP/aim, host protocol v4 needs); 3-tab `DEPLOY`/`SECTION`/`LAN` shell with
+  dossier/draft/kit preview/retirement modal/Hall/results; clean save schema
+  v4 `janus-company-v1` with hard reset and **no v3→v4 migration**. Explicit
+  rejections: levels/XP/skill trees/class locks/capacities/rarity labels/
+  shared stash/offline gear buying/per-mission kit assembly/constant build
+  loop/paid real-money/Hall stacking perks.
+- **Current roadmap:** `docs/design/PLAYTEST_ROADMAP.md` (supersedes older
+  V1 WW2 planning/backlog prioritization for this phase; V1 docs remain
+  historical references): Phase 0 finish/merge in-flight playtest fixes;
+  Phase 1A/1B parallel pure rules/data/save v4 + kit/Section Work + GDScript
+  parity; Phase 2 3-tab UI/dossier/draft/Hall/results + probes; Phase 3 trench
+  runtime integration; Phase 4 ENet protocol v4 co-op replication/settlement/
+  smokes/reconnect; Phase 5 tuning/QA/next-era design/legacy cleanup. Design
+  is signed off; **no production code/data/assets have been changed for the
+  redesign yet** and Gates 1–5 remain unsigned.
+- **Spikes/prototypes merged into this branch:** `docs/spikes/` now also holds
+  `MERCENARY_SYSTEM_CRITIQUE.md`, `MERCENARY_HUNTER_MODEL.md`,
+  `COOP_WITHOUT_CLASSES.md`, `ERA_KIT_FAMILIES.md`,
+  `RECRUITMENT_LEGENDS.md` + five deterministic prototypes under
+  `tools/spikes/` (all self-check PASS; spike artifacts only, never imported
+  by `game/src`); `docs/spikes/README.md` indexes them. Headline design
+  invariants are validated from `docs/design/ww1_standards.json`
+  (`mercenary_section_work`) by `tools/validate_standards.py`.
+- **Truthful guardrail updates:** `AGENTS.md`, `STATE_OWNERSHIP.md`,
+  `CHANGE_MAP.md`, `MULTI_ERA_ARCHITECTURE.md`, `MULTI_ERA_DROP_IN_GUIDE.md`,
+  `WW1_VERTICAL_SLICE.md`, `NEXT_ERA_CARRYOVER.md` and `INVARIANTS.md` (pending
+  amendment note for Support-only revive capability) point at the signed
+  design/roadmap; live implementation status above is unchanged (current game
+  still runs the inherited roster/XP/class/rarity/save-v3 system).
 
 ## WW1 Trench Mission Runtime Slice (Implemented on branch `ww1/trench-runtime`, 2026-12-28; Wired Into Normal Solo Flow via `ww1/mission-flow`, Co-op Replication Pending, Not Gate-Signed)
 
@@ -41,8 +181,13 @@ legacy 2 km map/POI QA, WW1 co-op replication and manual WW1 UI/trench gameplay
   for German contracts, spawns in the side's snapped dressed hero fire bay
   (`front_bay_2`, British (-18.06,3.10,89.18), German mirrored), uses snapped
   pocket anchors for objectives/defenders, `WW1TerrainField` capsule grounding/
-  collision, wire-belt proxies and bidirectional ladder/vault traversal
-  (normal + reverse enemy ladders). Review polish restored pocket look-dev
+  collision, `WW1KitColliders` manifest-collider support/blocking proxies
+  (walkable duckboards/fire-step boards/low crates/sandbags; blocking
+  barrels/parapets/crates/ruin walls/trees/dugouts; revetments/wire/ladders
+  owned by terrain/wire/traversal), wire-belt proxies and bidirectional
+  ladder/vault traversal (normal + reverse enemy ladders) with smooth
+  mount/climb/dismount paths and procedural FP rail-hand/weapon-lowered
+  animation. Review polish restored pocket look-dev
   sky/tonemap/fog/sun-white-balance grading, added template/viewmodel material
   toning (matte metal/arms, no chrome/gold), and phase-specific banners.
 - **Player/feel:** first-person camera stack reusing Feel Lab `feel_rig.gd`
@@ -52,13 +197,18 @@ legacy 2 km map/POI QA, WW1 co-op replication and manual WW1 UI/trench gameplay
   smoke and suppressed legacy FeelRig flash/smoke/light, with the own muzzle
   light lowered to energy 0.20/range 1.35 so iron sights stay readable and
   steel is matte. Heavy-sim `WW1MovementRules` walk 2.4/crouch 1.4/sprint
-  4.2 m/s with stamina, cooldown/exhaustion and sprint blocks while
-  ADS/crouched; pure
+  4.2 m/s with 180 stamina (9/s drain = 20 s full sprint, 18/s recovery, 1.0 s
+  exhaustion cooldown, 5 min start), sprint blocks while ADS/crouched and
+  0.55 m step-up/step-down with kit support/blocking; grounded Space jump
+  (velocity 5.7 m/s, gravity 16.5 m/s^2, ~0.98 m apex, 0.10 s coyote/buffer,
+  edge/hold prevention, blocked while ADS/crouched/traversing, cannot clear
+  ~2.3 m trench walls); mouse-look X fixed so right turns right (Y stays
+  non-inverted); pure
   `WW1ActionTimeline` ADS 0.36/0.29 s FOV 74/48, fire, automatic 0.72 s bolt
   cycle, SMLE 2.45 s / G98 2.62 s reload with reserve planning (10/40, 5/30),
   bayonet and grenade timings; ballistic spread/recoil/hit zones via
-  `CombatBallistics`; crouch eye 1.60->1.15 m, `ViewMotionRules` camera feel,
-  no jump; 100 health, no regeneration, friendly fire off, downed + 12 s
+  `CombatBallistics`; crouch eye 1.60->1.15 m, `ViewMotionRules` camera feel;
+  100 health, no regeneration, friendly fire off, downed + 12 s
   bleed-out (solo fails `bled_out`), `try_revive_support` co-op hook.
 - **Enemies/waves:** 17 initial assault defenders from sector node defender
   counts (snapped trench anchors) + deterministic defense probes (18/68/118 s,
@@ -72,38 +222,42 @@ legacy 2 km map/POI QA, WW1 co-op replication and manual WW1 UI/trench gameplay
   fire/tracers/whiz/pooled FX, grenadiers, friendly fire off; polish added
   enemy weapon recoil kick, per-actor advance desync and varied defender
   crouch/home-yaw poses.
-- **Playtest guidance & reload pass (2026-12-28, branch `fix/playtest-guidance`):**
+- **Playtest guidance & reload pass (2026-12-28, merged with playtest controls from main `e19ae87`):**
   mission clarity/wayfinding upgraded with a top-left objective card
   (headline `n/N`, live distance/phase line, 1-2 line action hint, numbered
   assault checklist with `✓/▸/·` or defense `✓ HELD / ! UNDER ATTACK / × LOST`
   and a distinct optional south-wire row), pure `ww1_guidance_rules.gd`
   sequencing (Fire Bay I -> Dugout -> Traverse -> Fire Bay II -> Strongpoint ->
   counterattack -> relief; defense threat/next-wave priority), mission/side
-  structured briefing with numbered route + concise controls, earlier labelled
-  prompts (move into ring / clear defenders first / hold E at dugout / waiting
-  timers / fuse countdown / wire-belt and defense-pressure messages), next-step
-  banner subtitle, 420x66 compass with cardinals/intercardinals/index·range/
-  staggered edge markers/contact ticks, subtle 3D no-depth beacon markers
-  (`trench_waypoint_marker.gd`) plus `WIRE GAP` lane marker, small on-screen
-  chevron / edge-clamped safe-rect pointer (`trench_guidance_overlay.gd`), and
-  **objective spaces**: radius/corridor zone membership hides the active
-  beacon/pointer, pulses a thin 3D ground perimeter ring, shows an
-  `IN OBJECTIVE AREA · <name>` (or `CROSSING NO MAN'S LAND`) badge and a soft
-  brass/rust vignette edge glow. First-person reload presentation reworked
-  procedurally in `feel_rig.gd` + timeline quintic eased `reload_pose`:
-  G98 clockwise cant exposing the clip guide to the right hand, SMLE visible
-  right-belt fresh-mag pouch, old-mag drop/tumble, curved fetch->insert,
-  phase-targeted weapon motion, G98 belt->guide clip carry and flick-out
-  eject, half-open finger blends and continuous hand/contact hand-offs while
-  keeping exact 2.45 s / 2.62 s rules timings and reserve-on-ready ammo counts.
-  Tests/evidence: `tests/unit/ww1_guidance_test.gd` (6), new
+  structured briefing with numbered route + concise controls (incl. Space
+  jump), earlier labelled prompts (move into ring / clear defenders first /
+  hold E at dugout / waiting timers / fuse countdown / wire-belt and
+  defense-pressure messages), next-step banner subtitle, 420x66 compass with
+  cardinals/intercardinals/index·range/staggered edge markers/contact ticks,
+  subtle 3D no-depth beacon markers (`trench_waypoint_marker.gd`) plus
+  `WIRE GAP` lane marker, small on-screen chevron / edge-clamped safe-rect
+  pointer (`trench_guidance_overlay.gd`), and **objective spaces**: radius/
+  corridor zone membership hides the active beacon/pointer, pulses a thin 3D
+  ground perimeter ring, shows an `IN OBJECTIVE AREA · <name>` (or `CROSSING
+  NO MAN'S LAND`) badge and a soft brass/rust vignette edge glow. HUD status
+  now shows `WINDED <n>` only when stamina is below 25 % max or exhaustion/
+  cooldown is active (no WINDED at 173/180). First-person reload presentation
+  reworked procedurally in `feel_rig.gd` + timeline quintic eased `reload_pose`
+  on top of main's ladder rail-hand pose: G98 clockwise cant exposing the clip
+  guide to the right hand, SMLE visible right-belt fresh-mag pouch, old-mag
+  drop/tumble, curved fetch->insert, phase-targeted weapon motion, G98
+  belt->guide clip carry and flick-out eject, half-open finger blends and
+  continuous hand/contact hand-offs while keeping exact 2.45 s / 2.62 s rules
+  timings and reserve-on-ready ammo counts. Tests/evidence:
+  `tests/unit/ww1_guidance_test.gd` (6), new
   `tests/unit/ww1_reload_presentation_test.gd` (3), extended
   `ww1_feel_manip_runtime_test.gd` (phase/no-snap/return bounds),
   `ww1_trench_mission_test.gd` contract, smoke probe guidance/zone/mid-reload
-  assertions, regenerated Feel Lab telemetry fixtures (109 checks/weapon),
-  new `mission_guidance_probe.gd` (18 shots x 3 resolutions + sheets + zone
-  assertions) and `mission_reload_probe.gd` (real-mission reload frames/sheets
-  at 1920x1080 for SMLE/G98).
+  assertions, controls probe winded-status assertions, regenerated Feel Lab
+  telemetry fixtures (109 checks/weapon), new `mission_guidance_probe.gd`
+  (18 shots x 3 resolutions + sheets + zone assertions) and
+  `mission_reload_probe.gd` (real-mission reload frames/sheets at 1920x1080 for
+  SMLE/G98).
 - **Mission loop/FX/HUD/audio:** prep -> creeping barrage impacts/audio/smoke
   and shell-cut wire -> objective actions (clear bays/traverse, bomb dugout,
   capture strongpoint) or defense hold/breach -> consolidate -> counterattack
@@ -125,16 +279,26 @@ legacy 2 km map/POI QA, WW1 co-op replication and manual WW1 UI/trench gameplay
   transform/timeline/reserve/RNG + enemy specs + mission stats) and
   `validate_remote_action(peer_id, action)`; deterministic 3 s replay equality
   verified; no ENet transport/replication.
-- **Evidence/tests:** `tests/unit/ww1_trench_mission_test.gd` 9 tests
+- **Evidence/tests:** `tests/unit/ww1_trench_mission_test.gd` 10 tests
   (rules/ammo/vitals/no-FF/bleed/revive, enemy math/rosters, assault/defense
-  sector loops both sides, movement/stamina/traversal, weapon ADS/fire/bolt/
-  reload/reserve/events, mission snapshot, file/scene contract). Headless
+  sector loops both sides, movement/stamina/traversal/jump gating, mouse-look
+  right/inverted-Y helper semantics, weapon ADS/fire/bolt/reload/reserve/
+  events, mission snapshot, file/scene contract),
+  `tests/unit/ww1_kit_colliders_test.gd` 3 tests (committed kit collider
+  load/walkable support/tall blocking/synthetic rotated-scale/wire skip),
+  `mission_controls_probe.gd` PASS (look X/Y hardware+virtual, 180 stamina
+  HUD/20 s exhaustion/36 point 2 s recovery, 0.94 m jump apex, hold/ADS/crouch/
+  trench-wall gating, firestep/crate step-up 0.52/0.32 m, barrel block 0.76 m),
+  `mission_ladder_probe.gd` PASS (smooth 0.05-0.09 m max frame step, 0.8 deg
+  max yaw step, 180-frame completion, start/mount/climb/mid/top/exited
+  Forward+ frames outside repo). Headless
   probes under `lookdev/trench_runtime/`: smoke 4/4 mission/side PASS (ready
   2.23-2.53 s, reload/crouch/grenade/audio/snapshot/clean teardown), gameplay
   6/6 PASS (assault British full victory, defense British victory, defense
   German breach loss at 212.6 s, FF + bleed-out death, snapshot replay equal,
   German hero-spawn mapping (18.06,-89.18)->objective (27.94,89.18); includes
-  ladder up/down, wire collision/cut, real shot kill), soak 60 s x2 PASS (max
+  ladder up/down with smooth telemetry, wire collision/cut, real shot kill),
+  soak 60 s x2 PASS (max
   17/6 active, FX 41/15, nodes 1,142/973, 0 ground/bounds/cap/NaN issues,
   update avg 10.0/9.8 ms). Review polish pass `52116ef` (muzzle flash/ADS,
   lighting/material cohesion, dressed hero spawn, phase/result/debrief copy,
@@ -169,9 +333,9 @@ legacy 2 km map/POI QA, WW1 co-op replication and manual WW1 UI/trench gameplay
   runtime, only snapshot/action/revive hooks (LAN sessions still route to the
   data-mapped legacy `mission.tscn` co-op runtime); existing 8 enemy archetypes
   only (no MG emplacement / separate sergeant), shared CC0 weaponless clips +
-  GDScript IK overlay (no authored rifle clips), no kit colliders
-  (terrain/capsule + wire + traversal anchors), no fire-step raised walk surface
-  (ladder/vault required), enemy movement ignores wire collision, no
+  GDScript IK overlay (no authored rifle clips, no authored ladder climb clip —
+  ladder traversal uses procedural camera/arm/weapon motion), enemy movement
+  ignores wire/kit collision (no enemy jump/capsule kit collision), no
   data-defined WW1 victory bonus, no manual interactive 1280x720 playtest QA,
   external blind/manual review, listening QA or Gate sign-off.
 
@@ -274,6 +438,61 @@ legacy 2 km map/POI QA, WW1 co-op replication and manual WW1 UI/trench gameplay
 
 This file is the single source of truth for what is implemented. Do not claim
 anything beyond this list without adding code and passing tests.
+
+## Test Loop Speedup & Scoped Test Tooling (Implemented 2026-12-28)
+
+- **Parallel test runner (`tools/dev.py`, `tools/test_shards.py`)**:
+  `test`/`coverage` accept `--parallel N|auto` (default auto; Python cap 8)
+  using a deterministic dynamic per-file task queue with worker pool and
+  concise per-task failure excerpts; `test` supports `--changed`, `--base`,
+  `--fail-fast`, `--quiet`. `coverage` runs every unit/integration test once:
+  files that statically touch/import `game/src` run under
+  `coverage run --parallel-mode` with temp data files + `coverage combine` +
+  `coverage report` (same `.coveragerc` branch threshold 95), while
+  source-independent tools-only files run plain pytest in the same pool.
+  `godot-test` accepts `--parallel N|auto` (Godot cap 4), `--filter`,
+  `--timings`, `--verbose`, `--changed`; it schedules one dynamic Godot
+  process per test file with isolated temp `user://` env
+  (`APPDATA`/`XDG_DATA_HOME`/`HOME`; Godot 4.8 does not support
+  `--user-data-dir`), aggregates `SUMMARY` passed/failed/file counts/exit
+  codes and cleans temp dirs. `net-smoke` now uses the same isolated envs.
+- **GDScript runner extensions (`tests/run_tests.gd`, `tests/framework/`)**:
+  `--file`, `--shard-index/--shard-count`, `--timings-json`, `--allow-empty`
+  via new pure `runner_args.gd`; per-file/test timing JSON; explicit-file
+  sorted sharding; `runner_args_test.gd` plus fixture tests cover parsing,
+  sharding, timings and allow-empty/no-match behavior.
+- **Changed-path impact mapping (`tools/test_impact.py`)**: deterministic
+  transparent mapping of changed tracked+untracked paths (vs `--base`,
+  default merge-base with `origin/main`/`main`) to scoped Python/GDScript
+  tests, harness/net smoke and static verify; unknown/shared paths fall back
+  to full suites with `unknown_paths`. New CLI commands `quick`,
+  `impact [--json]`, `test --changed`, `godot-test --changed`.
+- **CI/local dedupe + safe test optimizations**: CI removed duplicate
+  `unit-integration` job (coverage job runs full Python tests once; required
+  `ci-required` aggregation updated); `playtest_check.py checks` defaults to
+  coverage instead of duplicate test+coverage; `game/tests/test_runner.py`
+  delegates to parallel `dev.py test`. Heavy tools tests kept all scenarios/
+  assertions while caching deterministic PNG/WAV/model outputs across checks;
+  `test_dev_tooling.py`/`test_test_impact.py` cover the new tooling and CI
+  configuration. Report/measurements: `docs/design/TEST_LOOP_SPEEDUP.md`.
+  Isolation exposed and fixed test-order dependency in `audio_rules_test.gd`
+  (`ensure_buses`) and long-temp-path UI budget sensitivity in the runner's
+  short isolated temp paths.
+- **Verification (2026-12-28, branch `ww1/test-loop-speedup`, concurrent host
+  load)**: `dev.py verify` PASS (~4.2 s vs 11.1 s baseline); `dev.py test`
+  **1375 passed / 1 skipped** (~119-128 s vs 313 s baseline); `dev.py coverage`
+  PASS at **97.38% branch** (~128-156 s vs 576 s baseline); `dev.py godot-test
+  --parallel 8` **534 passed / 0 failed / 70 files** three times at 8 workers
+  plus once at 4 workers (~106-144 s vs 276 s baseline); harness and ENet lobby/
+  mission smokes PASS; `quick` typical changes ~9-15 s. No new runtime or
+  dev dependencies (requirements unchanged), `.coveragerc` fail_under stays 95.
+
+## WW1 Third-Person Rifle Combat Animations (Implemented 2026-12-28; Look-Dev/P0 Clips, Not Wired Into Mission Runtime)
+
+- **Committed project-owned clips:** `game/assets/ww1/animations/ww1_rifle_combat_library.res` — Godot 4.8 retained `AnimationLibrary`, 1,257,786 bytes (1.20 MiB; pack 2.527/15 MiB with the existing 25-clip library), 20 clips (10 groups, SMLE + `_g98` variants) × 56 tracks (53 bone rotations + pelvis position + `WeaponAttach` position/rotation), 46,872 keys, 30 fps, events as markers; existing `ww1_animation_library.res`/`manifest.json`/`PROVENANCE.md`/`LICENSE.txt` untouched. Clips: `rifle_aim_idle`, `rifle_aim_crouch`, `rifle_aim_walk`, `rifle_aim_jog`, `rifle_fire_recoil`, `rifle_bolt_cycle` (0.72 s), `rifle_reload_smle` (2.45 s), `rifle_reload_g98` (2.62 s), `rifle_hit_flinch`, `rifle_bayonet_thrust` (P1), `rifle_death_fall` (P1) plus G98 variants. Arms/fingers/weapon attach are baked from `grip_poses.json` v3 `weapon_fit` on the British/German 53-bone rigs; right-hand bolt/magazine/clip manipulation follows real sockets/part pivots; lower body for aim walk/jog and collapse base for death come from committed CC0 UAL clips; events and parts come from `WW1ActionTimeline` snapshots. `rifle_combat_manifest.json` + `RIFLE_COMBAT_PROVENANCE.md` + `RIFLE_COMBAT_LICENSE.txt` (CC0-1.0, no external downloads) record clip/event/part/attach contract (including the +90°/-90° Y `WeaponAttach` mount offset that keeps quaternion blending away from the `w=0` hemisphere boundary).
+- **Pipeline:** `tools/ww1_anim/author_rifle_combat.gd` (Godot headless pose solver -> temp JSON), `build_rifle_combat_library.gd` (AnimationLibrary compiler), `build_rifle_combat_manifest.py` (stdlib deterministic manifest/provenance/hash builder). No Blender scene needed; no runtime deps added.
+- **Lab/probe:** `lookdev/rifle_anim_lab/` (`rifle_anim_lab.tscn`, `rifle_anim_lab.gd`, `rifle_anim_actor.gd`, `render_sheets.gd`) drives a real `AnimationTree` (BlendSpace1D aim idle/walk/jog + crouch Blend2 + one swap-animation OneShot action slot) on British/German LOD0/LOD1 rigs with attached SMLE/G98 GLBs, manifest part props/events, trench-range kit world and Forward+ renders. Headless validation: 531 checks, 0 errors; CPU median 8 LOD1 actors 317.1 µs/frame (39.6 µs/actor), 24 LOD2 actors 743.3 µs/frame (31.0 µs/actor), ~7.5-10× lower than the old `anim_drill` GDScript IK overlay with no per-frame IK for these clips. 67 stills each at 1920x1080/1600x900 + 7 contact sheets (2560x1440) under `C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\anim_authoring\final\` (outside repo). Docs: `docs/lookdev/RIFLE_COMBAT_ANIMATIONS.md`.
+- **Tests:** new `tests/unit/ww1_rifle_anim_test.gd` (4) and `game/tests/unit/tools/test_ww1_rifle_anim.py` (4). Honest gaps: not wired into mission scene/AI/UI and old `anim_drill` overlay untouched; no grenade/underhand/sprint-carry/low-ready/crouch-walk/prone/trench-peek/raise-lower/directional-death clips; fingers use baked grip/relaxed/closed presets (no per-digit contact IK); cross-faction playback is structurally shared but exact fit authored per faction/weapon pair; lab-only skinning workaround leaves rear-view back cut; parts are manifest-driven (props primitive). Gate 2/3 sign-off pending.
 
 ## Multi-Era Architecture Contract & Foundations (Adopted/Seeded 2026-12-28; Mission Flow/Loading/Result/Contract-Side Seams Wired; Remaining Migration Pending)
 
@@ -783,12 +1002,16 @@ anything beyond this list without adding code and passing tests.
   JSON-able snapshot/restore. Durations/ranges are checked against
   `docs/design/ww1_standards.json` in tests.
 - **Heavy-simulation movement (`game/src/core/ww1_movement.py`):** walk 2.4,
-  crouch 1.4, stamina-limited sprint 4.2 m/s; sprint blocked while aiming,
-  crouched, exhausted/cooling down or traversing; stamina drain/recovery and
-  exhaustion cooldown; ADS/aiming and crouch speed/recovery multipliers;
-  1.25x weapon handling multiplier; contextual vault/mantle/climb/ladder
-  traversal validation with 0.4 m capsule, 0.35 m floor snap, 46 degree max
-  floor angle, stamina costs and deterministic step/snapshot API.
+  crouch 1.4, stamina-limited sprint 4.2 m/s with 180 max stamina, 9/s sprint
+  drain (20 s full sprint), 18/s recovery, 1.0 s exhaustion cooldown and 5 min
+  sprint start; sprint blocked while aiming, crouched, exhausted/cooling down
+  or traversing; ADS/aiming and crouch speed/recovery multipliers; grounded
+  jump request gating (aiming/crouched/traversal blocked; 5.7 m/s velocity,
+  16.5 m/s^2 gravity -> 0.9845 m apex, 0.10 s coyote/buffer constants, 0.55 m
+  step height); 1.25x weapon handling multiplier; contextual
+  vault/mantle/climb/ladder traversal validation with 0.4 m capsule, 0.35 m
+  floor snap, 46 degree max floor angle, stamina costs and deterministic
+  step/snapshot API.
 - **Trench sector rules (`game/src/core/ww1_sector.py`):** shared Ancre/Juniper
   pocket parameterized by `player_side` (`british_commonwealth` /
   `german_empire`, 180-degree player-frame orientation) with phase clock
@@ -828,8 +1051,9 @@ anything beyond this list without adding code and passing tests.
   walk/crouch/sprint/ADS speeds, stamina drain/recovery/exhaustion cooldown,
   sprint gates, aim/crouch recovery multipliers, 1.25x handling, traversal
   rule/validation/plan/classification for vault/mantle/climb/ladder with
-  0.4 m capsule/0.35 m floor snap/46 deg angle, disabled jump, step and
-  snapshot/restore.
+  0.4 m capsule/0.35 m floor snap/0.55 m step height/46 deg angle, grounded
+  jump request gating + jump apex constants, 180 stamina/9 drain/18 recovery/
+  1.0 cooldown, step and snapshot/restore; `movement_constants` parity fixture.
 - **Sector parity:** new `game/src/rules/ww1_sector_rules.gd`
   (`WW1SectorRules` + inner `DeterministicRng`/`SectorState`) mirrors
   `ww1_sector.py`: side-parameterized British/German player frame, sector/

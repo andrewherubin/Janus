@@ -44,6 +44,27 @@ REQUIRED_DOCS: Dict[str, List[str]] = {
         "Era Profile",
         "Synthetic",
     ],
+    "docs/design/MERCENARY_AND_SECTION_WORK.md": [
+        "Mercenary",
+        "Section Work",
+        "janus-company-v1",
+        "Recruitment",
+        "Deeds",
+        "Legend",
+        "Hall of Fame",
+        "Protocol v4",
+        "Kit Pattern",
+    ],
+    "docs/design/PLAYTEST_ROADMAP.md": [
+        "Phase 0",
+        "Phase 1",
+        "Phase 2",
+        "Phase 3",
+        "Phase 4",
+        "Phase 5",
+        "Exit criteria",
+        "MERCENARY_AND_SECTION_WORK.md",
+    ],
 }
 REQUIRED_SPIKES = [
     "docs/spikes/WW1_CORE_GAMEPLAY.md",
@@ -61,6 +82,8 @@ REQUIRED_AGENT_LINKS = [
     "docs/design/ww1_standards.json",
     "docs/design/MULTI_ERA_ARCHITECTURE.md",
     "docs/design/MULTI_ERA_DROP_IN_GUIDE.md",
+    "docs/design/MERCENARY_AND_SECTION_WORK.md",
+    "docs/design/PLAYTEST_ROADMAP.md",
 ]
 
 
@@ -145,6 +168,168 @@ def validate_standards(repo_root: Path | None = None) -> Dict[str, Any]:
                     "era_profiles.json default_era does not match multi_era manifest",
                 )
 
+    mercenary = data.get("mercenary_section_work", {})
+    expect(isinstance(mercenary, dict) and bool(mercenary), "missing mercenary_section_work block")
+    if isinstance(mercenary, dict):
+        expect(
+            mercenary.get("design_doc") == "docs/design/MERCENARY_AND_SECTION_WORK.md",
+            "mercenary_section_work design_doc must point at the canonical design doc",
+        )
+        expect(
+            mercenary.get("roadmap_doc") == "docs/design/PLAYTEST_ROADMAP.md",
+            "mercenary_section_work roadmap_doc must point at the playtest roadmap",
+        )
+        expect(
+            mercenary.get("status") == "signed-off-design-implementation-pending",
+            "mercenary_section_work status must say signed-off design implementation pending",
+        )
+        expect(mercenary.get("save_schema") == 4, "mercenary_section_work save_schema must be 4")
+        expect(
+            mercenary.get("save_schema_id") == "janus-company-v1",
+            "mercenary_section_work save_schema_id must be janus-company-v1",
+        )
+        expect(
+            mercenary.get("save_migration_policy") == "hard-reset-no-migration",
+            "mercenary_section_work save policy must be hard-reset-no-migration",
+        )
+        expect(mercenary.get("roster_size") == 3, "mercenary_section_work roster_size must be 3")
+        expect(mercenary.get("deployed_per_player") == 1, "mercenary_section_work deployed_per_player must be 1")
+        expect(mercenary.get("max_traits") == 3, "mercenary_section_work max_traits must be 3")
+        expect(mercenary.get("max_positives") == 2, "mercenary_section_work max_positives must be 2")
+        expect(mercenary.get("max_bonded_mods") == 2, "mercenary_section_work max_bonded_mods must be 2")
+        expect(
+            mercenary.get("capability_modifier_clamp") == [0.75, 1.25],
+            "mercenary_section_work capability_modifier_clamp must be [0.75, 1.25]",
+        )
+        expect(mercenary.get("universal_patterns") == 10, "mercenary_section_work universal_patterns must be 10")
+        expect(mercenary.get("ww1_patterns") == 8, "mercenary_section_work ww1_patterns must be 8")
+        expect(mercenary.get("capability_domains") == 14, "mercenary_section_work capability_domains must be 14")
+        expect(mercenary.get("mod_families") == 6, "mercenary_section_work mod_families must be 6")
+        expect(
+            mercenary.get("kit_tiers") == ["issue", "veteran", "signature"],
+            "mercenary_section_work kit_tiers must be issue/veteran/signature",
+        )
+        for key in ("kit_tier_odds_free", "kit_tier_odds_notice"):
+            odds = mercenary.get(key, [])
+            expect(
+                isinstance(odds, list) and len(odds) == 3 and abs(sum(x for x in odds if isinstance(x, (int, float))) - 1.0) < 0.001,
+                f"mercenary_section_work {key} must be 3 odds summing to 1",
+            )
+        expect(
+            mercenary.get("kit_tier_odds_free") == [0.6, 0.32, 0.08],
+            "mercenary_section_work free kit tier odds must be 60/32/8",
+        )
+        expect(
+            mercenary.get("kit_tier_odds_notice") == [0.2, 0.5, 0.3],
+            "mercenary_section_work notice kit tier odds must be 20/50/30",
+        )
+        expect(
+            mercenary.get("signature_max_total_gain") == 0.2,
+            "mercenary_section_work signature_max_total_gain must be 0.20",
+        )
+        expect(
+            mercenary.get("signature_max_single_domain_gain") == 1,
+            "mercenary_section_work signature_max_single_domain_gain must be 1",
+        )
+        tiers = mercenary.get("recruit_tiers", {})
+        expect(isinstance(tiers, dict), "mercenary_section_work recruit_tiers must be an object")
+        if isinstance(tiers, dict):
+            expect(
+                set(tiers) == {"founder", "volunteer", "contractor", "specialist", "renowned"},
+                "mercenary_section_work recruit_tiers must define the five canonical tiers",
+            )
+            expected_costs = {"founder": 0, "volunteer": 0, "contractor": 40, "specialist": 80, "renowned": 140}
+            expected_pos = {"founder": 1, "volunteer": 1, "contractor": 1, "specialist": 2, "renowned": 2}
+            expected_mod = {"founder": 0, "volunteer": 0, "contractor": 0.1, "specialist": 0.35, "renowned": 1.0}
+            for tier_id, cost in expected_costs.items():
+                tier = tiers.get(tier_id, {}) if isinstance(tiers.get(tier_id), dict) else {}
+                expect(tier.get("cost") == cost, f"mercenary_section_work {tier_id} cost must be {cost}")
+                expect(tier.get("positives") == expected_pos[tier_id], f"mercenary_section_work {tier_id} positives must be {expected_pos[tier_id]}")
+                expect(
+                    tier.get("starting_mod_chance") == expected_mod[tier_id],
+                    f"mercenary_section_work {tier_id} starting_mod_chance must be {expected_mod[tier_id]}",
+                )
+        for key, value in (
+            ("notice_limit_per_cycle", 1),
+            ("notice_candidates", 2),
+            ("free_intake_candidates", 3),
+            ("starting_ledger", 120),
+            ("standard_fee", 120),
+            ("hard_fee", 180),
+            ("optional_bonus", 30),
+            ("wound_treatment", 15),
+            ("death_gratuity", 15),
+            ("fit_max_health", 100),
+            ("wounded_max_health", 70),
+            ("veteran_pension_cap", 40),
+            ("legend_pension_cap", 150),
+            ("benevolent_fund_increment", 25),
+            ("deed_count", 13),
+            ("legend_min_extractions", 3),
+            ("legend_min_distinct_deeds", 3),
+            ("legend_min_notable_deeds", 1),
+            ("abandon_downed_hold_s", 3),
+            ("canonical_crew_tasks", 9),
+            ("session_protocol", 4),
+        ):
+            expect(mercenary.get(key) == value, f"mercenary_section_work {key} must be {value}")
+        expect(
+            mercenary.get("legacy_fixture_costs") == [40, 60, 80],
+            "mercenary_section_work legacy_fixture_costs must be [40, 60, 80]",
+        )
+        expect(
+            mercenary.get("retirement_paths") == ["keep_serving", "veteran", "legend"],
+            "mercenary_section_work retirement_paths must be keep_serving/veteran/legend",
+        )
+        revive = mercenary.get("revive", {})
+        expect(
+            isinstance(revive, dict)
+            and revive.get("capability") == "aid"
+            and revive.get("min_effective_aid") == 2
+            and revive.get("channel_s") == 4.0
+            and revive.get("trait_channel_s") == 3.0
+            and revive.get("hp_cost") == 25
+            and revive.get("heal") == 50
+            and revive.get("bleed_out_s") == 30
+            and revive.get("self_revive") is False,
+            "mercenary_section_work revive block must match the signed aid capability/channel/HP/bleed rules",
+        )
+        expect(
+            mercenary.get("scaling_player_counts") == [1, 2, 3, 4, 5, 6, 7],
+            "mercenary_section_work scaling_player_counts must cover 1..7",
+        )
+        expect(
+            set(mercenary.get("scaling_levers", []))
+            == {"enemy_counts", "active_lanes", "frontage", "extra_sites"},
+            "mercenary_section_work scaling_levers must be counts/lanes/frontage/sites only",
+        )
+        expect(
+            set(mercenary.get("scaling_forbids", []))
+            == {"enemy_hp", "enemy_accuracy", "enemy_damage", "telegraph_timing"},
+            "mercenary_section_work scaling_forbids must forbid HP/accuracy/damage/telegraph scaling",
+        )
+        expect(
+            mercenary.get("crew_tasks_per_era_range") == [8, 9],
+            "mercenary_section_work crew_tasks_per_era_range must be [8, 9]",
+        )
+        expect(
+            mercenary.get("field_stores_persisted") is False,
+            "mercenary_section_work field stores must not persist",
+        )
+        expect(mercenary.get("tabs") == ["deploy", "section", "lan"], "mercenary_section_work tabs must be deploy/section/lan")
+        expect(mercenary.get("hall_global_across_eras") is True, "mercenary_section_work hall must be global across eras")
+        expect(mercenary.get("hall_stacking_perks") is False, "mercenary_section_work Hall must not stack perks")
+        expect(mercenary.get("paid_real_money") is False, "mercenary_section_work must forbid paid real-money")
+        rejected = mercenary.get("rejected_mechanics", [])
+        for mechanic in (
+            "levels", "xp", "skill_trees", "class_locks", "class_capacities",
+            "rarity_labels", "shared_stash", "gear_shop", "per_mission_kit_assembly", "paid_real_money",
+        ):
+            expect(mechanic in rejected, f"mercenary_section_work must reject {mechanic}")
+        for relative in list(mercenary.get("source_spikes", [])) + list(mercenary.get("source_prototypes", [])):
+            expect((root / relative).is_file(), f"missing mercenary_section_work source {relative}")
+        expect(len(mercenary.get("source_spikes", [])) >= 5, "mercenary_section_work must index the five follow-up spikes")
+
     gate0 = data.get("gate0_decisions", {})
     expect(gate0.get("status") == "recorded", "Gate 0 decisions must be recorded")
     for key in (
@@ -162,8 +347,35 @@ def validate_standards(repo_root: Path | None = None) -> Dict[str, Any]:
     expect(movement.get("mode") == "heavy_simulation", "movement block must be heavy_simulation")
     expect(movement.get("stamina_limited_sprint") is True, "heavy simulation requires stamina-limited sprint")
     expect(movement.get("sprint_while_aiming") is False, "heavy simulation disables sprint while aiming")
-    expect(movement.get("jump_enabled") is False, "heavy simulation disables decorative jump")
+    expect(movement.get("sprint_while_crouched") is False, "heavy simulation disables sprint while crouched")
+    expect(movement.get("jump_enabled") is True, "playtest movement decision enables a grounded jump")
     expect(movement.get("walk_speed_m_s", 99) <= movement.get("sprint_speed_m_s", 0), "movement speeds inconsistent")
+    expect(movement.get("capsule_radius_m") == 0.4, "movement capsule radius must stay 0.4 m")
+    expect(movement.get("capsule_diameter_m") == 0.8, "movement capsule diameter must stay 0.8 m")
+    expect(movement.get("floor_snap_m") == 0.35, "movement floor snap must stay 0.35 m")
+    expect(movement.get("max_floor_angle_deg") == 46.0, "movement max floor angle must stay 46 deg")
+    expect(0.45 <= movement.get("step_height_m", 0.0) <= 0.55, "step height must stay in 0.45-0.55 m")
+    expect(movement.get("max_stamina", 0.0) >= 150.0, "sprint stamina must be comfortable for playtest")
+    expect(0.0 < movement.get("sprint_drain_per_s", 0.0) <= 10.0, "sprint drain must give a long sprint")
+    expect(movement.get("sprint_recovery_per_s", 0.0) >= 15.0, "sprint recovery must be brisk")
+    expect(0.0 < movement.get("sprint_exhaust_cooldown_s", 9.0) <= 1.2, "exhaustion cooldown must be short")
+    expect(movement.get("sprint_min_start_stamina", 0.0) == 5.0, "sprint restart threshold must be 5")
+    expect(movement.get("max_stamina", 0.0) / max(movement.get("sprint_drain_per_s", 1.0), 0.001) >= 18.0, "full sprint must last at least 18 s")
+    jump_apex = movement.get("jump_apex_m", 0.0)
+    expect(0.85 <= jump_apex <= 1.1, "grounded jump apex must clear low steps without clearing trench walls")
+    expect(movement.get("jump_velocity_m_s", 0.0) > 0.0 and movement.get("jump_gravity_m_s2", 0.0) > 0.0, "jump velocity/gravity must be positive")
+    expect(
+        abs(
+            movement.get("jump_velocity_m_s", 0.0) ** 2
+            / (2.0 * max(movement.get("jump_gravity_m_s2", 1.0), 0.001))
+            - jump_apex
+        ) <= 0.01,
+        "jump apex must match velocity/gravity",
+    )
+    expect(jump_apex > movement.get("step_height_m", 0.0), "jump must reach above step height")
+    expect(jump_apex < 2.0, "jump must not clear 2.3 m trench walls")
+    expect(movement.get("jump_coyote_s", 0.0) > 0.0 and movement.get("jump_buffer_s", 0.0) > 0.0, "jump coyote/buffer timers required")
+    expect(bool(gate0.get("movement_playtest_update", "")), "Gate 0 movement playtest revision must be recorded")
 
     frame = data.get("frame_budget_ms", {})
     gpu_parts = (

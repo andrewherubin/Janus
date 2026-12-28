@@ -170,16 +170,36 @@ func _case_assault() -> void:
 	rec["enemy_pending_gap_blocked"] = not bool(m.call("_can_player_move", -58.0, -59.5, -58.0, -60.5))
 	rec["enemy_intact_wire_blocked"] = not bool(m.call("_can_player_move", 50.0, -59.5, 50.0, -60.5))
 	# Ladder traversal from the front trench (ladder_british_0 near x=-57.6, z=88.15).
+	# Telemetry collects positions at 20 Hz to assert smooth, continuous motion.
 	var ladder_pos: Vector3 = Vector3(-57.6286, 4.3304, 88.15)
 	player.teleport_to(Vector3(ladder_pos.x, field.ground_height(ladder_pos.x, ladder_pos.z), ladder_pos.z), 0.0)
 	m.advance(STEP)
 	var y_before: float = player.position.y
 	m.press_interact()
-	m.advance(STEP)
-	await _advance_no_await(m, 3.6)
+	m.advance(0.05)
+	var ladder_prev: Vector3 = player.position
+	var ladder_max_step: float = 0.0
+	var ladder_blend_peak: float = 0.0
+	var ladder_started: bool = false
+	var ladder_y_min: float = y_before
+	var ladder_y_max: float = y_before
+	for _i in range(78):
+		m.advance(0.05)
+		var hd_l: Dictionary = player.call("hd_state") as Dictionary
+		var cur: Vector3 = player.position
+		ladder_max_step = maxf(ladder_max_step, cur.distance_to(ladder_prev))
+		ladder_prev = cur
+		ladder_blend_peak = maxf(ladder_blend_peak, float(hd_l.get("ladder_blend", 0.0)))
+		ladder_started = ladder_started or bool(hd_l.get("traversing", false))
+		ladder_y_min = minf(ladder_y_min, cur.y)
+		ladder_y_max = maxf(ladder_y_max, cur.y)
 	rec["ladder_y_delta"] = snappedf(player.position.y - y_before, 0.01)
 	rec["ladder_forward_delta"] = snappedf(ladder_pos.z - player.position.z, 0.01)
 	rec["ladder_traversing_after"] = bool(player.movement.traversal != null)
+	rec["ladder_max_step_m"] = snappedf(ladder_max_step, 0.001)
+	rec["ladder_blend_peak"] = snappedf(ladder_blend_peak, 0.01)
+	rec["ladder_started"] = ladder_started
+	rec["ladder_y_span_m"] = snappedf(ladder_y_max - ladder_y_min, 0.01)
 	# Prep -> barrage -> assault phase; wire shell-cut opens during barrage.
 	_advance(m, 50.5)
 	rec["phase_after_prep"] = str(state.call("phase"))
@@ -333,6 +353,10 @@ func _case_assault() -> void:
 		and wave_sizes == [4, 6, 4]
 		and float(rec["ladder_y_delta"]) > 1.2
 		and not bool(rec["ladder_traversing_after"])
+		and bool(rec["ladder_started"])
+		and float(rec["ladder_max_step_m"]) > 0.001 and float(rec["ladder_max_step_m"]) < 0.25
+		and float(rec["ladder_blend_peak"]) > 0.95
+		and float(rec["ladder_y_span_m"]) > 1.2
 	)
 	rec["ok"] = ok
 	if not ok:
