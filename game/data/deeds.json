@@ -1,0 +1,96 @@
+{
+  "schema": "janus-deeds-v1",
+  "deeds": {
+    "took_strongpoint": {
+      "label": "Took the Strongpoint",
+      "description": "Assault: capture the strongpoint objective and extract alive.",
+      "notable": false,
+      "solo": true,
+      "coop_only": false
+    },
+    "bombed_dugout": {
+      "label": "Bombed the Dugout",
+      "description": "Assault: bomb the dugout objective and extract alive.",
+      "notable": false,
+      "solo": true,
+      "coop_only": false
+    },
+    "held_the_line": {
+      "label": "Held the Line",
+      "description": "Defense: complete all holds and extract alive.",
+      "notable": false,
+      "solo": true,
+      "coop_only": false
+    },
+    "repelled_the_wave": {
+      "label": "Repelled the Wave",
+      "description": "Defense: repel a counterattack wave and extract alive.",
+      "notable": false,
+      "solo": true,
+      "coop_only": false
+    },
+    "stopped_the_patrol": {
+      "label": "Stopped the Patrol",
+      "description": "Defense: stop the opposing patrol event and extract alive.",
+      "notable": false,
+      "solo": true,
+      "coop_only": false
+    },
+    "recovered_orders": {
+      "label": "Recovered the Orders",
+      "description": "Assault optional objective and extract alive.",
+      "notable": true,
+      "solo": true,
+      "coop_only": false
+    },
+    "reported_lanes": {
+      "label": "Reported the Lanes",
+      "description": "Defense optional objective and extract alive.",
+      "notable": true,
+      "solo": true,
+      "coop_only": false
+    },
+    "hard_extraction": {
+      "label": "Hard Extraction",
+      "description": "Hard contract, objectives complete and extract alive.",
+      "notable": true,
+      "solo": true,
+      "coop_only": false
+    },
+    "wire_under_fire": {
+      "label": "Cut Wire Under Fire",
+      "description": "Cut wire while exposed or under fire and extract alive.",
+      "notable": true,
+      "solo": true,
+      "coop_only": false
+    },
+    "brought_home": {
+      "label": "Brought Home",
+      "description": "Extracted alive after being downed; adds a scar.",
+      "notable": true,
+      "solo": true,
+      "coop_only": false
+    },
+    "flawless_hold": {
+      "label": "Flawless Hold",
+      "description": "Hard defense, objectives complete, no downs, no lane breach, all waves repelled and extract alive.",
+      "notable": true,
+      "solo": true,
+      "coop_only": false
+    },
+    "saved_ally": {
+      "label": "Brought Them Back",
+      "description": "Co-op: revive a downed ally.",
+      "notable": true,
+      "solo": false,
+      "coop_only": true
+    },
+    "no_one_left_behind": {
+      "label": "No One Left Behind",
+      "description": "Co-op with at least two players: all living section members extract together.",
+      "notable": true,
+      "solo": false,
+      "coop_only": true
+    }
+  }
+}

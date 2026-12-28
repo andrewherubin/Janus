@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import random
 from dataclasses import dataclass
-from typing import Any, Dict, Iterable, Optional, Tuple
+from typing import Any, Dict, Iterable, Mapping, Optional, Tuple
 
 MAX_IDENTITY_ATTEMPTS = 24
 
@@ -80,43 +80,30 @@ LAST_NAMES: Tuple[str, ...] = (
 )
 
 CALLSIGNS: Tuple[str, ...] = (
-    "Aces",
-    "Badger",
-    "Bishop",
-    "Brick",
-    "Cinder",
-    "Cobra",
-    "Dingo",
     "Dusty",
-    "Echo",
-    "Falcon",
-    "Flint",
-    "Ghost",
-    "Grit",
-    "Grizzly",
-    "Havoc",
-    "Hawk",
-    "Jackal",
-    "Kodiak",
-    "Lancer",
-    "Maverick",
-    "Moose",
-    "Nitro",
-    "Nomad",
-    "Onyx",
-    "Ranger",
-    "Reaper",
-    "Rook",
+    "Paddy",
+    "Taffy",
+    "Nobby",
+    "Ginger",
+    "Snowy",
+    "Sapper",
+    "Padre",
+    "Sandy",
+    "Lofty",
+    "Buster",
+    "Smiler",
+    "Jock",
+    "Mac",
+    "Topper",
+    "Tiny",
+    "Frost",
+    "Brick",
     "Sparrow",
-    "Striker",
-    "Talon",
-    "Titan",
-    "Vandal",
-    "Viper",
-    "Whiskey",
-    "Wraith",
-    "Yeti",
-    "Zephyr",
+    "Grit",
+    "Cobber",
+    "Digger",
+    "Chalky",
+    "Nipper",
 )
 
 BRITISH_ORIGINS: Tuple[str, ...] = (
@@ -456,3 +443,157 @@ def fill_identity_fields(data: Dict[str, Any], class_type: str, seed: int) -> Di
         else:
             result[field] = generated[field]
     return result
+
+
+def catalog_look_pools(catalog: Mapping[str, Any]) -> Dict[str, Tuple[str, ...]]:
+    """Return the four personal look pools from an era identity catalog."""
+    look = catalog.get("look", {})
+    if not isinstance(look, Mapping):
+        look = {}
+    return {
+        "skin_tone": tuple(str(value) for value in look.get("skin_tones", catalog.get("skin_tones", ()))),
+        "age": tuple(str(value) for value in look.get("ages", catalog.get("ages", ()))),
+        "build": tuple(str(value) for value in look.get("builds", catalog.get("builds", ()))),
+        "facial_hair": tuple(str(value) for value in look.get("facial_hair", catalog.get("facial_hair", ()))),
+    }
+
+
+def catalog_nicknames(catalog: Mapping[str, Any]) -> Tuple[str, ...]:
+    options = catalog.get("nicknames")
+    if not options:
+        options = catalog.get("callsigns", ())
+    return tuple(str(value) for value in options)
+
+
+def _catalog_pick(rng: Any, options: Tuple[str, ...], label: str) -> str:
+    if not options:
+        raise ValueError(f"identity catalog requires non-empty {label}")
+    if hasattr(rng, "randrange"):
+        return options[int(rng.randrange(len(options))) % len(options)]
+    if hasattr(rng, "below"):
+        return options[int(rng.below(len(options))) % len(options)]
+    if hasattr(rng, "randi_range"):
+        return options[int(rng.randi_range(0, len(options) - 1))]
+    raise TypeError("rng must provide randrange/below/randi_range")
+
+
+def select_catalog_name(
+    rng: Any,
+    catalog: Mapping[str, Any],
+    used_names: Optional[Iterable[str]] = None,
+    max_attempts: int = MAX_IDENTITY_ATTEMPTS,
+) -> str:
+    first_names = tuple(str(value) for value in catalog.get("first_names", ()))
+    last_names = tuple(str(value) for value in catalog.get("last_names", ()))
+    if not first_names or not last_names:
+        raise ValueError("identity catalog requires first_names and last_names")
+    used = set(used_names or ())
+    candidate = ""
+    for _ in range(max_attempts):
+        candidate = (
+            f"{_catalog_pick(rng, first_names, 'first_names')} "
+            f"{_catalog_pick(rng, last_names, 'last_names')}"
+        )
+        if candidate not in used:
+            return candidate
+    base = candidate
+    suffix = 2
+    while f"{base} {suffix}" in used:
+        suffix += 1
+    return f"{base} {suffix}"
+
+
+def select_catalog_nickname(
+    rng: Any,
+    catalog: Mapping[str, Any],
+    used_nicknames: Optional[Iterable[str]] = None,
+    max_attempts: int = MAX_IDENTITY_ATTEMPTS,
+) -> str:
+    nicknames = catalog_nicknames(catalog)
+    if not nicknames:
+        raise ValueError("identity catalog requires nicknames")
+    used = set(used_nicknames or ())
+    candidate = ""
+    for _ in range(max_attempts):
+        candidate = _catalog_pick(rng, nicknames, "nicknames")
+        if candidate not in used:
+            return candidate
+    base = candidate
+    suffix = 2
+    while f"{base}-{suffix}" in used:
+        suffix += 1
+    return f"{base}-{suffix}"
+
+
+def select_catalog_origin(
+    rng: Any,
+    catalog: Mapping[str, Any],
+    era_id: str = "ww1",
+    era_field: str = "era_id",
+) -> Dict[str, str]:
+    origins = catalog.get("origins", {})
+    if not isinstance(origins, Mapping) or not origins:
+        raise ValueError("identity catalog requires origins")
+    keys = tuple(sorted(str(key) for key in origins.keys()))
+    origin_id = _catalog_pick(rng, keys, "origins")
+    entry = origins[origin_id]
+    if not isinstance(entry, Mapping):
+        raise ValueError(f"identity origin {origin_id!r} must be an object")
+    return {
+        era_field: str(era_id),
+        "origin_id": origin_id,
+        "label": str(entry.get("label", "")),
+        "background": str(entry.get("background", "")),
+    }
+
+
+def select_catalog_look(rng: Any, catalog: Mapping[str, Any]) -> Dict[str, str]:
+    pools = catalog_look_pools(catalog)
+    return {
+        "skin_tone": _catalog_pick(rng, pools["skin_tone"], "look.skin_tones"),
+        "age": _catalog_pick(rng, pools["age"], "look.ages"),
+        "build": _catalog_pick(rng, pools["build"], "look.builds"),
+        "facial_hair": _catalog_pick(rng, pools["facial_hair"], "look.facial_hair"),
+    }
+
+
+def generate_catalog_identity(
+    rng: Any,
+    catalog: Mapping[str, Any],
+    era_id: str = "ww1",
+    used_names: Optional[Iterable[str]] = None,
+    used_nicknames: Optional[Iterable[str]] = None,
+) -> Dict[str, Any]:
+    """Generate catalog-driven name/nickname/origin snapshot/look fields."""
+    return {
+        "name": select_catalog_name(rng, catalog, used_names),
+        "nickname": select_catalog_nickname(rng, catalog, used_nicknames),
+        "origin": select_catalog_origin(rng, catalog, era_id),
+        "look": select_catalog_look(rng, catalog),
+    }
+
+
+def fallback_identity_from_uuid(
+    merc_uuid: str,
+    catalog: Mapping[str, Any],
+    era_id: str = "ww1",
+    used_names: Optional[Iterable[str]] = None,
+    used_nicknames: Optional[Iterable[str]] = None,
+) -> Dict[str, Any]:
+    """Deterministically rebuild catalog identity fields from a stable uuid."""
+    from core.recruitment import SplitMix64, seed_for
+
+    rng = SplitMix64(seed_for("identity", merc_uuid))
+    return generate_catalog_identity(
+        rng, catalog, era_id, used_names=used_names, used_nicknames=used_nicknames
+    )
+
+
+def side_visual_identity(catalog: Mapping[str, Any], side: str) -> Dict[str, Any]:
+    visual = catalog.get("visual_identity", {})
+    if not isinstance(visual, Mapping) or side not in visual:
+        raise ValueError(f"identity catalog has no visual_identity for side {side!r}")
+    entry = visual[side]
+    if not isinstance(entry, Mapping):
+        raise ValueError(f"visual_identity[{side!r}] must be an object")
+    return dict(entry)

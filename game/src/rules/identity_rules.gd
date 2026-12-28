@@ -21,11 +21,9 @@ const LAST_NAMES: Array = [
 ]
 
 const CALLSIGNS: Array = [
-	"Aces", "Badger", "Bishop", "Brick", "Cinder", "Cobra", "Dingo", "Dusty",
-	"Echo", "Falcon", "Flint", "Ghost", "Grit", "Grizzly", "Havoc", "Hawk",
-	"Jackal", "Kodiak", "Lancer", "Maverick", "Moose", "Nitro", "Nomad", "Onyx",
-	"Ranger", "Reaper", "Rook", "Sparrow", "Striker", "Talon", "Titan", "Vandal",
-	"Viper", "Whiskey", "Wraith", "Yeti", "Zephyr",
+	"Dusty", "Paddy", "Taffy", "Nobby", "Ginger", "Snowy", "Sapper", "Padre",
+	"Sandy", "Lofty", "Buster", "Smiler", "Jock", "Mac", "Topper", "Tiny",
+	"Frost", "Brick", "Sparrow", "Grit", "Cobber", "Digger", "Chalky", "Nipper",
 ]
 
 const ORIGIN_IDS: Array = [
