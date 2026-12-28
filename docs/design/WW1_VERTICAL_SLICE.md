@@ -19,9 +19,12 @@ current shipped game remains the WW2 prototype. Governed by
   bands below), scalable later to 2000 x 1200 m. Art-directed overcast
   dawn/mist/mud-rain palette; period-authentic trench names.
 - **First playable pocket:** `juniper_trench` (**Juniper Trench**) — a
-  256 x 256 m playable pocket inside the sector around the Allied front line,
-  the No Man's Land crater/wire belt and the German front line (about a quarter
-  of the full sector frontage).
+  256 m frontage playable pocket inside the sector around the Allied front
+  line, the No Man's Land crater/wire belt and the German front line (about a
+  quarter of the full sector frontage). The compiled/pocket implementation
+  uses a 256 x 320 m depth envelope (z in [-160, 160], sector-aligned node
+  coordinates) so both rear support areas and the farm/mill landmarks fit
+  inside the playable boundary; see `docs/lookdev/POCKET_WORLD.md`.
 - **Framing:** keep **Janus Company** as a contracted specialist section
   attached to divisional staff, so roster/orders/XP/permadeath carry over.
 - **Movement/feel:** heavy simulation movement — slower stamina-limited
