@@ -67,15 +67,22 @@
     {
       "name": "Music",
       "parent": "Master",
-      "volume_db": 0.0,
+      "volume_db": -8.0,
       "effects": [
+        {
+          "type": "AudioEffectLowPassFilter",
+          "params": {
+            "cutoff_hz": 4500.0,
+            "resonance": 0.5
+          }
+        },
         {
           "type": "AudioEffectCompressor",
           "params": {
-            "threshold": -20.0,
+            "threshold": -24.0,
             "ratio": 2.0,
-            "attack_us": 20000.0,
-            "release_ms": 400.0
+            "attack_us": 40000.0,
+            "release_ms": 600.0
           }
         }
       ]
@@ -83,15 +90,22 @@
     {
       "name": "UI",
       "parent": "Master",
-      "volume_db": 0.0,
+      "volume_db": -8.0,
       "effects": [
+        {
+          "type": "AudioEffectLowPassFilter",
+          "params": {
+            "cutoff_hz": 5200.0,
+            "resonance": 0.5
+          }
+        },
         {
           "type": "AudioEffectCompressor",
           "params": {
-            "threshold": -16.0,
+            "threshold": -22.0,
             "ratio": 2.0,
-            "attack_us": 10000.0,
-            "release_ms": 200.0
+            "attack_us": 20000.0,
+            "release_ms": 260.0
           }
         }
       ]
@@ -99,15 +113,22 @@
     {
       "name": "Ambient",
       "parent": "Master",
-      "volume_db": 0.0,
+      "volume_db": -12.0,
       "effects": [
+        {
+          "type": "AudioEffectLowPassFilter",
+          "params": {
+            "cutoff_hz": 2600.0,
+            "resonance": 0.5
+          }
+        },
         {
           "type": "AudioEffectCompressor",
           "params": {
-            "threshold": -18.0,
+            "threshold": -24.0,
             "ratio": 2.0,
-            "attack_us": 80000.0,
-            "release_ms": 600.0
+            "attack_us": 120000.0,
+            "release_ms": 700.0
           }
         }
       ]
@@ -127,15 +148,22 @@
     {
       "name": "SFX",
       "parent": "Master",
-      "volume_db": 0.0,
+      "volume_db": -4.0,
       "effects": [
+        {
+          "type": "AudioEffectLowPassFilter",
+          "params": {
+            "cutoff_hz": 8500.0,
+            "resonance": 0.5
+          }
+        },
         {
           "type": "AudioEffectCompressor",
           "params": {
-            "threshold": -12.0,
-            "ratio": 2.5,
-            "attack_us": 15000.0,
-            "release_ms": 220.0
+            "threshold": -20.0,
+            "ratio": 2.2,
+            "attack_us": 30000.0,
+            "release_ms": 350.0
           }
         }
       ]
@@ -143,15 +171,22 @@
     {
       "name": "SFX.Weapons",
       "parent": "SFX",
-      "volume_db": 0.0,
+      "volume_db": -2.5,
       "effects": [
+        {
+          "type": "AudioEffectLowPassFilter",
+          "params": {
+            "cutoff_hz": 6000.0,
+            "resonance": 0.5
+          }
+        },
         {
           "type": "AudioEffectCompressor",
           "params": {
-            "threshold": -10.0,
-            "ratio": 3.0,
-            "attack_us": 5000.0,
-            "release_ms": 120.0
+            "threshold": -16.0,
+            "ratio": 2.8,
+            "attack_us": 12000.0,
+            "release_ms": 240.0
           }
         }
       ]
@@ -159,15 +194,22 @@
     {
       "name": "SFX.Explosions",
       "parent": "SFX",
-      "volume_db": 0.0,
+      "volume_db": -3.5,
       "effects": [
+        {
+          "type": "AudioEffectLowPassFilter",
+          "params": {
+            "cutoff_hz": 3800.0,
+            "resonance": 0.5
+          }
+        },
         {
           "type": "AudioEffectCompressor",
           "params": {
-            "threshold": -10.0,
+            "threshold": -18.0,
             "ratio": 2.5,
-            "attack_us": 20000.0,
-            "release_ms": 400.0
+            "attack_us": 35000.0,
+            "release_ms": 450.0
           }
         }
       ]
@@ -175,15 +217,22 @@
     {
       "name": "SFX.Foley",
       "parent": "SFX",
-      "volume_db": 0.0,
+      "volume_db": -4.0,
       "effects": [
+        {
+          "type": "AudioEffectLowPassFilter",
+          "params": {
+            "cutoff_hz": 4200.0,
+            "resonance": 0.5
+          }
+        },
         {
           "type": "AudioEffectCompressor",
           "params": {
-            "threshold": -16.0,
+            "threshold": -22.0,
             "ratio": 2.0,
-            "attack_us": 12000.0,
-            "release_ms": 180.0
+            "attack_us": 22000.0,
+            "release_ms": 280.0
           }
         }
       ]
@@ -191,15 +240,22 @@
     {
       "name": "SFX.Impacts",
       "parent": "SFX",
-      "volume_db": 0.0,
+      "volume_db": -4.5,
       "effects": [
+        {
+          "type": "AudioEffectLowPassFilter",
+          "params": {
+            "cutoff_hz": 4800.0,
+            "resonance": 0.5
+          }
+        },
         {
           "type": "AudioEffectCompressor",
           "params": {
-            "threshold": -16.0,
-            "ratio": 1.8,
-            "attack_us": 8000.0,
-            "release_ms": 150.0
+            "threshold": -22.0,
+            "ratio": 2.0,
+            "attack_us": 18000.0,
+            "release_ms": 240.0
           }
         }
       ]
@@ -207,12 +263,12 @@
     {
       "name": "SFX.DistantBattle",
       "parent": "SFX",
-      "volume_db": 0.0,
+      "volume_db": -3.0,
       "effects": [
         {
           "type": "AudioEffectLowPassFilter",
           "params": {
-            "cutoff_hz": 1800.0,
+            "cutoff_hz": 1100.0,
             "resonance": 0.5
           }
         },
@@ -222,18 +278,27 @@
             "cutoff_hz": 30.0,
             "resonance": 0.5
           }
+        },
+        {
+          "type": "AudioEffectCompressor",
+          "params": {
+            "threshold": -20.0,
+            "ratio": 2.0,
+            "attack_us": 60000.0,
+            "release_ms": 650.0
+          }
         }
       ]
     },
     {
       "name": "Occluded",
       "parent": "SFX",
-      "volume_db": -8.0,
+      "volume_db": -12.0,
       "effects": [
         {
           "type": "AudioEffectLowPassFilter",
           "params": {
-            "cutoff_hz": 1100.0,
+            "cutoff_hz": 800.0,
             "resonance": 0.5
           }
         }
@@ -248,7 +313,7 @@
     {
       "name": "Reverb_Trench",
       "parent": "Master",
-      "volume_db": 0.0,
+      "volume_db": -6.0,
       "effects": [
         {
           "type": "AudioEffectHighPassFilter",
@@ -281,7 +346,7 @@
     {
       "name": "Reverb_Dugout",
       "parent": "Master",
-      "volume_db": 0.0,
+      "volume_db": -6.0,
       "effects": [
         {
           "type": "AudioEffectHighPassFilter",
@@ -314,7 +379,7 @@
     {
       "name": "Reverb_Ruins",
       "parent": "Master",
-      "volume_db": 0.0,
+      "volume_db": -6.0,
       "effects": [
         {
           "type": "AudioEffectHighPassFilter",
@@ -353,17 +418,17 @@
     },
     "trench": {
       "reverb_bus": "Reverb_Trench",
-      "amount": 0.55,
+      "amount": 0.22,
       "bus": "World"
     },
     "dugout": {
       "reverb_bus": "Reverb_Dugout",
-      "amount": 0.8,
+      "amount": 0.32,
       "bus": "World"
     },
     "ruins": {
       "reverb_bus": "Reverb_Ruins",
-      "amount": 0.7,
+      "amount": 0.28,
       "bus": "World"
     }
   },
@@ -476,19 +541,20 @@
         "game/assets/ww1/audio/weapons/smle/smle_fire_close_05.wav",
         "game/assets/ww1/audio/weapons/smle/smle_fire_close_06.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -1.0,
       "lufs_target": -14.0,
       "priority_score": 85.0,
       "max_distance_m": 700.0,
       "unit_size_m": 7.0,
       "occlusion_policy": "raycast",
-      "concurrency_cap": 6,
-      "random_pitch_pct": 1.5,
-      "random_volume_db": 1.0,
+      "concurrency_cap": 4,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -27.80 LUFS / -0.40 dBTP -> gain +19.80 dB + alimiter margin 0.70 dB below -1.0 dBTP ceiling -> -15.40 LUFS / -1.20 dBTP"
-      ]
+      ],
+      "cooldown_ms": 80
     },
     {
       "event_id": "weapon.smle.fire.mid",
@@ -503,19 +569,20 @@
         "game/assets/ww1/audio/weapons/smle/smle_fire_mid_02.wav",
         "game/assets/ww1/audio/weapons/smle/smle_fire_mid_03.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -2.0,
       "lufs_target": -14.0,
       "priority_score": 70.0,
       "max_distance_m": 450.0,
       "unit_size_m": 10.0,
       "occlusion_policy": "raycast",
-      "concurrency_cap": 6,
-      "random_pitch_pct": 1.5,
-      "random_volume_db": 1.0,
+      "concurrency_cap": 4,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -21.70 LUFS / -4.20 dBTP -> gain +7.70 dB + alimiter margin 0.35 dB below -1.0 dBTP ceiling -> -14.60 LUFS / -1.30 dBTP"
-      ]
+      ],
+      "cooldown_ms": 80
     },
     {
       "event_id": "weapon.smle.fire.far",
@@ -530,19 +597,20 @@
         "game/assets/ww1/audio/weapons/smle/smle_fire_far_02.wav",
         "game/assets/ww1/audio/weapons/smle/smle_fire_far_03.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -3.0,
       "lufs_target": -20.0,
       "priority_score": 35.0,
       "max_distance_m": 1800.0,
       "unit_size_m": 18.0,
       "occlusion_policy": "raycast",
       "concurrency_cap": 4,
-      "random_pitch_pct": 1.5,
-      "random_volume_db": 1.5,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -22.80 LUFS / -4.60 dBTP -> gain +2.80 dB -> -20.00 LUFS / -1.80 dBTP"
-      ]
+      ],
+      "cooldown_ms": 80
     },
     {
       "event_id": "weapon.smle.fire.tail",
@@ -556,19 +624,20 @@
         "game/assets/ww1/audio/weapons/smle/smle_fire_tail_01.wav",
         "game/assets/ww1/audio/weapons/smle/smle_fire_tail_02.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -3.0,
       "lufs_target": -20.0,
       "priority_score": 30.0,
       "max_distance_m": 0.0,
       "unit_size_m": 0.0,
       "occlusion_policy": "none",
       "concurrency_cap": 4,
-      "random_pitch_pct": 0.0,
-      "random_volume_db": 1.0,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -32.20 LUFS / -6.60 dBTP -> gain +12.20 dB + alimiter margin 0.35 dB below -1.0 dBTP ceiling -> -21.50 LUFS / -1.30 dBTP"
-      ]
+      ],
+      "cooldown_ms": 80
     },
     {
       "event_id": "weapon.smle.bolt.cycle",
@@ -584,19 +653,20 @@
         "game/assets/ww1/audio/weapons/smle/smle_bolt_cycle_02.wav",
         "game/assets/ww1/audio/weapons/smle/smle_bolt_cycle_03.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -3.0,
       "lufs_target": -20.0,
       "priority_score": 60.0,
       "max_distance_m": 40.0,
       "unit_size_m": 1.8,
       "occlusion_policy": "raycast",
-      "concurrency_cap": 2,
-      "random_pitch_pct": 2.0,
-      "random_volume_db": 1.0,
+      "concurrency_cap": 1,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -14.90 LUFS / 0.80 dBTP -> gain -5.10 dB -> -19.90 LUFS / -3.90 dBTP"
-      ]
+      ],
+      "cooldown_ms": 200
     },
     {
       "event_id": "weapon.smle.clip.insert",
@@ -611,19 +681,20 @@
         "game/assets/ww1/audio/weapons/smle/smle_clip_insert_01.wav",
         "game/assets/ww1/audio/weapons/smle/smle_clip_insert_02.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -3.5,
       "lufs_target": -20.0,
       "priority_score": 55.0,
       "max_distance_m": 30.0,
       "unit_size_m": 1.7,
       "occlusion_policy": "raycast",
-      "concurrency_cap": 2,
-      "random_pitch_pct": 2.0,
-      "random_volume_db": 1.0,
+      "concurrency_cap": 1,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -33.00 LUFS / -10.10 dBTP -> gain +13.00 dB + alimiter margin 0.35 dB below -1.0 dBTP ceiling -> -23.10 LUFS / -1.10 dBTP"
-      ]
+      ],
+      "cooldown_ms": 260
     },
     {
       "event_id": "weapon.smle.dry_fire",
@@ -637,19 +708,20 @@
         "game/assets/ww1/audio/weapons/smle/smle_dry_fire_01.wav",
         "game/assets/ww1/audio/weapons/smle/smle_dry_fire_02.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -3.0,
       "lufs_target": -20.0,
       "priority_score": 50.0,
       "max_distance_m": 25.0,
       "unit_size_m": 1.6,
       "occlusion_policy": "raycast",
-      "concurrency_cap": 2,
-      "random_pitch_pct": 1.5,
-      "random_volume_db": 1.0,
+      "concurrency_cap": 1,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -16.30 LUFS / 0.90 dBTP -> gain -3.70 dB -> -20.00 LUFS / -2.80 dBTP"
-      ]
+      ],
+      "cooldown_ms": 150
     },
     {
       "event_id": "weapon.gew98.fire.close",
@@ -667,19 +739,20 @@
         "game/assets/ww1/audio/weapons/gew98/gew98_fire_close_05.wav",
         "game/assets/ww1/audio/weapons/gew98/gew98_fire_close_06.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -1.0,
       "lufs_target": -14.0,
       "priority_score": 85.0,
       "max_distance_m": 700.0,
       "unit_size_m": 7.0,
       "occlusion_policy": "raycast",
-      "concurrency_cap": 6,
-      "random_pitch_pct": 1.5,
-      "random_volume_db": 1.0,
+      "concurrency_cap": 4,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -23.50 LUFS / -2.00 dBTP -> gain +31.00 dB + alimiter margin 0.35 dB below -1.0 dBTP ceiling -> -15.50 LUFS / -1.20 dBTP"
-      ]
+      ],
+      "cooldown_ms": 80
     },
     {
       "event_id": "weapon.gew98.fire.mid",
@@ -694,19 +767,20 @@
         "game/assets/ww1/audio/weapons/gew98/gew98_fire_mid_02.wav",
         "game/assets/ww1/audio/weapons/gew98/gew98_fire_mid_03.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -2.0,
       "lufs_target": -14.0,
       "priority_score": 70.0,
       "max_distance_m": 450.0,
       "unit_size_m": 10.0,
       "occlusion_policy": "raycast",
-      "concurrency_cap": 6,
-      "random_pitch_pct": 1.5,
-      "random_volume_db": 1.0,
+      "concurrency_cap": 4,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -13.70 LUFS / 0.00 dBTP -> gain -0.30 dB + alimiter margin 0.35 dB below -1.0 dBTP ceiling -> -14.20 LUFS / -1.30 dBTP"
-      ]
+      ],
+      "cooldown_ms": 80
     },
     {
       "event_id": "weapon.gew98.fire.far",
@@ -721,19 +795,20 @@
         "game/assets/ww1/audio/weapons/gew98/gew98_fire_far_02.wav",
         "game/assets/ww1/audio/weapons/gew98/gew98_fire_far_03.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -3.0,
       "lufs_target": -20.0,
       "priority_score": 35.0,
       "max_distance_m": 1800.0,
       "unit_size_m": 18.0,
       "occlusion_policy": "raycast",
       "concurrency_cap": 4,
-      "random_pitch_pct": 1.5,
-      "random_volume_db": 1.5,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -23.70 LUFS / -4.70 dBTP -> gain +3.70 dB + alimiter margin 0.35 dB below -1.0 dBTP ceiling -> -20.00 LUFS / -1.30 dBTP"
-      ]
+      ],
+      "cooldown_ms": 80
     },
     {
       "event_id": "weapon.gew98.fire.tail",
@@ -747,19 +822,20 @@
         "game/assets/ww1/audio/weapons/gew98/gew98_fire_tail_01.wav",
         "game/assets/ww1/audio/weapons/gew98/gew98_fire_tail_02.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -3.0,
       "lufs_target": -20.0,
       "priority_score": 30.0,
       "max_distance_m": 0.0,
       "unit_size_m": 0.0,
       "occlusion_policy": "none",
       "concurrency_cap": 4,
-      "random_pitch_pct": 0.0,
-      "random_volume_db": 1.0,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -16.80 LUFS / -2.10 dBTP -> gain -3.20 dB -> -20.00 LUFS / -5.30 dBTP"
-      ]
+      ],
+      "cooldown_ms": 80
     },
     {
       "event_id": "weapon.gew98.bolt.cycle",
@@ -775,19 +851,20 @@
         "game/assets/ww1/audio/weapons/gew98/gew98_bolt_cycle_02.wav",
         "game/assets/ww1/audio/weapons/gew98/gew98_bolt_cycle_03.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -3.0,
       "lufs_target": -20.0,
       "priority_score": 60.0,
       "max_distance_m": 40.0,
       "unit_size_m": 1.8,
       "occlusion_policy": "raycast",
-      "concurrency_cap": 2,
-      "random_pitch_pct": 2.0,
-      "random_volume_db": 1.0,
+      "concurrency_cap": 1,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -52.10 LUFS / -29.40 dBTP -> gain +32.10 dB + alimiter margin 0.90 dB below -1.0 dBTP ceiling -> -21.40 LUFS / -1.20 dBTP"
-      ]
+      ],
+      "cooldown_ms": 200
     },
     {
       "event_id": "weapon.gew98.clip.insert",
@@ -802,19 +879,20 @@
         "game/assets/ww1/audio/weapons/gew98/gew98_clip_insert_01.wav",
         "game/assets/ww1/audio/weapons/gew98/gew98_clip_insert_02.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -3.5,
       "lufs_target": -20.0,
       "priority_score": 55.0,
       "max_distance_m": 30.0,
       "unit_size_m": 1.7,
       "occlusion_policy": "raycast",
-      "concurrency_cap": 2,
-      "random_pitch_pct": 2.0,
-      "random_volume_db": 1.0,
+      "concurrency_cap": 1,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -46.80 LUFS / -24.20 dBTP -> gain +26.80 dB + alimiter margin 1.30 dB below -1.0 dBTP ceiling -> -22.10 LUFS / -1.20 dBTP"
-      ]
+      ],
+      "cooldown_ms": 260
     },
     {
       "event_id": "weapon.gew98.dry_fire",
@@ -828,19 +906,20 @@
         "game/assets/ww1/audio/weapons/gew98/gew98_dry_fire_01.wav",
         "game/assets/ww1/audio/weapons/gew98/gew98_dry_fire_02.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -3.0,
       "lufs_target": -20.0,
       "priority_score": 50.0,
       "max_distance_m": 25.0,
       "unit_size_m": 1.6,
       "occlusion_policy": "raycast",
-      "concurrency_cap": 2,
-      "random_pitch_pct": 1.5,
-      "random_volume_db": 1.0,
+      "concurrency_cap": 1,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -24.20 LUFS / -1.90 dBTP -> gain +4.20 dB + alimiter margin 0.60 dB below -1.0 dBTP ceiling -> -21.80 LUFS / -1.20 dBTP"
-      ]
+      ],
+      "cooldown_ms": 150
     },
     {
       "event_id": "weapon.pistol.fire.close",
@@ -858,19 +937,20 @@
         "game/assets/ww1/audio/weapons/pistol/pistol_fire_close_05.wav",
         "game/assets/ww1/audio/weapons/pistol/pistol_fire_close_06.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -2.0,
       "lufs_target": -14.0,
       "priority_score": 85.0,
       "max_distance_m": 400.0,
       "unit_size_m": 4.0,
       "occlusion_policy": "raycast",
-      "concurrency_cap": 6,
-      "random_pitch_pct": 1.5,
-      "random_volume_db": 1.0,
+      "concurrency_cap": 3,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -19.90 LUFS / -0.70 dBTP -> gain +8.60 dB + alimiter margin 0.35 dB below -1.0 dBTP ceiling -> -15.50 LUFS / -1.10 dBTP"
-      ]
+      ],
+      "cooldown_ms": 100
     },
     {
       "event_id": "weapon.pistol.fire.far",
@@ -884,19 +964,20 @@
         "game/assets/ww1/audio/weapons/pistol/pistol_fire_far_01.wav",
         "game/assets/ww1/audio/weapons/pistol/pistol_fire_far_02.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -3.0,
       "lufs_target": -20.0,
       "priority_score": 35.0,
       "max_distance_m": 1000.0,
       "unit_size_m": 10.0,
       "occlusion_policy": "raycast",
-      "concurrency_cap": 4,
-      "random_pitch_pct": 1.5,
-      "random_volume_db": 1.5,
+      "concurrency_cap": 3,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -28.90 LUFS / -8.00 dBTP -> gain +8.90 dB + alimiter margin 0.35 dB below -1.0 dBTP ceiling -> -20.10 LUFS / -1.30 dBTP"
-      ]
+      ],
+      "cooldown_ms": 100
     },
     {
       "event_id": "weapon.pistol.handling.cock",
@@ -911,19 +992,20 @@
         "game/assets/ww1/audio/weapons/pistol/pistol_cock_02.wav",
         "game/assets/ww1/audio/weapons/pistol/pistol_cock_03.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -3.0,
       "lufs_target": -20.0,
       "priority_score": 55.0,
       "max_distance_m": 25.0,
       "unit_size_m": 1.5,
       "occlusion_policy": "raycast",
-      "concurrency_cap": 2,
-      "random_pitch_pct": 2.0,
-      "random_volume_db": 1.0,
+      "concurrency_cap": 1,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -11.50 LUFS / 2.50 dBTP -> gain -8.50 dB -> -19.90 LUFS / -6.00 dBTP"
-      ]
+      ],
+      "cooldown_ms": 150
     },
     {
       "event_id": "weapon.pistol.handling.reload",
@@ -938,19 +1020,20 @@
         "game/assets/ww1/audio/weapons/pistol/pistol_reload_01.wav",
         "game/assets/ww1/audio/weapons/pistol/pistol_reload_02.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -3.0,
       "lufs_target": -20.0,
       "priority_score": 55.0,
       "max_distance_m": 25.0,
       "unit_size_m": 1.5,
       "occlusion_policy": "raycast",
-      "concurrency_cap": 2,
-      "random_pitch_pct": 2.0,
-      "random_volume_db": 1.0,
+      "concurrency_cap": 1,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -17.00 LUFS / 0.10 dBTP -> gain -3.00 dB -> -20.00 LUFS / -2.70 dBTP"
-      ]
+      ],
+      "cooldown_ms": 150
     },
     {
       "event_id": "weapon.pistol.dry_fire",
@@ -964,19 +1047,20 @@
         "game/assets/ww1/audio/weapons/pistol/pistol_dry_fire_01.wav",
         "game/assets/ww1/audio/weapons/pistol/pistol_dry_fire_02.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -3.0,
       "lufs_target": -20.0,
       "priority_score": 50.0,
       "max_distance_m": 25.0,
       "unit_size_m": 1.5,
       "occlusion_policy": "raycast",
-      "concurrency_cap": 2,
-      "random_pitch_pct": 1.5,
-      "random_volume_db": 1.0,
+      "concurrency_cap": 1,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -20.40 LUFS / -5.50 dBTP -> gain +0.40 dB -> -20.00 LUFS / -5.10 dBTP"
-      ]
+      ],
+      "cooldown_ms": 150
     },
     {
       "event_id": "weapon.mg.fire.burst",
@@ -994,19 +1078,20 @@
         "game/assets/ww1/audio/weapons/mg/mg_burst_close_05.wav",
         "game/assets/ww1/audio/weapons/mg/mg_burst_close_06.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -2.0,
       "lufs_target": -14.0,
       "priority_score": 85.0,
       "max_distance_m": 900.0,
       "unit_size_m": 8.0,
       "occlusion_policy": "raycast",
       "concurrency_cap": 4,
-      "random_pitch_pct": 1.2,
-      "random_volume_db": 1.0,
+      "random_pitch_pct": 0.8,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -19.30 LUFS / -2.20 dBTP -> gain +5.30 dB + alimiter margin 0.70 dB below -1.0 dBTP ceiling -> -14.80 LUFS / -1.20 dBTP"
-      ]
+      ],
+      "cooldown_ms": 80
     },
     {
       "event_id": "weapon.mg.fire.shot",
@@ -1023,19 +1108,20 @@
         "game/assets/ww1/audio/weapons/mg/mg_shot_close_04.wav",
         "game/assets/ww1/audio/weapons/mg/mg_shot_close_05.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -2.5,
       "lufs_target": -14.0,
       "priority_score": 80.0,
       "max_distance_m": 800.0,
       "unit_size_m": 7.0,
       "occlusion_policy": "raycast",
-      "concurrency_cap": 6,
-      "random_pitch_pct": 1.2,
-      "random_volume_db": 1.0,
+      "concurrency_cap": 4,
+      "random_pitch_pct": 0.8,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -10.60 LUFS / -1.40 dBTP -> gain -3.40 dB -> -14.00 LUFS / -4.80 dBTP"
-      ]
+      ],
+      "cooldown_ms": 80
     },
     {
       "event_id": "weapon.mg.fire.far",
@@ -1050,19 +1136,20 @@
         "game/assets/ww1/audio/weapons/mg/mg_far_02.wav",
         "game/assets/ww1/audio/weapons/mg/mg_far_03.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -3.0,
       "lufs_target": -20.0,
       "priority_score": 35.0,
       "max_distance_m": 1800.0,
       "unit_size_m": 20.0,
       "occlusion_policy": "raycast",
       "concurrency_cap": 4,
-      "random_pitch_pct": 1.0,
-      "random_volume_db": 1.5,
+      "random_pitch_pct": 0.8,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -63.00 LUFS / -48.70 dBTP -> gain +43.00 dB -> -19.80 LUFS / -5.60 dBTP"
-      ]
+      ],
+      "cooldown_ms": 80
     },
     {
       "event_id": "weapon.mg.tail",
@@ -1076,19 +1163,20 @@
         "game/assets/ww1/audio/weapons/mg/mg_tail_01.wav",
         "game/assets/ww1/audio/weapons/mg/mg_tail_02.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -4.0,
       "lufs_target": -20.0,
       "priority_score": 30.0,
       "max_distance_m": 0.0,
       "unit_size_m": 0.0,
       "occlusion_policy": "none",
       "concurrency_cap": 4,
-      "random_pitch_pct": 0.0,
-      "random_volume_db": 1.0,
+      "random_pitch_pct": 0.8,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -10.10 LUFS / 0.00 dBTP -> gain -9.90 dB -> -19.10 LUFS / -9.80 dBTP"
-      ]
+      ],
+      "cooldown_ms": 80
     },
     {
       "event_id": "weapon.mg.handling.feed",
@@ -1103,19 +1191,20 @@
         "game/assets/ww1/audio/weapons/mg/mg_feed_01.wav",
         "game/assets/ww1/audio/weapons/mg/mg_feed_02.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -3.5,
       "lufs_target": -20.0,
       "priority_score": 55.0,
       "max_distance_m": 35.0,
       "unit_size_m": 1.8,
       "occlusion_policy": "raycast",
-      "concurrency_cap": 2,
-      "random_pitch_pct": 2.0,
-      "random_volume_db": 1.0,
+      "concurrency_cap": 1,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -31.30 LUFS / -5.40 dBTP -> gain +11.30 dB + alimiter margin 1.75 dB below -1.0 dBTP ceiling -> -23.40 LUFS / -1.10 dBTP"
-      ]
+      ],
+      "cooldown_ms": 170
     },
     {
       "event_id": "weapon.mg.handling.bolt",
@@ -1130,19 +1219,20 @@
         "game/assets/ww1/audio/weapons/mg/mg_bolt_02.wav",
         "game/assets/ww1/audio/weapons/mg/mg_bolt_03.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -3.0,
       "lufs_target": -20.0,
       "priority_score": 55.0,
       "max_distance_m": 35.0,
       "unit_size_m": 1.8,
       "occlusion_policy": "raycast",
-      "concurrency_cap": 2,
-      "random_pitch_pct": 2.0,
-      "random_volume_db": 1.0,
+      "concurrency_cap": 1,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -24.30 LUFS / -0.70 dBTP -> gain +4.30 dB + alimiter margin 0.80 dB below -1.0 dBTP ceiling -> -22.50 LUFS / -1.10 dBTP"
-      ]
+      ],
+      "cooldown_ms": 150
     },
     {
       "event_id": "explosion.grenade.near",
@@ -1160,26 +1250,27 @@
         "game/assets/ww1/audio/explosions/grenade_near_05.wav",
         "game/assets/ww1/audio/explosions/grenade_near_06.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -1.5,
       "lufs_target": -12.0,
       "priority_score": 90.0,
       "max_distance_m": 500.0,
       "unit_size_m": 14.0,
       "occlusion_policy": "raycast",
       "concurrency_cap": 4,
-      "random_pitch_pct": 2.0,
-      "random_volume_db": 1.0,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -12.20 LUFS / 0.70 dBTP -> gain +0.20 dB + alimiter margin 0.35 dB below -1.0 dBTP ceiling -> -12.50 LUFS / -1.10 dBTP"
-      ]
+      ],
+      "cooldown_ms": 140
     },
     {
       "event_id": "explosion.grenade.far",
       "category": "explosion",
       "priority": "P0",
       "status": "sourced",
-      "bus": "SFX.Explosions",
+      "bus": "SFX.DistantBattle",
       "layer": "far_boom",
       "kind": "one_shot",
       "variants": [
@@ -1188,19 +1279,20 @@
         "game/assets/ww1/audio/explosions/grenade_far_03.wav",
         "game/assets/ww1/audio/explosions/grenade_far_04.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -3.5,
       "lufs_target": -18.0,
       "priority_score": 45.0,
       "max_distance_m": 1800.0,
       "unit_size_m": 22.0,
       "occlusion_policy": "raycast",
-      "concurrency_cap": 6,
-      "random_pitch_pct": 2.0,
-      "random_volume_db": 1.5,
+      "concurrency_cap": 4,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -16.30 LUFS / 0.00 dBTP -> gain -1.70 dB -> -18.00 LUFS / -1.30 dBTP"
-      ]
+      ],
+      "cooldown_ms": 140
     },
     {
       "event_id": "explosion.grenade.tail",
@@ -1215,19 +1307,20 @@
         "game/assets/ww1/audio/explosions/explosion_tail_02.wav",
         "game/assets/ww1/audio/explosions/explosion_tail_03.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -1.5,
       "lufs_target": -20.0,
       "priority_score": 30.0,
       "max_distance_m": 0.0,
       "unit_size_m": 0.0,
       "occlusion_policy": "none",
       "concurrency_cap": 4,
-      "random_pitch_pct": 0.5,
-      "random_volume_db": 1.0,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -44.90 LUFS / -27.50 dBTP -> gain +24.90 dB -> -19.90 LUFS / -2.60 dBTP"
-      ]
+      ],
+      "cooldown_ms": 140
     },
     {
       "event_id": "explosion.debris",
@@ -1243,19 +1336,20 @@
         "game/assets/ww1/audio/explosions/debris_fall_03.wav",
         "game/assets/ww1/audio/explosions/debris_fall_04.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -3.5,
       "lufs_target": -22.0,
       "priority_score": 45.0,
       "max_distance_m": 80.0,
       "unit_size_m": 3.0,
       "occlusion_policy": "raycast",
       "concurrency_cap": 4,
-      "random_pitch_pct": 2.0,
-      "random_volume_db": 1.0,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -18.20 LUFS / 0.00 dBTP -> gain -3.80 dB -> -22.00 LUFS / -2.80 dBTP"
-      ]
+      ],
+      "cooldown_ms": 140
     },
     {
       "event_id": "artillery.gun.near",
@@ -1271,19 +1365,20 @@
         "game/assets/ww1/audio/artillery/artillery_gun_near_03.wav",
         "game/assets/ww1/audio/artillery/artillery_gun_near_04.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -5.0,
       "lufs_target": -12.0,
       "priority_score": 92.0,
       "max_distance_m": 2500.0,
       "unit_size_m": 28.0,
       "occlusion_policy": "raycast",
-      "concurrency_cap": 4,
-      "random_pitch_pct": 2.0,
-      "random_volume_db": 1.5,
+      "concurrency_cap": 3,
+      "random_pitch_pct": 1.2,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -14.20 LUFS / 2.10 dBTP -> gain +2.20 dB + alimiter margin 1.50 dB below -1.0 dBTP ceiling -> -12.30 LUFS / -1.10 dBTP"
-      ]
+      ],
+      "cooldown_ms": 250
     },
     {
       "event_id": "artillery.distant.boom",
@@ -1299,19 +1394,20 @@
         "game/assets/ww1/audio/artillery/artillery_distant_boom_03.wav",
         "game/assets/ww1/audio/artillery/artillery_distant_boom_04.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -4.0,
       "lufs_target": -18.0,
       "priority_score": 40.0,
       "max_distance_m": 2500.0,
       "unit_size_m": 30.0,
       "occlusion_policy": "raycast",
-      "concurrency_cap": 8,
-      "random_pitch_pct": 2.5,
-      "random_volume_db": 2.0,
+      "concurrency_cap": 3,
+      "random_pitch_pct": 1.2,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -32.60 LUFS / -15.00 dBTP -> gain +14.60 dB + alimiter margin 0.35 dB below -1.0 dBTP ceiling -> -18.00 LUFS / -1.30 dBTP"
-      ]
+      ],
+      "cooldown_ms": 300
     },
     {
       "event_id": "footstep.mud.walk",
@@ -1328,19 +1424,20 @@
         "game/assets/ww1/audio/footsteps/mud_wet_04.wav",
         "game/assets/ww1/audio/footsteps/mud_wet_05.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -2.0,
       "lufs_target": -24.0,
       "priority_score": 40.0,
       "max_distance_m": 35.0,
       "unit_size_m": 1.8,
       "occlusion_policy": "raycast",
-      "concurrency_cap": 6,
-      "random_pitch_pct": 2.0,
-      "random_volume_db": 1.0,
+      "concurrency_cap": 3,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -38.50 LUFS / -17.00 dBTP -> gain +14.50 dB + alimiter margin 0.35 dB below -3.0 dBTP ceiling -> -24.20 LUFS / -3.20 dBTP"
-      ]
+      ],
+      "cooldown_ms": 90
     },
     {
       "event_id": "footstep.duckboard.walk",
@@ -1357,19 +1454,20 @@
         "game/assets/ww1/audio/footsteps/duckboard_04.wav",
         "game/assets/ww1/audio/footsteps/duckboard_05.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -2.0,
       "lufs_target": -24.0,
       "priority_score": 40.0,
       "max_distance_m": 35.0,
       "unit_size_m": 1.8,
       "occlusion_policy": "raycast",
-      "concurrency_cap": 6,
-      "random_pitch_pct": 2.0,
-      "random_volume_db": 1.0,
+      "concurrency_cap": 3,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -39.00 LUFS / -17.90 dBTP -> gain +15.00 dB + alimiter margin 0.35 dB below -3.0 dBTP ceiling -> -24.10 LUFS / -3.30 dBTP"
-      ]
+      ],
+      "cooldown_ms": 90
     },
     {
       "event_id": "footstep.gravel.walk",
@@ -1386,19 +1484,20 @@
         "game/assets/ww1/audio/footsteps/gravel_04.wav",
         "game/assets/ww1/audio/footsteps/gravel_05.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -2.0,
       "lufs_target": -24.0,
       "priority_score": 40.0,
       "max_distance_m": 35.0,
       "unit_size_m": 1.8,
       "occlusion_policy": "raycast",
-      "concurrency_cap": 6,
-      "random_pitch_pct": 2.0,
-      "random_volume_db": 1.0,
+      "concurrency_cap": 3,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -30.90 LUFS / -3.20 dBTP -> gain +9.40 dB + alimiter margin 0.35 dB below -3.0 dBTP ceiling -> -24.50 LUFS / -3.10 dBTP"
-      ]
+      ],
+      "cooldown_ms": 90
     },
     {
       "event_id": "footstep.rubble.walk",
@@ -1415,19 +1514,20 @@
         "game/assets/ww1/audio/footsteps/rubble_04.wav",
         "game/assets/ww1/audio/footsteps/rubble_05.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -2.0,
       "lufs_target": -24.0,
       "priority_score": 40.0,
       "max_distance_m": 35.0,
       "unit_size_m": 1.8,
       "occlusion_policy": "raycast",
-      "concurrency_cap": 6,
-      "random_pitch_pct": 2.0,
-      "random_volume_db": 1.0,
+      "concurrency_cap": 3,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -51.90 LUFS / -28.70 dBTP -> gain +27.90 dB + alimiter margin 0.35 dB below -3.0 dBTP ceiling -> -25.40 LUFS / -3.20 dBTP"
-      ]
+      ],
+      "cooldown_ms": 90
     },
     {
       "event_id": "footstep.water.walk",
@@ -1444,19 +1544,20 @@
         "game/assets/ww1/audio/footsteps/water_04.wav",
         "game/assets/ww1/audio/footsteps/water_05.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -2.0,
       "lufs_target": -24.0,
       "priority_score": 40.0,
       "max_distance_m": 35.0,
       "unit_size_m": 1.8,
       "occlusion_policy": "raycast",
-      "concurrency_cap": 6,
-      "random_pitch_pct": 2.0,
-      "random_volume_db": 1.0,
+      "concurrency_cap": 3,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -41.80 LUFS / -19.30 dBTP -> gain +17.80 dB + alimiter margin 0.80 dB below -3.0 dBTP ceiling -> -24.30 LUFS / -3.20 dBTP"
-      ]
+      ],
+      "cooldown_ms": 90
     },
     {
       "event_id": "gear.rattle.sprint",
@@ -1471,19 +1572,20 @@
         "game/assets/ww1/audio/gear/gear_rattle_sprint_02.wav",
         "game/assets/ww1/audio/gear/gear_rattle_sprint_03.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -4.0,
       "lufs_target": -20.0,
       "priority_score": 35.0,
       "max_distance_m": 25.0,
       "unit_size_m": 1.6,
       "occlusion_policy": "raycast",
-      "concurrency_cap": 3,
-      "random_pitch_pct": 2.0,
-      "random_volume_db": 1.5,
+      "concurrency_cap": 2,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -37.40 LUFS / -15.10 dBTP -> gain +17.40 dB + alimiter margin 0.35 dB below -1.0 dBTP ceiling -> -20.40 LUFS / -1.20 dBTP"
-      ]
+      ],
+      "cooldown_ms": 180
     },
     {
       "event_id": "gear.leather.creak",
@@ -1498,19 +1600,20 @@
         "game/assets/ww1/audio/gear/leather_creak_02.wav",
         "game/assets/ww1/audio/gear/leather_creak_03.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -4.0,
       "lufs_target": -20.0,
       "priority_score": 35.0,
       "max_distance_m": 20.0,
       "unit_size_m": 1.5,
       "occlusion_policy": "raycast",
-      "concurrency_cap": 3,
-      "random_pitch_pct": 2.0,
-      "random_volume_db": 1.5,
+      "concurrency_cap": 2,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -35.30 LUFS / -8.10 dBTP -> gain +15.30 dB + alimiter margin 0.70 dB below -1.0 dBTP ceiling -> -21.10 LUFS / -1.20 dBTP"
-      ]
+      ],
+      "cooldown_ms": 180
     },
     {
       "event_id": "impact.whiz.crack",
@@ -1526,19 +1629,20 @@
         "game/assets/ww1/audio/impacts/whiz_crack_03.wav",
         "game/assets/ww1/audio/impacts/whiz_crack_04.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -2.5,
       "lufs_target": -18.0,
       "priority_score": 55.0,
       "max_distance_m": 45.0,
       "unit_size_m": 2.0,
       "occlusion_policy": "none",
-      "concurrency_cap": 4,
-      "random_pitch_pct": 2.0,
-      "random_volume_db": 1.0,
+      "concurrency_cap": 3,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -20.00 LUFS / -1.50 dBTP -> gain +2.00 dB + alimiter margin 0.35 dB below -1.0 dBTP ceiling -> -18.60 LUFS / -1.30 dBTP"
-      ]
+      ],
+      "cooldown_ms": 90
     },
     {
       "event_id": "impact.ricochet",
@@ -1554,19 +1658,20 @@
         "game/assets/ww1/audio/impacts/ricochet_03.wav",
         "game/assets/ww1/audio/impacts/ricochet_04.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -3.5,
       "lufs_target": -22.0,
       "priority_score": 45.0,
       "max_distance_m": 120.0,
       "unit_size_m": 3.0,
       "occlusion_policy": "raycast",
       "concurrency_cap": 3,
-      "random_pitch_pct": 2.0,
-      "random_volume_db": 1.0,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -21.60 LUFS / -4.10 dBTP -> gain -0.40 dB -> -22.00 LUFS / -4.50 dBTP"
-      ]
+      ],
+      "cooldown_ms": 90
     },
     {
       "event_id": "impact.mud",
@@ -1582,19 +1687,20 @@
         "game/assets/ww1/audio/impacts/impact_mud_03.wav",
         "game/assets/ww1/audio/impacts/impact_mud_04.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -3.0,
       "lufs_target": -22.0,
       "priority_score": 45.0,
       "max_distance_m": 90.0,
       "unit_size_m": 2.5,
       "occlusion_policy": "raycast",
-      "concurrency_cap": 4,
-      "random_pitch_pct": 2.0,
-      "random_volume_db": 1.0,
+      "concurrency_cap": 3,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -36.70 LUFS / -9.60 dBTP -> gain +19.20 dB + alimiter margin 1.20 dB below -1.0 dBTP ceiling -> -24.00 LUFS / -1.10 dBTP"
-      ]
+      ],
+      "cooldown_ms": 90
     },
     {
       "event_id": "impact.wood",
@@ -1607,19 +1713,20 @@
       "variants": [
         "game/assets/ww1/audio/impacts/impact_wood_01.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -3.0,
       "lufs_target": -22.0,
       "priority_score": 45.0,
       "max_distance_m": 90.0,
       "unit_size_m": 2.5,
       "occlusion_policy": "raycast",
       "concurrency_cap": 3,
-      "random_pitch_pct": 2.0,
-      "random_volume_db": 1.0,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -22.80 LUFS / 0.10 dBTP -> gain +3.90 dB + alimiter margin 0.35 dB below -1.0 dBTP ceiling -> -23.60 LUFS / -1.30 dBTP"
-      ]
+      ],
+      "cooldown_ms": 90
     },
     {
       "event_id": "impact.metal",
@@ -1634,19 +1741,20 @@
         "game/assets/ww1/audio/impacts/impact_metal_02.wav",
         "game/assets/ww1/audio/impacts/impact_metal_03.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -4.0,
       "lufs_target": -22.0,
       "priority_score": 45.0,
       "max_distance_m": 90.0,
       "unit_size_m": 2.5,
       "occlusion_policy": "raycast",
       "concurrency_cap": 3,
-      "random_pitch_pct": 2.0,
-      "random_volume_db": 1.0,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -22.30 LUFS / 2.10 dBTP -> gain +5.40 dB + alimiter margin 1.80 dB below -1.0 dBTP ceiling -> -23.50 LUFS / -1.20 dBTP"
-      ]
+      ],
+      "cooldown_ms": 90
     },
     {
       "event_id": "impact.water",
@@ -1662,19 +1770,20 @@
         "game/assets/ww1/audio/impacts/impact_water_02.wav",
         "game/assets/ww1/audio/impacts/impact_water_03.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -3.0,
       "lufs_target": -22.0,
       "priority_score": 45.0,
       "max_distance_m": 90.0,
       "unit_size_m": 2.5,
       "occlusion_policy": "raycast",
-      "concurrency_cap": 4,
-      "random_pitch_pct": 2.0,
-      "random_volume_db": 1.0,
+      "concurrency_cap": 3,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -41.70 LUFS / -21.70 dBTP -> gain +19.70 dB -> -22.00 LUFS / -2.00 dBTP"
-      ]
+      ],
+      "cooldown_ms": 90
     },
     {
       "event_id": "melee.bayonet.swish",
@@ -1690,19 +1799,20 @@
         "game/assets/ww1/audio/melee/bayonet_swish_03.wav",
         "game/assets/ww1/audio/melee/bayonet_swish_04.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -3.0,
       "lufs_target": -20.0,
       "priority_score": 55.0,
       "max_distance_m": 20.0,
       "unit_size_m": 1.5,
       "occlusion_policy": "raycast",
-      "concurrency_cap": 3,
-      "random_pitch_pct": 2.0,
-      "random_volume_db": 1.0,
+      "concurrency_cap": 2,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -15.20 LUFS / -1.80 dBTP -> gain -4.80 dB -> -20.00 LUFS / -6.60 dBTP"
-      ]
+      ],
+      "cooldown_ms": 150
     },
     {
       "event_id": "melee.bayonet.stab",
@@ -1718,19 +1828,20 @@
         "game/assets/ww1/audio/melee/bayonet_stab_03.wav",
         "game/assets/ww1/audio/melee/bayonet_stab_04.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -3.0,
       "lufs_target": -22.0,
       "priority_score": 65.0,
       "max_distance_m": 20.0,
       "unit_size_m": 1.5,
       "occlusion_policy": "raycast",
       "concurrency_cap": 2,
-      "random_pitch_pct": 1.5,
-      "random_volume_db": 1.0,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -36.90 LUFS / -13.20 dBTP -> gain +14.90 dB + alimiter margin 0.90 dB below -1.0 dBTP ceiling -> -23.50 LUFS / -1.00 dBTP"
-      ]
+      ],
+      "cooldown_ms": 150
     },
     {
       "event_id": "melee.scabbard.rattle",
@@ -1744,19 +1855,20 @@
         "game/assets/ww1/audio/melee/scabbard_rattle_01.wav",
         "game/assets/ww1/audio/melee/scabbard_rattle_02.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -3.0,
       "lufs_target": -20.0,
       "priority_score": 45.0,
       "max_distance_m": 15.0,
       "unit_size_m": 1.4,
       "occlusion_policy": "raycast",
       "concurrency_cap": 2,
-      "random_pitch_pct": 2.0,
-      "random_volume_db": 1.0,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -25.40 LUFS / -3.60 dBTP -> gain +5.40 dB + alimiter margin 0.35 dB below -1.0 dBTP ceiling -> -20.40 LUFS / -1.20 dBTP"
-      ]
+      ],
+      "cooldown_ms": 150
     },
     {
       "event_id": "ambience.wind_open",
@@ -1769,7 +1881,7 @@
       "variants": [
         "game/assets/ww1/audio/ambience/wind_open_field.ogg"
       ],
-      "bus_volume_db": -2.0,
+      "bus_volume_db": -6.0,
       "lufs_target": -26.0,
       "priority_score": 20.0,
       "max_distance_m": 0,
@@ -1792,7 +1904,7 @@
       "variants": [
         "game/assets/ww1/audio/ambience/wind_trench.ogg"
       ],
-      "bus_volume_db": -2.0,
+      "bus_volume_db": -6.0,
       "lufs_target": -26.0,
       "priority_score": 20.0,
       "max_distance_m": 0,
@@ -1815,7 +1927,7 @@
       "variants": [
         "game/assets/ww1/audio/ambience/rain.ogg"
       ],
-      "bus_volume_db": -2.0,
+      "bus_volume_db": -6.0,
       "lufs_target": -26.0,
       "priority_score": 20.0,
       "max_distance_m": 0,
@@ -1838,7 +1950,7 @@
       "variants": [
         "game/assets/ww1/audio/ambience/distant_rumble.ogg"
       ],
-      "bus_volume_db": -2.0,
+      "bus_volume_db": -6.0,
       "lufs_target": -26.0,
       "priority_score": 20.0,
       "max_distance_m": 0,
@@ -1861,7 +1973,7 @@
       "variants": [
         "game/assets/ww1/audio/ambience/drip.ogg"
       ],
-      "bus_volume_db": -2.0,
+      "bus_volume_db": -6.0,
       "lufs_target": -26.0,
       "priority_score": 20.0,
       "max_distance_m": 0,
@@ -1884,7 +1996,7 @@
       "variants": [
         "game/assets/ww1/audio/ambience/rats_flies.ogg"
       ],
-      "bus_volume_db": -2.0,
+      "bus_volume_db": -6.0,
       "lufs_target": -26.0,
       "priority_score": 20.0,
       "max_distance_m": 0,
@@ -1907,7 +2019,7 @@
       "variants": [
         "game/assets/ww1/audio/ambience/fire_crackle.ogg"
       ],
-      "bus_volume_db": -2.0,
+      "bus_volume_db": -6.0,
       "lufs_target": -26.0,
       "priority_score": 20.0,
       "max_distance_m": 0,
@@ -1930,7 +2042,7 @@
       "variants": [
         "game/assets/ww1/audio/ambience/distant_battle.ogg"
       ],
-      "bus_volume_db": -2.0,
+      "bus_volume_db": -6.0,
       "lufs_target": -26.0,
       "priority_score": 20.0,
       "max_distance_m": 0,
@@ -1956,19 +2068,20 @@
         "game/assets/ww1/audio/detail/drip_03.wav",
         "game/assets/ww1/audio/detail/drip_04.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -4.0,
       "lufs_target": -24.0,
       "priority_score": 55.0,
       "max_distance_m": 30.0,
       "unit_size_m": 3.0,
       "occlusion_policy": "none",
-      "concurrency_cap": 3,
-      "random_pitch_pct": 3.0,
-      "random_volume_db": 2.0,
+      "concurrency_cap": 1,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -50.60 LUFS / -31.10 dBTP -> gain +26.60 dB -> -24.00 LUFS / -4.50 dBTP"
-      ]
+      ],
+      "cooldown_ms": 1500
     },
     {
       "event_id": "detail.wood_creak",
@@ -1984,19 +2097,20 @@
         "game/assets/ww1/audio/detail/wood_creak_03.wav",
         "game/assets/ww1/audio/detail/wood_creak_04.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -4.0,
       "lufs_target": -24.0,
       "priority_score": 55.0,
       "max_distance_m": 28.0,
       "unit_size_m": 3.0,
       "occlusion_policy": "none",
-      "concurrency_cap": 2,
-      "random_pitch_pct": 3.0,
-      "random_volume_db": 2.0,
+      "concurrency_cap": 1,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -24.80 LUFS / -7.70 dBTP -> gain +0.80 dB -> -24.00 LUFS / -6.90 dBTP"
-      ]
+      ],
+      "cooldown_ms": 1500
     },
     {
       "event_id": "detail.rat",
@@ -2011,19 +2125,20 @@
         "game/assets/ww1/audio/detail/rat_02.wav",
         "game/assets/ww1/audio/detail/rat_03.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -4.0,
       "lufs_target": -24.0,
       "priority_score": 45.0,
       "max_distance_m": 18.0,
       "unit_size_m": 2.0,
       "occlusion_policy": "none",
-      "concurrency_cap": 2,
-      "random_pitch_pct": 3.0,
-      "random_volume_db": 2.0,
+      "concurrency_cap": 1,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -31.50 LUFS / -13.80 dBTP -> gain +7.50 dB -> -24.00 LUFS / -6.30 dBTP"
-      ]
+      ],
+      "cooldown_ms": 1500
     },
     {
       "event_id": "detail.field_telephone",
@@ -2038,19 +2153,20 @@
         "game/assets/ww1/audio/detail/field_telephone_02.wav",
         "game/assets/ww1/audio/detail/field_telephone_03.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -4.0,
       "lufs_target": -24.0,
       "priority_score": 55.0,
       "max_distance_m": 22.0,
       "unit_size_m": 2.5,
       "occlusion_policy": "none",
-      "concurrency_cap": 2,
-      "random_pitch_pct": 2.0,
-      "random_volume_db": 1.5,
+      "concurrency_cap": 1,
+      "random_pitch_pct": 1.0,
+      "random_volume_db": 0.5,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -20.00 LUFS / -9.00 dBTP -> gain -4.00 dB -> -24.00 LUFS / -13.00 dBTP"
-      ]
+      ],
+      "cooldown_ms": 1500
     },
     {
       "event_id": "ui.paper.rustle",
@@ -2066,19 +2182,20 @@
         "game/assets/ww1/audio/ui/paper_rustle_03.wav",
         "game/assets/ww1/audio/ui/paper_rustle_04.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -3.0,
       "lufs_target": -26.0,
       "priority_score": 60.0,
       "max_distance_m": 0.0,
       "unit_size_m": 0.0,
       "occlusion_policy": "none",
-      "concurrency_cap": 3,
-      "random_pitch_pct": 1.0,
-      "random_volume_db": 1.0,
+      "concurrency_cap": 1,
+      "random_pitch_pct": 0.5,
+      "random_volume_db": 0.25,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -53.50 LUFS / -36.70 dBTP -> gain +27.50 dB -> -26.00 LUFS / -9.20 dBTP"
-      ]
+      ],
+      "cooldown_ms": 90
     },
     {
       "event_id": "ui.wood.click",
@@ -2094,19 +2211,20 @@
         "game/assets/ww1/audio/ui/wood_click_03.wav",
         "game/assets/ww1/audio/ui/wood_click_04.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -3.0,
       "lufs_target": -26.0,
       "priority_score": 60.0,
       "max_distance_m": 0.0,
       "unit_size_m": 0.0,
       "occlusion_policy": "none",
-      "concurrency_cap": 3,
-      "random_pitch_pct": 1.0,
-      "random_volume_db": 1.0,
+      "concurrency_cap": 1,
+      "random_pitch_pct": 0.5,
+      "random_volume_db": 0.25,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -36.40 LUFS / -11.70 dBTP -> gain +10.40 dB + alimiter margin 0.35 dB below -3.0 dBTP ceiling -> -27.30 LUFS / -3.00 dBTP"
-      ]
+      ],
+      "cooldown_ms": 90
     },
     {
       "event_id": "ui.metal.click",
@@ -2121,19 +2239,20 @@
         "game/assets/ww1/audio/ui/metal_click_02.wav",
         "game/assets/ww1/audio/ui/metal_click_03.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -3.0,
       "lufs_target": -26.0,
       "priority_score": 60.0,
       "max_distance_m": 0.0,
       "unit_size_m": 0.0,
       "occlusion_policy": "none",
-      "concurrency_cap": 3,
-      "random_pitch_pct": 1.0,
-      "random_volume_db": 1.0,
+      "concurrency_cap": 1,
+      "random_pitch_pct": 0.5,
+      "random_volume_db": 0.25,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -22.30 LUFS / 2.10 dBTP -> gain -3.70 dB + alimiter margin 1.30 dB below -3.0 dBTP ceiling -> -27.20 LUFS / -3.00 dBTP"
-      ]
+      ],
+      "cooldown_ms": 90
     },
     {
       "event_id": "ui.leather.pouch",
@@ -2148,19 +2267,20 @@
         "game/assets/ww1/audio/ui/leather_pouch_02.wav",
         "game/assets/ww1/audio/ui/leather_pouch_03.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -3.0,
       "lufs_target": -26.0,
       "priority_score": 60.0,
       "max_distance_m": 0.0,
       "unit_size_m": 0.0,
       "occlusion_policy": "none",
-      "concurrency_cap": 3,
-      "random_pitch_pct": 1.0,
-      "random_volume_db": 1.0,
+      "concurrency_cap": 1,
+      "random_pitch_pct": 0.5,
+      "random_volume_db": 0.25,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -35.30 LUFS / -8.10 dBTP -> gain +9.30 dB + alimiter margin 0.70 dB below -3.0 dBTP ceiling -> -26.60 LUFS / -3.20 dBTP"
-      ]
+      ],
+      "cooldown_ms": 90
     },
     {
       "event_id": "ui.typewriter.key",
@@ -2176,19 +2296,20 @@
         "game/assets/ww1/audio/ui/typewriter_key_03.wav",
         "game/assets/ww1/audio/ui/typewriter_key_04.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -3.0,
       "lufs_target": -26.0,
       "priority_score": 60.0,
       "max_distance_m": 0.0,
       "unit_size_m": 0.0,
       "occlusion_policy": "none",
-      "concurrency_cap": 3,
-      "random_pitch_pct": 1.0,
-      "random_volume_db": 1.0,
+      "concurrency_cap": 1,
+      "random_pitch_pct": 0.5,
+      "random_volume_db": 0.25,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -54.10 LUFS / -27.90 dBTP -> gain +30.40 dB + alimiter margin 0.80 dB below -3.0 dBTP ceiling -> -27.20 LUFS / -3.20 dBTP"
-      ]
+      ],
+      "cooldown_ms": 90
     },
     {
       "event_id": "ui.field_telephone",
@@ -2203,19 +2324,20 @@
         "game/assets/ww1/audio/ui/field_telephone_02.wav",
         "game/assets/ww1/audio/ui/field_telephone_03.wav"
       ],
-      "bus_volume_db": 0.0,
+      "bus_volume_db": -3.0,
       "lufs_target": -26.0,
       "priority_score": 60.0,
       "max_distance_m": 0.0,
       "unit_size_m": 0.0,
       "occlusion_policy": "none",
-      "concurrency_cap": 2,
-      "random_pitch_pct": 1.0,
-      "random_volume_db": 1.0,
+      "concurrency_cap": 1,
+      "random_pitch_pct": 0.5,
+      "random_volume_db": 0.25,
       "loop": false,
       "notes": [
         "normalize: ebur128 input -59.00 LUFS / -43.30 dBTP -> gain +33.00 dB -> -26.00 LUFS / -10.30 dBTP"
-      ]
+      ],
+      "cooldown_ms": 90
     }
   ],
   "assets": {

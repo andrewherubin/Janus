@@ -84,6 +84,9 @@ func _run() -> void:
 		rec["after_3s_phase"] = state.phase()
 		rec["after_3s_time"] = snappedf(float(state.time), 0.001)
 		rec["after_3s_enemies"] = int(mission._active_enemy_count())
+		var hip_align0: Dictionary = player.call("measure_hip_alignment")
+		rec["hip_align_base_yaw_deg"] = float(hip_align0.get("base_yaw_deg", 0.0))
+		rec["hip_align_base_pitch_deg"] = float(hip_align0.get("base_pitch_deg", 0.0))
 		var g: Dictionary = mission._guidance
 		var visible_markers: int = 0
 		for wm_v in (mission._waypoint_markers as Array):
@@ -142,6 +145,11 @@ func _run() -> void:
 			mission.advance(1.0 / 60.0)
 		rec["ads_fov"] = snappedf(float(player.camera.fov), 0.01)
 		rec["ads_blend"] = snappedf(float(player.last_snapshot.get("aim_blend", 0.0)), 0.01)
+		var ads_align: Dictionary = player.call("measure_sight_alignment")
+		rec["ads_align_live_err_m"] = float(ads_align.get("live_align_error_m", 99.0))
+		rec["ads_align_max_pct_viewport"] = float(ads_align.get("max_offset_pct_viewport", 99.0))
+		rec["ads_align_eye_relief_m"] = float(ads_align.get("eye_relief_m", 0.0))
+		rec["ads_sight_calibrated"] = bool(ads_align.get("sight_calibrated", false))
 		# Fire one shot and verify ammo decrement.
 		var rounds_before: int = int(player.last_snapshot.get("rounds", 0))
 		mission.set_virtual_input({"ads": true, "fire": true})
@@ -220,7 +228,26 @@ func _run() -> void:
 			rec["audio_preload"] = snap_audio.get("preload", {})
 			rec["audio_ledger"] = snap_audio.get("ledger_counts", {})
 			rec["audio_beds"] = int(bridge.runtime.active_bed_player_count())
+			rec["audio_detail_emitters"] = (bridge.runtime.active_detail_emitter_ids() as Array).size()
+			rec["audio_atmos_artillery"] = int(mission.get("_atmos_artillery_played"))
+			rec["audio_atmos_battle"] = int(mission.get("_atmos_battle_played"))
+			rec["audio_atmos_last_event"] = str(mission.get("_atmos_last_event"))
 			rec["audio_missing_assets"] = (snap_audio.get("missing_assets", []) as Array).size()
+			var mix_map: Dictionary = {}
+			for b_v in (snap_audio.get("buses", []) as Array):
+				var bd: Dictionary = b_v as Dictionary
+				mix_map[str(bd.get("name", ""))] = bd
+			var mix_soft_ok: bool = (
+				float((mix_map.get("Master", {}) as Dictionary).get("volume_db", 0.0)) <= -4.0
+				and float((mix_map.get("SFX", {}) as Dictionary).get("volume_db", 0.0)) <= -5.0
+				and float((mix_map.get("UI", {}) as Dictionary).get("volume_db", 0.0)) <= -13.0
+				and float((mix_map.get("Ambient", {}) as Dictionary).get("volume_db", 0.0)) <= -19.0
+				and float((mix_map.get("SFX.Weapons", {}) as Dictionary).get("volume_db", 0.0)) <= -2.5
+				and float((mix_map.get("SFX.Foley", {}) as Dictionary).get("volume_db", 0.0)) <= -4.0
+				and float((mix_map.get("SFX.DistantBattle", {}) as Dictionary).get("volume_db", 0.0)) <= -3.0
+				and ((mix_map.get("SFX.DistantBattle", {}) as Dictionary).get("effects", []) as Array).has("AudioEffectLowPassFilter")
+			)
+			rec["audio_mix_soft_ok"] = mix_soft_ok
 		# Determinism check: two fresh sector states same seed equal snapshots.
 		rec["ok"] = (not bool(mission.get("load_failed"))) and str(rec["phase0"]) == "prep" \
 			and (int(rec["enemies_initial"]) > 0 if mission_id == "ww1_over_the_top" else int(rec["enemies_initial"]) == 0) \
@@ -254,6 +281,16 @@ func _run() -> void:
 			and bool(rec["audio_initialized"]) \
 			and bool((rec["audio_limiter"] as Dictionary).get("hard_cap_ok", false)) \
 			and int(rec["audio_missing_assets"]) == 0 \
+			and int(rec["audio_beds"]) == 0 \
+			and int(rec["audio_detail_emitters"]) == 0 \
+			and int(rec["audio_atmos_artillery"]) >= 1 \
+			and bool(rec["audio_mix_soft_ok"]) \
+			and absf(float(rec["hip_align_base_yaw_deg"])) <= 3.0 \
+			and absf(float(rec["hip_align_base_pitch_deg"])) <= 6.0 \
+			and float(rec["ads_align_live_err_m"]) <= 0.001 \
+			and float(rec["ads_align_max_pct_viewport"]) <= 1.0 \
+			and absf(float(rec["ads_align_eye_relief_m"]) - 0.20) <= 0.005 \
+			and bool(rec["ads_sight_calibrated"]) \
 			and float(rec["ready_ms"]) <= 6000
 		if not bool(rec["ok"]):
 			_fail("case failed %s/%s: %s" % [mission_id, side, JSON.stringify(rec)])

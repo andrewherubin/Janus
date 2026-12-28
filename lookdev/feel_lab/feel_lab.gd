@@ -24,7 +24,7 @@ const WEAPONS := [
 	{"id": "gewehr_98", "faction": "german", "arms": "german"},
 ]
 const SHOT_STATES := [
-	"hip_idle", "ads", "fire_kick", "bolt_release", "bolt_unlock", "bolt_back",
+	"hip_idle", "hip_walk", "ads", "fire_kick", "bolt_release", "bolt_unlock", "bolt_back",
 	"bolt_forward_lock", "bolt_lock", "dry_fire", "reload_out", "reload_release",
 	"reload_drop", "reload_fetch", "reload_insert", "reload_seat", "reload_in",
 	"reload_bolt_close", "sprint_lowered", "sprint_out_raise", "crouch", "landing",
@@ -74,6 +74,7 @@ var _audio: RefCounted
 var _audio_ready: bool = false
 var _footstep_accum: float = 0.0
 var _footsteps_triggered: int = 0
+var _feel_std: Dictionary = {}
 
 
 func _ready() -> void:
@@ -89,6 +90,7 @@ func _ready() -> void:
 	var width: int = int(_args.get("width", "1920"))
 	var height: int = int(_args.get("height", "1080"))
 	_load_grip_poses()
+	_load_feel_standards()
 	if _mode != "telemetry":
 		_configure_window(width, height)
 		_configure_render_server()
@@ -168,6 +170,21 @@ func _load_grip_poses() -> void:
 	var poses: Dictionary = _grip_doc.get("poses", {}) as Dictionary
 	if not poses.has("rifle_right_grip") or not poses.has("rifle_left_support"):
 		push_error("grip_poses.json missing rifle grip presets")
+
+
+func _load_feel_standards() -> void:
+	var path: String = "res://docs/design/ww1_standards.json"
+	if not FileAccess.file_exists(path):
+		return
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if parsed is Dictionary:
+		var wf: Variant = (parsed as Dictionary).get("weapon_feel", {})
+		if wf is Dictionary:
+			_feel_std = wf as Dictionary
+
+
+func _feel_limit(key: String, fallback: float) -> float:
+	return float(_feel_std.get(key, fallback))
 
 
 func _build_environment() -> void:
@@ -742,28 +759,44 @@ func measure_camera() -> Dictionary:
 
 
 func measure_ads_alignment() -> Dictionary:
-	var rear: Vector3 = _rig.camera_local_socket("sight_rear")
-	var front: Vector3 = _rig.camera_local_socket("sight_front")
-	var base_rear: Vector3 = _rig.ads_xf * _rig.socket_pos("sight_rear")
-	var base_front: Vector3 = _rig.ads_xf * _rig.socket_pos("sight_front")
-	var live_err: float = maxf(
-		maxf(absf(rear.x), absf(rear.y)),
-		maxf(absf(front.x), absf(front.y))
-	)
-	var base_err: float = maxf(
-		maxf(absf(base_rear.x), absf(base_rear.y)),
-		maxf(absf(base_front.x), absf(base_front.y))
-	)
-	return {
-		"rear_camera_local": rear,
-		"front_camera_local": front,
-		"live_align_error_m": snappedf(live_err, 0.000001),
-		"base_align_error_m": snappedf(base_err, 0.000001),
-		"eye_relief_m": snappedf(-rear.z, 0.0001),
-		"base_eye_relief_m": snappedf(-base_rear.z, 0.0001),
-		"sight_separation_m": snappedf(rear.z - front.z, 0.0001),
-		"front_forward_of_rear": front.z < rear.z - 0.15,
-	}
+	var a: Dictionary = _rig.measure_ads_alignment()
+	var rear: Vector3 = a["rear_camera_local"] as Vector3
+	var front: Vector3 = a["front_camera_local"] as Vector3
+	var fov_deg: float = _camera.fov if _camera != null else float(TimelineScript.ADS_FOV_DEG)
+	var aspect: float = 16.0 / 9.0
+	if is_inside_tree() and get_viewport() != null:
+		var vp: Vector2 = get_viewport().get_visible_rect().size
+		if vp.y > 0.0:
+			aspect = vp.x / vp.y
+	var ndc_rear: Vector2 = _project_ndc(rear, fov_deg, aspect)
+	var ndc_front: Vector2 = _project_ndc(front, fov_deg, aspect)
+	var pct_rear_x: float = absf(ndc_rear.x) * 50.0
+	var pct_rear_y: float = absf(ndc_rear.y) * 50.0
+	var pct_front_x: float = absf(ndc_front.x) * 50.0
+	var pct_front_y: float = absf(ndc_front.y) * 50.0
+	# Same projection across 16:9, 16:10 and 4:3; camera-forward points are
+	# aspect-independent, this asserts it numerically for every target size.
+	var aspect_max_pct: float = 0.0
+	for test_aspect in [16.0 / 9.0, 16.0 / 10.0, 4.0 / 3.0]:
+		var nr: Vector2 = _project_ndc(rear, fov_deg, test_aspect)
+		var nf: Vector2 = _project_ndc(front, fov_deg, test_aspect)
+		aspect_max_pct = maxf(aspect_max_pct, maxf(maxf(absf(nr.x), absf(nr.y)), maxf(absf(nf.x), absf(nf.y))) * 50.0)
+	a["ndc_rear"] = ndc_rear
+	a["ndc_front"] = ndc_front
+	a["rear_offset_pct"] = Vector2(pct_rear_x, pct_rear_y)
+	a["front_offset_pct"] = Vector2(pct_front_x, pct_front_y)
+	a["max_offset_pct_viewport"] = snappedf(maxf(maxf(pct_rear_x, pct_rear_y), maxf(pct_front_x, pct_front_y)), 0.0001)
+	a["aspect_sweep_max_offset_pct"] = snappedf(aspect_max_pct, 0.0001)
+	a["fov_deg"] = fov_deg
+	a["aspect"] = snappedf(aspect, 0.0001)
+	return a
+
+
+func _project_ndc(camera_local_point: Vector3, fov_deg: float, aspect: float) -> Vector2:
+	var depth: float = maxf(-camera_local_point.z, 0.0001)
+	var half_h: float = tan(deg_to_rad(fov_deg) * 0.5)
+	var half_w: float = half_h * maxf(aspect, 0.1)
+	return Vector2(camera_local_point.x / (depth * half_w), camera_local_point.y / (depth * half_h))
 
 
 func _ray_tri(origin: Vector3, dir: Vector3, v0: Vector3, v1: Vector3, v2: Vector3, max_t: float) -> float:
@@ -875,11 +908,15 @@ func _prepare_shot_state(weapon_id: String, shot_name: String) -> Dictionary:
 		"hip_idle":
 			_adv(45)
 			meta["note"] = "settled hip idle with subtle breathing"
+		"hip_walk":
+			_adv(20)
+			_adv(24, {}, {"forward_speed": TimelineScript.WALK_SPEED_M_S, "active": true, "grounded": true})
+			meta["note"] = "hip carry while walking at 2.4 m/s (muzzle forward)"
 		"ads":
 			_timeline.request_ads(true)
 			_adv_until(func(s: Dictionary) -> bool: return str(s["state"]) == "ads", 60)
 			_adv(15)
-			meta["note"] = "full ADS sight alignment at 0.20 m eye relief, 48 deg FOV"
+			meta["note"] = "full ADS sight alignment: calibrated rear notch/front post on camera forward at 0.20 m eye relief, 48 deg FOV"
 		"fire_kick":
 			_adv(20)
 			_timeline.request_fire()
@@ -1040,6 +1077,7 @@ func _prepare_shot_state(weapon_id: String, shot_name: String) -> Dictionary:
 		meta["ik"] = _rig.measure_ik()
 		meta["part_rest"] = _rig.measure_part_rest_error()
 		meta["manip"] = _manip_json(_rig.measure_manipulation())
+		meta["hip_alignment"] = _hip_align_json()
 		if shot_name == "ads":
 			meta["ads_alignment"] = _ads_align_json()
 	return meta
@@ -1061,9 +1099,33 @@ func _ads_align_json() -> Dictionary:
 	return {
 		"live_align_error_m": a["live_align_error_m"],
 		"base_align_error_m": a["base_align_error_m"],
+		"live_align_angle_deg": a["live_align_angle_deg"],
 		"eye_relief_m": a["eye_relief_m"],
+		"base_eye_relief_m": a["base_eye_relief_m"],
 		"sight_separation_m": a["sight_separation_m"],
 		"front_forward_of_rear": a["front_forward_of_rear"],
+		"rear_anchor_local": _vec_json(a["rear_anchor_local"] as Vector3),
+		"front_anchor_local": _vec_json(a["front_anchor_local"] as Vector3),
+		"sight_calibrated": a["sight_calibrated"],
+		"rear_offset_pct": [snappedf((a["rear_offset_pct"] as Vector2).x, 0.0001), snappedf((a["rear_offset_pct"] as Vector2).y, 0.0001)],
+		"front_offset_pct": [snappedf((a["front_offset_pct"] as Vector2).x, 0.0001), snappedf((a["front_offset_pct"] as Vector2).y, 0.0001)],
+		"max_offset_pct_viewport": a["max_offset_pct_viewport"],
+		"aspect_sweep_max_offset_pct": a["aspect_sweep_max_offset_pct"],
+		"fov_deg": a["fov_deg"],
+	}
+
+
+func _hip_align_json() -> Dictionary:
+	var h: Dictionary = _rig.measure_hip_alignment()
+	return {
+		"live_yaw_deg": h["live_yaw_deg"],
+		"live_pitch_deg": h["live_pitch_deg"],
+		"live_cant_deg": h["live_cant_deg"],
+		"base_yaw_deg": h["base_yaw_deg"],
+		"base_pitch_deg": h["base_pitch_deg"],
+		"muzzle_yaw_deg": h["muzzle_yaw_deg"],
+		"weapon_origin": _vec_json(h["weapon_origin"] as Vector3),
+		"muzzle_camera_local": _vec_json(h["muzzle_camera_local"] as Vector3),
 	}
 
 
@@ -1655,6 +1717,11 @@ func _headless_weapon_sequence(weapon_id: String) -> Dictionary:
 	_rig.reset_ik_peak()
 	_adv(30)
 	sections["events_start"] = _compact_events(_event_log)
+	var hip_align_idle: Dictionary = _rig.measure_hip_alignment()
+	sections["hip_alignment_idle"] = _hip_align_json()
+	_check(checks, "hip_forward_yaw_tight", absf(float(hip_align_idle["base_yaw_deg"])) <= _feel_limit("hip_forward_yaw_max_deg", 3.0), hip_align_idle["base_yaw_deg"])
+	_check(checks, "hip_forward_pitch_bounded", absf(float(hip_align_idle["base_pitch_deg"])) <= _feel_limit("hip_forward_pitch_max_deg", 6.0), hip_align_idle["base_pitch_deg"])
+	_check(checks, "hip_cant_bounded", absf(rad_to_deg(asin(clampf((_rig.hip_xf.basis * Vector3(1.0, 0.0, 0.0)).y, -1.0, 1.0)))) <= _feel_limit("hip_cant_max_deg", 6.0), hip_align_idle["live_cant_deg"])
 	# ADS raise
 	var raise_start_clock: float = float(_timeline.clock)
 	_timeline.request_ads(true)
@@ -1670,9 +1737,29 @@ func _headless_weapon_sequence(weapon_id: String) -> Dictionary:
 	_check(checks, "ads_fov_48", absf(_camera.fov - 48.0) < 0.001, snappedf(_camera.fov, 0.001))
 	var align: Dictionary = measure_ads_alignment()
 	_check(checks, "ads_base_alignment_exact", float(align["base_align_error_m"]) <= 0.00001, align["base_align_error_m"])
-	_check(checks, "ads_live_alignment_tight", float(align["live_align_error_m"]) <= 0.002, align["live_align_error_m"])
-	_check(checks, "ads_eye_relief_0_20", absf(float(align["base_eye_relief_m"]) - 0.20) < 0.0005, align["base_eye_relief_m"])
+	_check(checks, "ads_live_alignment_tight", float(align["live_align_error_m"]) <= _feel_limit("ads_live_align_error_max_m", 0.001), align["live_align_error_m"])
+	_check(checks, "ads_live_angle_tight", float(align["live_align_angle_deg"]) <= _feel_limit("ads_live_align_angle_max_deg", 0.05), align["live_align_angle_deg"])
+	_check(checks, "ads_sight_anchors_calibrated", bool(align["sight_calibrated"]), [align["rear_anchor_local"], align["front_anchor_local"]])
+	_check(checks, "ads_screen_offset_within_1pct", float(align["max_offset_pct_viewport"]) <= _feel_limit("ads_screen_offset_max_pct_viewport", 1.0), align["max_offset_pct_viewport"])
+	_check(checks, "ads_aspect_sweep_centered", float(align["aspect_sweep_max_offset_pct"]) <= _feel_limit("ads_screen_offset_max_pct_viewport", 1.0), align["aspect_sweep_max_offset_pct"])
+	_check(checks, "ads_eye_relief_0_20", absf(float(align["base_eye_relief_m"]) - _feel_limit("ads_eye_relief_m", 0.20)) < 0.0005, align["base_eye_relief_m"])
 	_check(checks, "ads_front_forward_of_rear", bool(align["front_forward_of_rear"]), align["sight_separation_m"])
+	# ADS must stay locked to the sight line while crouched/moving (regression:
+	# previously stance bob and crouch offsets shifted the iron sights off-centre).
+	_crouch_target = 1.0
+	_crouch_blend = 1.0
+	_adv(6, {}, {"active": true, "grounded": true, "forward_speed": 2.4, "strafe_speed": 0.8})
+	var ads_moving_align: Dictionary = measure_ads_alignment()
+	sections["ads_alignment_crouched_moving"] = {
+		"live_align_error_m": ads_moving_align["live_align_error_m"],
+		"max_offset_pct_viewport": ads_moving_align["max_offset_pct_viewport"],
+		"crouch_blend": snappedf(_crouch_blend, 0.0001),
+	}
+	_check(checks, "ads_crouched_moving_alignment_tight", float(ads_moving_align["live_align_error_m"]) <= _feel_limit("ads_live_align_error_max_m", 0.001), ads_moving_align["live_align_error_m"])
+	_check(checks, "ads_crouched_moving_screen_centered", float(ads_moving_align["max_offset_pct_viewport"]) <= _feel_limit("ads_screen_offset_max_pct_viewport", 1.0), ads_moving_align["max_offset_pct_viewport"])
+	_crouch_target = 0.0
+	_crouch_blend = 0.0
+	_adv(2, {}, {"active": false})
 	var sl: Dictionary = _sightline_check()
 	sections["ads_alignment"] = align
 	sections["sightline"] = sl
@@ -1698,23 +1785,26 @@ func _headless_weapon_sequence(weapon_id: String) -> Dictionary:
 	var shot_audio_brief: Dictionary = _audio_record_brief(shot_audio_rec)
 	sections["audio_fire"] = shot_audio_brief
 	var shot_maps: Array = shot_audio_rec.get("mappings", []) as Array
-	var shot_map_ok: bool = shot_maps.size() == 1
+	var shot_maps_ok: bool = shot_maps.size() == 1
 	var shot_layers_ok: bool = false
-	var shot_mechanical_ok: bool = false
-	if shot_map_ok:
+	if shot_maps_ok:
 		var fm: Dictionary = shot_maps[0] as Dictionary
 		var f_layers: Array = _mapping_layers(fm)
 		shot_layers_ok = (
 			str(fm.get("event_id", "")) == "weapon.%s.fire" % prefix
 			and bool(fm.get("played", false))
-			and f_layers == ["weapon.%s.fire.close" % prefix, "weapon.%s.fire.tail" % prefix, "weapon.%s.bolt.cycle" % prefix]
+			and not bool(fm.get("mechanical", false))
+			and f_layers == ["weapon.%s.fire.close" % prefix, "weapon.%s.fire.tail" % prefix]
 			and _mapping_all_layers_played(fm)
 		)
-		for l in fm.get("layers", []):
-			var ld: Dictionary = l as Dictionary
-			if str(ld.get("event_id", "")) == "weapon.%s.bolt.cycle" % prefix:
-				shot_mechanical_ok = bool(ld.get("played", false)) and str(ld.get("bus", "")) == "SFX.Foley"
-	_check(checks, "audio_fire_logical_near_tail_mechanical", shot_layers_ok and shot_mechanical_ok, shot_audio_brief)
+	_check(checks, "audio_fire_logical_near_tail", shot_maps_ok and shot_layers_ok, shot_audio_brief)
+	var shot_volume_ok: bool = true
+	if shot_maps_ok:
+		for l in (shot_maps[0] as Dictionary).get("layers", []):
+			var ld0: Dictionary = l as Dictionary
+			if bool(ld0.get("played", false)) and float(ld0.get("volume_db", 0.0)) > 0.0:
+				shot_volume_ok = false
+	_check(checks, "audio_fire_soft_gain", shot_maps_ok and shot_volume_ok, shot_audio_brief)
 	_check(checks, "audio_fire_timing_matches_event", absf(float(shot_audio_rec.get("t", -1.0)) - float(shot_ev.get("t", -2.0))) < 0.0002, snappedf(float(shot_audio_rec.get("t", -1.0)), 0.0001))
 	_adv_until(func(s: Dictionary) -> bool: return str(s["state"]) == "ads", 30)
 	_check(checks, "bolt_ready_false_after_shot", not bool(_last_snapshot["bolt_ready"]), _last_snapshot["bolt_ready"])
@@ -1804,23 +1894,32 @@ func _headless_weapon_sequence(weapon_id: String) -> Dictionary:
 		["bolt_lock", "weapon.%s.bolt.cycle" % prefix, "weapon.%s.bolt.cycle" % prefix],
 	]
 	var bolt_audio_ok: bool = bolt_audio_recs.size() == bolt_audio_expected.size()
+	var bolt_foley_played: int = 0
 	if bolt_audio_ok:
 		for i in range(bolt_audio_expected.size()):
 			var exp: Array = bolt_audio_expected[i]
 			var rec: Dictionary = bolt_audio_recs[i] as Dictionary
 			var maps: Array = rec.get("mappings", []) as Array
 			var m: Dictionary = maps[0] as Dictionary if maps.size() == 1 else {}
-			if (
-				str(rec.get("timeline_event", "")) != str(exp[0])
-				or not bool(rec.get("played", false))
-				or maps.size() != 1
-				or str(m.get("event_id", "")) != str(exp[1])
-				or not _mapping_all_layers_played(m)
-				or (str(exp[0]) == "casing_eject" and str(_mapping_layers(m)[0]) != str(exp[2]))
-			):
+			var is_casing: bool = str(exp[0]) == "casing_eject"
+			if str(rec.get("timeline_event", "")) != str(exp[0]) or maps.size() != 1 or str(m.get("event_id", "")) != str(exp[1]):
 				bolt_audio_ok = false
 				break
-	_check(checks, "audio_bolt_phase_event_order", bolt_audio_ok, _audio_event_briefs(bolt_audio_recs))
+			if is_casing:
+				if not bool(rec.get("played", false)) or not _mapping_all_layers_played(m) or str(_mapping_layers(m)[0]) != str(exp[2]):
+					bolt_audio_ok = false
+					break
+			elif bool(m.get("played", false)):
+				bolt_foley_played += 1
+				if not _mapping_all_layers_played(m):
+					bolt_audio_ok = false
+					break
+			elif str(m.get("reason", "")) != "cooldown" or bool(rec.get("played", false)):
+				bolt_audio_ok = false
+				break
+		if bolt_foley_played < 2 or bolt_foley_played >= 5:
+			bolt_audio_ok = false
+	_check(checks, "audio_bolt_phase_event_order", bolt_audio_ok, {"played_foley": bolt_foley_played, "records": _audio_event_briefs(bolt_audio_recs)})
 	_check(checks, "bolt_manip_all_key_samples", bolt_samples.has("unlock_early") and bolt_samples.has("unlock_closed") and bolt_samples.has("pull_back_mid") and bolt_samples.has("push_forward_mid") and bolt_samples.has("lock_contact") and bolt_samples.has("lock_end"), (bolt_samples as Dictionary).keys())
 	if bolt_samples.has("unlock_early"):
 		var m_early: Dictionary = bolt_samples["unlock_early"] as Dictionary
@@ -1976,20 +2075,21 @@ func _headless_weapon_sequence(weapon_id: String) -> Dictionary:
 	_check(checks, "reload_bolt_returns_rest", _rig_rest_ok(), _rig.measure_part_rest_error())
 	_check(checks, "reload_restores_fireable", bool(_last_snapshot["can_fire"]) and bool(_last_snapshot["bolt_ready"]), _last_snapshot["can_fire"])
 	_check(checks, "reload_ready_event_at_total", absf(reload_total_s - float((spec["reload"] as Dictionary)["duration_s"])) < 0.001, snappedf(reload_total_s, 0.0001))
-	# Audio dispatch coverage for every reload event (round_push x5 on G98).
+	# Audio dispatch coverage for every reload event (round_push x5 on G98);
+	# repeated hand/bolt/clip foley is intentionally thinned by runtime cooldowns.
 	var reload_audio_names: Array = []
-	var reload_audio_all_played: bool = true
+	var reload_audio_any_played: int = 0
 	var reload_audio_maps: Dictionary = {}
 	for r in reload_audio_recs:
 		var rr: Dictionary = r as Dictionary
 		if str(rr.get("kind", "")) != "timeline":
 			continue
 		reload_audio_names.append(str(rr.get("timeline_event", "")))
-		if not bool(rr.get("played", false)):
-			reload_audio_all_played = false
+		if bool(rr.get("played", false)):
+			reload_audio_any_played += 1
 		for mm in rr.get("mappings", []):
 			reload_audio_maps[str(rr.get("timeline_event", ""))] = str((mm as Dictionary).get("event_id", ""))
-	var reload_audio_ok: bool = reload_audio_names == expected_reload_events and reload_audio_all_played
+	var reload_audio_ok: bool = reload_audio_names == expected_reload_events and reload_audio_any_played >= 8
 	if reload_audio_ok:
 		if weapon_id == "smle_no1_mk3":
 			reload_audio_ok = (
@@ -2003,7 +2103,7 @@ func _headless_weapon_sequence(weapon_id: String) -> Dictionary:
 				and str(reload_audio_maps.get("round_push", "")) == "weapon.mg.handling.feed"
 				and str(reload_audio_maps.get("clip_guide", "")) == "gear.leather.creak"
 			)
-	_check(checks, "audio_reload_all_events_dispatched", reload_audio_ok, {"names": reload_audio_names, "maps": reload_audio_maps})
+	_check(checks, "audio_reload_all_events_dispatched", reload_audio_ok, {"names": reload_audio_names, "maps": reload_audio_maps, "played": reload_audio_any_played})
 	_check(checks, "reload_ik_errors_bounded", reload_max_ik_err <= 0.003, snappedf(reload_max_ik_err, 0.000001))
 	_check(checks, "reload_left_hand_remains_support", reload_max_left_palm_err <= 0.03, snappedf(reload_max_left_palm_err, 0.000001))
 	var post_reload_m: Dictionary = _rig.measure_manipulation()
@@ -2104,6 +2204,10 @@ func _headless_weapon_sequence(weapon_id: String) -> Dictionary:
 	var sprint_snapshot: Dictionary = _last_snapshot
 	var sprint_weapon_origin: Vector3 = _rig._last_weapon_xf.origin
 	var sprint_delta: float = sprint_weapon_origin.y - hip_weapon_origin.y
+	var sprint_align: Dictionary = _rig.measure_hip_alignment()
+	sections["hip_alignment_sprint"] = _hip_align_json()
+	_check(checks, "sprint_forward_yaw_bounded", absf(float(sprint_align["live_yaw_deg"])) <= _feel_limit("sprint_forward_yaw_max_deg", 15.0), sprint_align["live_yaw_deg"])
+	_check(checks, "sprint_weapon_lowered_pitch", float(sprint_align["live_pitch_deg"]) <= _feel_limit("sprint_forward_pitch_max_deg", -5.0), sprint_align["live_pitch_deg"])
 	timings["sprint_enter_rule_s"] = snappedf(sprint_enter_rule_s, 0.0001)
 	timings["sprint_enter_observed_s"] = snappedf(sprint_enter_s, 0.0001)
 	_check(checks, "sprint_enter_within_0_25", sprint_enter_rule_s <= 0.25, snappedf(sprint_enter_rule_s, 0.0001))
@@ -2286,8 +2390,30 @@ func _headless_weapon_sequence(weapon_id: String) -> Dictionary:
 		var astats: Dictionary = audio_snap.get("stats", {}) as Dictionary
 		_check(checks, "audio_real_streams_played", int(astats.get("played_2d", 0)) + int(astats.get("played_3d", 0)) > 25 and int(astats.get("dropped_missing", 0)) == 0 and int(astats.get("dropped_unknown", 0)) == 0, {"played_2d": astats.get("played_2d", 0), "played_3d": astats.get("played_3d", 0), "dropped_missing": astats.get("dropped_missing", 0), "dropped_unknown": astats.get("dropped_unknown", 0)})
 		var counts: Dictionary = audio_snap.get("ledger_counts", {}) as Dictionary
-		_check(checks, "audio_ledger_complete", int(counts.get("timeline_records", 0)) >= 35 and int(counts.get("landing_records", 0)) >= 1 and int(counts.get("footstep_records", 0)) >= 5 and int(counts.get("played_layers", 0)) >= 40, counts)
+		_check(checks, "audio_ledger_complete", int(counts.get("timeline_records", 0)) >= 35 and int(counts.get("landing_records", 0)) >= 1 and int(counts.get("footstep_records", 0)) >= 5 and int(counts.get("played_layers", 0)) >= 30, counts)
 		_check(checks, "audio_listener_attached", bool(audio_snap.get("listener_attached", false)) and int(audio_snap.get("listener_updates", 0)) > 10, {"updates": audio_snap.get("listener_updates", 0)})
+		var mix_buses: Dictionary = {}
+		for b in (_audio.runtime as Node).describe_buses():
+			var bd: Dictionary = b as Dictionary
+			mix_buses[str(bd.get("name", ""))] = bd
+		var mix_ok: bool = (
+			float((mix_buses.get("Master", {}) as Dictionary).get("volume_db", 0.0)) <= -4.0
+			and float((mix_buses.get("SFX", {}) as Dictionary).get("volume_db", 0.0)) <= -5.0
+			and float((mix_buses.get("UI", {}) as Dictionary).get("volume_db", 0.0)) <= -13.0
+			and float((mix_buses.get("Ambient", {}) as Dictionary).get("volume_db", 0.0)) <= -19.0
+			and float((mix_buses.get("Music", {}) as Dictionary).get("volume_db", 0.0)) <= -20.0
+			and float((mix_buses.get("SFX.Weapons", {}) as Dictionary).get("volume_db", 0.0)) <= -2.5
+			and float((mix_buses.get("SFX.Explosions", {}) as Dictionary).get("volume_db", 0.0)) <= -3.5
+			and float((mix_buses.get("SFX.Foley", {}) as Dictionary).get("volume_db", 0.0)) <= -4.0
+			and float((mix_buses.get("SFX.Impacts", {}) as Dictionary).get("volume_db", 0.0)) <= -4.5
+			and float((mix_buses.get("SFX.DistantBattle", {}) as Dictionary).get("volume_db", 0.0)) <= -3.0
+			and float((mix_buses.get("Occluded", {}) as Dictionary).get("volume_db", 0.0)) <= -12.0
+		)
+		_check(checks, "audio_mix_bus_trims_soft", mix_ok, mix_buses)
+		var distant_fx: Array = (mix_buses.get("SFX.DistantBattle", {}) as Dictionary).get("effects", []) as Array
+		_check(checks, "audio_mix_distant_battle_lowpassed", distant_fx.has("AudioEffectLowPassFilter"), distant_fx)
+		_check(checks, "audio_mix_no_constant_beds", (_audio.runtime as Node).active_bed_events().is_empty() and (_audio.runtime as Node).active_bed_player_count() == 0, (_audio.runtime as Node).active_bed_events())
+		sections["mix_buses"] = mix_buses
 
 	# IK wrist errors across recorded states (sample worst from log)
 	var max_ik_err: float = 0.0

@@ -611,27 +611,29 @@ class Builder:
             }
             asset_paths.append(asset_rel)
         self.events.append(
-            {
-                "event_id": event_id,
-                "category": category,
-                "priority": priority,
-                "status": status,
-                "bus": bus,
-                "layer": layer,
-                "kind": "one_shot",
-                "variants": asset_paths,
-                "bus_volume_db": bus_volume_db,
-                "lufs_target": round(float(lufs_target), 2),
-                "priority_score": priority_score,
-                "max_distance_m": max_distance_m,
-                "unit_size_m": unit_size_m,
-                "occlusion_policy": occlusion_policy,
-                "concurrency_cap": concurrency_cap,
-                "random_pitch_pct": random_pitch_pct,
-                "random_volume_db": random_volume_db,
-                "loop": False,
-                "notes": notes,
-            }
+            spec.soft_mix_event(
+                {
+                    "event_id": event_id,
+                    "category": category,
+                    "priority": priority,
+                    "status": status,
+                    "bus": bus,
+                    "layer": layer,
+                    "kind": "one_shot",
+                    "variants": asset_paths,
+                    "bus_volume_db": bus_volume_db,
+                    "lufs_target": round(float(lufs_target), 2),
+                    "priority_score": priority_score,
+                    "max_distance_m": max_distance_m,
+                    "unit_size_m": unit_size_m,
+                    "occlusion_policy": occlusion_policy,
+                    "concurrency_cap": concurrency_cap,
+                    "random_pitch_pct": random_pitch_pct,
+                    "random_volume_db": random_volume_db,
+                    "loop": False,
+                    "notes": notes,
+                }
+            )
         )
 
     def _build_loop_wav(
@@ -816,27 +818,29 @@ class Builder:
             ),
         }
         self.events.append(
-            {
-                "event_id": event_id,
-                "category": category,
-                "priority": priority,
-                "status": status,
-                "bus": bus,
-                "layer": layer,
-                "kind": "bed",
-                "variants": [asset_rel],
-                "bus_volume_db": bus_volume_db,
-                "lufs_target": round(float(target["target_lufs"]), 2),
-                "priority_score": priority_score,
-                "max_distance_m": 0,
-                "unit_size_m": 0,
-                "occlusion_policy": "none",
-                "concurrency_cap": 1,
-                "random_pitch_pct": 0.0,
-                "random_volume_db": 0.0,
-                "loop": True,
-                "notes": notes,
-            }
+            spec.soft_mix_event(
+                {
+                    "event_id": event_id,
+                    "category": category,
+                    "priority": priority,
+                    "status": status,
+                    "bus": bus,
+                    "layer": layer,
+                    "kind": "bed",
+                    "variants": [asset_rel],
+                    "bus_volume_db": bus_volume_db,
+                    "lufs_target": round(float(target["target_lufs"]), 2),
+                    "priority_score": priority_score,
+                    "max_distance_m": 0,
+                    "unit_size_m": 0,
+                    "occlusion_policy": "none",
+                    "concurrency_cap": 1,
+                    "random_pitch_pct": 0.0,
+                    "random_volume_db": 0.0,
+                    "loop": True,
+                    "notes": notes,
+                }
+            )
         )
 
     def write_manifest(self, manifest_path: Path) -> None:

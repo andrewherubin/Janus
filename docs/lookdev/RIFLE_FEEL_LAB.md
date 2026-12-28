@@ -4,22 +4,27 @@
 `ww1/feel-lab` (2026-12-27) plus **audio-runtime + manipulation + third-person
 drill update `086ed2c` on `ww1/feel-audio-integration`, merged onto updated
 `main` `8a0a9fd` (active WW1 content/contracts/identity/save-v3 pivot #176)
-via local branch `ww1/feel-audio-merge` (2026-12-28)**. **Not Gate 3 sign-off,
-not pushed/PR'd yet.** It demonstrates heavy-simulation weapon handling,
-weapon-part motion, grip-pose FP arms, right-hand bolt / magazine /
-stripper-clip manipulation, real `WW1AudioRuntime` event dispatch using
-committed CC0 clips, sight alignment, camera feel, richer event FX,
-deterministic telemetry (109 checks/weapon) and Forward+ evidence renders for
-the two hero bolt rifles. It does **not** replace the animation stack with
-`AnimationTree`/`SkeletonModifier3D` in the Feel Lab, does **not** touch the
-gameplay mission/runtime/UI, active WW1 content catalogs, saves or
-`project.godot`, and does **not** port anything into a playable mission; the
-active WW1 content pivot from #176 remains intact. **Manual listening QA,
-authored weapon clips/events and production IK remain pending**; the free CC0
-animation library has no two-handed rifle/aim/bolt/reload clips. See
-[FEEL_AUDIO_ANIMATION.md](FEEL_AUDIO_ANIMATION.md) for the 2026-12-28
-integration report (audio mapping, manipulation contacts, telemetry and the
-isolated `lookdev/anim_drill/` third-person prototype).
+via local branch `ww1/feel-audio-merge` (2026-12-28)** and the **2026-12-28
+Playtest-2 ADS/hip alignment + soft audio mix pass (`fix/playtest2-feel-audio`,
+based on `main` 643d80b)**. **Not Gate 3 sign-off, not pushed/PR'd yet.** It
+demonstrates heavy-simulation weapon handling, weapon-part motion, grip-pose
+FP arms, right-hand bolt / magazine / stripper-clip manipulation, real
+`WW1AudioRuntime` event dispatch using committed CC0 clips (now with a
+subtle/muted soft-mix profile, thinned/debounced rough foley, no duplicate
+shot bolt layer), calibrated iron-sight ADS alignment (real RearSight/
+FrontSight mesh notch/post anchors, locked sight line at full ADS),
+forward-pointing hip/low-ready/sprint poses, sight alignment, camera feel,
+richer event FX, deterministic telemetry (**124 checks/weapon**) and Forward+
+evidence renders for the two hero bolt rifles. It does **not** replace the
+animation stack with `AnimationTree`/`SkeletonModifier3D` in the Feel Lab,
+does **not** touch the gameplay mission/runtime/UI, active WW1 content
+catalogs, saves or `project.godot`, and does **not** port anything into a
+playable mission; the active WW1 content pivot from #176 remains intact.
+**Manual listening/visual QA, authored weapon clips/events and production IK
+remain pending**; the free CC0 animation library has no two-handed
+rifle/aim/bolt/reload clips. See [FEEL_AUDIO_ANIMATION.md](FEEL_AUDIO_ANIMATION.md)
+for the 2026-12-28 integration report (audio mapping, manipulation contacts,
+telemetry and the isolated `lookdev/anim_drill/` third-person prototype).
 
 **Related docs:** `docs/spikes/ANIMATION_FEEL.md`,
 `docs/design/WW1_QUALITY_STANDARDS.md`, `docs/design/ww1_standards.json`,
@@ -37,9 +42,9 @@ isolated `lookdev/anim_drill/` third-person prototype).
 | `lookdev/feel_lab/feel_rig.gd` | First-person rig: runtime GLB/texture load, weapon part nodes, G98 clip prop, SMLE fresh-mag prop, muzzle flash/3-puff smoke/casing FX, FP arms with oriented grip IK, right-hand bolt/mag/clip manipulation over grip poses, weapon pose blending, visual recoil/sway/bob, part-rest/IK/manipulation/effect telemetry. |
 | `lookdev/feel_lab/feel_audio.gd` | Bridge to production `WW1AudioRuntime`: canonical manifest/all-asset preload, camera `AudioListener3D`, timeline-event → committed CC0 event/layer dispatch, deterministic ledger, bus/limiter/preload/peak snapshot, headless-safe leak-free teardown. |
 | `lookdev/anim_drill/` | Isolated third-person animation prototype: British/German riflemen driven by `ww1_animation_library.res` through `AnimationTree` (locomotion + crouch blend) with two-handed `weapon_fit` arm IK overlay and trench-kit squad range; not runtime integration. |
-| `lookdev/feel_lab/telemetry/` | Committed deterministic headless telemetry fixtures: `smle_no1_mk3_sequence.json`, `gewehr_98_sequence.json`, `summary.json`. |
+| `lookdev/feel_lab/telemetry/` | Committed deterministic headless telemetry fixtures: `smle_no1_mk3_sequence.json`, `gewehr_98_sequence.json`, `summary.json` (124 checks/weapon). |
 | `tests/unit/ww1_action_timeline_test.gd` | 11 headless GDScript unit tests: standards parity, ADS/sprint gates, fire gating/bolt cycle/casing order, SMLE/G98 reload timelines, interrupt windows, input buffer success/expiry, sprint-out-to-fire latency, quick actions, determinism/API. |
-| `tests/unit/ww1_feel_lab_fixture_test.gd` | 4 headless tests validating committed telemetry fixtures against `ww1_standards.json`/timeline constants, audio dispatch/layers/limiter and manipulation contacts/no-stuck states. |
+| `tests/unit/ww1_feel_lab_fixture_test.gd` | 4 headless tests validating committed telemetry fixtures against `ww1_standards.json`/timeline constants, audio dispatch/layers/limiter/soft-mix, ADS/hip alignment and manipulation contacts/no-stuck states. |
 | `tests/unit/ww1_feel_audio_integration_test.gd` | 2 headless tests for the Feel Lab audio bridge (runtime preload/bus/limiter/real streams/teardown/deterministic seeded variants). |
 | `tests/unit/ww1_feel_manip_runtime_test.gd` | 1 headless runtime test driving the real lab scene for both weapons (bolt/manipulation contact, reload fresh mag/clip, IK, audio mapping, teardown). |
 | `tests/unit/ww1_anim_drill_test.gd` | 1 headless prototype file/asset/grip-fit check. |
@@ -185,13 +190,25 @@ RifleFeelLab (Node3D)
   ADS reach correction (origin + `(0.015, 0.02, 0.07) * aim`) so both wrists
   remain at 0.00 m error for the SMLE rear-sight eye relief; measured peak IK
   error across all scripted sequences is 0 m (SMLE) / 1e-6 m (G98).
-- **Pose blend:** hip pose matches `WEAPONS_LAB.md` (right grip at camera
-  `(0.152, -0.132, -0.242)`, rotation `(2, 8.5, -8.5)`, FOV 74), ADS pose is
-  constructed directly from `sight_rear` so the rear socket sits at camera
-  `(0, 0, -0.20)` and `sight_front` lies on the camera forward axis (FOV 48).
-  Sprint pose is a lowered/canted carry across the lower right; SMLE reload
-  cants the rifle to expose the magazine well; G98 reload cants/tilts the top
-  toward the camera to expose the clip guide. Bayonet/grenade actions dip or
+- **Pose blend:** hip/low-ready points nearly straight ahead along the view
+  axis (right grip anchor camera `(0.146, -0.128, -0.240)`, rotation
+  `(-1, 1.5, -4)` deg: muzzle yaw -1.5 deg, pitch -1.0 deg, cant -4 deg; was
+  8.5 deg inward yaw / -8.5 deg roll), FOV 74. ADS is constructed from the
+  **calibrated real sight anchors measured from the GLB `RearSight`/
+  `FrontSight` meshes** (center-plane x=0 intersection): SMLE rear notch lip
+  `(0, 0.040, -0.337)` -> front post tip `(0, 0.046, -0.880)`; G98 rear
+  sight/notch top `(0, 0.0373, -0.219)` -> front post tip `(0, 0.040, -0.896)`.
+  The ADS basis maps the rear-notch -> front-post line exactly to camera
+  forward (-Z) with the rear notch at 0.20 m eye relief and small notch/tip
+  clearances (2.2 mm / 0.6 mm); full ADS locks the weapon to this sight line
+  (crouch/reload offsets, bob, breath, sway, landing and visual weapon kick
+  fade out at `aim_blend=1`, while camera recoil moves `RecoilPivot` with the
+  camera/viewmodel together so sights stay aligned during recoil; partial ADS
+  blends smoothly). Sprint pose lowers/cants the carry across the lower right
+  with the muzzle closer to forward (yaw 10 deg, pitch -16 deg, roll 9 deg);
+  SMLE reload cants the rifle to expose the magazine well; G98 reload
+  cants/tilts the top toward the camera to expose the clip guide. Ladder pose
+  tucks the rifle to the side (yaw 16 deg). Bayonet/grenade actions dip or
   thrust the weapon.
 - **Part animation from snapshot:** `Bolt` rotation/translation drives from
   `bolt_lift_deg`/`bolt_travel_m`; `Trigger` rotates about local X;
@@ -201,8 +218,10 @@ RifleFeelLab (Node3D)
   `round_push`, and the empty clip lifts away during `clip_eject`.
 - **Camera/weapon feel:** `ViewMotionRules` drives `FeelPivot` from actual
   per-frame movement samples (`phase` also drives weapon bob with a phase
-  offset); ADS scales bob/sway/breathing to ~0.1x. Look-delta weapon sway uses
-  damped angular springs (max 1.8 deg yaw / 1.2 deg pitch hip, 0.12x ADS).
+  offset); ADS scales bob/sway/breathing/landing/visual-kick to zero at full
+  `aim_blend=1` so the calibrated iron sights stay centred without drift or
+  snap (smooth blend over the 0.36 s raise / 0.29 s lower). Look-delta weapon
+  sway uses damped angular springs (max 1.8 deg yaw / 1.2 deg pitch hip).
   Recoil: camera uses `CombatBallistics.recoil_impulse` (1.65 deg vertical,
   0.65 horizontal, 0.72/0.80 ADS scale, 9.0/s recovery) on `RecoilPivot`; the
   weapon adds additive visual kick springs (pitch/yaw/roll + 0.85 m/s back
@@ -228,7 +247,7 @@ and the HDRI sky; generated `.import`/`.uid`/`.godot` are ignored):
 & "C:\Users\Andrew\Documents\Godot_v4.8-stable_win64_console.exe" --headless --path . --import
 ```
 
-Headless deterministic telemetry (writes/regenerates fixtures and runs 109
+Headless deterministic telemetry (writes/regenerates fixtures and runs 124
 checks per weapon):
 
 ```powershell
@@ -240,7 +259,8 @@ checks per weapon):
 ```
 
 Forward+ evidence renders (outside the repo; both resolutions, both weapons,
-21 states each = 42 PNGs per resolution + per-resolution JSON reports):
+22 states each = 44 PNGs per resolution + per-resolution JSON reports;
+`hip_walk` added in the Playtest-2 pass):
 
 ```powershell
 & "C:\Users\Andrew\Documents\Godot_v4.8-stable_win64_console.exe" --path . `
@@ -305,17 +325,20 @@ Headless tests:
 ### Committed telemetry fixtures
 
 > **2026-12-28 update:** fixtures were regenerated for the audio + manipulation
-> integration and now have **109 checks per weapon (0 failed, `passed: true`)**,
-> including audio preload/bus/limiter/layer-order/mapping checks and
-> manipulation contact/IK/no-stuck checks; two consecutive runs remain
-> byte-identical. Table below is the original 2026-12-27 measurement table
-> (timings unchanged). See `FEEL_AUDIO_ANIMATION.md` for new evidence.
+> integration (**109 checks/weapon**), then again for the Playtest-2 audio soft
+> mix + calibrated ADS/hip pass and now have **124 checks per weapon (0 failed,
+> `passed: true`)**, including audio preload/bus/limiter/soft-mix/layer-order/
+> mapping/cooldown-thinning checks, calibrated sight alignment + projected
+> screen-centre checks (16:9/16:10/4:3), crouched/moving ADS lock, hip/sprint
+> forward-pose checks and manipulation contact/IK/no-stuck checks; two
+> consecutive runs remain byte-identical. Table below is the original
+> 2026-12-27 measurement table (timings unchanged). See
+> `FEEL_AUDIO_ANIMATION.md` for the audio/manipulation evidence and the
+> Playtest-2 section below.
 
 `lookdev/feel_lab/telemetry/` is generated by the headless scene at fixed
-`1/60 s`; two consecutive runs on the merged branch produced byte-identical
-JSON (verified by SHA-256; `clip_visible` fields on two grip records were
-brought back in sync with the generator during the merge). Each weapon fixture
-has **109 checks, 0 failed, `passed: true`**.
+`1/60 s`; two consecutive runs produced byte-identical JSON on the Playtest-2
+branch. Each weapon fixture has **124 checks, 0 failed, `passed: true`**.
 
 | Measurement (rule / observed at 1/60 s) | SMLE | Gewehr 98 | Standard |
 |---|---:|---:|---|
@@ -328,8 +351,11 @@ has **109 checks, 0 failed, `passed: true`**.
 | Sprint enter (rule / observed) | 0.22 / 0.2333 s | 0.22 / 0.2333 s | <= 0.25 s |
 | Sprint-out to fire shot (rule / observed) | 0.40 / 0.4167 s | 0.40 / 0.4167 s | <= 0.45 s |
 | ADS base alignment error / live breathing error | 0.0 / 0.000108 m | 0.0 / 0.000108 m | clamped to sights |
+| **Playtest-2 ADS calibrated sight alignment** | live 0.0 m / 0.0% viewport (crouched+moving 0.0 / 0.0%) | live 0.0 m / 0.0% viewport (crouched+moving 0.0 / 0.0%) | <=0.001 m, <=1% viewport, aspect sweep 16:9/16:10/4:3 |
 | ADS eye relief / sight separation | 0.200 / 0.545 m | 0.200 / 0.6616 m | 0.20 m / forward |
 | ADS sightline ray (0 hits, tris tested) | clear, 0 hits, 24,768 | clear, 0 hits, 28,136 | no obstruction |
+| **Playtest-2 hip pose** | yaw -1.5 / pitch -1.0 / cant -4.0 deg | yaw -1.5 / pitch -1.0 / cant -4.0 deg | yaw <=3, pitch <=6, cant <=6 deg |
+| **Playtest-2 sprint carry** | yaw ~10 / pitch ~-16 deg | yaw ~10 / pitch ~-16 deg | yaw <=15, lowered pitch <=-5 deg |
 | Hand IK wrist errors / peak over sequences | 0.0 / 0.0 m | 0.0 / 1e-6 m | attached |
 | Weapon part rest error | 0.0 | 0.0 | return to rest |
 | Crouch eye height / stand restore | 1.15 / 1.60 m | 1.15 / 1.60 m | heavy-sim crouch |
@@ -364,7 +390,24 @@ show the magazine dropped/fresh-mag inserting and G98 frames show the 5-round
 clip seated/ejecting; the right hand moves onto/tracks the bolt handle and
 magazine/clip while the left stays supporting; sprint carry lowers the rifle
 across the frame; crouch and landing lower the view; arms stay on the grips.
-Manual visual review of the final 42-state matrix remains pending.
+Manual visual review of the full 42-state matrix remains pending.
+
+**Playtest-2 evidence (2026-12-28, outside repo):**
+`C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\playtest2\feel_audio\`
+- `ads\<1920x1080,1600x900,1280x720>\`: real-mission `mission_ads_hip_probe.gd`
+  frames for British SMLE and German G98: ADS idle, ADS crouched+moving, ADS
+  fire, plus `ads_hip_<res>.json` (all checks pass: ADS live alignment error
+  0.0 m, screen offset 0.0% viewport, eye relief 0.200 m, calibrated anchors,
+  hip yaw -1.50 deg / pitch -1.00 deg, hip walk yaw within 4 deg, sprint yaw
+  within 15 deg / lowered pitch <= -5 deg);
+- `hip\<1920x1080,1600x900,1280x720>\`: real-mission hip idle / hip walk /
+  hip sprint frames (weapon sits on the right side pointing nearly straight
+  ahead down the trench, stock near shoulder/chest, hands on grip/fore-end);
+- Feel Lab quick shot matrix (`ads,hip_idle,hip_walk,sprint_lowered`, both
+  weapons, 3 resolutions) under `feel_lab_<res>/` (see `audio\` JSON reports).
+The full 22-state x 2-weapon Feel Lab render matrix was not re-rendered in
+this pass (targeted ADS/hip/mission shots above were); manual visual review
+remains pending.
 
 ---
 
@@ -400,6 +443,65 @@ Manual visual review of the final 42-state matrix remains pending.
 - Isolated `lookdev/anim_drill/` third-person prototype (AnimationTree
   locomotion+crouch + two-handed `weapon_fit` overlay IK, 37 checks, CPU
   measurements); look-dev only.
+
+- **Playtest-2 audio/ADS/hip update (2026-12-28, branch
+  `fix/playtest2-feel-audio` on main `643d80b`):** audio bridge maps fire to
+  close+tail only (no duplicate bolt layer), lowers footstep/landing/foley
+  gains and relies on runtime soft-mix bus trims/low-pass/compressors,
+  cooldown/cap thinning and 124 checks/weapon incl. calibrated ADS screen-
+  centre/aspect sweep + hip/sprint forward checks; see `RIFLE_FEEL_LAB.md`
+  Playtest-2 section for exact values and evidence. Manual listening/visual QA
+  still pending.
+
+### 2026-12-28 Playtest-2 Pass — Audio Soft Mix + ADS/Iron-Sight Alignment + Hip Pose
+
+Playtest feedback: sounds should be subtle/muted/soft (no constant ambient
+noise, periodic distant artillery), iron sights should always line up in ADS,
+and the hip gun should point more straight ahead instead of across the body.
+
+- **Calibrated ADS:** `feel_rig.gd` now measures real sight anchors from the
+  GLB meshes by intersecting `RearSight`/`FrontSight` with the weapon centre
+  plane (x=0) and takes the top centre notch/post point plus small mesh
+  clearances: SMLE rear `(0, 0.040, -0.337)` + 2.2 mm / front `(0, 0.046,
+  -0.880)` + 0.6 mm; G98 rear `(0, 0.0373, -0.219)` + 2.2 mm / front
+  `(0, 0.040, -0.896)` + 0.6 mm. `ads_xf` maps the rear-notch -> front-post
+  line to camera forward (-Z) with the rear notch at 0.20 m eye relief.
+  Full ADS (`aim_blend=1`) zeroes relative viewmodel bob/breath/sway/kick/
+  landing and crouch/reload offsets so the sights stay locked; camera recoil
+  acts on `RecoilPivot` (moving camera+viewmodel together) so ADS recoil keeps
+  the sight picture aligned. Telemetry projects rear/front anchors to screen
+  NDC at 16:9, 16:10 and 4:3 (`max_offset_pct_viewport = 0.0%`, tolerance 1%),
+  verifies clear sightline rays (0 hits), crouched+moving ADS lock, and
+  `ww1_standards.json` `weapon_feel` tolerances. `mission_ads_hip_probe.gd`
+  asserts the same on the real trench mission for British SMLE and German G98
+  at 1920x1080/1600x900/1280x720.
+- **Hip/sprint forward pose:** `hip_xf` rotation changed from `(2, 8.5, -8.5)`
+  to `(-1, 1.5, -4)` deg with anchor `(0.146, -0.128, -0.240)` (muzzle yaw
+  -1.5 deg, pitch -1.0 deg, cant -4 deg; stock closer to shoulder/chest);
+  sprint carry eased from yaw 30 -> 10 deg, roll 18 -> 9 deg, anchor
+  `(0.145, -0.150, -0.250)`; ladder yaw 26 -> 16 deg. Hand grip/IK offsets are
+  unchanged; reload/ladder/bayonet/grenade poses still resolve and return
+  exactly to `hip_xf` (verified by runtime reload tests/probes).
+- **Audio soft mix (Feel Lab + shared runtime):** fire no longer adds a
+  duplicate mechanical bolt layer (close + tail only); runtime event
+  cooldowns/caps thin repeated bolt/reload/casing/gear foley; event gains are
+  trimmed per category (`weapon_fire -1.0..-3.0`, `footstep -2.0`, `gear
+  -4.0`, `mechanical -3.0`, `impacts -2.5..-4.0`, `ui -3.0` dB) with damped
+  random volume/pitch; top-level bus trims (`Master -2`, `Music -8`, `SFX
+  -4`, `Ambient -12`, `UI -8` dB) and sub-bus trims/filters (`SFX.Weapons
+  -2.5`/6 kHz LPF, `Explosions -3.5`/3.8 kHz, `Foley -4.0`/4.2 kHz, `Impacts
+  -4.5`/4.8 kHz, `DistantBattle -3.0`/1.1 kHz, `Occluded -12`/800 Hz, UI
+  5.2 kHz, Ambient 2.6 kHz, Music 4.5 kHz) plus slower-attack/longer-release
+  compressors and lower reverb zone wet amounts (0.22/0.32/0.28) match
+  `ww1_standards.json` `audio.mix_profile`. Footstep/landing gains lowered in
+  `feel_audio.gd`. Telemetry asserts all bus trims/filters, fire soft gain,
+  thinned bolt foley and zero active ambient beds/detail emitters.
+- **Verification:** headless Feel Lab telemetry **124 checks/weapon, 0 failed**,
+  fixtures regenerated byte-identically; `mission_ads_hip_probe.gd` PASS for
+  both weapons at 1920x1080/1600x900/1280x720 (ADS live error 0.0 m, screen
+  offset 0.0%, hip yaw -1.5 deg / pitch -1.0 deg); see `TRENCH_MISSION.md` for
+  the runtime audio atmosphere/evidence. Manual visual review of the expanded
+  22-state matrix and manual listening QA remain pending.
 
 ### 2026-12-28 Playtest Reload Presentation Pass
 

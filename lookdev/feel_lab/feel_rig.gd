@@ -78,6 +78,8 @@ const SWAY_DAMP := 21.0
 const SWAY_MAX_YAW_DEG := 1.8
 const SWAY_MAX_PITCH_DEG := 1.2
 const SWAY_ADS_SCALE := 0.12
+const SIGHT_NOTCH_CLEARANCE_M := 0.0022
+const SIGHT_TIP_CLEARANCE_M := 0.0006
 const LANDING_WEAPON_STIFF := 120.0
 const LANDING_WEAPON_DAMP := 20.0
 
@@ -96,6 +98,7 @@ var bolt_node: Node3D
 var trigger_node: Node3D
 var magazine_node: Node3D
 var rear_sight_node: Node3D
+var front_sight_node: Node3D
 var sling_node: Node3D
 var sockets: Dictionary = {}
 var rest: Dictionary = {}
@@ -105,6 +108,10 @@ var ads_xf: Transform3D
 var sprint_xf: Transform3D
 var reload_xf: Transform3D
 var ladder_xf: Transform3D
+var rear_sight_anchor_local: Vector3 = Vector3.ZERO
+var front_sight_anchor_local: Vector3 = Vector3.ZERO
+var sight_line_local: Vector3 = Vector3(0.0, 0.0, -1.0)
+var sight_calibrated: bool = false
 var _current_ladder_blend: float = 0.0
 var _current_ladder_phase: float = 0.0
 var hand_local: Dictionary = {}
@@ -205,6 +212,7 @@ func setup(p_viewmodel_root: Node3D, p_weapon_id: String, p_faction: String, p_g
 	trigger_node = _find_mesh_node(weapon_scene, "Trigger")
 	magazine_node = _find_mesh_node(weapon_scene, "Magazine")
 	rear_sight_node = _find_mesh_node(weapon_scene, "RearSight")
+	front_sight_node = _find_mesh_node(weapon_scene, "FrontSight")
 	sling_node = _find_mesh_node(weapon_scene, "Sling")
 	if sling_node != null:
 		sling_node.visible = false
@@ -219,6 +227,7 @@ func setup(p_viewmodel_root: Node3D, p_weapon_id: String, p_faction: String, p_g
 	if socket_pos("sight_rear") == Vector3.ZERO or socket_pos("sight_front") == Vector3.ZERO:
 		push_error("weapon %s missing sight sockets" % weapon_id)
 		return false
+	_calibrate_sight_anchors()
 	if bolt_node != null:
 		rest["Bolt"] = bolt_node.transform
 		_part_rest_bolt = bolt_node.transform
@@ -281,6 +290,104 @@ func socket_pos(sock_name: String) -> Vector3:
 	return Vector3.ZERO
 
 
+func _mesh_world_verts_in_weapon(node: MeshInstance3D) -> PackedVector3Array:
+	var out: PackedVector3Array = PackedVector3Array()
+	if node == null or node.mesh == null:
+		return out
+	var xf: Transform3D = _local_xf(node, weapon_root)
+	for s in range(node.mesh.get_surface_count()):
+		var arr: Array = node.mesh.surface_get_arrays(s)
+		var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX] as PackedVector3Array
+		for v in verts:
+			out.append(xf * v)
+	return out
+
+
+func _center_top_anchor(node: MeshInstance3D, half_width: float, fallback: Vector3) -> Vector3:
+	# Intersect the sight mesh with the weapon centre plane (x=0) and take the
+	# highest centre-plane point as the true notch-lip / front-post anchor.
+	var _unused: float = half_width
+	if node == null or node.mesh == null:
+		return fallback
+	var xf: Transform3D = _local_xf(node, weapon_root)
+	var pts: Array[Vector3] = []
+	for s in range(node.mesh.get_surface_count()):
+		var arr: Array = node.mesh.surface_get_arrays(s)
+		var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX] as PackedVector3Array
+		var idxs: PackedInt32Array = arr[Mesh.ARRAY_INDEX] as PackedInt32Array
+		if idxs.is_empty():
+			continue
+		for i in range(0, idxs.size(), 3):
+			var tri: Array[Vector3] = [xf * verts[idxs[i]], xf * verts[idxs[i + 1]], xf * verts[idxs[i + 2]]]
+			for e in range(3):
+				var p0: Vector3 = tri[e]
+				var p1: Vector3 = tri[(e + 1) % 3]
+				var d0: float = p0.x
+				var d1: float = p1.x
+				if (d0 <= 0.0 and d1 >= 0.0) or (d0 >= 0.0 and d1 <= 0.0):
+					if absf(d1 - d0) > 0.0000001:
+						var t: float = (0.0 - d0) / (d1 - d0)
+						if t >= -0.000001 and t <= 1.000001:
+							pts.append(p0.lerp(p1, clampf(t, 0.0, 1.0)))
+					elif absf(d0) <= 0.0000001:
+						pts.append(p0)
+						pts.append(p1)
+	if pts.is_empty():
+		return fallback
+	var max_y: float = -1.0e9
+	for p in pts:
+		max_y = maxf(max_y, p.y)
+	var z_sum: float = 0.0
+	var count: int = 0
+	for p in pts:
+		if p.y >= max_y - 0.0006:
+			z_sum += p.z
+			count += 1
+	if count <= 0:
+		return fallback
+	return Vector3(0.0, max_y, z_sum / float(count))
+
+
+func _calibrate_sight_anchors() -> void:
+	# Measured from the GLB RearSight/FrontSight meshes: the sockets sit at the
+	# nominal top-of-sight plane, while the real rear notch centre and front
+	# post tip differ (the notch lip is below the sight ears by ~6 mm on both
+	# rifles). Align ADS with the real notch/post anchors so the post tip sits
+	# in the notch and both project to the screen centre.
+	rear_sight_anchor_local = socket_pos("sight_rear")
+	front_sight_anchor_local = socket_pos("sight_front")
+	sight_calibrated = false
+	if rear_sight_node != null and front_sight_node != null:
+		var rear: Vector3 = _center_top_anchor(rear_sight_node, 0.0, rear_sight_anchor_local)
+		var front: Vector3 = _center_top_anchor(front_sight_node, 0.0, front_sight_anchor_local)
+		if rear.distance_to(front) > 0.20 and rear.z > front.z:
+			# Small clearances keep the sight line visually grazing the notch lip
+			# and front-post tip while remaining collision-free against sight mesh.
+			rear_sight_anchor_local = rear + Vector3(0.0, SIGHT_NOTCH_CLEARANCE_M, 0.0)
+			front_sight_anchor_local = front + Vector3(0.0, SIGHT_TIP_CLEARANCE_M, 0.0)
+			sight_calibrated = true
+	sight_line_local = (front_sight_anchor_local - rear_sight_anchor_local).normalized()
+
+
+func _ads_basis() -> Basis:
+	# Map the measured rear-notch -> front-post sight line to camera forward
+	# (-Z) with the shortest-arc rotation; both rifles' calibrated anchors have
+	# x=0 so this is a pure pitch with no roll and stays centered at any aspect.
+	var target: Vector3 = Vector3(0.0, 0.0, -1.0)
+	var src: Vector3 = sight_line_local.normalized()
+	if src.length_squared() < 0.5:
+		return Basis.IDENTITY
+	return Basis(Quaternion(src, target))
+
+
+func calibrated_sight_rear() -> Vector3:
+	return rear_sight_anchor_local
+
+
+func calibrated_sight_front() -> Vector3:
+	return front_sight_anchor_local
+
+
 func _weapon_data() -> Dictionary:
 	if weapon_id == "smle_no1_mk3":
 		return {
@@ -326,16 +433,21 @@ func _build_poses() -> void:
 	_grip_contact_local = wd["grip_contact"] as Vector3
 	_fore_contact_local = Vector3(-0.004, -0.038, -0.235)
 	_grip_local = socket_pos("right_hand_grip")
-	var hip_basis: Basis = Basis.from_euler(Vector3(deg_to_rad(2.0), deg_to_rad(8.5), deg_to_rad(-8.5)))
-	var hip_origin: Vector3 = Vector3(0.152, -0.132, -0.242) - hip_basis * _grip_local
+	# Hip/low-ready: muzzle points nearly straight ahead along the view axis
+	# with a small natural inward yaw and slight cant (was 8.5 deg inward / -8.5 roll).
+	var hip_basis: Basis = Basis.from_euler(Vector3(deg_to_rad(-1.0), deg_to_rad(1.5), deg_to_rad(-4.0)))
+	var hip_anchor: Vector3 = Vector3(0.146, -0.128, -0.240)
+	var hip_origin: Vector3 = hip_anchor - hip_basis * _grip_local
 	hip_xf = Transform3D(hip_basis, hip_origin)
-	var rear: Vector3 = socket_pos("sight_rear")
-	var ads_origin: Vector3 = Vector3(0.0, 0.0, -TimelineScript.ADS_EYE_RELIEF_M) - rear
-	ads_xf = Transform3D(Basis.IDENTITY, ads_origin)
-	var sprint_basis: Basis = Basis.from_euler(Vector3(deg_to_rad(-20.0), deg_to_rad(30.0), deg_to_rad(18.0)))
-	var sprint_anchor: Vector3 = Vector3(0.14, -0.155, -0.245)
+	# ADS: place the measured rear-notch centre at 0.20 m eye relief and put the
+	# rear-notch -> front-post line exactly on camera forward.
+	var ads_basis: Basis = _ads_basis()
+	var ads_origin: Vector3 = Vector3(0.0, 0.0, -TimelineScript.ADS_EYE_RELIEF_M) - ads_basis * rear_sight_anchor_local
+	ads_xf = Transform3D(ads_basis, ads_origin)
+	var sprint_basis: Basis = Basis.from_euler(Vector3(deg_to_rad(-16.0), deg_to_rad(10.0), deg_to_rad(9.0)))
+	var sprint_anchor: Vector3 = Vector3(0.145, -0.150, -0.250)
 	sprint_xf = Transform3D(sprint_basis, sprint_anchor - sprint_basis * _grip_local)
-	var ladder_basis: Basis = Basis.from_euler(Vector3(deg_to_rad(-62.0), deg_to_rad(26.0), deg_to_rad(24.0)))
+	var ladder_basis: Basis = Basis.from_euler(Vector3(deg_to_rad(-62.0), deg_to_rad(16.0), deg_to_rad(20.0)))
 	var ladder_anchor: Vector3 = Vector3(0.26, -0.64, -0.10)
 	ladder_xf = Transform3D(ladder_basis, ladder_anchor - ladder_basis * _grip_local)
 	if weapon_id == "gewehr_98":
@@ -1261,10 +1373,15 @@ func apply_snapshot(snapshot: Dictionary, delta: float, ctx: Dictionary) -> void
 	var ladder_phase: float = float(ctx.get("ladder_phase", 0.0))
 	_current_ladder_blend = ladder_blend
 	_current_ladder_phase = ladder_phase
+	# Full ADS locks the weapon to the calibrated sight line: stance/reload and
+	# procedural motion offsets fade out completely so the iron sights stay
+	# centred while aiming; partial transition blends smoothly.
+	var ads_lock: float = clampf(aim, 0.0, 1.0)
+	var hip_motion: float = 1.0 - ads_lock
 	var weapon_xf: Transform3D = _weapon_pose_for(snapshot)
-	weapon_xf.origin += Vector3(-0.008 * crouch, -0.014 * crouch, 0.010 * crouch)
-	weapon_xf = Transform3D(weapon_xf.basis * Basis(Vector3(1.0, 0.0, 0.0), deg_to_rad(1.5 * crouch)), weapon_xf.origin)
-	weapon_xf.origin += Vector3(0.0, -0.006 * reload_pose, 0.0)
+	weapon_xf.origin += Vector3(-0.008 * crouch * hip_motion, -0.014 * crouch * hip_motion, 0.010 * crouch * hip_motion)
+	weapon_xf = Transform3D(weapon_xf.basis * Basis(Vector3(1.0, 0.0, 0.0), deg_to_rad(1.5 * crouch * hip_motion)), weapon_xf.origin)
+	weapon_xf.origin += Vector3(0.0, -0.006 * reload_pose * hip_motion, 0.0)
 	if ladder_blend > 0.0001:
 		weapon_xf = _blend_xf(weapon_xf, ladder_xf, _smooth01(ladder_blend))
 	_last_weapon_xf = weapon_xf
@@ -1286,19 +1403,22 @@ func apply_snapshot(snapshot: Dictionary, delta: float, ctx: Dictionary) -> void
 	var stride_amp: float = clampf(float(view_state.get("stride_amplitude", 0.0)), 0.0, 1.0)
 	var idle_time: float = float(view_state.get("idle_time", 0.0))
 	var active_amount: float = clampf(float(view_state.get("active_amount", 0.0)), 0.0, 1.0)
-	var motion_scale: float = lerpf(1.0, 0.12, aim) * (1.0 - 0.35 * reload_pose)
+	var motion_scale: float = hip_motion * (1.0 - 0.35 * reload_pose)
 	var bob_x: float = sin(phase + 0.5) * 0.007 * stride_amp * motion_scale
 	var bob_y: float = sin(phase * 2.0 + 0.2) * 0.008 * stride_amp * motion_scale
 	var bob_roll: float = sin(phase) * 0.55 * stride_amp * motion_scale
-	var breath_scale: float = lerpf(1.0, 0.10, aim) * active_amount
+	var breath_scale: float = hip_motion * active_amount
 	var breath_y: float = sin(idle_time * 1.3) * 0.0012 * breath_scale
 	var breath_yaw: float = sin(idle_time * 0.7) * 0.02 * breath_scale
-	var vm_pos: Vector3 = Vector3(bob_x, bob_y + breath_y + _land_y, _kick_z)
+	var vm_pos: Vector3 = Vector3(bob_x, bob_y + breath_y + _land_y * hip_motion, _kick_z * hip_motion)
 	var vm_deg: Vector3 = Vector3(
-		_kick_pitch + _land_pitch,
-		_kick_yaw + _sway_yaw + breath_yaw,
-		_kick_roll + bob_roll + _sway_pitch
+		(_kick_pitch + _land_pitch) * hip_motion,
+		(_kick_yaw + _sway_yaw) * hip_motion + breath_yaw,
+		(_kick_roll + _sway_pitch) * hip_motion + bob_roll
 	)
+	if ads_lock >= 0.999:
+		vm_pos = Vector3.ZERO
+		vm_deg = Vector3.ZERO
 	var vm_xf: Transform3D = Transform3D(Basis.from_euler(Vector3(deg_to_rad(vm_deg.x), deg_to_rad(vm_deg.y), deg_to_rad(vm_deg.z))), vm_pos)
 	_last_viewmodel_xf = vm_xf
 	viewmodel_root.transform = vm_xf
@@ -1367,7 +1487,7 @@ func _sway_update(dt: float, aim: float, ctx: Dictionary) -> void:
 	_prev_look_yaw = look_yaw
 	_prev_look_pitch = look_pitch
 	_have_prev_look = true
-	var scale: float = lerpf(1.0, SWAY_ADS_SCALE, aim)
+	var scale: float = 1.0 - clampf(aim, 0.0, 1.0)
 	var target_yaw: float = clampf(-dyaw * 0.55, -deg_to_rad(SWAY_MAX_YAW_DEG), deg_to_rad(SWAY_MAX_YAW_DEG)) * scale
 	var target_pitch: float = clampf(-dpitch * 0.45, -deg_to_rad(SWAY_MAX_PITCH_DEG), deg_to_rad(SWAY_MAX_PITCH_DEG)) * scale
 	var ry: Vector2 = ViewMotionRules.step_spring(_sway_yaw, _sway_yaw_vel, target_yaw, SWAY_STIFF, SWAY_DAMP, dt)
@@ -1526,8 +1646,7 @@ func measure_manipulation() -> Dictionary:
 		"right_wrist_local": right_wrist,
 		"right_palm_local": right_palm,
 		"left_palm_local": left_palm,
-		"contact_point_local": contact_point,
-		"contact_error_m": snappedf(contact_error, 0.000001),
+		"contact_point_local": contact_point,		"contact_error_m": snappedf(contact_error, 0.000001),
 		"right_wrist_grip_error_m": snappedf(right_wrist.distance_to(hand_local.get("wrist_r", Vector3.ZERO) as Vector3), 0.000001),
 		"right_palm_grip_error_m": snappedf(right_palm.distance_to(_grip_contact_local), 0.000001),
 		"right_wrist_to_handle_m": snappedf(right_wrist.distance_to(handle_local), 0.00001),
@@ -1615,6 +1734,66 @@ func measure_pose() -> Dictionary:
 
 func camera_local_socket(sock_name: String) -> Vector3:
 	return _last_viewmodel_xf * (_last_weapon_xf * socket_pos(sock_name))
+
+
+func camera_local_point(local_point: Vector3) -> Vector3:
+	return _last_viewmodel_xf * (_last_weapon_xf * local_point)
+
+
+func measure_ads_alignment() -> Dictionary:
+	var rear: Vector3 = camera_local_point(rear_sight_anchor_local)
+	var front: Vector3 = camera_local_point(front_sight_anchor_local)
+	var base_rear: Vector3 = ads_xf * rear_sight_anchor_local
+	var base_front: Vector3 = ads_xf * front_sight_anchor_local
+	var live_angle_deg: float = rad_to_deg(maxf(
+		Vector3(rear.x, rear.y, 0.0).length() / maxf(absf(rear.z), 0.001),
+		Vector3(front.x, front.y, 0.0).length() / maxf(absf(front.z), 0.001)
+	))
+	var live_err: float = maxf(
+		maxf(absf(rear.x), absf(rear.y)),
+		maxf(absf(front.x), absf(front.y))
+	)
+	var base_err: float = maxf(
+		maxf(absf(base_rear.x), absf(base_rear.y)),
+		maxf(absf(base_front.x), absf(base_front.y))
+	)
+	return {
+		"rear_camera_local": rear,
+		"front_camera_local": front,
+		"live_align_error_m": snappedf(live_err, 0.000001),
+		"base_align_error_m": snappedf(base_err, 0.000001),
+		"live_align_angle_deg": snappedf(live_angle_deg, 0.0001),
+		"eye_relief_m": snappedf(-rear.z, 0.0001),
+		"base_eye_relief_m": snappedf(-base_rear.z, 0.0001),
+		"sight_separation_m": snappedf(rear.z - front.z, 0.0001),
+		"front_forward_of_rear": front.z < rear.z - 0.15,
+		"sight_calibrated": sight_calibrated,
+		"rear_anchor_local": rear_sight_anchor_local,
+		"front_anchor_local": front_sight_anchor_local,
+		"sight_line_local": sight_line_local,
+		"rear_socket_local": socket_pos("sight_rear"),
+		"front_socket_local": socket_pos("sight_front"),
+	}
+
+
+func measure_hip_alignment() -> Dictionary:
+	var xf: Transform3D = _last_viewmodel_xf * _last_weapon_xf
+	var fwd: Vector3 = (xf.basis * Vector3(0.0, 0.0, -1.0)).normalized()
+	var right: Vector3 = (xf.basis * Vector3(1.0, 0.0, 0.0)).normalized()
+	var yaw_deg: float = rad_to_deg(atan2(fwd.x, -fwd.z))
+	var pitch_deg: float = rad_to_deg(asin(clampf(fwd.y, -1.0, 1.0)))
+	var cant_deg: float = rad_to_deg(asin(clampf(right.y, -1.0, 1.0)))
+	var base_fwd: Vector3 = (hip_xf.basis * Vector3(0.0, 0.0, -1.0)).normalized()
+	return {
+		"live_yaw_deg": snappedf(yaw_deg, 0.0001),
+		"live_pitch_deg": snappedf(pitch_deg, 0.0001),
+		"live_cant_deg": snappedf(cant_deg, 0.0001),
+		"base_yaw_deg": snappedf(rad_to_deg(atan2(base_fwd.x, -base_fwd.z)), 0.0001),
+		"base_pitch_deg": snappedf(rad_to_deg(asin(clampf(base_fwd.y, -1.0, 1.0))), 0.0001),
+		"muzzle_yaw_deg": snappedf(rad_to_deg(atan2((xf * socket_pos("muzzle")).x - xf.origin.x, -((xf * socket_pos("muzzle")).z - xf.origin.z))), 0.0001),
+		"weapon_origin": xf.origin,
+		"muzzle_camera_local": xf * socket_pos("muzzle"),
+	}
 
 
 func socket_global(sock_name: String) -> Vector3:

@@ -1571,7 +1571,7 @@ func _refresh_bus_levels() -> void:
 		if index == -1:
 			continue
 		var percent := Rules.bus_percent(_settings, bus_name)
-		var db := Rules.perceptual_volume_db(percent)
+		var db := Rules.perceptual_volume_db(percent) + Rules.bus_mix_trim_db(bus_name)
 		if bus_name == "Music":
 			db += _music_gain_current_db + Rules.COMBAT_DUCK_MUSIC_DB * _combat_duck_value
 		elif bus_name == "Ambient":
