@@ -803,8 +803,11 @@ func request_traversal(kind: String, params: Dictionary, target_feet: Vector3) -
 		)
 		if lean.length() > 0.05:
 			lean = lean.normalized()
-			face_x = lean.x
-			face_z = lean.y
+			# Climbing up faces the outward-leaning ladder; descending faces
+			# back into the trench/ladder so the camera looks down the rungs.
+			var facing: Vector2 = lean if _traversal_up else -lean
+			face_x = facing.x
+			face_z = facing.y
 	if absf(face_x) + absf(face_z) < 0.01:
 		var flat: Vector2 = Vector2(target_feet.x - position.x, target_feet.z - position.z)
 		if kind == "ladder" and not _traversal_up:
@@ -1236,6 +1239,11 @@ func _sample_traversal(t: float, dur: float) -> Dictionary:
 			top = _traversal_start
 			base = _traversal_target
 	var behind: Vector3 = Vector3(sin(_traversal_face_yaw), 0.0, cos(_traversal_face_yaw)) * LADDER_BODY_OFFSET_M
+	if _traversal_has_ladder_hint:
+		var trench_side: Vector2 = Vector2(_traversal_base.x - _traversal_top.x, _traversal_base.z - _traversal_top.z)
+		if trench_side.length() > 0.001:
+			trench_side = trench_side.normalized() * LADDER_BODY_OFFSET_M
+			behind = Vector3(trench_side.x, 0.0, trench_side.y)
 	var entry: Vector3 = base + behind if _traversal_up else top + behind
 	var exit: Vector3 = top + behind if _traversal_up else base + behind
 	if _traversal_up and _traversal_start.distance_to(Vector3(base.x, _traversal_start.y, base.z)) <= 1.2:
@@ -1417,20 +1425,22 @@ func _resolve_horizontal_move(old_x: float, old_z: float, new_x: float, new_z: f
 		extra_ok = bool(interaction_check.call(old_x, old_z, new_x, new_z))
 	if extra_ok and _can_occupy(new_x, new_z, current_y):
 		return Vector2(new_x, new_z)
-	# Progressive angular wall glide: angling up to 80 degrees around a dogleg,
-	# prop or trench corner keeps traversal smooth without micro-adjusting.
-	for deg in [18.0, -18.0, 32.0, -32.0, 48.0, -48.0, 64.0, -64.0, 80.0, -80.0, 90.0, -90.0]:
-		var a: float = deg_to_rad(deg)
-		var ca: float = cos(a)
-		var sa: float = sin(a)
-		var rx: float = (dx * ca - dz * sa)
-		var rz: float = (dx * sa + dz * ca)
-		var cx: float = old_x + rx
-		var cz: float = old_z + rz
-		if interaction_check.is_valid() and not bool(interaction_check.call(old_x, old_z, cx, cz)):
-			continue
-		if _can_occupy(cx, cz, current_y):
-			return Vector2(cx, cz)
+	# Progressive angular wall glide around terrain doglegs/trench corners, but
+	# not around tall kit props (crates/barrels stay solid blocking obstacles).
+	var blocked_by_terrain: bool = not _can_occupy(new_x, new_z, current_y, false, true)
+	if extra_ok and blocked_by_terrain:
+		for deg in [18.0, -18.0, 32.0, -32.0, 48.0, -48.0, 64.0, -64.0, 80.0, -80.0, 90.0, -90.0]:
+			var a: float = deg_to_rad(deg)
+			var ca: float = cos(a)
+			var sa: float = sin(a)
+			var rx: float = (dx * ca - dz * sa)
+			var rz: float = (dx * sa + dz * ca)
+			var cx: float = old_x + rx
+			var cz: float = old_z + rz
+			if interaction_check.is_valid() and not bool(interaction_check.call(old_x, old_z, cx, cz)):
+				continue
+			if _can_occupy(cx, cz, current_y):
+				return Vector2(cx, cz)
 	if extra_ok:
 		if _can_occupy(new_x, old_z, current_y):
 			return Vector2(new_x, old_z)

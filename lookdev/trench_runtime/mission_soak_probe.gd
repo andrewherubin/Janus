@@ -75,6 +75,16 @@ func _teleport(m: Node, x: float, z: float, look: Vector3) -> void:
 	player.step(0.0, {})
 
 
+func _stand_support(m: Node, field: WW1TerrainField, pos: Vector3) -> float:
+	var support: float = field.ground_height(pos.x, pos.z)
+	var cols: WW1KitColliders = m.get("kit_colliders") as WW1KitColliders
+	if cols != null:
+		var kit_top: float = float(cols.call("support_height", pos.x, pos.z, pos.y + 0.55, 0.24))
+		if kit_top > support:
+			support = kit_top
+	return support
+
+
 func _run_soak(m: Node, label: String, frames: int, fire_period: int) -> Dictionary:
 	var player: Node = m.get("player") as Node
 	var fx: Node = m.get("fx") as Node
@@ -109,7 +119,7 @@ func _run_soak(m: Node, label: String, frames: int, fire_period: int) -> Diction
 		var fxc: Dictionary = fx.call("active_counts")
 		max_fx_total = maxi(max_fx_total, int(fxc["tracers"]) + int(fxc["flashes"]) + int(fxc["puffs"]))
 		max_nodes = maxi(max_nodes, int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)))
-		var g_err: float = absf(player.position.y - field.ground_height(player.position.x, player.position.z))
+		var g_err: float = absf(player.position.y - _stand_support(m, field, player.position))
 		max_ground_err = maxf(max_ground_err, g_err)
 		if absf(player.position.x) > 128.0 or absf(player.position.z) > 160.0:
 			out_of_bounds += 1
@@ -190,7 +200,7 @@ func _run() -> void:
 	var m2: Node = await _spawn("ww1_stand_to", "british_commonwealth")
 	_advance_clearing_probes(m2, 60.0)
 	_advance_clearing_probes(m2, 180.0 + 90.0 + 15.2)
-	_teleport(m2, 8.09, 87.65, Vector3(28.0, 4.4, 24.0))
+	_teleport(m2, 8.09, 88.62, Vector3(28.0, 4.4, 24.0))
 	for i in range(60):
 		m2.set_virtual_input({"ads": true})
 		m2.advance(FRAME_DT)

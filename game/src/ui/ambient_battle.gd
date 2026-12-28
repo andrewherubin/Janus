@@ -43,7 +43,7 @@ var _flash_cursor: int = 0
 var _tracer_mat: StandardMaterial3D
 var _flash_mat: StandardMaterial3D
 var _tracer_mesh: CylinderMesh
-var _flash_mesh: QuadMesh
+var _flash_mesh: PrimitiveMesh
 var _distant_tracer_t: float = 0.0
 var _distant_shell_t: float = 1.2
 var _distant_flare_t: float = 8.0
@@ -127,13 +127,13 @@ func _build_pools() -> void:
 	_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_flash_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_flash_mat.albedo_color = Color(1.0, 0.82, 0.5, 0.85)
-	_flash_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	_flash_mat.billboard_keep_scale = true
+	_flash_mat.albedo_color = Color(1.0, 0.82, 0.5, 0.75)
 	_flash_mat.disable_receive_shadows = true
-	_flash_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_flash_mesh = QuadMesh.new()
-	_flash_mesh.size = Vector2(1.0, 1.0)
+	_flash_mesh = SphereMesh.new()
+	_flash_mesh.radius = 0.5
+	_flash_mesh.height = 1.0
+	_flash_mesh.radial_segments = 6
+	_flash_mesh.rings = 3
 	for i in range(FLASH_POOL):
 		var fm: MeshInstance3D = MeshInstance3D.new()
 		fm.name = "AmbientFlash_%d" % i
@@ -289,6 +289,7 @@ func _spawn_actor(side_value: String, folder: String, weapon_id: String, feet: V
 		"shot_t": _rng.randf_range(0.15, 0.7),
 		"crouch": 0.22,
 		"down_t": 0.0,
+		"vis_t": 0.0,
 		"dead": false,
 	}
 	_actors.append(rec)
@@ -475,7 +476,10 @@ func _update_actors(delta: float, p_pos: Vector3) -> void:
 		actor.visible = near_player
 		if bool(rec["dead"]):
 			rec["down_t"] = float(rec["down_t"]) - delta
-			actor.call("advance", delta, false)
+			rec["vis_t"] = float(rec.get("vis_t", 0.0)) + delta
+			if float(rec["vis_t"]) >= 0.05:
+				actor.call("advance", float(rec["vis_t"]), false)
+				rec["vis_t"] = 0.0
 			if float(rec["down_t"]) <= 0.0:
 				_respawn_actor(rec)
 			continue
@@ -530,7 +534,10 @@ func _update_actors(delta: float, p_pos: Vector3) -> void:
 				_choose_next_actor_state(rec)
 			elif float(rec["state_t"]) <= 0.0:
 				rec["state_t"] = 0.6
-		actor.call("advance", delta, false)
+		rec["vis_t"] = float(rec.get("vis_t", 0.0)) + delta
+		if float(rec["vis_t"]) >= 0.05:
+			actor.call("advance", float(rec["vis_t"]), false)
+			rec["vis_t"] = 0.0
 
 
 func _distant_side_origin(side_sign: float) -> Vector3:
@@ -574,7 +581,7 @@ func _update_distant(delta: float) -> void:
 		var a: Vector3 = origin + dir * offset
 		var b: Vector3 = origin + dir * (offset + length)
 		_emit_tracer(a, b, _rng.randf_range(0.16, 0.34), 0.18)
-		_emit_flash(origin, _rng.randf_range(1.8, 3.8), 0.12)
+		_emit_flash(origin, _rng.randf_range(1.2, 2.4), 0.12)
 		shots_distant += 1
 	_distant_shell_t -= delta
 	if _distant_shell_t <= 0.0:
@@ -591,7 +598,7 @@ func _update_distant(delta: float) -> void:
 			fx_node.call("spawn_artillery_impact", shell_pos)
 			fx_node.call("spawn_puff", shell_pos + Vector3(0.0, 1.4, 0.0), Color(0.36, 0.34, 0.30), 1.4, 7.5, 4.4, Vector3(0.35, 2.6, 0.2), 0.66)
 			fx_node.call("spawn_puff", shell_pos + Vector3(0.6, 3.2, -0.4), Color(0.42, 0.39, 0.34), 0.8, 5.2, 3.6, Vector3(0.7, 3.0, 0.2), 0.46)
-		_emit_flash(shell_pos + Vector3(0.0, 1.4, 0.0), _rng.randf_range(4.0, 6.5), 0.16)
+		_emit_flash(shell_pos + Vector3(0.0, 1.4, 0.0), _rng.randf_range(2.8, 4.2), 0.16)
 		_emit_tracer(shell_pos + Vector3(_rng.randf_range(-3.0, -1.0), 1.0, 0.0), shell_pos + Vector3(_rng.randf_range(1.0, 3.0), 4.5, 0.0), 0.08, 0.14)
 		shells_fired += 1
 		var audio: String = "artillery.distant.boom"

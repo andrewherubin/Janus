@@ -456,17 +456,80 @@ func _run() -> void:
 	_report["cases"]["exposed_return_fire"] = fire_rec
 	player.debug_invulnerable = true
 
-	# 8) Defense hold zone sizes + guidance radius (enemy breach uses same ring).
+	# 8) Assault evidence shots with the assault mission alone (no second
+	# live mission/camera/HUD in the viewport).
+	if _shots_dir != "":
+		player.debug_invulnerable = true
+		player.vitals.health = 100.0
+		player.vitals.downed = false
+		player.vitals.dead = false
+		player.enabled = true
+		for _i in range(300):
+			m.advance(FRAME_DT)
+		_teleport(m, player, -18.0, 89.2, 0.0)
+		m.advance(FRAME_DT)
+		await _capture(m, "trench_spawn")
+		_teleport(m, player, -18.0, 86.6, 0.0)
+		player.set_aim_yaw_pitch(0.0, 1.0)
+		m.advance(FRAME_DT)
+		await _capture(m, "upper_level")
+		var ladder_x: float = -57.6286
+		_teleport(m, player, ladder_x, 86.7, 0.0)
+		player.set_aim_yaw_pitch(180.0, -46.0)
+		m.advance(FRAME_DT)
+		await _capture(m, "ladder_top")
+		m.press_interact()
+		for i in range(135):
+			m.advance(FRAME_DT)
+		await _capture(m, "ladder_down_mid")
+		for i in range(160):
+			m.advance(FRAME_DT)
+		await _capture(m, "ladder_down_end")
+		player.debug_invulnerable = false
+		player.vitals.health = 100.0
+		player.vitals.downed = false
+		player.enabled = true
+		_teleport(m, player, -18.0, 86.5, 180.0)
+		player.set_aim_yaw_pitch(180.0, -18.0)
+		for i in range(90):
+			var inp: Dictionary = {"move": Vector2(0.0, 1.0)}
+			if i == 1:
+				inp["jump"] = true
+			m.set_virtual_input(inp)
+			m.advance(FRAME_DT)
+			if i == 24:
+				await _capture(m, "fall_midair")
+			if bool(player.get("grounded")) and i > 5:
+				break
+		m.set_virtual_input({})
+		for i in range(12):
+			m.advance(FRAME_DT)
+		await _capture(m, "fall_landed")
+		if fire_spot_found:
+			player.vitals.health = 100.0
+			player.vitals.downed = false
+			player.enabled = true
+			player.debug_invulnerable = false
+			player.teleport_to(Vector3(fire_spot.x, fire_spot.y, fire_spot.z), 0.0)
+			for i in range(160):
+				m.advance(FRAME_DT)
+				if float(player.vitals.health) < 82.0 or bool(player.vitals.downed):
+					break
+			await _capture(m, "exposed_return_fire")
+	m.queue_free()
+	for _i in range(3):
+		await process_frame
+
+	# 9) Defense hold zone sizes + guidance radius (enemy breach uses same ring).
 	var dm: Node = await _spawn("ww1_stand_to", "british_commonwealth")
 	var dplayer: Node = dm.get("player") as Node
 	dplayer.debug_invulnerable = true
-	var dstate = dm.get("state")
 	var dcache: Array = dm.get("_objectives_cache") as Array
 	var defense_zones: Dictionary = {}
 	for entry_v in dcache:
 		var de: Dictionary = entry_v as Dictionary
-		var role: String = str(de["role"])
-		defense_zones[role] = snappedf(float(de["radius"]), 0.01)
+		var role_d: String = str(de["role"])
+		defense_zones[role_d] = snappedf(float(de["radius"]), 0.01)
 	var bay1_def_entry: Dictionary = {}
 	for entry_v in dcache:
 		var de2: Dictionary = entry_v as Dictionary
@@ -490,6 +553,17 @@ func _run() -> void:
 		"radii": defense_zones,
 		"guidance_zone": dzone_rec,
 	}
+	if _shots_dir != "":
+		var inside_x: float = bay1_def_pos.x + 8.0
+		var inside_z: float = bay1_def_pos.z
+		dplayer.teleport_to(Vector3(inside_x, field.ground_height(inside_x, inside_z), inside_z), 0.0)
+		dplayer.look_at_world_point(bay1_def_pos + Vector3(0.0, 1.0, 0.0))
+		dm.advance(FRAME_DT)
+		dm.advance(FRAME_DT)
+		await _capture(dm, "defense_hold_zone_inside")
+	dm.queue_free()
+	for _i in range(3):
+		await process_frame
 
 	var trench_ok: bool = true
 	for k in trench_cases.keys():
@@ -576,75 +650,6 @@ func _run() -> void:
 	for mk in (_report["checks"] as Dictionary).keys():
 		if not bool((_report["checks"] as Dictionary)[mk]):
 			_fail("movement check failed: %s" % str(mk))
-
-	if _shots_dir != "":
-		player.debug_invulnerable = true
-		player.vitals.health = 100.0
-		_teleport(m, player, -18.0, 89.2, 0.0)
-		m.advance(FRAME_DT)
-		await _capture(m, "trench_spawn")
-		_teleport(m, player, -18.0, 86.6, 0.0)
-		player.set_aim_yaw_pitch(0.0, 1.0)
-		m.advance(FRAME_DT)
-		await _capture(m, "upper_level")
-		# Ladder top / descent / bottom evidence.
-		var ladder_x: float = -57.6286
-		_teleport(m, player, ladder_x, 86.7, 0.0)
-		m.advance(FRAME_DT)
-		await _capture(m, "ladder_top")
-		m.press_interact()
-		for i in range(55):
-			m.advance(FRAME_DT)
-		await _capture(m, "ladder_down_mid")
-		for i in range(160):
-			m.advance(FRAME_DT)
-		await _capture(m, "ladder_down_end")
-		# Fall into the trench from the parapet top.
-		player.debug_invulnerable = false
-		player.vitals.health = 100.0
-		_teleport(m, player, -18.0, 86.5, 180.0)
-		var shot_air: bool = false
-		for i in range(90):
-			var inp: Dictionary = {"move": Vector2(0.0, 1.0)}
-			if i == 1:
-				inp["jump"] = true
-			m.set_virtual_input(inp)
-			m.advance(FRAME_DT)
-			if i == 22:
-				await _capture(m, "fall_midair")
-			if bool(player.get("grounded")) and i > 5:
-				shot_air = true
-				break
-		m.set_virtual_input({})
-		for i in range(12):
-			m.advance(FRAME_DT)
-		await _capture(m, "fall_landed")
-		# Exposed return fire evidence near the enemy strongpoint.
-		if fire_spot_found:
-			player.vitals.health = 100.0
-			player.vitals.downed = false
-			player.enabled = true
-			player.debug_invulnerable = false
-			player.teleport_to(Vector3(fire_spot.x, fire_spot.y, fire_spot.z), 0.0)
-			for i in range(160):
-				m.advance(FRAME_DT)
-				if float(player.vitals.health) < 82.0 or bool(player.vitals.downed):
-					break
-			await _capture(m, "exposed_return_fire")
-		# Defense hold zone ring/badge evidence.
-		dplayer.debug_invulnerable = true
-		var inside_x: float = bay1_def_pos.x + 8.0
-		var inside_z: float = bay1_def_pos.z
-		dplayer.teleport_to(Vector3(inside_x, field.ground_height(inside_x, inside_z), inside_z), 0.0)
-		dplayer.look_at_world_point(bay1_def_pos + Vector3(0.0, 1.0, 0.0))
-		dm.advance(FRAME_DT)
-		dm.advance(FRAME_DT)
-		await _capture(dm, "defense_hold_zone_inside")
-
-	m.queue_free()
-	dm.queue_free()
-	for _i in range(3):
-		await process_frame
 	_finish()
 
 

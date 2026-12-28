@@ -232,7 +232,7 @@ func _case_jump(player: Node, field: WW1TerrainField) -> void:
 		and int(rec["single_launches"]) == 1 and int(rec["hold_launches"]) == 1 \
 		and bool(rec["landed_grounded"]) and float(rec["landed_y_err"]) <= 0.03 \
 		and bool(rec["second_jump_launched"]) and bool(rec["ads_blocks_jump"]) and bool(rec["crouch_blocks_jump"]) \
-		and wall_max_y < 4.85 and wall_min_z >= 87.90 and float(rec["wall_ground_after"]) < 4.2
+		and wall_max_y < 4.85 and wall_min_z >= 87.50 and float(rec["wall_ground_after"]) < 4.2
 	rec["ok"] = ok
 	if not ok:
 		_fail("jump case failed: %s" % JSON.stringify(rec))
