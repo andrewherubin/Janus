@@ -1057,7 +1057,7 @@ func _weapon_basis(aim: Vector3, up_hint: Vector3) -> Basis:
 	return Basis(x, y, z)
 
 
-func _body_pose(poser: RefCounted, drop: float, lean: float, twist: float, pelvis_yaw: float, head_yaw_extra: float, head_nod: float, protract_l: float = -12.0) -> void:
+func _body_pose(poser: RefCounted, drop: float, lean: float, twist: float, pelvis_yaw: float, head_yaw_extra: float, head_nod: float, protract_l: float = -12.0, protract_r: float = 0.0, shrug_r: float = 0.0, head_tilt: float = 0.0) -> void:
 	poser.reset()
 	poser.add_world_offset("pelvis", Vector3(0.0, -drop, 0.0))
 	poser.rotate_world("pelvis", Vector3.UP, pelvis_yaw)
@@ -1076,6 +1076,12 @@ func _body_pose(poser: RefCounted, drop: float, lean: float, twist: float, pelvi
 	poser.rotate_world("head", Vector3.RIGHT, nod * 0.6)
 	if absf(protract_l) > 0.01:
 		poser.rotate_world("clavicle_l", Vector3.UP, protract_l)
+	if absf(protract_r) > 0.01:
+		poser.rotate_world("clavicle_r", Vector3.UP, protract_r)
+	if absf(shrug_r) > 0.01:
+		poser.rotate_world("clavicle_r", Vector3(0.0, 0.0, 1.0), -shrug_r)
+	if absf(head_tilt) > 0.01:
+		poser.rotate_world("head", Vector3(0.0, 0.0, 1.0), head_tilt)
 
 
 func _legs_pose(poser: RefCounted, left_ankle: Vector3, right_ankle: Vector3, left_yaw: float, right_yaw: float) -> void:
@@ -1198,7 +1204,10 @@ func _pose_rifle(poser: RefCounted, wd: Dictionary, opts: Dictionary) -> Transfo
 	var head_nod: float = float(opts.get("head_nod", 2.0))
 	var head_yaw_extra: float = float(opts.get("head_yaw_extra", 0.0))
 	var protract_l: float = float(opts.get("protract_l", -12.0))
-	_body_pose(poser, drop, lean, twist, pelvis_yaw, head_yaw_extra, head_nod, protract_l)
+	var protract_r: float = float(opts.get("protract_r", 0.0))
+	var shrug_r: float = float(opts.get("shrug_r", 0.0))
+	var head_tilt: float = float(opts.get("head_tilt", 0.0))
+	_body_pose(poser, drop, lean, twist, pelvis_yaw, head_yaw_extra, head_nod, protract_l, protract_r, shrug_r, head_tilt)
 	var lank: Vector3 = opts.get("left_ankle", Vector3(0.17, 0.07, 0.16)) as Vector3
 	var rank: Vector3 = opts.get("right_ankle", Vector3(-0.16, 0.07, -0.08)) as Vector3
 	_legs_pose(poser, lank, rank, float(opts.get("left_yaw", 6.0)), float(opts.get("right_yaw", -20.0)))
@@ -1212,6 +1221,14 @@ func _pose_rifle(poser: RefCounted, wd: Dictionary, opts: Dictionary) -> Transfo
 	var wb: Basis = _weapon_basis(aim, up_hint)
 	var xf: Transform3D = Transform3D(wb, butt_world - wb * (wd["butt"] as Vector3))
 	_solve_arms_for_weapon(poser, wd, xf, opts)
+	if _verbose:
+		var inv_xf: Transform3D = xf.affine_inverse()
+		var head_m: Vector3 = poser.bone_pos("head") as Vector3
+		var head_r: Quaternion = poser.bone_rot("head") as Quaternion
+		var eye_m: Vector3 = head_m + head_r * Vector3(0.0, 0.085, 0.095)
+		var head_l: Vector3 = inv_xf * head_m
+		var eye_l: Vector3 = inv_xf * eye_m
+		print("HEAD_WEAPON %s head=(%.3f,%.3f,%.3f) eye=(%.3f,%.3f,%.3f)" % [poser.tag, head_l.x, head_l.y, head_l.z, eye_l.x, eye_l.y, eye_l.z])
 	return xf
 
 
@@ -1307,11 +1324,12 @@ func _build_characters() -> void:
 	var c_yaw: float = _yaw_to(c_x, c_z, gb_x, gb_z)
 	var b_c: Dictionary = _spawn_soldier("british", c_x, c_z, c_yaw)
 	var xf_c: Transform3D = _pose_rifle(b_c["poser"], wd_smle, {
-		"drop": 0.04, "lean": 6.0, "twist": -30.0, "pelvis_yaw": -8.0, "head_nod": 1.0,
+		"drop": 0.10, "lean": 12.0, "twist": -30.0, "pelvis_yaw": -8.0, "head_nod": 14.0,
 		"left_ankle": Vector3(0.172, 0.07, 0.03), "right_ankle": Vector3(-0.16, 0.07, -0.08),
 		"left_yaw": 0.0, "right_yaw": -10.0,
-		"anchor_bone": "upperarm_r", "butt_offset": Vector3(0.050, 0.030, 0.045),
-		"aim": Vector3(0.0, -0.01, 1.0), "protract_l": -24.0,
+		"anchor_bone": "upperarm_r", "butt_offset": Vector3(0.088, 0.060, 0.040),
+		"aim": Vector3(0.0, -0.01, 1.0), "protract_l": -16.0,
+		"protract_r": 12.0, "shrug_r": 8.0, "head_tilt": 6.0,
 	})
 	_finish_soldier(b_c, "smle_no1_mk3")
 	_attach_weapon(b_c["wrapper"] as Node3D, "smle_no1_mk3", xf_c)
@@ -1338,11 +1356,12 @@ func _build_characters() -> void:
 	var g_yaw_b: float = _yaw_to(gb_x, gb_z, c_x, c_z)
 	var g_b: Dictionary = _spawn_soldier("german", gb_x, gb_z, g_yaw_b)
 	var xf_gb: Transform3D = _pose_rifle(g_b["poser"], wd_g98, {
-		"drop": 0.06, "lean": 7.0, "twist": -29.0, "pelvis_yaw": -8.0, "head_nod": 1.0,
+		"drop": 0.10, "lean": 12.0, "twist": -29.0, "pelvis_yaw": -8.0, "head_nod": 14.0,
 		"left_ankle": Vector3(0.172, 0.07, 0.03), "right_ankle": Vector3(-0.16, 0.07, -0.08),
 		"left_yaw": 0.0, "right_yaw": -10.0,
-		"anchor_bone": "upperarm_r", "butt_offset": Vector3(0.050, 0.030, 0.040),
-		"aim": Vector3(0.0, -0.01, 1.0), "protract_l": -24.0,
+		"anchor_bone": "upperarm_r", "butt_offset": Vector3(0.088, 0.060, 0.040),
+		"aim": Vector3(0.0, -0.01, 1.0), "protract_l": -16.0,
+		"protract_r": 12.0, "shrug_r": 8.0, "head_tilt": 6.0,
 	})
 	_finish_soldier(g_b, "gewehr_98")
 	_attach_weapon(g_b["wrapper"] as Node3D, "gewehr_98", xf_gb)
