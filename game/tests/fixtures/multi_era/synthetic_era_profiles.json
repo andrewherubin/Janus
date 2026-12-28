@@ -122,7 +122,9 @@
           "maps": "res://game/data/eras/test_1918_front/maps.json",
           "missions": "res://game/data/eras/test_1918_front/missions.json",
           "roles": "res://game/data/eras/test_1918_front/roles.json",
-          "identity": "res://game/data/eras/test_1918_front/identity.json"
+          "identity": "res://game/data/eras/test_1918_front/identity.json",
+          "kit": "res://game/tests/fixtures/multi_era/synthetic_kit_test_1918.json",
+          "kit_patterns": "res://game/data/kit_patterns.json"
         },
         "asset_roots": {
           "characters": "res://game/assets/eras/test_1918_front/characters/",
@@ -167,7 +169,8 @@
         "preload": {
           "content": [
             "res://game/data/eras/test_1918_front/era_profile.json",
-            "res://game/data/eras/test_1918_front/weapons.json"
+            "res://game/data/eras/test_1918_front/weapons.json",
+            "res://game/tests/fixtures/multi_era/synthetic_kit_test_1918.json"
           ],
           "shaders": [],
           "audio": [

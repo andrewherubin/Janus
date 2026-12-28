@@ -1,0 +1,808 @@
+{
+  "schema": "janus-era-kit-v1",
+  "era_id": "test_1918_front",
+  "sides": [
+    "north_compact",
+    "south_league"
+  ],
+  "default_side": "north_compact",
+  "tier_labels": {
+    "issue": "Standard",
+    "veteran": "Seasoned",
+    "signature": "Custom"
+  },
+  "balance_policy": {
+    "max_tier_total_gain": 0.2,
+    "max_tier_domain_gain": 1
+  },
+  "black_powder": "siege_only",
+  "supported_patterns": [
+    "line",
+    "marksman",
+    "signaller",
+    "medic",
+    "shield_anchor"
+  ],
+  "pattern_fallbacks": {
+    "heavy": "line"
+  },
+  "pattern_bindings": {
+    "line": {
+      "label": "Frontier Line",
+      "signature": "Steady frontier section",
+      "kits": {
+        "north_compact": {
+          "issue": {
+            "items": [
+              "front_rifle_n",
+              "bayonet",
+              "satchel",
+              "entrenching_tool"
+            ]
+          },
+          "veteran": {
+            "items": [
+              "front_rifle_n",
+              "bayonet",
+              "satchel",
+              "entrenching_tool",
+              "up_recon"
+            ]
+          },
+          "signature": {
+            "items": [
+              "front_rifle_n",
+              "bayonet",
+              "satchel",
+              "entrenching_tool",
+              "up_recon",
+              "up_assault"
+            ]
+          }
+        },
+        "south_league": {
+          "issue": {
+            "items": [
+              "front_rifle_s",
+              "bayonet",
+              "satchel",
+              "entrenching_tool"
+            ]
+          },
+          "veteran": {
+            "items": [
+              "front_rifle_s",
+              "bayonet",
+              "satchel",
+              "entrenching_tool",
+              "up_recon"
+            ]
+          },
+          "signature": {
+            "items": [
+              "front_rifle_s",
+              "bayonet",
+              "satchel",
+              "entrenching_tool",
+              "up_recon",
+              "up_assault"
+            ]
+          }
+        }
+      }
+    },
+    "marksman": {
+      "label": "Cliff Marksman",
+      "signature": "Long watch from the ridge",
+      "kits": {
+        "north_compact": {
+          "issue": {
+            "items": [
+              "long_rifle",
+              "bayonet",
+              "binocular",
+              "satchel"
+            ]
+          },
+          "veteran": {
+            "items": [
+              "long_rifle",
+              "bayonet",
+              "binocular",
+              "satchel",
+              "up_precision"
+            ]
+          },
+          "signature": {
+            "items": [
+              "long_rifle",
+              "bayonet",
+              "binocular",
+              "satchel",
+              "up_precision",
+              "up_recon"
+            ]
+          }
+        },
+        "south_league": {
+          "issue": {
+            "items": [
+              "long_rifle",
+              "bayonet",
+              "binocular",
+              "satchel"
+            ]
+          },
+          "veteran": {
+            "items": [
+              "long_rifle",
+              "bayonet",
+              "binocular",
+              "satchel",
+              "up_precision"
+            ]
+          },
+          "signature": {
+            "items": [
+              "long_rifle",
+              "bayonet",
+              "binocular",
+              "satchel",
+              "up_precision",
+              "up_recon"
+            ]
+          }
+        }
+      }
+    },
+    "signaller": {
+      "label": "Signal Keeper",
+      "signature": "Relays orders from the cliff",
+      "kits": {
+        "north_compact": {
+          "issue": {
+            "items": [
+              "front_rifle_n",
+              "signal_kit",
+              "bayonet",
+              "satchel"
+            ]
+          },
+          "veteran": {
+            "items": [
+              "front_rifle_n",
+              "signal_kit",
+              "bayonet",
+              "satchel",
+              "up_signal"
+            ]
+          },
+          "signature": {
+            "items": [
+              "front_rifle_n",
+              "signal_kit",
+              "bayonet",
+              "satchel",
+              "up_signal",
+              "up_melee"
+            ]
+          }
+        },
+        "south_league": {
+          "issue": {
+            "items": [
+              "front_rifle_s",
+              "signal_kit",
+              "bayonet",
+              "satchel"
+            ]
+          },
+          "veteran": {
+            "items": [
+              "front_rifle_s",
+              "signal_kit",
+              "bayonet",
+              "satchel",
+              "up_signal"
+            ]
+          },
+          "signature": {
+            "items": [
+              "front_rifle_s",
+              "signal_kit",
+              "bayonet",
+              "satchel",
+              "up_signal",
+              "up_melee"
+            ]
+          }
+        }
+      }
+    },
+    "medic": {
+      "label": "Field Healer",
+      "signature": "Brings the wounded home",
+      "kits": {
+        "north_compact": {
+          "issue": {
+            "items": [
+              "front_rifle_n",
+              "aid_roll",
+              "bayonet",
+              "field_cloak"
+            ]
+          },
+          "veteran": {
+            "items": [
+              "front_rifle_n",
+              "aid_roll",
+              "bayonet",
+              "field_cloak",
+              "up_aid"
+            ]
+          },
+          "signature": {
+            "items": [
+              "front_rifle_n",
+              "aid_roll",
+              "bayonet",
+              "field_cloak",
+              "up_aid",
+              "up_supply"
+            ]
+          }
+        },
+        "south_league": {
+          "issue": {
+            "items": [
+              "front_rifle_s",
+              "aid_roll",
+              "bayonet",
+              "field_cloak"
+            ]
+          },
+          "veteran": {
+            "items": [
+              "front_rifle_s",
+              "aid_roll",
+              "bayonet",
+              "field_cloak",
+              "up_aid"
+            ]
+          },
+          "signature": {
+            "items": [
+              "front_rifle_s",
+              "aid_roll",
+              "bayonet",
+              "field_cloak",
+              "up_aid",
+              "up_supply"
+            ]
+          }
+        }
+      }
+    },
+    "shield_anchor": {
+      "label": "Shield Bearer",
+      "signature": "Anchors the board wall",
+      "kits": {
+        "north_compact": {
+          "issue": {
+            "items": [
+              "front_rifle_n",
+              "field_shield",
+              "bayonet",
+              "mail_coat"
+            ]
+          },
+          "veteran": {
+            "items": [
+              "front_rifle_n",
+              "field_shield",
+              "bayonet",
+              "mail_coat",
+              "up_shield"
+            ]
+          },
+          "signature": {
+            "items": [
+              "front_rifle_n",
+              "field_shield",
+              "bayonet",
+              "mail_coat",
+              "up_shield",
+              "up_melee"
+            ]
+          }
+        },
+        "south_league": {
+          "issue": {
+            "items": [
+              "front_rifle_s",
+              "field_shield",
+              "bayonet",
+              "mail_coat"
+            ]
+          },
+          "veteran": {
+            "items": [
+              "front_rifle_s",
+              "field_shield",
+              "bayonet",
+              "mail_coat",
+              "up_shield"
+            ]
+          },
+          "signature": {
+            "items": [
+              "front_rifle_s",
+              "field_shield",
+              "bayonet",
+              "mail_coat",
+              "up_shield",
+              "up_melee"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "items": {
+    "front_rifle_n": {
+      "label": "North Field Arm",
+      "sides": [
+        "north_compact"
+      ],
+      "era_id": "test_1918_front",
+      "kind": "weapon",
+      "slot_role": "main",
+      "capabilities": {
+        "assault": 3,
+        "overwatch": 2,
+        "precision": 2
+      }
+    },
+    "front_rifle_s": {
+      "label": "South Field Arm",
+      "sides": [
+        "south_league"
+      ],
+      "era_id": "test_1918_front",
+      "kind": "weapon",
+      "slot_role": "main",
+      "capabilities": {
+        "assault": 3,
+        "overwatch": 2,
+        "precision": 2
+      }
+    },
+    "long_rifle": {
+      "label": "Heavy Crossbow",
+      "sides": [
+        "north_compact",
+        "south_league"
+      ],
+      "era_id": "test_1918_front",
+      "kind": "weapon",
+      "slot_role": "main",
+      "capabilities": {
+        "precision": 3,
+        "overwatch": 3,
+        "assault": 1
+      }
+    },
+    "bayonet": {
+      "label": "Cliff Bayonet",
+      "sides": [
+        "north_compact",
+        "south_league"
+      ],
+      "era_id": "test_1918_front",
+      "kind": "weapon",
+      "slot_role": "offhand",
+      "capabilities": {
+        "melee": 2
+      }
+    },
+    "field_shield": {
+      "label": "Board Shield",
+      "sides": [
+        "north_compact",
+        "south_league"
+      ],
+      "era_id": "test_1918_front",
+      "kind": "protection",
+      "slot_role": "protection",
+      "capabilities": {
+        "shield": 3,
+        "formation": 2,
+        "melee": 1
+      }
+    },
+    "mail_coat": {
+      "label": "Padded Coat",
+      "sides": [
+        "north_compact",
+        "south_league"
+      ],
+      "era_id": "test_1918_front",
+      "kind": "protection",
+      "slot_role": "protection",
+      "capabilities": {
+        "armor": 3
+      }
+    },
+    "aid_roll": {
+      "label": "Aid Roll",
+      "sides": [
+        "north_compact",
+        "south_league"
+      ],
+      "era_id": "test_1918_front",
+      "kind": "gear",
+      "slot_role": "utility",
+      "capabilities": {
+        "aid": 4
+      }
+    },
+    "signal_kit": {
+      "label": "Signal Kit",
+      "sides": [
+        "north_compact",
+        "south_league"
+      ],
+      "era_id": "test_1918_front",
+      "kind": "gear",
+      "slot_role": "utility",
+      "capabilities": {
+        "signal": 4
+      }
+    },
+    "satchel": {
+      "label": "Cartridge Satchel",
+      "sides": [
+        "north_compact",
+        "south_league"
+      ],
+      "era_id": "test_1918_front",
+      "kind": "gear",
+      "slot_role": "utility",
+      "capabilities": {
+        "supply": 2
+      }
+    },
+    "binocular": {
+      "label": "Spyglass",
+      "sides": [
+        "north_compact",
+        "south_league"
+      ],
+      "era_id": "test_1918_front",
+      "kind": "gear",
+      "slot_role": "utility",
+      "capabilities": {
+        "recon": 3,
+        "stealth": 1
+      }
+    },
+    "field_cloak": {
+      "label": "Field Cloak",
+      "sides": [
+        "north_compact",
+        "south_league"
+      ],
+      "era_id": "test_1918_front",
+      "kind": "gear",
+      "slot_role": "utility",
+      "capabilities": {
+        "stealth": 2
+      }
+    },
+    "entrenching_tool": {
+      "label": "Entrenching Tool",
+      "sides": [
+        "north_compact",
+        "south_league"
+      ],
+      "era_id": "test_1918_front",
+      "kind": "gear",
+      "slot_role": "utility",
+      "capabilities": {
+        "breach": 2
+      }
+    },
+    "up_supply": {
+      "label": "Spare Cartridge Box",
+      "sides": [
+        "north_compact",
+        "south_league"
+      ],
+      "era_id": "test_1918_front",
+      "kind": "upgrade",
+      "slot_role": "upgrade",
+      "capabilities": {
+        "supply": 1
+      }
+    },
+    "up_recon": {
+      "label": "Ridge Sketch",
+      "sides": [
+        "north_compact",
+        "south_league"
+      ],
+      "era_id": "test_1918_front",
+      "kind": "upgrade",
+      "slot_role": "upgrade",
+      "capabilities": {
+        "recon": 1
+      }
+    },
+    "up_precision": {
+      "label": "Match Sights",
+      "sides": [
+        "north_compact",
+        "south_league"
+      ],
+      "era_id": "test_1918_front",
+      "kind": "upgrade",
+      "slot_role": "upgrade",
+      "capabilities": {
+        "precision": 1
+      }
+    },
+    "up_signal": {
+      "label": "Spare Flag",
+      "sides": [
+        "north_compact",
+        "south_league"
+      ],
+      "era_id": "test_1918_front",
+      "kind": "upgrade",
+      "slot_role": "upgrade",
+      "capabilities": {
+        "signal": 1
+      }
+    },
+    "up_aid": {
+      "label": "Extra Lint",
+      "sides": [
+        "north_compact",
+        "south_league"
+      ],
+      "era_id": "test_1918_front",
+      "kind": "upgrade",
+      "slot_role": "upgrade",
+      "capabilities": {
+        "aid": 1
+      }
+    },
+    "up_shield": {
+      "label": "Shield Brace",
+      "sides": [
+        "north_compact",
+        "south_league"
+      ],
+      "era_id": "test_1918_front",
+      "kind": "upgrade",
+      "slot_role": "upgrade",
+      "capabilities": {
+        "shield": 1
+      }
+    },
+    "up_melee": {
+      "label": "Weighted Cudgel",
+      "sides": [
+        "north_compact",
+        "south_league"
+      ],
+      "era_id": "test_1918_front",
+      "kind": "upgrade",
+      "slot_role": "upgrade",
+      "capabilities": {
+        "melee": 1
+      }
+    },
+    "up_assault": {
+      "label": "Grenade Belt",
+      "sides": [
+        "north_compact",
+        "south_league"
+      ],
+      "era_id": "test_1918_front",
+      "kind": "upgrade",
+      "slot_role": "upgrade",
+      "capabilities": {
+        "assault": 1
+      }
+    },
+    "test_bombard": {
+      "label": "Siege Bombard",
+      "sides": [
+        "north_compact",
+        "south_league"
+      ],
+      "era_id": "test_1918_front",
+      "kind": "weapon",
+      "slot_role": "main",
+      "capabilities": {
+        "assault": 5
+      },
+      "firearm": true
+    }
+  },
+  "mod_bindings": {
+    "sight": {
+      "label": "Cliff Zero",
+      "visual": "Chalk marks on the rear sight",
+      "summary": "Precision 15% better."
+    },
+    "grip": {
+      "label": "Padded Grip",
+      "visual": "Cloth wrap on wood and steel",
+      "summary": "Melee 12% and overwatch 6% better."
+    },
+    "load": {
+      "label": "Field Kit Load",
+      "visual": "Padded cartridge box and straps",
+      "summary": "Supply 15% and armor 8% better."
+    },
+    "care": {
+      "label": "Clean Linen",
+      "visual": "Boiled and folded dressings",
+      "summary": "Aid 15% better."
+    },
+    "field": {
+      "label": "Sapper Rig",
+      "visual": "Leather work gloves and spikes",
+      "summary": "Breach 15% and stealth 8% better."
+    },
+    "signal": {
+      "label": "Runner Cord",
+      "visual": "Braided whistle cord",
+      "summary": "Signal 15% better."
+    }
+  },
+  "crew_tasks": [
+    {
+      "id": "hold_lane",
+      "label": "Hold the cliff lane",
+      "caps": [
+        "overwatch",
+        "shield",
+        "formation"
+      ],
+      "threshold": 3,
+      "fast_seconds": 7.0,
+      "generic_seconds": 15.0,
+      "generic_source": "baseline",
+      "optional": false
+    },
+    {
+      "id": "assault_point",
+      "label": "Storm the redoubt",
+      "caps": [
+        "assault",
+        "melee"
+      ],
+      "threshold": 4,
+      "fast_seconds": 9.0,
+      "generic_seconds": 15.0,
+      "generic_source": "baseline",
+      "optional": false
+    },
+    {
+      "id": "pick_target",
+      "label": "Mark the battery",
+      "caps": [
+        "precision",
+        "overwatch"
+      ],
+      "threshold": 3,
+      "fast_seconds": 6.0,
+      "generic_seconds": 17.0,
+      "generic_source": "field_store",
+      "optional": false
+    },
+    {
+      "id": "breach_obstacle",
+      "label": "Spike the gate",
+      "caps": [
+        "breach"
+      ],
+      "threshold": 2,
+      "fast_seconds": 6.0,
+      "generic_seconds": 15.0,
+      "generic_source": "field_store",
+      "optional": false
+    },
+    {
+      "id": "scout_route",
+      "label": "Read the ridge",
+      "caps": [
+        "recon",
+        "stealth"
+      ],
+      "threshold": 3,
+      "fast_seconds": 7.0,
+      "generic_seconds": 17.0,
+      "generic_source": "baseline",
+      "optional": false
+    },
+    {
+      "id": "call_support",
+      "label": "Flag the relay",
+      "caps": [
+        "signal"
+      ],
+      "threshold": 4,
+      "fast_seconds": 5.0,
+      "generic_seconds": 15.0,
+      "generic_source": "prop",
+      "optional": false
+    },
+    {
+      "id": "treat_casualty",
+      "label": "Dress the wounded",
+      "caps": [
+        "aid"
+      ],
+      "threshold": 2,
+      "fast_seconds": 4.0,
+      "generic_seconds": 18.0,
+      "generic_source": "aid_post",
+      "optional": true
+    },
+    {
+      "id": "resupply",
+      "label": "Bring cartridges",
+      "caps": [
+        "supply"
+      ],
+      "threshold": 2,
+      "fast_seconds": 7.0,
+      "generic_seconds": 13.0,
+      "generic_source": "field_store",
+      "optional": false
+    }
+  ],
+  "trait_domains": [
+    "assault",
+    "overwatch",
+    "precision",
+    "breach",
+    "recon",
+    "signal",
+    "aid",
+    "melee",
+    "shield",
+    "formation",
+    "armor",
+    "stealth",
+    "supply"
+  ],
+  "visual_identity": {
+    "north_compact": {
+      "uniform": "Slate field coat and cross-belts",
+      "headgear": "Ridge cap with brass badge",
+      "palette": "slate / ivory",
+      "insignia": "Compact star",
+      "tier_trim": {
+        "issue": "Plain cross-belts",
+        "veteran": "Brass buttons",
+        "signature": "Silver cord"
+      }
+    },
+    "south_league": {
+      "uniform": "Ochre tunic and leather harness",
+      "headgear": "Broad-brimmed iron hat",
+      "palette": "ochre / iron",
+      "insignia": "League chevron",
+      "tier_trim": {
+        "issue": "Plain harness",
+        "veteran": "Bronze buckles",
+        "signature": "Crimson sash"
+      }
+    }
+  }
+}

@@ -18,6 +18,7 @@ from content.loaders import (  # noqa: E402
     ContentError,
     load_all_content,
     load_company_catalogs,
+    load_kit_patterns,
     load_legacy_ww2_content,
 )
 from content.era_profiles import (  # noqa: E402
@@ -29,6 +30,7 @@ from content.era_profiles import (  # noqa: E402
 from content.ww1_validation import (  # noqa: E402
     WW1ContentError,
     load_all_ww1_content,
+    load_ww1_kit,
     validate_ww1_active_orders,
 )
 
@@ -79,17 +81,31 @@ def main() -> int:
             print(f"FAIL multi-era profile validation: {exc}")
             failed = True
     try:
+        patterns = load_kit_patterns()
+        print(
+            "PASS shared kit patterns validation "
+            f"(capabilities={len(patterns['capabilities'])}, "
+            f"mod_families={len(patterns['mod_families'])}, "
+            f"patterns={len(patterns['patterns'])}, "
+            f"crew_tasks={len(patterns['crew_task_templates'])})"
+        )
+    except ContentError as exc:
+        print(f"FAIL shared kit patterns validation: {exc}")
+        failed = True
+    try:
         ww1 = load_all_ww1_content()
         sector = ww1["sector"]
         roles = ww1["roles"]
         missions = ww1["missions"]["missions"]
         identity = ww1["identity"]
+        kit = load_ww1_kit()
         print(
             "PASS ww1 content validation "
             f"(sector={sector['id']}, nodes={len(sector['trench_nodes'])}, "
             f"wires={len(sector['wire_belts'])}, roles={len(roles['roles'])}, "
             f"weapons={len(roles['weapon_actions'])}, missions={len(missions)}, "
-            f"origins={len(identity['origins'])})"
+            f"origins={len(identity['origins'])}, kit_patterns={len(kit['supported_patterns'])}, "
+            f"kit_items={len(kit['items'])}, crew_tasks={len(kit['crew_tasks'])})"
         )
     except WW1ContentError as exc:
         print(f"FAIL ww1 content validation: {exc}")

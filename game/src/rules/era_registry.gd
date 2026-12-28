@@ -200,6 +200,8 @@ static func _fallback_profile_data() -> Dictionary:
 				"missions": "res://game/data/fallback/missions.json",
 				"roles": "res://game/data/fallback/roles.json",
 				"identity": "res://game/data/fallback/identity.json",
+				"kit": "res://game/data/fallback/kit.json",
+				"kit_patterns": "res://game/data/kit_patterns.json",
 			},
 			"asset_roots": {
 				"characters": "res://game/assets/fallback/characters/",
@@ -390,6 +392,17 @@ func content_path(key: String, era_id: String = "") -> String:
 	return era_profile.catalog_path(key)
 
 
+func kit_manifest_path(era_id: String = "") -> String:
+	return content_path("kit", era_id)
+
+
+func kit_patterns_path(era_id: String = "") -> String:
+	var era_profile := profile(era_id)
+	if era_profile == null:
+		return ""
+	return era_profile.kit_patterns_path()
+
+
 func asset_root(key: String, era_id: String = "") -> String:
 	var era_profile := profile(era_id)
 	if era_profile == null:
@@ -559,6 +572,8 @@ func build_loading_plan(mission_def: Dictionary = {}, contract: Variant = null, 
 		"title": era_profile.loading_title(),
 		"era_badge": str(era_profile.theme().get("era_badge", "")),
 		"audio_bed": str(era_profile.audio().get("ambience_bed", "")),
+		"kit_manifest": era_profile.kit_manifest_path(),
+		"kit_patterns": era_profile.kit_patterns_path(),
 		"units": units,
 	}
 

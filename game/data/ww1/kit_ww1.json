@@ -1,0 +1,1207 @@
+{
+  "schema": "janus-era-kit-v1",
+  "era_id": "ww1",
+  "sides": [
+    "british_commonwealth",
+    "german_empire"
+  ],
+  "default_side": "british_commonwealth",
+  "tier_labels": {
+    "issue": "Issue",
+    "veteran": "Veteran",
+    "signature": "Signature"
+  },
+  "balance_policy": {
+    "max_tier_total_gain": 0.2,
+    "max_tier_domain_gain": 1
+  },
+  "black_powder": "issue",
+  "supported_patterns": [
+    "line",
+    "marksman",
+    "heavy",
+    "skirmisher",
+    "sapper",
+    "signaller",
+    "medic",
+    "duelist"
+  ],
+  "pattern_fallbacks": {},
+  "pattern_bindings": {
+    "line": {
+      "label": "Line Rifleman",
+      "signature": "Reliable line section",
+      "kits": {
+        "british_commonwealth": {
+          "issue": {
+            "items": [
+              "smle_no1_mk3",
+              "pattern_1907_bayonet",
+              "mills_no5",
+              "wire_cutters"
+            ]
+          },
+          "veteran": {
+            "items": [
+              "smle_no1_mk3",
+              "pattern_1907_bayonet",
+              "mills_no5",
+              "wire_cutters",
+              "bandolier"
+            ]
+          },
+          "signature": {
+            "items": [
+              "smle_no1_mk3",
+              "pattern_1907_bayonet",
+              "mills_no5",
+              "wire_cutters",
+              "bandolier",
+              "section_map"
+            ]
+          }
+        },
+        "german_empire": {
+          "issue": {
+            "items": [
+              "gewehr_98",
+              "trench_club",
+              "stielhandgranate_m1917",
+              "wire_cutters"
+            ]
+          },
+          "veteran": {
+            "items": [
+              "gewehr_98",
+              "trench_club",
+              "stielhandgranate_m1917",
+              "wire_cutters",
+              "bandolier"
+            ]
+          },
+          "signature": {
+            "items": [
+              "gewehr_98",
+              "trench_club",
+              "stielhandgranate_m1917",
+              "wire_cutters",
+              "bandolier",
+              "section_map"
+            ]
+          }
+        }
+      }
+    },
+    "marksman": {
+      "label": "Trench Marksman",
+      "signature": "Long-range overwatch",
+      "kits": {
+        "british_commonwealth": {
+          "issue": {
+            "items": [
+              "smle_no1_mk3",
+              "webley_mk6",
+              "binoculars",
+              "scrim"
+            ]
+          },
+          "veteran": {
+            "items": [
+              "smle_no1_mk3",
+              "webley_mk6",
+              "binoculars",
+              "scrim",
+              "match_grade_ammo"
+            ]
+          },
+          "signature": {
+            "items": [
+              "smle_no1_mk3",
+              "webley_mk6",
+              "binoculars",
+              "scrim",
+              "match_grade_ammo",
+              "spotting_scope"
+            ]
+          }
+        },
+        "german_empire": {
+          "issue": {
+            "items": [
+              "gewehr_98",
+              "luger_p08",
+              "binoculars",
+              "scrim"
+            ]
+          },
+          "veteran": {
+            "items": [
+              "gewehr_98",
+              "luger_p08",
+              "binoculars",
+              "scrim",
+              "match_grade_ammo"
+            ]
+          },
+          "signature": {
+            "items": [
+              "gewehr_98",
+              "luger_p08",
+              "binoculars",
+              "scrim",
+              "match_grade_ammo",
+              "spotting_scope"
+            ]
+          }
+        }
+      }
+    },
+    "heavy": {
+      "label": "Machine Gunner",
+      "signature": "Lane anchor",
+      "kits": {
+        "british_commonwealth": {
+          "issue": {
+            "items": [
+              "lewis_gun",
+              "webley_mk6",
+              "ammo_satchel",
+              "wire_cutters"
+            ]
+          },
+          "veteran": {
+            "items": [
+              "lewis_gun",
+              "webley_mk6",
+              "ammo_satchel",
+              "wire_cutters",
+              "spare_parts"
+            ]
+          },
+          "signature": {
+            "items": [
+              "lewis_gun",
+              "webley_mk6",
+              "ammo_satchel",
+              "wire_cutters",
+              "spare_parts",
+              "signal_lamps"
+            ]
+          }
+        },
+        "german_empire": {
+          "issue": {
+            "items": [
+              "mg08_15",
+              "luger_p08",
+              "ammo_satchel",
+              "wire_cutters"
+            ]
+          },
+          "veteran": {
+            "items": [
+              "mg08_15",
+              "luger_p08",
+              "ammo_satchel",
+              "wire_cutters",
+              "spare_parts"
+            ]
+          },
+          "signature": {
+            "items": [
+              "mg08_15",
+              "luger_p08",
+              "ammo_satchel",
+              "wire_cutters",
+              "spare_parts",
+              "signal_lamps"
+            ]
+          }
+        }
+      }
+    },
+    "skirmisher": {
+      "label": "Scout",
+      "signature": "Eyes forward",
+      "kits": {
+        "british_commonwealth": {
+          "issue": {
+            "items": [
+              "smle_no1_mk3",
+              "webley_mk6",
+              "binoculars",
+              "smoke_bomb"
+            ]
+          },
+          "veteran": {
+            "items": [
+              "smle_no1_mk3",
+              "webley_mk6",
+              "binoculars",
+              "smoke_bomb",
+              "compass"
+            ]
+          },
+          "signature": {
+            "items": [
+              "smle_no1_mk3",
+              "webley_mk6",
+              "binoculars",
+              "smoke_bomb",
+              "compass",
+              "whistle"
+            ]
+          }
+        },
+        "german_empire": {
+          "issue": {
+            "items": [
+              "gewehr_98",
+              "luger_p08",
+              "binoculars",
+              "smoke_bomb"
+            ]
+          },
+          "veteran": {
+            "items": [
+              "gewehr_98",
+              "luger_p08",
+              "binoculars",
+              "smoke_bomb",
+              "compass"
+            ]
+          },
+          "signature": {
+            "items": [
+              "gewehr_98",
+              "luger_p08",
+              "binoculars",
+              "smoke_bomb",
+              "compass",
+              "whistle"
+            ]
+          }
+        }
+      }
+    },
+    "sapper": {
+      "label": "Trench Bomber",
+      "signature": "Opens the wire",
+      "kits": {
+        "british_commonwealth": {
+          "issue": {
+            "items": [
+              "smle_no1_mk3",
+              "mills_no5",
+              "wire_cutters",
+              "demolition_satchel"
+            ]
+          },
+          "veteran": {
+            "items": [
+              "smle_no1_mk3",
+              "mills_no5",
+              "wire_cutters",
+              "demolition_satchel",
+              "extra_charges"
+            ]
+          },
+          "signature": {
+            "items": [
+              "smle_no1_mk3",
+              "mills_no5",
+              "wire_cutters",
+              "demolition_satchel",
+              "extra_charges",
+              "tunnellers_map"
+            ]
+          }
+        },
+        "german_empire": {
+          "issue": {
+            "items": [
+              "gewehr_98",
+              "stielhandgranate_m1917",
+              "wire_cutters",
+              "demolition_satchel"
+            ]
+          },
+          "veteran": {
+            "items": [
+              "gewehr_98",
+              "stielhandgranate_m1917",
+              "wire_cutters",
+              "demolition_satchel",
+              "extra_charges"
+            ]
+          },
+          "signature": {
+            "items": [
+              "gewehr_98",
+              "stielhandgranate_m1917",
+              "wire_cutters",
+              "demolition_satchel",
+              "extra_charges",
+              "tunnellers_map"
+            ]
+          }
+        }
+      }
+    },
+    "signaller": {
+      "label": "Signaller",
+      "signature": "Calls support",
+      "kits": {
+        "british_commonwealth": {
+          "issue": {
+            "items": [
+              "smle_no1_mk3",
+              "webley_mk6",
+              "field_telephone",
+              "smoke_bomb"
+            ]
+          },
+          "veteran": {
+            "items": [
+              "smle_no1_mk3",
+              "webley_mk6",
+              "field_telephone",
+              "smoke_bomb",
+              "signal_flags"
+            ]
+          },
+          "signature": {
+            "items": [
+              "smle_no1_mk3",
+              "webley_mk6",
+              "field_telephone",
+              "smoke_bomb",
+              "signal_flags",
+              "spare_wire"
+            ]
+          }
+        },
+        "german_empire": {
+          "issue": {
+            "items": [
+              "gewehr_98",
+              "luger_p08",
+              "field_telephone",
+              "smoke_bomb"
+            ]
+          },
+          "veteran": {
+            "items": [
+              "gewehr_98",
+              "luger_p08",
+              "field_telephone",
+              "smoke_bomb",
+              "signal_flags"
+            ]
+          },
+          "signature": {
+            "items": [
+              "gewehr_98",
+              "luger_p08",
+              "field_telephone",
+              "smoke_bomb",
+              "signal_flags",
+              "spare_wire"
+            ]
+          }
+        }
+      }
+    },
+    "medic": {
+      "label": "Stretcher-Bearer",
+      "signature": "Brings them home",
+      "kits": {
+        "british_commonwealth": {
+          "issue": {
+            "items": [
+              "smle_no1_mk3",
+              "webley_mk6",
+              "first_aid_satchel",
+              "smoke_bomb"
+            ]
+          },
+          "veteran": {
+            "items": [
+              "smle_no1_mk3",
+              "webley_mk6",
+              "first_aid_satchel",
+              "smoke_bomb",
+              "extra_dressings"
+            ]
+          },
+          "signature": {
+            "items": [
+              "smle_no1_mk3",
+              "webley_mk6",
+              "first_aid_satchel",
+              "smoke_bomb",
+              "extra_dressings",
+              "stretcher_sling"
+            ]
+          }
+        },
+        "german_empire": {
+          "issue": {
+            "items": [
+              "gewehr_98",
+              "luger_p08",
+              "first_aid_satchel",
+              "smoke_bomb"
+            ]
+          },
+          "veteran": {
+            "items": [
+              "gewehr_98",
+              "luger_p08",
+              "first_aid_satchel",
+              "smoke_bomb",
+              "extra_dressings"
+            ]
+          },
+          "signature": {
+            "items": [
+              "gewehr_98",
+              "luger_p08",
+              "first_aid_satchel",
+              "smoke_bomb",
+              "extra_dressings",
+              "stretcher_sling"
+            ]
+          }
+        }
+      }
+    },
+    "duelist": {
+      "label": "Trench Raider",
+      "signature": "Trench shock",
+      "kits": {
+        "british_commonwealth": {
+          "issue": {
+            "items": [
+              "trench_club_knife",
+              "webley_mk6",
+              "mills_no5",
+              "smoke_bomb"
+            ]
+          },
+          "veteran": {
+            "items": [
+              "trench_club_knife",
+              "webley_mk6",
+              "mills_no5",
+              "smoke_bomb",
+              "knuckle_duster"
+            ]
+          },
+          "signature": {
+            "items": [
+              "trench_club_knife",
+              "webley_mk6",
+              "mills_no5",
+              "smoke_bomb",
+              "knuckle_duster",
+              "raid_smoke"
+            ]
+          }
+        },
+        "german_empire": {
+          "issue": {
+            "items": [
+              "trench_club_knife",
+              "luger_p08",
+              "stielhandgranate_m1917",
+              "smoke_bomb"
+            ]
+          },
+          "veteran": {
+            "items": [
+              "trench_club_knife",
+              "luger_p08",
+              "stielhandgranate_m1917",
+              "smoke_bomb",
+              "knuckle_duster"
+            ]
+          },
+          "signature": {
+            "items": [
+              "trench_club_knife",
+              "luger_p08",
+              "stielhandgranate_m1917",
+              "smoke_bomb",
+              "knuckle_duster",
+              "raid_smoke"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "items": {
+    "smle_no1_mk3": {
+      "label": "SMLE No.1 MkIII",
+      "sides": [
+        "british_commonwealth"
+      ],
+      "era_id": "ww1",
+      "kind": "weapon",
+      "slot_role": "main",
+      "weapon_id": "smle_no1_mk3",
+      "asset_ref": "res://game/assets/ww1/weapons/smle_no1_mk3/",
+      "firearm": true,
+      "capabilities": {
+        "assault": 3,
+        "overwatch": 3,
+        "precision": 2
+      }
+    },
+    "gewehr_98": {
+      "label": "Gewehr 98",
+      "sides": [
+        "german_empire"
+      ],
+      "era_id": "ww1",
+      "kind": "weapon",
+      "slot_role": "main",
+      "weapon_id": "gewehr_98",
+      "asset_ref": "res://game/assets/ww1/weapons/gewehr_98/",
+      "firearm": true,
+      "capabilities": {
+        "assault": 3,
+        "overwatch": 3,
+        "precision": 2
+      }
+    },
+    "pattern_1907_bayonet": {
+      "label": "Pattern 1907 Bayonet",
+      "sides": [
+        "british_commonwealth"
+      ],
+      "era_id": "ww1",
+      "kind": "weapon",
+      "slot_role": "offhand",
+      "weapon_id": "pattern_1907_bayonet",
+      "capabilities": {
+        "melee": 2
+      }
+    },
+    "trench_club": {
+      "label": "Trench Club",
+      "sides": [
+        "german_empire"
+      ],
+      "era_id": "ww1",
+      "kind": "weapon",
+      "slot_role": "offhand",
+      "weapon_id": "trench_club",
+      "capabilities": {
+        "melee": 2
+      }
+    },
+    "webley_mk6": {
+      "label": "Webley Mk VI",
+      "sides": [
+        "british_commonwealth"
+      ],
+      "era_id": "ww1",
+      "kind": "weapon",
+      "slot_role": "offhand",
+      "weapon_id": "webley_mk6",
+      "firearm": true,
+      "capabilities": {
+        "assault": 1,
+        "melee": 1
+      }
+    },
+    "luger_p08": {
+      "label": "Luger P08",
+      "sides": [
+        "german_empire"
+      ],
+      "era_id": "ww1",
+      "kind": "weapon",
+      "slot_role": "offhand",
+      "weapon_id": "luger_p08",
+      "firearm": true,
+      "capabilities": {
+        "assault": 1,
+        "melee": 1
+      }
+    },
+    "lewis_gun": {
+      "label": "Lewis Gun",
+      "sides": [
+        "british_commonwealth"
+      ],
+      "era_id": "ww1",
+      "kind": "weapon",
+      "slot_role": "main",
+      "weapon_id": "lewis_gun",
+      "firearm": true,
+      "capabilities": {
+        "overwatch": 4,
+        "assault": 2
+      }
+    },
+    "mg08_15": {
+      "label": "MG08/15",
+      "sides": [
+        "german_empire"
+      ],
+      "era_id": "ww1",
+      "kind": "weapon",
+      "slot_role": "main",
+      "weapon_id": "mg08_15",
+      "firearm": true,
+      "capabilities": {
+        "overwatch": 4,
+        "assault": 2
+      }
+    },
+    "mills_no5": {
+      "label": "Mills No.5",
+      "sides": [
+        "british_commonwealth"
+      ],
+      "era_id": "ww1",
+      "kind": "weapon",
+      "slot_role": "utility",
+      "weapon_id": "mills_no5",
+      "asset_ref": "res://game/assets/ww1/weapons/mills_no5/",
+      "capabilities": {
+        "assault": 2,
+        "breach": 1
+      }
+    },
+    "stielhandgranate_m1917": {
+      "label": "Stielhandgranate M1917",
+      "sides": [
+        "german_empire"
+      ],
+      "era_id": "ww1",
+      "kind": "weapon",
+      "slot_role": "utility",
+      "weapon_id": "stielhandgranate_m1917",
+      "capabilities": {
+        "assault": 2,
+        "breach": 1
+      }
+    },
+    "trench_club_knife": {
+      "label": "Trench Club & Knife",
+      "sides": [
+        "british_commonwealth",
+        "german_empire"
+      ],
+      "era_id": "ww1",
+      "kind": "weapon",
+      "slot_role": "main",
+      "weapon_id": "trench_club",
+      "capabilities": {
+        "melee": 3,
+        "assault": 1
+      }
+    },
+    "ammo_satchel": {
+      "label": "Ammo Satchel",
+      "sides": [
+        "british_commonwealth",
+        "german_empire"
+      ],
+      "era_id": "ww1",
+      "kind": "gear",
+      "slot_role": "utility",
+      "capabilities": {
+        "supply": 2
+      }
+    },
+    "binoculars": {
+      "label": "Binoculars",
+      "sides": [
+        "british_commonwealth",
+        "german_empire"
+      ],
+      "era_id": "ww1",
+      "kind": "gear",
+      "slot_role": "utility",
+      "capabilities": {
+        "recon": 3
+      }
+    },
+    "scrim": {
+      "label": "Scrim Veil",
+      "sides": [
+        "british_commonwealth",
+        "german_empire"
+      ],
+      "era_id": "ww1",
+      "kind": "gear",
+      "slot_role": "utility",
+      "capabilities": {
+        "stealth": 2
+      }
+    },
+    "field_telephone": {
+      "label": "Field Telephone",
+      "sides": [
+        "british_commonwealth",
+        "german_empire"
+      ],
+      "era_id": "ww1",
+      "kind": "gear",
+      "slot_role": "utility",
+      "capabilities": {
+        "signal": 4
+      }
+    },
+    "smoke_bomb": {
+      "label": "Smoke Bombs",
+      "sides": [
+        "british_commonwealth",
+        "german_empire"
+      ],
+      "era_id": "ww1",
+      "kind": "gear",
+      "slot_role": "utility",
+      "capabilities": {
+        "stealth": 2
+      }
+    },
+    "wire_cutters": {
+      "label": "Wire Cutters",
+      "sides": [
+        "british_commonwealth",
+        "german_empire"
+      ],
+      "era_id": "ww1",
+      "kind": "gear",
+      "slot_role": "utility",
+      "capabilities": {
+        "breach": 2
+      }
+    },
+    "demolition_satchel": {
+      "label": "Demolition Satchel",
+      "sides": [
+        "british_commonwealth",
+        "german_empire"
+      ],
+      "era_id": "ww1",
+      "kind": "gear",
+      "slot_role": "utility",
+      "capabilities": {
+        "breach": 3,
+        "assault": 1
+      }
+    },
+    "first_aid_satchel": {
+      "label": "First Aid Satchel",
+      "sides": [
+        "british_commonwealth",
+        "german_empire"
+      ],
+      "era_id": "ww1",
+      "kind": "gear",
+      "slot_role": "utility",
+      "capabilities": {
+        "aid": 4
+      }
+    },
+    "bandolier": {
+      "label": "Bandolier",
+      "sides": [
+        "british_commonwealth",
+        "german_empire"
+      ],
+      "era_id": "ww1",
+      "kind": "upgrade",
+      "slot_role": "upgrade",
+      "capabilities": {
+        "supply": 1
+      }
+    },
+    "section_map": {
+      "label": "Section Map",
+      "sides": [
+        "british_commonwealth",
+        "german_empire"
+      ],
+      "era_id": "ww1",
+      "kind": "upgrade",
+      "slot_role": "upgrade",
+      "capabilities": {
+        "recon": 1
+      }
+    },
+    "match_grade_ammo": {
+      "label": "Match-Grade Ammo",
+      "sides": [
+        "british_commonwealth",
+        "german_empire"
+      ],
+      "era_id": "ww1",
+      "kind": "upgrade",
+      "slot_role": "upgrade",
+      "capabilities": {
+        "precision": 1
+      }
+    },
+    "spotting_scope": {
+      "label": "Spotting Scope",
+      "sides": [
+        "british_commonwealth",
+        "german_empire"
+      ],
+      "era_id": "ww1",
+      "kind": "upgrade",
+      "slot_role": "upgrade",
+      "capabilities": {
+        "recon": 1
+      }
+    },
+    "spare_parts": {
+      "label": "Spare Parts",
+      "sides": [
+        "british_commonwealth",
+        "german_empire"
+      ],
+      "era_id": "ww1",
+      "kind": "upgrade",
+      "slot_role": "upgrade",
+      "capabilities": {
+        "supply": 1
+      }
+    },
+    "signal_lamps": {
+      "label": "Signal Lamps",
+      "sides": [
+        "british_commonwealth",
+        "german_empire"
+      ],
+      "era_id": "ww1",
+      "kind": "upgrade",
+      "slot_role": "upgrade",
+      "capabilities": {
+        "signal": 1
+      }
+    },
+    "compass": {
+      "label": "Compass",
+      "sides": [
+        "british_commonwealth",
+        "german_empire"
+      ],
+      "era_id": "ww1",
+      "kind": "upgrade",
+      "slot_role": "upgrade",
+      "capabilities": {
+        "recon": 1
+      }
+    },
+    "whistle": {
+      "label": "Whistle",
+      "sides": [
+        "british_commonwealth",
+        "german_empire"
+      ],
+      "era_id": "ww1",
+      "kind": "upgrade",
+      "slot_role": "upgrade",
+      "capabilities": {
+        "signal": 1
+      }
+    },
+    "extra_charges": {
+      "label": "Extra Charges",
+      "sides": [
+        "british_commonwealth",
+        "german_empire"
+      ],
+      "era_id": "ww1",
+      "kind": "upgrade",
+      "slot_role": "upgrade",
+      "capabilities": {
+        "breach": 1
+      }
+    },
+    "tunnellers_map": {
+      "label": "Tunneller's Map",
+      "sides": [
+        "british_commonwealth",
+        "german_empire"
+      ],
+      "era_id": "ww1",
+      "kind": "upgrade",
+      "slot_role": "upgrade",
+      "capabilities": {
+        "recon": 1
+      }
+    },
+    "signal_flags": {
+      "label": "Signal Flags",
+      "sides": [
+        "british_commonwealth",
+        "german_empire"
+      ],
+      "era_id": "ww1",
+      "kind": "upgrade",
+      "slot_role": "upgrade",
+      "capabilities": {
+        "signal": 1
+      }
+    },
+    "spare_wire": {
+      "label": "Spare Wire",
+      "sides": [
+        "british_commonwealth",
+        "german_empire"
+      ],
+      "era_id": "ww1",
+      "kind": "upgrade",
+      "slot_role": "upgrade",
+      "capabilities": {
+        "supply": 1
+      }
+    },
+    "extra_dressings": {
+      "label": "Extra Dressings",
+      "sides": [
+        "british_commonwealth",
+        "german_empire"
+      ],
+      "era_id": "ww1",
+      "kind": "upgrade",
+      "slot_role": "upgrade",
+      "capabilities": {
+        "aid": 1
+      }
+    },
+    "stretcher_sling": {
+      "label": "Stretcher Sling",
+      "sides": [
+        "british_commonwealth",
+        "german_empire"
+      ],
+      "era_id": "ww1",
+      "kind": "upgrade",
+      "slot_role": "upgrade",
+      "capabilities": {
+        "supply": 1
+      }
+    },
+    "knuckle_duster": {
+      "label": "Knuckle Duster",
+      "sides": [
+        "british_commonwealth",
+        "german_empire"
+      ],
+      "era_id": "ww1",
+      "kind": "upgrade",
+      "slot_role": "upgrade",
+      "capabilities": {
+        "melee": 1
+      }
+    },
+    "raid_smoke": {
+      "label": "Raid Smoke",
+      "sides": [
+        "british_commonwealth",
+        "german_empire"
+      ],
+      "era_id": "ww1",
+      "kind": "upgrade",
+      "slot_role": "upgrade",
+      "capabilities": {
+        "stealth": 1
+      }
+    },
+    "flare_pistol": {
+      "label": "Signal Flares",
+      "sides": [
+        "british_commonwealth",
+        "german_empire"
+      ],
+      "era_id": "ww1",
+      "kind": "gear",
+      "slot_role": "utility",
+      "capabilities": {
+        "signal": 2
+      }
+    }
+  },
+  "mod_bindings": {
+    "sight": {
+      "label": "Sighting",
+      "visual": "Rifle sight hood and zeroed range drum",
+      "summary": "Precision 15% better."
+    },
+    "grip": {
+      "label": "Wrapped Grip",
+      "visual": "Cloth-wrapped stock and wrist strap",
+      "summary": "Melee 12% and overwatch 6% better."
+    },
+    "load": {
+      "label": "Extra Pouches",
+      "visual": "Second bandolier and haversack lashing",
+      "summary": "Supply 15% and armor 8% better."
+    },
+    "care": {
+      "label": "Field Dressing",
+      "visual": "Additional shell dressing and clean wallet",
+      "summary": "Aid 15% better."
+    },
+    "field": {
+      "label": "Wire Gloves",
+      "visual": "Leather work gloves and wire reel",
+      "summary": "Breach 15% and stealth 8% better."
+    },
+    "signal": {
+      "label": "Signal Whistle",
+      "visual": "Trench whistle on a lanyard",
+      "summary": "Signal 15% better."
+    }
+  },
+  "crew_tasks": [
+    {
+      "id": "hold_lane",
+      "label": "Hold a lane / overwatch",
+      "caps": [
+        "overwatch",
+        "shield",
+        "formation"
+      ],
+      "threshold": 3,
+      "fast_seconds": 6.0,
+      "generic_seconds": 14.0,
+      "generic_source": "baseline",
+      "optional": false
+    },
+    {
+      "id": "assault_point",
+      "label": "Clear / assault a trench node",
+      "caps": [
+        "assault",
+        "melee"
+      ],
+      "threshold": 4,
+      "fast_seconds": 8.0,
+      "generic_seconds": 14.0,
+      "generic_source": "baseline",
+      "optional": false
+    },
+    {
+      "id": "pick_target",
+      "label": "Pick the MG / sentry",
+      "caps": [
+        "precision",
+        "overwatch"
+      ],
+      "threshold": 3,
+      "fast_seconds": 5.0,
+      "generic_seconds": 16.0,
+      "generic_source": "field_store",
+      "optional": false
+    },
+    {
+      "id": "breach_obstacle",
+      "label": "Cut wire / bomb dugout",
+      "caps": [
+        "breach"
+      ],
+      "threshold": 3,
+      "fast_seconds": 5.0,
+      "generic_seconds": 14.0,
+      "generic_source": "field_store",
+      "optional": false
+    },
+    {
+      "id": "scout_route",
+      "label": "Recon / mark route",
+      "caps": [
+        "recon",
+        "stealth"
+      ],
+      "threshold": 3,
+      "fast_seconds": 6.0,
+      "generic_seconds": 16.0,
+      "generic_source": "baseline",
+      "optional": false
+    },
+    {
+      "id": "call_support",
+      "label": "Call fire / report",
+      "caps": [
+        "signal"
+      ],
+      "threshold": 4,
+      "fast_seconds": 4.0,
+      "generic_seconds": 14.0,
+      "generic_source": "prop",
+      "optional": false
+    },
+    {
+      "id": "treat_casualty",
+      "label": "Revive / treat casualty",
+      "caps": [
+        "aid"
+      ],
+      "threshold": 2,
+      "fast_seconds": 4.0,
+      "generic_seconds": 18.0,
+      "generic_source": "aid_post",
+      "optional": true
+    },
+    {
+      "id": "resupply",
+      "label": "Resupply ammunition",
+      "caps": [
+        "supply"
+      ],
+      "threshold": 2,
+      "fast_seconds": 6.0,
+      "generic_seconds": 12.0,
+      "generic_source": "field_store",
+      "optional": false
+    }
+  ],
+  "trait_domains": [
+    "assault",
+    "overwatch",
+    "precision",
+    "breach",
+    "recon",
+    "signal",
+    "aid",
+    "melee",
+    "stealth",
+    "supply"
+  ],
+  "visual_identity": {
+    "british_commonwealth": {
+      "uniform": "Khaki 1902 service dress",
+      "headgear": "Brodie Mk I with scrim net",
+      "palette": "khaki / olive",
+      "insignia": "Divisional patch",
+      "tier_trim": {
+        "issue": "Standard webbing and issue straps",
+        "veteran": "Brass buttons and veteran stripes",
+        "signature": "Officer's tie and brass trim"
+      }
+    },
+    "german_empire": {
+      "uniform": "Feldgrau M1910/15 tunic",
+      "headgear": "Stahlhelm M1916",
+      "palette": "feldgrau / steel",
+      "insignia": "Regimental cockade",
+      "tier_trim": {
+        "issue": "Standard leather and issue straps",
+        "veteran": "NCO braid and veteran chevrons",
+        "signature": "Officer's cord and brass trim"
+      }
+    }
+  }
+}

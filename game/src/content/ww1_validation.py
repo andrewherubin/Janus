@@ -81,6 +81,200 @@ TIME_OF_DAY = ("dawn", "day", "dusk", "night")
 WEATHER = ("overcast", "mist", "rain", "mud_rain")
 REQUIRED_NODE_ROLES = ("front_line", "rear_staging", "front_bay_1", "front_bay_2", "front_strongpoint")
 
+KIT_SCHEMA = "janus-era-kit-v1"
+KIT_PATTERNS_SCHEMA = "janus-kit-patterns-v1"
+KIT_PATTERNS_PATH = DATA_DIR.parent / "kit_patterns.json"
+KIT_CAPABILITY_IDS = (
+    "assault",
+    "overwatch",
+    "precision",
+    "breach",
+    "recon",
+    "signal",
+    "aid",
+    "melee",
+    "reach",
+    "shield",
+    "formation",
+    "armor",
+    "stealth",
+    "supply",
+)
+KIT_MOD_FAMILY_IDS = ("sight", "grip", "load", "care", "field", "signal")
+KIT_PATTERN_IDS = (
+    "line",
+    "marksman",
+    "heavy",
+    "skirmisher",
+    "sapper",
+    "signaller",
+    "medic",
+    "shield_anchor",
+    "reach",
+    "duelist",
+)
+KIT_WW1_PATTERNS = (
+    "line",
+    "marksman",
+    "heavy",
+    "skirmisher",
+    "sapper",
+    "signaller",
+    "medic",
+    "duelist",
+)
+KIT_CREW_TASK_IDS = (
+    "hold_lane",
+    "assault_point",
+    "pick_target",
+    "breach_obstacle",
+    "scout_route",
+    "call_support",
+    "treat_casualty",
+    "break_formation",
+    "resupply",
+)
+KIT_WW1_CREW_TASKS = (
+    "hold_lane",
+    "assault_point",
+    "pick_target",
+    "breach_obstacle",
+    "scout_route",
+    "call_support",
+    "treat_casualty",
+    "resupply",
+)
+KIT_TIERS = ("issue", "veteran", "signature")
+KIT_GENERIC_SOURCES = ("baseline", "field_store", "prop", "aid_post")
+KIT_BLACK_POWDER_POLICIES = ("none", "siege_only", "issue")
+KIT_ITEM_KINDS = ("weapon", "gear", "upgrade", "protection")
+KIT_SLOT_ROLES = ("main", "offhand", "protection", "utility", "upgrade")
+KIT_MANIFEST_FIELDS = (
+    "schema",
+    "era_id",
+    "sides",
+    "default_side",
+    "tier_labels",
+    "balance_policy",
+    "black_powder",
+    "supported_patterns",
+    "pattern_fallbacks",
+    "pattern_bindings",
+    "items",
+    "mod_bindings",
+    "crew_tasks",
+    "trait_domains",
+    "visual_identity",
+)
+SHARED_TRAIT_DOMAINS = {
+    "steady_nerves": ("overwatch", "precision"),
+    "keen_eye": ("precision", "recon"),
+    "strong_back": ("armor", "supply"),
+    "quick_hands": ("melee", "supply"),
+    "iron_gut": ("formation", "overwatch", "shield"),
+    "field_wise": ("breach", "recon", "stealth"),
+    "gentle_hands": ("aid",),
+    "stretcher_bearer": ("aid",),
+    "swift_step": ("assault", "stealth"),
+    "short_sighted": ("precision", "recon"),
+    "hard_of_hearing": ("recon", "signal"),
+    "game_leg": ("assault", "stealth"),
+    "by_the_book": ("assault", "overwatch"),
+    "green": ("formation", "overwatch"),
+    "shaky_hands": ("melee", "precision"),
+    "loud_footed": ("recon", "stealth"),
+}
+DEED_IDS = (
+    "took_strongpoint",
+    "bombed_dugout",
+    "held_the_line",
+    "repelled_the_wave",
+    "stopped_the_patrol",
+    "recovered_orders",
+    "reported_lanes",
+    "hard_extraction",
+    "wire_under_fire",
+    "brought_home",
+    "flawless_hold",
+    "saved_ally",
+    "no_one_left_behind",
+)
+SCALING_KEYS = ("1", "2", "3", "4", "5", "6", "7")
+SCALING_FIELDS = (
+    "wave_mult",
+    "active_lanes",
+    "lane_power_mult",
+    "defender_mult",
+    "frontage",
+    "extra_parallel_sites",
+)
+MISSION_TOP_LEVEL_FIELDS = (
+    "id",
+    "name",
+    "kind",
+    "sector_id",
+    "side_selectable",
+    "player_sides",
+    "anchor_side",
+    "time_of_day",
+    "weather",
+    "time_limit_seconds",
+    "spawn_role",
+    "relief_anchor",
+    "objectives",
+    "barrage",
+    "phase_plan",
+    "base_fee",
+    "hard_fee",
+    "optional_bonus",
+    "optional_label",
+    "risk",
+    "intel",
+    "hard_intel",
+    "hard_modifiers",
+    "player_scaling",
+    "crew_tasks",
+    "lanes",
+    "field_stores",
+    "support_calls",
+    "withdraw",
+    "deed_events",
+)
+HARD_MODIFIER_EFFECT_KEYS = (
+    "wire_north_gap",
+    "barrage_lift_offset_seconds",
+    "garrison_bonus",
+    "relief_seconds_delta",
+    "patrol_size_delta",
+)
+DEED_EVENT_KEYS = (
+    "capture_strongpoint",
+    "bomb_dugout",
+    "optional_objective",
+    "hard_extraction",
+    "wire_under_fire",
+    "extracted_downed",
+    "revive_ally",
+    "all_extracted",
+    "hold_objectives",
+    "repel_wave",
+    "stop_patrol",
+    "flawless_hold",
+)
+SUPPORT_CALL_FIELDS = (
+    "id",
+    "label",
+    "task_id",
+    "caps",
+    "threshold",
+    "fast_seconds",
+    "generic_seconds",
+    "generic_source",
+    "cooldown_seconds",
+)
+WITHDRAW_FIELDS = ("team_relief", "abandon_down", "disconnect_freeze", "late_join_rejected")
+FIELD_STORE_SIDE_SELECTORS = ("own", "enemy")
+
 ADS_RAISE_RANGE = (0.30, 0.42)
 ADS_LOWER_RANGE = (0.24, 0.34)
 BOLT_CYCLE_RANGE = (0.60, 0.85)
@@ -222,8 +416,83 @@ def _check_bounds(point: Tuple[float, float], half_x: float, half_z: float, labe
         _fail(f"{label} out of pocket bounds")
 
 
+def _validate_sector_lanes_and_anchors(
+    sector: Mapping[str, Any],
+    nodes_by_role_side: Mapping[Tuple[str, str], Mapping[str, Any]],
+    lanes_by_role_side: Mapping[Tuple[str, str], Mapping[str, Any]],
+) -> None:
+    lane_entries = _require_list(sector.get("lanes"), "sector lanes")
+    if len(lane_entries) < 3 or len(lane_entries) > 4:
+        _fail("sector lanes must define 3-4 lanes")
+    seen_lane_ids: Set[str] = set()
+    for index, raw in enumerate(lane_entries):
+        lane = _require_mapping(raw, f"sector lanes[{index}]")
+        if set(lane.keys()) != {"id", "kind", "anchor_role", "spawn_lane_role", "base_weight"}:
+            _fail(f"sector lanes[{index}] has invalid fields")
+        lane_id = _require_str(lane, "id", f"sector lanes[{index}]")
+        if lane_id in seen_lane_ids:
+            _fail(f"sector lanes duplicate id {lane_id!r}")
+        seen_lane_ids.add(lane_id)
+        _require_allowed(lane.get("kind"), LANE_KINDS, f"sector lane {lane_id} kind")
+        anchor_role = _require_str(lane, "anchor_role", f"sector lane {lane_id}")
+        spawn_lane_role = _require_str(lane, "spawn_lane_role", f"sector lane {lane_id}")
+        for side in SIDES:
+            if (anchor_role, side) not in nodes_by_role_side:
+                _fail(f"sector lane {lane_id} anchor role {anchor_role!r} missing for {side!r}")
+            if (spawn_lane_role, side) not in lanes_by_role_side:
+                _fail(f"sector lane {lane_id} spawn lane role {spawn_lane_role!r} missing for {side!r}")
+        weight = _require_number(lane, "base_weight", f"sector lane {lane_id}")
+        assert weight is not None
+        if weight <= 0.0 or weight > 1.0:
+            _fail(f"sector lane {lane_id} base_weight out of range")
+    anchor_entries = _require_list(sector.get("work_anchors"), "sector work_anchors")
+    seen_anchor_ids: Set[str] = set()
+    for index, raw in enumerate(anchor_entries):
+        anchor = _require_mapping(raw, f"sector work_anchors[{index}]")
+        if set(anchor.keys()) != {"id", "kind", "anchor_role"}:
+            _fail(f"sector work_anchors[{index}] has invalid fields")
+        anchor_id = _require_str(anchor, "id", f"sector work_anchors[{index}]")
+        if anchor_id in seen_anchor_ids:
+            _fail(f"sector work_anchors duplicate id {anchor_id!r}")
+        seen_anchor_ids.add(anchor_id)
+        _require_allowed(
+            anchor.get("kind"),
+            ("field_store", "prop", "aid_post"),
+            f"sector work anchor {anchor_id} kind",
+        )
+        anchor_role = _require_str(anchor, "anchor_role", f"sector work anchor {anchor_id}")
+        for side in SIDES:
+            if (anchor_role, side) not in nodes_by_role_side:
+                _fail(f"sector work anchor {anchor_id} role {anchor_role!r} missing for {side!r}")
+
+
 def validate_ww1_sector(data: Any) -> None:
     sector = _require_mapping(data, "sector")
+    allowed_top = {
+        "schema",
+        "id",
+        "map_id",
+        "label",
+        "era",
+        "anchor_side",
+        "sides",
+        "sector_size_m",
+        "frontage_m",
+        "depth_m",
+        "nominal_pocket_m",
+        "trench_nodes",
+        "trench_links",
+        "wire_belts",
+        "dugouts",
+        "spawn_lanes",
+        "crater_lanes",
+        "landmarks",
+        "lanes",
+        "work_anchors",
+    }
+    extra_top = sorted(str(key) for key in set(sector.keys()) - allowed_top)
+    if extra_top:
+        _fail(f"sector has unknown field(s): {extra_top}")
     if sector.get("schema") != "janus-ww1-sector-v1":
         _fail("sector schema must be janus-ww1-sector-v1")
     sector_id = _require_str(sector, "id", "sector")
@@ -509,6 +778,7 @@ def validate_ww1_sector(data: Any) -> None:
         _require_allowed(landmark.get("kind"), LANDMARK_KINDS, f"landmark {landmark_id} kind")
         pos = _require_point(landmark.get("pos"), f"landmark {landmark_id} pos")
         _check_bounds(pos, half_x, half_z, f"landmark {landmark_id}")
+    _validate_sector_lanes_and_anchors(sector, nodes_by_role_side, lanes_by_role_side)
 
 
 def _validate_weapon_action(weapon_id: str, action: Any) -> None:
@@ -657,6 +927,711 @@ def validate_ww1_roles(data: Any) -> None:
         _validate_weapon_action(weapon_id, actions[weapon_id])
 
 
+def _default_kit_patterns_doc() -> Dict[str, Any]:
+    if not KIT_PATTERNS_PATH.is_file():
+        raise WW1MissingFileError(f"Shared kit patterns file not found: {KIT_PATTERNS_PATH}")
+    try:
+        data = json.loads(KIT_PATTERNS_PATH.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise WW1ContentError(f"Invalid JSON in {KIT_PATTERNS_PATH}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise WW1ValidationError("kit_patterns.json must be an object")
+    return data
+
+
+def _kit_pattern_defs(patterns: Mapping[str, Any]) -> Dict[str, Dict[str, Any]]:
+    if patterns.get("schema") != KIT_PATTERNS_SCHEMA:
+        _fail("kit patterns schema must be janus-kit-patterns-v1")
+    raw = patterns.get("patterns")
+    if not isinstance(raw, dict):
+        _fail("kit patterns missing patterns map")
+    return {str(key): dict(value) for key, value in raw.items() if isinstance(value, dict)}
+
+
+def _kit_core_met(definition: Mapping[str, Any], caps: Mapping[str, int]) -> bool:
+    core_caps = definition.get("core_caps")
+    if not isinstance(core_caps, dict) or not core_caps:
+        return False
+    for cap, minimum in core_caps.items():
+        if int(caps.get(cap, 0)) < int(minimum):
+            return False
+    core_any = definition.get("core_any", [])
+    if isinstance(core_any, list) and core_any:
+        if not any(
+            isinstance(alternative, dict)
+            and all(int(caps.get(cap, 0)) >= int(minimum) for cap, minimum in alternative.items())
+            for alternative in core_any
+        ):
+            return False
+    return True
+
+
+def _kit_tier_caps(item_ids: Iterable[str], items: Mapping[str, Mapping[str, Any]]) -> Dict[str, int]:
+    totals: Dict[str, int] = {}
+    for item_id in item_ids:
+        item = items[item_id]
+        caps = item.get("capabilities", {})
+        if not isinstance(caps, dict):
+            continue
+        for cap, rating in caps.items():
+            totals[str(cap)] = totals.get(str(cap), 0) + int(rating)
+    return {cap: min(6, max(0, totals.get(cap, 0))) for cap in KIT_CAPABILITY_IDS}
+
+
+def _validate_kit_item(item_id: str, item: Any, era_id: str, sides: Sequence[str], weapons: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
+    entry = _require_mapping(item, f"kit item {item_id}")
+    allowed_fields = {
+        "label",
+        "sides",
+        "era_id",
+        "kind",
+        "capabilities",
+        "slot_role",
+        "weapon_id",
+        "asset_ref",
+        "firearm",
+    }
+    required = {"label", "sides", "era_id", "kind", "capabilities", "slot_role"}
+    extra = sorted(set(entry.keys()) - allowed_fields)
+    if extra:
+        _fail(f"kit item {item_id} has unknown field(s): {extra}")
+    missing = [field for field in required if field not in entry]
+    if missing:
+        _fail(f"kit item {item_id} missing field(s): {missing}")
+    _require_str(entry, "label", f"kit item {item_id}")
+    if entry.get("era_id") != era_id:
+        _fail(f"kit item {item_id} cross-era {entry.get('era_id')!r} != {era_id!r}")
+    item_sides = _require_list(entry.get("sides"), f"kit item {item_id} sides")
+    if not item_sides or len(set(item_sides)) != len(item_sides):
+        _fail(f"kit item {item_id} sides must be a non-empty unique list")
+    for side in item_sides:
+        _require_allowed(side, sides, f"kit item {item_id} side")
+    _require_allowed(entry.get("kind"), KIT_ITEM_KINDS, f"kit item {item_id} kind")
+    _require_allowed(entry.get("slot_role"), KIT_SLOT_ROLES, f"kit item {item_id} slot_role")
+    caps = _require_mapping(entry.get("capabilities"), f"kit item {item_id} capabilities")
+    if not caps:
+        _fail(f"kit item {item_id} capabilities must be non-empty")
+    for cap, rating in caps.items():
+        if cap not in KIT_CAPABILITY_IDS:
+            _fail(f"kit item {item_id} unknown capability {cap!r}")
+        if isinstance(rating, bool) or not isinstance(rating, int) or not 0 <= rating <= 6:
+            _fail(f"kit item {item_id} capability {cap} rating must be 0..6")
+    if "firearm" in entry and not isinstance(entry.get("firearm"), bool):
+        _fail(f"kit item {item_id} firearm must be boolean")
+    if "weapon_id" in entry:
+        weapon_id = _require_str(entry, "weapon_id", f"kit item {item_id}")
+        if weapons is not None and weapon_id not in weapons:
+            _fail(f"kit item {item_id} references unknown weapon id {weapon_id!r}")
+    if "asset_ref" in entry:
+        asset_ref = _require_str(entry, "asset_ref", f"kit item {item_id}")
+        if not asset_ref.startswith("res://"):
+            _fail(f"kit item {item_id} asset_ref must be a res:// path")
+    return entry
+
+
+def validate_ww1_kit(
+    data: Any,
+    *,
+    patterns: Optional[Mapping[str, Any]] = None,
+    weapons: Optional[Mapping[str, Any]] = None,
+) -> None:
+    kit = _require_mapping(data, "kit_ww1")
+    extra = sorted(set(kit.keys()) - set(KIT_MANIFEST_FIELDS))
+    if extra:
+        _fail(f"kit_ww1 has unknown field(s): {extra}")
+    missing = [field for field in KIT_MANIFEST_FIELDS if field not in kit]
+    if missing:
+        _fail(f"kit_ww1 missing field(s): {missing}")
+    if kit.get("schema") != KIT_SCHEMA:
+        _fail(f"kit_ww1 schema must be {KIT_SCHEMA!r}")
+    if kit.get("era_id") != "ww1":
+        _fail("kit_ww1 era_id must be ww1")
+    sides = _require_list(kit.get("sides"), "kit_ww1 sides")
+    if len(sides) != len(SIDES) or set(sides) != set(SIDES):
+        _fail("kit_ww1 sides must list both ww1 sides")
+    if kit.get("default_side") != ANCHOR_SIDE:
+        _fail("kit_ww1 default_side must be british_commonwealth")
+    if kit.get("black_powder") != "issue":
+        _fail("kit_ww1 black_powder must be issue")
+    tier_labels = _require_mapping(kit.get("tier_labels"), "kit_ww1 tier_labels")
+    if set(tier_labels) != set(KIT_TIERS):
+        _fail("kit_ww1 tier_labels must cover issue/veteran/signature")
+    for tier in KIT_TIERS:
+        _require_str(tier_labels, tier, "kit_ww1 tier_labels")
+    balance = _require_mapping(kit.get("balance_policy"), "kit_ww1 balance_policy")
+    if set(balance) != {"max_tier_total_gain", "max_tier_domain_gain"}:
+        _fail("kit_ww1 balance_policy shape invalid")
+    total_gain = balance.get("max_tier_total_gain")
+    if isinstance(total_gain, bool) or not isinstance(total_gain, (int, float)) or abs(float(total_gain) - 0.2) > 1e-9:
+        _fail("kit_ww1 balance_policy max_tier_total_gain must be 0.20")
+    if balance.get("max_tier_domain_gain") != 1 or isinstance(balance.get("max_tier_domain_gain"), bool):
+        _fail("kit_ww1 balance_policy max_tier_domain_gain must be 1")
+    patterns_doc = patterns if patterns is not None else _default_kit_patterns_doc()
+    definitions = _kit_pattern_defs(patterns_doc)
+    for pattern_id in KIT_PATTERN_IDS:
+        if pattern_id not in definitions:
+            _fail(f"kit patterns missing definition for {pattern_id!r}")
+    mod_families = _require_mapping(patterns_doc.get("mod_families"), "kit patterns mod_families")
+    supported = _require_list(kit.get("supported_patterns"), "kit_ww1 supported_patterns")
+    if len(supported) != len(set(supported)) or set(supported) != set(KIT_WW1_PATTERNS):
+        _fail("kit_ww1 supported_patterns must be the 8 WW1 patterns")
+    for pattern_id in supported:
+        _require_allowed(pattern_id, KIT_PATTERN_IDS, "kit_ww1 supported pattern")
+    fallbacks = _require_mapping(kit.get("pattern_fallbacks"), "kit_ww1 pattern_fallbacks")
+    if fallbacks:
+        _fail("kit_ww1 pattern_fallbacks must be empty for the WW1 slice")
+    items_raw = _require_mapping(kit.get("items"), "kit_ww1 items")
+    if not items_raw:
+        _fail("kit_ww1 items must be non-empty")
+    items: Dict[str, Dict[str, Any]] = {}
+    for item_id, raw in items_raw.items():
+        items[str(item_id)] = _validate_kit_item(str(item_id), raw, "ww1", SIDES, weapons)
+    bindings = _require_mapping(kit.get("pattern_bindings"), "kit_ww1 pattern_bindings")
+    if set(bindings) != set(supported):
+        _fail("kit_ww1 pattern_bindings must cover exactly supported_patterns")
+    for pattern_id in supported:
+        binding = _require_mapping(bindings[pattern_id], f"kit binding {pattern_id}")
+        if set(binding.keys()) != {"label", "signature", "kits"}:
+            _fail(f"kit binding {pattern_id} has invalid fields")
+        _require_str(binding, "label", f"kit binding {pattern_id}")
+        _require_str(binding, "signature", f"kit binding {pattern_id}")
+        kits = _require_mapping(binding.get("kits"), f"kit binding {pattern_id} kits")
+        if set(kits) != set(SIDES):
+            _fail(f"kit binding {pattern_id} kits must cover both sides")
+        definition = definitions[pattern_id]
+        for side in SIDES:
+            side_kits = _require_mapping(kits[side], f"kit binding {pattern_id} {side}")
+            if set(side_kits) != set(KIT_TIERS):
+                _fail(f"kit binding {pattern_id} {side} must bind all 3 tiers")
+            tier_caps: Dict[str, Dict[str, int]] = {}
+            tier_item_lists: Dict[str, List[str]] = {}
+            for tier in KIT_TIERS:
+                tier_doc = _require_mapping(side_kits[tier], f"kit binding {pattern_id} {side} {tier}")
+                if set(tier_doc.keys()) != {"items"}:
+                    _fail(f"kit binding {pattern_id} {side} {tier} has invalid fields")
+                item_ids = _require_list(tier_doc.get("items"), f"kit binding {pattern_id} {side} {tier} items")
+                if not 3 <= len(item_ids) <= 7:
+                    _fail(f"kit binding {pattern_id} {side} {tier} must bind 3-7 items")
+                if len(set(item_ids)) != len(item_ids):
+                    _fail(f"kit binding {pattern_id} {side} {tier} has duplicate items")
+                for item_id in item_ids:
+                    if not isinstance(item_id, str) or item_id not in items:
+                        _fail(f"kit binding {pattern_id} {side} {tier} unknown item {item_id!r}")
+                    item = items[item_id]
+                    if item["era_id"] != "ww1":
+                        _fail(f"kit binding {pattern_id} {side} {tier} cross-era item {item_id}")
+                    if side not in item["sides"]:
+                        _fail(f"kit binding {pattern_id} {side} {tier} wrong-side item {item_id}")
+                caps = _kit_tier_caps(item_ids, items)
+                if not _kit_core_met(definition, caps):
+                    _fail(f"kit binding {pattern_id} {side} {tier} fails pattern core contract")
+                tier_caps[tier] = caps
+                tier_item_lists[tier] = list(item_ids)
+            issue_items = set(tier_item_lists["issue"])
+            vet_items = set(tier_item_lists["veteran"])
+            sig_items = set(tier_item_lists["signature"])
+            if any(items[item_id]["kind"] == "upgrade" for item_id in issue_items):
+                _fail(f"kit binding {pattern_id} {side} issue tier must not include upgrades")
+            if not (issue_items < vet_items < sig_items):
+                _fail(f"kit binding {pattern_id} {side} tiers must add upgrades monotonically")
+            if len(vet_items - issue_items) != 1 or len(sig_items - vet_items) != 1:
+                _fail(f"kit binding {pattern_id} {side} must add one upgrade per tier step")
+            for extra_id in (vet_items - issue_items) | (sig_items - vet_items):
+                upgrade = items[extra_id]
+                if upgrade["kind"] != "upgrade":
+                    _fail(f"kit binding {pattern_id} {side} tier addition {extra_id} must be an upgrade item")
+                ratings = list(upgrade["capabilities"].values())
+                if len(ratings) != 1 or ratings[0] != 1:
+                    _fail(f"kit binding {pattern_id} {side} upgrade {extra_id} must add +1 to one capability")
+            issue_caps = tier_caps["issue"]
+            for tier in ("veteran", "signature"):
+                tier_cap = tier_caps[tier]
+                issue_total = sum(issue_caps.values())
+                tier_total = sum(tier_cap.values())
+                if tier_total > issue_total * 1.2 + 1e-9:
+                    _fail(f"kit binding {pattern_id} {side} {tier} exceeds tier total gain cap")
+                for cap in KIT_CAPABILITY_IDS:
+                    delta = tier_cap[cap] - issue_caps[cap]
+                    if delta < 0:
+                        _fail(f"kit binding {pattern_id} {side} {tier} regresses {cap}")
+                    if delta > 1:
+                        _fail(f"kit binding {pattern_id} {side} {tier} exceeds +1 on {cap}")
+            for cap in KIT_CAPABILITY_IDS:
+                if tier_caps["signature"][cap] < tier_caps["veteran"][cap]:
+                    _fail(f"kit binding {pattern_id} {side} signature regresses below veteran on {cap}")
+    mod_bindings = _require_mapping(kit.get("mod_bindings"), "kit_ww1 mod_bindings")
+    if set(mod_bindings) != set(KIT_MOD_FAMILY_IDS):
+        _fail("kit_ww1 mod_bindings must cover all 6 families")
+    for family_id, raw in mod_bindings.items():
+        binding = _require_mapping(raw, f"kit mod binding {family_id}")
+        if set(binding.keys()) != {"label", "visual", "summary"}:
+            _fail(f"kit mod binding {family_id} has invalid fields")
+        for field in ("label", "visual", "summary"):
+            _require_str(binding, field, f"kit mod binding {family_id}")
+    trait_domains = _require_list(kit.get("trait_domains"), "kit_ww1 trait_domains")
+    if not trait_domains or len(set(trait_domains)) != len(trait_domains):
+        _fail("kit_ww1 trait_domains must be a non-empty unique list")
+    for cap in trait_domains:
+        _require_allowed(cap, KIT_CAPABILITY_IDS, "kit_ww1 trait_domain")
+    domain_set = set(str(cap) for cap in trait_domains)
+    for pattern_id in supported:
+        for cap in definitions[pattern_id].get("core_caps", {}):
+            if cap not in domain_set:
+                _fail(f"kit_ww1 pattern {pattern_id} core capability {cap!r} missing from trait_domains")
+    for item_id, item in items.items():
+        for cap, rating in item["capabilities"].items():
+            if int(rating) > 0 and cap not in domain_set:
+                _fail(f"kit_ww1 item {item_id} capability {cap!r} missing from trait_domains")
+    for family_id in KIT_MOD_FAMILY_IDS:
+        family = _require_mapping(mod_families.get(family_id), f"kit mod family {family_id}")
+        modifiers = _require_mapping(family.get("modifiers"), f"kit mod family {family_id} modifiers")
+        if not (set(modifiers) & domain_set):
+            _fail(f"kit_ww1 mod family {family_id} has no hook in trait_domains")
+    for trait_id, domains in SHARED_TRAIT_DOMAINS.items():
+        if not (set(domains) & domain_set):
+            _fail(f"kit_ww1 trait {trait_id} has no hook in trait_domains")
+    tasks = _require_list(kit.get("crew_tasks"), "kit_ww1 crew_tasks")
+    if len(tasks) != len(KIT_WW1_CREW_TASKS):
+        _fail("kit_ww1 crew_tasks must define 8 tasks")
+    seen_tasks: Set[str] = set()
+    for index, raw in enumerate(tasks):
+        task = _require_mapping(raw, f"kit_ww1 crew_tasks[{index}]")
+        required = {
+            "id",
+            "label",
+            "caps",
+            "threshold",
+            "fast_seconds",
+            "generic_seconds",
+            "generic_source",
+            "optional",
+        }
+        if set(task.keys()) != required:
+            _fail(f"kit_ww1 crew_tasks[{index}] has invalid fields")
+        task_id = _require_str(task, "id", f"kit_ww1 crew_tasks[{index}]")
+        if task_id not in KIT_CREW_TASK_IDS or task_id in seen_tasks:
+            _fail(f"kit_ww1 crew_tasks invalid or duplicate id {task_id!r}")
+        seen_tasks.add(task_id)
+        _require_str(task, "label", f"kit_ww1 crew task {task_id}")
+        caps = _require_list(task.get("caps"), f"kit_ww1 crew task {task_id} caps")
+        if not caps or len(set(caps)) != len(caps):
+            _fail(f"kit_ww1 crew task {task_id} caps invalid")
+        for cap in caps:
+            _require_allowed(cap, KIT_CAPABILITY_IDS, f"kit_ww1 crew task {task_id} cap")
+        if not (set(caps) & domain_set):
+            _fail(f"kit_ww1 crew task {task_id} has no hook in trait_domains")
+        threshold = _require_number(task, "threshold", f"kit_ww1 crew task {task_id}")
+        fast = _require_number(task, "fast_seconds", f"kit_ww1 crew task {task_id}")
+        generic = _require_number(task, "generic_seconds", f"kit_ww1 crew task {task_id}")
+        assert threshold is not None and fast is not None and generic is not None
+        if threshold <= 0.0 or threshold > 6.0:
+            _fail(f"kit_ww1 crew task {task_id} threshold out of range")
+        if fast <= 0.0 or generic <= fast:
+            _fail(f"kit_ww1 crew task {task_id} generic_seconds must exceed fast_seconds")
+        _require_allowed(
+            task.get("generic_source"),
+            KIT_GENERIC_SOURCES,
+            f"kit_ww1 crew task {task_id} generic_source",
+        )
+        optional = task.get("optional")
+        if not isinstance(optional, bool):
+            _fail(f"kit_ww1 crew task {task_id} optional must be boolean")
+        if task_id == "treat_casualty" and not optional:
+            _fail("kit_ww1 treat_casualty must be optional; revive is never required")
+        if not optional and task.get("generic_source") == "aid_post":
+            _fail(f"kit_ww1 required crew task {task_id} cannot rely only on aid_post")
+    if seen_tasks != set(KIT_WW1_CREW_TASKS):
+        _fail("kit_ww1 crew_tasks must be the 8 WW1 tasks")
+    visual = _require_mapping(kit.get("visual_identity"), "kit_ww1 visual_identity")
+    if set(visual) != set(SIDES):
+        _fail("kit_ww1 visual_identity must cover both sides")
+    for side in SIDES:
+        side_visual = _require_mapping(visual[side], f"kit_ww1 visual_identity[{side}]")
+        if set(side_visual.keys()) != {"uniform", "headgear", "palette", "insignia", "tier_trim"}:
+            _fail(f"kit_ww1 visual_identity[{side}] has invalid fields")
+        for field in ("uniform", "headgear", "palette", "insignia"):
+            _require_str(side_visual, field, f"kit_ww1 visual_identity[{side}]")
+        trim = _require_mapping(side_visual.get("tier_trim"), f"kit_ww1 visual_identity[{side}] tier_trim")
+        if set(trim) != set(KIT_TIERS):
+            _fail(f"kit_ww1 visual_identity[{side}] tier_trim must cover all tiers")
+        for tier in KIT_TIERS:
+            _require_str(trim, tier, f"kit_ww1 visual_identity[{side}] tier_trim")
+
+
+def load_ww1_kit(
+    data_dir: Optional[Path] = None,
+    *,
+    patterns: Optional[Mapping[str, Any]] = None,
+    weapons: Optional[Mapping[str, Any]] = None,
+) -> Dict[str, Any]:
+    data = _load_json("kit_ww1.json", data_dir)
+    if patterns is None:
+        patterns_doc = _default_kit_patterns_doc()
+    else:
+        patterns_doc = patterns
+    if weapons is None:
+        weapons_path = (Path(data_dir) if data_dir is not None else DATA_DIR).parent / "weapons.json"
+        if weapons_path.is_file():
+            weapons_doc = json.loads(weapons_path.read_text(encoding="utf-8"))
+        else:
+            weapons_doc = None
+    else:
+        weapons_doc = weapons
+    validate_ww1_kit(data, patterns=patterns_doc, weapons=weapons_doc)
+    return data
+
+
+def _validate_mission_contract(label: str, mission: Mapping[str, Any]) -> None:
+    base_fee = _require_int(mission, "base_fee", label)
+    hard_fee = _require_int(mission, "hard_fee", label)
+    optional_bonus = _require_int(mission, "optional_bonus", label)
+    if base_fee <= 0 or hard_fee < base_fee or optional_bonus < 0:
+        _fail(f"{label} fee/optional terms invalid")
+    for field in ("optional_label", "intel", "hard_intel"):
+        _require_str(mission, field, label)
+    _require_allowed(mission.get("risk"), ("standard", "hard"), f"{label} risk")
+    modifiers = _require_list(mission.get("hard_modifiers"), f"{label} hard_modifiers")
+    if not modifiers:
+        _fail(f"{label} hard_modifiers must be non-empty")
+    seen_ids: Set[str] = set()
+    for index, raw in enumerate(modifiers):
+        modifier = _require_mapping(raw, f"{label} hard_modifiers[{index}]")
+        if set(modifier.keys()) != {"id", "label", "effects"}:
+            _fail(f"{label} hard_modifiers[{index}] has invalid fields")
+        modifier_id = _require_str(modifier, "id", f"{label} hard_modifiers[{index}]")
+        if modifier_id in seen_ids:
+            _fail(f"{label} hard_modifiers duplicate id {modifier_id!r}")
+        seen_ids.add(modifier_id)
+        _require_str(modifier, "label", f"{label} hard modifier {modifier_id}")
+        effects = _require_mapping(modifier.get("effects"), f"{label} hard modifier {modifier_id} effects")
+        if not effects:
+            _fail(f"{label} hard modifier {modifier_id} effects must be non-empty")
+        for key, value in effects.items():
+            if key not in HARD_MODIFIER_EFFECT_KEYS:
+                _fail(f"{label} hard modifier {modifier_id} unknown effect {key!r}")
+            if key == "wire_north_gap":
+                _require_allowed(value, WIRE_GAP_KINDS, f"{label} hard modifier {modifier_id} wire_north_gap")
+            elif key in ("garrison_bonus", "patrol_size_delta"):
+                if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                    _fail(f"{label} hard modifier {modifier_id} {key} must be a non-negative integer")
+            else:
+                if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+                    _fail(f"{label} hard modifier {modifier_id} {key} must be numeric")
+
+
+def _validate_mission_scaling(label: str, scaling: Any, sector: Optional[Mapping[str, Any]]) -> None:
+    table = _require_mapping(scaling, f"{label} player_scaling")
+    keys = list(table.keys())
+    if any(not isinstance(key, str) for key in keys) or set(keys) != set(SCALING_KEYS):
+        _fail(f"{label} player_scaling must define exact keys 1..7")
+    previous: Optional[Mapping[str, Any]] = None
+    sector_lane_count = len(sector.get("lanes", [])) if isinstance(sector, Mapping) else 0
+    for key in SCALING_KEYS:
+        bracket = _require_mapping(table[key], f"{label} player_scaling[{key}]")
+        if set(bracket.keys()) != set(SCALING_FIELDS):
+            _fail(f"{label} player_scaling[{key}] has invalid fields")
+        for field in ("wave_mult", "lane_power_mult", "defender_mult"):
+            value = _require_number(bracket, field, f"{label} player_scaling[{key}]")
+            assert value is not None
+            if value <= 0.0:
+                _fail(f"{label} player_scaling[{key}].{field} must be positive")
+        for field in ("active_lanes", "frontage"):
+            value = _require_int(bracket, field, f"{label} player_scaling[{key}]")
+            if value < 1:
+                _fail(f"{label} player_scaling[{key}].{field} out of range")
+        extra_sites = _require_int(bracket, "extra_parallel_sites", f"{label} player_scaling[{key}]")
+        if extra_sites < 0:
+            _fail(f"{label} player_scaling[{key}].extra_parallel_sites out of range")
+        if sector_lane_count and int(bracket["active_lanes"]) > sector_lane_count:
+            _fail(f"{label} player_scaling[{key}] active_lanes exceeds sector lanes")
+        if previous is not None:
+            for field in ("wave_mult", "defender_mult"):
+                if float(bracket[field]) + 1e-9 < float(previous[field]):
+                    _fail(f"{label} player_scaling {field} must be non-decreasing")
+            for field in ("active_lanes", "frontage", "extra_parallel_sites"):
+                if int(bracket[field]) < int(previous[field]):
+                    _fail(f"{label} player_scaling {field} must be non-decreasing")
+        previous = bracket
+
+
+def _validate_mission_crew_tasks(
+    label: str,
+    mission: Mapping[str, Any],
+    kit: Optional[Mapping[str, Any]],
+) -> None:
+    tasks = _require_list(mission.get("crew_tasks"), f"{label} crew_tasks")
+    if len(tasks) != len(KIT_WW1_CREW_TASKS):
+        _fail(f"{label} crew_tasks must define 8 tasks")
+    parsed: Dict[str, Dict[str, Any]] = {}
+    required = {
+        "id",
+        "label",
+        "caps",
+        "threshold",
+        "fast_seconds",
+        "generic_seconds",
+        "generic_source",
+        "optional",
+    }
+    for index, raw in enumerate(tasks):
+        task = _require_mapping(raw, f"{label} crew_tasks[{index}]")
+        if set(task.keys()) != required:
+            _fail(f"{label} crew_tasks[{index}] has invalid fields")
+        task_id = _require_str(task, "id", f"{label} crew_tasks[{index}]")
+        if task_id not in KIT_CREW_TASK_IDS or task_id in parsed:
+            _fail(f"{label} crew_tasks invalid or duplicate id {task_id!r}")
+        _require_str(task, "label", f"{label} crew task {task_id}")
+        caps = _require_list(task.get("caps"), f"{label} crew task {task_id} caps")
+        if not caps or len(set(caps)) != len(caps):
+            _fail(f"{label} crew task {task_id} caps invalid")
+        for cap in caps:
+            _require_allowed(cap, KIT_CAPABILITY_IDS, f"{label} crew task {task_id} cap")
+        threshold = _require_number(task, "threshold", f"{label} crew task {task_id}")
+        fast = _require_number(task, "fast_seconds", f"{label} crew task {task_id}")
+        generic = _require_number(task, "generic_seconds", f"{label} crew task {task_id}")
+        assert threshold is not None and fast is not None and generic is not None
+        if threshold <= 0.0 or threshold > 6.0:
+            _fail(f"{label} crew task {task_id} threshold out of range")
+        if fast <= 0.0 or generic <= fast:
+            _fail(f"{label} crew task {task_id} generic fallback must be slower than fast")
+        _require_allowed(
+            task.get("generic_source"),
+            KIT_GENERIC_SOURCES,
+            f"{label} crew task {task_id} generic_source",
+        )
+        optional = task.get("optional")
+        if not isinstance(optional, bool):
+            _fail(f"{label} crew task {task_id} optional must be boolean")
+        if task_id == "treat_casualty" and not optional:
+            _fail(f"{label} treat_casualty must be optional; revive is never required")
+        parsed[task_id] = dict(task)
+    if set(parsed) != set(KIT_WW1_CREW_TASKS):
+        _fail(f"{label} crew_tasks must be the 8 WW1 tasks")
+    if kit is not None:
+        kit_tasks = {
+            str(task.get("id")): dict(task)
+            for task in kit.get("crew_tasks", [])
+            if isinstance(task, Mapping)
+        }
+        if set(kit_tasks) != set(parsed):
+            _fail(f"{label} crew_tasks must match kit manifest task ids")
+        for task_id, task in parsed.items():
+            if kit_tasks.get(task_id) != task:
+                _fail(f"{label} crew task {task_id} must match kit manifest definition")
+
+
+def _validate_mission_lanes(
+    label: str,
+    mission: Mapping[str, Any],
+    sector: Optional[Mapping[str, Any]],
+) -> None:
+    lanes = _require_list(mission.get("lanes"), f"{label} lanes")
+    if not 1 <= len(lanes) <= 4:
+        _fail(f"{label} lanes must contain 1-4 entries")
+    sector_lanes: Dict[str, Mapping[str, Any]] = {}
+    if isinstance(sector, Mapping):
+        for raw in sector.get("lanes", []):
+            if isinstance(raw, Mapping):
+                sector_lanes[str(raw.get("id"))] = raw
+    seen_ids: Set[str] = set()
+    for index, raw in enumerate(lanes):
+        lane = _require_mapping(raw, f"{label} lanes[{index}]")
+        if set(lane.keys()) != {"lane_id", "weight", "anchor_role"}:
+            _fail(f"{label} lanes[{index}] has invalid fields")
+        lane_id = _require_str(lane, "lane_id", f"{label} lanes[{index}]")
+        if lane_id in seen_ids:
+            _fail(f"{label} lanes duplicate lane_id {lane_id!r}")
+        seen_ids.add(lane_id)
+        weight = _require_number(lane, "weight", f"{label} lane {lane_id}")
+        assert weight is not None
+        if weight <= 0.0:
+            _fail(f"{label} lane {lane_id} weight must be positive")
+        anchor_role = _require_str(lane, "anchor_role", f"{label} lane {lane_id}")
+        if isinstance(sector, Mapping):
+            if lane_id not in sector_lanes:
+                _fail(f"{label} lane {lane_id} unknown in sector")
+            sector_lane = sector_lanes[lane_id]
+            if anchor_role != sector_lane.get("anchor_role"):
+                _fail(f"{label} lane {lane_id} anchor_role must match sector lane")
+            if abs(weight - float(sector_lane.get("base_weight", 0.0))) > 1e-9:
+                _fail(f"{label} lane {lane_id} weight must match sector base_weight")
+
+
+def _validate_field_store_item_entry(
+    label: str,
+    entry: Mapping[str, Any],
+    kit: Optional[Mapping[str, Any]],
+    player_sides: Sequence[str],
+    seen_items: Set[str],
+) -> None:
+    allowed = {"item_id", "uses", "use_seconds", "task_id"}
+    required = {"item_id", "uses", "use_seconds"}
+    extra = sorted(set(entry.keys()) - allowed)
+    if extra:
+        _fail(f"{label} has unknown field(s): {extra}")
+    missing = [field for field in required if field not in entry]
+    if missing:
+        _fail(f"{label} missing field(s): {missing}")
+    item_id = _require_str(entry, "item_id", label)
+    if item_id in seen_items:
+        _fail(f"{label} duplicate item_id {item_id!r}")
+    seen_items.add(item_id)
+    uses = _require_int(entry, "uses", label)
+    if uses < 1:
+        _fail(f"{label} uses must be >= 1")
+    use_seconds = _require_number(entry, "use_seconds", label)
+    assert use_seconds is not None
+    if use_seconds <= 0.0:
+        _fail(f"{label} use_seconds must be positive")
+    if "task_id" in entry:
+        _require_allowed(entry.get("task_id"), KIT_CREW_TASK_IDS, f"{label} task_id")
+    if kit is not None:
+        kit_items = kit.get("items", {})
+        item = kit_items.get(item_id) if isinstance(kit_items, Mapping) else None
+        if not isinstance(item, Mapping):
+            _fail(f"{label} references unknown or cross-era item {item_id!r}")
+        if item.get("era_id") != kit.get("era_id"):
+            _fail(f"{label} item {item_id} cross-era")
+        item_sides = item.get("sides", [])
+        for side in player_sides:
+            if side not in item_sides:
+                _fail(f"{label} item {item_id} wrong-side for {side!r}")
+
+
+def _validate_mission_field_stores(
+    label: str,
+    mission: Mapping[str, Any],
+    kit: Optional[Mapping[str, Any]],
+    sector: Optional[Mapping[str, Any]],
+) -> None:
+    stores = _require_list(mission.get("field_stores"), f"{label} field_stores")
+    if not 1 <= len(stores) <= 2:
+        _fail(f"{label} must define 1-2 field stores")
+    sector_anchor_ids: Set[str] = set()
+    if isinstance(sector, Mapping):
+        for raw in sector.get("work_anchors", []):
+            if isinstance(raw, Mapping):
+                sector_anchor_ids.add(str(raw.get("id")))
+    seen_ids: Set[str] = set()
+    player_sides = [str(side) for side in mission.get("player_sides", [])]
+    for index, raw in enumerate(stores):
+        store = _require_mapping(raw, f"{label} field_stores[{index}]")
+        required = {"id", "label", "anchor_id", "side_selector", "items"}
+        if set(store.keys()) != required:
+            _fail(f"{label} field_stores[{index}] has invalid fields")
+        store_id = _require_str(store, "id", f"{label} field_stores[{index}]")
+        if store_id in seen_ids:
+            _fail(f"{label} duplicate field store id {store_id!r}")
+        seen_ids.add(store_id)
+        store_label = f"{label} field store {store_id}"
+        _require_str(store, "label", store_label)
+        anchor_id = _require_str(store, "anchor_id", store_label)
+        _require_allowed(store.get("side_selector"), FIELD_STORE_SIDE_SELECTORS, f"{store_label} side_selector")
+        if isinstance(sector, Mapping):
+            if anchor_id not in sector_anchor_ids:
+                _fail(f"{store_label} anchor_id {anchor_id!r} unknown in sector")
+        entries = _require_list(store.get("items"), f"{store_label} items")
+        if not entries:
+            _fail(f"{store_label} items must be non-empty")
+        seen_items: Set[str] = set()
+        for item_index, raw_item in enumerate(entries):
+            item_entry = _require_mapping(raw_item, f"{store_label} items[{item_index}]")
+            _validate_field_store_item_entry(
+                f"{store_label} items[{item_index}]",
+                item_entry,
+                kit,
+                player_sides,
+                seen_items,
+            )
+
+
+def _validate_mission_support_calls(
+    label: str,
+    mission: Mapping[str, Any],
+    kit: Optional[Mapping[str, Any]],
+) -> None:
+    calls = _require_list(mission.get("support_calls"), f"{label} support_calls")
+    if not 1 <= len(calls) <= 2:
+        _fail(f"{label} support_calls must define 1-2 calls")
+    seen_ids: Set[str] = set()
+    for index, raw in enumerate(calls):
+        call = _require_mapping(raw, f"{label} support_calls[{index}]")
+        if set(call.keys()) != set(SUPPORT_CALL_FIELDS):
+            _fail(f"{label} support_calls[{index}] has invalid fields")
+        call_id = _require_str(call, "id", f"{label} support_calls[{index}]")
+        if call_id in seen_ids:
+            _fail(f"{label} support_calls duplicate id {call_id!r}")
+        seen_ids.add(call_id)
+        _require_str(call, "label", f"{label} support call {call_id}")
+        task_id = _require_str(call, "task_id", f"{label} support call {call_id}")
+        _require_allowed(task_id, KIT_CREW_TASK_IDS, f"{label} support call {call_id} task_id")
+        caps = _require_list(call.get("caps"), f"{label} support call {call_id} caps")
+        if not caps or len(set(caps)) != len(caps):
+            _fail(f"{label} support call {call_id} caps invalid")
+        for cap in caps:
+            _require_allowed(cap, KIT_CAPABILITY_IDS, f"{label} support call {call_id} cap")
+        threshold = _require_number(call, "threshold", f"{label} support call {call_id}")
+        fast = _require_number(call, "fast_seconds", f"{label} support call {call_id}")
+        generic = _require_number(call, "generic_seconds", f"{label} support call {call_id}")
+        cooldown = _require_number(call, "cooldown_seconds", f"{label} support call {call_id}")
+        assert threshold is not None and fast is not None and generic is not None and cooldown is not None
+        if threshold <= 0.0 or threshold > 6.0:
+            _fail(f"{label} support call {call_id} threshold out of range")
+        if fast <= 0.0 or generic <= fast:
+            _fail(f"{label} support call {call_id} generic_seconds must exceed fast_seconds")
+        if cooldown <= 0.0:
+            _fail(f"{label} support call {call_id} cooldown_seconds must be positive")
+        _require_allowed(
+            call.get("generic_source"),
+            KIT_GENERIC_SOURCES,
+            f"{label} support call {call_id} generic_source",
+        )
+        if kit is not None:
+            kit_tasks = {
+                str(task.get("id")) for task in kit.get("crew_tasks", []) if isinstance(task, Mapping)
+            }
+            if task_id not in kit_tasks:
+                _fail(f"{label} support call {call_id} task_id must exist in kit tasks")
+
+
+def _validate_mission_withdraw(label: str, withdraw: Any) -> None:
+    doc = _require_mapping(withdraw, f"{label} withdraw")
+    if set(doc.keys()) != set(WITHDRAW_FIELDS):
+        _fail(f"{label} withdraw has invalid fields")
+    team_relief = _require_mapping(doc.get("team_relief"), f"{label} withdraw team_relief")
+    if set(team_relief.keys()) != {"requires_all_living", "allow_single_yank"}:
+        _fail(f"{label} withdraw team_relief has invalid fields")
+    if team_relief.get("requires_all_living") is not True or team_relief.get("allow_single_yank") is not False:
+        _fail(f"{label} withdraw team_relief must require all living and block single yank")
+    abandon = _require_mapping(doc.get("abandon_down"), f"{label} withdraw abandon_down")
+    if set(abandon.keys()) != {"hold_seconds", "downed_outcome", "no_auto_abandon", "permadeath"}:
+        _fail(f"{label} withdraw abandon_down has invalid fields")
+    hold = _require_number(abandon, "hold_seconds", f"{label} withdraw abandon_down")
+    assert hold is not None
+    if abs(hold - 3.0) > 1e-9:
+        _fail(f"{label} withdraw abandon_down hold_seconds must be 3.0")
+    if abandon.get("downed_outcome") != "left_behind":
+        _fail(f"{label} withdraw abandon_down downed_outcome must be left_behind")
+    if abandon.get("no_auto_abandon") is not True or abandon.get("permadeath") is not True:
+        _fail(f"{label} withdraw abandon_down must be explicit and permadeath")
+    if doc.get("disconnect_freeze") is not True or doc.get("late_join_rejected") is not True:
+        _fail(f"{label} withdraw disconnect_freeze/late_join_rejected must be true")
+
+
+def _validate_mission_deed_events(label: str, mission: Mapping[str, Any]) -> None:
+    events = _require_mapping(mission.get("deed_events"), f"{label} deed_events")
+    if not events:
+        _fail(f"{label} deed_events must be non-empty")
+    for event_name, raw_ids in events.items():
+        if not isinstance(event_name, str) or event_name not in DEED_EVENT_KEYS:
+            _fail(f"{label} deed_events unknown event {event_name!r}")
+        deed_ids = _require_list(raw_ids, f"{label} deed_events[{event_name}]")
+        if not deed_ids or len(set(deed_ids)) != len(deed_ids):
+            _fail(f"{label} deed_events[{event_name}] must be a non-empty unique list")
+        for deed_id in deed_ids:
+            _require_allowed(deed_id, DEED_IDS, f"{label} deed_events[{event_name}] deed")
+
+
 def _sector_node_lookup(sector: Mapping[str, Any]) -> Dict[Tuple[str, str], Mapping[str, Any]]:
     lookup: Dict[Tuple[str, str], Mapping[str, Any]] = {}
     for node in sector["trench_nodes"]:
@@ -717,9 +1692,16 @@ def _validate_mission(
     data: Any,
     sector: Optional[Mapping[str, Any]],
     roles: Optional[Mapping[str, Any]],
+    kit: Optional[Mapping[str, Any]] = None,
 ) -> None:
     mission = _require_mapping(data, f"mission {mission_id}")
     label = f"mission {mission_id}"
+    extra_fields = sorted(str(key) for key in set(mission.keys()) - set(MISSION_TOP_LEVEL_FIELDS))
+    if extra_fields:
+        _fail(f"{label} has unknown field(s): {extra_fields}")
+    for forbidden in ("difficulty_hidden", "reward_hidden", "reward_multiplier", "player_level"):
+        if forbidden in mission:
+            _fail(f"{label} must not carry hidden/player-level field {forbidden!r}")
     if mission.get("id") != mission_id:
         _fail(f"{label} id must match key")
     _require_str(mission, "name", label)
@@ -995,11 +1977,21 @@ def _validate_mission(
                 if _distance(spawn_pos, target_pos) > MAX_SPAWN_TO_OBJECTIVE_M + 1e-6:
                     _fail(f"{label} objective {objective['role']!r} exceeds max spawn distance")
 
+    _validate_mission_contract(label, mission)
+    _validate_mission_scaling(label, mission.get("player_scaling"), sector)
+    _validate_mission_crew_tasks(label, mission, kit)
+    _validate_mission_lanes(label, mission, sector)
+    _validate_mission_field_stores(label, mission, kit, sector)
+    _validate_mission_support_calls(label, mission, kit)
+    _validate_mission_withdraw(label, mission.get("withdraw"))
+    _validate_mission_deed_events(label, mission)
+
 
 def validate_ww1_missions(
     data: Any,
     sector: Optional[Mapping[str, Any]] = None,
     roles: Optional[Mapping[str, Any]] = None,
+    kit: Optional[Mapping[str, Any]] = None,
 ) -> None:
     doc = _require_mapping(data, "missions")
     if doc.get("schema") != "janus-ww1-missions-v1":
@@ -1011,7 +2003,7 @@ def validate_ww1_missions(
         if mission_id not in missions:
             _fail(f"missions map missing required mission {mission_id!r}")
     for mission_id, raw in missions.items():
-        _validate_mission(str(mission_id), raw, sector, roles)
+        _validate_mission(str(mission_id), raw, sector, roles, kit)
 
 
 IDENTITY_SCHEMA = "janus-identity-v1"
@@ -1296,15 +2288,17 @@ def load_ww1_missions(
     *,
     sector: Optional[Mapping[str, Any]] = None,
     roles: Optional[Mapping[str, Any]] = None,
+    kit: Optional[Mapping[str, Any]] = None,
 ) -> Dict[str, Any]:
     data = _load_json("missions_ww1.json", data_dir)
-    validate_ww1_missions(data, sector=sector, roles=roles)
+    validate_ww1_missions(data, sector=sector, roles=roles, kit=kit)
     return data
 
 
 def load_all_ww1_content(data_dir: Optional[Path] = None) -> Dict[str, Any]:
     sector = load_ww1_sector(data_dir)
     roles = load_ww1_roles(data_dir)
-    missions = load_ww1_missions(data_dir, sector=sector, roles=roles)
+    kit = load_ww1_kit(data_dir)
+    missions = load_ww1_missions(data_dir, sector=sector, roles=roles, kit=kit)
     identity = load_ww1_identity(data_dir)
     return {"sector": sector, "roles": roles, "missions": missions, "identity": identity}

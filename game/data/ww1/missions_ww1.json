@@ -113,7 +113,285 @@
           "phase": "relief",
           "duration_seconds": 20.0
         }
-      ]
+      ],
+      "base_fee": 120,
+      "hard_fee": 180,
+      "optional_bonus": 30,
+      "optional_label": "Recover the Orders",
+      "risk": "standard",
+      "intel": "Preliminary barrage has cut the north wire; the machine-gun post overwatches the sap.",
+      "hard_intel": "No preliminary barrage, stronger garrison and tighter relief.",
+      "hard_modifiers": [
+        {
+          "id": "no_preliminary_barrage",
+          "label": "No preliminary barrage",
+          "effects": {
+            "wire_north_gap": "intact",
+            "barrage_lift_offset_seconds": 0.0
+          }
+        },
+        {
+          "id": "stronger_garrison",
+          "label": "Stronger garrison",
+          "effects": {
+            "garrison_bonus": 4
+          }
+        },
+        {
+          "id": "tighter_relief",
+          "label": "Tighter relief",
+          "effects": {
+            "relief_seconds_delta": -5.0
+          }
+        }
+      ],
+      "player_scaling": {
+        "1": {
+          "wave_mult": 0.4,
+          "active_lanes": 1,
+          "lane_power_mult": 1.7,
+          "defender_mult": 0.7,
+          "frontage": 1,
+          "extra_parallel_sites": 0
+        },
+        "2": {
+          "wave_mult": 0.55,
+          "active_lanes": 2,
+          "lane_power_mult": 1.2,
+          "defender_mult": 0.85,
+          "frontage": 2,
+          "extra_parallel_sites": 0
+        },
+        "3": {
+          "wave_mult": 0.65,
+          "active_lanes": 2,
+          "lane_power_mult": 1.0,
+          "defender_mult": 0.95,
+          "frontage": 2,
+          "extra_parallel_sites": 0
+        },
+        "4": {
+          "wave_mult": 1.0,
+          "active_lanes": 3,
+          "lane_power_mult": 1.0,
+          "defender_mult": 1.0,
+          "frontage": 2,
+          "extra_parallel_sites": 0
+        },
+        "5": {
+          "wave_mult": 1.15,
+          "active_lanes": 3,
+          "lane_power_mult": 1.0,
+          "defender_mult": 1.1,
+          "frontage": 2,
+          "extra_parallel_sites": 1
+        },
+        "6": {
+          "wave_mult": 1.3,
+          "active_lanes": 4,
+          "lane_power_mult": 1.0,
+          "defender_mult": 1.15,
+          "frontage": 2,
+          "extra_parallel_sites": 1
+        },
+        "7": {
+          "wave_mult": 1.45,
+          "active_lanes": 4,
+          "lane_power_mult": 1.0,
+          "defender_mult": 1.2,
+          "frontage": 2,
+          "extra_parallel_sites": 2
+        }
+      },
+      "crew_tasks": [
+        {
+          "id": "hold_lane",
+          "label": "Hold a lane / overwatch",
+          "caps": ["overwatch", "shield", "formation"],
+          "threshold": 3,
+          "fast_seconds": 6.0,
+          "generic_seconds": 14.0,
+          "generic_source": "baseline",
+          "optional": false
+        },
+        {
+          "id": "assault_point",
+          "label": "Clear / assault a trench node",
+          "caps": ["assault", "melee"],
+          "threshold": 4,
+          "fast_seconds": 8.0,
+          "generic_seconds": 14.0,
+          "generic_source": "baseline",
+          "optional": false
+        },
+        {
+          "id": "pick_target",
+          "label": "Pick the MG / sentry",
+          "caps": ["precision", "overwatch"],
+          "threshold": 3,
+          "fast_seconds": 5.0,
+          "generic_seconds": 16.0,
+          "generic_source": "field_store",
+          "optional": false
+        },
+        {
+          "id": "breach_obstacle",
+          "label": "Cut wire / bomb dugout",
+          "caps": ["breach"],
+          "threshold": 3,
+          "fast_seconds": 5.0,
+          "generic_seconds": 14.0,
+          "generic_source": "field_store",
+          "optional": false
+        },
+        {
+          "id": "scout_route",
+          "label": "Recon / mark route",
+          "caps": ["recon", "stealth"],
+          "threshold": 3,
+          "fast_seconds": 6.0,
+          "generic_seconds": 16.0,
+          "generic_source": "baseline",
+          "optional": false
+        },
+        {
+          "id": "call_support",
+          "label": "Call fire / report",
+          "caps": ["signal"],
+          "threshold": 4,
+          "fast_seconds": 4.0,
+          "generic_seconds": 14.0,
+          "generic_source": "prop",
+          "optional": false
+        },
+        {
+          "id": "treat_casualty",
+          "label": "Revive / treat casualty",
+          "caps": ["aid"],
+          "threshold": 2,
+          "fast_seconds": 4.0,
+          "generic_seconds": 18.0,
+          "generic_source": "aid_post",
+          "optional": true
+        },
+        {
+          "id": "resupply",
+          "label": "Resupply ammunition",
+          "caps": ["supply"],
+          "threshold": 2,
+          "fast_seconds": 6.0,
+          "generic_seconds": 12.0,
+          "generic_source": "field_store",
+          "optional": false
+        }
+      ],
+      "lanes": [
+        {
+          "lane_id": "lane_east",
+          "weight": 0.3,
+          "anchor_role": "front_bay_1"
+        },
+        {
+          "lane_id": "lane_west",
+          "weight": 0.27,
+          "anchor_role": "front_bay_2"
+        },
+        {
+          "lane_id": "lane_sap",
+          "weight": 0.23,
+          "anchor_role": "listening_post"
+        },
+        {
+          "lane_id": "lane_support",
+          "weight": 0.2,
+          "anchor_role": "support_trench"
+        }
+      ],
+      "field_stores": [
+        {
+          "id": "assembly_store",
+          "label": "Assembly Store",
+          "anchor_id": "rear_staging_store",
+          "side_selector": "own",
+          "items": [
+            {
+              "item_id": "wire_cutters",
+              "uses": 1,
+              "use_seconds": 9.0,
+              "task_id": "breach_obstacle"
+            },
+            {
+              "item_id": "demolition_satchel",
+              "uses": 1,
+              "use_seconds": 8.0,
+              "task_id": "breach_obstacle"
+            },
+            {
+              "item_id": "smoke_bomb",
+              "uses": 1,
+              "use_seconds": 3.0,
+              "task_id": "scout_route"
+            }
+          ]
+        },
+        {
+          "id": "strongpoint_store",
+          "label": "Strongpoint Store",
+          "anchor_id": "strongpoint_store",
+          "side_selector": "enemy",
+          "items": [
+            {
+              "item_id": "field_telephone",
+              "uses": 1,
+              "use_seconds": 12.0,
+              "task_id": "call_support"
+            },
+            {
+              "item_id": "flare_pistol",
+              "uses": 2,
+              "use_seconds": 6.0,
+              "task_id": "call_support"
+            }
+          ]
+        }
+      ],
+      "support_calls": [
+        {
+          "id": "call_fire",
+          "label": "Call Fire",
+          "task_id": "call_support",
+          "caps": ["signal"],
+          "threshold": 4,
+          "fast_seconds": 4.0,
+          "generic_seconds": 14.0,
+          "generic_source": "prop",
+          "cooldown_seconds": 45.0
+        }
+      ],
+      "withdraw": {
+        "team_relief": {
+          "requires_all_living": true,
+          "allow_single_yank": false
+        },
+        "abandon_down": {
+          "hold_seconds": 3.0,
+          "downed_outcome": "left_behind",
+          "no_auto_abandon": true,
+          "permadeath": true
+        },
+        "disconnect_freeze": true,
+        "late_join_rejected": true
+      },
+      "deed_events": {
+        "capture_strongpoint": ["took_strongpoint"],
+        "bomb_dugout": ["bombed_dugout"],
+        "optional_objective": ["recovered_orders"],
+        "hard_extraction": ["hard_extraction"],
+        "wire_under_fire": ["wire_under_fire"],
+        "extracted_downed": ["brought_home"],
+        "revive_ally": ["saved_ally"],
+        "all_extracted": ["no_one_left_behind"]
+      }
     },
     "ww1_stand_to": {
       "id": "ww1_stand_to",
@@ -204,7 +482,286 @@
           "phase": "relief",
           "duration_seconds": 60.0
         }
-      ]
+      ],
+      "base_fee": 120,
+      "hard_fee": 180,
+      "optional_bonus": 30,
+      "optional_label": "Report the Lanes",
+      "risk": "standard",
+      "intel": "Open ground and intact wire; a counterattack is expected after consolidation.",
+      "hard_intel": "Extra patrol, stronger garrison and tighter relief.",
+      "hard_modifiers": [
+        {
+          "id": "extra_patrol",
+          "label": "Extra patrol",
+          "effects": {
+            "patrol_size_delta": 1
+          }
+        },
+        {
+          "id": "stronger_garrison",
+          "label": "Stronger garrison",
+          "effects": {
+            "garrison_bonus": 4
+          }
+        },
+        {
+          "id": "tighter_relief",
+          "label": "Tighter relief",
+          "effects": {
+            "relief_seconds_delta": -10.0
+          }
+        }
+      ],
+      "player_scaling": {
+        "1": {
+          "wave_mult": 0.4,
+          "active_lanes": 1,
+          "lane_power_mult": 1.7,
+          "defender_mult": 0.7,
+          "frontage": 1,
+          "extra_parallel_sites": 0
+        },
+        "2": {
+          "wave_mult": 0.55,
+          "active_lanes": 2,
+          "lane_power_mult": 1.2,
+          "defender_mult": 0.85,
+          "frontage": 2,
+          "extra_parallel_sites": 0
+        },
+        "3": {
+          "wave_mult": 0.65,
+          "active_lanes": 2,
+          "lane_power_mult": 1.0,
+          "defender_mult": 0.95,
+          "frontage": 2,
+          "extra_parallel_sites": 0
+        },
+        "4": {
+          "wave_mult": 1.0,
+          "active_lanes": 3,
+          "lane_power_mult": 1.0,
+          "defender_mult": 1.0,
+          "frontage": 2,
+          "extra_parallel_sites": 0
+        },
+        "5": {
+          "wave_mult": 1.15,
+          "active_lanes": 3,
+          "lane_power_mult": 1.0,
+          "defender_mult": 1.1,
+          "frontage": 2,
+          "extra_parallel_sites": 1
+        },
+        "6": {
+          "wave_mult": 1.3,
+          "active_lanes": 4,
+          "lane_power_mult": 1.0,
+          "defender_mult": 1.15,
+          "frontage": 2,
+          "extra_parallel_sites": 1
+        },
+        "7": {
+          "wave_mult": 1.45,
+          "active_lanes": 4,
+          "lane_power_mult": 1.0,
+          "defender_mult": 1.2,
+          "frontage": 2,
+          "extra_parallel_sites": 2
+        }
+      },
+      "crew_tasks": [
+        {
+          "id": "hold_lane",
+          "label": "Hold a lane / overwatch",
+          "caps": ["overwatch", "shield", "formation"],
+          "threshold": 3,
+          "fast_seconds": 6.0,
+          "generic_seconds": 14.0,
+          "generic_source": "baseline",
+          "optional": false
+        },
+        {
+          "id": "assault_point",
+          "label": "Clear / assault a trench node",
+          "caps": ["assault", "melee"],
+          "threshold": 4,
+          "fast_seconds": 8.0,
+          "generic_seconds": 14.0,
+          "generic_source": "baseline",
+          "optional": false
+        },
+        {
+          "id": "pick_target",
+          "label": "Pick the MG / sentry",
+          "caps": ["precision", "overwatch"],
+          "threshold": 3,
+          "fast_seconds": 5.0,
+          "generic_seconds": 16.0,
+          "generic_source": "field_store",
+          "optional": false
+        },
+        {
+          "id": "breach_obstacle",
+          "label": "Cut wire / bomb dugout",
+          "caps": ["breach"],
+          "threshold": 3,
+          "fast_seconds": 5.0,
+          "generic_seconds": 14.0,
+          "generic_source": "field_store",
+          "optional": false
+        },
+        {
+          "id": "scout_route",
+          "label": "Recon / mark route",
+          "caps": ["recon", "stealth"],
+          "threshold": 3,
+          "fast_seconds": 6.0,
+          "generic_seconds": 16.0,
+          "generic_source": "baseline",
+          "optional": false
+        },
+        {
+          "id": "call_support",
+          "label": "Call fire / report",
+          "caps": ["signal"],
+          "threshold": 4,
+          "fast_seconds": 4.0,
+          "generic_seconds": 14.0,
+          "generic_source": "prop",
+          "optional": false
+        },
+        {
+          "id": "treat_casualty",
+          "label": "Revive / treat casualty",
+          "caps": ["aid"],
+          "threshold": 2,
+          "fast_seconds": 4.0,
+          "generic_seconds": 18.0,
+          "generic_source": "aid_post",
+          "optional": true
+        },
+        {
+          "id": "resupply",
+          "label": "Resupply ammunition",
+          "caps": ["supply"],
+          "threshold": 2,
+          "fast_seconds": 6.0,
+          "generic_seconds": 12.0,
+          "generic_source": "field_store",
+          "optional": false
+        }
+      ],
+      "lanes": [
+        {
+          "lane_id": "lane_east",
+          "weight": 0.3,
+          "anchor_role": "front_bay_1"
+        },
+        {
+          "lane_id": "lane_west",
+          "weight": 0.27,
+          "anchor_role": "front_bay_2"
+        },
+        {
+          "lane_id": "lane_sap",
+          "weight": 0.23,
+          "anchor_role": "listening_post"
+        },
+        {
+          "lane_id": "lane_support",
+          "weight": 0.2,
+          "anchor_role": "support_trench"
+        }
+      ],
+      "field_stores": [
+        {
+          "id": "stand_to_store",
+          "label": "Stand-to Store",
+          "anchor_id": "rear_staging_store",
+          "side_selector": "own",
+          "items": [
+            {
+              "item_id": "first_aid_satchel",
+              "uses": 1,
+              "use_seconds": 18.0,
+              "task_id": "treat_casualty"
+            },
+            {
+              "item_id": "wire_cutters",
+              "uses": 1,
+              "use_seconds": 9.0,
+              "task_id": "breach_obstacle"
+            },
+            {
+              "item_id": "flare_pistol",
+              "uses": 2,
+              "use_seconds": 6.0,
+              "task_id": "call_support"
+            }
+          ]
+        },
+        {
+          "id": "strongpoint_store",
+          "label": "Strongpoint Store",
+          "anchor_id": "strongpoint_store",
+          "side_selector": "own",
+          "items": [
+            {
+              "item_id": "field_telephone",
+              "uses": 1,
+              "use_seconds": 12.0,
+              "task_id": "call_support"
+            },
+            {
+              "item_id": "flare_pistol",
+              "uses": 2,
+              "use_seconds": 6.0,
+              "task_id": "call_support"
+            }
+          ]
+        }
+      ],
+      "support_calls": [
+        {
+          "id": "call_fire",
+          "label": "Call Fire",
+          "task_id": "call_support",
+          "caps": ["signal"],
+          "threshold": 4,
+          "fast_seconds": 4.0,
+          "generic_seconds": 14.0,
+          "generic_source": "prop",
+          "cooldown_seconds": 45.0
+        }
+      ],
+      "withdraw": {
+        "team_relief": {
+          "requires_all_living": true,
+          "allow_single_yank": false
+        },
+        "abandon_down": {
+          "hold_seconds": 3.0,
+          "downed_outcome": "left_behind",
+          "no_auto_abandon": true,
+          "permadeath": true
+        },
+        "disconnect_freeze": true,
+        "late_join_rejected": true
+      },
+      "deed_events": {
+        "hold_objectives": ["held_the_line"],
+        "repel_wave": ["repelled_the_wave"],
+        "stop_patrol": ["stopped_the_patrol"],
+        "optional_objective": ["reported_lanes"],
+        "hard_extraction": ["hard_extraction"],
+        "wire_under_fire": ["wire_under_fire"],
+        "extracted_downed": ["brought_home"],
+        "flawless_hold": ["flawless_hold"],
+        "revive_ally": ["saved_ally"],
+        "all_extracted": ["no_one_left_behind"]
+      }
     }
   }
 }
