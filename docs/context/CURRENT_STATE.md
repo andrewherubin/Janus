@@ -59,7 +59,7 @@ anything beyond this list without adding code and passing tests.
   synthetic).
 - **Gate 1 look-dev streams on branches (not merged to main, not signed off):**
   `docs/lookdev/TERRAIN_TRENCH_LAB.md` (compiled 128 m terrain + overcast
-  look-dev lab), `TRENCH_KIT_LAB.md` (40-module trench kit),
+  look-dev lab), `TRENCH_KIT_LAB.md` (42-module trench kit + polish pass),
   `CHARACTERS_LAB.md` (British/German LOD0-2 + FP arms), `WEAPONS_LAB.md`
   (SMLE, Gewehr 98, Mills No.5) and `INTEGRATED_BAY.md` (all four streams
   combined in `lookdev/integrated_bay/` with posed figures, station renders,

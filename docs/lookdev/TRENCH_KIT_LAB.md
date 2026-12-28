@@ -1,10 +1,11 @@
 # WW1 Trench Kit - Gate 1 Look-Dev Lab
 
-**Status:** Gate 1 look-dev assets (2026-12-27), branch `lookdev/trench-kit`
-based on `main` `6a1ec96` (Gate 0 decisions + standards). This is a
-**look-dev kit stream**, not a Gate 1 pass claim: characters, hero weapons,
-terrain material stack, final lighting calibration and blind review belong to
-the other Gate 1 streams. No WW2 runtime/content was modified.
+**Status:** Gate 1 look-dev kit **polish pass** (2026-12-27), branch `lookdev/kit-polish`
+based on `lookdev/integrated-bay` `784a870`. This is still a **look-dev kit
+stream**, not a Gate 1 pass claim: characters, hero weapons, terrain material
+stack, final lighting calibration, performance sign-off and blind review belong
+to the other Gate 1 streams. No WW2 runtime/content, tests, `project.godot` or
+standards budgets were modified.
 
 **Asset root:** `game/assets/ww1/trench_kit/`
 **Generator:** `tools/ww1_art/build_trench_kit.py` + `tools/ww1_art/kit_textures.py`
@@ -17,16 +18,23 @@ Measured totals (from GLB read-back, verified by the validator):
 
 | Metric | Value |
 |---|---:|
-| Modules (LOD0) | 40 |
-| LOD0 triangles (sum) | 17,361 |
-| LOD1 GLBs / triangles | 19 / 5,450 |
-| Largest LOD0 module | 1,212 tris (`ruin_wall_corner_b`, limit 5,000) |
+| Modules (LOD0) | 42 |
+| LOD0 triangles (sum) | 24,143 |
+| LOD1 GLBs / triangles | 26 / 9,246 |
+| Largest LOD0 module | 1,492 tris (`ruin_wall_brick_a`, limit 5,000) |
 | Material slots per module | 1-3 (max 3; shared 9-material palette) |
 | Collider hints per module | 0-3 (max allowed 4) |
-| GLB files on disk | 59 (40 LOD0 + 19 LOD1), 2.77 MB total |
-| Textures | 27 JPGs, 1K (1024x1024), 12.04 MB total (9 albedo + 9 normal + 9 ORM) |
+| GLB files on disk | 68 (42 LOD0 + 26 LOD1), 3.12 MB total |
+| Textures | 27 JPGs, 1K (1024x1024), 9.63 MB total (9 albedo + 9 normal + 9 ORM) |
 | Budget violations | 0 (all standards limits pass; validator exits 0) |
 | Transparency / alpha cards | 0 (wire is pure geometry; no alpha overdraw) |
+
+**Budgets unchanged:** `docs/design/ww1_standards.json` (`terrain.trench_kit`)
+still requires module 1,500 / sandbag cluster 180 / duckboard 140 / revetment
+panel 400 / unique ruin piece 5,000 tris, <=4 colliders and <=3 material slots.
+No budget was increased for this pass. The polish uses more of the existing
+headroom (e.g. 4 m sandbag parapet 1,432/1,500; revetments 380-398/400;
+duckboards 136-140/140; ruins 664-1,492/5,000) plus albedo/normal/ORM detail.
 
 ## 1. Asset Inventory
 
@@ -36,110 +44,141 @@ Tri counts are read back from the exported GLB. Budget column is `tris / limit`.
 `Col` is the number of collider primitives in the manifest hint.
 
 | Module id | Category | Tris / budget | Dimensions X x Y x Z | Materials (slots) | LOD1 | Col |
-|---|---|---|---:|---|---:|---:|
-| `revet_timber_4m` | revetment | 256 / 400 | 3.96 x 1.81 x 0.34 | timber (1) | - | 1 |
-| `revet_timber_6m_sag` | revetment | 316 / 400 | 5.96 x 1.80 x 0.51 | timber (1) | - | 1 |
-| `revet_corrugated_4m` | revetment | 326 / 400 | 4.05 x 1.88 x 0.30 | timber, corrugated_iron (2) | - | 1 |
-| `revet_corrugated_broken_4m` | revetment | 344 / 400 | 4.00 x 1.83 x 0.84 | timber, corrugated_iron (2) | 172 | 1 |
-| `revet_hurdle_4m` | revetment | 354 / 400 | 4.00 x 1.80 x 0.46 | timber, bark (2) | 176 | 1 |
-| `sandbag_single_a` | sandbags | 60 / 180 | 0.62 x 0.20 x 0.36 | burlap (1) | - | 1 |
-| `sandbag_cluster_parapet_a` | sandbags | 180 / 180 | 1.15 x 0.37 x 0.36 | burlap (1) | - | 1 |
-| `sandbag_cluster_parapet_b` | sandbags | 180 / 180 | 1.16 x 0.40 x 0.42 | burlap (1) | - | 1 |
-| `sandbag_cluster_low_a` | sandbags | 120 / 180 | 1.18 x 0.19 x 0.38 | burlap (1) | - | 1 |
-| `sandbag_parapet_4m` | sandbags | 1,140 / 1,500 | 4.25 x 0.57 x 0.67 | burlap (1) | 569 | 1 |
-| `sandbag_parados_3m` | sandbags | 660 / 1,500 | 3.07 x 0.55 x 0.65 | burlap (1) | 329 | 1 |
-| `sandbag_pile_a` | sandbags | 600 / 1,500 | 2.14 x 0.56 x 1.12 | burlap (1) | 300 | 1 |
-| `duckboard_2p4_a` | duckboards | 116 / 140 | 2.36 x 0.11 x 0.91 | timber (1) | - | 1 |
-| `duckboard_2p4_b_broken` | duckboards | 116 / 140 | 2.36 x 0.13 x 0.91 | timber (1) | - | 1 |
-| `duckboard_2p4_c_sunk` | duckboards | 116 / 140 | 2.37 x 0.20 x 0.92 | timber (1) | - | 1 |
-| `duckboard_stack_a` | duckboards | 380 / 1,500 | 2.48 x 0.49 x 1.03 | timber (1) | 190 | 1 |
-| `firestep_boards_3m` | trench_fixtures | 200 / 1,500 | 3.00 x 0.45 x 0.60 | timber (1) | - | 1 |
-| `trench_ladder_2p4m` | trench_fixtures | 248 / 1,500 | 0.52 x 2.47 x 0.09 | timber (1) | - | 1 |
-| `dugout_entrance_a` | trench_fixtures | 528 / 1,500 | 2.59 x 2.37 x 2.19 | burlap, timber, corrugated_iron (3) | 263 | 3 |
-| `wire_picket_screw` | wire | 98 / 1,500 | 0.12 x 1.33 x 0.13 | steel (1) | - | 1 |
-| `wire_belt_straight_4m` | wire | 812 / 1,500 | 3.75 x 1.33 x 0.68 | steel (1) | - | 1 |
-| `wire_belt_concertina_4m` | wire | 1,208 / 1,500 | 3.79 x 1.33 x 0.84 | steel (1) | - | 1 |
-| `wire_belt_broken_4m` | wire | 790 / 1,500 | 3.78 x 1.34 x 0.88 | steel (1) | - | 1 |
-| `crater_rim_debris_a` | crater_debris | 716 / 1,500 | 3.41 x 0.63 x 3.42 | timber, mud, steel (3) | 358 | 0 |
-| `crater_rim_debris_b` | crater_debris | 350 / 1,500 | 3.37 x 0.48 x 3.15 | burlap, steel, corrugated_iron (3) | 175 | 0 |
-| `crater_rim_rubble_a` | crater_debris | 502 / 1,500 | 3.75 x 0.32 x 3.85 | brick, plaster, timber (3) | 250 | 0 |
-| `tree_stump_a` | trees | 229 / 5,000 | 1.58 x 1.01 x 1.53 | bark, timber (2) | - | 1 |
-| `tree_trunk_shattered_a` | trees | 444 / 5,000 | 1.72 x 3.70 x 1.65 | bark, timber (2) | 219 | 2 |
-| `tree_trunk_leaning_b` | trees | 316 / 5,000 | 1.61 x 2.90 x 1.57 | bark, timber (2) | - | 1 |
-| `tree_log_fallen_a` | trees | 292 / 5,000 | 4.84 x 1.03 x 0.81 | bark, timber (2) | - | 1 |
-| `tree_branches_a` | trees | 426 / 1,500 | 2.88 x 0.50 x 2.98 | bark (1) | 212 | 0 |
-| `ruin_wall_brick_a` | ruins | 1,176 / 5,000 | 3.03 x 2.29 x 0.79 | brick, plaster (2) | 588 | 1 |
-| `ruin_wall_corner_b` | ruins | 1,212 / 5,000 | 2.37 x 2.37 x 1.82 | brick, plaster (2) | 606 | 2 |
-| `ruin_wall_low_c` | ruins | 444 / 5,000 | 2.41 x 1.24 x 0.81 | brick, plaster (2) | 222 | 1 |
-| `ruin_rubble_pile_a` | ruins | 532 / 1,500 | 2.76 x 0.64 x 1.63 | brick, plaster, timber (3) | 264 | 1 |
-| `crate_ammo_a` | supplies | 362 / 1,500 | 0.81 x 0.34 x 0.38 | timber, burlap, steel (3) | 181 | 1 |
-| `crate_grenade_b` | supplies | 412 / 1,500 | 0.99 x 0.36 x 0.46 | timber, burlap, steel (3) | 204 | 1 |
-| `barrel_a` | supplies | 278 / 1,500 | 0.66 x 0.93 x 0.66 | timber, steel (2) | - | 1 |
-| `petrol_can_a` | supplies | 172 / 1,500 | 0.32 x 0.47 x 0.18 | steel (1) | - | 1 |
-| `pillbox_embrasure_a` | fortification | 350 / 1,500 | 2.84 x 2.09 x 1.49 | concrete, steel (2) | 172 | 1 |
+|---|---|---|---|---:|---|---:|---:|
+| `revet_timber_4m` | revetment | 396 / 400 | 3.95 x 1.82 x 0.45 | timber, burlap (2) | 198 | 1 |
+| `revet_timber_6m_sag` | revetment | 392 / 400 | 5.95 x 1.77 x 0.72 | timber, burlap (2) | 196 | 1 |
+| `revet_corrugated_4m` | revetment | 380 / 400 | 4.06 x 1.89 x 0.49 | timber, corrugated_iron, burlap (3) | 190 | 1 |
+| `revet_corrugated_broken_4m` | revetment | 398 / 400 | 4.00 x 1.83 x 0.96 | timber, corrugated_iron, burlap (3) | 199 | 1 |
+| `revet_hurdle_4m` | revetment | 386 / 400 | 4.04 x 1.77 x 0.71 | timber, bark, burlap (3) | 184 | 1 |
+| `sandbag_single_a` | sandbags | 84 / 180 | 0.71 x 0.21 x 0.36 | burlap (1) | - | 1 |
+| `sandbag_cluster_parapet_a` | sandbags | 180 / 180 | 1.24 x 0.34 x 0.33 | burlap (1) | - | 1 |
+| `sandbag_cluster_parapet_b` | sandbags | 180 / 180 | 1.23 x 0.33 x 0.36 | burlap (1) | - | 1 |
+| `sandbag_cluster_low_a` | sandbags | 152 / 180 | 1.25 x 0.21 x 0.40 | burlap (1) | - | 1 |
+| `sandbag_parapet_4m` | sandbags | 1432 / 1500 | 4.36 x 0.57 x 0.81 | burlap (1) | 715 | 1 |
+| `sandbag_parados_3m` | sandbags | 860 / 1500 | 3.14 x 0.54 x 0.64 | burlap (1) | 429 | 1 |
+| `sandbag_pile_a` | sandbags | 768 / 1500 | 2.12 x 0.56 x 1.14 | burlap (1) | 383 | 1 |
+| `duckboard_2p4_a` | duckboards | 136 / 140 | 2.36 x 0.11 x 0.91 | timber (1) | - | 1 |
+| `duckboard_2p4_b_broken` | duckboards | 136 / 140 | 2.36 x 0.13 x 0.91 | timber (1) | - | 1 |
+| `duckboard_2p4_c_sunk` | duckboards | 140 / 140 | 2.37 x 0.20 x 0.92 | timber (1) | - | 1 |
+| `duckboard_stack_a` | duckboards | 380 / 1500 | 2.48 x 0.49 x 1.03 | timber (1) | 190 | 1 |
+| `firestep_boards_3m` | trench_fixtures | 200 / 1500 | 3.00 x 0.45 x 0.60 | timber (1) | - | 1 |
+| `trench_ladder_2p4m` | trench_fixtures | 248 / 1500 | 0.52 x 2.47 x 0.09 | timber (1) | - | 1 |
+| `dugout_entrance_a` | trench_fixtures | 1020 / 1500 | 2.65 x 2.47 x 2.19 | timber, burlap, corrugated_iron (3) | 509 | 3 |
+| `wire_picket_screw` | wire | 161 / 1500 | 0.15 x 1.33 x 0.15 | steel (1) | - | 1 |
+| `wire_belt_straight_4m` | wire | 970 / 1500 | 3.87 x 1.33 x 0.72 | steel (1) | - | 1 |
+| `wire_belt_concertina_4m` | wire | 1404 / 1500 | 3.83 x 1.33 x 0.90 | steel (1) | - | 1 |
+| `wire_belt_broken_4m` | wire | 892 / 1500 | 3.87 x 1.34 x 0.95 | steel (1) | - | 1 |
+| `crater_rim_debris_a` | crater_debris | 1038 / 1500 | 4.01 x 0.57 x 3.86 | timber, mud, steel (3) | 518 | 0 |
+| `crater_rim_debris_b` | crater_debris | 660 / 1500 | 3.62 x 0.47 x 3.29 | burlap, steel, corrugated_iron (3) | 330 | 0 |
+| `crater_rim_rubble_a` | crater_debris | 912 / 1500 | 3.73 x 0.41 x 3.26 | brick, plaster, timber (3) | 456 | 0 |
+| `debris_scatter_a` | crater_debris | 230 / 1500 | 1.50 x 0.21 x 1.18 | mud, timber, steel (3) | - | 0 |
+| `debris_scatter_b` | crater_debris | 248 / 1500 | 1.50 x 0.20 x 1.22 | brick, plaster, timber (3) | - | 0 |
+| `tree_stump_a` | trees | 362 / 5000 | 1.34 x 1.26 x 1.32 | bark, timber (2) | 181 | 1 |
+| `tree_trunk_shattered_a` | trees | 774 / 5000 | 1.49 x 3.92 x 1.23 | bark, timber (2) | 378 | 2 |
+| `tree_trunk_leaning_b` | trees | 574 / 5000 | 1.69 x 3.14 x 1.35 | bark, timber (2) | 281 | 1 |
+| `tree_log_fallen_a` | trees | 546 / 5000 | 5.30 x 1.08 x 0.80 | bark, timber (2) | 263 | 1 |
+| `tree_branches_a` | trees | 640 / 1500 | 2.44 x 0.54 x 3.53 | bark, timber (2) | 312 | 0 |
+| `ruin_wall_brick_a` | ruins | 1492 / 5000 | 3.08 x 2.41 x 0.98 | brick, timber, plaster (3) | 745 | 1 |
+| `ruin_wall_corner_b` | ruins | 1470 / 5000 | 2.72 x 2.41 x 1.85 | brick, timber, plaster (3) | 733 | 2 |
+| `ruin_wall_low_c` | ruins | 664 / 5000 | 2.45 x 1.23 x 0.86 | brick, plaster, timber (3) | 330 | 1 |
+| `ruin_rubble_pile_a` | ruins | 1260 / 1500 | 2.90 x 0.75 x 1.73 | brick, plaster, timber (3) | 630 | 1 |
+| `crate_ammo_a` | supplies | 504 / 1500 | 0.81 x 0.36 x 0.39 | timber, burlap, steel (3) | 250 | 1 |
+| `crate_grenade_b` | supplies | 554 / 1500 | 0.99 x 0.38 x 0.47 | timber, burlap, steel (3) | 275 | 1 |
+| `barrel_a` | supplies | 398 / 1500 | 0.66 x 0.94 x 0.66 | timber, steel (2) | 199 | 1 |
+| `petrol_can_a` | supplies | 172 / 1500 | 0.32 x 0.47 x 0.18 | steel (1) | - | 1 |
+| `pillbox_embrasure_a` | fortification | 350 / 1500 | 2.84 x 2.09 x 1.49 | concrete, steel (2) | 172 | 1 |
 
 Notes:
 
-- **Budgets** come from `docs/design/ww1_standards.json`
-  (`terrain.trench_kit`): repeated module <=1,500 tris, sandbag cluster <=180,
-  duckboard <=140, revetment panel <=400, unique ruin piece <=5,000, <=4
-  colliders per module. Sandbag clusters sit at 180/180 tris after adding a
-  4-tri stitched top seam per bag; the torn-bag cluster omits the seam on the
-  torn bag to stay at 180.
-- **Collider hints** are conservative box/cylinder primitives in Godot Y-up
-  module-local coordinates (`size`/`radius`/`height`/`center`, optional
-  `note`). They are gameplay hints, not exported physics shapes; crater debris
-  and branch tangles are decorative (`colliders: []`) because rim/depression
-  collision is owned by the terrain heightfield. The dugout uses flank + lintel
-  boxes so the central doorway stays open.
-- **LODs:** LOD0 is `glb/<id>.glb`; LOD1 (optional) is `glb/<id>_lod1.glb`
-  generated by Blender Decimate collapse at ratio 0.5 for non-wire modules
-  >= 340 LOD0 tris (19 of 40). Wire omits LOD1 (thin tube decimation degrades
-  badly) and small modules (duckboards, sandbag clusters, picket, barrel,
-  petrol can, fire-step, ladder, low stump/leaning trunk/log) omit LOD1 because
-  LOD0 is already at or below far-instance budgets. No LOD2 is emitted; the
-  LOD0 budgets are already below the far-chunk target and final LOD2/impostor
-  policy belongs to the chunk/streaming build. `crater_rim_debris_a` and
-  `crater_rim_debris_b` LOD1 share the same material count as LOD0.
-- `duckboard_*` physical deck is 2.40 m x 0.90 m; the bounding box is 2.36 m
-  long because the end slats sit slightly inboard of the runner ends.
-- `revet_*` panels include posts, battens and braces in the bounding box, so
-  depth Z exceeds the nominal wall thickness (0.30-0.51 m typical; broken and
-  peeling variants reach 0.84 m; sandbag parapet with a perpendicular header
-  bag reaches 0.67 m).
-- **Wire method:** pure 3-sided tube geometry (helix coils 8 segments/turn,
-  strands, crossed barb fins, 5-sided pickets with wire eyes). No alpha cards
-  or transparent materials, so there is zero alpha-overdraw cost and no
-  mipmap thin-line sparkle; the trade-off is a wire diameter of ~3 cm and
-  loop density capped by the 1,500-tri budget (`wire_belt_concertina_4m` at
-  1,208 tris is the densest belt). At very close range the coils read slightly
-  spring-like and barbs are sparse; see gaps.
+- **Sandbags:** 8-sided superellipse lofts (p=0.70) with 4 stations (clusters/
+  bottom courses) or 5 stations (hero/parapet/parados/pile), asymmetric pinched
+  tied end rings with ear peaks, a raised seam ridge, flattened weighted base,
+  lumpy fill noise, twist/sag asymmetry and baked vertex-colour crease/damp/soot
+  shading. Clusters stay at exactly 180 tris (two 60-tri bags + one 60-tri torn
+  bag using a cheap dark mouth quad + drooping flap + spill lip; low cluster
+  152). Hero bags add a ribbed stitched seam ribbon (2-tri dashes). The 4 m
+  parapet run now has 20 bags (adds a deflated foot bag) at 1,432 tris.
+- **Wire method:** still pure 3-sided tube geometry, 1 `steel` material, no
+  alpha cards / no transparency. Screw pickets now have auger blade fins,
+  2-3 vertical wire-eye loops (ring planes containing the shaft) and a
+  half-buried base clod; shafts are thinner (0.018 -> 0.012 m). Coils are
+  irregular concertina (non-uniform pitch, radius/sag/tilt/warp/snag variation,
+  ground-flattened loops, 10 segments/turn) with thinner 0.011-0.0125 m wire,
+  four-triangle 3D barbs and a straightened/coil mixture per belt type.
+- **Revetments:** all five panels are <=400 tris including a slumped sandbag
+  footing (2-3 material slots). Timber panels use irregular board lengths/gaps,
+  lapped boards, multi-segment Bezier-warped/sagging boards, nail heads, stakes
+  and wedges. Corrugated panels use dented/buckled sheets with edge warp,
+  torn cells, peeled sheet + scrap flap, nail/washer rows and low waling.
+  Hurdle uses six uneven stakes and eight drooping over-under three-sided rods
+  with snapped ends. All include sandbag contact footings.
+- **Rubble/ruins:** the plaster skin now renders its outer surface (previously
+  only the chipped cell rims were visible) and each cell is clipped against the
+  wall silhouette and window opening, so plaster is ragged skin on solid wall
+  with no floating slabs. Walls add jagged 13-18-step broken silhouettes,
+  window openings, broken timber lintels/beams, dark missing-brick cavities,
+  protruding bricks placed from the actual stepped top/profile and foot rubble.
+  Rubble pile now includes a low collapsed mortar/earth base mound so no brick
+  or lump floats.
+- **Trees:** rebuilt as bark shell + vertical split furrow + charred vertex
+  darkening near the break + jagged hollow-break rim + dark inner wall + pale
+  timber splinter shards + collared broken branch stubs + lobe-flared roots and
+  surface roots. Tri counts 362-774 (budget 5,000) replace the earlier
+  stylised cone crowns.
+- **Dugout entrance:** 1,020 tris: dark timber-lined interior (boarded side and
+  back walls, floor, ceiling joists, shelf, dark backing), two canvas flaps
+  (one drawn aside, one short right-jamb curtain), four sandbags weighting the
+  front awning slope/ridge, frame, braces, threshold and flanking bags.
+- **New scatter modules:** `debris_scatter_a` (230 tris, clods/timber/tins/scrap;
+  materials mud/timber/steel) and `debris_scatter_b` (248 tris, bricks/plaster/
+  timber) are small ~1.5 m half-buried scatter pieces for breaking repetition at
+  trench feet, crater lips and ruin edges. They are in the manifest and kit
+  probe sheets; the existing integrated-bay scene does not place them yet.
+- **LODs:** LOD1 is Blender Decimate collapse at ratio 0.5 for non-wire modules
+  >=340 LOD0 tris that still decimate validly (26 of 42). Wire omits LOD1 (thin
+  tube decimation degrades badly); small modules omit LOD1 because LOD0 is
+  already at or below far-instance budgets. Blender logs `mesh ..._lod1 is not
+  valid` warnings on several complex multi-island modules (trees, ruins, dugout)
+  though the exported LOD1s parse and pass validator tri/material/attribute
+  checks; LOD1 has still not been art-reviewed in-engine.
+- **Collider hints** remain conservative box/cylinder primitives in Godot Y-up
+  module-local coordinates. `crater_rim_*`, `debris_scatter_*` and
+  `tree_branches_a` are decorative (`colliders: []`). Collider boxes for
+  sandbags, revetments, wire and trees were updated to the new footprints;
+  colliders were not exhaustively re-verified in gameplay (there is no collision
+  parity work on this look-dev branch).
 
 ### Shared material palette (9 materials)
 
 All modules bind to one shared palette; GLBs store material **names only** (no
 embedded images) so merged chunks/MultiMeshes can share materials and textures.
+Each material has `albedo` (sRGB), `normal` (OpenGL +Y) and `orm`
+(R=AO, G=Roughness, B=Metallic) 1K JPGs. Source assets are 9 Poly Haven CC0-1.0
+sets (unchanged from the original kit); deterministic in-house procedural
+detail passes are applied after the colour grade and recorded per material in
+`manifest.json` (`detail_pass`, `grading`) and `PROVENANCE.md`.
 
-| Material | Use | Source (Poly Haven, CC0-1.0) | Authors | Tile (m) | Side |
-|---|---|---|---|---:|---|
-| `timber` | posts, boards, duckboards, crates, ladders, lids | `weathered_brown_planks` | Dimitrios Savva, Rico Cilliers | 1.0 | single |
-| `corrugated_iron` | revetment/awning sheets, scrap | `worn_corrugated_iron` | Jenelle van Heerden, Dimitrios Savva | 1.5 | double |
-| `burlap` | sandbags, canvas flap, rope handles, straps | `hessian_380` | colormass, Rico Cilliers | 0.45 | single |
-| `mud` | wet ground, crater clods, earth | `brown_mud_02` | Rob Tuytel | 2.0 | single |
-| `brick` | ruin walls, rubble, tumbled bricks | `brick_wall_02` | Dimitrios Savva | 1.2 | single |
-| `plaster` | ruin plaster skin, mortar/plaster lumps | `worn_cracked_plaster` | Amal Kumar | 1.1 | single |
-| `steel` | wire, pickets, helmet, canteen, bands, tools, rebar, cans | `rusty_metal_02` | Rob Tuytel | 0.5 | single |
-| `bark` | shattered trunks/logs/stumps, woven hurdle rods | `bark_brown_02` | Rob Tuytel | 0.8 | single |
-| `concrete` | pillbox embrasure, rubble | `concrete_wall_005` | Dario Barresi, Dimitrios Savva | 1.5 | single |
+| Material | Use | Source (Poly Haven, CC0-1.0) | Tile (m) | Side | Detail pass |
+|---|---|---|---|---:|---|---|
+| `timber` | posts, boards, duckboards, crates, ladders, lids | `weathered_brown_planks` | 1.0 | single | grain/damp streak albedo + grain normal detail |
+| `corrugated_iron` | revetment/awning sheets, scrap | `worn_corrugated_iron` | 1.5 | double | rust streak/blotch albedo+ORM + ripple normal |
+| `burlap` | sandbags, canvas flaps, rope handles, straps | `hessian_380` | 0.45 | single | 96-thread jute plain weave + slub/fibre/crease + sparse sewn repair stitch rows in albedo/normal/ORM |
+| `mud` | wet ground, crater clods, earth | `brown_mud_02` | 2.0 | single | none (grade only) |
+| `brick` | ruin walls, rubble, tumbled bricks | `brick_wall_02` | 1.2 | single | soot/salt streaks + mortar-edge shading albedo/ORM |
+| `plaster` | ruin plaster skin, mortar/plaster lumps | `worn_cracked_plaster` | 1.1 | single | damp/silt streaks albedo/ORM + fine normal detail |
+| `steel` | wire, pickets, helmet, canteen, bands, tools, rebar, cans | `rusty_metal_02` | 0.5 | single | muted rust streak albedo/ORM + fine normal; grey-brown grade, low metallic |
+| `bark` | shattered trunks/logs/stumps, woven hurdle rods | `bark_brown_02` | 0.8 | single | ridge contrast albedo + AO |
+| `concrete` | pillbox embrasure, rubble | `concrete_wall_005` | 1.5 | single | damp streak albedo/ORM |
 
-Texture maps per material (1K JPG, 1024x1024): `<mat>_albedo.jpg` (sRGB,
-colour-graded: desaturation, contrast/gain, tileable procedural grime/damp
-mottling), `<mat>_normal.jpg` (OpenGL +Y tangent-space, copied unmodified from
-the CC0 source), `<mat>_orm.jpg` (R=AO, G=Roughness with wet/damp patch
-adjustment, B=Metallic). Exact grading constants, source URLs, authors, raw
-source SHA-256 and output SHA-256 are recorded in `manifest.json` and
-`PROVENANCE.md`. Raw source downloads stay outside the repo in the local cache
-(`C:\Users\Andrew\AppData\Local\Temp\opencode\ww1_kit_src`).
+Grading constants (desaturation, contrast, gain, grime/damp, roughness,
+metal, AO), detail-pass names, raw source URLs/SHA-256 and output SHA-256 live
+in `manifest.json` and `PROVENANCE.md`. Raw CC0 downloads remain outside the
+repo in `C:\Users\Andrew\AppData\Local\Temp\opencode\ww1_kit_src`;
+`sources_meta.json` in that cache now lets `fetch_sources()` reuse verified
+cached metadata offline (the build no longer fails when the Poly Haven API is
+unreachable). Mud, brick, bark and concrete normals are copied unmodified;
+burlap, corrugated, steel, timber and plaster normals are CC0 source normals
+plus the deterministic detail pass.
 
 ## 2. Conventions
 
@@ -148,230 +187,204 @@ source SHA-256 and output SHA-256 are recorded in `manifest.json` and
   viewer), `+Z` up. Module fronts face **-Y** in Blender.
 - **Exported axes (glTF / Godot):** Y-up. `+X` right/length, `+Y` up, `+Z`
   front (Blender -Y). A module's decorated front faces **+Z** in Godot.
-- **Origin:** bottom centre of the footprint at ground level (`y=0` Godot,
-  `z=0` Blender), with these deliberate exceptions: `tree_log_fallen_a` and
-  `tree_branches_a` are ground-based along their footprint; `crater_rim_*`
-  rings are centred on the crater origin with their inner radius (~1.3-1.6 m)
-  kept clear for the terrain-owned depression; `revet_*` panels span
-  `x = -L/2..+L/2` at `z=0` with front `+Z`.
-- **Bay placement used by the probe:** front/parapet-side revetments are
-  rotated 180 deg so their decorated face looks into the trench; rear/parados
-  revetments face +Z; fire-step modules sit rotated 180 deg against the
-  parapet wall; wire belts run along X with the coil axis on X.
-- **UVs:** `UV1` is in material tile units (1.0 = one repeat); divide physical
-  size by the material `tile_m` above. Timber boards use a plank-band UV
-  scheme: `U` runs along the board length and `V` stays inside one source
-  plank band (random band per board) so a single board carries continuous
-  grain without fake plank seams. Corrugated sheets map geometry wave cycles
-  1:1 to the source texture's 12 ridges per UV unit. Ruin wall teeth share one
-  wall UV offset so brick courses line up across stepped blocks; loose bricks
-  map to a single cell of the 8x15 brick grid. Per-board / per-part UV offsets
-  break visible repetition.
-- **Vertex colours (`COLOR_0`):** linear float RGB stored per corner and
-  multiplied into albedo (enable `vertex_color_use_as_albedo`; the Godot probe
-  does). They bake: procedural AO/gradient and per-part tint variation, damp
-  darkening in the lower zone, and mud staining toward each module's base
-  (`mud_z`/`mud_depth` per module, plus a stronger mud multiplier for
-  sandbags and duckboards). Combined with the ORM roughness/metal channels and
-  normal map, these replace per-module texture sets.
-- **Texture binding:** bind `materials[name].outputs.*` from `manifest.json`
-  by material name. `corrugated_iron` is double-sided (`double_sided: true`);
-  all other materials are single-sided. Recommended runtime import is VRAM
-  compressed with mipmaps (the lab probe loads loose JPGs at runtime for
-  convenience and does not claim final VRAM compression).
+- **Origin:** bottom centre of the footprint at ground level, with the same
+  deliberate exceptions as before (`tree_log_fallen_a`/`tree_branches_a`
+  ground-based; `crater_rim_*` centred on the crater origin with inner space
+  kept mostly clear for the terrain depression; `revet_*` span `x = -L/2..+L/2`
+  at `z=0`).
+- **UVs:** `UV1` in material tile units. Timber boards use the plank-band UV
+  scheme; corrugated sheets map geometry wave cycles to the 12 ridges/UV tile;
+  ruin brickwork shares wall offsets across stepped teeth and loose bricks map
+  to one 8x15 brick cell. Per-part UV offsets break repetition.
+- **Vertex colours (`COLOR_0`):** linear RGB stored per corner and multiplied
+  into albedo. They bake procedural AO/gradient, per-part tint variation,
+  damp/mud staining, sandbag crease/seam/soot shading, tree charring around
+  breaks and dark missing-brick/plaster cavities. `color_mul` in `loft()` now
+  supports per-vertex multipliers; `wavy_sheet()` supports dents, buckle, edge
+  warp, twist and lean; `plank()` supports multi-segment Bezier bends
+  (`bend_steps`).
+- **Texture binding:** bind `materials[name].outputs.*` from `manifest.json` by
+  material name. `corrugated_iron` is double-sided; all others are single-sided.
 - **LOD naming:** `glb/<id>.glb` = LOD0; `glb/<id>_lod1.glb` = LOD1.
 
 ## 3. Provenance and Licensing
 
 - **Geometry, UVs, vertex colours, collider hints, manifest:** original
   in-repo work generated procedurally by `tools/ww1_art/build_trench_kit.py`
-  (Blender 4.2.9 LTS as an offline authoring/export tool; GPL tool only, not
-  a runtime dependency). No third-party 3D models, scans or stock art.
-- **Textures:** nine Poly Haven 1K JPG source sets, all **CC0-1.0**
+  (Blender 4.2.9 LTS offline authoring/export only; not a runtime dependency).
+  No third-party 3D models, scans or stock art.
+- **Textures:** the same nine Poly Haven 1K JPG source sets, all **CC0-1.0**
   (https://polyhaven.com/license): `weathered_brown_planks`,
   `worn_corrugated_iron`, `hessian_380`, `brown_mud_02`, `brick_wall_02`,
   `worn_cracked_plaster`, `rusty_metal_02`, `bark_brown_02`,
-  `concrete_wall_005`. Authors and source URLs are listed in the table above
-  and per-file in `PROVENANCE.md` / `manifest.json`; source downloads are
-  cached outside the repo and referenced with URL + SHA-256. Graded outputs
-  remain CC0-1.0. No attribution is required; authors are credited anyway.
+  `concrete_wall_005`. No new external assets, CC-BY, paid/cloud assets or
+  runtime dependencies were added. Authors/URLs/raw source SHA-256 and graded
+  output SHA-256 are recorded per file in `PROVENANCE.md` / `manifest.json`.
+  Graded and detail-enhanced outputs remain CC0-1.0 derivatives of the sources.
 - **Disallowed sources:** none used (no BBC RemArc, Sonniss, unverified
   Internet Archive, CC-BY, paid or cloud assets; no new runtime dependencies).
-- **Generated date / versions:** manifest `generated` date, Blender 4.2.9 LTS,
-  Godot 4.8 stable. Rebuilds are deterministic (per-module PRNG seeded with
-  `crc32(module_id)`; texture grading seeded per material; raw texture cache
-  pinned by SHA-256 in the manifest).
+- **Determinism:** per-module PRNG seeded with `crc32(module_id)`; texture
+  grading/detail seeded per material (`1000 + 131 * material_index`). Rebuilds
+  reproduce identical GLBs/textures given the pinned source cache.
 
-## 4. Look-Dev Probe and Screenshots
+## 4. Look-Dev Probe, Screenshots and Integrated Re-render
 
-Temporary Godot 4.8 Forward+ project: `lookdev/trench_kit_lab/`
-(`project.godot`, `render_kit.gd`). It loads manifest, textures and GLBs at
-runtime via `GLTFDocument`/`Image.load_from_file` (so no `.import`/`.uid`/
-`.godot` files are created inside the committed asset folder), builds an
-overcast sky + soft low sun + shadowless fill + depth/height fog + subtle
-volumetric fog + ACES tonemap (SSAO/SSR/SDFGI off per standards), renders
-with a 2048 2-split 48 m sun shadow, and quits after saving PNGs. The
-30 m bay uses a **probe-only** 0.5 m heightfield ground mesh (trench trough
-with a 1.55 m deep floor, three shallow crater bowls, fire-step shelf via
-kit modules) — this terrain cut is generated in GDScript for the probe and is
-not a committed asset; the terrain stream owns the real heightfield/water.
-The contact sheets use a flat wet-mud plane.
+Temporary Godot 4.8 Forward+ probe: `lookdev/trench_kit_lab/project.godot`,
+`render_kit.gd`. It loads manifest, textures and GLBs at runtime via
+`GLTFDocument`/`Image.load_from_file` (no `.import`/`.uid`/`.godot` files are
+committed), builds the overcast sky/soft sun/ACES/fog setup as before, renders
+with 2048 2-split 48 m sun shadows and quits after saving PNGs. The probe is a
+visual look-dev render only: it does not measure GPU frame time, draw calls or
+VRAM and is not a performance gate.
 
-All screenshots are outside the repo under
-`C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\kit\shots\`
-(20 PNGs; each view was captured at 1600x900 and 1920x1080):
+All kit screenshots are outside the repo under
+`C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\kit\polish\shots\`
+(48 PNGs: each view captured at 1600x900 and 1920x1080):
 
-- **Contact sheets**
-  - `sheet_revetments_1600x900.png`, `sheet_revetments_1920x1080.png`
-  - `sheet_sandbags_1600x900.png`, `sheet_sandbags_1920x1080.png`
-  - `sheet_duckboards_fixtures_1600x900.png`, `sheet_duckboards_fixtures_1920x1080.png`
-  - `sheet_wire_supplies_1600x900.png`, `sheet_wire_supplies_1920x1080.png`
-  - `sheet_crater_debris_1600x900.png`, `sheet_crater_debris_1920x1080.png`
-  - `sheet_trees_1600x900.png`, `sheet_trees_1920x1080.png`
-  - `sheet_ruins_1600x900.png`, `sheet_ruins_1920x1080.png`
-- **30 m assembled bay**
-  - `bay_30m_inside_trench_1600x900.png`, `bay_30m_inside_trench_1920x1080.png`
-    (eye-level down the trench: revetments, duckboards, fire-step, sandbags,
-    wire pickets, dugout end-stop)
-  - `bay_30m_nml_low_1600x900.png`, `bay_30m_nml_low_1920x1080.png`
-    (No Man's Land low view: wire coils/strands, crater debris, helmet,
-    shattered orchard, parapet)
-  - `bay_30m_nml_threequarter_1600x900.png`, `bay_30m_nml_threequarter_1920x1080.png`
-    (elevated No Man's Land 3/4 showing the 30 m line, two wire belts,
-    craters, trees, ruins at both ends)
+- **Contact sheets (7):** `sheet_revetments_*`, `sheet_sandbags_*`,
+  `sheet_duckboards_fixtures_*`, `sheet_wire_supplies_*`,
+  `sheet_crater_debris_*` (now includes `debris_scatter_a/b`), `sheet_trees_*`,
+  `sheet_ruins_*`.
+- **30 m assembled bay (3):** `bay_30m_inside_trench_*`,
+  `bay_30m_nml_low_*`, `bay_30m_nml_threequarter_*`.
+- **Hero close-ups (14, new in this pass):**
+  `closeup_sandbags_*`, `closeup_sandbag_clusters_*`,
+  `closeup_wire_concertina_*`, `closeup_wire_picket_*`,
+  `closeup_revetments_*`, `closeup_revet_broken_hurdle_*`, `closeup_dugout_*`,
+  `closeup_ruin_walls_*`, `closeup_ruin_rubble_*`, `closeup_trees_*`,
+  `closeup_tree_log_*`, `closeup_crater_debris_a_*`,
+  `closeup_crater_debris_b_*`, `closeup_duckboard_supplies_*`.
 
-Probe run log (outside repo):
-`C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\kit\probe_run.log`
-(exit 0, `PROBE_DONE`, no script errors, no leaked RID warnings); build log:
-`...\lookdev-shots\kit\build.log`. The probe is a visual look-dev render
-only: it does not measure GPU frame time, draw calls or VRAM and is not a
-performance gate.
+Probe log: `...\lookdev-shots\kit\polish\probe_run.log`; build log:
+`...\lookdev-shots\kit\polish\build_polish.log` (validator `PASS`, probe exit 0,
+`PROBE_DONE`, no script errors).
+
+**Integrated-bay re-render of the polished kit (all 8 stations, 1920x1080):**
+`C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\integrated\polish_kit\1920x1080\`
+(`inside_trench_bay`, `over_the_top`, `nml_combat`, `duo_closeup`,
+`weapons_gear`, `first_person_trench`, `bay1_dugout`, `overview_bay` PNGs +
+`render.log`). This is the existing `lookdev/integrated_bay` scene loading the
+polished kit with its original 89 placements (so the two new scatter modules
+are not placed there yet). The lab's local HDRI import was generated for the
+render and all generated `.import`/`.uid`/`.godot` files were removed from the
+worktree afterwards. Reported whole-lab draw calls 47-416 and primitives
+247k-1.43M (previous kit report 44-390 / 243k-1.39M): slightly higher draw
+calls from the extra material slots on revetted/supplied pieces, still well
+inside the standards budgets for this static look-dev scene; no performance
+sign-off is claimed.
 
 ## 5. Visual Self-Critique (honest)
 
-Observed on the 1920x1080 captures after iterating (palette/grading, sandbag
-shape/seams, wire density/barbs, crater/debris placement, tree crowns, contact
-sheet framing):
+**What this polish pass improved (inspected in the kit close-ups and integrated
+bay stations)**
 
-**Works / reads as intended**
+- **Sandbags** now read as heavy filled burlap sacks at 0.5-3 m and at 10 m:
+  pinched tied ends/ears, slumped asymmetric bag shapes, flattened weighted
+  bases, dark seam creases, ribbed stitched seam ribbons, woven jute albedo and
+  normal relief, repair-stitch rows, torn mouth/flap/spill on torn variants, and
+  stronger sun-bleached-top/wet-bottom value separation. In the integrated
+  `inside_trench_bay` and `weapons_gear` stations they no longer read as smooth
+  pillows/loaves.
+- **Wire** is no longer a black/orange regular spring: it has grey-brown rusted
+  steel values (fixing the near-black look under the bay's steel tint and
+  removing the earlier bright copper cast), thinner strands, vertical wire-eye
+  loops and auger-fin screw pickets with base mud, irregular sagging/snagged
+  concertina with bunched pitch and flattened loops, visible 3D barbs, and
+  clearly different straight/broken belts. It remains 1 material, pure geometry,
+  0 alpha cards and within 1,500 tris.
+- **Revetments:** timber panels now have irregular board lengths/gaps, lapped
+  boards, a lapped repair board, sagging/warped multi-segment boards, waling
+  battens, nail heads and slumped sandbag footings; corrugated sheets are
+  dented, buckled and torn with rust streaks and nail rows; the hurdle weave
+  droops and breaks. Close-up and `inside_trench_bay`/`first_person_trench`
+  show more irregularity and contact with the ground.
+- **Ruins** are much stronger: ragged plaster skin over exposed brick holes,
+  jagged stepped silhouettes, window openings with timber lintels, dark missing-
+  brick cavities, protruding/crooked bricks on top and faces, and a raised
+  grounded rubble mound. They read as broken farm masonry rather than flat
+  repeated brick panels.
+- **Trees** now read as charred, split, hollow-broken orchard trunks with pale
+  timber splinter shards, bark collars on broken stubs and root flares that hug
+  the ground; no more regular cone-spike crowns. **Dugout** now shows a dark
+  timber-lined interior behind canvas flaps with sandbags weighting the
+  corrugated roof, so the doorway reads as an opening rather than a void.
+- **Crater debris** pieces are half-buried below the origin plane and grouped
+  in irregular clusters with a richer mix of mud/chalk clods, splintered
+  timber, bricks/plaster chunks, helmets, tins, canteen, mess tin, corrugated
+  scraps and wire curls; new scatter modules add cheap grounded dressing.
+- **Small props:** duckboards have nail heads and mud clods; crates have metal
+  corner protectors, stencilled markings and nails; barrels have chime hoops,
+  cross battens, bung, hoop rivets and extra woodwork.
 
-- The assembled 30 m bay reads immediately as a WW1 Western Front trench:
-  corrugated-iron and timber revetment walls, duckboard walkway, fire-step,
-  sandbag parapet/parados, barbed-wire belts, shell-crater lips, shattered
-  orchard trunks, ruined brick farm walls and a dugout end-stop all read at
-  1080p inside the trench and from No Man's Land.
-- Timber revetment panels (256-316 tris) read as genuine weathered board
-  walls: horizontal lapped boards, posts breaking the top line, waling
-  batten, stakes, sagging/missing top boards on the 6 m variant.
-- Corrugated-iron panels read well: geometry corrugation catches shading,
-  lapped sheets, leaning brace, torn corner and peeled sheet variant.
-- Duckboards (116 tris) read as wet slatted timber walkways with visible gaps
-  and broken/sunk variants; the stack, ladder, fire-step, crates, barrel and
-  period petrol can read cleanly as period props.
-- Ruin walls (444-1,212 tris) are the strongest unique pieces: course-aligned
-  brick teeth, loose protruding bricks, stepped broken silhouette and ragged
-  plaster skin with exposed brick read as ruined Somme farm masonry; the
-  L-shaped corner with broken window opening works at bay scale.
-- Shattered orchard trees read as snapped, splintered trunks/logs with pale
-  exposed timber on the break and root flares; the fallen log and stumps
-  ground the crater field.
-- Wire is readable without alpha cards; barbs on strands and denser coils
-  (9 turns straight, 7.5/6.5 double coil) read as wire belts from gameplay
-  distance, with a clear broken-belt gap.
-- Vertex-colour mud/damp gradients plus ORM wetness blend pieces into the
-  mud plane; the pieces do not look like flat-coloured primitives.
+**Remaining weaknesses / honest gaps**
 
-**Weaknesses / what does not yet fully convince**
-
-- **Sandbags are still the weakest repeated module.** At bay distance the
-  stacks read as slightly soft rounded loaves/pillows rather than crisp
-  stitched hessian bags. Per-bag hard limits (180 tris per 3-bag cluster)
-  forced a 6-sided x 5-station loft; the added top seam, twisted ends, header
-  bags, mud/vertex variation and weave normal map help a lot, but creases,
-  stitched flap ends, torn mouths and bag-to-bag compression are still
-  under-articulated. In the 1920 sheet the small cluster pieces also look
-  visually quiet/samey because of limited value separation.
-- **Wire coils read slightly spring-like at very close range.** Coil pitch is
-  ~0.4 m at the tri cap (8 segments/turn); barbs are 2-tri fins and sparse.
-  It works at 3-25 m and in the bay, but inside ~2 m a hero barbed-wire
-  close-up would need a denser/near-only representation or an autorouter.
-- **Shattered tree crowns are stylised.** Splinter spikes are low-poly cones
-  and read a bit like spikes/antlers up close; bark colour is good, branch
-  stubs are simple tubes without bark collar geometry. Fine for NML dressing,
-  not hero close-ups.
-- **Crater rim debris and rubble are sparse when isolated.** On the bay bowls
-  they ground the craters, but a debris ring alone on a flat sheet is quiet;
-  mud clods/sandbag scraps are simple shapes. The probe's crater bowls are
-  shallow 0.5 m-grid dimples (probe-only), so the bay under-sells real
-  terrain depressions.
-- **Pillbox embrasure is plain.** The silhouette, splay and rebar read, but
-  the concrete surface is uniform apart from texture and coarse vertex
-  colour; it lacks formwork damage, deeper spalls and weathering bands. It is
-  optional scope, acceptable as a placeholder for a stronger Gate 4 piece.
-- **Interior trench light is flat/dark in the middle distance** because the
-  probe has no SSAO/GI (per standards) and relies on vertex colour + ambient;
-  walls read well in the foreground but the floor centre is dark. This will
-  improve with the terrain material/water strips and vertex AO baking in the
-  chunk pipeline.
-- **Probe ground/sky are a lab environment:** flat infinite-plane horizon
-  with simple fog and a procedural overcast sky (no HDRI, no real terrain
-  splat/strata, no puddles/water, no dense scatter). Horizon blending is
-  acceptable but not final art; crater debris placement and camera framing
-  are hand-tuned for the lab only.
-- **LOD1 has not been art-reviewed in-engine.** LOD1s are Blender decimate
-  outputs and the validator only checks tri counts/material subset/attributes.
-  They are not used in the probe captures.
-- **No collision shapes exported:** manifest collider hints are boxes/
-  cylinders for the gameplay/chunk builder, not tested physics shapes.
+- **Sandbags:** silhouette is still low-poly (8-sided, 4-5 stations) and the
+  tied end caps are flat; under extreme close-up bag-to-bag compression is
+  approximated by overlap rather than simulated squashing. The procedural jute
+  weave can read a little regular/coarse when enlarged very close (96-thread
+  pattern); it is best at 1-3 m. Only the larger runs use seam ribbons; clusters
+  rely on shape + vertex colour for the stitched seam.
+- **Wire:** at 10 segments/turn concertina silhouettes are still visibly faceted
+  inside ~1.5 m, and the total tri ceiling prevents a dense near-only hero
+  barbed-wire representation/auto-router. In the integrated bay's cool/dark
+  steel tint the thin strands read dark grey at distance (no longer pure black,
+  but low contrast against wet mud). Barbs are simple crossed spurs, not
+  individually twisted knots.
+- **Revetments:** boards are still straight-edged slabs with simple tapered
+  ends (no splintered grain ends or cupping); sandbag footings add a 2nd/3rd
+  material slot and draw calls. The corrugated dent/warp is coarse (few grid
+  columns), so dents read at 1-3 m rather than as fine crumple. Timber/hurdle
+  panels' geometry is capped at 400 tris, so detail is mostly in the textures.
+- **Ruins:** plaster cells are still blocky/chipped boxes up close (visible
+  cell grid at 1-2 m); there is no modeled brick-by-brick relief except loose
+  protruding bricks; brick/plaster patches can still read a little mottled.
+  The dark cavities are quads, not modelled recesses. Walk-through window
+  openings are visual only relative to the collider boxes.
+- **Trees:** branch stubs still read slightly antler-like at very close range;
+  splinter shards are flat tapered planks, not individually modeled fibres;
+  bark texture tiling is visible on large trunks; charring is vertex-colour
+  darkening rather than unique charred materials.
+- **Crater debris / terrain conformity:** modules are still rigid; half-buried
+  bases help on typical rim slopes, but on steep/uneven crater rims some pieces
+  can still float or sink because placement is not terrain-conforming and
+  scatter is not clipped against terrain. Their footprints are still roughly
+  ring-shaped around the terrain depression. `debris_scatter_a/b` are not yet
+  placed in the integrated bay (integration agent can add them to break
+  repetition further).
+- **Dugout:** interior is intentionally very dark and only a few boards/joists
+  are visible from outside; it does not model a full room. Roof sandbags sit on
+  the front slope/ridge but are not tied/strapped.
+- **LOD1/performance:** LOD1s remain Blender decimate outputs; this pass did not
+  art-review them in-engine, and Blender emitted "mesh ..._lod1 is not valid"
+  warnings on complex ruin/tree/dugout decimations (validator still passes).
+  The probe is not a perf gate; integrated-bay static-scene draw calls rose
+  modestly with 3-slot panels/props. All assets remain runtime-JPG/uncompressed
+  in the probe lab (no VRAM compression claim here).
+- **Context/lighting:** kit probe uses a flat wet-mud plane and simple
+  overcast sky, not the final terrain splat/water/HDRI; integrated screenshots
+  are the better cohesion check. Pillbox embrasure was left unchanged in this
+  pass (it was not in the polish brief).
 
 ## 6. Gaps Against Gate 1 (what is still needed)
 
-This stream delivers the modular trench kit only. Gate 1 still requires (other
-streams): British/German 1916 character silhouettes, SMLE/Gewehr 98 + Mills
-grenade hero assets and rigged FP arms, compiled terrain material stack
-(opaque baked splat, water strips, HDRI overcast lighting), Rifle Feel Lab
-(Gate 2/3), chunk merging/MultiMesh instancing with <=4 surfaces per chunk
-and LOD/visibility ranges, compressed texture import (BC7/BC5) and VRAM
-measurement, reproducible perf probe station sweep at 1080p High, blind
-reviewer sign-off, and integration of this kit into a real mission scene
-(replacing the probe-only terrain cut and hand placement).
-
-### Concrete improvements before Gate 1 sign-off
-
-1. **Sandbags:** author a 3-6 variant bag set with a slightly higher
-   per-bag budget for hero wall runs (crease loops along the stitched end
-   flaps, tied-ear corners, torn mouth with exposed fill, compressed bottom
-   face) and rebuild clusters to preserve the <=180-tri variant budget; add
-   stronger value separation (sun-bleached top faces vs dark wet crevices)
-   and a second hessian scale/variant. Re-evaluate the parapet silhouette in
-   the actual trench bay under final lighting.
-2. **Wire:** near-field hero belt or denser coil variant (barbed-wire
-   auto-router / close-range-only mesh) and slightly thicker/tighter coil
-   geometry; keep pure geometry to avoid alpha overdraw.
-3. **Trees:** add 2-3 more split-trunk variants, irregular bark collars at
-   branch stubs, more splinter shards and a broken limb stub variant; check
-   silhouettes at 40 m in the final NML.
-4. **Debris/rubble:** add 1-2 denser rim variants (mixed brick, plaster,
-   earth, timber, wire scraps), mud-caked half-buried bags, and crater-lip
-   scorched/dark vertex treatment; evaluate with real crater geometry.
-5. **Pillbox:** add spalled concrete faces, formwork board marks, moss/damp
-   streaks and a second concrete material or baked weathering pass; add a
-   timber MG emplacement variant for the German line.
-6. **Lighting/terrain integration:** validate the kit on the terrain stream's
-   compiled 0.5 m heightfield with wet-mud/water strips, real HDRI overcast
-   sky and 2048 2-split shadows; re-tune vertex-colour mud/damp levels once
-   SSAO-free contact shadowing is final.
-7. **Pipeline/QA:** import-time VRAM compression check, structural tests for
-   budget regressions (run `validate_trench_kit.py` in CI), in-engine LOD1
-   review, chunk/MultiMesh surface-count proof (<=4 surfaces per merged
-   chunk), and draw-call/perf measurement in the perf probe.
+This stream delivers the polished modular trench kit only. Gate 1 still
+requires (other streams / follow-up): British/German character art/hand pose
+and animation clips, SMLE/Gewehr 98/Mills hero weapon + rigged FP arms review,
+terrain steep-face/streak material cleanup and wet-mud/water integration, final
+lighting calibration, Rifle Feel Lab (Gate 2/3), chunk merging/MultiMesh
+instancing with <=4 surfaces per chunk, compressed texture import (BC7/BC5) and
+VRAM measurement, in-engine LOD1 review, a bounded 1080p High perf probe sign-off
+and blind reviewer sign-off. For the kit follow-up: hero near-field wire/auto-
+router, terrain-conforming crater debris/scatter placement, a deeper brick/
+plaster ruin pass, and placing `debris_scatter_a/b` in the integrated bay.
 
 ## 7. Regeneration
 
 From the repo root (PowerShell; adjust tool paths if needed):
 
 ```powershell
-# 1) Full rebuild: fetch/grade CC0 textures (cached outside repo) + build all 40 modules + manifest + PROVENANCE.md
+# 1) Full rebuild: fetch/grade CC0 textures (cached outside repo, offline-capable via
+#    sources_meta.json) + build all 42 modules + manifest + PROVENANCE.md
 & "C:\Users\Andrew\.cache\janus-tools\blender-4.2.9-windows-x64\blender.exe" --background --factory-startup `
   --python tools\ww1_art\build_trench_kit.py -- --refresh-textures
 
@@ -381,18 +394,25 @@ From the repo root (PowerShell; adjust tool paths if needed):
 
 # 2) Validate manifest, GLBs, bounds, budgets, texture hashes and provenance (stdlib Python, CI-safe)
 python tools\ww1_art\validate_trench_kit.py
+python tools\dev.py verify
 
-# 3) Render look-dev screenshots outside the repo (1600x900 + 1920x1080)
+# 3) Render kit look-dev screenshots outside the repo (contact sheets, bay, close-ups)
 & "C:\Users\Andrew\Documents\Godot_v4.8-stable_win64_console.exe" --path lookdev\trench_kit_lab -s "res://render_kit.gd" -- `
-  --asset-root="D:/Users/Andrew/Documents/Janus/.worktrees/lookdev-kit/game/assets/ww1/trench_kit" `
-  --shots-dir="C:/Users/Andrew/AppData/Local/Temp/opencode/lookdev-shots/kit/shots"
+  --asset-root="D:/Users/Andrew/Documents/Janus/.worktrees/polish-kit/game/assets/ww1/trench_kit" `
+  --shots-dir="C:/Users/Andrew/AppData/Local/Temp/opencode/lookdev-shots/kit/polish/shots"
+
+# 4) Optional integrated-bay re-render with the polished kit (clean .import/.uid sidecars after)
+& "C:\Users\Andrew\Documents\Godot_v4.8-stable_win64_console.exe" --headless --path . --import --quit
+& "C:\Users\Andrew\Documents\Godot_v4.8-stable_win64_console.exe" --path . res://lookdev/integrated_bay/integrated_bay.tscn -- `
+  "--shots=C:/Users/Andrew/AppData/Local/Temp/opencode/lookdev-shots/integrated/polish_kit/1920x1080" --width=1920 --height=1080
+Get-ChildItem game/assets/ww1 -Recurse -Include *.import,*.uid -File | Remove-Item -Force
 ```
 
 Useful options after `--` on the Blender script: `--only module_a,module_b
 --no-manifest` (partial geometry iteration without rewriting the manifest),
-`--only-textures` (texture grading only), `--out <dir>`. On the Godot probe:
-`--scenes=sheet_sandbags,bay_30m_inside_trench` (comma list of sheet scene keys
-or bay shot names to limit captures). Raw CC0 texture cache:
+`--only-textures` (texture grading/detail only), `--out <dir>`. On the Godot
+probe: `--scenes=sheet_sandbags,bay_30m_inside_trench,closeups` (or specific
+`closeup_*` keys) limits captures. Raw CC0 texture cache:
 `C:\Users\Andrew\AppData\Local\Temp\opencode\ww1_kit_src` (network is only
 needed if the cache is empty; source hashes are pinned in `manifest.json`).
 No new runtime dependencies, paid services or cloud storage were introduced.

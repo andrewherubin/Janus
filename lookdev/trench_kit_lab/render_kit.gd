@@ -62,7 +62,7 @@ func _make_materials() -> void:
 		m.albedo_texture = _load_tex(asset_root + "/" + mdef["outputs"]["albedo"]["file"])
 		m.normal_enabled = true
 		m.normal_texture = _load_tex(asset_root + "/" + mdef["outputs"]["normal"]["file"])
-		m.normal_scale = 1.6 if mname == "burlap" else (1.15 if mname == "corrugated_iron" else 1.0)
+		m.normal_scale = 1.25 if mname == "burlap" else (1.15 if mname == "corrugated_iron" else 1.0)
 		m.orm_texture = _load_tex(asset_root + "/" + mdef["outputs"]["orm"]["file"])
 		m.ao_enabled = true
 		m.vertex_color_use_as_albedo = true
@@ -381,7 +381,7 @@ func _run_sheets(sizes: Array) -> void:
 			"width": 14.5,
 		},
 		"sheet_crater_debris": {
-			"ids": ["crater_rim_debris_a", "crater_rim_debris_b", "crater_rim_rubble_a"],
+			"ids": ["crater_rim_debris_a", "crater_rim_debris_b", "crater_rim_rubble_a", "debris_scatter_a", "debris_scatter_b"],
 			"width": 12.0,
 		},
 		"sheet_trees": {
@@ -600,6 +600,109 @@ func _run_bay(sizes: Array) -> void:
 		_set_camera(s["pos"] as Vector3, s["target"] as Vector3, float(s["fov"]))
 		await _capture_pair(String(s["name"]), sizes)
 
+
+# ---------------------------------------------------------------------------
+# hero close-up captures (1-3 m review framing)
+# ---------------------------------------------------------------------------
+
+func _run_closeups(sizes: Array) -> void:
+	var tokens := scenes_filter.split(",")
+	if scenes_filter != "all" and not tokens.has("closeups") and not tokens.has("closeup"):
+		var any_closeup := false
+		for t in tokens:
+			if t.begins_with("closeup_"):
+				any_closeup = true
+		if not any_closeup:
+			return
+	var closeups := {
+		"closeup_sandbags": {
+			"place": [["sandbag_parapet_4m", Vector3(0.0, 0.0, 0.0), 0.0]],
+			"pos": Vector3(0.55, 0.66, 2.15), "target": Vector3(-0.05, 0.26, 0.05), "fov": 34.0,
+		},
+		"closeup_sandbag_clusters": {
+			"place": [["sandbag_cluster_parapet_a", Vector3(-0.68, 0.0, 0.0), 4.0],
+				["sandbag_cluster_parapet_b", Vector3(0.66, 0.0, 0.02), -3.0],
+				["sandbag_single_a", Vector3(0.02, 0.0, 0.62), 22.0]],
+			"pos": Vector3(0.14, 0.52, 1.55), "target": Vector3(0.0, 0.17, 0.15), "fov": 36.0,
+		},
+		"closeup_wire_concertina": {
+			"place": [["wire_belt_concertina_4m", Vector3(0.0, 0.0, 0.0), 0.0],
+				["wire_belt_broken_4m", Vector3(0.4, 0.0, -1.25), 4.0]],
+			"pos": Vector3(1.5, 0.88, 2.15), "target": Vector3(0.2, 0.52, 0.0), "fov": 42.0,
+		},
+		"closeup_wire_picket": {
+			"place": [["wire_picket_screw", Vector3(0.0, 0.0, 0.0), 0.0],
+				["wire_belt_straight_4m", Vector3(1.9, 0.0, -0.5), 10.0]],
+			"pos": Vector3(0.52, 0.82, 1.45), "target": Vector3(0.06, 0.62, 0.0), "fov": 40.0,
+		},
+		"closeup_revetments": {
+			"place": [["revet_timber_4m", Vector3(-2.08, 0.0, 0.0), 0.0],
+				["revet_corrugated_4m", Vector3(2.10, 0.0, 0.02), 0.0]],
+			"pos": Vector3(1.25, 1.08, 2.75), "target": Vector3(0.15, 0.82, 0.0), "fov": 48.0,
+		},
+		"closeup_revet_broken_hurdle": {
+			"place": [["revet_corrugated_broken_4m", Vector3(-2.08, 0.0, 0.0), 0.0],
+				["revet_hurdle_4m", Vector3(2.10, 0.0, 0.0), 0.0]],
+			"pos": Vector3(2.0, 1.05, 2.85), "target": Vector3(0.0, 0.82, 0.0), "fov": 50.0,
+		},
+		"closeup_dugout": {
+			"place": [["dugout_entrance_a", Vector3(0.0, 0.0, 0.0), 0.0]],
+			"pos": Vector3(0.35, 1.42, 4.35), "target": Vector3(0.0, 1.05, 0.0), "fov": 48.0,
+		},
+		"closeup_ruin_walls": {
+			"place": [["ruin_wall_brick_a", Vector3(-2.25, 0.0, 0.0), 12.0],
+				["ruin_wall_corner_b", Vector3(1.55, 0.0, -0.25), 24.0],
+				["ruin_wall_low_c", Vector3(0.0, 0.0, 1.9), 4.0]],
+			"pos": Vector3(0.35, 1.62, 5.35), "target": Vector3(0.1, 0.95, 0.0), "fov": 44.0,
+		},
+		"closeup_ruin_rubble": {
+			"place": [["ruin_rubble_pile_a", Vector3(0.0, 0.0, 0.0), 6.0],
+				["debris_scatter_b", Vector3(1.85, 0.0, 0.55), 30.0]],
+			"pos": Vector3(0.75, 0.92, 2.85), "target": Vector3(0.35, 0.26, 0.0), "fov": 40.0,
+		},
+		"closeup_trees": {
+			"place": [["tree_trunk_shattered_a", Vector3(-1.15, 0.0, 0.0), 15.0],
+				["tree_trunk_leaning_b", Vector3(0.95, 0.0, -0.15), 10.0],
+				["tree_stump_a", Vector3(0.12, 0.0, 1.15), 40.0],
+				["tree_branches_a", Vector3(1.45, 0.0, 1.2), 60.0]],
+			"pos": Vector3(0.3, 1.55, 4.95), "target": Vector3(0.05, 1.35, 0.0), "fov": 46.0,
+		},
+		"closeup_tree_log": {
+			"place": [["tree_log_fallen_a", Vector3(0.0, 0.0, 0.0), 8.0]],
+			"pos": Vector3(1.55, 0.85, 2.65), "target": Vector3(0.95, 0.35, 0.0), "fov": 42.0,
+		},
+		"closeup_crater_debris_a": {
+			"place": [["crater_rim_debris_a", Vector3(0.0, 0.0, 0.0), 0.0]],
+			"pos": Vector3(-0.9, 1.55, 4.25), "target": Vector3(-0.1, 0.16, 0.0), "fov": 40.0,
+		},
+		"closeup_crater_debris_b": {
+			"place": [["crater_rim_debris_b", Vector3(-1.95, 0.0, 0.0), 0.0],
+				["crater_rim_rubble_a", Vector3(2.0, 0.0, 0.15), 14.0],
+				["debris_scatter_a", Vector3(0.05, 0.0, 1.55), 20.0]],
+			"pos": Vector3(0.1, 1.6, 4.75), "target": Vector3(0.0, 0.14, 0.0), "fov": 44.0,
+		},
+		"closeup_duckboard_supplies": {
+			"place": [["duckboard_2p4_a", Vector3(-1.55, 0.0, 0.0), 6.0],
+				["duckboard_2p4_b_broken", Vector3(0.98, 0.0, 0.1), -4.0],
+				["crate_ammo_a", Vector3(-0.25, 0.0, 1.22), 18.0],
+				["crate_grenade_b", Vector3(0.85, 0.0, 1.42), -12.0],
+				["barrel_a", Vector3(1.85, 0.0, 1.15), 24.0]],
+			"pos": Vector3(0.45, 1.35, 3.75), "target": Vector3(0.25, 0.22, 0.55), "fov": 46.0,
+		},
+	}
+	for key in closeups.keys():
+		if scenes_filter != "all" and not tokens.has("closeups") and not tokens.has(key):
+			continue
+		await _clear_world()
+		_setup_world()
+		_add_plane_ground(40.0, 30.0)
+		var cdef: Dictionary = closeups[key]
+		for pl in cdef["place"]:
+			_place(world, String(pl[0]), pl[1] as Vector3, float(pl[2]), 1.0)
+		_set_camera(cdef["pos"] as Vector3, cdef["target"] as Vector3, float(cdef["fov"]))
+		await _capture_pair(key, sizes)
+
+
 func _cleanup_probe() -> void:
 	await _clear_world()
 	for k in scene_cache.keys():
@@ -623,6 +726,7 @@ func _run() -> void:
 	var sizes := [[1600, 900], [1920, 1080]]
 	await _run_sheets(sizes)
 	await _run_bay(sizes)
+	await _run_closeups(sizes)
 	await _cleanup_probe()
 	print("PROBE_DONE")
 	quit(0)

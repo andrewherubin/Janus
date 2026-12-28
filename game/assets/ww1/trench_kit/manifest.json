@@ -24,8 +24,19 @@
   },
   "texture_policy": {
     "max_resolution_px": 1024,
-    "sources": "Poly Haven CC0-1.0 1K JPG; graded albedo/ORM, unmodified OpenGL normal",
+    "sources": "Poly Haven CC0-1.0 1K JPG with deterministic in-house procedural detail passes (jute weave + repair stitches, rust/damp streaks, grain/grain-edge wear); outputs remain CC0-1.0 derivatives",
     "formats": "albedo sRGB JPG, normal OpenGL JPG, ORM (R=AO, G=Roughness, B=Metallic) JPG",
+    "detail_passes": {
+      "timber": "timber_wear",
+      "corrugated_iron": "corrugated_rust",
+      "burlap": "burlap_weave",
+      "mud": "none",
+      "brick": "masonry_wear",
+      "plaster": "plaster_wear",
+      "steel": "steel_rust",
+      "bark": "bark_wear",
+      "concrete": "concrete_wear"
+    },
     "double_sided_materials": [
       "corrugated_iron"
     ]
@@ -42,11 +53,11 @@
     "notes": "All modules stay within their per-module tri budget and <=3 material slots. Wire is pure geometry (no alpha cards, no transparency overdraw). LOD1 is provided for modules >=340 tris except wire; small modules and all <=180-tri sandbag/duckboard pieces omit LOD1 because LOD0 is already below far-instance budgets."
   },
   "summary": {
-    "module_count": 40,
-    "total_tris_lod0": 17361,
-    "total_glb_bytes": 2165408,
-    "total_lod1_glb_bytes": 741320,
-    "lod1_count": 19,
+    "module_count": 42,
+    "total_tris_lod0": 24143,
+    "total_glb_bytes": 3120036,
+    "total_lod1_glb_bytes": 1264100,
+    "lod1_count": 26,
     "over_budget": [],
     "max_material_slots": 3,
     "max_colliders_per_module": 3,
@@ -108,14 +119,15 @@
       "label": "Weathered oak / trench timber",
       "tile_m": 1.0,
       "double_sided": false,
+      "detail_pass": "timber_wear",
       "grading": {
         "desat": 0.26,
-        "contrast": 1.05,
+        "contrast": 1.07,
         "pivot": 0.42,
         "gain": [
           1.06,
           1.0,
-          0.88
+          0.87
         ],
         "lift": [
           0.0,
@@ -123,17 +135,17 @@
           0.0
         ],
         "grime_color": [
-          0.52,
-          0.45,
-          0.36
+          0.5,
+          0.43,
+          0.34
         ],
-        "grime": 0.2,
+        "grime": 0.24,
         "damp_color": [
-          0.38,
-          0.34,
-          0.27
+          0.36,
+          0.32,
+          0.25
         ],
-        "damp": 0.13,
+        "damp": 0.15,
         "rough_scale": 1.0,
         "rough_add": 0.03,
         "rough_noise": 0.16,
@@ -143,20 +155,21 @@
       "outputs": {
         "albedo": {
           "file": "textures/timber_albedo.jpg",
-          "sha256": "d154ec2d1e558e6e98591a198f7f82699e797a10d15ad4456ea07e86d95ebbdd",
-          "bytes": 283114
+          "sha256": "f4ec272eed367a8939d0b81745bf49967c8439938a4e87b31a9d17b0ce83517c",
+          "bytes": 276132,
+          "note": "sRGB graded CC0 albedo (+ deterministic procedural detail pass)"
         },
         "normal": {
           "file": "textures/timber_normal.jpg",
-          "sha256": "8d38f02f121c0e58eaedc19cd668faea21381ae3ff4d5332cd90de75e6683393",
-          "bytes": 223250,
-          "note": "OpenGL (+Y) tangent-space normal, copied from CC0 source without grading"
+          "sha256": "bafcf4f731bcc810dcbb626e6f88de07d7634bde9d34a6798d7b74d24e8e75ed",
+          "bytes": 306218,
+          "note": "OpenGL (+Y) tangent-space normal; CC0 source normal plus deterministic procedural detail (jute weave and repair stitches for burlap) or copied unmodified when the material has no normal detail pass"
         },
         "orm": {
           "file": "textures/timber_orm.jpg",
-          "sha256": "c7cdbd534f56fa0cffa0941c3ded94c84a061f034a87101586c030916844586d",
-          "bytes": 240599,
-          "note": "R=AO, G=Roughness (wetness adjusted), B=Metallic"
+          "sha256": "cf0b15482e6c21e4ed26395489de84b387d0c56e7cef17dab9bf90acb78819d6",
+          "bytes": 249171,
+          "note": "R=AO, G=Roughness (wetness adjusted), B=Metallic (+ deterministic detail pass)"
         }
       }
     },
@@ -204,14 +217,15 @@
       "label": "Oxidized corrugated sheet iron",
       "tile_m": 1.5,
       "double_sided": true,
+      "detail_pass": "corrugated_rust",
       "grading": {
-        "desat": 0.32,
-        "contrast": 1.08,
+        "desat": 0.3,
+        "contrast": 1.1,
         "pivot": 0.45,
         "gain": [
-          0.86,
-          0.8,
-          0.7
+          0.94,
+          0.88,
+          0.77
         ],
         "lift": [
           0.0,
@@ -220,39 +234,40 @@
         ],
         "grime_color": [
           0.5,
-          0.44,
-          0.36
+          0.43,
+          0.34
         ],
-        "grime": 0.22,
+        "grime": 0.24,
         "damp_color": [
           0.34,
           0.31,
           0.27
         ],
         "damp": 0.14,
-        "rough_scale": 0.84,
-        "rough_add": 0.02,
+        "rough_scale": 0.92,
+        "rough_add": 0.04,
         "rough_noise": 0.14,
-        "metal_scale": 1.0,
+        "metal_scale": 0.5,
         "ao_boost": 1.0
       },
       "outputs": {
         "albedo": {
           "file": "textures/corrugated_iron_albedo.jpg",
-          "sha256": "43685227bdb3b8fdb9e9dc35fb4a9595f4401fa91b72d6639b451edbe3ed0774",
-          "bytes": 290198
+          "sha256": "df92cc91a1b6002aad089ab400cd29e2c1112657a3498cb75b5f2dc25e6c3743",
+          "bytes": 285930,
+          "note": "sRGB graded CC0 albedo (+ deterministic procedural detail pass)"
         },
         "normal": {
           "file": "textures/corrugated_iron_normal.jpg",
-          "sha256": "e3972aa29ba1443f44f51a0fd5e5ca178cdbaf0b24b1af93d9e71c7b81c34d95",
-          "bytes": 1032507,
-          "note": "OpenGL (+Y) tangent-space normal, copied from CC0 source without grading"
+          "sha256": "83cab9cc764e694c1ebe32e3cccbce2389f9df6b260ddfdf81c36a5cc5813ee5",
+          "bytes": 382741,
+          "note": "OpenGL (+Y) tangent-space normal; CC0 source normal plus deterministic procedural detail (jute weave and repair stitches for burlap) or copied unmodified when the material has no normal detail pass"
         },
         "orm": {
           "file": "textures/corrugated_iron_orm.jpg",
-          "sha256": "15f76c93d5be3e74059f8f033fb6152176c93026f4d96da7d8269e36cfc54dfd",
-          "bytes": 199914,
-          "note": "R=AO, G=Roughness (wetness adjusted), B=Metallic"
+          "sha256": "208465e6b83491c3cb42d3abebbd8bfad1c85266074971f56fee43d699fedf91",
+          "bytes": 232893,
+          "note": "R=AO, G=Roughness (wetness adjusted), B=Metallic (+ deterministic detail pass)"
         }
       }
     },
@@ -300,14 +315,15 @@
       "label": "Mud-stained hessian / sandbag canvas",
       "tile_m": 0.45,
       "double_sided": false,
+      "detail_pass": "burlap_weave",
       "grading": {
-        "desat": 0.5,
-        "contrast": 1.08,
+        "desat": 0.46,
+        "contrast": 1.12,
         "pivot": 0.45,
         "gain": [
-          0.46,
-          0.42,
-          0.33
+          0.66,
+          0.6,
+          0.47
         ],
         "lift": [
           0.0,
@@ -316,18 +332,18 @@
         ],
         "grime_color": [
           0.42,
-          0.37,
-          0.3
+          0.36,
+          0.28
         ],
-        "grime": 0.42,
+        "grime": 0.46,
         "damp_color": [
-          0.3,
-          0.27,
-          0.22
+          0.28,
+          0.25,
+          0.2
         ],
-        "damp": 0.26,
+        "damp": 0.28,
         "rough_scale": 1.0,
-        "rough_add": 0.05,
+        "rough_add": 0.06,
         "rough_noise": 0.12,
         "metal_scale": 1.0,
         "ao_boost": 1.0
@@ -335,20 +351,21 @@
       "outputs": {
         "albedo": {
           "file": "textures/burlap_albedo.jpg",
-          "sha256": "71bdf4d7e1517cfc00aa2ad0a6a325986826cd6c8a8aed499051605a8a53ebcf",
-          "bytes": 229285
+          "sha256": "5369e279edbff4efd6ba037c282ca92defcb5fd04764746f5ca61322d1255ae3",
+          "bytes": 291960,
+          "note": "sRGB graded CC0 albedo (+ deterministic procedural detail pass)"
         },
         "normal": {
           "file": "textures/burlap_normal.jpg",
-          "sha256": "3994fd74148cb413892edd08155976497b3e7e15a403a182f07325a6b1e7be1a",
-          "bytes": 1076074,
-          "note": "OpenGL (+Y) tangent-space normal, copied from CC0 source without grading"
+          "sha256": "41c3464dfdfdf9ab26fd33bfcd8a224f633ae9f35e5097315cc2b8b1aa8bed90",
+          "bytes": 704584,
+          "note": "OpenGL (+Y) tangent-space normal; CC0 source normal plus deterministic procedural detail (jute weave and repair stitches for burlap) or copied unmodified when the material has no normal detail pass"
         },
         "orm": {
           "file": "textures/burlap_orm.jpg",
-          "sha256": "6f398fa6b92b815ed7df553fc98234efec778eb654689fde0e9d837e3d7d6ae2",
-          "bytes": 393640,
-          "note": "R=AO, G=Roughness (wetness adjusted), B=Metallic"
+          "sha256": "ae8b41d311f80ef061dc03914030a4e570c4e67a5044123211a514a3d86b931c",
+          "bytes": 402321,
+          "note": "R=AO, G=Roughness (wetness adjusted), B=Metallic (+ deterministic detail pass)"
         }
       }
     },
@@ -394,6 +411,7 @@
       "label": "Wet churned Somme mud / earth",
       "tile_m": 2.0,
       "double_sided": false,
+      "detail_pass": "none",
       "grading": {
         "desat": 0.16,
         "contrast": 1.12,
@@ -430,19 +448,20 @@
         "albedo": {
           "file": "textures/mud_albedo.jpg",
           "sha256": "25bbeb479020a77f6462aca55853d6d1688a4afbe3d36105e6081833dd943d50",
-          "bytes": 372242
+          "bytes": 372242,
+          "note": "sRGB graded CC0 albedo (+ deterministic procedural detail pass)"
         },
         "normal": {
           "file": "textures/mud_normal.jpg",
           "sha256": "9ca6f68d25599c98ba5e594df221f5653d93faceda1ba26a0babb1143e8c615f",
           "bytes": 1397011,
-          "note": "OpenGL (+Y) tangent-space normal, copied from CC0 source without grading"
+          "note": "OpenGL (+Y) tangent-space normal; CC0 source normal plus deterministic procedural detail (jute weave and repair stitches for burlap) or copied unmodified when the material has no normal detail pass"
         },
         "orm": {
           "file": "textures/mud_orm.jpg",
           "sha256": "d60b2f81e24d95363bbe83340250d36638f8723c343258f65df21d6d4e71df3f",
           "bytes": 285749,
-          "note": "R=AO, G=Roughness (wetness adjusted), B=Metallic"
+          "note": "R=AO, G=Roughness (wetness adjusted), B=Metallic (+ deterministic detail pass)"
         }
       }
     },
@@ -488,14 +507,15 @@
       "label": "Muted red-brown ruined brickwork",
       "tile_m": 1.2,
       "double_sided": false,
+      "detail_pass": "masonry_wear",
       "grading": {
-        "desat": 0.36,
-        "contrast": 1.06,
+        "desat": 0.42,
+        "contrast": 1.08,
         "pivot": 0.42,
         "gain": [
-          0.78,
-          0.7,
-          0.63
+          0.82,
+          0.76,
+          0.69
         ],
         "lift": [
           0.0,
@@ -503,17 +523,17 @@
           0.0
         ],
         "grime_color": [
-          0.46,
-          0.41,
-          0.35
+          0.44,
+          0.39,
+          0.33
         ],
-        "grime": 0.28,
+        "grime": 0.34,
         "damp_color": [
-          0.34,
-          0.31,
-          0.27
+          0.32,
+          0.29,
+          0.25
         ],
-        "damp": 0.18,
+        "damp": 0.2,
         "rough_scale": 1.0,
         "rough_add": 0.04,
         "rough_noise": 0.12,
@@ -523,20 +543,21 @@
       "outputs": {
         "albedo": {
           "file": "textures/brick_albedo.jpg",
-          "sha256": "913fe8e1ca58199f5f508c60d9093f83755e210bc4b2a875a53e56a57772108c",
-          "bytes": 358936
+          "sha256": "b2b9ed6b28a03b3ff8724fec1a3144b337600b5fe1bb1e76311f3ca981a18fad",
+          "bytes": 356884,
+          "note": "sRGB graded CC0 albedo (+ deterministic procedural detail pass)"
         },
         "normal": {
           "file": "textures/brick_normal.jpg",
-          "sha256": "ee1d7b11786a6c26245c02d6041aef0cda03431fc06a7509111575ce12bf422c",
-          "bytes": 1121130,
-          "note": "OpenGL (+Y) tangent-space normal, copied from CC0 source without grading"
+          "sha256": "1302d595b910e39530f732a88fcf0327e97ff73cf344dcd8c1031d11ce62c78a",
+          "bytes": 415868,
+          "note": "OpenGL (+Y) tangent-space normal; CC0 source normal plus deterministic procedural detail (jute weave and repair stitches for burlap) or copied unmodified when the material has no normal detail pass"
         },
         "orm": {
           "file": "textures/brick_orm.jpg",
           "sha256": "8b4991bfaa4d8dd7dad39d65b06311af53c24e46d63500e6d1af226c4e88c604",
           "bytes": 254952,
-          "note": "R=AO, G=Roughness (wetness adjusted), B=Metallic"
+          "note": "R=AO, G=Roughness (wetness adjusted), B=Metallic (+ deterministic detail pass)"
         }
       }
     },
@@ -582,14 +603,15 @@
       "label": "Cracked, mud-washed farmhouse plaster",
       "tile_m": 1.1,
       "double_sided": false,
+      "detail_pass": "plaster_wear",
       "grading": {
-        "desat": 0.42,
-        "contrast": 1.1,
+        "desat": 0.48,
+        "contrast": 1.12,
         "pivot": 0.42,
         "gain": [
-          1.04,
-          1.01,
-          0.93
+          1.02,
+          0.99,
+          0.91
         ],
         "lift": [
           0.0,
@@ -597,17 +619,17 @@
           0.0
         ],
         "grime_color": [
-          0.5,
-          0.46,
-          0.39
+          0.48,
+          0.44,
+          0.37
         ],
-        "grime": 0.18,
+        "grime": 0.22,
         "damp_color": [
-          0.38,
           0.36,
-          0.31
+          0.34,
+          0.29
         ],
-        "damp": 0.14,
+        "damp": 0.17,
         "rough_scale": 1.0,
         "rough_add": 0.03,
         "rough_noise": 0.12,
@@ -617,20 +639,21 @@
       "outputs": {
         "albedo": {
           "file": "textures/plaster_albedo.jpg",
-          "sha256": "4187ea97a9395c812de7db52eebc1f5ccf3ece9fc41823e78bbbc2ad89cf43bb",
-          "bytes": 407626
+          "sha256": "cc071b68b429ae4db3bf88d14449d659438e49a999fd4f406f314b9166220989",
+          "bytes": 377329,
+          "note": "sRGB graded CC0 albedo (+ deterministic procedural detail pass)"
         },
         "normal": {
           "file": "textures/plaster_normal.jpg",
-          "sha256": "fca821784699163097f55785f16f8bd702d2ba9f05af7f02a0ce530450d2ec06",
-          "bytes": 784010,
-          "note": "OpenGL (+Y) tangent-space normal, copied from CC0 source without grading"
+          "sha256": "c07c432e7b6d378390a07b1d316370fa5dd32a6c59bcdf63d8f4ff00ac3283bd",
+          "bytes": 447008,
+          "note": "OpenGL (+Y) tangent-space normal; CC0 source normal plus deterministic procedural detail (jute weave and repair stitches for burlap) or copied unmodified when the material has no normal detail pass"
         },
         "orm": {
           "file": "textures/plaster_orm.jpg",
           "sha256": "8b8f4ead8f50d7e59672ad19a7cdd162457abdf56ea45f5bf93d27215587ee52",
           "bytes": 155248,
-          "note": "R=AO, G=Roughness (wetness adjusted), B=Metallic"
+          "note": "R=AO, G=Roughness (wetness adjusted), B=Metallic (+ deterministic detail pass)"
         }
       }
     },
@@ -673,17 +696,18 @@
         }
       },
       "material": "steel",
-      "label": "Parkerized and rusted steel (wire, pickets, cans, helmet)",
+      "label": "Grey-brown rusted and parkerized steel (wire, pickets, cans, helmet)",
       "tile_m": 0.5,
       "double_sided": false,
+      "detail_pass": "steel_rust",
       "grading": {
-        "desat": 0.34,
-        "contrast": 1.14,
+        "desat": 0.6,
+        "contrast": 1.12,
         "pivot": 0.46,
         "gain": [
-          0.5,
-          0.47,
-          0.42
+          0.58,
+          0.56,
+          0.52
         ],
         "lift": [
           0.0,
@@ -691,40 +715,41 @@
           0.0
         ],
         "grime_color": [
+          0.34,
           0.32,
-          0.29,
-          0.25
+          0.29
         ],
         "grime": 0.22,
         "damp_color": [
-          0.24,
-          0.23,
-          0.21
+          0.28,
+          0.27,
+          0.25
         ],
-        "damp": 0.14,
-        "rough_scale": 0.92,
-        "rough_add": 0.04,
+        "damp": 0.12,
+        "rough_scale": 1.0,
+        "rough_add": 0.12,
         "rough_noise": 0.14,
-        "metal_scale": 1.0,
+        "metal_scale": 0.3,
         "ao_boost": 1.0
       },
       "outputs": {
         "albedo": {
           "file": "textures/steel_albedo.jpg",
-          "sha256": "5294b74a4b3fb4413c5d9ac97383f19503944270bbd6cb675b7f28fa58c7dc01",
-          "bytes": 208577
+          "sha256": "bab3917118def941aececa27d4f5ea35d1ccf8f4c8ca4bfdb84516c90e943390",
+          "bytes": 207004,
+          "note": "sRGB graded CC0 albedo (+ deterministic procedural detail pass)"
         },
         "normal": {
           "file": "textures/steel_normal.jpg",
-          "sha256": "995197a62cac6fbb000e6e6591a3330a3b77ef069c4ac58f505b586b9bdbd97b",
-          "bytes": 403156,
-          "note": "OpenGL (+Y) tangent-space normal, copied from CC0 source without grading"
+          "sha256": "9dc9841ad474ec0772f849daaabc46ed36fa2a719d788fd181656bf65128d892",
+          "bytes": 368581,
+          "note": "OpenGL (+Y) tangent-space normal; CC0 source normal plus deterministic procedural detail (jute weave and repair stitches for burlap) or copied unmodified when the material has no normal detail pass"
         },
         "orm": {
           "file": "textures/steel_orm.jpg",
-          "sha256": "fdd007981d98e602fff3f7bf51242f40f4c666537f2117bf6269dee24a8adc60",
-          "bytes": 182620,
-          "note": "R=AO, G=Roughness (wetness adjusted), B=Metallic"
+          "sha256": "7d12b41088e8c178316a3865ab058ce6393a25ef2add5ca0ea3b39c605c42007",
+          "bytes": 200718,
+          "note": "R=AO, G=Roughness (wetness adjusted), B=Metallic (+ deterministic detail pass)"
         }
       }
     },
@@ -770,9 +795,10 @@
       "label": "Shattered orchard bark (mossy brown-grey)",
       "tile_m": 0.8,
       "double_sided": false,
+      "detail_pass": "bark_wear",
       "grading": {
         "desat": 0.3,
-        "contrast": 1.09,
+        "contrast": 1.12,
         "pivot": 0.4,
         "gain": [
           0.92,
@@ -785,17 +811,17 @@
           0.0
         ],
         "grime_color": [
-          0.46,
-          0.42,
-          0.35
+          0.44,
+          0.4,
+          0.33
         ],
-        "grime": 0.16,
+        "grime": 0.18,
         "damp_color": [
-          0.32,
           0.3,
-          0.25
+          0.28,
+          0.23
         ],
-        "damp": 0.14,
+        "damp": 0.16,
         "rough_scale": 1.0,
         "rough_add": 0.03,
         "rough_noise": 0.12,
@@ -805,20 +831,21 @@
       "outputs": {
         "albedo": {
           "file": "textures/bark_albedo.jpg",
-          "sha256": "5747eb7e025d5020cd24e50097d7f4ab6b89992cc1706ab44015fad16e86c4c0",
-          "bytes": 396726
+          "sha256": "baf25640140eec4dbd0490988becb3af8d840645150a48c70065bad1d266b1a6",
+          "bytes": 427053,
+          "note": "sRGB graded CC0 albedo (+ deterministic procedural detail pass)"
         },
         "normal": {
           "file": "textures/bark_normal.jpg",
-          "sha256": "0d5e691e8ad8bcd093a3587887fda2a6b4a948b5708a4f256f7919584c6eb857",
-          "bytes": 1015623,
-          "note": "OpenGL (+Y) tangent-space normal, copied from CC0 source without grading"
+          "sha256": "3d7f87f446dc65b8987472f4382e6cd14950b7e56d0189f90c4811ff111034e4",
+          "bytes": 472828,
+          "note": "OpenGL (+Y) tangent-space normal; CC0 source normal plus deterministic procedural detail (jute weave and repair stitches for burlap) or copied unmodified when the material has no normal detail pass"
         },
         "orm": {
           "file": "textures/bark_orm.jpg",
-          "sha256": "f76734e27a111ff050326c96ce7eaf239cb856f8dd48519e5dce4c592a8f2882",
-          "bytes": 267579,
-          "note": "R=AO, G=Roughness (wetness adjusted), B=Metallic"
+          "sha256": "1f8a0b55ca95039aa2b1a9ea5d3fb9994deddaafd72a464e8ed1371ce8639791",
+          "bytes": 262000,
+          "note": "R=AO, G=Roughness (wetness adjusted), B=Metallic (+ deterministic detail pass)"
         }
       }
     },
@@ -866,9 +893,10 @@
       "label": "Weathered damp concrete / pillbox",
       "tile_m": 1.5,
       "double_sided": false,
+      "detail_pass": "concrete_wear",
       "grading": {
         "desat": 0.28,
-        "contrast": 1.08,
+        "contrast": 1.1,
         "pivot": 0.45,
         "gain": [
           0.9,
@@ -885,13 +913,13 @@
           0.44,
           0.38
         ],
-        "grime": 0.32,
+        "grime": 0.36,
         "damp_color": [
           0.32,
           0.32,
           0.28
         ],
-        "damp": 0.22,
+        "damp": 0.24,
         "rough_scale": 1.0,
         "rough_add": 0.04,
         "rough_noise": 0.14,
@@ -901,20 +929,21 @@
       "outputs": {
         "albedo": {
           "file": "textures/concrete_albedo.jpg",
-          "sha256": "2516ab8fa4dc36d65070823c0e7f5aa9ecc6e0d4a80ceed07676817e4b8ada39",
-          "bytes": 166383
+          "sha256": "9eb199db32eaf2268ab9ba58bfa5411b0efd33cfcc64b63acc9f8f4efd2120d1",
+          "bytes": 157977,
+          "note": "sRGB graded CC0 albedo (+ deterministic procedural detail pass)"
         },
         "normal": {
           "file": "textures/concrete_normal.jpg",
-          "sha256": "89dc8af90cf2521932bae79838433ed6741e81409b0ef91e788a4c4c3f52fb6a",
-          "bytes": 758971,
-          "note": "OpenGL (+Y) tangent-space normal, copied from CC0 source without grading"
+          "sha256": "d212c103df47684bce35ad79b606a6ce74c4e10c96248c74f38a56b1706be8c5",
+          "bytes": 215774,
+          "note": "OpenGL (+Y) tangent-space normal; CC0 source normal plus deterministic procedural detail (jute weave and repair stitches for burlap) or copied unmodified when the material has no normal detail pass"
         },
         "orm": {
           "file": "textures/concrete_orm.jpg",
-          "sha256": "c8fe19ab51fa5924d381234fa8d78e20d8b7094e9123e60399d284e91328183c",
-          "bytes": 120260,
-          "note": "R=AO, G=Roughness (wetness adjusted), B=Metallic"
+          "sha256": "083ced7a745337fbe7fa5a2d4aa39443e151078e4aae0b194b71fd6dd76a2616",
+          "bytes": 127547,
+          "note": "R=AO, G=Roughness (wetness adjusted), B=Metallic (+ deterministic detail pass)"
         }
       }
     }
@@ -923,180 +952,29 @@
     {
       "id": "revet_timber_4m",
       "category": "revetment",
-      "description": "4 m weathered timber revetment panel: five leaning posts, four lapped board courses with sagging/missing top boards, waling batten, leaning stakes and foot wedges.",
+      "description": "4 m weathered timber revetment panel (396 tris): five leaning posts, four uneven lapped board courses with sagging/warped boards and gaps, lapped repair board, sagging waling battens, nail heads, leaning stakes, wedges and a slumped sandbag footing.",
       "glb": "glb/revet_timber_4m.glb",
-      "glb_bytes": 32224,
-      "tris": 256,
-      "verts": 522,
+      "glb_bytes": 49704,
+      "tris": 396,
+      "verts": 799,
       "dimensions_m": [
-        3.956,
-        1.808,
-        0.335
+        3.946,
+        1.817,
+        0.454
       ],
       "bbox_min": [
-        -1.978,
-        -0.041,
-        -0.091
+        -1.972,
+        -0.051,
+        -0.097
       ],
       "bbox_max": [
-        1.978,
-        1.767,
-        0.245
-      ],
-      "materials": [
-        "timber"
-      ],
-      "material_slots": 1,
-      "budget": {
-        "kind": "revetment_panel",
-        "tris_max": 400,
-        "ok": true
-      },
-      "lod1": null,
-      "colliders": [
-        {
-          "shape": "box",
-          "size": [
-            4.05,
-            1.7,
-            0.34
-          ],
-          "center": [
-            0.0,
-            0.85,
-            0.02
-          ]
-        }
-      ],
-      "collision_note": "single box blocking wall"
-    },
-    {
-      "id": "revet_timber_6m_sag",
-      "category": "revetment",
-      "description": "6 m timber revetment with six posts, bent/sagging top boards over the middle-right bay, rear braces and a mud-stained base.",
-      "glb": "glb/revet_timber_6m_sag.glb",
-      "glb_bytes": 38752,
-      "tris": 316,
-      "verts": 632,
-      "dimensions_m": [
-        5.956,
-        1.797,
-        0.506
-      ],
-      "bbox_min": [
-        -2.97,
-        -0.041,
-        -0.381
-      ],
-      "bbox_max": [
-        2.985,
-        1.756,
-        0.125
-      ],
-      "materials": [
-        "timber"
-      ],
-      "material_slots": 1,
-      "budget": {
-        "kind": "revetment_panel",
-        "tris_max": 400,
-        "ok": true
-      },
-      "lod1": null,
-      "colliders": [
-        {
-          "shape": "box",
-          "size": [
-            6.05,
-            1.7,
-            0.42
-          ],
-          "center": [
-            0.0,
-            0.85,
-            0.0
-          ]
-        }
-      ],
-      "collision_note": "single box blocking wall"
-    },
-    {
-      "id": "revet_corrugated_4m",
-      "category": "revetment",
-      "description": "4 m oxidized corrugated-iron revetment: four lapped wavy sheets (8 ridges/m geometry) nailed to five timber posts with top batten and diagonal brace.",
-      "glb": "glb/revet_corrugated_4m.glb",
-      "glb_bytes": 34036,
-      "tris": 326,
-      "verts": 526,
-      "dimensions_m": [
-        4.051,
-        1.882,
-        0.297
-      ],
-      "bbox_min": [
-        -2.014,
-        -0.04,
-        -0.105
-      ],
-      "bbox_max": [
-        2.037,
-        1.841,
-        0.192
+        1.975,
+        1.766,
+        0.357
       ],
       "materials": [
         "timber",
-        "corrugated_iron"
-      ],
-      "material_slots": 2,
-      "budget": {
-        "kind": "revetment_panel",
-        "tris_max": 400,
-        "ok": true
-      },
-      "lod1": null,
-      "colliders": [
-        {
-          "shape": "box",
-          "size": [
-            4.05,
-            1.72,
-            0.3
-          ],
-          "center": [
-            0.0,
-            0.86,
-            0.02
-          ]
-        }
-      ],
-      "collision_note": "single box blocking wall"
-    },
-    {
-      "id": "revet_corrugated_broken_4m",
-      "category": "revetment",
-      "description": "4 m damaged corrugated revetment: torn sheet corners, peeled sheet leaning outward, kicked post and exposed timber frame.",
-      "glb": "glb/revet_corrugated_broken_4m.glb",
-      "glb_bytes": 36620,
-      "tris": 344,
-      "verts": 570,
-      "dimensions_m": [
-        3.998,
-        1.83,
-        0.838
-      ],
-      "bbox_min": [
-        -1.97,
-        -0.043,
-        -0.142
-      ],
-      "bbox_max": [
-        2.028,
-        1.787,
-        0.696
-      ],
-      "materials": [
-        "timber",
-        "corrugated_iron"
+        "burlap"
       ],
       "material_slots": 2,
       "budget": {
@@ -1105,16 +983,207 @@
         "ok": true
       },
       "lod1": {
-        "glb": "glb/revet_corrugated_broken_4m_lod1.glb",
-        "tris": 172,
-        "verts": 270,
+        "glb": "glb/revet_timber_4m_lod1.glb",
+        "tris": 198,
+        "verts": 404,
         "dimensions_m": [
-          4.003,
-          1.83,
-          0.822
+          3.946,
+          1.817,
+          0.454
         ],
         "ratio": 0.5,
-        "glb_bytes": 18796,
+        "glb_bytes": 26392,
+        "note": "Decimate collapse of LOD0; no separate LOD2 (LOD0 already within far-instance budget)"
+      },
+      "colliders": [
+        {
+          "shape": "box",
+          "size": [
+            4.05,
+            1.7,
+            0.4
+          ],
+          "center": [
+            0.0,
+            0.85,
+            0.04
+          ]
+        }
+      ],
+      "collision_note": "single box blocking wall (footing bag included)"
+    },
+    {
+      "id": "revet_timber_6m_sag",
+      "category": "revetment",
+      "description": "6 m timber revetment (392 tris) with six posts, irregular lapped courses, multi-segment bent/sagging top boards over the middle-right bay, rear braces, nail heads and a mud-stained sandbag footing.",
+      "glb": "glb/revet_timber_6m_sag.glb",
+      "glb_bytes": 48964,
+      "tris": 392,
+      "verts": 786,
+      "dimensions_m": [
+        5.949,
+        1.77,
+        0.721
+      ],
+      "bbox_min": [
+        -2.971,
+        -0.052,
+        -0.381
+      ],
+      "bbox_max": [
+        2.978,
+        1.719,
+        0.34
+      ],
+      "materials": [
+        "timber",
+        "burlap"
+      ],
+      "material_slots": 2,
+      "budget": {
+        "kind": "revetment_panel",
+        "tris_max": 400,
+        "ok": true
+      },
+      "lod1": {
+        "glb": "glb/revet_timber_6m_sag_lod1.glb",
+        "tris": 196,
+        "verts": 399,
+        "dimensions_m": [
+          5.949,
+          1.77,
+          0.726
+        ],
+        "ratio": 0.5,
+        "glb_bytes": 26116,
+        "note": "Decimate collapse of LOD0; no separate LOD2 (LOD0 already within far-instance budget)"
+      },
+      "colliders": [
+        {
+          "shape": "box",
+          "size": [
+            6.05,
+            1.7,
+            0.48
+          ],
+          "center": [
+            0.0,
+            0.85,
+            0.04
+          ]
+        }
+      ],
+      "collision_note": "single box blocking wall (footing bag included)"
+    },
+    {
+      "id": "revet_corrugated_4m",
+      "category": "revetment",
+      "description": "4 m oxidized corrugated-iron revetment (380 tris): four lapped dented/buckled wavy sheets with warped torn edges, nail/washer rows, five timber posts, top/low battens, diagonal brace and a sandbag footing.",
+      "glb": "glb/revet_corrugated_4m.glb",
+      "glb_bytes": 48320,
+      "tris": 380,
+      "verts": 755,
+      "dimensions_m": [
+        4.063,
+        1.886,
+        0.491
+      ],
+      "bbox_min": [
+        -2.017,
+        -0.051,
+        -0.112
+      ],
+      "bbox_max": [
+        2.046,
+        1.835,
+        0.379
+      ],
+      "materials": [
+        "timber",
+        "corrugated_iron",
+        "burlap"
+      ],
+      "material_slots": 3,
+      "budget": {
+        "kind": "revetment_panel",
+        "tris_max": 400,
+        "ok": true
+      },
+      "lod1": {
+        "glb": "glb/revet_corrugated_4m_lod1.glb",
+        "tris": 190,
+        "verts": 329,
+        "dimensions_m": [
+          4.067,
+          1.886,
+          0.493
+        ],
+        "ratio": 0.5,
+        "glb_bytes": 23324,
+        "note": "Decimate collapse of LOD0; no separate LOD2 (LOD0 already within far-instance budget)"
+      },
+      "colliders": [
+        {
+          "shape": "box",
+          "size": [
+            4.05,
+            1.72,
+            0.36
+          ],
+          "center": [
+            0.0,
+            0.86,
+            0.04
+          ]
+        }
+      ],
+      "collision_note": "single box blocking wall"
+    },
+    {
+      "id": "revet_corrugated_broken_4m",
+      "category": "revetment",
+      "description": "4 m damaged corrugated revetment (398 tris): dented sheets with torn corners, peeled sheet leaning outward, torn scrap flap, kicked post, exposed frame, nail rows and a sandbag footing.",
+      "glb": "glb/revet_corrugated_broken_4m.glb",
+      "glb_bytes": 50628,
+      "tris": 398,
+      "verts": 794,
+      "dimensions_m": [
+        4.002,
+        1.831,
+        0.96
+      ],
+      "bbox_min": [
+        -1.97,
+        -0.053,
+        -0.205
+      ],
+      "bbox_max": [
+        2.031,
+        1.778,
+        0.756
+      ],
+      "materials": [
+        "timber",
+        "corrugated_iron",
+        "burlap"
+      ],
+      "material_slots": 3,
+      "budget": {
+        "kind": "revetment_panel",
+        "tris_max": 400,
+        "ok": true
+      },
+      "lod1": {
+        "glb": "glb/revet_corrugated_broken_4m_lod1.glb",
+        "tris": 199,
+        "verts": 337,
+        "dimensions_m": [
+          4.007,
+          1.831,
+          0.967
+        ],
+        "ratio": 0.5,
+        "glb_bytes": 23844,
         "note": "Decimate collapse of LOD0; no separate LOD2 (LOD0 already within far-instance budget)"
       },
       "colliders": [
@@ -1123,7 +1192,7 @@
           "size": [
             4.05,
             1.6,
-            0.42
+            0.46
           ],
           "center": [
             0.0,
@@ -1137,31 +1206,32 @@
     {
       "id": "revet_hurdle_4m",
       "category": "revetment",
-      "description": "4 m woven hurdle/wattle revetment: five round timber stakes, eight rows of woven bark rods, rear braces and foot wedges.",
+      "description": "4 m woven hurdle/wattle revetment (386 tris): six uneven hazel stakes, eight drooping over-under woven bark rods with snapped ends, rear brace, foot wedge and a sandbag footing.",
       "glb": "glb/revet_hurdle_4m.glb",
-      "glb_bytes": 43800,
-      "tris": 354,
-      "verts": 698,
+      "glb_bytes": 49608,
+      "tris": 386,
+      "verts": 778,
       "dimensions_m": [
-        4.005,
-        1.803,
-        0.463
+        4.037,
+        1.773,
+        0.706
       ],
       "bbox_min": [
-        -2.003,
-        -0.041,
+        -2.016,
+        -0.061,
         -0.359
       ],
       "bbox_max": [
-        2.002,
-        1.763,
-        0.104
+        2.021,
+        1.712,
+        0.347
       ],
       "materials": [
         "timber",
-        "bark"
+        "bark",
+        "burlap"
       ],
-      "material_slots": 2,
+      "material_slots": 3,
       "budget": {
         "kind": "revetment_panel",
         "tris_max": 400,
@@ -1169,15 +1239,15 @@
       },
       "lod1": {
         "glb": "glb/revet_hurdle_4m_lod1.glb",
-        "tris": 176,
-        "verts": 369,
+        "tris": 184,
+        "verts": 421,
         "dimensions_m": [
-          4.001,
-          1.803,
-          0.463
+          4.031,
+          1.773,
+          0.707
         ],
         "ratio": 0.5,
-        "glb_bytes": 24308,
+        "glb_bytes": 28392,
         "note": "Decimate collapse of LOD0; no separate LOD2 (LOD0 already within far-instance budget)"
       },
       "colliders": [
@@ -1186,12 +1256,12 @@
           "size": [
             4.05,
             1.62,
-            0.28
+            0.34
           ],
           "center": [
             0.0,
             0.81,
-            0.02
+            0.04
           ]
         }
       ],
@@ -1200,25 +1270,25 @@
     {
       "id": "sandbag_single_a",
       "category": "sandbags",
-      "description": "Single slumped hessian sandbag (six-sided pillow loft, pinched tied ends, sag and bow), 0.62 x 0.34 x 0.20 m.",
+      "description": "Single slumped hessian sandbag: 8-sided superellipse loft with pinched tied ears, seam ridge, flattened weighted base, asymmetric sag/twist and 5-station ribbed stitched seam ribbon, ~0.71 x 0.36 x 0.21 m incl. ears.",
       "glb": "glb/sandbag_single_a.glb",
-      "glb_bytes": 5836,
-      "tris": 60,
-      "verts": 72,
+      "glb_bytes": 7104,
+      "tris": 84,
+      "verts": 92,
       "dimensions_m": [
-        0.62,
-        0.196,
-        0.357
+        0.711,
+        0.21,
+        0.356
       ],
       "bbox_min": [
-        -0.31,
-        -0.022,
-        -0.178
+        -0.354,
+        -0.015,
+        -0.164
       ],
       "bbox_max": [
-        0.31,
-        0.174,
-        0.179
+        0.357,
+        0.196,
+        0.192
       ],
       "materials": [
         "burlap"
@@ -1234,13 +1304,13 @@
         {
           "shape": "box",
           "size": [
-            0.6,
-            0.19,
-            0.34
+            0.68,
+            0.2,
+            0.35
           ],
           "center": [
             0.0,
-            0.095,
+            0.1,
             0.0
           ]
         }
@@ -1250,25 +1320,25 @@
     {
       "id": "sandbag_cluster_parapet_a",
       "category": "sandbags",
-      "description": "Three-bag parapet cluster: two bottom bags end to end plus one cap bag, irregular yaw/slump, 1.15 m module width.",
+      "description": "Three-bag parapet cluster (180 tris): two bottom bags end to end plus one cap bag, 8-sided pinched-ear lofts with seam ridges, irregular yaw/slump/twist and 1.22 m module width.",
       "glb": "glb/sandbag_cluster_parapet_a.glb",
-      "glb_bytes": 14372,
+      "glb_bytes": 14708,
       "tris": 180,
-      "verts": 211,
+      "verts": 217,
       "dimensions_m": [
-        1.152,
-        0.368,
-        0.357
+        1.235,
+        0.337,
+        0.326
       ],
       "bbox_min": [
-        -0.576,
-        -0.025,
-        -0.175
+        -0.615,
+        -0.015,
+        -0.163
       ],
       "bbox_max": [
-        0.576,
-        0.343,
-        0.183
+        0.62,
+        0.323,
+        0.163
       ],
       "materials": [
         "burlap"
@@ -1284,59 +1354,9 @@
         {
           "shape": "box",
           "size": [
-            1.12,
-            0.34,
-            0.36
-          ],
-          "center": [
-            0.0,
-            0.17,
-            0.0
-          ]
-        }
-      ],
-      "collision_note": "one box covering the 3-bag course"
-    },
-    {
-      "id": "sandbag_cluster_parapet_b",
-      "category": "sandbags",
-      "description": "Staggered three-bag cluster with leaning, torn-open cap bag (open mouth, dark interior, drooping canvas flap).",
-      "glb": "glb/sandbag_cluster_parapet_b.glb",
-      "glb_bytes": 14652,
-      "tris": 180,
-      "verts": 216,
-      "dimensions_m": [
-        1.159,
-        0.399,
-        0.419
-      ],
-      "bbox_min": [
-        -0.578,
-        -0.067,
-        -0.182
-      ],
-      "bbox_max": [
-        0.581,
-        0.332,
-        0.237
-      ],
-      "materials": [
-        "burlap"
-      ],
-      "material_slots": 1,
-      "budget": {
-        "kind": "sandbag_cluster",
-        "tris_max": 180,
-        "ok": true
-      },
-      "lod1": null,
-      "colliders": [
-        {
-          "shape": "box",
-          "size": [
-            1.12,
+            1.22,
             0.32,
-            0.38
+            0.36
           ],
           "center": [
             0.0,
@@ -1348,27 +1368,27 @@
       "collision_note": "one box covering the 3-bag course"
     },
     {
-      "id": "sandbag_cluster_low_a",
+      "id": "sandbag_cluster_parapet_b",
       "category": "sandbags",
-      "description": "Two-bag low course cluster (slightly deflated bags) for parados or exposed wall tops, 1.15 m module width.",
-      "glb": "glb/sandbag_cluster_low_a.glb",
-      "glb_bytes": 11032,
-      "tris": 120,
-      "verts": 158,
+      "description": "Staggered three-bag cluster with leaning, torn-open cap bag (open mouth, dark interior, drooping canvas flap, spilled fill lip), 180 tris.",
+      "glb": "glb/sandbag_cluster_parapet_b.glb",
+      "glb_bytes": 15660,
+      "tris": 180,
+      "verts": 234,
       "dimensions_m": [
-        1.181,
-        0.191,
-        0.382
+        1.225,
+        0.327,
+        0.361
       ],
       "bbox_min": [
-        -0.594,
-        -0.025,
-        -0.187
+        -0.618,
+        -0.012,
+        -0.151
       ],
       "bbox_max": [
-        0.587,
-        0.165,
-        0.196
+        0.608,
+        0.315,
+        0.21
       ],
       "materials": [
         "burlap"
@@ -1384,13 +1404,63 @@
         {
           "shape": "box",
           "size": [
-            1.12,
-            0.19,
-            0.35
+            1.22,
+            0.33,
+            0.38
           ],
           "center": [
             0.0,
-            0.095,
+            0.165,
+            0.0
+          ]
+        }
+      ],
+      "collision_note": "one box covering the 3-bag course"
+    },
+    {
+      "id": "sandbag_cluster_low_a",
+      "category": "sandbags",
+      "description": "Two-bag low course cluster (slightly deflated 5-station bags) for parados or exposed wall tops, 1.25 m module width, 152 tris.",
+      "glb": "glb/sandbag_cluster_low_a.glb",
+      "glb_bytes": 13076,
+      "tris": 152,
+      "verts": 191,
+      "dimensions_m": [
+        1.248,
+        0.209,
+        0.395
+      ],
+      "bbox_min": [
+        -0.62,
+        -0.028,
+        -0.187
+      ],
+      "bbox_max": [
+        0.627,
+        0.181,
+        0.208
+      ],
+      "materials": [
+        "burlap"
+      ],
+      "material_slots": 1,
+      "budget": {
+        "kind": "sandbag_cluster",
+        "tris_max": 180,
+        "ok": true
+      },
+      "lod1": null,
+      "colliders": [
+        {
+          "shape": "box",
+          "size": [
+            1.22,
+            0.2,
+            0.38
+          ],
+          "center": [
+            0.0,
+            0.1,
             0.0
           ]
         }
@@ -1400,25 +1470,25 @@
     {
       "id": "sandbag_parapet_4m",
       "category": "sandbags",
-      "description": "4 m three-course sandbag parapet run (19 bags): mud-dark bottom course, staggered middle course, top course with a collapsed gap, torn bag and fallen bag.",
+      "description": "4 m three-course sandbag parapet run (20 bags, hero firing line): mud-dark bottom course, staggered 5-station middle/top courses with ribbed stitched seam ribbons, collapsed gap, torn open bag with spill lip and a deflated foot bag.",
       "glb": "glb/sandbag_parapet_4m.glb",
-      "glb_bytes": 83020,
-      "tris": 1140,
-      "verts": 1334,
+      "glb_bytes": 106944,
+      "tris": 1432,
+      "verts": 1730,
       "dimensions_m": [
-        4.255,
-        0.567,
-        0.665
+        4.358,
+        0.569,
+        0.813
       ],
       "bbox_min": [
-        -2.137,
-        -0.062,
-        -0.301
+        -2.184,
+        -0.033,
+        -0.299
       ],
       "bbox_max": [
-        2.117,
-        0.505,
-        0.364
+        2.174,
+        0.536,
+        0.515
       ],
       "materials": [
         "burlap"
@@ -1431,28 +1501,28 @@
       },
       "lod1": {
         "glb": "glb/sandbag_parapet_4m_lod1.glb",
-        "tris": 569,
-        "verts": 763,
+        "tris": 715,
+        "verts": 932,
         "dimensions_m": [
-          4.253,
-          0.567,
-          0.662
+          4.358,
+          0.572,
+          0.806
         ],
         "ratio": 0.5,
-        "glb_bytes": 47620,
+        "glb_bytes": 57960,
         "note": "Decimate collapse of LOD0; no separate LOD2 (LOD0 already within far-instance budget)"
       },
       "colliders": [
         {
           "shape": "box",
           "size": [
-            4.0,
-            0.52,
-            0.46
+            4.05,
+            0.55,
+            0.5
           ],
           "center": [
             0.0,
-            0.26,
+            0.275,
             0.0
           ]
         }
@@ -1462,25 +1532,25 @@
     {
       "id": "sandbag_parados_3m",
       "category": "sandbags",
-      "description": "3 m two-course parados wall with a partial collapsed third course at the left end and a deflated torn end bag.",
+      "description": "3 m two-course parados wall (11 five-station bags) with stitched seam ribbons, a partial collapsed third course at the left end and a deflated torn end bag with spill lip.",
       "glb": "glb/sandbag_parados_3m.glb",
-      "glb_bytes": 49496,
-      "tris": 660,
-      "verts": 787,
+      "glb_bytes": 61504,
+      "tris": 860,
+      "verts": 980,
       "dimensions_m": [
-        3.073,
-        0.55,
-        0.654
+        3.136,
+        0.54,
+        0.64
       ],
       "bbox_min": [
-        -1.569,
-        -0.067,
-        -0.346
+        -1.602,
+        -0.025,
+        -0.341
       ],
       "bbox_max": [
-        1.504,
-        0.482,
-        0.309
+        1.534,
+        0.516,
+        0.3
       ],
       "materials": [
         "burlap"
@@ -1493,28 +1563,28 @@
       },
       "lod1": {
         "glb": "glb/sandbag_parados_3m_lod1.glb",
-        "tris": 329,
-        "verts": 463,
+        "tris": 429,
+        "verts": 559,
         "dimensions_m": [
-          3.076,
-          0.55,
-          0.656
+          3.136,
+          0.54,
+          0.637
         ],
         "ratio": 0.5,
-        "glb_bytes": 29376,
+        "glb_bytes": 35352,
         "note": "Decimate collapse of LOD0; no separate LOD2 (LOD0 already within far-instance budget)"
       },
       "colliders": [
         {
           "shape": "box",
           "size": [
-            3.0,
-            0.44,
-            0.46
+            3.1,
+            0.5,
+            0.5
           ],
           "center": [
             0.0,
-            0.22,
+            0.25,
             0.0
           ]
         }
@@ -1524,25 +1594,25 @@
     {
       "id": "sandbag_pile_a",
       "category": "sandbags",
-      "description": "Supply heap of ten mixed-orientation sandbags with one torn-top bag and one bag propped against the pile.",
+      "description": "Supply heap of ten mixed-orientation 5-station sandbags with pinched ears, seam ribbons, one torn-top bag with spill lip and one bag propped against the pile.",
       "glb": "glb/sandbag_pile_a.glb",
-      "glb_bytes": 44760,
-      "tris": 600,
-      "verts": 709,
+      "glb_bytes": 52940,
+      "tris": 768,
+      "verts": 837,
       "dimensions_m": [
-        2.137,
-        0.56,
-        1.119
+        2.116,
+        0.558,
+        1.139
       ],
       "bbox_min": [
-        -0.847,
-        -0.064,
-        -0.592
+        -0.874,
+        -0.03,
+        -0.618
       ],
       "bbox_max": [
-        1.29,
-        0.495,
-        0.527
+        1.241,
+        0.529,
+        0.522
       ],
       "materials": [
         "burlap"
@@ -1555,15 +1625,15 @@
       },
       "lod1": {
         "glb": "glb/sandbag_pile_a_lod1.glb",
-        "tris": 300,
-        "verts": 400,
+        "tris": 383,
+        "verts": 484,
         "dimensions_m": [
-          2.138,
-          0.553,
-          1.119
+          2.117,
+          0.558,
+          1.122
         ],
         "ratio": 0.5,
-        "glb_bytes": 25660,
+        "glb_bytes": 30868,
         "note": "Decimate collapse of LOD0; no separate LOD2 (LOD0 already within far-instance budget)"
       },
       "colliders": [
@@ -1571,12 +1641,12 @@
           "shape": "box",
           "size": [
             2.1,
-            0.5,
-            1.05
+            0.52,
+            1.08
           ],
           "center": [
             0.15,
-            0.25,
+            0.26,
             0.05
           ]
         }
@@ -1586,11 +1656,11 @@
     {
       "id": "duckboard_2p4_a",
       "category": "duckboards",
-      "description": "2.4 x 0.9 m duckboard, ten uneven timber slats on two runners, wet/mud vertex staining.",
+      "description": "2.4 x 0.9 m duckboard: ten uneven timber slats on two runners, nail heads over the runners, two half-sunk mud clods, wet/mud vertex staining.",
       "glb": "glb/duckboard_2p4_a.glb",
-      "glb_bytes": 15256,
-      "tris": 116,
-      "verts": 234,
+      "glb_bytes": 18064,
+      "tris": 136,
+      "verts": 282,
       "dimensions_m": [
         2.36,
         0.113,
@@ -1636,11 +1706,11 @@
     {
       "id": "duckboard_2p4_b_broken",
       "category": "duckboards",
-      "description": "2.4 m broken duckboard: missing slats, one snapped slat kicked out of line, splintered slat stub on a runner.",
+      "description": "2.4 m broken duckboard: missing slats, one snapped slat kicked out of line, splintered slat stub on a runner, nail heads and mud clods.",
       "glb": "glb/duckboard_2p4_b_broken.glb",
-      "glb_bytes": 15156,
-      "tris": 116,
-      "verts": 232,
+      "glb_bytes": 17964,
+      "tris": 136,
+      "verts": 280,
       "dimensions_m": [
         2.36,
         0.126,
@@ -1686,14 +1756,14 @@
     {
       "id": "duckboard_2p4_c_sunk",
       "category": "duckboards",
-      "description": "2.4 m mud-sunk, tilted duckboard variant with rolled and depressed slats.",
+      "description": "2.4 m mud-sunk, tilted duckboard variant with rolled/depressed slats, nail heads and three mud clods.",
       "glb": "glb/duckboard_2p4_c_sunk.glb",
-      "glb_bytes": 15264,
-      "tris": 116,
-      "verts": 234,
+      "glb_bytes": 18764,
+      "tris": 140,
+      "verts": 294,
       "dimensions_m": [
         2.371,
-        0.195,
+        0.2,
         0.915
       ],
       "bbox_min": [
@@ -1703,7 +1773,7 @@
       ],
       "bbox_max": [
         1.186,
-        0.116,
+        0.121,
         0.45
       ],
       "materials": [
@@ -1898,29 +1968,29 @@
     {
       "id": "dugout_entrance_a",
       "category": "trench_fixtures",
-      "description": "Dugout entrance: heavy timber frame and wing boards, pitched double-slope corrugated awning with ridge/purlins, dark recessed throat, double-sided burlap flap drawn aside, threshold/steps and two flanking sandbags.",
+      "description": "Dugout entrance (1,020 tris): heavy timber frame/wing boards, pitched double-slope corrugated awning with ridge/purlins weighted by four roof sandbags, modeled dark timber-lined interior (boarded side/back walls, joists, floor, shelf), two burlap flaps, threshold/steps and two flanking sandbags.",
       "glb": "glb/dugout_entrance_a.glb",
-      "glb_bytes": 59228,
-      "tris": 528,
-      "verts": 934,
+      "glb_bytes": 103120,
+      "tris": 1020,
+      "verts": 1665,
       "dimensions_m": [
-        2.589,
-        2.369,
-        2.194
+        2.654,
+        2.467,
+        2.193
       ],
       "bbox_min": [
-        -1.298,
+        -1.327,
         -0.041,
         -1.027
       ],
       "bbox_max": [
-        1.291,
-        2.328,
-        1.167
+        1.327,
+        2.426,
+        1.166
       ],
       "materials": [
-        "burlap",
         "timber",
+        "burlap",
         "corrugated_iron"
       ],
       "material_slots": 3,
@@ -1931,15 +2001,15 @@
       },
       "lod1": {
         "glb": "glb/dugout_entrance_a_lod1.glb",
-        "tris": 263,
-        "verts": 509,
+        "tris": 509,
+        "verts": 964,
         "dimensions_m": [
-          2.568,
-          2.368,
-          2.189
+          2.572,
+          2.479,
+          2.187
         ],
         "ratio": 0.5,
-        "glb_bytes": 33820,
+        "glb_bytes": 60796,
         "note": "Decimate collapse of LOD0; no separate LOD2 (LOD0 already within far-instance budget)"
       },
       "colliders": [
@@ -1991,25 +2061,25 @@
     {
       "id": "wire_picket_screw",
       "category": "wire",
-      "description": "Single leaning screw picket with two wire eyes (pure geometry, 5-sided shaft).",
+      "description": "Single leaning screw picket (143 tris): 5-sided shaft with auger blade fins, three wire eye loops, slight bend and a mud clod at the base; grey-brown rusted steel, pure geometry.",
       "glb": "glb/wire_picket_screw.glb",
-      "glb_bytes": 12912,
-      "tris": 98,
-      "verts": 194,
+      "glb_bytes": 21860,
+      "tris": 161,
+      "verts": 347,
       "dimensions_m": [
-        0.125,
-        1.332,
-        0.126
+        0.15,
+        1.331,
+        0.149
       ],
       "bbox_min": [
-        -0.023,
+        -0.067,
         -0.051,
-        -0.063
+        -0.079
       ],
       "bbox_max": [
-        0.102,
-        1.281,
-        0.063
+        0.083,
+        1.28,
+        0.071
       ],
       "materials": [
         "steel"
@@ -2024,11 +2094,11 @@
       "colliders": [
         {
           "shape": "cylinder",
-          "radius": 0.05,
-          "height": 1.28,
+          "radius": 0.07,
+          "height": 1.3,
           "center": [
             0.0,
-            0.64,
+            0.65,
             0.0
           ]
         }
@@ -2038,25 +2108,25 @@
     {
       "id": "wire_belt_straight_4m",
       "category": "wire",
-      "description": "4 m straight wire belt: two screw pickets, one 4.5-turn concertina coil (3-sided tube helix), three sagging strands and barbs. No alpha cards; resolution-independent, 1 material.",
+      "description": "4 m straight wire belt (946 tris): four screw pickets with wire-eye loops and base clods, five uneven sagging barbed strands, two diagonal tie wires, a low snagged strand and a short loose coil; 1 steel material, no alpha cards.",
       "glb": "glb/wire_belt_straight_4m.glb",
-      "glb_bytes": 102336,
-      "tris": 812,
-      "verts": 1714,
+      "glb_bytes": 119412,
+      "tris": 970,
+      "verts": 2002,
       "dimensions_m": [
-        3.746,
-        1.332,
-        0.681
+        3.87,
+        1.331,
+        0.716
       ],
       "bbox_min": [
-        -1.883,
+        -1.937,
         -0.051,
-        -0.333
+        -0.346
       ],
       "bbox_max": [
-        1.863,
+        1.933,
         1.281,
-        0.349
+        0.37
       ],
       "materials": [
         "steel"
@@ -2073,12 +2143,12 @@
           "shape": "box",
           "size": [
             4.0,
-            1.15,
-            0.78
+            1.24,
+            0.8
           ],
           "center": [
             0.0,
-            0.575,
+            0.62,
             0.0
           ]
         }
@@ -2088,25 +2158,25 @@
     {
       "id": "wire_belt_concertina_4m",
       "category": "wire",
-      "description": "4 m double-coil concertina belt: six pickets, two interleaved helix coils, two strands and barbs.",
+      "description": "4 m concertina belt (1,356 tris): five screw pickets with eye loops/base clods, two irregular sagging/snagged coils with bunched pitch and flattened loops, barbs, two sagging strands and a snagged-out loop; 1 steel material, no alpha cards.",
       "glb": "glb/wire_belt_concertina_4m.glb",
-      "glb_bytes": 148288,
-      "tris": 1208,
-      "verts": 2492,
+      "glb_bytes": 173260,
+      "tris": 1404,
+      "verts": 2917,
       "dimensions_m": [
-        3.786,
-        1.334,
-        0.841
+        3.828,
+        1.333,
+        0.9
       ],
       "bbox_min": [
-        -1.872,
+        -1.913,
         -0.052,
-        -0.399
+        -0.433
       ],
       "bbox_max": [
-        1.913,
-        1.282,
-        0.442
+        1.915,
+        1.281,
+        0.467
       ],
       "materials": [
         "steel"
@@ -2123,12 +2193,12 @@
           "shape": "box",
           "size": [
             4.0,
-            1.25,
-            0.96
+            1.26,
+            0.9
           ],
           "center": [
             0.0,
-            0.625,
+            0.63,
             0.0
           ]
         }
@@ -2138,25 +2208,25 @@
     {
       "id": "wire_belt_broken_4m",
       "category": "wire",
-      "description": "4 m cut/collapsed wire belt: flattened main coil, kicked picket, snapped strand, tangle and low mini-coil forming a traversable gap on the -Z side of the right half.",
+      "description": "4 m cut/collapsed wire belt (868 tris): flattened sagging main coil, kicked/fallen pickets, snapped drooping strand, bent wire tangle, low collapsed mini-coil and ground curls forming a traversable gap on the right half; 1 steel material.",
       "glb": "glb/wire_belt_broken_4m.glb",
-      "glb_bytes": 97440,
-      "tris": 790,
-      "verts": 1629,
+      "glb_bytes": 110372,
+      "tris": 892,
+      "verts": 1849,
       "dimensions_m": [
-        3.777,
-        1.337,
-        0.882
+        3.868,
+        1.336,
+        0.951
       ],
       "bbox_min": [
-        -1.895,
-        -0.057,
-        -0.44
+        -1.928,
+        -0.056,
+        -0.502
       ],
       "bbox_max": [
-        1.882,
+        1.94,
         1.28,
-        0.442
+        0.448
       ],
       "materials": [
         "steel"
@@ -2189,25 +2259,25 @@
     {
       "id": "crater_rim_debris_a",
       "category": "crater_debris",
-      "description": "Shell-crater lip debris ring (inner radius kept clear for the terrain depression): eight broken/tapered planks, leaning roof beam, six mud clods, rusted Brodie helmet and two twisted steel strips.",
+      "description": "Shell-crater lip debris in three irregular clusters (not a regular ring), half-buried for sloped rims: snapped/splintered planks, leaning broken roof beam, 16 half-sunk mud/chalk clods, rusted Brodie helmet, three crushed tins/scraps and twisted steel strips.",
       "glb": "glb/crater_rim_debris_a.glb",
-      "glb_bytes": 101672,
-      "tris": 716,
-      "verts": 1672,
+      "glb_bytes": 151664,
+      "tris": 1038,
+      "verts": 2530,
       "dimensions_m": [
-        3.412,
-        0.634,
-        3.418
+        4.008,
+        0.567,
+        3.861
       ],
       "bbox_min": [
-        -1.73,
-        -0.081,
-        -1.727
+        -2.07,
+        -0.126,
+        -2.099
       ],
       "bbox_max": [
-        1.681,
-        0.553,
-        1.691
+        1.938,
+        0.441,
+        1.762
       ],
       "materials": [
         "timber",
@@ -2222,15 +2292,15 @@
       },
       "lod1": {
         "glb": "glb/crater_rim_debris_a_lod1.glb",
-        "tris": 358,
-        "verts": 850,
+        "tris": 518,
+        "verts": 1289,
         "dimensions_m": [
-          3.409,
-          0.634,
-          3.409
+          4.008,
+          0.567,
+          3.861
         ],
         "ratio": 0.5,
-        "glb_bytes": 53480,
+        "glb_bytes": 79028,
         "note": "Decimate collapse of LOD0; no separate LOD2 (LOD0 already within far-instance budget)"
       },
       "colliders": [],
@@ -2239,25 +2309,25 @@
     {
       "id": "crater_rim_debris_b",
       "category": "crater_debris",
-      "description": "Crater lip kit debris: two deflated/torn sandbags plus a third flat bag, dented canteen with strap, three twisted corrugated scraps and a dented mess tin.",
+      "description": "Crater lip kit debris in two irregular clusters, half-buried for sloped rims: six deflated/torn sandbags (sunk), canteen with strap, dented mess tin, four tins, folded burlap scrap, four bent corrugated scraps and a barbed-wire curl.",
       "glb": "glb/crater_rim_debris_b.glb",
-      "glb_bytes": 35704,
-      "tris": 350,
-      "verts": 533,
+      "glb_bytes": 77000,
+      "tris": 660,
+      "verts": 1237,
       "dimensions_m": [
-        3.368,
-        0.483,
-        3.145
+        3.622,
+        0.47,
+        3.29
       ],
       "bbox_min": [
-        -1.695,
-        -0.065,
-        -1.528
+        -1.732,
+        -0.088,
+        -1.642
       ],
       "bbox_max": [
-        1.673,
-        0.417,
-        1.617
+        1.889,
+        0.382,
+        1.648
       ],
       "materials": [
         "burlap",
@@ -2272,15 +2342,15 @@
       },
       "lod1": {
         "glb": "glb/crater_rim_debris_b_lod1.glb",
-        "tris": 175,
-        "verts": 308,
+        "tris": 330,
+        "verts": 631,
         "dimensions_m": [
-          3.373,
-          0.483,
-          3.136
+          3.612,
+          0.47,
+          3.283
         ],
         "ratio": 0.5,
-        "glb_bytes": 22052,
+        "glb_bytes": 41088,
         "note": "Decimate collapse of LOD0; no separate LOD2 (LOD0 already within far-instance budget)"
       },
       "colliders": [],
@@ -2289,25 +2359,25 @@
     {
       "id": "crater_rim_rubble_a",
       "category": "crater_debris",
-      "description": "Crater lip masonry debris ring: ten tumbled bricks, six plaster lumps, two broken wall lumps and three splintered timber ends.",
+      "description": "Crater lip masonry debris in three irregular half-buried clusters: 26 tumbled/broken bricks, 14 plaster/mortar lumps, four larger wall chunks and five splintered timber ends.",
       "glb": "glb/crater_rim_rubble_a.glb",
-      "glb_bytes": 89176,
-      "tris": 502,
-      "verts": 1472,
+      "glb_bytes": 159212,
+      "tris": 912,
+      "verts": 2678,
       "dimensions_m": [
-        3.755,
-        0.317,
-        3.849
+        3.729,
+        0.413,
+        3.261
       ],
       "bbox_min": [
-        -1.888,
-        -0.034,
-        -1.958
+        -1.846,
+        -0.15,
+        -1.877
       ],
       "bbox_max": [
-        1.867,
-        0.283,
-        1.891
+        1.884,
+        0.263,
+        1.385
       ],
       "materials": [
         "brick",
@@ -2322,42 +2392,118 @@
       },
       "lod1": {
         "glb": "glb/crater_rim_rubble_a_lod1.glb",
-        "tris": 250,
-        "verts": 750,
+        "tris": 456,
+        "verts": 1358,
         "dimensions_m": [
-          3.754,
-          0.317,
-          3.838
+          3.728,
+          0.411,
+          3.236
         ],
         "ratio": 0.5,
-        "glb_bytes": 47236,
+        "glb_bytes": 82532,
         "note": "Decimate collapse of LOD0; no separate LOD2 (LOD0 already within far-instance budget)"
       },
       "colliders": [],
       "collision_note": "decorative; rim/depression collision is owned by the terrain heightfield"
     },
     {
-      "id": "tree_stump_a",
-      "category": "trees",
-      "description": "Shattered orchard tree stump, 0.9 m: flared roots, jagged splinter crown with recessed heart, two attached splinters, bark + pale timber materials.",
-      "glb": "glb/tree_stump_a.glb",
-      "glb_bytes": 29880,
-      "tris": 229,
-      "verts": 463,
+      "id": "debris_scatter_a",
+      "category": "crater_debris",
+      "description": "Small half-buried debris scatter for crater lips and trench feet: four mud clods, two splintered timber ends, a crushed mess tin, a dented tin can and a twisted steel scrap.",
+      "glb": "glb/debris_scatter_a.glb",
+      "glb_bytes": 38924,
+      "tris": 230,
+      "verts": 604,
       "dimensions_m": [
-        1.578,
-        1.014,
-        1.53
+        1.496,
+        0.209,
+        1.177
       ],
       "bbox_min": [
-        -0.71,
-        -0.06,
-        -0.789
+        -0.695,
+        -0.09,
+        -0.62
       ],
       "bbox_max": [
-        0.868,
-        0.954,
-        0.741
+        0.801,
+        0.119,
+        0.558
+      ],
+      "materials": [
+        "mud",
+        "timber",
+        "steel"
+      ],
+      "material_slots": 3,
+      "budget": {
+        "kind": "repeated_module",
+        "tris_max": 1500,
+        "ok": true
+      },
+      "lod1": null,
+      "colliders": [],
+      "collision_note": "decorative; no collider"
+    },
+    {
+      "id": "debris_scatter_b",
+      "category": "crater_debris",
+      "description": "Small half-buried masonry scatter for ruins and crater lips: seven tumbled bricks, four plaster chunks and two splintered timber ends.",
+      "glb": "glb/debris_scatter_b.glb",
+      "glb_bytes": 45756,
+      "tris": 248,
+      "verts": 724,
+      "dimensions_m": [
+        1.496,
+        0.195,
+        1.222
+      ],
+      "bbox_min": [
+        -0.747,
+        -0.075,
+        -0.635
+      ],
+      "bbox_max": [
+        0.749,
+        0.12,
+        0.587
+      ],
+      "materials": [
+        "brick",
+        "plaster",
+        "timber"
+      ],
+      "material_slots": 3,
+      "budget": {
+        "kind": "repeated_module",
+        "tris_max": 1500,
+        "ok": true
+      },
+      "lod1": null,
+      "colliders": [],
+      "collision_note": "decorative; no collider"
+    },
+    {
+      "id": "tree_stump_a",
+      "category": "trees",
+      "description": "Shattered orchard tree stump (410 tris): lobe-flared bark shell with split crack and charred jagged rim, hollow dark heartwood with pale timber splinter shards, buttress/surface roots and bark+timber materials.",
+      "glb": "glb/tree_stump_a.glb",
+      "glb_bytes": 48988,
+      "tris": 362,
+      "verts": 790,
+      "dimensions_m": [
+        1.343,
+        1.257,
+        1.324
+      ],
+      "bbox_min": [
+        -0.66,
+        -0.104,
+        -0.608
+      ],
+      "bbox_max": [
+        0.683,
+        1.153,
+        0.717
       ],
       "materials": [
         "bark",
@@ -2369,7 +2515,19 @@
         "tris_max": 5000,
         "ok": true
       },
-      "lod1": null,
+      "lod1": {
+        "glb": "glb/tree_stump_a_lod1.glb",
+        "tris": 181,
+        "verts": 417,
+        "dimensions_m": [
+          1.333,
+          1.27,
+          1.289
+        ],
+        "ratio": 0.5,
+        "glb_bytes": 27016,
+        "note": "Decimate collapse of LOD0; no separate LOD2 (LOD0 already within far-instance budget)"
+      },
       "colliders": [
         {
           "shape": "cylinder",
@@ -2387,25 +2545,25 @@
     {
       "id": "tree_trunk_shattered_a",
       "category": "trees",
-      "description": "Standing shattered orchard trunk, 3.7 m incl. splinter crown: bent tapering trunk, root flares, three broken branch stubs and hanging splinters.",
+      "description": "Standing shattered orchard trunk, ~4.0 m incl. splinters (842 tris): bent 14-sided bark trunk with root buttress lobes, vertical split crack, charred jagged hollow break, pale timber splinter shards, three collared broken branch stubs and surface roots.",
       "glb": "glb/tree_trunk_shattered_a.glb",
-      "glb_bytes": 54880,
-      "tris": 444,
-      "verts": 886,
+      "glb_bytes": 99088,
+      "tris": 774,
+      "verts": 1640,
       "dimensions_m": [
-        1.717,
-        3.701,
-        1.653
+        1.492,
+        3.922,
+        1.229
       ],
       "bbox_min": [
-        -0.833,
-        -0.08,
-        -0.782
+        -0.641,
+        -0.12,
+        -0.627
       ],
       "bbox_max": [
-        0.885,
-        3.621,
-        0.872
+        0.852,
+        3.802,
+        0.601
       ],
       "materials": [
         "bark",
@@ -2419,15 +2577,15 @@
       },
       "lod1": {
         "glb": "glb/tree_trunk_shattered_a_lod1.glb",
-        "tris": 219,
-        "verts": 454,
+        "tris": 378,
+        "verts": 805,
         "dimensions_m": [
-          1.717,
-          3.701,
-          1.647
+          1.482,
+          3.922,
+          1.21
         ],
         "ratio": 0.5,
-        "glb_bytes": 29340,
+        "glb_bytes": 49956,
         "note": "Decimate collapse of LOD0; no separate LOD2 (LOD0 already within far-instance budget)"
       },
       "colliders": [
@@ -2445,13 +2603,13 @@
         {
           "shape": "box",
           "size": [
-            0.7,
             0.8,
-            0.7
+            1.0,
+            0.8
           ],
           "center": [
             0.1,
-            3.0,
+            3.35,
             0.0
           ],
           "note": "splinter crown"
@@ -2462,25 +2620,25 @@
     {
       "id": "tree_trunk_leaning_b",
       "category": "trees",
-      "description": "Leaning shattered trunk, 2.8 m, leaning ~18 deg toward +X: broken branch stubs, splinter crown, attached splinter, four root flares.",
+      "description": "Leaning shattered orchard trunk, ~3.2 m incl. splinters, leaning toward +X (602 tris): lobe-flared bark trunk with split crack, charred hollow break with pale timber shards, two collared broken branch stubs and roots.",
       "glb": "glb/tree_trunk_leaning_b.glb",
-      "glb_bytes": 39996,
-      "tris": 316,
-      "verts": 634,
+      "glb_bytes": 75036,
+      "tris": 574,
+      "verts": 1232,
       "dimensions_m": [
-        1.607,
-        2.901,
-        1.566
+        1.694,
+        3.142,
+        1.346
       ],
       "bbox_min": [
-        -0.648,
-        -0.08,
-        -0.781
+        -0.612,
+        -0.12,
+        -0.688
       ],
       "bbox_max": [
-        0.959,
-        2.821,
-        0.785
+        1.081,
+        3.022,
+        0.658
       ],
       "materials": [
         "bark",
@@ -2492,15 +2650,27 @@
         "tris_max": 5000,
         "ok": true
       },
-      "lod1": null,
+      "lod1": {
+        "glb": "glb/tree_trunk_leaning_b_lod1.glb",
+        "tris": 281,
+        "verts": 622,
+        "dimensions_m": [
+          1.697,
+          3.142,
+          1.328
+        ],
+        "ratio": 0.5,
+        "glb_bytes": 39124,
+        "note": "Decimate collapse of LOD0; no separate LOD2 (LOD0 already within far-instance budget)"
+      },
       "colliders": [
         {
           "shape": "cylinder",
           "radius": 0.32,
-          "height": 2.1,
+          "height": 2.2,
           "center": [
-            0.34,
-            1.05,
+            0.36,
+            1.1,
             -0.08
           ],
           "note": "leaning trunk approximation"
@@ -2511,25 +2681,25 @@
     {
       "id": "tree_log_fallen_a",
       "category": "trees",
-      "description": "Fallen shattered log, 4.4 m along X: curved tapering trunk with jagged splintered end, pale inner break, three broken branch stubs.",
+      "description": "Fallen shattered orchard log, ~5.3 m along X incl. splinters (546 tris): curved tapering bark trunk with flared root end, hollow jagged broken end, pale timber splinters, three collared branch stubs and a root-end splinter cluster.",
       "glb": "glb/tree_log_fallen_a.glb",
-      "glb_bytes": 36936,
-      "tris": 292,
-      "verts": 582,
+      "glb_bytes": 70716,
+      "tris": 546,
+      "verts": 1158,
       "dimensions_m": [
-        4.837,
-        1.027,
-        0.807
+        5.304,
+        1.082,
+        0.803
       ],
       "bbox_min": [
-        -2.343,
-        -0.028,
-        -0.376
+        -2.338,
+        -0.083,
+        -0.385
       ],
       "bbox_max": [
-        2.494,
+        2.966,
         0.999,
-        0.43
+        0.418
       ],
       "materials": [
         "bark",
@@ -2541,17 +2711,29 @@
         "tris_max": 5000,
         "ok": true
       },
-      "lod1": null,
+      "lod1": {
+        "glb": "glb/tree_log_fallen_a_lod1.glb",
+        "tris": 263,
+        "verts": 584,
+        "dimensions_m": [
+          5.304,
+          1.081,
+          0.804
+        ],
+        "ratio": 0.5,
+        "glb_bytes": 36884,
+        "note": "Decimate collapse of LOD0; no separate LOD2 (LOD0 already within far-instance budget)"
+      },
       "colliders": [
         {
           "shape": "box",
           "size": [
-            4.4,
+            5.1,
             0.5,
             0.66
           ],
           "center": [
-            0.05,
+            0.02,
             0.25,
             0.06
           ]
@@ -2562,30 +2744,31 @@
     {
       "id": "tree_branches_a",
       "category": "trees",
-      "description": "Tangle of seven fallen orchard branches with fork twigs and broken ends, ~2.9 m footprint.",
+      "description": "Tangle of eight fallen orchard branches (640 tris) with knuckle collars, fork twigs and pale broken splinter tips, ~3.5 m footprint.",
       "glb": "glb/tree_branches_a.glb",
-      "glb_bytes": 50492,
-      "tris": 426,
-      "verts": 830,
+      "glb_bytes": 75428,
+      "tris": 640,
+      "verts": 1232,
       "dimensions_m": [
-        2.881,
-        0.497,
-        2.977
+        2.44,
+        0.541,
+        3.528
       ],
       "bbox_min": [
-        -1.546,
-        -0.008,
-        -1.64
+        -1.665,
+        -0.034,
+        -1.792
       ],
       "bbox_max": [
-        1.334,
-        0.489,
-        1.337
+        0.775,
+        0.508,
+        1.736
       ],
       "materials": [
-        "bark"
+        "bark",
+        "timber"
       ],
-      "material_slots": 1,
+      "material_slots": 2,
       "budget": {
         "kind": "repeated_module",
         "tris_max": 1500,
@@ -2593,15 +2776,15 @@
       },
       "lod1": {
         "glb": "glb/tree_branches_a_lod1.glb",
-        "tris": 212,
-        "verts": 492,
+        "tris": 312,
+        "verts": 687,
         "dimensions_m": [
-          2.869,
-          0.489,
-          2.967
+          2.436,
+          0.536,
+          3.526
         ],
         "ratio": 0.5,
-        "glb_bytes": 30284,
+        "glb_bytes": 42932,
         "note": "Decimate collapse of LOD0; no separate LOD2 (LOD0 already within far-instance budget)"
       },
       "colliders": [],
@@ -2610,31 +2793,32 @@
     {
       "id": "ruin_wall_brick_a",
       "category": "ruins",
-      "description": "Broken farmhouse brick wall fragment, 3.0 m long x 2.2 m high x 0.36 m thick: course-aligned stepped brick teeth, ragged plaster remnants front/back exposing brick, loose protruding bricks and foot rubble.",
+      "description": "Broken farmhouse brick wall fragment (~1,490 tris): 18-step jagged broken silhouette with a ragged window opening, broken timber lintel/joist, ragged front/back plaster remnants exposing brick, dark missing-brick cavities, protruding/loose bricks and foot rubble.",
       "glb": "glb/ruin_wall_brick_a.glb",
-      "glb_bytes": 188532,
-      "tris": 1176,
-      "verts": 3194,
+      "glb_bytes": 248812,
+      "tris": 1492,
+      "verts": 4216,
       "dimensions_m": [
-        3.031,
-        2.287,
-        0.786
+        3.08,
+        2.407,
+        0.977
       ],
       "bbox_min": [
-        -1.522,
+        -1.537,
         -0.06,
-        -0.226
+        -0.253
       ],
       "bbox_max": [
-        1.509,
-        2.227,
-        0.56
+        1.544,
+        2.347,
+        0.724
       ],
       "materials": [
         "brick",
+        "timber",
         "plaster"
       ],
-      "material_slots": 2,
+      "material_slots": 3,
       "budget": {
         "kind": "unique_ruin_piece",
         "tris_max": 5000,
@@ -2642,15 +2826,15 @@
       },
       "lod1": {
         "glb": "glb/ruin_wall_brick_a_lod1.glb",
-        "tris": 588,
-        "verts": 1512,
+        "tris": 745,
+        "verts": 1989,
         "dimensions_m": [
-          3.031,
-          2.287,
-          0.792
+          3.08,
+          2.407,
+          0.994
         ],
         "ratio": 0.5,
-        "glb_bytes": 90808,
+        "glb_bytes": 119608,
         "note": "Decimate collapse of LOD0; no separate LOD2 (LOD0 already within far-instance budget)"
       },
       "colliders": [
@@ -2658,46 +2842,47 @@
           "shape": "box",
           "size": [
             3.0,
-            1.65,
-            0.44
+            1.75,
+            0.46
           ],
           "center": [
             0.0,
-            0.82,
+            0.87,
             0.0
           ]
         }
       ],
-      "collision_note": "one box; broken lower right end is below the box top and still blocked"
+      "collision_note": "one box; window opening and broken ends are visual/cosmetic only and still blocked"
     },
     {
       "id": "ruin_wall_corner_b",
       "category": "ruins",
-      "description": "L-shaped ruined farmhouse corner: 2.1 m brick wall with broken window opening plus 1.76 m return wall, plaster remnants, loose bricks and rubble.",
+      "description": "L-shaped ruined farmhouse corner (~1,470 tris): jagged 2.1 m window wall + 1.76 m return wall, broken timber lintel, ragged plaster remnants, missing-brick cavities, window sill/jamb bricks, protruding loose bricks and two-sided foot rubble.",
       "glb": "glb/ruin_wall_corner_b.glb",
-      "glb_bytes": 191780,
-      "tris": 1212,
-      "verts": 3248,
+      "glb_bytes": 245544,
+      "tris": 1470,
+      "verts": 4160,
       "dimensions_m": [
-        2.37,
-        2.371,
-        1.821
+        2.719,
+        2.406,
+        1.855
       ],
       "bbox_min": [
-        -2.075,
+        -2.419,
         -0.06,
-        -0.404
+        -0.423
       ],
       "bbox_max": [
-        0.295,
-        2.311,
-        1.417
+        0.299,
+        2.346,
+        1.432
       ],
       "materials": [
         "brick",
+        "timber",
         "plaster"
       ],
-      "material_slots": 2,
+      "material_slots": 3,
       "budget": {
         "kind": "unique_ruin_piece",
         "tris_max": 5000,
@@ -2705,15 +2890,15 @@
       },
       "lod1": {
         "glb": "glb/ruin_wall_corner_b_lod1.glb",
-        "tris": 606,
-        "verts": 1542,
+        "tris": 733,
+        "verts": 1957,
         "dimensions_m": [
-          2.37,
-          2.371,
-          1.821
+          2.719,
+          2.406,
+          1.855
         ],
         "ratio": 0.5,
-        "glb_bytes": 92604,
+        "glb_bytes": 117748,
         "note": "Decimate collapse of LOD0; no separate LOD2 (LOD0 already within far-instance budget)"
       },
       "colliders": [
@@ -2751,31 +2936,32 @@
     {
       "id": "ruin_wall_low_c",
       "category": "ruins",
-      "description": "Low collapsed brick wall fragment, 2.4 m long x 1.1 m max height: stepped broken top, worn plaster patches, exposed bricks and foot rubble (waist-high cover).",
+      "description": "Low collapsed brick wall fragment (~664 tris): 14-step jagged broken top, ragged plaster patches, missing-brick cavities, protruding loose bricks, broken timber batten and foot rubble (waist-high cover).",
       "glb": "glb/ruin_wall_low_c.glb",
-      "glb_bytes": 74248,
-      "tris": 444,
-      "verts": 1232,
+      "glb_bytes": 115356,
+      "tris": 664,
+      "verts": 1922,
       "dimensions_m": [
-        2.413,
-        1.244,
-        0.81
+        2.448,
+        1.229,
+        0.861
       ],
       "bbox_min": [
-        -1.2,
+        -1.233,
         -0.06,
-        -0.239
+        -0.255
       ],
       "bbox_max": [
-        1.213,
-        1.184,
-        0.571
+        1.215,
+        1.169,
+        0.606
       ],
       "materials": [
         "brick",
-        "plaster"
+        "plaster",
+        "timber"
       ],
-      "material_slots": 2,
+      "material_slots": 3,
       "budget": {
         "kind": "unique_ruin_piece",
         "tris_max": 5000,
@@ -2783,15 +2969,15 @@
       },
       "lod1": {
         "glb": "glb/ruin_wall_low_c_lod1.glb",
-        "tris": 222,
-        "verts": 612,
+        "tris": 330,
+        "verts": 930,
         "dimensions_m": [
-          2.413,
-          1.244,
-          0.877
+          2.448,
+          1.229,
+          0.861
         ],
         "ratio": 0.5,
-        "glb_bytes": 38204,
+        "glb_bytes": 57784,
         "note": "Decimate collapse of LOD0; no separate LOD2 (LOD0 already within far-instance budget)"
       },
       "colliders": [
@@ -2800,7 +2986,7 @@
           "size": [
             2.4,
             0.75,
-            0.46
+            0.48
           ],
           "center": [
             0.0,
@@ -2814,25 +3000,25 @@
     {
       "id": "ruin_rubble_pile_a",
       "category": "ruins",
-      "description": "Farmhouse rubble heap, ~2.6 x 1.5 x 0.6 m: sixteen tumbled bricks, plaster/mortar lumps and protruding broken timbers.",
+      "description": "Farmhouse rubble heap (1,260 tris), ~2.9 x 1.7 x 0.75 m: low collapsed mortar/earth base mound (no floating pieces), 26 tumbled bricks, 12 plaster/mortar lumps, three larger wall chunks, five broken timbers and edge-spilled bricks.",
       "glb": "glb/ruin_rubble_pile_a.glb",
-      "glb_bytes": 94064,
-      "tris": 532,
-      "verts": 1556,
+      "glb_bytes": 218424,
+      "tris": 1260,
+      "verts": 3698,
       "dimensions_m": [
-        2.759,
-        0.639,
-        1.626
+        2.898,
+        0.747,
+        1.726
       ],
       "bbox_min": [
-        -1.373,
-        -0.005,
-        -0.826
+        -1.496,
+        -0.104,
+        -0.9
       ],
       "bbox_max": [
-        1.386,
-        0.634,
-        0.801
+        1.402,
+        0.643,
+        0.826
       ],
       "materials": [
         "brick",
@@ -2847,15 +3033,15 @@
       },
       "lod1": {
         "glb": "glb/ruin_rubble_pile_a_lod1.glb",
-        "tris": 264,
-        "verts": 788,
+        "tris": 630,
+        "verts": 1856,
         "dimensions_m": [
-          2.803,
-          0.639,
-          1.626
+          2.898,
+          0.758,
+          1.726
         ],
         "ratio": 0.5,
-        "glb_bytes": 49444,
+        "glb_bytes": 111476,
         "note": "Decimate collapse of LOD0; no separate LOD2 (LOD0 already within far-instance budget)"
       },
       "colliders": [
@@ -2878,25 +3064,25 @@
     {
       "id": "crate_ammo_a",
       "category": "supplies",
-      "description": "Small-arms ammunition crate, 0.66 x 0.36 x 0.31 m: planked box, lid battens, rope handles on iron eyes and two steel wrapping bands.",
+      "description": "Small-arms ammunition crate (504 tris), 0.81 x 0.39 x 0.36 m: planked box, lid battens, rope handles on iron eyes, two steel wrapping bands, metal corner protectors, painted geometric stencil markings on front/back/ends and nail heads.",
       "glb": "glb/crate_ammo_a.glb",
-      "glb_bytes": 46448,
-      "tris": 362,
-      "verts": 724,
+      "glb_bytes": 63204,
+      "tris": 504,
+      "verts": 1008,
       "dimensions_m": [
         0.808,
-        0.337,
-        0.383
+        0.357,
+        0.392
       ],
       "bbox_min": [
         -0.404,
-        -0.003,
-        -0.191
+        -0.018,
+        -0.196
       ],
       "bbox_max": [
         0.404,
-        0.334,
-        0.191
+        0.339,
+        0.196
       ],
       "materials": [
         "timber",
@@ -2911,15 +3097,15 @@
       },
       "lod1": {
         "glb": "glb/crate_ammo_a_lod1.glb",
-        "tris": 181,
-        "verts": 380,
+        "tris": 250,
+        "verts": 506,
         "dimensions_m": [
-          0.808,
-          0.337,
-          0.383
+          0.806,
+          0.352,
+          0.392
         ],
         "ratio": 0.5,
-        "glb_bytes": 26096,
+        "glb_bytes": 33548,
         "note": "Decimate collapse of LOD0; no separate LOD2 (LOD0 already within far-instance budget)"
       },
       "colliders": [
@@ -2942,25 +3128,25 @@
     {
       "id": "crate_grenade_b",
       "category": "supplies",
-      "description": "Long grenade/ordnance crate, 0.84 x 0.44 x 0.33 m: planked box, lid battens, rope handles, steel bands.",
+      "description": "Long grenade/ordnance crate (554 tris), 0.99 x 0.47 x 0.38 m: planked box, lid battens, rope handles, steel bands, metal corner protectors, painted stencil markings and nail heads.",
       "glb": "glb/crate_grenade_b.glb",
-      "glb_bytes": 52352,
-      "tris": 412,
-      "verts": 824,
+      "glb_bytes": 69108,
+      "tris": 554,
+      "verts": 1108,
       "dimensions_m": [
         0.988,
-        0.357,
-        0.463
+        0.377,
+        0.472
       ],
       "bbox_min": [
         -0.494,
-        -0.003,
-        -0.231
+        -0.018,
+        -0.236
       ],
       "bbox_max": [
         0.494,
-        0.354,
-        0.231
+        0.359,
+        0.236
       ],
       "materials": [
         "timber",
@@ -2975,15 +3161,15 @@
       },
       "lod1": {
         "glb": "glb/crate_grenade_b_lod1.glb",
-        "tris": 204,
-        "verts": 436,
+        "tris": 275,
+        "verts": 557,
         "dimensions_m": [
           0.983,
-          0.357,
-          0.463
+          0.372,
+          0.472
         ],
         "ratio": 0.5,
-        "glb_bytes": 29368,
+        "glb_bytes": 36572,
         "note": "Decimate collapse of LOD0; no separate LOD2 (LOD0 already within far-instance budget)"
       },
       "colliders": [
@@ -3006,14 +3192,14 @@
     {
       "id": "barrel_a",
       "category": "supplies",
-      "description": "Coopered timber barrel, 0.67 m dia x 0.92 m: bulged 14-sided stave shell, plank lid, four iron hoops.",
+      "description": "Coopered timber barrel (398 tris), 0.67 m dia x 0.94 m: bulged 14-sided stave shell, plank lid with cross battens, six iron hoops incl. chime hoops, side bung and hoop rivets.",
       "glb": "glb/barrel_a.glb",
-      "glb_bytes": 28432,
-      "tris": 278,
-      "verts": 432,
+      "glb_bytes": 39464,
+      "tris": 398,
+      "verts": 616,
       "dimensions_m": [
         0.664,
-        0.93,
+        0.941,
         0.662
       ],
       "bbox_min": [
@@ -3023,7 +3209,7 @@
       ],
       "bbox_max": [
         0.334,
-        0.915,
+        0.926,
         0.332
       ],
       "materials": [
@@ -3036,7 +3222,19 @@
         "tris_max": 1500,
         "ok": true
       },
-      "lod1": null,
+      "lod1": {
+        "glb": "glb/barrel_a_lod1.glb",
+        "tris": 199,
+        "verts": 342,
+        "dimensions_m": [
+          0.681,
+          0.941,
+          0.662
+        ],
+        "ratio": 0.5,
+        "glb_bytes": 22936,
+        "note": "Decimate collapse of LOD0; no separate LOD2 (LOD0 already within far-instance budget)"
+      },
       "colliders": [
         {
           "shape": "cylinder",

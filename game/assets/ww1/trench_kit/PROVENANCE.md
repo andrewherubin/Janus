@@ -33,10 +33,10 @@ All source assets are CC0-1.0 from Poly Haven (https://polyhaven.com/license). A
 - Source `diff`: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg (sha256 `94833feda44e025a9139f7b5723ea84e4f0258d3b54939a79e1013c133085e29`, 226049 bytes).
 - Source `nor_gl`: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg (sha256 `8d38f02f121c0e58eaedc19cd668faea21381ae3ff4d5332cd90de75e6683393`, 223250 bytes).
 - Source `arm`: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg (sha256 `a428a3a6f89f7bb5c945c9668f2ac6ec268736fda7a4a421fd3ec80d3946929c`, 204214 bytes).
-- Graded albedo: `textures/timber_albedo.jpg` (sha256 `d154ec2d1e558e6e98591a198f7f82699e797a10d15ad4456ea07e86d95ebbdd`, 283114 bytes).
-- OpenGL normal: `textures/timber_normal.jpg` (sha256 `8d38f02f121c0e58eaedc19cd668faea21381ae3ff4d5332cd90de75e6683393`, 223250 bytes).
-- ORM (AO/Roughness/Metallic): `textures/timber_orm.jpg` (sha256 `c7cdbd534f56fa0cffa0941c3ded94c84a061f034a87101586c030916844586d`, 240599 bytes).
-- Grading: desaturate 0.26, contrast 1.05, gain (1.06, 1.0, 0.88), grime 0.2, damp 0.13, roughness scale 1.0 with wet patches; normal map copied unmodified.
+- Graded albedo: `textures/timber_albedo.jpg` (sha256 `f4ec272eed367a8939d0b81745bf49967c8439938a4e87b31a9d17b0ce83517c`, 276132 bytes).
+- OpenGL normal: `textures/timber_normal.jpg` (sha256 `bafcf4f731bcc810dcbb626e6f88de07d7634bde9d34a6798d7b74d24e8e75ed`, 306218 bytes).
+- ORM (AO/Roughness/Metallic): `textures/timber_orm.jpg` (sha256 `cf0b15482e6c21e4ed26395489de84b387d0c56e7cef17dab9bf90acb78819d6`, 249171 bytes).
+- Grading: desaturate 0.26, contrast 1.07, gain (1.06, 1.0, 0.87), grime 0.24, damp 0.15, roughness scale 1.0 with wet patches; procedural detail pass: timber_wear (normals are CC0 source + deterministic detail where noted, otherwise copied unmodified).
 
 #### `corrugated_iron` - Oxidized corrugated sheet iron
 
@@ -45,10 +45,10 @@ All source assets are CC0-1.0 from Poly Haven (https://polyhaven.com/license). A
 - Source `diff`: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/worn_corrugated_iron/worn_corrugated_iron_diff_1k.jpg (sha256 `8980bec97815510c828cb6b3d840c05345eb44212e34c212c39ec54c0abecaa3`, 868207 bytes).
 - Source `nor_gl`: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/worn_corrugated_iron/worn_corrugated_iron_nor_gl_1k.jpg (sha256 `e3972aa29ba1443f44f51a0fd5e5ca178cdbaf0b24b1af93d9e71c7b81c34d95`, 1032507 bytes).
 - Source `arm`: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/worn_corrugated_iron/worn_corrugated_iron_arm_1k.jpg (sha256 `f5225e41ed4d810a11d4660a8d0c81443eb522fab9db1bfb19079b29d4b5b5c7`, 709754 bytes).
-- Graded albedo: `textures/corrugated_iron_albedo.jpg` (sha256 `43685227bdb3b8fdb9e9dc35fb4a9595f4401fa91b72d6639b451edbe3ed0774`, 290198 bytes).
-- OpenGL normal: `textures/corrugated_iron_normal.jpg` (sha256 `e3972aa29ba1443f44f51a0fd5e5ca178cdbaf0b24b1af93d9e71c7b81c34d95`, 1032507 bytes).
-- ORM (AO/Roughness/Metallic): `textures/corrugated_iron_orm.jpg` (sha256 `15f76c93d5be3e74059f8f033fb6152176c93026f4d96da7d8269e36cfc54dfd`, 199914 bytes).
-- Grading: desaturate 0.32, contrast 1.08, gain (0.86, 0.8, 0.7), grime 0.22, damp 0.14, roughness scale 0.84 with wet patches; normal map copied unmodified.
+- Graded albedo: `textures/corrugated_iron_albedo.jpg` (sha256 `df92cc91a1b6002aad089ab400cd29e2c1112657a3498cb75b5f2dc25e6c3743`, 285930 bytes).
+- OpenGL normal: `textures/corrugated_iron_normal.jpg` (sha256 `83cab9cc764e694c1ebe32e3cccbce2389f9df6b260ddfdf81c36a5cc5813ee5`, 382741 bytes).
+- ORM (AO/Roughness/Metallic): `textures/corrugated_iron_orm.jpg` (sha256 `208465e6b83491c3cb42d3abebbd8bfad1c85266074971f56fee43d699fedf91`, 232893 bytes).
+- Grading: desaturate 0.3, contrast 1.1, gain (0.94, 0.88, 0.77), grime 0.24, damp 0.14, roughness scale 0.92 with wet patches; procedural detail pass: corrugated_rust (normals are CC0 source + deterministic detail where noted, otherwise copied unmodified).
 
 #### `burlap` - Mud-stained hessian / sandbag canvas
 
@@ -57,10 +57,10 @@ All source assets are CC0-1.0 from Poly Haven (https://polyhaven.com/license). A
 - Source `diff`: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/hessian_380/hessian_380_diff_1k.jpg (sha256 `5727302df3a9c845e6320ff186ac13fc7d0f1ffcd6fda71667e808e09379fe6f`, 944914 bytes).
 - Source `nor_gl`: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/hessian_380/hessian_380_nor_gl_1k.jpg (sha256 `3994fd74148cb413892edd08155976497b3e7e15a403a182f07325a6b1e7be1a`, 1076074 bytes).
 - Source `arm`: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/hessian_380/hessian_380_arm_1k.jpg (sha256 `745b3c59fac3fd795da6a685cc1dae889ac8795e156c31d58d734739ff7fcbd7`, 1115361 bytes).
-- Graded albedo: `textures/burlap_albedo.jpg` (sha256 `71bdf4d7e1517cfc00aa2ad0a6a325986826cd6c8a8aed499051605a8a53ebcf`, 229285 bytes).
-- OpenGL normal: `textures/burlap_normal.jpg` (sha256 `3994fd74148cb413892edd08155976497b3e7e15a403a182f07325a6b1e7be1a`, 1076074 bytes).
-- ORM (AO/Roughness/Metallic): `textures/burlap_orm.jpg` (sha256 `6f398fa6b92b815ed7df553fc98234efec778eb654689fde0e9d837e3d7d6ae2`, 393640 bytes).
-- Grading: desaturate 0.5, contrast 1.08, gain (0.46, 0.42, 0.33), grime 0.42, damp 0.26, roughness scale 1.0 with wet patches; normal map copied unmodified.
+- Graded albedo: `textures/burlap_albedo.jpg` (sha256 `5369e279edbff4efd6ba037c282ca92defcb5fd04764746f5ca61322d1255ae3`, 291960 bytes).
+- OpenGL normal: `textures/burlap_normal.jpg` (sha256 `41c3464dfdfdf9ab26fd33bfcd8a224f633ae9f35e5097315cc2b8b1aa8bed90`, 704584 bytes).
+- ORM (AO/Roughness/Metallic): `textures/burlap_orm.jpg` (sha256 `ae8b41d311f80ef061dc03914030a4e570c4e67a5044123211a514a3d86b931c`, 402321 bytes).
+- Grading: desaturate 0.46, contrast 1.12, gain (0.66, 0.6, 0.47), grime 0.46, damp 0.28, roughness scale 1.0 with wet patches; procedural detail pass: burlap_weave (normals are CC0 source + deterministic detail where noted, otherwise copied unmodified).
 
 #### `mud` - Wet churned Somme mud / earth
 
@@ -72,7 +72,7 @@ All source assets are CC0-1.0 from Poly Haven (https://polyhaven.com/license). A
 - Graded albedo: `textures/mud_albedo.jpg` (sha256 `25bbeb479020a77f6462aca55853d6d1688a4afbe3d36105e6081833dd943d50`, 372242 bytes).
 - OpenGL normal: `textures/mud_normal.jpg` (sha256 `9ca6f68d25599c98ba5e594df221f5653d93faceda1ba26a0babb1143e8c615f`, 1397011 bytes).
 - ORM (AO/Roughness/Metallic): `textures/mud_orm.jpg` (sha256 `d60b2f81e24d95363bbe83340250d36638f8723c343258f65df21d6d4e71df3f`, 285749 bytes).
-- Grading: desaturate 0.16, contrast 1.12, gain (1.0, 0.94, 0.84), grime 0.12, damp 0.16, roughness scale 0.66 with wet patches; normal map copied unmodified.
+- Grading: desaturate 0.16, contrast 1.12, gain (1.0, 0.94, 0.84), grime 0.12, damp 0.16, roughness scale 0.66 with wet patches; procedural detail pass: none (normals are CC0 source + deterministic detail where noted, otherwise copied unmodified).
 
 #### `brick` - Muted red-brown ruined brickwork
 
@@ -81,10 +81,10 @@ All source assets are CC0-1.0 from Poly Haven (https://polyhaven.com/license). A
 - Source `diff`: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brick_wall_02/brick_wall_02_diff_1k.jpg (sha256 `e80aad85ff49b70af5e554d28adf1009adca409fe5d89c2647595254f972df9c`, 1032279 bytes).
 - Source `nor_gl`: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brick_wall_02/brick_wall_02_nor_gl_1k.jpg (sha256 `ee1d7b11786a6c26245c02d6041aef0cda03431fc06a7509111575ce12bf422c`, 1121130 bytes).
 - Source `arm`: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brick_wall_02/brick_wall_02_arm_1k.jpg (sha256 `e93bd9b66d51317ca7016997df7aa345702366ae6c8f2b486677fa9075c88241`, 827713 bytes).
-- Graded albedo: `textures/brick_albedo.jpg` (sha256 `913fe8e1ca58199f5f508c60d9093f83755e210bc4b2a875a53e56a57772108c`, 358936 bytes).
-- OpenGL normal: `textures/brick_normal.jpg` (sha256 `ee1d7b11786a6c26245c02d6041aef0cda03431fc06a7509111575ce12bf422c`, 1121130 bytes).
+- Graded albedo: `textures/brick_albedo.jpg` (sha256 `b2b9ed6b28a03b3ff8724fec1a3144b337600b5fe1bb1e76311f3ca981a18fad`, 356884 bytes).
+- OpenGL normal: `textures/brick_normal.jpg` (sha256 `1302d595b910e39530f732a88fcf0327e97ff73cf344dcd8c1031d11ce62c78a`, 415868 bytes).
 - ORM (AO/Roughness/Metallic): `textures/brick_orm.jpg` (sha256 `8b4991bfaa4d8dd7dad39d65b06311af53c24e46d63500e6d1af226c4e88c604`, 254952 bytes).
-- Grading: desaturate 0.36, contrast 1.06, gain (0.78, 0.7, 0.63), grime 0.28, damp 0.18, roughness scale 1.0 with wet patches; normal map copied unmodified.
+- Grading: desaturate 0.42, contrast 1.08, gain (0.82, 0.76, 0.69), grime 0.34, damp 0.2, roughness scale 1.0 with wet patches; procedural detail pass: masonry_wear (normals are CC0 source + deterministic detail where noted, otherwise copied unmodified).
 
 #### `plaster` - Cracked, mud-washed farmhouse plaster
 
@@ -93,22 +93,22 @@ All source assets are CC0-1.0 from Poly Haven (https://polyhaven.com/license). A
 - Source `diff`: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/worn_cracked_plaster/worn_cracked_plaster_diff_1k.jpg (sha256 `fdef86634dab6bd4ce9c9a45c0fd08bc4eb34beb06f066ea792535f839af9773`, 904928 bytes).
 - Source `nor_gl`: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/worn_cracked_plaster/worn_cracked_plaster_nor_gl_1k.jpg (sha256 `fca821784699163097f55785f16f8bd702d2ba9f05af7f02a0ce530450d2ec06`, 784010 bytes).
 - Source `arm`: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/worn_cracked_plaster/worn_cracked_plaster_arm_1k.jpg (sha256 `e6a69f1328fec877cb22e62109569beeedaf1900703a7a00552e1e564ec9f4c3`, 565508 bytes).
-- Graded albedo: `textures/plaster_albedo.jpg` (sha256 `4187ea97a9395c812de7db52eebc1f5ccf3ece9fc41823e78bbbc2ad89cf43bb`, 407626 bytes).
-- OpenGL normal: `textures/plaster_normal.jpg` (sha256 `fca821784699163097f55785f16f8bd702d2ba9f05af7f02a0ce530450d2ec06`, 784010 bytes).
+- Graded albedo: `textures/plaster_albedo.jpg` (sha256 `cc071b68b429ae4db3bf88d14449d659438e49a999fd4f406f314b9166220989`, 377329 bytes).
+- OpenGL normal: `textures/plaster_normal.jpg` (sha256 `c07c432e7b6d378390a07b1d316370fa5dd32a6c59bcdf63d8f4ff00ac3283bd`, 447008 bytes).
 - ORM (AO/Roughness/Metallic): `textures/plaster_orm.jpg` (sha256 `8b8f4ead8f50d7e59672ad19a7cdd162457abdf56ea45f5bf93d27215587ee52`, 155248 bytes).
-- Grading: desaturate 0.42, contrast 1.1, gain (1.04, 1.01, 0.93), grime 0.18, damp 0.14, roughness scale 1.0 with wet patches; normal map copied unmodified.
+- Grading: desaturate 0.48, contrast 1.12, gain (1.02, 0.99, 0.91), grime 0.22, damp 0.17, roughness scale 1.0 with wet patches; procedural detail pass: plaster_wear (normals are CC0 source + deterministic detail where noted, otherwise copied unmodified).
 
-#### `steel` - Parkerized and rusted steel (wire, pickets, cans, helmet)
+#### `steel` - Grey-brown rusted and parkerized steel (wire, pickets, cans, helmet)
 
 - Source page: https://polyhaven.com/a/rusty_metal_02 (downloaded 2026-12-27; raw 1K JPGs kept outside the repo in the local cache).
 - UV tile size: 0.5 m; double-sided: false.
 - Source `diff`: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_metal_02/rusty_metal_02_diff_1k.jpg (sha256 `adaf094391518b6afe787a123942110aa88ef521c844f970b124420f5ed5d3d9`, 564932 bytes).
 - Source `nor_gl`: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_metal_02/rusty_metal_02_nor_gl_1k.jpg (sha256 `995197a62cac6fbb000e6e6591a3330a3b77ef069c4ac58f505b586b9bdbd97b`, 403156 bytes).
 - Source `arm`: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_metal_02/rusty_metal_02_arm_1k.jpg (sha256 `2982943ffe3273a65bf788b77fc0c7a4fd8227824386d065d13a8c8c0e07db10`, 153031 bytes).
-- Graded albedo: `textures/steel_albedo.jpg` (sha256 `5294b74a4b3fb4413c5d9ac97383f19503944270bbd6cb675b7f28fa58c7dc01`, 208577 bytes).
-- OpenGL normal: `textures/steel_normal.jpg` (sha256 `995197a62cac6fbb000e6e6591a3330a3b77ef069c4ac58f505b586b9bdbd97b`, 403156 bytes).
-- ORM (AO/Roughness/Metallic): `textures/steel_orm.jpg` (sha256 `fdd007981d98e602fff3f7bf51242f40f4c666537f2117bf6269dee24a8adc60`, 182620 bytes).
-- Grading: desaturate 0.34, contrast 1.14, gain (0.5, 0.47, 0.42), grime 0.22, damp 0.14, roughness scale 0.92 with wet patches; normal map copied unmodified.
+- Graded albedo: `textures/steel_albedo.jpg` (sha256 `bab3917118def941aececa27d4f5ea35d1ccf8f4c8ca4bfdb84516c90e943390`, 207004 bytes).
+- OpenGL normal: `textures/steel_normal.jpg` (sha256 `9dc9841ad474ec0772f849daaabc46ed36fa2a719d788fd181656bf65128d892`, 368581 bytes).
+- ORM (AO/Roughness/Metallic): `textures/steel_orm.jpg` (sha256 `7d12b41088e8c178316a3865ab058ce6393a25ef2add5ca0ea3b39c605c42007`, 200718 bytes).
+- Grading: desaturate 0.6, contrast 1.12, gain (0.58, 0.56, 0.52), grime 0.22, damp 0.12, roughness scale 1.0 with wet patches; procedural detail pass: steel_rust (normals are CC0 source + deterministic detail where noted, otherwise copied unmodified).
 
 #### `bark` - Shattered orchard bark (mossy brown-grey)
 
@@ -117,10 +117,10 @@ All source assets are CC0-1.0 from Poly Haven (https://polyhaven.com/license). A
 - Source `diff`: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_brown_02/bark_brown_02_diff_1k.jpg (sha256 `920fa0bed0c9d78c1d530e99795113afd532d7db746de440f4a85d7c83ed0f1a`, 659592 bytes).
 - Source `nor_gl`: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_brown_02/bark_brown_02_nor_gl_1k.jpg (sha256 `0d5e691e8ad8bcd093a3587887fda2a6b4a948b5708a4f256f7919584c6eb857`, 1015623 bytes).
 - Source `arm`: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_brown_02/bark_brown_02_arm_1k.jpg (sha256 `6bd86d37b3b9b40cc30a4b661e382ec41fa7463a8b1144ff44708b19fa675af1`, 232742 bytes).
-- Graded albedo: `textures/bark_albedo.jpg` (sha256 `5747eb7e025d5020cd24e50097d7f4ab6b89992cc1706ab44015fad16e86c4c0`, 396726 bytes).
-- OpenGL normal: `textures/bark_normal.jpg` (sha256 `0d5e691e8ad8bcd093a3587887fda2a6b4a948b5708a4f256f7919584c6eb857`, 1015623 bytes).
-- ORM (AO/Roughness/Metallic): `textures/bark_orm.jpg` (sha256 `f76734e27a111ff050326c96ce7eaf239cb856f8dd48519e5dce4c592a8f2882`, 267579 bytes).
-- Grading: desaturate 0.3, contrast 1.09, gain (0.92, 0.86, 0.74), grime 0.16, damp 0.14, roughness scale 1.0 with wet patches; normal map copied unmodified.
+- Graded albedo: `textures/bark_albedo.jpg` (sha256 `baf25640140eec4dbd0490988becb3af8d840645150a48c70065bad1d266b1a6`, 427053 bytes).
+- OpenGL normal: `textures/bark_normal.jpg` (sha256 `3d7f87f446dc65b8987472f4382e6cd14950b7e56d0189f90c4811ff111034e4`, 472828 bytes).
+- ORM (AO/Roughness/Metallic): `textures/bark_orm.jpg` (sha256 `1f8a0b55ca95039aa2b1a9ea5d3fb9994deddaafd72a464e8ed1371ce8639791`, 262000 bytes).
+- Grading: desaturate 0.3, contrast 1.12, gain (0.92, 0.86, 0.74), grime 0.18, damp 0.16, roughness scale 1.0 with wet patches; procedural detail pass: bark_wear (normals are CC0 source + deterministic detail where noted, otherwise copied unmodified).
 
 #### `concrete` - Weathered damp concrete / pillbox
 
@@ -129,10 +129,10 @@ All source assets are CC0-1.0 from Poly Haven (https://polyhaven.com/license). A
 - Source `diff`: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_005/concrete_wall_005_diff_1k.jpg (sha256 `a06a7246e8d220badf4ab7225b6a69d6fe87238816f68efa0cd3523f6ba75cc9`, 508624 bytes).
 - Source `nor_gl`: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_005/concrete_wall_005_nor_gl_1k.jpg (sha256 `89dc8af90cf2521932bae79838433ed6741e81409b0ef91e788a4c4c3f52fb6a`, 758971 bytes).
 - Source `arm`: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_005/concrete_wall_005_arm_1k.jpg (sha256 `e6da28fbef8ccd75ffde2aa75a743bafe1db0b44c05323d75e9768d3070ae620`, 316035 bytes).
-- Graded albedo: `textures/concrete_albedo.jpg` (sha256 `2516ab8fa4dc36d65070823c0e7f5aa9ecc6e0d4a80ceed07676817e4b8ada39`, 166383 bytes).
-- OpenGL normal: `textures/concrete_normal.jpg` (sha256 `89dc8af90cf2521932bae79838433ed6741e81409b0ef91e788a4c4c3f52fb6a`, 758971 bytes).
-- ORM (AO/Roughness/Metallic): `textures/concrete_orm.jpg` (sha256 `c8fe19ab51fa5924d381234fa8d78e20d8b7094e9123e60399d284e91328183c`, 120260 bytes).
-- Grading: desaturate 0.28, contrast 1.08, gain (0.9, 0.88, 0.8), grime 0.32, damp 0.22, roughness scale 1.0 with wet patches; normal map copied unmodified.
+- Graded albedo: `textures/concrete_albedo.jpg` (sha256 `9eb199db32eaf2268ab9ba58bfa5411b0efd33cfcc64b63acc9f8f4efd2120d1`, 157977 bytes).
+- OpenGL normal: `textures/concrete_normal.jpg` (sha256 `d212c103df47684bce35ad79b606a6ce74c4e10c96248c74f38a56b1706be8c5`, 215774 bytes).
+- ORM (AO/Roughness/Metallic): `textures/concrete_orm.jpg` (sha256 `083ced7a745337fbe7fa5a2d4aa39443e151078e4aae0b194b71fd6dd76a2616`, 127547 bytes).
+- Grading: desaturate 0.28, contrast 1.1, gain (0.9, 0.88, 0.8), grime 0.36, damp 0.24, roughness scale 1.0 with wet patches; procedural detail pass: concrete_wear (normals are CC0 source + deterministic detail where noted, otherwise copied unmodified).
 
 ## Derived outputs
 
