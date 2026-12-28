@@ -16,6 +16,7 @@ const TERRAIN_DIR := "res://game/assets/ww1/terrain/"
 const KIT_DIR := "res://game/assets/ww1/trench_kit/"
 const CHAR_DIR := "res://game/assets/ww1/characters/"
 const WEAPON_DIR := "res://game/assets/ww1/weapons/"
+const GRIP_POSES_PATH := "res://game/assets/ww1/characters/grip_poses.json"
 const SHADER_TERRAIN := "res://game/shaders/ww1/terrain_ww1.gdshader"
 const SHADER_WATER := "res://game/shaders/ww1/water_puddle.gdshader"
 const SHADER_SKY_FALLBACK := "res://game/shaders/overcast_sky.gdshader"
@@ -65,6 +66,7 @@ var _tex_cache: Dictionary = {}
 var _character_cache: Dictionary = {}
 var _character_arms_cache: Dictionary = {}
 var _weapon_cache: Dictionary = {}
+var _grip_poses: Dictionary = {}
 var _soldier_count: int = 0
 
 var _strip_pos: PackedVector3Array = PackedVector3Array()
@@ -641,6 +643,7 @@ func _build_world() -> void:
 	_props_root = Node3D.new()
 	_props_root.name = "Props"
 	add_child(_props_root)
+	_load_grip_poses()
 	if not _skip_kit:
 		_build_kit_dressing()
 	if not _skip_chars:
@@ -906,6 +909,20 @@ func _solve_arms_for_weapon(poser: RefCounted, wd: Dictionary, xf: Transform3D, 
 	poser.ik_arm("r", wrist_r, hd_r, pole_r)
 	poser.ik_arm("l", wrist_l, hd_l, pole_l)
 	poser.solve_fk()
+	if not _grip_poses.is_empty():
+		poser.apply_grip_pose(_grip_poses, "r", str(opts.get("grip_r", "rifle_right_grip")))
+		poser.apply_grip_pose(_grip_poses, "l", str(opts.get("grip_l", "rifle_left_support")))
+		poser.solve_fk()
+
+
+func _load_grip_poses() -> void:
+	if not _grip_poses.is_empty():
+		return
+	if not FileAccess.file_exists(GRIP_POSES_PATH):
+		return
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(GRIP_POSES_PATH))
+	if parsed is Dictionary:
+		_grip_poses = parsed
 
 
 func _pose_rifle(poser: RefCounted, wd: Dictionary, opts: Dictionary) -> Transform3D:
@@ -1163,6 +1180,9 @@ func _build_fp_rig() -> void:
 	poser.ik_arm("r", grip_model - hd_r_model * 0.065, hd_r_model, Vector3(-0.7, -0.6, -0.4))
 	poser.ik_arm("l", support_model - hd_l_model * 0.07, hd_l_model, Vector3(0.55, -0.8, 0.0))
 	poser.solve_fk()
+	if not _grip_poses.is_empty():
+		poser.apply_grip_pose(_grip_poses, "", "fp_rifle_grip")
+		poser.solve_fk()
 	poser.apply()
 	_fp_rig.visible = false
 

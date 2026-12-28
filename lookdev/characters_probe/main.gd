@@ -18,6 +18,9 @@ var out_h := 1080
 var results := {"shots": [], "stats": {}, "models": {}}
 var branch_slug := "british_rifleman"
 var german_slug := "german_rifleman"
+var grips_only := false
+var grip_doc: Dictionary = {}
+var _poser_script: Variant = null
 
 
 func _ready() -> void:
@@ -33,6 +36,8 @@ func _ready() -> void:
 			branch_slug = args[i + 1]
 		elif args[i] == "--german-slug" and i + 1 < args.size():
 			german_slug = args[i + 1]
+		elif args[i] == "--grips-only":
+			grips_only = true
 	DirAccess.make_dir_recursive_absolute(shot_dir)
 	DisplayServer.window_set_size(Vector2i(out_w, out_h))
 	get_window().size = Vector2i(out_w, out_h)
@@ -46,6 +51,13 @@ func _ready() -> void:
 	kit_root.name = "Kit"
 	add_child(kit_root)
 	_load_kit()
+	_load_grip_resources()
+	if grips_only:
+		await _render_grips()
+		_write_results()
+		print("PROBE_DONE")
+		get_tree().quit(0)
+		return
 	await _run()
 	_write_results()
 	print("PROBE_DONE")
@@ -419,8 +431,16 @@ func _render_all(prefix: String) -> void:
 	_aim(Vector3(0.8, 1.35, 20.0), Vector3(0.0, 0.95, 0.0), 44.0)
 	await _snap(prefix + "duo_gameplay_20m")
 
+	# posed grip-pose checks at 1920x1080 (soldier aiming SMLE / G98 with authored finger presets)
+	if prefix == "1920x1080_":
+		await _render_grips()
+		await _clear_models()
+
 	# side-by-side cohesion shots against the trench-kit palette/props (when --kit-dir supplied)
 	if kit_available:
+		await _clear_models()
+		_place_model(branch_slug + "_lod0.glb", Vector3(-0.62, 0.0, 0.0), 0.0, "british")
+		_place_model(german_slug + "_lod0.glb", Vector3(0.62, 0.0, 0.0), 0.0, "german")
 		kit_root.visible = true
 		_aim(Vector3(0.55, 1.24, 4.6), Vector3(0.0, 0.92, 0.0), 42.0)
 		await _snap(prefix + "cohesion_duo_front_5m")
@@ -480,3 +500,311 @@ func _write_results() -> void:
 		f.store_string(JSON.stringify(results, "  "))
 		f.close()
 
+
+
+# ---------------------------------------------------------------------------
+# Grip-pose checks: pose a soldier with the integrated-bay world-space poser,
+# apply the authored grip_poses.json finger presets and render hand close-ups.
+# ---------------------------------------------------------------------------
+
+func _load_grip_resources() -> void:
+	var poser_path := "res://soldier_poser.gd"
+	if ResourceLoader.exists(poser_path):
+		_poser_script = load(poser_path)
+	var grip_path := "res://grip_poses.json"
+	if FileAccess.file_exists(grip_path):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(grip_path))
+		if parsed is Dictionary:
+			grip_doc = parsed
+	print("PROBE_GRIPS poser=", _poser_script != null, " poses=", grip_doc.get("poses", {}).keys())
+
+
+func _find_skeleton(node: Node) -> Skeleton3D:
+	if node is Skeleton3D:
+		return node as Skeleton3D
+	for c in node.get_children():
+		var r: Skeleton3D = _find_skeleton(c)
+		if r != null:
+			return r
+	return null
+
+
+func _weapon_data(weapon_id: String) -> Dictionary:
+	if weapon_id == "smle_no1_mk3":
+		return {
+			"id": "smle_no1_mk3",
+			"grip_r": Vector3(0.0, -0.026, 0.060),
+			"support": Vector3(0.0, -0.030, -0.165),
+			"butt": Vector3(0.0, -0.070, 0.352),
+		}
+	return {
+		"id": "gewehr_98",
+		"grip_r": Vector3(0.0, -0.028, 0.052),
+		"support": Vector3(0.0, -0.032, -0.175),
+		"butt": Vector3(0.0, -0.074, 0.352),
+	}
+
+
+func _weapon_basis(aim: Vector3, up_hint: Vector3) -> Basis:
+	var a: Vector3 = aim.normalized()
+	var x: Vector3 = a.cross(up_hint).normalized()
+	var z: Vector3 = -a
+	var y: Vector3 = z.cross(x).normalized()
+	return Basis(x, y, z)
+
+
+func _body_pose(poser: RefCounted, drop: float, lean: float, twist: float, pelvis_yaw: float, head_yaw_extra: float, head_nod: float, protract_l: float = -12.0) -> void:
+	poser.reset()
+	poser.add_world_offset("pelvis", Vector3(0.0, -drop, 0.0))
+	poser.rotate_world("pelvis", Vector3.UP, pelvis_yaw)
+	poser.rotate_world("spine_01", Vector3.UP, twist * 0.25)
+	poser.rotate_world("spine_01", Vector3.RIGHT, lean * 0.35)
+	poser.rotate_world("spine_02", Vector3.UP, twist * 0.45)
+	poser.rotate_world("spine_02", Vector3.RIGHT, lean * 0.35)
+	poser.rotate_world("spine_03", Vector3.UP, twist * 0.30)
+	poser.rotate_world("spine_03", Vector3.RIGHT, lean * 0.30)
+	var total_yaw: float = pelvis_yaw + twist
+	var counter: float = -total_yaw + head_yaw_extra
+	poser.rotate_world("neck_01", Vector3.UP, counter * 0.4)
+	poser.rotate_world("head", Vector3.UP, counter * 0.6)
+	var nod: float = -lean * 0.55 + head_nod
+	poser.rotate_world("neck_01", Vector3.RIGHT, nod * 0.4)
+	poser.rotate_world("head", Vector3.RIGHT, nod * 0.6)
+	if absf(protract_l) > 0.01:
+		poser.rotate_world("clavicle_l", Vector3.UP, protract_l)
+
+
+func _legs_pose(poser: RefCounted, left_ankle: Vector3, right_ankle: Vector3, left_yaw: float, right_yaw: float) -> void:
+	poser.solve_fk()
+	poser.ik_leg("l", left_ankle, Vector3(0.15, 0.35, 1.0), left_yaw)
+	poser.ik_leg("r", right_ankle, Vector3(-0.15, 0.35, 1.0), right_yaw)
+	poser.solve_fk()
+
+
+func _pose_rifle_grip(poser: RefCounted, wd: Dictionary, opts: Dictionary) -> Transform3D:
+	var drop: float = float(opts.get("drop", 0.06))
+	var lean: float = float(opts.get("lean", 6.0))
+	var twist: float = float(opts.get("twist", -26.0))
+	var pelvis_yaw: float = float(opts.get("pelvis_yaw", -8.0))
+	var head_nod: float = float(opts.get("head_nod", 2.0))
+	var head_yaw_extra: float = float(opts.get("head_yaw_extra", 0.0))
+	var protract_l: float = float(opts.get("protract_l", -12.0))
+	_body_pose(poser, drop, lean, twist, pelvis_yaw, head_yaw_extra, head_nod, protract_l)
+	_legs_pose(poser, opts.get("left_ankle", Vector3(0.17, 0.07, 0.16)), opts.get("right_ankle", Vector3(-0.16, 0.07, -0.08)), float(opts.get("left_yaw", 6.0)), float(opts.get("right_yaw", -20.0)))
+	poser.solve_fk()
+	var anchor: Vector3 = poser.bone_pos(str(opts.get("anchor_bone", "upperarm_r")))
+	var butt_off: Vector3 = opts.get("butt_offset", Vector3(0.055, 0.035, 0.065))
+	var butt_world: Vector3 = anchor + butt_off
+	var aim: Vector3 = (opts.get("aim", Vector3(0.0, 0.0, 1.0)) as Vector3).normalized()
+	var wb: Basis = _weapon_basis(aim, opts.get("up", Vector3.UP))
+	var xf: Transform3D = Transform3D(wb, butt_world - wb * (wd["butt"] as Vector3))
+	var grip_r: Vector3 = xf * (wd["grip_r"] as Vector3)
+	var support: Vector3 = xf * (wd["support"] as Vector3)
+	var hd_r: Vector3 = (xf.basis * Vector3(-0.2, 0.10, -1.0)).normalized()
+	var hd_l: Vector3 = (xf.basis * Vector3(0.28, 0.12, -1.0)).normalized()
+	poser.solve_fk()
+	poser.ik_arm("r", grip_r - hd_r * 0.065, hd_r, Vector3(-0.70, -0.55, -0.45))
+	poser.ik_arm("l", support - hd_l * 0.07, hd_l, Vector3(0.55, -0.75, 0.05))
+	poser.solve_fk()
+	if not grip_doc.is_empty():
+		poser.apply_grip_pose(grip_doc, "r", str(opts.get("grip_r", "rifle_right_grip")))
+		poser.apply_grip_pose(grip_doc, "l", str(opts.get("grip_l", "rifle_left_support")))
+		poser.solve_fk()
+	return xf
+
+
+func _spawn_poser(faction: String, pos: Vector3) -> Dictionary:
+	var inst := _load_glb("res://assets/" + faction + "_rifleman_lod0.glb")
+	if inst == null:
+		return {}
+	var wrap := Node3D.new()
+	wrap.name = faction + "_posed"
+	wrap.position = pos
+	wrap.add_child(inst)
+	models_root.add_child(wrap)
+	var skel: Skeleton3D = _find_skeleton(wrap)
+	if skel == null or _poser_script == null:
+		return {}
+	var poser: RefCounted = _poser_script.new()
+	poser.setup(skel)
+	return {"wrap": wrap, "skel": skel, "poser": poser}
+
+
+func _attach_weapon_grip(wrap: Node3D, weapon_id: String, xf: Transform3D) -> Node3D:
+	var path := "res://weapons/%s/%s_lod0.glb" % [weapon_id, weapon_id]
+	if not ResourceLoader.exists(path):
+		return null
+	var res = load(path)
+	if res == null:
+		return null
+	var w: Node3D = res.instantiate() as Node3D
+	w.transform = xf
+	wrap.add_child(w)
+	return w
+
+
+func _aim_xf(xf: Transform3D, pos_local: Vector3, target_local: Vector3, fov: float) -> void:
+	camera.fov = fov
+	camera.look_at_from_position(xf * pos_local, xf * target_local, Vector3.UP)
+
+
+func _render_grip_figure(faction: String, weapon_id: String, tag: String, prefix: String) -> void:
+	await _clear_models()
+	var s: Dictionary = _spawn_poser(faction, Vector3.ZERO)
+	if s.is_empty():
+		return
+	var poser: RefCounted = s["poser"]
+	var wd: Dictionary = _weapon_data(weapon_id)
+	var xf: Transform3D = _pose_rifle_grip(poser, wd, {
+		"drop": 0.05, "lean": 5.0, "twist": -26.0, "pelvis_yaw": -8.0, "head_nod": 3.0,
+		"left_ankle": Vector3(0.17, 0.07, 0.15), "right_ankle": Vector3(-0.16, 0.07, -0.09),
+		"left_yaw": 5.0, "right_yaw": -18.0,
+		"anchor_bone": "upperarm_r", "butt_offset": Vector3(0.050, 0.030, 0.060),
+		"aim": Vector3(0.0, 0.022, 1.0),
+	})
+	var wrap: Node3D = s["wrap"]
+	_attach_weapon_grip(wrap, weapon_id, xf)
+	poser.solve_fk()
+	poser.apply()
+	await get_tree().process_frame
+	_aim_xf(xf, Vector3(0.34, 0.10, 0.12), Vector3(0.0, -0.045, 0.075), 26.0)
+	await _snap(prefix + "grip_" + tag + "_right_hand_outer")
+	_aim_xf(xf, Vector3(-0.35, 0.10, 0.25), Vector3(0.0, -0.03, 0.12), 26.0)
+	await _snap(prefix + "grip_" + tag + "_right_hand_inner")
+	_aim_xf(xf, Vector3(-0.26, 0.02, 0.29), Vector3(0.0, -0.055, 0.015), 22.0)
+	await _snap(prefix + "grip_" + tag + "_trigger_close")
+	_aim_xf(xf, Vector3(0.16, 0.42, 0.30), Vector3(0.0, -0.045, 0.075), 26.0)
+	await _snap(prefix + "grip_" + tag + "_right_hand_top")
+	_aim_xf(xf, Vector3(-0.34, 0.06, 0.05), Vector3(0.0, -0.03, -0.12), 26.0)
+	await _snap(prefix + "grip_" + tag + "_left_hand_outer")
+	_aim_xf(xf, Vector3(0.34, 0.06, 0.05), Vector3(0.0, -0.03, -0.12), 26.0)
+	await _snap(prefix + "grip_" + tag + "_left_hand_inner")
+	_aim_xf(xf, Vector3(0.60, 0.42, 0.72), Vector3(0.0, 0.02, -0.02), 34.0)
+	await _snap(prefix + "grip_" + tag + "_both_hands_3q")
+	_aim(Vector3(1.15, 1.45, 4.6), Vector3(0.0, 1.02, 0.0), 38.0)
+	await _snap(prefix + "grip_" + tag + "_aim_5m")
+
+
+func _render_grip_isolated(prefix: String) -> void:
+	# relaxed hand and crate-rest hand on the A-pose soldier (no weapon)
+	for pose_name in ["relaxed", "crate_rest"]:
+		await _clear_models()
+		var s: Dictionary = _spawn_poser("british", Vector3.ZERO)
+		if s.is_empty():
+			continue
+		var poser: RefCounted = s["poser"]
+		poser.reset()
+		poser.solve_fk()
+		poser.apply_grip_pose(grip_doc, "r", pose_name)
+		poser.apply_grip_pose(grip_doc, "l", pose_name)
+		poser.solve_fk()
+		poser.apply()
+		await get_tree().process_frame
+		_aim(Vector3(-0.86, 1.07, 0.64), Vector3(-0.46, 0.98, 0.22), 28.0)
+		await _snap(prefix + "grip_" + pose_name + "_right_hand")
+		_aim(Vector3(0.86, 1.07, 0.64), Vector3(0.46, 0.98, 0.22), 28.0)
+		await _snap(prefix + "grip_" + pose_name + "_left_hand")
+
+	# Mills No.5 hold: right hand gripping the bomb in front of the chest
+	await _clear_models()
+	var sm: Dictionary = _spawn_poser("british", Vector3.ZERO)
+	if sm.is_empty():
+		return
+	var mposer: RefCounted = sm["poser"]
+	_body_pose(mposer, 0.05, 4.0, -10.0, -4.0, 0.0, 4.0, -8.0)
+	mposer.solve_fk()
+	var bomb_xf: Transform3D = Transform3D(Basis(Vector3.UP, deg_to_rad(-18.0)) * Basis(Vector3.RIGHT, deg_to_rad(-12.0)), Vector3(-0.20, 1.14, 0.36))
+	var sock: Vector3 = bomb_xf * Vector3(0.0, -0.012, 0.004)
+	var hd: Vector3 = Vector3(0.15, 0.10, 1.0).normalized()
+	mposer.ik_arm("r", sock - hd * 0.062, hd, Vector3(-0.75, -0.55, 0.1))
+	mposer.solve_fk()
+	if not grip_doc.is_empty():
+		mposer.apply_grip_pose(grip_doc, "r", "mills_hold")
+		mposer.solve_fk()
+	mposer.apply()
+	var wrap: Node3D = sm["wrap"]
+	var bomb: Node3D = _attach_weapon_grip(wrap, "mills_no5", bomb_xf)
+	if bomb != null:
+		await get_tree().process_frame
+		_aim(bomb_xf * Vector3(0.30, 0.16, 0.34), bomb_xf * Vector3(0.0, 0.0, 0.0), 26.0)
+		await _snap(prefix + "grip_mills_hold_right_hand")
+		_aim(bomb_xf * Vector3(-0.30, 0.14, 0.30), bomb_xf * Vector3(0.0, 0.0, 0.0), 26.0)
+		await _snap(prefix + "grip_mills_hold_left_side")
+
+
+func _render_fp_grip(prefix: String) -> void:
+	await _clear_models()
+	var arms_path := "res://assets/british_rifleman_fp_arms.glb"
+	var wpath := "res://weapons/smle_no1_mk3/smle_no1_mk3_lod0.glb"
+	if not (ResourceLoader.exists(arms_path) and ResourceLoader.exists(wpath)):
+		return
+	if _poser_script == null or grip_doc.is_empty():
+		return
+	camera.fov = 72.0
+	camera.look_at_from_position(Vector3.ZERO, Vector3(0.0, 0.0, -2.0), Vector3.UP)
+	var rig_root := Node3D.new()
+	rig_root.name = "fp_grip_rig"
+	models_root.add_child(rig_root)
+	var arms_inst: Node3D = (load(arms_path) as PackedScene).instantiate() as Node3D
+	var model_xf := Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, -1.60, -0.02))
+	arms_inst.transform = model_xf
+	rig_root.add_child(arms_inst)
+	var weapon_inst: Node3D = (load(wpath) as PackedScene).instantiate() as Node3D
+	var inner: Node3D = weapon_inst.get_child(0) as Node3D
+	var grip_local2 := Vector3(0.0, -0.026, 0.060)
+	var sock_r := inner.find_child("right_hand_grip", true, false) as Node3D
+	if sock_r != null:
+		grip_local2 = sock_r.position
+	inner.rotation_degrees = Vector3(2.0, 8.5, -8.5)
+	inner.position = Vector3(0.152, -0.132, -0.242) - inner.transform.basis * grip_local2
+	rig_root.add_child(weapon_inst)
+	var sl: Node = weapon_inst.find_child("Sling", true, false)
+	if sl is Node3D:
+		(sl as Node3D).visible = false
+	var skel: Skeleton3D = _find_skeleton(arms_inst)
+	if skel == null:
+		return
+	var poser: RefCounted = _poser_script.new()
+	poser.setup(skel)
+	var grip_cam: Vector3 = inner.transform * grip_local2
+	var support_cam: Vector3 = inner.transform * Vector3(0.0, -0.030, -0.165)
+	var inv_model: Transform3D = model_xf.affine_inverse()
+	var grip_model: Vector3 = inv_model * grip_cam
+	var support_model: Vector3 = inv_model * support_cam
+	var inv_basis: Basis = model_xf.basis.inverse()
+	var hd_r_cam: Vector3 = (inner.transform.basis * Vector3(-0.18, 0.10, -1.0)).normalized()
+	var hd_l_cam: Vector3 = (inner.transform.basis * Vector3(0.28, 0.12, -1.0)).normalized()
+	var hd_r_model: Vector3 = (inv_basis * hd_r_cam).normalized()
+	var hd_l_model: Vector3 = (inv_basis * hd_l_cam).normalized()
+	poser.reset()
+	poser.solve_fk()
+	poser.ik_arm("r", grip_model - hd_r_model * 0.065, hd_r_model, Vector3(-0.7, -0.6, -0.4))
+	poser.ik_arm("l", support_model - hd_l_model * 0.07, hd_l_model, Vector3(0.55, -0.8, 0.0))
+	poser.solve_fk()
+	poser.apply_grip_pose(grip_doc, "", "fp_rifle_grip")
+	poser.solve_fk()
+	poser.apply()
+	await get_tree().process_frame
+	await _snap(prefix + "grip_fp_british_smle_hip")
+
+
+func _render_grips() -> void:
+	if grip_doc.is_empty() or _poser_script == null:
+		print("GRIP_SKIP missing grip_poses.json or soldier_poser.gd")
+		return
+	var keep_w := out_w
+	var keep_h := out_h
+	out_w = 1920
+	out_h = 1080
+	DisplayServer.window_set_size(Vector2i(out_w, out_h))
+	get_window().size = Vector2i(out_w, out_h)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var prefix := "1920x1080_"
+	await _render_grip_figure("british", "smle_no1_mk3", "british_smle", prefix)
+	await _render_grip_figure("german", "gewehr_98", "german_g98", prefix)
+	await _render_grip_isolated(prefix)
+	await _render_fp_grip(prefix)
+	await _clear_models()
+	out_w = keep_w
+	out_h = keep_h

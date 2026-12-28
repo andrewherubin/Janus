@@ -40,6 +40,7 @@ def main() -> int:
     ap.add_argument("--slug", default="british_rifleman")
     ap.add_argument("--german-slug", default="german_rifleman")
     ap.add_argument("--kit-dir", default="", help="optional trench_kit asset root (GLBs+textures) for cohesion renders")
+    ap.add_argument("--grips-only", action="store_true", help="only render the grip-pose hand checks (fast iteration)")
     args = ap.parse_args()
     assets = Path(args.assets).resolve()
     work = Path(args.work).resolve()
@@ -50,6 +51,28 @@ def main() -> int:
     shots.mkdir(parents=True, exist_ok=True)
     for name in ("project.godot", "main.tscn", "main.gd", "mud_ground.gdshader"):
         shutil.copy2(PROBE_DIR / name, work / name)
+    # shared world-space poser + grip pose presets for the grip-pose hand checks
+    poser_src = PROBE_DIR.parent / "integrated_bay" / "soldier_poser.gd"
+    if poser_src.is_file():
+        shutil.copy2(poser_src, work / "soldier_poser.gd")
+    grips_src = PROBE_DIR.parents[1] / "game" / "assets" / "ww1" / "characters" / "grip_poses.json"
+    if grips_src.is_file():
+        shutil.copy2(grips_src, work / "grip_poses.json")
+    char_root = PROBE_DIR.parents[1] / "game" / "assets" / "ww1" / "characters"
+    if (char_root / "grip_poses.json").is_file() and not grips_src.is_file():
+        shutil.copy2(char_root / "grip_poses.json", work / "grip_poses.json")
+    weapons_root = PROBE_DIR.parents[1] / "game" / "assets" / "ww1" / "weapons"
+    for wid in ("smle_no1_mk3", "gewehr_98", "mills_no5"):
+        wsrc = weapons_root / wid
+        if not (wsrc / f"{wid}_lod0.glb").is_file():
+            continue
+        wdst = work / "weapons" / wid
+        wdst.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(wsrc / f"{wid}_lod0.glb", wdst / f"{wid}_lod0.glb")
+        if (wsrc / "textures").is_dir():
+            (wdst / "textures").mkdir(parents=True, exist_ok=True)
+            for tex in sorted((wsrc / "textures").glob(f"{wid}_lod0_*")):
+                shutil.copy2(tex, wdst / "textures" / tex.name)
     for faction in ("british", "german"):
         fdir = assets / faction
         for glb in sorted(fdir.glob("*.glb")):
@@ -83,8 +106,11 @@ def main() -> int:
                 if name.startswith(stem + "_"):
                     ctex.setdefault(stem, []).append({"file": name, "bytes": p.stat().st_size})
     env = os.environ.copy()
+    godot_args = ["--path", str(work), "--", "--shots", str(shots), "--slug", args.slug, "--german-slug", args.german_slug]
+    if args.grips_only:
+        godot_args.append("--grips-only")
     proc = subprocess.run(
-        [args.godot, "--path", str(work), "--", "--shots", str(shots), "--slug", args.slug, "--german-slug", args.german_slug],
+        [args.godot] + godot_args,
         capture_output=True, text=True, env=env, timeout=600,
     )
     tail = (proc.stdout or "")[-4000:]
