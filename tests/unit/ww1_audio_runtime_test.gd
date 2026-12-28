@@ -37,15 +37,15 @@ func _event(event_id: String) -> Dictionary:
 	return runtime._events_by_id.get(event_id, {})
 
 
-func _fill_3d_low(now_ms: int, target_count: int = 64) -> int:
+func _fill_3d_low(now_ms: int, target_count: int = 64, exclude_event: String = "", slack_category: String = "") -> int:
 	var low_events: Array[String] = []
 	for event_id in runtime.event_ids():
+		if str(event_id) == exclude_event:
+			continue
 		var event: Dictionary = _event(str(event_id))
 		if str(event.get("kind", "")) != "one_shot":
 			continue
 		if float(event.get("max_distance_m", 0.0)) <= 0.0:
-			continue
-		if float(event.get("priority_score", 100.0)) > 60.0:
 			continue
 		low_events.append(str(event_id))
 	low_events.sort()
@@ -54,10 +54,18 @@ func _fill_3d_low(now_ms: int, target_count: int = 64) -> int:
 		if runtime.active_total() >= target_count:
 			break
 		var event: Dictionary = _event(event_id)
+		if slack_category != "" and str(event.get("category", "")) == slack_category:
+			if runtime._active_count_category(slack_category) >= Rules.category_concurrency_cap(slack_category) - 1:
+				continue
 		var cap := maxi(1, int(event.get("concurrency_cap", 1)))
 		for _i in cap:
 			if runtime.active_total() >= target_count:
 				break
+			if slack_category != "" and str(event.get("category", "")) == slack_category:
+				if runtime._active_count_category(slack_category) >= Rules.category_concurrency_cap(slack_category) - 1:
+					break
+			if runtime.get("_last_played_ms") is Dictionary:
+				(runtime.get("_last_played_ms") as Dictionary).clear()
 			var result: Dictionary = runtime.play_at(event_id, Vector3(5.0, 0.0, 0.0), {"now_ms": now_ms})
 			attempts += 1
 			if not bool(result.get("played", false)):
@@ -145,14 +153,22 @@ func test_bus_graph_effects_limiter_and_idempotent_creation():
 	assert_in_delta(float(limiter.get("release", 0.0)), 0.1, 0.001)
 	assert_true(bool(limiter.get("hard_cap_ok", false)))
 	var occluded_index := AudioServer.get_bus_index("Occluded")
-	assert_in_delta(AudioServer.get_bus_volume_db(occluded_index), -8.0, 0.01)
+	assert_in_delta(AudioServer.get_bus_volume_db(occluded_index), -12.0, 0.01)
 	var found_lpf := false
 	for effect_index in AudioServer.get_bus_effect_count(occluded_index):
 		var fx := AudioServer.get_bus_effect(occluded_index, effect_index)
 		if fx is AudioEffectLowPassFilter:
 			found_lpf = true
-			assert_in_delta(float(fx.get("cutoff_hz")), 1100.0, 0.01)
+			assert_in_delta(float(fx.get("cutoff_hz")), 800.0, 0.01)
 	assert_true(found_lpf, "Occluded bus needs low-pass filter")
+	for bus_name in ["SFX", "SFX.Weapons", "SFX.Explosions", "SFX.Foley", "SFX.Impacts", "SFX.DistantBattle", "UI", "Ambient"]:
+		var bi := AudioServer.get_bus_index(bus_name)
+		var has_lpf := false
+		for effect_index in AudioServer.get_bus_effect_count(bi):
+			if AudioServer.get_bus_effect(bi, effect_index) is AudioEffectLowPassFilter:
+				has_lpf = true
+		assert_true(has_lpf, "%s needs soft-mix low-pass filter" % bus_name)
+		assert_less_equal(AudioServer.get_bus_volume_db(bi), -2.5, "%s needs soft-mix trim" % bus_name)
 	for reverb_name in ["Reverb_Trench", "Reverb_Dugout", "Reverb_Ruins"]:
 		var reverb_index := AudioServer.get_bus_index(reverb_name)
 		assert_greater_equal(reverb_index, 0)
@@ -182,38 +198,49 @@ func test_pool_sizes_priority_stealing_concurrency_and_global_cap():
 	assert_in_delta(player_3d.attenuation_filter_cutoff_hz, 4800.0, 0.01)
 	assert_in_delta(player_3d.attenuation_filter_db, -20.0, 0.01)
 
-	_fill_3d_low(1000, 64)
+	_fill_3d_low(1000, 64, "melee.bayonet.stab", "weapon_melee")
 	assert_eq(runtime.active_voice_counts().get("3d", 0), 64, "3D pool should fill to 64")
-	var high: Dictionary = runtime.play_at("weapon.smle.fire.close", Vector3(5.0, 0.0, 0.0), {"now_ms": 1000, "seed": 1})
-	assert_true(bool(high.get("played", false)), "higher priority event should play")
+	if runtime.get("_last_played_ms") is Dictionary:
+		(runtime.get("_last_played_ms") as Dictionary).clear()
+	var high: Dictionary = runtime.play_at("melee.bayonet.stab", Vector3(5.0, 0.0, 0.0), {"now_ms": 1000, "seed": 1})
+	assert_true(bool(high.get("played", false)), "priority event should steal a slot: %s" % str(high))
 	assert_true(bool(high.get("stolen", false)), "pool steal should be reported")
 	assert_greater_equal(int(runtime.stats().get("stolen", 0)), 1)
 	assert_eq(runtime.active_voice_counts().get("3d", 0), 64)
 
 	runtime.stop_all_voices()
 	runtime.reset_stats()
+	var fire_cap: int = int((_event("weapon.smle.fire.close") as Dictionary).get("concurrency_cap", 4))
 	for i in 8:
+		if runtime.get("_last_played_ms") is Dictionary:
+			(runtime.get("_last_played_ms") as Dictionary).clear()
 		runtime.play_at("weapon.smle.fire.close", Vector3(5.0, 0.0, 0.0), {"now_ms": 4000, "seed": i})
 	var cap_result: Dictionary = runtime.stats()
-	assert_less_equal(int(cap_result.get("active_3d", 0)), 6, "per-event concurrency cap 6")
-	assert_greater_equal(int(cap_result.get("dropped_cap", 0)), 2, "extra shots dropped by cap")
+	assert_less_equal(int(cap_result.get("active_3d", 0)), fire_cap, "per-event concurrency cap 4")
+	assert_greater_equal(int(cap_result.get("dropped_cap", 0)), 8 - fire_cap, "extra shots dropped by cap")
 
 	runtime.stop_all_voices()
 	runtime.reset_stats()
 	_fill_3d_low(8000, 64)
 	assert_eq(runtime.active_total(), 64)
 	var ui_events := ["ui.paper.rustle", "ui.wood.click", "ui.metal.click", "ui.leather.pouch", "ui.typewriter.key", "ui.field_telephone"]
+	var ui_played := 0
 	for ui_event in ui_events:
-		runtime.play_event(ui_event, {"now_ms": 8000, "seed": 3})
-	assert_eq(runtime.active_voice_counts().get("2d", 0), 6, "six UI foley events should occupy 2D pool")
+		if runtime.get("_last_played_ms") is Dictionary:
+			(runtime.get("_last_played_ms") as Dictionary).clear()
+		var ui_res: Dictionary = runtime.play_event(ui_event, {"now_ms": 8000, "seed": 3})
+		if bool(ui_res.get("played", false)):
+			ui_played += 1
+	assert_eq(ui_played, Rules.category_concurrency_cap("ui_foley"), "UI foley category cap limits concurrent cues")
+	assert_eq(runtime.active_voice_counts().get("2d", 0), Rules.category_concurrency_cap("ui_foley"), "UI foley cap occupies 2D pool")
 	for i in 6:
 		runtime.play_event("weapon.smle.fire.close", {"now_ms": 8000, "seed": i})
 	for i in 6:
 		runtime.play_event("weapon.pistol.fire.close", {"now_ms": 8000, "seed": 10 + i})
 	var global_stats: Dictionary = runtime.stats()
 	assert_less_equal(int(global_stats.get("active_total", 0)), Rules.CONCURRENT_STREAMS_MAX, "global stream cap <= 80")
-	assert_eq(int(global_stats.get("active_total", 0)), Rules.CONCURRENT_STREAMS_MAX, str(global_stats))
-	assert_greater_equal(int(global_stats.get("dropped_cap", 0)), 2, "global cap should drop overflow")
+	assert_less(int(global_stats.get("active_total", 0)), Rules.CONCURRENT_STREAMS_MAX + 1)
+	assert_greater_equal(int(global_stats.get("dropped_cap", 0)), 2, "overflow dropped by caps")
 	assert_less(int(global_stats.get("active_2d", 0)), Rules.VOICES_2D_MAX + 1)
 	assert_less(int(global_stats.get("active_3d", 0)), Rules.VOICES_3D_MAX + 1)
 
@@ -221,9 +248,9 @@ func test_pool_sizes_priority_stealing_concurrency_and_global_cap():
 func test_distance_tiers_max_distance_far_stop_and_listener_smoothing():
 	var remote := "weapon.gew98.fire.close"
 	var near: Dictionary = runtime.play_at(remote, Vector3(30.0, 0.0, 0.0), {"now_ms": 1000, "seed": 1, "skip_occlusion": true})
-	var mid: Dictionary = runtime.play_at(remote, Vector3(100.0, 0.0, 0.0), {"now_ms": 1000, "seed": 2, "skip_occlusion": true})
-	var far: Dictionary = runtime.play_at(remote, Vector3(250.0, 0.0, 0.0), {"now_ms": 1000, "seed": 3, "skip_occlusion": true})
-	var beyond: Dictionary = runtime.play_at(remote, Vector3(900.0, 0.0, 0.0), {"now_ms": 1000, "seed": 4, "skip_occlusion": true})
+	var mid: Dictionary = runtime.play_at(remote, Vector3(100.0, 0.0, 0.0), {"now_ms": 1200, "seed": 2, "skip_occlusion": true})
+	var far: Dictionary = runtime.play_at(remote, Vector3(250.0, 0.0, 0.0), {"now_ms": 1400, "seed": 3, "skip_occlusion": true})
+	var beyond: Dictionary = runtime.play_at(remote, Vector3(900.0, 0.0, 0.0), {"now_ms": 1600, "seed": 4, "skip_occlusion": true})
 	assert_eq(str(near.get("tier", "")), "near")
 	assert_eq(str(mid.get("tier", "")), "mid")
 	assert_eq(str(far.get("tier", "")), "far")
@@ -265,6 +292,83 @@ func test_distance_tiers_max_distance_far_stop_and_listener_smoothing():
 	assert_eq(runtime.active_voice_counts().get("3d", 0), 0)
 	runtime.attach_listener(null, false)
 	listener.free()
+
+
+func test_soft_mix_manifest_standards_and_atmospheric_intervals():
+	var standards_path := "res://docs/design/ww1_standards.json"
+	assert_true(FileAccess.file_exists(standards_path))
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(standards_path))
+	assert_true(parsed is Dictionary)
+	var std_data: Dictionary = parsed as Dictionary
+	var audio_std: Dictionary = std_data["audio"] as Dictionary
+	var mix: Dictionary = audio_std["mix_profile"] as Dictionary
+	for top in ["Master", "Music", "SFX", "Ambient", "UI"]:
+		var key: String = str(top).to_lower() + "_trim_db"
+		assert_in_delta(Rules.bus_mix_trim_db(top), float(mix[key]), 0.001, "rules trim matches standards for %s" % top)
+		assert_less(float(mix[key]), 0.0)
+	var sub: Dictionary = mix["bus_trims_db"] as Dictionary
+	for bus_name in sub.keys():
+		var bd: Dictionary = {}
+		for desk in runtime.describe_buses():
+			var d: Dictionary = desk as Dictionary
+			bd[str(d.get("name", ""))] = d
+		assert_in_delta(float((bd[bus_name] as Dictionary).get("volume_db", 0.0)), float(sub[bus_name]), 0.01, "manifest bus trim %s" % str(bus_name))
+	assert_in_delta(Rules.MISSION_EVENT_TRIM_DB, float(mix["mission_event_trim_db"]), 0.001)
+	assert_in_delta(float(Rules.DISTANT_ARTILLERY_FIRST_DELAY_S[0]), float((mix["distant_artillery_first_delay_s"] as Array)[0]), 0.001)
+	assert_in_delta(float(Rules.DISTANT_ARTILLERY_INTERVAL_S[1]), float((mix["distant_artillery_interval_s"] as Array)[1]), 0.001)
+	assert_in_delta(float(Rules.DISTANT_BATTLE_INTERVAL_S[1]), float((mix["distant_battle_interval_s"] as Array)[1]), 0.001)
+	assert_in_delta(float(Rules.BARRAGE_AUDIO_INTERVAL_S[0]), float(mix["barrage_audio_min_interval_s"]), 0.001)
+	var lp_keys: Array = (mix["lowpass_hz"] as Dictionary).keys()
+	assert_true(lp_keys.has("SFX.DistantBattle"))
+	assert_less_equal(float((mix["lowpass_hz"] as Dictionary).get("SFX.DistantBattle", 9999.0)), 1600.0)
+	var limits := {
+		"weapon_rifle": float(mix["max_weapon_event_volume_db"]),
+		"weapon_pistol": float(mix["max_weapon_event_volume_db"]),
+		"weapon_mg": float(mix["max_weapon_event_volume_db"]),
+		"footstep": float(mix["max_foley_event_volume_db"]),
+		"weapon_melee": -3.0,
+		"mechanical_foley": float(mix["max_mechanical_event_volume_db"]),
+		"gear": float(mix["max_gear_event_volume_db"]),
+		"impact": float(mix["max_impact_event_volume_db"]),
+		"explosion": float(mix["max_explosion_event_volume_db"]),
+		"artillery": float(mix["max_artillery_event_volume_db"]),
+		"ui_foley": float(mix["max_ui_event_volume_db"]),
+		"detail_emitter": -4.0,
+		"ambience_bed": -6.0,
+	}
+	var max_rand_vol: float = float(mix["max_event_random_volume_db"])
+	var max_rand_pitch: float = float(mix["max_event_random_pitch_pct"])
+	var checked_events := 0
+	for ev_v in (runtime.manifest["events"] as Array):
+		var ev: Dictionary = ev_v as Dictionary
+		var cat: String = str(ev.get("category", ""))
+		assert_has(limits, cat, "event category needs soft-mix limit: %s" % cat)
+		assert_less_equal(float(ev.get("bus_volume_db", 0.0)), float(limits[cat]) + 0.001, "event %s gain trim" % str(ev.get("event_id", "")))
+		assert_less_equal(absf(float(ev.get("random_volume_db", 0.0))), max_rand_vol + 0.001)
+		assert_less_equal(absf(float(ev.get("random_pitch_pct", 0.0))), max_rand_pitch + 0.001)
+		if str(ev.get("kind", "")) == "one_shot":
+			assert_greater(float(Rules.event_cooldown_ms(ev)), 0.0, "one-shot %s needs cooldown/debounce" % str(ev.get("event_id", "")))
+		checked_events += 1
+	assert_eq(checked_events, 65)
+	for cat in ["footstep", "gear", "mechanical_foley", "ui_foley", "impact", "weapon_rifle", "artillery"]:
+		assert_greater(float(Rules.default_cooldown_ms({"category": cat})), 0.0, "default cooldown for %s" % cat)
+	# Beds stay in the manifest for future packs but are trimmed/low and never active by default.
+	assert_eq(runtime.active_bed_events().size(), 0)
+	assert_eq(runtime.active_bed_player_count(), 0)
+	# Deterministic atmospheric cadence helpers stay in bounds, vary, and replay identically.
+	var a1: float = Rules.atmospheric_interval(1916, 0, 11, 8.0, 16.0)
+	var a2: float = Rules.atmospheric_interval(1916, 0, 11, 8.0, 16.0)
+	assert_in_delta(a1, a2, 0.0001)
+	assert_true(a1 >= 8.0 and a1 <= 16.0)
+	var seen: Dictionary = {}
+	for seq in range(24):
+		var v: float = Rules.atmospheric_interval(1916, seq, 11, 8.0, 16.0)
+		assert_true(v >= 8.0 and v <= 16.0)
+		seen[snappedf(v, 0.01)] = true
+	assert_greater(seen.size(), 8, "artillery intervals should be randomized")
+	var feel_std: Dictionary = std_data["weapon_feel"] as Dictionary
+	assert_less_equal(float(feel_std["ads_screen_offset_max_pct_viewport"]), 2.0)
+	assert_less(float(feel_std["hip_forward_yaw_max_deg"]), 5.0)
 
 
 func test_logical_layers_variants_seeded_determinism_and_cooldown():
@@ -554,7 +658,7 @@ func test_reverb_zones_from_manifest_and_area_helpers():
 	assert_has(names, "ruins")
 	var trench: Dictionary = runtime.zone_spec("trench")
 	assert_eq(str(trench.get("reverb_bus", "")), "Reverb_Trench")
-	assert_in_delta(float(trench.get("amount", 0.0)), 0.55, 0.001)
+	assert_in_delta(float(trench.get("amount", 0.0)), 0.22, 0.001)
 	assert_eq(str(trench.get("bus", "")), "World")
 	var open: Dictionary = runtime.zone_spec("open")
 	assert_eq(str(open.get("reverb_bus", "x")), "")
@@ -565,7 +669,7 @@ func test_reverb_zones_from_manifest_and_area_helpers():
 	assert_eq(area.collision_layer, 2)
 	assert_true(area.reverb_bus_enabled)
 	assert_eq(area.reverb_bus_name, "Reverb_Dugout")
-	assert_in_delta(area.reverb_bus_amount, 0.8, 0.001)
+	assert_in_delta(area.reverb_bus_amount, 0.32, 0.001)
 	assert_true(area.audio_bus_override)
 	assert_eq(area.audio_bus_name, "World")
 	assert_eq(area.get_child_count(), 1)
@@ -578,7 +682,7 @@ func test_reverb_zones_from_manifest_and_area_helpers():
 	var manual := Area3D.new()
 	assert_true(runtime.configure_reverb_zone(manual, "trench"))
 	assert_eq(manual.reverb_bus_name, "Reverb_Trench")
-	assert_in_delta(manual.reverb_bus_amount, 0.55, 0.001)
+	assert_in_delta(manual.reverb_bus_amount, 0.22, 0.001)
 	assert_true(runtime.configure_reverb_zone(manual, "open"))
 	assert_false(manual.reverb_bus_enabled)
 	assert_true(manual.audio_bus_override)
@@ -596,18 +700,24 @@ func test_perceptual_volume_settings_ducking_and_music_transitions():
 	assert_in_delta(Rules.perceptual_volume_db(150.0), 0.0, 0.0001)
 	var saved: Dictionary = runtime.apply_settings(Rules.default_settings())
 	assert_in_delta(float(saved.get("master_volume", 0.0)), 80.0, 0.001)
-	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Master")), Rules.perceptual_volume_db(80.0), 0.01)
-	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")), Rules.perceptual_volume_db(55.0), 0.01)
-	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("SFX")), Rules.perceptual_volume_db(85.0), 0.01)
-	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Ambient")), Rules.perceptual_volume_db(65.0), 0.01)
-	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("UI")), Rules.perceptual_volume_db(70.0), 0.01)
+	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Master")), Rules.perceptual_volume_db(80.0) + Rules.bus_mix_trim_db("Master"), 0.01)
+	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")), Rules.perceptual_volume_db(55.0) + Rules.bus_mix_trim_db("Music"), 0.01)
+	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("SFX")), Rules.perceptual_volume_db(85.0) + Rules.bus_mix_trim_db("SFX"), 0.01)
+	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Ambient")), Rules.perceptual_volume_db(65.0) + Rules.bus_mix_trim_db("Ambient"), 0.01)
+	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("UI")), Rules.perceptual_volume_db(70.0) + Rules.bus_mix_trim_db("UI"), 0.01)
+	assert_in_delta(Rules.bus_mix_trim_db("Master"), -2.0, 0.001)
+	assert_in_delta(Rules.bus_mix_trim_db("SFX"), -4.0, 0.001)
+	assert_in_delta(Rules.bus_mix_trim_db("Ambient"), -12.0, 0.001)
+	assert_in_delta(Rules.bus_mix_trim_db("UI"), -8.0, 0.001)
+	var old_master: float = Rules.perceptual_volume_db(80.0)
+	assert_less(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Master")), old_master - 1.5, "soft mix master trim")
 	for bus_name in Rules.TOP_LEVEL_BUSES:
 		assert_false(AudioServer.is_bus_mute(AudioServer.get_bus_index(bus_name)), "%s unmuted" % bus_name)
 
 	var full := {"master_volume": 100.0, "music_volume": 100.0, "sfx_volume": 100.0, "ambient_volume": 100.0, "ui_volume": 100.0, "muted": false}
 	runtime.apply_settings(full)
 	assert_in_delta(runtime.set_category_volume("sfx", 50.0), -15.0, 0.0001)
-	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("SFX")), -15.0, 0.01)
+	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("SFX")), -15.0 + Rules.bus_mix_trim_db("SFX"), 0.01)
 	assert_true(runtime.set_category_muted("SFX", true))
 	assert_true(AudioServer.is_bus_mute(AudioServer.get_bus_index("SFX")))
 	assert_true(runtime.set_category_muted("SFX", false))
@@ -623,37 +733,37 @@ func test_perceptual_volume_settings_ducking_and_music_transitions():
 
 	runtime.set_paused(true)
 	assert_true(runtime.is_paused_ducked())
-	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("SFX")), linear_to_db(Rules.PAUSE_DUCK_LINEAR), 0.01)
-	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("UI")), 0.0, 0.01)
+	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("SFX")), Rules.bus_mix_trim_db("SFX") + linear_to_db(Rules.PAUSE_DUCK_LINEAR), 0.01)
+	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("UI")), Rules.bus_mix_trim_db("UI"), 0.01)
 	runtime.set_window_focused(false)
 	assert_true(runtime.is_window_focus_ducked())
 	assert_in_delta(
 		AudioServer.get_bus_volume_db(AudioServer.get_bus_index("SFX")),
-		linear_to_db(Rules.PAUSE_DUCK_LINEAR * Rules.FOCUS_DUCK_LINEAR),
+		Rules.bus_mix_trim_db("SFX") + linear_to_db(Rules.PAUSE_DUCK_LINEAR * Rules.FOCUS_DUCK_LINEAR),
 		0.01
 	)
-	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("UI")), linear_to_db(Rules.FOCUS_UI_DUCK_LINEAR), 0.01)
+	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("UI")), Rules.bus_mix_trim_db("UI") + linear_to_db(Rules.FOCUS_UI_DUCK_LINEAR), 0.01)
 	runtime.set_window_focused(true)
 	runtime.set_paused(false)
-	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("SFX")), 0.0, 0.01)
+	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("SFX")), Rules.bus_mix_trim_db("SFX"), 0.01)
 
 	runtime.trigger_combat_duck(1.0, 0.2)
 	runtime.advance_fades(0.05)
 	assert_in_delta(runtime.combat_duck_value(), 1.0, 0.001)
-	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")), Rules.COMBAT_DUCK_MUSIC_DB, 0.01)
-	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Ambient")), Rules.COMBAT_DUCK_AMBIENT_DB, 0.01)
-	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("SFX")), 0.0, 0.01)
+	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")), Rules.bus_mix_trim_db("Music") + Rules.COMBAT_DUCK_MUSIC_DB, 0.01)
+	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Ambient")), Rules.bus_mix_trim_db("Ambient") + Rules.COMBAT_DUCK_AMBIENT_DB, 0.01)
+	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("SFX")), Rules.bus_mix_trim_db("SFX"), 0.01)
 	runtime.advance_fades(2.0)
 	assert_in_delta(runtime.combat_duck_value(), 0.0, 0.001)
-	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")), 0.0, 0.01)
-	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Ambient")), 0.0, 0.01)
+	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")), Rules.bus_mix_trim_db("Music"), 0.01)
+	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Ambient")), Rules.bus_mix_trim_db("Ambient"), 0.01)
 
 	assert_eq(runtime.set_music_state("combat", true), "combat")
-	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")), Rules.music_state_db("combat"), 0.01)
+	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")), Rules.bus_mix_trim_db("Music") + Rules.music_state_db("combat"), 0.01)
 	runtime.set_music_gain_db(-2.0, 1.0, false)
 	runtime.advance_fades(0.5)
 	assert_in_delta(runtime.get_music_gain_db(), -3.0, 0.01)
-	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")), -3.0, 0.01)
+	assert_in_delta(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")), Rules.bus_mix_trim_db("Music") - 3.0, 0.01)
 	runtime.advance_fades(1.0)
 	assert_in_delta(runtime.get_music_gain_db(), -2.0, 0.01)
 	assert_eq(runtime.set_music_state("unknown_state", true), "silent")

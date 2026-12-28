@@ -69,16 +69,16 @@ func test_bridge_dispatches_real_manifest_audio_and_cleans_up() -> void:
 		assert_eq(sm.size(), 1)
 		var fm: Dictionary = sm[0] as Dictionary
 		assert_eq(str(fm.get("event_id", "")), "weapon.%s.fire" % prefix)
-		assert_true(bool(fm.get("mechanical", false)))
+		assert_false(bool(fm.get("mechanical", false)), "fire no longer layers a duplicate bolt cycle")
 		var layers: Array = fm.get("layers", []) as Array
-		assert_eq(layers.size(), 3)
+		assert_eq(layers.size(), 2)
 		assert_eq(str((layers[0] as Dictionary).get("event_id", "")), "weapon.%s.fire.close" % prefix)
 		assert_eq(str((layers[1] as Dictionary).get("event_id", "")), "weapon.%s.fire.tail" % prefix)
-		assert_eq(str((layers[2] as Dictionary).get("event_id", "")), "weapon.%s.bolt.cycle" % prefix)
 		for l in layers:
 			var ld: Dictionary = l as Dictionary
 			assert_true(bool(ld.get("played", false)))
 			assert_true(FileAccess.file_exists("res://" + str(ld.get("variant", ""))), "real committed variant exists")
+			assert_less_equal(float(ld.get("volume_db", 0.0)), 0.0, "soft mix fire layer should not be boosted")
 		var dry: Dictionary = audio.dispatch_timeline_event(
 			{"event": "dry_click", "audio": "dry_click", "t": base_t + 0.5, "weapon": weapon_id},
 			weapon_id, Vector3(-0.1, 0.0, -0.3), base_t + 0.55
@@ -87,18 +87,24 @@ func test_bridge_dispatches_real_manifest_audio_and_cleans_up() -> void:
 		assert_eq(str(dm.get("event_id", "")), "weapon.%s.dry_fire" % prefix)
 		assert_true(bool(dm.get("played", false)))
 		var bolt_t: float = base_t + 0.80
+		var bolt_foley_played: int = 0
 		for bname in ["bolt_cycle_start", "bolt_unlock", "bolt_back", "casing_eject", "bolt_forward", "bolt_lock"]:
 			bolt_t += 0.20
 			var br: Dictionary = audio.dispatch_timeline_event(
 				{"event": bname, "audio": "bolt", "t": bolt_t, "weapon": weapon_id},
 				weapon_id, Vector3(0.2, -0.1, -0.4), bolt_t
 			)
-			assert_true(bool(br.get("played", false)), "bolt phase %s should dispatch" % bname)
 			var bm: Dictionary = (br.get("mappings", []) as Array)[0] as Dictionary
 			if bname == "casing_eject":
 				assert_eq(str(bm.get("event_id", "")), "impact.metal")
+				assert_true(bool(bm.get("played", false)), "casing_eject should dispatch")
 			else:
 				assert_eq(str(bm.get("event_id", "")), "weapon.%s.bolt.cycle" % prefix)
+				if bool(br.get("played", false)):
+					bolt_foley_played += 1
+				else:
+					assert_true(str(bm.get("reason", "")) in ["cooldown", "concurrency_cap"], "bolt foley thinned by soft-mix caps: %s" % str(br))
+		assert_greater_equal(bolt_foley_played, 1, "bolt cycle should still give audible foley")
 		var land: Dictionary = audio.dispatch_landing(9.0, weapon_id, Vector3(0.0, -1.2, 0.0), base_t + 2.5)
 		assert_true(bool(land.get("played", false)))
 		assert_eq((land.get("mappings", []) as Array).size(), 2)
