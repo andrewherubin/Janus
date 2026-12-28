@@ -71,6 +71,55 @@
       "pass": true
     },
     {
+      "detail": {
+        "cue": "rifle_shot",
+        "kind": "timeline",
+        "mappings": [
+          {
+            "event_id": "weapon.gew98.fire",
+            "layers": [
+              {
+                "bus": "SFX.Weapons",
+                "event_id": "weapon.gew98.fire.close",
+                "mode": "3d",
+                "played": true,
+                "reason": ""
+              },
+              {
+                "bus": "SFX.Weapons",
+                "event_id": "weapon.gew98.fire.tail",
+                "mode": "2d",
+                "played": true,
+                "reason": ""
+              },
+              {
+                "bus": "SFX.Foley",
+                "event_id": "weapon.gew98.bolt.cycle",
+                "mode": "3d",
+                "played": true,
+                "reason": ""
+              }
+            ],
+            "mechanical": true,
+            "played": true,
+            "reason": "",
+            "requested_kind": "logical"
+          }
+        ],
+        "played": true,
+        "reason": "",
+        "t": 0.9067,
+        "timeline_event": "shot_fired"
+      },
+      "name": "audio_fire_logical_near_tail_mechanical",
+      "pass": true
+    },
+    {
+      "detail": 0.9067,
+      "name": "audio_fire_timing_matches_event",
+      "pass": true
+    },
+    {
       "detail": false,
       "name": "bolt_ready_false_after_shot",
       "pass": true
@@ -122,6 +171,761 @@
     {
       "detail": "[\"bolt_cycle_start\", \"bolt_unlock\", \"bolt_back\", \"casing_eject\", \"bolt_forward\", \"bolt_lock\"]",
       "name": "bolt_event_order",
+      "pass": true
+    },
+    {
+      "detail": [
+        {
+          "cue": "bolt_handle",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "weapon.gew98.bolt.cycle",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "weapon.gew98.bolt.cycle",
+                  "mode": "3d",
+                  "played": true,
+                  "reason": ""
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 3.2833,
+          "timeline_event": "bolt_cycle_start"
+        },
+        {
+          "cue": "bolt_unlock",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "weapon.gew98.bolt.cycle",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "weapon.gew98.bolt.cycle",
+                  "mode": "3d",
+                  "played": true,
+                  "reason": ""
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 3.4333,
+          "timeline_event": "bolt_unlock"
+        },
+        {
+          "cue": "bolt_back",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "weapon.gew98.bolt.cycle",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "weapon.gew98.bolt.cycle",
+                  "mode": "3d",
+                  "played": true,
+                  "reason": ""
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 3.6433,
+          "timeline_event": "bolt_back"
+        },
+        {
+          "cue": "casing_tinkle",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "impact.metal",
+              "layers": [
+                {
+                  "bus": "SFX.Impacts",
+                  "event_id": "impact.metal",
+                  "mode": "2d",
+                  "played": true,
+                  "reason": ""
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 3.6433,
+          "timeline_event": "casing_eject"
+        },
+        {
+          "cue": "bolt_forward",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "weapon.gew98.bolt.cycle",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "weapon.gew98.bolt.cycle",
+                  "mode": "3d",
+                  "played": true,
+                  "reason": ""
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 3.8333,
+          "timeline_event": "bolt_forward"
+        },
+        {
+          "cue": "bolt_lock",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "weapon.gew98.bolt.cycle",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "weapon.gew98.bolt.cycle",
+                  "mode": "3d",
+                  "played": true,
+                  "reason": ""
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 4.0033,
+          "timeline_event": "bolt_lock"
+        }
+      ],
+      "name": "audio_bolt_phase_event_order",
+      "pass": true
+    },
+    {
+      "detail": [
+        "unlock_early",
+        "unlock_closed",
+        "pull_back_mid",
+        "push_forward_mid",
+        "lock_contact",
+        "lock_end",
+        "post_cycle"
+      ],
+      "name": "bolt_manip_all_key_samples",
+      "pass": true
+    },
+    {
+      "detail": {
+        "active": true,
+        "bolt_handle_local": [
+          0.0608,
+          -0.0015,
+          -0.135
+        ],
+        "bolt_phase": "unlock",
+        "clip_contact_local": [
+          0.0,
+          0.058,
+          -0.082
+        ],
+        "clip_rounds_pushed": 0,
+        "clip_visible": false,
+        "contact_error_m": 0.104042,
+        "contact_kind": "grip",
+        "contact_point_local": [
+          0.0608,
+          -0.0015,
+          -0.135
+        ],
+        "finger_closed": 0.3358,
+        "fresh_mag_visible": false,
+        "ik_error_l_m": 0.0,
+        "ik_error_r_m": 0.0,
+        "left_palm_fore_error_m": 0.01487,
+        "left_palm_local": [
+          -0.0077,
+          -0.0523,
+          -0.233
+        ],
+        "mag_contact_local": [
+          0.02,
+          -0.079,
+          -0.056
+        ],
+        "mag_drop_m": 0.0,
+        "mode": "bolt",
+        "phase": "unlock",
+        "reload_phase": "",
+        "right_palm_grip_error_m": 0.104749,
+        "right_palm_local": [
+          0.0497,
+          -0.0257,
+          -0.0344
+        ],
+        "right_palm_to_handle_m": 0.10404,
+        "right_wrist_grip_error_m": 0.105622,
+        "right_wrist_local": [
+          0.0551,
+          -0.0263,
+          0.0153
+        ],
+        "right_wrist_to_handle_m": 0.15244,
+        "sample": "unlock_early",
+        "target_wrist_local": [
+          0.0551,
+          -0.0263,
+          0.0153
+        ],
+        "timeline_state": "bolt_cycle",
+        "weights": {
+          "bolt": 0.3358,
+          "grip": 0.0,
+          "relaxed": 0.6642
+        }
+      },
+      "name": "bolt_hand_releases_grip",
+      "pass": true
+    },
+    {
+      "detail": {
+        "active": true,
+        "bolt_handle_local": [
+          0.0386,
+          0.047,
+          -0.135
+        ],
+        "bolt_phase": "unlock",
+        "clip_contact_local": [
+          0.0,
+          0.058,
+          -0.082
+        ],
+        "clip_rounds_pushed": 0,
+        "clip_visible": false,
+        "contact_error_m": 0.012649,
+        "contact_kind": "bolt",
+        "contact_point_local": [
+          0.0386,
+          0.047,
+          -0.135
+        ],
+        "finger_closed": 1.0,
+        "fresh_mag_visible": false,
+        "ik_error_l_m": 0.0,
+        "ik_error_r_m": 0.0,
+        "left_palm_fore_error_m": 0.01487,
+        "left_palm_local": [
+          -0.0077,
+          -0.0523,
+          -0.233
+        ],
+        "mag_contact_local": [
+          0.02,
+          -0.079,
+          -0.056
+        ],
+        "mag_drop_m": 0.0,
+        "mode": "bolt",
+        "phase": "unlock",
+        "reload_phase": "",
+        "right_palm_grip_error_m": 0.22173,
+        "right_palm_local": [
+          0.0489,
+          0.0419,
+          -0.1402
+        ],
+        "right_palm_to_handle_m": 0.01265,
+        "right_wrist_grip_error_m": 0.225693,
+        "right_wrist_local": [
+          0.0543,
+          0.0413,
+          -0.0905
+        ],
+        "right_wrist_to_handle_m": 0.04754,
+        "sample": "unlock_closed",
+        "target_wrist_local": [
+          0.0543,
+          0.0413,
+          -0.0905
+        ],
+        "timeline_state": "bolt_cycle",
+        "weights": {
+          "bolt": 1.0,
+          "grip": 0.0,
+          "relaxed": 0.0
+        }
+      },
+      "name": "bolt_hand_wraps_handle",
+      "pass": true
+    },
+    {
+      "detail": {
+        "active": true,
+        "bolt_handle_local": [
+          0.0368,
+          0.0484,
+          -0.0854
+        ],
+        "bolt_phase": "pull_back",
+        "clip_contact_local": [
+          0.0,
+          0.058,
+          -0.082
+        ],
+        "clip_rounds_pushed": 0,
+        "clip_visible": false,
+        "contact_error_m": 0.012649,
+        "contact_kind": "bolt",
+        "contact_point_local": [
+          0.0368,
+          0.0484,
+          -0.0854
+        ],
+        "finger_closed": 1.0,
+        "fresh_mag_visible": false,
+        "ik_error_l_m": 0.0,
+        "ik_error_r_m": 0.0,
+        "left_palm_fore_error_m": 0.01487,
+        "left_palm_local": [
+          -0.0077,
+          -0.0523,
+          -0.233
+        ],
+        "mag_contact_local": [
+          0.02,
+          -0.079,
+          -0.056
+        ],
+        "mag_drop_m": 0.0,
+        "mode": "bolt",
+        "phase": "pull_back",
+        "reload_phase": "",
+        "right_palm_grip_error_m": 0.177466,
+        "right_palm_local": [
+          0.0472,
+          0.0433,
+          -0.0906
+        ],
+        "right_palm_to_handle_m": 0.01265,
+        "right_wrist_grip_error_m": 0.181602,
+        "right_wrist_local": [
+          0.0525,
+          0.0427,
+          -0.0409
+        ],
+        "right_wrist_to_handle_m": 0.04754,
+        "sample": "pull_back_mid",
+        "target_wrist_local": [
+          0.0525,
+          0.0427,
+          -0.0409
+        ],
+        "timeline_state": "bolt_cycle",
+        "weights": {
+          "bolt": 1.0,
+          "grip": 0.0,
+          "relaxed": 0.0
+        }
+      },
+      "name": "bolt_hand_pulls_back_contact",
+      "pass": true
+    },
+    {
+      "detail": {
+        "active": true,
+        "bolt_handle_local": [
+          0.0368,
+          0.0484,
+          -0.0854
+        ],
+        "bolt_phase": "pull_back",
+        "clip_contact_local": [
+          0.0,
+          0.058,
+          -0.082
+        ],
+        "clip_rounds_pushed": 0,
+        "clip_visible": false,
+        "contact_error_m": 0.012649,
+        "contact_kind": "bolt",
+        "contact_point_local": [
+          0.0368,
+          0.0484,
+          -0.0854
+        ],
+        "finger_closed": 1.0,
+        "fresh_mag_visible": false,
+        "ik_error_l_m": 0.0,
+        "ik_error_r_m": 0.0,
+        "left_palm_fore_error_m": 0.01487,
+        "left_palm_local": [
+          -0.0077,
+          -0.0523,
+          -0.233
+        ],
+        "mag_contact_local": [
+          0.02,
+          -0.079,
+          -0.056
+        ],
+        "mag_drop_m": 0.0,
+        "mode": "bolt",
+        "phase": "pull_back",
+        "reload_phase": "",
+        "right_palm_grip_error_m": 0.177466,
+        "right_palm_local": [
+          0.0472,
+          0.0433,
+          -0.0906
+        ],
+        "right_palm_to_handle_m": 0.01265,
+        "right_wrist_grip_error_m": 0.181602,
+        "right_wrist_local": [
+          0.0525,
+          0.0427,
+          -0.0409
+        ],
+        "right_wrist_to_handle_m": 0.04754,
+        "sample": "pull_back_mid",
+        "target_wrist_local": [
+          0.0525,
+          0.0427,
+          -0.0409
+        ],
+        "timeline_state": "bolt_cycle",
+        "weights": {
+          "bolt": 1.0,
+          "grip": 0.0,
+          "relaxed": 0.0
+        }
+      },
+      "name": "left_hand_stays_on_fore_end_bolt",
+      "pass": true
+    },
+    {
+      "detail": {
+        "active": true,
+        "bolt_handle_local": [
+          0.0368,
+          0.0484,
+          -0.1003
+        ],
+        "bolt_phase": "push_forward",
+        "clip_contact_local": [
+          0.0,
+          0.058,
+          -0.082
+        ],
+        "clip_rounds_pushed": 0,
+        "clip_visible": false,
+        "contact_error_m": 0.012649,
+        "contact_kind": "bolt",
+        "contact_point_local": [
+          0.0368,
+          0.0484,
+          -0.1003
+        ],
+        "finger_closed": 1.0,
+        "fresh_mag_visible": false,
+        "ik_error_l_m": 0.0,
+        "ik_error_r_m": 0.0,
+        "left_palm_fore_error_m": 0.01487,
+        "left_palm_local": [
+          -0.0077,
+          -0.0523,
+          -0.233
+        ],
+        "mag_contact_local": [
+          0.02,
+          -0.079,
+          -0.056
+        ],
+        "mag_drop_m": 0.0,
+        "mode": "bolt",
+        "phase": "push_forward",
+        "reload_phase": "",
+        "right_palm_grip_error_m": 0.19054,
+        "right_palm_local": [
+          0.0472,
+          0.0433,
+          -0.1055
+        ],
+        "right_palm_to_handle_m": 0.01265,
+        "right_wrist_grip_error_m": 0.194669,
+        "right_wrist_local": [
+          0.0525,
+          0.0427,
+          -0.0558
+        ],
+        "right_wrist_to_handle_m": 0.04754,
+        "sample": "push_forward_mid",
+        "target_wrist_local": [
+          0.0525,
+          0.0427,
+          -0.0558
+        ],
+        "timeline_state": "bolt_cycle",
+        "weights": {
+          "bolt": 1.0,
+          "grip": 0.0,
+          "relaxed": 0.0
+        }
+      },
+      "name": "bolt_hand_pushes_forward_contact",
+      "pass": true
+    },
+    {
+      "detail": {
+        "active": true,
+        "bolt_handle_local": [
+          0.0561,
+          0.0234,
+          -0.135
+        ],
+        "bolt_phase": "lock",
+        "clip_contact_local": [
+          0.0,
+          0.058,
+          -0.082
+        ],
+        "clip_rounds_pushed": 0,
+        "clip_visible": false,
+        "contact_error_m": 0.012649,
+        "contact_kind": "bolt",
+        "contact_point_local": [
+          0.0561,
+          0.0234,
+          -0.135
+        ],
+        "finger_closed": 1.0,
+        "fresh_mag_visible": false,
+        "ik_error_l_m": 0.0,
+        "ik_error_r_m": 0.0,
+        "left_palm_fore_error_m": 0.01487,
+        "left_palm_local": [
+          -0.0077,
+          -0.0523,
+          -0.233
+        ],
+        "mag_contact_local": [
+          0.02,
+          -0.079,
+          -0.056
+        ],
+        "mag_drop_m": 0.0,
+        "mode": "bolt",
+        "phase": "lock",
+        "reload_phase": "",
+        "right_palm_grip_error_m": 0.217748,
+        "right_palm_local": [
+          0.0665,
+          0.0183,
+          -0.1402
+        ],
+        "right_palm_to_handle_m": 0.01265,
+        "right_wrist_grip_error_m": 0.220096,
+        "right_wrist_local": [
+          0.0718,
+          0.0177,
+          -0.0905
+        ],
+        "right_wrist_to_handle_m": 0.04754,
+        "sample": "lock_contact",
+        "target_wrist_local": [
+          0.0718,
+          0.0177,
+          -0.0905
+        ],
+        "timeline_state": "bolt_cycle",
+        "weights": {
+          "bolt": 1.0,
+          "grip": 0.0,
+          "relaxed": 0.0
+        }
+      },
+      "name": "bolt_hand_lock_contact",
+      "pass": true
+    },
+    {
+      "detail": {
+        "active": true,
+        "bolt_handle_local": [
+          0.06,
+          -0.0097,
+          -0.135
+        ],
+        "bolt_phase": "lock",
+        "clip_contact_local": [
+          0.0,
+          0.058,
+          -0.082
+        ],
+        "clip_rounds_pushed": 0,
+        "clip_visible": false,
+        "contact_error_m": 0.206098,
+        "contact_kind": "grip",
+        "contact_point_local": [
+          0.06,
+          -0.0097,
+          -0.135
+        ],
+        "finger_closed": 0.0,
+        "fresh_mag_visible": false,
+        "ik_error_l_m": 0.0,
+        "ik_error_r_m": 0.0,
+        "left_palm_fore_error_m": 0.01487,
+        "left_palm_local": [
+          -0.0077,
+          -0.0523,
+          -0.233
+        ],
+        "mag_contact_local": [
+          0.02,
+          -0.079,
+          -0.056
+        ],
+        "mag_drop_m": 0.0,
+        "mode": "bolt",
+        "phase": "lock",
+        "reload_phase": "",
+        "right_palm_grip_error_m": 0.014764,
+        "right_palm_local": [
+          0.0294,
+          -0.0438,
+          0.0659
+        ],
+        "right_palm_to_handle_m": 0.2061,
+        "right_wrist_grip_error_m": 0.001649,
+        "right_wrist_local": [
+          0.0348,
+          -0.0445,
+          0.1156
+        ],
+        "right_wrist_to_handle_m": 0.2543,
+        "sample": "lock_end",
+        "target_wrist_local": [
+          0.0348,
+          -0.0445,
+          0.1156
+        ],
+        "timeline_state": "bolt_cycle",
+        "weights": {
+          "bolt": 0.0,
+          "grip": 1.0,
+          "relaxed": 0.0
+        }
+      },
+      "name": "bolt_hand_returns_before_cycle_end",
+      "pass": true
+    },
+    {
+      "detail": {
+        "active": false,
+        "bolt_handle_local": [
+          0.06,
+          -0.0098,
+          -0.135
+        ],
+        "clip_contact_local": [
+          0.0,
+          0.058,
+          -0.082
+        ],
+        "clip_visible": false,
+        "contact_error_m": 0.014866,
+        "contact_kind": "grip",
+        "contact_point_local": [
+          0.016,
+          -0.038,
+          0.064
+        ],
+        "finger_closed": 0.0,
+        "fresh_mag_visible": false,
+        "ik_error_l_m": 0.0,
+        "ik_error_r_m": 0.0,
+        "left_palm_fore_error_m": 0.01487,
+        "left_palm_local": [
+          -0.0077,
+          -0.0523,
+          -0.233
+        ],
+        "mag_contact_local": [
+          0.02,
+          -0.079,
+          -0.056
+        ],
+        "mode": "grip",
+        "phase": "",
+        "right_palm_grip_error_m": 0.014866,
+        "right_palm_local": [
+          0.0291,
+          -0.0441,
+          0.0675
+        ],
+        "right_palm_to_handle_m": 0.20773,
+        "right_wrist_grip_error_m": 0.0,
+        "right_wrist_local": [
+          0.0345,
+          -0.0447,
+          0.1173
+        ],
+        "right_wrist_to_handle_m": 0.25593,
+        "target_wrist_local": [
+          0.0345,
+          -0.0447,
+          0.1173
+        ],
+        "weights": {
+          "bolt": 0.0,
+          "grip": 1.0,
+          "relaxed": 0.0
+        }
+      },
+      "name": "bolt_no_stuck_right_hand",
+      "pass": true
+    },
+    {
+      "detail": 0.0,
+      "name": "bolt_manip_ik_errors_bounded",
+      "pass": true
+    },
+    {
+      "detail": 0.0,
+      "name": "bolt_weapon_remains_shouldered",
       "pass": true
     },
     {
@@ -212,6 +1016,635 @@
     {
       "detail": 2.62,
       "name": "reload_ready_event_at_total",
+      "pass": true
+    },
+    {
+      "detail": {
+        "maps": {
+          "bolt_back": "weapon.gew98.bolt.cycle",
+          "bolt_forward": "weapon.gew98.bolt.cycle",
+          "bolt_lock": "weapon.gew98.bolt.cycle",
+          "bolt_open": "weapon.gew98.bolt.cycle",
+          "bolt_unlock": "weapon.gew98.bolt.cycle",
+          "clip_eject": "gear.rattle.sprint",
+          "clip_guide": "gear.leather.creak",
+          "clip_insert": "weapon.gew98.clip.insert",
+          "reload_ready": "gear.leather.creak",
+          "reload_start": "gear.leather.creak",
+          "round_push": "weapon.mg.handling.feed"
+        },
+        "names": [
+          "reload_start",
+          "bolt_unlock",
+          "bolt_back",
+          "bolt_open",
+          "clip_guide",
+          "clip_insert",
+          "round_push",
+          "round_push",
+          "round_push",
+          "round_push",
+          "round_push",
+          "clip_eject",
+          "bolt_forward",
+          "bolt_lock",
+          "reload_ready"
+        ]
+      },
+      "name": "audio_reload_all_events_dispatched",
+      "pass": true
+    },
+    {
+      "detail": 0.0,
+      "name": "reload_ik_errors_bounded",
+      "pass": true
+    },
+    {
+      "detail": 0.01487,
+      "name": "reload_left_hand_remains_support",
+      "pass": true
+    },
+    {
+      "detail": {
+        "active": false,
+        "bolt_handle_local": [
+          0.06,
+          -0.0098,
+          -0.135
+        ],
+        "clip_contact_local": [
+          0.0,
+          0.169,
+          -0.0327
+        ],
+        "clip_visible": false,
+        "contact_error_m": 0.014866,
+        "contact_kind": "grip",
+        "contact_point_local": [
+          0.016,
+          -0.038,
+          0.064
+        ],
+        "finger_closed": 0.0,
+        "fresh_mag_visible": false,
+        "ik_error_l_m": 0.0,
+        "ik_error_r_m": 0.0,
+        "left_palm_fore_error_m": 0.01487,
+        "left_palm_local": [
+          -0.0077,
+          -0.0523,
+          -0.233
+        ],
+        "mag_contact_local": [
+          0.02,
+          -0.079,
+          -0.056
+        ],
+        "mode": "grip",
+        "phase": "",
+        "right_palm_grip_error_m": 0.014866,
+        "right_palm_local": [
+          0.0291,
+          -0.0441,
+          0.0675
+        ],
+        "right_palm_to_handle_m": 0.20773,
+        "right_wrist_grip_error_m": 0.0,
+        "right_wrist_local": [
+          0.0345,
+          -0.0447,
+          0.1173
+        ],
+        "right_wrist_to_handle_m": 0.25593,
+        "target_wrist_local": [
+          0.0345,
+          -0.0447,
+          0.1173
+        ],
+        "weights": {
+          "bolt": 0.0,
+          "grip": 1.0,
+          "relaxed": 0.0
+        }
+      },
+      "name": "reload_no_stuck_right_hand",
+      "pass": true
+    },
+    {
+      "detail": [
+        "clip_guide_mid",
+        "clip_insert_mid",
+        "round_push_mid",
+        "clip_eject_early",
+        "clip_eject_late",
+        "bolt_close_mid",
+        "ready_end"
+      ],
+      "name": "g98_reload_manip_samples",
+      "pass": true
+    },
+    {
+      "detail": {
+        "active": true,
+        "bolt_handle_local": [
+          0.0368,
+          0.0484,
+          -0.05
+        ],
+        "bolt_phase": "clip_guide",
+        "clip_contact_local": [
+          0.0,
+          0.0944,
+          -0.0927
+        ],
+        "clip_rounds_pushed": 0,
+        "clip_visible": true,
+        "contact_error_m": 0.015621,
+        "contact_kind": "clip",
+        "contact_point_local": [
+          0.0,
+          0.0944,
+          -0.0927
+        ],
+        "finger_closed": 1.0,
+        "fresh_mag_visible": false,
+        "ik_error_l_m": 0.0,
+        "ik_error_r_m": 0.0,
+        "left_palm_fore_error_m": 0.01487,
+        "left_palm_local": [
+          -0.0077,
+          -0.0523,
+          -0.233
+        ],
+        "mag_contact_local": [
+          0.02,
+          -0.079,
+          -0.056
+        ],
+        "mag_drop_m": 0.0,
+        "mode": "clip",
+        "phase": "clip_guide",
+        "reload_phase": "clip_guide",
+        "right_palm_grip_error_m": 0.20929,
+        "right_palm_local": [
+          0.0095,
+          0.0877,
+          -0.1032
+        ],
+        "right_palm_to_handle_m": 0.07158,
+        "right_wrist_grip_error_m": 0.230602,
+        "right_wrist_local": [
+          0.0195,
+          0.1052,
+          -0.0574
+        ],
+        "right_wrist_to_handle_m": 0.05984,
+        "sample": "clip_guide_mid",
+        "target_wrist_local": [
+          0.0195,
+          0.1052,
+          -0.0574
+        ],
+        "timeline_state": "reload",
+        "weights": {
+          "bolt": 1.0,
+          "grip": 0.0,
+          "relaxed": 0.0
+        }
+      },
+      "name": "g98_right_hand_guides_clip",
+      "pass": true
+    },
+    {
+      "detail": {
+        "active": true,
+        "bolt_handle_local": [
+          0.0368,
+          0.0484,
+          -0.05
+        ],
+        "bolt_phase": "clip_insert",
+        "clip_contact_local": [
+          0.0,
+          0.0548,
+          -0.082
+        ],
+        "clip_rounds_pushed": 0,
+        "clip_visible": true,
+        "contact_error_m": 0.015621,
+        "contact_kind": "clip",
+        "contact_point_local": [
+          0.0,
+          0.0548,
+          -0.082
+        ],
+        "finger_closed": 1.0,
+        "fresh_mag_visible": false,
+        "ik_error_l_m": 0.0,
+        "ik_error_r_m": 0.0,
+        "left_palm_fore_error_m": 0.01487,
+        "left_palm_local": [
+          -0.0077,
+          -0.0523,
+          -0.233
+        ],
+        "mag_contact_local": [
+          0.02,
+          -0.079,
+          -0.056
+        ],
+        "mag_drop_m": 0.0,
+        "mode": "clip",
+        "phase": "clip_insert",
+        "reload_phase": "clip_insert",
+        "right_palm_grip_error_m": 0.178704,
+        "right_palm_local": [
+          0.0095,
+          0.0481,
+          -0.0925
+        ],
+        "right_palm_to_handle_m": 0.05048,
+        "right_wrist_grip_error_m": 0.198088,
+        "right_wrist_local": [
+          0.0195,
+          0.0655,
+          -0.0467
+        ],
+        "right_wrist_to_handle_m": 0.02463,
+        "sample": "clip_insert_mid",
+        "target_wrist_local": [
+          0.0195,
+          0.0655,
+          -0.0467
+        ],
+        "timeline_state": "reload",
+        "weights": {
+          "bolt": 1.0,
+          "grip": 0.0,
+          "relaxed": 0.0
+        }
+      },
+      "name": "g98_clip_insert_contact",
+      "pass": true
+    },
+    {
+      "detail": {
+        "active": true,
+        "bolt_handle_local": [
+          0.0368,
+          0.0484,
+          -0.05
+        ],
+        "bolt_phase": "round_push",
+        "clip_contact_local": [
+          0.0,
+          0.0487,
+          -0.082
+        ],
+        "clip_rounds_pushed": 2,
+        "clip_visible": true,
+        "contact_error_m": 0.01562,
+        "contact_kind": "clip",
+        "contact_point_local": [
+          0.0,
+          0.0397,
+          -0.082
+        ],
+        "finger_closed": 1.0,
+        "fresh_mag_visible": false,
+        "ik_error_l_m": 0.0,
+        "ik_error_r_m": 0.0,
+        "left_palm_fore_error_m": 0.01487,
+        "left_palm_local": [
+          -0.0077,
+          -0.0523,
+          -0.233
+        ],
+        "mag_contact_local": [
+          0.02,
+          -0.079,
+          -0.056
+        ],
+        "mag_drop_m": 0.0,
+        "mode": "clip",
+        "phase": "round_push",
+        "reload_phase": "round_push",
+        "right_palm_grip_error_m": 0.171941,
+        "right_palm_local": [
+          0.0095,
+          0.033,
+          -0.0925
+        ],
+        "right_palm_to_handle_m": 0.05276,
+        "right_wrist_grip_error_m": 0.190104,
+        "right_wrist_local": [
+          0.0195,
+          0.0504,
+          -0.0467
+        ],
+        "right_wrist_to_handle_m": 0.01779,
+        "sample": "round_push_mid",
+        "target_wrist_local": [
+          0.0195,
+          0.0504,
+          -0.0467
+        ],
+        "timeline_state": "reload",
+        "weights": {
+          "bolt": 1.0,
+          "grip": 0.0,
+          "relaxed": 0.0
+        }
+      },
+      "name": "g98_round_push_contact",
+      "pass": true
+    },
+    {
+      "detail": {
+        "active": true,
+        "bolt_handle_local": [
+          0.0368,
+          0.0484,
+          -0.05
+        ],
+        "bolt_phase": "clip_eject",
+        "clip_contact_local": [
+          0.0,
+          0.0774,
+          -0.0783
+        ],
+        "clip_rounds_pushed": 5,
+        "clip_visible": true,
+        "contact_error_m": 0.015621,
+        "contact_kind": "clip",
+        "contact_point_local": [
+          0.0,
+          0.0774,
+          -0.0783
+        ],
+        "finger_closed": 1.0,
+        "fresh_mag_visible": false,
+        "ik_error_l_m": 0.0,
+        "ik_error_r_m": 0.0,
+        "left_palm_fore_error_m": 0.01487,
+        "left_palm_local": [
+          -0.0077,
+          -0.0523,
+          -0.233
+        ],
+        "mag_contact_local": [
+          0.02,
+          -0.079,
+          -0.056
+        ],
+        "mag_drop_m": 0.0,
+        "mode": "clip",
+        "phase": "clip_eject",
+        "reload_phase": "clip_eject",
+        "right_palm_grip_error_m": 0.187637,
+        "right_palm_local": [
+          0.0095,
+          0.0708,
+          -0.0888
+        ],
+        "right_palm_to_handle_m": 0.05244,
+        "right_wrist_grip_error_m": 0.208682,
+        "right_wrist_local": [
+          0.0195,
+          0.0882,
+          -0.043
+        ],
+        "right_wrist_to_handle_m": 0.04399,
+        "sample": "clip_eject_early",
+        "target_wrist_local": [
+          0.0195,
+          0.0882,
+          -0.043
+        ],
+        "timeline_state": "reload",
+        "weights": {
+          "bolt": 1.0,
+          "grip": 0.0,
+          "relaxed": 0.0
+        }
+      },
+      "name": "g98_clip_eject_held_then_released",
+      "pass": true
+    },
+    {
+      "detail": {
+        "active": true,
+        "bolt_handle_local": [
+          0.0368,
+          0.0484,
+          -0.05
+        ],
+        "bolt_phase": "clip_eject",
+        "clip_contact_local": [
+          0.0,
+          0.1661,
+          -0.0342
+        ],
+        "clip_rounds_pushed": 5,
+        "clip_visible": true,
+        "contact_error_m": 0.00971,
+        "contact_kind": "bolt",
+        "contact_point_local": [
+          0.0368,
+          0.0484,
+          -0.05
+        ],
+        "finger_closed": 1.0,
+        "fresh_mag_visible": false,
+        "ik_error_l_m": 0.0,
+        "ik_error_r_m": 0.0,
+        "left_palm_fore_error_m": 0.01487,
+        "left_palm_local": [
+          -0.0077,
+          -0.0523,
+          -0.233
+        ],
+        "mag_contact_local": [
+          0.02,
+          -0.079,
+          -0.056
+        ],
+        "mag_drop_m": 0.0,
+        "mode": "bolt",
+        "phase": "clip_eject",
+        "reload_phase": "clip_eject",
+        "right_palm_grip_error_m": 0.152312,
+        "right_palm_local": [
+          0.0437,
+          0.0535,
+          -0.0545
+        ],
+        "right_palm_to_handle_m": 0.00971,
+        "right_wrist_grip_error_m": 0.158089,
+        "right_wrist_local": [
+          0.0496,
+          0.0545,
+          -0.0049
+        ],
+        "right_wrist_to_handle_m": 0.04727,
+        "sample": "clip_eject_late",
+        "target_wrist_local": [
+          0.0496,
+          0.0545,
+          -0.0049
+        ],
+        "timeline_state": "reload",
+        "weights": {
+          "bolt": 1.0,
+          "grip": 0.0,
+          "relaxed": 0.0
+        }
+      },
+      "name": "g98_hand_moves_to_bolt_after_clip",
+      "pass": true
+    },
+    {
+      "detail": {
+        "active": true,
+        "bolt_handle_local": [
+          0.0374,
+          0.048,
+          -0.135
+        ],
+        "bolt_phase": "bolt_close",
+        "clip_contact_local": [
+          0.0,
+          0.169,
+          -0.0327
+        ],
+        "clip_rounds_pushed": 0,
+        "clip_visible": false,
+        "contact_error_m": 0.012649,
+        "contact_kind": "bolt",
+        "contact_point_local": [
+          0.0374,
+          0.048,
+          -0.135
+        ],
+        "finger_closed": 1.0,
+        "fresh_mag_visible": false,
+        "ik_error_l_m": 0.0,
+        "ik_error_r_m": 0.0,
+        "left_palm_fore_error_m": 0.01487,
+        "left_palm_local": [
+          -0.0077,
+          -0.0523,
+          -0.233
+        ],
+        "mag_contact_local": [
+          0.02,
+          -0.079,
+          -0.056
+        ],
+        "mag_drop_m": 0.0,
+        "mode": "bolt",
+        "phase": "bolt_close",
+        "reload_phase": "bolt_close",
+        "right_palm_grip_error_m": 0.221906,
+        "right_palm_local": [
+          0.0477,
+          0.0429,
+          -0.1402
+        ],
+        "right_palm_to_handle_m": 0.01265,
+        "right_wrist_grip_error_m": 0.225963,
+        "right_wrist_local": [
+          0.0531,
+          0.0422,
+          -0.0905
+        ],
+        "right_wrist_to_handle_m": 0.04754,
+        "sample": "bolt_close_mid",
+        "target_wrist_local": [
+          0.0531,
+          0.0422,
+          -0.0905
+        ],
+        "timeline_state": "reload",
+        "weights": {
+          "bolt": 1.0,
+          "grip": 0.0,
+          "relaxed": 0.0
+        }
+      },
+      "name": "g98_bolt_close_contact",
+      "pass": true
+    },
+    {
+      "detail": {
+        "active": false,
+        "bolt_handle_local": [
+          0.06,
+          -0.0098,
+          -0.135
+        ],
+        "bolt_phase": "ready",
+        "clip_contact_local": [
+          0.0,
+          0.169,
+          -0.0327
+        ],
+        "clip_rounds_pushed": 0,
+        "clip_visible": false,
+        "contact_error_m": 0.20773,
+        "contact_kind": "grip",
+        "contact_point_local": [
+          0.06,
+          -0.0098,
+          -0.135
+        ],
+        "finger_closed": 0.0,
+        "fresh_mag_visible": false,
+        "ik_error_l_m": 0.0,
+        "ik_error_r_m": 0.0,
+        "left_palm_fore_error_m": 0.01487,
+        "left_palm_local": [
+          -0.0077,
+          -0.0523,
+          -0.233
+        ],
+        "mag_contact_local": [
+          0.02,
+          -0.079,
+          -0.056
+        ],
+        "mag_drop_m": 0.0,
+        "mode": "bolt",
+        "phase": "ready",
+        "reload_phase": "ready",
+        "right_palm_grip_error_m": 0.014866,
+        "right_palm_local": [
+          0.0291,
+          -0.0441,
+          0.0675
+        ],
+        "right_palm_to_handle_m": 0.20773,
+        "right_wrist_grip_error_m": 0.0,
+        "right_wrist_local": [
+          0.0345,
+          -0.0447,
+          0.1173
+        ],
+        "right_wrist_to_handle_m": 0.25593,
+        "sample": "ready_end",
+        "target_wrist_local": [
+          0.0345,
+          -0.0447,
+          0.1173
+        ],
+        "timeline_state": "reload",
+        "weights": {
+          "bolt": 0.0,
+          "grip": 1.0,
+          "relaxed": 0.0
+        }
+      },
+      "name": "g98_ready_hand_returns_grip",
       "pass": true
     },
     {
@@ -391,6 +1824,52 @@
       "pass": true
     },
     {
+      "detail": {
+        "cue": "landing_impact",
+        "kind": "landing",
+        "mappings": [
+          {
+            "event_id": "impact.mud",
+            "layers": [
+              {
+                "bus": "SFX.Impacts",
+                "event_id": "impact.mud",
+                "mode": "2d",
+                "played": true,
+                "reason": ""
+              }
+            ],
+            "mechanical": false,
+            "played": true,
+            "reason": "",
+            "requested_kind": "direct"
+          },
+          {
+            "event_id": "gear.rattle.sprint",
+            "layers": [
+              {
+                "bus": "SFX.Foley",
+                "event_id": "gear.rattle.sprint",
+                "mode": "2d",
+                "played": true,
+                "reason": ""
+              }
+            ],
+            "mechanical": false,
+            "played": true,
+            "reason": "",
+            "requested_kind": "direct"
+          }
+        ],
+        "played": true,
+        "reason": "",
+        "t": 1.4167,
+        "timeline_event": "landing"
+      },
+      "name": "audio_landing_dispatched",
+      "pass": true
+    },
+    {
       "detail": 0.0,
       "name": "landing_recovers",
       "pass": true
@@ -472,26 +1951,155 @@
     },
     {
       "detail": {
+        "audio": {
+          "cue": "dry_click",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "weapon.gew98.dry_fire",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "weapon.gew98.dry_fire",
+                  "mode": "3d",
+                  "played": true,
+                  "reason": ""
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 0.0333,
+          "timeline_event": "dry_click"
+        },
+        "result": {
+          "accepted": false,
+          "reason": "empty"
+        }
+      },
+      "name": "dry_click_denied_and_audio",
+      "pass": true
+    },
+    {
+      "detail": {
+        "duck": 2,
+        "mud": 4
+      },
+      "name": "footsteps_emit_mud_audio",
+      "pass": true
+    },
+    {
+      "detail": {
+        "duck": 2,
+        "mud": 4
+      },
+      "name": "footsteps_emit_duckboard_audio",
+      "pass": true
+    },
+    {
+      "detail": "",
+      "name": "audio_runtime_initialized",
+      "pass": true
+    },
+    {
+      "detail": {
+        "failures": [],
+        "loaded": 213,
+        "total": 213
+      },
+      "name": "audio_manifest_assets_preloaded",
+      "pass": true
+    },
+    {
+      "detail": {
+        "bus_errors": [],
+        "manifest_errors": [],
+        "missing": []
+      },
+      "name": "audio_no_missing_assets_or_errors",
+      "pass": true
+    },
+    {
+      "detail": {
+        "ceiling_db": -1.0,
+        "hard_cap_ok": true,
+        "pre_gain_db": 0.0,
+        "present": true,
+        "release": 0.100000001490116
+      },
+      "name": "audio_bus_limiter_configured",
+      "pass": true
+    },
+    {
+      "detail": {
+        "dropped_missing": 0,
+        "dropped_unknown": 0,
+        "played_2d": 20,
+        "played_3d": 29
+      },
+      "name": "audio_real_streams_played",
+      "pass": true
+    },
+    {
+      "detail": {
+        "events_by_id": {
+          "footstep.duckboard.walk": 2,
+          "footstep.mud.walk": 5,
+          "gear.leather.creak": 13,
+          "gear.rattle.sprint": 3,
+          "impact.metal": 1,
+          "impact.mud": 1,
+          "weapon.gew98.bolt.cycle": 11,
+          "weapon.gew98.clip.insert": 1,
+          "weapon.gew98.dry_fire": 1,
+          "weapon.gew98.fire": 2,
+          "weapon.mg.handling.feed": 5
+        },
+        "footstep_records": 7,
+        "landing_records": 1,
+        "mapped_events": 45,
+        "played_layers": 49,
+        "played_records": 44,
+        "records": 52,
+        "timeline_records": 44
+      },
+      "name": "audio_ledger_complete",
+      "pass": true
+    },
+    {
+      "detail": {
+        "updates": 1068
+      },
+      "name": "audio_listener_attached",
+      "pass": true
+    },
+    {
+      "detail": {
         "ads": {
           "ik_error_max_m": 0.0,
-          "peak_since_reset_m": 0.000001,
+          "peak_since_reset_m": 0.0,
           "wrist_err_l_m": 0.0,
           "wrist_err_r_m": 0.0
         },
         "hip": {
           "ik_error_max_m": 0.0,
-          "peak_since_reset_m": 0.000001,
+          "peak_since_reset_m": 0.0,
           "wrist_err_l_m": 0.0,
           "wrist_err_r_m": 0.0
         },
-        "peak_since_reset_m": 0.000001
+        "peak_since_reset_m": 0.0
       },
       "name": "hand_ik_reaches_grips",
       "pass": true
     }
   ],
   "checks_failed": 0,
-  "checks_total": 72,
+  "checks_total": 109,
   "frame_dt_s": 0.0167,
   "passed": true,
   "schema": "janus-ww1-rifle-feel-lab-telemetry-v1",
@@ -506,6 +2114,2327 @@
       "rear_camera_local": "(-0.000004, 0.000108, -0.2)",
       "sight_separation_m": 0.6616
     },
+    "audio": {
+      "bus_errors": [],
+      "dummy_driver": true,
+      "init_error": "",
+      "initialized": true,
+      "ledger": [
+        {
+          "cue": "cloth_rustle",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "gear.leather.creak",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "gear.leather.creak",
+                  "mode": "2d",
+                  "pitch_scale": 0.9985,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/gear/leather_creak_02.wav",
+                  "volume_db": -3.6967
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 0.5,
+          "timeline_event": "ads_raise_start"
+        },
+        {
+          "cue": "",
+          "kind": "timeline",
+          "mappings": [],
+          "played": false,
+          "reason": "",
+          "t": 0.86,
+          "timeline_event": "ads_ready"
+        },
+        {
+          "cue": "trigger_pull",
+          "kind": "timeline",
+          "mappings": [],
+          "played": false,
+          "reason": "",
+          "t": 0.8667,
+          "timeline_event": "trigger_pull"
+        },
+        {
+          "cue": "rifle_shot",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "weapon.gew98.fire",
+              "layers": [
+                {
+                  "bus": "SFX.Weapons",
+                  "event_id": "weapon.gew98.fire.close",
+                  "mode": "3d",
+                  "pitch_scale": 0.9938,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/weapons/gew98/gew98_fire_close_03.wav",
+                  "volume_db": -0.7905
+                },
+                {
+                  "bus": "SFX.Weapons",
+                  "event_id": "weapon.gew98.fire.tail",
+                  "mode": "2d",
+                  "pitch_scale": 1.0,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/weapons/gew98/gew98_fire_tail_01.wav",
+                  "volume_db": -0.02
+                },
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "weapon.gew98.bolt.cycle",
+                  "mode": "3d",
+                  "pitch_scale": 0.9914,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/weapons/gew98/gew98_bolt_cycle_02.wav",
+                  "volume_db": -0.8907
+                }
+              ],
+              "mechanical": true,
+              "played": true,
+              "reason": "",
+              "requested_kind": "logical"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 0.9067,
+          "timeline_event": "shot_fired"
+        },
+        {
+          "cue": "",
+          "kind": "timeline",
+          "mappings": [],
+          "played": false,
+          "reason": "",
+          "t": 0.9667,
+          "timeline_event": "ads_ready"
+        },
+        {
+          "cue": "",
+          "kind": "timeline",
+          "mappings": [],
+          "played": false,
+          "reason": "",
+          "t": 0.9833,
+          "timeline_event": "fire_denied"
+        },
+        {
+          "cue": "cloth_rustle",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "gear.leather.creak",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "gear.leather.creak",
+                  "mode": "2d",
+                  "pitch_scale": 1.0169,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/gear/leather_creak_03.wav",
+                  "volume_db": -3.6656
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 2.9833,
+          "timeline_event": "ads_lower_start"
+        },
+        {
+          "cue": "bolt_handle",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "weapon.gew98.bolt.cycle",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "weapon.gew98.bolt.cycle",
+                  "mode": "3d",
+                  "pitch_scale": 1.0032,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/weapons/gew98/gew98_bolt_cycle_03.wav",
+                  "volume_db": 0.7078
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 3.2833,
+          "timeline_event": "bolt_cycle_start"
+        },
+        {
+          "cue": "bolt_unlock",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "weapon.gew98.bolt.cycle",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "weapon.gew98.bolt.cycle",
+                  "mode": "3d",
+                  "pitch_scale": 1.0159,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/weapons/gew98/gew98_bolt_cycle_03.wav",
+                  "volume_db": -0.0276
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 3.4333,
+          "timeline_event": "bolt_unlock"
+        },
+        {
+          "cue": "bolt_back",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "weapon.gew98.bolt.cycle",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "weapon.gew98.bolt.cycle",
+                  "mode": "3d",
+                  "pitch_scale": 0.9958,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/weapons/gew98/gew98_bolt_cycle_01.wav",
+                  "volume_db": 0.864
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 3.6433,
+          "timeline_event": "bolt_back"
+        },
+        {
+          "cue": "casing_tinkle",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "impact.metal",
+              "layers": [
+                {
+                  "bus": "SFX.Impacts",
+                  "event_id": "impact.metal",
+                  "mode": "2d",
+                  "pitch_scale": 0.999,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/impacts/impact_metal_01.wav",
+                  "volume_db": -10.2982
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 3.6433,
+          "timeline_event": "casing_eject"
+        },
+        {
+          "cue": "bolt_forward",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "weapon.gew98.bolt.cycle",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "weapon.gew98.bolt.cycle",
+                  "mode": "3d",
+                  "pitch_scale": 1.0139,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/weapons/gew98/gew98_bolt_cycle_01.wav",
+                  "volume_db": 0.978
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 3.8333,
+          "timeline_event": "bolt_forward"
+        },
+        {
+          "cue": "bolt_lock",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "weapon.gew98.bolt.cycle",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "weapon.gew98.bolt.cycle",
+                  "mode": "3d",
+                  "pitch_scale": 1.001,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/weapons/gew98/gew98_bolt_cycle_01.wav",
+                  "volume_db": -0.3424
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 4.0033,
+          "timeline_event": "bolt_lock"
+        },
+        {
+          "cue": "reload_handle",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "gear.leather.creak",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "gear.leather.creak",
+                  "mode": "2d",
+                  "pitch_scale": 0.998,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/gear/leather_creak_02.wav",
+                  "volume_db": -4.0543
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 5.5167,
+          "timeline_event": "reload_start"
+        },
+        {
+          "cue": "bolt_unlock",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "weapon.gew98.bolt.cycle",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "weapon.gew98.bolt.cycle",
+                  "mode": "3d",
+                  "pitch_scale": 0.9865,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/weapons/gew98/gew98_bolt_cycle_02.wav",
+                  "volume_db": -0.7826
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 5.6967,
+          "timeline_event": "bolt_unlock"
+        },
+        {
+          "cue": "bolt_back",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "weapon.gew98.bolt.cycle",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "weapon.gew98.bolt.cycle",
+                  "mode": "3d",
+                  "pitch_scale": 0.9974,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/weapons/gew98/gew98_bolt_cycle_00.wav",
+                  "volume_db": -0.0314
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 5.8767,
+          "timeline_event": "bolt_back"
+        },
+        {
+          "cue": "bolt_back",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "weapon.gew98.bolt.cycle",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "weapon.gew98.bolt.cycle",
+                  "mode": "3d",
+                  "pitch_scale": 1.0174,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/weapons/gew98/gew98_bolt_cycle_03.wav",
+                  "volume_db": -0.3255
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 5.8767,
+          "timeline_event": "bolt_open"
+        },
+        {
+          "cue": "clip_guide",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "gear.leather.creak",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "gear.leather.creak",
+                  "mode": "2d",
+                  "pitch_scale": 1.0149,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/gear/leather_creak_01.wav",
+                  "volume_db": -0.8037
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 6.2167,
+          "timeline_event": "clip_guide"
+        },
+        {
+          "cue": "clip_insert",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "weapon.gew98.clip.insert",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "weapon.gew98.clip.insert",
+                  "mode": "3d",
+                  "pitch_scale": 1.0078,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/weapons/gew98/gew98_clip_insert_02.wav",
+                  "volume_db": -0.9508
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 6.5967,
+          "timeline_event": "clip_insert"
+        },
+        {
+          "cue": "round_push",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "weapon.mg.handling.feed",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "weapon.mg.handling.feed",
+                  "mode": "3d",
+                  "pitch_scale": 0.985,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/weapons/mg/mg_feed_01.wav",
+                  "volume_db": -3.5146
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 6.6847,
+          "timeline_event": "round_push"
+        },
+        {
+          "cue": "round_push",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "weapon.mg.handling.feed",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "weapon.mg.handling.feed",
+                  "mode": "3d",
+                  "pitch_scale": 0.9852,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/weapons/mg/mg_feed_02.wav",
+                  "volume_db": -3.3427
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 6.7727,
+          "timeline_event": "round_push"
+        },
+        {
+          "cue": "round_push",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "weapon.mg.handling.feed",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "weapon.mg.handling.feed",
+                  "mode": "3d",
+                  "pitch_scale": 1.0042,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/weapons/mg/mg_feed_01.wav",
+                  "volume_db": -4.0615
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 6.8607,
+          "timeline_event": "round_push"
+        },
+        {
+          "cue": "round_push",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "weapon.mg.handling.feed",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "weapon.mg.handling.feed",
+                  "mode": "3d",
+                  "pitch_scale": 0.9808,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/weapons/mg/mg_feed_00.wav",
+                  "volume_db": -3.8776
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 6.9487,
+          "timeline_event": "round_push"
+        },
+        {
+          "cue": "round_push",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "weapon.mg.handling.feed",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "weapon.mg.handling.feed",
+                  "mode": "3d",
+                  "pitch_scale": 1.0159,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/weapons/mg/mg_feed_01.wav",
+                  "volume_db": -4.713
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 7.0367,
+          "timeline_event": "round_push"
+        },
+        {
+          "cue": "clip_eject",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "gear.rattle.sprint",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "gear.rattle.sprint",
+                  "mode": "2d",
+                  "pitch_scale": 1.0111,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/gear/gear_rattle_sprint_02.wav",
+                  "volume_db": -4.1727
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 7.3167,
+          "timeline_event": "clip_eject"
+        },
+        {
+          "cue": "bolt_forward",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "weapon.gew98.bolt.cycle",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "weapon.gew98.bolt.cycle",
+                  "mode": "3d",
+                  "pitch_scale": 1.0087,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/weapons/gew98/gew98_bolt_cycle_01.wav",
+                  "volume_db": 0.25
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 7.5367,
+          "timeline_event": "bolt_forward"
+        },
+        {
+          "cue": "bolt_lock",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "weapon.gew98.bolt.cycle",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "weapon.gew98.bolt.cycle",
+                  "mode": "3d",
+                  "pitch_scale": 1.0055,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/weapons/gew98/gew98_bolt_cycle_01.wav",
+                  "volume_db": -0.4496
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 7.7567,
+          "timeline_event": "bolt_lock"
+        },
+        {
+          "cue": "reload_ready",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "gear.leather.creak",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "gear.leather.creak",
+                  "mode": "2d",
+                  "pitch_scale": 0.9886,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/gear/leather_creak_02.wav",
+                  "volume_db": -3.7052
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 8.1367,
+          "timeline_event": "reload_ready"
+        },
+        {
+          "cue": "reload_handle",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "gear.leather.creak",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "gear.leather.creak",
+                  "mode": "2d",
+                  "pitch_scale": 0.9964,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/gear/leather_creak_02.wav",
+                  "volume_db": -4.6244
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 0.0,
+          "timeline_event": "reload_start"
+        },
+        {
+          "cue": "reload_cancel",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "gear.leather.creak",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "gear.leather.creak",
+                  "mode": "2d",
+                  "pitch_scale": 1.0141,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/gear/leather_creak_01.wav",
+                  "volume_db": -3.9705
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 0.1,
+          "timeline_event": "reload_cancelled"
+        },
+        {
+          "cue": "reload_handle",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "gear.leather.creak",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "gear.leather.creak",
+                  "mode": "2d",
+                  "pitch_scale": 0.9964,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/gear/leather_creak_02.wav",
+                  "volume_db": -4.6244
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 0.0,
+          "timeline_event": "reload_start"
+        },
+        {
+          "cue": "bolt_unlock",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "weapon.gew98.bolt.cycle",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "weapon.gew98.bolt.cycle",
+                  "mode": "3d",
+                  "pitch_scale": 1.0077,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/weapons/gew98/gew98_bolt_cycle_02.wav",
+                  "volume_db": 0.1863
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 0.18,
+          "timeline_event": "bolt_unlock"
+        },
+        {
+          "cue": "reload_handle",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "gear.leather.creak",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "gear.leather.creak",
+                  "mode": "2d",
+                  "pitch_scale": 0.9964,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/gear/leather_creak_02.wav",
+                  "volume_db": -4.6244
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 0.0,
+          "timeline_event": "reload_start"
+        },
+        {
+          "cue": "reload_cancel",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "gear.leather.creak",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "gear.leather.creak",
+                  "mode": "2d",
+                  "pitch_scale": 1.0141,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/gear/leather_creak_01.wav",
+                  "volume_db": -3.9705
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 0.1,
+          "timeline_event": "reload_cancelled"
+        },
+        {
+          "cue": "cloth_rustle",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "gear.leather.creak",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "gear.leather.creak",
+                  "mode": "2d",
+                  "pitch_scale": 1.015,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/gear/leather_creak_02.wav",
+                  "volume_db": -4.4666
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 0.1,
+          "timeline_event": "sprint_enter_start"
+        },
+        {
+          "cue": "cloth_rustle",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "gear.leather.creak",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "gear.leather.creak",
+                  "mode": "2d",
+                  "pitch_scale": 0.9986,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/gear/leather_creak_03.wav",
+                  "volume_db": -6.4604
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 0.3333,
+          "timeline_event": "sprint_enter_start"
+        },
+        {
+          "cue": "",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "gear.rattle.sprint",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "gear.rattle.sprint",
+                  "mode": "2d",
+                  "pitch_scale": 0.9816,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/gear/gear_rattle_sprint_03.wav",
+                  "volume_db": -4.6982
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 0.5533,
+          "timeline_event": "sprint_entered"
+        },
+        {
+          "cue": "footstep_mud",
+          "kind": "footstep",
+          "mappings": [
+            {
+              "event_id": "footstep.mud.walk",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "footstep.mud.walk",
+                  "mode": "3d",
+                  "pitch_scale": 1.008,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/footsteps/mud_wet_03.wav",
+                  "volume_db": -2.0077
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "surface": "mud",
+          "t": 0.85,
+          "timeline_event": "footstep"
+        },
+        {
+          "cue": "cloth_rustle",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "gear.leather.creak",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "gear.leather.creak",
+                  "mode": "2d",
+                  "pitch_scale": 1.0065,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/gear/leather_creak_03.wav",
+                  "volume_db": -5.1118
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 0.9,
+          "timeline_event": "sprint_exit_start"
+        },
+        {
+          "cue": "",
+          "kind": "timeline",
+          "mappings": [],
+          "played": false,
+          "reason": "",
+          "t": 1.26,
+          "timeline_event": "sprint_out_ready"
+        },
+        {
+          "cue": "trigger_pull",
+          "kind": "timeline",
+          "mappings": [],
+          "played": false,
+          "reason": "",
+          "t": 1.26,
+          "timeline_event": "trigger_pull"
+        },
+        {
+          "cue": "rifle_shot",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "weapon.gew98.fire",
+              "layers": [
+                {
+                  "bus": "SFX.Weapons",
+                  "event_id": "weapon.gew98.fire.close",
+                  "mode": "3d",
+                  "pitch_scale": 1.0116,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/weapons/gew98/gew98_fire_close_01.wav",
+                  "volume_db": 0.694
+                },
+                {
+                  "bus": "SFX.Weapons",
+                  "event_id": "weapon.gew98.fire.tail",
+                  "mode": "2d",
+                  "pitch_scale": 1.0,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/weapons/gew98/gew98_fire_tail_01.wav",
+                  "volume_db": -0.9821
+                },
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "weapon.gew98.bolt.cycle",
+                  "mode": "3d",
+                  "pitch_scale": 1.0193,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/weapons/gew98/gew98_bolt_cycle_00.wav",
+                  "volume_db": 0.8081
+                }
+              ],
+              "mechanical": true,
+              "played": true,
+              "reason": "",
+              "requested_kind": "logical"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 1.3,
+          "timeline_event": "shot_fired"
+        },
+        {
+          "cue": "",
+          "kind": "timeline",
+          "mappings": [],
+          "played": false,
+          "reason": "",
+          "t": 0.75,
+          "timeline_event": "sprint_denied"
+        },
+        {
+          "cue": "landing_impact",
+          "kind": "landing",
+          "mappings": [
+            {
+              "event_id": "impact.mud",
+              "layers": [
+                {
+                  "bus": "SFX.Impacts",
+                  "event_id": "impact.mud",
+                  "mode": "2d",
+                  "pitch_scale": 1.0008,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/impacts/impact_mud_01.wav",
+                  "volume_db": -6.3328
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            },
+            {
+              "event_id": "gear.rattle.sprint",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "gear.rattle.sprint",
+                  "mode": "2d",
+                  "pitch_scale": 1.009,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/gear/gear_rattle_sprint_02.wav",
+                  "volume_db": -2.0132
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 1.4167,
+          "timeline_event": "landing"
+        },
+        {
+          "cue": "dry_click",
+          "kind": "timeline",
+          "mappings": [
+            {
+              "event_id": "weapon.gew98.dry_fire",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "weapon.gew98.dry_fire",
+                  "mode": "3d",
+                  "pitch_scale": 0.998,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/weapons/gew98/gew98_dry_fire_02.wav",
+                  "volume_db": -0.4599
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 0.0333,
+          "timeline_event": "dry_click"
+        },
+        {
+          "cue": "",
+          "kind": "timeline",
+          "mappings": [],
+          "played": false,
+          "reason": "",
+          "t": 0.0333,
+          "timeline_event": "fire_denied"
+        },
+        {
+          "cue": "footstep_mud",
+          "kind": "footstep",
+          "mappings": [
+            {
+              "event_id": "footstep.mud.walk",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "footstep.mud.walk",
+                  "mode": "3d",
+                  "pitch_scale": 0.9882,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/footsteps/mud_wet_04.wav",
+                  "volume_db": -1.6244
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "surface": "mud",
+          "t": 0.3667,
+          "timeline_event": "footstep"
+        },
+        {
+          "cue": "footstep_mud",
+          "kind": "footstep",
+          "mappings": [
+            {
+              "event_id": "footstep.mud.walk",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "footstep.mud.walk",
+                  "mode": "3d",
+                  "pitch_scale": 1.0174,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/footsteps/mud_wet_05.wav",
+                  "volume_db": -2.6978
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "surface": "mud",
+          "t": 0.6833,
+          "timeline_event": "footstep"
+        },
+        {
+          "cue": "footstep_mud",
+          "kind": "footstep",
+          "mappings": [
+            {
+              "event_id": "footstep.mud.walk",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "footstep.mud.walk",
+                  "mode": "3d",
+                  "pitch_scale": 1.0144,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/footsteps/mud_wet_05.wav",
+                  "volume_db": -3.0297
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "surface": "mud",
+          "t": 1.0167,
+          "timeline_event": "footstep"
+        },
+        {
+          "cue": "footstep_mud",
+          "kind": "footstep",
+          "mappings": [
+            {
+              "event_id": "footstep.mud.walk",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "footstep.mud.walk",
+                  "mode": "3d",
+                  "pitch_scale": 1.0068,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/footsteps/mud_wet_04.wav",
+                  "volume_db": -3.1949
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "surface": "mud",
+          "t": 1.3333,
+          "timeline_event": "footstep"
+        },
+        {
+          "cue": "footstep_duckboard",
+          "kind": "footstep",
+          "mappings": [
+            {
+              "event_id": "footstep.duckboard.walk",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "footstep.duckboard.walk",
+                  "mode": "3d",
+                  "pitch_scale": 1.0111,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/footsteps/duckboard_01.wav",
+                  "volume_db": -2.676
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "surface": "duckboard",
+          "t": 1.6667,
+          "timeline_event": "footstep"
+        },
+        {
+          "cue": "footstep_duckboard",
+          "kind": "footstep",
+          "mappings": [
+            {
+              "event_id": "footstep.duckboard.walk",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "footstep.duckboard.walk",
+                  "mode": "3d",
+                  "pitch_scale": 0.983,
+                  "played": true,
+                  "reason": "",
+                  "variant": "game/assets/ww1/audio/footsteps/duckboard_01.wav",
+                  "volume_db": -3.0241
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "surface": "duckboard",
+          "t": 1.9833,
+          "timeline_event": "footstep"
+        }
+      ],
+      "ledger_counts": {
+        "events_by_id": {
+          "footstep.duckboard.walk": 2,
+          "footstep.mud.walk": 5,
+          "gear.leather.creak": 13,
+          "gear.rattle.sprint": 3,
+          "impact.metal": 1,
+          "impact.mud": 1,
+          "weapon.gew98.bolt.cycle": 11,
+          "weapon.gew98.clip.insert": 1,
+          "weapon.gew98.dry_fire": 1,
+          "weapon.gew98.fire": 2,
+          "weapon.mg.handling.feed": 5
+        },
+        "footstep_records": 7,
+        "landing_records": 1,
+        "mapped_events": 45,
+        "played_layers": 49,
+        "played_records": 44,
+        "records": 52,
+        "timeline_records": 44
+      },
+      "limiter": {
+        "ceiling_db": -1.0,
+        "hard_cap_ok": true,
+        "pre_gain_db": 0.0,
+        "present": true,
+        "release": 0.100000001490116
+      },
+      "listener_attached": true,
+      "listener_updates": 1068,
+      "manifest_errors": [],
+      "manifest_path": "res://game/assets/ww1/audio/ww1_audio_manifest.json",
+      "missing_assets": [],
+      "peak": {
+        "bus": "Master",
+        "ceiling_db": -1.0,
+        "driver": "Dummy",
+        "mix_rate_hz": 44100.0,
+        "within_ceiling": true
+      },
+      "preload": {
+        "failures": [],
+        "loaded": 213,
+        "total": 213
+      },
+      "stats": {
+        "active_2d": 0,
+        "active_3d": 1,
+        "active_beds": 0,
+        "active_detail_emitters": 0,
+        "active_total": 1,
+        "assets_loaded": 213,
+        "bed_profile_sets": 0,
+        "delayed_events_played": 0,
+        "delayed_played": 0,
+        "delayed_scheduled": 0,
+        "detail_triggers": 0,
+        "dropped_cap": 0,
+        "dropped_cooldown": 0,
+        "dropped_far": 0,
+        "dropped_missing": 0,
+        "dropped_priority": 0,
+        "dropped_unknown": 0,
+        "layers_played": 49,
+        "manifest_loaded": true,
+        "occluded_routed": 0,
+        "occlusion_budget_denied": 0,
+        "occlusion_rays": 29,
+        "pending_delayed": 0,
+        "played_2d": 20,
+        "played_3d": 29,
+        "stolen": 0,
+        "stolen_ids": [],
+        "stopped_far": 0,
+        "whiz_missed": 0,
+        "whiz_played": 0
+      }
+    },
+    "audio_bolt": [
+      {
+        "cue": "bolt_handle",
+        "kind": "timeline",
+        "mappings": [
+          {
+            "event_id": "weapon.gew98.bolt.cycle",
+            "layers": [
+              {
+                "bus": "SFX.Foley",
+                "event_id": "weapon.gew98.bolt.cycle",
+                "mode": "3d",
+                "played": true,
+                "reason": ""
+              }
+            ],
+            "mechanical": false,
+            "played": true,
+            "reason": "",
+            "requested_kind": "direct"
+          }
+        ],
+        "played": true,
+        "reason": "",
+        "t": 3.2833,
+        "timeline_event": "bolt_cycle_start"
+      },
+      {
+        "cue": "bolt_unlock",
+        "kind": "timeline",
+        "mappings": [
+          {
+            "event_id": "weapon.gew98.bolt.cycle",
+            "layers": [
+              {
+                "bus": "SFX.Foley",
+                "event_id": "weapon.gew98.bolt.cycle",
+                "mode": "3d",
+                "played": true,
+                "reason": ""
+              }
+            ],
+            "mechanical": false,
+            "played": true,
+            "reason": "",
+            "requested_kind": "direct"
+          }
+        ],
+        "played": true,
+        "reason": "",
+        "t": 3.4333,
+        "timeline_event": "bolt_unlock"
+      },
+      {
+        "cue": "bolt_back",
+        "kind": "timeline",
+        "mappings": [
+          {
+            "event_id": "weapon.gew98.bolt.cycle",
+            "layers": [
+              {
+                "bus": "SFX.Foley",
+                "event_id": "weapon.gew98.bolt.cycle",
+                "mode": "3d",
+                "played": true,
+                "reason": ""
+              }
+            ],
+            "mechanical": false,
+            "played": true,
+            "reason": "",
+            "requested_kind": "direct"
+          }
+        ],
+        "played": true,
+        "reason": "",
+        "t": 3.6433,
+        "timeline_event": "bolt_back"
+      },
+      {
+        "cue": "casing_tinkle",
+        "kind": "timeline",
+        "mappings": [
+          {
+            "event_id": "impact.metal",
+            "layers": [
+              {
+                "bus": "SFX.Impacts",
+                "event_id": "impact.metal",
+                "mode": "2d",
+                "played": true,
+                "reason": ""
+              }
+            ],
+            "mechanical": false,
+            "played": true,
+            "reason": "",
+            "requested_kind": "direct"
+          }
+        ],
+        "played": true,
+        "reason": "",
+        "t": 3.6433,
+        "timeline_event": "casing_eject"
+      },
+      {
+        "cue": "bolt_forward",
+        "kind": "timeline",
+        "mappings": [
+          {
+            "event_id": "weapon.gew98.bolt.cycle",
+            "layers": [
+              {
+                "bus": "SFX.Foley",
+                "event_id": "weapon.gew98.bolt.cycle",
+                "mode": "3d",
+                "played": true,
+                "reason": ""
+              }
+            ],
+            "mechanical": false,
+            "played": true,
+            "reason": "",
+            "requested_kind": "direct"
+          }
+        ],
+        "played": true,
+        "reason": "",
+        "t": 3.8333,
+        "timeline_event": "bolt_forward"
+      },
+      {
+        "cue": "bolt_lock",
+        "kind": "timeline",
+        "mappings": [
+          {
+            "event_id": "weapon.gew98.bolt.cycle",
+            "layers": [
+              {
+                "bus": "SFX.Foley",
+                "event_id": "weapon.gew98.bolt.cycle",
+                "mode": "3d",
+                "played": true,
+                "reason": ""
+              }
+            ],
+            "mechanical": false,
+            "played": true,
+            "reason": "",
+            "requested_kind": "direct"
+          }
+        ],
+        "played": true,
+        "reason": "",
+        "t": 4.0033,
+        "timeline_event": "bolt_lock"
+      }
+    ],
+    "audio_dry_click": {
+      "cue": "dry_click",
+      "kind": "timeline",
+      "mappings": [
+        {
+          "event_id": "weapon.gew98.dry_fire",
+          "layers": [
+            {
+              "bus": "SFX.Foley",
+              "event_id": "weapon.gew98.dry_fire",
+              "mode": "3d",
+              "played": true,
+              "reason": ""
+            }
+          ],
+          "mechanical": false,
+          "played": true,
+          "reason": "",
+          "requested_kind": "direct"
+        }
+      ],
+      "played": true,
+      "reason": "",
+      "t": 0.0333,
+      "timeline_event": "dry_click"
+    },
+    "audio_fire": {
+      "cue": "rifle_shot",
+      "kind": "timeline",
+      "mappings": [
+        {
+          "event_id": "weapon.gew98.fire",
+          "layers": [
+            {
+              "bus": "SFX.Weapons",
+              "event_id": "weapon.gew98.fire.close",
+              "mode": "3d",
+              "played": true,
+              "reason": ""
+            },
+            {
+              "bus": "SFX.Weapons",
+              "event_id": "weapon.gew98.fire.tail",
+              "mode": "2d",
+              "played": true,
+              "reason": ""
+            },
+            {
+              "bus": "SFX.Foley",
+              "event_id": "weapon.gew98.bolt.cycle",
+              "mode": "3d",
+              "played": true,
+              "reason": ""
+            }
+          ],
+          "mechanical": true,
+          "played": true,
+          "reason": "",
+          "requested_kind": "logical"
+        }
+      ],
+      "played": true,
+      "reason": "",
+      "t": 0.9067,
+      "timeline_event": "shot_fired"
+    },
+    "audio_footsteps": {
+      "duckboard_count": 2,
+      "footsteps_triggered_counter": 6,
+      "mud_count": 4,
+      "records": [
+        {
+          "cue": "footstep_mud",
+          "kind": "footstep",
+          "mappings": [
+            {
+              "event_id": "footstep.mud.walk",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "footstep.mud.walk",
+                  "mode": "3d",
+                  "played": true,
+                  "reason": ""
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 0.3667,
+          "timeline_event": "footstep"
+        },
+        {
+          "cue": "footstep_mud",
+          "kind": "footstep",
+          "mappings": [
+            {
+              "event_id": "footstep.mud.walk",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "footstep.mud.walk",
+                  "mode": "3d",
+                  "played": true,
+                  "reason": ""
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 0.6833,
+          "timeline_event": "footstep"
+        },
+        {
+          "cue": "footstep_mud",
+          "kind": "footstep",
+          "mappings": [
+            {
+              "event_id": "footstep.mud.walk",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "footstep.mud.walk",
+                  "mode": "3d",
+                  "played": true,
+                  "reason": ""
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 1.0167,
+          "timeline_event": "footstep"
+        },
+        {
+          "cue": "footstep_mud",
+          "kind": "footstep",
+          "mappings": [
+            {
+              "event_id": "footstep.mud.walk",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "footstep.mud.walk",
+                  "mode": "3d",
+                  "played": true,
+                  "reason": ""
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 1.3333,
+          "timeline_event": "footstep"
+        },
+        {
+          "cue": "footstep_duckboard",
+          "kind": "footstep",
+          "mappings": [
+            {
+              "event_id": "footstep.duckboard.walk",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "footstep.duckboard.walk",
+                  "mode": "3d",
+                  "played": true,
+                  "reason": ""
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 1.6667,
+          "timeline_event": "footstep"
+        },
+        {
+          "cue": "footstep_duckboard",
+          "kind": "footstep",
+          "mappings": [
+            {
+              "event_id": "footstep.duckboard.walk",
+              "layers": [
+                {
+                  "bus": "SFX.Foley",
+                  "event_id": "footstep.duckboard.walk",
+                  "mode": "3d",
+                  "played": true,
+                  "reason": ""
+                }
+              ],
+              "mechanical": false,
+              "played": true,
+              "reason": "",
+              "requested_kind": "direct"
+            }
+          ],
+          "played": true,
+          "reason": "",
+          "t": 1.9833,
+          "timeline_event": "footstep"
+        }
+      ]
+    },
+    "audio_landing": {
+      "cue": "landing_impact",
+      "kind": "landing",
+      "mappings": [
+        {
+          "event_id": "impact.mud",
+          "layers": [
+            {
+              "bus": "SFX.Impacts",
+              "event_id": "impact.mud",
+              "mode": "2d",
+              "played": true,
+              "reason": ""
+            }
+          ],
+          "mechanical": false,
+          "played": true,
+          "reason": "",
+          "requested_kind": "direct"
+        },
+        {
+          "event_id": "gear.rattle.sprint",
+          "layers": [
+            {
+              "bus": "SFX.Foley",
+              "event_id": "gear.rattle.sprint",
+              "mode": "2d",
+              "played": true,
+              "reason": ""
+            }
+          ],
+          "mechanical": false,
+          "played": true,
+          "reason": "",
+          "requested_kind": "direct"
+        }
+      ],
+      "played": true,
+      "reason": "",
+      "t": 1.4167,
+      "timeline_event": "landing"
+    },
+    "audio_reload": [
+      {
+        "cue": "reload_handle",
+        "kind": "timeline",
+        "mappings": [
+          {
+            "event_id": "gear.leather.creak",
+            "layers": [
+              {
+                "bus": "SFX.Foley",
+                "event_id": "gear.leather.creak",
+                "mode": "2d",
+                "played": true,
+                "reason": ""
+              }
+            ],
+            "mechanical": false,
+            "played": true,
+            "reason": "",
+            "requested_kind": "direct"
+          }
+        ],
+        "played": true,
+        "reason": "",
+        "t": 5.5167,
+        "timeline_event": "reload_start"
+      },
+      {
+        "cue": "bolt_unlock",
+        "kind": "timeline",
+        "mappings": [
+          {
+            "event_id": "weapon.gew98.bolt.cycle",
+            "layers": [
+              {
+                "bus": "SFX.Foley",
+                "event_id": "weapon.gew98.bolt.cycle",
+                "mode": "3d",
+                "played": true,
+                "reason": ""
+              }
+            ],
+            "mechanical": false,
+            "played": true,
+            "reason": "",
+            "requested_kind": "direct"
+          }
+        ],
+        "played": true,
+        "reason": "",
+        "t": 5.6967,
+        "timeline_event": "bolt_unlock"
+      },
+      {
+        "cue": "bolt_back",
+        "kind": "timeline",
+        "mappings": [
+          {
+            "event_id": "weapon.gew98.bolt.cycle",
+            "layers": [
+              {
+                "bus": "SFX.Foley",
+                "event_id": "weapon.gew98.bolt.cycle",
+                "mode": "3d",
+                "played": true,
+                "reason": ""
+              }
+            ],
+            "mechanical": false,
+            "played": true,
+            "reason": "",
+            "requested_kind": "direct"
+          }
+        ],
+        "played": true,
+        "reason": "",
+        "t": 5.8767,
+        "timeline_event": "bolt_back"
+      },
+      {
+        "cue": "bolt_back",
+        "kind": "timeline",
+        "mappings": [
+          {
+            "event_id": "weapon.gew98.bolt.cycle",
+            "layers": [
+              {
+                "bus": "SFX.Foley",
+                "event_id": "weapon.gew98.bolt.cycle",
+                "mode": "3d",
+                "played": true,
+                "reason": ""
+              }
+            ],
+            "mechanical": false,
+            "played": true,
+            "reason": "",
+            "requested_kind": "direct"
+          }
+        ],
+        "played": true,
+        "reason": "",
+        "t": 5.8767,
+        "timeline_event": "bolt_open"
+      },
+      {
+        "cue": "clip_guide",
+        "kind": "timeline",
+        "mappings": [
+          {
+            "event_id": "gear.leather.creak",
+            "layers": [
+              {
+                "bus": "SFX.Foley",
+                "event_id": "gear.leather.creak",
+                "mode": "2d",
+                "played": true,
+                "reason": ""
+              }
+            ],
+            "mechanical": false,
+            "played": true,
+            "reason": "",
+            "requested_kind": "direct"
+          }
+        ],
+        "played": true,
+        "reason": "",
+        "t": 6.2167,
+        "timeline_event": "clip_guide"
+      },
+      {
+        "cue": "clip_insert",
+        "kind": "timeline",
+        "mappings": [
+          {
+            "event_id": "weapon.gew98.clip.insert",
+            "layers": [
+              {
+                "bus": "SFX.Foley",
+                "event_id": "weapon.gew98.clip.insert",
+                "mode": "3d",
+                "played": true,
+                "reason": ""
+              }
+            ],
+            "mechanical": false,
+            "played": true,
+            "reason": "",
+            "requested_kind": "direct"
+          }
+        ],
+        "played": true,
+        "reason": "",
+        "t": 6.5967,
+        "timeline_event": "clip_insert"
+      },
+      {
+        "cue": "round_push",
+        "kind": "timeline",
+        "mappings": [
+          {
+            "event_id": "weapon.mg.handling.feed",
+            "layers": [
+              {
+                "bus": "SFX.Foley",
+                "event_id": "weapon.mg.handling.feed",
+                "mode": "3d",
+                "played": true,
+                "reason": ""
+              }
+            ],
+            "mechanical": false,
+            "played": true,
+            "reason": "",
+            "requested_kind": "direct"
+          }
+        ],
+        "played": true,
+        "reason": "",
+        "t": 6.6847,
+        "timeline_event": "round_push"
+      },
+      {
+        "cue": "round_push",
+        "kind": "timeline",
+        "mappings": [
+          {
+            "event_id": "weapon.mg.handling.feed",
+            "layers": [
+              {
+                "bus": "SFX.Foley",
+                "event_id": "weapon.mg.handling.feed",
+                "mode": "3d",
+                "played": true,
+                "reason": ""
+              }
+            ],
+            "mechanical": false,
+            "played": true,
+            "reason": "",
+            "requested_kind": "direct"
+          }
+        ],
+        "played": true,
+        "reason": "",
+        "t": 6.7727,
+        "timeline_event": "round_push"
+      },
+      {
+        "cue": "round_push",
+        "kind": "timeline",
+        "mappings": [
+          {
+            "event_id": "weapon.mg.handling.feed",
+            "layers": [
+              {
+                "bus": "SFX.Foley",
+                "event_id": "weapon.mg.handling.feed",
+                "mode": "3d",
+                "played": true,
+                "reason": ""
+              }
+            ],
+            "mechanical": false,
+            "played": true,
+            "reason": "",
+            "requested_kind": "direct"
+          }
+        ],
+        "played": true,
+        "reason": "",
+        "t": 6.8607,
+        "timeline_event": "round_push"
+      },
+      {
+        "cue": "round_push",
+        "kind": "timeline",
+        "mappings": [
+          {
+            "event_id": "weapon.mg.handling.feed",
+            "layers": [
+              {
+                "bus": "SFX.Foley",
+                "event_id": "weapon.mg.handling.feed",
+                "mode": "3d",
+                "played": true,
+                "reason": ""
+              }
+            ],
+            "mechanical": false,
+            "played": true,
+            "reason": "",
+            "requested_kind": "direct"
+          }
+        ],
+        "played": true,
+        "reason": "",
+        "t": 6.9487,
+        "timeline_event": "round_push"
+      },
+      {
+        "cue": "round_push",
+        "kind": "timeline",
+        "mappings": [
+          {
+            "event_id": "weapon.mg.handling.feed",
+            "layers": [
+              {
+                "bus": "SFX.Foley",
+                "event_id": "weapon.mg.handling.feed",
+                "mode": "3d",
+                "played": true,
+                "reason": ""
+              }
+            ],
+            "mechanical": false,
+            "played": true,
+            "reason": "",
+            "requested_kind": "direct"
+          }
+        ],
+        "played": true,
+        "reason": "",
+        "t": 7.0367,
+        "timeline_event": "round_push"
+      },
+      {
+        "cue": "clip_eject",
+        "kind": "timeline",
+        "mappings": [
+          {
+            "event_id": "gear.rattle.sprint",
+            "layers": [
+              {
+                "bus": "SFX.Foley",
+                "event_id": "gear.rattle.sprint",
+                "mode": "2d",
+                "played": true,
+                "reason": ""
+              }
+            ],
+            "mechanical": false,
+            "played": true,
+            "reason": "",
+            "requested_kind": "direct"
+          }
+        ],
+        "played": true,
+        "reason": "",
+        "t": 7.3167,
+        "timeline_event": "clip_eject"
+      },
+      {
+        "cue": "bolt_forward",
+        "kind": "timeline",
+        "mappings": [
+          {
+            "event_id": "weapon.gew98.bolt.cycle",
+            "layers": [
+              {
+                "bus": "SFX.Foley",
+                "event_id": "weapon.gew98.bolt.cycle",
+                "mode": "3d",
+                "played": true,
+                "reason": ""
+              }
+            ],
+            "mechanical": false,
+            "played": true,
+            "reason": "",
+            "requested_kind": "direct"
+          }
+        ],
+        "played": true,
+        "reason": "",
+        "t": 7.5367,
+        "timeline_event": "bolt_forward"
+      },
+      {
+        "cue": "bolt_lock",
+        "kind": "timeline",
+        "mappings": [
+          {
+            "event_id": "weapon.gew98.bolt.cycle",
+            "layers": [
+              {
+                "bus": "SFX.Foley",
+                "event_id": "weapon.gew98.bolt.cycle",
+                "mode": "3d",
+                "played": true,
+                "reason": ""
+              }
+            ],
+            "mechanical": false,
+            "played": true,
+            "reason": "",
+            "requested_kind": "direct"
+          }
+        ],
+        "played": true,
+        "reason": "",
+        "t": 7.7567,
+        "timeline_event": "bolt_lock"
+      },
+      {
+        "cue": "reload_ready",
+        "kind": "timeline",
+        "mappings": [
+          {
+            "event_id": "gear.leather.creak",
+            "layers": [
+              {
+                "bus": "SFX.Foley",
+                "event_id": "gear.leather.creak",
+                "mode": "2d",
+                "played": true,
+                "reason": ""
+              }
+            ],
+            "mechanical": false,
+            "played": true,
+            "reason": "",
+            "requested_kind": "direct"
+          }
+        ],
+        "played": true,
+        "reason": "",
+        "t": 8.1367,
+        "timeline_event": "reload_ready"
+      }
+    ],
     "bolt_cycle": {
       "events": [
         {
@@ -551,8 +4480,488 @@
           "t": 4.0033
         }
       ],
+      "manipulation": {
+        "lock_contact": {
+          "active": true,
+          "bolt_handle_local": [
+            0.0561,
+            0.0234,
+            -0.135
+          ],
+          "bolt_phase": "lock",
+          "clip_contact_local": [
+            0.0,
+            0.058,
+            -0.082
+          ],
+          "clip_rounds_pushed": 0,
+          "clip_visible": false,
+          "contact_error_m": 0.012649,
+          "contact_kind": "bolt",
+          "contact_point_local": [
+            0.0561,
+            0.0234,
+            -0.135
+          ],
+          "finger_closed": 1.0,
+          "fresh_mag_visible": false,
+          "ik_error_l_m": 0.0,
+          "ik_error_r_m": 0.0,
+          "left_palm_fore_error_m": 0.01487,
+          "left_palm_local": [
+            -0.0077,
+            -0.0523,
+            -0.233
+          ],
+          "mag_contact_local": [
+            0.02,
+            -0.079,
+            -0.056
+          ],
+          "mag_drop_m": 0.0,
+          "mode": "bolt",
+          "phase": "lock",
+          "reload_phase": "",
+          "right_palm_grip_error_m": 0.217748,
+          "right_palm_local": [
+            0.0665,
+            0.0183,
+            -0.1402
+          ],
+          "right_palm_to_handle_m": 0.01265,
+          "right_wrist_grip_error_m": 0.220096,
+          "right_wrist_local": [
+            0.0718,
+            0.0177,
+            -0.0905
+          ],
+          "right_wrist_to_handle_m": 0.04754,
+          "sample": "lock_contact",
+          "target_wrist_local": [
+            0.0718,
+            0.0177,
+            -0.0905
+          ],
+          "timeline_state": "bolt_cycle",
+          "weights": {
+            "bolt": 1.0,
+            "grip": 0.0,
+            "relaxed": 0.0
+          }
+        },
+        "lock_end": {
+          "active": true,
+          "bolt_handle_local": [
+            0.06,
+            -0.0097,
+            -0.135
+          ],
+          "bolt_phase": "lock",
+          "clip_contact_local": [
+            0.0,
+            0.058,
+            -0.082
+          ],
+          "clip_rounds_pushed": 0,
+          "clip_visible": false,
+          "contact_error_m": 0.206098,
+          "contact_kind": "grip",
+          "contact_point_local": [
+            0.06,
+            -0.0097,
+            -0.135
+          ],
+          "finger_closed": 0.0,
+          "fresh_mag_visible": false,
+          "ik_error_l_m": 0.0,
+          "ik_error_r_m": 0.0,
+          "left_palm_fore_error_m": 0.01487,
+          "left_palm_local": [
+            -0.0077,
+            -0.0523,
+            -0.233
+          ],
+          "mag_contact_local": [
+            0.02,
+            -0.079,
+            -0.056
+          ],
+          "mag_drop_m": 0.0,
+          "mode": "bolt",
+          "phase": "lock",
+          "reload_phase": "",
+          "right_palm_grip_error_m": 0.014764,
+          "right_palm_local": [
+            0.0294,
+            -0.0438,
+            0.0659
+          ],
+          "right_palm_to_handle_m": 0.2061,
+          "right_wrist_grip_error_m": 0.001649,
+          "right_wrist_local": [
+            0.0348,
+            -0.0445,
+            0.1156
+          ],
+          "right_wrist_to_handle_m": 0.2543,
+          "sample": "lock_end",
+          "target_wrist_local": [
+            0.0348,
+            -0.0445,
+            0.1156
+          ],
+          "timeline_state": "bolt_cycle",
+          "weights": {
+            "bolt": 0.0,
+            "grip": 1.0,
+            "relaxed": 0.0
+          }
+        },
+        "post_cycle": {
+          "active": false,
+          "bolt_handle_local": [
+            0.06,
+            -0.0098,
+            -0.135
+          ],
+          "bolt_phase": "",
+          "clip_contact_local": [
+            0.0,
+            0.058,
+            -0.082
+          ],
+          "clip_rounds_pushed": 0,
+          "clip_visible": false,
+          "contact_error_m": 0.014866,
+          "contact_kind": "grip",
+          "contact_point_local": [
+            0.016,
+            -0.038,
+            0.064
+          ],
+          "finger_closed": 0.0,
+          "fresh_mag_visible": false,
+          "ik_error_l_m": 0.0,
+          "ik_error_r_m": 0.0,
+          "left_palm_fore_error_m": 0.01487,
+          "left_palm_local": [
+            -0.0077,
+            -0.0523,
+            -0.233
+          ],
+          "mag_contact_local": [
+            0.02,
+            -0.079,
+            -0.056
+          ],
+          "mag_drop_m": 0.0,
+          "mode": "grip",
+          "phase": "",
+          "reload_phase": "",
+          "right_palm_grip_error_m": 0.014866,
+          "right_palm_local": [
+            0.0291,
+            -0.0441,
+            0.0675
+          ],
+          "right_palm_to_handle_m": 0.20773,
+          "right_wrist_grip_error_m": 0.0,
+          "right_wrist_local": [
+            0.0345,
+            -0.0447,
+            0.1173
+          ],
+          "right_wrist_to_handle_m": 0.25593,
+          "sample": "post_cycle",
+          "target_wrist_local": [
+            0.0345,
+            -0.0447,
+            0.1173
+          ],
+          "timeline_state": "hip",
+          "weights": {
+            "bolt": 0.0,
+            "grip": 1.0,
+            "relaxed": 0.0
+          }
+        },
+        "pull_back_mid": {
+          "active": true,
+          "bolt_handle_local": [
+            0.0368,
+            0.0484,
+            -0.0854
+          ],
+          "bolt_phase": "pull_back",
+          "clip_contact_local": [
+            0.0,
+            0.058,
+            -0.082
+          ],
+          "clip_rounds_pushed": 0,
+          "clip_visible": false,
+          "contact_error_m": 0.012649,
+          "contact_kind": "bolt",
+          "contact_point_local": [
+            0.0368,
+            0.0484,
+            -0.0854
+          ],
+          "finger_closed": 1.0,
+          "fresh_mag_visible": false,
+          "ik_error_l_m": 0.0,
+          "ik_error_r_m": 0.0,
+          "left_palm_fore_error_m": 0.01487,
+          "left_palm_local": [
+            -0.0077,
+            -0.0523,
+            -0.233
+          ],
+          "mag_contact_local": [
+            0.02,
+            -0.079,
+            -0.056
+          ],
+          "mag_drop_m": 0.0,
+          "mode": "bolt",
+          "phase": "pull_back",
+          "reload_phase": "",
+          "right_palm_grip_error_m": 0.177466,
+          "right_palm_local": [
+            0.0472,
+            0.0433,
+            -0.0906
+          ],
+          "right_palm_to_handle_m": 0.01265,
+          "right_wrist_grip_error_m": 0.181602,
+          "right_wrist_local": [
+            0.0525,
+            0.0427,
+            -0.0409
+          ],
+          "right_wrist_to_handle_m": 0.04754,
+          "sample": "pull_back_mid",
+          "target_wrist_local": [
+            0.0525,
+            0.0427,
+            -0.0409
+          ],
+          "timeline_state": "bolt_cycle",
+          "weights": {
+            "bolt": 1.0,
+            "grip": 0.0,
+            "relaxed": 0.0
+          }
+        },
+        "push_forward_mid": {
+          "active": true,
+          "bolt_handle_local": [
+            0.0368,
+            0.0484,
+            -0.1003
+          ],
+          "bolt_phase": "push_forward",
+          "clip_contact_local": [
+            0.0,
+            0.058,
+            -0.082
+          ],
+          "clip_rounds_pushed": 0,
+          "clip_visible": false,
+          "contact_error_m": 0.012649,
+          "contact_kind": "bolt",
+          "contact_point_local": [
+            0.0368,
+            0.0484,
+            -0.1003
+          ],
+          "finger_closed": 1.0,
+          "fresh_mag_visible": false,
+          "ik_error_l_m": 0.0,
+          "ik_error_r_m": 0.0,
+          "left_palm_fore_error_m": 0.01487,
+          "left_palm_local": [
+            -0.0077,
+            -0.0523,
+            -0.233
+          ],
+          "mag_contact_local": [
+            0.02,
+            -0.079,
+            -0.056
+          ],
+          "mag_drop_m": 0.0,
+          "mode": "bolt",
+          "phase": "push_forward",
+          "reload_phase": "",
+          "right_palm_grip_error_m": 0.19054,
+          "right_palm_local": [
+            0.0472,
+            0.0433,
+            -0.1055
+          ],
+          "right_palm_to_handle_m": 0.01265,
+          "right_wrist_grip_error_m": 0.194669,
+          "right_wrist_local": [
+            0.0525,
+            0.0427,
+            -0.0558
+          ],
+          "right_wrist_to_handle_m": 0.04754,
+          "sample": "push_forward_mid",
+          "target_wrist_local": [
+            0.0525,
+            0.0427,
+            -0.0558
+          ],
+          "timeline_state": "bolt_cycle",
+          "weights": {
+            "bolt": 1.0,
+            "grip": 0.0,
+            "relaxed": 0.0
+          }
+        },
+        "unlock_closed": {
+          "active": true,
+          "bolt_handle_local": [
+            0.0386,
+            0.047,
+            -0.135
+          ],
+          "bolt_phase": "unlock",
+          "clip_contact_local": [
+            0.0,
+            0.058,
+            -0.082
+          ],
+          "clip_rounds_pushed": 0,
+          "clip_visible": false,
+          "contact_error_m": 0.012649,
+          "contact_kind": "bolt",
+          "contact_point_local": [
+            0.0386,
+            0.047,
+            -0.135
+          ],
+          "finger_closed": 1.0,
+          "fresh_mag_visible": false,
+          "ik_error_l_m": 0.0,
+          "ik_error_r_m": 0.0,
+          "left_palm_fore_error_m": 0.01487,
+          "left_palm_local": [
+            -0.0077,
+            -0.0523,
+            -0.233
+          ],
+          "mag_contact_local": [
+            0.02,
+            -0.079,
+            -0.056
+          ],
+          "mag_drop_m": 0.0,
+          "mode": "bolt",
+          "phase": "unlock",
+          "reload_phase": "",
+          "right_palm_grip_error_m": 0.22173,
+          "right_palm_local": [
+            0.0489,
+            0.0419,
+            -0.1402
+          ],
+          "right_palm_to_handle_m": 0.01265,
+          "right_wrist_grip_error_m": 0.225693,
+          "right_wrist_local": [
+            0.0543,
+            0.0413,
+            -0.0905
+          ],
+          "right_wrist_to_handle_m": 0.04754,
+          "sample": "unlock_closed",
+          "target_wrist_local": [
+            0.0543,
+            0.0413,
+            -0.0905
+          ],
+          "timeline_state": "bolt_cycle",
+          "weights": {
+            "bolt": 1.0,
+            "grip": 0.0,
+            "relaxed": 0.0
+          }
+        },
+        "unlock_early": {
+          "active": true,
+          "bolt_handle_local": [
+            0.0608,
+            -0.0015,
+            -0.135
+          ],
+          "bolt_phase": "unlock",
+          "clip_contact_local": [
+            0.0,
+            0.058,
+            -0.082
+          ],
+          "clip_rounds_pushed": 0,
+          "clip_visible": false,
+          "contact_error_m": 0.104042,
+          "contact_kind": "grip",
+          "contact_point_local": [
+            0.0608,
+            -0.0015,
+            -0.135
+          ],
+          "finger_closed": 0.3358,
+          "fresh_mag_visible": false,
+          "ik_error_l_m": 0.0,
+          "ik_error_r_m": 0.0,
+          "left_palm_fore_error_m": 0.01487,
+          "left_palm_local": [
+            -0.0077,
+            -0.0523,
+            -0.233
+          ],
+          "mag_contact_local": [
+            0.02,
+            -0.079,
+            -0.056
+          ],
+          "mag_drop_m": 0.0,
+          "mode": "bolt",
+          "phase": "unlock",
+          "reload_phase": "",
+          "right_palm_grip_error_m": 0.104749,
+          "right_palm_local": [
+            0.0497,
+            -0.0257,
+            -0.0344
+          ],
+          "right_palm_to_handle_m": 0.10404,
+          "right_wrist_grip_error_m": 0.105622,
+          "right_wrist_local": [
+            0.0551,
+            -0.0263,
+            0.0153
+          ],
+          "right_wrist_to_handle_m": 0.15244,
+          "sample": "unlock_early",
+          "target_wrist_local": [
+            0.0551,
+            -0.0263,
+            0.0153
+          ],
+          "timeline_state": "bolt_cycle",
+          "weights": {
+            "bolt": 0.3358,
+            "grip": 0.0,
+            "relaxed": 0.6642
+          }
+        }
+      },
+      "max_ik_error_m": 0.0,
       "max_lift_deg": 62.0,
       "max_travel_m": 0.085,
+      "max_weapon_pose_error_m": 0.0,
       "observed_frames": 44
     },
     "casing_lifecycle": {
@@ -729,7 +5138,487 @@
           "t": 8.1367
         }
       ],
+      "manipulation": {
+        "bolt_close_mid": {
+          "active": true,
+          "bolt_handle_local": [
+            0.0374,
+            0.048,
+            -0.135
+          ],
+          "bolt_phase": "bolt_close",
+          "clip_contact_local": [
+            0.0,
+            0.169,
+            -0.0327
+          ],
+          "clip_rounds_pushed": 0,
+          "clip_visible": false,
+          "contact_error_m": 0.012649,
+          "contact_kind": "bolt",
+          "contact_point_local": [
+            0.0374,
+            0.048,
+            -0.135
+          ],
+          "finger_closed": 1.0,
+          "fresh_mag_visible": false,
+          "ik_error_l_m": 0.0,
+          "ik_error_r_m": 0.0,
+          "left_palm_fore_error_m": 0.01487,
+          "left_palm_local": [
+            -0.0077,
+            -0.0523,
+            -0.233
+          ],
+          "mag_contact_local": [
+            0.02,
+            -0.079,
+            -0.056
+          ],
+          "mag_drop_m": 0.0,
+          "mode": "bolt",
+          "phase": "bolt_close",
+          "reload_phase": "bolt_close",
+          "right_palm_grip_error_m": 0.221906,
+          "right_palm_local": [
+            0.0477,
+            0.0429,
+            -0.1402
+          ],
+          "right_palm_to_handle_m": 0.01265,
+          "right_wrist_grip_error_m": 0.225963,
+          "right_wrist_local": [
+            0.0531,
+            0.0422,
+            -0.0905
+          ],
+          "right_wrist_to_handle_m": 0.04754,
+          "sample": "bolt_close_mid",
+          "target_wrist_local": [
+            0.0531,
+            0.0422,
+            -0.0905
+          ],
+          "timeline_state": "reload",
+          "weights": {
+            "bolt": 1.0,
+            "grip": 0.0,
+            "relaxed": 0.0
+          }
+        },
+        "clip_eject_early": {
+          "active": true,
+          "bolt_handle_local": [
+            0.0368,
+            0.0484,
+            -0.05
+          ],
+          "bolt_phase": "clip_eject",
+          "clip_contact_local": [
+            0.0,
+            0.0774,
+            -0.0783
+          ],
+          "clip_rounds_pushed": 5,
+          "clip_visible": true,
+          "contact_error_m": 0.015621,
+          "contact_kind": "clip",
+          "contact_point_local": [
+            0.0,
+            0.0774,
+            -0.0783
+          ],
+          "finger_closed": 1.0,
+          "fresh_mag_visible": false,
+          "ik_error_l_m": 0.0,
+          "ik_error_r_m": 0.0,
+          "left_palm_fore_error_m": 0.01487,
+          "left_palm_local": [
+            -0.0077,
+            -0.0523,
+            -0.233
+          ],
+          "mag_contact_local": [
+            0.02,
+            -0.079,
+            -0.056
+          ],
+          "mag_drop_m": 0.0,
+          "mode": "clip",
+          "phase": "clip_eject",
+          "reload_phase": "clip_eject",
+          "right_palm_grip_error_m": 0.187637,
+          "right_palm_local": [
+            0.0095,
+            0.0708,
+            -0.0888
+          ],
+          "right_palm_to_handle_m": 0.05244,
+          "right_wrist_grip_error_m": 0.208682,
+          "right_wrist_local": [
+            0.0195,
+            0.0882,
+            -0.043
+          ],
+          "right_wrist_to_handle_m": 0.04399,
+          "sample": "clip_eject_early",
+          "target_wrist_local": [
+            0.0195,
+            0.0882,
+            -0.043
+          ],
+          "timeline_state": "reload",
+          "weights": {
+            "bolt": 1.0,
+            "grip": 0.0,
+            "relaxed": 0.0
+          }
+        },
+        "clip_eject_late": {
+          "active": true,
+          "bolt_handle_local": [
+            0.0368,
+            0.0484,
+            -0.05
+          ],
+          "bolt_phase": "clip_eject",
+          "clip_contact_local": [
+            0.0,
+            0.1661,
+            -0.0342
+          ],
+          "clip_rounds_pushed": 5,
+          "clip_visible": true,
+          "contact_error_m": 0.00971,
+          "contact_kind": "bolt",
+          "contact_point_local": [
+            0.0368,
+            0.0484,
+            -0.05
+          ],
+          "finger_closed": 1.0,
+          "fresh_mag_visible": false,
+          "ik_error_l_m": 0.0,
+          "ik_error_r_m": 0.0,
+          "left_palm_fore_error_m": 0.01487,
+          "left_palm_local": [
+            -0.0077,
+            -0.0523,
+            -0.233
+          ],
+          "mag_contact_local": [
+            0.02,
+            -0.079,
+            -0.056
+          ],
+          "mag_drop_m": 0.0,
+          "mode": "bolt",
+          "phase": "clip_eject",
+          "reload_phase": "clip_eject",
+          "right_palm_grip_error_m": 0.152312,
+          "right_palm_local": [
+            0.0437,
+            0.0535,
+            -0.0545
+          ],
+          "right_palm_to_handle_m": 0.00971,
+          "right_wrist_grip_error_m": 0.158089,
+          "right_wrist_local": [
+            0.0496,
+            0.0545,
+            -0.0049
+          ],
+          "right_wrist_to_handle_m": 0.04727,
+          "sample": "clip_eject_late",
+          "target_wrist_local": [
+            0.0496,
+            0.0545,
+            -0.0049
+          ],
+          "timeline_state": "reload",
+          "weights": {
+            "bolt": 1.0,
+            "grip": 0.0,
+            "relaxed": 0.0
+          }
+        },
+        "clip_guide_mid": {
+          "active": true,
+          "bolt_handle_local": [
+            0.0368,
+            0.0484,
+            -0.05
+          ],
+          "bolt_phase": "clip_guide",
+          "clip_contact_local": [
+            0.0,
+            0.0944,
+            -0.0927
+          ],
+          "clip_rounds_pushed": 0,
+          "clip_visible": true,
+          "contact_error_m": 0.015621,
+          "contact_kind": "clip",
+          "contact_point_local": [
+            0.0,
+            0.0944,
+            -0.0927
+          ],
+          "finger_closed": 1.0,
+          "fresh_mag_visible": false,
+          "ik_error_l_m": 0.0,
+          "ik_error_r_m": 0.0,
+          "left_palm_fore_error_m": 0.01487,
+          "left_palm_local": [
+            -0.0077,
+            -0.0523,
+            -0.233
+          ],
+          "mag_contact_local": [
+            0.02,
+            -0.079,
+            -0.056
+          ],
+          "mag_drop_m": 0.0,
+          "mode": "clip",
+          "phase": "clip_guide",
+          "reload_phase": "clip_guide",
+          "right_palm_grip_error_m": 0.20929,
+          "right_palm_local": [
+            0.0095,
+            0.0877,
+            -0.1032
+          ],
+          "right_palm_to_handle_m": 0.07158,
+          "right_wrist_grip_error_m": 0.230602,
+          "right_wrist_local": [
+            0.0195,
+            0.1052,
+            -0.0574
+          ],
+          "right_wrist_to_handle_m": 0.05984,
+          "sample": "clip_guide_mid",
+          "target_wrist_local": [
+            0.0195,
+            0.1052,
+            -0.0574
+          ],
+          "timeline_state": "reload",
+          "weights": {
+            "bolt": 1.0,
+            "grip": 0.0,
+            "relaxed": 0.0
+          }
+        },
+        "clip_insert_mid": {
+          "active": true,
+          "bolt_handle_local": [
+            0.0368,
+            0.0484,
+            -0.05
+          ],
+          "bolt_phase": "clip_insert",
+          "clip_contact_local": [
+            0.0,
+            0.0548,
+            -0.082
+          ],
+          "clip_rounds_pushed": 0,
+          "clip_visible": true,
+          "contact_error_m": 0.015621,
+          "contact_kind": "clip",
+          "contact_point_local": [
+            0.0,
+            0.0548,
+            -0.082
+          ],
+          "finger_closed": 1.0,
+          "fresh_mag_visible": false,
+          "ik_error_l_m": 0.0,
+          "ik_error_r_m": 0.0,
+          "left_palm_fore_error_m": 0.01487,
+          "left_palm_local": [
+            -0.0077,
+            -0.0523,
+            -0.233
+          ],
+          "mag_contact_local": [
+            0.02,
+            -0.079,
+            -0.056
+          ],
+          "mag_drop_m": 0.0,
+          "mode": "clip",
+          "phase": "clip_insert",
+          "reload_phase": "clip_insert",
+          "right_palm_grip_error_m": 0.178704,
+          "right_palm_local": [
+            0.0095,
+            0.0481,
+            -0.0925
+          ],
+          "right_palm_to_handle_m": 0.05048,
+          "right_wrist_grip_error_m": 0.198088,
+          "right_wrist_local": [
+            0.0195,
+            0.0655,
+            -0.0467
+          ],
+          "right_wrist_to_handle_m": 0.02463,
+          "sample": "clip_insert_mid",
+          "target_wrist_local": [
+            0.0195,
+            0.0655,
+            -0.0467
+          ],
+          "timeline_state": "reload",
+          "weights": {
+            "bolt": 1.0,
+            "grip": 0.0,
+            "relaxed": 0.0
+          }
+        },
+        "ready_end": {
+          "active": false,
+          "bolt_handle_local": [
+            0.06,
+            -0.0098,
+            -0.135
+          ],
+          "bolt_phase": "ready",
+          "clip_contact_local": [
+            0.0,
+            0.169,
+            -0.0327
+          ],
+          "clip_rounds_pushed": 0,
+          "clip_visible": false,
+          "contact_error_m": 0.20773,
+          "contact_kind": "grip",
+          "contact_point_local": [
+            0.06,
+            -0.0098,
+            -0.135
+          ],
+          "finger_closed": 0.0,
+          "fresh_mag_visible": false,
+          "ik_error_l_m": 0.0,
+          "ik_error_r_m": 0.0,
+          "left_palm_fore_error_m": 0.01487,
+          "left_palm_local": [
+            -0.0077,
+            -0.0523,
+            -0.233
+          ],
+          "mag_contact_local": [
+            0.02,
+            -0.079,
+            -0.056
+          ],
+          "mag_drop_m": 0.0,
+          "mode": "bolt",
+          "phase": "ready",
+          "reload_phase": "ready",
+          "right_palm_grip_error_m": 0.014866,
+          "right_palm_local": [
+            0.0291,
+            -0.0441,
+            0.0675
+          ],
+          "right_palm_to_handle_m": 0.20773,
+          "right_wrist_grip_error_m": 0.0,
+          "right_wrist_local": [
+            0.0345,
+            -0.0447,
+            0.1173
+          ],
+          "right_wrist_to_handle_m": 0.25593,
+          "sample": "ready_end",
+          "target_wrist_local": [
+            0.0345,
+            -0.0447,
+            0.1173
+          ],
+          "timeline_state": "reload",
+          "weights": {
+            "bolt": 0.0,
+            "grip": 1.0,
+            "relaxed": 0.0
+          }
+        },
+        "round_push_mid": {
+          "active": true,
+          "bolt_handle_local": [
+            0.0368,
+            0.0484,
+            -0.05
+          ],
+          "bolt_phase": "round_push",
+          "clip_contact_local": [
+            0.0,
+            0.0487,
+            -0.082
+          ],
+          "clip_rounds_pushed": 2,
+          "clip_visible": true,
+          "contact_error_m": 0.01562,
+          "contact_kind": "clip",
+          "contact_point_local": [
+            0.0,
+            0.0397,
+            -0.082
+          ],
+          "finger_closed": 1.0,
+          "fresh_mag_visible": false,
+          "ik_error_l_m": 0.0,
+          "ik_error_r_m": 0.0,
+          "left_palm_fore_error_m": 0.01487,
+          "left_palm_local": [
+            -0.0077,
+            -0.0523,
+            -0.233
+          ],
+          "mag_contact_local": [
+            0.02,
+            -0.079,
+            -0.056
+          ],
+          "mag_drop_m": 0.0,
+          "mode": "clip",
+          "phase": "round_push",
+          "reload_phase": "round_push",
+          "right_palm_grip_error_m": 0.171941,
+          "right_palm_local": [
+            0.0095,
+            0.033,
+            -0.0925
+          ],
+          "right_palm_to_handle_m": 0.05276,
+          "right_wrist_grip_error_m": 0.190104,
+          "right_wrist_local": [
+            0.0195,
+            0.0504,
+            -0.0467
+          ],
+          "right_wrist_to_handle_m": 0.01779,
+          "sample": "round_push_mid",
+          "target_wrist_local": [
+            0.0195,
+            0.0504,
+            -0.0467
+          ],
+          "timeline_state": "reload",
+          "weights": {
+            "bolt": 1.0,
+            "grip": 0.0,
+            "relaxed": 0.0
+          }
+        }
+      },
       "max_clip_rounds_pushed": 5,
+      "max_ik_error_m": 0.0,
+      "max_left_palm_fore_error_m": 0.01487,
       "max_mag_drop_m": 0.0,
       "observed_frames": 158,
       "saw_clip": true
