@@ -3913,7 +3913,7 @@
     5.0,
     7.0
    ],
-   "capsule_radius_m": 0.4,
+   "capsule_radius_m": 0.3,
    "floor_snap_m": 0.35,
    "max_floor_angle_deg": 46.0
   }

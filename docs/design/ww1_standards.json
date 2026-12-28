@@ -589,6 +589,66 @@
     "paid_one_time_requires_user_approval": true,
     "new_runtime_dependencies_allowed": false
   },
+  "mission_zones": {
+    "zone_grace_m": 0.8,
+    "defense_hold_radius_m": {
+      "front_bay_1": 12.0,
+      "front_bay_2": 12.0,
+      "front_traverse": 10.0,
+      "front_strongpoint": 15.0
+    },
+    "assault_node_radius_m": {
+      "front_bay_1": 12.0,
+      "front_bay_2": 12.0,
+      "front_traverse": 10.0,
+      "front_dugout_position": 8.0,
+      "front_strongpoint": 15.0
+    },
+    "enemy_breach_radius_offset_m": 0.5,
+    "player_contest_radius_offset_m": 1.2,
+    "enemy_breach_seconds": 3.0,
+    "nml_corridor_own_margin_m": 8.0,
+    "nml_corridor_enemy_margin_m": 22.0,
+    "source": "game/data/ww1/sector_ancre_juniper.json (radius_m per node; both sides mirrored)"
+  },
+  "ambient_battle": {
+    "enabled": true,
+    "friendly_actors": 6,
+    "enemy_actors": 6,
+    "actor_lod_friendly": 1,
+    "actor_lod_enemy": 2,
+    "actor_hide_distance_m": 95.0,
+    "distant_tracer_pool": 16,
+    "distant_flash_pool": 16,
+    "distant_shell_interval_s": [
+      2.5,
+      5.2
+    ],
+    "distant_tracer_interval_s": [
+      0.22,
+      0.55
+    ],
+    "ambient_burst_gap_s": [
+      1.1,
+      2.6
+    ],
+    "ambient_shot_gap_s": [
+      0.18,
+      0.42
+    ],
+    "ambient_down_interval_s": [
+      16.0,
+      28.0
+    ],
+    "ambient_down_respawn_s": [
+      8.0,
+      14.0
+    ],
+    "damage_to_player": false,
+    "counts_as_mission_enemy": false,
+    "affects_objectives": false,
+    "affects_wave_or_probe_counts": false
+  },
   "vertical_slice": {
     "sector_id": "ancre_trois_tilleuls",
     "pocket_id": "juniper_trench",
@@ -687,8 +747,8 @@
     "gas_policy": "deferred from first slice; combat only with restrained casualty treatment",
     "spend_policy": "in-house $0 first; any paid one-time spend requires explicit approval",
     "art_direction": "overcast Somme dawn/mist/mud-rain, restrained post, validated at Gate 1",
-    "traversal": "0.4 m capsule, 0.35 m floor snap, 0.55 m step-up, 46 degree max floor angle, ladder/vault/climb assists, grounded jump 0.98 m apex (playtest 2026-12-28: reverses no-jump decision for low-obstacle traversal; trench walls still unjumpable)",
-    "movement_playtest_update": "2026-12-28 playtest feedback: grounded jump enabled (~0.98 m apex, clears low sandbag/parapet steps/debris but not 2.3 m trench walls), step-up raised to 0.55 m with kit collider support/blocking, sprint stamina raised to 180 (20 s sprint at 9/s, 18/s recovery, 1.0 s exhaust cooldown)",
+    "traversal": "0.30 m capsule, 0.35 m floor snap, 0.55 m step-up, 46 degree max floor angle, ladder/vault/climb assists, grounded jump 0.98 m apex, walk-off/fall-down ledge traversal with fall damage (playtest 2026-12-28 round 2: 0.30 m capsule + asymmetric wall-only ring collision so trench floors/tops stay walkable; trench walls still unclimbable)",
+    "movement_playtest_update": "2026-12-28 playtest round 1: grounded jump enabled (~0.98 m apex, clears low sandbag/parapet steps/debris but not 2.3 m trench walls), step-up raised to 0.55 m with kit collider support/blocking, sprint stamina raised to 180 (20 s sprint at 9/s, 18/s recovery, 1.0 s exhaust cooldown). Playtest round 2: capsule radius 0.30 m (diameter 0.60 m), asymmetric wall-only ring collision + ledge step-off/fall so trench floor/top movement is smooth and jumping/walking off the parapet into a trench works without a ladder; ladder descent lands on a standable support; fall safe height 1.8 m, then 14 damage/m capped at 60 and clamped to leave at least 1 health (falls injure but do not directly down/kill)",
     "tooling_policy": "free local tools install approved (Blender/MPFB2/CC0 downloads/CC0 probes)"
   },
   "movement": {
@@ -697,11 +757,17 @@
     "crouch_speed_m_s": 1.4,
     "sprint_speed_m_s": 4.2,
     "ads_speed_multiplier": 0.62,
-    "capsule_radius_m": 0.4,
-    "capsule_diameter_m": 0.8,
+    "capsule_radius_m": 0.3,
+    "capsule_diameter_m": 0.6,
     "floor_snap_m": 0.35,
     "max_floor_angle_deg": 46.0,
     "step_height_m": 0.55,
+    "upper_level_walkable": true,
+    "step_off_ledges_allowed": true,
+    "fall_safe_height_m": 1.8,
+    "fall_damage_per_m": 14.0,
+    "fall_damage_max": 60.0,
+    "fall_damage_min_health": 1.0,
     "stamina_limited_sprint": true,
     "max_stamina": 180.0,
     "sprint_drain_per_s": 9.0,

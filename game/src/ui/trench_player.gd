@@ -103,6 +103,9 @@ var _prev_jump_down: bool = false
 var kit_colliders: RefCounted = null
 var vertical_velocity: float = 0.0
 var grounded: bool = true
+var fall_peak_y: float = 0.0
+var last_fall_height: float = 0.0
+var last_fall_damage: float = 0.0
 var jump_buffer_timer: float = 0.0
 var coyote_timer: float = 0.0
 var _timeline_aim_input: bool = false
@@ -351,6 +354,9 @@ func teleport_to(feet: Vector3, p_yaw_deg: float) -> void:
 	_last_ground_y = feet.y
 	vertical_velocity = 0.0
 	grounded = true
+	fall_peak_y = feet.y
+	last_fall_height = 0.0
+	last_fall_damage = 0.0
 	jump_buffer_timer = 0.0
 	coyote_timer = 0.0
 	_prev_jump_down = false
@@ -428,6 +434,7 @@ func restore_from_snapshot(data: Dictionary) -> void:
 	teleport_to(spawn_world, spawn_yaw_deg)
 	vertical_velocity = float(data.get("vertical_velocity", 0.0))
 	grounded = bool(data.get("grounded", true))
+	fall_peak_y = float(data.get("fall_peak_y", spawn_world.y))
 	jump_buffer_timer = float(data.get("jump_buffer_timer", 0.0))
 	coyote_timer = float(data.get("coyote_timer", 0.0))
 	_prev_jump_down = false
@@ -489,6 +496,7 @@ func get_player_snapshot() -> Dictionary:
 		"footstep_accum": footstep_accum,
 		"vertical_velocity": vertical_velocity,
 		"grounded": grounded,
+		"fall_peak_y": fall_peak_y,
 		"jump_buffer_timer": jump_buffer_timer,
 		"coyote_timer": coyote_timer,
 		"movement": movement.snapshot(),
@@ -795,8 +803,11 @@ func request_traversal(kind: String, params: Dictionary, target_feet: Vector3) -
 		)
 		if lean.length() > 0.05:
 			lean = lean.normalized()
-			face_x = lean.x
-			face_z = lean.y
+			# Climbing up faces the outward-leaning ladder; descending faces
+			# back into the trench/ladder so the camera looks down the rungs.
+			var facing: Vector2 = lean if _traversal_up else -lean
+			face_x = facing.x
+			face_z = facing.y
 	if absf(face_x) + absf(face_z) < 0.01:
 		var flat: Vector2 = Vector2(target_feet.x - position.x, target_feet.z - position.z)
 		if kind == "ladder" and not _traversal_up:
@@ -942,6 +953,7 @@ func step(dt: float, virt_input: Dictionary = {}) -> Dictionary:
 			position = _traversal_target
 			_traversal_kind = ""
 			_traversal_ladder_blend = 0.0
+		fall_peak_y = position.y
 		movement.x = position.x
 		movement.z = position.z
 		_last_ground_y = position.y
@@ -962,30 +974,54 @@ func step(dt: float, virt_input: Dictionary = {}) -> Dictionary:
 		movement.x = position.x
 		movement.z = position.z
 		var landed_impact: float = 0.0
+		var landed_fall_height: float = 0.0
 		if grounded:
 			var support: float = _support_at(position.x, position.z, position.y, true)
-			if support < position.y - WW1MovementRules.STEP_HEIGHT_M:
+			var steep_drop: bool = (
+				field.slope_deg(position.x, position.z) > WW1TerrainField.MAX_FLOOR_ANGLE_DEG + 0.05
+				and support < position.y - 0.02
+			)
+			if support < position.y - WW1MovementRules.STEP_HEIGHT_M or steep_drop:
 				grounded = false
 				vertical_velocity = 0.0
+				fall_peak_y = position.y
 			else:
 				position.y = support
 				vertical_velocity = 0.0
+				fall_peak_y = position.y
+				_slide_on_steep_slope(delta)
 		else:
+			fall_peak_y = maxf(fall_peak_y, position.y)
 			vertical_velocity -= WW1MovementRules.JUMP_GRAVITY_MPS2 * delta
 			var next_y: float = position.y + vertical_velocity * delta
 			var support_air: float = _support_at(
 				position.x, position.z, maxf(position.y, next_y) + AIR_STEP_MARGIN_M, false
 			)
 			if vertical_velocity <= 0.0 and next_y <= support_air:
-				landed_impact = absf(vertical_velocity)
-				position.y = support_air
-				vertical_velocity = 0.0
-				grounded = true
+				var on_terrain_wall: bool = (
+					field.slope_deg(position.x, position.z) > WW1TerrainField.MAX_FLOOR_ANGLE_DEG + 0.05
+					and support_air <= field.ground_height(position.x, position.z) + 0.05
+				)
+				if on_terrain_wall:
+					# Trench wall faces are not landable: slide down the wall while
+					# falling so the eventual landing measures the full drop.
+					position.y = support_air
+					_drift_downhill_air(delta)
+					fall_peak_y = maxf(fall_peak_y, position.y)
+				else:
+					landed_impact = absf(vertical_velocity)
+					landed_fall_height = maxf(0.0, fall_peak_y - support_air)
+					position.y = support_air
+					vertical_velocity = 0.0
+					grounded = true
+					fall_peak_y = position.y
 			else:
 				position.y = next_y
 		if grounded:
 			_try_jump(false)
 		_last_ground_y = position.y
+		if landed_fall_height > 0.0:
+			_apply_fall_impact(landed_fall_height)
 		if landed_impact > LANDING_IMPACT_MIN:
 			landing_dip = MovementRules.landing_dip_impulse(landed_impact)
 			if rig != null:
@@ -1203,6 +1239,11 @@ func _sample_traversal(t: float, dur: float) -> Dictionary:
 			top = _traversal_start
 			base = _traversal_target
 	var behind: Vector3 = Vector3(sin(_traversal_face_yaw), 0.0, cos(_traversal_face_yaw)) * LADDER_BODY_OFFSET_M
+	if _traversal_has_ladder_hint:
+		var trench_side: Vector2 = Vector2(_traversal_base.x - _traversal_top.x, _traversal_base.z - _traversal_top.z)
+		if trench_side.length() > 0.001:
+			trench_side = trench_side.normalized() * LADDER_BODY_OFFSET_M
+			behind = Vector3(trench_side.x, 0.0, trench_side.y)
 	var entry: Vector3 = base + behind if _traversal_up else top + behind
 	var exit: Vector3 = top + behind if _traversal_up else base + behind
 	if _traversal_up and _traversal_start.distance_to(Vector3(base.x, _traversal_start.y, base.z)) <= 1.2:
@@ -1265,20 +1306,26 @@ func _support_at(x: float, z: float, feet_y: float, allow_step: bool) -> float:
 	return best
 
 
-func _can_occupy(x: float, z: float, current_y: float) -> bool:
+func _can_occupy(x: float, z: float, current_y: float, sliding: bool = false, ignore_kit: bool = false) -> bool:
 	if x < Rules.ARENA_MIN_X or x > Rules.ARENA_MAX_X or z < Rules.ARENA_MIN_Z or z > Rules.ARENA_MAX_Z:
 		return false
 	var g: float = field.ground_height(x, z)
 	var climb_cap: float = AIR_STEP_MARGIN_M if not grounded else WW1MovementRules.STEP_HEIGHT_M
-	if g - current_y > climb_cap + 0.0001:
+	if not sliding and g - current_y > climb_cap + 0.0001:
 		return false
-	if field.slope_deg(x, z) > WW1TerrainField.MAX_FLOOR_ANGLE_DEG + 0.05:
+	var is_drop: bool = g < current_y - 0.02
+	if not sliding and not is_drop and field.slope_deg(x, z) > WW1TerrainField.MAX_FLOOR_ANGLE_DEG + 0.05:
 		return false
-	if not field.capsule_standable(
-		x, z, WW1TerrainField.CAPSULE_RADIUS_M, WW1MovementRules.STEP_HEIGHT_M
+	# Asymmetric capsule wall test: a ring sample rising above step height blocks
+	# (trench wall/parapet), while overhanging a drop/ledge is allowed so the
+	# player can stand on the lip and step/fall off into the trench. Airborne
+	# movement only tests the centre so a falling player is not trapped by the
+	# wall behind them.
+	if grounded and not sliding and not field.capsule_clear_of_rise(
+		x, z, WW1TerrainField.CAPSULE_RADIUS_M, current_y, climb_cap
 	):
 		return false
-	if kit_colliders != null:
+	if kit_colliders != null and not ignore_kit:
 		var support: float = _support_at(x, z, current_y, grounded)
 		var capsule_h: float = MovementRules.capsule_height(crouch_blend)
 		var step_ignore_top: float = current_y + (
@@ -1297,18 +1344,108 @@ func _can_occupy(x: float, z: float, current_y: float) -> bool:
 	return true
 
 
+func _slide_on_steep_slope(delta: float) -> void:
+	if field == null or delta <= 0.0:
+		return
+	if field.slope_deg(position.x, position.z) <= WW1TerrainField.MAX_FLOOR_ANGLE_DEG + 0.05:
+		return
+	var n: Vector3 = field.normal_at(position.x, position.z)
+	var downhill := Vector2(n.x, n.z)
+	if downhill.length() < 0.001:
+		return
+	downhill = downhill.normalized()
+	var step_d: float = 3.2 * delta
+	var nx: float = position.x + downhill.x * step_d
+	var nz: float = position.z + downhill.y * step_d
+	if _can_occupy(nx, nz, position.y, true, true):
+		position.x = nx
+		position.z = nz
+		var sup: float = _support_at(position.x, position.z, position.y, true)
+		if sup <= position.y + WW1MovementRules.STEP_HEIGHT_M:
+			position.y = sup
+		movement.x = position.x
+		movement.z = position.z
+		fall_peak_y = position.y
+
+
+func _drift_downhill_air(delta: float) -> void:
+	if field == null or delta <= 0.0:
+		return
+	var n: Vector3 = field.normal_at(position.x, position.z)
+	var downhill := Vector2(n.x, n.z)
+	if downhill.length() < 0.001:
+		return
+	downhill = downhill.normalized()
+	var step_d: float = 3.0 * delta
+	for deg in [0.0, 15.0, -15.0, 30.0, -30.0]:
+		var a: float = deg_to_rad(deg)
+		var ca: float = cos(a)
+		var sa: float = sin(a)
+		var dx: float = downhill.x * ca - downhill.y * sa
+		var dz: float = downhill.x * sa + downhill.y * ca
+		var nx: float = position.x + dx * step_d
+		var nz: float = position.z + dz * step_d
+		if _can_occupy(nx, nz, position.y, true, true):
+			position.x = nx
+			position.z = nz
+			movement.x = position.x
+			movement.z = position.z
+			return
+
+
+func _apply_fall_impact(fall_height: float) -> void:
+	last_fall_height = fall_height
+	last_fall_damage = 0.0
+	if fall_height <= WW1MovementRules.FALL_SAFE_HEIGHT_M:
+		return
+	var dmg_v: Variant = WW1MovementRules.fall_damage(fall_height)
+	if typeof(dmg_v) == TYPE_DICTIONARY:
+		return
+	var raw: float = float(dmg_v)
+	if raw <= 0.0:
+		return
+	var cur: float = float(vitals.health)
+	var allowed: float = maxf(0.0, cur - WW1MovementRules.FALL_DAMAGE_MIN_HEALTH)
+	var applied: float = minf(raw, allowed)
+	if applied <= 0.0:
+		return
+	var res: Dictionary = take_damage(applied, "environment_fall")
+	if bool(res.get("applied", false)):
+		last_fall_damage = float(res.get("amount", applied))
+
+
 func _resolve_horizontal_move(old_x: float, old_z: float, new_x: float, new_z: float, current_y: float) -> Vector2:
+	var dx: float = new_x - old_x
+	var dz: float = new_z - old_z
+	var dist: float = sqrt(dx * dx + dz * dz)
+	if dist <= 0.00001:
+		return Vector2(old_x, old_z)
 	var extra_ok: bool = true
 	if interaction_check.is_valid():
 		extra_ok = bool(interaction_check.call(old_x, old_z, new_x, new_z))
-	if not extra_ok:
-		return Vector2(old_x, old_z)
-	if _can_occupy(new_x, new_z, current_y):
+	if extra_ok and _can_occupy(new_x, new_z, current_y):
 		return Vector2(new_x, new_z)
-	if _can_occupy(new_x, old_z, current_y):
-		return Vector2(new_x, old_z)
-	if _can_occupy(old_x, new_z, current_y):
-		return Vector2(old_x, new_z)
+	# Progressive angular wall glide around terrain doglegs/trench corners, but
+	# not around tall kit props (crates/barrels stay solid blocking obstacles).
+	var blocked_by_terrain: bool = not _can_occupy(new_x, new_z, current_y, false, true)
+	if extra_ok and blocked_by_terrain:
+		for deg in [18.0, -18.0, 32.0, -32.0, 48.0, -48.0, 64.0, -64.0, 80.0, -80.0, 90.0, -90.0]:
+			var a: float = deg_to_rad(deg)
+			var ca: float = cos(a)
+			var sa: float = sin(a)
+			var rx: float = (dx * ca - dz * sa)
+			var rz: float = (dx * sa + dz * ca)
+			var cx: float = old_x + rx
+			var cz: float = old_z + rz
+			if interaction_check.is_valid() and not bool(interaction_check.call(old_x, old_z, cx, cz)):
+				continue
+			if _can_occupy(cx, cz, current_y):
+				return Vector2(cx, cz)
+	if extra_ok:
+		if _can_occupy(new_x, old_z, current_y):
+			return Vector2(new_x, old_z)
+		if _can_occupy(old_x, new_z, current_y):
+			return Vector2(old_x, new_z)
 	return Vector2(old_x, old_z)
 
 
@@ -1351,4 +1488,6 @@ func hd_state() -> Dictionary:
 		"ladder_phase": _traversal_ladder_phase,
 		"grounded": grounded,
 		"vertical_velocity": vertical_velocity,
+		"fall_height_last": last_fall_height,
+		"fall_damage_last": last_fall_damage,
 	}

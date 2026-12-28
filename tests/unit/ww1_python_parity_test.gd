@@ -346,6 +346,10 @@ func test_movement_parity_static_and_scenarios() -> void:
 			bool(case["traversing"])
 		)
 		_assert_trace(actual, case["expected"], "speed")
+	for case_variant in (fixture.get("fall_damage_cases", []) as Array):
+		var case: Dictionary = case_variant as Dictionary
+		var actual_fall: Variant = WW1MovementRules.fall_damage(float(case["fall_height_m"]))
+		_assert_trace(actual_fall, case["expected"], "fall_damage:%s" % str(case["fall_height_m"]))
 	for case_variant in (fixture["error_cases"] as Array):
 		var case: Dictionary = case_variant as Dictionary
 		var kind: String = str(case["kind"])

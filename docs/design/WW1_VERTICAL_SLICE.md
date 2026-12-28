@@ -126,7 +126,8 @@ support runs (~600 m each), 8-12 communication trenches (60-150 m), 2-3 saps/
 listening posts, 3-4 MG posts/strongpoints, 8-12 dugout entrances, total 3-4 km
 trench. Geometry uses flat/compiled height pads + additive modular kit for the
 first slice (do not carve 1.8 m trenches into the old 16 m grid); validate
-movement/collision/cover with the 0.4 m capsule, 0.35 m floor snap and 46
+movement/collision/cover with the 0.30 m capsule (0.60 m diameter; playtest-2
+round 2), 0.35 m floor snap and 46
 degree floor angle. NavMesh/cover nodes follow trench splines.
 
 ## Look-Dev & Feel Lab (the first build)
@@ -256,7 +257,7 @@ Lab.
 | 9 | Gas & content rating | **Defer gas alarms/masks/warfare**; first slice is combat-only (barrage, wire, trenches, rifles/MGs/grenades/bayonet) with restrained casualty treatment |
 | 10 | Scope & spend | 2-mission slice; in-house `$0` first; any paid one-time spend requires separate explicit approval |
 | 11 | Art direction palette/post | Grounded realistic overcast Somme dawn/mist/mud-rain, restrained post; validate against reference at Gate 1 |
-| 12 | Trench traversal/capsule | 0.4 m capsule/0.35 m floor snap/0.55 m step-up/46 degree floor max + ladder/vault/climb assists + grounded ~0.98 m jump; heavy-simulation stamina tuned to 180 max / 9 per s drain / 18 per s recovery / 1.0 s cooldown from 2026-12-28 playtest feedback |
+| 12 | Trench traversal/capsule | 0.30 m capsule (0.60 m diameter; playtest-2 round 2) / 0.35 m floor snap / 0.55 m step-up / 46 degree floor max + asymmetric wall-only ring, ledge step-off/fall (safe 1.8 m, 14 dmg/m, cap 60, min health 1), angular terrain wall glide, smooth bidirectional ladder/vault/climb assists + grounded ~0.98 m jump; expanded hold/objective zones (fire bays 12 m / traverse 10 m / strongpoint 15 m); heavy-simulation stamina tuned to 180 max / 9 per s drain / 18 per s recovery / 1.0 s cooldown from 2026-12-28 playtest feedback |
 
 Playtest revision (2026-12-28): user feedback reversed the Gate 0 "no
 decorative jump" decision for playtest traversal — a grounded jump is enabled

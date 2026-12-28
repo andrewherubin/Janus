@@ -397,7 +397,7 @@ func _run() -> void:
 	var strong_obj: Dictionary = objectives[4] as Dictionary
 	var strong_entry: Dictionary = _find_cache(m, str(strong_obj["target_id"]))
 	var strong_pos: Vector3 = strong_entry["pos_world"] as Vector3
-	var out_sp: Vector2 = Vector2(strong_pos.x + 10.5, strong_pos.z)
+	var out_sp: Vector2 = Vector2(strong_pos.x + 17.2, strong_pos.z)
 	player.teleport_to(Vector3(out_sp.x, field.ground_height(out_sp.x, out_sp.y), out_sp.y), 0.0)
 	player.look_at_world_point(strong_pos + Vector3(0.6, 1.5, -2.4))
 	_step(m, 0.4)

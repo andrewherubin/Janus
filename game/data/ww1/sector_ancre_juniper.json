@@ -21,7 +21,7 @@
       "kind": "front_line",
       "pos": [0, 90],
       "yaw": 180,
-      "radius_m": 4,
+      "radius_m": 7,
       "defenders": 0,
       "clear_seconds": 0,
       "capture_seconds": 0
@@ -33,7 +33,7 @@
       "kind": "front_line",
       "pos": [0, -90],
       "yaw": 0,
-      "radius_m": 4,
+      "radius_m": 7,
       "defenders": 0,
       "clear_seconds": 0,
       "capture_seconds": 0
@@ -45,7 +45,7 @@
       "kind": "rear_staging",
       "pos": [0, 130],
       "yaw": 180,
-      "radius_m": 3,
+      "radius_m": 5,
       "defenders": 0,
       "clear_seconds": 0,
       "capture_seconds": 0
@@ -57,7 +57,7 @@
       "kind": "rear_staging",
       "pos": [0, -130],
       "yaw": 0,
-      "radius_m": 3,
+      "radius_m": 5,
       "defenders": 0,
       "clear_seconds": 0,
       "capture_seconds": 0
@@ -69,7 +69,7 @@
       "kind": "support_trench",
       "pos": [0, 112],
       "yaw": 180,
-      "radius_m": 4,
+      "radius_m": 6,
       "defenders": 0,
       "clear_seconds": 0,
       "capture_seconds": 0
@@ -81,7 +81,7 @@
       "kind": "support_trench",
       "pos": [0, -112],
       "yaw": 0,
-      "radius_m": 4,
+      "radius_m": 6,
       "defenders": 0,
       "clear_seconds": 0,
       "capture_seconds": 0
@@ -93,7 +93,7 @@
       "kind": "fire_bay",
       "pos": [28, 90],
       "yaw": 180,
-      "radius_m": 5,
+      "radius_m": 12,
       "defenders": 3,
       "clear_seconds": 30,
       "capture_seconds": 0
@@ -105,7 +105,7 @@
       "kind": "fire_bay",
       "pos": [-28, -90],
       "yaw": 0,
-      "radius_m": 5,
+      "radius_m": 12,
       "defenders": 3,
       "clear_seconds": 30,
       "capture_seconds": 0
@@ -117,7 +117,7 @@
       "kind": "fire_bay",
       "pos": [-18, 90],
       "yaw": 180,
-      "radius_m": 5,
+      "radius_m": 12,
       "defenders": 3,
       "clear_seconds": 32,
       "capture_seconds": 0
@@ -129,7 +129,7 @@
       "kind": "fire_bay",
       "pos": [18, -90],
       "yaw": 0,
-      "radius_m": 5,
+      "radius_m": 12,
       "defenders": 3,
       "clear_seconds": 32,
       "capture_seconds": 0
@@ -141,7 +141,7 @@
       "kind": "traverse",
       "pos": [6, 88],
       "yaw": 180,
-      "radius_m": 4,
+      "radius_m": 10,
       "defenders": 2,
       "clear_seconds": 24,
       "capture_seconds": 0
@@ -153,7 +153,7 @@
       "kind": "traverse",
       "pos": [-6, -88],
       "yaw": 0,
-      "radius_m": 4,
+      "radius_m": 10,
       "defenders": 2,
       "clear_seconds": 24,
       "capture_seconds": 0
@@ -165,7 +165,7 @@
       "kind": "dugout",
       "pos": [42, 84],
       "yaw": 180,
-      "radius_m": 4,
+      "radius_m": 8,
       "defenders": 1,
       "clear_seconds": 0,
       "capture_seconds": 0
@@ -177,7 +177,7 @@
       "kind": "dugout",
       "pos": [-42, -84],
       "yaw": 0,
-      "radius_m": 4,
+      "radius_m": 8,
       "defenders": 1,
       "clear_seconds": 0,
       "capture_seconds": 0
@@ -189,7 +189,7 @@
       "kind": "strongpoint",
       "pos": [60, 96],
       "yaw": 180,
-      "radius_m": 7,
+      "radius_m": 15,
       "defenders": 6,
       "clear_seconds": 38,
       "capture_seconds": 12
@@ -201,7 +201,7 @@
       "kind": "strongpoint",
       "pos": [-60, -96],
       "yaw": 0,
-      "radius_m": 7,
+      "radius_m": 15,
       "defenders": 6,
       "clear_seconds": 38,
       "capture_seconds": 12
@@ -213,7 +213,7 @@
       "kind": "listening_post",
       "pos": [-50, 72],
       "yaw": 180,
-      "radius_m": 4,
+      "radius_m": 7,
       "defenders": 2,
       "clear_seconds": 0,
       "capture_seconds": 0
@@ -225,7 +225,7 @@
       "kind": "listening_post",
       "pos": [50, -72],
       "yaw": 0,
-      "radius_m": 4,
+      "radius_m": 7,
       "defenders": 2,
       "clear_seconds": 0,
       "capture_seconds": 0

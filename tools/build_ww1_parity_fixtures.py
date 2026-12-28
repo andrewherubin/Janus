@@ -940,6 +940,10 @@ def build_movement_fixture() -> Dict[str, Any]:
         "classification_cases": classify_cases,
         "plan_cases": plan_cases,
         "speed_cases": speed_cases,
+        "fall_damage_cases": [
+            {"fall_height_m": h, "expected": round_deep(movement.fall_damage(h))}
+            for h in (0.0, 0.9, 1.8, 1.8001, 2.4, 2.9, 4.0, 8.0)
+        ],
         "scenarios": scenarios,
         "error_cases": _movement_error_cases(),
     }

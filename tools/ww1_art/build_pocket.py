@@ -322,7 +322,7 @@ def build_all(out_dir: Path, preview_dir: Optional[Path] = None, with_kit: bool 
             "standards": {
                 "bay_depth_m_range": [2.1, 2.5], "floor_width_m_range": [1.1, 1.3],
                 "fire_step_max_m": 0.34, "traverse_interval_m_range": [5.0, 7.0],
-                "capsule_radius_m": 0.4, "floor_snap_m": 0.35, "max_floor_angle_deg": 46.0,
+                "capsule_radius_m": 0.3, "floor_snap_m": 0.35, "max_floor_angle_deg": 46.0,
             },
         },
         "craters": {
