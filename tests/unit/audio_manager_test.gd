@@ -145,8 +145,9 @@ func test_dynamic_music_state_transitions_and_immediate_gain_settle():
 	AudioManager.set_music_state("menu", true)
 	assert_eq(AudioManager.get_music_state(), "menu")
 	var menu_targets: Dictionary = AudioManager.get_music_targets()
-	assert_greater(float(menu_targets.get("drone", 0.0)), 0.0)
+	assert_in_delta(float(menu_targets.get("drone", 1.0)), 0.0, 0.0001)
 	assert_in_delta(float(menu_targets.get("percussion", 1.0)), 0.0, 0.0001)
+	assert_in_delta(float(menu_targets.get("tension", 1.0)), 0.0, 0.0001)
 	assert_eq(AudioManager.get_music_gains(), menu_targets)
 
 	AudioManager.set_music_state("combat", false)
@@ -207,6 +208,8 @@ func test_ambient_bed_layers_follow_weather_state_and_stop_cleanly():
 func test_menu_and_result_transitions_play_correct_stings():
 	AudioManager.enter_menu()
 	assert_eq(AudioManager.get_music_state(), "menu")
+	for layer in AudioRules.MUSIC_LAYERS.keys():
+		assert_in_delta(float(AudioManager.get_music_targets()[layer]), 0.0, 0.0001, "menus are silent (no drone hum)")
 	assert_eq(AudioManager.play_counts.get("music_extract_sting", 0), 0)
 	for layer in AudioRules.AMBIENT_LAYERS.keys():
 		assert_in_delta(float(AudioManager.get_ambient_targets()[layer]), 0.0, 0.0001)

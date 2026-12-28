@@ -69,7 +69,7 @@ const AMBIENT_LAYER_DB := {
 }
 const MUSIC_STATE_GAINS := {
 	"silent": {"drone": 0.0, "percussion": 0.0, "tension": 0.0},
-	"menu": {"drone": 0.55, "percussion": 0.0, "tension": 0.0},
+	"menu": {"drone": 0.0, "percussion": 0.0, "tension": 0.0},
 	"briefing": {"drone": 0.55, "percussion": 0.0, "tension": 0.0},
 	"travel": {"drone": 0.45, "percussion": 0.18, "tension": 0.04},
 	"combat": {"drone": 0.55, "percussion": 0.6, "tension": 0.55},
