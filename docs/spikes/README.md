@@ -72,3 +72,36 @@ canonical design and roadmap are authoritative for implementation.
   active data/UI, compiled pocket world, trench mission solo runtime and the
   generic multi-era mission flow are implemented and tested, while WW1 co-op
   replication, manual QA and Gates 1-5 sign-off remain pending.
+
+## Selective Rendering & Performance Spike (2026-12-28)
+
+A follow-up performance/selective-rendering spike measured the live WW1 trench
+runtime (spawn/trench, NML ambient battle, barrage, strongpoint combat, ruins,
+defense wave, both sides) on the reference GTX 1070 Ti at 1920x1080 High, and
+prototyped culling/chunking/scaling options in isolated probes (no production
+runtime changes committed). Report: [`SELECTIVE_RENDERING_PERF.md`](SELECTIVE_RENDERING_PERF.md);
+measured JSON: [`data/selective_rendering_perf_results.json`](data/selective_rendering_perf_results.json);
+probe: `lookdev/perf_spike/trench_selective_perf_probe.gd`; optional runner +
+tests: `tools/perf_spike/run_selective_perf.py`, `game/tests/unit/tools/test_selective_perf_spike.py`.
+
+Headline findings: render-only GPU is 6.2-8.7 ms at 1080p with ~6 ms headroom,
+while the contended CPU `advance()` loop is the real constraint (dominated by
+uncached ladder landing/slope math in `_update_interaction`, 8-actor enemy IK
+overlay, and per-frame HUD refresh). Sun shadows (project still 4096/filter 3
+vs standards High 2048/filter 2) cost 2.3-4.8 ms and aligning to High recovers
+1.1-2.0 ms; the un-chunked 109k-tri corridor strip costs 2.4-3.5 ms in trench
+views; the 40 whole-map kit MultiMeshes are 52% of NML draws/62% of primitives
+(spatial chunking cuts primitives 43-53% / 0.3-0.8 ms); 128 per-slot-material
+puffs add 135 draws (shared/MultiMesh -> 1-2 draws) and 8 Omni muzzle lights
+cost ~0.87 ms (cap to <=2); tracers/128 projectiles are cheap with pooled
+shared meshes/MultiMesh and pure-array projectile simulation (0.016 ms/256).
+Scaling 12 -> 60 ambient actors adds ~3.7 ms CPU production vs +1.3 ms tiered
+prototype and only ~0.2 ms GPU; runtime tiers (near full <=28 m, LOD2/10-15 Hz
+mid <=70 m, hidden/impostor far/uniform 95 m, <=12 full-rate, IK overlay <=4
+@20 Hz) plus array/multi-mesh projectile visuals keep the +20-40 NPC and
+projectile directions inside budgets. Occlusion culling works at runtime with
+project setting enabled (14-20% draws culled by a synthetic wall) but needs
+authored occluders + chunked tight AABBs; UI world-plate backdrop costs 2.2 s
+one-time / 542 ms peak hitch / 75.7 MB retained texture for 9 plates, so keep
+capture-once, prewarm during Loading, and capture any future 3D showroom once
+to a cached texture rather than a live menu viewport.
