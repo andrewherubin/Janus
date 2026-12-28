@@ -5,7 +5,7 @@ extends Node3D
 ## materials are created once during setup; spawn_* only re-arms pooled nodes.
 
 const TRACER_POOL := 24
-const PUFF_POOL := 36
+const PUFF_POOL := 128
 const FLASH_POOL := 8
 const TRACER_LIFE_S := 0.075
 const FLASH_LIFE_S := 0.065
@@ -19,7 +19,8 @@ var _flash_cursor: int = 0
 var _tracer_mat: StandardMaterial3D
 var _flash_mat: StandardMaterial3D
 var _tracer_mesh: CylinderMesh
-var _puff_mesh: SphereMesh
+var _puff_mesh: QuadMesh
+var _puff_tex: ImageTexture
 var _flash_mesh: SphereMesh
 var spawned_total: int = 0
 
@@ -30,8 +31,8 @@ func setup() -> void:
 	_tracer_mat.albedo_color = Color(1.0, 0.86, 0.55, 1.0)
 	_tracer_mat.disable_receive_shadows = true
 	_tracer_mesh = CylinderMesh.new()
-	_tracer_mesh.top_radius = 0.014
-	_tracer_mesh.bottom_radius = 0.018
+	_tracer_mesh.top_radius = 0.006
+	_tracer_mesh.bottom_radius = 0.009
 	_tracer_mesh.height = 1.0
 	_tracer_mesh.radial_segments = 4
 	_tracer_mesh.rings = 0
@@ -47,11 +48,14 @@ func setup() -> void:
 
 	_flash_mat = StandardMaterial3D.new()
 	_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_flash_mat.albedo_color = Color(1.0, 0.82, 0.50, 1.0)
+	_flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_flash_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_flash_mat.albedo_color = Color(1.0, 0.80, 0.46, 0.80)
 	_flash_mat.disable_receive_shadows = true
+	_flash_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	_flash_mesh = SphereMesh.new()
-	_flash_mesh.radius = 0.18
-	_flash_mesh.height = 0.36
+	_flash_mesh.radius = 0.10
+	_flash_mesh.height = 0.20
 	_flash_mesh.radial_segments = 6
 	_flash_mesh.rings = 3
 	for i in range(FLASH_POOL):
@@ -73,11 +77,9 @@ func setup() -> void:
 		add_child(light)
 		_flashes.append({"mesh": fm, "light": light, "active": false, "t": 0.0, "life": FLASH_LIFE_S})
 
-	_puff_mesh = SphereMesh.new()
-	_puff_mesh.radius = 0.5
-	_puff_mesh.height = 1.0
-	_puff_mesh.radial_segments = 8
-	_puff_mesh.rings = 4
+	_puff_tex = _build_puff_texture()
+	_puff_mesh = QuadMesh.new()
+	_puff_mesh.size = Vector2(1.0, 1.0)
 	for i in range(PUFF_POOL):
 		var pm: MeshInstance3D = MeshInstance3D.new()
 		pm.name = "Puff_%d" % i
@@ -85,12 +87,12 @@ func setup() -> void:
 		pm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		pm.visible = false
 		var mat: StandardMaterial3D = StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_texture = _puff_tex
 		mat.albedo_color = Color(0.42, 0.38, 0.32, 0.0)
-		mat.roughness = 1.0
-		mat.metallic = 0.0
-		mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mat.billboard_keep_scale = true
 		mat.disable_receive_shadows = true
 		pm.material_override = mat
 		add_child(pm)
@@ -99,6 +101,26 @@ func setup() -> void:
 			"pos": Vector3.ZERO, "vel": Vector3.ZERO, "s0": 0.2, "s1": 1.0,
 			"color": Color(0.42, 0.38, 0.32), "alpha": 0.55,
 		})
+
+
+func _build_puff_texture() -> ImageTexture:
+	var size: int = 64
+	var img: Image = Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var half: float = float(size - 1) * 0.5
+	for y in range(size):
+		for x in range(size):
+			var px: float = (float(x) - half) / half
+			var py: float = (float(y) - half) / half
+			var r: float = sqrt(px * px + py * py)
+			if r >= 1.0:
+				img.set_pixel(x, y, Color(1.0, 1.0, 1.0, 0.0))
+				continue
+			var fade: float = pow(clampf(1.0 - r, 0.0, 1.0), 0.65)
+			var grain: float = 0.82 + 0.12 * sin(float(x) * 0.55 + float(y) * 0.21) + 0.06 * sin(float(x) * 0.19 - float(y) * 0.47)
+			var a: float = clampf(fade * grain, 0.0, 1.0)
+			img.set_pixel(x, y, Color(1.0, 1.0, 1.0, a))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 
 func _orient_tracer(node: MeshInstance3D, from: Vector3, to: Vector3) -> void:
@@ -138,13 +160,26 @@ func spawn_muzzle(pos: Vector3, scale_factor: float = 1.0) -> void:
 	var mesh: MeshInstance3D = entry["mesh"] as MeshInstance3D
 	var light: OmniLight3D = entry["light"] as OmniLight3D
 	mesh.position = pos
-	mesh.scale = Vector3.ONE * maxf(0.35, scale_factor)
+	mesh.scale = Vector3.ONE * maxf(0.35, scale_factor) * 0.62
 	mesh.visible = true
 	light.position = pos + Vector3(0.0, 0.05, 0.0)
-	light.light_energy = 2.8 * maxf(0.4, scale_factor)
-	light.omni_range = 7.0 * maxf(0.6, scale_factor)
+	light.light_energy = 1.5 * maxf(0.4, scale_factor)
+	light.omni_range = 5.5 * maxf(0.6, scale_factor)
 	light.visible = true
 	spawned_total += 1
+
+
+func spawn_gun_smoke(pos: Vector3, dir: Vector3, strength: float = 1.0) -> void:
+	var d: Vector3 = dir.normalized() if dir.length() > 0.001 else Vector3(0.0, 0.0, -1.0)
+	var base: Vector3 = pos + d * 0.07
+	spawn_puff(
+		base, Color(0.56, 0.54, 0.49), 0.022 * strength, 0.13 * strength, 0.46,
+		d * 0.85 + Vector3(0.0, 0.24, 0.0), 0.26
+	)
+	spawn_puff(
+		base + d * 0.06 + Vector3(0.0, 0.012, 0.0), Color(0.46, 0.44, 0.39),
+		0.030 * strength, 0.19 * strength, 0.66, d * 0.65 + Vector3(0.0, 0.38, 0.0), 0.19
+	)
 
 
 func spawn_puff(
@@ -177,13 +212,13 @@ func spawn_puff(
 
 
 func spawn_impact(pos: Vector3, kind: String = "mud") -> void:
-	var color: Color = Color(0.36, 0.31, 0.24)
+	var color: Color = Color(0.44, 0.39, 0.31)
 	if kind == "stone" or kind == "rubble":
-		color = Color(0.48, 0.46, 0.42)
+		color = Color(0.56, 0.54, 0.49)
 	elif kind == "wood":
-		color = Color(0.38, 0.29, 0.19)
+		color = Color(0.46, 0.36, 0.25)
 	elif kind == "water":
-		color = Color(0.62, 0.66, 0.66)
+		color = Color(0.68, 0.72, 0.72)
 	spawn_puff(pos + Vector3(0.0, 0.08, 0.0), color, 0.12, 0.55, 0.55, Vector3(0.0, 0.75, 0.0), 0.52)
 	spawn_puff(pos + Vector3(0.05, 0.15, -0.03), color.lightened(0.12), 0.08, 0.36, 0.42, Vector3(0.1, 0.55, 0.08), 0.34)
 
@@ -196,14 +231,14 @@ func spawn_explosion(pos: Vector3, scale_factor: float = 1.0) -> void:
 		var off: Vector3 = Vector3(cos(ang), 0.0, sin(ang)) * (0.45 * s + 0.15 * float(i % 2))
 		spawn_puff(
 			pos + Vector3(0.0, 0.35 * s, 0.0) + off,
-			Color(0.30, 0.27, 0.23) if i % 2 == 0 else Color(0.42, 0.36, 0.28),
+			Color(0.34, 0.32, 0.28) if i % 2 == 0 else Color(0.45, 0.40, 0.33),
 			0.35 * s,
 			2.1 * s + 0.5 * float(i % 2),
 			1.25 + 0.25 * float(i),
 			Vector3(off.x * 0.6, 1.5 * s + 0.35 * float(i), off.z * 0.6),
-			0.62
+			0.66
 		)
-	spawn_puff(pos + Vector3(0.0, 0.2, 0.0), Color(0.24, 0.21, 0.18), 0.3 * s, 1.5 * s, 0.9, Vector3(0.0, 0.9, 0.0), 0.5)
+	spawn_puff(pos + Vector3(0.0, 0.2, 0.0), Color(0.29, 0.27, 0.24), 0.3 * s, 1.5 * s, 0.9, Vector3(0.0, 0.9, 0.0), 0.55)
 
 
 func spawn_artillery_impact(pos: Vector3) -> void:
@@ -212,12 +247,12 @@ func spawn_artillery_impact(pos: Vector3) -> void:
 		var off: Vector3 = Vector3(float(i - 1) * 0.7, 0.0, float((i + 1) % 2) * 0.45)
 		spawn_puff(
 			pos + off + Vector3(0.0, 0.4, 0.0),
-			Color(0.27, 0.25, 0.22).lightened(0.06 * float(i)),
+			Color(0.34, 0.32, 0.28).lightened(0.06 * float(i)),
 			0.5,
-			2.8 + 0.6 * float(i),
+			3.1 + 0.6 * float(i),
 			2.2 + 0.4 * float(i),
 			Vector3(off.x * 0.35, 3.0 + 0.5 * float(i), off.z * 0.3),
-			0.58
+			0.72
 		)
 
 
@@ -237,7 +272,7 @@ func advance(dt: float) -> void:
 		var t: float = float(flash["t"]) + dt
 		flash["t"] = t
 		var k: float = clampf(1.0 - t / float(flash["life"]), 0.0, 1.0)
-		(flash["light"] as OmniLight3D).light_energy = 2.8 * k * k
+		(flash["light"] as OmniLight3D).light_energy = 1.5 * k * k
 		if t >= float(flash["life"]):
 			flash["active"] = false
 			(flash["mesh"] as MeshInstance3D).visible = false

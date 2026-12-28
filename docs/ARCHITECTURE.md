@@ -90,8 +90,8 @@ game/
       trench_mission.tscn/.gd   Lean solo WW1 Juniper Trench mission runtime (assault + defense, both sides; wired into normal solo flow via mission_flow; minimal flow_mode/override_seed/configure_runtime hooks)
       trench_player.gd          First-person heavy-sim player controller reusing Feel Lab rig/audio + movement/timeline rules
       trench_enemy_actor.gd     LOD enemy presenter (cached GLB templates, AnimationTree locomotion, near-only weapon IK overlay)
-      trench_fx.gd              Pooled tracer/muzzle/smoke/impact/explosion FX
-      trench_mission_hud.gd     Sparse mission HUD, briefing/result overlays, damage vignette
+      trench_fx.gd              Pooled tracer/muzzle/billboard-smoke/impact/explosion FX
+      trench_mission_hud.gd     Khaki/brass mission HUD, briefing/debrief overlays, damage vignette
       trench_compass.gd         Compass strip + objective bearing/range marker
       ww1_trench_mission_rules.gd (rules/) Pure side mirroring, ammo/reserve, player vitals/no-FF/bleed, rosters, hit math, snapshot validation
       mission.gd / mission.tscn Legacy WW2 mission scene/world retained for ENet LAN co-op path, net-smoke and its tests/probes until WW1 co-op replication; not the default solo mission

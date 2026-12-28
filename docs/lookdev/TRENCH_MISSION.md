@@ -1,26 +1,27 @@
 # WW1 Trench Mission Runtime — Juniper Trench Vertical Slice
 
-**Status:** Previously implemented on branch `ww1/trench-runtime` (2026-12-28)
-and **now wired into the normal local solo game flow on `ww1/mission-flow`**
-via the generic data-driven `mission_flow.tscn/.gd` host. A lean
-solo-playable trench mission scene (`game/src/ui/trench_mission.tscn` / `.gd`)
-runs both side-parameterized WW1 missions on the compiled 256 m Juniper
-Trench pocket: `ww1_over_the_top` (assault) and `ww1_stand_to` (defense), from
-either British/Commonwealth or German Empire contracts. Orders/contract lock
--> `GameState.start_mission(contract)` -> Loading (era-profile plan) ->
+**Status:** Implemented on branch `ww1/trench-runtime` (2026-12-28, base
+`afe530c`, including the 2026-12-28 review polish pass `52116ef`) and **now
+wired into the normal local solo game flow on `ww1/mission-flow`** via the
+generic data-driven `mission_flow.tscn/.gd` host. A lean solo-playable trench
+mission scene (`game/src/ui/trench_mission.tscn` / `.gd`) runs both
+side-parameterized WW1 missions on the compiled 256 m Juniper Trench pocket:
+`ww1_over_the_top` (assault) and `ww1_stand_to` (defense), from either
+British/Commonwealth or German Empire contracts. Orders/contract lock ->
+`GameState.start_mission(contract)` -> Loading (era-profile plan) ->
 `mission_flow` -> configured trench runtime -> Results uses the active
-contract mission id/side with a deterministic contract/era/mission/side
-seed; victory completes required order objectives and extracts with rewards,
-failure applies deployed-active-merc permadeath/no rewards, journal/save/XP
-persist. The legacy WW2 `mission.gd` scene/world is no longer the default solo
-mission; it remains intact only as the data-mapped ENet LAN co-op runtime
-(until WW1 co-op replication exists), net-smoke driver target and legacy
-tests/probes. `trench_mission.gd` game logic is unchanged except minimal
-`flow_mode`/`override_seed`/`configure_runtime(options)` flow hooks (suppresses
-probe/result-panel/quit path in flow mode; host pause guard handles Esc).
-Manually reviewed Forward+ screenshots and local probes pass below, but this
-is not a Gate 1-5 sign-off and manual interactive playtesting, listening QA,
-external review and WW1 co-op replication remain pending.
+contract mission id/side with a deterministic contract/era/mission/side seed;
+victory completes required order objectives and extracts with rewards, failure
+applies deployed-active-merc permadeath/no rewards, journal/save/XP persist.
+The legacy WW2 `mission.gd` scene/world is no longer the default solo mission;
+it remains intact only as the data-mapped ENet LAN co-op runtime (until WW1
+co-op replication exists), net-smoke driver target and legacy tests/probes.
+`trench_mission.gd` gameplay/polish is merged with minimal `flow_mode`/
+`override_seed`/`configure_runtime(options)` flow hooks (flow mode suppresses
+probe/result-panel/quit path; host pause guard handles Esc). Manually reviewed
+Forward+ screenshots and local probes pass below, but this is not a Gate 1-5
+sign-off and manual interactive playtesting, listening QA, external review and
+WW1 co-op replication remain pending.
 
 ## Play it (normal flow or isolated scene)
 
@@ -79,7 +80,14 @@ interaction prompt and a briefing/result overlay.
   corridor strip, shadow proxy, apron, water, 1,237-instance / 40-module kit,
   overcast HDRI sky, sun/fill, ACES, depth + volumetric fog, no SSAO/SSR/SSIL/
   SDFGI). Mission applies the mission weather preset (`mist` raises
-  fog/volumetric density; `overcast`/`mud_rain` variants).
+  fog/volumetric density; `overcast`/`mud_rain` variants); the review polish
+  pass restored the pocket look-dev lighting/material cohesion (HDRI
+  sky/radiance, ambient 0.48, exposure 0.88, ACES, contrast 1.12, saturation
+  0.86, glow 0.18/0.85/0.03/1.30, sun -22/-78 energy 1.38 warm color, fill
+  -58/52 energy 0.14, per-preset fog densities) and clamps duplicated
+  Standard/ORM template materials (metallic <=0.32, specular <=0.22, roughness
+  >=0.86, rim off, darkened metal albedo) so GLB steel/arms read as matte
+  overcast steel/cloth instead of bright chrome/gold.
 - A dark loading overlay is drawn immediately before async loading so the
   inherited pocket kit-palette material step (~0.6 s) is not a visible blank
   freeze. Measured warm mission-ready: **2.27-2.87 s** across all four
@@ -91,8 +99,11 @@ interaction prompt and a briefing/result overlay.
   at +Z, enemy at -Z). `WW1TrenchMissionRules.player_to_world/world_to_player`
   rotate player-frame positions 180 degrees for German contracts so the same
   pocket, anchors, spawns, objectives, lanes and enemy faction swap cleanly.
-- Spawning uses the snapped pocket anchors (`pocket.meta.json`) for the side's
-  `spawn_role` (`rear_staging`), with a capsule-standable fallback search.
+- Spawning uses the side's snapped hero fire-bay anchor `front_bay_2`
+  (`british_front_bay_2` at (-18.0583, 3.0967, 89.18) facing -X, German side
+  mirrored to (18.0583, 3.0967, -89.18) facing +X) so the player starts in the
+  dressed fire bay with revetments/sandbags/fire-step/duckboards/ladder
+  prompt, with a capsule-standable `spawn_role` fallback search.
   Objective interaction points and the 17 initial assault defenders use the
   snapped anchors (`german_front_bay_1`, etc.) on walkable trench floors.
 - Player grounding/collision uses `WW1TerrainField`: bilinear/strip/mesh
@@ -111,16 +122,24 @@ interaction prompt and a briefing/result overlay.
   from `WW1MovementRules.request_traversal`.
 - Trench fire steps are not carved as separate walkable heights in the pocket
   heightfield; fighting from a parapet is done by climbing the ladder to the
-  outside parapet lip (probe screenshots use that position).
+  outside parapet lip (probe screenshots use that position). Auto-climb when
+  pushing against a fire-step remains awkward and is still not claimed as a
+  raised walk surface; ladder/vault remains the supported traversal.
 
 ### 2. Player controller and heavy-simulation feel
 
 - `game/src/ui/trench_player.gd` composes the first-person camera stack
   (`CameraPivot -> RecoilPivot -> FeelPivot -> FPCamera -> Viewmodel`), the
   committed Feel Lab rig (`feel_rig.gd`: SMLE/G98 LOD0 + PBR textures, British/
-  German FP arms, grip poses, two-bone IK, bolt/magazine/clip manipulation,
-  pooled muzzle flash/smoke/casings) and the Feel Lab audio bridge
-  (`feel_audio.gd` -> production `WW1AudioRuntime`).
+  German FP arms, grip poses, two-bone IK, bolt/magazine/clip manipulation) and
+  the Feel Lab audio bridge (`feel_audio.gd` -> production
+  `WW1AudioRuntime`). The review polish pass replaces the oversized ADS muzzle
+  blob with a compact 64x64 procedural star texture on three crossed
+  additive/MIX quads parented to the weapon muzzle, suppresses the legacy
+  FeelRig flash/smoke/light, lowers the remaining muzzle light to energy 0.20 /
+  range 1.35 at the barrel, and tones duplicated viewmodel materials
+  (metallic <=0.30, specular <=0.20, roughness >=0.86, metal albedo darkened
+  0.14) so sights stay readable while firing and steel is not chrome/gold.
 - Movement/stamina/crouch/sprint gates run through `WW1MovementRules`;
   camera/weapon motion through `ViewMotionRules` + `CombatBallistics` recoil
   (crouch transition, landing dip, sprint FOV +4, ADS FOV 48, zero-drift aim;
@@ -177,6 +196,9 @@ interaction prompt and a briefing/result overlay.
   `SoldierPoser` two-handed `weapon_fit` arm IK overlay for the nearest up to
   8 actors within 24 m (farther actors skip GDScript IK). Dead actors play the
   shared `death_front` clip for up to 2.6 s and are cleaned up after 26 s.
+  The polish pass adds weapon recoil kick on enemy fire, per-actor initial
+  advance desync, and varied defender crouch/home-yaw offsets so staged and
+  live defenders read as individuals rather than clones.
 - AI: holds trench posts facing the threat; detection by close proximity,
   vision cone/range + stepped terrain line-of-sight, or hearing player
   gunfire; telegraphs aim (`aim_t`) before deterministic seeded shots; fires
@@ -250,16 +272,30 @@ interaction prompt and a briefing/result overlay.
   213-asset preload, 17-bus graph, Master HardLimiter ceiling -1 dBTP
   `hard_cap_ok`, 0 missing assets, real CC0 playback ledger (39 played layers
   in the sample sequence). No audio assets were added/synthesized.
-- **FX (`trench_fx.gd`):** pooled 24 tracers, 36 smoke/dust puffs (per-slot
-  material, per-pixel shaded alpha, no per-frame allocation), 8 muzzle flash
-  meshes + shadowless omni lights; artillery impacts/explosions spawn clusters
-  of puffs/flash; grenades use 8 pooled sphere meshes.
-- **HUD (`trench_mission_hud.gd` + `trench_compass.gd`):** briefing overlay,
-  top-left phase + objective list, top-centre compass strip with objective
-  diamond/range (drawn `_draw`), phase clock + wave/barrage/probe readout,
-  bottom-left health/stamina/status, bottom-right ammo/reserve/state, centre
-  hit marker, interaction prompt, damage/low-health vignette shader and result
-  card. Font sizes 13-42 px; verified at 1600x900 and 1920x1080.
+- **FX (`trench_fx.gd`):** pooled 24 tracers (thinner 0.006/0.009 radius),
+  128 soft camera-facing billboard smoke/dust puffs (pooled QuadMesh with a
+  runtime-generated 64x64 soft radial cloud texture, per-slot material, no
+  per-frame allocation), 8 muzzle flash meshes + shadowless omni lights;
+  separate pooled gun-smoke puffs are spawned from the player muzzle and enemy
+  fire alongside short tracer segments; artillery impacts/explosions spawn
+  clusters of smoke puffs + flash; grenades use 8 pooled sphere meshes. The
+  major visual revision replaced the opaque faceted sphere puffs with soft
+  billboards and raised the puff pool to keep zero-hour creeping-barrage smoke
+  dense instead of recycling early.
+- **HUD (`trench_mission_hud.gd` + `trench_compass.gd`):** khaki/brass
+  palette, larger fonts (14-44 px: phase 18, objective 17, clock 16, wave 15,
+  banner 32/17, ammo 38, reserve 16, prompt 18, briefing 40/20, result 44/18),
+  briefing overlay with concise copy, top-left phase + objective list,
+  top-centre compass strip with objective diamond/range (drawn `_draw`), phase
+  clock + wave/barrage/probe readout, bottom-left health/stamina/status,
+  bottom-right ammo/reserve/state, centre hit marker, interaction prompt,
+  damage/low-health vignette shader and result debrief card. Mission-specific
+  phase banners (`OVER THE TOP`, `STAND TO`, `COUNTERATTACK`, `RELIEF`, etc.)
+  replace the old generic copy; the gameplay HUD is hidden while briefing or
+  result overlays are up; the debrief adds a kicker/subtitle and reports the
+  real simulation stats (time/objectives/kills/shots-hits/wounds/waves) with
+  shade alpha 0.62. No permanent reticle dot; captured/verified at
+  1280x720, 1600x900 and 1920x1080.
 
 ## Architecture
 
@@ -279,7 +315,7 @@ interaction prompt and a briefing/result overlay.
 | `lookdev/trench_runtime/mission_smoke_probe.gd` | Headless 4-combo load/movement/stamina/ADS/fire/bolt/reload/reserve/crouch/grenade/audio/snapshot probe with clean teardown. |
 | `lookdev/trench_runtime/mission_gameplay_probe.gd` | Headless full-loop probe: assault both sides, defense victory, defense breach loss, friendly fire/bleed-out death, snapshot replay equality, wire collision/cut, ladder up+enemy ladder descent, real player-shot kill, defenders walkable. |
 | `lookdev/trench_runtime/mission_soak_probe.gd` | 60 s assault combat + 60 s defense wave soak; CPU update timing, cap/FX/node/grounding/NaN bounds. |
-| `lookdev/trench_runtime/mission_visual_probe.gd` | Forward+ 12-shot evidence capture at 1920x1080 / 1600x900 and 6-station vsync-off perf bench. |
+| `lookdev/trench_runtime/mission_visual_probe.gd` | Forward+ 16-shot staged evidence capture at 1920x1080 / 1600x900 / 1280x720 (+ 2 contact sheets per resolution) and 6-station vsync-off perf bench. Staged shots use probe teleports/group placement plus probe-forced clearing of probe defenders for pacing, while enemies fire/aim through real mission AI and the result shot completes the real mission objective/wave loop. |
 
 Dependencies reused: `WW1PocketWorld`, `WW1TerrainField`, `WW1SectorRules`,
 `WW1MovementRules`, `WW1ActionTimeline`, `CombatBallistics`, `ViewMotionRules`,
@@ -342,24 +378,23 @@ python game/tests/harness/test_multiplayer.py
   defense `line_breached` loss produced `all_dead`/permanent roster removal,
   0 XP and Results handoff. Runtime suppressed its own result panel in flow
   mode; repeated probe run also clean (`ok=true cases=2 errors=0`).
-- `mission_smoke_probe.gd`: **PASS** all 4 mission/side cases; ready 2,271-2,551
-  ms warm (world 1,547-1,714 ms, player 622-664 ms); movement 1.20 m in 0.5 s
-  walk; sprint drains stamina (76 after 1.5 s); ADS settles; 1 shot decrements
-  rounds 10->9; automatic bolt cycles; R reload 2.467 s SMLE (reserve 40->39,
-  rounds 9->10) and 2.633 s G98 (reserve 30->29, rounds 4->5); crouch eye
-  1.15 m, stand 1.60 m, sprint denied crouched; grenade count 3->2; audio
-  initialized with limiter `hard_cap_ok=true`, 4 beds, 0 missing assets, SMLE
-  37 played records / 39 layers (G98 40 records / 42 layers, incl. 5
+- `mission_smoke_probe.gd`: **PASS** all 4 mission/side cases; ready 2,228-2,531
+  ms warm (world/player stages unchanged); movement 1.20 m in 0.5 s walk;
+  sprint drains stamina (76 after 1.5 s); ADS settles; 1 shot decrements rounds
+  10->9; automatic bolt cycles; R reload 2.467 s SMLE (reserve 40->39, rounds
+  9->10) and 2.633 s G98 (reserve 30->29, rounds 4->5); crouch eye 1.15 m,
+  stand 1.60 m, sprint denied crouched; grenade count 3->2; audio initialized
+  with limiter `hard_cap_ok=true`, 4 beds, 0 missing assets, SMLE 37 played
+  records / 39 layers (G98 40 records / 42 layers, incl. 5
   `weapon.mg.handling.feed` round-push layers); snapshot restore true; clean
   teardown (no leak warnings).
 - `mission_gameplay_probe.gd`: **PASS** 6/6 cases:
-  - assault British: barrage 127.1 s, wire north pending->open, own gap
-    passable / own+enemy outside-wire blocked / pending gap blocked / opened
-    gap passable, runtime wire cut 9.1 s, own ladder +2.28 m, enemy ladder
-    descent -2.28 m to (57.63,-88.15), all 17 defenders on walkable anchors,
-    real player shot kill, 5/5 objectives (30.1 s bay, 6.1 s dugout, 24.1 s
-    traverse, 32.1 s bay, 50.1 s strongpoint), counterattack waves [4,6,4],
-    max active 8, victory `relief_handover`.
+  - assault British: full assault victory through the real loop, wire
+    north pending->open, own gap passable / own+enemy outside-wire blocked /
+    pending gap blocked / opened gap passable, runtime wire cut 9.1 s, own
+    ladder +2.28 m, enemy ladder descent -2.28 m to (57.63,-88.15), all 17
+    defenders on walkable anchors, real player shot kill, 5/5 objectives,
+    counterattack waves [4,6,4], max active 8, victory `relief_handover`.
   - defense British victory: probes 3 groups / 10 killed, waves [6,8,12],
     all hold nodes held, 3/3 repelled, victory `relief_handover`, max active 12.
   - defense German loss (idle player): three probes contest and breach bay I,
@@ -370,56 +405,74 @@ python game/tests/harness/test_multiplayer.py
   - snapshot replay: 10.1 KB snapshot restored, 3 s deterministic
     movement/ADS/two-shot replay equal across all gameplay section hashes
     (cosmetic audio seed counter excluded).
-  - German assault mapping: spawn (-0.37,-129.97), first objective snapped
-    (27.94,89.18), Gehwehr 98, 17 British defenders, no errors/leaks.
+  - German assault mapping: hero spawn (18.06,-89.18), first objective snapped
+    (27.94,89.18), Gewehr 98, 17 British defenders, no errors/leaks.
 - `mission_soak_probe.gd` (60 s each): **PASS**; assault combat 3,600 frames,
   46 shots (auto reload/reserve reset), 0 kills (aimed at trench parapet from
   approach), 17 active max, 41 active FX max, 1,142 active nodes max, 0 ground
   error, 0 cap violations, 0 out-of-bounds/NaN; defense wave 6 active max, 15
-  FX max, 973 nodes max. Headless advance update timing on this run (busy
-  machine): assault avg 10.0 ms / p95 12.9 / p99 13.6 / max 28.7; defense avg
-  9.8 / p95 14.0 / p99 14.7 / max 23.4 (earlier quieter run: 4.8/3.8 ms avg,
-  6.7/6.8 ms p95). No leak warnings at exit.
+  FX max, 973 nodes max. Headless advance update timing on this run: assault
+  avg 10.0 ms / p95 12.9 / p99 13.6 / max 28.7; defense avg 9.8 / p95 14.0 /
+  p99 14.7 / max 23.4. No leak errors at exit.
 - Unit tests: `tests/unit/ww1_trench_mission_test.gd` **9/9 PASS**.
 
 ### Forward+ visual evidence
 
-12 shots per resolution (outside repo):
-`...\trench_runtime\shots_1080\*_1920x1080.png` and
-`...\trench_runtime\shots_900\*_1600x900.png` plus `shots_*.json`. Visual
-inspection confirmed: trench-interior spawn with FP SMLE/arms and readable HUD;
-parapet/NML wire/crater/ruin-farm views; creeping-barrage impacts/smoke at
-zero hour; NML wire-gap crossing; ADS sight picture firing at the German
-strongpoint with a visible defender/pillbox/tracer/flash; ruined farm; briefing
-and result panels; British defense parapet with enemy wave crossing NML (HUD
-shows all three hold lines HELD, wave 1/3 timer); ADS wave shot; German-side
-mirrored defense front; compass/objective/banner layout no longer overlaps.
-All shots non-blank (`save_err=0`, exact dimensions; mean luma 0.12-0.53,
-result/overlay intentionally dark), draw calls 240-342, primitives
-1.57-1.87M. Known visual rough edges: untextured primitive smoke puffs/flash
-from the Feel Lab/`trench_fx` pools, and the muzzle flash bloom blob is large
-in ADS.
+16 shots per resolution (outside repo):
+`...\trench_runtime\final\1920x1080\*_1920x1080.png`,
+`...\final\1600x900\*_1600x900.png`,
+`...\final\1280x720\*_1280x720.png`, plus per-resolution `shots_*.json`;
+contact sheets are in `...\final\sheets\` (`trench_runtime_all_<res>.png`
+4x4 all shots, `trench_runtime_combat_<res>.png` 3x4 combat/contact shots).
+Shot names: assault briefing, dressed hero-bay start, hip fire, ADS fire,
+fire-step NML, creeping barrage NML, NML crossing contact, strongpoint combat,
+strongpoint ADS fire, ruin farm contact, result debrief, defense stand-to
+front, defense counterattack wave, defense wave ADS fire, German-side defense
+front, German-side front contact.
+
+Visual inspection of 1920x1080, 1600x900 and 1280x720 sheets plus key full-size
+frames confirmed: start spawn is the dressed hero fire bay (revetments,
+sandbags, duckboards, ladder prompt); compact star muzzle flash/soft gun smoke
+with readable SMLE iron sights in hip and ADS at both resolutions; matte
+steel/wood weapon and arms (no chrome/gold receiver); readable staged enemies
+in real AI firing/combat at NML, strongpoint corridor (4 defenders), ruin farm
+(3 defenders) and defense wave/front (visible tracers, varied poses, recoil);
+soft creeping-barrage smoke along the horizon; no HUD overlap/clipping at
+1920x1080, 1600x900 or 1280x720; briefing and debrief screens hide gameplay
+HUD and show mission-side copy; debrief shows real completed-mission stats
+(time 09:53, objectives 5/5, enemies 16, shots 3, hits 1 (33%), wounds 0,
+health 100, waves 3/3, victory `relief_handover`). All 16 shots non-blank
+(`save_err=0`, exact dimensions; mean luma 0.12-0.51 with result/briefing
+intentionally dark), draw calls 205-360, primitives 1.45-2.12M (all within the
+2.2M peak budget). Probe staging notes: staged defenders are spawned through
+the real mission enemy-spawn path and use real AI fire/aim/recoil; probe
+clearing of probe groups, teleporting the player, forcing interact-hold during
+the objective timing loop, and clearing defenders near objectives are used
+only to reach deterministic evidence states; the result card still comes from
+the real objective/wave/relief completion path and actual mission counters.
 
 ### Performance (Forward+, 1920x1080, GTX 1070 Ti, vsync off, 24 warmup + 1.2 s
-settle + 150 measured frames; latest run on a busier machine)
+settle + 150 measured frames; final single-station sequential run, not
+concurrent with screenshot rendering)
 
 | Station | avg ms | p95 | p99 | max | 1% low fps | draws avg/max | prims avg | nodes | VRAM MB |
 |---|---:|---:|---:|---:|---:|---|---:|---:|---:|
-| assault_spawn_trench | 9.41 | 10.02 | 10.15 | 10.63 | 96.2 | 269 / 273 | 1,675,911 | 858 | 757.1 |
-| assault_barrage_nml | 9.67 | 10.54 | 12.42 | 12.61 | 79.5 | 287 / 294 | ~1.62M | 858 | 757.1 |
-| assault_strongpoint_combat | 10.72 | 11.37 | 11.65 | 11.96 | 84.1 | 339 / 343 | 1.87M | 858 | 758.8 |
-| assault_ruin_overview | 9.04 | 9.59 | 9.82 | 10.86 | 94.3 | 309 / 309 | 1.75M | 858 | 757.1 |
-| defense_wave_front | 10.58 | 11.49 | 12.02 | 13.96 | 75.3 | 291 / 303 | 1.70M | 539 | 756.6 |
-| defense_german_front | 10.93 | 12.46 | 14.30 | 15.56 | 66.8 | 316 / 337 | 1.78M | 539 | 757.0 |
+| assault_spawn_trench | 6.72 | 8.15 | 8.48 | 9.42 | 106.9 | 230 / 230 | 1,492,656 | 961 | 754.6 |
+| assault_barrage_nml | 10.93 | 12.39 | 13.00 | 13.82 | 73.3 | 334 / 348 | 1,619,001 | 961 | 754.6 |
+| assault_strongpoint_combat | 9.05 | 9.91 | 10.98 | 11.47 | 87.8 | 338 / 345 | 2,121,355 | 961 | 757.9 |
+| assault_ruin_overview | 9.67 | 10.40 | 11.02 | 11.50 | 88.5 | 309 / 309 | 1,753,847 | 961 | 754.6 |
+| defense_wave_front | 11.55 | 12.96 | 14.08 | 14.85 | 68.7 | 291 / 305 | 1,709,514 | 642 | 754.2 |
+| defense_german_front | 11.81 | 15.10 | 16.50 | 18.20 | 57.5 | 318 / 340 | 1,824,911 | 642 | 754.6 |
 
 All stations meet the targets **avg <=16.67 ms, p95 <=18.5 ms, p99 <=33 ms**
-on the reference GTX 1070 Ti (an earlier quieter run measured 6.4-7.6 ms avg,
-p95 6.9-8.4, p99 7.1-8.8, draws 269-343, prims 1.62-1.87M, video memory
-~757 MB, ~750 nodes/objects 820-983, physics 0.4-0.9 ms). Total draw calls are
-within the 800 avg / 1,100 peak standard, primitives within 2.2M peak (main+
-shadow), active nodes well under 2,500; the main-pass-only 200/250 draw-call
-budget was not measured separately (total-only probe) and remains an honest
-review item. Bench JSON lives at `...\trench_runtime\bench_1080.json`.
+on the reference GTX 1070 Ti and the 13.5 ms typical-GPU bar; barrage keeps
+~122 active soft smoke billboards within budget. Total draw calls are within
+the 800 avg / 1,100 peak standard, primitives within 2.2M peak, active nodes
+well under 2,500 (961/642), warm ready 2.64-2.82 s (<=4 s). The main-pass-only
+200/250 draw-call budget was not measured separately (total-only probe) and
+remains an honest review item. Bench JSON lives at
+`...\trench_runtime\final\bench\bench_1080.json` (a second full run is
+`final\bench\bench_1080.log`).
 
 ## Known gaps / not claimed
 
@@ -467,14 +520,16 @@ review item. Bench JSON lives at `...\trench_runtime\bench_1080.json`.
   the mission (the runtime supports them) and no reverb `Area3D` zones were
   placed; ambient/detail emitters are fixed landmark positions and do not
   follow player location dynamically.
-- **FX/UI:** smoke/flash/tracer meshes are untextured primitives; no decals,
-  particle shaders, shell-shock blur, bullet-richochet visuals, or animated
-  flag/sign. In flow mode the generic host provides a minimal pause/resume/
-  abort overlay; mission-internal settings, key rebinding, subtitle system and
-  F3 overlay hook remain absent, and the isolated scene shows only a static
-  loading overlay (the normal flow has the era-profile Loading screen before
-  the runtime's brief overlays). HUD layout is verified at
-  1600x900/1920x1080; interactive 1280x720 manual QA is still pending.
+- **FX/UI:** smoke puffs are now soft billboard quads with a runtime-generated
+  cloud texture and the player flash is a 3-quad star; tracers/impact flashes
+  remain simple untextured generated meshes. No decals, particle shaders,
+  shell-shock blur, bullet-ricochet visuals, or animated flag/sign. In flow
+  mode the generic host provides a minimal pause/resume/abort overlay;
+  mission-internal settings, key rebinding, subtitle system and F3 overlay
+  hook remain absent, and the isolated scene shows only a static loading
+  overlay (the normal flow has the era-profile Loading screen before the
+  runtime's brief overlays). HUD layout is captured/verified at 1280x720,
+  1600x900 and 1920x1080; interactive 1280x720 manual QA is still pending.
 - **Perf scope:** bench covers 6 stations on one machine at 1080p in a
   non-interactive probe; interactive mouse/input/full-screen/1280x720/menus
   and sustained multi-minute play with all waves converge were not benchmarked
@@ -502,3 +557,20 @@ review item. Bench JSON lives at `...\trench_runtime\bench_1080.json`.
    hold nodes. Objective completion next to a ladder could auto-trigger a climb
    while E was still held; added hold-consumed-until-release gate. Enemy ladder
    reverse traversal added so the player can descend into the captured trench.
+5. Review polish pass: (a) the oversized yellow ADS blob came from the legacy
+   FeelRig flash + emission/glow + point-blank muzzle light; replaced with
+   compact crossed star quads and suppressed legacy flash/smoke/light; (b) the
+   bright "chrome/gold" rifle receiver was the own muzzle OmniLight (energy
+   0.85 at the barrel) plus metallic GLB material response; lowered light to
+   0.20/1.35 and clamped material metal/specular/roughness on all template and
+   viewmodel duplicates; (c) spawn moved from the sparse rear staging anchor to
+   the dressed hero fire bay (`front_bay_2`) with fallback; (d) mission-specific
+   phase banners/copy, gameplay HUD hidden under briefing/result, result stats
+   computed from the real simulation, debrief subtitle/kicker; (e) enemy recoil
+   kick, initial advance desync, defender pose variation and real-AI staged
+   combat probes; (f) HUD rewritten with khaki/brass palette and larger fonts;
+   (g) temporary `Parameter "material" is null` errors on mission free were
+   traced to `surface_override_material` on duplicated GLB meshes and fixed by
+   assigning duplicated materials on mesh surfaces instead; (h) smoke puffs
+   changed from faceted spheres to pooled soft billboard quads and puff pool
+   raised to 128 so the creeping barrage reads on the horizon.

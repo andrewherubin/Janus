@@ -326,21 +326,43 @@ func _load_mission() -> void:
 	load_stats["stages"]["tables_ms"] = Time.get_ticks_msec() - t_stage
 
 	t_stage = Time.get_ticks_msec()
-	var anchor: Dictionary = state.spawn_anchor()
-	var anchor_pos: Array = anchor.get("pos", [0.0, 130.0]) as Array
-	var spawn2: Vector2 = Rules.player_to_world(float(anchor_pos[0]), float(anchor_pos[1]), player_side, anchor_side)
-	if anchors.has(str(anchor.get("id", ""))):
-		var snapped_a: Array = (anchors[str(anchor.get("id", ""))] as Dictionary).get("pos", [spawn2.x, 0.0, spawn2.y]) as Array
-		spawn2 = Vector2(float(snapped_a[0]), float(snapped_a[2]))
-	if not field.capsule_standable(spawn2.x, spawn2.y):
-		for attempt in range(12):
-			var off: Vector2 = Vector2(cos(float(attempt) * 0.52), sin(float(attempt) * 0.52)) * (0.4 + 0.3 * float(attempt))
-			if field.capsule_standable(spawn2.x + off.x, spawn2.y + off.y):
-				spawn2 += off
-				break
+	# Runtime start at the side's dressed hero fire bay (revetments, sandbags,
+	# fire-step boards, duckboards, supplies and ladder in view) instead of the
+	# sparse rear communication trench; the sector spawn anchor remains the
+	# rules fallback.
+	var hero_anchor_id: String = "british_front_bay_2" if player_side == Rules.SIDE_BRITISH else "german_front_bay_2"
+	var spawn2 := Vector2.ZERO
+	var facing_yaw: float = WW1TerrainField.view_yaw_deg_for_side(player_side)
+	var placed_hero: bool = false
+	if anchors.has(hero_anchor_id):
+		var hero_pos: Array = (anchors[hero_anchor_id] as Dictionary).get("pos", [0.0, 0.0, 0.0]) as Array
+		spawn2 = Vector2(float(hero_pos[0]), float(hero_pos[2]))
+		facing_yaw = 90.0 if player_side == Rules.SIDE_BRITISH else -90.0
+		if field.capsule_standable(spawn2.x, spawn2.y):
+			placed_hero = true
+		else:
+			for attempt in range(8):
+				var off_h: Vector2 = Vector2(cos(float(attempt) * 0.8), sin(float(attempt) * 0.8)) * (0.35 + 0.25 * float(attempt))
+				if field.capsule_standable(spawn2.x + off_h.x, spawn2.y + off_h.y):
+					spawn2 += off_h
+					placed_hero = true
+					break
+	if not placed_hero:
+		var anchor: Dictionary = state.spawn_anchor()
+		var anchor_pos: Array = anchor.get("pos", [0.0, 130.0]) as Array
+		spawn2 = Rules.player_to_world(float(anchor_pos[0]), float(anchor_pos[1]), player_side, anchor_side)
+		if anchors.has(str(anchor.get("id", ""))):
+			var snapped_a: Array = (anchors[str(anchor.get("id", ""))] as Dictionary).get("pos", [spawn2.x, 0.0, spawn2.y]) as Array
+			spawn2 = Vector2(float(snapped_a[0]), float(snapped_a[2]))
+		if not field.capsule_standable(spawn2.x, spawn2.y):
+			for attempt in range(12):
+				var off: Vector2 = Vector2(cos(float(attempt) * 0.52), sin(float(attempt) * 0.52)) * (0.4 + 0.3 * float(attempt))
+				if field.capsule_standable(spawn2.x + off.x, spawn2.y + off.y):
+					spawn2 += off
+					break
 	var spawn_y: float = field.ground_height(spawn2.x, spawn2.y)
 	var spawn_feet: Vector3 = Vector3(spawn2.x, spawn_y, spawn2.y)
-	var facing_yaw: float = WW1TerrainField.view_yaw_deg_for_side(player_side)
+	facing_yaw = fposmod(facing_yaw, 360.0)
 	player = PLAYER_SCRIPT.new() as Node3D
 	player.name = "Player"
 	add_child(player)
@@ -408,16 +430,60 @@ func _apply_weather_preset(weather: String) -> void:
 	if env_node == null or env_node.environment == null:
 		return
 	var env: Environment = env_node.environment
+	# Pocket/look-dev overcast grade: muted exposure, sky reflection, warm low
+	# sun from the integrated look-dev direction so viewmodel steel stays matte.
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_sky_contribution = 1.0
+	env.ambient_light_energy = 0.48
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 0.88
+	env.tonemap_white = 6.0
+	env.glow_enabled = true
+	env.glow_intensity = 0.18
+	env.glow_strength = 0.85
+	env.glow_bloom = 0.03
+	env.glow_hdr_threshold = 1.30
+	env.adjustment_enabled = true
+	env.adjustment_brightness = 1.0
+	env.adjustment_contrast = 1.12
+	env.adjustment_saturation = 0.86
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.50, 0.54, 0.56)
+	env.fog_light_energy = 0.90
+	env.fog_sun_scatter = 0.10
+	env.fog_sky_affect = 0.28
+	env.fog_aerial_perspective = 0.28
+	env.fog_height = 1.4
+	env.fog_height_density = 0.014
+	env.volumetric_fog_enabled = true
+	env.volumetric_fog_albedo = Color(0.68, 0.72, 0.74)
+	env.volumetric_fog_emission = Color(0.01, 0.013, 0.016)
+	env.volumetric_fog_anisotropy = 0.35
+	env.volumetric_fog_length = 110.0
+	env.volumetric_fog_detail_spread = 1.6
+	env.volumetric_fog_ambient_inject = 0.35
+	env.volumetric_fog_sky_affect = 0.35
 	if weather == "mist":
 		env.fog_density = 0.0014
-		env.volumetric_fog_density = 0.0024
-		env.fog_sky_affect = 0.34
+		env.volumetric_fog_density = 0.0022
 	elif weather == "mud_rain":
 		env.fog_density = 0.0011
-		env.volumetric_fog_density = 0.0020
+		env.volumetric_fog_density = 0.0019
 	else:
-		env.fog_density = 0.0009
+		env.fog_density = 0.0010
 		env.volumetric_fog_density = 0.0017
+	var sun: DirectionalLight3D = world.get("sun") as DirectionalLight3D
+	if sun != null:
+		sun.rotation_degrees = Vector3(-22.0, -78.0, 0.0)
+		sun.light_color = Color(1.0, 0.87, 0.75)
+		sun.light_energy = 1.38
+		sun.shadow_opacity = 0.82
+	var fill: DirectionalLight3D = world.get("fill") as DirectionalLight3D
+	if fill != null:
+		fill.rotation_degrees = Vector3(-58.0, 52.0, 0.0)
+		fill.light_color = Color(0.72, 0.80, 0.92)
+		fill.light_energy = 0.14
 
 
 func _start_background_template_load() -> void:
@@ -478,9 +544,44 @@ func _ensure_template(key: String) -> bool:
 	var scene: Node3D = doc.generate_scene(st) as Node3D
 	if scene == null:
 		return false
+	_tone_template_materials(scene)
 	templates[key] = scene
 	_templates_loaded.append(key)
 	return true
+
+
+func _tone_template_materials(root: Node) -> void:
+	# Tone down character/weapon metal/specular response so GLB viewmodel and
+	# enemy actors read as matte overcast steel/cloth like the look-dev bay.
+	var stack: Array = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back() as Node
+		for c in n.get_children():
+			stack.append(c)
+		if n is MeshInstance3D:
+			var mi: MeshInstance3D = n as MeshInstance3D
+			if mi.mesh == null:
+				continue
+			for s in range(mi.mesh.get_surface_count()):
+				var mat: Material = mi.get_active_material(s)
+				if mat is StandardMaterial3D:
+					var dup: StandardMaterial3D = (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
+					if dup.metallic_texture != null:
+						dup.metallic = clampf(dup.metallic, 0.0, 0.32)
+					dup.metallic_specular = clampf(dup.metallic_specular, 0.0, 0.22)
+					dup.roughness = maxf(dup.roughness, 0.86)
+					dup.rim_enabled = false
+					if dup.metallic_texture != null:
+						dup.albedo_color = dup.albedo_color.darkened(0.14)
+					mi.mesh.surface_set_material(s, dup)
+				elif mat is ORMMaterial3D:
+					var dup_o: ORMMaterial3D = (mat as ORMMaterial3D).duplicate() as ORMMaterial3D
+					dup_o.metallic = clampf(dup_o.metallic, 0.0, 0.32)
+					dup_o.metallic_specular = clampf(dup_o.metallic_specular, 0.0, 0.22)
+					dup_o.roughness = maxf(dup_o.roughness, 0.86)
+					dup_o.rim_enabled = false
+					dup_o.albedo_color = dup_o.albedo_color.darkened(0.14)
+					mi.mesh.surface_set_material(s, dup_o)
 
 
 func _build_anchor_tables() -> void:
@@ -797,6 +898,7 @@ func _spawn_enemy(
 		actor.queue_free()
 		return {}
 	actor.set_facing_yaw(aim_yaw_deg)
+	actor.call("advance_initial", 0.13 * float(next_enemy_id % 7))
 	var health: float = Rules.enemy_health(data)
 	var rec: Dictionary = {
 		"id": next_enemy_id,
@@ -823,7 +925,7 @@ func _spawn_enemy(
 		"fire_cd": _rng_ai.randf_range(0.4, 1.6),
 		"capture_t": 0.0,
 		"move_speed": 0.0,
-		"crouch": 0.30 if group == "defender" else 0.0,
+		"crouch": float(extra.get("crouch", 0.30 if group == "defender" else 0.0)),
 		"dead_time": 0.0,
 		"last_seen": world_feet,
 		"hit_flash": 0.0,
@@ -854,28 +956,46 @@ func _spawn_initial_defenders() -> void:
 		var radius: float = float(node.get("radius_m", 4.0))
 		var own_world: Array = state.own_front["pos"] as Array
 		var own_world2: Vector2 = _rules_to_world_2(Vector2(float(own_world[0]), float(own_world[1])))
+		var node_yaw_rad: float = deg_to_rad(float(node.get("yaw", 0.0)))
+		var tangent: Vector2 = Vector2(cos(node_yaw_rad), sin(node_yaw_rad))
+		var normal: Vector2 = Vector2(-tangent.y, tangent.x)
 		for i in range(roles.size()):
 			var role: String = str(roles[i])
 			var best: Vector2 = center
 			var placed: bool = false
-			for attempt in range(12):
-				var ang: float = float(i) * 2.399963 + float(attempt) * 1.13
-				var rad: float = 0.55 + 0.22 * float(i % 4) + 0.18 * float(attempt % 2)
-				if rad > radius * 0.55:
-					rad = radius * 0.45
-				var cand: Vector2 = center + Vector2(cos(ang), sin(ang)) * rad
+			var order: float = float(i) - float(roles.size() - 1) * 0.5
+			for attempt in range(7):
+				var along: float = (order + (0.32 * float(attempt - 3) if attempt > 0 else 0.0)) * 1.12
+				var lateral: float = (0.26 if i % 2 == 0 else -0.26) * (1.0 if attempt % 2 == 0 else -1.0)
+				var cand: Vector2 = center + tangent * along + normal * lateral
+				cand.x = clampf(cand.x, Rules.ARENA_MIN_X, Rules.ARENA_MAX_X)
+				cand.y = clampf(cand.y, Rules.ARENA_MIN_Z, Rules.ARENA_MAX_Z)
 				if field.capsule_standable(cand.x, cand.y) and field.slope_deg(cand.x, cand.y) <= 40.0:
 					best = cand
 					placed = true
 					break
 			if not placed:
+				for attempt in range(10):
+					var ang: float = float(i) * 2.399963 + float(attempt) * 1.13
+					var rad: float = 0.55 + 0.22 * float(i % 4) + 0.18 * float(attempt % 2)
+					if rad > radius * 0.55:
+						rad = radius * 0.45
+					var cand2: Vector2 = center + Vector2(cos(ang), sin(ang)) * rad
+					if field.capsule_standable(cand2.x, cand2.y) and field.slope_deg(cand2.x, cand2.y) <= 40.0:
+						best = cand2
+						placed = true
+						break
+			if not placed:
 				best = center
 			var feet: Vector3 = Vector3(best.x, field.ground_height(best.x, best.y), best.y)
 			var to_own: Vector2 = own_world2 - best
-			var yaw_deg: float = rad_to_deg(atan2(-to_own.x, -to_own.y))
+			var yaw_deg: float = rad_to_deg(atan2(-to_own.x, -to_own.y)) + float((i % 3) - 1) * 6.0
 			_spawn_enemy(
 				enemy_side, role, feet, yaw_deg, "defender",
-				{"state": "hold", "target_node": str(node.get("id", ""))}
+				{
+					"state": "hold", "target_node": str(node.get("id", "")),
+					"crouch": 0.10 + 0.08 * float(i % 4),
+				}
 			)
 
 
@@ -1052,26 +1172,51 @@ func _update_phase_logic(_delta: float) -> void:
 		_remove_enemies_of_group("wave")
 
 
+func _phase_banner(phase_name: String) -> Array:
+	if mission_kind == "assault":
+		match phase_name:
+			"prep":
+				return ["OVER THE TOP", "Zero hour in %s" % _format_time(_phase_remaining(state))]
+			"barrage":
+				return ["ZERO HOUR", "Creeping barrage away - keep behind it"]
+			"assault":
+				return ["OVER THE TOP", "Clear the bays, dugout and strongpoint"]
+			"consolidate":
+				return ["CONSOLIDATE", "Dig in - counterattack expected"]
+			"counterattack":
+				return ["COUNTERATTACK", "Stand to the parapet"]
+			"relief":
+				return ["RELIEF", "Handover in %s" % _format_time(state.relief_remaining())]
+	else:
+		match phase_name:
+			"prep":
+				return ["STAND TO", "Watch No Man's Land - attack expected"]
+			"assault":
+				return ["PROBE ATTACK", "Enemy parties crossing No Man's Land"]
+			"consolidate":
+				return ["STAND TO", "Resupply - the main attack is coming"]
+			"counterattack":
+				return ["COUNTERATTACK", "Hold the line"]
+			"relief":
+				return ["RELIEF", "Handover in %s" % _format_time(state.relief_remaining())]
+	return [phase_name.to_upper(), ""]
+
+
 func _on_phase_entered(phase_name: String, initial: bool) -> void:
 	_last_phase = phase_name
+	var banner: Array = _phase_banner(phase_name)
+	var title: String = str(banner[0])
+	var sub: String = str(banner[1])
 	if initial and not _briefing_done:
 		_briefing_done = true
 		if not _no_briefing:
 			hud.show_briefing(_briefing_title(), _briefing_body(), _controls_text(), 8.0)
-		hud.show_banner(_briefing_title(), _briefing_sub(), 4.0)
+			hud.show_banner(title, sub, 11.5)
+		else:
+			hud.show_banner(title, sub, 4.4)
 		_play_2d("ui.paper.rustle", -5.0)
 		return
-	var banner: Array = PHASE_BANNERS.get(phase_name, ["", ""]) as Array
-	var title: String = str(banner[0])
-	var sub: String = str(banner[1])
-	if phase_name == "assault" and mission_kind == "defense":
-		title = "PROBE ATTACK"
-		sub = "Enemy parties crossing No Man's Land"
-	elif phase_name == "barrage":
-		sub = "Creeping barrage away — keep behind it"
-	if phase_name == "relief":
-		sub = "Handover in %d seconds" % int(round(state.relief_remaining()))
-	hud.show_banner(title, sub, 3.8)
+	hud.show_banner(title, sub, 3.6)
 	_play_2d("ui.field_telephone", -6.0)
 	if phase_name == "barrage":
 		_play_3d("artillery.fire", _world_own_front_3d() + Vector3(0.0, 0.0, 0.0), -2.0)
@@ -1097,14 +1242,14 @@ func _briefing_sub() -> String:
 func _briefing_body() -> String:
 	if mission_kind == "assault":
 		return (
-			"Juniper Trench, September 1916. You go over the top behind the creeping barrage: " +
-			"clear the opposing fire bays, bomb the dugout, take the strongpoint, then hold it " +
-			"through the counterattack until relief arrives. Wounds do not heal. Fall, and the contract falls with you."
+			"Zero hour approaches. Follow the creeping barrage across No Man's Land: " +
+			"clear the fire bays, bomb the dugout, take the strongpoint, then hold it " +
+			"against the counterattack until relief. Wounds do not heal."
 		)
 	return (
-		"Dawn stand-to on the Juniper line. Hold Fire Bay I, the traverse and the strongpoint against " +
-		"probes and counterattack waves crossing No Man's Land. Yield a position and the line is lost; " +
-		"hold until relief. Wounds do not heal."
+		"Dawn stand-to on the Juniper line. Hold Fire Bay I, the traverse and the " +
+		"strongpoint through enemy probes and counterattack waves until relief. " +
+		"Yield the line and the contract is lost; wounds do not heal."
 	)
 
 
@@ -1690,10 +1835,9 @@ func _on_player_shot_fired(muzzle_world: Vector3, aim_dir: Vector3, snap: Dictio
 		trace_t = max_range
 		terrain_hit = best_rec.is_empty()
 	var end_point: Vector3 = origin + shot_dir * trace_t
-	if fx != null and not best_rec.is_empty():
+	if fx != null:
 		fx.spawn_tracer(muzzle_world, end_point)
-	elif fx != null:
-		fx.spawn_tracer(muzzle_world, end_point)
+		fx.spawn_gun_smoke(muzzle_world, shot_dir, 1.0)
 	if terrain_hit or best_rec.is_empty():
 		if fx != null:
 			fx.spawn_impact(end_point, _surface_at_world(end_point))
@@ -2156,9 +2300,17 @@ func _enemy_fire(rec: Dictionary, p_eye: Vector3, flat_dist: float, crouched: bo
 		var miss_dir: Vector3 = (_rng_vfx.randf_range(-1.0, 1.0) * Vector3(1.0, 0.0, 0.0) + Vector3(0.0, _rng_vfx.randf_range(0.05, 0.9), 0.0) + _rng_vfx.randf_range(-1.0, 1.0) * Vector3(0.0, 0.0, 1.0)).normalized()
 		var miss_dist: float = _rng_vfx.randf_range(0.7, 2.4)
 		end_point = target + miss_dir * miss_dist
+	var tracer_end: Vector3 = end_point
+	var tracer_dir: Vector3 = (end_point - muzzle)
+	var muzzle_dist: float = maxf(0.1, tracer_dir.length())
+	var tracer_dir_n: Vector3 = tracer_dir / muzzle_dist
+	var seg_len: float = clampf(muzzle_dist * 0.35, 1.0, 3.2)
+	tracer_end = muzzle + tracer_dir_n * seg_len
 	if fx != null:
-		fx.spawn_tracer(muzzle, end_point)
-		fx.spawn_muzzle(muzzle, 0.9)
+		fx.spawn_tracer(muzzle, tracer_end)
+		fx.spawn_muzzle(muzzle, 0.85)
+		fx.spawn_gun_smoke(muzzle, tracer_dir_n, 0.8)
+	actor.call("kick_fire")
 	var fire_event: String = "weapon.%s.fire" % ("smle" if str(rec["side"]) == Rules.SIDE_BRITISH else "gew98")
 	if is_pistol:
 		fire_event = "weapon.pistol.fire"
@@ -2233,25 +2385,31 @@ func _finish_mission(outcome: String, reason: String) -> void:
 	if victory and reason == "phase_plan_complete":
 		result_title = "OBJECTIVE TAKEN"
 	var result_reason: String = _reason_text(reason)
+	var result_subtitle: String = "%s  ·  %s  ·  Juniper Trench, September 1916" % [
+		str(mission_raw.get("name", mission_id)).to_upper(), str(SIDE_LABELS.get(player_side, player_side)).to_upper()
+	]
+	var accuracy_pct: int = int(round(100.0 * float(shots_hit) / float(maxi(1, int(player.shots_fired_total)))))
 	var stats_text: String = (
-		"Time  %s\nObjectives  %d / %d\nEnemies accounted for  %d\nShots fired  %d   Hits  %d   (%d%%)\nWounds taken  %d   Health remaining  %d\nWaves repelled  %d / %d" % [
+		"TIME  %s\nOBJECTIVES  %d / %d\nENEMIES ACCOUNTED FOR  %d\nSHOTS  %d   HITS  %d  (%d%%)\nWOUNDS  %d   HEALTH  %d\nWAVES REPELLED  %d / %d" % [
 			_format_time(float(state.time)),
 			objectives_done, (state.objectives as Array).size(),
 			kills,
-			int(player.shots_fired_total), shots_hit, int(round(100.0 * float(shots_hit) / float(maxi(1, int(player.shots_fired_total))))),
+			int(player.shots_fired_total), shots_hit, accuracy_pct,
 			int(round(float(player.vitals.damage_taken))), int(round(float(player.vitals.health))),
 			int(state.waves_repelled), _total_waves(),
 		]
 	)
 	result["title"] = result_title
+	result["subtitle"] = result_subtitle
 	result["reason_text"] = result_reason
 	if not flow_mode:
 		hud.show_result({
 			"title": result_title,
+			"subtitle": result_subtitle,
 			"victory": victory,
 			"reason_text": result_reason,
 			"stats_text": stats_text,
-			"hint": "Esc / click to leave" if not probe_mode else "",
+			"hint": "Esc / click - leave the line" if not probe_mode else "",
 		})
 		_result_panel_shown = true
 		_play_2d("ui.paper.rustle", -4.0)
@@ -2357,7 +2515,7 @@ func _refresh_hud() -> void:
 		var active_probes: int = 0
 		for rec_v in enemies:
 			var rec: Dictionary = rec_v as Dictionary
-			if bool(rec.get("alive", false)) and str(rec.get("group", "")) == "probe":
+			if bool(rec.get("alive", false)):
 				active_probes += 1
 		wave_text = "PROBE ATTACK  ·  %s  ·  %d HOSTILES IN NML" % [_format_time(maxf(0.0, float(_phase_remaining(state)))), active_probes]
 	elif phase_name == "assault":
@@ -2650,5 +2808,5 @@ func _exit_tree() -> void:
 		if t is Node and is_instance_valid(t as Node):
 			var tn: Node = t as Node
 			if not tn.is_inside_tree():
-				tn.free()
+				tn.call_deferred("free")
 	templates.clear()
