@@ -162,6 +162,86 @@ def inspect_glb(path: str) -> GlbInfo:
     return info
 
 
+def quat_rotate(q: Sequence[float], v: Sequence[float]) -> Tuple[float, float, float]:
+    x, y, z, w = (float(a) for a in q)
+    vx, vy, vz = (float(a) for a in v)
+    tx = 2.0 * (y * vz - z * vy)
+    ty = 2.0 * (z * vx - x * vz)
+    tz = 2.0 * (x * vy - y * vx)
+    return (
+        vx + w * tx + y * tz - z * ty,
+        vy + w * ty + z * tx - x * tz,
+        vz + w * tz + x * ty - y * tx,
+    )
+
+
+def _vec3(value: Any) -> Optional[Tuple[float, float, float]]:
+    if not isinstance(value, list) or len(value) != 3 or not all(isinstance(v, (int, float)) for v in value):
+        return None
+    return (float(value[0]), float(value[1]), float(value[2]))
+
+
+def check_right_hand_orientation(wid: str, side: str, entry: dict, errors: List[str]) -> Dict[str, Any]:
+    hr = entry.get("hand_rot_quat_xyzw")
+    frame = entry.get("hand_frame")
+    diag = entry.get("diagnostics")
+    out: Dict[str, Any] = {}
+    if not isinstance(hr, list) or len(hr) != 4 or not isinstance(frame, dict):
+        errors.append(f"grip_poses.json: weapon_fit {wid}.{side} missing hand_frame for right-hand orientation check")
+        return out
+    u = _vec3(frame.get("u")); f = _vec3(frame.get("f")); n = _vec3(frame.get("n"))
+    if u is None or f is None or n is None:
+        errors.append(f"grip_poses.json: weapon_fit {wid}.{side} hand_frame must have 3-number u/f/n vectors")
+        return out
+    ur = quat_rotate(hr, u); fr = quat_rotate(hr, f); nr = quat_rotate(hr, n)
+    thumb_up = ur[1]
+    palm_inward = -nr[0]
+    finger_fwd = -fr[2]
+    out["thumb_up_dot"] = round(thumb_up, 4)
+    out["palm_inward_dot"] = round(palm_inward, 4)
+    out["finger_fwd_dot"] = round(finger_fwd, 4)
+    if thumb_up < 0.85:
+        errors.append(f"grip_poses.json: weapon_fit {wid}.{side} thumb-up alignment {thumb_up:.3f} < 0.85 (hand not thumb-up on stock +Y)")
+    if palm_inward < 0.85:
+        errors.append(f"grip_poses.json: weapon_fit {wid}.{side} palm normal inward-left alignment {palm_inward:.3f} < 0.85 (palm not on the right stock face)")
+    if finger_fwd < 0.80:
+        errors.append(f"grip_poses.json: weapon_fit {wid}.{side} finger-forward alignment {finger_fwd:.3f} < 0.80")
+    if not isinstance(diag, dict):
+        errors.append(f"grip_poses.json: weapon_fit {wid}.{side} missing diagnostics")
+        return out
+    for key, calc in (("thumb_up_dot", thumb_up), ("palm_inward_dot", palm_inward), ("finger_fwd_dot", finger_fwd)):
+        stored = diag.get(key)
+        if not isinstance(stored, (int, float)):
+            errors.append(f"grip_poses.json: weapon_fit {wid}.{side} diagnostics missing {key}")
+        elif abs(float(stored) - calc) > 0.02:
+            errors.append(f"grip_poses.json: weapon_fit {wid}.{side} diagnostics {key}={stored} disagrees with quat/frame {calc:.3f}")
+    if float(diag.get("wrist_rot_deg", 999.0)) > 30.0:
+        errors.append(f"grip_poses.json: weapon_fit {wid}.{side} hand frame offset {diag.get('wrist_rot_deg')} deg > 30")
+    pen_min = float(diag.get("pen_min_mm", -999.0))
+    if pen_min < -3.0:
+        errors.append(f"grip_poses.json: weapon_fit {wid}.{side} penetration {pen_min} mm < -3.0")
+    if int(diag.get("pen_below_3", 99)) != 0:
+        errors.append(f"grip_poses.json: weapon_fit {wid}.{side} has {diag.get('pen_below_3')} verts below -3 mm")
+    idx_mm = float(diag.get("index_tip_trigger_mesh_mm", 99.0))
+    if idx_mm < -2.5 or idx_mm > 1.5:
+        errors.append(f"grip_poses.json: weapon_fit {wid}.{side} index pad is {idx_mm} mm from trigger face (want -2.5..1.5)")
+    tip = _vec3(diag.get("thumb_tip_weapon_m"))
+    if tip is None:
+        errors.append(f"grip_poses.json: weapon_fit {wid}.{side} diagnostics missing thumb_tip_weapon_m")
+    else:
+        if tip[0] > 0.005:
+            errors.append(f"grip_poses.json: weapon_fit {wid}.{side} thumb tip x={tip[0]} not wrapped to top/left of stock centreline")
+        if tip[1] < -0.015:
+            errors.append(f"grip_poses.json: weapon_fit {wid}.{side} thumb tip y={tip[1]} too low (thumb not on top/left)")
+        if tip[2] < -0.02 or tip[2] > 0.09:
+            errors.append(f"grip_poses.json: weapon_fit {wid}.{side} thumb tip z={tip[2]} outside wrist-stock range")
+        out["thumb_tip_weapon_m"] = list(tip)
+    out["index_tip_trigger_mesh_mm"] = idx_mm
+    out["wrist_rot_deg"] = diag.get("wrist_rot_deg")
+    out["pen_min_mm"] = pen_min
+    return out
+
+
 def sha256_file(path: str) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -298,7 +378,40 @@ def main() -> int:
                 q = entry.get("quat_xyzw")
                 if not isinstance(q, list) or len(q) != 4:
                     errors.append(f"grip_poses.json: pose {pname} bone {bname} missing quat_xyzw")
-        report["grip_poses"] = {"poses": sorted(poses.keys()), "finger_bones": len(finger_names)}
+        wf = grip.get("weapon_fit", {})
+        wf_report: Dict[str, Any] = {}
+        if wf:
+            if not isinstance(wf, dict):
+                errors.append("grip_poses.json: weapon_fit must be an object")
+                wf = {}
+            for wid, sides in wf.items():
+                if not isinstance(sides, dict):
+                    errors.append(f"grip_poses.json: weapon_fit {wid} must be an object")
+                    continue
+                side_keys = sorted(sides.keys())
+                wf_report[wid] = {"sides": side_keys}
+                for side in ("left", "right"):
+                    entry = sides.get(side)
+                    if not isinstance(entry, dict):
+                        errors.append(f"grip_poses.json: weapon_fit {wid} missing {side} entry")
+                        continue
+                    wp = entry.get("wrist_pos_m")
+                    if not isinstance(wp, list) or len(wp) != 3 or not all(isinstance(v, (int, float)) for v in wp):
+                        errors.append(f"grip_poses.json: weapon_fit {wid}.{side} wrist_pos_m must be 3 numbers")
+                    hr = entry.get("hand_rot_quat_xyzw")
+                    if not isinstance(hr, list) or len(hr) != 4 or not all(isinstance(v, (int, float)) for v in hr):
+                        errors.append(f"grip_poses.json: weapon_fit {wid}.{side} hand_rot_quat_xyzw must be 4 numbers")
+                    else:
+                        norm = sum(float(v) * float(v) for v in hr) ** 0.5
+                        if abs(norm - 1.0) > 1e-3:
+                            errors.append(f"grip_poses.json: weapon_fit {wid}.{side} hand_rot_quat_xyzw not unit (|q|={norm:.4f})")
+                    pose_name = entry.get("pose")
+                    if not isinstance(pose_name, str) or pose_name not in poses:
+                        errors.append(f"grip_poses.json: weapon_fit {wid}.{side} references unknown pose {pose_name!r}")
+                    if side == "right":
+                        orient = check_right_hand_orientation(wid, side, entry, errors)
+                        wf_report[wid][f"{side}_orientation"] = orient
+        report["grip_poses"] = {"poses": sorted(poses.keys()), "finger_bones": len(finger_names), "weapon_fit": wf_report}
     print(json.dumps({"ok": not errors, "errors": errors, "report": report}, indent=2))
     if args.json_out:
         Path(args.json_out).write_text(json.dumps({"ok": not errors, "errors": errors, "report": report}, indent=2), encoding="utf-8")

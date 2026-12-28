@@ -12,14 +12,14 @@ const STATIONS: Array[String] = [
 ]
 
 const LABELS: Dictionary = {
-	"inside_trench_bay": "inside_trench_bay — bay 2 fire-step, revetment, duckboards, British A/B, crates, Mills",
-	"over_the_top": "over_the_top — British A shoulder view: wire lane, NML, British C vs German B, ruin + German A (~24 m)",
-	"nml_combat": "nml_combat — British C vs German B at crater debris, ruin strongpoint beyond",
-	"duo_closeup": "duo_closeup — British C (SMLE) and German B (Gewehr 98) 3.5 m apart in NML",
-	"weapons_gear": "weapons_gear — SMLE, Gewehr 98, Mills No.5 on crates with sandbag/revet context",
-	"first_person_trench": "first_person_trench — bay 3: British FP arms + SMLE viewmodel inside the trench",
-	"bay1_dugout": "bay1_dugout — bay 1: dugout entrance, wet floor, duckboards, corrugated revetment",
-	"overview_bay": "overview_bay — 30 m trench line, wire belts, NML and ruin strongpoint establishing view",
+	"inside_trench_bay": "inside_trench_bay — Bay 2 fire-step, revetment, British A/B, crates, Mills",
+	"over_the_top": "over_the_top — British A shoulder view: NML, ruin + German A (~24 m)",
+	"nml_combat": "nml_combat — British C vs German B at crater debris, ruin beyond",
+	"duo_closeup": "duo_closeup — British C (SMLE) & German B (Gewehr 98) 3.5 m apart",
+	"weapons_gear": "weapons_gear — SMLE, Gewehr 98, Mills on crates, sandbag/revet context",
+	"first_person_trench": "first_person_trench — Bay 3: British FP arms + SMLE viewmodel",
+	"bay1_dugout": "bay1_dugout — Bay 1: dugout portal, wet sump, duckboards, revetment",
+	"overview_bay": "overview_bay — 30 m trench line, wire, NML and ruin strongpoint",
 }
 
 var _jobs: Array = []
@@ -135,9 +135,9 @@ func _build_jobs(shots_dir: String, out_dir: String, res: String, diag_dir: Stri
 		"cells": key_cells,
 		"footer_y": 1155,
 		"footer": [
-			"All four Gate 1 look-dev streams combined in one Forward+ scene under the terrain lab's overcast HDRI, fog, ACES exposure 0.88 and grade.",
-			"3 British + 2 German posed figures (world-space IK arms/legs), 8 stations at 1920x1080 and 1600x900; see docs/lookdev/INTEGRATED_BAY.md.",
-			"This sheet is a look-dev review aid, not Gate 1 sign-off; weakest points remain sandbag silhouettes, open fingers, simple faces and terrain streaking.",
+			"All four Gate 1 look-dev streams + polish passes combined in one Forward+ scene under the terrain lab's overcast HDRI, fog, ACES exposure 0.88 and grade.",
+			"3 British + 2 German posed figures (weapon-fit IK arms/legs), 8 stations at 1920x1080 and 1600x900; see docs/lookdev/INTEGRATED_BAY.md.",
+			"This sheet is a look-dev review aid, not Gate 1 sign-off; weakest points remain static poses, stylised faces/hands, sandbag silhouettes and the dark dugout interior.",
 		],
 	})
 	var all_cells: Array = []
@@ -188,14 +188,17 @@ func _build_jobs(shots_dir: String, out_dir: String, res: String, diag_dir: Stri
 	})
 	if diag_dir != "":
 		var diag_order: Array = [
-			["diag_british_aim_right_hand_side", "British aiming — right trigger hand (side)"],
-			["diag_british_aim_support_hand_left", "British aiming — left fore-end support (left)"],
-			["diag_british_aim_both_hands_top", "British aiming — both hands (top / 3q)"],
-			["diag_german_aim_right_hand_side", "German aiming — right trigger hand (side)"],
-			["diag_german_aim_support_hand_left", "German aiming — left fore-end support (left)"],
-			["diag_german_aim_both_hands_top", "German aiming — both hands (top / 3q)"],
-			["diag_british_port_both_hands_top", "British high-port — both hands (front / top)"],
-			["diag_fp_hands_center", "First-person — trigger hand / wrist close-up"],
+			["diag_british_aim_right_hand_side", "British aim — trigger hand right side"],
+			["diag_british_aim_trigger_closeup", "British aim — trigger hand close-up"],
+			["diag_british_aim_both_hands_top", "British aim — both hands top / 3q"],
+			["diag_british_aim_stance_side", "British aim — stance / shoulder / cheek weld"],
+			["diag_german_aim_right_hand_side", "German aim — trigger hand right side"],
+			["diag_german_aim_trigger_closeup", "German aim — trigger hand close-up"],
+			["diag_german_aim_both_hands_top", "German aim — both hands top / 3q"],
+			["diag_german_aim_stance_side", "German aim — stance / shoulder / cheek weld"],
+			["diag_british_port_both_hands_top", "British high-port — both hands"],
+			["diag_fp_view_wide", "First-person trench — full FP viewmodel"],
+			["diag_fp_both_hands", "First-person — both hands / fore-end"],
 		]
 		var diag_cells: Array = []
 		for d in diag_order:
@@ -206,26 +209,31 @@ func _build_jobs(shots_dir: String, out_dir: String, res: String, diag_dir: Stri
 			})
 		diag_cells.append({
 			"kind": "info",
-			"head": "Hand-contact diagnostics",
+			"head": "Hand / arm contact diagnostics",
 			"lines": [
-				"1920x1080 close-ups from the live integrated scene (camera-local FP rig for FP).",
-				"Right hand: palm on right/lower stock wrist, fingers curled around, index forward.",
-				"Left hand: palm cupped under the fore-end, fingers curled up the far side.",
-				"Both hands solved with oriented two-bone IK to weapon-local palm/finger frames.",
-				"Grip presets from game/assets/ww1/characters/grip_poses.json.",
-				"Support point is on the fore-end ahead of the magazine (not the distant manifest",
-				"socket); see docs/lookdev/INTEGRATED_BAY.md for contact offsets and gaps.",
-				"Diagnostics (outside repo): lookdev-shots/integrated/final/diagnostics/.",
+				"1920x1080 close-ups from the live integrated scene.",
+				"FP views: camera-local SMLE hip rig in Bay 3.",
+				"weapon_fit: wrist_pos_m + hand_rot_quat_xyzw",
+				"  per weapon/hand in grip_poses.json.",
+				"Right hand: thumb up/over stock wrist, palm in,",
+				"  fingers wrapped, index on trigger.",
+				"Left hand: cupped under fore-end, fingers up.",
+				"All 5 soldiers + FP arms: HAND_REACH 0.00 mm.",
+				"Extra: right-hand top/rear/3q, stance, FP closeups.",
+				"Outputs: .../integrated/final_v2/ (outside repo).",
 			],
 		})
 		_jobs.append({
 			"output": out_dir.path_join("sheet_hand_diagnostics_2560x1440.png"),
-			"w": 2560, "h": 1440, "cols": 3, "rows": 3,
-			"cell_w": 720, "cell_h": 405, "label_h": 30, "gap_x": 40, "gap_y": 14, "start_y": 104,
-			"title": "Gate 1 Integrated Bay — hand / weapon contact diagnostics",
-			"subtitle": "Explicit palm-normal + finger-direction IK contact on SMLE / Gewehr 98 · weapon-probe FP arms + SMLE hip composition",
+			"w": 2560, "h": 1440, "cols": 4, "rows": 3,
+			"cell_w": 608, "cell_h": 342, "label_h": 28, "gap_x": 20, "gap_y": 12, "start_y": 104,
+			"title": "Gate 1 Integrated Bay — hand / arm / weapon contact diagnostics (v2)",
+			"subtitle": "Weapon-fit right-hand and left-hand IK on SMLE / Gewehr 98 + two-arm FP rig · Godot 4.8 Forward+ · 2560x1440",
 			"cells": diag_cells,
-			"footer": [],
+			"footer_y": 1330,
+			"footer": [
+				"Weapon-fit wrist transforms and orientations come from game/assets/ww1/characters/grip_poses.json; see docs/lookdev/INTEGRATED_BAY.md for contact offsets, reach diagnostics and known gaps.",
+			],
 		})
 
 

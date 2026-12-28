@@ -45,6 +45,8 @@ var _fill: DirectionalLight3D
 var _camera: Camera3D
 var _fp_camera: Camera3D
 var _fp_rig: Node3D
+var _fp_inner: Node3D
+var _fp_rig_base_pos: Vector3 = Vector3.ZERO
 var _terrain_mi: MeshInstance3D
 var _strip_mi: MeshInstance3D
 var _apron_mi: MeshInstance3D
@@ -128,6 +130,15 @@ func _ready() -> void:
 		await _run_bench()
 	elif _mode == "diagnostics":
 		await _run_diagnostics(String(_args.get("diagnostics")))
+
+
+func _vec_arg(key: String, def: Vector3) -> Vector3:
+	if not _args.has(key):
+		return def
+	var parts: PackedStringArray = String(_args.get(key)).split(",")
+	if parts.size() < 3:
+		return def
+	return Vector3(float(parts[0]), float(parts[1]), float(parts[2]))
 
 
 func _parse_args() -> Dictionary:
@@ -664,6 +675,8 @@ func _build_world() -> void:
 	if not _skip_fp:
 		_build_fp_rig()
 	_build_props()
+	if not _skip_chars:
+		_build_diag_jobs()
 
 
 func _build_kit_dressing() -> void:
@@ -1050,7 +1063,7 @@ func _weapon_basis(aim: Vector3, up_hint: Vector3) -> Basis:
 	return Basis(x, y, z)
 
 
-func _body_pose(poser: RefCounted, drop: float, lean: float, twist: float, pelvis_yaw: float, head_yaw_extra: float, head_nod: float, protract_l: float = -12.0) -> void:
+func _body_pose(poser: RefCounted, drop: float, lean: float, twist: float, pelvis_yaw: float, head_yaw_extra: float, head_nod: float, protract_l: float = -12.0, head_roll: float = 0.0, protract_r: float = 0.0, shrug_r: float = 0.0, head_tilt: float = 0.0) -> void:
 	poser.reset()
 	poser.add_world_offset("pelvis", Vector3(0.0, -drop, 0.0))
 	poser.rotate_world("pelvis", Vector3.UP, pelvis_yaw)
@@ -1067,8 +1080,17 @@ func _body_pose(poser: RefCounted, drop: float, lean: float, twist: float, pelvi
 	var nod: float = -lean * 0.55 + head_nod
 	poser.rotate_world("neck_01", Vector3.RIGHT, nod * 0.4)
 	poser.rotate_world("head", Vector3.RIGHT, nod * 0.6)
+	if absf(head_roll) > 0.01:
+		poser.rotate_world("neck_01", Vector3(0.0, 0.0, 1.0), head_roll * 0.42)
+		poser.rotate_world("head", Vector3(0.0, 0.0, 1.0), head_roll * 0.58)
 	if absf(protract_l) > 0.01:
 		poser.rotate_world("clavicle_l", Vector3.UP, protract_l)
+	if absf(protract_r) > 0.01:
+		poser.rotate_world("clavicle_r", Vector3.UP, protract_r)
+	if absf(shrug_r) > 0.01:
+		poser.rotate_world("clavicle_r", Vector3(0.0, 0.0, 1.0), -shrug_r)
+	if absf(head_tilt) > 0.01:
+		poser.rotate_world("head", Vector3(0.0, 0.0, 1.0), head_tilt)
 
 
 func _legs_pose(poser: RefCounted, left_ankle: Vector3, right_ankle: Vector3, left_yaw: float, right_yaw: float) -> void:
@@ -1079,15 +1101,10 @@ func _legs_pose(poser: RefCounted, left_ankle: Vector3, right_ankle: Vector3, le
 
 
 func _hand_grip_offsets(wd: Dictionary, fp_support: bool = false) -> Dictionary:
-	# Weapon-local hand frames: local +X = weapon right, +Y = up, -Z = muzzle.
-	# Right hand: palm on the right/lower side of the stock wrist, fingers
-	# pointing forward along the stock and curling left/up around it; the
-	# radial (+X hand) side is up/right (index finger forward near the trigger).
+	# Legacy weapon-local hand frames used for weapons without a weapon_fit entry.
 	var nr: Vector3 = Vector3(-0.88, 0.42, 0.10).normalized()
 	var fr: Vector3 = Vector3(-0.33, 0.12, -0.94).normalized()
 	fr = (fr - nr * fr.dot(nr)).normalized()
-	# Left hand: palm cupped under the fore-end from below-left, fingers
-	# pointing forward along the stock and curling up the right side.
 	var nl: Vector3 = Vector3(0.18, 0.96, 0.20).normalized()
 	var fl: Vector3 = Vector3(0.22, 0.10, -0.97).normalized()
 	fl = (fl - nl * fl.dot(nl)).normalized()
@@ -1096,9 +1113,6 @@ func _hand_grip_offsets(wd: Dictionary, fp_support: bool = false) -> Dictionary:
 	var grip_contact: Vector3 = wd["grip_contact"] as Vector3
 	var fore_contact: Vector3 = wd["fore_contact"] as Vector3
 	if fp_support:
-		# First-person arms can reach further down the fore-end when the
-		# shoulder rig is moved forward; placing the support hand there keeps
-		# it visibly separate from the trigger hand and off the receiver.
 		fore_contact = Vector3(-0.004, -0.038, -0.235)
 	var wrist_r_local: Vector3 = grip_contact - fr * palm_y - nr * palm_z
 	var wrist_l_local: Vector3 = fore_contact - fl * palm_y - nl * palm_z
@@ -1108,7 +1122,51 @@ func _hand_grip_offsets(wd: Dictionary, fp_support: bool = false) -> Dictionary:
 	}
 
 
+func _weapon_fit_entry(weapon_id: String, side: String) -> Dictionary:
+	var wf: Variant = _grip_poses.get("weapon_fit", {})
+	if not (wf is Dictionary):
+		return {}
+	var wd: Variant = (wf as Dictionary).get(weapon_id, {})
+	if not (wd is Dictionary):
+		return {}
+	var key: String = side
+	if side == "r":
+		key = "right"
+	elif side == "l":
+		key = "left"
+	var e: Variant = (wd as Dictionary).get(key, {})
+	return e if e is Dictionary else {}
+
+
+func _weapon_fit_wrist_local(weapon_id: String, side: String) -> Vector3:
+	var entry: Dictionary = _weapon_fit_entry(weapon_id, side)
+	var wp: Variant = entry.get("wrist_pos_m", [])
+	if wp is Array and (wp as Array).size() == 3:
+		return Vector3(float(wp[0]), float(wp[1]), float(wp[2]))
+	return Vector3.ZERO
+
+
 func _solve_arms_for_weapon(poser: RefCounted, wd: Dictionary, xf: Transform3D, opts: Dictionary) -> void:
+	var pole_r: Vector3 = opts.get("pole_r", Vector3(-0.62, -0.78, -0.55)) as Vector3
+	var pole_l: Vector3 = opts.get("pole_l", Vector3(0.45, -0.95, -0.20)) as Vector3
+	var wid: String = str(wd.get("id", ""))
+	poser.solve_fk()
+	var fit_r: Dictionary = _weapon_fit_entry(wid, "r")
+	var fit_l: Dictionary = _weapon_fit_entry(wid, "l")
+	if not fit_r.is_empty() and not fit_l.is_empty():
+		# Weapon-local fitted grips from grip_poses.json v2: wrist transforms +
+		# authoritative hand rotations + solved finger poses for both hands.
+		poser.apply_weapon_fit_arm(_grip_poses, wid, "r", xf, pole_r)
+		poser.apply_weapon_fit_arm(_grip_poses, wid, "l", xf, pole_l)
+		poser.solve_fk()
+		if _verbose:
+			var target_r: Vector3 = xf * _weapon_fit_wrist_local(wid, "r")
+			var target_l: Vector3 = xf * _weapon_fit_wrist_local(wid, "l")
+			var err_r: float = (poser.bone_pos("hand_r") as Vector3).distance_to(target_r)
+			var err_l: float = (poser.bone_pos("hand_l") as Vector3).distance_to(target_l)
+			print("HAND_REACH %s fit=%s right_wrist_err_mm=%.2f left_wrist_err_mm=%.2f" % [poser.tag, wid, err_r * 1000.0, err_l * 1000.0])
+		return
+	# Fallback for weapons without weapon_fit entries: oriented palm/finger IK.
 	var offs: Dictionary = _hand_grip_offsets(wd)
 	var wrist_r: Vector3 = xf * (offs["wrist_r"] as Vector3)
 	var wrist_l: Vector3 = xf * (offs["wrist_l"] as Vector3)
@@ -1116,16 +1174,21 @@ func _solve_arms_for_weapon(poser: RefCounted, wd: Dictionary, xf: Transform3D, 
 	var nr: Vector3 = (xf.basis * (offs["palm_r"] as Vector3)).normalized()
 	var fl: Vector3 = (xf.basis * (offs["finger_l"] as Vector3)).normalized()
 	var nl: Vector3 = (xf.basis * (offs["palm_l"] as Vector3)).normalized()
-	var pole_r: Vector3 = opts.get("pole_r", Vector3(-0.70, -0.55, -0.45)) as Vector3
-	var pole_l: Vector3 = opts.get("pole_l", Vector3(0.55, -0.70, 0.10)) as Vector3
 	poser.solve_fk()
 	poser.ik_arm_oriented("r", wrist_r, fr, nr, pole_r)
 	poser.ik_arm_oriented("l", wrist_l, fl, nl, pole_l)
 	poser.solve_fk()
 	if not _grip_poses.is_empty():
-		poser.apply_grip_pose(_grip_poses, "r", str(opts.get("grip_r", "rifle_right_grip")))
-		poser.apply_grip_pose(_grip_poses, "l", str(opts.get("grip_l", "rifle_left_support")))
-		poser.solve_fk()
+		var poses: Variant = _grip_poses.get("poses", {})
+		if poses is Dictionary:
+			var pd: Dictionary = poses
+			var g_r: String = str(opts.get("grip_r", "rifle_right_grip"))
+			var g_l: String = str(opts.get("grip_l", "rifle_left_support"))
+			if pd.has(g_r):
+				poser.apply_grip_pose(_grip_poses, "r", g_r)
+			if pd.has(g_l):
+				poser.apply_grip_pose(_grip_poses, "l", g_l)
+			poser.solve_fk()
 	if _verbose:
 		var err_r: float = (poser.bone_pos("hand_r") as Vector3).distance_to(wrist_r)
 		var err_l: float = (poser.bone_pos("hand_l") as Vector3).distance_to(wrist_l)
@@ -1149,21 +1212,41 @@ func _pose_rifle(poser: RefCounted, wd: Dictionary, opts: Dictionary) -> Transfo
 	var pelvis_yaw: float = float(opts.get("pelvis_yaw", -8.0))
 	var head_nod: float = float(opts.get("head_nod", 2.0))
 	var head_yaw_extra: float = float(opts.get("head_yaw_extra", 0.0))
+	var head_roll: float = float(opts.get("head_roll", 0.0))
 	var protract_l: float = float(opts.get("protract_l", -12.0))
-	_body_pose(poser, drop, lean, twist, pelvis_yaw, head_yaw_extra, head_nod, protract_l)
+	var protract_r: float = float(opts.get("protract_r", 0.0))
+	var shrug_r: float = float(opts.get("shrug_r", 0.0))
+	var head_tilt: float = float(opts.get("head_tilt", 0.0))
+	_body_pose(poser, drop, lean, twist, pelvis_yaw, head_yaw_extra, head_nod, protract_l, head_roll, protract_r, shrug_r, head_tilt)
 	var lank: Vector3 = opts.get("left_ankle", Vector3(0.17, 0.07, 0.16)) as Vector3
 	var rank: Vector3 = opts.get("right_ankle", Vector3(-0.16, 0.07, -0.08)) as Vector3
 	_legs_pose(poser, lank, rank, float(opts.get("left_yaw", 6.0)), float(opts.get("right_yaw", -20.0)))
 	poser.solve_fk()
-	var anchor_bone: String = String(opts.get("anchor_bone", "upperarm_r"))
-	var anchor: Vector3 = poser.bone_pos(anchor_bone)
-	var butt_off: Vector3 = opts.get("butt_offset", Vector3(0.055, 0.035, 0.065)) as Vector3
-	var butt_world: Vector3 = anchor + butt_off
 	var aim: Vector3 = (opts.get("aim", Vector3(0.0, 0.0, 1.0)) as Vector3).normalized()
 	var up_hint: Vector3 = opts.get("up", Vector3.UP) as Vector3
 	var wb: Basis = _weapon_basis(aim, up_hint)
-	var xf: Transform3D = Transform3D(wb, butt_world - wb * (wd["butt"] as Vector3))
+	var xf: Transform3D
+	if str(opts.get("mount", "anchor")) == "eye":
+		var eye_rest: Vector3 = opts.get("eye_rest", Vector3(-0.030, 1.558, 0.121)) as Vector3
+		var eye_world: Vector3 = poser.attached_point("head", eye_rest)
+		var sy: float = float(opts.get("sight_y", 0.044 if str(wd.get("id", "")) == "smle_no1_mk3" else 0.041))
+		var z_eye: float = float(opts.get("z_eye", 0.16))
+		xf = Transform3D(wb, eye_world - wb * Vector3(0.0, sy, z_eye))
+	else:
+		var anchor_bone: String = String(opts.get("anchor_bone", "upperarm_r"))
+		var anchor: Vector3 = poser.bone_pos(anchor_bone)
+		var butt_off: Vector3 = opts.get("butt_offset", Vector3(0.055, 0.035, 0.065)) as Vector3
+		var butt_world: Vector3 = anchor + butt_off
+		xf = Transform3D(wb, butt_world - wb * (wd["butt"] as Vector3))
 	_solve_arms_for_weapon(poser, wd, xf, opts)
+	if _verbose:
+		var inv_xf: Transform3D = xf.affine_inverse()
+		var head_m: Vector3 = poser.bone_pos("head") as Vector3
+		var head_r: Quaternion = poser.bone_rot("head") as Quaternion
+		var eye_m: Vector3 = head_m + head_r * Vector3(0.0, 0.085, 0.095)
+		var head_l: Vector3 = inv_xf * head_m
+		var eye_l: Vector3 = inv_xf * eye_m
+		print("HEAD_WEAPON %s head=(%.3f,%.3f,%.3f) eye=(%.3f,%.3f,%.3f)" % [poser.tag, head_l.x, head_l.y, head_l.z, eye_l.x, eye_l.y, eye_l.z])
 	return xf
 
 
@@ -1224,11 +1307,12 @@ func _build_characters() -> void:
 	var b_a: Dictionary = _spawn_soldier("british", bx, bz, br_yaw, _platform_top_y + 0.01)
 	var wd_smle: Dictionary = _get_weapon_data("smle_no1_mk3")
 	var xf_a: Transform3D = _pose_rifle(b_a["poser"], wd_smle, {
-		"drop": 0.05, "lean": 5.0, "twist": -28.0, "pelvis_yaw": -10.0, "head_nod": 3.0,
-		"left_ankle": Vector3(0.17, 0.07, 0.13), "right_ankle": Vector3(-0.16, 0.07, -0.08),
-		"left_yaw": 5.0, "right_yaw": -16.0,
-		"anchor_bone": "upperarm_r", "butt_offset": Vector3(0.050, 0.030, 0.045),
-		"aim": Vector3(0.0, 0.022, 1.0), "protract_l": -22.0,
+		"drop": 0.075, "lean": 7.0, "twist": -30.0, "pelvis_yaw": -10.0, "head_nod": 5.0, "head_roll": 13.0,
+		"protract_l": -16.0,
+		"left_ankle": Vector3(0.17, 0.07, 0.15), "right_ankle": Vector3(-0.17, 0.07, -0.13),
+		"left_yaw": 8.0, "right_yaw": -32.0,
+		"mount": "eye", "eye_rest": Vector3(-0.030, 1.558, 0.121), "sight_y": 0.044, "z_eye": 0.16,
+		"aim": Vector3(0.0, 0.018, 1.0),
 	})
 	_finish_soldier(b_a, "smle_no1_mk3")
 	_attach_weapon(b_a["wrapper"] as Node3D, "smle_no1_mk3", xf_a)
@@ -1259,11 +1343,12 @@ func _build_characters() -> void:
 	var c_yaw: float = _yaw_to(c_x, c_z, gb_x, gb_z)
 	var b_c: Dictionary = _spawn_soldier("british", c_x, c_z, c_yaw)
 	var xf_c: Transform3D = _pose_rifle(b_c["poser"], wd_smle, {
-		"drop": 0.04, "lean": 6.0, "twist": -30.0, "pelvis_yaw": -8.0, "head_nod": 1.0,
-		"left_ankle": Vector3(0.172, 0.07, 0.03), "right_ankle": Vector3(-0.16, 0.07, -0.08),
-		"left_yaw": 0.0, "right_yaw": -10.0,
-		"anchor_bone": "upperarm_r", "butt_offset": Vector3(0.050, 0.030, 0.045),
-		"aim": Vector3(0.0, -0.01, 1.0), "protract_l": -24.0,
+		"drop": 0.24, "lean": 13.0, "twist": -27.0, "pelvis_yaw": -10.0, "head_nod": 4.0, "head_roll": 12.0,
+		"protract_l": -14.0,
+		"left_ankle": Vector3(0.17, 0.07, 0.20), "right_ankle": Vector3(-0.17, 0.07, -0.12),
+		"left_yaw": 8.0, "right_yaw": -26.0,
+		"mount": "eye", "eye_rest": Vector3(-0.030, 1.558, 0.121), "sight_y": 0.044, "z_eye": 0.16,
+		"aim": Vector3(0.0, -0.01, 1.0),
 	})
 	_finish_soldier(b_c, "smle_no1_mk3")
 	_attach_weapon(b_c["wrapper"] as Node3D, "smle_no1_mk3", xf_c)
@@ -1276,11 +1361,12 @@ func _build_characters() -> void:
 	var g_a: Dictionary = _spawn_soldier("german", g_x, g_z, g_yaw)
 	var wd_g98: Dictionary = _get_weapon_data("gewehr_98")
 	var xf_ga: Transform3D = _pose_rifle(g_a["poser"], wd_g98, {
-		"drop": 0.06, "lean": 6.0, "twist": -30.0, "pelvis_yaw": -10.0, "head_nod": 2.0,
-		"left_ankle": Vector3(0.17, 0.07, 0.13), "right_ankle": Vector3(-0.16, 0.07, -0.08),
-		"left_yaw": 6.0, "right_yaw": -16.0,
-		"anchor_bone": "upperarm_r", "butt_offset": Vector3(0.050, 0.030, 0.045),
-		"aim": Vector3(0.0, 0.01, 1.0), "protract_l": -24.0,
+		"drop": 0.09, "lean": 8.0, "twist": -30.0, "pelvis_yaw": -10.0, "head_nod": 5.0, "head_roll": 12.0,
+		"protract_l": -16.0,
+		"left_ankle": Vector3(0.17, 0.07, 0.15), "right_ankle": Vector3(-0.17, 0.07, -0.12),
+		"left_yaw": 8.0, "right_yaw": -30.0,
+		"mount": "eye", "eye_rest": Vector3(-0.029, 1.537, 0.112), "sight_y": 0.041, "z_eye": 0.16,
+		"aim": Vector3(0.0, 0.01, 1.0),
 	})
 	_finish_soldier(g_a, "gewehr_98")
 	_attach_weapon(g_a["wrapper"] as Node3D, "gewehr_98", xf_ga)
@@ -1290,16 +1376,16 @@ func _build_characters() -> void:
 	var g_yaw_b: float = _yaw_to(gb_x, gb_z, c_x, c_z)
 	var g_b: Dictionary = _spawn_soldier("german", gb_x, gb_z, g_yaw_b)
 	var xf_gb: Transform3D = _pose_rifle(g_b["poser"], wd_g98, {
-		"drop": 0.06, "lean": 7.0, "twist": -29.0, "pelvis_yaw": -8.0, "head_nod": 1.0,
-		"left_ankle": Vector3(0.172, 0.07, 0.03), "right_ankle": Vector3(-0.16, 0.07, -0.08),
-		"left_yaw": 0.0, "right_yaw": -10.0,
-		"anchor_bone": "upperarm_r", "butt_offset": Vector3(0.050, 0.030, 0.040),
-		"aim": Vector3(0.0, -0.01, 1.0), "protract_l": -24.0,
+		"drop": 0.28, "lean": 13.0, "twist": -27.0, "pelvis_yaw": -10.0, "head_nod": 4.0, "head_roll": 12.0,
+		"protract_l": -14.0,
+		"left_ankle": Vector3(0.18, 0.07, 0.17), "right_ankle": Vector3(-0.18, 0.07, -0.15),
+		"left_yaw": 8.0, "right_yaw": -28.0,
+		"mount": "eye", "eye_rest": Vector3(-0.029, 1.537, 0.112), "sight_y": 0.041, "z_eye": 0.16,
+		"aim": Vector3(0.0, -0.01, 1.0),
 	})
 	_finish_soldier(g_b, "gewehr_98")
 	_attach_weapon(g_b["wrapper"] as Node3D, "gewehr_98", xf_gb)
 	_roles["german_b"] = {"wrapper": g_b["wrapper"], "xf": xf_gb}
-	_build_diag_jobs()
 
 
 func _build_diag_jobs() -> void:
@@ -1322,34 +1408,98 @@ func _build_diag_jobs() -> void:
 		var wxf: Transform3D = wrap.transform * xf
 		var wb: Basis = wxf.basis
 		var up: Vector3 = wrap.transform.basis.y.normalized()
-		var grip: Vector3 = wxf * (wd["grip_contact"] as Vector3)
-		var fore: Vector3 = wxf * (wd["fore_contact"] as Vector3)
+		var grip_local: Vector3 = wd["grip_contact"] as Vector3
+		var fore_local: Vector3 = wd["fore_contact"] as Vector3
+		if not _weapon_fit_entry(wid, "r").is_empty():
+			grip_local = _weapon_fit_wrist_local(wid, "r") + Vector3(0.0, -0.012, -0.015)
+		if not _weapon_fit_entry(wid, "l").is_empty():
+			fore_local = _weapon_fit_wrist_local(wid, "l") + Vector3(0.0, -0.010, -0.015)
+		var grip: Vector3 = wxf * grip_local
+		var fore: Vector3 = wxf * fore_local
 		var mid: Vector3 = (grip + fore) * 0.5
+		var trig: Vector3 = wxf * Vector3(0.0048, -0.054, -0.014)
+		if tag == "british_port":
+			_diag_jobs.append({
+				"name": "diag_%s_right_hand_side" % tag,
+				"pos": grip + wb * Vector3(0.34, 0.04, -0.12), "target": grip, "up": up, "fov": 30.0, "fp": false,
+			})
+			_diag_jobs.append({
+				"name": "diag_%s_right_hand_top" % tag,
+				"pos": grip + wb * Vector3(0.12, 0.36, 0.10), "target": grip, "up": up, "fov": 30.0, "fp": false,
+			})
+			_diag_jobs.append({
+				"name": "diag_%s_support_hand_left" % tag,
+				"pos": fore + wb * Vector3(-0.34, -0.06, -0.16), "target": fore, "up": up, "fov": 30.0, "fp": false,
+			})
+			var wt: Transform3D = wrap.transform
+			var mid_local: Vector3 = wt.affine_inverse() * mid
+			wt = wt.rotated_local(Vector3.UP, 0.0)
+			_diag_jobs.append({
+				"name": "diag_%s_both_hands_top" % tag,
+				"pos": (wrap.transform as Transform3D) * (mid_local + Vector3(0.38, 0.06, 0.78)), "target": mid, "up": up, "fov": 40.0, "fp": false,
+			})
+			continue
 		_diag_jobs.append({
 			"name": "diag_%s_right_hand_side" % tag,
-			"pos": grip + wb * Vector3(0.34, 0.12, 0.18), "target": grip, "up": up, "fov": 32.0, "fp": false,
+			"pos": grip + wb * Vector3(0.44, 0.06, -0.05), "target": grip, "up": up, "fov": 30.0, "fp": false,
+		})
+		_diag_jobs.append({
+			"name": "diag_%s_right_hand_shooter3q" % tag,
+			"pos": grip + wb * Vector3(0.36, 0.26, 0.40), "target": grip + wb * Vector3(0.0, -0.02, 0.03), "up": up, "fov": 34.0, "fp": false,
+		})
+		_diag_jobs.append({
+			"name": "diag_%s_right_hand_rear" % tag,
+			"pos": grip + wb * Vector3(0.24, 0.18, 0.48), "target": grip + wb * Vector3(0.0, -0.02, 0.0), "up": up, "fov": 32.0, "fp": false,
 		})
 		_diag_jobs.append({
 			"name": "diag_%s_right_hand_top" % tag,
-			"pos": grip + wb * Vector3(0.16, 0.36, 0.06), "target": grip, "up": up, "fov": 32.0, "fp": false,
+			"pos": grip + wb * Vector3(0.24, 0.34, -0.10), "target": grip, "up": up, "fov": 28.0, "fp": false,
+		})
+		_diag_jobs.append({
+			"name": "diag_%s_trigger_closeup" % tag,
+			"pos": trig + wb * Vector3(0.30, -0.10, -0.06), "target": trig + wb * Vector3(0.0, 0.015, 0.03), "up": up, "fov": 26.0, "fp": false,
 		})
 		_diag_jobs.append({
 			"name": "diag_%s_support_hand_left" % tag,
-			"pos": fore + wb * Vector3(-0.30, 0.10, 0.16), "target": fore, "up": up, "fov": 32.0, "fp": false,
+			"pos": fore + wb * Vector3(-0.24, -0.20, -0.14), "target": fore + wb * Vector3(0.0, -0.02, 0.0), "up": up, "fov": 30.0, "fp": false,
 		})
 		_diag_jobs.append({
 			"name": "diag_%s_both_hands_top" % tag,
-			"pos": mid + (wb * Vector3(0.20, 0.30, -0.40) if tag == "british_port" else wb * Vector3(0.12, 0.52, 0.30)),
-			"target": mid, "up": up, "fov": 37.0, "fp": false,
+			"pos": mid + wb * Vector3(0.14, 0.46, 0.22), "target": mid, "up": up, "fov": 40.0, "fp": false,
 		})
-	_diag_jobs.append({
-		"name": "diag_fp_hands_center", "pos": Vector3.ZERO, "target": Vector3.ZERO, "up": Vector3.UP,
-		"fov": 46.0, "fp": true, "rig_offset": Vector3(-0.075, 0.075, 0.0),
-	})
-	_diag_jobs.append({
-		"name": "diag_fp_support_hand", "pos": Vector3.ZERO, "target": Vector3.ZERO, "up": Vector3.UP,
-		"fov": 44.0, "fp": true, "rig_offset": Vector3(-0.02, 0.115, 0.0),
-	})
+		_diag_jobs.append({
+			"name": "diag_%s_stance_side" % tag,
+			"pos": grip + wb * Vector3(1.15, 0.16, 0.22), "target": grip + wb * Vector3(0.0, 0.14, 0.28), "up": up, "fov": 34.0, "fp": false,
+		})
+	if _fp_inner != null and _fp_camera != null and not _skip_fp:
+		var fpwid: String = "smle_no1_mk3"
+		var fwx: Transform3D = _fp_inner.transform
+		var r_cam: Vector3 = fwx * _weapon_fit_wrist_local(fpwid, "r")
+		var l_cam: Vector3 = fwx * _weapon_fit_wrist_local(fpwid, "l")
+		var trig_cam: Vector3 = fwx * Vector3(0.0048, -0.054, -0.014)
+		var mid_cam: Vector3 = (r_cam + l_cam) * 0.5
+		_diag_jobs.append({
+			"name": "diag_fp_view_wide", "pos": Vector3.ZERO, "target": Vector3.ZERO, "up": Vector3.UP,
+			"fov": 72.0, "fp": true, "rig_offset": Vector3.ZERO,
+		})
+		_diag_jobs.append({
+			"name": "diag_fp_both_hands", "pos": Vector3.ZERO, "target": Vector3.ZERO, "up": Vector3.UP,
+			"fov": 48.0, "fp": true, "rig_offset": Vector3(-mid_cam.x, -mid_cam.y, 0.0),
+		})
+		_diag_jobs.append({
+			"name": "diag_fp_right_hand", "pos": Vector3.ZERO, "target": Vector3.ZERO, "up": Vector3.UP,
+			"fov": 26.0, "fp": true, "fp_world": true,
+			"fp_look_from": r_cam + Vector3(0.22, 0.09, -0.10), "fp_look_at": trig_cam + Vector3(0.0, 0.015, 0.01),
+		})
+		_diag_jobs.append({
+			"name": "diag_fp_support_hand", "pos": Vector3.ZERO, "target": Vector3.ZERO, "up": Vector3.UP,
+			"fov": 34.0, "fp": true, "rig_offset": Vector3(-l_cam.x, -l_cam.y, 0.0),
+		})
+		_diag_jobs.append({
+			"name": "diag_fp_trigger_closeup", "pos": Vector3.ZERO, "target": Vector3.ZERO, "up": Vector3.UP,
+			"fov": 28.0, "fp": true, "fp_world": true,
+			"fp_look_from": trig_cam + Vector3(0.12, -0.22, -0.05), "fp_look_at": trig_cam + Vector3(0.0, 0.0, 0.01),
+		})
 
 
 func _spawn_prop_weapon(weapon_id: String, xf: Transform3D, hide_sling: bool = true) -> Node3D:
@@ -1411,65 +1561,55 @@ func _build_fp_rig() -> void:
 	_fp_camera.name = "FPCamera"
 	_fp_camera.near = 0.02
 	_fp_camera.far = 420.0
-	_fp_camera.fov = 72.0
+	_fp_camera.fov = float(_args.get("fp_fov", "74"))
 	add_child(_fp_camera)
 	_fp_rig = Node3D.new()
 	_fp_rig.name = "FPRig"
 	_fp_camera.add_child(_fp_rig)
-	var wbase: Node3D = _weapon_base("smle_no1_mk3")
+	_fp_rig_base_pos = Vector3.ZERO
+	_fp_rig.position = _fp_rig_base_pos
+	var weapon_id: String = "smle_no1_mk3"
+	var wbase: Node3D = _weapon_base(weapon_id)
 	var abase: Node3D = _character_arms_base("british")
 	if wbase == null or abase == null:
+		return
+	if _weapon_fit_entry(weapon_id, "r").is_empty() or _weapon_fit_entry(weapon_id, "l").is_empty():
 		return
 	var w: Node3D = wbase.duplicate() as Node3D
 	_fp_rig.add_child(w)
 	var inner: Node3D = w.get_child(0) as Node3D
-	var grip_local: Vector3 = Vector3(0.0, -0.026, 0.060)
-	inner.rotation_degrees = Vector3(2.0, 8.5, -8.5)
-	inner.position = Vector3(0.152, -0.132, -0.242) - inner.transform.basis * grip_local
+	var arms: Node3D = abase.duplicate() as Node3D
+	_apply_fp_presentation(inner, arms)
+	var skel: Skeleton3D = _find_skeleton(arms)
+	if skel == null:
+		return
+	var poser: RefCounted = PoserScript.new()
+	poser.verbose = _verbose
+	poser.tag = "FP"
+	poser.setup(skel)
+	var model_xf: Transform3D = poser.fp_model_xf()
+	var weapon_xf: Transform3D = poser.fp_weapon_form(_grip_poses, weapon_id, model_xf)
+	inner.transform = weapon_xf
+	_fp_inner = inner
+	arms.transform = model_xf
+	_fp_rig.add_child(arms)
+	var fp_res: Dictionary = poser.apply_fp_grips(_grip_poses, weapon_id, model_xf, weapon_xf)
+	if not (bool(fp_res.get("ok_r", false)) and bool(fp_res.get("ok_l", false))):
+		return
+	if _verbose:
+		var fit_xf: Transform3D = fp_res["fit_xf"] as Transform3D
+		var ferr_r: float = (poser.bone_pos("hand_r") as Vector3).distance_to(fit_xf * _weapon_fit_wrist_local(weapon_id, "r"))
+		var ferr_l: float = (poser.bone_pos("hand_l") as Vector3).distance_to(fit_xf * _weapon_fit_wrist_local(weapon_id, "l"))
+		print("HAND_REACH FP fit=%s right_wrist_err_mm=%.2f left_wrist_err_mm=%.2f" % [weapon_id, ferr_r * 1000.0, ferr_l * 1000.0])
 	var sl: Node = w.find_child("Sling", true, false)
 	if sl is Node3D:
 		(sl as Node3D).visible = false
-	var arms: Node3D = abase.duplicate() as Node3D
-	var model_xf: Transform3D = Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, -1.60, -0.14))
-	arms.transform = model_xf
-	_fp_rig.add_child(arms)
-	var skel: Skeleton3D = _find_skeleton(arms)
-	var poser: RefCounted = PoserScript.new()
-	poser.verbose = _verbose
-	poser.setup(skel)
-	var wd_fp: Dictionary = _get_weapon_data("smle_no1_mk3")
-	var offs: Dictionary = _hand_grip_offsets(wd_fp, true)
-	var xf_cam: Transform3D = inner.transform
-	var wrist_r_cam: Vector3 = xf_cam * (offs["wrist_r"] as Vector3)
-	var wrist_l_cam: Vector3 = xf_cam * (offs["wrist_l"] as Vector3)
-	var fr_cam: Vector3 = (xf_cam.basis * (offs["finger_r"] as Vector3)).normalized()
-	var nr_cam: Vector3 = (xf_cam.basis * (offs["palm_r"] as Vector3)).normalized()
-	var fl_cam: Vector3 = (xf_cam.basis * (offs["finger_l"] as Vector3)).normalized()
-	var nl_cam: Vector3 = (xf_cam.basis * (offs["palm_l"] as Vector3)).normalized()
-	var inv_model: Transform3D = model_xf.affine_inverse()
-	var inv_basis: Basis = model_xf.basis.inverse()
-	var wrist_r_model: Vector3 = inv_model * wrist_r_cam
-	var wrist_l_model: Vector3 = inv_model * wrist_l_cam
-	var fr_model: Vector3 = (inv_basis * fr_cam).normalized()
-	var nr_model: Vector3 = (inv_basis * nr_cam).normalized()
-	var fl_model: Vector3 = (inv_basis * fl_cam).normalized()
-	var nl_model: Vector3 = (inv_basis * nl_cam).normalized()
-	poser.verbose = _verbose
-	poser.tag = "FP"
-	poser.reset()
-	poser.solve_fk()
-	poser.ik_arm_oriented("r", wrist_r_model, fr_model, nr_model, Vector3(-0.7, -0.6, -0.4))
-	poser.ik_arm_oriented("l", wrist_l_model, fl_model, nl_model, Vector3(0.6, -0.7, -0.3))
-	poser.solve_fk()
-	if not _grip_poses.is_empty():
-		poser.apply_grip_pose(_grip_poses, "", "fp_rifle_grip")
-		poser.solve_fk()
-	if _verbose:
-		var ferr_r: float = (poser.bone_pos("hand_r") as Vector3).distance_to(wrist_r_model)
-		var ferr_l: float = (poser.bone_pos("hand_l") as Vector3).distance_to(wrist_l_model)
-		print("HAND_REACH FP right_wrist_err_mm=%.2f left_wrist_err_mm=%.2f" % [ferr_r * 1000.0, ferr_l * 1000.0])
-	poser.apply()
 	_fp_rig.visible = false
+
+
+## Presentation-only transform for the FP weapon inner node (shared with probe).
+func _apply_fp_presentation(inner: Node3D, _arms: Node3D) -> void:
+	inner.rotation_degrees = Vector3(2.0, 7.0, -7.0)
 
 
 func _build_stations() -> void:
@@ -1504,7 +1644,7 @@ func _build_stations() -> void:
 		"first_person_trench": {
 			"pos": Vector3(5.85, bay3_eye, 1.48),
 			"target": Vector3(9.4, bay3_eye - 0.10, 1.55),
-			"fov": 72.0,
+			"fov": float(_args.get("fp_fov", "74")),
 			"fp": true,
 		},
 		"bay1_dugout": {
@@ -1537,6 +1677,11 @@ func _apply_station(station: String) -> void:
 	cam.fov = float(def["fov"])
 	cam.position = def["pos"]
 	cam.look_at(def["target"], Vector3.UP)
+	if use_fp and _args.has("fp_cam"):
+		var fp_parts: PackedStringArray = String(_args.get("fp_cam")).split(",")
+		if fp_parts.size() >= 6:
+			cam.position = Vector3(float(fp_parts[0]), float(fp_parts[1]), float(fp_parts[2]))
+			cam.look_at(Vector3(float(fp_parts[3]), float(fp_parts[4]), float(fp_parts[5])), Vector3.UP)
 	if _args.has("cam"):
 		var parts: PackedStringArray = String(_args.get("cam")).split(",")
 		if parts.size() >= 6:
@@ -1618,13 +1763,23 @@ func _run_diagnostics(out_dir: String) -> void:
 			if _fp_camera == null or _fp_rig == null:
 				continue
 			var fdef: Dictionary = _stations["first_person_trench"]
+			var fpos: Vector3 = fdef["pos"] as Vector3
+			var ftarget: Vector3 = fdef["target"] as Vector3
 			_fp_rig.visible = true
-			_camera.current = false
-			_fp_camera.current = true
+			_fp_camera.position = fpos
+			_fp_camera.look_at(ftarget, Vector3.UP)
 			_fp_camera.fov = float(job["fov"])
-			_fp_camera.position = fdef["pos"]
-			_fp_camera.look_at(fdef["target"], Vector3.UP)
-			_fp_rig.position = job["rig_offset"] as Vector3
+			if bool(job.get("fp_world", false)):
+				var fp_xf: Transform3D = Transform3D(Basis.IDENTITY, fpos).looking_at(ftarget, Vector3.UP)
+				_fp_rig.position = _fp_rig_base_pos
+				_fp_camera.current = false
+				_camera.current = true
+				_camera.fov = float(job["fov"])
+				_camera.look_at_from_position(fp_xf * (job["fp_look_from"] as Vector3), fp_xf * (job["fp_look_at"] as Vector3), Vector3.UP)
+			else:
+				_camera.current = false
+				_fp_camera.current = true
+				_fp_rig.position = _fp_rig_base_pos + (job.get("rig_offset", Vector3.ZERO) as Vector3)
 		else:
 			if _fp_rig != null:
 				_fp_rig.visible = false
@@ -1645,7 +1800,7 @@ func _run_diagnostics(out_dir: String) -> void:
 		summary.append({"name": nm, "path": out_path, "w": img.get_width(), "h": img.get_height(), "err": err, "mean_lum": st["mean_lum"], "std_lum": st["std_lum"]})
 		print("INTEGRATED_DIAG %s" % JSON.stringify(summary[summary.size() - 1]))
 	if _fp_rig != null:
-		_fp_rig.position = Vector3.ZERO
+		_fp_rig.position = _fp_rig_base_pos
 	_apply_station(_station_name)
 	var f: FileAccess = FileAccess.open(out_dir.path_join("diagnostics_%dx%d.json" % [width, height]), FileAccess.WRITE)
 	if f != null:

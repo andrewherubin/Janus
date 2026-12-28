@@ -135,6 +135,16 @@ func rest_global_pos(bone_name: String) -> Vector3:
 	return _rest_global_pos[idx(bone_name)]
 
 
+## A point fixed to a bone in rest/model space, transformed by the bone's
+## current FK pose (used for eye/cheek locomotion checks without extra bones).
+func attached_point(bone_name: String, rest_model_point: Vector3) -> Vector3:
+	var i: int = idx(bone_name)
+	if i < 0:
+		return rest_model_point
+	var q: Quaternion = (_global_rot[i] * _rest_global_rot[i].inverse()).normalized()
+	return _pos[i] + q * (rest_model_point - _rest_global_pos[i])
+
+
 func _solve_two_bone(upper: String, lower: String, end: String, target: Vector3, pole: Vector3, label: String) -> Vector3:
 	var ui: int = idx(upper)
 	var li: int = idx(lower)
@@ -202,6 +212,108 @@ func ik_arm_oriented(side: String, wrist_target: Vector3, finger_dir: Vector3, p
 	var basis: Basis = Basis(x_axis, y_axis, z_axis)
 	_override_rot[idx(end)] = basis.get_rotation_quaternion().normalized()
 	_has_override[idx(end)] = 1
+
+
+## Place the hand bone with an explicit model-space orientation (used by the
+## weapon-local grip fits in grip_poses.json: the hand rotation is authoritative,
+## not derived from a hand-direction hint).
+func ik_arm_transform(side: String, wrist_target: Vector3, hand_global_rot: Quaternion, pole: Vector3) -> void:
+	var upper: String = "upperarm_" + side
+	var lower: String = "lowerarm_" + side
+	var end: String = "hand_" + side
+	_solve_two_bone(upper, lower, end, wrist_target, pole, "arm_" + side)
+	var ei: int = idx(end)
+	if ei < 0:
+		return
+	_override_rot[ei] = hand_global_rot.normalized()
+	_has_override[ei] = 1
+
+
+## Pose one arm from a grip_poses.json `weapon_fit[weapon_id][side]` entry.
+## `xf` is the weapon transform in the skeleton's model space; `wrist_pos_m`
+## and `hand_rot_quat_xyzw` are stored in weapon-local glTF coordinates
+## (X right, Y up, Z back). Applies the referenced finger pose deltas too.
+## Returns true when a fit entry was found and applied; call solve_fk() after.
+func apply_weapon_fit_arm(grip_doc: Dictionary, weapon_id: String, side: String, xf: Transform3D, pole: Vector3) -> bool:
+	var wf: Dictionary = grip_doc.get("weapon_fit", {})
+	if not wf.has(weapon_id):
+		return false
+	var wd: Variant = wf[weapon_id]
+	if not (wd is Dictionary):
+		return false
+	var key: String = side
+	if side == "r":
+		key = "right"
+	elif side == "l":
+		key = "left"
+	var sides: Dictionary = wd
+	if not sides.has(key):
+		return false
+	var e: Variant = sides[key]
+	if not (e is Dictionary):
+		return false
+	var entry: Dictionary = e
+	var wp: Variant = entry.get("wrist_pos_m", [])
+	var hr: Variant = entry.get("hand_rot_quat_xyzw", [])
+	if not (wp is Array) or not (hr is Array) or (wp as Array).size() != 3 or (hr as Array).size() != 4:
+		return false
+	var wrist_local := Vector3(float(wp[0]), float(wp[1]), float(wp[2]))
+	var q_local := Quaternion(float(hr[0]), float(hr[1]), float(hr[2]), float(hr[3])).normalized()
+	var wrist_model: Vector3 = xf * wrist_local
+	var q_model: Quaternion = (xf.basis.get_rotation_quaternion() * q_local).normalized()
+	ik_arm_transform(side, wrist_model, q_model, pole)
+	var pose_name: String = str(entry.get("pose", ""))
+	if pose_name != "":
+		apply_grip_pose(grip_doc, side, pose_name)
+	return true
+
+
+## First-person presentation defaults shared by the look-dev probe and the
+## integrated bay. The hidden FP arm rig is placed so the right shoulder sits
+## behind/below the camera, the left shoulder is protracted forward (bladed
+## rifle stance) and both wrists land on the weapon-fit grips with the elbows
+## dropped out of view. Camera-space convention: camera at origin looking -Z,
+## +X right, +Y up.
+const FP_EYE_Y := 1.558
+const FP_MODEL_XF_POS := Vector3(0.0, -1.617, -0.131)
+const FP_WEAPON_EULER_DEG := Vector3(2.0, 7.0, -7.0)
+const FP_RIGHT_WRIST_CAM := Vector3(0.115, -0.135, -0.30)
+const FP_LEFT_SHOULDER_OFFSET_CAM := Vector3(0.04, 0.0, -0.17)
+const FP_POLE_R_CAM := Vector3(0.55, -0.80, 0.15)
+const FP_POLE_L_CAM := Vector3(-0.60, -0.80, -0.10)
+
+
+func fp_model_xf() -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, PI), FP_MODEL_XF_POS)
+
+
+func fp_weapon_form(grip_doc: Dictionary, weapon_id: String, model_xf: Transform3D) -> Transform3D:
+	var wf: Dictionary = grip_doc.get("weapon_fit", {})
+	var wd: Variant = wf.get(weapon_id, {})
+	if not (wd is Dictionary):
+		return Transform3D.IDENTITY
+	var entry: Variant = (wd as Dictionary).get("right", {})
+	if not (entry is Dictionary):
+		return Transform3D.IDENTITY
+	var wp: Array = (entry as Dictionary).get("wrist_pos_m", [0.0, 0.0, 0.0])
+	var r_local := Vector3(float(wp[0]), float(wp[1]), float(wp[2]))
+	var e: Vector3 = FP_WEAPON_EULER_DEG
+	var basis := Basis.from_euler(Vector3(deg_to_rad(e.x), deg_to_rad(e.y), deg_to_rad(e.z)))
+	var pos: Vector3 = FP_RIGHT_WRIST_CAM - basis * r_local
+	return Transform3D(basis, pos)
+
+
+func apply_fp_grips(grip_doc: Dictionary, weapon_id: String, model_xf: Transform3D, weapon_xf_cam: Transform3D) -> Dictionary:
+	var fit_xf: Transform3D = model_xf.affine_inverse() * weapon_xf_cam
+	var inv_basis: Basis = model_xf.basis.inverse()
+	reset()
+	add_world_offset("upperarm_l", inv_basis * FP_LEFT_SHOULDER_OFFSET_CAM)
+	solve_fk()
+	var ok_r: bool = apply_weapon_fit_arm(grip_doc, weapon_id, "r", fit_xf, (inv_basis * FP_POLE_R_CAM).normalized())
+	var ok_l: bool = apply_weapon_fit_arm(grip_doc, weapon_id, "l", fit_xf, (inv_basis * FP_POLE_L_CAM).normalized())
+	solve_fk()
+	apply()
+	return {"ok_r": ok_r, "ok_l": ok_l, "fit_xf": fit_xf}
 
 
 func ik_leg(side: String, ankle_target: Vector3, pole: Vector3, foot_yaw_deg: float) -> void:
