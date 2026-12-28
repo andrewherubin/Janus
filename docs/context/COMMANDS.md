@@ -28,6 +28,9 @@ Runs, failing on the first nonzero exit (all checks reported):
    - valid content JSON roots
 3. `python tools/validate_content.py` (production content loaders)
 4. `python tools/validate_standards.py` (next-era WW1 standards manifest, docs, spike links)
+5. `python tools/ww1_perf/validate_perf_budgets.py` (WW1 structural
+   performance budgets: terrain/shader/overlays, kit/character/weapon LODs,
+   integrated-bay instancing, station list and committed baseline)
 
 Individual checks:
 
@@ -35,6 +38,7 @@ Individual checks:
 python tools/check_architecture.py
 python tools/validate_content.py
 python tools/validate_standards.py
+python tools/ww1_perf/validate_perf_budgets.py
 python tools/build_3d_assets.py --check
 ```
 
@@ -89,6 +93,33 @@ Base materials: `ground_grass`, `ground_mud`, `ground_dirt`, `plaster`,
 regenerates in ~55 s. Companion `_r`/`_ao`/`_m` maps are bound on
 StandardMaterial3D world/textured/extraction materials and sampled by the
 terrain/water shaders (R channel); existing albedo/normal filenames remain valid.
+
+## WW1 Performance Gate, Baseline & F3 Overlay
+
+See `docs/design/WW1_PERF_GATE.md` for metrics, stations, structural limits
+and known limitations. Keep probe output/baselines temp outside the repo except
+the committed baseline JSON.
+
+```bash
+# Structural budgets (no GPU; also runs inside dev.py verify)
+python tools/ww1_perf/validate_perf_budgets.py
+python -m pytest game/tests/unit/tools/test_ww1_perf_budgets.py game/tests/unit/tools/test_perf_probe.py -q
+
+# GPU-gated probe: 8 integrated-bay stations, 1920x1080 High, vsync off
+$env:GODOT_BIN = "C:\Users\Andrew\Documents\Godot_v4.8-stable_win64_console.exe"
+python tools/perf_probe.py --out "$env:TEMP\opencode\perf-run"
+# Compare against committed same-machine baseline (avg +10%, p95 +15%, draws +10%, prims +10%)
+python tools/perf_probe.py --out "$env:TEMP\opencode\perf-compare" `
+  --compare lookdev/perf_baselines/integrated_bay_1920x1080.json
+# Graceful headless/no-GPU skip (exit 0, writes skipped JSON/summary)
+python tools/perf_probe.py --headless --out "$env:TEMP\opencode\perf-skip"
+# Integrated-bay overlay verification (hidden by default; F3 toggles; --overlay=1 starts visible)
+& $GODOT_BIN --path . res://lookdev/integrated_bay/integrated_bay.tscn -- `
+  --station=overview_bay --width=1920 --height=1080 --overlay=1 --shot="$env:TEMP\opencode\overlay.png"
+# Overlay GDScript tests
+python tools/dev.py godot-test --godot $env:GODOT_BIN
+& $GODOT_BIN --headless --path . --script res://tests/run_tests.gd -- --filter perf_overlay
+```
 
 ## Release Packaging and Verification
 

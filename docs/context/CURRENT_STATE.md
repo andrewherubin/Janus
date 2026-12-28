@@ -1,6 +1,6 @@
 # Current State - Janus
 
-**Last updated:** 2026-12-27
+**Last updated:** 2026-12-28
 **Status:** Playable early build. Pure-Python deterministic rules/tooling, a runnable
 Godot 4.8 client (tabbed command shell + 3D mission loop + real ENet LAN co-op session flow),
 generated/imported 3D models, generated mercenary identities/appearance variants,
@@ -83,6 +83,81 @@ anything beyond this list without adding code and passing tests.
   standards and is not claimed as realistic; do not extend its procedural art
   pipeline or `mission.gd` world builders for the new era.
 
+
+## WW1 Performance Gate, F3 Debug Overlay & Structural Budgets (Implemented, 2026-12-28; Gate 1 Not Signed Off)
+
+- **Reproducible benchmark tool:** `tools/perf_probe.py` launches Godot 4.8
+  Forward+ windowed (default 1920x1080, vsync off, `Engine.max_fps=0`) from a
+  fixed station list JSON (`tools/perf/stations/integrated_bay.json`, 8
+  integrated-bay stations; extensible via `--stations`/`--scene`/`--width`/
+  `--height`/`--warmup`/`--frames`/`--tier`), runs one short-lived Godot process
+  per station, and writes combined `perf_probe.json`, human `summary.txt` and
+  raw per-station Godot JSON/logs to a temp/out directory outside the repo. It
+  records avg/median/p95/p99/max frame ms, 1% low FPS, avg FPS, draw calls and
+  primitives (avg/max), rendered objects (avg/max), video/texture/buffer MB,
+  Godot process/physics ms monitors, active nodes, lab inventory and
+  tier/render-scale/renderer/GPU/resolution metadata plus git commit/date and
+  caveats; warm-up is 24 frames plus >=1.2 s monitor settle (150 measured
+  frames). `--compare <baseline>` enforces avg +10%, p95 +15%, draw-call +10%,
+  primitives +10% tolerances (configurable) and exits nonzero on regression;
+  headless/no-GPU/missing-Godot runs print `SKIP` and exit 0 with skipped
+  JSON/summary. The integrated lab bench hook was extended with the extra
+  metrics and optional `--overlay=1`; timed-out children are killed and no
+  background processes are left.
+- **Committed baseline:** `lookdev/perf_baselines/integrated_bay_1920x1080.json`
+  (clean worktree at tooling commit `38bfebb`, 2026-12-28T07:43:35Z,
+  `repo_dirty:false`, GTX 1070 Ti 8 GB, Godot 4.8-stable Forward+, 1920x1080
+  High, vsync off, 24 warm-up + 1.2 s settle, 150 frames, `high_priority:true`):
+  station avg **4.931–8.805 ms** (worst `overview_bay`), median 4.952–8.784,
+  p95 **5.200–9.556 ms**, p99 5.254–10.000 ms, 1% low 98.9–173.4 fps, avg fps
+  113.6–202.8; draws 53–469 avg/max, primitives 244,162–1,457,495, objects
+  53–671, video 588.5 MB / texture 514.0 MB / buffer 39.4 MB, active nodes 490.
+  Re-run `--compare` passed exit 0 immediately after capture (current avg
+  5.06–8.87 ms, p95 5.53–9.64 ms, identical draws/primitives). Contended
+  shared-machine captures (other agents' rendering/tests/inference) were
+  discarded; structural baseline checks enforce the standard
+  frame/render/VRAM/object/node budgets on the stored station records.
+- **F3 debug overlay:** reusable `game/src/ui/perf_overlay.gd` (`CanvasLayer`,
+  hidden by default, F3 raw-key toggle, monospace compact panel, 4 Hz throttled
+  label updates over a 120-sample ring, process disabled while hidden,
+  headless-safe, frees cleanly) shows FPS, avg/p95 frame ms, process/physics ms,
+  draw calls, primitives, objects, video/texture/buffer MB, active nodes,
+  frames drawn, tier, render scale, renderer and GPU. Wired into
+  `lookdev/integrated_bay/integrated_bay_lab.gd` hidden by default with
+  `--overlay=1` to start visible; no main game, WW2 mission/UI or
+  `project.godot` behaviour changed. Tests: `tests/unit/perf_overlay_test.gd`
+  (3 headless tests: hidden/F3 toggle, text/metrics/throttled updates, headless
+  safe/free cleanly).
+- **Structural budget guardrails:** `tools/ww1_perf/validate_perf_budgets.py`
+  (stdlib, no GPU) reads numeric limits from `docs/design/ww1_standards.json`
+  and deterministically validates 16-bit/0.5 m terrain binaries/counts
+  (129,318 terrain tris; 142,882 terrain+strip+apron <= 150k; 83,216 shadow est
+  <= 250k; 2K atlases/sky; 8 material layers), terrain shader
+  fetches/samplers <= 8 with no fbm/hash and opaque ground, no transparent
+  ground overlays (`ground_patch`/`PlaneMesh`/`QuadMesh` bans, max 5 mesh
+  instances in the lab), 42 trench-kit modules with tri/material/collider/LOD
+  limits and shared palette <= 50 materials, British/German character GLBs
+  (bones/finger/weights/LOD tris/material slots/texture caps/FP arms),
+  SMLE/Gewehr 98/Mills weapon LOD tris/material slots/texture dims/parts/
+  sockets and <= 75 MiB packages, shared-material/no-per-instance-material
+  integrated-bay instancing, station-list schema, and committed baseline
+  budget compliance. Added standards keys:
+  `render_budget.materials.world_palette_max=50`,
+  `render_budget.lookdev.{mesh_instances_max=5,ground_overlay_layers_allowed=0}`,
+  `terrain.trench_kit.material_slots_per_module_max=3` (validated by
+  `tools/validate_standards.py`); wired into `python tools/dev.py verify` as
+  check 5. Tests: `game/tests/unit/tools/test_ww1_perf_budgets.py` (validator
+  pass + shader/source/baseline/CLI rejection cases) and
+  `game/tests/unit/tools/test_perf_probe.py` (station list, compare tolerances,
+  summary/skip/headless/GD path).
+- **Docs:** new `docs/design/WW1_PERF_GATE.md` (usage, stations, baseline
+  comparison, F3 overlay, structural tests/limits, known limitations, future
+  trench-mission plug-in); updated `docs/ARCHITECTURE.md`,
+  `docs/context/COMMANDS.md`, `CHANGE_MAP.md`, `docs/design/WW1_QUALITY_STANDARDS.md`.
+  Still pending/limitations: shared-machine ±10–20% noise, static look-dev-only
+  baseline (all LOD0, no gameplay/particles/collision/streaming), no main/shadow
+  draw-call split, uncompressed runtime GLTF textures, no CI GPU job, overlay
+  not attached to main game, Gate 1 blind review/gates 2–5 not passed.
 
 ## First-Person Rigged Viewmodel & Detailed PBR Weapon Overhaul (Implemented, 2026-12-27)
 

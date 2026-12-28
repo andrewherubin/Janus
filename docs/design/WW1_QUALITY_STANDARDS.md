@@ -95,7 +95,9 @@ SSIL/SSR/SDFGI; >2,500-scene-node worlds.
 (1080p/1440p, fixed trench/NML/ruin/overview stations, warmed avg/p95/1% low,
 draw calls/primitives/objects/VRAM/physics ms, same-machine baseline tolerance)
 and an F3 debug overlay before claiming numeric performance. Headless/no-GPU
-machines skip cleanly; CI never requires a GPU.
+machines skip cleanly; CI never requires a GPU. Tooling, stations, committed
+baseline, overlay API and structural budget tests are documented in
+[`WW1_PERF_GATE.md`](WW1_PERF_GATE.md).
 
 ## Terrain & Map
 
