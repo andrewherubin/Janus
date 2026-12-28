@@ -123,13 +123,31 @@ func _case_stamina(m: Node, player: Node, field: WW1TerrainField) -> void:
 	rec["recovered_2s"] = snappedf(float(player.movement.stamina) - stamina_before_recover, 0.01)
 	m.call("_refresh_hud")
 	rec["hud_stamina_after_refresh"] = snappedf(float((m.get("hud") as Node).get("stamina_bar").get("max_value")), 0.01)
+	var hud: Node = m.get("hud") as Node
+	var status_label: Label = hud.get("status_label") as Label
+	player.movement.stamina = 173.0
+	player.movement.sprint_cooldown = 0.0
+	m.call("_refresh_hud")
+	rec["status_high_stamina"] = status_label.text
+	rec["status_high_stamina_clean"] = not status_label.text.contains("WINDED") and status_label.text.contains("STAND")
+	player.movement.stamina = 30.0
+	m.call("_refresh_hud")
+	rec["status_low_stamina"] = status_label.text
+	rec["status_low_stamina_winded"] = status_label.text.contains("WINDED") and status_label.text.contains("30")
+	player.movement.stamina = 0.0
+	player.movement.sprint_cooldown = 1.0
+	m.call("_refresh_hud")
+	rec["status_cooldown_winded"] = status_label.text.contains("WINDED")
 	var ok: bool = absf(float(rec["max_stamina"]) - 180.0) < 0.01 \
 		and absf(float(rec["hud_stamina_max"]) - 180.0) < 0.01 \
 		and absf(float(rec["hud_stamina_after_refresh"]) - 180.0) < 0.01 \
 		and bool(rec["sprinting_after_10s"]) \
 		and absf(stamina_10s - 90.0) < 2.0 \
 		and exhausted_at >= 19.5 and exhausted_at <= 20.2 \
-		and float(rec["recovered_2s"]) > 30.0
+		and float(rec["recovered_2s"]) > 30.0 \
+		and bool(rec["status_high_stamina_clean"]) \
+		and bool(rec["status_low_stamina_winded"]) \
+		and bool(rec["status_cooldown_winded"])
 	rec["ok"] = ok
 	if not ok:
 		_fail("stamina case failed: %s" % JSON.stringify(rec))

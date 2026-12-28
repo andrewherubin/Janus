@@ -371,7 +371,7 @@
           -0.0015,
           -0.135
         ],
-        "finger_closed": 0.3358,
+        "finger_closed": 0.534,
         "fresh_mag_visible": false,
         "ik_error_l_m": 0.0,
         "ik_error_r_m": 0.0,
@@ -412,9 +412,9 @@
         ],
         "timeline_state": "bolt_cycle",
         "weights": {
-          "bolt": 0.3358,
+          "bolt": 0.534,
           "grip": 0.0,
-          "relaxed": 0.6642
+          "relaxed": 0.466
         }
       },
       "name": "bolt_hand_releases_grip",
@@ -1073,9 +1073,9 @@
           -0.135
         ],
         "clip_contact_local": [
-          0.0,
-          0.169,
-          -0.0327
+          0.235,
+          0.2938,
+          0.0924
         ],
         "clip_visible": false,
         "contact_error_m": 0.014866,
@@ -1153,18 +1153,18 @@
         ],
         "bolt_phase": "clip_guide",
         "clip_contact_local": [
-          0.0,
-          0.0944,
-          -0.0927
+          0.0825,
+          0.0368,
+          -0.0065
         ],
         "clip_rounds_pushed": 0,
         "clip_visible": true,
-        "contact_error_m": 0.015621,
+        "contact_error_m": 0.01562,
         "contact_kind": "clip",
         "contact_point_local": [
-          0.0,
-          0.0944,
-          -0.0927
+          0.0825,
+          0.0368,
+          -0.0065
         ],
         "finger_closed": 1.0,
         "fresh_mag_visible": false,
@@ -1185,25 +1185,25 @@
         "mode": "clip",
         "phase": "clip_guide",
         "reload_phase": "clip_guide",
-        "right_palm_grip_error_m": 0.20929,
+        "right_palm_grip_error_m": 0.13032,
         "right_palm_local": [
-          0.0095,
-          0.0877,
-          -0.1032
+          0.0921,
+          0.0302,
+          -0.0169
         ],
-        "right_palm_to_handle_m": 0.07158,
-        "right_wrist_grip_error_m": 0.230602,
+        "right_palm_to_handle_m": 0.06689,
+        "right_wrist_grip_error_m": 0.144545,
         "right_wrist_local": [
-          0.0195,
-          0.1052,
-          -0.0574
+          0.102,
+          0.0476,
+          0.0289
         ],
-        "right_wrist_to_handle_m": 0.05984,
+        "right_wrist_to_handle_m": 0.10231,
         "sample": "clip_guide_mid",
         "target_wrist_local": [
-          0.0195,
-          0.1052,
-          -0.0574
+          0.102,
+          0.0476,
+          0.0289
         ],
         "timeline_state": "reload",
         "weights": {
@@ -1226,7 +1226,7 @@
         "bolt_phase": "clip_insert",
         "clip_contact_local": [
           0.0,
-          0.0548,
+          0.0537,
           -0.082
         ],
         "clip_rounds_pushed": 0,
@@ -1235,7 +1235,7 @@
         "contact_kind": "clip",
         "contact_point_local": [
           0.0,
-          0.0548,
+          0.0537,
           -0.082
         ],
         "finger_closed": 1.0,
@@ -1257,24 +1257,24 @@
         "mode": "clip",
         "phase": "clip_insert",
         "reload_phase": "clip_insert",
-        "right_palm_grip_error_m": 0.178704,
+        "right_palm_grip_error_m": 0.178193,
         "right_palm_local": [
           0.0095,
-          0.0481,
+          0.047,
           -0.0925
         ],
-        "right_palm_to_handle_m": 0.05048,
-        "right_wrist_grip_error_m": 0.198088,
+        "right_palm_to_handle_m": 0.0505,
+        "right_wrist_grip_error_m": 0.197496,
         "right_wrist_local": [
           0.0195,
-          0.0655,
+          0.0645,
           -0.0467
         ],
-        "right_wrist_to_handle_m": 0.02463,
+        "right_wrist_to_handle_m": 0.02389,
         "sample": "clip_insert_mid",
         "target_wrist_local": [
           0.0195,
-          0.0655,
+          0.0645,
           -0.0467
         ],
         "timeline_state": "reload",
@@ -1298,7 +1298,7 @@
         "bolt_phase": "round_push",
         "clip_contact_local": [
           0.0,
-          0.0487,
+          0.0473,
           -0.082
         ],
         "clip_rounds_pushed": 2,
@@ -1307,7 +1307,7 @@
         "contact_kind": "clip",
         "contact_point_local": [
           0.0,
-          0.0397,
+          0.0473,
           -0.082
         ],
         "finger_closed": 1.0,
@@ -1329,24 +1329,24 @@
         "mode": "clip",
         "phase": "round_push",
         "reload_phase": "round_push",
-        "right_palm_grip_error_m": 0.171941,
+        "right_palm_grip_error_m": 0.175256,
         "right_palm_local": [
           0.0095,
-          0.033,
+          0.0407,
           -0.0925
         ],
-        "right_palm_to_handle_m": 0.05276,
-        "right_wrist_grip_error_m": 0.190104,
+        "right_palm_to_handle_m": 0.05107,
+        "right_wrist_grip_error_m": 0.194064,
         "right_wrist_local": [
           0.0195,
-          0.0504,
+          0.0581,
           -0.0467
         ],
-        "right_wrist_to_handle_m": 0.01779,
+        "right_wrist_to_handle_m": 0.02017,
         "sample": "round_push_mid",
         "target_wrist_local": [
           0.0195,
-          0.0504,
+          0.0581,
           -0.0467
         ],
         "timeline_state": "reload",
@@ -1370,8 +1370,8 @@
         "bolt_phase": "clip_eject",
         "clip_contact_local": [
           0.0,
-          0.0774,
-          -0.0783
+          0.079,
+          -0.0715
         ],
         "clip_rounds_pushed": 5,
         "clip_visible": true,
@@ -1379,8 +1379,8 @@
         "contact_kind": "clip",
         "contact_point_local": [
           0.0,
-          0.0774,
-          -0.0783
+          0.079,
+          -0.0715
         ],
         "finger_closed": 1.0,
         "fresh_mag_visible": false,
@@ -1401,25 +1401,25 @@
         "mode": "clip",
         "phase": "clip_eject",
         "reload_phase": "clip_eject",
-        "right_palm_grip_error_m": 0.187637,
+        "right_palm_grip_error_m": 0.183101,
         "right_palm_local": [
           0.0095,
-          0.0708,
-          -0.0888
+          0.0723,
+          -0.082
         ],
-        "right_palm_to_handle_m": 0.05244,
-        "right_wrist_grip_error_m": 0.208682,
+        "right_palm_to_handle_m": 0.0484,
+        "right_wrist_grip_error_m": 0.204552,
         "right_wrist_local": [
           0.0195,
-          0.0882,
-          -0.043
+          0.0898,
+          -0.0362
         ],
-        "right_wrist_to_handle_m": 0.04399,
+        "right_wrist_to_handle_m": 0.04695,
         "sample": "clip_eject_early",
         "target_wrist_local": [
           0.0195,
-          0.0882,
-          -0.043
+          0.0898,
+          -0.0362
         ],
         "timeline_state": "reload",
         "weights": {
@@ -1441,13 +1441,13 @@
         ],
         "bolt_phase": "clip_eject",
         "clip_contact_local": [
-          0.0,
-          0.1661,
-          -0.0342
+          0.2214,
+          0.293,
+          0.0834
         ],
         "clip_rounds_pushed": 5,
         "clip_visible": true,
-        "contact_error_m": 0.00971,
+        "contact_error_m": 0.012649,
         "contact_kind": "bolt",
         "contact_point_local": [
           0.0368,
@@ -1473,25 +1473,25 @@
         "mode": "bolt",
         "phase": "clip_eject",
         "reload_phase": "clip_eject",
-        "right_palm_grip_error_m": 0.152312,
+        "right_palm_grip_error_m": 0.147605,
         "right_palm_local": [
-          0.0437,
-          0.0535,
-          -0.0545
+          0.0472,
+          0.0433,
+          -0.0552
         ],
-        "right_palm_to_handle_m": 0.00971,
-        "right_wrist_grip_error_m": 0.158089,
+        "right_palm_to_handle_m": 0.01265,
+        "right_wrist_grip_error_m": 0.151728,
         "right_wrist_local": [
-          0.0496,
-          0.0545,
-          -0.0049
+          0.0525,
+          0.0427,
+          -0.0055
         ],
-        "right_wrist_to_handle_m": 0.04727,
+        "right_wrist_to_handle_m": 0.04754,
         "sample": "clip_eject_late",
         "target_wrist_local": [
-          0.0496,
-          0.0545,
-          -0.0049
+          0.0525,
+          0.0427,
+          -0.0055
         ],
         "timeline_state": "reload",
         "weights": {
@@ -1513,9 +1513,9 @@
         ],
         "bolt_phase": "bolt_close",
         "clip_contact_local": [
-          0.0,
-          0.169,
-          -0.0327
+          0.235,
+          0.2938,
+          0.0924
         ],
         "clip_rounds_pushed": 0,
         "clip_visible": false,
@@ -1585,18 +1585,18 @@
         ],
         "bolt_phase": "ready",
         "clip_contact_local": [
-          0.0,
-          0.169,
-          -0.0327
+          0.235,
+          0.2938,
+          0.0924
         ],
         "clip_rounds_pushed": 0,
         "clip_visible": false,
-        "contact_error_m": 0.20773,
+        "contact_error_m": 0.014866,
         "contact_kind": "grip",
         "contact_point_local": [
-          0.06,
-          -0.0098,
-          -0.135
+          0.016,
+          -0.038,
+          0.064
         ],
         "finger_closed": 0.0,
         "fresh_mag_visible": false,
@@ -4911,7 +4911,7 @@
             -0.0015,
             -0.135
           ],
-          "finger_closed": 0.3358,
+          "finger_closed": 0.534,
           "fresh_mag_visible": false,
           "ik_error_l_m": 0.0,
           "ik_error_r_m": 0.0,
@@ -4952,9 +4952,9 @@
           ],
           "timeline_state": "bolt_cycle",
           "weights": {
-            "bolt": 0.3358,
+            "bolt": 0.534,
             "grip": 0.0,
-            "relaxed": 0.6642
+            "relaxed": 0.466
           }
         }
       },
@@ -5148,9 +5148,9 @@
           ],
           "bolt_phase": "bolt_close",
           "clip_contact_local": [
-            0.0,
-            0.169,
-            -0.0327
+            0.235,
+            0.2938,
+            0.0924
           ],
           "clip_rounds_pushed": 0,
           "clip_visible": false,
@@ -5217,8 +5217,8 @@
           "bolt_phase": "clip_eject",
           "clip_contact_local": [
             0.0,
-            0.0774,
-            -0.0783
+            0.079,
+            -0.0715
           ],
           "clip_rounds_pushed": 5,
           "clip_visible": true,
@@ -5226,8 +5226,8 @@
           "contact_kind": "clip",
           "contact_point_local": [
             0.0,
-            0.0774,
-            -0.0783
+            0.079,
+            -0.0715
           ],
           "finger_closed": 1.0,
           "fresh_mag_visible": false,
@@ -5248,25 +5248,25 @@
           "mode": "clip",
           "phase": "clip_eject",
           "reload_phase": "clip_eject",
-          "right_palm_grip_error_m": 0.187637,
+          "right_palm_grip_error_m": 0.183101,
           "right_palm_local": [
             0.0095,
-            0.0708,
-            -0.0888
+            0.0723,
+            -0.082
           ],
-          "right_palm_to_handle_m": 0.05244,
-          "right_wrist_grip_error_m": 0.208682,
+          "right_palm_to_handle_m": 0.0484,
+          "right_wrist_grip_error_m": 0.204552,
           "right_wrist_local": [
             0.0195,
-            0.0882,
-            -0.043
+            0.0898,
+            -0.0362
           ],
-          "right_wrist_to_handle_m": 0.04399,
+          "right_wrist_to_handle_m": 0.04695,
           "sample": "clip_eject_early",
           "target_wrist_local": [
             0.0195,
-            0.0882,
-            -0.043
+            0.0898,
+            -0.0362
           ],
           "timeline_state": "reload",
           "weights": {
@@ -5284,13 +5284,13 @@
           ],
           "bolt_phase": "clip_eject",
           "clip_contact_local": [
-            0.0,
-            0.1661,
-            -0.0342
+            0.2214,
+            0.293,
+            0.0834
           ],
           "clip_rounds_pushed": 5,
           "clip_visible": true,
-          "contact_error_m": 0.00971,
+          "contact_error_m": 0.012649,
           "contact_kind": "bolt",
           "contact_point_local": [
             0.0368,
@@ -5316,25 +5316,25 @@
           "mode": "bolt",
           "phase": "clip_eject",
           "reload_phase": "clip_eject",
-          "right_palm_grip_error_m": 0.152312,
+          "right_palm_grip_error_m": 0.147605,
           "right_palm_local": [
-            0.0437,
-            0.0535,
-            -0.0545
+            0.0472,
+            0.0433,
+            -0.0552
           ],
-          "right_palm_to_handle_m": 0.00971,
-          "right_wrist_grip_error_m": 0.158089,
+          "right_palm_to_handle_m": 0.01265,
+          "right_wrist_grip_error_m": 0.151728,
           "right_wrist_local": [
-            0.0496,
-            0.0545,
-            -0.0049
+            0.0525,
+            0.0427,
+            -0.0055
           ],
-          "right_wrist_to_handle_m": 0.04727,
+          "right_wrist_to_handle_m": 0.04754,
           "sample": "clip_eject_late",
           "target_wrist_local": [
-            0.0496,
-            0.0545,
-            -0.0049
+            0.0525,
+            0.0427,
+            -0.0055
           ],
           "timeline_state": "reload",
           "weights": {
@@ -5352,18 +5352,18 @@
           ],
           "bolt_phase": "clip_guide",
           "clip_contact_local": [
-            0.0,
-            0.0944,
-            -0.0927
+            0.0825,
+            0.0368,
+            -0.0065
           ],
           "clip_rounds_pushed": 0,
           "clip_visible": true,
-          "contact_error_m": 0.015621,
+          "contact_error_m": 0.01562,
           "contact_kind": "clip",
           "contact_point_local": [
-            0.0,
-            0.0944,
-            -0.0927
+            0.0825,
+            0.0368,
+            -0.0065
           ],
           "finger_closed": 1.0,
           "fresh_mag_visible": false,
@@ -5384,25 +5384,25 @@
           "mode": "clip",
           "phase": "clip_guide",
           "reload_phase": "clip_guide",
-          "right_palm_grip_error_m": 0.20929,
+          "right_palm_grip_error_m": 0.13032,
           "right_palm_local": [
-            0.0095,
-            0.0877,
-            -0.1032
+            0.0921,
+            0.0302,
+            -0.0169
           ],
-          "right_palm_to_handle_m": 0.07158,
-          "right_wrist_grip_error_m": 0.230602,
+          "right_palm_to_handle_m": 0.06689,
+          "right_wrist_grip_error_m": 0.144545,
           "right_wrist_local": [
-            0.0195,
-            0.1052,
-            -0.0574
+            0.102,
+            0.0476,
+            0.0289
           ],
-          "right_wrist_to_handle_m": 0.05984,
+          "right_wrist_to_handle_m": 0.10231,
           "sample": "clip_guide_mid",
           "target_wrist_local": [
-            0.0195,
-            0.1052,
-            -0.0574
+            0.102,
+            0.0476,
+            0.0289
           ],
           "timeline_state": "reload",
           "weights": {
@@ -5421,7 +5421,7 @@
           "bolt_phase": "clip_insert",
           "clip_contact_local": [
             0.0,
-            0.0548,
+            0.0537,
             -0.082
           ],
           "clip_rounds_pushed": 0,
@@ -5430,7 +5430,7 @@
           "contact_kind": "clip",
           "contact_point_local": [
             0.0,
-            0.0548,
+            0.0537,
             -0.082
           ],
           "finger_closed": 1.0,
@@ -5452,24 +5452,24 @@
           "mode": "clip",
           "phase": "clip_insert",
           "reload_phase": "clip_insert",
-          "right_palm_grip_error_m": 0.178704,
+          "right_palm_grip_error_m": 0.178193,
           "right_palm_local": [
             0.0095,
-            0.0481,
+            0.047,
             -0.0925
           ],
-          "right_palm_to_handle_m": 0.05048,
-          "right_wrist_grip_error_m": 0.198088,
+          "right_palm_to_handle_m": 0.0505,
+          "right_wrist_grip_error_m": 0.197496,
           "right_wrist_local": [
             0.0195,
-            0.0655,
+            0.0645,
             -0.0467
           ],
-          "right_wrist_to_handle_m": 0.02463,
+          "right_wrist_to_handle_m": 0.02389,
           "sample": "clip_insert_mid",
           "target_wrist_local": [
             0.0195,
-            0.0655,
+            0.0645,
             -0.0467
           ],
           "timeline_state": "reload",
@@ -5488,18 +5488,18 @@
           ],
           "bolt_phase": "ready",
           "clip_contact_local": [
-            0.0,
-            0.169,
-            -0.0327
+            0.235,
+            0.2938,
+            0.0924
           ],
           "clip_rounds_pushed": 0,
           "clip_visible": false,
-          "contact_error_m": 0.20773,
+          "contact_error_m": 0.014866,
           "contact_kind": "grip",
           "contact_point_local": [
-            0.06,
-            -0.0098,
-            -0.135
+            0.016,
+            -0.038,
+            0.064
           ],
           "finger_closed": 0.0,
           "fresh_mag_visible": false,
@@ -5557,7 +5557,7 @@
           "bolt_phase": "round_push",
           "clip_contact_local": [
             0.0,
-            0.0487,
+            0.0473,
             -0.082
           ],
           "clip_rounds_pushed": 2,
@@ -5566,7 +5566,7 @@
           "contact_kind": "clip",
           "contact_point_local": [
             0.0,
-            0.0397,
+            0.0473,
             -0.082
           ],
           "finger_closed": 1.0,
@@ -5588,24 +5588,24 @@
           "mode": "clip",
           "phase": "round_push",
           "reload_phase": "round_push",
-          "right_palm_grip_error_m": 0.171941,
+          "right_palm_grip_error_m": 0.175256,
           "right_palm_local": [
             0.0095,
-            0.033,
+            0.0407,
             -0.0925
           ],
-          "right_palm_to_handle_m": 0.05276,
-          "right_wrist_grip_error_m": 0.190104,
+          "right_palm_to_handle_m": 0.05107,
+          "right_wrist_grip_error_m": 0.194064,
           "right_wrist_local": [
             0.0195,
-            0.0504,
+            0.0581,
             -0.0467
           ],
-          "right_wrist_to_handle_m": 0.01779,
+          "right_wrist_to_handle_m": 0.02017,
           "sample": "round_push_mid",
           "target_wrist_local": [
             0.0195,
-            0.0504,
+            0.0581,
             -0.0467
           ],
           "timeline_state": "reload",

@@ -329,6 +329,42 @@ legacy 2 km map/POI QA, WW1 co-op replication and manual WW1 UI/trench gameplay
   fire/tracers/whiz/pooled FX, grenadiers, friendly fire off; polish added
   enemy weapon recoil kick, per-actor advance desync and varied defender
   crouch/home-yaw poses.
+- **Playtest guidance & reload pass (2026-12-28, merged with playtest controls from main `e19ae87`):**
+  mission clarity/wayfinding upgraded with a top-left objective card
+  (headline `n/N`, live distance/phase line, 1-2 line action hint, numbered
+  assault checklist with `✓/▸/·` or defense `✓ HELD / ! UNDER ATTACK / × LOST`
+  and a distinct optional south-wire row), pure `ww1_guidance_rules.gd`
+  sequencing (Fire Bay I -> Dugout -> Traverse -> Fire Bay II -> Strongpoint ->
+  counterattack -> relief; defense threat/next-wave priority), mission/side
+  structured briefing with numbered route + concise controls (incl. Space
+  jump), earlier labelled prompts (move into ring / clear defenders first /
+  hold E at dugout / waiting timers / fuse countdown / wire-belt and
+  defense-pressure messages), next-step banner subtitle, 420x66 compass with
+  cardinals/intercardinals/index·range/staggered edge markers/contact ticks,
+  subtle 3D no-depth beacon markers (`trench_waypoint_marker.gd`) plus
+  `WIRE GAP` lane marker, small on-screen chevron / edge-clamped safe-rect
+  pointer (`trench_guidance_overlay.gd`), and **objective spaces**: radius/
+  corridor zone membership hides the active beacon/pointer, pulses a thin 3D
+  ground perimeter ring, shows an `IN OBJECTIVE AREA · <name>` (or `CROSSING
+  NO MAN'S LAND`) badge and a soft brass/rust vignette edge glow. HUD status
+  now shows `WINDED <n>` only when stamina is below 25 % max or exhaustion/
+  cooldown is active (no WINDED at 173/180). First-person reload presentation
+  reworked procedurally in `feel_rig.gd` + timeline quintic eased `reload_pose`
+  on top of main's ladder rail-hand pose: G98 clockwise cant exposing the clip
+  guide to the right hand, SMLE visible right-belt fresh-mag pouch, old-mag
+  drop/tumble, curved fetch->insert, phase-targeted weapon motion, G98
+  belt->guide clip carry and flick-out eject, half-open finger blends and
+  continuous hand/contact hand-offs while keeping exact 2.45 s / 2.62 s rules
+  timings and reserve-on-ready ammo counts. Tests/evidence:
+  `tests/unit/ww1_guidance_test.gd` (6), new
+  `tests/unit/ww1_reload_presentation_test.gd` (3), extended
+  `ww1_feel_manip_runtime_test.gd` (phase/no-snap/return bounds),
+  `ww1_trench_mission_test.gd` contract, smoke probe guidance/zone/mid-reload
+  assertions, controls probe winded-status assertions, regenerated Feel Lab
+  telemetry fixtures (109 checks/weapon), new `mission_guidance_probe.gd`
+  (18 shots x 3 resolutions + sheets + zone assertions) and
+  `mission_reload_probe.gd` (real-mission reload frames/sheets at 1920x1080 for
+  SMLE/G98).
 - **Mission loop/FX/HUD/audio:** prep -> creeping barrage impacts/audio/smoke
   and shell-cut wire -> objective actions (clear bays/traverse, bomb dugout,
   capture strongpoint) or defense hold/breach -> consolidate -> counterattack

@@ -102,6 +102,11 @@ func _ready() -> void:
 	if active_id != "smle_no1_mk3" and active_id != "gewehr_98":
 		active_id = "smle_no1_mk3"
 	_reset_simulation(active_id)
+	if _args.has("reload-shots"):
+		_mode = "reload_sequence"
+	if _mode == "reload_sequence":
+		await _run_reload_sequence()
+		return
 	if _mode == "telemetry":
 		await _run_telemetry_and_quit()
 		return
@@ -1112,6 +1117,209 @@ func _run_single_shot() -> void:
 	print("FEEL_SHOT " + JSON.stringify(meta))
 	await _release_audio()
 	get_tree().quit(0 if int(meta["save_err"]) == OK else 1)
+
+
+func _save_reload_frame(out_dir: String, wid: String, index: int, tag: String, meta_state: Dictionary) -> Dictionary:
+	var file_name: String = "%s_reload_%02d_%s.png" % [wid, index, tag]
+	var file_path: String = out_dir.path_join(file_name)
+	for i in range(2):
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var img: Image = get_viewport().get_texture().get_image()
+	var save_err: int = img.save_png(file_path)
+	return {
+		"index": index,
+		"file": file_name,
+		"path": file_path,
+		"save_err": save_err,
+		"state": str(meta_state.get("state", "")),
+		"reload_elapsed": snappedf(float(meta_state.get("reload_elapsed", 0.0)), 0.001),
+		"reload_phase": str(meta_state.get("reload_phase", "")),
+		"reload_phase_progress": snappedf(float(meta_state.get("reload_phase_progress", 0.0)), 0.001),
+		"rounds": int(meta_state.get("rounds", 0)),
+		"reload_pose": snappedf(float(meta_state.get("reload_pose", 0.0)), 0.001),
+		"clip_stage": str(meta_state.get("clip_stage", "")),
+		"clip_rounds_pushed": int(meta_state.get("clip_rounds_pushed", 0)),
+		"mag_drop_m": snappedf(float(meta_state.get("mag_drop_m", 0.0)), 0.001),
+		"bolt_lift_deg": snappedf(float(meta_state.get("bolt_lift_deg", 0.0)), 0.01),
+		"bolt_travel_m": snappedf(float(meta_state.get("bolt_travel_m", 0.0)), 0.001),
+	}
+
+
+func _run_reload_sequence() -> void:
+	var out_dir: String = String(_args.get("reload-shots"))
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	var width: int = int(_args.get("width", "1920"))
+	var height: int = int(_args.get("height", "1080"))
+	var report: Dictionary = {
+		"schema": "janus-ww1-reload-sequence-v1",
+		"size": "%dx%d" % [width, height],
+		"weapons": [],
+		"sheets": [],
+		"ok": true,
+	}
+	var all_frames: Array = []
+	var ratios: Array = [0.045, 0.14, 0.25, 0.38, 0.52, 0.64, 0.74, 0.83, 0.91, 0.975]
+	for weapon_idx in range(WEAPONS.size()):
+		var item: Dictionary = WEAPONS[weapon_idx] as Dictionary
+		var wid: String = str(item["id"])
+		var spec: Dictionary = TimelineScript.timeline_for(wid)
+		var capacity: int = int(spec["magazine_capacity"])
+		var duration: float = float((spec["reload"] as Dictionary)["duration_s"])
+		_set_active_weapon(wid)
+		_reset_simulation(wid, capacity - 1)
+		_adv(24)
+		var frames: Array = []
+		var rounds_before: int = int(_last_snapshot.get("rounds", 0))
+		var rounds_mid_max: int = rounds_before
+		var rounds_after: int = rounds_before
+		var pre: Dictionary = await _save_reload_frame(out_dir, wid, frames.size(), "pre", _last_snapshot)
+		frames.append(pre)
+		all_frames.append(pre)
+		var phases_seen: Array = []
+		var phase_start_frame: Dictionary = {}
+		var phase_elapsed: Dictionary = {}
+		var phase_duration_obs: Dictionary = {}
+		var prev_phase: String = ""
+		var reload_frames: int = 0
+		var observed_reload_s: float = 0.0
+		var completed: bool = false
+		var max_weapon_pos_step: float = 0.0
+		var max_weapon_rot_step_deg: float = 0.0
+		var max_wrist_step: float = 0.0
+		var max_contact_err: float = 0.0
+		var max_left_err: float = 0.0
+		var max_ik_err: float = 0.0
+		var max_wrist_step_phase: String = ""
+		var max_wrist_step_t: float = 0.0
+		var prev_q: Quaternion = _rig._last_weapon_xf.basis.get_rotation_quaternion()
+		var reload_started: bool = false
+		var guard: int = 0
+		while guard < 900:
+			guard += 1
+			var before_pos: Vector3 = _rig._last_weapon_xf.origin
+			var before_q: Quaternion = _rig._last_weapon_xf.basis.get_rotation_quaternion()
+			var before_wrist: Vector3 = _rig._last_manip_diag.get("right_wrist_local", Vector3.ZERO) as Vector3
+			if not reload_started:
+				_timeline.request_reload()
+				reload_started = true
+			advance_frame(FRAME)
+			var now_pos: Vector3 = _rig._last_weapon_xf.origin
+			var now_q: Quaternion = _rig._last_weapon_xf.basis.get_rotation_quaternion()
+			var now_wrist: Vector3 = _rig._last_manip_diag.get("right_wrist_local", Vector3.ZERO) as Vector3
+			max_weapon_pos_step = maxf(max_weapon_pos_step, now_pos.distance_to(before_pos))
+			max_weapon_rot_step_deg = maxf(max_weapon_rot_step_deg, rad_to_deg(before_q.angle_to(now_q)))
+			var wstep: float = now_wrist.distance_to(before_wrist)
+			if wstep > max_wrist_step:
+				max_wrist_step = wstep
+				max_wrist_step_phase = str(_last_snapshot.get("reload_phase", "")) + "/" + str(_last_snapshot.get("reload_phase_progress", 0.0))
+				max_wrist_step_t = float(_last_snapshot.get("reload_elapsed", 0.0))
+			prev_q = now_q
+			var manip: Dictionary = _rig.measure_manipulation()
+			var ik: Dictionary = _rig.measure_ik()
+			var ck: String = str(manip.get("contact_kind", "grip"))
+			if ck in ["bolt", "mag", "clip"] and bool(manip.get("active", false)):
+				max_contact_err = maxf(max_contact_err, float(manip.get("contact_error_m", 0.0)))
+			max_left_err = maxf(max_left_err, float(manip.get("left_palm_fore_error_m", 0.0)))
+			max_ik_err = maxf(max_ik_err, float(ik.get("ik_error_max_m", 0.0)))
+			var st: String = str(_last_snapshot.get("state", ""))
+			var el: float = float(_last_snapshot.get("reload_elapsed", 0.0))
+			if st == "reload":
+				reload_frames += 1
+				observed_reload_s = el
+				rounds_mid_max = maxi(rounds_mid_max, int(_last_snapshot.get("rounds", 0)))
+				var rph: String = str(_last_snapshot.get("reload_phase", ""))
+				if rph != prev_phase:
+					if prev_phase != "":
+						phase_duration_obs[prev_phase] = snappedf(el - float(phase_start_frame.get(prev_phase, 0.0)) * FRAME, 0.001)
+					phases_seen.append(rph)
+					phase_start_frame[rph] = reload_frames
+					prev_phase = rph
+				phase_elapsed[rph] = el
+				var next_idx: int = frames.size() - 1
+				if next_idx < ratios.size() and el >= float(ratios[next_idx]) * duration - 0.0006:
+					var fr: Dictionary = await _save_reload_frame(out_dir, wid, frames.size(), "in_%02d" % next_idx, _last_snapshot)
+					frames.append(fr)
+					all_frames.append(fr)
+			else:
+				if prev_phase != "":
+					phase_duration_obs[prev_phase] = snappedf(observed_reload_s - float(phase_start_frame.get(prev_phase, 0.0)) * FRAME, 0.001)
+					prev_phase = ""
+				rounds_after = int(_last_snapshot.get("rounds", 0))
+				if rounds_after == capacity and st == "hip":
+					completed = true
+					break
+		# settle a few frames and capture the returned hip pose
+		for i in range(6):
+			advance_frame(FRAME)
+		rounds_after = int(_last_snapshot.get("rounds", 0))
+		var post: Dictionary = await _save_reload_frame(out_dir, wid, frames.size(), "post", _last_snapshot)
+		frames.append(post)
+		all_frames.append(post)
+		var final_xf: Transform3D = _rig._last_weapon_xf
+		var return_err: float = final_xf.origin.distance_to(_rig.hip_xf.origin)
+		var return_rot_deg: float = rad_to_deg(final_xf.basis.get_rotation_quaternion().angle_to(_rig.hip_xf.basis.get_rotation_quaternion()))
+		var rec: Dictionary = {
+			"weapon": wid,
+			"frames": frames,
+			"phases_seen": phases_seen,
+			"phase_start_frame": phase_start_frame,
+			"phase_elapsed_s": phase_elapsed,
+			"phase_duration_obs_s": phase_duration_obs,
+			"reload_duration_s": duration,
+			"observed_reload_s": snappedf(observed_reload_s, 0.001),
+			"completed": completed,
+			"rounds_before": rounds_before,
+			"rounds_mid_max": rounds_mid_max,
+			"rounds_after": rounds_after,
+			"max_weapon_pos_step_m": snappedf(max_weapon_pos_step, 0.0001),
+			"max_weapon_rot_step_deg": snappedf(max_weapon_rot_step_deg, 0.01),
+			"max_right_wrist_step_m": snappedf(max_wrist_step, 0.0001),
+			"max_right_wrist_step_at": max_wrist_step_phase,
+			"max_right_wrist_step_t": snappedf(max_wrist_step_t, 0.001),
+			"max_contact_error_m": snappedf(max_contact_err, 0.0001),
+			"max_left_palm_fore_error_m": snappedf(max_left_err, 0.0001),
+			"max_ik_error_m": snappedf(max_ik_err, 0.0001),
+			"weapon_return_err_m": snappedf(return_err, 0.0001),
+			"weapon_return_rot_deg": snappedf(return_rot_deg, 0.001),
+		}
+		report["weapons"].append(rec)
+		var sheet_items: Array = []
+		for fr_v in frames:
+			sheet_items.append(str((fr_v as Dictionary)["path"]))
+		_make_reload_sheet(out_dir.path_join("%s_reload_sheet_%dx%d.png" % [wid, width, height]), sheet_items, 4, 640, 360, report)
+		_adv(8)
+	var combined: Array = []
+	for fr_v in all_frames:
+		combined.append(str((fr_v as Dictionary)["path"]))
+	_make_reload_sheet(out_dir.path_join("reload_all_sheet_%dx%d.png" % [width, height]), combined, 4, 640, 360, report)
+	var report_path: String = out_dir.path_join("reload_sequence_%dx%d.json" % [width, height])
+	var rf: FileAccess = FileAccess.open(report_path, FileAccess.WRITE)
+	if rf != null:
+		rf.store_string(JSON.stringify(report, "  ") + "\n")
+		rf.close()
+	await _release_audio()
+	print("RELOAD_SEQUENCE_DONE weapons=%d frames=%d report=%s" % [(report["weapons"] as Array).size(), all_frames.size(), report_path])
+	get_tree().quit(0)
+
+
+func _make_reload_sheet(out_path: String, paths: Array, cols: int, tile_w: int, tile_h: int, report: Dictionary) -> void:
+	if paths.is_empty():
+		return
+	var rows: int = int(ceil(float(paths.size()) / float(cols)))
+	var sheet: Image = Image.create(cols * tile_w, rows * tile_h, false, Image.FORMAT_RGBA8)
+	sheet.fill(Color(0.02, 0.022, 0.02, 1.0))
+	for i in range(paths.size()):
+		var img: Image = Image.new()
+		if img.load(str(paths[i])) != OK:
+			continue
+		img.convert(Image.FORMAT_RGBA8)
+		img.resize(tile_w, tile_h, Image.INTERPOLATE_LANCZOS)
+		sheet.blit_rect(img, Rect2i(0, 0, tile_w, tile_h), Vector2i((i % cols) * tile_w, (i / cols) * tile_h))
+	var err: int = sheet.save_png(out_path)
+	(report["sheets"] as Array).append({"path": out_path, "tiles": paths.size(), "cols": cols, "rows": rows, "save_err": err})
+	print("RELOAD_SHEET %s tiles=%d err=%d" % [out_path, paths.size(), int(err)])
 
 
 func _run_shots() -> void:

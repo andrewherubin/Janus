@@ -84,6 +84,44 @@ func _run() -> void:
 		rec["after_3s_phase"] = state.phase()
 		rec["after_3s_time"] = snappedf(float(state.time), 0.001)
 		rec["after_3s_enemies"] = int(mission._active_enemy_count())
+		var g: Dictionary = mission._guidance
+		var visible_markers: int = 0
+		for wm_v in (mission._waypoint_markers as Array):
+			if bool((wm_v as Node3D).visible):
+				visible_markers += 1
+		rec["guidance_headline"] = str(g.get("headline", ""))
+		rec["guidance_sub"] = str(g.get("sub", ""))
+		rec["guidance_hint"] = str(g.get("hint", ""))
+		rec["guidance_markers"] = (g.get("markers", []) as Array).size()
+		rec["guidance_rows"] = (g.get("rows", []) as Array).size()
+		rec["guidance_compass"] = (g.get("compass_bearings", []) as Array).size()
+		rec["waypoint_markers_visible"] = visible_markers
+		rec["zone_inside_spawn"] = bool(g.get("zone_inside", false))
+		rec["zone_label_spawn"] = str(g.get("zone_label", ""))
+		# Objective-space membership inside/outside transition (headless telemetry).
+		var active_world: Vector3 = g.get("active_world", Vector3.ZERO) as Vector3
+		var saved_pos: Vector3 = player.position
+		var saved_yaw: float = float(player.yaw)
+		player.debug_invulnerable = true
+		var field: WW1TerrainField = mission.get("field") as WW1TerrainField
+		var center_pos: Vector3 = Vector3(active_world.x, field.ground_height(active_world.x, active_world.z), active_world.z)
+		player.teleport_to(center_pos, 0.0)
+		mission.advance(1.0 / 60.0)
+		mission.advance(1.0 / 60.0)
+		var g_in: Dictionary = mission._guidance
+		rec["zone_inside_center"] = bool(g_in.get("zone_inside", false))
+		rec["zone_kind_center"] = str(g_in.get("zone_kind", ""))
+		rec["zone_label_center"] = str(g_in.get("zone_label", ""))
+		rec["zone_radius_m"] = snappedf(float(g_in.get("zone_radius", 0.0)), 0.01)
+		rec["zone_marker_inside"] = bool((mission._waypoint_markers[0] as Node3D).get("_inside_zone")) if (mission._waypoint_markers as Array).size() > 0 else false
+		rec["zone_pointer_active_inside"] = bool(((mission.get("hud") as Node).get("guide_overlay") as Node).get("active"))
+		player.teleport_to(saved_pos, rad_to_deg(saved_yaw))
+		player.debug_invulnerable = false
+		mission.advance(1.0 / 60.0)
+		mission.advance(1.0 / 60.0)
+		var g_out: Dictionary = mission._guidance
+		rec["zone_inside_outside"] = bool(g_out.get("zone_inside", false))
+		rec["zone_marker_outside"] = bool((mission._waypoint_markers[0] as Node3D).get("_inside_zone")) if (mission._waypoint_markers as Array).size() > 0 else false
 		# Player movement smoke: hold forward 0.5 s and confirm grounded motion.
 		var start_pos: Vector3 = player.position
 		mission.set_virtual_input({"move": Vector2(0.0, 1.0)})
@@ -130,14 +168,28 @@ func _run() -> void:
 		mission.set_virtual_input({})
 		var reload_frames: int = 0
 		var cap: int = int(player.last_snapshot.get("magazine_capacity", 0))
+		var mid_rounds: int = -1
+		var mid_reserve: int = -1
+		var mid_in_progress: bool = false
+		var mid_phase: String = ""
 		while reload_frames < 260 and int(player.last_snapshot.get("rounds", 0)) < cap:
+			if reload_frames == 30:
+				mid_rounds = int(player.last_snapshot.get("rounds", 0))
+				mid_reserve = int(player.reserve_ammo)
+				mid_in_progress = bool(player.get("reload_in_progress"))
+				mid_phase = str(player.last_snapshot.get("reload_phase", ""))
 			mission.advance(1.0 / 60.0)
 			reload_frames += 1
 		rec["reload_rounds_before"] = rounds_for_reload
+		rec["reload_mid_rounds"] = mid_rounds
+		rec["reload_mid_reserve"] = mid_reserve
+		rec["reload_mid_in_progress"] = mid_in_progress
+		rec["reload_mid_phase"] = mid_phase
 		rec["reload_rounds_after"] = int(player.last_snapshot.get("rounds", 0))
 		rec["reload_seconds"] = snappedf(float(reload_frames + 1) / 60.0, 0.001)
 		rec["reserve_before_reload"] = reserve_before
 		rec["reserve_after_reload"] = int(player.reserve_ammo)
+		rec["reload_in_progress_after"] = bool(player.get("reload_in_progress"))
 		# Crouch eye height + sprint denial while crouched.
 		mission.set_virtual_input({"crouch_toggle": true})
 		for i in range(30):
@@ -177,6 +229,24 @@ func _run() -> void:
 			and bool(rec["bolt_ready_after_wait"]) \
 			and int(rec["reload_rounds_after"]) == cap \
 			and int(rec["reserve_after_reload"]) == reserve_before - (cap - int(rec["reload_rounds_before"])) \
+			and int(rec["reload_mid_rounds"]) == rounds_for_reload \
+			and int(rec["reload_mid_reserve"]) == reserve_before \
+			and bool(rec["reload_mid_in_progress"]) \
+			and not bool(rec["reload_in_progress_after"]) \
+			and str(rec["guidance_headline"]) != "" \
+			and int(rec["guidance_rows"]) == int(rec["objectives"]) \
+			and int(rec["guidance_markers"]) >= 1 \
+			and int(rec["waypoint_markers_visible"]) >= 1 \
+			and (str(rec["guidance_headline"]).contains("CLEAR FIRE BAY I") if mission_id == "ww1_over_the_top" else str(rec["guidance_headline"]).contains("HOLD FIRE BAY I")) \
+			and not bool(rec["zone_inside_spawn"]) \
+			and bool(rec["zone_inside_center"]) \
+			and str(rec["zone_kind_center"]) == "objective" \
+			and str(rec["zone_label_center"]).begins_with("IN OBJECTIVE AREA") \
+			and float(rec["zone_radius_m"]) >= 3.9 \
+			and bool(rec["zone_marker_inside"]) \
+			and not bool(rec["zone_pointer_active_inside"]) \
+			and not bool(rec["zone_inside_outside"]) \
+			and not bool(rec["zone_marker_outside"]) \
 			and str(rec["crouch_stance"]) == "crouch" \
 			and float(rec["crouch_eye_height"]) < 1.25 and float(rec["stand_eye_height"]) > 1.55 \
 			and bool(rec["crouch_sprint_blocked"]) \

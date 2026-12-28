@@ -401,6 +401,34 @@ Manual visual review of the final 42-state matrix remains pending.
   locomotion+crouch + two-handed `weapon_fit` overlay IK, 37 checks, CPU
   measurements); look-dev only.
 
+### 2026-12-28 Playtest Reload Presentation Pass
+
+- `feel_rig.gd` + `ww1_action_timeline.gd` reload presentation was reworked
+  after playtest feedback ("reload animation does not look great"): G98
+  reload rolls clockwise (-33 deg) to expose the clip guide toward the right
+  hand; SMLE anchors lower with a right-belt fresh-mag pouch; reload_pose uses
+  a quintic eased 0.34 s lower / 0.40 s raise envelope (was 0.16/0.22 s) plus
+  per-phase additive dip/roll/yaw/forward motion; SMLE old mag drops/tumbles
+  while the hand releases, fresh mag is fetched at 42% of `mag_fetch`, carried
+  on a curved arc to the pre-insert pose and seated; G98 clip starts at the
+  belt, is carried up during `clip_guide`, pressed monotonically during
+  `round_push` (removed per-round sawtooth hand snap), then flicked away in
+  `clip_eject`; hand finger blends use a half-open intermediate instead of
+  splaying; contact/IK hand-offs are continuous. Rules timings (SMLE 2.45 s,
+  G98 2.62 s), event order, audio hooks, reserve-on-ready ammo counts and
+  early-cancel/committed behavior are unchanged.
+- Committed telemetry fixtures regenerated (`109 checks/weapon`, 0 failed);
+  `ww1_feel_manip_runtime_test.gd` now also asserts phase order, observed
+  reload duration, weapon/wrist per-frame step bounds (no snaps), contact/IK
+  bounds and exact hip-pose return; new
+  `tests/unit/ww1_reload_presentation_test.gd` covers timeline phases/events,
+  eased pose no-snap envelope, clip/mag state, ammo and cancel consistency.
+  `lookdev/feel_lab` gained a `--reload-shots=<dir>` 12-frame/weapon contact
+  sheet + telemetry mode; real-mission reload evidence is produced by
+  `lookdev/trench_runtime/mission_reload_probe.gd` (outside repo under
+  `...\lookdev-shots\playtest_fixes\guidance\reload\`). Authored clips,
+  per-digit finger contact IK and FP sleeve art remain open Gate 3 gaps below.
+
 ### Gaps / remaining work before Gate 3 can be signed off
 
 1. **No authored animation clips / `AnimationTree` / `SkeletonModifier3D`.**

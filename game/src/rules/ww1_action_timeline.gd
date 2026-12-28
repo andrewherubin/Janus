@@ -869,6 +869,11 @@ static func _smooth01(x: float) -> float:
 	return c * c * (3.0 - 2.0 * c)
 
 
+static func _smoother01(x: float) -> float:
+	var c: float = clampf(x, 0.0, 1.0)
+	return c * c * c * (c * (c * 6.0 - 15.0) + 10.0)
+
+
 func _bolt_cycle_visuals() -> Dictionary:
 	var phases: Array = spec["bolt_phases"] as Array
 	var p: Dictionary = _phase_at(phases, state_t)
@@ -913,8 +918,8 @@ func _reload_visuals() -> Dictionary:
 	out["phase"] = pid
 	out["progress"] = prog
 	var duration: float = float(reload["duration_s"])
-	var in_blend: float = _smooth01(clampf(state_t / 0.16, 0.0, 1.0))
-	var out_blend: float = _smooth01(clampf((duration - state_t) / 0.22, 0.0, 1.0))
+	var in_blend: float = _smoother01(clampf(state_t / 0.34, 0.0, 1.0))
+	var out_blend: float = _smoother01(clampf((duration - state_t) / 0.40, 0.0, 1.0))
 	out["reload_pose"] = minf(in_blend, out_blend)
 	match pid:
 		"bolt_open":

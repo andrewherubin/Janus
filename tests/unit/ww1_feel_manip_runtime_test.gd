@@ -7,6 +7,7 @@ extends "res://tests/framework/test_case.gd"
 
 const FRAME := 1.0 / 60.0
 const SCENE_PATH := "res://lookdev/feel_lab/feel_lab.tscn"
+const TimelineScript = preload("res://game/src/rules/ww1_action_timeline.gd")
 
 
 func test_feel_lab_runtime_bolt_and_reload_manipulation_for_both_weapons() -> void:
@@ -95,22 +96,46 @@ func test_feel_lab_runtime_bolt_and_reload_manipulation_for_both_weapons() -> vo
 		lab._reset_simulation(weapon_id, capacity - 1)
 		lab._adv(5)
 		var reload_audio_before: int = lab._audio.ledger.size()
-		lab._timeline.request_reload()
+		var reload_s: float = TimelineScript.RELOAD_SMLE_S if weapon_id == "smle_no1_mk3" else TimelineScript.RELOAD_G98_S
+		var expected_phases: Array = ["bolt_open", "mag_release", "mag_drop", "mag_fetch", "mag_insert", "mag_seat", "bolt_close", "ready"] if weapon_id == "smle_no1_mk3" else ["bolt_open", "clip_guide", "clip_insert", "round_push", "clip_eject", "bolt_close", "ready"]
+		var reload_phases: Array = []
+		var prev_rphase: String = ""
+		var reload_frames: int = 0
 		var saw_mag_or_clip_contact: bool = false
 		var saw_fresh_or_clip: bool = false
 		var saw_close_contact: bool = false
 		var max_reload_ik: float = 0.0
 		var max_reload_left: float = 0.0
+		var max_wpn_pos_step: float = 0.0
+		var max_wpn_rot_step: float = 0.0
+		var max_wrist_step: float = 0.0
+		var saw_reload_pose_full: bool = false
+		lab._timeline.request_reload()
 		for i in range(320):
 			if str(lab._last_snapshot.get("state", "")) == "hip" and int(lab._last_snapshot.get("rounds", 0)) == capacity:
 				break
+			var before_wxf: Transform3D = lab._rig._last_weapon_xf
+			var before_diag: Dictionary = lab._rig._last_manip_diag
+			var before_wrist: Vector3 = before_diag.get("right_wrist_local", Vector3.ZERO) as Vector3
 			lab.advance_frame(FRAME)
+			reload_frames += 1
+			var now_wxf: Transform3D = lab._rig._last_weapon_xf
+			var now_diag: Dictionary = lab._rig._last_manip_diag
+			var now_wrist: Vector3 = now_diag.get("right_wrist_local", Vector3.ZERO) as Vector3
+			max_wpn_pos_step = maxf(max_wpn_pos_step, now_wxf.origin.distance_to(before_wxf.origin))
+			max_wpn_rot_step = maxf(max_wpn_rot_step, rad_to_deg(before_wxf.basis.get_rotation_quaternion().angle_to(now_wxf.basis.get_rotation_quaternion())))
+			max_wrist_step = maxf(max_wrist_step, now_wrist.distance_to(before_wrist))
+			if float(lab._last_snapshot.get("reload_pose", 0.0)) >= 0.999:
+				saw_reload_pose_full = true
 			var rm: Dictionary = lab._rig.measure_manipulation()
 			var rik: Dictionary = lab._rig.measure_ik()
 			max_reload_ik = maxf(max_reload_ik, float(rik["ik_error_max_m"]))
 			max_reload_left = maxf(max_reload_left, float(rm["left_palm_fore_error_m"]))
 			var rph: String = str(lab._last_snapshot.get("reload_phase", ""))
 			var rpp: float = float(lab._last_snapshot.get("reload_phase_progress", 0.0))
+			if rph != "" and rph != prev_rphase:
+				reload_phases.append(rph)
+				prev_rphase = rph
 			if weapon_id == "smle_no1_mk3":
 				if rph == "mag_insert" and rpp >= 0.5:
 					assert_less_equal(float(rm["contact_error_m"]), 0.04)
@@ -132,11 +157,22 @@ func test_feel_lab_runtime_bolt_and_reload_manipulation_for_both_weapons() -> vo
 		assert_true(saw_close_contact, "%s reload hand should close bolt" % weapon_id)
 		assert_less_equal(max_reload_ik, 0.003)
 		assert_less_equal(max_reload_left, 0.03)
+		assert_eq(reload_phases, expected_phases, "%s reload phases in order" % weapon_id)
+		assert_true(saw_reload_pose_full, "%s reload pose reaches lowered/canted pose" % weapon_id)
+		assert_true(absf(float(reload_frames) * FRAME - reload_s) <= 0.10, "%s reload timing %.3f vs %.2f" % [weapon_id, float(reload_frames) * FRAME, reload_s])
+		assert_less_equal(max_wpn_pos_step, 0.03, "%s reload weapon translation step %.4f" % [weapon_id, max_wpn_pos_step])
+		assert_less_equal(max_wpn_rot_step, 9.0, "%s reload weapon rotation step %.3f deg" % [weapon_id, max_wpn_rot_step])
+		assert_less_equal(max_wrist_step, 0.06, "%s reload right wrist step %.4f m" % [weapon_id, max_wrist_step])
 		assert_eq(int(lab._last_snapshot["rounds"]), capacity)
 		var done_m: Dictionary = lab._rig.measure_manipulation()
 		assert_eq(str(done_m["mode"]), "grip")
 		assert_less_equal(float(done_m["right_wrist_grip_error_m"]), 0.002)
 		assert_false(bool(done_m["fresh_mag_visible"]))
+		assert_false(bool(done_m["clip_visible"]))
+		var final_wxf: Transform3D = lab._rig._last_weapon_xf
+		var hip_xf: Transform3D = lab._rig.hip_xf
+		assert_less_equal(final_wxf.origin.distance_to(hip_xf.origin), 0.001, "%s weapon returns to hip" % weapon_id)
+		assert_less_equal(rad_to_deg(final_wxf.basis.get_rotation_quaternion().angle_to(hip_xf.basis.get_rotation_quaternion())), 0.1, "%s weapon rotation returns to hip" % weapon_id)
 		var reload_mapped: Array = []
 		for rec in lab._audio.ledger.slice(reload_audio_before):
 			if str((rec as Dictionary).get("kind", "")) == "timeline":
