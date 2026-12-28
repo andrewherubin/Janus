@@ -1,0 +1,65 @@
+{
+  "frame_dt_s": 0.0167,
+  "passed": true,
+  "rules_ref": "game/src/rules/ww1_action_timeline.gd",
+  "schema": "janus-ww1-rifle-feel-lab-telemetry-v1",
+  "standards_ref": "docs/design/ww1_standards.json",
+  "weapons": [
+    {
+      "checks": 72,
+      "failed_checks": 0,
+      "file": "smle_no1_mk3_sequence.json",
+      "passed": true,
+      "timings": {
+        "ads_lower_observed_s": 0.3,
+        "ads_lower_s": 0.3,
+        "ads_raise_observed_s": 0.3667,
+        "ads_raise_rule_s": 0.36,
+        "bolt_cycle_observed_s": 0.7333,
+        "bolt_cycle_s": 0.72,
+        "bolt_phases_s": {
+          "lock": 0.17,
+          "pull_back": 0.21,
+          "push_forward": 0.19,
+          "unlock": 0.15
+        },
+        "reload_observed_s": 2.4667,
+        "reload_s": 2.45,
+        "shot_delay_s": 0.04,
+        "sprint_enter_observed_s": 0.2333,
+        "sprint_enter_rule_s": 0.22,
+        "sprint_out_to_fire_observed_s": 0.4167,
+        "sprint_out_to_fire_rule_s": 0.4
+      },
+      "weapon": "smle_no1_mk3"
+    },
+    {
+      "checks": 72,
+      "failed_checks": 0,
+      "file": "gewehr_98_sequence.json",
+      "passed": true,
+      "timings": {
+        "ads_lower_observed_s": 0.3,
+        "ads_lower_s": 0.3,
+        "ads_raise_observed_s": 0.3667,
+        "ads_raise_rule_s": 0.36,
+        "bolt_cycle_observed_s": 0.7333,
+        "bolt_cycle_s": 0.72,
+        "bolt_phases_s": {
+          "lock": 0.17,
+          "pull_back": 0.21,
+          "push_forward": 0.19,
+          "unlock": 0.15
+        },
+        "reload_observed_s": 2.6333,
+        "reload_s": 2.62,
+        "shot_delay_s": 0.04,
+        "sprint_enter_observed_s": 0.2333,
+        "sprint_enter_rule_s": 0.22,
+        "sprint_out_to_fire_observed_s": 0.4167,
+        "sprint_out_to_fire_rule_s": 0.4
+      },
+      "weapon": "gewehr_98"
+    }
+  ]
+}

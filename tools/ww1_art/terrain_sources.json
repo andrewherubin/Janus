@@ -1,0 +1,260 @@
+{
+  "schema": "janus-ww1-terrain-sources-v1",
+  "description": "CC0 PBR source sets and overcast HDRI for the Gate 1 WW1 terrain look-dev lab.",
+  "license": "CC0-1.0",
+  "atlas": {
+    "size": 2048,
+    "grid": 2,
+    "border_px": 16,
+    "core_px": 992
+  },
+  "layers": [
+    {
+      "id": "wet_mud",
+      "role": "hero",
+      "slot": 0,
+      "label": "Wet churned mud",
+      "provider": "Poly Haven",
+      "provider_id": "brown_mud_03",
+      "source_page": "https://polyhaven.com/a/brown_mud_03",
+      "license": "CC0-1.0",
+      "source_resolution": "2k",
+      "polyhaven_maps": {
+        "albedo": [
+          "Diffuse",
+          "jpg"
+        ],
+        "normal": [
+          "nor_gl",
+          "jpg"
+        ],
+        "arm": [
+          "arm",
+          "jpg"
+        ],
+        "height": [
+          "Displacement",
+          "jpg"
+        ]
+      },
+      "pack_tint": [
+        1.0,
+        0.97,
+        0.93
+      ],
+      "pack_desaturate": 0.0
+    },
+    {
+      "id": "chalk_clay",
+      "role": "hero",
+      "slot": 1,
+      "label": "Churned clay / wet earth wall",
+      "provider": "Poly Haven",
+      "provider_id": "excavated_soil_wall",
+      "source_page": "https://polyhaven.com/a/excavated_soil_wall",
+      "license": "CC0-1.0",
+      "source_resolution": "2k",
+      "polyhaven_maps": {
+        "albedo": [
+          "Diffuse",
+          "jpg"
+        ],
+        "normal": [
+          "nor_gl",
+          "jpg"
+        ],
+        "arm": [
+          "arm",
+          "jpg"
+        ],
+        "height": [
+          "Displacement",
+          "jpg"
+        ]
+      },
+      "pack_tint": [
+        0.86,
+        0.82,
+        0.78
+      ],
+      "pack_desaturate": 0.1
+    },
+    {
+      "id": "broken_earth",
+      "role": "hero",
+      "slot": 2,
+      "label": "Broken earth / ejecta clods",
+      "provider": "ambientCG",
+      "provider_id": "Ground048",
+      "source_page": "https://ambientcg.com/view?id=Ground048",
+      "license": "CC0-1.0",
+      "source_resolution": "2K",
+      "acg_zip": "https://ambientcg.com/get?file=Ground048_2K-JPG.zip",
+      "acg_members": {
+        "albedo": "Ground048_2K-JPG_Color.jpg",
+        "normal": "Ground048_2K-JPG_NormalGL.jpg",
+        "roughness": "Ground048_2K-JPG_Roughness.jpg",
+        "ao": "Ground048_2K-JPG_AmbientOcclusion.jpg",
+        "height": "Ground048_2K-JPG_Displacement.jpg"
+      },
+      "pack_tint": [
+        0.93,
+        0.9,
+        0.85
+      ],
+      "pack_desaturate": 0.35
+    },
+    {
+      "id": "residual_grass",
+      "role": "hero",
+      "slot": 3,
+      "label": "Residual dry grass / weeds",
+      "provider": "Poly Haven",
+      "provider_id": "grass_path_2",
+      "source_page": "https://polyhaven.com/a/grass_path_2",
+      "license": "CC0-1.0",
+      "source_resolution": "2k",
+      "polyhaven_maps": {
+        "albedo": [
+          "Diffuse",
+          "jpg"
+        ],
+        "normal": [
+          "nor_gl",
+          "jpg"
+        ],
+        "arm": [
+          "arm",
+          "jpg"
+        ],
+        "height": [
+          "Displacement",
+          "jpg"
+        ]
+      },
+      "pack_tint": [
+        0.56,
+        0.56,
+        0.38
+      ],
+      "pack_desaturate": 0.45
+    },
+    {
+      "id": "scorched_earth",
+      "role": "secondary",
+      "slot": 0,
+      "label": "Scorched / burned earth",
+      "provider": "Poly Haven",
+      "provider_id": "burned_ground_01",
+      "source_page": "https://polyhaven.com/a/burned_ground_01",
+      "license": "CC0-1.0",
+      "source_resolution": "1k",
+      "polyhaven_maps": {
+        "albedo": [
+          "Diffuse",
+          "jpg"
+        ],
+        "arm": [
+          "arm",
+          "jpg"
+        ]
+      },
+      "pack_tint": [
+        0.94,
+        0.94,
+        0.94
+      ],
+      "pack_desaturate": 0.1
+    },
+    {
+      "id": "gravel_ballast",
+      "role": "secondary",
+      "slot": 1,
+      "label": "Stony track / ballast",
+      "provider": "Poly Haven",
+      "provider_id": "stony_dirt_path",
+      "source_page": "https://polyhaven.com/a/stony_dirt_path",
+      "license": "CC0-1.0",
+      "source_resolution": "1k",
+      "polyhaven_maps": {
+        "albedo": [
+          "Diffuse",
+          "jpg"
+        ],
+        "arm": [
+          "arm",
+          "jpg"
+        ]
+      },
+      "pack_tint": [
+        0.86,
+        0.85,
+        0.82
+      ],
+      "pack_desaturate": 0.2
+    },
+    {
+      "id": "brick_rubble",
+      "role": "secondary",
+      "slot": 2,
+      "label": "Plaster / brick rubble",
+      "provider": "Poly Haven",
+      "provider_id": "rubble",
+      "source_page": "https://polyhaven.com/a/rubble",
+      "license": "CC0-1.0",
+      "source_resolution": "1k",
+      "polyhaven_maps": {
+        "albedo": [
+          "Diffuse",
+          "jpg"
+        ],
+        "arm": [
+          "arm",
+          "jpg"
+        ]
+      },
+      "pack_tint": [
+        0.9,
+        0.88,
+        0.84
+      ],
+      "pack_desaturate": 0.1
+    },
+    {
+      "id": "clay_subsoil",
+      "role": "secondary",
+      "slot": 3,
+      "label": "Ochre clay subsoil",
+      "provider": "Poly Haven",
+      "provider_id": "excavated_soil_wall",
+      "source_page": "https://polyhaven.com/a/excavated_soil_wall",
+      "license": "CC0-1.0",
+      "source_resolution": "1k",
+      "polyhaven_maps": {
+        "albedo": [
+          "Diffuse",
+          "jpg"
+        ],
+        "arm": [
+          "arm",
+          "jpg"
+        ]
+      },
+      "pack_tint": [
+        0.88,
+        0.85,
+        0.78
+      ],
+      "pack_desaturate": 0.3
+    }
+  ],
+  "sky": {
+    "id": "overcast_soil_puresky",
+    "provider": "Poly Haven",
+    "source_page": "https://polyhaven.com/a/overcast_soil_puresky",
+    "license": "CC0-1.0",
+    "resolution": "2k",
+    "format": "hdr",
+    "output_name": "sky_overcast_soil_2k.hdr"
+  }
+}

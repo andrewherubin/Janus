@@ -1,0 +1,210 @@
+{
+  "schema": "janus-ww1-missions-v1",
+  "era": "ww1",
+  "missions": {
+    "ww1_over_the_top": {
+      "id": "ww1_over_the_top",
+      "name": "Over the Top",
+      "kind": "assault",
+      "sector_id": "juniper_pocket",
+      "side_selectable": true,
+      "player_sides": [
+        "british_commonwealth",
+        "german_empire"
+      ],
+      "anchor_side": "british_commonwealth",
+      "time_of_day": "dawn",
+      "weather": "mist",
+      "time_limit_seconds": 900.0,
+      "spawn_role": "rear_staging",
+      "relief_anchor": {
+        "role": "front_strongpoint",
+        "side_selector": "enemy"
+      },
+      "objectives": [
+        {
+          "kind": "clear_node",
+          "role": "front_bay_1",
+          "side_selector": "enemy"
+        },
+        {
+          "kind": "bomb_dugout",
+          "role": "front_dugout",
+          "side_selector": "enemy"
+        },
+        {
+          "kind": "clear_node",
+          "role": "front_traverse",
+          "side_selector": "enemy"
+        },
+        {
+          "kind": "clear_node",
+          "role": "front_bay_2",
+          "side_selector": "enemy"
+        },
+        {
+          "kind": "capture_strongpoint",
+          "role": "front_strongpoint",
+          "side_selector": "enemy"
+        }
+      ],
+      "barrage": {
+        "start_ahead_m": 25.0,
+        "speed_mps": 1.05,
+        "safety_margin_m": 15.0,
+        "lift_offset_seconds": 2.0,
+        "holds": []
+      },
+      "phase_plan": [
+        {
+          "phase": "prep",
+          "duration_seconds": 50.0
+        },
+        {
+          "phase": "barrage",
+          "trigger": "barrage_lift"
+        },
+        {
+          "phase": "assault",
+          "trigger": "objectives_complete",
+          "max_seconds": 420.0
+        },
+        {
+          "phase": "consolidate",
+          "duration_seconds": 20.0
+        },
+        {
+          "phase": "counterattack",
+          "warning_seconds": 24.0,
+          "waves": [
+            {
+              "delay_seconds": 0.0,
+              "size": 4,
+              "repel_seconds": 44.0,
+              "lane_roles": [
+                "comm_trench_east",
+                "comm_trench_west",
+                "sap_head"
+              ]
+            },
+            {
+              "delay_seconds": 30.0,
+              "size": 6,
+              "repel_seconds": 52.0,
+              "lane_roles": [
+                "comm_trench_east",
+                "comm_trench_west",
+                "sap_head"
+              ]
+            },
+            {
+              "delay_seconds": 26.0,
+              "size": 4,
+              "repel_seconds": 38.0,
+              "lane_roles": [
+                "comm_trench_east",
+                "comm_trench_west",
+                "sap_head"
+              ]
+            }
+          ]
+        },
+        {
+          "phase": "relief",
+          "duration_seconds": 20.0
+        }
+      ]
+    },
+    "ww1_stand_to": {
+      "id": "ww1_stand_to",
+      "name": "Stand-to",
+      "kind": "defense",
+      "sector_id": "juniper_pocket",
+      "side_selectable": true,
+      "player_sides": [
+        "british_commonwealth",
+        "german_empire"
+      ],
+      "anchor_side": "british_commonwealth",
+      "time_of_day": "dawn",
+      "weather": "overcast",
+      "time_limit_seconds": 840.0,
+      "spawn_role": "rear_staging",
+      "relief_anchor": {
+        "role": "front_strongpoint",
+        "side_selector": "own"
+      },
+      "objectives": [
+        {
+          "kind": "hold_node",
+          "role": "front_bay_1",
+          "side_selector": "own"
+        },
+        {
+          "kind": "hold_node",
+          "role": "front_traverse",
+          "side_selector": "own"
+        },
+        {
+          "kind": "hold_node",
+          "role": "front_strongpoint",
+          "side_selector": "own"
+        }
+      ],
+      "phase_plan": [
+        {
+          "phase": "prep",
+          "duration_seconds": 60.0
+        },
+        {
+          "phase": "assault",
+          "duration_seconds": 180.0
+        },
+        {
+          "phase": "consolidate",
+          "duration_seconds": 90.0
+        },
+        {
+          "phase": "counterattack",
+          "warning_seconds": 15.0,
+          "waves": [
+            {
+              "delay_seconds": 0.0,
+              "size": 6,
+              "repel_seconds": 70.0,
+              "lane_roles": [
+                "comm_trench_east",
+                "comm_trench_west",
+                "sap_head"
+              ]
+            },
+            {
+              "delay_seconds": 25.0,
+              "size": 8,
+              "repel_seconds": 80.0,
+              "lane_roles": [
+                "comm_trench_east",
+                "comm_trench_west",
+                "sap_head"
+              ]
+            },
+            {
+              "delay_seconds": 20.0,
+              "size": 12,
+              "repel_seconds": 95.0,
+              "lane_roles": [
+                "comm_trench_east",
+                "comm_trench_west",
+                "sap_head"
+              ]
+            }
+          ]
+        },
+        {
+          "phase": "relief",
+          "duration_seconds": 60.0
+        }
+      ]
+    }
+  }
+}

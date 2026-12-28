@@ -1,0 +1,528 @@
+{
+  "schema": "janus-ww1-character-lookdev-v1",
+  "generator": "ww1-char-lookdev-1.1",
+  "generated_local_date": "2026-12-27",
+  "faction": "british",
+  "slug": "british_rifleman",
+  "title": "British 1916 rifleman (1902 Pattern Service Dress)",
+  "status": "gate1_lookdev_candidate_gate2_not_passed",
+  "license": "CC0-1.0",
+  "provenance_file": "PROVENANCE.md",
+  "license_file": "LICENSE.txt",
+  "skeleton": {
+    "rig_preset": "MPFB2 game_engine",
+    "bone_count": 53,
+    "finger_bone_count": 30,
+    "weight_influences_max": 4,
+    "root_bone": "Root",
+    "humanoid_mapping_notes": {
+      "Root": "Root",
+      "pelvis": "Hips",
+      "spine_01": "Spine",
+      "spine_02": "Chest",
+      "spine_03": "UpperChest",
+      "neck_01": "Neck",
+      "head": "Head",
+      "clavicle_l": "LeftShoulder",
+      "upperarm_l": "LeftUpperArm",
+      "lowerarm_l": "LeftLowerArm",
+      "hand_l": "LeftHand",
+      "upperarm_r": "RightUpperArm",
+      "lowerarm_r": "RightLowerArm",
+      "hand_r": "RightHand",
+      "thigh_l": "LeftUpperLeg",
+      "calf_l": "LeftLowerLeg",
+      "foot_l": "LeftFoot",
+      "ball_l": "LeftToes",
+      "thigh_r": "RightUpperLeg",
+      "calf_r": "RightLowerLeg",
+      "foot_r": "RightFoot",
+      "ball_r": "RightToes",
+      "note": "Map remaining 30 finger bones by finger name + segment (index_01_l -> LeftIndexProximal ...); bone names are MPFB game_engine lower_snake_case. Verify in Godot SkeletonProfileHumanoid/BoneMap."
+    },
+    "bone_names": [
+      "Root",
+      "pelvis",
+      "spine_01",
+      "spine_02",
+      "spine_03",
+      "clavicle_l",
+      "upperarm_l",
+      "lowerarm_l",
+      "hand_l",
+      "index_01_l",
+      "index_02_l",
+      "index_03_l",
+      "middle_01_l",
+      "middle_02_l",
+      "middle_03_l",
+      "pinky_01_l",
+      "pinky_02_l",
+      "pinky_03_l",
+      "ring_01_l",
+      "ring_02_l",
+      "ring_03_l",
+      "thumb_01_l",
+      "thumb_02_l",
+      "thumb_03_l",
+      "clavicle_r",
+      "upperarm_r",
+      "lowerarm_r",
+      "hand_r",
+      "index_01_r",
+      "index_02_r",
+      "index_03_r",
+      "middle_01_r",
+      "middle_02_r",
+      "middle_03_r",
+      "pinky_01_r",
+      "pinky_02_r",
+      "pinky_03_r",
+      "ring_01_r",
+      "ring_02_r",
+      "ring_03_r",
+      "thumb_01_r",
+      "thumb_02_r",
+      "thumb_03_r",
+      "neck_01",
+      "head",
+      "thigh_l",
+      "calf_l",
+      "foot_l",
+      "ball_l",
+      "thigh_r",
+      "calf_r",
+      "foot_r",
+      "ball_r"
+    ]
+  },
+  "lods": {
+    "lod0": {
+      "file": "british_rifleman_lod0.glb",
+      "triangles": 34636,
+      "materials": 3,
+      "material_names": [
+        "M_british_uniform",
+        "M_british_skin",
+        "M_british_gear"
+      ],
+      "texture_px_max": 2048,
+      "map_sizes_px": {
+        "uniform": "2048 albedo/normal, 512 ORM",
+        "gear": "1024 albedo/normal, 512 ORM",
+        "skin": "1024 albedo/normal, 512 ORM"
+      },
+      "distance_m": "0-15"
+    },
+    "lod1": {
+      "file": "british_rifleman_lod1.glb",
+      "triangles": 13176,
+      "materials": 3,
+      "material_names": [
+        "M_british_uniform_LOD1",
+        "M_british_skin_LOD1",
+        "M_british_gear_LOD1"
+      ],
+      "texture_px_max": 1024,
+      "distance_m": "15-35"
+    },
+    "lod2": {
+      "file": "british_rifleman_lod2.glb",
+      "triangles": 5058,
+      "materials": 1,
+      "material_names": [
+        "M_british_LOD2"
+      ],
+      "texture_px_max": 1024,
+      "distance_m": "35-70"
+    },
+    "shadow_proxy": {
+      "status": "optional_not_authored_in_first_pass_separate_glb",
+      "note": "LOD2 single-material mesh may serve as shadow caster; dedicated 0.8-1.5k 1-material proxy pending."
+    },
+    "lod3_impostor": {
+      "status": "deferred_pending_gate2"
+    },
+    "fp_arms": {
+      "file": "british_rifleman_fp_arms.glb",
+      "triangles": 10999,
+      "materials": 2,
+      "note": "Dedicated forearm/hand mesh from same rig with fingers; shares LOD0 uniform+skin materials/maps."
+    }
+  },
+  "materials": {
+    "lod0_slots": [
+      "M_british_uniform",
+      "M_british_skin",
+      "M_british_gear"
+    ],
+    "lod0_textures": {
+      "uniform": {
+        "albedo": "british_uniform_albedo.jpg",
+        "normal": "british_uniform_normal.jpg",
+        "orm": "british_uniform_orm.jpg"
+      },
+      "gear": {
+        "albedo": "british_gear_albedo.jpg",
+        "normal": "british_gear_normal.jpg",
+        "orm": "british_gear_orm.jpg"
+      },
+      "skin": {
+        "albedo": "british_skin_albedo.png",
+        "normal": "british_skin_normal.jpg",
+        "orm": "british_skin_orm.jpg"
+      }
+    },
+    "note": "ORM = R AO, G roughness, B metallic. Skin albedo is RGBA PNG with alpha scissor for brows/lashes."
+  },
+  "files": [
+    {
+      "file": "british_rifleman_lod0.glb",
+      "bytes": 6132100,
+      "sha256": "00cef0c3441ba1b787995bc6581374a2188f064bcf199974c40cf48090fd9d32"
+    },
+    {
+      "file": "british_rifleman_lod1.glb",
+      "bytes": 3662064,
+      "sha256": "e930bb32fab99b04c36a5235e4a331e85453b032f79e026e251241df58b80f6c"
+    },
+    {
+      "file": "british_rifleman_lod2.glb",
+      "bytes": 2354472,
+      "sha256": "fef4163a96597bac778e46f8dc3afb7a71b471fd3f55b78131b833f384f08e2d"
+    },
+    {
+      "file": "british_rifleman_fp_arms.glb",
+      "bytes": 3980640,
+      "sha256": "0d527e7d6282275d36c72a129fdd051c05243887cf446769bcbaa2444e417e0d"
+    }
+  ],
+  "textures": [
+    {
+      "file": "textures/british_gear_albedo.jpg",
+      "bytes": 159218,
+      "sha256": "f55f65e0b9938808981c1e859bc9bf18cb9a8ab6b82a09ebdaae0e0a895cfe6a"
+    },
+    {
+      "file": "textures/british_gear_normal.jpg",
+      "bytes": 145440,
+      "sha256": "3bd51b9a6b07c576357e6705a4420b402f2006b1f92e28bdf38a79fd8f309198"
+    },
+    {
+      "file": "textures/british_gear_orm.jpg",
+      "bytes": 100862,
+      "sha256": "c060a845d1d321824594d9f55a492bef7d96269aa7bcbb50537590eb554df6ae"
+    },
+    {
+      "file": "textures/british_lod2_albedo.png",
+      "bytes": 1522755,
+      "sha256": "35e4a3c58d03102196b75736309447aae02c2fb33e1441e332ecb51a462feda5"
+    },
+    {
+      "file": "textures/british_lod2_normal.jpg",
+      "bytes": 197649,
+      "sha256": "960c650902f9f903d79937becefdc314542268b320da117d4cea2fff89ff9829"
+    },
+    {
+      "file": "textures/british_lod2_orm.jpg",
+      "bytes": 111804,
+      "sha256": "925cdbe827c4eebb6ae0c3456d5f1f2c878b142676e557af1aae989f6a4c708d"
+    },
+    {
+      "file": "textures/british_skin_albedo.png",
+      "bytes": 1414982,
+      "sha256": "7e990070077062dc3ca965607b69b8c35e1533cecd2b1d3bd1813e2e298c95dc"
+    },
+    {
+      "file": "textures/british_skin_normal.jpg",
+      "bytes": 134878,
+      "sha256": "840278ece2b1dcd2bb0c97bdfd1662c1f4d2bc25dc138f2f29d7978823a5c7b2"
+    },
+    {
+      "file": "textures/british_skin_orm.jpg",
+      "bytes": 59823,
+      "sha256": "2d2b066b051174c379ef5713823a8fb25e915e5f795cfb7dc7242bc7168758ca"
+    },
+    {
+      "file": "textures/british_uniform_albedo.jpg",
+      "bytes": 782725,
+      "sha256": "201203cc3518de8eac8e67814bbfe96b0f2ca0d4905975f43d8e7692505ffedc"
+    },
+    {
+      "file": "textures/british_uniform_normal.jpg",
+      "bytes": 836568,
+      "sha256": "ac88e37abe4009d2ac0065ebcc4c0efe0bb21d14b58304ae2e245ff4df8e7b6b"
+    },
+    {
+      "file": "textures/british_uniform_orm.jpg",
+      "bytes": 135724,
+      "sha256": "849fcfc9e63359f6a5ec232da082ffe72234a0539b6a079d2cc79e04a9ffb858"
+    },
+    {
+      "file": "textures/lod1_british_uniform_albedo.jpg",
+      "bytes": 236239,
+      "sha256": "f7c92711008a3b8596edc4cc54d4607a1121341f26bf551e573a528a8514add1"
+    },
+    {
+      "file": "textures/lod1_british_uniform_normal.jpg",
+      "bytes": 173983,
+      "sha256": "9ac3c87e920e864824f165d870c3cb731036272ecdb2839cc1c9d5b4520cf06d"
+    }
+  ],
+  "provenance": {
+    "mpfb_version": "2.0.18",
+    "blender_version": "4.2.9 LTS",
+    "makehuman_system_assets": "CC0-1.0",
+    "skin": "middleage_caucasian_male.mhmat",
+    "eyes": "low-poly.mhclo",
+    "eyebrows": "eyebrow001.mhclo",
+    "eyelashes": "eyelashes01.mhclo",
+    "polyhaven": [
+      {
+        "slug": "brown_leather",
+        "name": "Brown Leather",
+        "authors": {
+          "Rob Tuytel": "All"
+        },
+        "license": "CC0-1.0",
+        "source_url": "https://polyhaven.com/a/brown_leather",
+        "files": {
+          "Diffuse": {
+            "file": "brown_leather_Diffuse.jpg",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_leather/brown_leather_albedo_2k.jpg",
+            "bytes": 2137518,
+            "sha256": "b0de2403a31efa31e501b0028c0bd8e504d5bd6318f4a5ce90c550c3067f96d8"
+          },
+          "nor_gl": {
+            "file": "brown_leather_nor_gl.jpg",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_leather/brown_leather_nor_gl_2k.jpg",
+            "bytes": 3030702,
+            "sha256": "3386277290af50b4d464dc9a9f195bbf8dd6f137b9ae0274552397d2f0135c98"
+          },
+          "Rough": {
+            "file": "brown_leather_Rough.jpg",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_leather/brown_leather_rough_2k.jpg",
+            "bytes": 2801956,
+            "sha256": "8a47afca2630310849034fe40ca9497db0956c67c0d933e6efd49d3cd2befe83"
+          },
+          "arm": {
+            "file": "brown_leather_arm.jpg",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_leather/brown_leather_arm_2k.jpg",
+            "bytes": 1870765,
+            "sha256": "3c043ed2e4595e735c1cd013dacbcdfbaf8b2e5975b868d1dc188ecfe463f66d"
+          },
+          "AO": {
+            "file": "brown_leather_AO.jpg",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_leather/brown_leather_ao_2k.jpg",
+            "bytes": 1541878,
+            "sha256": "0f1f8753775779d4e25512f4d08aec1e7dbb73b1d0dc98df66af2071fe8bfa77"
+          }
+        }
+      },
+      {
+        "slug": "fabric_pattern_07",
+        "name": "Fabric Pattern 07",
+        "authors": {
+          "Rob Tuytel": "All"
+        },
+        "license": "CC0-1.0",
+        "source_url": "https://polyhaven.com/a/fabric_pattern_07",
+        "files": {
+          "nor_gl": {
+            "file": "fabric_pattern_07_nor_gl.jpg",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/fabric_pattern_07/fabric_pattern_07_nor_gl_2k.jpg",
+            "bytes": 2572375,
+            "sha256": "84f15ee5f6b63e7e224051a22426c751cc1fe15a794efd001ebfdb5f84828602"
+          },
+          "Rough": {
+            "file": "fabric_pattern_07_Rough.jpg",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/fabric_pattern_07/fabric_pattern_07_rough_2k.jpg",
+            "bytes": 1657764,
+            "sha256": "be3e311614ee6f31d4cb4a774ed678b7a64189d3e1a55ad71033142185da270a"
+          },
+          "arm": {
+            "file": "fabric_pattern_07_arm.jpg",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/fabric_pattern_07/fabric_pattern_07_arm_2k.jpg",
+            "bytes": 822275,
+            "sha256": "68b0e04fbee9a5e5e896f4e3826376149745afb67b1cf3f5a1144687f33c669f"
+          },
+          "AO": {
+            "file": "fabric_pattern_07_AO.jpg",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/fabric_pattern_07/fabric_pattern_07_ao_2k.jpg",
+            "bytes": 1387251,
+            "sha256": "3289c92d1f085321c753934efccdada4170b8dc86b29a786a81582975d5e0443"
+          }
+        }
+      },
+      {
+        "slug": "green_metal_rust",
+        "name": "Green Metal Rust",
+        "authors": {
+          "Rob Tuytel": "All"
+        },
+        "license": "CC0-1.0",
+        "source_url": "https://polyhaven.com/a/green_metal_rust",
+        "files": {
+          "Diffuse": {
+            "file": "green_metal_rust_Diffuse.jpg",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/green_metal_rust/green_metal_rust_diff_2k.jpg",
+            "bytes": 787402,
+            "sha256": "727515554ffb6410be82d3625a2837fe46612cb186ec391f77c50bd52c4d7ab2"
+          },
+          "nor_gl": {
+            "file": "green_metal_rust_nor_gl.jpg",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/green_metal_rust/green_metal_rust_nor_gl_2k.jpg",
+            "bytes": 357436,
+            "sha256": "45ec5d256c91ccf4a87dd4c4a90f6c58b460f3862287f014bfde432055ece239"
+          },
+          "Rough": {
+            "file": "green_metal_rust_Rough.jpg",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/green_metal_rust/green_metal_rust_rough_2k.jpg",
+            "bytes": 690649,
+            "sha256": "0a691b35df773ab86dbbc86b787f8efaa81497780820abec0832b1e7aac309a6"
+          },
+          "arm": {
+            "file": "green_metal_rust_arm.jpg",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/green_metal_rust/green_metal_rust_arm_2k.jpg",
+            "bytes": 477556,
+            "sha256": "5e6592a800b82bff8cd24fa0ceb84588c1396ee56992ab8c85fd44f607f4de46"
+          },
+          "AO": {
+            "file": "green_metal_rust_AO.jpg",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/green_metal_rust/green_metal_rust_ao_2k.jpg",
+            "bytes": 1488796,
+            "sha256": "3d33ff3a82c9b52080b0ee8667b019f388f2f14d7ecc3d06f4826d1a62103378"
+          }
+        }
+      },
+      {
+        "slug": "hessian_380",
+        "name": "Hessian 380",
+        "authors": {
+          "colormass": "Photography",
+          "Rico Cilliers": "Processing"
+        },
+        "license": "CC0-1.0",
+        "source_url": "https://polyhaven.com/a/hessian_380",
+        "files": {
+          "Diffuse": {
+            "file": "hessian_380_Diffuse.jpg",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/hessian_380/hessian_380_diff_2k.jpg",
+            "bytes": 3680469,
+            "sha256": "14a21d84cdd20cb3c64457b070d1ce220496e25652de063709ceed2ab453ee09"
+          },
+          "nor_gl": {
+            "file": "hessian_380_nor_gl.jpg",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/hessian_380/hessian_380_nor_gl_2k.jpg",
+            "bytes": 3932047,
+            "sha256": "822d1e1df6b9d9cf362db09ddc6b99eb31f56215e32dc1afe1a983979e3db982"
+          },
+          "Rough": {
+            "file": "hessian_380_Rough.jpg",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/hessian_380/hessian_380_rough_2k.jpg",
+            "bytes": 3956545,
+            "sha256": "a881d7b583bd582dde151eab55cf4476a6103b7019fe6d82941905149e39073c"
+          },
+          "arm": {
+            "file": "hessian_380_arm.jpg",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/hessian_380/hessian_380_arm_2k.jpg",
+            "bytes": 4753213,
+            "sha256": "f37593fcc2e247b360aa8f6244618ca95c87d6b8caf3a6de5a97a5b1fa742b19"
+          },
+          "AO": {
+            "file": "hessian_380_AO.jpg",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/hessian_380/hessian_380_ao_2k.jpg",
+            "bytes": 1730924,
+            "sha256": "dd7a6445b824c286266230c28770370f2422d2bffeb3fdec8af9daa8ed782561"
+          }
+        }
+      },
+      {
+        "slug": "poly_wool_herringbone",
+        "name": "Poly Wool Herringbone",
+        "authors": {
+          "colormass": "Photography",
+          "Rico Cilliers": "Processing"
+        },
+        "license": "CC0-1.0",
+        "source_url": "https://polyhaven.com/a/poly_wool_herringbone",
+        "files": {
+          "Diffuse": {
+            "file": "poly_wool_herringbone_Diffuse.jpg",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/poly_wool_herringbone/poly_wool_herringbone_diff_2k.jpg",
+            "bytes": 3650614,
+            "sha256": "ca21de8e2e7f43178f8290361bfb2271eb264af0d2887c7c93e76a113ff3cc64"
+          },
+          "nor_gl": {
+            "file": "poly_wool_herringbone_nor_gl.jpg",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/poly_wool_herringbone/poly_wool_herringbone_nor_gl_2k.jpg",
+            "bytes": 4048573,
+            "sha256": "bd68cd14cafdb033dccb80ff8aff2600317e66ef11eb37ef7f224e420075f1fd"
+          },
+          "Rough": {
+            "file": "poly_wool_herringbone_Rough.jpg",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/poly_wool_herringbone/poly_wool_herringbone_rough_2k.jpg",
+            "bytes": 3674893,
+            "sha256": "8678dfb7f474440c12a5f317fe01802dd1aabbb205a6c947bb044ade72294fa7"
+          },
+          "arm": {
+            "file": "poly_wool_herringbone_arm.jpg",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/poly_wool_herringbone/poly_wool_herringbone_arm_2k.jpg",
+            "bytes": 5200286,
+            "sha256": "0846fe2146094e295a0a8491c3c7608be51b28dc2aec96b9fb65d762b1da424f"
+          },
+          "AO": {
+            "file": "poly_wool_herringbone_AO.jpg",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/poly_wool_herringbone/poly_wool_herringbone_ao_2k.jpg",
+            "bytes": 3289574,
+            "sha256": "4ae5af1f17824cf708f391772afd5d2f0dc7733f810fd93c82aebd252030aee9"
+          }
+        }
+      },
+      {
+        "slug": "rusty_painted_metal",
+        "name": "Rusty Painted Metal",
+        "authors": {
+          "Amal Kumar": "All"
+        },
+        "license": "CC0-1.0",
+        "source_url": "https://polyhaven.com/a/rusty_painted_metal",
+        "files": {
+          "Diffuse": {
+            "file": "rusty_painted_metal_Diffuse.jpg",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rusty_painted_metal/rusty_painted_metal_diff_2k.jpg",
+            "bytes": 1930544,
+            "sha256": "883118fafabb56304f9e33ea2da3c183379b1c1b1c5a4702fdc335b0cf84614f"
+          },
+          "nor_gl": {
+            "file": "rusty_painted_metal_nor_gl.jpg",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rusty_painted_metal/rusty_painted_metal_nor_gl_2k.jpg",
+            "bytes": 2293576,
+            "sha256": "2289c10422d5082aea3cf37661008b281c4aec20f6d0b574df6d7887573eb70c"
+          },
+          "Rough": {
+            "file": "rusty_painted_metal_Rough.jpg",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rusty_painted_metal/rusty_painted_metal_rough_2k.jpg",
+            "bytes": 1342923,
+            "sha256": "17e6a4cab6d42576ce0bffecc53ba364d18a40b5d941471273b947e6f347a3b5"
+          },
+          "arm": {
+            "file": "rusty_painted_metal_arm.jpg",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rusty_painted_metal/rusty_painted_metal_arm_2k.jpg",
+            "bytes": 1552679,
+            "sha256": "56f5428c8417f75cd0826fb8aa555d3f2e9cae872640912f32376b6357fac8d7"
+          },
+          "AO": {
+            "file": "rusty_painted_metal_AO.jpg",
+            "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rusty_painted_metal/rusty_painted_metal_ao_2k.jpg",
+            "bytes": 1444428,
+            "sha256": "f27560f05484d0060f92b3db5a5373fb7fad8981518be158228782aa32da4772"
+          }
+        }
+      }
+    ],
+    "authored_geometry": "tools/ww1_art (project-owned, CC0-1.0)",
+    "generated_date_local": "2026-12-27"
+  },
+  "build_time_s": 217.6
+}

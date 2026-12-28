@@ -1,0 +1,416 @@
+{
+  "schema": "janus-ww1-weapon-manifest-v1",
+  "id": "gewehr_98",
+  "display_name": "Gewehr 98",
+  "faction": "german_empire",
+  "caliber": "7.92x57mm Mauser",
+  "status": "lookdev-gate1-hero-candidate",
+  "units": "meters",
+  "coordinate_system": {
+    "engine": "glTF 2.0 / Godot 4 (Y up)",
+    "muzzle": "-Z",
+    "stock": "+Z",
+    "right": "+X",
+    "up": "+Y",
+    "origin": "bore axis directly above trigger (Body pivot at 0,0,0)",
+    "centered_x": true
+  },
+  "dimensions_m": {
+    "length_z": 1.2663,
+    "height_y": 0.1776,
+    "width_x": 0.1029
+  },
+  "bounds_m": {
+    "min": [
+      -0.0295,
+      -0.1376,
+      -0.914
+    ],
+    "max": [
+      0.0734,
+      0.04,
+      0.3523
+    ]
+  },
+  "lod_files": {
+    "lod0": "gewehr_98_lod0.glb",
+    "lod1": "gewehr_98_lod1.glb",
+    "world": "gewehr_98_world.glb"
+  },
+  "lods": {
+    "lod0": {
+      "file": "gewehr_98_lod0.glb",
+      "bytes": 990884,
+      "sha256": "c7ffedce56f67f2e3da942bbc4a1734432c65e97083585dfb154d9e714e3b982",
+      "tris": 29928,
+      "node_tris": {
+        "Body": 15152,
+        "Bolt": 2984,
+        "Safety": 744,
+        "Trigger": 428,
+        "Magazine": 592,
+        "RearSight": 7504,
+        "FrontSight": 732,
+        "Sling": 1792
+      },
+      "material_slots": 1,
+      "material_name": "gewehr_98_lod0_pbr",
+      "textures_px": 2048,
+      "textures": {
+        "albedo": {
+          "file": "textures/gewehr_98_lod0_albedo.png",
+          "px": 2048,
+          "bytes": 2665374,
+          "sha256": "c7bd26166c117dee8e16c0fa3ee1b2cd1feda4d69cdb3b6ef4393d018a774198"
+        },
+        "normal": {
+          "file": "textures/gewehr_98_lod0_normal.png",
+          "px": 2048,
+          "bytes": 2981510,
+          "sha256": "6e18b7ee36cdf593695c023e2456648b089ca3df9a127389597ea9743f3dfe16"
+        },
+        "orm": {
+          "file": "textures/gewehr_98_lod0_orm.png",
+          "px": 2048,
+          "bytes": 2682769,
+          "sha256": "906e2215e42e21f686f61e6597ba7286000c882131bc7c1b27d097f7b9c34c79"
+        }
+      }
+    },
+    "lod1": {
+      "file": "gewehr_98_lod1.glb",
+      "bytes": 405656,
+      "sha256": "8cae8991734e69eb7265b68a737cc0d38601025b4abbf3147b56fd618dbf5f3e",
+      "tris": 10178,
+      "node_tris": {
+        "Body": 5164,
+        "Bolt": 1016,
+        "Safety": 252,
+        "Trigger": 140,
+        "Magazine": 200,
+        "RearSight": 2548,
+        "FrontSight": 248,
+        "Sling": 610
+      },
+      "material_slots": 1,
+      "material_name": "gewehr_98_lod1_pbr",
+      "textures_px": 1024,
+      "textures": {
+        "albedo": {
+          "file": "textures/gewehr_98_lod1_albedo.png",
+          "px": 1024,
+          "bytes": 791272,
+          "sha256": "14dcfb85584a16c5cc96395ba5b4cea0c3753461a95179e1ab38db25a416f620"
+        },
+        "normal": {
+          "file": "textures/gewehr_98_lod1_normal.png",
+          "px": 1024,
+          "bytes": 713869,
+          "sha256": "55502438c555ba74123473ffc7da967181cba06e5eb53c416c50af9ec2cea0c0"
+        },
+        "orm": {
+          "file": "textures/gewehr_98_lod1_orm.png",
+          "px": 1024,
+          "bytes": 906194,
+          "sha256": "adcf54480ebf9f4dbeb1e0c8de29b58812e2232078a4694318599b5c5b36395f"
+        }
+      }
+    },
+    "world": {
+      "file": "gewehr_98_world.glb",
+      "bytes": 144348,
+      "sha256": "378fd7d0e26908b4a21411dbce98a7be78b5e0d3d40b00dccce4e4dae14767cd",
+      "tris": 2668,
+      "node_tris": {
+        "Body": 1355,
+        "Bolt": 268,
+        "Safety": 66,
+        "Trigger": 34,
+        "Magazine": 52,
+        "RearSight": 667,
+        "FrontSight": 66,
+        "Sling": 160
+      },
+      "material_slots": 1,
+      "material_name": "gewehr_98_world_pbr",
+      "textures_px": 512,
+      "textures": {
+        "albedo": {
+          "file": "textures/gewehr_98_world_albedo.png",
+          "px": 512,
+          "bytes": 248537,
+          "sha256": "bb5d9b9de3e0011006dbdd8f840b9ff673ca2bcf5949090af77696129f292463"
+        },
+        "normal": {
+          "file": "textures/gewehr_98_world_normal.png",
+          "px": 512,
+          "bytes": 175262,
+          "sha256": "e4a2f6d4604122a57ac3a9bc32896ac55dd4db59ad96dfdc8f8fc52babe735e3"
+        },
+        "orm": {
+          "file": "textures/gewehr_98_world_orm.png",
+          "px": 512,
+          "bytes": 288065,
+          "sha256": "712ab7996777ab0bcee8d0cb288780e3305c2f6480a336a314e54508851e26ca"
+        }
+      }
+    }
+  },
+  "root_node_names": {
+    "lod0": "Gewehr_98_lod0",
+    "lod1": "Gewehr_98_lod1",
+    "world": "Gewehr_98_world"
+  },
+  "part_nodes": {
+    "Body": {
+      "role": "static weapon body: stock, barrel, receiver, bands, guard, fittings",
+      "pivot_m": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "lod0_tris": 15152,
+      "moving": false
+    },
+    "Bolt": {
+      "role": "moving bolt group: bolt body, bent/straight handle, knob, shroud, cocking piece",
+      "pivot_m": [
+        0.0,
+        0.0,
+        -0.06
+      ],
+      "lod0_tris": 2984,
+      "moving": true
+    },
+    "Safety": {
+      "role": "moving flag safety on bolt shroud",
+      "pivot_m": [
+        0.0,
+        0.006,
+        -0.044
+      ],
+      "lod0_tris": 744,
+      "moving": true
+    },
+    "Trigger": {
+      "role": "moving trigger blade",
+      "pivot_m": [
+        0.0,
+        -0.043,
+        -0.01
+      ],
+      "lod0_tris": 428,
+      "moving": true
+    },
+    "Magazine": {
+      "role": "moving magazine box (SMLE) / internal floorplate assembly (G98)",
+      "pivot_m": [
+        0.0,
+        -0.049,
+        -0.06
+      ],
+      "lod0_tris": 592,
+      "moving": true
+    },
+    "RearSight": {
+      "role": "rear sight assembly (leaf/tangent) pivoting at hinge",
+      "pivot_m": [
+        0.0,
+        0.016,
+        -0.358
+      ],
+      "lod0_tris": 7504,
+      "moving": true
+    },
+    "FrontSight": {
+      "role": "front sight base, blade and protective wings",
+      "pivot_m": [
+        0.0,
+        0.008,
+        -0.898
+      ],
+      "lod0_tris": 732,
+      "moving": true
+    },
+    "Sling": {
+      "role": "leather sling strap, keepers and brass buckle",
+      "pivot_m": [
+        -0.025,
+        -0.032,
+        -0.605
+      ],
+      "lod0_tris": 1792,
+      "moving": true
+    }
+  },
+  "sockets": {
+    "muzzle": {
+      "pos_m": [
+        0.0,
+        0.0,
+        -0.91
+      ],
+      "description": "bore axis at muzzle crown; FX/flash spawn, -Z aimed"
+    },
+    "ejection": {
+      "pos_m": [
+        0.02,
+        0.008,
+        -0.12
+      ],
+      "description": "casing ejection origin at right side of action"
+    },
+    "right_hand_grip": {
+      "pos_m": [
+        0.0,
+        -0.028,
+        0.052
+      ],
+      "description": "trigger-hand web/grip contact point"
+    },
+    "left_hand_grip": {
+      "pos_m": [
+        0.0,
+        -0.033,
+        -0.455
+      ],
+      "description": "support-hand palm under fore-end"
+    },
+    "sight_rear": {
+      "pos_m": [
+        0.0,
+        0.0405,
+        -0.234
+      ],
+      "description": "rear sight notch / aperture aim point"
+    },
+    "sight_front": {
+      "pos_m": [
+        0.0,
+        0.0405,
+        -0.8956
+      ],
+      "description": "front sight blade tip aim point"
+    },
+    "sling_front": {
+      "pos_m": [
+        -0.025,
+        -0.032,
+        -0.605
+      ],
+      "description": "front sling swivel"
+    },
+    "sling_rear": {
+      "pos_m": [
+        -0.0245,
+        -0.047,
+        0.225
+      ],
+      "description": "rear sling swivel / buttstock slot"
+    },
+    "bolt_handle": {
+      "pos_m": [
+        0.06,
+        -0.0098,
+        -0.135
+      ],
+      "description": "bolt handle knob centre (bolt-cycle IK target)"
+    },
+    "magazine_well": {
+      "pos_m": [
+        0.0,
+        -0.05,
+        -0.06
+      ],
+      "description": "magazine well / floorplate anchor"
+    }
+  },
+  "required_part_nodes": [
+    "Bolt",
+    "Trigger",
+    "Magazine",
+    "Sling",
+    "RearSight",
+    "FrontSight"
+  ],
+  "required_sockets": [
+    "muzzle",
+    "ejection",
+    "right_hand_grip",
+    "left_hand_grip",
+    "sight_rear",
+    "sight_front"
+  ],
+  "contract_note": "Rifle contract: all required sockets present.",
+  "reference_notes": [
+    "Overall length 1.250 m, barrel 740 mm, internal 5-round magazine with long steel floorplate",
+    "Straight bolt handle with large ball knob, flag safety on bolt shroud, stripper clip guide",
+    "Lange Visier low curved tangent ramp sight with slim rails, open V-notch slider, thumb wheels and roller",
+    "Full-length stock, long exposed barrel ahead of short handguard, H-style bayonet lug",
+    "Low tapered front blade with minimal protective wings; sight line 0.0405 m above bore",
+    "Left-side leather sling through buttstock slot to rear band swivel"
+  ],
+  "source_maps": [
+    {
+      "asset": "ambientCG Wood067",
+      "role": "walnut stock base Color/Roughness",
+      "page": "https://ambientcg.com/view?id=Wood067",
+      "license": "CC0-1.0",
+      "sha256_2k_zip": "cace817abff41053c8a5781609baca1dcaec769148bccf47f4e2cb56613d7c96"
+    },
+    {
+      "asset": "ambientCG Wood049",
+      "role": "worn beech/lighter wood variation",
+      "page": "https://ambientcg.com/view?id=Wood049",
+      "license": "CC0-1.0",
+      "sha256_2k_zip": "a9dd578788a1e05434d126f5cb66b15520f98f5108ac535790145905fc176c54"
+    },
+    {
+      "asset": "ambientCG Metal032",
+      "role": "fine blued steel micro-surface",
+      "page": "https://ambientcg.com/view?id=Metal032",
+      "license": "CC0-1.0",
+      "sha256_2k_zip": "4b8884843c490963d5734be036c35639d064e7a817eb61145322f69c6c19895a"
+    },
+    {
+      "asset": "ambientCG Metal046B",
+      "role": "oxidised/aged steel base",
+      "page": "https://ambientcg.com/view?id=Metal046B",
+      "license": "CC0-1.0",
+      "sha256_2k_zip": "b10bffa3d74ce925ee12b9425b077609a1775e1aeebdc2dab2a750c55b882521"
+    },
+    {
+      "asset": "ambientCG Metal055A",
+      "role": "scratched bare-steel wear edges",
+      "page": "https://ambientcg.com/view?id=Metal055A",
+      "license": "CC0-1.0",
+      "sha256_2k_zip": "f3d4d3e7b5fbe47ee311f760b22d81fbd677a824f04c2c93a9d9aaa57fc4614f"
+    },
+    {
+      "asset": "ambientCG Metal048A",
+      "role": "brass fittings",
+      "page": "https://ambientcg.com/view?id=Metal048A",
+      "license": "CC0-1.0",
+      "sha256_2k_zip": "9de59c0c606592aa8ae13f35bf298cd9ff24efa08f72852e499208139cead1ec"
+    },
+    {
+      "asset": "ambientCG Leather030",
+      "role": "leather sling",
+      "page": "https://ambientcg.com/view?id=Leather030",
+      "license": "CC0-1.0",
+      "sha256_2k_zip": "4060fd715c5afac0ddebf4675f9e2fd02fd53592d00731fbe214f6367eeeafd6"
+    }
+  ],
+  "generator": {
+    "tool": "Blender 4.2.9 LTS (headless, Cycles CPU bake)",
+    "scripts": [
+      "tools/ww1_art/build_weapons.py",
+      "tools/ww1_art/ww1_weapons.py",
+      "tools/ww1_art/ww1_geom.py",
+      "tools/ww1_art/ww1_bake.py",
+      "tools/ww1_art/ww1_glb.py",
+      "tools/ww1_art/fetch_cc0_textures.py"
+    ],
+    "texture_bake": "unique 0-1 atlas per LOD0; LOD1/world reuse the LOD0 atlas layout downsampled"
+  }
+}

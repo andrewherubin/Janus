@@ -56,11 +56,147 @@ anything beyond this list without adding code and passing tests.
   transparent ground overlays; MPFB2 base 35.7k tris/53 bones vs 300k-triangle
   24-bone GLBs; MPFB WW1 blockout 57k tris/23 materials; AnimationTree ~20x
   cheaper than GDScript bone sampling; 52 generated 22 kHz WAVs analysed as
-  synthetic). Gates 0-5 and the Look-Dev Lab are next; implementation has not
-  started.
+  synthetic).
+- **Gate 1 look-dev streams on branches (not merged to main, not signed off):**
+  `docs/lookdev/TERRAIN_TRENCH_LAB.md` (compiled 128 m terrain + overcast
+  look-dev lab, plus terrain polish pass: single-chart projection/clay wall
+  source/512 detail normal LUT/eroded craters/haze horizon/seam fixes),
+  `TRENCH_KIT_LAB.md` (42-module trench kit + polish pass, debris scatter
+  modules), `CHARACTERS_LAB.md` (British/German LOD0-2 + FP arms; finger-grip
+  preset library `grip_poses.json` + `build_grip_poses.py`, applied by
+  `soldier_poser.gd`; distinct face targets/weathering, helmet net/scrim,
+  gear/boot detail, fixed German canister/Y-strap layout, 1K gear maps),
+  `WEAPONS_LAB.md` (SMLE, Gewehr 98, Mills No.5) and `INTEGRATED_BAY.md`
+  (all four streams combined in `lookdev/integrated_bay/` with all three
+  polish branches merged — terrain `8fa66e4`, kit `87d27bd`, characters
+  `4dccddd` — restaged 100-instance bay with 3-course sandbag platform,
+  strongpoint pulled to ≈24 m, 11 `debris_scatter_a/b` instances, 5 Mills and
+  full-length crossed SMLE/G98; oriented two-bone hand-grip IK with
+  `grip_poses.json` on every figure and the FP arms; lab-only gear-weight /
+  uniform bridge-face skinning workaround; 8 stations, 14 hand-contact
+  diagnostics, contact sheets and 150-frame 1080p bench outside the repo:
+  4.96–8.84 ms avg, video 588.5 MB / texture 514.0 MB, all LOD0). Gate 1
+  blind review/sign-off, the Look-Dev Lab gate decision and Gates 1-5
+  implementation remain pending; no WW1 gameplay/map/UI/audio replacement is
+  implemented yet.
+- **Gate 3 Rifle Feel Lab foundation (isolated branch `ww1/feel-lab`, not
+  merged, not Gate 3 sign-off):** `docs/lookdev/RIFLE_FEEL_LAB.md` -
+  `game/src/rules/ww1_action_timeline.gd` pure deterministic heavy-sim
+  timelines/events for SMLE No.1 MkIII and Gewehr 98 (ADS raise/lower 0.36/0.29 s,
+  sprint gates, sprint-out-to-fire 0.40 s, 0.72 s bolt cycle, SMLE 2.45 s
+  detachable-magazine reload, G98 2.62 s stripper-clip reload, interrupt
+  windows, 0.18 s input buffer, bayonet/grenade timings, FX/audio hook cues),
+  plus `lookdev/feel_lab/` isolated Forward+ scene/rig with runtime GLB+texture
+  load, grip-pose FP arms IK, weapon part animation (bolt/trigger/mag/clip),
+  ADS sight socket alignment and sightline check, camera feel stack
+  (`CameraPivot -> RecoilPivot -> FeelPivot -> Camera`, `ViewMotionRules`,
+  `CombatBallistics`, landing/crouch), procedural flash/smoke/casing FX,
+  deterministic telemetry fixtures (`lookdev/feel_lab/telemetry/`, 72 checks
+  per weapon passing byte-identically) and outside-repo 1600x900/1920x1080
+  renders for 12 states x 2 weapons. Tests:
+  `tests/unit/ww1_action_timeline_test.gd` (11),
+  `tests/unit/ww1_feel_lab_fixture_test.gd` (2). Remaining Gate 3 blockers:
+  authored clips/`AnimationTree`/`SkeletonModifier3D` migration, hands that
+  actually operate bolt/mag/clip and pending FP arms hand rework, audio playback
+  integration, third-person/actor scope and perf gate.
 - **Known gap:** current shipped WW2 prototype does not meet the new WW1
   standards and is not claimed as realistic; do not extend its procedural art
   pipeline or `mission.gd` world builders for the new era.
+
+## WW1 Pure Rules & Content Foundation (Implemented, Pure Python + GDScript Parity, 2026-12-27)
+
+- **Status:** additive, deterministic, stdlib-only WW1 rules/content/test
+  foundation is implemented and tested, with pure deterministic GDScript
+  parity mirrors and shared golden fixtures (see next section); the shipped
+  WW2 prototype/runtime, UI, assets, saves, networking, and existing
+  `game/data/*.json` loaders are unchanged. No WW1 Godot gameplay scene, UI,
+  terrain/character/weapon runtime integration, audio or save-v3 migration is
+  implemented yet, and Gate 1+ remain pending.
+- **Weapon action timelines (`game/src/core/ww1_actions.py`):** pure data-driven
+  action specs/state machine for AA/ADS raise/lower, sprint enter/exit
+  (`sprint-out-to-fire <= 0.45 s`), bolt cycle phases (`bolt_unlock`, `bolt_back`,
+  `eject`, `bolt_forward`, `bolt_lock`, `ready`), reload timelines (`clip`,
+  `detachable_mag`, `pistol`, `shotgun_shell`, `mg_feed`), fire/cooldown/
+  magazine gating, interrupt/cancel rules, melee/bayonet, grenade throw/fuse,
+  per-weapon overrides for all 10 roster weapons (`actions_for`), and
+  JSON-able snapshot/restore. Durations/ranges are checked against
+  `docs/design/ww1_standards.json` in tests.
+- **Heavy-simulation movement (`game/src/core/ww1_movement.py`):** walk 2.4,
+  crouch 1.4, stamina-limited sprint 4.2 m/s; sprint blocked while aiming,
+  crouched, exhausted/cooling down or traversing; stamina drain/recovery and
+  exhaustion cooldown; ADS/aiming and crouch speed/recovery multipliers;
+  1.25x weapon handling multiplier; contextual vault/mantle/climb/ladder
+  traversal validation with 0.4 m capsule, 0.35 m floor snap, 46 degree max
+  floor angle, stamina costs and deterministic step/snapshot API.
+- **Trench sector rules (`game/src/core/ww1_sector.py`):** shared Ancre/Juniper
+  pocket parameterized by `player_side` (`british_commonwealth` /
+  `german_empire`, 180-degree player-frame orientation) with phase clock
+  (prep/barrage/assault/consolidate/counterattack/relief), piecewise creeping
+  barrage schedule with optional holds, shell-cut/intact wire gaps and timed
+  wire cutting, trench node clearing/strongpoint capture, dugout charge/plant/
+  fuse detonation, seeded counterattack wave lanes/timing, relief handover,
+  timeout/breach/wiped outcomes, compact snapshot/restore and deterministic
+  `DeterministicRng`.
+- **Additive content validation/data (`game/src/content/ww1_validation.py`,
+  `game/data/ww1/`):** strict validators for `sector_ancre_juniper.json`
+  (18 symmetric trench nodes, links/reachability, 4 wire belts, dugouts,
+  spawn lanes, crater lanes, landmarks, side symmetry/bounds), `roles_ww1.json`
+  (4 roles, 10-weapon roster, per-weapon action overrides), and
+  `missions_ww1.json` (`ww1_over_the_top` assault and `ww1_stand_to` defense,
+  both side-selectable, phase/wave/barrage/objective/spawn-distance checks).
+  `tools/validate_content.py` runs the additive WW1 validation alongside
+  existing content validation.
+- **Tests:** `game/tests/unit/core/test_ww1_actions.py`,
+  `test_ww1_movement.py`, `test_ww1_sector.py`, and
+  `game/tests/integration/content/test_ww1_validation.py` cover timelines,
+  interrupts, movement/stamina/traversal edge cases, full both-side mission
+  timelines, snapshots and schema rejection cases.
+
+## WW1 GDScript Pure Rules Parity & Shared Fixtures (Implemented, 2026-12-27)
+
+- **Actions parity:** `game/src/rules/ww1_action_timeline.gd` keeps the
+  Feel Lab presentation timeline intact and adds `WW1ActionTimeline`'s
+  canonical parity layer (`parity_actions_for`, `parity_action_specs`,
+  `parity_build_*`, `parity_state_for`, `parity_state_from_snapshot`, inner
+  `ParityState`) mirroring Python `ww1_actions.py` for SMLE No.1 MkIII,
+  Gewehr 98 and all 10 roster profiles (ADS/sprint/bolt/reload/fire gating,
+  event order/timings, interrupts, grenade throw/fuse, snapshot round-trip);
+  Python profile timings still match `docs/design/ww1_standards.json`.
+- **Movement parity:** new `game/src/rules/ww1_movement_rules.gd`
+  (`WW1MovementRules` + inner `MovementState`) mirrors `ww1_movement.py`:
+  walk/crouch/sprint/ADS speeds, stamina drain/recovery/exhaustion cooldown,
+  sprint gates, aim/crouch recovery multipliers, 1.25x handling, traversal
+  rule/validation/plan/classification for vault/mantle/climb/ladder with
+  0.4 m capsule/0.35 m floor snap/46 deg angle, disabled jump, step and
+  snapshot/restore.
+- **Sector parity:** new `game/src/rules/ww1_sector_rules.gd`
+  (`WW1SectorRules` + inner `DeterministicRng`/`SectorState`) mirrors
+  `ww1_sector.py`: side-parameterized British/German player frame, sector/
+  mission parsing, phase clock, creeping barrage schedule/holds, wire
+  gaps/cutting, node/strongpoint capture, dugout charge/fuse, SplitMix64
+  seeded counterattack waves in the same RNG order, relief/victory/loss and
+  compact snapshot round-trip.
+- **Shared golden parity fixtures:** `game/tests/parity/ww1_actions_cases.json`,
+  `ww1_movement_cases.json`, `ww1_sector_cases.json` generated from the
+  Python reference by `tools/build_ww1_parity_fixtures.py` (`--check`
+  drift guard), covering profile/spec parity, multi-step seeded scenarios,
+  full side-symmetric `ww1_over_the_top` (assault) and `ww1_stand_to`
+  (defense) mission timelines for both player sides, snapshot round-trips,
+  and interrupt/empty/cooldown/exhaustion/structural-failure edge cases.
+  Python tests replay the same fixtures against the Python reference
+  (`game/tests/unit/core/test_ww1_parity_fixtures.py`); GDScript test
+  `tests/unit/ww1_python_parity_test.gd` reads the same JSON fixtures and
+  verifies the GDScript mirrors match reference values/events/states.
+- **Scope limits:** parity covers pure rules only (no WW1 Godot scene/UI/
+  animation/audio/runtime wiring or save-v3 migration); the Feel Lab visual
+  timeline constants remain its separate look-dev tuning and are preserved
+  for Feel Lab tests. Gate 1+ remain pending.
+- **Verification (2026-12-28):** `python tools/dev.py verify` PASS;
+  `python tools/dev.py test` 1101 passed (8 new parity fixture tests);
+  `python tools/dev.py coverage` PASS 97.46% branch (WW1 action/movement/
+  sector reference modules 100%); `python tools/dev.py godot-test` 481
+  passed / 0 failed / 59 files (476 existing + 5 new parity tests); Python
+  multiplayer harness PASS; player manual feel/visual QA and Gate 1+ pending.
 
 
 ## First-Person Rigged Viewmodel & Detailed PBR Weapon Overhaul (Implemented, 2026-12-27)
