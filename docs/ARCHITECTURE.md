@@ -82,6 +82,13 @@ game/
       loading.gd / loading.tscn Full-screen loading transition (threaded preload/progress/timeout/failure/retry/handoff)
       lobby_panel.gd            Reusable LAN lobby panel embedded in shell Multiplayer tab and lobby.tscn wrapper
       perf_overlay.gd           Reusable hidden-by-default F3 debug performance overlay (headless-safe, throttled; lab-wired only)
+      trench_mission.tscn/.gd   Lean solo WW1 Juniper Trench mission runtime (assault + defense, both sides; not wired into main UI/co-op yet)
+      trench_player.gd          First-person heavy-sim player controller reusing Feel Lab rig/audio + movement/timeline rules
+      trench_enemy_actor.gd     LOD enemy presenter (cached GLB templates, AnimationTree locomotion, near-only weapon IK overlay)
+      trench_fx.gd              Pooled tracer/muzzle/smoke/impact/explosion FX
+      trench_mission_hud.gd     Sparse mission HUD, briefing/result overlays, damage vignette
+      trench_compass.gd         Compass strip + objective bearing/range marker
+      trench_mission_rules.gd   (rules/) Pure side mirroring, ammo/reserve, player vitals/no-FF/bleed, rosters, hit math, snapshot validation
   lookdev/
     integrated_bay/             Gate 1 integrated look-dev bay scene/scripts + station bench hook
     perf_baselines/             Committed same-machine reference performance baselines
