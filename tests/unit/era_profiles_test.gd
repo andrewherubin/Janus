@@ -500,3 +500,30 @@ func test_world_backdrop_metadata_reuses_map_world_and_neutral_fallback() -> voi
 	assert_is_null(plate)
 	assert_true(WorldBackdropCaptureScript.is_failed("ww1") or DisplayServer.get_name() != "headless")
 	WorldBackdropCaptureScript.clear_cache_for_tests()
+
+
+func test_world_backdrop_capture_defers_attachment_and_cleans_up_failures() -> void:
+	var source := FileAccess.get_file_as_string("res://game/src/ui/world_backdrop_capture.gd")
+	assert_true(source.contains("attach_capture_node(tree, node)"), "request_plate should use the deferred attach helper")
+	assert_true(source.contains('tree.root.call_deferred("add_child", node)'), "capture node must attach deferred so ready()-time child setup never fails")
+	assert_false(source.contains("tree.root.add_child(node)"), "capture node must not attach synchronously during screen child setup")
+	assert_true(source.contains("_run.call_deferred()"), "capture coroutine must start from deferred _ready, not inside add_child()")
+	WorldBackdropCaptureScript.clear_cache_for_tests()
+	var node: Node = WorldBackdropCaptureScript.new()
+	node.set("_era_key", "ww1")
+	node.set("_cfg", {})
+	WorldBackdropCaptureScript._capturing["ww1"] = true
+	node.call("_run")
+	assert_false(WorldBackdropCaptureScript.is_capturing("ww1"), "failed run must clear the capturing latch")
+	assert_true(WorldBackdropCaptureScript.is_failed("ww1"), "failed run must record a diagnostic failure")
+	assert_eq(str(WorldBackdropCaptureScript._failed.get("ww1", "")), "not_in_tree")
+	node.free()
+	WorldBackdropCaptureScript.clear_cache_for_tests()
+	var node2: Node = WorldBackdropCaptureScript.new()
+	node2.set("_era_key", "ww1")
+	WorldBackdropCaptureScript._capturing["ww1"] = true
+	node2.call("_exit_tree")
+	assert_false(WorldBackdropCaptureScript.is_capturing("ww1"), "aborted capture must clear the capturing latch")
+	assert_eq(str(WorldBackdropCaptureScript._failed.get("ww1", "")), "capture_aborted")
+	node2.free()
+	WorldBackdropCaptureScript.clear_cache_for_tests()

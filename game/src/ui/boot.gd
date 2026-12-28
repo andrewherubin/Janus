@@ -5,6 +5,7 @@ extends Control
 
 const UpdaterLauncher = preload("res://game/src/ui/updater_launcher.gd")
 const OnboardingOverlayScript = preload("res://game/src/ui/onboarding_overlay.gd")
+const ShowroomScript = preload("res://game/src/ui/mercenary_showroom.gd")
 
 const UPDATE_START_TIMEOUT_MS := 45000
 const UPDATE_STALL_TIMEOUT_MS := 600000
@@ -82,7 +83,7 @@ func _make_menu_button(label_text: String, glyph_name: String, primary: bool) ->
 	var button := Button.new()
 	button.text = label_text
 	button.name = "BootMenuButton"
-	button.custom_minimum_size = Vector2(252.0, 46.0 if primary else 40.0)
+	button.custom_minimum_size = Vector2(230.0, 44.0 if primary else 36.0)
 	button.focus_mode = Control.FOCUS_ALL
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.add_theme_font_size_override("font_size", 18 if primary else 14)
@@ -205,7 +206,7 @@ func _build_ui() -> void:
 	body.name = "BootBody"
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 30)
+	body.add_theme_constant_override("separation", 14)
 	root.add_child(body)
 
 	var left := VBoxContainer.new()
@@ -219,7 +220,7 @@ func _build_ui() -> void:
 	top_air.size_flags_stretch_ratio = 0.72
 	left.add_child(top_air)
 
-	var title_kicker := UITheme.make_label("SOMME 1916  ·  THE ANCRE  ·  CONTRACTED SECTION", 11, UITheme.COLOR_BRASS_GLOW, false)
+	var title_kicker := UITheme.make_label("SOMME 1916  ·  THE ANCRE  ·  CONTRACTED COMPANY", 11, UITheme.COLOR_BRASS_GLOW, false)
 	title_kicker.name = "BootTitleKicker"
 	_add_text_shadow(title_kicker, 0.55)
 	left.add_child(title_kicker)
@@ -365,10 +366,37 @@ func _build_ui() -> void:
 	_update_button.pressed.connect(_on_update_pressed)
 	updater_actions.add_child(_update_button)
 
+	# Visual first: active mercenary 3D showroom between brand and menu.
+	var showroom_col := VBoxContainer.new()
+	showroom_col.name = "BootShowroom"
+	showroom_col.custom_minimum_size = Vector2(250.0, 0.0)
+	showroom_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	showroom_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	showroom_col.add_theme_constant_override("separation", 0)
+	body.add_child(showroom_col)
+	var boot_showroom = ShowroomScript.new()
+	boot_showroom.name = "BootMercShowroom"
+	boot_showroom.set_framing("full")
+	boot_showroom.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	boot_showroom.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	boot_showroom.custom_minimum_size = Vector2(230.0, 420.0)
+	boot_showroom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	showroom_col.add_child(boot_showroom)
+	var boot_merc: MercenaryData = GameState.get_active_merc()
+	if boot_merc == null:
+		var roster_now := GameState.roster_dicts()
+		if not roster_now.is_empty():
+			boot_merc = MercenaryData.from_dict(roster_now[0] as Dictionary)
+	if boot_merc != null:
+		var boot_person := GameState.get_merc_dict(boot_merc.merc_uuid)
+		if boot_person.is_empty():
+			boot_person = boot_merc.to_dict()
+		boot_showroom.set_merc_dict(boot_person, EraContext.default_side(era), era, "full", "weary" if bool(boot_person.get("wounded", false)) else "guard")
+
 	# Right integrated field-office menu on a translucent ink scrim (no rounded dashboard card).
 	var right_panel := PanelContainer.new()
 	right_panel.name = "BootMenuPanel"
-	right_panel.custom_minimum_size = Vector2(312.0, 0.0)
+	right_panel.custom_minimum_size = Vector2(286.0, 0.0)
 	right_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var scrim_style := StyleBoxFlat.new()
 	scrim_style.bg_color = Color(0.022, 0.028, 0.024, 0.58)
@@ -392,7 +420,7 @@ func _build_ui() -> void:
 	right.add_child(menu_kicker)
 	var menu_title := UITheme.make_display_label("COMMAND POST", 25, UITheme.COLOR_BONE, false)
 	right.add_child(menu_title)
-	var menu_sub := UITheme.make_label("ORDERS  ·  SECTION  ·  LAN", 10, Color(0.75, 0.77, 0.70, 0.78), false)
+	var menu_sub := UITheme.make_label("ORDERS  ·  MERCENARIES  ·  LAN", 10, Color(0.75, 0.77, 0.70, 0.78), false)
 	right.add_child(menu_sub)
 	var menu_rule := UITheme.make_divider(Color(0.74, 0.63, 0.40, 0.35), 1)
 	right.add_child(menu_rule)

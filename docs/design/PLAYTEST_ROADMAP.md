@@ -1,7 +1,9 @@
 # Playtest Roadmap - Mercenary & Section Work Redesign
 
 **Status:** Canonical current roadmap, signed off 2026-12-28. **Implementation
-progress (branch `ww1/phase2-company-ui`, pending review/merge):**
+progress (2026-12-28; Phase 2 merged on main `8582e6e`; post-playtest v4 UI
+feedback pass implemented/tested on branch `ww1/ui-mercenary-models`, pending
+review/merge):**
 - **Phase 0** playtest control fixes (mouse look, jump/step-up/kit colliders,
   stamina, ladder traversal/reload presentation, trench guidance), test-loop
   speedup and phase merges are on main.
@@ -15,39 +17,49 @@ progress (branch `ww1/phase2-company-ui`, pending review/merge):**
   trench runtime host consumption (resolved items/capabilities, capability
   revive, team relief/abandon-down, crew tasks/field stores, 1-7 scaling,
   hard-modifier/field-mod effects) is Phase 3 pending.
-- **Phase 2** is implemented and tested on `ww1/phase2-company-ui` (pending
-  merge): active v4 `janus-company-v1` save/state (hard reset below v4, no
-  v3 migration), 3-tab `DEPLOY`/`SECTION`/`LAN` shell (transparent orders,
-  ink-on-parchment operations map/order rows, typographic Muster + roster
-  selector, read-only kit preview/side toggle, single Deploy; typed Roster
-  dossier/stamp + treatment + gated retirement hold modal; free Draft +
-  persisted tiered notices GBP 40/80/140 once/cycle; dark Hall plaque wall +
-  accessible legends/Roll/Veterans/Legacy fixtures/Fund; LAN signal board +
-  typographic squad roster/Section Coverage), person-first Results debrief
-  sheet, Boot/Loading/Settings/Profile/Onboarding v4 copy, legacy
-  progression/roster/class/XP/rarity/armory/equip/refresh/lock-in cleanup, and
-  a visual-first full-bleed atmospheric WW1 Somme UI overhaul whose backdrops
-  reuse the actual committed mission world (era-profile `map.backdrop` metadata
+- **Phase 2** is merged on main `8582e6e` and the v4 UI feedback pass is
+  implemented/tested on branch `ww1/ui-mercenary-models` (pending merge):
+  active v4 `janus-company-v1` save/state (hard reset below v4, no v3
+  migration), simplified visual-first 3-tab visible `DEPLOY` / `MERCENARIES` /
+  `LAN` shell with compact header, large high-resolution real 3D soldier/rifle
+  showrooms (`MercenaryShowroom3D` committed LOD0 GLBs, static on-change
+  SubViewports with MSAA 4x/FXAA/debanding/anisotropic filtering/overcast
+  lights/contact shadow), compact 3D bust entries + hover/focus summaries +
+  click/keyboard-expanded dossiers, and progressive disclosure: DEPLOY
+  transparent orders/ink-on-parchment operations map/concise Muster + vertical
+  roster selector/kit drawer + side toggle/single Deploy; MERCENARIES Roster
+  Muster Roll + expanded dossier/stamp/treatment/gated retirement hold modal +
+  ledger modal, Hiring free/paid mode toggle with persisted once/cycle tiered
+  notices GBP 40/80/140, Hall single-view tabs Hall of Fame/Roll of
+  Honour/Veterans/Legacy fixtures/Fund; LAN signal board + idle/connected
+  showroom/compact lineup/collapsed Section Coverage; person-first showroom
+  Results debrief sheet; Boot/Loading/Settings/Profile/Onboarding v4 copy;
+  legacy progression/roster/class/XP/rarity/armory/equip/refresh/lock-in
+  cleanup. The full-bleed atmospheric WW1 Somme treatment keeps backdrops built
+  from the actual committed mission world (era-profile `map.backdrop` metadata
   drives `WorldBackdropCapture` to load `WW1PocketWorld` terrain/trench kit/
   overcast sky once in a hidden SubViewport, render per-screen camera/lighting
   views into cached runtime plates, then free the world; `CommandBackdrop` +
   `backdrop_grade.gdshader` cover-fit/grade real mission pixels with light
   fog/haze/rain/vignette, frozen under reduced motion/headless, neutral
-  era-token fallback; no separate backdrop scene/art). Aged parchment/map/
-  ruled/board/plaque field sheets, serif typography, ink buttons/stamps,
-  responsive layouts; no mercenary model cards/character previews on active
-  screens — typographic dossiers/plaques only, legacy preview components
-  unused. Headless + Forward+ 1920x1080/1600x900/1280x720 probes/screenshots/
-  contact sheets captured outside the repo under `lookdev-shots/p2_ui/v3`
-  (11 shots incl. Loading + 2 sheets); manual visual/interactive/accessibility
-  sign-off pending.
+  era-token fallback; no separate backdrop scene/art) with a real-game startup
+  fix (deferred capture-node attach + deferred `_ready` coroutine start +
+  cleanup/warnings so ready-time screen child setup no longer falls back on
+  `Parent node is busy`/null-tree errors). Aged parchment/map/ruled/board/
+  plaque field sheets, serif typography, ink buttons/stamps, responsive
+  layouts; active screens never instantiate old flat `MercenaryModelPreview`/
+  `MercenaryPortrait` widgets (legacy preview components remain unused). Copy
+  uses visible MERCENARIES/company terms while co-op Section Work/Coverage
+  remain. Headless + Forward+ 1920x1080/1600x900/1280x720 v4 probes/screenshots/
+  contact sheets captured outside the repo under `lookdev-shots/p2_ui/v4`
+  (16 shots incl. Loading + 2 sheets); manual visual/touch/focus/accessibility/
+  interactive sign-off pending.
 - **Phase 3** (trench runtime integration of Section Work + resolved kits),
   **Phase 4** (WW1 ENet session protocol v4 co-op replication/settlement/
   reconnect/smokes) and **Phase 5** (tuning/manual QA/next-era design/legacy
   cleanup/full multi-era tokenization) remain pending. Gates 1-5 are not signed
   off. Legacy `mission.tscn`/`legacy_ww2_*`/protocol v3 remain only for the
   current LAN path/net-smoke until Phase 4 replaces them.
-
 This supersedes older V1 WW2-era planning and the old `docs/V1_BACKLOG.md` /
 `docs/V1_AUDIT.md` prioritization for this phase while those documents remain
 historical gap/audit references. The binding product contract is
@@ -69,8 +81,8 @@ guidance/reload pass).
 |---|---|---|
 | Pure-Python deterministic rules/content/services/app model | Implemented and tested; pytest + branch coverage gate >= 95% over `game/src` | `game/src/{core,content,platform_services,net,app}`; Phase 2 removed deleted legacy roster/progression modules; `dev.py verify/coverage`; deterministic multiplayer harness |
 | Active content/data | **WW1 Somme/Ancre Sept 1916**: 10 weapons, 8 enemy archetypes, shared `ancre_trois_tilleuls`/`juniper_pocket` sector, 2 side-selectable orders, company traits/deeds/rules, kit patterns/ww1 manifest, v4 identity; transparent contracts (fee/optional/risk/intel) | Save schema 4 `janus-company-v1`; no levels/XP/classes/rarity/capacity/shared stash/gear shop/refresh/lock-in in active path |
-| Godot 4.8 client UI | **3-tab DEPLOY/SECTION/LAN shell** with v4 company state/UI: parchment operations board/ink-on-paper map/order rows, typographic Muster + roster selector, read-only kit preview/side toggle, single Deploy; typed Roster dossier/stamp/treat/gated retirement hold modal + ruled ledger/journal; Hiring free draft + persisted tiered notices with typed slips; dark Hall plaque wall + accessible records/fund; person-first Results debrief sheet; LAN signal board + typographic squad roster/Section Coverage; Boot/Loading/Profile/Settings/Onboarding updated | Phase 2 implemented/tested on branch pending merge; Forward+ 1920x1080/1600x900/1280x720 probes + contact sheets captured (temp `lookdev-shots/p2_ui/v3`); manual UI visual/accessibility/interactive sign-off pending |
-| Atmospheric UI visuals (no model cards) | Visual-first full-bleed WW1 Somme treatment built from the actual mission world: era-profile `map.backdrop` (`world_plates`) drives `WorldBackdropCapture` to load `WW1PocketWorld` terrain/strip/water/trench kit/overcast sky once in a hidden SubViewport, render per-mode camera/environment views into cached runtime plates, then free the world; `CommandBackdrop` cover-fits plates and `backdrop_grade.gdshader` adds only light grade/fog/haze/rain/embers/vignette/grain over real mission pixels (frozen under reduced motion/headless; neutral era-token fallback for eras without metadata). No separate backdrop scene/art; aged parchment/map/ruled/board/plaque 9-slice field sheets, serif display typography, ink buttons/stamps, responsive 1280x720 layouts; active screens never instantiate `MercenaryModelPreview`/`MercenaryPortrait` (typed dossiers/plaques only; legacy preview components remain unused) | `tests/unit/{company_ui_v4,ww1_ui_theme,ui_theme,era_profiles}_test.gd` (no-model-card/backdrop-metadata/fallback assertions), `ui_polish_test.gd`, `mercenary_model_preview_test.gd` (component only); Forward+ inspection at 3 resolutions; manual reference-GPU perf/accessibility/visual sign-off pending |
+| Godot 4.8 client UI | **Visible 3-tab DEPLOY/MERCENARIES/LAN shell** with v4 company state/UI: simplified one-focus-per-screen visual-first layout, high-resolution real LOD0 3D showrooms (`MercenaryShowroom3D`) as Boot/Deploy/Roster/Hiring/Hall/Results/LAN centerpieces + compact 3D bust entries, hover/focus summaries, click/keyboard-expanded dossiers and progressive disclosure (kit drawer, ledger modal, hiring free/notice mode toggle, Hall tabs, collapsed Section Coverage); real-game deferred-attach world-plate backdrop fix; MERCENARIES/company copy with co-op Section Work/Coverage kept | Phase 2 merged on main `8582e6e`; v4 UI feedback pass implemented/tested on branch `ww1/ui-mercenary-models` pending merge; Forward+ 1920x1080/1600x900/1280x720 v4 probes + contact sheets captured (temp `lookdev-shots/p2_ui/v4`, 16 shots/2 sheets); manual UI visual/touch/accessibility/interactive sign-off pending |
+| Atmospheric UI visuals + real 3D showrooms (no old flat cards) | Visual-first full-bleed WW1 Somme treatment built from the actual mission world: era-profile `map.backdrop` (`world_plates`) drives `WorldBackdropCapture` to load `WW1PocketWorld` terrain/strip/water/trench kit/overcast sky once in a hidden SubViewport, render per-mode camera/environment views into cached runtime plates, then free the world (deferred ready-safe capture/cleanup fix); `CommandBackdrop` cover-fits plates and `backdrop_grade.gdshader` adds only light grade/fog/haze/rain/embers/vignette/grain over real mission pixels (frozen under reduced motion/headless; neutral era-token fallback). No separate backdrop scene/art; aged parchment/map/ruled/board/plaque 9-slice field sheets, serif display typography, ink buttons/stamps, responsive 1280x720 layouts. `MercenaryShowroom3D` renders committed LOD0 soldier/rifle GLBs + poser guard/weary poses in transparent static on-change SubViewports (MSAA4x/FXAA/debanding/anisotropic/overcast lights/contact shadow, >=960 px hero target); active screens never instantiate old `MercenaryModelPreview`/`MercenaryPortrait` (legacy preview components remain unused) | `tests/unit/{company_ui_v4,ww1_ui_theme,ui_theme,era_profiles}_test.gd` (showroom/no-old-widget/deferred-backdrop/backdrop-metadata/fallback assertions), `ui_polish_test.gd`, `mercenary_model_preview_test.gd` (component only); Forward+ inspection at 3 resolutions; manual reference-GPU perf/accessibility/visual sign-off pending |
 | WW1 trench mission runtime + normal solo flow | Implemented & merged on main: lean solo `trench_mission.tscn/.gd` + player/enemy/FX/HUD/compass/guidance/rules; normal solo contract flow Deploy -> `GameState.start_mission` -> Loading -> generic `mission_flow` host -> `trench_mission` -> normalized `janus-mission-result-v1` -> v4 settlement -> Results; both missions/sides; probes/soaks green | `docs/lookdev/TRENCH_MISSION.md`; Phase 3 runtime integration of resolved kits/Section Work mechanics pending; no WW1 ENet co-op replication; legacy LAN path still uses legacy mission scene |
 | Compiled 256 m Juniper Trench pocket world | Implemented, deterministic rebuild, `WW1TerrainField`/`WW1PocketWorld`, 7 stations, Forward+ benches at 1080p within budgets | Look-dev/pocket evidence; external Gate 1 review + manual QA pending |
 | Multi-era seams | Foundations + mission flow/loading/result/side/copy/theme/UI v4 state wired; synthetic `test_1918_front` fixture/profile + panel prove zero WW1 hardcodes | Remaining: full shared UI palette/backdrop/map/StoryCopy/identity/audio tokenization, era selector/cross-era UX, flat WW1 data/assets move, legacy cleanup, static era-id guard (Phase 5) |
@@ -217,10 +229,10 @@ Owner candidate: **UI stream** (coordinate with Phase 0; depends on Phase 1).
 | Workstream | Scope |
 |---|---|
 | P2-A Shell & Deploy | 3-tab shell + header `LEDGER £n · SECTION x/3`; DEPLOY one board = order cards (risk/fee/optional/intel, era/time/side, no `???`/placeholder) + Muster roster cards + read-only resolved kit preview (pattern/kit tier/mod/capability chips/soft labels/side toggle); single Deploy action removing 3-step lock-in/Armory/equip/refresh; boot/profile/diagnostics copy |
-| P2-B Section roster/dossier/hiring | SECTION panes ROSTER (dossier, trait plain effects, flaw clarity, wounds/TREAT £15, Legend checklist/badges, kit loss risk, retire actions + hold-to-confirm retirement modal blocked deployed/eligibility reasons), HIRING (free Volunteer intake cards, tier notice table £40/£80/£140 with trait/flaw/mod/kit-odds/pattern choice, post notice once/cycle, persisted candidates, no refresh, roster-full/funds reasons), company ledger/journal summary |
+| P2-B Mercenaries roster/dossier/hiring | MERCENARIES panes ROSTER (Muster Roll compact busts + expanded dossier, trait plain effects, flaw clarity, wounds/TREAT £15, Legend checklist/badges, kit loss risk, retire actions + hold-to-confirm retirement modal blocked deployed/eligibility reasons, ledger modal) and HIRING (free/paid mode toggle: free Volunteer rows, tier notice table £40/£80/£140 with trait/flaw/mod/kit-odds/pattern choice, post notice once/cycle, persisted candidates, no refresh, roster-full/funds reasons), selected-candidate showroom/detail |
 | P2-C Hall/legacy | SECTION→HALL: 3D alcove static `UPDATE_ONCE` (up to 3 featured Legends using existing preview models in era/side uniform + look + keepsake), accessible structured cards/lists for Hall/Veterans/Roll of Honour/Legacy; Roll of Honour wall/list with "Fell before retirement"; Legacy cosmetic fixtures + Benevolent Fund certificate; era/token-driven labels/glyphs; text-density/accessibility |
 | P2-D Results/onboarding/lobby | Person-first Results/debrief (outcomes, wounds/scars, kit returned/lost, ledger lines, deeds/citations, Section Work credits, Legend-Elect notification, return/draft/treat prompts; no XP/level/spec); onboarding/Field Manual copy; LAN lobby cards + peer titles + Section Coverage strip; Settings/Profile v4 save metadata/hard-reset copy |
-| P2-E tests/probes | Rewrite/delete legacy UI tests (6 tabs/XP/rarity/class/spec/Armory/equip/refresh/lock-in); new headless UI tests for shell, dossier checklist, draft/notice rules display, retirement modal, Hall lists/alcove, Results person/Section Work/ledger, text-density/accessibility/focus/static preview; Forward+ 1600x900 + 1920x1080 probes under temp `lookdev-shots` (Boot/Deploy/Section Roster/Hiring/Hall/Results/LAN/Retirement modal) with synthetic-era render test |
+| P2-E tests/probes | Rewrite/delete legacy UI tests (6 tabs/XP/rarity/class/spec/Armory/equip/refresh/lock-in); headless UI tests for shell/showrooms/progressive disclosure/dossier checklist/draft-notice rules/mode toggles/retirement modal/Hall tabs/Results/LAN coverage/text-density/accessibility/focus; Forward+ 1920x1080/1600x900/1280x720 v4 probes under temp `lookdev-shots/p2_ui/v4` (Boot/Deploy/Drawer/Hiring free+notice/Roster/Retirement/Hall/Roll/Legacy/Results/Loading/LAN/Coverage/synthetic) with synthetic-era render test and ready()-timing backdrop regression |
 
 **Exit criteria:** no active UI references to levels/XP/rarity/class/class
 capacity/Armory/equip/refresh/6-tab/lock-in chain; 3-tab flow works headless
@@ -316,7 +328,7 @@ funding/art plan). Gates 1–5 status explicitly recorded per
 | Animation/runtime fixes | Ladder/reload clips + hooks | 0 | 0 movement |
 | Rules/company | `core/mercenary.py`, `company.py`, `recruitment.py`, `deeds.py`, save v4, catalogs traits/deeds/company_rules, identity update, GDScript company/deeds/save parity | 1A, 5 | 1B, Phase 0 |
 | Kit/Section Work rules | `core/kit_patterns.py`, `section_work.py`, `kit_patterns.json`, `kit_ww1.json`, mission/sector scaling/crew-task/field-store schema, validators, GDScript kit/section parity | 1B, 5 | 1A, Phase 0 |
-| UI shell/UX | 3-tab hub/DEPLOY/SECTION/Hall/results/lobby copy, previews/probes/tests | 2, 5 | Phase 0 shift fixed; after Phase 1 schema |
+| UI shell/UX | visible 3-tab hub/DEPLOY/MERCENARIES/Hall/results/lobby copy, high-res showrooms/progressive disclosure/probes/tests | 2, 5 | Phase 0 shift fixed; after Phase 1 schema |
 | Runtime/gameplay integration | `trench_mission`/`mission_flow` resolved kit/revive/relief/crew tasks/deeds/scaling | 3, 5 | Phase 1/2 prep; after Phase 0 + Phase 1/2 APIs |
 | Network/co-op | protocol v4, snapshots/RPCs, per-peer settlement, reconnect, ENet smokes | 4, 5 | after Phase 3 |
 | QA/tuning/docs/art | playtests, manual QA, truth docs, release, future era art/design | 5 | late phases |

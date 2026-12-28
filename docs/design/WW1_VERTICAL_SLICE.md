@@ -49,7 +49,7 @@ pending.
   uses a 256 x 320 m depth envelope (z in [-160, 160], sector-aligned node
   coordinates) so both rear support areas and the farm/mill landmarks fit
   inside the playable boundary; see `docs/lookdev/POCKET_WORLD.md`.
-- **Framing:** keep **Janus Company** as a contracted specialist section
+- **Framing:** keep **Janus Company** as a contracted specialist company
   attached to divisional staff, so roster/orders/XP/permadeath carry over.
 - **Movement/feel:** heavy simulation movement — slower stamina-limited
   movement with a 180 stamina sprint budget (9/s drain, 18/s recovery, 1.0 s
@@ -247,7 +247,7 @@ Lab.
 | # | Decision | Chosen (2026-12-27) |
 |---|---|---|
 | 1 | Faction/setting, side reuse & battle name | British/Commonwealth anchor, fictionalized Ancre sector Sept 1916; **shared map/pocket reusable from either side — contracts accepted from British or German side**; both sides need player kit/side-parameterized missions |
-| 2 | Janus framing | Contracted specialist section attached to divisional staff |
+| 2 | Janus framing | Contracted specialist company attached to divisional staff |
 | 3 | Visual bar & art pipeline | Grounded realistic PBR (Battlefield 1/Verdun-class in-engine fidelity); in-house Blender 4.2 LTS + MPFB2 + CC0 pipeline first, `$0`; no paid packs unless Gate 1 fails and a later purchase is approved |
 | 4 | Existing save policy | **Hard reset local profiles** on WW1 activation: fresh v3 profile; no WW2 XP/roster/identity carried over |
 | 5 | Movement verbs | **Heavy simulation movement:** stamina-limited walk/sprint (sprint disabled while aiming/crouched), slower weapon handling/ADS, contextual vault/ladder/climb/mantle, grounded jump enabled by 2026-12-28 playtest revision (~0.98 m apex, low obstacles only; supersedes no-jump) |
