@@ -48,26 +48,36 @@
       "id": "chalk_clay",
       "role": "hero",
       "slot": 1,
-      "label": "Chalk / limestone clay wall",
-      "provider": "ambientCG",
-      "provider_id": "Rock023",
-      "source_page": "https://ambientcg.com/view?id=Rock023",
+      "label": "Churned clay / wet earth wall",
+      "provider": "Poly Haven",
+      "provider_id": "excavated_soil_wall",
+      "source_page": "https://polyhaven.com/a/excavated_soil_wall",
       "license": "CC0-1.0",
-      "source_resolution": "2K",
-      "acg_zip": "https://ambientcg.com/get?file=Rock023_2K-JPG.zip",
-      "acg_members": {
-        "albedo": "Rock023_2K-JPG_Color.jpg",
-        "normal": "Rock023_2K-JPG_NormalGL.jpg",
-        "roughness": "Rock023_2K-JPG_Roughness.jpg",
-        "ao": "Rock023_2K-JPG_AmbientOcclusion.jpg",
-        "height": "Rock023_2K-JPG_Displacement.jpg"
+      "source_resolution": "2k",
+      "polyhaven_maps": {
+        "albedo": [
+          "Diffuse",
+          "jpg"
+        ],
+        "normal": [
+          "nor_gl",
+          "jpg"
+        ],
+        "arm": [
+          "arm",
+          "jpg"
+        ],
+        "height": [
+          "Displacement",
+          "jpg"
+        ]
       },
       "pack_tint": [
-        1.05,
-        1.02,
-        0.95
+        0.86,
+        0.82,
+        0.78
       ],
-      "pack_desaturate": 0.15
+      "pack_desaturate": 0.1
     },
     {
       "id": "broken_earth",

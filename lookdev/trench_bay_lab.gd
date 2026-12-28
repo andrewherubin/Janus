@@ -341,7 +341,7 @@ func _build_terrain() -> void:
 	_terrain_mat.shader = load(SHADER_TERRAIN) as Shader
 	_terrain_mat.set_shader_parameter("splat_hero", _load_raw_texture(TERRAIN_DIR + "terrain_patch_128m.splat_hero.bin", 512, true))
 	_terrain_mat.set_shader_parameter("splat_extra", _load_raw_texture(TERRAIN_DIR + "terrain_patch_128m.splat_extra.bin", 512, true))
-	_terrain_mat.set_shader_parameter("noise_lut", _load_raw_texture(TERRAIN_DIR + "terrain_patch_128m.noise.bin", 256, true))
+	_terrain_mat.set_shader_parameter("noise_lut", _load_raw_texture(TERRAIN_DIR + "terrain_patch_128m.noise.bin", 512, true))
 	_terrain_mat.set_shader_parameter("hero_albedo", _load_png_texture(TERRAIN_DIR + "hero_albedo_rough.png", true))
 	_terrain_mat.set_shader_parameter("hero_normal", _load_png_texture(TERRAIN_DIR + "hero_normal_height_ao.png", true))
 	_terrain_mat.set_shader_parameter("sec_albedo", _load_png_texture(TERRAIN_DIR + "sec_albedo_rough.png", true))

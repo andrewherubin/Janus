@@ -9,9 +9,9 @@ from SEED; no third-party packages are required.
 Outputs (to --out, default game/assets/ww1/terrain):
   terrain_patch_128m.height16.bin  257x257 little-endian uint16 heights
   terrain_patch_128m.meta.json     bounds, water bodies, trench metrics
-  terrain_patch_128m.splat_hero.bin 512x512 RGBA8 [mud, chalk, earth, wetness]
+  terrain_patch_128m.splat_hero.bin 512x512 RGBA8 [mud, clay, earth, wetness]
   terrain_patch_128m.splat_extra.bin 512x512 RGBA8 [scorch, gravel, rubble, subsoil]
-  terrain_patch_128m.noise.bin     256x256 RGBA8 tileable macro/detail noise LUT
+  terrain_patch_128m.noise.bin     512x512 RGBA8 tileable detail normal/breakup wet LUT
   terrain_patch_128m.mesh.bin      heightfield render mesh (pos/normal/color/idx)
   terrain_patch_128m.strip.bin     corridor strip mesh along the trench corridor
   terrain_patch_128m.water.bin     separate depth-faded water/puddle mesh
@@ -35,7 +35,7 @@ HALF = PATCH_SIZE * 0.5
 CELL = 0.5
 N = int(PATCH_SIZE / CELL) + 1
 SPLAT_RES = 512
-NOISE_RES = 256
+NOISE_RES = 512
 MIN_H = -4.0
 MAX_H = 6.0
 MESH_MAGIC = b"JTM1"
@@ -326,11 +326,11 @@ def build_craters() -> Tuple[List[Crater], List[Crater]]:
         fill = 0.45 if (depth > 0.30 and _hash2(len(shell_holes), 14, SEED) > 0.72 and abs(z - 15.0) < 22.0) else 0.0
         scorch = 0.55 if _hash2(len(shell_holes), 15, SEED) > 0.62 else 0.0
         shell_holes.append(Crater(x, z, radius, depth, rim, fill, scorch, 0.35, ph, hero=False))
-    # pick a subset of shell holes for water (keep 4 small pools)
+    # pick a subset of shell holes for water (keep 8 small puddles)
     water_small = 0
     for c in shell_holes:
         if c.fill > 0.0:
-            if water_small < 5:
+            if water_small < 8:
                 water_small += 1
             else:
                 c.fill = 0.0
@@ -468,7 +468,7 @@ def _comm_profile(d: float, scale: float) -> Tuple[float, float]:
 def _edge_wobble(x: float, z: float, seed: int) -> float:
     n = value_noise(x * 0.30 + 3.1, z * 0.30 - 1.7, seed) - 0.5
     n += 0.30 * (value_noise(x * 0.78 - 2.3, z * 0.78 + 4.1, seed + 7) - 0.5)
-    return n * 0.22
+    return n * 0.27
 
 
 def trench_eval(x: float, z: float) -> Dict[str, float]:
@@ -516,6 +516,21 @@ CRATERS: List[Crater] = []
 SHELL_HOLES: List[Crater] = []
 
 
+def _crater_shape(theta: float, c: "Crater") -> float:
+    return (
+        1.0
+        + 0.12 * math.sin(3.0 * theta + c.phase[0])
+        + 0.07 * math.sin(5.0 * theta + c.phase[1])
+        + 0.045 * math.sin(2.0 * theta + c.phase[2])
+        + 0.030 * math.sin(7.0 * theta + 1.7 * c.phase[0])
+        + 0.020 * math.sin(11.0 * theta + 1.3 * c.phase[1])
+    )
+
+
+def _crater_rim_angle(theta: float, c: "Crater") -> float:
+    return 0.80 + 0.24 * math.sin(2.0 * theta + c.phase[1]) + 0.16 * math.sin(4.0 * theta + c.phase[2]) + 0.12 * math.sin(9.0 * theta + c.phase[0])
+
+
 def crater_delta(x: float, z: float, c: Crater) -> float:
     dx = x - c.cx
     dz = z - c.cz
@@ -524,18 +539,20 @@ def crater_delta(x: float, z: float, c: Crater) -> float:
     if rr > limit:
         return 0.0
     theta = math.atan2(dz, dx)
-    shape = 1.0 + 0.11 * math.sin(3.0 * theta + c.phase[0]) + 0.065 * math.sin(5.0 * theta + c.phase[1]) + 0.045 * math.sin(2.0 * theta + c.phase[2])
+    shape = _crater_shape(theta, c)
     re = rr / (c.radius * shape)
     out = 0.0
     if re < 1.0:
         out -= c.depth * (1.0 - re * re) ** 1.25
     if 0.80 < re < 1.34:
         rim_t = (re - 0.80) / 0.54
-        out += c.rim * math.sin(math.pi * rim_t)
+        out += c.rim * _crater_rim_angle(theta, c) * math.sin(math.pi * rim_t)
     if 1.30 < re < 2.65:
         ap = 1.0 - (re - 1.30) / 1.35
         out += 0.30 * c.rim * ap * ap
-        out += 0.07 * c.rim * ap * math.sin(theta * 7.0 + c.phase[1] + rr * 1.7)
+        out += 0.08 * c.rim * ap * math.sin(theta * 7.0 + c.phase[1] + rr * 1.7 + 0.5 * math.sin(theta * 3.0 + c.phase[0]))
+        gully = max(0.0, math.sin(theta * 9.0 + c.phase[2] + rr * 0.85))
+        out -= 0.10 * c.rim * ap * gully * gully * gully
     return out
 
 
@@ -575,7 +592,8 @@ def height_at(x: float, z: float) -> float:
         if wall_w > 0.0:
             # fade wall clumping to zero at the rim and at the floor joint
             edge_fade = smoothstep(0.0, 0.50, -cut) * smoothstep(0.0, 0.30, cut + wall_depth)
-            h += wall_w * edge_fade * (0.055 * fbm(x * 2.6, z * 2.6, 2, SEED + 79) + 0.050 * fbm(x * 0.85, z * 0.85, 2, SEED + 81))
+            clump = 0.060 * fbm(x * 2.5, z * 2.5, 2, SEED + 79) + 0.052 * fbm(x * 0.85, z * 0.85, 2, SEED + 81)
+            h += wall_w * edge_fade * clump
     else:
         noise_mul = 0.80 + 0.30 * value_noise(x * 0.55, z * 0.55, SEED + 41) + 0.24 * fbm(x * 1.15, z * 1.15, 3, SEED + 43)
         h += tr["spoil"] * noise_mul
@@ -754,7 +772,7 @@ def build_splat(heights_quantized_field: Sequence[float], slopes: Sequence[float
                 if rr > reach:
                     continue
                 theta = math.atan2(dz, dx)
-                shape = 1.0 + 0.11 * math.sin(3.0 * theta + c.phase[0]) + 0.065 * math.sin(5.0 * theta + c.phase[1]) + 0.045 * math.sin(2.0 * theta + c.phase[2])
+                shape = _crater_shape(theta, c)
                 re = rr / (c.radius * shape)
                 idx = pz * res + px
                 if re < 1.05:
@@ -762,7 +780,8 @@ def build_splat(heights_quantized_field: Sequence[float], slopes: Sequence[float
                     if b > bowl[idx]:
                         bowl[idx] = b
                 if 0.70 < re < 1.36:
-                    rv = math.sin(math.pi * clamp((re - 0.70) / 0.66, 0.0, 1.0))
+                    rim_ang = clamp(0.68 + 0.32 * _crater_rim_angle(theta, c), 0.35, 1.25)
+                    rv = math.sin(math.pi * clamp((re - 0.70) / 0.66, 0.0, 1.0)) * rim_ang
                     rim[idx] = max(rim[idx], rv)
                     if c.chalk > 0.0:
                         chalk[idx] = max(chalk[idx], rv * c.chalk)
@@ -811,14 +830,14 @@ def build_splat(heights_quantized_field: Sequence[float], slopes: Sequence[float
             nml = smoothstep(2.3, 8.5, z + (ncomp - 0.5) * 4.0)
             rear = smoothstep(-7.0, -19.0, z + (ncomp - 0.5) * 5.0)
             rear_patch = smoothstep(0.60, 0.80, n1 * 0.55 + n2 * 0.45) * (1.0 - nml)
-            earth_bg = 0.10 + 0.15 * rear + rear_patch * 0.55 + nml * (0.46 + 0.22 * n2) + a_ * 0.58 + r_ * 0.50 + ch * 0.22
-            mud_bg = 0.04 + rear_patch * 0.25 + nml * (0.24 + 0.26 * n3) + b * 0.78 + a_ * 0.10 + sl * 0.08
-            chalk_bg = 0.02 + ch * 0.32 + r_ * 0.10 + a_ * 0.06 + sl * 0.54
-            # Sparse, patchy residual weeds only: mostly rear ground, little in NML
+            earth_bg = 0.10 + 0.15 * rear + rear_patch * 0.55 + nml * (0.42 + 0.22 * n2) + a_ * 0.58 + r_ * 0.46 + ch * 0.20 + sl * 0.18
+            mud_bg = 0.05 + rear_patch * 0.25 + nml * (0.26 + 0.26 * n3) + b * 0.80 + a_ * 0.12 + sl * 0.22
+            chalk_bg = 0.02 + ch * 0.26 + r_ * 0.07 + a_ * 0.05 + sl * 0.10
+            # Sparse, patchy flattened dead grass / stubble: mostly rear ground, little in NML
             patch = smoothstep(0.40, 0.68, ncomp * 0.70 + n4 * 0.30)
             away = smoothstep(-7.0, -21.0, z)
             grass_bg = (1.0 - nml) * (0.06 + 0.58 * away) * (0.20 + 0.80 * patch)
-            grass_bg += nml * 0.14 * smoothstep(0.62, 0.84, n2 * 0.6 + n4 * 0.4)
+            grass_bg += nml * 0.16 * smoothstep(0.58, 0.82, n2 * 0.6 + n4 * 0.4)
             grass_bg *= 0.55 + 0.45 * n3
             grass_bg = max(0.0, grass_bg - 0.30 * a_ - 0.35 * b)
 
@@ -831,24 +850,24 @@ def build_splat(heights_quantized_field: Sequence[float], slopes: Sequence[float
                 tw = 1.0 - smoothstep(2.35, 3.0, tr["dist_main"])
                 if d_m < BAY_TOP_REAR:
                     # parados mound
-                    tmud, tchalk, tearth, tgrass = 0.24, 0.12, 0.50, 0.14
+                    tmud, tchalk, tearth, tgrass = 0.30, 0.12, 0.46, 0.12
                 elif d_m < BAY_FLOOR_REAR:
-                    # rear wall (rising from floor)
+                    # rear wall (rising from floor): wet churned mud/clay, less pale chalk
                     wall_frac = (d_m - BAY_TOP_REAR) / (BAY_FLOOR_REAR - BAY_TOP_REAR)
-                    tmud, tchalk, tearth, tgrass = lerp(0.30, 0.72, wall_frac), lerp(0.46, 0.14, wall_frac), 0.24, 0.0
+                    tmud, tchalk, tearth, tgrass = lerp(0.44, 0.78, wall_frac), lerp(0.34, 0.14, wall_frac), lerp(0.30, 0.20, wall_frac), 0.0
                 elif d_m <= BAY_FLOOR_FRONT:
-                    tmud, tchalk, tearth, tgrass = 0.82, 0.10, 0.08, 0.0
+                    tmud, tchalk, tearth, tgrass = 0.86, 0.07, 0.07, 0.0
                 elif d_m <= BAY_STEP_FRONT_EDGE:
-                    tmud, tchalk, tearth, tgrass = 0.42, 0.22, 0.36, 0.0
+                    tmud, tchalk, tearth, tgrass = 0.50, 0.16, 0.34, 0.0
                 elif d_m <= BAY_TOP_FRONT:
                     rfrac = (d_m - BAY_STEP_FRONT_EDGE) / (BAY_TOP_FRONT - BAY_STEP_FRONT_EDGE)
-                    tmud, tchalk, tearth, tgrass = lerp(0.42, 0.28, rfrac), lerp(0.22, 0.48, rfrac), 0.26, 0.0
+                    tmud, tchalk, tearth, tgrass = lerp(0.62, 0.38, rfrac), lerp(0.20, 0.36, rfrac), lerp(0.28, 0.24, rfrac), 0.0
                 else:
-                    # parapet mound: dug earth with chalky spoil patches, little grass
+                    # parapet mound: dug earth with clayey spoil patches, little grass
                     pfresh = smoothstep(0.42, 0.80, n2 + 0.25 * n3)
-                    tmud = 0.24 - 0.06 * pfresh
-                    tchalk = 0.13 + 0.17 * pfresh + 0.06 * sl
-                    tearth = 0.60 - 0.12 * pfresh
+                    tmud = 0.30 - 0.06 * pfresh
+                    tchalk = 0.11 + 0.12 * pfresh + 0.04 * sl
+                    tearth = 0.58 - 0.10 * pfresh
                     tgrass = 0.02 + 0.05 * (1.0 - pfresh) * smoothstep(2.0, 2.7, d_m)
             if in_comm:
                 tw_c = 1.0 - smoothstep(1.65, 2.2, tr["dist_comm"])
@@ -856,12 +875,12 @@ def build_splat(heights_quantized_field: Sequence[float], slopes: Sequence[float
                     tw = tw_c
                     ad = abs(d_c)
                     if ad <= COMM_FLOOR_HALF + 0.02:
-                        tmud, tchalk, tearth, tgrass = 0.84, 0.08, 0.08, 0.0
+                        tmud, tchalk, tearth, tgrass = 0.86, 0.07, 0.07, 0.0
                     elif ad <= COMM_TOP:
                         rfrac = (ad - COMM_FLOOR_HALF) / (COMM_TOP - COMM_FLOOR_HALF)
-                        tmud, tchalk, tearth, tgrass = lerp(0.34, 0.74, rfrac), lerp(0.46, 0.14, rfrac), 0.20, 0.0
+                        tmud, tchalk, tearth, tgrass = lerp(0.66, 0.40, rfrac), lerp(0.18, 0.34, rfrac), lerp(0.26, 0.24, rfrac), 0.0
                     else:
-                        tmud, tchalk, tearth, tgrass = 0.24, 0.14, 0.50, 0.12
+                        tmud, tchalk, tearth, tgrass = 0.30, 0.12, 0.46, 0.12
             if tw > 0.0:
                 earth_bg = lerp(earth_bg, tearth, tw)
                 mud_bg = lerp(mud_bg, tmud, tw)
@@ -899,9 +918,12 @@ def build_splat(heights_quantized_field: Sequence[float], slopes: Sequence[float
                 lz = (-(x - rx) * sa + (z - rz) * ca) / rh
                 q = math.sqrt(lx * lx + lz * lz) + (n4 - 0.5) * 0.45
                 rubble_raw = max(rubble_raw, 1.0 - smoothstep(0.55, 1.05, q))
-            subsoil_raw = clamp(sl * 0.55 + ch * 0.35 * (0.5 + 0.5 * n2) + (a_ * 0.30 if n1 > 0.45 else 0.0), 0.0, 0.85)
+            # sparse gravel/pebble scatter on crater rims and ejecta aprons
+            rim_scatter = (r_ * 0.72 + a_ * 0.40) * smoothstep(0.52, 0.84, n4 * 0.55 + n3 * 0.45)
+            gravel_raw = max(gravel_raw, rim_scatter * 0.62)
+            subsoil_raw = clamp(sl * 0.24 + ch * 0.28 * (0.5 + 0.5 * n2) + (a_ * 0.26 if n1 > 0.45 else 0.0), 0.0, 0.85)
             subsoil_raw *= 0.55 + 0.45 * n2
-            scorch_raw = clamp(sk * 0.82 + (0.42 * smoothstep(0.62, 0.82, n1) * smoothstep(0.35, 0.75, nml) if b > 0.05 or a_ > 0.2 else 0.0), 0.0, 0.85)
+            scorch_raw = clamp(sk * 0.80 + (0.40 * smoothstep(0.62, 0.82, n1) * smoothstep(0.35, 0.75, nml) if b > 0.05 or a_ > 0.2 else 0.0), 0.0, 0.85)
             if cut < -0.1:
                 scorch_raw *= 0.25
             gravel_raw = clamp(gravel_raw * 0.82, 0.0, 0.85)
@@ -916,10 +938,10 @@ def build_splat(heights_quantized_field: Sequence[float], slopes: Sequence[float
                 scorch_raw *= k
 
             # --- wetness ---
-            wet = 0.14 + 0.20 * n3 + 0.26 * nml * (mud_w + 0.4 * earth_w)
+            wet = 0.15 + 0.20 * n3 + 0.28 * nml * (mud_w + 0.4 * earth_w)
             if tw > 0.0:
-                wet = lerp(wet, 0.30 + 0.55 * mud_w + 0.20 * n3, tw)
-            wet += 0.55 * b
+                wet = lerp(wet, 0.34 + 0.52 * mud_w + 0.20 * n3, tw)
+            wet += 0.60 * b
             wet += 0.45 * sl * 0.4
             near_water = 0.0
             for wb in water_bodies:
@@ -931,9 +953,16 @@ def build_splat(heights_quantized_field: Sequence[float], slopes: Sequence[float
                     q = math.hypot((x - wb["cx"]) / (SUMP_RU + 0.45), (z - wb["cz"]) / (SUMP_RV + 0.35))
                     if q < 1.0:
                         near_water = max(near_water, 1.0 - smoothstep(0.55, 1.0, q))
-            wet += 0.50 * near_water
+            wet += 0.52 * near_water
             if cut < 0.0 and tw > 0.35:
-                wet = max(wet, 0.78)
+                on_floor = (
+                    (tr["cut_m"] < 0.0 and BAY_FLOOR_REAR - 0.12 <= d_m <= BAY_STEP_FRONT_EDGE + 0.12)
+                    or (tr["cut_c"] < 0.0 and abs(d_c) <= COMM_FLOOR_HALF + 0.08)
+                )
+                if on_floor:
+                    wet = max(wet, 0.86)
+                else:
+                    wet = max(wet, 0.50 + 0.22 * n3 + 0.06 * n4)
             wet = clamp(wet, 0.0, 1.0)
 
             o = idx * 4
@@ -975,25 +1004,53 @@ def sample_slope(field: Sequence[float], x: float, z: float) -> float:
 
 
 # ---------------------------------------------------------------------------
-# Noise LUT (256x256 RGBA8 tileable)
+# Noise LUT (512x512 RGBA8 tileable detail normal + breakup + wet mask)
 # ---------------------------------------------------------------------------
 
 def build_noise_lut() -> bytearray:
+    """256x256 tileable detail LUT: RG = tangent-space detail normal XY (OpenGL,
+    +Y = up in image), B = micro albedo/crack breakup, A = wet/roughness mask."""
     res = NOISE_RES
-    out = bytearray(res * res * 4)
+    count = res * res
+    nrm_gain = 9.0
+
+    def _stretch(values: List[float]) -> List[float]:
+        lo = min(values)
+        hi = max(values)
+        span = max(hi - lo, 1e-6)
+        return [(v - lo) / span for v in values]
+
+    height = [0.0] * count
+    brk = [0.0] * count
+    wetmask = [0.0] * count
     for j in range(res):
         v = j / res
         for i in range(res):
             u = i / res
-            r = tile_fbm(u, v, 3, 3, SEED + 301)
-            g = tile_fbm(u + 0.31, v + 0.17, 7, 4, SEED + 302)
-            b = tile_fbm(u + 0.63, v + 0.49, 13, 4, SEED + 303)
-            a = tile_fbm(u + 0.11, v + 0.77, 31, 3, SEED + 304)
+            o = j * res + i
+            height[o] = tile_fbm(u, v, 18, 3, SEED + 301)
+            brk[o] = tile_fbm(u + 0.13, v + 0.37, 24, 3, SEED + 302)
+            wetmask[o] = tile_fbm(u + 0.51, v + 0.23, 11, 3, SEED + 303)
+    height = _stretch(height)
+    brk = _stretch(brk)
+    wetmask = _stretch(wetmask)
+    out = bytearray(count * 4)
+    for j in range(res):
+        jm = (j - 1) % res
+        jp = (j + 1) % res
+        for i in range(res):
+            im = (i - 1) % res
+            ip = (i + 1) % res
+            dhdi = (height[j * res + ip] - height[j * res + im]) * 0.5
+            dhdj = (height[jp * res + i] - height[jm * res + i]) * 0.5
+            nx = -dhdi * nrm_gain
+            ny = dhdj * nrm_gain
+            inv = 1.0 / math.sqrt(nx * nx + ny * ny + 1.0)
             o = (j * res + i) * 4
-            out[o] = int(clamp(round(r * 255.0), 0, 255))
-            out[o + 1] = int(clamp(round(g * 255.0), 0, 255))
-            out[o + 2] = int(clamp(round(b * 255.0), 0, 255))
-            out[o + 3] = int(clamp(round(a * 255.0), 0, 255))
+            out[o] = int(clamp(round((nx * inv * 0.5 + 0.5) * 255.0), 0, 255))
+            out[o + 1] = int(clamp(round((ny * inv * 0.5 + 0.5) * 255.0), 0, 255))
+            out[o + 2] = int(clamp(round(brk[j * res + i] * 255.0), 0, 255))
+            out[o + 3] = int(clamp(round(wetmask[j * res + i] * 255.0), 0, 255))
     return out
 
 
@@ -1185,12 +1242,36 @@ def build_shadow_proxy(heights_q: Sequence[float], normals: Sequence[Tuple[float
     return _pack_mesh(vertices, nrm, colors, indices), {"shadow_proxy_verts": len(vertices), "shadow_proxy_tris": len(indices) // 3}
 
 
-def build_strip_mesh(ao_grid: Sequence[float], height_field: Sequence[float]) -> Tuple[bytes, Dict[str, float]]:
+def _normalize3(v: Tuple[float, float, float]) -> Tuple[float, float, float]:
+    inv = 1.0 / math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+    return v[0] * inv, v[1] * inv, v[2] * inv
+
+
+def sample_normal_bilinear(field: Sequence[Tuple[float, float, float]], x: float, z: float) -> Tuple[float, float, float]:
+    fx = (x + HALF) / CELL
+    fz = (z + HALF) / CELL
+    ix = max(0, min(N - 2, int(math.floor(fx))))
+    iz = max(0, min(N - 2, int(math.floor(fz))))
+    tx = clamp(fx - ix, 0.0, 1.0)
+    tz = clamp(fz - iz, 0.0, 1.0)
+    n00 = field[iz * N + ix]
+    n10 = field[iz * N + ix + 1]
+    n01 = field[(iz + 1) * N + ix]
+    n11 = field[(iz + 1) * N + ix + 1]
+    out = (
+        lerp(lerp(n00[0], n10[0], tx), lerp(n01[0], n11[0], tx), tz),
+        lerp(lerp(n00[1], n10[1], tx), lerp(n01[1], n11[1], tx), tz),
+        lerp(lerp(n00[2], n10[2], tx), lerp(n01[2], n11[2], tx), tz),
+    )
+    return _normalize3(out)
+
+
+def build_strip_mesh(ao_grid: Sequence[float], height_field: Sequence[float], normals_field: Sequence[Tuple[float, float, float]]) -> Tuple[bytes, Dict[str, float]]:
     """Smooth 0.25 m corridor strip mesh sampled from the analytic carve.
 
-    Normals come from central differences of the strip's own height grid so
-    shading matches the sampled geometry (no analytic-derivative aliasing along
-    the rounded trench shoulders).
+    Normals come from central differences of the strip's own height grid inside
+    the corridor and blend to the terrain heightfield normals at the outer
+    boundary so shading matches the terrain mesh seamlessly (no lip/halo seam).
     """
     res = 0.25
     xmin, xmax = -19.0, 16.0
@@ -1198,6 +1279,8 @@ def build_strip_mesh(ao_grid: Sequence[float], height_field: Sequence[float]) ->
     nx = int(round((xmax - xmin) / res)) + 1
     nz = int(round((zmax - zmin) / res)) + 1
     inside = [[False] * nx for _ in range(nz)]
+    corr_d = [[0.0] * nx for _ in range(nz)]
+    blend_t = [[0.0] * nx for _ in range(nz)]
     heights = [[0.0] * nx for _ in range(nz)]
     for jz in range(nz):
         z = zmin + jz * res
@@ -1205,13 +1288,16 @@ def build_strip_mesh(ao_grid: Sequence[float], height_field: Sequence[float]) ->
             x = xmin + ix * res
             ok, d_corr = _in_corridor(x, z)
             inside[jz][ix] = ok
+            corr_d[jz][ix] = d_corr
             # Blend from the exact terrain-mesh triangle height at the corridor boundary
             # (seamless join, no lip/skirt fence) to the smooth analytic carve inside.
             h_tri = sample_triangle_height(height_field, clamp(x, -HALF, HALF), clamp(z, -HALF, HALF))
-            y_an = height_at(x, z) + 0.032
+            y_an = height_at(x, z) + 0.030
             t = smoothstep(STRIP_LIMIT, 2.55, d_corr)
-            y = lerp(h_tri, y_an, t)
-            heights[jz][ix] = max(y, h_tri + 0.006)
+            blend_t[jz][ix] = t
+            # Taper the lift to ~1.5 mm at the outer edge so the strip tucks under the
+            # terrain mesh around its whole rim (no 6 mm lip highlight).
+            heights[jz][ix] = lerp(h_tri, y_an, t) + 0.0015 * (1.0 - t)
     cell_on = [[False] * (nx - 1) for _ in range(nz - 1)]
     for jz in range(nz - 1):
         for ix in range(nx - 1):
@@ -1240,9 +1326,19 @@ def build_strip_mesh(ao_grid: Sequence[float], height_field: Sequence[float]) ->
             dz = (heights[jp][ix] - heights[jm][ix]) / ((jp - jm) * res)
             nnx, nny, nnz = -dx, 1.0, -dz
             inv = 1.0 / math.sqrt(nnx * nnx + nny * nny + nnz * nnz)
+            strip_n = (nnx * inv, nny * inv, nnz * inv)
+            t = blend_t[jz][ix]
+            nrm_out = strip_n
+            if t < 0.999:
+                terr_n = sample_normal_bilinear(normals_field, clamp(x, -HALF, HALF), clamp(z, -HALF, HALF))
+                nrm_out = _normalize3((
+                    lerp(terr_n[0], strip_n[0], t),
+                    lerp(terr_n[1], strip_n[1], t),
+                    lerp(terr_n[2], strip_n[2], t),
+                ))
             vmap[(ix, jz)] = len(vertices)
             vertices.append((x, heights[jz][ix], z))
-            normals.append((nnx * inv, nny * inv, nnz * inv))
+            normals.append(nrm_out)
             a = clamp(sample_bilinear(ao_grid, x, z) * 1.02, 0.0, 1.0)
             colors.append((a, 1.0, 1.0, 1.0))
     indices: List[int] = []
@@ -1260,11 +1356,17 @@ def build_strip_mesh(ao_grid: Sequence[float], height_field: Sequence[float]) ->
 
 
 def build_apron_mesh(heights_q: Sequence[float]) -> Tuple[bytes, Dict[str, float]]:
-    """Coarse distant apron (outside the 128 m patch) so the horizon is not a square edge."""
+    """Coarse distant apron outside the 128 m patch.
+
+    The apron keeps one 8 m cell ring tucked 0.45 m under the terrain mesh so
+    its coarse edge never leaves a sky sliver/gap along the patch boundary; the
+    overlap is continuous and blends out to rolling far terrain over 30 m.
+    """
     step = 8.0
     extent = 192.0
     m = int(round(2.0 * extent / step)) + 1
     half = 64.0
+    tuck = 0.45
 
     def coord(k: int) -> float:
         return -extent + k * step
@@ -1272,13 +1374,17 @@ def build_apron_mesh(heights_q: Sequence[float]) -> Tuple[bytes, Dict[str, float
     def apron_height(x: float, z: float) -> float:
         cx = clamp(x, -half, half)
         cz = clamp(z, -half, half)
-        edge = sample_bilinear(heights_q, cx, cz)
+        edge = sample_bilinear(heights_q, cx, cz) - tuck
         bd = max(abs(x) - half, abs(z) - half)
         if bd <= 0.0:
             return edge
         coarse = base_smooth(x, z) + 0.55 * micro_delta(x, z) + 1.7 * fbm(x * 0.021, z * 0.021, 3, SEED + 91)
         t = smoothstep(0.0, 30.0, bd)
-        return lerp(edge, coarse, t) - 0.05 * (1.0 - t)
+        return lerp(edge, coarse, t)
+
+    def cell_skipped(x0: float, x1: float, z0: float, z1: float) -> bool:
+        inner = half - step
+        return x0 >= -inner and x1 <= inner and z0 >= -inner and z1 <= inner
 
     grid: List[List[float]] = [[0.0] * m for _ in range(m)]
     for j in range(m):
@@ -1293,7 +1399,7 @@ def build_apron_mesh(heights_q: Sequence[float]) -> Tuple[bytes, Dict[str, float
         for i in range(m - 1):
             x0, x1 = coord(i), coord(i + 1)
             z0, z1 = coord(j), coord(j + 1)
-            if x0 >= -half and x1 <= half and z0 >= -half and z1 <= half:
+            if cell_skipped(x0, x1, z0, z1):
                 continue
             for (ii, jj) in ((i, j), (i + 1, j), (i, j + 1), (i + 1, j + 1)):
                 if (ii, jj) in vmap:
@@ -1315,7 +1421,7 @@ def build_apron_mesh(heights_q: Sequence[float]) -> Tuple[bytes, Dict[str, float
         for i in range(m - 1):
             x0, x1 = coord(i), coord(i + 1)
             z0, z1 = coord(j), coord(j + 1)
-            if x0 >= -half and x1 <= half and z0 >= -half and z1 <= half:
+            if cell_skipped(x0, x1, z0, z1):
                 continue
             v00 = vmap[(i, j)]
             v10 = vmap[(i + 1, j)]
@@ -1498,7 +1604,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     wv, wi, winfo = build_water_mesh(water_bodies, heights_q)
     t6 = time.time()
     terrain_mesh = build_terrain_mesh(heights_q, normals, ao)
-    strip_mesh, strip_info = build_strip_mesh(ao, heights_q)
+    strip_mesh, strip_info = build_strip_mesh(ao, heights_q, normals)
     apron_mesh, apron_info = build_apron_mesh(heights_q)
     shadow_mesh, shadow_info = build_shadow_proxy(heights_q, normals)
     t7 = time.time()
@@ -1532,11 +1638,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         "splat_res": SPLAT_RES,
         "splat_px_size_m": round(PATCH_SIZE / SPLAT_RES, 4),
         "splat_channels": {
-            "hero": ["mud", "chalk_clay", "broken_earth", "wetness"],
+            "hero": ["mud", "clay_chalk", "broken_earth", "wetness"],
             "extra": ["scorched_earth", "gravel_ballast", "brick_rubble", "clay_subsoil"],
-            "note": "residual_grass weight is max(0, 1 - mud - chalk - earth)",
+            "note": "residual_grass (flattened dead stubble) weight is max(0, 1 - mud - clay_chalk - broken_earth); hero slot 1 is Poly Haven excavated_soil_wall 2K churned clay wall",
         },
-        "noise_lut": {"res": NOISE_RES, "tile_world_m": 42.0},
+        "noise_lut": {"res": NOISE_RES, "layout": "RG detail normal XY, B micro breakup, A wet/rough mask", "detail_tile_m": 2.17},
         "trench": {
             "hero_bay_length_along_x_m": 27.5,
             "fire_bay_lengths_m": [5.1, 5.1, 4.5],

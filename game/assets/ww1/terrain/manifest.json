@@ -116,56 +116,49 @@
       "id": "chalk_clay",
       "role": "hero",
       "atlas_cell": 1,
-      "label": "Chalk / limestone clay wall",
-      "provider": "ambientCG",
-      "asset_id": "Rock023",
-      "source_page": "https://ambientcg.com/view?id=Rock023",
+      "label": "Churned clay / wet earth wall",
+      "provider": "Poly Haven",
+      "asset_id": "excavated_soil_wall",
+      "source_page": "https://polyhaven.com/a/excavated_soil_wall",
       "license": "CC0-1.0",
-      "source_resolution": "2K",
+      "source_resolution": "2k",
       "pack_tint": [
-        1.05,
-        1.02,
-        0.95
+        0.86,
+        0.82,
+        0.78
       ],
-      "pack_desaturate": 0.15,
+      "pack_desaturate": 0.1,
       "authors": [
-        "ambientCG (Lennart Demes)"
+        "Amal Kumar"
       ],
       "fetched_files": [
         {
           "role": "albedo",
-          "file": "Rock023_2K-JPG_Color.jpg",
-          "url": "https://ambientcg.com/get?file=Rock023_2K-JPG.zip#Rock023_2K-JPG_Color.jpg",
-          "bytes": 4678813,
-          "sha256": "f78614f42cf7cf151352f7385cfb1a16b2c129a443d56849828e4d561cbddfec"
+          "file": "excavated_soil_wall_diff_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/excavated_soil_wall/excavated_soil_wall_diff_2k.jpg",
+          "bytes": 2659985,
+          "sha256": "228effbe6848a4c95ac18030ea9a5de59a2fdd98f1ffb00ff16ac8e49920df9b"
         },
         {
           "role": "normal",
-          "file": "Rock023_2K-JPG_NormalGL.jpg",
-          "url": "https://ambientcg.com/get?file=Rock023_2K-JPG.zip#Rock023_2K-JPG_NormalGL.jpg",
-          "bytes": 7995733,
-          "sha256": "54c9133760f839edea31c5c7caaad5191320d9199cc4af4e400917c05bb23ad1"
+          "file": "excavated_soil_wall_nor_gl_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/excavated_soil_wall/excavated_soil_wall_nor_gl_2k.jpg",
+          "bytes": 4892651,
+          "sha256": "95aec73af2943290156d352044e8d1daff40b99512948232ab46096e6d37b56d"
         },
         {
-          "role": "roughness",
-          "file": "Rock023_2K-JPG_Roughness.jpg",
-          "url": "https://ambientcg.com/get?file=Rock023_2K-JPG.zip#Rock023_2K-JPG_Roughness.jpg",
-          "bytes": 2030794,
-          "sha256": "7e2f6fcac54171da55112087131f6a46174bf58cf7bd75cf2950dca27dad1bff"
-        },
-        {
-          "role": "ao",
-          "file": "Rock023_2K-JPG_AmbientOcclusion.jpg",
-          "url": "https://ambientcg.com/get?file=Rock023_2K-JPG.zip#Rock023_2K-JPG_AmbientOcclusion.jpg",
-          "bytes": 837457,
-          "sha256": "534eedda1a8c3652ea5f52bb0af89716ad3f11cf121e7dae8f1d2a1fc5ceacce"
+          "role": "arm",
+          "file": "excavated_soil_wall_arm_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/excavated_soil_wall/excavated_soil_wall_arm_2k.jpg",
+          "bytes": 3058402,
+          "sha256": "155d7c514946da3513bdb7f531c745bca1d658acdba223d155486b777faa5bb8"
         },
         {
           "role": "height",
-          "file": "Rock023_2K-JPG_Displacement.jpg",
-          "url": "https://ambientcg.com/get?file=Rock023_2K-JPG.zip#Rock023_2K-JPG_Displacement.jpg",
-          "bytes": 661207,
-          "sha256": "a5f79bff644088b926e9d1dde259cd3722efa1557f386efe292a7cd64c9126ee"
+          "file": "excavated_soil_wall_disp_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/excavated_soil_wall/excavated_soil_wall_disp_2k.jpg",
+          "bytes": 843223,
+          "sha256": "3884dd2b499c976fa425c6642864b5b7a621bf854e67cdcf375f6e9b66568b9a"
         }
       ]
     },
@@ -424,13 +417,13 @@
   "outputs": [
     {
       "file": "hero_albedo_rough.png",
-      "bytes": 11193667,
-      "sha256": "46b93c2c6c636c3833925871d0be35a619c4d7be28ab28c688bf93e8cb9b7f38"
+      "bytes": 10357158,
+      "sha256": "d385334304cb627b341174320889d2cba6479496417e679a89259d098ad0dca4"
     },
     {
       "file": "hero_normal_height_ao.png",
-      "bytes": 11143544,
-      "sha256": "34a939fd9c4cc5f60023180efccb7eccff1504fdadd25bda8e847b46f95f9df2"
+      "bytes": 11636052,
+      "sha256": "33000985cdf78501ad30a01c852f8a28fca28e7d3731ffde81fb37948ae40717"
     },
     {
       "file": "sec_albedo_rough.png",
@@ -444,58 +437,58 @@
     },
     {
       "file": "terrain_patch_128m.apron.bin",
-      "bytes": 136204,
-      "sha256": "af3dcb6785a151902537fb38c62c65f5df0444de046488dfd8c717cd84d17451"
+      "bytes": 139884,
+      "sha256": "8bfc934994311f04e80e40a22e76dc7d631da79ac66d271b9949f0d17fb0b0de"
     },
     {
       "file": "terrain_patch_128m.fixtures.json",
-      "bytes": 6166,
-      "sha256": "3d65ab84fb3bd67dc78f1b3478f78ce8f24812b79937d23a1d523b1c82a4679d"
+      "bytes": 6163,
+      "sha256": "dfe48ff50a261bf3b4b4fb0166236fab6d73835fb98fe88c4925d56381914169"
     },
     {
       "file": "terrain_patch_128m.height16.bin",
       "bytes": 132098,
-      "sha256": "9155641bdab417b9193b984fecb9a46269bee40250381338b32016b1cf83a55a"
+      "sha256": "866bc86cdd157f839e2c3856ce1260c6a478fb577d3452878244d3a9b3a503e1"
     },
     {
       "file": "terrain_patch_128m.mesh.bin",
       "bytes": 4193788,
-      "sha256": "7bc5686af5610efa49a7d84708bc185065e61c77755b3804c8436b21710bcefd"
+      "sha256": "52ab9aad905bf799b78f5d4c33ede9739ae92f7c07ceefff3d9e61f1a1a89a8d"
     },
     {
       "file": "terrain_patch_128m.meta.json",
-      "bytes": 4955,
-      "sha256": "cae06c1b2df63efcdca5207a55dbc8e424681c22d4c6302d02759fc4b2ae51f7"
+      "bytes": 5539,
+      "sha256": "a2349f193a06976f26befc7cd95a3555ec464bdc71d0c91f945cbec774c6945c"
     },
     {
       "file": "terrain_patch_128m.noise.bin",
-      "bytes": 262144,
-      "sha256": "fc0df462c87f9d61ccc06d737ba6ced5dc72cd23554cdf1c0991ff0f5dcc2bda"
+      "bytes": 1048576,
+      "sha256": "a2433fdf8bd4cae30a56581aa28fe69a1973d6cb4cb4710ed63ad1f1a11d623e"
     },
     {
       "file": "terrain_patch_128m.shadow.bin",
       "bytes": 1052772,
-      "sha256": "715a77db68356b2c0c1ce8876854f0cd8680f3b13b8b5e1ac143e1e6caea1f3c"
+      "sha256": "091f8a53527d6cd0899214d0dfa5ab9250b5b423a06d7a65e0a6cf995fc4726e"
     },
     {
       "file": "terrain_patch_128m.splat_extra.bin",
       "bytes": 1048576,
-      "sha256": "21f5da291f25a99c07ac77cad9dfba330793b8b793b629c4c5e2f22da706dac8"
+      "sha256": "9c0077ac38902c0cb9ff674e7b5400bff9a6da79cae4dd49086aa2bd38a8f2d1"
     },
     {
       "file": "terrain_patch_128m.splat_hero.bin",
       "bytes": 1048576,
-      "sha256": "6c8c437f8f532fcc273f65e3c3446a8f8945abf234ecbbfe6856662ca726b61b"
+      "sha256": "45774ce06ad586d71ee940ca0ce7b40cc31981899ddc83dde0c4f752a970a534"
     },
     {
       "file": "terrain_patch_128m.strip.bin",
       "bytes": 309068,
-      "sha256": "6d971d83da1e05e52a38dc34508e7f0f325d6b60e74e963d5703187633087b7e"
+      "sha256": "9f6a8ab88436d5da4e30aa73aa317268903c66b1c9c60f019c8237444f11e1b2"
     },
     {
       "file": "terrain_patch_128m.water.bin",
-      "bytes": 99636,
-      "sha256": "aa5d5c4e714be0ea4bb98e929b5bd8ec1fb7f04a4ce23205f811923362420b82"
+      "bytes": 105252,
+      "sha256": "51779d3e1634e40c0731ed29ebe645fe53e58db6527da3aca0e4576a53ea517f"
     }
   ]
 }

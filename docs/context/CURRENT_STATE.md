@@ -59,19 +59,19 @@ anything beyond this list without adding code and passing tests.
   synthetic).
 - **Gate 1 look-dev streams on branches (not merged to main, not signed off):**
   `docs/lookdev/TERRAIN_TRENCH_LAB.md` (compiled 128 m terrain + overcast
-  look-dev lab), `TRENCH_KIT_LAB.md` (42-module trench kit + polish pass),
-  `CHARACTERS_LAB.md` (British/German LOD0-2 + FP arms), `WEAPONS_LAB.md`
-  (SMLE, Gewehr 98, Mills No.5) and `INTEGRATED_BAY.md` (all four streams
-  combined in `lookdev/integrated_bay/` with posed figures, station renders,
-  contact sheets and 1080p bench numbers). A follow-up character polish
-  branch (`lookdev/characters-polish`, not merged) adds the finger-grip
-  preset library `game/assets/ww1/characters/grip_poses.json`
-  (`build_grip_poses.py`, applied by `soldier_poser.gd`), distinct face
-  targets/weathering, Brodie net/scrim, Stahlhelm/stiefel/webbing/boot detail,
-  a fixed German canister/Y-strap layout and 1K gear maps; updated
-  `CHARACTERS_LAB.md`. Gate 1 blind review/sign-off, the Look-Dev Lab gate
-  decision and Gates 1-5 implementation remain pending; no WW1
-  gameplay/map/UI/audio replacement is implemented yet.
+  look-dev lab, plus terrain polish pass: single-chart projection/clay wall
+  source/512 detail normal LUT/eroded craters/haze horizon/seam fixes),
+  `TRENCH_KIT_LAB.md` (42-module trench kit + polish pass, debris scatter
+  modules), `CHARACTERS_LAB.md` (British/German LOD0-2 + FP arms; finger-grip
+  preset library `grip_poses.json` + `build_grip_poses.py`, applied by
+  `soldier_poser.gd`; distinct face targets/weathering, helmet net/scrim,
+  gear/boot detail, fixed German canister/Y-strap layout, 1K gear maps),
+  `WEAPONS_LAB.md` (SMLE, Gewehr 98, Mills No.5) and `INTEGRATED_BAY.md`
+  (all four streams combined in `lookdev/integrated_bay/` with posed figures,
+  station renders, contact sheets and 1080p bench numbers). Gate 1 blind
+  review/sign-off, the Look-Dev Lab gate decision and Gates 1-5
+  implementation remain pending; no WW1 gameplay/map/UI/audio replacement is
+  implemented yet.
 - **Known gap:** current shipped WW2 prototype does not meet the new WW1
   standards and is not claimed as realistic; do not extend its procedural art
   pipeline or `mission.gd` world builders for the new era.

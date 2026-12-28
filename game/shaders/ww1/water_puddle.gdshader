@@ -41,16 +41,19 @@ void fragment() {
 
 	float shore = smoothstep(0.0, shore_fade_m, thickness);
 	float deep_mix = smoothstep(0.0, depth_tint_m, thickness);
+	float dist = length(world_pos - CAMERA_POSITION_WORLD);
+	float near_fade = 1.0 - smoothstep(32.0, 78.0, dist);
+	float far_fade = 1.0 - near_fade;
 
 	vec3 albedo = mix(shallow_color, deep_color, deep_mix);
 
 	float ndv = clamp(dot(wn, normalize(VIEW)), 0.0, 1.0);
 	float fresnel = pow(1.0 - ndv, 4.0);
-	albedo = mix(albedo, sheen_tint, fresnel * fresnel_boost * (0.35 + 0.65 * deep_mix));
+	albedo = mix(albedo, sheen_tint, fresnel * fresnel_boost * (0.35 + 0.65 * deep_mix) * near_fade);
 
 	ALBEDO = albedo;
-	ROUGHNESS = mix(0.26, 0.17, deep_mix);
-	SPECULAR = 0.62;
+	ROUGHNESS = mix(mix(0.26, 0.17, deep_mix), 0.88, far_fade);
+	SPECULAR = mix(0.62, 0.06, far_fade);
 	METALLIC = 0.0;
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	// Shallow edge is translucent (mud shows through), deeper pools read denser.
