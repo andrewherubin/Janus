@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import math
 import struct
 import sys
@@ -83,6 +84,7 @@ LOOP_SOUNDS = [
 ]
 
 
+@functools.lru_cache(maxsize=None)
 def _decode_wav(payload: bytes) -> tuple[int, int, int, list[int]]:
     assert payload[:4] == b"RIFF" and payload[8:12] == b"WAVE"
     with wave.open(__import__("io").BytesIO(payload), "rb") as reader:
@@ -95,12 +97,21 @@ def _decode_wav(payload: bytes) -> tuple[int, int, int, list[int]]:
     return channels, width, rate, samples
 
 
+_STATS_CACHE: dict[int, tuple[list[int], tuple[float, int, float]]] = {}
+
+
 def _stats(samples: list[int]) -> tuple[float, int, float]:
-    peak = max(abs(v) for v in samples)
+    key = id(samples)
+    cached = _STATS_CACHE.get(key)
+    if cached is not None and cached[0] is samples:
+        return cached[1]
+    peak = max(max(samples), -min(samples))
     rms = math.sqrt(sum(v * v for v in samples) / len(samples)) / 32768.0
     # DC offset relative to full scale
     dc = abs(sum(samples) / len(samples)) / 32768.0
-    return rms, peak, dc
+    result = (rms, peak, dc)
+    _STATS_CACHE[key] = (samples, result)
+    return result
 
 
 def test_registry_contains_expected_generated_sounds():
