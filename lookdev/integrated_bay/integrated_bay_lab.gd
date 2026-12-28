@@ -41,6 +41,8 @@ var _fill: DirectionalLight3D
 var _camera: Camera3D
 var _fp_camera: Camera3D
 var _fp_rig: Node3D
+var _fp_inner: Node3D
+var _fp_rig_base_pos: Vector3 = Vector3.ZERO
 var _terrain_mi: MeshInstance3D
 var _strip_mi: MeshInstance3D
 var _apron_mi: MeshInstance3D
@@ -122,6 +124,15 @@ func _ready() -> void:
 		await _run_bench()
 	elif _mode == "diagnostics":
 		await _run_diagnostics(String(_args.get("diagnostics")))
+
+
+func _vec_arg(key: String, def: Vector3) -> Vector3:
+	if not _args.has(key):
+		return def
+	var parts: PackedStringArray = String(_args.get(key)).split(",")
+	if parts.size() < 3:
+		return def
+	return Vector3(float(parts[0]), float(parts[1]), float(parts[2]))
 
 
 func _parse_args() -> Dictionary:
@@ -658,6 +669,8 @@ func _build_world() -> void:
 	if not _skip_fp:
 		_build_fp_rig()
 	_build_props()
+	if not _skip_chars:
+		_build_diag_jobs()
 
 
 func _build_kit_dressing() -> void:
@@ -1334,7 +1347,6 @@ func _build_characters() -> void:
 	_finish_soldier(g_b, "gewehr_98")
 	_attach_weapon(g_b["wrapper"] as Node3D, "gewehr_98", xf_gb)
 	_roles["german_b"] = {"wrapper": g_b["wrapper"], "xf": xf_gb}
-	_build_diag_jobs()
 
 
 func _build_diag_jobs() -> void:
@@ -1366,31 +1378,84 @@ func _build_diag_jobs() -> void:
 		var grip: Vector3 = wxf * grip_local
 		var fore: Vector3 = wxf * fore_local
 		var mid: Vector3 = (grip + fore) * 0.5
+		var trig: Vector3 = wxf * Vector3(0.0048, -0.054, -0.014)
+		if tag == "british_port":
+			_diag_jobs.append({
+				"name": "diag_%s_right_hand_side" % tag,
+				"pos": grip + wb * Vector3(0.34, 0.04, -0.12), "target": grip, "up": up, "fov": 30.0, "fp": false,
+			})
+			_diag_jobs.append({
+				"name": "diag_%s_right_hand_top" % tag,
+				"pos": grip + wb * Vector3(0.12, 0.36, 0.10), "target": grip, "up": up, "fov": 30.0, "fp": false,
+			})
+			_diag_jobs.append({
+				"name": "diag_%s_support_hand_left" % tag,
+				"pos": fore + wb * Vector3(-0.34, -0.06, -0.16), "target": fore, "up": up, "fov": 30.0, "fp": false,
+			})
+			_diag_jobs.append({
+				"name": "diag_%s_both_hands_top" % tag,
+				"pos": mid + wb * Vector3(-0.32, 0.06, -0.48), "target": mid, "up": up, "fov": 42.0, "fp": false,
+			})
+			continue
 		_diag_jobs.append({
 			"name": "diag_%s_right_hand_side" % tag,
-			"pos": grip + wb * Vector3(0.34, 0.12, 0.18), "target": grip, "up": up, "fov": 32.0, "fp": false,
+			"pos": grip + wb * Vector3(0.44, 0.06, -0.05), "target": grip, "up": up, "fov": 30.0, "fp": false,
+		})
+		_diag_jobs.append({
+			"name": "diag_%s_right_hand_shooter3q" % tag,
+			"pos": grip + wb * Vector3(0.30, 0.22, 0.55), "target": grip + wb * Vector3(0.0, 0.04, 0.10), "up": up, "fov": 38.0, "fp": false,
+		})
+		_diag_jobs.append({
+			"name": "diag_%s_right_hand_rear" % tag,
+			"pos": grip + wb * Vector3(0.18, 0.16, 0.40), "target": grip + wb * Vector3(-0.02, 0.01, 0.02), "up": up, "fov": 32.0, "fp": false,
 		})
 		_diag_jobs.append({
 			"name": "diag_%s_right_hand_top" % tag,
-			"pos": grip + wb * Vector3(0.16, 0.36, 0.06), "target": grip, "up": up, "fov": 32.0, "fp": false,
+			"pos": grip + wb * Vector3(0.14, 0.40, 0.10), "target": grip, "up": up, "fov": 30.0, "fp": false,
+		})
+		_diag_jobs.append({
+			"name": "diag_%s_trigger_closeup" % tag,
+			"pos": trig + wb * Vector3(0.30, -0.10, -0.06), "target": trig + wb * Vector3(0.0, 0.015, 0.03), "up": up, "fov": 26.0, "fp": false,
 		})
 		_diag_jobs.append({
 			"name": "diag_%s_support_hand_left" % tag,
-			"pos": fore + wb * Vector3(-0.30, 0.10, 0.16), "target": fore, "up": up, "fov": 32.0, "fp": false,
+			"pos": fore + wb * Vector3(-0.34, 0.08, -0.08), "target": fore, "up": up, "fov": 30.0, "fp": false,
 		})
 		_diag_jobs.append({
 			"name": "diag_%s_both_hands_top" % tag,
-			"pos": mid + (wb * Vector3(0.20, 0.30, -0.40) if tag == "british_port" else wb * Vector3(0.12, 0.52, 0.30)),
-			"target": mid, "up": up, "fov": 37.0, "fp": false,
+			"pos": mid + wb * Vector3(0.14, 0.46, 0.22), "target": mid, "up": up, "fov": 40.0, "fp": false,
 		})
-	_diag_jobs.append({
-		"name": "diag_fp_hands_center", "pos": Vector3.ZERO, "target": Vector3.ZERO, "up": Vector3.UP,
-		"fov": 46.0, "fp": true, "rig_offset": Vector3(-0.075, 0.075, 0.0),
-	})
-	_diag_jobs.append({
-		"name": "diag_fp_support_hand", "pos": Vector3.ZERO, "target": Vector3.ZERO, "up": Vector3.UP,
-		"fov": 44.0, "fp": true, "rig_offset": Vector3(-0.02, 0.115, 0.0),
-	})
+		_diag_jobs.append({
+			"name": "diag_%s_stance_side" % tag,
+			"pos": grip + wb * Vector3(1.15, 0.16, 0.22), "target": grip + wb * Vector3(0.0, 0.14, 0.28), "up": up, "fov": 34.0, "fp": false,
+		})
+	if _fp_inner != null and _fp_camera != null and not _skip_fp:
+		var fpwid: String = "smle_no1_mk3"
+		var fwx: Transform3D = _fp_inner.transform
+		var r_cam: Vector3 = fwx * _weapon_fit_wrist_local(fpwid, "r")
+		var l_cam: Vector3 = fwx * _weapon_fit_wrist_local(fpwid, "l")
+		var trig_cam: Vector3 = fwx * Vector3(0.0048, -0.054, -0.014)
+		var mid_cam: Vector3 = (r_cam + l_cam) * 0.5
+		_diag_jobs.append({
+			"name": "diag_fp_view_wide", "pos": Vector3.ZERO, "target": Vector3.ZERO, "up": Vector3.UP,
+			"fov": 72.0, "fp": true, "rig_offset": Vector3.ZERO,
+		})
+		_diag_jobs.append({
+			"name": "diag_fp_both_hands", "pos": Vector3.ZERO, "target": Vector3.ZERO, "up": Vector3.UP,
+			"fov": 48.0, "fp": true, "rig_offset": Vector3(-mid_cam.x, -mid_cam.y, 0.0),
+		})
+		_diag_jobs.append({
+			"name": "diag_fp_right_hand", "pos": Vector3.ZERO, "target": Vector3.ZERO, "up": Vector3.UP,
+			"fov": 34.0, "fp": true, "rig_offset": Vector3(-(r_cam.x + trig_cam.x) * 0.5, -(r_cam.y + trig_cam.y) * 0.5, 0.0),
+		})
+		_diag_jobs.append({
+			"name": "diag_fp_support_hand", "pos": Vector3.ZERO, "target": Vector3.ZERO, "up": Vector3.UP,
+			"fov": 34.0, "fp": true, "rig_offset": Vector3(-l_cam.x, -l_cam.y, 0.0),
+		})
+		_diag_jobs.append({
+			"name": "diag_fp_trigger_closeup", "pos": Vector3.ZERO, "target": Vector3.ZERO, "up": Vector3.UP,
+			"fov": 26.0, "fp": true, "rig_offset": Vector3(-trig_cam.x, -trig_cam.y, 0.0),
+		})
 
 
 func _spawn_prop_weapon(weapon_id: String, xf: Transform3D, hide_sling: bool = true) -> Node3D:
@@ -1457,6 +1522,16 @@ func _build_fp_rig() -> void:
 	_fp_rig = Node3D.new()
 	_fp_rig.name = "FPRig"
 	_fp_camera.add_child(_fp_rig)
+	_fp_rig_base_pos = _vec_arg("fp_rpos", Vector3.ZERO)
+	_fp_rig.position = _fp_rig_base_pos
+	_fp_rig.rotation_degrees = _vec_arg("fp_rrot", Vector3.ZERO)
+	var fp_wpos: Vector3 = _vec_arg("fp_wpos", Vector3(0.100, -0.055, -0.145))
+	var fp_wrot: Vector3 = _vec_arg("fp_wrot", Vector3(1.5, 8.0, -8.0))
+	var fp_apos: Vector3 = _vec_arg("fp_apos", Vector3(0.0, -1.60, -0.085))
+	var fp_ayaw: float = float(_args.get("fp_ayaw", "180"))
+	var fp_ascl: float = float(_args.get("fp_ascl", "1.0"))
+	var fp_pole_r_cam: Vector3 = _vec_arg("fp_pole_r", Vector3(0.62, -0.86, 0.10))
+	var fp_pole_l_cam: Vector3 = _vec_arg("fp_pole_l", Vector3(-0.62, -0.86, 0.10))
 	var weapon_id: String = "smle_no1_mk3"
 	var wbase: Node3D = _weapon_base(weapon_id)
 	var abase: Node3D = _character_arms_base("british")
@@ -1467,17 +1542,17 @@ func _build_fp_rig() -> void:
 	var w: Node3D = wbase.duplicate() as Node3D
 	_fp_rig.add_child(w)
 	var inner: Node3D = w.get_child(0) as Node3D
-	# Weapon presentation in camera space: yawed slightly left so the muzzle
-	# converges toward the crosshair, canted a little so the bolt/stock read.
-	inner.rotation_degrees = Vector3(1.5, 8.0, -8.0)
+	_fp_inner = inner
+	inner.rotation_degrees = fp_wrot
 	var r_wp: Array = _weapon_fit_entry(weapon_id, "r").get("wrist_pos_m", [0.0, 0.0, 0.0])
 	var r_local := Vector3(float(r_wp[0]), float(r_wp[1]), float(r_wp[2]))
-	inner.position = Vector3(0.100, -0.055, -0.145) - inner.transform.basis * r_local
+	inner.position = fp_wpos - inner.transform.basis * r_local
 	var sl: Node = w.find_child("Sling", true, false)
 	if sl is Node3D:
 		(sl as Node3D).visible = false
 	var arms: Node3D = abase.duplicate() as Node3D
-	var model_xf: Transform3D = Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, -1.60, -0.085))
+	var arms_basis: Basis = Basis(Vector3.UP, deg_to_rad(fp_ayaw)).scaled(Vector3.ONE * fp_ascl)
+	var model_xf: Transform3D = Transform3D(arms_basis, fp_apos)
 	arms.transform = model_xf
 	_fp_rig.add_child(arms)
 	var skel: Skeleton3D = _find_skeleton(arms)
@@ -1489,9 +1564,9 @@ func _build_fp_rig() -> void:
 	# Weapon-local fits are solved in glTF weapon space; transform them into the
 	# FP arms' skeleton model space and let IK bring both elbows in naturally.
 	var fit_xf: Transform3D = model_xf.affine_inverse() * inner.transform
-	var inv_basis: Basis = model_xf.basis.inverse()
-	var pole_r: Vector3 = (inv_basis * Vector3(0.62, -0.86, 0.10)).normalized()
-	var pole_l: Vector3 = (inv_basis * Vector3(-0.62, -0.86, 0.10)).normalized()
+	var inv_basis: Basis = arms_basis.inverse()
+	var pole_r: Vector3 = (inv_basis * fp_pole_r_cam).normalized()
+	var pole_l: Vector3 = (inv_basis * fp_pole_l_cam).normalized()
 	poser.verbose = _verbose
 	poser.tag = "FP"
 	poser.reset()
@@ -1541,7 +1616,7 @@ func _build_stations() -> void:
 		"first_person_trench": {
 			"pos": Vector3(5.85, bay3_eye, 1.48),
 			"target": Vector3(9.4, bay3_eye - 0.10, 1.55),
-			"fov": 72.0,
+			"fov": float(_args.get("fp_fov", "72")),
 			"fp": true,
 		},
 		"bay1_dugout": {
@@ -1574,6 +1649,11 @@ func _apply_station(station: String) -> void:
 	cam.fov = float(def["fov"])
 	cam.position = def["pos"]
 	cam.look_at(def["target"], Vector3.UP)
+	if use_fp and _args.has("fp_cam"):
+		var fp_parts: PackedStringArray = String(_args.get("fp_cam")).split(",")
+		if fp_parts.size() >= 6:
+			cam.position = Vector3(float(fp_parts[0]), float(fp_parts[1]), float(fp_parts[2]))
+			cam.look_at(Vector3(float(fp_parts[3]), float(fp_parts[4]), float(fp_parts[5])), Vector3.UP)
 	if _args.has("cam"):
 		var parts: PackedStringArray = String(_args.get("cam")).split(",")
 		if parts.size() >= 6:
@@ -1651,7 +1731,7 @@ func _run_diagnostics(out_dir: String) -> void:
 			_fp_camera.fov = float(job["fov"])
 			_fp_camera.position = fdef["pos"]
 			_fp_camera.look_at(fdef["target"], Vector3.UP)
-			_fp_rig.position = job["rig_offset"] as Vector3
+			_fp_rig.position = _fp_rig_base_pos + (job["rig_offset"] as Vector3)
 		else:
 			if _fp_rig != null:
 				_fp_rig.visible = false
@@ -1672,7 +1752,7 @@ func _run_diagnostics(out_dir: String) -> void:
 		summary.append({"name": nm, "path": out_path, "w": img.get_width(), "h": img.get_height(), "err": err, "mean_lum": st["mean_lum"], "std_lum": st["std_lum"]})
 		print("INTEGRATED_DIAG %s" % JSON.stringify(summary[summary.size() - 1]))
 	if _fp_rig != null:
-		_fp_rig.position = Vector3.ZERO
+		_fp_rig.position = _fp_rig_base_pos
 	_apply_station(_station_name)
 	var f: FileAccess = FileAccess.open(out_dir.path_join("diagnostics_%dx%d.json" % [width, height]), FileAccess.WRITE)
 	if f != null:
