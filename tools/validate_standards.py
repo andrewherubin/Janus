@@ -391,7 +391,47 @@ def validate_standards(repo_root: Path | None = None) -> Dict[str, Any]:
         movement.get("fall_damage_min_health") == 1.0,
         "fall damage must leave at least 1 health (never directly down/kill)",
     )
+    expect(movement.get("crouch_mode") == "hold", "playtest-3 crouch must be hold-to-crouch")
+    expect(movement.get("crouch_eye_height_m") == 1.15, "crouch eye height must stay 1.15 m")
+    expect(movement.get("stand_eye_height_m") == 1.6, "stand eye height must stay 1.60 m")
+    expect(movement.get("crouch_requires_clearance_to_stand") is True, "standing from crouch must require clearance")
+    expect(movement.get("peek_enabled") is True, "trench peek stance must be enabled")
+    expect(
+        2.7 <= movement.get("peek_eye_height_m", 0.0) <= 3.2,
+        "peek eye height must clear the ~5.8 m sandbag parapet from the trench floor",
+    )
+    expect(0.0 < movement.get("peek_forward_lean_m", 0.0) <= 0.35, "peek forward lean out of range")
+    expect(movement.get("peek_lateral_lean_m", 0.0) >= 0.0, "peek lateral lean must be non-negative")
+    expect(0.08 <= movement.get("peek_transition_s", 0.0) <= 0.3, "peek transition out of range")
+    expect(movement.get("peek_exposes_player") is True, "peeking must expose the player to enemy fire")
+    expect(movement.get("peek_requires_clearance") is True, "peek must respect overhead clearance")
+    expect(movement.get("peek_blocks_sprint") is True, "peeking must block sprint")
     expect(bool(gate0.get("movement_playtest_update", "")), "Gate 0 movement playtest revision must be recorded")
+
+    fairness = data.get("combat_fairness", {})
+    expect(isinstance(fairness, dict) and bool(fairness), "missing combat_fairness block")
+    if isinstance(fairness, dict):
+        discovery = fairness.get("enemy_discovery_delay_s", [])
+        expect(
+            isinstance(discovery, list) and len(discovery) == 2 and discovery[0] >= 0.6 and discovery[1] <= 1.5 and discovery[0] <= discovery[1],
+            "enemy discovery/reaction delay must stay in the 0.6-1.5 s band",
+        )
+        settle = fairness.get("enemy_aim_settle_s", [])
+        expect(
+            isinstance(settle, list) and len(settle) == 2 and 0.5 <= settle[0] <= settle[1] <= 2.0,
+            "enemy aim settle ramp range invalid",
+        )
+        expect(0.0 < fairness.get("enemy_first_shot_miss_mult", 0.0) <= 0.5, "first-shot accuracy penalty required")
+        expect(0.0 < fairness.get("enemy_aim_floor", 0.0) <= 0.25, "aim floor out of range")
+        expect(0.0 < fairness.get("enemy_suppression_accuracy_mult", 1.0) < 1.0, "suppression must reduce accuracy")
+        expect(fairness.get("enemy_no_same_frame_lethal") is True, "no same-frame lethal enemy hits allowed")
+        expect(fairness.get("enemy_requires_discovery_before_fire") is True, "enemies must discover before firing")
+        warnings = fairness.get("first_contact_warnings", [])
+        expect(isinstance(warnings, list) and len(warnings) >= 3, "first-contact warning cues required")
+        expect(fairness.get("garrison_player_range_m", 0.0) >= 150.0, "garrison must cover No Man's Land")
+        expect(fairness.get("garrison_fire_settle_s", 0.0) > 0.0, "garrison fire settle required")
+        expect(0.0 < fairness.get("garrison_player_hit_cap", 0.0) <= 0.35, "garrison long-range hit cap out of range")
+        expect(fairness.get("garrison_single_shot_boundary") == "resolve_incoming_shot", "enemy shots must share one resolution boundary")
 
     zones = data.get("mission_zones", {})
     expect(isinstance(zones, dict) and bool(zones), "missing mission_zones block")
@@ -438,13 +478,22 @@ def validate_standards(repo_root: Path | None = None) -> Dict[str, Any]:
     expect(isinstance(ambient, dict) and bool(ambient), "missing ambient_battle block")
     if isinstance(ambient, dict):
         expect(ambient.get("enabled") is True, "ambient battle layer must be enabled")
-        total_actors = int(ambient.get("friendly_actors", 0)) + int(ambient.get("enemy_actors", 0))
-        expect(8 <= total_actors <= 14, "ambient battle actor count must stay in the 8-14 budget")
-        expect(ambient.get("friendly_actors") == ambient.get("enemy_actors"), "ambient sides must be balanced")
-        expect(ambient.get("damage_to_player") is False, "ambient battle must never damage the player")
-        expect(ambient.get("counts_as_mission_enemy") is False, "ambient actors must not count as mission enemies")
-        expect(ambient.get("affects_objectives") is False, "ambient actors must not affect objectives")
-        expect(ambient.get("affects_wave_or_probe_counts") is False, "ambient actors must not affect wave/probe counts")
+        friendly = int(ambient.get("friendly_actors", 0))
+        enemy = int(ambient.get("enemy_actors", 0))
+        trench_garrison = int(ambient.get("enemy_trench_garrison_actors", 0))
+        ridge_garrison = int(ambient.get("enemy_ridge_outpost_actors", 0))
+        total_actors = friendly + enemy
+        expect(8 <= total_actors <= 18, "ambient battle actor count must stay in the 8-18 playtest-3 budget")
+        expect(friendly == 6, "friendly ambient actors must stay at 6")
+        expect(6 <= trench_garrison <= 12, "opposing trench garrison must have 6-12 riflemen")
+        expect(ridge_garrison >= 2 and trench_garrison + ridge_garrison == enemy, "enemy garrison split invalid")
+        expect(ambient.get("friendly_ambient_damage_to_player") is False, "friendly ambient actors must never damage the player")
+        expect(ambient.get("enemy_garrison_damage_to_player") is True, "opposing trench garrison must be able to damage an exposed player")
+        expect(ambient.get("enemy_garrison_killable") is True, "opposing trench garrison must be killable")
+        expect(ambient.get("enemy_garrison_uses_shared_shot_boundary") is True, "garrison shots must use the shared incoming-shot boundary")
+        expect(ambient.get("counts_as_mission_enemy") is False, "ambient/garrison actors must not count as mission enemies")
+        expect(ambient.get("affects_objectives") is False, "ambient/garrison actors must not affect objectives")
+        expect(ambient.get("affects_wave_or_probe_counts") is False, "ambient/garrison actors must not affect wave/probe counts")
         expect(int(ambient.get("distant_tracer_pool", 0)) >= 8, "distant tracer pool too small")
         expect(int(ambient.get("distant_flash_pool", 0)) >= 8, "distant flash pool too small")
         for key in ("distant_shell_interval_s", "distant_tracer_interval_s", "ambient_burst_gap_s", "ambient_shot_gap_s"):

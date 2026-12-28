@@ -157,13 +157,13 @@ func _run() -> void:
 		var ads_idle: Dictionary = player.call("measure_sight_alignment")
 		rec["ads_idle"] = ads_idle
 		rec["frames"]["ads_idle"] = await _save_frame(ads_dir, "%s_ads_idle_%dx%d.png" % [tag, _width, _height])
-		# ADS crouched + moving.
-		_step(m, 0.3, {"ads": true, "crouch_toggle": true})
-		_step(m, 0.6, {"ads": true, "move": Vector2(0.25, 1.0)})
+		# ADS crouched + moving (hold crouch).
+		_step(m, 0.3, {"ads": true, "crouch_held": true})
+		_step(m, 0.6, {"ads": true, "crouch_held": true, "move": Vector2(0.25, 1.0)})
 		var ads_cm: Dictionary = player.call("measure_sight_alignment")
 		rec["ads_crouched_moving"] = ads_cm
 		rec["frames"]["ads_crouched_moving"] = await _save_frame(ads_dir, "%s_ads_crouched_moving_%dx%d.png" % [tag, _width, _height])
-		_step(m, 0.3, {"ads": true, "crouch_toggle": true})
+		_step(m, 0.3, {"ads": true, "crouch_held": true})
 		_step(m, 0.3, {"ads": true})
 		# ADS fire recoil frame.
 		_step(m, 0.05, {"ads": true, "fire": true})

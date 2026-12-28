@@ -116,7 +116,7 @@ For a non-dev install, use the single-file installer:
   after updating. Updates use verified versioned release artifacts when available (or `git pull --ff-only` for clean git installs), never run `git reset --hard`, preserve local saves, and roll back failed file applies. Local git changes cancel updates unless you explicitly pass `-Force`.
 
 Current early-build notes:
-- Controls: WASD move, Space jump, Shift sprint (forward), hold Ctrl or C to crouch, mouse look,
+- Controls: WASD move, Space jump, Shift sprint (forward), hold Ctrl or C to crouch, hold Q to peek over the parapet, mouse look,
   LMB shoot, RMB aim down sights/scope, R reload, hold E interact, H toggle HUD, Esc pause/menu. Jump is a single
   grounded launch (no double jump or hold-to-repeat; coyote/buffer ~0.10 s) and
   requires headroom when standing from crouch. Crouching lowers the

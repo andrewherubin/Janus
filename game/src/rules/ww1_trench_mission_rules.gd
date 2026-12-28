@@ -70,6 +70,22 @@ const MISSION_SNAPSHOT_SCHEMA := "janus-ww1-trench-mission-snapshot-v1"
 const MOVEMENT_SNAPSHOT_SCHEMA := "janus-ww1-movement-state-v1"
 const VITALS_SNAPSHOT_SCHEMA := "janus-ww1-player-vitals-v1"
 
+const ENEMY_DISCOVERY_BASE_S: float = 0.85
+const ENEMY_DISCOVERY_MIN_S: float = 0.60
+const ENEMY_DISCOVERY_MAX_S: float = 1.50
+const ENEMY_AIM_SETTLE_BASE_S: float = 1.00
+const ENEMY_FIRST_SHOT_MISS_MULT: float = 0.30
+const ENEMY_AIM_FLOOR: float = 0.10
+const ENEMY_SUPPRESSION_ACCURACY_MULT: float = 0.55
+const ENEMY_EXPOSED_ACCURACY_BONUS: float = 1.12
+const ENEMY_HIT_CAP_EXPOSED: float = 0.65
+const ENEMY_HIT_CAP_COVERED: float = 0.60
+const ENEMY_LONG_RANGE_FLOOR: float = 0.16
+const GARRISON_PLAYER_RANGE_M: float = 205.0
+const GARRISON_FIRE_SETTLE_S: float = 0.85
+const GARRISON_PLAYER_HIT_CAP: float = 0.22
+const GARRISON_NEAR_MISS_M: float = 2.8
+
 
 static func opponent(side: String) -> String:
 	if side == SIDE_BRITISH:
@@ -166,6 +182,83 @@ static func defense_probe_schedule() -> Array:
 	return (DEFENSE_PROBE_SCHEDULE as Array).duplicate(true)
 
 
+static func enemy_discovery_delay(
+	enemy_data: Dictionary,
+	distance_m: float,
+	target_crouched: bool = false,
+	target_exposed: bool = false,
+	noisy: bool = false
+) -> float:
+	var ai_role: String = str(enemy_data.get("ai_role", "infantry"))
+	var base: float = ENEMY_DISCOVERY_BASE_S
+	if ai_role == "gunner":
+		base = 1.0
+	elif ai_role == "leader":
+		base = 0.78
+	base /= clampf(float(enemy_data.get("perception_gain", 1.0)), 0.5, 1.4)
+	var preferred: float = maxf(6.0, float(enemy_data.get("preferred_range", 14.0)))
+	var dist: float = maxf(0.0, distance_m)
+	var distance_factor: float = 1.0 + clampf((dist - preferred) / 90.0, 0.0, 0.35)
+	if target_crouched:
+		distance_factor *= 1.12
+	if target_exposed:
+		distance_factor *= 0.92
+	if noisy:
+		distance_factor *= 0.65
+	return clampf(base * distance_factor, ENEMY_DISCOVERY_MIN_S, ENEMY_DISCOVERY_MAX_S)
+
+
+static func enemy_aim_settle_time(
+	enemy_data: Dictionary,
+	distance_m: float,
+	_target_exposed: bool = false
+) -> float:
+	var ai_role: String = str(enemy_data.get("ai_role", "infantry"))
+	var base: float = ENEMY_AIM_SETTLE_BASE_S
+	if ai_role == "gunner":
+		base = 1.25
+	elif ai_role == "leader":
+		base = 0.90
+	base /= clampf(float(enemy_data.get("perception_gain", 1.0)), 0.6, 1.3)
+	var preferred: float = maxf(6.0, float(enemy_data.get("preferred_range", 14.0)))
+	var dist: float = maxf(0.0, distance_m)
+	var distance_factor: float = 1.0 + clampf((dist - preferred) / 120.0, 0.0, 0.30)
+	return clampf(base * distance_factor, 0.65, 1.60)
+
+
+static func enemy_aim_accuracy(aim_seconds: float, settle_seconds: float) -> float:
+	if settle_seconds <= 0.0001:
+		return 1.0
+	var t: float = clampf(aim_seconds / settle_seconds, 0.0, 1.0)
+	var smooth: float = t * t * (3.0 - 2.0 * t)
+	return lerpf(ENEMY_AIM_FLOOR, 1.0, smooth)
+
+
+static func enemy_awareness_rate(
+	player_exposed: bool,
+	player_crouched: bool,
+	player_moving: bool,
+	noisy: bool,
+	heard: bool
+) -> float:
+	var rate: float = 1.0
+	if player_exposed:
+		rate *= 1.25
+	if player_crouched:
+		rate *= 0.85
+	if player_moving:
+		rate *= 1.10
+	if noisy:
+		rate *= 1.15
+	if heard:
+		rate *= 1.60
+	return clampf(rate, 0.4, 2.5)
+
+
+static func enemy_discovered(awareness_seconds: float, discovery_delay_s: float) -> bool:
+	return awareness_seconds + 1.0e-6 >= maxf(0.0, discovery_delay_s)
+
+
 static func enemy_hit_chance(
 	enemy_data: Dictionary,
 	distance_m: float,
@@ -173,26 +266,38 @@ static func enemy_hit_chance(
 	target_moving: bool,
 	target_sprinting: bool,
 	aim_seconds: float,
-	target_exposed: bool = false
+	target_exposed: bool = false,
+	awareness_seconds: float = -1.0,
+	first_shot: bool = false,
+	suppression: float = 0.0
 ) -> float:
 	var ai_role: String = str(enemy_data.get("ai_role", "infantry"))
-	var base: float = 0.54
+	var base: float = 0.36
 	if ai_role == "gunner":
-		base = 0.68
+		base = 0.46
 	elif ai_role == "leader":
-		base = 0.50
+		base = 0.34
 	base *= clampf(float(enemy_data.get("perception_gain", 1.0)), 0.5, 1.4)
 	var preferred: float = maxf(6.0, float(enemy_data.get("preferred_range", 14.0)))
 	var effective: float = maxf(38.0, float(enemy_data.get("vision_range", 42.0)) + 14.0)
 	var dist: float = maxf(0.0, distance_m)
 	var distance_factor: float = 1.0
 	if dist > preferred:
-		distance_factor = lerpf(1.0, 0.32, clampf((dist - preferred) / maxf(1.0, effective - preferred), 0.0, 1.0))
+		var span: float = maxf(1.0, effective - preferred)
+		var over_t: float = clampf((dist - preferred) / span, 0.0, 1.0)
+		distance_factor = lerpf(1.0, 0.28, over_t)
 	if dist > effective:
-		distance_factor *= clampf(1.0 - (dist - effective) / maxf(1.0, effective * 0.75), 0.08, 1.0)
-	var settle_time: float = 1.15 if ai_role == "gunner" else 0.85
-	var aim_factor: float = clampf(aim_seconds / settle_time, 0.0, 1.0)
-	var aim_scale: float = lerpf(0.55, 1.0, aim_factor)
+		var long_t: float = clampf((dist - effective) / maxf(1.0, effective * 2.2), 0.0, 1.0)
+		distance_factor = lerpf(0.28, ENEMY_LONG_RANGE_FLOOR, long_t)
+	var exposure_factor: float = 1.0
+	if awareness_seconds >= 0.0:
+		var delay: float = enemy_discovery_delay(enemy_data, dist, target_crouched, target_exposed, false)
+		if awareness_seconds < delay:
+			return 0.0
+		var linger: float = clampf((awareness_seconds - delay) / 2.5, 0.0, 1.0)
+		exposure_factor = lerpf(0.55, 1.0, linger)
+	var settle_time: float = enemy_aim_settle_time(enemy_data, dist, target_exposed)
+	var aim_scale: float = enemy_aim_accuracy(aim_seconds, settle_time)
 	var target_factor: float = 1.0
 	if target_crouched:
 		target_factor *= 0.72
@@ -201,9 +306,13 @@ static func enemy_hit_chance(
 	if target_sprinting:
 		target_factor *= 0.74
 	if target_exposed:
-		target_factor *= 1.12
-	var chance: float = base * distance_factor * aim_scale * target_factor
-	return clampf(chance, 0.03, 0.92 if target_exposed else 0.90)
+		target_factor *= ENEMY_EXPOSED_ACCURACY_BONUS
+	target_factor *= 1.0 - clampf(suppression, 0.0, 1.0) * (1.0 - ENEMY_SUPPRESSION_ACCURACY_MULT)
+	var chance: float = base * distance_factor * aim_scale * exposure_factor * target_factor
+	if first_shot:
+		chance *= ENEMY_FIRST_SHOT_MISS_MULT
+	var cap: float = ENEMY_HIT_CAP_EXPOSED if target_exposed else ENEMY_HIT_CAP_COVERED
+	return clampf(chance, 0.02, cap)
 
 
 static func roll_enemy_shot(chance: float, roll: float) -> bool:

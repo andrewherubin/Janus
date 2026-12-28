@@ -80,10 +80,18 @@ func test_movement_standards_and_ambient_contract() -> void:
 	assert_eq(float(move["fall_damage_per_m"]), 14.0)
 	assert_eq(float(move["fall_damage_max"]), 60.0)
 	assert_eq(float(move["fall_damage_min_health"]), 1.0)
+	assert_eq(str(move["crouch_mode"]), "hold")
+	assert_true(bool(move["peek_enabled"]))
+	assert_eq(float(move["peek_eye_height_m"]), 3.1)
+	assert_true(bool(move["peek_exposes_player"]))
 	var ambient: Dictionary = standards["ambient_battle"] as Dictionary
 	assert_true(bool(ambient["enabled"]))
-	assert_eq(int(ambient["friendly_actors"]) + int(ambient["enemy_actors"]), 12)
-	assert_false(bool(ambient["damage_to_player"]))
+	assert_eq(int(ambient["friendly_actors"]), 6)
+	assert_true(int(ambient["enemy_trench_garrison_actors"]) >= 6 and int(ambient["enemy_trench_garrison_actors"]) <= 12)
+	assert_eq(int(ambient["friendly_actors"]) + int(ambient["enemy_actors"]), 16)
+	assert_false(bool(ambient["friendly_ambient_damage_to_player"]))
+	assert_true(bool(ambient["enemy_garrison_damage_to_player"]))
+	assert_true(bool(ambient["enemy_garrison_killable"]))
 	assert_false(bool(ambient["counts_as_mission_enemy"]))
 	assert_false(bool(ambient["affects_objectives"]))
 	assert_false(bool(ambient["affects_wave_or_probe_counts"]))
@@ -92,13 +100,18 @@ func test_movement_standards_and_ambient_contract() -> void:
 		"_actors", "FRIENDLY_ACTORS", "ENEMY_ACTORS", "_actor_fire",
 		"_update_distant", "get_state", "artillery.distant.boom",
 		"weapon.smle.fire", "weapon.gew98.fire",
+		"_pick_ridge_picket_positions", "_update_garrison_threat",
+		"apply_garrison_hit", "suppress_near", "resolve_incoming_shot",
 	]:
 		assert_true(ambient_src.contains(token), "ambient battle source missing %s" % token)
-	assert_false(ambient_src.contains("take_damage"), "ambient battle must not damage the player")
+	assert_false(ambient_src.contains("take_damage"), "ambient battle must route damage through the mission boundary, never call take_damage")
 	var player_src: String = FileAccess.get_file_as_string(PLAYER_SCRIPT)
 	for token in [
 		"_slide_on_steep_slope", "_drift_downhill_air", "_apply_fall_impact",
 		"fall_peak_y", "capsule_clear_of_rise", "FALL_SAFE_HEIGHT_M",
+		"PEEK_EYE_HEIGHT", "is_peeking", "_eye_local_offset", "crouch_held",
+		"_crouch_key_down", "_peek_key_down", "_peek_clearance_available",
+		"_stand_clearance_available",
 	]:
 		assert_true(player_src.contains(token), "player source missing %s" % token)
 	var mission_src: String = FileAccess.get_file_as_string(MISSION_SCRIPT)
@@ -106,6 +119,7 @@ func test_movement_standards_and_ambient_contract() -> void:
 		"ambient_battle.gd", "_setup_ambient_battle", "get_ambient_state",
 		"MAX_EXPOSED_ADVANCERS", "_terrain_cover_at", "ENEMY_EXPOSED_COVER_MAX",
 		"_nearest_covered_point", "ENEMY_EXPOSED_TOP_DAMAGE_MULT",
+		"resolve_incoming_shot", "get_combat_target_state", "enemy_awareness_rate",
 	]:
 		assert_true(mission_src.contains(token), "mission source missing %s" % token)
 
