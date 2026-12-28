@@ -15,6 +15,7 @@ from content.environment_assets import (  # noqa: E402
     load_environment_assets,
 )
 from content.loaders import ContentError, load_all_content  # noqa: E402
+from content.ww1_validation import WW1ContentError, load_all_ww1_content  # noqa: E402
 
 
 def main() -> int:
@@ -25,6 +26,20 @@ def main() -> int:
         print(f"PASS content validation ({summary})")
     except ContentError as exc:
         print(f"FAIL content validation: {exc}")
+        failed = True
+    try:
+        ww1 = load_all_ww1_content()
+        sector = ww1["sector"]
+        roles = ww1["roles"]
+        missions = ww1["missions"]["missions"]
+        print(
+            "PASS ww1 content validation "
+            f"(sector={sector['id']}, nodes={len(sector['trench_nodes'])}, "
+            f"wires={len(sector['wire_belts'])}, roles={len(roles['roles'])}, "
+            f"weapons={len(roles['weapon_actions'])}, missions={len(missions)})"
+        )
+    except WW1ContentError as exc:
+        print(f"FAIL ww1 content validation: {exc}")
         failed = True
     try:
         assets = load_environment_assets()

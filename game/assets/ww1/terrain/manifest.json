@@ -1,0 +1,494 @@
+{
+  "schema": "janus-ww1-terrain-assets-v1",
+  "generated": "2026-12-27",
+  "license_policy": "CC0-1.0",
+  "pipeline": [
+    "tools/ww1_art/terrain_sources.json",
+    "tools/ww1_art/fetch_terrain_textures.py",
+    "tools/ww1_art/pack_terrain_atlases.gd",
+    "tools/ww1_art/build_terrain.py"
+  ],
+  "atlas": {
+    "size": 2048,
+    "grid": 2,
+    "border_px": 16,
+    "core_px": 992
+  },
+  "atlas_layout": {
+    "hero_albedo_rough.png": {
+      "size_px": 2048,
+      "format": "2x2 cells, RGBA8, sRGB RGB albedo + linear A roughness",
+      "cells": [
+        "wet_mud",
+        "chalk_clay",
+        "broken_earth",
+        "residual_grass"
+      ]
+    },
+    "hero_normal_height_ao.png": {
+      "size_px": 2048,
+      "format": "2x2 cells, RGBA8 linear: RG OpenGL normal XY, B height, A AO",
+      "cells": [
+        "wet_mud",
+        "chalk_clay",
+        "broken_earth",
+        "residual_grass"
+      ]
+    },
+    "sec_albedo_rough.png": {
+      "size_px": 2048,
+      "format": "2x2 cells, RGBA8, sRGB RGB albedo (baked AO) + linear A roughness",
+      "cells": [
+        "scorched_earth",
+        "gravel_ballast",
+        "brick_rubble",
+        "clay_subsoil"
+      ]
+    }
+  },
+  "sky": {
+    "id": "overcast_soil_puresky",
+    "provider": "Poly Haven",
+    "source_page": "https://polyhaven.com/a/overcast_soil_puresky",
+    "license": "CC0-1.0",
+    "authors": [
+      "Jarod Guest",
+      "Sergej Majboroda"
+    ],
+    "resolution": "2k",
+    "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/overcast_soil_puresky_2k.hdr",
+    "output_file": "sky_overcast_soil_2k.hdr",
+    "bytes": 4568000,
+    "sha256": "5414e1ac0c35e451d28595b2a2cba05e2ca301fdeb755b0a469408443093dafc"
+  },
+  "layers": [
+    {
+      "id": "wet_mud",
+      "role": "hero",
+      "atlas_cell": 0,
+      "label": "Wet churned mud",
+      "provider": "Poly Haven",
+      "asset_id": "brown_mud_03",
+      "source_page": "https://polyhaven.com/a/brown_mud_03",
+      "license": "CC0-1.0",
+      "source_resolution": "2k",
+      "pack_tint": [
+        1.0,
+        0.97,
+        0.93
+      ],
+      "pack_desaturate": 0.0,
+      "authors": [
+        "Rob Tuytel"
+      ],
+      "fetched_files": [
+        {
+          "role": "albedo",
+          "file": "brown_mud_03_diff_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_mud_03/brown_mud_03_diff_2k.jpg",
+          "bytes": 2133326,
+          "sha256": "57a87dae26769677578ab53b8829fe9b1e4dfec1ae1726f2942ce99fc73f400b"
+        },
+        {
+          "role": "normal",
+          "file": "brown_mud_03_nor_gl_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_mud_03/brown_mud_03_nor_gl_2k.jpg",
+          "bytes": 3728131,
+          "sha256": "4d9ea1c9321618dbde7bdb2287fae85b646e4bd7b27c294a3475096d30b33880"
+        },
+        {
+          "role": "arm",
+          "file": "brown_mud_03_arm_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_mud_03/brown_mud_03_arm_2k.jpg",
+          "bytes": 1074767,
+          "sha256": "29dae9a0c85cb0b91bd8c9b878d184f36363472212bd6a02662f415627f06992"
+        },
+        {
+          "role": "height",
+          "file": "brown_mud_03_disp_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_mud_03/brown_mud_03_disp_2k.jpg",
+          "bytes": 276662,
+          "sha256": "295bc090d6c436a84fa2e3402f37b8637ea5c6478b71f6fe892d237ab33cd2f4"
+        }
+      ]
+    },
+    {
+      "id": "chalk_clay",
+      "role": "hero",
+      "atlas_cell": 1,
+      "label": "Churned clay / wet earth wall",
+      "provider": "Poly Haven",
+      "asset_id": "excavated_soil_wall",
+      "source_page": "https://polyhaven.com/a/excavated_soil_wall",
+      "license": "CC0-1.0",
+      "source_resolution": "2k",
+      "pack_tint": [
+        0.86,
+        0.82,
+        0.78
+      ],
+      "pack_desaturate": 0.1,
+      "authors": [
+        "Amal Kumar"
+      ],
+      "fetched_files": [
+        {
+          "role": "albedo",
+          "file": "excavated_soil_wall_diff_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/excavated_soil_wall/excavated_soil_wall_diff_2k.jpg",
+          "bytes": 2659985,
+          "sha256": "228effbe6848a4c95ac18030ea9a5de59a2fdd98f1ffb00ff16ac8e49920df9b"
+        },
+        {
+          "role": "normal",
+          "file": "excavated_soil_wall_nor_gl_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/excavated_soil_wall/excavated_soil_wall_nor_gl_2k.jpg",
+          "bytes": 4892651,
+          "sha256": "95aec73af2943290156d352044e8d1daff40b99512948232ab46096e6d37b56d"
+        },
+        {
+          "role": "arm",
+          "file": "excavated_soil_wall_arm_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/excavated_soil_wall/excavated_soil_wall_arm_2k.jpg",
+          "bytes": 3058402,
+          "sha256": "155d7c514946da3513bdb7f531c745bca1d658acdba223d155486b777faa5bb8"
+        },
+        {
+          "role": "height",
+          "file": "excavated_soil_wall_disp_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/excavated_soil_wall/excavated_soil_wall_disp_2k.jpg",
+          "bytes": 843223,
+          "sha256": "3884dd2b499c976fa425c6642864b5b7a621bf854e67cdcf375f6e9b66568b9a"
+        }
+      ]
+    },
+    {
+      "id": "broken_earth",
+      "role": "hero",
+      "atlas_cell": 2,
+      "label": "Broken earth / ejecta clods",
+      "provider": "ambientCG",
+      "asset_id": "Ground048",
+      "source_page": "https://ambientcg.com/view?id=Ground048",
+      "license": "CC0-1.0",
+      "source_resolution": "2K",
+      "pack_tint": [
+        0.93,
+        0.9,
+        0.85
+      ],
+      "pack_desaturate": 0.35,
+      "authors": [
+        "ambientCG (Lennart Demes)"
+      ],
+      "fetched_files": [
+        {
+          "role": "albedo",
+          "file": "Ground048_2K-JPG_Color.jpg",
+          "url": "https://ambientcg.com/get?file=Ground048_2K-JPG.zip#Ground048_2K-JPG_Color.jpg",
+          "bytes": 8557668,
+          "sha256": "318d8a406a954234f9e8715d74913fcab39d5f736f0a85c18d25b6d437c1a0d1"
+        },
+        {
+          "role": "normal",
+          "file": "Ground048_2K-JPG_NormalGL.jpg",
+          "url": "https://ambientcg.com/get?file=Ground048_2K-JPG.zip#Ground048_2K-JPG_NormalGL.jpg",
+          "bytes": 10144107,
+          "sha256": "55ecc35cd86e1d6ee484de4aa4999fcc5bc36308ade0863ff08b6cd12d190f7d"
+        },
+        {
+          "role": "roughness",
+          "file": "Ground048_2K-JPG_Roughness.jpg",
+          "url": "https://ambientcg.com/get?file=Ground048_2K-JPG.zip#Ground048_2K-JPG_Roughness.jpg",
+          "bytes": 2649482,
+          "sha256": "f4703745b49ca4f6561a38f4fbd64b546c773e3e381f6465827359a7dc486030"
+        },
+        {
+          "role": "ao",
+          "file": "Ground048_2K-JPG_AmbientOcclusion.jpg",
+          "url": "https://ambientcg.com/get?file=Ground048_2K-JPG.zip#Ground048_2K-JPG_AmbientOcclusion.jpg",
+          "bytes": 3482177,
+          "sha256": "d98b5639dbfa583ec17c4572a22d7a01d606c8219749bab85c77fd11defd8bee"
+        },
+        {
+          "role": "height",
+          "file": "Ground048_2K-JPG_Displacement.jpg",
+          "url": "https://ambientcg.com/get?file=Ground048_2K-JPG.zip#Ground048_2K-JPG_Displacement.jpg",
+          "bytes": 2270498,
+          "sha256": "49a6f9a05074963f579c2045c2c755468a2bc3c7af818fdd841add8acb3a20bc"
+        }
+      ]
+    },
+    {
+      "id": "residual_grass",
+      "role": "hero",
+      "atlas_cell": 3,
+      "label": "Residual dry grass / weeds",
+      "provider": "Poly Haven",
+      "asset_id": "grass_path_2",
+      "source_page": "https://polyhaven.com/a/grass_path_2",
+      "license": "CC0-1.0",
+      "source_resolution": "2k",
+      "pack_tint": [
+        0.56,
+        0.56,
+        0.38
+      ],
+      "pack_desaturate": 0.45,
+      "authors": [
+        "Rob Tuytel"
+      ],
+      "fetched_files": [
+        {
+          "role": "albedo",
+          "file": "grass_path_2_diff_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/grass_path_2/grass_path_2_diff_2k.jpg",
+          "bytes": 2788295,
+          "sha256": "e6b353085d0fc0062832e70cfdf1b77f8b886a1fbb303541479e4f99a3b3ee79"
+        },
+        {
+          "role": "normal",
+          "file": "grass_path_2_nor_gl_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/grass_path_2/grass_path_2_nor_gl_2k.jpg",
+          "bytes": 2506245,
+          "sha256": "e25c3e4574021fafb3737c56a2b7373c84f1f0b9bce99b94c2b565b8cd7fd55e"
+        },
+        {
+          "role": "arm",
+          "file": "grass_path_2_arm_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/grass_path_2/grass_path_2_arm_2k.jpg",
+          "bytes": 759730,
+          "sha256": "d348ba2ac0b0b2f67d50824638a0e3755a64f1d53a4c346955cf498e55ee782c"
+        },
+        {
+          "role": "height",
+          "file": "grass_path_2_disp_2k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/grass_path_2/grass_path_2_disp_2k.jpg",
+          "bytes": 554776,
+          "sha256": "268e3deba029eb286d127435aa0ee28cb671318edd2567fcdf01213a6b7cca77"
+        }
+      ]
+    },
+    {
+      "id": "scorched_earth",
+      "role": "secondary",
+      "atlas_cell": 0,
+      "label": "Scorched / burned earth",
+      "provider": "Poly Haven",
+      "asset_id": "burned_ground_01",
+      "source_page": "https://polyhaven.com/a/burned_ground_01",
+      "license": "CC0-1.0",
+      "source_resolution": "1k",
+      "pack_tint": [
+        0.94,
+        0.94,
+        0.94
+      ],
+      "pack_desaturate": 0.1,
+      "authors": [
+        "Rob Tuytel"
+      ],
+      "fetched_files": [
+        {
+          "role": "albedo",
+          "file": "burned_ground_01_diff_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/burned_ground_01/burned_ground_01_diff_1k.jpg",
+          "bytes": 1033112,
+          "sha256": "be83310cad64d23539e628f14525af651a03646f5a1cc6029bd19a9446ea72f9"
+        },
+        {
+          "role": "arm",
+          "file": "burned_ground_01_arm_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/burned_ground_01/burned_ground_01_arm_1k.jpg",
+          "bytes": 227733,
+          "sha256": "fb7f6cd3a2f240712bf6cb21ca2a54072da5a8a4a0cba897f93c3b435a2a8caa"
+        }
+      ]
+    },
+    {
+      "id": "gravel_ballast",
+      "role": "secondary",
+      "atlas_cell": 1,
+      "label": "Stony track / ballast",
+      "provider": "Poly Haven",
+      "asset_id": "stony_dirt_path",
+      "source_page": "https://polyhaven.com/a/stony_dirt_path",
+      "license": "CC0-1.0",
+      "source_resolution": "1k",
+      "pack_tint": [
+        0.86,
+        0.85,
+        0.82
+      ],
+      "pack_desaturate": 0.2,
+      "authors": [
+        "eye-candy.xyz"
+      ],
+      "fetched_files": [
+        {
+          "role": "albedo",
+          "file": "stony_dirt_path_diff_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/stony_dirt_path/stony_dirt_path_diff_1k.jpg",
+          "bytes": 1234067,
+          "sha256": "a662000ff3f7f64e23c25d2b8cd5947b9c8fd893510c5ed49c0daa2847004758"
+        },
+        {
+          "role": "arm",
+          "file": "stony_dirt_path_arm_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/stony_dirt_path/stony_dirt_path_arm_1k.jpg",
+          "bytes": 848546,
+          "sha256": "e38820894100350df10c2490dbe8a1b4c31dc523266a84c6c7a1a829d2792502"
+        }
+      ]
+    },
+    {
+      "id": "brick_rubble",
+      "role": "secondary",
+      "atlas_cell": 2,
+      "label": "Plaster / brick rubble",
+      "provider": "Poly Haven",
+      "asset_id": "rubble",
+      "source_page": "https://polyhaven.com/a/rubble",
+      "license": "CC0-1.0",
+      "source_resolution": "1k",
+      "pack_tint": [
+        0.9,
+        0.88,
+        0.84
+      ],
+      "pack_desaturate": 0.1,
+      "authors": [
+        "Amal Kumar"
+      ],
+      "fetched_files": [
+        {
+          "role": "albedo",
+          "file": "rubble_diff_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rubble/rubble_diff_1k.jpg",
+          "bytes": 781237,
+          "sha256": "a656a0692138c045c9707933cf0551559b316b817e90089abf12b6ba76e5e779"
+        },
+        {
+          "role": "arm",
+          "file": "rubble_arm_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rubble/rubble_arm_1k.jpg",
+          "bytes": 801973,
+          "sha256": "0078618edda9950ebd1b1210cbe4b6e07f3dcccb7b3b1e56ccc1eb4b37cba6df"
+        }
+      ]
+    },
+    {
+      "id": "clay_subsoil",
+      "role": "secondary",
+      "atlas_cell": 3,
+      "label": "Ochre clay subsoil",
+      "provider": "Poly Haven",
+      "asset_id": "excavated_soil_wall",
+      "source_page": "https://polyhaven.com/a/excavated_soil_wall",
+      "license": "CC0-1.0",
+      "source_resolution": "1k",
+      "pack_tint": [
+        0.88,
+        0.85,
+        0.78
+      ],
+      "pack_desaturate": 0.3,
+      "authors": [
+        "Amal Kumar"
+      ],
+      "fetched_files": [
+        {
+          "role": "albedo",
+          "file": "excavated_soil_wall_diff_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/excavated_soil_wall/excavated_soil_wall_diff_1k.jpg",
+          "bytes": 639659,
+          "sha256": "5840562eda67d0be4bdc48bba953abce9ffbe394a358e0911f4875bf9f0ed72a"
+        },
+        {
+          "role": "arm",
+          "file": "excavated_soil_wall_arm_1k.jpg",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/excavated_soil_wall/excavated_soil_wall_arm_1k.jpg",
+          "bytes": 828247,
+          "sha256": "30bb06a6b8d9560112558a904c98ec7a97811d4bb2180062fcd1256ef084c5df"
+        }
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "file": "hero_albedo_rough.png",
+      "bytes": 10357158,
+      "sha256": "d385334304cb627b341174320889d2cba6479496417e679a89259d098ad0dca4"
+    },
+    {
+      "file": "hero_normal_height_ao.png",
+      "bytes": 11636052,
+      "sha256": "33000985cdf78501ad30a01c852f8a28fca28e7d3731ffde81fb37948ae40717"
+    },
+    {
+      "file": "sec_albedo_rough.png",
+      "bytes": 10051746,
+      "sha256": "3be45a7ce1f5b45bc0387fd933366bb66593469c7073815caeeabba14c505158"
+    },
+    {
+      "file": "sky_overcast_soil_2k.hdr",
+      "bytes": 4568000,
+      "sha256": "5414e1ac0c35e451d28595b2a2cba05e2ca301fdeb755b0a469408443093dafc"
+    },
+    {
+      "file": "terrain_patch_128m.apron.bin",
+      "bytes": 139884,
+      "sha256": "8bfc934994311f04e80e40a22e76dc7d631da79ac66d271b9949f0d17fb0b0de"
+    },
+    {
+      "file": "terrain_patch_128m.fixtures.json",
+      "bytes": 6163,
+      "sha256": "dfe48ff50a261bf3b4b4fb0166236fab6d73835fb98fe88c4925d56381914169"
+    },
+    {
+      "file": "terrain_patch_128m.height16.bin",
+      "bytes": 132098,
+      "sha256": "866bc86cdd157f839e2c3856ce1260c6a478fb577d3452878244d3a9b3a503e1"
+    },
+    {
+      "file": "terrain_patch_128m.mesh.bin",
+      "bytes": 4193788,
+      "sha256": "52ab9aad905bf799b78f5d4c33ede9739ae92f7c07ceefff3d9e61f1a1a89a8d"
+    },
+    {
+      "file": "terrain_patch_128m.meta.json",
+      "bytes": 5539,
+      "sha256": "a2349f193a06976f26befc7cd95a3555ec464bdc71d0c91f945cbec774c6945c"
+    },
+    {
+      "file": "terrain_patch_128m.noise.bin",
+      "bytes": 1048576,
+      "sha256": "a2433fdf8bd4cae30a56581aa28fe69a1973d6cb4cb4710ed63ad1f1a11d623e"
+    },
+    {
+      "file": "terrain_patch_128m.shadow.bin",
+      "bytes": 1052772,
+      "sha256": "091f8a53527d6cd0899214d0dfa5ab9250b5b423a06d7a65e0a6cf995fc4726e"
+    },
+    {
+      "file": "terrain_patch_128m.splat_extra.bin",
+      "bytes": 1048576,
+      "sha256": "9c0077ac38902c0cb9ff674e7b5400bff9a6da79cae4dd49086aa2bd38a8f2d1"
+    },
+    {
+      "file": "terrain_patch_128m.splat_hero.bin",
+      "bytes": 1048576,
+      "sha256": "45774ce06ad586d71ee940ca0ce7b40cc31981899ddc83dde0c4f752a970a534"
+    },
+    {
+      "file": "terrain_patch_128m.strip.bin",
+      "bytes": 309068,
+      "sha256": "9f6a8ab88436d5da4e30aa73aa317268903c66b1c9c60f019c8237444f11e1b2"
+    },
+    {
+      "file": "terrain_patch_128m.water.bin",
+      "bytes": 105252,
+      "sha256": "51779d3e1634e40c0731ed29ebe645fe53e58db6527da3aca0e4576a53ea517f"
+    }
+  ]
+}

@@ -88,7 +88,14 @@
       "cap_max": 1500,
       "gpu_rain_active_max": 8000
     },
-    "decals_visible_max": 64
+    "decals_visible_max": 64,
+    "materials": {
+      "world_palette_max": 50
+    },
+    "lookdev": {
+      "mesh_instances_max": 5,
+      "ground_overlay_layers_allowed": 0
+    }
   },
   "terrain": {
     "sector_size_m": 1024,
@@ -119,6 +126,7 @@
       "revetment_panel_tris_max": 400,
       "unique_ruin_piece_tris_max": 5000,
       "colliders_per_module_max": 4,
+      "material_slots_per_module_max": 3,
       "visible_multimesh_instances_max": 8000
     }
   },

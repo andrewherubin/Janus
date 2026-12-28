@@ -1,0 +1,883 @@
+{
+  "checks": [
+    {
+      "detail": 0.36,
+      "name": "ads_raise_within_standards",
+      "pass": true
+    },
+    {
+      "detail": 0.36,
+      "name": "ads_raise_matches_timeline",
+      "pass": true
+    },
+    {
+      "detail": 0.3667,
+      "name": "ads_raise_observed_within_one_frame",
+      "pass": true
+    },
+    {
+      "detail": 48.0,
+      "name": "ads_fov_48",
+      "pass": true
+    },
+    {
+      "detail": 0.0,
+      "name": "ads_base_alignment_exact",
+      "pass": true
+    },
+    {
+      "detail": 0.000108,
+      "name": "ads_live_alignment_tight",
+      "pass": true
+    },
+    {
+      "detail": 0.2,
+      "name": "ads_eye_relief_0_20",
+      "pass": true
+    },
+    {
+      "detail": 0.6616,
+      "name": "ads_front_forward_of_rear",
+      "pass": true
+    },
+    {
+      "detail": "0 hits / 28136 tris",
+      "name": "ads_sightline_clear",
+      "pass": true
+    },
+    {
+      "detail": 0.04,
+      "name": "shot_fired_event_delay",
+      "pass": true
+    },
+    {
+      "detail": 4,
+      "name": "shot_decrements_rounds",
+      "pass": true
+    },
+    {
+      "detail": 1,
+      "name": "muzzle_flash_on_shot",
+      "pass": true
+    },
+    {
+      "detail": 0.8801,
+      "name": "camera_recoil_applied",
+      "pass": true
+    },
+    {
+      "detail": 1.0539,
+      "name": "weapon_kick_applied",
+      "pass": true
+    },
+    {
+      "detail": false,
+      "name": "bolt_ready_false_after_shot",
+      "pass": true
+    },
+    {
+      "detail": "needs_bolt_cycle",
+      "name": "fire_gated_until_bolt_cycle",
+      "pass": true
+    },
+    {
+      "detail": 4,
+      "name": "no_extra_round_spent",
+      "pass": true
+    },
+    {
+      "detail": 0.0,
+      "name": "camera_recoil_recovers_to_zero",
+      "pass": true
+    },
+    {
+      "detail": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "name": "aim_pivot_undisturbed_by_recoil",
+      "pass": true
+    },
+    {
+      "detail": 1,
+      "name": "flash_and_smoke_finished",
+      "pass": true
+    },
+    {
+      "detail": 0.3,
+      "name": "ads_lower_within_standards",
+      "pass": true
+    },
+    {
+      "detail": 0.29,
+      "name": "ads_lower_matches_timeline",
+      "pass": true
+    },
+    {
+      "detail": 74.0,
+      "name": "hip_fov_74",
+      "pass": true
+    },
+    {
+      "detail": "[\"bolt_cycle_start\", \"bolt_unlock\", \"bolt_back\", \"casing_eject\", \"bolt_forward\", \"bolt_lock\"]",
+      "name": "bolt_event_order",
+      "pass": true
+    },
+    {
+      "detail": 0.72,
+      "name": "bolt_cycle_within_standards",
+      "pass": true
+    },
+    {
+      "detail": 0.72,
+      "name": "bolt_cycle_matches_timeline",
+      "pass": true
+    },
+    {
+      "detail": {
+        "bolt_back": 0.36,
+        "casing": 0.36
+      },
+      "name": "casing_at_bolt_back",
+      "pass": true
+    },
+    {
+      "detail": {
+        "bolt_pos_err_m": 0.0,
+        "bolt_rot_err_deg": 0.0,
+        "clip_visible": false,
+        "magazine_pos_err_m": 0.0,
+        "sling_visible": false,
+        "trigger_rot_err_deg": 0.0
+      },
+      "name": "bolt_parts_return_to_rest",
+      "pass": true
+    },
+    {
+      "detail": true,
+      "name": "bolt_ready_true_at_lock",
+      "pass": true
+    },
+    {
+      "detail": 0,
+      "name": "casing_lifecycle_clears",
+      "pass": true
+    },
+    {
+      "detail": 2.62,
+      "name": "g98_reload_within_standards",
+      "pass": true
+    },
+    {
+      "detail": {
+        "rounds_pushed": 5,
+        "saw_clip": true
+      },
+      "name": "g98_clip_stages_visible",
+      "pass": true
+    },
+    {
+      "detail": false,
+      "name": "g98_clip_hidden_at_end",
+      "pass": true
+    },
+    {
+      "detail": "[\"reload_start\", \"bolt_unlock\", \"bolt_back\", \"bolt_open\", \"clip_guide\", \"clip_insert\", \"round_push\", \"round_push\", \"round_push\", \"round_push\", \"round_push\", \"clip_eject\", \"bolt_forward\", \"bolt_lock\", \"reload_ready\"]",
+      "name": "reload_event_order",
+      "pass": true
+    },
+    {
+      "detail": 5,
+      "name": "reload_rounds_restored",
+      "pass": true
+    },
+    {
+      "detail": {
+        "bolt_pos_err_m": 0.0,
+        "bolt_rot_err_deg": 0.0,
+        "clip_visible": false,
+        "magazine_pos_err_m": 0.0,
+        "sling_visible": false,
+        "trigger_rot_err_deg": 0.0
+      },
+      "name": "reload_bolt_returns_rest",
+      "pass": true
+    },
+    {
+      "detail": true,
+      "name": "reload_restores_fireable",
+      "pass": true
+    },
+    {
+      "detail": 2.62,
+      "name": "reload_ready_event_at_total",
+      "pass": true
+    },
+    {
+      "detail": 0.1,
+      "name": "reload_interruptible_early",
+      "pass": true
+    },
+    {
+      "detail": {
+        "accepted": true,
+        "reason": ""
+      },
+      "name": "reload_cancel_accepted",
+      "pass": true
+    },
+    {
+      "detail": 4,
+      "name": "reload_cancel_preserves_ammo",
+      "pass": true
+    },
+    {
+      "detail": "hip",
+      "name": "reload_cancel_restores_state",
+      "pass": true
+    },
+    {
+      "detail": {
+        "bolt_pos_err_m": 0.0,
+        "bolt_rot_err_deg": 0.0,
+        "clip_visible": false,
+        "magazine_pos_err_m": 0.0,
+        "sling_visible": false,
+        "trigger_rot_err_deg": 0.0
+      },
+      "name": "reload_cancel_parts_rest",
+      "pass": true
+    },
+    {
+      "detail": 0.3,
+      "name": "reload_committed_after_window",
+      "pass": true
+    },
+    {
+      "detail": "reload_committed",
+      "name": "reload_late_cancel_denied",
+      "pass": true
+    },
+    {
+      "detail": "reload_committed",
+      "name": "reload_committed_sprint_denied",
+      "pass": true
+    },
+    {
+      "detail": {
+        "accepted": true,
+        "reason": "reload_interrupted"
+      },
+      "name": "sprint_interrupts_early_reload",
+      "pass": true
+    },
+    {
+      "detail": {
+        "elapsed": 0.1,
+        "phase": "bolt_open",
+        "source": "sprint"
+      },
+      "name": "sprint_interrupt_source",
+      "pass": true
+    },
+    {
+      "detail": 4,
+      "name": "sprint_interrupt_preserves_ammo",
+      "pass": true
+    },
+    {
+      "detail": 0.22,
+      "name": "sprint_enter_within_0_25",
+      "pass": true
+    },
+    {
+      "detail": 78.0,
+      "name": "sprint_fov_plus_4",
+      "pass": true
+    },
+    {
+      "detail": [
+        0.1035,
+        -0.1478,
+        -0.2909
+      ],
+      "name": "sprint_weapon_lowered",
+      "pass": true
+    },
+    {
+      "detail": 0.0,
+      "name": "sprint_aim_blend_zero",
+      "pass": true
+    },
+    {
+      "detail": {
+        "phase": 3.4496,
+        "stride": 0.9305
+      },
+      "name": "sprint_stride_motion_advances",
+      "pass": true
+    },
+    {
+      "detail": {
+        "accepted": true,
+        "buffered": true,
+        "reason": "buffered_sprint_out"
+      },
+      "name": "sprint_fire_buffered",
+      "pass": true
+    },
+    {
+      "detail": 0.4,
+      "name": "sprint_out_to_fire_within_0_45",
+      "pass": true
+    },
+    {
+      "detail": {
+        "exit": 2,
+        "ready": 3,
+        "shot": 5,
+        "trigger": 4
+      },
+      "name": "sprint_out_event_order",
+      "pass": true
+    },
+    {
+      "detail": {
+        "buffered": true,
+        "rounds_after": 4,
+        "source": "sprint_out",
+        "weapon": "gewehr_98"
+      },
+      "name": "sprint_fire_buffered_flag",
+      "pass": true
+    },
+    {
+      "detail": "hip",
+      "name": "sprint_fire_returns_hip",
+      "pass": true
+    },
+    {
+      "detail": {
+        "crouch": 1.15,
+        "stand": 1.6
+      },
+      "name": "crouch_eye_height_lowered",
+      "pass": true
+    },
+    {
+      "detail": "crouched",
+      "name": "sprint_denied_crouched",
+      "pass": true
+    },
+    {
+      "detail": 74.0,
+      "name": "crouch_fov_unchanged",
+      "pass": true
+    },
+    {
+      "detail": 1.6,
+      "name": "crouch_stand_restores_eye",
+      "pass": true
+    },
+    {
+      "detail": -0.0235,
+      "name": "landing_dips_camera",
+      "pass": true
+    },
+    {
+      "detail": -0.021551,
+      "name": "landing_moves_weapon",
+      "pass": true
+    },
+    {
+      "detail": 0.0,
+      "name": "landing_recovers",
+      "pass": true
+    },
+    {
+      "detail": {
+        "aim_blend": 0.0,
+        "camera_pivot_euler_deg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "camera_pivot_pos": [
+          0.0,
+          1.6,
+          0.0
+        ],
+        "feel_euler_deg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "feel_pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "fov_deg": 74.0,
+        "recoil_euler_deg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "sprint_blend": 0.0,
+        "viewmodel_euler_deg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "viewmodel_origin": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "name": "zero_camera_and_weapon_drift",
+      "pass": true
+    },
+    {
+      "detail": [
+        0.1486,
+        -0.1025,
+        -0.2931
+      ],
+      "name": "hip_pose_exact_after_settle",
+      "pass": true
+    },
+    {
+      "detail": {
+        "bolt_pos_err_m": 0.0,
+        "bolt_rot_err_deg": 0.0,
+        "clip_visible": false,
+        "magazine_pos_err_m": 0.0,
+        "sling_visible": false,
+        "trigger_rot_err_deg": 0.0
+      },
+      "name": "weapon_parts_at_rest",
+      "pass": true
+    },
+    {
+      "detail": false,
+      "name": "sling_hidden_in_fp",
+      "pass": true
+    },
+    {
+      "detail": "janus-ww1-character-grips-v1",
+      "name": "finger_grip_poses_loaded",
+      "pass": true
+    },
+    {
+      "detail": {
+        "ads": {
+          "ik_error_max_m": 0.0,
+          "peak_since_reset_m": 0.000001,
+          "wrist_err_l_m": 0.0,
+          "wrist_err_r_m": 0.0
+        },
+        "hip": {
+          "ik_error_max_m": 0.0,
+          "peak_since_reset_m": 0.000001,
+          "wrist_err_l_m": 0.0,
+          "wrist_err_r_m": 0.0
+        },
+        "peak_since_reset_m": 0.000001
+      },
+      "name": "hand_ik_reaches_grips",
+      "pass": true
+    }
+  ],
+  "checks_failed": 0,
+  "checks_total": 72,
+  "frame_dt_s": 0.0167,
+  "passed": true,
+  "schema": "janus-ww1-rifle-feel-lab-telemetry-v1",
+  "sections": {
+    "ads_alignment": {
+      "base_align_error_m": 0.0,
+      "base_eye_relief_m": 0.2,
+      "eye_relief_m": 0.2,
+      "front_camera_local": "(-0.000017, 0.000108, -0.8616)",
+      "front_forward_of_rear": true,
+      "live_align_error_m": 0.000108,
+      "rear_camera_local": "(-0.000004, 0.000108, -0.2)",
+      "sight_separation_m": 0.6616
+    },
+    "bolt_cycle": {
+      "events": [
+        {
+          "audio": "bolt_handle",
+          "event": "bolt_cycle_start",
+          "fx": "bolt_hand_grab",
+          "state": "hip",
+          "t": 3.2833
+        },
+        {
+          "audio": "bolt_unlock",
+          "event": "bolt_unlock",
+          "fx": "bolt_lift",
+          "state": "bolt_cycle",
+          "t": 3.4333
+        },
+        {
+          "audio": "bolt_back",
+          "event": "bolt_back",
+          "fx": "bolt_back",
+          "state": "bolt_cycle",
+          "t": 3.6433
+        },
+        {
+          "audio": "casing_tinkle",
+          "event": "casing_eject",
+          "fx": "casing_eject",
+          "state": "bolt_cycle",
+          "t": 3.6433
+        },
+        {
+          "audio": "bolt_forward",
+          "event": "bolt_forward",
+          "fx": "bolt_forward",
+          "state": "bolt_cycle",
+          "t": 3.8333
+        },
+        {
+          "audio": "bolt_lock",
+          "event": "bolt_lock",
+          "fx": "bolt_lock",
+          "state": "bolt_cycle",
+          "t": 4.0033
+        }
+      ],
+      "max_lift_deg": 62.0,
+      "max_travel_m": 0.085,
+      "observed_frames": 44
+    },
+    "casing_lifecycle": {
+      "active_casings_after_1_5s": 0
+    },
+    "crouch_landing": {
+      "crouch_eye_m": 1.15,
+      "landing_dip_peak_m": -0.0235,
+      "stand_eye_m": 1.6,
+      "stand_restored_m": 1.6,
+      "zero_drift": {
+        "aim_blend": 0.0,
+        "camera_pivot_euler_deg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "camera_pivot_pos": [
+          0.0,
+          1.6,
+          0.0
+        ],
+        "feel_euler_deg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "feel_pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "fov_deg": 74.0,
+        "recoil_euler_deg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "sprint_blend": 0.0,
+        "viewmodel_euler_deg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "viewmodel_origin": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "events_start": [],
+    "fire_effects": {
+      "active_casings": 0,
+      "casings_spawned": 0,
+      "flash_count": 1,
+      "flash_visible": true,
+      "kick_pitch_deg": 1.0539,
+      "kick_roll_deg": 0.2347,
+      "kick_yaw_deg": 0.1498,
+      "kick_z_m": 0.006998,
+      "landing_weapon_pitch_deg": 0.0,
+      "landing_weapon_y_m": 0.0,
+      "smoke_count": 1,
+      "smoke_visible": true,
+      "sway_pitch_deg": 0.0,
+      "sway_yaw_deg": 0.0
+    },
+    "reload": {
+      "events": [
+        {
+          "audio": "reload_handle",
+          "event": "reload_start",
+          "fx": "reload_pose",
+          "state": "hip",
+          "t": 5.5167
+        },
+        {
+          "audio": "bolt_unlock",
+          "event": "bolt_unlock",
+          "fx": "bolt_lift",
+          "state": "reload",
+          "t": 5.6967
+        },
+        {
+          "audio": "bolt_back",
+          "event": "bolt_back",
+          "fx": "bolt_back",
+          "state": "reload",
+          "t": 5.8767
+        },
+        {
+          "audio": "bolt_back",
+          "event": "bolt_open",
+          "fx": "bolt_open",
+          "state": "reload",
+          "t": 5.8767
+        },
+        {
+          "audio": "clip_guide",
+          "event": "clip_guide",
+          "fx": "clip_guide",
+          "state": "reload",
+          "t": 6.2167
+        },
+        {
+          "audio": "clip_insert",
+          "event": "clip_insert",
+          "fx": "clip_insert",
+          "state": "reload",
+          "t": 6.5967
+        },
+        {
+          "audio": "round_push",
+          "event": "round_push",
+          "fx": "round_push",
+          "state": "reload",
+          "t": 6.6847
+        },
+        {
+          "audio": "round_push",
+          "event": "round_push",
+          "fx": "round_push",
+          "state": "reload",
+          "t": 6.7727
+        },
+        {
+          "audio": "round_push",
+          "event": "round_push",
+          "fx": "round_push",
+          "state": "reload",
+          "t": 6.8607
+        },
+        {
+          "audio": "round_push",
+          "event": "round_push",
+          "fx": "round_push",
+          "state": "reload",
+          "t": 6.9487
+        },
+        {
+          "audio": "round_push",
+          "event": "round_push",
+          "fx": "round_push",
+          "state": "reload",
+          "t": 7.0367
+        },
+        {
+          "audio": "clip_eject",
+          "event": "clip_eject",
+          "fx": "clip_eject",
+          "state": "reload",
+          "t": 7.3167
+        },
+        {
+          "audio": "bolt_forward",
+          "event": "bolt_forward",
+          "fx": "bolt_forward",
+          "state": "reload",
+          "t": 7.5367
+        },
+        {
+          "audio": "bolt_lock",
+          "event": "bolt_lock",
+          "fx": "bolt_lock",
+          "state": "reload",
+          "t": 7.7567
+        },
+        {
+          "audio": "reload_ready",
+          "event": "reload_ready",
+          "fx": "reload_ready",
+          "state": "reload",
+          "t": 8.1367
+        }
+      ],
+      "max_clip_rounds_pushed": 5,
+      "max_mag_drop_m": 0.0,
+      "observed_frames": 158,
+      "saw_clip": true
+    },
+    "reload_interrupt_cancel": {
+      "events": [
+        {
+          "audio": "reload_handle",
+          "event": "reload_start",
+          "fx": "reload_pose",
+          "state": "hip",
+          "t": 0.0
+        },
+        {
+          "audio": "reload_cancel",
+          "event": "reload_cancelled",
+          "fx": "reload_cancel",
+          "state": "reload",
+          "t": 0.1
+        }
+      ],
+      "window_s": 0.26
+    },
+    "sightline": {
+      "clear": true,
+      "hits": 0,
+      "max_ray_m": 1.5,
+      "nearest_hit_m": 1.5,
+      "triangles_tested": 28136
+    },
+    "sprint_fire": {
+      "events": [
+        {
+          "audio": "cloth_rustle",
+          "event": "sprint_enter_start",
+          "fx": "sprint_carry_lower",
+          "state": "hip",
+          "t": 0.3333
+        },
+        {
+          "audio": "",
+          "event": "sprint_entered",
+          "fx": "sprint_carry",
+          "state": "sprint",
+          "t": 0.5533
+        },
+        {
+          "audio": "cloth_rustle",
+          "event": "sprint_exit_start",
+          "fx": "sprint_carry_raise",
+          "state": "sprint",
+          "t": 0.9
+        },
+        {
+          "audio": "",
+          "event": "sprint_out_ready",
+          "fx": "rifle_raised",
+          "state": "sprint_out",
+          "t": 1.26
+        },
+        {
+          "audio": "trigger_pull",
+          "event": "trigger_pull",
+          "fx": "",
+          "state": "sprint_out",
+          "t": 1.26
+        },
+        {
+          "audio": "rifle_shot",
+          "event": "shot_fired",
+          "fx": "muzzle_flash,smoke,recoil_kick",
+          "state": "fire",
+          "t": 1.3
+        }
+      ],
+      "hip_weapon_origin": [
+        0.1486,
+        -0.1025,
+        -0.2931
+      ],
+      "sprint_weapon_origin": [
+        0.1035,
+        -0.1478,
+        -0.2909
+      ],
+      "weapon_drop_y_m": -0.0453
+    }
+  },
+  "spec": {
+    "ads_lower_s": 0.29,
+    "ads_raise_s": 0.36,
+    "bolt_cycle_s": 0.72,
+    "magazine_capacity": 5,
+    "reload_s": 2.62,
+    "reload_type": "stripper_clip",
+    "sprint_enter_s": 0.22,
+    "sprint_out_s": 0.36,
+    "sprint_out_to_fire_s": 0.4
+  },
+  "standards": {
+    "ads_lower_s_range": [
+      0.24,
+      0.34
+    ],
+    "ads_raise_s_range": [
+      0.3,
+      0.42
+    ],
+    "bolt_cycle_s_range": [
+      0.6,
+      0.85
+    ],
+    "g98_reload_s_range": [
+      2.4,
+      3.0
+    ],
+    "movement_speeds_m_s": {
+      "crouch": 1.4,
+      "sprint": 4.2,
+      "walk": 2.4
+    },
+    "smle_reload_s_range": [
+      2.0,
+      2.6
+    ],
+    "sprint_enter_max_s": 0.25,
+    "sprint_out_to_fire_max_s": 0.45
+  },
+  "timings": {
+    "ads_lower_observed_s": 0.3,
+    "ads_lower_s": 0.3,
+    "ads_raise_observed_s": 0.3667,
+    "ads_raise_rule_s": 0.36,
+    "bolt_cycle_observed_s": 0.7333,
+    "bolt_cycle_s": 0.72,
+    "bolt_phases_s": {
+      "lock": 0.17,
+      "pull_back": 0.21,
+      "push_forward": 0.19,
+      "unlock": 0.15
+    },
+    "reload_observed_s": 2.6333,
+    "reload_s": 2.62,
+    "shot_delay_s": 0.04,
+    "sprint_enter_observed_s": 0.2333,
+    "sprint_enter_rule_s": 0.22,
+    "sprint_out_to_fire_observed_s": 0.4167,
+    "sprint_out_to_fire_rule_s": 0.4
+  },
+  "weapon_id": "gewehr_98"
+}

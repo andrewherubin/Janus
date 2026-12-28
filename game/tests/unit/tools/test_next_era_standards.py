@@ -45,6 +45,11 @@ def test_manifest_encodes_reconciled_performance_and_lod_limits():
     assert terrain["shader_texture_samples_max"] <= 8
     assert terrain["transparent_ground_overlay_layers_allowed"] == 0
     assert terrain["ssil_ssr_sdfgi_default"] is False
+    assert terrain["trench_kit"]["material_slots_per_module_max"] <= 4
+    render = data["render_budget"]
+    assert 1 <= render["materials"]["world_palette_max"] <= 50
+    assert render["lookdev"]["ground_overlay_layers_allowed"] == 0
+    assert render["lookdev"]["mesh_instances_max"] >= 5
     chars = data["characters"]
     assert chars["finger_bones"] == 30
     assert chars["lod0_tris_hard_cap"] <= 40000

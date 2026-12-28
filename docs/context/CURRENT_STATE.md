@@ -1,6 +1,6 @@
 # Current State - Janus
 
-**Last updated:** 2026-12-27
+**Last updated:** 2026-12-28
 **Status:** Playable early build. Pure-Python deterministic rules/tooling, a runnable
 Godot 4.8 client (tabbed command shell + 3D mission loop + real ENet LAN co-op session flow),
 generated/imported 3D models, generated mercenary identities/appearance variants,
@@ -27,8 +27,23 @@ anything beyond this list without adding code and passing tests.
   indexed in `docs/spikes/README.md`) drove a standards reset for the next era:
   WW1 Western Front 1916 Somme/Ancre sector, British/Commonwealth vs German
   Empire, trench warfare. The shipped playable build below remains the WW2
-  prototype; no WW1 gameplay/map/character/weapon/animation/audio replacement
-  is implemented yet.
+  prototype; no WW1 gameplay/map/character/weapon/animation replacement is
+  implemented yet. A standalone WW1 audio foundation (213 CC0 assets, manifest,
+  validator) and runtime module (`WW1AudioRuntime`, not wired into gameplay or
+  the era switch; manual listening QA pending) exist; see the WW1 audio section
+  below.
+- **Consolidation on integration branch (2026-12-28, not merged to `main`,
+  Gate 1 not fully signed off):** the core/parity (with `ww1/feel-lab` and
+  initial integrated-bay snapshot `d877017`), audio runtime, animation library,
+  perf-gate and final `lookdev/integrated-bay` (`bc52ad6`, merged `b6680a8`;
+  final character polish `40eaf3e`, restaged bay v2, `final_v2` renders/
+  diagnostics/sheets/bench) streams are merged and verified on local branch
+  `ww1/main-integration`; see `docs/context/WW1_CONSOLIDATION_STATUS.md` for
+  merge SHAs, verification results and pending work. Final_v2 visual direction
+  was reviewed and accepted by the agent acting on the user's delegated review
+  for progression, while external blind 3-reviewer/manual QA review, full
+  Gate 1 sign-off and Gates 2-5 remain pending, as do the WW1
+  runtime/mission/UI/era pivot.
 - **Canonical docs:** `docs/design/NEXT_ERA_CARRYOVER.md` (what carries
   forward: invariants, deterministic Python/GDScript rules/parity, host
   authority, local saves, roster/XP/contracts, UI shell, tests/release tooling;
@@ -56,12 +71,320 @@ anything beyond this list without adding code and passing tests.
   transparent ground overlays; MPFB2 base 35.7k tris/53 bones vs 300k-triangle
   24-bone GLBs; MPFB WW1 blockout 57k tris/23 materials; AnimationTree ~20x
   cheaper than GDScript bone sampling; 52 generated 22 kHz WAVs analysed as
-  synthetic). Gates 0-5 and the Look-Dev Lab are next; implementation has not
-  started.
+  synthetic).
+- **Gate 1 look-dev streams (merged to local integration branch, not merged to main; delegated visual direction accepted for progression, full Gate 1 sign-off pending):**
+  `docs/lookdev/TERRAIN_TRENCH_LAB.md` (compiled 128 m terrain + overcast
+  look-dev lab, plus terrain polish pass: single-chart projection/clay wall
+  source/512 detail normal LUT/eroded craters/haze horizon/seam fixes),
+  `TRENCH_KIT_LAB.md` (42-module trench kit + polish pass, debris scatter
+  modules), `CHARACTERS_LAB.md` (British/German LOD0-2 + 9,079-tri two-arm FP
+  arms; `grip_poses.json` v3 `weapon_fit` for SMLE/G98 right+left hands with
+  thumb-up/palm-inward/index-on-trigger metrics and solved finger poses,
+  applied by `soldier_poser.gd` (`apply_weapon_fit_arm`, `attached_point`,
+  `fp_model_xf`/`fp_weapon_form`/`apply_fp_grips`); sculpted hands/nails, 2K
+  skin maps, FP hand+sleeve atlases, distinct faces, helmet net/scrim,
+  gear/boot detail, fixed German canister layout, 1K gear maps),
+  `WEAPONS_LAB.md` (SMLE, Gewehr 98, Mills No.5) and `INTEGRATED_BAY.md`
+  (all four streams + polish branches merged in `lookdev/integrated_bay/`:
+  terrain `8fa66e4`, kit `87d27bd`, characters `40eaf3e` incl `4f0e7cc`;
+  final integration merge `a9c4000`, merged into `ww1/main-integration` as
+  `bc52ad6`/`b6680a8`; restaged 100-instance bay with 3-course sandbag
+  platform, strongpoint pulled to ~24 m, 11 `debris_scatter_a/b`, 5 Mills,
+  full-length crossed SMLE/G98; eye-mounted shoulder/cheek-weld aiming stance
+  with head_roll + `weapon_fit` v3 thumb-up/palm-inward/trigger-pad grips for
+  all five soldiers and two-arm FP arms/sleeves with 2K hand/sleeve atlases;
+  lab-only gear-weight / uniform bridge-face skinning workaround; 8 stations,
+  25 hand/arm/FP diagnostics, contact sheets and 150-frame 1080p bench outside
+  the repo: 4.67-8.64 ms avg, video 660.6 MB / texture 586.0 MB, all LOD0;
+  perf_probe `--compare` PASS on the merged v2 assets at clean commit
+  `b6680a8`). **Review status:** final_v2 renders/diagnostics/sheets were
+  reviewed by the agent acting on the user's delegated review and the visual
+  direction was accepted for progression (thumb-up/palm-inward trigger hand,
+  shoulder/cheek-aligned aim, natural two-arm FP sleeves/hands, skinning
+  stretch fix, coherent sandbags/wire/terrain/revetments); external blind
+  3-reviewer/manual QA review, upstream skinning fixes, authored animation/
+  AnimationTree timing, VRAM-compressed assets and full gameplay-scene
+  integration remain pending, so **Gate 1 is not fully signed off**. Gate 1
+  final sign-off, the Look-Dev Lab gate decision and Gates 2-5 implementation
+  remain pending; no WW1 gameplay/map/UI/audio replacement is implemented yet
+  (the standalone WW1 audio runtime module below is not wired into gameplay).
+- **Gate 3 Rifle Feel Lab foundation (merged to integration via
+  `ww1/core-gdscript-parity`, not Gate 3 sign-off):** `docs/lookdev/RIFLE_FEEL_LAB.md` -
+  `game/src/rules/ww1_action_timeline.gd` pure deterministic heavy-sim
+  timelines/events for SMLE No.1 MkIII and Gewehr 98 (ADS raise/lower 0.36/0.29 s,
+  sprint gates, sprint-out-to-fire 0.40 s, 0.72 s bolt cycle, SMLE 2.45 s
+  detachable-magazine reload, G98 2.62 s stripper-clip reload, interrupt
+  windows, 0.18 s input buffer, bayonet/grenade timings, FX/audio hook cues),
+  plus `lookdev/feel_lab/` isolated Forward+ scene/rig with runtime GLB+texture
+  load, grip-pose FP arms IK, weapon part animation (bolt/trigger/mag/clip),
+  ADS sight socket alignment and sightline check, camera feel stack
+  (`CameraPivot -> RecoilPivot -> FeelPivot -> Camera`, `ViewMotionRules`,
+  `CombatBallistics`, landing/crouch), procedural flash/smoke/casing FX,
+  deterministic telemetry fixtures (`lookdev/feel_lab/telemetry/`, 72 checks
+  per weapon passing byte-identically) and outside-repo 1600x900/1920x1080
+  renders for 12 states x 2 weapons. Tests:
+  `tests/unit/ww1_action_timeline_test.gd` (11),
+  `tests/unit/ww1_feel_lab_fixture_test.gd` (2). Remaining Gate 3 blockers:
+  authored clips/`AnimationTree`/`SkeletonModifier3D` migration, hands that
+  actually operate bolt/mag/clip and pending FP arms hand rework, audio playback
+  integration, third-person/actor scope and perf gate.
+- **WW1 animation library foundation (implemented, look-dev only, branch
+  `ww1/animation-library`, not Gate 1/2/3 sign-off):** free CC0 Quaternius
+  Universal Animation Library 1 + 2 Standard packs (43 + 43 source clips,
+  pinned archive/GLB SHA-256, raw downloads in local cache only, paid
+  Pro/Source not purchased) retargeted by pure-Python
+  `tools/ww1_anim/retarget_ual.py` + `build_animation_library.gd` to the
+  shared 53-bone British/German rig (30 finger bones, height scale 0.955086,
+  30 fps, in-place, per-clip ground alignment, finger tracks included) into
+  committed `game/assets/ww1/animations/ww1_animation_library.res` (25 clips,
+  1.33 MiB, 54 tracks/clip max, CC0, `manifest.json` + `PROVENANCE.md` +
+  `LICENSE.txt`). Clips cover idle/walk/jog/sprint/carry-walk/crouch
+  idle+walk/jump start+air+land/1 m ledge climb/climb base/pistol idle+aim
+  (up/neutral/down)+shoot+reload/hit chest+head+knockback/death/melee
+  hook+recover/overhand throw/interact. **No two-handed rifle aim/bolt/reload,
+  strafe/backpedal, prone/crawl, trench/ladder traversal, MG/shotgun/bayonet,
+  bandage/gas-mask or directional deaths exist in free UAL Standard** (hand-key
+  later; documented in `docs/lookdev/ANIMATION_LIBRARY.md`). Isolated
+  `lookdev/anim_probe/` validated all 25 clips on British/German LOD0/LOD1
+  (bones 53/30, paths resolve, poses apply, loop seams clean, no scale/bounds
+  errors), AnimationTree BlendSpace1D smoke (54.14 deg pose delta), 24-actor
+  manual CPU advance 0.69 ms/frame player / 0.74 ms/frame tree (up to
+  ~1.02/1.12 ms under concurrent machine load), and 35
+  Forward+ snapshots per resolution (1920x1080 + 1600x900) + 4 contact sheets
+  under temp `lookdev-shots/anim_library/final_shots`. Tests:
+  `tests/unit/ww1_animation_library_test.gd`,
+  `game/tests/unit/tools/test_ww1_anim_library.py`. Not integrated into runtime
+  actors, no weapon tracks/events/IK/AnimationTree assets yet.
 - **Known gap:** current shipped WW2 prototype does not meet the new WW1
   standards and is not claimed as realistic; do not extend its procedural art
   pipeline or `mission.gd` world builders for the new era.
 
+## WW1 Pure Rules & Content Foundation (Implemented, Pure Python + GDScript Parity, 2026-12-27)
+
+- **Status:** additive, deterministic, stdlib-only WW1 rules/content/test
+  foundation is implemented and tested, with pure deterministic GDScript
+  parity mirrors and shared golden fixtures (see next section); the shipped
+  WW2 prototype/runtime, UI, assets, saves, networking, and existing
+  `game/data/*.json` loaders are unchanged. No WW1 Godot gameplay scene, UI,
+  terrain/character/weapon runtime integration, audio or save-v3 migration is
+  implemented yet, and Gate 1+ remain pending.
+- **Weapon action timelines (`game/src/core/ww1_actions.py`):** pure data-driven
+  action specs/state machine for AA/ADS raise/lower, sprint enter/exit
+  (`sprint-out-to-fire <= 0.45 s`), bolt cycle phases (`bolt_unlock`, `bolt_back`,
+  `eject`, `bolt_forward`, `bolt_lock`, `ready`), reload timelines (`clip`,
+  `detachable_mag`, `pistol`, `shotgun_shell`, `mg_feed`), fire/cooldown/
+  magazine gating, interrupt/cancel rules, melee/bayonet, grenade throw/fuse,
+  per-weapon overrides for all 10 roster weapons (`actions_for`), and
+  JSON-able snapshot/restore. Durations/ranges are checked against
+  `docs/design/ww1_standards.json` in tests.
+- **Heavy-simulation movement (`game/src/core/ww1_movement.py`):** walk 2.4,
+  crouch 1.4, stamina-limited sprint 4.2 m/s; sprint blocked while aiming,
+  crouched, exhausted/cooling down or traversing; stamina drain/recovery and
+  exhaustion cooldown; ADS/aiming and crouch speed/recovery multipliers;
+  1.25x weapon handling multiplier; contextual vault/mantle/climb/ladder
+  traversal validation with 0.4 m capsule, 0.35 m floor snap, 46 degree max
+  floor angle, stamina costs and deterministic step/snapshot API.
+- **Trench sector rules (`game/src/core/ww1_sector.py`):** shared Ancre/Juniper
+  pocket parameterized by `player_side` (`british_commonwealth` /
+  `german_empire`, 180-degree player-frame orientation) with phase clock
+  (prep/barrage/assault/consolidate/counterattack/relief), piecewise creeping
+  barrage schedule with optional holds, shell-cut/intact wire gaps and timed
+  wire cutting, trench node clearing/strongpoint capture, dugout charge/plant/
+  fuse detonation, seeded counterattack wave lanes/timing, relief handover,
+  timeout/breach/wiped outcomes, compact snapshot/restore and deterministic
+  `DeterministicRng`.
+- **Additive content validation/data (`game/src/content/ww1_validation.py`,
+  `game/data/ww1/`):** strict validators for `sector_ancre_juniper.json`
+  (18 symmetric trench nodes, links/reachability, 4 wire belts, dugouts,
+  spawn lanes, crater lanes, landmarks, side symmetry/bounds), `roles_ww1.json`
+  (4 roles, 10-weapon roster, per-weapon action overrides), and
+  `missions_ww1.json` (`ww1_over_the_top` assault and `ww1_stand_to` defense,
+  both side-selectable, phase/wave/barrage/objective/spawn-distance checks).
+  `tools/validate_content.py` runs the additive WW1 validation alongside
+  existing content validation.
+- **Tests:** `game/tests/unit/core/test_ww1_actions.py`,
+  `test_ww1_movement.py`, `test_ww1_sector.py`, and
+  `game/tests/integration/content/test_ww1_validation.py` cover timelines,
+  interrupts, movement/stamina/traversal edge cases, full both-side mission
+  timelines, snapshots and schema rejection cases.
+
+## WW1 GDScript Pure Rules Parity & Shared Fixtures (Implemented, 2026-12-27)
+
+- **Actions parity:** `game/src/rules/ww1_action_timeline.gd` keeps the
+  Feel Lab presentation timeline intact and adds `WW1ActionTimeline`'s
+  canonical parity layer (`parity_actions_for`, `parity_action_specs`,
+  `parity_build_*`, `parity_state_for`, `parity_state_from_snapshot`, inner
+  `ParityState`) mirroring Python `ww1_actions.py` for SMLE No.1 MkIII,
+  Gewehr 98 and all 10 roster profiles (ADS/sprint/bolt/reload/fire gating,
+  event order/timings, interrupts, grenade throw/fuse, snapshot round-trip);
+  Python profile timings still match `docs/design/ww1_standards.json`.
+- **Movement parity:** new `game/src/rules/ww1_movement_rules.gd`
+  (`WW1MovementRules` + inner `MovementState`) mirrors `ww1_movement.py`:
+  walk/crouch/sprint/ADS speeds, stamina drain/recovery/exhaustion cooldown,
+  sprint gates, aim/crouch recovery multipliers, 1.25x handling, traversal
+  rule/validation/plan/classification for vault/mantle/climb/ladder with
+  0.4 m capsule/0.35 m floor snap/46 deg angle, disabled jump, step and
+  snapshot/restore.
+- **Sector parity:** new `game/src/rules/ww1_sector_rules.gd`
+  (`WW1SectorRules` + inner `DeterministicRng`/`SectorState`) mirrors
+  `ww1_sector.py`: side-parameterized British/German player frame, sector/
+  mission parsing, phase clock, creeping barrage schedule/holds, wire
+  gaps/cutting, node/strongpoint capture, dugout charge/fuse, SplitMix64
+  seeded counterattack waves in the same RNG order, relief/victory/loss and
+  compact snapshot round-trip.
+- **Shared golden parity fixtures:** `game/tests/parity/ww1_actions_cases.json`,
+  `ww1_movement_cases.json`, `ww1_sector_cases.json` generated from the
+  Python reference by `tools/build_ww1_parity_fixtures.py` (`--check`
+  drift guard), covering profile/spec parity, multi-step seeded scenarios,
+  full side-symmetric `ww1_over_the_top` (assault) and `ww1_stand_to`
+  (defense) mission timelines for both player sides, snapshot round-trips,
+  and interrupt/empty/cooldown/exhaustion/structural-failure edge cases.
+  Python tests replay the same fixtures against the Python reference
+  (`game/tests/unit/core/test_ww1_parity_fixtures.py`); GDScript test
+  `tests/unit/ww1_python_parity_test.gd` reads the same JSON fixtures and
+  verifies the GDScript mirrors match reference values/events/states.
+- **Scope limits:** parity covers pure rules only (no WW1 Godot scene/UI/
+  animation/audio/runtime wiring or save-v3 migration); the Feel Lab visual
+  timeline constants remain its separate look-dev tuning and are preserved
+  for Feel Lab tests. Gate 1+ remain pending.
+- **Verification (2026-12-28):** `python tools/dev.py verify` PASS;
+  `python tools/dev.py test` 1101 passed (8 new parity fixture tests);
+  `python tools/dev.py coverage` PASS 97.46% branch (WW1 action/movement/
+  sector reference modules 100%); `python tools/dev.py godot-test` 481
+  passed / 0 failed / 59 files (476 existing + 5 new parity tests); Python
+  multiplayer harness PASS; player manual feel/visual QA and Gate 1+ pending.
+
+## WW1 Audio Foundation & Standalone Runtime Module (Implemented, Not Wired Into Gameplay, 2026-12-27)
+
+- **Foundation assets/manifest:** 65 manifest events / 213 CC0 assets (205
+  48 kHz 16-bit mono WAV one-shots + 8 stereo 48 kHz OGG beds, 25.38 MB, 819.4 s)
+  under `game/assets/ww1/audio/` with full per-asset provenance; canonical
+  manifest `game/assets/ww1/audio/ww1_audio_manifest.json`
+  (`janus-ww1-audio-manifest-v1`, 17-bus graph + `zones` + `class_targets`;
+  `tools/ww1_audio/audio_manifest.json` removed), cc0-verified
+  `tools/ww1_audio/sources.json` lock, dev-only build/analyze tools and stdlib
+  `tools/ww1_audio/validate_audio_manifest.py` (schema/bus/zone/event/asset/
+  provenance/loudness/true-peak/synthetic-tone/unmanifested-file checks).
+  All assets remain `qa_status: pending-listening`; manual listening QA, source
+  HQ re-download and gas/mask + music stems are pending/deferred. See
+  `docs/lookdev/AUDIO_FOUNDATION.md`.
+- **Standalone runtime modules (additive; WW2 `AudioManager`/assets/tests
+  untouched):** `game/src/rules/ww1_audio_rules.gd` (`WW1AudioRules`) and
+  `game/src/app/ww1_audio_runtime.gd` (`WW1AudioRuntime`) implement manifest
+  loading (`load()` + headless-safe direct WAV/OGG fallback), idempotent
+  manifest-driven 17-bus graph/effects (Master HardLimiter -1 dBTP ceiling,
+  compressors, LPF `Occluded`, 3 wet reverb sends), 24 2D + 64 3D pooled voices
+  + 5 pre-created bed players, priority stealing/round-robin, per-event/
+  category/global caps (<=80 streams), near/mid/far/bed distance tiers and far
+  emitter stop, logical layered event aliases (`weapon.smle.fire` near =
+  close+tail, optional mechanical) with seeded weighted/random variants +
+  pitch/volume jitter + cooldowns, surface footsteps (`mud/duckboard/gravel/
+  rubble/water`), trajectory closest-approach whiz/crack + delayed
+  speed-of-sound boom (343 m/s), 40/s occlusion raycast budget + `Occluded`
+  routing, manifest Area3D reverb zone helpers (trench/dugout/ruins/open),
+  ambient bed profile crossfades (<=5), detail emitter manager (<=8),
+  `AudioListener3D` attach/smoothing, perceptual `-60*((100-p)/100)^2` volume
+  taper + category volume/mute + pause/focus/combat ducking + music dB/state
+  transitions, deterministic cosmetic co-op payload helpers (event id/origin/
+  time/seed only), and limiter/peak-meter QA hooks. Documented in
+  `docs/design/WW1_AUDIO_RUNTIME.md`.
+- **Tests:** `tests/unit/ww1_audio_runtime_test.gd` (16 headless Dummy-driver
+  tests: manifest/all 213 assets, bus/effects/limiter idempotency, pools/
+  priorities/caps, tiers/far stop/listener smoothing, logical layers/seeded
+  variants/cooldown, footsteps/fallback, whiz/crack delayed boom, occlusion
+  budget/LPF, beds/detail caps/crossfade, reverb zones, mixing/ducking/music,
+  coop payload, limiter stress/peaks, missing-manifest safety, node leak/
+  idempotent init) and `game/tests/unit/tools/test_ww1_audio_manifest.py`
+  (9 pytest tests incl. canonical path/zones/event schema/validator CLI).
+  Still not wired into `project.godot`/`AudioManager`/mission/menu/settings UI,
+  no gameplay event hooks or audio replication; manual listening/spatial QA
+  pending.
+
+
+## WW1 Performance Gate, F3 Debug Overlay & Structural Budgets (Implemented, 2026-12-28; Gate 1 Not Signed Off)
+
+- **Reproducible benchmark tool:** `tools/perf_probe.py` launches Godot 4.8
+  Forward+ windowed (default 1920x1080, vsync off, `Engine.max_fps=0`) from a
+  fixed station list JSON (`tools/perf/stations/integrated_bay.json`, 8
+  integrated-bay stations; extensible via `--stations`/`--scene`/`--width`/
+  `--height`/`--warmup`/`--frames`/`--tier`), runs one short-lived Godot process
+  per station, and writes combined `perf_probe.json`, human `summary.txt` and
+  raw per-station Godot JSON/logs to a temp/out directory outside the repo. It
+  records avg/median/p95/p99/max frame ms, 1% low FPS, avg FPS, draw calls and
+  primitives (avg/max), rendered objects (avg/max), video/texture/buffer MB,
+  Godot process/physics ms monitors, active nodes, lab inventory and
+  tier/render-scale/renderer/GPU/resolution metadata plus git commit/date and
+  caveats; warm-up is 24 frames plus >=1.2 s monitor settle (150 measured
+  frames). `--compare <baseline>` enforces avg +10%, p95 +15%, draw-call +10%,
+  primitives +10% tolerances (configurable) and exits nonzero on regression;
+  headless/no-GPU/missing-Godot runs print `SKIP` and exit 0 with skipped
+  JSON/summary. The integrated lab bench hook was extended with the extra
+  metrics and optional `--overlay=1`; timed-out children are killed and no
+  background processes are left.
+- **Committed baseline:** `lookdev/perf_baselines/integrated_bay_1920x1080.json`
+  (clean worktree at tooling commit `38bfebb`, 2026-12-28T07:43:35Z,
+  `repo_dirty:false`, GTX 1070 Ti 8 GB, Godot 4.8-stable Forward+, 1920x1080
+  High, vsync off, 24 warm-up + 1.2 s settle, 150 frames, `high_priority:true`):
+  station avg **4.931–8.805 ms** (worst `overview_bay`), median 4.952–8.784,
+  p95 **5.200–9.556 ms**, p99 5.254–10.000 ms, 1% low 98.9–173.4 fps, avg fps
+  113.6–202.8; draws 53–469 avg/max, primitives 244,162–1,457,495, objects
+  53–671, video 588.5 MB / texture 514.0 MB / buffer 39.4 MB, active nodes 490.
+  Re-run `--compare` passed exit 0 immediately after capture (current avg
+  5.06–8.87 ms, p95 5.53–9.64 ms, identical draws/primitives). Contended
+  shared-machine captures (other agents' rendering/tests/inference) were
+  discarded; structural baseline checks enforce the standard
+  frame/render/VRAM/object/node budgets on the stored station records.
+  Final v2 merged assets (2K skin/FP hand/sleeve atlases, sculpted hands) were
+  cross-checked against that baseline on a clean tree at merge commit
+  `b6680a8`: `--compare` PASS at 1920x1080 High (avg 4.816-8.702 ms, p95
+  5.326-9.232 ms, draws 53-469 with `first_person_trench` 288 vs 284,
+  primitives -0.20% to +0.60%, video 660.6 MB / texture 586.0 MB / buffer 39.5 MB
+  from pre-v2 588.5 / 514.0 / 39.4 MB; all within avg +10% / p95 +15% /
+  draws+prims +10% tolerances). The baseline was not overwritten and
+  tolerances were not relaxed.
+- **F3 debug overlay:** reusable `game/src/ui/perf_overlay.gd` (`CanvasLayer`,
+  hidden by default, F3 raw-key toggle, monospace compact panel, 4 Hz throttled
+  label updates over a 120-sample ring, process disabled while hidden,
+  headless-safe, frees cleanly) shows FPS, avg/p95 frame ms, process/physics ms,
+  draw calls, primitives, objects, video/texture/buffer MB, active nodes,
+  frames drawn, tier, render scale, renderer and GPU. Wired into
+  `lookdev/integrated_bay/integrated_bay_lab.gd` hidden by default with
+  `--overlay=1` to start visible; no main game, WW2 mission/UI or
+  `project.godot` behaviour changed. Tests: `tests/unit/perf_overlay_test.gd`
+  (3 headless tests: hidden/F3 toggle, text/metrics/throttled updates, headless
+  safe/free cleanly).
+- **Structural budget guardrails:** `tools/ww1_perf/validate_perf_budgets.py`
+  (stdlib, no GPU) reads numeric limits from `docs/design/ww1_standards.json`
+  and deterministically validates 16-bit/0.5 m terrain binaries/counts
+  (129,318 terrain tris; 142,882 terrain+strip+apron <= 150k; 83,216 shadow est
+  <= 250k; 2K atlases/sky; 8 material layers), terrain shader
+  fetches/samplers <= 8 with no fbm/hash and opaque ground, no transparent
+  ground overlays (`ground_patch`/`PlaneMesh`/`QuadMesh` bans, max 5 mesh
+  instances in the lab), 42 trench-kit modules with tri/material/collider/LOD
+  limits and shared palette <= 50 materials, British/German character GLBs
+  (bones/finger/weights/LOD tris/material slots/texture caps/FP arms),
+  SMLE/Gewehr 98/Mills weapon LOD tris/material slots/texture dims/parts/
+  sockets and <= 75 MiB packages, shared-material/no-per-instance-material
+  integrated-bay instancing, station-list schema, and committed baseline
+  budget compliance. Added standards keys:
+  `render_budget.materials.world_palette_max=50`,
+  `render_budget.lookdev.{mesh_instances_max=5,ground_overlay_layers_allowed=0}`,
+  `terrain.trench_kit.material_slots_per_module_max=3` (validated by
+  `tools/validate_standards.py`); wired into `python tools/dev.py verify` as
+  check 5. Tests: `game/tests/unit/tools/test_ww1_perf_budgets.py` (validator
+  pass + shader/source/baseline/CLI rejection cases) and
+  `game/tests/unit/tools/test_perf_probe.py` (station list, compare tolerances,
+  summary/skip/headless/GD path).
+- **Docs:** new `docs/design/WW1_PERF_GATE.md` (usage, stations, baseline
+  comparison, F3 overlay, structural tests/limits, known limitations, future
+  trench-mission plug-in); updated `docs/ARCHITECTURE.md`,
+  `docs/context/COMMANDS.md`, `CHANGE_MAP.md`, `docs/design/WW1_QUALITY_STANDARDS.md`.
+  Still pending/limitations: shared-machine ±10–20% noise, static look-dev-only
+  baseline (all LOD0, no gameplay/particles/collision/streaming), no main/shadow
+  draw-call split, uncompressed runtime GLTF textures, no CI GPU job, overlay
+  not attached to main game; delegated final-v2 look-dev visual direction was
+  accepted for progression, but external Gate 1 blind/manual review and
+  gates 2-5 are not passed (Gate 1 not fully signed off).
 
 ## First-Person Rigged Viewmodel & Detailed PBR Weapon Overhaul (Implemented, 2026-12-27)
 

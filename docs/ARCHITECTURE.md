@@ -16,6 +16,9 @@ tools/
   check_architecture.py         Guardrails: layers, stubs, docs-as-code, config/context files
   validate_content.py           Validate game/data JSON via production loaders
   validate_standards.py         Validate next-era WW1 standards manifest, docs and spike references
+  perf_probe.py                 Reproducible GPU-gated Forward+ station probe + baseline compare
+  perf/stations/                Fixed station-list JSON files (integrated bay; future trench mission)
+  ww1_perf/validate_perf_budgets.py Deterministic WW1 structural performance budget validator
   spikes/                       One-off WW1 spike prototype scripts (not production runtime)
   build_3d_assets.py            Deterministic OBJ+MTL generator for 32 3D models
   requirements.txt              Python dev/test dependencies (pytest, coverage)
@@ -50,11 +53,15 @@ game/
       session_net.gd            Godot/ENet LAN session wrapper (host/join/lock-in/mission RPCs)
     app/
       main.py                   Pure-Python screen flow state machine (Deploy/HUB -> Contracts -> Armory -> Loading -> Mission -> Results -> HUB)
+      audio_manager.gd          Legacy WW2 audio autoload (Master/Music/SFX/Ambient/UI, small pools, loops, settings) - untouched
+      ww1_audio_runtime.gd      Standalone WW1 audio runtime module (manifest bus graph/pools/LOD/occlusion/beds/ducking; not autoload-wired yet)
       game_state.gd             Godot runtime state/autoload (roster, recruit candidates, appearance customization, shell tab requests)
       content_service.gd        Godot content loader service (maps/missions/enemies)
       save_service.gd           Godot local save service
       net_smoke_driver.gd       Automated headless ENet smoke driver
     rules/                      GDScript rules/data classes for the Godot runtime
+      audio_rules.gd            Legacy WW2 audio settings/catalog/mapping rules
+      ww1_audio_rules.gd        Pure WW1 audio runtime rules (taper, tiers, cooldown, payload, logical layers)
       mission_layout.gd         Pure map/site/mission layout resolver + legacy fallback
       mission_rules.gd          Objective sequence/extraction rules
       battlefield_rules.gd      Deterministic seeded two-sided sector battle simulation
@@ -74,6 +81,10 @@ game/
       tactical_map.gd           Custom-drawn Cotentin land/sea/roads/river/compass/pin map control
       loading.gd / loading.tscn Full-screen loading transition (threaded preload/progress/timeout/failure/retry/handoff)
       lobby_panel.gd            Reusable LAN lobby panel embedded in shell Multiplayer tab and lobby.tscn wrapper
+      perf_overlay.gd           Reusable hidden-by-default F3 debug performance overlay (headless-safe, throttled; lab-wired only)
+  lookdev/
+    integrated_bay/             Gate 1 integrated look-dev bay scene/scripts + station bench hook
+    perf_baselines/             Committed same-machine reference performance baselines
   tests/
     unit/core/                  Module-level tests
     parity/                     Shared Python/GDScript golden fixtures (rewards, combat ballistics, terrain heights)
@@ -102,6 +113,7 @@ docs/
   design/                       Design specs and ADRs (some are design-only)
     NEXT_ERA_CARRYOVER.md       WW1 pivot ledger: carry forward / retire / migration / open decisions
     WW1_QUALITY_STANDARDS.md    Binding WW1 approach, quality, LOD and performance standards
+    WW1_PERF_GATE.md            Reproducible probe, committed baseline, F3 overlay and structural budget guardrails
     WW1_VERTICAL_SLICE.md       WW1 slice definition, gates 0-5, Look-Dev/Feel Labs and build order
     ww1_standards.json          Canonical numeric budgets/gates validated by tools/validate_standards.py
   spikes/                       Seven committed WW1 feasibility spike reports + index (evidence only)
@@ -154,10 +166,14 @@ Additional enforced rules:
   pads, conforming ground/water overlays, grounded gameplay/site positions),
   local saves, imported OBJ/MTL 3D models with primitive fallbacks, seamless
   1.5 km outer vista terrain, real ENet LAN session flow/smoke, GDScript suite,
-  and 2-step auto-relaunch updater.
+  and 2-step auto-relaunch updater. The WW1 stream adds a reproducible
+  GPU-gated perf probe, committed integrated-bay baseline, deterministic
+  structural budget validator in `dev.py verify`, and a reusable hidden-by-default
+  F3 debug performance overlay wired into the look-dev lab (not the shipped
+  WW2 mission/UI).
 - **Planned (not present):** full ENet gameplay replication/reconnect and
-  matchmaking, advanced enemy AI/pathfinding, runtime flags, debug
-  overlay, JSON Schema files, Godot/GDScript coverage tooling, additional
+  matchmaking, advanced enemy AI/pathfinding, runtime flags, main-game debug
+  overlay wiring, JSON Schema files, Godot/GDScript coverage tooling, additional
   objective kinds/encounter scripts, larger multi-kilometre chunked/streamed
   maps and vehicles (ADR-0006 deferred). Synthetic generated audio, pooled
   playback, ambient/music layers, mission/UI hooks and persisted
