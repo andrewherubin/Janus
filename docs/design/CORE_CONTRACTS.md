@@ -66,8 +66,39 @@ GDScript `tests/unit/contract_mission_binding_test.gd`,
 `strategic_map_test.gd`, `game_state_mission_test.gd`,
 `ui_screens_revamp_test.gd`.
 
+## Multi-Era Contract Descriptor & Runtime Config (Foundations Seeded 2026-12-28)
+
+- Canonical design: `docs/design/MULTI_ERA_ARCHITECTURE.md` (contracts are
+  era/time/place/side/mission orders normalized as
+  `janus-contract-descriptor-v1`; future eras are added as data/asset packs).
+- `game/src/content/era_profiles.py` `EraRegistry.resolve_contract` and
+  GDScript `game/src/rules/era_registry.gd` `EraRegistry.resolve_contract`
+  normalize a contract (dict or `ContractOption`/`ContractData`) + mission
+  record + profile into: `contract_id`, `era_id`, `mission_id`,
+  `mission_kind`, `runtime_kind`, `mission_scene`, `map_renderer`, `map_id`,
+  `site_id`, `player_side` + `player_side_label`/`short`/`color`,
+  `faction_key`, `is_hard`, `reward_multiplier`, `difficulty_hidden`,
+  `reward_hidden`, `theme_id`, `audio_bed`. Empty side resolves to the era's
+  `default_side`; unknown eras/sides/mismatched mission eras fail
+  (`EraProfileError` in Python, `ok=false` in GDScript). `resolve_mission`
+  resolves runtime kinds via explicit -> mission `runtime_kind` -> mission
+  override -> mission kind map -> default; `build_loading_plan` emits ordered
+  preload units/title/scene (`janus-loading-plan-v1`).
+- Profile `factions` is the source for player sides, labels/colors and default
+  side (WW1: `british_commonwealth`/`german_empire`, default
+  `british_commonwealth`; synthetic test era: `north_compact`/`south_league`).
+- Status: resolver + descriptor logic implemented and tested (`test_era_profiles.py`,
+  `tests/unit/era_profiles_test.gd`); **not yet wired** into
+  `core/contracts.py`, `ContractData`/`ContractRules`, `GameState`,
+  `SessionNet` payloads or the cross-era Orders/era-selector UI. Current WW1
+  defaults (`ACTIVE_ERA = "ww1"`, fixed side table) remain until that migration
+  lands; see architecture doc migration table.
+
 ## Planned (Not Implemented)
 
+- Wire normalized contract descriptors / `ContractRuntimeConfig` into core +
+  GDScript contract generation, `GameState`, session payloads, Orders UI and
+  cross-era contract board/era-time selector
 - Per-contract reward detail tables beyond multiplier; contract-board final
   WW1 visual re-theme
 - Objective templates embedded directly per contract (currently shared

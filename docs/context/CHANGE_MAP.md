@@ -5,6 +5,17 @@
 Use this map to find where a feature lives and which tests must be updated when
 changing it. Status must match `docs/context/CURRENT_STATE.md`.
 
+## Multi-Era Architecture Contract & Foundations (Adopted/Seeded 2026-12-28; Shared-Component Migration Pending)
+
+| Feature | Source | Primary tests |
+|---------|--------|---------------|
+| Multi-era architecture contract: Company vs era-scoped state, Era Profile schema/theme/copy/content/runtime/audio/save metadata, contract descriptor, MissionRuntime registry + MissionResult/LoadingPlan schemas, shared UI/map-renderer strategy, save v3->v4 evolution, do/don't rules, file-by-file WW1 migration plan and WW1-owned list | `docs/design/MULTI_ERA_ARCHITECTURE.md`, `docs/design/MULTI_ERA_DROP_IN_GUIDE.md`, `docs/design/ww1_standards.json` (`multi_era`), `AGENTS.md` | `tools/validate_standards.py`, `tools/check_architecture.py`, `game/tests/unit/tools/test_next_era_standards.py`, `python tools/dev.py verify` |
+| Era profile registry + active WW1 profile: world/copy/theme (30 colors, 6 fonts, 14 glyphs, backdrop/emblem/map renderer/era badge/audio bed), factions/sides/default side, content catalogs/asset roots/manifests/provenance, map metadata, audio manifest/runtime/bus profile, runtime kind `trench` scene + assault/defense mapping + mission list/preload, save metadata | `game/data/era_profiles.json`, `tools/validate_content.py` | `game/tests/unit/content/test_era_profiles.py`, `tests/unit/era_profiles_test.gd`, `python tools/dev.py verify` |
+| Python profile/registry helpers: strict schema validation (registry/profile/negative cases), load, era/theme/copy/faction/side/content/audio/save/preload resolution, unknown-era errors/fallback, mission runtime-kind resolution, normalized contract descriptor, loading-plan builder, safe res path resolver | `game/src/content/era_profiles.py` | `game/tests/unit/content/test_era_profiles.py` (99%+ branch coverage of module) |
+| GDScript profile/registry/theme helpers + neutral fallback: `EraProfile` validation/accessors/runtime scene resolution; `EraRegistry` from_path/from_dict/fallback/resolve/mission/contract/loading plan/game path; `EraThemeTokens` palette/fonts/glyphs/labels parse, missing-token tracking/fallbacks, Theme application | `game/src/rules/era_profile.gd`, `game/src/rules/era_registry.gd`, `game/src/ui/era_theme_tokens.gd` | `tests/unit/era_profiles_test.gd`, `tests/unit/era_theme_tokens_test.gd` |
+| Synthetic second-era fixture (`test_1918_front`: distinct palette/fonts/glyphs/copy/factions/map renderer/runtime scenes/save schema 4) proving zero WW1 hardcodes in shared resolvers; test-data only, never production content | `game/tests/fixtures/multi_era/synthetic_era_profiles.json` | `game/tests/unit/content/test_era_profiles.py`, `tests/unit/era_profiles_test.gd`, `tests/unit/era_theme_tokens_test.gd` |
+| Context/design truth updates for multi-era contract/generalized-now vs pending list | `docs/context/CURRENT_STATE.md`, `CHANGE_MAP.md`, `STATE_OWNERSHIP.md`, `docs/ARCHITECTURE.md`, `docs/design/CONTENT_FORMAT.md`, `SAVE_SYSTEM.md`, `CORE_CONTRACTS.md`, `UNIFIED_ART_STYLE.md`, `NEXT_ERA_CARRYOVER.md`, `AGENTS.md` | `tools/validate_standards.py`, `tools/check_architecture.py`, docs tests |
+
 ## WW1 UI Re-Theme, Trench Map & Character Preview Assets (Implemented 2026-12-28; Trench Mission Runtime Pending)
 
 | Feature | Source | Primary tests |

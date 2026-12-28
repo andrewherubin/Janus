@@ -70,8 +70,45 @@ Diagnostics export and journals remain local-only; no uploads/telemetry.
 GDScript `tests/unit/save_service_test.gd`, `game_state_test.gd`,
 `profile_diagnostics_test.gd`, `loading_screen_test.gd`.
 
+## Multi-Era Company Save (Schema v4 - Planned, Not Implemented)
+
+The multi-era architecture contract (`docs/design/MULTI_ERA_ARCHITECTURE.md`,
+`docs/design/era_profiles.json` `save` block) defines schema v4 so future eras
+are added without wiping the company:
+
+- Top-level `version = 4`, `active_era_id`, `company`, `eras`, `settings`,
+  `onboarding`. `active_era_id` is the last selected era; contracts carry their
+  own era and resolve through `EraRegistry`.
+- **Company global (persists across all eras):** profile/company id, roster of
+  mercenaries (uuid, class/role, rarity, level/xp, health/state, identity
+  origin/era, equipment/kit; permadeath/no-regen still applies), `player_xp`,
+  `player_level`, specialization unlocks, company funds/ledger and
+  armory/storage (future), deployment journal entries annotated with
+  `era_id`/`contract_id`/`mission_id`/`player_side`, settings (audio/video/
+  accessibility/controls), onboarding flags, global discovery index and era
+  entitlements.
+- **Era-scoped (`eras.<era_id>`):** mission completions/records, per-era
+  discovery/codex entries, era unlocks/purchases/progression, campaign
+  progress, tutorial completion, faction/reputation standing (future). Adding
+  a new era creates an empty bucket and never touches other eras.
+- **Migration:** v3 (current WW1 `profile.era_pref`) -> v4 wraps roster/XP/
+  settings/journal into `company`, moves WW1 data into `eras.ww1`, sets
+  `active_era_id` from `era_pref`, and preserves valid backups/atomic write/
+  recovery. The Gate 0 v2->v3 **hard reset** is a one-time WW2->WW1 pivot
+  policy; future eras must migrate non-destructively. Each era profile's
+  `save.expected_schema`/`hard_reset_below_schema` documents whether it
+  expects a migration or an approved reset (`ww1`: expected 3,
+  hard-reset-below 3; synthetic future-era fixture: expected 4,
+  hard-reset-below 0).
+- Status: **not implemented** - `platform_services/save.py` and
+  `app/save_service.gd` still implement schema v3 only; v4 + era buckets +
+  migration tests are a deferred stream (see architecture doc migration
+  table).
+
 ## Planned (Not Implemented)
 
+- Schema v4 multi-era company save (`active_era_id`, global company vs
+  `eras.<era_id>` buckets) and non-destructive v3->v4 migration
 - Version migrations beyond v2->v3 hard reset (future schemas)
 - Wired startup recovery and journal crash-recovery workflow beyond current
   load/backup fallback
