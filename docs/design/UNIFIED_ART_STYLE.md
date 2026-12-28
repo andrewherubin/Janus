@@ -144,25 +144,31 @@ Rules:
 
 ## Character Direction
 
-**Active UI era (2026-12-28):** Janus is a contracted specialist section pulled
-out of time to the WW1 Somme/Ancre front, September 1916. The active roster
-identity uses `ww1` only: British/Commonwealth and German origins with
-side-coherent Brodie/Brodie-netted + khaki/sand/field-brown or
-Stahlhelm/Stahlhelm-netted + feldgrau/slate/field-brown looks, WW1 role gear
+**Active UI era (2026-12-28, v4 feedback pass):** Janus is a contracted
+specialist company pulled out of time to the WW1 Somme/Ancre front, September
+1916. The active roster identity uses `ww1` only: British/Commonwealth and
+German origins with side-coherent Brodie/Brodie-netted + khaki/sand/field-brown
+or Stahlhelm/Stahlhelm-netted + feldgrau/slate/field-brown looks, WW1 role gear
 and `rifleman_1916`/`sniper_1916`/`signaller_1916`/`bomber_1916` variants.
-Showroom/character previews across Boot/Deploy/Section/Recruit/Lobby/Results/
-Kit runtime-load the committed look-dev assets under
-`game/assets/ww1/characters/{british,german}/` (53-bone rig, embedded PBR maps,
-LOD0 full / LOD1 compact), side driven by contract side or origin. Showrooms are
-**static and unarmed** with a relaxed arms-down pose (`UPDATE_ONCE` on change,
-disabled on hidden tabs); Kit opts into the side rifle (SMLE No.1 MkIII or
-Gewehr 98) held with fitted arm/finger poses from `grip_poses.json`. Primitive/
-modular fallbacks remain for missing assets. The legacy mission scene still
-uses the temporary WWII/1940s-style shared 24-bone GLB pool and first-person
-arm extraction described in `docs/design/CHARACTER_ASSETS.md`; that pool is
-retained only for the legacy scene/tests until WW1 runtime character
-integration replaces it.
-
+High-resolution 3D showrooms (`MercenaryShowroom3D`) are page centerpieces in
+Boot/Deploy/MERCENARIES Roster/Hiring/Hall/Results/LAN and compact bust entries
+in lists: they runtime-load the committed LOD0 assets under
+`game/assets/ww1/characters/{british,german}/` (53-bone rig, embedded PBR maps)
+and the side-correct rifle (`smle_no1_mk3`/`gewehr_98`) held with fitted
+arm/finger poses from `grip_poses.json` via `WW1CharacterLibrary` +
+`WW1SoldierPoser` guard/weary poses. Showrooms are **static and
+render-on-change** (`UPDATE_ONCE`, hidden/showroom inactive disables updates,
+no per-frame 3D menu processing): transparent embedded SubViewports at 2x
+display size (>=960 px hero target, <=1440 cap; 480 px bust target), MSAA 4x +
+FXAA + debanding, anisotropic linear filtering, overcast key/fill/rim/face
+lights and soft contact shadow, full-body or bust framing. Missing assets/
+headless fall back to the surrounding paper UI without synthetic art. The old
+flat `MercenaryModelPreview`/`MercenaryPortrait` widgets are not instantiated
+on active screens; primitive/modular fallbacks remain for missing assets. The
+legacy mission scene still uses the temporary WWII/1940s-style shared 24-bone
+GLB pool and first-person arm extraction described in
+`docs/design/CHARACTER_ASSETS.md`; that pool is retained only for the legacy
+scene/tests until WW1 runtime character integration replaces it.
 - Legacy pool (temporary, legacy mission scene only): `female_pilot`,
   `mechanic`, `jungle_explorer`, `female_mechanic`, `fisherman` (shared 24-bone
   skeleton, 4K PBR maps) plus `modern_soldier`/`female_soldier` combat rigs;

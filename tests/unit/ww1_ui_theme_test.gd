@@ -1,9 +1,9 @@
 extends "res://tests/framework/test_case.gd"
 
-## WW1 UI re-theme checks: committed soldier/weapon asset binding, side-aware
-## contracts and trench map markers, typographic atmospheric screens without
-## model cards, v4 hard-reset notice and active-screen copy isolation from WW2
-## references.
+## WW1 UI contract checks: committed soldier/weapon asset binding, side-aware
+## contracts and trench map markers, high-quality 3D showroom centerpieces
+## (no old flat model cards), v4 hard-reset notice and active-screen copy
+## isolation from WW2 references.
 
 const SaveServiceScript = preload("res://game/src/app/save_service.gd")
 const UI_SAVE_PATH := "user://test_ww1_ui_theme_save.json"
@@ -24,6 +24,7 @@ const ACTIVE_UI_SCRIPTS: Array[String] = [
 	"res://game/src/ui/onboarding_overlay.gd",
 	"res://game/src/ui/command_backdrop.gd",
 	"res://game/src/ui/world_backdrop_capture.gd",
+	"res://game/src/ui/mercenary_showroom.gd",
 	"res://game/src/ui/paper_style.gd",
 	"res://game/src/ui/ink_stamp.gd",
 	"res://game/src/ui/command_glyph.gd",
@@ -198,35 +199,69 @@ func test_side_selectable_contracts_show_badges_colours_and_trench_map_pins() ->
 	hub.free()
 
 
-func _assert_no_model_cards(root: Node, label: String) -> void:
-	assert_true(root.find_children("*", "MercenaryModelPreview", true, false).is_empty(), "%s must not show model-card previews" % label)
-	assert_true(root.find_children("*", "MercenaryPortrait", true, false).is_empty(), "%s must not render character thumbnails" % label)
+func _assert_no_old_model_widgets(root: Node, label: String) -> void:
+	assert_true(root.find_children("*", "MercenaryModelPreview", true, false).is_empty(), "%s must not use old MercenaryModelPreview cards" % label)
+	assert_true(root.find_children("*", "MercenaryPortrait", true, false).is_empty(), "%s must not use old 2D portraits" % label)
 
 
-func test_boot_hub_lobby_results_typographic_no_model_cards_and_3tab_shell() -> void:
+func _assert_showroom(root: Node, node_name: String, label: String, expected_faction: String = "", min_height: int = 900) -> void:
+	_assert_no_old_model_widgets(root, label)
+	var show = root.find_child(node_name, true, false)
+	assert_is_not_null(show, "%s showroom missing: %s" % [label, node_name])
+	if show == null:
+		return
+	assert_true(show.has_method("get_viewport_node"), "%s is not a MercenaryShowroom3D" % label)
+	if not show.has_method("get_viewport_node"):
+		return
+	assert_true(bool(show.call("is_using_ww1_rig")), "%s must use the real WW1 GLB" % label)
+	assert_eq(int(show.call("get_character_lod")), 0, "%s must render LOD0" % label)
+	var path := str(show.call("get_character_asset_path"))
+	assert_true(path.begins_with("res://game/assets/ww1/characters/") and path.ends_with("_lod0.glb"), "%s asset path %s" % [label, path])
+	if expected_faction != "":
+		assert_eq(str(show.call("get_character_faction")), expected_faction, "%s side/faction" % label)
+	var vp: Variant = show.call("get_viewport_node")
+	if vp is SubViewport:
+		assert_eq((vp as SubViewport).msaa_3d, Viewport.MSAA_4X, "%s MSAA 4x" % label)
+		assert_eq((vp as SubViewport).screen_space_aa, Viewport.SCREEN_SPACE_AA_FXAA, "%s FXAA" % label)
+		assert_true((vp as SubViewport).use_debanding, "%s debanding" % label)
+		assert_true((vp as SubViewport).transparent_bg, "%s transparent" % label)
+		assert_greater_equal(int((show.call("get_render_target_size") as Vector2i).y), min_height, "%s viewport target %s" % [label, str(show.call("get_render_target_size"))])
+	var cont: Variant = show.call("get_container")
+	if cont is SubViewportContainer:
+		assert_true((cont as SubViewportContainer).stretch, "%s stretch" % label)
+		assert_eq((cont as SubViewportContainer).texture_filter, CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC, "%s anisotropic filter" % label)
+	assert_is_not_null(show.call("get_weapon_node"), "%s weapon node" % label)
+	assert_true(["smle_no1_mk3", "gewehr_98"].has(str(show.call("get_weapon_id"))), "%s weapon %s" % [label, str(show.call("get_weapon_id"))])
+	assert_greater_equal((show.call("get_light_nodes") as Array).size(), 4, "%s light rig" % label)
+
+
+func test_boot_hub_lobby_results_showrooms_and_3tab_shell() -> void:
 	var boot: Control = (load("res://game/src/ui/boot.tscn") as PackedScene).instantiate() as Control
 	boot.call("_build_ui")
 	assert_is_not_null(boot.find_child("BootTitle", true, false), "BootTitle")
 	assert_true((boot.find_child("BootTitle", true, false) as Label).text.contains("JANUS"))
 	assert_is_not_null(boot.find_child("BootMenuPanel", true, false), "BootMenuPanel")
-	_assert_no_model_cards(boot, "Boot")
+	_assert_showroom(boot, "BootMercShowroom", "Boot", "british", 900)
 	boot.free()
 
 	var hub: Control = (load("res://game/src/ui/hub.tscn") as PackedScene).instantiate() as Control
 	hub.call("_ready")
 	assert_eq(str(hub.get("_active_tab")), "deploy")
-	for removed in ["Tab_mercenaries", "Tab_armory", "ArmoryBay", "DeployActiveBay"]:
+	assert_eq((hub.find_child("Tab_section", true, false) as Button).text, "MERCENARIES")
+	for removed in ["Tab_armory", "ArmoryBay", "DeployActiveBay"]:
 		assert_is_null(hub.find_child(removed, true, false))
 	assert_is_not_null(hub.find_child("MusterHeroName", true, false), "MusterHeroName")
-	_assert_no_model_cards(hub, "Deploy")
+	_assert_showroom(hub, "DeployMercShowroom", "Deploy", "", 900)
 	hub.call("_switch_tab", "section", false)
-	_assert_no_model_cards(hub, "Section roster")
+	_assert_showroom(hub, "DossierShowroom", "Mercenaries roster", "", 900)
 	hub.call("_switch_section_pane", "hiring", false)
-	_assert_no_model_cards(hub, "Section hiring")
+	hub.call("_refresh_hiring")
+	_assert_showroom(hub, "HiringCandidateShowroom", "Hiring", "", 900)
 	hub.call("_switch_section_pane", "hall", false)
-	_assert_no_model_cards(hub, "Section hall")
+	hub.call("_refresh_hall")
+	_assert_no_old_model_widgets(hub, "Hall")
 	hub.call("_switch_tab", "lan", false)
-	_assert_no_model_cards(hub, "LAN")
+	_assert_showroom(hub, "LobbyMercShowroom", "LAN", "", 900)
 	hub.free()
 
 	GameState.active_contract = ContractData.new("ww1_stand_to", "ww1", false, "ww1_stand_to", "british_commonwealth")
@@ -239,14 +274,15 @@ func test_boot_hub_lobby_results_typographic_no_model_cards_and_3tab_shell() -> 
 	assert_true((results.find_child("DeployedName", true, false) as Label).text.length() > 0)
 	assert_is_not_null(results.find_child("DeployedStamp", true, false), "DeployedStamp")
 	assert_is_not_null(results.find_child("LedgerBreakdown", true, false), "LedgerBreakdown")
-	_assert_no_model_cards(results, "Results")
+	_assert_showroom(results, "ResultsMercShowroom", "Results", "british", 900)
 	results.free()
 
 	GameState.active_contract = null
 	var lobby: Control = (load("res://game/src/ui/lobby.tscn") as PackedScene).instantiate() as Control
 	lobby.call("_ready")
 	assert_is_not_null(lobby.find_child("LobbyPanel", true, false), "LobbyPanel")
-	_assert_no_model_cards(lobby, "Lobby")
+	assert_is_not_null(lobby.find_child("LobbyMercShowroom", true, false), "LobbyMercShowroom")
+	_assert_no_old_model_widgets(lobby, "Lobby")
 	lobby.free()
 
 

@@ -63,7 +63,7 @@
         "british_rifleman"
       ]
     },
-    "order_brief": "Contracted specialist section: cross the crater belt behind the creeping barrage, breach the opposing front trench and take the strongpoint before the counterattack."
+    "order_brief": "Contracted specialist company: cross the crater belt behind the creeping barrage, breach the opposing front trench and take the strongpoint before the counterattack."
   },
   "ww1_stand_to": {
     "id": "ww1_stand_to",
@@ -125,6 +125,6 @@
         "british_rifleman"
       ]
     },
-    "order_brief": "Contracted specialist section: stand-to on the forward trench, hold the fire bays and strongpoint against escalating counterattack waves, then hand over to the relief."
+    "order_brief": "Contracted specialist company: stand-to on the forward trench, hold the fire bays and strongpoint against escalating counterattack waves, then hand over to the relief."
   }
 }
