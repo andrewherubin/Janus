@@ -1,450 +1,396 @@
 # Gate 1 Integrated Bay — Terrain + Trench Kit + Characters + Weapons
 
-**Status:** Gate 1 look-dev integration complete on branch `lookdev/integrated-bay`
-(2026-12-27); **Gate 1 is NOT signed off**. This report shows the four asset
-streams together in one Godot 4.8 Forward+ scene so cohesion can be judged.
-It is a look-dev lab, not a mission scene, not a performance gate for the full
-game, and not a replacement for blind review or Gate 2/3. No WW2 content, tests,
-runtime UI or `project.godot` were modified.
+**Status:** Gate 1 look-dev integration on branch `lookdev/integrated-bay`
+(2026-12-27), **not signed off**. This lab shows the polish versions of the
+four WW1 look-dev streams together in one Godot 4.8 Forward+ scene so cohesion
+and hand/weapon contact can be judged. It is a look-dev lab, not a mission
+scene, not a performance gate for the full game, and not a replacement for
+blind review or Gate 2/3. No WW2 content, tests, runtime UI or
+`project.godot` were modified.
 
 **Branch:** `lookdev/integrated-bay` (worktree `.worktrees/lookdev-integration`,
-created from `main` @ `6a1ec96`). Not pushed or merged to `main`.
+based on `main` @ `6a1ec96`). Not pushed or merged to `main`.
 
 ## 1. Branch merges and conflict resolution
 
-| Merged branch | Commit | Notes |
+| Merged branch | Commit | Integration |
 |---|---|---|
-| `lookdev/terrain-lab` | `eedb2d5` | fast-forward; terrain assets, shaders, `lookdev/trench_bay_lab.*`, terrain tools, `.gitattributes` |
-| `lookdev/trench-kit` | `5564327` | clean merge; 40-module kit, 9-material texture palette, tools, probe |
-| `lookdev/characters` | `0eb99db` | clean merge; British/German LOD0-LOD2 + FP arms, manifests, tools, probe |
-| `lookdev/weapons` | `a7b3f94` | one add/add conflict in `tools/ww1_art/fetch_cc0_textures.py` |
+| `lookdev/terrain-polish` | `8fa66e4` | merged via `6e100e3`; polished terrain shader source, 512² noise LUT, regenerated compiled patch, strip/apron seam fixes |
+| `lookdev/kit-polish` | `87d27bd` | fast-forward from `784a870`; 42-module kit incl. `debris_scatter_a/b`, polished sandbags/wire/revetments/ruins/trees/dugout |
+| `lookdev/characters-polish` | `4dccddd` | merged via `6bf0a6c`; grip presets (`grip_poses.json`), polished faces/gear/1K gear maps, updated GLBs + FP arms |
 
-Conflict resolution:
+Original stream merges (`lookdev/terrain-lab` `eedb2d5`, `lookdev/trench-kit`
+`5564327`, `lookdev/characters` `0eb99db`, `lookdev/weapons` `a7b3f94` plus
+the `fetch_cc0_textures.py` split into `fetch_character_textures.py` and the
+terrain manifest `.import` cleanup) are unchanged from the first integrated
+commit `784a870`.
 
-- `tools/ww1_art/fetch_cc0_textures.py` existed on both the character and
-  weapon branches with different providers and consumers. The weapon version
-  (ambientCG, pinned SHA-256, referenced by weapon manifests/PROVENANCE) stays
-  at `fetch_cc0_textures.py`; the character version (Poly Haven) was preserved
-  as `tools/ww1_art/fetch_character_textures.py`, and
-  `docs/lookdev/CHARACTERS_LAB.md` was updated to point at the new filename.
-  Both tools are syntax-checked and their `--help` runs.
-- **Terrain manifest fix required by `verify_terrain.py`:** the merged
-  `game/assets/ww1/terrain/manifest.json` and `PROVENANCE.md` from
-  `lookdev/terrain-lab` had accidentally recorded four gitignored Godot
-  `.import` sidecars as generated outputs, so the terrain verifier failed on
-  any clean checkout (missing with the sidecars absent, hash mismatch with
-  freshly generated sidecars). Those four `.import` entries were removed from
-  the manifest/PROVENANCE and `fetch_terrain_textures.py` now skips
-  `.import`/`.uid` files when building `outputs`. All terrain assets are
-  unchanged; `python tools/ww1_art/verify_terrain.py` passes including its
-  byte-identical rebuild.
-- `game/assets/ww1/terrain/*.json/bin/png/hdr` were not otherwise edited.
-  Audio branch was intentionally not merged.
+Polish merge resolution:
+
+- `docs/context/CHANGE_MAP.md` and `docs/context/CURRENT_STATE.md` conflicted
+  in text (both polish branches edited the same Gate 1 bullets). Resolved by
+  keeping all three streams' polish notes: terrain 512 LUT/projection fixes,
+  42-module kit + debris scatter, character grip presets/faces/gear.
+  `docs/lookdev/INTEGRATED_BAY.md` carried an auto-merged stale "not merged"
+  terrain section; this document was rewritten for the merged, final state.
+- `lookdev/integrated_bay/integrated_bay_lab.gd` kept the terrain branch's
+  512² `noise.bin` LUT load alongside the kit/character/weapon code.
+- All asset manifests/PROVENANCE came from their polish branch unchanged; the
+  full validator set passed right after each merge.
+- Audio branch was intentionally not merged.
+
+Integration commits after the merges:
+
+- `2e75e64` — restage polished bay, character skinning artifact fix, oriented
+  hand-grip IK.
+- `857f69e` — hand-reach diagnostics, diagnostic contact sheet, station
+  staging refinements.
 
 ## 2. What is combined in the scene
 
 Scene: `lookdev/integrated_bay/integrated_bay.tscn` +
 `lookdev/integrated_bay/integrated_bay_lab.gd`, with
-`lookdev/integrated_bay/soldier_poser.gd` (world-space FK + two-bone arm/leg
-IK poser) and `lookdev/integrated_bay/render_sheets.gd` (contact-sheet canvas).
+`lookdev/integrated_bay/soldier_poser.gd` (world-space FK + two-bone
+arm/leg IK poser with oriented hand grips) and
+`lookdev/integrated_bay/render_sheets.gd` (contact-sheet canvas).
 Everything is loaded at runtime from the committed assets (no `.import`/`.uid`
-files are committed): terrain binary maps and atlases via `Image` → BPTC
-`ImageTexture` as in the terrain lab; kit GLBs via `GLTFDocument` with shared
-`ORMMaterial3D` materials bound by surface material name from
-`trench_kit/manifest.json`; character GLBs via `GLTFDocument` (embedded
-textures); weapon GLBs via `GLTFDocument` (relative external PNGs);
-British/German FP arms + SMLE as a camera-local view rig.
+committed): terrain binary maps and atlases via `Image` → BPTC
+`ImageTexture`; kit GLBs via `GLTFDocument` with shared `ORMMaterial3D`
+materials bound by surface material name from `trench_kit/manifest.json`;
+character GLBs via `GLTFDocument`; weapon GLBs via `GLTFDocument`; British FP
+arms + SMLE as a camera-local view rig.
 
-**Terrain / environment (unchanged from terrain stream):** compiled 128 m patch
-(`terrain_patch_128m.*`: 0.5 m 16-bit heightfield, 512² hero/extra splat maps,
-256² noise LUT, 129,318-tri render mesh, corridor strip, shadow proxy, apron,
-3,766-tri water mesh), opaque 8-layer `terrain_ww1.gdshader`, separate
-`water_puddle.gdshader`, 2K `sky_overcast_soil_2k.hdr` overcast sky, identical
-sun/fill/fog/volumetric fog/glow/ACES exposure 0.88/contrast 1.15/saturation
-0.90 grade and 2048 px 2-split 90 m sun shadows from `trench_bay_lab.gd`.
-Lab adds MSAA 2x + FXAA on the viewport (not in terrain lab) for wire/character
-edge quality; see measurements.
+**Terrain (polished):** compiled 128 m patch (`terrain_patch_128m.*`): 0.5 m
+16-bit heightfield, 512² hero/extra splat maps, 512² noise LUT, 129,318-tri
+render mesh, corridor strip, shadow proxy, apron, water mesh. The opaque
+8-layer `terrain_ww1.gdshader` now picks a single planar chart per fragment
+with a hard ≈50° wall switch (no per-pixel UV blending), uses CC0 clay
+`excavated_soil_wall` for trench walls, a 512² detail normal/breakup/wet LUT
+(same 8-fetch budget), eroded crater rims with sparse pool/stubble detail,
+haze-blended apron horizon and tapered strip normals. Overcast HDRI sky,
+same sun/fill/fog/volumetric fog/glow, ACES exposure 0.88 / contrast 1.15 /
+saturation 0.90 grade and 2048 px 2-split 90 m sun shadows. Lab enables
+MSAA 2x + FXAA for wire/character edge quality.
 
-**Trench kit (89 grounded instances):** every placement uses the committed kit
-GLBs plus the shared 9-material palette (JPGs compressed to BPTC in-lab;
-`steel` albedo tinted to `(0.60, 0.63, 0.66)` so wire reads as dark iron under
-the warm sun rather than brass). Instances are grounded with a runtime sampler
-that ray-query-interpolates the corridor strip triangles and falls back to the
-heightfield; length-wise pieces use a fitted tangent basis. Contents by area:
+**Trench kit (42 modules, 100 grounded instances):** every placement uses the
+committed polished kit GLBs plus the shared 9-material CC0 palette (JPGs
+compressed to BPTC in-lab; `steel` albedo tinted to `(0.60, 0.63, 0.66)` so
+wire reads as dark iron). Instances are grounded with a runtime sampler that
+ray-query-interpolates the corridor strip triangles and falls back to the
+heightfield; length-wise pieces use a fitted tangent basis.
 
-- **Bay 2 hero bay (x −4.5…0.6, floor z ≈ 0.9…2.0):** two duckboards
-  (`duckboard_2p4_a`, `duckboard_2p4_b_broken`), rear `revet_corrugated_4m`
-  tilted −17°, front `revet_timber_4m` tilted +17° (180° yaw), a
-  `firestep_boards_3m` step apron, an improvised raised firing platform built
-  from two full sandbag-cluster courses + `sandbag_cluster_low_a` top course
-  (2× per course) + duckboard deck, parapet cluster stacks flanking a firing
-  gap, `sandbag_parados_3m`, `trench_ladder_2p4m`, `crate_grenade_b` with
-  `crate_ammo_a` stacked on it, and 4 Mills No.5 (3 on the crates + 1 on the
-  platform deck).
-- **Bay 1 (x −14.3…−9.2):** `dugout_entrance_a` (moved forward to z = +0.06 so
-  its timber portal/corrugated hood sits in front of the chalk wall), duckboard,
-  front corrugated revetment, `sandbag_parapet_4m`, `sandbag_parados_3m`,
-  ladder, barrel.
-- **Traverse 1→2:** `sandbag_pile_a`, `sandbag_cluster_low_a`, single bag.
-- **Bay 3 (x 5.3…12.4):** two duckboards, broken corrugated rear revetment,
-  timber front revetment, `firestep_boards_3m`, `sandbag_parapet_4m`,
-  `sandbag_parados_3m`, ladder, `barrel_a`, `crate_ammo_a`.
-- **No Man's Land:** two 4 m wire belts across the frontage with pickets
-  (concertina, straight, broken modules), an intentional cleared lane through
-  both belts on the Bay 2 → ruin sight line, 10 standalone screw pickets,
-  crater-rim debris/rubble on three dry shell holes (`crater_rim_debris_a`,
-  `crater_rim_debris_b`, `crater_rim_rubble_a`), shattered/leaning trunks,
-  stumps, fallen log, branch tangle, a captured-outpost `sandbag_pile_a` +
-  `sandbag_cluster_low_a`, and a broken wire belt on the saddle behind the
-  forward figures.
-- **Ruined farm strongpoint at z ≈ 30–34 (≈30 m from Bay 2):** two
-  `sandbag_parapet_4m` sections in front of a two-`ruin_wall_brick_a` +
-  `ruin_wall_corner_b` + `ruin_wall_low_c` + two `ruin_rubble_pile_a` complex,
-  `pillbox_embrasure_a` on the shoulder, shattered trunk/branches, and a
-  broken/straight/broken wire row in front.
+- **Bay 2 hero bay (x −4.5…0.6, floor z ≈ 0.9…2.0):** two duckboards, rear
+  `revet_corrugated_4m` tilted −17°, front `revet_timber_4m` tilted +17°,
+  `firestep_boards_3m` fire step apron, raised firing platform built from
+  **three staggered courses of `sandbag_cluster_parapet_a/b`** (2× per course,
+  spaced 0.325 m, no inter-course gap) + `duckboard_2p4_a` deck, parapet
+  cluster stacks flanking the firing gap, `sandbag_parados_3m`,
+  `trench_ladder_2p4m`, `crate_grenade_b` with `crate_ammo_a` stacked on it
+  (tops updated to the polished crate heights), **5 Mills No.5** (3 on the
+  ammo crate, 1 on the platform deck, 1 on the fire-step deck beside the
+  crossed rifles), and the SMLE + Gewehr 98 crossed full-length on the
+  fire-step deck.
+- **Bay 1 (x −14.3…−9.2):** polished `dugout_entrance_a` (timber portal,
+  corrugated hood/flaps and roof, moved forward to z = +0.06 in front of the
+  chalk wall), duckboard, front corrugated revetment, `sandbag_parapet_4m`,
+  `sandbag_parados_3m`, ladder, barrel, debris scatter on the wet floor.
+- **Traverse 1→2, Bay 3:** as before plus polished kit; Bay 3 keeps two
+  duckboards, broken corrugated rear revetment, timber front revetment,
+  fire-step boards, parapet/parados, ladder, barrel and ammo crate.
+- **No Man's Land:** polished 4 m wire belts, pickets, cleared firing lane,
+  crater-rim debris on three dry shell holes, shattered/leaning trunks,
+  stumps, fallen log, branch tangle, captured-outpost sandbags, broken belt on
+  the saddle, plus **11 `debris_scatter_a/b` instances** grounded around
+  crater rims, NML, ruin feet, and the Bay 1 wet floor.
+- **Ruined farm strongpoint (moved z −3 m, now z ≈ 27–31, ≈24–28 m from
+  Bay 2):** two `sandbag_parapet_4m` sections, two `ruin_wall_brick_a`,
+  `ruin_wall_corner_b`, `ruin_wall_low_c`, two `ruin_rubble_pile_a`,
+  `pillbox_embrasure_a`, shattered trunk/branches, and a broken/straight/
+  broken wire row in front. The whole complex was pulled 3 m toward the bay
+  so the ruin and German A read larger in `over_the_top`.
 
 **Characters (5 LOD0 GLBs, posed):** 3 British + 2 German copies of the
-committed `*_rifleman_lod0.glb` (34,428 / 32,816 tris; 3 material slots each;
-embedded textures shared via cached base-scene duplication so texture memory is
-not multiplied by instance count). Poses are generated at load with
-`Skeleton3D` local pose rotations computed from world-axis deltas plus analytic
-two-bone IK for arms and legs; feet are IK-planted on the ground/duckboard:
+polished `*_rifleman_lod0.glb` (faces, Brodie scrim/Stahlhelm, boots/webbing,
+1K gear atlas, grip poses applied). Poses are generated at load with
+`Skeleton3D` local rotations from world-axis deltas plus analytic two-bone IK
+for arms/legs; feet are IK-planted on ground/duckboard/platform:
 
 | Figure | Role / location | Pose |
 |---|---|---|
-| British A | on the raised firing platform in Bay 2, yaw toward ruin (27.4°) | standing on duckboard deck, slight torso twist/lean, both feet on deck, SMLE shouldered and aimed over the parapet firing gap |
-| British B | Bay 2 duckboards in front of the platform, facing camera | crouched (pelvis dropped 0.30 m, knees bent via leg IK), SMLE held two-handed at high port across the chest |
-| British C | NML forward outpost behind sandbag cover (x −0.55, z 20.25), aiming at German B | hunched/advancing aim (pelvis drop 0.24 m, lunge stance, bladed torso, SMLE shouldered) |
-| German A | ruined strongpoint (x 13.3, z 31.0), facing Bay 2 | standing/hunched aim over the sandbag parapet toward Allied line, Gewehr 98 shouldered |
-| German B | dry crater in NML (x 3.0, z 19.35), aiming at British C | crouched aiming pose (pelvis drop 0.28 m, Gewehr 98 shouldered) |
+| British A | raised firing platform in Bay 2, yaw to ruin (27.4°) | standing on duckboard deck, slight torso twist/lean, SMLE shouldered and aimed over the parapet firing gap |
+| British B | Bay 2 duckboards in front of the platform, facing camera | crouched, SMLE held two-handed at high port |
+| British C | NML forward outpost (`x −0.55, z 20.25`), aiming at German B | hunched advancing aim, SMLE shouldered |
+| German A | outpost line ahead of the ruin (`x 11.8, z 25.5`), facing Bay 2 | standing/hunched aim, Gewehr 98 shouldered; now visible clear of the ruin wall at ≈26 m |
+| German B | dry crater in NML (`x 3.0, z 19.35`), aiming at British C | crouched aiming pose, Gewehr 98 shouldered |
 
-Each rifle is placed analytically in character space (muzzle/stock/bore
-frames and socket data from the weapon manifests) and both hands are solved to
-the trigger grip and a fore-end support point; the weapons are not left
-floating and no figure is in the rest A-pose.
-
-**Polish branch addition (`lookdev/characters-polish`, not merged):**
-`soldier_poser.gd` now exposes `apply_grip_pose(grip_doc, side, pose_name)`
-(finger pose deltas are applied on top of the IK-solved hands as rest-local
-rotations; see `docs/lookdev/CHARACTERS_LAB.md` for the
-`grip_poses.json` schema). The lab loads
-`res://game/assets/ww1/characters/grip_poses.json` before building the
-characters, applies `rifle_right_grip` + `rifle_left_support` to every posed
-rifleman in `_solve_arms_for_weapon()` and applies the combined
-`fp_rifle_grip` pose to the first-person arms rig. The character GLBs in
-this branch also carry the polished faces, Brodie scrim net, Stahlhelm/boot/
-webbing detail, fixed German canister clearance and 1K gear atlas.
+All five are posed with both hands solved to weapon-local contact frames and
+finger curl presets applied from
+`game/assets/ww1/characters/grip_poses.json` (`rifle_right_grip`,
+`rifle_left_support`; FP `fp_rifle_grip`). Slings are hidden on held rifles.
 
 **Weapons in context:** SMLE No.1 MkIII on British A/B/C, Gewehr 98 on German
-A/B (all LOD0, 26,752 / 29,928 tris); two more LOD0 rifles (SMLE + Gewehr 98)
-crossed on the supply crates in Bay 2 for the `weapons_gear` still life; four
-Mills No.5 LOD0 grenades (stand/lying on the crates, one on the platform);
-`first_person_trench` uses a camera-local British `*_fp_arms.glb` (11,000 tris,
-2 materials) posed by the same IK solver to the SMLE hip composition
-(`right_hand_grip` at camera `(0.152, −0.132, −0.242)`, rotation
-`(2°, 8.5°, −8.5°)`, sling hidden) from the weapon probe.
+A/B (all LOD0, 26,752 / 29,928 tris); two more LOD0 rifles crossed on the
+Bay 2 fire-step deck; five Mills No.5 LOD0 grenades; `first_person_trench`
+uses the camera-local British `*_fp_arms.glb` posed by the same IK solver to
+the SMLE hip composition (camera `(5.85, ground+1.66, 1.48)` looking
+`(9.4, eye−0.10, 1.55)`, 72°).
 
-## 3. Stations (cameras are deterministic; keys 1–8 interactive, Esc quits)
+## 3. Hand contact, oriented IK and skinning fix
 
-All stations use the same world/environment/asset set; only camera/FOV and the
-camera-local FP rig visibility change. `--station=<name>` selects one,
+**Oriented two-bone arm IK (`soldier_poser.gd`):**
+`ik_arm_oriented(side, wrist_target, finger_dir, palm_normal, pole)` solves
+the arm chain and then sets the hand override basis explicitly from the
+weapon-local contact frame: `y = normalized(finger_dir)`,
+`z = orthogonalized(palm_normal)`, `x = y × z`. Both hands use the character
+rest convention verified by probing: local +Y points wrist→knuckles, local +Z
+is the palm normal, local +X is the radial/thumb side on the right hand and
+the ulnar/pinky side on the left.
+
+Weapon-local contact frames (`_hand_grip_offsets`):
+right hand palm on the stock wrist `grip_contact` SMLE `(0.017, −0.037,
+0.070)`, Gewehr 98 `(0.016, −0.038, 0.064)`, fingers pointing forward/up,
+palm facing the stock; left hand cupped under the fore-end `fore_contact`
+SMLE `(−0.004, −0.039, −0.205)`, G98 `(−0.004, −0.039, −0.215)` (FP override
+`−0.235`), well ahead of the magazine and within the ≈0.47 m shoulder-to-wrist
+reach (the distant manifest `left_hand_grip` socket at z ≈ −0.43/−0.455 is
+not used). The wrist target subtracts `fr * palm_y + nr * palm_z` so the palm
+surface, not the wrist joint, sits on the contact point. `apply_grip_pose`
+then curls all 30 finger bones from the `grip_poses.json` preset.
+`--verbose` logs `HAND_REACH`: all five soldiers and the FP rig report
+`right_wrist_err_mm=0.00`, `left_wrist_err_mm=0.00`, and no `IK_CLAMP` is
+logged.
+
+**Runtime skinning workaround (lab only):** the polished character GLBs have
+two skinning defects that show as soon as arms are raised:
+1. gear-webbing/pack vertices partly weighted to arm bones stretch into fins;
+   `_sanitize_character_gear_weights` remaps gear surface arm-chain
+   influences to the torso/spine.
+2. uniform triangles bridge torso-weighted and arm-weighted vertices at
+   rest-coincident points and stretch into large sheets when the arms lift;
+   the same function cuts mixed-dominance uniform faces (720 faces British,
+   587 German removed) and recentres surviving weights.
+
+A face-island cleanup trial (removing tiny disconnected islands) was tried and
+reverted because it nibbled cloth silhouette; the committed version keeps all
+remaining uniform islands. This is a lab workaround — the source GLB weights
+should be fixed upstream in the character pipeline before gameplay use.
+
+## 4. Stations (cameras deterministic; keys 1–8 interactive, Esc quits)
+
+All stations share the same world/environment/asset set; only camera/FOV and
+the camera-local FP rig visibility change. `--station=<name>` selects one,
 `--shots=<dir>` renders all eight at the current `--width/--height`.
 
 | # | Station | Camera (world metres) / FOV | Intent |
 |---:|---|---|---|
-| 1 | `inside_trench_bay` | pos `(-4.35, floor+1.70, 1.10)`, target `(0.55, floor+1.36, 1.65)`, 76° | eye-level down Bay 2: corrugated revetment, timber duckboards, raised sandbag/duckboard fire-step with British A aiming, British B crouched at high port, crates + Mills on the step, ladder and firing gap above |
-| 2 | `over_the_top` | pos `(-2.95, platform_top+1.72, 1.55)`, target `(13.4, 2.35, 31.0)`, 39° | over British A's shoulder: cleared wire lane, wet/cratered NML, British C and German B skirmishing, ruined farm strongpoint with German A visible at ~30 m |
-| 3 | `nml_combat` | pos `(-3.2, ground+1.12, 15.9)`, target `(9.7, 2.55, 24.3)`, 54° | medium-low NML shot: British C advancing/aiming at right, German B crouched by crater debris/tree at left, broken wire mid-ground, ruin strongpoint beyond |
-| 4 | `duo_closeup` | pos `(0.95, ground+1.25, 23.9)`, target `(1.20, ground+1.10, 20.0)`, 45° | British C (left) and German B (right) in the same frame 3.5 m apart: held SMLE/G98, uniform/webbing/helmet read, crater debris and distant wire/sandbag stacks |
-| 5 | `weapons_gear` | pos `(-3.48, crate_base+0.84, 0.88)`, target `(-3.52, crate_base+0.56, 2.25)`, 60° | close still life: stacked grenade/ammo crates, three Mills No.5 on top, SMLE and Gewehr 98 crossed diagonally across the crate fronts, revetment chalk wall and sandbag platform beside |
-| 6 | `first_person_trench` | FP camera `(5.85, ground(5.9,1.5)+1.66, 1.48)`, target `(9.4, eye−0.10, 1.55)`, 72° | first-person view in Bay 3 with the British FP arms + SMLE viewmodel, duckboards, corrugated/timber revetments, ladder, barrel/crate and sandbagged rim |
-| 7 | `bay1_dugout` | pos `(-7.85, bay1_floor+2.20, 1.05)`, target `(-10.7, bay1_floor+1.22, 0.85)`, 64° | Bay 1: timber-framed dugout entrance with corrugated hood, wet sump-glossed floor, duckboards, corrugated revetment, barrel, sandbags above |
-| 8 | `overview_bay` | pos `(3.8, ground(3.8,−8.8)+6.4, −8.8)`, target `(-0.4, 1.0, 8.5)`, 50° | 12–20 m establishing view over the 30 m trench line: Bay 3 (left), Bay 2 fire-step/British A (centre), Bay 1 dugout (right), wire belts, wet craters, NML skirmish and ruin strongpoint |
+| 1 | `inside_trench_bay` | pos `(-4.42, bay2_floor+1.84, 1.10)`, target `(0.55, bay2_floor+1.30, 1.65)`, 78° | wider/higher eye-level down Bay 2: corrugated revetment, duckboards, 3-course sandbag/duckboard fire-step with British A aiming, British B at high port, crates + Mills, crossed rifles, ladder and firing gap |
+| 2 | `over_the_top` | pos `(-3.05, platform_top+1.72, 1.42)`, target `(13.3, 2.45, 27.9)`, 35.5° | over British A's shoulder: cleared wire lane, wet/cratered NML, British C vs German B, pulled-in ruin strongpoint and German A at ≈26 m (now ≈80–100 px tall at 1080p) |
+| 3 | `nml_combat` | pos `(-3.10, ground+1.12, 15.7)`, target `(9.8, 2.65, 23.6)`, 53° | clean foreground NML shot: British C advancing/aiming right, German B crouched by crater/tree centre, broken wire left, ruin strongpoint beyond |
+| 4 | `duo_closeup` | pos `(1.05, ground+1.40, 23.6)`, target `(1.22, ground+0.98, 20.0)`, 45° | British C (left) and German B (right) 3.5 m apart, both full-body from boots to helmets with rifles shouldered, gripping; wire and crater debris behind |
+| 5 | `weapons_gear` | pos `(-3.42, crate_base+0.90, 0.84)`, target `(-3.53, crate_base+0.50, 2.20)`, 62° | full-length SMLE and Gewehr 98 crossed on the fire-step deck (butts not cropped), five Mills No.5, sandbag wall, revetment/chalk wall and wet floor context |
+| 6 | `first_person_trench` | FP camera `(5.85, bay3_eye, 1.48)`, target `(9.4, bay3_eye−0.10, 1.55)`, 72° | first-person view in Bay 3: British FP arms + SMLE, right trigger hand curled around the stock wrist, left sleeve/support hand leading under the fore-end, duckboards, corrugated/timber revetments, ladder, barrel/crate |
+| 7 | `bay1_dugout` | pos `(-8.62, ground+2.04, 1.42)`, target `(-10.70, ground+1.02, 0.88)`, 64° | Bay 1: polished timber-lined dugout portal with roof/corrugated flaps, wet sump-glossed floor and puddles, duckboards, barrel, corrugated revetment, sandbags |
+| 8 | `overview_bay` | pos `(3.8, ground+6.4, −8.8)`, target `(-0.4, 1.0, 8.5)`, 50° | establishing view over the 30 m trench line: bays 1–3, British A on the fire-step platform, wire belts, wet craters, NML skirmish and pulled-in ruin strongpoint |
 
-## 4. Renders, contact sheets and reports (all outside the repo)
+## 5. Final outputs (all outside the repo)
 
-Root: `C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\integrated\`
+Root: `C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\integrated\final\`
 
-**1920×1080 PNGs** (`...\1920x1080\`): all eight stations named
-`<station>_1920x1080.png` (`inside_trench_bay`, `over_the_top`, `nml_combat`,
-`duo_closeup`, `weapons_gear`, `first_person_trench`, `bay1_dugout`,
-`overview_bay`), plus `shots_1920x1080.json` (path, dimensions, mean/std luma,
-draw calls, primitives, save error).
+- **1920×1080 PNGs:** `final\1920x1080\<station>_1920x1080.png` (all 8) +
+  `shots_1920x1080.json`.
+- **1600×900 PNGs:** `final\1600x900\<station>_1600x900.png` (all 8).
+- **Hand-contact diagnostics:** `final\diagnostics\diag_*.png` (14 close-ups
+  at 1920×1080: `british_aim`/`german_aim`/`british_port` × right hand
+  side/top, support hand left, both hands top/3q; plus `fp_hands_center` and
+  `fp_support_hand`) + `diagnostics_1920x1080.json`. Superseded iteration
+  images in `integrated\_diag*` are temp only.
+- **Contact sheets:** `final\sheets\`
+  - `sheet_key_6_stations_2560x1440.png`
+  - `sheet_key_6_stations_1920x1080.png`
+  - `sheet_all_8_stations_2560x1440.png`
+  - `sheet_hand_diagnostics_2560x1440.png`
+- **Bench JSONs:** `final\bench\<station>_1920x1080.json` (24 warm-up + 150
+  measured frames, vsync off, one station per process).
 
-**1600×900 PNGs** (`...\1600x900\`): the same eight stations named
-`<station>_1600x900.png`, plus `shots_1600x900.json`.
+All 16 station renders and 14 diagnostics were checked programmatically for
+exact dimensions and non-blank content (station mean luma 0.194–0.577, std
+0.094–0.283; diagnostics mean luma 0.166–0.324; all files ≈1.4–3.2 MB). The
+four sheets were reopened and verified at 2560×1440 / 1920×1080 with
+`err=0`. No `.import`, `.uid`, `.godot`, screenshot or probe artefact is
+committed; temp iteration folders remain under `integrated\_iter*`,
+`_diag*`, `probe_tmp` (outside repo).
 
-**Polish-branch re-render (2026-12-27, outside repo):**
-`C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\characters\polish\integrated\1920x1080\<station>_1920x1080.png`
-contains all eight stations re-rendered with the `lookdev/characters-polish`
-GLBs + grip poses (see `CHARACTERS_LAB.md`; the `integrated` report numbers
-and bench above describe the original `lookdev/integrated-bay` assets).
+## 6. Measured performance (GTX 1070 Ti, Godot 4.8 Forward+, 1920×1080)
 
-All 16 PNGs were reopened after rendering; every image is non-blank
-(luma mean 0.23–0.62, std 0.08–0.29), exact requested dimensions, 1.2–3.3 MB.
-No white/untextured material surfaces were seen in visual inspection.
-
-**Contact sheets** (`...\sheets\`, labelled, not committed):
-- `sheet_key_6_stations_2560x1440.png` — 2×3 grid of the six key stations
-  (`inside_trench_bay`, `over_the_top`, `nml_combat`, `duo_closeup`,
-  `weapons_gear`, `first_person_trench`) + footer notes.
-- `sheet_key_6_stations_1920x1080.png` — same 2×3 key grid at 1920×1080.
-- `sheet_all_8_stations_2560x1440.png` — 3×3 grid of all eight stations plus a
-  scene-inventory cell.
-
-**Bench JSONs** (`...\bench\<station>_1920x1080.json`): 24 warm-up + 150
-measured frames per station, vsync off, `Engine.max_fps = 0`, single station
-per process, clean quit.
-
-Debug/iteration images and debug cameras remain only under `...\_iter\` and
-`...\probe_tmp\` (temp, not committed). No `.import`, `.uid`, `.godot` or
-screenshot artefact is committed.
-
-## 5. Measured performance (GTX 1070 Ti, Godot 4.8 Forward+, 1920×1080)
-
-Method identical to the terrain lab: frame delta between
-`RenderingServer.frame_post_draw` signals (end-to-end present throughput, not
-GPU timestamp queries), 150 frames after 24 warm-up frames, vsync disabled.
-MSAA 2x + FXAA are enabled in this lab (the terrain lab alone was 5.08–6.57 ms
-avg at 1080p). Shared machine; treat absolute ms as ±10–20% drift.
+Method: frame delta between `RenderingServer.frame_post_draw` signals
+(end-to-end present throughput, not GPU timestamp queries), 150 frames after
+24 warm-up frames, vsync disabled, MSAA 2x + FXAA enabled. Shared machine;
+treat absolute ms as ±10–20% drift.
 
 | Station (1920×1080) | avg ms | median | p95 | p99 | max | avg fps | draw calls | primitives | objects |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `inside_trench_bay` | 6.265 | 6.216 | 7.051 | 7.230 | 7.439 | 159.6 | 390 | 1,393,393 | 551 |
-| `over_the_top` | 5.237 | 5.194 | 5.681 | 5.813 | 9.874 | 191.0 | 280 | 987,451 | 335 |
-| `nml_combat` | 5.662 | 5.594 | 6.446 | 6.780 | 8.784 | 176.6 | 332 | 1,233,270 | 448 |
-| `duo_closeup` | 4.460 | 4.460 | 4.923 | 5.031 | 5.138 | 224.2 | 339 | 1,335,118 | 512 |
-| `weapons_gear` | 6.490 | 6.414 | 7.313 | 7.762 | 8.207 | 154.1 | 321 | 1,373,633 | 446 |
-| `first_person_trench` | 5.551 | 5.518 | 6.057 | 6.157 | 6.369 | 180.2 | 256 | 1,021,850 | 370 |
-| `bay1_dugout` | 5.962 | 5.885 | 6.572 | 6.726 | 6.848 | 167.7 | 44 | 243,256 | 44 |
-| `overview_bay` | 8.640 | 8.552 | 9.503 | 9.677 | 10.054 | 115.7 | 379 | 1,357,526 | 559 |
+| `inside_trench_bay` | 6.162 | 6.098 | 7.019 | 7.594 | 7.671 | 162.3 | 469 | 1,424,167 | 671 |
+| `over_the_top` | 5.137 | 5.091 | 6.056 | 6.112 | 6.166 | 194.7 | 323 | 988,510 | 409 |
+| `nml_combat` | 5.554 | 5.482 | 6.394 | 6.774 | 7.127 | 180.0 | 387 | 1,255,926 | 534 |
+| `duo_closeup` | 4.958 | 4.784 | 5.795 | 6.061 | 6.083 | 201.7 | 381 | 1,337,444 | 583 |
+| `weapons_gear` | 6.433 | 6.360 | 7.319 | 7.529 | 8.086 | 155.5 | 412 | 1,457,495 | 558 |
+| `first_person_trench` | 5.346 | 5.264 | 6.230 | 6.359 | 6.409 | 187.1 | 284 | 1,030,335 | 436 |
+| `bay1_dugout` | 5.992 | 5.903 | 6.884 | 7.023 | 7.254 | 166.9 | 53 | 244,162 | 53 |
+| `overview_bay` | 8.840 | 8.669 | 9.745 | 9.971 | 10.123 | 113.1 | 431 | 1,369,422 | 659 |
 
-Constant across stations: **video memory 570.8 MB, texture memory 497.2 MB,
-buffer memory 38.5 MB**. Scene inventory: **89 kit instances, 5 characters,
-7 free-standing weapon props** (2 crossed rifles + 4 Mills + 1 extra Mills; the
+Constant across stations: **video memory 588.5 MB, texture memory 514.0 MB,
+buffer memory 39.4 MB** (baseline 570.8 / 497.2 / 38.5 MB; the increase is the
+polished 1K character gear maps, regenerated terrain atlases/LUT and the
+42-module kit). Scene inventory from the bench JSON: **100 kit instances,
+5 characters, 7 free-standing weapon props** (2 crossed rifles + 5 Mills; the
 five held rifles are children of their soldiers) plus the FP rig.
 
 Comparison with binding standards (`docs/design/ww1_standards.json`):
 
 | Budget | Standard | Measured | Verdict |
 |---|---|---|---|
-| GPU typical total | ≤13.5 ms | 4.46–8.64 ms avg (worst `overview_bay`) | within budget in this lab |
-| Frame avg / p95 / p99 | ≤16.67 / ≤18.5 / ≤33 ms | 4.46–8.64 / 4.92–9.50 / 5.03–9.68 ms | within budget |
-| Draw calls main / total | ≤200 / ≤800 avg, ≤1,100 peak | 44–390 reported total | total within budget; **main-pass split not measured** (reported metric includes shadow/aux passes) |
-| Primitives avg / peak | ≤1.5M / ≤2.2M | 0.24–1.39M | within budget (all LOD0; no LOD culling used) |
-| Video memory | ≤1.5 GB | 570.8 MB | within budget, but ~2.5× terrain-only lab (231 MB) because runtime GLTF character/weapon textures are not VRAM-compressed |
-| Scene objects | ≤2,500 | 44–559 | within budget |
-| Shadow triangles | ≤250k | terrain proxy 32,260 + strip 9,348 + kit/characters/weapons all cast; not separately counted | likely within budget, unmeasured split |
+| GPU typical total | ≤13.5 ms | 4.96–8.84 ms avg (worst `overview_bay`) | within budget in this lab |
+| Frame avg / p95 / p99 | ≤16.67 / ≤18.5 / ≤33 ms | 4.96–8.84 / 5.80–9.75 / 6.06–9.97 ms | within budget |
+| Draw calls main / total | ≤200 / ≤800 avg, ≤1,100 peak | 53–469 reported total | total within budget; **main-pass split not measured** |
+| Primitives avg / peak | ≤1.5M / ≤2.2M | 0.24–1.46M | within budget (all LOD0) |
+| Video memory | ≤1.5 GB | 588.5 MB | within budget; runtime GLTF images are not VRAM-compressed |
+| Scene objects | ≤2,500 | 53–671 | within budget |
+| Shadow triangles | ≤250k | terrain proxy 32,260 + strip 9,348 + kit/characters/weapons all cast; split unmeasured | likely within budget |
 
-Caveats: numbers are whole-lab frame times for one static scene on a shared
-machine; no gameplay, particles, decals, animation, audio, collision, or
-streaming. `msaa_3d = MSAA_2X` + FXAA adds cost over the terrain lab baseline.
-No LOD1/LOD2 were swapped for the far German figure/weapon or far kit; all
-hero assets render LOD0. That is fine on this reference GPU but not a final
-LOD/streaming policy.
+Caveats: static single scene, no gameplay/particles/animation/audio/collision/
+streaming; all hero assets render LOD0; no LOD/visibility policy yet.
 
-## 6. Visual review (inspected at 1920×1080 and 1600×900)
+## 7. Visual review (inspected at 1920×1080 and 1600×900)
 
-**What reads cohesive**
+**Improvements over the `784a870` baseline**
 
-- The overcast HDRI light, warm low sun, cool fill, depth/height/volumetric
-  fog, ACES exposure 0.88 and grade unify all four streams; kit timber/
-  corrugated/brick, character khaki/feldgrau/webbing, weapon walnut/blued
-  steel and terrain chalk/mud sit in one muted earth palette. The lab edits
-  only the steel albedo tint; no per-stream relighting was needed.
-- `duo_closeup` and the two `nml_combat` figures read as a plausible WW1
-  firefight tableau: SMLE/Gewehr 98 bores aimed at each other, shouldered
-  butt/cheek positions, bent knees/boots planted on terrain, correct side
-  slings (hidden in FP), webbing/packs/helmets readable, no rest-pose A-pose
-  and no floating weapons.
-- `over_the_top` is the best combined shot: British A's back/helmet/rifle
-  in the left foreground, a cleared wire lane, wet/cratered NML, B/C
-  skirmishing mid-ground, and the ruin strongpoint + German A visible at
-  ~30 m centre. The foreground-to-horizon layers make the scene feel like a
-  place rather than isolated assets on a plane.
-- `first_person_trench` works better than expected: the committed British FP
-  arms + SMLE hip composition sits naturally inside Bay 3 with revetments,
-  duckboards, ladder and sandbagged rim; the right hand reads on the stock
-  wrist, the left forearm comes in under the fore-end (left hand mostly
-  occluded by the stock).
-- `inside_trench_bay` connects revetted walls, duckboards, raised firing
-  platform with British A, crouched British B, ladder, sandbag stacks and
-  crates/Mills in one readable interior.
-- `bay1_dugout` proves the dugout/timber/corrugated/wet-floor kit pieces
-  integrate with the terrain sump and corridor strip; `overview_bay` shows the
-  whole 30 m line + NML + ruin in one frame.
+- **Terrain:** no foreground chevron/smear streaks in `nml_combat` /
+  `overview_bay`; trench walls read as damp churned earth/clay rather than
+  pale rock slabs; wet shell pools/craters and hazy horizon seams are much
+  better; `duo_closeup` no longer has the bright white strip at bottom-left.
+- **Kit:** sandbags have burlap texture/stitching, wire is denser and
+  darker iron, revetments look weathered timber/corrugated steel, ruins read
+  as brick with broken silhouette; dugout entrance has a timber portal,
+  corrugated roof/flaps; `debris_scatter_a/b` adds grounded clutter in NML,
+  ruin feet and Bay 1 floor. Platform is three clean full sandbag courses with
+  no gaps; crates/Mills/deck sit flush.
+- **Characters:** distinct faces, Brodie scrim net, gear/webbing/boot detail,
+  fixed German canister clearance, 1K gear maps; fingers now curl into grips
+  via `grip_poses.json`; oriented IK keeps the right palm on the stock wrist
+  with fingers wrapped around and the left palm cupped under the fore-end
+  (see diagnostics). The uniform slab/fin artifacts from raising arms are
+  gone after the skinning workaround.
+- **Composition/restage:** `over_the_top` now has the ruin ≈100 px and German
+  A clearly visible ≈80–100 px at 1080p in front of the ruin wall; pulled z
+  −3 m helps `nml_combat`/`overview_bay` too. `nml_combat` has clean
+  foreground and both combattants readable. `duo_closeup` shows both full
+  bodies 3.5 m apart with no cut feet and less empty sky. `weapons_gear`
+  shows full-length SMLE/G98 with butts intact, five Mills, sandbag/revet/wet
+  floor context. `inside_trench_bay` is wider/higher with the whole platform
+  in frame. `first_person_trench` shows the right grip hand and left support
+  sleeve/fore-end with natural scale and no giant pale hand. `bay1_dugout`
+  shows the new timber-lined portal/roof/flaps, wet sump puddles and
+  duckboards. `overview_bay` reads as a coherent trench line/NML/ruin with
+  clean horizon.
 
-**Weakest points / honest gaps**
+**Honest remaining weak points / gaps**
 
-1. **Sandbags are the weakest repeated module in close-up.** In
-   `inside_trench_bay`, `weapons_gear` and `nml_combat` the stacked bags read
-   as smooth rounded loaves/pillows, not crisp stitched hessian. On the
-   improvised firing platform they look like a pile of sacks; stacking three
-   courses to clear the 2.3 m-deep bay parapet exaggerates this. The sandbag
-   parapet/parados runs in Bay 1/3 are more convincing at distance.
-2. **Characters/hands are stylised, not photoreal.** Faces are simple
-   low-poly heads with painted eyes/hair; hands have no authored grip/finger
-   pose and fingers are inherited from the open rest pose, so the hands rest
-   on stocks rather than wrapping. British B's high-port SMLE crosses the
-   frame prominently; British C/German B stand/duel in fairly open ground in
-   `over_the_top`. All poses are static one-off IK poses — no animation clips,
-   cloth, facial or breathing motion.
-3. **Manifest hand socket not used directly.** The weapon manifest
-   `left_hand_grip` (`z = −0.43` SMLE / `−0.455` G98) is beyond the 0.47 m
-   shoulder-to-wrist reach of this rig while the butt is shouldered; a
-   fore-end support point closer to the trigger guard (`z ≈ −0.165` / `−0.175`)
-   is used instead. Calling the manifest socket caused a ~6 cm IK clamp
-   (logged during iteration). This needs a dedicated grip pose/arm-length
-   decision or updated socket contract in Gate 2.
-4. **Terrain/material streaks.** The terrain stream's steep-face/planar
-   projection leaves visible smeared wood-grain-like streaks on slopes and
-   foreground mud (most obvious bottom-right of `nml_combat`/`overview_bay`
-   and on the Bay 1 floor). This is inherited, not introduced here, but it is
-   conspicuous in wide shots.
-5. **Revetments are approximations.** 4 m panels are vertical-rigid and leaned
-   ±17° to follow the chalk wall; their ends bury into or stand slightly off
-   the curved wall. The interior floor still reads as raw rock between the
-   narrow revetment strips in Bay 1.
-6. **Dugout entrance** in Bay 1 was moved forward so its timber portal and
-   corrugated hood sit in front of the uncarved chalk wall; the doorway is a
-   dark terrain-backed void rather than a modelled interior, and the portal
-   protrudes ~0.5 m into the trench.
-7. **Wire** reads as dark barbed obstacle lines at 3–20 m, but up close coils
-   are spring-like and sparse; the cleared firing lane is an art-directed
-   compromise so the ruin/German A are visible.
-8. **Crater rim debris rings** are rigid concentric modules placed at median
-   rim height; on sloped real craters small parts float/sink rather than
-   conforming.
-9. **`weapons_gear` is a staged display**, not a natural in-world moment:
-   crossed SMLE/G98 on crates + three Mills. It has sandbags, wet timber and
-   chalk wall context but no visible water in that framing (water/wet craters
-   appear in other stations). Rifle butts are slightly cropped at the bottom.
-10. **German A and ruin at 30 m are small.** He is visible as a figure against
-    the brick wall in `over_the_top`/`overview_bay` but only ~50 px tall at
-    1080p; the ruin strongpoint is cramped on the terrace between two flooded
-    craters. More ruined-wall mass / a German trench line at 35–50 m would
-    read stronger.
-11. **FP hands:** left hand is mostly hidden behind the fore-end from the
-    viewmodel angle; right hand is large/pale with straight fingers. Finger
-    curl/grip poses and dedicated FP texture tuning remain open.
-12. **Performance/VRAM not final:** all LOD0, no LOD/impostor policy; 497 MB
-    texture memory from uncompressed runtime GLTF images (terrain lab was
-    ~166 MB). Main-pass vs shadow-pass draw-call split not measured. No
-    streaming/chunk merging (kit is 89 individual nodes, 44–390 total draws).
-13. **No collision/parity work:** all placement is visual; terrain/kit
-    colliders and traversal are untouched.
+1. **Hands are still stylised at diagnostic close range.** The low-poly
+   hand/finger geometry (~1.7k tris) reads wrapped and contacting, but knuckle
+   silhouettes are blocky, the right index finger is not clearly separated
+   onto the trigger, and the left fingers are partly buried in the fore-end.
+   No palm/finger interpenetration was seen in the inspected diagnostics. The
+   FP left hand is still mostly hidden behind the fore-end/sleeve from the
+   firing angle; only the sleeve and part of the hand read.
+2. **Skinning workaround is not a source fix.** The bridge-face cut hides
+   stretched uniform sheets by deleting mixed-weight faces at runtime in this
+   lab; the character generator should produce clean torso/sleeve separation
+   and gear weights upstream. Remaining silhouette seams at raised shoulders
+   can show on close inspection.
+3. **Static staged figures, no animation.** No idle/aim/recoil/crouch clips,
+   cloth, facial or breathing motion; hands/poses are a single solved pose
+   per figure. Gate 2 needs AnimationTree/IK with pure-rules timing.
+4. **Sandbags/revetments/ruins remain game-stylised close up.** Sandbags are
+   still somewhat smooth rounded loaves without crisp hessian stitching/dirt
+   variation at 2 m; revetment panels are rigid/leaned and their ends bury or
+   stand off the curved wall; ruin walls are flat slabs with simple brick
+   texture.
+5. **`bay1_dugout` interior is still dark.** The timber portal/roof/flaps
+   read now, but the doorway behind them is a dark terrain-backed void, not a
+   modelled lit interior; wet sump puddles/duckboards carry the shot.
+6. **`weapons_gear` is still a staged display** (two rifles crossed on the
+   fire-step deck); the two rifles intersect each other and only lean against
+   the crates by composition, not physically. It reads as an armoury vignette
+   rather than a natural moment.
+7. **Wire, crater debris and water:** wire coils remain spring-like up close;
+   crater-rim modules are rigid rings that can float/sink on slopes; water is
+   a simple wet sheen/pool shader rather than modelled mud/water; the cleared
+   firing lane is an art-directed compromise for the ruin sightline.
+8. **`over_the_top` German A is still smallish (~80–100 px)** and partly
+   overlapped by the ruin/wire; the ruin strongpoint is compact on its terrace.
+   More ruin/trench-line mass would read stronger at 1080p.
+9. **Performance/VRAM are lab numbers, not final:** all LOD0; 514 MB
+   uncompressed runtime texture memory; 53–469 total reported draws with no
+   main/shadow split measured; 100 individual kit nodes with no chunk merging;
+   no collision, traversal or streaming.
+10. **No gameplay/audio/controller integration:** this lab is visual only and
+    does not satisfy Gate 1 blind review, Gate 2/3 benchmarks or the Rifle Feel
+    Lab.
 
-**What still blocks Gate 1 sign-off**
+**What still blocks Gate 1 sign-off:** blind 1080p review and art-direction
+sign-off; upstream character skinning cleanup (no runtime face-cutting
+workaround); authored hand/grip/trigger detail and FP support-hand visibility;
+basic animation/AnimationTree timing; sandbag/ruin/revetment hero detail pass;
+dugout interior modelling/lighting; imported/VRAM-compressed asset path +
+LOD/chunk/visibility policy with main-shadow draw instrumentation; and full
+gameplay-scene integration. Gate 1 cannot be signed off from a look-dev lab
+alone.
 
-- Blind review at 1080p and art-direction sign-off; the weakest visual reads
-  (sandbags, faces/hands, floor streaks, dugout void) are still below the
-  "grounded realistic" bar.
-- Authored hand/grip finger poses and a fix for the support-hand socket
-  mismatch; at least basic idle/aim/crouch animation clips with AnimationTree
-  timing rather than static solved poses.
-- Sandbag/wire hero-mesh improvement pass (the other streams explicitly list
-  this too) and crater-rim piece conformity.
-- Terrain material cleanup for steep-face/foreground streaks and real
-  collision/parity for the hero bay.
-- Imported/VRAM-compressed asset path (or compressed runtime textures) plus
-  merged/MultiMesh kit chunks and real LOD/visibility policy; main vs shadow
-  draw-call split instrumentation.
-- Full gameplay-scene integration (controller/HUD/audio/FX) and Gate 2/3 hero
-  and Rifle Feel Lab benchmarks; Gate 1 cannot be signed off from a look-dev
-  lab alone.
+## 8. Commands (regenerate / verify)
 
-## 7. Commands (regenerate / verify)
-
-Run from the repo root (worktree `D:\Users\Andrew\Documents\Janus\.worktrees\lookdev-integration`);
+Run from the repo root (worktree
+`D:\Users\Andrew\Documents\Janus\.worktrees\lookdev-integration`);
 `$GODOT = C:\Users\Andrew\Documents\Godot_v4.8-stable_win64_console.exe`.
 
 ```powershell
-# 0) One-time HDRI import for the sky (generates gitignored .import/.godot).
-#    The lab falls back to the procedural overcast sky if the HDR is not imported.
+# 0) One-time HDRI import for the sky (generates gitignored .import/.godot;
+#    remove generated character texture duplicates and .import/.uid after).
 & $GODOT --headless --path . --import --quit
 
-# 1) Render all 8 stations at 1920x1080 and 1600x900 (output outside repo)
-& $GODOT --path . res://lookdev/integrated_bay/integrated_bay.tscn -- `
-  --shots=C:/Users/Andrew/AppData/Local/Temp/opencode/lookdev-shots/integrated/1920x1080 --width=1920 --height=1080
-& $GODOT --path . res://lookdev/integrated_bay/integrated_bay.tscn -- `
-  --shots=C:/Users/Andrew/AppData/Local/Temp/opencode/lookdev-shots/integrated/1600x900 --width=1600 --height=900
+# 1) Final station renders (outside repo)
+$root = 'C:/Users/Andrew/AppData/Local/Temp/opencode/lookdev-shots/integrated/final'
+& $GODOT --path . res://lookdev/integrated_bay/integrated_bay.tscn -- "--shots=$root/1920x1080" --width=1920 --height=1080
+& $GODOT --path . res://lookdev/integrated_bay/integrated_bay.tscn -- "--shots=$root/1600x900" --width=1600 --height=900
+
+# 2) Hand/weapon contact diagnostics (14 PNGs + JSON)
+& $GODOT --path . res://lookdev/integrated_bay/integrated_bay.tscn -- "--diagnostics=$root/diagnostics" --width=1920 --height=1080 --verbose
+
+# 3) Contact sheets (needs a real window; do NOT pass --headless, SubViewport image is null headless)
+& $GODOT --path . -s res://lookdev/integrated_bay/render_sheets.gd -- `
+  "--shots=$root/1920x1080" "--out=$root/sheets" "--res=1920x1080" "--diag=$root/diagnostics"
 
 # Single station / interactive / debug camera
 & $GODOT --path . res://lookdev/integrated_bay/integrated_bay.tscn -- --station=duo_closeup --width=1920 --height=1080 --shot=<out.png>
 & $GODOT --path . res://lookdev/integrated_bay/integrated_bay.tscn
-& $GODOT --path . res://lookdev/integrated_bay/integrated_bay.tscn -- --station=over_the_top --cam=-2.95,3.4,1.55,13.4,2.35,31.0 --fov=39 --shot=<out.png>
+& $GODOT --path . res://lookdev/integrated_bay/integrated_bay.tscn -- --station=over_the_top --cam=-3.05,3.4,1.42,13.3,2.45,27.9 --fov=35.5 --shot=<out.png>
 
-# 2) Bounded 150-frame bench per station (vsync off, quits)
-& $GODOT --path . res://lookdev/integrated_bay/integrated_bay.tscn -- `
-  --station=over_the_top --width=1920 --height=1080 --frames=150 --warmup=24 `
-  --bench=C:/Users/Andrew/AppData/Local/Temp/opencode/lookdev-shots/integrated/bench/over_the_top_1920x1080.json
+# 4) Bounded 150-frame bench per station (vsync off, quits) - loop all 8
+foreach ($st in 'inside_trench_bay','over_the_top','nml_combat','duo_closeup','weapons_gear','first_person_trench','bay1_dugout','overview_bay') {
+  & $GODOT --path . res://lookdev/integrated_bay/integrated_bay.tscn -- `
+    "--station=$st" --width=1920 --height=1080 --frames=150 --warmup=24 --bench="$root/bench/${st}_1920x1080.json"
+}
 # Debug toggles: --chars=0 --kit=0 --fp=0 --verbose
 
-# 3) Contact sheets (needs a real window; do NOT pass --headless, SubViewport image is null headless)
-& $GODOT --path . -s res://lookdev/integrated_bay/render_sheets.gd -- `
-  --shots=C:/Users/Andrew/AppData/Local/Temp/opencode/lookdev-shots/integrated/1920x1080 `
-  --out=C:/Users/Andrew/AppData/Local/Temp/opencode/lookdev-shots/integrated/sheets --res=1920x1080
-
-# 4) Validators. The import step above creates gitignored .import/.uid sidecars under
-#    game/assets/ww1; validate_trench_kit.py rejects stray files in its dir, so clean
-#    those generated sidecars before running validators (never commit them).
+# 5) Clean generated import artefacts (never commit) and validate
 Get-ChildItem game/assets/ww1 -Recurse -Include *.import,*.uid -File | Remove-Item -Force
-python tools/dev.py verify
+git clean -fd game/assets/ww1/characters   # untracked extracted duplicate textures from Godot import
 python tools/ww1_art/verify_terrain.py
 python tools/ww1_art/validate_trench_kit.py
 python tools/ww1_art/validate_ww1_characters.py
 python tools/ww1_art/validate_assets.py
+python tools/dev.py verify
 ```
 
-The scene also uses no new runtime dependency, paid/cloud service, or network
-access; the only authoring tools remain Python stdlib and Godot 4.8 (with
-the stream Blender tools unchanged).
-
-## 8. Terrain polish update (branch `lookdev/terrain-polish`, 2026-12-27)
-
-Branch `lookdev/terrain-polish` (based on `lookdev/integrated-bay` @ `784a870`)
-resolved the terrain/material defects called out in §6 item 4 and the review:
-
-- **Chevron/streak root cause fixed:** the old shader blended world-XZ and
-  wall-projection UVs with a per-pixel `smoothstep(steep)` factor, folding the
-  texture along contours/triangle normals. It now picks one planar chart per
-  fragment with a hard ≈50° wall switch; no UV-space blending.
-- **Trench walls:** hero layer 1 moved from pale limestone `Rock023` to CC0 Poly
-  Haven `excavated_soil_wall` 2K clay wall (darker damp grade), wall splat
-  weights favour wet mud/clay/broken earth, strata are broken up with dry/damp
-  bands/stains and a 0.36 roughness floor; walls read as churned earth/clay,
-  not rock slabs.
-- **Mud/craters:** 512² detail normal/breakup/wet LUT (same 8-fetch budget),
-  richer close-up clod normal and wet/dry variation, irregular eroded crater
-  rims/gullies, sparse rim gravel and dead-grass/stubble, 17 crater/shell pools
-  + 3 sumps with wet sheen; water far specular fade removes horizon white
-  dashes.
-- **Horizon/seams:** apron distance haze blend toward overcast horizon tone;
-  corridor strip normals blend to the terrain heightfield and its lift tapers
-  to 1.5 mm (no lip halo); apron overlaps 8 m under the patch edge (no sky
-  slivers). `fixtures.json`/meta regenerated; runtime-grounding props stayed
-  grounded without scene composition changes.
-- **Minimal loading edit:** `lookdev/integrated_bay/integrated_bay_lab.gd` and
-  `lookdev/trench_bay_lab.gd` load the regenerated 512² `noise.bin` LUT at
-  512 instead of 256. No kit/character/weapon assets or station cameras
-  changed.
-
-**Renders (all 8 stations, 1920×1080 and 1600×900):**
-`C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\integrated\polish_terrain\{1920x1080,1600x900}\`
-plus `...\polish_terrain\bench\` 150-frame JSONs. Baseline renders from §4
-remain unchanged for comparison. Inspected at 1080p/900p: no foreground
-chevrons in `nml_combat`/`overview_bay`, earthy trench walls in
-`inside_trench_bay`/`over_the_top`/`duo_closeup`, no strip/apron slivers,
-softer hazy horizon.
-
-**Polish integrated perf (GTX 1070 Ti, 1920×1080, 150 frames after 24 warmup,
-MSAA 2x + FXAA):** avg 4.30 (`duo_closeup`) – 8.61 ms (`overview_bay`), p95
-5.00–9.60 ms, p99 5.38–9.70 ms; video 571.8 MB / texture 498.2 MB (+1 MB LUT);
-draws 44–390, primitives 0.24–1.39M. Baseline was 4.46–8.64 ms avg, so no
-perf regression beyond noise. `python tools/ww1_art/verify_terrain.py` (incl.
-byte-identical rebuild), `python tools/dev.py verify`, and the kit/character/
-weapon validators all pass. Full details, before/after paths and remaining
-gaps (`docs/lookdev/TERRAIN_TRENCH_LAB.md` §5b). Gate 1 remains unsigned;
-terrain is still a single-chart hard-switch projection, wall geometry has no
-true overhangs/roots, and runtime collision/traversal parity remains future
-work.
+The scene uses no new runtime dependency, paid/cloud service or network access;
+the only authoring tools remain Python stdlib and Godot 4.8 (stream authoring
+tools unchanged).

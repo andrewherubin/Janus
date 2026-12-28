@@ -829,7 +829,7 @@ func _get_weapon_data(weapon_id: String) -> Dictionary:
 			"grip_r": Vector3(0.0, -0.026, 0.060),
 			"support": Vector3(0.0, -0.030, -0.165),
 			"butt": Vector3(0.0, -0.070, 0.352),
-			"grip_contact": Vector3(0.017, -0.037, 0.080),
+			"grip_contact": Vector3(0.017, -0.037, 0.070),
 			"fore_contact": Vector3(-0.004, -0.039, -0.205),
 		}
 	return {
@@ -837,7 +837,7 @@ func _get_weapon_data(weapon_id: String) -> Dictionary:
 		"grip_r": Vector3(0.0, -0.028, 0.052),
 		"support": Vector3(0.0, -0.032, -0.175),
 		"butt": Vector3(0.0, -0.074, 0.352),
-		"grip_contact": Vector3(0.016, -0.038, 0.074),
+		"grip_contact": Vector3(0.016, -0.038, 0.064),
 		"fore_contact": Vector3(-0.004, -0.039, -0.215),
 	}
 
@@ -1263,9 +1263,9 @@ func _build_characters() -> void:
 	_attach_weapon(b_c["wrapper"] as Node3D, "smle_no1_mk3", xf_c)
 	_roles["british_c"] = {"wrapper": b_c["wrapper"], "xf": xf_c}
 
-	# German A: standing/hunched behind the ruin wall at the far outpost line (~28 m).
-	var g_x: float = 13.3
-	var g_z: float = 27.9
+	# German A: standing at the outpost line just ahead of the ruin wall (~24 m).
+	var g_x: float = 11.8
+	var g_z: float = 25.5
 	var g_yaw: float = _yaw_to(g_x, g_z, -1.8, 2.32)
 	var g_a: Dictionary = _spawn_soldier("german", g_x, g_z, g_yaw)
 	var wd_g98: Dictionary = _get_weapon_data("gewehr_98")
@@ -1486,8 +1486,8 @@ func _build_stations() -> void:
 			"fov": 53.0,
 		},
 		"duo_closeup": {
-			"pos": Vector3(1.05, _ground_h(1.05, 23.6) + 1.32, 23.6),
-			"target": Vector3(1.22, _ground_h(1.22, 20.0) + 1.12, 20.0),
+			"pos": Vector3(1.05, _ground_h(1.05, 23.6) + 1.40, 23.6),
+			"target": Vector3(1.22, _ground_h(1.22, 20.0) + 0.98, 20.0),
 			"fov": 45.0,
 		},
 		"weapons_gear": {

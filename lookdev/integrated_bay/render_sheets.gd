@@ -2,8 +2,9 @@ extends SceneTree
 
 ## Composes labelled contact sheets from the integrated-bay station renders.
 ## Usage:
-##   godot --headless --path . -s res://lookdev/integrated_bay/render_sheets.gd -- \
-##     --shots=<1920x1080 render dir> --out=<sheet output dir> --res=1920x1080
+##   godot --path . -s res://lookdev/integrated_bay/render_sheets.gd -- \
+##     --shots=<1920x1080 render dir> --out=<sheet output dir> --res=1920x1080 [--diag=<diag dir>]
+##   Run windowed (not --headless): SubViewport image reads are null in headless mode.
 
 const STATIONS: Array[String] = [
 	"inside_trench_bay", "over_the_top", "nml_combat", "duo_closeup",
@@ -12,7 +13,7 @@ const STATIONS: Array[String] = [
 
 const LABELS: Dictionary = {
 	"inside_trench_bay": "inside_trench_bay — bay 2 fire-step, revetment, duckboards, British A/B, crates, Mills",
-	"over_the_top": "over_the_top — British A shoulder view: wire lane, NML, German B/C, ruin + German A (~30 m)",
+	"over_the_top": "over_the_top — British A shoulder view: wire lane, NML, British C vs German B, ruin + German A (~24 m)",
 	"nml_combat": "nml_combat — British C vs German B at crater debris, ruin strongpoint beyond",
 	"duo_closeup": "duo_closeup — British C (SMLE) and German B (Gewehr 98) 3.5 m apart in NML",
 	"weapons_gear": "weapons_gear — SMLE, Gewehr 98, Mills No.5 on crates with sandbag/revet context",
@@ -151,11 +152,11 @@ func _build_jobs(shots_dir: String, out_dir: String, res: String, diag_dir: Stri
 		"head": "Scene inventory",
 		"lines": [
 			"Terrain: 128 m compiled patch — 0.5 m heightfield, baked splat, strip, water.",
-			"Kit: 40 modules — revetments, duckboards, fire-step, sandbags, wire, debris,",
+			"Kit: 42 modules — revetments, duckboards, fire-step, sandbags, wire, debris,",
 			"trees, ruins, dugout, pillbox, crates, barrel, ladder.",
 			"Figures: British A (fire step, aiming), B (crouched, high port), C (NML aim);",
-			"German A (ruin ~30 m), B (crater outpost).",
-			"Weapons: held SMLE/G98, crossing gear vignette, 4 Mills No.5, FP SMLE/arms.",
+			"German A (ruin ~24 m), B (crater outpost).",
+			"Weapons: held SMLE/G98, crossing gear vignette, 5 Mills No.5, FP SMLE/arms.",
 			"Outputs (outside repo): C:/Users/Andrew/AppData/Local/Temp/opencode/",
 			"lookdev-shots/integrated/ · details in docs/lookdev/INTEGRATED_BAY.md",
 		],
@@ -214,7 +215,7 @@ func _build_jobs(shots_dir: String, out_dir: String, res: String, diag_dir: Stri
 				"Grip presets from game/assets/ww1/characters/grip_poses.json.",
 				"Support point is on the fore-end ahead of the magazine (not the distant manifest",
 				"socket); see docs/lookdev/INTEGRATED_BAY.md for contact offsets and gaps.",
-				"Diagnostics live outside the repo under lookdev-shots/integrated/final/diagnostics/.",
+				"Diagnostics (outside repo): lookdev-shots/integrated/final/diagnostics/.",
 			],
 		})
 		_jobs.append({

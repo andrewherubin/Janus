@@ -67,9 +67,16 @@ anything beyond this list without adding code and passing tests.
   `soldier_poser.gd`; distinct face targets/weathering, helmet net/scrim,
   gear/boot detail, fixed German canister/Y-strap layout, 1K gear maps),
   `WEAPONS_LAB.md` (SMLE, Gewehr 98, Mills No.5) and `INTEGRATED_BAY.md`
-  (all four streams combined in `lookdev/integrated_bay/` with posed figures,
-  station renders, contact sheets and 1080p bench numbers). Gate 1 blind
-  review/sign-off, the Look-Dev Lab gate decision and Gates 1-5
+  (all four streams combined in `lookdev/integrated_bay/` with all three
+  polish branches merged — terrain `8fa66e4`, kit `87d27bd`, characters
+  `4dccddd` — restaged 100-instance bay with 3-course sandbag platform,
+  strongpoint pulled to ≈24 m, 11 `debris_scatter_a/b` instances, 5 Mills and
+  full-length crossed SMLE/G98; oriented two-bone hand-grip IK with
+  `grip_poses.json` on every figure and the FP arms; lab-only gear-weight /
+  uniform bridge-face skinning workaround; 8 stations, 14 hand-contact
+  diagnostics, contact sheets and 150-frame 1080p bench outside the repo:
+  4.96–8.84 ms avg, video 588.5 MB / texture 514.0 MB, all LOD0). Gate 1
+  blind review/sign-off, the Look-Dev Lab gate decision and Gates 1-5
   implementation remain pending; no WW1 gameplay/map/UI/audio replacement is
   implemented yet.
 - **Known gap:** current shipped WW2 prototype does not meet the new WW1
