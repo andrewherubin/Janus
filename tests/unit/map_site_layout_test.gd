@@ -155,7 +155,7 @@ func test_partial_and_missing_mission_bindings_fall_back_cleanly() -> void:
 func test_game_state_uses_bound_mission_objective_descriptions() -> void:
 	var state = GameStateScript.new()
 	var content := _content()
-	var contract := ContractData.new("wwii_woodland", "wwii", false, 1.0, "wwii_woodland_ambush")
+	var contract := ContractData.new("wwii_woodland", "wwii", false, "wwii_woodland_ambush")
 	var objectives: Array = state._objectives_for_contract(contract)
 	var mission_def := content.get_mission("wwii_woodland_ambush")
 	var descriptions: Array = mission_def.get("objective_descriptions", [])
@@ -172,7 +172,7 @@ func test_game_state_uses_bound_mission_objective_descriptions() -> void:
 		if obj.optional:
 			optional_count += 1
 	assert_greater_equal(optional_count, 1, "missions should expose optional side objectives to the runtime")
-	var fallback: Array = state._objectives_for_contract(ContractData.new("missing", "wwii", false, 1.0, ""))
+	var fallback: Array = state._objectives_for_contract(ContractData.new("missing", "wwii", false, ""))
 	assert_greater_equal(fallback.size(), 4)
 	assert_eq(fallback[fallback.size() - 1].kind, "extract")
 	var default_legacy: Array = MissionRules.default_objectives("legacy_contract")

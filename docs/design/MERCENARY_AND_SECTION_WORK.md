@@ -4,14 +4,37 @@
 **canonical contract** for the playtest-stage Mercenary & Section Work
 redesign; it supersedes the implemented levels/XP/classes/rarity/capacity/
 shared-stash/gear-shop layer and the earlier conflicting parts of the five
-design spikes. **Implementation status (2026-12-28):** Phase 1A pure
-company/mercenary/recruitment/deeds rules, catalogs, validators, GDScript parity
-mirrors and additive v4 save helpers are implemented and tested; Phase 1B pure
-kit-pattern/era-manifest/Section Work rules, catalogs, validators, GDScript parity
-mirrors and golden fixtures are implemented and tested on branch
-`ww1/p1-kit-section-work`. Neither is wired into GameState/UI/runtime, and
-Phases 2-5 remain pending. Implementation is sequenced in
-[`PLAYTEST_ROADMAP.md`](PLAYTEST_ROADMAP.md) and tracked truthfully in
+design spikes. **Implementation status (2026-12-28, branch
+`ww1/phase2-company-ui`, pending review/merge):** Phase 0 playtest control/
+guidance fixes and test-loop speedup are merged on main; Phase 1A pure
+company/mercenary/recruitment/deeds catalogs/rules/parity + v4 save validation
+and Phase 1B pure kit-pattern/era-manifest/Section Work catalogs/rules/parity
+are implemented and tested; **Phase 2 active v4 state/save + 3-tab UI is
+implemented and tested**: v4 `janus-company-v1` schema 4 (hard reset below v4,
+no v3 migration), DEPLOY transparent orders/ink-on-paper map/typographic
+Muster/read-only kit preview/single Deploy, SECTION typed Roster dossier/stamp/
+treatment/gated retirement hold modal + ruled ledger/journal + Hiring free
+intake/persisted tiered notices + dark Hall plaque wall/accessible Roll/
+Veterans/Legacy fixtures/Fund, LAN signal board/typographic squad roster/
+Section Coverage, person-first Results debrief sheet, legacy progression/
+roster/class/XP/armory/equip/refresh cleanup and a visual-first full-bleed
+atmospheric WW1 Somme overhaul whose backdrops reuse the actual committed
+mission world (era-profile `map.backdrop` metadata drives runtime capture of
+`WW1PocketWorld` terrain/trench-kit/overcast-sky views into cached plates;
+light post-grade/fog/haze/rain shader over real mission pixels, static under
+reduced motion/headless, neutral era-token fallback; no separate backdrop
+scene/art; aged parchment/map/ruled/board/plaque field sheets, serif
+typography, ink buttons/stamps, responsive layouts; no mercenary model cards/
+character previews on active screens — typographic dossiers/plaques only,
+legacy preview components unused) with headless + Forward+ 1920x1080/1600x900/
+1280x720 probes/contact sheets captured outside the repo (`lookdev-shots/
+p2_ui/v3`); manual visual sign-off pending.
+**Phase 3** trench runtime integration of resolved kits/capability revive/team
+relief/crew tasks/field scaling/field-mod hooks, **Phase 4** WW1 ENet session
+protocol v4 co-op replication/settlement/reconnect and **Phase 5** tuning/manual
+QA/next-era/legacy cleanup remain pending; Gates 1-5 are not signed off.
+Implementation is sequenced in [`PLAYTEST_ROADMAP.md`](PLAYTEST_ROADMAP.md) and
+tracked truthfully in
 [`docs/context/CURRENT_STATE.md`](../context/CURRENT_STATE.md).
 **Related:** [`MULTI_ERA_ARCHITECTURE.md`](MULTI_ERA_ARCHITECTURE.md),
 [`MULTI_ERA_DROP_IN_GUIDE.md`](MULTI_ERA_DROP_IN_GUIDE.md),

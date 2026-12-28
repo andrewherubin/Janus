@@ -941,11 +941,11 @@ static func format_prompt(context: Dictionary) -> Dictionary:
 			return _prompt_result("Defending wave %d/%d - %d hostiles left" % [wave_num, wave_total, wave_remaining], "", true, COLOR_AMBER)
 		return _prompt_result("Wave %d/%d repelled - hold the position" % [wave_num, wave_total], "", true, COLOR_OLIVE)
 	if bool(context.get("defense_offer", false)) and defense_phase == "available":
-		return _prompt_result("Hold to defend position (+%d%% XP bonus, optional)" % defense_bonus, KEY_GLYPH, true, COLOR_AMBER)
+		return _prompt_result("Hold to defend position (optional)", KEY_GLYPH, true, COLOR_AMBER)
 	if defense_phase == "available":
-		return _prompt_result("Position seized - extract now, or hold E at the position to defend (+%d%% XP)" % defense_bonus, "", true, COLOR_OLIVE)
+		return _prompt_result("Position seized - extract now, or hold E at the position to defend", "", true, COLOR_OLIVE)
 	if defense_phase == "repelled":
-		return _prompt_result("Position held (+%d%% XP bonus) - reach extraction" % defense_bonus, "", true, COLOR_OLIVE)
+		return _prompt_result("Position held - reach extraction", "", true, COLOR_OLIVE)
 	if bool(context.get("near_objective", false)):
 		var description := str(context.get("objective_description", "")).strip_edges()
 		if description.is_empty():

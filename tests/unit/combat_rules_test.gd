@@ -1,15 +1,7 @@
 extends "res://tests/framework/test_case.gd"
 
-## Parity tests for GDScript combat rules (mirrors Python core combat tests).
-
-
-func _make_merc(
-	p_uuid: String = "m1", p_class: String = "vanguard", p_max_health: int = 100, p_health: int = 100
-) -> MercenaryData:
-	var merc := MercenaryData.new(p_uuid, p_class, "common", 1)
-	merc.max_health = p_max_health
-	merc.health = p_health
-	return merc
+## Parity tests for GDScript combat/revive capability rules (mirrors Python
+## core combat tests; no class-based revive checks).
 
 
 func test_damage_within_weapon_bounds() -> void:
@@ -52,74 +44,45 @@ func test_friendly_fire_is_always_disabled() -> void:
 
 
 func test_downed_threshold_is_below_25_percent() -> void:
-	var merc := _make_merc("m1", "vanguard", 100, 25)
-	assert_false(CombatRules.is_downed(merc))
-	merc.health = 24
-	assert_true(CombatRules.is_downed(merc))
-	merc.health = 0
-	assert_true(CombatRules.is_downed(merc))
+	assert_false(CombatRules.is_downed_health(25, 100))
+	assert_true(CombatRules.is_downed_health(24, 100))
+	assert_true(CombatRules.is_downed_health(0, 100))
+	assert_true(CombatRules.is_downed_health(17, 70))
 
 
-func test_bleed_out_timer_decreases_and_kills() -> void:
-	var merc := _make_merc()
-	merc.bleed_timer = 5.0
-	CombatRules.update_bleed_timer(merc, 2.0)
-	assert_in_delta(merc.bleed_timer, 3.0, 0.001)
-	assert_ne(merc.state, "dead")
-	CombatRules.update_bleed_timer(merc, 3.0)
-	assert_in_delta(merc.bleed_timer, 0.0, 0.001)
-	assert_eq(merc.state, "dead")
+func test_revive_health_result_costs_25_and_heals_up_to_50_capped() -> void:
+	var standard := CombatRules.revive_health_result(100, 10, 100)
+	assert_eq(int(standard.get("reviver_health", 0)), 75)
+	assert_eq(int(standard.get("target_health", 0)), 60)
+	assert_eq(int(standard.get("heal", 0)), 50)
+	var capped := CombatRules.revive_health_result(100, 0, 40)
+	assert_eq(int(capped.get("reviver_health", 0)), 75)
+	assert_eq(int(capped.get("target_health", 0)), 40)
+	assert_eq(int(capped.get("heal", 0)), 40)
+	var low := CombatRules.revive_health_result(26, 0, 100)
+	assert_eq(int(low.get("reviver_health", 0)), 1)
 
 
-func test_only_support_can_revive() -> void:
-	assert_true(CombatRules.can_revive(_make_merc("s", "support")))
-	assert_false(CombatRules.can_revive(_make_merc("v", "vanguard")))
-
-
-func test_support_revive_restores_target_and_costs_health() -> void:
-	var target := _make_merc("t1", "vanguard", 100, 10)
-	var reviver := _make_merc("r1", "support", 100, 100)
-	assert_true(CombatRules.perform_revive(reviver, target))
-	assert_eq(target.health, 60)
-	assert_eq(reviver.health, 75)
-
-
-func test_non_support_cannot_revive() -> void:
-	var target := _make_merc("t1", "vanguard", 100, 10)
-	var reviver := _make_merc("r1", "vanguard", 100, 100)
-	assert_false(CombatRules.perform_revive(reviver, target))
-	assert_eq(target.health, 10)
-
-
-func test_cannot_revive_non_downed_target() -> void:
-	var target := _make_merc("t1", "vanguard", 100, 80)
-	var reviver := _make_merc("r1", "support", 100, 100)
-	assert_false(CombatRules.perform_revive(reviver, target))
-
-
-func test_reviver_with_too_low_health_cannot_revive() -> void:
-	var target := _make_merc("t1", "vanguard", 100, 10)
-	var reviver := _make_merc("r1", "support", 100, 25)
-	assert_false(CombatRules.perform_revive(reviver, target))
-
-
-func test_dead_reviver_or_target_cannot_revive() -> void:
-	var target := _make_merc("t1", "vanguard", 100, 10)
-	var dead_reviver := _make_merc("r1", "support", 100, 100)
-	dead_reviver.state = "dead"
-	assert_false(CombatRules.perform_revive(dead_reviver, target))
-
-	var dead_target := _make_merc("t2", "vanguard", 100, 0)
-	dead_target.state = "dead"
-	var reviver := _make_merc("r2", "support", 100, 100)
-	assert_false(CombatRules.perform_revive(reviver, dead_target))
-
-
-func test_extract_dead_merc_stays_dead() -> void:
-	var merc := _make_merc("dead")
-	merc.state = "dead"
-	CombatRules.extract_merc(merc)
-	assert_eq(merc.state, "dead")
-	var alive := _make_merc("alive")
-	CombatRules.extract_merc(alive)
-	assert_eq(alive.state, "extracted")
+func test_capability_revive_requires_effective_aid_two_or_resolved_flag() -> void:
+	assert_true(CombatRules.can_revive_capabilities({"aid": 2.0}))
+	assert_true(CombatRules.can_revive_capabilities({"aid": 4.2}))
+	assert_false(CombatRules.can_revive_capabilities({"aid": 1.99}))
+	assert_false(CombatRules.can_revive_capabilities({}))
+	assert_true(CombatRules.can_revive_resolved({"revive_capable": true}))
+	assert_true(CombatRules.can_revive_resolved({"effective_capabilities": {"aid": 2.0}}))
+	assert_false(CombatRules.can_revive_resolved({"effective_capabilities": {"aid": 1.0}}))
+	assert_false(CombatRules.can_revive_resolved({}))
+	assert_true(CombatRules.can_revive_profile({"revive_capable": true}))
+	assert_true(CombatRules.can_revive_profile({"resolved_kit": {"effective_capabilities": {"aid": 3.0}}}))
+	assert_true(CombatRules.can_revive_profile({"effective_capabilities": {"aid": 2.0}}))
+	assert_false(CombatRules.can_revive_profile({"effective_capabilities": {"aid": 1.0}}))
+	assert_true(CombatRules.can_revive_key("medic"))
+	assert_true(CombatRules.can_revive_key("line+stretcher_bearer"))
+	assert_true(CombatRules.can_revive_key("support"))
+	assert_false(CombatRules.can_revive_key("line"))
+	assert_false(CombatRules.can_revive_key(""))
+	assert_in_delta(CombatRules.revive_channel_seconds(false), 4.0, 0.001)
+	assert_in_delta(CombatRules.revive_channel_seconds(true), 3.0, 0.001)
+	assert_in_delta(CombatRules.revive_channel_seconds({"has_stretcher_bearer": true}), 3.0, 0.001)
+	assert_in_delta(CombatRules.revive_channel_seconds({"revive_channel_seconds": 2.5}), 2.5, 0.001)
+	assert_in_delta(CombatRules.REVIVE_BLEEDOUT_SECONDS, 30.0, 0.001)

@@ -71,11 +71,10 @@ static func faction_for_origin(origin_id: String) -> String:
 static func faction_for_merc(merc: MercenaryData, side_override: String = "") -> String:
 	if side_override.strip_edges() != "":
 		return faction_for_side(side_override)
-	if merc != null and str(merc.origin) != "":
-		if GERMAN_ORIGINS.has(str(merc.origin)):
-			return GERMAN
-		if BRITISH_ORIGINS.has(str(merc.origin)):
-			return BRITISH
+	if merc != null and merc.origin != null and str(merc.origin.era_id) != "":
+		var default_side := EraContext.default_side(str(merc.origin.era_id))
+		if default_side != "":
+			return faction_for_side(default_side)
 	return DEFAULT_FACTION
 
 
@@ -105,9 +104,9 @@ static func faction_accent(faction: String) -> Color:
 static func identity_tint(merc: MercenaryData, faction: String = DEFAULT_FACTION) -> Color:
 	if merc == null:
 		return Color(1.0, 1.0, 1.0, 1.0)
-	var palette := IdentityRules.uniform_color(merc.uniform_palette).lightened(0.55)
 	var uniform := (faction_info(faction).get("uniform", Color(0.48, 0.42, 0.28, 1.0)) as Color).lightened(0.55)
-	var wash := palette.lerp(uniform, 0.55)
+	var skin := IdentityRules.skin_color(merc.look.skin_tone if merc.look != null else "tan")
+	var wash := uniform.lerp(skin, 0.16)
 	return Color(1.0, 1.0, 1.0, 1.0).lerp(wash, 0.14)
 
 
@@ -185,12 +184,13 @@ static func _load_glb_scene(res_path: String) -> Node3D:
 
 
 static func _find_skeleton(node: Node) -> Skeleton3D:
-	if node is Skeleton3D:
-		return node as Skeleton3D
-	for child in node.get_children():
-		var found := _find_skeleton(child)
-		if found != null:
-			return found
+	var stack: Array = [node]
+	while not stack.is_empty():
+		var current: Node = stack.pop_back()
+		if current is Skeleton3D:
+			return current as Skeleton3D
+		for child in current.get_children():
+			stack.append(child)
 	return null
 
 

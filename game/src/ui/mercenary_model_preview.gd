@@ -7,15 +7,13 @@ extends Control
 const MODEL_DIR := "res://game/assets/models/"
 const CATEGORY_LIBRARY = preload("res://game/src/ui/ww1_character_library.gd")
 const SOLDIER_POSER = preload("res://game/src/ui/ww1_soldier_poser.gd")
-const CLASS_WEAPON_IDS := {
-	"vanguard": "smle_no1_mk3",
-	"marksman": "smle_no1_mk3",
-	"support": "webley_mk6",
-	"specialist": "smle_no1_mk3",
-}
 const FALLBACK_UNIFORM := Color(0.28, 0.31, 0.19, 1.0)
 const FALLBACK_SKIN := Color(0.57, 0.42, 0.29, 1.0)
 const FALLBACK_HELMET := Color(0.23, 0.26, 0.18, 1.0)
+const RENDER_SUPERSAMPLE := 2.0
+const RENDER_MAX_EDGE := 1280
+const FALLBACK_RENDER_SIZE := Vector2i(640, 760)
+const COMPACT_FALLBACK_RENDER_SIZE := Vector2i(192, 224)
 
 var compact: bool = false
 var force_fallback: bool = false
@@ -23,6 +21,8 @@ var use_rigged_assets: bool = true
 var use_ww1_assets: bool = true
 var armed: bool = false
 var player_side: String = ""
+var showroom_style: String = "studio"
+var interactive: bool = true
 var mesh_loader: Callable = Callable()
 var _merc: MercenaryData = null
 var _built: bool = false
@@ -53,12 +53,14 @@ var _auto_rotate: bool = false
 var _spin_speed: float = 20.0
 var _render_active: bool = true
 
+static var _backdrop_cache: Dictionary = {}
+
 
 func _ready() -> void:
 	if custom_minimum_size == Vector2.ZERO:
 		custom_minimum_size = Vector2(96.0, 120.0) if compact else Vector2(300.0, 320.0)
 	clip_contents = true
-	mouse_filter = Control.MOUSE_FILTER_IGNORE if compact else Control.MOUSE_FILTER_STOP
+	mouse_filter = Control.MOUSE_FILTER_STOP if (interactive and not compact) else Control.MOUSE_FILTER_IGNORE
 	ensure_built()
 	_rebuild_model()
 	_update_processing()
@@ -66,6 +68,9 @@ func _ready() -> void:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED:
+		_update_render_size()
+		return
 	if what == NOTIFICATION_VISIBILITY_CHANGED:
 		if _viewport == null:
 			return
@@ -110,11 +115,12 @@ func ensure_built() -> void:
 	if custom_minimum_size == Vector2.ZERO:
 		custom_minimum_size = Vector2(96.0, 120.0) if compact else Vector2(300.0, 320.0)
 	clip_contents = true
-	mouse_filter = Control.MOUSE_FILTER_IGNORE if compact else Control.MOUSE_FILTER_STOP
+	mouse_filter = Control.MOUSE_FILTER_STOP if (interactive and not compact) else Control.MOUSE_FILTER_IGNORE
 	_container = SubViewportContainer.new()
 	_container.name = "PreviewContainer"
-	_container.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_container.stretch = true
+	_container.stretch_shrink = 1
+	_container.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_container)
 
@@ -122,30 +128,35 @@ func ensure_built() -> void:
 	_viewport.name = "PreviewViewport"
 	_viewport.own_world_3d = true
 	_viewport.transparent_bg = false
-	_viewport.size = Vector2i(192, 224) if compact else Vector2i(420, 460)
+	_viewport.size = COMPACT_FALLBACK_RENDER_SIZE if compact else FALLBACK_RENDER_SIZE
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
-	_viewport.msaa_3d = Viewport.MSAA_DISABLED
+	_viewport.msaa_3d = Viewport.MSAA_2X if compact else Viewport.MSAA_4X
+	_viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+	_viewport.use_debanding = true
+	_viewport.scaling_3d_scale = 1.0
+	_viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	_viewport.gui_disable_input = true
 	_viewport.handle_input_locally = false
 	_container.add_child(_viewport)
 
+	var hall := _is_hall_style()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.042, 0.050, 0.044, 1.0)
+	env.background_color = Color(0.030, 0.028, 0.022, 1.0) if hall else Color(0.032, 0.041, 0.036, 1.0)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.50, 0.57, 0.54, 1.0)
-	env.ambient_light_energy = 0.68
+	env.ambient_light_color = Color(0.58, 0.50, 0.38, 1.0) if hall else Color(0.52, 0.58, 0.55, 1.0)
+	env.ambient_light_energy = 0.62 if hall else 0.68
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.08
-	env.tonemap_white = 1.35
-	env.glow_enabled = true
-	env.glow_intensity = 0.22
-	env.glow_bloom = 0.04
-	env.glow_hdr_threshold = 1.15
+	env.tonemap_exposure = 1.06 if hall else 1.10
+	env.tonemap_white = 1.36
+	env.glow_enabled = not compact
+	env.glow_intensity = 0.24 if hall else 0.20
+	env.glow_bloom = 0.05 if hall else 0.035
+	env.glow_hdr_threshold = 1.12
 	env.ssao_enabled = not compact
-	env.ssao_radius = 0.45
-	env.ssao_intensity = 1.35
-	env.ssao_power = 1.4
+	env.ssao_radius = 0.48
+	env.ssao_intensity = 1.45
+	env.ssao_power = 1.45
 	_environment = WorldEnvironment.new()
 	_environment.name = "PreviewEnvironment"
 	_environment.environment = env
@@ -155,20 +166,21 @@ func ensure_built() -> void:
 
 	var key := DirectionalLight3D.new()
 	key.name = "KeyLight"
-	key.light_color = Color(0.96, 0.94, 0.88, 1.0)
-	key.light_energy = 1.50
+	key.light_color = Color(1.0, 0.89, 0.72, 1.0) if hall else Color(0.98, 0.95, 0.88, 1.0)
+	key.light_energy = 1.72 if hall else 1.58
 	key.rotation_degrees = Vector3(-42.0, -34.0, 0.0)
 	key.shadow_enabled = not compact
 	key.directional_shadow_max_distance = 6.0
-	key.shadow_blur = 2.0
+	key.shadow_blur = 2.2
+	key.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	_viewport.add_child(key)
 	_lights.append(key)
 
 	var fill := OmniLight3D.new()
 	fill.name = "FillLight"
 	fill.position = Vector3(1.55, 1.05, 2.05)
-	fill.light_color = Color(0.64, 0.74, 0.86, 1.0)
-	fill.light_energy = 0.85
+	fill.light_color = Color(0.72, 0.76, 0.84, 1.0) if hall else Color(0.64, 0.74, 0.86, 1.0)
+	fill.light_energy = 0.72 if hall else 0.85
 	fill.omni_range = 6.5
 	fill.omni_attenuation = 1.35
 	_viewport.add_child(fill)
@@ -177,8 +189,8 @@ func ensure_built() -> void:
 	var rim := OmniLight3D.new()
 	rim.name = "RimLight"
 	rim.position = Vector3(-1.30, 1.35, -1.15)
-	rim.light_color = Color(0.94, 0.84, 0.64, 1.0)
-	rim.light_energy = 1.45
+	rim.light_color = Color(1.0, 0.76, 0.46, 1.0) if hall else Color(0.94, 0.84, 0.64, 1.0)
+	rim.light_energy = 1.75 if hall else 1.45
 	rim.omni_range = 5.5
 	rim.omni_attenuation = 1.2
 	_viewport.add_child(rim)
@@ -187,8 +199,8 @@ func ensure_built() -> void:
 	var face_fill := OmniLight3D.new()
 	face_fill.name = "FaceFillLight"
 	face_fill.position = Vector3(-0.45, 0.75, 2.65)
-	face_fill.light_color = Color(0.86, 0.90, 0.94, 1.0)
-	face_fill.light_energy = 0.36
+	face_fill.light_color = Color(0.96, 0.90, 0.82, 1.0) if hall else Color(0.86, 0.90, 0.94, 1.0)
+	face_fill.light_energy = 0.32 if hall else 0.38
 	face_fill.omni_range = 4.5
 	face_fill.omni_attenuation = 1.5
 	_viewport.add_child(face_fill)
@@ -197,12 +209,26 @@ func ensure_built() -> void:
 	var rim_cool := OmniLight3D.new()
 	rim_cool.name = "RimFillLight"
 	rim_cool.position = Vector3(1.20, 1.15, -1.25)
-	rim_cool.light_color = Color(0.58, 0.72, 0.88, 1.0)
-	rim_cool.light_energy = 0.65
+	rim_cool.light_color = Color(0.58, 0.72, 0.88, 1.0) if not hall else Color(0.66, 0.58, 0.46, 1.0)
+	rim_cool.light_energy = 0.65 if not hall else 0.42
 	rim_cool.omni_range = 5.0
 	rim_cool.omni_attenuation = 1.3
 	_viewport.add_child(rim_cool)
 	_lights.append(rim_cool)
+
+	if hall and not compact:
+		var spotlight := SpotLight3D.new()
+		spotlight.name = "HallSpotlight"
+		spotlight.position = Vector3(0.0, 2.55, 0.35)
+		spotlight.rotation_degrees = Vector3(-62.0, 0.0, 0.0)
+		spotlight.light_color = Color(1.0, 0.84, 0.58, 1.0)
+		spotlight.light_energy = 2.2
+		spotlight.spot_range = 6.5
+		spotlight.spot_angle = 28.0
+		spotlight.spot_attenuation = 1.2
+		spotlight.shadow_enabled = true
+		_viewport.add_child(spotlight)
+		_lights.append(spotlight)
 
 	_stage = Node3D.new()
 	_stage.name = "Stage"
@@ -225,36 +251,117 @@ func ensure_built() -> void:
 	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var frame_style := StyleBoxFlat.new()
 	frame_style.bg_color = Color(0.0, 0.0, 0.0, 0.0)
-	frame_style.border_color = Color(0.46, 0.42, 0.26, 0.62)
+	frame_style.border_color = Color(0.74, 0.62, 0.36, 0.55) if hall else Color(0.46, 0.42, 0.26, 0.62)
 	frame_style.set_border_width_all(1)
-	frame_style.set_corner_radius_all(6)
+	frame_style.set_corner_radius_all(4)
 	frame_style.draw_center = false
 	_frame.add_theme_stylebox_override("panel", frame_style)
 	add_child(_frame)
 
-	if not compact:
-		var hint_glyph := UITheme.make_glyph("rotate", 16.0, Color(0.68, 0.72, 0.64, 1.0), 0.62)
+	if not compact and interactive:
+		var hint_glyph := UITheme.make_glyph("rotate", 15.0, Color(0.74, 0.72, 0.58, 1.0), 0.68)
 		hint_glyph.name = "DragHint"
 		hint_glyph.tooltip_text = "Drag to rotate"
 		hint_glyph.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-		hint_glyph.offset_left = -28.0
-		hint_glyph.offset_top = -26.0
-		hint_glyph.offset_right = -8.0
-		hint_glyph.offset_bottom = -6.0
+		hint_glyph.offset_left = -26.0
+		hint_glyph.offset_top = -24.0
+		hint_glyph.offset_right = -6.0
+		hint_glyph.offset_bottom = -4.0
 		add_child(hint_glyph)
+
+	_update_render_size()
+
+
+func _is_hall_style() -> bool:
+	return showroom_style == "hall"
+
+
+func _display_size_for_render() -> Vector2:
+	if size.x >= 1.0 and size.y >= 1.0:
+		return size
+	if custom_minimum_size.x >= 1.0 and custom_minimum_size.y >= 1.0:
+		return custom_minimum_size
+	return Vector2(96.0, 120.0) if compact else Vector2(300.0, 320.0)
+
+
+func get_render_scale() -> float:
+	return RENDER_SUPERSAMPLE
+
+
+func _render_target_size(display: Vector2) -> Vector2i:
+	var target := Vector2i(
+		maxi(1, int(round(display.x * RENDER_SUPERSAMPLE))),
+		maxi(1, int(round(display.y * RENDER_SUPERSAMPLE)))
+	)
+	var max_edge := 512 if compact else RENDER_MAX_EDGE
+	var long_edge := maxi(target.x, target.y)
+	if long_edge > max_edge:
+		var shrink := float(max_edge) / float(long_edge)
+		target = Vector2i(maxi(1, int(round(float(target.x) * shrink))), maxi(1, int(round(float(target.y) * shrink))))
+	return target
+
+
+func _update_render_size() -> void:
+	if _container == null or _viewport == null:
+		return
+	var display := _display_size_for_render()
+	var target := _render_target_size(display)
+	_container.position = Vector2.ZERO
+	_container.size = Vector2(target)
+	_container.scale = Vector2(display.x / float(maxi(1, target.x)), display.y / float(maxi(1, target.y)))
+	if not _container.is_inside_tree():
+		_container.notification(Control.NOTIFICATION_RESIZED)
+
+
+static func _create_backdrop_texture(hall: bool) -> ImageTexture:
+	var cache_key := "hall" if hall else "studio"
+	if _backdrop_cache.has(cache_key):
+		return _backdrop_cache[cache_key] as ImageTexture
+	var width := 220
+	var height := 300
+	var image := Image.create(width, height, false, Image.FORMAT_RGBA8)
+	for y in range(height):
+		var fy := float(y) / float(height - 1)
+		for x in range(width):
+			var fx := float(x) / float(width - 1)
+			var dx := (fx - 0.5) * 1.34
+			var dy := (fy - 0.43) * 1.02
+			var dist := sqrt(dx * dx + dy * dy)
+			var glow := clampf(1.0 - dist / 0.78, 0.0, 1.0)
+			glow = glow * glow * (3.0 - 2.0 * glow)
+			var base: Color
+			if hall:
+				base = Color(0.052, 0.042, 0.031, 1.0).lerp(Color(0.34, 0.25, 0.145, 1.0), glow * 0.72)
+			else:
+				base = Color(0.030, 0.039, 0.034, 1.0).lerp(Color(0.19, 0.22, 0.18, 1.0), glow * 0.62)
+			var floor_dark := clampf((fy - 0.68) / 0.32, 0.0, 1.0)
+			base = base.darkened(floor_dark * 0.32)
+			var noise := fposmod(sin(float(x * 12.9898 + y * 78.233)) * 43758.5453, 1.0) - 0.5
+			var grain := noise * 0.024
+			var value := Color(
+				clampf(base.r + grain, 0.0, 1.0),
+				clampf(base.g + grain, 0.0, 1.0),
+				clampf(base.b + grain, 0.0, 1.0),
+				1.0
+			)
+			image.set_pixel(x, y, value)
+	var texture := ImageTexture.create_from_image(image)
+	_backdrop_cache[cache_key] = texture
+	return texture
 
 
 func _build_showroom_backdrop() -> void:
+	var hall := _is_hall_style()
 	var backdrop := MeshInstance3D.new()
 	backdrop.name = "ShowroomBackdrop"
 	var wall_mesh := QuadMesh.new()
-	wall_mesh.size = Vector2(8.5, 5.2)
+	wall_mesh.size = Vector2(7.8, 4.8)
 	backdrop.mesh = wall_mesh
-	backdrop.position = Vector3(0.0, 0.65, -1.65)
+	backdrop.position = Vector3(0.0, 0.72, -1.65)
 	var wall_mat := StandardMaterial3D.new()
-	wall_mat.albedo_color = Color(0.105, 0.122, 0.110, 1.0)
-	wall_mat.roughness = 0.96
-	wall_mat.metallic = 0.0
+	wall_mat.albedo_texture = _create_backdrop_texture(hall)
+	wall_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	wall_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	backdrop.material_override = wall_mat
 	backdrop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_viewport.add_child(backdrop)
@@ -266,60 +373,105 @@ func _build_showroom_backdrop() -> void:
 	floor_plane.mesh = plane_mesh
 	floor_plane.position = Vector3(0.0, -0.86, 0.0)
 	var floor_mat := StandardMaterial3D.new()
-	floor_mat.albedo_color = Color(0.072, 0.082, 0.074, 1.0)
-	floor_mat.roughness = 0.92
-	floor_mat.metallic = 0.04
+	floor_mat.albedo_color = Color(0.090, 0.080, 0.064, 1.0) if hall else Color(0.062, 0.072, 0.066, 1.0)
+	floor_mat.roughness = 0.88
+	floor_mat.metallic = 0.07
 	floor_plane.material_override = floor_mat
 	floor_plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_viewport.add_child(floor_plane)
 
+	# Framed wall panels / pilasters give the studio depth without external art.
+	var trim_color := Color(0.24, 0.19, 0.11, 1.0) if hall else Color(0.14, 0.17, 0.14, 1.0)
+	for side in [-1.0, 1.0]:
+		var column := MeshInstance3D.new()
+		column.name = "ShowroomPilaster%s" % ("L" if side < 0.0 else "R")
+		var column_mesh := BoxMesh.new()
+		column_mesh.size = Vector3(0.24, 3.9, 0.16)
+		column.mesh = column_mesh
+		column.position = Vector3(side * 1.52, 0.78, -1.48)
+		var col_mat := StandardMaterial3D.new()
+		col_mat.albedo_color = trim_color
+		col_mat.roughness = 0.72
+		col_mat.metallic = 0.18
+		column.material_override = col_mat
+		column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_viewport.add_child(column)
+		var inlay := MeshInstance3D.new()
+		inlay.name = "ShowroomInlay%s" % ("L" if side < 0.0 else "R")
+		var inlay_mesh := BoxMesh.new()
+		inlay_mesh.size = Vector3(0.022, 3.5, 0.03)
+		inlay.mesh = inlay_mesh
+		inlay.position = Vector3(side * 1.37, 0.78, -1.44)
+		var inlay_mat := StandardMaterial3D.new()
+		inlay_mat.albedo_color = Color(0.62, 0.50, 0.27, 1.0) if hall else Color(0.40, 0.36, 0.23, 1.0)
+		inlay_mat.roughness = 0.42
+		inlay_mat.metallic = 0.62
+		inlay.material_override = inlay_mat
+		inlay.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_viewport.add_child(inlay)
+	if hall:
+		var lintel := MeshInstance3D.new()
+		lintel.name = "ShowroomLintel"
+		var lintel_mesh := BoxMesh.new()
+		lintel_mesh.size = Vector3(3.05, 0.075, 0.14)
+		lintel.mesh = lintel_mesh
+		lintel.position = Vector3(0.0, 1.24, -1.46)
+		var lintel_mat := StandardMaterial3D.new()
+		lintel_mat.albedo_color = Color(0.38, 0.29, 0.16, 1.0)
+		lintel_mat.roughness = 0.55
+		lintel_mat.metallic = 0.32
+		lintel.material_override = lintel_mat
+		lintel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_viewport.add_child(lintel)
+
 
 func _build_pedestal() -> void:
+	var hall := _is_hall_style()
 	var base := MeshInstance3D.new()
 	base.name = "Pedestal"
 	var base_mesh := CylinderMesh.new()
-	base_mesh.top_radius = 0.60
-	base_mesh.bottom_radius = 0.64
-	base_mesh.height = 0.05
-	base_mesh.radial_segments = 36
+	base_mesh.top_radius = 0.68
+	base_mesh.bottom_radius = 0.74
+	base_mesh.height = 0.075
+	base_mesh.radial_segments = 64
 	base.mesh = base_mesh
-	base.position = Vector3(0.0, -0.825, 0.0)
+	base.position = Vector3(0.0, -0.835, 0.0)
 	var base_mat := StandardMaterial3D.new()
-	base_mat.albedo_color = Color(0.075, 0.088, 0.080, 1.0)
-	base_mat.roughness = 0.93
-	base_mat.metallic = 0.06
+	base_mat.albedo_color = Color(0.084, 0.076, 0.062, 1.0) if hall else Color(0.066, 0.077, 0.070, 1.0)
+	base_mat.roughness = 0.85
+	base_mat.metallic = 0.08
 	base.material_override = base_mat
 	_viewport.add_child(base)
 
 	var rim := MeshInstance3D.new()
 	rim.name = "PedestalRim"
 	var rim_mesh := CylinderMesh.new()
-	rim_mesh.top_radius = 0.65
-	rim_mesh.bottom_radius = 0.67
-	rim_mesh.height = 0.018
-	rim_mesh.radial_segments = 36
+	rim_mesh.top_radius = 0.70
+	rim_mesh.bottom_radius = 0.715
+	rim_mesh.height = 0.022
+	rim_mesh.radial_segments = 64
 	rim.mesh = rim_mesh
-	rim.position = Vector3(0.0, -0.812, 0.0)
+	rim.position = Vector3(0.0, -0.798, 0.0)
 	var rim_mat := StandardMaterial3D.new()
-	rim_mat.albedo_color = Color(0.44, 0.38, 0.23, 1.0)
-	rim_mat.roughness = 0.55
-	rim_mat.metallic = 0.35
+	rim_mat.albedo_color = Color(0.68, 0.55, 0.29, 1.0) if hall else Color(0.52, 0.45, 0.27, 1.0)
+	rim_mat.roughness = 0.36
+	rim_mat.metallic = 0.62
 	rim.material_override = rim_mat
 	_viewport.add_child(rim)
 
 	var inner := MeshInstance3D.new()
 	inner.name = "PedestalInset"
 	var inner_mesh := CylinderMesh.new()
-	inner_mesh.top_radius = 0.46
-	inner_mesh.bottom_radius = 0.46
+	inner_mesh.top_radius = 0.50
+	inner_mesh.bottom_radius = 0.50
 	inner_mesh.height = 0.006
-	inner_mesh.radial_segments = 36
+	inner_mesh.radial_segments = 64
 	inner.mesh = inner_mesh
-	inner.position = Vector3(0.0, -0.798, 0.0)
+	inner.position = Vector3(0.0, -0.786, 0.0)
 	var inner_mat := StandardMaterial3D.new()
-	inner_mat.albedo_color = Color(0.052, 0.062, 0.056, 1.0)
-	inner_mat.roughness = 0.86
-	inner_mat.metallic = 0.05
+	inner_mat.albedo_color = Color(0.050, 0.046, 0.038, 1.0) if hall else Color(0.046, 0.056, 0.050, 1.0)
+	inner_mat.roughness = 0.82
+	inner_mat.metallic = 0.06
 	inner.material_override = inner_mat
 	_viewport.add_child(inner)
 
@@ -342,6 +494,23 @@ func set_player_side(side: String) -> void:
 	if _merc != null:
 		_rebuild_model()
 		_request_render()
+
+
+func set_showroom_style(style: String) -> void:
+	showroom_style = "hall" if style == "hall" else "studio"
+
+
+func get_showroom_style() -> String:
+	return showroom_style
+
+
+func set_interactive(value: bool) -> void:
+	interactive = value
+	if _built:
+		mouse_filter = Control.MOUSE_FILTER_STOP if (interactive and not compact) else Control.MOUSE_FILTER_IGNORE
+		var hint := get_node_or_null("DragHint") as Control
+		if hint != null:
+			hint.visible = interactive and not compact
 
 
 func get_player_side() -> String:
@@ -499,7 +668,7 @@ func _process(delta: float) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
-	if compact:
+	if compact or not interactive:
 		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
@@ -722,10 +891,6 @@ func _model_mesh(model_name: String) -> Mesh:
 	return null
 
 
-static func weapon_model_for_class(class_type: String) -> String:
-	return str(CLASS_WEAPON_IDS.get(class_type, "smle_no1_mk3"))
-
-
 func _build_character(parent: Node3D, merc: MercenaryData) -> Dictionary:
 	if not force_fallback:
 		var torso_mesh := _model_mesh("ally_torso")
@@ -776,19 +941,24 @@ func _build_modular_character(
 
 	var meshes: Array[MeshInstance3D] = [torso, leg_l, leg_r, arm_l, arm_r]
 	for item in meshes:
-		apply_appearance_overrides(item, merc)
+		apply_appearance_overrides(item, merc, player_side)
 		_retain_surface_overrides(item)
 
-	build_style_attachments(parent, merc)
+	build_style_attachments(parent, merc, player_side)
 	return {"use_models": true, "meshes": meshes}
 
 
 func _build_primitive_character(parent: Node3D, merc: MercenaryData) -> Dictionary:
-	var uniform := IdentityRules.uniform_color(merc.uniform_palette) if merc != null else FALLBACK_UNIFORM
-	var uniform_dark := IdentityRules.uniform_dark_color(merc.uniform_palette) if merc != null else uniform.darkened(0.28)
-	var skin := IdentityRules.skin_color(merc.skin_tone) if merc != null else FALLBACK_SKIN
-	var helmet := IdentityRules.helmet_color(merc.helmet_variant, merc.uniform_palette) if merc != null else FALLBACK_HELMET
-	var accent := IdentityRules.class_accent(merc.class_type) if merc != null else Color(0.90, 0.78, 0.45, 1.0)
+	var side := player_side if player_side.strip_edges() != "" else EraContext.default_side()
+	var palette := IdentityRules.side_palette(side)
+	var tier := str(merc.kit.tier) if merc != null and merc.kit != null else "issue"
+	var helmet_variant := IdentityRules.helmet_variant_for_side(side, tier)
+	var uniform := IdentityRules.uniform_color(palette)
+	var uniform_dark := IdentityRules.uniform_dark_color(palette)
+	var skin_tone := merc.look.skin_tone if merc != null and merc.look != null else "tan"
+	var skin := IdentityRules.skin_color(skin_tone)
+	var helmet := IdentityRules.helmet_color(helmet_variant, palette)
+	var accent := IdentityRules.side_accent(side)
 
 	var torso := _box_mesh(parent, "FallbackTorso", Vector3(0.48, 0.62, 0.28), Vector3(0.0, 0.10, 0.0), uniform)
 	_box_mesh(parent, "FallbackBelt", Vector3(0.50, 0.07, 0.30), Vector3(0.0, -0.19, 0.0), Color(0.16, 0.12, 0.08, 1.0))
@@ -825,7 +995,7 @@ func _build_primitive_character(parent: Node3D, merc: MercenaryData) -> Dictiona
 	for sx2 in [-0.31, 0.31]:
 		_box_mesh(parent, "FallbackArm", Vector3(0.13, 0.50, 0.16), Vector3(sx2, 0.10, 0.0), uniform)
 	_box_mesh(parent, "FallbackAccent", Vector3(0.26, 0.05, 0.03), Vector3(0.0, 0.30, 0.155), accent)
-	build_style_attachments(parent, merc)
+	build_style_attachments(parent, merc, side)
 	return {"use_models": false, "meshes": [torso]}
 
 
@@ -866,29 +1036,33 @@ static func _flat_material(color: Color, surface_kind: String = "cloth") -> Stan
 	return mat
 
 
-static func appearance_tint_for_material(mat_name: String, merc: MercenaryData) -> Variant:
+static func appearance_tint_for_material(mat_name: String, merc: MercenaryData, side: String = "") -> Variant:
 	if merc == null:
 		return null
+	var resolved_side := side if side.strip_edges() != "" else EraContext.default_side()
+	var palette := IdentityRules.side_palette(resolved_side)
+	var tier := str(merc.kit.tier) if merc.kit != null else "issue"
+	var helmet_variant := IdentityRules.helmet_variant_for_side(resolved_side, tier)
 	match mat_name:
 		"uniform_ally", "sleeve_ally":
-			return IdentityRules.uniform_color(merc.uniform_palette)
+			return IdentityRules.uniform_color(palette)
 		"uniform_ally_dark":
-			return IdentityRules.uniform_dark_color(merc.uniform_palette)
+			return IdentityRules.uniform_dark_color(palette)
 		"skin", "skin_dark":
-			return IdentityRules.skin_color(merc.skin_tone)
+			return IdentityRules.skin_color(merc.look.skin_tone if merc.look != null else "tan")
 		"helmet_ally":
-			return IdentityRules.helmet_color(merc.helmet_variant, merc.uniform_palette)
+			return IdentityRules.helmet_color(helmet_variant, palette)
 		_:
 			return null
 
 
-static func apply_appearance_overrides(mesh_instance: MeshInstance3D, merc: MercenaryData) -> int:
+static func apply_appearance_overrides(mesh_instance: MeshInstance3D, merc: MercenaryData, side: String = "") -> int:
 	if mesh_instance == null or mesh_instance.mesh == null or merc == null:
 		return 0
-	return CharacterMaterialLibrary.apply_to_mesh(mesh_instance, merc, 0.0)
+	return CharacterMaterialLibrary.apply_to_mesh(mesh_instance, merc, 0.0, side)
 
 
-static func build_style_attachments(root: Node3D, merc: MercenaryData) -> Node3D:
+static func build_style_attachments(root: Node3D, merc: MercenaryData, side: String = "") -> Node3D:
 	if root == null or merc == null:
 		return null
 	var existing := root.get_node_or_null("AppearanceStyle")
@@ -897,9 +1071,9 @@ static func build_style_attachments(root: Node3D, merc: MercenaryData) -> Node3D
 	var style_root := Node3D.new()
 	style_root.name = "AppearanceStyle"
 	root.add_child(style_root)
-	_add_helmet_attachments(style_root, merc)
+	_add_helmet_attachments(style_root, merc, side)
 	_add_gear_attachments(style_root, merc)
-	_add_class_attachments(style_root, merc)
+	_add_pattern_attachments(style_root, merc, side)
 	return style_root
 
 
@@ -956,10 +1130,14 @@ static func _style_cylinder(
 	return _style_mesh(parent, cylinder, pos, color, rot_deg)
 
 
-static func _add_helmet_attachments(parent: Node3D, merc: MercenaryData) -> void:
-	match merc.helmet_variant:
+static func _add_helmet_attachments(parent: Node3D, merc: MercenaryData, side: String = "") -> void:
+	var resolved_side := side if side.strip_edges() != "" else EraContext.default_side()
+	var palette := IdentityRules.side_palette(resolved_side)
+	var tier := str(merc.kit.tier) if merc.kit != null else "issue"
+	var helmet_variant := IdentityRules.helmet_variant_for_side(resolved_side, tier)
+	match helmet_variant:
 		"netted", "brodie_netted", "stahlhelm_netted":
-			var netted_name := merc.helmet_variant if merc.helmet_variant in ["netted", "brodie_netted", "stahlhelm_netted"] else "netted"
+			var netted_name := helmet_variant
 			var group := _style_group(parent, "Helmet_%s" % netted_name)
 			var band := TorusMesh.new()
 			band.inner_radius = 0.165
@@ -972,13 +1150,13 @@ static func _add_helmet_attachments(parent: Node3D, merc: MercenaryData) -> void
 			_style_box(group, Vector3(0.04, 0.07, 0.04), Vector3(-0.18, 0.69, -0.03), Color(0.10, 0.11, 0.08, 1.0))
 		"field_cap":
 			var cap_group := _style_group(parent, "Helmet_field_cap")
-			var dark := IdentityRules.uniform_dark_color(merc.uniform_palette)
+			var dark := IdentityRules.uniform_dark_color(palette)
 			_style_cylinder(cap_group, 0.165, 0.09, Vector3(0.0, 0.80, 0.0), dark)
 			_style_box(cap_group, Vector3(0.28, 0.028, 0.16), Vector3(0.0, 0.69, 0.19), dark)
 			_style_box(cap_group, Vector3(0.04, 0.04, 0.02), Vector3(0.0, 0.79, 0.16), Color(0.78, 0.62, 0.24, 1.0))
 		"brodie":
 			var brodie_group := _style_group(parent, "Helmet_brodie")
-			var brodie_color := IdentityRules.helmet_color("brodie", merc.uniform_palette)
+			var brodie_color := IdentityRules.helmet_color("brodie", palette)
 			var brodie_dome := SphereMesh.new()
 			brodie_dome.radius = 0.19
 			brodie_dome.height = 0.16
@@ -986,7 +1164,7 @@ static func _add_helmet_attachments(parent: Node3D, merc: MercenaryData) -> void
 			_style_cylinder(brodie_group, 0.23, 0.025, Vector3(0.0, 0.70, 0.0), brodie_color.darkened(0.12))
 		"stahlhelm":
 			var stahl_group := _style_group(parent, "Helmet_stahlhelm")
-			var stahl_color := IdentityRules.helmet_color("stahlhelm", merc.uniform_palette)
+			var stahl_color := IdentityRules.helmet_color("stahlhelm", palette)
 			var stahl_dome := SphereMesh.new()
 			stahl_dome.radius = 0.19
 			stahl_dome.height = 0.22
@@ -999,8 +1177,9 @@ static func _add_helmet_attachments(parent: Node3D, merc: MercenaryData) -> void
 
 
 static func _add_gear_attachments(parent: Node3D, merc: MercenaryData) -> void:
-	var group := _style_group(parent, "Gear_%s" % merc.gear_variant)
-	match merc.gear_variant:
+	var marker := IdentityRules.pattern_gear_marker(str(merc.kit.pattern_id) if merc.kit != null else "line")
+	var group := _style_group(parent, "Gear_%s" % marker)
+	match marker:
 		"ammo_bandolier":
 			_style_box(group, Vector3(0.055, 0.46, 0.03), Vector3(0.0, 0.25, 0.165), Color(0.29, 0.19, 0.10, 1.0), Vector3(0.0, 0.0, -32.0))
 			_style_box(group, Vector3(0.035, 0.06, 0.022), Vector3(-0.105, 0.36, 0.185), Color(0.78, 0.60, 0.22, 1.0), Vector3(0.0, 0.0, -32.0))
@@ -1065,21 +1244,24 @@ static func _add_gear_attachments(parent: Node3D, merc: MercenaryData) -> void:
 			_style_box(group, Vector3(0.06, 0.06, 0.02), Vector3(0.0, 0.28, 0.17), Color(0.60, 0.60, 0.56, 1.0))
 
 
-static func _add_class_attachments(parent: Node3D, merc: MercenaryData) -> void:
-	var accent := IdentityRules.class_accent(merc.class_type)
-	var group := _style_group(parent, "Class_%s" % merc.class_type)
-	match merc.class_type:
-		"vanguard":
-			_style_box(group, Vector3(0.17, 0.11, 0.25), Vector3(-0.24, 0.41, 0.0), IdentityRules.uniform_dark_color(merc.uniform_palette))
+static func _add_pattern_attachments(parent: Node3D, merc: MercenaryData, side: String = "") -> void:
+	var resolved_side := side if side.strip_edges() != "" else EraContext.default_side()
+	var palette := IdentityRules.side_palette(resolved_side)
+	var accent := IdentityRules.side_accent(resolved_side)
+	var pattern_id := str(merc.kit.pattern_id) if merc.kit != null else "line"
+	var group := _style_group(parent, "Pattern_%s" % pattern_id)
+	match pattern_id:
+		"line", "heavy", "shield_anchor":
+			_style_box(group, Vector3(0.17, 0.11, 0.25), Vector3(-0.24, 0.41, 0.0), IdentityRules.uniform_dark_color(palette))
 			_style_box(group, Vector3(0.10, 0.025, 0.15), Vector3(-0.25, 0.47, 0.02), accent)
-		"marksman":
+		"marksman", "skirmisher":
 			_style_box(group, Vector3(0.16, 0.045, 0.22), Vector3(0.03, 0.44, -0.14), Color(0.24, 0.28, 0.18, 1.0), Vector3(18.0, 0.0, 0.0))
 			_style_box(group, Vector3(0.10, 0.06, 0.14), Vector3(0.285, 0.22, 0.0), accent)
-		"support":
+		"medic", "signaller":
 			_style_box(group, Vector3(0.135, 0.065, 0.135), Vector3(-0.245, 0.22, 0.0), Color(0.86, 0.85, 0.79, 1.0))
 			_style_box(group, Vector3(0.075, 0.022, 0.015), Vector3(-0.245, 0.22, 0.085), Color(0.74, 0.14, 0.12, 1.0))
 			_style_box(group, Vector3(0.022, 0.075, 0.015), Vector3(-0.245, 0.22, 0.085), Color(0.74, 0.14, 0.12, 1.0))
-		"specialist":
+		"sapper", "duelist", "reach":
 			_style_box(group, Vector3(0.12, 0.055, 0.16), Vector3(0.02, 0.42, 0.12), accent)
 			_style_cylinder(group, 0.02, 0.30, Vector3(-0.22, 0.20, -0.12), Color(0.24, 0.24, 0.24, 1.0), Vector3(0.0, 0.0, 12.0))
 		_:

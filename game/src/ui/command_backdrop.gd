@@ -1,366 +1,324 @@
 class_name CommandBackdrop
 extends Control
 
-## Atmospheric WW1 operations-table backdrop drawn procedurally: faint Ancre
-## sector trench map (opposing lines, No Man's Land craters and wire, sunken
-## road, landmarks), drafting grid, warm lamp pools, paper grain, emblem and
-## compass watermarks, registration marks and a soft vignette. Headless-safe;
-## low-rate lamp flicker is skipped in reduced motion.
+## Full-bleed UI backdrop over the real mission world.
+##
+## Shared screens never ship separate backdrop scenes/art. The active era
+## profile's `map.backdrop` descriptor names the world script and camera/
+## environment views (per UI mode); `WorldBackdropCapture` renders those views
+## from the actual mission world at runtime once and caches the plates. This
+## node cover-fits the selected plate and applies a light post-grade/atmosphere
+## shader (muted grade, drifting haze, rain/embers, vignette, grain) so text
+## stays legible. Headless runs and eras without backdrop metadata show a
+## neutral era-token gradient fallback. Subtle motion freezes under reduced
+## motion or headless.
 
-const GRID_MINOR := 52.0
-const GRID_MAJOR := 208.0
-const GRAIN_COUNT := 170
-const MOTION_TICK := 0.16
+const SHADER_PATH := "res://game/shaders/ui/backdrop_grade.gdshader"
+const CaptureScript = preload("res://game/src/ui/world_backdrop_capture.gd")
+const TICK := 0.085
+const POLL_INTERVAL := 0.12
 
-const FIELD_PATCHES: Array = [
-	[Vector2(0.08, 0.06), Vector2(0.30, 0.04), Vector2(0.33, 0.20), Vector2(0.10, 0.23)],
-	[Vector2(0.40, 0.08), Vector2(0.64, 0.06), Vector2(0.62, 0.22), Vector2(0.38, 0.20)],
-	[Vector2(0.72, 0.05), Vector2(0.96, 0.09), Vector2(0.93, 0.24), Vector2(0.70, 0.21)],
-	[Vector2(0.08, 0.77), Vector2(0.32, 0.74), Vector2(0.36, 0.94), Vector2(0.10, 0.97)],
-	[Vector2(0.44, 0.79), Vector2(0.68, 0.76), Vector2(0.70, 0.95), Vector2(0.42, 0.97)],
-	[Vector2(0.77, 0.80), Vector2(0.96, 0.78), Vector2(0.95, 0.95), Vector2(0.75, 0.97)],
-]
+const MODES: Dictionary = {
+	"default": {
+		"glow": Color(0.930, 0.790, 0.540), "lamp": Color(1.000, 0.690, 0.350),
+		"glow_strength": 0.44, "lamp_strength": 0.36, "darkness": 0.16,
+		"fog": 0.56, "rain": 0.26, "smoke": 0.45, "embers": 0.0, "paper": 0.04,
+		"saturation": 0.90, "grade_warmth": 0.34, "vignette": 0.58,
+	},
+	"boot": {
+		"glow": Color(0.960, 0.820, 0.580), "lamp": Color(1.000, 0.680, 0.340),
+		"glow_strength": 0.56, "lamp_strength": 0.42, "darkness": 0.10,
+		"fog": 0.60, "rain": 0.24, "smoke": 0.52, "embers": 0.0, "paper": 0.0,
+		"saturation": 0.92, "grade_warmth": 0.36, "vignette": 0.55,
+	},
+	"deploy": {
+		"glow": Color(0.900, 0.740, 0.470), "lamp": Color(1.000, 0.670, 0.330),
+		"glow_strength": 0.34, "lamp_strength": 0.44, "darkness": 0.30,
+		"fog": 0.44, "rain": 0.18, "smoke": 0.36, "embers": 0.0, "paper": 0.10,
+		"saturation": 0.88, "grade_warmth": 0.34, "vignette": 0.62,
+	},
+	"section": {
+		"glow": Color(0.920, 0.760, 0.490), "lamp": Color(1.000, 0.680, 0.340),
+		"glow_strength": 0.36, "lamp_strength": 0.42, "darkness": 0.30,
+		"fog": 0.48, "rain": 0.22, "smoke": 0.38, "embers": 0.0, "paper": 0.12,
+		"saturation": 0.88, "grade_warmth": 0.36, "vignette": 0.60,
+	},
+	"hall": {
+		"glow": Color(0.950, 0.700, 0.380), "lamp": Color(1.000, 0.670, 0.320),
+		"glow_strength": 0.24, "lamp_strength": 0.84, "darkness": 0.52,
+		"fog": 0.28, "rain": 0.04, "smoke": 0.12, "embers": 0.0, "paper": 0.18,
+		"saturation": 0.82, "grade_warmth": 0.46, "vignette": 0.68,
+	},
+	"results_success": {
+		"glow": Color(0.970, 0.850, 0.610), "lamp": Color(1.000, 0.700, 0.360),
+		"glow_strength": 0.55, "lamp_strength": 0.32, "darkness": 0.16,
+		"fog": 0.58, "rain": 0.14, "smoke": 0.36, "embers": 0.0, "paper": 0.05,
+		"saturation": 0.92, "grade_warmth": 0.34, "vignette": 0.56,
+	},
+	"results_fail": {
+		"glow": Color(0.880, 0.520, 0.300), "lamp": Color(1.000, 0.520, 0.220),
+		"glow_strength": 0.24, "lamp_strength": 0.38, "darkness": 0.36,
+		"fog": 0.52, "rain": 0.32, "smoke": 0.70, "embers": 0.62, "paper": 0.03,
+		"saturation": 0.82, "grade_warmth": 0.34, "vignette": 0.64,
+	},
+	"lan": {
+		"glow": Color(0.880, 0.750, 0.500), "lamp": Color(1.000, 0.660, 0.340),
+		"glow_strength": 0.32, "lamp_strength": 0.52, "darkness": 0.34,
+		"fog": 0.52, "rain": 0.22, "smoke": 0.32, "embers": 0.0, "paper": 0.08,
+		"saturation": 0.88, "grade_warmth": 0.36, "vignette": 0.60,
+	},
+	"loading": {
+		"glow": Color(0.900, 0.640, 0.350), "lamp": Color(1.000, 0.600, 0.280),
+		"glow_strength": 0.30, "lamp_strength": 0.44, "darkness": 0.40,
+		"fog": 0.68, "rain": 0.30, "smoke": 0.60, "embers": 0.18, "paper": 0.02,
+		"saturation": 0.86, "grade_warmth": 0.34, "vignette": 0.64,
+	},
+	"utility": {
+		"glow": Color(0.920, 0.760, 0.490), "lamp": Color(1.000, 0.680, 0.340),
+		"glow_strength": 0.34, "lamp_strength": 0.44, "darkness": 0.36,
+		"fog": 0.48, "rain": 0.20, "smoke": 0.36, "embers": 0.0, "paper": 0.08,
+		"saturation": 0.86, "grade_warmth": 0.34, "vignette": 0.62,
+	},
+}
 
-var _motion_tick := 0.0
-var _phase := 0.35
-var _flicker := 1.0
-var _motion_enabled := false
+var mode: String = "default"
+var _shader_rect: ColorRect = null
+var _meta: ShaderMaterial = null
+var _era_key: String = ""
+var _backdrop_cfg: Dictionary = {}
+var _view_key: String = ""
+var _plate: Texture2D = null
+var _time: float = 3.2
+var _tick_accum: float = 0.0
+var _poll_accum: float = 0.0
+var _motion_enabled: bool = false
+var _waiting_for_plate: bool = false
+var _profile_resolved: bool = false
 
 
 func _ready() -> void:
-	name = "BackdropArt"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	_resolve_profile()
+	_build_layers()
+	_apply_mode()
+	_update_resolution()
 	_motion_enabled = DisplayServer.get_name() != "headless" and not UITheme.reduced_motion_active()
-	set_process(_motion_enabled)
-	queue_redraw()
+	_apply_plate(_plate, false)
+	_request_plate()
+	_sync_processing()
+
+
+func _resolve_profile() -> void:
+	if _profile_resolved:
+		return
+	_profile_resolved = true
+	var profile := EraContext.profile_for("")
+	if profile == null:
+		return
+	_era_key = profile.era_id()
+	var map_cfg := profile.map_config()
+	var raw: Variant = map_cfg.get("backdrop", {})
+	_backdrop_cfg = raw as Dictionary if typeof(raw) == TYPE_DICTIONARY else {}
+
+
+func _view_for_mode() -> String:
+	if _backdrop_cfg.is_empty():
+		return ""
+	var views_raw: Variant = _backdrop_cfg.get("views", {})
+	if typeof(views_raw) != TYPE_DICTIONARY:
+		return ""
+	var views: Dictionary = views_raw as Dictionary
+	if views.has(mode):
+		return mode
+	if views.has("default"):
+		return "default"
+	if views.has("boot"):
+		return "boot"
+	return ""
+
+
+func _build_layers() -> void:
+	if _shader_rect != null:
+		return
+	_shader_rect = ColorRect.new()
+	_shader_rect.name = "WorldPlateGrade"
+	_shader_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_shader_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shader_rect.color = Color.WHITE
+	var shader_res: Resource = load(SHADER_PATH)
+	if shader_res is Shader:
+		_meta = ShaderMaterial.new()
+		_meta.shader = shader_res as Shader
+		_shader_rect.material = _meta
+	add_child(_shader_rect)
+	if _meta != null:
+		var tokens := EraContext.theme_for(_era_key)
+		var top := tokens.color("panel_alt", Color(0.09, 0.11, 0.10, 1.0))
+		var mid := tokens.color("mud", Color(0.25, 0.22, 0.16, 1.0))
+		var bottom := tokens.color("bg_deep", Color(0.03, 0.04, 0.03, 1.0))
+		_meta.set_shader_parameter("fallback_top", top.lightened(0.10))
+		_meta.set_shader_parameter("fallback_horizon", mid.lightened(0.18))
+		_meta.set_shader_parameter("fallback_bottom", bottom)
+		_meta.set_shader_parameter("has_plate", 0.0)
+
+
+func _request_plate() -> void:
+	_resolve_profile()
+	var wanted := _view_for_mode()
+	if wanted != _view_key:
+		_view_key = wanted
+		_plate = null
+		_apply_plate(null, false)
+	if _view_key == "" or not is_inside_tree():
+		_waiting_for_plate = false
+		return
+	var cached := CaptureScript.request_plate(get_tree(), _era_key, _backdrop_cfg, _view_key)
+	if cached != null:
+		_apply_plate(cached, true)
+		_waiting_for_plate = false
+	else:
+		_waiting_for_plate = not CaptureScript.has_plate(_era_key, _view_key) and not CaptureScript.is_failed(_era_key) and CaptureScript.is_capturing(_era_key)
+
+
+func _apply_plate(tex: Texture2D, redraw: bool) -> void:
+	_plate = tex
+	if _meta == null:
+		return
+	if _plate != null:
+		_meta.set_shader_parameter("plate_texture", _plate)
+		_meta.set_shader_parameter("has_plate", 1.0)
+		var h := maxf(float(_plate.get_height()), 1.0)
+		_meta.set_shader_parameter("plate_aspect", float(_plate.get_width()) / h)
+	else:
+		_meta.set_shader_parameter("has_plate", 0.0)
+	if redraw:
+		_meta.set_shader_parameter("time", _time)
+		_update_resolution()
+
+
+func set_mode(value: String) -> void:
+	if not MODES.has(value):
+		value = "default"
+	if mode == value and _shader_rect != null:
+		return
+	mode = value
+	if is_inside_tree():
+		_resolve_profile()
+		_build_layers()
+	_apply_mode()
+	_request_plate()
+	_sync_processing()
+
+
+func get_mode() -> String:
+	return mode
+
+
+func get_backdrop_source() -> String:
+	if _plate != null:
+		return "world_plate"
+	if _view_key != "" and _waiting_for_plate:
+		return "world_plate_pending"
+	return "fallback"
+
+
+func has_world_plate() -> bool:
+	return _plate != null
+
+
+func is_world_ready() -> bool:
+	if _view_key == "":
+		return true
+	if _plate != null:
+		return true
+	if CaptureScript.is_failed(_era_key):
+		return true
+	if not _waiting_for_plate:
+		return true
+	if not CaptureScript.has_plate(_era_key, _view_key) and not CaptureScript.is_capturing(_era_key):
+		var cached := CaptureScript.get_plate(_era_key, _view_key)
+		if cached != null:
+			_apply_plate(cached, true)
+			return true
+		return CaptureScript.is_failed(_era_key)
+	return false
+
+
+func _sync_processing() -> void:
+	# Stay active at a tiny per-frame cost so reduced-motion toggles from the
+	# settings screen freeze/resume the overlay while this backdrop is open.
+	set_process(true)
+
+
+func _mode_data() -> Dictionary:
+	return MODES.get(mode, MODES["default"]) as Dictionary
+
+
+func _apply_mode() -> void:
+	if _meta == null:
+		return
+	var data := _mode_data()
+	_meta.set_shader_parameter("glow", data.get("glow", Color(0.93, 0.79, 0.54)))
+	_meta.set_shader_parameter("lamp", data.get("lamp", Color(1.0, 0.69, 0.35)))
+	_meta.set_shader_parameter("glow_strength", float(data.get("glow_strength", 0.42)))
+	_meta.set_shader_parameter("lamp_strength", float(data.get("lamp_strength", 0.42)))
+	_meta.set_shader_parameter("darkness", float(data.get("darkness", 0.10)))
+	_meta.set_shader_parameter("fog", float(data.get("fog", 0.55)))
+	_meta.set_shader_parameter("rain", float(data.get("rain", 0.25)))
+	_meta.set_shader_parameter("smoke", float(data.get("smoke", 0.45)))
+	_meta.set_shader_parameter("embers", float(data.get("embers", 0.0)))
+	_meta.set_shader_parameter("paper_warm", float(data.get("paper", 0.0)))
+	_meta.set_shader_parameter("saturation", float(data.get("saturation", 0.90)))
+	_meta.set_shader_parameter("grade_warmth", float(data.get("grade_warmth", 0.32)))
+	_meta.set_shader_parameter("vignette", float(data.get("vignette", 0.58)))
+	_meta.set_shader_parameter("motion", 1.0 if _motion_enabled else 0.0)
+	_meta.set_shader_parameter("time", _time)
+
+
+func _update_resolution() -> void:
+	if _meta == null:
+		return
+	var resolved := size
+	if resolved.x < 1.0 or resolved.y < 1.0:
+		var loop := Engine.get_main_loop()
+		var tree := loop as SceneTree
+		if tree != null and tree.root != null:
+			resolved = Vector2(tree.root.size)
+	if resolved.x < 1.0 or resolved.y < 1.0:
+		resolved = Vector2(1600.0, 900.0)
+	_meta.set_shader_parameter("resolution", resolved)
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
-		queue_redraw()
+		_update_resolution()
 
 
 func _process(delta: float) -> void:
+	if DisplayServer.get_name() != "headless":
+		var motion_now := not UITheme.reduced_motion_active()
+		if motion_now != _motion_enabled:
+			_motion_enabled = motion_now
+			if _meta != null:
+				_meta.set_shader_parameter("motion", 1.0 if _motion_enabled else 0.0)
+				_meta.set_shader_parameter("time", _time)
+	if _waiting_for_plate:
+		_poll_accum += delta
+		if _poll_accum >= POLL_INTERVAL:
+			_poll_accum = 0.0
+			var cached := CaptureScript.get_plate(_era_key, _view_key)
+			if cached != null:
+				_apply_plate(cached, true)
+				_waiting_for_plate = false
+			elif CaptureScript.is_failed(_era_key):
+				_waiting_for_plate = false
 	if not _motion_enabled:
 		return
-	_motion_tick += delta
-	if _motion_tick < MOTION_TICK:
+	_tick_accum += delta
+	if _tick_accum < TICK:
 		return
-	_motion_tick = 0.0
-	_phase += MOTION_TICK
-	var target := 0.935 + 0.045 * sin(_phase * 2.7) + 0.020 * sin(_phase * 7.3 + 1.1)
-	if absf(target - _flicker) > 0.004:
-		_flicker = target
-		queue_redraw()
-
-
-func _draw() -> void:
-	var w := size.x
-	var h := size.y
-	if w <= 0.0 or h <= 0.0:
-		return
-	_draw_sector_table(w, h)
-	_draw_grid(w, h)
-	_draw_lighting(w, h)
-	_draw_grain(w, h)
-	_draw_dust(w, h)
-	_draw_registration_marks(w, h)
-	_draw_compass_watermark(w, h)
-	_draw_emblem_watermark(w, h)
-	_draw_vignette(w, h)
-
-
-func _pt(w: float, h: float, normalized: Vector2) -> Vector2:
-	return Vector2(normalized.x * w, normalized.y * h)
-
-
-func _map_points(w: float, h: float, points: Array, scale_factor: float = 1.0) -> PackedVector2Array:
-	var out := PackedVector2Array()
-	for raw in points:
-		var p: Vector2 = raw
-		out.append(_pt(w, h, Vector2(0.12 + p.x * 0.84 * scale_factor, 0.06 + p.y * 0.88 * scale_factor)))
-	return out
-
-
-func _draw_sector_table(w: float, h: float) -> void:
-	# Field patches and faint contour arcs across the Ancre sector.
-	for raw_patch in FIELD_PATCHES:
-		var patch := PackedVector2Array()
-		for raw_point in raw_patch:
-			var p: Vector2 = raw_point
-			patch.append(_pt(w, h, Vector2(0.10 + p.x * 0.84, 0.06 + p.y * 0.88)))
-		draw_colored_polygon(patch, Color(0.30, 0.33, 0.21, 0.055))
-		var outline := PackedVector2Array()
-		outline.append_array(patch)
-		outline.append(patch[0])
-		draw_polyline(outline, Color(0.68, 0.64, 0.40, 0.075), 1.0, true)
-	for i in range(8):
-		var center := _pt(w, h, Vector2(0.18 + float(i % 4) * 0.21, 0.16 + float(i / 4) * 0.58))
-		var radius := minf(w, h) * (0.05 + float(i % 3) * 0.02)
-		draw_arc(center, radius, PI * 0.10, PI * 1.10, 18, Color(0.74, 0.68, 0.44, 0.075), 1.0, true)
-		draw_arc(center, radius * 1.55, PI * 0.20, PI * 1.0, 20, Color(0.74, 0.68, 0.44, 0.045), 1.0, true)
-
-	# No Man's Land shading band.
-	var nml_top := 0.06 + StrategicMapRules.NO_MANS_LAND_TOP_Y * 0.88
-	var nml_bottom := 0.06 + StrategicMapRules.NO_MANS_LAND_BOTTOM_Y * 0.88
-	draw_rect(
-		Rect2(w * 0.10, h * nml_top, w * 0.84, h * (nml_bottom - nml_top)),
-		Color(0.22, 0.21, 0.14, 0.075),
-		true
-	)
-	var hatch := Color(0.60, 0.52, 0.34, 0.045)
-	for i in range(18):
-		var hy := h * (nml_top + 0.015 + float(i) * (nml_bottom - nml_top - 0.02) / 18.0)
-		draw_line(Vector2(w * 0.12, hy), Vector2(w * 0.92, hy), hatch, 1.0)
-
-	# Sunken road.
-	var road := _map_points(w, h, StrategicMapRules.SUNKEN_ROAD)
-	if road.size() >= 2:
-		draw_polyline(road, Color(0.0, 0.0, 0.0, 0.10), 4.0, true)
-		draw_polyline(road, Color(0.68, 0.58, 0.36, 0.10), 1.6, true)
-
-	# Front lines and support trenches.
-	_draw_backdrop_line(w, h, StrategicMapRules.GERMAN_SUPPORT_LINE, Color(0.60, 0.66, 0.62, 0.10), 1.2, true)
-	_draw_backdrop_line(w, h, StrategicMapRules.BRITISH_SUPPORT_LINE, Color(0.82, 0.70, 0.42, 0.10), 1.2, true)
-	_draw_backdrop_line(w, h, StrategicMapRules.GERMAN_FRONT_LINE, Color(0.62, 0.70, 0.66, 0.20), 2.2, false)
-	_draw_backdrop_line(w, h, StrategicMapRules.BRITISH_FRONT_LINE, Color(0.86, 0.72, 0.40, 0.22), 2.2, false)
-	for raw_comm in StrategicMapRules.COMMUNICATION_TRENCHES:
-		_draw_backdrop_line(w, h, raw_comm as Array, Color(0.72, 0.66, 0.46, 0.10), 1.2, true)
-	for raw_wire in StrategicMapRules.WIRE_BELTS:
-		_draw_backdrop_line(w, h, raw_wire as Array, Color(0.74, 0.70, 0.52, 0.12), 1.0, true)
-
-	# Crater belt dots.
-	for raw_crater in StrategicMapRules.CRATER_MARKS:
-		var c: Vector2 = raw_crater
-		var pos := _pt(w, h, Vector2(0.12 + c.x * 0.84, 0.06 + c.y * 0.88))
-		draw_circle(pos, 2.2, Color(0.02, 0.03, 0.02, 0.18))
-		draw_arc(pos, 2.6, 0.0, TAU, 10, Color(0.64, 0.58, 0.40, 0.11), 1.0, true)
-
-	# Sector landmarks as quiet marks.
-	for raw_landmark in StrategicMapRules.SECTOR_LANDMARKS:
-		var landmark: Dictionary = raw_landmark
-		var pos := _pt(w, h, Vector2(0.12 + float(landmark.get("x", 0.5)) * 0.84, 0.06 + float(landmark.get("y", 0.5)) * 0.88))
-		var tone := Color(0.82, 0.72, 0.44, 0.12)
-		match str(landmark.get("kind", "")):
-			"crater":
-				draw_set_transform(pos, 0.0, Vector2(1.5, 0.75))
-				draw_circle(Vector2.ZERO, 6.0, Color(0.12, 0.24, 0.28, 0.16))
-				draw_arc(Vector2.ZERO, 6.0, 0.0, TAU, 16, Color(0.48, 0.66, 0.70, 0.18), 1.0, true)
-				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-			"pillbox":
-				draw_rect(Rect2(pos.x - 4.0, pos.y - 3.0, 8.0, 6.0), tone, true)
-			"ruin", "mill":
-				draw_rect(Rect2(pos.x - 5.0, pos.y - 1.0, 10.0, 4.0), Color(tone.r, tone.g, tone.b, 0.09), true)
-				draw_line(pos + Vector2(-5.0, -4.0), pos + Vector2(5.0, 2.0), tone, 1.0, true)
-			"aid_post":
-				draw_rect(Rect2(pos.x - 4.0, pos.y - 3.0, 8.0, 6.0), tone, true)
-				draw_line(pos + Vector2(0.0, -2.0), pos + Vector2(0.0, 2.0), Color(0.86, 0.36, 0.30, 0.26), 1.2, true)
-				draw_line(pos + Vector2(-2.0, 0.0), pos + Vector2(2.0, 0.0), Color(0.86, 0.36, 0.30, 0.26), 1.2, true)
-			_:
-				draw_circle(pos, 2.0, tone)
-
-
-func _draw_backdrop_line(w: float, h: float, points: Array, color: Color, width: float, dashed: bool) -> void:
-	var line := _map_points(w, h, points)
-	if line.size() < 2:
-		return
-	if not dashed:
-		draw_polyline(line, color, width, true)
-		return
-	for i in range(line.size() - 1):
-		var a := line[i]
-		var b := line[i + 1]
-		var length := a.distance_to(b)
-		var dir := (b - a) / maxf(length, 0.001)
-		var traveled := 0.0
-		while traveled < length:
-			var seg_end := minf(traveled + 8.0, length)
-			draw_line(a + dir * traveled, a + dir * seg_end, color, width, true)
-			traveled += 14.0
-
-
-func _draw_grid(w: float, h: float) -> void:
-	var minor := Color(0.62, 0.60, 0.44, 0.028)
-	var major := Color(0.68, 0.60, 0.40, 0.060)
-	var x := GRID_MINOR
-	while x < w:
-		var major_line := int(round(x / GRID_MAJOR)) * int(GRID_MAJOR) == int(round(x))
-		draw_line(Vector2(x, 0.0), Vector2(x, h), major if major_line else minor, 1.0)
-		x += GRID_MINOR
-	var y := GRID_MINOR
-	while y < h:
-		var major_line_y := int(round(y / GRID_MAJOR)) * int(GRID_MAJOR) == int(round(y))
-		draw_line(Vector2(0.0, y), Vector2(w, y), major if major_line_y else minor, 1.0)
-		y += GRID_MINOR
-	var hatch := Color(0.74, 0.66, 0.42, 0.032)
-	for i in range(10):
-		var offset := float(i) * 18.0
-		draw_line(Vector2(0.0, h - offset), Vector2(offset * 1.6, h), hatch, 1.0)
-		draw_line(Vector2(w - offset * 1.6, h), Vector2(w, h - offset), hatch, 1.0)
-
-
-func _soft_pool(center: Vector2, radius: float, color: Color, strength: float) -> void:
-	var steps := 12
-	for i in range(steps):
-		var t := float(i + 1) / float(steps)
-		var r := radius * t
-		var alpha := strength * (1.0 - t * 0.72) / float(steps) * 2.2
-		draw_circle(center, r, Color(color.r, color.g, color.b, alpha))
-
-
-func _draw_lighting(w: float, h: float) -> void:
-	var flicker := _flicker if _motion_enabled else 1.0
-	_soft_pool(Vector2(w * 0.20, h * 0.04), minf(w, h) * 0.76, Color(0.96, 0.76, 0.40), 0.13 * flicker)
-	_soft_pool(Vector2(w * 0.82, h * 0.10), minf(w, h) * 0.56, Color(0.92, 0.70, 0.36), 0.085 * flicker)
-	# Cool overcast window shaft raking down the left side.
-	var shaft := PackedVector2Array([
-		Vector2(w * 0.02, 0.0), Vector2(w * 0.20, 0.0),
-		Vector2(w * 0.34, h), Vector2(w * 0.10, h),
-	])
-	draw_colored_polygon(shaft, Color(0.52, 0.66, 0.72, 0.028))
-	# Warm lamp fixture glints.
-	var glint := Vector2(w * 0.20, h * 0.045)
-	draw_circle(glint, 5.0, Color(1.0, 0.86, 0.54, 0.20 * flicker))
-	draw_arc(glint, 13.0, 0.0, TAU, 20, Color(0.98, 0.80, 0.44, 0.16 * flicker), 1.2, true)
-	var glint2 := Vector2(w * 0.82, h * 0.105)
-	draw_circle(glint2, 4.0, Color(1.0, 0.84, 0.50, 0.16 * flicker))
-	draw_arc(glint2, 11.0, 0.0, TAU, 18, Color(0.98, 0.78, 0.42, 0.12 * flicker), 1.1, true)
-
-
-func _hash_unit(index: int, salt: int) -> float:
-	var value := (index * 73856093) ^ (salt * 19349663)
-	value = (value ^ (value >> 13)) * 1274126177
-	value = value ^ (value >> 16)
-	return float(value & 0xFFFF) / 65535.0
-
-
-func _draw_grain(w: float, h: float) -> void:
-	for i in range(GRAIN_COUNT):
-		var px := _hash_unit(i, 11) * w
-		var py := _hash_unit(i, 29) * h
-		var light := i % 3 != 0
-		var alpha := 0.010 + 0.024 * _hash_unit(i, 47)
-		var color := Color(0.86, 0.82, 0.66, alpha) if light else Color(0.0, 0.0, 0.0, alpha * 1.5)
-		draw_circle(Vector2(px, py), 0.9 + _hash_unit(i, 71) * 1.4, color)
-	for i in range(14):
-		var sx := _hash_unit(i, 101) * w
-		var sy := _hash_unit(i, 131) * h
-		var length := 16.0 + _hash_unit(i, 151) * 54.0
-		var slope := (_hash_unit(i, 173) - 0.5) * 0.35
-		draw_line(Vector2(sx, sy), Vector2(sx + length, sy + length * slope), Color(0.86, 0.80, 0.60, 0.020), 1.0)
-
-
-func _draw_dust(w: float, h: float) -> void:
-	var phase := _phase if _motion_enabled else 0.4
-	for i in range(7):
-		var bx := (_hash_unit(i, 911) + sin(phase * 0.21 + float(i)) * 0.012) * w
-		var by := (_hash_unit(i, 937) - fmod(phase * 0.006 * (0.5 + _hash_unit(i, 953)), 1.0))
-		if by < 0.0:
-			by += 1.0
-		var py := by * h
-		var alpha := 0.028 + 0.026 * _hash_unit(i, 971)
-		draw_circle(Vector2(bx, py), 1.2 + _hash_unit(i, 991) * 1.2, Color(0.98, 0.86, 0.58, alpha))
-
-
-func _draw_registration_marks(w: float, h: float) -> void:
-	var brass := Color(0.80, 0.68, 0.38, 0.16)
-	var inset := 22.0
-	var arm := 16.0
-	var corners := [
-		Vector2(inset, inset),
-		Vector2(w - inset, inset),
-		Vector2(inset, h - inset),
-		Vector2(w - inset, h - inset),
-	]
-	for corner in corners:
-		var p: Vector2 = corner
-		var dx := arm if p.x < w * 0.5 else -arm
-		var dy := arm if p.y < h * 0.5 else -arm
-		draw_line(p, p + Vector2(dx, 0.0), brass, 1.0)
-		draw_line(p, p + Vector2(0.0, dy), brass, 1.0)
-	var center_x := w * 0.5
-	for i in range(-8, 9):
-		var tick_x := center_x + float(i) * 14.0
-		var tick_h := 6.0 if i % 3 != 0 else 11.0
-		draw_line(Vector2(tick_x, 7.0), Vector2(tick_x, 7.0 + tick_h), brass, 1.0)
-	var side_ruler := Color(0.80, 0.68, 0.38, 0.10)
-	for i in range(15):
-		var tick_y := h * 0.5 + float(i - 7) * 18.0
-		var tick_w := 5.0 if i % 3 != 0 else 9.0
-		draw_line(Vector2(7.0, tick_y), Vector2(7.0 + tick_w, tick_y), side_ruler, 1.0)
-		draw_line(Vector2(w - 7.0, tick_y), Vector2(w - 7.0 - tick_w, tick_y), side_ruler, 1.0)
-
-
-func _draw_compass_watermark(w: float, h: float) -> void:
-	var center := Vector2(w * 0.855, h * 0.56)
-	var radius := minf(w, h) * 0.27
-	var brass := Color(0.82, 0.70, 0.40, 0.055)
-	draw_circle(center, radius * 1.03, Color(0.74, 0.64, 0.38, 0.018))
-	draw_arc(center, radius, 0.0, TAU, 72, brass, 1.5, true)
-	draw_arc(center, radius * 0.86, 0.0, TAU, 60, brass, 1.0, true)
-	draw_arc(center, radius * 0.42, 0.0, TAU, 40, brass, 1.0, true)
-	for i in range(32):
-		var angle := float(i) * TAU / 32.0
-		var outer := center + Vector2(cos(angle), sin(angle)) * radius
-		var inner_r := radius * (0.78 if i % 4 == 0 else 0.83)
-		var inner := center + Vector2(cos(angle), sin(angle)) * inner_r
-		draw_line(inner, outer, brass, 1.0)
-	for i in range(4):
-		var angle := float(i) * TAU / 4.0 + PI * 0.25
-		var tip := center + Vector2(cos(angle), sin(angle)) * radius * 0.74
-		var left := center + Vector2(cos(angle + 0.38), sin(angle + 0.38)) * radius * 0.24
-		var right := center + Vector2(cos(angle - 0.38), sin(angle - 0.38)) * radius * 0.24
-		draw_colored_polygon(PackedVector2Array([tip, left, right]), brass)
-		draw_line(center, center + Vector2(cos(angle), sin(angle)) * radius * 0.84, brass, 1.0)
-	draw_line(center + Vector2(-radius * 0.32, 0.0), center + Vector2(radius * 0.32, 0.0), brass, 1.0)
-	draw_line(center + Vector2(0.0, -radius * 0.32), center + Vector2(0.0, radius * 0.32), brass, 1.0)
-
-
-func _draw_emblem_watermark(w: float, h: float) -> void:
-	var center := Vector2(w * 0.155, h * 0.78)
-	var radius := minf(w, h) * 0.17
-	var faint := Color(0.86, 0.74, 0.44, 0.050)
-	var fainter := Color(0.86, 0.74, 0.44, 0.030)
-	draw_arc(center, radius, 0.0, TAU, 56, faint, 1.4, true)
-	draw_arc(center, radius * 0.78, 0.0, TAU, 44, fainter, 1.0, true)
-	for i in range(8):
-		var angle := float(i) * TAU / 8.0
-		var tip := center + Vector2(cos(angle), sin(angle)) * radius * 0.92
-		var left := center + Vector2(cos(angle + 0.55), sin(angle + 0.55)) * radius * 0.18
-		var right := center + Vector2(cos(angle - 0.55), sin(angle - 0.55)) * radius * 0.18
-		draw_colored_polygon(PackedVector2Array([tip, left, right]), faint if i % 2 == 0 else fainter)
-	draw_circle(center, radius * 0.09, faint)
-	var diamond := PackedVector2Array([
-		center + Vector2(0.0, -radius * 0.34),
-		center + Vector2(radius * 0.34, 0.0),
-		center + Vector2(0.0, radius * 0.34),
-		center + Vector2(-radius * 0.34, 0.0),
-		center + Vector2(0.0, -radius * 0.34),
-	])
-	draw_polyline(diamond, faint, 1.3, true)
-
-
-func _draw_vignette(w: float, h: float) -> void:
-	for i in range(6):
-		var inset := float(i) * 30.0
-		var alpha := 0.040 * (1.0 - float(i) * 0.13)
-		var rect := Rect2(inset, inset, w - inset * 2.0, h - inset * 2.0)
-		if rect.size.x <= 0.0 or rect.size.y <= 0.0:
-			continue
-		draw_rect(rect, Color(0.0, 0.0, 0.0, alpha), false, 30.0)
-	for i in range(5):
-		var strength := 0.030 * float(5 - i)
-		draw_rect(Rect2(0.0, 0.0, w, 16.0), Color(0.0, 0.0, 0.0, strength), true)
-		draw_rect(Rect2(0.0, h - 16.0, w, 16.0), Color(0.0, 0.0, 0.0, strength), true)
-		draw_rect(Rect2(0.0, 0.0, 16.0, h), Color(0.0, 0.0, 0.0, strength), true)
-		draw_rect(Rect2(w - 16.0, 0.0, 16.0, h), Color(0.0, 0.0, 0.0, strength), true)
-	var corner := minf(w, h) * 0.20
-	for raw in [
-		[Vector2(0.0, 0.0), Vector2(corner, 0.0), Vector2(0.0, corner)],
-		[Vector2(w, 0.0), Vector2(w - corner, 0.0), Vector2(w, corner)],
-		[Vector2(0.0, h), Vector2(corner, h), Vector2(0.0, h - corner)],
-		[Vector2(w, h), Vector2(w - corner, h), Vector2(w, h - corner)],
-	]:
-		var tri: Array = raw
-		draw_colored_polygon(PackedVector2Array([tri[0], tri[1], tri[2]]), Color(0.0, 0.0, 0.0, 0.16))
+	_tick_accum = 0.0
+	_time += TICK
+	if _meta != null:
+		_meta.set_shader_parameter("time", _time)

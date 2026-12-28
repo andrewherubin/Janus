@@ -8,30 +8,53 @@ const MissionScript = preload("res://game/src/ui/mission.gd")
 
 func _save_gamestate() -> Dictionary:
 	return {
-		"roster": GameState.roster,
+		"profile": GameState.profile.duplicate(true),
 		"selected_merc_uuid": GameState.selected_merc_uuid,
 		"active_contract": GameState.active_contract,
 		"objectives": GameState.objectives,
 		"mission_started": GameState.mission_started,
+		"mission_hp": GameState.mission_hp,
+		"mission_max_hp": GameState.mission_max_hp,
+		"mission_dead": GameState.mission_dead,
 	}
 
 
 func _restore_gamestate(saved: Dictionary) -> void:
-	GameState.roster = saved["roster"]
+	GameState.profile = saved["profile"]
+	GameState.call("_hydrate_from_profile")
 	GameState.selected_merc_uuid = saved["selected_merc_uuid"]
 	GameState.active_contract = saved["active_contract"]
 	GameState.objectives = saved["objectives"]
 	GameState.mission_started = saved["mission_started"]
+	GameState.mission_hp = int(saved["mission_hp"])
+	GameState.mission_max_hp = int(saved["mission_max_hp"])
+	GameState.mission_dead = bool(saved["mission_dead"])
 
 
-func _set_active_merc(class_type: String, health: int = 100, max_health: int = 100) -> MercenaryData:
-	var merc := MercenaryData.new("revive_parity_merc", class_type, "common", 1)
-	merc.max_health = max_health
-	merc.health = health
-	merc.state = "active"
-	var roster: Array[MercenaryData] = [merc]
-	GameState.roster = roster
+func _set_active_merc(role: String, health: int = 100, max_health: int = 100) -> MercenaryData:
+	GameState.ensure_starter_roster()
+	if GameState.roster_dicts().is_empty():
+		GameState.new_profile(false)
+	var roster_raw: Array = GameState.company()["roster"] as Array
+	var person: Dictionary = roster_raw[0] as Dictionary
+	var kit: Dictionary = person["kit"] as Dictionary
+	kit["pattern_id"] = "medic" if role == "support" or role == "medic" else "line"
+	kit["tier"] = "issue"
+	kit["mods"] = []
+	kit["wear"] = 0
+	person["kit"] = kit
+	person["traits"] = ["short_sighted", "green"]
+	if role == "support" or role == "medic":
+		person["traits"] = ["stretcher_bearer", "short_sighted"]
+	person["wounded"] = false
+	roster_raw[0] = person
+	GameState.profile["company"]["roster"] = roster_raw
+	GameState.call("_sync_roster_view")
+	var merc := GameState.get_active_merc()
 	GameState.selected_merc_uuid = merc.merc_uuid
+	GameState.mission_hp = health
+	GameState.mission_max_hp = max_health
+	GameState.mission_dead = false
 	return merc
 
 
@@ -53,15 +76,20 @@ func _add_peer(
 	mission._player_hp_by_peer[peer_id] = hp
 	mission._player_state_by_peer[peer_id] = state
 	mission._player_bleedout_by_peer[peer_id] = bleed
-	mission._player_class_by_peer[peer_id] = class_type
+	var role_key := "medic" if class_type == "support" or class_type == "medic" else "line"
+	if class_type.contains("stretcher_bearer"):
+		role_key = class_type
+	mission._player_class_by_peer[peer_id] = role_key
 	mission._player_max_hp_by_peer[peer_id] = max_hp
 	return node
 
 
 func test_combat_rules_revive_helpers_match_canonical_cost_and_cap() -> void:
-	assert_true(CombatRules.can_revive_class("support"))
-	for class_type in ["vanguard", "marksman", "specialist", ""]:
-		assert_false(CombatRules.can_revive_class(class_type), "only support may revive")
+	assert_true(CombatRules.can_revive_key("medic"))
+	assert_true(CombatRules.can_revive_key("support"))
+	assert_true(CombatRules.can_revive_key("line+stretcher_bearer"))
+	for role_key in ["line", "marksman", "heavy", ""]:
+		assert_false(CombatRules.can_revive_key(role_key), "only aid capability may revive")
 	var standard := CombatRules.revive_health_result(100, 10, 100)
 	assert_eq(int(standard["reviver_health"]), 75, "reviver pays REVIVE_HEALTH_COST 25")
 	assert_eq(int(standard["target_health"]), 60, "target receives REVIVE_MAX_HEAL 50")
@@ -110,18 +138,18 @@ func test_host_register_peer_merc_validates_and_is_immutable() -> void:
 	var node := Node3D.new()
 	mission.add_child(node)
 	mission._players_by_peer[2] = node
-	assert_true(mission._host_register_peer_merc(2, "support", 120))
-	assert_eq(str(mission._player_class_by_peer[2]), "support")
+	assert_true(mission._host_register_peer_merc(2, "medic", 120))
+	assert_eq(str(mission._player_class_by_peer[2]), "medic")
 	assert_eq(int(mission._player_max_hp_by_peer[2]), 120)
 	assert_eq(int(mission._player_hp_by_peer[2]), 120, "registration initializes missing peer health")
 	assert_eq(str(mission._player_state_by_peer[2]), "alive")
-	assert_true(mission._host_register_peer_merc(2, "support", 120), "identical resend is idempotent")
-	assert_false(mission._host_register_peer_merc(2, "vanguard", 120), "class cannot change mid-mission")
-	assert_false(mission._host_register_peer_merc(2, "support", 100), "max health cannot change mid-mission")
-	assert_false(mission._host_register_peer_merc(9, "support", 100), "unknown peer rejected")
-	assert_false(mission._host_register_peer_merc(2, "invalid_class", 100), "unknown class rejected")
-	assert_false(mission._host_register_peer_merc(2, "support", 0), "invalid max health rejected")
-	assert_eq(str(mission._player_class_by_peer[2]), "support", "rejected registration does not mutate class")
+	assert_true(mission._host_register_peer_merc(2, "medic", 120), "identical resend is idempotent")
+	assert_false(mission._host_register_peer_merc(2, "line", 120), "role key cannot change mid-mission")
+	assert_false(mission._host_register_peer_merc(2, "medic", 100), "max health cannot change mid-mission")
+	assert_false(mission._host_register_peer_merc(9, "medic", 100), "unknown peer rejected")
+	assert_false(mission._host_register_peer_merc(2, "invalid_role", 100), "unknown role rejected")
+	assert_false(mission._host_register_peer_merc(2, "medic", 0), "invalid max health rejected")
+	assert_eq(str(mission._player_class_by_peer[2]), "medic", "rejected registration does not mutate role")
 	mission.free()
 	_restore_gamestate(saved)
 
@@ -135,7 +163,7 @@ func test_host_revive_rejects_non_support_and_unregistered_reviver() -> void:
 
 	var validation: Dictionary = mission._host_validate_revive_request(2, 3)
 	assert_false(bool(validation.get("ok", true)))
-	assert_eq(str(validation.get("error", "")), "not_support")
+	assert_eq(str(validation.get("error", "")), "not_revive_capable")
 	assert_false(mission._host_revive_player(2, 3))
 	assert_eq(int(mission._player_hp_by_peer[2]), 100, "rejected revive leaves reviver health unchanged")
 	assert_eq(int(mission._player_hp_by_peer[3]), 0, "rejected revive leaves target downed")
@@ -144,7 +172,7 @@ func test_host_revive_rejects_non_support_and_unregistered_reviver() -> void:
 	mission._player_class_by_peer.erase(2)
 	validation = mission._host_validate_revive_request(2, 3)
 	assert_false(bool(validation.get("ok", true)))
-	assert_eq(str(validation.get("error", "")), "not_support", "unregistered class fails closed")
+	assert_eq(str(validation.get("error", "")), "not_revive_capable", "unregistered class fails closed")
 	assert_false(mission._host_revive_player(2, 3))
 	assert_eq(int(mission._player_hp_by_peer[3]), 0)
 	mission.free()
@@ -266,7 +294,7 @@ func test_disconnected_peers_are_removed_from_revive_validation() -> void:
 
 func test_solo_flow_unchanged_and_local_prompt_requires_support() -> void:
 	var saved := _save_gamestate()
-	var support := _set_active_merc("support", 100, 100)
+	var support := _set_active_merc("medic", 100, 100)
 	var mission: Variant = MissionScript.new()
 	var local := CharacterBody3D.new()
 	local.name = "LocalPlayer"
@@ -282,12 +310,12 @@ func test_solo_flow_unchanged_and_local_prompt_requires_support() -> void:
 	mission._request_revive(2)
 	assert_eq(str(mission._player_state_by_peer[2]), "downed", "solo/offline does not revive peers")
 	assert_eq(int(mission._player_hp_by_peer[2]), 0)
-	assert_eq(support.health, 100, "solo local merc is untouched")
+	assert_eq(GameState.mission_hp, 100, "solo local merc is untouched")
 
-	_set_active_merc("vanguard", 100, 100)
+	_set_active_merc("line", 100, 100)
 	assert_eq(mission._near_downed_peer(), -1, "non-support gets no revive prompt")
 
-	_set_active_merc("support", 26, 100)
+	_set_active_merc("medic", 26, 100)
 	mission._player_hp_by_peer[1] = 26
 	assert_eq(mission._near_downed_peer(), 2, "support just above cost can revive")
 	mission._player_hp_by_peer[1] = 25

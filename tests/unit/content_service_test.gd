@@ -1,7 +1,7 @@
 extends "res://tests/framework/test_case.gd"
 
 ## Content service tests (Godot runtime JSON loading, active WW1 catalogs plus
-## temporary legacy WW2 lookup compatibility).
+## temporary legacy WW2 lookup compatibility for the legacy LAN scene).
 
 
 func test_load_weapons_returns_active_ww1_weapon_roster() -> void:
@@ -18,19 +18,15 @@ func test_load_weapons_returns_active_ww1_weapon_roster() -> void:
 	assert_false(weapons.has("rifle_m24"))
 
 
-func test_get_weapon_for_class_returns_expected_weapon_by_side() -> void:
+func test_get_weapon_by_id_and_legacy_fallback() -> void:
 	var svc := ContentService.new()
-	var support := svc.get_weapon_for_class("support")
-	assert_eq(str(support.get("id", "")), "webley_mk6")
-	assert_eq(str(support.get("name", "")), "Webley Mk VI")
-	var german_support := svc.get_weapon_for_class("support", "german_empire")
-	assert_eq(str(german_support.get("id", "")), "luger_p08")
-	var rifle := svc.get_weapon_for_class("vanguard")
-	assert_eq(str(rifle.get("id", "")), "smle_no1_mk3")
-	var german_rifle := svc.get_weapon_for_class("vanguard", "german_empire")
-	assert_eq(str(german_rifle.get("id", "")), "gewehr_98")
-	var legacy := svc.get_weapon_for_class("support", "british_commonwealth", "wwii")
-	assert_eq(str(legacy.get("id", "")), "pistol_1911")
+	assert_eq(str(svc.get_weapon("smle_no1_mk3").get("name", "")), "SMLE No.1 MkIII")
+	assert_eq(str(svc.get_weapon("gewehr_98").get("name", "")), "Gewehr 98")
+	assert_eq(str(svc.get_weapon("webley_mk6").get("id", "")), "webley_mk6")
+	assert_eq(str(svc.get_weapon("shotgun_12ga").get("id", "")), "shotgun_12ga")
+	assert_eq(str(svc.get_weapon("pistol_1911").get("id", "")), "pistol_1911")
+	assert_eq(str(svc.get_weapon("rifle_m24").get("id", "")), "rifle_m24")
+	assert_true(svc.get_weapon("missing").is_empty())
 
 
 func test_load_enemies_returns_british_and_german_archetypes() -> void:
@@ -101,11 +97,10 @@ func test_load_maps_returns_shared_ancre_map_and_pocket_site() -> void:
 	assert_eq(str(svc.get_default_map_id()), "ancre_trois_tilleuls")
 	var default_site := svc.get_default_site_for_map(game_map)
 	assert_eq(str(default_site.get("id", "")), "juniper_pocket")
-	# Legacy map remains readable for the legacy mission scene migration path.
 	assert_false(svc.get_map("wwii_shared_front").is_empty())
 
 
-func test_mission_ids_cover_both_ww1_missions_and_roles_bind_to_classes() -> void:
+func test_mission_ids_layout_and_company_catalogs_are_available() -> void:
 	var svc := ContentService.new()
 	var mission_ids := svc.get_mission_ids_for_era("ww1")
 	assert_eq(mission_ids, ["ww1_over_the_top", "ww1_stand_to"] as Array[String])
@@ -115,10 +110,11 @@ func test_mission_ids_cover_both_ww1_missions_and_roles_bind_to_classes() -> voi
 	assert_greater_equal((layout.get("objective_positions", []) as Array).size(), 4)
 	assert_false((layout.get("player_spawns", []) as Array).is_empty())
 	assert_eq(str(MissionLayout.fallback_legacy({}, "ww1", "legacy").get("site_id", "")), "legacy_field")
-	assert_eq(svc.role_for_class("vanguard"), "rifleman")
-	assert_eq(svc.role_for_class("marksman"), "sniper")
-	assert_eq(svc.role_for_class("support"), "signaller")
-	assert_eq(svc.role_for_class("specialist"), "bomber")
-	assert_false(svc.load_roles().is_empty())
 	assert_false(svc.load_sector().is_empty())
 	assert_false(svc.load_identity().is_empty())
+	assert_eq((svc.load_kit_manifest().get("supported_patterns", []) as Array).size(), 8)
+	assert_eq((svc.load_kit_patterns().get("capabilities", []) as Array).size(), 14)
+	assert_eq((svc.load_company_traits().get("traits", {}) as Dictionary).size(), 16)
+	assert_eq((svc.load_deeds().get("deeds", {}) as Dictionary).size(), 13)
+	assert_true((svc.load_company_rules().get("recruitment", {}) as Dictionary).size() > 0)
+	assert_false(svc.load_sector_missions().is_empty())

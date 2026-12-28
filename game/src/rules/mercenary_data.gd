@@ -1,131 +1,11 @@
 class_name MercenaryData
 extends RefCounted
 
-## Mutable mercenary state used by GDScript runtime rules.
-
-var merc_uuid: String
-var class_type: String = "vanguard"
-var rarity: String = "common"
-var level: int = 1
-var xp: int = 0
-var max_health: int = 100
-var health: int = 100
-var bleed_timer: float = 0.0
-var state: String = "active"
-var equipment: Array[String] = []
-var name: String = ""
-var callsign: String = ""
-var origin: String = ""
-var background: String = ""
-var skin_tone: String = ""
-var uniform_palette: String = ""
-var helmet_variant: String = ""
-var gear_variant: String = ""
-var model_variant: String = ""
-var origin_era: String = ""
-var recruit_tier: String = ""
-var traits: Array[String] = []
-var kit: Dictionary = {}
-var wounded: bool = false
-var deeds: Array = []
-var scars: Array = []
-var record: Dictionary = {}
-
-
-func _init(
-	p_uuid: String = "", p_class_type: String = "vanguard", p_rarity: String = "common", p_level: int = 1
-) -> void:
-	merc_uuid = p_uuid
-	class_type = p_class_type
-	rarity = p_rarity
-	level = p_level
-	IdentityRules.ensure_identity(self)
-
-
-func display_name() -> String:
-	if name.is_empty():
-		return merc_uuid if not merc_uuid.is_empty() else "Unknown"
-	if callsign.is_empty():
-		return name
-	return "%s \"%s\"" % [name, callsign]
-
-
-func can_equip(item_id: String = "") -> bool:
-	if not RosterRules.can_equip(class_type, equipment.size()):
-		return false
-	if not item_id.is_empty() and equipment.has(item_id):
-		return false
-	return true
-
-
-func equip(item_id: String) -> bool:
-	if not can_equip(item_id):
-		return false
-	equipment.append(item_id)
-	return true
-
-
-func unlocked_specializations() -> Array[String]:
-	return ProgressionRules.get_unlocked_specializations(class_type, level)
-
-
-func to_dict() -> Dictionary:
-	IdentityRules.ensure_identity(self)
-	return {
-		"uuid": merc_uuid,
-		"class_type": class_type,
-		"rarity": rarity,
-		"level": level,
-		"xp": xp,
-		"max_health": max_health,
-		"health": health,
-		"bleed_timer": bleed_timer,
-		"state": state,
-		"equipment": equipment.duplicate(),
-		"unlocked_specializations": unlocked_specializations(),
-		"name": name,
-		"callsign": callsign,
-		"origin": origin,
-		"background": background,
-		"skin_tone": skin_tone,
-		"uniform_palette": uniform_palette,
-		"helmet_variant": helmet_variant,
-		"gear_variant": gear_variant,
-		"model_variant": model_variant,
-		"origin_era": origin_era,
-	}
-
-
-static func from_dict(data: Dictionary) -> MercenaryData:
-	var merc := MercenaryData.new(
-		str(data.get("uuid", "")),
-		str(data.get("class_type", "vanguard")),
-		str(data.get("rarity", "common")),
-		int(data.get("level", 1)),
-	)
-	merc.xp = int(data.get("xp", 0))
-	merc.max_health = int(data.get("max_health", 100))
-	merc.health = int(data.get("health", merc.max_health))
-	merc.bleed_timer = float(data.get("bleed_timer", 0.0))
-	merc.state = str(data.get("state", "active"))
-	var equip_data: Variant = data.get("equipment", [])
-	merc.equipment.clear()
-	if typeof(equip_data) == TYPE_ARRAY:
-		for item in equip_data:
-			merc.equipment.append(str(item))
-	merc.name = str(data.get("name", ""))
-	merc.callsign = str(data.get("callsign", ""))
-	merc.origin = str(data.get("origin", ""))
-	merc.background = str(data.get("background", ""))
-	merc.skin_tone = str(data.get("skin_tone", ""))
-	merc.uniform_palette = str(data.get("uniform_palette", ""))
-	merc.helmet_variant = str(data.get("helmet_variant", ""))
-	merc.gear_variant = str(data.get("gear_variant", ""))
-	merc.model_variant = str(data.get("model_variant", ""))
-	merc.origin_era = str(data.get("origin_era", ""))
-	IdentityRules.ensure_identity(merc)
-	return merc
-
+## v4 mercenary person record used by the Godot runtime. A person is a named
+## individual with an origin, a stable look, 2-3 immutable traits, a personal
+## kit recipe (pattern + tier + bonded mods + wear), wounds, deeds, scars and a
+## record. There are no levels, XP, classes, rarity labels, equipment lists or
+## carried health fields.
 
 const V4_RECRUIT_TIERS: Array[String] = ["founder", "volunteer", "contractor", "specialist", "renowned"]
 const V4_KIT_TIERS: Array[String] = ["issue", "veteran", "signature"]
@@ -172,6 +52,12 @@ class Origin extends RefCounted:
 	func to_dict() -> Dictionary:
 		return {"era_id": era_id, "origin_id": origin_id, "label": label, "background": background}
 
+	static func from_dict(data: Dictionary) -> Origin:
+		return Origin.new(
+			str(data.get("era_id", "")), str(data.get("origin_id", "")),
+			str(data.get("label", "")), str(data.get("background", ""))
+		)
+
 
 class Look extends RefCounted:
 	var skin_tone: String = "tan"
@@ -199,6 +85,17 @@ class Look extends RefCounted:
 		if face_seed >= 0:
 			payload["face_seed"] = face_seed
 		return payload
+
+	static func from_dict(data: Dictionary) -> Look:
+		var look := Look.new(
+			str(data.get("skin_tone", "tan")), str(data.get("age", "seasoned")),
+			str(data.get("build", "lean")), str(data.get("facial_hair", "clean"))
+		)
+		if data.has("accessory"):
+			look.accessory = str(data.get("accessory", ""))
+		if data.has("face_seed"):
+			look.face_seed = int(data.get("face_seed", -1))
+		return look
 
 
 class KitRecipe extends RefCounted:
@@ -287,6 +184,16 @@ class DeedEntry extends RefCounted:
 			"era_id": era_id, "side": side, "hard": hard,
 		}
 
+	static func from_dict(data: Dictionary) -> DeedEntry:
+		var deed := DeedEntry.new()
+		deed.deed_id = str(data.get("deed_id", ""))
+		deed.contract_id = str(data.get("contract_id", ""))
+		deed.mission_id = str(data.get("mission_id", ""))
+		deed.era_id = str(data.get("era_id", ""))
+		deed.side = str(data.get("side", ""))
+		deed.hard = bool(data.get("hard", false))
+		return deed
+
 
 class Scar extends RefCounted:
 	var mission_id: String = ""
@@ -301,42 +208,114 @@ class Scar extends RefCounted:
 			"label": label, "era_id": era_id, "side": side,
 		}
 
+	static func from_dict(data: Dictionary) -> Scar:
+		var scar := Scar.new()
+		scar.mission_id = str(data.get("mission_id", ""))
+		scar.contract_id = str(data.get("contract_id", ""))
+		scar.label = str(data.get("label", ""))
+		scar.era_id = str(data.get("era_id", ""))
+		scar.side = str(data.get("side", ""))
+		return scar
 
-class Person extends RefCounted:
-	var uuid: String = ""
-	var name: String = ""
-	var nickname: String = ""
-	var origin: Origin = Origin.new()
-	var look: Look = Look.new()
-	var recruit_tier: String = ""
-	var traits: Array[String] = []
-	var kit: KitRecipe = KitRecipe.new()
-	var wounded: bool = false
-	var deeds: Array = []
-	var scars: Array = []
-	var record: Record = Record.new()
 
-	func display_name() -> String:
-		if nickname.is_empty():
-			return name
-		return "%s \"%s\"" % [name, nickname]
+var uuid: String = ""
+var name: String = ""
+var nickname: String = ""
+var origin: Origin = Origin.new()
+var look: Look = Look.new()
+var recruit_tier: String = "volunteer"
+var traits: Array[String] = []
+var kit: KitRecipe = KitRecipe.new()
+var wounded: bool = false
+var deeds: Array = []
+var scars: Array = []
+var record: Record = Record.new()
 
-	func max_health() -> int:
-		return MercenaryData.wounded_max_health(wounded)
+var merc_uuid: String:
+	get:
+		return uuid
+	set(value):
+		uuid = value
 
-	func to_dict() -> Dictionary:
-		var deed_dicts: Array = []
-		for entry in deeds:
-			deed_dicts.append(entry.to_dict() if entry is DeedEntry else (entry as Dictionary).duplicate(true))
-		var scar_dicts: Array = []
-		for scar in scars:
-			scar_dicts.append(scar.to_dict() if scar is Scar else (scar as Dictionary).duplicate(true))
-		return {
-			"uuid": uuid, "name": name, "nickname": nickname, "origin": origin.to_dict(),
-			"look": look.to_dict(), "recruit_tier": recruit_tier, "traits": traits.duplicate(),
-			"kit": kit.to_dict(), "wounded": wounded, "deeds": deed_dicts,
-			"scars": scar_dicts, "record": record.to_dict(),
-		}
+
+func _init(p_uuid: String = "") -> void:
+	uuid = p_uuid
+
+
+func display_name() -> String:
+	if name.is_empty():
+		return uuid if not uuid.is_empty() else "Unknown"
+	if nickname.is_empty():
+		return name
+	return "%s \"%s\"" % [name, nickname]
+
+
+func max_health() -> int:
+	return MercenaryData.wounded_max_health(wounded)
+
+
+func to_dict() -> Dictionary:
+	var deed_dicts: Array = []
+	for entry in deeds:
+		deed_dicts.append(entry.to_dict() if entry is DeedEntry else (entry as Dictionary).duplicate(true))
+	var scar_dicts: Array = []
+	for scar in scars:
+		scar_dicts.append(scar.to_dict() if scar is Scar else (scar as Dictionary).duplicate(true))
+	return {
+		"uuid": uuid, "name": name, "nickname": nickname,
+		"origin": origin.to_dict() if origin != null else Origin.new().to_dict(),
+		"look": look.to_dict() if look != null else Look.new().to_dict(),
+		"recruit_tier": recruit_tier, "traits": traits.duplicate(),
+		"kit": kit.to_dict() if kit != null else KitRecipe.new().to_dict(),
+		"wounded": wounded, "deeds": deed_dicts,
+		"scars": scar_dicts,
+		"record": record.to_dict() if record != null else Record.new().to_dict(),
+	}
+
+
+static func from_dict(data: Variant) -> MercenaryData:
+	if typeof(data) != TYPE_DICTIONARY:
+		return null
+	var mapping: Dictionary = data as Dictionary
+	var person := MercenaryData.new(str(mapping.get("uuid", "")))
+	person.name = str(mapping.get("name", ""))
+	person.nickname = str(mapping.get("nickname", ""))
+	var origin_raw: Variant = mapping.get("origin", {})
+	if typeof(origin_raw) == TYPE_DICTIONARY:
+		person.origin = Origin.from_dict(origin_raw as Dictionary)
+	var look_raw: Variant = mapping.get("look", {})
+	if typeof(look_raw) == TYPE_DICTIONARY:
+		person.look = Look.from_dict(look_raw as Dictionary)
+	person.recruit_tier = str(mapping.get("recruit_tier", "volunteer"))
+	person.traits.clear()
+	var traits_raw: Variant = mapping.get("traits", [])
+	if typeof(traits_raw) == TYPE_ARRAY:
+		for trait_id in (traits_raw as Array):
+			person.traits.append(str(trait_id))
+	var kit_raw: Variant = mapping.get("kit", {})
+	if typeof(kit_raw) == TYPE_DICTIONARY:
+		var kit_map: Dictionary = kit_raw as Dictionary
+		var mods_raw: Variant = kit_map.get("mods", [])
+		var mods: Array = mods_raw if typeof(mods_raw) == TYPE_ARRAY else []
+		person.kit = KitRecipe.new(
+			str(kit_map.get("pattern_id", "line")), str(kit_map.get("tier", "issue")),
+			mods, int(kit_map.get("wear", 0))
+		)
+	person.wounded = bool(mapping.get("wounded", false))
+	var deeds_raw: Variant = mapping.get("deeds", [])
+	if typeof(deeds_raw) == TYPE_ARRAY:
+		for entry in (deeds_raw as Array):
+			if typeof(entry) == TYPE_DICTIONARY:
+				person.deeds.append(DeedEntry.from_dict(entry as Dictionary))
+	var scars_raw: Variant = mapping.get("scars", [])
+	if typeof(scars_raw) == TYPE_ARRAY:
+		for entry in (scars_raw as Array):
+			if typeof(entry) == TYPE_DICTIONARY:
+				person.scars.append(Scar.from_dict(entry as Dictionary))
+	var record_raw: Variant = mapping.get("record", {})
+	if typeof(record_raw) == TYPE_DICTIONARY:
+		person.record = Record.from_dict(record_raw as Dictionary)
+	return person
 
 
 static func _v4_is_int(value: Variant) -> bool:
@@ -366,12 +345,17 @@ static func wounded_max_health(value: Variant) -> int:
 	return 70 if is_wounded else 100
 
 
-static func display_name_from(data: Dictionary) -> String:
-	var person_name := str(data.get("name", ""))
-	var nickname := str(data.get("nickname", ""))
-	if nickname.is_empty():
-		return person_name
-	return "%s \"%s\"" % [person_name, nickname]
+static func display_name_from(data: Variant) -> String:
+	if typeof(data) == TYPE_DICTIONARY:
+		var mapping: Dictionary = data as Dictionary
+		var person_name := str(mapping.get("name", ""))
+		var nickname := str(mapping.get("nickname", ""))
+		if nickname.is_empty():
+			return person_name
+		return "%s \"%s\"" % [person_name, nickname]
+	if data is MercenaryData:
+		return (data as MercenaryData).display_name()
+	return str(data)
 
 
 static func v4_validation_error(
@@ -524,56 +508,8 @@ static func from_v4_dict(data: Variant, traits_catalog: Dictionary = {}, identit
 	var error := v4_validation_error(data, traits_catalog, identity_catalog)
 	if not error.is_empty():
 		return {"error": error}
-	var mapping: Dictionary = data as Dictionary
-	var person := Person.new()
-	person.uuid = str(mapping["uuid"])
-	person.name = str(mapping["name"])
-	person.nickname = str(mapping["nickname"])
-	var origin_data: Dictionary = mapping["origin"]
-	person.origin = Origin.new(
-		str(origin_data["era_id"]), str(origin_data["origin_id"]),
-		str(origin_data["label"]), str(origin_data["background"])
-	)
-	var look_data: Dictionary = mapping["look"]
-	person.look = Look.new(
-		str(look_data["skin_tone"]), str(look_data["age"]),
-		str(look_data["build"]), str(look_data["facial_hair"])
-	)
-	if look_data.has("accessory"):
-		person.look.accessory = str(look_data["accessory"])
-	if look_data.has("face_seed"):
-		person.look.face_seed = int(look_data["face_seed"])
-	person.recruit_tier = str(mapping["recruit_tier"])
-	for trait_value in (mapping["traits"] as Array):
-		person.traits.append(str(trait_value))
-	var kit_data: Dictionary = mapping["kit"]
-	person.kit = KitRecipe.new(
-		str(kit_data["pattern_id"]), str(kit_data["tier"]),
-		kit_data["mods"] as Array, int(kit_data["wear"])
-	)
-	person.wounded = bool(mapping["wounded"])
-	for deed_value in (mapping["deeds"] as Array):
-		var deed_data: Dictionary = deed_value
-		var deed := DeedEntry.new()
-		deed.deed_id = str(deed_data["deed_id"])
-		deed.contract_id = str(deed_data["contract_id"])
-		deed.mission_id = str(deed_data["mission_id"])
-		deed.era_id = str(deed_data["era_id"])
-		deed.side = str(deed_data["side"])
-		deed.hard = bool(deed_data["hard"])
-		person.deeds.append(deed)
-	for scar_value in (mapping["scars"] as Array):
-		var scar_data: Dictionary = scar_value
-		var scar := Scar.new()
-		scar.mission_id = str(scar_data["mission_id"])
-		scar.contract_id = str(scar_data["contract_id"])
-		scar.label = str(scar_data["label"])
-		scar.era_id = str(scar_data["era_id"])
-		scar.side = str(scar_data["side"])
-		person.scars.append(scar)
-	person.record = Record.from_dict(mapping["record"] as Dictionary)
-	return person
+	return from_dict(data)
 
 
-static func to_v4_dict(person: Person) -> Dictionary:
+static func to_v4_dict(person: MercenaryData) -> Dictionary:
 	return person.to_dict()

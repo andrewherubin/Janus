@@ -1,15 +1,17 @@
 class_name SaveService
 extends RefCounted
 
-## Local save/load for the Godot runtime.
-## Uses the WW1 hard-reset profile schema (version 3), compatible with the
-## Python save service. Existing v2 profiles and backups are cleared on the
-## first v3 load; settings reset to defaults with the fresh profile.
+## Local save/load for the Godot runtime using the clean v4 company schema
+## (`janus-company-v1`, version 4). Any save or backup below v4 is hard reset
+## (no migration): old saves, backups and journal files are cleared and a
+## fresh company profile is written. Backups are v4-only.
 
-const SCHEMA_VERSION := 3
+const SCHEMA_VERSION := 4
+const SCHEMA := "janus-company-v1"
 const ACTIVE_ERA := "ww1"
 const DEFAULT_SAVE_FILE := "user://save.json"
 const DEFAULT_JOURNAL_FILE := "user://journal.json"
+const DEFAULT_SEED := 1916
 
 var save_path: String = DEFAULT_SAVE_FILE
 var journal_path: String = DEFAULT_JOURNAL_FILE
@@ -28,19 +30,73 @@ func _init(p_save_path: String = DEFAULT_SAVE_FILE, p_journal_path: String = DEF
 	backup_prefix = save_path + ".bak."
 
 
-func default_profile() -> Dictionary:
+func default_profile(seed_value: int = DEFAULT_SEED, era_id: String = "") -> Dictionary:
+	var resolved_era := era_id.strip_edges()
+	if resolved_era == "":
+		resolved_era = ACTIVE_ERA
+	var company := CompanyRules.found_company(seed_value, resolved_era, {
+		"identity_catalog": RecruitmentRules.identity_catalog(),
+		"traits_catalog": RecruitmentRules.traits_catalog(),
+		"rules_catalog": RecruitmentRules.rules_catalog(),
+		"kit_manifest": _kit_manifest_for(resolved_era),
+		"supported_patterns": _supported_patterns_for(resolved_era),
+	})
+	if company.has("error"):
+		company = _minimal_company(seed_value, resolved_era)
+	var profile: Dictionary = CompanyRules.to_v4_profile(company, resolved_era)
+	var company_map: Dictionary = profile["company"] as Dictionary
+	company_map["settings"] = AudioRules.default_settings()
+	company_map["onboarding"] = OnboardingRules.DEFAULT_STATE.duplicate(true)
+	profile["company"] = company_map
+	return profile
+
+
+func fresh_profile(seed_value: int = DEFAULT_SEED, era_id: String = "") -> Dictionary:
+	return default_profile(seed_value, era_id)
+
+
+func _kit_manifest_for(era_id: String) -> Variant:
+	var path := EraContext.content_path(era_id, "kit", "")
+	if path == "":
+		return null
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return parsed if typeof(parsed) == TYPE_DICTIONARY else null
+
+
+func _supported_patterns_for(era_id: String) -> Variant:
+	var manifest: Variant = _kit_manifest_for(era_id)
+	if typeof(manifest) == TYPE_DICTIONARY and (manifest as Dictionary).has("supported_patterns"):
+		return (manifest as Dictionary)["supported_patterns"]
+	if era_id == "ww1":
+		return RecruitmentRules.WW1_SUPPORTED_PATTERNS.duplicate()
+	return null
+
+
+func _minimal_company(seed_value: int, era_id: String) -> Dictionary:
 	return {
-		"version": SCHEMA_VERSION,
-		"profile": {
-			"id": _new_profile_id(),
-			"version": SCHEMA_VERSION,
-			"era_pref": ACTIVE_ERA,
-			"roster": [],
-			"player_xp": 0,
-			"player_level": 1,
+		"id": "company-%016x" % (absi(seed_value) & 0x7FFFFFFF),
+		"seed": seed_value,
+		"active_era_id": era_id,
+		"max_roster": 3,
+		"ledger": {"funds": 120, "entries": []},
+		"cycle": 0,
+		"contracts_settled": 0,
+		"fees_earned": 0,
+		"pension_total_paid": 0,
+		"roster": [],
+		"intake": {"cycle": 0, "nonce": 0, "era_id": era_id, "candidates": []},
+		"notice": {
+			"cycle": 0, "used": false, "tier": null, "cost": 0,
+			"pattern_choice": null, "candidates": [],
 		},
-		"deployment_journal": {"entries": []},
-		"settings": AudioRules.default_settings(),
+		"hall_of_fame": [],
+		"veterans": [],
+		"memorial": [],
+		"legacy": {"fixtures": [], "benevolent_fund": 0},
+		"journal": {"entries": []},
+		"discovery": {"entries": []},
+		"settings": {},
+		"onboarding": {},
 	}
 
 
@@ -48,7 +104,7 @@ func load_profile() -> Dictionary:
 	if not FileAccess.file_exists(save_path):
 		_set_load_status(
 			"fresh",
-			"No local save found - starting a fresh WW1 profile on this PC.",
+			"No local save found - starting a fresh company profile on this PC.",
 			""
 		)
 		return default_profile()
@@ -61,17 +117,16 @@ func load_profile() -> Dictionary:
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return _recover_or_default("Janus: save file invalid JSON/object")
 	var data: Dictionary = parsed
-	if _is_legacy_profile(data):
-		return _hard_reset_legacy_profile()
+	if _is_below_v4(data):
+		return _hard_reset_below_v4()
 	if not validate_profile(data):
 		return _recover_or_default("Janus: save file failed validation")
-	_set_load_status("loaded", "Loaded local save.", "")
+	_set_load_status("loaded", "Loaded local company save.", "")
 	return data
 
 
 func save_profile(profile: Dictionary) -> bool:
 	if not validate_profile(profile):
-		push_error("Janus: refusing to save invalid profile")
 		return false
 	var json_text := JSON.stringify(profile, "  ", true)
 	var tmp_path := save_path + ".tmp"
@@ -82,14 +137,15 @@ func save_profile(profile: Dictionary) -> bool:
 		if old_file != null:
 			old_file.close()
 		var old_parsed: Variant = _parse_json(old_text)
-		if typeof(old_parsed) == TYPE_DICTIONARY and _is_legacy_profile(old_parsed):
+		if typeof(old_parsed) == TYPE_DICTIONARY and (
+			_is_below_v4(old_parsed) or str((old_parsed as Dictionary).get("schema", "")) != SCHEMA
+		):
 			legacy_existing = true
 			_clear_legacy_state()
 		elif old_text != json_text:
 			_write_backup(old_text)
 	var tmp_file := FileAccess.open(tmp_path, FileAccess.WRITE)
 	if tmp_file == null:
-		push_error("Janus: could not open temp save file for writing")
 		return false
 	tmp_file.store_string(json_text)
 	tmp_file.close()
@@ -97,10 +153,8 @@ func save_profile(profile: Dictionary) -> bool:
 	var abs_save := ProjectSettings.globalize_path(save_path)
 	var err := DirAccess.rename_absolute(abs_tmp, abs_save)
 	if err != OK:
-		# Fallback: direct write if rename fails.
 		var direct := FileAccess.open(save_path, FileAccess.WRITE)
 		if direct == null:
-			push_error("Janus: failed to finalize save")
 			return false
 		direct.store_string(json_text)
 		direct.close()
@@ -112,40 +166,11 @@ func save_profile(profile: Dictionary) -> bool:
 
 
 func validate_profile(data: Variant) -> bool:
-	if typeof(data) != TYPE_DICTIONARY:
-		return false
-	var dict: Dictionary = data
-	for field in ["version", "profile", "deployment_journal", "settings"]:
-		if not dict.has(field):
-			return false
-	var version_value: Variant = dict.get("version")
-	if typeof(version_value) != TYPE_INT and typeof(version_value) != TYPE_FLOAT:
-		return false
-	if int(version_value) != SCHEMA_VERSION or float(version_value) != float(SCHEMA_VERSION):
-		return false
-	var profile: Variant = dict.get("profile")
-	if typeof(profile) != TYPE_DICTIONARY:
-		return false
-	var profile_dict: Dictionary = profile
-	var profile_version: Variant = profile_dict.get("version")
-	if typeof(profile_version) != TYPE_INT and typeof(profile_version) != TYPE_FLOAT:
-		return false
-	if int(profile_version) != SCHEMA_VERSION or float(profile_version) != float(SCHEMA_VERSION):
-		return false
-	if str(profile_dict.get("era_pref", "")) != ACTIVE_ERA:
-		return false
-	if typeof(profile_dict.get("roster", null)) != TYPE_ARRAY:
-		return false
-	if not _is_non_negative_int(profile_dict.get("player_xp", null)):
-		return false
-	var level: Variant = profile_dict.get("player_level", null)
-	if not _is_non_negative_int(level) or int(level) < 1:
-		return false
-	if typeof(dict.get("deployment_journal", null)) != TYPE_DICTIONARY:
-		return false
-	if typeof(dict.get("settings", null)) != TYPE_DICTIONARY:
-		return false
-	return true
+	return CompanyRules.validate_company_profile(data).is_empty()
+
+
+func validation_error(data: Variant) -> String:
+	return CompanyRules.validate_company_profile(data)
 
 
 func recover_from_backup() -> Dictionary:
@@ -232,6 +257,8 @@ func save_status() -> Dictionary:
 		"latest_backup": latest,
 		"latest_backup_absolute": ProjectSettings.globalize_path(latest) if latest != "" else "",
 		"last_load": last_load_status.duplicate(true),
+		"schema": SCHEMA,
+		"schema_version": SCHEMA_VERSION,
 	}
 
 
@@ -303,7 +330,7 @@ func _find_valid_backup() -> Dictionary:
 	return {}
 
 
-func _is_legacy_profile(data: Dictionary) -> bool:
+func _is_below_v4(data: Dictionary) -> bool:
 	var versions: Array[int] = []
 	var raw_version: Variant = data.get("version", null)
 	if typeof(raw_version) == TYPE_INT or typeof(raw_version) == TYPE_FLOAT:
@@ -321,14 +348,6 @@ func _is_legacy_profile(data: Dictionary) -> bool:
 	return minimum < SCHEMA_VERSION
 
 
-func _is_non_negative_int(value: Variant) -> bool:
-	if typeof(value) == TYPE_INT:
-		return int(value) >= 0
-	if typeof(value) == TYPE_FLOAT:
-		return is_finite(float(value)) and float(value) >= 0.0 and float(value) == floorf(float(value))
-	return false
-
-
 func _clear_legacy_state() -> void:
 	for path in [save_path, save_path + ".tmp", journal_path, journal_path + ".tmp"]:
 		if FileAccess.file_exists(path):
@@ -344,13 +363,13 @@ func _clear_legacy_journal() -> void:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
-func _hard_reset_legacy_profile() -> Dictionary:
+func _hard_reset_below_v4() -> Dictionary:
 	_clear_legacy_state()
 	var fresh := default_profile()
 	save_profile(fresh)
 	_set_load_status(
-		"hard_reset_v2",
-		"Existing v2 local profile hard-reset for WW1. Fresh v3 profile started on this PC.",
+		"hard_reset_v4",
+		"Existing save below schema v4 hard-reset. Fresh company profile started on this PC.",
 		""
 	)
 	return fresh
@@ -359,20 +378,18 @@ func _hard_reset_legacy_profile() -> Dictionary:
 func _recover_or_default(reason: String) -> Dictionary:
 	var found := _find_valid_backup()
 	if not found.is_empty():
-		print(reason + ", recovered from backup")
 		var recovered: Variant = found.get("profile", {})
 		_set_load_status(
 			"backup_recovered",
-			reason + ". Recovered the latest valid local backup.",
+			reason + ". Recovered the latest valid local v4 backup.",
 			str(found.get("path", ""))
 		)
 		if typeof(recovered) == TYPE_DICTIONARY:
-			return recovered
+			return recovered as Dictionary
 		return default_profile()
-	print(reason + ", using default profile")
 	_set_load_status(
 		"default",
-		reason + ". No valid backup found - starting a fresh profile on this PC.",
+		reason + ". No valid v4 backup found - starting a fresh company profile on this PC.",
 		""
 	)
 	return default_profile()
@@ -398,7 +415,3 @@ func _parse_json(text: String) -> Variant:
 	if err != OK:
 		return null
 	return json.data
-
-
-func _new_profile_id() -> String:
-	return "profile-%s-%s" % [str(Time.get_unix_time_from_system()), str(randi())]

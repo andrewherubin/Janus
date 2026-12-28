@@ -12,7 +12,7 @@ func _ready() -> void:
 
 func _build_ui() -> void:
 	UITheme.apply_theme(self)
-	UITheme.add_backdrop(self)
+	UITheme.add_backdrop(self, "lan")
 	var margin := UITheme.add_screen_margin(self)
 
 	var root := VBoxContainer.new()
@@ -45,6 +45,7 @@ func _build_ui() -> void:
 	_panel.show_back_buttons = true
 	root.add_child(_panel)
 	_panel.ensure_ready()
+	_panel.name = "LobbyPanel"
 	_panel.back_to_command_requested.connect(_on_back_to_command)
 	_panel.mission_launch_requested.connect(_on_mission_launch)
 	UITheme.play_entrance(root, 0.0, 0.18)

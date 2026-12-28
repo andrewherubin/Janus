@@ -35,9 +35,9 @@ def test_core_python_change_selects_core_tests_and_parity_tests():
     assert plan.harness is False
 
 
-def test_core_roster_change_includes_persistence_integration_tests():
-    plan = impact.plan_impact(["game/src/core/roster.py"], REPO_ROOT)
-    assert "game/tests/unit/core/test_roster_recruitment.py" in plan.python_paths
+def test_core_mercenary_change_includes_persistence_integration_tests():
+    plan = impact.plan_impact(["game/src/core/mercenary.py"], REPO_ROOT)
+    assert "game/tests/unit/core/test_mercenary_v4.py" in plan.python_paths
     assert "game/tests/integration/platform_services/test_mercenary_persistence.py" in plan.python_paths
     assert plan.godot_files == ()
 
@@ -60,7 +60,7 @@ def test_godot_network_change_requests_harness_and_net_smoke():
     assert set(plan.godot_files) == {
         "tests/unit/loading_screen_test.gd",
         "tests/unit/session_net_test.gd",
-        "tests/unit/ui_screens_revamp_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
     }
 
 
@@ -170,8 +170,8 @@ def test_unknown_path_falls_back_to_full_suites_and_records_unknown():
 
 
 def test_paths_are_normalized_and_windows_separators_work():
-    plan = impact.plan_impact([".\\game\\src\\core\\roster.py"], REPO_ROOT)
-    assert "game/tests/unit/core/test_roster_recruitment.py" in plan.python_paths
+    plan = impact.plan_impact([".\\game\\src\\core\\mercenary.py"], REPO_ROOT)
+    assert "game/tests/unit/core/test_mercenary_v4.py" in plan.python_paths
 
     hidden = impact.plan_impact([".github\\workflows\\ci.yml"], REPO_ROOT)
     assert "game/tests/unit/tools/test_dev_tooling.py" in hidden.python_paths
@@ -185,13 +185,13 @@ def test_git_changed_paths_uses_explicit_base_and_includes_untracked():
         calls.append(tuple(cmd))
         args = cmd[1:]
         if args[:2] == ["diff", "--name-only"]:
-            return subprocess.CompletedProcess(cmd, 0, "game\\src\\core\\roster.py\n", "")
+            return subprocess.CompletedProcess(cmd, 0, "game\\src\\core\\mercenary.py\n", "")
         if args[:2] == ["ls-files", "--others"]:
             return subprocess.CompletedProcess(cmd, 0, "tools/new_tool.py\n", "")
         return subprocess.CompletedProcess(cmd, 1, "", "error")
 
     paths = impact.git_changed_paths(REPO_ROOT, base="main", runner=fake_run)
-    assert paths == ["game/src/core/roster.py", "tools/new_tool.py"]
+    assert paths == ["game/src/core/mercenary.py", "tools/new_tool.py"]
     assert calls[0][:4] == ("git", "diff", "--name-only", "--diff-filter=ACMD")
     assert calls[0][-2:] == ("main", "--")
 
@@ -219,14 +219,14 @@ def test_git_changed_paths_resolves_origin_main_merge_base():
 
 
 def test_plan_formatting_and_json_are_transparent():
-    plan = impact.plan_impact(["game/src/core/roster.py"], REPO_ROOT)
-    text = impact.format_plan(plan, changed=["game/src/core/roster.py"])
+    plan = impact.plan_impact(["game/src/core/mercenary.py"], REPO_ROOT)
+    text = impact.format_plan(plan, changed=["game/src/core/mercenary.py"])
     assert "Changed paths (1)" in text
     assert "Static verify" in text or "static verify" in text
     assert "GDScript tests: none" in text
     assert "Reasons:" in text
-    payload = json.loads(impact.plan_json(plan, changed=["game/src/core/roster.py"]))
+    payload = json.loads(impact.plan_json(plan, changed=["game/src/core/mercenary.py"]))
     assert payload["static"] is True
-    assert payload["changed_paths"] == ["game/src/core/roster.py"]
+    assert payload["changed_paths"] == ["game/src/core/mercenary.py"]
     assert payload["python_full"] is False
     assert impact.plan_to_dict(plan)["harness"] is False

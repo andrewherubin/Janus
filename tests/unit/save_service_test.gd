@@ -1,19 +1,18 @@
 extends "res://tests/framework/test_case.gd"
 
-## Save/load roundtrip and v3 hard-reset tests for the Godot runtime save service.
-
+## SaveService v4 (`janus-company-v1`) tests: fresh profile, validation,
+## atomic saves, backup rotation/recovery, v3 hard reset (no migration) and
+## local journal cleanup.
 
 const SaveServiceScript = preload("res://game/src/app/save_service.gd")
-const MercenaryDataScript = preload("res://game/src/rules/mercenary_data.gd")
-
-var _save_path := "user://test_save.json"
-var _journal_path := "user://test_journal.json"
+const SAVE_PATH := "user://test_save.json"
+const JOURNAL_PATH := "user://test_journal.json"
 var _service = null
 
 
 func before_each() -> void:
 	_cleanup()
-	_service = SaveServiceScript.new(_save_path, _journal_path)
+	_service = SaveServiceScript.new(SAVE_PATH, JOURNAL_PATH)
 
 
 func after_each() -> void:
@@ -21,235 +20,147 @@ func after_each() -> void:
 
 
 func _cleanup() -> void:
-	_remove_if_exists(_save_path)
-	_remove_if_exists(_save_path + ".tmp")
-	_remove_if_exists(_journal_path)
-	_remove_if_exists(_journal_path + ".tmp")
+	for path in [SAVE_PATH, SAVE_PATH + ".tmp", JOURNAL_PATH, JOURNAL_PATH + ".tmp"]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	var dir := DirAccess.open("user://")
 	if dir == null:
 		return
 	var names: Array[String] = []
 	dir.list_dir_begin()
-	var name := dir.get_next()
-	while name != "":
-		if not dir.current_is_dir() and name.begins_with("test_save.json.bak."):
-			names.append("user://" + name)
-		name = dir.get_next()
+	var entry := dir.get_next()
+	while entry != "":
+		if not dir.current_is_dir() and entry.begins_with("test_save.json.bak."):
+			names.append("user://" + entry)
+		entry = dir.get_next()
 	dir.list_dir_end()
-	for path in names:
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	for backup in names:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(backup))
 
 
-func _remove_if_exists(path: String) -> void:
-	if FileAccess.file_exists(path):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+func _write_file(path: String, text_value: String) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	assert_is_not_null(file)
+	file.store_string(text_value)
+	file.close()
 
 
-func test_load_missing_returns_default_v3_profile() -> void:
+func test_missing_save_returns_fresh_v4_company_profile() -> void:
 	var profile: Dictionary = _service.load_profile()
 	assert_true(_service.validate_profile(profile))
-	assert_eq(int(profile["version"]), 3)
-	assert_true(profile.has("profile"))
-	assert_eq(int(profile["profile"]["version"]), 3)
-	assert_eq(profile["profile"]["era_pref"], "ww1")
-	assert_eq(int(profile["profile"]["player_xp"]), 0)
-	assert_eq(int(profile["profile"]["player_level"]), 1)
+	assert_eq(_service.validation_error(profile), "")
+	assert_eq(int(profile.get("version", 0)), 4)
+	assert_eq(str(profile.get("schema", "")), "janus-company-v1")
+	assert_eq(str(profile.get("active_era_id", "")), "ww1")
+	var company: Dictionary = profile["company"] as Dictionary
+	assert_eq((company.get("roster", []) as Array).size(), 1)
+	assert_eq(((company.get("intake", {}) as Dictionary).get("candidates", []) as Array).size(), 3)
+	assert_eq(int((company.get("ledger", {}) as Dictionary).get("funds", 0)), 120)
+	assert_eq(str(_service.last_load_status.get("source", "")), "fresh")
+	assert_eq(int((profile.get("eras", {}) as Dictionary).size()), 1)
 
 
-func test_roundtrip_preserves_player_progress_and_reward_summary() -> void:
+func test_save_load_roundtrip_preserves_company_records_and_creates_backups() -> void:
 	var profile: Dictionary = _service.default_profile()
-	profile["profile"]["player_xp"] = 180
-	profile["profile"]["player_level"] = 2
-	profile["last_reward_summary"] = {"outcome": "partial", "total_player_xp": 15}
-	profile["mission_reward_claimed"] = true
+	(profile["company"] as Dictionary)["cycle"] = 3
+	((profile["company"] as Dictionary)["ledger"] as Dictionary)["funds"] = 77
 	assert_true(_service.save_profile(profile))
 	var loaded: Dictionary = _service.load_profile()
-	assert_eq(int(loaded["profile"]["player_xp"]), 180)
-	assert_eq(int(loaded["profile"]["player_level"]), 2)
-	assert_eq(int((loaded["last_reward_summary"] as Dictionary).get("total_player_xp", -1)), 15)
-	assert_true(bool(loaded.get("mission_reward_claimed", false)))
-
-
-func test_save_and_load_roundtrip_preserves_roster() -> void:
-	var profile: Dictionary = _service.default_profile()
-	var merc := MercenaryDataScript.new("merc-1", "marksman", "rare", 3)
-	merc.xp = 120
-	merc.health = 80
-	merc.state = "active"
-	merc.equipment = ["smle_no1_mk3"]
-	merc.name = "Ada Falk"
-	merc.callsign = "Ghost"
-	merc.origin = "scottish_highlander"
-	merc.background = "Raised in the glens; steady with a rifle and stubborn in the line."
-	merc.skin_tone = "fair"
-	merc.uniform_palette = "khaki"
-	merc.helmet_variant = "brodie_netted"
-	merc.gear_variant = "binoculars"
-	merc.model_variant = "sniper_1916"
-	merc.origin_era = "ww1"
-	profile["profile"]["roster"] = [merc.to_dict()]
-	profile["profile"]["active_merc_uuid"] = "merc-1"
-	profile["last_result"] = "completed"
-	var ok: bool = _service.save_profile(profile)
-	assert_true(ok)
-
-	var loaded: Dictionary = _service.load_profile()
-	assert_true(_service.validate_profile(loaded))
-	assert_eq(str(loaded["last_result"]), "completed")
-	assert_eq(str(loaded["profile"]["active_merc_uuid"]), "merc-1")
-	var roster: Array = loaded["profile"]["roster"]
-	assert_eq(roster.size(), 1)
-	var loaded_merc := MercenaryDataScript.from_dict(roster[0])
-	assert_eq(loaded_merc.merc_uuid, "merc-1")
-	assert_eq(loaded_merc.class_type, "marksman")
-	assert_eq(loaded_merc.rarity, "rare")
-	assert_eq(loaded_merc.level, 3)
-	assert_eq(loaded_merc.xp, 120)
-	assert_eq(loaded_merc.health, 80)
-	assert_eq(loaded_merc.equipment.size(), 1)
-	assert_eq(loaded_merc.equipment[0], "smle_no1_mk3")
-	assert_eq(loaded_merc.name, "Ada Falk")
-	assert_eq(loaded_merc.callsign, "Ghost")
-	assert_eq(loaded_merc.origin, "scottish_highlander")
-	assert_eq(loaded_merc.skin_tone, "fair")
-	assert_eq(loaded_merc.uniform_palette, "khaki")
-	assert_eq(loaded_merc.helmet_variant, "brodie_netted")
-	assert_eq(loaded_merc.gear_variant, "binoculars")
-	assert_eq(loaded_merc.model_variant, "sniper_1916")
-	assert_eq(loaded_merc.origin_era, "ww1")
-	assert_eq(loaded_merc.display_name(), "Ada Falk \"Ghost\"")
-
-
-func test_legacy_v3_roster_entry_without_identity_loads_and_migrates() -> void:
-	var profile: Dictionary = _service.default_profile()
-	profile["profile"]["starter_created"] = true
-	profile["profile"]["roster"] = [{
-		"uuid": "legacy-merc-7",
-		"class_type": "support",
-		"rarity": "common",
-		"level": 2,
-		"xp": 100,
-		"max_health": 100,
-		"health": 100,
-		"bleed_timer": 0.0,
-		"state": "active",
-		"equipment": [],
-	}]
-	assert_true(_service.save_profile(profile))
-	var loaded: Dictionary = _service.load_profile()
-	assert_true(_service.validate_profile(loaded))
-	assert_eq(int(loaded["version"]), 3)
-	var migrated := MercenaryDataScript.from_dict(loaded["profile"]["roster"][0])
-	assert_true(IdentityRules.has_complete_identity(migrated))
-	assert_eq(migrated.model_variant, "signaller_1916")
-	assert_false(migrated.name.is_empty())
-	assert_false(migrated.callsign.is_empty())
-	var migrated_again := MercenaryDataScript.from_dict(loaded["profile"]["roster"][0])
-	assert_eq(migrated.name, migrated_again.name)
-	assert_eq(migrated.callsign, migrated_again.callsign)
-	loaded["profile"]["roster"] = [migrated.to_dict()]
+	assert_eq(int((loaded["company"] as Dictionary).get("cycle", -1)), 3)
+	assert_eq(int(((loaded["company"] as Dictionary)["ledger"] as Dictionary).get("funds", -1)), 77)
+	assert_eq(str(_service.last_load_status.get("source", "")), "loaded")
+	# change -> backup
+	var before_backups: int = _service.list_backups().size()
+	((loaded["company"] as Dictionary)["ledger"] as Dictionary)["funds"] = 88
 	assert_true(_service.save_profile(loaded))
-	var reloaded: Dictionary = _service.load_profile()
-	assert_eq(reloaded["profile"]["roster"][0]["callsign"], migrated.callsign)
-	assert_eq(reloaded["profile"]["roster"][0]["skin_tone"], migrated.skin_tone)
+	assert_eq(_service.list_backups().size(), before_backups + 1)
+	# corrupt save recovers from latest valid v4 backup
+	_write_file(SAVE_PATH, "{not valid json")
+	var recovered: Dictionary = _service.load_profile()
+	assert_eq(str(_service.last_load_status.get("source", "")), "backup_recovered")
+	assert_eq(int(((recovered["company"] as Dictionary)["ledger"] as Dictionary).get("funds", -1)), 77)
+	assert_eq(_service.recover_from_backup().get("version", 0), 4)
 
 
-func test_v2_profile_hard_resets_to_fresh_v3_and_clears_v2_backups_and_journal() -> void:
-	var v2 := {
-		"version": 2,
+func test_validation_rejects_legacy_and_malformed_profiles() -> void:
+	var valid: Dictionary = _service.default_profile()
+	assert_true(_service.validate_profile(valid))
+	assert_false(_service.validate_profile("not a profile"))
+	assert_false(_service.validate_profile({"version": 3}))
+	var legacy_fields: Array = [
+		func(p: Dictionary) -> void: (p["company"] as Dictionary)["player_xp"] = 10,
+		func(p: Dictionary) -> void: (p["company"] as Dictionary)["rarity"] = "rare",
+		func(p: Dictionary) -> void: ((p["company"] as Dictionary)["roster"] as Array)[0]["level"] = 4,
+		func(p: Dictionary) -> void: ((p["company"] as Dictionary)["roster"] as Array)[0]["equipment"] = ["smle"],
+		func(p: Dictionary) -> void: ((p["company"] as Dictionary)["roster"] as Array)[0]["kit"]["items"] = ["smle_no1_mk3"],
+		func(p: Dictionary) -> void: p["profile"] = {"era_pref": "ww1"},
+		func(p: Dictionary) -> void: p["active_era_id"] = "missing",
+	]
+	for mutation in legacy_fields:
+		var broken: Dictionary = valid.duplicate(true)
+		(mutation as Callable).call(broken)
+		assert_false(_service.validate_profile(broken), "invalid profile should be rejected")
+		assert_true(_service.validation_error(broken) != "")
+	# save refuses invalid profile
+	assert_false(_service.save_profile({"bad": 1}))
+	var bad_write: Dictionary = valid.duplicate(true)
+	((bad_write["company"] as Dictionary)["ledger"] as Dictionary)["funds"] = -5
+	assert_false(_service.save_profile(bad_write))
+
+
+func test_v3_profile_hard_resets_to_fresh_v4_and_clears_backups_and_journal() -> void:
+	var v3 := {
+		"version": 3,
 		"profile": {
-			"id": "legacy-profile",
-			"version": 2,
-			"era_pref": "wwii",
-			"roster": [{
-				"uuid": "legacy-merc-2",
-				"class_type": "support",
-				"rarity": "common",
-				"level": 4,
-				"xp": 500,
-				"max_health": 100,
-				"health": 100,
-				"bleed_timer": 0.0,
-				"state": "active",
-				"equipment": [],
-			}],
-			"player_xp": 420,
-			"player_level": 5,
+			"id": "old", "version": 3, "era_pref": "ww1", "roster": [],
+			"player_xp": 300, "player_level": 4,
 		},
-		"deployment_journal": {"entries": []},
-		"settings": {"difficulty": "normal", "sound_enabled": true, "mouse_sensitivity": 1.7},
+		"deployment_journal": {"entries": [{"event": "extract"}]},
+		"settings": {"difficulty": "normal", "sound_enabled": true},
 	}
-	var legacy_file := FileAccess.open(_save_path, FileAccess.WRITE)
-	assert_is_not_null(legacy_file)
-	legacy_file.store_string(JSON.stringify(v2))
-	legacy_file.close()
-	var legacy_backup := FileAccess.open(_save_path + ".bak.20260101000000000001", FileAccess.WRITE)
-	assert_is_not_null(legacy_backup)
-	legacy_backup.store_string(JSON.stringify(v2))
-	legacy_backup.close()
-	var legacy_journal := FileAccess.open(_journal_path, FileAccess.WRITE)
-	assert_is_not_null(legacy_journal)
-	legacy_journal.store_string("[{\"event\":\"extract\"}]")
-	legacy_journal.close()
-
-	var loaded: Dictionary = _service.load_profile()
-	assert_true(_service.validate_profile(loaded))
-	assert_eq(str(_service.last_load_status.get("source", "")), "hard_reset_v2")
-	var hard_reset_message := str(_service.last_load_status.get("message", ""))
-	assert_true(hard_reset_message.contains("WW1"), "hard reset notice should name the WW1 pivot")
-	assert_true(hard_reset_message.contains("v3"), "hard reset notice should name the fresh v3 profile")
-	assert_eq(int(loaded["version"]), 3)
-	assert_eq(int(loaded["profile"]["version"]), 3)
-	assert_eq(loaded["profile"]["era_pref"], "ww1")
-	assert_eq((loaded["profile"]["roster"] as Array).size(), 0)
-	assert_eq(int(loaded["profile"]["player_xp"]), 0)
-	assert_eq(int(loaded["profile"]["player_level"]), 1)
-	assert_eq(_service.list_backups().size(), 0, "v2 backups must be cleared on hard reset")
-	assert_eq(_service.load_journal_entries().size(), 0, "v2 deployment journal must be cleared")
-	var persisted: Dictionary = _service.load_profile()
-	assert_eq(int(persisted["version"]), 3)
-	assert_eq((persisted["profile"]["roster"] as Array).size(), 0)
-	assert_in_delta(float((persisted["settings"] as Dictionary).get("mouse_sensitivity", 0.0)), 1.0, 0.001)
-	assert_false(_service.validate_profile(v2))
+	_write_file(SAVE_PATH, JSON.stringify(v3))
+	_write_file(SAVE_PATH + ".bak.20260101000000000000", JSON.stringify(v3))
+	_write_file(JOURNAL_PATH, JSON.stringify([{"event": "old"}]))
+	var fresh: Dictionary = _service.load_profile()
+	assert_eq(int(fresh.get("version", 0)), 4)
+	assert_eq(str(fresh.get("schema", "")), "janus-company-v1")
+	assert_eq(str(_service.last_load_status.get("source", "")), "hard_reset_v4")
+	assert_eq(_service.list_backups().size(), 0, "legacy backups must be cleared")
+	assert_false(FileAccess.file_exists(JOURNAL_PATH), "legacy journal must be cleared")
+	assert_eq((((fresh["company"] as Dictionary)["roster"] as Array)[0] as Dictionary).get("recruit_tier", ""), "founder")
 
 
-func test_load_invalid_json_falls_back_to_default() -> void:
-	var file := FileAccess.open(_save_path, FileAccess.WRITE)
-	assert_is_not_null(file)
-	file.store_string("{not json")
-	file.close()
-	var loaded: Dictionary = _service.load_profile()
-	assert_true(_service.validate_profile(loaded))
-	assert_eq(int(loaded["version"]), 3)
-
-
-func test_backup_stamps_stay_monotonic_when_clock_repeats_or_rewinds() -> void:
-	assert_eq(SaveServiceScript.monotonic_backup_stamp(1000, 0), 1000)
-	assert_eq(SaveServiceScript.monotonic_backup_stamp(1000, 1000), 1001)
-	assert_eq(SaveServiceScript.monotonic_backup_stamp(900, 1000), 1001)
-
-
-func test_rapid_backups_sort_newest_first_and_recovery_skips_v2() -> void:
-	for xp in [10, 20, 30]:
-		var profile: Dictionary = _service.default_profile()
-		profile["profile"]["player_xp"] = xp
-		assert_true(_service.save_profile(profile))
-	var backups: Array[String] = _service.list_backups()
-	assert_eq(backups.size(), 2)
-	var newest := FileAccess.open(backups[0], FileAccess.READ)
-	assert_is_not_null(newest)
-	var newest_parsed: Variant = JSON.parse_string(newest.get_as_text())
-	newest.close()
-	assert_eq(int((newest_parsed as Dictionary)["profile"]["player_xp"]), 20)
-	var oldest := FileAccess.open(backups[1], FileAccess.READ)
-	assert_is_not_null(oldest)
-	var oldest_parsed: Variant = JSON.parse_string(oldest.get_as_text())
-	oldest.close()
-	assert_eq(int((oldest_parsed as Dictionary)["profile"]["player_xp"]), 10)
-	var v2_backup_path := _save_path + ".bak.20260101000000000000"
-	var v2_backup := FileAccess.open(v2_backup_path, FileAccess.WRITE)
-	assert_is_not_null(v2_backup)
-	v2_backup.store_string(JSON.stringify({"version": 2, "profile": {"version": 2, "era_pref": "wwii"}}))
-	v2_backup.close()
-	assert_eq(int((_service.recover_from_backup() as Dictionary)["profile"]["player_xp"]), 20)
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(v2_backup_path))
+func test_delete_all_archive_journal_status_and_save_errors() -> void:
+	var profile: Dictionary = _service.default_profile()
+	assert_true(_service.save_profile(profile))
+	(profile["company"] as Dictionary)["cycle"] = 1
+	assert_true(_service.save_profile(profile))
+	assert_eq(_service.list_backups().size(), 1)
+	var status: Dictionary = _service.save_status()
+	assert_eq(str(status.get("save_path", "")), SAVE_PATH)
+	assert_true(bool(status.get("save_exists", false)))
+	assert_eq(int(status.get("backup_count", 0)), 1)
+	assert_true(str(status.get("latest_backup_absolute", "")) != "")
+	assert_false(_service.archive_current_save().is_empty())
+	assert_true(_service.save_journal_entries([{"event": "deploy"}]))
+	assert_eq(_service.load_journal_entries().size(), 1)
+	assert_true(_service.save_journal_entries([]))
+	assert_eq(_service.load_journal_entries().size(), 0)
+	assert_true(SaveServiceScript.monotonic_backup_stamp(10, 10) == 11)
+	assert_true(SaveServiceScript.monotonic_backup_stamp(50, 10) == 50)
+	assert_true(_service.delete_all() >= 2)
+	assert_false(FileAccess.file_exists(SAVE_PATH))
+	assert_false(FileAccess.file_exists(JOURNAL_PATH))
+	assert_eq(_service.list_backups().size(), 0)
+	assert_true(_service.recover_from_backup().is_empty())
+	# invalid current save and no backup falls back to fresh default
+	_write_file(SAVE_PATH, "[]")
+	var fallback: Dictionary = _service.load_profile()
+	assert_eq(str(_service.last_load_status.get("source", "")), "default")
+	assert_eq(int(fallback.get("version", 0)), 4)
+	# unreadable path: invalid tmp still handled; custom service paths
+	var alt := SaveServiceScript.new("user://test_save_alt.json", "user://test_journal_alt.json")
+	assert_true(alt.validate_profile(alt.default_profile()))
+	for path in ["user://test_save_alt.json", "user://test_journal_alt.json", "user://test_save_alt.json.tmp", "user://test_journal_alt.json.tmp"]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

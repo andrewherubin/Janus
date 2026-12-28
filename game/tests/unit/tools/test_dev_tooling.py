@@ -177,7 +177,7 @@ def test_game_source_tracing_classification_is_conservative(tmp_path):
     assert shards.item_touches_game_source(REPO_ROOT, "game/tests/unit/tools/test_ww1_audio_manifest.py") is False
     assert shards.item_touches_game_source(REPO_ROOT, "game/tests/unit/tools/test_playtest_check.py") is True
     assert shards.item_touches_game_source(REPO_ROOT, "game/tests/unit/tools/test_repo_guardrails.py") is True
-    assert shards.item_touches_game_source(REPO_ROOT, "game/tests/unit/core/test_roster_recruitment.py") is True
+    assert shards.item_touches_game_source(REPO_ROOT, "game/tests/unit/core/test_mercenary_v4.py") is True
     assert shards.item_touches_game_source(REPO_ROOT, "game/tests/unit/tools/missing.py") is True
 
     tools = tmp_path / "tools"
@@ -238,11 +238,11 @@ def test_dev_verify_runs_checks_and_reports_failures_in_order(monkeypatch, capsy
 
 
 def test_resolve_pytest_targets_uses_changed_plan(monkeypatch, capsys):
-    plan = impact.plan_impact(["game/src/core/roster.py"], REPO_ROOT)
-    monkeypatch.setattr(dev, "_changed_plan", lambda base: (["game/src/core/roster.py"], plan))
+    plan = impact.plan_impact(["game/src/core/mercenary.py"], REPO_ROOT)
+    monkeypatch.setattr(dev, "_changed_plan", lambda base: (["game/src/core/mercenary.py"], plan))
     targets, active = dev._resolve_pytest_targets([], True, None)
     assert active is True
-    assert "game/tests/unit/core/test_roster_recruitment.py" in targets
+    assert "game/tests/unit/core/test_mercenary_v4.py" in targets
     assert "Python test file" in capsys.readouterr().out
 
     empty_plan = impact.plan_impact(["docs/PLAYTEST.md"], REPO_ROOT)
@@ -474,10 +474,10 @@ def test_quick_runs_scoped_steps_and_honors_skip_godot(monkeypatch, capsys):
     )
     monkeypatch.setattr(dev, "_resolve_godot_bin", lambda explicit: "C:/fake/godot.exe")
 
-    assert dev.quick(["game/src/core/roster.py"], parallel=2) == 0
+    assert dev.quick(["game/src/core/mercenary.py"], parallel=2) == 0
     assert calls[0] == ("verify",)
     assert calls[1][0] == "test"
-    assert "game/tests/unit/core/test_roster_recruitment.py" in calls[1][1]
+    assert "game/tests/unit/core/test_mercenary_v4.py" in calls[1][1]
     assert all(call[0] != "godot" for call in calls)
     assert "PASS quick" in capsys.readouterr().out
 
@@ -502,16 +502,16 @@ def test_quick_runs_scoped_steps_and_honors_skip_godot(monkeypatch, capsys):
 
     monkeypatch.setattr(dev, "verify", lambda: 1)
     calls.clear()
-    assert dev.quick(["game/src/core/roster.py"]) == 1
+    assert dev.quick(["game/src/core/mercenary.py"]) == 1
     assert calls == [("verify",)] or calls == []
     assert "FAIL quick" in capsys.readouterr().out
 
 
 def test_impact_command_json_and_text(monkeypatch, capsys):
-    assert dev.impact_command(["game/src/core/roster.py"], json_output=True) == 0
+    assert dev.impact_command(["game/src/core/mercenary.py"], json_output=True) == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["static"] is True
-    assert "game/tests/unit/core/test_roster_recruitment.py" in payload["python_paths"]
+    assert "game/tests/unit/core/test_mercenary_v4.py" in payload["python_paths"]
 
     monkeypatch.setattr(dev.test_impact, "git_changed_paths", lambda root, base: ["docs/PLAYTEST.md"])
     assert dev.impact_command([], base="main") == 0

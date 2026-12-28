@@ -24,7 +24,11 @@
         "sector_label": "TEST POCKET",
         "setting": "Synthetic test sector, November 1918",
         "loading_title": "Test Deployment",
-        "boot_tags": ["TEST ERA", "SYNTHETIC", "FIXTURE ONLY"],
+        "boot_tags": [
+          "TEST ERA",
+          "SYNTHETIC",
+          "FIXTURE ONLY"
+        ],
         "results_kicker": "AFTER-ACTION REPORT // SYNTHETIC TEST"
       },
       "theme": {
@@ -108,7 +112,10 @@
             "order": 1
           }
         },
-        "player_sides": ["north_compact", "south_league"],
+        "player_sides": [
+          "north_compact",
+          "south_league"
+        ],
         "default_side": "north_compact"
       },
       "content": {
@@ -165,7 +172,11 @@
           "test_assault_override_mission": "trench"
         },
         "default_mission_id": "test_assault_mission",
-        "mission_ids": ["test_assault_mission", "test_defense_mission", "test_assault_override_mission"],
+        "mission_ids": [
+          "test_assault_mission",
+          "test_defense_mission",
+          "test_assault_override_mission"
+        ],
         "preload": {
           "content": [
             "res://game/data/eras/test_1918_front/era_profile.json",
@@ -183,10 +194,35 @@
       },
       "save": {
         "expected_schema": 4,
-        "active_era_field": "profile.active_era_id",
-        "hard_reset_below_schema": 0,
-        "company_global_fields": ["roster", "player_xp", "player_level", "settings", "journal"],
-        "era_scoped_fields": ["completions", "discovery", "unlocks"]
+        "active_era_field": "active_era_id",
+        "hard_reset_below_schema": 4,
+        "company_global_fields": [
+          "id",
+          "seed",
+          "ledger",
+          "cycle",
+          "contracts_settled",
+          "fees_earned",
+          "pension_total_paid",
+          "roster",
+          "intake",
+          "notice",
+          "hall_of_fame",
+          "veterans",
+          "memorial",
+          "legacy",
+          "journal",
+          "discovery",
+          "settings",
+          "onboarding"
+        ],
+        "era_scoped_fields": [
+          "completions",
+          "discovery",
+          "unlocks",
+          "onboarding_seen",
+          "contracts_completed"
+        ]
       }
     }
   }

@@ -1353,7 +1353,7 @@ class TestContractsCombatIdentityAdditive:
         assert terms2["intel"] == "Mission specific intel"
         assert terms2["era_time"] == "dawn"
         assert terms2["location"] == "juniper_pocket"
-        option2 = contracts.generate_offering(1, rng=__import__("random").Random(1))[0]
+        option2 = contracts.generate_offering(1, era="ww1", count=2)[0]
         assert option2.risk in ("standard", "hard")
         assert option2.base_fee in (120, 180)
         assert option2.intel
@@ -1361,41 +1361,45 @@ class TestContractsCombatIdentityAdditive:
             contracts.hard_modifiers_for_contract(option2.is_hard)
         )
 
-    def test_capability_revive_helpers_keep_legacy_support_check(self):
-        assert combat.REVIVE_CHANNEL_SECONDS == 4.0
-        assert combat.REVIVE_CHANNEL_STRETCHER_BEARER_SECONDS == 3.0
-        assert combat.REVIVE_BLEED_SECONDS == 30.0
+    def test_capability_revive_helpers_use_effective_aid(self):
+        assert combat.REVIVE_CHANNEL_STANDARD_S == 4.0
+        assert combat.REVIVE_CHANNEL_TRAIT_S == 3.0
+        assert combat.REVIVE_BLEEDOUT_SECONDS == 30.0
         assert combat.REVIVE_HEALTH_COST == 25
         assert combat.REVIVE_MAX_HEAL == 50
         assert combat.revive_channel_seconds() == 4.0
-        assert combat.revive_channel_seconds(("stretcher_bearer",)) == 3.0
-        assert combat.revive_channel_seconds("stretcher_bearer") == 3.0
-        assert combat.revive_channel_seconds(["steady_nerves"]) == 4.0
-        assert combat.revive_channel_seconds({"stretcher_bearer": True}) == 3.0
-        assert combat.revive_channel_seconds(SimpleNamespace(traits=["stretcher_bearer"])) == 3.0
+        assert combat.revive_channel_seconds(True) == 3.0
+        assert combat.revive_channel_seconds({"has_stretcher_bearer": True}) == 3.0
+        assert combat.revive_channel_seconds({"revive_channel_seconds": 2.5}) == 2.5
+        assert combat.revive_channel_seconds({"has_stretcher_bearer": False}) == 4.0
         assert combat.revive_channel_seconds(None) == 4.0
-        assert combat.can_revive_with_capabilities({"aid": 2}) is True
-        assert combat.can_revive_with_capabilities({"aid": 1}) is False
-        assert combat.can_revive_with_capabilities({"aid": 1}, ["stretcher_bearer"]) is True
-        assert combat.can_revive_with_capabilities({"aid": True}) is False
-        assert combat.can_revive_with_capabilities(None, None) is False
-        assert combat.can_revive_with_capabilities({"aid": 2}, reviver_uuid="a", target_uuid="a") is False
-        assert combat.can_revive_with_capabilities({"aid": 2}, reviver_uuid="a", target_uuid="b") is True
-        assert combat.can_revive_with_capabilities({"aid": 2}, reviver_alive=False) is False
-        assert combat.can_revive_with_capabilities({"aid": 2}, target_downed=False) is False
-        assert combat.can_revive_with_capabilities({"aid": 2}, target_alive=False) is False
-        timing = combat.revive_timing(["stretcher_bearer"])
+        assert combat.can_revive_capabilities({"aid": 2.0}) is True
+        assert combat.can_revive_capabilities({"aid": 4.2}) is True
+        assert combat.can_revive_capabilities({"aid": 1.9}) is False
+        assert combat.can_revive_capabilities({"aid": True}) is False
+        assert combat.can_revive_capabilities(None) is False
+        assert combat.can_revive_resolved({"effective_capabilities": {"aid": 2}}) is True
+        assert combat.can_revive_resolved({"revive_capable": True}) is True
+        assert combat.can_revive_resolved({"capabilities": {"aid": 3}}) is True
+        assert combat.can_revive_resolved({"effective_capabilities": {"aid": 1}}) is False
+        assert combat.can_revive_resolved({}) is False
+        assert combat.can_revive_profile({"resolved_kit": {"effective_capabilities": {"aid": 3}}}) is True
+        assert combat.can_revive_profile({"effective_capabilities": {"aid": 2}}) is True
+        assert combat.can_revive_profile({"revive_capable": True}) is True
+        assert combat.can_revive_profile({"effective_capabilities": {"aid": 1}}) is False
+        assert combat.can_revive_profile({}) is False
+        assert combat.can_revive_key("medic") is True
+        assert combat.can_revive_key("line+stretcher_bearer") is True
+        assert combat.can_revive_key("support") is True
+        assert combat.can_revive_key("line") is False
+        assert combat.can_revive_key("") is False
+        timing = combat.revive_timing(True)
         assert timing["channel_seconds"] == 3.0
         assert timing["bleed_seconds"] == 30.0
         assert timing["allow_self_revive"] is False
         assert combat.revive_heal_amount(40, 100) == 50
         assert combat.revive_heal_amount(90, 100) == 10
         assert combat.revive_heal_amount(110, 100) == 0
-        # Legacy Support-only check retained transitionally.
-        support = SimpleNamespace(class_type="support")
-        rifle = SimpleNamespace(class_type="vanguard")
-        assert combat.check_revive_capability(support) is True
-        assert combat.can_revive(rifle) is False
 
     def test_identity_catalog_helpers(self):
         catalog = default_identity_catalog()

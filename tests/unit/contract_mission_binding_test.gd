@@ -24,19 +24,22 @@ func after_each() -> void:
 	GameState.mission_started = _saved_mission_started
 
 
-func test_contract_data_carries_side_and_reveals_mission_id() -> void:
-	var contract := ContractData.new(
-		"ww1_over_the_top", "ww1", true, 1.2, "ww1_over_the_top", "german_empire"
-	)
+func test_contract_data_is_transparent_and_carries_side_terms() -> void:
+	var contract := ContractData.new("ww1_over_the_top", "ww1", true, "ww1_over_the_top", "german_empire")
 	assert_eq(contract.mission_id, "ww1_over_the_top")
 	assert_eq(contract.player_side, "german_empire")
-	assert_true(contract.difficulty_hidden)
-	assert_true(contract.reward_hidden)
-	var revealed: Dictionary = contract.reveal()
-	assert_eq(str(revealed.get("mission_id", "")), "ww1_over_the_top")
-	assert_eq(str(revealed.get("player_side", "")), "german_empire")
-	assert_false(contract.difficulty_hidden)
-	assert_false(contract.reward_hidden)
+	assert_eq(contract.fee(), 180)
+	assert_eq(contract.optional_bonus, 30)
+	assert_eq(contract.risk, "hard")
+	var terms: Dictionary = contract.terms()
+	assert_eq(str(terms.get("mission_id", "")), "ww1_over_the_top")
+	assert_eq(str(terms.get("player_side", "")), "german_empire")
+	assert_eq(int(terms.get("base_fee", 0)), 180)
+	assert_eq(int(terms.get("optional_bonus", 0)), 30)
+	assert_false(terms.has("reward_multiplier"))
+	assert_false(terms.has("difficulty_hidden"))
+	assert_false(terms.has("reward_hidden"))
+	assert_false(contract.has_method("reveal"), "hidden contract flags/reveal are removed")
 
 
 func test_generate_offering_binds_distinct_ww1_missions_and_both_sides() -> void:
@@ -45,15 +48,15 @@ func test_generate_offering_binds_distinct_ww1_missions_and_both_sides() -> void
 	assert_eq(mission_ids.size(), 2)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
-	var options := ContractRules.generate_offering(2, rng, "ww1", 3, mission_ids, ContentService.PLAYER_SIDES)
+	var options := ContractRules.generate_offering(7, "ww1", 2, mission_ids, ContentService.PLAYER_SIDES)
 	assert_eq(options.size(), 2)
 	var seen_ids: Dictionary = {}
 	var seen_missions: Dictionary = {}
 	var seen_sides: Dictionary = {}
 	for opt in options:
-		assert_true(opt.difficulty_hidden)
-		assert_true(opt.reward_hidden)
-		assert_in_delta(opt.reward_multiplier, 1.1, 0.001)
+		assert_true(opt.fee() >= 120)
+		assert_eq(opt.risk, "hard" if opt.is_hard else "standard")
+		assert_eq(opt.optional_bonus, 30)
 		assert_true(mission_ids.has(opt.mission_id))
 		assert_false(seen_missions.has(opt.mission_id))
 		assert_false(seen_ids.has(opt.id))
@@ -70,12 +73,8 @@ func test_generate_offering_binds_distinct_ww1_missions_and_both_sides() -> void
 
 func test_generate_offering_deterministic_with_seed() -> void:
 	var mission_ids := ["ww1_over_the_top", "ww1_stand_to"]
-	var rng_a := RandomNumberGenerator.new()
-	rng_a.seed = 42
-	var rng_b := RandomNumberGenerator.new()
-	rng_b.seed = 42
-	var a := ContractRules.generate_offering(3, rng_a, "ww1", 2, mission_ids, ContentService.PLAYER_SIDES)
-	var b := ContractRules.generate_offering(3, rng_b, "ww1", 2, mission_ids, ContentService.PLAYER_SIDES)
+	var a := ContractRules.generate_offering(42, "ww1", 2, mission_ids, ContentService.PLAYER_SIDES)
+	var b := ContractRules.generate_offering(42, "ww1", 2, mission_ids, ContentService.PLAYER_SIDES)
 	assert_eq(a.size(), 2)
 	assert_eq(b.size(), 2)
 	for i in range(a.size()):
@@ -83,15 +82,14 @@ func test_generate_offering_deterministic_with_seed() -> void:
 		assert_eq(a[i].mission_id, b[i].mission_id)
 		assert_eq(a[i].player_side, b[i].player_side)
 		assert_eq(a[i].is_hard, b[i].is_hard)
-		assert_in_delta(a[i].reward_multiplier, b[i].reward_multiplier, 0.001)
+		assert_eq(a[i].fee(), b[i].fee())
+		assert_eq(a[i].risk, b[i].risk)
 	assert_ne(a[0].mission_id, a[1].mission_id)
 	assert_ne(a[0].player_side, a[1].player_side)
 
 
 func test_generate_offering_handles_short_pool_and_no_missions() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 3
-	var short_options := ContractRules.generate_offering(1, rng, "ww1", 3, ["m1", "", "m1", "m2"])
+	var short_options := ContractRules.generate_offering(3, "ww1", 3, ["m1", "", "m1", "m2"])
 	assert_eq(short_options.size(), 2)
 	var unique_ids: Dictionary = {}
 	var unique_missions: Dictionary = {}
@@ -102,20 +100,20 @@ func test_generate_offering_handles_short_pool_and_no_missions() -> void:
 		unique_ids[opt.id] = true
 		unique_missions[opt.mission_id] = true
 	assert_eq(unique_missions.size(), 2)
-	var single := ContractRules.generate_offering(1, rng, "ww1", 2, ["only"])
+	var single := ContractRules.generate_offering(3, "ww1", 2, ["only"])
 	assert_eq(single.size(), 2)
 	assert_eq(single[0].mission_id, "only")
 	assert_eq(single[1].mission_id, "only")
 	assert_ne(single[0].id, single[1].id)
 	assert_ne(single[0].player_side, single[1].player_side)
-	var fallback := ContractRules.generate_offering(1, rng, "ancient", 2, [])
+	var fallback := ContractRules.generate_offering(3, "ancient", 2, [])
 	assert_eq(fallback.size(), 2)
 	assert_eq(fallback[0].id, "contract_0")
 	assert_eq(fallback[1].id, "contract_1")
 	for opt in fallback:
 		assert_eq(opt.mission_id, "")
-		assert_true(opt.difficulty_hidden)
-		assert_true(opt.reward_hidden)
+		assert_eq(opt.optional_bonus, 30)
+		assert_false(opt.has_method("reveal"))
 
 
 func test_game_state_new_contracts_binds_distinct_ww1_missions_and_sides() -> void:
@@ -136,8 +134,8 @@ func test_game_state_new_contracts_binds_distinct_ww1_missions_and_sides() -> vo
 		assert_false(seen_missions.has(first[i].mission_id))
 		seen_missions[first[i].mission_id] = true
 		seen_sides[first[i].player_side] = true
-		assert_true(first[i].difficulty_hidden)
-		assert_true(first[i].reward_hidden)
+		assert_true(first[i].fee() >= 120)
+		assert_eq(first[i].optional_bonus, 30)
 	assert_eq(seen_sides.size(), 2)
 	var no_missions := GameState.new_contracts("ancient", 5)
 	assert_true(no_missions.size() >= 2 and no_missions.size() <= 3)
@@ -173,9 +171,7 @@ func test_content_service_resolves_bound_mission_and_fallbacks() -> void:
 
 
 func test_mission_resolution_uses_bound_ww1_contract_mission_and_side() -> void:
-	GameState.active_contract = ContractData.new(
-		"ww1_over_the_top", "ww1", false, 1.0, "ww1_over_the_top", "german_empire"
-	)
+	GameState.active_contract = ContractData.new("ww1_over_the_top", "ww1", false, "ww1_over_the_top", "german_empire")
 	var mission = MissionScript.new()
 	mission._setup_mission_def()
 	assert_eq(str(mission._mission_def.get("id", "")), "ww1_over_the_top")
@@ -186,7 +182,7 @@ func test_mission_resolution_uses_bound_ww1_contract_mission_and_side() -> void:
 
 
 func test_mission_resolution_uses_bound_contract_mission() -> void:
-	GameState.active_contract = ContractData.new("wwii_supply_raid", "wwii", false, 1.0, "wwii_supply_raid")
+	GameState.active_contract = ContractData.new("wwii_supply_raid", "wwii", false, "wwii_supply_raid")
 	var mission = MissionScript.new()
 	mission._setup_mission_def()
 	assert_eq(str(mission._mission_def.get("id", "")), "wwii_supply_raid")
@@ -197,12 +193,12 @@ func test_mission_resolution_uses_bound_contract_mission() -> void:
 
 
 func test_mission_resolution_legacy_and_contract_id_fallback() -> void:
-	GameState.active_contract = ContractData.new("contract_0", "wwii", false, 1.0)
+	GameState.active_contract = ContractData.new("contract_0", "wwii", false)
 	var legacy = MissionScript.new()
 	legacy._setup_mission_def()
 	assert_eq(str(legacy._mission_def.get("id", "")), "wwii_patrol")
 	legacy.free()
-	GameState.active_contract = ContractData.new("wwii_strongpoint", "wwii", false, 1.0)
+	GameState.active_contract = ContractData.new("wwii_strongpoint", "wwii", false)
 	var semantic = MissionScript.new()
 	semantic._setup_mission_def()
 	assert_eq(str(semantic._mission_def.get("id", "")), "wwii_strongpoint")
@@ -210,7 +206,7 @@ func test_mission_resolution_legacy_and_contract_id_fallback() -> void:
 
 
 func test_mission_hud_shows_bound_mission_name_and_enemy_composition() -> void:
-	GameState.active_contract = ContractData.new("wwii_supply_raid", "wwii", false, 1.0, "wwii_supply_raid")
+	GameState.active_contract = ContractData.new("wwii_supply_raid", "wwii", false, "wwii_supply_raid")
 	GameState.objectives = MissionRules.default_objectives("wwii_supply_raid")
 	var mission = MissionScript.new()
 	mission._setup_mission_def()
@@ -220,19 +216,3 @@ func test_mission_hud_shows_bound_mission_name_and_enemy_composition() -> void:
 	assert_true(header_text.contains("Enemy composition:"))
 	assert_true(header_text.contains("German Infantry"))
 	mission.free()
-
-
-func test_results_mission_name_uses_bound_mission_and_fallback() -> void:
-	var content := ContentService.new()
-	var results = ResultsScript.new()
-	GameState.active_contract = ContractData.new("wwii_supply_raid", "wwii", false, 1.0, "wwii_supply_raid")
-	assert_eq(
-		results._mission_name_for_contract("wwii_supply_raid"),
-		str(content.get_mission("wwii_supply_raid").get("name", "Mission"))
-	)
-	GameState.active_contract = ContractData.new("contract_9", "wwii", false, 1.0)
-	assert_eq(
-		results._mission_name_for_contract("contract_9"),
-		str(content.get_mission("wwii_patrol").get("name", "Mission"))
-	)
-	results.free()

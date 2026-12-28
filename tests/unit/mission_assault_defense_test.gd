@@ -28,7 +28,7 @@ func _cleanup_files() -> void:
 
 func _save_gamestate() -> Dictionary:
 	return {
-		"roster": GameState.roster,
+		"profile": GameState.profile.duplicate(true),
 		"objectives": GameState.objectives,
 		"active_contract": GameState.active_contract,
 		"selected_merc_uuid": GameState.selected_merc_uuid,
@@ -36,15 +36,14 @@ func _save_gamestate() -> Dictionary:
 		"last_result": GameState.last_result,
 		"last_reward_summary": GameState.last_reward_summary,
 		"mission_reward_claimed": GameState.mission_reward_claimed,
-		"player_xp": GameState.player_xp,
-		"player_level": GameState.player_level,
-		"profile": GameState.profile,
 		"save_service": GameState.save_service,
 	}
 
 
 func _restore_gamestate(saved: Dictionary) -> void:
-	GameState.roster = saved["roster"]
+	GameState.save_service = saved["save_service"]
+	GameState.profile = saved["profile"]
+	GameState.call("_hydrate_from_profile")
 	GameState.objectives = saved["objectives"]
 	GameState.active_contract = saved["active_contract"]
 	GameState.selected_merc_uuid = saved["selected_merc_uuid"]
@@ -52,10 +51,6 @@ func _restore_gamestate(saved: Dictionary) -> void:
 	GameState.last_result = saved["last_result"]
 	GameState.last_reward_summary = saved["last_reward_summary"]
 	GameState.mission_reward_claimed = saved["mission_reward_claimed"]
-	GameState.player_xp = saved["player_xp"]
-	GameState.player_level = saved["player_level"]
-	GameState.profile = saved["profile"]
-	GameState.save_service = saved["save_service"]
 	_cleanup_files()
 
 
@@ -63,16 +58,16 @@ func _setup_mission(mission_id: String = "wwii_patrol") -> Dictionary:
 	_cleanup_files()
 	var saved := _save_gamestate()
 	GameState.save_service = SaveServiceScript.new(SAVE_PATH, JOURNAL_PATH)
-	var merc := MercenaryData.new("test_merc", "vanguard", "common", 1)
-	merc.max_health = 100
-	merc.health = 100
-	merc.state = "active"
-	var roster: Array[MercenaryData] = [merc]
-	GameState.roster = roster
+	GameState.new_profile(false)
+	var merc := GameState.get_active_merc()
 	GameState.selected_merc_uuid = merc.merc_uuid
+	GameState.deployed_merc_uuid = merc.merc_uuid
+	GameState.mission_hp = 100
+	GameState.mission_max_hp = 100
+	GameState.mission_dead = false
 	var content := ContentService.new()
 	var mission_def := content.get_mission(mission_id)
-	var contract := ContractDataScript.new(mission_id, "wwii", false, 1.0, mission_id)
+	var contract := ContractDataScript.new(mission_id, "wwii", false, mission_id)
 	GameState.active_contract = contract
 	var template: Array = mission_def.get("objective_template", [])
 	var descriptions: Array = mission_def.get("objective_descriptions", [])
@@ -86,10 +81,8 @@ func _setup_mission(mission_id: String = "wwii_patrol") -> Dictionary:
 	GameState.mission_started = true
 	GameState.last_result = ""
 	GameState.last_reward_summary = {}
+	GameState.last_mission_plan = {}
 	GameState.mission_reward_claimed = false
-	GameState.player_xp = 0
-	GameState.player_level = 1
-	GameState.profile = {}
 	var mission: Variant = MissionScript.new()
 	mission._mission_def = mission_def
 	mission._ensure_layout()
@@ -282,11 +275,14 @@ func test_capture_gate_blocks_until_final_garrison_cleared_then_immediate_extrac
 	assert_true(GameState.can_extract())
 	var result := GameState.extract_all(mission._earned_defense_bonus())
 	assert_eq(result, "completed")
-	assert_eq(merc.xp, 120, "immediate extraction pays base mission XP only")
-	assert_eq(GameState.player_xp, 60)
 	var summary: Dictionary = GameState.last_reward_summary
-	assert_in_delta(float(summary.get("bonus_xp_percent", 0.0)), 0.0001, 0.0001)
-	assert_false(bool(summary.get("defense_bonus_applied", true)))
+	assert_eq(str(summary.get("status", "")), "extracted")
+	assert_eq(int(summary.get("fee", 0)), 120, "immediate extraction pays base fee only")
+	assert_eq(int(summary.get("optional_bonus", 0)), 0)
+	assert_eq(int(summary.get("payout", 0)), 120)
+	assert_eq(int(summary.get("ledger_delta", 0)), 120)
+	assert_false(summary.has("bonus_xp_percent"))
+	assert_eq(int((GameState.get_merc_dict(merc.merc_uuid).get("record", {}) as Dictionary).get("extracted", 0)), 1)
 	_teardown(pair)
 
 
@@ -467,18 +463,16 @@ func test_accept_defense_waves_escalate_repel_and_apply_bonus_once() -> void:
 	assert_true(GameState.can_extract())
 	var result := GameState.extract_all(mission._earned_defense_bonus())
 	assert_eq(result, "completed")
-	assert_eq(merc.xp, 150, "defended extraction should grant +25% mission XP (floor 120 * 1.25)")
-	assert_eq(GameState.player_xp, 75, "defense bonus should also apply to player XP")
 	var summary: Dictionary = GameState.last_reward_summary
-	assert_in_delta(float(summary.get("bonus_xp_percent", 0.0)), 0.25, 0.0001)
-	assert_true(bool(summary.get("defense_bonus_applied", false)))
-	assert_eq(int(summary.get("total_merc_xp", 0)), 150)
-	assert_eq(int(summary.get("total_player_xp", 0)), 75)
-	var xp_after := merc.xp
-	var player_xp_after := GameState.player_xp
+	assert_eq(str(summary.get("status", "")), "extracted")
+	assert_eq(int(summary.get("payout", 0)), 120)
+	assert_eq(int(summary.get("optional_bonus", 0)), 0)
+	assert_false(summary.has("bonus_xp_percent"))
+	assert_false(summary.has("total_merc_xp"))
+	assert_eq(int((GameState.get_merc_dict(merc.merc_uuid).get("record", {}) as Dictionary).get("extracted", 0)), 1)
+	var funds_after := GameState.company_funds()
 	assert_eq(GameState.extract_all(mission._earned_defense_bonus()), "completed")
-	assert_eq(merc.xp, xp_after)
-	assert_eq(GameState.player_xp, player_xp_after)
+	assert_eq(GameState.company_funds(), funds_after, "settlement is idempotent")
 	assert_eq(mission._defense_wave_index, 2)
 	assert_false(mission._begin_defense(), "defense cannot be restarted after being repelled")
 	_teardown(pair)
@@ -497,11 +491,10 @@ func test_early_extract_after_accepting_defense_forfeits_bonus() -> void:
 	assert_true(GameState.can_extract())
 	var result := GameState.extract_all(mission._earned_defense_bonus())
 	assert_eq(result, "completed")
-	assert_eq(merc.xp, 120, "leaving during the defense gives base reward only")
-	assert_eq(GameState.player_xp, 60)
 	var summary: Dictionary = GameState.last_reward_summary
-	assert_false(bool(summary.get("defense_bonus_applied", true)))
-	assert_in_delta(float(summary.get("bonus_xp_percent", 0.0)), 0.0, 0.0001)
+	assert_eq(int(summary.get("payout", 0)), 120)
+	assert_eq(int(summary.get("optional_bonus", 0)), 0)
+	assert_false(summary.has("bonus_xp_percent"))
 	_teardown(pair)
 
 
@@ -695,7 +688,7 @@ func test_hud_defense_guidance_states_and_results_bonus_label() -> void:
 	mission._refresh_hud()
 	assert_eq(mission._hud.objective_heading.text, "EXTRACT")
 	assert_true(mission._hud.objective_detail.text.contains("OPTIONAL DEFENSE"))
-	assert_true(mission._hud_prompt.text.contains("Hold to defend position (+25% XP bonus"), "captured position should offer the hold-to-defend prompt")
+	assert_true(mission._hud_prompt.text.contains("Hold to defend position (optional)"), "captured position should offer the hold-to-defend prompt")
 	assert_eq(mission._hud.prompt_key_label.text, "E")
 	mission._hud.apply_prompt(MissionHudScript.format_prompt({
 		"defense_phase": "active",
@@ -714,7 +707,7 @@ func test_hud_defense_guidance_states_and_results_bonus_label() -> void:
 	_teardown(pair)
 
 
-func test_results_summary_shows_defense_bonus_truthfully() -> void:
+func test_results_summary_shows_ledger_and_kit_truthfully() -> void:
 	var pair := _setup_mission("wwii_patrol")
 	var mission: Variant = pair["mission"]
 	_capture_key_objective(mission)
@@ -729,12 +722,14 @@ func test_results_summary_shows_defense_bonus_truthfully() -> void:
 	_complete_extract_objective(mission)
 	var result := GameState.extract_all(mission._earned_defense_bonus())
 	assert_eq(result, "completed")
-	var results = preload("res://game/src/ui/results.gd").new()
-	results._reward_summary_label = Label.new()
-	results._player_progress_label = Label.new()
-	results._unlocked_specs_label = Label.new()
-	results._refresh_reward_labels(result, GameState.last_reward_summary)
-	assert_true(results._reward_summary_label.text.contains("DEF +25%"))
-	assert_true(results._reward_summary_label.text.contains("XP / SURVIVOR"))
+	var results: Control = (load("res://game/src/ui/results.tscn") as PackedScene).instantiate() as Control
+	results.call("_ready")
+	var ledger := results.find_child("LedgerBreakdown", true, false) as Label
+	assert_true(ledger.text.contains("Contract fee  +£120"))
+	assert_true(ledger.text.contains("Ledger £120"))
+	assert_true((results.find_child("DeployedStatus", true, false) as Label).text.contains("EXTRACTED ALIVE"))
+	assert_true((results.find_child("DeployedKit", true, false) as Label).text.contains("KIT RETURNED"))
+	var all_text := ledger.text + " " + (results.find_child("ResultSummary", true, false) as Label).text
+	assert_false(all_text.to_upper().contains(" XP"))
 	results.free()
 	_teardown(pair)

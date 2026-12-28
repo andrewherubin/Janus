@@ -122,7 +122,7 @@ func _on_mission_started(contract_id: String) -> void:
 	# ensure game state is started for mission scene flow
 	if GameState.active_contract == null:
 		var mission_id := contract_id if contract_id.begins_with("ww1_") else "ww1_over_the_top"
-		GameState.active_contract = ContractData.new(contract_id, "ww1", false, 1.0, mission_id, ContentService.DEFAULT_PLAYER_SIDE)
+		GameState.active_contract = ContractData.new(contract_id, "ww1", false, mission_id, ContentService.DEFAULT_PLAYER_SIDE)
 	if not GameState.mission_started:
 		GameState.start_mission(GameState.active_contract)
 

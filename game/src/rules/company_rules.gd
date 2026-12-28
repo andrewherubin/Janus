@@ -822,3 +822,329 @@ static func to_v4_profile(company: Dictionary, active_era_id: String = "") -> Di
 		"company": company_out,
 		"eras": eras,
 	}
+
+const VALIDATION_TOP_FIELDS: Array[String] = ["version", "schema", "active_era_id", "company", "eras"]
+const VALIDATION_COMPANY_FIELDS: Array[String] = [
+	"id", "seed", "ledger", "cycle", "contracts_settled", "fees_earned",
+	"pension_total_paid", "roster", "intake", "notice", "hall_of_fame",
+	"veterans", "memorial", "legacy", "journal", "discovery", "settings", "onboarding",
+]
+const VALIDATION_ERA_FIELDS: Array[String] = [
+	"completions", "discovery", "unlocks", "onboarding_seen", "contracts_completed",
+]
+const VALIDATION_SNAPSHOT_FIELDS: Array[String] = [
+	"retired_era_id", "retired_side", "retired_cycle", "mode", "pension_paid",
+	"legend_tier_at_retirement", "contracts_served",
+]
+const VALIDATION_HALL_FIELDS: Array[String] = [
+	"retired_era_id", "retired_side", "retired_cycle", "mode", "pension_paid",
+	"legend_tier_at_retirement", "contracts_served", "hall_id", "keepsake",
+]
+const VALIDATION_MEMORIAL_FIELDS: Array[String] = [
+	"killed_contract_id", "killed_mission_id", "killed_era_id", "killed_side",
+	"killed_hard", "contracts_served", "legend_elect", "legend_tier_at_death",
+	"kit_lost", "killed_cycle",
+]
+const VALIDATION_FORBIDDEN_KEYS: Array[String] = [
+	"rarity", "level", "xp", "specializations", "unlocked_specializations",
+	"class_type", "role", "player_xp", "player_level", "equipment", "locker",
+	"storage", "shop", "callsign", "max_health", "health", "bleed_timer", "state",
+	"class_capacity", "item_id", "item_ids", "items", "slot", "slots", "primary",
+	"sidearm", "gear", "era_pref", "deployment_journal", "difficulty_hidden",
+	"reward_hidden", "reward_multiplier",
+]
+const VALIDATION_FIXTURE_IDS: Array[String] = ["oak_cabinet", "regimental_silver", "trench_map_table"]
+const VALIDATION_TRAIT_IDS: Array[String] = [
+	"steady_nerves", "keen_eye", "strong_back", "quick_hands", "iron_gut",
+	"field_wise", "gentle_hands", "stretcher_bearer", "swift_step",
+	"short_sighted", "hard_of_hearing", "game_leg", "by_the_book", "green",
+	"shaky_hands", "loud_footed",
+]
+const VALIDATION_PATTERNS: Array[String] = [
+	"line", "marksman", "heavy", "skirmisher", "sapper", "signaller", "medic",
+	"shield_anchor", "reach", "duelist",
+]
+
+
+static func _val_fail(message: String) -> String:
+	return message
+
+
+static func _val_has_forbidden(value: Variant, path: String = "$") -> String:
+	if typeof(value) == TYPE_DICTIONARY:
+		for key in (value as Dictionary).keys():
+			var key_text := str(key)
+			if VALIDATION_FORBIDDEN_KEYS.has(key_text):
+				return "%s forbidden key: %s" % [path, key_text]
+			var nested := _val_has_forbidden((value as Dictionary)[key], "%s.%s" % [path, key_text])
+			if nested != "":
+				return nested
+	elif typeof(value) == TYPE_ARRAY:
+		for i in range((value as Array).size()):
+			var nested := _val_has_forbidden((value as Array)[i], "%s[%d]" % [path, i])
+			if nested != "":
+				return nested
+	return ""
+
+
+static func _val_exact_keys(mapping: Dictionary, allowed: Array, required: Array, label: String) -> String:
+	for key in mapping.keys():
+		if not allowed.has(str(key)):
+			return "%s contains unknown field: %s" % [label, str(key)]
+	for key in required:
+		if not mapping.has(key):
+			return "%s missing field: %s" % [label, str(key)]
+	return ""
+
+
+static func _val_is_int(value: Variant) -> bool:
+	if typeof(value) == TYPE_INT:
+		return true
+	if typeof(value) == TYPE_FLOAT:
+		var f := float(value)
+		return is_finite(f) and f == floor(f)
+	return false
+
+
+static func _val_int(mapping: Dictionary, key: String, label: String, minimum: int = 0) -> String:
+	var value: Variant = mapping.get(key, null)
+	if not _val_is_int(value) or int(value) < minimum:
+		return "%s.%s must be an integer >= %d" % [label, key, minimum]
+	return ""
+
+
+static func _val_str(mapping: Dictionary, key: String, label: String) -> String:
+	var value: Variant = mapping.get(key, null)
+	if typeof(value) != TYPE_STRING or str(value).strip_edges().is_empty():
+		return "%s.%s must be a non-empty string" % [label, key]
+	return ""
+
+
+static func _val_person(person: Variant, label: String) -> String:
+	var error := MercenaryData.v4_validation_error(person, RecruitmentRules.traits_catalog(), {})
+	if not error.is_empty():
+		return "%s: %s" % [label, error]
+	return ""
+
+
+static func _val_snapshot(record: Variant, label: String, extras: Array, require_all: Array, mode: String = "") -> String:
+	if typeof(record) != TYPE_DICTIONARY:
+		return "%s must be an object" % label
+	var mapping: Dictionary = record as Dictionary
+	var allowed: Array = []
+	allowed.append_array(MercenaryData.V4_PERSON_FIELDS)
+	allowed.append_array(extras)
+	var error := _val_exact_keys(mapping, allowed, MercenaryData.V4_PERSON_FIELDS, label)
+	if error != "":
+		return error
+	var person_subset: Dictionary = {}
+	for field in MercenaryData.V4_PERSON_FIELDS:
+		if mapping.has(field):
+			person_subset[field] = mapping[field]
+	var person_error := _val_person(person_subset, label)
+	if person_error != "":
+		return person_error
+	for key in require_all:
+		if not mapping.has(key):
+			return "%s missing field: %s" % [label, key]
+	if mode != "" and str(mapping.get("mode", "")) != mode:
+		return "%s mode must be %s" % [label, mode]
+	for key in ["retired_era_id", "retired_side"]:
+		if mapping.has(key) and (typeof(mapping[key]) != TYPE_STRING or str(mapping[key]).strip_edges().is_empty()):
+			return "%s.%s must be a string" % [label, key]
+	for key in ["retired_cycle", "pension_paid", "contracts_served", "killed_cycle"]:
+		if mapping.has(key) and (not _val_is_int(mapping[key]) or int(mapping[key]) < 0):
+			return "%s.%s must be a non-negative integer" % [label, key]
+	for key in ["killed_hard", "legend_elect", "kit_lost"]:
+		if mapping.has(key) and typeof(mapping[key]) != TYPE_BOOL:
+			return "%s.%s must be a bool" % [label, key]
+	for key in ["hall_id", "keepsake", "legend_tier_at_retirement", "legend_tier_at_death",
+			"mode", "killed_contract_id", "killed_mission_id", "killed_era_id", "killed_side"]:
+		if mapping.has(key) and (typeof(mapping[key]) != TYPE_STRING or str(mapping[key]).strip_edges().is_empty()):
+			return "%s.%s must be a non-empty string" % [label, key]
+	return ""
+
+
+static func validate_company_profile(data: Variant) -> String:
+	if typeof(data) != TYPE_DICTIONARY:
+		return "company save must be an object"
+	var root: Dictionary = data as Dictionary
+	var forbidden := _val_has_forbidden(root)
+	if forbidden != "":
+		return forbidden
+	var error := _val_exact_keys(root, VALIDATION_TOP_FIELDS, VALIDATION_TOP_FIELDS, "company save")
+	if error != "":
+		return error
+	if not _val_is_int(root.get("version", null)) or int(root["version"]) != 4:
+		return "company save version must be 4"
+	if str(root.get("schema", "")) != "janus-company-v1":
+		return "company save schema must be janus-company-v1"
+	error = _val_str(root, "active_era_id", "company save")
+	if error != "":
+		return error
+	if typeof(root.get("company")) != TYPE_DICTIONARY:
+		return "company must be an object"
+	var company: Dictionary = root["company"] as Dictionary
+	error = _val_exact_keys(company, VALIDATION_COMPANY_FIELDS, VALIDATION_COMPANY_FIELDS, "company")
+	if error != "":
+		return error
+	error = _val_str(company, "id", "company")
+	if error != "":
+		return error
+	error = _val_int(company, "seed", "company")
+	if error != "":
+		return error
+	if typeof(company.get("ledger")) != TYPE_DICTIONARY:
+		return "company.ledger must be an object"
+	var ledger: Dictionary = company["ledger"] as Dictionary
+	error = _val_exact_keys(ledger, ["funds", "entries"], ["funds", "entries"], "company.ledger")
+	if error != "":
+		return error
+	error = _val_int(ledger, "funds", "company.ledger")
+	if error != "":
+		return error
+	if typeof(ledger.get("entries")) != TYPE_ARRAY:
+		return "company.ledger.entries must be a list"
+	for entry in (ledger["entries"] as Array):
+		if typeof(entry) != TYPE_DICTIONARY:
+			return "company.ledger.entries must be objects"
+	for key in ["cycle", "contracts_settled", "fees_earned", "pension_total_paid"]:
+		error = _val_int(company, key, "company")
+		if error != "":
+			return error
+	if typeof(company.get("roster")) != TYPE_ARRAY:
+		return "company.roster must be a list"
+	var roster: Array = company["roster"] as Array
+	if roster.size() > 3:
+		return "company.roster must have at most 3 mercenaries"
+	var seen_uuids: Array = []
+	for i in range(roster.size()):
+		var person_error := _val_person(roster[i], "company.roster[%d]" % i)
+		if person_error != "":
+			return person_error
+		var person_uuid := str((roster[i] as Dictionary)["uuid"])
+		if seen_uuids.has(person_uuid):
+			return "duplicate mercenary uuid %s" % person_uuid
+		seen_uuids.append(person_uuid)
+	if typeof(company.get("intake")) != TYPE_DICTIONARY:
+		return "company.intake must be an object"
+	var intake: Dictionary = company["intake"] as Dictionary
+	error = _val_exact_keys(intake, ["cycle", "nonce", "era_id", "candidates"], ["cycle", "nonce", "era_id", "candidates"], "company.intake")
+	if error != "":
+		return error
+	error = _val_int(intake, "cycle", "company.intake")
+	if error != "":
+		return error
+	error = _val_int(intake, "nonce", "company.intake")
+	if error != "":
+		return error
+	error = _val_str(intake, "era_id", "company.intake")
+	if error != "":
+		return error
+	if typeof(intake.get("candidates")) != TYPE_ARRAY:
+		return "company.intake.candidates must be a list"
+	for i in range((intake["candidates"] as Array).size()):
+		var person_error := _val_person((intake["candidates"] as Array)[i], "company.intake.candidates[%d]" % i)
+		if person_error != "":
+			return person_error
+	if typeof(company.get("notice")) != TYPE_DICTIONARY:
+		return "company.notice must be an object"
+	var notice: Dictionary = company["notice"] as Dictionary
+	error = _val_exact_keys(notice, ["cycle", "used", "tier", "cost", "pattern_choice", "candidates"], ["cycle", "used", "tier", "cost", "pattern_choice", "candidates"], "company.notice")
+	if error != "":
+		return error
+	error = _val_int(notice, "cycle", "company.notice")
+	if error != "":
+		return error
+	if typeof(notice.get("used")) != TYPE_BOOL:
+		return "company.notice.used must be a bool"
+	if notice.get("tier", null) != null:
+		error = _val_str(notice, "tier", "company.notice")
+		if error != "":
+			return error
+		if not MercenaryData.V4_RECRUIT_TIERS.has(str(notice["tier"])):
+			return "company.notice.tier unknown"
+	error = _val_int(notice, "cost", "company.notice")
+	if error != "":
+		return error
+	if notice.get("pattern_choice", null) != null:
+		error = _val_str(notice, "pattern_choice", "company.notice")
+		if error != "":
+			return error
+		if not VALIDATION_PATTERNS.has(str(notice["pattern_choice"])):
+			return "company.notice.pattern_choice unknown"
+	if typeof(notice.get("candidates")) != TYPE_ARRAY:
+		return "company.notice.candidates must be a list"
+	for i in range((notice["candidates"] as Array).size()):
+		var person_error := _val_person((notice["candidates"] as Array)[i], "company.notice.candidates[%d]" % i)
+		if person_error != "":
+			return person_error
+	for list_spec in [
+		["hall_of_fame", MercenaryData.V4_PERSON_FIELDS + VALIDATION_HALL_FIELDS, VALIDATION_HALL_FIELDS, "legend"],
+		["veterans", MercenaryData.V4_PERSON_FIELDS + VALIDATION_SNAPSHOT_FIELDS, VALIDATION_SNAPSHOT_FIELDS, "veteran"],
+		["memorial", MercenaryData.V4_PERSON_FIELDS + VALIDATION_MEMORIAL_FIELDS, VALIDATION_MEMORIAL_FIELDS, ""],
+	]:
+		var list_key := str(list_spec[0])
+		if typeof(company.get(list_key)) != TYPE_ARRAY:
+			return "company.%s must be a list" % list_key
+		var entries: Array = company[list_key] as Array
+		for i in range(entries.size()):
+			var extras: Array = list_spec[1]
+			var base_extras: Array = []
+			for extra_key in extras:
+				if not MercenaryData.V4_PERSON_FIELDS.has(str(extra_key)):
+					base_extras.append(extra_key)
+			var snap_error := _val_snapshot(entries[i], "company.%s[%d]" % [list_key, i], base_extras, base_extras, str(list_spec[3]))
+			if snap_error != "":
+				return snap_error
+	if typeof(company.get("legacy")) != TYPE_DICTIONARY:
+		return "company.legacy must be an object"
+	var legacy: Dictionary = company["legacy"] as Dictionary
+	error = _val_exact_keys(legacy, ["fixtures", "benevolent_fund"], ["fixtures", "benevolent_fund"], "company.legacy")
+	if error != "":
+		return error
+	if typeof(legacy.get("fixtures")) != TYPE_ARRAY:
+		return "company.legacy.fixtures must be a list"
+	var seen_fixtures: Array = []
+	for fixture in (legacy["fixtures"] as Array):
+		if typeof(fixture) != TYPE_STRING or not VALIDATION_FIXTURE_IDS.has(str(fixture)):
+			return "company.legacy.fixtures unknown fixture"
+		if seen_fixtures.has(str(fixture)):
+			return "company.legacy.fixtures duplicate"
+		seen_fixtures.append(str(fixture))
+	error = _val_int(legacy, "benevolent_fund", "company.legacy")
+	if error != "":
+		return error
+	for section_key in ["journal", "discovery"]:
+		if typeof(company.get(section_key)) != TYPE_DICTIONARY:
+			return "company.%s must be an object" % section_key
+		var section: Dictionary = company[section_key] as Dictionary
+		error = _val_exact_keys(section, ["entries"], ["entries"], "company.%s" % section_key)
+		if error != "":
+			return error
+		if typeof(section.get("entries")) != TYPE_ARRAY:
+			return "company.%s.entries must be a list" % section_key
+	for mapping_key in ["settings", "onboarding"]:
+		if typeof(company.get(mapping_key)) != TYPE_DICTIONARY:
+			return "company.%s must be an object" % mapping_key
+	if typeof(root.get("eras")) != TYPE_DICTIONARY:
+		return "company save eras must be an object"
+	var eras: Dictionary = root["eras"] as Dictionary
+	if not eras.has(str(root["active_era_id"])):
+		return "active_era_id missing from eras buckets"
+	for era_key in eras.keys():
+		if typeof(eras[era_key]) != TYPE_DICTIONARY:
+			return "eras.%s must be an object" % str(era_key)
+		var bucket: Dictionary = eras[era_key] as Dictionary
+		error = _val_exact_keys(bucket, VALIDATION_ERA_FIELDS, VALIDATION_ERA_FIELDS, "eras.%s" % str(era_key))
+		if error != "":
+			return error
+		for map_key in ["completions", "discovery", "unlocks"]:
+			if typeof(bucket.get(map_key)) != TYPE_DICTIONARY:
+				return "eras.%s.%s must be an object" % [str(era_key), map_key]
+		if typeof(bucket.get("onboarding_seen")) != TYPE_BOOL:
+			return "eras.%s.onboarding_seen must be a bool" % str(era_key)
+		error = _val_int(bucket, "contracts_completed", "eras.%s" % str(era_key))
+		if error != "":
+			return error
+	return ""

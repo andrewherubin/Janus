@@ -180,7 +180,7 @@ func configure(
 	var shown_merc := _merc if (not compact_bay and not open_slot) else null
 	var accent := UITheme.COLOR_BRASS_PALE
 	if _merc != null:
-		accent = IdentityRules.class_accent(_merc.class_type)
+		accent = IdentityRules.side_accent(_player_side if _player_side != "" else EraContext.default_side())
 	elif p_role == "open" or p_open_slot:
 		accent = UITheme.COLOR_BORDER_STRONG
 	UITheme.set_chip_text(_bay_chip, "%02d" % (p_slot_index + 1))
@@ -212,7 +212,7 @@ func configure(
 		_name_label.text = shown_merc.display_name()
 		_name_label.add_theme_color_override("font_color", UITheme.accessibility_text_color(UITheme.COLOR_GOLD_BRIGHT if p_selected else UITheme.COLOR_TEXT))
 		_role_label.visible = true
-		_role_label.text = p_role_text if p_role_text != "" else IdentityRules.role_title(shown_merc.class_type)
+		_role_label.text = p_role_text if p_role_text != "" else _default_role_text(shown_merc)
 		_role_label.add_theme_color_override("font_color", UITheme.accessibility_text_color(accent))
 		_meta_label.visible = true
 		_meta_label.text = p_meta_text if p_meta_text != "" else _default_meta_text(shown_merc)
@@ -265,31 +265,44 @@ func configure(
 	_name_label.add_theme_font_size_override("font_size", 12 if compact_bay else 14)
 
 
+func _default_role_text(merc: MercenaryData) -> String:
+	if merc == null:
+		return ""
+	var tier_text := str(merc.recruit_tier).capitalize()
+	if merc.kit != null:
+		return "%s / %s" % [tier_text, str(merc.kit.pattern_id).replace("_", " ").capitalize()]
+	return tier_text
+
+
 func _default_meta_text(merc: MercenaryData) -> String:
-	return "LV %d · %s" % [merc.level, merc.rarity.capitalize()]
+	if merc == null:
+		return ""
+	if merc.wounded:
+		return "WOUNDED - 70 HP"
+	return "FIT - 100 HP"
 
 
 func _build_tooltip(merc: MercenaryData, name_text: String, role_text: String, is_open: bool) -> String:
 	if merc != null:
-		return "%s · %s" % [merc.display_name(), IdentityRules.role_title(merc.class_type)]
+		var role_line := role_text if role_text != "" else _default_role_text(merc)
+		return "%s - %s" % [merc.display_name(), role_line]
 	if is_open:
 		return "Open LAN slot"
 	if name_text != "":
-		return "%s%s" % [name_text, (" · " + role_text) if role_text != "" else ""]
+		return "%s%s" % [name_text, (" - " + role_text) if role_text != "" else ""]
 	return "Platform bay"
 
 
 func _merc_signature(merc: MercenaryData) -> String:
-	return "%s|%s|%s|%s|%s|%s|%s|%s|%s" % [
-		merc.merc_uuid,
-		merc.class_type,
-		merc.uniform_palette,
-		merc.helmet_variant,
-		merc.gear_variant,
-		merc.skin_tone,
-		merc.origin_era,
-		merc.origin,
-		_player_side,
+	var kit_text := str(merc.kit.pattern_id) + ":" + str(merc.kit.tier) + ":" + ",".join(merc.kit.mods) if merc.kit != null else ""
+	var look_text := ""
+	var origin_text := ""
+	if merc.look != null:
+		look_text = "%s|%s|%s|%s" % [merc.look.skin_tone, merc.look.age, merc.look.build, merc.look.facial_hair]
+	if merc.origin != null:
+		origin_text = "%s|%s" % [merc.origin.origin_id, merc.origin.era_id]
+	return "%s|%s|%s|%s|%s|%s" % [
+		merc.merc_uuid, kit_text, look_text, origin_text, str(merc.wounded), _player_side,
 	]
 
 
@@ -328,7 +341,7 @@ func set_selected(value: bool) -> void:
 	selected = value
 	var accent := UITheme.COLOR_BRASS_PALE
 	if _merc != null and not open_slot:
-		accent = IdentityRules.class_accent(_merc.class_type)
+		accent = IdentityRules.side_accent(_player_side if _player_side != "" else EraContext.default_side())
 	UITheme.style_card_button(self, selected, accent)
 
 

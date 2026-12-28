@@ -58,9 +58,9 @@ static func hint_for_state(context: Dictionary, seen: Dictionary, now: float = 0
 		return {}
 	if local_state == "downed":
 		var bleed := maxf(0.0, float(context.get("bleedout", 0.0)))
-		var downed_text := "DOWNED - wait for a Support teammate to revive you with E."
+		var downed_text := "DOWNED - wait for a teammate with first aid (aid 2+) to revive you with E."
 		if bleed > 0.0:
-			downed_text = "DOWNED - bleed-out in %ds. A Support teammate must revive you with E." % int(ceil(bleed))
+			downed_text = "DOWNED - bleed-out in %ds. A teammate with first aid (aid 2+) must revive you with E." % int(ceil(bleed))
 		return _accept("downed", downed_text, seen, now)
 
 	var revive_target := int(context.get("revive_target", -1))
@@ -68,7 +68,7 @@ static func hint_for_state(context: Dictionary, seen: Dictionary, now: float = 0
 		var revive_name := str(context.get("revive_name", "")).strip_edges()
 		var revive_text := "Teammate down - press E nearby to revive."
 		if revive_name != "":
-			revive_text = "Revive %s - press E nearby." % revive_name
+			revive_text = "Revive %s - hold E nearby (needs aid 2+)." % revive_name
 		var active_revive := _accept("revive_target", revive_text, seen, now)
 		if not active_revive.is_empty():
 			return active_revive
@@ -110,7 +110,7 @@ static func hint_for_state(context: Dictionary, seen: Dictionary, now: float = 0
 		var bonus := maxi(0, int(context.get("defense_bonus_percent", 0)))
 		var defense_hint := _accept(
 			"defense_offer",
-			"Position seized - hold E here to defend for +%d%% XP, or extract now." % bonus,
+			"Position seized - hold E here to defend, or extract now.",
 			seen,
 			now
 		)

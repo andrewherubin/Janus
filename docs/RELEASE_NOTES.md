@@ -7,23 +7,37 @@
 **See also:** `docs/KNOWN_ISSUES.md`, `docs/PLAYTEST.md`,
 `docs/RELEASE_CHECKLIST.md`, `docs/context/CURRENT_STATE.md`.
 
-**Current-tree note (2026-12-28):** active data/contracts/identity/save v3 and
-the Boot/Command Post/Orders/Kit/Results/Loading/Profile/Settings/onboarding UI
-are re-themed to the WW1 Somme/Ancre September 1916 pivot (British/German sides,
-trench-sector map, committed WW1 soldier/weapon previews, local save v3 hard
-reset). The compiled 256 m Juniper Trench pocket world backs the WW1 trench
-mission runtime, and the normal local **solo** flow now plays the WW1 trench
-mission end to end (Orders/contract -> Loading -> generic data-driven
-`mission_flow` host -> trench runtime -> objectives/XP/rewards/permadeath/
-journal/save -> Results, both missions and both sides; host pause/abort guard).
-Mission runtime/loading/result/side/copy/theme seams are data-driven from era
-profile + mission runtime data with a synthetic second-era fixture test; full
-multi-era UI tokenization/extra eras remain deferred. The temporary legacy
-WWII mission scene/world is no longer the default solo mission; it remains
-for the existing ENet LAN co-op path and legacy tests/probes until WW1 co-op
-replication lands (the historical feature list below describes the legacy
-prototype and its playtest build). Manual interactive/listening QA, external
-Gate review and Gates 1-5 sign-off remain pending.
+**Current-tree note (2026-12-28, branch `ww1/phase2-company-ui`, pending merge):** active
+data/contracts/identity/save v4 and the Boot/Command Post/3-tab company shell are on the
+WW1 Somme/Ancre September 1916 pivot (British/German sides, trench-sector map, committed
+WW1 Somme atmospheric UI, local schema 4 `janus-company-v1` hard reset below v4 clearing
+older saves/backups/journal with no migration). Phase 2 of the Mercenary & Section Work
+redesign is implemented and tested: v4 company state/save, transparent seeded orders,
+DEPLOY/SECTION/LAN shell (ink-on-paper operations map/order rows, typographic Muster,
+read-only kit preview/side toggle; typed Roster dossier/treatment/retirement modal, free
+draft + persisted tiered notices GBP 40/80/140, dark Hall plaque wall/Veterans/Roll of
+Honour/Legacy fixtures/fund), person-first Results debrief sheet, and removal of legacy
+levels/XP/specializations/classes/rarity/Armory/equip/refresh/lock-in paths. The UI was
+reworked from scratch as a visual-first full-bleed atmospheric WW1 Somme treatment
+(backdrops reuse the actual WW1PocketWorld mission terrain/trench kit/overcast sky
+rendered once at runtime into cached per-screen world plates from era-profile map
+metadata with light fog/haze/rain/vignette grading and neutral era-token fallback;
+aged parchment/map/ruled/board/plaque field sheets, serif display headings, ink buttons/
+stamps, responsive 1280x720 layouts) with no mercenary model cards or character previews
+on active screens (typographic dossiers/plaques only; legacy preview components remain
+unused). The compiled 256 m Juniper Trench pocket world backs the WW1 trench mission
+runtime, and the normal local **solo** flow plays the WW1 trench mission end to end
+(Deploy/contract -> Loading -> generic data-driven `mission_flow` host -> trench runtime ->
+v4 settlement/permadeath/journal/save -> Results, both missions and both sides). Mission
+runtime/loading/result/side/copy/theme seams are data-driven from era profile + mission
+runtime data with a synthetic second-era fixture test; full multi-era UI tokenization/extra
+eras remain deferred. Phase 3 (trench runtime Section Work/kit integration), Phase 4 (WW1
+ENet protocol v4 co-op replication/settlement/reconnect) and Phase 5 (tuning/manual QA/
+next-era/legacy cleanup) remain pending; Gates 1-5 are not signed off. The temporary legacy
+WWII mission scene/world is no longer the default solo mission; it remains only for the
+existing ENet LAN co-op path and legacy tests/probes until WW1 co-op replication lands
+(the historical feature list below describes the legacy prototype and its playtest build).
+Manual interactive/listening QA, external Gate review and Gates 1-5 sign-off remain pending.
 
 ### What this build includes
 

@@ -117,9 +117,12 @@ func get_progress_percent() -> int:
 
 func _build_ui() -> void:
 	UITheme.apply_theme(self)
-	UITheme.add_backdrop(self)
+	UITheme.add_backdrop(self, "loading")
 	var margin := UITheme.add_screen_margin(self)
-
+	margin.add_theme_constant_override("margin_left", 34)
+	margin.add_theme_constant_override("margin_right", 34)
+	margin.add_theme_constant_override("margin_top", 22)
+	margin.add_theme_constant_override("margin_bottom", 20)
 	var root := VBoxContainer.new()
 	root.name = "LoadingRoot"
 	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -129,27 +132,20 @@ func _build_ui() -> void:
 
 	var top_row := HBoxContainer.new()
 	top_row.name = "LoadingTopRow"
-	top_row.add_theme_constant_override("separation", 8)
+	top_row.add_theme_constant_override("separation", 9)
 	root.add_child(top_row)
-	var top_logo_frame := PanelContainer.new()
-	top_logo_frame.custom_minimum_size = Vector2(30.0, 30.0)
-	top_logo_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	top_logo_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var top_logo_style := UITheme.panel_box(Color(0.070, 0.085, 0.072, 0.96), UITheme.COLOR_BORDER, 1, 5, 2)
-	top_logo_frame.add_theme_stylebox_override("panel", top_logo_style)
-	top_row.add_child(top_logo_frame)
 	var logo_tex := load("res://game/assets/logo.svg")
 	if logo_tex is Texture2D:
 		var top_logo := TextureRect.new()
 		top_logo.texture = logo_tex as Texture2D
 		top_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		top_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		top_logo.custom_minimum_size = Vector2(24.0, 24.0)
+		top_logo.custom_minimum_size = Vector2(30.0, 30.0)
 		top_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		top_logo_frame.add_child(top_logo)
+		top_row.add_child(top_logo)
 	else:
-		top_logo_frame.add_child(UITheme.make_emblem(24.0, UITheme.COLOR_GOLD, 0.9))
-	_kicker_label = UITheme.make_label("JANUS COMPANY // DEPLOYMENT", UITheme.FONT_MICRO, UITheme.COLOR_BRASS_PALE, false)
+		top_row.add_child(UITheme.make_emblem(28.0, UITheme.COLOR_BRASS_GLOW, 0.9))
+	_kicker_label = UITheme.make_label("JANUS COMPANY // DEPLOYMENT", 10, Color(0.84, 0.80, 0.68, 0.92), false)
 	_kicker_label.name = "LoadingKicker"
 	_kicker_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_kicker_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -164,64 +160,89 @@ func _build_ui() -> void:
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(center)
-
 	var stack := VBoxContainer.new()
 	stack.name = "LoadingStack"
-	stack.custom_minimum_size = Vector2(620.0, 0.0)
-	stack.add_theme_constant_override("separation", 7)
+	stack.custom_minimum_size = Vector2(660.0, 0.0)
+	stack.add_theme_constant_override("separation", 8)
 	center.add_child(stack)
-	_emblem = UITheme.make_emblem(88.0, UITheme.COLOR_BRASS_PALE, 0.88)
+	_emblem = UITheme.make_emblem(76.0, UITheme.COLOR_BRASS_GLOW, 0.88)
 	_emblem.name = "LoadingEmblem"
 	_emblem.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	stack.add_child(_emblem)
-	var kicker := UITheme.make_label("DEPLOYING", UITheme.FONT_MICRO, UITheme.COLOR_BRASS_PALE, false)
+	var kicker := UITheme.make_label("DEPLOYING", 10, UITheme.COLOR_BRASS_PALE, false)
 	kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(kicker)
-	_mission_label = UITheme.make_label("Deployment", 28, UITheme.COLOR_GOLD, true)
+	_mission_label = UITheme.make_display_label("Deployment", 48, UITheme.COLOR_BONE, true)
 	_mission_label.name = "LoadingMissionLabel"
 	_mission_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_mission_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.55))
+	_mission_label.add_theme_constant_override("shadow_offset_x", 2)
+	_mission_label.add_theme_constant_override("shadow_offset_y", 2)
 	stack.add_child(_mission_label)
-	_meta_label = UITheme.make_label("", UITheme.FONT_SMALL, UITheme.COLOR_MUTED, true)
+	_meta_label = UITheme.make_label("", 13, Color(0.82, 0.83, 0.77, 0.86), true)
 	_meta_label.name = "LoadingMetaLabel"
 	_meta_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(_meta_label)
+	var stack_air := Control.new()
+	stack_air.custom_minimum_size = Vector2(0.0, 12.0)
+	stack.add_child(stack_air)
 
-	_loading_panel = UITheme.make_panel("inset", 12)
+	_loading_panel = PanelContainer.new()
 	_loading_panel.name = "LoadingPanel"
+	var clear_box := StyleBoxFlat.new()
+	clear_box.bg_color = Color(0.035, 0.045, 0.038, 0.44)
+	clear_box.border_width_top = 1
+	clear_box.border_width_bottom = 1
+	clear_box.border_color = Color(0.74, 0.63, 0.40, 0.36)
+	clear_box.content_margin_left = 16.0
+	clear_box.content_margin_right = 16.0
+	clear_box.content_margin_top = 12.0
+	clear_box.content_margin_bottom = 12.0
+	_loading_panel.add_theme_stylebox_override("panel", clear_box)
 	stack.add_child(_loading_panel)
 	var progress_col := VBoxContainer.new()
-	progress_col.add_theme_constant_override("separation", 6)
+	progress_col.add_theme_constant_override("separation", 7)
 	_loading_panel.add_child(progress_col)
 	var status_row := HBoxContainer.new()
 	status_row.add_theme_constant_override("separation", 8)
 	progress_col.add_child(status_row)
-	_status_label = UITheme.make_label("Preparing deployment...", UITheme.FONT_SMALL, UITheme.COLOR_TEXT, true)
+	_status_label = UITheme.make_label("Preparing deployment...", 12, UITheme.COLOR_BONE, true)
 	_status_label.name = "LoadingStatusLabel"
 	_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	status_row.add_child(_status_label)
-	_percent_label = UITheme.make_label("0%", UITheme.FONT_SMALL, UITheme.COLOR_GOLD, false)
+	_percent_label = UITheme.make_label("0%", 12, UITheme.COLOR_BRASS_GLOW, false)
 	_percent_label.name = "LoadingPercentLabel"
 	_percent_label.custom_minimum_size = Vector2(44.0, 0.0)
 	_percent_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	status_row.add_child(_percent_label)
-	_progress_bar = UITheme.make_progress_bar(0.0, 100.0, UITheme.COLOR_GOLD, 14.0)
+	_progress_bar = UITheme.make_progress_bar(0.0, 100.0, UITheme.COLOR_BRASS_GLOW, 8.0)
 	_progress_bar.name = "LoadingProgressBar"
 	_progress_bar.show_percentage = false
+	var bar_bg := StyleBoxFlat.new()
+	bar_bg.bg_color = Color(0.0, 0.0, 0.0, 0.42)
+	bar_bg.border_color = Color(0.74, 0.63, 0.40, 0.28)
+	bar_bg.set_border_width_all(1)
+	bar_bg.set_corner_radius_all(0)
+	var bar_fill := StyleBoxFlat.new()
+	bar_fill.bg_color = UITheme.COLOR_BRASS_GLOW
+	bar_fill.set_corner_radius_all(0)
+	_progress_bar.add_theme_stylebox_override("background", bar_bg)
+	_progress_bar.add_theme_stylebox_override("fill", bar_fill)
 	progress_col.add_child(_progress_bar)
 
-	_failure_panel = UITheme.make_panel("rail", 10)
+	_failure_panel = UITheme.make_field_sheet("board", 14)
 	_failure_panel.name = "LoadingFailurePanel"
 	_failure_panel.visible = false
 	stack.add_child(_failure_panel)
 	var failure_col := VBoxContainer.new()
-	failure_col.add_theme_constant_override("separation", 7)
+	failure_col.add_theme_constant_override("separation", 8)
 	_failure_panel.add_child(failure_col)
-	_failure_label = UITheme.make_label("", UITheme.FONT_SMALL, UITheme.COLOR_DANGER, true)
+	_failure_label = UITheme.make_label("", 13, UITheme.COLOR_EMBER, true)
 	_failure_label.name = "LoadingFailureLabel"
 	failure_col.add_child(_failure_label)
 	var failure_actions := HBoxContainer.new()
 	failure_actions.name = "LoadingFailureActions"
-	failure_actions.add_theme_constant_override("separation", 7)
+	failure_actions.add_theme_constant_override("separation", 8)
 	failure_col.add_child(failure_actions)
 	_retry_btn = UITheme.make_button("RETRY", "secondary", Vector2(0.0, 36.0))
 	_retry_btn.name = "LoadingRetryButton"
@@ -239,12 +260,12 @@ func _build_ui() -> void:
 	var footer := HBoxContainer.new()
 	footer.name = "LoadingFooterGlyphs"
 	footer.alignment = BoxContainer.ALIGNMENT_CENTER
-	footer.add_theme_constant_override("separation", 12)
+	footer.add_theme_constant_override("separation", 14)
 	root.add_child(footer)
-	var shield_glyph := UITheme.make_glyph("shield", 15.0, UITheme.COLOR_DIM, 0.75)
+	var shield_glyph := UITheme.make_glyph("shield", 14.0, Color(0.72, 0.74, 0.68, 0.62), 0.9)
 	shield_glyph.tooltip_text = "Local save"
 	footer.add_child(shield_glyph)
-	var skull_glyph := UITheme.make_glyph("skull", 15.0, UITheme.COLOR_DIM, 0.75)
+	var skull_glyph := UITheme.make_glyph("skull", 14.0, Color(0.72, 0.74, 0.68, 0.62), 0.9)
 	skull_glyph.tooltip_text = "Permadeath"
 	footer.add_child(skull_glyph)
 

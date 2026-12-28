@@ -9,13 +9,12 @@ const MissionScript = preload("res://game/src/ui/mission.gd")
 const WEAPON_IDS := ["rifle_m24", "pistol_1911", "shotgun_12ga", "mg_browning", "rifle_30cal"]
 
 
-func _make_merc(palette: String = "khaki", skin: String = "tan", gear: String = "ammo_bandolier", helmet: String = "netted", cls: String = "marksman") -> MercenaryData:
-	var merc := MercenaryData.new("vm-merc-%s-%s-%s-%s-%s" % [palette, skin, gear, helmet, cls], cls, "uncommon", 2)
+func _make_merc(skin: String = "tan", pattern: String = "marksman", tier: String = "issue") -> MercenaryData:
+	var merc := MercenaryData.new("merc-vm-%s-%s-%s" % [skin, pattern, tier])
 	merc.name = "Test Operative"
-	merc.uniform_palette = palette
-	merc.skin_tone = skin
-	merc.gear_variant = gear
-	merc.helmet_variant = helmet
+	merc.origin = MercenaryData.Origin.new("ww1", "scottish_highlander", "Scottish Highlander", "Raised in the glens.")
+	merc.look = MercenaryData.Look.new(skin, "seasoned", "lean", "clean")
+	merc.kit = MercenaryData.KitRecipe.new(pattern, tier, [], 0)
 	return merc
 
 
@@ -153,8 +152,8 @@ func test_rigged_arms_are_character_glb_skinned_geometry_with_pbr_maps() -> void
 
 
 func test_merc_palette_skin_glove_helmet_and_gear_drive_arm_material() -> void:
-	var merc_a := _make_merc("khaki", "tan", "ammo_bandolier", "netted", "marksman")
-	var merc_b := _make_merc("slate", "umber", "medic_satchel", "field_cap", "support")
+	var merc_a := _make_merc("tan", "marksman", "issue")
+	var merc_b := _make_merc("umber", "medic", "signature")
 	var host := Node3D.new()
 	var rig_a := ViewmodelRig.new()
 	var rig_b := ViewmodelRig.new()
@@ -176,19 +175,17 @@ func test_merc_palette_skin_glove_helmet_and_gear_drive_arm_material() -> void:
 		assert_eq(mat_a.get_shader_parameter("appearance_bias"), CharacterAssetLibrary.first_person_arm_tint(merc_a))
 		assert_in_delta(float(mat_a.get_shader_parameter("wetness")), 0.35, 0.0001)
 		assert_in_delta(float(mat_b.get_shader_parameter("wetness")), 0.0, 0.0001)
-		assert_ne(mat_a.get_shader_parameter("palette_tint"), mat_b.get_shader_parameter("palette_tint"), "uniform palette should drive sleeve color")
+		assert_eq(mat_a.get_shader_parameter("palette_tint"), mat_b.get_shader_parameter("palette_tint"), "uniform palette stays side-driven")
 		assert_ne(mat_a.get_shader_parameter("skin_tint"), mat_b.get_shader_parameter("skin_tint"), "skin tone should drive hand/forearm tone")
-		assert_ne(mat_a.get_shader_parameter("glove_tint"), mat_b.get_shader_parameter("glove_tint"), "gear/class kit should drive glove/leather tone")
-		assert_ne(mat_a.get_shader_parameter("appearance_bias"), mat_b.get_shader_parameter("appearance_bias"), "combined appearance tint should reflect customization")
-	# Individual appearance fields must independently change the combined/blended tint.
-	var palette_changed := _make_merc("slate", "tan", "ammo_bandolier", "netted", "marksman")
-	assert_ne(CharacterAssetLibrary.first_person_palette_tint(palette_changed), CharacterAssetLibrary.first_person_palette_tint(merc_a))
-	var skin_changed := _make_merc("khaki", "deep", "ammo_bandolier", "netted", "marksman")
+		assert_ne(mat_a.get_shader_parameter("glove_tint"), mat_b.get_shader_parameter("glove_tint"), "kit pattern should drive glove/leather tone")
+		assert_ne(mat_a.get_shader_parameter("appearance_bias"), mat_b.get_shader_parameter("appearance_bias"), "combined appearance tint should reflect look and kit")
+	# Talk/pattern/tier fields independently change the blended tint.
+	var skin_changed := _make_merc("deep", "marksman", "issue")
 	assert_ne(CharacterAssetLibrary.first_person_skin_tint(skin_changed), CharacterAssetLibrary.first_person_skin_tint(merc_a))
-	var gear_changed := _make_merc("khaki", "tan", "binoculars", "netted", "marksman")
+	var gear_changed := _make_merc("tan", "medic", "issue")
 	assert_ne(CharacterAssetLibrary.first_person_glove_tint(gear_changed), CharacterAssetLibrary.first_person_glove_tint(merc_a))
-	var helmet_changed := _make_merc("khaki", "tan", "ammo_bandolier", "field_cap", "marksman")
-	assert_ne(CharacterAssetLibrary.first_person_arm_tint(helmet_changed), CharacterAssetLibrary.first_person_arm_tint(merc_a))
+	var tier_changed := _make_merc("tan", "marksman", "signature")
+	assert_ne(CharacterAssetLibrary.first_person_arm_tint(tier_changed), CharacterAssetLibrary.first_person_arm_tint(merc_a))
 	for color_value in [
 		CharacterAssetLibrary.first_person_palette_tint(merc_a),
 		CharacterAssetLibrary.first_person_skin_tint(merc_a),

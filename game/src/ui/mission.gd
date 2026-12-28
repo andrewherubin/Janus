@@ -361,8 +361,8 @@ var _ambient_events_fired := 0
 func _ready() -> void:
 	_rng.randomize()
 	if not GameState.mission_started or GameState.objectives.is_empty():
-		GameState.ensure_roster()
-		GameState.start_mission(ContractData.new("debug_contract", "wwii", false, 1.0))
+		GameState.ensure_starter_roster()
+		GameState.start_mission(ContractData.new("debug_contract", "ww1", false, "ww1_over_the_top", "british_commonwealth"))
 	_setup_mission_def()
 	_setup_weapon()
 	_apply_runtime_settings()
@@ -8308,7 +8308,7 @@ func _mercenary_for_peer(peer_id: int) -> MercenaryData:
 	if not GameState.roster.is_empty():
 		var idx := absi(peer_id) % GameState.roster.size()
 		var candidate: MercenaryData = GameState.roster[idx]
-		if candidate != null and candidate.state != "dead":
+		if candidate != null:
 			return candidate
 	return active
 
@@ -8322,8 +8322,7 @@ func _build_player_visual(parent: Node3D, body_col: Color, merc: MercenaryData =
 	var gun: Node3D = null
 	var gun_id := "rifle_m24"
 	if merc != null:
-		var class_weapon := _content.get_weapon_for_class(merc.class_type)
-		gun_id = str(class_weapon.get("id", "rifle_m24"))
+		gun_id = _weapon_id_for_merc(merc)
 	var soldier := _build_character_visual(mesh, "ally", gun_id, false, Vector3.ONE, 0.0, merc)
 	var model_root: Node3D = null
 	var model_torso: Node3D = null
@@ -8346,10 +8345,15 @@ func _build_player_visual(parent: Node3D, body_col: Color, merc: MercenaryData =
 		var helmet_col := Color(0.28, 0.33, 0.24, 1.0)
 		var leg_col := Color(0.26, 0.28, 0.24, 1.0)
 		if merc != null:
-			uniform.albedo_color = IdentityRules.uniform_color(merc.uniform_palette)
-			skin_col = IdentityRules.skin_color(merc.skin_tone)
-			helmet_col = IdentityRules.helmet_color(merc.helmet_variant, merc.uniform_palette)
-			leg_col = IdentityRules.uniform_dark_color(merc.uniform_palette)
+			var legacy_side := EraContext.default_side(GameState.active_era_id())
+			if GameState.active_contract != null:
+				legacy_side = str(GameState.active_contract.player_side)
+			var legacy_palette := IdentityRules.side_palette(legacy_side)
+			var legacy_tier := str(merc.kit.tier) if merc.kit != null else "issue"
+			uniform.albedo_color = IdentityRules.uniform_color(legacy_palette)
+			skin_col = IdentityRules.skin_color(merc.look.skin_tone if merc.look != null else "tan")
+			helmet_col = IdentityRules.helmet_color(IdentityRules.helmet_variant_for_side(legacy_side, legacy_tier), legacy_palette)
+			leg_col = IdentityRules.uniform_dark_color(legacy_palette)
 		var torso := MeshInstance3D.new()
 		var tmesh := BoxMesh.new()
 		tmesh.size = Vector3(0.45, 0.65, 0.25)
@@ -8495,8 +8499,8 @@ func _build_players() -> void:
 		var pname := "P%d" % peer_id
 		if SessionNet != null and SessionNet.players.has(peer_id):
 			pname = str(SessionNet.players[peer_id].get("name", pname))
-		if merc != null and not merc.callsign.is_empty():
-			pname = "%s / %s" % [pname, merc.callsign]
+		if merc != null and not merc.nickname.is_empty():
+			pname = "%s / %s" % [pname, merc.nickname]
 		name_label.text = pname
 		name_label.position = Vector3(0, 1.2, 0)
 		name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -8507,8 +8511,8 @@ func _build_players() -> void:
 		_player_state_by_peer[peer_id] = "alive"
 		_player_bleedout_by_peer[peer_id] = 0.0
 		if is_local and merc != null:
-			_player_class_by_peer[peer_id] = str(merc.class_type)
-			_player_max_hp_by_peer[peer_id] = maxi(1, int(merc.max_health))
+			_player_class_by_peer[peer_id] = _merc_role_key(merc)
+			_player_max_hp_by_peer[peer_id] = maxi(1, GameState.mission_max_hp)
 		if is_local:
 			_player = player
 			_player_shape = body
@@ -9298,11 +9302,12 @@ func _build_briefing_overlay() -> void:
 		lines.append("Local defenders across the objective chain: %d" % local_defenders)
 	if _defense_configured():
 		lines.append(
-			"Optional: after the final objective, extract immediately or hold the captured position to repel %d counterattack waves for +%d%% XP."
-			% [_defense_waves_list().size(), int(round(_defense_bonus_config() * 100.0))]
+			"Optional: after the final objective, extract immediately or hold the captured position to repel %d counterattack waves."
+			% [_defense_waves_list().size()]
 		)
 	if active_merc != null:
-		lines.append("Mercenary: %s | %s" % [active_merc.display_name(), IdentityRules.role_title(active_merc.class_type)])
+		var brief_person := GameState.get_merc_dict(active_merc.merc_uuid)
+		lines.append("Mercenary: %s | %s" % [active_merc.display_name(), CompanyDisplay.signature_label(brief_person)])
 	lines.append("Weapon: %s (%s)" % [_weapon_name, _weapon_id])
 	lines.append("")
 	lines.append("Objectives:")
@@ -9423,7 +9428,7 @@ func _open_pause_menu() -> void:
 
 	var abort := UITheme.make_button("Abort Mission", "danger", Vector2(0, 40))
 	abort.name = "AbortMissionButton"
-	abort.tooltip_text = "Abort the mission: no XP or rewards. Survivors return to the roster; fallen mercenaries stay lost."
+	abort.tooltip_text = "Abort the mission: no fee or rewards. The deployed mercenary returns to the roster; fallen mercenaries stay lost."
 	abort.pressed.connect(func():
 		_close_pause_menu(false)
 		_request_abort()
@@ -9431,7 +9436,7 @@ func _open_pause_menu() -> void:
 	vbox.add_child(abort)
 
 	var note := UITheme.make_label(
-		"Abort: no XP or rewards. Survivors return to the roster; fallen mercenaries stay lost.",
+		"Abort: no fee or rewards. The deployed mercenary returns to the roster; fallen mercenaries stay lost.",
 		UITheme.FONT_MICRO,
 		UITheme.COLOR_DIM,
 		true
@@ -10000,8 +10005,7 @@ func _sync_defense_phase_from_objectives() -> void:
 	if _defense_phase == "available" and not _defense_offer_notified:
 		_defense_offer_notified = true
 		_notify_feedback(
-			"Key position seized: extract now, or hold E at the position to defend for +%d%% XP."
-			% _defense_bonus_percent_int(),
+			"Key position seized: extract now, or hold E at the position to defend.",
 			MissionHudScript.COLOR_OLIVE
 		)
 
@@ -10010,7 +10014,7 @@ func _defense_hud_hint() -> String:
 	if not _defense_initialized:
 		return ""
 	if _defense_phase == "available":
-		return "OPTIONAL DEFENSE: hold E at captured position (+%d%% XP)" % _defense_bonus_percent_int()
+		return "OPTIONAL DEFENSE: hold E at captured position"
 	if _defense_phase == "active":
 		return "DEFENDING WAVE %d/%d - %d HOSTILES" % [
 			_defense_wave_index + 1,
@@ -10018,7 +10022,7 @@ func _defense_hud_hint() -> String:
 			_defense_wave_alive(),
 		]
 	if _defense_phase == "repelled":
-		return "POSITION HELD - DEFENSE BONUS +%d%% XP" % _defense_bonus_percent_int()
+		return "POSITION HELD - DEFENSE BONUS SECURED"
 	return ""
 
 
@@ -10187,11 +10191,8 @@ func _update_defense(delta: float) -> void:
 	_defense_bonus_earned = true
 	_defense_wave_enemies.clear()
 	_defense_wave_delay = 0.0
-	_notify_feedback(
-		"Position held! Defense bonus earned (+%d%% mission XP)." % _defense_bonus_percent_int(),
-		MissionHudScript.COLOR_OLIVE
-	)
-	_show_banner("POSITION HELD  |  +%d%% XP BONUS" % _defense_bonus_percent_int(), MissionHudScript.COLOR_OLIVE)
+	_notify_feedback("Position held! Defense bonus secured.", MissionHudScript.COLOR_OLIVE)
+	_show_banner("POSITION HELD  |  DEFENSE BONUS", MissionHudScript.COLOR_OLIVE)
 	_play_audio("extraction_chime")
 	_radio_message("Position held. Bonus secured. Proceed to exfil.", MissionHudScript.COLOR_OLIVE)
 	_update_mission_audio(0.0)
@@ -10261,8 +10262,8 @@ func _apply_defense_state(payload: Dictionary) -> void:
 		_notify_feedback("Counterattack wave %d/%d incoming: %d hostiles!" % [wave_num, wave_total, hostiles], MissionHudScript.COLOR_RUST)
 		_show_banner("COUNTERATTACK %d/%d" % [wave_num, wave_total], MissionHudScript.COLOR_RUST)
 	if _defense_phase == "repelled" and not was_repelled:
-		_notify_feedback("Position held! Defense bonus earned (+%d%% mission XP)." % _defense_bonus_percent_int(), MissionHudScript.COLOR_OLIVE)
-		_show_banner("POSITION HELD  |  +%d%% XP BONUS" % _defense_bonus_percent_int(), MissionHudScript.COLOR_OLIVE)
+		_notify_feedback("Position held! Defense bonus secured.", MissionHudScript.COLOR_OLIVE)
+		_show_banner("POSITION HELD  |  DEFENSE BONUS", MissionHudScript.COLOR_OLIVE)
 	_sync_enemy_squads_from_fields()
 
 
@@ -11543,13 +11544,12 @@ func _apply_player_damage(damage: int) -> bool:
 	if GameState.roster.is_empty():
 		return false
 	var merc: MercenaryData = GameState.get_active_merc()
-	if merc == null or merc.state == "dead":
+	if merc == null or GameState.mission_dead:
 		return false
-	merc.health = maxi(0, merc.health - damage)
+	GameState.apply_deployed_damage(damage)
 	_damage_flash = 1.0
 	_player_hit_invuln = PLAYER_HIT_INVULN
-	if merc.health <= 0:
-		merc.state = "dead"
+	if GameState.mission_hp <= 0:
 		_request_fail()
 	return true
 
@@ -11689,10 +11689,9 @@ func _request_fail() -> void:
 func _failure_cause() -> String:
 	if _is_net_mode() and _all_players_down_or_dead():
 		return "squad_wiped"
-	for merc in GameState.roster:
-		if merc.state != "dead":
-			return "active_merc_killed"
-	return "all_dead"
+	if GameState.roster.size() > 1:
+		return "active_merc_killed"
+	return "all_dead" if GameState.roster.is_empty() else "active_merc_killed"
 
 
 @rpc("any_peer", "reliable")
@@ -11776,7 +11775,7 @@ func _mission_setting() -> String:
 
 
 func _apply_runtime_settings() -> void:
-	var settings: Dictionary = AudioRules.normalize_settings(GameState.profile.get("settings", {}))
+	var settings: Dictionary = GameState.runtime_settings()
 	var sens := float(settings.get("mouse_sensitivity", 1.0))
 	_mouse_sensitivity = 0.002 * clampf(sens, AudioRules.SENS_MIN, AudioRules.SENS_MAX)
 	_invert_y = bool(settings.get("invert_y", false))
@@ -12143,8 +12142,9 @@ func _add_fallback_view_arms() -> void:
 	_viewmodel_fallback_arms.name = "FallbackViewArms"
 	_weapon_holder.add_child(_viewmodel_fallback_arms)
 	var merc: MercenaryData = GameState.get_active_merc()
-	var sleeve_tint := IdentityRules.uniform_color(merc.uniform_palette) if merc != null else Color(0.30, 0.32, 0.23, 1.0)
-	var glove_tint := IdentityRules.skin_color(merc.skin_tone) if merc != null else Color(0.42, 0.34, 0.26, 1.0)
+	var arm_side := EraContext.default_side(GameState.active_era_id())
+	var sleeve_tint := IdentityRules.uniform_color(IdentityRules.side_palette(arm_side)) if merc != null else Color(0.30, 0.32, 0.23, 1.0)
+	var glove_tint := IdentityRules.skin_color(merc.look.skin_tone if merc != null and merc.look != null else "tan") if merc != null else Color(0.42, 0.34, 0.26, 1.0)
 	var sleeve_mat := CharacterMaterialLibrary.build_material("sleeve_ally", sleeve_tint, _weather_wetness())
 	var glove_mat := CharacterMaterialLibrary.build_material("glove", glove_tint, _weather_wetness())
 	var grip := ViewmodelRig.grip_config(_weapon_id)
@@ -12214,15 +12214,21 @@ func _apply_appearance_material_overrides(mi: MeshInstance3D, merc: MercenaryDat
 func _appearance_tint_for_material(mat_name: String, merc: MercenaryData) -> Variant:
 	if merc == null:
 		return null
+	var legacy_side := EraContext.default_side(GameState.active_era_id())
+	if GameState.active_contract != null:
+		legacy_side = str(GameState.active_contract.player_side)
+	var legacy_palette := IdentityRules.side_palette(legacy_side)
+	var legacy_tier := str(merc.kit.tier) if merc.kit != null else "issue"
+	var legacy_helmet := IdentityRules.helmet_variant_for_side(legacy_side, legacy_tier)
 	match mat_name:
 		"uniform_ally", "sleeve_ally":
-			return IdentityRules.uniform_color(merc.uniform_palette)
+			return IdentityRules.uniform_color(legacy_palette)
 		"uniform_ally_dark":
-			return IdentityRules.uniform_dark_color(merc.uniform_palette)
+			return IdentityRules.uniform_dark_color(legacy_palette)
 		"skin", "skin_dark":
-			return IdentityRules.skin_color(merc.skin_tone)
+			return IdentityRules.skin_color(merc.look.skin_tone if merc.look != null else "tan")
 		"helmet_ally":
-			return IdentityRules.helmet_color(merc.helmet_variant, merc.uniform_palette)
+			return IdentityRules.helmet_color(legacy_helmet, legacy_palette)
 		_:
 			return null
 
@@ -12290,9 +12296,14 @@ func _add_style_cylinder(parent: Node3D, radius: float, height: float, pos: Vect
 
 
 func _add_helmet_style_attachments(parent: Node3D, merc: MercenaryData) -> void:
-	match merc.helmet_variant:
+	var legacy_side := EraContext.default_side(GameState.active_era_id())
+	if GameState.active_contract != null:
+		legacy_side = str(GameState.active_contract.player_side)
+	var legacy_palette := IdentityRules.side_palette(legacy_side)
+	var helmet_variant := IdentityRules.helmet_variant_for_side(legacy_side, str(merc.kit.tier) if merc.kit != null else "issue")
+	match helmet_variant:
 		"netted", "brodie_netted", "stahlhelm_netted":
-			var netted_group := _style_group(parent, "Helmet_%s" % _helmet_style_variant_name(merc.helmet_variant))
+			var netted_group := _style_group(parent, "Helmet_%s" % _helmet_style_variant_name(helmet_variant))
 			var band := TorusMesh.new()
 			band.inner_radius = 0.165
 			band.outer_radius = 0.198
@@ -12304,18 +12315,18 @@ func _add_helmet_style_attachments(parent: Node3D, merc: MercenaryData) -> void:
 			_add_style_box(netted_group, Vector3(0.04, 0.07, 0.04), Vector3(-0.18, 0.69, -0.03), Color(0.10, 0.11, 0.08, 1.0))
 		"field_cap":
 			var cap_group := _style_group(parent, "Helmet_field_cap")
-			_add_style_cylinder(cap_group, 0.165, 0.09, Vector3(0.0, 0.80, 0.0), IdentityRules.uniform_dark_color(merc.uniform_palette))
-			_add_style_box(cap_group, Vector3(0.28, 0.028, 0.16), Vector3(0.0, 0.69, 0.19), IdentityRules.uniform_dark_color(merc.uniform_palette))
+			_add_style_cylinder(cap_group, 0.165, 0.09, Vector3(0.0, 0.80, 0.0), IdentityRules.uniform_dark_color(legacy_palette))
+			_add_style_box(cap_group, Vector3(0.28, 0.028, 0.16), Vector3(0.0, 0.69, 0.19), IdentityRules.uniform_dark_color(legacy_palette))
 			_add_style_box(cap_group, Vector3(0.04, 0.04, 0.02), Vector3(0.0, 0.79, 0.16), Color(0.78, 0.62, 0.24, 1.0))
 		"brodie":
 			var brodie_group := _style_group(parent, "Helmet_brodie")
-			_add_style_mesh(brodie_group, _bowl_mesh(0.19, 0.08), Vector3(0.0, 0.73, 0.0), IdentityRules.helmet_color("brodie", merc.uniform_palette))
-			_add_style_mesh(brodie_group, _bowl_mesh(0.23, 0.025), Vector3(0.0, 0.705, 0.0), IdentityRules.helmet_color("brodie", merc.uniform_palette).darkened(0.12))
+			_add_style_mesh(brodie_group, _bowl_mesh(0.19, 0.08), Vector3(0.0, 0.73, 0.0), IdentityRules.helmet_color("brodie", legacy_palette))
+			_add_style_mesh(brodie_group, _bowl_mesh(0.23, 0.025), Vector3(0.0, 0.705, 0.0), IdentityRules.helmet_color("brodie", legacy_palette).darkened(0.12))
 		"stahlhelm":
 			var stahl_group := _style_group(parent, "Helmet_stahlhelm")
-			_add_style_mesh(stahl_group, _bowl_mesh(0.19, 0.12), Vector3(0.0, 0.73, 0.0), IdentityRules.helmet_color("stahlhelm", merc.uniform_palette))
-			_add_style_box(stahl_group, Vector3(0.36, 0.035, 0.05), Vector3(0.0, 0.70, 0.17), IdentityRules.helmet_color("stahlhelm", merc.uniform_palette).darkened(0.12))
-			_add_style_box(stahl_group, Vector3(0.05, 0.025, 0.22), Vector3(0.0, 0.78, 0.05), IdentityRules.helmet_color("stahlhelm", merc.uniform_palette).lightened(0.05))
+			_add_style_mesh(stahl_group, _bowl_mesh(0.19, 0.12), Vector3(0.0, 0.73, 0.0), IdentityRules.helmet_color("stahlhelm", legacy_palette))
+			_add_style_box(stahl_group, Vector3(0.36, 0.035, 0.05), Vector3(0.0, 0.70, 0.17), IdentityRules.helmet_color("stahlhelm", legacy_palette).darkened(0.12))
+			_add_style_box(stahl_group, Vector3(0.05, 0.025, 0.22), Vector3(0.0, 0.78, 0.05), IdentityRules.helmet_color("stahlhelm", legacy_palette).lightened(0.05))
 		_:
 			var standard_group := _style_group(parent, "Helmet_standard")
 			_add_style_box(standard_group, Vector3(0.045, 0.04, 0.03), Vector3(0.0, 0.705, 0.205), Color(0.30, 0.31, 0.27, 1.0))
@@ -12339,8 +12350,9 @@ func _bowl_mesh(radius: float, height: float) -> Mesh:
 
 
 func _add_gear_style_attachments(parent: Node3D, merc: MercenaryData) -> void:
-	var group := _style_group(parent, "Gear_%s" % merc.gear_variant)
-	match merc.gear_variant:
+	var gear_marker := IdentityRules.pattern_gear_marker(str(merc.kit.pattern_id) if merc.kit != null else "line")
+	var group := _style_group(parent, "Gear_%s" % gear_marker)
+	match gear_marker:
 		"ammo_bandolier":
 			_add_style_box(group, Vector3(0.055, 0.46, 0.03), Vector3(0.0, 0.25, 0.165), Color(0.29, 0.19, 0.10, 1.0), Vector3(0.0, 0.0, -32.0))
 			_add_style_box(group, Vector3(0.035, 0.06, 0.022), Vector3(-0.105, 0.36, 0.185), Color(0.78, 0.60, 0.22, 1.0), Vector3(0.0, 0.0, -32.0))
@@ -12386,20 +12398,24 @@ func _add_gear_style_attachments(parent: Node3D, merc: MercenaryData) -> void:
 
 
 func _add_class_style_attachments(parent: Node3D, merc: MercenaryData) -> void:
-	var accent := IdentityRules.class_accent(merc.class_type)
-	var group := _style_group(parent, "Class_%s" % merc.class_type)
-	match merc.class_type:
-		"vanguard":
-			_add_style_box(group, Vector3(0.17, 0.11, 0.25), Vector3(-0.24, 0.41, 0.0), IdentityRules.uniform_dark_color(merc.uniform_palette))
+	var side := EraContext.default_side(GameState.active_era_id())
+	if GameState.active_contract != null:
+		side = str(GameState.active_contract.player_side)
+	var accent := IdentityRules.side_accent(side)
+	var pattern_id := str(merc.kit.pattern_id) if merc != null and merc.kit != null else "line"
+	var group := _style_group(parent, "Pattern_%s" % pattern_id)
+	match pattern_id:
+		"line", "heavy", "shield_anchor":
+			_add_style_box(group, Vector3(0.17, 0.11, 0.25), Vector3(-0.24, 0.41, 0.0), IdentityRules.uniform_dark_color(IdentityRules.side_palette(side)))
 			_add_style_box(group, Vector3(0.10, 0.025, 0.15), Vector3(-0.25, 0.47, 0.02), accent)
-		"marksman":
+		"marksman", "skirmisher":
 			_add_style_box(group, Vector3(0.16, 0.045, 0.22), Vector3(0.03, 0.44, -0.14), Color(0.24, 0.28, 0.18, 1.0), Vector3(18.0, 0.0, 0.0))
 			_add_style_box(group, Vector3(0.10, 0.06, 0.14), Vector3(0.285, 0.22, 0.0), accent)
-		"support":
+		"medic", "signaller":
 			_add_style_box(group, Vector3(0.135, 0.065, 0.135), Vector3(-0.245, 0.22, 0.0), Color(0.86, 0.85, 0.79, 1.0))
 			_add_style_box(group, Vector3(0.075, 0.022, 0.015), Vector3(-0.245, 0.22, 0.085), Color(0.74, 0.14, 0.12, 1.0))
 			_add_style_box(group, Vector3(0.022, 0.075, 0.015), Vector3(-0.245, 0.22, 0.085), Color(0.74, 0.14, 0.12, 1.0))
-		"specialist":
+		"sapper", "duelist", "reach":
 			_add_style_box(group, Vector3(0.12, 0.055, 0.16), Vector3(0.02, 0.42, 0.12), accent)
 			_add_style_cylinder(group, 0.02, 0.30, Vector3(-0.22, 0.20, -0.12), Color(0.24, 0.24, 0.24, 1.0), Vector3(0.0, 0.0, 12.0))
 		_:
@@ -12656,15 +12672,14 @@ func _build_rigged_character_visual(parent: Node3D, style: String, gun_id: Strin
 
 
 func _setup_weapon() -> void:
-	GameState.ensure_roster()
+	GameState.ensure_starter_roster()
 	var merc: MercenaryData = GameState.get_active_merc()
-	var class_type := merc.class_type if merc != null else "vanguard"
-	var weapon_era := "wwii"
-	var weapon_side := ContentService.DEFAULT_PLAYER_SIDE
+	var weapon_era := GameState.active_era_id()
+	var weapon_side := EraContext.default_side(weapon_era)
 	if GameState.active_contract != null:
 		weapon_era = str(GameState.active_contract.era)
 		weapon_side = str(GameState.active_contract.player_side)
-	var weapon_dict := _content.get_weapon_for_class(class_type, weapon_side, weapon_era)
+	var weapon_dict := _weapon_dict_for_merc(merc, weapon_side, weapon_era)
 	_weapon_id = str(weapon_dict.get("id", "rifle_m24"))
 	_weapon_name = str(weapon_dict.get("name", "Weapon"))
 	_weapon_params = CombatBallistics.weapon_params(weapon_dict)
@@ -12740,12 +12755,12 @@ func _runtime_weapon_params() -> Dictionary:
 		if _weapon_modes_id != weapon_key or _weapon_fire_modes.is_empty():
 			var cached_dict := _content.get_weapon(weapon_key)
 			if cached_dict.is_empty():
-				cached_dict = _content.get_weapon_for_class("vanguard")
+				cached_dict = _weapon_dict_for_merc(GameState.get_active_merc())
 			_sync_fire_modes(cached_dict)
 		return _weapon_params
 	var weapon_dict := _content.get_weapon(_weapon_id)
 	if weapon_dict.is_empty():
-		weapon_dict = _content.get_weapon_for_class("vanguard")
+		weapon_dict = _weapon_dict_for_merc(GameState.get_active_merc())
 	_weapon_params = CombatBallistics.weapon_params(weapon_dict)
 	_sync_fire_modes(weapon_dict)
 	return _weapon_params
@@ -13619,11 +13634,10 @@ func _weapon_config_for_peer(shooter_peer: int) -> Dictionary:
 	if not _is_net_mode() or shooter_peer <= 0 or shooter_peer == _local_peer_id():
 		var local_dict := _content.get_weapon(_weapon_id)
 		if local_dict.is_empty():
-			local_dict = _content.get_weapon_for_class("vanguard")
+			local_dict = _weapon_dict_for_merc(GameState.get_active_merc())
 		return local_dict
 	var merc := _mercenary_for_peer(shooter_peer)
-	var class_type := merc.class_type if merc != null else "vanguard"
-	return _content.get_weapon_for_class(class_type)
+	return _weapon_dict_for_merc(merc)
 
 
 func _host_shot_path_clear(eye: Vector3, target: Vector3) -> bool:
@@ -13909,7 +13923,7 @@ func _enemy_by_index(enemy_index: int) -> Dictionary:
 func _current_weapon_damage() -> int:
 	var weapon_dict := _content.get_weapon(_weapon_id)
 	if weapon_dict.is_empty():
-		weapon_dict = _content.get_weapon_for_class("vanguard")
+		weapon_dict = _weapon_dict_for_merc(GameState.get_active_merc())
 	var weapon := WeaponData.from_config(weapon_dict)
 	return CombatRules.calculate_base_damage(weapon, _rng)
 
@@ -13977,7 +13991,13 @@ func _local_can_revive() -> bool:
 	if _is_local_player_dead():
 		return false
 	var merc := GameState.get_active_merc()
-	if merc == null or not CombatRules.can_revive(merc):
+	if merc == null:
+		return false
+	var snapshot := GameState.deploy_snapshot_for_contract(GameState.active_contract)
+	var snapshot_uuid := str(snapshot.get("merc_uuid", ""))
+	if snapshot_uuid != "" and snapshot_uuid != merc.merc_uuid:
+		snapshot = GameState.build_deploy_snapshot(GameState.active_contract, merc.merc_uuid)
+	if not CombatRules.can_revive_profile(snapshot):
 		return false
 	var vitals := _local_vitals()
 	return int(vitals.get("hp", 0)) > CombatRules.REVIVE_HEALTH_COST
@@ -14026,9 +14046,9 @@ func _send_merc_registration() -> void:
 	if not _is_net_mode() or multiplayer.is_server():
 		return
 	var merc := GameState.get_active_merc()
-	var class_type := str(merc.class_type) if merc != null else "vanguard"
-	var max_hp := maxi(1, int(merc.max_health)) if merc != null else 100
-	rpc_id(1, "_request_register_merc_rpc", class_type, max_hp)
+	var role_key := _merc_role_key(merc) if merc != null else "line"
+	var max_hp := maxi(1, GameState.mission_max_hp) if merc != null else 100
+	rpc_id(1, "_request_register_merc_rpc", role_key, max_hp)
 
 
 @rpc("any_peer", "reliable")
@@ -14048,7 +14068,7 @@ func _host_register_peer_merc(peer_id: int, class_type: String, max_health: int)
 		return false
 	if not _players_by_peer.has(peer_id) and not SessionNet.players.has(peer_id):
 		return false
-	if not RosterRules.CLASS_CAPACITY.has(class_type):
+	if not _valid_role_key(class_type):
 		return false
 	if max_health <= 0:
 		return false
@@ -14073,7 +14093,7 @@ func _peer_class_type(peer_id: int) -> String:
 	if peer_id == _local_peer_id():
 		var merc := GameState.get_active_merc()
 		if merc != null:
-			return str(merc.class_type)
+			return _merc_role_key(merc)
 	return ""
 
 
@@ -14083,7 +14103,7 @@ func _peer_max_hp(peer_id: int) -> int:
 	if peer_id == _local_peer_id():
 		var merc := GameState.get_active_merc()
 		if merc != null:
-			return maxi(1, int(merc.max_health))
+			return maxi(1, int(GameState.mission_max_hp))
 	return maxi(1, _default_player_hp())
 
 
@@ -14108,8 +14128,8 @@ func _host_validate_revive_request(reviver_peer_id: int, target_peer_id: int) ->
 	var target_node := target_value as Node3D
 	if not _player_state_by_peer.has(target_peer_id) or not _player_hp_by_peer.has(target_peer_id):
 		return {"ok": false, "error": "unknown_target"}
-	if not CombatRules.can_revive_class(_peer_class_type(reviver_peer_id)):
-		return {"ok": false, "error": "not_support"}
+	if not CombatRules.can_revive_key(_peer_class_type(reviver_peer_id)):
+		return {"ok": false, "error": "not_revive_capable"}
 	var reviver_state := str(_player_state_by_peer.get(reviver_peer_id, "alive"))
 	if reviver_state != "alive":
 		return {"ok": false, "error": "reviver_not_alive"}
@@ -14430,8 +14450,8 @@ func _ensure_net_player(peer_id: int) -> void:
 	var pname := "P%d" % peer_id
 	if SessionNet != null and SessionNet.players.has(peer_id):
 		pname = str(SessionNet.players[peer_id].get("name", pname))
-	if merc != null and not merc.callsign.is_empty():
-		pname = "%s / %s" % [pname, merc.callsign]
+	if merc != null and not merc.nickname.is_empty():
+		pname = "%s / %s" % [pname, merc.nickname]
 	name_label.text = pname
 	name_label.position = Vector3(0, 1.2, 0)
 	name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -14779,7 +14799,7 @@ func _apply_snapshot(
 func _default_player_hp() -> int:
 	var merc := GameState.get_active_merc()
 	if merc != null:
-		return maxi(1, int(merc.max_health))
+		return maxi(1, GameState.mission_max_hp)
 	return 100
 
 
@@ -15142,7 +15162,7 @@ func _local_vitals() -> Dictionary:
 	var active_merc := GameState.get_active_merc()
 	var max_hp := 100
 	if active_merc != null:
-		max_hp = maxi(1, int(active_merc.max_health))
+		max_hp = maxi(1, GameState.mission_max_hp)
 	var hp := max_hp
 	var state := "alive"
 	var bleed := 0.0
@@ -15151,8 +15171,8 @@ func _local_vitals() -> Dictionary:
 		state = str(_player_state_by_peer.get(local_pid, "alive"))
 		bleed = float(_player_bleedout_by_peer.get(local_pid, 0.0))
 	elif active_merc != null:
-		hp = int(active_merc.health)
-		if str(active_merc.state) == "dead":
+		hp = maxi(0, GameState.mission_hp)
+		if GameState.mission_dead:
 			state = "dead"
 	elif _player_hp_by_peer.has(local_pid):
 		hp = int(_player_hp_by_peer[local_pid])
@@ -15869,7 +15889,7 @@ func _setup_audio() -> void:
 
 
 func _subtitles_enabled() -> bool:
-	var settings := AudioRules.normalize_settings(GameState.profile.get("settings", {}))
+	var settings := GameState.runtime_settings()
 	return bool(settings.get("subtitles", true))
 
 
@@ -16613,3 +16633,50 @@ func _build_map_liveliness(_palette: Dictionary, layout: Dictionary) -> void:
 	_build_liveliness_patrols(resolved)
 	_build_liveliness_birds()
 	_liveliness_ready = true
+
+
+func _merc_role_key(merc: MercenaryData) -> String:
+	if merc == null:
+		return "line"
+	var key := str(merc.kit.pattern_id) if merc.kit != null else "line"
+	if merc.traits.has("stretcher_bearer"):
+		key += "+stretcher_bearer"
+	return key
+
+
+func _valid_role_key(key: String) -> bool:
+	var text_value := key.strip_edges()
+	if text_value == "":
+		return false
+	for part in text_value.split("+"):
+		if part == "stretcher_bearer":
+			continue
+		if KitRules.PATTERN_IDS.has(part):
+			continue
+		if part == "support" or part == "vanguard":
+			continue
+		return false
+	return true
+
+
+func _weapon_dict_for_merc(merc: MercenaryData, side: String = "", era: String = "") -> Dictionary:
+	var weapon_era := era
+	if weapon_era == "":
+		weapon_era = GameState.active_era_id()
+	var weapon_side := side
+	if weapon_side == "":
+		weapon_side = EraContext.default_side(weapon_era)
+	var merc_uuid := merc.merc_uuid if merc != null else GameState.selected_merc_uuid
+	var weapon := GameState.primary_weapon_dict_for_merc(merc_uuid, weapon_era, weapon_side)
+	if weapon.is_empty():
+		weapon = _content.get_weapon("rifle_m24" if weapon_era == "wwii" else "smle_no1_mk3")
+	return weapon
+
+
+func _weapon_id_for_merc(merc: MercenaryData) -> String:
+	var weapon_era := GameState.active_era_id()
+	var weapon_side := EraContext.default_side(weapon_era)
+	if GameState.active_contract != null:
+		weapon_era = str(GameState.active_contract.era)
+		weapon_side = str(GameState.active_contract.player_side)
+	return str(_weapon_dict_for_merc(merc, weapon_side, weapon_era).get("id", "smle_no1_mk3"))

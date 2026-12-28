@@ -62,30 +62,20 @@ func test_extraction_requires_all_objectives() -> void:
 	assert_true(MissionRules.attempt_extraction(objectives, "m1", true))
 
 
-func test_determine_end_state() -> void:
-	var a := MercenaryData.new("a")
-	a.state = "extracted"
-	var b := MercenaryData.new("b")
-	b.state = "extracted"
-	assert_eq(MissionRules.determine_end_state([a, b]), "completed")
-	b.state = "dead"
-	assert_eq(MissionRules.determine_end_state([a, b]), "partial")
-	a.state = "dead"
-	assert_eq(MissionRules.determine_end_state([a, b]), "all_dead")
-
-
-func test_contract_reward_multiplier() -> void:
-	assert_in_delta(ContractRules.reward_multiplier_for_level(1), 1.0, 0.001)
-	assert_in_delta(ContractRules.reward_multiplier_for_level(3), 1.2, 0.001)
-	assert_in_delta(ContractRules.reward_multiplier_for_level(99), 1.5, 0.001)
-
-
-func test_generate_offering_count_and_hidden() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	var options := ContractRules.generate_offering(2, rng, "wwii", -1)
+func test_generate_offering_transparent_terms_and_bounds() -> void:
+	var mission_ids := ["ww1_over_the_top", "ww1_stand_to"]
+	var sides := ["british_commonwealth", "german_empire"]
+	var options := ContractRules.generate_offering(7, "ww1", -1, mission_ids, sides)
 	assert_true(options.size() >= 2 and options.size() <= 3)
+	var seen_sides: Dictionary = {}
 	for opt in options:
-		assert_true(opt.difficulty_hidden)
-		assert_true(opt.reward_hidden)
-		assert_in_delta(opt.reward_multiplier, 1.1, 0.001)
+		assert_true(opt.fee() >= 120)
+		assert_eq(opt.optional_bonus, 30)
+		assert_eq(opt.risk, "hard" if opt.is_hard else "standard")
+		assert_false(opt.has_method("reveal"))
+		assert_true(mission_ids.has(opt.mission_id))
+		seen_sides[opt.player_side] = true
+	assert_eq(seen_sides.size(), 2, "offerings mix both era sides")
+	var fixed := ContractRules.generate_offering(7, "ww1", 2, mission_ids, sides)
+	assert_eq(fixed.size(), 2)
+	assert_ne(fixed[0].mission_id, fixed[1].mission_id)

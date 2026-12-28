@@ -93,22 +93,20 @@ func test_trench_sector_map_landmarks_front_lines_and_labels() -> void:
 			assert_false(str(raw).to_upper().contains(banned), "trench map label should not contain %s" % banned)
 
 
-func test_contract_reveal_labels_hide_risk_reward_and_side_until_revealed() -> void:
-	var contract := ContractData.new("ww1_over_the_top", "ww1", true, 1.3, "ww1_over_the_top", "german_empire")
-	assert_eq(ContractRules.risk_label(contract), "???")
-	assert_eq(ContractRules.reward_label(contract), "???")
-	assert_eq(ContractRules.side_label(contract), "GERMAN EMPIRE")
-	contract.reveal()
+func test_contract_labels_are_transparent_risk_fee_and_side() -> void:
+	var contract := ContractData.new("ww1_over_the_top", "ww1", true, "ww1_over_the_top", "german_empire")
 	assert_eq(ContractRules.risk_label(contract), "HARD")
-	assert_eq(ContractRules.reward_label(contract), "x1.30")
-	assert_eq(str(contract.reveal().get("player_side", "")), "german_empire")
-	var standard := ContractData.new("ww1_stand_to", "ww1", false, 1.0, "ww1_stand_to", "british_commonwealth")
-	assert_eq(ContractRules.risk_label(standard), "???")
-	standard.reveal()
+	assert_eq(ContractRules.fee_text(contract), "£180")
+	assert_true(ContractRules.optional_text(contract).contains("£30"))
+	assert_eq(ContractRules.side_label(contract), "GERMAN EMPIRE")
+	assert_eq(ContractRules.side_short_label(contract), "GERMAN")
+	assert_false(contract.has_method("reveal"))
+	var standard := ContractData.new("ww1_stand_to", "ww1", false, "ww1_stand_to", "british_commonwealth")
 	assert_eq(ContractRules.risk_label(standard), "STANDARD")
+	assert_eq(ContractRules.fee_text(standard), "£120")
 	assert_eq(ContractRules.side_label(standard), "BRITISH COMMONWEALTH")
-	assert_eq(ContractRules.risk_label(null), "???")
-	assert_eq(ContractRules.reward_label(null), "???")
+	assert_eq(ContractRules.risk_label(null), "STANDARD")
+	assert_eq(ContractRules.fee_text(null), "£0")
 	assert_eq(ContractRules.side_label(null), "UNKNOWN")
 
 
