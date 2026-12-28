@@ -16,6 +16,7 @@ import hashlib
 import json
 import math
 import os
+import struct
 import sys
 import time
 from typing import Dict, List, Optional, Sequence, Tuple
@@ -59,34 +60,55 @@ from common import (
 from garments import BuildContext, TunicParams, TunicSurface
 from materials import HavenTextures, ZoneMaterial
 
-GEN_VERSION = "ww1-char-lookdev-1.0"
+GEN_VERSION = "ww1-char-lookdev-1.1"
 
 FACTION_SPECS: Dict[str, dict] = {
     "british": {
         "slug": "british_rifleman",
         "title": "British 1916 rifleman (1902 Pattern Service Dress)",
-        "macros": {"gender": 0.0, "age": 0.52, "muscle": 0.60, "weight": 0.49, "height": 0.56, "proportions": 0.55, "african": 0.0, "asian": 0.0, "caucasian": 1.0},
+        "macros": {"gender": 0.0, "age": 0.60, "muscle": 0.63, "weight": 0.52, "height": 0.56, "proportions": 0.55, "african": 0.0, "asian": 0.0, "caucasian": 1.0},
         "skin_file": "middleage_caucasian_male.mhmat",
-        "skin_tint": "#b7a999",
+        "skin_tint": "#b2a595",
         "eye_file": "low-poly.mhclo",
         "brow_file": "eyebrow001.mhclo",
         "lash_file": "eyelashes01.mhclo",
         "hair_tint": "#3a2d21",
-        "skin_grime": 0.36,
-        "stubble": 0.34,
+        "skin_grime": 0.42,
+        "stubble": 0.40,
+        "face_targets": [
+            ("head-square", 0.55), ("chin-width-incr", 0.45), ("chin-prominent-incr", 0.25),
+            ("nose-hump-incr", 0.55), ("nose-scale-horiz-incr", 0.30), ("nose-width2-incr", 0.25),
+            ("l-cheek-bones-incr", 0.35), ("r-cheek-bones-incr", 0.35),
+            ("forehead-temple-incr", 0.30), ("r-eye-bag-incr", 0.30),
+            ("mouth-upperlip-volume-decr", 0.25),
+        ],
+        "face": {"lip_hex": "#7d564e", "cheek_red": 0.22, "eye_bag": 0.30, "moustache": 0.72, "scar": 0.75},
+        "brow_highlight": "#6d5842",
+        "lash_tint": "#211913",
     },
     "german": {
         "slug": "german_rifleman",
         "title": "German 1916 infantryman (M1910/15 feldgrau)",
-        "macros": {"gender": 0.0, "age": 0.56, "muscle": 0.64, "weight": 0.53, "height": 0.595, "proportions": 0.52, "african": 0.0, "asian": 0.0, "caucasian": 1.0},
-        "skin_file": "young_caucasian_male.mhmat",
-        "skin_tint": "#aca094",
+        "macros": {"gender": 0.0, "age": 0.44, "muscle": 0.66, "weight": 0.51, "height": 0.595, "proportions": 0.52, "african": 0.0, "asian": 0.0, "caucasian": 1.0},
+        "skin_file": "young_caucasian_male2.mhmat",
+        "skin_tint": "#aba094",
         "eye_file": "low-poly.mhclo",
         "brow_file": "eyebrow004.mhclo",
         "lash_file": "eyelashes01.mhclo",
-        "hair_tint": "#3d2f23",
-        "skin_grime": 0.38,
-        "stubble": 0.22,
+        "hair_tint": "#40332a",
+        "skin_grime": 0.44,
+        "stubble": 0.34,
+        "face_targets": [
+            ("head-oval", 0.45), ("chin-prominent-incr", 0.45), ("chin-height-incr", 0.25),
+            ("l-cheek-volume-decr", 0.35), ("r-cheek-volume-decr", 0.35),
+            ("l-cheek-bones-incr", 0.35), ("r-cheek-bones-incr", 0.35),
+            ("nose-scale-depth-incr", 0.35), ("nose-scale-vert-incr", 0.30),
+            ("l-ear-wing-incr", 0.35), ("r-ear-wing-incr", 0.35),
+            ("mouth-upperlip-volume-decr", 0.30), ("forehead-trans-forward", 0.20),
+        ],
+        "face": {"lip_hex": "#7a544c", "cheek_red": 0.15, "eye_bag": 0.15, "moustache": 0.45, "scar": 0.0},
+        "brow_highlight": "#6a5440",
+        "lash_tint": "#221a14",
     },
 }
 
@@ -121,6 +143,13 @@ def setup_mpfb_human(spec: dict) -> Tuple[bpy.types.Object, bpy.types.Object, Di
     for key, val in spec["macros"].items():
         HumanObjectProperties.set_value(key, val, entity_reference=basemesh)
     TargetService.reapply_macro_details(basemesh)
+    # distinct facial structure per faction via MPFB face targets (brow/cheek/nose/jaw/ears)
+    for tname, tweight in spec.get("face_targets", []):
+        tpath = TargetService.target_full_path(tname)
+        if tpath:
+            TargetService.load_target(basemesh, tpath, weight=float(tweight), name=tname)
+        else:
+            log(f"WARNING: face target not found: {tname}")
     TargetService.bake_targets(basemesh)
     skin_path = AssetService.find_asset_absolute_path(spec["skin_file"], asset_subdir="skins")
     HumanService.set_character_skin(skin_path, basemesh, skin_type="GAMEENGINE")
@@ -182,7 +211,7 @@ def build_zones(faction: str, ph: HavenTextures, tex_paths: Dict[str, str], metr
         z["gear_leather_brown"] = materials.make_leather_zone("Gear_LeatherBrown", ph, "#5b422e", tile_scale=11.0, rough_base=0.60, dirt_amount=0.44, ground_z=gz)
         z["gear_leather_black"] = materials.make_leather_zone("Gear_BootBlack", ph, "#322a24", tile_scale=10.0, rough_base=0.62, dirt_amount=0.76, ground_z=gz, scuff=0.50)
         z["gear_leather_dark"] = materials.make_leather_zone("Gear_LeatherDark", ph, "#2c241d", tile_scale=12.0, rough_base=0.58, dirt_amount=0.30, ground_z=gz)
-        z["gear_canvas_strap"] = materials.make_cloth_zone("Gear_CanvasStrap", ph, "hessian_380", "#746c53", rough_base=0.87, tile_scale=9.0, weave_scale=230.0, weave_bump=0.42, dirt_amount=0.40, ground_z=gz, group_override="gear")
+        z["gear_canvas_strap"] = materials.make_cloth_zone("Gear_CanvasStrap", ph, "hessian_380", "#5a5442", rough_base=0.90, tile_scale=14.0, weave_scale=260.0, weave_bump=0.42, dirt_amount=0.58, ground_z=gz, group_override="gear")
         z["gear_brass"] = materials.make_metal_zone("Gear_Brass", ph, "#8e7a4c", metallic=0.78, rough_base=0.46, tile_scale=20.0, paint=False, dirt_amount=0.38, ground_z=gz, worn_metal_hex="#7f6d42", group="gear")
         z["gear_steel"] = materials.make_metal_zone("Gear_Steel", ph, "#676b6c", metallic=0.82, rough_base=0.44, tile_scale=18.0, paint=False, dirt_amount=0.42, ground_z=gz, worn_metal_hex="#83868a", group="gear")
         z["gear_wood"] = materials.make_leather_zone("Gear_Wood", ph, "#523623", tile_scale=18.0, rough_base=0.58, dirt_amount=0.24, ground_z=gz, scuff=0.15)
@@ -201,15 +230,21 @@ def build_zones(faction: str, ph: HavenTextures, tex_paths: Dict[str, str], metr
         z["ger_wood"] = materials.make_leather_zone("Ger_Wood", ph, "#4c3420", tile_scale=18.0, rough_base=0.58, dirt_amount=0.24, ground_z=gz, scuff=0.15)
 
     # skin group
-    eye_z = sum(p.z for p in metrics.eye_positions.values()) / max(1, len(metrics.eye_positions)) if metrics.eye_positions else metrics.head_top - 0.087
+    eye_pts = list(metrics.eye_positions.values())
+    eye_z = sum(p.z for p in eye_pts) / max(1, len(eye_pts)) if eye_pts else metrics.head_top - 0.087
+    eye_x = sum(abs(p.x) for p in eye_pts) / max(1, len(eye_pts)) if eye_pts else 0.031
+    eye_y = sum(p.y for p in eye_pts) / max(1, len(eye_pts)) if eye_pts else metrics.head_center.y - 0.070
+    log(f"face landmarks eye_z={eye_z:.3f} eye_x={eye_x:.3f} eye_y={eye_y:.3f} head_y={metrics.head_center.y:.3f} top={metrics.head_top:.3f}")
     hair_params = {"center_y": metrics.head_center.y + 0.002, "eye_z": eye_z, "top": metrics.head_top, "tint": spec["hair_tint"]}
-    z["skin"] = materials.make_skin_zone("Skin", tex_paths["skin"], tint_hex=spec["skin_tint"], stubble=spec.get("stubble", 0.2), grime=spec["skin_grime"], ground_z=gz, hair_params=hair_params)
+    face_params = dict(spec.get("face", {}))
+    face_params.update({"center_y": metrics.head_center.y, "eye_z": eye_z, "eye_x": eye_x, "eye_y": eye_y, "top": metrics.head_top, "chin_eye_delta": 0.118})
+    z["skin"] = materials.make_skin_zone("Skin", tex_paths["skin"], tint_hex=spec["skin_tint"], stubble=spec.get("stubble", 0.2), grime=spec["skin_grime"], ground_z=gz, hair_params=hair_params, face=face_params)
     if "eyes" in tex_paths:
         z["eye"] = materials.make_eye_zone("Eyes", tex_paths["eyes"])
     if "brows" in tex_paths:
-        z["brow"] = materials.make_alpha_card_zone("Brows", tex_paths["brows"], tint_hex="#4a3a2a")
+        z["brow"] = materials.make_alpha_card_zone("Brows", tex_paths["brows"], tint_hex=spec["hair_tint"], highlight_hex=spec.get("brow_highlight", "#6a5440"), alpha_boost=0.92)
     if "lashes" in tex_paths:
-        z["lash"] = materials.make_alpha_card_zone("Lashes", tex_paths["lashes"], tint_hex="#241c15")
+        z["lash"] = materials.make_alpha_card_zone("Lashes", tex_paths["lashes"], tint_hex=spec.get("lash_tint", "#241c15"), highlight_hex=spec["hair_tint"])
     return z
 
 
@@ -354,8 +389,8 @@ def clean_body_for_export(ctx: BuildContext, zone: str = "skin", min_neck_z: flo
             bpy.ops.object.modifier_apply(modifier=dec.name)
         return tri_count(o)
 
-    head_tris = decimate_region(head_obj, 7300)
-    hand_tris = decimate_region(hand_obj, 1900)
+    head_tris = decimate_region(head_obj, 6900)
+    hand_tris = decimate_region(hand_obj, 1700)
     body = join_objects([head_obj, hand_obj], "Human")
     me = body.data
     log(f"body skin cropped/decimated: head_tris={head_tris} hand_tris={hand_tris} total={tri_count(body)}")
@@ -582,6 +617,24 @@ def build_fp_arms(lod0_obj: bpy.types.Object, rig: bpy.types.Object, out_path: s
     for p, old_i in zip(arm_obj.data.polygons, poly_old):
         p.material_index = old_map.get(old_i, 0)
     arm_obj.data.update()
+    # FP hands read oversized in first person: slim hand/finger geometry ~5.5% around each wrist pivot
+    rig_bones = {b.name: b for b in rig.data.bones}
+    vg_names_fp = {g.index: g.name for g in arm_obj.vertex_groups}
+    for side_fp in ("l", "r"):
+        hb = rig_bones.get(f"hand_{side_fp}")
+        if hb is None:
+            continue
+        wrist = rig.matrix_world @ hb.head_local
+        for v_fp in arm_obj.data.vertices:
+            wh = 0.0
+            for ge in v_fp.groups:
+                nm = vg_names_fp.get(ge.group, "")
+                if nm.startswith(("hand_", "index_", "middle_", "ring_", "pinky_", "thumb_")) and nm.endswith("_" + side_fp):
+                    wh += ge.weight
+            if wh > 0.15:
+                fac = min(1.0, (wh - 0.15) / 0.5)
+                v_fp.co = wrist + (v_fp.co - wrist) * (1.0 - 0.055 * fac)
+    arm_obj.data.update()
     # FP arms are a dedicated close-up mesh: add one subdivision pass to restore finger/cuff
     # density lost by the LOD0 body skin budget, then keep the 8-12k triangle target
     tris = tri_count(arm_obj)
@@ -594,11 +647,56 @@ def build_fp_arms(lod0_obj: bpy.types.Object, rig: bpy.types.Object, out_path: s
         tris = tri_count(arm_obj)
     if tris > 12000:
         tris = decimate_to(arm_obj, 11000)
+    cleanup_degenerate_geometry(arm_obj)
+    tris = tri_count(arm_obj)
+    for p in arm_obj.data.polygons:
+        p.use_smooth = True
     log(f"fp arms tris={tris} mats={[m.name for m in arm_obj.data.materials]}")
     ensure_armature(arm_obj, rig)
     export_glb(rig, [arm_obj], out_path)
     bpy.data.objects.remove(arm_obj, do_unlink=True)
     return tris
+
+
+def glb_tri_count(path: str) -> int:
+    """Triangle count of the first mesh's primitives as stored in the exported GLB."""
+    with open(path, "rb") as f:
+        data = f.read()
+    length = struct.unpack("<I", data[8:12])[0]
+    offset = 12
+    gltf = None
+    while offset < length:
+        clen, ctype = struct.unpack("<2I", data[offset : offset + 8])
+        if ctype == 0x4E4F534A:
+            gltf = json.loads(data[offset + 8 : offset + 8 + clen].decode("utf-8"))
+            break
+        offset += 8 + clen
+    if not gltf:
+        return 0
+    total = 0
+    for mesh in gltf.get("meshes", []):
+        for prim in mesh.get("primitives", []):
+            if "indices" in prim:
+                total += int(gltf["accessors"][prim["indices"]]["count"]) // 3
+            elif "POSITION" in prim.get("attributes", {}):
+                total += int(gltf["accessors"][prim["attributes"]["POSITION"]]["count"]) // 3
+    return total
+
+
+def cleanup_degenerate_geometry(obj: bpy.types.Object) -> None:
+    """Dissolve zero-area triangles and loose vertices left by stacked hardware/ribbon ends."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.dissolve_degenerate(bm, dist=1e-5, edges=list(bm.edges))
+    bad = [f for f in bm.faces if f.calc_area() < 1e-9]
+    if bad:
+        bmesh.ops.delete(bm, geom=bad, context="FACES_ONLY")
+    loose = [v for v in bm.verts if not v.link_faces]
+    if loose:
+        bmesh.ops.delete(bm, geom=loose, context="VERTS")
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
 
 
 def sha256_file(path: str) -> str:
@@ -675,7 +773,7 @@ assets are used. Tools (Blender, MPFB2, Godot) are development tools only.
         for key, info in (meta.get("files") or {}).items():
             lines.append(f"  - {key}: {info.get('url')} ({info.get('bytes')} bytes, sha256 `{info.get('sha256')}`)")
         lines.append("")
-    lines += ["## Output QA", "", "- All geometry, clothing, webbing, helmets and boots custom-authored in Blender Python (no offset-body recolour, no stock MakeHuman civilian clothes).", "- Baked 2K/1K PBR atlases generated from procedural zone shaders layered over the CC0 source maps.", "- See `manifest.json` for measured triangle counts, bones, materials, texture sizes and SHA-256 hashes.", "- Gate 2 has NOT passed; this is a Gate 1 look-dev candidate."]
+    lines += ["## Output QA", "", "- All geometry, clothing, webbing, helmets and boots custom-authored in Blender Python (no offset-body recolour, no stock MakeHuman civilian clothes).", "- Baked 2K/1K PBR atlases generated from procedural zone shaders layered over the CC0 source maps.", "- Finger-grip presets (rifle trigger grip, fore-end support, relaxed, crate rest, Mills hold, FP grip) live in `../grip_poses.json` (CC0-1.0 JSON, regenerated by `tools/ww1_art/build_grip_poses.py`).", "- See `manifest.json` for measured triangle counts, bones, materials, texture sizes and SHA-256 hashes.", "- Gate 2 has NOT passed; this is a Gate 1 look-dev candidate."]
     with open(os.path.join(out_dir, "PROVENANCE.md"), "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
 
@@ -787,8 +885,8 @@ def build_faction(faction: str, out_root: str, cache_root: str, args: argparse.N
         garments.build_breeches(ctx, "brit_breeches", hem_z=0.456, waist_z=0.98)
         garments.build_puttees(ctx, "brit_puttee", z0=0.140, z1=0.490)
         for side in (-1, 1):
-            garments.build_ankle_boot(ctx, side, "gear_leather_black", sole_zone="gear_leather_black", lace_zone="gear_leather_dark", shaft_top=0.165, ground_z=gz, sole_top=0.030)
-        garments.build_brodie_helmet(ctx, "brit_helmet", liner_zone="gear_leather_dark", strap_zone="gear_leather_brown", buckle_zone="gear_brass")
+            garments.build_ankle_boot(ctx, side, "gear_leather_black", sole_zone="gear_leather_black", lace_zone="gear_leather_dark", shaft_top=0.165, ground_z=gz, sole_top=0.030, eyelet_zone="gear_brass")
+        garments.build_brodie_helmet(ctx, "brit_helmet", liner_zone="gear_leather_dark", strap_zone="gear_leather_brown", buckle_zone="gear_brass", net_zone="gear_canvas_strap", scrim_zone="brit_webbing")
         gear.build_british_ammo_belt(ctx, surf, "brit_webbing", "gear_leather_brown", "gear_brass", "brit_webbing")
         gear.build_british_pack(ctx, surf, "brit_pack", "gear_leather_brown", "brit_webbing", "brit_roll", buckle_zone="gear_brass")
         gear.build_haversack_and_bottle(ctx, surf, "brit_webbing", "gear_leather_brown", "gear_steel", "brit_webbing")
@@ -818,13 +916,13 @@ def build_faction(faction: str, out_root: str, cache_root: str, args: argparse.N
         garments.build_breeches(ctx, "ger_breeches", hem_z=0.436, waist_z=0.98)
         for side in (-1, 1):
             garments.build_jackboot(ctx, side, "ger_leather_black", sole_zone="ger_leather_black", shaft_top=0.494, ground_z=gz, sole_top=0.032)
-        garments.build_stahlhelm(ctx, "ger_helmet", liner_zone="ger_leather", strap_zone="ger_leather", lug_zone="ger_helmet", buckle_zone="ger_metal_steel")
+        garments.build_stahlhelm(ctx, "ger_helmet", liner_zone="ger_leather_dark", strap_zone="ger_leather", lug_zone="ger_helmet", buckle_zone="ger_metal_steel")
         gear.build_german_y_straps(ctx, surf, "ger_leather", "ger_metal_steel")
         gear.build_german_belt_kit(ctx, surf, "ger_leather", "ger_leather_dark", "ger_canvas", "ger_felt", "ger_metal_steel", "ger_aluminium", "ger_canvas")
 
     clean_body_for_export(ctx, "skin")
     log(f"parts built: {len(ctx.parts)} tris={sum(tri_count(p.obj) for p in ctx.parts)}")
-    for p in sorted(ctx.parts, key=lambda p: -tri_count(p.obj))[:12]:
+    for p in sorted(ctx.parts, key=lambda p: -tri_count(p.obj))[:48]:
         log(f"  part {p.obj.name:24s} zone={p.zone:20s} tris={tri_count(p.obj)}")
 
     if args.preview:
@@ -894,8 +992,8 @@ def build_faction(faction: str, out_root: str, cache_root: str, args: argparse.N
     bake_sizes = {"uniform": 2048, "gear": 1024, "skin": 1024}
     map_sizes = {
         "uniform": {"albedo": 2048, "normal": 2048, "orm": 512},
-        "gear": {"albedo": 512, "normal": 512, "orm": 256},
-        "skin": {"albedo": 1024, "normal": 1024, "orm": 256},
+        "gear": {"albedo": 1024, "normal": 1024, "orm": 512},
+        "skin": {"albedo": 1024, "normal": 1024, "orm": 512},
     }
     prefixes = {
         "uniform": f"{faction}_uniform",
@@ -965,6 +1063,7 @@ def build_faction(faction: str, out_root: str, cache_root: str, args: argparse.N
         lod0.modifiers.remove(m)
     lod0.parent = None
     clean_weights_all(lod0, rig)
+    cleanup_degenerate_geometry(lod0)
     for p in lod0.data.polygons:
         p.use_smooth = True
     # rename baked materials cleanly
@@ -1021,7 +1120,10 @@ def build_faction(faction: str, out_root: str, cache_root: str, args: argparse.N
     if actual_lod2 > 6000:
         actual_lod2 = decimate_to(lod2, 5000)
     ensure_armature(lod2, rig)
-    log(f"LOD2 tris={actual_lod2} mats={[m.name for m in lod2.data.materials]}")
+    cleanup_degenerate_geometry(lod2)
+    for p in lod2.data.polygons:
+        p.use_smooth = True
+    log(f"LOD2 tris={tri_count(lod2)} mats={[m.name for m in lod2.data.materials]}")
 
     # --- LOD0 size guard: if above 35k, gently trim extras on lod1/lod2 logic only; leave LOD0 authored ---
     # --- exports ---
@@ -1032,6 +1134,9 @@ def build_faction(faction: str, out_root: str, cache_root: str, args: argparse.N
     export_glb(arm_export, [lod0], lod0_path)
     export_glb(arm_export, [lod1], lod1_path)
     export_glb(arm_export, [lod2], lod2_path)
+    lod0_tris = glb_tri_count(lod0_path)
+    actual_lod1 = glb_tri_count(lod1_path)
+    actual_lod2 = glb_tri_count(lod2_path)
 
     # --- FP arms from LOD0 ---
     fp_tris = None
@@ -1039,6 +1144,8 @@ def build_faction(faction: str, out_root: str, cache_root: str, args: argparse.N
     if not args.no_fp_arms:
         # hide other meshes during export; build fp arms from LOD0 mesh
         fp_tris = build_fp_arms(lod0, rig, fp_path, arm_export)
+        if os.path.exists(fp_path):
+            fp_tris = glb_tri_count(fp_path)
 
     # remove LOD helpers before manifest? keep objects but count
     # texture stats from files
@@ -1085,7 +1192,7 @@ def build_faction(faction: str, out_root: str, cache_root: str, args: argparse.N
             "bone_names": bone_names,
         },
         "lods": {
-            "lod0": {"file": os.path.basename(lod0_path), "triangles": lod0_tris, "materials": len(lod0.data.materials), "material_names": [m.name for m in lod0.data.materials], "texture_px_max": 2048, "map_sizes_px": {"uniform": "2048 albedo/normal, 512 ORM", "gear": "512 albedo/normal, 256 ORM", "skin": "1024 albedo/normal, 256 ORM"}, "distance_m": "0-15"},
+            "lod0": {"file": os.path.basename(lod0_path), "triangles": lod0_tris, "materials": len(lod0.data.materials), "material_names": [m.name for m in lod0.data.materials], "texture_px_max": 2048, "map_sizes_px": {"uniform": "2048 albedo/normal, 512 ORM", "gear": "1024 albedo/normal, 512 ORM", "skin": "1024 albedo/normal, 512 ORM"}, "distance_m": "0-15"},
             "lod1": {"file": os.path.basename(lod1_path), "triangles": actual_lod1, "materials": len(lod1.data.materials), "material_names": [m.name for m in lod1.data.materials], "texture_px_max": 1024, "distance_m": "15-35"},
             "lod2": {"file": os.path.basename(lod2_path), "triangles": actual_lod2, "materials": len(lod2.data.materials), "material_names": [m.name for m in lod2.data.materials], "texture_px_max": 1024, "distance_m": "35-70"},
             "shadow_proxy": {"status": "optional_not_authored_in_first_pass_separate_glb", "note": "LOD2 single-material mesh may serve as shadow caster; dedicated 0.8-1.5k 1-material proxy pending."},

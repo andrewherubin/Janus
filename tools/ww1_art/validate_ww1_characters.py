@@ -278,6 +278,27 @@ def main() -> int:
     report: Dict[str, Any] = {}
     for faction in ("british", "german"):
         validate_faction(root, faction, standards, errors, report)
+    grip_path = root / "grip_poses.json"
+    if grip_path.is_file():
+        grip = json.loads(grip_path.read_text(encoding="utf-8"))
+        if grip.get("schema") != "janus-ww1-character-grips-v1":
+            errors.append("grip_poses.json: unexpected schema")
+        finger_names = [str(n) for n in grip.get("rig", {}).get("finger_bone_names", [])]
+        if len(finger_names) != standards["characters"]["finger_bones"]:
+            errors.append(f"grip_poses.json: expected {standards['characters']['finger_bones']} finger bones, found {len(finger_names)}")
+        poses = grip.get("poses", {})
+        if not poses:
+            errors.append("grip_poses.json: no poses defined")
+        for pname, pose in poses.items():
+            bones = pose.get("bones", {})
+            missing = [b for b in finger_names if b not in bones]
+            if missing:
+                errors.append(f"grip_poses.json: pose {pname} missing finger bones {missing[:3]}")
+            for bname, entry in bones.items():
+                q = entry.get("quat_xyzw")
+                if not isinstance(q, list) or len(q) != 4:
+                    errors.append(f"grip_poses.json: pose {pname} bone {bname} missing quat_xyzw")
+        report["grip_poses"] = {"poses": sorted(poses.keys()), "finger_bones": len(finger_names)}
     print(json.dumps({"ok": not errors, "errors": errors, "report": report}, indent=2))
     if args.json_out:
         Path(args.json_out).write_text(json.dumps({"ok": not errors, "errors": errors, "report": report}, indent=2), encoding="utf-8")

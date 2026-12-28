@@ -2,7 +2,7 @@ Janus WW1 look-dev character asset - German 1916 infantryman (M1910/15 feldgrau)
 ====================================================================
 
 Asset folder: game/assets/ww1/characters/german
-Generator:    tools/ww1_art/build_ww1_characters.py (ww1-char-lookdev-1.0)
+Generator:    tools/ww1_art/build_ww1_characters.py (ww1-char-lookdev-1.1)
 Authored:     2026-12-27 for the Gate 1 Look-Dev Lab (in-house, project-owned)
 
 License of generated output
@@ -17,7 +17,7 @@ Third-party inputs (all CC0-1.0, no attribution required)
    are CC0). Source: https://github.com/makehumancommunity/mpfb2 and
    https://extensions.blender.org/add-ons/mpfb/
 2. MakeHuman system assets (CC0), unpacked locally:
-   - Skin: young_caucasian_male.mhmat (middleage/young caucasian male diffuse)
+   - Skin: young_caucasian_male2.mhmat (middleage/young caucasian male diffuse)
    - Eyes: low-poly.mhclo (low-poly / brown_eye.png)
    - Eyebrows: eyebrow004.mhclo
    - Eyelashes: eyelashes01.mhclo

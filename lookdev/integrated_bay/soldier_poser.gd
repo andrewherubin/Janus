@@ -206,3 +206,72 @@ func curl_fingers(side: String, bend_deg: float) -> void:
 				continue
 			var axis: Vector3 = Vector3(0.0, 0.0, 1.0) if side == "l" else Vector3(0.0, 0.0, -1.0)
 			rotate_world(bname, axis, bend_deg)
+
+
+func _grip_delta_quat(entry: Variant) -> Quaternion:
+	if entry is Dictionary:
+		var d: Dictionary = entry
+		if d.has("quat_xyzw"):
+			var q: Array = d["quat_xyzw"]
+			if q.size() == 4:
+				return Quaternion(float(q[0]), float(q[1]), float(q[2]), float(q[3])).normalized()
+		if d.has("euler_deg"):
+			var e: Array = d["euler_deg"]
+			if e.size() == 3:
+				return _euler_xyz_quat(float(e[0]), float(e[1]), float(e[2]))
+	elif entry is Array:
+		var e2: Array = entry
+		if e2.size() == 3:
+			return _euler_xyz_quat(float(e2[0]), float(e2[1]), float(e2[2]))
+	return Quaternion.IDENTITY
+
+
+func _euler_xyz_quat(x_deg: float, y_deg: float, z_deg: float) -> Quaternion:
+	# Blender XYZ Euler order: Rz * Ry * Rx
+	var qx: Quaternion = Quaternion(Vector3(1.0, 0.0, 0.0), deg_to_rad(x_deg))
+	var qy: Quaternion = Quaternion(Vector3(0.0, 1.0, 0.0), deg_to_rad(y_deg))
+	var qz: Quaternion = Quaternion(Vector3(0.0, 0.0, 1.0), deg_to_rad(z_deg))
+	return (qz * qy * qx).normalized()
+
+
+## Apply a grip pose from game/assets/ww1/characters/grip_poses.json.
+## `pose` is one pose dictionary ({"bones": {...}, "wrist_deg": [...]}) or a
+## full grip_poses.json document plus `pose_name`. `side` ("l"/"r") restricts
+## the pose to one hand; "" applies both hands listed in the pose.
+## Call after the arms/hand are posed (after solve_fk()) and call solve_fk()
+## again afterwards. Finger deltas are rest-local: local = rest_local * delta.
+func apply_grip_pose(pose: Dictionary, side: String = "", pose_name: String = "") -> void:
+	var src: Dictionary = pose
+	if pose_name != "" and pose.has("poses"):
+		src = pose["poses"].get(pose_name, {})
+	if src.is_empty():
+		push_error("grip pose missing: %s" % pose_name)
+		return
+	var bones: Dictionary = src.get("bones", {})
+	for i in range(n):
+		var bname: String = skel.get_bone_name(i)
+		if not bones.has(bname):
+			continue
+		if side != "" and not bname.ends_with("_" + side):
+			continue
+		var delta: Quaternion = _grip_delta_quat(bones[bname])
+		var local_abs: Quaternion = (_rest_local_rot[i] * delta).normalized()
+		var p: int = _parent[i]
+		var pg: Quaternion = Quaternion.IDENTITY
+		if p >= 0:
+			pg = _override_rot[p] if _has_override[p] == 1 else _global_rot[p]
+		_override_rot[i] = (pg * local_abs).normalized()
+		_has_override[i] = 1
+	# optional wrist delta on the already IK-posed hand bone (hand-local axes)
+	var wrist_arr: Array = src.get("wrist_deg", [0.0, 0.0, 0.0])
+	var sides_to_apply: Array = ["l", "r"] if side == "" else [side]
+	if wrist_arr.size() == 3:
+		var wq: Quaternion = _euler_xyz_quat(float(wrist_arr[0]), float(wrist_arr[1]), float(wrist_arr[2]))
+		if not wq.is_equal_approx(Quaternion.IDENTITY):
+			for s_v in sides_to_apply:
+				var hi: int = idx("hand_" + str(s_v))
+				if hi < 0:
+					continue
+				var base_g: Quaternion = _override_rot[hi] if _has_override[hi] == 1 else _global_rot[hi]
+				_override_rot[hi] = (base_g * wq).normalized()
+				_has_override[hi] = 1

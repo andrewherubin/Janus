@@ -1,6 +1,6 @@
 {
   "schema": "janus-ww1-character-lookdev-v1",
-  "generator": "ww1-char-lookdev-1.0",
+  "generator": "ww1-char-lookdev-1.1",
   "generated_local_date": "2026-12-27",
   "faction": "british",
   "slug": "british_rifleman",
@@ -99,7 +99,7 @@
   "lods": {
     "lod0": {
       "file": "british_rifleman_lod0.glb",
-      "triangles": 34428,
+      "triangles": 34636,
       "materials": 3,
       "material_names": [
         "M_british_uniform",
@@ -109,14 +109,14 @@
       "texture_px_max": 2048,
       "map_sizes_px": {
         "uniform": "2048 albedo/normal, 512 ORM",
-        "gear": "512 albedo/normal, 256 ORM",
-        "skin": "1024 albedo/normal, 256 ORM"
+        "gear": "1024 albedo/normal, 512 ORM",
+        "skin": "1024 albedo/normal, 512 ORM"
       },
       "distance_m": "0-15"
     },
     "lod1": {
       "file": "british_rifleman_lod1.glb",
-      "triangles": 13200,
+      "triangles": 13176,
       "materials": 3,
       "material_names": [
         "M_british_uniform_LOD1",
@@ -128,7 +128,7 @@
     },
     "lod2": {
       "file": "british_rifleman_lod2.glb",
-      "triangles": 5200,
+      "triangles": 5058,
       "materials": 1,
       "material_names": [
         "M_british_LOD2"
@@ -145,7 +145,7 @@
     },
     "fp_arms": {
       "file": "british_rifleman_fp_arms.glb",
-      "triangles": 11000,
+      "triangles": 10999,
       "materials": 2,
       "note": "Dedicated forearm/hand mesh from same rig with fingers; shares LOD0 uniform+skin materials/maps."
     }
@@ -178,95 +178,95 @@
   "files": [
     {
       "file": "british_rifleman_lod0.glb",
-      "bytes": 5587160,
-      "sha256": "c118869531199d840ff6783441a610bf19ff44c2f1329438f0a78fc352d32477"
+      "bytes": 6132100,
+      "sha256": "00cef0c3441ba1b787995bc6581374a2188f064bcf199974c40cf48090fd9d32"
     },
     {
       "file": "british_rifleman_lod1.glb",
-      "bytes": 3202952,
-      "sha256": "f32929343f31c667d5072e3e58dd7a4c11729c342aa5c598d10413bb08ebf899"
+      "bytes": 3662064,
+      "sha256": "e930bb32fab99b04c36a5235e4a331e85453b032f79e026e251241df58b80f6c"
     },
     {
       "file": "british_rifleman_lod2.glb",
-      "bytes": 2307836,
-      "sha256": "09dee68172c2d1dcbb651abfd887b195e2472d034686e9685ffd9b4a390d185e"
+      "bytes": 2354472,
+      "sha256": "fef4163a96597bac778e46f8dc3afb7a71b471fd3f55b78131b833f384f08e2d"
     },
     {
       "file": "british_rifleman_fp_arms.glb",
-      "bytes": 3873628,
-      "sha256": "8e134ee1f43a320081a055d05e692ba31522ab94fb04cb341f61693f4f67ae35"
+      "bytes": 3980640,
+      "sha256": "0d527e7d6282275d36c72a129fdd051c05243887cf446769bcbaa2444e417e0d"
     }
   ],
   "textures": [
     {
       "file": "textures/british_gear_albedo.jpg",
-      "bytes": 46294,
-      "sha256": "5445bce07637ee97d14f2786251bd48feddcef1b2bbc600ccb4bafd7adfcfb44"
+      "bytes": 159218,
+      "sha256": "f55f65e0b9938808981c1e859bc9bf18cb9a8ab6b82a09ebdaae0e0a895cfe6a"
     },
     {
       "file": "textures/british_gear_normal.jpg",
-      "bytes": 34712,
-      "sha256": "bb9f8a95977375a7d672acf00e672840c121ca1314ef131bf280ee4213436e6e"
+      "bytes": 145440,
+      "sha256": "3bd51b9a6b07c576357e6705a4420b402f2006b1f92e28bdf38a79fd8f309198"
     },
     {
       "file": "textures/british_gear_orm.jpg",
-      "bytes": 25202,
-      "sha256": "580c91a652bd699fc2fe6c2e4d5941bc7d394b6993d66b97cba39e27e80c8881"
+      "bytes": 100862,
+      "sha256": "c060a845d1d321824594d9f55a492bef7d96269aa7bcbb50537590eb554df6ae"
     },
     {
       "file": "textures/british_lod2_albedo.png",
-      "bytes": 1515585,
-      "sha256": "6f89e8a220c88c66809e13a87abeab28dffe1b5394a78ca7cf870a5bd2a222fb"
+      "bytes": 1522755,
+      "sha256": "35e4a3c58d03102196b75736309447aae02c2fb33e1441e332ecb51a462feda5"
     },
     {
       "file": "textures/british_lod2_normal.jpg",
-      "bytes": 200218,
-      "sha256": "41c92aebd222532ce12b4e185488d02354d7681dc38ba2fcf411164d9cbec872"
+      "bytes": 197649,
+      "sha256": "960c650902f9f903d79937becefdc314542268b320da117d4cea2fff89ff9829"
     },
     {
       "file": "textures/british_lod2_orm.jpg",
-      "bytes": 101875,
-      "sha256": "1ebabb8aca98ead5e147a002a15571e108afdd8f8357380861124bde2babf23f"
+      "bytes": 111804,
+      "sha256": "925cdbe827c4eebb6ae0c3456d5f1f2c878b142676e557af1aae989f6a4c708d"
     },
     {
       "file": "textures/british_skin_albedo.png",
-      "bytes": 1453162,
-      "sha256": "71bea0d16fe710eccf7899c385a1cd90b8b2995d3a2401c506361d065ac8b509"
+      "bytes": 1414982,
+      "sha256": "7e990070077062dc3ca965607b69b8c35e1533cecd2b1d3bd1813e2e298c95dc"
     },
     {
       "file": "textures/british_skin_normal.jpg",
-      "bytes": 75019,
-      "sha256": "817a3ef1d3426bb09e7bbcde5086e5062367e8181c2bdd34e374096abef0c320"
+      "bytes": 134878,
+      "sha256": "840278ece2b1dcd2bb0c97bdfd1662c1f4d2bc25dc138f2f29d7978823a5c7b2"
     },
     {
       "file": "textures/british_skin_orm.jpg",
-      "bytes": 19287,
-      "sha256": "2746e2a85404da96ef28baa7c5836dab357082ffe1d335384227434f6173b8bf"
+      "bytes": 59823,
+      "sha256": "2d2b066b051174c379ef5713823a8fb25e915e5f795cfb7dc7242bc7168758ca"
     },
     {
       "file": "textures/british_uniform_albedo.jpg",
-      "bytes": 727078,
-      "sha256": "bc70995c0586a95ece5e314716888020d72a3b6a06db6e98ec09b07b6321f369"
+      "bytes": 782725,
+      "sha256": "201203cc3518de8eac8e67814bbfe96b0f2ca0d4905975f43d8e7692505ffedc"
     },
     {
       "file": "textures/british_uniform_normal.jpg",
-      "bytes": 865228,
-      "sha256": "8d79a0104c3802212f8df9e0c194dc56c5e641600532e7879555d6afefe7687d"
+      "bytes": 836568,
+      "sha256": "ac88e37abe4009d2ac0065ebcc4c0efe0bb21d14b58304ae2e245ff4df8e7b6b"
     },
     {
       "file": "textures/british_uniform_orm.jpg",
-      "bytes": 124453,
-      "sha256": "023ab36949edc65bbd745a6697872e265b51d2fd977c737430400f1927b6ee60"
+      "bytes": 135724,
+      "sha256": "849fcfc9e63359f6a5ec232da082ffe72234a0539b6a079d2cc79e04a9ffb858"
     },
     {
       "file": "textures/lod1_british_uniform_albedo.jpg",
-      "bytes": 212896,
-      "sha256": "1614fa5eebbecb14943a9a377c969cd4919c9dc4fd5ab3e33be67b37d8db464c"
+      "bytes": 236239,
+      "sha256": "f7c92711008a3b8596edc4cc54d4607a1121341f26bf551e573a528a8514add1"
     },
     {
       "file": "textures/lod1_british_uniform_normal.jpg",
-      "bytes": 173363,
-      "sha256": "c8c92d1320e21ae5c136e23a3dbe8ecc450aaee759ee70a5df4574b36301c370"
+      "bytes": 173983,
+      "sha256": "9ac3c87e920e864824f165d870c3cb731036272ecdb2839cc1c9d5b4520cf06d"
     }
   ],
   "provenance": {
@@ -524,5 +524,5 @@
     "authored_geometry": "tools/ww1_art (project-owned, CC0-1.0)",
     "generated_date_local": "2026-12-27"
   },
-  "build_time_s": 148.4
+  "build_time_s": 217.6
 }

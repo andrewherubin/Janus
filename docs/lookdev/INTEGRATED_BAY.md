@@ -123,6 +123,18 @@ frames and socket data from the weapon manifests) and both hands are solved to
 the trigger grip and a fore-end support point; the weapons are not left
 floating and no figure is in the rest A-pose.
 
+**Polish branch addition (`lookdev/characters-polish`, not merged):**
+`soldier_poser.gd` now exposes `apply_grip_pose(grip_doc, side, pose_name)`
+(finger pose deltas are applied on top of the IK-solved hands as rest-local
+rotations; see `docs/lookdev/CHARACTERS_LAB.md` for the
+`grip_poses.json` schema). The lab loads
+`res://game/assets/ww1/characters/grip_poses.json` before building the
+characters, applies `rifle_right_grip` + `rifle_left_support` to every posed
+rifleman in `_solve_arms_for_weapon()` and applies the combined
+`fp_rifle_grip` pose to the first-person arms rig. The character GLBs in
+this branch also carry the polished faces, Brodie scrim net, Stahlhelm/boot/
+webbing detail, fixed German canister clearance and 1K gear atlas.
+
 **Weapons in context:** SMLE No.1 MkIII on British A/B/C, Gewehr 98 on German
 A/B (all LOD0, 26,752 / 29,928 tris); two more LOD0 rifles (SMLE + Gewehr 98)
 crossed on the supply crates in Bay 2 for the `weapons_gear` still life; four
@@ -161,6 +173,12 @@ draw calls, primitives, save error).
 
 **1600×900 PNGs** (`...\1600x900\`): the same eight stations named
 `<station>_1600x900.png`, plus `shots_1600x900.json`.
+
+**Polish-branch re-render (2026-12-27, outside repo):**
+`C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\characters\polish\integrated\1920x1080\<station>_1920x1080.png`
+contains all eight stations re-rendered with the `lookdev/characters-polish`
+GLBs + grip poses (see `CHARACTERS_LAB.md`; the `integrated` report numbers
+and bench above describe the original `lookdev/integrated-bay` assets).
 
 All 16 PNGs were reopened after rendering; every image is non-blank
 (luma mean 0.23–0.62, std 0.08–0.29), exact requested dimensions, 1.2–3.3 MB.

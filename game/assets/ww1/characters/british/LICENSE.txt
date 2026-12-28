@@ -2,7 +2,7 @@ Janus WW1 look-dev character asset - British 1916 rifleman (1902 Pattern Service
 ====================================================================
 
 Asset folder: game/assets/ww1/characters/british
-Generator:    tools/ww1_art/build_ww1_characters.py (ww1-char-lookdev-1.0)
+Generator:    tools/ww1_art/build_ww1_characters.py (ww1-char-lookdev-1.1)
 Authored:     2026-12-27 for the Gate 1 Look-Dev Lab (in-house, project-owned)
 
 License of generated output
