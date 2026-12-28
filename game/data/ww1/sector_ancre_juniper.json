@@ -1,0 +1,432 @@
+{
+  "schema": "janus-ww1-sector-v1",
+  "id": "juniper_pocket",
+  "map_id": "ancre_trois_tilleuls",
+  "label": "Juniper Trench",
+  "era": "ww1",
+  "anchor_side": "british_commonwealth",
+  "sides": [
+    "british_commonwealth",
+    "german_empire"
+  ],
+  "sector_size_m": 1024,
+  "frontage_m": 320,
+  "depth_m": 420,
+  "nominal_pocket_m": 256,
+  "trench_nodes": [
+    {
+      "id": "british_front_line",
+      "role": "front_line",
+      "side": "british_commonwealth",
+      "kind": "front_line",
+      "pos": [0, 90],
+      "yaw": 180,
+      "radius_m": 4,
+      "defenders": 0,
+      "clear_seconds": 0,
+      "capture_seconds": 0
+    },
+    {
+      "id": "german_front_line",
+      "role": "front_line",
+      "side": "german_empire",
+      "kind": "front_line",
+      "pos": [0, -90],
+      "yaw": 0,
+      "radius_m": 4,
+      "defenders": 0,
+      "clear_seconds": 0,
+      "capture_seconds": 0
+    },
+    {
+      "id": "british_rear_staging",
+      "role": "rear_staging",
+      "side": "british_commonwealth",
+      "kind": "rear_staging",
+      "pos": [0, 130],
+      "yaw": 180,
+      "radius_m": 3,
+      "defenders": 0,
+      "clear_seconds": 0,
+      "capture_seconds": 0
+    },
+    {
+      "id": "german_rear_staging",
+      "role": "rear_staging",
+      "side": "german_empire",
+      "kind": "rear_staging",
+      "pos": [0, -130],
+      "yaw": 0,
+      "radius_m": 3,
+      "defenders": 0,
+      "clear_seconds": 0,
+      "capture_seconds": 0
+    },
+    {
+      "id": "british_support_trench",
+      "role": "support_trench",
+      "side": "british_commonwealth",
+      "kind": "support_trench",
+      "pos": [0, 112],
+      "yaw": 180,
+      "radius_m": 4,
+      "defenders": 0,
+      "clear_seconds": 0,
+      "capture_seconds": 0
+    },
+    {
+      "id": "german_support_trench",
+      "role": "support_trench",
+      "side": "german_empire",
+      "kind": "support_trench",
+      "pos": [0, -112],
+      "yaw": 0,
+      "radius_m": 4,
+      "defenders": 0,
+      "clear_seconds": 0,
+      "capture_seconds": 0
+    },
+    {
+      "id": "british_front_bay_1",
+      "role": "front_bay_1",
+      "side": "british_commonwealth",
+      "kind": "fire_bay",
+      "pos": [28, 90],
+      "yaw": 180,
+      "radius_m": 5,
+      "defenders": 3,
+      "clear_seconds": 30,
+      "capture_seconds": 0
+    },
+    {
+      "id": "german_front_bay_1",
+      "role": "front_bay_1",
+      "side": "german_empire",
+      "kind": "fire_bay",
+      "pos": [-28, -90],
+      "yaw": 0,
+      "radius_m": 5,
+      "defenders": 3,
+      "clear_seconds": 30,
+      "capture_seconds": 0
+    },
+    {
+      "id": "british_front_bay_2",
+      "role": "front_bay_2",
+      "side": "british_commonwealth",
+      "kind": "fire_bay",
+      "pos": [-18, 90],
+      "yaw": 180,
+      "radius_m": 5,
+      "defenders": 3,
+      "clear_seconds": 32,
+      "capture_seconds": 0
+    },
+    {
+      "id": "german_front_bay_2",
+      "role": "front_bay_2",
+      "side": "german_empire",
+      "kind": "fire_bay",
+      "pos": [18, -90],
+      "yaw": 0,
+      "radius_m": 5,
+      "defenders": 3,
+      "clear_seconds": 32,
+      "capture_seconds": 0
+    },
+    {
+      "id": "british_front_traverse",
+      "role": "front_traverse",
+      "side": "british_commonwealth",
+      "kind": "traverse",
+      "pos": [6, 88],
+      "yaw": 180,
+      "radius_m": 4,
+      "defenders": 2,
+      "clear_seconds": 24,
+      "capture_seconds": 0
+    },
+    {
+      "id": "german_front_traverse",
+      "role": "front_traverse",
+      "side": "german_empire",
+      "kind": "traverse",
+      "pos": [-6, -88],
+      "yaw": 0,
+      "radius_m": 4,
+      "defenders": 2,
+      "clear_seconds": 24,
+      "capture_seconds": 0
+    },
+    {
+      "id": "british_front_dugout_position",
+      "role": "front_dugout_position",
+      "side": "british_commonwealth",
+      "kind": "dugout",
+      "pos": [42, 84],
+      "yaw": 180,
+      "radius_m": 4,
+      "defenders": 1,
+      "clear_seconds": 0,
+      "capture_seconds": 0
+    },
+    {
+      "id": "german_front_dugout_position",
+      "role": "front_dugout_position",
+      "side": "german_empire",
+      "kind": "dugout",
+      "pos": [-42, -84],
+      "yaw": 0,
+      "radius_m": 4,
+      "defenders": 1,
+      "clear_seconds": 0,
+      "capture_seconds": 0
+    },
+    {
+      "id": "british_front_strongpoint",
+      "role": "front_strongpoint",
+      "side": "british_commonwealth",
+      "kind": "strongpoint",
+      "pos": [60, 96],
+      "yaw": 180,
+      "radius_m": 7,
+      "defenders": 6,
+      "clear_seconds": 38,
+      "capture_seconds": 12
+    },
+    {
+      "id": "german_front_strongpoint",
+      "role": "front_strongpoint",
+      "side": "german_empire",
+      "kind": "strongpoint",
+      "pos": [-60, -96],
+      "yaw": 0,
+      "radius_m": 7,
+      "defenders": 6,
+      "clear_seconds": 38,
+      "capture_seconds": 12
+    },
+    {
+      "id": "british_listening_post",
+      "role": "listening_post",
+      "side": "british_commonwealth",
+      "kind": "listening_post",
+      "pos": [-50, 72],
+      "yaw": 180,
+      "radius_m": 4,
+      "defenders": 2,
+      "clear_seconds": 0,
+      "capture_seconds": 0
+    },
+    {
+      "id": "german_listening_post",
+      "role": "listening_post",
+      "side": "german_empire",
+      "kind": "listening_post",
+      "pos": [50, -72],
+      "yaw": 0,
+      "radius_m": 4,
+      "defenders": 2,
+      "clear_seconds": 0,
+      "capture_seconds": 0
+    }
+  ],
+  "trench_links": [
+    ["british_rear_staging", "british_support_trench"],
+    ["british_support_trench", "british_front_line"],
+    ["british_front_line", "british_front_bay_1"],
+    ["british_front_line", "british_front_bay_2"],
+    ["british_front_bay_1", "british_front_traverse"],
+    ["british_front_traverse", "british_front_bay_2"],
+    ["british_front_bay_2", "british_front_strongpoint"],
+    ["british_front_bay_1", "british_front_dugout_position"],
+    ["british_front_bay_2", "british_listening_post"],
+    ["german_rear_staging", "german_support_trench"],
+    ["german_support_trench", "german_front_line"],
+    ["german_front_line", "german_front_bay_1"],
+    ["german_front_line", "german_front_bay_2"],
+    ["german_front_bay_1", "german_front_traverse"],
+    ["german_front_traverse", "german_front_bay_2"],
+    ["german_front_bay_2", "german_front_strongpoint"],
+    ["german_front_bay_1", "german_front_dugout_position"],
+    ["german_front_bay_2", "german_listening_post"]
+  ],
+  "wire_belts": [
+    {
+      "id": "british_wire_north",
+      "role": "wire_north",
+      "side": "british_commonwealth",
+      "gap_kind": "shell_cut",
+      "cut_seconds": 9.0,
+      "depth_m": 8.0,
+      "polyline": [[30, 60], [95, 60]]
+    },
+    {
+      "id": "german_wire_north",
+      "role": "wire_north",
+      "side": "german_empire",
+      "gap_kind": "shell_cut",
+      "cut_seconds": 9.0,
+      "depth_m": 8.0,
+      "polyline": [[-30, -60], [-95, -60]]
+    },
+    {
+      "id": "british_wire_south",
+      "role": "wire_south",
+      "side": "british_commonwealth",
+      "gap_kind": "intact",
+      "cut_seconds": 9.0,
+      "depth_m": 8.0,
+      "polyline": [[-95, 60], [-30, 60]]
+    },
+    {
+      "id": "german_wire_south",
+      "role": "wire_south",
+      "side": "german_empire",
+      "gap_kind": "intact",
+      "cut_seconds": 9.0,
+      "depth_m": 8.0,
+      "polyline": [[95, -60], [30, -60]]
+    }
+  ],
+  "dugouts": [
+    {
+      "id": "british_front_dugout",
+      "role": "front_dugout",
+      "side": "british_commonwealth",
+      "node_role": "front_dugout_position",
+      "entry_pos": [44, 82],
+      "plant_seconds": 3.0,
+      "fuse_seconds": 3.0,
+      "occupants": 2
+    },
+    {
+      "id": "german_front_dugout",
+      "role": "front_dugout",
+      "side": "german_empire",
+      "node_role": "front_dugout_position",
+      "entry_pos": [-44, -82],
+      "plant_seconds": 3.0,
+      "fuse_seconds": 3.0,
+      "occupants": 2
+    }
+  ],
+  "spawn_lanes": [
+    {
+      "id": "british_comm_trench_east",
+      "role": "comm_trench_east",
+      "side": "british_commonwealth",
+      "kind": "communication_trench",
+      "pos": [70, 112],
+      "yaw": 180
+    },
+    {
+      "id": "german_comm_trench_east",
+      "role": "comm_trench_east",
+      "side": "german_empire",
+      "kind": "communication_trench",
+      "pos": [-70, -112],
+      "yaw": 0
+    },
+    {
+      "id": "british_comm_trench_west",
+      "role": "comm_trench_west",
+      "side": "british_commonwealth",
+      "kind": "communication_trench",
+      "pos": [-70, 112],
+      "yaw": 180
+    },
+    {
+      "id": "german_comm_trench_west",
+      "role": "comm_trench_west",
+      "side": "german_empire",
+      "kind": "communication_trench",
+      "pos": [70, -112],
+      "yaw": 0
+    },
+    {
+      "id": "british_sap_head",
+      "role": "sap_head",
+      "side": "british_commonwealth",
+      "kind": "sap",
+      "pos": [15, 55],
+      "yaw": 180
+    },
+    {
+      "id": "german_sap_head",
+      "role": "sap_head",
+      "side": "german_empire",
+      "kind": "sap",
+      "pos": [-15, -55],
+      "yaw": 0
+    }
+  ],
+  "crater_lanes": [
+    {
+      "id": "crater_lane_north",
+      "from": [40, 50],
+      "to": [-30, -50],
+      "crater_count": 16,
+      "flare_exposure": 0.8
+    },
+    {
+      "id": "crater_lane_south",
+      "from": [-50, 50],
+      "to": [20, -50],
+      "crater_count": 14,
+      "flare_exposure": 0.7
+    }
+  ],
+  "landmarks": [
+    {
+      "id": "ferme_des_trois_tilleuls",
+      "kind": "ruined_farm",
+      "pos": [90, 0]
+    },
+    {
+      "id": "flooded_crater_basin",
+      "kind": "flooded_crater_basin",
+      "pos": [-70, -10]
+    },
+    {
+      "id": "juniper_pillbox",
+      "kind": "pillbox",
+      "pos": [-50, -95]
+    },
+    {
+      "id": "ruined_mill_ancre",
+      "kind": "ruined_mill",
+      "pos": [-100, -150]
+    },
+    {
+      "id": "aid_post_dugout",
+      "kind": "aid_post",
+      "pos": [90, 150]
+    },
+    {
+      "id": "orchard_stumps",
+      "kind": "orchard",
+      "pos": [120, 20]
+    },
+    {
+      "id": "sunken_road_ancre",
+      "kind": "sunken_road",
+      "pos": [0, 0]
+    },
+    {
+      "id": "shattered_tree_lone",
+      "kind": "shattered_tree",
+      "pos": [-110, 30]
+    },
+    {
+      "id": "graveyard_ancre",
+      "kind": "graveyard",
+      "pos": [80, -45]
+    },
+    {
+      "id": "mg_post_listening",
+      "kind": "mg_post",
+      "pos": [50, 72]
+    }
+  ]
+}

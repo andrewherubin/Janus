@@ -62,6 +62,54 @@ anything beyond this list without adding code and passing tests.
   standards and is not claimed as realistic; do not extend its procedural art
   pipeline or `mission.gd` world builders for the new era.
 
+## WW1 Pure Rules & Content Foundation (Implemented, Pure Python Only, 2026-12-27)
+
+- **Status:** additive, deterministic, stdlib-only WW1 rules/content/test
+  foundation is implemented and tested; the shipped WW2 prototype/runtime,
+  UI, assets, saves, networking, and existing `game/data/*.json` loaders are
+  unchanged. No WW1 GDScript runtime mirror, Godot scene, terrain/character/
+  weapon art, audio, UI or save-v3 migration is implemented yet, and Gate 1+
+  remain pending.
+- **Weapon action timelines (`game/src/core/ww1_actions.py`):** pure data-driven
+  action specs/state machine for AA/ADS raise/lower, sprint enter/exit
+  (`sprint-out-to-fire <= 0.45 s`), bolt cycle phases (`bolt_unlock`, `bolt_back`,
+  `eject`, `bolt_forward`, `bolt_lock`, `ready`), reload timelines (`clip`,
+  `detachable_mag`, `pistol`, `shotgun_shell`, `mg_feed`), fire/cooldown/
+  magazine gating, interrupt/cancel rules, melee/bayonet, grenade throw/fuse,
+  per-weapon overrides for all 10 roster weapons (`actions_for`), and
+  JSON-able snapshot/restore. Durations/ranges are checked against
+  `docs/design/ww1_standards.json` in tests.
+- **Heavy-simulation movement (`game/src/core/ww1_movement.py`):** walk 2.4,
+  crouch 1.4, stamina-limited sprint 4.2 m/s; sprint blocked while aiming,
+  crouched, exhausted/cooling down or traversing; stamina drain/recovery and
+  exhaustion cooldown; ADS/aiming and crouch speed/recovery multipliers;
+  1.25x weapon handling multiplier; contextual vault/mantle/climb/ladder
+  traversal validation with 0.4 m capsule, 0.35 m floor snap, 46 degree max
+  floor angle, stamina costs and deterministic step/snapshot API.
+- **Trench sector rules (`game/src/core/ww1_sector.py`):** shared Ancre/Juniper
+  pocket parameterized by `player_side` (`british_commonwealth` /
+  `german_empire`, 180-degree player-frame orientation) with phase clock
+  (prep/barrage/assault/consolidate/counterattack/relief), piecewise creeping
+  barrage schedule with optional holds, shell-cut/intact wire gaps and timed
+  wire cutting, trench node clearing/strongpoint capture, dugout charge/plant/
+  fuse detonation, seeded counterattack wave lanes/timing, relief handover,
+  timeout/breach/wiped outcomes, compact snapshot/restore and deterministic
+  `DeterministicRng`.
+- **Additive content validation/data (`game/src/content/ww1_validation.py`,
+  `game/data/ww1/`):** strict validators for `sector_ancre_juniper.json`
+  (18 symmetric trench nodes, links/reachability, 4 wire belts, dugouts,
+  spawn lanes, crater lanes, landmarks, side symmetry/bounds), `roles_ww1.json`
+  (4 roles, 10-weapon roster, per-weapon action overrides), and
+  `missions_ww1.json` (`ww1_over_the_top` assault and `ww1_stand_to` defense,
+  both side-selectable, phase/wave/barrage/objective/spawn-distance checks).
+  `tools/validate_content.py` runs the additive WW1 validation alongside
+  existing content validation.
+- **Tests:** `game/tests/unit/core/test_ww1_actions.py`,
+  `test_ww1_movement.py`, `test_ww1_sector.py`, and
+  `game/tests/integration/content/test_ww1_validation.py` cover timelines,
+  interrupts, movement/stamina/traversal edge cases, full both-side mission
+  timelines, snapshots and schema rejection cases.
+
 
 ## First-Person Rigged Viewmodel & Detailed PBR Weapon Overhaul (Implemented, 2026-12-27)
 

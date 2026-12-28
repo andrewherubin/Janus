@@ -15,6 +15,15 @@ changing it. Status must match `docs/context/CURRENT_STATE.md`.
 | WW1 vertical-slice definition, gates 0-5, build order, Look-Dev/Rifle Feel Lab plan | `docs/design/WW1_VERTICAL_SLICE.md` | `game/tests/unit/tools/test_next_era_standards.py` |
 | Agent/project contract & truth docs pointing at binding next-era standards (WW1 not implemented yet) | `AGENTS.md`, `docs/context/CURRENT_STATE.md`, `docs/ARCHITECTURE.md`, `docs/context/STATE_OWNERSHIP.md`, `README.md`, `docs/KNOWN_ISSUES.md` | `tools/check_architecture.py`, `game/tests/unit/tools/test_release_docs.py` |
 
+## WW1 Pure Rules & Content Foundation (Pure Python, 2026-12-27)
+
+| Feature | Source | Primary tests |
+|---------|--------|---------------|
+| WW1 weapon action timelines: ADS raise/lower, sprint enter/exit + sprint-out-to-fire, bolt cycle event phases, reload timelines (clip/detachable mag/pistol/shotgun shell/LMG feed), trigger/fire/cooldown gating, interrupt/cancel rules, melee/bayonet, grenade throw/fuse, `actions_for` roster profiles, snapshot/restore | `game/src/core/ww1_actions.py` | `game/tests/unit/core/test_ww1_actions.py` |
+| WW1 heavy-simulation movement: walk/crouch/sprint/ADS speeds, stamina drain/recovery/exhaustion cooldown, sprint blocks, vault/mantle/climb/ladder traversal constraints (0.4 m capsule, 0.35 m floor snap, 46 deg floor angle), handling multiplier, step/snapshot API | `game/src/core/ww1_movement.py` | `game/tests/unit/core/test_ww1_movement.py` |
+| WW1 trench sector rules: side-parameterized shared pocket, phase clock, creeping barrage schedule/holds, wire gaps/cutting, node/strongpoint capture, dugout charge/fuse, seeded counterattack waves, relief/victory/loss timers, compact snapshots, `DeterministicRng` | `game/src/core/ww1_sector.py` | `game/tests/unit/core/test_ww1_sector.py` |
+| Additive WW1 content data + strict validators/loaders: Juniper pocket sector (nodes/links/wires/dugouts/lanes/craters/landmarks/symmetry), roles/kit/weapon-action overrides, side-selectable `ww1_over_the_top`/`ww1_stand_to` missions; wired into content validation CLI | `game/data/ww1/sector_ancre_juniper.json`, `roles_ww1.json`, `missions_ww1.json`, `game/src/content/ww1_validation.py`, `tools/validate_content.py` | `game/tests/integration/content/test_ww1_validation.py`, `python tools/dev.py verify` |
+
 ## Map Liveliness, Authored Clusters & Ambient Visual Life (2026-12-27)
 
 | Feature | Source | Primary tests |
