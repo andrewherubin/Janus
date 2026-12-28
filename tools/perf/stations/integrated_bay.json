@@ -1,0 +1,53 @@
+{
+  "schema": "janus-perf-stations-v1",
+  "id": "integrated_bay",
+  "scene": "res://lookdev/integrated_bay/integrated_bay.tscn",
+  "tier": "High",
+  "width": 1920,
+  "height": 1080,
+  "warmup_frames": 24,
+  "measured_frames": 150,
+  "monitor_settle_ms": 1200,
+  "vsync": false,
+  "caveats": [
+    "Warm-up is 24 frames plus at least 1.2 s so Godot's once-per-second Performance process/physics monitors refresh past load values.",
+    "Static look-dev lab: 100 grounded kit instances, 5 posed LOD0 characters, 7 free-standing weapon props plus FP rig; no gameplay, AI, particles, collision or streaming.",
+    "All hero assets render LOD0; runtime GLTF textures are not VRAM-compressed in the lab loader.",
+    "Frame time is end-to-end present throughput (RenderingServer.frame_post_draw delta), not an isolated GPU timestamp.",
+    "Shared-machine measurements can drift +/-10-20%; compare tolerances are avg +10%, p95 +15%, draw calls +10%, primitives +10%."
+  ],
+  "stations": [
+    {
+      "name": "inside_trench_bay",
+      "intent": "Eye-level down Bay 2: corrugated revetment, duckboards, sandbag fire-step platform, soldiers, crates and firing gap."
+    },
+    {
+      "name": "over_the_top",
+      "intent": "Over British A's shoulder across the cleared wire lane and craters to the ruin strongpoint and German A."
+    },
+    {
+      "name": "nml_combat",
+      "intent": "No Man's Land skirmish foreground with British C advancing, German B by crater/tree, wire and ruin beyond."
+    },
+    {
+      "name": "duo_closeup",
+      "intent": "Close full-body British C and German B 3.5 m apart, rifles shouldered, crater debris behind."
+    },
+    {
+      "name": "weapons_gear",
+      "intent": "Crossed full-length SMLE and Gewehr 98, five Mills grenades, sandbag/revetment/chalk context."
+    },
+    {
+      "name": "first_person_trench",
+      "intent": "First-person view in Bay 3 with British FP arms and SMLE over duckboards/revetments."
+    },
+    {
+      "name": "bay1_dugout",
+      "intent": "Bay 1 timber dugout portal, wet sump floor, duckboards, barrel and revetments."
+    },
+    {
+      "name": "overview_bay",
+      "intent": "Establishing elevated overview of the 30 m trench line, wire, craters, NML skirmish and ruined farm."
+    }
+  ]
+}
