@@ -124,25 +124,36 @@ the trigger grip and a fore-end support point; the weapons are not left
 floating and no figure is in the rest A-pose.
 
 **Polish branch addition (`lookdev/characters-polish`, not merged):**
-`soldier_poser.gd` now exposes `apply_grip_pose(grip_doc, side, pose_name)`
-(finger pose deltas are applied on top of the IK-solved hands as rest-local
-rotations; see `docs/lookdev/CHARACTERS_LAB.md` for the
-`grip_poses.json` schema). The lab loads
-`res://game/assets/ww1/characters/grip_poses.json` before building the
-characters, applies `rifle_right_grip` + `rifle_left_support` to every posed
-rifleman in `_solve_arms_for_weapon()` and applies the combined
-`fp_rifle_grip` pose to the first-person arms rig. The character GLBs in
-this branch also carry the polished faces, Brodie scrim net, Stahlhelm/boot/
+`soldier_poser.gd` exposes `apply_weapon_fit_arm(grip_doc, weapon_id, side, xf, pole)`
+built on `ik_arm_transform(side, wrist_target, hand_global_rot, pole)` and
+`apply_grip_pose(grip_doc, side, pose_name)`. `grip_poses.json` v2 carries a
+`weapon_fit` entry for the SMLE No.1 Mk III and Gewehr 98 (hand bone origin
+`wrist_pos_m` + orientation `hand_rot_quat_xyzw` in weapon-local glTF space
+plus the pre-solved finger pose name; see `docs/lookdev/CHARACTERS_LAB.md`).
+The lab loads `res://game/assets/ww1/characters/grip_poses.json` before
+building the characters, and `_solve_arms_for_weapon()` places both hands from
+the weapon-local fits (IK reaches the fitted wrist transform, hand rotation is
+authoritative, finger deltas wrap the stock/fore-end) instead of the earlier
+hand-direction hints. The first-person arms rig (`_build_fp_rig`) uses the
+same SMLE `weapon_fit` entries: the FP camera-space weapon puts the fitted
+right wrist at `(0.100, −0.055, −0.145)` with inner rotation
+`(1.5°, 8.0°, −8.0°)` (sling hidden), and both FP arms are solved from the
+weapon fit transformed into the arms model space (`Basis(UP, PI)` at
+`(0.0, −1.60, −0.085)`), so both hands visibly grip the SMLE (right hand on
+the stock wrist with index on the trigger, left hand cupped under the
+fore-end ahead of the magazine). The character GLBs in this branch also carry
+detailed LOD0 hands + nail plates, longer arms, a dedicated 2K FP hand atlas,
+upper-arm-capped FP sleeves, polished faces, Brodie scrim net, Stahlhelm/boot/
 webbing detail, fixed German canister clearance and 1K gear atlas.
 
 **Weapons in context:** SMLE No.1 MkIII on British A/B/C, Gewehr 98 on German
 A/B (all LOD0, 26,752 / 29,928 tris); two more LOD0 rifles (SMLE + Gewehr 98)
 crossed on the supply crates in Bay 2 for the `weapons_gear` still life; four
 Mills No.5 LOD0 grenades (stand/lying on the crates, one on the platform);
-`first_person_trench` uses a camera-local British `*_fp_arms.glb` (11,000 tris,
-2 materials) posed by the same IK solver to the SMLE hip composition
-(`right_hand_grip` at camera `(0.152, −0.132, −0.242)`, rotation
-`(2°, 8.5°, −8.5°)`, sling hidden) from the weapon probe.
+`first_person_trench` uses a camera-local British `*_fp_arms.glb` (two arm
+material slots: LOD0 uniform sleeve atlas + dedicated 2K FP hand atlas, see
+`CHARACTERS_LAB.md`) posed by the weapon-fit solver to the SMLE hip
+composition described above (sling hidden).
 
 ## 3. Stations (cameras are deterministic; keys 1–8 interactive, Esc quits)
 
@@ -174,11 +185,9 @@ draw calls, primitives, save error).
 **1600×900 PNGs** (`...\1600x900\`): the same eight stations named
 `<station>_1600x900.png`, plus `shots_1600x900.json`.
 
-**Polish-branch re-render (2026-12-27, outside repo):**
-`C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\characters\polish\integrated\1920x1080\<station>_1920x1080.png`
-contains all eight stations re-rendered with the `lookdev/characters-polish`
-GLBs + grip poses (see `CHARACTERS_LAB.md`; the `integrated` report numbers
-and bench above describe the original `lookdev/integrated-bay` assets).
+**Polish-branch re-renders (2026-12-27, outside repo):**
+- iteration 3 (grip presets, faces, gear maps): `C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\characters\polish\integrated\1920x1080\<station>_1920x1080.png` (all eight stations).
+- iteration 4 (weapon-fit grips + detailed hands + two-arm FP rig): `C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\characters\polish\integrated_v4\1920x1080\<station>_1920x1080.png` (all eight stations; `first_person_trench` now shows both khaki sleeves, right hand on the stock wrist with index on the trigger and left hand cupped under the fore-end). The `integrated` report numbers and bench above describe the original `lookdev/integrated-bay` assets.
 
 All 16 PNGs were reopened after rendering; every image is non-blank
 (luma mean 0.23–0.62, std 0.08–0.29), exact requested dimensions, 1.2–3.3 MB.
@@ -262,11 +271,13 @@ LOD/streaming policy.
   skirmishing mid-ground, and the ruin strongpoint + German A visible at
   ~30 m centre. The foreground-to-horizon layers make the scene feel like a
   place rather than isolated assets on a plane.
-- `first_person_trench` works better than expected: the committed British FP
-  arms + SMLE hip composition sits naturally inside Bay 3 with revetments,
-  duckboards, ladder and sandbagged rim; the right hand reads on the stock
-  wrist, the left forearm comes in under the fore-end (left hand mostly
-  occluded by the stock).
+- `first_person_trench` works: the committed British FP arms + SMLE hip
+  composition sits inside Bay 3 with revetments, duckboards, ladder and
+  sandbagged rim. Iteration 4 poses both arms from the SMLE `weapon_fit`
+  solve: the right hand reads on the stock wrist with the index finger on the
+  trigger and the left hand cups the fore-end ahead of the magazine; both
+  khaki sleeves (now including the upper arm, capped) enter from the bottom
+  corners, and the FP hand mesh uses its dedicated 2K atlas.
 - `inside_trench_bay` connects revetted walls, duckboards, raised firing
   platform with British A, crouched British B, ladder, sandbag stacks and
   crates/Mills in one readable interior.
@@ -282,20 +293,23 @@ LOD/streaming policy.
    improvised firing platform they look like a pile of sacks; stacking three
    courses to clear the 2.3 m-deep bay parapet exaggerates this. The sandbag
    parapet/parados runs in Bay 1/3 are more convincing at distance.
-2. **Characters/hands are stylised, not photoreal.** Faces are simple
-   low-poly heads with painted eyes/hair; hands have no authored grip/finger
-   pose and fingers are inherited from the open rest pose, so the hands rest
-   on stocks rather than wrapping. British B's high-port SMLE crosses the
-   frame prominently; British C/German B stand/duel in fairly open ground in
-   `over_the_top`. All poses are static one-off IK poses — no animation clips,
-   cloth, facial or breathing motion.
-3. **Manifest hand socket not used directly.** The weapon manifest
-   `left_hand_grip` (`z = −0.43` SMLE / `−0.455` G98) is beyond the 0.47 m
-   shoulder-to-wrist reach of this rig while the butt is shouldered; a
-   fore-end support point closer to the trigger guard (`z ≈ −0.165` / `−0.175`)
-   is used instead. Calling the manifest socket caused a ~6 cm IK clamp
-   (logged during iteration). This needs a dedicated grip pose/arm-length
-   decision or updated socket contract in Gate 2.
+2. **Characters/hands are improved but still stylised, not photoreal.**
+   Faces are low-poly heads with painted eyes/hair; iteration 4 fits both
+   hands physically to each weapon (SMLE/G98 `weapon_fit` solves: right palm
+   on the stock wrist with index on the trigger, left hand cupped under the
+   fore-end ahead of the magazine) so the rifles are no longer held by open
+   rest-pose hands; the left palm heel/thenar still float off the narrow
+   fore-end and the tightest hand vertices sink ~4.7-5.0 mm into the stock.
+   British B's high-port SMLE crosses the frame prominently; British C/German
+   B stand/duel in fairly open ground in `over_the_top`. All poses are static
+   one-off IK poses — no animation clips, cloth, facial or breathing motion.
+3. **Manifest support-hand socket not used directly.** The weapon manifest
+   `left_hand_grip` (`z = −0.43` SMLE / `−0.455` G98) is still beyond the
+   lengthened 0.55 m shoulder-to-wrist reach of this rig while the butt is
+   shouldered; the physical support-hand solve sits at `z ≈ −0.312` (SMLE,
+   ahead of the protruding magazine) and `−0.222` (G98) with `weapon_fit`
+   wrist transforms, not at the manifest socket. This needs an updated socket
+   contract (or a dedicated support-hand socket) in Gate 2.
 4. **Terrain/material streaks.** The terrain stream's steep-face/planar
    projection leaves visible smeared wood-grain-like streaks on slopes and
    foreground mud (most obvious bottom-right of `nml_combat`/`overview_bay`

@@ -298,7 +298,37 @@ def main() -> int:
                 q = entry.get("quat_xyzw")
                 if not isinstance(q, list) or len(q) != 4:
                     errors.append(f"grip_poses.json: pose {pname} bone {bname} missing quat_xyzw")
-        report["grip_poses"] = {"poses": sorted(poses.keys()), "finger_bones": len(finger_names)}
+        wf = grip.get("weapon_fit", {})
+        wf_report: Dict[str, Any] = {}
+        if wf:
+            if not isinstance(wf, dict):
+                errors.append("grip_poses.json: weapon_fit must be an object")
+                wf = {}
+            for wid, sides in wf.items():
+                if not isinstance(sides, dict):
+                    errors.append(f"grip_poses.json: weapon_fit {wid} must be an object")
+                    continue
+                side_keys = sorted(sides.keys())
+                wf_report[wid] = {"sides": side_keys}
+                for side in ("left", "right"):
+                    entry = sides.get(side)
+                    if not isinstance(entry, dict):
+                        errors.append(f"grip_poses.json: weapon_fit {wid} missing {side} entry")
+                        continue
+                    wp = entry.get("wrist_pos_m")
+                    if not isinstance(wp, list) or len(wp) != 3 or not all(isinstance(v, (int, float)) for v in wp):
+                        errors.append(f"grip_poses.json: weapon_fit {wid}.{side} wrist_pos_m must be 3 numbers")
+                    hr = entry.get("hand_rot_quat_xyzw")
+                    if not isinstance(hr, list) or len(hr) != 4 or not all(isinstance(v, (int, float)) for v in hr):
+                        errors.append(f"grip_poses.json: weapon_fit {wid}.{side} hand_rot_quat_xyzw must be 4 numbers")
+                    else:
+                        norm = sum(float(v) * float(v) for v in hr) ** 0.5
+                        if abs(norm - 1.0) > 1e-3:
+                            errors.append(f"grip_poses.json: weapon_fit {wid}.{side} hand_rot_quat_xyzw not unit (|q|={norm:.4f})")
+                    pose_name = entry.get("pose")
+                    if not isinstance(pose_name, str) or pose_name not in poses:
+                        errors.append(f"grip_poses.json: weapon_fit {wid}.{side} references unknown pose {pose_name!r}")
+        report["grip_poses"] = {"poses": sorted(poses.keys()), "finger_bones": len(finger_names), "weapon_fit": wf_report}
     print(json.dumps({"ok": not errors, "errors": errors, "report": report}, indent=2))
     if args.json_out:
         Path(args.json_out).write_text(json.dumps({"ok": not errors, "errors": errors, "report": report}, indent=2), encoding="utf-8")

@@ -707,6 +707,13 @@ def make_skin_zone(
     col = _m_tint(nb, col, hand_tan, 0.26, "#8a5c44")
     hand_soot = _m_mul(nb, hand_mask, nb.map_range(mud_fleck, 0.64, 0.78, 0.0, 1.0))
     col = _m_tint(nb, col, hand_soot, 0.45, "#2a241e")
+    # hand close-up detail: knuckle/palm creases hold dirt, tendons/veins read as subtle colour shifts
+    hand_crease = nb.noise(nb.mapping(obj_co, scale=(1.8, 1.8, 0.55)), 92.0, 4.0, 0.62, 1.2)
+    hand_tendon = nb.noise(nb.mapping(obj_co, scale=(2.4, 2.4, 0.42)), 25.0, 3.0, 0.55, 0.7)
+    crease_mask = _m_mul(nb, hand_mask, nb.map_range(hand_crease, 0.54, 0.76, 0.0, 1.0))
+    col = _m_tint(nb, col, crease_mask, 0.34, "#2e241b")
+    tendon_mask = _m_mul(nb, hand_mask, nb.map_range(hand_tendon, 0.42, 0.70, 0.0, 1.0))
+    col = _m_tint(nb, col, tendon_mask, 0.20, "#8a5a48")
     # small brow scar (British) breaks the symmetric doll face
     if scar > 0.001:
         scar_m = _m_mul(nb, _m_ellipse(nb, abs_px, py, pz, eye_x + 0.011, eye_y - 0.004, eye_z + 0.034, 0.019, 0.030, 0.0030, 0.25, 1.0), front)
@@ -778,6 +785,9 @@ def make_skin_zone(
     h = _m_add(nb, h, _m_mul(nb, lip_wr, nb.value(0.30)))
     if normal_stubble is not None:
         h = _m_add(nb, h, _m_mul(nb, normal_stubble, nb.value(0.42)))
+    hand_h = _m_mul(nb, hand_mask, _m_add(nb, _m_mul(nb, nb.noise(nb.mapping(obj_co, scale=(1.9, 1.9, 0.42)), 68.0, 4.0, 0.6, 1.0), nb.value(0.55)),
+                                               _m_mul(nb, nb.noise(nb.mapping(obj_co, scale=(2.6, 2.6, 0.5)), 30.0, 3.0, 0.55, 0.6), nb.value(0.45))))
+    h = _m_add(nb, h, _m_mul(nb, hand_h, nb.value(0.60)))
     normal = nb.bump(h, strength=0.42, distance=0.0009)
 
     # --- cropped painted hair (nape, sideburns, around ears) ---
@@ -849,6 +859,21 @@ def make_alpha_card_zone(name: str, texture_path: str, tint_hex: str = "#2d241b"
     normal = nb.bump(nb.math("MULTIPLY", gray, 0.6), strength=0.45, distance=0.0012)
     z = finalize_zone(name, group, nb, col, nb.value(rough), nb.value(0.0), normal, alpha=alpha, has_alpha=True)
     return z
+
+
+def make_nail_zone(name: str, tint_hex: str = "#b99f8c", group: str = "skin") -> ZoneMaterial:
+    mat, nb = new_zone_material(name, group)
+    obj_co = nb.texcoord("Object")
+    tint = hex_lin(tint_hex)
+    n = nb.noise(obj_co, 55.0, 3.0, 0.55, 0.5)
+    col = nb.mix(nb.map_range(n, 0.34, 0.72, 0.0, 0.40), nb.rgb(tint), nb.rgb(scale_color(tint, 0.80)))
+    streak = nb.noise(nb.mapping(obj_co, scale=(1.6, 1.6, 4.0)), 110.0, 2.0, 0.5, 0.4)
+    col = nb.mix(nb.map_range(streak, 0.40, 0.74, 0.0, 0.20), col, nb.rgb(scale_color(tint, 1.10)))
+    grime = nb.noise(obj_co, 18.0, 3.0, 0.62, 0.5)
+    col = nb.mix(nb.map_range(grime, 0.44, 0.80, 0.0, 0.32), col, nb.rgb(scale_color(tint, 0.60)))
+    rough = nb.map_range(nb.noise(obj_co, 34.0, 3.0, 0.55, 0.7), 0.3, 0.7, 0.36, 0.54)
+    normal = nb.bump(streak, strength=0.22, distance=0.0004)
+    return finalize_zone(name, group, nb, col, rough, nb.value(0.0), normal)
 
 
 def make_hair_zone(name: str, tint_hex: str = "#3a2d22", group: str = "skin", rough: float = 0.68) -> ZoneMaterial:

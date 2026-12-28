@@ -486,7 +486,7 @@ def add_shoulder_strap(ctx: BuildContext, surf: TunicSurface, side: int, zone: s
     add_button(ctx, "ShoulderStrapButton", p0 + Vector((0.0, 0.0, 0.0032)), Vector((0.0, -0.3, 1.0)).normalized(), radius=0.0088, height=0.0035, zone=brass_zone(ctx))
 
 
-def build_sleeves(ctx: BuildContext, zone: str, cuff_zone: Optional[str] = None, wrist_ease: float = 0.010, shoulder_ease: float = 0.014, segments: int = 14, stations: int = 12, thickness: float = 0.0035, cuff_band: bool = True, cuff_button: bool = True, cuff_len: float = 0.058) -> None:
+def build_sleeves(ctx: BuildContext, zone: str, cuff_zone: Optional[str] = None, wrist_ease: float = 0.010, shoulder_ease: float = 0.014, segments: int = 12, stations: int = 12, thickness: float = 0.0035, cuff_band: bool = True, cuff_button: bool = True, cuff_len: float = 0.058) -> None:
     metrics = ctx.metrics
     for side in (-1, 1):
         arm = metrics.arms[side]
@@ -584,7 +584,7 @@ def build_sleeves(ctx: BuildContext, zone: str, cuff_zone: Optional[str] = None,
                 add_button(ctx, "CuffButton", bp, bdir, radius=0.0075, height=0.0035, zone=brass_zone(ctx), segments=8)
 
 
-def build_breeches(ctx: BuildContext, zone: str, hem_z: float, waist_z: float = 0.98, segments: int = 16, rings: int = 14, blouse_amp: float = 0.012, thickness: float = 0.0035) -> None:
+def build_breeches(ctx: BuildContext, zone: str, hem_z: float, waist_z: float = 0.98, segments: int = 14, rings: int = 13, blouse_amp: float = 0.012, thickness: float = 0.0035) -> None:
     metrics = ctx.metrics
     for side in (-1, 1):
         ring_list: List[List[Vector]] = []
@@ -634,7 +634,7 @@ def build_breeches(ctx: BuildContext, zone: str, hem_z: float, waist_z: float = 
         ctx.add(obj, zone)
 
 
-def build_puttees(ctx: BuildContext, zone: str, z0: float, z1: float, segments: int = 12, rings: int = 19, paste_amp: float = 0.0044, thickness: float = 0.0026, ease: float = 0.0082) -> None:
+def build_puttees(ctx: BuildContext, zone: str, z0: float, z1: float, segments: int = 10, rings: int = 15, paste_amp: float = 0.0044, thickness: float = 0.0026, ease: float = 0.0082) -> None:
     """Snug spiral-wrapped wool puttees with overlapping wrap edges and a tied tape."""
     metrics = ctx.metrics
     pitch = (z1 - z0) / 5.0
@@ -1014,7 +1014,7 @@ def build_boot_heel_iron(ctx: BuildContext, shell: bpy.types.Object, side: int, 
     ctx.add(iron, zone)
 
 
-def build_ankle_boot(ctx: BuildContext, side: int, leather_zone: str, sole_zone: str = "gear_leather_black", lace_zone: Optional[str] = None, shaft_top: float = 0.165, ground_z: float = 0.0, sole_top: float = 0.030, eyelet_zone: Optional[str] = "gear_brass", decimate_target: int = 1070) -> None:
+def build_ankle_boot(ctx: BuildContext, side: int, leather_zone: str, sole_zone: str = "gear_leather_black", lace_zone: Optional[str] = None, shaft_top: float = 0.165, ground_z: float = 0.0, sole_top: float = 0.030, eyelet_zone: Optional[str] = "gear_brass", decimate_target: int = 850) -> None:
     # continuous foot/ankle upper with vamp crease folds; the top edge sits inside the puttees
     shell = extract_foot_shell(ctx, f"BootUpper_{'L' if side>0 else 'R'}", side, max_z=shaft_top, offset=0.011, sole_top=sole_top, offset_top=0.0045, smooth_iters=2, decimate_target=decimate_target, crease_amp=0.0022, crease_z=(0.036, 0.090), crease_y_max=-0.055, crease_seed=1.3 if side > 0 else 2.6)
     ctx.add(shell, leather_zone)
@@ -1023,7 +1023,7 @@ def build_ankle_boot(ctx: BuildContext, side: int, leather_zone: str, sole_zone:
     build_boot_laces(ctx, shell, side, lace_zone or leather_zone, ground_z, eyelet_zone=eyelet_zone)
 
 
-def build_jackboot(ctx: BuildContext, side: int, leather_zone: str, sole_zone: str = "gear_leather_black", shaft_top: float = 0.468, ground_z: float = 0.0, sole_top: float = 0.032, decimate_target: int = 1950) -> None:
+def build_jackboot(ctx: BuildContext, side: int, leather_zone: str, sole_zone: str = "gear_leather_black", shaft_top: float = 0.468, ground_z: float = 0.0, sole_top: float = 0.032, decimate_target: int = 1700) -> None:
     # tall continuous foot-to-calf leather upper with ankle crease folds; top edge sits inside the breeches blouse
     shell = extract_foot_shell(ctx, f"JackbootUpper_{'L' if side>0 else 'R'}", side, max_z=shaft_top, offset=0.010, sole_top=sole_top, offset_top=0.0060, smooth_iters=2, decimate_target=decimate_target, crease_amp=0.0026, crease_z=(0.040, 0.155), crease_y_max=1.0, crease_seed=0.8 if side > 0 else 2.1)
     ctx.add(shell, leather_zone)
@@ -1186,7 +1186,7 @@ def build_brodie_helmet(ctx: BuildContext, zone: str, liner_zone: str, strap_zon
 
     # --- scrim net draped over bowl and brim (thin hessian cords) ---
     if net_zone in ctx.zones:
-        n_mer = 10
+        n_mer = 9
         for mi in range(n_mer):
             theta = 2.0 * math.pi * (mi + 0.5) / n_mer
             pts: List[Vector] = []
@@ -1204,7 +1204,7 @@ def build_brodie_helmet(ctx: BuildContext, zone: str, liner_zone: str, strap_zon
             _orient_faces_outward(cord, Vector((0.0, cy, z_bowl_rim + 0.03)), up_bias=0.8)
             ctx.add(cord, net_zone, weighting="rigid", bone="head")
         n_ring_seg = 18
-        for ri, phi in enumerate((0.66, 1.04, 1.38)):
+        for ri, phi in enumerate((0.72, 1.20)):
             pts = []
             ns = []
             for i in range(n_ring_seg + 1):
