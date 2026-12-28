@@ -113,7 +113,8 @@ func _exit_tree() -> void:
 
 
 func _finish_fail(reason: String) -> void:
-	push_warning("WorldBackdropCapture failed: %s (%s)" % [_era_key, reason])
+	if DisplayServer.get_name() != "headless":
+		push_warning("WorldBackdropCapture failed: %s (%s)" % [_era_key, reason])
 	if _era_key != "":
 		_failed[_era_key] = reason
 		_capturing.erase(_era_key)
