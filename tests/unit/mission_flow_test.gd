@@ -55,7 +55,7 @@ func test_era_registry_drives_ww1_runtime_loading_plan_and_config() -> void:
 	assert_eq(EraContext.normalize_side("ww1", "british"), "british_commonwealth")
 	assert_eq(EraContext.normalize_side("ww1", "german"), "german_empire")
 	assert_eq(ContentService.new().active_era_profile().get("era_id", ""), "ww1")
-	var contract := ContractData.new("ww1_over_the_top", "ww1", false, 1.0, "ww1_over_the_top", "german")
+	var contract := ContractData.new("ww1_over_the_top", "ww1", false, "ww1_over_the_top", "german")
 	var config := MissionFlowRules.resolve_contract_config(contract)
 	assert_eq(str(config["era_id"]), "ww1")
 	assert_eq(str(config["mission_id"]), "ww1_over_the_top")
@@ -66,7 +66,7 @@ func test_era_registry_drives_ww1_runtime_loading_plan_and_config() -> void:
 	var again := MissionFlowRules.resolve_contract_config(contract)
 	assert_eq(int(config["seed"]), int(again["seed"]), "seed must be deterministic for a contract")
 	assert_greater(int(config["seed"]), 0)
-	var other_contract := ContractData.new("stand_contract", "ww1", false, 1.0, "ww1_stand_to", "british")
+	var other_contract := ContractData.new("stand_contract", "ww1", false, "ww1_stand_to", "british")
 	var other := MissionFlowRules.resolve_contract_config(other_contract)
 	assert_eq(str(other["player_side"]), "british_commonwealth")
 	assert_eq(str(other["mission_id"]), "ww1_stand_to")
@@ -109,7 +109,7 @@ func test_era_registry_drives_ww1_runtime_loading_plan_and_config() -> void:
 
 func test_result_mapping_victory_objectives_rewards_bonus_and_persistence() -> void:
 	var state = _new_state("victory")
-	var contract := ContractData.new("ww1_over_the_top", "ww1", false, 1.0, "ww1_over_the_top", "german_empire")
+	var contract := ContractData.new("ww1_over_the_top", "ww1", false, "ww1_over_the_top", "german_empire")
 	state.start_mission(contract)
 	var merc_uuid := str(state.roster[0].merc_uuid)
 	var mission_def := _mission_def("ww1_over_the_top", "german_empire")
@@ -140,7 +140,6 @@ func test_result_mapping_victory_objectives_rewards_bonus_and_persistence() -> v
 	assert_eq(str(plan["player_side"]), "german_empire")
 	assert_eq(str(plan["era_id"]), "ww1")
 	assert_eq(str(plan["runtime_kind"]), "trench")
-	assert_in_delta(float(plan["bonus_xp_percent"]), 0.0, 0.0001)
 	assert_eq((plan["completed_objectives"] as Array).size(), required_count)
 	assert_eq((plan["objectives"] as Array).size(), state.objectives.size())
 	assert_false(bool(plan["permadeath"]))
@@ -152,8 +151,12 @@ func test_result_mapping_victory_objectives_rewards_bonus_and_persistence() -> v
 	var rewards: Dictionary = plan["rewards"]
 	assert_true(bool(rewards.get("applied", false)))
 	assert_true(bool(rewards.get("success", false)))
-	assert_eq(int(rewards.get("xp_per_survivor", 0)), 120)
-	assert_greater(int(rewards.get("total_xp", 0)), 0)
+	assert_eq(int(rewards.get("fee", 0)), 120)
+	assert_eq(int(rewards.get("optional_bonus", 0)), 0)
+	assert_eq(int(rewards.get("payout", 0)), 120)
+	assert_eq(int(rewards.get("ledger_delta", 0)), 120)
+	assert_eq(int(plan["ledger_delta"]), 120)
+	assert_false(rewards.has("total_xp"), "no XP rewards in v4")
 	assert_true(str((plan["mission_meta"] as Dictionary).get("setting", "")).contains("Juniper"))
 	assert_eq(state.last_result, "completed")
 	assert_eq(state.last_result_cause, "relief_handover")
@@ -162,12 +165,19 @@ func test_result_mapping_victory_objectives_rewards_bonus_and_persistence() -> v
 			assert_false(obj.is_completed(), "optional objective without runtime tracking stays incomplete")
 		else:
 			assert_true(obj.is_completed(), "required objective should be completed: %s" % obj.id)
-	assert_eq(int(state.roster[0].xp), 120)
-	assert_eq(int(state.player_xp), 60)
+	assert_eq(int(state.roster[0].record.extracted), 1)
+	assert_eq(int(state.roster[0].record.contracts), 1)
+	assert_eq(state.get_merc_dict(merc_uuid).get("kit", {})["wear"], 1)
 	var summary: Dictionary = state.last_reward_summary
-	assert_true(bool(summary.get("rewarded", false)))
-	assert_in_delta(float(summary.get("bonus_xp_percent", -1.0)), 0.0, 0.0001)
-	var entries: Array = state.save_service.load_journal_entries()
+	assert_eq(str(summary.get("status", "")), "extracted")
+	assert_eq(int(summary.get("payout", 0)), 120)
+	assert_eq(int(summary.get("ledger_delta", 0)), 120)
+	assert_eq(int(summary.get("ledger_before", 0)), 120)
+	assert_eq(int(summary.get("ledger_after", 0)), 240)
+	assert_eq(str(plan["deploy_outcome"]), "extracted")
+	assert_true(bool(plan["kit_returned"]))
+	assert_false(bool(plan["wounded"]))
+	var entries: Array = state.company_journal_entries()
 	var last: Dictionary = entries[entries.size() - 1]
 	var last_data: Dictionary = last.get("data", {})
 	assert_eq(str(last.get("event", "")), "extract")
@@ -180,44 +190,46 @@ func test_result_mapping_victory_objectives_rewards_bonus_and_persistence() -> v
 		"user://test_mission_flow_victory_save.json", "user://test_mission_flow_victory_journal.json"
 	)
 	reloaded.load_profile_state()
-	assert_eq(reloaded.last_result, "completed")
-	assert_eq(reloaded.last_result_cause, "relief_handover")
-	assert_eq(int(reloaded.player_xp), 60)
+	var reloaded_entries: Array = reloaded.company_journal_entries()
+	var reloaded_last: Dictionary = reloaded_entries[reloaded_entries.size() - 1]
+	assert_eq(str(reloaded_last.get("event", "")), "extract")
+	assert_eq(str((reloaded_last.get("data", {}) as Dictionary).get("cause", "")), "relief_handover")
+	assert_eq(int(reloaded.roster[0].record.extracted), 1)
+	assert_eq(int(reloaded.company_funds()), 240)
 	assert_eq(str(reloaded.roster[0].merc_uuid), merc_uuid)
 	reloaded.free()
 	state.free()
 
-	# Configured victory bonus applies only on victory with all waves repelled.
+	# Optional objective bonus, hard fee and field-mod offer follow transparent v4 terms.
 	var bonus_state = _new_state("bonus")
 	bonus_state.start_mission(contract)
 	var bonus_def := mission_def.duplicate(true)
-	bonus_def["defense_bonus_percent"] = 0.25
-	var bonus_plan := MissionFlowRules.apply_result(bonus_state, result, bonus_def)
-	assert_in_delta(float(bonus_plan["bonus_xp_percent"]), 0.25, 0.0001)
-	assert_eq(int(bonus_state.roster[0].xp), 150)
-	assert_eq(int(bonus_state.player_xp), 75)
-	assert_eq(int((bonus_plan["rewards"] as Dictionary).get("xp_per_survivor", 0)), 150)
-	var bonus_summary: Dictionary = bonus_state.last_reward_summary
-	assert_in_delta(float(bonus_summary.get("bonus_xp_percent", 0.0)), 0.25, 0.0001)
-	assert_true(bool(bonus_summary.get("defense_bonus_applied", false)))
+	var bonus_result := result.duplicate(true)
+	bonus_result["optional_complete"] = true
+	var bonus_plan := MissionFlowRules.apply_result(bonus_state, bonus_result, bonus_def)
+	var bonus_rewards: Dictionary = bonus_plan["rewards"]
+	assert_eq(int(bonus_rewards.get("fee", 0)), 120)
+	assert_eq(int(bonus_rewards.get("optional_bonus", 0)), 30)
+	assert_eq(int(bonus_rewards.get("payout", 0)), 150)
+	assert_eq(int(bonus_plan.get("ledger_delta", 0)), 150)
+	assert_eq(int(bonus_state.company_funds()), 270)
+	assert_eq((bonus_plan.get("field_mod_offer", []) as Array).size() > 0, true, "optional completion offers a field mod")
+	assert_false((bonus_plan["rewards"] as Dictionary).has("total_xp"))
+	var hard_contract := ContractData.new("hard_contract", "ww1", true, "ww1_over_the_top", "german_empire")
+	var hard_state = _new_state("hard")
+	hard_state.start_mission(hard_contract)
+	var hard_plan := MissionFlowRules.apply_result(hard_state, result, mission_def)
+	assert_eq(int((hard_plan["rewards"] as Dictionary).get("fee", 0)), 180)
+	assert_eq(int((hard_plan["rewards"] as Dictionary).get("payout", 0)), 180)
+	assert_eq(str((hard_plan["rewards"] as Dictionary).get("risk", "")), "hard")
+	hard_state.free()
 	bonus_state.free()
-
-	assert_in_delta(MissionFlowRules.bonus_xp_percent(result, mission_def), 0.0, 0.0001)
-	assert_in_delta(MissionFlowRules.bonus_xp_percent(result, bonus_def), 0.25, 0.0001)
-	var partial_waves := result.duplicate(true)
-	partial_waves["waves_repelled"] = 2
-	partial_waves["waves_spawned"] = 3
-	assert_in_delta(MissionFlowRules.bonus_xp_percent(partial_waves, bonus_def), 0.0, 0.0001)
-	var loss := result.duplicate(true)
-	loss["victory"] = false
-	loss["outcome"] = "loss"
-	assert_in_delta(MissionFlowRules.bonus_xp_percent(loss, bonus_def), 0.0, 0.0001)
 
 
 func test_result_mapping_failure_permadeath_causes_and_no_rewards() -> void:
 	for reason in ["line_breached", "timeout", "phase_timeout", "player_killed", "bled_out"]:
 		var state = _new_state("fail_%s" % reason)
-		var contract := ContractData.new("ww1_stand_to", "ww1", false, 1.0, "ww1_stand_to", "british_commonwealth")
+		var contract := ContractData.new("ww1_stand_to", "ww1", false, "ww1_stand_to", "british_commonwealth")
 		state.start_mission(contract)
 		var starter_uuid := str(state.roster[0].merc_uuid)
 		var mission_def := _mission_def("ww1_stand_to", "british_commonwealth")
@@ -248,13 +260,20 @@ func test_result_mapping_failure_permadeath_causes_and_no_rewards() -> void:
 		assert_eq(state.last_result, "all_dead")
 		assert_eq(state.last_result_cause, reason)
 		assert_eq(state.roster.size(), 0, "fallen active merc must stay dead / leave roster")
-		assert_eq(int(state.player_xp), 0)
+		assert_eq(state.get_merc_dict(starter_uuid).is_empty(), true)
 		assert_false(state.mission_started)
 		assert_true(state.mission_reward_claimed)
 		var summary: Dictionary = state.last_reward_summary
-		assert_false(bool(summary.get("rewarded", true)))
-		assert_eq(int(summary.get("total_merc_xp", -1)), 0)
-		var entries: Array = state.save_service.load_journal_entries()
+		assert_eq(str(summary.get("status", "")), "killed")
+		assert_eq(int(summary.get("payout", 0)), 0)
+		assert_eq(int(summary.get("fee", 0)), 0)
+		assert_eq(int(summary.get("gratuity", 0)), 15)
+		assert_eq(int(summary.get("ledger_before", 0)), 120)
+		assert_eq(int(summary.get("ledger_after", 0)), 105)
+		assert_eq(bool(plan["kit_lost"]), true)
+		assert_true((plan["deployed_merc"] as Dictionary).get("kit_lost", false))
+		assert_true(bool(plan["permadeath"]))
+		var entries: Array = state.company_journal_entries()
 		var last: Dictionary = entries[entries.size() - 1]
 		assert_eq(str(last.get("event", "")), "failed")
 		var last_data: Dictionary = last.get("data", {})
@@ -268,17 +287,21 @@ func test_result_mapping_failure_permadeath_causes_and_no_rewards() -> void:
 		)
 		reloaded.load_profile_state()
 		assert_eq(reloaded.roster.size(), 0, "permadeath must persist; no revive on reload")
-		assert_eq(reloaded.last_result_cause, reason)
+		var reloaded_entries: Array = reloaded.company_journal_entries()
+		var reloaded_last: Dictionary = reloaded_entries[reloaded_entries.size() - 1]
+		assert_eq(str(reloaded_last.get("event", "")), "failed")
+		assert_eq(str((reloaded_last.get("data", {}) as Dictionary).get("cause", "")), reason)
 		reloaded.free()
 		state.free()
 
 	# A surviving bench operative keeps the outcome as failed while the deployed
 	# active mercenary is still permanently lost.
 	var two_state = _new_state("fail_two")
-	var second: MercenaryData = two_state.recruit_merc("marksman", 55)
-	two_state.select_merc(second.merc_uuid, false)
-	two_state.start_mission(ContractData.new("ww1_stand_to", "ww1", false, 1.0, "ww1_stand_to", "british_commonwealth"))
-	var deployed_uuid := str(second.merc_uuid)
+	var hired: Variant = two_state.hire_candidate("intake", 0)
+	var second_uuid := str((hired as Dictionary).get("uuid", ""))
+	two_state.select_merc(second_uuid, false)
+	two_state.start_mission(ContractData.new("ww1_stand_to", "ww1", false, "ww1_stand_to", "british_commonwealth"))
+	var deployed_uuid := second_uuid
 	var plan_two := MissionFlowRules.apply_result(
 		two_state,
 		{"mission_id": "ww1_stand_to", "side": "british_commonwealth", "victory": false, "reason": "bled_out"},
@@ -289,11 +312,12 @@ func test_result_mapping_failure_permadeath_causes_and_no_rewards() -> void:
 	assert_eq(str(plan_two["cause_code"]), "bled_out")
 	assert_eq(two_state.roster.size(), 1)
 	assert_ne(str(two_state.roster[0].merc_uuid), deployed_uuid)
-	assert_eq(int(two_state.player_xp), 0)
+	assert_eq(two_state.get_merc_dict(deployed_uuid).is_empty(), true)
+	assert_true(bool(plan_two["permadeath"]))
 	two_state.free()
 
 	# Missing outcome fields normalize from victory/side/mission config.
-	var contract := ContractData.new("ww1_over_the_top", "ww1", false, 1.0, "ww1_over_the_top", "german_empire")
+	var contract := ContractData.new("ww1_over_the_top", "ww1", false, "ww1_over_the_top", "german_empire")
 	var loose := MissionFlowRules.normalize_result({"victory": true}, contract, _mission_def("ww1_over_the_top", "german_empire"))
 	assert_eq(str(loose["schema"]), "janus-mission-result-v1")
 	assert_true(bool(loose["victory"]))
@@ -315,7 +339,7 @@ func test_synthetic_second_era_routes_loading_results_theme_copy_and_selection()
 		"weather": "clear",
 		"defense_bonus_percent": 0.25,
 	}
-	var contract := ContractData.new("test_contract", "test_1918_front", false, 1.0, "test_assault_mission", "north_compact")
+	var contract := ContractData.new("test_contract", "test_1918_front", false, "test_assault_mission", "north_compact")
 	var config := MissionFlowRules.resolve_contract_config(contract, mission_def)
 	assert_eq(str(config["era_id"]), "test_1918_front")
 	assert_eq(str(config["mission_id"]), "test_assault_mission")
@@ -362,13 +386,7 @@ func test_synthetic_second_era_routes_loading_results_theme_copy_and_selection()
 	assert_eq(EraContext.theme_for("test_1918_front").era_badge, "TEST 1918")
 
 	var state = _new_state("synth")
-	state.roster.clear()
-	var merc := RosterRules.recruit_merc(404, 1, "vanguard")
-	state.roster.append(merc)
-	state.selected_merc_uuid = merc.merc_uuid
-	state.active_contract = contract
-	state.mission_started = true
-	state.mission_reward_claimed = false
+	state.start_mission(contract)
 	state.objectives.clear()
 	state.objectives.append(ObjectiveData.new("synth_obj_1", "clear", "Clear the test range"))
 	state.objectives.append(ObjectiveData.new("synth_obj_2", "extract", "Reach extraction"))
@@ -389,18 +407,18 @@ func test_synthetic_second_era_routes_loading_results_theme_copy_and_selection()
 	assert_eq(str(result_plan["player_side"]), "north_compact")
 	assert_eq(str(result_plan["era_id"]), "test_1918_front")
 	assert_eq(str(result_plan["contract_id"]), "test_contract")
-	assert_in_delta(float(result_plan["bonus_xp_percent"]), 0.25, 0.0001)
 	assert_eq(result_plan["completed_objectives"], ["synth_obj_1", "synth_obj_2"] as Array[String])
 	assert_false(state.objectives[2].is_completed())
-	assert_eq(int(state.roster[0].xp), 150)
-	assert_eq(int(state.player_xp), 75)
+	assert_eq(int((result_plan["rewards"] as Dictionary).get("fee", 0)), 120)
+	assert_eq(int(state.company_funds()), 240)
+	assert_eq(int(state.roster[0].record.extracted), 1)
+	assert_eq(str(state.roster[0].record.last_era_id), "test_1918_front")
+	assert_eq(str(state.roster[0].record.last_side), "north_compact")
 	assert_eq(str((result_plan["mission_meta"] as Dictionary).get("setting", "")), "Synthetic test sector, November 1918")
 	state.free()
 
 	var fail_state = _new_state("synth_fail")
-	fail_state.active_contract = contract
-	fail_state.mission_started = true
-	fail_state.mission_reward_claimed = false
+	fail_state.start_mission(contract)
 	fail_state.objectives.clear()
 	fail_state.objectives.append(ObjectiveData.new("synth_obj_1", "clear", "Clear the test range"))
 	var fail_plan := MissionFlowRules.apply_result(fail_state, {
@@ -415,13 +433,13 @@ func test_synthetic_second_era_routes_loading_results_theme_copy_and_selection()
 	assert_eq(str(fail_plan["player_side"]), "north_compact")
 	assert_eq(str(fail_plan["outcome"]), "all_dead")
 	assert_eq(fail_state.roster.size(), 0)
-	assert_eq(int(fail_state.player_xp), 0)
+	assert_eq(str(fail_state.last_result), "all_dead")
 	fail_state.free()
 
 
 func test_mission_flow_host_configures_runtime_and_pause_ui_generically() -> void:
 	EraContext.clear_registry_override_for_tests()
-	var contract := ContractData.new("ww1_stand_to", "ww1", false, 1.0, "ww1_stand_to", "german_empire")
+	var contract := ContractData.new("ww1_stand_to", "ww1", false, "ww1_stand_to", "german_empire")
 	var mission_def := _mission_def("ww1_stand_to", "german_empire")
 	var options := MissionFlowRules.runtime_options_for_contract(contract, mission_def)
 	var wrapper: Node = MissionFlowScript.new()
@@ -445,7 +463,7 @@ func test_mission_flow_host_configures_runtime_and_pause_ui_generically() -> voi
 	assert_eq((pause_host.find_child("PauseTitle", true, false) as Label).text, EraContext.copy("ww1", "pause_title", ""))
 	assert_eq((pause_host.find_child("PauseResumeButton", true, false) as Button).text, "RESUME")
 	assert_is_not_null(pause_host.find_child("PauseAbortButton", true, false))
-	assert_true((pause_host.find_child("PauseAbortNote", true, false) as Label).text.contains("no XP or rewards"))
+	assert_true((pause_host.find_child("PauseAbortNote", true, false) as Label).text.to_lower().contains("no fee") or (pause_host.find_child("PauseAbortNote", true, false) as Label).text.to_lower().contains("not extracted"))
 	pause_host.call("pause_game")
 	assert_true(bool(pause_host.get("_pause_active")))
 	assert_true(pause_layer.visible)

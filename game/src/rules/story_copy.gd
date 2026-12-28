@@ -2,9 +2,8 @@ class_name StoryCopy
 extends RefCounted
 
 ## Central narrative, onboarding, field-manual and debrief copy for the Janus
-## client. The company voice stays concise: a contracted specialist section
-## pulled out of time to the Somme/Ancre sector, September 1916. British and
-## German contracts use the same Juniper Trench pocket.
+## client. Company voice stays concise; era-specific names/places come from the
+## era profile where applicable while onboarding teaches the shared v4 systems.
 
 const COMPANY_NAME := "Janus Company"
 const COMPANY_KICKER := "CONTRACTED SPECIALIST SECTION"
@@ -15,16 +14,15 @@ const BOOT_DESCRIPTION := "Janus Company hires specialists out of their eras for
 const BOOT_TAGS := ["SOMME 1916", "ANCRE FRONT", "PERMADEATH", "LOCAL SAVES"]
 
 const HUB_EYEBROW := "Janus Company // Command Post"
-const HUB_SUBTITLE := "Command post for Janus Company. Out-of-time specialists on the Ancre front - permadeath is permanent."
-const HUB_FIELD_NOTES := "Deploy lock-in -> Orders -> Kit -> mission. Roster cap 3. Wounds do not heal; fallen mercenaries stay lost."
-
-const ARMORY_EYEBROW := "Janus Company // Orders & Kit"
-const ARMORY_SUBTITLE := "Fit your specialist, accept a trench order, and deploy to the Ancre sector."
+const HUB_SUBTITLE := "Command post for Janus Company. Three mercenaries, one contract at a time, permadeath."
+const HUB_FIELD_NOTES := "Pick one mercenary to deploy. Orders show risk, fee and optional bonus upfront. Kit resolves from era manifests per side. Only the deployed mercenary earns or dies; bench stays home."
+const DEPLOY_EYEBROW := "Janus Company // Deploy"
+const DEPLOY_SUBTITLE := "Choose an order and one mercenary. Review the resolved kit before deploying."
 const LOBBY_EYEBROW := "Janus Company // Co-op LAN Session"
-const LOBBY_SUBTITLE := "Host or join a squad session, lock in, and deploy together. Match versions."
+const LOBBY_SUBTITLE := "Host or join a section session, lock in, and deploy together. Match versions."
 
 const RESULTS_KICKER := "AFTER-ACTION REPORT // JANUS COMPANY"
-const PROFILE_SUBTITLE := "Local profile, saves, backups, journal and diagnostics. Stays on this PC."
+const PROFILE_SUBTITLE := "Local company save, backups, journal and diagnostics. Stays on this PC."
 const DIAGNOSTICS_LOCAL_NOTE := "Local-only diagnostic bundle. Nothing is uploaded."
 
 const BRIEFING_COMPANY_NOTE := "Janus Company contract: out-of-time specialists attached to divisional staff on the Somme/Ancre front. Clear the trench line, bring your people home."
@@ -39,7 +37,7 @@ const CONTROLS_REFERENCE: Array = [
 	{"keys": "LMB", "action": "Shoot"},
 	{"keys": "RMB", "action": "Aim down sights (no permanent reticle)"},
 	{"keys": "R", "action": "Reload"},
-	{"keys": "E (HOLD)", "action": "Interact / Secure / Defend / Extract / Revive"},
+	{"keys": "E (HOLD)", "action": "Interact / Secure / Defend / Extract"},
 	{"keys": "ESC", "action": "Pause / Field manual"},
 	{"keys": "H", "action": "Hide or show HUD"},
 ]
@@ -47,96 +45,98 @@ const CONTROLS_REFERENCE: Array = [
 const ONBOARDING_STEPS: Array = [
 	{
 		"id": "company",
-		"kicker": "THE OUTFIT",
+		"kicker": "THE COMPANY",
 		"glyph": "trench",
 		"title": "JANUS COMPANY",
-		"body": "A contracted specialist section pulled out of time to the Ancre trenches, September 1916.",
+		"body": "A contracted specialist section pulled out of time to the Ancre trenches, September 1916. Your company and its people persist on this PC.",
 		"keys": ["JANUS COMPANY", "SOMME 1916"],
 	},
 	{
-		"id": "move_look",
-		"kicker": "MOVEMENT",
-		"glyph": "move",
-		"title": "MOVE & TAKE COVER",
-		"body": "WASD moves, mouse looks. Space jumps, Shift sprints, hold Ctrl or C to crouch.",
-		"keys": ["W A S D", "MOUSE", "SPACE", "SHIFT", "CTRL / C"],
+		"id": "people_traits",
+		"kicker": "PEOPLE",
+		"glyph": "mercenaries",
+		"title": "PEOPLE HAVE TRAITS",
+		"body": "Each mercenary has two or three human traits with plain effects, a civilian origin, and a look that stays with them. No levels or classes.",
+		"keys": ["TRAITS", "ORIGIN"],
 	},
 	{
-		"id": "shoot_ads",
-		"kicker": "WEAPONS",
+		"id": "kit_job",
+		"kicker": "KIT",
+		"glyph": "armory",
+		"title": "KIT MAKES THE JOB",
+		"body": "A personal pattern and kit tier resolve from the era manifest for the contract side. No shared stash, no equip screens.",
+		"keys": ["PATTERN", "KIT TIER"],
+	},
+	{
+		"id": "deploy_extract",
+		"kicker": "DEPLOY",
 		"glyph": "target",
-		"title": "SHOOT WITH REAL SIGHTS",
-		"body": "LMB fires; hold RMB to aim. No permanent reticle dot - trust the sights.",
-		"keys": ["LMB", "RMB", "NO RETICLE DOT"],
+		"title": "EXTRACTION PAYS",
+		"body": "Choose an order and one mercenary to deploy. Fee, risk and optional bonus are shown upfront; Extraction pays only when the objectives are complete.",
+		"keys": ["DEPLOY", "FEE", "EXTRACT"],
 	},
 	{
-		"id": "reload",
-		"kicker": "AMMO",
-		"glyph": "ammo",
-		"title": "RELOAD",
-		"body": "Press R to reload behind cover.",
-		"keys": ["R"],
-	},
-	{
-		"id": "interact",
-		"kicker": "OBJECTIVES",
-		"glyph": "flag",
-		"title": "HOLD E TO ACT",
-		"body": "Clear the trench, hold E to secure and extract - or hold E to defend against the counterattack.",
-		"keys": ["E (HOLD)"],
-	},
-	{
-		"id": "revive",
-		"kicker": "CASUALTIES",
+		"id": "wounded",
+		"kicker": "WOUNDS",
 		"glyph": "medic",
-		"title": "DOWNED & REVIVE",
-		"body": "No regeneration. A living Support teammate holds E to revive before bleed-out; solo, zero HP ends the deployment.",
-		"keys": ["E (HOLD)", "NO REGEN"],
+		"title": "WOUNDED CARRIES OVER",
+		"body": "No regeneration. Downed and extracted leaves a mercenary WOUNDED at 70 HP; treat at the Command Post for £15 or clear it with a clean extraction.",
+		"keys": ["WOUNDED", "NO REGEN", "TREAT £15"],
 	},
 	{
 		"id": "permadeath",
 		"kicker": "CONSEQUENCES",
 		"glyph": "skull",
-		"title": "PERMADEATH",
-		"body": "Fallen mercenaries are gone with their XP and gear. Recruit replacements, up to three.",
-		"keys": ["PERMADEATH", "ROSTER MAX 3"],
+		"title": "DEAD STAY DEAD",
+		"body": "Permadeath: a killed mercenary is gone from the roster, their kit and bonded mods are lost, and their name joins the Roll of Honour. Recruit a replacement via the free draft.",
+		"keys": ["PERMADEATH", "ROLL OF HONOUR"],
 	},
 	{
-		"id": "extract",
-		"kicker": "EXFIL",
-		"glyph": "extract",
-		"title": "EXTRACT ALIVE",
-		"body": "Reach the relief point and hold E to bank rewards for every survivor.",
-		"keys": ["E (HOLD)", "EXTRACT"],
+		"id": "section_work",
+		"kicker": "SECTION WORK",
+		"glyph": "signal",
+		"title": "SECTION WORK",
+		"body": "Soft roles come from each kit's capabilities; every crew task has a slower generic fallback. Any mercenary with effective aid can revive a downed ally.",
+		"keys": ["SOFT ROLES", "AID >= 2"],
+	},
+	{
+		"id": "objectives",
+		"kicker": "MISSION",
+		"glyph": "flag",
+		"title": "HOLD E TO ACT",
+		"body": "WASD move, mouse look, LMB fire, RMB aim, R reload, Space jump, Shift sprint, Ctrl/C crouch. Clear, hold or defend the trench, then reach relief and hold E to extract.",
+		"keys": ["W A S D", "LMB", "RMB", "R", "E (HOLD)"],
 	},
 	{
 		"id": "help",
 		"kicker": "FIELD MANUAL",
 		"glyph": "manual",
 		"title": "PAUSE & FIELD MANUAL",
-		"body": "Esc opens pause and the Field Manual. H hides the HUD. Replay this briefing anytime.",
+		"body": "Esc opens pause and the Field Manual. H hides the HUD. Replay this briefing anytime from the Command Post.",
 		"keys": ["ESC", "H"],
 	},
 ]
 
 const OUTCOME_CAUSES: Dictionary = {
-	"completed": "All objectives were completed and the squad reached relief.",
-	"partial": "Objectives were completed, but not every mercenary made it out.",
+	"completed": "All required objectives were completed and the deployed mercenary reached relief.",
+	"partial": "The deployed mercenary came home, but the required objectives were incomplete.",
 	"aborted_pause": "The mission was aborted from the pause menu before extraction.",
 	"aborted": "The mission was aborted before extraction.",
-	"active_merc_killed": "The active mercenary was killed before extraction.",
-	"squad_wiped": "The squad was wiped out before extraction.",
-	"failed": "The squad failed to reach extraction.",
-	"all_dead": "All mercenaries were lost in the field.",
+	"active_merc_killed": "The deployed mercenary was killed before extraction.",
+	"squad_wiped": "The section was wiped out before extraction.",
+	"failed": "The deployed mercenary failed to reach extraction.",
+	"all_dead": "The deployed mercenary was lost in the field.",
 	"relief_handover": "All objectives were secured and the position was handed over to the relief.",
 	"phase_plan_complete": "The mission objective was secured and the relief handover began.",
 	"line_breached": "The defensive line was breached before the relief arrived.",
-	"player_killed": "The deployed operative was killed in action.",
-	"bled_out": "The deployed operative bled out before support could arrive.",
+	"player_killed": "The deployed mercenary was killed in action.",
+	"bled_out": "The deployed mercenary bled out before support could arrive.",
 	"phase_timeout": "The phase clock expired before the objective was secured.",
 	"timeout": "The mission clock expired before the relief arrived.",
 	"mission_complete": "The mission was completed successfully.",
 	"mission_failed": "The mission ended in failure.",
+	"extracted_all": "The deployed mercenary reached relief with the objectives complete.",
+	"not_extracted": "The deployed mercenary returned without completing the objectives.",
 }
 
 
@@ -154,11 +154,11 @@ static func onboarding_step_ids() -> Array[String]:
 
 
 static func briefing_company_note() -> String:
-	return BRIEFING_COMPANY_NOTE
+	return EraContext.copy(EraContext.default_era_id(), "briefing_company_note", BRIEFING_COMPANY_NOTE)
 
 
 static func briefing_tip() -> String:
-	return BRIEFING_TIP
+	return EraContext.copy(EraContext.default_era_id(), "briefing_tip", BRIEFING_TIP)
 
 
 static func outcome_title(result: String) -> String:
@@ -201,15 +201,15 @@ static func outcome_cause(result: String, cause_code: String = "") -> String:
 static func outcome_consequence(result: String) -> String:
 	match result:
 		"completed":
-			return "Extracted survivors bank XP and keep their progress."
+			return "The deployed mercenary extracted with the fee; the bench stayed home."
 		"partial":
-			return "Only extracted survivors earn XP. Fallen mercenaries are permanently lost."
+			return "The deployed mercenary returned without completing the objectives; no fee was paid."
 		"aborted":
-			return "No XP or rewards were granted. Surviving mercenaries return to the roster."
+			return "No fee or rewards were granted. The deployed mercenary returns to the roster."
 		"failed":
-			return "No XP or rewards were granted. Any fallen mercenaries are permanently lost."
+			return "No fee was granted. A fallen mercenary and their kit are lost permanently."
 		"all_dead":
-			return "No XP or rewards were granted. The roster is empty - recruit a replacement before deploying."
+			return "No fee was granted. The deployed mercenary is lost - draft a replacement before deploying."
 		_:
 			return "No rewards were granted."
 
@@ -259,24 +259,24 @@ static func objective_progress_text(entries: Array) -> String:
 static func mercenary_loss_line(lost_names: Array, deaths: int, result: String = "") -> String:
 	if deaths <= 0:
 		if result == "all_dead":
-			return "Mercenaries lost this deployment: entire roster."
-		return "Mercenaries lost this deployment: none."
+			return "Mercenary lost this deployment: deployed mercenary."
+		return "Mercenary lost this deployment: none."
 	var clean_names: Array[String] = []
 	for raw in lost_names:
 		var clean := str(raw).strip_edges()
 		if clean != "":
 			clean_names.append(clean)
 	if not clean_names.is_empty():
-		return "Mercenaries lost this deployment: %s." % ", ".join(clean_names)
-	return "Mercenaries lost this deployment: %d." % deaths
+		return "Mercenary lost this deployment: %s." % ", ".join(clean_names)
+	return "Mercenary lost this deployment: %d." % deaths
 
 
 static func results_next_step(result: String, roster_empty: bool) -> String:
 	if roster_empty:
-		return "NEXT STEP: Return to the Command Post and recruit a replacement on the Recruit tab."
+		return "NEXT STEP: Draft a replacement in SECTION → HIRING."
 	if result == "completed" or result == "partial":
-		return "NEXT STEP: Return to the Command Post to review survivors, lock in on Deploy and take another order."
-	return "NEXT STEP: Return to the Command Post, check roster and kit, then redeploy when ready."
+		return "NEXT STEP: Return to the Command Post to treat wounds, review the dossier or take another order."
+	return "NEXT STEP: Return to the Command Post, check the roster and draft a replacement if needed."
 
 
 static func controls_compact_line() -> String:

@@ -15,8 +15,6 @@ var _saved_profile: Dictionary = {}
 var _saved_save_service = null
 var _saved_last_result := ""
 var _saved_active_contract: ContractData = null
-var _saved_player_xp := 0
-var _saved_player_level := 1
 var _saved_reward_summary: Dictionary = {}
 var _saved_reward_claimed := false
 
@@ -28,22 +26,13 @@ func before_each() -> void:
 	_saved_save_service = GameState.save_service
 	_saved_last_result = GameState.last_result
 	_saved_active_contract = GameState.active_contract
-	_saved_player_xp = GameState.player_xp
-	_saved_player_level = GameState.player_level
 	_saved_reward_summary = GameState.last_reward_summary.duplicate(true)
 	_saved_reward_claimed = GameState.mission_reward_claimed
 	_cleanup_files()
 	GameState.save_service = SaveServiceScript.new(SAVE_PATH, JOURNAL_PATH)
-	GameState.profile = GameState.save_service.default_profile()
-	GameState.player_xp = 0
-	GameState.player_level = 1
+	GameState.new_profile(false)
 	GameState.last_reward_summary = {}
 	GameState.mission_reward_claimed = false
-	GameState.roster.clear()
-	var merc := RosterRules.recruit_merc(911, 2, "vanguard")
-	merc.health = 100
-	GameState.roster.append(merc)
-	GameState.selected_merc_uuid = merc.merc_uuid
 	GameState.last_result = ""
 	GameState.active_contract = null
 	GameState.objectives.clear()
@@ -71,8 +60,6 @@ func after_each() -> void:
 	GameState.save_service = _saved_save_service
 	GameState.last_result = _saved_last_result
 	GameState.active_contract = _saved_active_contract
-	GameState.player_xp = _saved_player_xp
-	GameState.player_level = _saved_player_level
 	GameState.last_reward_summary = _saved_reward_summary
 	GameState.mission_reward_claimed = _saved_reward_claimed
 	_cleanup_files()
@@ -209,13 +196,13 @@ func test_radio_subtitles_setting_and_command_cues():
 
 	var settings: Dictionary = GameState.runtime_settings()
 	settings["subtitles"] = false
-	GameState.profile["settings"] = settings
+	GameState.update_settings(settings, false)
 	mission._radio_message("Silent subtitle")
 	assert_eq(AudioManager.play_counts.get("radio_beep", 0), 2, "radio beep still plays with subtitles disabled")
 	assert_eq(mission._hud.event_entries.size(), 1, "subtitle text is gated by the subtitles setting")
 
 	settings["subtitles"] = true
-	GameState.profile["settings"] = settings
+	GameState.update_settings(settings, false)
 	mission._briefing_active = true
 	mission._dismiss_briefing()
 	assert_eq(AudioManager.play_counts.get("ui_confirm", 0), 1, "dismissing briefing confirms deployment")
@@ -246,7 +233,7 @@ func test_radio_subtitles_setting_and_command_cues():
 
 
 func test_weather_defense_combat_and_leaving_drive_music_and_ambient_state():
-	GameState.active_contract = ContractData.new("audio_test", "wwii", false, 1.0, "wwii_strongpoint")
+	GameState.active_contract = ContractData.new("audio_test", "wwii", false, "wwii_strongpoint")
 	GameState.objectives = [ObjectiveData.new("obj1", "capture", "Capture"), ObjectiveData.new("obj2", "extract", "Extract")]
 	GameState.mission_started = true
 	var mission: Variant = MissionScript.new()

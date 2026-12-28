@@ -7,15 +7,12 @@ const MissionScript = preload("res://game/src/ui/mission.gd")
 const UI_SAVE_PATH := "user://test_onboarding_save.json"
 const UI_JOURNAL_PATH := "user://test_onboarding_journal.json"
 
-var _saved_roster: Array[MercenaryData] = []
 var _saved_selected := ""
 var _saved_profile: Dictionary = {}
 var _saved_save_service = null
 var _saved_last_result := ""
 var _saved_last_result_cause := ""
 var _saved_active_contract: ContractData = null
-var _saved_player_xp := 0
-var _saved_player_level := 1
 var _saved_reward_summary: Dictionary = {}
 var _saved_reward_claimed := false
 var _saved_objectives: Array[ObjectiveData] = []
@@ -26,15 +23,12 @@ var _exported_paths: Array[String] = []
 
 
 func before_each() -> void:
-	_saved_roster = GameState.roster.duplicate()
 	_saved_selected = GameState.selected_merc_uuid
 	_saved_profile = GameState.profile.duplicate(true)
 	_saved_save_service = GameState.save_service
 	_saved_last_result = GameState.last_result
 	_saved_last_result_cause = GameState.last_result_cause
 	_saved_active_contract = GameState.active_contract
-	_saved_player_xp = GameState.player_xp
-	_saved_player_level = GameState.player_level
 	_saved_reward_summary = GameState.last_reward_summary.duplicate(true)
 	_saved_reward_claimed = GameState.mission_reward_claimed
 	_saved_objectives = GameState.objectives.duplicate()
@@ -44,39 +38,22 @@ func before_each() -> void:
 	_exported_paths.clear()
 	_cleanup_files()
 	GameState.save_service = SaveServiceScript.new(UI_SAVE_PATH, UI_JOURNAL_PATH)
-	GameState.profile = GameState.save_service.default_profile()
-	GameState.player_xp = 0
-	GameState.player_level = 1
-	GameState.last_result = ""
-	GameState.last_result_cause = ""
-	GameState.last_reward_summary = {}
-	GameState.mission_reward_claimed = false
+	GameState.new_profile(false)
 	GameState.active_contract = null
-	GameState.objectives.clear()
-	GameState.mission_started = false
 	GameState.last_save_ok = true
 	GameState.last_save_message = ""
-	GameState.roster.clear()
-	var merc := RosterRules.recruit_merc(811, 2, "vanguard")
-	GameState.roster.append(merc)
-	GameState.selected_merc_uuid = merc.merc_uuid
 
 
 func after_each() -> void:
 	for path in _exported_paths:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	GameState.roster.clear()
-	for merc in _saved_roster:
-		GameState.roster.append(merc)
 	GameState.selected_merc_uuid = _saved_selected
 	GameState.profile = _saved_profile
 	GameState.save_service = _saved_save_service
 	GameState.last_result = _saved_last_result
 	GameState.last_result_cause = _saved_last_result_cause
 	GameState.active_contract = _saved_active_contract
-	GameState.player_xp = _saved_player_xp
-	GameState.player_level = _saved_player_level
 	GameState.last_reward_summary = _saved_reward_summary
 	GameState.mission_reward_claimed = _saved_reward_claimed
 	GameState.objectives.clear()
@@ -85,6 +62,8 @@ func after_each() -> void:
 	GameState.mission_started = _saved_mission_started
 	GameState.last_save_ok = _saved_last_save_ok
 	GameState.last_save_message = _saved_last_save_message
+	if GameState.has_method("_hydrate_from_profile"):
+		GameState.call("_hydrate_from_profile")
 	_cleanup_files()
 
 
@@ -110,9 +89,9 @@ func _cleanup_files() -> void:
 
 
 func test_story_copy_catalog_covers_onboarding_and_company_identity() -> void:
-	assert_greater_equal(StoryCopy.ONBOARDING_STEPS.size(), 8)
+	assert_greater_equal(StoryCopy.ONBOARDING_STEPS.size(), 9)
 	var ids := StoryCopy.onboarding_step_ids()
-	for required_id in ["company", "move_look", "shoot_ads", "reload", "interact", "revive", "permadeath", "extract", "help"]:
+	for required_id in ["company", "people_traits", "kit_job", "deploy_extract", "wounded", "permadeath", "section_work", "objectives", "help"]:
 		assert_has(ids, required_id, "onboarding must include %s" % required_id)
 	var all_text := ""
 	for step in StoryCopy.ONBOARDING_STEPS:
@@ -123,9 +102,9 @@ func test_story_copy_catalog_covers_onboarding_and_company_identity() -> void:
 		all_text += " " + str(step_dict.get("title", "")) + " " + str(step_dict.get("body", ""))
 	var lower := all_text.to_lower()
 	for needle in [
-		"wasd", "mouse", "rmb", "reticle", "press r", "hold e", "space", "crouch",
-		"sprint", "revive", "permadeath", "extract", "counterattack", "defend",
-		"ancre", "specialist", "contracted",
+		"wasd", "mouse", "rmb", "r reload", "hold e", "space", "crouch",
+		"sprint", "revive", "permadeath", "extract", "defend", "traits", "pattern",
+		"ancre", "specialist", "contracted", "wounded", "roll of honour",
 	]:
 		assert_true(lower.contains(needle), "onboarding copy should teach '%s'" % needle)
 	assert_has(StoryCopy.ONBOARDING_STEPS[0]["keys"], "JANUS COMPANY")
@@ -133,23 +112,21 @@ func test_story_copy_catalog_covers_onboarding_and_company_identity() -> void:
 	assert_true(StoryCopy.BOOT_DESCRIPTION.contains("eras"))
 	assert_true(StoryCopy.BOOT_DESCRIPTION.contains("Ancre"))
 	assert_true(StoryCopy.HUB_EYEBROW.contains("Janus Company"))
-	assert_true(StoryCopy.HUB_SUBTITLE.contains("Ancre"))
-	assert_true(StoryCopy.HUB_SUBTITLE.contains("specialists"))
-	assert_true(StoryCopy.ARMORY_EYEBROW.contains("Janus Company"))
+	assert_true(StoryCopy.HUB_SUBTITLE.contains("mercenaries"))
+	assert_true(StoryCopy.HUB_SUBTITLE.contains("permadeath"))
+	assert_true(StoryCopy.HUB_FIELD_NOTES.contains("fee") or StoryCopy.HUB_FIELD_NOTES.contains("Kit"))
+	assert_true(StoryCopy.DEPLOY_EYEBROW.contains("Janus Company"))
 	assert_true(StoryCopy.LOBBY_EYEBROW.contains("Janus Company"))
 	assert_true(StoryCopy.RESULTS_KICKER.contains("JANUS COMPANY"))
 	assert_true(StoryCopy.briefing_company_note().contains("Janus Company"))
 	assert_true(StoryCopy.briefing_company_note().contains("specialists"))
-	assert_true(StoryCopy.briefing_tip().contains("garrison"))
-	assert_true(StoryCopy.briefing_tip().contains("extract"))
+	assert_true(StoryCopy.briefing_tip().contains("relief") or StoryCopy.briefing_tip().contains("extract"))
 	assert_eq(StoryCopy.outcome_title("completed"), "MISSION COMPLETE")
 	assert_eq(StoryCopy.outcome_title("partial"), "PARTIAL EXTRACTION")
 	assert_eq(StoryCopy.outcome_title("aborted"), "MISSION ABORTED")
 	assert_eq(StoryCopy.outcome_title("failed"), "MISSION FAILED")
 	assert_eq(StoryCopy.outcome_title("all_dead"), "KIA - MISSION FAILED")
 	assert_eq(IdentityRules.origin_era_label("ww1"), "World War I")
-	assert_eq(IdentityRules.ORIGIN_ERAS.size(), 1)
-	assert_eq(IdentityRules.ORIGIN_ERAS[0], "ww1")
 
 
 func test_story_copy_avoids_forbidden_design_or_sci_fi_terms() -> void:
@@ -179,21 +156,21 @@ func test_story_copy_avoids_forbidden_design_or_sci_fi_terms() -> void:
 
 func test_outcome_explanations_explain_cause_and_consequence() -> void:
 	var completed := StoryCopy.outcome_explanation("completed", {"cause_code": "extracted_all"})
-	assert_true(str(completed.get("consequence", "")).contains("bank XP"))
+	assert_true(str(completed.get("consequence", "")).contains("fee"))
 	var partial := StoryCopy.outcome_explanation("partial")
-	assert_true(str(partial.get("cause", "")).contains("not every mercenary"))
-	assert_true(str(partial.get("consequence", "")).contains("permanently lost"))
+	assert_true(str(partial.get("cause", "")).contains("required objectives were incomplete"))
+	assert_true(str(partial.get("consequence", "")).contains("no fee"))
 	for result in ["aborted", "failed", "all_dead"]:
 		var explanation := StoryCopy.outcome_explanation(result)
 		assert_true(str(explanation.get("cause", "")).contains("extraction") or str(explanation.get("cause", "")).contains("lost"), "cause for %s" % result)
-		assert_true(str(explanation.get("consequence", "")).contains("No XP or rewards"), "consequence for %s" % result)
+		assert_true(str(explanation.get("consequence", "")).to_lower().contains("no fee") or str(explanation.get("consequence", "")).to_lower().contains("fee was"), "consequence for %s" % result)
 	var aborted_pause := StoryCopy.outcome_explanation("aborted", {"cause_code": "aborted_pause"})
 	assert_true(str(aborted_pause.get("cause", "")).contains("pause menu"))
 	var failed_kill := StoryCopy.outcome_explanation("failed", {"cause_code": "active_merc_killed"})
-	assert_true(str(failed_kill.get("cause", "")).contains("active mercenary was killed"))
+	assert_true(str(failed_kill.get("cause", "")).contains("deployed mercenary was killed"))
 	var all_dead := StoryCopy.outcome_explanation("all_dead")
-	assert_true(str(all_dead.get("consequence", "")).contains("roster is empty"))
-	assert_true(str(all_dead.get("consequence", "")).contains("recruit"))
+	assert_true(str(all_dead.get("consequence", "")).contains("draft a replacement"))
+	assert_true(str(all_dead.get("consequence", "")).contains("lost"))
 
 	var objectives := [
 		{"kind": "capture", "description": "Seize the position", "completed": true},
@@ -206,10 +183,10 @@ func test_outcome_explanations_explain_cause_and_consequence() -> void:
 	assert_true(StoryCopy.objective_progress_text([]).contains("none recorded"))
 	assert_true(StoryCopy.mercenary_loss_line(["Ada Falk"], 1).contains("Ada Falk"))
 	assert_true(StoryCopy.mercenary_loss_line([], 2).contains("2"))
-	assert_true(StoryCopy.mercenary_loss_line([], 0, "all_dead").contains("entire roster"))
-	assert_eq(StoryCopy.mercenary_loss_line([], 0), "Mercenaries lost this deployment: none.")
-	assert_true(StoryCopy.results_next_step("completed", false).contains("take another order"))
-	assert_true(StoryCopy.results_next_step("failed", true).contains("recruit"))
+	assert_true(StoryCopy.mercenary_loss_line([], 0, "all_dead").contains("deployed mercenary"))
+	assert_eq(StoryCopy.mercenary_loss_line([], 0), "Mercenary lost this deployment: none.")
+	assert_true(StoryCopy.results_next_step("completed", false).contains("Command Post"))
+	assert_true(StoryCopy.results_next_step("failed", true).contains("Draft a replacement"))
 
 
 func test_onboarding_rules_state_transitions() -> void:
@@ -297,7 +274,7 @@ func test_onboarding_overlay_navigation_skip_and_dont_show() -> void:
 	assert_is_not_null(overlay.find_child("OnboardingDontShowCheck", true, false) as CheckBox)
 
 	overlay.next_step()
-	assert_eq(overlay.current_step_id(), "move_look")
+	assert_eq(overlay.current_step_id(), "people_traits")
 	assert_true((overlay.find_child("OnboardingBackButton", true, false) as Button).visible)
 	overlay.previous_step()
 	assert_eq(overlay.current_step_id(), "company")
@@ -358,7 +335,7 @@ func test_hub_exposes_field_manual_and_profile_entries() -> void:
 	assert_is_not_null(help_btn)
 	assert_is_not_null(profile_btn)
 	help_btn.pressed.emit()
-	var overlay := hub.find_child("HubHelpOverlay", true, false)
+	var overlay := hub.find_child("HelpOverlay", true, false)
 	assert_is_not_null(overlay)
 	assert_true((overlay as Control).visible)
 	(overlay as Variant).call("dismiss")
@@ -431,7 +408,7 @@ func test_contextual_hints_priorities_cooldowns_and_once_semantics() -> void:
 	defense["defense_bonus_percent"] = 25
 	var defense_hint := ContextualHelp.hint_for_state(defense, seen, 30.0)
 	assert_eq(str(defense_hint.get("id", "")), "defense_offer")
-	assert_true(str(defense_hint.get("text", "")).contains("+25%"))
+	assert_true(str(defense_hint.get("text", "")).contains("defend"))
 
 	var extract := base.duplicate(true)
 	extract["can_extract"] = true
@@ -480,7 +457,7 @@ func test_mission_contextual_hint_tick_and_pause_help_overlay() -> void:
 	assert_is_not_null(mission.find_child("PauseHelpButton", true, false))
 	var abort_note := mission.find_child("PauseAbortNote", true, false) as Label
 	assert_is_not_null(abort_note)
-	assert_true(abort_note.text.contains("no XP or rewards"))
+	assert_true(abort_note.text.contains("no fee or rewards"))
 	assert_true(abort_note.text.contains("fallen mercenaries stay lost"))
 	mission._open_pause_help()
 	assert_is_not_null(mission._pause_help)
@@ -498,9 +475,10 @@ func test_mission_contextual_hint_tick_and_pause_help_overlay() -> void:
 
 func test_failure_cause_and_abort_consequence_are_truthful() -> void:
 	var mission = MissionScript.new()
-	GameState.roster[0].state = "active"
+	GameState.ensure_starter_roster()
 	assert_eq(mission._failure_cause(), "active_merc_killed")
-	GameState.roster[0].state = "dead"
+	(GameState.company()["roster"] as Array).clear()
+	GameState.call("_sync_roster_view")
 	assert_eq(mission._failure_cause(), "all_dead")
 	mission._queued_shot = true
 	mission._trigger_held = true
@@ -514,70 +492,52 @@ func test_failure_cause_and_abort_consequence_are_truthful() -> void:
 	assert_false(mission._gameplay_mouse_active(), "leaving releases mouse capture")
 	mission.free()
 
-	GameState.start_mission(ContractData.new("contract_c", "wwii", false, 1.0))
+	GameState.new_profile(false)
+	GameState.start_mission(ContractData.new("ww1_over_the_top", "ww1", false, "ww1_over_the_top", "british_commonwealth"))
 	GameState.abort_mission("aborted_pause")
 	assert_eq(GameState.last_result, "aborted")
 	assert_eq(GameState.last_result_cause, "aborted_pause")
-	var journal: Array = GameState.save_service.load_journal_entries()
+	var journal: Array = GameState.company_journal_entries()
 	var last_entry: Dictionary = journal[journal.size() - 1]
 	assert_eq(str((last_entry.get("data", {}) as Dictionary).get("cause", "")), "aborted_pause")
 	var explanation := StoryCopy.outcome_explanation(GameState.last_result, {"cause_code": GameState.last_result_cause})
 	assert_true(str(explanation.get("cause", "")).contains("pause menu"))
-	assert_true(str(explanation.get("consequence", "")).contains("No XP or rewards"))
+	assert_true(str(explanation.get("consequence", "")).to_lower().contains("no fee"))
 
 
 func test_results_debrief_reports_cause_objectives_and_losses() -> void:
-	GameState.roster.clear()
-	var fallen := MercenaryData.new("fallen-1", "support", "common", 2)
-	fallen.name = "Ada Falk"
-	fallen.callsign = "Ghost"
-	fallen.state = "dead"
-	var survivor := MercenaryData.new("survivor-1", "vanguard", "common", 1)
-	survivor.name = "Willem Pike"
-	survivor.callsign = "Rook"
-	survivor.state = "active"
-	GameState.roster.append(fallen)
-	GameState.roster.append(survivor)
-	GameState.selected_merc_uuid = survivor.merc_uuid
-	GameState.active_contract = ContractData.new("contract_debrief", "wwii", true, 1.2)
-	GameState.objectives.clear()
-	var capture := ObjectiveData.new("obj_capture", "capture", "Seize the position")
-	capture.mark_completed(survivor.merc_uuid)
-	var extract := ObjectiveData.new("obj_extract", "extract", "Reach extraction")
-	GameState.objectives.append(capture)
-	GameState.objectives.append(extract)
-	GameState.last_result = "failed"
-	GameState.last_result_cause = "active_merc_killed"
-	GameState.last_reward_summary = {
-		"outcome": "failed",
-		"rewarded": false,
-		"mercenaries": [
-			{"uuid": "fallen-1", "state": "dead", "xp_gained": 0},
-			{"uuid": "survivor-1", "state": "active", "xp_gained": 0},
-		],
-		"lost_mercenaries": ["Ada Falk \"Ghost\""],
-	}
+	GameState.new_profile(false)
+	var founder_uuid := GameState.selected_merc_uuid
+	var hired: Variant = GameState.hire_candidate("intake", 0)
+	assert_true(hired is Dictionary)
+	GameState.start_mission(
+		ContractData.new("ww1_over_the_top", "ww1", false, "ww1_over_the_top", "british_commonwealth"),
+		founder_uuid
+	)
+	GameState.fail_mission("active_merc_killed")
+	assert_eq(GameState.last_result, "failed")
+	assert_eq(GameState.roster_dicts().size(), 1, "bench survivor remains after deployed founder dies")
 	var results: Control = (load("res://game/src/ui/results.tscn") as PackedScene).instantiate() as Control
 	results.call("_ready")
 	var summary := results.find_child("ResultSummary", true, false) as Label
 	assert_true(summary.text.contains("CAUSE"))
-	assert_true(summary.text.contains("active mercenary was killed"))
-	assert_true(summary.text.contains("No XP or rewards"))
+	assert_true(summary.text.contains("deployed mercenary was killed"))
+	assert_true(summary.text.contains("No fee was granted"))
 	assert_true(summary.text.contains("OBJECTIVES"))
-	assert_true(summary.text.contains("1/2 complete"))
-	assert_true(summary.text.contains("Reach extraction"))
-	assert_true(summary.text.contains("ROSTER  2/3"))
-	assert_true(summary.text.contains("Ada Falk"))
+	assert_true(summary.text.contains("SECTION  1/3"))
+	assert_true((results.find_child("DeployedStatus", true, false) as Label).text.contains("KILLED IN ACTION"))
+	assert_true((results.find_child("DeployedKit", true, false) as Label).text.contains("KIT LOST"))
+	assert_true((results.find_child("DeployedDeeds", true, false) as Label).text.contains("DEEDS"))
 	assert_true((results.find_child("NextStepLabel", true, false) as Label).text.contains("NEXT"))
 	results.free()
 
-	GameState.last_result = "aborted"
-	GameState.last_result_cause = "aborted_pause"
-	GameState.last_reward_summary = {}
+	GameState.new_profile(false)
+	GameState.start_mission(ContractData.new("ww1_stand_to", "ww1", false, "ww1_stand_to", "british_commonwealth"))
+	GameState.abort_mission("aborted_pause")
 	var aborted: Control = (load("res://game/src/ui/results.tscn") as PackedScene).instantiate() as Control
 	aborted.call("_ready")
 	var aborted_summary := aborted.find_child("ResultSummary", true, false) as Label
 	assert_true(aborted_summary.text.contains("CAUSE"))
 	assert_true(aborted_summary.text.contains("aborted from the pause menu"))
-	assert_true(aborted_summary.text.contains("Surviving mercenaries return to the roster"))
+	assert_true(aborted_summary.text.to_lower().contains("no fee"))
 	aborted.free()

@@ -8,6 +8,7 @@ const EraRegistryScript = preload("res://game/src/rules/era_registry.gd")
 const EraProfileScript = preload("res://game/src/rules/era_profile.gd")
 const PRODUCTION_PATH := "res://game/data/era_profiles.json"
 const SYNTHETIC_PATH := "res://game/tests/fixtures/multi_era/synthetic_era_profiles.json"
+const WorldBackdropCaptureScript = preload("res://game/src/ui/world_backdrop_capture.gd")
 
 
 func _synthetic_data() -> Dictionary:
@@ -59,7 +60,9 @@ func test_production_registry_resolves_ww1_profile_and_routes_missions() -> void
 	assert_eq(registry.asset_root("characters"), "res://game/assets/ww1/characters/")
 	assert_eq(registry.asset_root("missing"), "")
 	assert_eq(registry.audio_manifest(), "res://game/assets/ww1/audio/ww1_audio_manifest.json")
-	assert_eq(int(registry.save_config().get("expected_schema", 0)), 3)
+	assert_eq(int(registry.save_config().get("expected_schema", 0)), 4)
+	assert_eq(str(registry.save_config().get("active_era_field", "")), "active_era_id")
+	assert_eq(int(registry.save_config().get("hard_reset_below_schema", 0)), 4)
 	var preload_data: Dictionary = registry.preload_manifest()
 	for key in ["content", "shaders", "audio", "scenes"]:
 		assert_true(preload_data.has(key), "preload missing %s" % key)
@@ -84,8 +87,9 @@ func test_production_registry_resolves_ww1_profile_and_routes_missions() -> void
 	var explicit := registry.resolve_mission(mission_def, "", "trench")
 	assert_eq(str(explicit.get("runtime_kind", "")), "trench")
 
-	var contract: ContractData = ContractData.new("ww1_over_the_top", "ww1", false, 1.0, "ww1_over_the_top", "british_commonwealth")
-	contract.reveal()
+	var contract: ContractData = ContractData.new("ww1_over_the_top", "ww1", false, "ww1_over_the_top", "british_commonwealth")
+	assert_eq(contract.fee(), 120)
+	assert_eq(str(contract.risk), "standard")
 	var resolved_contract := registry.resolve_contract(contract, mission_def)
 	assert_true(bool(resolved_contract.get("ok", false)))
 	assert_eq(str(resolved_contract.get("contract_id", "")), "ww1_over_the_top")
@@ -96,23 +100,18 @@ func test_production_registry_resolves_ww1_profile_and_routes_missions() -> void
 	assert_eq(str(resolved_contract.get("faction_key", "")), "british")
 	assert_eq(str(resolved_contract.get("mission_scene", "")), "res://game/src/ui/trench_mission.tscn")
 	assert_eq(str(resolved_contract.get("theme_id", "")), "ww1_operations_table")
-	var german_contract := {
-		"id": "ww1_stand_to",
-		"era": "ww1",
-		"mission_id": "ww1_stand_to",
-		"player_side": "german_empire",
-		"is_hard": true,
-		"reward_multiplier": 1.4,
-		"difficulty_hidden": false,
-		"reward_hidden": false,
-	}
+	var german_contract := ContractData.new("ww1_stand_to", "ww1", true, "ww1_stand_to", "german_empire")
 	var german := registry.resolve_contract(german_contract, missions["ww1_stand_to"])
 	assert_true(bool(german.get("ok", false)))
 	assert_eq(str(german.get("player_side_short", "")), "GERMAN")
 	assert_eq(bool(german.get("is_hard", false)), true)
-	assert_in_delta(float(german.get("reward_multiplier", 0.0)), 1.4, 0.0001)
-	assert_eq(bool(german.get("difficulty_hidden", true)), false)
-	assert_eq(bool(german.get("reward_hidden", true)), false)
+	assert_eq(int(german.get("base_fee", 0)), 180)
+	assert_eq(int(german.get("fee", 0)), 180)
+	assert_eq(int(german.get("optional_bonus", 0)), 30)
+	assert_eq(str(german.get("risk", "")), "hard")
+	assert_false(german.has("reward_multiplier"), "legacy hidden reward multiplier must be gone")
+	assert_false(german.has("difficulty_hidden"))
+	assert_false(german.has("reward_hidden"))
 
 	var plan := registry.build_loading_plan(mission_def, contract)
 	assert_true(bool(plan.get("ok", false)))
@@ -165,7 +164,7 @@ func test_synthetic_second_era_resolves_without_ww1_hardcodes() -> void:
 	assert_eq(registry.asset_root("characters"), "res://game/assets/eras/test_1918_front/characters/")
 	assert_eq(registry.audio_manifest(), "res://game/assets/eras/test_1918_front/audio/manifest.json")
 	assert_eq(int(registry.save_config().get("expected_schema", 0)), 4)
-	assert_eq(registry.save_config().get("era_scoped_fields"), ["completions", "discovery", "unlocks"])
+	assert_eq(registry.save_config().get("era_scoped_fields"), ["completions", "discovery", "unlocks", "onboarding_seen", "contracts_completed"])
 	var preload_data: Dictionary = registry.preload_manifest()
 	assert_eq((preload_data["content"] as Array)[0], "res://game/data/eras/test_1918_front/era_profile.json")
 
@@ -204,9 +203,6 @@ func test_synthetic_second_era_resolves_without_ww1_hardcodes() -> void:
 		"mission_id": "test_assault_mission",
 		"player_side": "",
 		"is_hard": false,
-		"reward_multiplier": null,
-		"difficulty_hidden": true,
-		"reward_hidden": true,
 	}
 	var resolved := registry.resolve_contract(contract, {"id": "test_assault_mission", "era": "test_1918_front", "kind": "assault"})
 	assert_true(bool(resolved.get("ok", false)), "synthetic contract should resolve: %s" % str(resolved))
@@ -216,12 +212,13 @@ func test_synthetic_second_era_resolves_without_ww1_hardcodes() -> void:
 	assert_eq(str(resolved.get("player_side_short", "")), "NORTH")
 	assert_eq(str(resolved.get("player_side_color", "")), "#4A8AD0")
 	assert_eq(str(resolved.get("faction_key", "")), "north")
-	assert_in_delta(float(resolved.get("reward_multiplier", 0.0)), 1.0, 0.0001)
+	assert_eq(int(resolved.get("fee", 0)), 120)
+	assert_false(resolved.has("reward_multiplier"))
 	assert_eq(str(resolved.get("runtime_kind", "")), "urban_field")
 	assert_eq(str(resolved.get("theme_id", "")), "test_era_cartographic")
 	assert_eq(str(resolved.get("audio_bed", "")), "test_front_ambience")
 	assert_true(str(resolved.get("mission_scene", "")).ends_with("test_urban_runtime.tscn"))
-	var south_contract := ContractData.new("test_defense_mission", "test_1918_front", false, 1.0, "test_defense_mission", "south_league")
+	var south_contract := ContractData.new("test_defense_mission", "test_1918_front", false, "test_defense_mission", "south_league")
 	var south := registry.resolve_contract(south_contract, {"id": "test_defense_mission", "kind": "defense"})
 	assert_true(bool(south.get("ok", false)))
 	assert_eq(str(south.get("player_side_short", "")), "SOUTH")
@@ -464,3 +461,42 @@ func test_registry_validation_fallback_and_synthetic_mutations() -> void:
 	minimal["content"]["provenance"] = ["res://game/assets/eras/test_1918_front/PROVENANCE.md"]
 	minimal["runtime"]["legacy_fallback_scene"] = "res://game/src/ui/mission.tscn"
 	assert_true(EraProfileScript.validate(minimal, "test_1918_front").is_empty())
+
+
+func test_world_backdrop_metadata_reuses_map_world_and_neutral_fallback() -> void:
+	var registry: EraRegistry = EraRegistryScript.from_path(PRODUCTION_PATH)
+	var cfg: Dictionary = registry.profile("ww1").map_config()
+	var backdrop_raw: Variant = cfg.get("backdrop", {})
+	assert_true(backdrop_raw is Dictionary, "ww1 map backdrop metadata missing")
+	var bd: Dictionary = backdrop_raw as Dictionary
+	assert_eq(str(bd.get("kind", "")), "world_plates")
+	var world_path := str(bd.get("world_script", ""))
+	assert_true(world_path.begins_with("res://") and FileAccess.file_exists(world_path), "world backdrop script missing: %s" % world_path)
+	var views: Dictionary = bd.get("views", {})
+	for mode in ["boot", "deploy", "section", "hall", "results_success", "results_fail", "lan", "loading", "utility"]:
+		assert_true(views.has(mode), "missing backdrop view %s" % mode)
+		var v: Dictionary = views[mode] as Dictionary
+		assert_eq((v.get("position", []) as Array).size(), 3, "%s position" % mode)
+		assert_eq((v.get("look_at", []) as Array).size(), 3, "%s look_at" % mode)
+		assert_greater(float(v.get("fov", 0.0)), 20.0, "%s fov" % mode)
+	for script_path in ["res://game/src/ui/command_backdrop.gd", "res://game/src/ui/world_backdrop_capture.gd"]:
+		var src := FileAccess.get_file_as_string(script_path).to_lower()
+		for forbidden in ["ww1", "juniper", "ancre", "assets/ww1", "sky_overcast"]:
+			assert_false(src.contains(forbidden), "%s must stay era-generic (found %s)" % [script_path, forbidden])
+	var synthetic: EraRegistry = EraRegistryScript.from_path(SYNTHETIC_PATH)
+	assert_false(synthetic.profile().map_config().has("backdrop"), "synthetic era should use neutral fallback")
+	EraContext.set_registry_override_for_tests(synthetic)
+	var holder := Control.new()
+	UITheme.add_backdrop(holder, "boot")
+	var art := holder.get_node("BackdropArt")
+	art.call("_ready")
+	assert_eq(str(art.call("get_backdrop_source")), "fallback")
+	assert_true(bool(art.call("is_world_ready")))
+	assert_false(bool(art.call("has_world_plate")))
+	holder.free()
+	EraContext.clear_registry_override_for_tests()
+	WorldBackdropCaptureScript.clear_cache_for_tests()
+	var plate: Texture2D = WorldBackdropCaptureScript.request_plate(null, "ww1", bd, "boot")
+	assert_is_null(plate)
+	assert_true(WorldBackdropCaptureScript.is_failed("ww1") or DisplayServer.get_name() != "headless")
+	WorldBackdropCaptureScript.clear_cache_for_tests()

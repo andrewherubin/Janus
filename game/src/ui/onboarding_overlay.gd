@@ -133,7 +133,7 @@ func _ensure_built() -> void:
 	var dim := ColorRect.new()
 	dim.name = "OnboardingDim"
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.012, 0.016, 0.014, 0.80)
+	dim.color = Color(0.010, 0.014, 0.011, 0.72)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(dim)
 
@@ -143,15 +143,15 @@ func _ensure_built() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 
-	var panel := UITheme.make_panel("modal", 16)
+	var panel := UITheme.make_field_sheet("paper", 22)
 	panel.name = "OnboardingPanel"
-	panel.custom_minimum_size = Vector2(620.0, 0.0)
+	panel.custom_minimum_size = Vector2(700.0, 0.0)
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	center.add_child(panel)
 
 	var root := VBoxContainer.new()
 	root.name = "OnboardingRoot"
-	root.add_theme_constant_override("separation", 8)
+	root.add_theme_constant_override("separation", 7)
 	panel.add_child(root)
 
 	var top_row := HBoxContainer.new()
@@ -165,21 +165,31 @@ func _ensure_built() -> void:
 	var dot_spacer := Control.new()
 	dot_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_row.add_child(dot_spacer)
-	_progress_label = UITheme.make_label("1/9", UITheme.FONT_MICRO, UITheme.COLOR_GOLD, false)
+	_progress_label = UITheme.make_label("", UITheme.FONT_MICRO, UITheme.COLOR_PAPER_MUTED, false)
 	_progress_label.name = "OnboardingProgress"
 	_progress_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	top_row.add_child(_progress_label)
 
 	var main_row := HBoxContainer.new()
 	main_row.name = "OnboardingMainRow"
-	main_row.add_theme_constant_override("separation", 12)
+	main_row.add_theme_constant_override("separation", 14)
 	root.add_child(main_row)
-	var glyph_frame := UITheme.make_panel("inset", 10)
+	var glyph_frame := PanelContainer.new()
 	glyph_frame.name = "OnboardingGlyphFrame"
+	var glyph_style := StyleBoxFlat.new()
+	glyph_style.bg_color = Color(0.22, 0.17, 0.10, 0.07)
+	glyph_style.border_color = Color(0.22, 0.18, 0.11, 0.38)
+	glyph_style.set_border_width_all(1)
+	glyph_style.set_corner_radius_all(1)
+	glyph_style.content_margin_left = 10.0
+	glyph_style.content_margin_right = 10.0
+	glyph_style.content_margin_top = 10.0
+	glyph_style.content_margin_bottom = 10.0
+	glyph_frame.add_theme_stylebox_override("panel", glyph_style)
 	glyph_frame.custom_minimum_size = Vector2(86.0, 86.0)
 	glyph_frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	main_row.add_child(glyph_frame)
-	_step_glyph = UITheme.make_glyph("compass", 52.0, UITheme.COLOR_GOLD, 0.92)
+	_step_glyph = UITheme.make_glyph("compass", 52.0, UITheme.COLOR_PAPER_RED, 0.88)
 	_step_glyph.name = "OnboardingGlyph"
 	_step_glyph.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_step_glyph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -189,19 +199,15 @@ func _ensure_built() -> void:
 	content_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content_col.add_theme_constant_override("separation", 3)
 	main_row.add_child(content_col)
-
-	_kicker_label = UITheme.make_label("", UITheme.FONT_MICRO, UITheme.COLOR_BRASS_PALE, false)
+	_kicker_label = UITheme.make_label("", 9, UITheme.COLOR_PAPER_RED, false)
 	_kicker_label.name = "OnboardingKicker"
 	content_col.add_child(_kicker_label)
-
-	_title_label = UITheme.make_label("", 21, UITheme.COLOR_GOLD, false)
+	_title_label = UITheme.make_display_label("", 25, UITheme.COLOR_PAPER_INK, true)
 	_title_label.name = "OnboardingTitle"
-	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content_col.add_child(_title_label)
-
-	_body_label = UITheme.make_label("", UITheme.FONT_BODY, UITheme.COLOR_TEXT, true)
+	_body_label = UITheme.make_label("", 14, UITheme.COLOR_PAPER_INK, true)
 	_body_label.name = "OnboardingBody"
-	_body_label.custom_minimum_size = Vector2(430.0, 62.0)
+	_body_label.custom_minimum_size = Vector2(440.0, 62.0)
 	_body_label.add_theme_constant_override("line_spacing", 2)
 	content_col.add_child(_body_label)
 
@@ -219,12 +225,15 @@ func _ensure_built() -> void:
 	_dont_show_check.text = "Don't show again"
 	_dont_show_check.focus_mode = Control.FOCUS_ALL
 	_dont_show_check.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
+	_dont_show_check.add_theme_color_override("font_color", UITheme.COLOR_PAPER_MUTED)
+	_dont_show_check.add_theme_color_override("font_hover_color", UITheme.COLOR_PAPER_INK)
+	_dont_show_check.add_theme_color_override("font_pressed_color", UITheme.COLOR_PAPER_INK)
 	_dont_show_check.tooltip_text = "Skip auto-open next launch"
 	_dont_show_row.add_child(_dont_show_check)
 	var dont_spacer := Control.new()
 	dont_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_dont_show_row.add_child(dont_spacer)
-	var dont_hint := UITheme.make_label("REPLAY: FIELD MANUAL", UITheme.FONT_MICRO, UITheme.COLOR_DIM, false)
+	var dont_hint := UITheme.make_label("REPLAY: FIELD MANUAL", UITheme.FONT_MICRO, UITheme.COLOR_PAPER_MUTED, false)
 	dont_hint.name = "OnboardingDontShowHint"
 	dont_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	dont_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -235,28 +244,27 @@ func _ensure_built() -> void:
 	var actions := HBoxContainer.new()
 	actions.name = "OnboardingActions"
 	actions.alignment = BoxContainer.ALIGNMENT_END
-	actions.add_theme_constant_override("separation", 7)
+	actions.add_theme_constant_override("separation", 8)
 	root.add_child(actions)
-
-	_skip_button = UITheme.make_button("Skip", "ghost", Vector2(96.0, 36.0))
+	_skip_button = UITheme.make_button("Skip", "ghost", Vector2(90.0, 34.0))
 	_skip_button.name = "OnboardingSkipButton"
 	_skip_button.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
+	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		_skip_button.add_theme_color_override(state, UITheme.COLOR_PAPER_MUTED)
 	_skip_button.tooltip_text = "Skip briefing"
 	_skip_button.pressed.connect(skip)
 	actions.add_child(_skip_button)
-
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	actions.add_child(spacer)
-
-	_back_button = UITheme.make_button("Back", "secondary", Vector2(82.0, 36.0))
+	_back_button = UITheme.make_button("Back", "ink", Vector2(82.0, 34.0))
 	_back_button.name = "OnboardingBackButton"
-	_back_button.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
+	UITheme.style_ink_button(_back_button, false)
 	_back_button.pressed.connect(previous_step)
 	actions.add_child(_back_button)
-
-	_next_button = UITheme.make_button("Next", "primary", Vector2(112.0, 36.0))
+	_next_button = UITheme.make_button("Next", "ink_primary", Vector2(112.0, 34.0))
 	_next_button.name = "OnboardingNextButton"
+	UITheme.style_ink_button(_next_button, true)
 	_next_button.add_theme_font_size_override("font_size", UITheme.FONT_SMALL)
 	_next_button.pressed.connect(next_step)
 	actions.add_child(_next_button)
@@ -287,7 +295,7 @@ func _refresh_step() -> void:
 	if _body_label != null:
 		_body_label.text = str(step.get("body", ""))
 	if _step_glyph != null:
-		_step_glyph.set_glyph(str(step.get("glyph", "compass")), UITheme.COLOR_GOLD_BRIGHT, 0.94)
+		_step_glyph.set_glyph(str(step.get("glyph", "compass")), UITheme.COLOR_PAPER_RED, 0.92)
 	if _keys_box != null:
 		for child in _keys_box.get_children():
 			_keys_box.remove_child(child)
@@ -299,12 +307,15 @@ func _refresh_step() -> void:
 		var dot := _dot_panels[i]
 		if dot == null:
 			continue
-		var color := UITheme.COLOR_DIM
+		var color := Color(0.22, 0.18, 0.11, 0.30)
 		if i == _step_index:
-			color = UITheme.COLOR_GOLD_BRIGHT
+			color = UITheme.COLOR_PAPER_RED
 		elif i < _step_index:
-			color = UITheme.COLOR_SUCCESS
-		var style := UITheme.panel_box(color, color, 0, 4, 0)
+			color = UITheme.COLOR_PAPER_GREEN
+		var style := StyleBoxFlat.new()
+		style.bg_color = color
+		style.border_color = color
+		style.set_corner_radius_all(4)
 		dot.add_theme_stylebox_override("panel", style)
 		dot.custom_minimum_size = Vector2(9.0 if i == _step_index else 6.0, 9.0 if i == _step_index else 6.0)
 	if _back_button != null:

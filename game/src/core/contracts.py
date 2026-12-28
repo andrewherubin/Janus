@@ -1,18 +1,21 @@
-"""Core contracts module — offerings, lock-in and deployment lifecycle."""
+"""Core contracts module - transparent deterministic offerings and deployment state.
+
+All terms (risk, fee, optional bonus, side, intel, hard modifiers) are visible
+upfront. There are no hidden flags, reward multipliers, level scaling, lock-in
+or class-based roster requirements.
+"""
 
 from __future__ import annotations
 
-import random
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence
 
-from core.roster import PlayerRoster
+from core.recruitment import SplitMix64
 
 HARD_CONTRACT_CHANCE = 0.40
 MIN_OFFERING_OPTIONS = 2
 MAX_OFFERING_OPTIONS = 3
-MAX_REWARD_BONUS = 0.50
 ACTIVE_ERA = "ww1"
 DEFAULT_PLAYER_SIDE = "british_commonwealth"
 PLAYER_SIDES = ("british_commonwealth", "german_empire")
@@ -44,40 +47,44 @@ class ContractState(str, Enum):
 
 @dataclass
 class ContractOption:
-    """A generated contract option with legacy hidden fields plus new terms."""
+    """A transparent contract option shown on the Deploy orders board."""
 
     id: str
     era: str = ACTIVE_ERA
     is_hard: bool = False
-    reward_multiplier: float = 1.0
-    difficulty_hidden: bool = True
-    reward_hidden: bool = True
     mission_id: Optional[str] = None
     player_side: str = DEFAULT_PLAYER_SIDE
     risk: str = ""
     intel: str = ""
-    base_fee: int = STANDARD_FEE
-    optional_bonus: int = OPTIONAL_BONUS
-    optional_label: str = ""
+    base_fee: Optional[int] = None
+    optional_bonus: Optional[int] = None
+    optional_label: str = "optional objective"
     hard_modifiers: List[str] = field(default_factory=list)
     era_time: str = ""
     location: str = ""
+    label: str = ""
 
-    def reveal(self) -> Dict[str, object]:
-        """Reveal hidden difficulty and reward once selected."""
-        self.difficulty_hidden = False
-        self.reward_hidden = False
-        return {
-            "id": self.id,
-            "era": self.era,
-            "is_hard": self.is_hard,
-            "reward_multiplier": self.reward_multiplier,
-            "mission_id": self.mission_id,
-            "player_side": self.player_side,
-        }
+    def __post_init__(self) -> None:
+        if not self.risk:
+            self.risk = risk_for_contract(self.is_hard)
+        if not self.intel:
+            self.intel = intel_for_contract(self.is_hard)
+        if self.base_fee is None:
+            self.base_fee = fee_for_contract(self.is_hard)
+        if self.optional_bonus is None:
+            self.optional_bonus = OPTIONAL_BONUS
+        if not self.hard_modifiers:
+            self.hard_modifiers = hard_modifiers_for_contract(self.is_hard)
+        if not self.label:
+            self.label = self.mission_id or self.id
+
+    def fee(self) -> int:
+        return int(self.base_fee)
+
+    def terms(self) -> Dict[str, Any]:
+        return contract_terms(self)
 
     def visible_terms(self) -> Dict[str, Any]:
-        """Transparent upfront terms without hidden flags or level scaling."""
         return contract_terms(self)
 
 
@@ -166,12 +173,22 @@ def contract_terms(
         _contract_field(contract, ("player_side", "side"), DEFAULT_PLAYER_SIDE)
         or DEFAULT_PLAYER_SIDE
     )
-    mission_intel = str(mission_map.get("intel", "") or "")
+    mission_intel = str(
+        mission_map.get("hard_intel" if is_hard else "intel", "")
+        or mission_map.get("intel", "")
+        or ""
+    )
+    if not mission_intel:
+        mission_intel = str(_contract_field(contract, "intel", "") or "")
     optional_label = str(
-        _contract_field(contract, ("optional_label",), "")
-        or mission_map.get("optional_label", "")
+        mission_map.get("optional_label", "")
+        or _contract_field(contract, ("optional_label",), "")
         or "optional objective"
     )
+    mission_name = str(mission_map.get("name", "") or "").strip()
+    label_text = mission_name or str(
+        _contract_field(contract, ("label", "name"), "") or ""
+    ).strip() or mission_id
     era_time = str(
         _contract_field(contract, ("era_time",), "")
         or mission_map.get("time_of_day", "")
@@ -185,10 +202,7 @@ def contract_terms(
     return {
         "contract_id": contract_id,
         "mission_id": mission_id,
-        "label": str(
-            _contract_field(contract, ("label", "name"), mission_map.get("name", mission_id))
-            or mission_id
-        ),
+        "label": label_text,
         "era_id": era_id,
         "player_side": player_side,
         "risk": risk_for_contract(is_hard),
@@ -215,85 +229,92 @@ def _unique_mission_ids(mission_ids: Optional[Iterable[str]]) -> List[str]:
     return pool
 
 
-def reward_multiplier_for_level(player_level: int) -> float:
-    """Rewards scale +10% per level above 1, capped at +50%."""
-    level = max(1, int(player_level))
-    return 1.0 + min(MAX_REWARD_BONUS, (level - 1) * 0.10)
-
-
-def _unique_sides(sides: Optional[Sequence[str]]) -> List[str]:
+def _unique_sides(sides: Optional[Sequence[str]], era: str) -> List[str]:
     if sides is None:
-        return list(PLAYER_SIDES)
+        if era == ACTIVE_ERA:
+            return list(PLAYER_SIDES)
+        return [DEFAULT_PLAYER_SIDE]
     pool: List[str] = []
     for raw in sides:
         side = str(raw)
-        if side in PLAYER_SIDES and side not in pool:
+        if side and (era != ACTIVE_ERA or side in PLAYER_SIDES) and side not in pool:
             pool.append(side)
     return pool
 
 
-def generate_offering(player_level: int = 1, rng: Optional[random.Random] = None,
-                      era: str = ACTIVE_ERA,
-                      count: Optional[int] = None,
-                      mission_ids: Optional[Sequence[str]] = None,
-                      player_sides: Optional[Sequence[str]] = None) -> List[ContractOption]:
-    """Generate 2-3 distinct contract options with hidden difficulty/reward.
-
-    When mission_ids are supplied (e.g. the era's mission records from
-    game/data/missions.json), each option carries a mission_id and the offering
-    binds distinct missions whenever enough distinct records exist. WW1
-    offerings also carry a selectable player_side and mix both sides when
-    multiple options are offered.
-    """
-    r = rng if rng is not None else random.Random()
-    n = count if count is not None else r.randint(MIN_OFFERING_OPTIONS, MAX_OFFERING_OPTIONS)
+def generate_offering(
+    seed_value: int = 1916,
+    era: str = "",
+    count: int = -1,
+    mission_ids: Optional[Sequence[str]] = None,
+    player_sides: Optional[Sequence[str]] = None,
+    rules_catalog: Optional[Mapping[str, Any]] = None,
+) -> List[ContractOption]:
+    """Generate 2-3 deterministic transparent contract options."""
+    resolved_era = (era or "").strip() or ACTIVE_ERA
+    rng = SplitMix64(int(seed_value))
+    n = count
+    if n < 0:
+        n = MIN_OFFERING_OPTIONS + rng.below(MAX_OFFERING_OPTIONS - MIN_OFFERING_OPTIONS + 1)
     n = max(MIN_OFFERING_OPTIONS, min(MAX_OFFERING_OPTIONS, n))
-    multiplier = reward_multiplier_for_level(player_level)
     pool = _unique_mission_ids(mission_ids)
     if len(pool) >= MIN_OFFERING_OPTIONS:
         n = min(n, len(pool))
-    if pool:
-        r.shuffle(pool)
-    side_pool = _unique_sides(player_sides) if era == ACTIVE_ERA else [DEFAULT_PLAYER_SIDE]
+    rng.shuffle(pool)
+    side_pool = _unique_sides(player_sides, resolved_era)
     if not side_pool:
         side_pool = [DEFAULT_PLAYER_SIDE]
-    if era == ACTIVE_ERA and len(side_pool) > 1:
-        r.shuffle(side_pool)
+    if len(side_pool) > 1:
+        rng.shuffle(side_pool)
     options: List[ContractOption] = []
     used_ids: set[str] = set()
-    for i in range(n):
-        is_hard = r.random() < HARD_CONTRACT_CHANCE
-        mission_id = pool[i % len(pool)] if pool else None
+    for index in range(n):
+        is_hard = (float(rng.below(100)) / 100.0) < HARD_CONTRACT_CHANCE
+        mission_id: Optional[str] = None
+        if pool:
+            mission_id = pool[index % len(pool)]
+        option_id = f"contract_{index}"
         if mission_id is not None:
-            option_id = mission_id if mission_id not in used_ids else f"{mission_id}_{i + 1}"
-        else:
-            option_id = f"contract_{i}"
+            option_id = mission_id if mission_id not in used_ids else f"{mission_id}_{index + 1}"
         used_ids.add(option_id)
-        player_side = side_pool[i % len(side_pool)]
+        player_side = side_pool[index % len(side_pool)]
         options.append(
             ContractOption(
                 id=option_id,
-                era=era,
+                era=resolved_era,
                 is_hard=is_hard,
-                reward_multiplier=multiplier,
                 mission_id=mission_id,
                 player_side=player_side,
                 risk=risk_for_contract(is_hard),
-                intel=intel_for_contract(is_hard),
-                base_fee=fee_for_contract(is_hard),
-                optional_bonus=OPTIONAL_BONUS,
-                optional_label="optional objective",
-                hard_modifiers=hard_modifiers_for_contract(is_hard),
+                intel=intel_for_contract(is_hard, "", rules_catalog),
+                base_fee=fee_for_contract(is_hard, rules_catalog),
+                optional_bonus=optional_bonus_for_outcome(True, True, True, rules_catalog),
+                hard_modifiers=hard_modifiers_for_contract(is_hard, rules_catalog),
+                label=mission_id or option_id,
             )
         )
     return options
 
 
-class DeploymentManager:
-    """Host-authoritative contract selection and deployment state machine."""
+def _roster_size(company_or_roster: Any) -> int:
+    if isinstance(company_or_roster, Mapping):
+        roster = company_or_roster.get("roster", [])
+    elif hasattr(company_or_roster, "roster"):
+        roster = getattr(company_or_roster, "roster")
+    elif hasattr(company_or_roster, "mercs"):
+        roster = getattr(company_or_roster, "mercs")
+    else:
+        roster = company_or_roster or []
+    try:
+        return len(roster)
+    except TypeError:
+        return 0
 
-    def __init__(self, player_level: int = 1):
-        self.player_level = player_level
+
+class DeploymentManager:
+    """Transparent single-order deployment state machine (host authoritative)."""
+
+    def __init__(self) -> None:
         self.state = ContractState.OFFERED
         self.selected: Optional[ContractOption] = None
         self.all_players_locked = False
@@ -301,13 +322,12 @@ class DeploymentManager:
     def set_all_players_locked(self, locked: bool) -> None:
         self.all_players_locked = bool(locked)
 
-    def select_contract(self, option: ContractOption, roster: PlayerRoster) -> bool:
-        """Select an offered contract and enter LOCKING (idempotent)."""
+    def select_contract(self, option: Optional[ContractOption], roster: Any) -> bool:
         if option is None:
             return False
         if option.player_side not in ("", *PLAYER_SIDES):
             return False
-        if len(roster.mercs) == 0:
+        if _roster_size(roster) == 0:
             return False
         if self.state not in (ContractState.OFFERED, ContractState.LOCKING):
             return False
@@ -315,22 +335,20 @@ class DeploymentManager:
         self.state = ContractState.LOCKING
         return True
 
-    def lock_in(self, contract_id: str, roster: PlayerRoster) -> bool:
-        """Lock in a chosen contract for a player. Idempotent for same id."""
+    def lock_in(self, contract_id: str, roster: Any) -> bool:
         if self.selected is None or self.selected.id != contract_id:
             return False
-        if len(roster.mercs) == 0:
+        if _roster_size(roster) == 0:
             return False
         self.state = ContractState.LOCKING
         return True
 
-    def start_deployment(self, contract_id: str, roster: PlayerRoster) -> bool:
-        """Start deployment only after all players locked in."""
+    def start_deployment(self, contract_id: str, roster: Any) -> bool:
         if self.selected is None or self.selected.id != contract_id:
             return False
         if not self.all_players_locked:
             return False
-        if len(roster.mercs) == 0:
+        if _roster_size(roster) == 0:
             return False
         if self.state != ContractState.LOCKING:
             return False
@@ -338,20 +356,26 @@ class DeploymentManager:
         return True
 
     def finalize_rewards(self, success: bool) -> Dict[str, object]:
-        """Apply rewards on completion; failed deployments give no reward."""
         if self.state != ContractState.DEPLOYED:
             return {"applied": False, "reason": "not_deployed"}
         self.state = ContractState.COMPLETED if success else ContractState.ABORTED
         if not success:
-            return {"applied": True, "success": False, "multiplier": 0.0}
-        multiplier = (
-            self.selected.reward_multiplier
-            if self.selected is not None
-            else reward_multiplier_for_level(self.player_level)
-        )
-        return {"applied": True, "success": True, "multiplier": multiplier}
+            return {
+                "applied": True,
+                "success": False,
+                "fee": 0,
+                "optional_bonus": 0,
+                "payout": 0,
+            }
+        fee = self.selected.fee() if self.selected is not None else 0
+        return {
+            "applied": True,
+            "success": True,
+            "fee": fee,
+            "optional_bonus": 0,
+            "payout": fee,
+        }
 
     def abort_unresolved(self) -> bool:
-        """Restore pre-deployment state (no rewards) per ADR-0005 default."""
         self.state = ContractState.ABORTED
         return True

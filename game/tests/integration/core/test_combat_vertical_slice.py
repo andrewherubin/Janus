@@ -5,7 +5,6 @@ from __future__ import annotations
 import random
 
 from content.loaders import (
-    get_weapon_by_class,
     load_all_content,
     load_enemy_config,
     load_era_config,
@@ -16,12 +15,12 @@ from core.combat import (
     Weapon,
     apply_armor_reduction,
     calculate_base_damage,
-    check_downed_state,
     check_friendly_fire,
+    is_downed_health,
 )
+from core.company import found_company
 from core.contracts import generate_offering
 from core.missions import MissionManager, objectives_for_mission
-from core.roster import Mercenary
 
 
 class TestContentLoading:
@@ -70,12 +69,6 @@ class TestContentLoading:
         assert enemy["side"] == "german_empire"
         assert enemy["weapon_id"] == "gewehr_98"
 
-    def test_class_weapons_are_side_aware(self):
-        assert get_weapon_by_class("support")["id"] == "webley_mk6"
-        assert get_weapon_by_class("support", player_side="german_empire")["id"] == "luger_p08"
-        assert get_weapon_by_class("vanguard", player_side="german_empire")["id"] == "gewehr_98"
-        assert get_weapon_by_class("unknown_class")["id"] == "smle_no1_mk3"
-
     def test_ww1_mission_records_bind_to_generated_side_selectable_offering(self):
         content = load_all_content()
         era_missions = [
@@ -83,9 +76,7 @@ class TestContentLoading:
             for mission_id, mission in content["missions"].items()
             if mission["era"] == "ww1"
         ]
-        options = generate_offering(
-            1, rng=random.Random(5), count=2, mission_ids=era_missions
-        )
+        options = generate_offering(5, "ww1", 2, era_missions)
         assert len(options) == 2
         assert {option.mission_id for option in options} == set(era_missions)
         assert {option.player_side for option in options} == {
@@ -126,10 +117,8 @@ class TestCombatContentIntegration:
         assert check_friendly_fire("player_a", "player_b") is False
 
     def test_downed_threshold(self):
-        merc = Mercenary(uuid="m1", max_health=100, health=25)
-        assert check_downed_state(merc) is False
-        merc.health = 24
-        assert check_downed_state(merc) is True
+        assert is_downed_health(25, 100) is False
+        assert is_downed_health(24, 100) is True
 
     def test_enemy_dies_after_sustained_fire_with_armor(self):
         enemy = load_enemy_config("german_rifleman")
@@ -150,7 +139,8 @@ class TestCombatContentIntegration:
         assert any(objective.optional for objective in objectives)
         missions = MissionManager("ww1_over_the_top", objectives)
         assert missions.start_objective_sequence()
-        squad = [Mercenary(uuid="merc_001"), Mercenary(uuid="merc_002")]
+        company = found_company(1916)
+        squad = [company.roster[0], company.intake.candidates[0]]
         for objective in objectives:
             if objective.optional:
                 continue

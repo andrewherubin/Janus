@@ -7,6 +7,7 @@ extends RefCounted
 ## clear focus/hover hierarchy.
 
 const CommandBackdropScript = preload("res://game/src/ui/command_backdrop.gd")
+const PaperStyleScript = preload("res://game/src/ui/paper_style.gd")
 const CommandEmblemScript = preload("res://game/src/ui/command_emblem.gd")
 const CommandGlyphScript = preload("res://game/src/ui/command_glyph.gd")
 
@@ -43,9 +44,21 @@ const COLOR_KHAKI := Color(0.680, 0.550, 0.290, 1.0)
 const COLOR_FELDGRAU := Color(0.440, 0.530, 0.510, 1.0)
 const COLOR_MUD := Color(0.250, 0.215, 0.155, 1.0)
 
-const FONT_DISPLAY := 34
-const FONT_TITLE := 26
-const FONT_HEADING := 19
+# Atmospheric UI palette for field sheets, ink typography and Somme fog light.
+const COLOR_PAPER_LIGHT := Color(0.875, 0.835, 0.720, 1.0)
+const COLOR_PAPER_INK := Color(0.105, 0.100, 0.078, 1.0)
+const COLOR_PAPER_MUTED := Color(0.315, 0.290, 0.215, 1.0)
+const COLOR_PAPER_RED := Color(0.455, 0.155, 0.110, 1.0)
+const COLOR_PAPER_GREEN := Color(0.145, 0.255, 0.165, 1.0)
+const COLOR_BONE := Color(0.910, 0.885, 0.800, 1.0)
+const COLOR_FOG := Color(0.700, 0.735, 0.690, 1.0)
+const COLOR_WARM_INK := Color(0.058, 0.066, 0.054, 1.0)
+const COLOR_BRASS_GLOW := Color(0.980, 0.820, 0.500, 1.0)
+const COLOR_EMBER := Color(0.920, 0.500, 0.260, 1.0)
+
+const FONT_DISPLAY := 38
+const FONT_TITLE := 28
+const FONT_HEADING := 21
 const FONT_BODY := 15
 const FONT_SMALL := 13
 const FONT_MICRO := 11
@@ -55,22 +68,20 @@ const SPACE_SM := 8
 const SPACE_MD := 14
 const SPACE_LG := 20
 const SPACE_XL := 28
-const SCREEN_MARGIN_X := 28
-const SCREEN_MARGIN_Y := 18
+const SCREEN_MARGIN_X := 26
+const SCREEN_MARGIN_Y := 16
 
-const RARITY_COLORS := {
-	"common": Color(0.72, 0.76, 0.70, 1.0),
-	"uncommon": Color(0.50, 0.82, 0.54, 1.0),
-	"rare": Color(0.48, 0.74, 0.97, 1.0),
-}
+static var _display_font: Font = null
 
+static func display_font() -> Font:
+	if _display_font == null:
+		var serif := SystemFont.new()
+		serif.font_names = PackedStringArray(["Georgia", "Palatino Linotype", "Times New Roman", "DejaVu Serif"])
+		serif.font_weight = 600
+		serif.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+		_display_font = serif
+	return _display_font
 
-static func rarity_color(rarity: String) -> Color:
-	return RARITY_COLORS.get(rarity.to_lower(), RARITY_COLORS["common"]) as Color
-
-
-static func class_color(class_type: String) -> Color:
-	return IdentityRules.class_accent(class_type)
 
 
 static func _audio_manager() -> Node:
@@ -89,13 +100,11 @@ static func runtime_settings() -> Dictionary:
 	var game_state := tree.root.get_node_or_null("GameState")
 	if game_state == null:
 		return {}
-	var profile: Variant = game_state.get("profile")
-	if typeof(profile) != TYPE_DICTIONARY:
-		return {}
-	var raw: Variant = (profile as Dictionary).get("settings", {})
-	if typeof(raw) != TYPE_DICTIONARY:
-		return {}
-	return raw as Dictionary
+	if game_state.has_method("runtime_settings"):
+		var normalized: Variant = game_state.call("runtime_settings")
+		if typeof(normalized) == TYPE_DICTIONARY:
+			return normalized as Dictionary
+	return {}
 
 
 static func high_contrast_active() -> bool:
@@ -183,6 +192,23 @@ static func build_theme() -> Theme:
 	theme.set_color("font_placeholder_color", "LineEdit", dim_color)
 	theme.set_color("caret_color", "LineEdit", gold_color)
 	theme.set_font_size("font_size", "LineEdit", FONT_BODY)
+	theme.set_stylebox("normal", "TextEdit", line_normal)
+	theme.set_stylebox("focus", "TextEdit", line_focus)
+	theme.set_color("font_color", "TextEdit", text_color)
+	theme.set_color("font_readonly_color", "TextEdit", text_color)
+	theme.set_color("caret_color", "TextEdit", gold_color)
+	theme.set_font_size("font_size", "TextEdit", FONT_SMALL)
+	theme.set_stylebox("normal", "OptionButton", secondary["normal"])
+	theme.set_stylebox("hover", "OptionButton", secondary["hover"])
+	theme.set_stylebox("pressed", "OptionButton", secondary["pressed"])
+	theme.set_stylebox("disabled", "OptionButton", secondary["disabled"])
+	theme.set_stylebox("focus", "OptionButton", secondary["focus"])
+	theme.set_color("font_color", "OptionButton", accessibility_text_color(secondary["fg"]))
+	theme.set_color("font_hover_color", "OptionButton", accessibility_text_color(secondary["fg_hover"]))
+	theme.set_color("font_pressed_color", "OptionButton", accessibility_text_color(secondary["fg_hover"]))
+	theme.set_color("font_focus_color", "OptionButton", accessibility_text_color(secondary["fg_hover"]))
+	theme.set_color("font_disabled_color", "OptionButton", dim_color)
+	theme.set_font_size("font_size", "OptionButton", FONT_SMALL)
 
 	theme.set_color("font_color", "CheckButton", text_color)
 	theme.set_color("font_hover_color", "CheckButton", gold_bright)
@@ -274,9 +300,9 @@ static func _focus_box(accent: Color) -> StyleBoxFlat:
 	return box
 
 
-static func _card_box(bg: Color, border: Color, accent: Color, accent_width: int, radius: int = 7) -> StyleBoxFlat:
+static func _card_box(bg: Color, border: Color, accent: Color, accent_width: int, radius: int = 6) -> StyleBoxFlat:
 	var box := _spaced_box(bg, border, 1, radius, 11, 8)
-	_shadowed(box, 4, 0.26, 2.0)
+	_shadowed(box, 5, 0.30, 2.0)
 	box.border_width_left = accent_width
 	box.border_width_top = 1
 	box.border_color = border
@@ -288,16 +314,20 @@ static func _card_box(bg: Color, border: Color, accent: Color, accent_width: int
 static func _button_style_set(variant: String, accent: Color = COLOR_GOLD) -> Dictionary:
 	match variant:
 		"tab":
-			var t_normal := _spaced_box(Color(0.048, 0.060, 0.052, 0.88), COLOR_BORDER_SOFT, 1, 5, 10, 7)
-			t_normal.content_margin_left = 32.0
-			_shadowed(t_normal, 2, 0.20, 1.0)
-			var t_hover := _spaced_box(Color(0.082, 0.100, 0.084, 0.96), COLOR_BORDER, 1, 5, 10, 7)
-			t_hover.content_margin_left = 32.0
-			_shadowed(t_hover, 3, 0.24, 1.0)
-			var t_pressed := _spaced_box(Color(0.105, 0.120, 0.094, 0.98), COLOR_BRASS_PALE, 1, 5, 10, 7)
-			t_pressed.content_margin_left = 32.0
-			var t_disabled := _spaced_box(Color(0.05, 0.055, 0.05, 0.7), COLOR_BORDER_SOFT, 1, 5, 10, 7)
-			t_disabled.content_margin_left = 32.0
+			var t_normal := _spaced_box(Color(0.045, 0.056, 0.048, 0.78), COLOR_BORDER_SOFT, 1, 4, 12, 8)
+			t_normal.content_margin_left = 34.0
+			t_normal.border_width_bottom = 2
+			_shadowed(t_normal, 2, 0.18, 1.0)
+			var t_hover := _spaced_box(Color(0.085, 0.100, 0.082, 0.94), COLOR_BORDER, 1, 4, 12, 8)
+			t_hover.content_margin_left = 34.0
+			t_hover.border_width_bottom = 2
+			_shadowed(t_hover, 4, 0.24, 1.0)
+			var t_pressed := _spaced_box(Color(0.105, 0.118, 0.090, 0.98), COLOR_BRASS_PALE, 1, 4, 12, 8)
+			t_pressed.content_margin_left = 34.0
+			t_pressed.border_width_bottom = 2
+			var t_disabled := _spaced_box(Color(0.05, 0.055, 0.05, 0.7), COLOR_BORDER_SOFT, 1, 4, 12, 8)
+			t_disabled.content_margin_left = 34.0
+			t_disabled.border_width_bottom = 2
 			return {
 				"normal": t_normal,
 				"hover": t_hover,
@@ -308,23 +338,25 @@ static func _button_style_set(variant: String, accent: Color = COLOR_GOLD) -> Di
 				"fg_hover": COLOR_GOLD_BRIGHT,
 			}
 		"tab_active":
-			var a_normal := _spaced_box(Color(0.145, 0.148, 0.098, 0.98), COLOR_GOLD, 1, 5, 10, 7)
-			a_normal.content_margin_left = 32.0
+			var a_normal := _spaced_box(Color(0.150, 0.142, 0.086, 0.98), COLOR_GOLD, 1, 4, 12, 8)
+			a_normal.content_margin_left = 34.0
 			a_normal.border_width_top = 0
 			a_normal.border_width_left = 0
 			a_normal.border_width_right = 0
 			a_normal.border_width_bottom = 3
-			a_normal.shadow_color = Color(0.90, 0.78, 0.45, 0.14)
-			a_normal.shadow_size = 5
-			var a_hover := _spaced_box(Color(0.175, 0.174, 0.112, 0.99), COLOR_GOLD_BRIGHT, 1, 5, 10, 7)
-			a_hover.content_margin_left = 32.0
+			a_normal.border_color = COLOR_GOLD_BRIGHT
+			a_normal.shadow_color = Color(0.90, 0.78, 0.45, 0.16)
+			a_normal.shadow_size = 6
+			a_normal.shadow_offset = Vector2(0.0, 2.0)
+			var a_hover := _spaced_box(Color(0.178, 0.166, 0.100, 0.99), COLOR_GOLD_BRIGHT, 1, 4, 12, 8)
+			a_hover.content_margin_left = 34.0
 			a_hover.border_width_top = 0
 			a_hover.border_width_left = 0
 			a_hover.border_width_right = 0
 			a_hover.border_width_bottom = 3
-			_shadowed(a_hover, 5, 0.28, 2.0)
-			var a_disabled := _spaced_box(Color(0.10, 0.10, 0.08, 0.8), COLOR_BORDER_SOFT, 1, 5, 10, 7)
-			a_disabled.content_margin_left = 32.0
+			_shadowed(a_hover, 6, 0.30, 2.0)
+			var a_disabled := _spaced_box(Color(0.10, 0.10, 0.08, 0.8), COLOR_BORDER_SOFT, 1, 4, 12, 8)
+			a_disabled.content_margin_left = 34.0
 			return {
 				"normal": a_normal,
 				"hover": a_hover,
@@ -334,15 +366,88 @@ static func _button_style_set(variant: String, accent: Color = COLOR_GOLD) -> Di
 				"fg": COLOR_GOLD_BRIGHT,
 				"fg_hover": COLOR_GOLD_BRIGHT,
 			}
+		"subtab":
+			var st_normal := _spaced_box(Color(0.055, 0.068, 0.058, 0.62), COLOR_BORDER_SOFT, 1, 4, 12, 6)
+			var st_hover := _spaced_box(Color(0.090, 0.105, 0.086, 0.92), COLOR_BORDER, 1, 4, 12, 6)
+			var st_disabled := _spaced_box(Color(0.05, 0.055, 0.05, 0.7), COLOR_BORDER_SOFT, 1, 4, 12, 6)
+			return {
+				"normal": st_normal,
+				"hover": st_hover,
+				"pressed": st_hover,
+				"disabled": st_disabled,
+				"focus": _focus_box(COLOR_GOLD),
+				"fg": COLOR_MUTED,
+				"fg_hover": COLOR_GOLD_BRIGHT,
+			}
+		"subtab_active":
+			var sta_normal := _spaced_box(Color(0.185, 0.170, 0.104, 0.96), COLOR_BRASS_PALE, 1, 4, 12, 6)
+			sta_normal.border_width_bottom = 2
+			_shadowed(sta_normal, 4, 0.26, 2.0)
+			var sta_hover := _spaced_box(Color(0.215, 0.192, 0.115, 0.99), COLOR_GOLD, 1, 4, 12, 6)
+			sta_hover.border_width_bottom = 2
+			return {
+				"normal": sta_normal,
+				"hover": sta_hover,
+				"pressed": sta_normal,
+				"disabled": sta_normal,
+				"focus": _focus_box(COLOR_FOCUS),
+				"fg": COLOR_GOLD_BRIGHT,
+				"fg_hover": COLOR_GOLD_BRIGHT,
+			}
+		"nav":
+			var n_normal := _spaced_box(Color(0.0, 0.0, 0.0, 0.0), Color(0.0, 0.0, 0.0, 0.0), 0, 0, 14, 8)
+			n_normal.border_width_bottom = 2
+			n_normal.border_color = Color(0.0, 0.0, 0.0, 0.0)
+			var n_hover := _spaced_box(Color(0.16, 0.145, 0.090, 0.24), Color(0.0, 0.0, 0.0, 0.0), 0, 0, 14, 8)
+			n_hover.border_width_bottom = 2
+			n_hover.border_color = Color(0.72, 0.63, 0.40, 0.45)
+			var n_pressed := _spaced_box(Color(0.16, 0.145, 0.090, 0.38), Color(0.0, 0.0, 0.0, 0.0), 0, 0, 14, 8)
+			n_pressed.border_width_bottom = 2
+			n_pressed.border_color = COLOR_BRASS_PALE
+			var n_disabled := _spaced_box(Color(0.0, 0.0, 0.0, 0.0), Color(0.0, 0.0, 0.0, 0.0), 0, 0, 14, 8)
+			return {
+				"normal": n_normal, "hover": n_hover, "pressed": n_pressed, "disabled": n_disabled,
+				"focus": _focus_box(COLOR_FOCUS), "fg": Color(0.690, 0.715, 0.660, 1.0), "fg_hover": COLOR_BONE,
+			}
+		"nav_active":
+			var na_normal := _spaced_box(Color(0.20, 0.175, 0.100, 0.54), Color(0.0, 0.0, 0.0, 0.0), 0, 0, 14, 8)
+			na_normal.border_width_bottom = 2
+			na_normal.border_color = COLOR_BRASS_GLOW
+			na_normal.shadow_color = Color(0.95, 0.78, 0.42, 0.14)
+			na_normal.shadow_size = 6
+			var na_hover := _spaced_box(Color(0.24, 0.200, 0.112, 0.68), Color(0.0, 0.0, 0.0, 0.0), 0, 0, 14, 8)
+			na_hover.border_width_bottom = 2
+			na_hover.border_color = COLOR_BRASS_GLOW
+			return {
+				"normal": na_normal, "hover": na_hover, "pressed": na_normal, "disabled": na_normal,
+				"focus": _focus_box(COLOR_FOCUS), "fg": COLOR_BONE, "fg_hover": Color(1.0, 0.95, 0.82, 1.0),
+			}
+		"ink":
+			var i_normal := _spaced_box(Color(0.14, 0.12, 0.08, 0.10), Color(0.20, 0.17, 0.10, 0.55), 1, 2, 12, 7)
+			var i_hover := _spaced_box(Color(0.14, 0.12, 0.08, 0.22), Color(0.40, 0.14, 0.10, 0.85), 1, 2, 12, 7)
+			var i_pressed := _spaced_box(Color(0.14, 0.12, 0.08, 0.30), Color(0.40, 0.14, 0.10, 0.95), 1, 2, 12, 7)
+			return {
+				"normal": i_normal, "hover": i_hover, "pressed": i_pressed, "disabled": _spaced_box(Color(0.14, 0.12, 0.08, 0.04), Color(0.20, 0.17, 0.10, 0.25), 1, 2, 12, 7),
+				"focus": _focus_box(Color(0.42, 0.24, 0.10, 0.9)), "fg": COLOR_PAPER_INK, "fg_hover": COLOR_PAPER_RED,
+			}
+		"ink_primary":
+			var ip_normal := _spaced_box(Color(0.42, 0.15, 0.10, 0.94), Color(0.62, 0.24, 0.16, 0.95), 1, 2, 15, 8)
+			_shadowed(ip_normal, 4, 0.30, 2.0)
+			var ip_hover := _spaced_box(Color(0.52, 0.19, 0.12, 0.98), Color(0.78, 0.34, 0.22, 1.0), 1, 2, 15, 8)
+			_shadowed(ip_hover, 5, 0.34, 2.0)
+			return {
+				"normal": ip_normal, "hover": ip_hover, "pressed": ip_normal, "disabled": _spaced_box(Color(0.22, 0.20, 0.15, 0.55), Color(0.32, 0.29, 0.22, 0.55), 1, 2, 15, 8),
+				"focus": _focus_box(Color(0.42, 0.24, 0.10, 0.9)), "fg": Color(0.96, 0.90, 0.78, 1.0), "fg_hover": Color(1.0, 0.96, 0.86, 1.0),
+			}
 		"primary":
-			var p_normal := _spaced_box(COLOR_GOLD, COLOR_GOLD_BRIGHT, 1, 5, 16, 10)
-			_shadowed(p_normal, 5, 0.32, 2.0)
-			var p_hover := _spaced_box(COLOR_GOLD_BRIGHT, Color(1.0, 0.96, 0.78, 1.0), 1, 5, 16, 10)
-			_shadowed(p_hover, 7, 0.36, 2.0)
-			var p_pressed := _spaced_box(COLOR_GOLD.darkened(0.16), COLOR_GOLD, 1, 5, 16, 10)
+			var p_normal := _spaced_box(COLOR_GOLD, COLOR_GOLD_BRIGHT, 1, 4, 18, 11)
+			_shadowed(p_normal, 6, 0.34, 2.0)
+			var p_hover := _spaced_box(COLOR_GOLD_BRIGHT, Color(1.0, 0.96, 0.78, 1.0), 1, 4, 18, 11)
+			_shadowed(p_hover, 8, 0.38, 3.0)
+			var p_pressed := _spaced_box(COLOR_GOLD.darkened(0.16), COLOR_GOLD, 1, 4, 18, 11)
 			_shadowed(p_pressed, 2, 0.28, 1.0)
 			p_pressed.expand_margin_top = 1.0
-			var p_disabled := _spaced_box(Color(0.20, 0.21, 0.17, 0.9), COLOR_BORDER_SOFT, 1, 5, 16, 10)
+			var p_disabled := _spaced_box(Color(0.20, 0.21, 0.17, 0.9), COLOR_BORDER_SOFT, 1, 4, 18, 11)
 			return {
 				"normal": p_normal,
 				"hover": p_hover,
@@ -417,12 +522,12 @@ static func _button_style_set(variant: String, accent: Color = COLOR_GOLD) -> Di
 				"fg_hover": COLOR_GOLD_BRIGHT,
 			}
 		_:
-			var s_normal := _spaced_box(COLOR_CARD, COLOR_BORDER, 1, 6, 14, 9)
+			var s_normal := _spaced_box(Color(0.082, 0.098, 0.083, 0.96), COLOR_BORDER, 1, 5, 14, 9)
 			_shadowed(s_normal, 4, 0.24, 2.0)
-			var s_hover := _spaced_box(COLOR_CARD_HOVER, COLOR_BORDER_STRONG, 1, 6, 14, 9)
-			_shadowed(s_hover, 5, 0.28, 2.0)
-			var s_pressed := _spaced_box(COLOR_CARD_SELECTED, COLOR_GOLD, 1, 6, 14, 9)
-			var s_disabled := _spaced_box(Color(0.10, 0.11, 0.10, 0.8), COLOR_BORDER_SOFT, 1, 6, 14, 9)
+			var s_hover := _spaced_box(Color(0.128, 0.148, 0.120, 0.99), COLOR_BORDER_STRONG, 1, 5, 14, 9)
+			_shadowed(s_hover, 6, 0.30, 2.0)
+			var s_pressed := _spaced_box(Color(0.168, 0.172, 0.118, 1.0), COLOR_GOLD, 1, 5, 14, 9)
+			var s_disabled := _spaced_box(Color(0.070, 0.080, 0.072, 0.8), COLOR_BORDER_SOFT, 1, 5, 14, 9)
 			return {
 				"normal": s_normal,
 				"hover": s_hover,
@@ -449,7 +554,15 @@ static func style_button(button: Button, variant: String = "secondary", accent: 
 	button.add_theme_color_override("font_focus_color", accessibility_text_color(styles["fg_hover"]))
 	button.add_theme_color_override("font_disabled_color", accessibility_text_color(COLOR_DIM))
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	if variant in ["card", "card_selected", "class", "class_selected", "tab", "tab_active"]:
+	if variant in ["card", "card_selected", "class", "class_selected"]:
+		button.add_theme_font_size_override("font_size", FONT_SMALL)
+	elif variant in ["tab", "tab_active"]:
+		button.add_theme_font_size_override("font_size", 14)
+	elif variant in ["subtab", "subtab_active"]:
+		button.add_theme_font_size_override("font_size", FONT_SMALL)
+	elif variant in ["nav", "nav_active"]:
+		button.add_theme_font_size_override("font_size", 15)
+	elif variant in ["ink", "ink_primary"]:
 		button.add_theme_font_size_override("font_size", FONT_SMALL)
 	else:
 		button.add_theme_font_size_override("font_size", FONT_BODY)
@@ -511,6 +624,17 @@ static func make_label(
 	return label
 
 
+static func make_display_label(
+	text: String,
+	font_size: int = FONT_TITLE,
+	color: Color = COLOR_GOLD,
+	wrap: bool = false
+) -> Label:
+	var label := make_label(text, font_size, color, wrap)
+	label.add_theme_font_override("font", display_font())
+	return label
+
+
 static func make_kicker(text: String, color: Color = COLOR_BRASS_PALE) -> Label:
 	var label := make_label(text.to_upper(), FONT_MICRO, color, false)
 	label.name = "Kicker"
@@ -518,7 +642,7 @@ static func make_kicker(text: String, color: Color = COLOR_BRASS_PALE) -> Label:
 
 
 static func make_section_title(text: String) -> Label:
-	var label := make_label(text.to_upper(), FONT_HEADING, COLOR_GOLD, false)
+	var label := make_display_label(text.to_upper(), FONT_HEADING, COLOR_GOLD, false)
 	label.name = "SectionTitle"
 	return label
 
@@ -534,7 +658,7 @@ static func make_section_header(
 	var rail := ColorRect.new()
 	rail.name = "SectionRail"
 	rail.color = accent
-	rail.custom_minimum_size = Vector2(3.0, 16.0)
+	rail.custom_minimum_size = Vector2(3.0, 19.0)
 	rail.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	rail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(rail)
@@ -560,48 +684,27 @@ static func make_divider(color: Color = COLOR_BORDER_SOFT, thickness: int = 1) -
 
 static func make_panel(kind: String = "panel", margin: int = 16) -> PanelContainer:
 	var panel := PanelContainer.new()
-	var style: StyleBoxFlat
 	match kind:
-		"alt", "inset":
-			style = panel_box(COLOR_PANEL_ALT, COLOR_BORDER_SOFT, 1, 6, margin)
-			if kind == "inset":
-				style.shadow_color = Color(0.0, 0.0, 0.0, 0.20)
-				style.shadow_size = 2
-				style.shadow_offset = Vector2(0.0, 1.0)
+		"alt":
+			panel.add_theme_stylebox_override("panel", panel_box(Color(0.035, 0.043, 0.036, 0.82), Color(0.36, 0.31, 0.21, 0.45), 1, 1, margin))
+		"inset":
+			panel.add_theme_stylebox_override("panel", panel_box(Color(0.020, 0.026, 0.022, 0.74), Color(0.34, 0.29, 0.20, 0.40), 1, 1, margin))
 		"hero":
-			style = panel_box(COLOR_PANEL, COLOR_BORDER_STRONG, 1, 9, margin)
-			style.border_width_top = 3
-			style.border_color = COLOR_BRASS_PALE
-			_shadowed(style, 10, 0.36, 4.0)
+			panel.add_theme_stylebox_override("panel", panel_box(Color(0.050, 0.061, 0.050, 0.93), Color(0.62, 0.52, 0.33, 0.62), 1, 2, margin))
 		"status":
-			style = panel_box(Color(0.092, 0.110, 0.086, 0.975), COLOR_BORDER, 1, 6, margin)
-			style.border_width_left = 3
-			style.border_color = COLOR_BRASS_PALE
-			_shadowed(style, 5, 0.26, 2.0)
+			panel.add_theme_stylebox_override("panel", panel_box(Color(0.040, 0.050, 0.041, 0.88), Color(0.52, 0.44, 0.28, 0.55), 1, 1, margin))
 		"card":
-			style = panel_box(COLOR_CARD, COLOR_BORDER_SOFT, 1, 7, margin)
-			style.border_width_top = 2
-			_shadowed(style, 5, 0.26, 2.0)
+			panel.add_theme_stylebox_override("panel", panel_box(Color(0.056, 0.068, 0.054, 0.88), Color(0.34, 0.29, 0.20, 0.50), 1, 2, margin))
 		"banner":
-			style = panel_box(Color(0.145, 0.132, 0.082, 0.97), COLOR_BORDER_STRONG, 1, 7, margin)
-			style.border_width_top = 2
-			_shadowed(style, 6, 0.30, 2.0)
+			panel.add_theme_stylebox_override("panel", panel_box(Color(0.095, 0.085, 0.052, 0.90), Color(0.64, 0.52, 0.31, 0.72), 1, 2, margin))
 		"brass":
-			style = panel_box(Color(0.160, 0.138, 0.080, 0.97), COLOR_BRASS_PALE, 1, 7, margin)
-			style.border_width_top = 2
-			_shadowed(style, 7, 0.32, 3.0)
+			panel.add_theme_stylebox_override("panel", panel_box(Color(0.100, 0.088, 0.050, 0.92), Color(0.72, 0.60, 0.36, 0.82), 1, 2, margin))
 		"rail":
-			style = panel_box(COLOR_PANEL_ALT, COLOR_BORDER, 1, 6, margin)
-			style.border_width_left = 4
-			style.border_color = COLOR_GOLD
+			panel.add_theme_stylebox_override("panel", panel_box(Color(0.040, 0.050, 0.041, 0.88), Color(0.64, 0.53, 0.31, 0.65), 1, 1, margin))
 		"modal":
-			style = panel_box(Color(0.082, 0.098, 0.084, 0.995), COLOR_BRASS_PALE, 1, 10, margin)
-			style.border_width_top = 3
-			_shadowed(style, 14, 0.44, 6.0)
+			panel.add_theme_stylebox_override("panel", panel_box(Color(0.050, 0.060, 0.050, 0.97), Color(0.68, 0.57, 0.35, 0.70), 1, 2, margin))
 		_:
-			style = panel_box(COLOR_PANEL, COLOR_BORDER, 1, 8, margin)
-			_shadowed(style, 7, 0.30, 3.0)
-	panel.add_theme_stylebox_override("panel", style)
+			panel.add_theme_stylebox_override("panel", panel_box(Color(0.045, 0.055, 0.046, 0.88), Color(0.44, 0.38, 0.25, 0.55), 1, 2, margin))
 	return panel
 
 
@@ -613,38 +716,23 @@ static func restyle_panel(
 ) -> void:
 	if panel == null:
 		return
-	var style: StyleBoxFlat
 	match kind:
 		"alt", "inset":
-			style = panel_box(COLOR_PANEL_ALT, COLOR_BORDER_SOFT, 1, 6, margin)
+			panel.add_theme_stylebox_override("panel", panel_box(Color(0.030, 0.038, 0.032, 0.80), Color(0.34, 0.29, 0.20, 0.42), 1, 1, margin))
 		"hero":
-			style = panel_box(COLOR_PANEL, accent, 1, 9, margin)
-			style.border_width_top = 3
-			_shadowed(style, 10, 0.36, 4.0)
+			panel.add_theme_stylebox_override("panel", panel_box(Color(0.050, 0.061, 0.050, 0.93), accent, 1, 2, margin))
 		"status":
-			style = panel_box(Color(0.092, 0.110, 0.086, 0.975), COLOR_BORDER, 1, 6, margin)
-			style.border_width_left = 3
-			style.border_color = accent
-			_shadowed(style, 5, 0.26, 2.0)
+			panel.add_theme_stylebox_override("panel", panel_box(Color(0.040, 0.050, 0.041, 0.88), accent, 1, 1, margin))
 		"card":
-			style = panel_box(COLOR_CARD, COLOR_BORDER_SOFT, 1, 7, margin)
-			style.border_width_top = 2
-			_shadowed(style, 5, 0.26, 2.0)
+			panel.add_theme_stylebox_override("panel", panel_box(Color(0.056, 0.068, 0.054, 0.88), Color(0.34, 0.29, 0.20, 0.50), 1, 2, margin))
 		"banner":
-			style = panel_box(Color(0.145, 0.132, 0.082, 0.97), accent, 1, 7, margin)
-			style.border_width_top = 2
-			_shadowed(style, 6, 0.30, 2.0)
+			panel.add_theme_stylebox_override("panel", panel_box(Color(0.095, 0.085, 0.052, 0.90), accent, 1, 2, margin))
 		"rail":
-			style = panel_box(COLOR_PANEL_ALT, accent, 1, 6, margin)
-			style.border_width_left = 4
+			panel.add_theme_stylebox_override("panel", panel_box(Color(0.040, 0.050, 0.041, 0.88), accent, 1, 1, margin))
 		"modal":
-			style = panel_box(Color(0.082, 0.098, 0.084, 0.995), accent, 1, 10, margin)
-			style.border_width_top = 3
-			_shadowed(style, 14, 0.44, 6.0)
+			panel.add_theme_stylebox_override("panel", panel_box(Color(0.050, 0.060, 0.050, 0.97), accent, 1, 2, margin))
 		_:
-			style = panel_box(COLOR_PANEL, COLOR_BORDER, 1, 8, margin)
-			_shadowed(style, 7, 0.30, 3.0)
-	panel.add_theme_stylebox_override("panel", style)
+			panel.add_theme_stylebox_override("panel", panel_box(Color(0.045, 0.055, 0.046, 0.88), Color(0.44, 0.38, 0.25, 0.55), 1, 2, margin))
 
 
 static func make_emblem(size_px: float = 44.0, color: Color = COLOR_GOLD, alpha: float = 0.9) -> CommandEmblem:
@@ -855,9 +943,9 @@ static func make_chip(text: String, color: Color, filled: bool = false) -> Panel
 static func restyle_chip(chip: PanelContainer, color: Color, filled: bool = false) -> void:
 	if chip == null:
 		return
-	var bg := color if filled else Color(color.r, color.g, color.b, 0.14)
-	var border := color if filled else Color(color.r, color.g, color.b, 0.55)
-	var style := _spaced_box(bg, border, 1, 10, 8, 3)
+	var bg := color if filled else Color(color.r, color.g, color.b, 0.10)
+	var border := color if filled else Color(color.r, color.g, color.b, 0.46)
+	var style := _spaced_box(bg, border, 1, 1, 7, 2)
 	chip.add_theme_stylebox_override("panel", style)
 	chip.set_meta("chip_color", color)
 	chip.set_meta("chip_filled", filled)
@@ -982,22 +1070,47 @@ static func restyle_progress_bar(bar: ProgressBar, color: Color) -> void:
 	bar.add_theme_stylebox_override("fill", fill)
 
 
-static func add_backdrop(parent: Control) -> void:
+static func make_field_sheet(kind: String = "paper", margin: int = 18) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", PaperStyleScript.stylebox(kind, margin))
+	return panel
+
+
+static func style_ink_button(button: Button, primary: bool = false) -> void:
+	if button == null:
+		return
+	style_button(button, "ink_primary" if primary else "ink")
+	button.add_theme_font_size_override("font_size", FONT_SMALL)
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+
+static func make_ghost_button(text: String, min_size: Vector2 = Vector2(0.0, 32.0), color: Color = COLOR_BONE) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = min_size
+	button.focus_mode = Control.FOCUS_ALL
+	style_button(button, "ghost")
+	button.add_theme_color_override("font_color", color)
+	button.add_theme_font_size_override("font_size", FONT_SMALL)
+	return button
+
+
+static func add_backdrop(parent: Control, mode: String = "default") -> void:
 	if parent == null:
 		return
 	var bg := ColorRect.new()
 	bg.name = "Backdrop"
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.color = COLOR_BG_DEEP
+	bg.color = Color(0.035, 0.040, 0.034, 1.0)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(bg)
 
 	var gradient := Gradient.new()
-	gradient.offsets = PackedFloat32Array([0.0, 0.48, 1.0])
+	gradient.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
 	gradient.colors = PackedColorArray([
-		Color(0.145, 0.134, 0.094, 1.0),
-		COLOR_BG,
-		Color(0.018, 0.024, 0.021, 1.0),
+		Color(0.0, 0.0, 0.0, 0.22),
+		Color(0.0, 0.0, 0.0, 0.0),
+		Color(0.0, 0.0, 0.0, 0.34),
 	])
 	var tex := GradientTexture2D.new()
 	tex.gradient = gradient
@@ -1018,22 +1131,23 @@ static func add_backdrop(parent: Control) -> void:
 	art.name = "BackdropArt"
 	art.set_anchors_preset(Control.PRESET_FULL_RECT)
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.mode = mode
 	parent.add_child(art)
+	parent.move_child(glow, art.get_index() + 1)
 
 	var accent := ColorRect.new()
 	accent.name = "BackdropAccent"
-	accent.color = COLOR_ACCENT_LINE
+	accent.color = Color(0.78, 0.66, 0.38, 0.42)
 	accent.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	accent.offset_bottom = 2.0
+	accent.offset_bottom = 1.0
 	accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(accent)
 
 	var rail := ColorRect.new()
 	rail.name = "BackdropTopRule"
-	rail.color = Color(0.78, 0.67, 0.40, 0.22)
-	rail.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	rail.offset_top = 2.0
-	rail.offset_bottom = 3.0
+	rail.color = Color(0.0, 0.0, 0.0, 0.30)
+	rail.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	rail.offset_top = -2.0
 	rail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(rail)
 
@@ -1098,7 +1212,7 @@ static func build_header(
 	eyebrow_label.name = "HeaderEyebrow"
 	title_box.add_child(eyebrow_label)
 
-	var title := make_label(title_text, 26, COLOR_GOLD, false)
+	var title := make_display_label(title_text, 30, COLOR_GOLD, false)
 	title.name = "ScreenTitle"
 	title_box.add_child(title)
 

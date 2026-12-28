@@ -904,7 +904,7 @@ func test_waypoint_plan_markers_filtering_and_labels() -> void:
 	mission._update_waypoint()
 	assert_false(extract_label.visible, "all objectives complete with no extract-ready roster hides the marker")
 
-	var marker_merc := MercenaryData.new("hud_marker_merc", "vanguard", "common", 1)
+	var marker_merc := MercenaryData.new("hud_marker_merc")
 	var marker_roster: Array[MercenaryData] = [marker_merc]
 	GameState.roster = marker_roster
 	GameState.selected_merc_uuid = marker_merc.merc_uuid
@@ -985,11 +985,11 @@ func test_mission_refresh_hud_covers_objective_vitals_weapon_and_prompts() -> vo
 	var old_started := GameState.mission_started
 	var old_selected := GameState.selected_merc_uuid
 	var old_contract := GameState.active_contract
+	var old_hp := GameState.mission_hp
+	var old_max_hp := GameState.mission_max_hp
+	var old_dead := GameState.mission_dead
 
-	var merc := MercenaryData.new("hud_merc_1", "vanguard", "common", 1)
-	merc.max_health = 100
-	merc.health = 72
-	merc.state = "active"
+	var merc := MercenaryData.new("hud_merc_1")
 	var roster: Array[MercenaryData] = [merc]
 	var hud_objectives: Array[ObjectiveData] = _objectives(
 		["capture", "eliminate", "extract"],
@@ -1000,7 +1000,10 @@ func test_mission_refresh_hud_covers_objective_vitals_weapon_and_prompts() -> vo
 	GameState.objectives = hud_objectives
 	GameState.selected_merc_uuid = merc.merc_uuid
 	GameState.mission_started = true
-	GameState.active_contract = ContractData.new("hud_contract", "wwii", false, 1.0)
+	GameState.mission_hp = 72
+	GameState.mission_max_hp = 100
+	GameState.mission_dead = false
+	GameState.active_contract = ContractData.new("hud_contract", "wwii", false)
 
 	var mission = MissionScript.new()
 	mission._weapon_name = "M1 Garand"
@@ -1113,6 +1116,9 @@ func test_mission_refresh_hud_covers_objective_vitals_weapon_and_prompts() -> vo
 	GameState.roster = old_roster
 	GameState.selected_merc_uuid = old_selected
 	GameState.mission_started = old_started
+	GameState.mission_hp = old_hp
+	GameState.mission_max_hp = old_max_hp
+	GameState.mission_dead = old_dead
 	GameState.active_contract = old_contract
 
 

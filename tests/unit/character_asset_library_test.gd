@@ -199,21 +199,26 @@ func test_character_actor_adapter_animation_and_material_behaviour() -> void:
 
 
 func test_mercenary_and_enemy_variant_mapping_tints_and_era_overlays() -> void:
-	var male := MercenaryData.new("variant-male-vanguard", "vanguard", "common", 1)
+	var male := MercenaryData.new("variant-male-line")
 	male.name = "Nolan Frost"
-	male.uniform_palette = "slate"
+	male.origin.era_id = "ww1"
+	male.kit.pattern_id = "line"
 	var first := CharacterAssetLibrary.mercenary_asset_for(male)
 	assert_eq(first, CharacterAssetLibrary.mercenary_asset_for(male), "variant selection should be deterministic")
-	assert_true(first in ["mechanic", "fisherman"], "male WWII-era mercenaries draw from male period models")
+	assert_true(first in ["mechanic", "fisherman"], "male mercenaries draw from the WW1 fallback pool")
 	assert_false(CharacterAssetLibrary.is_female_identity(male))
 	assert_eq(CharacterAssetLibrary.mercenary_era_for(male), "ww1")
 
-	var male_specialist := MercenaryData.new("variant-male-spec", "specialist", "common", 1)
+	var male_specialist := MercenaryData.new("variant-male-spec")
 	male_specialist.name = "Bastian Kane"
+	male_specialist.origin.era_id = "ww1"
+	male_specialist.kit.pattern_id = "marksman"
 	assert_true(CharacterAssetLibrary.mercenary_asset_for(male_specialist) in ["mechanic", "fisherman"])
 
-	var female := MercenaryData.new("variant-female-support", "support", "common", 1)
+	var female := MercenaryData.new("variant-female-support")
 	female.name = "Ada Ashby"
+	female.origin.era_id = "ww1"
+	female.kit.pattern_id = "signaller"
 	assert_true(CharacterAssetLibrary.is_female_identity(female))
 	var female_asset := CharacterAssetLibrary.mercenary_asset_for(female)
 	assert_true(female_asset in ["female_pilot", "jungle_explorer", "female_mechanic"])
@@ -222,9 +227,14 @@ func test_mercenary_and_enemy_variant_mapping_tints_and_era_overlays() -> void:
 	assert_eq(CharacterAssetLibrary.mercenary_era_for(null), "ww1")
 
 	var seen: Dictionary = {}
+	var names := ["Ada Ashby", "Nolan Frost", "Greta Kane", "Bastian Voss", "Nadia Falk", "Elias Ward", "Vera Pike", "Hugo Grimm"]
 	for i in range(16):
-		var merc := RosterRules.recruit_merc(900 + i, 1, ["vanguard", "marksman", "support", "specialist"][i % 4])
-		assert_eq(merc.origin_era, "ww1", "only the WW1 era pool is enabled currently")
+		var merc := MercenaryData.new("merc-%04d" % i)
+		merc.name = str(names[i % names.size()])
+		merc.origin.era_id = "ww1"
+		merc.origin.origin_id = str(IdentityRules.ORIGIN_IDS[i % IdentityRules.ORIGIN_IDS.size()])
+		merc.kit.pattern_id = str(MercenaryData.V4_PATTERNS[i % MercenaryData.V4_PATTERNS.size()])
+		assert_eq(CharacterAssetLibrary.mercenary_era_for(merc), "ww1", "only the WW1 era pool is enabled currently")
 		var asset_id := CharacterAssetLibrary.mercenary_asset_for(merc)
 		assert_true(CharacterAssetLibrary.has_asset(asset_id))
 		assert_true(WWII_ERA_POOL.has(asset_id), "mercenary portraits should draw from the era pool")
@@ -232,11 +242,12 @@ func test_mercenary_and_enemy_variant_mapping_tints_and_era_overlays() -> void:
 		seen[asset_id] = true
 	assert_greater_equal(seen.size(), 4, "roster variety should span multiple period character models")
 
-	var tint_slate := CharacterAssetLibrary.identity_tint(male)
-	male.uniform_palette = "khaki"
-	var tint_khaki := CharacterAssetLibrary.identity_tint(male)
-	assert_ne(tint_slate, tint_khaki, "uniform palette should shift the authored material wash")
-	assert_ne(tint_khaki, Color(1.0, 1.0, 1.0, 1.0))
+	male.look.skin_tone = "fair"
+	var tint_fair := CharacterAssetLibrary.identity_tint(male)
+	male.look.skin_tone = "deep"
+	var tint_deep := CharacterAssetLibrary.identity_tint(male)
+	assert_ne(tint_fair, tint_deep, "skin tone should shift the authored material wash")
+	assert_ne(tint_deep, Color(1.0, 1.0, 1.0, 1.0))
 	assert_eq(CharacterAssetLibrary.identity_tint(null), Color(1.0, 1.0, 1.0, 1.0))
 
 	assert_eq(CharacterAssetLibrary.enemy_asset_for("enemy", "german_soldier"), "modern_soldier")

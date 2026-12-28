@@ -83,14 +83,35 @@ func test_button_variants_and_card_selection_styles_differ() -> void:
 	class_card.free()
 
 
+func test_display_typography_and_subtab_styles() -> void:
+	var display := UITheme.make_display_label("JANUS", UITheme.FONT_TITLE, UITheme.COLOR_GOLD, true)
+	assert_eq(display.text, "JANUS")
+	assert_eq(display.get_theme_font_size("font_size"), UITheme.FONT_TITLE)
+	assert_true(display.has_theme_font_override("font"))
+	assert_true(display.autowrap_mode == TextServer.AUTOWRAP_WORD_SMART)
+	display.free()
+	var active := Button.new()
+	UITheme.style_button(active, "subtab_active")
+	var inactive := Button.new()
+	UITheme.style_button(inactive, "subtab")
+	assert_ne(_bg(active, "normal"), _bg(inactive, "normal"))
+	assert_eq(active.get_theme_font_size("font_size"), UITheme.FONT_SMALL)
+	assert_eq(inactive.get_theme_font_size("font_size"), UITheme.FONT_SMALL)
+	active.free()
+	inactive.free()
+	var theme := UITheme.build_theme()
+	assert_true(theme.get_stylebox("normal", "OptionButton") is StyleBoxFlat)
+	assert_eq(theme.get_font_size("font_size", "OptionButton"), UITheme.FONT_SMALL)
+
+
 func test_chip_progress_and_label_helpers() -> void:
-	var chip := UITheme.make_chip("LV 2", UITheme.COLOR_SUCCESS)
+	var chip := UITheme.make_chip("SECTION 2/3", UITheme.COLOR_SUCCESS)
 	assert_true(chip is PanelContainer)
 	var chip_label := chip.get_node("ChipLabel") as Label
-	assert_eq(chip_label.text, "LV 2")
+	assert_eq(chip_label.text, "SECTION 2/3")
 	assert_eq(chip_label.get_theme_color("font_color"), UITheme.COLOR_SUCCESS)
-	UITheme.set_chip_text(chip, "LV 3")
-	assert_eq(chip_label.text, "LV 3")
+	UITheme.set_chip_text(chip, "SECTION 3/3")
+	assert_eq(chip_label.text, "SECTION 3/3")
 	UITheme.restyle_chip(chip, UITheme.COLOR_DANGER, true)
 	assert_eq(chip.get_meta("chip_color"), UITheme.COLOR_DANGER)
 	assert_true(bool(chip.get_meta("chip_filled")))
@@ -154,11 +175,10 @@ func test_backdrop_margin_and_header_helpers() -> void:
 
 
 func test_color_helpers_and_footer_button() -> void:
-	assert_eq(UITheme.class_color("support"), IdentityRules.class_accent("support"))
-	assert_eq(UITheme.class_color("vanguard"), IdentityRules.class_accent("vanguard"))
-	assert_ne(UITheme.rarity_color("rare"), UITheme.rarity_color("common"))
-	assert_ne(UITheme.rarity_color("uncommon"), UITheme.rarity_color("common"))
-	assert_eq(UITheme.rarity_color("unknown"), UITheme.rarity_color("common"))
+	assert_ne(UITheme.COLOR_KHAKI, UITheme.COLOR_FELDGRAU)
+	assert_ne(IdentityRules.side_accent("british_commonwealth"), IdentityRules.side_accent("german_empire"))
+	assert_eq(IdentityRules.side_accent("british_commonwealth"), IdentityRules.SIDE_ACCENTS["british_commonwealth"])
+	assert_ne(UITheme.COLOR_FOCUS, UITheme.COLOR_GOLD_DARK)
 	var footer := UITheme.make_footer_button("Return", "primary", Vector2(160.0, 40.0))
 	assert_eq(footer.text, "Return")
 	assert_eq(footer.custom_minimum_size, Vector2(160.0, 40.0))

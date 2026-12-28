@@ -20,38 +20,49 @@ func _find_override_color(mesh_instance: MeshInstance3D, material_name: String) 
 func test_portrait_colors_follow_mercenary_identity() -> void:
 	var fallback := MercenaryPortrait.colors_for(null)
 	assert_true(fallback.has("uniform"))
-	var merc := RosterRules.recruit_merc(21, 1, "support")
-	var colors := MercenaryPortrait.colors_for(merc)
-	assert_eq(colors["uniform"], IdentityRules.uniform_color(merc.uniform_palette))
-	assert_eq(colors["skin"], IdentityRules.skin_color(merc.skin_tone))
-	assert_eq(colors["helmet"], IdentityRules.helmet_color(merc.helmet_variant, merc.uniform_palette))
-	assert_eq(colors["accent"], IdentityRules.class_accent("support"))
-	var other := RosterRules.recruit_merc(22, 1, "marksman")
-	other.uniform_palette = "slate" if merc.uniform_palette != "slate" else "sand"
-	other.skin_tone = "deep"
-	other.helmet_variant = "netted"
-	var other_colors := MercenaryPortrait.colors_for(other)
-	assert_ne(other_colors["uniform"], colors["uniform"])
-	assert_eq(other_colors["uniform"], IdentityRules.uniform_color(other.uniform_palette))
+	var merc := MercenaryData.new("merc-0123456789abcdef")
+	merc.name = "Ada Falk"
+	merc.look = MercenaryData.Look.new("tan", "seasoned", "lean", "clean")
+	merc.kit = MercenaryData.KitRecipe.new("signaller", "issue", [], 0)
+	var colors := MercenaryPortrait.colors_for(merc, "british_commonwealth")
+	var palette := IdentityRules.side_palette("british_commonwealth")
+	assert_eq(colors["uniform"], IdentityRules.uniform_color(palette))
+	assert_eq(colors["skin"], IdentityRules.skin_color("tan"))
+	assert_eq(colors["helmet"], IdentityRules.helmet_color("brodie", palette))
+	assert_eq(colors["accent"], IdentityRules.side_accent("british_commonwealth"))
+	var german_colors := MercenaryPortrait.colors_for(merc, "german_empire")
+	assert_eq(german_colors["uniform"], IdentityRules.uniform_color("feldgrau"))
+	assert_eq(german_colors["helmet"], IdentityRules.helmet_color("stahlhelm", "feldgrau"))
+	assert_ne(german_colors["uniform"], colors["uniform"])
+	var other := MercenaryData.new("merc-fedcba9876543210")
+	other.name = "Greta Voss"
+	other.look = MercenaryData.Look.new("deep", "young", "wiry", "stubble")
+	other.kit = MercenaryData.KitRecipe.new("medic", "veteran", [], 0)
+	var other_colors := MercenaryPortrait.colors_for(other, "british_commonwealth")
+	assert_eq(other_colors["uniform"], colors["uniform"], "uniform stays side-driven")
+	assert_ne(other_colors["skin"], colors["skin"])
+	assert_eq(other_colors["skin"], IdentityRules.skin_color("deep"))
+	assert_eq(other_colors["helmet"], IdentityRules.helmet_color("brodie_netted", "khaki"))
 	var portrait := MercenaryPortrait.new()
 	portrait.set_merc(merc)
+	portrait.set_side("german_empire")
 	assert_eq(portrait.get_merc(), merc)
+	assert_eq(portrait.get_side(), "german_empire")
 	assert_is_null(MercenaryPortrait.colors_for(null).get("missing_key"))
 	portrait.free()
 
 
 func test_appearance_material_tints_and_overrides() -> void:
 	var mission: Variant = MissionScript.new()
-	var merc := MercenaryData.new("merc-test-style", "vanguard", "common", 1)
-	merc.uniform_palette = "khaki"
-	merc.skin_tone = "umber"
-	merc.helmet_variant = "netted"
+	var merc := MercenaryData.new("merc-test-style")
+	merc.look.skin_tone = "umber"
+	merc.kit.tier = "issue"
 	assert_eq(mission._appearance_tint_for_material("uniform_ally", merc), IdentityRules.uniform_color("khaki"))
 	assert_eq(mission._appearance_tint_for_material("sleeve_ally", merc), IdentityRules.uniform_color("khaki"))
 	assert_eq(mission._appearance_tint_for_material("uniform_ally_dark", merc), IdentityRules.uniform_dark_color("khaki"))
 	assert_eq(mission._appearance_tint_for_material("skin", merc), IdentityRules.skin_color("umber"))
 	assert_eq(mission._appearance_tint_for_material("skin_dark", merc), IdentityRules.skin_color("umber"))
-	assert_eq(mission._appearance_tint_for_material("helmet_ally", merc), IdentityRules.helmet_color("netted", "khaki"))
+	assert_eq(mission._appearance_tint_for_material("helmet_ally", merc), IdentityRules.helmet_color("brodie", "khaki"))
 	assert_is_null(mission._appearance_tint_for_material("wood", merc))
 	assert_is_null(mission._appearance_tint_for_material("uniform_ally", null))
 
@@ -71,12 +82,11 @@ func test_appearance_material_tints_and_overrides() -> void:
 
 func test_ally_character_visual_uses_mercenary_appearance() -> void:
 	var mission: Variant = MissionScript.new()
-	var merc := MercenaryData.new("merc-visual-1", "support", "rare", 2)
+	var merc := MercenaryData.new("merc-visual-1")
 	merc.name = "Nolan Frost"
-	merc.uniform_palette = "slate"
-	merc.skin_tone = "fair"
-	merc.helmet_variant = "field_cap"
-	merc.gear_variant = "medic_satchel"
+	merc.origin.era_id = "ww1"
+	merc.look.skin_tone = "fair"
+	merc.kit = MercenaryData.KitRecipe.new("medic", "veteran", [], 0)
 	var visual: Dictionary = mission._build_character_visual(
 		mission, "ally", "pistol_1911", false, Vector3.ONE, 0.0, merc
 	)
@@ -123,25 +133,36 @@ func test_ally_character_visual_uses_mercenary_appearance() -> void:
 
 func test_all_appearance_variants_create_named_attachments() -> void:
 	var mission: Variant = MissionScript.new()
-	for class_type in ["vanguard", "marksman", "support", "specialist", "unknown"]:
-		for helmet_variant in IdentityRules.HELMET_VARIANTS:
-			for gear_variant in IdentityRules.GEAR_LABELS.keys():
-				var merc := MercenaryData.new("m-%s-%s" % [class_type, gear_variant], class_type, "common", 1)
-				merc.helmet_variant = str(helmet_variant)
-				merc.gear_variant = str(gear_variant)
-				var root := Node3D.new()
-				mission._add_mercenary_style_attachments(root, merc)
-				mission._add_mercenary_style_attachments(root, merc)
-				var style_root := root.get_node_or_null("AppearanceStyle")
-				assert_is_not_null(style_root, "style root should exist")
-				assert_is_not_null(style_root.get_node_or_null("Class_%s" % class_type))
-				assert_is_not_null(style_root.get_node_or_null("Gear_%s" % gear_variant))
-				var helmet_node := "Helmet_%s" % str(helmet_variant)
-				if str(helmet_variant) == "standard":
-					helmet_node = "Helmet_standard"
-				assert_is_not_null(style_root.get_node_or_null(helmet_node))
-				assert_eq(style_root.get_child_count(), 3, "duplicate attachment calls should be idempotent")
-				root.free()
+	var saved_contract: ContractData = GameState.active_contract
+	GameState.active_contract = null
+	for pattern_id in MercenaryData.V4_PATTERNS:
+		var merc := MercenaryData.new("merc-style-%s" % pattern_id)
+		merc.kit = MercenaryData.KitRecipe.new(str(pattern_id), "issue", [], 0)
+		var root := Node3D.new()
+		mission._add_mercenary_style_attachments(root, merc)
+		mission._add_mercenary_style_attachments(root, merc)
+		var style_root := root.get_node_or_null("AppearanceStyle")
+		assert_is_not_null(style_root, "style root should exist")
+		assert_is_not_null(style_root.get_node_or_null("Pattern_%s" % pattern_id))
+		assert_is_not_null(style_root.get_node_or_null("Gear_%s" % IdentityRules.pattern_gear_marker(str(pattern_id))))
+		assert_is_not_null(style_root.get_node_or_null("Helmet_brodie"))
+		assert_eq(style_root.get_child_count(), 3, "duplicate attachment calls should be idempotent")
+		root.free()
+	# Side and tier drive helmet silhouette for the active contract.
+	GameState.active_contract = ContractData.new("german_contract", "ww1", false, "ww1_over_the_top", "german_empire")
+	var veteran := MercenaryData.new("merc-style-veteran")
+	veteran.kit = MercenaryData.KitRecipe.new("line", "veteran", [], 0)
+	var german_root := Node3D.new()
+	mission._add_mercenary_style_attachments(german_root, veteran)
+	var german_style := german_root.get_node_or_null("AppearanceStyle")
+	assert_is_not_null(german_style.get_node_or_null("Helmet_stahlhelm_netted"))
+	german_root.free()
+	GameState.active_contract = ContractData.new("british_contract", "ww1", false, "ww1_over_the_top", "british_commonwealth")
+	var british_root := Node3D.new()
+	mission._add_mercenary_style_attachments(british_root, veteran)
+	assert_is_not_null(british_root.get_node_or_null("AppearanceStyle").get_node_or_null("Helmet_brodie_netted"))
+	british_root.free()
+	GameState.active_contract = saved_contract
 	mission._add_mercenary_style_attachments(null, null)
 	mission._apply_mercenary_model_style(null, [], null)
 	mission.free()
@@ -149,12 +170,11 @@ func test_all_appearance_variants_create_named_attachments() -> void:
 
 func test_player_visual_uses_mercenary_model_style() -> void:
 	var mission: Variant = MissionScript.new()
-	var merc := MercenaryData.new("merc-player-1", "marksman", "uncommon", 3)
+	var merc := MercenaryData.new("merc-player-1")
 	merc.name = "Cassian Thorne"
-	merc.uniform_palette = "feldgrau"
-	merc.skin_tone = "tan"
-	merc.helmet_variant = "netted"
-	merc.gear_variant = "binoculars"
+	merc.origin.era_id = "ww1"
+	merc.look.skin_tone = "tan"
+	merc.kit = MercenaryData.KitRecipe.new("marksman", "veteran", [], 0)
 	var visual: Dictionary = mission._build_player_visual(mission, Color(0.3, 0.8, 0.4, 1.0), merc)
 	var mesh := visual.get("mesh") as Node3D
 	assert_is_not_null(mesh)

@@ -26,7 +26,7 @@ func _restore_gamestate(saved: Dictionary) -> void:
 
 
 func _set_contract(mission_id: String, hard: bool = false) -> void:
-	GameState.active_contract = ContractDataScript.new(mission_id, "wwii", hard, 1.0, mission_id)
+	GameState.active_contract = ContractDataScript.new(mission_id, "wwii", hard, mission_id)
 	GameState.objectives = []
 
 

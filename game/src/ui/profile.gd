@@ -28,7 +28,7 @@ func _ready() -> void:
 
 func _build_ui() -> void:
 	UITheme.apply_theme(self)
-	UITheme.add_backdrop(self)
+	UITheme.add_backdrop(self, "utility")
 	var margin := UITheme.add_screen_margin(self)
 
 	var root := VBoxContainer.new()
@@ -38,7 +38,7 @@ func _build_ui() -> void:
 
 	var header := UITheme.build_header(
 		root,
-		"JANUS COMPANY // RECORDS",
+		EraContext.copy(GameState.active_era_id(), "company_name", "JANUS COMPANY").to_upper() + " // RECORDS",
 		"Profile",
 		""
 	)
@@ -62,7 +62,7 @@ func _build_ui() -> void:
 	body.add_theme_constant_override("separation", 9)
 	root.add_child(body)
 
-	var left := UITheme.make_panel("panel", 11)
+	var left := UITheme.make_field_sheet("board", 18)
 	left.name = "LocalProfilePanel"
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_child(left)
@@ -166,11 +166,11 @@ func _build_ui() -> void:
 	var spacer_left := Control.new()
 	spacer_left.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	lv.add_child(spacer_left)
-	var local_note := UITheme.make_label("LOCAL ONLY · SAVE V3 · NO TELEMETRY", UITheme.FONT_MICRO, UITheme.COLOR_DIM, false)
+	var local_note := UITheme.make_label("LOCAL ONLY · SAVE V4 · NO TELEMETRY", UITheme.FONT_MICRO, UITheme.COLOR_DIM, false)
 	local_note.name = "ProfileLocalNote"
 	lv.add_child(local_note)
 
-	var right := UITheme.make_panel("panel", 11)
+	var right := UITheme.make_field_sheet("board", 18)
 	right.name = "DiagnosticsPanel"
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_child(right)
@@ -247,30 +247,44 @@ func _status_from_save() -> Dictionary:
 func _refresh() -> void:
 	var status := _status_from_save()
 	var save_abs := str(status.get("save_absolute", ""))
-	var journal_abs := str(status.get("journal_absolute", ""))
 	var latest_abs := str(status.get("latest_backup_absolute", ""))
-	var profile_id := ""
-	var profile_dict: Variant = GameState.profile.get("profile", {})
-	if typeof(profile_dict) == TYPE_DICTIONARY:
-		profile_id = str((profile_dict as Dictionary).get("id", ""))
+	var company_map := GameState.company()
+	var profile_id := str(company_map.get("id", ""))
 	var roster_names: Array[String] = []
-	var content := ContentService.new()
-	for merc in GameState.roster:
-		roster_names.append("%s (%s)" % [merc.display_name(), content.role_label_for_class(merc.class_type)])
+	for person in GameState.roster_dicts():
+		if typeof(person) != TYPE_DICTIONARY:
+			continue
+		var person_map: Dictionary = person as Dictionary
+		roster_names.append("%s (%s)" % [
+			MercenaryData.display_name_from(person_map),
+			CompanyDisplay.signature_label(person_map),
+		])
 	var roster_text := "none" if roster_names.is_empty() else ", ".join(roster_names)
 	var last_result_text := "none"
 	if GameState.last_result != "":
 		last_result_text = GameState.last_result
 		if GameState.last_result_cause != "":
-			last_result_text += " · %s" % GameState.last_result_cause
+			last_result_text += " - %s" % GameState.last_result_cause
 	var backup_count := int(status.get("backup_count", 0))
 	var lines: Array[String] = []
-	lines.append("PROFILE  %s" % (profile_id if profile_id != "" else "-"))
-	lines.append("PLAYER  LV %d · %d XP" % [GameState.player_level, GameState.player_xp])
-	lines.append("ROSTER  %d/3 · %s" % [GameState.roster.size(), roster_text])
+	lines.append("COMPANY  %s" % (profile_id if profile_id != "" else "-"))
+	lines.append("SCHEMA  v4 janus-company-v1 · era %s · seed %d" % [GameState.active_era_id(), GameState.company_seed()])
+	lines.append("LEDGER  £%d · cycle %d · settled %d" % [
+		GameState.company_funds(), GameState.company_cycle(), int(company_map.get("contracts_settled", 0)),
+	])
+	lines.append("ROSTER  %d/%d - %s" % [GameState.roster_dicts().size(), GameState.max_roster_size(), roster_text])
+	lines.append("DRAFT  %d waiting · NOTICE %s" % [
+		GameState.intake_candidates().size(), str(GameState.notice_state().get("tier", "none")) if bool(GameState.notice_state().get("used", false)) else "unused",
+	])
+	lines.append("HALL  %d Legends · %d Veterans · %d Roll of Honour" % [
+		GameState.hall_of_fame().size(), GameState.veterans().size(), GameState.memorial().size(),
+	])
+	lines.append("LEGACY  £%d fund (%s) · fixtures %d" % [
+		GameState.benevolent_fund_total(), GameState.patron_tier(), GameState.legacy_fixtures().size(),
+	])
 	lines.append("LAST  %s" % last_result_text)
 	lines.append("SAVE  %s" % (save_abs if save_abs != "" else "-"))
-	lines.append("JOURNAL  %s" % (journal_abs if journal_abs != "" else "-"))
+	lines.append("JOURNAL  %d entries" % GameState.company_journal_entries().size())
 	lines.append("BACKUPS  %d" % backup_count)
 	if latest_abs != "":
 		lines.append("LATEST  %s" % latest_abs)
@@ -288,7 +302,7 @@ func _refresh() -> void:
 	else:
 		status_text = GameState.last_save_message
 		if status_text.is_empty():
-			status_text = "Local profile ready"
+			status_text = "Local company save ready"
 		if load_message != "":
 			status_text += "\n" + load_message
 		if load_source == "backup_recovered":
@@ -330,11 +344,11 @@ func _request_action(action: String) -> void:
 	var message := ""
 	match action:
 		"new_profile":
-			message = "Start fresh v3 WW1 profile? Current save is archived as a local backup."
+			message = "Start a fresh v4 company profile? The current v4 save is archived as a local backup; older saves are hard-reset."
 		"delete_profile":
-			message = "Delete local save, journal and backups? This cannot be undone."
+			message = "Delete local company save, journal and backups? This cannot be undone."
 		"restore_backup":
-			message = "Restore newest valid local backup?"
+			message = "Restore newest valid v4 local backup?"
 		"reset_tutorial":
 			message = "Open first-run field manual automatically again?"
 		_:

@@ -643,7 +643,26 @@ class EraRegistry:
         if side_id not in factions["sides"] or side_id not in factions["player_sides"]:
             raise EraProfileError(f"Invalid player side {side_id!r} for era {resolved_era!r}")
         side_meta = factions["sides"][side_id]
-        multiplier = _contract_field(contract, "reward_multiplier", 1.0)
+        is_hard = bool(_contract_field(contract, "is_hard", False))
+        fee_value = _contract_field(contract, "base_fee", None)
+        if fee_value is None:
+            fee_value = _contract_field(contract, "fee", None)
+        if fee_value is None:
+            fee_value = 180 if is_hard else 120
+        optional_bonus = _contract_field(contract, "optional_bonus", None)
+        if optional_bonus is None:
+            optional_bonus = 30
+        optional_label = _contract_field(contract, "optional_label", "") or mission_map.get(
+            "optional_label", ""
+        ) or "optional objective"
+        risk = str(_contract_field(contract, "risk", "") or "").strip()
+        if not risk:
+            risk = "hard" if is_hard else "standard"
+        hard_mods_value = _contract_field(contract, "hard_modifiers", None)
+        hard_mods = [str(item) for item in hard_mods_value] if isinstance(hard_mods_value, (list, tuple)) else []
+        intel = str(_contract_field(contract, "intel", "") or mission_map.get("intel", "") or "")
+        era_time = str(_contract_field(contract, "era_time", "") or mission_map.get("time_of_day", "") or "")
+        location = str(_contract_field(contract, "location", "") or mission_map.get("site_id", "") or "")
         return {
             "schema": CONTRACT_DESCRIPTOR_SCHEMA,
             "contract_id": str(_contract_field(contract, "id", "") or ""),
@@ -660,10 +679,16 @@ class EraRegistry:
             "player_side_short": str(side_meta["short_label"]),
             "player_side_color": str(side_meta["color"]),
             "faction_key": str(side_meta.get("faction_key", side_id)),
-            "is_hard": bool(_contract_field(contract, "is_hard", False)),
-            "reward_multiplier": float(1.0 if multiplier is None else multiplier),
-            "difficulty_hidden": bool(_contract_field(contract, "difficulty_hidden", True)),
-            "reward_hidden": bool(_contract_field(contract, "reward_hidden", True)),
+            "is_hard": is_hard,
+            "risk": risk,
+            "base_fee": int(fee_value),
+            "fee": int(fee_value),
+            "optional_bonus": int(optional_bonus),
+            "optional_label": str(optional_label),
+            "intel": intel,
+            "hard_modifiers": hard_mods,
+            "era_time": era_time,
+            "location": location,
             "theme_id": str(profile["theme"]["id"]),
             "audio_bed": str(profile["audio"]["ambience_bed"]),
         }

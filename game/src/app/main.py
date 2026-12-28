@@ -6,29 +6,32 @@ from enum import Enum
 
 
 class Screen(str, Enum):
-    HUB = "hub"  # Tabbed command shell, Deploy tab
-    CONTRACTS = "contracts"
-    ARMORY = "armory"
+    DEPLOY = "deploy"
+    SECTION = "section"
+    LAN = "lan"
     LOADING = "loading"
     MISSION = "mission"
     RESULTS = "results"
 
 
 TRANSITIONS = {
-    Screen.HUB: {Screen.CONTRACTS},
-    Screen.CONTRACTS: {Screen.ARMORY},
-    Screen.ARMORY: {Screen.LOADING},
-    Screen.LOADING: {Screen.MISSION, Screen.HUB},
+    Screen.DEPLOY: {Screen.SECTION, Screen.LAN, Screen.LOADING},
+    Screen.SECTION: {Screen.DEPLOY, Screen.LAN},
+    Screen.LAN: {Screen.DEPLOY, Screen.SECTION},
+    Screen.LOADING: {Screen.MISSION, Screen.DEPLOY},
     Screen.MISSION: {Screen.RESULTS},
-    Screen.RESULTS: {Screen.HUB},
+    Screen.RESULTS: {Screen.DEPLOY, Screen.SECTION},
 }
 
 
 class AppFlow:
-    """Screen navigation state machine for the locked deployment flow:
-    Command shell Deploy -> Contracts -> Armory -> Loading -> Mission -> Results -> Deploy."""
+    """3-tab shell navigation: DEPLOY / SECTION / LAN plus deployment flow.
 
-    def __init__(self, start: Screen = Screen.HUB):
+    Deploy -> Loading -> Mission -> Results -> Deploy. Loading failure returns
+    to Deploy. Results can send the player onward to Deploy or Section.
+    """
+
+    def __init__(self, start: Screen = Screen.DEPLOY):
         self.current = start
         self.history = [start]
 
@@ -42,11 +45,14 @@ class AppFlow:
         self.history.append(target)
         return True
 
-    def go_to_contracts(self) -> bool:
-        return self.transition(Screen.CONTRACTS)
+    def go_to_deploy(self) -> bool:
+        return self.transition(Screen.DEPLOY)
 
-    def go_to_armory(self) -> bool:
-        return self.transition(Screen.ARMORY)
+    def go_to_section(self) -> bool:
+        return self.transition(Screen.SECTION)
+
+    def go_to_lan(self) -> bool:
+        return self.transition(Screen.LAN)
 
     def begin_loading(self) -> bool:
         return self.transition(Screen.LOADING)
@@ -57,5 +63,5 @@ class AppFlow:
     def finish_mission(self) -> bool:
         return self.transition(Screen.RESULTS)
 
-    def return_to_hub(self) -> bool:
-        return self.transition(Screen.HUB)
+    def return_to_deploy(self) -> bool:
+        return self.transition(Screen.DEPLOY)

@@ -258,13 +258,6 @@ HELMET_LABELS: Dict[str, str] = {
     "stahlhelm_netted": "Netted Stahlhelm",
 }
 
-CLASS_GEAR_VARIANTS: Dict[str, Tuple[str, ...]] = {
-    "vanguard": ("ammo_bandolier", "wire_cutters", "entrenching_tool"),
-    "marksman": ("binoculars", "scrim"),
-    "support": ("field_telephone", "first_aid_satchel"),
-    "specialist": ("demolition_satchel", "smoke_bomb", "wire_cutters"),
-}
-
 GEAR_LABELS: Dict[str, str] = {
     "ammo_bandolier": "Ammo Bandolier",
     "wire_cutters": "Wire Cutters",
@@ -277,98 +270,26 @@ GEAR_LABELS: Dict[str, str] = {
     "smoke_bomb": "Smoke Bombs",
 }
 
-CLASS_MODEL_VARIANTS: Dict[str, str] = {
-    "vanguard": "rifleman_1916",
-    "marksman": "sniper_1916",
-    "support": "signaller_1916",
-    "specialist": "bomber_1916",
+SIDE_PALETTES: Dict[str, str] = {
+    "british_commonwealth": "khaki",
+    "german_empire": "feldgrau",
 }
-
-CLASS_ROLE_TITLES: Dict[str, str] = {
-    "vanguard": "Rifleman - Line Section",
-    "marksman": "Sniper - Scout",
-    "support": "Signaller - Bearer",
-    "specialist": "Bomber - Sapper",
+SIDE_ACCENTS: Dict[str, Tuple[float, float, float]] = {
+    "british_commonwealth": (0.82, 0.68, 0.36),
+    "german_empire": (0.62, 0.72, 0.68),
 }
-
-CLASS_ACCENTS: Dict[str, Tuple[float, float, float]] = {
-    "vanguard": (0.82, 0.62, 0.25),
-    "marksman": (0.45, 0.72, 0.82),
-    "support": (0.80, 0.34, 0.32),
-    "specialist": (0.75, 0.55, 0.85),
+PATTERN_GEAR_MARKERS: Dict[str, str] = {
+    "line": "ammo_bandolier",
+    "marksman": "binoculars",
+    "heavy": "ammo_bandolier",
+    "skirmisher": "camo_veil",
+    "sapper": "demo_charges",
+    "signaller": "field_telephone",
+    "medic": "medic_satchel",
+    "shield_anchor": "armor_plate",
+    "reach": "entrenching_tool",
+    "duelist": "wire_cutters",
 }
-
-IDENTITY_FIELDS: Tuple[str, ...] = (
-    "name",
-    "callsign",
-    "origin",
-    "background",
-    "skin_tone",
-    "uniform_palette",
-    "helmet_variant",
-    "gear_variant",
-    "model_variant",
-    "origin_era",
-)
-
-_FIELD_CHOICES: Dict[str, Tuple[str, ...]] = {
-    "origin": ORIGIN_IDS,
-    "skin_tone": SKIN_TONES,
-    "uniform_palette": UNIFORM_PALETTES,
-    "helmet_variant": HELMET_VARIANTS,
-    "gear_variant": tuple(GEAR_LABELS.keys()),
-    "model_variant": tuple(CLASS_MODEL_VARIANTS.values()),
-    "origin_era": ORIGIN_ERAS,
-}
-
-
-@dataclass(frozen=True)
-class MercenaryIdentity:
-    """Generated identity and appearance for a mercenary."""
-
-    name: str
-    callsign: str
-    origin: str
-    background: str
-    skin_tone: str
-    uniform_palette: str
-    helmet_variant: str
-    gear_variant: str
-    model_variant: str
-    origin_era: str
-
-    def as_dict(self) -> Dict[str, str]:
-        return {field: getattr(self, field) for field in IDENTITY_FIELDS}
-
-
-def _pick(rng: Any, options: Tuple[str, ...]) -> str:
-    return options[rng.randrange(len(options))]
-
-
-def _unique_name(rng: Any, used_names: Iterable[str]) -> str:
-    used = set(used_names)
-    candidate = ""
-    for _ in range(MAX_IDENTITY_ATTEMPTS):
-        candidate = f"{_pick(rng, FIRST_NAMES)} {_pick(rng, LAST_NAMES)}"
-        if candidate not in used:
-            return candidate
-    suffix = 2
-    while f"{candidate} {suffix}" in used:
-        suffix += 1
-    return f"{candidate} {suffix}"
-
-
-def _unique_callsign(rng: Any, used_callsigns: Iterable[str]) -> str:
-    used = set(used_callsigns)
-    candidate = ""
-    for _ in range(MAX_IDENTITY_ATTEMPTS):
-        candidate = _pick(rng, CALLSIGNS)
-        if candidate not in used:
-            return candidate
-    suffix = 2
-    while f"{candidate}-{suffix}" in used:
-        suffix += 1
-    return f"{candidate}-{suffix}"
 
 
 def seed_from_uuid(merc_uuid: str) -> int:
@@ -379,70 +300,67 @@ def seed_from_uuid(merc_uuid: str) -> int:
     return value
 
 
-def generate_identity(
-    rng: Any,
-    class_type: str = "vanguard",
-    used_names: Optional[Iterable[str]] = None,
-    used_callsigns: Optional[Iterable[str]] = None,
-) -> MercenaryIdentity:
-    """Generate deterministic identity/appearance using injected RNG state."""
-    used_name_set = set(used_names) if used_names is not None else set()
-    used_callsign_set = set(used_callsigns) if used_callsigns is not None else set()
-    gear_options = CLASS_GEAR_VARIANTS.get(class_type, CLASS_GEAR_VARIANTS["vanguard"])
-    model_variant = CLASS_MODEL_VARIANTS.get(class_type, CLASS_MODEL_VARIANTS["vanguard"])
-    name = _unique_name(rng, used_name_set)
-    callsign = _unique_callsign(rng, used_callsign_set)
-    origin_id = _pick(rng, ORIGIN_IDS)
-    skin_tone = _pick(rng, SKIN_TONES)
-    side_is_german = origin_id in GERMAN_ORIGINS
-    palette_options = (
-        ("feldgrau", "slate", "field_brown")
-        if side_is_german
-        else ("khaki", "sand", "field_brown")
+def side_palette(side: str) -> str:
+    return SIDE_PALETTES.get(side, "khaki")
+
+
+def side_accent(side: str) -> Tuple[float, float, float]:
+    return SIDE_ACCENTS.get(side, SIDE_ACCENTS["british_commonwealth"])
+
+
+def helmet_variant_for_side(side: str, kit_tier: str = "issue") -> str:
+    german = side in ("german_empire", "german", "germany")
+    netted = kit_tier in ("veteran", "signature")
+    if german:
+        return "stahlhelm_netted" if netted else "stahlhelm"
+    return "brodie_netted" if netted else "brodie"
+
+
+def pattern_gear_marker(pattern_id: str) -> str:
+    return PATTERN_GEAR_MARKERS.get(pattern_id, "ammo_bandolier")
+
+
+def origin_label(origin_id: str) -> str:
+    entry = ORIGINS.get(origin_id)
+    return str(entry["label"]) if entry else origin_id
+
+
+def origin_background(origin_id: str) -> str:
+    entry = ORIGINS.get(origin_id)
+    return str(entry["background"]) if entry else ""
+
+
+def origin_era_label(era_id: str) -> str:
+    return ORIGIN_ERA_LABELS.get(era_id, era_id)
+
+
+def helmet_label(helmet_variant: str) -> str:
+    return HELMET_LABELS.get(helmet_variant, "Steel Helmet")
+
+
+def gear_label(gear_variant: str) -> str:
+    return GEAR_LABELS.get(gear_variant, gear_variant.capitalize())
+
+
+def look_summary(look: Mapping[str, Any]) -> str:
+    if not isinstance(look, Mapping):
+        return ""
+    return (
+        f"{str(look.get('age', '')).capitalize()}, {look.get('build', '')} build, "
+        f"{str(look.get('facial_hair', '')).replace('_', ' ')}, {look.get('skin_tone', '')} skin"
     )
-    helmet_options = (
-        ("stahlhelm", "stahlhelm_netted")
-        if side_is_german
-        else ("brodie", "brodie_netted")
-    )
-    uniform_palette = _pick(rng, palette_options)
-    helmet_variant = _pick(rng, helmet_options)
-    gear_variant = _pick(rng, gear_options)
-    origin_era = ORIGIN_ERAS[0] if len(ORIGIN_ERAS) == 1 else _pick(rng, ORIGIN_ERAS)
-    return MercenaryIdentity(
-        name=name,
-        callsign=callsign,
-        origin=origin_id,
-        background=ORIGINS[origin_id]["background"],
-        skin_tone=skin_tone,
-        uniform_palette=uniform_palette,
-        helmet_variant=helmet_variant,
-        gear_variant=gear_variant,
-        model_variant=model_variant,
-        origin_era=origin_era,
-    )
 
 
-def _is_valid_field(field: str, value: Any) -> bool:
-    if not isinstance(value, str) or not value.strip():
-        return False
-    choices = _FIELD_CHOICES.get(field)
-    if choices is None:
-        return True
-    return value in choices
-
-
-def fill_identity_fields(data: Dict[str, Any], class_type: str, seed: int) -> Dict[str, str]:
-    """Fill missing or invalid identity fields from deterministic seed state."""
-    generated = generate_identity(random.Random(seed), class_type).as_dict()
-    result: Dict[str, str] = {}
-    for field in IDENTITY_FIELDS:
-        existing = data.get(field)
-        if _is_valid_field(field, existing):
-            result[field] = existing
-        else:
-            result[field] = generated[field]
-    return result
+def appearance_summary(
+    look: Mapping[str, Any],
+    side: str = "british_commonwealth",
+    kit_tier: str = "issue",
+    side_visuals: Optional[Mapping[str, Any]] = None,
+) -> str:
+    visuals = side_visuals if isinstance(side_visuals, Mapping) else {}
+    uniform = str(visuals.get("uniform", f"{side_palette(side)} uniform"))
+    headgear = str(visuals.get("headgear", helmet_label(helmet_variant_for_side(side, kit_tier))))
+    return f"{uniform}, {headgear}, {look_summary(look)}"
 
 
 def catalog_look_pools(catalog: Mapping[str, Any]) -> Dict[str, Tuple[str, ...]]:

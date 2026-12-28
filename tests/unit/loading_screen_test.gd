@@ -34,7 +34,6 @@ func after_each() -> void:
 	GameState.objectives.clear()
 	for obj in _saved_objectives:
 		GameState.objectives.append(obj)
-	GameState.recruit_candidates.clear()
 	GameState.shell_tab_request = ""
 
 
@@ -68,7 +67,7 @@ func test_loading_rules_progress_helpers_stage_labels_and_messages() -> void:
 
 
 func test_planned_resources_cover_mission_shaders_characters_audio_and_content() -> void:
-	var contract := ContractData.new("ww1_over_the_top", "ww1", false, 1.0, "ww1_over_the_top", "british_commonwealth")
+	var contract := ContractData.new("ww1_over_the_top", "ww1", false, "ww1_over_the_top", "british_commonwealth")
 	GameState.active_contract = contract
 	var paths := LoadingScreen.planned_resource_paths(contract)
 	assert_greater_equal(paths.size(), 10)
@@ -125,7 +124,7 @@ func test_planned_resources_cover_mission_shaders_characters_audio_and_content()
 
 
 func test_loading_screen_headless_fast_path_progress_and_handoff() -> void:
-	GameState.active_contract = ContractData.new("ww1_over_the_top", "ww1", false, 1.0, "ww1_over_the_top", "german_empire")
+	GameState.active_contract = ContractData.new("ww1_over_the_top", "ww1", false, "ww1_over_the_top", "german_empire")
 	var screen: Control = (load("res://game/src/ui/loading.tscn") as PackedScene).instantiate() as Control
 	screen.call("_ready")
 	assert_true(screen.call("is_complete"))
@@ -153,7 +152,7 @@ func test_loading_screen_headless_fast_path_progress_and_handoff() -> void:
 
 
 func test_loading_screen_failure_state_retry_and_return_to_command() -> void:
-	GameState.active_contract = ContractData.new("ww1_stand_to", "ww1", true, 1.4, "ww1_stand_to", "british_commonwealth")
+	GameState.active_contract = ContractData.new("ww1_stand_to", "ww1", true, "ww1_stand_to", "british_commonwealth")
 	var screen: Control = (load("res://game/src/ui/loading.tscn") as PackedScene).instantiate() as Control
 	screen.set("handoff_enabled", false)
 	screen.call("_build_ui")
@@ -197,28 +196,13 @@ func test_loading_screen_failure_state_retry_and_return_to_command() -> void:
 func test_lobby_and_multiplayer_tab_route_started_session_through_loading() -> void:
 	var service = load("res://game/src/app/save_service.gd").new("user://test_loading_save.json", "user://test_loading_journal.json")
 	GameState.save_service = service
-	GameState.profile = service.default_profile()
-	GameState.roster.clear()
-	var merc := RosterRules.recruit_merc(771, 1, "support")
-	GameState.roster.append(merc)
-	GameState.selected_merc_uuid = merc.merc_uuid
-	GameState.active_contract = ContractData.new("ww1_over_the_top", "ww1", false, 1.0, "ww1_over_the_top", "british_commonwealth")
-	GameState.mission_started = false
-	GameState.objectives.clear()
-
-	var lobby: Control = (load("res://game/src/ui/lobby.tscn") as PackedScene).instantiate() as Control
-	lobby.call("_ready")
-	lobby.call("_on_mission_started", "ww1_over_the_top")
-	assert_true(GameState.mission_started, "lobby start should mark mission started")
-	assert_eq(str(lobby.get_meta("last_scene_target", "")), "res://game/src/ui/loading.tscn")
-	lobby.free()
-
-	GameState.active_contract = ContractData.new("ww1_over_the_top", "ww1", false, 1.0, "ww1_over_the_top", "british_commonwealth")
+	GameState.new_profile(false)
+	GameState.active_contract = ContractData.new("ww1_over_the_top", "ww1", false, "ww1_over_the_top", "british_commonwealth")
 	GameState.mission_started = false
 	GameState.objectives.clear()
 	var shell: Control = (load("res://game/src/ui/hub.tscn") as PackedScene).instantiate() as Control
 	shell.call("_ready")
-	shell.call("_switch_tab", "multiplayer", false)
+	shell.call("_switch_tab", "lan", false)
 	var panel := shell.get("_lobby_panel") as LobbyPanel
 	assert_is_not_null(panel)
 	assert_is_not_null(shell.find_child("HostButton", true, false))

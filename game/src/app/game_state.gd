@@ -1,13 +1,16 @@
 extends Node
 
-## Minimal runtime game state for the playable loop.
+## Company runtime state backed by the clean v4 `janus-company-v1` save.
+## The company is the persistent character: personal mercenaries in a 3-slot
+## roster (1 deployed + 2 bench), GBP ledger, draft/notice, Hall/Veterans/
+## Roll of Honour, legacy fixtures and company journal. There are no levels,
+## XP, classes, rarity labels, shared stash or equipment lists.
 
 const SaveServiceScript = preload("res://game/src/app/save_service.gd")
+const SAVE_SCHEMA := "janus-company-v1"
 
 var save_service = null
 var profile: Dictionary = {}
-var player_level: int = 1
-var player_xp: int = 0
 var roster: Array[MercenaryData] = []
 var active_contract: ContractData = null
 var objectives: Array[ObjectiveData] = []
@@ -15,17 +18,23 @@ var mission_started: bool = false
 var last_result: String = ""
 var last_result_cause: String = ""
 var last_reward_summary: Dictionary = {}
+var last_mission_plan: Dictionary = {}
 var mission_reward_claimed: bool = false
 var selected_merc_uuid: String = ""
+var deployed_merc_uuid: String = ""
 var last_save_ok: bool = true
 var last_save_message: String = ""
-var recruit_candidates: Array[MercenaryData] = []
-const RECRUIT_CANDIDATE_COUNT: int = 3
 var shell_tab_request: String = ""
+var shell_section_pane_request: String = ""
+var mission_hp: int = 100
+var mission_max_hp: int = 100
+var mission_dead: bool = false
+var active_deploy_snapshot: Dictionary = {}
+var last_settled_merc_uuid: String = ""
+const RECRUIT_CANDIDATE_COUNT: int = 3
 
 
 func _ready() -> void:
-	# Skip bootstrap in headless script-run contexts (test runner).
 	if DisplayServer.get_name() == "headless" and get_tree().current_scene == null:
 		return
 	_ensure_save_service()
@@ -48,13 +57,225 @@ func _audio_manager() -> Node:
 	return tree.root.get_node_or_null("AudioManager")
 
 
+func company() -> Dictionary:
+	if profile.is_empty():
+		profile = default_profile_fallback()
+	if typeof(profile.get("company")) != TYPE_DICTIONARY:
+		profile["company"] = (default_profile_fallback()["company"] as Dictionary).duplicate(true)
+	return profile["company"] as Dictionary
+
+
+func company_dict() -> Dictionary:
+	return company()
+
+
+func active_era_id() -> String:
+	var era := str(profile.get("active_era_id", "")).strip_edges()
+	if era == "":
+		era = EraContext.default_era_id()
+		profile["active_era_id"] = era
+	return era
+
+
+func company_seed() -> int:
+	return int(company().get("seed", 1916))
+
+
+func company_funds() -> int:
+	var ledger: Variant = company().get("ledger", {})
+	if typeof(ledger) != TYPE_DICTIONARY:
+		return 0
+	return int((ledger as Dictionary).get("funds", 0))
+
+
+func company_cycle() -> int:
+	return int(company().get("cycle", 0))
+
+
+func max_roster_size() -> int:
+	return 3
+
+
+func roster_dicts() -> Array:
+	var raw: Variant = company().get("roster", [])
+	return raw as Array if typeof(raw) == TYPE_ARRAY else []
+
+
+func get_merc_dict(merc_uuid: String) -> Dictionary:
+	for raw in roster_dicts():
+		if typeof(raw) == TYPE_DICTIONARY and str((raw as Dictionary).get("uuid", "")) == merc_uuid:
+			return raw as Dictionary
+	return {}
+
+
+func intake_candidates() -> Array:
+	var intake: Variant = company().get("intake", {})
+	if typeof(intake) != TYPE_DICTIONARY:
+		return []
+	var candidates: Variant = (intake as Dictionary).get("candidates", [])
+	return candidates as Array if typeof(candidates) == TYPE_ARRAY else []
+
+
+func notice_state() -> Dictionary:
+	var notice: Variant = company().get("notice", {})
+	return notice as Dictionary if typeof(notice) == TYPE_DICTIONARY else {}
+
+
+func notice_candidates() -> Array:
+	var raw: Variant = notice_state().get("candidates", [])
+	return raw as Array if typeof(raw) == TYPE_ARRAY else []
+
+
+func hall_of_fame() -> Array:
+	var raw: Variant = company().get("hall_of_fame", [])
+	return raw as Array if typeof(raw) == TYPE_ARRAY else []
+
+
+func veterans() -> Array:
+	var raw: Variant = company().get("veterans", [])
+	return raw as Array if typeof(raw) == TYPE_ARRAY else []
+
+
+func memorial() -> Array:
+	var raw: Variant = company().get("memorial", [])
+	return raw as Array if typeof(raw) == TYPE_ARRAY else []
+
+
+func legacy_state() -> Dictionary:
+	var raw: Variant = company().get("legacy", {})
+	return raw as Dictionary if typeof(raw) == TYPE_DICTIONARY else {}
+
+
+func legacy_fixtures() -> Array:
+	var raw: Variant = legacy_state().get("fixtures", [])
+	return raw as Array if typeof(raw) == TYPE_ARRAY else []
+
+
+func benevolent_fund_total() -> int:
+	return int(legacy_state().get("benevolent_fund", 0))
+
+
+func patron_tier() -> String:
+	return CompanyRules.patron_tier(company(), _catalog_opts())
+
+
+func ledger_entries() -> Array:
+	var ledger: Variant = company().get("ledger", {})
+	if typeof(ledger) != TYPE_DICTIONARY:
+		return []
+	var entries: Variant = (ledger as Dictionary).get("entries", [])
+	return entries as Array if typeof(entries) == TYPE_ARRAY else []
+
+
+func company_journal_entries() -> Array:
+	var journal: Variant = company().get("journal", {})
+	if typeof(journal) != TYPE_DICTIONARY:
+		return []
+	var entries: Variant = (journal as Dictionary).get("entries", [])
+	return entries as Array if typeof(entries) == TYPE_ARRAY else []
+
+
+func _catalog_opts(era: String = "") -> Dictionary:
+	var resolved_era := era.strip_edges()
+	if resolved_era == "":
+		resolved_era = active_era_id()
+	var content := ContentService.new()
+	var traits_catalog := RecruitmentRules.traits_catalog()
+	var identity_catalog := content.load_identity(resolved_era)
+	if identity_catalog.is_empty():
+		identity_catalog = RecruitmentRules.identity_catalog()
+	var rules_catalog := RecruitmentRules.rules_catalog()
+	var kit_manifest := content.load_kit_manifest(resolved_era)
+	var supported: Variant = null
+	if not kit_manifest.is_empty() and kit_manifest.has("supported_patterns"):
+		supported = kit_manifest.get("supported_patterns")
+	return {
+		"identity_catalog": identity_catalog,
+		"traits_catalog": traits_catalog,
+		"rules_catalog": rules_catalog,
+		"deeds_catalog": RecruitmentRules.deeds_catalog(),
+		"kit_manifest": kit_manifest,
+		"supported_patterns": supported,
+		"era_id": resolved_era,
+		"side": EraContext.default_side(resolved_era),
+	}
+
+
+func resolve_merc_kit(person_data: Dictionary, side: String, era_id: String = "") -> Dictionary:
+	var resolved_era := era_id.strip_edges()
+	if resolved_era == "":
+		resolved_era = active_era_id()
+	var resolved_side := side.strip_edges()
+	if resolved_side == "":
+		resolved_side = EraContext.default_side(resolved_era)
+	var content := ContentService.new()
+	var manifest := content.load_kit_manifest(resolved_era)
+	if manifest.is_empty():
+		return {"errors": ["kit manifest unavailable for %s" % resolved_era], "error": "manifest unavailable"}
+	var patterns_path := EraContext.content_path(resolved_era, "kit_patterns")
+	if patterns_path == "":
+		patterns_path = "res://game/data/kit_patterns.json"
+	var patterns: Variant = JSON.parse_string(FileAccess.get_file_as_string(patterns_path))
+	if typeof(patterns) != TYPE_DICTIONARY:
+		patterns = null
+	var traits_catalog: Variant = RecruitmentRules.traits_catalog()
+	var resolved := KitRules.resolve_candidate_preview(
+		person_data.get("kit", {}), person_data.get("traits", []), manifest, resolved_era,
+		resolved_side, patterns, traits_catalog, str(person_data.get("uuid", ""))
+	)
+	return resolved
+
+
+func primary_weapon_dict_for_merc(merc_uuid: String = "", era: String = "", side: String = "") -> Dictionary:
+	var resolved_era := era.strip_edges()
+	if resolved_era == "":
+		resolved_era = active_era_id()
+	var resolved_side := side.strip_edges()
+	if resolved_side == "":
+		resolved_side = EraContext.default_side(resolved_era)
+	var target_uuid := merc_uuid.strip_edges()
+	if target_uuid == "":
+		target_uuid = deployed_merc_uuid if deployed_merc_uuid != "" else selected_merc_uuid
+	var person := get_merc_dict(target_uuid)
+	var content := ContentService.new()
+	if not person.is_empty():
+		var manifest := content.load_kit_manifest(resolved_era)
+		if not manifest.is_empty():
+			var resolved := resolve_merc_kit(person, resolved_side, resolved_era)
+			var items_map: Variant = manifest.get("items", {})
+			var items_raw: Variant = resolved.get("items", [])
+			if typeof(items_map) == TYPE_DICTIONARY and typeof(items_raw) == TYPE_ARRAY:
+				for item_id in (items_raw as Array):
+					var entry: Variant = (items_map as Dictionary).get(str(item_id), {})
+					if typeof(entry) != TYPE_DICTIONARY:
+						continue
+					var entry_map: Dictionary = entry as Dictionary
+					var weapon_id := str(entry_map.get("weapon_id", "")).strip_edges()
+					if weapon_id == "" and str(entry_map.get("kind", "")) == "weapon":
+						weapon_id = str(item_id)
+					if weapon_id != "":
+						var weapon := content.get_weapon(weapon_id)
+						if not weapon.is_empty():
+							return weapon
+	if resolved_era == "wwii":
+		return content.get_weapon("rifle_m24")
+	var fallback_id := "gewehr_98" if resolved_side.contains("german") else "smle_no1_mk3"
+	return content.get_weapon(fallback_id)
+
+
+func primary_weapon_id_for_merc(merc_uuid: String = "", era: String = "", side: String = "") -> String:
+	var weapon := primary_weapon_dict_for_merc(merc_uuid, era, side)
+	return str(weapon.get("id", "smle_no1_mk3"))
+
+
 func runtime_settings() -> Dictionary:
-	return AudioRules.normalize_settings(profile.get("settings", {}))
+	var raw: Variant = company().get("settings", {})
+	return AudioRules.normalize_settings(raw if typeof(raw) == TYPE_DICTIONARY else {})
 
 
 func update_settings(raw_settings: Dictionary, persist: bool = true) -> bool:
 	var normalized := AudioRules.normalize_settings(raw_settings)
-	profile["settings"] = normalized
+	company()["settings"] = normalized
 	_apply_runtime_settings()
 	if persist:
 		return save()
@@ -62,8 +283,8 @@ func update_settings(raw_settings: Dictionary, persist: bool = true) -> bool:
 
 
 func _apply_runtime_settings() -> void:
-	var settings := AudioRules.normalize_settings(profile.get("settings", {}))
-	profile["settings"] = settings
+	var settings := AudioRules.normalize_settings(company().get("settings", {}))
+	company()["settings"] = settings
 	if DisplayServer.get_name() != "headless":
 		var fullscreen := bool(settings.get("fullscreen", true))
 		if fullscreen:
@@ -81,23 +302,9 @@ func _apply_runtime_settings() -> void:
 
 
 func default_profile_fallback() -> Dictionary:
-	return {
-		"version": SaveServiceScript.SCHEMA_VERSION,
-		"profile": {
-			"id": "fallback",
-			"version": SaveServiceScript.SCHEMA_VERSION,
-			"era_pref": EraContext.default_era_id(),
-			"roster": [],
-			"player_xp": 0,
-			"player_level": 1,
-		},
-		"deployment_journal": {"entries": []},
-		"settings": {},
-		"last_reward_summary": {},
-		"mission_reward_claimed": false,
-		"last_result_cause": "",
-		"onboarding": {},
-	}
+	if save_service != null:
+		return save_service.default_profile()
+	return SaveServiceScript.new().default_profile()
 
 
 func load_profile_state() -> void:
@@ -120,106 +327,211 @@ func save() -> bool:
 	var ok: bool = save_service.save_profile(profile)
 	last_save_ok = ok
 	if ok:
-		last_save_message = "Saved to local profile on this PC."
+		last_save_message = "Saved to local company save on this PC."
 	else:
 		last_save_message = "Save failed - check disk space or folder permissions."
 	return ok
 
 
 func ensure_starter_roster() -> void:
-	if roster.is_empty() and str(profile.get("last_result", "")) == "" and not bool(profile.get("starter_created", false)):
-		roster.append(RosterRules.recruit_merc(1, 1, "vanguard"))
-		profile["starter_created"] = true
+	var company_map := company()
+	var roster_raw: Variant = company_map.get("roster", [])
+	var intake_raw: Variant = company_map.get("intake", {})
+	var has_intake := typeof(intake_raw) == TYPE_DICTIONARY and not ((intake_raw as Dictionary).get("candidates", []) as Array).is_empty()
+	if (typeof(roster_raw) != TYPE_ARRAY or (roster_raw as Array).is_empty()) and not has_intake:
+		CompanyRules.ensure_free_floor(company_map, _catalog_opts())
+		_sync_roster_view()
 		_ensure_selection_valid()
 
 
 func get_active_merc() -> MercenaryData:
 	if roster.is_empty():
+		_sync_roster_view()
+	if roster.is_empty():
 		return null
 	for merc in roster:
-		if merc.merc_uuid == selected_merc_uuid and merc.state != "dead":
-			return merc
-	for merc in roster:
-		if merc.state != "dead":
+		if merc.merc_uuid == selected_merc_uuid:
 			return merc
 	return roster[0]
 
 
-func select_merc(merc_uuid: String, persist: bool = true) -> bool:
-	for merc in roster:
-		if merc.merc_uuid == merc_uuid:
+func select_merc(merc_uuid: String, _persist: bool = true) -> bool:
+	for raw in roster_dicts():
+		if str((raw as Dictionary).get("uuid", "")) == merc_uuid:
 			selected_merc_uuid = merc_uuid
-			if persist:
-				save()
 			return true
 	return false
 
 
 func _ensure_selection_valid() -> void:
-	var active := get_active_merc()
-	selected_merc_uuid = active.merc_uuid if active != null else ""
+	if roster.is_empty():
+		selected_merc_uuid = ""
+		return
+	for merc in roster:
+		if merc.merc_uuid == selected_merc_uuid:
+			return
+	selected_merc_uuid = roster[0].merc_uuid
 
 
-func _used_merc_names() -> Array:
-	return RosterRules.collect_used_names(roster)
+func _sync_roster_view() -> void:
+	roster.clear()
+	for raw in roster_dicts():
+		if typeof(raw) == TYPE_DICTIONARY:
+			var person := MercenaryData.from_dict(raw)
+			if person != null:
+				roster.append(person)
+	_ensure_selection_valid()
 
 
-func _used_merc_callsigns() -> Array:
-	return RosterRules.collect_used_callsigns(roster)
+func _ensure_era_bucket(era_id: String) -> Dictionary:
+	var eras: Variant = profile.get("eras", {})
+	if typeof(eras) != TYPE_DICTIONARY:
+		eras = {}
+		profile["eras"] = eras
+	var era_map: Dictionary = eras as Dictionary
+	if typeof(era_map.get(era_id)) != TYPE_DICTIONARY:
+		era_map[era_id] = CompanyRules.discover_era_bucket()
+	return era_map[era_id] as Dictionary
 
 
-func ensure_roster() -> void:
-	# Backward-compatible name: no-op except for legacy callers.
-	# Starter creation happens only on truly fresh profiles.
-	if roster.is_empty() and bool(profile.get("starter_created", false)) == false and str(profile.get("last_result", "")) == "":
-		ensure_starter_roster()
+func _record_era_completion(mission_id: String) -> void:
+	var bucket := _ensure_era_bucket(active_era_id())
+	var completions: Variant = bucket.get("completions", {})
+	if typeof(completions) != TYPE_DICTIONARY:
+		completions = {}
+		bucket["completions"] = completions
+	(completions as Dictionary)[mission_id] = true
+	bucket["contracts_completed"] = int(bucket.get("contracts_completed", 0)) + 1
 
 
 func new_contracts(era: String = "", seed_override: int = -1) -> Array[ContractData]:
 	var resolved_era := era.strip_edges()
 	if resolved_era == "":
-		resolved_era = EraContext.default_era_id()
-	var rng := RandomNumberGenerator.new()
-	if seed_override >= 0:
-		rng.seed = int(seed_override)
-	else:
-		rng.randomize()
+		resolved_era = active_era_id()
+	var offer_seed := seed_override
+	if offer_seed < 0:
+		offer_seed = RecruitmentRules.seed_for([
+			company_seed(), "contracts", company_cycle(), resolved_era,
+		])
 	var content := ContentService.new()
 	var mission_ids := content.get_mission_ids_for_era(resolved_era)
 	var sides: Array = EraContext.player_sides(resolved_era)
-	return ContractRules.generate_offering(player_level, rng, resolved_era, -1, mission_ids, sides)
+	var mission_defs: Dictionary = {}
+	for mission_id in mission_ids:
+		var mission_def := content.get_mission(str(mission_id))
+		if not mission_def.is_empty():
+			mission_defs[str(mission_id)] = mission_def
+	return ContractRules.generate_offering(
+		offer_seed, resolved_era, -1, mission_ids, sides, mission_defs, RecruitmentRules.rules_catalog()
+	)
 
 
-func start_mission(contract: ContractData) -> void:
+func start_mission(contract: ContractData, merc_uuid: String = "") -> void:
 	active_contract = contract
+	var chosen := merc_uuid.strip_edges()
+	if chosen == "":
+		chosen = selected_merc_uuid
+	if chosen == "" or get_merc_dict(chosen).is_empty():
+		chosen = selected_merc_uuid if not get_merc_dict(selected_merc_uuid).is_empty() else ""
+		if chosen == "" and not roster_dicts().is_empty():
+			chosen = str((roster_dicts()[0] as Dictionary).get("uuid", ""))
+	deployed_merc_uuid = chosen
+	selected_merc_uuid = chosen
 	if active_contract != null:
-		active_contract.reveal()
+		var mission_def := ContentService.new().get_mission_for_contract(
+			str(active_contract.mission_id), str(active_contract.id),
+			str(active_contract.era), str(active_contract.player_side)
+		)
+		ContractRules.enrich_contract(active_contract, mission_def)
 	objectives = _objectives_for_contract(active_contract)
 	mission_started = true
 	mission_reward_claimed = false
 	last_result_cause = ""
-	_clear_last_reward_summary()
-	for merc in roster:
-		if merc.state == "dead":
-			continue
-		merc.state = "active"
-		merc.health = merc.max_health
-		merc.bleed_timer = 0.0
+	last_reward_summary = {}
+	last_mission_plan = {}
+	last_settled_merc_uuid = ""
+	var person := get_merc_dict(deployed_merc_uuid)
+	mission_max_hp = MercenaryData.wounded_max_health(person) if not person.is_empty() else 100
+	mission_hp = mission_max_hp
+	mission_dead = false
+	active_deploy_snapshot = build_deploy_snapshot(active_contract, deployed_merc_uuid)
 	for obj in objectives:
 		obj.completed_mercs.clear()
+	var pattern_id := ""
+	var kit_tier := ""
+	if not person.is_empty():
+		var kit: Variant = person.get("kit", {})
+		if typeof(kit) == TYPE_DICTIONARY:
+			pattern_id = str((kit as Dictionary).get("pattern_id", ""))
+			kit_tier = str((kit as Dictionary).get("tier", ""))
 	_record_journal("deploy", {
 		"contract_id": active_contract.id if active_contract != null else "",
 		"mission_id": active_contract.mission_id if active_contract != null else "",
 		"era": active_contract.era if active_contract != null else "",
 		"player_side": active_contract.player_side if active_contract != null else "",
-		"reward_multiplier": active_contract.reward_multiplier if active_contract != null else 1.0,
+		"deployed_uuid": deployed_merc_uuid,
+		"merc_name": MercenaryData.display_name_from(person) if not person.is_empty() else "",
+		"pattern_id": pattern_id,
+		"kit_tier": kit_tier,
+		"fee": active_contract.base_fee if active_contract != null else 0,
 	})
 	save()
 
 
+func build_deploy_snapshot(contract: ContractData = null, merc_uuid: String = "") -> Dictionary:
+	var target_uuid := merc_uuid.strip_edges()
+	if target_uuid == "":
+		target_uuid = selected_merc_uuid
+	var person := get_merc_dict(target_uuid)
+	if person.is_empty():
+		return {}
+	var era := active_era_id()
+	var side := EraContext.default_side(era)
+	if contract != null:
+		if str(contract.era).strip_edges() != "":
+			era = str(contract.era)
+		if str(contract.player_side).strip_edges() != "":
+			side = str(contract.player_side)
+	var resolved := resolve_merc_kit(person, side, era)
+	var snapshot: Dictionary = person.duplicate(true)
+	snapshot["merc_uuid"] = str(person.get("uuid", ""))
+	snapshot["display_name"] = MercenaryData.display_name_from(person)
+	snapshot["era_id"] = era
+	snapshot["side"] = side
+	snapshot["wounded"] = bool(person.get("wounded", false))
+	snapshot["max_health"] = MercenaryData.wounded_max_health(person)
+	snapshot["resolved_kit"] = resolved.duplicate(true)
+	snapshot["pattern_id"] = str(resolved.get("pattern_id", ""))
+	snapshot["resolved_pattern_id"] = str(resolved.get("resolved_pattern_id", ""))
+	snapshot["pattern_label"] = str(resolved.get("pattern_label", ""))
+	snapshot["kit_tier"] = str(resolved.get("tier", ""))
+	snapshot["tier_label"] = str(resolved.get("tier_label", ""))
+	snapshot["kit_items"] = (resolved.get("items", []) as Array).duplicate()
+	snapshot["kit_labels"] = (resolved.get("labels", []) as Array).duplicate()
+	snapshot["kit_mods"] = (resolved.get("mods", []) as Array).duplicate()
+	snapshot["mod_labels"] = (resolved.get("mod_labels", []) as Array).duplicate()
+	snapshot["effective_capabilities"] = (resolved.get("effective_capabilities", {}) as Dictionary).duplicate(true)
+	snapshot["base_capabilities"] = (resolved.get("base_capabilities", {}) as Dictionary).duplicate(true)
+	snapshot["soft_labels"] = (resolved.get("soft_labels", []) as Array).duplicate()
+	snapshot["active_trait_domains"] = (resolved.get("active_trait_domains", []) as Array).duplicate()
+	snapshot["revive_capable"] = bool(resolved.get("revive_capable", false))
+	snapshot["revive_channel_seconds"] = float(resolved.get("revive_channel_seconds", 4.0))
+	snapshot["fallback_used"] = bool(resolved.get("fallback_used", false))
+	snapshot["visual"] = (resolved.get("visual", {}) as Dictionary).duplicate(true)
+	snapshot["errors"] = (resolved.get("errors", []) as Array).duplicate()
+	return snapshot
+
+
+func deploy_snapshot_for_contract(contract: ContractData = null) -> Dictionary:
+	var target_contract := contract if contract != null else active_contract
+	if not active_deploy_snapshot.is_empty() and target_contract == active_contract:
+		return active_deploy_snapshot.duplicate(true)
+	return build_deploy_snapshot(target_contract, selected_merc_uuid)
+
+
 func _objectives_for_contract(contract: ContractData) -> Array[ObjectiveData]:
 	var contract_id := contract.id if contract != null else "contract"
-	var era := contract.era if contract != null else EraContext.default_era_id()
+	var era := contract.era if contract != null else active_era_id()
 	var mission_id := contract.mission_id if contract != null else ""
 	var player_side := contract.player_side if contract != null else ""
 	var content := ContentService.new()
@@ -250,394 +562,499 @@ func _objectives_for_contract(contract: ContractData) -> Array[ObjectiveData]:
 	return result
 
 
-func complete_objective(objective_id: String) -> bool:
-	var ok := false
-	for merc in roster:
-		if merc.state == "dead":
+func _required_objectives_complete() -> bool:
+	if objectives.is_empty():
+		return false
+	for obj in objectives:
+		if obj == null or obj.optional:
 			continue
-		if MissionRules.complete_objective(objectives, objective_id, merc.merc_uuid, mission_started):
-			ok = true
+		if not obj.is_completed():
+			return false
+	return true
+
+
+func _optional_objectives_complete() -> bool:
+	var saw_optional := false
+	for obj in objectives:
+		if obj == null or not obj.optional:
+			continue
+		saw_optional = true
+		if not obj.is_completed():
+			return false
+	return saw_optional
+
+
+func complete_objective(objective_id: String) -> bool:
+	if not mission_started:
+		return false
+	var actor := deployed_merc_uuid if deployed_merc_uuid != "" else selected_merc_uuid
+	if actor == "":
+		actor = "deployed"
+	var ok := MissionRules.complete_objective(objectives, objective_id, actor, mission_started)
 	if ok:
 		save()
 	return ok
 
 
 func can_extract() -> bool:
-	for merc in roster:
-		if merc.state == "dead":
-			continue
-		if MissionRules.attempt_extraction(objectives, merc.merc_uuid, mission_started):
-			return true
-	return false
+	if not mission_started:
+		return false
+	var actor := deployed_merc_uuid if deployed_merc_uuid != "" else selected_merc_uuid
+	if actor == "":
+		actor = "deployed"
+	return MissionRules.attempt_extraction(objectives, actor, mission_started)
 
 
-func extract_all(bonus_xp_percent: float = 0.0, cause: String = "") -> String:
-	if not ProgressionRules.should_apply_mission_rewards(mission_started, mission_reward_claimed):
+func extract_all(_bonus_xp_percent: float = 0.0, cause: String = "", opts: Dictionary = {}) -> String:
+	if not mission_started or mission_reward_claimed:
 		return last_result
-	for merc in roster:
-		if merc.state == "dead":
-			continue
-		if MissionRules.attempt_extraction(objectives, merc.merc_uuid, mission_started):
-			CombatRules.extract_merc(merc)
-		else:
-			merc.state = "active"
-	last_result = MissionRules.determine_end_state(roster)
-	last_result_cause = cause
-	if last_result_cause == "":
-		last_result_cause = "extracted_all" if last_result == "completed" else ("partial_extraction" if last_result == "partial" else last_result)
-	var bonus_percent := clampf(bonus_xp_percent, 0.0, 1.0)
-	var rewards := _apply_mission_reward_outcome(last_result, bonus_percent)
-	_apply_permadeath()
+	var objectives_ok := _required_objectives_complete()
+	var optional_ok := bool(opts.get("optional_complete", _optional_objectives_complete()))
+	var downed := bool(opts.get("downed", false))
+	last_result = "completed" if objectives_ok else "partial"
+	last_result_cause = cause if cause != "" else ("extracted_all" if objectives_ok else "not_extracted")
+	_settle_deployed("extracted", {
+		"objectives_completed": objectives_ok,
+		"extracted": true,
+		"optional_complete": optional_ok,
+		"downed": downed,
+		"hard": active_contract.is_hard if active_contract != null else false,
+		"mission_kind": _mission_kind_for_contract(active_contract),
+	}, opts)
 	mission_started = false
 	mission_reward_claimed = true
-	_record_journal("extract", _contract_journal_fields({
-		"result": last_result,
-		"cause": last_result_cause,
-		"roster_size": roster.size(),
-		"rewards": rewards.duplicate(true),
-		"bonus_xp_percent": bonus_percent,
-	}))
+	if objectives_ok:
+		_record_era_completion(active_contract.mission_id if active_contract != null else "")
+	_record_journal("extract", _settlement_journal_fields(last_result))
 	save()
 	return last_result
 
 
-func abort_mission(cause: String = "aborted_pause") -> String:
-	for merc in roster:
-		if merc.state != "dead":
-			merc.state = "active"
-	last_result = MissionRules.handle_unresolved_contract()
+func abort_mission(cause: String = "aborted_pause", opts: Dictionary = {}) -> String:
+	if not mission_started or mission_reward_claimed:
+		return last_result
+	last_result = "aborted"
 	last_result_cause = cause if cause != "" else "aborted"
-	var rewards := _apply_mission_reward_outcome(last_result)
-	_apply_permadeath()
+	_settle_deployed("not_extracted", {
+		"objectives_completed": false,
+		"extracted": false,
+		"optional_complete": false,
+		"downed": false,
+		"hard": active_contract.is_hard if active_contract != null else false,
+		"mission_kind": _mission_kind_for_contract(active_contract),
+	}, opts)
 	mission_started = false
 	mission_reward_claimed = true
-	_record_journal("abort", _contract_journal_fields({
-		"result": last_result,
-		"cause": last_result_cause,
-		"roster_size": roster.size(),
-		"rewards": rewards.duplicate(true),
-	}))
+	_record_journal("abort", _settlement_journal_fields(last_result))
 	save()
 	return last_result
 
 
-func fail_mission(cause: String = "") -> String:
-	var all_dead := true
-	for merc in roster:
-		if merc.state != "dead":
-			all_dead = false
-			break
-	last_result = "all_dead" if all_dead else "failed"
+func fail_mission(cause: String = "", opts: Dictionary = {}) -> String:
+	if not mission_started or mission_reward_claimed:
+		return last_result
+	var remaining := roster_dicts().size()
+	if deployed_merc_uuid != "" and not get_merc_dict(deployed_merc_uuid).is_empty():
+		remaining = maxi(0, remaining - 1)
+	last_result = "all_dead" if remaining <= 0 else "failed"
 	var resolved_cause := cause.strip_edges()
 	if resolved_cause == "":
-		resolved_cause = "all_dead" if all_dead else "active_merc_killed"
+		resolved_cause = "all_dead" if last_result == "all_dead" else "active_merc_killed"
 	last_result_cause = resolved_cause
-	var rewards := _apply_mission_reward_outcome(last_result)
-	_apply_permadeath()
+	mission_dead = true
+	mission_hp = 0
+	_settle_deployed("killed", {
+		"objectives_completed": false,
+		"extracted": false,
+		"killed": true,
+		"optional_complete": false,
+		"hard": active_contract.is_hard if active_contract != null else false,
+		"mission_kind": _mission_kind_for_contract(active_contract),
+	}, opts)
 	mission_started = false
 	mission_reward_claimed = true
-	_record_journal("failed", _contract_journal_fields({
-		"result": last_result,
-		"cause": last_result_cause,
-		"roster_size": roster.size(),
-		"rewards": rewards.duplicate(true),
-	}))
+	_record_journal("failed", _settlement_journal_fields(last_result))
 	save()
 	return last_result
 
 
-func _contract_journal_fields(data: Dictionary) -> Dictionary:
-	var out := data.duplicate(true)
-	if active_contract != null:
-		out["contract_id"] = str(active_contract.id)
-		out["mission_id"] = str(active_contract.mission_id)
-		out["era"] = str(active_contract.era)
-		out["player_side"] = str(active_contract.player_side)
-	return out
+func apply_deployed_damage(damage: int) -> bool:
+	if mission_dead:
+		return false
+	mission_hp = maxi(0, mission_hp - maxi(0, damage))
+	if mission_hp <= 0:
+		mission_dead = true
+	return true
 
 
-func _apply_mission_reward_outcome(outcome: String, bonus_xp_percent: float = 0.0) -> Dictionary:
-	var multiplier := 1.0
-	var is_hard := false
-	if active_contract != null:
-		multiplier = float(active_contract.reward_multiplier)
-		is_hard = bool(active_contract.is_hard)
-	var breakdown: Dictionary = ProgressionRules.apply_mission_rewards(
-		roster, outcome, multiplier, is_hard, player_xp, bonus_xp_percent
+func _mission_kind_for_contract(contract: ContractData) -> String:
+	if contract == null:
+		return ""
+	var content := ContentService.new()
+	var mission_def := content.get_mission_for_contract(
+		str(contract.mission_id), str(contract.id), str(contract.era), str(contract.player_side)
 	)
-	player_xp = int(breakdown.get("player_xp_after", player_xp))
-	player_level = int(breakdown.get("player_level_after", player_level))
-	var lost_names: Array[String] = []
-	var entries: Variant = breakdown.get("mercenaries", [])
-	if typeof(entries) == TYPE_ARRAY:
-		for merc in roster:
-			if merc.state == "dead":
-				lost_names.append(merc.display_name())
-		breakdown["lost_mercenaries"] = lost_names
-	last_reward_summary = breakdown.duplicate(true)
-	profile["last_reward_summary"] = last_reward_summary.duplicate(true)
-	return breakdown
+	return str(mission_def.get("kind", ""))
 
 
-func _clear_last_reward_summary() -> void:
-	last_reward_summary = {}
-	profile["last_reward_summary"] = {}
-
-
-func recruit_merc(preferred_class: String = "", seed_override: int = -1) -> MercenaryData:
-	if roster.size() >= 3:
-		return null
-	var rng := RandomNumberGenerator.new()
-	if seed_override >= 0:
-		rng.seed = int(seed_override)
+func _settle_deployed(status: String, outcome: Dictionary, opts: Dictionary = {}) -> Dictionary:
+	var summary: Dictionary = {}
+	var company_map := company()
+	if deployed_merc_uuid == "" or get_merc_dict(deployed_merc_uuid).is_empty():
+		summary = {
+			"status": status,
+			"outcome": status,
+			"merc_uuid": deployed_merc_uuid,
+			"merc_name": "",
+			"error": "no_deployed_mercenary",
+			"deed_labels": [],
+			"scars_added": [],
+			"mods_lost": [],
+			"deeds_earned": [],
+			"field_mod_offer": [],
+			"ledger_delta": 0,
+			"wounded_after": false,
+			"kit_lost": false,
+		}
+		last_reward_summary = summary
+		return summary
+	var settle_opts := _catalog_opts(str(active_contract.era) if active_contract != null else "")
+	for key in ["mission_bindings", "player_count", "events", "deeds_events",
+			"field_mod_choice", "no_lane_breach", "all_waves_repelled", "citations", "credits", "hard"]:
+		if opts.has(key):
+			settle_opts[key] = opts[key]
+	if active_contract != null and opts.has("no_lane_breach"):
+		active_contract.no_lane_breach = bool(opts["no_lane_breach"])
+	if active_contract != null and opts.has("all_waves_repelled"):
+		active_contract.all_waves_repelled = bool(opts["all_waves_repelled"])
+	var events: Array = []
+	for event_key in ["events", "deeds_events"]:
+		if opts.has(event_key) and typeof(opts[event_key]) == TYPE_ARRAY:
+			for item in (opts[event_key] as Array):
+				if not events.has(str(item)):
+					events.append(str(item))
+	var contract_id := active_contract.id if active_contract != null else ""
+	var mission_id := active_contract.mission_id if active_contract != null else ""
+	var result: Dictionary = CompanyRules.settle_contract(
+		company_map, active_contract, deployed_merc_uuid, outcome, events, settle_opts
+	)
+	if result.has("error"):
+		summary = {"error": str(result["error"]), "status": status, "deeds_earned": [], "deed_labels": []}
+		last_reward_summary = summary
+		return summary
+	last_settled_merc_uuid = deployed_merc_uuid
+	var deeds_catalog := RecruitmentRules.deeds_catalog()
+	var deeds_lookup: Dictionary = deeds_catalog.get("deeds", {}) if typeof(deeds_catalog.get("deeds", {})) == TYPE_DICTIONARY else {}
+	var deed_labels: Array[String] = []
+	for deed_id in (result.get("deeds_earned", []) as Array):
+		var entry: Variant = deeds_lookup.get(str(deed_id), {})
+		if typeof(entry) == TYPE_DICTIONARY:
+			deed_labels.append(str((entry as Dictionary).get("label", str(deed_id))))
+		else:
+			deed_labels.append(str(deed_id))
+	result["deed_labels"] = deed_labels
+	result["result_high_level"] = last_result
+	result["cause"] = last_result_cause
+	result["contract_label"] = active_contract.label if active_contract != null else ""
+	result["optional_label"] = active_contract.optional_label if active_contract != null else ""
+	result["era_id"] = active_contract.era if active_contract != null else active_era_id()
+	result["side"] = active_contract.player_side if active_contract != null else ""
+	result["mission_id"] = mission_id
+	result["contract_id"] = contract_id
+	result["hard"] = active_contract.is_hard if active_contract != null else false
+	result["citations"] = opts.get("citations", []) if typeof(opts.get("citations", [])) == TYPE_ARRAY else []
+	result["credits"] = opts.get("credits", {}) if typeof(opts.get("credits", {})) == TYPE_DICTIONARY else {}
+	result["merc_after"] = get_merc_dict(deployed_merc_uuid).duplicate(true)
+	var record: Variant = result["merc_after"].get("record", {}) if not (result["merc_after"] as Dictionary).is_empty() else {}
+	if typeof(record) == TYPE_DICTIONARY and not (result["merc_after"] as Dictionary).is_empty():
+		result["legend_checklist"] = DeedsRules.legend_checklist(result["merc_after"], RecruitmentRules.rules_catalog(), deeds_catalog)
 	else:
-		rng.randomize()
-	var classes := ["vanguard", "marksman", "support", "specialist"]
-	var class_type: String = preferred_class if classes.has(preferred_class) else str(classes[rng.randi_range(0, classes.size() - 1)])
-	var merc_seed := int(rng.randi() & 0x7FFFFFFF)
-	var merc := RosterRules.recruit_merc(merc_seed, 1, class_type, _used_merc_names(), _used_merc_callsigns())
-	roster.append(merc)
-	recruit_candidates.clear()
-	if selected_merc_uuid == "":
-		selected_merc_uuid = merc.merc_uuid
+		result["legend_checklist"] = {}
+	result["ledger_delta"] = int(result.get("ledger_after", 0)) - int(result.get("ledger_before", 0))
+	last_reward_summary = result
+	if status == "killed":
+		active_deploy_snapshot = {}
+	_sync_roster_view()
 	_ensure_selection_valid()
-	_clear_last_reward_summary()
-	save()
-	return merc
+	return result
 
 
-func roll_recruit_candidates(seed_override: int = -1, count: int = RECRUIT_CANDIDATE_COUNT) -> Array[MercenaryData]:
-	var total := clampi(count, 1, 6)
-	if seed_override >= 0:
-		var rng := RandomNumberGenerator.new()
-		rng.seed = int(seed_override)
-		return _build_recruit_candidates(rng, total)
-	var rng_random := RandomNumberGenerator.new()
-	rng_random.randomize()
-	return _build_recruit_candidates(rng_random, total)
+func _settlement_journal_fields(result: String) -> Dictionary:
+	var data := {
+		"result": result,
+		"cause": last_result_cause,
+		"roster_size": roster_dicts().size(),
+		"deployed_uuid": deployed_merc_uuid,
+		"deployed_name": str(last_reward_summary.get("merc_name", "")),
+		"ledger_delta": int(last_reward_summary.get("ledger_delta", 0)),
+		"fee": int(last_reward_summary.get("fee", 0)),
+		"optional_bonus": int(last_reward_summary.get("optional_bonus", 0)),
+		"payout": int(last_reward_summary.get("payout", 0)),
+		"gratuity": int(last_reward_summary.get("gratuity", 0)),
+		"deeds_earned": (last_reward_summary.get("deeds_earned", []) as Array).duplicate() if typeof(last_reward_summary.get("deeds_earned", [])) == TYPE_ARRAY else [],
+	}
+	if active_contract != null:
+		data["contract_id"] = str(active_contract.id)
+		data["mission_id"] = str(active_contract.mission_id)
+		data["era"] = str(active_contract.era)
+		data["player_side"] = str(active_contract.player_side)
+	return data
 
 
-func _build_recruit_candidates(rng: RandomNumberGenerator, count: int) -> Array[MercenaryData]:
-	var classes := ["vanguard", "marksman", "support", "specialist"]
-	var used_names := _used_merc_names()
-	var used_callsigns := _used_merc_callsigns()
-	recruit_candidates.clear()
-	for _i in range(count):
-		var class_type := str(classes[rng.randi_range(0, classes.size() - 1)])
-		var merc_seed := int(rng.randi() & 0x7FFFFFFF)
-		var candidate := RosterRules.recruit_merc(merc_seed, 1, class_type, used_names, used_callsigns)
-		if candidate == null:
-			continue
-		used_names.append(candidate.name)
-		used_callsigns.append(candidate.callsign)
-		recruit_candidates.append(candidate)
-	return recruit_candidates.duplicate()
+func post_notice(tier_id: String, pattern_choice: String = "") -> bool:
+	var opts := _catalog_opts()
+	var ok := RecruitmentRules.post_notice(company(), tier_id, pattern_choice, opts)
+	if ok:
+		save()
+	return ok
 
 
-func ensure_recruit_candidates(seed_override: int = -1) -> Array[MercenaryData]:
-	if recruit_candidates.size() < RECRUIT_CANDIDATE_COUNT:
-		return roll_recruit_candidates(seed_override, RECRUIT_CANDIDATE_COUNT)
-	return recruit_candidates.duplicate()
+func post_notice_reason(tier_id: String, pattern_choice: String = "") -> String:
+	var rules := RecruitmentRules.rules_catalog()
+	var defs := RecruitmentRules.tier_defs(rules)
+	if not defs.has(tier_id):
+		return "Unknown notice tier."
+	var notice := notice_state()
+	if bool(notice.get("used", false)):
+		return "Notice already posted this cycle."
+	var roster_count := roster_dicts().size()
+	if roster_count >= max_roster_size():
+		return "Roster full (%d/%d)." % [roster_count, max_roster_size()]
+	var cost := int((defs[tier_id] as Dictionary).get("cost", 0))
+	if company_funds() < cost:
+		return "Need £%d (ledger £%d)." % [cost, company_funds()]
+	if not notice_candidates().is_empty():
+		return "Notice candidates are already waiting."
+	if pattern_choice != "":
+		var opts := _catalog_opts()
+		var supported: Array = opts.get("supported_patterns", []) if typeof(opts.get("supported_patterns")) == TYPE_ARRAY else []
+		if not supported.is_empty() and not supported.has(pattern_choice):
+			return "Pattern not supported in %s." % active_era_id()
+	return ""
 
 
-func refresh_recruit_candidates(seed_override: int = -1) -> Array[MercenaryData]:
-	return roll_recruit_candidates(seed_override, RECRUIT_CANDIDATE_COUNT)
+func hire_candidate(source: String, index: int) -> Variant:
+	var hired: Variant = RecruitmentRules.hire_candidate(company(), source, index)
+	if hired != null:
+		var hired_uuid := str((hired as Dictionary).get("uuid", ""))
+		_sync_roster_view()
+		if selected_merc_uuid == "" or get_merc_dict(selected_merc_uuid).is_empty():
+			selected_merc_uuid = hired_uuid
+		save()
+	return hired
 
 
-func recruit_candidate(index: int) -> MercenaryData:
-	if roster.size() >= 3:
-		return null
-	if index < 0 or index >= recruit_candidates.size():
-		return null
-	var merc: MercenaryData = recruit_candidates[index]
-	roster.append(merc)
-	recruit_candidates.clear()
-	selected_merc_uuid = merc.merc_uuid
-	_ensure_selection_valid()
-	_clear_last_reward_summary()
-	save()
-	return merc
+func treat_wounded(merc_uuid: String) -> bool:
+	var ok := CompanyRules.treat_wound(company(), merc_uuid, _catalog_opts())
+	if ok:
+		_sync_roster_view()
+		save()
+	return ok
 
 
-func customize_merc_appearance(merc_uuid: String, field: String, value: String, persist: bool = true) -> bool:
-	if not field in ["uniform_palette", "helmet_variant", "gear_variant"]:
-		return false
-	if not IdentityRules.is_valid_field(field, value):
-		return false
-	for merc in roster:
-		if merc.merc_uuid != merc_uuid:
-			continue
-		merc.set(field, value)
-		IdentityRules.ensure_identity(merc)
-		if persist:
-			save()
-		return true
-	return false
+func treat_cost() -> int:
+	var rules := RecruitmentRules.rules_catalog()
+	var ledger: Dictionary = rules.get("ledger", {}) if typeof(rules.get("ledger", {})) == TYPE_DICTIONARY else {}
+	return mini(int(ledger.get("wound_treatment_cost", 15)), company_funds())
+
+
+func retire_merc(merc_uuid: String, as_legend: bool = false) -> Dictionary:
+	var opts := _catalog_opts()
+	opts["deployed"] = mission_started and deployed_merc_uuid == merc_uuid
+	opts["deployed_uuid"] = deployed_merc_uuid if mission_started else ""
+	opts["era_id"] = active_era_id()
+	opts["side"] = EraContext.default_side(active_era_id())
+	var result := CompanyRules.retire_merc(company(), merc_uuid, as_legend, opts)
+	if bool(result.get("ok", false)):
+		_sync_roster_view()
+		_ensure_selection_valid()
+		save()
+	return result
+
+
+func apply_field_mod(mod_id: String) -> bool:
+	var target_uuid := last_settled_merc_uuid
+	if target_uuid == "":
+		target_uuid = selected_merc_uuid
+	var ok := CompanyRules.apply_field_mod(company(), target_uuid, mod_id)
+	if ok:
+		_sync_roster_view()
+		save()
+	return ok
+
+
+func donate_to_fund(amount: int) -> bool:
+	var ok := CompanyRules.donate_to_fund(company(), amount, _catalog_opts())
+	if ok:
+		save()
+	return ok
+
+
+func buy_legacy_fixture(fixture_id: String) -> bool:
+	var ok := CompanyRules.buy_legacy_fixture(company(), fixture_id, _catalog_opts())
+	if ok:
+		save()
+	return ok
 
 
 func request_shell_tab(tab: String) -> void:
-	shell_tab_request = tab
+	var requested := tab.strip_edges().to_lower()
+	if requested == "section_roster":
+		shell_section_pane_request = "roster"
+	elif requested == "section_hiring":
+		shell_section_pane_request = "hiring"
+	elif requested == "section_hall":
+		shell_section_pane_request = "hall"
+	shell_tab_request = requested
 
 
 func consume_shell_tab_request(default_tab: String = "deploy") -> String:
 	var requested := shell_tab_request.strip_edges().to_lower()
 	shell_tab_request = ""
-	if requested in ["deploy", "mercenaries", "recruit", "contracts", "armory", "multiplayer"]:
+	var aliases := {
+		"section_roster": "section", "section_hiring": "section", "section_hall": "section",
+	}
+	if aliases.has(requested):
+		requested = str(aliases[requested])
+	if requested in ["deploy", "section", "lan"]:
 		return requested
 	return default_tab
 
 
+func request_section_pane(pane: String) -> void:
+	var requested := pane.strip_edges().to_lower()
+	if requested in ["roster", "hiring", "hall"]:
+		shell_section_pane_request = requested
+
+
+func consume_section_pane_request(default_pane: String = "roster") -> String:
+	var requested := shell_section_pane_request.strip_edges().to_lower()
+	shell_section_pane_request = ""
+	if requested in ["roster", "hiring", "hall"]:
+		return requested
+	return default_pane
+
+
 func _hydrate_from_profile() -> void:
 	_ensure_save_service()
-	if typeof(profile.get("profile")) != TYPE_DICTIONARY:
-		profile = save_service.default_profile() if save_service != null else default_profile_fallback()
-	roster.clear()
-	recruit_candidates.clear()
-	var p: Dictionary = profile["profile"]
-	if str(p.get("era_pref", "")) == "":
-		p["era_pref"] = EraContext.default_era_id()
-	var roster_data: Variant = p.get("roster", [])
-	if typeof(roster_data) == TYPE_ARRAY:
-		for item in roster_data:
-			if typeof(item) == TYPE_DICTIONARY:
-				var merc := MercenaryData.from_dict(item)
-				if merc != null and not merc.merc_uuid.is_empty():
-					roster.append(merc)
-	last_result = str(profile.get("last_result", ""))
-	last_result_cause = str(profile.get("last_result_cause", ""))
-	selected_merc_uuid = str(p.get("active_merc_uuid", ""))
-	if profile.has("starter_created"):
-		profile["starter_created"] = bool(profile.get("starter_created", false))
-	if not roster.is_empty():
-		profile["starter_created"] = true
-	_ensure_selection_valid()
-	var normalized: Dictionary = ProgressionRules.normalize_player_progress(
-		p.get("player_xp", null), p.get("player_level", null)
-	)
-	player_xp = int(normalized.get("player_xp", 0))
-	player_level = int(normalized.get("player_level", 1))
-	p["player_xp"] = player_xp
-	p["player_level"] = player_level
+	if typeof(profile) != TYPE_DICTIONARY or not CompanyRules.validate_company_profile(profile).is_empty():
+		profile = default_profile_fallback()
+	var company_map := company()
+	if typeof(company_map.get("ledger")) != TYPE_DICTIONARY:
+		company_map["ledger"] = {"funds": 120, "entries": []}
+	if typeof(profile.get("eras")) != TYPE_DICTIONARY:
+		profile["eras"] = {}
+	var era := active_era_id()
+	_ensure_era_bucket(era)
+	company_map["settings"] = AudioRules.normalize_settings(company_map.get("settings", {}))
+	company_map["onboarding"] = OnboardingRules.normalized_state(company_map.get("onboarding", {}))
+	active_contract = null
+	objectives.clear()
+	mission_started = false
+	mission_reward_claimed = false
+	last_result = ""
+	last_result_cause = ""
 	last_reward_summary = {}
-	var summary_raw: Variant = profile.get("last_reward_summary", {})
-	if typeof(summary_raw) == TYPE_DICTIONARY:
-		last_reward_summary = (summary_raw as Dictionary).duplicate(true)
-	mission_reward_claimed = bool(profile.get("mission_reward_claimed", false))
+	last_mission_plan = {}
+	deployed_merc_uuid = ""
+	last_settled_merc_uuid = ""
+	active_deploy_snapshot = {}
+	mission_hp = 100
+	mission_max_hp = 100
+	mission_dead = false
+	_sync_roster_view()
+	_ensure_selection_valid()
 
 
 func _sync_profile() -> void:
-	_ensure_save_service()
-	if typeof(profile.get("profile")) != TYPE_DICTIONARY:
-		profile = save_service.default_profile() if save_service != null else default_profile_fallback()
-	var p: Dictionary = profile["profile"]
-	p["version"] = SaveServiceScript.SCHEMA_VERSION
-	if str(p.get("era_pref", "")).strip_edges() == "":
-		p["era_pref"] = EraContext.default_era_id()
-	p["roster"] = []
-	for merc in roster:
-		p["roster"].append(merc.to_dict())
-	p["player_xp"] = player_xp
-	p["player_level"] = player_level
-	p["active_merc_uuid"] = selected_merc_uuid
-	profile["profile"] = p
-	profile["version"] = SaveServiceScript.SCHEMA_VERSION
-	profile["last_result"] = last_result
-	profile["last_result_cause"] = last_result_cause
-	profile["last_reward_summary"] = last_reward_summary.duplicate(true)
-	profile["mission_reward_claimed"] = mission_reward_claimed
-	if bool(profile.get("starter_created", false)):
-		profile["starter_created"] = true
-	if profile.has("onboarding"):
-		profile["onboarding"] = OnboardingRules.normalized_state(profile.get("onboarding", {}))
-
-
-func _apply_permadeath() -> void:
-	var survivors: Array[MercenaryData] = []
-	for merc in roster:
-		if merc.state == "dead":
-			continue
-		if merc.state == "extracted":
-			merc.state = "active"
-		survivors.append(merc)
-	roster = survivors
-	_ensure_selection_valid()
+	if typeof(profile) != TYPE_DICTIONARY:
+		profile = default_profile_fallback()
+	var company_map := company()
+	company_map["settings"] = AudioRules.normalize_settings(company_map.get("settings", {}))
+	company_map["onboarding"] = OnboardingRules.normalized_state(company_map.get("onboarding", {}))
+	profile["company"] = company_map
+	profile["version"] = 4
+	profile["schema"] = SAVE_SCHEMA
+	if str(profile.get("active_era_id", "")).strip_edges() == "":
+		profile["active_era_id"] = EraContext.default_era_id()
+	if typeof(profile.get("eras")) != TYPE_DICTIONARY or not (profile["eras"] as Dictionary).has(str(profile["active_era_id"])):
+		_ensure_era_bucket(str(profile["active_era_id"]))
 
 
 func _record_journal(event_type: String, data: Dictionary) -> void:
-	_ensure_save_service()
-	if save_service == null:
-		return
-	var entries: Array = save_service.load_journal_entries()
-	var entry := {
+	var company_map := company()
+	var journal: Variant = company_map.get("journal", {})
+	if typeof(journal) != TYPE_DICTIONARY:
+		journal = {"entries": []}
+	var entries: Array = (journal as Dictionary).get("entries", []) as Array
+	entries.append({
 		"event": event_type,
 		"timestamp_unix": int(Time.get_unix_time_from_system()),
 		"data": data,
-	}
-	entries.append(entry)
-	save_service.save_journal_entries(entries)
+	})
+	(journal as Dictionary)["entries"] = entries
+	company_map["journal"] = journal
 
 
 func onboarding_state() -> Dictionary:
-	return OnboardingRules.normalized_state(profile.get("onboarding", {}))
+	return OnboardingRules.normalized_state(company().get("onboarding", {}))
 
 
 func should_show_onboarding() -> bool:
-	return OnboardingRules.should_auto_show(profile.get("onboarding", {}))
+	return OnboardingRules.should_auto_show(company().get("onboarding", {}))
 
 
 func complete_onboarding(dont_show_again: bool, skipped: bool, last_step: int) -> Dictionary:
 	var next := OnboardingRules.record_close(
-		profile.get("onboarding", {}),
-		dont_show_again,
-		skipped,
-		last_step,
+		company().get("onboarding", {}), dont_show_again, skipped, last_step,
 		StoryCopy.ONBOARDING_STEPS.size()
 	)
-	profile["onboarding"] = next
+	company()["onboarding"] = next
+	_ensure_era_bucket(active_era_id())["onboarding_seen"] = true
 	save()
 	return next
 
 
 func record_onboarding_replay() -> Dictionary:
-	var next := OnboardingRules.record_replay(profile.get("onboarding", {}))
-	profile["onboarding"] = next
+	var next := OnboardingRules.record_replay(company().get("onboarding", {}))
+	company()["onboarding"] = next
 	save()
 	return next
 
 
 func reset_onboarding() -> Dictionary:
-	var next := OnboardingRules.reset_onboarding(profile.get("onboarding", {}))
-	profile["onboarding"] = next
+	var next := OnboardingRules.reset_onboarding(company().get("onboarding", {}))
+	company()["onboarding"] = next
 	save()
 	return next
 
 
 func new_profile(preserve_settings: bool = true) -> bool:
 	_ensure_save_service()
-	var keep_settings := _captured_settings(profile) if preserve_settings else {}
-	profile = save_service.default_profile() if save_service != null else default_profile_fallback()
-	if preserve_settings and not keep_settings.is_empty():
-		profile["settings"] = keep_settings
-	_hydrate_from_profile()
-	_reset_runtime_profile_state()
-	ensure_starter_roster()
+	var keep_settings := runtime_settings() if preserve_settings else {}
 	if save_service != null:
 		save_service.save_journal_entries([])
-	return save()
+	profile = save_service.default_profile() if save_service != null else default_profile_fallback()
+	if preserve_settings and not keep_settings.is_empty():
+		(profile["company"] as Dictionary)["settings"] = keep_settings
+	_hydrate_from_profile()
+	_reset_runtime_profile_state()
+	save()
+	return true
 
 
 func delete_profile(preserve_settings: bool = true) -> bool:
 	_ensure_save_service()
-	var keep_settings := _captured_settings(profile) if preserve_settings else {}
+	var keep_settings := runtime_settings() if preserve_settings else {}
 	if save_service != null:
 		save_service.delete_all()
 	profile = save_service.default_profile() if save_service != null else default_profile_fallback()
 	if preserve_settings and not keep_settings.is_empty():
-		profile["settings"] = keep_settings
+		(profile["company"] as Dictionary)["settings"] = keep_settings
 	_hydrate_from_profile()
 	_reset_runtime_profile_state()
-	ensure_starter_roster()
-	return save()
+	save()
+	return true
 
 
 func restore_latest_backup() -> Dictionary:
@@ -646,48 +1063,41 @@ func restore_latest_backup() -> Dictionary:
 		return {"ok": false, "message": "Save service unavailable.", "backup_path": ""}
 	var found: Dictionary = save_service.find_valid_backup()
 	if found.is_empty():
-		return {"ok": false, "message": "No valid local backup found.", "backup_path": ""}
+		return {"ok": false, "message": "No valid local v4 backup found.", "backup_path": ""}
 	var recovered: Variant = found.get("profile", {})
 	if typeof(recovered) != TYPE_DICTIONARY:
-		return {"ok": false, "message": "No valid local backup found.", "backup_path": ""}
+		return {"ok": false, "message": "No valid local v4 backup found.", "backup_path": ""}
 	var backup_path := str(found.get("path", ""))
 	profile = recovered
 	_hydrate_from_profile()
-	ensure_starter_roster()
-	var ok := save()
-	if ok:
-		return {"ok": true, "message": "Profile restored from latest valid local backup.", "backup_path": backup_path}
+	save()
+	if last_save_ok:
+		return {"ok": true, "message": "Company profile restored from latest valid local v4 backup.", "backup_path": backup_path}
 	return {"ok": false, "message": "Backup found but saving the restored profile failed.", "backup_path": backup_path}
 
 
-func _captured_settings(source_profile: Dictionary) -> Dictionary:
-	var settings: Variant = source_profile.get("settings", {})
-	if typeof(settings) == TYPE_DICTIONARY:
-		return (settings as Dictionary).duplicate(true)
-	return {}
-
-
 func _reset_runtime_profile_state() -> void:
-	roster.clear()
-	recruit_candidates.clear()
 	shell_tab_request = ""
+	shell_section_pane_request = ""
 	selected_merc_uuid = ""
-	player_xp = 0
-	player_level = 1
+	deployed_merc_uuid = ""
+	last_settled_merc_uuid = ""
 	last_result = ""
 	last_result_cause = ""
 	last_reward_summary = {}
+	last_mission_plan = {}
 	mission_reward_claimed = false
 	active_contract = null
 	objectives.clear()
 	mission_started = false
+	active_deploy_snapshot = {}
+	mission_hp = 100
+	mission_max_hp = 100
+	mission_dead = false
 
 
 func journal_summary(limit: int = 12) -> String:
-	_ensure_save_service()
-	if save_service == null:
-		return "Journal unavailable."
-	var entries: Array = save_service.load_journal_entries()
+	var entries := company_journal_entries()
 	if entries.is_empty():
 		return "No deployments recorded yet."
 	var max_lines := maxi(1, limit)
@@ -705,7 +1115,7 @@ func journal_summary(limit: int = 12) -> String:
 		var data: Variant = entry.get("data", {})
 		if typeof(data) == TYPE_DICTIONARY:
 			var data_dict: Dictionary = data
-			for key in ["result", "contract_id", "mission_id", "player_side", "roster_size"]:
+			for key in ["result", "contract_id", "mission_id", "player_side", "deployed_name", "ledger_delta"]:
 				if data_dict.has(key):
 					detail_parts.append("%s=%s" % [key, str(data_dict[key])])
 		var line := "%s  %s" % [stamp, event_name]
@@ -722,30 +1132,37 @@ func build_diagnostics_report() -> Dictionary:
 	var status: Dictionary = {}
 	if save_service != null:
 		status = save_service.save_status()
+	var company_map := company()
 	var roster_lines: Array = []
-	for merc in roster:
+	for raw in roster_dicts():
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var person: Dictionary = raw as Dictionary
+		var kit: Dictionary = person.get("kit", {}) if typeof(person.get("kit", {})) == TYPE_DICTIONARY else {}
+		var record: Dictionary = person.get("record", {}) if typeof(person.get("record", {})) == TYPE_DICTIONARY else {}
 		roster_lines.append({
-			"name": merc.display_name(),
-			"class_type": merc.class_type,
-			"rarity": merc.rarity,
-			"level": merc.level,
-			"xp": merc.xp,
-			"state": merc.state,
-			"origin": merc.origin,
-			"origin_era": merc.origin_era,
+			"uuid": str(person.get("uuid", "")),
+			"name": str(person.get("name", "")),
+			"nickname": str(person.get("nickname", "")),
+			"origin": str((person.get("origin", {}) as Dictionary).get("label", "")) if typeof(person.get("origin", {})) == TYPE_DICTIONARY else "",
+			"recruit_tier": str(person.get("recruit_tier", "")),
+			"pattern_id": str(kit.get("pattern_id", "")),
+			"kit_tier": str(kit.get("tier", "")),
+			"wounded": bool(person.get("wounded", false)),
+			"record_extracted": int(record.get("extracted", 0)),
+			"legend_tier": DeedsRules.legend_tier(person, RecruitmentRules.rules_catalog()),
 		})
-	var journal_entries: Array = []
-	if save_service != null:
-		journal_entries = save_service.load_journal_entries()
+	var journal_entries := company_journal_entries()
 	var recent_journal: Array = []
 	if journal_entries.size() > 5:
 		recent_journal = journal_entries.slice(journal_entries.size() - 5)
 	else:
 		recent_journal = journal_entries.duplicate(true)
-	var profile_id := ""
-	var profile_dict: Variant = profile.get("profile", {})
-	if typeof(profile_dict) == TYPE_DICTIONARY:
-		profile_id = str((profile_dict as Dictionary).get("id", ""))
+	var intake_state: Variant = company_map.get("intake", {})
+	var notice := notice_state()
+	var draft_count := 0
+	if typeof(intake_state) == TYPE_DICTIONARY:
+		draft_count = ((intake_state as Dictionary).get("candidates", []) as Array).size()
 	return {
 		"schema": "janus-diagnostics-v1",
 		"generated_at_unix": int(Time.get_unix_time_from_system()),
@@ -759,11 +1176,27 @@ func build_diagnostics_report() -> Dictionary:
 			"platform": OS.get_name(),
 		},
 		"profile": {
-			"id": profile_id,
-			"player_level": player_level,
-			"player_xp": player_xp,
-			"roster_count": roster.size(),
+			"id": str(company_map.get("id", "")),
+			"schema": str(profile.get("schema", SAVE_SCHEMA)),
+			"schema_version": int(profile.get("version", 4)),
+			"active_era_id": active_era_id(),
+			"seed": company_seed(),
+			"ledger_funds": company_funds(),
+			"cycle": company_cycle(),
+			"contracts_settled": int(company_map.get("contracts_settled", 0)),
+			"fees_earned": int(company_map.get("fees_earned", 0)),
+			"pension_total_paid": int(company_map.get("pension_total_paid", 0)),
+			"roster_count": roster_lines.size(),
 			"roster": roster_lines,
+			"draft_count": draft_count,
+			"notice_used": bool(notice.get("used", false)),
+			"notice_tier": notice.get("tier", null),
+			"hall_of_fame_count": hall_of_fame().size(),
+			"veterans_count": veterans().size(),
+			"memorial_count": memorial().size(),
+			"legacy_fixtures": legacy_fixtures().duplicate(),
+			"benevolent_fund": benevolent_fund_total(),
+			"patron_tier": patron_tier(),
 			"last_result": last_result,
 			"last_result_cause": last_result_cause,
 			"mission_started": mission_started,

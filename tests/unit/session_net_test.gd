@@ -51,17 +51,21 @@ func test_build_contract_data_defaults_when_no_active_contract() -> void:
 	assert_eq(str(data.get("player_side", "")), "british_commonwealth")
 	assert_eq(str(data.get("mission_id", "")), "")
 	assert_false(bool(data.get("is_hard", true)))
-	assert_eq(float(data.get("reward_multiplier", 0.0)), 1.0)
+	assert_eq(int(data.get("base_fee", 0)), 120)
+	assert_eq(int(data.get("optional_bonus", 0)), 30)
+	assert_false(data.has("reward_multiplier"), "legacy hidden multiplier must not travel in LAN contract data")
 
 
 func test_build_contract_data_uses_active_contract_when_ids_match() -> void:
 	var prev = GameState.active_contract
-	GameState.active_contract = ContractData.new("c_match", "ww1", true, 1.7, "ww1_stand_to", "german_empire")
+	GameState.active_contract = ContractData.new("c_match", "ww1", true, "ww1_stand_to", "german_empire")
 	var data: Dictionary = _net._build_contract_data("c_match")
 	assert_eq(str(data.get("id", "")), "c_match")
 	assert_eq(str(data.get("era", "")), "ww1")
 	assert_true(bool(data.get("is_hard", false)))
-	assert_eq(float(data.get("reward_multiplier", 0.0)), 1.7)
+	assert_eq(int(data.get("base_fee", 0)), 180)
+	assert_eq(int(data.get("optional_bonus", 0)), 30)
+	assert_false(data.has("reward_multiplier"))
 	assert_eq(str(data.get("mission_id", "")), "ww1_stand_to")
 	assert_eq(str(data.get("player_side", "")), "german_empire")
 	GameState.active_contract = prev
