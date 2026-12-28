@@ -33,13 +33,17 @@ anything beyond this list without adding code and passing tests.
   the era switch; manual listening QA pending) exist; see the WW1 audio section
   below.
 - **Consolidation on integration branch (2026-12-28, not merged to `main`,
-  Gate 1 not signed off):** the core/parity (with `ww1/feel-lab` and
-  integrated-bay snapshot `d877017`), audio runtime, animation library and
-  perf-gate streams are merged and verified on local branch
+  Gate 1 not fully signed off):** the core/parity (with `ww1/feel-lab` and
+  initial integrated-bay snapshot `d877017`), audio runtime, animation library,
+  perf-gate and final `lookdev/integrated-bay` (`bc52ad6`, merged `b6680a8`;
+  final character polish `40eaf3e`, restaged bay v2, `final_v2` renders/
+  diagnostics/sheets/bench) streams are merged and verified on local branch
   `ww1/main-integration`; see `docs/context/WW1_CONSOLIDATION_STATUS.md` for
-  merge SHAs, verification results and pending work (final hand/arm pass and
-  `final_v2` renders from `lookdev/integrated-bay`, Gate 1+ sign-off, and the
-  WW1 runtime/mission/UI/era pivot).
+  merge SHAs, verification results and pending work. Final_v2 visual direction
+  was reviewed and accepted by the agent acting on the user's delegated review
+  for progression, while external blind 3-reviewer/manual QA review, full
+  Gate 1 sign-off and Gates 2-5 remain pending, as do the WW1
+  runtime/mission/UI/era pivot.
 - **Canonical docs:** `docs/design/NEXT_ERA_CARRYOVER.md` (what carries
   forward: invariants, deterministic Python/GDScript rules/parity, host
   authority, local saves, roster/XP/contracts, UI shell, tests/release tooling;
@@ -68,7 +72,7 @@ anything beyond this list without adding code and passing tests.
   24-bone GLBs; MPFB WW1 blockout 57k tris/23 materials; AnimationTree ~20x
   cheaper than GDScript bone sampling; 52 generated 22 kHz WAVs analysed as
   synthetic).
-- **Gate 1 look-dev streams on branches (not merged to main, not signed off):**
+- **Gate 1 look-dev streams (merged to local integration branch, not merged to main; delegated visual direction accepted for progression, full Gate 1 sign-off pending):**
   `docs/lookdev/TERRAIN_TRENCH_LAB.md` (compiled 128 m terrain + overcast
   look-dev lab, plus terrain polish pass: single-chart projection/clay wall
   source/512 detail normal LUT/eroded craters/haze horizon/seam fixes),
@@ -83,19 +87,29 @@ anything beyond this list without adding code and passing tests.
   `WEAPONS_LAB.md` (SMLE, Gewehr 98, Mills No.5) and `INTEGRATED_BAY.md`
   (all four streams + polish branches merged in `lookdev/integrated_bay/`:
   terrain `8fa66e4`, kit `87d27bd`, characters `40eaf3e` incl `4f0e7cc`;
-  final integration merge `a9c4000`; restaged 100-instance bay with 3-course
-  sandbag platform, strongpoint pulled to ~24 m, 11 `debris_scatter_a/b`,
-  5 Mills, full-length crossed SMLE/G98; eye-mounted cheek/eye-weld aiming
-  stance with head_roll + `weapon_fit` v3 for all five soldiers and FP arms;
+  final integration merge `a9c4000`, merged into `ww1/main-integration` as
+  `bc52ad6`/`b6680a8`; restaged 100-instance bay with 3-course sandbag
+  platform, strongpoint pulled to ~24 m, 11 `debris_scatter_a/b`, 5 Mills,
+  full-length crossed SMLE/G98; eye-mounted shoulder/cheek-weld aiming stance
+  with head_roll + `weapon_fit` v3 thumb-up/palm-inward/trigger-pad grips for
+  all five soldiers and two-arm FP arms/sleeves with 2K hand/sleeve atlases;
   lab-only gear-weight / uniform bridge-face skinning workaround; 8 stations,
   25 hand/arm/FP diagnostics, contact sheets and 150-frame 1080p bench outside
-  the repo: 4.67-8.64 ms avg, video 660.6 MB / texture 586.0 MB, all LOD0).
-  Gate 1 blind review/sign-off, the Look-Dev Lab gate decision and Gates 1-5
-  implementation remain pending; no WW1 gameplay/map/UI/audio replacement is
-  implemented yet (the standalone WW1 audio runtime module below is not wired
-  into gameplay).
-- **Gate 3 Rifle Feel Lab foundation (isolated branch `ww1/feel-lab`, not
-  merged, not Gate 3 sign-off):** `docs/lookdev/RIFLE_FEEL_LAB.md` -
+  the repo: 4.67-8.64 ms avg, video 660.6 MB / texture 586.0 MB, all LOD0;
+  perf_probe `--compare` PASS on the merged v2 assets at clean commit
+  `b6680a8`). **Review status:** final_v2 renders/diagnostics/sheets were
+  reviewed by the agent acting on the user's delegated review and the visual
+  direction was accepted for progression (thumb-up/palm-inward trigger hand,
+  shoulder/cheek-aligned aim, natural two-arm FP sleeves/hands, skinning
+  stretch fix, coherent sandbags/wire/terrain/revetments); external blind
+  3-reviewer/manual QA review, upstream skinning fixes, authored animation/
+  AnimationTree timing, VRAM-compressed assets and full gameplay-scene
+  integration remain pending, so **Gate 1 is not fully signed off**. Gate 1
+  final sign-off, the Look-Dev Lab gate decision and Gates 2-5 implementation
+  remain pending; no WW1 gameplay/map/UI/audio replacement is implemented yet
+  (the standalone WW1 audio runtime module below is not wired into gameplay).
+- **Gate 3 Rifle Feel Lab foundation (merged to integration via
+  `ww1/core-gdscript-parity`, not Gate 3 sign-off):** `docs/lookdev/RIFLE_FEEL_LAB.md` -
   `game/src/rules/ww1_action_timeline.gd` pure deterministic heavy-sim
   timelines/events for SMLE No.1 MkIII and Gewehr 98 (ADS raise/lower 0.36/0.29 s,
   sprint gates, sprint-out-to-fire 0.40 s, 0.72 s bolt cycle, SMLE 2.45 s
@@ -320,6 +334,14 @@ anything beyond this list without adding code and passing tests.
   shared-machine captures (other agents' rendering/tests/inference) were
   discarded; structural baseline checks enforce the standard
   frame/render/VRAM/object/node budgets on the stored station records.
+  Final v2 merged assets (2K skin/FP hand/sleeve atlases, sculpted hands) were
+  cross-checked against that baseline on a clean tree at merge commit
+  `b6680a8`: `--compare` PASS at 1920x1080 High (avg 4.816-8.702 ms, p95
+  5.326-9.232 ms, draws 53-469 with `first_person_trench` 288 vs 284,
+  primitives -0.20% to +0.60%, video 660.6 MB / texture 586.0 MB / buffer 39.5 MB
+  from pre-v2 588.5 / 514.0 / 39.4 MB; all within avg +10% / p95 +15% /
+  draws+prims +10% tolerances). The baseline was not overwritten and
+  tolerances were not relaxed.
 - **F3 debug overlay:** reusable `game/src/ui/perf_overlay.gd` (`CanvasLayer`,
   hidden by default, F3 raw-key toggle, monospace compact panel, 4 Hz throttled
   label updates over a 120-sample ring, process disabled while hidden,
@@ -360,7 +382,9 @@ anything beyond this list without adding code and passing tests.
   Still pending/limitations: shared-machine ±10–20% noise, static look-dev-only
   baseline (all LOD0, no gameplay/particles/collision/streaming), no main/shadow
   draw-call split, uncompressed runtime GLTF textures, no CI GPU job, overlay
-  not attached to main game, Gate 1 blind review/gates 2–5 not passed.
+  not attached to main game; delegated final-v2 look-dev visual direction was
+  accepted for progression, but external Gate 1 blind/manual review and
+  gates 2-5 are not passed (Gate 1 not fully signed off).
 
 ## First-Person Rigged Viewmodel & Detailed PBR Weapon Overhaul (Implemented, 2026-12-27)
 

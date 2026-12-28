@@ -1,14 +1,27 @@
 # Gate 1 Integrated Bay — Terrain + Trench Kit + Characters + Weapons
 
 **Status:** Gate 1 look-dev integration **v2** on branch `lookdev/integrated-bay`
-(2026-12-28); **Gate 1 is NOT signed off**. This lab shows the polished trench
-kit, terrain, characters/hands/FP arms and weapons together in one Godot 4.8
-Forward+ scene. It is a look-dev lab, not a mission scene, not a full-game
-performance gate and not a replacement for blind review or Gate 2/3. No WW2
-content, tests, runtime UI or `project.godot` were modified.
+(`bc52ad6`, 2026-12-28), merged into local integration branch
+`ww1/main-integration` (`b6680a8`); **Gate 1 is NOT fully signed off**. This
+lab shows the polished trench kit, terrain, characters/hands/FP arms and
+weapons together in one Godot 4.8 Forward+ scene. It is a look-dev lab, not a
+mission scene, not a full-game performance gate and not a replacement for
+external blind review or Gate 2/3. No WW2 content, tests, runtime UI or
+`project.godot` were modified.
+
+**Review status:** final_v2 renders (1920x1080 + 1600x900), 25 diagnostics and
+contact sheets were reviewed by the agent acting on the user's delegated review
+for progression; the final look-dev visual direction was accepted for
+progression (thumb-up/palm-inward trigger hand with index on the trigger pad,
+shoulder/cheek-aligned aiming stances, natural two-arm FP sleeves/hands,
+skinning stretch artifacts gone, coherent sandbags/wire/terrain/revetments).
+External blind 3-reviewer/manual QA review remains pending, and full Gate 1
+sign-off is not claimed.
 
 **Branch:** `lookdev/integrated-bay` (worktree `.worktrees/lookdev-integration`,
-based on `main` @ `6a1ec96`). Not pushed or merged to `main`.
+based on `main` @ `6a1ec96`). Not pushed or merged to `main`; the final
+visual/hand pass is merged into local `ww1/main-integration` via merge commit
+`b6680a8` (not merged to `main`).
 
 ## 1. Merges and conflict resolution
 
@@ -22,6 +35,8 @@ based on `main` @ `6a1ec96`). Not pushed or merged to `main`.
 | hands v2a | `lookdev/characters-polish` `892d31a` + `4f0e7cc` | `fbc1863` | `weapon_fit` v2, sculpted hands/nails/2K skin, two-arm FP rig, FP diagnostics |
 | integration prep | `5fa3986`, `1b330d5` | — | expanded diagnostics, configurable FP overrides, diagnostic sheet layout |
 | hands/aim v2b (iteration 6) | `lookdev/characters-polish` `40eaf3e` | `a9c4000` | thumb-up/palm-inward aiming grip, eye-mounted cheek-weld stance, rolled FP cuffs/sleeves, FP presentation helpers |
+| final v2 docs/renders | `lookdev/integrated-bay` `bc52ad6` | - | restaged bay v2, final_v2 renders/diagnostics/sheets/bench documented |
+| integration merge | `lookdev/integrated-bay` `bc52ad6` | `b6680a8` | merged into local `ww1/main-integration`; perf-probe bench hook, `PerfOverlay` and `--overlay` preserved alongside final v2 staging/`weapon_fit`/FP helpers |
 
 Conflict resolution:
 
@@ -47,7 +62,17 @@ Conflict resolution:
   `fp_model_xf`, `fp_weapon_form`, `apply_fp_grips`).
 - Character assets/manifests/provenance came from `40eaf3e` unchanged; no
   generated `.import`/`.uid` or duplicate extracted textures are committed.
-- Audio branch was intentionally not merged.
+- Integration merge into `ww1/main-integration` (`b6680a8`): the only textual
+  conflict was `docs/context/CHANGE_MAP.md`, resolved by keeping the
+  perf-gate/rules/FEEL/animation rows and adopting the final v2
+  integrated-bay row. `lookdev/integrated_bay/integrated_bay_lab.gd` and
+  `soldier_poser.gd` auto-merged cleanly; the merged lab retains both the
+  perf-gate `PerfOverlay`/`--overlay` and bench metrics hooks and the final v2
+  eye-mount/`weapon_fit`/FP presentation/staging changes. Perf-probe
+  `--compare` passed on final v2 assets at clean merge commit `b6680a8`
+  without refreshing the earlier baseline.
+- The audio branch was not part of the lookdev branch; it was merged
+  separately into `ww1/main-integration`.
 
 ## 2. What is combined in the scene
 
@@ -307,12 +332,13 @@ streaming; all hero assets render LOD0.
    586.0 MB from 2K skin/FP atlases; all hero assets render LOD0 with no
    chunking/visibility policy; main-pass vs shadow draw split is unmeasured;
    no collision, traversal, gameplay, audio or controller integration.
-7. **Gate 1 is still not signed off.** Blind 1080p review/art-direction
-   sign-off, upstream skinning fixes, authored animation/AnimationTree
-   timing, hand detail cleanup, sandbag/dugout hero detail, VRAM-
-   compressed/imported assets with LOD/chunk policy and full gameplay-scene
-   integration remain required before Gate 1 sign-off; Gate 2/3 hero and
-   Rifle Feel Lab are still ahead.
+7. **Gate 1 is NOT fully signed off.** The agent acting on the user's
+   delegated review inspected final_v2 and accepted the look-dev visual
+   direction for progression, but external blind 3-reviewer/manual QA review,
+   upstream skinning fixes, authored animation/AnimationTree timing, hand
+   detail cleanup, sandbag/dugout hero detail, VRAM-compressed/imported assets
+   with LOD/chunk policy and full gameplay-scene integration remain required
+   before Gate 1 sign-off; Gate 2/3 hero and Rifle Feel Lab are still ahead.
 
 ## 7. Commands (regenerate / verify)
 

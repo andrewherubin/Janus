@@ -13,7 +13,17 @@ folds/dirt, diagnostic framing gate; iteration 4: physical weapon-fit grip
 solves for the SMLE / Gewehr 98, detailed LOD0 hands and two-arm first-person
 SMLE rig; iteration 3: grip presets, stronger faces, gear/helmet/boot detail,
 mud on upper body/helmets, 1K gear maps).
-**Gate 1 is NOT signed off and Gate 2 has NOT passed** - these are
+Final iteration 6 (`40eaf3e`) was merged via `lookdev/integrated-bay`
+`bc52ad6` into local `ww1/main-integration` (`b6680a8`). Final_v2
+integrated-bay renders (1920x1080 + 1600x900), hand/arm/FP diagnostics and
+contact sheets were reviewed by the agent acting on the user's delegated
+review, and the look-dev visual direction was accepted for progression
+(thumb-up/palm-inward trigger hand with index on the trigger pad,
+shoulder/cheek-aligned eye-line aiming stance, natural two-arm FP
+sleeves/hands, skinning stretch artifacts suppressed); external blind
+3-reviewer/manual QA feedback and full Gate 1 sign-off remain pending.
+
+**Gate 1 is NOT fully signed off and Gate 2 has NOT passed** - these are
 hero-prototype GLBs with a first LOD chain, dedicated FP arms and honest
 visual gaps below the Battlefield 1 / Verdun bar (see
 [Honest self-critique](#honest-self-critique-vs-battlefield-1--verdun-bar)).
@@ -1380,10 +1390,13 @@ and physical material separation, but it is **not yet at the reference bar**:
 
 ## Remaining Work (Gate 1 -> Gate 2)
 
-1. **Gate 1 look-dev review:** mount the polished GLBs in the actual 30 m
-   trench bay (re-rendered integrated stations are in
-   `lookdev-shots/characters/polish/integrated_v6/1920x1080/`), collect blind-review
-   feedback at 1080p (does it read as WW1 under overcast trench lighting?).
+1. **Gate 1 look-dev review:** the polished GLBs are mounted in the integrated
+   bay (final_v2 renders/diagnostics/sheets are outside the repo under
+   `Temp/opencode/lookdev-shots/integrated/final_v2/`), and the agent acting on
+   the user's delegated review inspected final_v2 and accepted the visual
+   direction for progression. External blind 3-reviewer/manual feedback at
+   1080p (does it read as WW1 under overcast trench lighting?) and full Gate 1
+   sign-off remain pending.
 2. **LOD/impostor/shadow proxy:** hand/weight-painted or decimation-verified
    LOD1/LOD2 (check face/finger/net collapse), dedicated 0.8-1.5k 1-material
    shadow proxy, and 2-plane/8-view impostor or 1.2-2.5k LOD3.

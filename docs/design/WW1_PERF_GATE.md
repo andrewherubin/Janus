@@ -1,10 +1,14 @@
 # WW1 Performance Gate, F3 Debug Overlay & Structural Budgets
 
 **Status:** Implemented and locally verified on the reference GTX 1070 Ti
-(2026-12-28, branch `ww1/perf-gate` based on `lookdev/integrated-bay` @
-`d877017`). This closes the tooling/guardrail package from the rendering spike
-(Phase 0) against the look-dev integrated bay; **it is not Gate 1 sign-off**, and
-the committed measurements are for the static look-dev lab only. Numeric
+(2026-12-28, merged into local `ww1/main-integration`; final v2
+`lookdev/integrated-bay` `bc52ad6` merged `b6680a8`). This closes the
+tooling/guardrail package from the rendering spike (Phase 0) against the
+look-dev integrated bay; **it is not Gate 1 sign-off**, and the committed
+measurements are for the static look-dev lab only. Final_v2 look-dev visual
+direction was reviewed and accepted by the agent acting on the user's
+delegated review for progression, while external blind 3-reviewer/manual QA
+review remains pending and full Gate 1 sign-off is not claimed. Numeric
 budgets remain canonical in
 [`docs/design/ww1_standards.json`](ww1_standards.json) and are validated by
 `tools/validate_standards.py`.
@@ -117,6 +121,27 @@ with identical draw calls and primitives. The shared machine also ran other
 agents' workloads during the day; contended captures were discarded in favour
 of this clean single run, and transient concurrent load can still cause
 false-positive compare failures (re-run when possible).
+
+### Final v2 integrated-bay cross-check (2026-12-28)
+
+After merging the final character/hand pass (`lookdev/integrated-bay`
+`bc52ad6` via merge `b6680a8`), the final v2 assets (2K skin maps, dedicated 2K
+FP hand/sleeve atlases, sculpted hands, eye-mounted aim stance and two-arm FP
+rig) were compared against the committed baseline on a clean tree at merge
+commit `b6680a8` (`repo_dirty: false`, GTX 1070 Ti, 1920x1080 High, 24 warm-up
++ 1.2 s settle, 150 frames). **Comparison PASS (exit 0) on all 8 stations**:
+avg **4.816-8.702 ms** (baseline 4.931-8.805 ms), p95 **5.326-9.232 ms**
+(baseline 5.200-9.556 ms), draws 53-469 (`first_person_trench` 288 vs baseline
+284, +1.41% within +10%), primitives -0.20% to +0.60%, e.g.
+`inside_trench_bay` avg 5.856 vs 5.737 ms (+2.07%) and `overview_bay`
+8.702 vs 8.805 ms (-1.17%).
+Constant memory rose to **video 660.6 MB / texture 586.0 MB / buffer 39.5 MB**
+from 588.5 / 514.0 / 39.4 MB (+12.3% video, +14.0% texture, from 2K
+skin/FP-atlas assets), still inside the standards budget (video <=1536 MB,
+textures <=700 MB, buffers <=200 MB). The baseline file was **not** refreshed
+and comparison tolerances were **not** relaxed, because the final v2 assets
+pass every tolerance; the committed baseline remains the earlier pre-v2
+clean capture at `38bfebb`.
 
 Default comparison tolerances (per baseline station, relative to baseline):
 
@@ -235,9 +260,11 @@ checks their consistency.
   workload starts mid-run; re-run or re-baseline when the machine is quiet, not
   a proof of sustained 60 fps under full battle peaks.
 - **Look-dev only:** the integrated bay is static (no gameplay, AI, animation,
-  particles, collision, streaming, rain/gas/artillery peaks). Gate 1 still needs
-  blind visual review, and later gates need mission stations and peak-event
-  stations.
+  particles, collision, streaming, rain/gas/artillery peaks). Final_v2
+  look-dev visual direction was reviewed and accepted by the agent acting on
+  the user's delegated review for progression, but **external blind
+  3-reviewer/manual QA review remains pending and Gate 1 is not fully signed
+  off**; later gates need mission stations and peak-event stations.
 - **Metrics limitations:** frame time is end-to-end present throughput between
   `frame_post_draw` signals, not GPU timestamp queries; Godot's draw/primitives
   monitors include shadow/transparent passes but do not expose a main-pass split;
