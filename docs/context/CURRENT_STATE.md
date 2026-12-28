@@ -32,6 +32,14 @@ anything beyond this list without adding code and passing tests.
   validator) and runtime module (`WW1AudioRuntime`, not wired into gameplay or
   the era switch; manual listening QA pending) exist; see the WW1 audio section
   below.
+- **Consolidation on integration branch (2026-12-28, not merged to `main`,
+  Gate 1 not signed off):** the core/parity (with `ww1/feel-lab` and
+  integrated-bay snapshot `d877017`), audio runtime, animation library and
+  perf-gate streams are merged and verified on local branch
+  `ww1/main-integration`; see `docs/context/WW1_CONSOLIDATION_STATUS.md` for
+  merge SHAs, verification results and pending work (final hand/arm pass and
+  `final_v2` renders from `lookdev/integrated-bay`, Gate 1+ sign-off, and the
+  WW1 runtime/mission/UI/era pivot).
 - **Canonical docs:** `docs/design/NEXT_ERA_CARRYOVER.md` (what carries
   forward: invariants, deterministic Python/GDScript rules/parity, host
   authority, local saves, roster/XP/contracts, UI shell, tests/release tooling;
