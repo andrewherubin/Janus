@@ -1,8 +1,13 @@
 # Unified Art Style - Grounded Realistic Janus
 
-> **Next-era note:** This document describes the current WW2 playtest build.
-> Binding WW1 next-era approach/quality/LOD standards live in
-> [`WW1_QUALITY_STANDARDS.md`](WW1_QUALITY_STANDARDS.md) and
+> **Next-era note (2026-12-28):** active `game/data/` catalogs/contracts/identity/
+> saves and the Boot/Command Post/Orders/Kit/results/loading/profile/settings/
+> onboarding UI are re-themed to the **WW1 Somme/Ancre 1916** pivot, using the
+> committed look-dev British/German soldiers, weapons and operations-table/
+> trench-map mood below. The playable 3D mission loop still launches the
+> temporary legacy WWII mission scene/world and legacy `game/assets/*` pool until
+> the WW1 trench runtime passes the gates; that legacy world does not meet the
+> binding standards in [`WW1_QUALITY_STANDARDS.md`](WW1_QUALITY_STANDARDS.md) and
 > [`NEXT_ERA_CARRYOVER.md`](NEXT_ERA_CARRYOVER.md).
 
 
@@ -125,37 +130,37 @@ Rules:
 
 ## Character Direction
 
-Implemented via the locally committed CC0 rigged era-character pool (see
-`docs/design/CHARACTER_ASSETS.md` for hashes, licenses and provenance):
+**Active UI era (2026-12-28):** Janus is a contracted specialist section pulled
+out of time to the WW1 Somme/Ancre front, September 1916. The active roster
+identity uses `ww1` only: British/Commonwealth and German origins with
+side-coherent Brodie/Brodie-netted + khaki/sand/field-brown or
+Stahlhelm/Stahlhelm-netted + feldgrau/slate/field-brown looks, WW1 role gear
+and `rifleman_1916`/`sniper_1916`/`signaller_1916`/`bomber_1916` variants.
+Showroom/character previews across Boot/Deploy/Section/Recruit/Lobby/Results/
+Kit runtime-load the committed look-dev assets under
+`game/assets/ww1/characters/{british,german}/` (53-bone rig, embedded PBR maps,
+LOD0 full / LOD1 compact), side driven by contract side or origin. Showrooms are
+**static and unarmed** with a relaxed arms-down pose (`UPDATE_ONCE` on change,
+disabled on hidden tabs); Kit opts into the side rifle (SMLE No.1 MkIII or
+Gewehr 98) held with fitted arm/finger poses from `grip_poses.json`. Primitive/
+modular fallbacks remain for missing assets. The legacy mission scene still
+uses the temporary WWII/1940s-style shared 24-bone GLB pool and first-person
+arm extraction described in `docs/design/CHARACTER_ASSETS.md`; that pool is
+retained only for the legacy scene/tests until WW1 runtime character
+integration replaces it.
 
-- Janus mercenaries are elite heroes pulled out of their own eras into an
-  interdimensional mercenary company. Each recruit has a deterministic
-  `origin_era` and portrait/model selection from that era's local pool; only
-  the `wwii`/1940s era is enabled right now and adding future eras is a
-  data/catalog extension, not a rewrite.
-- The enabled WWII pool uses five human period characters (`female_pilot`,
-  `mechanic`, `jungle_explorer`, `female_mechanic`, `fisherman`) on a shared
-  24-bone skeleton with 4K PBR maps. The human combat rigs `modern_soldier`
-  and `female_soldier` remain for enemy/officer and allied mission slots.
-  No cyborgs, sci-fi armor, or bare mannequin bases are part of the roster.
-- Showroom/character portraits are **static and unarmed**: the active
-  operative and roster cards stand still (held idle frame 0, no auto-spin by
-  default) and render no weapon; drag-to-rotate remains optional. Mission
-  actors animate with walk/run and hold their class weapons at the animated
-  right hand. First-person hands/arms use an arm-only skinned extraction of the
-  same selected mercenary GLB (shared skeleton/skin/PBR maps) IK-posed onto
-  per-weapon grips, with a palette/skin/glove shader; the view guns are
-  detailed gun-only PBR meshes in the same grounded muted material envelope.
-- Materials use authored PBR maps with subtle identity palette washes,
-  weather wetness gloss and restrained enemy/officer tints; legacy
-  modular/primitive fallbacks remain for missing assets.
-- Showroom lighting matches the overcast world target: soft neutral-warm key,
-  cool fill, warm and cool rims, filmic tonemap, SSAO, muted olive/slate
-  backdrop and pedestal with a subdued brass rim.
-- Actual Forward+ renders read as grounded, semi-realistic game-scale
-  characters (not PUBG/AAA photoreal yet). Only `walk`/`run` clips exist;
-  aim/shoot/death clips, full bone-oriented weapon sockets, full era outfit
-  swaps and corpse upgrades remain future work.
+- Legacy pool (temporary, legacy mission scene only): `female_pilot`,
+  `mechanic`, `jungle_explorer`, `female_mechanic`, `fisherman` (shared 24-bone
+  skeleton, 4K PBR maps) plus `modern_soldier`/`female_soldier` combat rigs;
+  no cyborgs, sci-fi armor or bare mannequins. Legacy showroom previews no
+  longer use this pool.
+- Mission actors in the legacy scene use walk/run clips and right-hand weapon
+  anchors; WW1 runtime actor animation, aim/shoot/death clips, full
+  socket-based weapon swapping and corpse upgrades remain pending.
+- Materials use authored PBR maps with subtle side/identity palette washes and
+  weather wetness; showroom lighting matches the overcast target (soft warm key,
+  cool fill, warm/cool rims, filmic tonemap, SSAO, muted olive/slate backdrop
+  and pedestal with subdued brass rim).
 - No era-specific symbols/text are baked into the shared landscape base;
   era/faction dressing stays a separate layer.
 
@@ -177,20 +182,30 @@ Implemented via the locally committed CC0 rigged era-character pool (see
 
 ---
 
-## Command-Post UI Atmosphere (2026-12-27)
+## Command-Post UI Atmosphere (WW1 Re-Theme 2026-12-28)
 
 - Menu/command/utility screens present the Janus Company as an atmospheric
-  operations table rather than a form dashboard: warm-offset `CommandBackdrop`
-  deep gradient with a faint Cotentin operations map (land/fields/contours/
-  river/roads/towns/landing arrows), drafting grid, warm lamp pools, paper
-  grain/scratches, compass and emblem watermarks, and a soft vignette.
+  **WW1 Ancre operations table** rather than a form dashboard: muted
+  khaki/feldgrau/mud/overcast palette, warm-offset `CommandBackdrop` deep
+  gradient with a faint Ancre/Juniper trench map (opposing front/support lines,
+  No Man's Land craters/wire, sunken road, ruins/landmarks), drafting grid, warm
+  lamp pools, paper grain/scratches, compass and emblem watermarks, and a soft
+  vignette. British side colour is muted khaki/brass; German side is
+  feldgrau/iron-grey.
 - Visual-first iconography uses procedural `CommandGlyph` line/silhouette
-  glyphs (tabs, classes, kits/headgear, objectives, status, rewards, map/radio,
-  onboarding) and `CommandEmblem`/logo plates. Photographic/generated assets are
-  not required; uniform palettes use color swatches, appearance options use
-  glyph buttons with tooltips/current-look summary, and stats use compact
-  meters/pips. Tactical map pins show labels only on selection/hover; the map
-  is the dominant element on Contracts.
+  glyphs (tabs, roles, WW1 kits/headgear incl. Brodie/Stahlhelm, objectives,
+  status, rewards, trench map/radio/dugout/ruin/pillbox/aid post, onboarding)
+  and the brass operations-compass `CommandEmblem`/logo plates. Photographic/
+  generated assets are not required; uniform palettes use color swatches,
+  appearance options use glyph buttons with tooltips/current-look summary, and
+  stats use compact meters/pips. The Orders `TacticalMap` is the dominant
+  element: a custom-drawn Ancre/Juniper trench sector with opposing front lines,
+  No Man's Land, landmarks, side-coloured British circular/German diamond pins
+  and labels only on selection/hover. Contracts show side chips/badges and
+  side-coloured pins/cards/legend.
+- Shows/showrooms use committed WW1 British/German soldier assets (static,
+  `UPDATE_ONCE`, unarmed by default; Kit holds the side rifle). Legacy mission
+  world visuals remain the temporary WWII scene and are not claimed as WW1 art.
 - Text hierarchy is deliberately sparse: one clear title per page/panel, short
   labels/values/cues, primary action wording and critical status/errors;
   selected-item details live in compact drawers (background/next-unlock in

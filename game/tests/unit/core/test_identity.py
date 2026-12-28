@@ -219,6 +219,21 @@ class TestSeedAndMigration:
         legacy = fill_identity_fields({"name": "Old Timer"}, "vanguard", 7)
         assert legacy["origin_era"] == "ww1"
 
+    def test_generated_identity_appearance_matches_origin_side(self):
+        for seed in range(40):
+            identity = generate_identity(random.Random(seed), "vanguard")
+            if identity.origin in {
+                "scottish_highlander", "glasgow_dockworker", "london_east_end",
+                "dublin_stoker", "kent_hop_picker", "welsh_collier",
+                "canadian_timber_camp", "australian_outback",
+                "newfoundland_fisherman", "south_african_prospector",
+            }:
+                assert identity.helmet_variant in {"brodie", "brodie_netted"}
+                assert identity.uniform_palette in {"khaki", "sand", "field_brown"}
+            else:
+                assert identity.helmet_variant in {"stahlhelm", "stahlhelm_netted"}
+                assert identity.uniform_palette in {"feldgrau", "slate", "field_brown"}
+
     def test_identity_data_file_mirrors_runtime_tables(self):
         import json
         from pathlib import Path

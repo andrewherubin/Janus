@@ -8,11 +8,11 @@ const OnboardingOverlayScript = preload("res://game/src/ui/onboarding_overlay.gd
 const TABS: Array[String] = ["deploy", "mercenaries", "recruit", "contracts", "armory", "multiplayer"]
 const TAB_LABELS: Dictionary = {
 	"deploy": "DEPLOY",
-	"mercenaries": "MERCENARIES",
+	"mercenaries": "SECTION",
 	"recruit": "RECRUIT",
-	"contracts": "CONTRACTS",
-	"armory": "ARMORY",
-	"multiplayer": "MULTIPLAYER",
+	"contracts": "ORDERS",
+	"armory": "KIT",
+	"multiplayer": "LAN",
 }
 const TAB_GLYPHS: Dictionary = {
 	"deploy": "deploy",
@@ -24,8 +24,8 @@ const TAB_GLYPHS: Dictionary = {
 }
 const FLOW_STEPS: Array[Dictionary] = [
 	{"id": "deploy", "label": "DEPLOY", "node": "FlowStep_Deploy"},
-	{"id": "contracts", "label": "CONTRACTS", "node": "FlowStep_Contracts"},
-	{"id": "armory", "label": "ARMORY", "node": "FlowStep_Armory"},
+	{"id": "contracts", "label": "ORDERS", "node": "FlowStep_Contracts"},
+	{"id": "armory", "label": "KIT", "node": "FlowStep_Armory"},
 ]
 const WEAPON_STAT_ROWS := [
 	["DMG", "damage_max", 70.0],
@@ -98,6 +98,7 @@ var _contract_detail_meta: Label = null
 var _contract_meta_row: HBoxContainer = null
 var _contract_risk_chip: PanelContainer = null
 var _contract_reward_chip: PanelContainer = null
+var _contract_side_chip: PanelContainer = null
 var _contract_era_chip: PanelContainer = null
 var _contract_objectives_box: HBoxContainer = null
 var _contract_enemy_label: Label = null
@@ -641,6 +642,18 @@ func _active_player_side() -> String:
 	return ContentService.DEFAULT_PLAYER_SIDE
 
 
+func _merc_preview_side(merc: MercenaryData) -> String:
+	if GameState.active_contract != null and (_active_tab == "armory" or _is_contract_locked()):
+		return _active_player_side()
+	if merc != null:
+		return IdentityRules.origin_side(str(merc.origin))
+	return ContentService.DEFAULT_PLAYER_SIDE
+
+
+func _role_chip_text(merc: MercenaryData) -> String:
+	return _content.role_label_for_class(merc.class_type).to_upper()
+
+
 func _mission_for_contract(contract: ContractData) -> Dictionary:
 	var side := contract.player_side if contract != null else _active_player_side()
 	return _content.get_mission_for_contract(contract.mission_id, contract.id, contract.era, side)
@@ -755,7 +768,7 @@ func _loadout_summary(merc: MercenaryData) -> String:
 	var equipped := _equipped_names(merc)
 	return "%s  ·  %s  ·  LV %d\nHP %d/%d  ·  %s  ·  KIT %d/%d: %s" % [
 		merc.display_name(),
-		IdentityRules.role_title(merc.class_type),
+		_content.role_label_for_class(merc.class_type),
 		merc.level,
 		merc.health,
 		merc.max_health,
@@ -1019,6 +1032,10 @@ func _refresh_deploy() -> void:
 			"",
 			320.0,
 			false,
+			false,
+			"",
+			"",
+			_merc_preview_side(active_merc),
 			false
 		)
 	else:
@@ -1037,7 +1054,9 @@ func _refresh_deploy() -> void:
 			false,
 			false,
 			"NO OPERATIVE",
-			""
+			"",
+			ContentService.DEFAULT_PLAYER_SIDE,
+			false
 		)
 
 	_refresh_deploy_squad_bays()
@@ -1135,7 +1154,7 @@ func refresh_deploy_controls() -> void:
 
 
 func _merc_role_label(merc: MercenaryData) -> String:
-	return IdentityRules.role_title(merc.class_type)
+	return _content.role_label_for_class(merc.class_type)
 
 
 func _on_deploy_row_pressed(index: int) -> void:
@@ -1295,6 +1314,10 @@ func _refresh_mercenaries() -> void:
 				"",
 				270.0,
 				false,
+				false,
+				"",
+				"",
+				_merc_preview_side(merc),
 				false
 			)
 		else:
@@ -1338,7 +1361,7 @@ func _refresh_merc_detail(merc: MercenaryData) -> void:
 	_merc_detail_name.text = merc.display_name()
 	_merc_detail_name.tooltip_text = merc.background
 	var accent := IdentityRules.class_accent(merc.class_type)
-	var class_chip := UITheme.make_chip(merc.class_type.to_upper(), accent)
+	var class_chip := UITheme.make_chip(_role_chip_text(merc), accent)
 	class_chip.name = "MercChipClass"
 	_merc_chips_box.add_child(class_chip)
 	var rarity_chip := UITheme.make_chip(merc.rarity.to_upper(), UITheme.rarity_color(merc.rarity))
@@ -1368,7 +1391,7 @@ func _refresh_merc_detail(merc: MercenaryData) -> void:
 		hp_row.name = "MercHpMeter"
 		_merc_stat_box.add_child(hp_row)
 
-	var weapon_name := str(_content.get_weapon_for_class(merc.class_type, _active_player_side()).get("name", "Class weapon"))
+	var weapon_name := str(_content.get_weapon_for_class(merc.class_type, _merc_preview_side(merc)).get("name", "Class weapon"))
 	var unlocked := ProgressionRules.get_unlocked_specializations(merc.class_type, merc.level)
 	var spec_names: Array[String] = []
 	for spec_id in unlocked:
@@ -1554,6 +1577,10 @@ func _refresh_recruit() -> void:
 				"",
 				260.0,
 				false,
+				false,
+				"",
+				"",
+				IdentityRules.origin_side(str(cand.origin)),
 				false
 			)
 		else:
@@ -1601,7 +1628,7 @@ func _refresh_recruit() -> void:
 	_recruit_detail_name.text = selected_cand.display_name()
 	_recruit_detail_name.tooltip_text = selected_cand.background
 	var accent := IdentityRules.class_accent(selected_cand.class_type)
-	var class_chip := UITheme.make_chip(selected_cand.class_type.to_upper(), accent)
+	var class_chip := UITheme.make_chip(_role_chip_text(selected_cand), accent)
 	class_chip.name = "RecruitChipClass"
 	_recruit_chips_box.add_child(class_chip)
 	var rarity_chip := UITheme.make_chip(selected_cand.rarity.to_upper(), UITheme.rarity_color(selected_cand.rarity))
@@ -1610,7 +1637,7 @@ func _refresh_recruit() -> void:
 	var era_chip := UITheme.make_chip(IdentityRules.origin_era_label(selected_cand.origin_era).to_upper(), UITheme.COLOR_BRASS_PALE)
 	era_chip.name = "RecruitChipEra"
 	_recruit_chips_box.add_child(era_chip)
-	var weapon := _content.get_weapon_for_class(selected_cand.class_type, _active_player_side())
+	var weapon := _content.get_weapon_for_class(selected_cand.class_type, IdentityRules.origin_side(str(selected_cand.origin)))
 	var weapon_name := str(weapon.get("name", "Class weapon"))
 	var weapon_id := str(weapon.get("id", ""))
 	var damage_min := str(weapon.get("damage_min", "?"))
@@ -1634,7 +1661,7 @@ func _refresh_recruit() -> void:
 		stat_row.name = "RecruitStat_%s" % stat_key
 		_recruit_stats_box.add_child(stat_row)
 	_recruit_detail_label.text = "ROLE  %s\nWEAPON  %s (%s)\nORIGIN  %s · %s\nLOOK  %s\nSIGNING FEE  NONE" % [
-		IdentityRules.role_title(selected_cand.class_type),
+		_content.role_label_for_class(selected_cand.class_type),
 		weapon_name,
 		weapon_id,
 		IdentityRules.origin_label(selected_cand.origin),
@@ -1745,13 +1772,18 @@ func _build_contracts_page(page: VBoxContainer) -> void:
 	legend.name = "MapLegend"
 	legend.add_theme_constant_override("separation", 5)
 	mv.add_child(legend)
-	legend.add_child(UITheme.make_status_dot(UITheme.COLOR_GOLD, 6.0))
-	legend.add_child(UITheme.make_label("OFFERED", UITheme.FONT_MICRO, UITheme.COLOR_MUTED, false))
+	legend.add_child(UITheme.make_status_dot(ContractRules.side_color_for("british_commonwealth"), 6.0))
+	legend.add_child(UITheme.make_label("BRITISH", UITheme.FONT_MICRO, UITheme.COLOR_MUTED, false))
 	var legend_gap := Control.new()
-	legend_gap.custom_minimum_size = Vector2(8.0, 0.0)
+	legend_gap.custom_minimum_size = Vector2(4.0, 0.0)
+	legend.add_child(legend_gap)
+	legend.add_child(UITheme.make_status_dot(ContractRules.side_color_for("german_empire"), 6.0))
+	legend.add_child(UITheme.make_label("GERMAN", UITheme.FONT_MICRO, UITheme.COLOR_MUTED, false))
+	legend_gap = Control.new()
+	legend_gap.custom_minimum_size = Vector2(4.0, 0.0)
 	legend.add_child(legend_gap)
 	legend.add_child(UITheme.make_status_dot(UITheme.COLOR_DIM, 5.0))
-	legend.add_child(UITheme.make_label("HISTORICAL", UITheme.FONT_MICRO, UITheme.COLOR_DIM, false))
+	legend.add_child(UITheme.make_label("SECTOR", UITheme.FONT_MICRO, UITheme.COLOR_DIM, false))
 	_contract_cards_box = HBoxContainer.new()
 	_contract_cards_box.name = "ContractCards"
 	_contract_cards_box.add_theme_constant_override("separation", 5)
@@ -1801,6 +1833,9 @@ func _build_contracts_page(page: VBoxContainer) -> void:
 	_contract_reward_chip = UITheme.make_chip("x?", UITheme.COLOR_GOLD)
 	_contract_reward_chip.name = "ContractRewardChip"
 	_contract_meta_row.add_child(_contract_reward_chip)
+	_contract_side_chip = UITheme.make_chip("BRITISH", ContractRules.side_color_for("british_commonwealth"))
+	_contract_side_chip.name = "ContractSideChip"
+	_contract_meta_row.add_child(_contract_side_chip)
 	_contract_era_chip = UITheme.make_chip("WW1", UITheme.COLOR_MUTED)
 	_contract_era_chip.name = "ContractEraChip"
 	_contract_meta_row.add_child(_contract_era_chip)
@@ -1918,8 +1953,9 @@ func _rebuild_contract_cards() -> void:
 		btn.clip_contents = true
 		btn.focus_mode = Control.FOCUS_ALL
 		btn.tooltip_text = "%s · %s" % [str(mission.get("name", "Contract")), ContractRules.side_label(c)]
-		btn.text = "%02d\n%s · %s" % [
+		btn.text = "%02d %s\n%s · %s" % [
 			i + 1,
+			ContractRules.side_short_label(c),
 			ContractRules.risk_label(c),
 			ContractRules.reward_label(c),
 		]
@@ -1945,7 +1981,7 @@ func _update_contract_map() -> void:
 		var c := _contracts[i]
 		var mission := _mission_for_contract(c)
 		var mission_id := _mission_id_for_contract(c, i)
-		var pin := StrategicMapRules.pin_for_mission(mission_id, mission)
+		var pin := StrategicMapRules.pin_for_mission(mission_id, mission, c.player_side)
 		pin["contract_index"] = i
 		pin["mission_id"] = mission_id
 		pin["selected"] = i == _selected_contract_index
@@ -1979,7 +2015,7 @@ func _update_contract_detail() -> void:
 	var c := _contracts[_selected_contract_index]
 	var mission := _mission_for_contract(c)
 	var mission_id := _mission_id_for_contract(c, _selected_contract_index)
-	var pin := StrategicMapRules.pin_for_mission(mission_id, mission)
+	var pin := StrategicMapRules.pin_for_mission(mission_id, mission, c.player_side)
 	var place := str(pin.get("label", str(mission.get("name", "Mission"))))
 	var landmark := str(pin.get("landmark", ""))
 	if landmark != "":
@@ -1987,16 +2023,17 @@ func _update_contract_detail() -> void:
 	var date_text := StrategicMapRules.historical_date()
 	var weather_text := StrategicMapRules.weather_label(str(mission.get("weather", "")))
 	var time_text := StrategicMapRules.time_label(str(mission.get("time_of_day", "")))
-	var side_text := ContractRules.side_label(c)
 	_contract_detail_title.text = str(mission.get("name", "Mission"))
 	_contract_detail_title.tooltip_text = _setting_for_contract(c, mission)
-	_contract_detail_meta.text = "%s\n%s · %s · %s\nSIDE  %s" % [place, date_text, weather_text, time_text, side_text]
+	_contract_detail_meta.text = "%s\n%s · %s · %s" % [place, date_text, weather_text, time_text]
 	_contract_placeholder.visible = false
 	_contract_detail_content.visible = true
 	UITheme.set_chip_text(_contract_risk_chip, ContractRules.risk_label(c))
 	UITheme.restyle_chip(_contract_risk_chip, UITheme.COLOR_DANGER if (not c.difficulty_hidden and c.is_hard) else (UITheme.COLOR_WARNING if c.difficulty_hidden else UITheme.COLOR_GOLD))
 	UITheme.set_chip_text(_contract_reward_chip, ContractRules.reward_label(c))
 	UITheme.restyle_chip(_contract_reward_chip, UITheme.COLOR_GOLD)
+	UITheme.set_chip_text(_contract_side_chip, ContractRules.side_short_label(c))
+	UITheme.restyle_chip(_contract_side_chip, ContractRules.side_color_for_contract(c))
 	UITheme.set_chip_text(_contract_era_chip, c.era.to_upper())
 	UITheme.restyle_chip(_contract_era_chip, UITheme.COLOR_MUTED)
 	_rebuild_contract_objectives(_mission_objective_kinds(mission))
@@ -2365,7 +2402,11 @@ func _refresh_armory() -> void:
 			"",
 			260.0,
 			false,
-			false
+			false,
+			"",
+			"",
+			_active_player_side(),
+			true
 		)
 	else:
 		_armory_bay.configure(
@@ -2383,7 +2424,9 @@ func _refresh_armory() -> void:
 			false,
 			false,
 			"NO OPERATIVE",
-			""
+			"",
+			_active_player_side(),
+			true
 		)
 	_armory_bay.set_page_active(_active_tab == "armory")
 	_armory_equip_btn.disabled = active_merc == null

@@ -12,7 +12,7 @@ const CHECK_TIMEOUT_MS := 60000
 const UPDATE_POLL_INTERVAL := 0.5
 const CHECK_POLL_INTERVAL := 0.25
 const RELAUNCH_DELAY_SEC := 1.2
-const TAG_GLYPHS: Array = ["flag", "clock", "skull", "shield"]
+const TAG_GLYPHS: Array = ["trench", "clock", "skull", "shield"]
 
 var _version_label: Label
 var _status_label: Label
@@ -50,7 +50,7 @@ func _ready() -> void:
 func _ensure_imported_models() -> void:
 	# Fresh installs and installs updated by an older updater may not have run
 	# Godot's import step after new OBJ/MTL assets arrived. Import them once.
-	var sentinel := "res://game/assets/models/rifle_m24.obj"
+	var sentinel := "res://game/assets/ww1/characters/british/british_rifleman_lod0.glb"
 	if ResourceLoader.exists(sentinel):
 		return
 	if not OS.has_feature("editor"):
@@ -125,7 +125,7 @@ func _build_ui() -> void:
 	brand_text.alignment = BoxContainer.ALIGNMENT_CENTER
 	brand_text.add_theme_constant_override("separation", 0)
 	brand_row.add_child(brand_text)
-	var eyebrow := UITheme.make_label("INTERDIMENSIONAL MERCENARY COMPANY", UITheme.FONT_MICRO, UITheme.COLOR_BRASS_PALE, false)
+	var eyebrow := UITheme.make_label(StoryCopy.COMPANY_KICKER, UITheme.FONT_MICRO, UITheme.COLOR_BRASS_PALE, false)
 	eyebrow.name = "BootEyebrow"
 	brand_text.add_child(eyebrow)
 	var title := UITheme.make_label("JANUS", 54, UITheme.COLOR_GOLD, false)
@@ -241,10 +241,12 @@ func _build_ui() -> void:
 	operative_stage.add_child(op_summary)
 	if active_merc != null:
 		boot_preview.visible = true
+		boot_preview.player_side = IdentityRules.origin_side(str(active_merc.origin))
 		boot_preview.set_merc(active_merc)
+		var content := ContentService.new()
 		op_summary.text = "%s\n%s · LV %d" % [
 			active_merc.display_name(),
-			IdentityRules.role_title(active_merc.class_type),
+			content.role_label_for_class(active_merc.class_type),
 			active_merc.level,
 		]
 	else:

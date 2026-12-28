@@ -211,7 +211,11 @@ func test_visual_glyph_swatch_and_meter_helpers() -> void:
 	assert_eq(glyph.glyph, "skull")
 	assert_in_delta(glyph.line_alpha, 0.7, 0.001)
 	glyph.free()
-	for glyph_name in ["rotate", "map", "medic", "ammo", "kit_medic", "kit_radio"]:
+	for glyph_name in [
+		"rotate", "map", "medic", "ammo", "kit_medic", "kit_radio", "brodie",
+		"brodie_netted", "stahlhelm", "stahlhelm_netted", "trench", "crater",
+		"pillbox", "ruin", "aid_post", "barbed_wire", "dugout",
+	]:
 		var g := UITheme.make_glyph(glyph_name, 18.0)
 		assert_eq(g.glyph, glyph_name)
 		g.free()
@@ -236,7 +240,13 @@ func test_visual_glyph_swatch_and_meter_helpers() -> void:
 	assert_eq(pips.get_node("Pip_0").custom_minimum_size, Vector2(6.0, 6.0))
 	pips.free()
 	assert_eq(UITheme.helmet_variant_glyph("netted"), "helmet_netted")
+	assert_eq(UITheme.helmet_variant_glyph("brodie"), "brodie")
+	assert_eq(UITheme.helmet_variant_glyph("brodie_netted"), "brodie_netted")
+	assert_eq(UITheme.helmet_variant_glyph("stahlhelm"), "stahlhelm")
+	assert_eq(UITheme.helmet_variant_glyph("stahlhelm_netted"), "stahlhelm_netted")
 	assert_eq(UITheme.gear_variant_glyph("medic_satchel"), "kit_medic")
+	assert_eq(UITheme.gear_variant_glyph("wire_cutters"), "kit_tools")
+	assert_eq(UITheme.gear_variant_glyph("field_telephone"), "kit_radio")
 
 
 func test_backdrop_layers_emblem_and_headless_safe_motion_helpers() -> void:
@@ -321,11 +331,11 @@ func test_theme_depth_variants_and_polish_helpers() -> void:
 	assert_eq(section_style.color, UITheme.COLOR_WARNING)
 	section.free()
 
-	var tile := UITheme.make_stat_tile("Origin", "Normandy", UITheme.COLOR_BRASS_PALE, 13, 80.0)
+	var tile := UITheme.make_stat_tile("Origin", "Ancre", UITheme.COLOR_BRASS_PALE, 13, 80.0)
 	assert_is_not_null(tile.get_meta("value_label"))
-	assert_eq((tile.get_meta("value_label") as Label).text, "Normandy")
-	UITheme.set_stat_tile(tile, "Ardennes", UITheme.COLOR_SUCCESS)
-	assert_eq((tile.get_meta("value_label") as Label).text, "Ardennes")
+	assert_eq((tile.get_meta("value_label") as Label).text, "Ancre")
+	UITheme.set_stat_tile(tile, "Somme", UITheme.COLOR_SUCCESS)
+	assert_eq((tile.get_meta("value_label") as Label).text, "Somme")
 	assert_eq(_panel_style(tile).border_color, Color(UITheme.COLOR_SUCCESS.r, UITheme.COLOR_SUCCESS.g, UITheme.COLOR_SUCCESS.b, 0.72))
 	UITheme.set_stat_tile(null, "ignored")
 	tile.free()
@@ -538,7 +548,7 @@ func test_lobby_status_chips_squad_slots_and_copyable_host_address() -> void:
 
 func test_results_outcome_banner_meta_chips_and_primary_action_swap() -> void:
 	GameState.last_result = "completed"
-	GameState.active_contract = ContractData.new("contract_0", "wwii", false, 1.0)
+	GameState.active_contract = ContractData.new("ww1_over_the_top", "ww1", false, 1.0, "ww1_over_the_top", "german_empire")
 	GameState.last_reward_summary = ProgressionRules.apply_mission_rewards(
 		GameState.roster, "completed", 1.0, false, GameState.player_xp
 	)
@@ -550,10 +560,13 @@ func test_results_outcome_banner_meta_chips_and_primary_action_swap() -> void:
 	var emblem := results.find_child("OutcomeEmblem", true, false) as CommandEmblem
 	assert_is_not_null(emblem)
 	assert_eq(emblem.emblem_color, UITheme.COLOR_SUCCESS)
-	assert_true(_chip_text(results.find_child("ContractMetaChip", true, false) as PanelContainer).contains("CONTRACT_0"))
+	assert_eq(_chip_text(results.find_child("ContractMetaChip", true, false) as PanelContainer), "WW1_OVER_THE_TOP")
 	assert_false(_chip_text(results.find_child("MissionMetaChip", true, false) as PanelContainer).is_empty())
-	assert_true(_chip_text(results.find_child("EraMetaChip", true, false) as PanelContainer).contains("WWII"))
+	assert_true(_chip_text(results.find_child("EraMetaChip", true, false) as PanelContainer).contains("WW1"))
 	assert_true(_chip_text(results.find_child("RiskMetaChip", true, false) as PanelContainer).contains("STANDARD"))
+	var result_side := results.find_child("ResultSideChip", true, false) as PanelContainer
+	assert_is_not_null(result_side)
+	assert_eq(_chip_text(result_side), "GERMAN")
 	assert_is_not_null(results.find_child("RewardsPanel", true, false))
 	assert_is_not_null(results.find_child("ProgressionPanel", true, false))
 	assert_is_not_null(results.find_child("UnlockPanel", true, false))
@@ -615,7 +628,7 @@ func test_request_focus_headless_safe_and_full_roster_fits_720p() -> void:
 	GameState.selected_merc_uuid = GameState.roster[0].merc_uuid
 	GameState.player_xp = 260
 	GameState.player_level = 3
-	GameState.active_contract = ContractData.new("contract_hard", "wwii", true, 1.2)
+	GameState.active_contract = ContractData.new("ww1_stand_to", "ww1", true, 1.2, "ww1_stand_to", "british_commonwealth")
 	GameState.last_result = "completed"
 	GameState.last_reward_summary = ProgressionRules.apply_mission_rewards(
 		GameState.roster, "completed", 1.2, true, GameState.player_xp

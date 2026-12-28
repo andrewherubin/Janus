@@ -1,50 +1,24 @@
 class_name CommandBackdrop
 extends Control
 
-## Atmospheric command-post operations table drawn procedurally: faint map
-## landmass with roads/river/contours, drafting grid, warm lamp pools, paper
-## grain, emblem/compass watermark, registration marks and a soft vignette.
-## Headless-safe; very low-rate lamp flicker is skipped in reduced motion.
+## Atmospheric WW1 operations-table backdrop drawn procedurally: faint Ancre
+## sector trench map (opposing lines, No Man's Land craters and wire, sunken
+## road, landmarks), drafting grid, warm lamp pools, paper grain, emblem and
+## compass watermarks, registration marks and a soft vignette. Headless-safe;
+## low-rate lamp flicker is skipped in reduced motion.
 
 const GRID_MINOR := 52.0
 const GRID_MAJOR := 208.0
 const GRAIN_COUNT := 170
 const MOTION_TICK := 0.16
 
-const COAST_POINTS: Array = [
-	Vector2(0.42, -0.02), Vector2(0.47, 0.10), Vector2(0.45, 0.22),
-	Vector2(0.38, 0.33), Vector2(0.35, 0.47), Vector2(0.33, 0.60),
-	Vector2(0.36, 0.72), Vector2(0.45, 0.86), Vector2(0.50, 1.03),
-	Vector2(1.03, 1.03), Vector2(1.03, 0.78), Vector2(0.94, 0.64),
-	Vector2(0.86, 0.52), Vector2(0.79, 0.38), Vector2(0.68, 0.26),
-	Vector2(0.63, 0.12), Vector2(0.58, -0.02),
-]
-const RIVER_POINTS: Array = [
-	Vector2(0.40, 0.62), Vector2(0.47, 0.58), Vector2(0.55, 0.61),
-	Vector2(0.64, 0.56), Vector2(0.74, 0.59), Vector2(0.84, 0.54),
-	Vector2(0.94, 0.57),
-]
-const ROAD_PATHS: Array = [
-	[Vector2(0.55, 0.35), Vector2(0.44, 0.50), Vector2(0.42, 0.66)],
-	[Vector2(0.55, 0.35), Vector2(0.68, 0.30), Vector2(0.82, 0.26)],
-	[Vector2(0.55, 0.35), Vector2(0.66, 0.48), Vector2(0.68, 0.68)],
-	[Vector2(0.44, 0.66), Vector2(0.58, 0.80), Vector2(0.76, 0.88)],
-	[Vector2(0.68, 0.68), Vector2(0.86, 0.72), Vector2(0.96, 0.78)],
-	[Vector2(0.44, 0.66), Vector2(0.36, 0.80), Vector2(0.44, 0.94)],
-]
 const FIELD_PATCHES: Array = [
-	[Vector2(0.48, 0.28), Vector2(0.60, 0.25), Vector2(0.64, 0.34), Vector2(0.52, 0.38)],
-	[Vector2(0.40, 0.42), Vector2(0.52, 0.40), Vector2(0.52, 0.50), Vector2(0.39, 0.52)],
-	[Vector2(0.56, 0.44), Vector2(0.71, 0.40), Vector2(0.73, 0.50), Vector2(0.58, 0.54)],
-	[Vector2(0.42, 0.68), Vector2(0.56, 0.64), Vector2(0.58, 0.74), Vector2(0.44, 0.78)],
-	[Vector2(0.64, 0.60), Vector2(0.82, 0.56), Vector2(0.84, 0.66), Vector2(0.66, 0.70)],
-	[Vector2(0.56, 0.82), Vector2(0.74, 0.78), Vector2(0.78, 0.88), Vector2(0.58, 0.92)],
-	[Vector2(0.80, 0.40), Vector2(0.93, 0.44), Vector2(0.94, 0.54), Vector2(0.82, 0.50)],
-]
-const TOWN_MARKS: Array = [
-	Vector2(0.55, 0.35), Vector2(0.44, 0.66), Vector2(0.68, 0.68),
-	Vector2(0.84, 0.54), Vector2(0.76, 0.88), Vector2(0.62, 0.24),
-	Vector2(0.38, 0.48), Vector2(0.90, 0.74),
+	[Vector2(0.08, 0.06), Vector2(0.30, 0.04), Vector2(0.33, 0.20), Vector2(0.10, 0.23)],
+	[Vector2(0.40, 0.08), Vector2(0.64, 0.06), Vector2(0.62, 0.22), Vector2(0.38, 0.20)],
+	[Vector2(0.72, 0.05), Vector2(0.96, 0.09), Vector2(0.93, 0.24), Vector2(0.70, 0.21)],
+	[Vector2(0.08, 0.77), Vector2(0.32, 0.74), Vector2(0.36, 0.94), Vector2(0.10, 0.97)],
+	[Vector2(0.44, 0.79), Vector2(0.68, 0.76), Vector2(0.70, 0.95), Vector2(0.42, 0.97)],
+	[Vector2(0.77, 0.80), Vector2(0.96, 0.78), Vector2(0.95, 0.95), Vector2(0.75, 0.97)],
 ]
 
 var _motion_tick := 0.0
@@ -86,7 +60,7 @@ func _draw() -> void:
 	var h := size.y
 	if w <= 0.0 or h <= 0.0:
 		return
-	_draw_map_table(w, h)
+	_draw_sector_table(w, h)
 	_draw_grid(w, h)
 	_draw_lighting(w, h)
 	_draw_grain(w, h)
@@ -101,66 +75,109 @@ func _pt(w: float, h: float, normalized: Vector2) -> Vector2:
 	return Vector2(normalized.x * w, normalized.y * h)
 
 
-func _draw_map_table(w: float, h: float) -> void:
-	var coast := PackedVector2Array()
-	for raw in COAST_POINTS:
-		coast.append(_pt(w, h, raw))
-	var shadow := PackedVector2Array()
-	for p in coast:
-		shadow.append(p + Vector2(10.0, 12.0))
-	draw_colored_polygon(shadow, Color(0.0, 0.0, 0.0, 0.24))
-	draw_colored_polygon(coast, Color(0.155, 0.175, 0.120, 0.30))
-	# Sea shelf shading along the coast.
-	var coast_closed := PackedVector2Array()
-	coast_closed.append_array(coast)
-	coast_closed.append(coast[0])
-	draw_polyline(coast_closed, Color(0.44, 0.58, 0.58, 0.10), 18.0, true)
-	draw_polyline(coast_closed, Color(0.44, 0.52, 0.36, 0.16), 6.0, true)
-	draw_polyline(coast_closed, Color(0.80, 0.68, 0.40, 0.22), 1.8, true)
+func _map_points(w: float, h: float, points: Array, scale_factor: float = 1.0) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for raw in points:
+		var p: Vector2 = raw
+		out.append(_pt(w, h, Vector2(0.12 + p.x * 0.84 * scale_factor, 0.06 + p.y * 0.88 * scale_factor)))
+	return out
 
-	# Field patches / bocage impression.
+
+func _draw_sector_table(w: float, h: float) -> void:
+	# Field patches and faint contour arcs across the Ancre sector.
 	for raw_patch in FIELD_PATCHES:
 		var patch := PackedVector2Array()
 		for raw_point in raw_patch:
-			patch.append(_pt(w, h, raw_point))
-		draw_colored_polygon(patch, Color(0.30, 0.34, 0.21, 0.07))
+			var p: Vector2 = raw_point
+			patch.append(_pt(w, h, Vector2(0.10 + p.x * 0.84, 0.06 + p.y * 0.88)))
+		draw_colored_polygon(patch, Color(0.30, 0.33, 0.21, 0.055))
 		var outline := PackedVector2Array()
 		outline.append_array(patch)
 		outline.append(patch[0])
-		draw_polyline(outline, Color(0.68, 0.66, 0.42, 0.10), 1.0, true)
+		draw_polyline(outline, Color(0.68, 0.64, 0.40, 0.075), 1.0, true)
+	for i in range(8):
+		var center := _pt(w, h, Vector2(0.18 + float(i % 4) * 0.21, 0.16 + float(i / 4) * 0.58))
+		var radius := minf(w, h) * (0.05 + float(i % 3) * 0.02)
+		draw_arc(center, radius, PI * 0.10, PI * 1.10, 18, Color(0.74, 0.68, 0.44, 0.075), 1.0, true)
+		draw_arc(center, radius * 1.55, PI * 0.20, PI * 1.0, 20, Color(0.74, 0.68, 0.44, 0.045), 1.0, true)
 
-	# Contour arcs across the interior.
-	for i in range(7):
-		var center := _pt(w, h, Vector2(0.40 + float(i % 3) * 0.17, 0.26 + float(i / 3) * 0.22))
-		var radius := minf(w, h) * (0.055 + float(i % 3) * 0.022)
-		draw_arc(center, radius, PI * 0.10, PI * 1.10, 18, Color(0.74, 0.68, 0.44, 0.10), 1.0, true)
-		draw_arc(center, radius * 1.55, PI * 0.20, PI * 1.0, 20, Color(0.74, 0.68, 0.44, 0.07), 1.0, true)
+	# No Man's Land shading band.
+	var nml_top := 0.06 + StrategicMapRules.NO_MANS_LAND_TOP_Y * 0.88
+	var nml_bottom := 0.06 + StrategicMapRules.NO_MANS_LAND_BOTTOM_Y * 0.88
+	draw_rect(
+		Rect2(w * 0.10, h * nml_top, w * 0.84, h * (nml_bottom - nml_top)),
+		Color(0.22, 0.21, 0.14, 0.075),
+		true
+	)
+	var hatch := Color(0.60, 0.52, 0.34, 0.045)
+	for i in range(18):
+		var hy := h * (nml_top + 0.015 + float(i) * (nml_bottom - nml_top - 0.02) / 18.0)
+		draw_line(Vector2(w * 0.12, hy), Vector2(w * 0.92, hy), hatch, 1.0)
 
-	var river := PackedVector2Array()
-	for raw in RIVER_POINTS:
-		river.append(_pt(w, h, raw))
-	draw_polyline(river, Color(0.30, 0.48, 0.52, 0.16), 5.0, true)
-	draw_polyline(river, Color(0.56, 0.72, 0.74, 0.18), 1.4, true)
+	# Sunken road.
+	var road := _map_points(w, h, StrategicMapRules.SUNKEN_ROAD)
+	if road.size() >= 2:
+		draw_polyline(road, Color(0.0, 0.0, 0.0, 0.10), 4.0, true)
+		draw_polyline(road, Color(0.68, 0.58, 0.36, 0.10), 1.6, true)
 
-	for raw_path in ROAD_PATHS:
-		var path := PackedVector2Array()
-		for raw_point in raw_path:
-			path.append(_pt(w, h, raw_point))
-		draw_polyline(path, Color(0.0, 0.0, 0.0, 0.10), 4.0, true)
-		draw_polyline(path, Color(0.78, 0.68, 0.44, 0.16), 1.6, true)
+	# Front lines and support trenches.
+	_draw_backdrop_line(w, h, StrategicMapRules.GERMAN_SUPPORT_LINE, Color(0.60, 0.66, 0.62, 0.10), 1.2, true)
+	_draw_backdrop_line(w, h, StrategicMapRules.BRITISH_SUPPORT_LINE, Color(0.82, 0.70, 0.42, 0.10), 1.2, true)
+	_draw_backdrop_line(w, h, StrategicMapRules.GERMAN_FRONT_LINE, Color(0.62, 0.70, 0.66, 0.20), 2.2, false)
+	_draw_backdrop_line(w, h, StrategicMapRules.BRITISH_FRONT_LINE, Color(0.86, 0.72, 0.40, 0.22), 2.2, false)
+	for raw_comm in StrategicMapRules.COMMUNICATION_TRENCHES:
+		_draw_backdrop_line(w, h, raw_comm as Array, Color(0.72, 0.66, 0.46, 0.10), 1.2, true)
+	for raw_wire in StrategicMapRules.WIRE_BELTS:
+		_draw_backdrop_line(w, h, raw_wire as Array, Color(0.74, 0.70, 0.52, 0.12), 1.0, true)
 
-	for raw_town in TOWN_MARKS:
-		var town := _pt(w, h, raw_town)
-		draw_circle(town, 4.5, Color(0.0, 0.0, 0.0, 0.22))
-		draw_circle(town, 2.4, Color(0.86, 0.74, 0.42, 0.24))
+	# Crater belt dots.
+	for raw_crater in StrategicMapRules.CRATER_MARKS:
+		var c: Vector2 = raw_crater
+		var pos := _pt(w, h, Vector2(0.12 + c.x * 0.84, 0.06 + c.y * 0.88))
+		draw_circle(pos, 2.2, Color(0.02, 0.03, 0.02, 0.18))
+		draw_arc(pos, 2.6, 0.0, TAU, 10, Color(0.64, 0.58, 0.40, 0.11), 1.0, true)
 
-	# Subtle landing arrows out in the sea.
-	for i in range(3):
-		var start := Vector2(w * (0.08 + float(i) * 0.045), h * (0.28 + float(i) * 0.16))
-		var end := start + Vector2(w * 0.085, h * 0.04)
-		draw_line(start, end, Color(0.86, 0.72, 0.42, 0.10), 1.4, true)
-		draw_line(end, end + Vector2(-w * 0.022, -h * 0.004), Color(0.86, 0.72, 0.42, 0.10), 1.4, true)
-		draw_line(end, end + Vector2(-w * 0.020, h * 0.014), Color(0.86, 0.72, 0.42, 0.10), 1.4, true)
+	# Sector landmarks as quiet marks.
+	for raw_landmark in StrategicMapRules.SECTOR_LANDMARKS:
+		var landmark: Dictionary = raw_landmark
+		var pos := _pt(w, h, Vector2(0.12 + float(landmark.get("x", 0.5)) * 0.84, 0.06 + float(landmark.get("y", 0.5)) * 0.88))
+		var tone := Color(0.82, 0.72, 0.44, 0.12)
+		match str(landmark.get("kind", "")):
+			"crater":
+				draw_set_transform(pos, 0.0, Vector2(1.5, 0.75))
+				draw_circle(Vector2.ZERO, 6.0, Color(0.12, 0.24, 0.28, 0.16))
+				draw_arc(Vector2.ZERO, 6.0, 0.0, TAU, 16, Color(0.48, 0.66, 0.70, 0.18), 1.0, true)
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			"pillbox":
+				draw_rect(Rect2(pos.x - 4.0, pos.y - 3.0, 8.0, 6.0), tone, true)
+			"ruin", "mill":
+				draw_rect(Rect2(pos.x - 5.0, pos.y - 1.0, 10.0, 4.0), Color(tone.r, tone.g, tone.b, 0.09), true)
+				draw_line(pos + Vector2(-5.0, -4.0), pos + Vector2(5.0, 2.0), tone, 1.0, true)
+			"aid_post":
+				draw_rect(Rect2(pos.x - 4.0, pos.y - 3.0, 8.0, 6.0), tone, true)
+				draw_line(pos + Vector2(0.0, -2.0), pos + Vector2(0.0, 2.0), Color(0.86, 0.36, 0.30, 0.26), 1.2, true)
+				draw_line(pos + Vector2(-2.0, 0.0), pos + Vector2(2.0, 0.0), Color(0.86, 0.36, 0.30, 0.26), 1.2, true)
+			_:
+				draw_circle(pos, 2.0, tone)
+
+
+func _draw_backdrop_line(w: float, h: float, points: Array, color: Color, width: float, dashed: bool) -> void:
+	var line := _map_points(w, h, points)
+	if line.size() < 2:
+		return
+	if not dashed:
+		draw_polyline(line, color, width, true)
+		return
+	for i in range(line.size() - 1):
+		var a := line[i]
+		var b := line[i + 1]
+		var length := a.distance_to(b)
+		var dir := (b - a) / maxf(length, 0.001)
+		var traveled := 0.0
+		while traveled < length:
+			var seg_end := minf(traveled + 8.0, length)
+			draw_line(a + dir * traveled, a + dir * seg_end, color, width, true)
+			traveled += 14.0
 
 
 func _draw_grid(w: float, h: float) -> void:
@@ -196,7 +213,7 @@ func _draw_lighting(w: float, h: float) -> void:
 	var flicker := _flicker if _motion_enabled else 1.0
 	_soft_pool(Vector2(w * 0.20, h * 0.04), minf(w, h) * 0.76, Color(0.96, 0.76, 0.40), 0.13 * flicker)
 	_soft_pool(Vector2(w * 0.82, h * 0.10), minf(w, h) * 0.56, Color(0.92, 0.70, 0.36), 0.085 * flicker)
-	# Cool window shaft raking down the left side.
+	# Cool overcast window shaft raking down the left side.
 	var shaft := PackedVector2Array([
 		Vector2(w * 0.02, 0.0), Vector2(w * 0.20, 0.0),
 		Vector2(w * 0.34, h), Vector2(w * 0.10, h),
@@ -226,7 +243,6 @@ func _draw_grain(w: float, h: float) -> void:
 		var alpha := 0.010 + 0.024 * _hash_unit(i, 47)
 		var color := Color(0.86, 0.82, 0.66, alpha) if light else Color(0.0, 0.0, 0.0, alpha * 1.5)
 		draw_circle(Vector2(px, py), 0.9 + _hash_unit(i, 71) * 1.4, color)
-	# A few paper fibers/scratches.
 	for i in range(14):
 		var sx := _hash_unit(i, 101) * w
 		var sy := _hash_unit(i, 131) * h
@@ -339,7 +355,6 @@ func _draw_vignette(w: float, h: float) -> void:
 		draw_rect(Rect2(0.0, h - 16.0, w, 16.0), Color(0.0, 0.0, 0.0, strength), true)
 		draw_rect(Rect2(0.0, 0.0, 16.0, h), Color(0.0, 0.0, 0.0, strength), true)
 		draw_rect(Rect2(w - 16.0, 0.0, 16.0, h), Color(0.0, 0.0, 0.0, strength), true)
-	# Soft corner darkening.
 	var corner := minf(w, h) * 0.20
 	for raw in [
 		[Vector2(0.0, 0.0), Vector2(corner, 0.0), Vector2(0.0, corner)],

@@ -40,11 +40,18 @@ def test_site_download_page_is_honest_about_early_build_state():
     assert "%APPDATA%\\Godot\\app_userdata\\Janus" in site
     assert "issues" in site.lower()
     assert "signed" not in site.lower() or "unsigned" in site.lower()
+    assert "WW1 active data/UI" in site
+    assert "legacy WWII mission scene" in site
+    assert "trench mission runtime" in site or "trench runtime" in site
+    assert "Pointe du Hoc" not in site
+    assert "Sainte-M" not in site
 
 
 def test_readme_has_no_stale_duplicate_claims_and_links_truth_docs():
     readme = _read("README.md")
-    assert readme.count("Playable content is the WWII mission set") == 1
+    assert readme.count("Active data/UI is the WW1 Somme/Ancre 1916 pivot") == 1
+    assert "legacy mission scene" in readme
+    assert "WW1 UI re-theme" in readme
     assert "3 contracts" not in readme
     assert "1 host + up to 6 clients" in readme
     assert "0.1.0-playtest.16" in readme

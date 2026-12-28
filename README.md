@@ -25,9 +25,9 @@ feature-complete V1. See [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md),
 | Area | Status |
 |---|---|
 | Pure-Python rules core (`core`, `content`, `platform_services`, `net`, `app`) | Implemented and tested |
-| Godot 4.8 client (Boot, tabbed command shell: Deploy/Mercenaries/Recruit/Contracts/Armory/Multiplayer, Lobby, Loading, Mission, Results, Settings, Profile; 3D mission gameplay, local saves, real ENet LAN session flow) | Playable early playtest; audio/onboarding/settings depth/advanced AI/equipment economy incomplete |
-| Content | 4 WWII missions across 4 large historically inspired POIs on one shared 2 km map (authored allied forward camps, distinct 7-entry local objective chains with varied objective kinds and optional side objectives), 5 weapons, 5 enemy/ally archetypes, 4 classes; ancient/medieval data is deferred/non-playable |
-| Imported/generated 3D models and PBR environment assets | Implemented (54 generated models + committed CC0 environment/character assets); primitive fallback remains if assets are missing |
+| Godot 4.8 client (WW1 re-themed Boot, tabbed command shell: Deploy/Section/Recruit/Orders/Kit/LAN, Lobby, Loading, Mission, Results, Settings, Profile; 3D mission gameplay, local saves, real ENet LAN session flow) | Playable early playtest with active WW1 data/UI and the temporary legacy mission scene; audio/onboarding/settings depth/advanced AI/equipment economy incomplete |
+| Content | Active WW1 Somme/Ancre 1916 data: shared `ancre_trois_tilleuls` map + `juniper_pocket` site, 10 weapons, 8 British/German enemy archetypes, 4 roles, 2 side-selectable orders (`ww1_over_the_top`, `ww1_stand_to`); the played 3D mission loop still starts the temporary legacy WWII mission scene/world (4 POIs, `legacy_ww2_*` catalogs) until the WW1 trench runtime lands |
+| Imported/generated 3D models and PBR environment assets | Implemented (WW1 look-dev British/German soldiers, weapons, trench kit/terrain under `game/assets/ww1/`; legacy 54 generated models + CC0 environment/character assets for the legacy mission scene); fallback remains if assets are missing |
 | Deterministic multiplayer session rules + harness (in-process) | Implemented and tested |
 | GDScript unit suite + real headless ENet smoke | Automated in CI |
 | Branch coverage gate (`game/src`, branch) | Enforced at >= 95% |
@@ -51,11 +51,17 @@ order and machine-readable budgets are:
 - [`docs/design/WW1_VERTICAL_SLICE.md`](docs/design/WW1_VERTICAL_SLICE.md)
 - [`docs/design/ww1_standards.json`](docs/design/ww1_standards.json)
 
-**WW1 implementation has not started**; the current build above remains the
-WW2 playtest prototype and does not meet the new visual/audio bar. Gate 0
-decisions and the Look-Dev Lab come first. Run
-`python tools/validate_standards.py` (also part of `dev.py verify`) to check
-the encoded standards.
+**WW1 pivot implementation is in progress:** Gate 0 decisions, Gate 1
+look-dev assets/labs, pure Python/GDScript rules/parity, the stand-alone audio
+runtime and animation library, performance tooling, active WW1 catalogs,
+side-selectable contracts, WW1 identity, save schema v3 hard reset and the
+active WW1 UI re-theme (trench map, side badges/markers, WW1 soldier/weapon
+previews, operations-table backdrop) are implemented and tested. External
+Gate 1 blind/manual review and sign-off, the WW1 trench mission scene/world
+runtime and character runtime integration remain pending; the playable
+mission loop still launches the temporary legacy WWII mission scene/world and
+does not meet the new visual/audio bar. Run `python tools/validate_standards.py`
+(also part of `dev.py verify`) to check the encoded standards.
 
 ## Install (Windows, early playtest)
 
@@ -77,15 +83,18 @@ Current early-build notes:
   camera/collision profile and slows movement; headroom blocks standing under low
   ceilings. Traversal uses actual-distance stride motion with subtle bounded
   accel/strafe/turn/crouch weight and ADS-attenuated sway (no random camera shake).
-- Playable content is the WWII mission set (4 contracts/missions across 4 large historically inspired POIs on one shared 2 km x 2 km battlefield, each with an authored allied forward camp/safe staging radius, a distinct 7-entry local objective chain with varied interactions and an optional side objective, weather presets and optional final-position defense bonus); ancient/medieval data exists but has no playable missions yet.
+- Active data/UI is the WW1 Somme/Ancre 1916 pivot: British/German sides, 10-weapon roster, 4 roles, shared Ancre/Trois Tilleuls map/Juniper Pocket sector and two side-selectable orders, with save schema v3 hard-resetting older profiles. The playable 3D mission loop still launches the temporary legacy mission scene/world (legacy WWII 2 km map/POIs and `legacy_ww2_*` catalogs) until the WW1 trench mission runtime lands.
 - Co-op is real ENet LAN play (host/join/lock-in/start in Lobby; 1 host + up to 6 clients). Matchmaking,
   reconnect, and full-gameplay replication are not implemented yet; automated
   headless ENet smoke passes, while a manual 2-PC LAN check is still pending.
-- Character/weapon animation, UI polish (the atmospheric operations-table
-  Command Post/platforms/contracts map/loading/results/settings/profile are
-  implemented, GDScript-tested with visible text-density budgets, and probed
-  at 1280x720/1600x900; manual 1080p visual/focus/contrast/accessibility QA is
-  still pending), and environment polish are still in progress.
+- Character/weapon animation, and environment runtime integration for the WW1
+  trench scene remain pending. The atmosphere-first WW1 UI re-theme is
+  implemented and GDScript-tested with visible text-density budgets, including
+  a custom-drawn Ancre/Juniper trench map, side badges/colours/markers,
+  operations-table backdrop, WW1 Brodie/Stahlhelm soldier previews (unarmed
+  showroom; side rifle in Kit) built from committed `game/assets/ww1/` assets,
+  and Forward+ 1600x900/1920x1080 probes captured outside the repo; manual
+  1080p visual/focus/contrast/accessibility QA is still pending.
   A locally generated synthetic audio pass (52 WAVs: per-weapon/enemy fire,
   reloads, impacts, whiz-by, footsteps/jump/land, UI/cues, ambient beds and
   muted music layers), pooled 2D/3D audio manager, radio subtitles toggle and
@@ -106,26 +115,28 @@ Current early-build notes:
   host-authoritative validation; full player-side incoming armor/downed
   threshold parity remains incomplete.
   Equipment/inventory/economy is not implemented.
-- The Boot Play button opens the atmospheric **Command Post** (operations-table
-  backdrop, procedural brass glyphs, compact header/tabs/visual flow stepper;
-  one title per panel and short cues/detail drawers instead of helper
-  paragraphs): **DEPLOY** (large active mercenary platform, class-colored
-  roster cards, 6 compact LAN squad bays; lock in mercenary) -> **MERCENARIES**
-  (3 platform bays, selected operative drawer with XP/HP meters and visual
-  uniform swatches + headgear/class-kit glyph presets; early-build look-presets
-  note) -> **RECRUIT** (3 candidate platforms, visual weapon stat bars,
-  selected candidate file, sign 1, roster cap 3, free refresh, no signing fee)
-  -> **CONTRACTS** (dominant custom-drawn Cotentin tactical map with 4
-  historical WWII pins, labels only on selected/hovered pins, compact pin tabs,
-  selected mission brief with risk/reward chips, objectives, enemy forces and
-  active merc lock, refresh) -> **ARMORY** (platform, EQUIP/CLEAR class weapon,
-  visual appearance options, compact readiness rows, locked contract panel) ->
-  **LOCK IN & DEPLOY** -> loading screen (centered emblem/mission/progress;
-  headless fast path; failure retry/return to command) -> mission. The
-  **MULTIPLAYER** tab/lobby stays minimal until connected (host/join fields and
-  LAN hero; once connected reveals squad slots, active merc, contract and
-  lock/start through loading); the standalone `lobby.tscn` screen remains
-  reachable from Boot/Results.
+- The Boot Play button opens the atmospheric WW1 **Command Post**
+  (Ancre operations-table trench-map backdrop, procedural brass glyphs,
+  compact header/tabs/visual flow stepper; one title per panel and short
+  cues/detail drawers instead of helper paragraphs): **DEPLOY** (large active
+  operative platform, class-coloured roster cards, 6 compact LAN squad bays;
+  lock in mercenary) -> **SECTION** (3 platform bays, selected operative drawer
+  with XP/HP meters and visual uniform swatches + Brodie/Stahlhelm/class-kit
+  glyph presets) -> **RECRUIT** (3 candidate platforms, visual weapon stat
+  bars, selected candidate file, sign 1, roster cap 3, free refresh, no signing
+  fee) -> **ORDERS** (dominant custom-drawn Ancre/Juniper trench-sector map
+  with opposing British/German front lines, No Man's Land craters/wire,
+  sector landmarks, side-coloured pin markers and British/German side
+  badges/chips; labels only on selected/hovered pins; selected order brief
+  with risk/reward/side chips, objectives, enemy forces and active merc lock;
+  refresh) -> **KIT** (platform with the side rifle held, EQUIP/CLEAR class
+  weapon, visual appearance options, compact readiness rows, locked order
+  panel) -> **LOCK IN & DEPLOY** -> loading screen (centered side-coloured
+  emblem/mission/progress; headless fast path; failure retry/return to
+  command) -> mission. The **LAN** tab/lobby stays minimal until connected
+  (host/join fields and LAN hero; once connected reveals squad slots, active
+  operative, contract and lock/start through loading); the standalone
+  `lobby.tscn` screen remains reachable from Boot/Results.
 - First-run onboarding is a glyph-led, skippable Field Manual overlay
   (replayable from Boot, Command Post and the mission pause menu) plus
   in-mission contextual hints. Profile / Saves & Diagnostics (Boot/Command
@@ -133,9 +144,10 @@ Current early-build notes:
   restore, recent journal and local-only diagnostics export; Results leads with
   the outcome banner and squad manifest cards plus concise cause/consequence,
   objectives, losses, rewards and player progression.
-- Narrative voice consistently frames Janus as an interdimensional mercenary
-  company pulling elite operators from their eras, currently contracted into
-  occupied WWII Normandy; era pools currently expose WWII only.
+- Narrative voice frames Janus Company as a contracted specialist section
+  pulling operators out of their eras to the Somme/Ancre trenches, September
+  1916; active era pools expose `ww1` only and old v2 profiles are hard-reset
+  into fresh v3 local profiles on load.
 - Saves/logs are local (`user://` / `%APPDATA%\Godot\app_userdata\Janus`);
   backups are kept beside `save.json`; no accounts, cloud, or telemetry.
   `python tools/playtest_check.py save --save-dir <path> [--backup-out <dir>] [--recover]`
@@ -191,11 +203,12 @@ game/src/net/               Python host-authoritative session state model + Godo
 game/src/app/               Python screen flow model + Godot game state/content/save services
 game/src/rules/             GDScript rules/data classes for the Godot runtime
 game/src/ui/                Godot scenes/scripts: Boot, tabbed command shell (hub.tscn: Deploy/Mercenaries/Recruit/Contracts/Armory/Multiplayer), platform bays, tactical contracts map, loading transition, Lobby, Mission, Results, Settings, Profile
-game/assets/models/         Generated OBJ + MTL 3D models (54 models)
+game/assets/models/         Generated OBJ + MTL 3D models (54 models, legacy mission scene)
 game/assets/environment/    Committed CC0 PBR environment textures/models + manifest
-game/assets/characters/     Committed CC0 rigged character GLBs + licenses/manifests
+game/assets/characters/     Committed CC0 rigged character GLBs (temporary legacy mission pool)
+game/assets/ww1/            Committed WW1 British/German soldiers, weapons, trench kit, terrain, audio, animation library
 game/assets/textures/       Generated PBR texture maps
-game/data/                  Validated JSON content (eras, weapons, enemies, maps, missions)
+game/data/                  Validated JSON content (active WW1 catalogs + legacy_ww2_* temporary scene catalogs)
 game/tests/                 Python unit/integration/parity tests + deterministic harness
 tests/                      GDScript test runner, framework, and unit suite
 tools/                      Dev CLI, content validator, guardrails, asset generators, release builder, QA helper, installer source

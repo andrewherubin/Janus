@@ -6,9 +6,15 @@
 [`context/CURRENT_STATE.md`](context/CURRENT_STATE.md) for the source-of-truth
 implemented status.
 
-Janus is a local-only, co-op WWII mercenary extraction shooter built with
-Godot 4.8 (Forward+). Saves, logs, and diagnostics stay on your PC; there are
-no accounts, cloud storage, or telemetry.
+Janus is a local-only, co-op mercenary extraction shooter built with Godot 4.8
+(Forward+). Active catalogs, contracts, identity, save schema v3 and the menu/
+Command Post UI are currently the **WW1 Somme/Ancre September 1916** pivot
+(British/German sides, shared Ancre/Juniper sector map, trench map/orders, WW1
+soldier/weapon previews); the playable 3D mission loop still launches the
+temporary legacy WWII mission scene/world until the WW1 trench runtime lands.
+Older v2 local profiles are hard-reset into a fresh v3 profile on first load.
+Saves, logs, and diagnostics stay on your PC; there are no accounts, cloud
+storage, or telemetry.
 
 ## Install and Update (Windows)
 

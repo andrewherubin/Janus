@@ -38,6 +38,7 @@ var _status_label: Label = null
 var _mission_label: Label = null
 var _meta_label: Label = null
 var _contract_chip: PanelContainer = null
+var _emblem: CommandEmblem = null
 var _loading_panel: PanelContainer = null
 var _failure_panel: PanelContainer = null
 var _failure_label: Label = null
@@ -54,12 +55,20 @@ static func planned_resource_paths() -> Array[String]:
 	var paths: Array[String] = [LoadingRules.MISSION_SCENE]
 	paths.append_array(LoadingRules.SHADER_PATHS)
 	paths.append_array(LoadingRules.AUDIO_PATHS)
+	for path in WW1CharacterLibrary.preview_asset_paths():
+		if not paths.has(path):
+			paths.append(path)
+	# The legacy mission scene still loads its temporary character pool.
 	for asset_id in CharacterAssetLibrary.era_pool("ww1"):
 		if CharacterAssetLibrary.has_asset(asset_id):
-			paths.append(CharacterAssetLibrary.scene_path(asset_id))
+			var legacy_path := CharacterAssetLibrary.scene_path(asset_id)
+			if not paths.has(legacy_path):
+				paths.append(legacy_path)
 	for enemy_asset in ["modern_soldier", "female_soldier"]:
 		if CharacterAssetLibrary.has_asset(enemy_asset):
-			paths.append(CharacterAssetLibrary.scene_path(enemy_asset))
+			var enemy_path := CharacterAssetLibrary.scene_path(enemy_asset)
+			if not paths.has(enemy_path):
+				paths.append(enemy_path)
 	return paths
 
 
@@ -134,10 +143,10 @@ func _build_ui() -> void:
 	stack.custom_minimum_size = Vector2(620.0, 0.0)
 	stack.add_theme_constant_override("separation", 7)
 	center.add_child(stack)
-	var emblem := UITheme.make_emblem(88.0, UITheme.COLOR_BRASS_PALE, 0.88)
-	emblem.name = "LoadingEmblem"
-	emblem.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	stack.add_child(emblem)
+	_emblem = UITheme.make_emblem(88.0, UITheme.COLOR_BRASS_PALE, 0.88)
+	_emblem.name = "LoadingEmblem"
+	_emblem.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	stack.add_child(_emblem)
 	var kicker := UITheme.make_label("DEPLOYING", UITheme.FONT_MICRO, UITheme.COLOR_BRASS_PALE, false)
 	kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(kicker)
@@ -227,6 +236,8 @@ func _sync_mission_text() -> void:
 		if _contract_chip != null:
 			UITheme.set_chip_text(_contract_chip, "NO CONTRACT")
 			UITheme.restyle_chip(_contract_chip, UITheme.COLOR_MUTED)
+		if _emblem != null:
+			_emblem.set_emblem_color(UITheme.COLOR_BRASS_PALE, 0.88)
 		return
 	var mission := _content.get_mission_for_contract(
 		contract.mission_id, contract.id, contract.era, contract.player_side
@@ -234,10 +245,12 @@ func _sync_mission_text() -> void:
 	var mission_name := str(mission.get("name", "Somme Deployment"))
 	_mission_label.text = mission_name
 	if _meta_label != null:
-		_meta_label.text = str(mission.get("setting", ""))
+		_meta_label.text = "%s · %s" % [str(mission.get("setting", "")), ContractRules.side_short_label(contract)]
 	if _contract_chip != null:
 		UITheme.set_chip_text(_contract_chip, "%s · %s" % [str(contract.id).to_upper(), str(contract.era).to_upper()])
-		UITheme.restyle_chip(_contract_chip, UITheme.COLOR_GOLD)
+		UITheme.restyle_chip(_contract_chip, ContractRules.side_color_for_contract(contract))
+	if _emblem != null:
+		_emblem.set_emblem_color(ContractRules.side_color_for_contract(contract), 0.92)
 
 
 func _begin_loading() -> void:
@@ -309,6 +322,11 @@ func _start_content_and_requests() -> void:
 
 
 func _request_resource(path: String) -> void:
+	if path.begins_with("res://game/assets/ww1/") and path.ends_with(".glb"):
+		# WW1 UI/showroom GLBs load on demand through runtime GLTFDocument, so
+		# the loading transition must not depend on gitignored .import state.
+		_skipped_units += 1
+		return
 	if not ResourceLoader.exists(path):
 		if path == target_scene:
 			_show_failure("Mission scene is unavailable: %s" % path)

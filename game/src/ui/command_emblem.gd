@@ -1,7 +1,8 @@
 class_name CommandEmblem
 extends Control
 
-## Procedural brass compass/insignia motif for branding and section accents.
+## Procedural brass operations-compass/insignia motif for WW1 branding and
+## section accents (trench-map drafting feel, no external assets).
 
 var emblem_color: Color = Color(0.90, 0.78, 0.45, 1.0)
 var line_alpha: float = 0.9
@@ -37,11 +38,16 @@ func _draw() -> void:
 	draw_circle(center, radius, Color(emblem_color.r, emblem_color.g, emblem_color.b, 0.10 * line_alpha))
 	draw_arc(center, radius, 0.0, TAU, 64, main, 1.6)
 	draw_arc(center, radius * 0.82, 0.0, TAU, 48, faint, 1.0)
+	draw_arc(center, radius * 0.64, 0.0, TAU, 40, faint, 0.9)
 	for i in range(16):
 		var angle := float(i) * TAU / 16.0
 		var outer := center + Vector2(cos(angle), sin(angle)) * radius
 		var inner := center + Vector2(cos(angle), sin(angle)) * radius * (0.70 if i % 4 == 0 else 0.78)
 		draw_line(inner, outer, faint, 1.0)
+		if i % 2 == 0:
+			var tick_a := center + Vector2(cos(angle), sin(angle)) * radius * 0.82
+			var tick_b := center + Vector2(cos(angle), sin(angle)) * radius * 0.64
+			draw_line(tick_a, tick_b, Color(emblem_color.r, emblem_color.g, emblem_color.b, line_alpha * 0.24), 0.8)
 	for i in range(4):
 		var angle := float(i) * TAU / 4.0
 		var tip := center + Vector2(cos(angle), sin(angle)) * radius * 0.92

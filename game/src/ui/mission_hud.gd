@@ -94,7 +94,7 @@ const BANNER_FADE_TIME := 0.8
 const MAX_TEAMMATE_ROWS := 6
 const KEY_GLYPH := "E"
 
-# Muted WWII HUD palette aligned with the shared UITheme command-post tokens.
+# Muted WW1 HUD palette aligned with the shared UITheme command-post tokens.
 const COLOR_BONE := Color(0.90, 0.89, 0.82, 0.95)
 const COLOR_MUTED := Color(0.68, 0.70, 0.62, 0.84)
 const COLOR_DIM := Color(0.50, 0.52, 0.47, 0.72)

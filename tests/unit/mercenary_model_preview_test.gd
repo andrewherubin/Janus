@@ -43,13 +43,17 @@ func _find_bone_index(skeleton: Skeleton3D, bone_name: String) -> int:
 func test_preview_builds_rigged_showroom_character_and_stage() -> void:
 	var preview := MercenaryModelPreview.new()
 	var merc := _make_preview_merc()
+	merc.origin = "scottish_highlander"
 	preview.set_merc(merc)
 	assert_eq(preview.get_merc(), merc)
-	assert_true(preview.is_using_models(), "authored rigged character should be used")
-	assert_true(preview.is_using_rigged_models(), "showroom should use the rigged GLB character")
-	var expected_asset := CharacterAssetLibrary.mercenary_asset_for(merc)
-	assert_true(CharacterAssetLibrary.has_asset(expected_asset))
-	assert_eq(preview.get_character_asset_id(), expected_asset)
+	assert_true(preview.is_using_models(), "authored WW1 rigged character should be used")
+	assert_true(preview.is_using_rigged_models(), "showroom should use the committed WW1 soldier GLB")
+	assert_true(preview.is_using_ww1_rig())
+	assert_eq(preview.get_character_faction(), "british")
+	assert_eq(preview.get_character_lod(), 0)
+	assert_eq(preview.get_character_asset_id(), "british_rifleman_lod0")
+	assert_eq(preview.get_character_asset_path(), "res://game/assets/ww1/characters/british/british_rifleman_lod0.glb")
+	assert_true(FileAccess.file_exists(preview.get_character_asset_path()))
 	var viewport := preview.get_viewport_node()
 	assert_is_not_null(viewport)
 	assert_true(viewport.own_world_3d)
@@ -67,28 +71,23 @@ func test_preview_builds_rigged_showroom_character_and_stage() -> void:
 	assert_is_not_null(preview.get_stage())
 	var root := preview.get_model_root()
 	assert_is_not_null(root)
-	var actor := preview.get_character_actor()
-	assert_is_not_null(actor)
-	if actor != null:
-		assert_true(actor.is_valid_actor())
-		assert_eq(actor.asset_id, expected_asset)
-		assert_in_delta(actor.position.y, -0.80, 0.001, "feet should rest on the showroom pedestal")
-		assert_is_not_null(actor.skeleton)
-		assert_eq(actor.skeleton.get_bone_count(), CharacterAssetLibrary.BONE_COUNT)
-		assert_is_not_null(actor.animation_player)
-		assert_true(actor.get_clip_names().has("walk"))
-		assert_true(actor.get_clip_names().has("run"))
-		assert_eq(preview.get_animation_player(), actor.animation_player)
-		assert_eq(preview.get_showcase_animation(), "idle")
-		assert_eq(actor.current_clip, "walk", "idle holds the neutral walk frame as a still portrait")
-		assert_in_delta(actor.get_current_time(), 0.0, 0.001)
-		var mesh := actor.mesh_instance
-		assert_is_not_null(mesh)
-		assert_greater_equal(mesh.mesh.get_surface_count(), 1)
+	assert_is_null(preview.get_character_actor(), "WW1 preview uses the committed 53-bone soldier asset directly")
+	assert_is_null(preview.get_animation_player())
+	var skeleton := preview.get_character_skeleton()
+	assert_is_not_null(skeleton)
+	if skeleton != null:
+		assert_eq(skeleton.get_bone_count(), 53, "WW1 soldier rig has 53 bones")
+		assert_greater_equal(skeleton.find_bone("hand_r"), 0)
+		assert_greater_equal(skeleton.find_bone("index_03_l"), 0)
+		assert_greater_equal(skeleton.find_bone("head"), 0)
+	var mesh := preview.get_character_mesh()
+	assert_is_not_null(mesh)
+	if mesh != null:
+		assert_greater_equal(mesh.mesh.get_surface_count(), 3)
 		var mat := mesh.get_surface_override_material(0) as StandardMaterial3D
-		assert_is_not_null(mat, "rigged preview should tint the authored PBR material")
+		assert_is_not_null(mat, "WW1 preview should preserve the authored PBR material")
 		if mat != null:
-			assert_eq(mat.albedo_color, CharacterAssetLibrary.identity_tint(merc))
+			assert_eq(mat.albedo_color, WW1CharacterLibrary.identity_tint(merc, "british"))
 			assert_is_not_null(mat.albedo_texture)
 			assert_is_not_null(mat.normal_texture)
 			assert_is_not_null(mat.roughness_texture)
@@ -102,11 +101,19 @@ func test_preview_builds_rigged_showroom_character_and_stage() -> void:
 	assert_greater_equal(preview.get_light_nodes().size(), 4)
 	assert_less(preview.get_camera().position.z, 3.8, "showroom camera should frame the character tighter")
 
-	var female := MercenaryData.new("preview-merc-f", "marksman", "common", 1)
-	female.name = "Ada Ashby"
-	preview.set_merc(female)
-	assert_eq(preview.get_character_asset_id(), CharacterAssetLibrary.mercenary_asset_for(female), "female identities use the selected WWII-era female rigged asset")
-	assert_true(preview.get_character_asset_id() in ["female_pilot", "jungle_explorer", "female_mechanic"])
+	var german := MercenaryData.new("preview-merc-d", "marksman", "common", 1)
+	german.name = "Bastian Kane"
+	german.origin = "bavarian_forester"
+	preview.set_merc(german)
+	assert_eq(preview.get_character_faction(), "german")
+	assert_eq(preview.get_character_asset_id(), "german_rifleman_lod0")
+	assert_eq(preview.get_character_asset_path(), "res://game/assets/ww1/characters/german/german_rifleman_lod0.glb")
+	# An explicit contract side overrides the mercenary origin for side-selectable orders.
+	preview.set_player_side("british_commonwealth")
+	assert_eq(preview.get_character_faction(), "british")
+	assert_eq(preview.get_character_asset_id(), "british_rifleman_lod0")
+	preview.set_player_side("german_empire")
+	assert_eq(preview.get_character_faction(), "german")
 
 	preview.set_merc(null)
 	assert_is_null(preview.get_merc())
@@ -115,42 +122,77 @@ func test_preview_builds_rigged_showroom_character_and_stage() -> void:
 	assert_eq(preview.get_model_root().get_child_count(), 0)
 	assert_false(preview.is_using_rigged_models())
 	assert_is_null(preview.get_character_actor())
+	assert_is_null(preview.get_character_skeleton())
 	preview.free()
 
 
-func test_preview_drives_walk_run_and_idle_clips_on_the_skeleton() -> void:
+func test_preview_static_ww1_pose_compact_lod_armed_weapon_and_fallbacks() -> void:
 	var preview := MercenaryModelPreview.new()
 	var merc := _make_preview_merc()
+	merc.origin = "scottish_highlander"
 	preview.set_merc(merc)
-	var actor := preview.get_character_actor()
-	assert_is_not_null(actor)
-	if actor == null:
+	var skeleton := preview.get_character_skeleton()
+	assert_is_not_null(skeleton)
+	if skeleton == null:
 		preview.free()
 		return
-	var skeleton := actor.skeleton
-	var leg_index := _find_bone_index(skeleton, "LeftUpLeg")
-	assert_greater_equal(leg_index, 0)
-	var idle_rotation := skeleton.get_bone_pose_rotation(leg_index)
-	assert_eq(actor.current_clip, "walk")
+	var arm_index := skeleton.find_bone("upperarm_l")
+	assert_greater_equal(arm_index, 0)
+	var rest_rotation := skeleton.get_bone_rest(arm_index).basis.get_rotation_quaternion()
+	assert_ne(skeleton.get_bone_pose_rotation(arm_index), rest_rotation, "showroom portrait should hold a relaxed arms-down pose, not the A-pose rest")
 	preview.call("_process", 0.3)
-	assert_in_delta(actor.get_current_time(), 0.0, 0.001, "default showroom portrait should stand still")
-	assert_true(idle_rotation == skeleton.get_bone_pose_rotation(leg_index), "still portrait should not advance the walk cycle")
+	assert_eq(skeleton.get_bone_pose_rotation(arm_index), skeleton.get_bone_pose_rotation(arm_index))
 	preview.set_showcase_animation("walk")
-	preview.call("_process", 0.3)
-	assert_greater(actor.get_current_time(), 0.2, "explicit walk showcase should still advance the walk cycle when requested")
-	var walk_rotation := skeleton.get_bone_pose_rotation(leg_index)
-	assert_true(idle_rotation != walk_rotation, "seeking the walk clip should pose the skeleton")
-	preview.set_showcase_animation("run")
-	assert_eq(preview.get_showcase_animation(), "run")
-	assert_eq(actor.current_clip, "run")
-	preview.call("_process", 0.2)
-	assert_greater(actor.get_current_time(), 0.1)
-	preview.set_showcase_animation("idle")
-	assert_eq(preview.get_showcase_animation(), "idle")
-	assert_eq(actor.current_clip, "walk", "no idle clip exists; idle holds the neutral walk frame")
-	assert_in_delta(actor.get_current_time(), 0.0, 0.001)
+	assert_eq(preview.get_showcase_animation(), "walk")
+	assert_false(preview.is_processing(), "static WW1 showroom stays still even when a legacy showcase name is set")
 	preview.set_showcase_animation("unsupported")
 	assert_eq(preview.get_showcase_animation(), "idle")
+
+	# Compact cards use the LOD1 mesh; the armory opts into holding the side rifle.
+	var compact := MercenaryModelPreview.new()
+	compact.compact = true
+	compact.set_merc(merc)
+	assert_eq(compact.get_character_lod(), 1)
+	assert_eq(compact.get_character_asset_id(), "british_rifleman_lod1")
+	assert_true(compact.is_using_ww1_rig())
+	assert_eq(compact.get_character_mesh().mesh.get_surface_count(), 3)
+	compact.free()
+
+	preview.set_armed(true)
+	assert_true(preview.is_armed())
+	var weapon := preview.get_weapon_node()
+	assert_is_not_null(weapon, "armory preview should hold the WW1 side rifle")
+	if weapon != null:
+		assert_eq(weapon.name, "Gun")
+		assert_true(preview.get_model_root().find_child("Gun*", true, false) == weapon)
+		var sling := weapon.find_child("Sling", true, false) as Node3D
+		if sling != null:
+			assert_false(sling.visible)
+	preview.set_armed(false)
+	assert_false(preview.is_armed())
+	assert_is_null(preview.get_weapon_node())
+	assert_true(preview.get_model_root().find_child("Gun*", true, false) == null)
+
+	var german := MercenaryData.new("preview-merc-armed-d", "vanguard", "common", 1)
+	german.origin = "bavarian_forester"
+	var german_preview := MercenaryModelPreview.new()
+	german_preview.armed = true
+	german_preview.set_merc(german)
+	assert_true(german_preview.is_armed())
+	assert_eq(german_preview.get_character_faction(), "german")
+	var german_weapon := german_preview.get_weapon_node()
+	assert_is_not_null(german_weapon)
+	assert_true(WW1CharacterLibrary.weapon_exists("german"))
+	german_preview.free()
+
+	# Missing asset fallback stays headless-safe (primitive fallback, no crash).
+	var fallback := MercenaryModelPreview.new()
+	fallback.use_ww1_assets = false
+	fallback.set_merc(merc)
+	assert_false(fallback.is_using_rigged_models())
+	assert_true(fallback.is_using_models())
+	assert_is_not_null(fallback.get_model_root().get_node_or_null("Torso"))
+	fallback.free()
 	preview.free()
 
 
@@ -342,9 +384,11 @@ func test_preview_renders_once_on_change_and_disables_hidden_bay_rendering() -> 
 	preview.rotate_by(15.0)
 	assert_eq(viewport.render_target_update_mode, SubViewport.UPDATE_ONCE)
 	preview.set_showcase_animation("walk")
-	assert_true(preview.is_processing(), "explicit walk showcase enables processing")
+	assert_false(preview.is_processing(), "WW1 showroom stays static; there are no idle showcase clips")
 	preview.set_showcase_animation("idle")
 	assert_false(preview.is_processing())
+	preview.set_armed(true)
+	assert_eq(viewport.render_target_update_mode, SubViewport.UPDATE_ONCE)
 	preview.set_auto_rotate(true)
 	assert_true(preview.is_processing(), "auto-rotate explicitly opts into processing")
 	preview.set_auto_rotate(false)

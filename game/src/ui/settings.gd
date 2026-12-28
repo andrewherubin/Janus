@@ -137,7 +137,7 @@ func _build_ui() -> void:
 		["look", "MOUSE", "Look"],
 		["shoot", "LMB", "Shoot"],
 		["reload", "R", "Reload"],
-		["interact", "E (HOLD)", "Interact / Capture / Revive / Extract"],
+		["interact", "E (HOLD)", "Interact / Secure / Revive / Extract"],
 		["pause", "ESC", "Pause / Menu"],
 	]
 	for binding in bindings:
@@ -305,7 +305,7 @@ func _build_ui() -> void:
 	_reduced_motion = _compact_check("Reduced motion", "ReducedMotionToggle", "Soften fades and camera sway")
 	_reduced_motion.toggled.connect(_on_generic_toggle.bind("Reduced motion"))
 	display_grid.add_child(_reduced_motion)
-	_subtitles = _compact_check("Subtitles", "SubtitlesToggle", "Radio subtitles")
+	_subtitles = _compact_check("Subtitles", "SubtitlesToggle", "Field telephone subtitles")
 	_subtitles.toggled.connect(_on_generic_toggle.bind("Subtitles"))
 	display_grid.add_child(_subtitles)
 

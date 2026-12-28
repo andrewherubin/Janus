@@ -10,19 +10,22 @@ playable solo and over local ENet LAN, but the following gaps are known.
 
 ## Next-Era (WW1) Pivot Status
 
-- **WW1 is not implemented.** Seven feasibility spikes (`docs/spikes/`) and
-  adopted standards/carryover/build order
-  (`docs/design/NEXT_ERA_CARRYOVER.md`, `WW1_QUALITY_STANDARDS.md`,
-  `WW1_VERTICAL_SLICE.md`, `ww1_standards.json`) define the pivot to a realistic
-  WW1 Western Front trench-warfare co-op game, but Gate 0 decisions and the
-  Look-Dev Lab are next (Gate 0 decisions recorded 2026-12-27: British/
-  Commonwealth anchor with shared map reusable from either side, in-house
-  Blender-first grounded-realistic pipeline, heavy-simulation movement,
-  solo-viable, 2-mission Juniper Trench slice, delete WW2 content, hard-reset
-  profiles, gas deferred, free local tools approved). The shipped WW2 build
-  below is a legacy prototype that does **not** meet the new WW1 visual/audio/
-  performance bar; its procedural maps/characters/weapons and synthetic audio
-  are slated for deletion as the new era replaces them.
+- **WW1 pivot is in progress; trench mission runtime is not implemented yet.**
+  Gate 0 decisions are recorded (British/Commonwealth anchor with shared map
+  reusable from either side, in-house grounded-realistic pipeline, heavy-
+  simulation movement, solo-viable, 2-mission Juniper Trench slice, delete WW2
+  content as replaced, hard-reset profiles, gas deferred, `$0` local tools),
+  and the look-dev labs/assets, pure rules/parity, stand-alone audio runtime,
+  animation library, perf tooling, active WW1 catalogs/contracts/identity,
+  save schema v3 hard reset and WW1 UI re-theme (operations-table/trench map,
+  side badges/markers, WW1 British/German soldier/weapon previews) are
+  implemented and tested. External Gate 1 blind/manual review and full Gate 1
+  sign-off, the WW1 trench mission scene/world runtime, character runtime
+  integration into the mission scene and Gates 2-5 remain pending. The playable
+  mission loop below still launches the temporary legacy WWII mission scene/
+  world and `legacy_ww2_*` catalogs and does **not** meet the new WW1 visual/
+  audio/performance bar; its procedural maps/characters/weapons and synthetic
+  audio are slated for deletion as the new era replaces them.
 
 ## Missing or incomplete features
 
@@ -39,17 +42,22 @@ playable solo and over local ENet LAN, but the following gaps are known.
   (replayable from Boot/Command Post/mission pause) and in-mission contextual
   hints are included; there is no separate guided 3D training range and manual
   onboarding visual QA is still pending.
-- **Command Post UI / loading transition:** the atmospheric operations-table
-  command shell (Deploy/Mercenaries/Recruit/Contracts/Armory/Multiplayer),
-  visual glyph/swatch/meter helpers, platform bays, 3-candidate recruit flow,
-  layered Cotentin contracts map, selected-item detail drawers, minimal-until-
-  connected LAN lobby, compact Results/Profile/Settings/Boot/Loading screens
-  and glyph-led onboarding are implemented, GDScript-tested with per-screen
-  visible text-density budgets, and locally probed in Forward+ at 1600x900 and
-  1280x720 (temporary probes outside repo). Manual visual/focus/contrast QA at
-  1280x720/1920x1080, high-contrast/reduced-motion review of every tab,
+- **Command Post UI / loading transition:** the atmosphere-first command shell
+  (Boot; Deploy/Section/Recruit/Orders/Kit/LAN tabs; Lobby; Loading; Results;
+  Settings; Profile; Field Manual/onboarding) is re-themed to the WW1
+  Somme/Ancre operations-table look: custom-drawn Ancre/Juniper trench-sector
+  Orders map with opposing lines, No Man's Land, landmarks and side-coloured
+  British/German pins/badges/legend; side chips in contract/loading/results/
+  lobby panels; committed WW1 British/German soldier previews (LOD0 full/LOD1
+  compact, static `UPDATE_ONCE`, unarmed relaxed showroom; Kit holds the side
+  rifle with fitted arms/fingers); Brodie/Stahlhelm/trench glyphs; procedural
+  trench-map backdrop/emblem; no WWII/Normandy/Cotentin copy in active UI
+  scripts. Visible text-density budgets, side/map/preview and flow tests pass,
+  and Forward+ probes were captured at 1600x900/1920x1080 outside the repo.
+  The 3D mission loop still launches the temporary legacy WWII mission scene/
+  world; manual 1080p visual/focus/contrast/high-contrast/reduced-motion QA,
   reference-hardware hidden-tab/loading performance checks, slow-disk timeout
-  checks and a real 2-PC LAN start through loading are still pending.
+  checks and a real 2-PC LAN start through loading remain pending.
 - **Mercenary customization/economy:** the Mercenaries/Armory tabs support
   class weapon EQUIP/CLEAR and era uniform (color swatches) / helmet/class-kit
   (glyph presets) appearance customization only; there is no inventory, skill

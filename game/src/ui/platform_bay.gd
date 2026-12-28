@@ -30,6 +30,8 @@ var _meta_label: Label = null
 var _detail_label: Label = null
 var _page_active: bool = true
 var _built: bool = false
+var _player_side: String = ""
+var _armed: bool = false
 
 
 func _init() -> void:
@@ -160,7 +162,9 @@ func configure(
 	p_compact: bool = false,
 	p_open_slot: bool = false,
 	placeholder_title: String = "OPEN",
-	placeholder_hint: String = ""
+	placeholder_hint: String = "",
+	p_player_side: String = "",
+	p_armed: bool = false
 ) -> void:
 	ensure_built()
 	slot_index = p_slot_index
@@ -169,6 +173,8 @@ func configure(
 	compact_bay = p_compact
 	open_slot = p_open_slot
 	_merc = p_merc
+	_player_side = p_player_side
+	_armed = p_armed
 	custom_minimum_size.y = 64.0 if compact_bay else maxf(220.0, preview_height + 72.0)
 	_vbox.alignment = BoxContainer.ALIGNMENT_CENTER if compact_bay else BoxContainer.ALIGNMENT_BEGIN
 	var shown_merc := _merc if (not compact_bay and not open_slot) else null
@@ -190,8 +196,13 @@ func configure(
 			_model.custom_minimum_size = Vector2(0.0, preview_height)
 			var signature := _merc_signature(shown_merc)
 			if _model_signature != signature or _model.get_merc() != shown_merc:
+				_model.armed = _armed
+				_model.player_side = _player_side
 				_model_signature = signature
 				_model.set_merc(shown_merc)
+			else:
+				_model.set_armed(_armed)
+				_model.set_player_side(_player_side)
 			_model.set_render_active(_page_active)
 		_placeholder.visible = false
 		_compact_glyph.visible = false
@@ -269,7 +280,7 @@ func _build_tooltip(merc: MercenaryData, name_text: String, role_text: String, i
 
 
 func _merc_signature(merc: MercenaryData) -> String:
-	return "%s|%s|%s|%s|%s|%s|%s" % [
+	return "%s|%s|%s|%s|%s|%s|%s|%s|%s" % [
 		merc.merc_uuid,
 		merc.class_type,
 		merc.uniform_palette,
@@ -277,7 +288,18 @@ func _merc_signature(merc: MercenaryData) -> String:
 		merc.gear_variant,
 		merc.skin_tone,
 		merc.origin_era,
+		merc.origin,
+		_player_side,
 	]
+
+
+func set_armed(value: bool) -> void:
+	if _armed == value:
+		return
+	_armed = value
+	if _model != null:
+		_model.armed = value
+		_model.set_armed(value)
 
 
 func _ensure_model() -> void:

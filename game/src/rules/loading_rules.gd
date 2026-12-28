@@ -18,11 +18,10 @@ const SHADER_PATHS: Array[String] = [
 ]
 
 const AUDIO_PATHS: Array[String] = [
-	"res://game/assets/audio/ui_confirm.wav",
-	"res://game/assets/audio/briefing_cue.wav",
-	"res://game/assets/audio/weapon_rifle_m24.wav",
-	"res://game/assets/audio/amb_wind_loop.wav",
-	"res://game/assets/audio/music_drone_loop.wav",
+	"res://game/assets/ww1/audio/ui/metal_click_01.wav",
+	"res://game/assets/ww1/audio/weapons/smle/smle_fire_close_01.wav",
+	"res://game/assets/ww1/audio/ambience/wind_trench.ogg",
+	"res://game/assets/ww1/audio/ambience/distant_battle.ogg",
 ]
 
 const CONTENT_PATHS: Array[String] = [
