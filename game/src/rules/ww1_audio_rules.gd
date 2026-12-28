@@ -43,6 +43,21 @@ const VOLUME_DEFAULTS := {
 	"ambient_volume": 65.0,
 	"ui_volume": 70.0,
 }
+## Playtest-2 soft-mix pass: additional top-level bus trims applied on top of
+## the user volume settings (subtle/muted/miminal defaults; headroom preserved).
+const BUS_MIX_TRIM_DB := {
+	"Master": -2.0,
+	"Music": -8.0,
+	"SFX": -4.0,
+	"Ambient": -12.0,
+	"UI": -8.0,
+}
+const MISSION_EVENT_TRIM_DB := -3.0
+const DISTANT_ARTILLERY_FIRST_DELAY_S: Array[float] = [2.5, 4.5]
+const DISTANT_ARTILLERY_INTERVAL_S: Array[float] = [8.0, 16.0]
+const DISTANT_BATTLE_FIRST_DELAY_S: Array[float] = [7.0, 12.0]
+const DISTANT_BATTLE_INTERVAL_S: Array[float] = [22.0, 44.0]
+const BARRAGE_AUDIO_INTERVAL_S: Array[float] = [2.4, 4.2]
 const BUS_SETTING_KEYS := {
 	"Master": "master_volume",
 	"Music": "music_volume",
@@ -77,19 +92,19 @@ const MUSIC_STATE_DB := {
 const FOOTSTEP_SURFACES: Array[String] = ["mud", "duckboard", "gravel", "rubble", "water"]
 
 const CATEGORY_CONCURRENCY_CAPS := {
-	"weapon_rifle": 12,
-	"weapon_pistol": 8,
-	"weapon_mg": 12,
-	"weapon_melee": 8,
-	"explosion": 10,
-	"artillery": 8,
-	"footstep": 12,
-	"impact": 16,
-	"gear": 8,
-	"mechanical_foley": 8,
-	"ui_foley": 6,
-	"detail_emitter": 8,
-	"ambience_bed": 5,
+	"weapon_rifle": 10,
+	"weapon_pistol": 6,
+	"weapon_mg": 10,
+	"weapon_melee": 4,
+	"explosion": 6,
+	"artillery": 5,
+	"footstep": 6,
+	"impact": 8,
+	"gear": 4,
+	"mechanical_foley": 4,
+	"ui_foley": 3,
+	"detail_emitter": 4,
+	"ambience_bed": 2,
 }
 
 ## Logical event aliases expanded to manifest layer events by distance tier.
@@ -223,6 +238,18 @@ static func bus_volume_db(settings: Dictionary, bus_name: String) -> float:
 	return perceptual_volume_db(bus_percent(settings, bus_name))
 
 
+static func bus_mix_trim_db(bus_name: String) -> float:
+	return float(BUS_MIX_TRIM_DB.get(bus_name, 0.0))
+
+
+static func atmospheric_interval(seed_value: int, seq: int, salt: int, low_s: float, high_s: float) -> float:
+	var state: int = absi(seed_value * 31 + seq * 131 + salt * 17 + 1916) & 0x7FFFFFFF
+	for _i in range(3):
+		state = (state * 1103515245 + 12345) & 0x7FFFFFFF
+	var t: float = float(state) / 2147483647.0
+	return lerpf(low_s, high_s, t)
+
+
 static func boom_delay_s(distance_m: float, speed_m_s: float = SPEED_OF_SOUND_M_S) -> float:
 	return maxf(distance_m, 0.0) / maxf(speed_m_s, 1.0)
 
@@ -291,13 +318,32 @@ static func footstep_event_id(surface_id: String) -> String:
 static func default_cooldown_ms(event: Dictionary) -> float:
 	var category := str(event.get("category", ""))
 	var layer := str(event.get("layer", ""))
-	if category == "detail_emitter":
-		return 1500.0
-	if category == "footstep":
-		return 30.0
-	if category == "ui_foley":
-		return 20.0
-	if category == "ambience_bed" or layer == "bed":
+	match category:
+		"detail_emitter":
+			return 1500.0
+		"footstep":
+			return 90.0
+		"ui_foley":
+			return 90.0
+		"gear":
+			return 180.0
+		"mechanical_foley":
+			return 150.0
+		"weapon_melee":
+			return 150.0
+		"impact":
+			return 90.0
+		"weapon_rifle":
+			return 80.0
+		"weapon_pistol":
+			return 100.0
+		"weapon_mg":
+			return 80.0
+		"explosion":
+			return 140.0
+		"artillery":
+			return 250.0
+	if layer == "bed" or category == "ambience_bed":
 		return 0.0
 	return 0.0
 

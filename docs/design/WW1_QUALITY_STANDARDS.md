@@ -251,6 +251,17 @@ sockets; runtime maps <=2K (albedo + OpenGL normal + ORM; 1-2 material slots).
   distance crossfades, supersonic whiz/crack at trajectory + delayed boom at
   speed of sound, surface footsteps, layer LOD/priorities, deterministic co-op
   audio payloads (events only; no audio replication).
+- **Playtest-2 soft-mix override (2026-12-28):** asset loudness class targets
+  remain unchanged, but runtime mix defaults are deliberately subtle/muted:
+  `docs/design/ww1_standards.json` `audio.mix_profile` defines top-level/
+  sub-bus trims (-2..-12 dB), low-pass filters, slower-attack/longer-release
+  compressors, damped random volume/pitch, lower concurrency caps/cooldown
+  debounce thinning, mission event trim (-3 dB), reduced reverb wet and
+  intake/foley/UI gains, with **no constant ambient/wind beds or detail
+  emitters in the trench runtime**; atmosphere is intermittent deterministic
+  distant artillery (8-16 s intervals after 2.5-4.5 s first delay) plus
+  sporadic distant battle texture (22-44 s intervals after 7-12 s) and sparse
+  low-passed barrage booms (>=2.4 s). Manual listening QA is still required.
 - **Sound identity:** recorded CC0 layered weapon fire/mechanics, surface
   footsteps, impacts/ricochets, multi-layer non-periodic ambience (wind/rain/
   drip/rats/wood creak, distant artillery/MG with in-range emitters), restrained

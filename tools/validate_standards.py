@@ -495,6 +495,38 @@ def validate_standards(repo_root: Path | None = None) -> Dict[str, Any]:
     expect(audio.get("voices_3d_max", 999) <= 64, "3D voice cap too high")
     expect(audio.get("concurrent_streams_max", 999) <= 80, "concurrent stream cap too high")
     expect(audio.get("synthetic_sine_ui_tones_allowed") is False, "synthetic sine UI tones must be disallowed")
+    mix = audio.get("mix_profile", {})
+    expect(isinstance(mix, dict), "audio.mix_profile must be an object")
+    if isinstance(mix, dict):
+        for key in ("master_trim_db", "music_trim_db", "sfx_trim_db", "ambient_trim_db", "ui_trim_db"):
+            value = mix.get(key)
+            expect(isinstance(value, (int, float)) and -18.0 <= float(value) <= 0.0 and float(value) < 0.0, f"audio mix trim {key} must be in -18..0 dB")
+        sub = mix.get("bus_trims_db", {})
+        expect(isinstance(sub, dict), "audio.mix_profile.bus_trims_db must be an object")
+        if isinstance(sub, dict):
+            for key in ("SFX.Weapons", "SFX.Explosions", "SFX.Foley", "SFX.Impacts", "SFX.DistantBattle", "Occluded"):
+                value = sub.get(key)
+                expect(isinstance(value, (int, float)) and -18.0 <= float(value) <= 0.0 and float(value) < 0.0, f"audio mix sub-bus trim {key} must be in -18..0 dB")
+        lowpass = mix.get("lowpass_hz", {})
+        expect(isinstance(lowpass, dict) and float(lowpass.get("SFX.DistantBattle", 0.0)) <= 1600.0, "distant battle bus must be low-passed")
+        expect(mix.get("trench_constant_beds") == 0, "trench mission must not run constant ambient beds")
+        expect(mix.get("trench_detail_emitters") == 0, "trench mission must not run detail emitters")
+        for key in ("distant_artillery_interval_s", "distant_battle_interval_s"):
+            bounds = mix.get(key, [])
+            expect(isinstance(bounds, list) and len(bounds) == 2 and 2.0 <= float(bounds[0]) <= float(bounds[1]) <= 60.0, f"audio mix {key} range invalid")
+        expect(float(mix.get("max_event_random_volume_db", 99.0)) <= 0.5, "event random volume jitter too wide")
+        expect(float(mix.get("max_event_random_pitch_pct", 99.0)) <= 1.2, "event random pitch jitter too wide")
+    feel = data.get("weapon_feel", {})
+    expect(isinstance(feel, dict), "weapon_feel must be an object")
+    if isinstance(feel, dict):
+        for key in ("ads_eye_relief_m", "ads_screen_offset_max_pct_viewport", "ads_live_align_error_max_m", "ads_live_align_angle_max_deg"):
+            value = feel.get(key)
+            expect(isinstance(value, (int, float)) and float(value) > 0.0, f"weapon_feel {key} must be positive")
+        expect(float(feel.get("ads_screen_offset_max_pct_viewport", 99.0)) <= 2.0, "ADS screen alignment tolerance too loose")
+        for key in ("hip_forward_yaw_max_deg", "hip_forward_pitch_max_deg", "hip_cant_max_deg", "sprint_forward_yaw_max_deg"):
+            value = feel.get(key)
+            expect(isinstance(value, (int, float)) and 1.0 <= float(value) <= 20.0, f"weapon_feel {key} out of range")
+        expect(float(feel.get("sprint_forward_pitch_max_deg", 1.0)) < 0.0, "sprint pose must be lowered")
 
     licensing = data.get("licensing", {})
     expect("CC0-1.0" in licensing.get("default_allowed", []), "CC0 must be default allowed license")

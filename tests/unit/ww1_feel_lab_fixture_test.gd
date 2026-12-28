@@ -86,9 +86,22 @@ func test_fixture_checks_all_pass_and_match_timeline_rules() -> void:
 		var sections: Dictionary = f["sections"] as Dictionary
 		var align: Dictionary = sections["ads_alignment"] as Dictionary
 		assert_less_equal(float(align["base_align_error_m"]), 0.00001)
-		assert_less_equal(float(align["live_align_error_m"]), 0.002)
+		assert_less_equal(float(align["live_align_error_m"]), 0.001)
 		assert_in_delta(float(align["base_eye_relief_m"]), 0.20, 0.0005)
 		assert_true(bool(align["front_forward_of_rear"]))
+		assert_true(bool(align["sight_calibrated"]), "ADS uses calibrated notch/front-post anchors")
+		assert_less_equal(float(align["max_offset_pct_viewport"]), 1.0)
+		assert_less_equal(float(align["aspect_sweep_max_offset_pct"]), 1.0)
+		assert_less_equal(float(align["live_align_angle_deg"]), 0.05)
+		var hip_idle: Dictionary = sections["hip_alignment_idle"] as Dictionary
+		assert_less_equal(absf(float(hip_idle["base_yaw_deg"])), 3.0, "hip muzzle points nearly straight ahead")
+		assert_less_equal(absf(float(hip_idle["base_pitch_deg"])), 6.0)
+		var hip_sprint: Dictionary = sections["hip_alignment_sprint"] as Dictionary
+		assert_less_equal(absf(float(hip_sprint["live_yaw_deg"])), 15.0)
+		assert_less_equal(float(hip_sprint["live_pitch_deg"]), -5.0, "sprint carry lowers muzzle")
+		var ads_cm: Dictionary = sections["ads_alignment_crouched_moving"] as Dictionary
+		assert_less_equal(float(ads_cm["live_align_error_m"]), 0.001)
+		assert_less_equal(float(ads_cm["max_offset_pct_viewport"]), 1.0)
 		var sl: Dictionary = sections["sightline"] as Dictionary
 		assert_true(bool(sl["clear"]))
 		assert_eq(int(sl["hits"]), 0)
@@ -171,30 +184,36 @@ func test_fixture_audio_integration_matches_manifest_and_timeline() -> void:
 		assert_greater_equal(int(counts.get("timeline_records", 0)), 35)
 		assert_greater_equal(int(counts.get("footstep_records", 0)), 5)
 		assert_greater_equal(int(counts.get("landing_records", 0)), 1)
-		assert_greater_equal(int(counts.get("played_layers", 0)), 40)
+		assert_greater_equal(int(counts.get("played_layers", 0)), 30)
 		var stats: Dictionary = audio.get("stats", {}) as Dictionary
 		assert_eq(int(stats.get("dropped_missing", 0)), 0)
 		assert_eq(int(stats.get("dropped_unknown", 0)), 0)
-		assert_greater(int(stats.get("played_2d", 0)) + int(stats.get("played_3d", 0)), 25)
-		# Logical fire alias expands to near close + tail + mechanical bolt layers.
+		assert_greater(int(stats.get("played_2d", 0)) + int(stats.get("played_3d", 0)), 20)
+		var mix_buses: Dictionary = sections["mix_buses"] as Dictionary
+		assert_less_equal(float((mix_buses["Master"] as Dictionary).get("volume_db", 0.0)), -4.0)
+		assert_less_equal(float((mix_buses["SFX"] as Dictionary).get("volume_db", 0.0)), -5.0)
+		assert_less_equal(float((mix_buses["SFX.Weapons"] as Dictionary).get("volume_db", 0.0)), -2.5)
+		assert_less_equal(float((mix_buses["SFX.Foley"] as Dictionary).get("volume_db", 0.0)), -4.0)
+		assert_less_equal(float((mix_buses["SFX.DistantBattle"] as Dictionary).get("volume_db", 0.0)), -3.0)
+		assert_true(((mix_buses["SFX.DistantBattle"] as Dictionary).get("effects", []) as Array).has("AudioEffectLowPassFilter"))
+		# Logical fire alias expands to near close + tail (no duplicate mechanical bolt layer).
 		var fire: Dictionary = sections["audio_fire"] as Dictionary
 		assert_true(bool(fire.get("played", false)))
 		var fire_maps: Array = fire.get("mappings", []) as Array
 		assert_eq(fire_maps.size(), 1)
 		var fm: Dictionary = fire_maps[0] as Dictionary
 		assert_eq(str(fm.get("event_id", "")), "weapon.%s.fire" % prefix)
-		assert_true(bool(fm.get("mechanical", false)))
+		assert_false(bool(fm.get("mechanical", false)))
 		var fire_layers: Array = fm.get("layers", []) as Array
-		assert_eq(fire_layers.size(), 3)
+		assert_eq(fire_layers.size(), 2)
 		assert_eq(str((fire_layers[0] as Dictionary).get("event_id", "")), "weapon.%s.fire.close" % prefix)
 		assert_eq(str((fire_layers[1] as Dictionary).get("event_id", "")), "weapon.%s.fire.tail" % prefix)
-		assert_eq(str((fire_layers[2] as Dictionary).get("event_id", "")), "weapon.%s.bolt.cycle" % prefix)
 		for layer in fire_layers:
 			var ld: Dictionary = layer as Dictionary
 			assert_true(bool(ld.get("played", false)), "fire layer played")
+			assert_less_equal(float(ld.get("volume_db", 0.0)), 0.0, "fire layer soft gain")
 			assert_has(event_ids, str(ld.get("event_id", "")))
-		assert_eq(str((fire_layers[2] as Dictionary).get("bus", "")), "SFX.Foley")
-		# Bolt event order + mapped real audio events.
+		# Bolt event order + mapped real audio events, thinned by soft-mix caps.
 		var bolt_audio: Array = sections["audio_bolt"] as Array
 		var expected_bolt_events := ["bolt_cycle_start", "bolt_unlock", "bolt_back", "casing_eject", "bolt_forward", "bolt_lock"]
 		var expected_bolt_maps := [
@@ -203,26 +222,34 @@ func test_fixture_audio_integration_matches_manifest_and_timeline() -> void:
 			"weapon.%s.bolt.cycle" % prefix, "weapon.%s.bolt.cycle" % prefix,
 		]
 		assert_eq(bolt_audio.size(), 6)
+		var bolt_foley_played := 0
 		for i in range(mini(bolt_audio.size(), 6)):
 			var rec: Dictionary = bolt_audio[i] as Dictionary
 			assert_eq(str(rec.get("timeline_event", "")), expected_bolt_events[i])
-			assert_true(bool(rec.get("played", false)), "bolt audio played at %s" % expected_bolt_events[i])
 			var maps: Array = rec.get("mappings", []) as Array
 			assert_eq(maps.size(), 1)
 			var bm: Dictionary = maps[0] as Dictionary
 			assert_eq(str(bm.get("event_id", "")), expected_bolt_maps[i])
-			assert_true(bool(bm.get("played", false)))
 			for layer in (bm.get("layers", []) as Array):
 				assert_has(event_ids, str((layer as Dictionary).get("event_id", "")))
-		# Reload phase audio coverage.
+			if str(rec.get("timeline_event", "")) == "casing_eject":
+				assert_true(bool(bm.get("played", false)), "casing impact plays")
+			elif bool(bm.get("played", false)):
+				bolt_foley_played += 1
+			else:
+				assert_true(str(bm.get("reason", "")) in ["cooldown", "concurrency_cap"], "bolt foley thinned")
+		assert_true(bolt_foley_played >= 2 and bolt_foley_played < 5, "repeated bolt foley thinned (3 of 5 phases)")
+		# Reload phase audio coverage (every event maps; duplicate foley thinned).
 		var reload_audio: Array = sections["audio_reload"] as Array
 		var reload_names: Array = []
+		var reload_played := 0
 		for rec in reload_audio:
 			var rr: Dictionary = rec as Dictionary
 			if str(rr.get("kind", "")) != "timeline":
 				continue
 			reload_names.append(str(rr.get("timeline_event", "")))
-			assert_true(bool(rr.get("played", false)), "reload audio %s" % str(rr.get("timeline_event", "")))
+			if bool(rr.get("played", false)):
+				reload_played += 1
 			var maps2: Array = rr.get("mappings", []) as Array
 			assert_greater_equal(maps2.size(), 1)
 			for m in maps2:
@@ -230,6 +257,7 @@ func test_fixture_audio_integration_matches_manifest_and_timeline() -> void:
 				assert_has(event_ids, str(mm.get("event_id", "")))
 				for layer in (mm.get("layers", []) as Array):
 					assert_has(event_ids, str((layer as Dictionary).get("event_id", "")))
+		assert_greater_equal(reload_played, 8)
 		var expected_reload_names: Array = [
 			"reload_start", "bolt_unlock", "bolt_back", "bolt_open",
 		]

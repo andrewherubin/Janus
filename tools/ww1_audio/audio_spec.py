@@ -152,3 +152,103 @@ DISTANCE_TIERS_M: Dict[str, List[float]] = {
     "mid_end": [150.0],
     "far_end": [800.0],
 }
+
+# Playtest-2 soft-mix pass: subtle, muted, minimal mix defaults. Bus trims are
+# applied in addition to the user volume settings; event trims/caps damp the
+# roughest foley/weapon/impact cues without adding or replacing CC0 assets.
+SOFT_MIX_TOP_LEVEL_BUS_TRIMS_DB: Dict[str, float] = {
+    "Master": -2.0,
+    "Music": -8.0,
+    "SFX": -4.0,
+    "Ambient": -12.0,
+    "UI": -8.0,
+}
+SOFT_MIX_SUB_BUS_TRIMS_DB: Dict[str, float] = {
+    "SFX.Weapons": -2.5,
+    "SFX.Explosions": -3.5,
+    "SFX.Foley": -4.0,
+    "SFX.Impacts": -4.5,
+    "SFX.DistantBattle": -3.0,
+    "Occluded": -12.0,
+}
+SOFT_MIX_LOWPASS_HZ: Dict[str, float] = {
+    "Music": 4500.0,
+    "UI": 5200.0,
+    "Ambient": 2600.0,
+    "SFX": 8500.0,
+    "SFX.Weapons": 6000.0,
+    "SFX.Explosions": 3800.0,
+    "SFX.Foley": 4200.0,
+    "SFX.Impacts": 4800.0,
+    "SFX.DistantBattle": 1100.0,
+    "Occluded": 800.0,
+}
+SOFT_MIX_CATEGORY_DEFAULTS: Dict[str, Dict[str, float]] = {
+    "weapon_rifle": {"gain_db": -1.5, "random_volume_db": 0.5, "random_pitch_pct": 1.0, "concurrency_cap": 4, "cooldown_ms": 80},
+    "weapon_pistol": {"gain_db": -2.0, "random_volume_db": 0.5, "random_pitch_pct": 1.0, "concurrency_cap": 3, "cooldown_ms": 100},
+    "weapon_mg": {"gain_db": -2.5, "random_volume_db": 0.5, "random_pitch_pct": 0.8, "concurrency_cap": 4, "cooldown_ms": 80},
+    "weapon_melee": {"gain_db": -3.0, "random_volume_db": 0.5, "random_pitch_pct": 1.0, "concurrency_cap": 2, "cooldown_ms": 150},
+    "explosion": {"gain_db": -1.5, "random_volume_db": 0.5, "random_pitch_pct": 1.0, "concurrency_cap": 4, "cooldown_ms": 140},
+    "artillery": {"gain_db": -3.0, "random_volume_db": 0.5, "random_pitch_pct": 1.2, "concurrency_cap": 3, "cooldown_ms": 250},
+    "footstep": {"gain_db": -2.0, "random_volume_db": 0.5, "random_pitch_pct": 1.0, "concurrency_cap": 3, "cooldown_ms": 90},
+    "impact": {"gain_db": -3.0, "random_volume_db": 0.5, "random_pitch_pct": 1.0, "concurrency_cap": 3, "cooldown_ms": 90},
+    "gear": {"gain_db": -4.0, "random_volume_db": 0.5, "random_pitch_pct": 1.0, "concurrency_cap": 2, "cooldown_ms": 180},
+    "mechanical_foley": {"gain_db": -3.0, "random_volume_db": 0.5, "random_pitch_pct": 1.0, "concurrency_cap": 1, "cooldown_ms": 150},
+    "ui_foley": {"gain_db": -3.0, "random_volume_db": 0.25, "random_pitch_pct": 0.5, "concurrency_cap": 1, "cooldown_ms": 90},
+    "detail_emitter": {"gain_db": -4.0, "random_volume_db": 0.5, "random_pitch_pct": 1.0, "concurrency_cap": 1, "cooldown_ms": 1500},
+    "ambience_bed": {"gain_db": -6.0, "random_volume_db": 0.0, "random_pitch_pct": 0.0, "concurrency_cap": 1, "cooldown_ms": 0},
+}
+SOFT_MIX_EVENT_OVERRIDES: Dict[str, Dict[str, Any]] = {
+    "weapon.smle.fire.close": {"gain_db": -1.0},
+    "weapon.gew98.fire.close": {"gain_db": -1.0},
+    "weapon.pistol.fire.close": {"gain_db": -2.0},
+    "weapon.mg.fire.burst": {"gain_db": -2.0},
+    "weapon.mg.fire.shot": {"gain_db": -2.5},
+    "weapon.smle.fire.tail": {"gain_db": -3.0},
+    "weapon.gew98.fire.tail": {"gain_db": -3.0},
+    "weapon.mg.tail": {"gain_db": -4.0},
+    "weapon.smle.fire.mid": {"gain_db": -2.0},
+    "weapon.gew98.fire.mid": {"gain_db": -2.0},
+    "weapon.smle.fire.far": {"gain_db": -3.0},
+    "weapon.gew98.fire.far": {"gain_db": -3.0},
+    "weapon.mg.fire.far": {"gain_db": -3.0},
+    "weapon.pistol.fire.far": {"gain_db": -3.0},
+    "weapon.smle.bolt.cycle": {"gain_db": -3.0, "cooldown_ms": 200},
+    "weapon.gew98.bolt.cycle": {"gain_db": -3.0, "cooldown_ms": 200},
+    "weapon.smle.clip.insert": {"gain_db": -3.5, "cooldown_ms": 260},
+    "weapon.gew98.clip.insert": {"gain_db": -3.5, "cooldown_ms": 260},
+    "weapon.mg.handling.feed": {"gain_db": -3.5, "cooldown_ms": 170},
+    "explosion.debris": {"gain_db": -3.5},
+    "explosion.grenade.far": {"gain_db": -3.5, "bus": "SFX.DistantBattle"},
+    "artillery.gun.near": {"gain_db": -5.0},
+    "artillery.distant.boom": {"gain_db": -4.0, "cooldown_ms": 300},
+    "impact.whiz.crack": {"gain_db": -2.5},
+    "impact.metal": {"gain_db": -4.0},
+    "impact.ricochet": {"gain_db": -3.5},
+}
+
+
+def soft_mix_event(event: Dict[str, Any]) -> Dict[str, Any]:
+    """Apply the canonical soft-mix trims/caps/cooldowns to one event dict."""
+    event_id = str(event.get("event_id", ""))
+    category = str(event.get("category", ""))
+    policy: Dict[str, float] = dict(SOFT_MIX_CATEGORY_DEFAULTS.get(category, {}))
+    if event_id in SOFT_MIX_EVENT_OVERRIDES:
+        policy.update(SOFT_MIX_EVENT_OVERRIDES[event_id])
+    if "gain_db" in policy:
+        event["bus_volume_db"] = round(float(policy["gain_db"]), 2)
+    if "bus" in policy:
+        event["bus"] = str(policy["bus"])
+    if "random_volume_db" in policy:
+        event["random_volume_db"] = round(float(policy["random_volume_db"]), 2)
+    if "random_pitch_pct" in policy:
+        event["random_pitch_pct"] = round(float(policy["random_pitch_pct"]), 2)
+    if "concurrency_cap" in policy:
+        cap = max(1, int(policy["concurrency_cap"]))
+        if "concurrency_cap" in event:
+            cap = min(cap, int(event.get("concurrency_cap", cap)))
+        event["concurrency_cap"] = cap
+    cooldown = int(policy.get("cooldown_ms", 0))
+    if cooldown > 0:
+        event["cooldown_ms"] = cooldown
+    return event
