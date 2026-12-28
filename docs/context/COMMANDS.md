@@ -1,14 +1,15 @@
 # Commands - Janus Development Environment
 
 **Status:** Active
-**Last updated:** 2026-12-27
+**Last updated:** 2026-12-28
 
 All commands run from the repository root.
 
 ## Prerequisites
 
 - Python 3.13+
-- `pip install -r tools/requirements.txt` (installs `pytest` and `coverage`)
+- `pip install -r tools/requirements.txt` (installs `pytest` and `coverage`;
+  the parallel shard/impact helpers are stdlib-only, no xdist/cloud services)
 - Godot 4.8-stable for `godot-test` and `net-smoke` (set `GODOT_BIN` or pass
   `--godot` if it is not on `PATH`). Python tests do not need Godot.
 
@@ -187,10 +188,11 @@ python tools/playtest_check.py save --save-dir "<folder>" --recover
 python tools/playtest_check.py checklist
 ```
 
-Stdlib-only, offline, local-only (no telemetry). `checks` runs verify, pytest,
-coverage (unless `--skip-coverage`), multiplayer harness, release build +
-verify (in a temp dir), and Godot tests + ENet lobby/mission smokes when Godot
-is found (or skips them with `SKIP` unless `--require-godot`). `save` is
+Stdlib-only, offline, local-only (no telemetry). `checks` runs verify,
+coverage (which runs the full Python suite once; with `--skip-coverage` it
+runs plain `test` instead), multiplayer harness, release build + verify (in a
+temp dir), and Godot tests + ENet lobby/mission smokes when Godot is found (or
+skips them with `SKIP` unless `--require-godot`). `save` is
 read-only unless `--backup-out` or `--recover` is given; `--recover` restores
 the newest valid `save.json.bak.*`/`save.bak.*` backup and preserves the
 corrupt save as `save.json.corrupt-<timestamp>`. Local paths: Godot
@@ -210,14 +212,47 @@ python -m pytest game/tests/unit/tools/test_updater_scripts.py game/tests/unit/t
 
 ```bash
 python tools/dev.py test
+python tools/dev.py test --parallel 1
+python tools/dev.py test --quiet --fail-fast
 python tools/dev.py test game/tests/unit/core/test_roster_recruitment.py
+python tools/dev.py test --changed
+python tools/dev.py test --changed --base main
 python -m pytest -v
 ```
 
 Default suite runs `game/tests/unit` and `game/tests/integration`. `pytest.ini`
 adds `game/src` to `pythonpath` and restricts test paths to `game/tests`.
+`tools/dev.py test` defaults to `--parallel auto` (CPU count capped at 8),
+sharding whole test files deterministically across pytest worker processes
+(so module-level generator caches stay warm per file) and printing one
+summary per shard. `--parallel 1` restores serial streaming output; failed
+shards print their tracebacks. `--fail-fast` adds pytest `-x` to each shard.
 
-Convenience runner:
+Scoped iteration:
+
+```bash
+python tools/dev.py quick --changed
+python tools/dev.py quick --changed --base origin/main
+python tools/dev.py quick game/src/core/roster.py
+python tools/dev.py impact --changed
+python tools/dev.py impact --changed --json
+python tools/dev.py impact docs/PLAYTEST.md
+```
+
+`test --changed`/`godot-test --changed`/`impact`/`quick` use
+`tools/test_impact.py`: changed tracked + untracked paths against `--base`
+(default merge-base with `origin/main`, then `main`, then `HEAD`) map to
+focused Python tests, GDScript test files, the multiplayer harness and (for
+net/session paths) the ENet smoke. Positional paths to `impact`/`quick`
+override git diff detection. Unknown/shared paths deliberately fall back to
+full suites and are listed in `unknown_paths`; `--json` exposes the exact
+plan. `quick` always runs static `verify` first, then impacted Python tests,
+impacted Godot tests (skipped with a clear `SKIP` on `--skip-godot` or when
+Godot is unavailable), harness if needed, and ENet smokes if needed. Full
+gates still run before merge; see `docs/design/TEST_LOOP_SPEEDUP.md` for the
+baseline/follow-up timings and limits.
+
+Convenience runner (delegates to parallel `tools/dev.py test`):
 
 ```bash
 python game/tests/test_runner.py
@@ -252,12 +287,23 @@ sockets or launch Godot.
 
 ```bash
 python tools/dev.py coverage
+python tools/dev.py coverage --parallel 1
 ```
 
-Runs `game/tests/unit` and `game/tests/integration` under `coverage.py`
-(pinned in `tools/requirements.txt`) with branch coverage over `game/src`,
-then prints the report and fails if total branch coverage is below the threshold
-in `.coveragerc` (currently **95%**).
+Runs the full `game/tests/unit` + `game/tests/integration` suite once under
+`coverage.py` (pinned in `tools/requirements.txt`) with branch coverage over
+`game/src`, then prints the report and fails if total branch coverage is below
+the threshold in `.coveragerc` (currently **95%**). Coverage default is
+`--parallel auto` (CPU count capped at 8): each pytest file runs as a dynamic
+work task. Files that statically touch/import `game/src` run
+`coverage run --parallel-mode --data-file <temp>/.coverage -m pytest ...`;
+heavy tools-only test files that never import `game/src` run plain pytest in
+the same worker pool (same tests/scenarios, no tracing overhead because they
+contribute no `game/src` statements), then `coverage combine` merges traced
+shard data in a temp directory and `coverage report` enforces the same
+threshold. `.coverage` shard files are never left in the repo. `--parallel 1`
+runs one serial single-process coverage task. `test` is not needed before
+`coverage`; `coverage` already runs every unit/integration test.
 
 Rules:
 - Scope is production code under `game/src`; tests/data/tools are not measured.
@@ -265,6 +311,8 @@ Rules:
   tests for uncovered behaviour instead.
 - Do not add a paid coverage service/upload step; the gate is local + CI log
   based and uses only the pinned `coverage` package.
+- No test is skipped or removed to speed up the gate; `JANUS_POCKET_REBUILD=1`
+  remains an opt-in slow rebuild env gate.
 - GDScript/Godot coverage tooling is not implemented; the GDScript suite and
   ENet smoke cover runtime behaviour.
 
@@ -275,14 +323,16 @@ Rules:
 | Job | Command |
 |-----|---------|
 | `static` | `python tools/dev.py verify` plus release build + `--verify` into `dist/` |
-| `unit-integration` | `python -m pytest game/tests/unit game/tests/integration -v --tb=short` |
-| `coverage` | `python tools/dev.py coverage` (branch coverage >= 95%) |
+| `coverage` | `python tools/dev.py coverage` (full Python tests once, parallel file shards, branch coverage >= 95%) |
 | `multiplayer` | deterministic harness scenarios 01-05 (2-client + 6-client + failure/host-loss cases) |
-| `godot-tests` | imports assets, then `python tools/dev.py godot-test` (Godot 4.8 headless, GDScript suite) |
-| `net-smoke` | imports assets, then `python tools/dev.py net-smoke --auto` and `--auto --mode mission` (real ENet 2-process headless smoke) |
+| `godot-tests` | imports assets, then `python tools/dev.py godot-test` (Godot 4.8 headless, parallel sharded GDScript suite) |
+| `net-smoke` | imports assets, then `python tools/dev.py net-smoke --auto` and `--auto --mode mission` (real ENet 2-process headless smoke, isolated user-data envs) |
 | `windows-scripts` | `windows-latest`: PowerShell parse checks for `update.ps1`/`launch.ps1`/`install.ps1`, `csc.exe` compile check for `tools/installer/Installer.cs`, and script/release/QA/docs tool pytest files (includes Windows updater fixture rollback/fallback tests) |
 | `ci-required` | aggregate gate; passes only if all above pass |
 
+The old redundant `unit-integration` job was removed: the `coverage` job runs
+the same full `game/tests/unit` + `game/tests/integration` suite once while
+also enforcing branch coverage, so CI no longer executes pytest twice.
 All jobs use `ubuntu-24.04`, Python 3.13, and `pip install -r tools/requirements.txt`.
 Godot jobs download pinned Godot 4.8 stable on the runner and run
 `godot --headless --path . --import --quit` before tests/smoke.
@@ -291,6 +341,10 @@ Godot jobs download pinned Godot 4.8 stable on the runner and run
 
 ```bash
 python tools/dev.py godot-test
+python tools/dev.py godot-test --parallel 4 --timings 10
+python tools/dev.py godot-test --parallel 1 --verbose
+python tools/dev.py godot-test --filter perf_overlay
+python tools/dev.py godot-test --changed
 python tools/dev.py godot-test --godot "C:\path\to\Godot_v4.8-stable_win64_console.exe"
 ```
 
@@ -302,7 +356,25 @@ godot --headless --path . --import --quit
 ```
 
 Uses Godot headless to run `res://tests/run_tests.gd` (the repo's GDScript test
-runner). Set `GODOT_BIN` or pass `--godot` if Godot is not on `PATH`.
+runner). `dev.py godot-test` discovers `*_test.gd` files and schedules one
+dynamic file task per test file across up to `--parallel auto` (capped at 4)
+headless Godot processes, passing `--file <res://...>` and a timing JSON path;
+it aggregates `SUMMARY passed/failed/total/files` counts plus exit codes; a
+missing/failed file task fails the command with an excerpt. Each task gets an
+isolated temporary `user://` root via child-process
+`APPDATA`/`XDG_DATA_HOME`/`HOME` (Godot 4.8 does not support `--user-data-dir`,
+which is intentionally not passed); temp dirs are cleaned up after the run.
+`--parallel 1` runs one single Godot process over all selected files (timings
+still written); `--verbose` streams passing output; `--timings N` prints the
+slowest files/tests from runner timing JSON.
+`--filter` pre-filters files to matching `file::test` names and passes the
+filter to the runner. Direct runner form remains available:
+
+```bash
+godot --headless --path . --script res://tests/run_tests.gd -- --shard-index 0 --shard-count 2
+```
+
+Set `GODOT_BIN` or pass `--godot` if Godot is not on `PATH`.
 Generated `.import` and `.uid` files are ignored, not committed.
 
 ## ENet 2-Instance Smoke (Manual/Automated, Godot 4.8)
@@ -314,8 +386,9 @@ python tools/dev.py net-smoke --auto
 python tools/dev.py net-smoke --auto --mode mission
 ```
 
-Prints (or launches) two local Godot instances with separate user-data dirs for
-a manual host/client ENet smoke test.
+Prints (or launches) two local Godot instances with separate isolated child
+`user://` env roots (`APPDATA`/`XDG_DATA_HOME`/`HOME`) for a manual host/client
+ENet smoke test.
 `--auto` runs a headless automated host/client connect+lock+start smoke (real
 ENet) and fails on missing `NET_SMOKE PASS`.
 `--auto --mode mission` also loads the mission scene, completes objectives,

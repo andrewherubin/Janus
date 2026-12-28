@@ -1,7 +1,7 @@
 # Agents - Environment and Tooling
 
 **Status:** Active
-**Last updated:** 2026-12-26
+**Last updated:** 2026-12-28
 
 The canonical agent rules live in the repository root `AGENTS.md`. Read that
 first. This file documents environment details and tool access only.
@@ -66,9 +66,16 @@ Required config files:
 - Coverage gate: `python tools/dev.py coverage` must pass (>= 95% branch
   coverage over `game/src`). Do not lower `fail_under`; add tests for uncovered
   behaviour.
-- Use `python tools/dev.py verify`, `python tools/dev.py test`,
-  `python tools/dev.py coverage`, the multiplayer harness, and (for Godot/net
-  changes) `python tools/dev.py godot-test` + `net-smoke` before committing.
+- Use `python tools/dev.py verify` and scoped `quick --changed` /
+  `test --changed` / `godot-test --changed` during iteration; before merge run
+  `python tools/dev.py coverage` (full Python suite once under the branch gate),
+  the multiplayer harness, and (for Godot/net changes) parallel
+  `python tools/dev.py godot-test` + `net-smoke`. See
+  `docs/design/TEST_LOOP_SPEEDUP.md` and `docs/context/COMMANDS.md`.
+- Python/GDScript test commands default to parallel shards (`--parallel auto`;
+  `--parallel 1` for serial). Godot child processes use isolated temporary
+  user-data roots (`APPDATA`/`XDG_DATA_HOME`/`HOME` per shard); no test may
+  depend on shared `user://` state.
 - Local QA/diagnostics: `python tools/playtest_check.py checks` runs the
   automated gates (Godot gates skipped unless Godot is found/`--godot`);
   `tools/playtest_check.py save` inspects/backs up/recovers local saves;
@@ -84,17 +91,24 @@ Required config files:
 - CI runs on `ubuntu-24.04` with Python 3.13; Python jobs install only
   `tools/requirements.txt` (`pytest`, `coverage`). Godot jobs download pinned
   Godot 4.8 stable on the runner and run `--import --quit` first.
-- `ci-required` aggregates `static`, `unit-integration`, `coverage` (>= 95%
-  branch), `multiplayer`, `godot-tests`, `net-smoke` (lobby + mission
-  automated ENet smoke), and `windows-scripts`; coverage and all other jobs
-  must pass before merge.
+- `ci-required` aggregates `static`, `coverage` (full Python tests + >= 95%
+  branch), `multiplayer`, `godot-tests` (parallel sharded GDScript suite),
+  `net-smoke` (lobby + mission automated ENet smoke), and `windows-scripts`;
+  coverage and all other jobs must pass before merge. CI runs the full Python
+  pytest suite only once (in the `coverage` job), not in a duplicate unit job.
 - `static` also builds and verifies a versioned release package in `dist/`.
 - `windows-scripts` runs on `windows-latest`: parses `update.ps1`/`launch.ps1`/
   `install.ps1` with the PowerShell parser, compiles `tools/installer/Installer.cs`
   with `csc.exe`, and runs script/release/QA/docs tool tests (including Windows
   updater fixture apply/tamper/rollback/fallback tests).
-- `godot-tests` runs the GDScript suite (`tests/run_tests.gd`); `net-smoke`
-  runs `python tools/dev.py net-smoke --auto` and `--auto --mode mission`.
+- `godot-tests` runs the parallel-sharded GDScript suite via
+  `python tools/dev.py godot-test`; `net-smoke` runs
+  `python tools/dev.py net-smoke --auto` and `--auto --mode mission` with
+  isolated host/client user-data envs.
+- Local `tools/requirements.txt` pins `pytest` and `coverage` only; the
+  sharded test runner and impact mapping are stdlib-only (no xdist/network
+  dependency). `tools/test_impact.py` and `tools/test_shards.py` are covered by
+  `game/tests/unit/tools/test_test_impact.py` and `test_dev_tooling.py`.
 - Do not add a paid coverage service, cloud dependency, or runtime dependency.
 
 ## Definition of Done

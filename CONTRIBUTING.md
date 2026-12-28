@@ -24,6 +24,9 @@ python tools/dev.py verify
 python tools/dev.py test
 python tools/dev.py coverage
 python game/tests/harness/test_multiplayer.py
+# Faster iteration: verify + impacted tests for your working diff:
+python tools/dev.py quick --changed
+python tools/dev.py impact --changed
 ```
 
 Godot 4.8 is only needed once real Godot project files/scenes exist; current CI
@@ -54,8 +57,9 @@ A PR is mergeable only when all are true:
       (`core` -> stdlib/`core` only; no third-party runtime deps).
 - [ ] Tests added/updated and all pass locally.
 - [ ] `python tools/dev.py verify` passes.
-- [ ] `python tools/dev.py test` passes.
-- [ ] `python tools/dev.py coverage` passes (branch coverage >= 95% on `game/src`).
+- [ ] `python tools/dev.py coverage` passes the full Python suite once (branch
+      coverage >= 95% on `game/src`); scoped `quick`/`test --changed` used while
+      iterating (see `docs/design/TEST_LOOP_SPEEDUP.md`).
 - [ ] Multiplayer harness passes if `net/` or session rules changed.
 - [ ] Context docs are updated and truthful.
 - [ ] No secrets, telemetry, cloud storage, or recurring-cost services.
@@ -71,8 +75,8 @@ A PR is mergeable only when all are true:
 
 ## Review / Merge Policy
 
-- Required check: `ci-required` (aggregates static, unit/integration, coverage
-  >= 95% branch, multiplayer).
+- Required check: `ci-required` (aggregates static, full Python tests +
+  coverage >= 95% branch, multiplayer, Godot tests, net smoke, windows scripts).
 - No direct pushes to `main`; no bypassing failing checks.
 - Do not lower `.coveragerc` `fail_under` to make a PR pass; add tests instead.
 - Partial work stays unmerged or behind a clearly documented non-implemented status.

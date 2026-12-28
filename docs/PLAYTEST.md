@@ -154,12 +154,18 @@ cloud, or telemetry is used.
 
 ```bash
 python tools/dev.py verify
-python tools/dev.py test
 python tools/dev.py coverage
 python game/tests/harness/test_multiplayer.py
 python tools/playtest_check.py release --out-dir dist
 python tools/playtest_check.py release --out-dir dist --verify
 ```
+
+`coverage` runs the full Python test suite once under the >=95% branch gate
+(parallel file shards by default). Faster local iteration uses
+`python tools/dev.py quick --changed` or
+`python tools/dev.py test --changed` / `godot-test --changed`; see
+`docs/context/COMMANDS.md` and `docs/design/TEST_LOOP_SPEEDUP.md` for the
+changed-path mapping and full fallback rules.
 
 With Godot 4.8 available (`GODOT_BIN` or `--godot <path>`):
 

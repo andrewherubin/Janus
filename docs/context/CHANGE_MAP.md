@@ -5,6 +5,14 @@
 Use this map to find where a feature lives and which tests must be updated when
 changing it. Status must match `docs/context/CURRENT_STATE.md`.
 
+## Test Loop Speedup, Parallel Runners & Scoped Testing (Implemented 2026-12-28)
+
+| Feature | Source | Primary tests |
+|---------|--------|---------------|
+| Parallel Python test/coverage runner (`--parallel`, dynamic per-file tasks, temp coverage `--parallel-mode`/combine/report, source-independent tools-only plain tasks), parallel GDScript dynamic file worker pool with isolated temp user-data env, `godot-test --filter/--timings/--verbose/--changed`, `quick`/`impact`/`test --changed` commands, `verify` concurrent checks | `tools/dev.py`, `tools/test_shards.py`, `tools/test_impact.py`, `tests/run_tests.gd`, `tests/framework/test_runner.gd`, `tests/framework/runner_args.gd`, `tests/fixtures/runner/sample/` | `game/tests/unit/tools/test_dev_tooling.py`, `game/tests/unit/tools/test_test_impact.py`, `tests/unit/runner_args_test.gd`, `python tools/dev.py verify` |
+| CI duplicate full-pytest job removed (`coverage` runs tests once), `ci-required` updated, local `playtest_check.py checks` duplicate test/coverage removed, `test_runner.py` delegates to parallel `dev.py test` | `.github/workflows/ci.yml`, `tools/playtest_check.py`, `game/tests/test_runner.py` | `game/tests/unit/tools/test_dev_tooling.py` (`test_ci_runs_full_python_suite_once_under_coverage`), `game/tests/unit/tools/test_playtest_check.py` |
+| Safe heavy-test optimizations retaining all scenarios/assertions: texture channel stats slicing + PNG encode memoisation, audio WAV decode/stats memoisation, 3D build/CLI cached generator reuse; isolation fixes (`audio_rules_test` bus init, short temp user dirs); docs/workflow truth (`AGENTS.md`, `COMMANDS.md`, `PLAYTEST.md`, `RELEASE_CHECKLIST.md`, `CURRENT_STATE.md`, `docs/design/TEST_LOOP_SPEEDUP.md`) | `game/tests/unit/tools/test_build_textures.py`, `test_build_audio_assets.py`, `test_build_3d_assets.py`, `tests/unit/audio_rules_test.gd`, `docs/design/TEST_LOOP_SPEEDUP.md`, `AGENTS.md`, `docs/context/*`, `docs/PLAYTEST.md`, `docs/RELEASE_CHECKLIST.md` | `game/tests/unit/tools/test_build_textures.py`, `test_build_audio_assets.py`, `test_build_3d_assets.py`, `test_release_docs.py`, `python tools/dev.py verify/coverage/godot-test` |
+
 ## Multi-Era Architecture Contract & Foundations (Adopted/Seeded 2026-12-28; Shared-Component Migration Pending)
 
 | Feature | Source | Primary tests |

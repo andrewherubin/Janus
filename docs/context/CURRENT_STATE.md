@@ -23,6 +23,54 @@ accessibility QA remain partial/pending.
 This file is the single source of truth for what is implemented. Do not claim
 anything beyond this list without adding code and passing tests.
 
+## Test Loop Speedup & Scoped Test Tooling (Implemented 2026-12-28)
+
+- **Parallel test runner (`tools/dev.py`, `tools/test_shards.py`)**:
+  `test`/`coverage` accept `--parallel N|auto` (default auto; Python cap 8)
+  using a deterministic dynamic per-file task queue with worker pool and
+  concise per-task failure excerpts; `test` supports `--changed`, `--base`,
+  `--fail-fast`, `--quiet`. `coverage` runs every unit/integration test once:
+  files that statically touch/import `game/src` run under
+  `coverage run --parallel-mode` with temp data files + `coverage combine` +
+  `coverage report` (same `.coveragerc` branch threshold 95), while
+  source-independent tools-only files run plain pytest in the same pool.
+  `godot-test` accepts `--parallel N|auto` (Godot cap 4), `--filter`,
+  `--timings`, `--verbose`, `--changed`; it schedules one dynamic Godot
+  process per test file with isolated temp `user://` env
+  (`APPDATA`/`XDG_DATA_HOME`/`HOME`; Godot 4.8 does not support
+  `--user-data-dir`), aggregates `SUMMARY` passed/failed/file counts/exit
+  codes and cleans temp dirs. `net-smoke` now uses the same isolated envs.
+- **GDScript runner extensions (`tests/run_tests.gd`, `tests/framework/`)**:
+  `--file`, `--shard-index/--shard-count`, `--timings-json`, `--allow-empty`
+  via new pure `runner_args.gd`; per-file/test timing JSON; explicit-file
+  sorted sharding; `runner_args_test.gd` plus fixture tests cover parsing,
+  sharding, timings and allow-empty/no-match behavior.
+- **Changed-path impact mapping (`tools/test_impact.py`)**: deterministic
+  transparent mapping of changed tracked+untracked paths (vs `--base`,
+  default merge-base with `origin/main`/`main`) to scoped Python/GDScript
+  tests, harness/net smoke and static verify; unknown/shared paths fall back
+  to full suites with `unknown_paths`. New CLI commands `quick`,
+  `impact [--json]`, `test --changed`, `godot-test --changed`.
+- **CI/local dedupe + safe test optimizations**: CI removed duplicate
+  `unit-integration` job (coverage job runs full Python tests once; required
+  `ci-required` aggregation updated); `playtest_check.py checks` defaults to
+  coverage instead of duplicate test+coverage; `game/tests/test_runner.py`
+  delegates to parallel `dev.py test`. Heavy tools tests kept all scenarios/
+  assertions while caching deterministic PNG/WAV/model outputs across checks;
+  `test_dev_tooling.py`/`test_test_impact.py` cover the new tooling and CI
+  configuration. Report/measurements: `docs/design/TEST_LOOP_SPEEDUP.md`.
+  Isolation exposed and fixed test-order dependency in `audio_rules_test.gd`
+  (`ensure_buses`) and long-temp-path UI budget sensitivity in the runner's
+  short isolated temp paths.
+- **Verification (2026-12-28, branch `ww1/test-loop-speedup`, concurrent host
+  load)**: `dev.py verify` PASS (~4.2 s vs 11.1 s baseline); `dev.py test`
+  **1375 passed / 1 skipped** (~119-128 s vs 313 s baseline); `dev.py coverage`
+  PASS at **97.38% branch** (~128-156 s vs 576 s baseline); `dev.py godot-test
+  --parallel 8` **534 passed / 0 failed / 70 files** three times at 8 workers
+  plus once at 4 workers (~106-144 s vs 276 s baseline); harness and ENet lobby/
+  mission smokes PASS; `quick` typical changes ~9-15 s. No new runtime or
+  dev dependencies (requirements unchanged), `.coveragerc` fail_under stays 95.
+
 ## Multi-Era Architecture Contract & Foundations (Adopted/Seeded 2026-12-28; Shared-Component Migration Pending)
 
 - **User direction:** Janus is a contracted specialist company taking contracts

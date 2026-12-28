@@ -382,15 +382,12 @@ def run_checks(
     python = sys.executable
     commands: List[Tuple[str, List[str]]] = [
         ("verify", [python, "tools/dev.py", "verify"]),
-        ("python tests", [python, "tools/dev.py", "test"]),
     ]
-    if not skip_coverage:
+    if skip_coverage:
+        commands.append(("python tests", [python, "tools/dev.py", "test"]))
+    else:
         commands.append(("coverage >=95%", [python, "tools/dev.py", "coverage"]))
-    commands.extend(
-        [
-            ("multiplayer harness", [python, "game/tests/harness/test_multiplayer.py"]),
-        ]
-    )
+    commands.append(("multiplayer harness", [python, "game/tests/harness/test_multiplayer.py"]))
     results: List[GateResult] = []
     for name, cmd in commands:
         result = run_gate(name, cmd, root, execute=execute, print_fn=print_fn)
