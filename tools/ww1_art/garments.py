@@ -529,7 +529,10 @@ def build_sleeves(ctx: BuildContext, zone: str, cuff_zone: Optional[str] = None,
             ease = lerp(shoulder_ease, wrist_ease, smoothstep(0.0, 0.45, t))
             ease += 0.0040 * gauss(t, 0.32, 0.16)
             ease += 0.0048 * gauss(t, 0.88, 0.075)
-            r0 = base_arm_radius(max(t, 0.03)) + ease
+            # natural adult male sleeve volume: thick wool over upper arm and forearm
+            # muscle, tapering cleanly to a snug cuff (no thin rod at the elbow/wrist)
+            bulk = 0.0042 * gauss(t, 0.24, 0.20) + 0.0052 * gauss(t, 0.72, 0.16) + 0.0030 * smoothstep(0.86, 0.98, t)
+            r0 = base_arm_radius(max(t, 0.03)) + ease + bulk
             ring: List[Vector] = []
             for i in range(segments):
                 phi = 2.0 * math.pi * i / segments
@@ -558,15 +561,15 @@ def build_sleeves(ctx: BuildContext, zone: str, cuff_zone: Optional[str] = None,
             cuff_rings: List[List[Vector]] = []
             wdir = (path[-1] - path[-4]).normalized()
             p_end = path[-1]
-            r_wrist_skin = base_arm_radius(0.985)
+            r_wrist_skin = base_arm_radius(0.985) + 0.0015
             # snug rolled cuff profile: (proximal offset s, radius offset over wrist skin); negative s overhangs wrist
             profile = [
-                (-0.0200, 0.0032),
-                (-0.0110, 0.0050),
+                (-0.0200, 0.0036),
+                (-0.0110, 0.0054),
                 (-0.0035, 0.0092),
                 (0.0040, 0.0100),
-                (cuff_len * 0.55, 0.0116),
-                (cuff_len, 0.0138),
+                (cuff_len * 0.55, 0.0114),
+                (cuff_len, 0.0136),
             ]
             for cj, (s_off, r_off) in enumerate(profile):
                 centre = p_end - wdir * s_off

@@ -12,14 +12,14 @@ const STATIONS: Array[String] = [
 ]
 
 const LABELS: Dictionary = {
-	"inside_trench_bay": "inside_trench_bay — bay 2 fire-step, revetment, duckboards, British A/B, crates, Mills",
-	"over_the_top": "over_the_top — British A shoulder view: wire lane, NML, British C vs German B, ruin + German A (~24 m)",
-	"nml_combat": "nml_combat — British C vs German B at crater debris, ruin strongpoint beyond",
-	"duo_closeup": "duo_closeup — British C (SMLE) and German B (Gewehr 98) 3.5 m apart in NML",
-	"weapons_gear": "weapons_gear — SMLE, Gewehr 98, Mills No.5 on crates with sandbag/revet context",
-	"first_person_trench": "first_person_trench — bay 3: British FP arms + SMLE viewmodel inside the trench",
-	"bay1_dugout": "bay1_dugout — bay 1: dugout entrance, wet floor, duckboards, corrugated revetment",
-	"overview_bay": "overview_bay — 30 m trench line, wire belts, NML and ruin strongpoint establishing view",
+	"inside_trench_bay": "inside_trench_bay — Bay 2 fire-step, revetment, British A/B, crates, Mills",
+	"over_the_top": "over_the_top — British A shoulder view: NML, ruin + German A (~24 m)",
+	"nml_combat": "nml_combat — British C vs German B at crater debris, ruin beyond",
+	"duo_closeup": "duo_closeup — British C (SMLE) & German B (Gewehr 98) 3.5 m apart",
+	"weapons_gear": "weapons_gear — SMLE, Gewehr 98, Mills on crates, sandbag/revet context",
+	"first_person_trench": "first_person_trench — Bay 3: British FP arms + SMLE viewmodel",
+	"bay1_dugout": "bay1_dugout — Bay 1: dugout portal, wet sump, duckboards, revetment",
+	"overview_bay": "overview_bay — 30 m trench line, wire, NML and ruin strongpoint",
 }
 
 var _jobs: Array = []
@@ -211,13 +211,16 @@ func _build_jobs(shots_dir: String, out_dir: String, res: String, diag_dir: Stri
 			"kind": "info",
 			"head": "Hand / arm contact diagnostics",
 			"lines": [
-				"1920x1080 close-ups from the live scene; FP views show the camera-local SMLE rig.",
-				"grip_poses.json weapon_fit: wrist_pos_m + hand_rot_quat_xyzw per weapon/hand.",
-				"Right hand: thumb up/over stock wrist, palm inward, fingers wrapped, index on trigger.",
-				"Left hand: cupped under the fore-end ahead of the magazine, fingers up far side.",
-				"All five soldiers + FP arms use weapon-fit IK; verbose HAND_REACH error 0.00 mm.",
-				"Extra views in diagnostics/: right-hand top/rear/shooter 3/4, support, FP right/support/trigger.",
-				"Outputs outside repo: lookdev-shots/integrated/final_v2/ (see INTEGRATED_BAY.md).",
+				"1920x1080 close-ups from the live integrated scene.",
+				"FP views: camera-local SMLE hip rig in Bay 3.",
+				"weapon_fit: wrist_pos_m + hand_rot_quat_xyzw",
+				"  per weapon/hand in grip_poses.json.",
+				"Right hand: thumb up/over stock wrist, palm in,",
+				"  fingers wrapped, index on trigger.",
+				"Left hand: cupped under fore-end, fingers up.",
+				"All 5 soldiers + FP arms: HAND_REACH 0.00 mm.",
+				"Extra: right-hand top/rear/3q, stance, FP closeups.",
+				"Outputs: .../integrated/final_v2/ (outside repo).",
 			],
 		})
 		_jobs.append({

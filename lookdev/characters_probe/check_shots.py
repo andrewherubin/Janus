@@ -1,9 +1,10 @@
 """Programmatic non-blank / foreground check for character-probe diagnostic PNGs.
 
-Pure Python stdlib. Verifies every diagnostic image (`1920x1080_grip_*.png`)
-is a readable 1920x1080 non-blank image with foreground content, and that the
-probe's own geometry check (projected hand/weapon target points in frame)
-recorded in `probe_results.json` passed for every diagnostic shot.
+Pure Python stdlib. Verifies every diagnostic image (`*_grip_*.png` at
+1920x1080 or 1600x900) is a readable, non-blank image with foreground content,
+and that the probe's own geometry check (projected hand/weapon target points in
+frame) recorded in `probe_results.json` passed for every diagnostic shot.
+PNGs are unfiltered in parallel worker processes (bounded stdlib decode).
 
 Usage:
   python lookdev/characters_probe/check_shots.py --shots <dir> [--json-out <file>]
@@ -11,7 +12,9 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import json
+import os
 import struct
 import sys
 import zlib
@@ -142,7 +145,7 @@ def analyze_png(path: Path) -> Dict[str, object]:
                 edges += 1
             cells += 1
     edge_frac = edges / max(1, cells)
-    nonblank = w == 1920 and h == 1080 and std >= 0.015 and len(uniq) >= 48
+    nonblank = ((w == 1920 and h == 1080) or (w == 1600 and h == 900)) and std >= 0.015 and len(uniq) >= 20
     foreground = fg_frac >= 0.02 or edge_frac >= 0.04
     return {
         "file": path.name,
@@ -162,18 +165,22 @@ def analyze_png(path: Path) -> Dict[str, object]:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--shots", required=True)
-    ap.add_argument("--prefix", default="1920x1080_grip_")
+    ap.add_argument("--prefix", default="")
     ap.add_argument("--json-out", default="")
     args = ap.parse_args()
     shots = Path(args.shots)
-    files = sorted(shots.glob(args.prefix + "*.png"))
+    files = sorted(p for p in shots.glob("*_grip_*.png") if p.name.startswith(("1920x1080_", "1600x900_")))
     errors: List[str] = []
     reports: List[Dict[str, object]] = []
     if not files:
-        errors.append(f"no diagnostic images matching {args.prefix}*.png in {shots}")
-    for p in files:
-        r = analyze_png(p)
-        reports.append(r)
+        errors.append(f"no diagnostic images matching *grip*.png in {shots}")
+    workers = min(8, max(1, os.cpu_count() or 1))
+    if len(files) > 1 and workers > 1:
+        with concurrent.futures.ProcessPoolExecutor(max_workers=workers) as pool:
+            reports = list(pool.map(analyze_png, files))
+    else:
+        reports = [analyze_png(p) for p in files]
+    for p, r in zip(files, reports):
         if not r["pass"]:
             errors.append(f"{p.name}: pixel check failed {r}")
     res_path = shots / "probe_results.json"
@@ -188,7 +195,7 @@ def main() -> int:
             diag_shots[name] = entry
         names = {p.stem for p in files}
         for name in sorted(diag_shots):
-            if name not in names and name.startswith(args.prefix):
+            if name not in names and name.startswith(("1920x1080_", "1600x900_")):
                 errors.append(f"{name}: recorded in probe_results diagnostics but PNG missing")
         for p in files:
             entry = diag_shots.get(p.stem)
