@@ -9,9 +9,10 @@ previews) and the compiled 256 m Juniper Trench pocket world look-dev lab
 (`docs/lookdev/POCKET_WORLD.md`) are implemented and tested. External Gate 1
 blind/manual review and full Gate 1 sign-off remain pending; the playable 3D
 mission loop still launches the temporary legacy WWII mission scene/world, and
-the WW1 trench mission runtime (wiring the pocket world into mission/UI/era
-runtime), runtime character/weapon/audio integration and Gates 2-5 remain
-pending. Governed by [`docs/design/ww1_standards.json`](ww1_standards.json),
+the WW1 trench mission runtime slice is implemented on branch
+`ww1/trench-runtime` and is being wired into the normal mission/UI/era flow on
+`ww1/mission-flow`; runtime character/weapon/audio integration and Gates 2-5
+remain pending. Governed by [`docs/design/ww1_standards.json`](ww1_standards.json),
 [`WW1_QUALITY_STANDARDS.md`](WW1_QUALITY_STANDARDS.md) and
 [`NEXT_ERA_CARRYOVER.md`](NEXT_ERA_CARRYOVER.md).
 

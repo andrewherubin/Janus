@@ -20,6 +20,82 @@ full gameplay replication, manual GPU visual/performance review, manual movement
 QA, ADS sight-picture QA, legacy 2 km map/POI QA and manual WW1 UI 1080p visual/
 accessibility QA remain partial/pending.
 
+## WW1 Trench Mission Runtime Slice (Implemented on branch `ww1/trench-runtime`, 2026-12-28; Not Wired Into Main UI/Co-op, Not Gate-Signed)
+
+- **New isolated mission runtime:** `game/src/ui/trench_mission.tscn/.gd`
+  (with `trench_player.gd`, `trench_enemy_actor.gd`, `trench_fx.gd`,
+  `trench_mission_hud.gd`, `trench_compass.gd`) is a lean, solo-playable WW1
+  Juniper Trench mission scene for both side-parameterized missions
+  (`ww1_over_the_top` assault, `ww1_stand_to` defense) from either
+  British/Commonwealth or German Empire contracts. It loads the compiled
+  `WW1PocketWorld` async (measured warm ready 2.27-2.87 s; loading overlay hides
+  the inherited ~0.6 s kit-palette step), mirrors sector positions 180 degrees
+  for German contracts, uses snapped pocket anchors for spawns/objectives/
+  defenders, `WW1TerrainField` capsule grounding/collision, wire-belt proxies
+  and bidirectional ladder/vault traversal (normal + reverse enemy ladders).
+- **Player/feel:** first-person camera stack reusing Feel Lab `feel_rig.gd`
+  (SMLE/G98 LOD0 + FP arms + grip IK + bolt/mag/clip manipulation + pooled
+  flash/smoke/casings) and `feel_audio.gd` -> `WW1AudioRuntime`; heavy-sim
+  `WW1MovementRules` walk 2.4/crouch 1.4/sprint 4.2 m/s with stamina,
+  cooldown/exhaustion and sprint blocks while ADS/crouched; pure
+  `WW1ActionTimeline` ADS 0.36/0.29 s FOV 74/48, fire, automatic 0.72 s bolt
+  cycle, SMLE 2.45 s / G98 2.62 s reload with reserve planning (10/40, 5/30),
+  bayonet and grenade timings; ballistic spread/recoil/hit zones via
+  `CombatBallistics`; crouch eye 1.60->1.15 m, `ViewMotionRules` camera feel,
+  no jump; 100 health, no regeneration, friendly fire off, downed + 12 s
+  bleed-out (solo fails `bled_out`), `try_revive_support` co-op hook.
+- **Enemies/waves:** 17 initial assault defenders from sector node defender
+  counts (snapped trench anchors) + deterministic defense probes (18/68/118 s,
+  3+3+4 from sap/communication lanes targeting bay I/traverse/strongpoint) +
+  counterattack waves from `WW1SectorRules` (`wave_spawned`, 4/6/4 assault,
+  6/8/12 defense), <=24 active cap. Enemy actors use cached character GLB
+  template duplicates with LOD0 <=15 m / LOD1 <=35 m / LOD2, shared
+  `AnimationTree` locomotion/crouch and `SoldierPoser` two-handed weapon IK
+  overlay for the nearest up to 8 actors within 24 m; AI hold/advance/contest
+  nodes, LOS + vision/hearing detection, telegraphed deterministic-accuracy
+  fire/tracers/whiz/pooled FX, grenadiers, friendly fire off.
+- **Mission loop/FX/HUD/audio:** prep -> creeping barrage impacts/audio and
+  shell-cut wire -> objective actions (clear bays/traverse, bomb dugout,
+  capture strongpoint) or defense hold/breach -> consolidate -> counterattack
+  waves -> relief victory; timeouts/phase timeout/line breach/player bleed-out
+  losses; pooled tracer/flash/smoke/explosion FX; sparse HUD (5-line objective
+  tracker, compass/range, phase clock/wave readout, health/stamina, ammo/
+  reserve/grenade/state, prompt, hit marker, vignette, briefing/result).
+  `WW1AudioRuntime` wired for timeline weapon/footstep/reload events, enemy
+  fire/impacts/artillery/grenade explosions/whiz, 4 ambient beds and 4 landmark
+  detail emitters (CC0 manifest only; manual listening pending).
+- **Host-authority/snapshot hooks:** `get_snapshot()/get_mission_state()`,
+  `restore_snapshot()/apply_snapshot()` (schema
+  `janus-ww1-trench-mission-snapshot-v1`: sector snapshot + player vitals/
+  transform/timeline/reserve/RNG + enemy specs + mission stats) and
+  `validate_remote_action(peer_id, action)`; deterministic 3 s replay equality
+  verified; no ENet transport/replication.
+- **Evidence/tests:** `tests/unit/ww1_trench_mission_test.gd` 9 tests
+  (rules/ammo/vitals/no-FF/bleed/revive, enemy math/rosters, assault/defense
+  sector loops both sides, movement/stamina/traversal, weapon ADS/fire/bolt/
+  reload/reserve/events, mission snapshot, file/scene contract). Headless
+  probes under `lookdev/trench_runtime/`: smoke 4/4 mission/side PASS (ready
+  2.27-2.55 s, reload/crouch/grenade/audio/snapshot/clean teardown), gameplay
+  6/6 PASS (assault British full victory, defense British victory, defense
+  German breach loss at 212.6 s, FF + bleed-out death, snapshot replay equal,
+  German mapping; includes ladder up/down, wire collision/cut, real shot kill),
+  soak 60 s x2 PASS (max 17/6 active, FX 41/15, nodes 1,142/973, 0 ground/
+  bounds/cap/NaN issues). Forward+ 12 shots per resolution at 1920x1080 and
+  1600x900 (temp outside repo) inspected; 6-station 1080p bench
+  `bench_1080.json`: avg 9.04-10.93 ms, p95 9.59-12.46, p99 9.82-14.30, max
+  15.56, 1% low 66.8-96.2 fps, draws 269-343, prims 1.62-1.87M, video mem
+  ~757 MB, nodes 858/539 (an earlier quieter run: 6.4-7.6 ms avg, p95
+  6.9-8.4, p99 7.1-8.8). Details/controls/gaps: `docs/lookdev/TRENCH_MISSION.md`.
+- **Pending/honest gaps:** not wired into Boot/Hub/contracts/Loading/Results/
+  save-XP-roster or main menu (legacy WW2 mission scene remains fallback);
+  no ENet co-op, only hooks; existing 8 enemy archetypes only (no MG emplacement
+  / separate sergeant), shared CC0 weaponless clips + GDScript IK overlay (no
+  authored rifle clips), no kit colliders (terrain/capsule + wire + traversal
+  anchors), no fire-step raised walk surface (ladder/vault required), enemy
+  movement ignores wire collision, no manual listening/visual/interactive
+  1280x720 playtest QA or Gate sign-off. Main UI, `project.godot`, data JSON
+  and legacy scene were not changed.
+
 This file is the single source of truth for what is implemented. Do not claim
 anything beyond this list without adding code and passing tests.
 
@@ -90,6 +166,8 @@ anything beyond this list without adding code and passing tests.
   and `legacy_ww2_*` files are intentionally retained for now.
 
 ## WW1 Active Content, Contracts, Identity & Save v3 Pivot (Implemented 2026-12-28; Trench Runtime Pending)
+
+## WW1 Active Content, Contracts, Identity & Save v3 Pivot (Implemented 2026-12-28; Trench Mission Runtime Added on Branch `ww1/trench-runtime`)
 
 - **Active WW1 catalogs/data:** top-level `game/data/{eras,weapons,enemies,maps,missions}.json`
   are now active WW1 data (single `ww1` era; British Commonwealth vs German
