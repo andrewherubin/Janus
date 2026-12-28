@@ -5,6 +5,16 @@
 Use this map to find where a feature lives and which tests must be updated when
 changing it. Status must match `docs/context/CURRENT_STATE.md`.
 
+## WW1 Third-Person Rifle Combat Animations (Implemented 2026-12-28; Look-Dev/P0 Clips, Not Wired Into Mission Runtime)
+
+| Feature | Source | Primary tests |
+|---------|--------|---------------|
+| Project-owned two-handed rifle combat `AnimationLibrary` (20 clips / 10 groups × SMLE/G98, 56 tracks/clip incl. baked `WeaponAttach`, 30 fps, 1.20 MiB) + `rifle_combat_manifest.json` event/part/attach contract (timeline-synced bolt/trigger/mag/clip schedules, +90°/-90° Y mount offset, CC0 provenance, honest gaps) | `game/assets/ww1/animations/ww1_rifle_combat_library.res`, `rifle_combat_manifest.json`, `RIFLE_COMBAT_PROVENANCE.md`, `RIFLE_COMBAT_LICENSE.txt` | `tests/unit/ww1_rifle_anim_test.gd` (4), `game/tests/unit/tools/test_ww1_rifle_anim.py` (4) |
+| Reproducible authoring/compile/manifest pipeline (Godot headless `SoldierPoser` + `grip_poses.json` v3 `weapon_fit` solves, right-hand bolt/mag/clip manipulation on weapon sockets/pivots, CC0 lower-body bases for aim walk/jog/death, timeline snapshots -> part tracks/events/markers) | `tools/ww1_anim/author_rifle_combat.gd`, `build_rifle_combat_library.gd`, `build_rifle_combat_manifest.py` | `game/tests/unit/tools/test_ww1_rifle_anim.py`, `python tools/dev.py verify/test/coverage` |
+| Isolated Rifle Animation Lab/probe: AnimationTree BlendSpace1D aim idle/walk/jog + crouch blend + OneShot action slot on British/German LOD0/LOD1 with attached SMLE/G98, manifest part/event runtime, trench-range kit world, 67 stills each 1920x1080/1600x900 + 7 contact sheets (temp), headless 531-check validation, CPU bench 8 LOD1 / 24 LOD2 (~32-40 µs/actor, no per-frame IK) | `lookdev/rifle_anim_lab/` (`rifle_anim_lab.tscn`, `rifle_anim_lab.gd`, `rifle_anim_actor.gd`, `render_sheets.gd`), `docs/lookdev/RIFLE_COMBAT_ANIMATIONS.md` | `tests/unit/ww1_rifle_anim_test.gd`, headless lab validation, `python tools/dev.py godot-test`, `python tools/dev.py verify` |
+
+## Multi-Era Architecture Contract & Foundations (Adopted/Seeded 2026-12-28; Shared-Component Migration Pending)
+
 ## Multi-Era Architecture Contract & Foundations (Adopted/Seeded 2026-12-28; Mission Flow/Loading/Results Seams Wired; Remaining Shared-Component Migration Pending)
 
 | Feature | Source | Primary tests |
