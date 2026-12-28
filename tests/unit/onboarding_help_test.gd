@@ -529,7 +529,7 @@ func test_results_debrief_reports_cause_objectives_and_losses() -> void:
 	assert_true(summary.text.contains("deployed mercenary was killed"))
 	assert_true(summary.text.contains("No fee was granted"))
 	assert_true(summary.text.contains("OBJECTIVES"))
-	assert_true(summary.text.contains("SECTION  1/3"))
+	assert_true(summary.text.contains("MERCENARIES  1/3"))
 	assert_true((results.find_child("DeployedStatus", true, false) as Label).text.contains("KILLED IN ACTION"))
 	assert_true((results.find_child("DeployedKit", true, false) as Label).text.contains("KIT LOST"))
 	assert_true((results.find_child("DeployedDeeds", true, false) as Label).text.contains("DEEDS"))

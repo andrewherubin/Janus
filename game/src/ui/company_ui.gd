@@ -381,7 +381,7 @@ static func fixture_cost(fixture_id: String, era: String = "") -> int:
 
 
 static func ledger_header(funds: int, roster_count: int, max_roster: int = 3) -> String:
-	return "LEDGER £%d · SECTION %d/%d" % [funds, roster_count, max_roster]
+	return "LEDGER £%d · MERCENARIES %d/%d" % [funds, roster_count, max_roster]
 
 
 static func signed_pounds(amount: int) -> String:

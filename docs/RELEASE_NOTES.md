@@ -7,36 +7,43 @@
 **See also:** `docs/KNOWN_ISSUES.md`, `docs/PLAYTEST.md`,
 `docs/RELEASE_CHECKLIST.md`, `docs/context/CURRENT_STATE.md`.
 
-**Current-tree note (2026-12-28, branch `ww1/phase2-company-ui`, pending merge):** active
+**Current-tree note (2026-12-28; Phase 2 merged main `8582e6e`, v4 UI feedback pass on branch `ww1/ui-mercenary-models`, pending merge):** active
 data/contracts/identity/save v4 and the Boot/Command Post/3-tab company shell are on the
 WW1 Somme/Ancre September 1916 pivot (British/German sides, trench-sector map, committed
 WW1 Somme atmospheric UI, local schema 4 `janus-company-v1` hard reset below v4 clearing
 older saves/backups/journal with no migration). Phase 2 of the Mercenary & Section Work
-redesign is implemented and tested: v4 company state/save, transparent seeded orders,
-DEPLOY/SECTION/LAN shell (ink-on-paper operations map/order rows, typographic Muster,
-read-only kit preview/side toggle; typed Roster dossier/treatment/retirement modal, free
-draft + persisted tiered notices GBP 40/80/140, dark Hall plaque wall/Veterans/Roll of
-Honour/Legacy fixtures/fund), person-first Results debrief sheet, and removal of legacy
-levels/XP/specializations/classes/rarity/Armory/equip/refresh/lock-in paths. The UI was
-reworked from scratch as a visual-first full-bleed atmospheric WW1 Somme treatment
-(backdrops reuse the actual WW1PocketWorld mission terrain/trench kit/overcast sky
-rendered once at runtime into cached per-screen world plates from era-profile map
-metadata with light fog/haze/rain/vignette grading and neutral era-token fallback;
-aged parchment/map/ruled/board/plaque field sheets, serif display headings, ink buttons/
-stamps, responsive 1280x720 layouts) with no mercenary model cards or character previews
-on active screens (typographic dossiers/plaques only; legacy preview components remain
-unused). The compiled 256 m Juniper Trench pocket world backs the WW1 trench mission
-runtime, and the normal local **solo** flow plays the WW1 trench mission end to end
-(Deploy/contract -> Loading -> generic data-driven `mission_flow` host -> trench runtime ->
-v4 settlement/permadeath/journal/save -> Results, both missions and both sides). Mission
-runtime/loading/result/side/copy/theme seams are data-driven from era profile + mission
-runtime data with a synthetic second-era fixture test; full multi-era UI tokenization/extra
-eras remain deferred. Phase 3 (trench runtime Section Work/kit integration), Phase 4 (WW1
-ENet protocol v4 co-op replication/settlement/reconnect) and Phase 5 (tuning/manual QA/
-next-era/legacy cleanup) remain pending; Gates 1-5 are not signed off. The temporary legacy
-WWII mission scene/world is no longer the default solo mission; it remains only for the
-existing ENet LAN co-op path and legacy tests/probes until WW1 co-op replication lands
-(the historical feature list below describes the legacy prototype and its playtest build).
+redesign is merged and tested: v4 company state/save, transparent seeded orders, visible
+`DEPLOY` / `MERCENARIES` / `LAN` shell (ink-on-paper operations map/order rows, concise
+Muster + vertical roster selector, kit drawer/side toggle; Roster Muster Roll + expanded
+dossier/treatment/retirement modal + ledger modal, free draft/paid notice mode toggle GBP
+40/80/140, Hall tabs/plaque/records/legacy/fund), person-first showroom Results debrief
+sheet, and removal of legacy levels/XP/specializations/classes/rarity/Armory/equip/refresh/
+lock-in paths. The v4 UI feedback pass restored real high-resolution 3D mercenary showrooms
+as page centerpieces (actual committed LOD0 WW1 soldier/rifle GLBs in static on-change
+transparent SubViewports with MSAA 4x/FXAA/debanding, overcast lighting and contact shadow)
+inside a simplified one-focus-per-screen visual-first layout with compact 3D bust entries,
+hover/focus summaries, click/keyboard-expanded dossiers, and progressive disclosure; no old
+flat model cards/2D portraits are instantiated on active screens. Visible copy is
+MERCENARIES / company terminology (Muster Roll/Mercenary Ledger, Company Memorial,
+Contracted Specialist Company, Silk Company Scarf) while co-op Section Work/Section
+Coverage names remain. Real-game world-plate backdrop startup was fixed (deferred capture
+node attach + `_ready` coroutine start + cleanup/warnings; previously a ready-time
+`Parent node is busy` / null-tree failure left the fallback gradient on real installs),
+verified by unit regression, probe ready-timing scenario and a real Boot main-scene check.
+The compiled 256 m Juniper Trench pocket world backs the WW1 trench mission runtime, and
+the normal local **solo** flow plays the WW1 trench mission end to end (Deploy/contract ->
+Loading -> generic data-driven `mission_flow` host -> trench runtime -> v4 settlement/
+permadeath/journal/save -> Results, both missions and both sides). Mission runtime/loading/
+result/side/copy/theme seams are data-driven from era profile + mission runtime data with a
+synthetic second-era fixture test; full multi-era UI tokenization/extra eras remain
+deferred. Evidence: headless + Forward+ 1920x1080/1600x900/1280x720 probes/contact sheets
+under temp `lookdev-shots/p2_ui/v4` (16 shots, 2 sheets). Phase 3 (trench runtime Section
+Work/kit integration), Phase 4 (WW1 ENet protocol v4 co-op replication/settlement/
+reconnect) and Phase 5 (tuning/manual QA/next-era/legacy cleanup) remain pending; Gates
+1-5 are not signed off. The temporary legacy WWII mission scene/world is no longer the
+default solo mission; it remains only for the existing ENet LAN co-op path and legacy
+tests/probes until WW1 co-op replication lands (the historical feature list below describes
+the legacy prototype and its playtest build).
 Manual interactive/listening QA, external Gate review and Gates 1-5 sign-off remain pending.
 
 ### What this build includes
