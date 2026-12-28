@@ -1,11 +1,12 @@
 extends SceneTree
 
-## Phase 2 3-tab company UI evidence probe: drives the visual-first atmospheric
-## Boot / Deploy / Section Roster / Retirement modal / Section Hiring / Section
-## Hall / Results / Loading / LAN screens plus a synthetic-era shared panel,
-## asserts typographic no-model-card screens, and captures Forward+ screenshots
-## at the requested window size with contact sheets and a JSON report. In
-## headless mode it runs the same state/node assertions without image capture.
+## Phase 2/3 UI evidence probe for the simplified visual-first company shell:
+## Boot / Deploy / Mercenaries Roster / Hiring (free + notice modes) / Hall
+## (Hall of Fame, Roll, Veterans, Legacy) / Retirement modal / Results / LAN /
+## Loading / synthetic-era panel. It also runs a real ready()-timing backdrop
+## regression (add_backdrop during child setup), asserts the high-resolution 3D
+## showroom contract and old flat card absence, and captures Forward+ screenshots
+## + contact sheets + a JSON report at the requested window size.
 ## Usage:
 ##   godot --path . --script res://lookdev/ui_probe/company_ui_probe.gd -- --out=<dir> --width=1920 --height=1080
 
@@ -23,18 +24,24 @@ var _height: int = 1080
 var _out_dir: String = ""
 var _sheets_dir: String = ""
 var _headless: bool = false
-var _report: Dictionary = {"schema": "janus-p2-ui-probe-v1", "ok": true, "errors": [], "shots": [], "sheets": [], "checks": {}}
+var _report: Dictionary = {"schema": "janus-p2-ui-probe-v4", "ok": true, "errors": [], "shots": [], "sheets": [], "checks": {}}
 var _sheet_shots: Array = []
 var _gs: Node = null
 var _audio: Node = null
 var _net: Node = null
 
 
+class ReadyBackdropHost extends Control:
+	func _ready() -> void:
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		UITheme.add_backdrop(self, "boot")
+
+
 func _initialize() -> void:
 	_args = _parse_args()
 	_width = int(str(_args.get("width", "1920")))
 	_height = int(str(_args.get("height", "1080")))
-	_out_dir = str(_args.get("out", "C:/Users/Andrew/AppData/Local/Temp/opencode/lookdev-shots/p2_ui/v3/forwardplus/%dx%d" % [_width, _height]))
+	_out_dir = str(_args.get("out", "C:/Users/Andrew/AppData/Local/Temp/opencode/lookdev-shots/p2_ui/v4/forwardplus/%dx%d" % [_width, _height]))
 	_sheets_dir = _out_dir.path_join("..").path_join("sheets_%dx%d" % [_width, _height]).simplify_path()
 	_run.call_deferred()
 
@@ -106,6 +113,7 @@ func _fresh_company() -> void:
 	_cleanup_files()
 	_gs.set("save_service", SaveServiceScript.new(SAVE_PATH, JOURNAL_PATH))
 	_gs.call("new_profile", false)
+	_gs.call("ensure_starter_roster")
 	_gs.set("selected_merc_uuid", "")
 	_audio.call("apply_settings", AudioRules.default_settings())
 	_audio.call("set_music_state", "silent", true)
@@ -174,13 +182,70 @@ func _capture(name: String, detail: Dictionary = {}) -> void:
 		print("P2_UI_SHOT_HEADLESS %s" % name)
 
 
-func _root_clear() -> void:
-	for child in get_root().get_children():
-		if child == get_root():
-			continue
-		child.queue_free()
-	await process_frame
-	await process_frame
+func _visible_text(root: Node) -> String:
+	var acc := {"text": ""}
+	_collect_text(root, acc)
+	return str(acc["text"])
+
+
+func _collect_text(root: Node, acc: Dictionary) -> void:
+	if root is CanvasItem and not (root as CanvasItem).visible:
+		return
+	if root is Label:
+		acc["text"] = str(acc["text"]) + " " + (root as Label).text
+	elif root is Button:
+		acc["text"] = str(acc["text"]) + " " + (root as Button).text
+	for child in root.get_children():
+		_collect_text(child, acc)
+
+
+func _old_model_widget_count(root: Node) -> int:
+	return root.find_children("*", "MercenaryModelPreview", true, false).size() + root.find_children("*", "MercenaryPortrait", true, false).size()
+
+
+func _showroom_contract(root: Node, node_name: String, key: String, expected_faction: String = "") -> void:
+	var old_widgets := _old_model_widget_count(root)
+	_check("%s_no_old_cards" % key, old_widgets == 0, "found %d old model-card/portrait nodes" % old_widgets)
+	var show: Variant = root.find_child(node_name, true, false)
+	var ok: bool = show != null and show.has_method("get_viewport_node")
+	var detail := "missing showroom %s" % node_name
+	if ok:
+		var path := str(show.call("get_character_asset_path"))
+		var vp: Variant = show.call("get_viewport_node")
+		var cont: Variant = show.call("get_container")
+		var vp_ok := vp is SubViewport and (vp as SubViewport).msaa_3d == Viewport.MSAA_4X and (vp as SubViewport).screen_space_aa == Viewport.SCREEN_SPACE_AA_FXAA and (vp as SubViewport).use_debanding and (vp as SubViewport).transparent_bg
+		var target: Vector2i = show.call("get_render_target_size")
+		var target_ok := target.y >= 900
+		if not _headless and vp is SubViewport:
+			target_ok = target_ok and (vp as SubViewport).size.y >= 900
+		var cont_ok := cont is SubViewportContainer and (cont as SubViewportContainer).stretch and (cont as SubViewportContainer).texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		ok = bool(show.call("is_using_ww1_rig")) and int(show.call("get_character_lod")) == 0 \
+			and path.begins_with("res://game/assets/ww1/characters/") and path.ends_with("_lod0.glb") \
+			and vp_ok and target_ok and cont_ok \
+			and show.call("get_weapon_node") != null and ["smle_no1_mk3", "gewehr_98"].has(str(show.call("get_weapon_id"))) \
+			and (show.call("get_light_nodes") as Array).size() >= 4 \
+			and show.call("get_world_environment") != null
+		if expected_faction != "":
+			ok = ok and str(show.call("get_character_faction")) == expected_faction
+		detail = "path=%s target=%s faction=%s" % [path, str(target), str(show.call("get_character_faction"))]
+	_check(key, ok, detail)
+
+
+func _run_backdrop_ready_timing() -> void:
+	_fresh_company()
+	var host := ReadyBackdropHost.new()
+	host.name = "ReadyTimingHost"
+	get_root().add_child(host)
+	await _wait_frames(2)
+	await _wait_for_backdrops()
+	var art: Variant = host.find_child("BackdropArt", true, false)
+	var source := str(art.call("get_backdrop_source")) if art != null else "missing"
+	if _headless:
+		_check("backdrop_ready_timing", art != null, source)
+	else:
+		_check("backdrop_ready_timing", art != null and source == "world_plate", "ready()-timing backdrop source=%s" % source)
+	host.free()
+	await _wait_frames(2)
 
 
 func _run() -> void:
@@ -193,11 +258,12 @@ func _run() -> void:
 		return
 	_configure_window()
 	_cleanup_files()
+	DirAccess.make_dir_recursive_absolute(_out_dir)
 	if not _headless:
-		DirAccess.make_dir_recursive_absolute(_out_dir)
 		DirAccess.make_dir_recursive_absolute(_sheets_dir)
-	else:
-		DirAccess.make_dir_recursive_absolute(_out_dir)
+
+	# Regression: backdrop created during a screen's _ready() child-setup timing.
+	await _run_backdrop_ready_timing()
 
 	# Boot
 	_fresh_company()
@@ -206,8 +272,9 @@ func _run() -> void:
 	await _wait_frames(3)
 	var boot_text := _visible_text(boot)
 	_check("boot_no_xp", not boot_text.to_upper().contains(" XP"), boot_text.left(220))
-	_check("boot_typographic_no_model", boot.find_children("*", "MercenaryModelPreview", true, false).is_empty() and boot.find_children("*", "MercenaryPortrait", true, false).is_empty(), "Boot should be typographic/atmospheric, no model cards")
 	_check("boot_identity", boot_text.contains("JANUS") and boot_text.contains("PLAY"), boot_text.left(160))
+	_check("boot_tab_labels", not boot_text.contains("SECTION") and boot_text.contains("MERCENARIES"), boot_text.left(300))
+	_showroom_contract(boot, "BootMercShowroom", "boot_showroom", "british")
 	await _wait_for_backdrops()
 	if not _headless:
 		var boot_backdrop: Variant = boot.find_child("BackdropArt", true, false)
@@ -220,57 +287,105 @@ func _run() -> void:
 	await _capture("boot")
 	boot.free()
 
-	# Deploy
+	# Deploy (default) + kit drawer expanded
 	_fresh_company()
 	var hub: Control = (load(HUB_SCENE) as PackedScene).instantiate() as Control
 	get_root().add_child(hub)
 	await _wait_frames(3)
 	var deploy_text := _visible_text(hub)
 	_check("deploy_three_tabs", hub.find_child("Tab_deploy", true, false) != null and hub.find_child("Tab_section", true, false) != null and hub.find_child("Tab_lan", true, false) != null)
-	_check("deploy_no_legacy_tabs", hub.find_child("Tab_armory", true, false) == null and hub.find_child("Tab_mercenaries", true, false) == null)
+	_check("deploy_tab_mercenaries", (hub.find_child("Tab_section", true, false) as Button).text == "MERCENARIES")
+	_check("deploy_ledger_copy", deploy_text.contains("MERCENARIES 1/3"), deploy_text.left(220))
+	_check("deploy_no_section_copy", not deploy_text.contains("SECTION"), deploy_text.left(260))
 	_check("deploy_no_legacy_words", not deploy_text.to_lower().contains("armory") and not deploy_text.to_lower().contains("refresh") and not deploy_text.to_upper().contains(" XP"), deploy_text.left(300))
 	_check("deploy_orders_kit", hub.find_child("OrdersCards", true, false) != null and hub.find_child("KitPreviewPanel", true, false) != null and hub.find_child("OperationsMap", true, false) != null)
-	_check("deploy_no_model_cards", hub.find_children("*", "MercenaryModelPreview", true, false).is_empty() and hub.find_children("*", "MercenaryPortrait", true, false).is_empty(), "Deploy should not show model-card previews")
+	_check("deploy_kit_collapsed", hub.find_child("KitDrawerLayer", true, false) != null and not (hub.find_child("KitDrawerLayer", true, false) as Control).visible)
+	_showroom_contract(hub, "DeployMercShowroom", "deploy_showroom")
 	await _capture("deploy")
+	if hub.find_child("KitDetailsToggle", true, false) != null:
+		(hub.find_child("KitDetailsToggle", true, false) as Button).pressed.emit()
+		await _wait_frames(2)
+		_check("deploy_kit_expands", (hub.find_child("KitDrawerLayer", true, false) as Control).visible)
+		await _capture("deploy_kit_expanded")
+		if hub.find_child("CloseKitDrawer", true, false) != null:
+			(hub.find_child("CloseKitDrawer", true, false) as Button).pressed.emit()
+		await _wait_frames(2)
 
-	# Section Roster dossier
+	# Mercenaries -> Hiring free mode (compact visual candidates + expanded showroom)
 	hub.call("_switch_tab", "section", false)
-	await _wait_frames(3)
-	var roster_text := _visible_text(hub)
-	_check("roster_dossier", hub.find_child("DossierName", true, false) != null and hub.find_child("DossierTraits", true, false) != null and hub.find_child("DossierLegend", true, false) != null)
-	_check("roster_no_legacy", not roster_text.to_lower().contains("rarity") and not roster_text.to_lower().contains("class") and not roster_text.to_upper().contains(" XP"), roster_text.left(300))
-	_check("roster_no_model_cards", hub.find_children("*", "MercenaryModelPreview", true, false).is_empty() and hub.find_children("*", "MercenaryPortrait", true, false).is_empty(), "Roster should not show model-card previews")
-	await _capture("section_roster")
-
-	# Retirement modal
-	var retire_btn := hub.find_child("RetireButton", true, false) as Button
-	_check("retire_button", retire_btn != null and not retire_btn.disabled)
-	if retire_btn != null:
-		retire_btn.pressed.emit()
-	await _wait_frames(3)
-	var modal := hub.find_child("RetirementModal", true, false) as Control
-	_check("retire_modal", modal != null and modal.visible)
-	if modal != null:
-		var modal_text := _visible_text(modal)
-		_check("retire_modal_content", modal_text.contains("HOLD: RETIRE") and modal_text.contains("KEEP SERVING") and (modal_text.contains("LEGEND") or modal_text.contains("Legend")) and modal_text.contains("£"), modal_text.left(260))
-	await _capture("retirement_modal")
-	var keep := hub.find_child("KeepServingButton", true, false) as Button
-	if keep != null:
-		keep.pressed.emit()
-	await _wait_frames(2)
-
-	# Section Hiring
-	hub.call("_switch_section_pane", "hiring", false)
-	hub.call("_refresh_hiring")
+	hub.call("_switch_section_pane", "hiring", true)
 	await _wait_frames(3)
 	var hiring_text := _visible_text(hub)
-	_check("hiring_cards", hub.find_child("IntakeCard_0", true, false) != null and hub.find_child("NoticeTier_contractor", true, false) != null and hub.find_child("NoticeTier_specialist", true, false) != null)
-	_check("hiring_tiers", hub.find_child("NoticeTier_renowned", true, false) != null and hiring_text.contains("£40") and hiring_text.contains("£80") and hiring_text.contains("£140"))
+	_check("hiring_free_default", str(hub.get("_hiring_mode")) == "free" and (hub.find_child("HiringFreePanel", true, false) as Control).visible and not (hub.find_child("NoticeModePanel", true, false) as Control).visible)
+	_check("hiring_cards", hub.find_child("IntakeCard_0", true, false) != null and hub.find_child("IntakeCard_1", true, false) != null)
 	_check("hiring_no_refresh", not hiring_text.to_lower().contains("refresh"), hiring_text.left(260))
-	await _capture("section_hiring")
+	var hire_card1: Variant = hub.find_child("IntakeCard_1", true, false)
+	if hire_card1 != null:
+		(hire_card1 as Button).focus_entered.emit()
+		var quick: Variant = hub.find_child("HiringQuickInfo", true, false)
+		_check("hiring_hover_summary", quick != null and str((quick as Label).text).strip_edges() != "", str((quick as Label).text) if quick != null else "")
+	_showroom_contract(hub, "HiringCandidateShowroom", "hiring_showroom")
+	await _capture("mercenaries_hiring")
+
+	# Hiring notice mode (toggle swaps the board, no side-by-side competing panels)
+	(hub.find_child("HiringModeNoticeButton", true, false) as Button).pressed.emit()
+	await _wait_frames(2)
+	var notice_text := _visible_text(hub)
+	_check("hiring_notice_mode", str(hub.get("_hiring_mode")) == "notice" and (hub.find_child("NoticeModePanel", true, false) as Control).visible and not (hub.find_child("HiringFreePanel", true, false) as Control).visible)
+	_check("hiring_tiers", hub.find_child("NoticeTier_renowned", true, false) != null and notice_text.contains("£40") and notice_text.contains("£80") and notice_text.contains("£140"))
+	(hub.find_child("PostNoticeButton", true, false) as Button).pressed.emit()
+	await _wait_frames(3)
+	_check("hiring_notice_candidates", hub.find_child("NoticeCard_0", true, false) != null and hub.find_child("SignNoticeButton_0", true, false) != null)
+	var notice_card0: Variant = hub.find_child("NoticeCard_0", true, false)
+	if notice_card0 != null:
+		(notice_card0 as Button).pressed.emit()
+		await _wait_frames(2)
+	await _capture("mercenaries_hiring_notice")
+
+	# Hire two volunteers so the roster shows a compact multi-entry Muster Roll.
+	_gs.call("hire_candidate", "intake", 0)
+	_gs.call("hire_candidate", "intake", 0)
+	hub.call("_switch_section_pane", "roster", true)
+	await _wait_frames(3)
+	var roster_text := _visible_text(hub)
+	_check("roster_compact_entries", (hub.find_child("RosterBaysRow", true, false) as VBoxContainer).get_child_count() >= 3)
+	_check("roster_dossier", hub.find_child("DossierName", true, false) != null and hub.find_child("DossierTraits", true, false) != null and hub.find_child("DossierLegend", true, false) != null)
+	_check("roster_no_legacy", not roster_text.to_lower().contains("rarity") and not roster_text.to_lower().contains("class") and not roster_text.to_upper().contains(" XP"), roster_text.left(300))
+	_check("roster_ledger_collapsed", hub.find_child("LedgerModal", true, false) != null and not (hub.find_child("LedgerModal", true, false) as Control).visible)
+	_showroom_contract(hub, "DossierShowroom", "roster_showroom")
+	var roster_bays: Variant = hub.find_child("RosterBaysRow", true, false)
+	if roster_bays != null and (roster_bays as Control).get_child_count() >= 2:
+		var second_entry: Variant = (roster_bays as Control).get_child(1)
+		if second_entry is Button:
+			(second_entry as Button).focus_entered.emit()
+			var quick_r: Variant = hub.find_child("RosterQuickInfo", true, false)
+			_check("roster_hover_summary", quick_r != null and str((quick_r as Label).text).strip_edges() != "", str((quick_r as Label).text) if quick_r != null else "")
+			var before_name := (hub.find_child("DossierName", true, false) as Label).text
+			(second_entry as Button).pressed.emit()
+			await _wait_frames(2)
+			var after_name := (hub.find_child("DossierName", true, false) as Label).text
+			_check("roster_click_expands", after_name != before_name and after_name.length() > 2, "%s -> %s" % [before_name, after_name])
+	await _capture("mercenaries_roster")
+
+	# Retirement modal
+	var retire_btn: Variant = hub.find_child("RetireButton", true, false)
+	_check("retire_button", retire_btn != null and not (retire_btn as Button).disabled)
+	if retire_btn != null:
+		(retire_btn as Button).pressed.emit()
+	await _wait_frames(3)
+	var modal: Variant = hub.find_child("RetirementModal", true, false)
+	_check("retire_modal", modal != null and (modal as Control).visible)
+	if modal != null:
+		var modal_text := _visible_text(modal as Node)
+		_check("retire_modal_content", modal_text.contains("HOLD: RETIRE") and modal_text.contains("KEEP SERVING") and modal_text.contains("LEGEND") and modal_text.contains("£"), modal_text.left(260))
+	await _capture("retirement_modal")
+	var keep: Variant = hub.find_child("KeepServingButton", true, false)
+	if keep != null:
+		(keep as Button).pressed.emit()
+	await _wait_frames(2)
 	hub.free()
 
-	# Section Hall with Legend, Roll of Honour and legacy fixtures/fund
+	# Hall: Hall of Fame, Roll of Honour, Legacy (fresh company with legend + fallen + veteran)
 	_fresh_company()
 	var company_map: Dictionary = _gs.call("company") as Dictionary
 	var roster_raw: Array = company_map["roster"] as Array
@@ -294,6 +409,10 @@ func _run() -> void:
 	var hired: Variant = _gs.call("hire_candidate", "intake", 0)
 	_check("hall_hire_fallback", hired is Dictionary)
 	var hired_uuid := str((hired as Dictionary).get("uuid", "")) if hired is Dictionary else ""
+	var hired2: Variant = _gs.call("hire_candidate", "intake", 0)
+	if hired2 is Dictionary:
+		var vet_ret: Dictionary = _gs.call("retire_merc", str((hired2 as Dictionary).get("uuid", "")), false) as Dictionary
+		_check("hall_retire_veteran", bool(vet_ret.get("ok", false)), str(vet_ret))
 	var contract := ContractData.new("ww1_over_the_top", "ww1", false, "ww1_over_the_top", "british_commonwealth")
 	_gs.call("start_mission", contract, hired_uuid)
 	_gs.call("fail_mission", "active_merc_killed")
@@ -304,19 +423,33 @@ func _run() -> void:
 	get_root().add_child(hub)
 	await _wait_frames(3)
 	hub.call("_switch_tab", "section", false)
-	hub.call("_switch_section_pane", "hall", false)
-	hub.call("_refresh_hall")
+	hub.call("_switch_section_pane", "hall", true)
 	await _wait_frames(4)
 	var hall_text := _visible_text(hub)
-	_check("hall_lists", hub.find_child("HallAlcove", true, false) != null and hub.find_child("HallLegendText_0", true, false) != null and hub.find_child("RollEntry_0", true, false) != null)
-	_check("hall_legacy", hall_text.contains("Oak Cabinet") or hall_text.contains("oak") or hall_text.contains("Cabinet"))
-	_check("hall_fund_tier", hall_text.contains("WELL-WISHER") or hall_text.contains("Benevolent") or hall_text.contains("benevolent"), hall_text.left(260))
-	await _capture("section_hall")
+	_check("hall_default_tab", str(hub.get("_hall_mode")) == "hall" and (hub.find_child("HallView_hall", true, false) as Control).visible and not (hub.find_child("HallView_roll", true, false) as Control).visible)
+	_check("hall_lists", hub.find_child("HallAlcove", true, false) != null and hub.find_child("HallLegendText_0", true, false) != null and hub.find_child("HallAlcoveSlot_0", true, false) != null)
+	_check("hall_detail_copy", hall_text.to_upper().contains("LEGEND") and (hall_text.contains("hall-001") or hall_text.to_upper().contains("HALL-001")), hall_text.left(300))
+	_showroom_contract(hub, "HallMercShowroom", "hall_showroom")
+	await _capture("mercenaries_hall")
+	(hub.find_child("HallTab_roll", true, false) as Button).pressed.emit()
+	await _wait_frames(3)
+	_check("hall_roll_tab", (hub.find_child("HallView_roll", true, false) as Control).visible and hub.find_child("RollEntry_0", true, false) != null)
+	_check("hall_roll_compact", _visible_text(hub).to_lower().contains("kit lost"), _visible_text(hub).left(220))
+	await _capture("mercenaries_roll")
+	(hub.find_child("HallTab_veterans", true, false) as Button).pressed.emit()
+	await _wait_frames(2)
+	_check("hall_veterans_tab", (hub.find_child("HallView_veterans", true, false) as Control).visible and hub.find_child("VeteranEntry_0", true, false) != null)
+	(hub.find_child("HallTab_legacy", true, false) as Button).pressed.emit()
+	await _wait_frames(2)
+	var legacy_text := _visible_text(hub)
+	_check("hall_legacy_tab", (hub.find_child("HallView_legacy", true, false) as Control).visible and (legacy_text.contains("Oak Cabinet") or legacy_text.contains("oak") or legacy_text.contains("Cabinet")))
+	_check("hall_fund_tier", legacy_text.contains("WELL-WISHER") or legacy_text.contains("Benevolent") or legacy_text.contains("benevolent"), legacy_text.left(260))
+	await _capture("mercenaries_legacy")
 	hub.free()
 
-	# Results person-first debrief
+	# Results person-first debrief with 3D hero
 	_fresh_company()
-	var results_uuid := str(_gs.get("selected_merc_uuid"))
+	var results_uuid := str(((_gs.call("roster_dicts") as Array)[0] as Dictionary).get("uuid", ""))
 	_gs.call("start_mission", contract, results_uuid)
 	for obj in (_gs.get("objectives") as Array):
 		if not (obj as ObjectiveData).optional:
@@ -329,6 +462,7 @@ func _run() -> void:
 	_check("results_person_first", results_text.contains("LEDGER") and results_text.contains("SECTION WORK") and results_text.contains("WOUNDED") and (results_text.contains("KIT RETURNED") or results_text.contains("KIT LOST")))
 	_check("results_no_legacy", not results_text.to_upper().contains(" XP") and not results_text.to_upper().contains("SPECIALIZATION") and not results_text.to_upper().contains("RARITY"))
 	_check("results_prompts", results.find_child("ReturnToHubButton", true, false) != null and results.find_child("DraftPromptButton", true, false) != null and results.find_child("HallPromptButton", true, false) != null)
+	_showroom_contract(results, "ResultsMercShowroom", "results_showroom", "british")
 	await _capture("results")
 	results.free()
 
@@ -347,8 +481,10 @@ func _run() -> void:
 	loading_screen.free()
 	_gs.set("active_contract", null)
 
-	# LAN lobby connected with merc card + Section Coverage strip
+	# LAN lobby connected: visual squad muster + lineup + collapsible coverage
 	_fresh_company()
+	_gs.call("hire_candidate", "intake", 0)
+	_gs.call("hire_candidate", "intake", 0)
 	hub = (load(HUB_SCENE) as PackedScene).instantiate() as Control
 	get_root().add_child(hub)
 	await _wait_frames(3)
@@ -362,10 +498,16 @@ func _run() -> void:
 		await _wait_frames(4)
 		var lan_text := _visible_text(lobby)
 		_check("lan_merc_card", lobby.find_child("ActiveMercSummary", true, false) != null and lobby.find_child("LobbyMercStatusChip", true, false) != null)
-		_check("lan_coverage", lobby.find_child("SectionCoveragePanel", true, false) != null and lan_text.to_lower().contains("section coverage"))
-		_check("lan_no_model_cards", lobby.find_children("*", "MercenaryModelPreview", true, false).is_empty() and lobby.find_children("*", "MercenaryPortrait", true, false).is_empty(), "LAN should not show model-card previews")
+		_check("lan_lineup", lobby.find_child("LobbyLineup", true, false) != null and (lobby.find_child("LobbyLineup", true, false) as Control).get_child_count() >= 2)
+		_check("lan_coverage_collapsed", lobby.find_child("SectionCoveragePanel", true, false) != null and not (lobby.find_child("SectionCoveragePanel", true, false) as Control).visible)
+		_showroom_contract(lobby, "LobbyMercShowroom", "lan_showroom")
 		_check("lan_no_shared_economy", not lan_text.to_lower().contains("shared"), lan_text.left(260))
 		await _capture("lan_lobby")
+		(lobby.find_child("CoverageToggleButton", true, false) as Button).pressed.emit()
+		await _wait_frames(2)
+		var coverage_text := _visible_text(lobby)
+		_check("lan_coverage_expands", (lobby.find_child("SectionCoveragePanel", true, false) as Control).visible and coverage_text.to_lower().contains("section coverage"), coverage_text.left(260))
+		await _capture("lan_coverage_expanded")
 		_net.call("disconnect_session")
 	hub.free()
 
@@ -391,8 +533,8 @@ func _run() -> void:
 	col.add_child(side_chip)
 	var pattern := UITheme.make_label("%s // %s" % [CompanyDisplay.pattern_label("line", era), CompanyDisplay.tier_label("signature", era)], UITheme.FONT_BODY, tokens.color("brass_pale"))
 	col.add_child(pattern)
-	var body := UITheme.make_label(EraContext.copy(era, "tagline", ""), UITheme.FONT_SMALL, tokens.color("muted"), true)
-	col.add_child(body)
+	var body_label := UITheme.make_label(EraContext.copy(era, "tagline", ""), UITheme.FONT_SMALL, tokens.color("muted"), true)
+	col.add_child(body_label)
 	get_root().add_child(panel)
 	await _wait_frames(3)
 	var synth_text := _visible_text(panel)
@@ -412,7 +554,7 @@ func _run() -> void:
 		var key_shots: Array = []
 		for item_v in _sheet_shots:
 			var item: Dictionary = item_v as Dictionary
-			if str(item["name"]) in ["deploy", "section_hiring", "section_hall", "results", "retirement_modal", "lan_lobby"]:
+			if str(item["name"]) in ["deploy", "mercenaries_roster", "mercenaries_hiring", "mercenaries_hall", "results", "lan_lobby"]:
 				key_shots.append(item)
 		_make_sheet("p2_ui_key", key_shots, 3, 800, 450)
 
@@ -441,31 +583,14 @@ func _make_sheet(base_name: String, items: Array, cols: int, tile_w: int, tile_h
 	print("P2_UI_SHEET %s tiles=%d err=%d" % [out_path, items.size(), err])
 
 
-func _visible_text(root: Node) -> String:
-	var acc := {"text": ""}
-	_collect_text(root, acc)
-	return str(acc["text"])
-
-
-func _collect_text(root: Node, acc: Dictionary) -> void:
-	if root is CanvasItem and not (root as CanvasItem).visible:
-		return
-	if root is Label:
-		acc["text"] = str(acc["text"]) + " " + (root as Label).text
-	elif root is Button:
-		acc["text"] = str(acc["text"]) + " " + (root as Button).text
-	for child in root.get_children():
-		_collect_text(child, acc)
-
-
 func _finish() -> void:
-	var out_path: String = _out_dir.path_join("p2_ui_probe_%dx%d_%s.json" % [_width, _height, "headless" if _headless else "forwardplus"])
-	var f: FileAccess = FileAccess.open(out_path, FileAccess.WRITE)
-	if f != null:
-		f.store_string(JSON.stringify(_report, "  ") + "\n")
-		f.close()
+	var report_path: String = _out_dir.path_join("p2_ui_probe_report.json")
+	if not _headless:
+		var f := FileAccess.open(report_path, FileAccess.WRITE)
+		if f != null:
+			f.store_string(JSON.stringify(_report, "  "))
+			f.close()
 	print("P2_UI_PROBE_DONE ok=%s shots=%d sheets=%d errors=%d" % [
-		str(_report["ok"]), (_report["shots"] as Array).size(),
-		(_report["sheets"] as Array).size(), (_report["errors"] as Array).size(),
+		str(_report["ok"]), (_report["shots"] as Array).size(), (_report["sheets"] as Array).size(), (_report["errors"] as Array).size(),
 	])
-	quit(0 if bool(_report["ok"]) else 1)
+	quit(0 if _report["ok"] else 1)
