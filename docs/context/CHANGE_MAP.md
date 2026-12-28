@@ -5,6 +5,13 @@
 Use this map to find where a feature lives and which tests must be updated when
 changing it. Status must match `docs/context/CURRENT_STATE.md`.
 
+## Post-Phase-2 Runtime Hotfixes (2026-12-28)
+
+| Feature | Source | Primary tests |
+|---------|--------|---------------|
+| UI world-plate backdrop runtime fix: deferred capture-node attachment under `tree.root` and `_ready()`-started `_run`, in-tree guard, failure warnings; fixes real-game add_child-during-poundary/`ready` failure that fell back to gradient (probe timing missed it) | `game/src/ui/world_backdrop_capture.gd` | `tests/unit/era_profiles_test.gd`, Forward+ `lookdev/ui_probe/company_ui_probe.gd`, real-console Boot run (`--quit-after`, no errors, 9 plates captured) |
+| UI menu hum removal: `menu` music state gains zeroed (`music_drone_loop` no longer loops in UI/menus); menus remain silent (`enter_menu` ambient empty) | `game/src/rules/audio_rules.gd`, `game/src/app/audio_manager.gd` | `tests/unit/audio_manager_test.gd`, `tests/unit/audio_rules_test.gd` |
+
 ## Phase 2 - 3-Tab Atmospheric Company UI, v4 Save/State, Dossier/Hiring/Hall, Results & Probes (Implemented 2026-12-28, branch `ww1/phase2-company-ui`, pending merge)
 
 | Feature | Source | Primary tests |
