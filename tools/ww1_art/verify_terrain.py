@@ -173,7 +173,7 @@ def verify_static(errors: List[str]) -> Dict[str, Any]:
     for name, expected in (
         (f"{PREFIX}.splat_hero.bin", 512 * 512 * 4),
         (f"{PREFIX}.splat_extra.bin", 512 * 512 * 4),
-        (f"{PREFIX}.noise.bin", 256 * 256 * 4),
+        (f"{PREFIX}.noise.bin", 512 * 512 * 4),
     ):
         path = TERRAIN_DIR / name
         _check(path.is_file() and path.stat().st_size == expected, f"{name} size mismatch", errors)

@@ -381,3 +381,52 @@ python tools/ww1_art/validate_assets.py
 The scene also uses no new runtime dependency, paid/cloud service, or network
 access; the only authoring tools remain Python stdlib and Godot 4.8 (with
 the stream Blender tools unchanged).
+
+## 8. Terrain polish update (branch `lookdev/terrain-polish`, 2026-12-27)
+
+Branch `lookdev/terrain-polish` (based on `lookdev/integrated-bay` @ `784a870`)
+resolved the terrain/material defects called out in §6 item 4 and the review:
+
+- **Chevron/streak root cause fixed:** the old shader blended world-XZ and
+  wall-projection UVs with a per-pixel `smoothstep(steep)` factor, folding the
+  texture along contours/triangle normals. It now picks one planar chart per
+  fragment with a hard ≈50° wall switch; no UV-space blending.
+- **Trench walls:** hero layer 1 moved from pale limestone `Rock023` to CC0 Poly
+  Haven `excavated_soil_wall` 2K clay wall (darker damp grade), wall splat
+  weights favour wet mud/clay/broken earth, strata are broken up with dry/damp
+  bands/stains and a 0.36 roughness floor; walls read as churned earth/clay,
+  not rock slabs.
+- **Mud/craters:** 512² detail normal/breakup/wet LUT (same 8-fetch budget),
+  richer close-up clod normal and wet/dry variation, irregular eroded crater
+  rims/gullies, sparse rim gravel and dead-grass/stubble, 17 crater/shell pools
+  + 3 sumps with wet sheen; water far specular fade removes horizon white
+  dashes.
+- **Horizon/seams:** apron distance haze blend toward overcast horizon tone;
+  corridor strip normals blend to the terrain heightfield and its lift tapers
+  to 1.5 mm (no lip halo); apron overlaps 8 m under the patch edge (no sky
+  slivers). `fixtures.json`/meta regenerated; runtime-grounding props stayed
+  grounded without scene composition changes.
+- **Minimal loading edit:** `lookdev/integrated_bay/integrated_bay_lab.gd` and
+  `lookdev/trench_bay_lab.gd` load the regenerated 512² `noise.bin` LUT at
+  512 instead of 256. No kit/character/weapon assets or station cameras
+  changed.
+
+**Renders (all 8 stations, 1920×1080 and 1600×900):**
+`C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\integrated\polish_terrain\{1920x1080,1600x900}\`
+plus `...\polish_terrain\bench\` 150-frame JSONs. Baseline renders from §4
+remain unchanged for comparison. Inspected at 1080p/900p: no foreground
+chevrons in `nml_combat`/`overview_bay`, earthy trench walls in
+`inside_trench_bay`/`over_the_top`/`duo_closeup`, no strip/apron slivers,
+softer hazy horizon.
+
+**Polish integrated perf (GTX 1070 Ti, 1920×1080, 150 frames after 24 warmup,
+MSAA 2x + FXAA):** avg 4.30 (`duo_closeup`) – 8.61 ms (`overview_bay`), p95
+5.00–9.60 ms, p99 5.38–9.70 ms; video 571.8 MB / texture 498.2 MB (+1 MB LUT);
+draws 44–390, primitives 0.24–1.39M. Baseline was 4.46–8.64 ms avg, so no
+perf regression beyond noise. `python tools/ww1_art/verify_terrain.py` (incl.
+byte-identical rebuild), `python tools/dev.py verify`, and the kit/character/
+weapon validators all pass. Full details, before/after paths and remaining
+gaps (`docs/lookdev/TERRAIN_TRENCH_LAB.md` §5b). Gate 1 remains unsigned;
+terrain is still a single-chart hard-switch projection, wall geometry has no
+true overhangs/roots, and runtime collision/traversal parity remains future
+work.

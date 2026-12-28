@@ -9,14 +9,14 @@
   "height_min_m": -4.0,
   "height_max_m": 6.0,
   "height_actual_min_m": -0.7039,
-  "height_actual_max_m": 3.5854,
-  "height_mean_m": 1.6646,
+  "height_actual_max_m": 3.5856,
+  "height_mean_m": 1.6631,
   "splat_res": 512,
   "splat_px_size_m": 0.25,
   "splat_channels": {
     "hero": [
       "mud",
-      "chalk_clay",
+      "clay_chalk",
       "broken_earth",
       "wetness"
     ],
@@ -26,11 +26,12 @@
       "brick_rubble",
       "clay_subsoil"
     ],
-    "note": "residual_grass weight is max(0, 1 - mud - chalk - earth)"
+    "note": "residual_grass (flattened dead stubble) weight is max(0, 1 - mud - clay_chalk - broken_earth); hero slot 1 is Poly Haven excavated_soil_wall 2K churned clay wall"
   },
   "noise_lut": {
-    "res": 256,
-    "tile_world_m": 42.0
+    "res": 512,
+    "layout": "RG detail normal XY, B micro breakup, A wet/rough mask",
+    "detail_tile_m": 2.17
   },
   "trench": {
     "hero_bay_length_along_x_m": 27.5,
@@ -71,8 +72,8 @@
         "bay_depth_m": 2.3,
         "flat_floor_span_m": 1.25,
         "fire_step_tread_rise_m": 0.331,
-        "parapet_crest_above_ground_m": 0.332,
-        "parados_crest_above_ground_m": 0.194,
+        "parapet_crest_above_ground_m": 0.365,
+        "parados_crest_above_ground_m": 0.205,
         "note": "0.5 m heightfield sampling smears the 0.10 m step riser and wall faces; the 0.25 m corridor strip carries the crisp visual profile"
       }
     }
@@ -80,7 +81,7 @@
   "craters": {
     "hero_count": 20,
     "shell_hole_count": 86,
-    "water_crater_count": 14
+    "water_crater_count": 17
   },
   "water": {
     "bodies": [
@@ -202,32 +203,53 @@
         "cz": 10.04,
         "level": 1.6545,
         "radius": 1.367
+      },
+      {
+        "kind": "crater",
+        "cx": -38.043,
+        "cz": 12.605,
+        "level": 0.7722,
+        "radius": 1.678
+      },
+      {
+        "kind": "crater",
+        "cx": 25.199,
+        "cz": 21.025,
+        "level": 2.0073,
+        "radius": 0.923
+      },
+      {
+        "kind": "crater",
+        "cx": 20.342,
+        "cz": 23.22,
+        "level": 1.8089,
+        "radius": 1.283
       }
     ],
-    "water_tris": 3766,
-    "water_area_m2": 117.69
+    "water_tris": 3952,
+    "water_area_m2": 123.5
   },
   "vertices": {
     "terrain": 66049,
     "terrain_tris": 129318,
     "strip_verts": 4922,
     "strip_tris": 9348,
-    "apron_verts": 2176,
-    "apron_tris": 4096,
+    "apron_verts": 2232,
+    "apron_tris": 4216,
     "shadow_proxy_verts": 16641,
     "shadow_proxy_tris": 32260,
-    "water_tris": 3766,
-    "water_area_m2": 117.69
+    "water_tris": 3952,
+    "water_area_m2": 123.5
   },
   "splat_stats": {
-    "mud": 0.2311,
-    "chalk": 0.065,
-    "earth": 0.5542,
-    "grass": 0.1497,
-    "scorch": 0.0297,
-    "gravel": 0.0089,
+    "mud": 0.2591,
+    "chalk": 0.0524,
+    "earth": 0.5394,
+    "grass": 0.149,
+    "scorch": 0.0288,
+    "gravel": 0.0121,
     "rubble": 0.002,
-    "subsoil": 0.0311,
-    "wet": 0.3406
+    "subsoil": 0.0216,
+    "wet": 0.3599
   }
 }
