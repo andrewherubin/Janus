@@ -93,9 +93,12 @@ anything beyond this list without adding code and passing tests.
 - **Standards adopted:** seven parallel feasibility spikes (`docs/spikes/`,
   indexed in `docs/spikes/README.md`) drove a standards reset for the next era:
   WW1 Western Front 1916 Somme/Ancre sector, British/Commonwealth vs German
-  Empire, trench warfare. The shipped playable build below remains the WW2
-  prototype; no WW1 gameplay/map/character/weapon/animation replacement is
-  implemented yet. A standalone WW1 audio foundation (213 CC0 assets, manifest,
+  Empire, trench warfare. Active content catalogs, contracts, identity, story
+  copy and save v3 have since pivoted to WW1 (#176, section above), while the
+  shipped playable mission scene/world runtime remains the legacy WW2
+  prototype (`legacy_ww2_*` catalogs); WW1 trench mission/world, atmospheric
+  UI re-theme and character/weapon/terrain runtime replacement are not yet
+  implemented. A standalone WW1 audio foundation (213 CC0 assets, manifest,
   validator) and runtime module (`WW1AudioRuntime`, not wired into gameplay or
   the era switch; manual listening QA pending) exist; see the WW1 audio section
   below.
@@ -173,28 +176,55 @@ anything beyond this list without adding code and passing tests.
   AnimationTree timing, VRAM-compressed assets and full gameplay-scene
   integration remain pending, so **Gate 1 is not fully signed off**. Gate 1
   final sign-off, the Look-Dev Lab gate decision and Gates 2-5 implementation
-  remain pending; no WW1 gameplay/map/UI/audio replacement is implemented yet
-  (the standalone WW1 audio runtime module below is not wired into gameplay).
-- **Gate 3 Rifle Feel Lab foundation (merged to integration via
-  `ww1/core-gdscript-parity`, not Gate 3 sign-off):** `docs/lookdev/RIFLE_FEEL_LAB.md` -
+  remain pending. The active WW1 content/data/contracts/identity/save-v3 pivot
+  (#176) is implemented and preserved on merged `main`, but the WW1 trench
+  mission scene/world runtime, atmospheric UI re-theme and gameplay audio
+  integration remain pending (the standalone WW1 audio runtime module below is
+  look-dev tested, not wired into gameplay).
+- **Gate 3 Rifle Feel Lab foundation + audio/manipulation/drill update (foundation merged via
+  `ww1/core-gdscript-parity`; audio/manipulation/drill update merged onto main
+  `8a0a9fd` via `ww1/feel-audio-merge` from `ww1/feel-audio-integration`
+  `086ed2c`; not Gate 3 sign-off):** `docs/lookdev/RIFLE_FEEL_LAB.md` and
+  `docs/lookdev/FEEL_AUDIO_ANIMATION.md` -
   `game/src/rules/ww1_action_timeline.gd` pure deterministic heavy-sim
   timelines/events for SMLE No.1 MkIII and Gewehr 98 (ADS raise/lower 0.36/0.29 s,
   sprint gates, sprint-out-to-fire 0.40 s, 0.72 s bolt cycle, SMLE 2.45 s
   detachable-magazine reload, G98 2.62 s stripper-clip reload, interrupt
-  windows, 0.18 s input buffer, bayonet/grenade timings, FX/audio hook cues),
+  windows, 0.18 s input buffer, bayonet/grenade timings, FX/audio cue names),
   plus `lookdev/feel_lab/` isolated Forward+ scene/rig with runtime GLB+texture
   load, grip-pose FP arms IK, weapon part animation (bolt/trigger/mag/clip),
   ADS sight socket alignment and sightline check, camera feel stack
   (`CameraPivot -> RecoilPivot -> FeelPivot -> Camera`, `ViewMotionRules`,
-  `CombatBallistics`, landing/crouch), procedural flash/smoke/casing FX,
-  deterministic telemetry fixtures (`lookdev/feel_lab/telemetry/`, 72 checks
-  per weapon passing byte-identically) and outside-repo 1600x900/1920x1080
-  renders for 12 states x 2 weapons. Tests:
-  `tests/unit/ww1_action_timeline_test.gd` (11),
-  `tests/unit/ww1_feel_lab_fixture_test.gd` (2). Remaining Gate 3 blockers:
-  authored clips/`AnimationTree`/`SkeletonModifier3D` migration, hands that
-  actually operate bolt/mag/clip and pending FP arms hand rework, audio playback
-  integration, third-person/actor scope and perf gate.
+  `CombatBallistics`, landing/crouch), pooled flash/3-puff smoke/casing FX,
+  and (2026-12-28 update) real `WW1AudioRuntime` playback through
+  `lookdev/feel_lab/feel_audio.gd` (canonical manifest, 213/213 CC0 assets
+  preloaded, camera listener, bus graph/Master limiter verified, fire
+  near+tail+mechanical layers, bolt/casing/mag/clip/dry-fire/landing/footstep/
+  gear foley events dispatched deterministically; manual listening QA still
+  pending), procedural right-hand bolt handle grip/lift/back/forward/lock and
+  SMLE mag fresh-prop / G98 stripper-clip manipulation with left-hand fore-end
+  support, deterministic telemetry fixtures (`lookdev/feel_lab/telemetry/`,
+  **109 checks per weapon**, 0 failed, byte-identical reruns) and outside-repo
+  1600x900/1920x1080 renders for **21 states x 2 weapons (42 PNGs/res)** plus
+  contact/closeup sheets. Also an isolated third-person prototype
+  `lookdev/anim_drill/` (British/German LOD actors on
+  `ww1_animation_library.res` via `AnimationTree` locomotion+crouch blend and
+  `SoldierPoser` two-handed `weapon_fit` overlay IK in a trench-kit squad
+  range; 37 headless checks, 17 renders/res, measured 8-actor ~2.33-2.56 ms /
+  24-actor ~7.35-7.45 ms per frame -- over the <=1 ms animation+IK budget).
+  Tests: `tests/unit/ww1_action_timeline_test.gd` (11),
+  `tests/unit/ww1_feel_lab_fixture_test.gd` (4),
+  `tests/unit/ww1_feel_audio_integration_test.gd` (2),
+  `tests/unit/ww1_feel_manip_runtime_test.gd` (1),
+  `tests/unit/ww1_anim_drill_test.gd` (1). The active WW1 content pivot
+  (`game/data` active WW1 catalogs, side-selectable contracts, story copy, UI,
+  `GameState`, save v3) is unchanged by this look-dev work; the lab uses WW1
+  weapon ids/assets only and is not wired into gameplay. Remaining Gate 3
+  blockers: authored clips/`AnimationTree`/`SkeletonModifier3D` migration for
+  the FP Feel Lab, per-digit hand IK/FP arms art rework, authored two-handed
+  rifle/aim/bolt/reload clips and events for third-person actors (free UAL
+  Standard has none), production IK performance budget, manual
+  listening/visual QA and Gate 3 sign-off.
 - **WW1 animation library foundation (implemented, look-dev only, branch
   `ww1/animation-library`, not Gate 1/2/3 sign-off):** free CC0 Quaternius
   Universal Animation Library 1 + 2 Standard packs (43 + 43 source clips,
@@ -314,12 +344,17 @@ anything beyond this list without adding code and passing tests.
   animation/audio/runtime wiring or save-v3 migration); the Feel Lab visual
   timeline constants remain its separate look-dev tuning and are preserved
   for Feel Lab tests. Gate 1+ remain pending.
-- **Verification (2026-12-28):** `python tools/dev.py verify` PASS;
-  `python tools/dev.py test` 1101 passed (8 new parity fixture tests);
-  `python tools/dev.py coverage` PASS 97.46% branch (WW1 action/movement/
-  sector reference modules 100%); `python tools/dev.py godot-test` 481
-  passed / 0 failed / 59 files (476 existing + 5 new parity tests); Python
-  multiplayer harness PASS; player manual feel/visual QA and Gate 1+ pending.
+- **Verification (2026-12-28, merged `ww1/feel-audio-merge`):**
+  `python tools/dev.py verify` PASS (active WW1 content validation, WW1 sector/
+  roles/missions/identity, legacy migration, active order binding, standards);
+  `python tools/dev.py test` 1201 passed; `python tools/dev.py coverage` PASS
+  97.09% branch (WW1 action/movement/sector reference modules 100%);
+  `python tools/dev.py godot-test` 512 passed / 0 failed / 65 files (includes
+  new Feel Lab audio/manipulation/drill tests plus active WW1 content pivot
+  tests); Python multiplayer harness PASS; headless Feel Lab telemetry probe
+  109 checks/weapon 0 failed (fixtures regenerated byte-identically) and
+  animation drill probe 37 checks/0 errors; manual listening/visual QA and
+  Gate 1-3 sign-off pending.
 
 ## WW1 Audio Foundation & Standalone Runtime Module (Implemented, Not Wired Into Gameplay, 2026-12-27)
 

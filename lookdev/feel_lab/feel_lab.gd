@@ -7,6 +7,7 @@ extends Node3D
 
 const TimelineScript = preload("res://game/src/rules/ww1_action_timeline.gd")
 const FeelRigScript = preload("res://lookdev/feel_lab/feel_rig.gd")
+const FeelAudioScript = preload("res://lookdev/feel_lab/feel_audio.gd")
 
 const GRIP_POSES_PATH := "res://game/assets/ww1/characters/grip_poses.json"
 const FRAME := 1.0 / 60.0
@@ -23,8 +24,10 @@ const WEAPONS := [
 	{"id": "gewehr_98", "faction": "german", "arms": "german"},
 ]
 const SHOT_STATES := [
-	"hip_idle", "ads", "fire_kick", "bolt_unlock", "bolt_back", "bolt_forward_lock",
-	"reload_out", "reload_in", "sprint_lowered", "sprint_out_raise", "crouch", "landing",
+	"hip_idle", "ads", "fire_kick", "bolt_release", "bolt_unlock", "bolt_back",
+	"bolt_forward_lock", "bolt_lock", "dry_fire", "reload_out", "reload_release",
+	"reload_drop", "reload_fetch", "reload_insert", "reload_seat", "reload_in",
+	"reload_bolt_close", "sprint_lowered", "sprint_out_raise", "crouch", "landing",
 ]
 
 var _args: Dictionary = {}
@@ -67,6 +70,10 @@ var _mouse_captured: bool = false
 var _kit_mats: Dictionary = {}
 var _kit_manifest: Dictionary = {}
 var _kit_tex_cache: Dictionary = {}
+var _audio: RefCounted
+var _audio_ready: bool = false
+var _footstep_accum: float = 0.0
+var _footsteps_triggered: int = 0
 
 
 func _ready() -> void:
@@ -90,12 +97,13 @@ func _ready() -> void:
 		_build_range()
 	_build_camera_stack()
 	_build_rigs()
+	_build_audio()
 	var active_id: String = String(_args.get("weapon", "smle_no1_mk3"))
 	if active_id != "smle_no1_mk3" and active_id != "gewehr_98":
 		active_id = "smle_no1_mk3"
 	_reset_simulation(active_id)
 	if _mode == "telemetry":
-		_run_telemetry_and_quit()
+		await _run_telemetry_and_quit()
 		return
 	if _mode == "shots":
 		await _run_shots()
@@ -491,6 +499,20 @@ func _build_rigs() -> void:
 		_rigs[wid] = rig
 
 
+func _build_audio() -> void:
+	_audio = FeelAudioScript.new()
+	_audio_ready = bool(_audio.setup(self, _camera))
+	if not _audio_ready:
+		push_warning("Feel Lab audio unavailable: %s" % str(_audio.init_error))
+
+
+func _exit_tree() -> void:
+	if _audio != null:
+		_audio.shutdown()
+		_audio = null
+		_audio_ready = false
+
+
 func _set_active_weapon(wid: String) -> void:
 	if not _rigs.has(wid):
 		push_error("unknown weapon rig %s" % wid)
@@ -519,6 +541,10 @@ func _reset_simulation(weapon_id: String, initial_rounds: int = -1) -> void:
 	_lab_shot_index = 0
 	_event_log = []
 	_audio_cues = []
+	_footstep_accum = 0.0
+	_footsteps_triggered = 0
+	if _audio != null:
+		_audio.reset()
 	_last_snapshot = _timeline.current_state()
 	var ctx: Dictionary = {
 		"crouch_blend": 0.0, "look_yaw": 0.0, "look_pitch": 0.0,
@@ -527,6 +553,18 @@ func _reset_simulation(weapon_id: String, initial_rounds: int = -1) -> void:
 	_frame_ctx = ctx
 	_rig.apply_snapshot(_last_snapshot, 0.0, ctx)
 	_update_camera_nodes({})
+
+
+func _camera_world_xf() -> Transform3D:
+	if _camera.is_inside_tree():
+		return _camera.global_transform
+	var xf: Transform3D = Transform3D.IDENTITY
+	var cur: Node = _camera
+	while cur != null:
+		if cur is Node3D:
+			xf = (cur as Node3D).transform * xf
+		cur = cur.get_parent()
+	return xf
 
 
 func _eye_height() -> float:
@@ -623,8 +661,32 @@ func advance_frame(dt: float, timeline_input: Dictionary = {}, motion: Dictionar
 	_rig.apply_snapshot(snap, dt, ctx)
 	if not new_events.is_empty():
 		_rig.handle_events(new_events, snap)
+	if _audio != null:
+		var muzzle_world: Vector3 = _camera_world_xf() * (
+			_rig._last_viewmodel_xf * (_rig._last_weapon_xf * _rig.socket_pos("muzzle"))
+		)
+		for item in new_events:
+			var aev: Dictionary = item as Dictionary
+			_audio.dispatch_timeline_event(aev, _active_weapon, muzzle_world, float(_timeline.clock))
+	if active and grounded and speed > 0.15 and dt > 0.0:
+		var stride: float = 0.78
+		if _crouch_blend > 0.5:
+			stride = 0.62
+		elif speed > 3.2:
+			stride = 1.15
+		_footstep_accum += distance
+		while _footstep_accum >= stride:
+			_footstep_accum -= stride
+			_footsteps_triggered += 1
+			if _audio != null:
+				var surface: String = str(motion.get("surface", "mud"))
+				var foot_world: Vector3 = _camera_world_xf().origin + Vector3(0.0, -1.2, 0.0)
+				_audio.dispatch_footstep(surface, foot_world, _active_weapon, float(_timeline.clock), speed)
 	_last_snapshot = snap
 	_update_camera_nodes(vm_frame)
+	if _audio != null:
+		_audio.update_listener()
+		_audio.sync_clock(float(_timeline.clock))
 	return snap
 
 
@@ -650,6 +712,10 @@ func trigger_landing(impact_speed: float) -> void:
 	_landing_dip = MovementRules.landing_dip_impulse(impact_speed)
 	_rig.trigger_landing(impact_speed)
 	_update_camera_nodes(_last_view_frame)
+	if _audio != null:
+		var foot_pos: Vector3 = _camera_world_xf().origin + Vector3(0.0, -1.2, 0.0)
+		var tl_clock: float = _timeline.clock if _timeline != null else 0.0
+		_audio.dispatch_landing(impact_speed, _active_weapon, foot_pos, tl_clock)
 
 
 func measure_camera() -> Dictionary:
@@ -861,6 +927,74 @@ func _prepare_shot_state(weapon_id: String, shot_name: String) -> Dictionary:
 				_adv_until(func(s: Dictionary) -> bool:
 					return str(s["clip_stage"]) == "clip_insert" and float(s["clip_progress"]) >= 0.75, 200)
 				meta["note"] = "G98 5-round stripper clip seated on the clip guide (clip in)"
+		"bolt_release":
+			_timeline.request_fire()
+			_adv_until(func(s: Dictionary) -> bool: return str(s["state"]) == "hip" and not bool(s["bolt_ready"]), 30)
+			_timeline.request_bolt_cycle()
+			_adv_until(func(s: Dictionary) -> bool: return str(s["state"]) == "bolt_cycle" and str(s["bolt_phase"]) == "unlock" and float(s["bolt_phase_progress"]) >= 0.25, 40)
+			meta["note"] = "bolt cycle early unlock: right hand releases stock grip and reaches for bolt handle"
+		"bolt_lock":
+			_timeline.request_fire()
+			_adv_until(func(s: Dictionary) -> bool: return str(s["state"]) == "hip" and not bool(s["bolt_ready"]), 30)
+			_timeline.request_bolt_cycle()
+			_adv_until(func(s: Dictionary) -> bool: return str(s["state"]) == "bolt_cycle" and str(s["bolt_phase"]) == "lock" and float(s["bolt_phase_progress"]) >= 0.5, 90)
+			meta["note"] = "bolt handle rotated down into lock before right hand releases back to trigger grip"
+		"dry_fire":
+			_reset_simulation(weapon_id, 0)
+			_adv(10)
+			_timeline.request_fire()
+			_adv(2)
+			meta["note"] = "empty chamber dry-fire click on trigger with no round; audio dry_fire dispatch"
+		"reload_release":
+			_reset_simulation(weapon_id, capacity - 1)
+			_timeline.request_reload()
+			if weapon_id == "smle_no1_mk3":
+				_adv_until(func(s: Dictionary) -> bool: return str(s["reload_phase"]) == "mag_release" and float(s["reload_phase_progress"]) >= 0.78, 120)
+				meta["note"] = "SMLE reload: right hand moves from open bolt to magazine release / body"
+			else:
+				_adv_until(func(s: Dictionary) -> bool: return str(s["clip_stage"]) == "clip_guide" and float(s["clip_progress"]) >= 0.52, 160)
+				meta["note"] = "G98 reload: right hand reaches clip guide while stripper clip descends"
+		"reload_drop":
+			_reset_simulation(weapon_id, capacity - 1)
+			_timeline.request_reload()
+			if weapon_id == "smle_no1_mk3":
+				_adv_until(func(s: Dictionary) -> bool: return str(s["reload_phase"]) == "mag_drop" and float(s["reload_phase_progress"]) >= 0.55, 160)
+				meta["note"] = "SMLE reload: right hand pulls old magazine down out of the well"
+			else:
+				_adv_until(func(s: Dictionary) -> bool: return str(s["clip_stage"]) == "clip_eject" and float(s["clip_progress"]) >= 0.15, 220)
+				meta["note"] = "G98 reload: right hand holds clip through push then clip ejects"
+		"reload_fetch":
+			_reset_simulation(weapon_id, capacity - 1)
+			_timeline.request_reload()
+			if weapon_id == "smle_no1_mk3":
+				_adv_until(func(s: Dictionary) -> bool: return str(s["reload_phase"]) == "mag_fetch" and float(s["reload_phase_progress"]) >= 0.72, 200)
+				meta["note"] = "SMLE reload: fresh 10-round magazine fetched from pouch/kit"
+			else:
+				_adv_until(func(s: Dictionary) -> bool: return str(s["clip_stage"]) == "clip_insert" and float(s["clip_progress"]) >= 0.52, 220)
+				meta["note"] = "G98 reload: right hand seats stripper clip on clip guide"
+		"reload_insert":
+			_reset_simulation(weapon_id, capacity - 1)
+			_timeline.request_reload()
+			if weapon_id == "smle_no1_mk3":
+				_adv_until(func(s: Dictionary) -> bool: return str(s["reload_phase"]) == "mag_insert" and float(s["reload_phase_progress"]) >= 0.68, 220)
+				meta["note"] = "SMLE reload: fresh magazine guided up into magazine well"
+			else:
+				_adv_until(func(s: Dictionary) -> bool: return str(s["clip_stage"]) == "round_push" and float(s["clip_progress"]) >= 0.45, 220)
+				meta["note"] = "G98 reload: right hand thumbs 5 rounds down from stripper clip"
+		"reload_seat":
+			_reset_simulation(weapon_id, capacity - 1)
+			_timeline.request_reload()
+			if weapon_id == "smle_no1_mk3":
+				_adv_until(func(s: Dictionary) -> bool: return str(s["reload_phase"]) == "mag_seat" and float(s["reload_phase_progress"]) >= 0.58, 240)
+				meta["note"] = "SMLE reload: magazine seated, right hand moves to bolt handle for close"
+			else:
+				_adv_until(func(s: Dictionary) -> bool: return str(s["clip_stage"]) == "clip_eject" and float(s["clip_progress"]) >= 0.90, 260)
+				meta["note"] = "G98 reload: empty clip ejected and right hand moves to bolt handle"
+		"reload_bolt_close":
+			_reset_simulation(weapon_id, capacity - 1)
+			_timeline.request_reload()
+			_adv_until(func(s: Dictionary) -> bool: return str(s["reload_phase"]) == "bolt_close" and float(s["reload_phase_progress"]) >= 0.5, 260)
+			meta["note"] = "reload bolt close: right hand pushes bolt forward and locks it down"
 		"sprint_lowered":
 			_timeline.request_sprint(true)
 			_adv_until(func(s: Dictionary) -> bool: return str(s["state"]) == "sprint", 40)
@@ -900,9 +1034,21 @@ func _prepare_shot_state(weapon_id: String, shot_name: String) -> Dictionary:
 		meta["effects"] = _rig.measure_effects()
 		meta["ik"] = _rig.measure_ik()
 		meta["part_rest"] = _rig.measure_part_rest_error()
+		meta["manip"] = _manip_json(_rig.measure_manipulation())
 		if shot_name == "ads":
 			meta["ads_alignment"] = _ads_align_json()
 	return meta
+
+
+func _manip_json(m: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for key in m.keys():
+		var v: Variant = m[key]
+		if v is Vector3:
+			out[key] = _vec_json(v as Vector3)
+		else:
+			out[key] = v
+	return out
 
 
 func _ads_align_json() -> Dictionary:
@@ -964,6 +1110,7 @@ func _run_single_shot() -> void:
 	if state_name == "ads":
 		meta["sightline"] = _sightline_check()
 	print("FEEL_SHOT " + JSON.stringify(meta))
+	await _release_audio()
 	get_tree().quit(0 if int(meta["save_err"]) == OK else 1)
 
 
@@ -1030,6 +1177,7 @@ func _run_shots() -> void:
 		f.store_string(JSON.stringify(report, "  ") + "\n")
 		f.close()
 	print("FEEL_SHOTS_DONE %d shots errors=%d report=%s" % [records.size(), errors.size(), report_path])
+	await _release_audio()
 	get_tree().quit(0 if errors.is_empty() else 1)
 
 
@@ -1054,6 +1202,116 @@ func _find_event_last(name: String) -> Dictionary:
 		if str(ev.get("event", "")) == name:
 			return ev
 	return {}
+
+
+func _find_audio_record(event_name: String, kind: String = "timeline", start_index: int = 0) -> Dictionary:
+	if _audio == null:
+		return {}
+	var ledger: Array = _audio.ledger as Array
+	for i in range(start_index, ledger.size()):
+		var rec: Dictionary = ledger[i] as Dictionary
+		if str(rec.get("kind", "")) == kind and str(rec.get("timeline_event", "")) == event_name:
+			return rec
+	return {}
+
+
+func _audio_records_between(start_index: int, end_index: int) -> Array:
+	var out: Array = []
+	if _audio == null:
+		return out
+	var ledger: Array = _audio.ledger as Array
+	var hi: int = mini(end_index, ledger.size())
+	for i in range(start_index, hi):
+		out.append((ledger[i] as Dictionary).duplicate(true))
+	return out
+
+
+func _audio_record_brief(rec: Dictionary) -> Dictionary:
+	if rec.is_empty():
+		return {}
+	var maps: Array = []
+	for m in rec.get("mappings", []):
+		var md: Dictionary = m as Dictionary
+		var layers: Array = []
+		for l in md.get("layers", []):
+			var ld: Dictionary = l as Dictionary
+			layers.append({
+				"event_id": str(ld.get("event_id", "")),
+				"played": bool(ld.get("played", false)),
+				"mode": str(ld.get("mode", "")),
+				"bus": str(ld.get("bus", "")),
+				"reason": str(ld.get("reason", "")),
+			})
+		maps.append({
+			"event_id": str(md.get("event_id", "")),
+			"requested_kind": str(md.get("requested_kind", "")),
+			"mechanical": bool(md.get("mechanical", false)),
+			"played": bool(md.get("played", false)),
+			"reason": str(md.get("reason", "")),
+			"layers": layers,
+		})
+	return {
+		"kind": str(rec.get("kind", "")),
+		"timeline_event": str(rec.get("timeline_event", "")),
+		"cue": str(rec.get("cue", "")),
+		"t": snappedf(float(rec.get("t", 0.0)), 0.0001),
+		"played": bool(rec.get("played", false)),
+		"reason": str(rec.get("reason", "")),
+		"mappings": maps,
+	}
+
+
+func _audio_event_briefs(records: Array) -> Array:
+	var out: Array = []
+	for r in records:
+		var b: Dictionary = _audio_record_brief(r as Dictionary)
+		if not b.is_empty():
+			out.append(b)
+	return out
+
+
+func _mapping_layers(mapping: Dictionary) -> Array:
+	var ids: Array = []
+	for l in mapping.get("layers", []):
+		ids.append(str((l as Dictionary).get("event_id", "")))
+	return ids
+
+
+func _mapping_all_layers_played(mapping: Dictionary) -> bool:
+	var layers: Array = mapping.get("layers", []) as Array
+	if layers.is_empty():
+		return false
+	for l in layers:
+		if not bool((l as Dictionary).get("played", false)):
+			return false
+	return true
+
+
+func _manip_sample(key: String) -> Dictionary:
+	var m: Dictionary = _manip_json(_rig.measure_manipulation())
+	m["sample"] = key
+	m["timeline_state"] = str(_last_snapshot.get("state", ""))
+	m["bolt_phase"] = str(_last_snapshot.get("bolt_phase", ""))
+	m["reload_phase"] = str(_last_snapshot.get("reload_phase", ""))
+	m["clip_visible"] = bool(_last_snapshot.get("clip_visible", false))
+	m["clip_rounds_pushed"] = int(_last_snapshot.get("clip_rounds_pushed", 0))
+	m["mag_drop_m"] = snappedf(float(_last_snapshot.get("mag_drop_m", 0.0)), 0.0001)
+	return m
+
+
+func _audio_summary() -> Dictionary:
+	if _audio == null:
+		return {"initialized": false}
+	var snap: Dictionary = _audio.snapshot()
+	snap.erase("buses")
+	var peak: Dictionary = snap.get("peak", {}) as Dictionary
+	if not peak.is_empty():
+		var peak_det: Dictionary = {}
+		for key in ["bus", "ceiling_db", "within_ceiling", "driver", "mix_rate_hz"]:
+			if peak.has(key):
+				peak_det[key] = peak[key]
+		snap["peak"] = peak_det
+	return snap
 
 
 func _events_names(events: Array) -> Array:
@@ -1127,7 +1385,20 @@ func _run_telemetry_and_quit() -> void:
 			pf.close()
 		print("FEEL_PERF " + JSON.stringify(perf))
 	print("FEEL_TELEMETRY_DONE passed=%s out=%s" % [str(all_passed), abs_dir])
+	await _release_audio()
 	get_tree().quit(0 if all_passed else 1)
+
+
+func _release_audio() -> void:
+	if _audio == null:
+		return
+	_audio.quiesce()
+	await get_tree().process_frame
+	await get_tree().create_timer(0.08).timeout
+	if _audio != null:
+		_audio.shutdown()
+		_audio = null
+		_audio_ready = false
 
 
 func _measure_update_perf() -> Dictionary:
@@ -1163,6 +1434,8 @@ func _measure_update_perf() -> Dictionary:
 
 
 func _headless_weapon_sequence(weapon_id: String) -> Dictionary:
+	if _audio != null:
+		_audio.begin_sequence()
 	var spec: Dictionary = TimelineScript.timeline_for(weapon_id)
 	var capacity: int = int(spec["magazine_capacity"])
 	var checks: Array = []
@@ -1198,6 +1471,7 @@ func _headless_weapon_sequence(weapon_id: String) -> Dictionary:
 	_check(checks, "ads_sightline_clear", bool(sl["clear"]), "%d hits / %d tris" % [int(sl["hits"]), int(sl["triangles_tested"])])
 	# Fire from ADS
 	var fire_req_clock: float = float(_timeline.clock)
+	var fire_audio_start: int = _audio.ledger.size() if _audio != null else 0
 	_timeline.request_fire()
 	var fire_wait: Dictionary = _adv_until(func(s: Dictionary) -> bool: return int(s["rounds"]) < capacity, 30)
 	var shot_ev: Dictionary = _find_event_last("shot_fired")
@@ -1211,6 +1485,29 @@ func _headless_weapon_sequence(weapon_id: String) -> Dictionary:
 	_check(checks, "camera_recoil_applied", absf(_camera_recoil_pitch_deg) > 0.2, snappedf(_camera_recoil_pitch_deg, 0.0001))
 	_check(checks, "weapon_kick_applied", absf(float(fx_after["kick_pitch_deg"])) > 0.1, fx_after["kick_pitch_deg"])
 	sections["fire_effects"] = fx_after
+	var prefix: String = "smle" if weapon_id == "smle_no1_mk3" else "gew98"
+	var shot_audio_rec: Dictionary = _find_audio_record("shot_fired", "timeline", fire_audio_start)
+	var shot_audio_brief: Dictionary = _audio_record_brief(shot_audio_rec)
+	sections["audio_fire"] = shot_audio_brief
+	var shot_maps: Array = shot_audio_rec.get("mappings", []) as Array
+	var shot_map_ok: bool = shot_maps.size() == 1
+	var shot_layers_ok: bool = false
+	var shot_mechanical_ok: bool = false
+	if shot_map_ok:
+		var fm: Dictionary = shot_maps[0] as Dictionary
+		var f_layers: Array = _mapping_layers(fm)
+		shot_layers_ok = (
+			str(fm.get("event_id", "")) == "weapon.%s.fire" % prefix
+			and bool(fm.get("played", false))
+			and f_layers == ["weapon.%s.fire.close" % prefix, "weapon.%s.fire.tail" % prefix, "weapon.%s.bolt.cycle" % prefix]
+			and _mapping_all_layers_played(fm)
+		)
+		for l in fm.get("layers", []):
+			var ld: Dictionary = l as Dictionary
+			if str(ld.get("event_id", "")) == "weapon.%s.bolt.cycle" % prefix:
+				shot_mechanical_ok = bool(ld.get("played", false)) and str(ld.get("bus", "")) == "SFX.Foley"
+	_check(checks, "audio_fire_logical_near_tail_mechanical", shot_layers_ok and shot_mechanical_ok, shot_audio_brief)
+	_check(checks, "audio_fire_timing_matches_event", absf(float(shot_audio_rec.get("t", -1.0)) - float(shot_ev.get("t", -2.0))) < 0.0002, snappedf(float(shot_audio_rec.get("t", -1.0)), 0.0001))
 	_adv_until(func(s: Dictionary) -> bool: return str(s["state"]) == "ads", 30)
 	_check(checks, "bolt_ready_false_after_shot", not bool(_last_snapshot["bolt_ready"]), _last_snapshot["bolt_ready"])
 	var denied_fire: Dictionary = _timeline.request_fire()
@@ -1234,27 +1531,112 @@ func _headless_weapon_sequence(weapon_id: String) -> Dictionary:
 	_check(checks, "hip_fov_74", absf(_camera.fov - 74.0) < 0.001, snappedf(_camera.fov, 0.001))
 	# Bolt cycle from hip
 	var bolt_start_index: int = _event_log.size()
+	var bolt_audio_start: int = _audio.ledger.size() if _audio != null else 0
 	var bolt_start_clock: float = float(_timeline.clock)
 	_timeline.request_bolt_cycle()
-	var bolt_wait: Dictionary = _adv_until(func(s: Dictionary) -> bool:
-		return str(s["state"]) == "hip" and bool(s["bolt_ready"]), 90)
+	var bolt_frames: int = 0
+	var bolt_samples: Dictionary = {}
+	var bolt_max_ik_err: float = 0.0
+	var bolt_max_weapon_pose_err: float = 0.0
+	for i in range(120):
+		if str(_last_snapshot.get("state", "")) == "hip" and bool(_last_snapshot.get("bolt_ready", false)) and i > 0:
+			break
+		advance_frame(FRAME)
+		bolt_frames += 1
+		var bm: Dictionary = _rig.measure_manipulation()
+		var bik: Dictionary = _rig.measure_ik()
+		bolt_max_ik_err = maxf(bolt_max_ik_err, float(bik["ik_error_max_m"]))
+		bolt_max_weapon_pose_err = maxf(bolt_max_weapon_pose_err, _rig._last_weapon_xf.origin.distance_to(_rig.hip_xf.origin))
+		if str(_last_snapshot.get("state", "")) == "bolt_cycle":
+			var bph: String = str(_last_snapshot.get("bolt_phase", ""))
+			var bpp: float = float(_last_snapshot.get("bolt_phase_progress", 0.0))
+			if not bolt_samples.has("unlock_early") and bph == "unlock" and bpp >= 0.22:
+				bolt_samples["unlock_early"] = _manip_sample("unlock_early")
+			elif not bolt_samples.has("unlock_closed") and bph == "unlock" and bpp >= 0.85:
+				bolt_samples["unlock_closed"] = _manip_sample("unlock_closed")
+			elif not bolt_samples.has("pull_back_mid") and bph == "pull_back" and bpp >= 0.5:
+				bolt_samples["pull_back_mid"] = _manip_sample("pull_back_mid")
+			elif not bolt_samples.has("push_forward_mid") and bph == "push_forward" and bpp >= 0.5:
+				bolt_samples["push_forward_mid"] = _manip_sample("push_forward_mid")
+			elif not bolt_samples.has("lock_contact") and bph == "lock" and bpp >= 0.4:
+				bolt_samples["lock_contact"] = _manip_sample("lock_contact")
+			elif not bolt_samples.has("lock_end") and bph == "lock" and bpp >= 0.97:
+				bolt_samples["lock_end"] = _manip_sample("lock_end")
+	var post_bolt_manip: Dictionary = _manip_json(_rig.measure_manipulation())
+	bolt_samples["post_cycle"] = _manip_sample("post_cycle")
+	var bolt_wait: Dictionary = {"frames": bolt_frames, "found": str(_last_snapshot.get("state", "")) == "hip"}
 	var bolt_events: Array = []
 	for i in range(bolt_start_index, _event_log.size()):
 		bolt_events.append((_event_log[i] as Dictionary).duplicate(true))
 	var bolt_total_s: float = float(_timeline.clock) - bolt_start_clock
 	var bolt_names: Array = _events_names(bolt_events)
-	sections["bolt_cycle"] = {
-		"events": _compact_events(bolt_events),
-		"observed_frames": bolt_wait["frames"],
-		"max_lift_deg": snappedf(TimelineScript.BOLT_LIFT_DEG, 0.01),
-		"max_travel_m": snappedf(TimelineScript.BOLT_TRAVEL_M, 0.0001),
-	}
-	_check(checks, "bolt_event_order", bolt_names == ["bolt_cycle_start", "bolt_unlock", "bolt_back", "casing_eject", "bolt_forward", "bolt_lock"], str(bolt_names))
 	var b_unlock: Dictionary = _find_event_in(bolt_events, "bolt_unlock")
 	var b_back: Dictionary = _find_event_in(bolt_events, "bolt_back")
 	var b_casing: Dictionary = _find_event_in(bolt_events, "casing_eject")
 	var b_forward: Dictionary = _find_event_in(bolt_events, "bolt_forward")
 	var b_lock: Dictionary = _find_event_in(bolt_events, "bolt_lock")
+	var bolt_audio_recs: Array = _audio_records_between(bolt_audio_start, _audio.ledger.size() if _audio != null else 0)
+	sections["bolt_cycle"] = {
+		"events": _compact_events(bolt_events),
+		"observed_frames": bolt_wait["frames"],
+		"max_lift_deg": snappedf(TimelineScript.BOLT_LIFT_DEG, 0.01),
+		"max_travel_m": snappedf(TimelineScript.BOLT_TRAVEL_M, 0.0001),
+		"manipulation": bolt_samples,
+		"max_ik_error_m": snappedf(bolt_max_ik_err, 0.000001),
+		"max_weapon_pose_error_m": snappedf(bolt_max_weapon_pose_err, 0.000001),
+	}
+	sections["audio_bolt"] = _audio_event_briefs(bolt_audio_recs)
+	_check(checks, "bolt_event_order", bolt_names == ["bolt_cycle_start", "bolt_unlock", "bolt_back", "casing_eject", "bolt_forward", "bolt_lock"], str(bolt_names))
+	var bolt_audio_expected: Array = [
+		["bolt_cycle_start", "weapon.%s.bolt.cycle" % prefix, "weapon.%s.bolt.cycle" % prefix],
+		["bolt_unlock", "weapon.%s.bolt.cycle" % prefix, "weapon.%s.bolt.cycle" % prefix],
+		["bolt_back", "weapon.%s.bolt.cycle" % prefix, "weapon.%s.bolt.cycle" % prefix],
+		["casing_eject", "impact.metal", "impact.metal"],
+		["bolt_forward", "weapon.%s.bolt.cycle" % prefix, "weapon.%s.bolt.cycle" % prefix],
+		["bolt_lock", "weapon.%s.bolt.cycle" % prefix, "weapon.%s.bolt.cycle" % prefix],
+	]
+	var bolt_audio_ok: bool = bolt_audio_recs.size() == bolt_audio_expected.size()
+	if bolt_audio_ok:
+		for i in range(bolt_audio_expected.size()):
+			var exp: Array = bolt_audio_expected[i]
+			var rec: Dictionary = bolt_audio_recs[i] as Dictionary
+			var maps: Array = rec.get("mappings", []) as Array
+			var m: Dictionary = maps[0] as Dictionary if maps.size() == 1 else {}
+			if (
+				str(rec.get("timeline_event", "")) != str(exp[0])
+				or not bool(rec.get("played", false))
+				or maps.size() != 1
+				or str(m.get("event_id", "")) != str(exp[1])
+				or not _mapping_all_layers_played(m)
+				or (str(exp[0]) == "casing_eject" and str(_mapping_layers(m)[0]) != str(exp[2]))
+			):
+				bolt_audio_ok = false
+				break
+	_check(checks, "audio_bolt_phase_event_order", bolt_audio_ok, _audio_event_briefs(bolt_audio_recs))
+	_check(checks, "bolt_manip_all_key_samples", bolt_samples.has("unlock_early") and bolt_samples.has("unlock_closed") and bolt_samples.has("pull_back_mid") and bolt_samples.has("push_forward_mid") and bolt_samples.has("lock_contact") and bolt_samples.has("lock_end"), (bolt_samples as Dictionary).keys())
+	if bolt_samples.has("unlock_early"):
+		var m_early: Dictionary = bolt_samples["unlock_early"] as Dictionary
+		_check(checks, "bolt_hand_releases_grip", str(m_early["mode"]) == "bolt" and float(m_early["right_wrist_grip_error_m"]) > 0.04, m_early)
+	if bolt_samples.has("unlock_closed"):
+		var m_closed: Dictionary = bolt_samples["unlock_closed"] as Dictionary
+		_check(checks, "bolt_hand_wraps_handle", str(m_closed["contact_kind"]) == "bolt" and float(m_closed["finger_closed"]) >= 0.95 and float(m_closed["contact_error_m"]) <= 0.035, m_closed)
+	if bolt_samples.has("pull_back_mid"):
+		var m_pull: Dictionary = bolt_samples["pull_back_mid"] as Dictionary
+		_check(checks, "bolt_hand_pulls_back_contact", str(m_pull["contact_kind"]) == "bolt" and float(m_pull["contact_error_m"]) <= 0.035 and float(m_pull["finger_closed"]) >= 0.95, m_pull)
+		_check(checks, "left_hand_stays_on_fore_end_bolt", float(m_pull["left_palm_fore_error_m"]) <= 0.02 and float(m_pull["ik_error_l_m"]) <= 0.001, m_pull)
+	if bolt_samples.has("push_forward_mid"):
+		var m_push: Dictionary = bolt_samples["push_forward_mid"] as Dictionary
+		_check(checks, "bolt_hand_pushes_forward_contact", str(m_push["contact_kind"]) == "bolt" and float(m_push["contact_error_m"]) <= 0.035, m_push)
+	if bolt_samples.has("lock_contact"):
+		var m_lcontact: Dictionary = bolt_samples["lock_contact"] as Dictionary
+		_check(checks, "bolt_hand_lock_contact", str(m_lcontact["contact_kind"]) == "bolt" and float(m_lcontact["contact_error_m"]) <= 0.035, m_lcontact)
+	if bolt_samples.has("lock_end"):
+		var m_lend: Dictionary = bolt_samples["lock_end"] as Dictionary
+		_check(checks, "bolt_hand_returns_before_cycle_end", float(m_lend["right_wrist_grip_error_m"]) <= 0.012 and float(m_lend["finger_closed"]) <= 0.08, m_lend)
+	var post_bolt_m: Dictionary = _rig.measure_manipulation()
+	_check(checks, "bolt_no_stuck_right_hand", str(post_bolt_m["mode"]) == "grip" and not bool(post_bolt_m["active"]) and float(post_bolt_m["right_wrist_grip_error_m"]) <= 0.002 and float(post_bolt_m["finger_closed"]) <= 0.02, post_bolt_manip)
+	_check(checks, "bolt_manip_ik_errors_bounded", bolt_max_ik_err <= 0.003, snappedf(bolt_max_ik_err, 0.000001))
+	_check(checks, "bolt_weapon_remains_shouldered", bolt_max_weapon_pose_err <= 0.001, snappedf(bolt_max_weapon_pose_err, 0.000001))
 	var bt0: float = float(_compact_event(_find_event_in(bolt_events, "bolt_cycle_start"))["t"])
 	var unlock_s: float = float(b_unlock.get("t", 0.0)) - bt0
 	var back_s: float = float(b_back.get("t", 0.0)) - bt0
@@ -1280,6 +1662,7 @@ func _headless_weapon_sequence(weapon_id: String) -> Dictionary:
 
 	# Reload (same timeline, one round spent)
 	var reload_start_index: int = _event_log.size()
+	var reload_audio_start: int = _audio.ledger.size() if _audio != null else 0
 	var reload_start_clock: float = float(_timeline.clock)
 	_timeline.request_reload()
 	var max_mag_drop: float = 0.0
@@ -1287,7 +1670,10 @@ func _headless_weapon_sequence(weapon_id: String) -> Dictionary:
 	var max_clip_pushed: int = 0
 	var reload_frames: int = 0
 	var reload_done: bool = false
-	for i in range(240):
+	var reload_samples: Dictionary = {}
+	var reload_max_ik_err: float = 0.0
+	var reload_max_left_palm_err: float = 0.0
+	for i in range(300):
 		var rs: Dictionary = _last_snapshot
 		if str(rs["state"]) == "hip" and int(rs["rounds"]) == capacity:
 			reload_done = true
@@ -1298,6 +1684,46 @@ func _headless_weapon_sequence(weapon_id: String) -> Dictionary:
 		if bool(_last_snapshot["clip_visible"]):
 			saw_clip = true
 		max_clip_pushed = maxi(max_clip_pushed, int(_last_snapshot["clip_rounds_pushed"]))
+		var rman: Dictionary = _rig.measure_manipulation()
+		var rik: Dictionary = _rig.measure_ik()
+		reload_max_ik_err = maxf(reload_max_ik_err, float(rik["ik_error_max_m"]))
+		reload_max_left_palm_err = maxf(reload_max_left_palm_err, float(rman["left_palm_fore_error_m"]))
+		if str(_last_snapshot.get("state", "")) == "reload":
+			var rph: String = str(_last_snapshot.get("reload_phase", ""))
+			var rpp: float = float(_last_snapshot.get("reload_phase_progress", 0.0))
+			var sample_key: String = ""
+			if weapon_id == "smle_no1_mk3":
+				if rph == "mag_drop" and rpp >= 0.45 and not reload_samples.has("mag_drop_mid"):
+					sample_key = "mag_drop_mid"
+				elif rph == "mag_fetch" and rpp >= 0.70 and not reload_samples.has("mag_fetch_late"):
+					sample_key = "mag_fetch_late"
+				elif rph == "mag_insert" and rpp >= 0.50 and not reload_samples.has("mag_insert_mid"):
+					sample_key = "mag_insert_mid"
+				elif rph == "mag_insert" and rpp >= 0.92 and not reload_samples.has("mag_insert_late"):
+					sample_key = "mag_insert_late"
+				elif rph == "mag_seat" and rpp >= 0.85 and not reload_samples.has("mag_seat_late"):
+					sample_key = "mag_seat_late"
+				elif rph == "bolt_close" and rpp >= 0.50 and not reload_samples.has("bolt_close_mid"):
+					sample_key = "bolt_close_mid"
+				elif rph == "ready" and rpp >= 0.98 and not reload_samples.has("ready_end"):
+					sample_key = "ready_end"
+			else:
+				if rph == "clip_guide" and rpp >= 0.50 and not reload_samples.has("clip_guide_mid"):
+					sample_key = "clip_guide_mid"
+				elif rph == "clip_insert" and rpp >= 0.50 and not reload_samples.has("clip_insert_mid"):
+					sample_key = "clip_insert_mid"
+				elif rph == "round_push" and rpp >= 0.35 and not reload_samples.has("round_push_mid"):
+					sample_key = "round_push_mid"
+				elif rph == "clip_eject" and rpp >= 0.15 and not reload_samples.has("clip_eject_early"):
+					sample_key = "clip_eject_early"
+				elif rph == "clip_eject" and rpp >= 0.88 and not reload_samples.has("clip_eject_late"):
+					sample_key = "clip_eject_late"
+				elif rph == "bolt_close" and rpp >= 0.50 and not reload_samples.has("bolt_close_mid"):
+					sample_key = "bolt_close_mid"
+				elif rph == "ready" and rpp >= 0.98 and not reload_samples.has("ready_end"):
+					sample_key = "ready_end"
+			if sample_key != "":
+				reload_samples[sample_key] = _manip_sample(sample_key)
 	var reload_events: Array = []
 	for i in range(reload_start_index, _event_log.size()):
 		reload_events.append((_event_log[i] as Dictionary).duplicate(true))
@@ -1305,6 +1731,7 @@ func _headless_weapon_sequence(weapon_id: String) -> Dictionary:
 	var reload_ready_ev: Dictionary = _find_event_in(reload_events, "reload_ready")
 	var reload_total_s: float = float(reload_ready_ev.get("t", 0.0)) - reload_start_clock
 	var reload_observed_s: float = float(reload_frames) * FRAME
+	var reload_audio_recs: Array = _audio_records_between(reload_audio_start, _audio.ledger.size() if _audio != null else 0)
 	timings["reload_s"] = snappedf(reload_total_s, 0.0001)
 	timings["reload_observed_s"] = snappedf(reload_observed_s, 0.0001)
 	var expected_reload_events: Array = []
@@ -1331,12 +1758,96 @@ func _headless_weapon_sequence(weapon_id: String) -> Dictionary:
 		"saw_clip": saw_clip,
 		"max_clip_rounds_pushed": max_clip_pushed,
 		"observed_frames": reload_frames,
+		"manipulation": reload_samples,
+		"max_ik_error_m": snappedf(reload_max_ik_err, 0.000001),
+		"max_left_palm_fore_error_m": snappedf(reload_max_left_palm_err, 0.000001),
 	}
+	sections["audio_reload"] = _audio_event_briefs(reload_audio_recs)
 	_check(checks, "reload_event_order", reload_names == expected_reload_events, str(reload_names))
 	_check(checks, "reload_rounds_restored", reload_done and int(_last_snapshot["rounds"]) == capacity, int(_last_snapshot["rounds"]))
 	_check(checks, "reload_bolt_returns_rest", _rig_rest_ok(), _rig.measure_part_rest_error())
 	_check(checks, "reload_restores_fireable", bool(_last_snapshot["can_fire"]) and bool(_last_snapshot["bolt_ready"]), _last_snapshot["can_fire"])
 	_check(checks, "reload_ready_event_at_total", absf(reload_total_s - float((spec["reload"] as Dictionary)["duration_s"])) < 0.001, snappedf(reload_total_s, 0.0001))
+	# Audio dispatch coverage for every reload event (round_push x5 on G98).
+	var reload_audio_names: Array = []
+	var reload_audio_all_played: bool = true
+	var reload_audio_maps: Dictionary = {}
+	for r in reload_audio_recs:
+		var rr: Dictionary = r as Dictionary
+		if str(rr.get("kind", "")) != "timeline":
+			continue
+		reload_audio_names.append(str(rr.get("timeline_event", "")))
+		if not bool(rr.get("played", false)):
+			reload_audio_all_played = false
+		for mm in rr.get("mappings", []):
+			reload_audio_maps[str(rr.get("timeline_event", ""))] = str((mm as Dictionary).get("event_id", ""))
+	var reload_audio_ok: bool = reload_audio_names == expected_reload_events and reload_audio_all_played
+	if reload_audio_ok:
+		if weapon_id == "smle_no1_mk3":
+			reload_audio_ok = (
+				str(reload_audio_maps.get("mag_insert", "")) == "weapon.smle.clip.insert"
+				and str(reload_audio_maps.get("mag_seated", "")) == "weapon.smle.clip.insert"
+				and str(reload_audio_maps.get("mag_release", "")) == "gear.rattle.sprint"
+			)
+		else:
+			reload_audio_ok = (
+				str(reload_audio_maps.get("clip_insert", "")) == "weapon.gew98.clip.insert"
+				and str(reload_audio_maps.get("round_push", "")) == "weapon.mg.handling.feed"
+				and str(reload_audio_maps.get("clip_guide", "")) == "gear.leather.creak"
+			)
+	_check(checks, "audio_reload_all_events_dispatched", reload_audio_ok, {"names": reload_audio_names, "maps": reload_audio_maps})
+	_check(checks, "reload_ik_errors_bounded", reload_max_ik_err <= 0.003, snappedf(reload_max_ik_err, 0.000001))
+	_check(checks, "reload_left_hand_remains_support", reload_max_left_palm_err <= 0.03, snappedf(reload_max_left_palm_err, 0.000001))
+	var post_reload_m: Dictionary = _rig.measure_manipulation()
+	_check(checks, "reload_no_stuck_right_hand", str(post_reload_m["mode"]) == "grip" and not bool(post_reload_m["active"]) and float(post_reload_m["right_wrist_grip_error_m"]) <= 0.002 and not bool(post_reload_m["fresh_mag_visible"]), _manip_json(post_reload_m))
+	if weapon_id == "smle_no1_mk3":
+		var k_ok: bool = reload_samples.has("mag_drop_mid") and reload_samples.has("mag_fetch_late") and reload_samples.has("mag_insert_mid") and reload_samples.has("mag_insert_late") and reload_samples.has("mag_seat_late") and reload_samples.has("bolt_close_mid") and reload_samples.has("ready_end")
+		_check(checks, "smle_reload_manip_samples", k_ok, (reload_samples as Dictionary).keys())
+		if reload_samples.has("mag_drop_mid"):
+			var s_drop: Dictionary = reload_samples["mag_drop_mid"] as Dictionary
+			_check(checks, "smle_right_hand_removes_mag", str(s_drop["mode"]) == "mag" and str(s_drop["contact_kind"]) == "mag" and float(s_drop["finger_closed"]) >= 0.95 and float(s_drop["contact_error_m"]) <= 0.04, s_drop)
+		if reload_samples.has("mag_fetch_late"):
+			var s_fetch: Dictionary = reload_samples["mag_fetch_late"] as Dictionary
+			_check(checks, "smle_fresh_mag_fetched", bool(s_fetch["fresh_mag_visible"]) and str(s_fetch["contact_kind"]) == "mag" and float(s_fetch["finger_closed"]) >= 0.95 and float(s_fetch["contact_error_m"]) <= 0.045, s_fetch)
+		if reload_samples.has("mag_insert_mid"):
+			var s_ins: Dictionary = reload_samples["mag_insert_mid"] as Dictionary
+			_check(checks, "smle_fresh_mag_inserted", bool(s_ins["fresh_mag_visible"]) and str(s_ins["contact_kind"]) == "mag" and float(s_ins["contact_error_m"]) <= 0.04, s_ins)
+		if reload_samples.has("mag_insert_late"):
+			var s_ins2: Dictionary = reload_samples["mag_insert_late"] as Dictionary
+			_check(checks, "smle_mag_approaches_well", bool(s_ins2["fresh_mag_visible"]) and float(s_ins2["contact_error_m"]) <= 0.04 and float(s_ins2["mag_drop_m"]) <= 0.02, s_ins2)
+		if reload_samples.has("mag_seat_late"):
+			var s_seat: Dictionary = reload_samples["mag_seat_late"] as Dictionary
+			_check(checks, "smle_hand_moves_to_bolt_close", str(s_seat["mode"]) == "bolt" and str(s_seat["contact_kind"]) == "bolt" and not bool(s_seat["fresh_mag_visible"]) and float(s_seat["contact_error_m"]) <= 0.05, s_seat)
+		if reload_samples.has("bolt_close_mid"):
+			var s_bc: Dictionary = reload_samples["bolt_close_mid"] as Dictionary
+			_check(checks, "smle_bolt_close_contact", str(s_bc["contact_kind"]) == "bolt" and float(s_bc["finger_closed"]) >= 0.95 and float(s_bc["contact_error_m"]) <= 0.035, s_bc)
+		if reload_samples.has("ready_end"):
+			var s_re: Dictionary = reload_samples["ready_end"] as Dictionary
+			_check(checks, "smle_ready_hand_returns_grip", str(s_re["contact_kind"]) == "grip" and float(s_re["right_wrist_grip_error_m"]) <= 0.012 and float(s_re["finger_closed"]) <= 0.08, s_re)
+	else:
+		var g_ok: bool = reload_samples.has("clip_guide_mid") and reload_samples.has("clip_insert_mid") and reload_samples.has("round_push_mid") and reload_samples.has("clip_eject_early") and reload_samples.has("clip_eject_late") and reload_samples.has("bolt_close_mid") and reload_samples.has("ready_end")
+		_check(checks, "g98_reload_manip_samples", g_ok, (reload_samples as Dictionary).keys())
+		if reload_samples.has("clip_guide_mid"):
+			var c_guide: Dictionary = reload_samples["clip_guide_mid"] as Dictionary
+			_check(checks, "g98_right_hand_guides_clip", str(c_guide["mode"]) == "clip" and str(c_guide["contact_kind"]) == "clip" and bool(c_guide["clip_visible"]) and float(c_guide["finger_closed"]) >= 0.95 and float(c_guide["contact_error_m"]) <= 0.04, c_guide)
+		if reload_samples.has("clip_insert_mid"):
+			var c_ins: Dictionary = reload_samples["clip_insert_mid"] as Dictionary
+			_check(checks, "g98_clip_insert_contact", str(c_ins["contact_kind"]) == "clip" and bool(c_ins["clip_visible"]) and float(c_ins["contact_error_m"]) <= 0.04, c_ins)
+		if reload_samples.has("round_push_mid"):
+			var c_push: Dictionary = reload_samples["round_push_mid"] as Dictionary
+			_check(checks, "g98_round_push_contact", str(c_push["contact_kind"]) == "clip" and bool(c_push["clip_visible"]) and float(c_push["contact_error_m"]) <= 0.045 and int(c_push["clip_rounds_pushed"]) >= 1, c_push)
+		if reload_samples.has("clip_eject_early"):
+			var c_ej: Dictionary = reload_samples["clip_eject_early"] as Dictionary
+			_check(checks, "g98_clip_eject_held_then_released", str(c_ej["contact_kind"]) == "clip" and float(c_ej["contact_error_m"]) <= 0.045, c_ej)
+		if reload_samples.has("clip_eject_late"):
+			var c_ej2: Dictionary = reload_samples["clip_eject_late"] as Dictionary
+			_check(checks, "g98_hand_moves_to_bolt_after_clip", str(c_ej2["mode"]) == "bolt" and str(c_ej2["contact_kind"]) == "bolt" and float(c_ej2["contact_error_m"]) <= 0.05, c_ej2)
+		if reload_samples.has("bolt_close_mid"):
+			var c_bc: Dictionary = reload_samples["bolt_close_mid"] as Dictionary
+			_check(checks, "g98_bolt_close_contact", str(c_bc["contact_kind"]) == "bolt" and float(c_bc["finger_closed"]) >= 0.95 and float(c_bc["contact_error_m"]) <= 0.035, c_bc)
+		if reload_samples.has("ready_end"):
+			var c_re: Dictionary = reload_samples["ready_end"] as Dictionary
+			_check(checks, "g98_ready_hand_returns_grip", str(c_re["contact_kind"]) == "grip" and float(c_re["right_wrist_grip_error_m"]) <= 0.012 and float(c_re["finger_closed"]) <= 0.08, c_re)
 
 	# --- Section B: reload interrupt window + cancel + sprint interrupt
 	_reset_simulation(weapon_id, capacity - 1)
@@ -1436,12 +1947,25 @@ func _headless_weapon_sequence(weapon_id: String) -> Dictionary:
 	var stand_again: float = _camera_pivot.position.y
 	_check(checks, "crouch_stand_restores_eye", absf(stand_again - STAND_EYE_HEIGHT) < 0.002, snappedf(stand_again, 0.001))
 	_adv(10)
+	var land_audio_start: int = _audio.ledger.size() if _audio != null else 0
 	trigger_landing(9.0)
 	_adv(2)
 	var land_dip: float = _landing_dip
 	var land_rig: Dictionary = _rig.measure_effects()
 	_check(checks, "landing_dips_camera", land_dip < -0.01, snappedf(land_dip, 0.0001))
 	_check(checks, "landing_moves_weapon", float(land_rig["landing_weapon_y_m"]) < -0.005, land_rig["landing_weapon_y_m"])
+	var land_audio_rec: Dictionary = _find_audio_record("landing", "landing", land_audio_start)
+	var land_maps: Array = land_audio_rec.get("mappings", []) as Array
+	var land_audio_ok: bool = land_maps.size() == 2 and bool(land_audio_rec.get("played", false))
+	if land_audio_ok:
+		land_audio_ok = (
+			str((land_maps[0] as Dictionary).get("event_id", "")) == "impact.mud"
+			and bool((land_maps[0] as Dictionary).get("played", false))
+			and str((land_maps[1] as Dictionary).get("event_id", "")) == "gear.rattle.sprint"
+			and bool((land_maps[1] as Dictionary).get("played", false))
+		)
+	sections["audio_landing"] = _audio_record_brief(land_audio_rec)
+	_check(checks, "audio_landing_dispatched", land_audio_ok, _audio_record_brief(land_audio_rec))
 	_adv(90)
 	var land_settled: Dictionary = measure_camera()
 	_check(checks, "landing_recovers", absf(float(land_settled["landing_dip_m"])) < 0.0001 and absf(float(_rig.measure_effects()["landing_weapon_y_m"])) < 0.0005, land_settled["landing_dip_m"])
@@ -1492,6 +2016,71 @@ func _headless_weapon_sequence(weapon_id: String) -> Dictionary:
 	_check(checks, "sling_hidden_in_fp", not bool(final_parts["sling_visible"]), final_parts["sling_visible"])
 	_check(checks, "finger_grip_poses_loaded", _grip_doc.get("poses", {}).has("rifle_right_grip") and _grip_doc.get("poses", {}).has("rifle_left_support"), _grip_doc.get("schema", ""))
 
+	# --- Section E: dry-fire, footsteps, audio bus/limiter/ledger summary
+	_reset_simulation(weapon_id, 0)
+	_adv(2)
+	var dry_audio_start: int = _audio.ledger.size() if _audio != null else 0
+	var dry_res: Dictionary = _timeline.request_fire()
+	_adv(1)
+	var dry_rec: Dictionary = _find_audio_record("dry_click", "timeline", dry_audio_start)
+	var dry_maps: Array = dry_rec.get("mappings", []) as Array
+	var dry_map_ok: bool = dry_maps.size() == 1
+	if dry_map_ok:
+		var dm: Dictionary = dry_maps[0] as Dictionary
+		dry_map_ok = str(dm.get("event_id", "")) == "weapon.%s.dry_fire" % prefix and bool(dm.get("played", false)) and _mapping_all_layers_played(dm)
+	_check(checks, "dry_click_denied_and_audio", not bool(dry_res.get("accepted", true)) and str(dry_res.get("reason", "")) == "empty" and dry_map_ok, {"result": dry_res, "audio": _audio_record_brief(dry_rec)})
+	sections["audio_dry_click"] = _audio_record_brief(dry_rec)
+	_reset_simulation(weapon_id)
+	_adv(2)
+	var step_audio_start: int = _audio.ledger.size() if _audio != null else 0
+	_adv(90, {}, {"forward_speed": TimelineScript.WALK_SPEED_M_S, "active": true, "grounded": true, "surface": "mud"})
+	var steps_mud_count: int = 0
+	var mud_ok: bool = true
+	_adv(45, {}, {"forward_speed": TimelineScript.WALK_SPEED_M_S, "active": true, "grounded": true, "surface": "duckboard"})
+	var steps_duck_count: int = 0
+	var duck_ok: bool = true
+	var step_recs: Array = _audio_records_between(step_audio_start, _audio.ledger.size() if _audio != null else 0)
+	for item in step_recs:
+		var sr: Dictionary = item as Dictionary
+		if str(sr.get("kind", "")) != "footstep":
+			continue
+		var surface: String = str(sr.get("surface", ""))
+		var smaps: Array = sr.get("mappings", []) as Array
+		var sm: Dictionary = smaps[0] as Dictionary if smaps.size() == 1 else {}
+		var expected_id: String = "footstep.%s.walk" % surface
+		var ok: bool = bool(sr.get("played", false)) and str(sm.get("event_id", "")) == expected_id and _mapping_all_layers_played(sm)
+		if surface == "mud":
+			steps_mud_count += 1
+			mud_ok = mud_ok and ok
+		elif surface == "duckboard":
+			steps_duck_count += 1
+			duck_ok = duck_ok and ok
+	sections["audio_footsteps"] = {
+		"mud_count": steps_mud_count,
+		"duckboard_count": steps_duck_count,
+		"footsteps_triggered_counter": _footsteps_triggered,
+		"records": _audio_event_briefs(step_recs),
+	}
+	_check(checks, "footsteps_emit_mud_audio", steps_mud_count >= 3 and mud_ok, {"mud": steps_mud_count, "duck": steps_duck_count})
+	_check(checks, "footsteps_emit_duckboard_audio", steps_duck_count >= 2 and duck_ok, {"mud": steps_mud_count, "duck": steps_duck_count})
+	var audio_snap: Dictionary = _audio_summary()
+	if _audio != null:
+		audio_snap["ledger"] = _audio.compact_ledger(500)
+	sections["audio"] = audio_snap
+	var audio_ready: bool = _audio != null and bool(audio_snap.get("initialized", false))
+	_check(checks, "audio_runtime_initialized", audio_ready, audio_snap.get("init_error", ""))
+	if audio_ready:
+		var pre: Dictionary = audio_snap.get("preload", {}) as Dictionary
+		_check(checks, "audio_manifest_assets_preloaded", int(pre.get("loaded", 0)) == 213 and int(pre.get("total", 0)) == 213 and (pre.get("failures", []) as Array).is_empty(), pre)
+		_check(checks, "audio_no_missing_assets_or_errors", (audio_snap.get("missing_assets", []) as Array).is_empty() and (audio_snap.get("manifest_errors", []) as Array).is_empty() and (audio_snap.get("bus_errors", []) as Array).is_empty(), {"missing": audio_snap.get("missing_assets", []), "manifest_errors": audio_snap.get("manifest_errors", []), "bus_errors": audio_snap.get("bus_errors", [])})
+		var lim: Dictionary = audio_snap.get("limiter", {}) as Dictionary
+		_check(checks, "audio_bus_limiter_configured", bool(lim.get("present", false)) and bool(lim.get("hard_cap_ok", false)) and absf(float(lim.get("ceiling_db", 0.0)) + 1.0) < 0.001, lim)
+		var astats: Dictionary = audio_snap.get("stats", {}) as Dictionary
+		_check(checks, "audio_real_streams_played", int(astats.get("played_2d", 0)) + int(astats.get("played_3d", 0)) > 25 and int(astats.get("dropped_missing", 0)) == 0 and int(astats.get("dropped_unknown", 0)) == 0, {"played_2d": astats.get("played_2d", 0), "played_3d": astats.get("played_3d", 0), "dropped_missing": astats.get("dropped_missing", 0), "dropped_unknown": astats.get("dropped_unknown", 0)})
+		var counts: Dictionary = audio_snap.get("ledger_counts", {}) as Dictionary
+		_check(checks, "audio_ledger_complete", int(counts.get("timeline_records", 0)) >= 35 and int(counts.get("landing_records", 0)) >= 1 and int(counts.get("footstep_records", 0)) >= 5 and int(counts.get("played_layers", 0)) >= 40, counts)
+		_check(checks, "audio_listener_attached", bool(audio_snap.get("listener_attached", false)) and int(audio_snap.get("listener_updates", 0)) > 10, {"updates": audio_snap.get("listener_updates", 0)})
+
 	# IK wrist errors across recorded states (sample worst from log)
 	var max_ik_err: float = 0.0
 	# Sample IK error at hip
@@ -1506,6 +2095,7 @@ func _headless_weapon_sequence(weapon_id: String) -> Dictionary:
 	var ik_peak: float = float((_rig.measure_ik() as Dictionary)["peak_since_reset_m"])
 	max_ik_err = maxf(max_ik_err, ik_peak)
 	_check(checks, "hand_ik_reaches_grips", max_ik_err < 0.003, {"hip": ik_hip, "ads": ik_ads, "peak_since_reset_m": ik_peak})
+	_adv(120, {}, {"active": false, "grounded": true})
 
 	var failed: int = 0
 	for item in checks:
