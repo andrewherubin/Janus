@@ -9,8 +9,10 @@ extends Node3D
 ##   --shots=<dir>                capture all (or --stations) at --width/--height
 ##   --bench=<json>               warmed N-frame probe for one station and quit
 ##   --width=1920 --height=1080 --frames=150 --warmup=24
+##   --overlay=1                  start with the F3 debug performance overlay visible
 ##   --chars=0 --kit=0 --fp=0 --verbose   debug toggles
-## With no args: interactive window, keys 1-7 switch stations, Esc quits.
+## With no args: interactive window, keys 1-8 switch stations, F3 toggles the
+## debug performance overlay, Esc quits.
 
 const TERRAIN_DIR := "res://game/assets/ww1/terrain/"
 const KIT_DIR := "res://game/assets/ww1/trench_kit/"
@@ -21,6 +23,8 @@ const SHADER_TERRAIN := "res://game/shaders/ww1/terrain_ww1.gdshader"
 const SHADER_WATER := "res://game/shaders/ww1/water_puddle.gdshader"
 const SHADER_SKY_FALLBACK := "res://game/shaders/overcast_sky.gdshader"
 const PoserScript := preload("res://lookdev/integrated_bay/soldier_poser.gd")
+const PerfOverlayScript := preload("res://game/src/ui/perf_overlay.gd")
+const BENCH_MONITOR_SETTLE_MS := 1200
 const PATCH_MIN := Vector2(-64.0, -64.0)
 const PATCH_SIZE := 128.0
 const GRID_N := 257
@@ -70,6 +74,7 @@ var _grip_poses: Dictionary = {}
 var _soldier_count: int = 0
 var _roles: Dictionary = {}
 var _diag_jobs: Array = []
+var _perf_overlay: CanvasLayer
 
 var _strip_pos: PackedVector3Array = PackedVector3Array()
 var _strip_idx: PackedInt32Array = PackedInt32Array()
@@ -113,6 +118,7 @@ func _ready() -> void:
 	_build_cameras()
 	_build_stations()
 	_apply_station(_station_name)
+	_build_perf_overlay()
 	_print_banner(width, height)
 	if _mode == "shot":
 		await _run_shot()
@@ -1551,6 +1557,16 @@ func _build_cameras() -> void:
 	add_child(_camera)
 
 
+func _build_perf_overlay() -> void:
+	_perf_overlay = PerfOverlayScript.new()
+	_perf_overlay.name = "PerfOverlay"
+	_perf_overlay.call("set_tier", String(_args.get("tier", "High")))
+	_perf_overlay.call("set_render_scale", get_viewport().scaling_3d_scale)
+	add_child(_perf_overlay)
+	if String(_args.get("overlay", "0")) == "1":
+		_perf_overlay.call("set_overlay_visible", true)
+
+
 func _wait_frames(count: int) -> void:
 	for i in range(count):
 		await get_tree().process_frame
@@ -1681,12 +1697,19 @@ func _run_bench() -> void:
 	var frames: int = int(_args.get("frames", "150"))
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
+	var warmup_start_ms: int = Time.get_ticks_msec()
 	for i in range(warmup):
+		await RenderingServer.frame_post_draw
+	# Performance monitors refresh at most about once per second; hold the
+	# warm-up for at least 1.2 s so process/physics monitors leave load values.
+	while Time.get_ticks_msec() - warmup_start_ms < BENCH_MONITOR_SETTLE_MS:
 		await RenderingServer.frame_post_draw
 	var deltas: Array[float] = []
 	var draws: Array[float] = []
 	var prims: Array[float] = []
 	var objs: Array[float] = []
+	var proc_ms: Array[float] = []
+	var phys_ms: Array[float] = []
 	var last_usec: int = Time.get_ticks_usec()
 	for i in range(frames):
 		await RenderingServer.frame_post_draw
@@ -1696,6 +1719,8 @@ func _run_bench() -> void:
 		draws.append(float(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)))
 		prims.append(float(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)))
 		objs.append(float(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)))
+		proc_ms.append(float(Performance.get_monitor(Performance.TIME_PROCESS)) * 1000.0)
+		phys_ms.append(float(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0)
 	var sorted: Array[float] = deltas.duplicate()
 	sorted.sort()
 	var sum: float = 0.0
@@ -1706,11 +1731,21 @@ func _run_bench() -> void:
 	var p95: float = sorted[int(float(sorted.size() - 1) * 0.95)]
 	var p99: float = sorted[int(float(sorted.size() - 1) * 0.99)]
 	var vmax: float = sorted[sorted.size() - 1]
+	var worst_count: int = maxi(1, int(ceil(float(sorted.size()) * 0.01)))
+	var worst_sum: float = 0.0
+	for i in range(sorted.size() - worst_count, sorted.size()):
+		worst_sum += sorted[i]
+	var low1_ms: float = worst_sum / float(worst_count)
 	var result: Dictionary = {
 		"station": _station_name,
 		"size": "%dx%d" % [int(_args.get("width", "1920")), int(_args.get("height", "1080"))],
+		"width": int(_args.get("width", "1920")),
+		"height": int(_args.get("height", "1080")),
 		"frames": frames,
 		"warmup_frames": warmup,
+		"tier": String(_args.get("tier", "High")),
+		"vsync": false,
+		"render_scale": snapped(get_viewport().scaling_3d_scale, 0.001),
 		"gpu": RenderingServer.get_video_adapter_name(),
 		"renderer": RenderingServer.get_current_rendering_method(),
 		"avg_ms": snapped(avg, 0.001),
@@ -1718,12 +1753,18 @@ func _run_bench() -> void:
 		"p95_ms": snapped(p95, 0.001),
 		"p99_ms": snapped(p99, 0.001),
 		"max_ms": snapped(vmax, 0.001),
+		"one_percent_low_ms": snapped(low1_ms, 0.001),
+		"one_percent_low_fps": snapped(1000.0 / maxf(low1_ms, 0.001), 0.01),
 		"avg_fps": snapped(1000.0 / maxf(avg, 0.001), 0.01),
 		"draw_calls_avg": snapped(_mean(draws), 0.1),
 		"draw_calls_max": int(_max(draws)),
 		"primitives_avg": int(round(_mean(prims))),
 		"primitives_max": int(_max(prims)),
 		"objects_avg": snapped(_mean(objs), 0.1),
+		"objects_max": int(_max(objs)),
+		"process_ms_avg": snapped(_mean(proc_ms), 0.001),
+		"physics_ms_avg": snapped(_mean(phys_ms), 0.001),
+		"active_nodes": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
 		"video_mem_mb": snapped(float(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)) / 1048576.0, 0.1),
 		"texture_mem_mb": snapped(float(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)) / 1048576.0, 0.1),
 		"buffer_mem_mb": snapped(float(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED)) / 1048576.0, 0.1),

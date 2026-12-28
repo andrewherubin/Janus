@@ -82,6 +82,10 @@ def verify() -> int:
             "Next-era standards validation",
             [sys.executable, str(REPO_ROOT / "tools" / "validate_standards.py")],
         ),
+        (
+            "WW1 performance budgets",
+            [sys.executable, str(REPO_ROOT / "tools" / "ww1_perf" / "validate_perf_budgets.py")],
+        ),
     ]
 
     failed = False

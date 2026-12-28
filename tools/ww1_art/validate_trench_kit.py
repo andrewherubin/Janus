@@ -125,6 +125,8 @@ def validate(kit_dir: Path = KIT_DIR) -> Tuple[int, str]:
         "unique_ruin_piece": int(kit_budget["unique_ruin_piece_tris_max"]),
     }
     max_colliders = int(kit_budget["colliders_per_module_max"])
+    max_material_slots = int(kit_budget.get("material_slots_per_module_max", 3))
+    rep.check(manifest["budgets"].get("material_slots_per_module_max") == max_material_slots, "material slot budget drift vs standards")
     rep.check(manifest["budgets"]["revetment_panel_tris_max"] == limits["revetment_panel"], "revetment budget drift vs standards")
     rep.check(manifest["budgets"]["sandbag_cluster_tris_max"] == limits["sandbag_cluster"], "sandbag budget drift vs standards")
     rep.check(manifest["budgets"]["duckboard_tris_max"] == limits["duckboard"], "duckboard budget drift vs standards")
@@ -169,7 +171,7 @@ def validate(kit_dir: Path = KIT_DIR) -> Tuple[int, str]:
         rep.check(mod["budget"]["tris_max"] == limit, f"{mid}: budget limit mismatch")
         rep.check(mod["budget"]["ok"] is True, f"{mid}: manifest budget.ok is false")
         rep.check(mod["tris"] <= limit, f"{mid}: {mod['tris']} tris exceeds {kind} limit {limit}")
-        rep.check(mod["material_slots"] <= 3, f"{mid}: {mod['material_slots']} material slots > 3")
+        rep.check(mod["material_slots"] <= max_material_slots, f"{mid}: {mod['material_slots']} material slots > {max_material_slots}")
         rep.check(mod["material_slots"] == len(mod["materials"]), f"{mid}: material slot count mismatch")
         rep.check(len(mod["colliders"]) <= max_colliders, f"{mid}: {len(mod['colliders'])} colliders > {max_colliders}")
         for c in mod["colliders"]:
@@ -243,7 +245,7 @@ def validate(kit_dir: Path = KIT_DIR) -> Tuple[int, str]:
     rep.check(summary.get("module_count") == len(modules), "summary module_count mismatch")
     rep.check(summary.get("total_tris_lod0") == total_tris, "summary total_tris_lod0 mismatch")
     rep.check(summary.get("over_budget") == [], "summary over_budget not empty")
-    rep.check(summary.get("max_material_slots") == max_slots and max_slots <= 3, "summary max_material_slots mismatch")
+    rep.check(summary.get("max_material_slots") == max_slots and max_slots <= max_material_slots, "summary max_material_slots mismatch")
     rep.check(summary.get("max_colliders_per_module", 99) <= max_colliders, "summary max colliders exceeds limit")
     rep.check(summary.get("total_glb_bytes") == sum(m["glb_bytes"] for m in modules), "summary total_glb_bytes mismatch")
     rep.check(summary.get("lod1_count") == sum(1 for m in modules if m.get("lod1")), "summary lod1_count mismatch")
