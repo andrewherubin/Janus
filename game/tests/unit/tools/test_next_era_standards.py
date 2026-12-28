@@ -106,15 +106,37 @@ def test_manifest_encodes_reconciled_performance_and_lod_limits():
     assert movement["fall_damage_max"] == 60.0
     assert movement["fall_damage_min_health"] == 1.0
     assert movement["ads_raise_s"] == [0.30, 0.42]
+    assert movement["crouch_mode"] == "hold"
+    assert movement["stand_eye_height_m"] == 1.60
+    assert movement["crouch_eye_height_m"] == 1.15
+    assert movement["crouch_requires_clearance_to_stand"] is True
+    assert movement["peek_enabled"] is True
+    assert 2.7 <= movement["peek_eye_height_m"] <= 3.2
+    assert movement["peek_exposes_player"] is True
+    assert movement["peek_requires_clearance"] is True
+    assert movement["peek_blocks_sprint"] is True
     assert "playtest" in gate0["movement_playtest_update"].lower()
+    fairness = data["combat_fairness"]
+    assert fairness["enemy_discovery_delay_s"] == [0.60, 1.50]
+    assert fairness["enemy_first_shot_miss_mult"] <= 0.5
+    assert fairness["enemy_no_same_frame_lethal"] is True
+    assert fairness["enemy_requires_discovery_before_fire"] is True
+    assert len(fairness["first_contact_warnings"]) >= 3
+    assert fairness["garrison_player_range_m"] >= 150.0
+    assert fairness["garrison_single_shot_boundary"] == "resolve_incoming_shot"
     zones = data["mission_zones"]
     assert zones["defense_hold_radius_m"]["front_strongpoint"] == 15.0
     assert zones["defense_hold_radius_m"]["front_bay_1"] == 12.0
     assert zones["defense_hold_radius_m"]["front_traverse"] == 10.0
     ambient = data["ambient_battle"]
     assert ambient["enabled"] is True
-    assert ambient["friendly_actors"] + ambient["enemy_actors"] == 12
-    assert ambient["damage_to_player"] is False
+    assert ambient["friendly_actors"] == 6
+    assert 6 <= ambient["enemy_trench_garrison_actors"] <= 12
+    assert ambient["enemy_trench_garrison_actors"] + ambient["enemy_ridge_outpost_actors"] == ambient["enemy_actors"]
+    assert ambient["friendly_actors"] + ambient["enemy_actors"] == 16
+    assert ambient["friendly_ambient_damage_to_player"] is False
+    assert ambient["enemy_garrison_damage_to_player"] is True
+    assert ambient["enemy_garrison_killable"] is True
     assert ambient["counts_as_mission_enemy"] is False
     assert ambient["affects_objectives"] is False
     vs = data["vertical_slice"]

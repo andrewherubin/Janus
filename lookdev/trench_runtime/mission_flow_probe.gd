@@ -50,16 +50,12 @@ func _run_case(
 		return
 	var save_service = load("res://game/src/app/save_service.gd").new(SAVE_PATH, JOURNAL_PATH)
 	gs.set("save_service", save_service)
-	gs.set("profile", save_service.default_profile())
-	var roster: Array = gs.get("roster")
-	roster.clear()
-	var merc: MercenaryData = RosterRules.recruit_merc(909, 1, "vanguard")
-	roster.append(merc)
-	gs.set("selected_merc_uuid", merc.merc_uuid)
-	gs.set("player_xp", 0)
-	gs.set("player_level", 1)
+	gs.call("load_profile_state")
+	gs.call("ensure_starter_roster")
+	gs.call("save")
 	gs.set("last_result", "")
 	gs.set("last_result_cause", "")
+	var roster_before: int = (gs.get("roster") as Array).size()
 	gs.call("start_mission", contract)
 	var expected_seed := int(MissionFlowRules.resolve_contract_config(contract).get("seed", -1))
 	if current_scene != null:
@@ -101,8 +97,9 @@ func _run_case(
 	await process_frame
 	rec["mission_result"] = str(gs.get("last_result"))
 	rec["mission_cause"] = str(gs.get("last_result_cause"))
-	rec["roster_size"] = (gs.get("roster") as Array).size()
-	rec["player_xp"] = int(gs.get("player_xp"))
+	rec["roster_before"] = roster_before
+	rec["roster_after"] = (gs.get("roster") as Array).size()
+	rec["reward_status"] = str((gs.get("last_reward_summary") as Dictionary).get("status", ""))
 	rec["result_panel_suppressed"] = not bool(runtime.get("_result_panel_shown")) if is_instance_valid(runtime) else true
 	rec["current_scene"] = str(current_scene.name) if current_scene != null else ""
 	rec["ready"] = true
@@ -111,11 +108,11 @@ func _run_case(
 	if str(gs.get("last_result_cause")) != reason:
 		_fail("%s/%s: cause %s != %s" % [rec["mission"], rec["side"], str(gs.get("last_result_cause")), reason])
 	if outcome == "victory":
-		if int(gs.get("player_xp")) <= 0 or (gs.get("roster") as Array).size() != 1:
-			_fail("%s/%s: victory rewards missing" % [rec["mission"], rec["side"]])
+		if str(rec["reward_status"]) != "extracted" or int(rec["roster_after"]) != roster_before:
+			_fail("%s/%s: victory settlement/roster wrong %s" % [rec["mission"], rec["side"], JSON.stringify(rec)])
 	else:
-		if (gs.get("roster") as Array).size() != 0 or int(gs.get("player_xp")) != 0:
-			_fail("%s/%s: failure permadeath/rewards wrong" % [rec["mission"], rec["side"]])
+		if str(rec["reward_status"]) != "killed" or int(rec["roster_after"]) != roster_before - 1:
+			_fail("%s/%s: failure permadeath/roster wrong" % [rec["mission"], rec["side"]])
 	if str(rec["current_scene"]) != "Results":
 		_fail("%s/%s: results handoff failed (scene=%s)" % [rec["mission"], rec["side"], str(rec["current_scene"])])
 	(_report["cases"] as Array).append(rec)
@@ -127,11 +124,11 @@ func _run_case(
 func _run() -> void:
 	await process_frame
 	await _run_case(
-		ContractData.new("ww1_over_the_top", "ww1", false, 1.0, "ww1_over_the_top", "german_empire"),
+		ContractData.new("ww1_over_the_top", "ww1", false, "ww1_over_the_top", "german_empire"),
 		"victory", "relief_handover", "completed", "german_empire", "ww1_over_the_top"
 	)
 	await _run_case(
-		ContractData.new("ww1_stand_to", "ww1", false, 1.0, "ww1_stand_to", "british_commonwealth"),
+		ContractData.new("ww1_stand_to", "ww1", false, "ww1_stand_to", "british_commonwealth"),
 		"loss", "line_breached", "all_dead", "british_commonwealth", "ww1_stand_to"
 	)
 	for path in [SAVE_PATH, SAVE_PATH + ".tmp", JOURNAL_PATH, JOURNAL_PATH + ".tmp"]:

@@ -54,6 +54,7 @@ func _run() -> void:
 	var field: WW1TerrainField = m.get("field") as WW1TerrainField
 	player.debug_invulnerable = true
 	_case_look(player)
+	_case_crouch_hold(player, field)
 	_case_stamina(m, player, field)
 	_case_jump(player, field)
 	_case_step_and_block(player, field)
@@ -154,6 +155,71 @@ func _case_stamina(m: Node, player: Node, field: WW1TerrainField) -> void:
 	(_report["cases"] as Dictionary)["stamina"] = rec
 
 
+func _key_event(keycode: int, pressed: bool) -> InputEventKey:
+	var ev: InputEventKey = InputEventKey.new()
+	ev.physical_keycode = keycode
+	ev.keycode = keycode
+	ev.pressed = pressed
+	return ev
+
+
+func _case_crouch_hold(player: Node, field: WW1TerrainField) -> void:
+	var rec: Dictionary = {}
+	var spot := Vector3(-18.06, 0.0, 89.25)
+	spot.y = field.ground_height(spot.x, spot.z)
+	player.call("teleport_to", spot, 0.0)
+	player.call("set_aim_yaw_pitch", 0.0, 0.0)
+	# Hardware key event press/hold/release maps to hold-to-crouch.
+	var was_interactive: bool = bool(player.interactive)
+	player.interactive = true
+	player.call("_unhandled_input", _key_event(KEY_C, true))
+	var hw_down: Dictionary = player.call("_hardware_input") as Dictionary
+	rec["hardware_crouch_pressed"] = bool(hw_down.get("crouch_held", false))
+	player.call("_unhandled_input", _key_event(KEY_C, false))
+	var hw_up: Dictionary = player.call("_hardware_input") as Dictionary
+	rec["hardware_crouch_released"] = not bool(hw_up.get("crouch_held", true))
+	player.interactive = was_interactive
+	# Virtual hold: stay crouched across frames while held, stand on release.
+	player.call("step", FRAME_DT, {"crouch_held": true})
+	for _i in range(20):
+		player.call("step", FRAME_DT, {"crouch_held": true})
+	rec["hold_stance"] = str(player.movement.stance)
+	rec["hold_eye"] = snappedf(float(player.camera_pivot.position.y), 0.001)
+	rec["hold_stays_crouched"] = str(player.movement.stance) == "crouch"
+	# Releasing stands up.
+	for _i in range(20):
+		player.call("step", FRAME_DT, {})
+	rec["release_stance"] = str(player.movement.stance)
+	rec["release_eye"] = snappedf(float(player.camera_pivot.position.y), 0.001)
+	rec["release_stands"] = str(player.movement.stance) == "stand" and float(player.camera_pivot.position.y) > 1.55
+	# Hold while sprinting/moving stays crouched and blocks sprint.
+	for _i in range(20):
+		player.call("step", FRAME_DT, {"crouch_held": true, "move": Vector2(0.0, 1.0), "sprint": true})
+	rec["hold_sprint_blocked"] = str(player.movement.stance) == "crouch" and not bool(player.movement.sprinting)
+	for _i in range(20):
+		player.call("step", FRAME_DT, {})
+	# Hardware Q press maps to peek hold.
+	player.interactive = true
+	player.call("_unhandled_input", _key_event(KEY_Q, true))
+	var hw_peek: Dictionary = player.call("_hardware_input") as Dictionary
+	rec["hardware_peek_pressed"] = bool(hw_peek.get("peek", false))
+	player.call("_unhandled_input", _key_event(KEY_Q, false))
+	var hw_peek_up: Dictionary = player.call("_hardware_input") as Dictionary
+	rec["hardware_peek_released"] = not bool(hw_peek_up.get("peek", true))
+	player.interactive = was_interactive
+	var ok: bool = (
+		bool(rec["hardware_crouch_pressed"]) and bool(rec["hardware_crouch_released"])
+		and bool(rec["hold_stays_crouched"]) and float(rec["hold_eye"]) < 1.25
+		and bool(rec["release_stands"]) and float(rec["release_eye"]) > 1.55
+		and bool(rec["hold_sprint_blocked"])
+		and bool(rec["hardware_peek_pressed"]) and bool(rec["hardware_peek_released"])
+	)
+	rec["ok"] = ok
+	if not ok:
+		_fail("crouch hold case failed: %s" % JSON.stringify(rec))
+	(_report["cases"] as Dictionary)["crouch_hold"] = rec
+
+
 func _case_jump(player: Node, field: WW1TerrainField) -> void:
 	var rec: Dictionary = {}
 	var spot := Vector3(-18.06, 0.0, 89.25)
@@ -202,11 +268,12 @@ func _case_jump(player: Node, field: WW1TerrainField) -> void:
 		player.call("step", FRAME_DT, {"ads": true})
 	rec["ads_blocks_jump"] = bool(player.get("grounded")) and absf(float(player.get("vertical_velocity"))) < 0.01
 	player.call("step", FRAME_DT, {})
-	# Crouch blocks jump.
-	player.call("step", FRAME_DT, {"crouch_toggle": true})
-	player.call("step", FRAME_DT, {"jump": true})
+	# Crouch hold blocks jump.
+	player.call("step", FRAME_DT, {"crouch_held": true})
+	player.call("step", FRAME_DT, {"crouch_held": true, "jump": true})
 	rec["crouch_blocks_jump"] = str(player.movement.stance) == "crouch" and bool(player.get("grounded"))
-	player.call("step", FRAME_DT, {"crouch_toggle": true})
+	for _i in range(4):
+		player.call("step", FRAME_DT, {})
 	_settle(player, 30)
 	# Jump cannot clear the ~2.3 m trench wall: forward + repeated jump stays inside.
 	player.call("teleport_to", spot, 0.0)

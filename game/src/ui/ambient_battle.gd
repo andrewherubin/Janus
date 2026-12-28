@@ -1,11 +1,15 @@
 extends Node3D
 
-## Cosmetic deterministic ambient battle layer for the WW1 trench mission:
-## friendly/enemy background soldiers skirmishing around both trench lines
-## plus pooled distant tracer/flash/shell/flare spectacle. Ambient actors are
-## deliberately separate from mission enemies: they never damage the player,
-## never count as mission enemies, and never clear/breach objectives or
-## change wave/probe counts.
+## Deterministic ambient battle layer for the WW1 trench mission: friendly
+## background soldiers skirmishing around own trench plus an opposing trench
+## garrison (8 enemy-side riflemen) that is visible, fires back at an exposed
+## player through the mission's single incoming-shot boundary, ducks/suppresses
+## and can be killed. Friendly ambient actors remain cosmetic and never damage
+## the player. Neither side enters the mission enemy roster, counts as mission
+## enemies, clears/breaches objectives or changes wave/probe counts. Also
+## drives pooled distant tracer/flash/shell/flare spectacle.
+
+const Rules = preload("res://game/src/rules/ww1_trench_mission_rules.gd")
 
 const ACTOR_TEMPLATE_LOD_FRIENDLY := 1
 const ACTOR_TEMPLATE_LOD_ENEMY := 2
@@ -13,7 +17,20 @@ const ACTOR_HIDE_DISTANCE_M := 95.0
 const TRACER_POOL := 16
 const FLASH_POOL := 16
 const FRIENDLY_ACTORS := 6
-const ENEMY_ACTORS := 6
+const ENEMY_TRENCH_ACTORS := 6
+const ENEMY_RIDGE_ACTORS := 4
+const ENEMY_ACTORS := ENEMY_TRENCH_ACTORS + ENEMY_RIDGE_ACTORS
+const GARRISON_HEALTH := 48.0
+const GARRISON_PLAYER_MIN_RANGE_M := 4.0
+const GARRISON_PLAYER_FACING_COS := 0.25
+const GARRISON_DUCK_MIN_S := 0.9
+const GARRISON_DUCK_MAX_S := 1.8
+const GARRISON_RESPAWN_MIN_S := 10.0
+const GARRISON_RESPAWN_MAX_S := 16.0
+const GARRISON_ENEMY_DATA := {
+	"ai_role": "infantry", "perception_gain": 1.05, "preferred_range": 20.0,
+	"vision_range": 80.0, "damage": 16, "health": 64, "movement_speed": 3.0,
+}
 const AMBIENT_DOWN_INTERVAL_MIN_S := 16.0
 const AMBIENT_DOWN_INTERVAL_MAX_S := 28.0
 const AMBIENT_DOWN_RESPAWN_MIN_S := 8.0
@@ -62,6 +79,12 @@ var last_shell_pos: Vector3 = Vector3.ZERO
 var has_last_shell: bool = false
 var tracer_spawns_total: int = 0
 var flash_spawns_total: int = 0
+var garrison_shots_at_player: int = 0
+var garrison_hits: int = 0
+var garrison_near_misses: int = 0
+var garrison_kills: int = 0
+var garrison_suppressed_events: int = 0
+var _garrison_next_id: int = 1
 var _initialized: bool = false
 
 
@@ -97,6 +120,12 @@ func setup(
 	_distant_shell_t = 1.4
 	_distant_flare_t = 9.0
 	_down_t = _rng.randf_range(AMBIENT_DOWN_INTERVAL_MIN_S, AMBIENT_DOWN_INTERVAL_MAX_S)
+	_garrison_next_id = 1
+	garrison_shots_at_player = 0
+	garrison_hits = 0
+	garrison_near_misses = 0
+	garrison_kills = 0
+	garrison_suppressed_events = 0
 	_build_pools()
 	_build_actor_roster()
 	_initialized = true
@@ -201,10 +230,14 @@ func _build_actor_roster() -> void:
 		var item: Dictionary = item_v as Dictionary
 		_spawn_actor(_player_side, _friendly_folder, _friendly_weapon, item["pos"] as Vector3, item["yaw"] as float, ACTOR_TEMPLATE_LOD_FRIENDLY)
 	var enemy_dir: Vector2 = -_friendly_front_dir
-	var enemy_pick: Array = _pick_roster_positions(enemy_anchors, enemy_dir, ENEMY_ACTORS, 1)
+	var enemy_pick: Array = _pick_roster_positions(enemy_anchors, enemy_dir, ENEMY_TRENCH_ACTORS, 1)
 	for item_v in enemy_pick:
 		var item: Dictionary = item_v as Dictionary
-		_spawn_actor(_enemy_side, _enemy_folder, _enemy_weapon, item["pos"] as Vector3, item["yaw"] as float, ACTOR_TEMPLATE_LOD_ENEMY)
+		_spawn_actor(_enemy_side, _enemy_folder, _enemy_weapon, item["pos"] as Vector3, item["yaw"] as float, ACTOR_TEMPLATE_LOD_ENEMY, "trench")
+	var ridge_pick: Array = _pick_ridge_picket_positions(enemy_dir, ENEMY_RIDGE_ACTORS)
+	for item_v in ridge_pick:
+		var ritem: Dictionary = item_v as Dictionary
+		_spawn_actor(_enemy_side, _enemy_folder, _enemy_weapon, ritem["pos"] as Vector3, ritem["yaw"] as float, ACTOR_TEMPLATE_LOD_ENEMY, "ridge_outpost")
 
 
 func _pick_roster_positions(anchors_side: Array, toward_front: Vector2, count: int, variant: int) -> Array:
@@ -252,7 +285,50 @@ func _pick_roster_positions(anchors_side: Array, toward_front: Vector2, count: i
 	return out
 
 
-func _spawn_actor(side_value: String, folder: String, weapon_id: String, feet: Vector3, yaw_deg: float, lod: int) -> Dictionary:
+func _pick_ridge_picket_positions(toward_front: Vector2, count: int) -> Array:
+	## Opposing forward ridge outpost/pickets on the NML crest visible from the
+	## side's own fire bays across the high central ridge. Mirrored for both
+	## player sides so the opposing garrison always has visible riflemen.
+	var out: Array = []
+	var enemy_z: float = _enemy_front_z
+	var own_z: float = _own_front_z
+	var toward_own_z: float = signf(own_z - enemy_z)
+	if is_zero_approx(toward_own_z):
+		toward_own_z = 1.0
+	var x_sign: float = 1.0 if own_z > 0.0 else -1.0
+	var plans: Array = [
+		{"x": -12.0, "dz": 107.5},
+		{"x": 4.0, "dz": 107.5},
+		{"x": 12.0, "dz": 111.5},
+		{"x": -20.0, "dz": 111.5},
+		{"x": 0.0, "dz": 115.5},
+		{"x": -28.0, "dz": 115.5},
+	]
+	for plan_v in plans:
+		if out.size() >= count:
+			break
+		var plan: Dictionary = plan_v as Dictionary
+		var x: float = float(plan["x"]) * x_sign
+		var z: float = enemy_z + toward_own_z * float(plan["dz"])
+		var feet: Vector3 = _snap_feet(x, z)
+		if _field.slope_deg(feet.x, feet.z) > 32.0:
+			var found: bool = false
+			for step_i in range(1, 7):
+				var cand_z: float = z + toward_own_z * 2.0 * float(step_i)
+				var cand: Vector3 = _snap_feet(x, cand_z)
+				if _field.slope_deg(cand.x, cand.z) <= 30.0:
+					feet = cand
+					found = true
+					break
+			if not found:
+				continue
+		var to_own: Vector2 = Vector2(0.0, toward_own_z)
+		var yaw: float = rad_to_deg(atan2(-to_own.x, -to_own.y))
+		out.append({"pos": feet, "yaw": yaw})
+	return out
+
+
+func _spawn_actor(side_value: String, folder: String, weapon_id: String, feet: Vector3, yaw_deg: float, lod: int, post_kind: String = "trench") -> Dictionary:
 	if _enemy_script == null or _templates.is_empty():
 		return {}
 	var key: String = "char_%s_%d" % [folder, lod]
@@ -273,6 +349,7 @@ func _spawn_actor(side_value: String, folder: String, weapon_id: String, feet: V
 	actor.call("set_facing_yaw", yaw_deg)
 	actor.call("set_state", 0.0, 0.2, true)
 	actor.call("advance_initial", _rng.randf_range(0.0, 0.6))
+	var is_garrison: bool = side_value == _enemy_side
 	var rec: Dictionary = {
 		"actor": actor,
 		"side": side_value,
@@ -291,7 +368,19 @@ func _spawn_actor(side_value: String, folder: String, weapon_id: String, feet: V
 		"down_t": 0.0,
 		"vis_t": 0.0,
 		"dead": false,
+		"garrison": is_garrison,
+		"post_kind": post_kind,
+		"gid": _garrison_next_id if is_garrison else -1,
+		"health": GARRISON_HEALTH if is_garrison else 0.0,
+		"awareness_t": 0.0,
+		"aim_t": 0.0,
+		"shots_at_player": 0,
+		"suppressed_t": 0.0,
+		"lost_player_t": 0.0,
+		"fire_cd": _rng.randf_range(0.3, 1.4),
 	}
+	if is_garrison:
+		_garrison_next_id += 1
 	_actors.append(rec)
 	return rec
 
@@ -424,7 +513,7 @@ func _respawn_actor(rec: Dictionary) -> void:
 	var folder: String = str(rec["folder"])
 	var weapon_id: String = str(rec["weapon_id"])
 	var lod: int = int(rec["lod"])
-	var replacement: Dictionary = _spawn_actor(str(rec["side"]), folder, weapon_id, home, float(rec["yaw"]), lod)
+	var replacement: Dictionary = _spawn_actor(str(rec["side"]), folder, weapon_id, home, float(rec["yaw"]), lod, str(rec.get("post_kind", "trench")))
 	if replacement.is_empty():
 		return
 	if _actors.size() > 0 and _actors[_actors.size() - 1] == replacement:
@@ -447,6 +536,202 @@ func advance(delta: float, state_time: float, _mission_elapsed: float) -> void:
 	_update_pools(delta)
 
 
+func _garrison_face_toward(rec: Dictionary, actor: Node3D, target_pos: Vector3, delta: float) -> void:
+	var pos: Vector3 = rec["pos"] as Vector3
+	var to_p: Vector2 = Vector2(target_pos.x - pos.x, target_pos.z - pos.z)
+	if to_p.length() < 0.05:
+		return
+	var want_yaw: float = rad_to_deg(atan2(-to_p.x, -to_p.y))
+	var diff: float = wrapf(want_yaw - float(rec["yaw"]), -180.0, 180.0)
+	rec["yaw"] = fposmod(float(rec["yaw"]) + clampf(diff, -180.0 * delta, 180.0 * delta), 360.0)
+	actor.call("set_facing_yaw", float(rec["yaw"]))
+
+
+func _garrison_fire_at_player(rec: Dictionary, actor: Node3D, tstate: Dictionary, flat_dist: float) -> void:
+	if _mission == null or not _mission.has_method("resolve_incoming_shot"):
+		return
+	var origin: Vector3 = actor.call("muzzle_world")
+	var target: Vector3 = tstate.get("eye", Vector3.ZERO) as Vector3
+	var miss_offset: Vector3 = (
+		_rng.randf_range(-1.0, 1.0) * Vector3(1.0, 0.0, 0.0)
+		+ Vector3(0.0, _rng.randf_range(0.05, 0.9), 0.0)
+		+ _rng.randf_range(-1.0, 1.0) * Vector3(0.0, 0.0, 1.0)
+	).normalized() * _rng.randf_range(0.7, 2.4)
+	var roll: float = _rng.randf()
+	var first_shot: bool = int(rec.get("shots_at_player", 0)) == 0
+	var payload: Dictionary = {
+		"source": "garrison",
+		"actor": actor,
+		"origin": origin,
+		"target": target,
+		"side": _enemy_side,
+		"role": "rifleman",
+		"enemy_data": GARRISON_ENEMY_DATA,
+		"weapon_id": _enemy_weapon,
+		"flat_dist": flat_dist,
+		"target_crouched": bool(tstate.get("crouched", false)),
+		"target_moving": bool(tstate.get("moving", false)),
+		"target_sprinting": bool(tstate.get("sprinting", false)),
+		"target_exposed": true,
+		"aim_seconds": float(rec.get("aim_t", 0.0)),
+		"awareness_seconds": float(rec.get("awareness_t", 0.0)),
+		"first_shot": first_shot,
+		"suppression": clampf(float(rec.get("suppressed_t", 0.0)) / 2.4, 0.0, 1.0),
+		"roll": roll,
+		"miss_offset": miss_offset,
+		"is_pistol": false,
+	}
+	var res: Dictionary = _mission.call("resolve_incoming_shot", payload) as Dictionary
+	if not bool(res.get("fired", false)):
+		return
+	garrison_shots_at_player += 1
+	rec["shots_at_player"] = int(rec.get("shots_at_player", 0)) + 1
+	if bool(res.get("hit", false)):
+		garrison_hits += 1
+	else:
+		garrison_near_misses += 1
+
+
+func _update_garrison_threat(rec: Dictionary, actor: Node3D, delta: float, tstate: Dictionary, _p_pos: Vector3) -> bool:
+	if not bool(rec.get("garrison", false)):
+		return false
+	rec["fire_cd"] = maxf(0.0, float(rec.get("fire_cd", 0.0)) - delta)
+	var suppressed_t: float = maxf(0.0, float(rec.get("suppressed_t", 0.0)) - delta)
+	rec["suppressed_t"] = suppressed_t
+	if suppressed_t > 0.0:
+		rec["state"] = "duck"
+		rec["state_t"] = maxf(float(rec.get("state_t", 0.0)), 0.2)
+		rec["aim_t"] = maxf(0.0, float(rec.get("aim_t", 0.0)) * 0.3)
+		actor.call("set_state", 0.0, 0.82, false)
+		return true
+	var pos: Vector3 = rec["pos"] as Vector3
+	var alive: bool = bool(tstate.get("alive", false))
+	var exposed: bool = bool(tstate.get("exposed", false))
+	var target_eye: Vector3 = tstate.get("eye", Vector3.ZERO) as Vector3
+	var to_p: Vector2 = Vector2(target_eye.x - pos.x, target_eye.z - pos.z)
+	var flat_dist: float = to_p.length()
+	var facing: Vector2 = Vector2(-sin(deg_to_rad(float(rec["yaw"]))), -cos(deg_to_rad(float(rec["yaw"]))))
+	var facing_dot: float = 1.0 if flat_dist < 0.01 else facing.dot(to_p / flat_dist)
+	var in_range: bool = (
+		alive and exposed
+		and flat_dist >= GARRISON_PLAYER_MIN_RANGE_M
+		and flat_dist <= Rules.GARRISON_PLAYER_RANGE_M
+		and facing_dot >= GARRISON_PLAYER_FACING_COS
+	)
+	var has_los: bool = false
+	if in_range:
+		var eye_from: Vector3 = pos + Vector3(0.0, 1.38, 0.0)
+		if _mission != null and _mission.has_method("_has_los"):
+			has_los = bool(_mission.call("_has_los", eye_from, target_eye))
+		else:
+			has_los = true
+	var can_target: bool = in_range and has_los
+	if not can_target:
+		rec["awareness_t"] = maxf(0.0, float(rec.get("awareness_t", 0.0)) - delta * 0.85)
+		rec["aim_t"] = maxf(0.0, float(rec.get("aim_t", 0.0)) - delta * 1.5)
+		rec["lost_player_t"] = float(rec.get("lost_player_t", 0.0)) + delta
+		if float(rec["lost_player_t"]) >= 1.4:
+			rec["shots_at_player"] = 0
+		return false
+	rec["lost_player_t"] = 0.0
+	var delay: float = Rules.enemy_discovery_delay(
+		GARRISON_ENEMY_DATA, flat_dist, bool(tstate.get("crouched", false)),
+		bool(tstate.get("peeking", false)), bool(tstate.get("noisy", false))
+	)
+	var rate: float = Rules.enemy_awareness_rate(
+		true, bool(tstate.get("crouched", false)), bool(tstate.get("moving", false)),
+		bool(tstate.get("noisy", false)), false
+	)
+	rec["awareness_t"] = minf(delay * 1.5 + 1.0, float(rec.get("awareness_t", 0.0)) + delta * rate)
+	if float(rec["awareness_t"]) < delay:
+		_garrison_face_toward(rec, actor, target_eye, delta)
+		rec["aim_t"] = 0.0
+		if str(rec.get("state", "")) != "duck" or float(rec.get("state_t", 0.0)) <= 0.0:
+			rec["state"] = "engage"
+		actor.call("set_state", 0.0, 0.12, true)
+		return true
+	_garrison_face_toward(rec, actor, target_eye, delta)
+	if str(rec.get("state", "")) != "duck" and str(rec.get("state", "")) != "engage":
+		rec["state"] = "engage"
+		rec["state_t"] = _rng.randf_range(1.8, 3.4)
+	if str(rec.get("state", "")) == "duck":
+		rec["state_t"] = float(rec.get("state_t", 0.0)) - delta
+		rec["aim_t"] = maxf(0.0, float(rec.get("aim_t", 0.0)) - delta * 0.5)
+		actor.call("set_state", 0.0, 0.80, false)
+		if float(rec["state_t"]) <= 0.0:
+			rec["state"] = "engage"
+			rec["state_t"] = _rng.randf_range(1.8, 3.4)
+		return true
+	actor.call("set_state", 0.0, 0.0, true)
+	rec["aim_t"] = float(rec.get("aim_t", 0.0)) + delta
+	if float(rec["aim_t"]) >= Rules.GARRISON_FIRE_SETTLE_S and float(rec["fire_cd"]) <= 0.0:
+		_garrison_fire_at_player(rec, actor, tstate, flat_dist)
+		rec["aim_t"] = 0.0
+		rec["state"] = "duck"
+		rec["state_t"] = _rng.randf_range(GARRISON_DUCK_MIN_S, GARRISON_DUCK_MAX_S)
+		rec["fire_cd"] = _rng.randf_range(0.25, 0.65)
+	return true
+
+
+func get_hittable_garrison() -> Array:
+	var out: Array = []
+	for rec_v in _actors:
+		var rec: Dictionary = rec_v as Dictionary
+		if not bool(rec.get("garrison", false)) or bool(rec.get("dead", false)):
+			continue
+		var actor: Node3D = rec.get("actor", null) as Node3D
+		if actor == null or not is_instance_valid(actor):
+			continue
+		out.append({"id": int(rec.get("gid", -1)), "actor": actor})
+	return out
+
+
+func apply_garrison_hit(gid: int, damage: float, _zone: String, _hit_point: Vector3) -> Dictionary:
+	for rec_v in _actors:
+		var rec: Dictionary = rec_v as Dictionary
+		if not bool(rec.get("garrison", false)) or int(rec.get("gid", -1)) != gid:
+			continue
+		if bool(rec.get("dead", false)):
+			return {"killed": false, "ignored": true, "health": 0.0}
+		rec["health"] = maxf(0.0, float(rec.get("health", GARRISON_HEALTH)) - maxf(0.0, damage))
+		rec["suppressed_t"] = maxf(float(rec.get("suppressed_t", 0.0)), 2.4)
+		rec["aim_t"] = 0.0
+		if float(rec["health"]) <= 0.0:
+			var actor: Node3D = rec.get("actor", null) as Node3D
+			rec["dead"] = true
+			rec["down_t"] = _rng.randf_range(GARRISON_RESPAWN_MIN_S, GARRISON_RESPAWN_MAX_S)
+			rec["burst_left"] = 0
+			rec["state"] = "down"
+			if actor != null and is_instance_valid(actor):
+				actor.call("die")
+			garrison_kills += 1
+			return {"killed": true, "health": 0.0}
+		rec["state"] = "duck"
+		rec["state_t"] = _rng.randf_range(1.2, 2.2)
+		return {"killed": false, "health": float(rec["health"])}
+	return {"killed": false, "ignored": true, "health": 0.0}
+
+
+func suppress_near(pos: Vector3, radius: float, seconds: float) -> int:
+	var count: int = 0
+	for rec_v in _actors:
+		var rec: Dictionary = rec_v as Dictionary
+		if not bool(rec.get("garrison", false)) or bool(rec.get("dead", false)):
+			continue
+		var rp: Vector3 = rec["pos"] as Vector3
+		if Vector2(rp.x - pos.x, rp.z - pos.z).length() > radius:
+			continue
+		rec["suppressed_t"] = maxf(float(rec.get("suppressed_t", 0.0)), maxf(0.0, seconds))
+		rec["aim_t"] = 0.0
+		if str(rec.get("state", "")) == "engage":
+			rec["state"] = "duck"
+			rec["state_t"] = _rng.randf_range(0.9, 1.6)
+		count += 1
+	if count > 0:
+		garrison_suppressed_events += 1
+	return count
+
+
 func _update_actors(delta: float, p_pos: Vector3) -> void:
 	_down_t -= delta
 	if _down_t <= 0.0:
@@ -465,6 +750,9 @@ func _update_actors(delta: float, p_pos: Vector3) -> void:
 				chosen["burst_left"] = 0
 				ca.call("die")
 				down_events += 1
+	var target_state: Dictionary = {}
+	if _mission != null and _mission.has_method("get_combat_target_state"):
+		target_state = _mission.call("get_combat_target_state") as Dictionary
 	for rec_v in _actors.duplicate():
 		var rec: Dictionary = rec_v as Dictionary
 		var actor: Node3D = rec["actor"] as Node3D
@@ -483,6 +771,13 @@ func _update_actors(delta: float, p_pos: Vector3) -> void:
 			if float(rec["down_t"]) <= 0.0:
 				_respawn_actor(rec)
 			continue
+		if bool(rec.get("garrison", false)):
+			if _update_garrison_threat(rec, actor, delta, target_state, p_pos):
+				rec["vis_t"] = float(rec.get("vis_t", 0.0)) + delta
+				if float(rec["vis_t"]) >= 0.05:
+					actor.call("advance", float(rec["vis_t"]), false)
+					rec["vis_t"] = 0.0
+				continue
 		var state: String = str(rec["state"])
 		rec["state_t"] = float(rec["state_t"]) - delta
 		if state == "duck":
@@ -680,11 +975,19 @@ func get_state() -> Dictionary:
 		"actor_states": states,
 		"friendly_actors": FRIENDLY_ACTORS,
 		"enemy_actors": ENEMY_ACTORS,
+		"garrison_actors": ENEMY_ACTORS,
+		"enemy_trench_garrison_actors": ENEMY_TRENCH_ACTORS,
+		"enemy_ridge_outpost_actors": ENEMY_RIDGE_ACTORS,
 		"visible_actors": visible_count,
 		"downed_actors": dead_count,
 		"shots_friend": shots_friend,
 		"shots_enemy": shots_enemy,
 		"shots_distant": shots_distant,
+		"garrison_shots_at_player": garrison_shots_at_player,
+		"garrison_hits": garrison_hits,
+		"garrison_near_misses": garrison_near_misses,
+		"garrison_kills": garrison_kills,
+		"garrison_suppressed_events": garrison_suppressed_events,
 		"shells_fired": shells_fired,
 		"flares_fired": flares_fired,
 		"last_shell_pos": [
@@ -695,9 +998,13 @@ func get_state() -> Dictionary:
 		"flash_spawns_total": flash_spawns_total,
 		"active_tracers": active_tracers,
 		"active_flashes": active_flashes,
-		"damage_to_player": false,
+		"damage_to_player": true,
+		"friendly_ambient_damage_to_player": false,
+		"enemy_garrison_damage_to_player": true,
+		"enemy_garrison_killable": true,
 		"counts_as_mission_enemy": false,
 		"affects_objectives": false,
+		"affects_wave_or_probe_counts": false,
 		"tracer_pool": TRACER_POOL,
 		"flash_pool": FLASH_POOL,
 		"ok": _actors.size() == FRIENDLY_ACTORS + ENEMY_ACTORS,
