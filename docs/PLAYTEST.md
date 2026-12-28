@@ -17,8 +17,10 @@ missions and both sides); `Esc` opens the host pause/abort overlay. The
 compiled 256 m Juniper Trench pocket world backs that runtime. ENet LAN
 co-op currently routes to the legacy WWII mission scene/world (retained for
 that path and legacy tests) until WW1 co-op replication lands. Mission runtime/
-loading/result/side/copy/theme seams are data-driven by era profile + mission
-runtime data; full multi-era UI tokenization/extra eras remain deferred.
+loading/result/side/copy/theme seams are data-driven by the shared multi-era
+profile registry (`era_profiles.json`, `EraRegistry`/`EraThemeTokens`); remaining
+shared UI/content/save-v4/extra-era tokenization is deferred per
+`docs/design/MULTI_ERA_ARCHITECTURE.md`.
 Older v2 local profiles are hard-reset into a fresh v3 profile on first load.
 Saves, logs, and diagnostics stay on your PC; there are no accounts, cloud
 storage, or telemetry.

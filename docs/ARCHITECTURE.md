@@ -1,6 +1,6 @@
 # Janus Project Structure
 
-**Status:** Current (pure-Python core + runnable Godot 4.8 client; WW1 trench mission runtime wired into normal solo flow; multi-era flow seams)
+**Status:** Current (pure-Python core + runnable Godot 4.8 client; multi-era architecture foundations seeded; WW1 trench mission runtime wired into normal solo flow via data-driven flow/loading/result seams)
 **Last updated:** 2026-12-28
 
 ## Directory Layout
@@ -29,12 +29,12 @@ game/
     models/                     Generated OBJ + MTL models (weapons, view weapons, soldiers, props)
     logo.svg, janus.ico         UI logo and Windows icon
   data/
-    eras.json                   Eras, factions, environments, weapons + data-driven era profiles (side defaults/aliases/labels/colours, runtime kind, content paths, loading plan, copy/theme tokens)
-    mission_runtimes.json       Mission runtime registry: runtime_kind/flow scene mapping (trench_mission -> trench_mission.tscn/mission_flow.tscn; legacy_battlefield -> mission.tscn)
+    era_profiles.json           Multi-era profile registry (WW1 profile: theme/copy/factions/map/runtime/audio/preload/save metadata)
+    eras.json                   Eras, factions, environments, weapons
     weapons.json                Weapon stats
     enemies.json                Enemy archetypes
     maps.json                   Shared 2 km historically inspired map, 4 large POIs, elevation heightfield, roads/fields/water/POIs
-    missions.json               Mission records bound to map/site/weather/enemies/objectives + runtime_kind/runtime_scene + multiplayer runtime routing
+    missions.json               Active mission records bound to map/site/weather/enemies/objectives (runtime kind/scene resolved via era profile mapping)
   src/
     core/                       Pure deterministic rules, stdlib only
       roster.py                 Roster, recruitment rarity, class capacity, identity integration
@@ -46,6 +46,8 @@ game/
       progression.py            XP curve, level-up, specializations
     content/
       loaders.py                Load + validate JSON content
+      era_profiles.py           Multi-era profile schema validation, registry, contract/loading-plan resolvers
+      ww1_validation.py         Strict WW1 sector/roles/missions/identity validation
     platform_services/          Local platform I/O (never shadow stdlib "platform")
       save.py                   Atomic save, backups, errors, journal
       logging.py                Structured JSONL logging helper
@@ -71,13 +73,16 @@ game/
       onboarding_rules.gd       Pure persisted onboarding state (seen/don't-show-again/replay)
       contextual_help.gd        Pure rate-limited in-mission hint selection
       strategic_map_rules.gd    Static WW1 Ancre/Juniper trench map pin positions/labels for Orders map (multi-era map renderer deferred)
-      loading_rules.gd          Pure loading resource plan/runtime scene routing/progress/stage/failure helpers (era profile + mission data driven)
-      era_profile.gd            Data-driven era profile helper (sides/aliases/labels/colours, runtime kind, content/loading paths, copy/theme tokens; test catalog override)
-      mission_runtime_registry.gd Data-driven mission runtime/flow scene registry (mission runtime fields + mission_runtimes.json; test catalog override)
-      mission_flow_rules.gd     Era-agnostic contract/mission/era runtime options, deterministic seed, normalized result mapping + apply-to-GameState progression/permadeath/journal
+      era_profile.gd            Era profile schema validation/accessors/mission runtime kind+scene resolution
+      era_registry.gd           Multi-era registry: theme/copy/factions/content/audio/save/preload/mission/contract/loading-plan resolution + neutral fallback
+      era_context.gd            Cached EraRegistry accessor for flow/loading/contract/result helpers + test registry override
+      mission_runtime_registry.gd Data-driven runtime/flow scene resolution through EraRegistry profile runtime maps (flow scene + legacy multiplayer fallback)
+      mission_flow_rules.gd     Era-agnostic contract/mission/era options, deterministic seed, normalized janus-mission-result-v1 mapping + apply-to-GameState progression/permadeath/journal
+      loading_rules.gd          Pure loading plan/runtime scene routing/progress/stage/failure helpers (EraRegistry preload manifest + mission data driven)
     ui/                         Godot scenes/scripts: Boot, tabbed Command shell (hub.tscn: Deploy/Mercenaries/Recruit/Contracts/Armory/Multiplayer tabs), platform bays, tactical contracts map, Loading, Lobby (reusable LobbyPanel), Mission, Results, Settings, Profile, onboarding/field-manual overlay, shared UITheme + procedural operations-table backdrop/command glyphs + 3D mercenary model preview
       command_backdrop.gd       Procedural operations-table backdrop (map/grid/lamp/grain/watermarks/vignette; low-rate flicker disabled in reduced motion)
       command_glyph.gd          Procedural line/silhouette glyph set for tabs/classes/kits/objectives/status/onboarding icons
+      era_theme_tokens.gd       Data-driven era palette/font/glyph/label tokens + neutral fallbacks + Theme application helper
       battlefield_runtime.gd    LOD ambient battle actors, FX/feed hooks, host snapshot RPC
       profile.gd                Local-only profile/save/backup/journal/diagnostics screen
       onboarding_overlay.gd     Skippable onboarding + replayable field manual overlay
@@ -103,6 +108,8 @@ game/
     parity/                     Shared Python/GDScript golden fixtures (rewards, combat ballistics, terrain heights)
     unit/platform_services/     Logging service unit tests
     unit/tools/                 Tooling/guardrail/asset-generator tests
+    unit/content/               Environment asset + multi-era profile registry tests
+    fixtures/multi_era/         Synthetic second-era profile fixture (test data only; never production content)
     integration/core/           Cross-module + filesystem tests
     integration/content/        Loader validation / failure-mode tests
     integration/platform_services/ Save persistence/backup/recovery tests
@@ -125,7 +132,9 @@ docs/
     COMMANDS.md                 Exact local/CI commands
     NET_SMOKE.md                ENet 2-instance manual/automated checklist
   design/                       Design specs and ADRs (some are design-only)
-    NEXT_ERA_CARRYOVER.md       WW1 pivot ledger: carry forward / retire / migration / open decisions
+    NEXT_ERA_CARRYOVER.md       WW1 pivot ledger: carry forward / retire / migration / open decisions (multi-era amendment)
+    MULTI_ERA_ARCHITECTURE.md   Canonical multi-era contract: company/era/contract/runtime/save/UI/migration (WW1 first, not only era)
+    MULTI_ERA_DROP_IN_GUIDE.md  Drop-in checklist/template + synthetic-era test fixture usage
     WW1_QUALITY_STANDARDS.md    Binding WW1 approach, quality, LOD and performance standards
     WW1_PERF_GATE.md            Reproducible probe, committed baseline, F3 overlay and structural budget guardrails
     WW1_VERTICAL_SLICE.md       WW1 slice definition, gates 0-5, Look-Dev/Feel Labs and build order
@@ -185,11 +194,23 @@ Additional enforced rules:
   structural budget validator in `dev.py verify`, and a reusable hidden-by-default
   F3 debug performance overlay wired into the look-dev lab (not the shipped
   WW2 mission/UI).
+- **Multi-era foundations (seeded 2026-12-28):** `game/data/era_profiles.json`
+  + Python `content/era_profiles.py` + GDScript `rules/era_profile.gd`/
+  `era_registry.gd` + `ui/era_theme_tokens.gd` validate/resolve era profile
+  theme, copy, factions, content paths, audio manifest, preload manifest,
+  mission runtime scenes, contract descriptors and loading plans; a synthetic
+  test-only era fixture proves the resolvers work without WW1 hardcodes. Shared
+  UI/data/flow scripts are not yet wired to these helpers; save schema v4
+  (company global + per-era buckets) and era-selector UX are pending. See
+  `docs/design/MULTI_ERA_ARCHITECTURE.md`.
 - **Planned (not present):** full ENet gameplay replication/reconnect and
   matchmaking, advanced enemy AI/pathfinding, runtime flags, main-game debug
   overlay wiring, JSON Schema files, Godot/GDScript coverage tooling, additional
   objective kinds/encounter scripts, larger multi-kilometre chunked/streamed
-  maps and vehicles (ADR-0006 deferred). Synthetic generated audio, pooled
+  maps and vehicles (ADR-0006 deferred), multi-era shared-component migration
+  (UI tokens, StoryCopy/ContentService/ContractRules/identity/audio, map
+  renderer registry, MissionResult/MissionRuntimeRegistry wiring, save v4,
+  WW1 era-pack directory move). Synthetic generated audio, pooled
   playback, ambient/music layers, mission/UI hooks and persisted
   audio/video/accessibility/keybind settings exist; manual listening QA,
   recorded foley/VO and full audio mixing polish remain pending.

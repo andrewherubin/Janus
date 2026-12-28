@@ -19,11 +19,11 @@ legacy WWII mission scene/world** (`mission.tscn`, shared 2 km battlefield/POIs,
 `legacy_ww2_*` catalogs/assets) is no longer the default local mission: it remains
 intact for the existing ENet LAN co-op path until WW1 co-op replication lands, for its
 tests/probes, and for later cleanup. Mission runtime/loading/side/result/copy/theme
-seams are now data-driven through era profile data (`game/data/eras.json`) +
-`game/data/mission_runtimes.json` + mission runtime fields so future eras can plug in
+seams are now data-driven through `game/data/era_profiles.json`
+(`EraRegistry`/`EraProfile`/`EraThemeTokens`/`EraContext`) so future eras can plug in
 without flow code changes (see the Mission Flow Wiring & Multi-Era Seams section);
-existing WW1-specific UI/theme/save wording and deep UI tokenization remain for the
-parallel multi-era stream. Manual 2-PC LAN validation, full gameplay replication,
+remaining shared UI/theme/save/identity/extra-era tokenization migrates in the
+multi-era architecture stream. Manual 2-PC LAN validation, full gameplay replication,
 manual GPU visual/performance review, manual movement feel QA, ADS sight-picture QA,
 legacy 2 km map/POI QA, WW1 co-op replication and manual WW1 UI/trench gameplay
 1080p/1280x720 visual/accessibility/listening QA remain partial/pending.
@@ -143,89 +143,186 @@ legacy 2 km map/POI QA, WW1 co-op replication and manual WW1 UI/trench gameplay
   data-defined WW1 victory bonus, no manual interactive 1280x720 playtest QA,
   external blind/manual review, listening QA or Gate sign-off.
 
-## Mission Flow Wiring & Multi-Era Seams (Implemented 2026-12-28 on `ww1/mission-flow`)
+## Mission Flow Wiring & Multi-Era Seams (Implemented 2026-12-28 on `ww1/mission-flow`, aligned with seeded Multi-Era Architecture)
 
-- **Era-profile + mission data seam:** `game/data/eras.json` era entries now
-  carry a `profile` object (side defaults/aliases/labels/colours/factions,
-  runtime kind, content paths, loading plan shader/audio/content/assets paths,
-  copy overrides, theme tokens); `game/data/mission_runtimes.json` is the
-  data-driven runtime/flow scene registry (`trench_mission` -> runtime
-  `trench_mission.tscn` + generic flow host `mission_flow.tscn`;
-  `legacy_battlefield` -> `mission.tscn`); active `game/data/missions.json`
-  records declare `runtime_kind`/`runtime_scene` and the explicit
-  `multiplayer_runtime_kind`/`multiplayer_runtime_scene` co-op routing (legacy
-  mission scene until WW1 co-op replication exists). `EraProfile`
-  (`era_profile.gd`), `MissionRuntimeRegistry` (`mission_runtime_registry.gd`)
-  and `MissionFlowRules` (`mission_flow_rules.gd`) read that data; tests can
-  inject a synthetic catalog override without touching production content.
-- **Generic flow host/adapter:** `game/src/ui/mission_flow.tscn/.gd` (generic,
-  era-agnostic) resolves the active contract/mission runtime from data,
-  instantiates the configured runtime scene, passes generic options
-  (`contract_id`, `era`, `mission_id`, `player_side`, deterministic
-  contract/era/mission/side-derived `seed`, `runtime_kind`, `runtime_scene`,
-  `flow_mode`, `briefing`) through the documented `configure_runtime(options)`
-  interface (or matching exposed properties), connects signals by name
+- **Profile-data seam (`game/data/era_profiles.json`):** the shared multi-era
+  registry seeded by main (#179) is the single source for the WW1 profile:
+  sides/default side/labels/colours/factions, theme tokens, copy tokens,
+  content catalogs/asset roots/manifests, audio manifest, runtime kind ->
+  runtime scene mapping (`trench` -> `trench_mission.tscn`), `flow_scene`
+  (`mission_flow.tscn`), legacy LAN fallback scene and preload manifest
+  (content/shader/audio/scene paths including WW1 pocket, terrain, characters,
+  weapons, animations and manifests; flow pause/loading-kicker copy tokens).
+  `EraProfile`/`EraRegistry` validate/load it; `EraThemeTokens` parses theme
+  tokens with neutral fallbacks; `EraContext` caches registry access for
+  flow/loading/contract/result helpers and supports a test-only registry
+  override. `game/data/eras.json` remains active WW1 catalog data only (no
+  duplicated profile block), `missions.json` needs no runtime fields (profile
+  maps mission kind -> runtime kind + scene), and no `mission_runtimes.json`
+  duplicate exists.
+- **Generic flow host/adapter (`mission_flow.tscn/.gd`):** era-agnostic host
+  resolves the active contract/mission runtime through
+  `EraRegistry.resolve_contract`/`resolve_mission` (via
+  `MissionRuntimeRegistry`), instantiates the configured runtime scene, and
+  passes generic options (`contract_id`, `era`/`era_id`, `mission_id`,
+  `player_side`, deterministic contract/era/mission/side-derived `seed`,
+  `runtime_kind`, `runtime_scene`, `flow_scene`, `flow_mode`, `briefing`,
+  resolved contract descriptor, mission definition, loading plan, theme/copy/
+  side metadata) through the documented `configure_runtime(options)` interface
+  (or matching exposed properties). It connects signals by name
   (`mission_ready`, `mission_ended`), owns pause/resume/abort guard UI driven
-  by era-profile copy/theme tokens, applies normalized results via
-  `MissionFlowRules.apply_result` to `GameState` (objective completion,
-  extraction/rewards, permadeath, truthful cause, contract metadata in
-  journal/extract/failed entries, save), and transitions to `results.tscn`.
-  `GameState.fail_mission(cause)` now preserves an explicit cause even when the
-  outcome is `all_dead`; `_contract_journal_fields` records contract/mission/
-  era/side on extract/abort/fail entries; `new_contracts`/objective fallback /
-  profile era fallback derive from era data instead of literal WW1 defaults.
-  No era/mission/side ids are hardcoded in `mission_flow.gd`, `LoadingRules`,
-  `MissionFlowRules`, `EraProfile` or `MissionRuntimeRegistry`.
-- **Loading + side/copy/theme touches:** `LoadingRules` derives the mission
-  loading scene, runtime scene and full preload plan from era profile/mission
-  data (`mission_scene_for`, `runtime_scene_for`,
-  `resource_plan_for_contract`, profile `loading` categories); the WW1 profile
-  includes pocket/terrain/characters/weapons/animations/audio/shader/manifest
-  paths. `LoadingScreen` uses regional profile copy/theme accent and side
-  colours/labels via `ContractRules` (delegating to `EraProfile` for side
-  labels/shorts/colours/factions with WW1 profile values); `Results` side
-  fallback uses era profile defaults and existing contract mission/side chips
-  now resolve through era-aware `ContractRules`; mission pause overlay uses
-  era profile copy/theme tokens. `loading.gd` no longer enumerates WW1 assets
-  or legacy scene scenes directly; raw `.glb/.bin/.json/.png` plan entries are
-  skipped for threaded loading as runtime-loaded data.
+  by profile copy/theme tokens, applies normalized results through
+  `MissionFlowRules.apply_result` to `GameState` (required objective
+  completion -> idempotent `extract_all(bonus, cause)`;
+  killed/bled_out/line_breached/timeout/phase_timeout -> deployed active merc
+  marked dead -> `fail_mission(cause)` permadeath/no rewards; truthful
+  `last_result`/`last_result_cause`; contract metadata in journal/extract/
+  failed entries; save), and transitions to `results.tscn`.
+  `GameState.fail_mission(cause)` preserves explicit causes even when the
+  outcome is `all_dead`; `new_contracts`/objective/profile era fallbacks read
+  era data; no era/mission/side ids or scenes are hardcoded in
+  `mission_flow.gd`, `LoadingRules`, `MissionFlowRules`, `EraContext`,
+  `EraProfile`, `EraRegistry` or `MissionRuntimeRegistry`.
+- **Normalized `MissionResult`:** `MissionFlowRules` normalizes runtime results
+  and emits `janus-mission-result-v1` fields (era/mission/contract/runtime/
+  side, `outcome` = final GameState result, `cause_code`/reason, per-objective
+  entries, casualties dead/extracted/missing, rewards applied/success/
+  multiplier/xp stats, normalized stats with extras, mission meta setting/
+  weather). Current trench runtime victory/reason is mapped to `completed`;
+  failures map to `failed`/`all_dead`; bonus is data-defined
+  (`defense_bonus_percent`/`victory_bonus_xp_percent`) on victory only when
+  all spawned waves were repelled (WW1 mission data defines none, so 0).
+- **Loading + side/copy/theme touches:** `LoadingRules` consumes the profile
+  registry (`LoadingRules.loading_plan_for_contract`,
+  `resource_plan_for_contract`, `mission_scene_for`, `runtime_scene_for`,
+  category paths) and targets `mission_flow.tscn` for normal solo WW1 play;
+  active multi-player ENet sessions select the profile's
+  `legacy_fallback_scene` (`mission.tscn`) so existing LAN smoke/tests keep
+  working and LAN is not falsely claimed as WW1 co-op. The WW1 profile
+  preload lists pocket/terrain/characters/weapons/animations/audio/shader/
+  manifest paths; threaded requests skip runtime-loaded `.glb/.bin/.json/.png`
+  entries. `LoadingScreen` reads profile copy/theme accent/side colours;
+  `ContractRules` side labels/shorts/colours/factions and offering sides use
+  `EraContext`/`EraRegistry` (WW1 output unchanged); Results side fallback uses
+  era profile defaults; `trench_mission.gd` adds only minimal `flow_mode`/
+  `override_seed`/`configure_runtime(options)` hooks (runtime gameplay/HUD/
+  polish untouched; flow mode keeps briefing, skips window reconfigure,
+  suppresses own result panel/quit path and still emits `mission_ended`).
 - **Co-op/LAN behavior:** solo/local contract flow uses the data-mapped WW1
-  trench runtime; when a multi-player ENet session is active, Loading selects
-  the mission's explicit `multiplayer_runtime_scene` (legacy `mission.tscn`)
-  so existing LAN smoke/tests keep working and LAN is not falsely claimed as
-  WW1 co-op. Existing net-smoke driver still drives the legacy mission scene
-  directly.
-- **Tests/probes:** `tests/unit/mission_flow_test.gd` (5 tests) covers WW1
-  profile-driven runtime/loading plan/config, deterministic seeds,
-  victory/failure/death confirmation/bonus/side/mission mapping with save/
-  journal persistence, and a synthetic second-era fixture
-  (`tests/fixtures/synthetic_era_catalog.json`, test data only) proving
-  routing/loading plan/result mapping/theme/copy/side selection work for a
-  different era with no code changes; `tests/unit/loading_screen_test.gd` was
-  updated for the data-driven plan/routing; `lookdev/trench_runtime/
-  mission_flow_probe.gd` headless end-to-end probe passed both real-runtime
-  cases (German assault victory -> completed/Results scene; British defense
-  line-breach failure -> all_dead/permadeath/Results scene; seeds configured
-  from contract, flow mode suppresses mission result panel/probe/quit).
-- **Generalized now vs deferred to the parallel multi-era architecture
-  stream:** generalized are mission runtime/loading flow routing, preload
-  plan, contract/era/mission/side/seed config, normalized result/XP/
-  permadeath/journal mapping, pause copy/theme lookup for touched flow pieces,
-  era-aware side labels/shorts/colours/factions, and loading/pause copy/theme
-  overrides. Still WW1-specialized/deferred: active top-level catalogs
-  (`weapons/enemies/maps/missions.json`, `roles_ww1.json`, `identity_ww1.json`,
-  sector) and UI theme palette/glyphs/backdrop/Orders map renderer
-  (`UITheme`, `CommandBackdrop`, `TacticalMap`, `StrategicMapRules`),
-  `StoryCopy`/onboarding/Field Manual/Results copy, identity/roster preview
-  assets, Python core content loaders/contract offering defaults, and save v3
-  `era_pref` single-era validation/hard-reset. Full UI tokenization,
-  multi-era profile save migration and additional era content remain with the
-  dedicated multi-era architecture stream.
+  trench runtime; existing net-smoke driver still drives the legacy mission
+  scene directly (WW1 co-op replication pending).
+- **Tests/probes:** `tests/unit/mission_flow_test.gd` (5 tests) covers
+  `EraRegistry`/`EraContext`-driven WW1 runtime/loading plan/config,
+  deterministic seeds, normalized `janus-mission-result-v1` victory/failure/
+  death confirmation/bonus/side/mission mapping with objective/save/journal/
+  permadeath persistence, generic host configuration/pause UI, and the shared
+  synthetic second-era fixture
+  `game/tests/fixtures/multi_era/synthetic_era_profiles.json`
+  (`test_1918_front`) proving routing/loading plan/result mapping/theme/copy/
+  side selection work for a different era with no code changes;
+  `tests/unit/loading_screen_test.gd` updated for data-driven plan/routing;
+  `lookdev/trench_runtime/mission_flow_probe.gd` headless end-to-end probe
+  passed both real-runtime cases (German assault victory -> completed/Results
+  scene; British defense line-breach failure -> all_dead/permadeath/Results
+  scene; contract-derived seeds, flow mode suppresses mission result panel/
+  probe/quit).
+- **Generalized now vs deferred to multi-era architecture stream:**
+  generalized are mission runtime/loading flow routing, loading plan/preload
+  consumption, contract/era/mission/side/seed config, normalized result/
+  objectives/casualties/rewards/stats mapping, progression/permadeath/journal
+  application, pause/loading copy/theme lookup for touched flow pieces, and
+  era-aware side labels/shorts/colours/factions via `EraRegistry`. Still
+  deferred per `docs/design/MULTI_ERA_ARCHITECTURE.md` migration table:
+  shared UI palette/backdrop/Orders map/StoryCopy/onboarding tokenization,
+  identity/roster preview catalogs and content loader top-level catalogs,
+  Python core contract defaults/`SessionNet` descriptors/audio provider,
+  save v4 company/per-era buckets + v3->v4 migration, era selector/cross-era
+  UX, flat WW1 data/assets directory move, legacy scene cleanup and static
+  era-hardcode guard.
 
 This file is the single source of truth for what is implemented. Do not claim
 anything beyond this list without adding code and passing tests.
 
-## WW1 UI Re-Theme, Trench Sector Map & Preview Assets (Implemented 2026-12-28; Trench Mission Runtime Now Wired)
+## Multi-Era Architecture Contract & Foundations (Adopted/Seeded 2026-12-28; Mission Flow/Loading/Result/Contract-Side Seams Wired; Remaining Migration Pending)
+
+- **User direction:** Janus is a contracted specialist company taking contracts
+  across places and times; **WW1 is the first era, not the only era**. New eras
+  must be data/asset packs sharing the company, UI shell, flow, save/economy,
+  contracts, mission-runtime registry and theme system.
+- **Canonical docs:** `docs/design/MULTI_ERA_ARCHITECTURE.md` (core concepts:
+  Company, Era Profile/Theme/Copy/Content Pack, Contract descriptor, Mission
+  Runtime kind/registry, MissionResult schema, LoadingPlan, audio profile/
+  asset provenance, save v3->v4 evolution, shared UI/map-renderer strategy,
+  do/don't rules, file-by-file migration plan and WW1-owned list) and
+  `docs/design/MULTI_ERA_DROP_IN_GUIDE.md` (drop-in checklist, profile
+  template, synthetic fixture usage). `docs/design/ww1_standards.json` carries
+  a `multi_era` block validated by `tools/validate_standards.py`; both docs
+  are required by `tools/check_architecture.py` and linked from `AGENTS.md`.
+- **Profile registry + WW1 profile (implemented):** `game/data/era_profiles.json`
+  (`janus-era-profiles-v1`, default `ww1`) contains the active `ww1` profile:
+  world/period/region, copy tokens (incl. flow pause/loading-kicker tokens),
+  theme id/backdrop/emblem/glyph set/`trench_sector` map renderer/era badge/
+  audio bed, 30 palette color tokens, 6 font sizes, 14 semantic glyphs,
+  British/German side labels/colors/factions/default side, content catalog
+  paths + asset roots/manifests/provenance, map metadata, audio manifest/
+  schema/runtime module/bus profile, runtime kind `trench` -> `res://game/src/
+  ui/trench_mission.tscn` with assault/defense mapping + mission id list +
+  `flow_scene` (`mission_flow.tscn`) + expanded preload manifest (WW1 content,
+  shaders, audio, pocket/terrain/characters/weapons/animations/manifests),
+  save metadata (expected schema 3, hard-reset-below 3, global fields) and
+  legacy fallback mission scene. Validated by `tools/validate_content.py`
+  (schema + catalog/asset-root/audio manifest existence + era match against
+  `eras.json`).
+- **Python profile/registry helpers (implemented, stdlib only):**
+  `game/src/content/era_profiles.py` - `validate_era_profile(s)`/
+  `load_era_profiles`, `EraRegistry` (profile/theme/copy/factions/sides/map/
+  catalog path/asset root/audio/save/preload getters, `resolve` with explicit
+  unknown-era errors or fallback, `resolve_mission` runtime-kind resolution:
+  explicit -> mission `runtime_kind` -> mission override -> mission kind map ->
+  default kind, `resolve_contract` -> `janus-contract-descriptor-v1`,
+  `build_loading_plan` -> `janus-loading-plan-v1`), `resolve_game_path`.
+- **GDScript profile/registry/theme helpers (implemented):**
+  `game/src/rules/era_profile.gd` (`EraProfile`: schema validation with error
+  list, typed accessors, mission runtime kind/scene resolution),
+  `game/src/rules/era_registry.gd` (`EraRegistry`: `from_path`/`from_dict`/
+  `fallback`, validation errors, unknown-era/fallback resolution, mission/
+  contract/loading-plan descriptors, `resolve_game_path`; missing/invalid file
+  installs a neutral fallback profile), `game/src/rules/era_context.gd`
+  (`EraContext`: cached registry accessor used by flow/loading/contract/result
+  helpers + test-only registry override), `game/src/ui/era_theme_tokens.gd`
+  (`EraThemeTokens`: parse palette/fonts/glyphs/labels from profile, per-token
+  fallbacks with `missing_tokens`, `color`/`font_size`/`glyph`/`label_text`/
+  `label_tags`, `apply_to_theme`/`build_theme`).
+- **Wired by `ww1/mission-flow` now:** `LoadingRules` consumes profile preload
+  manifest + `EraRegistry.build_loading_plan`/mission runtime resolution;
+  `MissionRuntimeRegistry` resolves runtime/flow/legacy-LAN scenes from profile
+  data; generic `mission_flow.tscn/.gd` passes the resolved contract
+  descriptor, mission definition, loading plan, seed and host options via
+  `configure_runtime(options)`; `MissionFlowRules` normalizes runtime results
+  to `janus-mission-result-v1` and applies objectives/rewards/permadeath/
+  journal/save to `GameState`; `ContractRules` side labels/shorts/colours/
+  factions/offering sides and `ContentService.active_era_profile()`/roles/
+  sector/identity catalog paths use `EraContext`/`EraRegistry`; loading screen,
+  pause overlay and Results side fallback read profile copy/theme/side data.
+  The shared synthetic `test_1918_front` fixture proves these seams with a
+  different era.
+- **Not yet migrated (documented in the architecture doc table):** shared UI
+  (`hub.gd`/`tactical_map.gd`/`ui_theme.gd`/`boot.gd`/settings/profile/
+  onboarding/backdrop/emblem/glyphs/StoryCopy/StrategicMapRules), Python core
+  contract offering defaults/identity/`ContentService` active top-level
+  catalogs/`SessionNet` payloads/audio provider, era/time selector + cross-era
+  company roster/kit UX, map renderer registry, save schema v4 (`active_era_id`
+  + global company vs `eras.<id>` buckets, non-destructive v3->v4 migration),
+  WW1 flat data/assets move to `game/data/eras/ww1` + `game/assets/eras/ww1`,
+  deletion of `legacy_ww2_*`/legacy mission scene, and a static guard against
+  new hardcoded era ids in shared components.
+- **Verification (2026-12-28, branch `ww1/multi-era-architecture` base merged
+  into `ww1/mission-flow`):** profile/registry/theme tests and synthetic
+  `test_1918_front` fixture pass; mission-flow wiring/loading/result tests and
+  headless flow probe pass (full verification counts in the mission-flow
+  sections/top verification notes).
+
+## WW1 UI Re-Theme, Trench Sector Map & Preview Assets (Implemented 2026-12-28; Trench Mission Runtime Wired Into Normal Flow)
 
 - **Story/copy & vocabulary:** `StoryCopy` and active screen labels/settings/profile/
   onboarding/loading/results/menu copy are WW1 Somme/Ancre 1916, Janus contracted

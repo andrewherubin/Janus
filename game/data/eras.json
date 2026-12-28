@@ -13,10 +13,7 @@
         "side": 1,
         "color": "#8C7A4B",
         "uniform_color": "#6B6142",
-        "equipment": {
-          "armor_value": 1,
-          "health_bonus": 1.0
-        },
+        "equipment": {"armor_value": 1, "health_bonus": 1.0},
         "primary_weapons": [
           "smle_no1_mk3",
           "webley_mk6",
@@ -31,10 +28,7 @@
         "side": -1,
         "color": "#5B6560",
         "uniform_color": "#5A6259",
-        "equipment": {
-          "armor_value": 1.5,
-          "health_bonus": 1.0
-        },
+        "equipment": {"armor_value": 1.5, "health_bonus": 1.0},
         "primary_weapons": [
           "gewehr_98",
           "luger_p08",
@@ -70,257 +64,19 @@
         "time_of_day": "dawn"
       }
     ],
-    "weather_presets": [
-      "overcast_dawn",
-      "mud_rain",
-      "misty_dawn"
-    ],
-    "time_presets": [
-      "dawn",
-      "day",
-      "dusk",
-      "night"
-    ],
+    "weather_presets": ["overcast_dawn", "mud_rain", "misty_dawn"],
+    "time_presets": ["dawn", "day", "dusk", "night"],
     "weapons": [
-      {
-        "id": "smle_no1_mk3",
-        "name": "SMLE No.1 MkIII",
-        "damage_min": 46,
-        "damage_max": 62,
-        "fire_rate": 0.72,
-        "ammo_type": "303_british",
-        "reload_time": 2.55,
-        "range": 240,
-        "accuracy": 0.88
-      },
-      {
-        "id": "gewehr_98",
-        "name": "Gewehr 98",
-        "damage_min": 50,
-        "damage_max": 66,
-        "fire_rate": 0.84,
-        "ammo_type": "792x57_mauser",
-        "reload_time": 2.9,
-        "range": 260,
-        "accuracy": 0.9
-      },
-      {
-        "id": "webley_mk6",
-        "name": "Webley Mk VI",
-        "damage_min": 28,
-        "damage_max": 40,
-        "fire_rate": 0.38,
-        "ammo_type": "455_webley",
-        "reload_time": 1.6,
-        "range": 45,
-        "accuracy": 0.78
-      },
-      {
-        "id": "luger_p08",
-        "name": "Luger P08",
-        "damage_min": 24,
-        "damage_max": 34,
-        "fire_rate": 0.18,
-        "ammo_type": "9mm_parabellum",
-        "reload_time": 1.45,
-        "range": 50,
-        "accuracy": 0.82
-      },
-      {
-        "id": "lewis_gun",
-        "name": "Lewis Gun",
-        "damage_min": 34,
-        "damage_max": 44,
-        "fire_rate": 0.11,
-        "ammo_type": "303_british",
-        "reload_time": 4.4,
-        "range": 180,
-        "accuracy": 0.68
-      },
-      {
-        "id": "mg08_15",
-        "name": "MG08/15",
-        "damage_min": 36,
-        "damage_max": 46,
-        "fire_rate": 0.1,
-        "ammo_type": "792x57_mauser",
-        "reload_time": 4.8,
-        "range": 190,
-        "accuracy": 0.7
-      },
-      {
-        "id": "mills_no5",
-        "name": "Mills No.5 Grenade",
-        "damage_min": 70,
-        "damage_max": 110,
-        "fire_rate": 0.75,
-        "ammo_type": "none",
-        "reload_time": 0.75,
-        "range": 18,
-        "accuracy": 0.8
-      },
-      {
-        "id": "stielhandgranate_m1917",
-        "name": "Stielhandgranate M1917",
-        "damage_min": 75,
-        "damage_max": 115,
-        "fire_rate": 0.9,
-        "ammo_type": "none",
-        "reload_time": 0.9,
-        "range": 20,
-        "accuracy": 0.82
-      },
-      {
-        "id": "pattern_1907_bayonet",
-        "name": "Pattern 1907 Bayonet",
-        "damage_min": 55,
-        "damage_max": 75,
-        "fire_rate": 0.72,
-        "ammo_type": "none",
-        "reload_time": 0.72,
-        "range": 2.4,
-        "accuracy": 0.95
-      },
-      {
-        "id": "trench_club",
-        "name": "Trench Club",
-        "damage_min": 45,
-        "damage_max": 65,
-        "fire_rate": 0.55,
-        "ammo_type": "none",
-        "reload_time": 0.55,
-        "range": 2.0,
-        "accuracy": 0.9
-      }
-    ],
-    "profile": {
-      "default_player_side": "british_commonwealth",
-      "player_sides": [
-        "british_commonwealth",
-        "german_empire"
-      ],
-      "side_aliases": {
-        "british": "british_commonwealth",
-        "british_commonwealth": "british_commonwealth",
-        "german": "german_empire",
-        "german_empire": "german_empire"
-      },
-      "runtime_kind": "trench_mission",
-      "sides": {
-        "british_commonwealth": {
-          "label": "BRITISH COMMONWEALTH",
-          "short": "BRITISH",
-          "color": "#AD8C4A",
-          "faction": "british"
-        },
-        "german_empire": {
-          "label": "GERMAN EMPIRE",
-          "short": "GERMAN",
-          "color": "#708782",
-          "faction": "german"
-        }
-      },
-      "content_paths": {
-        "roles": "res://game/data/ww1/roles_ww1.json",
-        "missions_runtime": "res://game/data/ww1/missions_ww1.json",
-        "sector": "res://game/data/ww1/sector_ancre_juniper.json",
-        "identity": "res://game/data/ww1/identity_ww1.json",
-        "map_id": "ancre_trois_tilleuls",
-        "sector_id": "juniper_pocket"
-      },
-      "loading": {
-        "shaders": [
-          "res://game/shaders/ww1/terrain_ww1.gdshader",
-          "res://game/shaders/ww1/water_puddle.gdshader",
-          "res://game/shaders/overcast_sky.gdshader"
-        ],
-        "audio": [
-          "res://game/assets/ww1/audio/ww1_audio_manifest.json",
-          "res://game/assets/ww1/audio/ui/metal_click_01.wav",
-          "res://game/assets/ww1/audio/weapons/smle/smle_fire_close_01.wav",
-          "res://game/assets/ww1/audio/weapons/gew98/gew98_fire_close_01.wav",
-          "res://game/assets/ww1/audio/ambience/wind_trench.ogg",
-          "res://game/assets/ww1/audio/ambience/wind_open_field.ogg",
-          "res://game/assets/ww1/audio/ambience/distant_battle.ogg",
-          "res://game/assets/ww1/audio/artillery/artillery_gun_near_01.wav",
-          "res://game/assets/ww1/audio/impacts/impact_mud_01.wav"
-        ],
-        "content": [
-          "res://game/data/eras.json",
-          "res://game/data/mission_runtimes.json",
-          "res://game/data/weapons.json",
-          "res://game/data/enemies.json",
-          "res://game/data/maps.json",
-          "res://game/data/missions.json",
-          "res://game/data/ww1/roles_ww1.json",
-          "res://game/data/ww1/missions_ww1.json",
-          "res://game/data/ww1/sector_ancre_juniper.json",
-          "res://game/data/ww1/identity_ww1.json"
-        ],
-        "assets": [
-          "res://game/src/ui/trench_mission.tscn",
-          "res://game/assets/ww1/characters/grip_poses.json",
-          "res://game/assets/ww1/characters/british/manifest.json",
-          "res://game/assets/ww1/characters/british/british_rifleman_lod0.glb",
-          "res://game/assets/ww1/characters/british/british_rifleman_lod1.glb",
-          "res://game/assets/ww1/characters/british/british_rifleman_lod2.glb",
-          "res://game/assets/ww1/characters/british/british_rifleman_fp_arms.glb",
-          "res://game/assets/ww1/characters/german/manifest.json",
-          "res://game/assets/ww1/characters/german/german_rifleman_lod0.glb",
-          "res://game/assets/ww1/characters/german/german_rifleman_lod1.glb",
-          "res://game/assets/ww1/characters/german/german_rifleman_lod2.glb",
-          "res://game/assets/ww1/characters/german/german_rifleman_fp_arms.glb",
-          "res://game/assets/ww1/weapons/smle_no1_mk3/manifest.json",
-          "res://game/assets/ww1/weapons/smle_no1_mk3/smle_no1_mk3_lod0.glb",
-          "res://game/assets/ww1/weapons/smle_no1_mk3/smle_no1_mk3_world.glb",
-          "res://game/assets/ww1/weapons/gewehr_98/manifest.json",
-          "res://game/assets/ww1/weapons/gewehr_98/gewehr_98_lod0.glb",
-          "res://game/assets/ww1/weapons/gewehr_98/gewehr_98_world.glb",
-          "res://game/assets/ww1/weapons/mills_no5/manifest.json",
-          "res://game/assets/ww1/weapons/mills_no5/mills_no5_lod0.glb",
-          "res://game/assets/ww1/animations/manifest.json",
-          "res://game/assets/ww1/animations/ww1_animation_library.res",
-          "res://game/assets/ww1/pocket/pocket.meta.json",
-          "res://game/assets/ww1/pocket/pocket_kit.json",
-          "res://game/assets/ww1/pocket/pocket.fixtures.json",
-          "res://game/assets/ww1/pocket/pocket.height16.bin",
-          "res://game/assets/ww1/pocket/pocket.terrain.bin",
-          "res://game/assets/ww1/pocket/pocket.strip.bin",
-          "res://game/assets/ww1/pocket/pocket.shadow.bin",
-          "res://game/assets/ww1/pocket/pocket.apron.bin",
-          "res://game/assets/ww1/pocket/pocket.water.bin",
-          "res://game/assets/ww1/pocket/pocket.splat_hero.bin",
-          "res://game/assets/ww1/pocket/pocket.splat_extra.bin",
-          "res://game/assets/ww1/terrain/manifest.json",
-          "res://game/assets/ww1/terrain/sky_overcast_soil_2k.hdr",
-          "res://game/assets/ww1/terrain/hero_albedo_rough.png",
-          "res://game/assets/ww1/terrain/hero_normal_height_ao.png",
-          "res://game/assets/ww1/terrain/sec_albedo_rough.png",
-          "res://game/assets/ww1/terrain/terrain_patch_128m.meta.json",
-          "res://game/assets/ww1/terrain/terrain_patch_128m.fixtures.json",
-          "res://game/assets/ww1/terrain/terrain_patch_128m.height16.bin",
-          "res://game/assets/ww1/terrain/terrain_patch_128m.mesh.bin",
-          "res://game/assets/ww1/terrain/terrain_patch_128m.noise.bin",
-          "res://game/assets/ww1/terrain/terrain_patch_128m.splat_hero.bin",
-          "res://game/assets/ww1/terrain/terrain_patch_128m.splat_extra.bin",
-          "res://game/assets/ww1/terrain/terrain_patch_128m.strip.bin",
-          "res://game/assets/ww1/terrain/terrain_patch_128m.shadow.bin",
-          "res://game/assets/ww1/terrain/terrain_patch_128m.apron.bin",
-          "res://game/assets/ww1/terrain/terrain_patch_128m.water.bin",
-          "res://game/assets/ww1/trench_kit/manifest.json"
-        ]
-      },
-      "copy": {
-        "loading_fallback_title": "Somme Deployment",
-        "loading_kicker": "DEPLOYING",
-        "pause_title": "PAUSED",
-        "pause_body": "Deployment paused. Resume the action or abort to command.",
-        "pause_abort_note": "Abort: no XP or rewards; fallen mercenaries stay lost."
-      },
-      "theme": {
-        "accent": "#E6C773",
-        "accent_bright": "#FADF93"
-      }
-    }
+      {"id": "smle_no1_mk3", "name": "SMLE No.1 MkIII", "damage_min": 46, "damage_max": 62, "fire_rate": 0.72, "ammo_type": "303_british", "reload_time": 2.55, "range": 240, "accuracy": 0.88},
+      {"id": "gewehr_98", "name": "Gewehr 98", "damage_min": 50, "damage_max": 66, "fire_rate": 0.84, "ammo_type": "792x57_mauser", "reload_time": 2.9, "range": 260, "accuracy": 0.9},
+      {"id": "webley_mk6", "name": "Webley Mk VI", "damage_min": 28, "damage_max": 40, "fire_rate": 0.38, "ammo_type": "455_webley", "reload_time": 1.6, "range": 45, "accuracy": 0.78},
+      {"id": "luger_p08", "name": "Luger P08", "damage_min": 24, "damage_max": 34, "fire_rate": 0.18, "ammo_type": "9mm_parabellum", "reload_time": 1.45, "range": 50, "accuracy": 0.82},
+      {"id": "lewis_gun", "name": "Lewis Gun", "damage_min": 34, "damage_max": 44, "fire_rate": 0.11, "ammo_type": "303_british", "reload_time": 4.4, "range": 180, "accuracy": 0.68},
+      {"id": "mg08_15", "name": "MG08/15", "damage_min": 36, "damage_max": 46, "fire_rate": 0.1, "ammo_type": "792x57_mauser", "reload_time": 4.8, "range": 190, "accuracy": 0.7},
+      {"id": "mills_no5", "name": "Mills No.5 Grenade", "damage_min": 70, "damage_max": 110, "fire_rate": 0.75, "ammo_type": "none", "reload_time": 0.75, "range": 18, "accuracy": 0.8},
+      {"id": "stielhandgranate_m1917", "name": "Stielhandgranate M1917", "damage_min": 75, "damage_max": 115, "fire_rate": 0.9, "ammo_type": "none", "reload_time": 0.9, "range": 20, "accuracy": 0.82},
+      {"id": "pattern_1907_bayonet", "name": "Pattern 1907 Bayonet", "damage_min": 55, "damage_max": 75, "fire_rate": 0.72, "ammo_type": "none", "reload_time": 0.72, "range": 2.4, "accuracy": 0.95},
+      {"id": "trench_club", "name": "Trench Club", "damage_min": 45, "damage_max": 65, "fire_rate": 0.55, "ammo_type": "none", "reload_time": 0.55, "range": 2.0, "accuracy": 0.9}
+    ]
   }
 }

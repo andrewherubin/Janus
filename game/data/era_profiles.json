@@ -1,0 +1,301 @@
+{
+  "schema": "janus-era-profiles-v1",
+  "default_era": "ww1",
+  "profiles": {
+    "ww1": {
+      "schema": "janus-era-profile-v1",
+      "era_id": "ww1",
+      "world": {
+        "period": "1916-09",
+        "year": 1916,
+        "region": "Somme/Ancre sector, France",
+        "sector_id": "ancre_trois_tilleuls",
+        "pocket_id": "juniper_pocket"
+      },
+      "copy": {
+        "era_label": "World War I",
+        "era_short_label": "WW1",
+        "company_name": "Janus Company",
+        "company_kicker": "CONTRACTED SPECIALIST SECTION",
+        "title": "JANUS COMPANY",
+        "tagline": "Out-of-time specialists. Somme/Ancre trenches, September 1916. Permadeath.",
+        "date_label": "SEPTEMBER 1916",
+        "place_label": "ANCRE // SOMME",
+        "sector_label": "JUNIPER TRENCH",
+        "setting": "Somme/Ancre sector, September 1916",
+        "loading_title": "Somme Deployment",
+        "boot_description": "Janus Company hires specialists out of their eras for the Ancre sector, September 1916. Cross No Man's Land, seize the trench, or hold it. Fallen mercenaries stay gone.",
+        "boot_tags": [
+          "SOMME 1916",
+          "ANCRE FRONT",
+          "PERMADEATH",
+          "LOCAL SAVES"
+        ],
+        "results_kicker": "AFTER-ACTION REPORT // JANUS COMPANY",
+        "briefing_company_note": "Janus Company contract: out-of-time specialists attached to divisional staff on the Somme/Ancre front. Clear the trench line, bring your people home.",
+        "briefing_tip": "Field tip: clear the garrison, bomb the dugout, seize the strongpoint, or stand-to. Wounds do not heal - reach the relief point to extract alive.",
+        "loading_kicker": "DEPLOYING",
+        "pause_title": "PAUSED",
+        "pause_body": "Deployment paused. Resume the action or abort to command.",
+        "pause_abort_note": "Abort: no XP or rewards; fallen mercenaries stay lost."
+      },
+      "theme": {
+        "id": "ww1_operations_table",
+        "backdrop": "trench_operations_table",
+        "emblem": "operations_compass",
+        "map_renderer": "trench_sector",
+        "era_badge": "SOMME 1916",
+        "audio_bed": "ww1_front_ambience",
+        "tokens": {
+          "bg": "#0D0F0E",
+          "bg_deep": "#080A09",
+          "panel": "#181D19",
+          "panel_alt": "#121613",
+          "card": "#1F241F",
+          "card_hover": "#293028",
+          "card_selected": "#303426",
+          "border": "#4D5440",
+          "border_soft": "#2F372B",
+          "border_strong": "#96804A",
+          "gold": "#E6C773",
+          "gold_bright": "#FAE094",
+          "gold_dark": "#1C180E",
+          "brass_pale": "#BEAC71",
+          "brass_deep": "#3C2F17",
+          "olive": "#2F3728",
+          "olive_deep": "#1D221B",
+          "paper": "#DFD6B8",
+          "rust": "#B86B40",
+          "mud": "#403728",
+          "khaki": "#AD8C4A",
+          "feldgrau": "#708782",
+          "text": "#E9ECDF",
+          "muted": "#A6AF9F",
+          "dim": "#737D70",
+          "success": "#94DB99",
+          "warning": "#F5C961",
+          "danger": "#F06E5E",
+          "info": "#85C2E0",
+          "focus": "#FAE094"
+        },
+        "fonts": {
+          "display": 34,
+          "title": 26,
+          "heading": 19,
+          "body": 15,
+          "small": 13,
+          "micro": 11
+        },
+        "glyphs": {
+          "company": "compass",
+          "contract": "contracts",
+          "roster": "mercenaries",
+          "recruit": "recruit",
+          "kit": "armory",
+          "mission": "trench",
+          "briefing": "manual",
+          "victory": "check",
+          "defeat": "skull",
+          "casualty": "medic",
+          "extract": "extract",
+          "lobby": "signal",
+          "loading": "rotate",
+          "backdrop": "trench"
+        }
+      },
+      "factions": {
+        "sides": {
+          "british_commonwealth": {
+            "label": "British Commonwealth",
+            "short_label": "BRITISH",
+            "color": "#AD8C4A",
+            "faction_key": "british",
+            "order": 0
+          },
+          "german_empire": {
+            "label": "German Empire",
+            "short_label": "GERMAN",
+            "color": "#708782",
+            "faction_key": "german",
+            "order": 1
+          }
+        },
+        "player_sides": [
+          "british_commonwealth",
+          "german_empire"
+        ],
+        "default_side": "british_commonwealth"
+      },
+      "content": {
+        "pack_id": "ww1_core",
+        "layout": "flat_legacy",
+        "data_root": "res://game/data/",
+        "catalogs": {
+          "eras": "res://game/data/eras.json",
+          "weapons": "res://game/data/weapons.json",
+          "enemies": "res://game/data/enemies.json",
+          "maps": "res://game/data/maps.json",
+          "missions": "res://game/data/missions.json",
+          "roles": "res://game/data/ww1/roles_ww1.json",
+          "identity": "res://game/data/ww1/identity_ww1.json",
+          "sector": "res://game/data/ww1/sector_ancre_juniper.json",
+          "sector_missions": "res://game/data/ww1/missions_ww1.json"
+        },
+        "asset_roots": {
+          "characters": "res://game/assets/ww1/characters/",
+          "weapons": "res://game/assets/ww1/weapons/",
+          "terrain": "res://game/assets/ww1/terrain/",
+          "pocket": "res://game/assets/ww1/pocket/",
+          "trench_kit": "res://game/assets/ww1/trench_kit/",
+          "animations": "res://game/assets/ww1/animations/",
+          "audio": "res://game/assets/ww1/audio/"
+        },
+        "manifests": {
+          "characters_british": "res://game/assets/ww1/characters/british/manifest.json",
+          "characters_german": "res://game/assets/ww1/characters/german/manifest.json",
+          "weapons_smle": "res://game/assets/ww1/weapons/smle_no1_mk3/manifest.json",
+          "weapons_gewehr": "res://game/assets/ww1/weapons/gewehr_98/manifest.json",
+          "terrain": "res://game/assets/ww1/terrain/manifest.json",
+          "trench_kit": "res://game/assets/ww1/trench_kit/manifest.json",
+          "animations": "res://game/assets/ww1/animations/manifest.json"
+        },
+        "provenance": [
+          "res://game/assets/ww1/characters/british/PROVENANCE.md",
+          "res://game/assets/ww1/characters/german/PROVENANCE.md",
+          "res://game/assets/ww1/weapons/smle_no1_mk3/PROVENANCE.md"
+        ]
+      },
+      "map": {
+        "renderer": "trench_sector",
+        "map_id": "ancre_trois_tilleuls",
+        "sector_id": "juniper_pocket",
+        "region_label": "ANCRE // SOMME",
+        "date_label": "SEPTEMBER 1916",
+        "sector_label": "JUNIPER TRENCH"
+      },
+      "audio": {
+        "manifest": "res://game/assets/ww1/audio/ww1_audio_manifest.json",
+        "schema": "janus-ww1-audio-manifest-v1",
+        "runtime_module": "WW1AudioRuntime",
+        "bus_profile": "ww1_front_standard",
+        "ambience_bed": "ww1_front_ambience",
+        "ui_profile": "field_radio"
+      },
+      "runtime": {
+        "kind": "trench",
+        "mission_runtime_scenes": {
+          "trench": "res://game/src/ui/trench_mission.tscn"
+        },
+        "mission_kind_runtime": {
+          "assault": "trench",
+          "defense": "trench"
+        },
+        "mission_overrides": {},
+        "default_mission_id": "ww1_over_the_top",
+        "mission_ids": [
+          "ww1_over_the_top",
+          "ww1_stand_to"
+        ],
+        "legacy_fallback_scene": "res://game/src/ui/mission.tscn",
+        "preload": {
+          "content": [
+            "res://game/data/era_profiles.json",
+            "res://game/data/eras.json",
+            "res://game/data/weapons.json",
+            "res://game/data/enemies.json",
+            "res://game/data/maps.json",
+            "res://game/data/missions.json",
+            "res://game/data/ww1/roles_ww1.json",
+            "res://game/data/ww1/missions_ww1.json",
+            "res://game/data/ww1/sector_ancre_juniper.json",
+            "res://game/data/ww1/identity_ww1.json",
+            "res://game/assets/ww1/characters/grip_poses.json",
+            "res://game/assets/ww1/characters/british/manifest.json",
+            "res://game/assets/ww1/characters/british/british_rifleman_lod0.glb",
+            "res://game/assets/ww1/characters/british/british_rifleman_lod1.glb",
+            "res://game/assets/ww1/characters/british/british_rifleman_lod2.glb",
+            "res://game/assets/ww1/characters/british/british_rifleman_fp_arms.glb",
+            "res://game/assets/ww1/characters/german/manifest.json",
+            "res://game/assets/ww1/characters/german/german_rifleman_lod0.glb",
+            "res://game/assets/ww1/characters/german/german_rifleman_lod1.glb",
+            "res://game/assets/ww1/characters/german/german_rifleman_lod2.glb",
+            "res://game/assets/ww1/characters/german/german_rifleman_fp_arms.glb",
+            "res://game/assets/ww1/weapons/smle_no1_mk3/manifest.json",
+            "res://game/assets/ww1/weapons/smle_no1_mk3/smle_no1_mk3_lod0.glb",
+            "res://game/assets/ww1/weapons/smle_no1_mk3/smle_no1_mk3_world.glb",
+            "res://game/assets/ww1/weapons/gewehr_98/manifest.json",
+            "res://game/assets/ww1/weapons/gewehr_98/gewehr_98_lod0.glb",
+            "res://game/assets/ww1/weapons/gewehr_98/gewehr_98_world.glb",
+            "res://game/assets/ww1/weapons/mills_no5/manifest.json",
+            "res://game/assets/ww1/weapons/mills_no5/mills_no5_lod0.glb",
+            "res://game/assets/ww1/animations/manifest.json",
+            "res://game/assets/ww1/animations/ww1_animation_library.res",
+            "res://game/assets/ww1/pocket/pocket.meta.json",
+            "res://game/assets/ww1/pocket/pocket_kit.json",
+            "res://game/assets/ww1/pocket/pocket.fixtures.json",
+            "res://game/assets/ww1/pocket/pocket.height16.bin",
+            "res://game/assets/ww1/pocket/pocket.terrain.bin",
+            "res://game/assets/ww1/pocket/pocket.strip.bin",
+            "res://game/assets/ww1/pocket/pocket.shadow.bin",
+            "res://game/assets/ww1/pocket/pocket.apron.bin",
+            "res://game/assets/ww1/pocket/pocket.water.bin",
+            "res://game/assets/ww1/pocket/pocket.splat_hero.bin",
+            "res://game/assets/ww1/pocket/pocket.splat_extra.bin",
+            "res://game/assets/ww1/terrain/manifest.json",
+            "res://game/assets/ww1/terrain/sky_overcast_soil_2k.hdr",
+            "res://game/assets/ww1/terrain/hero_albedo_rough.png",
+            "res://game/assets/ww1/terrain/hero_normal_height_ao.png",
+            "res://game/assets/ww1/terrain/sec_albedo_rough.png",
+            "res://game/assets/ww1/terrain/terrain_patch_128m.meta.json",
+            "res://game/assets/ww1/terrain/terrain_patch_128m.fixtures.json",
+            "res://game/assets/ww1/terrain/terrain_patch_128m.height16.bin",
+            "res://game/assets/ww1/terrain/terrain_patch_128m.mesh.bin",
+            "res://game/assets/ww1/terrain/terrain_patch_128m.noise.bin",
+            "res://game/assets/ww1/terrain/terrain_patch_128m.splat_hero.bin",
+            "res://game/assets/ww1/terrain/terrain_patch_128m.splat_extra.bin",
+            "res://game/assets/ww1/terrain/terrain_patch_128m.strip.bin",
+            "res://game/assets/ww1/terrain/terrain_patch_128m.shadow.bin",
+            "res://game/assets/ww1/terrain/terrain_patch_128m.apron.bin",
+            "res://game/assets/ww1/terrain/terrain_patch_128m.water.bin",
+            "res://game/assets/ww1/trench_kit/manifest.json"
+          ],
+          "shaders": [
+            "res://game/shaders/ww1/terrain_ww1.gdshader",
+            "res://game/shaders/ww1/water_puddle.gdshader",
+            "res://game/shaders/overcast_sky.gdshader"
+          ],
+          "audio": [
+            "res://game/assets/ww1/audio/ww1_audio_manifest.json",
+            "res://game/assets/ww1/audio/ui/metal_click_01.wav",
+            "res://game/assets/ww1/audio/weapons/smle/smle_fire_close_01.wav",
+            "res://game/assets/ww1/audio/weapons/gew98/gew98_fire_close_01.wav",
+            "res://game/assets/ww1/audio/ambience/wind_trench.ogg",
+            "res://game/assets/ww1/audio/ambience/wind_open_field.ogg",
+            "res://game/assets/ww1/audio/ambience/distant_battle.ogg",
+            "res://game/assets/ww1/audio/artillery/artillery_gun_near_01.wav",
+            "res://game/assets/ww1/audio/impacts/impact_mud_01.wav"
+          ],
+          "scenes": [
+            "res://game/src/ui/trench_mission.tscn",
+            "res://game/src/ui/mission_flow.tscn"
+          ]
+        },
+        "flow_scene": "res://game/src/ui/mission_flow.tscn"
+      },
+      "save": {
+        "expected_schema": 3,
+        "active_era_field": "profile.era_pref",
+        "hard_reset_below_schema": 3,
+        "company_global_fields": [
+          "id",
+          "roster",
+          "player_xp",
+          "player_level",
+          "settings",
+          "deployment_journal"
+        ],
+        "era_scoped_fields": []
+      }
+    }
+  }
+}

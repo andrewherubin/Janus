@@ -1,275 +1,484 @@
 class_name EraProfile
 extends RefCounted
 
-## Data-driven era profile helpers. Era-specific content paths, side labels/
-## colours/aliases, runtime kind, loading plan, copy and theme tokens live in
-## game/data/eras.json under each era's "profile" object so shared flow code
-## never branches on a specific era id.
+## Typed wrapper and validator for one era profile entry from
+## `game/data/era_profiles.json`. Profiles describe presentation, copy,
+## content paths, factions, asset roots, audio and mission-runtime routing for
+## an era without hardcoding that era in shared components.
 
-const CATALOG_PATH := "res://game/data/eras.json"
+const PROFILE_SCHEMA := "janus-era-profile-v1"
+const REQUIRED_COLOR_TOKENS: Array[String] = [
+	"bg", "bg_deep", "panel", "panel_alt", "card", "card_hover",
+	"card_selected", "border", "border_soft", "border_strong", "gold",
+	"gold_bright", "gold_dark", "brass_pale", "brass_deep", "olive",
+	"olive_deep", "paper", "rust", "mud", "khaki", "feldgrau", "text",
+	"muted", "dim", "success", "warning", "danger", "info", "focus",
+]
+const REQUIRED_FONT_TOKENS: Array[String] = ["display", "title", "heading", "body", "small", "micro"]
+const REQUIRED_GLYPH_TOKENS: Array[String] = [
+	"company", "contract", "roster", "recruit", "kit", "mission",
+	"briefing", "victory", "defeat", "casualty", "extract", "lobby",
+	"loading", "backdrop",
+]
+const REQUIRED_COPY_TEXT_KEYS: Array[String] = [
+	"era_label", "title", "tagline", "date_label", "place_label", "setting", "loading_title",
+]
+const REQUIRED_CATALOG_KEYS: Array[String] = ["weapons", "enemies", "maps", "missions", "roles", "identity"]
+const REQUIRED_ASSET_ROOTS: Array[String] = ["characters", "weapons", "audio"]
+const REQUIRED_AUDIO_KEYS: Array[String] = [
+	"manifest", "schema", "runtime_module", "bus_profile", "ambience_bed", "ui_profile",
+]
+const REQUIRED_MAP_KEYS: Array[String] = [
+	"renderer", "map_id", "sector_id", "region_label", "date_label", "sector_label",
+]
+const REQUIRED_PRELOAD_KEYS: Array[String] = ["content", "shaders", "audio", "scenes"]
+const REQUIRED_THEME_STRING_KEYS: Array[String] = ["id", "backdrop", "emblem", "map_renderer", "era_badge", "audio_bed"]
 
-static var _catalog_override: Dictionary = {}
-static var _catalog_cache: Dictionary = {}
-
-
-static func set_catalog_override_for_tests(catalog: Dictionary) -> void:
-	_catalog_override = catalog.duplicate(true)
-	_catalog_cache.clear()
-
-
-static func clear_catalog_override_for_tests() -> void:
-	_catalog_override = {}
-	_catalog_cache.clear()
-
-
-static func catalog() -> Dictionary:
-	if not _catalog_override.is_empty():
-		return _catalog_override
-	if not _catalog_cache.is_empty():
-		return _catalog_cache
-	if not FileAccess.file_exists(CATALOG_PATH):
-		return {}
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(CATALOG_PATH))
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return {}
-	_catalog_cache = parsed as Dictionary
-	return _catalog_cache
-
-
-static func era_ids() -> Array[String]:
-	var ids: Array[String] = []
-	for key in catalog().keys():
-		var value: Variant = catalog()[key]
-		if typeof(value) == TYPE_DICTIONARY:
-			ids.append(str(key))
-	ids.sort()
-	return ids
+var data: Dictionary = {}
 
 
-static func has_era(era_id: String) -> bool:
-	if era_id == "":
+func _init(p_data: Dictionary = {}) -> void:
+	data = p_data.duplicate(true)
+
+
+static func is_non_empty_string(value: Variant) -> bool:
+	if typeof(value) != TYPE_STRING:
 		return false
-	var value: Variant = catalog().get(era_id, null)
-	return typeof(value) == TYPE_DICTIONARY
+	return not str(value).strip_edges().is_empty()
 
 
-static func default_era_id() -> String:
-	var cat := catalog()
-	var ids := era_ids()
-	for era_id in ids:
-		var entry: Dictionary = cat.get(era_id, {}) as Dictionary
-		if bool(entry.get("active", false)):
-			return era_id
-	return ids[0] if not ids.is_empty() else ""
+static func is_int_value(value: Variant) -> bool:
+	if typeof(value) == TYPE_INT:
+		return true
+	if typeof(value) == TYPE_FLOAT:
+		var number := float(value)
+		return is_finite(number) and number == floorf(number)
+	return false
 
 
-static func profile(era_id: String) -> Dictionary:
-	var resolved := era_id
-	if resolved == "" or not has_era(resolved):
-		resolved = default_era_id()
-	var value: Variant = catalog().get(resolved, {})
+static func is_hex_color(value: Variant) -> bool:
+	if typeof(value) != TYPE_STRING:
+		return false
+	var text := str(value)
+	if text.length() != 7 or not text.begins_with("#"):
+		return false
+	var hex_chars := "0123456789abcdefABCDEF"
+	for index in range(1, 7):
+		if not hex_chars.contains(text[index]):
+			return false
+	return true
+
+
+static func is_res_path(value: Variant, suffix: String = "") -> bool:
+	if typeof(value) != TYPE_STRING:
+		return false
+	var text := str(value).strip_edges()
+	if not text.begins_with("res://"):
+		return false
+	var relative := text.substr(6)
+	if relative.is_empty() or relative.begins_with("/") or relative.contains("\\"):
+		return false
+	if relative.split("/").has(".."):
+		return false
+	if not suffix.is_empty() and not text.ends_with(suffix):
+		return false
+	return true
+
+
+static func _check_str(mapping: Dictionary, key: String, label: String, errors: Array[String]) -> String:
+	var value: Variant = mapping.get(key, null)
+	if not is_non_empty_string(value):
+		errors.append("%s missing non-empty '%s'" % [label, key])
+		return ""
+	return str(value).strip_edges()
+
+
+static func _check_int(mapping: Dictionary, key: String, label: String, errors: Array[String], minimum: int = -2147483648) -> int:
+	var value: Variant = mapping.get(key, null)
+	if not is_int_value(value):
+		errors.append("%s '%s' must be an integer" % [label, key])
+		return 0
+	var number := int(value)
+	if number < minimum:
+		errors.append("%s '%s' must be >= %d" % [label, key, minimum])
+	return number
+
+
+static func _check_color(mapping: Dictionary, key: String, label: String, errors: Array[String]) -> void:
+	if not is_hex_color(mapping.get(key, null)):
+		errors.append("%s '%s' must be a #RRGGBB hex color" % [label, key])
+
+
+static func _check_res_path(mapping: Dictionary, key: String, label: String, errors: Array[String], suffix: String = "") -> void:
+	if not is_res_path(mapping.get(key, null), suffix):
+		errors.append("%s '%s' must be a res:// path" % [label, key])
+
+
+static func _check_str_list(value: Variant, label: String, errors: Array[String], non_empty: bool = false) -> Array[String]:
+	var out: Array[String] = []
+	if typeof(value) != TYPE_ARRAY:
+		errors.append("%s must be a list" % label)
+		return out
+	var items: Array = value
+	if non_empty and items.is_empty():
+		errors.append("%s must be a non-empty list" % label)
+	for index in range(items.size()):
+		var raw: Variant = items[index]
+		if not is_non_empty_string(raw):
+			errors.append("%s[%d] must be a non-empty string" % [label, index])
+			continue
+		var item := str(raw).strip_edges()
+		if out.has(item):
+			errors.append("%s contains duplicate '%s'" % [label, item])
+		out.append(item)
+	return out
+
+
+static func _check_res_path_list(value: Variant, label: String, errors: Array[String], non_empty: bool = false, suffix: String = "") -> void:
+	if typeof(value) != TYPE_ARRAY:
+		errors.append("%s must be a list" % label)
+		return
+	var items: Array = value
+	if non_empty and items.is_empty():
+		errors.append("%s must be a non-empty list" % label)
+	for index in range(items.size()):
+		if not is_res_path(items[index], suffix):
+			errors.append("%s[%d] must be a res:// path" % [label, index])
+
+
+static func _require_dict(mapping: Dictionary, key: String, label: String, errors: Array[String]) -> Dictionary:
+	var value: Variant = mapping.get(key, null)
 	if typeof(value) != TYPE_DICTIONARY:
+		errors.append("%s must be an object" % label)
 		return {}
-	return (value as Dictionary).duplicate(true)
+	return value as Dictionary
 
 
-static func profile_section(era_id: String, section: String) -> Dictionary:
-	var entry := profile(era_id)
-	var nested: Variant = entry.get("profile", {})
-	if typeof(nested) == TYPE_DICTIONARY:
-		var section_value: Variant = (nested as Dictionary).get(section, null)
-		if typeof(section_value) == TYPE_DICTIONARY:
-			return (section_value as Dictionary).duplicate(true)
-	var direct: Variant = entry.get(section, null)
-	if typeof(direct) == TYPE_DICTIONARY:
-		return (direct as Dictionary).duplicate(true)
-	return {}
+static func validate(profile: Variant, era_id: String = "") -> Array[String]:
+	var errors: Array[String] = []
+	if typeof(profile) != TYPE_DICTIONARY:
+		errors.append("era profile must be an object")
+		return errors
+	var mapping: Dictionary = profile
+	var label := "Era profile '%s'" % era_id if not era_id.is_empty() else "Era profile"
+	if str(mapping.get("schema", "")) != PROFILE_SCHEMA:
+		errors.append("%s schema must be '%s'" % [label, PROFILE_SCHEMA])
+	var declared_id := _check_str(mapping, "era_id", label, errors)
+	if not era_id.is_empty() and not declared_id.is_empty() and declared_id != era_id:
+		errors.append("%s era_id must match its registry key" % label)
+
+	var world := _require_dict(mapping, "world", "%s world" % label, errors)
+	_check_str(world, "period", "%s world" % label, errors)
+	_check_str(world, "region", "%s world" % label, errors)
+	_check_str(world, "sector_id", "%s world" % label, errors)
+	_check_int(world, "year", "%s world" % label, errors)
+
+	var copy_block := _require_dict(mapping, "copy", "%s copy" % label, errors)
+	for key in REQUIRED_COPY_TEXT_KEYS:
+		_check_str(copy_block, key, "%s copy" % label, errors)
+	_check_str_list(copy_block.get("boot_tags", null), "%s copy.boot_tags" % label, errors, true)
+
+	var theme := _require_dict(mapping, "theme", "%s theme" % label, errors)
+	for key in REQUIRED_THEME_STRING_KEYS:
+		_check_str(theme, key, "%s theme" % label, errors)
+	var tokens := _require_dict(theme, "tokens", "%s theme.tokens" % label, errors)
+	for key in REQUIRED_COLOR_TOKENS:
+		_check_color(tokens, key, "%s theme.tokens" % label, errors)
+	var fonts := _require_dict(theme, "fonts", "%s theme.fonts" % label, errors)
+	for key in REQUIRED_FONT_TOKENS:
+		_check_int(fonts, key, "%s theme.fonts" % label, errors, 1)
+	var glyphs := _require_dict(theme, "glyphs", "%s theme.glyphs" % label, errors)
+	for key in REQUIRED_GLYPH_TOKENS:
+		_check_str(glyphs, key, "%s theme.glyphs" % label, errors)
+
+	var factions := _require_dict(mapping, "factions", "%s factions" % label, errors)
+	var sides: Dictionary = {}
+	var sides_value: Variant = factions.get("sides", null)
+	if typeof(sides_value) != TYPE_DICTIONARY:
+		errors.append("%s factions.sides must be an object" % label)
+	else:
+		sides = sides_value as Dictionary
+		if sides.is_empty():
+			errors.append("%s factions.sides must be non-empty" % label)
+		for side_key in sides.keys():
+			if not is_non_empty_string(side_key):
+				errors.append("%s factions.sides has an empty side id" % label)
+				continue
+			var side_label := "%s side '%s'" % [label, str(side_key)]
+			var side_value: Variant = sides[side_key]
+			if typeof(side_value) != TYPE_DICTIONARY:
+				errors.append("%s must be an object" % side_label)
+				continue
+			var side: Dictionary = side_value
+			_check_str(side, "label", side_label, errors)
+			_check_str(side, "short_label", side_label, errors)
+			_check_color(side, "color", side_label, errors)
+			if side.has("faction_key"):
+				_check_str(side, "faction_key", side_label, errors)
+			if side.has("order"):
+				_check_int(side, "order", side_label, errors)
+	var player_sides := _check_str_list(
+		factions.get("player_sides", null), "%s factions.player_sides" % label, errors, true
+	)
+	for side_id in player_sides:
+		if not sides.has(side_id):
+			errors.append("%s player_sides references unknown side '%s'" % [label, side_id])
+	var default_side := _check_str(factions, "default_side", "%s factions" % label, errors)
+	if not default_side.is_empty() and (not sides.has(default_side) or not player_sides.has(default_side)):
+		errors.append("%s default_side must be a selectable side" % label)
+
+	var content := _require_dict(mapping, "content", "%s content" % label, errors)
+	_check_str(content, "pack_id", "%s content" % label, errors)
+	_check_str(content, "layout", "%s content" % label, errors)
+	_check_res_path(content, "data_root", "%s content" % label, errors)
+	var catalogs := _require_dict(content, "catalogs", "%s content.catalogs" % label, errors)
+	for key in REQUIRED_CATALOG_KEYS:
+		if not catalogs.has(key):
+			errors.append("%s content.catalogs missing '%s'" % [label, key])
+		_check_res_path(catalogs, key, "%s content.catalogs" % label, errors)
+	var asset_roots := _require_dict(content, "asset_roots", "%s content.asset_roots" % label, errors)
+	for key in REQUIRED_ASSET_ROOTS:
+		if not asset_roots.has(key):
+			errors.append("%s content.asset_roots missing '%s'" % [label, key])
+		_check_res_path(asset_roots, key, "%s content.asset_roots" % label, errors)
+	if content.has("manifests"):
+		var manifests := _require_dict(content, "manifests", "%s content.manifests" % label, errors)
+		for key in manifests.keys():
+			_check_res_path(manifests, str(key), "%s content.manifests" % label, errors)
+	if content.has("provenance"):
+		_check_res_path_list(content.get("provenance", null), "%s content.provenance" % label, errors)
+
+	var map_block := _require_dict(mapping, "map", "%s map" % label, errors)
+	for key in REQUIRED_MAP_KEYS:
+		_check_str(map_block, key, "%s map" % label, errors)
+	if str(map_block.get("renderer", "")).strip_edges() != str(theme.get("map_renderer", "")).strip_edges():
+		errors.append("%s map.renderer must match theme.map_renderer" % label)
+
+	var audio := _require_dict(mapping, "audio", "%s audio" % label, errors)
+	for key in REQUIRED_AUDIO_KEYS:
+		_check_str(audio, key, "%s audio" % label, errors)
+	_check_res_path(audio, "manifest", "%s audio" % label, errors)
+
+	var runtime := _require_dict(mapping, "runtime", "%s runtime" % label, errors)
+	var runtime_kind := _check_str(runtime, "kind", "%s runtime" % label, errors)
+	var scenes := _require_dict(runtime, "mission_runtime_scenes", "%s runtime.mission_runtime_scenes" % label, errors)
+	if runtime.has("mission_runtime_scenes") and typeof(runtime.get("mission_runtime_scenes", null)) == TYPE_DICTIONARY and scenes.is_empty():
+		errors.append("%s runtime.mission_runtime_scenes must be non-empty" % label)
+	for kind in scenes.keys():
+		if not is_non_empty_string(kind):
+			errors.append("%s runtime.mission_runtime_scenes has an empty runtime kind" % label)
+			continue
+		_check_res_path(scenes, str(kind), "%s runtime scene '%s'" % [label, str(kind)], errors, ".tscn")
+	if not runtime_kind.is_empty() and not scenes.has(runtime_kind):
+		errors.append("%s runtime.kind must be present in mission_runtime_scenes" % label)
+	var mission_ids := _check_str_list(runtime.get("mission_ids", null), "%s runtime.mission_ids" % label, errors, true)
+	var default_mission := _check_str(runtime, "default_mission_id", "%s runtime" % label, errors)
+	if not default_mission.is_empty() and not mission_ids.has(default_mission):
+		errors.append("%s runtime.default_mission_id must be listed in mission_ids" % label)
+	for mapping_key in ["mission_kind_runtime", "mission_overrides"]:
+		if not runtime.has(mapping_key):
+			continue
+		var mapping_block := _require_dict(runtime, mapping_key, "%s runtime.%s" % [label, mapping_key], errors)
+		for key in mapping_block.keys():
+			if not is_non_empty_string(key):
+				errors.append("%s runtime.%s has an empty key" % [label, mapping_key])
+				continue
+			var mapped_kind := str(mapping_block[key]).strip_edges()
+			if not is_non_empty_string(mapping_block[key]):
+				errors.append("%s runtime.%s['%s'] must be a runtime kind" % [label, mapping_key, str(key)])
+			elif not scenes.has(mapped_kind):
+				errors.append("%s runtime.%s['%s'] references unknown runtime kind '%s'" % [label, mapping_key, str(key), mapped_kind])
+	if runtime.has("legacy_fallback_scene"):
+		_check_res_path(runtime, "legacy_fallback_scene", "%s runtime" % label, errors, ".tscn")
+	var preload_block := _require_dict(runtime, "preload", "%s runtime.preload" % label, errors)
+	for key in REQUIRED_PRELOAD_KEYS:
+		if not preload_block.has(key):
+			errors.append("%s runtime.preload missing '%s'" % [label, key])
+			continue
+		_check_res_path_list(preload_block.get(key, null), "%s runtime.preload.%s" % [label, key], errors, key == "content")
+
+	var save := _require_dict(mapping, "save", "%s save" % label, errors)
+	var expected := _check_int(save, "expected_schema", "%s save" % label, errors)
+	if expected < 1:
+		errors.append("%s save.expected_schema must be >= 1" % label)
+	var reset_below := _check_int(save, "hard_reset_below_schema", "%s save" % label, errors)
+	if reset_below < 0 or reset_below > expected:
+		errors.append("%s save.hard_reset_below_schema must be between 0 and expected_schema" % label)
+	_check_str(save, "active_era_field", "%s save" % label, errors)
+	_check_str_list(save.get("company_global_fields", null), "%s save.company_global_fields" % label, errors, true)
+	_check_str_list(save.get("era_scoped_fields", null), "%s save.era_scoped_fields" % label, errors)
+	return errors
+
+func is_valid(expected_era_id: String = "") -> bool:
+	return validate(data, expected_era_id).is_empty()
 
 
-static func profile_field(era_id: String, key: String, fallback: Variant = null) -> Variant:
-	var nested: Variant = profile(era_id).get("profile", {})
-	if typeof(nested) == TYPE_DICTIONARY and (nested as Dictionary).has(key):
-		return (nested as Dictionary)[key]
-	var entry := profile(era_id)
-	if entry.has(key):
-		return entry[key]
-	return fallback
+func era_id() -> String:
+	return str(data.get("era_id", ""))
 
 
-static func default_side(era_id: String) -> String:
-	var explicit := str(profile_field(era_id, "default_player_side", "")).strip_edges()
-	if explicit != "":
-		return explicit
-	var sides := player_sides(era_id)
-	if not sides.is_empty():
-		return sides[0]
-	var factions := factions(era_id)
-	if not factions.is_empty():
-		return str((factions[0] as Dictionary).get("id", ""))
-	return ""
+func _dict(value: Variant) -> Dictionary:
+	return value as Dictionary if typeof(value) == TYPE_DICTIONARY else {}
 
 
-static func player_sides(era_id: String) -> Array[String]:
+func world() -> Dictionary:
+	return _dict(data.get("world", {})).duplicate(true)
+
+
+func copy_tokens() -> Dictionary:
+	return _dict(data.get("copy", {})).duplicate(true)
+
+
+func copy_value(key: String, fallback: Variant = "") -> Variant:
+	var copy_block := _dict(data.get("copy", {}))
+	return copy_block.get(key, fallback)
+
+
+func theme() -> Dictionary:
+	return _dict(data.get("theme", {})).duplicate(true)
+
+
+func theme_tokens() -> Dictionary:
+	return _dict(theme().get("tokens", {})).duplicate(true)
+
+
+func factions() -> Dictionary:
+	return _dict(data.get("factions", {})).duplicate(true)
+
+
+func side_ids() -> Array[String]:
 	var out: Array[String] = []
-	var raw: Variant = profile_field(era_id, "player_sides", [])
-	if typeof(raw) == TYPE_ARRAY:
-		for item in raw:
-			var side := str(item)
-			if side != "" and not out.has(side):
-				out.append(side)
-	if out.is_empty():
-		for faction in factions(era_id):
-			var id := str((faction as Dictionary).get("id", ""))
-			if id != "" and not out.has(id):
-				out.append(id)
+	var sides := _dict(factions().get("sides", {}))
+	for side_id in sides.keys():
+		out.append(str(side_id))
+	out.sort()
 	return out
 
 
-static func factions(era_id: String) -> Array:
-	var raw: Variant = profile(era_id).get("factions", [])
-	return raw if typeof(raw) == TYPE_ARRAY else []
-
-
-static func normalize_side(era_id: String, raw_side: String) -> String:
-	var key := raw_side.strip_edges().to_lower()
-	var canonical := player_sides(era_id)
-	if canonical.has(key):
-		return key
-	var aliases: Variant = profile_field(era_id, "side_aliases", {})
-	if typeof(aliases) == TYPE_DICTIONARY:
-		var mapped := str((aliases as Dictionary).get(key, "")).strip_edges()
-		if mapped != "" and (canonical.is_empty() or canonical.has(mapped)):
-			return mapped
-	return default_side(era_id)
-
-
-static func side_info(era_id: String, side: String) -> Dictionary:
-	var sides: Variant = profile_field(era_id, "sides", {})
-	if typeof(sides) == TYPE_DICTIONARY:
-		var value: Variant = (sides as Dictionary).get(side, {})
-		if typeof(value) == TYPE_DICTIONARY:
-			return value as Dictionary
-	return {}
-
-
-static func side_label(era_id: String, side: String) -> String:
-	var info := side_info(era_id, side)
-	var label := str(info.get("label", "")).strip_edges()
-	if label != "":
-		return label
-	return side.replace("_", " ").to_upper()
-
-
-static func side_short_label(era_id: String, side: String) -> String:
-	var info := side_info(era_id, side)
-	var short := str(info.get("short", "")).strip_edges()
-	if short != "":
-		return short
-	return side_label(era_id, side)
-
-
-static func side_color(era_id: String, side: String, fallback: Color = Color(0.55, 0.50, 0.38, 1.0)) -> Color:
-	var info := side_info(era_id, side)
-	var parsed: Variant = _parse_color(info.get("color", null))
-	if parsed != null:
-		return parsed as Color
-	for faction_v in factions(era_id):
-		if typeof(faction_v) == TYPE_DICTIONARY:
-			var faction: Dictionary = faction_v as Dictionary
-			if str(faction.get("id", "")) == side:
-				var faction_color: Variant = _parse_color(faction.get("color", null))
-				if faction_color != null:
-					return faction_color as Color
-	return fallback
-
-
-static func side_faction(era_id: String, side: String) -> String:
-	var info := side_info(era_id, side)
-	var faction := str(info.get("faction", "")).strip_edges()
-	if faction != "":
-		return faction
-	for faction_v in factions(era_id):
-		if typeof(faction_v) == TYPE_DICTIONARY:
-			var entry: Dictionary = faction_v as Dictionary
-			if str(entry.get("id", "")) == side:
-				var mapped := str(entry.get("preview_faction", entry.get("faction", ""))).strip_edges()
-				if mapped != "":
-					return mapped
-	return side.strip_edges().to_lower()
-
-
-static func content_paths_section(era_id: String) -> Dictionary:
-	return profile_section(era_id, "content_paths")
-
-
-static func content_path(era_id: String, key: String, fallback: String = "") -> String:
-	var paths := content_paths_section(era_id)
-	var value := str(paths.get(key, "")).strip_edges()
-	return value if value != "" else fallback
-
-
-static func loading_paths_for(era_id: String, category: String) -> Array[String]:
-	var loading := profile_section(era_id, "loading")
+func player_sides() -> Array[String]:
 	var out: Array[String] = []
-	var raw: Variant = loading.get(category, [])
-	if typeof(raw) == TYPE_ARRAY:
-		for item in raw:
-			var path := str(item).strip_edges()
-			if path != "" and not out.has(path):
-				out.append(path)
+	for raw in _dict(data.get("factions", {})).get("player_sides", []):
+		out.append(str(raw))
 	return out
 
 
-static func loading_paths(era_id: String) -> Array[String]:
+func default_side() -> String:
+	return str(_dict(data.get("factions", {})).get("default_side", ""))
+
+
+func side_info(side_id: String) -> Dictionary:
+	var sides := _dict(_dict(data.get("factions", {})).get("sides", {}))
+	var raw: Variant = sides.get(side_id, null)
+	return _dict(raw).duplicate(true)
+
+
+func map_config() -> Dictionary:
+	return _dict(data.get("map", {})).duplicate(true)
+
+
+func map_renderer() -> String:
+	return str(map_config().get("renderer", ""))
+
+
+func content() -> Dictionary:
+	return _dict(data.get("content", {})).duplicate(true)
+
+
+func catalog_path(key: String) -> String:
+	var catalogs := _dict(_dict(data.get("content", {})).get("catalogs", {}))
+	if not catalogs.has(key):
+		return ""
+	return str(catalogs[key])
+
+
+func asset_root(key: String) -> String:
+	var roots := _dict(_dict(data.get("content", {})).get("asset_roots", {}))
+	if not roots.has(key):
+		return ""
+	return str(roots[key])
+
+
+func audio() -> Dictionary:
+	return _dict(data.get("audio", {})).duplicate(true)
+
+
+func audio_manifest() -> String:
+	return str(audio().get("manifest", ""))
+
+
+func runtime_config() -> Dictionary:
+	return _dict(data.get("runtime", {})).duplicate(true)
+
+
+func runtime_kind() -> String:
+	return str(runtime_config().get("kind", ""))
+
+
+func mission_runtime_scenes() -> Dictionary:
+	return _dict(runtime_config().get("mission_runtime_scenes", {})).duplicate(true)
+
+
+func mission_ids() -> Array[String]:
 	var out: Array[String] = []
-	var loading := profile_section(era_id, "loading")
-	for category in loading.keys():
-		for path in loading_paths_for(era_id, str(category)):
-			if not out.has(path):
-				out.append(path)
+	for raw in runtime_config().get("mission_ids", []):
+		out.append(str(raw))
 	return out
 
 
-static func runtime_kind(era_id: String) -> String:
-	return str(profile_field(era_id, "runtime_kind", "")).strip_edges()
+func default_mission_id() -> String:
+	return str(runtime_config().get("default_mission_id", ""))
 
 
-static func runtime_scene(era_id: String) -> String:
-	return str(profile_field(era_id, "runtime_scene", "")).strip_edges()
+func preload_manifest() -> Dictionary:
+	return _dict(runtime_config().get("preload", {})).duplicate(true)
 
 
-static func copy(era_id: String, key: String, fallback: String = "") -> String:
-	var copy_map := profile_section(era_id, "copy")
-	if copy_map.has(key):
-		return str(copy_map[key])
-	return fallback
+func save_config() -> Dictionary:
+	return _dict(data.get("save", {})).duplicate(true)
 
 
-static func theme_tokens(era_id: String) -> Dictionary:
-	return profile_section(era_id, "theme")
+func loading_title() -> String:
+	return str(copy_value("loading_title", ""))
 
 
-static func theme_color(era_id: String, token: String, fallback: Color = Color.WHITE) -> Color:
-	var tokens := theme_tokens(era_id)
-	if not tokens.has(token):
-		return fallback
-	var parsed: Variant = _parse_color(tokens[token])
-	return parsed as Color if parsed != null else fallback
+func map_title() -> String:
+	return str(map_config().get("region_label", ""))
 
 
-static func _parse_color(raw: Variant) -> Variant:
-	if raw == null:
-		return null
-	if raw is Color:
-		return raw
-	if raw is Array and (raw as Array).size() >= 3:
-		var arr: Array = raw
-		var alpha := float(arr[3]) if arr.size() >= 4 else 1.0
-		return Color(float(arr[0]), float(arr[1]), float(arr[2]), alpha)
-	if raw is String:
-		var text := (raw as String).strip_edges()
-		if text == "":
-			return null
-		if text.begins_with("#") or text.is_valid_html_color():
-			return Color(text)
-	return null
+func resolve_runtime_kind(mission_def: Dictionary = {}, mission_id: String = "", explicit_kind: String = "") -> String:
+	var scenes := mission_runtime_scenes()
+	var explicit := explicit_kind.strip_edges()
+	if not explicit.is_empty():
+		return explicit if scenes.has(explicit) else ""
+	var def_kind := str(mission_def.get("runtime_kind", "")).strip_edges()
+	if not def_kind.is_empty():
+		return def_kind if scenes.has(def_kind) else ""
+	var resolved_id := mission_id.strip_edges()
+	if resolved_id.is_empty():
+		resolved_id = str(mission_def.get("id", "")).strip_edges()
+	var runtime := runtime_config()
+	var overrides := _dict(runtime.get("mission_overrides", {}))
+	if not resolved_id.is_empty() and overrides.has(resolved_id):
+		var override_kind := str(overrides[resolved_id])
+		return override_kind if scenes.has(override_kind) else ""
+	var kind_map := _dict(runtime.get("mission_kind_runtime", {}))
+	var mission_kind := str(mission_def.get("kind", "")).strip_edges()
+	if not mission_kind.is_empty() and kind_map.has(mission_kind):
+		var mapped := str(kind_map[mission_kind])
+		return mapped if scenes.has(mapped) else ""
+	var default_kind := str(runtime.get("kind", ""))
+	return default_kind if scenes.has(default_kind) else ""
+
+
+func runtime_scene_for_kind(kind: String) -> String:
+	var scenes := mission_runtime_scenes()
+	if not scenes.has(kind):
+		return ""
+	return str(scenes[kind])
+
+
+func resolve_runtime_scene(mission_def: Dictionary = {}, mission_id: String = "", explicit_kind: String = "") -> String:
+	var kind := resolve_runtime_kind(mission_def, mission_id, explicit_kind)
+	if kind.is_empty():
+		return ""
+	return runtime_scene_for_kind(kind)

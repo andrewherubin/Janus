@@ -11,10 +11,7 @@
     "ww1_mission_id": "ww1_over_the_top",
     "shared_sector": true,
     "side_selectable": true,
-    "player_sides": [
-      "british_commonwealth",
-      "german_empire"
-    ],
+    "player_sides": ["british_commonwealth", "german_empire"],
     "anchor_side": "british_commonwealth",
     "time_of_day": "dawn",
     "weather": "misty_dawn",
@@ -39,9 +36,7 @@
       "Recover the strongpoint orders",
       "Withdraw to the relief point"
     ],
-    "optional_objective_indices": [
-      5
-    ],
+    "optional_objective_indices": [5],
     "enemy_ids": [
       "german_rifleman",
       "german_rifleman",
@@ -68,11 +63,7 @@
         "british_rifleman"
       ]
     },
-    "order_brief": "Contracted specialist section: cross the crater belt behind the creeping barrage, breach the opposing front trench and take the strongpoint before the counterattack.",
-    "runtime_kind": "trench_mission",
-    "runtime_scene": "res://game/src/ui/trench_mission.tscn",
-    "multiplayer_runtime_kind": "legacy_battlefield",
-    "multiplayer_runtime_scene": "res://game/src/ui/mission.tscn"
+    "order_brief": "Contracted specialist section: cross the crater belt behind the creeping barrage, breach the opposing front trench and take the strongpoint before the counterattack."
   },
   "ww1_stand_to": {
     "id": "ww1_stand_to",
@@ -86,10 +77,7 @@
     "ww1_mission_id": "ww1_stand_to",
     "shared_sector": true,
     "side_selectable": true,
-    "player_sides": [
-      "british_commonwealth",
-      "german_empire"
-    ],
+    "player_sides": ["british_commonwealth", "german_empire"],
     "anchor_side": "british_commonwealth",
     "time_of_day": "dawn",
     "weather": "overcast_dawn",
@@ -110,9 +98,7 @@
       "Report the opposing assembly lanes",
       "Hand over to the relief party"
     ],
-    "optional_objective_indices": [
-      3
-    ],
+    "optional_objective_indices": [3],
     "enemy_ids": [
       "german_bomber",
       "german_rifleman",
@@ -139,10 +125,6 @@
         "british_rifleman"
       ]
     },
-    "order_brief": "Contracted specialist section: stand-to on the forward trench, hold the fire bays and strongpoint against escalating counterattack waves, then hand over to the relief.",
-    "runtime_kind": "trench_mission",
-    "runtime_scene": "res://game/src/ui/trench_mission.tscn",
-    "multiplayer_runtime_kind": "legacy_battlefield",
-    "multiplayer_runtime_scene": "res://game/src/ui/mission.tscn"
+    "order_brief": "Contracted specialist section: stand-to on the forward trench, hold the fire bays and strongpoint against escalating counterattack waves, then hand over to the relief."
   }
 }

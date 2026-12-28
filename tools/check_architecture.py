@@ -40,6 +40,8 @@ REQUIRED_CONTEXT_FILES = [
     "docs/design/WW1_QUALITY_STANDARDS.md",
     "docs/design/WW1_VERTICAL_SLICE.md",
     "docs/design/ww1_standards.json",
+    "docs/design/MULTI_ERA_ARCHITECTURE.md",
+    "docs/design/MULTI_ERA_DROP_IN_GUIDE.md",
     "docs/spikes/README.md",
 ]
 

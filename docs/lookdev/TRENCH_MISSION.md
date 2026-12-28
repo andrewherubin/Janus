@@ -302,7 +302,7 @@ interaction prompt and a briefing/result overlay.
 | File | Role |
 |---|---|
 | `game/src/ui/mission_flow.tscn/.gd` | Generic era-agnostic mission host: data-resolves runtime scene/options, instantiates/configures runtime via `configure_runtime(options)` (contract/era/mission/side/seed/flow mode/briefing), connects `mission_ready`/`mission_ended`, owns pause/resume/abort UI (era copy/theme tokens), maps normalized result through `MissionFlowRules.apply_result` to GameState progression/permadeath/journal/save, hands off to `results.tscn`. |
-| `game/src/rules/era_profile.gd`, `mission_runtime_registry.gd`, `mission_flow_rules.gd` | Data-driven era profile readers (`eras.json` profile), mission runtime/flow registry (`mission_runtimes.json` + mission runtime fields; test catalog override), normalized result/apply-to-state mapping + deterministic seed/runtime options. |
+| `game/src/rules/era_registry.gd`, `era_context.gd`, `mission_runtime_registry.gd`, `mission_flow_rules.gd` | Data-driven era profile registry (`game/data/era_profiles.json`, `EraProfile`/`EraThemeTokens`), cached flow context + test registry override, mission runtime/flow scene resolution through profile runtime maps, normalized `janus-mission-result-v1` result/apply-to-state mapping + deterministic seed/runtime options. |
 | `game/src/ui/trench_mission.tscn/.gd` | Mission scene/controller: async pocket world + player + FX + HUD load sequence, sector rules loop/events, enemy AI/spawning, projectile/hitscan/melee/grenade resolution, interactions/traversal/wires, barrage/probe/wave scheduling, snapshot/restore/host hooks, isolated probe-friendly args; minimal flow hooks (`configure_runtime(options)` maps mission_id/side/seed/flow_mode/briefing; `flow_mode` keeps briefing, skips window reconfigure, suppresses own result panel and Escape/click quit, still emits `mission_ended(result)`). |
 | `game/src/ui/trench_player.gd` | First-person controller: camera stack, FeelRig/FeelAudio reuse, movement/stamina/traversal grounding/collision, timeline input requests, reserve/grenade/byonet handling, recoil/spread/crouch/landing, vitals/death hook, player snapshot. |
 | `game/src/ui/trench_enemy_actor.gd` | Enemy presentation: cached GLB template duplicates, LOD0/1/2 swap, shared AnimationTree locomotion/crouch, weapon in hands, near-only SoldierPoser arm IK overlay, death clip. |
@@ -310,7 +310,7 @@ interaction prompt and a briefing/result overlay.
 | `game/src/ui/trench_mission_hud.gd`, `trench_compass.gd` | Minimal atmospheric HUD, briefing/result overlays, compass strip, vignette. |
 | `game/src/rules/ww1_trench_mission_rules.gd` | Pure rules: side mirroring, arena clamp, weapon profiles, reserve/reload plan, `PlayerVitals`, archetype rosters, wave roles, defense probe schedule, enemy hit chance/damage, player hit damage, mission snapshot build/validate. |
 | `tests/unit/ww1_trench_mission_test.gd` | 9 headless deterministic tests (rules, vitals/no-FF/bleed/revive, enemy math, sector assault/defense both sides, movement/stamina/traversal, weapon ADS/fire/bolt/reload/reserve/events, snapshot, file/scene contract). |
-| `tests/unit/mission_flow_test.gd` (+ `tests/fixtures/synthetic_era_catalog.json`) | 5 tests: era-profile-driven runtime/loading plan/config; victory/failure/death confirmation/bonus/side/mission mapping with persistence; synthetic second-era routing/loading/result/theme/copy/selections without code changes; generic host runtime configuration/pause UI. |
+| `tests/unit/mission_flow_test.gd` (+ shared `game/tests/fixtures/multi_era/synthetic_era_profiles.json`) | 5 tests: era-registry-driven runtime/loading plan/config; victory/failure/death confirmation/bonus/side/mission `janus-mission-result-v1` mapping with persistence; synthetic `test_1918_front` routing/loading/result/theme/copy/selections without code changes; generic host runtime configuration/pause UI. |
 | `lookdev/trench_runtime/mission_flow_probe.gd` | Headless end-to-end probe: native contract -> `mission_flow` -> real trench runtime configured from contract/seed -> real `_finish_mission` -> GameState/Results handoff for German assault victory and British defense line-breach failure. |
 | `lookdev/trench_runtime/mission_smoke_probe.gd` | Headless 4-combo load/movement/stamina/ADS/fire/bolt/reload/reserve/crouch/grenade/audio/snapshot probe with clean teardown. |
 | `lookdev/trench_runtime/mission_gameplay_probe.gd` | Headless full-loop probe: assault both sides, defense victory, defense breach loss, friendly fire/bleed-out death, snapshot replay equality, wire collision/cut, ladder up+enemy ladder descent, real player-shot kill, defenders walkable. |
@@ -321,11 +321,12 @@ Dependencies reused: `WW1PocketWorld`, `WW1TerrainField`, `WW1SectorRules`,
 `WW1MovementRules`, `WW1ActionTimeline`, `CombatBallistics`, `ViewMotionRules`,
 `MovementRules`, `WW1AudioRuntime`, `feel_rig.gd`, `feel_audio.gd`,
 `soldier_poser.gd`, `ww1_animation_library.res`, character/weapon/kit GLBs.
-Normal-flow wiring on `ww1/mission-flow` adds data-driven `eras.json` profile
-fields, `mission_runtimes.json`, mission runtime fields, `EraProfile`/
-`MissionRuntimeRegistry`/`MissionFlowRules`, `mission_flow.tscn/.gd`, updated
-loading/resources, and GameState journal/cause mapping; no new runtime
-dependencies, paid/cloud services or legacy scene gameplay edits were made.
+Normal-flow wiring on `ww1/mission-flow` consumes the shared multi-era
+registry/profile (`game/data/era_profiles.json`, `EraProfile`/`EraRegistry`/
+`EraThemeTokens`/`EraContext`), adds `MissionRuntimeRegistry`/
+`MissionFlowRules`/`mission_flow.tscn/.gd`, updates loading/resources and
+GameState journal/cause mapping; no new runtime dependencies, paid/cloud
+services or legacy scene gameplay edits were made.
 
 ## Verification and evidence
 

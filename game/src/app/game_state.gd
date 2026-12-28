@@ -86,7 +86,7 @@ func default_profile_fallback() -> Dictionary:
 		"profile": {
 			"id": "fallback",
 			"version": SaveServiceScript.SCHEMA_VERSION,
-			"era_pref": EraProfile.default_era_id(),
+			"era_pref": EraContext.default_era_id(),
 			"roster": [],
 			"player_xp": 0,
 			"player_level": 1,
@@ -178,7 +178,7 @@ func ensure_roster() -> void:
 func new_contracts(era: String = "", seed_override: int = -1) -> Array[ContractData]:
 	var resolved_era := era.strip_edges()
 	if resolved_era == "":
-		resolved_era = EraProfile.default_era_id()
+		resolved_era = EraContext.default_era_id()
 	var rng := RandomNumberGenerator.new()
 	if seed_override >= 0:
 		rng.seed = int(seed_override)
@@ -186,7 +186,7 @@ func new_contracts(era: String = "", seed_override: int = -1) -> Array[ContractD
 		rng.randomize()
 	var content := ContentService.new()
 	var mission_ids := content.get_mission_ids_for_era(resolved_era)
-	var sides: Array = EraProfile.player_sides(resolved_era)
+	var sides: Array = EraContext.player_sides(resolved_era)
 	return ContractRules.generate_offering(player_level, rng, resolved_era, -1, mission_ids, sides)
 
 
@@ -219,7 +219,7 @@ func start_mission(contract: ContractData) -> void:
 
 func _objectives_for_contract(contract: ContractData) -> Array[ObjectiveData]:
 	var contract_id := contract.id if contract != null else "contract"
-	var era := contract.era if contract != null else EraProfile.default_era_id()
+	var era := contract.era if contract != null else EraContext.default_era_id()
 	var mission_id := contract.mission_id if contract != null else ""
 	var player_side := contract.player_side if contract != null else ""
 	var content := ContentService.new()
@@ -495,7 +495,7 @@ func _hydrate_from_profile() -> void:
 	recruit_candidates.clear()
 	var p: Dictionary = profile["profile"]
 	if str(p.get("era_pref", "")) == "":
-		p["era_pref"] = EraProfile.default_era_id()
+		p["era_pref"] = EraContext.default_era_id()
 	var roster_data: Variant = p.get("roster", [])
 	if typeof(roster_data) == TYPE_ARRAY:
 		for item in roster_data:
@@ -532,7 +532,7 @@ func _sync_profile() -> void:
 	var p: Dictionary = profile["profile"]
 	p["version"] = SaveServiceScript.SCHEMA_VERSION
 	if str(p.get("era_pref", "")).strip_edges() == "":
-		p["era_pref"] = EraProfile.default_era_id()
+		p["era_pref"] = EraContext.default_era_id()
 	p["roster"] = []
 	for merc in roster:
 		p["roster"].append(merc.to_dict())

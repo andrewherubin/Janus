@@ -256,35 +256,33 @@ func _sync_mission_text() -> void:
 	if _mission_label == null:
 		return
 	var contract := GameState.active_contract
-	var era := EraProfile.default_era_id()
+	var era := EraContext.default_era_id()
 	if contract != null and str(contract.era).strip_edges() != "":
 		era = str(contract.era).strip_edges()
-	var accent := EraProfile.theme_color(era, "accent", UITheme.COLOR_GOLD)
+	var accent := EraContext.theme_color(era, "gold", UITheme.COLOR_GOLD)
 	if _kicker_label != null:
-		_kicker_label.text = "JANUS COMPANY // %s" % EraProfile.copy(era, "loading_kicker", "DEPLOYING")
+		_kicker_label.text = "JANUS COMPANY // %s" % EraContext.copy(era, "loading_kicker", "DEPLOYING")
 	_mission_label.add_theme_color_override("font_color", accent)
 	if contract == null:
-		_mission_label.text = EraProfile.copy(era, "loading_fallback_title", "Deployment")
+		_mission_label.text = EraContext.copy(era, "loading_title", "Deployment")
 		if _meta_label != null:
 			_meta_label.text = ""
 		if _contract_chip != null:
 			UITheme.set_chip_text(_contract_chip, "NO CONTRACT")
 			UITheme.restyle_chip(_contract_chip, UITheme.COLOR_MUTED)
 		if _emblem != null:
-			_emblem.set_emblem_color(EraProfile.theme_color(era, "accent_bright", UITheme.COLOR_BRASS_PALE), 0.88)
+			_emblem.set_emblem_color(EraContext.theme_color(era, "gold_bright", UITheme.COLOR_BRASS_PALE), 0.88)
 		return
 	var mission := _content.get_mission_for_contract(
 		contract.mission_id, contract.id, contract.era, contract.player_side
 	)
-	var fallback_title := EraProfile.copy(
-		era, "loading_fallback_title", str(EraProfile.profile(era).get("name", "Deployment"))
-	)
+	var fallback_title := EraContext.copy(era, "loading_title", "Deployment")
 	var mission_name := str(mission.get("name", fallback_title))
 	_mission_label.text = mission_name
 	if _meta_label != null:
 		var setting := str(mission.get("setting", ""))
 		if setting == "":
-			setting = str(EraProfile.profile(era).get("setting", ""))
+			setting = EraContext.copy(era, "setting", "")
 		_meta_label.text = "%s · %s" % [setting, ContractRules.side_short_label(contract)]
 	if _contract_chip != null:
 		UITheme.set_chip_text(_contract_chip, "%s · %s" % [str(contract.id).to_upper(), str(contract.era).to_upper()])

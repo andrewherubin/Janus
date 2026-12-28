@@ -2,6 +2,17 @@
   "schema": "janus-era-standards-v1",
   "era_id": "ww1",
   "era_label": "WW1 Western Front - 1916 Somme/Ancre sector",
+  "multi_era": {
+    "architecture_doc": "docs/design/MULTI_ERA_ARCHITECTURE.md",
+    "drop_in_guide": "docs/design/MULTI_ERA_DROP_IN_GUIDE.md",
+    "era_profiles_path": "game/data/era_profiles.json",
+    "profiles_schema": "janus-era-profiles-v1",
+    "profile_schema": "janus-era-profile-v1",
+    "default_era": "ww1",
+    "company_persistent_across_eras": true,
+    "hardcoded_era_ids_in_shared_components_allowed": false,
+    "next_save_schema": 4
+  },
   "status": "adopted-standards-implementation-pending",
   "source_spikes": [
     "docs/spikes/WW1_CORE_GAMEPLAY.md",

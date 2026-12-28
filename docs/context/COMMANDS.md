@@ -323,11 +323,10 @@ $env:GODOT_BIN --headless --path . --script res://tests/run_tests.gd -- --filter
 & $env:GODOT_BIN --headless --path . --script res://lookdev/trench_runtime/mission_soak_probe.gd -- --out=<temp>\soak.json --seconds=60
 ```
 
-Normal solo flow resolves its runtime from `game/data/eras.json` profile
-fields, `game/data/missions.json` `runtime_kind`/`runtime_scene` and
-`game/data/mission_runtimes.json`; active multi-player sessions use the
-mission's data-mapped multiplayer runtime (`legacy_battlefield` ->
-`mission.tscn`) until WW1 co-op replication lands. Run `python
+Normal solo flow resolves its runtime from `game/data/era_profiles.json`
+(`EraRegistry` runtime kind/scene map + `flow_scene`) and mission data; active
+multi-player sessions use the profile's `legacy_fallback_scene` (`mission.tscn`)
+until WW1 co-op replication lands. Run `python
 tools/ww1_art/verify_pocket.py` / `verify_terrain.py` and
 `tools/ww1_audio/validate_audio_manifest.py` for the WW1 asset validators used
 by the profile loading plan.

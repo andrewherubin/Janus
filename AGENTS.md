@@ -13,16 +13,27 @@ Read it fully before editing. If instructions conflict, the stricter rule wins.
 6. `docs/context/STATE_OWNERSHIP.md` and `docs/context/CHANGE_MAP.md`
 7. `docs/V1_AUDIT.md` and `docs/V1_BACKLOG.md` - current V1 gap audit and prioritized backlog
 8. `docs/design/NEXT_ERA_CARRYOVER.md`, `docs/design/WW1_QUALITY_STANDARDS.md`,
-   `docs/design/WW1_VERTICAL_SLICE.md`, `docs/design/ww1_standards.json`, and
-   `docs/spikes/` - adopted WW1 next-era standards, carryover ledger, build order
-   and spike evidence
+   `docs/design/WW1_VERTICAL_SLICE.md`, `docs/design/ww1_standards.json`,
+   `docs/design/MULTI_ERA_ARCHITECTURE.md`,
+   `docs/design/MULTI_ERA_DROP_IN_GUIDE.md`, and `docs/spikes/` - adopted WW1
+   next-era standards, multi-era architecture contract, carryover ledger,
+   build order and spike evidence
 
-## Next-Era (WW1) Standards (Binding)
+## Next-Era (WW1 First, Multi-Era Always) Standards (Binding)
 
 The project is pivoting its first era from WW2 to **WW1 Western Front (1916
-Somme/Ancre sector)**. The current shipped WW2 build remains the working
-playtest prototype until WW1 replacements pass the gates; do not describe WW1
-as implemented before code/assets/tests exist. All new-era work must obey:
+Somme/Ancre sector)**. Janus is a contracted specialist company that takes
+contracts in different places and times; WW1 is the **first era, not the only
+era**. Future eras must be data/asset packs sharing the company, UI shell,
+flow, saves/economy, contracts, mission-runtime registry and theme system
+(`docs/design/MULTI_ERA_ARCHITECTURE.md`). Shared components must not hardcode
+era ids, copy, side labels/colors, mission scenes, asset paths or save schema
+assumptions; new eras add a profile in `game/data/era_profiles.json` + era pack
+data/assets/tests and run the drop-in checklist. Synthetic test eras live only
+in test fixtures, never production data. The current shipped WW2 build remains
+the working playtest prototype until WW1 replacements pass the gates; do not
+describe WW1 as implemented before code/assets/tests exist. All new-era work
+must obey:
 
 - **Carryover:** invariants, deterministic rules/parity, host authority, local
   saves, `$0` recurring cost, roster/XP/contract patterns, release/update
@@ -81,31 +92,40 @@ as implemented before code/assets/tests exist. All new-era work must obey:
   binding quality/LOD/carryover standards are committed under `docs/spikes/`
   and `docs/design/`; a WW1 audio foundation and `WW1AudioRuntime` module exist
   and are headless-tested (wired into Feel Lab/trench mission runtime; manual
-  listening QA pending); active WW1 `game/data/` catalogs (era, 10 weapons, 8
-  enemies, shared Ancre/Juniper map/site, two side-selectable missions) plus
-  data-driven era profile (`eras.json`), mission runtime registry
-  (`mission_runtimes.json`) and mission runtime fields, roles/class mapping/
-  identity pools, side-selectable contracts, and save schema v3 hard-reset
-  local profiles are implemented and tested; the compiled 256 m Juniper
-  Trench pocket world (`WW1TerrainField`, `WW1PocketWorld`, look-dev lab) backs
-  the WW1 trench mission runtime (`trench_mission.tscn/.gd` + player/enemy/FX/
-  HUD/compass, `ww1_trench_mission_rules.gd`, `docs/lookdev/TRENCH_MISSION.md`);
-  the generic `mission_flow.tscn/.gd` host + `LoadingRules`/`EraProfile`/
+  listening QA pending); the multi-era architecture contract
+  (`docs/design/MULTI_ERA_ARCHITECTURE.md` + drop-in guide),
+  `game/data/era_profiles.json` (WW1 profile: theme/copy/factions/map/runtime/
+  audio/preload/save metadata), Python/GDScript profile+registry resolvers
+  (`era_profiles.py`, `EraProfile`, `EraRegistry`), `EraThemeTokens` helper and
+  the shared synthetic `test_1918_front` fixture tests are seeded; the normal
+  mission flow/loading/result/side/copy/theme seams now consume them through
+  `EraContext`/`MissionRuntimeRegistry`/`MissionFlowRules`/`LoadingRules`
+  (shared `mission_flow.tscn/.gd` host + normalized `janus-mission-result-v1`
+  mapping, WW1 values all in `era_profiles.json`); active WW1 `game/data/`
+  catalogs (era, 10 weapons, 8 enemies, shared Ancre/Juniper map/site, two
+  side-selectable missions), roles/class mapping/identity pools,
+  side-selectable contracts, and save schema v3 hard-reset local profiles are
+  implemented and tested; the compiled 256 m Juniper Trench pocket world
+  (`WW1TerrainField`, `WW1PocketWorld`, look-dev lab) backs the WW1 trench
+  mission runtime (`trench_mission.tscn/.gd` + player/enemy/FX/HUD/compass,
+  `ww1_trench_mission_rules.gd`, `docs/lookdev/TRENCH_MISSION.md`); the generic
+  `mission_flow.tscn/.gd` host + `LoadingRules`/`EraContext`/`EraRegistry`/
   `MissionRuntimeRegistry`/`MissionFlowRules` wire the normal local solo
   contract flow (Orders -> `start_mission` -> Loading -> configured runtime ->
-  normalized result/progression/permadeath/journal/save -> Results) with
-  WW1 values as the first data-driven era profile; a synthetic second-era
-  fixture test proves the seams need no era-specific flow code. Multi-era UI
-  tokenization/extra-era catalogs/save migration remain deferred to the
-  parallel multi-era stream. Legacy WW2 catalogs/scene (`legacy_ww2_*`,
-  `mission.tscn`) remain only for the existing ENet LAN co-op path, net-smoke
-  and legacy tests/probes; the legacy mission scene is no longer the default
-  solo mission. The active UI is re-themed to WW1 operations-table/trench-map
-  presentation with side-selectable order badges/markers and committed WW1
-  British/German soldier/weapon showroom previews; tests and Forward+
-  1600x900/1920x1080 probes cover the UI. WW1 co-op mission replication,
-  manual interactive/listening QA, external review and Gates 1-5 remain
-  pending.
+  normalized MissionResult/progression/permadeath/journal/save -> Results);
+  a synthetic second-era fixture test proves the seams need no era-specific
+  flow code. Remaining multi-era migration: full UI palette/backdrop/map/
+  StoryCopy/identity/audio/save-v4 company buckets/era selector/static guard
+  and moving flat WW1 data/assets (see `MULTI_ERA_ARCHITECTURE.md`); active
+  top-level catalogs/identity/save v3 remain WW1-scoped until those steps.
+  Legacy WW2 catalogs/scene (`legacy_ww2_*`, `mission.tscn`) remain only for
+  the existing ENet LAN co-op path, net-smoke and legacy tests/probes; the
+  legacy mission scene is no longer the default solo mission. The active UI is
+  re-themed to WW1 operations-table/trench-map presentation with
+  side-selectable order badges/markers and committed WW1 British/German
+  soldier/weapon showroom previews; tests and Forward+ 1600x900/1920x1080
+  probes cover the UI. WW1 co-op mission replication, manual
+  interactive/listening QA, external review and Gates 1-5 remain pending.
 - `game/src/ui/`, `game/src/rules/`, `game/assets/models/`, and
   `project.godot` contain real implemented files. Do not replace real
   `.gd` files with stubs or documentation to simulate implementation.

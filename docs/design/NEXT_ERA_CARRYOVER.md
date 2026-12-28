@@ -1,9 +1,12 @@
 # Next-Era Carryover & WW1 Pivot Ledger
 
-**Status:** Adopted standards (2026-12-27). WW1 implementation has **not started**;
-the shipped playable build remains the WW2-era prototype. This ledger governs
-what the next era inherits, what is retired, and how the project moves without
-losing tested systems or pretending unfinished work is complete.
+**Status:** Adopted standards (2026-12-27); amended for multi-era (2026-12-28).
+WW1 is the **first era, not the only era**: active `game/data/` catalogs,
+contracts, identity, UI re-theme and save schema v3 are implemented for WW1,
+while the playable 3D mission loop remains the temporary legacy WWII scene/world
+until the WW1 trench runtime passes the gates. This ledger governs what all
+future eras inherit, what is retired, and how the project moves without losing
+tested systems or pretending unfinished work is complete.
 
 Machine-readable budgets and gates live in
 [`docs/design/ww1_standards.json`](ww1_standards.json), enforced by
@@ -11,7 +14,30 @@ Machine-readable budgets and gates live in
 Detailed standards are in
 [`docs/design/WW1_QUALITY_STANDARDS.md`](WW1_QUALITY_STANDARDS.md) and the slice
 build order is in
-[`docs/design/WW1_VERTICAL_SLICE.md`](WW1_VERTICAL_SLICE.md).
+[`docs/design/WW1_VERTICAL_SLICE.md`](WW1_VERTICAL_SLICE.md). The multi-era
+company/era-profile/contract/mission-runtime/save/UI contract and file-by-file
+migration plan live in
+[`docs/design/MULTI_ERA_ARCHITECTURE.md`](MULTI_ERA_ARCHITECTURE.md) with the
+drop-in checklist in
+[`docs/design/MULTI_ERA_DROP_IN_GUIDE.md`](MULTI_ERA_DROP_IN_GUIDE.md).
+
+## Multi-Era Amendment (2026-12-28)
+
+Janus is a contracted specialist company that takes contracts across **space
+and time**; future eras (e.g. later 20th-century urban/field theatres, earlier
+periods) must be additive **data/asset packs** sharing one company, Command Post
+UI shell/flow/theme engine, save/economy, contracts, mission-runtime registry
+and audio/asset governance. WW1 remains the first era and its content, palette,
+map/mission data, rules/parity, assets/provenance and trench runtime stay
+WW1-pack-owned. Shared components must not hardcode era ids, copy, side
+labels/colors, mission scenes, asset roots or save-schema assumptions; new eras
+add an entry to `game/data/era_profiles.json` (+ era pack data/assets/tests)
+and run the drop-in checklist. Carryover below applies to every era, not only
+WW1. Seeded foundations (profile registry, Python/GDScript resolvers,
+`EraThemeTokens`, synthetic test-era fixture/tests) are implemented; full
+shared-component migration, save v4 (global company + per-era buckets) and
+era-selector UX are pending and tracked in `CURRENT_STATE.md` and the
+architecture doc migration table.
 
 ## Why this pivot exists
 

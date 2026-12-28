@@ -1,21 +1,22 @@
 extends "res://tests/framework/test_case.gd"
 
-## Mission flow seam tests: era-profile driven runtime/loading routing,
-## normalized result mapping (victory/failure/permadeath/bonus/side/mission),
-## generic mission_flow host configuration/pause, and a synthetic second-era
-## test fixture proving the seams need no era-specific code changes.
+## Mission flow seam tests: era registry/profile-driven runtime/loading routing
+## via game/data/era_profiles.json, normalized MissionResult mapping
+## (victory/failure/permadeath/bonus/side/mission), generic mission_flow host
+## configuration/pause, and the shared synthetic second-era fixture
+## (game/tests/fixtures/multi_era/synthetic_era_profiles.json) proving the
+## shared flow works for a different era without code changes.
 
 const GameStateScript = preload("res://game/src/app/game_state.gd")
 const SaveServiceScript = preload("res://game/src/app/save_service.gd")
 const MissionFlowScript = preload("res://game/src/ui/mission_flow.gd")
-const SYNTH_FIXTURE := "res://tests/fixtures/synthetic_era_catalog.json"
+const SYNTH_FIXTURE := "res://game/tests/fixtures/multi_era/synthetic_era_profiles.json"
 
 var _temp_bases: Array[String] = []
 
 
 func after_each() -> void:
-	EraProfile.clear_catalog_override_for_tests()
-	MissionRuntimeRegistry.clear_catalog_override_for_tests()
+	EraContext.clear_registry_override_for_tests()
 	for base_v in _temp_bases:
 		var base := str(base_v)
 		for suffix_v in ["", ".tmp", ".bak.1"]:
@@ -44,19 +45,22 @@ func _mission_def(mission_id: String, side: String = "") -> Dictionary:
 	return ContentService.new().get_mission_for_contract(mission_id, mission_id, "ww1", side)
 
 
-func _fixture() -> Dictionary:
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(SYNTH_FIXTURE))
-	return parsed as Dictionary if parsed is Dictionary else {}
-
-
-func test_era_profile_drives_ww1_runtime_loading_plan_and_config() -> void:
-	EraProfile.clear_catalog_override_for_tests()
+func test_era_registry_drives_ww1_runtime_loading_plan_and_config() -> void:
+	EraContext.clear_registry_override_for_tests()
+	var registry := EraContext.registry()
+	assert_true(registry.is_valid(), "production era profile registry must validate")
+	assert_eq(EraContext.default_era_id(), "ww1")
+	assert_eq(EraContext.default_side("ww1"), "british_commonwealth")
+	assert_eq(EraContext.player_sides("ww1"), ["british_commonwealth", "german_empire"] as Array[String])
+	assert_eq(EraContext.normalize_side("ww1", "british"), "british_commonwealth")
+	assert_eq(EraContext.normalize_side("ww1", "german"), "german_empire")
+	assert_eq(ContentService.new().active_era_profile().get("era_id", ""), "ww1")
 	var contract := ContractData.new("ww1_over_the_top", "ww1", false, 1.0, "ww1_over_the_top", "german")
 	var config := MissionFlowRules.resolve_contract_config(contract)
-	assert_eq(str(config["era"]), "ww1")
+	assert_eq(str(config["era_id"]), "ww1")
 	assert_eq(str(config["mission_id"]), "ww1_over_the_top")
 	assert_eq(str(config["player_side"]), "german_empire")
-	assert_eq(str(config["runtime_kind"]), "trench_mission")
+	assert_eq(str(config["runtime_kind"]), "trench")
 	assert_eq(str(config["runtime_scene"]), "res://game/src/ui/trench_mission.tscn")
 	assert_eq(str(config["flow_scene"]), "res://game/src/ui/mission_flow.tscn")
 	var again := MissionFlowRules.resolve_contract_config(contract)
@@ -67,17 +71,22 @@ func test_era_profile_drives_ww1_runtime_loading_plan_and_config() -> void:
 	assert_eq(str(other["player_side"]), "british_commonwealth")
 	assert_eq(str(other["mission_id"]), "ww1_stand_to")
 	assert_ne(int(config["seed"]), int(other["seed"]))
-	assert_eq(EraProfile.default_side("ww1"), "british_commonwealth")
-	assert_eq(EraProfile.player_sides("ww1"), ["british_commonwealth", "german_empire"] as Array[String])
-	assert_eq(EraProfile.normalize_side("ww1", "british"), "british_commonwealth")
-	assert_eq(EraProfile.normalize_side("ww1", "german"), "german_empire")
 	var options := MissionFlowRules.runtime_options_for_contract(contract)
 	assert_eq(str(options["mission_id"]), "ww1_over_the_top")
 	assert_eq(str(options["player_side"]), "german_empire")
-	assert_eq(str(options["era"]), "ww1")
+	assert_eq(str(options["era_id"]), "ww1")
+	assert_eq(str(options["runtime_kind"]), "trench")
+	assert_eq(str(options["player_side_short"]), "GERMAN")
+	assert_eq(str(options["theme_id"]), "ww1_operations_table")
+	assert_eq(str(options["era_badge"]), "SOMME 1916")
 	assert_true(bool(options["flow_mode"]))
 	assert_true(bool(options["briefing"]))
 	assert_eq(int(options["seed"]), int(config["seed"]))
+	assert_true((options["contract_descriptor"] as Dictionary).has("map_id"))
+	var loading_plan: Dictionary = options["loading_plan"]
+	assert_eq(str(loading_plan.get("schema", "")), "janus-loading-plan-v1")
+	assert_eq(str(loading_plan.get("title", "")), "Somme Deployment")
+	assert_eq(str(loading_plan.get("handoff_scene", "")), "res://game/src/ui/mission_flow.tscn")
 
 	var paths := LoadingRules.resource_plan_for_contract(contract)
 	assert_has(paths, "res://game/src/ui/mission_flow.tscn")
@@ -104,8 +113,6 @@ func test_result_mapping_victory_objectives_rewards_bonus_and_persistence() -> v
 	state.start_mission(contract)
 	var merc_uuid := str(state.roster[0].merc_uuid)
 	var mission_def := _mission_def("ww1_over_the_top", "german_empire")
-	assert_true(mission_def.has("runtime_kind"))
-	assert_eq(str(mission_def.get("runtime_kind", "")), "trench_mission")
 	var required_count := 0
 	for obj in state.objectives:
 		if not obj.optional:
@@ -119,23 +126,35 @@ func test_result_mapping_victory_objectives_rewards_bonus_and_persistence() -> v
 		"reason": "relief_handover",
 		"elapsed_s": 412.5,
 		"kills": 17,
-		"objective_count": 5,
 		"waves_repelled": 3,
 		"waves_spawned": 3,
 	}
 	var plan := MissionFlowRules.apply_result(state, result, mission_def)
+	assert_eq(str(plan["schema"]), "janus-mission-result-v1")
 	assert_true(bool(plan["victory"]))
-	assert_eq(str(plan["outcome"]), "victory")
+	assert_eq(str(plan["runtime_outcome"]), "victory")
+	assert_eq(str(plan["outcome"]), "completed")
 	assert_eq(str(plan["result"]), "completed")
-	assert_eq(str(plan["cause"]), "relief_handover")
+	assert_eq(str(plan["cause_code"]), "relief_handover")
 	assert_eq(str(plan["mission_id"]), "ww1_over_the_top")
 	assert_eq(str(plan["player_side"]), "german_empire")
-	assert_eq(str(plan["era"]), "ww1")
+	assert_eq(str(plan["era_id"]), "ww1")
+	assert_eq(str(plan["runtime_kind"]), "trench")
 	assert_in_delta(float(plan["bonus_xp_percent"]), 0.0, 0.0001)
 	assert_eq((plan["completed_objectives"] as Array).size(), required_count)
+	assert_eq((plan["objectives"] as Array).size(), state.objectives.size())
 	assert_false(bool(plan["permadeath"]))
 	assert_true(bool(plan["saved"]))
 	assert_eq(int((plan["stats"] as Dictionary).get("kills", 0)), 17)
+	assert_in_delta(float((plan["stats"] as Dictionary).get("duration_s", 0.0)), 412.5, 0.001)
+	assert_eq((plan["casualties"] as Dictionary).get("dead", []), [])
+	assert_true(((plan["casualties"] as Dictionary).get("extracted", []) as Array).has(merc_uuid))
+	var rewards: Dictionary = plan["rewards"]
+	assert_true(bool(rewards.get("applied", false)))
+	assert_true(bool(rewards.get("success", false)))
+	assert_eq(int(rewards.get("xp_per_survivor", 0)), 120)
+	assert_greater(int(rewards.get("total_xp", 0)), 0)
+	assert_true(str((plan["mission_meta"] as Dictionary).get("setting", "")).contains("Juniper"))
 	assert_eq(state.last_result, "completed")
 	assert_eq(state.last_result_cause, "relief_handover")
 	for obj in state.objectives:
@@ -177,6 +196,7 @@ func test_result_mapping_victory_objectives_rewards_bonus_and_persistence() -> v
 	assert_in_delta(float(bonus_plan["bonus_xp_percent"]), 0.25, 0.0001)
 	assert_eq(int(bonus_state.roster[0].xp), 150)
 	assert_eq(int(bonus_state.player_xp), 75)
+	assert_eq(int((bonus_plan["rewards"] as Dictionary).get("xp_per_survivor", 0)), 150)
 	var bonus_summary: Dictionary = bonus_state.last_reward_summary
 	assert_in_delta(float(bonus_summary.get("bonus_xp_percent", 0.0)), 0.25, 0.0001)
 	assert_true(bool(bonus_summary.get("defense_bonus_applied", false)))
@@ -211,13 +231,20 @@ func test_result_mapping_failure_permadeath_causes_and_no_rewards() -> void:
 			"kills": 4,
 		}
 		var plan := MissionFlowRules.apply_result(state, result, mission_def)
+		assert_eq(str(plan["schema"]), "janus-mission-result-v1")
 		assert_false(bool(plan["victory"]))
-		assert_eq(str(plan["outcome"]), "failure")
+		assert_eq(str(plan["runtime_outcome"]), "failure")
 		assert_eq(str(plan["reason"]), reason)
+		assert_eq(str(plan["cause_code"]), reason)
 		assert_eq(str(plan["cause"]), reason)
 		assert_eq(str(plan["dead_merc_uuid"]), starter_uuid)
 		assert_true(bool(plan["permadeath"]))
+		assert_eq(str(plan["outcome"]), "all_dead")
 		assert_eq(str(plan["result"]), "all_dead")
+		assert_eq((plan["completed_objectives"] as Array).size(), 0)
+		assert_true(((plan["casualties"] as Dictionary).get("dead", []) as Array).has(starter_uuid))
+		assert_eq(((plan["casualties"] as Dictionary).get("extracted", []) as Array).size(), 0)
+		assert_false(bool((plan["rewards"] as Dictionary).get("success", true)))
 		assert_eq(state.last_result, "all_dead")
 		assert_eq(state.last_result_cause, reason)
 		assert_eq(state.roster.size(), 0, "fallen active merc must stay dead / leave roster")
@@ -257,9 +284,9 @@ func test_result_mapping_failure_permadeath_causes_and_no_rewards() -> void:
 		{"mission_id": "ww1_stand_to", "side": "british_commonwealth", "victory": false, "reason": "bled_out"},
 		_mission_def("ww1_stand_to", "british_commonwealth")
 	)
-	assert_eq(str(plan_two["result"]), "failed")
+	assert_eq(str(plan_two["outcome"]), "failed")
 	assert_eq(str(plan_two["dead_merc_uuid"]), deployed_uuid)
-	assert_eq(str(plan_two["cause"]), "bled_out")
+	assert_eq(str(plan_two["cause_code"]), "bled_out")
 	assert_eq(two_state.roster.size(), 1)
 	assert_ne(str(two_state.roster[0].merc_uuid), deployed_uuid)
 	assert_eq(int(two_state.player_xp), 0)
@@ -268,60 +295,71 @@ func test_result_mapping_failure_permadeath_causes_and_no_rewards() -> void:
 	# Missing outcome fields normalize from victory/side/mission config.
 	var contract := ContractData.new("ww1_over_the_top", "ww1", false, 1.0, "ww1_over_the_top", "german_empire")
 	var loose := MissionFlowRules.normalize_result({"victory": true}, contract, _mission_def("ww1_over_the_top", "german_empire"))
+	assert_eq(str(loose["schema"]), "janus-mission-result-v1")
 	assert_true(bool(loose["victory"]))
 	assert_eq(str(loose["reason"]), "mission_complete")
 	assert_eq(str(loose["mission_id"]), "ww1_over_the_top")
 	assert_eq(str(loose["player_side"]), "german_empire")
-	assert_eq(str(loose["era"]), "ww1")
+	assert_eq(str(loose["era_id"]), "ww1")
 
 
 func test_synthetic_second_era_routes_loading_results_theme_copy_and_selection() -> void:
-	var fixture := _fixture()
-	EraProfile.set_catalog_override_for_tests(fixture["eras"] as Dictionary)
-	var runtimes_payload := fixture["runtimes"] as Dictionary
-	MissionRuntimeRegistry.set_catalog_override_for_tests({
-		"default_flow_scene": runtimes_payload["default_flow_scene"],
-		"runtimes": runtimes_payload["runtimes"],
-	})
-	var synth_missions: Dictionary = fixture["missions"] as Dictionary
-	var mission_def: Dictionary = synth_missions["synth_sortie"] as Dictionary
-	var contract := ContractData.new("synth_contract", "era_synth", false, 1.0, "synth_sortie", "cobalt_alias")
+	var registry := EraRegistry.from_path(SYNTH_FIXTURE)
+	assert_true(registry.is_valid(), "synthetic era profile must validate")
+	EraContext.set_registry_override_for_tests(registry)
+	var mission_def := {
+		"id": "test_assault_mission",
+		"era": "test_1918_front",
+		"kind": "assault",
+		"setting": "Synthetic test sector, November 1918",
+		"weather": "clear",
+		"defense_bonus_percent": 0.25,
+	}
+	var contract := ContractData.new("test_contract", "test_1918_front", false, 1.0, "test_assault_mission", "north_compact")
 	var config := MissionFlowRules.resolve_contract_config(contract, mission_def)
-	assert_eq(str(config["era"]), "era_synth")
-	assert_eq(str(config["mission_id"]), "synth_sortie")
-	assert_eq(str(config["player_side"]), "cobalt")
-	assert_eq(str(config["runtime_kind"]), "synth_front")
-	assert_eq(str(config["runtime_scene"]), "res://tests/fixtures/synth/synth_runtime.tscn")
-	assert_eq(str(config["flow_scene"]), "res://tests/fixtures/synth/synth_flow.tscn")
+	assert_eq(str(config["era_id"]), "test_1918_front")
+	assert_eq(str(config["mission_id"]), "test_assault_mission")
+	assert_eq(str(config["player_side"]), "north_compact")
+	assert_eq(str(config["runtime_kind"]), "urban_field")
+	assert_eq(str(config["runtime_scene"]), "res://game/tests/fixtures/multi_era/test_urban_runtime.tscn")
+	assert_eq(str(config["flow_scene"]), "res://game/tests/fixtures/multi_era/test_urban_runtime.tscn")
 	var options := MissionFlowRules.runtime_options_for_contract(contract, mission_def)
-	assert_eq(str(options["era"]), "era_synth")
-	assert_eq(str(options["mission_id"]), "synth_sortie")
-	assert_eq(str(options["player_side"]), "cobalt")
+	assert_eq(str(options["era_id"]), "test_1918_front")
+	assert_eq(str(options["mission_id"]), "test_assault_mission")
+	assert_eq(str(options["player_side"]), "north_compact")
+	assert_eq(str(options["player_side_short"]), "NORTH")
+	assert_eq(str(options["theme_id"]), "test_era_cartographic")
+	assert_eq(str(options["era_badge"]), "TEST 1918")
+	assert_eq(str(options["map_id"]), "test_sector_map")
 	assert_true(bool(options["flow_mode"]))
 	assert_greater(int(options["seed"]), 0)
 	assert_eq(int(options["seed"]), int(MissionFlowRules.resolve_contract_config(contract, mission_def)["seed"]))
 
-	assert_eq(LoadingRules.mission_scene_for(contract, mission_def), "res://tests/fixtures/synth/synth_flow.tscn")
-	assert_eq(LoadingRules.runtime_scene_for(contract, mission_def), "res://tests/fixtures/synth/synth_runtime.tscn")
+	assert_eq(LoadingRules.mission_scene_for(contract, mission_def), "res://game/tests/fixtures/multi_era/test_urban_runtime.tscn")
+	assert_eq(LoadingRules.runtime_scene_for(contract, mission_def), "res://game/tests/fixtures/multi_era/test_urban_runtime.tscn")
+	var plan := LoadingRules.loading_plan_for_contract(contract, mission_def)
+	assert_true(bool(plan.get("ok", false)))
+	assert_eq(str(plan.get("title", "")), "Test Deployment")
+	assert_eq(str(plan.get("theme_id", "")), "test_era_cartographic")
 	var paths := LoadingRules.resource_plan_for_contract(contract, mission_def)
-	assert_has(paths, "res://tests/fixtures/synth/synth_flow.tscn")
-	assert_has(paths, "res://tests/fixtures/synth/synth_runtime.tscn")
-	assert_has(paths, "res://tests/fixtures/synth/synth.gdshader")
-	assert_has(paths, "res://tests/fixtures/synth/synth_theme.ogg")
-	assert_has(paths, "res://tests/fixtures/synth/content.json")
-	assert_has(paths, "res://tests/fixtures/synth/runtime_asset.bin")
+	assert_has(paths, "res://game/tests/fixtures/multi_era/test_urban_runtime.tscn")
+	assert_has(paths, "res://game/data/eras/test_1918_front/era_profile.json")
+	assert_has(paths, "res://game/data/eras/test_1918_front/weapons.json")
+	assert_has(paths, "res://game/assets/eras/test_1918_front/audio/bed.ogg")
 	for path in paths:
 		assert_false(str(path).contains("/ww1/"), "synthetic era loading plan must not include WW1 paths: %s" % path)
-	assert_eq(EraProfile.default_side("era_synth"), "cobalt")
-	assert_eq(EraProfile.player_sides("era_synth"), ["cobalt", "amber"] as Array[String])
-	assert_eq(EraProfile.normalize_side("era_synth", "amber_alias"), "amber")
-	assert_eq(ContractRules.side_label_for("cobalt", "era_synth"), "COBALT DIRECTORATE")
-	assert_eq(ContractRules.side_short_label_for("amber", "era_synth"), "AMBER")
-	assert_eq(ContractRules.side_color_for("cobalt", "era_synth"), Color("#3366CC"))
-	assert_eq(ContractRules.side_faction("amber", "era_synth"), "amber")
-	assert_eq(EraProfile.copy("era_synth", "pause_title", "fallback"), "SYNTH PAUSED")
-	assert_eq(EraProfile.copy("era_synth", "loading_fallback_title", "fallback"), "Synth Deployment")
-	assert_eq(EraProfile.theme_color("era_synth", "accent", Color.WHITE), Color("#33CC99"))
+		assert_false(str(path).contains("game/data/missions.json"), "synthetic era loading plan must not include WW1 catalogs")
+	assert_eq(EraContext.default_side("test_1918_front"), "north_compact")
+	assert_eq(EraContext.player_sides("test_1918_front"), ["north_compact", "south_league"] as Array[String])
+	assert_eq(EraContext.normalize_side("test_1918_front", "north"), "north_compact")
+	assert_eq(EraContext.normalize_side("test_1918_front", "south"), "south_league")
+	assert_eq(ContractRules.side_label_for("north_compact", "test_1918_front"), "NORTH COMPACT")
+	assert_eq(ContractRules.side_short_label_for("south_league", "test_1918_front"), "SOUTH")
+	assert_eq(ContractRules.side_color_for("south_league", "test_1918_front"), Color("#D08848"))
+	assert_eq(ContractRules.side_faction("south_league", "test_1918_front"), "south")
+	assert_eq(EraContext.copy("test_1918_front", "loading_title", "fallback"), "Test Deployment")
+	assert_eq(EraContext.theme_color("test_1918_front", "gold", Color.WHITE), Color("#D8B86A"))
+	assert_eq(EraContext.theme_for("test_1918_front").era_badge, "TEST 1918")
 
 	var state = _new_state("synth")
 	state.roster.clear()
@@ -335,25 +373,28 @@ func test_synthetic_second_era_routes_loading_results_theme_copy_and_selection()
 	state.objectives.append(ObjectiveData.new("synth_obj_1", "clear", "Clear the test range"))
 	state.objectives.append(ObjectiveData.new("synth_obj_2", "extract", "Reach extraction"))
 	state.objectives.append(ObjectiveData.new("synth_opt", "recon", "Optional test scan", true))
-	var plan := MissionFlowRules.apply_result(state, {
-		"mission_id": "synth_sortie",
-		"side": "cobalt",
-		"era": "era_synth",
+	var result_plan := MissionFlowRules.apply_result(state, {
+		"mission_id": "test_assault_mission",
+		"side": "north_compact",
+		"era": "test_1918_front",
 		"victory": true,
 		"reason": "relief_handover",
 		"waves_repelled": 2,
 		"waves_spawned": 2,
 	}, mission_def)
-	assert_true(bool(plan["victory"]))
-	assert_eq(str(plan["result"]), "completed")
-	assert_eq(str(plan["mission_id"]), "synth_sortie")
-	assert_eq(str(plan["player_side"]), "cobalt")
-	assert_eq(str(plan["era"]), "era_synth")
-	assert_in_delta(float(plan["bonus_xp_percent"]), 0.25, 0.0001)
-	assert_eq(plan["completed_objectives"], ["synth_obj_1", "synth_obj_2"] as Array[String])
+	assert_eq(str(result_plan["schema"]), "janus-mission-result-v1")
+	assert_true(bool(result_plan["victory"]))
+	assert_eq(str(result_plan["outcome"]), "completed")
+	assert_eq(str(result_plan["mission_id"]), "test_assault_mission")
+	assert_eq(str(result_plan["player_side"]), "north_compact")
+	assert_eq(str(result_plan["era_id"]), "test_1918_front")
+	assert_eq(str(result_plan["contract_id"]), "test_contract")
+	assert_in_delta(float(result_plan["bonus_xp_percent"]), 0.25, 0.0001)
+	assert_eq(result_plan["completed_objectives"], ["synth_obj_1", "synth_obj_2"] as Array[String])
 	assert_false(state.objectives[2].is_completed())
 	assert_eq(int(state.roster[0].xp), 150)
 	assert_eq(int(state.player_xp), 75)
+	assert_eq(str((result_plan["mission_meta"] as Dictionary).get("setting", "")), "Synthetic test sector, November 1918")
 	state.free()
 
 	var fail_state = _new_state("synth_fail")
@@ -363,23 +404,23 @@ func test_synthetic_second_era_routes_loading_results_theme_copy_and_selection()
 	fail_state.objectives.clear()
 	fail_state.objectives.append(ObjectiveData.new("synth_obj_1", "clear", "Clear the test range"))
 	var fail_plan := MissionFlowRules.apply_result(fail_state, {
-		"mission_id": "synth_sortie",
-		"side": "cobalt",
-		"era": "era_synth",
+		"mission_id": "test_assault_mission",
+		"side": "north_compact",
+		"era": "test_1918_front",
 		"victory": false,
 		"reason": "line_breached",
 	}, mission_def)
 	assert_true(bool(fail_plan["permadeath"]))
-	assert_eq(str(fail_plan["cause"]), "line_breached")
-	assert_eq(str(fail_plan["player_side"]), "cobalt")
+	assert_eq(str(fail_plan["cause_code"]), "line_breached")
+	assert_eq(str(fail_plan["player_side"]), "north_compact")
+	assert_eq(str(fail_plan["outcome"]), "all_dead")
 	assert_eq(fail_state.roster.size(), 0)
 	assert_eq(int(fail_state.player_xp), 0)
 	fail_state.free()
 
 
 func test_mission_flow_host_configures_runtime_and_pause_ui_generically() -> void:
-	EraProfile.clear_catalog_override_for_tests()
-	MissionRuntimeRegistry.clear_catalog_override_for_tests()
+	EraContext.clear_registry_override_for_tests()
 	var contract := ContractData.new("ww1_stand_to", "ww1", false, 1.0, "ww1_stand_to", "german_empire")
 	var mission_def := _mission_def("ww1_stand_to", "german_empire")
 	var options := MissionFlowRules.runtime_options_for_contract(contract, mission_def)
@@ -401,7 +442,7 @@ func test_mission_flow_host_configures_runtime_and_pause_ui_generically() -> voi
 	var pause_layer := pause_host.get("_pause_layer") as CanvasLayer
 	assert_is_not_null(pause_layer)
 	assert_false(pause_layer.visible)
-	assert_eq((pause_host.find_child("PauseTitle", true, false) as Label).text, EraProfile.copy("ww1", "pause_title", ""))
+	assert_eq((pause_host.find_child("PauseTitle", true, false) as Label).text, EraContext.copy("ww1", "pause_title", ""))
 	assert_eq((pause_host.find_child("PauseResumeButton", true, false) as Button).text, "RESUME")
 	assert_is_not_null(pause_host.find_child("PauseAbortButton", true, false))
 	assert_true((pause_host.find_child("PauseAbortNote", true, false) as Label).text.contains("no XP or rewards"))

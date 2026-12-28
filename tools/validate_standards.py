@@ -32,6 +32,18 @@ REQUIRED_DOCS: Dict[str, List[str]] = {
         "Look-Dev",
         "Build Order",
     ],
+    "docs/design/MULTI_ERA_ARCHITECTURE.md": [
+        "Company",
+        "Era Profile",
+        "Mission Runtime",
+        "Save",
+        "Migration",
+    ],
+    "docs/design/MULTI_ERA_DROP_IN_GUIDE.md": [
+        "Checklist",
+        "Era Profile",
+        "Synthetic",
+    ],
 }
 REQUIRED_SPIKES = [
     "docs/spikes/WW1_CORE_GAMEPLAY.md",
@@ -47,6 +59,8 @@ REQUIRED_AGENT_LINKS = [
     "docs/design/WW1_QUALITY_STANDARDS.md",
     "docs/design/WW1_VERTICAL_SLICE.md",
     "docs/design/ww1_standards.json",
+    "docs/design/MULTI_ERA_ARCHITECTURE.md",
+    "docs/design/MULTI_ERA_DROP_IN_GUIDE.md",
 ]
 
 
@@ -76,6 +90,60 @@ def validate_standards(repo_root: Path | None = None) -> Dict[str, Any]:
         data.get("status") == "adopted-standards-implementation-pending",
         "standards status must truthfully say implementation pending",
     )
+
+    multi_era = data.get("multi_era", {})
+    expect(isinstance(multi_era, dict) and bool(multi_era), "missing multi_era block")
+    if isinstance(multi_era, dict):
+        expect(
+            multi_era.get("architecture_doc") == "docs/design/MULTI_ERA_ARCHITECTURE.md",
+            "multi_era architecture_doc must point at the canonical multi-era doc",
+        )
+        expect(
+            multi_era.get("drop_in_guide") == "docs/design/MULTI_ERA_DROP_IN_GUIDE.md",
+            "multi_era drop_in_guide must point at the drop-in guide",
+        )
+        expect(
+            multi_era.get("era_profiles_path") == "game/data/era_profiles.json",
+            "multi_era era_profiles_path must point at game/data/era_profiles.json",
+        )
+        expect(
+            multi_era.get("profiles_schema") == "janus-era-profiles-v1",
+            "multi_era profiles_schema must be janus-era-profiles-v1",
+        )
+        expect(
+            multi_era.get("profile_schema") == "janus-era-profile-v1",
+            "multi_era profile_schema must be janus-era-profile-v1",
+        )
+        expect(bool(multi_era.get("default_era")), "multi_era default_era must be set")
+        expect(
+            multi_era.get("company_persistent_across_eras") is True,
+            "multi_era must keep the company persistent across eras",
+        )
+        expect(
+            multi_era.get("hardcoded_era_ids_in_shared_components_allowed") is False,
+            "shared components must not hardcode era ids",
+        )
+        expect(
+            isinstance(multi_era.get("next_save_schema"), int) and multi_era.get("next_save_schema", 0) >= 4,
+            "multi_era next_save_schema must be at least 4",
+        )
+        profiles_path = root / str(multi_era.get("era_profiles_path", ""))
+        if not profiles_path.is_file():
+            errors.append(f"missing multi-era profile registry {multi_era.get('era_profiles_path')}")
+        else:
+            try:
+                profiles = json.loads(profiles_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as exc:
+                errors.append(f"invalid multi-era profile registry: {exc}")
+            else:
+                expect(
+                    profiles.get("schema") == multi_era.get("profiles_schema"),
+                    "era_profiles.json schema does not match multi_era manifest",
+                )
+                expect(
+                    profiles.get("default_era") == multi_era.get("default_era"),
+                    "era_profiles.json default_era does not match multi_era manifest",
+                )
 
     gate0 = data.get("gate0_decisions", {})
     expect(gate0.get("status") == "recorded", "Gate 0 decisions must be recorded")

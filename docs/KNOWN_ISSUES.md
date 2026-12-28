@@ -33,12 +33,14 @@ playable solo and over local ENet LAN, but the following gaps are known.
   performance bar), WW1 mission data has no victory bonus field
   (`bonus_xp_percent` 0; configured bonus fields are supported on victory with
   all waves repelled), manual interactive/listening/2-PC LAN QA, external
-  Gate 1 blind/manual review, full Gate 1-5 sign-off, and full multi-era UI/
-  theme/copy/map/identity/save tokenization + extra-era catalogs (flow/
-  loading/result/side/copy/theme seams are data-driven now and proven by a
-  synthetic second-era fixture test; active top-level catalogs, UI palette/
-  backdrop/Orders-map/StoryCopy, identity previews and save v3 `era_pref`
-  validation remain WW1-specialized for the parallel multi-era stream).
+  Gate 1 blind/manual review, full Gate 1-5 sign-off, and remaining multi-era
+  migration per `docs/design/MULTI_ERA_ARCHITECTURE.md` (flow/loading/result/
+  side/copy/theme seams are wired to the shared `era_profiles.json` registry/
+  `EraRegistry`/`EraThemeTokens`/`EraContext` and proven by the synthetic
+  `test_1918_front` fixture; active top-level catalogs, full UI palette/
+  backdrop/Orders-map/StoryCopy/onboarding tokenization, identity/audio
+  provider, era selector, save v4 company/per-era buckets and extra-era packs
+  remain pending).
 
 ## Missing or incomplete features
 

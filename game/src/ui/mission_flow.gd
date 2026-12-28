@@ -1,7 +1,7 @@
 extends Node3D
 
 ## Generic mission flow host. Resolves the active era/contract/mission runtime
-## from data (era profile + mission runtime fields + mission_runtimes.json),
+## from data (EraRegistry/era_profiles.json runtime maps + mission data),
 ## instantiates the configured runtime scene, passes generic runtime options
 ## before _ready, owns the pause/resume/abort guard, applies the normalized
 ## result to GameState and hands off to the results screen. No era or mission
@@ -50,7 +50,7 @@ func _bootstrap_flow() -> void:
 		GameState.start_mission(_contract)
 	_era = str(_contract.era)
 	if _era.strip_edges() == "":
-		_era = EraProfile.default_era_id()
+		_era = EraContext.default_era_id()
 	var content := ContentService.new()
 	_mission_def = content.get_mission_for_contract(
 		str(_contract.mission_id), str(_contract.id), _era, str(_contract.player_side)
@@ -156,14 +156,14 @@ func _build_pause_ui() -> void:
 	column.name = "PauseContent"
 	column.add_theme_constant_override("separation", 8)
 	_pause_panel.add_child(column)
-	var accent := EraProfile.theme_color(_era, "accent", UITheme.COLOR_GOLD)
+	var accent := EraContext.theme_color(_era, "gold", UITheme.COLOR_GOLD)
 	_pause_title = UITheme.make_label(
-		EraProfile.copy(_era, "pause_title", "PAUSED"), UITheme.FONT_TITLE, accent, true
+		EraContext.copy(_era, "pause_title", "PAUSED"), UITheme.FONT_TITLE, accent, true
 	)
 	_pause_title.name = "PauseTitle"
 	column.add_child(_pause_title)
 	_pause_body = UITheme.make_label(
-		EraProfile.copy(_era, "pause_body", "Deployment paused."),
+		EraContext.copy(_era, "pause_body", "Deployment paused."),
 		UITheme.FONT_SMALL, UITheme.COLOR_TEXT, true
 	)
 	_pause_body.name = "PauseBody"
@@ -178,7 +178,7 @@ func _build_pause_ui() -> void:
 	_abort_btn.pressed.connect(abort_to_command)
 	column.add_child(_abort_btn)
 	_pause_abort_note = UITheme.make_label(
-		EraProfile.copy(_era, "pause_abort_note", "Abort: no XP or rewards."),
+		EraContext.copy(_era, "pause_abort_note", "Abort: no XP or rewards."),
 		UITheme.FONT_MICRO, UITheme.COLOR_MUTED, true
 	)
 	_pause_abort_note.name = "PauseAbortNote"

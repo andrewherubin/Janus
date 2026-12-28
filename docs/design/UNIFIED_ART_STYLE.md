@@ -9,6 +9,20 @@
 > the WW1 trench runtime passes the gates; that legacy world does not meet the
 > binding standards in [`WW1_QUALITY_STANDARDS.md`](WW1_QUALITY_STANDARDS.md) and
 > [`NEXT_ERA_CARRYOVER.md`](NEXT_ERA_CARRYOVER.md).
+>
+> **Multi-era art contract (2026-12-28):** Janus is one grounded,
+> semi-photoreal PBR bar across all eras; eras vary **tokens and content
+> packs**, not the shared interaction/accessibility/visual-quality standard.
+> Each era profile in `game/data/era_profiles.json` declares its theme tokens
+> (palette, fonts, glyphs, backdrop/emblem/map-renderer/audio-bed keys) and
+> copy; the shared shell reads those through `EraThemeTokens`/`EraRegistry`
+> (seeded helper + tests, `docs/design/MULTI_ERA_ARCHITECTURE.md`). The WW1
+> khaki/feldgrau/brass/operations-table palette is recorded in the WW1 profile;
+> `UITheme`/`CommandBackdrop`/`CommandGlyph`/`TacticalMap` hardcoded colors and
+> WW1 map art are not yet migrated and remain WW1-pack-owned until the UI
+> migration table is executed. Future eras add their own palette/backdrop/map
+> renderer/emblem/asset roots under `game/assets/eras/<era_id>/` with CC0/PD
+> provenance; no era's symbols are baked into the shared landscape base.
 
 
 **Status:** Active direction (landscape/environment and character alignment)

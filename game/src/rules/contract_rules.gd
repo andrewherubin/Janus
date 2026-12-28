@@ -7,9 +7,6 @@ const HARD_CONTRACT_CHANCE: float = 0.40
 const MIN_OFFERING_OPTIONS: int = 2
 const MAX_OFFERING_OPTIONS: int = 3
 const MAX_REWARD_BONUS: float = 0.50
-const ACTIVE_ERA: String = "ww1"
-const DEFAULT_PLAYER_SIDE: String = "british_commonwealth"
-const PLAYER_SIDES: Array[String] = ["british_commonwealth", "german_empire"]
 
 
 static func reward_multiplier_for_level(player_level: int) -> float:
@@ -38,9 +35,9 @@ static func side_label(contract: ContractData) -> String:
 static func side_label_for(side: String, era: String = "") -> String:
 	if side == "":
 		return "UNKNOWN"
-	var resolved_era := era if era.strip_edges() != "" else EraProfile.default_era_id()
-	if EraProfile.has_era(resolved_era):
-		return EraProfile.side_label(resolved_era, side)
+	var resolved_era := era if era.strip_edges() != "" else EraContext.default_era_id()
+	if EraContext.has_era(resolved_era):
+		return EraContext.side_label(resolved_era, side).to_upper()
 	return side.replace("_", " ").to_upper()
 
 
@@ -53,16 +50,16 @@ static func side_short_label(contract: ContractData) -> String:
 static func side_short_label_for(side: String, era: String = "") -> String:
 	if side == "":
 		return "UNKNOWN"
-	var resolved_era := era if era.strip_edges() != "" else EraProfile.default_era_id()
-	if EraProfile.has_era(resolved_era):
-		return EraProfile.side_short_label(resolved_era, side)
+	var resolved_era := era if era.strip_edges() != "" else EraContext.default_era_id()
+	if EraContext.has_era(resolved_era):
+		return EraContext.side_short_label(resolved_era, side).to_upper()
 	return side.replace("_", " ").to_upper()
 
 
 static func side_faction(side: String, era: String = "") -> String:
-	var resolved_era := era if era.strip_edges() != "" else EraProfile.default_era_id()
-	if EraProfile.has_era(resolved_era):
-		return EraProfile.side_faction(resolved_era, side)
+	var resolved_era := era if era.strip_edges() != "" else EraContext.default_era_id()
+	if EraContext.has_era(resolved_era):
+		return EraContext.side_faction(resolved_era, side)
 	return side
 
 
@@ -71,9 +68,9 @@ static func side_color(side: String, era: String = "") -> Color:
 
 
 static func side_color_for(side: String, era: String = "") -> Color:
-	var resolved_era := era if era.strip_edges() != "" else EraProfile.default_era_id()
-	if EraProfile.has_era(resolved_era):
-		return EraProfile.side_color(resolved_era, side)
+	var resolved_era := era if era.strip_edges() != "" else EraContext.default_era_id()
+	if EraContext.has_era(resolved_era):
+		return EraContext.side_color(resolved_era, side)
 	return Color(0.55, 0.50, 0.38, 1.0)
 
 
@@ -94,7 +91,7 @@ static func _unique_mission_ids(mission_ids: Array) -> Array[String]:
 
 
 static func _unique_sides(player_sides: Array, era: String = "") -> Array[String]:
-	var allowed := EraProfile.player_sides(era if era != "" else EraProfile.default_era_id())
+	var allowed := EraContext.player_sides(era if era != "" else EraContext.default_era_id())
 	var pool: Array[String] = []
 	if player_sides.is_empty():
 		for side in allowed:
@@ -113,7 +110,7 @@ static func generate_offering(
 ) -> Array[ContractData]:
 	var resolved_era := era.strip_edges()
 	if resolved_era == "":
-		resolved_era = EraProfile.default_era_id()
+		resolved_era = EraContext.default_era_id()
 	var r := rng
 	if r == null:
 		r = RandomNumberGenerator.new()
@@ -131,7 +128,7 @@ static func generate_offering(
 		var swap_id := pool[i]
 		pool[i] = pool[swap_index]
 		pool[swap_index] = swap_id
-	var default_side := EraProfile.default_side(resolved_era)
+	var default_side := EraContext.default_side(resolved_era)
 	var side_pool: Array[String] = _unique_sides(player_sides, resolved_era)
 	if side_pool.is_empty():
 		side_pool = [default_side]

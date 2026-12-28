@@ -2,20 +2,19 @@ class_name LoadingRules
 extends RefCounted
 
 ## Pure helpers for the loading transition: planned resource categories,
-## progress mapping, stage labels and failure copy. All era-specific resource
-## paths and mission runtime scenes come from era profile + mission data, so
-## shared loading code stays era-agnostic.
+## progress mapping, stage labels and failure copy. Resource paths and
+## mission runtime scenes are resolved through EraContext/EraRegistry
+## (game/data/era_profiles.json) and mission data, so shared loading code stays
+## era-agnostic.
 
 const COMMAND_SCENE := "res://game/src/ui/hub.tscn"
 const MIN_DISPLAY_SECONDS := 0.9
 const TIMEOUT_SECONDS := 30.0
-const LOADING_CATEGORIES: Array[String] = ["shaders", "audio", "content", "assets"]
+const LOADING_CATEGORIES: Array[String] = ["shaders", "audio", "content", "scenes"]
 
 
 static func era_for_contract(contract: ContractData) -> String:
-	if contract != null and str(contract.era).strip_edges() != "":
-		return str(contract.era).strip_edges()
-	return EraProfile.default_era_id()
+	return EraContext.era_for_contract(contract)
 
 
 static func mission_definition_for(contract: ContractData, mission_def: Dictionary = {}) -> Dictionary:
@@ -41,35 +40,51 @@ static func runtime_scene_for(contract: ContractData = null, mission_def: Dictio
 	return MissionRuntimeRegistry.runtime_scene_for_contract(contract, resolved_mission)
 
 
-static func content_paths_for_era(era: String) -> Array[String]:
-	return EraProfile.loading_paths_for(era, "content")
-
-
 static func category_paths_for_contract(contract: ContractData, category: String) -> Array[String]:
-	return EraProfile.loading_paths_for(era_for_contract(contract), category)
+	return EraContext.loading_paths(era_for_contract(contract), category)
 
 
 static func content_paths_for(era: String = "") -> Array[String]:
-	var resolved := era if era != "" else EraProfile.default_era_id()
-	return EraProfile.loading_paths_for(resolved, "content")
+	var resolved := era if era != "" else EraContext.default_era_id()
+	return EraContext.loading_paths(resolved, "content")
 
 
 static func resource_plan_for_contract(
 	contract: ContractData = null, mission_def: Dictionary = {}, multiplayer_active: bool = false
 ) -> Array[String]:
 	var paths: Array[String] = []
-	var scene := mission_scene_for(contract, mission_def, multiplayer_active)
+	var resolved_mission := mission_definition_for(contract, mission_def)
+	var scene := mission_scene_for(contract, resolved_mission, multiplayer_active)
 	if scene != "":
 		paths.append(scene)
-	var runtime_scene := runtime_scene_for(contract, mission_def)
+	var runtime_scene := runtime_scene_for(contract, resolved_mission)
 	if runtime_scene != "" and not paths.has(runtime_scene):
 		paths.append(runtime_scene)
+	var plan := EraContext.loading_plan(resolved_mission, contract)
+	if bool(plan.get("ok", false)):
+		for unit_v in (plan.get("units", []) as Array):
+			if typeof(unit_v) != TYPE_DICTIONARY:
+				continue
+			var path := str((unit_v as Dictionary).get("path", "")).strip_edges()
+			if path != "" and not paths.has(path):
+				paths.append(path)
 	var era := era_for_contract(contract)
 	for category in LOADING_CATEGORIES:
-		for path in EraProfile.loading_paths_for(era, category):
+		for path in EraContext.loading_paths(era, category):
 			if not paths.has(path):
 				paths.append(path)
 	return paths
+
+
+static func loading_plan_for_contract(
+	contract: ContractData = null, mission_def: Dictionary = {}, multiplayer_active: bool = false
+) -> Dictionary:
+	var resolved_mission := mission_definition_for(contract, mission_def)
+	var plan := EraContext.loading_plan(resolved_mission, contract)
+	if bool(plan.get("ok", false)):
+		plan["handoff_scene"] = mission_scene_for(contract, resolved_mission, multiplayer_active)
+		plan["runtime_scene"] = runtime_scene_for(contract, resolved_mission)
+	return plan
 
 
 static func overall_progress(effective_done: float, total: float) -> float:
