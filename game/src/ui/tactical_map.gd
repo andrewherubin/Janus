@@ -1,51 +1,24 @@
 class_name TacticalMap
 extends Control
 
-## Custom-drawn stylized Cotentin operations map for contract selection.
-## No external assets: layered sea/land/fields/contours/roads/river, drafting
-## grid, compass rose, scale bar and clickable mission pins drawn in code.
-## Map labels stay sparse; pin labels appear only for hovered/selected pins.
+## Custom-drawn WW1 trench-sector operations map for side-selectable orders.
+## No external assets: opposing front lines, No Man's Land craters and wire,
+## support/communication trenches, sector landmarks, drafting grid, compass,
+## scale bar and side-coloured mission pins drawn in code. Map labels stay
+## sparse; pin labels appear only for hovered/selected pins.
 
 signal pin_hovered(contract_index: int, mission_id: String)
 signal pin_selected(contract_index: int, mission_id: String)
 
 const PIN_HIT_RADIUS := 20.0
 const PIN_RADIUS := 13.0
-const LAND_POINTS: Array = [
-	Vector2(0.30, 0.02), Vector2(0.37, 0.06), Vector2(0.47, 0.09),
-	Vector2(0.56, 0.15), Vector2(0.63, 0.24), Vector2(0.68, 0.36),
-	Vector2(0.72, 0.50), Vector2(0.80, 0.64), Vector2(0.88, 0.78),
-	Vector2(0.92, 0.95), Vector2(0.86, 1.0), Vector2(0.25, 1.0),
-	Vector2(0.18, 0.88), Vector2(0.14, 0.72), Vector2(0.12, 0.58),
-	Vector2(0.16, 0.50), Vector2(0.18, 0.42), Vector2(0.22, 0.31),
-	Vector2(0.22, 0.20), Vector2(0.25, 0.10),
-]
-const RIVER_POINTS: Array = [
-	Vector2(0.27, 0.63), Vector2(0.32, 0.60), Vector2(0.37, 0.62),
-	Vector2(0.43, 0.58), Vector2(0.50, 0.60), Vector2(0.58, 0.57),
-	Vector2(0.66, 0.59), Vector2(0.74, 0.54), Vector2(0.82, 0.50),
-]
-const MARSH_CENTER := Vector2(0.385, 0.625)
-const ROAD_LINKS: Array = [
-	[Vector2(0.52, 0.34), Vector2(0.20, 0.48)],
-	[Vector2(0.52, 0.34), Vector2(0.44, 0.58)],
-	[Vector2(0.44, 0.58), Vector2(0.74, 0.78)],
-	[Vector2(0.52, 0.34), Vector2(0.66, 0.14)],
-	[Vector2(0.44, 0.58), Vector2(0.34, 0.86)],
-	[Vector2(0.20, 0.48), Vector2(0.14, 0.40)],
-]
 const FIELD_PATCHES: Array = [
-	[Vector2(0.28, 0.30), Vector2(0.38, 0.27), Vector2(0.40, 0.36), Vector2(0.30, 0.39)],
-	[Vector2(0.56, 0.28), Vector2(0.64, 0.30), Vector2(0.65, 0.40), Vector2(0.56, 0.38)],
-	[Vector2(0.30, 0.50), Vector2(0.40, 0.48), Vector2(0.42, 0.57), Vector2(0.32, 0.58)],
-	[Vector2(0.62, 0.50), Vector2(0.73, 0.48), Vector2(0.75, 0.57), Vector2(0.64, 0.58)],
-	[Vector2(0.26, 0.72), Vector2(0.38, 0.70), Vector2(0.41, 0.80), Vector2(0.28, 0.82)],
-	[Vector2(0.52, 0.66), Vector2(0.64, 0.64), Vector2(0.67, 0.74), Vector2(0.54, 0.76)],
-	[Vector2(0.70, 0.78), Vector2(0.82, 0.76), Vector2(0.84, 0.86), Vector2(0.72, 0.88)],
-]
-const TOWN_MARKS: Array = [
-	Vector2(0.52, 0.34), Vector2(0.44, 0.58), Vector2(0.74, 0.78),
-	Vector2(0.34, 0.86), Vector2(0.66, 0.14), Vector2(0.20, 0.48),
+	[Vector2(0.05, 0.06), Vector2(0.26, 0.04), Vector2(0.30, 0.20), Vector2(0.08, 0.23)],
+	[Vector2(0.36, 0.05), Vector2(0.62, 0.08), Vector2(0.59, 0.24), Vector2(0.34, 0.20)],
+	[Vector2(0.70, 0.06), Vector2(0.96, 0.05), Vector2(0.94, 0.24), Vector2(0.68, 0.22)],
+	[Vector2(0.06, 0.76), Vector2(0.32, 0.73), Vector2(0.35, 0.94), Vector2(0.08, 0.96)],
+	[Vector2(0.42, 0.78), Vector2(0.68, 0.75), Vector2(0.70, 0.95), Vector2(0.40, 0.96)],
+	[Vector2(0.76, 0.79), Vector2(0.96, 0.77), Vector2(0.95, 0.95), Vector2(0.74, 0.96)],
 ]
 
 var _active_pins: Array[Dictionary] = []
@@ -53,6 +26,16 @@ var _inactive_pins: Array[Dictionary] = []
 var _hovered_index: int = -1
 var _hovered_inactive_id: String = ""
 var _pressed_focus_index: int = 0
+
+
+static func map_label_texts() -> Array[String]:
+	var out: Array[String] = []
+	out.append("BRITISH LINE")
+	out.append("NO MAN'S LAND")
+	out.append("GERMAN LINE")
+	for raw in StrategicMapRules.SECTOR_LANDMARKS:
+		out.append(str((raw as Dictionary).get("short", "")))
+	return out
 
 
 func _ready() -> void:
@@ -116,6 +99,10 @@ func get_active_pins() -> Array[Dictionary]:
 	return _active_pins.duplicate(true)
 
 
+func get_inactive_pins() -> Array[Dictionary]:
+	return _inactive_pins.duplicate(true)
+
+
 func get_hovered_contract_index() -> int:
 	return _hovered_index
 
@@ -139,6 +126,7 @@ func get_pin_positions() -> Array[Dictionary]:
 		out.append({
 			"contract_index": int(pin.get("contract_index", i)),
 			"mission_id": str(pin.get("mission_id", "")),
+			"side": str(pin.get("side", "")),
 			"position": normalized_to_local(float(pin.get("x", 0.5)), float(pin.get("y", 0.5))),
 		})
 	return out
@@ -221,14 +209,15 @@ func _gui_input(event: InputEvent) -> void:
 
 func _draw() -> void:
 	var rect := map_rect()
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.032, 0.042, 0.036, 0.98), true)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.026, 0.038, 0.034, 0.98), true)
 	draw_rect(rect.grow(3.0), Color(0.0, 0.0, 0.0, 0.25), true)
-	draw_rect(rect, Color(0.058, 0.104, 0.124, 1.0), true)
-	_draw_sea_texture(rect)
-	_draw_land(rect)
-	_draw_interior(rect)
+	draw_rect(rect, Color(0.052, 0.082, 0.070, 1.0), true)
+	_draw_fields(rect)
+	_draw_no_mans_land(rect)
+	_draw_sunken_road(rect)
+	_draw_trench_network(rect)
+	_draw_landmarks(rect)
 	_draw_grid(rect)
-	_draw_roads(rect)
 	_draw_labels(rect)
 	_draw_inactive_pins(rect)
 	_draw_active_pins(rect)
@@ -241,104 +230,185 @@ func _to_rect(rect: Rect2, nx: float, ny: float) -> Vector2:
 	return rect.position + Vector2(nx * rect.size.x, ny * rect.size.y)
 
 
-func _draw_sea_texture(rect: Rect2) -> void:
-	# Depth bands from the open sea toward the coast.
-	for i in range(5):
-		var t := float(i) / 5.0
-		draw_rect(
-			Rect2(rect.position.x, rect.position.y + rect.size.y * t, rect.size.x, rect.size.y * 0.20),
-			Color(0.08, 0.15, 0.18, 0.10)
-		)
-	var wave_color := Color(0.42, 0.60, 0.66, 0.13)
-	var y := rect.position.y + 20.0
-	var row := 0
-	while y < rect.end.y - 8.0:
-		var x := rect.position.x + (26.0 if row % 2 == 0 else 54.0)
-		while x < rect.end.x - 20.0:
-			draw_line(Vector2(x, y), Vector2(minf(x + 24.0, rect.end.x - 12.0), y), wave_color, 1.0)
-			x += 82.0
-		y += 32.0
-		row += 1
-
-
-func _land_polygon(rect: Rect2) -> PackedVector2Array:
-	var points := PackedVector2Array()
-	for raw in LAND_POINTS:
+func _polyline_from(rect: Rect2, points: Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for raw in points:
 		var p: Vector2 = raw
-		points.append(_to_rect(rect, p.x, p.y))
-	return points
+		out.append(_to_rect(rect, p.x, p.y))
+	return out
 
 
-func _draw_land(rect: Rect2) -> void:
-	var points := _land_polygon(rect)
-	var shadow := PackedVector2Array()
-	for p in points:
-		shadow.append(p + Vector2(7.0, 9.0))
-	draw_colored_polygon(shadow, Color(0.0, 0.0, 0.0, 0.30))
-	draw_colored_polygon(points, Color(0.205, 0.235, 0.170, 1.0))
-	var closed := PackedVector2Array()
-	closed.append_array(points)
-	closed.append(points[0])
-	draw_polyline(closed, Color(0.32, 0.40, 0.38, 0.28), 11.0, true)
-	draw_polyline(closed, Color(0.84, 0.72, 0.43, 0.86), 2.0, true)
-	# Inner coastal highlight and cliff ticks.
-	draw_polyline(closed, Color(0.56, 0.58, 0.38, 0.24), 4.0, true)
-	for i in range(points.size()):
-		var a: Vector2 = points[i]
-		var b: Vector2 = points[(i + 1) % points.size()]
-		var mid := (a + b) * 0.5
-		var normal := (b - a).orthogonal().normalized()
-		if normal.length() > 0.1:
-			draw_line(mid, mid - normal * 4.0, Color(0.78, 0.68, 0.44, 0.18), 1.0, true)
-
-
-func _draw_interior(rect: Rect2) -> void:
+func _draw_fields(rect: Rect2) -> void:
 	for raw_patch in FIELD_PATCHES:
 		var patch := PackedVector2Array()
 		for raw_point in raw_patch:
 			var p: Vector2 = raw_point
 			patch.append(_to_rect(rect, p.x, p.y))
-		draw_colored_polygon(patch, Color(0.28, 0.32, 0.19, 0.34))
+		draw_colored_polygon(patch, Color(0.20, 0.24, 0.16, 0.30))
 		var outline := PackedVector2Array()
 		outline.append_array(patch)
 		outline.append(patch[0])
-		draw_polyline(outline, Color(0.50, 0.54, 0.34, 0.42), 1.0, true)
-	# Contour/relief arcs across the Cotentin interior.
-	for i in range(9):
-		var c := _to_rect(rect, 0.32 + float(i % 3) * 0.16, 0.24 + float(i / 3) * 0.20)
-		var radius := rect.size.x * (0.045 + float(i % 3) * 0.014)
-		draw_arc(c, radius, 0.35, 2.55, 16, Color(0.54, 0.54, 0.36, 0.36), 1.0, true)
-		draw_arc(c, radius * 1.5, 0.6, 2.3, 18, Color(0.54, 0.54, 0.36, 0.22), 1.0, true)
-	# Marsh wetland hatching.
-	var marsh := _to_rect(rect, MARSH_CENTER.x, MARSH_CENTER.y)
-	draw_set_transform(marsh, 0.0, Vector2(1.0, 0.48))
-	draw_circle(Vector2.ZERO, 26.0, Color(0.11, 0.22, 0.25, 0.82))
-	draw_arc(Vector2.ZERO, 26.0, 0.0, TAU, 24, Color(0.42, 0.60, 0.64, 0.45), 1.2, true)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	for i in range(4):
-		var line_y := marsh.y - 12.0 + float(i) * 8.0
-		draw_line(Vector2(marsh.x - 15.0, line_y), Vector2(marsh.x + 15.0, line_y), Color(0.42, 0.58, 0.60, 0.22), 1.0)
-	var river := PackedVector2Array()
-	for raw in RIVER_POINTS:
-		var p2: Vector2 = raw
-		river.append(_to_rect(rect, p2.x, p2.y))
-	draw_polyline(river, Color(0.18, 0.36, 0.44, 0.95), 3.2, true)
-	draw_polyline(river, Color(0.52, 0.70, 0.74, 0.38), 1.0, true)
-	draw_line(_to_rect(rect, 0.14, 0.56), _to_rect(rect, 0.27, 0.63), Color(0.18, 0.36, 0.44, 0.80), 2.4, true)
-	for raw_town in TOWN_MARKS:
-		var t: Vector2 = raw_town
-		var town := _to_rect(rect, t.x, t.y)
-		draw_circle(town, 4.6, Color(0.0, 0.0, 0.0, 0.28))
-		draw_circle(town, 2.6, Color(0.82, 0.72, 0.46, 0.86))
-		draw_arc(town, 6.2, 0.0, TAU, 14, Color(0.82, 0.72, 0.46, 0.30), 1.0)
-	# Faint landing arrows from the sea.
-	for i in range(3):
-		var start := _to_rect(rect, 0.05, 0.34 + float(i) * 0.15)
-		var end := start + Vector2(rect.size.x * 0.10, rect.size.y * 0.035)
-		var col := Color(0.80, 0.70, 0.44, 0.34)
-		draw_line(start, end, col, 1.4, true)
-		draw_line(end, end + Vector2(-rect.size.x * 0.025, -rect.size.y * 0.006), col, 1.4, true)
-		draw_line(end, end + Vector2(-rect.size.x * 0.022, rect.size.y * 0.016), col, 1.4, true)
+		draw_polyline(outline, Color(0.52, 0.55, 0.36, 0.28), 1.0, true)
+	# Faint relief contours across the sector.
+	for i in range(8):
+		var c := _to_rect(rect, 0.16 + float(i % 4) * 0.22, 0.16 + float(i / 4) * 0.62)
+		var radius := rect.size.x * (0.035 + float(i % 3) * 0.012)
+		draw_arc(c, radius, 0.35, 2.55, 16, Color(0.54, 0.54, 0.36, 0.16), 1.0, true)
+		draw_arc(c, radius * 1.45, 0.6, 2.3, 18, Color(0.54, 0.54, 0.36, 0.10), 1.0, true)
+
+
+func _draw_no_mans_land(rect: Rect2) -> void:
+	var top := StrategicMapRules.NO_MANS_LAND_TOP_Y
+	var bottom := StrategicMapRules.NO_MANS_LAND_BOTTOM_Y
+	var top_y := rect.position.y + rect.size.y * top
+	var bottom_y := rect.position.y + rect.size.y * bottom
+	var band := Rect2(rect.position.x, top_y, rect.size.x, bottom_y - top_y)
+	draw_rect(band, Color(0.18, 0.19, 0.14, 0.58), true)
+	# Mud hatching.
+	var hatch := Color(0.56, 0.48, 0.30, 0.12)
+	var y := top_y + 8.0
+	var row := 0
+	while y < bottom_y - 4.0:
+		var x := rect.position.x + 8.0 + (12.0 if row % 2 == 0 else 0.0)
+		while x < rect.end.x - 10.0:
+			draw_line(Vector2(x, y), Vector2(minf(x + 18.0, rect.end.x - 6.0), y), hatch, 1.0)
+			x += 34.0
+		y += 14.0
+		row += 1
+	# Wire belts: double strand with barbs.
+	for raw_belt in StrategicMapRules.WIRE_BELTS:
+		var belt: Array = raw_belt
+		var a := _to_rect(rect, (belt[0] as Vector2).x, (belt[0] as Vector2).y)
+		var b := _to_rect(rect, (belt[1] as Vector2).x, (belt[1] as Vector2).y)
+		var wire_color := Color(0.72, 0.68, 0.50, 0.46)
+		draw_line(a, b, wire_color, 1.0, true)
+		var segments := maxi(4, int(a.distance_to(b) / 12.0))
+		for i in range(segments + 1):
+			var t := float(i) / float(segments)
+			var p := a.lerp(b, t)
+			draw_line(p + Vector2(-2.5, -2.5), p + Vector2(2.5, 2.5), wire_color, 0.8, true)
+	# Crater field.
+	for raw_crater in StrategicMapRules.CRATER_MARKS:
+		var c: Vector2 = raw_crater
+		var pos := _to_rect(rect, c.x, c.y)
+		var radius := 2.6 + float((int(c.x * 100.0) + int(c.y * 100.0)) % 4)
+		draw_circle(pos, radius, Color(0.07, 0.09, 0.07, 0.58))
+		draw_arc(pos, radius, 0.0, TAU, 12, Color(0.62, 0.56, 0.38, 0.34), 1.0, true)
+
+
+func _draw_sunken_road(rect: Rect2) -> void:
+	var road := _polyline_from(rect, StrategicMapRules.SUNKEN_ROAD)
+	if road.size() < 2:
+		return
+	draw_polyline(road, Color(0.02, 0.03, 0.02, 0.35), 5.0, true)
+	draw_polyline(road, Color(0.55, 0.47, 0.30, 0.60), 2.2, true)
+	draw_polyline(road, Color(0.78, 0.68, 0.44, 0.32), 1.0, true)
+
+
+func _draw_trench_network(rect: Rect2) -> void:
+	var redoubt := ContractRules.side_color_for("german_empire")
+	var khaki := ContractRules.side_color_for("british_commonwealth")
+	# Support lines.
+	for support in [StrategicMapRules.BRITISH_SUPPORT_LINE, StrategicMapRules.GERMAN_SUPPORT_LINE]:
+		var pts := _polyline_from(rect, support as Array)
+		if pts.size() >= 2:
+			_draw_dashed_path(pts, Color(0.61, 0.57, 0.42, 0.46), 2.0, 6.0, 5.0)
+	# Communication trenches.
+	for raw_comm in StrategicMapRules.COMMUNICATION_TRENCHES:
+		var comm := _polyline_from(rect, raw_comm as Array)
+		if comm.size() >= 2:
+			draw_polyline(comm, Color(0.42, 0.40, 0.30, 0.42), 1.5, true)
+	# Front lines with thicker trench trace and parapet ticks.
+	_draw_front_line(rect, StrategicMapRules.BRITISH_FRONT_LINE, khaki, true)
+	_draw_front_line(rect, StrategicMapRules.GERMAN_FRONT_LINE, redoubt, false)
+
+
+func _draw_dashed_path(points: PackedVector2Array, color: Color, width: float, dash: float, gap: float) -> void:
+	for i in range(points.size() - 1):
+		var a := points[i]
+		var b := points[i + 1]
+		var length := a.distance_to(b)
+		var dir := (b - a) / maxf(length, 0.001)
+		var traveled := 0.0
+		while traveled < length:
+			var seg_end := minf(traveled + dash, length)
+			draw_line(a + dir * traveled, a + dir * seg_end, color, width, true)
+			traveled += dash + gap
+
+
+func _draw_front_line(rect: Rect2, points: Array, color: Color, british: bool) -> void:
+	var line := _polyline_from(rect, points)
+	if line.size() < 2:
+		return
+	var shadow := Color(0.0, 0.0, 0.0, 0.45)
+	draw_polyline(line, shadow, 5.0, true)
+	draw_polyline(line, color, 2.6, true)
+	draw_polyline(line, color.lightened(0.30), 0.9, true)
+	# Crenellated fire-bay parapet ticks on the enemy-facing side.
+	for i in range(line.size() - 1):
+		var a := line[i]
+		var b := line[i + 1]
+		var seg := b - a
+		var count := maxi(2, int(seg.length() / 18.0))
+		for j in range(count + 1):
+			var t := float(j) / float(count)
+			var p := a.lerp(b, t)
+			var dir := -1.0 if british else 1.0
+			draw_line(p, p + Vector2(0.0, 5.0 * dir), Color(color.r, color.g, color.b, 0.70), 1.1, true)
+	# Strongpoint / listening post marks along the line.
+	var strong := line[line.size() / 2]
+	draw_arc(strong, 5.0, 0.0, TAU, 14, color.lightened(0.20), 1.2, true)
+	draw_circle(strong, 1.8, color.lightened(0.35))
+
+
+func _draw_landmarks(rect: Rect2) -> void:
+	var font := _font()
+	for raw in StrategicMapRules.SECTOR_LANDMARKS:
+		var landmark: Dictionary = raw
+		var pos := _to_rect(rect, float(landmark.get("x", 0.5)), float(landmark.get("y", 0.5)))
+		var kind := str(landmark.get("kind", ""))
+		var tone := Color(0.76, 0.69, 0.48, 0.85)
+		match kind:
+			"ruin":
+				draw_rect(Rect2(pos.x - 6.0, pos.y - 3.0, 12.0, 7.0), Color(0.12, 0.12, 0.09, 0.72), true)
+				draw_rect(Rect2(pos.x - 5.0, pos.y - 4.0, 4.0, 4.0), tone, true)
+				draw_rect(Rect2(pos.x + 1.0, pos.y - 2.0, 4.5, 5.0), tone.darkened(0.12), true)
+				draw_line(Vector2(pos.x - 7.0, pos.y + 4.0), Vector2(pos.x + 7.0, pos.y + 4.0), tone, 1.2, true)
+			"crater":
+				draw_set_transform(pos, 0.0, Vector2(1.35, 0.72))
+				draw_circle(Vector2.ZERO, 8.0, Color(0.10, 0.22, 0.26, 0.84))
+				draw_arc(Vector2.ZERO, 8.0, 0.0, TAU, 20, Color(0.46, 0.64, 0.68, 0.66), 1.1, true)
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			"pillbox":
+				var hex := PackedVector2Array()
+				for i in range(6):
+					var angle := float(i) * TAU / 6.0 + PI / 6.0
+					hex.append(pos + Vector2(cos(angle), sin(angle)) * 6.2)
+				draw_colored_polygon(hex, Color(0.13, 0.15, 0.14, 0.86))
+				draw_polyline(PackedVector2Array([hex[0], hex[1], hex[2], hex[3], hex[4], hex[5], hex[0]]), Color(0.60, 0.68, 0.63, 0.85), 1.2, true)
+				draw_rect(Rect2(pos.x - 3.2, pos.y - 1.0, 6.4, 1.8), Color(0.02, 0.02, 0.02, 0.90), true)
+			"mill":
+				draw_rect(Rect2(pos.x - 5.0, pos.y - 2.0, 10.0, 6.0), Color(0.29, 0.20, 0.15, 0.80), true)
+				draw_line(Vector2(pos.x + 2.0, pos.y - 2.0), Vector2(pos.x + 2.0, pos.y - 8.0), tone, 2.0, true)
+				draw_line(Vector2(pos.x - 5.0, pos.y - 2.0), Vector2(pos.x + 5.0, pos.y - 5.0), tone, 1.0, true)
+			"aid_post":
+				draw_rect(Rect2(pos.x - 5.0, pos.y - 4.0, 10.0, 8.0), Color(0.20, 0.24, 0.18, 0.90), true)
+				draw_line(Vector2(pos.x, pos.y - 3.0), Vector2(pos.x, pos.y + 3.0), Color(0.85, 0.32, 0.28, 0.95), 1.5, true)
+				draw_line(Vector2(pos.x - 3.0, pos.y), Vector2(pos.x + 3.0, pos.y), Color(0.85, 0.32, 0.28, 0.95), 1.5, true)
+			"orchard":
+				for offset in [Vector2(-4, -2), Vector2(3, -3), Vector2(0, 3), Vector2(5, 2)]:
+					draw_circle(pos + offset, 1.6, Color(0.42, 0.48, 0.30, 0.80))
+			"tree":
+				draw_line(pos + Vector2(0, 4), pos + Vector2(0, -5), Color(0.30, 0.24, 0.16, 0.90), 1.4, true)
+				draw_line(pos + Vector2(0, -3), pos + Vector2(-4, -5), Color(0.30, 0.24, 0.16, 0.90), 1.0, true)
+				draw_line(pos + Vector2(0, -1), pos + Vector2(4, -4), Color(0.30, 0.24, 0.16, 0.90), 1.0, true)
+		var label := str(landmark.get("short", ""))
+		if label != "":
+			var label_pos := pos + Vector2(8.0, -7.0)
+			var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+			if label_pos.x + width > rect.end.x - 6.0:
+				label_pos.x = pos.x - width - 8.0
+			draw_string(font, label_pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.83, 0.77, 0.58, 0.62))
 
 
 func _draw_grid(rect: Rect2) -> void:
@@ -360,24 +430,24 @@ func _draw_grid(rect: Rect2) -> void:
 		draw_string(font, Vector2(rect.position.x + 4.0, y), str(j + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.78, 0.74, 0.56, 0.44))
 
 
-func _draw_roads(rect: Rect2) -> void:
-	for raw in ROAD_LINKS:
-		var a: Vector2 = raw[0]
-		var b: Vector2 = raw[1]
-		var pa := _to_rect(rect, a.x, a.y)
-		var pb := _to_rect(rect, b.x, b.y)
-		var mid := Vector2((pa.x + pb.x) * 0.5 + (pb.y - pa.y) * 0.06, (pa.y + pb.y) * 0.5 - (pb.x - pa.x) * 0.05)
-		var curve := PackedVector2Array([pa, mid, pb])
-		draw_polyline(curve, Color(0.02, 0.03, 0.02, 0.28), 4.0, true)
-		draw_polyline(curve, Color(0.68, 0.58, 0.38, 0.78), 2.0, true)
-		draw_polyline(curve, Color(0.88, 0.78, 0.54, 0.44), 1.0, true)
-
-
 func _draw_labels(rect: Rect2) -> void:
 	var font := _font()
-	draw_string(font, _to_rect(rect, 0.03, 0.14), "ENGLISH CHANNEL", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.55, 0.73, 0.78, 0.56))
-	draw_string(font, _to_rect(rect, 0.34, 0.18), "ANCRE", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.86, 0.80, 0.58, 0.44))
-	draw_string(font, _to_rect(rect, 0.03, 0.38), "UTAH", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.55, 0.73, 0.78, 0.36))
+	var khaki := ContractRules.side_color_for("british_commonwealth")
+	var feldgrau := ContractRules.side_color_for("german_empire")
+	draw_string(font, _to_rect(rect, 0.025, 0.29), "GERMAN LINE", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(feldgrau.r, feldgrau.g, feldgrau.b, 0.82))
+	draw_string(font, _to_rect(rect, 0.025, 0.51), "NO MAN'S LAND", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.78, 0.72, 0.54, 0.52))
+	draw_string(font, _to_rect(rect, 0.025, 0.74), "BRITISH LINE", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(khaki.r, khaki.g, khaki.b, 0.86))
+	draw_string(font, _to_rect(rect, 0.79, 0.965), "ANCRE", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.82, 0.75, 0.54, 0.44))
+
+
+func _pin_color(pin: Dictionary, dim: bool = false) -> Color:
+	var side := str(pin.get("side", ""))
+	var base := ContractRules.side_color_for(side)
+	if side == "":
+		base = Color(0.86, 0.74, 0.42, 1.0)
+	if dim:
+		return Color(base.r, base.g, base.b, 0.42)
+	return base
 
 
 func _draw_inactive_pins(rect: Rect2) -> void:
@@ -386,7 +456,7 @@ func _draw_inactive_pins(rect: Rect2) -> void:
 		var pin: Dictionary = raw
 		var pos := _to_rect(rect, float(pin.get("x", 0.5)), float(pin.get("y", 0.5)))
 		var hovered := str(pin.get("mission_id", "")) == _hovered_inactive_id
-		var color := Color(0.70, 0.66, 0.48, 0.78 if hovered else 0.40)
+		var color := _pin_color(pin, not hovered)
 		var rad := 5.0 if hovered else 4.0
 		draw_circle(pos, rad, Color(0.03, 0.04, 0.035, 0.68))
 		draw_arc(pos, rad + 1.0, 0.0, TAU, 16, color, 1.2)
@@ -412,36 +482,51 @@ func _draw_active_pins(rect: Rect2) -> void:
 		var is_hovered := idx == _hovered_index
 		var has_focus := has_focus() and _pressed_focus_index == idx
 		var radius := PIN_RADIUS + (2.0 if is_hovered else 0.0)
+		var side_color := _pin_color(pin, false)
+		var side := str(pin.get("side", ""))
 		# Drop shadow and beacon glow.
 		draw_circle(pos + Vector2(1.5, 2.5), radius + 1.0, Color(0.0, 0.0, 0.0, 0.40))
 		if is_selected or has_focus:
-			draw_circle(pos, radius + (13.0 if is_selected else 9.0), Color(0.90, 0.78, 0.45, 0.13 if is_selected else 0.10))
-			draw_arc(pos, radius + 8.0, 0.0, TAU, 28, Color(0.98, 0.88, 0.58, 0.96 if is_selected else 0.78), 2.0, true)
-			draw_arc(pos, radius + 13.0, 0.0, TAU, 32, Color(0.90, 0.78, 0.45, 0.35), 1.0, true)
+			draw_circle(pos, radius + (13.0 if is_selected else 9.0), Color(side_color.r, side_color.g, side_color.b, 0.16 if is_selected else 0.10))
+			draw_arc(pos, radius + 8.0, 0.0, TAU, 28, side_color.lightened(0.35), 2.0, true)
+			draw_arc(pos, radius + 13.0, 0.0, TAU, 32, Color(side_color.r, side_color.g, side_color.b, 0.42), 1.0, true)
 			if is_selected:
 				for i in range(4):
 					var a := float(i) * PI * 0.5 + PI * 0.25
 					var p1 := pos + Vector2(cos(a), sin(a)) * (radius + 16.0)
 					var p2 := pos + Vector2(cos(a), sin(a)) * (radius + 22.0)
-					draw_line(p1, p2, Color(0.92, 0.80, 0.46, 0.62), 1.2, true)
-		var core := Color(0.88, 0.75, 0.40, 1.0) if is_selected else (Color(0.74, 0.62, 0.33, 1.0) if is_hovered else Color(0.14, 0.16, 0.12, 0.98))
-		draw_circle(pos, radius, core)
-		draw_arc(pos, radius, 0.0, TAU, 24, Color(0.98, 0.88, 0.58, 1.0), 1.8 if is_selected else 1.3, true)
+					draw_line(p1, p2, Color(side_color.r, side_color.g, side_color.b, 0.68), 1.2, true)
+		var core := side_color.lightened(0.12) if is_selected else (side_color if is_hovered else Color(0.10, 0.12, 0.10, 0.98))
+		if side == "german_empire":
+			var diamond := PackedVector2Array([
+				pos + Vector2(0.0, -radius),
+				pos + Vector2(radius, 0.0),
+				pos + Vector2(0.0, radius),
+				pos + Vector2(-radius, 0.0),
+			])
+			draw_colored_polygon(diamond, core)
+			draw_polyline(PackedVector2Array([diamond[0], diamond[1], diamond[2], diamond[3], diamond[0]]), side_color.lightened(0.35), 1.6, true)
+		else:
+			draw_circle(pos, radius, core)
+			draw_arc(pos, radius, 0.0, TAU, 24, side_color.lightened(0.35), 1.6, true)
 		var num_text := str(int(pin.get("contract_index", idx)) + 1)
 		var num_color := Color(0.10, 0.09, 0.05, 1.0) if is_selected else Color(0.96, 0.90, 0.72, 1.0)
 		var num_size := font.get_string_size(num_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
 		draw_string(font, pos - Vector2(num_size.x * 0.5, -4.0), num_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, num_color)
 		if is_selected or is_hovered:
 			var label := str(pin.get("short", pin.get("label", "")))
+			var side_label := str(pin.get("side_label", ""))
+			if side_label != "" and side_label != "UNKNOWN":
+				label = "%s · %s" % [side_label, label]
 			if label != "":
 				var label_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10)
 				var label_pos := pos + Vector2(radius + 10.0, 4.0)
 				if label_pos.x + label_size.x > rect.end.x - 8.0:
 					label_pos.x = pos.x - radius - 10.0 - label_size.x
 				var pill := Rect2(label_pos - Vector2(5.0, 10.0), Vector2(label_size.x + 10.0, 15.0))
-				draw_rect(pill, Color(0.045, 0.055, 0.046, 0.86), true)
-				draw_rect(pill, Color(0.86, 0.73, 0.38, 0.70), false, 1.0)
-				draw_string(font, label_pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.98, 0.88, 0.58, 1.0))
+				draw_rect(pill, Color(0.045, 0.055, 0.046, 0.90), true)
+				draw_rect(pill, side_color, false, 1.0)
+				draw_string(font, label_pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, side_color.lightened(0.45))
 
 
 func _draw_compass(rect: Rect2) -> void:
@@ -475,7 +560,7 @@ func _draw_scale_bar(rect: Rect2) -> void:
 		draw_line(Vector2(tick_x, origin.y - 4.0), Vector2(tick_x, origin.y + 4.0), color, 1.2, true)
 	var font := _font()
 	draw_string(font, origin + Vector2(0.0, -7.0), "0", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, color)
-	draw_string(font, origin + Vector2(42.0, -7.0), "10 km", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, color)
+	draw_string(font, origin + Vector2(32.0, -7.0), "100 m", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, color)
 
 
 func _draw_frame(rect: Rect2) -> void:

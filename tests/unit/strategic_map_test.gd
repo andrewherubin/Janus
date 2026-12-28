@@ -23,7 +23,15 @@ func test_strategic_map_rules_cover_both_ww1_missions() -> void:
 		assert_true(float(pin.get("y", -1.0)) >= 0.0 and float(pin.get("y", 2.0)) <= 1.0)
 		assert_false(str(pin.get("label", "")).is_empty())
 		assert_false(str(pin.get("short", "")).is_empty())
-	assert_eq(StrategicMapRules.pin_position("ww1_over_the_top"), Vector2(0.44, 0.36))
+	assert_eq(StrategicMapRules.pin_position("ww1_over_the_top"), Vector2(0.58, 0.30))
+	var german_attack := StrategicMapRules.pin_for_mission("ww1_over_the_top", content.get_mission("ww1_over_the_top", "german_empire"), "german_empire")
+	assert_eq(Vector2(float(german_attack.get("x", 0.0)), float(german_attack.get("y", 0.0))), Vector2(0.42, 0.70))
+	assert_eq(str(german_attack.get("side_label", "")), "GERMAN")
+	assert_eq(german_attack.get("side_color"), ContractRules.side_color_for("german_empire"))
+	var british_hold := StrategicMapRules.pin_for_mission("ww1_stand_to", content.get_mission("ww1_stand_to"), "british_commonwealth")
+	assert_eq(str(british_hold.get("side_label", "")), "BRITISH")
+	assert_eq(british_hold.get("side_color"), ContractRules.side_color_for("british_commonwealth"))
+	assert_ne(british_hold.get("side_color"), german_attack.get("side_color"))
 	var fallback := StrategicMapRules.pin_for_mission("unknown_mission", {"setting": "Unknown Front"})
 	assert_eq(str(fallback.get("label", "")), "Unknown Front")
 	assert_in_delta(float(fallback.get("x", 0.0)), 0.5, 0.001)
@@ -43,6 +51,46 @@ func test_strategic_map_rules_cover_both_ww1_missions() -> void:
 	var landmarks := StrategicMapRules.landmark_entries(content.load_missions())
 	assert_eq(landmarks.size(), 2)
 	assert_false(StrategicMapRules.landmark_entries({}).is_empty())
+
+
+func test_trench_sector_map_landmarks_front_lines_and_labels() -> void:
+	assert_eq(StrategicMapRules.MAP_ID, "ancre_trois_tilleuls")
+	assert_eq(StrategicMapRules.POCKET_ID, "juniper_pocket")
+	assert_true(StrategicMapRules.sector_label().contains("JUNIPER"))
+	var lines := StrategicMapRules.front_lines()
+	for key in ["british_front", "german_front", "british_support", "german_support", "communication_trenches", "wire_belts", "sunken_road", "craters"]:
+		assert_has(lines, key)
+		assert_greater((lines[key] as Array).size(), 1, "front-line data missing %s" % key)
+	var british_front: Array = lines["british_front"]
+	var german_front: Array = lines["german_front"]
+	for point in british_front:
+		assert_greater((point as Vector2).y, 0.6, "British line should sit south of No Man's Land")
+	for point in german_front:
+		assert_less((point as Vector2).y, 0.4, "German line should sit north of No Man's Land")
+	assert_greater(StrategicMapRules.NO_MANS_LAND_BOTTOM_Y, StrategicMapRules.NO_MANS_LAND_TOP_Y)
+	var landmarks := StrategicMapRules.sector_landmarks()
+	assert_greater_equal(landmarks.size(), 5)
+	var ids: Array[String] = []
+	var labels := ""
+	for landmark in landmarks:
+		ids.append(str(landmark.get("id", "")))
+		labels += " " + str(landmark.get("label", "")) + " " + str(landmark.get("short", ""))
+		assert_true(float(landmark.get("x", -1.0)) >= 0.0 and float(landmark.get("x", 2.0)) <= 1.0)
+		assert_true(float(landmark.get("y", -1.0)) >= 0.0 and float(landmark.get("y", 2.0)) <= 1.0)
+	for required_id in [
+		"ferme_des_trois_tilleuls", "flooded_crater_basin", "juniper_pillbox",
+		"ruined_mill_ancre", "aid_post_dugout",
+	]:
+		assert_has(ids, required_id)
+	for needle in ["Trois Tilleuls", "Crater Basin", "Strongpoint Pillbox", "Mill", "Aid Post"]:
+		assert_true(labels.contains(needle), "landmark label missing %s" % needle)
+	var map_labels := TacticalMap.map_label_texts()
+	assert_has(map_labels, "BRITISH LINE")
+	assert_has(map_labels, "NO MAN'S LAND")
+	assert_has(map_labels, "GERMAN LINE")
+	for banned in ["COTENTIN", "ENGLISH CHANNEL", "UTAH", "NORMANDY", "SAINTE"]:
+		for raw in map_labels:
+			assert_false(str(raw).to_upper().contains(banned), "trench map label should not contain %s" % banned)
 
 
 func test_contract_reveal_labels_hide_risk_reward_and_side_until_revealed() -> void:
@@ -67,12 +115,16 @@ func test_contract_reveal_labels_hide_risk_reward_and_side_until_revealed() -> v
 func test_tactical_map_pins_hover_keyboard_and_click_selection() -> void:
 	var content := ContentService.new()
 	var active: Array[Dictionary] = []
+	var sides := ["british_commonwealth", "german_empire"]
+	var mission_index := 0
 	for mission_id in ["ww1_over_the_top", "ww1_stand_to"]:
-		var entry := StrategicMapRules.pin_for_mission(mission_id, content.get_mission(mission_id))
+		var side: String = sides[mission_index]
+		var entry := StrategicMapRules.pin_for_mission(mission_id, content.get_mission(mission_id, side), side)
 		entry["contract_index"] = active.size()
 		entry["mission_id"] = mission_id
 		entry["selected"] = active.is_empty()
 		active.append(entry)
+		mission_index += 1
 	var inactive: Array[Dictionary] = [StrategicMapRules.pin_for_mission("ww1_stand_to", content.get_mission("ww1_stand_to"))]
 	_map = TacticalMap.new()
 	_map.name = "TestMap"
@@ -82,6 +134,13 @@ func test_tactical_map_pins_hover_keyboard_and_click_selection() -> void:
 	assert_eq(_map.get_active_pin_count(), 2)
 	var positions := _map.get_pin_positions()
 	assert_eq(positions.size(), 2)
+	assert_eq(str(positions[0].get("side", "")), "british_commonwealth")
+	assert_eq(str(positions[1].get("side", "")), "german_empire")
+	assert_eq(str(_map.get_active_pins()[0].get("side_label", "")), "BRITISH")
+	var side_colors: Array = []
+	for pin in _map.get_active_pins():
+		side_colors.append(pin.get("side_color"))
+	assert_ne(side_colors[0], side_colors[1], "British and German pins should use distinct side colours")
 	var selected_events: Array = []
 	var hover_events: Array = []
 	_map.pin_selected.connect(func(index: int, mission_id: String) -> void:

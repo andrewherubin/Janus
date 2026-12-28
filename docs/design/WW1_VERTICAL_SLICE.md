@@ -1,13 +1,17 @@
 # WW1 Vertical Slice & Build Order
 
-**Status:** Adopted slice definition (2026-12-27). Active WW1 content,
-contracts, identity and save v3 are implemented on `main` (#176) and the
-compiled 256 m Juniper Trench pocket world look-dev lab is merged (2026-12-28,
-look-dev/pocket evidence only, see `docs/lookdev/POCKET_WORLD.md`). The
-trench mission scene/world runtime, UI re-theme, character/weapon runtime
-integration and Gates 1-5 remain pending; the legacy WW2 mission scene remains
-the playable fallback until the WW1 runtime lands. Governed by
-[`docs/design/ww1_standards.json`](ww1_standards.json),
+**Status:** Adopted slice definition (2026-12-27); **in progress (2026-12-28)**.
+Gate 0 decisions recorded; Gate 1 look-dev assets/labs, pure rules/parity,
+stand-alone audio runtime/animation library, perf tooling, active WW1 catalogs,
+side-selectable contracts, identity and save v3 hard reset, the active WW1 UI
+re-theme (operations-table/trench map, side badges/markers, WW1 soldier/weapon
+previews) and the compiled 256 m Juniper Trench pocket world look-dev lab
+(`docs/lookdev/POCKET_WORLD.md`) are implemented and tested. External Gate 1
+blind/manual review and full Gate 1 sign-off remain pending; the playable 3D
+mission loop still launches the temporary legacy WWII mission scene/world, and
+the WW1 trench mission runtime (wiring the pocket world into mission/UI/era
+runtime), runtime character/weapon/audio integration and Gates 2-5 remain
+pending. Governed by [`docs/design/ww1_standards.json`](ww1_standards.json),
 [`WW1_QUALITY_STANDARDS.md`](WW1_QUALITY_STANDARDS.md) and
 [`NEXT_ERA_CARRYOVER.md`](NEXT_ERA_CARRYOVER.md).
 
@@ -180,9 +184,9 @@ once gates pass.
 | 4 | Render/streaming foundation: kill legacy transparent ground patches/terrain shader; opaque baked-splat chunked terrain; shared materials/atlases; chunk MultiMesh/merged kits; async streaming; 2048 shadows; quality tiers; `perf_probe` + F3 overlay + structural tests | Station sweep within 1080p High budgets | 12-20 days |
 | 5 | Character/weapon production for slice: British+German kits (LOD0-3/shadow/impostor, code-one skeleton + fingers), FP arms; SMLE, G98, Webley, Luger, Lewis, MG08/15, Mills, Stielhandgranate, bayonet, club; provenance manifests | **Gate 2** hero benchmarks locked | Art ~8-15 weeks total (two artists faster) |
 | 6 | Trench kit + Juniper pocket build: ~30-35 modular pieces, craters, wire gaps, dugouts, ruins/landmarks, terrain paint, lighting/weather presets, collision/cover/nav data; 256 m playable pocket on 1024 m sector | Playable pocket meets art/perf review | 5-10 days + art |
-| 7 | WW1 rules/content pivot: delete retired WW2 data/assets/code from working tree (git history/release only, no in-repo archive), add `ww1` eras/weapons/enemies/roles/identity/origins/copy, fresh v3 save schema with hard-reset local profiles, side-selectable contracts/orders, Python/GDScript parity + tests | All existing tests migrated green | 5-8 days |
+| 7 | WW1 rules/content pivot (**active catalog/contract/identity/save-v3 and UI re-theme done 2026-12-28; legacy `legacy_ww2_*` catalogs/assets retained only for the legacy mission scene**): `ww1` eras/weapons/enemies/roles/identity/origins/orders, fresh v3 save schema with hard-reset local profiles, side-selectable contracts/orders, trench-sector map/UI previews, Python/GDScript parity + tests | All existing tests green; delete legacy catalogs/assets with legacy scene | 5-8 days |
 | 8 | Trench sector/mission runtime: pure sector phase/barrage/wire/wave/relief rules (Python+GDScript parity), lean `trench_mission.gd` reusing combat/player/enemy/net helpers, 2 missions parameterized by side, host-authoritative snapshots + protocol v3, ENet smoke for both sides | Both missions playable solo + co-op from British or German contract; smoke green | 8-12 days |
-| 9 | UI/orders/copy/audio content: WW1 trench map/orders/kit/copy/loading/onboarding/results, minimal atmospheric UI; CC0 audio catalog bus graph/3D occlusion/zones/surfaces, layered weapons/ambience/UI foley; source/licence manifest | UI flow passes; P0 audio integrated | UI 3-4 days; audio 3-5 weeks |
+| 9 | UI/orders/copy/audio content: **WW1 trench map/orders/kit/copy/loading/onboarding/results/preview UI re-theme done 2026-12-28** (minimal atmospheric operations-table UI; Forward+ 1600x900/1920x1080 probes reviewed; manual accessibility QA pending); CC0 audio catalog/bus graph/runtime module exists standalone - layered weapons/ambience/UI foley still to wire into gameplay with source/licence manifest | UI flow + budgets pass; P0 audio integrated | UI 3-4 days; audio 3-5 weeks |
 | 10 | Slice lock, performance soak, manual QA, docs/site/release: 5-minute live barrage/combat soak at fixed stations (gas deferred), full regression suites/smokes, audio listening + 2-PC LAN + clean install/update + visual/accessibility QA; update CURRENT_STATE/CHANGE_MAP/KNOWN_ISSUES | **Gate 4/5** | 4-8 days |
 
 ### Effort & cost summary

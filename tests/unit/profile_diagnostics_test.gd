@@ -394,3 +394,32 @@ func test_profile_screen_confirm_actions_export_and_layout_fit() -> void:
 	assert_less_equal(min_size.x, SAFE_WIDTH, "ProfileRoot min width %.1f exceeds safe width" % min_size.x)
 	assert_less_equal(min_size.y, SAFE_HEIGHT, "ProfileRoot min height %.1f exceeds safe height" % min_size.y)
 	screen.free()
+
+
+func test_profile_screen_reports_hard_reset_v3_warning() -> void:
+	var v2 := {
+		"version": 2,
+		"profile": {"id": "old", "version": 2, "era_pref": "wwii", "roster": [], "player_xp": 90, "player_level": 2},
+		"deployment_journal": {"entries": []},
+		"settings": {"mouse_sensitivity": 1.4},
+	}
+	var legacy := FileAccess.open(UI_SAVE_PATH, FileAccess.WRITE)
+	assert_is_not_null(legacy)
+	legacy.store_string(JSON.stringify(v2))
+	legacy.close()
+	var loaded: Dictionary = GameState.save_service.load_profile()
+	assert_eq(int(loaded.get("version", 0)), 3)
+	assert_eq(str(GameState.save_service.last_load_status.get("source", "")), "hard_reset_v2")
+	GameState.profile = loaded
+	GameState.roster.clear()
+	var screen: Control = (load("res://game/src/ui/profile.tscn") as PackedScene).instantiate() as Control
+	screen.call("_ready")
+	var status = screen.find_child("SaveStatusLabel", true, false) as Label
+	assert_is_not_null(status)
+	assert_true(status.text.contains("hard-reset"), "profile should surface the v2 hard-reset notice")
+	assert_true(status.text.contains("WW1"))
+	assert_true(status.text.contains("v3"))
+	var local_note = screen.find_child("ProfileLocalNote", true, false) as Label
+	assert_is_not_null(local_note)
+	assert_true(local_note.text.contains("SAVE V3"))
+	screen.free()

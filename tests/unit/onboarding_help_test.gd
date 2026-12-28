@@ -125,7 +125,7 @@ func test_story_copy_catalog_covers_onboarding_and_company_identity() -> void:
 	for needle in [
 		"wasd", "mouse", "rmb", "reticle", "press r", "hold e", "space", "crouch",
 		"sprint", "revive", "permadeath", "extract", "counterattack", "defend",
-		"ancre", "interdimensional",
+		"ancre", "specialist", "contracted",
 	]:
 		assert_true(lower.contains(needle), "onboarding copy should teach '%s'" % needle)
 	assert_has(StoryCopy.ONBOARDING_STEPS[0]["keys"], "JANUS COMPANY")
@@ -133,12 +133,13 @@ func test_story_copy_catalog_covers_onboarding_and_company_identity() -> void:
 	assert_true(StoryCopy.BOOT_DESCRIPTION.contains("eras"))
 	assert_true(StoryCopy.BOOT_DESCRIPTION.contains("Ancre"))
 	assert_true(StoryCopy.HUB_EYEBROW.contains("Janus Company"))
-	assert_true(StoryCopy.HUB_SUBTITLE.contains("own eras"))
+	assert_true(StoryCopy.HUB_SUBTITLE.contains("Ancre"))
+	assert_true(StoryCopy.HUB_SUBTITLE.contains("specialists"))
 	assert_true(StoryCopy.ARMORY_EYEBROW.contains("Janus Company"))
 	assert_true(StoryCopy.LOBBY_EYEBROW.contains("Janus Company"))
 	assert_true(StoryCopy.RESULTS_KICKER.contains("JANUS COMPANY"))
 	assert_true(StoryCopy.briefing_company_note().contains("Janus Company"))
-	assert_true(StoryCopy.briefing_company_note().contains("eras"))
+	assert_true(StoryCopy.briefing_company_note().contains("specialists"))
 	assert_true(StoryCopy.briefing_tip().contains("garrison"))
 	assert_true(StoryCopy.briefing_tip().contains("extract"))
 	assert_eq(StoryCopy.outcome_title("completed"), "MISSION COMPLETE")
@@ -165,7 +166,10 @@ func test_story_copy_avoids_forbidden_design_or_sci_fi_terms() -> void:
 		var explanation := StoryCopy.outcome_explanation(result)
 		joined += " " + str(explanation.get("cause", "")) + " " + str(explanation.get("consequence", ""))
 	var lower := joined.to_lower()
-	for forbidden in ["cyborg", "cyberpunk", "sci-fi", "science fiction", "space marine", "lorem", "placeholder", "todo", "not implemented"]:
+	for forbidden in [
+		"cyborg", "cyberpunk", "sci-fi", "science fiction", "space marine", "lorem",
+		"placeholder", "todo", "not implemented", "ww2", "wwii", "normandy", "cotentin", "1944",
+	]:
 		assert_false(lower.contains(forbidden), "copy should not contain '%s'" % forbidden)
 	var controls := StoryCopy.controls_compact_line()
 	for needle in ["WASD move", "Space jump", "Shift sprint", "Ctrl/C crouch", "Mouse look", "LMB shoot", "RMB aim", "R reload", "Hold E interact", "Esc pause/menu"]:
@@ -204,7 +208,7 @@ func test_outcome_explanations_explain_cause_and_consequence() -> void:
 	assert_true(StoryCopy.mercenary_loss_line([], 2).contains("2"))
 	assert_true(StoryCopy.mercenary_loss_line([], 0, "all_dead").contains("entire roster"))
 	assert_eq(StoryCopy.mercenary_loss_line([], 0), "Mercenaries lost this deployment: none.")
-	assert_true(StoryCopy.results_next_step("completed", false).contains("deploy another contract"))
+	assert_true(StoryCopy.results_next_step("completed", false).contains("take another order"))
 	assert_true(StoryCopy.results_next_step("failed", true).contains("recruit"))
 
 

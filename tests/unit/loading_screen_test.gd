@@ -53,7 +53,7 @@ func test_loading_rules_progress_helpers_stage_labels_and_messages() -> void:
 	assert_eq(LoadingRules.percent(0.0), 0)
 	assert_eq(LoadingRules.percent(0.505), 51)
 	assert_eq(LoadingRules.percent(2.0), 100)
-	assert_eq(LoadingRules.stage_label_for_path("res://game/assets/characters/mechanic/mechanic.glb"), "Loading era character assets")
+	assert_eq(LoadingRules.stage_label_for_path("res://game/assets/ww1/characters/british/british_rifleman_lod0.glb"), "Loading era character assets")
 	assert_eq(LoadingRules.stage_label_for_path("res://game/assets/audio/ui_confirm.wav"), "Loading audio beds and cues")
 	assert_eq(LoadingRules.stage_label_for_path("res://game/shaders/post_process.gdshader"), "Compiling mission shaders")
 	assert_eq(LoadingRules.stage_label_for_path("res://game/data/missions.json"), "Reading local content tables")
@@ -76,17 +76,31 @@ func test_planned_resources_cover_mission_shaders_characters_audio_and_content()
 		assert_has(paths, audio_path)
 		assert_true(FileAccess.file_exists(audio_path), "audio file should exist: %s" % audio_path)
 	var has_character := false
+	var has_ww1_character := false
 	for path in paths:
 		if str(path).contains("/characters/"):
 			has_character = true
-			assert_true(ResourceLoader.exists(str(path)), "character resource should exist: %s" % path)
+			if str(path).ends_with(".glb"):
+				assert_true(FileAccess.file_exists(str(path)), "character GLB should exist: %s" % path)
+			if str(path).contains("/ww1/characters/"):
+				has_ww1_character = true
 	assert_true(has_character, "loading plan should include era character assets")
+	assert_true(has_ww1_character, "loading plan should include committed WW1 British/German soldier assets")
+	for required_path in [
+		"res://game/assets/ww1/characters/british/british_rifleman_lod0.glb",
+		"res://game/assets/ww1/characters/british/british_rifleman_lod1.glb",
+		"res://game/assets/ww1/characters/german/german_rifleman_lod0.glb",
+		"res://game/assets/ww1/characters/german/german_rifleman_lod1.glb",
+	]:
+		assert_has(paths, required_path)
+	assert_true(LoadingRules.CONTENT_PATHS.has("res://game/data/ww1/sector_ancre_juniper.json"))
+	assert_true(LoadingRules.CONTENT_PATHS.has("res://game/data/ww1/roles_ww1.json"))
 	for content_path in LoadingRules.CONTENT_PATHS:
 		assert_true(FileAccess.file_exists(content_path), "content file should exist: %s" % content_path)
 
 
 func test_loading_screen_headless_fast_path_progress_and_handoff() -> void:
-	GameState.active_contract = ContractData.new("wwii_patrol", "wwii", false, 1.0, "wwii_patrol")
+	GameState.active_contract = ContractData.new("ww1_over_the_top", "ww1", false, 1.0, "ww1_over_the_top", "german_empire")
 	var screen: Control = (load("res://game/src/ui/loading.tscn") as PackedScene).instantiate() as Control
 	screen.call("_ready")
 	assert_true(screen.call("is_complete"))
@@ -100,9 +114,13 @@ func test_loading_screen_headless_fast_path_progress_and_handoff() -> void:
 	var failure := screen.find_child("LoadingFailurePanel", true, false) as Control
 	assert_false(failure.visible)
 	var mission_label := screen.find_child("LoadingMissionLabel", true, false) as Label
-	assert_true(mission_label.text.contains("Sainte"))
+	assert_true(mission_label.text.contains("Over the Top"))
+	var meta_label := screen.find_child("LoadingMetaLabel", true, false) as Label
+	assert_true(meta_label.text.contains("Ancre"))
+	assert_true(meta_label.text.contains("GERMAN"))
 	var contract_chip := screen.find_child("LoadingContractChip", true, false) as PanelContainer
-	assert_true(_chip_text(contract_chip).contains("WWII_PATROL"))
+	assert_true(_chip_text(contract_chip).contains("WW1_OVER_THE_TOP"))
+	assert_eq(contract_chip.get_meta("chip_color"), ContractRules.side_color_for("german_empire"))
 	assert_is_null(screen.find_child("LoadingTipLabel", true, false), "loading screen should stay concise")
 	assert_eq(str(screen.get_meta("last_scene_target", "")), LoadingRules.MISSION_SCENE)
 	assert_eq(int((screen.get("_requested_paths") as Array).size()), 0, "headless fast path must not start threaded waits")
@@ -110,7 +128,7 @@ func test_loading_screen_headless_fast_path_progress_and_handoff() -> void:
 
 
 func test_loading_screen_failure_state_retry_and_return_to_command() -> void:
-	GameState.active_contract = ContractData.new("wwii_strongpoint", "wwii", true, 1.4, "wwii_strongpoint")
+	GameState.active_contract = ContractData.new("ww1_stand_to", "ww1", true, 1.4, "ww1_stand_to", "british_commonwealth")
 	var screen: Control = (load("res://game/src/ui/loading.tscn") as PackedScene).instantiate() as Control
 	screen.set("handoff_enabled", false)
 	screen.call("_build_ui")
@@ -159,18 +177,18 @@ func test_lobby_and_multiplayer_tab_route_started_session_through_loading() -> v
 	var merc := RosterRules.recruit_merc(771, 1, "support")
 	GameState.roster.append(merc)
 	GameState.selected_merc_uuid = merc.merc_uuid
-	GameState.active_contract = ContractData.new("wwii_patrol", "wwii", false, 1.0, "wwii_patrol")
+	GameState.active_contract = ContractData.new("ww1_over_the_top", "ww1", false, 1.0, "ww1_over_the_top", "british_commonwealth")
 	GameState.mission_started = false
 	GameState.objectives.clear()
 
 	var lobby: Control = (load("res://game/src/ui/lobby.tscn") as PackedScene).instantiate() as Control
 	lobby.call("_ready")
-	lobby.call("_on_mission_started", "wwii_patrol")
+	lobby.call("_on_mission_started", "ww1_over_the_top")
 	assert_true(GameState.mission_started, "lobby start should mark mission started")
 	assert_eq(str(lobby.get_meta("last_scene_target", "")), "res://game/src/ui/loading.tscn")
 	lobby.free()
 
-	GameState.active_contract = ContractData.new("wwii_patrol", "wwii", false, 1.0, "wwii_patrol")
+	GameState.active_contract = ContractData.new("ww1_over_the_top", "ww1", false, 1.0, "ww1_over_the_top", "british_commonwealth")
 	GameState.mission_started = false
 	GameState.objectives.clear()
 	var shell: Control = (load("res://game/src/ui/hub.tscn") as PackedScene).instantiate() as Control
@@ -181,7 +199,7 @@ func test_lobby_and_multiplayer_tab_route_started_session_through_loading() -> v
 	assert_is_not_null(shell.find_child("HostButton", true, false))
 	assert_is_not_null(shell.find_child("StartButton", true, false))
 	assert_is_not_null(shell.find_child("LobbyIdleHero", true, false))
-	panel.call("_on_mission_started", "wwii_patrol")
+	panel.call("_on_mission_started", "ww1_over_the_top")
 	assert_true(GameState.mission_started)
 	assert_eq(str(shell.get_meta("last_scene_target", "")), "res://game/src/ui/loading.tscn")
 	shell.free()

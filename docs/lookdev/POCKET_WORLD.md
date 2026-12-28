@@ -3,17 +3,18 @@
 **Status:** Compiled pocket world, runtime terrain sampler, deterministic kit
 layout, async Godot loader and Forward+ look-dev lab implemented on
 `ww1/pocket-world` (`0ac79cf`, base `main` `8772587`) and merged into
-`ww1/pocket-merge` on `origin/main` `cc4c51b` (2026-12-28, preserving the
-active WW1 content/contracts/identity/save-v3 pivot and Feel Lab
-audio/manipulation/drill work). This is **pocket look-dev / runtime evidence
-only**; it is **not** a passed Gate 1, not a mission scene and not a claim
-that the WW1 era pivot is complete. External blind/manual review,
-characters/weapons in the pocket scene, mission/UI/era wiring and Gates 1-5
-sign-off remain pending. The pocket lives alongside the active WW1 catalogs;
-the legacy WW2 mission scene remains the playable fallback until the trench
-runtime lands. Merged verification: `python tools/dev.py verify` PASS,
-Python 1207 passed / 1 skipped, coverage 97.09%, GDScript 517 passed / 0
-failed / 66 files, multiplayer harness 5/5, ENet lobby+mission smokes PASS,
+`ww1/pocket-merge` on `origin/main` `cc4c51b` together with `ww1/ui-theme`
+(`b6b8eeb`, 2026-12-28, preserving the active WW1
+content/contracts/identity/save-v3 pivot, Feel Lab audio/manipulation/drill
+and WW1 UI re-theme). This is **pocket look-dev / runtime evidence only**; it
+is **not** a passed Gate 1, not a mission scene and not a claim that the WW1
+era pivot is complete. External blind/manual review, characters/weapons in the
+pocket scene, mission/UI/era wiring and Gates 1-5 sign-off remain pending. The
+pocket lives alongside the active WW1 catalogs and re-themed UI; the legacy
+WW2 mission scene remains the playable fallback until the trench runtime lands.
+Merged verification: `python tools/dev.py verify` PASS, Python 1209 passed / 1
+skipped, coverage 97.20%, GDScript 523 passed / 0 failed / 67 files,
+multiplayer harness 5/5, ENet lobby+mission smokes PASS,
 `python tools/ww1_art/verify_pocket.py` byte-identical rebuild PASS.
 
 ## 1. Scope and coordinate system

@@ -2,32 +2,35 @@
 
 **Last updated:** 2026-12-28
 
-> **Pocket World merge note (2026-12-28, current main line):** This document
-> below records the earlier local `ww1/main-integration` consolidation snapshot
-> (base `origin/main` `6a1ec96`); its verification counts predate the active
-> WW1 content/contracts/identity/save-v3 pivot (#176, `8a0a9fd`) and the Feel
-> Lab audio/manipulation/drill update (#177, `cc4c51b`), so they are historical,
-> not current main results. On `ww1/pocket-merge` (based on `origin/main`
-> `cc4c51b`) the completed `ww1/pocket-world` commit `0ac79cf` is merged with
-> all main features preserved. Current merged verification: headless Godot
-> 4.8 import PASS; `python tools/dev.py verify` PASS (`eras=1, weapons=10,
-> enemies=8, maps=1, missions=2`; WW1 `sector=juniper_pocket, nodes=18, wires=4,
-> roles=4, weapons=10, missions=2, origins=16`; standards `era=ww1, spikes=7,
-> gates=6`; perf budgets `terrain_tris=129318, terrain_render_tris=142882,
-> shader_fetches=8, kit_modules=42, weapon_lods=9, character_lods=8,
-> baseline_stations=8`); `python tools/dev.py test` **1207 passed / 1 skipped**
-> (env-gated full pocket rebuild); coverage gate PASS **97.09%** branch;
-> `python tools/dev.py godot-test` **517 passed / 0 failed / 66 files**;
-> multiplayer harness 5/5 PASS; ENet headless lobby + mission smokes PASS
-> (`ww1_over_the_top` / `ww1_stand_to`); `tools/ww1_art/verify_pocket.py` PASS
-> including byte-identical rebuild; `tools/ww1_art/verify_terrain.py` PASS
+> **Pocket World + WW1 UI-theme merge note (2026-12-28, current main line):**
+> This document below records the earlier local `ww1/main-integration`
+> consolidation snapshot (base `origin/main` `6a1ec96`); its verification
+> counts predate the active WW1 content/contracts/identity/save-v3 pivot (#176,
+> `8a0a9fd`), the Feel Lab audio/manipulation/drill update (#177, `cc4c51b`),
+> the pocket world and the UI re-theme, so they are historical, not current
+> main results. On `ww1/pocket-merge` (based on `origin/main` `cc4c51b`) both
+> the completed `ww1/pocket-world` (`0ac79cf`) and `ww1/ui-theme` (`b6b8eeb`)
+> are merged with all main features preserved. Current merged verification:
+> headless Godot 4.8 import PASS; `python tools/dev.py verify` PASS (`eras=1,
+> weapons=10, enemies=8, maps=1, missions=2`; WW1 `sector=juniper_pocket,
+> nodes=18, wires=4, roles=4, weapons=10, missions=2, origins=16`; standards
+> `era=ww1, spikes=7, gates=6`; perf budgets `terrain_tris=129318,
+> terrain_render_tris=142882, shader_fetches=8, kit_modules=42, weapon_lods=9,
+> character_lods=8, baseline_stations=8`); `python tools/dev.py test` **1209
+> passed / 1 skipped** (env-gated full pocket rebuild); coverage gate PASS
+> **97.20%** branch; `python tools/dev.py godot-test` **523 passed / 0 failed /
+> 67 files**; multiplayer harness 5/5 PASS; ENet headless lobby + mission
+> smokes PASS (`ww1_over_the_top` / `ww1_stand_to`); `tools/ww1_art/verify_pocket.py`
+> PASS including byte-identical rebuild; `tools/ww1_art/verify_terrain.py` PASS
 > byte-identical; audio manifest / weapon assets / WW1 characters / trench kit
-> validators PASS; `build_ww1_parity_fixtures.py --check` OK. **Pending / not
-> signed off:** the 256 m Juniper pocket is a look-dev/runtime world and is not
-> yet wired into the trench mission runtime, UI or era switch; characters,
-> weapons, audio and mission rules are not integrated into `WW1PocketWorld`;
-> external blind/manual Gate 1 review and Gates 1-5 sign-off remain pending;
-> the legacy WW2 mission scene remains the playable fallback.
+> validators PASS; `build_ww1_parity_fixtures.py --check` OK; release-docs
+> truth tests PASS. **Pending / not signed off:** the 256 m Juniper pocket is a
+> look-dev/runtime world and is not yet wired into the trench mission runtime,
+> UI or era switch; the active UI is re-themed to WW1 operations-table/trench
+> map and WW1 soldier/weapon previews, but the playable mission loop still uses
+> the temporary legacy WWII mission scene/world; characters, weapons, audio and
+> mission rules are not integrated into `WW1PocketWorld` or the trench runtime;
+> external blind/manual Gate 1 review and Gates 1-5 sign-off remain pending.
 >
 > **Branch status (historical, `ww1/main-integration`):** Local integration
 > branch created from `origin/main` (`6a1ec96`); not pushed and not merged to
@@ -113,8 +116,9 @@ updated preserving every stream's sections/counts/requirements.
   no WW1 playable scene, mission integration, save-v3 migration, or era switch.
   Feel Lab, audio runtime, animation library and perf overlay existed as
   additive/look-dev modules only; audio and animation were not wired into
-  runtime actors/gameplay. (Active content/save v3 and the pocket look-dev world
-  are now on main/merged; the trench runtime/UI integration remains pending.)
+  runtime actors/gameplay. (Active content/save v3, the WW1 UI re-theme and the
+  pocket look-dev world are now on main/merged; the trench mission runtime
+  wiring remains pending.)
 - Manual QA remains pending where applicable: audio listening/spatial QA
   (`qa_status: pending-listening`), Feel Lab hand/audio/third-person polish,
   full reference-GPU gameplay perf soak, and external Gate 1 blind art review.

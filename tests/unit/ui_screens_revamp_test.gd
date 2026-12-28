@@ -107,6 +107,13 @@ func _switch(shell: Control, tab: String) -> void:
 	shell.call("_switch_tab", tab, false)
 
 
+func cards_box_child_text(shell: Control, index: int) -> String:
+	var box := shell.find_child("ContractCards", true, false) as HBoxContainer
+	if box == null or index < 0 or index >= box.get_child_count():
+		return ""
+	return (box.get_child(index) as Button).text
+
+
 func _lock_merc_and_contract(shell: Control) -> void:
 	_switch(shell, "deploy")
 	(shell.find_child("DeployLockButton", true, false) as Button).pressed.emit()
@@ -332,7 +339,8 @@ func test_shell_recruit_three_candidates_pick_one_cap_and_refresh() -> void:
 	var detail_name := shell.find_child("RecruitDetailName", true, false) as Label
 	assert_eq(detail_name.text, GameState.recruit_candidates[1].display_name())
 	var detail := shell.find_child("RecruitDetailLabel", true, false) as Label
-	assert_true(detail.text.contains(IdentityRules.role_title(GameState.recruit_candidates[1].class_type)))
+	var content_service := ContentService.new()
+	assert_true(detail.text.contains(content_service.role_label_for_class(GameState.recruit_candidates[1].class_type)))
 	assert_true(detail.text.contains("SIGNING FEE  NONE"))
 	assert_true(detail.text.contains("LOOK"))
 	var stats_box := shell.find_child("RecruitStatsBox", true, false) as VBoxContainer
@@ -416,13 +424,17 @@ func test_shell_contracts_map_pins_hidden_reveal_and_lock_validation() -> void:
 	assert_true(detail_title.tooltip_text.contains(str(mission.get("setting", ""))))
 	var detail_meta := shell.find_child("ContractDetailMeta", true, false) as Label
 	assert_true(detail_meta.text.contains("SEPTEMBER 1916"))
-	assert_true(detail_meta.text.contains("SIDE"))
 	assert_true(detail_meta.text.contains(StrategicMapRules.weather_label(str(mission.get("weather", "")))))
 	assert_true(detail_meta.text.contains(StrategicMapRules.time_label(str(mission.get("time_of_day", "")))))
 	var risk_chip := shell.find_child("ContractRiskChip", true, false) as PanelContainer
 	var reward_chip := shell.find_child("ContractRewardChip", true, false) as PanelContainer
+	var side_chip := shell.find_child("ContractSideChip", true, false) as PanelContainer
 	assert_eq(_chip_text(risk_chip), ContractRules.risk_label(selected_contract))
 	assert_eq(_chip_text(reward_chip), ContractRules.reward_label(selected_contract))
+	assert_eq(_chip_text(side_chip), ContractRules.side_short_label(selected_contract))
+	assert_eq(side_chip.get_meta("chip_color"), ContractRules.side_color_for_contract(selected_contract))
+	assert_true(side_chip.get_meta("chip_color") != null)
+	assert_true((cards_box_child_text(shell, target_index)).contains(ContractRules.side_short_label(selected_contract)))
 	var objectives_box := shell.find_child("ContractObjectives", true, false) as HBoxContainer
 	assert_greater(objectives_box.get_child_count(), 0)
 	assert_true((shell.find_child("ContractEnemyLabel", true, false) as Label).text.contains("ENEMY"))

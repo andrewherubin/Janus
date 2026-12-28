@@ -129,10 +129,13 @@ func _build_ui() -> void:
 	var risk_chip := UITheme.make_chip("-", UITheme.COLOR_MUTED)
 	risk_chip.name = "RiskMetaChip"
 	meta_row.add_child(risk_chip)
+	var side_chip := UITheme.make_chip("-", UITheme.COLOR_MUTED)
+	side_chip.name = "ResultSideChip"
+	meta_row.add_child(side_chip)
 	if GameState.active_contract != null:
 		var active := GameState.active_contract
 		var mission_name := _mission_name_for_contract(active.id)
-		UITheme.set_chip_text(contract_chip, "CONTRACT %s" % str(active.id).to_upper())
+		UITheme.set_chip_text(contract_chip, str(active.id).to_upper())
 		UITheme.restyle_chip(contract_chip, UITheme.COLOR_GOLD)
 		UITheme.set_chip_text(mission_chip, mission_name.to_upper())
 		UITheme.restyle_chip(mission_chip, UITheme.COLOR_BRASS_PALE)
@@ -141,6 +144,8 @@ func _build_ui() -> void:
 		var risk_label := "HARD" if active.is_hard else "STANDARD"
 		UITheme.set_chip_text(risk_chip, "%s · x%.2f" % [risk_label, active.reward_multiplier])
 		UITheme.restyle_chip(risk_chip, UITheme.COLOR_DANGER if active.is_hard else UITheme.COLOR_SUCCESS)
+		UITheme.set_chip_text(side_chip, ContractRules.side_short_label(active))
+		UITheme.restyle_chip(side_chip, ContractRules.side_color_for_contract(active))
 
 	UITheme.restyle_panel(_outcome_banner, "hero", 9, outcome_accent)
 
@@ -518,6 +523,7 @@ func _build_manifest_card(merc: MercenaryData) -> PanelContainer:
 	preview.compact = true
 	preview.custom_minimum_size = Vector2(58.0, 66.0)
 	preview.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	preview.player_side = _results_player_side()
 	row.add_child(preview)
 	preview.set_merc(merc)
 
@@ -539,7 +545,8 @@ func _build_manifest_card(merc: MercenaryData) -> PanelContainer:
 		var active_dot := UITheme.make_status_dot(UITheme.COLOR_GOLD, 6.0)
 		active_dot.tooltip_text = "Active"
 		name_row.add_child(active_dot)
-	var role_label := UITheme.make_label("%s · LV %d · %s" % [IdentityRules.role_title(merc.class_type), merc.level, merc.rarity.capitalize()], UITheme.FONT_MICRO, accent, false)
+	var content := ContentService.new()
+	var role_label := UITheme.make_label("%s · LV %d · %s" % [content.role_label_for_class(merc.class_type), merc.level, merc.rarity.capitalize()], UITheme.FONT_MICRO, accent, false)
 	info.add_child(role_label)
 	var reward_entry := _reward_entry_for(merc.merc_uuid)
 	var outcome_state := str(reward_entry.get("state", merc.state))
@@ -599,6 +606,15 @@ func _style_manifest_card(card: PanelContainer, accent: Color) -> void:
 	style.shadow_size = 4
 	style.shadow_offset = Vector2(0.0, 2.0)
 	card.add_theme_stylebox_override("panel", style)
+
+
+func _results_player_side() -> String:
+	if GameState.active_contract != null and str(GameState.active_contract.player_side) != "":
+		return str(GameState.active_contract.player_side)
+	var merc := GameState.get_active_merc()
+	if merc != null:
+		return IdentityRules.origin_side(str(merc.origin))
+	return ContentService.DEFAULT_PLAYER_SIDE
 
 
 func _mission_name_for_contract(contract_id: String) -> String:

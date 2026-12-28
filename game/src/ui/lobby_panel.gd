@@ -392,10 +392,12 @@ func _refresh_active_merc_card() -> void:
 		UITheme.restyle_chip(_merc_status_chip, UITheme.COLOR_DIM)
 		return
 	_merc_preview.visible = true
+	_merc_preview.player_side = _lobby_player_side(merc)
 	_merc_preview.set_merc(merc)
+	var content := ContentService.new()
 	_merc_summary_label.text = "%s\n%s · LV %d · %s" % [
 		merc.display_name(),
-		IdentityRules.role_title(merc.class_type),
+		content.role_label_for_class(merc.class_type),
 		merc.level,
 		_content_weapon_name(merc.class_type),
 	]
@@ -409,6 +411,14 @@ func _refresh_active_merc_card() -> void:
 		status_color = UITheme.COLOR_WARNING
 	UITheme.set_chip_text(_merc_status_chip, status_text)
 	UITheme.restyle_chip(_merc_status_chip, status_color)
+
+
+func _lobby_player_side(merc: MercenaryData) -> String:
+	if GameState.active_contract != null and str(GameState.active_contract.player_side) != "":
+		return str(GameState.active_contract.player_side)
+	if merc != null:
+		return IdentityRules.origin_side(str(merc.origin))
+	return ContentService.DEFAULT_PLAYER_SIDE
 
 
 func _content_weapon_name(class_type: String) -> String:

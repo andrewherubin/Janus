@@ -27,12 +27,12 @@ func test_portrait_colors_follow_mercenary_identity() -> void:
 	assert_eq(colors["helmet"], IdentityRules.helmet_color(merc.helmet_variant, merc.uniform_palette))
 	assert_eq(colors["accent"], IdentityRules.class_accent("support"))
 	var other := RosterRules.recruit_merc(22, 1, "marksman")
-	other.uniform_palette = "field_brown"
+	other.uniform_palette = "slate" if merc.uniform_palette != "slate" else "sand"
 	other.skin_tone = "deep"
 	other.helmet_variant = "netted"
 	var other_colors := MercenaryPortrait.colors_for(other)
 	assert_ne(other_colors["uniform"], colors["uniform"])
-	assert_eq(other_colors["uniform"], IdentityRules.uniform_color("field_brown"))
+	assert_eq(other_colors["uniform"], IdentityRules.uniform_color(other.uniform_palette))
 	var portrait := MercenaryPortrait.new()
 	portrait.set_merc(merc)
 	assert_eq(portrait.get_merc(), merc)

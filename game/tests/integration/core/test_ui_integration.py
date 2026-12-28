@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import json
+import random
 
 import pytest
 from app.main import AppFlow, Screen
+from content.loaders import load_all_content
+from content.ww1_validation import load_all_ww1_content, load_ww1_sector
+from core.contracts import generate_offering
 from core.roster import ClassCapacity, Mercenary
 from platform_services.save import (
     CorruptedSaveError,
@@ -114,6 +118,70 @@ class TestSavePersistenceFlow:
         with pytest.raises(SchemaMismatchError):
             save_profile({"version": 3}, tmp_path)
 
+    def test_ww1_active_content_trench_sector_and_side_selectable_orders(self):
+        content = load_all_content()
+        assert set(content["eras"]) == {"ww1"}
+        era = content["eras"]["ww1"]
+        assert "1916" in era["setting"]
+        assert {faction["id"] for faction in era["factions"]} == {
+            "british_commonwealth",
+            "german_empire",
+        }
+        assert set(content["weapons"]) == {
+            "smle_no1_mk3",
+            "gewehr_98",
+            "webley_mk6",
+            "luger_p08",
+            "lewis_gun",
+            "mg08_15",
+            "mills_no5",
+            "stielhandgranate_m1917",
+            "pattern_1907_bayonet",
+            "trench_club",
+        }
+        assert set(content["maps"]) == {"ancre_trois_tilleuls"}
+        sector = content["maps"]["ancre_trois_tilleuls"]
+        assert "juniper_pocket" in sector["sites"]
+        landmark_ids = {entry["id"] for entry in sector["landmarks"]}
+        assert {
+            "ferme_des_trois_tilleuls",
+            "flooded_crater_basin",
+            "juniper_pillbox",
+            "aid_post_dugout",
+        } <= landmark_ids
+        assert set(content["missions"]) == {"ww1_over_the_top", "ww1_stand_to"}
+        for mission in content["missions"].values():
+            assert mission["shared_sector"] is True
+            assert mission["side_selectable"] is True
+            assert mission["player_sides"] == ["british_commonwealth", "german_empire"]
+            assert mission["map_id"] == "ancre_trois_tilleuls"
+        ww1_content = load_all_ww1_content()
+        assert {"roles", "sector", "missions", "identity"} <= set(ww1_content)
+        assert {entry["id"] for entry in load_ww1_sector()["landmarks"]} >= {
+            "ferme_des_trois_tilleuls",
+            "flooded_crater_basin",
+            "juniper_pillbox",
+            "ruined_mill_ancre",
+            "aid_post_dugout",
+        }
+        options = generate_offering(
+            player_level=2,
+            rng=random.Random(7),
+            era="ww1",
+            count=2,
+            mission_ids=sorted(content["missions"]),
+            player_sides=["british_commonwealth", "german_empire"],
+        )
+        assert {option.player_side for option in options} == {
+            "british_commonwealth",
+            "german_empire",
+        }
+        assert {option.mission_id for option in options} == {
+            "ww1_over_the_top",
+            "ww1_stand_to",
+        }
+        assert all(option.era == "ww1" and option.difficulty_hidden for option in options)
+
     def test_v2_profile_is_hard_reset_on_load(self, tmp_path):
         legacy = {
             "version": 2,
@@ -136,5 +204,6 @@ class TestSavePersistenceFlow:
         assert reloaded["profile"]["era_pref"] == "ww1"
         assert reloaded["profile"]["roster"] == []
         assert reloaded["profile"]["player_xp"] == 0
+        assert reloaded["settings"] == {"difficulty": "normal", "sound_enabled": True}
         assert list(tmp_path.glob("save.bak.*")) == []
         assert not (tmp_path / "journal.json").exists()

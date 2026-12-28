@@ -32,13 +32,55 @@ static func reward_label(contract: ContractData) -> String:
 static func side_label(contract: ContractData) -> String:
 	if contract == null or contract.player_side == "":
 		return "UNKNOWN"
-	match contract.player_side:
+	return side_label_for(contract.player_side)
+
+
+static func side_label_for(side: String) -> String:
+	match side:
 		"british_commonwealth":
 			return "BRITISH COMMONWEALTH"
 		"german_empire":
 			return "GERMAN EMPIRE"
+		"":
+			return "UNKNOWN"
 		_:
-			return contract.player_side.replace("_", " ").to_upper()
+			return side.replace("_", " ").to_upper()
+
+
+static func side_short_label(contract: ContractData) -> String:
+	if contract == null:
+		return "UNKNOWN"
+	return side_short_label_for(contract.player_side)
+
+
+static func side_short_label_for(side: String) -> String:
+	match side:
+		"british_commonwealth":
+			return "BRITISH"
+		"german_empire":
+			return "GERMAN"
+		_:
+			return "UNKNOWN"
+
+
+static func side_faction(side: String) -> String:
+	return "german" if side == "german_empire" else "british"
+
+
+static func side_color(side: String) -> Color:
+	return ContractRules.side_color_for(side)
+
+
+static func side_color_for(side: String) -> Color:
+	if side == "german_empire":
+		return Color(0.44, 0.53, 0.51, 1.0)
+	if side == "british_commonwealth":
+		return Color(0.68, 0.55, 0.29, 1.0)
+	return Color(0.55, 0.50, 0.38, 1.0)
+
+
+static func side_color_for_contract(contract: ContractData) -> Color:
+	return side_color_for(contract.player_side if contract != null else "")
 
 
 static func _unique_mission_ids(mission_ids: Array) -> Array[String]:

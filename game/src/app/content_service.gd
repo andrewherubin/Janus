@@ -281,9 +281,68 @@ func get_weapon_for_class(
 	if era == "wwii":
 		var legacy_weapon_id := str(LEGACY_WEAPON_BY_CLASS.get(class_type, "rifle_m24"))
 		return get_weapon(legacy_weapon_id)
-	var by_side: Dictionary = WEAPON_BY_CLASS_BY_SIDE.get(class_type, WEAPON_BY_CLASS_BY_SIDE["vanguard"])
-	var weapon_id := str(by_side.get(player_side, WEAPON_BY_CLASS.get(class_type, "smle_no1_mk3")))
+	var weapon_id := role_primary_weapon_id(class_type, player_side)
+	if weapon_id == "":
+		var by_side: Dictionary = WEAPON_BY_CLASS_BY_SIDE.get(class_type, WEAPON_BY_CLASS_BY_SIDE["vanguard"])
+		weapon_id = str(by_side.get(player_side, WEAPON_BY_CLASS.get(class_type, "smle_no1_mk3")))
 	return get_weapon(weapon_id)
+
+
+func role_entry_for_class(class_type: String) -> Dictionary:
+	var roles: Variant = load_roles().get("roles", {})
+	if typeof(roles) != TYPE_DICTIONARY:
+		return {}
+	var role_map: Dictionary = roles
+	for role_id in role_map.keys():
+		var entry: Variant = role_map[role_id]
+		if typeof(entry) == TYPE_DICTIONARY and str((entry as Dictionary).get("class_type", "")) == class_type:
+			var copy: Dictionary = (entry as Dictionary).duplicate(true)
+			copy["id"] = str(role_id)
+			return copy
+	return {}
+
+
+func role_label_for_class(class_type: String) -> String:
+	var entry := role_entry_for_class(class_type)
+	var label := str(entry.get("label", "")).strip_edges()
+	if label != "":
+		return label
+	match class_type:
+		"marksman":
+			return "Sniper"
+		"support":
+			return "Signaller-Bearer"
+		"specialist":
+			return "Bomber"
+		_:
+			return "Rifleman"
+
+
+func role_primary_weapon_id(class_type: String, player_side: String = DEFAULT_PLAYER_SIDE) -> String:
+	var entry := role_entry_for_class(class_type)
+	var by_side: Variant = entry.get("primary_by_side", {})
+	if typeof(by_side) == TYPE_DICTIONARY:
+		var weapon_id := str((by_side as Dictionary).get(player_side, "")).strip_edges()
+		if weapon_id != "":
+			return weapon_id
+	return ""
+
+
+func role_kit_for_class(class_type: String, player_side: String = DEFAULT_PLAYER_SIDE) -> Array[String]:
+	var out: Array[String] = []
+	var entry := role_entry_for_class(class_type)
+	var kits: Variant = entry.get("kit_by_side", {})
+	if typeof(kits) == TYPE_DICTIONARY:
+		var raw: Variant = (kits as Dictionary).get(player_side, entry.get("kit", []))
+		if typeof(raw) == TYPE_ARRAY:
+			for item in raw:
+				out.append(str(item))
+			return out
+	var fallback: Variant = entry.get("kit", [])
+	if typeof(fallback) == TYPE_ARRAY:
+		for item in fallback:
+			out.append(str(item))
+	return out
 
 
 func get_weapon_name(weapon_id: String) -> String:

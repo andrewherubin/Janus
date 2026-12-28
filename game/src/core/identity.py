@@ -119,6 +119,27 @@ CALLSIGNS: Tuple[str, ...] = (
     "Zephyr",
 )
 
+BRITISH_ORIGINS: Tuple[str, ...] = (
+    "scottish_highlander",
+    "glasgow_dockworker",
+    "london_east_end",
+    "dublin_stoker",
+    "kent_hop_picker",
+    "welsh_collier",
+    "canadian_timber_camp",
+    "australian_outback",
+    "newfoundland_fisherman",
+    "south_african_prospector",
+)
+GERMAN_ORIGINS: Tuple[str, ...] = (
+    "silesian_foundryman",
+    "bavarian_forester",
+    "prussian_landowner",
+    "hanover_railman",
+    "saxon_mechanic",
+    "ruhr_miner",
+)
+
 ORIGIN_IDS: Tuple[str, ...] = (
     "scottish_highlander",
     "glasgow_dockworker",
@@ -386,8 +407,19 @@ def generate_identity(
     callsign = _unique_callsign(rng, used_callsign_set)
     origin_id = _pick(rng, ORIGIN_IDS)
     skin_tone = _pick(rng, SKIN_TONES)
-    uniform_palette = _pick(rng, UNIFORM_PALETTES)
-    helmet_variant = _pick(rng, HELMET_VARIANTS)
+    side_is_german = origin_id in GERMAN_ORIGINS
+    palette_options = (
+        ("feldgrau", "slate", "field_brown")
+        if side_is_german
+        else ("khaki", "sand", "field_brown")
+    )
+    helmet_options = (
+        ("stahlhelm", "stahlhelm_netted")
+        if side_is_german
+        else ("brodie", "brodie_netted")
+    )
+    uniform_palette = _pick(rng, palette_options)
+    helmet_variant = _pick(rng, helmet_options)
     gear_variant = _pick(rng, gear_options)
     origin_era = ORIGIN_ERAS[0] if len(ORIGIN_ERAS) == 1 else _pick(rng, ORIGIN_ERAS)
     return MercenaryIdentity(

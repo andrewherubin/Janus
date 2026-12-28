@@ -88,9 +88,14 @@ as implemented before code/assets/tests exist. All new-era work must obey:
   `WW1TerrainField`, `WW1PocketWorld`, look-dev lab) is merged as look-dev
   evidence only and is not wired into the mission runtime/UI;
   legacy WW2 catalogs remain only as temporary `legacy_ww2_*` files for the
-  legacy mission scene. The WW1 trench mission scene/world runtime, UI visual
-  re-theme, authored character/weapon runtime integration and Gates 1-5 remain
-  pending.
+  legacy mission scene. The active UI is re-themed to WW1 operations-table/
+  trench-map presentation with side-selectable order badges/markers and
+  committed WW1 British/German soldier/weapon showroom previews (unarmed
+  static showroom; side rifle in Kit); tests and Forward+ 1600x900/1920x1080
+  probes cover the UI. The WW1 trench mission scene/world runtime, authored
+  character/weapon runtime integration into the mission scene, recorded audio
+  wiring and Gates 1-5 remain pending; the playable mission loop is still the
+  temporary legacy WWII mission scene/world.
 - `game/src/ui/`, `game/src/rules/`, `game/assets/models/`, and
   `project.godot` contain real implemented files. Do not replace real
   `.gd` files with stubs or documentation to simulate implementation.
