@@ -1,7 +1,12 @@
 # WW1 Vertical Slice & Build Order
 
-**Status:** Adopted slice definition (2026-12-27). Implementation not started;
-current shipped game remains the WW2 prototype. Governed by
+**Status:** Adopted slice definition (2026-12-27). Active WW1 content,
+contracts, identity and save v3 are implemented on `main` (#176) and the
+compiled 256 m Juniper Trench pocket world look-dev lab is merged (2026-12-28,
+look-dev/pocket evidence only, see `docs/lookdev/POCKET_WORLD.md`). The
+trench mission scene/world runtime, UI re-theme, character/weapon runtime
+integration and Gates 1-5 remain pending; the legacy WW2 mission scene remains
+the playable fallback until the WW1 runtime lands. Governed by
 [`docs/design/ww1_standards.json`](ww1_standards.json),
 [`WW1_QUALITY_STANDARDS.md`](WW1_QUALITY_STANDARDS.md) and
 [`NEXT_ERA_CARRYOVER.md`](NEXT_ERA_CARRYOVER.md).
@@ -19,9 +24,12 @@ current shipped game remains the WW2 prototype. Governed by
   bands below), scalable later to 2000 x 1200 m. Art-directed overcast
   dawn/mist/mud-rain palette; period-authentic trench names.
 - **First playable pocket:** `juniper_trench` (**Juniper Trench**) — a
-  256 x 256 m playable pocket inside the sector around the Allied front line,
-  the No Man's Land crater/wire belt and the German front line (about a quarter
-  of the full sector frontage).
+  256 m frontage playable pocket inside the sector around the Allied front
+  line, the No Man's Land crater/wire belt and the German front line (about a
+  quarter of the full sector frontage). The compiled/pocket implementation
+  uses a 256 x 320 m depth envelope (z in [-160, 160], sector-aligned node
+  coordinates) so both rear support areas and the farm/mill landmarks fit
+  inside the playable boundary; see `docs/lookdev/POCKET_WORLD.md`.
 - **Framing:** keep **Janus Company** as a contracted specialist section
   attached to divisional staff, so roster/orders/XP/permadeath carry over.
 - **Movement/feel:** heavy simulation movement — slower stamina-limited

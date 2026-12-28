@@ -25,6 +25,11 @@ uniform sampler2D sec_albedo : source_color, filter_linear_mipmap_anisotropic, r
 uniform vec2 patch_origin = vec2(-64.0, -64.0);
 uniform float patch_size = 128.0;
 uniform float patch_half = 64.0;
+// Rectangular pocket bounds (defaults match the 128 m look-dev patch; the
+// Juniper pocket sets 256 x 320 m bounds through patch_min/patch_extent).
+uniform vec2 patch_min = vec2(-64.0, -64.0);
+uniform vec2 patch_extent = vec2(128.0, 128.0);
+uniform vec2 patch_half_extent = vec2(64.0, 64.0);
 uniform float detail_scale = 0.46; // tiles per metre for the detail normal/breakup LUT
 uniform float atlas_inset = 0.015625; // 16 px wrap gutter on a 1024 px cell
 uniform vec4 hero_tile_scales = vec4(0.480, 0.540, 0.440, 0.340); // tiles per metre
@@ -37,6 +42,7 @@ uniform float detail_albedo_strength = 0.20;
 uniform float steep_start = 0.10;
 uniform float steep_end = 0.34;
 uniform float wetness_bias = 0.0;
+uniform float specular_scale = 1.0;
 uniform float wet_darken = 0.60;
 uniform float macro_value = 0.15;
 uniform float macro_tint = 0.40;
@@ -82,7 +88,7 @@ vec3 _apply_normal(vec3 wn, vec3 t_raw, vec3 g_raw, vec2 nxy, float strength) {
 void fragment() {
 	vec3 world_pos = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	vec2 raw_patch_uv = (world_pos.xz - patch_origin) / patch_size;
+	vec2 raw_patch_uv = (world_pos.xz - patch_min) / patch_extent;
 	vec2 patch_uv = clamp(raw_patch_uv, vec2(0.0), vec2(1.0));
 	float beyond = max(max(-raw_patch_uv.x, raw_patch_uv.x - 1.0), max(-raw_patch_uv.y, raw_patch_uv.y - 1.0));
 	float far_mix = smoothstep(0.0, 0.02, beyond);
@@ -256,7 +262,9 @@ void fragment() {
 	rough = mix(rough, max(rough, 0.36), steep);
 
 	// Distance / apron haze blends far terrain toward the overcast horizon tone
-	float beyond_m = max(max(abs(world_pos.x) - patch_half, abs(world_pos.z) - patch_half), 0.0);
+	vec2 patch_center = patch_min + patch_extent * 0.5;
+	vec2 beyond_xy = abs(world_pos.xz - patch_center) - patch_half_extent;
+	float beyond_m = max(max(beyond_xy.x, beyond_xy.y), 0.0);
 	float far_haze = smoothstep(6.0, 115.0, beyond_m) * apron_haze;
 	float dist_haze = smoothstep(haze_start, haze_end, dist) * 0.52;
 	float haze_amt = clamp(far_haze + dist_haze, 0.0, 0.90);
@@ -266,7 +274,7 @@ void fragment() {
 
 	ALBEDO = albedo;
 	ROUGHNESS = rough;
-	SPECULAR = 0.36;
+	SPECULAR = 0.36 * specular_scale;
 	METALLIC = 0.0;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n_world, 0.0)).xyz);
 	float ao = clamp(hero_ao * COLOR.r, 0.0, 1.0);

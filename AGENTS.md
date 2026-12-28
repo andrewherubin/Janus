@@ -84,6 +84,9 @@ as implemented before code/assets/tests exist. All new-era work must obey:
   weapons, 8 enemies, shared Ancre/Juniper map/site, two side-selectable
   missions), roles/class mapping/identity pools, side-selectable contracts,
   and save schema v3 hard-reset local profiles are implemented and tested;
+  a compiled 256 m Juniper Trench look-dev pocket world (compiler/validator,
+  `WW1TerrainField`, `WW1PocketWorld`, look-dev lab) is merged as look-dev
+  evidence only and is not wired into the mission runtime/UI;
   legacy WW2 catalogs remain only as temporary `legacy_ww2_*` files for the
   legacy mission scene. The WW1 trench mission scene/world runtime, UI visual
   re-theme, authored character/weapon runtime integration and Gates 1-5 remain

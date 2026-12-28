@@ -78,15 +78,108 @@ anything beyond this list without adding code and passing tests.
   files, and `mission.gd` compiles/runs with legacy compatibility edits (side/
   era-aware weapon lookup, WW1 gear/helmet attachments) while the full WW1
   trench mission scene/world/UI visual re-theme remains a separate stream.
-- **Verification (2026-12-28):** `python tools/dev.py verify` PASS (including
-  active WW1 content, WW1 sector/roles/missions/identity, legacy migration
-  validation and active order binding); Python suite PASS with new WW1
-  loader/contract/identity/save-v3/paper-loop tests; branch coverage gate PASS;
-  GDScript suite 506 passed / 0 failed / 62 files; deterministic multiplayer
-  harness PASS; ENet lobby + mission headless smokes PASS with WW1 mission data.
-  Remaining pending: WW1 trench mission scene/world runtime and side-symmetric
-  3D pocket, full atmospheric UI re-theme, WW1 character/weapon/terrain runtime
-  asset integration, manual visual/balance/LAN QA, and Gate 1+ sign-off.
+- **Verification (2026-12-28, merged `ww1/pocket-merge` on `origin/main`
+  `cc4c51b` + `ww1/pocket-world` `0ac79cf`):** headless Godot 4.8 import
+  (`--import --quit`) PASS; `python tools/dev.py verify` PASS (repository
+  guardrails; content validation `eras=1, weapons=10, enemies=8, maps=1,
+  missions=2`; WW1 content `sector=juniper_pocket, nodes=18, wires=4, roles=4,
+  weapons=10, missions=2, origins=16`; legacy migration `maps=1, missions=4`;
+  active order binding `missions=2, map=ancre_trois_tilleuls`; environment
+  assets; next-era standards `era=ww1, spikes=7, gates=6`; WW1 performance
+  budgets `terrain_tris=129318, terrain_render_tris=142882, shader_fetches=8,
+  kit_modules=42, weapon_lods=9, character_lods=8, baseline_stations=8`);
+  `python tools/dev.py test` 1207 passed / 1 skipped (env-gated full pocket
+  rebuild) in 256.43 s; branch coverage gate PASS at **97.09%**;
+  `python tools/dev.py godot-test` **517 passed / 0 failed / 66 files**;
+  deterministic multiplayer harness 5/5 PASS; ENet headless lobby +
+  mission smokes PASS (`ww1_over_the_top` / `ww1_stand_to`);
+  `tools/ww1_art/verify_pocket.py` PASS including byte-identical rebuild;
+  `tools/ww1_art/verify_terrain.py` PASS byte-identical;
+  `validate_audio_manifest` PASS (65 events / 213 CC0 assets),
+  `validate_assets` PASS, `validate_ww1_characters` PASS,
+  `validate_trench_kit` PASS (42 modules), parity fixtures `--check` OK.
+  Remaining pending: WW1 trench mission scene/world runtime (wiring the pocket
+  look-dev world into mission/UI/era runtime), full atmospheric UI re-theme,
+  WW1 character/weapon/terrain runtime asset integration, manual
+  visual/balance/LAN QA, and Gate 1+ sign-off.
+
+## Next-Era (WW1) Juniper Trench 256 m Pocket World (Implemented and merged 2026-12-28; Look-Dev/Pocket Evidence Only, Gates Not Signed Off)
+
+- **Compiled pocket:** a deterministic pure-Python compiler
+  (`tools/ww1_art/pocket_field.py`, `pocket_layout.py`, `build_pocket.py`,
+  `verify_pocket.py`) builds a 256 m frontage x 320 m depth playable pocket
+  inside `ancre_trois_tilleuls` (pocket local coordinates match
+  `sector_ancre_juniper.json` node positions; British line at z=+90 facing -Z,
+  German line at z=-90 facing +Z; exact 180-degree symmetry
+  `(x, y, z) -> (-x, y, -z)`). Committed output under
+  `game/assets/ww1/pocket/`: 513x641 16-bit 0.5 m heightfield, 512x640 hero/extra
+  baked splat maps, 20-chunk 1.28 m terrain mesh (94,320 tris), 109,418-tri
+  corridor strip (strip rows + 14 fine 0.25 m junction patches + 2,606-tri
+  front-facing gap fill + 2,824-tri steep wall backfaces over terrain hole
+  cells), 9,700-tri shadow
+  proxy, 3,016-tri outer apron, 7,838-tri water mesh (basin, 20 flooded craters,
+  14 sumps; ~504 m2), 391-sample runtime parity fixtures and metadata. Render
+  terrain total 206,754 tris (<=300k cap; body terrain 94,320 <=150k typical);
+  shadow estimate 238,236 tris (<=250k).
+- **Reused terrain stack:** shared 128 m terrain assets/HDRI under
+  `game/assets/ww1/terrain/` and the opaque 8-fetch
+  `game/shaders/ww1/terrain_ww1.gdshader`, extended backward-compatibly with
+  rectangular `patch_min` / `patch_extent` / `patch_half_extent` bounds and an
+  optional `specular_scale` wet-glare control (defaults preserve prior look-dev
+  behaviour).
+- **Trench network and landmarks:** 18 mirrored polylines (1,215.6 m
+  centreline): front lines with fire bays/traverses/strongpoints, support
+  lines, communication trenches, listening saps and dugout spurs; measured bay
+  depth median 2.19 m (2.14-2.39), floor width median 1.18 m (min 1.12), fire
+  step max 0.30 m (<=0.34), traverse spacing median 6.57 m, comm depth 2.13 m /
+  floor 1.20 m; sunken road, farm and mill cellars, flooded basin at
+  (-70, -10), 164 craters (27 lane, 112 scatter, 55 flooded), exact symmetric
+  8.4 m wire gaps at (58, 60) / (-58, -60), and anchored landmarks (ruined
+  farm, mill, pillbox strongpoint, basin, orchard, graveyard, lone tree, sunken
+  road, aid post, listening post).
+- **Runtime sampler/collision helper:** `game/src/rules/ww1_terrain_field.gd`
+  (`WW1TerrainField`): bilinear 0.5 m heightfield, exact chunk triangulation
+  height, exact max strip triangle height, ground preference and source,
+  normals/slope/floor info, 0.4 m capsule / 0.35 m floor snap / 46 degree
+  standability, per-chunk heightmap builder and mirror helpers. Committed
+  fixtures match Python within 5e-6 m height/terrain/strip/ground and 0.0005
+  degree slope.
+- **Deterministic kit layout:** `pocket_layout.py` writes
+  `game/assets/ww1/pocket/pocket_kit.json`: 1,237 instances (489 British + 489
+  German + 259 neutral) using 40 of the 42 existing trench-kit module types,
+  581,862 LOD0 tris, 269,758 selected shadow tris, exact 180-degree
+  British/German position/basis twins, 44 anchors plus 18 traversal anchors
+  (12 ladder, 6 vault) validated against `core.ww1_movement`; grounding worst
+  float 0.335 m / bury -1.12 m; 2,410 walk-corridor samples with zero capsule
+  or clearance violations; wire-gap crossing lane, sunken road and cellar
+  entry/floor walkability checks pass. Includes trench dressing, sandbags,
+  wire belts, duckboards, revetments, fire-step boards, ladders, ruins,
+  orchard, graveyard, lone tree, pillbox emplacement, aid post, basin wreckage
+  and crater debris.
+- **Runnable Godot loader and lab:** `game/src/ui/ww1_pocket_world.gd`
+  (`WW1PocketWorld`, reusable `Node3D`) asynchronously builds the overcast
+  lighting/sky/fog/ACES environment, terrain chunks, strip, shadow proxy,
+  apron, water and per-module MultiMesh kit (shared 9-material ORM palette;
+  uncompressed runtime texture path default) across frames with staged timing
+  stats. Lab scene `lookdev/pocket_world/pocket_world_lab.tscn`/`.gd` provides
+  `--shot` / `--shots` / `--bench` modes and 7 fixed stations
+  (`allied_front_inside`, `allied_firestep_nml`, `nml_crossing`,
+  `german_strongpoint`, `flooded_basin`, `aid_post_support`, `overview`);
+  local GTX 1070 Ti Forward+ warm load ~1.72-1.85 s in final benches
+  (1.76-2.13 s across runs; <=4 s target), max step ~0.45-0.49 s; final
+  1920x1080 + 1600x900 renders and 150-frame benches are
+  temp artifacts outside the repo and are summarized in
+  `docs/lookdev/POCKET_WORLD.md`.
+- **Tests/validation:** `game/tests/unit/tools/test_ww1_pocket.py` and
+  `tests/unit/ww1_terrain_field_test.gd` cover static spec/budget validation,
+  network/crater symmetry, field/fixture parity, capsule floors, chunk
+  heightmap, deterministic kit rebuild to exact committed bytes, side
+  symmetry, walk coverage, world/lab resource contract and env-gated full
+  byte-identical rebuild; `python tools/ww1_art/verify_pocket.py` (including
+  deterministic byte-identical rebuild) passes. This is pocket look-dev /
+  runtime evidence only: characters/weapons are not yet integrated into the
+  pocket scene, mission/UI/era switching are not wired, external blind/manual
+  review and Gates 1-5 sign-off remain pending.
 
 ## Next-Era (WW1) Pivot Standards & Spike Phase (Adopted 2026-12-27; Implementation Not Started)
 
