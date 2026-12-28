@@ -30,7 +30,7 @@ const MESH_CELL := 1.28
 const MESH_NX := 201
 const MESH_NZ := 251
 
-const CAPSULE_RADIUS_M := 0.4
+const CAPSULE_RADIUS_M := 0.3
 const FLOOR_SNAP_M := 0.35
 const MAX_FLOOR_ANGLE_DEG := 46.0
 const SIDE_BRITISH := "british_commonwealth"
@@ -231,6 +231,17 @@ func capsule_standable(x: float, z: float, radius: float = CAPSULE_RADIUS_M, max
 		var ang: float = float(k) * TAU / 8.0
 		var rh: float = ground_height(x + cos(ang) * radius, z + sin(ang) * radius)
 		if absf(rh - h) > max_step:
+			return false
+	return true
+
+
+func capsule_clear_of_rise(x: float, z: float, radius: float, ref_y: float, max_rise: float) -> bool:
+	## Wall/step collision for a capsule that is allowed to overhang ledges: only
+	## ring samples rising above ref_y + max_rise block movement.
+	for k in range(8):
+		var ang: float = float(k) * TAU / 8.0
+		var rh: float = ground_height(x + cos(ang) * radius, z + sin(ang) * radius)
+		if rh - ref_y > max_rise:
 			return false
 	return true
 

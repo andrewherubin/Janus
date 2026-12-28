@@ -172,7 +172,8 @@ static func enemy_hit_chance(
 	target_crouched: bool,
 	target_moving: bool,
 	target_sprinting: bool,
-	aim_seconds: float
+	aim_seconds: float,
+	target_exposed: bool = false
 ) -> float:
 	var ai_role: String = str(enemy_data.get("ai_role", "infantry"))
 	var base: float = 0.54
@@ -199,8 +200,10 @@ static func enemy_hit_chance(
 		target_factor *= 0.84
 	if target_sprinting:
 		target_factor *= 0.74
+	if target_exposed:
+		target_factor *= 1.12
 	var chance: float = base * distance_factor * aim_scale * target_factor
-	return clampf(chance, 0.03, 0.90)
+	return clampf(chance, 0.03, 0.92 if target_exposed else 0.90)
 
 
 static func roll_enemy_shot(chance: float, roll: float) -> bool:

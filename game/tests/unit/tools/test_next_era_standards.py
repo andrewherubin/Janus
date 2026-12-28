@@ -95,11 +95,28 @@ def test_manifest_encodes_reconciled_performance_and_lod_limits():
     assert 0.85 <= movement["jump_apex_m"] <= 1.1
     assert movement["jump_apex_m"] > movement["step_height_m"]
     assert movement["step_height_m"] == 0.55
-    assert movement["capsule_radius_m"] == 0.4
+    assert movement["capsule_radius_m"] == 0.3
+    assert movement["capsule_diameter_m"] == 0.6
     assert movement["floor_snap_m"] == 0.35
     assert movement["max_floor_angle_deg"] == 46.0
+    assert movement["upper_level_walkable"] is True
+    assert movement["step_off_ledges_allowed"] is True
+    assert movement["fall_safe_height_m"] == 1.8
+    assert movement["fall_damage_per_m"] == 14.0
+    assert movement["fall_damage_max"] == 60.0
+    assert movement["fall_damage_min_health"] == 1.0
     assert movement["ads_raise_s"] == [0.30, 0.42]
     assert "playtest" in gate0["movement_playtest_update"].lower()
+    zones = data["mission_zones"]
+    assert zones["defense_hold_radius_m"]["front_strongpoint"] == 15.0
+    assert zones["defense_hold_radius_m"]["front_bay_1"] == 12.0
+    assert zones["defense_hold_radius_m"]["front_traverse"] == 10.0
+    ambient = data["ambient_battle"]
+    assert ambient["enabled"] is True
+    assert ambient["friendly_actors"] + ambient["enemy_actors"] == 12
+    assert ambient["damage_to_player"] is False
+    assert ambient["counts_as_mission_enemy"] is False
+    assert ambient["affects_objectives"] is False
     vs = data["vertical_slice"]
     assert vs["player_sides"] == ["british_commonwealth", "german_empire"]
     assert vs["gas_in_first_slice"] is False

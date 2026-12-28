@@ -302,12 +302,19 @@ def test_python_reference_values_match_standards_manifest() -> None:
             bounds = animation["reload_s"][reload_map[profile.reload_kind]]
             assert bounds[0] <= profile.reload_duration <= bounds[1], weapon_id
     traversal_text = standards["gate0_decisions"]["traversal"]
-    assert "0.4 m capsule" in traversal_text
+    assert "0.30 m capsule" in traversal_text
     assert "0.35 m floor snap" in traversal_text
     assert "46 degree max floor angle" in traversal_text
-    assert movement.CAPSULE_RADIUS_M == 0.4
+    assert movement.CAPSULE_RADIUS_M == 0.3
+    assert movement.CAPSULE_DIAMETER_M == 0.6
     assert movement.FLOOR_SNAP_M == 0.35
     assert movement.MAX_FLOOR_ANGLE_DEG == 46.0
+    assert movement.FALL_SAFE_HEIGHT_M == movement_std["fall_safe_height_m"] == 1.8
+    assert movement.FALL_DAMAGE_PER_M == movement_std["fall_damage_per_m"] == 14.0
+    assert movement.FALL_DAMAGE_MAX == movement_std["fall_damage_max"] == 60.0
+    assert movement.FALL_DAMAGE_MIN_HEALTH == movement_std["fall_damage_min_health"] == 1.0
+    assert movement_std["upper_level_walkable"] is True
+    assert movement_std["step_off_ledges_allowed"] is True
     for weapon_id in ("smle_no1_mk3", "gewehr_98"):
         profile = actions.actions_for(weapon_id)
         assert profile.weapon_class == "bolt_rifle"
@@ -453,6 +460,10 @@ def test_movement_fixture_replays_python_reference() -> None:
             sprinting=case["sprinting"],
             traversing=case["traversing"],
         )
+        assert actual == pytest.approx(case["expected"], abs=1e-9)
+    assert fixture["fall_damage_cases"]
+    for case in fixture["fall_damage_cases"]:
+        actual = movement.fall_damage(case["fall_height_m"])
         assert actual == pytest.approx(case["expected"], abs=1e-9)
     for case in fixture["error_cases"]:
         assert _movement_error(case["kind"], case["args"]) == case["expected_error"]

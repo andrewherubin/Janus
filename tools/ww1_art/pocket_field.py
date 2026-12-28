@@ -530,7 +530,7 @@ class WorldSpec:
         for pl in self.polylines:
             self.segments.extend(pl.segments)
             # circular widened joint pads at every interior polyline vertex so
-            # the 0.4 m capsule can round corners and 60/90-degree bends cleanly
+            # the 0.3 m capsule can round corners and 60/90-degree bends cleanly
             pad_depth = {"front": 2.30, "support": 2.30, "comm": 2.15, "sap": 1.75}.get(pl.family, 2.30)
             for vi in range(1, len(pl.points) - 1):
                 sa = pl.segments[vi - 1]

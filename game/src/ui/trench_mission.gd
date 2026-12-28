@@ -16,6 +16,7 @@ const PLAYER_SCRIPT = preload("res://game/src/ui/trench_player.gd")
 const ENEMY_SCRIPT = preload("res://game/src/ui/trench_enemy_actor.gd")
 const FX_SCRIPT = preload("res://game/src/ui/trench_fx.gd")
 const HUD_SCRIPT = preload("res://game/src/ui/trench_mission_hud.gd")
+const AMBIENT_SCRIPT = preload("res://game/src/ui/ambient_battle.gd")
 const Rules = preload("res://game/src/rules/ww1_trench_mission_rules.gd")
 const Guidance = preload("res://game/src/rules/ww1_guidance_rules.gd")
 const WaypointScript = preload("res://game/src/ui/trench_waypoint_marker.gd")
@@ -29,6 +30,14 @@ const GRIP_PATH := "res://game/assets/ww1/characters/grip_poses.json"
 const CHAR_DIR := "res://game/assets/ww1/characters/"
 const WEAPON_DIR := "res://game/assets/ww1/weapons/"
 const MISSION_IDS := ["ww1_over_the_top", "ww1_stand_to"]
+const ENEMY_EXPOSED_COVER_MAX := 0.35
+const MAX_EXPOSED_ADVANCERS := 4
+const ENEMY_EXPOSED_FIRE_RANGE_BONUS_M := 16.0
+const ENEMY_EXPOSED_FIRE_CD_MULT := 0.78
+const ENEMY_EXPOSED_SETTLE_MULT := 0.90
+const ENEMY_EXPOSED_SUPPRESSION_AIMED_FRACTION := 0.30
+const ENEMY_EXPOSED_SUPPRESSION_CHANCE_MULT := 0.35
+const ENEMY_EXPOSED_TOP_DAMAGE_MULT := 1.25
 const SIDE_ALIASES := {
 	"british": Rules.SIDE_BRITISH,
 	"british_commonwealth": Rules.SIDE_BRITISH,
@@ -94,6 +103,7 @@ var state: RefCounted
 var player: Node3D
 var kit_colliders: WW1KitColliders
 var fx: Node3D
+var ambient: Node3D
 var enemy_root: Node3D
 var hud: CanvasLayer
 var grip_doc: Dictionary = {}
@@ -418,6 +428,10 @@ func _load_mission() -> void:
 	_setup_ambient()
 	if mission_kind == "assault":
 		_spawn_initial_defenders()
+	t_stage = Time.get_ticks_msec()
+	_setup_ambient_battle()
+	load_stats["stages"]["ambient_ms"] = Time.get_ticks_msec() - t_stage
+	load_stats["ambient_actors"] = (ambient.call("get_state") as Dictionary).get("actor_count", 0) if ambient != null else 0
 	_probe_index = 0
 	_refresh_phase_visuals(true)
 	player.teleport_to(spawn_feet, facing_yaw)
@@ -507,24 +521,61 @@ func _start_background_template_load() -> void:
 
 
 func _load_background_templates_async() -> void:
-	var folder: String = str(Rules.FACTION_FOLDER[enemy_side])
-	for lod in [1, 0]:
-		if not templates.has("char_%s_%d" % [folder, lod]):
-			await get_tree().process_frame
-			if not is_inside_tree():
-				return
-			_ensure_template("char_%s_%d" % [folder, lod])
-			await get_tree().process_frame
+	var folders: Array = [
+		str(Rules.FACTION_FOLDER[enemy_side]),
+		str(Rules.FACTION_FOLDER[player_side]),
+	]
+	for folder_v in folders:
+		var folder: String = str(folder_v)
+		for lod in [1, 0]:
+			if not templates.has("char_%s_%d" % [folder, lod]):
+				await get_tree().process_frame
+				if not is_inside_tree():
+					return
+				_ensure_template("char_%s_%d" % [folder, lod])
+				await get_tree().process_frame
 	_background_loading = false
 
 
 func preload_all_enemy_templates() -> void:
 	while _background_loading:
 		await get_tree().process_frame
-	var folder: String = str(Rules.FACTION_FOLDER[enemy_side])
-	for lod in [0, 1, 2]:
-		_ensure_template("char_%s_%d" % [folder, lod])
-	_ensure_template("weapon_%s" % _enemy_visual_weapon())
+	for side_v in [enemy_side, player_side]:
+		var folder: String = str(Rules.FACTION_FOLDER[side_v])
+		for lod in [0, 1, 2]:
+			_ensure_template("char_%s_%d" % [folder, lod])
+	_ensure_template("weapon_smle_no1_mk3")
+	_ensure_template("weapon_gewehr_98")
+
+
+func _setup_ambient_battle() -> void:
+	ambient = null
+	if player == null or field == null:
+		return
+	# Ambient friendlies/enemies need both faction LOD2 templates plus the
+	# friendly LOD1 silhouette and both world rifles before the layer spawns.
+	for side_v in [player_side, enemy_side]:
+		var folder: String = str(Rules.FACTION_FOLDER[side_v])
+		_ensure_template("char_%s_2" % folder)
+	_ensure_template("char_%s_1" % str(Rules.FACTION_FOLDER[player_side]))
+	_ensure_template("weapon_smle_no1_mk3")
+	_ensure_template("weapon_gewehr_98")
+	var node: Node3D = AMBIENT_SCRIPT.new() as Node3D
+	node.name = "AmbientBattle"
+	add_child(node)
+	var ok: bool = bool(node.call(
+		"setup", self, field, player, anchors, sector_raw, seed_value, player_side, enemy_side, ENEMY_SCRIPT
+	))
+	if not ok:
+		node.queue_free()
+		return
+	ambient = node
+
+
+func get_ambient_state() -> Dictionary:
+	if ambient == null or not is_instance_valid(ambient):
+		return {"ok": false}
+	return ambient.call("get_state") as Dictionary
 
 
 func _enemy_visual_weapon() -> String:
@@ -880,6 +931,101 @@ func _active_enemy_count() -> int:
 	return count
 
 
+func _terrain_cover_at(pos: Vector3) -> float:
+	if field == null:
+		return 0.0
+	var y: float = field.ground_height(pos.x, pos.z)
+	var max_rise: float = 0.0
+	var r: float = 2.6
+	for off in [Vector2(r, 0.0), Vector2(-r, 0.0), Vector2(0.0, r), Vector2(0.0, -r)]:
+		var h: float = field.ground_height(pos.x + off.x, pos.z + off.y)
+		if h - y > max_rise:
+			max_rise = h - y
+	return clampf(max_rise / 1.5, 0.0, 1.0)
+
+
+func _is_exposed_pos(pos: Vector3) -> bool:
+	return _terrain_cover_at(pos) < ENEMY_EXPOSED_COVER_MAX
+
+
+func _nearest_covered_point(x: float, z: float) -> Vector2:
+	for ring in [2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 12.0, 14.0, 16.0]:
+		for k in range(16):
+			var ang: float = float(k) * TAU / 16.0
+			var cx: float = clampf(x + cos(ang) * float(ring), Rules.ARENA_MIN_X, Rules.ARENA_MAX_X)
+			var cz: float = clampf(z + sin(ang) * float(ring), Rules.ARENA_MIN_Z, Rules.ARENA_MAX_Z)
+			if field.slope_deg(cx, cz) > 35.0:
+				continue
+			var cpos: Vector3 = Vector3(cx, field.ground_height(cx, cz), cz)
+			if _terrain_cover_at(cpos) >= 0.50:
+				return Vector2(cx, cz)
+	return Vector2.INF
+
+
+func _route_between(start: Vector2, hold: Vector2, p: Vector2) -> bool:
+	var axis: Vector2 = hold - start
+	var total: float = axis.length()
+	if total < 1.0:
+		return false
+	var dir: Vector2 = axis / total
+	var rel: Vector2 = p - start
+	var along: float = rel.dot(dir)
+	if along < total * 0.10 or along > total * 0.90:
+		return false
+	var lateral: float = absf(rel.x * dir.y - rel.y * dir.x)
+	return lateral <= total * 0.45
+
+
+func _build_enemy_route(side_value: String, start: Vector3, hold: Vector2) -> Array:
+	var out: Array = []
+	var start2: Vector2 = Vector2(start.x, start.z)
+	if hold.distance_to(start2) > 1.0:
+		for role_step in ["support_trench", "front_line"]:
+			var pt_xz := Vector2.ZERO
+			var found_pt: bool = false
+			for a_id in anchors.keys():
+				var a: Dictionary = anchors[a_id] as Dictionary
+				if str(a.get("side", "")) == side_value and str(a.get("role", "")) == str(role_step):
+					var ap: Array = a.get("pos", []) as Array
+					if ap.size() >= 3:
+						pt_xz = Vector2(float(ap[0]), float(ap[2]))
+						found_pt = true
+						break
+			if found_pt and _route_between(start2, hold, pt_xz):
+				if out.is_empty() or (out[out.size() - 1] as Vector2).distance_to(pt_xz) > 1.6:
+					out.append(pt_xz)
+		var best_lane: Dictionary = {}
+		var best_score: float = 1.0e18
+		for l_v in (sector_raw.get("crater_lanes", []) as Array):
+			var l: Dictionary = l_v as Dictionary
+			var f_v: Array = l.get("from", []) as Array
+			var t_v: Array = l.get("to", []) as Array
+			if f_v.size() < 2 or t_v.size() < 2:
+				continue
+			var a2: Vector2 = Vector2(float(f_v[0]), float(f_v[1]))
+			var b2: Vector2 = Vector2(float(t_v[0]), float(t_v[1]))
+			var mid: Vector2 = (start2 + hold) * 0.5
+			var score: float = ((a2 + b2) * 0.5).distance_to(mid)
+			if score < best_score:
+				best_score = score
+				best_lane = {"a": a2, "b": b2}
+		if not best_lane.is_empty():
+			var ca: Vector2 = best_lane["a"] as Vector2
+			var cb: Vector2 = best_lane["b"] as Vector2
+			if ca.distance_to(start2) > cb.distance_to(start2):
+				var tmp: Vector2 = ca
+				ca = cb
+				cb = tmp
+			if _route_between(start2, hold, ca):
+				if out.is_empty() or (out[out.size() - 1] as Vector2).distance_to(ca) > 2.0:
+					out.append(ca)
+			if _route_between(start2, hold, cb):
+				if out.is_empty() or (out[out.size() - 1] as Vector2).distance_to(cb) > 2.0:
+					out.append(cb)
+	out.append(hold)
+	return out
+
+
 func _spawn_enemy(
 	side_value: String,
 	role: String,
@@ -900,6 +1046,11 @@ func _spawn_enemy(
 	world_feet.x = clampf(world_feet.x, Rules.ARENA_MIN_X, Rules.ARENA_MAX_X)
 	world_feet.z = clampf(world_feet.z, Rules.ARENA_MIN_Z, Rules.ARENA_MAX_Z)
 	world_feet.y = field.ground_height(world_feet.x, world_feet.z)
+	if (group == "wave" or group == "probe") and not extra.has("route") \
+			and _terrain_cover_at(world_feet) < ENEMY_EXPOSED_COVER_MAX:
+		var covered: Vector2 = _nearest_covered_point(world_feet.x, world_feet.z)
+		if covered != Vector2.INF:
+			world_feet = Vector3(covered.x, field.ground_height(covered.x, covered.y), covered.y)
 	var data: Dictionary = _enemy_data(side_value, role)
 	if data.is_empty():
 		return {}
@@ -923,6 +1074,16 @@ func _spawn_enemy(
 		return {}
 	actor.set_facing_yaw(aim_yaw_deg)
 	actor.call("advance_initial", 0.13 * float(next_enemy_id % 7))
+	var route: Array = []
+	if extra.has("route"):
+		for pair_v in (extra["route"] as Array):
+			var pair: Array = pair_v as Array
+			if pair.size() >= 2:
+				route.append(Vector2(float(pair[0]), float(pair[1])))
+	elif extra.has("hold_pos"):
+		var hp: Array = extra["hold_pos"] as Array
+		if hp.size() >= 2:
+			route = _build_enemy_route(side_value, world_feet, Vector2(float(hp[0]), float(hp[1])))
 	var health: float = Rules.enemy_health(data)
 	var rec: Dictionary = {
 		"id": next_enemy_id,
@@ -943,6 +1104,8 @@ func _spawn_enemy(
 		"target_node": str(extra.get("target_node", "")),
 		"lane": str(extra.get("lane", "")),
 		"wave_index": int(extra.get("wave_index", -1)),
+		"route": route,
+		"route_i": int(extra.get("route_i", 0)),
 		"alert": false,
 		"alert_timer": 0.0,
 		"aim_t": 0.0,
@@ -950,6 +1113,8 @@ func _spawn_enemy(
 		"capture_t": 0.0,
 		"move_speed": 0.0,
 		"crouch": float(extra.get("crouch", 0.30 if group == "defender" else 0.0)),
+		"cover": 1.0,
+		"exposed": false,
 		"dead_time": 0.0,
 		"last_seen": world_feet,
 		"hit_flash": 0.0,
@@ -994,7 +1159,8 @@ func _spawn_initial_defenders() -> void:
 				var cand: Vector2 = center + tangent * along + normal * lateral
 				cand.x = clampf(cand.x, Rules.ARENA_MIN_X, Rules.ARENA_MAX_X)
 				cand.y = clampf(cand.y, Rules.ARENA_MIN_Z, Rules.ARENA_MAX_Z)
-				if field.capsule_standable(cand.x, cand.y) and field.slope_deg(cand.x, cand.y) <= 40.0:
+				if field.capsule_standable(cand.x, cand.y) and field.slope_deg(cand.x, cand.y) <= 40.0 \
+						and _terrain_cover_at(Vector3(cand.x, field.ground_height(cand.x, cand.y), cand.y)) >= 0.45:
 					best = cand
 					placed = true
 					break
@@ -1005,7 +1171,8 @@ func _spawn_initial_defenders() -> void:
 					if rad > radius * 0.55:
 						rad = radius * 0.45
 					var cand2: Vector2 = center + Vector2(cos(ang), sin(ang)) * rad
-					if field.capsule_standable(cand2.x, cand2.y) and field.slope_deg(cand2.x, cand2.y) <= 40.0:
+					if field.capsule_standable(cand2.x, cand2.y) and field.slope_deg(cand2.x, cand2.y) <= 40.0 \
+							and _terrain_cover_at(Vector3(cand2.x, field.ground_height(cand2.x, cand2.y), cand2.y)) >= 0.35:
 						best = cand2
 						placed = true
 						break
@@ -1070,7 +1237,11 @@ func _spawn_wave_from_event(data: Dictionary) -> void:
 		var yaw_deg: float = rad_to_deg(atan2(-aim_dir.x, -aim_dir.y))
 		var rec: Dictionary = _spawn_enemy(
 			enemy_side, str(roles[i]), feet, yaw_deg, "wave",
-			{"state": "advance", "lane": lane_id, "wave_index": wave_index, "target_role": target_role, "target_node": target_node_id}
+			{
+				"state": "advance", "lane": lane_id, "wave_index": wave_index,
+				"target_role": target_role, "target_node": target_node_id,
+				"hold_pos": [target_pos.x, target_pos.y],
+			}
 		)
 		if not rec.is_empty():
 			online += 1
@@ -1104,7 +1275,11 @@ func _spawn_probe_entry(entry: Dictionary) -> void:
 		var aim_dir: Vector2 = target_pos - p2
 		_spawn_enemy(
 			enemy_side, str(roles[i]), feet, rad_to_deg(atan2(-aim_dir.x, -aim_dir.y)), "probe",
-			{"state": "advance", "lane": str(lane.get("id", "")), "target_role": target_role, "target_node": str(target_node.get("id", ""))}
+			{
+				"state": "advance", "lane": str(lane.get("id", "")), "target_role": target_role,
+				"target_node": str(target_node.get("id", "")),
+				"hold_pos": [target_pos.x, target_pos.y],
+			}
 		)
 
 
@@ -1182,6 +1357,8 @@ func advance(dt: float) -> void:
 	_update_probe_spawns()
 	_update_enemies(delta)
 	_update_grenades(delta)
+	if ambient != null and is_instance_valid(ambient):
+		ambient.call("advance", delta, float(state.time), mission_elapsed)
 	if fx != null:
 		fx.advance(delta)
 	var rt: Node = _audio_runtime()
@@ -1924,6 +2101,11 @@ func _on_player_shot_fired(muzzle_world: Vector3, aim_dir: Vector3, snap: Dictio
 	var zone: String = str(hit_data.get("zone", "torso"))
 	var dist: float = float(hit_data.get("distance", trace_t))
 	var damage: float = float(Rules.player_hit_damage(player.weapon_id, zone, dist, _rng_combat.randf()))
+	var target_actor: Node3D = best_rec.get("actor", null) as Node3D
+	if target_actor != null and is_instance_valid(target_actor):
+		if _terrain_cover_at(target_actor.position) < ENEMY_EXPOSED_COVER_MAX:
+			# Exposed runners on the upper level / open ground have no cover.
+			damage *= ENEMY_EXPOSED_TOP_DAMAGE_MULT
 	shots_hit += 1
 	hud.show_hit_marker()
 	if fx != null:
@@ -2156,8 +2338,30 @@ func _update_enemies(delta: float) -> void:
 	var crouched: bool = str(player.movement.stance) == "crouch"
 	var moving: bool = player.last_moved_distance > 0.0005
 	var sprinting: bool = bool(player.movement.sprinting)
+	var player_exposed: bool = player.is_alive() and _is_exposed_pos(p_pos)
 	var kept: Array = []
 	var overlay_candidates: Array = []
+	var exposed_runners: int = 0
+	for rec_v in enemies:
+		var pre: Dictionary = rec_v as Dictionary
+		if not bool(pre.get("alive", false)):
+			continue
+		var pre_actor: Node3D = pre.get("actor", null) as Node3D
+		if pre_actor == null or not is_instance_valid(pre_actor):
+			continue
+		var pre_pos: Vector3 = pre_actor.position
+		var pre_cover: float = float(pre.get("cover", 0.0))
+		var cached_pos: Vector2 = pre.get("cover_pos", Vector2(9999.0, 9999.0)) as Vector2
+		if not bool(pre.get("cover_valid", false)) \
+				or Vector2(pre_pos.x - cached_pos.x, pre_pos.z - cached_pos.y).length_squared() > 0.09:
+			pre_cover = _terrain_cover_at(pre_pos)
+			pre["cover_pos"] = Vector2(pre_pos.x, pre_pos.z)
+			pre["cover_valid"] = true
+		pre["cover"] = pre_cover
+		pre["exposed"] = pre_cover < ENEMY_EXPOSED_COVER_MAX
+		var pre_group: String = str(pre.get("group", ""))
+		if (pre_group == "wave" or pre_group == "probe") and bool(pre["exposed"]):
+			exposed_runners += 1
 	for rec_v in enemies:
 		var rec: Dictionary = rec_v as Dictionary
 		var actor: Node3D = rec["actor"] as Node3D
@@ -2187,9 +2391,14 @@ func _update_enemies(delta: float) -> void:
 		var vision: float = float(data.get("vision_range", 42.0))
 		var fov_half_cos: float = cos(deg_to_rad(clampf(float(data.get("fov_degrees", 180.0)) * 0.5, 30.0, 180.0)))
 		var can_see: bool = false
+		var want_los: bool = false
 		if flat_dist < 7.5:
 			can_see = true
 		elif flat_dist <= vision * 1.15 and facing_dot >= fov_half_cos * 0.85:
+			want_los = true
+		elif player_exposed and flat_dist <= minf(vision * 1.75, 62.0) and facing_dot >= -0.25:
+			want_los = true
+		if want_los and player.is_alive():
 			can_see = _has_los(pos + Vector3(0.0, 1.35, 0.0), p_eye)
 		var heard_gunfire: bool = _player_gunfire_alert_t > 0.0 and flat_dist <= float(data.get("hearing_range", 46.0))
 		if can_see and player.is_alive():
@@ -2207,7 +2416,8 @@ func _update_enemies(delta: float) -> void:
 		var los: bool = can_see and player.is_alive()
 		var group: String = str(rec["group"])
 		var role: String = str(rec["role"])
-		var state_name: String = str(rec["state"])
+		var cover: float = float(rec.get("cover", _terrain_cover_at(pos)))
+		var enemy_exposed: bool = cover < ENEMY_EXPOSED_COVER_MAX
 		var move_speed_target: float = 0.0
 		var desired_yaw: float = float(rec["aim_yaw"])
 		var aiming: bool = false
@@ -2215,39 +2425,55 @@ func _update_enemies(delta: float) -> void:
 		if group == "wave" or group == "probe":
 			speed_base = maxf(speed_base, 2.75)
 		var target_pos: Vector3 = pos
-		var has_advance_target: bool = false
+		var crouch_target: float = clampf(float(rec.get("crouch", 0.0)), 0.0, 1.0)
 		if group == "defender":
 			desired_yaw = float(rec["home_yaw"])
 			if bool(rec["alert"]):
-				var tgt: Vector3 = (rec["last_seen"] as Vector3)
+				var tgt: Vector3 = rec["last_seen"] as Vector3
 				var d2: Vector2 = Vector2(tgt.x - pos.x, tgt.z - pos.z)
 				if d2.length() > 0.2:
 					desired_yaw = rad_to_deg(atan2(-d2.x, -d2.y))
-			# Defenders hold their trench post, facing the threat.
 			if bool(rec["alert"]) and los and flat_dist < 72.0:
 				aiming = true
 		else:
-			# Advancers (probe/wave) move on their target node or the player.
-			if group == "probe" or (mission_kind == "defense" and str(rec.get("target_node", "")) != ""):
+			var route: Array = rec.get("route", []) as Array
+			var route_i: int = int(rec.get("route_i", 0))
+			if not route.is_empty():
+				while route_i < route.size() - 1:
+					var wp: Vector2 = route[route_i] as Vector2
+					if Vector2(pos.x - wp.x, pos.z - wp.y).length() <= 1.8:
+						route_i += 1
+					else:
+						break
+				rec["route_i"] = route_i
+				var wp2: Vector2 = route[route_i] as Vector2
+				target_pos = Vector3(wp2.x, field.ground_height(wp2.x, wp2.y), wp2.y)
+			elif group == "probe" or (mission_kind == "defense" and str(rec.get("target_node", "")) != ""):
 				var tn: Dictionary = _raw_node_by_id(str(rec["target_node"]))
 				var tnp: Array = tn.get("pos", [0.0, 90.0]) as Array
 				target_pos = Vector3(float(tnp[0]), field.ground_height(float(tnp[0]), float(tnp[1])), float(tnp[1]))
-				has_advance_target = true
 			else:
 				target_pos = p_pos
-				has_advance_target = true
 			var to_t: Vector2 = Vector2(target_pos.x - pos.x, target_pos.z - pos.z)
 			var dist_t: float = to_t.length()
 			var stop_for_fight: bool = los and flat_dist <= maxf(16.0, float(data.get("preferred_range", 14.0)) + 4.0)
-			if group == "probe" and dist_t <= 2.2:
+			var fire_pause: bool = false
+			if enemy_exposed:
+				var cycle: float = fmod(float(state.time) + float(rec["id"]) * 1.37, 5.5)
+				if cycle > 3.9:
+					fire_pause = true
+			var at_final_waypoint: bool = route.is_empty() or route_i >= route.size() - 1
+			if group == "probe" and at_final_waypoint and dist_t <= 2.2:
 				stop_for_fight = false
 				move_speed_target = 0.0
 				aiming = true
-			elif stop_for_fight:
+			elif stop_for_fight or (fire_pause and los and flat_dist <= 46.0):
 				move_speed_target = 0.0
 				aiming = true
+				if fire_pause and enemy_exposed:
+					crouch_target = 0.72
 			elif dist_t > 1.2:
-				move_speed_target = speed_base
+				var step_speed: float = speed_base * (0.86 if enemy_exposed else 1.0)
 				var dir2: Vector2 = to_t / maxf(0.001, dist_t)
 				var sep := Vector2.ZERO
 				for other_v in enemies:
@@ -2263,16 +2489,32 @@ func _update_enemies(delta: float) -> void:
 						sep += od / ol * (1.8 - ol)
 				dir2 = (dir2 + sep * 0.6).normalized()
 				desired_yaw = rad_to_deg(atan2(-dir2.x, -dir2.y))
-				var step_len: float = move_speed_target * delta
-				var nx: float = pos.x + dir2.x * step_len
-				var nz: float = pos.z + dir2.y * step_len
-				nx = clampf(nx, Rules.ARENA_MIN_X, Rules.ARENA_MAX_X)
-				nz = clampf(nz, Rules.ARENA_MIN_Z, Rules.ARENA_MAX_Z)
+				var step_len: float = step_speed * delta
+				var nx: float = clampf(pos.x + dir2.x * step_len, Rules.ARENA_MIN_X, Rules.ARENA_MAX_X)
+				var nz: float = clampf(pos.z + dir2.y * step_len, Rules.ARENA_MIN_Z, Rules.ARENA_MAX_Z)
 				var ng: float = field.ground_height(nx, nz)
-				if ng - pos.y <= 0.75:
+				var next_cover: float = _terrain_cover_at(Vector3(nx, ng, nz))
+				var entering_open: bool = (not enemy_exposed) and next_cover < ENEMY_EXPOSED_COVER_MAX
+				if entering_open and exposed_runners >= MAX_EXPOSED_ADVANCERS:
+					# Hold in cover; only a bounded number of runners cross the open top at once.
+					move_speed_target = 0.0
+					crouch_target = 0.72
+					if los and flat_dist <= 60.0:
+						aiming = true
+				elif ng - pos.y <= 0.75:
+					move_speed_target = step_speed
+					if enemy_exposed:
+						crouch_target = 0.55
 					pos.x = nx
 					pos.z = nz
 					pos.y = ng
+					if entering_open:
+						exposed_runners += 1
+					elif enemy_exposed and next_cover >= ENEMY_EXPOSED_COVER_MAX:
+						exposed_runners = maxi(0, exposed_runners - 1)
+					rec["cover"] = next_cover
+					rec["cover_pos"] = Vector2(pos.x, pos.z)
+					rec["exposed"] = next_cover < ENEMY_EXPOSED_COVER_MAX
 			if bool(rec["alert"]) and los and flat_dist <= 70.0:
 				aiming = true
 				var tp: Vector2 = Vector2(p_pos.x - pos.x, p_pos.z - pos.z)
@@ -2300,6 +2542,8 @@ func _update_enemies(delta: float) -> void:
 									rec["state"] = "hold"
 						else:
 							rec["capture_t"] = maxf(0.0, float(rec["capture_t"]) - delta * 2.0)
+		rec["crouch"] = crouch_target
+		rec["aim_pose"] = aiming
 		# Commit logical position to the visual actor before firing/LOD updates.
 		if actor != null and is_instance_valid(actor):
 			actor.position = pos
@@ -2308,19 +2552,29 @@ func _update_enemies(delta: float) -> void:
 		var weapon_id: String = str(data.get("weapon_id", "smle_no1_mk3"))
 		var is_pistol: bool = weapon_id in ["webley_mk6", "luger_p08"]
 		var fire_range: float = 34.0 if is_pistol else (66.0 if role == "sniper" else 58.0)
+		if player_exposed and bool(rec["alert"]) and los:
+			fire_range += ENEMY_EXPOSED_FIRE_RANGE_BONUS_M
 		if bool(rec["alert"]) and los and flat_dist <= fire_range:
 			aiming = true
+			rec["aim_pose"] = true
 			rec["aim_t"] = float(rec["aim_t"]) + delta
 			var settle: float = 1.25 if role == "sniper" else (0.9 if not is_pistol else 0.65)
+			if player_exposed:
+				settle *= ENEMY_EXPOSED_SETTLE_MULT
+				if float(rec["aim_t"]) < settle:
+					# Stagger the exposed-target volley by deterministic per-id delay.
+					rec["fire_cd"] = maxf(float(rec["fire_cd"]), 0.12 + 0.16 * float(int(rec["id"]) % 6))
 			var role_bomber: bool = role == "bomber"
 			if role_bomber and flat_dist >= 7.0 and flat_dist <= 23.0 and float(rec["aim_t"]) >= 1.1 and float(rec["fire_cd"]) <= 0.0:
 				_enemy_throw_grenade(rec, p_pos)
 				rec["aim_t"] = 0.0
 				rec["fire_cd"] = 5.8
 			elif float(rec["aim_t"]) >= settle and float(rec["fire_cd"]) <= 0.0 and role != "bomber":
-				_enemy_fire(rec, p_eye, flat_dist, crouched, moving, sprinting, is_pistol)
+				_enemy_fire(rec, p_eye, flat_dist, crouched, moving, sprinting, is_pistol, player_exposed)
 				rec["aim_t"] = 0.0
 				var base_cd: float = 1.15 if is_pistol else (2.7 if role == "sniper" else 2.15)
+				if player_exposed:
+					base_cd *= ENEMY_EXPOSED_FIRE_CD_MULT
 				rec["fire_cd"] = base_cd + _rng_ai.randf() * 0.6
 		else:
 			rec["aim_t"] = maxf(0.0, float(rec["aim_t"]) - delta * 0.8)
@@ -2354,21 +2608,25 @@ func _update_enemies(delta: float) -> void:
 		var actor: Node3D = rec["actor"] as Node3D
 		if actor == null or not is_instance_valid(actor):
 			continue
-		var aim_flag: bool = bool(rec["alert"]) and bool(rec.get("alive", false))
+		var aim_flag: bool = bool(rec["alert"]) or bool(rec.get("aim_pose", false))
 		actor.call("set_state", float(rec["move_speed"]), float(rec["crouch"]), aim_flag)
 		actor.call("advance", delta, overlay_ids.has(int(rec["id"])))
 
 
-func _enemy_fire(rec: Dictionary, p_eye: Vector3, flat_dist: float, crouched: bool, moving: bool, sprinting: bool, is_pistol: bool) -> void:
+func _enemy_fire(rec: Dictionary, p_eye: Vector3, flat_dist: float, crouched: bool, moving: bool, sprinting: bool, is_pistol: bool, target_exposed: bool = false) -> void:
 	var actor: Node3D = rec["actor"] as Node3D
 	if actor == null or not is_instance_valid(actor):
 		return
 	var data: Dictionary = rec["data"] as Dictionary
 	var muzzle: Vector3 = actor.call("muzzle_world")
 	var target: Vector3 = p_eye
-	var chance: float = Rules.enemy_hit_chance(data, flat_dist, crouched, moving, sprinting, float(rec["aim_t"]))
+	var chance: float = Rules.enemy_hit_chance(data, flat_dist, crouched, moving, sprinting, float(rec["aim_t"]), target_exposed)
 	if is_pistol:
 		chance *= 0.82
+	if target_exposed:
+		# Exposed return fire mixes visible suppression bursts with aimed shots.
+		if _rng_combat.randf() >= ENEMY_EXPOSED_SUPPRESSION_AIMED_FRACTION:
+			chance *= ENEMY_EXPOSED_SUPPRESSION_CHANCE_MULT
 	var hit: bool = Rules.roll_enemy_shot(chance, _rng_combat.randf())
 	var end_point: Vector3 = target
 	if not hit:
@@ -3215,6 +3473,14 @@ func validate_remote_action(peer_id: int, action: Dictionary) -> Dictionary:
 	return {"ok": true, "reason": "", "peer_id": peer_id, "action": action_name}
 
 
+func _route_to_snapshot(route: Array) -> Array:
+	var out: Array = []
+	for wp_v in route:
+		var wp: Vector2 = wp_v as Vector2
+		out.append([snappedf(wp.x, 0.001), snappedf(wp.y, 0.001)])
+	return out
+
+
 func get_snapshot() -> Dictionary:
 	if not ready_done or state == null:
 		return {}
@@ -3238,6 +3504,8 @@ func get_snapshot() -> Dictionary:
 			"target_node": str(rec.get("target_node", "")),
 			"lane": str(rec.get("lane", "")),
 			"wave_index": int(rec.get("wave_index", -1)),
+			"route": _route_to_snapshot(rec.get("route", []) as Array),
+			"route_i": int(rec.get("route_i", 0)),
 			"alert": bool(rec.get("alert", false)),
 			"alert_timer": float(rec.get("alert_timer", 0.0)),
 			"aim_t": float(rec.get("aim_t", 0.0)),
@@ -3327,6 +3595,8 @@ func restore_snapshot(snapshot: Dictionary) -> bool:
 				"target_node": str(spec.get("target_node", "")),
 				"lane": str(spec.get("lane", "")),
 				"wave_index": int(spec.get("wave_index", -1)),
+				"route": spec.get("route", []) as Array,
+				"route_i": int(spec.get("route_i", 0)),
 			}
 		)
 		if not rec.is_empty():
@@ -3367,6 +3637,10 @@ func _exit_tree() -> void:
 		rt.stop_detail_emitters()
 	if player != null and is_instance_valid(player):
 		player.shutdown()
+	if ambient != null and is_instance_valid(ambient):
+		ambient.call("shutdown")
+		ambient.queue_free()
+		ambient = null
 	for rec_v in enemies:
 		var rec: Dictionary = rec_v as Dictionary
 		var actor: Node3D = rec.get("actor", null) as Node3D
