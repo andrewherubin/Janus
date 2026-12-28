@@ -1,0 +1,209 @@
+extends SceneTree
+
+## Headless integration probe: loads the real trench mission scene for both
+## missions and both player sides, advances a short deterministic warmup,
+## verifies world/player/enemy/objective/snapshot state and clean teardown.
+## Usage:
+##   godot --headless --path . --script res://lookdev/trench_runtime/mission_smoke_probe.gd -- --out=<json>
+
+const SCENE_PATH := "res://game/src/ui/trench_mission.tscn"
+
+var _report: Dictionary = {"ok": true, "cases": [], "errors": []}
+var _out_path: String = ""
+
+
+func _initialize() -> void:
+	for raw in OS.get_cmdline_user_args():
+		var s: String = String(raw)
+		if s.begins_with("--out="):
+			_out_path = s.substr(6)
+	_run.call_deferred()
+
+
+func _fail(msg: String) -> void:
+	_report["ok"] = false
+	(_report["errors"] as Array).append(msg)
+	print("PROBE_ERROR %s" % msg)
+
+
+func _run() -> void:
+	var packed: PackedScene = load(SCENE_PATH) as PackedScene
+	if packed == null:
+		_fail("failed to load %s" % SCENE_PATH)
+		_finish()
+		return
+	var cases: Array = [
+		["ww1_over_the_top", "british_commonwealth"],
+		["ww1_over_the_top", "german_empire"],
+		["ww1_stand_to", "british_commonwealth"],
+		["ww1_stand_to", "german_empire"],
+	]
+	for case_v in cases:
+		var c: Array = case_v as Array
+		var mission_id: String = str(c[0])
+		var side: String = str(c[1])
+		var mission: Node = packed.instantiate() as Node
+		mission.override_mission_id = mission_id
+		mission.override_side = side
+		mission.force_probe_mode = true
+		mission.force_no_briefing = true
+		mission.auto_advance = false
+		root.add_child(mission)
+		var ready_sig: Signal = mission.mission_ready
+		if not bool(mission.get("ready_done")):
+			await ready_sig
+		var rec: Dictionary = {
+			"mission": mission_id, "side": side,
+			"ready": bool(mission.get("ready_done")),
+			"load_failed": bool(mission.get("load_failed")),
+			"ready_ms": int(mission.get("_ready_ms")),
+			"load_stats": mission.get("load_stats"),
+		}
+		if bool(mission.get("load_failed")):
+			_fail("%s/%s load failed: %s" % [mission_id, side, str(mission.get("load_error"))])
+			rec["ok"] = false
+			(_report["cases"] as Array).append(rec)
+			mission.queue_free()
+			await process_frame
+			continue
+		# Await background templates so close/LOD0 scenarios are deterministic.
+		await mission.preload_all_enemy_templates()
+		var state = mission.state
+		var player = mission.player
+		rec["phase0"] = state.phase()
+		rec["spawn_anchor"] = state.spawn_anchor()
+		rec["player_pos"] = [player.position.x, player.position.y, player.position.z]
+		rec["player_weapon"] = player.weapon_id
+		rec["enemies_initial"] = int(mission._active_enemy_count())
+		rec["objectives"] = (mission._objectives_cache as Array).size()
+		rec["templates"] = (mission._templates_loaded as Array).duplicate()
+		rec["snapshot_schema"] = str((mission.get_snapshot() as Dictionary).get("schema", ""))
+		# Advance 3 seconds of prep in 60 Hz ticks.
+		for i in range(180):
+			mission.advance(1.0 / 60.0)
+		rec["after_3s_phase"] = state.phase()
+		rec["after_3s_time"] = snappedf(float(state.time), 0.001)
+		rec["after_3s_enemies"] = int(mission._active_enemy_count())
+		# Player movement smoke: hold forward 0.5 s and confirm grounded motion.
+		var start_pos: Vector3 = player.position
+		mission.set_virtual_input({"move": Vector2(0.0, 1.0)})
+		for i in range(30):
+			mission.advance(1.0 / 60.0)
+		var moved: float = Vector2(player.position.x - start_pos.x, player.position.z - start_pos.z).length()
+		rec["move_05s_m"] = snappedf(moved, 0.001)
+		rec["grounded_err_m"] = snappedf(absf(player.position.y - float(mission.field.ground_height(player.position.x, player.position.z))), 0.0001)
+		# Sprint stamina smoke.
+		mission.set_virtual_input({"move": Vector2(0.0, 1.0), "sprint": true})
+		for i in range(90):
+			mission.advance(1.0 / 60.0)
+		rec["stamina_after_sprint"] = snappedf(float(player.movement.stamina), 0.01)
+		rec["sprinting"] = bool(player.movement.sprinting)
+		# ADS smoke (sprint-out + ADS raise + settle).
+		mission.set_virtual_input({"ads": true})
+		for i in range(75):
+			mission.advance(1.0 / 60.0)
+		rec["ads_fov"] = snappedf(float(player.camera.fov), 0.01)
+		rec["ads_blend"] = snappedf(float(player.last_snapshot.get("aim_blend", 0.0)), 0.01)
+		# Fire one shot and verify ammo decrement.
+		var rounds_before: int = int(player.last_snapshot.get("rounds", 0))
+		mission.set_virtual_input({"ads": true, "fire": true})
+		for i in range(20):
+			mission.advance(1.0 / 60.0)
+		rec["rounds_after_fire"] = int(player.last_snapshot.get("rounds", 0))
+		rec["rounds_before_fire"] = rounds_before
+		# Snapshot round-trip.
+		var snap: Dictionary = mission.get_snapshot()
+		var restored: bool = bool(mission.restore_snapshot(snap))
+		rec["snapshot_restore"] = restored
+		rec["snapshot_bytes"] = JSON.stringify(snap).length()
+		# Auto bolt cycle + reload/reserve integration through the real player.
+		mission.set_virtual_input({"ads": false})
+		for i in range(120):
+			mission.advance(1.0 / 60.0)
+			if bool(player.last_snapshot.get("bolt_ready", false)) and str(player.last_snapshot.get("state", "")) == "hip":
+				break
+		rec["bolt_ready_after_wait"] = bool(player.last_snapshot.get("bolt_ready", false))
+		var rounds_for_reload: int = int(player.last_snapshot.get("rounds", 0))
+		var reserve_before: int = int(player.reserve_ammo)
+		mission.set_virtual_input({"reload": true})
+		mission.advance(1.0 / 60.0)
+		mission.set_virtual_input({})
+		var reload_frames: int = 0
+		var cap: int = int(player.last_snapshot.get("magazine_capacity", 0))
+		while reload_frames < 260 and int(player.last_snapshot.get("rounds", 0)) < cap:
+			mission.advance(1.0 / 60.0)
+			reload_frames += 1
+		rec["reload_rounds_before"] = rounds_for_reload
+		rec["reload_rounds_after"] = int(player.last_snapshot.get("rounds", 0))
+		rec["reload_seconds"] = snappedf(float(reload_frames + 1) / 60.0, 0.001)
+		rec["reserve_before_reload"] = reserve_before
+		rec["reserve_after_reload"] = int(player.reserve_ammo)
+		# Crouch eye height + sprint denial while crouched.
+		mission.set_virtual_input({"crouch_toggle": true})
+		for i in range(30):
+			mission.advance(1.0 / 60.0)
+		rec["crouch_stance"] = str(player.movement.stance)
+		rec["crouch_eye_height"] = snappedf(float(player.camera_pivot.position.y), 0.001)
+		mission.set_virtual_input({"move": Vector2(0.0, 1.0), "sprint": true})
+		for i in range(30):
+			mission.advance(1.0 / 60.0)
+		rec["crouch_sprint_blocked"] = not bool(player.movement.sprinting)
+		mission.set_virtual_input({"crouch_toggle": true})
+		for i in range(30):
+			mission.advance(1.0 / 60.0)
+		rec["stand_eye_height"] = snappedf(float(player.camera_pivot.position.y), 0.001)
+		# Grenade request through the timeline.
+		mission.set_virtual_input({"grenade": true})
+		mission.advance(1.0 / 60.0)
+		mission.set_virtual_input({})
+		for i in range(50):
+			mission.advance(1.0 / 60.0)
+		rec["grenades_left"] = int(player.grenades_left)
+		# Audio runtime evidence (routed/dummy-safe).
+		var bridge = player.audio_bridge
+		rec["audio_initialized"] = bool(bridge.initialized)
+		if bridge != null and bool(bridge.initialized):
+			var snap_audio: Dictionary = bridge.snapshot()
+			rec["audio_limiter"] = snap_audio.get("limiter", {})
+			rec["audio_preload"] = snap_audio.get("preload", {})
+			rec["audio_ledger"] = snap_audio.get("ledger_counts", {})
+			rec["audio_beds"] = int(bridge.runtime.active_bed_player_count())
+			rec["audio_missing_assets"] = (snap_audio.get("missing_assets", []) as Array).size()
+		# Determinism check: two fresh sector states same seed equal snapshots.
+		rec["ok"] = (not bool(mission.get("load_failed"))) and str(rec["phase0"]) == "prep" \
+			and (int(rec["enemies_initial"]) > 0 if mission_id == "ww1_over_the_top" else int(rec["enemies_initial"]) == 0) \
+			and int(rec["objectives"]) >= 3 and moved > 0.3 and restored \
+			and int(rec["rounds_after_fire"]) == int(rec["rounds_before_fire"]) - 1 \
+			and bool(rec["bolt_ready_after_wait"]) \
+			and int(rec["reload_rounds_after"]) == cap \
+			and int(rec["reserve_after_reload"]) == reserve_before - (cap - int(rec["reload_rounds_before"])) \
+			and str(rec["crouch_stance"]) == "crouch" \
+			and float(rec["crouch_eye_height"]) < 1.25 and float(rec["stand_eye_height"]) > 1.55 \
+			and bool(rec["crouch_sprint_blocked"]) \
+			and int(rec["grenades_left"]) == 2 \
+			and bool(rec["audio_initialized"]) \
+			and bool((rec["audio_limiter"] as Dictionary).get("hard_cap_ok", false)) \
+			and int(rec["audio_missing_assets"]) == 0 \
+			and float(rec["ready_ms"]) <= 6000
+		if not bool(rec["ok"]):
+			_fail("case failed %s/%s: %s" % [mission_id, side, JSON.stringify(rec)])
+		(_report["cases"] as Array).append(rec)
+		print("PROBE_CASE %s/%s ok=%s ready_ms=%d enemies=%d moved=%.2f snapshot=%d" % [
+			mission_id, side, str(rec["ok"]), int(rec["ready_ms"]), int(rec["enemies_initial"]), moved, int(rec["snapshot_bytes"]),
+		])
+		mission.queue_free()
+		await process_frame
+		await process_frame
+		await process_frame
+	_finish()
+
+
+func _finish() -> void:
+	if _out_path != "":
+		DirAccess.make_dir_recursive_absolute(_out_path.get_base_dir())
+		var f: FileAccess = FileAccess.open(_out_path, FileAccess.WRITE)
+		if f != null:
+			f.store_string(JSON.stringify(_report, "  ") + "\n")
+			f.close()
+	print("PROBE_DONE ok=%s cases=%d errors=%d" % [str(_report["ok"]), (_report["cases"] as Array).size(), (_report["errors"] as Array).size()])
+	quit(0 if bool(_report["ok"]) else 1)

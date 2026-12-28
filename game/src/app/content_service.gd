@@ -13,9 +13,6 @@ const WEAPONS_PATH := "res://game/data/weapons.json"
 const ENEMIES_PATH := "res://game/data/enemies.json"
 const MISSIONS_PATH := "res://game/data/missions.json"
 const MAPS_PATH := "res://game/data/maps.json"
-const ROLES_PATH := "res://game/data/ww1/roles_ww1.json"
-const SECTOR_PATH := "res://game/data/ww1/sector_ancre_juniper.json"
-const IDENTITY_PATH := "res://game/data/ww1/identity_ww1.json"
 const LEGACY_WEAPONS_PATH := "res://game/data/legacy_ww2_weapons.json"
 const LEGACY_ENEMIES_PATH := "res://game/data/legacy_ww2_enemies.json"
 const LEGACY_MISSIONS_PATH := "res://game/data/legacy_ww2_missions.json"
@@ -84,16 +81,35 @@ func load_legacy_maps() -> Dictionary:
 	return _load_json_dict(LEGACY_MAPS_PATH, "legacy_ww2_maps.json")
 
 
-func load_roles() -> Dictionary:
-	return _load_json_dict(ROLES_PATH, "roles_ww1.json")
+func active_era_profile(era: String = "") -> Dictionary:
+	var resolved := era.strip_edges()
+	if resolved == "":
+		resolved = EraContext.default_era_id()
+	return EraContext.profile_data(resolved)
 
 
-func load_sector() -> Dictionary:
-	return _load_json_dict(SECTOR_PATH, "sector_ancre_juniper.json")
+func load_roles(era: String = "") -> Dictionary:
+	var resolved := era if era != "" else EraContext.default_era_id()
+	var path := EraContext.content_path(resolved, "roles")
+	if path == "":
+		return {}
+	return _load_json_dict(path, "%s roles" % resolved)
 
 
-func load_identity() -> Dictionary:
-	return _load_json_dict(IDENTITY_PATH, "identity_ww1.json")
+func load_sector(era: String = "") -> Dictionary:
+	var resolved := era if era != "" else EraContext.default_era_id()
+	var path := EraContext.content_path(resolved, "sector")
+	if path == "":
+		return {}
+	return _load_json_dict(path, "%s sector" % resolved)
+
+
+func load_identity(era: String = "") -> Dictionary:
+	var resolved := era if era != "" else EraContext.default_era_id()
+	var path := EraContext.content_path(resolved, "identity")
+	if path == "":
+		return {}
+	return _load_json_dict(path, "%s identity" % resolved)
 
 
 func get_weapon(weapon_id: String) -> Dictionary:
@@ -276,15 +292,21 @@ func describe_enemy_composition(enemy_ids: Array) -> String:
 
 
 func get_weapon_for_class(
-	class_type: String, player_side: String = DEFAULT_PLAYER_SIDE, era: String = ACTIVE_ERA
+	class_type: String, player_side: String = "", era: String = ""
 ) -> Dictionary:
-	if era == "wwii":
+	var resolved_era := era.strip_edges()
+	if resolved_era == "":
+		resolved_era = EraContext.default_era_id()
+	var resolved_side := player_side.strip_edges()
+	if resolved_side == "":
+		resolved_side = EraContext.default_side(resolved_era)
+	if resolved_era == "wwii":
 		var legacy_weapon_id := str(LEGACY_WEAPON_BY_CLASS.get(class_type, "rifle_m24"))
 		return get_weapon(legacy_weapon_id)
-	var weapon_id := role_primary_weapon_id(class_type, player_side)
+	var weapon_id := role_primary_weapon_id(class_type, resolved_side)
 	if weapon_id == "":
 		var by_side: Dictionary = WEAPON_BY_CLASS_BY_SIDE.get(class_type, WEAPON_BY_CLASS_BY_SIDE["vanguard"])
-		weapon_id = str(by_side.get(player_side, WEAPON_BY_CLASS.get(class_type, "smle_no1_mk3")))
+		weapon_id = str(by_side.get(resolved_side, WEAPON_BY_CLASS.get(class_type, "smle_no1_mk3")))
 	return get_weapon(weapon_id)
 
 
@@ -318,22 +340,28 @@ func role_label_for_class(class_type: String) -> String:
 			return "Rifleman"
 
 
-func role_primary_weapon_id(class_type: String, player_side: String = DEFAULT_PLAYER_SIDE) -> String:
+func role_primary_weapon_id(class_type: String, player_side: String = "") -> String:
+	var resolved_side := player_side
+	if resolved_side == "":
+		resolved_side = EraContext.default_side(EraContext.default_era_id())
 	var entry := role_entry_for_class(class_type)
 	var by_side: Variant = entry.get("primary_by_side", {})
 	if typeof(by_side) == TYPE_DICTIONARY:
-		var weapon_id := str((by_side as Dictionary).get(player_side, "")).strip_edges()
+		var weapon_id := str((by_side as Dictionary).get(resolved_side, "")).strip_edges()
 		if weapon_id != "":
 			return weapon_id
 	return ""
 
 
-func role_kit_for_class(class_type: String, player_side: String = DEFAULT_PLAYER_SIDE) -> Array[String]:
+func role_kit_for_class(class_type: String, player_side: String = "") -> Array[String]:
 	var out: Array[String] = []
+	var resolved_side := player_side
+	if resolved_side == "":
+		resolved_side = EraContext.default_side(EraContext.default_era_id())
 	var entry := role_entry_for_class(class_type)
 	var kits: Variant = entry.get("kit_by_side", {})
 	if typeof(kits) == TYPE_DICTIONARY:
-		var raw: Variant = (kits as Dictionary).get(player_side, entry.get("kit", []))
+		var raw: Variant = (kits as Dictionary).get(resolved_side, entry.get("kit", []))
 		if typeof(raw) == TYPE_ARRAY:
 			for item in raw:
 				out.append(str(item))
@@ -381,12 +409,6 @@ func get_mission_ids_for_era(era: String) -> Array[String]:
 
 func pick_mission_for_era(era: String, player_side: String = "") -> Dictionary:
 	var ids := get_mission_ids_for_era(era)
-	if ids.is_empty():
-		for key in load_missions().keys():
-			ids.append(str(key))
-		for key in load_legacy_missions().keys():
-			ids.append(str(key))
-		ids.sort()
 	if ids.is_empty():
 		return {}
 	return get_mission(ids[0], player_side)

@@ -32,11 +32,25 @@ Implementation status is tracked truthfully in
   (`test_1918_front`, different palette/fonts/glyphs/copy/factions/map
   renderer/runtime scenes/save schema) with zero WW1 hardcodes.
 
-**Not yet migrated:** shared UI scripts, `ContentService`, `StoryCopy`,
-`StrategicMapRules`, contract defaults, identity pools, audio wiring, save
-schema v4, era selector UX and the WW1 trench runtime are still WW1-specific
-or partially hardcoded. The migration table in section 11 is the ordered
-backlog; do not claim those items are done until code/tests land.
+**Mission-flow integration update (branch `ww1/mission-flow`, 2026-12-28):**
+the shared mission flow/loading/result/side/copy/theme seams now consume the
+registry/profile data: `EraContext` caches `EraRegistry` for shared flow
+helpers; `LoadingRules`/`loading.gd` consume registry loading plans/preload/
+copy/theme; `MissionRuntimeRegistry` resolves runtime/flow/legacy-LAN scenes
+from profile runtime maps; `mission_flow.tscn/.gd` configures the runtime with
+the resolved contract descriptor/mission definition/loading plan/seed/options,
+owns pause/resume/abort and emits/applies the normalized
+`janus-mission-result-v1` shape through `MissionFlowRules` to `GameState`
+progression/permadeath/journal/save then Results; `ContractRules` side labels/
+shorts/colours/factions/offering sides and `ContentService.active_era_profile`/
+catalog paths derive from the registry; WW1 solo trench runtime is wired and
+covered by the shared synthetic `test_1918_front` fixture. Still WW1-specific
+or pending migration: shared UI scripts (palette/backdrop/Orders-map/onboarding/
+StoryCopy), Python core contract defaults/identity/top-level catalogs/audio
+provider/SessionNet payloads, save schema v4, era selector/cross-era UX, flat
+WW1 data/assets move and legacy scene cleanup. The migration table in section
+11 remains the ordered backlog; do not claim those items are done until
+code/tests land.
 
 ---
 
@@ -397,10 +411,10 @@ Command Post`), one `EraThemeTokens` engine, per-era tokens:
 | `EraRegistry` | Load/validate profiles; resolve active/default era; theme/copy/sides/map/content/audio/preload; mission/contract/loading resolution | Python `content.era_profiles`; GDScript `rules.era_registry` | Yes (additive; shared screens not yet wired) |
 | `EraProfile` | Typed profile accessors + schema validation + runtime kind/scene resolution | GDScript `rules.era_profile`; Python profile dict/validator | Yes |
 | `EraThemeTokens` | Token wrapper/fallbacks + `Theme` application | GDScript `ui.era_theme_tokens` | Yes (helper only; UITheme not yet rewritten) |
-| `MissionRuntimeRegistry` | runtime kind -> scene resolution + contract/result handoff | Profile data + Python/GDScript resolver now; runtime scene interface later | Resolution yes; full runtime scene registry/interface pending (in-flight trench runtime) |
-| `ContractRuntimeConfig` / contract descriptor | Normalize contract + mission + side + runtime/theme into runtime config | Python/GDScript registry `resolve_contract`/`resolve_mission` | Descriptor resolution yes; wiring into `ContractRules`/GameState/SessionNet pending |
-| `MissionResult` | Normalized deployment result schema | Host runtime -> shared Results/rewards/journal | Schema defined; serializer not yet implemented (pending WW1 trench runtime/UI migration) |
-| `LoadingPlanBuilder` | Build ordered preload units/title/scene from profile+mission+contract | Python/GDScript registry `build_loading_plan` | Yes in registry; `LoadingRules`/`loading.gd` still hardcoded (mission-flow in flight) |
+| `MissionRuntimeRegistry` | runtime kind -> scene resolution + contract/result handoff | Profile data + Python/GDScript resolver + `rules/mission_runtime_registry.gd` | Yes for flow/loading scene routing (runtime + profile `flow_scene` + legacy LAN fallback); WW1 solo trench runtime wired, co-op replication/other era runtimes pending |
+| `ContractRuntimeConfig` / contract descriptor | Normalize contract + mission + side + runtime/theme into runtime config | Python/GDScript registry `resolve_contract`/`resolve_mission`; flow options via `MissionFlowRules.runtime_options_for_contract` | Descriptor resolution and flow runtime options wired (contract descriptor/mission def/loading plan/side/seed/theme/copy); `ContractRules` side labels/shorts/colours/factions derive from registry; full cross-era contract board/SessionNet payload migration pending |
+| `MissionResult` | Normalized deployment result schema | Host runtime -> shared Results/rewards/journal | `MissionFlowRules` normalizes runtime results and emits `janus-mission-result-v1` (objectives/casualties/rewards/stats/meta) then applies to `GameState` progression/permadeath/journal/save and Results handoff; runtime-specific native result is adapted in `MissionFlowRules`; further runtime consumers/UI token migration pending |
+| `LoadingPlanBuilder` | Build ordered preload units/title/scene from profile+mission+contract | Python/GDScript registry `build_loading_plan`; `rules/loading_rules.gd`/`loading.gd` consume it | Yes: registry loading plan + profile preload manifest drive `LoadingRules`/`LoadingScreen` progress/stages/plan/handoff (solo `mission_flow` vs profile legacy fallback for active LAN) |
 | `ContentPathResolver` | Map profile catalogs/asset roots/res paths to safe local paths | Python `resolve_game_path`; GDScript `EraRegistry.resolve_game_path`/getters | Yes helpers; `ContentService` still uses flat constants |
 | Company save v4 | Global company + per-era buckets + v3->v4 migration | `platform_services/save.py`, `app/save_service.gd` | Pending (schema design documented; v3 only in code) |
 
@@ -505,9 +519,10 @@ expectations.
   company roster/kit adaptation.
 - Implement save schema v4 company/per-era buckets + non-destructive v3->v4
   migration + tests/backup compatibility.
-- Implement `MissionResult` serializer + `MissionRuntimeRegistry` runtime
-  interface/registry wiring with the WW1 trench mission scene; add a second
-  production era pack only after this contract is wired and tested.
+- Extend the implemented `MissionResult` serializer/`MissionRuntimeRegistry`/
+  `mission_flow` wiring to WW1 co-op replication and shared Results/UI token
+  consumption; add a second production era pack only after this contract is
+  wired and tested.
 - Move WW1 flat `game/data`/`game/assets` layout to `eras/ww1` and delete
   `legacy_ww2_*`/legacy mission scene when the trench runtime replaces it.
 - Add static guard test forbidding new hardcoded era ids/scenes/copy in shared
