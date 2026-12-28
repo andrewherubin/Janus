@@ -1,0 +1,190 @@
+{
+  "schema": "janus-era-profiles-v1",
+  "default_era": "test_1918_front",
+  "profiles": {
+    "test_1918_front": {
+      "schema": "janus-era-profile-v1",
+      "era_id": "test_1918_front",
+      "world": {
+        "period": "1918-11",
+        "year": 1918,
+        "region": "Synthetic Test Front",
+        "sector_id": "test_sector",
+        "pocket_id": "test_pocket"
+      },
+      "copy": {
+        "era_label": "Test Era 1918",
+        "era_short_label": "TEST",
+        "company_name": "Janus Test Company",
+        "company_kicker": "SYNTHETIC CONTRACT SECTION",
+        "title": "TEST COMMAND POST",
+        "tagline": "Synthetic era fixture for multi-era registry tests.",
+        "date_label": "NOVEMBER 1918",
+        "place_label": "TEST SECTOR // SYNTHETIC",
+        "sector_label": "TEST POCKET",
+        "setting": "Synthetic test sector, November 1918",
+        "loading_title": "Test Deployment",
+        "boot_tags": ["TEST ERA", "SYNTHETIC", "FIXTURE ONLY"],
+        "results_kicker": "AFTER-ACTION REPORT // SYNTHETIC TEST"
+      },
+      "theme": {
+        "id": "test_era_cartographic",
+        "backdrop": "cartographic_table",
+        "emblem": "survey_compass",
+        "map_renderer": "cartographic_grid",
+        "era_badge": "TEST 1918",
+        "audio_bed": "test_front_ambience",
+        "tokens": {
+          "bg": "#101820",
+          "bg_deep": "#0A1016",
+          "panel": "#18242E",
+          "panel_alt": "#121C24",
+          "card": "#20303C",
+          "card_hover": "#2A3E4C",
+          "card_selected": "#2E4656",
+          "border": "#4A6272",
+          "border_soft": "#2C3E4A",
+          "border_strong": "#8AA6B8",
+          "gold": "#D8B86A",
+          "gold_bright": "#F2D894",
+          "gold_dark": "#1B160D",
+          "brass_pale": "#B8A676",
+          "brass_deep": "#3A301C",
+          "olive": "#33402E",
+          "olive_deep": "#1E281C",
+          "paper": "#D8D2BE",
+          "rust": "#B86A48",
+          "mud": "#3C3A32",
+          "khaki": "#A8905A",
+          "feldgrau": "#6E7E7A",
+          "text": "#E4ECF0",
+          "muted": "#9EAEB8",
+          "dim": "#6E7E88",
+          "success": "#7ED89A",
+          "warning": "#E8C860",
+          "danger": "#E86A62",
+          "info": "#78B8E0",
+          "focus": "#F2D894"
+        },
+        "fonts": {
+          "display": 30,
+          "title": 24,
+          "heading": 18,
+          "body": 14,
+          "small": 12,
+          "micro": 10
+        },
+        "glyphs": {
+          "company": "compass",
+          "contract": "map",
+          "roster": "shield",
+          "recruit": "plus",
+          "kit": "crate",
+          "mission": "flag",
+          "briefing": "manual",
+          "victory": "star",
+          "defeat": "cross",
+          "casualty": "medic",
+          "extract": "extract",
+          "lobby": "signal",
+          "loading": "rotate",
+          "backdrop": "map"
+        }
+      },
+      "factions": {
+        "sides": {
+          "north_compact": {
+            "label": "North Compact",
+            "short_label": "NORTH",
+            "color": "#4A8AD0",
+            "faction_key": "north",
+            "order": 0
+          },
+          "south_league": {
+            "label": "South League",
+            "short_label": "SOUTH",
+            "color": "#D08848",
+            "faction_key": "south",
+            "order": 1
+          }
+        },
+        "player_sides": ["north_compact", "south_league"],
+        "default_side": "north_compact"
+      },
+      "content": {
+        "pack_id": "test_1918_core",
+        "layout": "era_pack",
+        "data_root": "res://game/data/eras/test_1918_front/",
+        "catalogs": {
+          "eras": "res://game/data/eras/test_1918_front/eras.json",
+          "weapons": "res://game/data/eras/test_1918_front/weapons.json",
+          "enemies": "res://game/data/eras/test_1918_front/enemies.json",
+          "maps": "res://game/data/eras/test_1918_front/maps.json",
+          "missions": "res://game/data/eras/test_1918_front/missions.json",
+          "roles": "res://game/data/eras/test_1918_front/roles.json",
+          "identity": "res://game/data/eras/test_1918_front/identity.json"
+        },
+        "asset_roots": {
+          "characters": "res://game/assets/eras/test_1918_front/characters/",
+          "weapons": "res://game/assets/eras/test_1918_front/weapons/",
+          "audio": "res://game/assets/eras/test_1918_front/audio/"
+        },
+        "manifests": {
+          "audio": "res://game/assets/eras/test_1918_front/audio/manifest.json"
+        }
+      },
+      "map": {
+        "renderer": "cartographic_grid",
+        "map_id": "test_sector_map",
+        "sector_id": "test_pocket",
+        "region_label": "TEST REGION // SECTOR 9",
+        "date_label": "NOVEMBER 1918",
+        "sector_label": "TEST POCKET"
+      },
+      "audio": {
+        "manifest": "res://game/assets/eras/test_1918_front/audio/manifest.json",
+        "schema": "janus-test-audio-manifest-v1",
+        "runtime_module": "TestEraAudioRuntime",
+        "bus_profile": "test_front_standard",
+        "ambience_bed": "test_front_ambience",
+        "ui_profile": "test_bell"
+      },
+      "runtime": {
+        "kind": "urban_field",
+        "mission_runtime_scenes": {
+          "urban_field": "res://game/tests/fixtures/multi_era/test_urban_runtime.tscn",
+          "trench": "res://game/tests/fixtures/multi_era/test_trench_runtime.tscn"
+        },
+        "mission_kind_runtime": {
+          "assault": "urban_field",
+          "defense": "trench"
+        },
+        "mission_overrides": {
+          "test_assault_override_mission": "trench"
+        },
+        "default_mission_id": "test_assault_mission",
+        "mission_ids": ["test_assault_mission", "test_defense_mission", "test_assault_override_mission"],
+        "preload": {
+          "content": [
+            "res://game/data/eras/test_1918_front/era_profile.json",
+            "res://game/data/eras/test_1918_front/weapons.json"
+          ],
+          "shaders": [],
+          "audio": [
+            "res://game/assets/eras/test_1918_front/audio/bed.ogg"
+          ],
+          "scenes": [
+            "res://game/tests/fixtures/multi_era/test_urban_runtime.tscn"
+          ]
+        }
+      },
+      "save": {
+        "expected_schema": 4,
+        "active_era_field": "profile.active_era_id",
+        "hard_reset_below_schema": 0,
+        "company_global_fields": ["roster", "player_xp", "player_level", "settings", "journal"],
+        "era_scoped_fields": ["completions", "discovery", "unlocks"]
+      }
+    }
+  }
+}
