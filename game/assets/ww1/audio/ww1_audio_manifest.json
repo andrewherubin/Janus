@@ -345,6 +345,28 @@
       ]
     }
   ],
+  "zones": {
+    "open": {
+      "reverb_bus": "",
+      "amount": 0.0,
+      "bus": "World"
+    },
+    "trench": {
+      "reverb_bus": "Reverb_Trench",
+      "amount": 0.55,
+      "bus": "World"
+    },
+    "dugout": {
+      "reverb_bus": "Reverb_Dugout",
+      "amount": 0.8,
+      "bus": "World"
+    },
+    "ruins": {
+      "reverb_bus": "Reverb_Ruins",
+      "amount": 0.7,
+      "bus": "World"
+    }
+  },
   "class_targets": {
     "weapon_close": {
       "target_lufs": -14.0,

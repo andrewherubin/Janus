@@ -27,8 +27,11 @@ anything beyond this list without adding code and passing tests.
   indexed in `docs/spikes/README.md`) drove a standards reset for the next era:
   WW1 Western Front 1916 Somme/Ancre sector, British/Commonwealth vs German
   Empire, trench warfare. The shipped playable build below remains the WW2
-  prototype; no WW1 gameplay/map/character/weapon/animation/audio replacement
-  is implemented yet.
+  prototype; no WW1 gameplay/map/character/weapon/animation replacement is
+  implemented yet. A standalone WW1 audio foundation (213 CC0 assets, manifest,
+  validator) and runtime module (`WW1AudioRuntime`, not wired into gameplay or
+  the era switch; manual listening QA pending) exist; see the WW1 audio section
+  below.
 - **Canonical docs:** `docs/design/NEXT_ERA_CARRYOVER.md` (what carries
   forward: invariants, deterministic Python/GDScript rules/parity, host
   authority, local saves, roster/XP/contracts, UI shell, tests/release tooling;
@@ -77,11 +80,58 @@ anything beyond this list without adding code and passing tests.
   diagnostics, contact sheets and 150-frame 1080p bench outside the repo:
   4.96–8.84 ms avg, video 588.5 MB / texture 514.0 MB, all LOD0). Gate 1
   blind review/sign-off, the Look-Dev Lab gate decision and Gates 1-5
-  implementation remain pending; no WW1 gameplay/map/UI/audio replacement is
-  implemented yet.
+  implementation remain pending; no WW1 gameplay/map/UI replacement is
+  implemented yet (the standalone WW1 audio runtime module below is not wired
+  into gameplay).
 - **Known gap:** current shipped WW2 prototype does not meet the new WW1
   standards and is not claimed as realistic; do not extend its procedural art
   pipeline or `mission.gd` world builders for the new era.
+
+## WW1 Audio Foundation & Standalone Runtime Module (Implemented, Not Wired Into Gameplay, 2026-12-27)
+
+- **Foundation assets/manifest:** 65 manifest events / 213 CC0 assets (205
+  48 kHz 16-bit mono WAV one-shots + 8 stereo 48 kHz OGG beds, 25.38 MB, 819.4 s)
+  under `game/assets/ww1/audio/` with full per-asset provenance; canonical
+  manifest `game/assets/ww1/audio/ww1_audio_manifest.json`
+  (`janus-ww1-audio-manifest-v1`, 17-bus graph + `zones` + `class_targets`;
+  `tools/ww1_audio/audio_manifest.json` removed), cc0-verified
+  `tools/ww1_audio/sources.json` lock, dev-only build/analyze tools and stdlib
+  `tools/ww1_audio/validate_audio_manifest.py` (schema/bus/zone/event/asset/
+  provenance/loudness/true-peak/synthetic-tone/unmanifested-file checks).
+  All assets remain `qa_status: pending-listening`; manual listening QA, source
+  HQ re-download and gas/mask + music stems are pending/deferred. See
+  `docs/lookdev/AUDIO_FOUNDATION.md`.
+- **Standalone runtime modules (additive; WW2 `AudioManager`/assets/tests
+  untouched):** `game/src/rules/ww1_audio_rules.gd` (`WW1AudioRules`) and
+  `game/src/app/ww1_audio_runtime.gd` (`WW1AudioRuntime`) implement manifest
+  loading (`load()` + headless-safe direct WAV/OGG fallback), idempotent
+  manifest-driven 17-bus graph/effects (Master HardLimiter -1 dBTP ceiling,
+  compressors, LPF `Occluded`, 3 wet reverb sends), 24 2D + 64 3D pooled voices
+  + 5 pre-created bed players, priority stealing/round-robin, per-event/
+  category/global caps (<=80 streams), near/mid/far/bed distance tiers and far
+  emitter stop, logical layered event aliases (`weapon.smle.fire` near =
+  close+tail, optional mechanical) with seeded weighted/random variants +
+  pitch/volume jitter + cooldowns, surface footsteps (`mud/duckboard/gravel/
+  rubble/water`), trajectory closest-approach whiz/crack + delayed
+  speed-of-sound boom (343 m/s), 40/s occlusion raycast budget + `Occluded`
+  routing, manifest Area3D reverb zone helpers (trench/dugout/ruins/open),
+  ambient bed profile crossfades (<=5), detail emitter manager (<=8),
+  `AudioListener3D` attach/smoothing, perceptual `-60*((100-p)/100)^2` volume
+  taper + category volume/mute + pause/focus/combat ducking + music dB/state
+  transitions, deterministic cosmetic co-op payload helpers (event id/origin/
+  time/seed only), and limiter/peak-meter QA hooks. Documented in
+  `docs/design/WW1_AUDIO_RUNTIME.md`.
+- **Tests:** `tests/unit/ww1_audio_runtime_test.gd` (16 headless Dummy-driver
+  tests: manifest/all 213 assets, bus/effects/limiter idempotency, pools/
+  priorities/caps, tiers/far stop/listener smoothing, logical layers/seeded
+  variants/cooldown, footsteps/fallback, whiz/crack delayed boom, occlusion
+  budget/LPF, beds/detail caps/crossfade, reverb zones, mixing/ducking/music,
+  coop payload, limiter stress/peaks, missing-manifest safety, node leak/
+  idempotent init) and `game/tests/unit/tools/test_ww1_audio_manifest.py`
+  (9 pytest tests incl. canonical path/zones/event schema/validator CLI).
+  Still not wired into `project.godot`/`AudioManager`/mission/menu/settings UI,
+  no gameplay event hooks or audio replication; manual listening/spatial QA
+  pending.
 
 
 ## First-Person Rigged Viewmodel & Detailed PBR Weapon Overhaul (Implemented, 2026-12-27)

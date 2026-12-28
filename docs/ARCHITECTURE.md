@@ -50,11 +50,15 @@ game/
       session_net.gd            Godot/ENet LAN session wrapper (host/join/lock-in/mission RPCs)
     app/
       main.py                   Pure-Python screen flow state machine (Deploy/HUB -> Contracts -> Armory -> Loading -> Mission -> Results -> HUB)
+      audio_manager.gd          Legacy WW2 audio autoload (Master/Music/SFX/Ambient/UI, small pools, loops, settings) - untouched
+      ww1_audio_runtime.gd      Standalone WW1 audio runtime module (manifest bus graph/pools/LOD/occlusion/beds/ducking; not autoload-wired yet)
       game_state.gd             Godot runtime state/autoload (roster, recruit candidates, appearance customization, shell tab requests)
       content_service.gd        Godot content loader service (maps/missions/enemies)
       save_service.gd           Godot local save service
       net_smoke_driver.gd       Automated headless ENet smoke driver
     rules/                      GDScript rules/data classes for the Godot runtime
+      audio_rules.gd            Legacy WW2 audio settings/catalog/mapping rules
+      ww1_audio_rules.gd        Pure WW1 audio runtime rules (taper, tiers, cooldown, payload, logical layers)
       mission_layout.gd         Pure map/site/mission layout resolver + legacy fallback
       mission_rules.gd          Objective sequence/extraction rules
       battlefield_rules.gd      Deterministic seeded two-sided sector battle simulation

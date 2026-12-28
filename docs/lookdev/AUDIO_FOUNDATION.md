@@ -1,13 +1,18 @@
 # WW1 Realistic Audio Foundation (Phase 1)
 
-**Status:** Phase 1 foundation implemented on branch `audio/ww1-foundation`
-(based on `main` `6a1ec96`). Committed: 213 converted CC0 audio assets
-(205 mono WAV one-shots + 8 stereo OGG beds, 25.38 MB), manifest/validator/
-sourcing/build tooling, and an isolated Godot 4.8 audio probe. **Manual
-listening QA has not been performed** (all assets are `qa_status:
-pending-listening`); no runtime `AudioManager`/mission integration has been
-done in this branch. Existing WW2 audio assets, `AudioManager` and tests are
-untouched.
+**Status:** Phase 1 foundation implemented on `audio/ww1-foundation` (merged
+into `audio/runtime-integration`, based on `main` `6a1ec96`); the standalone
+production runtime module is documented in
+[`WW1_AUDIO_RUNTIME.md`](../design/WW1_AUDIO_RUNTIME.md). Committed: 213
+converted CC0 audio assets (205 mono WAV one-shots + 8 stereo OGG beds,
+25.38 MB), manifest/validator/sourcing/build tooling, an isolated Godot 4.8
+audio probe, and the additive `WW1AudioRuntime` / `WW1AudioRules` modules. The
+canonical manifest now lives inside the game assets at
+`game/assets/ww1/audio/ww1_audio_manifest.json` (single copy; `tools/` keeps
+the validator/build/analyzer tooling). **Manual listening QA has not been
+performed** (all assets are `qa_status: pending-listening`); no gameplay,
+mission, menu or era-switch `AudioManager` integration has been done yet.
+Existing WW2 audio assets, `AudioManager` and tests are untouched.
 
 Gate 0 context honoured: grounded realistic WW1 Western Front, British/German
 both supported by the shared layer catalog, combat-only first slice (gas/mask
@@ -24,8 +29,9 @@ No synthetic tones/placeholders were generated.
 | Freesound raw preview cache | `C:\Users\Andrew\.cache\janus-tools\freesound-raw\` | No |
 | Temp work/renders/reports | `C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\audio\` | No |
 
-The ffmpeg build string is recorded in `tools/ww1_audio/audio_manifest.json`
-(`tooling.ffmpeg`). Raw Freesound preview MP3s, decoded intermediates, temp
+The ffmpeg build string is recorded in
+`game/assets/ww1/audio/ww1_audio_manifest.json` (`tooling.ffmpeg`). Raw
+Freesound preview MP3s, decoded intermediates, temp
 probe reports and loop decodes stay outside the repository.
 
 ## Committed Artifacts & Scope
@@ -42,14 +48,18 @@ probe reports and loop decodes stay outside the repository.
     helper (raw MP3s cached outside repo).
   - `recipe_ww1_p0.py` - event/variant/filter/loudness recipe for the P0 pack.
   - `build_audio.py` - dev-only ffmpeg conversion/normalisation/manifest writer.
-  - `audio_manifest.json` - runtime-facing event catalog + per-asset metadata
-    and provenance (491 KB).
-  - `validate_audio_manifest.py` - stdlib validator (PASS/FAIL gate).
+  - `game/assets/ww1/audio/ww1_audio_manifest.json` - canonical runtime-facing
+    event catalog + per-asset metadata, provenance, bus graph and reverb-zone
+    mapping (491 KB). `tools/ww1_audio/audio_manifest.json` no longer exists.
+  - `validate_audio_manifest.py` - stdlib validator for the canonical manifest
+    (PASS/FAIL gate; validates zones/event fields and ignores the manifest
+    file itself in the unmanifested-file scan).
   - `analyze_ww1_audio.py` - stdlib analyzer runner comparing WW1 vs legacy.
 - `lookdev/audio_probe/` - isolated Godot 4.8 project (`project.godot`,
   `audio_probe.tscn`, `audio_probe.gd`, `audio_probe_math.gd`, `audio_pool.gd`).
-- `game/tests/unit/tools/test_ww1_audio_manifest.py` - 7 unit tests (validator
-  positive/negative fixtures, committed manifest/source checks, CLI).
+- `game/tests/unit/tools/test_ww1_audio_manifest.py` - 9 unit tests (validator
+  positive/negative fixtures, committed manifest/source checks, canonical
+  manifest path/zones/event schema checks, CLI).
 - `docs/lookdev/AUDIO_FOUNDATION.md` - this report.
 
 No existing WW2 audio assets, `AudioManager`, audio rules, runtime scenes or
@@ -202,8 +212,8 @@ Per-asset steps (`build_audio.py`):
    gain/limiter normalise to -26 LUFS -> `libvorbis -q:a 5` stereo; measured
    after encoding and re-adjusted if needed.
 8. Manifest writer computes SHA-256/bytes/duration/provenance/edit_chain per
-   asset and writes `tools/ww1_audio/audio_manifest.json` (tool versions and
-   source-format caveat included).
+   asset and writes `game/assets/ww1/audio/ww1_audio_manifest.json` (tool
+   versions and source-format caveat included).
 
 `EBU/ITU class targets` (canonical in `audio_spec.py` and in manifest
 `class_targets`): weapon close -14 (-16..-12), far/tail -20, explosion
@@ -213,10 +223,11 @@ ambience bed -26 (-28..-24), detail emitter -24 (-27..-22).
 
 ## Manifest Schema & Validator
 
-`audio_manifest.json` top-level: `schema` (`janus-ww1-audio-manifest-v1`),
-`era`, `generated_utc`, `tooling`, `format`, `budgets`, `buses` (17 buses with
-parent/volume/effects params), `class_targets`, `events` (65) and `assets`
-(213 keyed by relative path).
+`ww1_audio_manifest.json` top-level: `schema`
+(`janus-ww1-audio-manifest-v1`), `era`, `generated_utc`, `tooling`, `format`,
+`budgets`, `buses` (17 buses with parent/volume/effects params), `zones`
+(`open`/`trench`/`dugout`/`ruins` reverb sends and dry bus), `class_targets`,
+`events` (65) and `assets` (213 keyed by relative path).
 
 - Event fields: `event_id`, `category`, `priority` (P0), `status`, `bus`,
   `layer`, `kind` (`one_shot`/`bed`), `variants`, `bus_volume_db`,
@@ -244,14 +255,16 @@ PASS ww1 audio manifest: 65 events, 205 one-shots, 8 beds, 819.4s, 25.38 MB, sou
 ```
 
 Tests: `python -m pytest game/tests/unit/tools/test_ww1_audio_manifest.py -q`
--> 7 passed (positive fixture + wrong-format/missing/unmanifested, bad-license/
+-> 9 passed (positive fixture + wrong-format/missing/unmanifested, bad-license/
 banned-source/synthetic-tone, loudness/true-peak/short-bed rejections,
-committed manifest coverage, sources lock CC0 verification, CLI).
+committed manifest coverage, canonical single manifest path + zones/event
+schema, sources lock CC0 verification, CLI).
 
 ## Godot 4.8 Audio Probe (`lookdev/audio_probe/`)
 
 Isolated Godot project (own `project.godot`, mix rate 48000, no game
-autoloads). The probe reads `tools/ww1_audio/audio_manifest.json`, builds the
+autoloads). The probe reads
+`game/assets/ww1/audio/ww1_audio_manifest.json`, builds the
 bus graph from manifest `buses`, loads every committed asset at runtime via
 `AudioStreamWAV.load_from_file` / `AudioStreamOggVorbis.load_from_file`
 (no `.import` artifacts), and runs bounded checks.
@@ -389,9 +402,13 @@ per class.
   slice). **Music stems** deliberately absent (deferred P0).
 - **Mono-source bed:** `ambience.distant_battle` source was mono and is
   encoded as dual-mono stereo OGG; other 7 beds come from stereo sources.
-- **Runtime integration:** no WW1 `AudioManager`, event director, loading
-  screen, network event payloads, or mission hooks in this branch; the probe
-  is a look-dev reference implementation under `lookdev/audio_probe/` only.
+- **Runtime integration:** the standalone production modules
+  `game/src/app/ww1_audio_runtime.gd` (`WW1AudioRuntime`) and
+  `game/src/rules/ww1_audio_rules.gd` (`WW1AudioRules`) exist with headless
+  tests (`tests/unit/ww1_audio_runtime_test.gd`) and are documented in
+  [`docs/design/WW1_AUDIO_RUNTIME.md`](../design/WW1_AUDIO_RUNTIME.md). They
+  are **not** wired into gameplay, loading, menus, era switch or the WW2
+  `AudioManager`; no gameplay event hooks or network audio replication exist.
   Existing WW2 audio/tests remain as-is; do not describe WW1 audio as wired
   into gameplay yet.
 - **Loudness windows:** true-peak constraints cause some gunshot/mechanical
@@ -409,11 +426,11 @@ per class.
    original CC0 foley); add incoming-shell whistle, Mills/Stielhandgranate
    pin/spoon foley, more wood/stone impacts, Lewis/MG08/Chauchat mechanical
    identity layers, gas/mask sounds when gas enters scope.
-3. Port the probe's bus graph/pool/priority/LOD/occlusion/reverb-zone
-   behaviors into a new WW1 `AudioManager`/event director and pure rules
-   catalog (do not extend the WW2 runtime); reuse `AudioEffectHardLimiter`,
-   Area3D reverb zones, deterministic event payloads (`event_id`, origin,
-   surface, seed) and client-side trajectory crack/boom scheduling.
+3. Port/integrate the standalone `WW1AudioRuntime`/`WW1AudioRules` module
+   (bus graph, pools/priorities/LOD, occlusion, reverb zones, deterministic
+   event payloads, client-side trajectory crack/boom scheduling) into the
+   future WW1 era switch and mission/menu hooks; keep the WW2 runtime
+   untouched until that switch lands.
 4. Wire the validator/manifest checks into the WW1 verify workflow when the
    WW1 runtime lands; add Godot-side loading/test coverage for the WW1
    catalog (and OGG trees in the loading plan).

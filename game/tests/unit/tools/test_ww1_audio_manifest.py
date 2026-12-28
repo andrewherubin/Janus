@@ -22,9 +22,10 @@ if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
 from ww1_audio import audio_spec as spec  # noqa: E402
+from ww1_audio import bus_layout as buses  # noqa: E402
 from ww1_audio import validate_audio_manifest as validator  # noqa: E402
 
-MANIFEST_REL = Path("tools/ww1_audio/audio_manifest.json")
+MANIFEST_REL = Path(spec.MANIFEST_REL_PATH)
 SOURCES_REL = Path("tools/ww1_audio/sources.json")
 
 
@@ -112,7 +113,7 @@ def _build_fixture(tmp_path: Path) -> tuple[Path, Path, dict]:
     ogg_rel = f"{spec.ASSET_PREFIX}ambience/test.ogg"
     _write_wav(repo / wav_rel)
     _write_ogg(repo / ogg_rel, 65.0)
-    buses = [{"name": name, "parent": "Master", "volume_db": 0.0, "effects": []} for name in spec.REQUIRED_BUSES]
+    buses_list = [{"name": name, "parent": "Master", "volume_db": 0.0, "effects": []} for name in spec.REQUIRED_BUSES]
     manifest = {
         "schema": spec.SCHEMA,
         "era": spec.ERA,
@@ -128,7 +129,8 @@ def _build_fixture(tmp_path: Path) -> tuple[Path, Path, dict]:
             "master_true_peak_dbtp_max": -1.0,
             "synthetic_sine_tones_allowed": False,
         },
-        "buses": buses,
+        "buses": buses_list,
+        "zones": copy.deepcopy(buses.ZONE_REVERB),
         "class_targets": copy.deepcopy(spec.CLASS_TARGETS),
         "events": [
             {
@@ -177,7 +179,7 @@ def _build_fixture(tmp_path: Path) -> tuple[Path, Path, dict]:
             ogg_rel: _asset_record(repo, ogg_rel, "bed", "ambience_bed"),
         },
     }
-    manifest_path = repo / "tools/ww1_audio/audio_manifest.json"
+    manifest_path = repo / spec.MANIFEST_REL_PATH
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     return repo, manifest_path, manifest
@@ -235,6 +237,17 @@ def test_committed_manifest_validates_with_expected_p0_coverage():
         assert asset["qa_status"] == "pending-listening"
         assert asset["provenance"][0]["license"] == "CC0-1.0"
         assert asset["provenance"][0]["license_cc0_verified"] is True
+
+
+def test_manifest_has_single_canonical_game_asset_path():
+    assert MANIFEST_REL == Path(spec.MANIFEST_REL_PATH)
+    assert spec.MANIFEST_REL_PATH == "game/assets/ww1/audio/ww1_audio_manifest.json"
+    assert spec.MANIFEST_RES_PATH == "res://" + spec.MANIFEST_REL_PATH
+    assert (REPO_ROOT / MANIFEST_REL).is_file()
+    assert not (REPO_ROOT / "tools/ww1_audio/audio_manifest.json").exists()
+    assert validator.DEFAULT_MANIFEST == REPO_ROOT / spec.MANIFEST_REL_PATH
+    manifest = json.loads((REPO_ROOT / MANIFEST_REL).read_text(encoding="utf-8"))
+    assert manifest["zones"] == buses.ZONE_REVERB
 
 
 def test_sources_lock_is_verified_cc0_only():
@@ -352,6 +365,35 @@ def test_validator_rejects_loudness_true_peak_and_bed_length(tmp_path):
     result = validator.validate_manifest(repo, manifest_path)
     assert not result["ok"]
     assert any("outside 60-120s" in error for error in result["errors"])
+
+
+def test_validator_rejects_bad_zones_and_manifest_cannot_be_unmanifested(tmp_path):
+    repo, manifest_path, manifest = _build_fixture(tmp_path)
+    result = validator.validate_manifest(repo, manifest_path)
+    assert result["ok"], result["errors"]
+
+    bad = copy.deepcopy(manifest)
+    bad["zones"]["trench"]["reverb_bus"] = "Reverb_Missing"
+    _rewrite(manifest_path, bad)
+    result = validator.validate_manifest(repo, manifest_path)
+    assert not result["ok"]
+    assert any("unknown reverb bus" in error for error in result["errors"])
+
+    missing = copy.deepcopy(manifest)
+    del missing["zones"]["dugout"]
+    _rewrite(manifest_path, missing)
+    result = validator.validate_manifest(repo, manifest_path)
+    assert not result["ok"]
+    assert any("missing required zone" in error for error in result["errors"])
+
+    bad_event = copy.deepcopy(manifest)
+    bad_event["events"][0]["layer"] = ""
+    bad_event["events"][0]["category"] = ""
+    _rewrite(manifest_path, bad_event)
+    result = validator.validate_manifest(repo, manifest_path)
+    assert not result["ok"]
+    assert any("category must be a non-empty string" in error for error in result["errors"])
+    assert any("layer must be a non-empty string" in error for error in result["errors"])
 
 
 def test_validator_cli_passes_on_repo():

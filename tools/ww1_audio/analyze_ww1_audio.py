@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-MANIFEST_PATH = REPO_ROOT / "tools" / "ww1_audio" / "audio_manifest.json"
+MANIFEST_PATH = REPO_ROOT / "game" / "assets" / "ww1" / "audio" / "ww1_audio_manifest.json"
 ANALYZER_PATH = REPO_ROOT / "tools" / "audio_spike_analysis.py"
 
 

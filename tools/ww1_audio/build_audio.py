@@ -4,7 +4,7 @@ Dev-only pipeline: reads tools/ww1_audio/sources.json (Freesound CC0 lock),
 converts selected sources into committed assets under game/assets/ww1/audio/
 (48 kHz 16-bit PCM mono WAV one-shots, 48 kHz stereo OGG Vorbis loop beds),
 normalises loudness per asset class with ffmpeg ebur128/limiter, records
-provenance/edit chains and writes tools/ww1_audio/audio_manifest.json.
+provenance/edit chains and writes game/assets/ww1/audio/ww1_audio_manifest.json.
 
 Raw downloads stay outside the repository in --cache-dir; intermediate files
 stay in --work-dir.
@@ -36,7 +36,7 @@ import recipe_ww1_p0  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SOURCES_PATH = REPO_ROOT / "tools" / "ww1_audio" / "sources.json"
-MANIFEST_PATH = REPO_ROOT / "tools" / "ww1_audio" / "audio_manifest.json"
+MANIFEST_PATH = REPO_ROOT / spec.MANIFEST_REL_PATH
 ASSET_ROOT = REPO_ROOT / spec.ASSET_PREFIX
 
 
@@ -878,6 +878,7 @@ class Builder:
                 "distant_tiers_m": spec.DISTANCE_TIERS_M,
             },
             "buses": buses.BUS_LAYOUT,
+            "zones": buses.ZONE_REVERB,
             "class_targets": {
                 name: {
                     "target_lufs": values["target_lufs"],

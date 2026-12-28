@@ -26,9 +26,10 @@ from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import audio_spec as spec  # noqa: E402
+import bus_layout as bus_layout  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_MANIFEST = REPO_ROOT / "tools" / "ww1_audio" / "audio_manifest.json"
+DEFAULT_MANIFEST = REPO_ROOT / spec.MANIFEST_REL_PATH
 
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
 _PATH_SAFE = re.compile(r"^[A-Za-z0-9_./-]+$")
@@ -355,7 +356,7 @@ def validate_manifest(
     if not isinstance(manifest, dict):
         return {"ok": False, "errors": ["manifest root must be an object"], "warnings": [], "summary": {}}
 
-    for key in ("schema", "era", "format", "budgets", "buses", "class_targets", "events", "assets"):
+    for key in ("schema", "era", "format", "budgets", "buses", "zones", "class_targets", "events", "assets"):
         if key not in manifest:
             _add_error(errors, "root", f"missing top-level field {key!r}")
     if manifest.get("schema") != spec.SCHEMA:
@@ -402,6 +403,26 @@ def validate_manifest(
                 _add_error(errors, "buses", f"missing required bus {required!r}")
     else:
         _add_error(errors, "buses", "buses must be a list")
+
+    zones = manifest.get("zones", {})
+    if not isinstance(zones, dict):
+        _add_error(errors, "zones", "zones must be an object")
+    else:
+        for zone_name in spec.REQUIRED_ZONES:
+            entry = zones.get(zone_name)
+            if not isinstance(entry, dict):
+                _add_error(errors, "zones", f"missing required zone {zone_name!r}")
+                continue
+            reverb_bus = entry.get("reverb_bus", "")
+            if reverb_bus and reverb_bus not in bus_names:
+                _add_error(errors, f"zones[{zone_name}]", f"unknown reverb bus {reverb_bus!r}")
+            if entry.get("bus") not in bus_names:
+                _add_error(errors, f"zones[{zone_name}]", f"unknown audio bus {entry.get('bus')!r}")
+            amount = entry.get("amount")
+            if not isinstance(amount, (int, float)) or isinstance(amount, bool) or not (0.0 <= float(amount) <= 1.0):
+                _add_error(errors, f"zones[{zone_name}]", "amount must be numeric in 0..1")
+        if zones != bus_layout.ZONE_REVERB:
+            _add_error(errors, "zones", "zones must match tools/ww1_audio/bus_layout.py ZONE_REVERB")
 
     class_targets = manifest.get("class_targets", {})
     if isinstance(class_targets, dict):
@@ -503,6 +524,10 @@ def validate_manifest(
         if event_id in seen_events:
             _add_error(errors, where, "duplicate event_id")
         seen_events.add(event_id)
+        for text_field in ("category", "layer", "status"):
+            text_value = event.get(text_field)
+            if not isinstance(text_value, str) or not text_value:
+                _add_error(errors, where, f"{text_field} must be a non-empty string")
         if event.get("priority") not in spec.ALLOWED_PRIORITIES:
             _add_error(errors, where, f"invalid priority {event.get('priority')!r}")
         if event.get("kind") not in spec.ALLOWED_KINDS:
@@ -571,12 +596,15 @@ def validate_manifest(
         if asset_key not in referenced:
             _add_error(errors, f"assets[{asset_key}]", "orphan asset is not referenced by any event")
 
-    # Unmanifested files in the asset directory.
+    # Unmanifested files in the asset directory (the manifest itself is allowed).
+    manifest_resolved = manifest_path.resolve()
     if assets_root.is_dir():
         for file_path in sorted(assets_root.rglob("*")):
             if not file_path.is_file():
                 continue
             if file_path.suffix.lower() in (".import", ".uid"):
+                continue
+            if file_path.resolve() == manifest_resolved:
                 continue
             relative = file_path.relative_to(repo_root).as_posix()
             if relative not in assets:
@@ -623,7 +651,7 @@ def main() -> int:
     parser.add_argument("--manifest", type=Path, default=None)
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
-    manifest_path = args.manifest or (args.repo_root / "tools" / "ww1_audio" / "audio_manifest.json")
+    manifest_path = args.manifest or (args.repo_root / spec.MANIFEST_REL_PATH)
     result = validate_manifest(args.repo_root, manifest_path)
     if args.json:
         print(json.dumps(result, indent=2))
