@@ -2,6 +2,25 @@
 
 **Last updated:** 2026-12-28
 
+## Signed Mercenary & Section Work Ownership (Design Only, 2026-12-28; Implementation Not Started)
+
+The current implementation below still runs levels/XP/classes/rarity/equip/
+save v3. The signed-off redesign
+(`docs/design/MERCENARY_AND_SECTION_WORK.md`, roadmap
+`docs/design/PLAYTEST_ROADMAP.md`, headline values in
+`docs/design/ww1_standards.json` `mercenary_section_work`) changes ownership
+as follows once Phase 1+ land:
+
+| State / Seam | Owner | Rules (target signed-off) |
+|---|---|---|
+| Company save v4 `janus-company-v1` | Local player (host validates roster rules) | Schema 4 fresh playtest save, **hard reset below v4 with no v3→v4 migration**; company-global roster/ledger/journal/deeds/discovery/Hall/Veterans/Roll of Honour/intake/notice/legacy/settings/onboarding vs era-scoped `eras.<era_id>` (completions/discovery/unlocks/onboarding_seen/contracts_completed); future eras add buckets without wiping; local files only, atomic v4 backups/recovery |
+| Mercenary person + personal kit recipe | Local player; host re-resolves/validates snapshot in co-op | Name/nickname/origin snapshot/look/recruit_tier/traits (max 3)/kit recipe (`pattern_id`, tier `issue|veteran|signature`, mods max 2, wear)/wounded/deeds/scars/record; no levels/XP/class/rarity/equipment list; recipe stores no concrete item ids/slots; kit resolves only through contract era/side manifest (zero cross-era/wrong-side); max 2 bonded mods; capability modifiers clamped 0.75–1.25; no shared stash/shop/locker |
+| Roster/deploy/settlement | Host mission facts; local company chooses/settles its own merc | Roster cap 3 (1 deployed + 2 bench per player); only deployed merc credited/downed/killed/settled; wounded 70 vs fit 100 HP, no deploy full-heal; extraction-gated fees/optional, clamped gratuity/treatment, no debt; 13 shared deeds and Legend-Elect criteria host-computed from authoritative events; retired/Hall/Veterans/Roll records company-global multi-era; Hall has no stacking combat/economy perks |
+| Recruitment draft/notices | Local player (deterministic seeded, persisted) | Founder + 3 Volunteer free intake/cycle; one paid notice/cycle (2 candidates, guaranteed pattern, costs £40/£80/£140) only with open slot+funds; no refresh/reroll/hidden rarity; emergency free refill 3 Volunteers when roster empty at £0; starting mods 0/0/10/35/100%; kit tier odds free 60/32/8 vs notice 20/50/30; signing free |
+| Section Work co-op | Host (authoritative); each local company settles own merc | No classes/caps/locks; soft labels/coverage advisory; 8–9 era crew tasks with specialist fast + generic slower fallback + contract-only era/side field stores; capability revive (effective aid ≥2: satchel/medic kit or Stretcher-Bearer trait) 4 s/3 s channel, 25 HP cost, +50 heal, 30 s bleed, no self-revive (amends INVARIANTS Support-only line when Phase 3 lands); team relief all living + explicit 3 s abandon-downed (permadeath); credits/citations/notable feed only, no live scoreboard/XP; exact 1–7 scaling of counts/lanes/frontage/sites only never HP/aim, fixed by lobby count; no AI mates/matchmaking |
+| Session protocol v4 (separate from save v4) | Host | Bump session protocol v3→v4; validated per-peer merc snapshot (recipe/traits/mods/wounded), host-derived capabilities/modifiers/revive; authoritative `section_state`/events/RPC validation; per-peer outcome+deeds+credits payload; each local company settles own merc; reconnect reserved slot, late join rejected, frozen disconnect brought in at relief |
+| UI/DEPLOY/SECTION/LAN | Local presentation (era-profile/manifest data) | 3-tab shell; DEPLOY = orders+muster+read-only resolved kit preview; SECTION = roster/dossier + Hiring/Draft + Hall/Veterans/Roll of Honour/ledger; LAN lobby; 3 traits/2 mods/kit tier/recruit tier/legend checklist visible; retirement modal blocked deployed; era labels/glyphs/tokens via `EraThemeTokens`/manifest, no era hardcodes; accessibility/text-density budgets retained |
+
 ## Ownership Rules (Design Invariants)
 
 | State | Owner | Rules |

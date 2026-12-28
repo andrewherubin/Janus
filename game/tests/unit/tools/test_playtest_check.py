@@ -185,6 +185,27 @@ def test_run_checks_uses_injected_executor_and_skips_missing_godot(monkeypatch):
     assert "SKIP" in summary
 
 
+def test_run_checks_default_coverage_gate_replaces_duplicate_plain_pytest():
+    seen: list[tuple[str, ...]] = []
+
+    def execute(cmd, root):
+        seen.append(tuple(str(part) for part in cmd))
+        return 0, "ok", ""
+
+    results = qa.run_checks(
+        REPO_ROOT,
+        skip_godot=True,
+        execute=execute,
+        print_fn=lambda message: None,
+    )
+    names = [result.name for result in results]
+    assert names[:3] == ["verify", "coverage >=95%", "multiplayer harness"]
+    assert "python tests" not in names
+    coverage_cmds = [cmd for cmd in seen if "tools/dev.py" in " ".join(cmd) and "coverage" in cmd]
+    assert len(coverage_cmds) == 1
+    assert not any("dev.py" in " ".join(cmd) and cmd[-1] == "test" for cmd in seen)
+
+
 def test_run_checks_runs_godot_gates_when_binary_provided():
     seen: list[tuple[str, ...]] = []
 

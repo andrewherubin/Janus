@@ -115,8 +115,8 @@ def test_known_issues_and_release_checklist_cover_actual_gaps_and_signoffs():
     checklist = _read("docs/RELEASE_CHECKLIST.md")
     for phrase in (
         "python tools/dev.py verify",
-        "python tools/dev.py test",
         "python tools/dev.py coverage",
+        "python tools/dev.py quick --changed",
         "python tools/playtest_check.py release --out-dir dist",
         "tools/installer/Installer.cs",
         "csc.exe",

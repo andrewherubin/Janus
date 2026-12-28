@@ -13,6 +13,23 @@ Machine-readable validation lives in `docs/design/ww1_standards.json`
 Implementation status is tracked truthfully in
 [`docs/context/CURRENT_STATE.md`](../context/CURRENT_STATE.md).
 
+**Signed redesign update (2026-12-28, design only):** the playtest-stage
+Mercenary & Section Work redesign
+([`MERCENARY_AND_SECTION_WORK.md`](MERCENARY_AND_SECTION_WORK.md), sequenced
+in [`PLAYTEST_ROADMAP.md`](PLAYTEST_ROADMAP.md)) replaces the v4 company
+example below: save schema **v4 `janus-company-v1`** is a fresh playtest save
+with **hard reset below v4 and no v3→v4 migration**, no levels/XP/
+specializations/player XP/storage; personal mercenaries own a kit recipe
+(`pattern_id`, kit tier, bonded mod families, wear) resolved by era kit
+manifests (`content.catalogs.kit`) with no concrete item ids on the person;
+company-global roster/ledger/journal/deeds/discovery/Hall/Veterans/Roll of
+Honour/intake/notice/legacy/settings/onboarding live in `company`, era-scoped
+completions/discovery/unlocks/onboarding flags live in `eras.<era_id>`, and
+adding eras never wipes the company. Shared shell becomes 3 tabs
+(`DEPLOY`/`SECTION`/`LAN`) with soft kit-derived labels and era-supplied
+labels/tokens. Current v3 code and the legacy migration notes below remain
+historical until Phase 1 lands.
+
 **Seeded now (code + tests):**
 
 - `game/data/era_profiles.json` - versioned era profile registry containing
@@ -58,7 +75,7 @@ code/tests land.
 
 | Concept | Owner / Scope | Meaning |
 |---|---|---|
-| **Company** | Persistent across all eras | Janus Company is the player's out-of-time contracted specialist outfit. The roster of mercenaries (permadeath, identity, XP/level, gear/kit, injuries/state), company economy/ledger (future), company storage (future), specialization unlocks, deployment journal, settings/accessibility/controls, and global discovery ledger live on the company and survive era switches. |
+| **Company** | Persistent across all eras | Janus Company is the player's out-of-time contracted specialist outfit. The roster of personal mercenaries (permadeath, identity/look/origin, traits max 3, kit recipe pattern/tier/mods/wear, wounds, deeds/scars/record), company ledger, draft intake/notice, Hall of Fame, Veterans, Roll of Honour, legacy/cosmetic fixtures, journal/citations, settings/onboarding and global discovery live on the company and survive era switches. Signed redesign supersedes the inherited class/XP/rarity/storage layer (design only; see `MERCENARY_AND_SECTION_WORK.md`). |
 | **Era** | Content pack + profile | A time/place fictionalized theatre (first: `ww1`, 1916 Somme/Ancre). Identified by a stable `era_id`. Owns its profile, catalogs, rules extensions, assets, audio, copy and mission runtime scene(s). Eras are data/asset packs, not engine forks. |
 | **World / Period / Region** | Era-scoped metadata | `world.period` (e.g. `1916-09`), `world.year`, `world.region`, `world.sector_id`, `world.pocket_id`. Used by the shell for temporal labels, filtering and the Orders board. Multiple eras may share the same region or reuse a map; an era never requires a new engine binary. |
 | **Era Profile / Theme / Copy / Content Pack** | Data (`era_profiles.json` + era pack) | One profile entry describes everything shared components need to present and route an era: palette/fonts/glyphs/backdrop/emblem/map renderer/audio bed, copy tokens (era label, title, tagline, date/place, loading title, briefing/onboarding strings), factions/sides/default side, catalog + asset roots, audio manifest, runtime kind -> scene map, preload manifest, expected save schema. |
@@ -78,7 +95,7 @@ code/tests land.
 
 | Layer | Fields | Rule |
 |---|---|---|
-| **Company global** (persists across eras, never wiped when adding an era) | profile id, schema version, `active_era_id` (last selected era), roster/mercenaries (uuid, class/role, rarity, level/xp, health/state, identity origin/era, equipment/kit), `player_xp`, `player_level`, specialization unlocks, company funds/ledger (future), armory/storage (future), `deployment_journal` (each entry annotated `era_id`, `contract_id`, `mission_id`, `player_side`), `settings` (audio/video/accessibility/controls), onboarding/help flags, global codex index (discovered entries tagged by era), era entitlements/available eras | Survives era switches and new-era installs. Permadeath/no-regen invariants apply to roster state globally. |
+| **Company global** (persists across eras, never wiped when adding an era) | target `janus-company-v1` `company` block: id/seed, ledger+entries, cycle/contract counters, fees/pensions paid, roster (uuid, origin snapshot, look, recruit_tier, traits, kit recipe pattern/tier/mods/wear, wounded, deeds, scars, record), intake/notice draft, Hall of Fame, Veterans, Roll of Honour (memorial), legacy fixtures/Benevolent Fund, journal (entries annotated era/contract/mission/side), discovery entries, settings/onboarding | Survives era switches and new-era installs. Permadeath/no-regen invariants apply globally; current v3 code still stores the inherited profile/roster/XP shape until Phase 1. |
 | **Era-scoped** (`profile.eras[era_id]`) | mission completions/records, per-era discovery (enemies, POIs, codex entries), per-era unlocks/purchases/progression flags, per-era campaign progress, tutorial completion, faction/reputation standing (future), contract history counts | Stored per era id; adding a new era creates an empty entry without touching other eras. |
 | **Transient / mission** | active contract selection, lock-in state, deployment session, mission runtime snapshot, host-authoritative sector state | Never persisted as company progress beyond journal/results; host ownership rules unchanged. |
 
@@ -88,44 +105,58 @@ code/tests land.
   `profile.era_pref = "ww1"`, roster/player XP/journal/settings. The v2->v3
   **hard reset** (Gate 0) cleared WW2 progress once; it is a one-time pivot
   policy, not a pattern for future eras.
-- **v4 (target, not implemented):** multi-era company save:
+- **v4 (signed off 2026-12-28, not implemented):** multi-era company save
+  `janus-company-v1` (full schema, person record and field rules in
+  [`MERCENARY_AND_SECTION_WORK.md`](MERCENARY_AND_SECTION_WORK.md) §1):
   ```json
   {
     "version": 4,
+    "schema": "janus-company-v1",
     "active_era_id": "ww1",
     "company": {
       "id": "...",
+      "seed": 1916,
+      "ledger": {"funds": 120, "entries": []},
+      "cycle": 0,
+      "contracts_settled": 0,
+      "fees_earned": 0,
+      "pension_total_paid": 0,
       "roster": [],
-      "player_xp": 0,
-      "player_level": 1,
-      "specializations": [],
-      "ledger": {"funds": 0, "entries": []},
-      "storage": [],
+      "intake": {"cycle": 0, "nonce": 0, "era_id": "ww1", "candidates": []},
+      "notice": {"cycle": 0, "used": false, "tier": null, "cost": 0, "pattern_choice": null, "candidates": []},
+      "hall_of_fame": [],
+      "veterans": [],
+      "memorial": [],
+      "legacy": {"fixtures": [], "benevolent_fund": 0},
       "journal": {"entries": []},
-      "discovery": {"entries": []}
+      "discovery": {"entries": []},
+      "settings": {},
+      "onboarding": {}
     },
     "eras": {
       "ww1": {
         "completions": {}, "discovery": {}, "unlocks": {},
         "onboarding_seen": false, "contracts_completed": 0
       }
-    },
-    "settings": {},
-    "onboarding": {}
+    }
   }
   ```
-- **v3 -> v4 migration (must be non-destructive):** wrap existing roster/XP/
-  settings/journal into `company`, move WW1-specific completion/discovery data
-  into `eras.ww1`, set `active_era_id = profile.era_pref` (or new-era default
-  if missing). Keep valid backups readable; reject only malformed payloads.
+- **v3 -> v4 policy (playtest-stage):** **hard reset below v4, no migration.**
+  Loading any v3-or-older save/backup clears old saves/journal/backups and
+  writes a fresh v4 profile (matching the existing v2->v3 hard-reset policy);
+  v4 backups/atomic recovery remain local-only. Per the signed redesign there
+  is no legacy XP/level/specialization/player-level/storage schema to carry
+  forward.
 - **Future era additions (v4+):** adding an era adds a profile entry, era
-  pack and `eras.<era_id>` bucket lazily. Never wipe the company for a new
-  era. Only an explicitly approved, documented destructive migration may
-  reset progress.
+  pack/manifest and `eras.<era_id>` bucket lazily. Never wipe the company for
+  a new era. Only an explicitly approved, documented destructive reset may
+  clear progress.
 - **Profile `save` metadata:** each era profile states `expected_schema`,
-  `active_era_field`, `hard_reset_below_schema` (`0` = migrate, never wipe;
-  current WW1 profile records `3` for the historical v2->v3 hard reset),
-  `company_global_fields` and `era_scoped_fields`.
+  `active_era_field`, `hard_reset_below_schema` (current target: `4` with
+  `active_era_field="active_era_id"`), `company_global_fields` (roster,
+  ledger, journal, deeds, discovery, hall_of_fame, veterans, memorial,
+  intake/notice jobs, legacy, settings, onboarding) and `era_scoped_fields`
+  (completions, discovery, unlocks, onboarding_seen, contracts_completed).
 
 ---
 
@@ -369,9 +400,13 @@ resolution test so shared code stays era-agnostic.
 
 ## 8. Shared UI Design System
 
-One Command Post shell/flow (`Boot -> Command Post tabs [Deploy/Company,
-Recruit, Orders, Kit, LAN] -> Loading -> Mission runtime -> Results ->
-Command Post`), one `EraThemeTokens` engine, per-era tokens:
+One Command Post shell/flow (signed redesign target: `Boot -> Command Post
+3 tabs [DEPLOY (Orders + Muster + read-only kit preview), SECTION (Roster/
+Dossier + Hiring/Draft + Hall/Veterans/Roll of Honour + ledger), LAN] + utilities
+Settings/Profile/Field Manual -> DEPLOY -> Loading -> Mission runtime ->
+Results -> Command Post`), one `EraThemeTokens` engine, per-era tokens
+(plus era kit-manifest labels/glyphs for patterns, kit tiers, crew tasks and
+credits; current 6 internal tabs remain until Phase 2 lands):
 
 - **Shared interaction/accessibility/text density:** focus order, keyboard
   navigation, reduced motion, high contrast, text-density budgets, sparse copy
@@ -388,10 +423,12 @@ Command Post`), one `EraThemeTokens` engine, per-era tokens:
 - **Temporal contracts UX:** Orders/Contracts present a single company board
   with an era/time selector/filter (hidden/compact with one era; era
   badges/date/place/side chips/risk/reward when multiple). Contract pins show
-  era/time/place context; host lock-in/gating unchanged. The company roster/
-  armory/kit is cross-era: mercenaries keep identity/XP/gear; the Kit view
-  resolves era-side weapons/kits through the active contract's profile/roles,
-  with era-locked/incompatible gear clearly labelled.
+  era/time/place context; host lock-in/gating unchanged. Company roster is
+  cross-era: mercenaries keep identity/traits/pattern/kit tier/mod families/
+  deeds/scars/wear; concrete kit items resolve only through the contract
+  era/side kit manifest (pattern fallback rules per
+  `MERCENARY_AND_SECTION_WORK.md`). Legacy levels/XP/class/role/armory views
+  are replaced by the signed personal-kit design; no shared stash exists.
 - **Map renderer strategy:** shared `MapRenderer` interface keyed by
   `theme.map_renderer` / `map.renderer`: common pin/selection/legend/landmark
   contract + focusable pin tabs + selected-order brief. WW1 uses a stylized
@@ -416,7 +453,7 @@ Command Post`), one `EraThemeTokens` engine, per-era tokens:
 | `MissionResult` | Normalized deployment result schema | Host runtime -> shared Results/rewards/journal | `MissionFlowRules` normalizes runtime results and emits `janus-mission-result-v1` (objectives/casualties/rewards/stats/meta) then applies to `GameState` progression/permadeath/journal/save and Results handoff; runtime-specific native result is adapted in `MissionFlowRules`; further runtime consumers/UI token migration pending |
 | `LoadingPlanBuilder` | Build ordered preload units/title/scene from profile+mission+contract | Python/GDScript registry `build_loading_plan`; `rules/loading_rules.gd`/`loading.gd` consume it | Yes: registry loading plan + profile preload manifest drive `LoadingRules`/`LoadingScreen` progress/stages/plan/handoff (solo `mission_flow` vs profile legacy fallback for active LAN) |
 | `ContentPathResolver` | Map profile catalogs/asset roots/res paths to safe local paths | Python `resolve_game_path`; GDScript `EraRegistry.resolve_game_path`/getters | Yes helpers; `ContentService` still uses flat constants |
-| Company save v4 | Global company + per-era buckets + v3->v4 migration | `platform_services/save.py`, `app/save_service.gd` | Pending (schema design documented; v3 only in code) |
+| Company save v4 | Global `janus-company-v1` company + per-era buckets; hard reset below v4, **no v3→v4 migration** | `platform_services/save.py`, `app/save_service.gd` | Pending (signed design documented; v3 only in code) |
 
 **Ownership rules:** era profiles are read-only local content selected by the
 local player's `active_era_id`/contract era; contract generation/acceptance
@@ -437,8 +474,9 @@ resolution must be deterministic from profile + contract/mission data.
   /resolved descriptors instead of reading `era_id` strings or fixed paths.
 - Test any shared/era-agnostic component with the synthetic era fixture
   (`test_1918_front`) in addition to WW1.
-- Keep the company global and add era buckets additively; migrate v3 -> v4
-  without wiping roster/XP/settings/journal.
+- Keep the company global and add era buckets additively. The playtest-stage
+  v4 `janus-company-v1` save hard-resets older saves with **no migration**
+  (fresh playtest boundary); after v4, never wipe the company when adding eras.
 - Keep shared interaction/accessibility/text-density behavior identical across
   eras; vary only tokens/copy/data/assets.
 - Version schema changes (`janus-era-profile-v1`, `janus-contract-descriptor-v1`,
@@ -489,7 +527,7 @@ tests green at each step; coordinate with the in-flight mission-flow stream
 | `game/src/ui/onboarding_overlay.gd` + `story_copy.gd` onboarding | WW1 onboarding step copy/icons | Shared onboarding skeleton + profile/pack copy tokens/steps; era-specific steps additive | P2 |
 | `game/src/app/content_service.gd` | `ACTIVE_ERA="ww1"`, `PLAYER_SIDES`, hardcoded catalog/roles/sector/identity paths, legacy_ww2 fallbacks, WW1 default weapon/role tables | Delegate to `EraRegistry`/`ContentPathResolver`/profile catalogs + active era; remove `legacy_ww2_*` lookups when legacy scene deleted | P1/P3 |
 | `game/src/app/game_state.gd` | Default era/contract `"ww1"`, profile `era_pref="ww1"` writers, save v3 assumptions | Read active era from save/registry; default contract era from active era; v4 company/era buckets | P3/P4 (in-flight file) |
-| `game/src/app/save_service.gd`, `game/src/platform_services/save.py` | Schema v3, `ACTIVE_ERA="ww1"`, v2 hard-reset wording, `era_pref` only | Schema v4 multi-era company (`active_era_id` + `eras{}`), non-destructive v3->v4 migration, era metadata from profile; keep v2->v3 one-time reset only in migration history | P4 |
+| `game/src/app/save_service.gd`, `game/src/platform_services/save.py` | Schema v3, `ACTIVE_ERA="ww1"`, v2 hard-reset wording, `era_pref` only | Schema v4 `janus-company-v1` (`company` global + `eras{}`), hard reset below v4 with no v3→v4 migration, era metadata from profile | P4/Phase 1 |
 | `game/src/rules/identity_rules.gd`, `game/src/core/identity.py`, `game/data/ww1/identity_ww1.json` | `ORIGIN_ERAS=["ww1"]`, WW1 origins/palettes/helmets/gear/model variants embedded in shared rules; `IdentityRules` has hardcoded WW1 side/palette branches; WW1 character library/preview paths | Split shared name/callsign/skin/deterministic generator from era identity catalogs loaded by profile (`identity` catalog); era packs declare origins/palettes/helmets/gear/models/side mapping; `WW1CharacterLibrary` becomes era preview catalogue driven by profile asset roots/manifests | P3/P5 |
 | `game/src/ui/character_asset_library.gd`, `ww1_character_library.gd`, `mercenary_model_preview.gd` | Hardcoded `"ww1"` era/pools, `res://game/assets/ww1/...` roots | Profile asset roots/manifests + era character catalogue keyed by era/faction; shared preview adapter | P5 |
 | `game/src/ui/mission.gd`, `game/src/rules/mission_layout.gd`, `mission.tscn` | Legacy 2 km WW2 scene/world; `mission.gd` hardcodes WW2 POIs/weapons/era strings, `Ancre Sector, September 1916` label at runtime line | New lean WW1 `trench_mission.tscn` runtime registered via profile `runtime.mission_runtime_scenes`; shared helpers extracted; delete `mission.gd`/`mission.tscn` and `legacy_ww2_*` once trench runtime replaces them | P5 (in-flight mission-flow/runtime) |
@@ -517,8 +555,9 @@ expectations.
   map/settings/profile (mission-flow file conflicts to merge later).
 - Implement era/time selector + cross-era contract board UX and cross-era
   company roster/kit adaptation.
-- Implement save schema v4 company/per-era buckets + non-destructive v3->v4
-  migration + tests/backup compatibility.
+- Implement save schema v4 `janus-company-v1` company/per-era buckets + hard
+  reset below v4 (no v3→v4 migration per signed redesign) + tests/backup
+  compatibility; follow `PLAYTEST_ROADMAP.md` phases.
 - Extend the implemented `MissionResult` serializer/`MissionRuntimeRegistry`/
   `mission_flow` wiring to WW1 co-op replication and shared Results/UI token
   consumption; add a second production era pack only after this contract is

@@ -20,6 +20,11 @@ migration plan live in
 [`docs/design/MULTI_ERA_ARCHITECTURE.md`](MULTI_ERA_ARCHITECTURE.md) with the
 drop-in checklist in
 [`docs/design/MULTI_ERA_DROP_IN_GUIDE.md`](MULTI_ERA_DROP_IN_GUIDE.md).
+The signed playtest-stage Mercenary & Section Work redesign lives in
+[`docs/design/MERCENARY_AND_SECTION_WORK.md`](MERCENARY_AND_SECTION_WORK.md)
+(sequenced in [`docs/design/PLAYTEST_ROADMAP.md`](PLAYTEST_ROADMAP.md)); it
+supersedes the roster/XP/class/rarity/shared-stash carryover wording for the
+current phase and is design-only until its roadmap phases land.
 
 ## Multi-Era Amendment (2026-12-28)
 
@@ -98,7 +103,7 @@ Keep unchanged in every era:
 | Content pipeline | JSON UTF-8 LF data + strict `game/src/content/loaders.py` validation; CONTENT_FORMAT discipline | New `ww1` era/weapon/enemy/sector schemas; keep loader rejection tests; **delete retired WW2 content from the working tree** as replacements land (no in-repo archive; git history/releases preserve it) |
 | Networking | Host-authoritative session model, RPC snapshot pattern, ENet wrapper, 1 host + 6 clients (7 players), late-join reject, protocol/version checks | New compact `sector_state` snapshots (phase clock, barrage line, wire gaps, dugout, waves, relief); bump protocol version; reuse authority rules |
 | Persistence | Atomic local save with backups/recovery, profile/settings/roster schema, diagnostics export, local journal | Fresh WW1 save schema v3; **hard reset** existing v2 local profiles on WW1 activation (no WW2 progress carried; Gate 0 decision) |
-| Roster/progression/contracts | Roster cap 3, class capacities, 1-in-15 rare recruit, XP curve, mission reward math, specialization pattern, hidden 2-3 contract offering, contract lock-in | Reframe Janus as contracted specialist section; WW1 roles/kits; era-appropriate orders/trench map; keep hidden-offer and permadeath rules |
+| Roster/progression/contracts | Roster cap 3, class capacities, 1-in-15 rare recruit, XP curve, mission reward math, specialization pattern, hidden 2-3 contract offering, contract lock-in | Reframe Janus as contracted specialist section; WW1 roles/kits; era-appropriate orders/trench map; hidden-offer and permadeath rules. **Signed redesign (2026-12-28, design only):** replaces classes/XP/rarity/hidden offers/lock-in with personal mercenaries, 3-trait/2-mod caps, pattern/manifest kit recipes, tiered recruitment, transparent fees/hard modifiers, deeds/Legend/Hall and v4 `janus-company-v1` save — see `MERCENARY_AND_SECTION_WORK.md` |
 | Combat simulation | Deterministic ballistic/recoil/spread/hit-zone/armor/falloff rules, projectile travel time/swept collision, host validation, fire modes/reserve reloads | Retune weapon stats/timings for bolt-action/LMG/grenade/bayonet; keep pure rules as timing authority; extend melee/grenade/wire/dugout timelines |
 | Enemy/ally AI concepts | Progressive discovery perception, fireteams of 3-4, shared contacts/callouts/overwatch/suppression/flanking/regroup, local leashes, bounded movement/turn/grounding | Rework navigation/cover for trench splines/traverses/dugouts and MG lanes; no open-field beelines; visual-only ambient actors stay non-authoritative |
 | UI shell/foundation | Screen/state flow, tabbed Command shell framework, UITheme/glyph/backdrop patterns, static SubViewport previews, text-density budgets, focus/keyboard/reduced-motion/high-contrast hooks, audio hooks, onboarding/profile/settings/results/loading machinery | Re-theme to WW1 operations/trench map; update copy/map pins/orders; do not claim final art until Gate 1/4 |
