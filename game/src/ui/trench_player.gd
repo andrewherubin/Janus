@@ -1,0 +1,980 @@
+extends Node3D
+
+## First-person WW1 heavy-simulation player for the trench mission runtime.
+## Uses WW1MovementRules (walk 2.4 / crouch 1.4 / sprint 4.2 + stamina),
+## WW1ActionTimeline (ADS, fire, bolt, reload, melee, grenade timings),
+## the shared Feel Lab rig (SMLE/G98 GLB, FP arms, grip IK, weapon parts,
+## manipulation, FX), FeelAudio bridge over WW1AudioRuntime, ViewMotionRules
+## camera motion and WW1TerrainField grounding/capsule collision.
+
+signal shot_fired(muzzle_world: Vector3, aim_dir: Vector3, snapshot: Dictionary)
+signal grenade_released(origin: Vector3, aim_dir: Vector3, snapshot: Dictionary)
+signal player_damaged(result: Dictionary)
+signal player_downed(result: Dictionary)
+
+const TimelineScript = preload("res://game/src/rules/ww1_action_timeline.gd")
+const FeelRigScript = preload("res://lookdev/feel_lab/feel_rig.gd")
+const FeelAudioScript = preload("res://lookdev/feel_lab/feel_audio.gd")
+const Rules = preload("res://game/src/rules/ww1_trench_mission_rules.gd")
+
+const STAND_EYE_HEIGHT := 1.60
+const CROUCH_EYE_HEIGHT := 1.15
+const CROUCH_TRANSITION_S := 0.18
+const LOOK_SENSITIVITY := 0.0022
+const MAX_LOOK_PITCH_DEG := 80.0
+const LANDING_PITCH_PER_M := 70.0
+const LANDING_SPEED_TRIGGER := 0.28
+const FOOTSTEP_STRIDE_WALK := 0.82
+const FOOTSTEP_STRIDE_CROUCH := 0.64
+const FOOTSTEP_STRIDE_SPRINT := 1.18
+const BLOOM_PER_SHOT := 0.55
+const BLOOM_MAX := 3.0
+const BLOOM_RECOVERY_PER_S := 4.0
+const GRENADE_THROW_SPEED := 13.5
+const MUZZLE_FLASH_LIFE_S := 0.055
+const MUZZLE_FLASH_QUAD_SIZE := Vector2(0.092, 0.072)
+const MUZZLE_FLASH_COLOR := Color(1.0, 0.76, 0.36, 0.92)
+const VIEWMODEL_METALLIC_SCALE := 0.30
+const VIEWMODEL_SPECULAR_SCALE := 0.20
+
+var field: WW1TerrainField
+var side: String = Rules.SIDE_BRITISH
+var weapon_id: String = "smle_no1_mk3"
+var faction_folder: String = "british"
+var profile: Dictionary = {}
+var movement: RefCounted
+var vitals: RefCounted
+var timeline: RefCounted
+var rig: RefCounted
+var audio_bridge: RefCounted
+var camera: Camera3D
+var camera_pivot: Node3D
+var recoil_pivot: Node3D
+var feel_pivot: Node3D
+var viewmodel_root: Node3D
+var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var interaction_check: Callable
+var interactive: bool = true
+var enabled: bool = true
+var debug_invulnerable: bool = false
+var spawn_world: Vector3 = Vector3.ZERO
+var spawn_yaw_deg: float = 0.0
+
+var reserve_ammo: int = 0
+var grenades_left: int = Rules.GRENADE_COUNT
+var rounds_before_reload: int = 0
+var reload_in_progress: bool = false
+var yaw: float = 0.0
+var pitch: float = 0.0
+var crouch_blend: float = 0.0
+var landing_dip: float = 0.0
+var camera_recoil_pitch_deg: float = 0.0
+var camera_recoil_yaw_deg: float = 0.0
+var bloom: float = 0.0
+var shot_index: int = 0
+var footstep_accum: float = 0.0
+var footsteps_triggered: int = 0
+var shots_fired_total: int = 0
+var last_moved_distance: float = 0.0
+var last_speed_mps: float = 0.0
+var last_snapshot: Dictionary = {}
+var last_events: Array = []
+var _view_motion_state: Dictionary = {}
+var _last_view_frame: Dictionary = {}
+var _frame_ctx: Dictionary = {}
+var _look_pixels: Vector2 = Vector2.ZERO
+var _edge_fire: bool = false
+var _edge_reload: bool = false
+var _edge_grenade: bool = false
+var _edge_melee: bool = false
+var _edge_crouch: bool = false
+var _timeline_aim_input: bool = false
+var _traversal_active_prev: bool = false
+var _traversal_start: Vector3 = Vector3.ZERO
+var _traversal_target: Vector3 = Vector3.ZERO
+var _traversal_kind: String = ""
+var _traversal_start_time: float = 0.0
+var _audio_ready: bool = false
+var _last_ground_y: float = 0.0
+var _initialized: bool = false
+var _prompt_block_reason: String = ""
+var _muzzle_flash_root: Node3D
+var _muzzle_flash_quads: Array[MeshInstance3D] = []
+var _muzzle_flash_mat: StandardMaterial3D
+var _muzzle_light: OmniLight3D
+var _muzzle_flash_t: float = 0.0
+var _muzzle_flash_tex: ImageTexture
+
+
+func setup(
+	p_field: WW1TerrainField,
+	p_side: String,
+	p_weapon_id: String,
+	p_faction_folder: String,
+	p_grip_doc: Dictionary,
+	p_audio_host: Node,
+	p_spawn_feet: Vector3,
+	p_yaw_deg: float,
+	p_seed: int
+) -> bool:
+	field = p_field
+	side = p_side
+	weapon_id = p_weapon_id
+	faction_folder = p_faction_folder
+	profile = Rules.weapon_profile(weapon_id)
+	rng.seed = p_seed
+	spawn_world = p_spawn_feet
+	spawn_yaw_deg = p_yaw_deg
+	vitals = Rules.PlayerVitals.create(Rules.PLAYER_MAX_HEALTH, Rules.PLAYER_BLEEDOUT_SECONDS)
+	reserve_ammo = Rules.weapon_reserve(weapon_id)
+	grenades_left = Rules.GRENADE_COUNT
+	movement = WW1MovementRules.state_from_options({"stance": "stand", "x": spawn_world.x, "z": spawn_world.z})
+	_build_camera_stack()
+	_build_rig(p_grip_doc)
+	setup_audio(p_audio_host)
+	teleport_spawn()
+	_reset_weapon_state(Rules.weapon_capacity(weapon_id))
+	_initialized = true
+	return true
+
+
+func _build_camera_stack() -> void:
+	camera_pivot = Node3D.new()
+	camera_pivot.name = "CameraPivot"
+	camera_pivot.position = Vector3(0.0, STAND_EYE_HEIGHT, 0.0)
+	add_child(camera_pivot)
+	recoil_pivot = Node3D.new()
+	recoil_pivot.name = "RecoilPivot"
+	camera_pivot.add_child(recoil_pivot)
+	feel_pivot = Node3D.new()
+	feel_pivot.name = "FeelPivot"
+	recoil_pivot.add_child(feel_pivot)
+	camera = Camera3D.new()
+	camera.name = "FPCamera"
+	camera.near = 0.02
+	camera.far = 620.0
+	camera.fov = float(TimelineScript.HIP_FOV_DEG)
+	camera.current = true
+	feel_pivot.add_child(camera)
+	viewmodel_root = Node3D.new()
+	viewmodel_root.name = "Viewmodel"
+	camera.add_child(viewmodel_root)
+
+
+func _build_rig(p_grip_doc: Dictionary) -> void:
+	rig = FeelRigScript.new()
+	var ok: bool = bool(rig.setup(viewmodel_root, weapon_id, faction_folder, p_grip_doc))
+	if not ok:
+		push_error("trench player: failed to build FP rig for %s/%s" % [faction_folder, weapon_id])
+		return
+	_tone_viewmodel_materials(rig.weapon_root)
+	_tone_viewmodel_materials(rig.arms_root)
+	if rig.fresh_mag_root != null:
+		_tone_viewmodel_materials(rig.fresh_mag_root)
+	if rig.clip_root != null:
+		_tone_viewmodel_materials(rig.clip_root)
+	if rig.flash_root != null:
+		rig.flash_root.scale = Vector3(0.0001, 0.0001, 0.0001)
+	if rig.smoke_root != null:
+		rig.smoke_root.scale = Vector3(0.0001, 0.0001, 0.0001)
+	if rig.flash_light != null:
+		rig.flash_light.visible = false
+	_build_muzzle_flash()
+
+
+func _tone_viewmodel_materials(root: Node) -> void:
+	if root == null:
+		return
+	var stack: Array = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back() as Node
+		for c in n.get_children():
+			stack.append(c)
+		if n is MeshInstance3D:
+			var mi: MeshInstance3D = n as MeshInstance3D
+			if mi.mesh == null:
+				continue
+			for s in range(mi.mesh.get_surface_count()):
+				var mat: Material = mi.get_active_material(s)
+				if mat is StandardMaterial3D:
+					var dup: StandardMaterial3D = (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
+					if dup.metallic_texture != null:
+						dup.metallic = clampf(dup.metallic, 0.0, VIEWMODEL_METALLIC_SCALE)
+					dup.metallic_specular = clampf(dup.metallic_specular, 0.0, VIEWMODEL_SPECULAR_SCALE)
+					dup.roughness = maxf(dup.roughness, 0.86)
+					dup.rim_enabled = false
+					if dup.metallic_texture != null:
+						dup.albedo_color = dup.albedo_color.darkened(0.14)
+					mi.mesh.surface_set_material(s, dup)
+				elif mat is ORMMaterial3D:
+					var dup_o: ORMMaterial3D = (mat as ORMMaterial3D).duplicate() as ORMMaterial3D
+					dup_o.metallic = clampf(dup_o.metallic, 0.0, VIEWMODEL_METALLIC_SCALE)
+					dup_o.metallic_specular = clampf(dup_o.metallic_specular, 0.0, VIEWMODEL_SPECULAR_SCALE)
+					dup_o.roughness = maxf(dup_o.roughness, 0.86)
+					dup_o.rim_enabled = false
+					dup_o.albedo_color = dup_o.albedo_color.darkened(0.14)
+					mi.mesh.surface_set_material(s, dup_o)
+
+
+func _build_star_texture() -> ImageTexture:
+	var size: int = 64
+	var img: Image = Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var half: float = float(size - 1) * 0.5
+	for y in range(size):
+		for x in range(size):
+			var px: float = (float(x) - half) / half
+			var py: float = (float(y) - half) / half
+			var r: float = sqrt(px * px + py * py)
+			if r >= 1.0:
+				img.set_pixel(x, y, Color(1.0, 0.82, 0.5, 0.0))
+				continue
+			var ang: float = atan2(py, px)
+			var core: float = pow(clampf(1.0 - r / 0.34, 0.0, 1.0), 2.0) * 0.95
+			var spikes: float = pow(maxf(0.0, absf(cos(ang * 3.0))), 10.0) * pow(1.0 - r, 1.8) * 0.9
+			var sub: float = pow(maxf(0.0, absf(cos(ang * 3.0 + 1.5707963))), 22.0) * pow(1.0 - r, 2.4) * 0.45
+			var a: float = clampf(core + spikes + sub, 0.0, 1.0)
+			var hot: float = clampf(core * 1.25 + spikes * 0.35, 0.0, 1.0)
+			img.set_pixel(x, y, Color(1.0, 0.80 + 0.16 * hot, 0.44 + 0.40 * hot, a))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
+func _build_muzzle_flash() -> void:
+	if rig == null or rig.weapon_root == null:
+		return
+	_muzzle_flash_root = Node3D.new()
+	_muzzle_flash_root.name = "TrenchMuzzleFlash"
+	_muzzle_flash_root.position = rig.socket_pos("muzzle") + Vector3(-0.012, 0.008, -0.055)
+	_muzzle_flash_root.visible = false
+	rig.weapon_root.add_child(_muzzle_flash_root)
+	_muzzle_flash_tex = _build_star_texture()
+	_muzzle_flash_mat = StandardMaterial3D.new()
+	_muzzle_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_muzzle_flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_muzzle_flash_mat.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+	_muzzle_flash_mat.albedo_texture = _muzzle_flash_tex
+	_muzzle_flash_mat.albedo_color = MUZZLE_FLASH_COLOR
+	_muzzle_flash_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_muzzle_flash_mat.disable_receive_shadows = true
+	_muzzle_flash_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	_muzzle_flash_mat.no_depth_test = false
+	var quad: QuadMesh = QuadMesh.new()
+	quad.size = MUZZLE_FLASH_QUAD_SIZE
+	for i in range(3):
+		var mi: MeshInstance3D = MeshInstance3D.new()
+		mi.name = "FlashQuad_%d" % i
+		mi.mesh = quad
+		mi.material_override = _muzzle_flash_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.rotation = Vector3(0.0, 0.0, float(i) * PI / 3.0)
+		mi.position = Vector3(0.0, 0.0, -0.012 * float(i))
+		_muzzle_flash_root.add_child(mi)
+		_muzzle_flash_quads.append(mi)
+	_muzzle_light = OmniLight3D.new()
+	_muzzle_light.name = "TrenchMuzzleLight"
+	_muzzle_light.light_color = Color(1.0, 0.72, 0.38)
+	_muzzle_light.light_energy = 0.0
+	_muzzle_light.omni_range = 1.35
+	_muzzle_light.omni_attenuation = 2.0
+	_muzzle_light.shadow_enabled = false
+	_muzzle_light.position = Vector3(0.0, 0.03, -0.22)
+	_muzzle_flash_root.add_child(_muzzle_light)
+	_muzzle_flash_mat.albedo_color = Color(MUZZLE_FLASH_COLOR.r, MUZZLE_FLASH_COLOR.g, MUZZLE_FLASH_COLOR.b, 0.0)
+
+
+func trigger_player_muzzle_flash() -> void:
+	_muzzle_flash_t = MUZZLE_FLASH_LIFE_S
+	if _muzzle_flash_root == null:
+		return
+	_muzzle_flash_root.rotation = Vector3(0.0, 0.0, rng.randf_range(0.0, TAU))
+	_muzzle_flash_root.scale = Vector3.ONE * rng.randf_range(0.88, 1.12)
+
+
+func _update_muzzle_flash(delta: float) -> void:
+	if _muzzle_flash_root == null:
+		return
+	if _muzzle_flash_t > 0.0:
+		_muzzle_flash_t = maxf(0.0, _muzzle_flash_t - delta)
+	var on: bool = _muzzle_flash_t > 0.0
+	_muzzle_flash_root.visible = on
+	if not on:
+		_muzzle_light.light_energy = 0.0
+		return
+	var k: float = clampf(_muzzle_flash_t / MUZZLE_FLASH_LIFE_S, 0.0, 1.0)
+	_muzzle_flash_mat.albedo_color = Color(
+		MUZZLE_FLASH_COLOR.r, MUZZLE_FLASH_COLOR.g, MUZZLE_FLASH_COLOR.b,
+		MUZZLE_FLASH_COLOR.a * clampf(k * 1.35, 0.0, 1.0)
+	)
+	_muzzle_light.light_energy = 0.20 * k * k
+	_muzzle_flash_root.scale = Vector3.ONE * (0.78 + 0.34 * k)
+
+
+func setup_audio(p_host: Node) -> void:
+	audio_bridge = FeelAudioScript.new()
+	_audio_ready = bool(audio_bridge.setup(p_host, camera))
+	if not _audio_ready:
+		push_warning("trench player: audio unavailable: %s" % str(audio_bridge.init_error))
+
+
+func teleport_spawn() -> void:
+	teleport_to(spawn_world, spawn_yaw_deg)
+
+
+func teleport_to(feet: Vector3, p_yaw_deg: float) -> void:
+	position = feet
+	_last_ground_y = feet.y
+	yaw = deg_to_rad(p_yaw_deg)
+	pitch = 0.0
+	if movement != null:
+		movement.x = feet.x
+		movement.z = feet.z
+	if rig != null:
+		rig.reset_visual_state()
+	_view_motion_state = ViewMotionRules.initial_state()
+	_last_view_frame = {"state": _view_motion_state, "position": Vector3.ZERO, "rotation": Vector3.ZERO}
+	crouch_blend = 0.0
+	landing_dip = 0.0
+	camera_recoil_pitch_deg = 0.0
+	camera_recoil_yaw_deg = 0.0
+	bloom = 0.0
+	footstep_accum = 0.0
+	_timeline_aim_input = false
+	_muzzle_flash_t = 0.0
+	if _muzzle_flash_root != null:
+		_muzzle_flash_root.visible = false
+	if _muzzle_light != null:
+		_muzzle_light.light_energy = 0.0
+	_update_camera_nodes()
+
+
+func _reset_weapon_state(initial_rounds: int) -> void:
+	timeline = TimelineScript.new(weapon_id, initial_rounds)
+	if rig != null:
+		rig.set_timeline(timeline)
+	reload_in_progress = false
+	rounds_before_reload = 0
+	last_snapshot = timeline.current_state()
+	var ctx: Dictionary = {
+		"crouch_blend": 0.0, "look_yaw": yaw, "look_pitch": pitch,
+		"view_state": _view_motion_state, "active": true,
+	}
+	_frame_ctx = ctx
+	if rig != null:
+		rig.apply_snapshot(last_snapshot, 0.0, ctx)
+	_update_camera_nodes()
+
+
+func restore_from_snapshot(data: Dictionary) -> void:
+	if typeof(data.get("position", null)) == TYPE_ARRAY:
+		var pos_arr: Array = data["position"] as Array
+		spawn_world = Vector3(float(pos_arr[0]), float(pos_arr[1]), float(pos_arr[2]))
+	else:
+		spawn_world = global_position
+	spawn_yaw_deg = float(data.get("yaw_deg", 0.0))
+	pitch = deg_to_rad(float(data.get("pitch_deg", 0.0)))
+	reserve_ammo = int(data.get("reserve_ammo", Rules.weapon_reserve(weapon_id)))
+	grenades_left = int(data.get("grenades_left", Rules.GRENADE_COUNT))
+	var prof: Dictionary = Rules.weapon_profile(weapon_id)
+	var rounds: int = clampi(int(data.get("rounds", int(prof["capacity"]))), 0, int(prof["capacity"]))
+	var vitals_value: Variant = Rules.PlayerVitals.from_snapshot((data.get("vitals", {}) as Dictionary))
+	if vitals_value is RefCounted:
+		vitals = vitals_value as RefCounted
+	var movement_value: Variant = WW1MovementRules.state_from_snapshot((data.get("movement", {}) as Dictionary))
+	if movement_value is RefCounted:
+		movement = movement_value as RefCounted
+	var tl: Dictionary = data.get("timeline", {}) as Dictionary
+	rounds_before_reload = int(data.get("rounds_before_reload", 0))
+	reload_in_progress = bool(data.get("reload_in_progress", false))
+	bloom = clampf(float(data.get("bloom", 0.0)), 0.0, BLOOM_MAX)
+	shot_index = maxi(0, int(data.get("shot_index", 0)))
+	camera_recoil_pitch_deg = float(data.get("camera_recoil_pitch_deg", 0.0))
+	camera_recoil_yaw_deg = float(data.get("camera_recoil_yaw_deg", 0.0))
+	shots_fired_total = maxi(0, int(data.get("shots_fired", 0)))
+	rng.state = int(data.get("rng_state", rng.state))
+	teleport_to(spawn_world, spawn_yaw_deg)
+	footstep_accum = float(data.get("footstep_accum", 0.0))
+	footsteps_triggered = maxi(0, int(data.get("footsteps", 0)))
+	pitch = deg_to_rad(float(data.get("pitch_deg", 0.0)))
+	_reset_weapon_state(rounds)
+	if timeline != null:
+		timeline._rounds = rounds
+		timeline._bolt_ready = bool(data.get("bolt_ready", true))
+		timeline.clock = float(tl.get("clock", 0.0))
+		timeline.aim_blend = clampf(float(tl.get("aim_blend", 0.0)), 0.0, 1.0)
+		timeline.sprint_blend = clampf(float(tl.get("sprint_blend", 0.0)), 0.0, 1.0)
+		timeline.crouched = bool(tl.get("crouched", false))
+		timeline._aim_requested = bool(tl.get("aim_requested", timeline.aim_blend >= 0.5))
+		timeline._sprint_requested = false
+		timeline._pending_reload = false
+		timeline._pending_sprint = false
+		timeline._pending_fire = false
+		timeline._buffered_active = false
+		timeline._schedule = []
+		timeline._cursor = 0
+		timeline._events.clear()
+		timeline.state = "ads" if timeline.aim_blend >= 0.999 else "hip"
+		timeline.state_t = 0.0
+		timeline.state_duration = INF
+		_timeline_aim_input = timeline._aim_requested
+		last_snapshot = timeline.current_state()
+		if rig != null:
+			rig.set_timeline(timeline)
+			var ctx: Dictionary = {
+				"crouch_blend": crouch_blend, "look_yaw": yaw, "look_pitch": pitch,
+				"view_state": _view_motion_state, "active": true,
+			}
+			_frame_ctx = ctx
+			rig.apply_snapshot(last_snapshot, 0.0, ctx)
+	_update_camera_nodes()
+
+
+func get_player_snapshot() -> Dictionary:
+	var snap: Dictionary = last_snapshot if not last_snapshot.is_empty() else timeline.current_state()
+	return {
+		"vitals_schema": Rules.VITALS_SNAPSHOT_SCHEMA,
+		"vitals": vitals.snapshot(),
+		"position": [position.x, position.y, position.z],
+		"yaw_deg": rad_to_deg(yaw),
+		"pitch_deg": rad_to_deg(pitch),
+		"reserve_ammo": reserve_ammo,
+		"grenades_left": grenades_left,
+		"rounds": int(snap.get("rounds", 0)),
+		"bolt_ready": bool(snap.get("bolt_ready", true)),
+		"rounds_before_reload": rounds_before_reload,
+		"reload_in_progress": reload_in_progress,
+		"bloom": bloom,
+		"shot_index": shot_index,
+		"camera_recoil_pitch_deg": camera_recoil_pitch_deg,
+		"camera_recoil_yaw_deg": camera_recoil_yaw_deg,
+		"rng_state": rng.state,
+		"footstep_accum": footstep_accum,
+		"movement": movement.snapshot(),
+		"timeline": {
+			"clock": timeline.clock,
+			"aim_blend": timeline.aim_blend,
+			"sprint_blend": timeline.sprint_blend,
+			"crouched": timeline.crouched,
+			"aim_requested": timeline._aim_requested,
+		},
+		"weapon_id": weapon_id,
+		"side": side,
+		"shots_fired": shots_fired_total,
+		"footsteps": footsteps_triggered,
+	}
+
+
+func aim_direction() -> Vector3:
+	var cp: float = cos(pitch)
+	return Vector3(-sin(yaw) * cp, sin(pitch), -cos(yaw) * cp).normalized()
+
+
+func set_aim_yaw_pitch(p_yaw_deg: float, p_pitch_deg: float) -> void:
+	yaw = deg_to_rad(p_yaw_deg)
+	pitch = deg_to_rad(clampf(p_pitch_deg, -MAX_LOOK_PITCH_DEG, MAX_LOOK_PITCH_DEG))
+
+
+func look_at_world_point(point: Vector3) -> void:
+	var eye: Vector3 = camera_pivot.global_position if camera_pivot.is_inside_tree() else position + Vector3(0.0, STAND_EYE_HEIGHT, 0.0)
+	var d: Vector3 = point - eye
+	if d.length() < 0.001:
+		return
+	yaw = atan2(-d.x, -d.z)
+	pitch = clampf(atan2(d.y, Vector2(d.x, d.z).length()), deg_to_rad(-MAX_LOOK_PITCH_DEG), deg_to_rad(MAX_LOOK_PITCH_DEG))
+
+
+func eye_world() -> Vector3:
+	return position + Vector3(0.0, _eye_height(), 0.0)
+
+
+func _eye_height() -> float:
+	return lerpf(STAND_EYE_HEIGHT, CROUCH_EYE_HEIGHT, MovementRules.smooth_blend(crouch_blend))
+
+
+func _camera_world_xf() -> Transform3D:
+	if camera != null and camera.is_inside_tree():
+		return camera.global_transform
+	if camera == null:
+		return Transform3D(Basis.IDENTITY, position)
+	var xf: Transform3D = Transform3D.IDENTITY
+	var cur: Node = camera
+	while cur != null:
+		if cur is Node3D:
+			xf = (cur as Node3D).transform * xf
+		cur = cur.get_parent()
+	return Transform3D(Basis.from_euler(Vector3(0.0, yaw, 0.0)), position) * xf
+
+
+func muzzle_world() -> Vector3:
+	if rig != null:
+		return _camera_world_xf() * (rig._last_viewmodel_xf * (rig._last_weapon_xf * rig.socket_pos("muzzle")))
+	return eye_world() + aim_direction() * 0.5
+
+
+func _update_camera_nodes() -> void:
+	if camera_pivot == null:
+		return
+	camera_pivot.position = Vector3(0.0, _eye_height(), 0.0)
+	camera_pivot.rotation = Vector3(pitch, yaw, 0.0)
+	recoil_pivot.rotation = Vector3(deg_to_rad(camera_recoil_pitch_deg), deg_to_rad(camera_recoil_yaw_deg), 0.0)
+	var vm_pos: Vector3 = Vector3.ZERO
+	var vm_rot: Vector3 = Vector3.ZERO
+	if not _last_view_frame.is_empty():
+		vm_pos = _last_view_frame.get("position", Vector3.ZERO) as Vector3
+		vm_rot = _last_view_frame.get("rotation", Vector3.ZERO) as Vector3
+	feel_pivot.position = vm_pos + Vector3(0.0, landing_dip, 0.0)
+	feel_pivot.rotation = vm_rot + Vector3(deg_to_rad(landing_dip * LANDING_PITCH_PER_M), 0.0, 0.0)
+	var fov: float = float(TimelineScript.HIP_FOV_DEG)
+	if not last_snapshot.is_empty():
+		fov = float(last_snapshot.get("fov_deg", TimelineScript.HIP_FOV_DEG))
+	camera.fov = fov
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not interactive or not enabled:
+		return
+	if event is InputEventMouseMotion:
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			_look_pixels += (event as InputEventMouseMotion).relative
+		return
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if DisplayServer.get_name() != "headless" and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+				get_viewport().set_input_as_handled()
+				return
+			_edge_fire = true
+		return
+	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
+		var key: int = (event as InputEventKey).physical_keycode
+		if key == KEY_C or key == KEY_CTRL:
+			_edge_crouch = true
+		elif key == KEY_R:
+			_edge_reload = true
+		elif key == KEY_G:
+			_edge_grenade = true
+		elif key == KEY_V or key == KEY_F:
+			_edge_melee = true
+
+
+func _hardware_input() -> Dictionary:
+	var move := Vector2(
+		Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
+		Input.get_action_strength("move_forward") - Input.get_action_strength("move_back")
+	)
+	if move.length() > 1.0:
+		move = move.normalized()
+	var look := Vector2(-_look_pixels.x * LOOK_SENSITIVITY, -_look_pixels.y * LOOK_SENSITIVITY)
+	_look_pixels = Vector2.ZERO
+	var out := {
+		"move": move,
+		"look": look,
+		"sprint": Input.is_action_pressed("sprint"),
+		"ads": Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT),
+		"fire": _edge_fire,
+		"reload": _edge_reload,
+		"grenade": _edge_grenade,
+		"melee": _edge_melee,
+		"crouch_toggle": _edge_crouch,
+	}
+	_edge_fire = false
+	_edge_reload = false
+	_edge_grenade = false
+	_edge_melee = false
+	_edge_crouch = false
+	return out
+
+
+func _normalize_input(virt: Dictionary) -> Dictionary:
+	if virt.is_empty() and interactive:
+		return _hardware_input()
+	return {
+		"move": virt.get("move", Vector2.ZERO) as Vector2,
+		"look": virt.get("look", Vector2.ZERO) as Vector2,
+		"sprint": bool(virt.get("sprint", false)),
+		"ads": bool(virt.get("ads", false)),
+		"fire": bool(virt.get("fire", false)),
+		"reload": bool(virt.get("reload", false)),
+		"grenade": bool(virt.get("grenade", false)),
+		"melee": bool(virt.get("melee", false)),
+		"crouch_toggle": bool(virt.get("crouch_toggle", false)),
+	}
+
+
+func is_alive() -> bool:
+	return vitals != null and not bool(vitals.downed) and not bool(vitals.dead)
+
+
+func take_damage(amount: float, attacker_side: String) -> Dictionary:
+	if debug_invulnerable:
+		return {"applied": false, "reason": "invulnerable", "downed": false, "health": vitals.health}
+	var result: Dictionary = vitals.apply_damage(amount, attacker_side, side)
+	if not bool(result.get("applied", false)):
+		return result
+	camera_recoil_pitch_deg += 2.2
+	camera_recoil_yaw_deg += rng.randf_range(-1.4, 1.4)
+	bloom = minf(BLOOM_MAX, bloom + 0.35)
+	if _audio_ready and audio_bridge != null:
+		audio_bridge.runtime.play_event("impact.mud", {"gain_db": -3.0, "seed": rng.randi() & 0x7FFFFFFF})
+	player_damaged.emit(result)
+	if bool(result.get("newly_downed", false)):
+		enabled = false
+		player_downed.emit(result)
+	return result
+
+
+func request_traversal(kind: String, params: Dictionary, target_feet: Vector3) -> Dictionary:
+	if movement == null:
+		return {"ok": false, "reason": "no_movement"}
+	if not is_alive():
+		return {"ok": false, "reason": "downed"}
+	if movement.traversal != null:
+		return {"ok": false, "reason": "busy"}
+	var res: Dictionary = movement.request_traversal(kind, params)
+	if not bool(res.get("ok", false)):
+		return res
+	if timeline != null:
+		timeline.request_ads(false)
+		timeline.request_sprint(false)
+		timeline._aim_requested = false
+	_timeline_aim_input = false
+	_traversal_active_prev = true
+	_traversal_start = position
+	_traversal_target = target_feet
+	_traversal_kind = kind
+	_traversal_start_time = float(movement.time)
+	return res
+
+
+func refresh_prompt_block(reason: String) -> void:
+	_prompt_block_reason = reason
+
+
+func step(dt: float, virt_input: Dictionary = {}) -> Dictionary:
+	var delta: float = clampf(dt, 0.0, 0.1)
+	if not _initialized:
+		return last_snapshot
+	if not enabled or not is_alive():
+		_update_camera_nodes()
+		return last_snapshot
+	var input: Dictionary = _normalize_input(virt_input)
+	var move: Vector2 = input["move"] as Vector2
+	var look: Vector2 = input["look"] as Vector2
+	yaw -= look.x
+	pitch = clampf(pitch + look.y, deg_to_rad(-MAX_LOOK_PITCH_DEG), deg_to_rad(MAX_LOOK_PITCH_DEG))
+
+	if bool(input["crouch_toggle"]):
+		var want_crouch: bool = str(movement.stance) != "crouch"
+		var cr: Dictionary = movement.request_crouch(want_crouch)
+		if bool(cr.get("ok", false)):
+			timeline.set_crouched(want_crouch)
+
+	var aiming: bool = bool(input["ads"]) and movement.traversal == null
+	if aiming:
+		movement.request_aim(true)
+	else:
+		movement.request_aim(false)
+	if aiming != _timeline_aim_input:
+		timeline.request_ads(aiming)
+		_timeline_aim_input = aiming
+
+	var wants_sprint: bool = (
+		bool(input["sprint"]) and not aiming and move.y > 0.35 and move.length() > 0.1
+		and str(movement.stance) == "stand" and movement.traversal == null
+	)
+	if wants_sprint:
+		if not bool(movement.sprinting):
+			var ts: Dictionary = timeline.request_sprint(true)
+			if bool(ts.get("accepted", false)):
+				var ms: Dictionary = movement.request_sprint(true)
+				if not bool(ms.get("ok", false)):
+					timeline.request_sprint(false)
+		elif str(timeline.current_state().get("state", "")) not in ["sprint", "sprint_enter"]:
+			var ts2: Dictionary = timeline.request_sprint(true)
+			if not bool(ts2.get("accepted", false)):
+				movement.request_sprint(false)
+	else:
+		if bool(movement.sprinting):
+			movement.request_sprint(false)
+		var t_state: String = str(timeline.current_state().get("state", ""))
+		if t_state == "sprint" or t_state == "sprint_enter":
+			timeline.request_sprint(false)
+
+	if bool(input["reload"]):
+		_try_reload()
+	if bool(input["grenade"]) and grenades_left > 0:
+		var gr: Dictionary = timeline.request_grenade()
+		if bool(gr.get("accepted", false)):
+			grenades_left -= 1
+	if bool(input["melee"]):
+		timeline.request_bayonet()
+	if bool(input["fire"]):
+		var fr: Dictionary = timeline.request_fire()
+		if not bool(fr.get("accepted", false)) and str(fr.get("reason", "")) == "needs_bolt_cycle":
+			timeline.request_bolt_cycle()
+
+	var in_traversal: bool = movement.traversal != null
+	var forward: Vector3 = Vector3(-sin(yaw), 0.0, -cos(yaw))
+	var right: Vector3 = Vector3(cos(yaw), 0.0, -sin(yaw))
+	var world_dir: Vector3 = right * move.x + forward * move.y
+	var mv_res: Variant = movement.step(delta, world_dir.x, world_dir.z)
+	var dx: float = 0.0
+	var dz: float = 0.0
+	var traversal_completed: String = ""
+	var sprint_exhausted: bool = false
+	if mv_res is Dictionary and not (mv_res as Dictionary).has("error"):
+		var mr: Dictionary = mv_res as Dictionary
+		dx = float(mr.get("dx", 0.0))
+		dz = float(mr.get("dz", 0.0))
+		traversal_completed = str(mr.get("traversal_completed", ""))
+		sprint_exhausted = bool(mr.get("sprint_exhausted", false))
+	if in_traversal or traversal_completed != "":
+		var dur: float = 1.0
+		if movement.traversal != null:
+			dur = float((movement.traversal as Dictionary)["plan"]["duration"])
+		else:
+			dur = maxf(0.1, float(movement.time) - _traversal_start_time)
+		var t: float = clampf((float(movement.time) - _traversal_start_time) / maxf(0.01, dur), 0.0, 1.0)
+		var eased: float = t * t * (3.0 - 2.0 * t)
+		var pos_t: Vector3 = _traversal_start.lerp(_traversal_target, eased)
+		position = pos_t
+		movement.x = position.x
+		movement.z = position.z
+		if traversal_completed != "" or movement.traversal == null:
+			position = _traversal_target
+			movement.x = position.x
+			movement.z = position.z
+			_traversal_kind = ""
+		_last_ground_y = position.y
+	else:
+		var new_x: float = position.x + dx
+		var new_z: float = position.z + dz
+		var moved: Vector2 = _resolve_horizontal_move(position.x, position.z, new_x, new_z, position.y)
+		position.x = moved.x
+		position.z = moved.y
+		movement.x = position.x
+		movement.z = position.z
+		var ground_y: float = field.ground_height(position.x, position.z)
+		var drop: float = position.y - ground_y
+		position.y = ground_y
+		_last_ground_y = ground_y
+		if drop > LANDING_SPEED_TRIGGER and traversal_completed == "":
+			var impact_speed: float = sqrt(2.0 * 9.81 * drop)
+			landing_dip = MovementRules.landing_dip_impulse(impact_speed)
+			if rig != null:
+				rig.trigger_landing(impact_speed)
+			if _audio_ready and audio_bridge != null:
+				audio_bridge.dispatch_landing(impact_speed, weapon_id, position, float(timeline.clock))
+	if sprint_exhausted:
+		timeline.request_sprint(false)
+
+	# Automatic bolt cycling after each shot / empty bolt so the next shot is
+	# gated by the pure 0.72 s bolt-cycle action.
+	var pre_state: String = str(timeline.current_state().get("state", ""))
+	var pre_rounds: int = int(timeline.current_state().get("rounds", 0))
+	if (pre_state == "hip" or pre_state == "ads") and not bool(timeline.current_state().get("bolt_ready", true)) and pre_rounds > 0:
+		timeline.request_bolt_cycle()
+
+	var snap: Dictionary = timeline.step(delta, {})
+	var new_events: Array = timeline.drain_events()
+	last_events = new_events
+	_process_timeline_events(new_events, snap)
+
+	if delta > 0.0:
+		var target_blend: float = 1.0 if str(movement.stance) == "crouch" else 0.0
+		crouch_blend = move_toward(crouch_blend, target_blend, delta / CROUCH_TRANSITION_S)
+		landing_dip = MovementRules.recover_landing_dip(landing_dip, delta)
+		bloom = maxf(0.0, bloom - BLOOM_RECOVERY_PER_S * delta)
+
+	var rec: Dictionary = CombatBallistics.recover_recoil(camera_recoil_pitch_deg, camera_recoil_yaw_deg, float(profile.get("recoil_recovery", 8.5)), delta)
+	camera_recoil_pitch_deg = float(rec["pitch"])
+	camera_recoil_yaw_deg = float(rec["yaw"])
+
+	var fwd_speed: float = world_dir.normalized().dot(forward) * minf(world_dir.length(), 1.0) * float(movement.current_speed())
+	var strafe_speed: float = world_dir.normalized().dot(right) * minf(world_dir.length(), 1.0) * float(movement.current_speed())
+	if in_traversal or traversal_completed != "":
+		fwd_speed = 0.0
+		strafe_speed = 0.0
+	var local_vel := Vector2(strafe_speed, fwd_speed)
+	var speed: float = local_vel.length()
+	var moved_dist: float = sqrt(dx * dx + dz * dz) if not in_traversal and traversal_completed == "" else 0.0
+	# If collision blocked movement, clear footstep distance so we do not play
+	# footsteps against walls.
+	var actual_dist: float = minf(moved_dist, speed * delta) if delta > 0.0 else 0.0
+	last_moved_distance = actual_dist
+	last_speed_mps = speed
+	var sample: Dictionary = {
+		"active": enabled,
+		"grounded": true,
+		"velocity_local": local_vel,
+		"distance": actual_dist,
+		"yaw": yaw,
+		"crouch_blend": crouch_blend,
+		"aim_blend": float(snap.get("aim_blend", 0.0)),
+		"sprinting": bool(movement.sprinting),
+	}
+	var vm_frame: Dictionary = ViewMotionRules.step(_view_motion_state, delta, sample)
+	_view_motion_state = vm_frame["state"] as Dictionary
+	_last_view_frame = vm_frame
+	var ctx: Dictionary = {
+		"crouch_blend": crouch_blend,
+		"look_yaw": yaw,
+		"look_pitch": pitch,
+		"view_state": _view_motion_state,
+		"active": enabled,
+	}
+	_frame_ctx = ctx
+	if rig != null:
+		rig.apply_snapshot(snap, delta, ctx)
+		if not new_events.is_empty():
+			rig.handle_events(new_events, snap)
+	_update_muzzle_flash(delta)
+	if _audio_ready and audio_bridge != null:
+		audio_bridge.update_listener()
+		audio_bridge.sync_clock(float(timeline.clock))
+	if actual_dist > 0.0 and delta > 0.0 and speed > 0.15:
+		var stride: float = FOOTSTEP_STRIDE_WALK
+		if crouch_blend > 0.5:
+			stride = FOOTSTEP_STRIDE_CROUCH
+		elif speed > 3.2:
+			stride = FOOTSTEP_STRIDE_SPRINT
+		footstep_accum += actual_dist
+		while footstep_accum >= stride:
+			footstep_accum -= stride
+			footsteps_triggered += 1
+			if _audio_ready and audio_bridge != null:
+				var surface: String = _surface_at(position.x, position.z)
+				audio_bridge.dispatch_footstep(surface, position, weapon_id, float(timeline.clock), speed)
+	last_snapshot = snap
+	_update_camera_nodes()
+	return snap
+
+
+func _surface_at(x: float, z: float) -> String:
+	if field != null and field.ground_source(x, z) == "strip":
+		return "duckboard"
+	var fl: Dictionary = field.floor_info(x, z) if field != null else {}
+	if float(fl.get("angle_deg", 0.0)) > 12.0:
+		return "rubble"
+	return "mud"
+
+
+func _try_reload() -> void:
+	if reload_in_progress:
+		return
+	if reserve_ammo <= 0:
+		refresh_prompt_block("NO RESERVE AMMUNITION")
+		return
+	var snap: Dictionary = timeline.current_state()
+	var cap: int = int(snap.get("magazine_capacity", int(profile["capacity"])))
+	if int(snap.get("rounds", 0)) >= cap:
+		return
+	var res: Dictionary = timeline.request_reload()
+	if bool(res.get("accepted", false)):
+		rounds_before_reload = int(snap.get("rounds", 0))
+		reload_in_progress = true
+
+
+func _process_timeline_events(events: Array, snap: Dictionary) -> void:
+	var muzzle_world_pos: Vector3 = muzzle_world()
+	var dir: Vector3 = aim_direction()
+	for item in events:
+		var ev: Dictionary = item as Dictionary
+		var name: String = str(ev.get("event", ""))
+		if _audio_ready and audio_bridge != null:
+			audio_bridge.dispatch_timeline_event(ev, weapon_id, muzzle_world_pos, float(ev.get("t", timeline.clock)))
+		match name:
+			"shot_fired":
+				shots_fired_total += 1
+				bloom = minf(BLOOM_MAX, bloom + BLOOM_PER_SHOT)
+				trigger_player_muzzle_flash()
+				var imp: Dictionary = CombatBallistics.recoil_impulse(
+					float(profile["recoil_vertical"]),
+					float(profile["recoil_horizontal"]),
+					0.08,
+					shot_index,
+					float(snap.get("aim_blend", 0.0)),
+					rng.randf_range(-1.0, 1.0),
+					0.0
+				)
+				camera_recoil_pitch_deg += float(imp["vertical"])
+				camera_recoil_yaw_deg += float(imp["horizontal"])
+				shot_index += 1
+				shot_fired.emit(muzzle_world(), dir, snap)
+			"reload_ready":
+				if reload_in_progress:
+					var cap: int = int(profile["capacity"])
+					var plan: Dictionary = Rules.reload_reserve_plan(reserve_ammo, rounds_before_reload, cap)
+					reserve_ammo = int(plan["reserve_after"])
+					timeline._rounds = int(plan["rounds_after"])
+					rounds_before_reload = 0
+					reload_in_progress = false
+			"reload_cancelled":
+				rounds_before_reload = 0
+				reload_in_progress = false
+			"grenade_release":
+				grenade_released.emit(eye_world() + dir * 0.35 + Vector3(0.0, 0.05, 0.0), dir, snap)
+			"dry_click":
+				refresh_prompt_block("EMPTY - PRESS R TO RELOAD" if reserve_ammo > 0 else "OUT OF AMMUNITION")
+
+
+func _terrain_can_occupy(x: float, z: float, current_y: float) -> bool:
+	if x < Rules.ARENA_MIN_X or x > Rules.ARENA_MAX_X or z < Rules.ARENA_MIN_Z or z > Rules.ARENA_MAX_Z:
+		return false
+	var g: float = field.ground_height(x, z)
+	if g - current_y > WW1TerrainField.FLOOR_SNAP_M + 0.04:
+		return false
+	if field.slope_deg(x, z) > WW1TerrainField.MAX_FLOOR_ANGLE_DEG + 0.05:
+		return false
+	return field.capsule_standable(x, z)
+
+
+func _resolve_horizontal_move(old_x: float, old_z: float, new_x: float, new_z: float, current_y: float) -> Vector2:
+	var extra_ok: bool = true
+	if interaction_check.is_valid():
+		extra_ok = bool(interaction_check.call(old_x, old_z, new_x, new_z))
+	if not extra_ok:
+		return Vector2(old_x, old_z)
+	if _terrain_can_occupy(new_x, new_z, current_y):
+		return Vector2(new_x, new_z)
+	if _terrain_can_occupy(new_x, old_z, current_y):
+		return Vector2(new_x, old_z)
+	if _terrain_can_occupy(old_x, new_z, current_y):
+		return Vector2(old_x, new_z)
+	return Vector2(old_x, old_z)
+
+
+func shutdown() -> void:
+	if audio_bridge != null:
+		audio_bridge.shutdown()
+		audio_bridge = null
+		_audio_ready = false
+
+
+func hd_state() -> Dictionary:
+	var snap: Dictionary = last_snapshot if not last_snapshot.is_empty() else timeline.current_state()
+	return {
+		"weapon_id": weapon_id,
+		"rounds": int(snap.get("rounds", 0)),
+		"capacity": int(snap.get("magazine_capacity", int(profile.get("capacity", 0)))),
+		"reserve_ammo": reserve_ammo,
+		"grenades": grenades_left,
+		"stamina": float(movement.stamina) if movement != null else 0.0,
+		"stance": str(movement.stance) if movement != null else "stand",
+		"sprinting": bool(movement.sprinting) if movement != null else false,
+		"sprint_block": str(movement.sprint_block_reason()) if movement != null else "",
+		"weapon_state": str(snap.get("state", "hip")),
+		"aim_blend": float(snap.get("aim_blend", 0.0)),
+		"bolt_ready": bool(snap.get("bolt_ready", true)),
+		"reload_phase": str(snap.get("reload_phase", "")),
+		"health": float(vitals.health),
+		"max_health": float(vitals.max_health),
+		"downed": bool(vitals.downed),
+		"dead": bool(vitals.dead),
+		"bleed_timer": float(vitals.bleed_timer),
+		"moving": last_moved_distance > 0.0005,
+		"speed_mps": last_speed_mps,
+		"fov": camera.fov if camera != null else 74.0,
+		"prompt_block": _prompt_block_reason,
+		"traversing": movement != null and movement.traversal != null,
+	}

@@ -86,7 +86,7 @@ func default_profile_fallback() -> Dictionary:
 		"profile": {
 			"id": "fallback",
 			"version": SaveServiceScript.SCHEMA_VERSION,
-			"era_pref": "ww1",
+			"era_pref": EraContext.default_era_id(),
 			"roster": [],
 			"player_xp": 0,
 			"player_level": 1,
@@ -175,16 +175,19 @@ func ensure_roster() -> void:
 		ensure_starter_roster()
 
 
-func new_contracts(era: String = "ww1", seed_override: int = -1) -> Array[ContractData]:
+func new_contracts(era: String = "", seed_override: int = -1) -> Array[ContractData]:
+	var resolved_era := era.strip_edges()
+	if resolved_era == "":
+		resolved_era = EraContext.default_era_id()
 	var rng := RandomNumberGenerator.new()
 	if seed_override >= 0:
 		rng.seed = int(seed_override)
 	else:
 		rng.randomize()
 	var content := ContentService.new()
-	var mission_ids := content.get_mission_ids_for_era(era)
-	var sides: Array = ContentService.PLAYER_SIDES if era == "ww1" else []
-	return ContractRules.generate_offering(player_level, rng, era, -1, mission_ids, sides)
+	var mission_ids := content.get_mission_ids_for_era(resolved_era)
+	var sides: Array = EraContext.player_sides(resolved_era)
+	return ContractRules.generate_offering(player_level, rng, resolved_era, -1, mission_ids, sides)
 
 
 func start_mission(contract: ContractData) -> void:
@@ -216,7 +219,7 @@ func start_mission(contract: ContractData) -> void:
 
 func _objectives_for_contract(contract: ContractData) -> Array[ObjectiveData]:
 	var contract_id := contract.id if contract != null else "contract"
-	var era := contract.era if contract != null else "ww1"
+	var era := contract.era if contract != null else EraContext.default_era_id()
 	var mission_id := contract.mission_id if contract != null else ""
 	var player_side := contract.player_side if contract != null else ""
 	var content := ContentService.new()
@@ -287,13 +290,13 @@ func extract_all(bonus_xp_percent: float = 0.0, cause: String = "") -> String:
 	_apply_permadeath()
 	mission_started = false
 	mission_reward_claimed = true
-	_record_journal("extract", {
+	_record_journal("extract", _contract_journal_fields({
 		"result": last_result,
 		"cause": last_result_cause,
 		"roster_size": roster.size(),
 		"rewards": rewards.duplicate(true),
 		"bonus_xp_percent": bonus_percent,
-	})
+	}))
 	save()
 	return last_result
 
@@ -308,12 +311,12 @@ func abort_mission(cause: String = "aborted_pause") -> String:
 	_apply_permadeath()
 	mission_started = false
 	mission_reward_claimed = true
-	_record_journal("abort", {
+	_record_journal("abort", _contract_journal_fields({
 		"result": last_result,
 		"cause": last_result_cause,
 		"roster_size": roster.size(),
 		"rewards": rewards.duplicate(true),
-	})
+	}))
 	save()
 	return last_result
 
@@ -325,19 +328,32 @@ func fail_mission(cause: String = "") -> String:
 			all_dead = false
 			break
 	last_result = "all_dead" if all_dead else "failed"
-	last_result_cause = "all_dead" if all_dead else (cause if cause != "" else "active_merc_killed")
+	var resolved_cause := cause.strip_edges()
+	if resolved_cause == "":
+		resolved_cause = "all_dead" if all_dead else "active_merc_killed"
+	last_result_cause = resolved_cause
 	var rewards := _apply_mission_reward_outcome(last_result)
 	_apply_permadeath()
 	mission_started = false
 	mission_reward_claimed = true
-	_record_journal("failed", {
+	_record_journal("failed", _contract_journal_fields({
 		"result": last_result,
 		"cause": last_result_cause,
 		"roster_size": roster.size(),
 		"rewards": rewards.duplicate(true),
-	})
+	}))
 	save()
 	return last_result
+
+
+func _contract_journal_fields(data: Dictionary) -> Dictionary:
+	var out := data.duplicate(true)
+	if active_contract != null:
+		out["contract_id"] = str(active_contract.id)
+		out["mission_id"] = str(active_contract.mission_id)
+		out["era"] = str(active_contract.era)
+		out["player_side"] = str(active_contract.player_side)
+	return out
 
 
 func _apply_mission_reward_outcome(outcome: String, bonus_xp_percent: float = 0.0) -> Dictionary:
@@ -479,7 +495,7 @@ func _hydrate_from_profile() -> void:
 	recruit_candidates.clear()
 	var p: Dictionary = profile["profile"]
 	if str(p.get("era_pref", "")) == "":
-		p["era_pref"] = "ww1"
+		p["era_pref"] = EraContext.default_era_id()
 	var roster_data: Variant = p.get("roster", [])
 	if typeof(roster_data) == TYPE_ARRAY:
 		for item in roster_data:
@@ -515,7 +531,8 @@ func _sync_profile() -> void:
 		profile = save_service.default_profile() if save_service != null else default_profile_fallback()
 	var p: Dictionary = profile["profile"]
 	p["version"] = SaveServiceScript.SCHEMA_VERSION
-	p["era_pref"] = "ww1"
+	if str(p.get("era_pref", "")).strip_edges() == "":
+		p["era_pref"] = EraContext.default_era_id()
 	p["roster"] = []
 	for merc in roster:
 		p["roster"].append(merc.to_dict())

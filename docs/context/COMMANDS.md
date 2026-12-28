@@ -377,6 +377,32 @@ godot --headless --path . --script res://tests/run_tests.gd -- --shard-index 0 -
 Set `GODOT_BIN` or pass `--godot` if Godot is not on `PATH`.
 Generated `.import` and `.uid` files are ignored, not committed.
 
+## Mission Flow Checks (Data-Driven Runtime/Loading/Result Wiring)
+
+```bash
+# Focused flow seam tests (WW1 era profile + synthetic second-era fixture)
+python tools/dev.py godot-test
+$env:GODOT_BIN --headless --path . --script res://tests/run_tests.gd -- --filter mission_flow_test
+$env:GODOT_BIN --headless --path . --script res://tests/run_tests.gd -- --filter loading_screen_test
+
+# Headless end-to-end probe: contract -> mission_flow host -> real trench runtime
+# -> _finish_mission result -> GameState progression/permadeath/journal -> Results
+& $env:GODOT_BIN --headless --path . --script res://lookdev/trench_runtime/mission_flow_probe.gd
+
+# Existing direct isolated trench runtime probes (CLI args remain supported)
+& $env:GODOT_BIN --headless --path . --script res://lookdev/trench_runtime/mission_smoke_probe.gd -- --out=<temp>\smoke.json
+& $env:GODOT_BIN --headless --path . --script res://lookdev/trench_runtime/mission_gameplay_probe.gd -- --out=<temp>\gameplay.json
+& $env:GODOT_BIN --headless --path . --script res://lookdev/trench_runtime/mission_soak_probe.gd -- --out=<temp>\soak.json --seconds=60
+```
+
+Normal solo flow resolves its runtime from `game/data/era_profiles.json`
+(`EraRegistry` runtime kind/scene map + `flow_scene`) and mission data; active
+multi-player sessions use the profile's `legacy_fallback_scene` (`mission.tscn`)
+until WW1 co-op replication lands. Run `python
+tools/ww1_art/verify_pocket.py` / `verify_terrain.py` and
+`tools/ww1_audio/validate_audio_manifest.py` for the WW1 asset validators used
+by the profile loading plan.
+
 ## ENet 2-Instance Smoke (Manual/Automated, Godot 4.8)
 
 ```bash
@@ -391,8 +417,9 @@ Prints (or launches) two local Godot instances with separate isolated child
 ENet smoke test.
 `--auto` runs a headless automated host/client connect+lock+start smoke (real
 ENet) and fails on missing `NET_SMOKE PASS`.
-`--auto --mode mission` also loads the mission scene, completes objectives,
-extracts, and expects a mission result.
+`--auto --mode mission` also loads the legacy co-op mission scene directly
+(the `net_smoke_driver` path; WW1 co-op mission replication is still
+pending), completes objectives, extracts, and expects a mission result.
 See `docs/context/NET_SMOKE.md` for the checklist.
 
 Status:

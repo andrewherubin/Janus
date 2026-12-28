@@ -5,15 +5,30 @@ Gate 0 decisions recorded; Gate 1 look-dev assets/labs, pure rules/parity,
 stand-alone audio runtime/animation library, perf tooling, active WW1 catalogs,
 side-selectable contracts, identity and save v3 hard reset, the active WW1 UI
 re-theme (operations-table/trench map, side badges/markers, WW1 soldier/weapon
-previews) and the compiled 256 m Juniper Trench pocket world look-dev lab
-(`docs/lookdev/POCKET_WORLD.md`) are implemented and tested. External Gate 1
-blind/manual review and full Gate 1 sign-off remain pending; the playable 3D
-mission loop still launches the temporary legacy WWII mission scene/world, and
-the WW1 trench mission runtime (wiring the pocket world into mission/UI/era
-runtime), runtime character/weapon/audio integration and Gates 2-5 remain
-pending. Governed by [`docs/design/ww1_standards.json`](ww1_standards.json),
+previews), the compiled 256 m Juniper Trench pocket world look-dev lab
+(`docs/lookdev/POCKET_WORLD.md`) and the WW1 trench mission runtime
+(`docs/lookdev/TRENCH_MISSION.md`) are implemented and tested. The normal local
+solo contract flow now plays the WW1 trench mission through the generic
+data-driven `mission_flow` host (era profile + mission runtime data, normalized
+result -> GameState progression/permadeath/journal/save, Results handoff); the
+legacy WW2 mission scene/world remains only for the existing ENet LAN co-op
+path and legacy tests/probes. External Gate 1 blind/manual review and full
+Gate 1 sign-off, WW1 co-op mission replication, manual interactive/listening
+QA and Gates 2-5 remain pending. Governed by
+[`docs/design/ww1_standards.json`](ww1_standards.json),
 [`WW1_QUALITY_STANDARDS.md`](WW1_QUALITY_STANDARDS.md) and
 [`NEXT_ERA_CARRYOVER.md`](NEXT_ERA_CARRYOVER.md).
+**Playtest-stage redesign update (2026-12-28, design only):** the signed
+[`MERCENARY_AND_SECTION_WORK.md`](MERCENARY_AND_SECTION_WORK.md) contract and
+[`PLAYTEST_ROADMAP.md`](PLAYTEST_ROADMAP.md) sequence replace the inherited
+four-class/XP/rarity/equip slice language with personal mercenaries (3-trait
+capability-domain traits, max 2 bonded mods, pattern/kit-tier/manifest-resolved
+kit), 8 WW1 universal patterns + crew tasks/generic fallbacks/field stores,
+tiered recruitment/economy/ledger, deeds/Legend/Hall/Veterans/Roll of Honour,
+Section Work co-op (revive capability, team relief, 1–7 scaling) and clean v4
+`janus-company-v1` save. Until roadmap phases land the implemented code still
+runs the old rules; Gates 1–5 remain unsigned and manual QA/co-op replication
+pending.
 
 ## Slice Identity
 
@@ -43,10 +58,17 @@ pending. Governed by [`docs/design/ww1_standards.json`](ww1_standards.json),
 - **First-slice exclusions:** gas alarms/masks/gas warfare, vehicles, campaign
   meta, second pocket, French/US factions, full raid/rescue/OP/strongpoint
   mission set.
-- **Roles (4 classes + kit):** `rifleman` (SMLE / Mills / bayonet; Lewis Gun
-  as kit), `bomber` (grenades/demolition/wire cutting), `sniper` (scoped SMLE/
-  observation), `signaller` (field telephone/whistle/revive/report support).
-  Mission completable solo by any role with slower generic fallbacks.
+- **Roles (current implemented legacy of slice; superseded by signed
+  redesign for implementation phases):** `rifleman` (SMLE / Mills / bayonet;
+  Lewis Gun as kit), `bomber` (grenades/demolition/wire cutting), `sniper`
+  (scoped SMLE/observation), `signaller` (field telephone/whistle/revive/
+  report support). Mission completable solo by any role with slower generic
+  fallbacks. **Signed redesign:** no classes/caps; 8 WW1 kit patterns
+  (line, marksman, heavy, skirmisher, sapper, signaller, medic, duelist) with
+  soft labels, capability-domain traits/mods, crew tasks with generic
+  fallbacks + field stores, capability revive, team relief/abandon-downed,
+  and 1–7 count/lane/frontage scaling — see
+  `MERCENARY_AND_SECTION_WORK.md` §2/§5 and `PLAYTEST_ROADMAP.md`.
 - **Weapons/core roster:** SMLE No.1 MkIII, Gewehr 98, Webley Mk VI, Luger P08,
   Lewis Gun, MG08/15 (enemy world/emplacement), Mills No.5, Stielhandgranate
   M1917, Pattern 1907 bayonet, trench club. Second wave: French/US (Berthier/
@@ -159,13 +181,16 @@ Scope:
   while aiming/crouched), slower ADS/handling, contextual vault/ladder/climb/
   mantle, no decorative jump; movement/capsule/cover tests pass.
 - **Invariants/regressions:** permadeath, no regen, friendly fire off, host
-  authority, local saves, $0 verified; **hard reset** v2 profiles into a fresh
-  v3 profile (no WW2 progress carried); deterministic sector snapshot
+  authority, local saves, $0 verified; current v3 profile hard-resets v2; the
+  signed redesign replaces this with fresh **v4 `janus-company-v1` hard reset
+  below v4, no v3→v4 migration** (Phase 1); deterministic sector snapshot
   round-trip; ENet lobby + trench mission headless smoke passes for both sides;
   no new runtime dependency; gas/masks not required in this slice.
-- **UX:** Command Post -> Orders (trench map) -> Kit -> Loading -> Mission ->
-  Results works without dead ends; results show casualties, objective outcome,
-  XP and relief/withdrawal; text stays sparse/atmospheric per UI standards.
+- **UX:** current Command Post -> Orders (trench map) -> Kit -> Loading ->
+  Mission -> Results works without dead ends; signed redesign target is
+  3-tab `DEPLOY`/`SECTION`/`LAN` shell with dossier/draft/Hall/results
+  person-first debrief (Section Work credits, ledger, deeds; no XP/levels);
+  text stays sparse/atmospheric per UI standards.
 - **Audio (Gate 5):** layered CC0 48 kHz directional soundscape, no synthetic
   tones, loudness/master limiter targets met, manual headphone/speaker + 2-PC
   LAN listening QA signed off.
@@ -184,7 +209,7 @@ once gates pass.
 | 4 | Render/streaming foundation: kill legacy transparent ground patches/terrain shader; opaque baked-splat chunked terrain; shared materials/atlases; chunk MultiMesh/merged kits; async streaming; 2048 shadows; quality tiers; `perf_probe` + F3 overlay + structural tests | Station sweep within 1080p High budgets | 12-20 days |
 | 5 | Character/weapon production for slice: British+German kits (LOD0-3/shadow/impostor, code-one skeleton + fingers), FP arms; SMLE, G98, Webley, Luger, Lewis, MG08/15, Mills, Stielhandgranate, bayonet, club; provenance manifests | **Gate 2** hero benchmarks locked | Art ~8-15 weeks total (two artists faster) |
 | 6 | Trench kit + Juniper pocket build: ~30-35 modular pieces, craters, wire gaps, dugouts, ruins/landmarks, terrain paint, lighting/weather presets, collision/cover/nav data; 256 m playable pocket on 1024 m sector | Playable pocket meets art/perf review | 5-10 days + art |
-| 7 | WW1 rules/content pivot (**active catalog/contract/identity/save-v3 and UI re-theme done 2026-12-28; legacy `legacy_ww2_*` catalogs/assets retained only for the legacy mission scene**): `ww1` eras/weapons/enemies/roles/identity/origins/orders, fresh v3 save schema with hard-reset local profiles, side-selectable contracts/orders, trench-sector map/UI previews, Python/GDScript parity + tests | All existing tests green; delete legacy catalogs/assets with legacy scene | 5-8 days |
+| 7 | WW1 rules/content pivot (**active catalog/contract/identity/save-v3, UI re-theme, pocket world and trench mission solo flow done 2026-12-28; legacy `legacy_ww2_*` catalogs/scene retained only for ENet LAN co-op/legacy tests**): `ww1` eras/weapons/enemies/roles/identity/origins/orders + era profile/runtime registry, fresh v3 save schema with hard-reset local profiles, side-selectable contracts/orders, trench-sector map/UI previews, Python/GDScript parity + tests, generic data-driven mission flow host and normalized result/progression/permadeath/journal/save wiring | All existing tests green; delete legacy catalogs/assets with legacy scene; multi-era UI tokenization/save/extra eras deferred to multi-era stream | 5-8 days |
 | 8 | Trench sector/mission runtime: pure sector phase/barrage/wire/wave/relief rules (Python+GDScript parity), lean `trench_mission.gd` reusing combat/player/enemy/net helpers, 2 missions parameterized by side, host-authoritative snapshots + protocol v3, ENet smoke for both sides | Both missions playable solo + co-op from British or German contract; smoke green | 8-12 days |
 | 9 | UI/orders/copy/audio content: **WW1 trench map/orders/kit/copy/loading/onboarding/results/preview UI re-theme done 2026-12-28** (minimal atmospheric operations-table UI; Forward+ 1600x900/1920x1080 probes reviewed; manual accessibility QA pending); CC0 audio catalog/bus graph/runtime module exists standalone - layered weapons/ambience/UI foley still to wire into gameplay with source/licence manifest | UI flow + budgets pass; P0 audio integrated | UI 3-4 days; audio 3-5 weeks |
 | 10 | Slice lock, performance soak, manual QA, docs/site/release: 5-minute live barrage/combat soak at fixed stations (gas deferred), full regression suites/smokes, audio listening + 2-PC LAN + clean install/update + visual/accessibility QA; update CURRENT_STATE/CHANGE_MAP/KNOWN_ISSUES | **Gate 4/5** | 4-8 days |

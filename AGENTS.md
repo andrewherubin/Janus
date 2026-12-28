@@ -11,7 +11,13 @@ Read it fully before editing. If instructions conflict, the stricter rule wins.
 4. `docs/ARCHITECTURE.md` - module boundaries and dependency direction
 5. `docs/context/COMMANDS.md` - exact local and CI commands
 6. `docs/context/STATE_OWNERSHIP.md` and `docs/context/CHANGE_MAP.md`
-7. `docs/V1_AUDIT.md` and `docs/V1_BACKLOG.md` - current V1 gap audit and prioritized backlog
+7. `docs/design/MERCENARY_AND_SECTION_WORK.md` and
+   `docs/design/PLAYTEST_ROADMAP.md` - **signed-off canonical Mercenary &
+   Section Work redesign (no levels/XP/classes/rarity/shared stash/gear shop;
+   personal kit patterns resolved by era manifests; Section Work co-op; v4
+   company save) and the current playtest roadmap** which supersedes
+   `docs/V1_AUDIT.md` / `docs/V1_BACKLOG.md` planning for this phase (V1 docs
+   remain historical gap/audit references)
 8. `docs/design/NEXT_ERA_CARRYOVER.md`, `docs/design/WW1_QUALITY_STANDARDS.md`,
    `docs/design/WW1_VERTICAL_SLICE.md`, `docs/design/ww1_standards.json`,
    `docs/design/MULTI_ERA_ARCHITECTURE.md`,
@@ -36,8 +42,12 @@ describe WW1 as implemented before code/assets/tests exist. All new-era work
 must obey:
 
 - **Carryover:** invariants, deterministic rules/parity, host authority, local
-  saves, `$0` recurring cost, roster/XP/contract patterns, release/update
-  tooling and asset governance carry forward. WW2 maps, POIs, mission chains,
+  saves, `$0` recurring cost, named-person/roster/permadeath/contract patterns,
+  release/update tooling and asset governance carry forward. For the current
+  playtest phase the signed Mercenary & Section Work design supersedes the
+  inherited levels/XP/specialization/class/rarity/shared-stash/gear-shop layer
+  (see `docs/design/MERCENARY_AND_SECTION_WORK.md` + `PLAYTEST_ROADMAP.md`);
+  WW2 maps, POIs, mission chains,
   camps, procedural hero art, 24-bone character GLBs, procedural gun OBJs and
   generated synthetic audio are retired for the new era (archive, do not
   polish).
@@ -86,32 +96,61 @@ must obey:
   separate 3D training range, runtime flags, debug overlay, JSON Schema files,
   and GDScript/Godot coverage tooling. See `docs/KNOWN_ISSUES.md` and
   `docs/V1_BACKLOG.md` for current status.
-- **Next-era WW1 pivot (standards adopted; content/services/save v3 implemented;
-  trench runtime pending):** seven feasibility spikes, Gate 0 decisions and
+- **Next-era WW1 pivot (standards adopted; content/services/save v3, UI
+  re-theme, pocket world and solo trench mission runtime implemented; co-op
+  replication/Gates pending):** seven feasibility spikes, Gate 0 decisions and
   binding quality/LOD/carryover standards are committed under `docs/spikes/`
-  and `docs/design/`; a standalone WW1 audio foundation and `WW1AudioRuntime`
-  module exist and are headless-tested (not wired into gameplay/era switch;
-  manual listening QA pending); the multi-era architecture contract
+  and `docs/design/`; the **signed-off Mercenary & Section Work redesign**
+  (`docs/design/MERCENARY_AND_SECTION_WORK.md`, enforced headline values in
+  `docs/design/ww1_standards.json` `mercenary_section_work`) and **current
+  playtest roadmap** (`docs/design/PLAYTEST_ROADMAP.md`) are design-only:
+  implementation has not started; in-flight playtest fixes (mouse look, jump/
+  step-up/clipping, stamina, ladder/reload animation, mission clarity) are
+  handled in Phase 0. The design replaces levels/XP/classes/rarity/capacities/
+  shared stash/gear shop with personal mercenaries (max 3 traits, max 2 bonded
+  mods, kit pattern/tier recipe resolved by era manifests, v4 `janus-company-
+  v1` save with hard reset and no migration, tiered recruitment, deeds/Legend/
+  Hall/Roll of Honour), Section Work co-op (soft labels, crew tasks with
+  generic fallbacks + field stores, team relief/abandon-downed, capability
+  revive, 1-7 count/lane/frontage/site scaling, credits/citations, host-
+  authoritative session protocol v4) and a 3-tab DEPLOY/SECTION/LAN shell; the
+  roadmap phases (0-5) are the ordering contract for this work; a WW1 audio
+  foundation and `WW1AudioRuntime` module exist
+  and are headless-tested (wired into Feel Lab/trench mission runtime; manual
+  listening QA pending); the multi-era architecture contract
   (`docs/design/MULTI_ERA_ARCHITECTURE.md` + drop-in guide),
-  `game/data/era_profiles.json` (WW1 profile), Python/GDScript profile+registry
-  resolvers and the `EraThemeTokens` helper with synthetic second-era tests are
-  seeded (shared UI/content/contracts/identity wiring, save v4 migration and
-  era-selector UX pending); active WW1 `game/data/` catalogs (era, 10
-  weapons, 8 enemies, shared Ancre/Juniper map/site, two side-selectable
-  missions), roles/class mapping/identity pools, side-selectable contracts,
-  and save schema v3 hard-reset local profiles are implemented and tested;
-  a compiled 256 m Juniper Trench look-dev pocket world (compiler/validator,
-  `WW1TerrainField`, `WW1PocketWorld`, look-dev lab) is merged as look-dev
-  evidence only and is not wired into the mission runtime/UI;
-  legacy WW2 catalogs remain only as temporary `legacy_ww2_*` files for the
-  legacy mission scene. The active UI is re-themed to WW1 operations-table/
-  trench-map presentation with side-selectable order badges/markers and
-  committed WW1 British/German soldier/weapon showroom previews (unarmed
-  static showroom; side rifle in Kit); tests and Forward+ 1600x900/1920x1080
-  probes cover the UI. The WW1 trench mission scene/world runtime, authored
-  character/weapon runtime integration into the mission scene, recorded audio
-  wiring and Gates 1-5 remain pending; the playable mission loop is still the
-  temporary legacy WWII mission scene/world.
+  `game/data/era_profiles.json` (WW1 profile: theme/copy/factions/map/runtime/
+  audio/preload/save metadata), Python/GDScript profile+registry resolvers
+  (`era_profiles.py`, `EraProfile`, `EraRegistry`), `EraThemeTokens` helper and
+  the shared synthetic `test_1918_front` fixture tests are seeded; the normal
+  mission flow/loading/result/side/copy/theme seams now consume them through
+  `EraContext`/`MissionRuntimeRegistry`/`MissionFlowRules`/`LoadingRules`
+  (shared `mission_flow.tscn/.gd` host + normalized `janus-mission-result-v1`
+  mapping, WW1 values all in `era_profiles.json`); active WW1 `game/data/`
+  catalogs (era, 10 weapons, 8 enemies, shared Ancre/Juniper map/site, two
+  side-selectable missions), roles/class mapping/identity pools,
+  side-selectable contracts, and save schema v3 hard-reset local profiles are
+  implemented and tested; the compiled 256 m Juniper Trench pocket world
+  (`WW1TerrainField`, `WW1PocketWorld`, look-dev lab) backs the WW1 trench
+  mission runtime (`trench_mission.tscn/.gd` + player/enemy/FX/HUD/compass,
+  `ww1_trench_mission_rules.gd`, `docs/lookdev/TRENCH_MISSION.md`); the generic
+  `mission_flow.tscn/.gd` host + `LoadingRules`/`EraContext`/`EraRegistry`/
+  `MissionRuntimeRegistry`/`MissionFlowRules` wire the normal local solo
+  contract flow (Orders -> `start_mission` -> Loading -> configured runtime ->
+  normalized MissionResult/progression/permadeath/journal/save -> Results);
+  a synthetic second-era fixture test proves the seams need no era-specific
+  flow code. Remaining multi-era migration: full UI palette/backdrop/map/
+  StoryCopy/identity/audio/save-v4 company buckets/era selector/static guard
+  and moving flat WW1 data/assets (see `MULTI_ERA_ARCHITECTURE.md`); active
+  top-level catalogs/identity/save v3 remain WW1-scoped until those steps.
+  Legacy WW2 catalogs/scene (`legacy_ww2_*`, `mission.tscn`) remain only for
+  the existing ENet LAN co-op path, net-smoke and legacy tests/probes; the
+  legacy mission scene is no longer the default solo mission. The active UI is
+  re-themed to WW1 operations-table/trench-map presentation with
+  side-selectable order badges/markers and committed WW1 British/German
+  soldier/weapon showroom previews; tests and Forward+ 1600x900/1920x1080
+  probes cover the UI. WW1 co-op mission replication, manual
+  interactive/listening QA, external review and Gates 1-5 remain pending.
 - `game/src/ui/`, `game/src/rules/`, `game/assets/models/`, and
   `project.godot` contain real implemented files. Do not replace real
   `.gd` files with stubs or documentation to simulate implementation.

@@ -17,6 +17,10 @@ htmlcov/
 
 # Godot glTF import artifacts extracted from committed character GLBs
 game/assets/characters/*/*_rig_*.jpg
+game/assets/ww1/characters/*/*_fp_arms_*
+game/assets/ww1/characters/*/*_lod0_*
+game/assets/ww1/characters/*/*_lod1_*
+game/assets/ww1/characters/*/*_lod2_*
 
 # Godot editor/build artifacts
 .godot/

@@ -10,10 +10,17 @@ Janus is a local-only, co-op mercenary extraction shooter built with Godot 4.8
 (Forward+). Active catalogs, contracts, identity, save schema v3 and the menu/
 Command Post UI are currently the **WW1 Somme/Ancre September 1916** pivot
 (British/German sides, shared Ancre/Juniper sector map, trench map/orders, WW1
-soldier/weapon previews); a compiled 256 m Juniper Trench pocket world
-look-dev lab exists and validates byte-identically but is not yet a playable
-scene; the playable 3D mission loop still launches the temporary legacy WWII
-mission scene/world until the WW1 trench runtime lands.
+soldier/weapon previews). The normal local **solo** flow plays the WW1 Juniper
+Trench mission end to end (Orders/contract -> Loading -> generic mission flow
+host -> trench runtime -> progression/permadeath/journal/save -> Results, both
+missions and both sides); `Esc` opens the host pause/abort overlay. The
+compiled 256 m Juniper Trench pocket world backs that runtime. ENet LAN
+co-op currently routes to the legacy WWII mission scene/world (retained for
+that path and legacy tests) until WW1 co-op replication lands. Mission runtime/
+loading/result/side/copy/theme seams are data-driven by the shared multi-era
+profile registry (`era_profiles.json`, `EraRegistry`/`EraThemeTokens`); remaining
+shared UI/content/save-v4/extra-era tokenization is deferred per
+`docs/design/MULTI_ERA_ARCHITECTURE.md`.
 Older v2 local profiles are hard-reset into a fresh v3 profile on first load.
 Saves, logs, and diagnostics stay on your PC; there are no accounts, cloud
 storage, or telemetry.

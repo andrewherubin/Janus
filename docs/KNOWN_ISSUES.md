@@ -10,24 +10,37 @@ playable solo and over local ENet LAN, but the following gaps are known.
 
 ## Next-Era (WW1) Pivot Status
 
-- **WW1 pivot is in progress; trench mission runtime is not implemented yet.**
-  Gate 0 decisions are recorded (British/Commonwealth anchor with shared map
-  reusable from either side, in-house grounded-realistic pipeline, heavy-
-  simulation movement, solo-viable, 2-mission Juniper Trench slice, delete WW2
-  content as replaced, hard-reset profiles, gas deferred, `$0` local tools),
-  and the look-dev labs/assets, pure rules/parity, stand-alone audio runtime,
-  animation library, perf tooling, active WW1 catalogs/contracts/identity,
-  save schema v3 hard reset, the WW1 UI re-theme (operations-table/trench map,
-  side badges/markers, WW1 British/German soldier/weapon previews) and the
-  compiled 256 m Juniper Trench pocket world look-dev lab
-  (`docs/lookdev/POCKET_WORLD.md`, not yet wired into the mission runtime/UI)
-  are implemented and tested. External Gate 1 blind/manual review and full
-  Gate 1 sign-off, the WW1 trench mission scene/world runtime, character
-  runtime integration into the mission scene and Gates 2-5 remain pending. The
-  playable mission loop below still launches the temporary legacy WWII mission scene/
-  world and `legacy_ww2_*` catalogs and does **not** meet the new WW1 visual/
-  audio/performance bar; its procedural maps/characters/weapons and synthetic
-  audio are slated for deletion as the new era replaces them.
+- **WW1 pivot is in progress; solo trench mission is playable, co-op/Gates
+  pending.** Gate 0 decisions are recorded (British/Commonwealth anchor with
+  shared map reusable from either side, in-house grounded-realistic pipeline,
+  heavy-simulation movement, solo-viable, 2-mission Juniper Trench slice,
+  delete WW2 content as replaced, hard-reset profiles, gas deferred, `$0`
+  local tools). Implemented and tested: look-dev labs/assets, pure rules/
+  parity, audio runtime, animation library, perf tooling, active WW1 catalogs/
+  contracts/identity, save schema v3 hard reset, the WW1 UI re-theme
+  (operations-table/trench map, side badges/markers, WW1 soldier/weapon
+  previews), the compiled 256 m Juniper Trench pocket world
+  (`docs/lookdev/POCKET_WORLD.md`) and the WW1 trench mission runtime
+  (`docs/lookdev/TRENCH_MISSION.md`). The normal local **solo** flow now plays
+  the WW1 trench mission end to end (Orders/contract -> Loading -> generic
+  data-driven `mission_flow` host -> configured runtime -> normalized
+  objectives/XP/rewards/permadeath/journal/save -> Results) for both missions
+  and both sides; direct `trench_mission.tscn` CLI probes still work.
+  **Still pending/gaps:** WW1 ENet co-op mission replication (LAN currently
+  routes to the temporary legacy WWII mission scene/world and
+  `legacy_ww2_*` catalogs, retained for that path and legacy tests; they are
+  not the default solo mission and still do not meet the new WW1 visual/audio/
+  performance bar), WW1 mission data has no victory bonus field
+  (`bonus_xp_percent` 0; configured bonus fields are supported on victory with
+  all waves repelled), manual interactive/listening/2-PC LAN QA, external
+  Gate 1 blind/manual review, full Gate 1-5 sign-off, and remaining multi-era
+  migration per `docs/design/MULTI_ERA_ARCHITECTURE.md` (flow/loading/result/
+  side/copy/theme seams are wired to the shared `era_profiles.json` registry/
+  `EraRegistry`/`EraThemeTokens`/`EraContext` and proven by the synthetic
+  `test_1918_front` fixture; active top-level catalogs, full UI palette/
+  backdrop/Orders-map/StoryCopy/onboarding tokenization, identity/audio
+  provider, era selector, save v4 company/per-era buckets and extra-era packs
+  remain pending).
 
 ## Missing or incomplete features
 
@@ -35,11 +48,12 @@ playable solo and over local ENet LAN, but the following gaps are known.
   (52 mono WAVs covering per-weapon/enemy fire, reload/bolt/empty/ADS, surface
   impacts, whiz-by, footsteps/jump/land, UI/cues, six ambient beds and muted
   music layers/stings) with Master/Music/SFX/Ambient/UI buses, pooled 2D/3D
-  players, pause/focus ducking and persisted volumes/mute. It is synthetic
-  diagnostic sound, not recorded WWII foley; there is no original
-  voice-over/ally-enemy spoken barks, no insects/birds or radio-static beds,
-  ambient beds are global layers rather than placed emitters, and **manual
-  listening/spatialization/mix QA is still pending**.
+  players, pause/focus ducking and persisted volumes/mute. The WW1 trench
+  mission runtime and Feel Lab use the separate CC0 WW1 audio manifest/
+  `WW1AudioRuntime` (65 events / 213 assets, 17 buses, 48 kHz, CC0 provenance);
+  the legacy mission scene retains the generated synthetic pass. Neither is
+  recorded voice-over/field foley, and **manual listening/spatialization/mix
+  QA is still pending**.
 - **Onboarding/tutorial:** a skippable 9-step first-run Field Manual overlay
   (replayable from Boot/Command Post/mission pause) and in-mission contextual
   hints are included; there is no separate guided 3D training range and manual
@@ -56,10 +70,14 @@ playable solo and over local ENet LAN, but the following gaps are known.
   trench-map backdrop/emblem; no WWII/Normandy/Cotentin copy in active UI
   scripts. Visible text-density budgets, side/map/preview and flow tests pass,
   and Forward+ probes were captured at 1600x900/1920x1080 outside the repo.
-  The 3D mission loop still launches the temporary legacy WWII mission scene/
-  world; manual 1080p visual/focus/contrast/high-contrast/reduced-motion QA,
-  reference-hardware hidden-tab/loading performance checks, slow-disk timeout
-  checks and a real 2-PC LAN start through loading remain pending.
+  Loading now resolves its plan/handoff scene from era profile + mission
+  runtime data (WW1 solo flow -> generic `mission_flow` host -> trench runtime;
+  active LAN session -> data-mapped legacy `mission.tscn`); the legacy mission
+  scene is no longer the default solo mission. Manual 1080p visual/focus/
+  contrast/high-contrast/reduced-motion QA, reference-hardware hidden-tab/
+  loading performance checks, slow-disk timeout checks, manual pause/Esc
+  mouse release/recapture QA in the normal flow and a real 2-PC LAN start
+  through loading remain pending.
 - **Mercenary customization/economy:** the Mercenaries/Armory tabs support
   class weapon EQUIP/CLEAR and era uniform (color swatches) / helmet/class-kit
   (glyph presets) appearance customization only; there is no inventory, skill
