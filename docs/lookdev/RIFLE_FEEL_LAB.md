@@ -29,6 +29,12 @@ port anything into a playable mission.
 | `tests/unit/ww1_feel_lab_fixture_test.gd` | 2 headless tests validating the committed telemetry fixtures against `ww1_standards.json` and timeline constants. |
 | `docs/lookdev/RIFLE_FEEL_LAB.md` | This report. |
 
+Note: `game/src/rules/ww1_action_timeline.gd` also carries the canonical
+`parity_*` builders/`ParityState` mirror of Python `ww1_actions.py` for
+deterministic gameplay parity (shared fixture
+`game/tests/parity/ww1_actions_cases.json`); the Feel Lab timeline constants
+and visual state in this report remain separate look-dev tuning and unchanged.
+
 No new runtime dependencies, assets, audio files, paid/cloud services, or
 changes to `project.godot` were added. The lab scene runs inside the repository
 Godot project: `godot --path . res://lookdev/feel_lab/feel_lab.tscn -- ...`.

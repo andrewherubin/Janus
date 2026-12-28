@@ -1021,3 +1021,1101 @@ func current_state() -> Dictionary:
 		"bayonet_hit_window": bayonet_hit,
 		"bayonet_hit_active": bayonet_hit,
 	}
+
+
+# ---------------------------------------------------------------------------
+# Canonical Python parity layer (mirrors game/src/core/ww1_actions.py).
+# The Feel Lab presentation timeline above intentionally keeps its look-dev
+# tuning constants and visual state; these builders/state mirror the canonical
+# pure Python rules exactly for deterministic gameplay parity.
+# ---------------------------------------------------------------------------
+
+static func parity_actions_for(
+	weapon_id: String, overrides: Dictionary = {}, reload_kind: String = ""
+) -> Dictionary:
+	return ParityState._actions_for(weapon_id, overrides, reload_kind)
+
+
+static func parity_build_ads_raise(duration: Variant) -> Dictionary:
+	return ParityState._build_ads_raise(duration)
+
+
+static func parity_build_ads_lower(duration: Variant) -> Dictionary:
+	return ParityState._build_ads_lower(duration)
+
+
+static func parity_build_sprint_enter(duration: Variant) -> Dictionary:
+	return ParityState._build_sprint_enter(duration)
+
+
+static func parity_build_sprint_exit(duration: Variant) -> Dictionary:
+	return ParityState._build_sprint_exit(duration)
+
+
+static func parity_build_bolt_cycle(duration: Variant) -> Dictionary:
+	return ParityState._build_bolt_cycle(duration)
+
+
+static func parity_build_reload(reload_kind: String, duration: Variant) -> Dictionary:
+	return ParityState._build_reload(reload_kind, duration)
+
+
+static func parity_build_melee(melee_kind: String, duration: Variant) -> Dictionary:
+	return ParityState._build_melee(melee_kind, duration)
+
+
+static func parity_build_grenade_throw(duration: Variant) -> Dictionary:
+	return ParityState._build_grenade_throw(duration)
+
+
+static func parity_build_grenade_fuse(duration: Variant) -> Dictionary:
+	return ParityState._build_grenade_fuse(duration)
+
+
+static func parity_action_specs(profile: Dictionary) -> Dictionary:
+	return ParityState._action_specs(profile)
+
+
+static func parity_state_for(weapon_id: String, options: Dictionary = {}) -> Variant:
+	var profile_value: Dictionary = ParityState._actions_for(weapon_id)
+	if profile_value.has("error"):
+		return profile_value
+	return ParityState.create(profile_value, options)
+
+
+static func parity_state_from_snapshot(data: Dictionary) -> Variant:
+	return ParityState.from_snapshot(data)
+
+
+class ParityState extends RefCounted:
+	const ADS_RAISE_RANGE: Array[float] = [0.30, 0.42]
+	const ADS_LOWER_RANGE: Array[float] = [0.24, 0.34]
+	const BOLT_CYCLE_RANGE: Array[float] = [0.60, 0.85]
+	const SPRINT_ENTER_MAX: float = 0.25
+	const SPRINT_OUT_TO_FIRE_MAX: float = 0.45
+	const DEFAULT_SPRINT_ENTER: float = 0.18
+	const DEFAULT_SPRINT_OUT: float = 0.34
+	const WEAPON_CLASSES: Array[String] = ["bolt_rifle", "pistol", "shotgun", "lmg", "throwable", "melee"]
+	const FIREARM_CLASSES: Array[String] = ["bolt_rifle", "pistol", "shotgun", "lmg"]
+	const MELEE_KINDS: Array[String] = ["bayonet", "club", "strike"]
+	const EPS: float = 1e-9
+	const RELOAD_RANGES := {
+		"clip": [2.4, 3.0],
+		"detachable_mag": [2.0, 2.6],
+		"pistol": [1.3, 1.8],
+		"shotgun_shell": [0.45, 0.65],
+		"mg_feed": [4.0, 5.0],
+	}
+	const RELOAD_TEMPLATES := {
+		"clip": [[0.0, "reload_start"], [0.18, "clip_in"], [0.56, "clip_out"], [0.82, "bolt_close"], [1.0, "ready"]],
+		"detachable_mag": [[0.0, "reload_start"], [0.12, "mag_release"], [0.28, "mag_out"], [0.58, "mag_in"], [0.80, "mag_seat"], [1.0, "ready"]],
+		"pistol": [[0.0, "reload_start"], [0.18, "pistol_open"], [0.55, "rounds_loaded"], [0.80, "pistol_close"], [1.0, "ready"]],
+		"shotgun_shell": [[0.0, "reload_start"], [0.42, "shell_insert"], [0.85, "shell_seated"], [1.0, "ready"]],
+		"mg_feed": [[0.0, "reload_start"], [0.14, "feed_cover_open"], [0.30, "feed_out"], [0.60, "feed_in"], [0.84, "feed_cover_close"], [1.0, "ready"]],
+	}
+	const WEAPON_OVERRIDES := {
+		"smle_no1_mk3": {
+			"weapon_class": "bolt_rifle", "capacity": 10, "reserve_ammo": 40,
+			"reload_kind": "clip", "reload_duration": 2.55, "bolt_cycle": 0.72,
+			"fire_interval": 0.72, "ads_raise": 0.36, "ads_lower": 0.28,
+			"sprint_enter": 0.18, "sprint_out_to_fire": 0.36, "melee_kind": "bayonet",
+			"melee_duration": 0.78, "throw_duration": 0.80, "fuse_seconds": 4.0,
+		},
+		"gewehr_98": {
+			"weapon_class": "bolt_rifle", "capacity": 5, "reserve_ammo": 30,
+			"reload_kind": "clip", "reload_duration": 2.90, "bolt_cycle": 0.84,
+			"fire_interval": 0.84, "ads_raise": 0.40, "ads_lower": 0.32,
+			"sprint_enter": 0.20, "sprint_out_to_fire": 0.40, "melee_kind": "bayonet",
+			"melee_duration": 0.82, "throw_duration": 0.86, "fuse_seconds": 4.5,
+		},
+		"webley_mk6": {
+			"weapon_class": "pistol", "capacity": 6, "reserve_ammo": 18,
+			"reload_kind": "pistol", "reload_duration": 1.60, "bolt_cycle": null,
+			"fire_interval": 0.38, "ads_raise": 0.30, "ads_lower": 0.24,
+			"sprint_enter": 0.15, "sprint_out_to_fire": 0.26, "melee_kind": "strike",
+			"melee_duration": 0.62, "throw_duration": 0.80, "fuse_seconds": 4.0,
+		},
+		"luger_p08": {
+			"weapon_class": "pistol", "capacity": 8, "reserve_ammo": 24,
+			"reload_kind": "pistol", "reload_duration": 1.45, "bolt_cycle": null,
+			"fire_interval": 0.18, "ads_raise": 0.30, "ads_lower": 0.25,
+			"sprint_enter": 0.15, "sprint_out_to_fire": 0.24, "melee_kind": "strike",
+			"melee_duration": 0.60, "throw_duration": 0.80, "fuse_seconds": 4.0,
+		},
+		"lewis_gun": {
+			"weapon_class": "lmg", "capacity": 47, "reserve_ammo": 94,
+			"reload_kind": "mg_feed", "reload_duration": 4.40, "bolt_cycle": null,
+			"fire_interval": 0.11, "ads_raise": 0.42, "ads_lower": 0.34,
+			"sprint_enter": 0.24, "sprint_out_to_fire": 0.45, "melee_kind": "strike",
+			"melee_duration": 0.95, "throw_duration": 0.90, "fuse_seconds": 4.0,
+		},
+		"mg08_15": {
+			"weapon_class": "lmg", "capacity": 100, "reserve_ammo": 200,
+			"reload_kind": "mg_feed", "reload_duration": 4.80, "bolt_cycle": null,
+			"fire_interval": 0.10, "ads_raise": 0.42, "ads_lower": 0.34,
+			"sprint_enter": 0.24, "sprint_out_to_fire": 0.45, "melee_kind": "strike",
+			"melee_duration": 1.00, "throw_duration": 0.90, "fuse_seconds": 4.5,
+		},
+		"mills_no5": {
+			"weapon_class": "throwable", "capacity": 0, "reserve_ammo": 0,
+			"reload_kind": "none", "reload_duration": 0.0, "bolt_cycle": null,
+			"fire_interval": 0.0, "ads_raise": 0.34, "ads_lower": 0.28,
+			"sprint_enter": 0.18, "sprint_out_to_fire": 0.30, "melee_kind": "strike",
+			"melee_duration": 0.70, "throw_duration": 0.75, "fuse_seconds": 4.0,
+		},
+		"stielhandgranate_m1917": {
+			"weapon_class": "throwable", "capacity": 0, "reserve_ammo": 0,
+			"reload_kind": "none", "reload_duration": 0.0, "bolt_cycle": null,
+			"fire_interval": 0.0, "ads_raise": 0.34, "ads_lower": 0.28,
+			"sprint_enter": 0.18, "sprint_out_to_fire": 0.30, "melee_kind": "strike",
+			"melee_duration": 0.72, "throw_duration": 0.90, "fuse_seconds": 4.5,
+		},
+		"pattern_1907_bayonet": {
+			"weapon_class": "melee", "capacity": 0, "reserve_ammo": 0,
+			"reload_kind": "none", "reload_duration": 0.0, "bolt_cycle": null,
+			"fire_interval": 0.0, "ads_raise": 0.30, "ads_lower": 0.24,
+			"sprint_enter": 0.14, "sprint_out_to_fire": 0.25, "melee_kind": "bayonet",
+			"melee_duration": 0.72, "throw_duration": 0.80, "fuse_seconds": 4.0,
+		},
+		"trench_club": {
+			"weapon_class": "melee", "capacity": 0, "reserve_ammo": 0,
+			"reload_kind": "none", "reload_duration": 0.0, "bolt_cycle": null,
+			"fire_interval": 0.0, "ads_raise": 0.30, "ads_lower": 0.24,
+			"sprint_enter": 0.14, "sprint_out_to_fire": 0.28, "melee_kind": "club",
+			"melee_duration": 0.55, "throw_duration": 0.80, "fuse_seconds": 4.0,
+		},
+	}
+
+	var profile: Dictionary = {}
+	var time: float = 0.0
+	var aiming: bool = false
+	var crouched: bool = false
+	var sprinting: bool = false
+	var ammo_in_mag: int = 0
+	var reserve_ammo: int = 0
+	var fire_cooldown: float = 0.0
+	var active: Variant = null
+	var fuse: Variant = null
+	var grenades_detonated: int = 0
+
+	static func _error(message: String) -> Dictionary:
+		return {"error": message}
+
+	static func _is_error(value: Variant) -> bool:
+		return typeof(value) == TYPE_DICTIONARY and (value as Dictionary).has("error")
+
+	static func _is_numeric(value: Variant) -> bool:
+		var kind: int = typeof(value)
+		return kind == TYPE_INT or kind == TYPE_FLOAT
+
+	static func _finite_number(value: Variant) -> Variant:
+		if not _is_numeric(value):
+			return _error("timing values must be numeric")
+		var number: float = float(value)
+		if is_nan(number) or is_inf(number):
+			return _error("timing values must be finite")
+		return number
+
+	static func _int_like(value: Variant) -> bool:
+		if typeof(value) == TYPE_INT:
+			return true
+		if typeof(value) == TYPE_FLOAT:
+			var number: float = float(value)
+			return not is_nan(number) and not is_inf(number) and floor(number) == number
+		return false
+
+	static func _fmt(value: float) -> String:
+		if value == floor(value) and absf(value) < 1e15:
+			return "%d" % int(value)
+		return str(value)
+
+	static func _check_range(value: float, low: float, high: float, label: String) -> String:
+		if value < low - EPS or value > high + EPS:
+			return "%s must be in [%s, %s], got %s" % [label, _fmt(low), _fmt(high), _fmt(value)]
+		return ""
+
+	static func _event(offset: float, event_name: String) -> Dictionary:
+		return {"offset": offset, "name": event_name}
+
+	static func _spec(
+		kind: String, duration: float, events: Array, interruptible: Array, blocks_fire: bool
+	) -> Dictionary:
+		var interrupts: Array = interruptible.duplicate()
+		interrupts.sort()
+		return {
+			"kind": kind,
+			"duration": duration,
+			"events": events,
+			"interruptible_by": interrupts,
+			"blocks_fire": blocks_fire,
+		}
+
+	static func _build_ads_raise(duration: Variant) -> Dictionary:
+		var value_v: Variant = _finite_number(duration)
+		if _is_error(value_v):
+			return value_v as Dictionary
+		var value: float = float(value_v)
+		var range_error: String = _check_range(value, ADS_RAISE_RANGE[0], ADS_RAISE_RANGE[1], "ads_raise")
+		if range_error != "":
+			return _error(range_error)
+		return _spec(
+			"ads_raise", value,
+			[_event(0.0, "ads_raise_start"), _event(value, "ads_raised")],
+			["reload", "melee", "throw", "fire"], false
+		)
+
+	static func _build_ads_lower(duration: Variant) -> Dictionary:
+		var value_v: Variant = _finite_number(duration)
+		if _is_error(value_v):
+			return value_v as Dictionary
+		var value: float = float(value_v)
+		var range_error: String = _check_range(value, ADS_LOWER_RANGE[0], ADS_LOWER_RANGE[1], "ads_lower")
+		if range_error != "":
+			return _error(range_error)
+		return _spec(
+			"ads_lower", value,
+			[_event(0.0, "ads_lower_start"), _event(value, "ads_lowered")],
+			["sprint", "reload", "melee", "throw", "fire", "ads"], false
+		)
+
+	static func _build_sprint_enter(duration: Variant) -> Dictionary:
+		var value_v: Variant = _finite_number(duration)
+		if _is_error(value_v):
+			return value_v as Dictionary
+		var value: float = float(value_v)
+		if value <= 0.0 or value > SPRINT_ENTER_MAX + EPS:
+			return _error("sprint_enter must be in (0, %s], got %s" % [_fmt(SPRINT_ENTER_MAX), _fmt(value)])
+		return _spec(
+			"sprint_enter", value,
+			[_event(0.0, "sprint_enter_start"), _event(value, "sprint_ready")],
+			["fire", "sprint_stop", "melee"], true
+		)
+
+	static func _build_sprint_exit(duration: Variant) -> Dictionary:
+		var value_v: Variant = _finite_number(duration)
+		if _is_error(value_v):
+			return value_v as Dictionary
+		var value: float = float(value_v)
+		if value <= 0.0 or value > SPRINT_OUT_TO_FIRE_MAX + EPS:
+			return _error(
+				"sprint_out_to_fire must be in (0, %s], got %s" % [
+					_fmt(SPRINT_OUT_TO_FIRE_MAX), _fmt(value)
+				]
+			)
+		return _spec(
+			"sprint_exit", value,
+			[_event(0.0, "sprint_exit_start"), _event(value, "sprint_exited")],
+			[], true
+		)
+
+	static func _build_bolt_cycle(duration: Variant) -> Dictionary:
+		var value_v: Variant = _finite_number(duration)
+		if _is_error(value_v):
+			return value_v as Dictionary
+		var value: float = float(value_v)
+		var range_error: String = _check_range(value, BOLT_CYCLE_RANGE[0], BOLT_CYCLE_RANGE[1], "bolt_cycle")
+		if range_error != "":
+			return _error(range_error)
+		return _spec(
+			"bolt_cycle", value,
+			[
+				_event(0.0, "bolt_unlock"),
+				_event(value * 0.22, "bolt_back"),
+				_event(value * 0.28, "eject"),
+				_event(value * 0.58, "bolt_forward"),
+				_event(value * 0.82, "bolt_lock"),
+				_event(value, "ready"),
+			],
+			["reload", "sprint", "melee", "throw"], true
+		)
+
+	static func _build_reload(reload_kind: String, duration: Variant) -> Dictionary:
+		if not RELOAD_RANGES.has(reload_kind):
+			return _error("unknown reload kind: '%s'" % reload_kind)
+		var value_v: Variant = _finite_number(duration)
+		if _is_error(value_v):
+			return value_v as Dictionary
+		var value: float = float(value_v)
+		var bounds: Array = RELOAD_RANGES[reload_kind] as Array
+		var range_error: String = _check_range(
+			value, float(bounds[0]), float(bounds[1]), "reload[%s]" % reload_kind
+		)
+		if range_error != "":
+			return _error(range_error)
+		var events: Array = []
+		for item in (RELOAD_TEMPLATES[reload_kind] as Array):
+			var pair: Array = item as Array
+			events.append(_event(value * float(pair[0]), str(pair[1])))
+		return _spec("reload", value, events, ["sprint", "melee"], true)
+
+	static func _build_melee(melee_kind: String, duration: Variant) -> Dictionary:
+		if not MELEE_KINDS.has(melee_kind):
+			return _error("unknown melee kind: '%s'" % melee_kind)
+		var value_v: Variant = _finite_number(duration)
+		if _is_error(value_v):
+			return value_v as Dictionary
+		var value: float = float(value_v)
+		if value <= 0.0:
+			return _error("melee duration must be positive")
+		return _spec(
+			"melee", value,
+			[
+				_event(0.0, "melee_start"),
+				_event(value * 0.22, "melee_windup"),
+				_event(value * 0.48, "melee_hit"),
+				_event(value * 0.78, "melee_recover"),
+				_event(value, "ready"),
+			],
+			[], true
+		)
+
+	static func _build_grenade_throw(duration: Variant) -> Dictionary:
+		var value_v: Variant = _finite_number(duration)
+		if _is_error(value_v):
+			return value_v as Dictionary
+		var value: float = float(value_v)
+		if value <= 0.0:
+			return _error("grenade throw duration must be positive")
+		return _spec(
+			"grenade_throw", value,
+			[
+				_event(0.0, "throw_start"),
+				_event(value * 0.18, "pin_pull"),
+				_event(value * 0.50, "throw_swing"),
+				_event(value * 0.68, "grenade_release"),
+				_event(value * 0.86, "throw_recover"),
+				_event(value, "ready"),
+			],
+			[], true
+		)
+
+	static func _build_grenade_fuse(duration: Variant) -> Dictionary:
+		var value_v: Variant = _finite_number(duration)
+		if _is_error(value_v):
+			return value_v as Dictionary
+		var value: float = float(value_v)
+		if value <= 0.0:
+			return _error("grenade fuse duration must be positive")
+		var warning: float = maxf(0.0, value - 1.0)
+		return _spec(
+			"grenade_fuse", value,
+			[
+				_event(0.0, "fuse_start"),
+				_event(warning, "fuse_warning"),
+				_event(value, "detonate"),
+			],
+			[], false
+		)
+
+	static func _validate_profile(data: Dictionary) -> Dictionary:
+		var weapon_id: String = str(data.get("weapon_id", ""))
+		if weapon_id == "":
+			return _error("weapon_id must be non-empty")
+		var weapon_class: String = str(data.get("weapon_class", ""))
+		if not WEAPON_CLASSES.has(weapon_class):
+			return _error("unknown weapon class: '%s'" % weapon_class)
+		if not data.has("capacity") or not _int_like(data.get("capacity")):
+			if weapon_class in FIREARM_CLASSES:
+				return _error("firearm capacity must be a positive integer")
+		if not data.has("reserve_ammo") or not _int_like(data.get("reserve_ammo")):
+			if weapon_class in FIREARM_CLASSES:
+				return _error("firearm reserve_ammo must be a non-negative integer")
+		var capacity: int = int(data.get("capacity", 0))
+		var reserve: int = int(data.get("reserve_ammo", 0))
+		var reload_kind: String = str(data.get("reload_kind", "none"))
+		var reload_duration: float = 0.0
+		var bolt_cycle: Variant = data.get("bolt_cycle", null)
+		var fire_interval: float = 0.0
+		if weapon_class in FIREARM_CLASSES:
+			if capacity < 1:
+				return _error("firearm capacity must be a positive integer")
+			if reserve < 0:
+				return _error("firearm reserve_ammo must be a non-negative integer")
+			if not RELOAD_RANGES.has(reload_kind):
+				return _error("firearm reload kind must be known, got '%s'" % reload_kind)
+			var reload_spec: Dictionary = _build_reload(reload_kind, data.get("reload_duration", null))
+			if reload_spec.has("error"):
+				return reload_spec
+			reload_duration = float(reload_spec["duration"])
+			var interval_v: Variant = _finite_number(data.get("fire_interval", null))
+			if _is_error(interval_v):
+				return interval_v as Dictionary
+			fire_interval = float(interval_v)
+			if fire_interval <= 0.0:
+				return _error("firearm fire_interval must be positive")
+			if weapon_class == "bolt_rifle":
+				if bolt_cycle == null:
+					return _error("bolt rifle requires bolt_cycle")
+				var bolt_spec: Dictionary = _build_bolt_cycle(bolt_cycle)
+				if bolt_spec.has("error"):
+					return bolt_spec
+				bolt_cycle = float(bolt_spec["duration"])
+			else:
+				if bolt_cycle != null:
+					return _error("only bolt rifles define bolt_cycle")
+		else:
+			if capacity != 0 or reserve != 0:
+				return _error("non-firearm weapons have no magazine capacity")
+			if reload_kind != "none" or float(data.get("reload_duration", 0.0)) != 0.0:
+				return _error("non-firearm weapons do not reload")
+			if bolt_cycle != null:
+				return _error("non-firearm weapons do not bolt cycle")
+			var interval_zero: Variant = _finite_number(data.get("fire_interval", 0.0))
+			if _is_error(interval_zero):
+				return interval_zero as Dictionary
+			if float(interval_zero) != 0.0:
+				return _error("non-firearm weapons do not have a fire interval")
+			reload_duration = 0.0
+			fire_interval = 0.0
+		var ads_raise_v: Variant = _finite_number(data.get("ads_raise", null))
+		if _is_error(ads_raise_v):
+			return ads_raise_v as Dictionary
+		var ads_raise: float = float(ads_raise_v)
+		var spec_ar: Dictionary = _build_ads_raise(ads_raise)
+		if spec_ar.has("error"):
+			return spec_ar
+		var ads_lower_v: Variant = _finite_number(data.get("ads_lower", null))
+		if _is_error(ads_lower_v):
+			return ads_lower_v as Dictionary
+		var ads_lower: float = float(ads_lower_v)
+		var spec_al: Dictionary = _build_ads_lower(ads_lower)
+		if spec_al.has("error"):
+			return spec_al
+		var sprint_enter_v: Variant = _finite_number(data.get("sprint_enter", null))
+		if _is_error(sprint_enter_v):
+			return sprint_enter_v as Dictionary
+		var sprint_enter: float = float(sprint_enter_v)
+		var spec_se: Dictionary = _build_sprint_enter(sprint_enter)
+		if spec_se.has("error"):
+			return spec_se
+		var sprint_out_v: Variant = _finite_number(data.get("sprint_out_to_fire", null))
+		if _is_error(sprint_out_v):
+			return sprint_out_v as Dictionary
+		var sprint_out: float = float(sprint_out_v)
+		var spec_so: Dictionary = _build_sprint_exit(sprint_out)
+		if spec_so.has("error"):
+			return spec_so
+		var melee_kind: String = str(data.get("melee_kind", ""))
+		var melee_duration_v: Variant = _finite_number(data.get("melee_duration", null))
+		if _is_error(melee_duration_v):
+			return melee_duration_v as Dictionary
+		var melee_duration: float = float(melee_duration_v)
+		var spec_melee: Dictionary = _build_melee(melee_kind, melee_duration)
+		if spec_melee.has("error"):
+			return spec_melee
+		var throw_duration: Variant = data.get("throw_duration", null)
+		if throw_duration != null:
+			var throw_v: Variant = _finite_number(throw_duration)
+			if _is_error(throw_v):
+				return throw_v as Dictionary
+			throw_duration = float(throw_v)
+			var spec_throw: Dictionary = _build_grenade_throw(throw_duration)
+			if spec_throw.has("error"):
+				return spec_throw
+		var fuse_seconds: Variant = data.get("fuse_seconds", null)
+		if fuse_seconds != null:
+			var fuse_v: Variant = _finite_number(fuse_seconds)
+			if _is_error(fuse_v):
+				return fuse_v as Dictionary
+			fuse_seconds = float(fuse_v)
+			var spec_fuse: Dictionary = _build_grenade_fuse(fuse_seconds)
+			if spec_fuse.has("error"):
+				return spec_fuse
+		return {
+			"weapon_id": weapon_id,
+			"weapon_class": weapon_class,
+			"capacity": capacity,
+			"reserve_ammo": reserve,
+			"reload_kind": reload_kind,
+			"reload_duration": reload_duration,
+			"bolt_cycle": bolt_cycle if bolt_cycle == null else float(bolt_cycle),
+			"fire_interval": fire_interval,
+			"ads_raise": ads_raise,
+			"ads_lower": ads_lower,
+			"sprint_enter": sprint_enter,
+			"sprint_out_to_fire": sprint_out,
+			"melee_kind": melee_kind,
+			"melee_duration": melee_duration,
+			"throw_duration": throw_duration if throw_duration == null else float(throw_duration),
+			"fuse_seconds": fuse_seconds if fuse_seconds == null else float(fuse_seconds),
+		}
+
+	static func _actions_for(weapon_id: String, overrides: Dictionary = {}, reload_kind: String = "") -> Dictionary:
+		if not WEAPON_OVERRIDES.has(weapon_id):
+			return _error("unknown WW1 weapon id: '%s'" % weapon_id)
+		var merged: Dictionary = (WEAPON_OVERRIDES[weapon_id] as Dictionary).duplicate(true)
+		if reload_kind != "":
+			merged["reload_kind"] = reload_kind
+		if not overrides.is_empty():
+			for key in overrides.keys():
+				merged[key] = overrides[key]
+		merged["weapon_id"] = weapon_id
+		return _validate_profile(merged)
+
+	static func _spec_for(profile: Dictionary, action_kind: String) -> Variant:
+		match action_kind:
+			"ads_raise":
+				return _build_ads_raise(profile["ads_raise"])
+			"ads_lower":
+				return _build_ads_lower(profile["ads_lower"])
+			"sprint_enter":
+				return _build_sprint_enter(profile["sprint_enter"])
+			"sprint_exit":
+				return _build_sprint_exit(profile["sprint_out_to_fire"])
+			"melee":
+				return _build_melee(str(profile["melee_kind"]), profile["melee_duration"])
+			"reload":
+				if str(profile["reload_kind"]) == "none":
+					return null
+				return _build_reload(str(profile["reload_kind"]), profile["reload_duration"])
+			"bolt_cycle":
+				if profile["bolt_cycle"] == null:
+					return null
+				return _build_bolt_cycle(profile["bolt_cycle"])
+			"grenade_throw":
+				if profile["throw_duration"] == null:
+					return null
+				return _build_grenade_throw(profile["throw_duration"])
+			"grenade_fuse":
+				if profile["fuse_seconds"] == null:
+					return null
+				return _build_grenade_fuse(profile["fuse_seconds"])
+		return null
+
+	static func _action_specs(profile: Dictionary) -> Dictionary:
+		var specs: Dictionary = {
+			"ads_raise": _spec_for(profile, "ads_raise"),
+			"ads_lower": _spec_for(profile, "ads_lower"),
+			"sprint_enter": _spec_for(profile, "sprint_enter"),
+			"sprint_exit": _spec_for(profile, "sprint_exit"),
+			"melee": _spec_for(profile, "melee"),
+		}
+		var reload_spec: Variant = _spec_for(profile, "reload")
+		if reload_spec != null:
+			specs["reload"] = reload_spec
+		var bolt_spec: Variant = _spec_for(profile, "bolt_cycle")
+		if bolt_spec != null:
+			specs["bolt_cycle"] = bolt_spec
+		var throw_spec: Variant = _spec_for(profile, "grenade_throw")
+		if throw_spec != null:
+			specs["grenade_throw"] = throw_spec
+		var fuse_spec: Variant = _spec_for(profile, "grenade_fuse")
+		if fuse_spec != null:
+			specs["grenade_fuse"] = fuse_spec
+		return specs
+
+	static func create(profile: Dictionary, options: Dictionary = {}) -> Variant:
+		var capacity: int = int(profile["capacity"])
+		var ammo_value: Variant = options.get("ammo_in_mag", null)
+		var ammo: int = capacity
+		if ammo_value != null:
+			if not _int_like(ammo_value):
+				return _error("ammo_in_mag out of range")
+			ammo = int(ammo_value)
+		if ammo < 0 or ammo > capacity:
+			return _error("ammo_in_mag out of range")
+		var reserve_value: Variant = options.get("reserve_ammo", null)
+		var reserve: int = int(profile["reserve_ammo"])
+		if reserve_value != null:
+			if not _int_like(reserve_value):
+				return _error("reserve_ammo must be a non-negative integer")
+			reserve = int(reserve_value)
+		if reserve < 0:
+			return _error("reserve_ammo must be a non-negative integer")
+		var state: ParityState = ParityState.new()
+		state.profile = profile.duplicate(true)
+		state.time = 0.0
+		state.aiming = false
+		state.crouched = bool(options.get("crouched", false))
+		state.sprinting = false
+		state.ammo_in_mag = ammo
+		state.reserve_ammo = reserve
+		state.fire_cooldown = 0.0
+		state.active = null
+		state.fuse = null
+		state.grenades_detonated = 0
+		return state
+
+	func active_kind() -> String:
+		if active == null:
+			return ""
+		return str((active as Dictionary)["spec"]["kind"])
+
+	func fuse_active() -> bool:
+		return fuse != null
+
+	func is_busy() -> bool:
+		return active != null
+
+	func _start(spec: Dictionary) -> void:
+		active = {"spec": spec, "started_at": time, "event_index": 0}
+
+	func _cancel_active() -> String:
+		var act: Dictionary = active as Dictionary
+		active = null
+		return str(act["spec"]["kind"])
+
+	func _remaining_active() -> float:
+		var act: Dictionary = active as Dictionary
+		var spec: Dictionary = act["spec"] as Dictionary
+		return maxf(0.0, float(spec["duration"]) - (time - float(act["started_at"])))
+
+	func fire_block_reason() -> String:
+		if not FIREARM_CLASSES.has(str(profile["weapon_class"])):
+			return "not_firearm"
+		if sprinting:
+			return "sprinting"
+		if active != null and bool((active as Dictionary)["spec"]["blocks_fire"]):
+			return "action_busy:%s" % str((active as Dictionary)["spec"]["kind"])
+		if fire_cooldown > 0.0:
+			return "cooldown"
+		if ammo_in_mag <= 0:
+			return "magazine_empty"
+		return ""
+
+	func can_fire() -> bool:
+		return fire_block_reason() == ""
+
+	func sprint_block_reason() -> String:
+		if sprinting:
+			return "already_sprinting"
+		if aiming:
+			return "aiming"
+		if crouched:
+			return "crouched"
+		if active != null:
+			var interrupts: Array = (active as Dictionary)["spec"]["interruptible_by"] as Array
+			if not interrupts.has("sprint"):
+				return "action_busy:%s" % str((active as Dictionary)["spec"]["kind"])
+		return ""
+
+	func can_sprint() -> bool:
+		return sprint_block_reason() == ""
+
+	func aim_block_reason() -> String:
+		if sprinting:
+			return "sprinting"
+		if active != null:
+			var kind: String = str((active as Dictionary)["spec"]["kind"])
+			if kind == "ads_raise" or kind == "ads_lower":
+				return ""
+			return "action_busy:%s" % kind
+		return ""
+
+	func can_aim() -> bool:
+		return aim_block_reason() == ""
+
+	func reload_block_reason(force: bool = false) -> String:
+		if str(profile["reload_kind"]) == "none":
+			return "cannot_reload"
+		if sprinting:
+			return "sprinting"
+		if active != null:
+			var kind: String = str((active as Dictionary)["spec"]["kind"])
+			if kind == "reload":
+				return "action_busy:reload"
+			var interrupts: Array = (active as Dictionary)["spec"]["interruptible_by"] as Array
+			if not interrupts.has("reload"):
+				return "action_busy:%s" % kind
+		if reserve_ammo <= 0:
+			return "no_reserve"
+		if not force and ammo_in_mag >= int(profile["capacity"]):
+			return "magazine_full"
+		return ""
+
+	func can_reload(force: bool = false) -> bool:
+		return reload_block_reason(force) == ""
+
+	func melee_block_reason() -> String:
+		if active != null:
+			var kind: String = str((active as Dictionary)["spec"]["kind"])
+			if kind == "melee":
+				return "action_busy:melee"
+			var interrupts: Array = (active as Dictionary)["spec"]["interruptible_by"] as Array
+			if not interrupts.has("melee"):
+				return "action_busy:%s" % kind
+		return ""
+
+	func can_melee() -> bool:
+		return melee_block_reason() == ""
+
+	func grenade_block_reason() -> String:
+		if profile["throw_duration"] == null or profile["fuse_seconds"] == null:
+			return "no_grenade"
+		if sprinting:
+			return "sprinting"
+		if fuse != null:
+			return "fuse_active"
+		if active != null:
+			var kind: String = str((active as Dictionary)["spec"]["kind"])
+			if kind == "grenade_throw":
+				return "action_busy:grenade_throw"
+			var interrupts: Array = (active as Dictionary)["spec"]["interruptible_by"] as Array
+			if not interrupts.has("throw"):
+				return "action_busy:%s" % kind
+		return ""
+
+	func can_throw_grenade() -> bool:
+		return grenade_block_reason() == ""
+
+	func _base_result(ok: bool, reason: String = "", extra: Dictionary = {}) -> Dictionary:
+		var result: Dictionary = {
+			"ok": ok,
+			"reason": reason,
+			"started": "",
+			"cancelled": "",
+			"ready_in": 0.0,
+			"ammo_in_mag": ammo_in_mag,
+			"events": [],
+		}
+		for key in extra.keys():
+			result[key] = extra[key]
+		return result
+
+	func request_ads(enabled: bool) -> Dictionary:
+		if enabled:
+			if aiming:
+				return _base_result(true, "already_aiming")
+			var reason: String = aim_block_reason()
+			if reason != "":
+				return _base_result(false, reason)
+			var cancelled: String = _cancel_active() if active != null else ""
+			aiming = true
+			var spec: Dictionary = _build_ads_raise(profile["ads_raise"])
+			_start(spec)
+			return _base_result(true, "", {"started": str(spec["kind"]), "cancelled": cancelled})
+		if not aiming:
+			return _base_result(true, "not_aiming")
+		var cancelled_lower: String = ""
+		if active != null and str((active as Dictionary)["spec"]["kind"]) != "ads_raise":
+			return _base_result(
+				false, "action_busy:%s" % str((active as Dictionary)["spec"]["kind"])
+			)
+		if active != null:
+			cancelled_lower = _cancel_active()
+		aiming = false
+		var spec_lower: Dictionary = _build_ads_lower(profile["ads_lower"])
+		_start(spec_lower)
+		return _base_result(
+			true, "", {"started": str(spec_lower["kind"]), "cancelled": cancelled_lower}
+		)
+
+	func request_sprint(enabled: bool) -> Dictionary:
+		if enabled:
+			if sprinting:
+				return _base_result(true, "already_sprinting")
+			var reason: String = sprint_block_reason()
+			if reason != "":
+				return _base_result(false, reason)
+			var cancelled: String = _cancel_active() if active != null else ""
+			sprinting = true
+			var spec: Dictionary = _build_sprint_enter(profile["sprint_enter"])
+			_start(spec)
+			return _base_result(true, "", {"started": str(spec["kind"]), "cancelled": cancelled})
+		if not sprinting:
+			return _base_result(true, "not_sprinting")
+		var cancelled_stop: String = ""
+		if active != null and str((active as Dictionary)["spec"]["kind"]) == "sprint_enter":
+			cancelled_stop = _cancel_active()
+		if active != null and str((active as Dictionary)["spec"]["kind"]) == "sprint_exit":
+			return _base_result(
+				true, "already_exiting",
+				{"cancelled": cancelled_stop, "ready_in": _remaining_active()}
+			)
+		var spec_exit: Dictionary = _build_sprint_exit(profile["sprint_out_to_fire"])
+		_start(spec_exit)
+		return _base_result(
+			true, "",
+			{
+				"started": str(spec_exit["kind"]),
+				"cancelled": cancelled_stop,
+				"ready_in": float(spec_exit["duration"]),
+			}
+		)
+
+	func request_fire() -> Dictionary:
+		var reason: String = fire_block_reason()
+		if reason == "sprinting":
+			if active != null and str((active as Dictionary)["spec"]["kind"]) == "sprint_exit":
+				return _base_result(false, "sprint_out", {"ready_in": _remaining_active()})
+			var cancelled: String = ""
+			if active != null and str((active as Dictionary)["spec"]["kind"]) == "sprint_enter":
+				cancelled = _cancel_active()
+			var spec_exit: Dictionary = _build_sprint_exit(profile["sprint_out_to_fire"])
+			_start(spec_exit)
+			return _base_result(
+				false, "sprint_out",
+				{
+					"started": str(spec_exit["kind"]),
+					"cancelled": cancelled,
+					"ready_in": float(spec_exit["duration"]),
+				}
+			)
+		if reason != "":
+			return _base_result(false, reason)
+		var cancelled_fire: String = ""
+		if active != null:
+			var kind: String = str((active as Dictionary)["spec"]["kind"])
+			if kind == "ads_raise" or kind == "ads_lower":
+				cancelled_fire = _cancel_active()
+				aiming = false
+		ammo_in_mag -= 1
+		fire_cooldown = float(profile["fire_interval"])
+		var event: Dictionary = {"time": time, "name": "fire", "action": "fire"}
+		var started: String = ""
+		if str(profile["weapon_class"]) == "bolt_rifle":
+			var bolt_spec: Variant = _build_bolt_cycle(profile["bolt_cycle"])
+			_start(bolt_spec as Dictionary)
+			started = "bolt_cycle"
+		return _base_result(
+			true, "",
+			{"started": started, "cancelled": cancelled_fire, "events": [event]}
+		)
+
+	func request_reload(force: bool = false) -> Dictionary:
+		var reason: String = reload_block_reason(force)
+		if reason != "":
+			return _base_result(false, reason)
+		var cancelled: String = _cancel_active() if active != null else ""
+		aiming = false
+		var spec: Dictionary = _build_reload(
+			str(profile["reload_kind"]), profile["reload_duration"]
+		)
+		_start(spec)
+		return _base_result(true, "", {"started": str(spec["kind"]), "cancelled": cancelled})
+
+	func request_melee() -> Dictionary:
+		var reason: String = melee_block_reason()
+		if reason != "":
+			return _base_result(false, reason)
+		var was_sprinting: bool = sprinting
+		var cancelled: String = _cancel_active() if active != null else ""
+		if was_sprinting and cancelled == "":
+			cancelled = "sprint"
+		sprinting = false
+		aiming = false
+		var spec: Dictionary = _build_melee(
+			str(profile["melee_kind"]), profile["melee_duration"]
+		)
+		_start(spec)
+		return _base_result(true, "", {"started": str(spec["kind"]), "cancelled": cancelled})
+
+	func request_grenade() -> Dictionary:
+		var reason: String = grenade_block_reason()
+		if reason != "":
+			return _base_result(false, reason)
+		var cancelled: String = _cancel_active() if active != null else ""
+		aiming = false
+		var spec: Dictionary = _build_grenade_throw(profile["throw_duration"])
+		_start(spec)
+		return _base_result(true, "", {"started": str(spec["kind"]), "cancelled": cancelled})
+
+	func _emit_due(run: Dictionary, events: Array, force: bool = false) -> bool:
+		var emitted: bool = false
+		var elapsed: float = time - float(run["started_at"])
+		var spec: Dictionary = run["spec"] as Dictionary
+		var spec_events: Array = spec["events"] as Array
+		var index: int = int(run["event_index"])
+		while index < spec_events.size():
+			var event: Dictionary = spec_events[index] as Dictionary
+			if not force and float(event["offset"]) > elapsed + EPS:
+				break
+			events.append({
+				"time": float(run["started_at"]) + float(event["offset"]),
+				"name": str(event["name"]),
+				"action": str(spec["kind"]),
+			})
+			index += 1
+			emitted = true
+		run["event_index"] = index
+		return emitted
+
+	func _next_run_time(run: Dictionary) -> float:
+		var spec: Dictionary = run["spec"] as Dictionary
+		var next_time: float = float(run["started_at"]) + float(spec["duration"])
+		var events: Array = spec["events"] as Array
+		var index: int = int(run["event_index"])
+		if index < events.size():
+			var event: Dictionary = events[index] as Dictionary
+			next_time = minf(next_time, float(run["started_at"]) + float(event["offset"]))
+		return next_time
+
+	func _complete_active() -> void:
+		var act: Dictionary = active as Dictionary
+		var spec: Dictionary = act["spec"] as Dictionary
+		active = null
+		var kind: String = str(spec["kind"])
+		if kind == "reload":
+			_apply_reload()
+		elif kind == "sprint_exit":
+			sprinting = false
+		elif kind == "grenade_throw":
+			var fuse_seconds: float = float(profile["fuse_seconds"])
+			fuse = {
+				"spec": _build_grenade_fuse(fuse_seconds),
+				"started_at": time,
+				"event_index": 0,
+			}
+
+	func _apply_reload() -> void:
+		if str(profile["reload_kind"]) == "shotgun_shell":
+			if reserve_ammo > 0 and ammo_in_mag < int(profile["capacity"]):
+				ammo_in_mag += 1
+				reserve_ammo -= 1
+			return
+		var needed: int = int(profile["capacity"]) - ammo_in_mag
+		var transfer: int = mini(needed, reserve_ammo)
+		if transfer > 0:
+			ammo_in_mag += transfer
+			reserve_ammo -= transfer
+
+	func step(dt: Variant) -> Variant:
+		var delta_v: Variant = _finite_number(dt)
+		if _is_error(delta_v):
+			return delta_v
+		var delta: float = float(delta_v)
+		if delta < 0.0:
+			return _error("dt must be non-negative")
+		var events: Array = []
+		fire_cooldown = maxf(0.0, fire_cooldown - delta)
+		var target_time: float = time + delta
+		var guard: int = 0
+		while true:
+			guard += 1
+			if guard > 256:
+				return _error("weapon timeline step did not converge")
+			var next_time: float = target_time
+			if active != null:
+				next_time = minf(next_time, _next_run_time(active as Dictionary))
+			if fuse != null:
+				next_time = minf(next_time, _next_run_time(fuse as Dictionary))
+			if next_time > time + 1e-12:
+				time = next_time
+			var emitted: bool = false
+			if active != null:
+				if _emit_due(active as Dictionary, events, false):
+					emitted = true
+			if fuse != null:
+				if _emit_due(fuse as Dictionary, events, false):
+					emitted = true
+			var completed: bool = false
+			if active != null:
+				var act: Dictionary = active as Dictionary
+				var spec: Dictionary = act["spec"] as Dictionary
+				if time - float(act["started_at"]) >= float(spec["duration"]) - EPS:
+					_emit_due(act, events, true)
+					_complete_active()
+					completed = true
+			if fuse != null:
+				var fr: Dictionary = fuse as Dictionary
+				var fspec: Dictionary = fr["spec"] as Dictionary
+				if time - float(fr["started_at"]) >= float(fspec["duration"]) - EPS:
+					_emit_due(fr, events, true)
+					fuse = null
+					grenades_detonated += 1
+					completed = true
+			if time >= target_time - EPS:
+				if delta == 0.0 and not emitted and not completed:
+					if active != null:
+						_emit_due(active as Dictionary, events, false)
+					if fuse != null:
+						_emit_due(fuse as Dictionary, events, false)
+				time = target_time
+				break
+		var sorted_events: Array = []
+		for item in events:
+			var event: Dictionary = item as Dictionary
+			var insert_at: int = sorted_events.size()
+			while (
+				insert_at > 0
+				and float(event["time"]) < float((sorted_events[insert_at - 1] as Dictionary)["time"])
+			):
+				insert_at -= 1
+			sorted_events.insert(insert_at, event)
+		return sorted_events
+
+	static func _spec_to_dict(spec: Dictionary) -> Dictionary:
+		var events_out: Array = []
+		for item in (spec.get("events", []) as Array):
+			var event: Dictionary = item as Dictionary
+			events_out.append({
+				"offset": float(event.get("offset", event.get("t", 0.0))),
+				"name": str(event.get("name", event.get("event", ""))),
+			})
+		var interrupts: Array = []
+		for item in (spec.get("interruptible_by", []) as Array):
+			interrupts.append(str(item))
+		interrupts.sort()
+		return {
+			"kind": str(spec.get("kind", "")),
+			"duration": float(spec.get("duration", 0.0)),
+			"events": events_out,
+			"interruptible_by": interrupts,
+			"blocks_fire": bool(spec.get("blocks_fire", false)),
+		}
+
+	static func _run_to_dict(run: Variant) -> Variant:
+		if run == null:
+			return null
+		var r: Dictionary = run as Dictionary
+		return {
+			"spec": _spec_to_dict(r["spec"] as Dictionary),
+			"started_at": float(r.get("started_at", 0.0)),
+			"event_index": int(r.get("event_index", 0)),
+		}
+
+	static func _run_from_dict(raw: Variant) -> Variant:
+		if raw == null:
+			return null
+		var data: Dictionary = raw as Dictionary
+		var spec_raw: Dictionary = data.get("spec", {}) as Dictionary
+		return {
+			"spec": _spec_to_dict(spec_raw),
+			"started_at": float(data.get("started_at", 0.0)),
+			"event_index": int(data.get("event_index", 0)),
+		}
+
+	func snapshot() -> Dictionary:
+		return {
+			"schema": "janus-ww1-actions-state-v1",
+			"profile": profile.duplicate(true),
+			"time": time,
+			"aiming": aiming,
+			"crouched": crouched,
+			"sprinting": sprinting,
+			"ammo_in_mag": ammo_in_mag,
+			"reserve_ammo": reserve_ammo,
+			"fire_cooldown": fire_cooldown,
+			"grenades_detonated": grenades_detonated,
+			"active": _run_to_dict(active),
+			"fuse": _run_to_dict(fuse),
+		}
+
+	static func from_snapshot(data: Dictionary) -> Variant:
+		if str(data.get("schema", "")) != "janus-ww1-actions-state-v1":
+			return _error("unsupported weapon action snapshot schema")
+		var profile_raw: Variant = data.get("profile", null)
+		if typeof(profile_raw) != TYPE_DICTIONARY:
+			return _error("weapon action snapshot missing profile")
+		var profile_value: Dictionary = _validate_profile(profile_raw as Dictionary)
+		if profile_value.has("error"):
+			return profile_value
+		var created: Variant = create(
+			profile_value,
+			{
+				"ammo_in_mag": int(data.get("ammo_in_mag", 0)),
+				"reserve_ammo": int(data.get("reserve_ammo", 0)),
+				"crouched": bool(data.get("crouched", false)),
+			}
+		)
+		if _is_error(created):
+			return created
+		var state: ParityState = created as ParityState
+		state.time = float(data.get("time", 0.0))
+		state.aiming = bool(data.get("aiming", false))
+		state.sprinting = bool(data.get("sprinting", false))
+		state.fire_cooldown = float(data.get("fire_cooldown", 0.0))
+		state.grenades_detonated = int(data.get("grenades_detonated", 0))
+		state.active = _run_from_dict(data.get("active", null))
+		state.fuse = _run_from_dict(data.get("fuse", null))
+		return state

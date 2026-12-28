@@ -103,14 +103,15 @@ anything beyond this list without adding code and passing tests.
   standards and is not claimed as realistic; do not extend its procedural art
   pipeline or `mission.gd` world builders for the new era.
 
-## WW1 Pure Rules & Content Foundation (Implemented, Pure Python Only, 2026-12-27)
+## WW1 Pure Rules & Content Foundation (Implemented, Pure Python + GDScript Parity, 2026-12-27)
 
 - **Status:** additive, deterministic, stdlib-only WW1 rules/content/test
-  foundation is implemented and tested; the shipped WW2 prototype/runtime,
-  UI, assets, saves, networking, and existing `game/data/*.json` loaders are
-  unchanged. No WW1 GDScript runtime mirror, Godot scene, terrain/character/
-  weapon art, audio, UI or save-v3 migration is implemented yet, and Gate 1+
-  remain pending.
+  foundation is implemented and tested, with pure deterministic GDScript
+  parity mirrors and shared golden fixtures (see next section); the shipped
+  WW2 prototype/runtime, UI, assets, saves, networking, and existing
+  `game/data/*.json` loaders are unchanged. No WW1 Godot gameplay scene, UI,
+  terrain/character/weapon runtime integration, audio or save-v3 migration is
+  implemented yet, and Gate 1+ remain pending.
 - **Weapon action timelines (`game/src/core/ww1_actions.py`):** pure data-driven
   action specs/state machine for AA/ADS raise/lower, sprint enter/exit
   (`sprint-out-to-fire <= 0.45 s`), bolt cycle phases (`bolt_unlock`, `bolt_back`,
@@ -150,6 +151,52 @@ anything beyond this list without adding code and passing tests.
   `game/tests/integration/content/test_ww1_validation.py` cover timelines,
   interrupts, movement/stamina/traversal edge cases, full both-side mission
   timelines, snapshots and schema rejection cases.
+
+## WW1 GDScript Pure Rules Parity & Shared Fixtures (Implemented, 2026-12-27)
+
+- **Actions parity:** `game/src/rules/ww1_action_timeline.gd` keeps the
+  Feel Lab presentation timeline intact and adds `WW1ActionTimeline`'s
+  canonical parity layer (`parity_actions_for`, `parity_action_specs`,
+  `parity_build_*`, `parity_state_for`, `parity_state_from_snapshot`, inner
+  `ParityState`) mirroring Python `ww1_actions.py` for SMLE No.1 MkIII,
+  Gewehr 98 and all 10 roster profiles (ADS/sprint/bolt/reload/fire gating,
+  event order/timings, interrupts, grenade throw/fuse, snapshot round-trip);
+  Python profile timings still match `docs/design/ww1_standards.json`.
+- **Movement parity:** new `game/src/rules/ww1_movement_rules.gd`
+  (`WW1MovementRules` + inner `MovementState`) mirrors `ww1_movement.py`:
+  walk/crouch/sprint/ADS speeds, stamina drain/recovery/exhaustion cooldown,
+  sprint gates, aim/crouch recovery multipliers, 1.25x handling, traversal
+  rule/validation/plan/classification for vault/mantle/climb/ladder with
+  0.4 m capsule/0.35 m floor snap/46 deg angle, disabled jump, step and
+  snapshot/restore.
+- **Sector parity:** new `game/src/rules/ww1_sector_rules.gd`
+  (`WW1SectorRules` + inner `DeterministicRng`/`SectorState`) mirrors
+  `ww1_sector.py`: side-parameterized British/German player frame, sector/
+  mission parsing, phase clock, creeping barrage schedule/holds, wire
+  gaps/cutting, node/strongpoint capture, dugout charge/fuse, SplitMix64
+  seeded counterattack waves in the same RNG order, relief/victory/loss and
+  compact snapshot round-trip.
+- **Shared golden parity fixtures:** `game/tests/parity/ww1_actions_cases.json`,
+  `ww1_movement_cases.json`, `ww1_sector_cases.json` generated from the
+  Python reference by `tools/build_ww1_parity_fixtures.py` (`--check`
+  drift guard), covering profile/spec parity, multi-step seeded scenarios,
+  full side-symmetric `ww1_over_the_top` (assault) and `ww1_stand_to`
+  (defense) mission timelines for both player sides, snapshot round-trips,
+  and interrupt/empty/cooldown/exhaustion/structural-failure edge cases.
+  Python tests replay the same fixtures against the Python reference
+  (`game/tests/unit/core/test_ww1_parity_fixtures.py`); GDScript test
+  `tests/unit/ww1_python_parity_test.gd` reads the same JSON fixtures and
+  verifies the GDScript mirrors match reference values/events/states.
+- **Scope limits:** parity covers pure rules only (no WW1 Godot scene/UI/
+  animation/audio/runtime wiring or save-v3 migration); the Feel Lab visual
+  timeline constants remain its separate look-dev tuning and are preserved
+  for Feel Lab tests. Gate 1+ remain pending.
+- **Verification (2026-12-28):** `python tools/dev.py verify` PASS;
+  `python tools/dev.py test` 1101 passed (8 new parity fixture tests);
+  `python tools/dev.py coverage` PASS 97.46% branch (WW1 action/movement/
+  sector reference modules 100%); `python tools/dev.py godot-test` 481
+  passed / 0 failed / 59 files (476 existing + 5 new parity tests); Python
+  multiplayer harness PASS; player manual feel/visual QA and Gate 1+ pending.
 
 
 ## First-Person Rigged Viewmodel & Detailed PBR Weapon Overhaul (Implemented, 2026-12-27)
