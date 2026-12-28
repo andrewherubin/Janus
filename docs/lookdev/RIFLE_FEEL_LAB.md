@@ -1,0 +1,401 @@
+# Rifle Feel Lab - Gate 3 Foundation (SMLE No.1 MkIII + Gewehr 98)
+
+**Status:** Isolated Rifle Feel Lab foundation implemented and tested on branch
+`ww1/feel-lab` (based on `lookdev/integrated-bay` `d877017`), 2026-12-27.
+**Not Gate 3 sign-off, not merged/pushed.** It demonstrates heavy-simulation
+weapon handling, weapon-part motion, grip-pose FP arms, sight alignment, camera
+feel, event-driven FX/audio hooks, deterministic telemetry and Forward+ evidence
+renders for the two hero bolt rifles. It does **not** replace the animation
+stack with `AnimationTree`/`SkeletonModifier3D`, does **not** touch WW2
+`mission.gd`, runtime, UI, existing tests or `project.godot`, and does **not**
+port anything into a playable mission.
+
+**Related docs:** `docs/spikes/ANIMATION_FEEL.md`,
+`docs/design/WW1_QUALITY_STANDARDS.md`, `docs/design/ww1_standards.json`,
+`docs/design/WW1_VERTICAL_SLICE.md`, `docs/lookdev/WEAPONS_LAB.md`,
+`docs/lookdev/CHARACTERS_LAB.md`, `docs/lookdev/INTEGRATED_BAY.md`.
+
+---
+
+## 1. What is in the branch
+
+| Path | Role |
+|---|---|
+| `game/src/rules/ww1_action_timeline.gd` | Pure deterministic heavy-sim action timelines/events for SMLE No.1 MkIII and Gewehr 98 (`WW1ActionTimeline`). No nodes/scene/engine state. |
+| `lookdev/feel_lab/feel_lab.tscn`, `feel_lab.gd` | Isolated Forward+ scene + camera stack, overcast/test range, scripted shot preparation, headless telemetry runner and PNG capture/reporting. |
+| `lookdev/feel_lab/feel_rig.gd` | First-person rig: runtime GLB/texture load, weapon part nodes, G98 clip prop, muzzle flash/smoke/casing FX, FP arms with oriented grip IK, weapon pose blending, visual recoil/sway/bob, part-rest/IK/effect telemetry. |
+| `lookdev/feel_lab/telemetry/` | Committed deterministic headless telemetry fixtures: `smle_no1_mk3_sequence.json`, `gewehr_98_sequence.json`, `summary.json`. |
+| `tests/unit/ww1_action_timeline_test.gd` | 11 headless GDScript unit tests: standards parity, ADS/sprint gates, fire gating/bolt cycle/casing order, SMLE/G98 reload timelines, interrupt windows, input buffer success/expiry, sprint-out-to-fire latency, quick actions, determinism/API. |
+| `tests/unit/ww1_feel_lab_fixture_test.gd` | 2 headless tests validating the committed telemetry fixtures against `ww1_standards.json` and timeline constants. |
+| `docs/lookdev/RIFLE_FEEL_LAB.md` | This report. |
+
+No new runtime dependencies, assets, audio files, paid/cloud services, or
+changes to `project.godot` were added. The lab scene runs inside the repository
+Godot project: `godot --path . res://lookdev/feel_lab/feel_lab.tscn -- ...`.
+No `.import`, `.uid` or `.godot` artifacts are committed.
+
+---
+
+## 2. Pure action timeline rules (`WW1ActionTimeline`)
+
+Canonical timings are constants in
+`game/src/rules/ww1_action_timeline.gd` inside the ranges in
+`docs/design/ww1_standards.json` (the unit and fixture tests parse that JSON
+and assert range parity and exact constant matching):
+
+| Rule | Value | Standards range / limit |
+|---|---:|---|
+| ADS raise | 0.36 s | 0.30-0.42 s |
+| ADS lower | 0.29 s | 0.24-0.34 s |
+| Sprint enter | 0.22 s | <= 0.25 s |
+| Sprint-out to fireable | 0.36 s raise (0.40 s to shot incl. 0.04 s trigger/shot offset) | <= 0.45 s |
+| Bolt cycle | 0.72 s (`unlock` 0.15, `pull_back` 0.21, `push_forward` 0.19, `lock` 0.17) | 0.60-0.85 s |
+| Bolt visual travel | lift +62 deg about local Z, translate +0.085 m along root +Z (rest contract from `WEAPONS_LAB.md`) | asset contract |
+| Shot timing | fire state 0.10 s; `shot_fired` at 0.04 s after trigger pull | - |
+| SMLE detachable-magazine reload | 2.45 s (8 phases: `bolt_open` 0.28, `mag_release` 0.16, `mag_drop` 0.30, `mag_fetch` 0.38, `mag_insert` 0.46, `mag_seat` 0.16, `bolt_close` 0.36, `ready` 0.35) | 2.0-2.6 s |
+| Gewehr 98 stripper-clip reload | 2.62 s (7 phases: `bolt_open` 0.36, `clip_guide` 0.34, `clip_insert` 0.38, `round_push` 0.44, `clip_eject` 0.28, `bolt_close` 0.44, `ready` 0.38) | 2.4-3.0 s |
+| Reload interrupt window | SMLE 0.22 s, G98 0.26 s from reload start (early `bolt_open` only) | lab policy |
+| Input buffer | 0.18 s | lab policy |
+| Bayonet (optional) | 0.45 s, hit window 0.15-0.22 s, lunge 0.32 m | `ANIMATION_FEEL.md` |
+| Grenade (optional) | 0.95 s, release at 0.62 s | `ANIMATION_FEEL.md` |
+| Heavy-sim movement metadata | walk 2.4, crouch 1.4, sprint 4.2 m/s; sprint while aiming/crouched false; handling multiplier 1.25 | `ww1_standards.json` movement |
+| Camera | hip FOV 74, ADS FOV 48, 0.20 m eye relief, sprint FOV +4 deg | `WEAPONS_LAB.md` / feel targets |
+
+### API
+
+- `static timeline_for(weapon_id) -> Dictionary`: schema, capacity, reload type,
+  FOV/eye relief, phase tables with `t0/t1`, event lists with time/fx/audio/data.
+- `WW1ActionTimeline.new(weapon_id, initial_rounds = -1)`: stateful timeline.
+- Direct commands returning `{accepted, reason[, buffered]}`:
+  `request_ads(bool)`, `request_sprint(bool)`, `request_fire()`,
+  `request_bolt_cycle()`, `request_reload()`, `request_cancel()`,
+  `request_bayonet()`, `request_grenade()`, `set_crouched(bool)`.
+- `step(delta, input = {}) -> Dictionary`: advances deterministically and returns
+  the current state snapshot; `input` may carry `ads`, `sprint`, `fire`,
+  `reload`, `bolt_cycle`, `cancel`, `bayonet`, `grenade`, `crouched` for
+  integration/tests.
+- `current_state() -> Dictionary`: state, timings, `aim_blend`, `sprint_blend`,
+  FOV, `bolt_ready`, `rounds`, `bolt_phase/lift/travel`, `reload_phase`,
+  `mag_drop_m`, `reload_pose`, `clip_visible/stage/progress/rounds_pushed`,
+  `trigger_pull`, buffer/pending fire, `can_fire`, `bayonet_hit_window`, etc.
+- `events()`, `drain_events()`, `clear_events()`: events carry
+  `{t, event, state, weapon, fx, audio, data}`.
+
+### State machine and cancel rules
+
+- Ready states `hip`/`ads`; transitions `ads_raise` (0.36 s) and `ads_lower`
+  (0.29 s); sprint `sprint_enter` (0.22 s) -> `sprint` -> `sprint_out` (0.36 s);
+  `fire` (0.10 s); `bolt_cycle` (0.72 s); `reload`; optional `bayonet`/`grenade`.
+- Fire is gated on ready state + `bolt_ready` + rounds > 0. `shot_fired`
+  decrements rounds and sets `bolt_ready = false`; the next shot is accepted
+  only after `bolt_lock` (or reload completion).
+- Sprint is denied while aiming or crouched (`sprint_denied` event with reason).
+  Pressing ADS while sprinting starts `sprint_out`, then `ads_raise`.
+  Pressing fire while sprinting/sprint-out queues `sprint_out` -> fire; the
+  measured press-to-shot is 0.40 s (+ frame granularity), inside the 0.45 s cap.
+- ADS and fire requests during actions use a 0.18 s input buffer; expiry emits
+  `buffer_expired` and never fires. Sprint-out fire is a pending queue that
+  fires at `sprint_out_ready`.
+- Reload can be cancelled (`request_cancel`) or interrupted by sprint only inside
+  the early interrupt window; cancellation emits `reload_cancelled`, restores
+  pre-reload `bolt_ready`, leaves rounds unchanged and returns to `hip`. After
+  the window, cancel/sprint are denied (`reload_committed`).
+- Reload from ADS lowers first (`ads_lower`), then reloads; holding ADS through
+  a finished action re-raises afterwards.
+- Levels: `bolt_ready == false` after a shot until a bolt cycle or reload.
+
+### Event / FX / audio hooks
+
+Every event has an `fx` cue list (muzzle flash/smoke/recoil kick, bolt lift/back,
+casing eject, mag release/drop/insert, clip guide/insert/round push/eject,
+reload pose/ready, denials, buffer expiry, bayonet/grenade) and an `audio` cue
+name. In this branch they are **hooks only**: the lab logs `{t, cue, event,
+weapon}` into telemetry and drives procedural FX meshes; no audio files are
+loaded or synthesized (the audio stream is not merged on this branch).
+
+---
+
+## 3. Feel Lab scene and camera stack
+
+Scene tree (all runtime-built by `lookdev/feel_lab/feel_lab.gd`):
+
+```
+RifleFeelLab (Node3D)
+  WorldEnvironment (committed overcast HDRI sky, ACES, glow, depth fog)
+  Sun / SkyFill / Rim (DirectionalLight3D; sun 2048 2-split 40 m shadows)
+  LabRange (mud ground with procedural albedo variation + committed CC0
+            trench-kit GLBs bound with ORMMaterial3D via manifest:
+            2 duckboards, 2 ammo crates, low sandbag clusters, side parapets,
+            far trench line; 3 bullseye target boards at 12/19/24 m)
+  CameraPivot (eye height 1.60 m -> 1.15 m crouch over 0.18 s; yaw/pitch)
+    RecoilPivot (CombatBallistics.recoil_impulse/recover_recoil, additive;
+                 snaps to zero after recovery)
+      FeelPivot (ViewMotionRules stride/strafe/accel/turn/crouch/idle +
+                 landing dip & pitch)
+        FPCamera (FOV from timeline: 74 hip, 48 ADS, +4 sprint; near 0.02 m)
+          Viewmodel_SMLE / Viewmodel_G98 (one active)
+            FeelRig weapon_root (GLB LOD0 + external PNG textures)
+              Body/Bolt/Trigger/Magazine/RearSight/FrontSight (Sling hidden)
+              Rocker/Pivot part animation, FX mesh root, G98 clip prop
+            British/German FP arms GLB (53 bones, grip_poses.json)
+            Casing pool (camera-local deterministic ballistic particles)
+```
+
+- **Weapon/arms loading:** LOD0 SMLE/G98 GLB and British/German
+  `*_rifleman_fp_arms.glb` are loaded with `GLTFDocument`/`GLTFState`
+  (matching the look-dev probes); weapon external albedo/normal/ORM PNGs
+  resolve from the asset texture folders. Grip presets come from
+  `game/assets/ww1/characters/grip_poses.json`: the rig applies
+  `rifle_right_grip` to the right hand and `rifle_left_support` to the left
+  hand separately (the combined `fp_rifle_grip` preset in the current JSON
+  leaves all left-hand bones neutral, so applying it alone would leave the
+  support hand flat).
+- **Arm IK:** the existing lab `soldier_poser.gd` analytic two-bone IK and
+  oriented hand frames are reused per frame against weapon-local grip contact
+  frames (same offsets as `integrated_bay_lab.gd`). The arms root gets a small
+  ADS reach correction (origin + `(0.015, 0.02, 0.07) * aim`) so both wrists
+  remain at 0.00 m error for the SMLE rear-sight eye relief; measured peak IK
+  error across all scripted sequences is 0 m (SMLE) / 1e-6 m (G98).
+- **Pose blend:** hip pose matches `WEAPONS_LAB.md` (right grip at camera
+  `(0.152, -0.132, -0.242)`, rotation `(2, 8.5, -8.5)`, FOV 74), ADS pose is
+  constructed directly from `sight_rear` so the rear socket sits at camera
+  `(0, 0, -0.20)` and `sight_front` lies on the camera forward axis (FOV 48).
+  Sprint pose is a lowered/canted carry across the lower right; SMLE reload
+  cants the rifle to expose the magazine well; G98 reload cants/tilts the top
+  toward the camera to expose the clip guide. Bayonet/grenade actions dip or
+  thrust the weapon.
+- **Part animation from snapshot:** `Bolt` rotation/translation drives from
+  `bolt_lift_deg`/`bolt_travel_m`; `Trigger` rotates about local X;
+  SMLE `Magazine` translates down by `mag_drop_m` (0.14 m peak); the G98
+  procedural clip prop (steel strip + 5 brass cylinders) descends from above
+  during `clip_guide`/`clip_insert`, rounds push down one-by-one during
+  `round_push`, and the empty clip lifts away during `clip_eject`.
+- **Camera/weapon feel:** `ViewMotionRules` drives `FeelPivot` from actual
+  per-frame movement samples (`phase` also drives weapon bob with a phase
+  offset); ADS scales bob/sway/breathing to ~0.1x. Look-delta weapon sway uses
+  damped angular springs (max 1.8 deg yaw / 1.2 deg pitch hip, 0.12x ADS).
+  Recoil: camera uses `CombatBallistics.recoil_impulse` (1.65 deg vertical,
+  0.65 horizontal, 0.72/0.80 ADS scale, 9.0/s recovery) on `RecoilPivot`; the
+  weapon adds additive visual kick springs (pitch/yaw/roll + 0.85 m/s back
+  spring) on `ViewmodelRoot`; all springs snap to exact zero. Landing uses
+  `MovementRules.landing_dip_impulse` / `recover_landing_dip` on `FeelPivot` and
+  a scaled weapon dip spring. Aim (`CameraPivot` yaw/pitch) is never modified
+  by feel/FOV/bob/recoil; only `RecoilPivot`/`FeelPivot`/`ViewmodelRoot` move.
+- **FX:** on `shot_fired` an emissive untextured muzzle flash mesh + shadowless
+  `OmniLight3D` and expanding/fading smoke sphere fire at the muzzle; on
+  `casing_eject` a brass cylinder casing spawns from the `ejection` socket with
+  deterministic ballistic motion and spin (0.9 s lifetime, 6-slot pool). All
+  are hidden/reset at rest; no materials are created per-frame except initial
+  setup (smoke alpha update only).
+
+---
+
+## 4. Running the lab
+
+Import resources once in the worktree (required for project global classes
+and the HDRI sky; generated `.import`/`.uid`/`.godot` are ignored):
+
+```powershell
+& "C:\Users\Andrew\Documents\Godot_v4.8-stable_win64_console.exe" --headless --path . --import
+```
+
+Headless deterministic telemetry (writes/regenerates fixtures and runs 72
+checks per weapon):
+
+```powershell
+& "C:\Users\Andrew\Documents\Godot_v4.8-stable_win64_console.exe" --headless --path . `
+  res://lookdev/feel_lab/feel_lab.tscn -- `
+  --telemetry-out=res://lookdev/feel_lab/telemetry
+# optional CPU timing report (not committed):
+#   --perf-json=C:\...\feel_perf.json
+```
+
+Forward+ evidence renders (outside the repo; both resolutions, both weapons,
+12 states each = 48 PNGs + per-resolution JSON reports):
+
+```powershell
+& "C:\Users\Andrew\Documents\Godot_v4.8-stable_win64_console.exe" --path . `
+  res://lookdev/feel_lab/feel_lab.tscn -- `
+  --shots=C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\feel_lab\1920x1080 `
+  --width=1920 --height=1080
+& "C:\Users\Andrew\Documents\Godot_v4.8-stable_win64_console.exe" --path . `
+  res://lookdev/feel_lab/feel_lab.tscn -- `
+  --shots=C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\feel_lab\1600x900 `
+  --width=1600 --height=900
+```
+
+Interactive mode (no args): window opens; LMB fire (click once to capture mouse),
+RMB ADS, `E` toggle ADS, `F` fire, `B` bolt cycle, `R` reload, `Q`/`X` sprint
+on/off, `Z` toggle crouch, `C` cancel, `V` bayonet, `G` grenade, `L` landing
+impulse, `1`/`2` switch SMLE/G98, `Esc` quit. A single shot can be rendered
+with `--shot=<png> --weapon=smle_no1_mk3 --state=ads --width=1600 --height=900`.
+
+Headless tests:
+
+```powershell
+& "C:\Users\Andrew\Documents\Godot_v4.8-stable_win64_console.exe" --headless --path . `
+  --script res://tests/run_tests.gd -- --filter ww1_
+# full suite: python tools/dev.py godot-test --godot <Godot 4.8 console exe>
+```
+
+---
+
+## 5. Telemetry, tests and measured results
+
+### Unit tests
+
+- `tests/unit/ww1_action_timeline_test.gd`: **11/11 PASS** (targeted run
+  `--filter ww1_action_timeline`, plus full `--filter ww1_` run with fixture
+  tests: **13/13 PASS / 0 failed**).
+- Covers: standards JSON range/exact parity; ADS raise/lower timings, FOV 74/48,
+  sprint-while-aiming/crouched denials; fire gating, trigger->shot delay,
+  decrement, `needs_bolt_cycle`, bolt event ordering (`bolt_cycle_start`,
+  `bolt_unlock`, `bolt_back`, `casing_eject` at same time, `bolt_forward`,
+  `bolt_lock`), bolt lift/travel/return; SMLE 8-phase reload events/mag drop;
+  G98 7-phase reload with 5 `round_push` events/clip visibility; reload cancel
+  and committed denial; sprint interrupt; input buffer success and expiry on
+  ADS/bolt/reload tails; sprint-out-to-fire 0.40 s + event order; bayonet hit
+  window and grenade release; deterministic replay and coarse/fine cadence
+  convergence; events defensive copy/drain.
+- `tests/unit/ww1_feel_lab_fixture_test.gd`: **2/2 PASS** — validates committed
+  fixtures, 0 failed checks, standards parity, event ordering, alignment,
+  sightline clear, zero drift, SMLE mag drop 0.14 m, G98 clip 5 rounds pushed.
+- Verification run: `python tools/dev.py verify` PASS; `python tools/dev.py test`
+  649 passed; `python tools/dev.py godot-test` 476 passed / 0 failed / 58 files
+  (includes the 13 new `ww1_*` tests and all existing WW2 tests). No WW2
+  `mission.gd`, runtime, UI, existing tests or `project.godot` were modified.
+
+### Committed telemetry fixtures
+
+`lookdev/feel_lab/telemetry/` is generated by the headless scene at fixed
+`1/60 s`; two consecutive runs produced byte-identical JSON (verified by
+SHA-256). Each weapon fixture has **72 checks, 0 failed, `passed: true`**.
+
+| Measurement (rule / observed at 1/60 s) | SMLE | Gewehr 98 | Standard |
+|---|---:|---:|---|
+| ADS raise (rule / observed) | 0.36 / 0.3667 s | 0.36 / 0.3667 s | 0.30-0.42 s |
+| ADS lower (observed; rule 0.29) | 0.30 s | 0.30 s | 0.24-0.34 s |
+| Shot delay after trigger | 0.04 s | 0.04 s | event offset |
+| Bolt cycle (rule / observed) | 0.72 / 0.7333 s | 0.72 / 0.7333 s | 0.60-0.85 s |
+| Bolt phases unlock/pull/push/lock | 0.15/0.21/0.19/0.17 s | same | event order checked |
+| Reload (rule / observed) | 2.45 / 2.4667 s | 2.62 / 2.6333 s | 2.0-2.6 / 2.4-3.0 s |
+| Sprint enter (rule / observed) | 0.22 / 0.2333 s | 0.22 / 0.2333 s | <= 0.25 s |
+| Sprint-out to fire shot (rule / observed) | 0.40 / 0.4167 s | 0.40 / 0.4167 s | <= 0.45 s |
+| ADS base alignment error / live breathing error | 0.0 / 0.000108 m | 0.0 / 0.000108 m | clamped to sights |
+| ADS eye relief / sight separation | 0.200 / 0.545 m | 0.200 / 0.6616 m | 0.20 m / forward |
+| ADS sightline ray (0 hits, tris tested) | clear, 0 hits, 24,768 | clear, 0 hits, 28,136 | no obstruction |
+| Hand IK wrist errors / peak over sequences | 0.0 / 0.0 m | 0.0 / 1e-6 m | attached |
+| Weapon part rest error | 0.0 | 0.0 | return to rest |
+| Crouch eye height / stand restore | 1.15 / 1.60 m | 1.15 / 1.60 m | heavy-sim crouch |
+| Landing dip peak (9 m/s, 2 frames) | -0.0235 m | -0.0235 m | recovers to 0 |
+| Zero drift (camera pivot, recoil, FeelPivot, viewmodel, pose, FOV) | all 0 / 74 deg | all 0 / 74 deg | zero drift |
+
+Headless CPU timing (`--perf-json`, 300 frames, SMLE hip idle active, single
+rig, timeline + ViewMotionRules + analytic arm IK + part/FX updates, no
+rendering): **avg 0.368 ms, p50 0.386 ms, p95 0.441 ms, p99 0.459 ms, max
+0.491 ms**. This is a single-rig prototype measurement, **not** a production
+multi-actor/gate performance sign-off (see gaps).
+
+### Forward+ renders (outside repo)
+
+Root: `C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\feel_lab\`
+
+- `1920x1080\<weapon>_<state>.png` and `feel_lab_shots_1920x1080.json`
+- `1600x900\<weapon>_<state>.png` and `feel_lab_shots_1600x900.json`
+- `sheets\contact_sheet_1920x1080.png` (24-tile inspection sheet; temporary)
+
+Weapons: `smle_no1_mk3`, `gewehr_98`. States (12 per weapon):
+`hip_idle`, `ads`, `fire_kick`, `bolt_unlock`, `bolt_back`,
+`bolt_forward_lock`, `reload_out`, `reload_in`, `sprint_lowered`,
+`sprint_out_raise`, `crouch`, `landing`.
+
+Programmatic verification (run on both resolutions, all 24 PNGs each):
+`ok=true`, `errors=[]`, 24 PNGs per resolution, exact dimensions, byte sizes
+1,147,466-1,600,496 (1920x1080) and 850,387-1,165,954 (1600x900), mean luma
+0.5867-0.6144, std 0.211-0.2714, foreground fraction 0.7924-0.965, ADS
+sightline clear for both rifles (`hits=0`, 24,768 / 28,136 triangles tested).
+Renders were viewed/cropped during iteration: SMLE and G98 hip/ADS sight
+pictures show the front blade centered in the rear notch on the target;
+hip-fire shows a visible muzzle flash; `bolt_unlock` shows the lifted bolt
+handle, `bolt_back` shows the retracted bolt with the ejected brass casing;
+SMLE reload frames show the magazine dropped/inserting and G98 frames show the
+5-round clip seated/ejecting; sprint carry lowers the rifle across the frame;
+crouch and landing lower the view; arms stay on the grips.
+
+---
+
+## 6. What works vs honest gaps / blockers
+
+### Works in this slice
+
+- Pure-rules heavy-simulation timelines for SMLE and G98 with standards parity,
+  deterministic event order, interrupt/cancel and input-buffer rules.
+- Isolated Forward+ scene loading the real SMLE/G98 LOD0 GLBs + textures and
+  British/German FP arms + `grip_poses.json`, with both hand presets applied
+  and oriented two-bone IK keeping wrists on the weapon across hip, ADS,
+  sprint, reload, crouch and landing poses.
+- Actual weapon-part node animation: bolt lift/translate, trigger pull, SMLE
+  magazine drop/insert, G98 approximate stripper clip, sling hidden in FP.
+- ADS sight alignment via sockets (`sight_rear`/`sight_front`, 0.20 m eye
+  relief, 48 deg FOV) verified numerically and by ray-through geometry check.
+- Camera stack (`CameraPivot -> RecoilPivot -> FeelPivot -> Camera`) with
+  reused `ViewMotionRules`, `MovementRules` landing dip, `CombatBallistics`
+  recoil, additive visual weapon kick/sway/bob, sprint FOV, crouch eye height
+  and zero drift after settling.
+- Event-driven FX hooks: deterministic muzzle flash/light/smoke, casing
+  ejection ballistic particle, full structured event/audio-cue log; telemetry
+  fixtures + tests + Forward+ evidence renders at both resolutions.
+
+### Gaps / remaining work before Gate 3 can be signed off
+
+1. **No authored animation clips / `AnimationTree` / `SkeletonModifier3D`.**
+   Weapon poses are blended transforms driven procedurally from the timeline;
+   arms use per-frame GDScript analytic IK via `soldier_poser.gd` (a lab
+   workaround, same approach as the integrated bay). There is no authored
+   `rifle_idle/shoulder/ads/fire/bolt_cycle/sprint/reload` clip set, no
+   `AnimationTree` state machine/blend spaces/filter/additive layers, no
+   `TwoBoneIK3D`/`AimModifier3D`, no event tracks in `.tres`/`.glb` clips, and
+   no headless test of those resources. Migration to authored clips and
+   `AnimationTree` remains the main Gate 3 blocker.
+2. **Hands do not operate the weapon.** Both hands stay on the grip presets
+   (`rifle_right_grip`/`rifle_left_support`) throughout; they do not leave the
+   grip to work the bolt knob, drop/insert the SMLE magazine, hold/push the G98
+   clip, or pull the trigger with an index-finger solve. Finger curling is a
+   static preset, not per-weapon digit IK or authored hand clips. The current
+   `fp_rifle_grip` preset also leaves left-hand bones neutral (handled in-lab
+   by applying left/right presets separately; upstream preset should be fixed
+   or replaced by authored poses).
+3. **FP arms art limitations.** The open-cut FP sleeve ends and oversized
+   forearm/sleeve silhouette remain visible in some canted poses (notably the
+   G98 reload tilt and hip/ADS lower-left sleeve); the arms art still needs the
+   character artist's pending hand/arm rework (dedicated FP hand atlas, closed
+   sleeves, refined fingers) and possibly per-pose shoulder offsets. The
+   lab applies a small ADS arms-root reach correction; this is a workaround,
+   not an authored stock-to-shoulder pose.
+4. **Approximate reload/bolt visuals.** SMLE magazine is the existing
+   `Magazine` node translated 0.14 m straight down/up (no separate dropped
+   magazine prop or hand); G98 stripper clip is a simple procedural strip+5
+   cylinder prop placed at the receiver clip guide, rounds slide down/hide on
+   push and the clip ejects empty; no spent-case clip/round push hand motion.
+   Bolt/trigger motion uses the GLB node pivots and measured 62 deg/0.085 m
+   contract; no extractor/clip details, no charging-hand dexterity.
+5. **FX/audio placeholders only.** Flash/smoke are untextured primitive meshes
+   + an omni light, casings are simple brass cylinders; no muzzle smoke
+   sprites/particle pools/decals, no light flicker/post flash, and **no audio
+   playback** — events expose audio cue names in telemetry only because the
+   CC0 audio stream is not merged on this branch. No synthesized audio was
+   added. Audio integration/listening QA remains pending.
+6. **No Mills pickup/hold.** The optional minimal Mills No.5 hold/pickup was
+   not built; only SMLE and Gewehr 98 are driven in the lab.
+7. **No third-person rig/enemy/traversal.** This is a first-person isolated
+   lab; no enemy rifleman actor, no AnimationTree shared third-person body,
+   no trench vault/ladder, no stamina simulation (movement speeds/sprint gates
+   are metadata/rules only), no weapon collision/cover raycast, no
+   reduced-motion accessibility path, no inspect/draw/holster.
+8. **Perf scope.** The 0.368 ms single-rig headless update timing covers the
+   procedural prototype, not 10-15 full-rate `AnimationTree` actors, GPU frame
+   cost in mission, or the full Gate 3 `<= 1 ms` animation+IK budget across
+   actors. Range backdrop is a compact overcast test range with CC0 trench-kit
+   props, not a mission scene or Gate 1 blind-review environment. Headless
+   tests cannot prove visual realism or audio directionality; manual 1080p
+   review and listening QA remain required.

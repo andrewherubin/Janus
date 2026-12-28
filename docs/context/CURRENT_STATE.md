@@ -79,6 +79,26 @@ anything beyond this list without adding code and passing tests.
   blind review/sign-off, the Look-Dev Lab gate decision and Gates 1-5
   implementation remain pending; no WW1 gameplay/map/UI/audio replacement is
   implemented yet.
+- **Gate 3 Rifle Feel Lab foundation (isolated branch `ww1/feel-lab`, not
+  merged, not Gate 3 sign-off):** `docs/lookdev/RIFLE_FEEL_LAB.md` -
+  `game/src/rules/ww1_action_timeline.gd` pure deterministic heavy-sim
+  timelines/events for SMLE No.1 MkIII and Gewehr 98 (ADS raise/lower 0.36/0.29 s,
+  sprint gates, sprint-out-to-fire 0.40 s, 0.72 s bolt cycle, SMLE 2.45 s
+  detachable-magazine reload, G98 2.62 s stripper-clip reload, interrupt
+  windows, 0.18 s input buffer, bayonet/grenade timings, FX/audio hook cues),
+  plus `lookdev/feel_lab/` isolated Forward+ scene/rig with runtime GLB+texture
+  load, grip-pose FP arms IK, weapon part animation (bolt/trigger/mag/clip),
+  ADS sight socket alignment and sightline check, camera feel stack
+  (`CameraPivot -> RecoilPivot -> FeelPivot -> Camera`, `ViewMotionRules`,
+  `CombatBallistics`, landing/crouch), procedural flash/smoke/casing FX,
+  deterministic telemetry fixtures (`lookdev/feel_lab/telemetry/`, 72 checks
+  per weapon passing byte-identically) and outside-repo 1600x900/1920x1080
+  renders for 12 states x 2 weapons. Tests:
+  `tests/unit/ww1_action_timeline_test.gd` (11),
+  `tests/unit/ww1_feel_lab_fixture_test.gd` (2). Remaining Gate 3 blockers:
+  authored clips/`AnimationTree`/`SkeletonModifier3D` migration, hands that
+  actually operate bolt/mag/clip and pending FP arms hand rework, audio playback
+  integration, third-person/actor scope and perf gate.
 - **Known gap:** current shipped WW2 prototype does not meet the new WW1
   standards and is not claimed as realistic; do not extend its procedural art
   pipeline or `mission.gd` world builders for the new era.
