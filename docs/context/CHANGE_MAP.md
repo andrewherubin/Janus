@@ -195,6 +195,13 @@ changing it. Status must match `docs/context/CURRENT_STATE.md`.
 | Deterministic structural perf budget validator (terrain metrics/bins/2K textures, shader <=8 fetches/no fbm/opaque, no transparent ground overlays, kit/character/weapon GLB LOD tri/material/texture/part/socket budgets, integrated-bay shared material/instancing checks, station list + baseline budgets) wired into `dev.py verify`; standards keys (world palette <=50, lookdev mesh max 5/overlay 0, kit material slots <=3) | `tools/ww1_perf/validate_perf_budgets.py`, `tools/dev.py`, `tools/validate_standards.py`, `tools/ww1_art/validate_trench_kit.py`, `docs/design/ww1_standards.json`, `docs/design/WW1_PERF_GATE.md` | `game/tests/unit/tools/test_ww1_perf_budgets.py`, `game/tests/unit/tools/test_next_era_standards.py`, `python tools/dev.py verify` |
 | Context/architecture/commands docs for perf gate | `docs/design/WW1_PERF_GATE.md`, `docs/ARCHITECTURE.md`, `docs/context/COMMANDS.md`, `docs/design/WW1_QUALITY_STANDARDS.md`, `docs/context/CURRENT_STATE.md` | `tools/validate_standards.py`, docs tooling tests |
 
+## Selective Rendering & Performance Spike (2026-12-28, spike branch only)
+
+| Feature | Source | Primary tests |
+|---------|--------|---------------|
+| Trench runtime selective-rendering/performance spike: 7-station Forward+ 1080p baseline + inventory, render-only ablations (shadows/strip/kit/post/render scale/FX), CPU subsystem/IK breakdown, 12->60 ambient actor scaling + tiered/visibility/LOD/impostor prototypes, kit spatial chunk prototype, pooled FX/tracer/puff/light + projectile microbenches, UI world-plate capture cost, runtime occluder test; no production runtime/project changes committed | `docs/spikes/SELECTIVE_RENDERING_PERF.md`, `docs/spikes/data/selective_rendering_perf_results.json`, `docs/spikes/README.md`, `lookdev/perf_spike/trench_selective_perf_probe.gd` | local GTX 1070 Ti probe runs |
+| Optional selective-perf bench runner (one process per mode, merged JSON/summary, high-priority child, graceful headless/no-GPU skip) + helper tests | `tools/perf_spike/run_selective_perf.py` | `game/tests/unit/tools/test_selective_perf_spike.py` |
+
 ## Map Liveliness, Authored Clusters & Ambient Visual Life (2026-12-27)
 
 | Feature | Source | Primary tests |

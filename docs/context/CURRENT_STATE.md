@@ -1200,6 +1200,40 @@ anything beyond this list without adding code and passing tests.
   accepted for progression, but external Gate 1 blind/manual review and
   gates 2-5 are not passed (Gate 1 not fully signed off).
 
+## Selective Rendering & Performance Spike (Evidence Only, 2026-12-28, Spike Branch)
+
+- **Spike report + measured JSON:** `docs/spikes/SELECTIVE_RENDERING_PERF.md`,
+  `docs/spikes/data/selective_rendering_perf_results.json`; probe
+  `lookdev/perf_spike/trench_selective_perf_probe.gd`; optional local runner
+  `tools/perf_spike/run_selective_perf.py` + helper tests
+  (`game/tests/unit/tools/test_selective_perf_spike.py`); indexed in
+  `docs/spikes/README.md`. **No production runtime, standards or project
+  settings changed on the spike branch.**
+- **Measured baseline (GTX 1070 Ti, Forward+ 1920x1080 High, shared machine
+  with concurrent GPU processes -> live/CPU inflated vs clean main ambient
+  bench ~13.8 ms):** 7 fixed stations live avg 14.87-22.06 ms / p95
+  16.92-28.96 / p99 18.05-31.79; **render-only GPU 6.16-8.66 ms**; draw calls
+  286-396; primitives 1.60M-2.13M; active nodes 1,071-1,390; video ~887 MB /
+  texture ~731 MB; no physics bodies. CPU `advance()` 10.4-15.8 ms dominated by
+  uncached ladder landing/slope math in `_update_interaction` (~5.4 ms under
+  contention), 8-actor enemy IK overlay (~3.4 ms), per-frame HUD refresh
+  (~1.5 ms), ambient 12-actor update (~0.9 ms).
+- **Prototype findings/evidence:** High shadow project default still
+  4096/filter 3 -> aligning to standard 2048/filter 2 saves 1.1-2.0 ms GPU; sun
+  shadows off saves 2.3-4.8 ms; single un-chunked 109k-tri corridor strip costs
+  2.4-3.5 ms in trench views (needs offline chunking); 40 whole-map kit
+  MultiMeshes = 52% NML draws / 62% primitives; spatial chunk prototype cuts
+  primitives 43-53% and 0.3-0.8 ms; 128 per-slot-material puffs add 135 draws
+  (shared/MultiMesh -> 1-2 draws) and 8 Omni muzzle lights cost ~0.87 ms (cap
+  <=2); tracers/128 pooled visuals ~1 draw / pure-array 256-bullet sim 0.016
+  ms; 12->60 ambient actors adds ~3.7 ms CPU production vs ~1.3 ms tiered
+  prototype and ~0.2 ms GPU; 60 MultiMesh impostors ~1 draw / 0.025 ms;
+  runtime BoxOccluder culls 14-20% draws with project setting enabled (needs
+  authored occluders + tight chunk AABBs); 9 UI world plates capture 2.2 s once
+  / 542 ms peak hitch / 75.7 MB retained texture, 0 nodes retained, 0.58 ms
+  idle. Recommendations/budgets/risks and implementation work split are in the
+  report; manual clean-machine re-baseline, visual QA and gates remain pending.
+
 ## First-Person Rigged Viewmodel & Detailed PBR Weapon Overhaul (Implemented, 2026-12-27)
 
 - **Rigged character-derived first-person arms:** new `game/src/ui/viewmodel_rig.gd`
