@@ -52,9 +52,13 @@ pending.
 - **Framing:** keep **Janus Company** as a contracted specialist section
   attached to divisional staff, so roster/orders/XP/permadeath carry over.
 - **Movement/feel:** heavy simulation movement — slower stamina-limited
-  movement, limited double-time sprint (disabled while aiming/crouched),
-  slower weapon handling/ADS, contextual vault/ladder/climb/mantle; no
-  decorative jump. Solo-viable by any role with slower generic fallbacks.
+  movement with a 180 stamina sprint budget (9/s drain, 18/s recovery, 1.0 s
+  exhaustion cooldown), double-time sprint disabled while aiming/crouched,
+  slower weapon handling/ADS, contextual vault/ladder/climb/mantle and a
+  grounded ~0.98 m jump that clears low steps/debris but not 2.3 m trench
+  walls; 0.55 m step-up/step-down plus kit collider support/blocking (2026-12-28
+  playtest revision supersedes the earlier no-jump decision). Solo-viable by
+  any role with slower generic fallbacks.
 - **First-slice exclusions:** gas alarms/masks/gas warfare, vehicles, campaign
   meta, second pocket, French/US factions, full raid/rescue/OP/strongpoint
   mission set.
@@ -179,7 +183,9 @@ Scope:
   hard-coded.
 - **Heavy simulation movement:** stamina-limited movement/sprint (no sprint
   while aiming/crouched), slower ADS/handling, contextual vault/ladder/climb/
-  mantle, no decorative jump; movement/capsule/cover tests pass.
+  mantle, grounded jump (~0.98 m apex; cannot clear trench walls), 0.55 m
+  step-up/step-down with kit collider support/blocking; movement/capsule/cover
+  tests pass.
 - **Invariants/regressions:** permadeath, no regen, friendly fire off, host
   authority, local saves, $0 verified; current v3 profile hard-resets v2; the
   signed redesign replaces this with fresh **v4 `janus-company-v1` hard reset
@@ -243,14 +249,23 @@ Lab.
 | 2 | Janus framing | Contracted specialist section attached to divisional staff |
 | 3 | Visual bar & art pipeline | Grounded realistic PBR (Battlefield 1/Verdun-class in-engine fidelity); in-house Blender 4.2 LTS + MPFB2 + CC0 pipeline first, `$0`; no paid packs unless Gate 1 fails and a later purchase is approved |
 | 4 | Existing save policy | **Hard reset local profiles** on WW1 activation: fresh v3 profile; no WW2 XP/roster/identity carried over |
-| 5 | Movement verbs | **Heavy simulation movement:** stamina-limited walk/sprint (sprint disabled while aiming/crouched), slower weapon handling/ADS, contextual vault/ladder/climb/mantle, no decorative jump |
+| 5 | Movement verbs | **Heavy simulation movement:** stamina-limited walk/sprint (sprint disabled while aiming/crouched), slower weapon handling/ADS, contextual vault/ladder/climb/mantle, grounded jump enabled by 2026-12-28 playtest revision (~0.98 m apex, low obstacles only; supersedes no-jump) |
 | 6 | Solo viability | Fully solo-viable by any role with slower generic fallbacks; co-op 1-7 first class |
 | 7 | First slice & mission structure | 2-mission `Juniper Trench` slice (`ww1_over_the_top` assault + `ww1_stand_to` defense) on same 256 m pocket, both sides contractable; campaign later |
 | 8 | WW2 content disposition | **Delete WW2 content** from working tree as WW1 replaces it (no in-repo archive/data/archive/wwii); git history/tags/releases preserve legacy build |
 | 9 | Gas & content rating | **Defer gas alarms/masks/warfare**; first slice is combat-only (barrage, wire, trenches, rifles/MGs/grenades/bayonet) with restrained casualty treatment |
 | 10 | Scope & spend | 2-mission slice; in-house `$0` first; any paid one-time spend requires separate explicit approval |
 | 11 | Art direction palette/post | Grounded realistic overcast Somme dawn/mist/mud-rain, restrained post; validate against reference at Gate 1 |
-| 12 | Trench traversal/capsule | 0.4 m capsule/0.35 m floor snap/46 degree floor max + ladder/vault/climb assists; heavy-simulation stamina/handling tuned in Feel Lab |
+| 12 | Trench traversal/capsule | 0.4 m capsule/0.35 m floor snap/0.55 m step-up/46 degree floor max + ladder/vault/climb assists + grounded ~0.98 m jump; heavy-simulation stamina tuned to 180 max / 9 per s drain / 18 per s recovery / 1.0 s cooldown from 2026-12-28 playtest feedback |
+
+Playtest revision (2026-12-28): user feedback reversed the Gate 0 "no
+decorative jump" decision for playtest traversal — a grounded jump is enabled
+(apex ~0.98 m; clears low sandbag/parapet steps and debris but not 2.3 m trench
+walls), step-up is raised to 0.55 m with kit collider support/blocking, sprint
+stamina is raised to 180 (20 s full sprint vs the earlier 6.25 s), mouse-look X
+is fixed, and ladder traversal uses smooth mount/climb/dismount motion with a
+procedural hand-on-rung/weapon-lowered pose. See `gate0_decisions` in
+`docs/design/ww1_standards.json`.
 
 ## Top Risks & Mitigations
 

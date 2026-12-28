@@ -811,7 +811,7 @@ def build_movement_fixture() -> Dict[str, Any]:
         {"op": "request_sprint", "enabled": True},
         {"op": "step", "dt": 3.0, "move_x": 1.0, "move_z": 0.0},
         {"op": "query"},
-        {"op": "step", "dt": 3.0, "move_x": 1.0, "move_z": 0.0},
+        {"op": "step", "dt": 15.0, "move_x": 1.0, "move_z": 0.0},
         {"op": "query"},
         {"op": "step", "dt": 0.25, "move_x": 1.0, "move_z": 0.0},
         {"op": "query"},
@@ -824,6 +824,7 @@ def build_movement_fixture() -> Dict[str, Any]:
         {"op": "request_sprint", "enabled": True},
         {"op": "query"},
         {"op": "step", "dt": 0.18},
+        {"op": "request_sprint", "enabled": True},
         {"op": "snapshot_round_trip"},
         {"op": "query"},
     ]
@@ -897,6 +898,26 @@ def build_movement_fixture() -> Dict[str, Any]:
         {"op": "request_sprint", "enabled": True},
         {"op": "snapshot_round_trip"},
     ]
+    jump_ops = [
+        {"op": "query"},
+        {"op": "request_jump"},
+        {"op": "query"},
+        {"op": "request_aim", "enabled": True},
+        {"op": "request_jump"},
+        {"op": "request_aim", "enabled": False},
+        {"op": "request_crouch", "enabled": True},
+        {"op": "request_jump"},
+        {"op": "request_crouch", "enabled": False},
+        {
+            "op": "request_traversal",
+            "kind": "vault",
+            "params": {"height_m": 0.6, "gap_m": 0.5},
+        },
+        {"op": "request_jump"},
+        {"op": "step", "dt": 0.2, "move_x": 1.0},
+        {"op": "query"},
+        {"op": "snapshot_round_trip"},
+    ]
 
     scenarios = [
         _move_case("walk_aim_crouch_recovery", walk_ops),
@@ -904,9 +925,11 @@ def build_movement_fixture() -> Dict[str, Any]:
         _move_case("aim_and_crouch_recovery_multipliers", recovery_ops, {"stamina": 50.0}),
         _move_case("traversal_vault_ladder_climb_mantle", traversal_ops),
         _move_case("zero_stamina_blocks_sprint_and_traversal", zero_ops, {"stamina": 0.0}),
+        _move_case("jump_request_gating", jump_ops),
     ]
     return {
         "schema": "janus-ww1-movement-parity-v1",
+        "movement_constants": round_deep(movement.movement_constants()),
         "capsule_profile": round_deep(movement.capsule_profile()),
         "weapon_handling_multiplier": movement.weapon_handling_multiplier(),
         "effective_handling_time_cases": [
