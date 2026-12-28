@@ -1,0 +1,37 @@
+Janus WW1 shared humanoid animation library
+============================================
+
+Asset folder: game/assets/ww1/animations
+Built by:     tools/ww1_anim/retarget_ual.py,
+              tools/ww1_anim/build_animation_library.gd,
+              tools/ww1_anim/build_manifest.py
+Date:         2026-12-27
+
+License of the retargeted output
+--------------------------------
+The retargeted animation data in ww1_animation_library.res and its manifest
+and provenance files are released under CC0-1.0 (public domain dedication),
+consistent with the CC0-1.0 source animation data below.
+
+Third-party source animation data (CC0-1.0, no attribution required)
+-------------------------------------------------------------------
+1. Quaternius "Universal Animation Library" (UAL1) - Standard free archive.
+   Author: Quaternius. License: CC0 1.0 Universal (Public Domain Dedication).
+   https://quaternius.com/packs/universalanimationlibrary.html
+   https://quaternius.itch.io/universal-animation-library
+   Archive: Universal Animation Library[Standard].zip (15904933 bytes,
+   sha256 cc73fc4e495b82958207316596317a3f40b9fa38065bde1027937452da537724).
+2. Quaternius "Universal Animation Library 2" (UAL2) - Standard free archive.
+   Author: Quaternius. License: CC0 1.0 Universal (Public Domain Dedication).
+   https://quaternius.com/packs/universalanimationlibrary2.html
+   https://quaternius.itch.io/universal-animation-library-2
+   Archive: Universal Animation Library 2[Standard].zip (18735003 bytes,
+   sha256 4008ea208a604773a2b2177d965f0f5d3195498b5bf838c3f5785d68e95f2a68).
+
+Full CC0 1.0 Universal text: https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+Raw archives and extracted source GLB/FBX files are cached outside the
+repository and are not committed. Paid Pro/Source tiers were NOT purchased.
+No Mixamo, CC-BY, paid, cloud, AI-generated or account-gated assets are used.
+Development tools (Blender 4.2.9 LTS, Godot 4.8) are tools only and are not
+runtime dependencies.

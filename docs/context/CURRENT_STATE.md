@@ -103,6 +103,33 @@ anything beyond this list without adding code and passing tests.
   authored clips/`AnimationTree`/`SkeletonModifier3D` migration, hands that
   actually operate bolt/mag/clip and pending FP arms hand rework, audio playback
   integration, third-person/actor scope and perf gate.
+- **WW1 animation library foundation (implemented, look-dev only, branch
+  `ww1/animation-library`, not Gate 1/2/3 sign-off):** free CC0 Quaternius
+  Universal Animation Library 1 + 2 Standard packs (43 + 43 source clips,
+  pinned archive/GLB SHA-256, raw downloads in local cache only, paid
+  Pro/Source not purchased) retargeted by pure-Python
+  `tools/ww1_anim/retarget_ual.py` + `build_animation_library.gd` to the
+  shared 53-bone British/German rig (30 finger bones, height scale 0.955086,
+  30 fps, in-place, per-clip ground alignment, finger tracks included) into
+  committed `game/assets/ww1/animations/ww1_animation_library.res` (25 clips,
+  1.33 MiB, 54 tracks/clip max, CC0, `manifest.json` + `PROVENANCE.md` +
+  `LICENSE.txt`). Clips cover idle/walk/jog/sprint/carry-walk/crouch
+  idle+walk/jump start+air+land/1 m ledge climb/climb base/pistol idle+aim
+  (up/neutral/down)+shoot+reload/hit chest+head+knockback/death/melee
+  hook+recover/overhand throw/interact. **No two-handed rifle aim/bolt/reload,
+  strafe/backpedal, prone/crawl, trench/ladder traversal, MG/shotgun/bayonet,
+  bandage/gas-mask or directional deaths exist in free UAL Standard** (hand-key
+  later; documented in `docs/lookdev/ANIMATION_LIBRARY.md`). Isolated
+  `lookdev/anim_probe/` validated all 25 clips on British/German LOD0/LOD1
+  (bones 53/30, paths resolve, poses apply, loop seams clean, no scale/bounds
+  errors), AnimationTree BlendSpace1D smoke (54.14 deg pose delta), 24-actor
+  manual CPU advance 0.69 ms/frame player / 0.74 ms/frame tree (up to
+  ~1.02/1.12 ms under concurrent machine load), and 35
+  Forward+ snapshots per resolution (1920x1080 + 1600x900) + 4 contact sheets
+  under temp `lookdev-shots/anim_library/final_shots`. Tests:
+  `tests/unit/ww1_animation_library_test.gd`,
+  `game/tests/unit/tools/test_ww1_anim_library.py`. Not integrated into runtime
+  actors, no weapon tracks/events/IK/AnimationTree assets yet.
 - **Known gap:** current shipped WW2 prototype does not meet the new WW1
   standards and is not claimed as realistic; do not extend its procedural art
   pipeline or `mission.gd` world builders for the new era.
