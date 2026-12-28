@@ -486,7 +486,7 @@ def add_shoulder_strap(ctx: BuildContext, surf: TunicSurface, side: int, zone: s
     add_button(ctx, "ShoulderStrapButton", p0 + Vector((0.0, 0.0, 0.0032)), Vector((0.0, -0.3, 1.0)).normalized(), radius=0.0088, height=0.0035, zone=brass_zone(ctx))
 
 
-def build_sleeves(ctx: BuildContext, zone: str, cuff_zone: Optional[str] = None, wrist_ease: float = 0.010, shoulder_ease: float = 0.014, segments: int = 12, stations: int = 12, thickness: float = 0.0035, cuff_band: bool = True, cuff_button: bool = True, cuff_len: float = 0.058) -> None:
+def build_sleeves(ctx: BuildContext, zone: str, cuff_zone: Optional[str] = None, wrist_ease: float = 0.010, shoulder_ease: float = 0.014, segments: int = 14, stations: int = 12, thickness: float = 0.0035, cuff_band: bool = True, cuff_button: bool = True, cuff_len: float = 0.058) -> None:
     metrics = ctx.metrics
     for side in (-1, 1):
         arm = metrics.arms[side]
@@ -535,12 +535,16 @@ def build_sleeves(ctx: BuildContext, zone: str, cuff_zone: Optional[str] = None,
                 phi = 2.0 * math.pi * i / segments
                 elbow = gauss(t, 0.52, 0.15)
                 # sharper elbow compression bunching, forearm twists, upper-arm drape, cuff gathers
-                crease = 0.0044 * (math.sin(phi * 3.0 + t * 24.0 + 0.4) + 0.42 * math.sin(phi * 5.0 - t * 33.0)) * elbow
-                crease += 0.0030 * math.sin(phi * 2.0 - t * 38.0 + 0.5) * smoothstep(0.58, 0.96, t)
-                crease += 0.0024 * math.sin(phi * 4.0 + t * 15.0 + 0.8) * gauss(t, 0.17, 0.13)
-                crease += 0.0017 * math.sin(phi * 6.0 + t * 9.0 + 1.7) * gauss(t, 0.30, 0.18)
-                crease += 0.0032 * math.sin(phi * 7.0 + 0.6 + (0.9 if side > 0 else 0.0)) * gauss(t, 0.905, 0.055)
-                rr = r0 + crease
+                crease = 0.0062 * (math.sin(phi * 3.0 + t * 24.0 + 0.4) + 0.45 * math.sin(phi * 5.0 - t * 33.0)) * elbow
+                crease += 0.0044 * math.sin(phi * 2.0 - t * 38.0 + 0.5) * smoothstep(0.58, 0.96, t)
+                crease += 0.0034 * math.sin(phi * 4.0 + t * 15.0 + 0.8) * gauss(t, 0.17, 0.13)
+                crease += 0.0024 * math.sin(phi * 6.0 + t * 9.0 + 1.7) * gauss(t, 0.30, 0.18)
+                crease += 0.0046 * math.sin(phi * 7.0 + 0.6 + (0.9 if side > 0 else 0.0)) * gauss(t, 0.905, 0.060)
+                # axial compression rings at the elbow bend and above the cuff
+                axial = gauss(t, 0.52, 0.085) + 0.75 * gauss(t, 0.865, 0.070)
+                crease += 0.0024 * math.sin(t * 92.0 + math.sin(phi * 2.0) * 1.4 + 0.35) * axial
+                crease += 0.0016 * math.sin(phi * 5.0 - t * 61.0 + 1.1) * gauss(t, 0.80, 0.10)
+                rr = max(0.020, r0 + crease)
                 dirv = side_axis * math.cos(phi) + up_axis * (math.sin(phi) * 1.035)
                 ring.append(p + dirv * rr)
             rings.append(ring)
@@ -554,37 +558,78 @@ def build_sleeves(ctx: BuildContext, zone: str, cuff_zone: Optional[str] = None,
             cuff_rings: List[List[Vector]] = []
             wdir = (path[-1] - path[-4]).normalized()
             p_end = path[-1]
-            for cj in range(4):
-                ct = cj / 3.0
-                centre = p_end - wdir * (cuff_len * ct)
+            r_wrist_skin = base_arm_radius(0.985)
+            # snug rolled cuff profile: (proximal offset s, radius offset over wrist skin); negative s overhangs wrist
+            profile = [
+                (-0.0200, 0.0032),
+                (-0.0110, 0.0050),
+                (-0.0035, 0.0092),
+                (0.0040, 0.0100),
+                (cuff_len * 0.55, 0.0116),
+                (cuff_len, 0.0138),
+            ]
+            for cj, (s_off, r_off) in enumerate(profile):
+                centre = p_end - wdir * s_off
                 tangent = wdir
                 ref = Vector((0.0, 1.0, 0.0))
                 if abs(tangent.dot(ref)) > 0.92:
                     ref = Vector((0.0, 0.0, 1.0))
                 side_axis = tangent.cross(ref).normalized()
                 up_axis = side_axis.cross(tangent).normalized()
-                r_c = base_arm_radius(0.985) + wrist_ease + 0.0042 + 0.0008 * ct
+                r_c = r_wrist_skin + r_off
                 ring = []
                 for i in range(segments):
                     phi = 2.0 * math.pi * i / segments
-                    rr = r_c + 0.0010 * math.sin(phi * 3.0)
+                    # seated creases on the cuff + slight roll irregularity
+                    fold = 0.0009 * math.sin(phi * 4.0 + cj * 0.9 + (0.5 if side > 0 else 1.7))
+                    fold += 0.0007 * math.sin(phi * 7.0 + cj * 1.7)
+                    fold += 0.0006 * math.sin(phi * 2.0 - cj * 1.1)
+                    rr = r_c + fold
                     dirv = side_axis * math.cos(phi) + up_axis * (math.sin(phi) * 1.03)
                     ring.append(centre + dirv * rr)
                 cuff_rings.append(ring)
             cuff_obj = loft_object("SleeveCuff", cuff_rings, smooth=True, cap_start=False, cap_end=False)
-            add_solidify(cuff_obj, 0.0030, offset=-1.0)
+            add_solidify(cuff_obj, 0.0028, offset=-1.0)
             recalc_normals(cuff_obj)
             ctx.add(cuff_obj, cuff_zone_name)
+            # cuff strap / keeper tab over the button side
+            tab_rings: List[List[Vector]] = []
+            ref = Vector((0.0, 1.0, 0.0))
+            side_axis = wdir.cross(ref).normalized()
+            up_axis = side_axis.cross(wdir).normalized()
+            bdir = (side_axis * (0.7 * side) + up_axis * 0.5).normalized()
+            zero = Vector((0.0, 0.0, 0.0))
+            ang_c = math.atan2((bdir.dot(up_axis)) / 1.03, bdir.dot(side_axis))
+            for s_off, rad_off in ((cuff_len * 0.30, 0.0128), (cuff_len * 0.66, 0.0138), (cuff_len * 0.92, 0.0148)):
+                centre = p_end - wdir * s_off
+                ring = []
+                for k in range(5):
+                    phi = ang_c + (-0.24 + 0.12 * k)
+                    rr = r_wrist_skin + rad_off
+                    dirv = side_axis * math.cos(phi) + up_axis * (math.sin(phi) * 1.03)
+                    ring.append(centre + dirv * rr)
+                tab_rings.append(ring)
+            # build a two-sided strip (two rings along width edge) via ribbon-like quad grid
+            tab_verts: List[Vector] = []
+            for s_idx, ring in enumerate(tab_rings):
+                for k in range(5):
+                    tab_verts.append(ring[k])
+            tab_faces: List[Tuple[int, ...]] = []
+            for s_idx in range(len(tab_rings) - 1):
+                for k in range(4):
+                    a = s_idx * 5 + k
+                    tab_faces.append((a, a + 1, a + 5 + 1, a + 5))
+            tab = mesh_from_pydata("CuffStrap", tab_verts, tab_faces, smooth=True)
+            recalc_normals(tab)
+            add_solidify(tab, 0.0016, offset=1.0)
+            recalc_normals(tab)
+            ctx.add(tab, cuff_zone_name)
             if cuff_button:
-                ref = Vector((0.0, 1.0, 0.0))
-                side_axis = wdir.cross(ref).normalized()
-                up_axis = side_axis.cross(wdir).normalized()
-                bdir = (side_axis * (0.7 * side) + up_axis * 0.5).normalized()
-                bp = p_end - wdir * (cuff_len * 0.5) + bdir * (base_arm_radius(0.985) + wrist_ease + 0.005)
-                add_button(ctx, "CuffButton", bp, bdir, radius=0.0075, height=0.0035, zone=brass_zone(ctx), segments=8)
+                bp = p_end - wdir * (cuff_len * 0.5) + bdir * (r_wrist_skin + 0.0142)
+                add_button(ctx, "CuffButton", bp, bdir, radius=0.0068, height=0.0032, zone=brass_zone(ctx), segments=8)
 
 
-def build_breeches(ctx: BuildContext, zone: str, hem_z: float, waist_z: float = 0.98, segments: int = 14, rings: int = 13, blouse_amp: float = 0.012, thickness: float = 0.0035) -> None:
+def build_breeches(ctx: BuildContext, zone: str, hem_z: float, waist_z: float = 0.98, segments: int = 14, rings: int = 12, blouse_amp: float = 0.012, thickness: float = 0.0035) -> None:
     metrics = ctx.metrics
     for side in (-1, 1):
         ring_list: List[List[Vector]] = []
@@ -634,7 +679,7 @@ def build_breeches(ctx: BuildContext, zone: str, hem_z: float, waist_z: float = 
         ctx.add(obj, zone)
 
 
-def build_puttees(ctx: BuildContext, zone: str, z0: float, z1: float, segments: int = 10, rings: int = 15, paste_amp: float = 0.0044, thickness: float = 0.0026, ease: float = 0.0082) -> None:
+def build_puttees(ctx: BuildContext, zone: str, z0: float, z1: float, segments: int = 9, rings: int = 13, paste_amp: float = 0.0044, thickness: float = 0.0026, ease: float = 0.0082) -> None:
     """Snug spiral-wrapped wool puttees with overlapping wrap edges and a tied tape."""
     metrics = ctx.metrics
     pitch = (z1 - z0) / 5.0
@@ -1014,7 +1059,7 @@ def build_boot_heel_iron(ctx: BuildContext, shell: bpy.types.Object, side: int, 
     ctx.add(iron, zone)
 
 
-def build_ankle_boot(ctx: BuildContext, side: int, leather_zone: str, sole_zone: str = "gear_leather_black", lace_zone: Optional[str] = None, shaft_top: float = 0.165, ground_z: float = 0.0, sole_top: float = 0.030, eyelet_zone: Optional[str] = "gear_brass", decimate_target: int = 850) -> None:
+def build_ankle_boot(ctx: BuildContext, side: int, leather_zone: str, sole_zone: str = "gear_leather_black", lace_zone: Optional[str] = None, shaft_top: float = 0.165, ground_z: float = 0.0, sole_top: float = 0.030, eyelet_zone: Optional[str] = "gear_brass", decimate_target: int = 800) -> None:
     # continuous foot/ankle upper with vamp crease folds; the top edge sits inside the puttees
     shell = extract_foot_shell(ctx, f"BootUpper_{'L' if side>0 else 'R'}", side, max_z=shaft_top, offset=0.011, sole_top=sole_top, offset_top=0.0045, smooth_iters=2, decimate_target=decimate_target, crease_amp=0.0022, crease_z=(0.036, 0.090), crease_y_max=-0.055, crease_seed=1.3 if side > 0 else 2.6)
     ctx.add(shell, leather_zone)

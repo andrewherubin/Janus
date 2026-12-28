@@ -187,7 +187,8 @@ draw calls, primitives, save error).
 
 **Polish-branch re-renders (2026-12-27, outside repo):**
 - iteration 3 (grip presets, faces, gear maps): `C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\characters\polish\integrated\1920x1080\<station>_1920x1080.png` (all eight stations).
-- iteration 4 (weapon-fit grips + detailed hands + two-arm FP rig): `C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\characters\polish\integrated_v4\1920x1080\<station>_1920x1080.png` (all eight stations; `first_person_trench` now shows both khaki sleeves, right hand on the stock wrist with index on the trigger and left hand cupped under the fore-end). The `integrated` report numbers and bench above describe the original `lookdev/integrated-bay` assets.
+- iteration 4 (weapon-fit grips + detailed hands + two-arm FP rig): `C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\characters\polish\integrated_v4\1920x1080\<station>_1920x1080.png` (all eight stations).
+- iteration 5 (hand sculpt + 2K skin, re-solved fits, snug rolled cuffs/sleeve wear, welded smooth FP arms): `C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\characters\polish\integrated_v5\1920x1080\<station>_1920x1080.png` (all eight stations; current best set - `first_person_trench` uses the rebuilt FP arms + SMLE fit). The `integrated` report numbers and bench above describe the original `lookdev/integrated-bay` assets.
 
 All 16 PNGs were reopened after rendering; every image is non-blank
 (luma mean 0.23–0.62, std 0.08–0.29), exact requested dimensions, 1.2–3.3 MB.
@@ -273,11 +274,12 @@ LOD/streaming policy.
   place rather than isolated assets on a plane.
 - `first_person_trench` works: the committed British FP arms + SMLE hip
   composition sits inside Bay 3 with revetments, duckboards, ladder and
-  sandbagged rim. Iteration 4 poses both arms from the SMLE `weapon_fit`
-  solve: the right hand reads on the stock wrist with the index finger on the
-  trigger and the left hand cups the fore-end ahead of the magazine; both
-  khaki sleeves (now including the upper arm, capped) enter from the bottom
-  corners, and the FP hand mesh uses its dedicated 2K atlas.
+  sandbagged rim. Both arms are posed from the SMLE `weapon_fit` solve: the
+  right hand reads on the stock wrist with the index finger on the trigger
+  and the left hand cups the fore-end ahead of the magazine; both khaki
+  sleeves (welded upper arm + forearm + snug rolled cuffs with keeper strap
+  and button, folds and dirt/damp wear) enter from the bottom corners, and
+  the FP hand mesh uses its dedicated 2K atlas with the new hand sculpt/nails.
 - `inside_trench_bay` connects revetted walls, duckboards, raised firing
   platform with British A, crouched British B, ladder, sandbag stacks and
   crates/Mills in one readable interior.
@@ -294,15 +296,18 @@ LOD/streaming policy.
    courses to clear the 2.3 m-deep bay parapet exaggerates this. The sandbag
    parapet/parados runs in Bay 1/3 are more convincing at distance.
 2. **Characters/hands are improved but still stylised, not photoreal.**
-   Faces are low-poly heads with painted eyes/hair; iteration 4 fits both
+   Faces are low-poly heads with painted eyes/hair; iteration 5 fits both
    hands physically to each weapon (SMLE/G98 `weapon_fit` solves: right palm
-   on the stock wrist with index on the trigger, left hand cupped under the
-   fore-end ahead of the magazine) so the rifles are no longer held by open
-   rest-pose hands; the left palm heel/thenar still float off the narrow
-   fore-end and the tightest hand vertices sink ~4.7-5.0 mm into the stock.
-   British B's high-port SMLE crosses the frame prominently; British C/German
-   B stand/duel in fairly open ground in `over_the_top`. All poses are static
-   one-off IK poses — no animation clips, cloth, facial or breathing motion.
+   on the stock wrist with index on the trigger and thumb over the top-left,
+   left hand cupped under the fore-end ahead of the magazine with fingers on
+   the right side and thumb on the left) and adds anatomical hand sculpt
+   (knuckles, tapered phalanges, creases, palm pads), conformed nails +
+   cuticle/under-nail dirt and 2K skin maps; the left palm heel still floats
+   ~16-19 mm off the narrow fore-end and support-hand vertices sink up to
+   -2.2/-3.1 mm (-1.8/-2.1 mm right). British B's high-port SMLE crosses the
+   frame prominently; British C/German B stand/duel in fairly open ground in
+   `over_the_top`. All poses are static one-off IK poses — no animation clips,
+   cloth, facial or breathing motion.
 3. **Manifest support-hand socket not used directly.** The weapon manifest
    `left_hand_grip` (`z = −0.43` SMLE / `−0.455` G98) is still beyond the
    lengthened 0.55 m shoulder-to-wrist reach of this rig while the butt is

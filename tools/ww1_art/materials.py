@@ -327,11 +327,13 @@ def make_cloth_zone(
     weave_bump: float = 0.25,
     weave_scale: float = 160.0,
     group_override: Optional[str] = None,
+    sleeve_wear: float = 0.0,
 ) -> ZoneMaterial:
     mat, nb = new_zone_material(name, group_override or group)
     obj_co = nb.texcoord("Object")
     pos_co = nb.texcoord("Object")
     px, py, pz = nb.separate_xyz(pos_co)
+    abs_px = nb.math("ABSOLUTE", px)
     mats = ph.require(slug, ("Diffuse", "nor_gl", "Rough"))
     vec = nb.mapping(obj_co, scale=(tile_scale, tile_scale, tile_scale))
     tint = hex_lin(tint_hex)
@@ -386,6 +388,26 @@ def make_cloth_zone(
     up_clod = nb.map_range(nb.noise(obj_co, 40.0, 4.0, 0.66, 1.6), 0.62, 0.76, 0.0, 1.0)
     col = nb.mix(nb.math("MULTIPLY", nb.math("MULTIPLY", up_clod, up_bias), 0.30, clamp=True), col, nb.rgb(hex_lin("#2e2720")), blend="MIX")
 
+    # Sleeve / forearm wear: crease shading, cuff dirt gradient, damp patches (tunic zones only)
+    arm_mask = None
+    arm_crease_mask = None
+    arm_damp = None
+    if sleeve_wear > 0.001:
+        arm_mask = _m_mul(nb, nb.map_range(abs_px, 0.195, 0.265, 0.0, 1.0),
+                          _m_band(nb, pz, 0.80, 0.90, 1.34, 1.44))
+        arm_crease = nb.noise(nb.mapping(obj_co, scale=(2.6, 2.6, 8.5)), 24.0, 4.0, 0.62, 1.2)
+        arm_crease_mask = _m_mul(nb, arm_mask, nb.map_range(arm_crease, 0.50, 0.76, 0.0, 1.0))
+        col = _m_tint(nb, col, arm_crease_mask, 0.40 * sleeve_wear, "#2b2620")
+        cuff_dirt_z = nb.map_range(pz, 0.80, 1.06, 1.0, 0.15)
+        arm_dirt_noise = nb.noise(nb.mapping(obj_co, scale=(1.0, 1.0, 0.9)), 7.5, 5.0, 0.64, 1.0)
+        arm_dirt_mask = _m_mul(nb, arm_mask, nb.map_range(arm_dirt_noise, 0.44, 0.72, 0.0, 1.0))
+        arm_dirt_mask = _m_mul(nb, arm_dirt_mask, nb.math("MULTIPLY", cuff_dirt_z, 0.88 * sleeve_wear, clamp=True))
+        col = nb.mix(arm_dirt_mask, col, nb.rgb(hex_lin(dirt_hex)), blend="MIX")
+        arm_damp_n = nb.noise(nb.mapping(obj_co, scale=(1.4, 1.4, 1.0)), 4.6, 5.0, 0.6, 0.8)
+        arm_damp = _m_mul(nb, arm_mask, nb.map_range(arm_damp_n, 0.44, 0.68, 0.0, 0.55))
+        arm_damp = _m_mul(nb, arm_damp, nb.value(sleeve_wear))
+        col = nb.mix(arm_damp, col, nb.rgb(scale_color(hex_lin(dirt_hex), 0.62)), blend="MULTIPLY")
+
     # Roughness
     if "Rough" in mats:
         rough_tex = nb.box_image(mats["Rough"], tile_scale, "Non-Color", vec=vec)
@@ -398,6 +420,9 @@ def make_cloth_zone(
     rough = nb.math("ADD", rough, nb.math("MULTIPLY", dirt_mask, 0.05), clamp=True)
     rough = nb.math("SUBTRACT", rough, nb.math("MULTIPLY", wet_mask, 0.30), clamp=True)
     rough = nb.math("ADD", rough, nb.math("MULTIPLY", up_mask, 0.06), clamp=True)
+    if arm_crease_mask is not None and arm_damp is not None:
+        rough = nb.math("ADD", rough, _m_mul(nb, arm_crease_mask, nb.value(0.06)), clamp=True)
+        rough = nb.math("SUBTRACT", rough, _m_mul(nb, arm_damp, nb.value(0.26)), clamp=True)
 
     # Normal: source normal map + procedural fabric weave bump
     normal = None
@@ -409,6 +434,9 @@ def make_cloth_zone(
     h = nb.math("ADD", nb.math("MULTIPLY", weave, 0.5), nb.math("MULTIPLY", weave2, 0.5))
     height_scale = 0.0009
     normal = nb.bump(h, strength=weave_bump, distance=height_scale, normal=normal)
+    if sleeve_wear > 0.001 and arm_mask is not None and arm_crease_mask is not None:
+        arm_fold_h = _m_add(nb, _m_mul(nb, arm_crease_mask, nb.value(0.70)), _m_mul(nb, arm_mask, nb.value(0.30)))
+        normal = nb.bump(arm_fold_h, strength=0.40, distance=0.0013, normal=normal)
 
     metallic = nb.value(0.0)
     return finalize_zone(name, group_override or group, nb, col, rough, metallic, normal)
@@ -710,10 +738,16 @@ def make_skin_zone(
     # hand close-up detail: knuckle/palm creases hold dirt, tendons/veins read as subtle colour shifts
     hand_crease = nb.noise(nb.mapping(obj_co, scale=(1.8, 1.8, 0.55)), 92.0, 4.0, 0.62, 1.2)
     hand_tendon = nb.noise(nb.mapping(obj_co, scale=(2.4, 2.4, 0.42)), 25.0, 3.0, 0.55, 0.7)
-    crease_mask = _m_mul(nb, hand_mask, nb.map_range(hand_crease, 0.54, 0.76, 0.0, 1.0))
-    col = _m_tint(nb, col, crease_mask, 0.34, "#2e241b")
+    crease_mask = _m_mul(nb, hand_mask, nb.map_range(hand_crease, 0.52, 0.76, 0.0, 1.0))
+    col = _m_tint(nb, col, crease_mask, 0.44, "#2e241b")
     tendon_mask = _m_mul(nb, hand_mask, nb.map_range(hand_tendon, 0.42, 0.70, 0.0, 1.0))
-    col = _m_tint(nb, col, tendon_mask, 0.20, "#8a5a48")
+    col = _m_tint(nb, col, tendon_mask, 0.24, "#8a5a48")
+    hand_micro = nb.noise(nb.mapping(obj_co, scale=(3.0, 3.0, 0.62)), 190.0, 3.0, 0.66, 1.0)
+    micro_mask = _m_mul(nb, hand_mask, nb.map_range(hand_micro, 0.50, 0.76, 0.0, 1.0))
+    col = _m_tint(nb, col, micro_mask, 0.28, "#33271f")
+    hand_knuckle = nb.noise(nb.mapping(obj_co, scale=(2.2, 2.2, 0.9)), 38.0, 4.0, 0.60, 0.9)
+    knuckle_mask = _m_mul(nb, hand_mask, nb.map_range(hand_knuckle, 0.54, 0.78, 0.0, 1.0))
+    col = _m_tint(nb, col, knuckle_mask, 0.24, "#7c4e40")
     # small brow scar (British) breaks the symmetric doll face
     if scar > 0.001:
         scar_m = _m_mul(nb, _m_ellipse(nb, abs_px, py, pz, eye_x + 0.011, eye_y - 0.004, eye_z + 0.034, 0.019, 0.030, 0.0030, 0.25, 1.0), front)
@@ -787,7 +821,8 @@ def make_skin_zone(
         h = _m_add(nb, h, _m_mul(nb, normal_stubble, nb.value(0.42)))
     hand_h = _m_mul(nb, hand_mask, _m_add(nb, _m_mul(nb, nb.noise(nb.mapping(obj_co, scale=(1.9, 1.9, 0.42)), 68.0, 4.0, 0.6, 1.0), nb.value(0.55)),
                                                _m_mul(nb, nb.noise(nb.mapping(obj_co, scale=(2.6, 2.6, 0.5)), 30.0, 3.0, 0.55, 0.6), nb.value(0.45))))
-    h = _m_add(nb, h, _m_mul(nb, hand_h, nb.value(0.60)))
+    hand_h = _m_add(nb, hand_h, _m_mul(nb, _m_mul(nb, hand_micro, hand_mask), nb.value(0.55)))
+    h = _m_add(nb, h, _m_mul(nb, hand_h, nb.value(0.80)))
     normal = nb.bump(h, strength=0.42, distance=0.0009)
 
     # --- cropped painted hair (nape, sideburns, around ears) ---
@@ -866,13 +901,39 @@ def make_nail_zone(name: str, tint_hex: str = "#b99f8c", group: str = "skin") ->
     obj_co = nb.texcoord("Object")
     tint = hex_lin(tint_hex)
     n = nb.noise(obj_co, 55.0, 3.0, 0.55, 0.5)
-    col = nb.mix(nb.map_range(n, 0.34, 0.72, 0.0, 0.40), nb.rgb(tint), nb.rgb(scale_color(tint, 0.80)))
-    streak = nb.noise(nb.mapping(obj_co, scale=(1.6, 1.6, 4.0)), 110.0, 2.0, 0.5, 0.4)
-    col = nb.mix(nb.map_range(streak, 0.40, 0.74, 0.0, 0.20), col, nb.rgb(scale_color(tint, 1.10)))
-    grime = nb.noise(obj_co, 18.0, 3.0, 0.62, 0.5)
-    col = nb.mix(nb.map_range(grime, 0.44, 0.80, 0.0, 0.32), col, nb.rgb(scale_color(tint, 0.60)))
-    rough = nb.map_range(nb.noise(obj_co, 34.0, 3.0, 0.55, 0.7), 0.3, 0.7, 0.36, 0.54)
-    normal = nb.bump(streak, strength=0.22, distance=0.0004)
+    col = nb.mix(nb.map_range(n, 0.34, 0.72, 0.0, 0.42), nb.rgb(tint), nb.rgb(scale_color(tint, 0.78)))
+    streak = nb.noise(nb.mapping(obj_co, scale=(1.4, 1.4, 6.0)), 140.0, 3.0, 0.52, 0.5)
+    col = nb.mix(nb.map_range(streak, 0.40, 0.74, 0.0, 0.24), col, nb.rgb(scale_color(tint, 1.08)))
+    grime = nb.noise(obj_co, 24.0, 3.0, 0.62, 0.6)
+    col = nb.mix(nb.map_range(grime, 0.42, 0.80, 0.0, 0.40), col, nb.rgb(scale_color(tint, 0.54)))
+    chips = nb.noise(nb.mapping(obj_co, scale=(5.0, 5.0, 0.9)), 80.0, 2.0, 0.6, 0.7)
+    col = nb.mix(nb.map_range(chips, 0.62, 0.78, 0.0, 0.55), col, nb.rgb(hex_lin("#3a2e25")))
+    rough = nb.map_range(nb.noise(obj_co, 34.0, 3.0, 0.55, 0.7), 0.3, 0.7, 0.34, 0.56)
+    normal = nb.bump(_m_add(nb, nb.value(0.35), _m_mul(nb, streak, nb.value(0.65))), strength=0.26, distance=0.0005)
+    return finalize_zone(name, group, nb, col, rough, nb.value(0.0), normal)
+
+
+def make_cuticle_zone(name: str = "SkinCuticle", group: str = "skin") -> ZoneMaterial:
+    mat, nb = new_zone_material(name, group)
+    obj_co = nb.texcoord("Object")
+    base = hex_lin("#8a6c59")
+    n = nb.noise(obj_co, 70.0, 3.0, 0.58, 0.6)
+    col = nb.mix(nb.map_range(n, 0.30, 0.72, 0.0, 1.0), nb.rgb(scale_color(base, 1.12)), nb.rgb(scale_color(base, 0.60)))
+    grime = nb.noise(obj_co, 180.0, 3.0, 0.62, 0.7)
+    col = nb.mix(nb.map_range(grime, 0.44, 0.78, 0.0, 1.0), col, nb.rgb(hex_lin("#41342a")))
+    rough = nb.map_range(n, 0.3, 0.7, 0.52, 0.72)
+    normal = nb.bump(n, strength=0.32, distance=0.00035)
+    return finalize_zone(name, group, nb, col, rough, nb.value(0.0), normal)
+
+
+def make_nail_dirt_zone(name: str = "SkinNailDirt", group: str = "skin") -> ZoneMaterial:
+    mat, nb = new_zone_material(name, group)
+    obj_co = nb.texcoord("Object")
+    base = hex_lin("#30261f")
+    n = nb.noise(obj_co, 95.0, 3.0, 0.62, 0.8)
+    col = nb.mix(nb.map_range(n, 0.30, 0.74, 0.0, 1.0), nb.rgb(scale_color(base, 0.70)), nb.rgb(scale_color(base, 1.40)))
+    rough = nb.map_range(n, 0.3, 0.7, 0.74, 0.92)
+    normal = nb.bump(n, strength=0.25, distance=0.0003)
     return finalize_zone(name, group, nb, col, rough, nb.value(0.0), normal)
 
 

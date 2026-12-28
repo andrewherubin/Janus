@@ -127,7 +127,22 @@ def main() -> int:
     for stem in sorted(ctex):
         total = sum(x["bytes"] for x in ctex[stem])
         print(f"CTEX {stem}: {total} bytes ({total / (1024*1024):.2f} MiB) across {len(ctex[stem])} textures")
-    return 0 if proc.returncode == 0 else 1
+    check_script = PROBE_DIR / "check_shots.py"
+    diag_rc = 0
+    if check_script.is_file() and any(shots.glob("1920x1080_grip_*.png")):
+        diag_out = shots / "diag_check.json"
+        chk = subprocess.run(
+            [sys.executable, str(check_script), "--shots", str(shots), "--json-out", str(diag_out)],
+            capture_output=True, text=True,
+        )
+        diag_rc = chk.returncode
+        if chk.returncode == 0:
+            print(f"DIAG_CHECK PASS ({diag_out})")
+        else:
+            print("DIAG_CHECK FAIL")
+            print((chk.stdout or "")[-2000:])
+            print((chk.stderr or "")[-1000:])
+    return 0 if (proc.returncode == 0 and diag_rc == 0) else 1
 
 
 if __name__ == "__main__":
