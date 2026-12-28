@@ -56,8 +56,16 @@ anything beyond this list without adding code and passing tests.
   transparent ground overlays; MPFB2 base 35.7k tris/53 bones vs 300k-triangle
   24-bone GLBs; MPFB WW1 blockout 57k tris/23 materials; AnimationTree ~20x
   cheaper than GDScript bone sampling; 52 generated 22 kHz WAVs analysed as
-  synthetic). Gates 0-5 and the Look-Dev Lab are next; implementation has not
-  started.
+  synthetic).
+- **Gate 1 look-dev streams on branches (not merged to main, not signed off):**
+  `docs/lookdev/TERRAIN_TRENCH_LAB.md` (compiled 128 m terrain + overcast
+  look-dev lab), `TRENCH_KIT_LAB.md` (40-module trench kit),
+  `CHARACTERS_LAB.md` (British/German LOD0-2 + FP arms), `WEAPONS_LAB.md`
+  (SMLE, Gewehr 98, Mills No.5) and `INTEGRATED_BAY.md` (all four streams
+  combined in `lookdev/integrated_bay/` with posed figures, station renders,
+  contact sheets and 1080p bench numbers). Gate 1 blind review/sign-off, the
+  Look-Dev Lab gate decision and Gates 1-5 implementation remain pending; no
+  WW1 gameplay/map/UI/audio replacement is implemented yet.
 - **Known gap:** current shipped WW2 prototype does not meet the new WW1
   standards and is not claimed as realistic; do not extend its procedural art
   pipeline or `mission.gd` world builders for the new era.

@@ -15,6 +15,16 @@ changing it. Status must match `docs/context/CURRENT_STATE.md`.
 | WW1 vertical-slice definition, gates 0-5, build order, Look-Dev/Rifle Feel Lab plan | `docs/design/WW1_VERTICAL_SLICE.md` | `game/tests/unit/tools/test_next_era_standards.py` |
 | Agent/project contract & truth docs pointing at binding next-era standards (WW1 not implemented yet) | `AGENTS.md`, `docs/context/CURRENT_STATE.md`, `docs/ARCHITECTURE.md`, `docs/context/STATE_OWNERSHIP.md`, `README.md`, `docs/KNOWN_ISSUES.md` | `tools/check_architecture.py`, `game/tests/unit/tools/test_release_docs.py` |
 
+## Next-Era (WW1) Gate 1 Look-Dev Streams & Integrated Bay (Implemented, 2026-12-27; Not Gate 1 Sign-Off)
+
+| Feature | Source | Primary tests |
+|---------|--------|---------------|
+| Terrain look-dev stream: compiled 128 m terrain patch, opaque 8-layer shader, water, overcast HDRI lab | `game/assets/ww1/terrain/`, `game/shaders/ww1/`, `lookdev/trench_bay_lab.*`, `tools/ww1_art/build_terrain.py`, `fetch_terrain_textures.py`, `pack_terrain_atlases.gd`, `verify_terrain.py`, `docs/lookdev/TERRAIN_TRENCH_LAB.md` | `python tools/ww1_art/verify_terrain.py`, `python tools/dev.py verify` |
+| Trench kit stream: 40-module kit, 9-material CC0 palette, manifest/provenance, probe | `game/assets/ww1/trench_kit/`, `tools/ww1_art/build_trench_kit.py`, `kit_textures.py`, `validate_trench_kit.py`, `lookdev/trench_kit_lab/`, `docs/lookdev/TRENCH_KIT_LAB.md` | `python tools/ww1_art/validate_trench_kit.py` |
+| Character look-dev stream: British/German LOD0-2 + FP arms GLBs, manifests/provenance, probe | `game/assets/ww1/characters/`, `tools/ww1_art/build_ww1_characters.py`, `garments.py`, `gear.py`, `materials.py`, `common.py`, `fetch_character_textures.py`, `validate_ww1_characters.py`, `lookdev/characters_probe/`, `docs/lookdev/CHARACTERS_LAB.md` | `python tools/ww1_art/validate_ww1_characters.py` |
+| Weapon look-dev stream: SMLE No.1 MkIII, Gewehr 98, Mills No.5 LOD0/LOD1/world GLBs + manifests, probe/sheets | `game/assets/ww1/weapons/`, `tools/ww1_art/build_weapons.py`, `ww1_weapons.py`, `ww1_geom.py`, `ww1_glb.py`, `ww1_bake.py`, `fetch_cc0_textures.py`, `render_probe.py`, `validate_assets.py`, `docs/lookdev/WEAPONS_LAB.md` | `python tools/ww1_art/validate_assets.py` |
+| Integrated bay look-dev lab: all four streams in one Forward+ scene, posed British/German figures with IK, held/placed SMLE/G98/Mills, FP arms station, 8 deterministic stations, contact-sheet tool, bench + self-critique | `lookdev/integrated_bay/` (`integrated_bay.tscn`, `integrated_bay_lab.gd`, `soldier_poser.gd`, `render_sheets.gd`), `docs/lookdev/INTEGRATED_BAY.md` | Godot 4.8 station renders + 150-frame bench JSON (temp, outside repo), `python tools/dev.py verify`, stream validators above |
+
 ## Map Liveliness, Authored Clusters & Ambient Visual Life (2026-12-27)
 
 | Feature | Source | Primary tests |

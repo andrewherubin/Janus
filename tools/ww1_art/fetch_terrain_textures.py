@@ -219,6 +219,8 @@ def write_provenance(spec: Dict[str, Any], report: Dict[str, Any], out_dir: Path
             continue
         if path.name in {"manifest.json", "PROVENANCE.md"}:
             continue
+        if path.suffix in {".import", ".uid"}:
+            continue
         outputs.append(
             {
                 "file": path.name,

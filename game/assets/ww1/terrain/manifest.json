@@ -428,19 +428,9 @@
       "sha256": "46b93c2c6c636c3833925871d0be35a619c4d7be28ab28c688bf93e8cb9b7f38"
     },
     {
-      "file": "hero_albedo_rough.png.import",
-      "bytes": 1084,
-      "sha256": "66a3006d1c2de1b787dcbeefd92addf5f286ca96c1a26a28821cef08a872d332"
-    },
-    {
       "file": "hero_normal_height_ao.png",
       "bytes": 11143544,
       "sha256": "34a939fd9c4cc5f60023180efccb7eccff1504fdadd25bda8e847b46f95f9df2"
-    },
-    {
-      "file": "hero_normal_height_ao.png.import",
-      "bytes": 1095,
-      "sha256": "79151e607c2f5096cc5424079d33fe8fb6e8fdbeb88f2764b243618d11a0a3dd"
     },
     {
       "file": "sec_albedo_rough.png",
@@ -448,19 +438,9 @@
       "sha256": "3be45a7ce1f5b45bc0387fd933366bb66593469c7073815caeeabba14c505158"
     },
     {
-      "file": "sec_albedo_rough.png.import",
-      "bytes": 1081,
-      "sha256": "e8504806b7045b6b0d5c7929a02017c12f0e9809475a706660c04754b15952ed"
-    },
-    {
       "file": "sky_overcast_soil_2k.hdr",
       "bytes": 4568000,
       "sha256": "5414e1ac0c35e451d28595b2a2cba05e2ca301fdeb755b0a469408443093dafc"
-    },
-    {
-      "file": "sky_overcast_soil_2k.hdr.import",
-      "bytes": 1093,
-      "sha256": "81bec5507835f9a000431d1f3640c95bb21de18e36063176e15cc8208fa62871"
     },
     {
       "file": "terrain_patch_128m.apron.bin",

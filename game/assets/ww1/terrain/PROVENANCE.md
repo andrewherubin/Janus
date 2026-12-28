@@ -28,13 +28,9 @@ from the official provider endpoints and packed into runtime atlases by
 | File | Bytes | SHA-256 |
 |---|---:|---|
 | `hero_albedo_rough.png` | 11193667 | `46b93c2c6c636c3833925871d0be35a619c4d7be28ab28c688bf93e8cb9b7f38` |
-| `hero_albedo_rough.png.import` | 1084 | `66a3006d1c2de1b787dcbeefd92addf5f286ca96c1a26a28821cef08a872d332` |
 | `hero_normal_height_ao.png` | 11143544 | `34a939fd9c4cc5f60023180efccb7eccff1504fdadd25bda8e847b46f95f9df2` |
-| `hero_normal_height_ao.png.import` | 1095 | `79151e607c2f5096cc5424079d33fe8fb6e8fdbeb88f2764b243618d11a0a3dd` |
 | `sec_albedo_rough.png` | 10051746 | `3be45a7ce1f5b45bc0387fd933366bb66593469c7073815caeeabba14c505158` |
-| `sec_albedo_rough.png.import` | 1081 | `e8504806b7045b6b0d5c7929a02017c12f0e9809475a706660c04754b15952ed` |
 | `sky_overcast_soil_2k.hdr` | 4568000 | `5414e1ac0c35e451d28595b2a2cba05e2ca301fdeb755b0a469408443093dafc` |
-| `sky_overcast_soil_2k.hdr.import` | 1093 | `81bec5507835f9a000431d1f3640c95bb21de18e36063176e15cc8208fa62871` |
 | `terrain_patch_128m.apron.bin` | 136204 | `af3dcb6785a151902537fb38c62c65f5df0444de046488dfd8c717cd84d17451` |
 | `terrain_patch_128m.fixtures.json` | 6166 | `3d65ab84fb3bd67dc78f1b3478f78ce8f24812b79937d23a1d523b1c82a4679d` |
 | `terrain_patch_128m.height16.bin` | 132098 | `9155641bdab417b9193b984fecb9a46269bee40250381338b32016b1cf83a55a` |
