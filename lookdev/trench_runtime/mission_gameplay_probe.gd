@@ -513,7 +513,8 @@ func _case_german_assault_loop() -> void:
 	var ok: bool = (
 		str(rec["enemy_side"]) == "british_commonwealth"
 		and str(rec["weapon"]) == "gewehr_98"
-		and float((rec["spawn_pos"] as Array)[1]) < -100.0
+		and absf(float((rec["spawn_pos"] as Array)[0]) - 18.06) < 0.5
+		and absf(float((rec["spawn_pos"] as Array)[1]) + 89.18) < 0.5
 		and float((rec["first_objective_world"] as Array)[1]) > 80.0
 		and int(rec["enemies_initial"]) == 17
 	)

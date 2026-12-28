@@ -31,6 +31,11 @@ const BLOOM_PER_SHOT := 0.55
 const BLOOM_MAX := 3.0
 const BLOOM_RECOVERY_PER_S := 4.0
 const GRENADE_THROW_SPEED := 13.5
+const MUZZLE_FLASH_LIFE_S := 0.055
+const MUZZLE_FLASH_QUAD_SIZE := Vector2(0.092, 0.072)
+const MUZZLE_FLASH_COLOR := Color(1.0, 0.76, 0.36, 0.92)
+const VIEWMODEL_METALLIC_SCALE := 0.30
+const VIEWMODEL_SPECULAR_SCALE := 0.20
 
 var field: WW1TerrainField
 var side: String = Rules.SIDE_BRITISH
@@ -93,6 +98,12 @@ var _audio_ready: bool = false
 var _last_ground_y: float = 0.0
 var _initialized: bool = false
 var _prompt_block_reason: String = ""
+var _muzzle_flash_root: Node3D
+var _muzzle_flash_quads: Array[MeshInstance3D] = []
+var _muzzle_flash_mat: StandardMaterial3D
+var _muzzle_light: OmniLight3D
+var _muzzle_flash_t: float = 0.0
+var _muzzle_flash_tex: ImageTexture
 
 
 func setup(
@@ -155,6 +166,147 @@ func _build_rig(p_grip_doc: Dictionary) -> void:
 	var ok: bool = bool(rig.setup(viewmodel_root, weapon_id, faction_folder, p_grip_doc))
 	if not ok:
 		push_error("trench player: failed to build FP rig for %s/%s" % [faction_folder, weapon_id])
+		return
+	_tone_viewmodel_materials(rig.weapon_root)
+	_tone_viewmodel_materials(rig.arms_root)
+	if rig.fresh_mag_root != null:
+		_tone_viewmodel_materials(rig.fresh_mag_root)
+	if rig.clip_root != null:
+		_tone_viewmodel_materials(rig.clip_root)
+	if rig.flash_root != null:
+		rig.flash_root.scale = Vector3(0.0001, 0.0001, 0.0001)
+	if rig.smoke_root != null:
+		rig.smoke_root.scale = Vector3(0.0001, 0.0001, 0.0001)
+	if rig.flash_light != null:
+		rig.flash_light.visible = false
+	_build_muzzle_flash()
+
+
+func _tone_viewmodel_materials(root: Node) -> void:
+	if root == null:
+		return
+	var stack: Array = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back() as Node
+		for c in n.get_children():
+			stack.append(c)
+		if n is MeshInstance3D:
+			var mi: MeshInstance3D = n as MeshInstance3D
+			if mi.mesh == null:
+				continue
+			for s in range(mi.mesh.get_surface_count()):
+				var mat: Material = mi.get_active_material(s)
+				if mat is StandardMaterial3D:
+					var dup: StandardMaterial3D = (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
+					if dup.metallic_texture != null:
+						dup.metallic = clampf(dup.metallic, 0.0, VIEWMODEL_METALLIC_SCALE)
+					dup.metallic_specular = clampf(dup.metallic_specular, 0.0, VIEWMODEL_SPECULAR_SCALE)
+					dup.roughness = maxf(dup.roughness, 0.86)
+					dup.rim_enabled = false
+					if dup.metallic_texture != null:
+						dup.albedo_color = dup.albedo_color.darkened(0.14)
+					mi.mesh.surface_set_material(s, dup)
+				elif mat is ORMMaterial3D:
+					var dup_o: ORMMaterial3D = (mat as ORMMaterial3D).duplicate() as ORMMaterial3D
+					dup_o.metallic = clampf(dup_o.metallic, 0.0, VIEWMODEL_METALLIC_SCALE)
+					dup_o.metallic_specular = clampf(dup_o.metallic_specular, 0.0, VIEWMODEL_SPECULAR_SCALE)
+					dup_o.roughness = maxf(dup_o.roughness, 0.86)
+					dup_o.rim_enabled = false
+					dup_o.albedo_color = dup_o.albedo_color.darkened(0.14)
+					mi.mesh.surface_set_material(s, dup_o)
+
+
+func _build_star_texture() -> ImageTexture:
+	var size: int = 64
+	var img: Image = Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var half: float = float(size - 1) * 0.5
+	for y in range(size):
+		for x in range(size):
+			var px: float = (float(x) - half) / half
+			var py: float = (float(y) - half) / half
+			var r: float = sqrt(px * px + py * py)
+			if r >= 1.0:
+				img.set_pixel(x, y, Color(1.0, 0.82, 0.5, 0.0))
+				continue
+			var ang: float = atan2(py, px)
+			var core: float = pow(clampf(1.0 - r / 0.34, 0.0, 1.0), 2.0) * 0.95
+			var spikes: float = pow(maxf(0.0, absf(cos(ang * 3.0))), 10.0) * pow(1.0 - r, 1.8) * 0.9
+			var sub: float = pow(maxf(0.0, absf(cos(ang * 3.0 + 1.5707963))), 22.0) * pow(1.0 - r, 2.4) * 0.45
+			var a: float = clampf(core + spikes + sub, 0.0, 1.0)
+			var hot: float = clampf(core * 1.25 + spikes * 0.35, 0.0, 1.0)
+			img.set_pixel(x, y, Color(1.0, 0.80 + 0.16 * hot, 0.44 + 0.40 * hot, a))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
+func _build_muzzle_flash() -> void:
+	if rig == null or rig.weapon_root == null:
+		return
+	_muzzle_flash_root = Node3D.new()
+	_muzzle_flash_root.name = "TrenchMuzzleFlash"
+	_muzzle_flash_root.position = rig.socket_pos("muzzle") + Vector3(-0.012, 0.008, -0.055)
+	_muzzle_flash_root.visible = false
+	rig.weapon_root.add_child(_muzzle_flash_root)
+	_muzzle_flash_tex = _build_star_texture()
+	_muzzle_flash_mat = StandardMaterial3D.new()
+	_muzzle_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_muzzle_flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_muzzle_flash_mat.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+	_muzzle_flash_mat.albedo_texture = _muzzle_flash_tex
+	_muzzle_flash_mat.albedo_color = MUZZLE_FLASH_COLOR
+	_muzzle_flash_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_muzzle_flash_mat.disable_receive_shadows = true
+	_muzzle_flash_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	_muzzle_flash_mat.no_depth_test = false
+	var quad: QuadMesh = QuadMesh.new()
+	quad.size = MUZZLE_FLASH_QUAD_SIZE
+	for i in range(3):
+		var mi: MeshInstance3D = MeshInstance3D.new()
+		mi.name = "FlashQuad_%d" % i
+		mi.mesh = quad
+		mi.material_override = _muzzle_flash_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.rotation = Vector3(0.0, 0.0, float(i) * PI / 3.0)
+		mi.position = Vector3(0.0, 0.0, -0.012 * float(i))
+		_muzzle_flash_root.add_child(mi)
+		_muzzle_flash_quads.append(mi)
+	_muzzle_light = OmniLight3D.new()
+	_muzzle_light.name = "TrenchMuzzleLight"
+	_muzzle_light.light_color = Color(1.0, 0.72, 0.38)
+	_muzzle_light.light_energy = 0.0
+	_muzzle_light.omni_range = 1.35
+	_muzzle_light.omni_attenuation = 2.0
+	_muzzle_light.shadow_enabled = false
+	_muzzle_light.position = Vector3(0.0, 0.03, -0.22)
+	_muzzle_flash_root.add_child(_muzzle_light)
+	_muzzle_flash_mat.albedo_color = Color(MUZZLE_FLASH_COLOR.r, MUZZLE_FLASH_COLOR.g, MUZZLE_FLASH_COLOR.b, 0.0)
+
+
+func trigger_player_muzzle_flash() -> void:
+	_muzzle_flash_t = MUZZLE_FLASH_LIFE_S
+	if _muzzle_flash_root == null:
+		return
+	_muzzle_flash_root.rotation = Vector3(0.0, 0.0, rng.randf_range(0.0, TAU))
+	_muzzle_flash_root.scale = Vector3.ONE * rng.randf_range(0.88, 1.12)
+
+
+func _update_muzzle_flash(delta: float) -> void:
+	if _muzzle_flash_root == null:
+		return
+	if _muzzle_flash_t > 0.0:
+		_muzzle_flash_t = maxf(0.0, _muzzle_flash_t - delta)
+	var on: bool = _muzzle_flash_t > 0.0
+	_muzzle_flash_root.visible = on
+	if not on:
+		_muzzle_light.light_energy = 0.0
+		return
+	var k: float = clampf(_muzzle_flash_t / MUZZLE_FLASH_LIFE_S, 0.0, 1.0)
+	_muzzle_flash_mat.albedo_color = Color(
+		MUZZLE_FLASH_COLOR.r, MUZZLE_FLASH_COLOR.g, MUZZLE_FLASH_COLOR.b,
+		MUZZLE_FLASH_COLOR.a * clampf(k * 1.35, 0.0, 1.0)
+	)
+	_muzzle_light.light_energy = 0.20 * k * k
+	_muzzle_flash_root.scale = Vector3.ONE * (0.78 + 0.34 * k)
 
 
 func setup_audio(p_host: Node) -> void:
@@ -187,6 +339,11 @@ func teleport_to(feet: Vector3, p_yaw_deg: float) -> void:
 	bloom = 0.0
 	footstep_accum = 0.0
 	_timeline_aim_input = false
+	_muzzle_flash_t = 0.0
+	if _muzzle_flash_root != null:
+		_muzzle_flash_root.visible = false
+	if _muzzle_light != null:
+		_muzzle_light.light_energy = 0.0
 	_update_camera_nodes()
 
 
@@ -671,6 +828,7 @@ func step(dt: float, virt_input: Dictionary = {}) -> Dictionary:
 		rig.apply_snapshot(snap, delta, ctx)
 		if not new_events.is_empty():
 			rig.handle_events(new_events, snap)
+	_update_muzzle_flash(delta)
 	if _audio_ready and audio_bridge != null:
 		audio_bridge.update_listener()
 		audio_bridge.sync_clock(float(timeline.clock))
@@ -729,6 +887,7 @@ func _process_timeline_events(events: Array, snap: Dictionary) -> void:
 			"shot_fired":
 				shots_fired_total += 1
 				bloom = minf(BLOOM_MAX, bloom + BLOOM_PER_SHOT)
+				trigger_player_muzzle_flash()
 				var imp: Dictionary = CombatBallistics.recoil_impulse(
 					float(profile["recoil_vertical"]),
 					float(profile["recoil_horizontal"]),

@@ -26,16 +26,24 @@ manual movement feel QA, manual ADS sight-picture QA, manual QA of the 2 km shar
   Juniper Trench mission scene for both side-parameterized missions
   (`ww1_over_the_top` assault, `ww1_stand_to` defense) from either
   British/Commonwealth or German Empire contracts. It loads the compiled
-  `WW1PocketWorld` async (measured warm ready 2.27-2.87 s; loading overlay hides
+  `WW1PocketWorld` async (measured warm ready 2.23-2.87 s; loading overlay hides
   the inherited ~0.6 s kit-palette step), mirrors sector positions 180 degrees
-  for German contracts, uses snapped pocket anchors for spawns/objectives/
-  defenders, `WW1TerrainField` capsule grounding/collision, wire-belt proxies
-  and bidirectional ladder/vault traversal (normal + reverse enemy ladders).
+  for German contracts, spawns in the side's snapped dressed hero fire bay
+  (`front_bay_2`, British (-18.06,3.10,89.18), German mirrored), uses snapped
+  pocket anchors for objectives/defenders, `WW1TerrainField` capsule grounding/
+  collision, wire-belt proxies and bidirectional ladder/vault traversal
+  (normal + reverse enemy ladders). Review polish restored pocket look-dev
+  sky/tonemap/fog/sun-white-balance grading, added template/viewmodel material
+  toning (matte metal/arms, no chrome/gold), and phase-specific banners.
 - **Player/feel:** first-person camera stack reusing Feel Lab `feel_rig.gd`
   (SMLE/G98 LOD0 + FP arms + grip IK + bolt/mag/clip manipulation + pooled
-  flash/smoke/casings) and `feel_audio.gd` -> `WW1AudioRuntime`; heavy-sim
-  `WW1MovementRules` walk 2.4/crouch 1.4/sprint 4.2 m/s with stamina,
-  cooldown/exhaustion and sprint blocks while ADS/crouched; pure
+  casings) and `feel_audio.gd` -> `WW1AudioRuntime`; the oversized ADS muzzle
+  blob was replaced with a compact 3-quad procedural star flash + soft gun
+  smoke and suppressed legacy FeelRig flash/smoke/light, with the own muzzle
+  light lowered to energy 0.20/range 1.35 so iron sights stay readable and
+  steel is matte. Heavy-sim `WW1MovementRules` walk 2.4/crouch 1.4/sprint
+  4.2 m/s with stamina, cooldown/exhaustion and sprint blocks while
+  ADS/crouched; pure
   `WW1ActionTimeline` ADS 0.36/0.29 s FOV 74/48, fire, automatic 0.72 s bolt
   cycle, SMLE 2.45 s / G98 2.62 s reload with reserve planning (10/40, 5/30),
   bayonet and grenade timings; ballistic spread/recoil/hit zones via
@@ -51,17 +59,24 @@ manual movement feel QA, manual ADS sight-picture QA, manual QA of the 2 km shar
   `AnimationTree` locomotion/crouch and `SoldierPoser` two-handed weapon IK
   overlay for the nearest up to 8 actors within 24 m; AI hold/advance/contest
   nodes, LOS + vision/hearing detection, telegraphed deterministic-accuracy
-  fire/tracers/whiz/pooled FX, grenadiers, friendly fire off.
-- **Mission loop/FX/HUD/audio:** prep -> creeping barrage impacts/audio and
-  shell-cut wire -> objective actions (clear bays/traverse, bomb dugout,
+  fire/tracers/whiz/pooled FX, grenadiers, friendly fire off; polish added
+  enemy weapon recoil kick, per-actor advance desync and varied defender
+  crouch/home-yaw poses.
+- **Mission loop/FX/HUD/audio:** prep -> creeping barrage impacts/audio/smoke
+  and shell-cut wire -> objective actions (clear bays/traverse, bomb dugout,
   capture strongpoint) or defense hold/breach -> consolidate -> counterattack
   waves -> relief victory; timeouts/phase timeout/line breach/player bleed-out
-  losses; pooled tracer/flash/smoke/explosion FX; sparse HUD (5-line objective
-  tracker, compass/range, phase clock/wave readout, health/stamina, ammo/
-  reserve/grenade/state, prompt, hit marker, vignette, briefing/result).
-  `WW1AudioRuntime` wired for timeline weapon/footstep/reload events, enemy
-  fire/impacts/artillery/grenade explosions/whiz, 4 ambient beds and 4 landmark
-  detail emitters (CC0 manifest only; manual listening pending).
+  losses; pooled tracer/flash/soft-billboard smoke/explosion FX (24 tracers,
+  128 billboard smoke puffs with runtime-generated cloud texture, 8 flashes)
+  and short enemy tracer segments; khaki/brass HUD with larger 14-44 px fonts
+  (5-line objective tracker, compass/range, phase clock/wave readout, health/
+  stamina, ammo/reserve/grenade/state, prompt, hit marker, vignette) hidden
+  while briefing/result overlays show concise copy, mission-specific phase
+  banners, and a debrief card with subtitle + actual simulation stats
+  (time/objectives/kills/accuracy/wounds/waves). `WW1AudioRuntime` wired for
+  timeline weapon/footstep/reload events, enemy fire/impacts/artillery/
+  grenade explosions/whiz, 4 ambient beds and 4 landmark detail emitters (CC0
+  manifest only; manual listening pending).
 - **Host-authority/snapshot hooks:** `get_snapshot()/get_mission_state()`,
   `restore_snapshot()/apply_snapshot()` (schema
   `janus-ww1-trench-mission-snapshot-v1`: sector snapshot + player vitals/
@@ -73,26 +88,32 @@ manual movement feel QA, manual ADS sight-picture QA, manual QA of the 2 km shar
   sector loops both sides, movement/stamina/traversal, weapon ADS/fire/bolt/
   reload/reserve/events, mission snapshot, file/scene contract). Headless
   probes under `lookdev/trench_runtime/`: smoke 4/4 mission/side PASS (ready
-  2.27-2.55 s, reload/crouch/grenade/audio/snapshot/clean teardown), gameplay
+  2.23-2.53 s, reload/crouch/grenade/audio/snapshot/clean teardown), gameplay
   6/6 PASS (assault British full victory, defense British victory, defense
   German breach loss at 212.6 s, FF + bleed-out death, snapshot replay equal,
-  German mapping; includes ladder up/down, wire collision/cut, real shot kill),
-  soak 60 s x2 PASS (max 17/6 active, FX 41/15, nodes 1,142/973, 0 ground/
-  bounds/cap/NaN issues). Forward+ 12 shots per resolution at 1920x1080 and
-  1600x900 (temp outside repo) inspected; 6-station 1080p bench
-  `bench_1080.json`: avg 9.04-10.93 ms, p95 9.59-12.46, p99 9.82-14.30, max
-  15.56, 1% low 66.8-96.2 fps, draws 269-343, prims 1.62-1.87M, video mem
-  ~757 MB, nodes 858/539 (an earlier quieter run: 6.4-7.6 ms avg, p95
-  6.9-8.4, p99 7.1-8.8). Details/controls/gaps: `docs/lookdev/TRENCH_MISSION.md`.
+  German hero-spawn mapping (18.06,-89.18)->objective (27.94,89.18); includes
+  ladder up/down, wire collision/cut, real shot kill), soak 60 s x2 PASS (max
+  17/6 active, FX 41/15, nodes 1,142/973, 0 ground/bounds/cap/NaN issues,
+  update avg 10.0/9.8 ms). Forward+ 16 shots per resolution at 1920x1080,
+  1600x900 and 1280x720 plus `all` 4x4 and `combat` 3x4 contact sheets per
+  resolution under `...\lookdev-shots\trench_runtime\final\`
+  (1920x1080/1600x900/1280x720/sheets) inspected; 6-station 1080p bench
+  `final\bench\bench_1080.json`: avg 6.72-11.81 ms, p95 8.15-15.10, p99
+  8.48-16.50, max 18.20, 1% low 57.5-106.9 fps, draws 230-348, prims
+  1.49-2.12M, video mem 754-758 MB, nodes 961/642. Details/controls/gaps:
+  `docs/lookdev/TRENCH_MISSION.md`.
 - **Pending/honest gaps:** not wired into Boot/Hub/contracts/Loading/Results/
   save-XP-roster or main menu (legacy WW2 mission scene remains fallback);
   no ENet co-op, only hooks; existing 8 enemy archetypes only (no MG emplacement
   / separate sergeant), shared CC0 weaponless clips + GDScript IK overlay (no
   authored rifle clips), no kit colliders (terrain/capsule + wire + traversal
-  anchors), no fire-step raised walk surface (ladder/vault required), enemy
-  movement ignores wire collision, no manual listening/visual/interactive
-  1280x720 playtest QA or Gate sign-off. Main UI, `project.godot`, data JSON
-  and legacy scene were not changed.
+  anchors), no fire-step raised walk surface (ladder/vault remains required;
+  auto-climb against fire steps is awkward), enemy movement ignores wire
+  collision, no manual listening/visual/interactive 1280x720 playtest QA or
+  Gate sign-off. Visual evidence uses probe teleports/forced objective
+  interact/clearing for deterministic staging while enemy fire/aim and mission
+  completion use real runtime paths. Main UI, `project.godot`, data JSON and
+  legacy scene were not changed.
 
 This file is the single source of truth for what is implemented. Do not claim
 anything beyond this list without adding code and passing tests.

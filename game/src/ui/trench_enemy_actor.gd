@@ -46,6 +46,7 @@ var _left_wrist_local: Vector3 = Vector3.ZERO
 var _weapon_fit: Dictionary = {}
 var _built: bool = false
 var _finalized_death: bool = false
+var _recoil: float = 0.0
 
 
 func setup(
@@ -277,6 +278,17 @@ func hit_origin() -> Vector3:
 	return global_position + Vector3(0.0, 0.72 - 0.30 * clampf(crouch_blend, 0.0, 1.0), 0.0)
 
 
+func kick_fire() -> void:
+	_recoil = minf(1.0, _recoil + 0.75)
+
+
+func advance_initial(seconds: float) -> void:
+	if _tree != null and seconds > 0.0:
+		_tree.advance(seconds)
+		if _player != null:
+			_player.advance(seconds)
+
+
 func die() -> void:
 	if dead:
 		return
@@ -304,7 +316,11 @@ func advance(dt: float, use_overlay: bool) -> void:
 		return
 	_apply_params()
 	_tree.advance(dt)
+	_recoil = maxf(0.0, _recoil - dt * 8.0)
 	var wx: Transform3D = _apply_chest_delta(_base_weapon_xf())
+	if _recoil > 0.0:
+		wx.origin += Vector3(0.0, 0.008 * _recoil, 0.030 * _recoil)
+		wx.basis = wx.basis * Basis(Vector3.RIGHT, deg_to_rad(5.5 * _recoil))
 	if _weapon_root != null:
 		_weapon_root.transform = wx
 	if use_overlay and _skel != null:
