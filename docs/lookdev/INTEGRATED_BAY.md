@@ -125,34 +125,41 @@ floating and no figure is in the rest A-pose.
 
 **Polish branch addition (`lookdev/characters-polish`, not merged):**
 `soldier_poser.gd` exposes `apply_weapon_fit_arm(grip_doc, weapon_id, side, xf, pole)`
-built on `ik_arm_transform(side, wrist_target, hand_global_rot, pole)` and
-`apply_grip_pose(grip_doc, side, pose_name)`. `grip_poses.json` v2 carries a
-`weapon_fit` entry for the SMLE No.1 Mk III and Gewehr 98 (hand bone origin
-`wrist_pos_m` + orientation `hand_rot_quat_xyzw` in weapon-local glTF space
-plus the pre-solved finger pose name; see `docs/lookdev/CHARACTERS_LAB.md`).
-The lab loads `res://game/assets/ww1/characters/grip_poses.json` before
-building the characters, and `_solve_arms_for_weapon()` places both hands from
-the weapon-local fits (IK reaches the fitted wrist transform, hand rotation is
-authoritative, finger deltas wrap the stock/fore-end) instead of the earlier
-hand-direction hints. The first-person arms rig (`_build_fp_rig`) uses the
-same SMLE `weapon_fit` entries: the FP camera-space weapon puts the fitted
-right wrist at `(0.100, −0.055, −0.145)` with inner rotation
-`(1.5°, 8.0°, −8.0°)` (sling hidden), and both FP arms are solved from the
-weapon fit transformed into the arms model space (`Basis(UP, PI)` at
-`(0.0, −1.60, −0.085)`), so both hands visibly grip the SMLE (right hand on
-the stock wrist with index on the trigger, left hand cupped under the
-fore-end ahead of the magazine). The character GLBs in this branch also carry
-detailed LOD0 hands + nail plates, longer arms, a dedicated 2K FP hand atlas,
-upper-arm-capped FP sleeves, polished faces, Brodie scrim net, Stahlhelm/boot/
-webbing detail, fixed German canister clearance and 1K gear atlas.
+built on `ik_arm_transform(side, wrist_target, hand_global_rot, pole)`,
+`apply_grip_pose(grip_doc, side, pose_name)` and `attached_point(bone, rest_point)`
+(used for eye/cheek diagnostics). `grip_poses.json` v3 carries `weapon_fit`
+entries for the SMLE No.1 Mk III and Gewehr 98 (hand bone origin `wrist_pos_m`
++ orientation `hand_rot_quat_xyzw` in weapon-local glTF space, pre-solved
+finger pose name, and for the right hand a `hand_frame` u/f/n + orientation/
+contact diagnostics enforcing the thumb-up handshake grip; see
+`docs/lookdev/CHARACTERS_LAB.md`). The lab loads
+`res://game/assets/ww1/characters/grip_poses.json` before building the
+characters; aiming figures mount the weapon on the posed eye line
+(`mount="eye"`, eye rest anchors from the generator; cheek weld via head roll
+13 deg, body drop 0.075 m, twist -30 deg, pelvis yaw -10 deg, left clavicle
+protraction -16 deg) and `_solve_arms_for_weapon()` places both hands from the
+weapon-local fits with model-space poles `(-0.62,-0.78,-0.55)` right /
+`(0.45,-0.95,-0.20)` left instead of the earlier hand-direction hints. The
+first-person arms rig (`_build_fp_rig`) uses the shared FP helpers in
+`soldier_poser.gd` (`fp_model_xf`, `fp_weapon_form`, `apply_fp_grips`): FOV 74,
+arms skeleton yaw 180 deg at `(0.0, -1.617, -0.131)` m, weapon Euler
+`(2 deg, 7 deg, -7 deg)` with right wrist anchored at camera
+`(0.115, -0.135, -0.30)` m, left upperarm shoulder offset `(0.04, 0, -0.17)`
+m and camera-space poles `(0.55, -0.80, 0.15)` / `(-0.60, -0.80, -0.10)` so
+both forearms enter from the lower corners with elbows out of frame. The
+character GLBs in this branch carry detailed sculpted LOD0 hands + nail
+plates, longer arms, dedicated 2K FP sleeve + hand atlases, natural-volume FP
+sleeves with closed rolled cuffs/keeper strap/brass button, matching thicker
+TP sleeves, polished faces, Brodie scrim net, Stahlhelm/boot/webbing detail,
+fixed German canister clearance and 1K gear atlas.
 
 **Weapons in context:** SMLE No.1 MkIII on British A/B/C, Gewehr 98 on German
 A/B (all LOD0, 26,752 / 29,928 tris); two more LOD0 rifles (SMLE + Gewehr 98)
 crossed on the supply crates in Bay 2 for the `weapons_gear` still life; four
 Mills No.5 LOD0 grenades (stand/lying on the crates, one on the platform);
 `first_person_trench` uses a camera-local British `*_fp_arms.glb` (two arm
-material slots: LOD0 uniform sleeve atlas + dedicated 2K FP hand atlas, see
-`CHARACTERS_LAB.md`) posed by the weapon-fit solver to the SMLE hip
+material slots: dedicated 2K FP sleeve atlas + dedicated 2K FP hand atlas, see
+`CHARACTERS_LAB.md`) posed by the shared FP helpers to the SMLE hip
 composition described above (sling hidden).
 
 ## 3. Stations (cameras are deterministic; keys 1–8 interactive, Esc quits)
@@ -168,7 +175,7 @@ camera-local FP rig visibility change. `--station=<name>` selects one,
 | 3 | `nml_combat` | pos `(-3.2, ground+1.12, 15.9)`, target `(9.7, 2.55, 24.3)`, 54° | medium-low NML shot: British C advancing/aiming at right, German B crouched by crater debris/tree at left, broken wire mid-ground, ruin strongpoint beyond |
 | 4 | `duo_closeup` | pos `(0.95, ground+1.25, 23.9)`, target `(1.20, ground+1.10, 20.0)`, 45° | British C (left) and German B (right) in the same frame 3.5 m apart: held SMLE/G98, uniform/webbing/helmet read, crater debris and distant wire/sandbag stacks |
 | 5 | `weapons_gear` | pos `(-3.48, crate_base+0.84, 0.88)`, target `(-3.52, crate_base+0.56, 2.25)`, 60° | close still life: stacked grenade/ammo crates, three Mills No.5 on top, SMLE and Gewehr 98 crossed diagonally across the crate fronts, revetment chalk wall and sandbag platform beside |
-| 6 | `first_person_trench` | FP camera `(5.85, ground(5.9,1.5)+1.66, 1.48)`, target `(9.4, eye−0.10, 1.55)`, 72° | first-person view in Bay 3 with the British FP arms + SMLE viewmodel, duckboards, corrugated/timber revetments, ladder, barrel/crate and sandbagged rim |
+| 6 | `first_person_trench` | FP camera `(5.85, ground(5.9,1.5)+1.66, 1.48)`, target `(9.4, eye−0.10, 1.55)`, 74° | first-person view in Bay 3 with the British FP arms + SMLE viewmodel, duckboards, corrugated/timber revetments, ladder, barrel/crate and sandbagged rim |
 | 7 | `bay1_dugout` | pos `(-7.85, bay1_floor+2.20, 1.05)`, target `(-10.7, bay1_floor+1.22, 0.85)`, 64° | Bay 1: timber-framed dugout entrance with corrugated hood, wet sump-glossed floor, duckboards, corrugated revetment, barrel, sandbags above |
 | 8 | `overview_bay` | pos `(3.8, ground(3.8,−8.8)+6.4, −8.8)`, target `(-0.4, 1.0, 8.5)`, 50° | 12–20 m establishing view over the 30 m trench line: Bay 3 (left), Bay 2 fire-step/British A (centre), Bay 1 dugout (right), wire belts, wet craters, NML skirmish and ruin strongpoint |
 
@@ -188,7 +195,8 @@ draw calls, primitives, save error).
 **Polish-branch re-renders (2026-12-27, outside repo):**
 - iteration 3 (grip presets, faces, gear maps): `C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\characters\polish\integrated\1920x1080\<station>_1920x1080.png` (all eight stations).
 - iteration 4 (weapon-fit grips + detailed hands + two-arm FP rig): `C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\characters\polish\integrated_v4\1920x1080\<station>_1920x1080.png` (all eight stations).
-- iteration 5 (hand sculpt + 2K skin, re-solved fits, snug rolled cuffs/sleeve wear, welded smooth FP arms): `C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\characters\polish\integrated_v5\1920x1080\<station>_1920x1080.png` (all eight stations; current best set - `first_person_trench` uses the rebuilt FP arms + SMLE fit). The `integrated` report numbers and bench above describe the original `lookdev/integrated-bay` assets.
+- iteration 5 (hand sculpt + 2K skin, re-solved fits, snug rolled cuffs/sleeve wear, welded smooth FP arms): `C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\characters\polish\integrated_v5\1920x1080\<station>_1920x1080.png`.
+- iteration 6 (thumb-up right-hand solve, natural-volume FP sleeves with dedicated 2K sleeve atlas + closed rolled cuffs/strap/brass button, thicker TP sleeves, eye-line aiming stance): `C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\characters\polish\integrated_v6\1920x1080\<station>_1920x1080.png` and `...\integrated_v6\1600x900\<station>_1600x900.png` (all eight stations at both sizes; current best set - `first_person_trench` uses FOV 74, the rebuilt FP arms/sleeve atlas and SMLE fit; aiming figures use the eye-line mount + head roll). The `integrated` report numbers and bench above describe the original `lookdev/integrated-bay` assets (the v6 `first_person_trench` station reports 262 draw calls / 1,021,175 primitives at 1920x1080).
 
 All 16 PNGs were reopened after rendering; every image is non-blank
 (luma mean 0.23–0.62, std 0.08–0.29), exact requested dimensions, 1.2–3.3 MB.
@@ -273,13 +281,19 @@ LOD/streaming policy.
   ~30 m centre. The foreground-to-horizon layers make the scene feel like a
   place rather than isolated assets on a plane.
 - `first_person_trench` works: the committed British FP arms + SMLE hip
-  composition sits inside Bay 3 with revetments, duckboards, ladder and
-  sandbagged rim. Both arms are posed from the SMLE `weapon_fit` solve: the
-  right hand reads on the stock wrist with the index finger on the trigger
-  and the left hand cups the fore-end ahead of the magazine; both khaki
-  sleeves (welded upper arm + forearm + snug rolled cuffs with keeper strap
-  and button, folds and dirt/damp wear) enter from the bottom corners, and
-  the FP hand mesh uses its dedicated 2K atlas with the new hand sculpt/nails.
+  composition (FOV 74) sits inside Bay 3 with revetments, duckboards, ladder
+  and sandbagged rim. Both arms are posed from the SMLE `weapon_fit` solve via
+  the shared `soldier_poser.gd` FP helpers (`fp_model_xf`/`fp_weapon_form`/
+  `apply_fp_grips`, left shoulder offset forward, poles below frame): the
+  right hand reads thumb-up on the stock wrist with the index finger pad on
+  the trigger and the left hand cups the fore-end ahead of the magazine; both
+  sleeves (dedicated smooth FP lofts with adult male volume, folds, seam
+  ridge, closed rolled cuffs + keeper strap + brass button, dedicated 2K
+  sleeve atlas with wool-serge weave/dirt/damp) enter from the lower corners
+  without dominating the frame, and the FP hand uses its dedicated 2K atlas
+  with the hand sculpt/nails. Aiming figures (British A/C, German A/B) use
+  the eye-line mount with cheek weld/head roll and new arm poles; British B's
+  high-port retains the shoulder-anchor mount with the thicker sleeves.
 - `inside_trench_bay` connects revetted walls, duckboards, raised firing
   platform with British A, crouched British B, ladder, sandbag stacks and
   crates/Mills in one readable interior.
@@ -296,18 +310,24 @@ LOD/streaming policy.
    courses to clear the 2.3 m-deep bay parapet exaggerates this. The sandbag
    parapet/parados runs in Bay 1/3 are more convincing at distance.
 2. **Characters/hands are improved but still stylised, not photoreal.**
-   Faces are low-poly heads with painted eyes/hair; iteration 5 fits both
-   hands physically to each weapon (SMLE/G98 `weapon_fit` solves: right palm
-   on the stock wrist with index on the trigger and thumb over the top-left,
-   left hand cupped under the fore-end ahead of the magazine with fingers on
-   the right side and thumb on the left) and adds anatomical hand sculpt
-   (knuckles, tapered phalanges, creases, palm pads), conformed nails +
-   cuticle/under-nail dirt and 2K skin maps; the left palm heel still floats
-   ~16-19 mm off the narrow fore-end and support-hand vertices sink up to
-   -2.2/-3.1 mm (-1.8/-2.1 mm right). British B's high-port SMLE crosses the
-   frame prominently; British C/German B stand/duel in fairly open ground in
-   `over_the_top`. All poses are static one-off IK poses — no animation clips,
-   cloth, facial or breathing motion.
+   Faces are low-poly heads with painted eyes/hair; iteration 6 re-solves the
+   right-hand trigger grips from an explicit thumb-up handshake frame (SMLE:
+   thumb-up dot 0.957 / palm-inward 0.974 / finger-forward 0.983; G98:
+   0.964 / 0.985 / 0.979; index pad on trigger -0.37/-0.73 mm; thumb tip
+   wrapped over top-left) and adds anatomical hand sculpt (knuckles, tapered
+   phalanges, creases, palm pads), conformed nails + cuticle/under-nail dirt,
+   2K skin maps, dedicated smooth FP sleeves with adult volume/rolled cuffs/
+   2K sleeve atlas, and eye-line aiming stance (cheek-to-comb gap 3-6 mm,
+   zero sight-line error, dropped elbow poles). Remaining: the left palm heel
+   still floats ~16-19 mm off the narrow fore-end and the right palm-centre
+   landmark 3.3-4.5 mm off the rounded stock shoulder; support vertices sink
+   up to -2.2/-3.1 mm and right-hand -1.8/-2.6 mm; the right index MCP is
+   nearly straight while PIP/DIP flex onto the trigger, the rigid 53-bone rig
+   has no wrist joint (large measured wrist-bend angles hidden by cuffs), and
+   the right elbow remains somewhat forward (z +0.24 m, 5 cm below shoulder).
+   British B's high-port SMLE crosses the frame prominently; British C/German
+   B stand/duel in fairly open ground in `over_the_top`. All poses are static
+   one-off IK poses — no animation clips, cloth, facial or breathing motion.
 3. **Manifest support-hand socket not used directly.** The weapon manifest
    `left_hand_grip` (`z = −0.43` SMLE / `−0.455` G98) is still beyond the
    lengthened 0.55 m shoulder-to-wrist reach of this rig while the butt is

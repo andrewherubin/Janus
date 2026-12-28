@@ -1,6 +1,6 @@
 {
   "schema": "janus-ww1-character-grips-v1",
-  "version": 2,
+  "version": 3,
   "rig": {
     "preset": "MPFB2 game_engine",
     "bone_count": 53,
@@ -44,14 +44,14 @@
     "quat_layout": "[x, y, z, w]",
     "curl_axis": "local +X for every finger bone curls toward the palm on both hands",
     "wrist": "optional wrist_deg is a hand-local delta applied after the hand is posed by IK: hand_global_quat = hand_global_quat * euler_quat(wrist_deg); fitted poses keep wrist_deg = [0,0,0]",
-    "weapon_fit": "per-weapon, per-hand solve in weapon-local glTF coordinates (X right, Y up, Z back, metres): wrist_pos_m is the hand bone head and hand_rot_quat_xyzw is the hand bone global orientation (x,y,z,w). For weapon transform xf in skeleton model space: wrist_model = xf * wrist_pos_m; hand_global_rot_model = xf.basis.get_rotation_quaternion() * hand_rot_quat_xyzw; then apply the referenced pose's finger deltas.",
+    "weapon_fit": "per-weapon, per-hand solve in weapon-local glTF coordinates (X right, Y up, Z back, metres): wrist_pos_m is the hand bone head and hand_rot_quat_xyzw is the hand bone global orientation (x,y,z,w). For weapon transform xf in skeleton model space: wrist_model = xf * wrist_pos_m; hand_global_rot_model = xf.basis.get_rotation_quaternion() * hand_rot_quat_xyzw; then apply the referenced pose's finger deltas. Right-hand entries also carry hand_frame (rest hand-local radial/finger/palm-normal unit vectors u/f/n) and diagnostics; the right-hand trigger grip is solved from an explicit thumb-up handshake frame: u (thumb/radial side) aligned with stock +Y, f (wrist->knuckles) aligned forward -Z, n (palm normal) aligned inward-left -X, so thumb wraps over the top/left of the wrist stock, palm contacts the right side, middle/ring/pinky wrap under/around, and the index pad rests on the trigger face with natural MCP/PIP/DIP flexion.",
     "godot_apply": "soldier_poser.gd: poser.apply_weapon_fit_arm(grip_doc, weapon_id, side, xf, pole) (uses ik_arm_transform + apply_grip_pose) then solve_fk(); generic finger presets use apply_grip_pose() after solve_fk()/ik_arm()",
     "blender_apply": "pose_bone.rotation_mode = 'QUATERNION'; pose_bone.rotation_quaternion = Quaternion((w, x, y, z)) from quat_xyzw"
   },
   "poses": {
     "rifle_right_grip_smle": {
-      "label": "SMLE No.1 Mk III right-hand trigger grip",
-      "description": "Weapon-fit solve: palm on the stock wrist, middle/ring/pinky wrapped under/around, index pad on the trigger, thumb over the wrist. Use with weapon_fit.smle_no1_mk3.right.",
+      "label": "SMLE No.1 Mk III right-hand trigger grip (thumb-up handshake frame)",
+      "description": "Weapon-fit solve from an explicit thumb-up hand frame: palm against the right side of the stock wrist, web high behind the tang, thumb wrapped over the top/left, middle/ring/pinky wrapped under/around, and the index finger curled onto the trigger face. Use with weapon_fit.smle_no1_mk3.right.",
       "hand": "r",
       "wrist_deg": [
         0.0,
@@ -258,13 +258,13 @@
           "euler_deg": [
             0.0,
             0.0,
-            -62.31
+            54.43
           ],
           "quat_xyzw": [
             0.0,
             0.0,
-            -0.517355,
-            0.855771
+            0.457331,
+            0.889297
           ]
         },
         "index_02_r": {
@@ -282,180 +282,190 @@
         },
         "index_03_r": {
           "euler_deg": [
-            0.0,
+            62.03,
             0.0,
             0.0
           ],
           "quat_xyzw": [
+            0.515262,
             0.0,
             0.0,
-            0.0,
-            1.0
+            0.857032
           ]
         },
         "middle_01_r": {
           "euler_deg": [
-            61.03,
+            18.57,
             0.0,
-            -7.19
+            15.21
           ],
           "quat_xyzw": [
-            0.506765,
-            -0.031839,
-            -0.054019,
-            0.859801
+            0.159926,
+            0.021353,
+            0.130609,
+            0.978217
           ]
         },
         "middle_02_r": {
           "euler_deg": [
-            36.21,
+            44.5,
             0.0,
             0.0
           ],
           "quat_xyzw": [
-            0.310759,
+            0.378649,
             0.0,
             0.0,
-            0.950489
+            0.925541
           ]
         },
         "middle_03_r": {
           "euler_deg": [
-            36.37,
+            67.11,
             0.0,
             0.0
           ],
           "quat_xyzw": [
-            0.312086,
+            0.552737,
             0.0,
             0.0,
-            0.950054
+            0.833356
           ]
         },
         "pinky_01_r": {
           "euler_deg": [
-            29.32,
+            82.0,
             0.0,
-            20.47
+            31.51
           ],
           "quat_xyzw": [
-            0.249055,
-            0.044969,
-            0.171901,
-            0.95205
+            0.631412,
+            0.178136,
+            0.204922,
+            0.726356
           ]
         },
         "pinky_02_r": {
           "euler_deg": [
-            27.19,
+            1.83,
             0.0,
             0.0
           ],
           "quat_xyzw": [
-            0.235057,
+            0.015969,
             0.0,
             0.0,
-            0.971982
+            0.999872
           ]
         },
         "pinky_03_r": {
           "euler_deg": [
-            31.71,
+            22.76,
             0.0,
             0.0
           ],
           "quat_xyzw": [
-            0.273204,
+            0.197315,
             0.0,
             0.0,
-            0.961956
+            0.98034
           ]
         },
         "ring_01_r": {
           "euler_deg": [
-            55.41,
+            63.24,
             0.0,
-            -21.16
+            31.51
           ],
           "quat_xyzw": [
-            0.457015,
-            -0.085363,
-            -0.162558,
-            0.870302
+            0.504587,
+            0.142356,
+            0.231215,
+            0.819553
           ]
         },
         "ring_02_r": {
           "euler_deg": [
-            29.18,
+            23.36,
             0.0,
             0.0
           ],
           "quat_xyzw": [
-            0.2519,
+            0.202445,
             0.0,
             0.0,
-            0.967753
+            0.979294
           ]
         },
         "ring_03_r": {
           "euler_deg": [
-            36.34,
+            54.56,
             0.0,
             0.0
           ],
           "quat_xyzw": [
-            0.311837,
+            0.458339,
             0.0,
             0.0,
-            0.950135
+            0.888777
           ]
         },
         "thumb_01_r": {
           "euler_deg": [
-            26.42,
-            -5.94,
-            41.32
+            12.19,
+            -21.06,
+            -9.08
           ],
           "quat_xyzw": [
-            0.231335,
-            0.033321,
-            0.354103,
-            0.90553
+            0.089678,
+            -0.18941,
+            -0.058039,
+            0.97607
           ]
         },
         "thumb_02_r": {
           "euler_deg": [
-            47.16,
-            78.05,
-            33.49
+            16.64,
+            43.12,
+            -11.77
           ],
           "quat_xyzw": [
-            0.131328,
-            0.642151,
-            -0.036064,
-            0.754383
+            0.17115,
+            0.347893,
+            -0.147249,
+            0.909943
           ]
         },
         "thumb_03_r": {
           "euler_deg": [
-            50.96,
-            -42.21,
-            45.41
+            27.23,
+            -97.4,
+            14.94
           ],
           "quat_xyzw": [
-            0.495704,
-            -0.144953,
-            0.467971,
-            0.717126
+            0.248969,
+            -0.703758,
+            0.258738,
+            0.61302
           ]
         }
       },
       "fit_weapon": "smle_no1_mk3",
       "fit_side": "right",
       "fit_diagnostics": {
-        "cost": 1900.1,
-        "pen_min_mm": -2.1,
-        "pen_below_3": 0
+        "cost": 1630.1,
+        "pen_min_mm": -1.83,
+        "pen_below_3": 0,
+        "thumb_up_dot": 0.957,
+        "palm_inward_dot": 0.974,
+        "finger_fwd_dot": 0.983,
+        "wrist_rot_deg": 16.9,
+        "index_tip_trigger_mesh_mm": -0.37,
+        "thumb_tip_weapon_m": [
+          -0.0112,
+          0.0067,
+          0.0058
+        ]
       }
     },
     "rifle_left_support_smle": {
@@ -863,13 +873,13 @@
       "fit_side": "left",
       "fit_diagnostics": {
         "cost": 2637.1,
-        "pen_min_mm": -3.1,
+        "pen_min_mm": -3.07,
         "pen_below_3": 1
       }
     },
     "rifle_right_grip_g98": {
-      "label": "Gewehr 98 right-hand trigger grip",
-      "description": "Weapon-fit solve: palm on the stock wrist, middle/ring/pinky wrapped under/around, index pad on the trigger, thumb over the wrist. Use with weapon_fit.gewehr_98.right.",
+      "label": "Gewehr 98 right-hand trigger grip (thumb-up handshake frame)",
+      "description": "Weapon-fit solve from an explicit thumb-up hand frame: palm against the right side of the stock wrist, web high behind the tang, thumb wrapped over the top/left, middle/ring/pinky wrapped under/around, and the index finger curled onto the trigger face. Use with weapon_fit.gewehr_98.right.",
       "hand": "r",
       "wrist_deg": [
         0.0,
@@ -1074,32 +1084,97 @@
         },
         "index_01_r": {
           "euler_deg": [
+            0.48,
             0.0,
-            0.0,
-            -58.9
+            54.43
           ],
           "quat_xyzw": [
-            0.0,
-            0.0,
-            -0.491664,
-            0.870785
+            0.003725,
+            0.001916,
+            0.457327,
+            0.889289
           ]
         },
         "index_02_r": {
           "euler_deg": [
-            0.0,
+            1.12,
             0.0,
             0.0
           ],
           "quat_xyzw": [
+            0.009774,
             0.0,
             0.0,
-            0.0,
-            1.0
+            0.999952
           ]
         },
         "index_03_r": {
           "euler_deg": [
+            77.35,
+            0.0,
+            0.0
+          ],
+          "quat_xyzw": [
+            0.624902,
+            0.0,
+            0.0,
+            0.780703
+          ]
+        },
+        "middle_01_r": {
+          "euler_deg": [
+            10.55,
+            0.0,
+            9.11
+          ],
+          "quat_xyzw": [
+            0.091646,
+            0.007301,
+            0.07908,
+            0.99262
+          ]
+        },
+        "middle_02_r": {
+          "euler_deg": [
+            47.98,
+            0.0,
+            0.0
+          ],
+          "quat_xyzw": [
+            0.406577,
+            0.0,
+            0.0,
+            0.913616
+          ]
+        },
+        "middle_03_r": {
+          "euler_deg": [
+            60.1,
+            0.0,
+            0.0
+          ],
+          "quat_xyzw": [
+            0.500756,
+            0.0,
+            0.0,
+            0.865589
+          ]
+        },
+        "pinky_01_r": {
+          "euler_deg": [
+            87.03,
+            0.0,
+            31.51
+          ],
+          "quat_xyzw": [
+            0.662677,
+            0.186957,
+            0.196908,
+            0.69795
+          ]
+        },
+        "pinky_02_r": {
+          "euler_deg": [
             0.0,
             0.0,
             0.0
@@ -1111,169 +1186,114 @@
             1.0
           ]
         },
-        "middle_01_r": {
-          "euler_deg": [
-            64.94,
-            0.0,
-            -12.92
-          ],
-          "quat_xyzw": [
-            0.533449,
-            -0.060402,
-            -0.094921,
-            0.838316
-          ]
-        },
-        "middle_02_r": {
-          "euler_deg": [
-            28.62,
-            0.0,
-            0.0
-          ],
-          "quat_xyzw": [
-            0.247168,
-            0.0,
-            0.0,
-            0.968973
-          ]
-        },
-        "middle_03_r": {
-          "euler_deg": [
-            43.88,
-            0.0,
-            0.0
-          ],
-          "quat_xyzw": [
-            0.373635,
-            0.0,
-            0.0,
-            0.927576
-          ]
-        },
-        "pinky_01_r": {
-          "euler_deg": [
-            33.09,
-            0.0,
-            4.05
-          ],
-          "quat_xyzw": [
-            0.28459,
-            0.010062,
-            0.033873,
-            0.957998
-          ]
-        },
-        "pinky_02_r": {
-          "euler_deg": [
-            16.38,
-            0.0,
-            0.0
-          ],
-          "quat_xyzw": [
-            0.142456,
-            0.0,
-            0.0,
-            0.989801
-          ]
-        },
         "pinky_03_r": {
           "euler_deg": [
-            43.14,
+            17.8,
             0.0,
             0.0
           ],
           "quat_xyzw": [
-            0.367638,
+            0.15471,
             0.0,
             0.0,
-            0.929969
+            0.98796
           ]
         },
         "ring_01_r": {
           "euler_deg": [
-            56.43,
+            56.53,
             0.0,
-            -28.08
+            16.1
           ],
           "quat_xyzw": [
-            0.458658,
-            -0.114696,
-            -0.213774,
-            0.854856
+            0.468884,
+            0.066315,
+            0.12334,
+            0.872088
           ]
         },
         "ring_02_r": {
           "euler_deg": [
-            23.14,
+            27.98,
             0.0,
             0.0
           ],
           "quat_xyzw": [
-            0.200565,
+            0.241753,
             0.0,
             0.0,
-            0.97968
+            0.970338
           ]
         },
         "ring_03_r": {
           "euler_deg": [
-            44.63,
+            59.85,
             0.0,
             0.0
           ],
           "quat_xyzw": [
-            0.379698,
+            0.498866,
             0.0,
             0.0,
-            0.92511
+            0.866679
           ]
         },
         "thumb_01_r": {
           "euler_deg": [
-            23.86,
-            -6.78,
-            43.72
+            9.57,
+            -37.61,
+            -18.81
           ],
           "quat_xyzw": [
-            0.213059,
-            0.023139,
-            0.375005,
-            0.90191
+            0.025411,
+            -0.329811,
+            -0.127622,
+            0.935036
           ]
         },
         "thumb_02_r": {
           "euler_deg": [
-            50.64,
-            81.89,
-            30.03
+            21.33,
+            50.65,
+            -17.59
           ],
           "quat_xyzw": [
-            0.158541,
-            0.655844,
-            -0.093812,
-            0.732075
+            0.229587,
+            0.389843,
+            -0.21405,
+            0.865734
           ]
         },
         "thumb_03_r": {
           "euler_deg": [
-            48.66,
-            -42.51,
-            53.02
+            31.77,
+            -31.22,
+            35.12
           ],
           "quat_xyzw": [
-            0.491036,
-            -0.124207,
-            0.512697,
-            0.693252
+            0.329413,
+            -0.167219,
+            0.349699,
+            0.86095
           ]
         }
       },
       "fit_weapon": "gewehr_98",
       "fit_side": "right",
       "fit_diagnostics": {
-        "cost": 1386.5,
-        "pen_min_mm": -1.8,
-        "pen_below_3": 0
+        "cost": 1743.2,
+        "pen_min_mm": -2.64,
+        "pen_below_3": 0,
+        "thumb_up_dot": 0.964,
+        "palm_inward_dot": 0.985,
+        "finger_fwd_dot": 0.979,
+        "wrist_rot_deg": 15.3,
+        "index_tip_trigger_mesh_mm": -0.73,
+        "thumb_tip_weapon_m": [
+          -0.0167,
+          -0.009,
+          0.0208
+        ]
       }
     },
     "rifle_left_support_g98": {
@@ -1681,7 +1701,7 @@
       "fit_side": "left",
       "fit_diagnostics": {
         "cost": 2034.1,
-        "pen_min_mm": -2.2,
+        "pen_min_mm": -2.16,
         "pen_below_3": 0
       }
     },
@@ -1894,13 +1914,13 @@
           "euler_deg": [
             0.0,
             0.0,
-            -62.31
+            54.43
           ],
           "quat_xyzw": [
             0.0,
             0.0,
-            -0.517355,
-            0.855771
+            0.457331,
+            0.889297
           ]
         },
         "index_02_r": {
@@ -1918,171 +1938,171 @@
         },
         "index_03_r": {
           "euler_deg": [
-            0.0,
+            62.03,
             0.0,
             0.0
           ],
           "quat_xyzw": [
+            0.515262,
             0.0,
             0.0,
-            0.0,
-            1.0
+            0.857032
           ]
         },
         "middle_01_r": {
           "euler_deg": [
-            61.03,
+            18.57,
             0.0,
-            -7.19
+            15.21
           ],
           "quat_xyzw": [
-            0.506765,
-            -0.031839,
-            -0.054019,
-            0.859801
+            0.159926,
+            0.021353,
+            0.130609,
+            0.978217
           ]
         },
         "middle_02_r": {
           "euler_deg": [
-            36.21,
+            44.5,
             0.0,
             0.0
           ],
           "quat_xyzw": [
-            0.310759,
+            0.378649,
             0.0,
             0.0,
-            0.950489
+            0.925541
           ]
         },
         "middle_03_r": {
           "euler_deg": [
-            36.37,
+            67.11,
             0.0,
             0.0
           ],
           "quat_xyzw": [
-            0.312086,
+            0.552737,
             0.0,
             0.0,
-            0.950054
+            0.833356
           ]
         },
         "pinky_01_r": {
           "euler_deg": [
-            29.32,
+            82.0,
             0.0,
-            20.47
+            31.51
           ],
           "quat_xyzw": [
-            0.249055,
-            0.044969,
-            0.171901,
-            0.95205
+            0.631412,
+            0.178136,
+            0.204922,
+            0.726356
           ]
         },
         "pinky_02_r": {
           "euler_deg": [
-            27.19,
+            1.83,
             0.0,
             0.0
           ],
           "quat_xyzw": [
-            0.235057,
+            0.015969,
             0.0,
             0.0,
-            0.971982
+            0.999872
           ]
         },
         "pinky_03_r": {
           "euler_deg": [
-            31.71,
+            22.76,
             0.0,
             0.0
           ],
           "quat_xyzw": [
-            0.273204,
+            0.197315,
             0.0,
             0.0,
-            0.961956
+            0.98034
           ]
         },
         "ring_01_r": {
           "euler_deg": [
-            55.41,
+            63.24,
             0.0,
-            -21.16
+            31.51
           ],
           "quat_xyzw": [
-            0.457015,
-            -0.085363,
-            -0.162558,
-            0.870302
+            0.504587,
+            0.142356,
+            0.231215,
+            0.819553
           ]
         },
         "ring_02_r": {
           "euler_deg": [
-            29.18,
+            23.36,
             0.0,
             0.0
           ],
           "quat_xyzw": [
-            0.2519,
+            0.202445,
             0.0,
             0.0,
-            0.967753
+            0.979294
           ]
         },
         "ring_03_r": {
           "euler_deg": [
-            36.34,
+            54.56,
             0.0,
             0.0
           ],
           "quat_xyzw": [
-            0.311837,
+            0.458339,
             0.0,
             0.0,
-            0.950135
+            0.888777
           ]
         },
         "thumb_01_r": {
           "euler_deg": [
-            26.42,
-            -5.94,
-            41.32
+            12.19,
+            -21.06,
+            -9.08
           ],
           "quat_xyzw": [
-            0.231335,
-            0.033321,
-            0.354103,
-            0.90553
+            0.089678,
+            -0.18941,
+            -0.058039,
+            0.97607
           ]
         },
         "thumb_02_r": {
           "euler_deg": [
-            47.16,
-            78.05,
-            33.49
+            16.64,
+            43.12,
+            -11.77
           ],
           "quat_xyzw": [
-            0.131328,
-            0.642151,
-            -0.036064,
-            0.754383
+            0.17115,
+            0.347893,
+            -0.147249,
+            0.909943
           ]
         },
         "thumb_03_r": {
           "euler_deg": [
-            50.96,
-            -42.21,
-            45.41
+            27.23,
+            -97.4,
+            14.94
           ],
           "quat_xyzw": [
-            0.495704,
-            -0.144953,
-            0.467971,
-            0.717126
+            0.248969,
+            -0.703758,
+            0.258738,
+            0.61302
           ]
         }
       }
@@ -3904,13 +3924,13 @@
           "euler_deg": [
             0.0,
             0.0,
-            -62.31
+            54.43
           ],
           "quat_xyzw": [
             0.0,
             0.0,
-            -0.517355,
-            0.855771
+            0.457331,
+            0.889297
           ]
         },
         "index_02_r": {
@@ -3928,171 +3948,171 @@
         },
         "index_03_r": {
           "euler_deg": [
-            0.0,
+            62.03,
             0.0,
             0.0
           ],
           "quat_xyzw": [
+            0.515262,
             0.0,
             0.0,
-            0.0,
-            1.0
+            0.857032
           ]
         },
         "middle_01_r": {
           "euler_deg": [
-            61.03,
+            18.57,
             0.0,
-            -7.19
+            15.21
           ],
           "quat_xyzw": [
-            0.506765,
-            -0.031839,
-            -0.054019,
-            0.859801
+            0.159926,
+            0.021353,
+            0.130609,
+            0.978217
           ]
         },
         "middle_02_r": {
           "euler_deg": [
-            36.21,
+            44.5,
             0.0,
             0.0
           ],
           "quat_xyzw": [
-            0.310759,
+            0.378649,
             0.0,
             0.0,
-            0.950489
+            0.925541
           ]
         },
         "middle_03_r": {
           "euler_deg": [
-            36.37,
+            67.11,
             0.0,
             0.0
           ],
           "quat_xyzw": [
-            0.312086,
+            0.552737,
             0.0,
             0.0,
-            0.950054
+            0.833356
           ]
         },
         "pinky_01_r": {
           "euler_deg": [
-            29.32,
+            82.0,
             0.0,
-            20.47
+            31.51
           ],
           "quat_xyzw": [
-            0.249055,
-            0.044969,
-            0.171901,
-            0.95205
+            0.631412,
+            0.178136,
+            0.204922,
+            0.726356
           ]
         },
         "pinky_02_r": {
           "euler_deg": [
-            27.19,
+            1.83,
             0.0,
             0.0
           ],
           "quat_xyzw": [
-            0.235057,
+            0.015969,
             0.0,
             0.0,
-            0.971982
+            0.999872
           ]
         },
         "pinky_03_r": {
           "euler_deg": [
-            31.71,
+            22.76,
             0.0,
             0.0
           ],
           "quat_xyzw": [
-            0.273204,
+            0.197315,
             0.0,
             0.0,
-            0.961956
+            0.98034
           ]
         },
         "ring_01_r": {
           "euler_deg": [
-            55.41,
+            63.24,
             0.0,
-            -21.16
+            31.51
           ],
           "quat_xyzw": [
-            0.457015,
-            -0.085363,
-            -0.162558,
-            0.870302
+            0.504587,
+            0.142356,
+            0.231215,
+            0.819553
           ]
         },
         "ring_02_r": {
           "euler_deg": [
-            29.18,
+            23.36,
             0.0,
             0.0
           ],
           "quat_xyzw": [
-            0.2519,
+            0.202445,
             0.0,
             0.0,
-            0.967753
+            0.979294
           ]
         },
         "ring_03_r": {
           "euler_deg": [
-            36.34,
+            54.56,
             0.0,
             0.0
           ],
           "quat_xyzw": [
-            0.311837,
+            0.458339,
             0.0,
             0.0,
-            0.950135
+            0.888777
           ]
         },
         "thumb_01_r": {
           "euler_deg": [
-            26.42,
-            -5.94,
-            41.32
+            12.19,
+            -21.06,
+            -9.08
           ],
           "quat_xyzw": [
-            0.231335,
-            0.033321,
-            0.354103,
-            0.90553
+            0.089678,
+            -0.18941,
+            -0.058039,
+            0.97607
           ]
         },
         "thumb_02_r": {
           "euler_deg": [
-            47.16,
-            78.05,
-            33.49
+            16.64,
+            43.12,
+            -11.77
           ],
           "quat_xyzw": [
-            0.131328,
-            0.642151,
-            -0.036064,
-            0.754383
+            0.17115,
+            0.347893,
+            -0.147249,
+            0.909943
           ]
         },
         "thumb_03_r": {
           "euler_deg": [
-            50.96,
-            -42.21,
-            45.41
+            27.23,
+            -97.4,
+            14.94
           ],
           "quat_xyzw": [
-            0.495704,
-            -0.144953,
-            0.467971,
-            0.717126
+            0.248969,
+            -0.703758,
+            0.258738,
+            0.61302
           ]
         }
       },
@@ -4305,32 +4325,97 @@
         },
         "index_01_r": {
           "euler_deg": [
+            0.48,
             0.0,
-            0.0,
-            -58.9
+            54.43
           ],
           "quat_xyzw": [
-            0.0,
-            0.0,
-            -0.491664,
-            0.870785
+            0.003725,
+            0.001916,
+            0.457327,
+            0.889289
           ]
         },
         "index_02_r": {
           "euler_deg": [
-            0.0,
+            1.12,
             0.0,
             0.0
           ],
           "quat_xyzw": [
+            0.009774,
             0.0,
             0.0,
-            0.0,
-            1.0
+            0.999952
           ]
         },
         "index_03_r": {
           "euler_deg": [
+            77.35,
+            0.0,
+            0.0
+          ],
+          "quat_xyzw": [
+            0.624902,
+            0.0,
+            0.0,
+            0.780703
+          ]
+        },
+        "middle_01_r": {
+          "euler_deg": [
+            10.55,
+            0.0,
+            9.11
+          ],
+          "quat_xyzw": [
+            0.091646,
+            0.007301,
+            0.07908,
+            0.99262
+          ]
+        },
+        "middle_02_r": {
+          "euler_deg": [
+            47.98,
+            0.0,
+            0.0
+          ],
+          "quat_xyzw": [
+            0.406577,
+            0.0,
+            0.0,
+            0.913616
+          ]
+        },
+        "middle_03_r": {
+          "euler_deg": [
+            60.1,
+            0.0,
+            0.0
+          ],
+          "quat_xyzw": [
+            0.500756,
+            0.0,
+            0.0,
+            0.865589
+          ]
+        },
+        "pinky_01_r": {
+          "euler_deg": [
+            87.03,
+            0.0,
+            31.51
+          ],
+          "quat_xyzw": [
+            0.662677,
+            0.186957,
+            0.196908,
+            0.69795
+          ]
+        },
+        "pinky_02_r": {
+          "euler_deg": [
             0.0,
             0.0,
             0.0
@@ -4342,160 +4427,95 @@
             1.0
           ]
         },
-        "middle_01_r": {
-          "euler_deg": [
-            64.94,
-            0.0,
-            -12.92
-          ],
-          "quat_xyzw": [
-            0.533449,
-            -0.060402,
-            -0.094921,
-            0.838316
-          ]
-        },
-        "middle_02_r": {
-          "euler_deg": [
-            28.62,
-            0.0,
-            0.0
-          ],
-          "quat_xyzw": [
-            0.247168,
-            0.0,
-            0.0,
-            0.968973
-          ]
-        },
-        "middle_03_r": {
-          "euler_deg": [
-            43.88,
-            0.0,
-            0.0
-          ],
-          "quat_xyzw": [
-            0.373635,
-            0.0,
-            0.0,
-            0.927576
-          ]
-        },
-        "pinky_01_r": {
-          "euler_deg": [
-            33.09,
-            0.0,
-            4.05
-          ],
-          "quat_xyzw": [
-            0.28459,
-            0.010062,
-            0.033873,
-            0.957998
-          ]
-        },
-        "pinky_02_r": {
-          "euler_deg": [
-            16.38,
-            0.0,
-            0.0
-          ],
-          "quat_xyzw": [
-            0.142456,
-            0.0,
-            0.0,
-            0.989801
-          ]
-        },
         "pinky_03_r": {
           "euler_deg": [
-            43.14,
+            17.8,
             0.0,
             0.0
           ],
           "quat_xyzw": [
-            0.367638,
+            0.15471,
             0.0,
             0.0,
-            0.929969
+            0.98796
           ]
         },
         "ring_01_r": {
           "euler_deg": [
-            56.43,
+            56.53,
             0.0,
-            -28.08
+            16.1
           ],
           "quat_xyzw": [
-            0.458658,
-            -0.114696,
-            -0.213774,
-            0.854856
+            0.468884,
+            0.066315,
+            0.12334,
+            0.872088
           ]
         },
         "ring_02_r": {
           "euler_deg": [
-            23.14,
+            27.98,
             0.0,
             0.0
           ],
           "quat_xyzw": [
-            0.200565,
+            0.241753,
             0.0,
             0.0,
-            0.97968
+            0.970338
           ]
         },
         "ring_03_r": {
           "euler_deg": [
-            44.63,
+            59.85,
             0.0,
             0.0
           ],
           "quat_xyzw": [
-            0.379698,
+            0.498866,
             0.0,
             0.0,
-            0.92511
+            0.866679
           ]
         },
         "thumb_01_r": {
           "euler_deg": [
-            23.86,
-            -6.78,
-            43.72
+            9.57,
+            -37.61,
+            -18.81
           ],
           "quat_xyzw": [
-            0.213059,
-            0.023139,
-            0.375005,
-            0.90191
+            0.025411,
+            -0.329811,
+            -0.127622,
+            0.935036
           ]
         },
         "thumb_02_r": {
           "euler_deg": [
-            50.64,
-            81.89,
-            30.03
+            21.33,
+            50.65,
+            -17.59
           ],
           "quat_xyzw": [
-            0.158541,
-            0.655844,
-            -0.093812,
-            0.732075
+            0.229587,
+            0.389843,
+            -0.21405,
+            0.865734
           ]
         },
         "thumb_03_r": {
           "euler_deg": [
-            48.66,
-            -42.51,
-            53.02
+            31.77,
+            -31.22,
+            35.12
           ],
           "quat_xyzw": [
-            0.491036,
-            -0.124207,
-            0.512697,
-            0.693252
+            0.329413,
+            -0.167219,
+            0.349699,
+            0.86095
           ]
         }
       },
@@ -4507,20 +4527,47 @@
       "right": {
         "pose": "rifle_right_grip_smle",
         "wrist_pos_m": [
-          0.0357,
-          0.02732,
-          0.10382
+          0.03082,
+          -0.024,
+          0.10903
         ],
         "hand_rot_quat_xyzw": [
-          -0.914198,
-          -0.061484,
-          0.348252,
-          0.197944
+          -0.716077,
+          -0.173844,
+          0.177423,
+          0.652329
         ],
         "diagnostics": {
-          "cost": 1900.1,
-          "pen_min_mm": -2.1,
-          "pen_below_3": 0
+          "cost": 1630.1,
+          "pen_min_mm": -1.83,
+          "pen_below_3": 0,
+          "thumb_up_dot": 0.957,
+          "palm_inward_dot": 0.974,
+          "finger_fwd_dot": 0.983,
+          "wrist_rot_deg": 16.9,
+          "index_tip_trigger_mesh_mm": -0.37,
+          "thumb_tip_weapon_m": [
+            -0.0112,
+            0.0067,
+            0.0058
+          ]
+        },
+        "hand_frame": {
+          "u": [
+            0.66138,
+            0.10197,
+            0.74309
+          ],
+          "f": [
+            -0.08985,
+            0.99435,
+            -0.05648
+          ],
+          "n": [
+            -0.74465,
+            -0.02941,
+            0.6668
+          ]
         }
       },
       "left": {
@@ -4538,7 +4585,7 @@
         ],
         "diagnostics": {
           "cost": 2637.1,
-          "pen_min_mm": -3.1,
+          "pen_min_mm": -3.07,
           "pen_below_3": 1
         }
       }
@@ -4547,20 +4594,47 @@
       "right": {
         "pose": "rifle_right_grip_g98",
         "wrist_pos_m": [
-          0.03774,
-          0.02557,
-          0.10119
+          0.03328,
+          -0.02613,
+          0.10516
         ],
         "hand_rot_quat_xyzw": [
-          -0.914754,
-          -0.034756,
-          0.354549,
-          0.190558
+          -0.708907,
+          -0.178891,
+          0.217789,
+          0.646542
         ],
         "diagnostics": {
-          "cost": 1386.5,
-          "pen_min_mm": -1.8,
-          "pen_below_3": 0
+          "cost": 1743.2,
+          "pen_min_mm": -2.64,
+          "pen_below_3": 0,
+          "thumb_up_dot": 0.964,
+          "palm_inward_dot": 0.985,
+          "finger_fwd_dot": 0.979,
+          "wrist_rot_deg": 15.3,
+          "index_tip_trigger_mesh_mm": -0.73,
+          "thumb_tip_weapon_m": [
+            -0.0167,
+            -0.009,
+            0.0208
+          ]
+        },
+        "hand_frame": {
+          "u": [
+            0.67511,
+            0.10029,
+            0.73087
+          ],
+          "f": [
+            -0.04994,
+            0.99466,
+            -0.09035
+          ],
+          "n": [
+            -0.73602,
+            0.02449,
+            0.67651
+          ]
         }
       },
       "left": {
@@ -4578,7 +4652,7 @@
         ],
         "diagnostics": {
           "cost": 2034.1,
-          "pen_min_mm": -2.2,
+          "pen_min_mm": -2.16,
           "pen_below_3": 0
         }
       }

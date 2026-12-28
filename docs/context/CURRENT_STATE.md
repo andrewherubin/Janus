@@ -65,20 +65,27 @@ anything beyond this list without adding code and passing tests.
   combined in `lookdev/integrated_bay/` with posed figures, station renders,
   contact sheets and 1080p bench numbers). A follow-up character polish
   branch (`lookdev/characters-polish`, not merged) adds the weapon-fit grip
-  library `game/assets/ww1/characters/grip_poses.json` v2
+  library `game/assets/ww1/characters/grip_poses.json` v3
   (`build_grip_poses.py`: `weapon_fit` wrist transforms + solved finger poses
   for the SMLE No.1 Mk III and Gewehr 98, applied by `soldier_poser.gd`
   `apply_weapon_fit_arm()` / `ik_arm_transform()`, both hands in the
-  integrated-bay FP rig), anatomically sculpted LOD0 hands (4.6k hand region,
-  knuckles/joint bulges/tapered phalanges/palm pads, conformed nail plates +
-  cuticle strips + under-nail dirt, 2K skin albedo/normal maps, longer arms),
-  a dedicated 2K FP hand atlas, clean welded FP arms with smooth normals and
-  snug rolled cuffs/keeper strap/button + sleeve folds/dirt/damp, distinct
-  face targets/weathering, Brodie net/scrim, Stahlhelm/stiefel/webbing/boot
-  detail, a fixed German canister/Y-strap layout and 1K gear maps; the probe
-  now gates every diagnostic image with in-engine framing/non-blank checks
-  plus `lookdev/characters_probe/check_shots.py` (`diag_check.json`); updated
-  `CHARACTERS_LAB.md` and `INTEGRATED_BAY.md`. Gate 1 blind
+  integrated-bay FP rig; right-hand trigger grips are solved from an explicit
+  thumb-up handshake frame with stored `hand_frame` vectors + orientation/
+  contact diagnostics checked by `validate_ww1_characters.py`),
+  anatomically sculpted LOD0 hands (4.6k hand region, knuckles/joint bulges/
+  tapered phalanges/palm pads, conformed nail plates + cuticle strips +
+  under-nail dirt, 2K skin albedo/normal maps, longer arms), dedicated 2K FP
+  hand AND sleeve atlases, rebuilt FP arms with realistic adult sleeve volume
+  (dedicated smooth loft, folds, rolled cuff/keeper strap/brass button,
+  closed caps), matching thicker TP sleeves, eye-line aiming poses with
+  cheek weld/head roll and arm IK poles (`fp_model_xf`/`fp_weapon_form`/
+  `apply_fp_grips` shared FP presentation helpers in `soldier_poser.gd`),
+  distinct face targets/weathering, Brodie net/scrim, Stahlhelm/stiefel/
+  webbing/boot detail, a fixed German canister/Y-strap layout and 1K gear
+  maps; the probe gates every diagnostic image (1920x1080 and 1600x900) with
+  in-engine framing/non-blank checks plus `lookdev/characters_probe/
+  check_shots.py` (`diag_check.json`); updated `CHARACTERS_LAB.md` and
+  `INTEGRATED_BAY.md`. Gate 1 blind
   review/sign-off, the Look-Dev Lab gate decision and Gates 1-5
   implementation remain pending; no WW1 gameplay/map/UI/audio replacement is
   implemented yet.

@@ -135,6 +135,16 @@ func rest_global_pos(bone_name: String) -> Vector3:
 	return _rest_global_pos[idx(bone_name)]
 
 
+## A point fixed to a bone in rest/model space, transformed by the bone's
+## current FK pose (used for eye/cheek locomotion checks without extra bones).
+func attached_point(bone_name: String, rest_model_point: Vector3) -> Vector3:
+	var i: int = idx(bone_name)
+	if i < 0:
+		return rest_model_point
+	var q: Quaternion = (_global_rot[i] * _rest_global_rot[i].inverse()).normalized()
+	return _pos[i] + q * (rest_model_point - _rest_global_pos[i])
+
+
 func _solve_two_bone(upper: String, lower: String, end: String, target: Vector3, pole: Vector3, label: String) -> Vector3:
 	var ui: int = idx(upper)
 	var li: int = idx(lower)
@@ -238,6 +248,54 @@ func apply_weapon_fit_arm(grip_doc: Dictionary, weapon_id: String, side: String,
 	if pose_name != "":
 		apply_grip_pose(grip_doc, side, pose_name)
 	return true
+
+
+## First-person presentation defaults shared by the look-dev probe and the
+## integrated bay. The hidden FP arm rig is placed so the right shoulder sits
+## behind/below the camera, the left shoulder is protracted forward (bladed
+## rifle stance) and both wrists land on the weapon-fit grips with the elbows
+## dropped out of view. Camera-space convention: camera at origin looking -Z,
+## +X right, +Y up.
+const FP_EYE_Y := 1.558
+const FP_MODEL_XF_POS := Vector3(0.0, -1.617, -0.131)
+const FP_WEAPON_EULER_DEG := Vector3(2.0, 7.0, -7.0)
+const FP_RIGHT_WRIST_CAM := Vector3(0.115, -0.135, -0.30)
+const FP_LEFT_SHOULDER_OFFSET_CAM := Vector3(0.04, 0.0, -0.17)
+const FP_POLE_R_CAM := Vector3(0.55, -0.80, 0.15)
+const FP_POLE_L_CAM := Vector3(-0.60, -0.80, -0.10)
+
+
+func fp_model_xf() -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, PI), FP_MODEL_XF_POS)
+
+
+func fp_weapon_form(grip_doc: Dictionary, weapon_id: String, model_xf: Transform3D) -> Transform3D:
+	var wf: Dictionary = grip_doc.get("weapon_fit", {})
+	var wd: Variant = wf.get(weapon_id, {})
+	if not (wd is Dictionary):
+		return Transform3D.IDENTITY
+	var entry: Variant = (wd as Dictionary).get("right", {})
+	if not (entry is Dictionary):
+		return Transform3D.IDENTITY
+	var wp: Array = (entry as Dictionary).get("wrist_pos_m", [0.0, 0.0, 0.0])
+	var r_local := Vector3(float(wp[0]), float(wp[1]), float(wp[2]))
+	var e: Vector3 = FP_WEAPON_EULER_DEG
+	var basis := Basis.from_euler(Vector3(deg_to_rad(e.x), deg_to_rad(e.y), deg_to_rad(e.z)))
+	var pos: Vector3 = FP_RIGHT_WRIST_CAM - basis * r_local
+	return Transform3D(basis, pos)
+
+
+func apply_fp_grips(grip_doc: Dictionary, weapon_id: String, model_xf: Transform3D, weapon_xf_cam: Transform3D) -> Dictionary:
+	var fit_xf: Transform3D = model_xf.affine_inverse() * weapon_xf_cam
+	var inv_basis: Basis = model_xf.basis.inverse()
+	reset()
+	add_world_offset("upperarm_l", inv_basis * FP_LEFT_SHOULDER_OFFSET_CAM)
+	solve_fk()
+	var ok_r: bool = apply_weapon_fit_arm(grip_doc, weapon_id, "r", fit_xf, (inv_basis * FP_POLE_R_CAM).normalized())
+	var ok_l: bool = apply_weapon_fit_arm(grip_doc, weapon_id, "l", fit_xf, (inv_basis * FP_POLE_L_CAM).normalized())
+	solve_fk()
+	apply()
+	return {"ok_r": ok_r, "ok_l": ok_l, "fit_xf": fit_xf}
 
 
 func ik_leg(side: String, ankle_target: Vector3, pole: Vector3, foot_yaw_deg: float) -> void:
