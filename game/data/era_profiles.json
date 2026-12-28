@@ -140,6 +140,8 @@
           "identity": "res://game/data/ww1/identity_ww1.json",
           "sector": "res://game/data/ww1/sector_ancre_juniper.json",
           "sector_missions": "res://game/data/ww1/missions_ww1.json",
+          "kit": "res://game/data/ww1/kit_ww1.json",
+          "kit_patterns": "res://game/data/kit_patterns.json",
           "company_traits": "res://game/data/company_traits.json",
           "deeds": "res://game/data/deeds.json",
           "company_rules": "res://game/data/company_rules.json"
@@ -212,6 +214,8 @@
             "res://game/data/ww1/missions_ww1.json",
             "res://game/data/ww1/sector_ancre_juniper.json",
             "res://game/data/ww1/identity_ww1.json",
+            "res://game/data/kit_patterns.json",
+            "res://game/data/ww1/kit_ww1.json",
             "res://game/data/company_traits.json",
             "res://game/data/deeds.json",
             "res://game/data/company_rules.json",

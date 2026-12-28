@@ -80,7 +80,8 @@ REQUIRED_COPY_TEXT_KEYS: Tuple[str, ...] = (
     "setting",
     "loading_title",
 )
-REQUIRED_CATALOG_KEYS: Tuple[str, ...] = ("weapons", "enemies", "maps", "missions", "roles", "identity")
+REQUIRED_CATALOG_KEYS: Tuple[str, ...] = ("weapons", "enemies", "maps", "missions", "roles", "identity", "kit")
+DEFAULT_KIT_PATTERNS_PATH = "res://game/data/kit_patterns.json"
 REQUIRED_ASSET_ROOTS: Tuple[str, ...] = ("characters", "weapons", "audio")
 REQUIRED_AUDIO_KEYS: Tuple[str, ...] = (
     "manifest",
@@ -503,6 +504,14 @@ class EraRegistry:
             raise EraProfileError(f"Unknown catalog {key!r} for era {resolved_era!r}")
         return str(catalogs[key])
 
+    def kit_manifest_path(self, era_id: Optional[str] = None) -> str:
+        return self.catalog_path("kit", era_id)
+
+    def kit_patterns_path(self, era_id: Optional[str] = None) -> str:
+        resolved_era = self._profile_id(era_id)
+        catalogs = self._profiles[resolved_era]["content"]["catalogs"]
+        return str(catalogs.get("kit_patterns", DEFAULT_KIT_PATTERNS_PATH))
+
     def asset_root(self, key: str, era_id: Optional[str] = None) -> str:
         resolved_era = self._profile_id(era_id)
         roots = self._profiles[resolved_era]["content"]["asset_roots"]
@@ -700,5 +709,7 @@ class EraRegistry:
             "title": str(profile["copy"]["loading_title"]),
             "era_badge": str(profile["theme"]["era_badge"]),
             "audio_bed": str(profile["audio"]["ambience_bed"]),
+            "kit_manifest": str(profile["content"]["catalogs"]["kit"]),
+            "kit_patterns": self.kit_patterns_path(resolved_era),
             "units": units,
         }

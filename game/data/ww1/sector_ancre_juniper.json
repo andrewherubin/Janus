@@ -428,5 +428,62 @@
       "kind": "mg_post",
       "pos": [50, 72]
     }
+  ],
+  "lanes": [
+    {
+      "id": "lane_east",
+      "kind": "communication_trench",
+      "anchor_role": "front_bay_1",
+      "spawn_lane_role": "comm_trench_east",
+      "base_weight": 0.3
+    },
+    {
+      "id": "lane_west",
+      "kind": "communication_trench",
+      "anchor_role": "front_bay_2",
+      "spawn_lane_role": "comm_trench_west",
+      "base_weight": 0.27
+    },
+    {
+      "id": "lane_sap",
+      "kind": "sap",
+      "anchor_role": "listening_post",
+      "spawn_lane_role": "sap_head",
+      "base_weight": 0.23
+    },
+    {
+      "id": "lane_support",
+      "kind": "crater_route",
+      "anchor_role": "support_trench",
+      "spawn_lane_role": "comm_trench_west",
+      "base_weight": 0.2
+    }
+  ],
+  "work_anchors": [
+    {
+      "id": "rear_staging_store",
+      "kind": "field_store",
+      "anchor_role": "rear_staging"
+    },
+    {
+      "id": "strongpoint_telephone",
+      "kind": "prop",
+      "anchor_role": "front_strongpoint"
+    },
+    {
+      "id": "strongpoint_store",
+      "kind": "field_store",
+      "anchor_role": "front_strongpoint"
+    },
+    {
+      "id": "aid_post_dressing",
+      "kind": "aid_post",
+      "anchor_role": "rear_staging"
+    },
+    {
+      "id": "support_store",
+      "kind": "field_store",
+      "anchor_role": "support_trench"
+    }
   ]
 }

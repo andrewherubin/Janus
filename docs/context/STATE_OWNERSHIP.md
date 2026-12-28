@@ -2,12 +2,22 @@
 
 **Last updated:** 2026-12-28
 
-## Signed Mercenary & Section Work Ownership (Phase 1A Pure Rules/Data/Save-v4 Implemented 2026-12-28; Not Wired Into GameState/UI/Runtime)
+## Signed Mercenary & Section Work Ownership (Phase 1A + Phase 1B Pure Rules/Data Implemented 2026-12-28; Not Wired Into GameState/UI/Runtime/ENet)
 
 Phase 1A pure company/mercenary/recruitment/deeds/save-v4 rules, catalogs,
-validators, GDScript parity mirrors and tests are now implemented (see
+validators, GDScript parity mirrors and tests are implemented (see
 `docs/context/CURRENT_STATE.md`); they are not yet consumed by GameState/UI/runtime.
-The active shipped game path below still runs levels/XP/classes/rarity/equip/save v3
+Phase 1B pure kit-pattern/era-manifest/Section Work rules, catalogs, validators,
+GDScript parity mirrors and golden fixtures are also implemented:
+`game/data/kit_patterns.json` + `game/data/ww1/kit_ww1.json`, `core/kit_patterns.py`
++ `core/section_work.py` (validation, era/side resolution, 75–125 clamp, soft
+labels/coverage, 1–7 scaling, crew-task fast/generic timing, capability revive
+4 s/3 s, team relief + 3 s abandon-down, credits/citations, field stores),
+`rules/kit_rules.gd` + `rules/section_work_rules.gd`, additive mission/sector
+data, and Python/GDScript parity fixtures; they are not yet wired into
+runtime/UI/ENet. **Transitional:** `roles_ww1.json` role/class/kit blocks and
+existing mission/sector fields stay until Phase 2/3 consumers migrate. The
+active shipped game path below still runs levels/XP/classes/rarity/equip/save v3
 until Phase 2/3 migration. The signed-off redesign
 (`docs/design/MERCENARY_AND_SECTION_WORK.md`, roadmap
 `docs/design/PLAYTEST_ROADMAP.md`, headline values in
@@ -20,7 +30,7 @@ as follows once Phase 1+ land:
 | Mercenary person + personal kit recipe | Local player; host re-resolves/validates snapshot in co-op | Name/nickname/origin snapshot/look/recruit_tier/traits (max 3)/kit recipe (`pattern_id`, tier `issue|veteran|signature`, mods max 2, wear)/wounded/deeds/scars/record; no levels/XP/class/rarity/equipment list; recipe stores no concrete item ids/slots; kit resolves only through contract era/side manifest (zero cross-era/wrong-side); max 2 bonded mods; capability modifiers clamped 0.75–1.25; no shared stash/shop/locker |
 | Roster/deploy/settlement | Host mission facts; local company chooses/settles its own merc | Roster cap 3 (1 deployed + 2 bench per player); only deployed merc credited/downed/killed/settled; wounded 70 vs fit 100 HP, no deploy full-heal; extraction-gated fees/optional, clamped gratuity/treatment, no debt; 13 shared deeds and Legend-Elect criteria host-computed from authoritative events; retired/Hall/Veterans/Roll records company-global multi-era; Hall has no stacking combat/economy perks |
 | Recruitment draft/notices | Local player (deterministic seeded, persisted) | Founder + 3 Volunteer free intake/cycle; one paid notice/cycle (2 candidates, guaranteed pattern, costs £40/£80/£140) only with open slot+funds; no refresh/reroll/hidden rarity; emergency free refill 3 Volunteers when roster empty at £0; starting mods 0/0/10/35/100%; kit tier odds free 60/32/8 vs notice 20/50/30; signing free |
-| Section Work co-op | Host (authoritative); each local company settles own merc | No classes/caps/locks; soft labels/coverage advisory; 8–9 era crew tasks with specialist fast + generic slower fallback + contract-only era/side field stores; capability revive (effective aid ≥2: satchel/medic kit or Stretcher-Bearer trait) 4 s/3 s channel, 25 HP cost, +50 heal, 30 s bleed, no self-revive (amends INVARIANTS Support-only line when Phase 3 lands); team relief all living + explicit 3 s abandon-downed (permadeath); credits/citations/notable feed only, no live scoreboard/XP; exact 1–7 scaling of counts/lanes/frontage/sites only never HP/aim, fixed by lobby count; no AI mates/matchmaking |
+| Section Work co-op | Host (authoritative); each local company settles own merc | No classes/caps/locks; soft labels/coverage advisory; 8–9 era crew tasks with specialist fast + generic slower fallback + contract-only era/side field stores; capability revive (effective aid ≥2: satchel/medic kit or Stretcher-Bearer trait) 4 s/3 s channel, 25 HP cost, +50 heal, 30 s bleed, no self-revive (amends INVARIANTS Support-only line when Phase 3 lands); team relief all living + explicit 3 s abandon-downed (permadeath); credits/citations/notable feed only, no live scoreboard/XP; exact 1–7 scaling of counts/lanes/frontage/sites only never HP/aim, fixed by lobby count; no AI mates/matchmaking. **Phase 1B pure rules/data implemented/tested (Python+GDScript); runtime host wiring is Phase 3** |
 | Session protocol v4 (separate from save v4) | Host | Bump session protocol v3→v4; validated per-peer merc snapshot (recipe/traits/mods/wounded), host-derived capabilities/modifiers/revive; authoritative `section_state`/events/RPC validation; per-peer outcome+deeds+credits payload; each local company settles own merc; reconnect reserved slot, late join rejected, frozen disconnect brought in at relief |
 | UI/DEPLOY/SECTION/LAN | Local presentation (era-profile/manifest data) | 3-tab shell; DEPLOY = orders+muster+read-only resolved kit preview; SECTION = roster/dossier + Hiring/Draft + Hall/Veterans/Roll of Honour/ledger; LAN lobby; 3 traits/2 mods/kit tier/recruit tier/legend checklist visible; retirement modal blocked deployed; era labels/glyphs/tokens via `EraThemeTokens`/manifest, no era hardcodes; accessibility/text-density budgets retained |
 
@@ -30,8 +40,9 @@ as follows once Phase 1+ land:
 |---|---|---|
 | Company/mercenary/recruitment/deeds pure rules (`Mercenary`/`Origin`/`Look`/`KitRecipe`/`DeedEntry`/`Scar`/`Record`, tiered deterministic candidate generation, free draft/paid notice/emergency floor, ledger/settlement/wounds/death/memorial/treatment, Veteran/Legend retirement/Hall/Veterans/legacy fixtures/fund/patron tiers, 13 deeds + Legend checklist/pensions/keepsake) | `game/src/core/{mercenary,company,recruitment,deeds}.py`, mirrors `game/src/rules/{mercenary_data,company_rules,recruitment_rules,deeds_rules}.gd`, catalogs `game/data/{company_traits,deeds,company_rules}.json` | Implemented & tested; **not wired into GameState/UI/runtime**; active path still legacy |
 | Clean v4 save helpers (`janus-company-v1` validation/fresh profile/hard reset below v4/backup rotation/recovery/diagnostics) | `game/src/platform_services/save.py` | Implemented & tested additively; **active save remains v3** until Phase 2 switches GameState/SaveService/UI together |
-| Transitional identity/contract/combat helpers | `game/src/core/{identity,contracts,combat}.py`, `game/src/rules/identity_rules.gd`, `game/data/ww1/identity_ww1.json` | Additive helpers/period nicknames implemented; legacy class-gear/origin-uniform fields, hidden contract flags/level multiplier and Support-only revive retained for unmigrated consumers; destructive removals deferred to Phase 2/3 (kit role blocks Phase 1B) |
-| Phase 1B + Phase 2/3/4 | kit pattern/manifest/Section Work; 3-tab UI; GameState/save/runtime; ENet protocol v4 | Pending separate streams/phases |
+| Transitional identity/contract/combat helpers | `game/src/core/{identity,contracts,combat}.py`, `game/src/rules/identity_rules.gd`, `game/data/ww1/identity_ww1.json` | Additive helpers/period nicknames implemented; legacy class-gear/origin-uniform fields, hidden contract flags/level multiplier and Support-only revive retained for unmigrated consumers; destructive removals deferred to Phase 2/3 (kit role/class blocks still transitional until Phase 2/3) |
+| Phase 1B kit/Section Work pure rules/catalogs/parity | `game/data/{kit_patterns,ww1/kit_ww1}.json`, `game/src/core/{kit_patterns,section_work}.py`, `game/src/rules/{kit_rules,section_work_rules}.gd`, additive `missions_ww1`/`sector_ancre_juniper` fields, parity fixtures | Implemented & tested; **not wired into runtime/UI/ENet**; `roles_ww1.json` role/class blocks and old mission/sector fields remain transitional |
+| Phase 2/3/4 | 3-tab UI; GameState/save/runtime; ENet protocol v4 | Pending separate phases |
 
 ## Ownership Rules (Design Invariants)
 

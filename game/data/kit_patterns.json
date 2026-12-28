@@ -1,0 +1,381 @@
+{
+  "schema": "janus-kit-patterns-v1",
+  "capability_count": 14,
+  "mod_family_count": 6,
+  "pattern_count": 10,
+  "crew_task_template_count": 9,
+  "kit_tiers": [
+    "issue",
+    "veteran",
+    "signature"
+  ],
+  "tier_caps": {
+    "max_tier_total_gain": 0.2,
+    "max_tier_domain_gain": 1
+  },
+  "capability_rating_range": [
+    0,
+    6
+  ],
+  "modifier_scale": 100,
+  "modifier_factor_clamp": [
+    75,
+    125
+  ],
+  "min_kit_items": 3,
+  "max_kit_items": 7,
+  "max_mods_per_kit": 2,
+  "max_traits": 3,
+  "black_powder_policies": [
+    "none",
+    "siege_only",
+    "issue"
+  ],
+  "generic_sources": [
+    "baseline",
+    "field_store",
+    "prop",
+    "aid_post"
+  ],
+  "capabilities": [
+    {
+      "id": "assault",
+      "label": "Assault",
+      "kind": "combat"
+    },
+    {
+      "id": "overwatch",
+      "label": "Overwatch / Suppress",
+      "kind": "combat"
+    },
+    {
+      "id": "precision",
+      "label": "Precision Fire",
+      "kind": "combat"
+    },
+    {
+      "id": "breach",
+      "label": "Breach",
+      "kind": "technical"
+    },
+    {
+      "id": "recon",
+      "label": "Recon / Spot",
+      "kind": "field"
+    },
+    {
+      "id": "signal",
+      "label": "Signal / Call Support",
+      "kind": "field"
+    },
+    {
+      "id": "aid",
+      "label": "Treat / Revive",
+      "kind": "support"
+    },
+    {
+      "id": "melee",
+      "label": "Melee",
+      "kind": "combat"
+    },
+    {
+      "id": "reach",
+      "label": "Reach / Polearm",
+      "kind": "combat"
+    },
+    {
+      "id": "shield",
+      "label": "Shield / Cover",
+      "kind": "protection"
+    },
+    {
+      "id": "formation",
+      "label": "Formation Anchor",
+      "kind": "protection"
+    },
+    {
+      "id": "armor",
+      "label": "Armor / Load",
+      "kind": "protection"
+    },
+    {
+      "id": "stealth",
+      "label": "Stealth",
+      "kind": "field"
+    },
+    {
+      "id": "supply",
+      "label": "Supply / Reserve",
+      "kind": "support"
+    }
+  ],
+  "mod_families": {
+    "sight": {
+      "id": "sight",
+      "label": "Sight",
+      "modifiers": {
+        "precision": 115
+      },
+      "summary": "Tighter aim and zeroed sight picture."
+    },
+    "grip": {
+      "id": "grip",
+      "label": "Grip",
+      "modifiers": {
+        "melee": 112,
+        "overwatch": 106
+      },
+      "summary": "Secure hold for close work and steady lanes."
+    },
+    "load": {
+      "id": "load",
+      "label": "Load",
+      "modifiers": {
+        "supply": 115,
+        "armor": 108
+      },
+      "summary": "Carry more reserve and shrug off the load."
+    },
+    "care": {
+      "id": "care",
+      "label": "Care",
+      "modifiers": {
+        "aid": 115
+      },
+      "summary": "Cleaner dressings and steadier hands."
+    },
+    "field": {
+      "id": "field",
+      "label": "Field",
+      "modifiers": {
+        "breach": 115,
+        "stealth": 108
+      },
+      "summary": "Work gloves, wire tools and a quieter step."
+    },
+    "signal": {
+      "id": "signal",
+      "label": "Signal",
+      "modifiers": {
+        "signal": 115
+      },
+      "summary": "Rapid, repeatable relay of orders and calls."
+    }
+  },
+  "patterns": {
+    "line": {
+      "id": "line",
+      "label": "Line / Assault",
+      "summary": "Baseline fighter who takes and holds ground.",
+      "core_caps": {
+        "assault": 2,
+        "melee": 2
+      },
+      "core_any": [],
+      "default_mods": [
+        "supply"
+      ]
+    },
+    "marksman": {
+      "id": "marksman",
+      "label": "Marksman / Sharpshooter",
+      "summary": "Deliberate ranged fire and target picking.",
+      "core_caps": {
+        "precision": 2,
+        "overwatch": 2
+      },
+      "core_any": [],
+      "default_mods": [
+        "sight"
+      ]
+    },
+    "heavy": {
+      "id": "heavy",
+      "label": "Heavy / Support",
+      "summary": "Sustained fire or heavy load for a lane.",
+      "core_caps": {
+        "overwatch": 4
+      },
+      "core_any": [],
+      "default_mods": [
+        "overwatch"
+      ]
+    },
+    "skirmisher": {
+      "id": "skirmisher",
+      "label": "Skirmisher / Scout",
+      "summary": "Recon, stealth and light harassment.",
+      "core_caps": {
+        "assault": 1,
+        "recon": 2,
+        "stealth": 1
+      },
+      "core_any": [],
+      "default_mods": [
+        "stealth"
+      ]
+    },
+    "sapper": {
+      "id": "sapper",
+      "label": "Sapper / Bomber",
+      "summary": "Breach barriers, gates and field works.",
+      "core_caps": {
+        "assault": 1,
+        "breach": 3
+      },
+      "core_any": [],
+      "default_mods": [
+        "field"
+      ]
+    },
+    "signaller": {
+      "id": "signaller",
+      "label": "Signaller / Observer",
+      "summary": "Relay orders and call support.",
+      "core_caps": {
+        "signal": 3
+      },
+      "core_any": [],
+      "default_mods": [
+        "signal"
+      ]
+    },
+    "medic": {
+      "id": "medic",
+      "label": "Stretcher-Bearer / Medic",
+      "summary": "Revive and treat casualties.",
+      "core_caps": {
+        "aid": 3
+      },
+      "core_any": [],
+      "default_mods": [
+        "care"
+      ]
+    },
+    "shield_anchor": {
+      "id": "shield_anchor",
+      "label": "Shield-bearer / Formation Anchor",
+      "summary": "Anchor a formation with shield, pike or cover.",
+      "core_caps": {
+        "formation": 2,
+        "melee": 2
+      },
+      "core_any": [
+        {
+          "shield": 2
+        },
+        {
+          "reach": 2
+        }
+      ],
+      "default_mods": [
+        "shield"
+      ]
+    },
+    "reach": {
+      "id": "reach",
+      "label": "Polearm / Reach Fighter",
+      "summary": "Break formations with bill, halberd or poleaxe.",
+      "core_caps": {
+        "reach": 3,
+        "melee": 2
+      },
+      "core_any": [],
+      "default_mods": [
+        "reach"
+      ]
+    },
+    "duelist": {
+      "id": "duelist",
+      "label": "Duelist / Bodyguard",
+      "summary": "Close protection and shock fighting.",
+      "core_caps": {
+        "assault": 2,
+        "melee": 3
+      },
+      "core_any": [],
+      "default_mods": [
+        "melee"
+      ]
+    }
+  },
+  "crew_task_templates": {
+    "hold_lane": {
+      "id": "hold_lane",
+      "purpose": "Hold or suppress a lane with sustained threat.",
+      "default_caps": [
+        "overwatch",
+        "shield",
+        "formation"
+      ],
+      "fallback_model": "generic_slower"
+    },
+    "assault_point": {
+      "id": "assault_point",
+      "purpose": "Clear or assault a node, room or trench work.",
+      "default_caps": [
+        "assault",
+        "melee"
+      ],
+      "fallback_model": "generic_slower"
+    },
+    "pick_target": {
+      "id": "pick_target",
+      "purpose": "Deliberately pick a key weapon team, sentry or target.",
+      "default_caps": [
+        "precision",
+        "overwatch"
+      ],
+      "fallback_model": "generic_slower"
+    },
+    "breach_obstacle": {
+      "id": "breach_obstacle",
+      "purpose": "Cut wire, sap, pry or plant a charge on an obstacle.",
+      "default_caps": [
+        "breach"
+      ],
+      "fallback_model": "generic_slower"
+    },
+    "scout_route": {
+      "id": "scout_route",
+      "purpose": "Reconnoitre, mark a route, spot or stop a patrol.",
+      "default_caps": [
+        "recon",
+        "stealth"
+      ],
+      "fallback_model": "generic_slower"
+    },
+    "call_support": {
+      "id": "call_support",
+      "purpose": "Report, relay orders or call fire support.",
+      "default_caps": [
+        "signal"
+      ],
+      "fallback_model": "generic_slower"
+    },
+    "treat_casualty": {
+      "id": "treat_casualty",
+      "purpose": "Revive or treat a downed casualty.",
+      "default_caps": [
+        "aid"
+      ],
+      "fallback_model": "generic_slower"
+    },
+    "break_formation": {
+      "id": "break_formation",
+      "purpose": "Break a pike, spear or shield formation.",
+      "default_caps": [
+        "reach"
+      ],
+      "fallback_model": "generic_slower"
+    },
+    "resupply": {
+      "id": "resupply",
+      "purpose": "Resupply ammunition, dressings or water.",
+      "default_caps": [
+        "supply"
+      ],
+      "fallback_model": "generic_slower"
+    }
+  }
+}
