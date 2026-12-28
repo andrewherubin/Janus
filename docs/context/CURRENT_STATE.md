@@ -450,32 +450,36 @@ anything beyond this list without adding code and passing tests.
   compiles/runs as the legacy LAN/test scene with compatibility edits (side/
   era-aware weapon lookup, WW1 gear/helmet attachments). Multi-era UI
   tokenization/catalogs/save remain deferred to the parallel multi-era stream.
-- **Verification (2026-12-28, merged `ww1/pocket-merge` on `origin/main`
-  `cc4c51b` + `ww1/pocket-world` `0ac79cf` + `ww1/ui-theme` `b6b8eeb`):**
-  headless Godot 4.8 import (`--import --quit`) PASS; `python tools/dev.py
-  verify` PASS (repository guardrails; content validation `eras=1, weapons=10,
-  enemies=8, maps=1, missions=2`; WW1 content `sector=juniper_pocket, nodes=18,
-  wires=4, roles=4, weapons=10, missions=2, origins=16`; legacy migration
-  `maps=1, missions=4`; active order binding `missions=2,
-  map=ancre_trois_tilleuls`; environment assets; next-era standards `era=ww1,
-  spikes=7, gates=6`; WW1 performance budgets `terrain_tris=129318,
-  terrain_render_tris=142882, shader_fetches=8, kit_modules=42, weapon_lods=9,
-  character_lods=8, baseline_stations=8`); `python tools/dev.py test` **1209
-  passed / 1 skipped** (env-gated full pocket rebuild) in 288.49 s; branch
-  coverage gate PASS at **97.20%**; `python tools/dev.py godot-test` **523
-  passed / 0 failed / 67 files**; deterministic multiplayer harness 5/5 PASS;
-  ENet headless lobby + mission smokes PASS (`ww1_over_the_top` /
-  `ww1_stand_to`); `tools/ww1_art/verify_pocket.py` PASS including
-  byte-identical rebuild; `tools/ww1_art/verify_terrain.py` PASS byte-identical;
-  `validate_audio_manifest` PASS (65 events / 213 CC0 assets),
-  `validate_assets` PASS, `validate_ww1_characters` PASS,
-  `validate_trench_kit` PASS (42 modules), parity fixtures `--check` OK,
-  release-docs truth tests PASS. At that merge snapshot remaining pending were
-  the WW1 trench mission scene/world runtime, runtime character/weapon/audio
-  integration, manual QA and Gate 1+ sign-off; the trench runtime and normal
-  local solo flow wiring are now implemented in the sections above (manual
-  interactive/listening/2-PC LAN QA, WW1 co-op replication and Gate sign-off
-  still pending).
+- **Verification (2026-12-28, current `ww1/mission-flow` branch: main
+  `dc996d9` multi-era foundations + `ww1/trench-runtime` polish `52116ef` +
+  mission-flow wiring merged):** headless Godot 4.8 import (`--import --quit`)
+  PASS; `python tools/dev.py verify` PASS (repository guardrails; content
+  validation `eras=1, weapons=10, enemies=8, maps=1, missions=2`; multi-era
+  profile validation `profiles=1, default=ww1`; WW1 content
+  `sector=juniper_pocket, nodes=18, wires=4, roles=4, weapons=10, missions=2,
+  origins=16`; legacy migration `maps=1, missions=4`; active order binding
+  `missions=2, map=ancre_trois_tilleuls`; environment assets; next-era
+  standards `era=ww1, spikes=7, gates=6`; WW1 performance budgets
+  `terrain_tris=129318, terrain_render_tris=142882, shader_fetches=8,
+  kit_modules=42, weapon_lods=9, character_lods=8, baseline_stations=8`);
+  `python tools/dev.py test` **1336 passed / 1 skipped** (env-gated full
+  pocket rebuild) in 331.87 s; branch coverage gate PASS at **97.38%**
+  (`content/era_profiles.py` 100.00%); `python tools/dev.py godot-test`
+  **544 passed / 0 failed / 71 files** (includes `mission_flow_test.gd` 5,
+  `era_profiles_test.gd` 3, `era_theme_tokens_test.gd` 4,
+  `ww1_trench_mission_test.gd` 9; pre-existing exit-time Dummy RID warnings in
+  full suite); deterministic multiplayer harness 5/5 PASS; ENet headless
+  lobby + mission smokes PASS (`ww1_over_the_top` / `ww1_stand_to`, legacy
+  mission scene path); `lookdev/trench_runtime/mission_flow_probe.gd` PASS
+  2/2 real-runtime flow cases (`ok=true cases=2 errors=0`); direct trench
+  polish probes (`mission_smoke_probe`/`gameplay`/`soak`) and visual/perf
+  evidence recorded in `docs/lookdev/TRENCH_MISSION.md`; pocket/terrain
+  verify byte-identical PASS; audio manifest (65 events / 213 CC0 assets),
+  weapons, WW1 characters, trench kit (42 modules), parity fixtures
+  `--check`, next-era standards and perf-budget validators PASS; extracted
+  GLB texture side-files/`.import` files cleaned from the worktree. Manual
+  interactive/listening/2-PC LAN QA, WW1 co-op replication, external review
+  and Gate 1-5 sign-off remain pending.
 
 ## Next-Era (WW1) Juniper Trench 256 m Pocket World (Implemented and merged 2026-12-28; Look-Dev/Pocket Evidence Only, Gates Not Signed Off)
 
@@ -1426,13 +1430,13 @@ anything beyond this list without adding code and passing tests.
   `game/src/rules/loading_rules.gd`):** real full-screen Forward+ loading
   screen with mission/contract brief, progress bar/percent, rotating stage
   status, minimum display (0.9 s) to avoid flash, and 30 s timeout. The loading
-  plan and handoff scene now come from era profile + mission runtime data
+  plan and handoff scene now come from `EraRegistry`/`era_profiles.json`
   (`LoadingRules.mission_scene_for`/`runtime_scene_for`/
-  `resource_plan_for_contract`): solo local flow loads the generic
-  `mission_flow.tscn` host (which instantiates the configured `trench_mission`
-  runtime), while an active multiplayer ENet session uses the mission's
-  data-defined multiplayer runtime (legacy `mission.tscn`) until WW1 co-op
-  replication exists. WW1 profile preload paths cover pocket/terrain/
+  `resource_plan_for_contract`): solo local flow loads the profile
+  `flow_scene` (`mission_flow.tscn`, which instantiates the configured
+  `trench_mission` runtime), while an active multiplayer ENet session uses the
+  profile `legacy_fallback_scene` (`mission.tscn`) until WW1 co-op replication
+  exists. WW1 profile preload paths cover pocket/terrain/
   characters/weapons/animations/audio/shader/manifest resources and content
   JSON; threaded requests skip runtime-loaded raw/GLB files. Headless/test runs
   use a deterministic immediate fast path (no threaded waits); failure/timeout

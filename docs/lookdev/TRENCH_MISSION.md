@@ -354,20 +354,25 @@ python game/tests/harness/test_multiplayer.py
 & $godot --path . --script res://lookdev/trench_runtime/mission_visual_probe.gd -- --mode=bench --bench=<temp>\bench_1080.json --width=1920 --height=1080 --frames=150
 ```
 
-### Repository gate results (local, 2026-12-28, branch `ww1/trench-runtime`)
+### Repository gate results
 
-- Headless `--import` PASS; `python tools/dev.py verify` PASS (guardrails,
-  WW1 content validation, standards, performance budgets).
-- `python tools/dev.py test`: 1207 passed / 1 skipped (env-gated full pocket
-  rebuild).
-- `python tools/dev.py coverage`: PASS, branch coverage 97.09% over `game/src`
-  (`ww1_actions/ww1_movement/ww1_sector.py` remain 100%).
-- `python tools/dev.py godot-test --godot <Godot 4.8>`: 526 passed / 0 failed /
-  67 files (includes the 9 new `ww1_trench_mission_test.gd` tests; full suite
-  exits PASS). A few pre-existing exit-time object/RID warnings appear in the
-  full headless suite; the isolated trench test file and trench probes run
-  clean with no leak warnings.
-- `python game/tests/harness/test_multiplayer.py`: 5/5 scenarios PASS.
+Current `ww1/mission-flow` branch (2026-12-28, includes `52116ef` polish merged
+and main `dc996d9` multi-era foundations + mission-flow wiring): headless
+`--import` PASS; `python tools/dev.py verify` PASS (guardrails, content,
+multi-era profile validation `profiles=1, default=ww1`, WW1 content,
+standards, performance budgets); `python tools/dev.py test`: **1336 passed / 1
+skipped**; `python tools/dev.py coverage`: PASS, branch coverage **97.38%**
+(`content/era_profiles.py` 100%); `python tools/dev.py godot-test`: **544
+passed / 0 failed / 71 files**; multiplayer harness **5/5 PASS**; ENet headless
+lobby + mission smokes PASS (legacy mission scene path); `mission_flow_probe`
+PASS 2/2; pocket/terrain/audio/weapons/characters/kit/parity/standards
+validators PASS. Pre-existing exit-time object/RID warnings still appear in
+the full headless suite; the isolated trench test file and trench probes run
+clean.
+
+Historical `ww1/trench-runtime` snapshot (2026-12-28, before mission-flow
+merge): 1207 passed / 1 skipped; coverage 97.09%; GDScript 526 passed / 67
+files; harness 5/5 PASS.
 
 ### Headless probe results (2026-12-28, local GTX 1070 Ti machine)
 
