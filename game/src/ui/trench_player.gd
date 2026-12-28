@@ -36,6 +36,16 @@ const MUZZLE_FLASH_QUAD_SIZE := Vector2(0.092, 0.072)
 const MUZZLE_FLASH_COLOR := Color(1.0, 0.76, 0.36, 0.92)
 const VIEWMODEL_METALLIC_SCALE := 0.30
 const VIEWMODEL_SPECULAR_SCALE := 0.20
+const LADDER_MOUNT_S := 0.35
+const LADDER_DISMOUNT_S := 0.40
+const LADDER_LOOK_UP_DEG := 8.0
+const LADDER_LOOK_DOWN_DEG := -10.0
+const LADDER_BODY_OFFSET_M := 0.28
+const VAULT_ARC_M := 0.30
+const MOVE_SUBSTEP_M := 0.20
+const AIR_STEP_MARGIN_M := 0.06
+const LANDING_IMPACT_MIN := 2.2
+const SUPPORT_RADIUS_M := 0.24
 
 var field: WW1TerrainField
 var side: String = Rules.SIDE_BRITISH
@@ -88,12 +98,28 @@ var _edge_reload: bool = false
 var _edge_grenade: bool = false
 var _edge_melee: bool = false
 var _edge_crouch: bool = false
+var _edge_jump: bool = false
+var _prev_jump_down: bool = false
+var kit_colliders: RefCounted = null
+var vertical_velocity: float = 0.0
+var grounded: bool = true
+var jump_buffer_timer: float = 0.0
+var coyote_timer: float = 0.0
 var _timeline_aim_input: bool = false
 var _traversal_active_prev: bool = false
 var _traversal_start: Vector3 = Vector3.ZERO
 var _traversal_target: Vector3 = Vector3.ZERO
+var _traversal_base: Vector3 = Vector3.ZERO
+var _traversal_top: Vector3 = Vector3.ZERO
+var _traversal_has_ladder_hint: bool = false
 var _traversal_kind: String = ""
 var _traversal_start_time: float = 0.0
+var _traversal_start_yaw: float = 0.0
+var _traversal_start_pitch: float = 0.0
+var _traversal_face_yaw: float = 0.0
+var _traversal_up: bool = true
+var _traversal_ladder_blend: float = 0.0
+var _traversal_ladder_phase: float = 0.0
 var _audio_ready: bool = false
 var _last_ground_y: float = 0.0
 var _initialized: bool = false
@@ -323,6 +349,14 @@ func teleport_spawn() -> void:
 func teleport_to(feet: Vector3, p_yaw_deg: float) -> void:
 	position = feet
 	_last_ground_y = feet.y
+	vertical_velocity = 0.0
+	grounded = true
+	jump_buffer_timer = 0.0
+	coyote_timer = 0.0
+	_prev_jump_down = false
+	_traversal_kind = ""
+	_traversal_ladder_blend = 0.0
+	_traversal_ladder_phase = 0.0
 	yaw = deg_to_rad(p_yaw_deg)
 	pitch = 0.0
 	if movement != null:
@@ -392,6 +426,11 @@ func restore_from_snapshot(data: Dictionary) -> void:
 	shots_fired_total = maxi(0, int(data.get("shots_fired", 0)))
 	rng.state = int(data.get("rng_state", rng.state))
 	teleport_to(spawn_world, spawn_yaw_deg)
+	vertical_velocity = float(data.get("vertical_velocity", 0.0))
+	grounded = bool(data.get("grounded", true))
+	jump_buffer_timer = float(data.get("jump_buffer_timer", 0.0))
+	coyote_timer = float(data.get("coyote_timer", 0.0))
+	_prev_jump_down = false
 	footstep_accum = float(data.get("footstep_accum", 0.0))
 	footsteps_triggered = maxi(0, int(data.get("footsteps", 0)))
 	pitch = deg_to_rad(float(data.get("pitch_deg", 0.0)))
@@ -448,6 +487,10 @@ func get_player_snapshot() -> Dictionary:
 		"camera_recoil_yaw_deg": camera_recoil_yaw_deg,
 		"rng_state": rng.state,
 		"footstep_accum": footstep_accum,
+		"vertical_velocity": vertical_velocity,
+		"grounded": grounded,
+		"jump_buffer_timer": jump_buffer_timer,
+		"coyote_timer": coyote_timer,
 		"movement": movement.snapshot(),
 		"timeline": {
 			"clock": timeline.clock,
@@ -466,6 +509,27 @@ func get_player_snapshot() -> Dictionary:
 func aim_direction() -> Vector3:
 	var cp: float = cos(pitch)
 	return Vector3(-sin(yaw) * cp, sin(pitch), -cos(yaw) * cp).normalized()
+
+
+static func mouse_look_delta(pixels: Vector2) -> Vector2:
+	## Positive mouse-X moves the view right (yaw decreases in Godot); positive
+	## mouse-Y looks down (pitch decreases), matching classic non-inverted Y.
+	return Vector2(pixels.x * LOOK_SENSITIVITY, -pixels.y * LOOK_SENSITIVITY)
+
+
+static func apply_look_input(
+	yaw_value: float,
+	pitch_value: float,
+	look: Vector2,
+	max_pitch_deg: float = MAX_LOOK_PITCH_DEG
+) -> Vector2:
+	var next_yaw: float = yaw_value - look.x
+	var next_pitch: float = clampf(
+		pitch_value + look.y,
+		deg_to_rad(-max_pitch_deg),
+		deg_to_rad(max_pitch_deg)
+	)
+	return Vector2(next_yaw, next_pitch)
 
 
 func set_aim_yaw_pitch(p_yaw_deg: float, p_pitch_deg: float) -> void:
@@ -555,6 +619,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_edge_grenade = true
 		elif key == KEY_V or key == KEY_F:
 			_edge_melee = true
+		elif key == KEY_SPACE:
+			_edge_jump = true
 
 
 func _hardware_input() -> Dictionary:
@@ -564,7 +630,7 @@ func _hardware_input() -> Dictionary:
 	)
 	if move.length() > 1.0:
 		move = move.normalized()
-	var look := Vector2(-_look_pixels.x * LOOK_SENSITIVITY, -_look_pixels.y * LOOK_SENSITIVITY)
+	var look := mouse_look_delta(_look_pixels)
 	_look_pixels = Vector2.ZERO
 	var out := {
 		"move": move,
@@ -576,12 +642,14 @@ func _hardware_input() -> Dictionary:
 		"grenade": _edge_grenade,
 		"melee": _edge_melee,
 		"crouch_toggle": _edge_crouch,
+		"jump": _edge_jump,
 	}
 	_edge_fire = false
 	_edge_reload = false
 	_edge_grenade = false
 	_edge_melee = false
 	_edge_crouch = false
+	_edge_jump = false
 	return out
 
 
@@ -598,6 +666,7 @@ func _normalize_input(virt: Dictionary) -> Dictionary:
 		"grenade": bool(virt.get("grenade", false)),
 		"melee": bool(virt.get("melee", false)),
 		"crouch_toggle": bool(virt.get("crouch_toggle", false)),
+		"jump": bool(virt.get("jump", false)),
 	}
 
 
@@ -628,6 +697,8 @@ func request_traversal(kind: String, params: Dictionary, target_feet: Vector3) -
 		return {"ok": false, "reason": "no_movement"}
 	if not is_alive():
 		return {"ok": false, "reason": "downed"}
+	if not grounded:
+		return {"ok": false, "reason": "airborne"}
 	if movement.traversal != null:
 		return {"ok": false, "reason": "busy"}
 	var res: Dictionary = movement.request_traversal(kind, params)
@@ -640,9 +711,60 @@ func request_traversal(kind: String, params: Dictionary, target_feet: Vector3) -
 	_timeline_aim_input = false
 	_traversal_active_prev = true
 	_traversal_start = position
-	_traversal_target = target_feet
 	_traversal_kind = kind
 	_traversal_start_time = float(movement.time)
+	_traversal_start_yaw = yaw
+	_traversal_start_pitch = pitch
+	_traversal_up = target_feet.y >= position.y - 0.05
+	var resolved_target: Vector3 = target_feet
+	var support_top: float = _support_at(
+		target_feet.x,
+		target_feet.z,
+		target_feet.y + WW1MovementRules.STEP_HEIGHT_M,
+		true
+	)
+	if support_top > resolved_target.y and support_top <= resolved_target.y + WW1MovementRules.STEP_HEIGHT_M + 0.05:
+		resolved_target.y = support_top
+	_traversal_target = resolved_target
+	_traversal_has_ladder_hint = false
+	var base_hint: Variant = params.get("ladder_base", null)
+	var top_hint: Variant = params.get("ladder_top", null)
+	if typeof(base_hint) == TYPE_ARRAY and typeof(top_hint) == TYPE_ARRAY:
+		var ba: Array = base_hint as Array
+		var ta: Array = top_hint as Array
+		if ba.size() >= 3 and ta.size() >= 3:
+			_traversal_base = Vector3(float(ba[0]), float(ba[1]), float(ba[2]))
+			_traversal_top = Vector3(float(ta[0]), float(ta[1]), float(ta[2]))
+			_traversal_has_ladder_hint = kind == "ladder"
+	var face_x: float = 0.0
+	var face_z: float = 0.0
+	if kind == "ladder" and _traversal_has_ladder_hint:
+		var lean: Vector2 = Vector2(
+			_traversal_top.x - _traversal_base.x,
+			_traversal_top.z - _traversal_base.z
+		)
+		if lean.length() > 0.05:
+			lean = lean.normalized()
+			face_x = lean.x
+			face_z = lean.y
+	if absf(face_x) + absf(face_z) < 0.01:
+		var flat: Vector2 = Vector2(target_feet.x - position.x, target_feet.z - position.z)
+		if kind == "ladder" and not _traversal_up:
+			flat = -flat
+		if flat.length() > 0.01:
+			flat = flat.normalized()
+			face_x = flat.x
+			face_z = flat.y
+	if absf(face_x) + absf(face_z) < 0.01:
+		face_x = -sin(yaw)
+		face_z = -cos(yaw)
+	_traversal_face_yaw = atan2(-face_x, -face_z)
+	_traversal_ladder_blend = 0.0
+	_traversal_ladder_phase = 0.0
+	vertical_velocity = 0.0
+	jump_buffer_timer = 0.0
+	coyote_timer = 0.0
+	grounded = true
 	return res
 
 
@@ -660,60 +782,81 @@ func step(dt: float, virt_input: Dictionary = {}) -> Dictionary:
 	var input: Dictionary = _normalize_input(virt_input)
 	var move: Vector2 = input["move"] as Vector2
 	var look: Vector2 = input["look"] as Vector2
-	yaw -= look.x
-	pitch = clampf(pitch + look.y, deg_to_rad(-MAX_LOOK_PITCH_DEG), deg_to_rad(MAX_LOOK_PITCH_DEG))
+	var in_traversal: bool = movement.traversal != null
+	if not in_traversal:
+		var angles: Vector2 = apply_look_input(yaw, pitch, look)
+		yaw = angles.x
+		pitch = angles.y
+	var jump_down: bool = bool(input["jump"])
+	var jump_pressed: bool = jump_down and not _prev_jump_down
+	_prev_jump_down = jump_down
+	jump_buffer_timer = maxf(0.0, jump_buffer_timer - delta)
+	coyote_timer = maxf(0.0, coyote_timer - delta)
+	if jump_pressed:
+		jump_buffer_timer = WW1MovementRules.JUMP_BUFFER_S
+	if grounded:
+		coyote_timer = WW1MovementRules.JUMP_COYOTE_S
 
-	if bool(input["crouch_toggle"]):
-		var want_crouch: bool = str(movement.stance) != "crouch"
-		var cr: Dictionary = movement.request_crouch(want_crouch)
-		if bool(cr.get("ok", false)):
-			timeline.set_crouched(want_crouch)
+	var aiming: bool = false
+	if not in_traversal:
+		if bool(input["crouch_toggle"]):
+			var want_crouch: bool = str(movement.stance) != "crouch"
+			var cr: Dictionary = movement.request_crouch(want_crouch)
+			if bool(cr.get("ok", false)):
+				timeline.set_crouched(want_crouch)
 
-	var aiming: bool = bool(input["ads"]) and movement.traversal == null
-	if aiming:
-		movement.request_aim(true)
-	else:
-		movement.request_aim(false)
-	if aiming != _timeline_aim_input:
-		timeline.request_ads(aiming)
-		_timeline_aim_input = aiming
+		aiming = bool(input["ads"])
+		if aiming:
+			movement.request_aim(true)
+		else:
+			movement.request_aim(false)
+		if aiming != _timeline_aim_input:
+			timeline.request_ads(aiming)
+			_timeline_aim_input = aiming
 
-	var wants_sprint: bool = (
-		bool(input["sprint"]) and not aiming and move.y > 0.35 and move.length() > 0.1
-		and str(movement.stance) == "stand" and movement.traversal == null
-	)
-	if wants_sprint:
-		if not bool(movement.sprinting):
-			var ts: Dictionary = timeline.request_sprint(true)
-			if bool(ts.get("accepted", false)):
-				var ms: Dictionary = movement.request_sprint(true)
-				if not bool(ms.get("ok", false)):
-					timeline.request_sprint(false)
-		elif str(timeline.current_state().get("state", "")) not in ["sprint", "sprint_enter"]:
-			var ts2: Dictionary = timeline.request_sprint(true)
-			if not bool(ts2.get("accepted", false)):
+		var wants_sprint: bool = (
+			bool(input["sprint"]) and not aiming and move.y > 0.35 and move.length() > 0.1
+			and str(movement.stance) == "stand"
+		)
+		if wants_sprint:
+			if not bool(movement.sprinting):
+				var ts: Dictionary = timeline.request_sprint(true)
+				if bool(ts.get("accepted", false)):
+					var ms: Dictionary = movement.request_sprint(true)
+					if not bool(ms.get("ok", false)):
+						timeline.request_sprint(false)
+			elif str(timeline.current_state().get("state", "")) not in ["sprint", "sprint_enter"]:
+				var ts2: Dictionary = timeline.request_sprint(true)
+				if not bool(ts2.get("accepted", false)):
+					movement.request_sprint(false)
+		else:
+			if bool(movement.sprinting):
 				movement.request_sprint(false)
+			var t_state: String = str(timeline.current_state().get("state", ""))
+			if t_state == "sprint" or t_state == "sprint_enter":
+				timeline.request_sprint(false)
+
+		_try_jump(in_traversal)
+
+		if bool(input["reload"]):
+			_try_reload()
+		if bool(input["grenade"]) and grenades_left > 0:
+			var gr: Dictionary = timeline.request_grenade()
+			if bool(gr.get("accepted", false)):
+				grenades_left -= 1
+		if bool(input["melee"]):
+			timeline.request_bayonet()
+		if bool(input["fire"]):
+			var fr: Dictionary = timeline.request_fire()
+			if not bool(fr.get("accepted", false)) and str(fr.get("reason", "")) == "needs_bolt_cycle":
+				timeline.request_bolt_cycle()
 	else:
+		aiming = false
 		if bool(movement.sprinting):
 			movement.request_sprint(false)
-		var t_state: String = str(timeline.current_state().get("state", ""))
-		if t_state == "sprint" or t_state == "sprint_enter":
-			timeline.request_sprint(false)
 
-	if bool(input["reload"]):
-		_try_reload()
-	if bool(input["grenade"]) and grenades_left > 0:
-		var gr: Dictionary = timeline.request_grenade()
-		if bool(gr.get("accepted", false)):
-			grenades_left -= 1
-	if bool(input["melee"]):
-		timeline.request_bayonet()
-	if bool(input["fire"]):
-		var fr: Dictionary = timeline.request_fire()
-		if not bool(fr.get("accepted", false)) and str(fr.get("reason", "")) == "needs_bolt_cycle":
-			timeline.request_bolt_cycle()
-
-	var in_traversal: bool = movement.traversal != null
+	# Re-check traversal state: _try_jump never starts a traversal.
+	in_traversal = movement.traversal != null
 	var forward: Vector3 = Vector3(-sin(yaw), 0.0, -cos(yaw))
 	var right: Vector3 = Vector3(cos(yaw), 0.0, -sin(yaw))
 	var world_dir: Vector3 = right * move.x + forward * move.y
@@ -728,6 +871,8 @@ func step(dt: float, virt_input: Dictionary = {}) -> Dictionary:
 		dz = float(mr.get("dz", 0.0))
 		traversal_completed = str(mr.get("traversal_completed", ""))
 		sprint_exhausted = bool(mr.get("sprint_exhausted", false))
+	var before_x: float = position.x
+	var before_z: float = position.z
 	if in_traversal or traversal_completed != "":
 		var dur: float = 1.0
 		if movement.traversal != null:
@@ -735,36 +880,68 @@ func step(dt: float, virt_input: Dictionary = {}) -> Dictionary:
 		else:
 			dur = maxf(0.1, float(movement.time) - _traversal_start_time)
 		var t: float = clampf((float(movement.time) - _traversal_start_time) / maxf(0.01, dur), 0.0, 1.0)
-		var eased: float = t * t * (3.0 - 2.0 * t)
-		var pos_t: Vector3 = _traversal_start.lerp(_traversal_target, eased)
-		position = pos_t
-		movement.x = position.x
-		movement.z = position.z
+		var tr_sample: Dictionary = _sample_traversal(t, dur)
+		position = tr_sample["position"] as Vector3
+		yaw = float(tr_sample["yaw"])
+		pitch = float(tr_sample["pitch"])
+		_traversal_ladder_blend = float(tr_sample["ladder_blend"])
+		_traversal_ladder_phase = float(tr_sample["ladder_phase"])
+		vertical_velocity = 0.0
+		grounded = true
 		if traversal_completed != "" or movement.traversal == null:
 			position = _traversal_target
-			movement.x = position.x
-			movement.z = position.z
 			_traversal_kind = ""
-		_last_ground_y = position.y
-	else:
-		var new_x: float = position.x + dx
-		var new_z: float = position.z + dz
-		var moved: Vector2 = _resolve_horizontal_move(position.x, position.z, new_x, new_z, position.y)
-		position.x = moved.x
-		position.z = moved.y
+			_traversal_ladder_blend = 0.0
 		movement.x = position.x
 		movement.z = position.z
-		var ground_y: float = field.ground_height(position.x, position.z)
-		var drop: float = position.y - ground_y
-		position.y = ground_y
-		_last_ground_y = ground_y
-		if drop > LANDING_SPEED_TRIGGER and traversal_completed == "":
-			var impact_speed: float = sqrt(2.0 * 9.81 * drop)
-			landing_dip = MovementRules.landing_dip_impulse(impact_speed)
+		_last_ground_y = position.y
+	else:
+		var total_dist: float = sqrt(dx * dx + dz * dz)
+		var substeps: int = maxi(1, int(ceil(total_dist / MOVE_SUBSTEP_M)))
+		if total_dist > 0.0:
+			var sub_dx: float = dx / float(substeps)
+			var sub_dz: float = dz / float(substeps)
+			for _i in range(substeps):
+				var moved: Vector2 = _resolve_horizontal_move(
+					position.x, position.z, position.x + sub_dx, position.z + sub_dz, position.y
+				)
+				if moved.x == position.x and moved.y == position.z and substeps > 1:
+					break
+				position.x = moved.x
+				position.z = moved.y
+		movement.x = position.x
+		movement.z = position.z
+		var landed_impact: float = 0.0
+		if grounded:
+			var support: float = _support_at(position.x, position.z, position.y, true)
+			if support < position.y - WW1MovementRules.STEP_HEIGHT_M:
+				grounded = false
+				vertical_velocity = 0.0
+			else:
+				position.y = support
+				vertical_velocity = 0.0
+		else:
+			vertical_velocity -= WW1MovementRules.JUMP_GRAVITY_MPS2 * delta
+			var next_y: float = position.y + vertical_velocity * delta
+			var support_air: float = _support_at(
+				position.x, position.z, maxf(position.y, next_y) + AIR_STEP_MARGIN_M, false
+			)
+			if vertical_velocity <= 0.0 and next_y <= support_air:
+				landed_impact = absf(vertical_velocity)
+				position.y = support_air
+				vertical_velocity = 0.0
+				grounded = true
+			else:
+				position.y = next_y
+		if grounded:
+			_try_jump(false)
+		_last_ground_y = position.y
+		if landed_impact > LANDING_IMPACT_MIN:
+			landing_dip = MovementRules.landing_dip_impulse(landed_impact)
 			if rig != null:
-				rig.trigger_landing(impact_speed)
+				rig.trigger_landing(landed_impact)
 			if _audio_ready and audio_bridge != null:
-				audio_bridge.dispatch_landing(impact_speed, weapon_id, position, float(timeline.clock))
+				audio_bridge.dispatch_landing(landed_impact, weapon_id, position, float(timeline.clock))
 	if sprint_exhausted:
 		timeline.request_sprint(false)
 
@@ -797,15 +974,19 @@ func step(dt: float, virt_input: Dictionary = {}) -> Dictionary:
 		strafe_speed = 0.0
 	var local_vel := Vector2(strafe_speed, fwd_speed)
 	var speed: float = local_vel.length()
-	var moved_dist: float = sqrt(dx * dx + dz * dz) if not in_traversal and traversal_completed == "" else 0.0
+	var moved_dist: float = 0.0
+	if not in_traversal and traversal_completed == "":
+		moved_dist = Vector2(position.x - before_x, position.z - before_z).length()
 	# If collision blocked movement, clear footstep distance so we do not play
-	# footsteps against walls.
+	# footsteps against walls or in mid-air.
 	var actual_dist: float = minf(moved_dist, speed * delta) if delta > 0.0 else 0.0
+	if not grounded:
+		actual_dist = 0.0
 	last_moved_distance = actual_dist
 	last_speed_mps = speed
 	var sample: Dictionary = {
 		"active": enabled,
-		"grounded": true,
+		"grounded": grounded,
 		"velocity_local": local_vel,
 		"distance": actual_dist,
 		"yaw": yaw,
@@ -822,6 +1003,11 @@ func step(dt: float, virt_input: Dictionary = {}) -> Dictionary:
 		"look_pitch": pitch,
 		"view_state": _view_motion_state,
 		"active": enabled,
+		"grounded": grounded,
+		"vertical_velocity": vertical_velocity,
+		"traversal_kind": _traversal_kind,
+		"ladder_blend": _traversal_ladder_blend,
+		"ladder_phase": _traversal_ladder_phase,
 	}
 	_frame_ctx = ctx
 	if rig != null:
@@ -832,7 +1018,7 @@ func step(dt: float, virt_input: Dictionary = {}) -> Dictionary:
 	if _audio_ready and audio_bridge != null:
 		audio_bridge.update_listener()
 		audio_bridge.sync_clock(float(timeline.clock))
-	if actual_dist > 0.0 and delta > 0.0 and speed > 0.15:
+	if actual_dist > 0.0 and delta > 0.0 and speed > 0.15 and grounded:
 		var stride: float = FOOTSTEP_STRIDE_WALK
 		if crouch_blend > 0.5:
 			stride = FOOTSTEP_STRIDE_CROUCH
@@ -918,15 +1104,147 @@ func _process_timeline_events(events: Array, snap: Dictionary) -> void:
 				refresh_prompt_block("EMPTY - PRESS R TO RELOAD" if reserve_ammo > 0 else "OUT OF AMMUNITION")
 
 
-func _terrain_can_occupy(x: float, z: float, current_y: float) -> bool:
+func _try_jump(in_traversal: bool) -> bool:
+	if in_traversal or movement == null or movement.traversal != null:
+		return false
+	if jump_buffer_timer <= 0.0:
+		return false
+	if not grounded and coyote_timer <= 0.0:
+		return false
+	if vertical_velocity > 0.05:
+		return false
+	var res: Dictionary = movement.request_jump()
+	if not bool(res.get("ok", false)):
+		return false
+	vertical_velocity = WW1MovementRules.JUMP_VELOCITY_MPS
+	grounded = false
+	jump_buffer_timer = 0.0
+	coyote_timer = 0.0
+	return true
+
+
+func _sample_traversal(t: float, dur: float) -> Dictionary:
+	var tt: float = clampf(t, 0.0, 1.0)
+	var mount_frac: float = clampf(LADDER_MOUNT_S / maxf(dur, 0.1), 0.03, 0.3)
+	var dismount_frac: float = clampf(maxf(LADDER_DISMOUNT_S, 0.75) / maxf(dur, 0.1), 0.05, 0.35)
+	if _traversal_kind != "ladder":
+		var e_v: float = tt * tt * (3.0 - 2.0 * tt)
+		var pos_v: Vector3 = _traversal_start.lerp(_traversal_target, e_v)
+		pos_v.y += sin(PI * e_v) * VAULT_ARC_M
+		var yaw_u: float = clampf(tt / 0.35, 0.0, 1.0)
+		var yaw_v: float = lerp_angle(
+			_traversal_start_yaw, _traversal_face_yaw, yaw_u * yaw_u * (3.0 - 2.0 * yaw_u)
+		)
+		var pitch_v: float = lerpf(_traversal_start_pitch, 0.0, e_v)
+		return {
+			"position": pos_v,
+			"yaw": yaw_v,
+			"pitch": pitch_v,
+			"ladder_blend": 0.0,
+			"ladder_phase": 0.0,
+		}
+	var base: Vector3 = _traversal_base
+	var top: Vector3 = _traversal_top
+	if not _traversal_has_ladder_hint:
+		if _traversal_up:
+			base = _traversal_start
+			top = _traversal_target
+		else:
+			top = _traversal_start
+			base = _traversal_target
+	var behind: Vector3 = Vector3(sin(_traversal_face_yaw), 0.0, cos(_traversal_face_yaw)) * LADDER_BODY_OFFSET_M
+	var entry: Vector3 = base + behind if _traversal_up else top + behind
+	var exit: Vector3 = top + behind if _traversal_up else base + behind
+	if _traversal_up and _traversal_start.distance_to(Vector3(base.x, _traversal_start.y, base.z)) <= 1.2:
+		entry.y = maxf(entry.y, _traversal_start.y)
+	if not _traversal_up and _traversal_target.y >= base.y - 0.05:
+		exit.y = maxf(exit.y, _traversal_target.y)
+	var climb_pitch: float = deg_to_rad(LADDER_LOOK_UP_DEG if _traversal_up else LADDER_LOOK_DOWN_DEG)
+	var climb_dist: float = entry.distance_to(exit)
+	var cycles: float = maxf(1.0, climb_dist / 0.54)
+	var climb_end: float = 1.0 - dismount_frac
+	var pos: Vector3 = _traversal_start
+	var ladder_blend: float = 0.0
+	var ladder_phase: float = 0.0
+	var pitch_out: float = _traversal_start_pitch
+	var yaw_out: float = _traversal_start_yaw
+	if tt < mount_frac:
+		var u: float = tt / maxf(mount_frac, 0.0001)
+		var e: float = u * u * (3.0 - 2.0 * u)
+		pos = _traversal_start.lerp(entry, e)
+		ladder_blend = e
+		ladder_phase = 0.0
+		yaw_out = lerp_angle(_traversal_start_yaw, _traversal_face_yaw, e)
+		pitch_out = lerpf(_traversal_start_pitch, climb_pitch, e)
+	elif tt < climb_end:
+		var u2: float = (tt - mount_frac) / maxf(climb_end - mount_frac, 0.0001)
+		var e2: float = u2 * u2 * (3.0 - 2.0 * u2)
+		pos = entry.lerp(exit, e2)
+		var fade_u: float = clampf((u2 - 0.34) / 0.30, 0.0, 1.0)
+		ladder_blend = 1.0 - fade_u * fade_u * (3.0 - 2.0 * fade_u)
+		ladder_phase = u2 * cycles * TAU
+		yaw_out = _traversal_face_yaw
+		var level_u: float = clampf((u2 - 0.12) / 0.35, 0.0, 1.0)
+		pitch_out = lerpf(climb_pitch, 0.0, level_u * level_u * (3.0 - 2.0 * level_u))
+	else:
+		var u3: float = clampf((tt - climb_end) / maxf(dismount_frac, 0.0001), 0.0, 1.0)
+		var e3: float = u3 * u3 * (3.0 - 2.0 * u3)
+		pos = exit.lerp(_traversal_target, e3)
+		ladder_blend = 0.0
+		ladder_phase = cycles * TAU + u3 * 0.5 * TAU
+		yaw_out = _traversal_face_yaw
+		pitch_out = lerpf(0.0, 0.0, e3)
+	return {
+		"position": pos,
+		"yaw": yaw_out,
+		"pitch": pitch_out,
+		"ladder_blend": ladder_blend,
+		"ladder_phase": ladder_phase,
+	}
+
+
+func _support_at(x: float, z: float, feet_y: float, allow_step: bool) -> float:
+	var best: float = field.ground_height(x, z)
+	if kit_colliders != null:
+		var max_top: float = feet_y + (
+			WW1MovementRules.STEP_HEIGHT_M if allow_step else AIR_STEP_MARGIN_M
+		)
+		var kit_top: float = float(kit_colliders.call("support_height", x, z, max_top, SUPPORT_RADIUS_M))
+		if kit_top > best:
+			best = kit_top
+	return best
+
+
+func _can_occupy(x: float, z: float, current_y: float) -> bool:
 	if x < Rules.ARENA_MIN_X or x > Rules.ARENA_MAX_X or z < Rules.ARENA_MIN_Z or z > Rules.ARENA_MAX_Z:
 		return false
 	var g: float = field.ground_height(x, z)
-	if g - current_y > WW1TerrainField.FLOOR_SNAP_M + 0.04:
+	var climb_cap: float = AIR_STEP_MARGIN_M if not grounded else WW1MovementRules.STEP_HEIGHT_M
+	if g - current_y > climb_cap + 0.0001:
 		return false
 	if field.slope_deg(x, z) > WW1TerrainField.MAX_FLOOR_ANGLE_DEG + 0.05:
 		return false
-	return field.capsule_standable(x, z)
+	if not field.capsule_standable(
+		x, z, WW1TerrainField.CAPSULE_RADIUS_M, WW1MovementRules.STEP_HEIGHT_M
+	):
+		return false
+	if kit_colliders != null:
+		var support: float = _support_at(x, z, current_y, grounded)
+		var capsule_h: float = MovementRules.capsule_height(crouch_blend)
+		var step_ignore_top: float = current_y + (
+			WW1MovementRules.STEP_HEIGHT_M + 0.05 if grounded else AIR_STEP_MARGIN_M
+		)
+		if bool(kit_colliders.call(
+			"overlaps_capsule",
+			x,
+			z,
+			support + 0.04,
+			maxf(0.1, capsule_h - 0.04),
+			WW1TerrainField.CAPSULE_RADIUS_M,
+			step_ignore_top + 0.001
+		)):
+			return false
+	return true
 
 
 func _resolve_horizontal_move(old_x: float, old_z: float, new_x: float, new_z: float, current_y: float) -> Vector2:
@@ -935,11 +1253,11 @@ func _resolve_horizontal_move(old_x: float, old_z: float, new_x: float, new_z: f
 		extra_ok = bool(interaction_check.call(old_x, old_z, new_x, new_z))
 	if not extra_ok:
 		return Vector2(old_x, old_z)
-	if _terrain_can_occupy(new_x, new_z, current_y):
+	if _can_occupy(new_x, new_z, current_y):
 		return Vector2(new_x, new_z)
-	if _terrain_can_occupy(new_x, old_z, current_y):
+	if _can_occupy(new_x, old_z, current_y):
 		return Vector2(new_x, old_z)
-	if _terrain_can_occupy(old_x, new_z, current_y):
+	if _can_occupy(old_x, new_z, current_y):
 		return Vector2(old_x, new_z)
 	return Vector2(old_x, old_z)
 
@@ -960,6 +1278,7 @@ func hd_state() -> Dictionary:
 		"reserve_ammo": reserve_ammo,
 		"grenades": grenades_left,
 		"stamina": float(movement.stamina) if movement != null else 0.0,
+		"max_stamina": WW1MovementRules.MAX_STAMINA,
 		"stance": str(movement.stance) if movement != null else "stand",
 		"sprinting": bool(movement.sprinting) if movement != null else false,
 		"sprint_block": str(movement.sprint_block_reason()) if movement != null else "",
@@ -977,4 +1296,9 @@ func hd_state() -> Dictionary:
 		"fov": camera.fov if camera != null else 74.0,
 		"prompt_block": _prompt_block_reason,
 		"traversing": movement != null and movement.traversal != null,
+		"traversal_kind": _traversal_kind,
+		"ladder_blend": _traversal_ladder_blend,
+		"ladder_phase": _traversal_ladder_phase,
+		"grounded": grounded,
+		"vertical_velocity": vertical_velocity,
 	}

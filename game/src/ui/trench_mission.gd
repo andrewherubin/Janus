@@ -90,6 +90,7 @@ var pocket_meta: Dictionary = {}
 var pocket_kit: Dictionary = {}
 var state: RefCounted
 var player: Node3D
+var kit_colliders: WW1KitColliders
 var fx: Node3D
 var enemy_root: Node3D
 var hud: CanvasLayer
@@ -380,7 +381,11 @@ func _load_mission() -> void:
 	player.connect("player_damaged", Callable(self, "_on_player_damaged"))
 	player.connect("player_downed", Callable(self, "_on_player_downed"))
 	player.interaction_check = Callable(self, "_can_player_move")
+	kit_colliders = WW1KitColliders.new()
+	kit_colliders.load_from_data(pocket_kit, world.get("kit_manifest") as Dictionary)
+	player.set("kit_colliders", kit_colliders)
 	load_stats["stages"]["player_ms"] = Time.get_ticks_msec() - t_stage
+	load_stats["kit_colliders"] = kit_colliders.collider_count
 
 	t_stage = Time.get_ticks_msec()
 	fx = FX_SCRIPT.new()
@@ -1149,7 +1154,7 @@ func advance(dt: float) -> void:
 	var input_for_player: Dictionary = _virtual_input if not _virtual_input.is_empty() else {}
 	player.step(delta, input_for_player)
 	if not _virtual_input.is_empty():
-		for key in ["fire", "reload", "grenade", "melee", "crouch_toggle"]:
+		for key in ["fire", "reload", "grenade", "melee", "crouch_toggle", "jump"]:
 			_virtual_input[key] = false
 		_virtual_input["look"] = Vector2.ZERO
 	_update_melee_window()
@@ -1254,7 +1259,7 @@ func _briefing_body() -> String:
 
 
 func _controls_text() -> String:
-	return "WASD move · Mouse look · Shift double-time · C/Ctrl crouch · RMB aim · LMB fire · R reload · G grenade · V bayonet · E interact · Esc release mouse"
+	return "WASD move · Mouse look · Space jump · Shift double-time · C/Ctrl crouch · RMB aim · LMB fire · R reload · G grenade · V bayonet · E interact · Esc release mouse"
 
 
 func _refresh_phase_visuals(initial: bool) -> void:
@@ -1626,12 +1631,15 @@ func _update_interaction(delta: float) -> void:
 					var dest: Vector2 = top_xz if going_up else bp
 					dest = Rules.clamp_to_arena(dest.x, dest.y)
 					var target_feet: Vector3 = Vector3(dest.x, field.ground_height(dest.x, dest.y), dest.y)
+					var top_hint: Variant = t.get("top", pos_a)
 					var params: Dictionary = {
 						"height_m": float(t.get("height_m", 1.0)),
 						"clearance_m": float(t.get("clearance_m", 1.0)),
 						"gap_m": float(t.get("gap_m", 0.0)),
 						"floor_angle_deg": float(t.get("floor_angle_deg", 0.0)),
 						"has_ladder": true,
+						"ladder_base": [float(pos_a[0]), float(pos_a[1]), float(pos_a[2])],
+						"ladder_top": top_hint,
 					}
 					var tr: Dictionary = player.request_traversal("ladder", params, target_feet)
 					if bool(tr.get("ok", false)):
@@ -2554,7 +2562,7 @@ func _refresh_hud() -> void:
 		status_parts.append("CROUCH" if str(hd["stance"]) == "crouch" else ("DOUBLE-TIME" if bool(hd["sprinting"]) else "STAND"))
 		if bool(hd["sprinting"]):
 			status_parts.append("STAMINA %d" % int(round(float(hd["stamina"]))))
-		elif float(hd["stamina"]) < 99.5:
+		elif float(hd["stamina"]) < float(hd["max_stamina"]) - 0.5:
 			status_parts.append("WINDED %d" % int(round(float(hd["stamina"]))))
 	hud.refresh({
 		"objectives_text": "\n".join(lines),
@@ -2568,6 +2576,7 @@ func _refresh_hud() -> void:
 		"health": float(hd["health"]),
 		"max_health": float(hd["max_health"]),
 		"stamina": float(hd["stamina"]),
+		"max_stamina": float(hd["max_stamina"]),
 		"bearing_deg": fposmod(-rad_to_deg(player.yaw), 360.0),
 		"objective_bearings": objective_bearings,
 		"objective_ranges": objective_ranges,
@@ -2635,7 +2644,7 @@ func validate_remote_action(peer_id: int, action: Dictionary) -> Dictionary:
 	if mission_finished:
 		return {"ok": false, "reason": "mission_finished", "peer_id": peer_id}
 	var action_name: String = str(action.get("action", ""))
-	if action_name not in ["move", "look", "fire", "reload", "ads", "sprint", "crouch", "interact", "grenade", "melee", "traverse", "revive"]:
+	if action_name not in ["move", "look", "fire", "reload", "ads", "sprint", "crouch", "interact", "grenade", "melee", "traverse", "revive", "jump"]:
 		return {"ok": false, "reason": "unknown_action", "peer_id": peer_id}
 	if player == null or not player.is_alive():
 		if action_name != "revive":

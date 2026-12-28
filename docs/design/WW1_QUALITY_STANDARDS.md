@@ -39,7 +39,9 @@ Related docs: [Carryover ledger](NEXT_ERA_CARRYOVER.md),
    data (`player_side`) driving uniforms/weapons/spawns/objective orientation,
    not hard-coded geometry. Movement is heavy simulation: stamina-limited
    movement/sprint, no sprint while aiming/crouched, slower ADS/handling,
-   contextual vault/ladder/climb/mantle, no decorative jump. Gas/masks are
+   contextual vault/ladder/climb/mantle and (after the 2026-12-28 playtest
+   feedback revision) a grounded jump with ~0.98 m apex that clears low sandbag/
+   parapet steps and debris but never 2.3 m trench walls. Gas/masks are
    deferred from the first slice.
 4. **Offline bake + streamed runtime.** Terrain, splat/control maps, trench
    strips, chunk meshes, LODs, atlases, nav/cover data and anchors are built
@@ -197,11 +199,17 @@ sockets; runtime maps <=2K (albedo + OpenGL normal + ORM; 1-2 material slots).
 - Gameplay durations are pure rules; clips time-scaled to them. Method tracks
   emit audio/FX events; **no timer-only action completion**.
 - **Heavy simulation movement baseline:** walk ~2.4 m/s, crouch ~1.4 m/s,
-  double-time sprint ~4.2 m/s with limited stamina; sprint disabled while
-  aiming/crouched; no decorative jump (contextual vault/ladder/climb/mantle);
-  no sprint-while-ADS; movement/weapon handling deliberately weightier than the
-  legacy arcade prototype (tune exact stamina/drain and speeds in Feel Lab with
-  telemetry + manual QA).
+  double-time sprint ~4.2 m/s with a comfortable 180 stamina budget (drain 9/s
+  = 20 s full sprint, recovery 18/s, exhaustion cooldown 1.0 s, minimum start
+  5); sprint disabled while aiming/crouched; grounded Space jump (velocity
+  5.7 m/s, gravity 16.5 m/s^2, ~0.98 m apex, 0.10 s coyote/buffer; blocked
+  while aiming/crouched/traversing; cannot clear ~2.3 m trench walls) plus
+  contextual vault/ladder/climb/mantle; 0.55 m step-up/step-down with kit
+  collider support/blocking on the 0.4 m capsule/46 degree slope rules; no
+  sprint-while-ADS; movement/weapon handling deliberately weightier than the
+  legacy arcade prototype (tune speeds/stamina in Feel Lab with telemetry +
+  manual QA; the 2026-12-28 playtest revision reverses the earlier no-jump
+  Gate 0 decision).
 - Timing targets (heavy-simulation tuning supersedes earlier arcade values):
   ADS raise 0.30-0.42 s / lower 0.24-0.34 s; sprint enter <=0.25 s,
   out-to-fire <=0.45 s; bolt cycle 0.60-0.85 s (unlock/back/forward/lock phases

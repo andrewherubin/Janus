@@ -133,7 +133,13 @@ must obey:
   implemented and tested; the compiled 256 m Juniper Trench pocket world
   (`WW1TerrainField`, `WW1PocketWorld`, look-dev lab) backs the WW1 trench
   mission runtime (`trench_mission.tscn/.gd` + player/enemy/FX/HUD/compass,
-  `ww1_trench_mission_rules.gd`, `docs/lookdev/TRENCH_MISSION.md`); the generic
+  `ww1_trench_mission_rules.gd`, `ww1_kit_colliders.gd`,
+  `docs/lookdev/TRENCH_MISSION.md`); the 2026-12-28 playtest control pass
+  fixes mouse-look X inversion, enables a grounded Space jump (~0.98 m apex;
+  cannot clear trench walls), raises sprint stamina to 180 (9/s drain, 18/s
+  recovery, 1.0 s cooldown), adds 0.55 m step-up/step-down with kit collider
+  support/blocking, and gives ladder traversal smooth mount/climb/dismount
+  motion with procedural FP rail-hand/weapon-lowered animation; the generic
   `mission_flow.tscn/.gd` host + `LoadingRules`/`EraContext`/`EraRegistry`/
   `MissionRuntimeRegistry`/`MissionFlowRules` wire the normal local solo
   contract flow (Orders -> `start_mission` -> Loading -> configured runtime ->
@@ -229,12 +235,32 @@ docs/                       design, ADRs, playtest/known-issues/release docs, re
    `docs/context/CURRENT_STATE.md` and `docs/context/CHANGE_MAP.md` when
    features/structure change.
 5. If the change affects user-facing install/play/update flow, visuals shown on the web/download page, or public project status, update GitHub Pages / site artifacts in the same PR when relevant (`site/index.html`, `site/Janus-Setup.exe`, icons/assets, README links). Keep the Pages/download experience truthful.
-6. Run locally and require exit code 0:
+6. During iteration, run scoped checks (see `docs/design/TEST_LOOP_SPEEDUP.md`):
    ```bash
    python tools/dev.py verify
-   python tools/dev.py test
+   python tools/dev.py quick --changed
+   python tools/dev.py test --changed
+   python tools/dev.py godot-test --changed --parallel 4
+   python tools/dev.py impact --changed
+   ```
+   `test`/`coverage`/`godot-test` default to parallel tasks (`--parallel auto`,
+   capped 8 Python / 4 Godot workers; pass `--parallel 1` for serial output);
+   `test --changed`/`godot-test --changed`/`quick` map changed paths against
+   `--base` (default merge-base with `origin/main`/`main`) to focused tests;
+   `docs/design/TEST_LOOP_SPEEDUP.md` documents the transparent mapping and
+   full-fallback rules. `test` and `coverage` are not both needed: `coverage`
+   runs the full Python suite once under the branch gate.
+   Before merge, run locally and require exit code 0:
+   ```bash
+   python tools/dev.py verify
    python tools/dev.py coverage
    python game/tests/harness/test_multiplayer.py
+   ```
+   With Godot 4.8 for Godot/net changes:
+   ```bash
+   python tools/dev.py godot-test
+   python tools/dev.py net-smoke --auto
+   python tools/dev.py net-smoke --auto --mode mission
    ```
 7. Commit with sign-off (`git commit --signoff`), open/use a PR, and wait for
    required check `ci-required` to pass. Do not bypass branch protection.
@@ -245,8 +271,9 @@ docs/                       design, ADRs, playtest/known-issues/release docs, re
 - [ ] Code is implemented, not stubbed or doc-only, and follows layer rules.
 - [ ] Tests cover new behaviour and regression cases; all tests pass.
 - [ ] `python tools/dev.py verify` passes (compile, guardrails, content).
-- [ ] `python tools/dev.py test` passes.
-- [ ] `python tools/dev.py coverage` passes (branch coverage >= 95% on `game/src`).
+- [ ] Scoped `python tools/dev.py test --changed` / `quick` checks were used
+      during iteration; `python tools/dev.py coverage` passes the full Python
+      suite once (branch coverage >= 95% on `game/src`) before merge.
 - [ ] Multiplayer harness scenarios pass when net/session logic is touched.
 - [ ] Godot GDScript tests pass when Godot code/tests change.
 - [ ] Real headless ENet smoke (lobby and mission) passes when net code changes.

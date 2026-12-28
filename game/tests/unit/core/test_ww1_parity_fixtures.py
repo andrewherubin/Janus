@@ -247,13 +247,24 @@ def test_python_reference_values_match_standards_manifest() -> None:
     animation = standards["animation"]
     movement_std = standards["movement"]
     assert movement_std["mode"] == standards["vertical_slice"]["movement_mode"]
-    assert movement_std["jump_enabled"] is False
+    assert movement_std["jump_enabled"] is True
     assert movement_std["sprint_while_aiming"] is False
     assert movement_std["sprint_while_crouched"] is False
     assert movement.WALK_SPEED_MPS == movement_std["walk_speed_m_s"]
     assert movement.CROUCH_SPEED_MPS == movement_std["crouch_speed_m_s"]
     assert movement.SPRINT_SPEED_MPS == movement_std["sprint_speed_m_s"]
     assert movement.WEAPON_HANDLING_MULTIPLIER == movement_std["weapon_handling_multiplier"]
+    constants = movement.movement_constants()
+    for key in (
+        "capsule_radius_m", "capsule_diameter_m", "floor_snap_m", "max_floor_angle_deg",
+        "step_height_m", "max_stamina", "sprint_drain_per_s", "sprint_recovery_per_s",
+        "sprint_exhaust_cooldown_s", "sprint_min_start_stamina", "aim_recovery_multiplier",
+        "crouch_recovery_multiplier", "jump_velocity_m_s", "jump_gravity_m_s2",
+        "jump_apex_m", "jump_coyote_s", "jump_buffer_s", "ads_speed_multiplier",
+    ):
+        assert constants[key] == pytest.approx(movement_std[key]), key
+    assert constants["jump_enabled"] == movement_std["jump_enabled"]
+    assert standards["gate0_decisions"]["movement_playtest_update"]
     assert list(actions.ADS_RAISE_RANGE) == animation["ads_raise_s"] == movement_std["ads_raise_s"]
     assert list(actions.ADS_LOWER_RANGE) == animation["ads_lower_s"] == movement_std["ads_lower_s"]
     assert list(actions.BOLT_CYCLE_RANGE) == animation["bolt_cycle_s"]
@@ -493,7 +504,19 @@ def test_movement_fixture_replays_python_reference() -> None:
         for entry in traversal_scenario["expected_trace"]
         if entry["op"] == "request_jump"
     ]
-    assert jump_entries and jump_entries[0]["reason"] == "jump_disabled"
+    assert jump_entries and jump_entries[0]["reason"] == "traversal"
+    jump_scenario = next(
+        case for case in fixture["scenarios"] if case["name"] == "jump_request_gating"
+    )
+    jump_reasons = [
+        entry["result"]
+        for entry in jump_scenario["expected_trace"]
+        if entry["op"] == "request_jump"
+    ]
+    assert jump_reasons[0]["ok"] is True and jump_reasons[0]["action"] == "jump"
+    assert jump_reasons[1]["reason"] == "aiming"
+    assert jump_reasons[2]["reason"] == "crouched"
+    assert jump_reasons[3]["reason"] == "traversal"
 
 
 def test_sector_fixture_rng_and_barrage_match_python() -> None:

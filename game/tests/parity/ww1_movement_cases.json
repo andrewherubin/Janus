@@ -1,11 +1,41 @@
 {
   "schema": "janus-ww1-movement-parity-v1",
+  "movement_constants": {
+    "walk_speed_m_s": 2.4,
+    "crouch_speed_m_s": 1.4,
+    "sprint_speed_m_s": 4.2,
+    "ads_speed_multiplier": 0.62,
+    "weapon_handling_multiplier": 1.25,
+    "capsule_radius_m": 0.4,
+    "capsule_diameter_m": 0.8,
+    "floor_snap_m": 0.35,
+    "max_floor_angle_deg": 46.0,
+    "max_stamina": 180.0,
+    "sprint_drain_per_s": 9.0,
+    "sprint_recovery_per_s": 18.0,
+    "sprint_exhaust_cooldown_s": 1.0,
+    "sprint_min_start_stamina": 5.0,
+    "aim_recovery_multiplier": 0.75,
+    "crouch_recovery_multiplier": 0.9,
+    "jump_enabled": true,
+    "jump_velocity_m_s": 5.7,
+    "jump_gravity_m_s2": 16.5,
+    "jump_apex_m": 0.984545,
+    "jump_coyote_s": 0.1,
+    "jump_buffer_s": 0.1,
+    "step_height_m": 0.55
+  },
   "capsule_profile": {
     "radius_m": 0.4,
     "diameter_m": 0.8,
     "floor_snap_m": 0.35,
     "max_floor_angle_deg": 46.0,
-    "weapon_handling_multiplier": 1.25
+    "weapon_handling_multiplier": 1.25,
+    "step_height_m": 0.55,
+    "jump_enabled": true,
+    "jump_velocity_m_s": 5.7,
+    "jump_gravity_m_s2": 16.5,
+    "jump_apex_m": 0.984545
   },
   "weapon_handling_multiplier": 1.25,
   "effective_handling_time_cases": [
@@ -379,7 +409,7 @@
             "stance": "stand",
             "aiming": false,
             "sprinting": false,
-            "stamina": 100.0,
+            "stamina": 180.0,
             "sprint_cooldown": 0.0,
             "traversal": null,
             "traversal_active": "",
@@ -419,7 +449,7 @@
             "stance": "stand",
             "aiming": true,
             "sprinting": false,
-            "stamina": 100.0,
+            "stamina": 180.0,
             "sprint_cooldown": 0.0,
             "traversal": null,
             "traversal_active": "",
@@ -436,7 +466,7 @@
             "dz": 0.0,
             "distance": 1.488,
             "speed": 1.488,
-            "stamina": 100.0,
+            "stamina": 180.0,
             "stance": "stand",
             "aiming": true,
             "sprinting": false,
@@ -476,7 +506,7 @@
             "stance": "crouch",
             "aiming": false,
             "sprinting": false,
-            "stamina": 100.0,
+            "stamina": 180.0,
             "sprint_cooldown": 0.0,
             "traversal": null,
             "traversal_active": "",
@@ -493,7 +523,7 @@
             "dz": 0.494975,
             "distance": 0.7,
             "speed": 1.4,
-            "stamina": 100.0,
+            "stamina": 180.0,
             "stance": "crouch",
             "aiming": false,
             "sprinting": false,
@@ -532,7 +562,7 @@
             "dz": 0.0,
             "distance": 0.6,
             "speed": 2.4,
-            "stamina": 100.0,
+            "stamina": 180.0,
             "stance": "stand",
             "aiming": false,
             "sprinting": false,
@@ -550,7 +580,7 @@
             "stance": "stand",
             "aiming": false,
             "sprinting": false,
-            "stamina": 100.0,
+            "stamina": 180.0,
             "sprint_cooldown": 0.0,
             "traversal": null,
             "traversal_active": "",
@@ -567,7 +597,7 @@
             "dz": 0.0,
             "distance": 0.0,
             "speed": 2.4,
-            "stamina": 100.0,
+            "stamina": 180.0,
             "stance": "stand",
             "aiming": false,
             "sprinting": false,
@@ -587,7 +617,7 @@
               "stance": "stand",
               "aiming": false,
               "sprinting": false,
-              "stamina": 100.0,
+              "stamina": 180.0,
               "sprint_cooldown": 0.0,
               "traversal": null
             },
@@ -599,7 +629,7 @@
               "stance": "stand",
               "aiming": false,
               "sprinting": false,
-              "stamina": 100.0,
+              "stamina": 180.0,
               "sprint_cooldown": 0.0,
               "traversal": null
             }
@@ -614,7 +644,7 @@
             "stance": "stand",
             "aiming": false,
             "sprinting": false,
-            "stamina": 100.0,
+            "stamina": 180.0,
             "sprint_cooldown": 0.0,
             "traversal": null,
             "traversal_active": "",
@@ -647,7 +677,7 @@
         },
         {
           "op": "step",
-          "dt": 3.0,
+          "dt": 15.0,
           "move_x": 1.0,
           "move_z": 0.0
         },
@@ -700,6 +730,10 @@
           "dt": 0.18
         },
         {
+          "op": "request_sprint",
+          "enabled": true
+        },
+        {
           "op": "snapshot_round_trip"
         },
         {
@@ -716,7 +750,7 @@
             "stance": "stand",
             "aiming": false,
             "sprinting": false,
-            "stamina": 100.0,
+            "stamina": 180.0,
             "sprint_cooldown": 0.0,
             "traversal": null,
             "traversal_active": "",
@@ -744,7 +778,7 @@
             "dz": 0.0,
             "distance": 12.6,
             "speed": 4.2,
-            "stamina": 52.0,
+            "stamina": 153.0,
             "stance": "stand",
             "aiming": false,
             "sprinting": true,
@@ -762,7 +796,7 @@
             "stance": "stand",
             "aiming": false,
             "sprinting": true,
-            "stamina": 52.0,
+            "stamina": 153.0,
             "sprint_cooldown": 0.0,
             "traversal": null,
             "traversal_active": "",
@@ -774,12 +808,12 @@
         {
           "op": "step",
           "result": {
-            "time": 6.0,
-            "dx": 12.6,
+            "time": 18.0,
+            "dx": 63.0,
             "dz": 0.0,
-            "distance": 12.6,
+            "distance": 63.0,
             "speed": 4.2,
-            "stamina": 4.0,
+            "stamina": 18.0,
             "stance": "stand",
             "aiming": false,
             "sprinting": true,
@@ -791,13 +825,168 @@
         {
           "op": "query",
           "result": {
-            "time": 6.0,
-            "x": 25.2,
+            "time": 18.0,
+            "x": 75.6,
             "z": 0.0,
             "stance": "stand",
             "aiming": false,
             "sprinting": true,
-            "stamina": 4.0,
+            "stamina": 18.0,
+            "sprint_cooldown": 0.0,
+            "traversal": null,
+            "traversal_active": "",
+            "current_speed": 4.2,
+            "sprint_block_reason": "",
+            "can_sprint": true
+          }
+        },
+        {
+          "op": "step",
+          "result": {
+            "time": 18.25,
+            "dx": 1.05,
+            "dz": 0.0,
+            "distance": 1.05,
+            "speed": 4.2,
+            "stamina": 15.75,
+            "stance": "stand",
+            "aiming": false,
+            "sprinting": true,
+            "traversal_active": "",
+            "traversal_completed": "",
+            "sprint_exhausted": false
+          }
+        },
+        {
+          "op": "query",
+          "result": {
+            "time": 18.25,
+            "x": 76.65,
+            "z": 0.0,
+            "stance": "stand",
+            "aiming": false,
+            "sprinting": true,
+            "stamina": 15.75,
+            "sprint_cooldown": 0.0,
+            "traversal": null,
+            "traversal_active": "",
+            "current_speed": 4.2,
+            "sprint_block_reason": "",
+            "can_sprint": true
+          }
+        },
+        {
+          "op": "step",
+          "result": {
+            "time": 18.75,
+            "dx": 2.1,
+            "dz": 0.0,
+            "distance": 2.1,
+            "speed": 4.2,
+            "stamina": 11.25,
+            "stance": "stand",
+            "aiming": false,
+            "sprinting": true,
+            "traversal_active": "",
+            "traversal_completed": "",
+            "sprint_exhausted": false
+          }
+        },
+        {
+          "op": "request_sprint",
+          "result": {
+            "ok": true,
+            "reason": "already_sprinting",
+            "action": "",
+            "cancelled": "",
+            "duration": 0.0,
+            "stamina_cost": 0.0
+          }
+        },
+        {
+          "op": "query",
+          "result": {
+            "time": 18.75,
+            "x": 78.75,
+            "z": 0.0,
+            "stance": "stand",
+            "aiming": false,
+            "sprinting": true,
+            "stamina": 11.25,
+            "sprint_cooldown": 0.0,
+            "traversal": null,
+            "traversal_active": "",
+            "current_speed": 4.2,
+            "sprint_block_reason": "",
+            "can_sprint": true
+          }
+        },
+        {
+          "op": "step",
+          "result": {
+            "time": 19.35,
+            "dx": 0.0,
+            "dz": 0.0,
+            "distance": 0.0,
+            "speed": 4.2,
+            "stamina": 5.85,
+            "stance": "stand",
+            "aiming": false,
+            "sprinting": true,
+            "traversal_active": "",
+            "traversal_completed": "",
+            "sprint_exhausted": false
+          }
+        },
+        {
+          "op": "request_sprint",
+          "result": {
+            "ok": true,
+            "reason": "already_sprinting",
+            "action": "",
+            "cancelled": "",
+            "duration": 0.0,
+            "stamina_cost": 0.0
+          }
+        },
+        {
+          "op": "step",
+          "result": {
+            "time": 19.85,
+            "dx": 0.0,
+            "dz": 0.0,
+            "distance": 0.0,
+            "speed": 4.2,
+            "stamina": 1.35,
+            "stance": "stand",
+            "aiming": false,
+            "sprinting": true,
+            "traversal_active": "",
+            "traversal_completed": "",
+            "sprint_exhausted": false
+          }
+        },
+        {
+          "op": "request_sprint",
+          "result": {
+            "ok": true,
+            "reason": "already_sprinting",
+            "action": "",
+            "cancelled": "",
+            "duration": 0.0,
+            "stamina_cost": 0.0
+          }
+        },
+        {
+          "op": "query",
+          "result": {
+            "time": 19.85,
+            "x": 78.75,
+            "z": 0.0,
+            "stance": "stand",
+            "aiming": false,
+            "sprinting": true,
+            "stamina": 1.35,
             "sprint_cooldown": 0.0,
             "traversal": null,
             "traversal_active": "",
@@ -809,12 +998,12 @@
         {
           "op": "step",
           "result": {
-            "time": 6.25,
-            "dx": 1.05,
+            "time": 20.03,
+            "dx": 0.0,
             "dz": 0.0,
-            "distance": 1.05,
+            "distance": 0.0,
             "speed": 2.4,
-            "stamina": 0.0,
+            "stamina": 0.54,
             "stance": "stand",
             "aiming": false,
             "sprinting": false,
@@ -824,41 +1013,6 @@
           }
         },
         {
-          "op": "query",
-          "result": {
-            "time": 6.25,
-            "x": 26.25,
-            "z": 0.0,
-            "stance": "stand",
-            "aiming": false,
-            "sprinting": false,
-            "stamina": 0.0,
-            "sprint_cooldown": 1.5,
-            "traversal": null,
-            "traversal_active": "",
-            "current_speed": 2.4,
-            "sprint_block_reason": "cooldown",
-            "can_sprint": false
-          }
-        },
-        {
-          "op": "step",
-          "result": {
-            "time": 6.75,
-            "dx": 1.2,
-            "dz": 0.0,
-            "distance": 1.2,
-            "speed": 2.4,
-            "stamina": 6.0,
-            "stance": "stand",
-            "aiming": false,
-            "sprinting": false,
-            "traversal_active": "",
-            "traversal_completed": "",
-            "sprint_exhausted": false
-          }
-        },
-        {
           "op": "request_sprint",
           "result": {
             "ok": false,
@@ -867,115 +1021,6 @@
             "cancelled": "",
             "duration": 0.0,
             "stamina_cost": 0.0
-          }
-        },
-        {
-          "op": "query",
-          "result": {
-            "time": 6.75,
-            "x": 27.45,
-            "z": 0.0,
-            "stance": "stand",
-            "aiming": false,
-            "sprinting": false,
-            "stamina": 6.0,
-            "sprint_cooldown": 1.0,
-            "traversal": null,
-            "traversal_active": "",
-            "current_speed": 2.4,
-            "sprint_block_reason": "cooldown",
-            "can_sprint": false
-          }
-        },
-        {
-          "op": "step",
-          "result": {
-            "time": 7.35,
-            "dx": 0.0,
-            "dz": 0.0,
-            "distance": 0.0,
-            "speed": 2.4,
-            "stamina": 13.2,
-            "stance": "stand",
-            "aiming": false,
-            "sprinting": false,
-            "traversal_active": "",
-            "traversal_completed": "",
-            "sprint_exhausted": false
-          }
-        },
-        {
-          "op": "request_sprint",
-          "result": {
-            "ok": false,
-            "reason": "cooldown",
-            "action": "",
-            "cancelled": "",
-            "duration": 0.0,
-            "stamina_cost": 0.0
-          }
-        },
-        {
-          "op": "step",
-          "result": {
-            "time": 7.85,
-            "dx": 0.0,
-            "dz": 0.0,
-            "distance": 0.0,
-            "speed": 2.4,
-            "stamina": 19.2,
-            "stance": "stand",
-            "aiming": false,
-            "sprinting": false,
-            "traversal_active": "",
-            "traversal_completed": "",
-            "sprint_exhausted": false
-          }
-        },
-        {
-          "op": "request_sprint",
-          "result": {
-            "ok": true,
-            "reason": "",
-            "action": "sprint_start",
-            "cancelled": "",
-            "duration": 0.0,
-            "stamina_cost": 0.0
-          }
-        },
-        {
-          "op": "query",
-          "result": {
-            "time": 7.85,
-            "x": 27.45,
-            "z": 0.0,
-            "stance": "stand",
-            "aiming": false,
-            "sprinting": true,
-            "stamina": 19.2,
-            "sprint_cooldown": 0.0,
-            "traversal": null,
-            "traversal_active": "",
-            "current_speed": 4.2,
-            "sprint_block_reason": "",
-            "can_sprint": true
-          }
-        },
-        {
-          "op": "step",
-          "result": {
-            "time": 8.03,
-            "dx": 0.0,
-            "dz": 0.0,
-            "distance": 0.0,
-            "speed": 4.2,
-            "stamina": 16.32,
-            "stance": "stand",
-            "aiming": false,
-            "sprinting": true,
-            "traversal_active": "",
-            "traversal_completed": "",
-            "sprint_exhausted": false
           }
         },
         {
@@ -983,26 +1028,26 @@
           "result": {
             "before": {
               "schema": "janus-ww1-movement-state-v1",
-              "time": 8.03,
-              "x": 27.45,
+              "time": 20.03,
+              "x": 78.75,
               "z": 0.0,
               "stance": "stand",
               "aiming": false,
-              "sprinting": true,
-              "stamina": 16.32,
-              "sprint_cooldown": 0.0,
+              "sprinting": false,
+              "stamina": 0.54,
+              "sprint_cooldown": 0.97,
               "traversal": null
             },
             "after": {
               "schema": "janus-ww1-movement-state-v1",
-              "time": 8.03,
-              "x": 27.45,
+              "time": 20.03,
+              "x": 78.75,
               "z": 0.0,
               "stance": "stand",
               "aiming": false,
-              "sprinting": true,
-              "stamina": 16.32,
-              "sprint_cooldown": 0.0,
+              "sprinting": false,
+              "stamina": 0.54,
+              "sprint_cooldown": 0.97,
               "traversal": null
             }
           }
@@ -1010,19 +1055,19 @@
         {
           "op": "query",
           "result": {
-            "time": 8.03,
-            "x": 27.45,
+            "time": 20.03,
+            "x": 78.75,
             "z": 0.0,
             "stance": "stand",
             "aiming": false,
-            "sprinting": true,
-            "stamina": 16.32,
-            "sprint_cooldown": 0.0,
+            "sprinting": false,
+            "stamina": 0.54,
+            "sprint_cooldown": 0.97,
             "traversal": null,
             "traversal_active": "",
-            "current_speed": 4.2,
-            "sprint_block_reason": "",
-            "can_sprint": true
+            "current_speed": 2.4,
+            "sprint_block_reason": "cooldown",
+            "can_sprint": false
           }
         }
       ]
@@ -1115,7 +1160,7 @@
             "dz": 0.0,
             "distance": 0.0,
             "speed": 1.488,
-            "stamina": 59.0,
+            "stamina": 63.5,
             "stance": "stand",
             "aiming": true,
             "sprinting": false,
@@ -1133,7 +1178,7 @@
             "stance": "stand",
             "aiming": true,
             "sprinting": false,
-            "stamina": 59.0,
+            "stamina": 63.5,
             "sprint_cooldown": 0.0,
             "traversal": null,
             "traversal_active": "",
@@ -1172,7 +1217,7 @@
             "dz": 0.0,
             "distance": 0.0,
             "speed": 1.4,
-            "stamina": 69.8,
+            "stamina": 79.7,
             "stance": "crouch",
             "aiming": false,
             "sprinting": false,
@@ -1190,7 +1235,7 @@
             "stance": "crouch",
             "aiming": false,
             "sprinting": false,
-            "stamina": 69.8,
+            "stamina": 79.7,
             "sprint_cooldown": 0.0,
             "traversal": null,
             "traversal_active": "",
@@ -1210,7 +1255,7 @@
               "stance": "crouch",
               "aiming": false,
               "sprinting": false,
-              "stamina": 69.8,
+              "stamina": 79.7,
               "sprint_cooldown": 0.0,
               "traversal": null
             },
@@ -1222,7 +1267,7 @@
               "stance": "crouch",
               "aiming": false,
               "sprinting": false,
-              "stamina": 69.8,
+              "stamina": 79.7,
               "sprint_cooldown": 0.0,
               "traversal": null
             }
@@ -1247,7 +1292,7 @@
             "dz": 0.0,
             "distance": 0.0,
             "speed": 2.4,
-            "stamina": 81.8,
+            "stamina": 97.7,
             "stance": "stand",
             "aiming": false,
             "sprinting": false,
@@ -1265,7 +1310,7 @@
             "stance": "stand",
             "aiming": false,
             "sprinting": false,
-            "stamina": 81.8,
+            "stamina": 97.7,
             "sprint_cooldown": 0.0,
             "traversal": null,
             "traversal_active": "",
@@ -1414,7 +1459,7 @@
             "stance": "stand",
             "aiming": false,
             "sprinting": false,
-            "stamina": 100.0,
+            "stamina": 180.0,
             "sprint_cooldown": 0.0,
             "traversal": null,
             "traversal_active": "",
@@ -1443,7 +1488,7 @@
             "stance": "stand",
             "aiming": false,
             "sprinting": false,
-            "stamina": 93.6,
+            "stamina": 173.6,
             "sprint_cooldown": 0.0,
             "traversal": {
               "plan": {
@@ -1472,7 +1517,7 @@
             "dz": 0.0,
             "distance": 0.0,
             "speed": 0.0,
-            "stamina": 93.6,
+            "stamina": 173.6,
             "stance": "stand",
             "aiming": false,
             "sprinting": false,
@@ -1496,7 +1541,7 @@
           "op": "request_jump",
           "result": {
             "ok": false,
-            "reason": "jump_disabled",
+            "reason": "traversal",
             "action": "",
             "cancelled": "",
             "duration": 0.0,
@@ -1512,7 +1557,7 @@
             "stance": "stand",
             "aiming": false,
             "sprinting": false,
-            "stamina": 93.6,
+            "stamina": 173.6,
             "sprint_cooldown": 0.0,
             "traversal": {
               "plan": {
@@ -1541,7 +1586,7 @@
             "dz": 0.0,
             "distance": 0.168,
             "speed": 2.4,
-            "stamina": 94.44,
+            "stamina": 174.86,
             "stance": "stand",
             "aiming": false,
             "sprinting": false,
@@ -1559,7 +1604,7 @@
             "stance": "stand",
             "aiming": false,
             "sprinting": false,
-            "stamina": 94.44,
+            "stamina": 174.86,
             "sprint_cooldown": 0.0,
             "traversal": null,
             "traversal_active": "",
@@ -1599,7 +1644,7 @@
             "stance": "stand",
             "aiming": false,
             "sprinting": false,
-            "stamina": 88.14,
+            "stamina": 168.56,
             "sprint_cooldown": 0.0,
             "traversal": {
               "plan": {
@@ -1628,7 +1673,7 @@
             "dz": 0.0,
             "distance": 0.0,
             "speed": 0.0,
-            "stamina": 88.14,
+            "stamina": 168.56,
             "stance": "stand",
             "aiming": false,
             "sprinting": false,
@@ -1648,7 +1693,7 @@
               "stance": "stand",
               "aiming": false,
               "sprinting": false,
-              "stamina": 88.14,
+              "stamina": 168.56,
               "sprint_cooldown": 0.0,
               "traversal": {
                 "plan": {
@@ -1672,7 +1717,7 @@
               "stance": "stand",
               "aiming": false,
               "sprinting": false,
-              "stamina": 88.14,
+              "stamina": 168.56,
               "sprint_cooldown": 0.0,
               "traversal": {
                 "plan": {
@@ -1698,7 +1743,7 @@
             "dz": 0.6,
             "distance": 0.6,
             "speed": 2.4,
-            "stamina": 91.14,
+            "stamina": 173.06,
             "stance": "stand",
             "aiming": false,
             "sprinting": false,
@@ -1716,7 +1761,7 @@
             "stance": "stand",
             "aiming": false,
             "sprinting": false,
-            "stamina": 91.14,
+            "stamina": 173.06,
             "sprint_cooldown": 0.0,
             "traversal": null,
             "traversal_active": "",
@@ -1767,7 +1812,7 @@
             "stance": "stand",
             "aiming": false,
             "sprinting": false,
-            "stamina": 71.14,
+            "stamina": 153.06,
             "sprint_cooldown": 0.0,
             "traversal": {
               "plan": {
@@ -1796,7 +1841,7 @@
             "dz": 0.0,
             "distance": 0.48,
             "speed": 2.4,
-            "stamina": 73.54,
+            "stamina": 156.66,
             "stance": "stand",
             "aiming": false,
             "sprinting": false,
@@ -1835,7 +1880,7 @@
             "dz": 0.0,
             "distance": 9.096,
             "speed": 2.4,
-            "stamina": 100.0,
+            "stamina": 180.0,
             "stance": "stand",
             "aiming": false,
             "sprinting": false,
@@ -1855,7 +1900,7 @@
               "stance": "stand",
               "aiming": false,
               "sprinting": false,
-              "stamina": 100.0,
+              "stamina": 180.0,
               "sprint_cooldown": 0.0,
               "traversal": null
             },
@@ -1867,7 +1912,7 @@
               "stance": "stand",
               "aiming": false,
               "sprinting": false,
-              "stamina": 100.0,
+              "stamina": 180.0,
               "sprint_cooldown": 0.0,
               "traversal": null
             }
@@ -1882,7 +1927,7 @@
             "stance": "stand",
             "aiming": false,
             "sprinting": false,
-            "stamina": 100.0,
+            "stamina": 180.0,
             "sprint_cooldown": 0.0,
             "traversal": null,
             "traversal_active": "",
@@ -2008,7 +2053,7 @@
             "dz": 2.4,
             "distance": 2.4,
             "speed": 2.4,
-            "stamina": 12.0,
+            "stamina": 18.0,
             "stance": "stand",
             "aiming": false,
             "sprinting": false,
@@ -2026,7 +2071,7 @@
             "stance": "stand",
             "aiming": false,
             "sprinting": false,
-            "stamina": 12.0,
+            "stamina": 18.0,
             "sprint_cooldown": 0.0,
             "traversal": null,
             "traversal_active": "",
@@ -2054,7 +2099,7 @@
             "dz": 0.0,
             "distance": 0.0,
             "speed": 4.2,
-            "stamina": 11.2,
+            "stamina": 17.55,
             "stance": "stand",
             "aiming": false,
             "sprinting": true,
@@ -2085,7 +2130,7 @@
               "stance": "stand",
               "aiming": false,
               "sprinting": true,
-              "stamina": 11.2,
+              "stamina": 17.55,
               "sprint_cooldown": 0.0,
               "traversal": null
             },
@@ -2097,9 +2142,305 @@
               "stance": "stand",
               "aiming": false,
               "sprinting": true,
-              "stamina": 11.2,
+              "stamina": 17.55,
               "sprint_cooldown": 0.0,
               "traversal": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "jump_request_gating",
+      "initial": {},
+      "ops": [
+        {
+          "op": "query"
+        },
+        {
+          "op": "request_jump"
+        },
+        {
+          "op": "query"
+        },
+        {
+          "op": "request_aim",
+          "enabled": true
+        },
+        {
+          "op": "request_jump"
+        },
+        {
+          "op": "request_aim",
+          "enabled": false
+        },
+        {
+          "op": "request_crouch",
+          "enabled": true
+        },
+        {
+          "op": "request_jump"
+        },
+        {
+          "op": "request_crouch",
+          "enabled": false
+        },
+        {
+          "op": "request_traversal",
+          "kind": "vault",
+          "params": {
+            "height_m": 0.6,
+            "gap_m": 0.5
+          }
+        },
+        {
+          "op": "request_jump"
+        },
+        {
+          "op": "step",
+          "dt": 0.2,
+          "move_x": 1.0
+        },
+        {
+          "op": "query"
+        },
+        {
+          "op": "snapshot_round_trip"
+        }
+      ],
+      "expected_trace": [
+        {
+          "op": "query",
+          "result": {
+            "time": 0.0,
+            "x": 0.0,
+            "z": 0.0,
+            "stance": "stand",
+            "aiming": false,
+            "sprinting": false,
+            "stamina": 180.0,
+            "sprint_cooldown": 0.0,
+            "traversal": null,
+            "traversal_active": "",
+            "current_speed": 2.4,
+            "sprint_block_reason": "",
+            "can_sprint": true
+          }
+        },
+        {
+          "op": "request_jump",
+          "result": {
+            "ok": true,
+            "reason": "",
+            "action": "jump",
+            "cancelled": "",
+            "duration": 0.0,
+            "stamina_cost": 0.0
+          }
+        },
+        {
+          "op": "query",
+          "result": {
+            "time": 0.0,
+            "x": 0.0,
+            "z": 0.0,
+            "stance": "stand",
+            "aiming": false,
+            "sprinting": false,
+            "stamina": 180.0,
+            "sprint_cooldown": 0.0,
+            "traversal": null,
+            "traversal_active": "",
+            "current_speed": 2.4,
+            "sprint_block_reason": "",
+            "can_sprint": true
+          }
+        },
+        {
+          "op": "request_aim",
+          "result": {
+            "ok": true,
+            "reason": "",
+            "action": "aim",
+            "cancelled": "",
+            "duration": 0.0,
+            "stamina_cost": 0.0
+          }
+        },
+        {
+          "op": "request_jump",
+          "result": {
+            "ok": false,
+            "reason": "aiming",
+            "action": "",
+            "cancelled": "",
+            "duration": 0.0,
+            "stamina_cost": 0.0
+          }
+        },
+        {
+          "op": "request_aim",
+          "result": {
+            "ok": true,
+            "reason": "",
+            "action": "lower_aim",
+            "cancelled": "",
+            "duration": 0.0,
+            "stamina_cost": 0.0
+          }
+        },
+        {
+          "op": "request_crouch",
+          "result": {
+            "ok": true,
+            "reason": "",
+            "action": "crouch",
+            "cancelled": "",
+            "duration": 0.0,
+            "stamina_cost": 0.0
+          }
+        },
+        {
+          "op": "request_jump",
+          "result": {
+            "ok": false,
+            "reason": "crouched",
+            "action": "",
+            "cancelled": "",
+            "duration": 0.0,
+            "stamina_cost": 0.0
+          }
+        },
+        {
+          "op": "request_crouch",
+          "result": {
+            "ok": true,
+            "reason": "",
+            "action": "stand",
+            "cancelled": "",
+            "duration": 0.0,
+            "stamina_cost": 0.0
+          }
+        },
+        {
+          "op": "request_traversal",
+          "result": {
+            "ok": true,
+            "reason": "",
+            "action": "vault",
+            "cancelled": "",
+            "duration": 0.76,
+            "stamina_cost": 5.8
+          }
+        },
+        {
+          "op": "request_jump",
+          "result": {
+            "ok": false,
+            "reason": "traversal",
+            "action": "",
+            "cancelled": "",
+            "duration": 0.0,
+            "stamina_cost": 0.0
+          }
+        },
+        {
+          "op": "step",
+          "result": {
+            "time": 0.2,
+            "dx": 0.0,
+            "dz": 0.0,
+            "distance": 0.0,
+            "speed": 0.0,
+            "stamina": 174.2,
+            "stance": "stand",
+            "aiming": false,
+            "sprinting": false,
+            "traversal_active": "vault",
+            "traversal_completed": "",
+            "sprint_exhausted": false
+          }
+        },
+        {
+          "op": "query",
+          "result": {
+            "time": 0.2,
+            "x": 0.0,
+            "z": 0.0,
+            "stance": "stand",
+            "aiming": false,
+            "sprinting": false,
+            "stamina": 174.2,
+            "sprint_cooldown": 0.0,
+            "traversal": {
+              "plan": {
+                "kind": "vault",
+                "height_m": 0.6,
+                "clearance_m": 1.0,
+                "gap_m": 0.5,
+                "floor_angle_deg": 0.0,
+                "duration": 0.76,
+                "stamina_cost": 5.8,
+                "capsule_radius_m": 0.4
+              },
+              "started_at": 0.0
+            },
+            "traversal_active": "vault",
+            "current_speed": 0.0,
+            "sprint_block_reason": "traversal",
+            "can_sprint": false
+          }
+        },
+        {
+          "op": "snapshot_round_trip",
+          "result": {
+            "before": {
+              "schema": "janus-ww1-movement-state-v1",
+              "time": 0.2,
+              "x": 0.0,
+              "z": 0.0,
+              "stance": "stand",
+              "aiming": false,
+              "sprinting": false,
+              "stamina": 174.2,
+              "sprint_cooldown": 0.0,
+              "traversal": {
+                "plan": {
+                  "kind": "vault",
+                  "height_m": 0.6,
+                  "clearance_m": 1.0,
+                  "gap_m": 0.5,
+                  "floor_angle_deg": 0.0,
+                  "duration": 0.76,
+                  "stamina_cost": 5.8,
+                  "capsule_radius_m": 0.4
+                },
+                "started_at": 0.0
+              }
+            },
+            "after": {
+              "schema": "janus-ww1-movement-state-v1",
+              "time": 0.2,
+              "x": 0.0,
+              "z": 0.0,
+              "stance": "stand",
+              "aiming": false,
+              "sprinting": false,
+              "stamina": 174.2,
+              "sprint_cooldown": 0.0,
+              "traversal": {
+                "plan": {
+                  "kind": "vault",
+                  "height_m": 0.6,
+                  "clearance_m": 1.0,
+                  "gap_m": 0.5,
+                  "floor_angle_deg": 0.0,
+                  "duration": 0.76,
+                  "stamina_cost": 5.8,
+                  "capsule_radius_m": 0.4
+                },
+                "started_at": 0.0
+              }
             }
           }
         }
