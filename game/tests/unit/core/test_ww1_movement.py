@@ -43,7 +43,24 @@ class TestConstantsAndHelpers:
         assert movement.WEAPON_HANDLING_MULTIPLIER == move["weapon_handling_multiplier"]
         assert move["sprint_while_aiming"] is False
         assert move["sprint_while_crouched"] is False
-        assert move["jump_enabled"] is False
+        assert move["jump_enabled"] is True
+        assert movement.MAX_STAMINA == move["max_stamina"] == 180.0
+        assert movement.SPRINT_DRAIN_PER_S == move["sprint_drain_per_s"] == 9.0
+        assert movement.SPRINT_RECOVERY_PER_S == move["sprint_recovery_per_s"] == 18.0
+        assert movement.SPRINT_EXHAUST_COOLDOWN_S == move["sprint_exhaust_cooldown_s"] == 1.0
+        assert movement.SPRINT_MIN_START_STAMINA == move["sprint_min_start_stamina"] == 5.0
+        assert movement.AIM_RECOVERY_MULTIPLIER == move["aim_recovery_multiplier"] == 0.75
+        assert movement.CROUCH_RECOVERY_MULTIPLIER == move["crouch_recovery_multiplier"] == 0.9
+        assert movement.STEP_HEIGHT_M == move["step_height_m"] == 0.55
+        assert movement.JUMP_VELOCITY_MPS == move["jump_velocity_m_s"] == 5.7
+        assert movement.JUMP_GRAVITY_MPS2 == move["jump_gravity_m_s2"] == 16.5
+        assert movement.JUMP_COYOTE_S == move["jump_coyote_s"] == 0.1
+        assert movement.JUMP_BUFFER_S == move["jump_buffer_s"] == 0.1
+        assert movement.jump_apex_height() == pytest.approx(move["jump_apex_m"], abs=1e-5)
+        constants = movement.movement_constants()
+        assert constants["capsule_radius_m"] == move["capsule_radius_m"] == 0.4
+        assert constants["floor_snap_m"] == move["floor_snap_m"] == 0.35
+        assert constants["max_floor_angle_deg"] == move["max_floor_angle_deg"] == 46.0
 
     def test_movement_speed_multipliers(self):
         assert movement_speed() == 2.4
@@ -73,6 +90,12 @@ class TestConstantsAndHelpers:
         assert profile["floor_snap_m"] == FLOOR_SNAP_M == 0.35
         assert profile["max_floor_angle_deg"] == MAX_FLOOR_ANGLE_DEG == 46.0
         assert profile["weapon_handling_multiplier"] == 1.25
+        assert profile["step_height_m"] == 0.55
+        assert profile["jump_enabled"] is True
+        assert profile["jump_velocity_m_s"] == 5.7
+        assert profile["jump_gravity_m_s2"] == 16.5
+        assert profile["jump_apex_m"] == pytest.approx(movement.jump_apex_height())
+        assert 0.85 <= profile["jump_apex_m"] <= 1.1
 
 
 class TestTraversalRules:
@@ -155,7 +178,7 @@ class TestMovementStateRequests:
         with pytest.raises(ValueError):
             MovementState(stamina=-1.0)
         with pytest.raises(ValueError):
-            MovementState(stamina=101.0)
+            MovementState(stamina=MAX_STAMINA + 1.0)
         with pytest.raises(ValueError):
             MovementState(x="0")
         state = MovementState(aiming=True, sprinting=True, stance="crouch")
@@ -229,7 +252,21 @@ class TestMovementStateRequests:
         assert state.request_aim(True).reason == "traversal"
         assert state.request_sprint(True).reason == "traversal"
         assert state.request_jump().ok is False
-        assert state.request_jump().reason == "jump_disabled"
+        assert state.request_jump().reason == "traversal"
+
+        jumping = MovementState()
+        jump = jumping.request_jump()
+        assert jump.ok is True
+        assert jump.action == "jump"
+        assert jump.duration == 0.0
+        assert jump.stamina_cost == 0.0
+        jumping.request_aim(True)
+        assert jumping.request_jump().reason == "aiming"
+        jumping.request_aim(False)
+        jumping.request_crouch(True)
+        assert jumping.request_jump().reason == "crouched"
+        jumping.request_crouch(False)
+        assert jumping.request_jump().ok is True
 
         exhausted = MovementState(stamina=0.0)
         assert exhausted.request_traversal("vault", height_m=0.6).reason == "exhausted"
@@ -260,7 +297,7 @@ class TestMovementStep:
         assert result.distance == 0.0
         assert result.dx == 0.0
         assert result.dz == 0.0
-        assert result.stamina == pytest.approx(62.0)
+        assert result.stamina == pytest.approx(68.0)
         assert result.time == pytest.approx(1.0)
         assert result.traversal_active == ""
         assert result.traversal_completed == ""
@@ -309,48 +346,54 @@ class TestMovementStep:
         fast = state.step(1.0, move_x=1.0)
         assert fast.sprinting is True
         assert fast.distance == pytest.approx(4.2)
-        assert fast.stamina == pytest.approx(84.0)
+        assert fast.stamina == pytest.approx(171.0)
+        full_sprint = state.step(19.0, move_x=1.0)
+        assert full_sprint.sprint_exhausted is True
+        assert full_sprint.sprinting is False
+        assert full_sprint.distance == pytest.approx(4.2 * 19.0)
+        assert full_sprint.stamina == pytest.approx(0.0)
+        assert state.sprint_cooldown == pytest.approx(1.0)
+        assert state.sprint_block_reason() == "cooldown"
 
-        exhaust = MovementState(stamina=10.0, sprinting=True)
+        exhaust = MovementState(stamina=4.5, sprinting=True)
         out = exhaust.step(1.0, move_x=1.0)
         assert out.sprint_exhausted is True
         assert out.sprinting is False
-        sprint_time = 10.0 / 16.0
+        sprint_time = 4.5 / 9.0
         leftover = 1.0 - sprint_time
         assert out.distance == pytest.approx(4.2 * sprint_time + 2.4 * leftover)
-        assert out.stamina == pytest.approx(12.0 * leftover)
-        assert exhaust.sprint_cooldown == pytest.approx(1.5 - leftover)
+        assert out.stamina == pytest.approx(18.0 * leftover)
+        assert exhaust.sprint_cooldown == pytest.approx(1.0 - leftover)
         assert exhaust.sprint_block_reason() == "cooldown"
-        exhaust.step(1.0)
         exhaust.step(0.5)
         assert exhaust.sprint_cooldown == 0.0
         assert exhaust.stamina >= 5.0
         assert exhaust.request_sprint(True).ok is True
 
     def test_exhaustion_at_exact_step_end_and_zero_stamina_sprint(self):
-        exact = MovementState(stamina=16.0, sprinting=True)
+        exact = MovementState(stamina=9.0, sprinting=True)
         out = exact.step(1.0, move_x=1.0)
         assert out.sprint_exhausted is True
         assert out.distance == pytest.approx(4.2)
         assert out.stamina == 0.0
-        assert exact.sprint_cooldown == pytest.approx(1.5)
+        assert exact.sprint_cooldown == pytest.approx(1.0)
         assert out.speed == pytest.approx(2.4)
 
         zero = MovementState(stamina=0.0, sprinting=True)
         result = zero.step(0.5, move_x=1.0)
         assert result.sprint_exhausted is True
         assert result.distance == pytest.approx(2.4 * 0.5)
-        assert result.stamina == pytest.approx(12.0 * 0.5)
-        assert zero.sprint_cooldown == pytest.approx(1.5 - 0.5)
+        assert result.stamina == pytest.approx(18.0 * 0.5)
+        assert zero.sprint_cooldown == pytest.approx(1.0 - 0.5)
 
     def test_recovery_multipliers(self):
         aiming = MovementState(stamina=50.0, aiming=True)
         res = aiming.step(1.0)
-        assert res.stamina == pytest.approx(50.0 + 12.0 * 0.75)
+        assert res.stamina == pytest.approx(50.0 + 18.0 * 0.75)
         crouched = MovementState(stamina=50.0, stance="crouch")
         res2 = crouched.step(1.0)
-        assert res2.stamina == pytest.approx(50.0 + 12.0 * 0.9)
-        full = MovementState(stamina=99.0)
+        assert res2.stamina == pytest.approx(50.0 + 18.0 * 0.9)
+        full = MovementState(stamina=MAX_STAMINA - 1.0)
         res3 = full.step(1.0)
         assert res3.stamina == MAX_STAMINA
 
@@ -364,7 +407,7 @@ class TestMovementStep:
         remaining = 1.0 - plan.duration
         assert state.x == pytest.approx(2.4 * remaining)
         assert state.stamina == pytest.approx(
-            MAX_STAMINA - plan.stamina_cost + 12.0 * remaining
+            MAX_STAMINA - plan.stamina_cost + 18.0 * remaining
         )
         assert capsule_profile()["radius_m"] == 0.4
 

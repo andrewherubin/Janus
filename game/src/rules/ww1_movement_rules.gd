@@ -15,13 +15,19 @@ const CAPSULE_DIAMETER_M: float = 0.8
 const FLOOR_SNAP_M: float = 0.35
 const MAX_FLOOR_ANGLE_DEG: float = 46.0
 
-const MAX_STAMINA: float = 100.0
-const SPRINT_DRAIN_PER_S: float = 16.0
-const SPRINT_RECOVERY_PER_S: float = 12.0
-const SPRINT_EXHAUST_COOLDOWN_S: float = 1.5
+const MAX_STAMINA: float = 180.0
+const SPRINT_DRAIN_PER_S: float = 9.0
+const SPRINT_RECOVERY_PER_S: float = 18.0
+const SPRINT_EXHAUST_COOLDOWN_S: float = 1.0
 const SPRINT_MIN_START_STAMINA: float = 5.0
 const AIM_RECOVERY_MULTIPLIER: float = 0.75
 const CROUCH_RECOVERY_MULTIPLIER: float = 0.9
+const STEP_HEIGHT_M: float = 0.55
+const JUMP_ENABLED: bool = true
+const JUMP_VELOCITY_MPS: float = 5.7
+const JUMP_GRAVITY_MPS2: float = 16.5
+const JUMP_COYOTE_S: float = 0.10
+const JUMP_BUFFER_S: float = 0.10
 
 const STANCES: Array[String] = ["stand", "crouch"]
 const TRAVERSAL_KINDS: Array[String] = ["vault", "ladder", "climb", "mantle"]
@@ -65,6 +71,38 @@ static func weapon_handling_multiplier() -> float:
 	return WEAPON_HANDLING_MULTIPLIER
 
 
+static func jump_apex_height() -> float:
+	return JUMP_VELOCITY_MPS * JUMP_VELOCITY_MPS / (2.0 * JUMP_GRAVITY_MPS2)
+
+
+static func movement_constants() -> Dictionary:
+	return {
+		"walk_speed_m_s": WALK_SPEED_MPS,
+		"crouch_speed_m_s": CROUCH_SPEED_MPS,
+		"sprint_speed_m_s": SPRINT_SPEED_MPS,
+		"ads_speed_multiplier": ADS_SPEED_MULTIPLIER,
+		"weapon_handling_multiplier": WEAPON_HANDLING_MULTIPLIER,
+		"capsule_radius_m": CAPSULE_RADIUS_M,
+		"capsule_diameter_m": CAPSULE_DIAMETER_M,
+		"floor_snap_m": FLOOR_SNAP_M,
+		"max_floor_angle_deg": MAX_FLOOR_ANGLE_DEG,
+		"max_stamina": MAX_STAMINA,
+		"sprint_drain_per_s": SPRINT_DRAIN_PER_S,
+		"sprint_recovery_per_s": SPRINT_RECOVERY_PER_S,
+		"sprint_exhaust_cooldown_s": SPRINT_EXHAUST_COOLDOWN_S,
+		"sprint_min_start_stamina": SPRINT_MIN_START_STAMINA,
+		"aim_recovery_multiplier": AIM_RECOVERY_MULTIPLIER,
+		"crouch_recovery_multiplier": CROUCH_RECOVERY_MULTIPLIER,
+		"jump_enabled": JUMP_ENABLED,
+		"jump_velocity_m_s": JUMP_VELOCITY_MPS,
+		"jump_gravity_m_s2": JUMP_GRAVITY_MPS2,
+		"jump_apex_m": jump_apex_height(),
+		"jump_coyote_s": JUMP_COYOTE_S,
+		"jump_buffer_s": JUMP_BUFFER_S,
+		"step_height_m": STEP_HEIGHT_M,
+	}
+
+
 static func effective_handling_time(base_seconds: Variant) -> Variant:
 	return MovementState._effective_handling_time(base_seconds)
 
@@ -76,6 +114,11 @@ static func capsule_profile() -> Dictionary:
 		"floor_snap_m": FLOOR_SNAP_M,
 		"max_floor_angle_deg": MAX_FLOOR_ANGLE_DEG,
 		"weapon_handling_multiplier": WEAPON_HANDLING_MULTIPLIER,
+		"step_height_m": STEP_HEIGHT_M,
+		"jump_enabled": JUMP_ENABLED,
+		"jump_velocity_m_s": JUMP_VELOCITY_MPS,
+		"jump_gravity_m_s2": JUMP_GRAVITY_MPS2,
+		"jump_apex_m": jump_apex_height(),
 	}
 
 
@@ -97,13 +140,19 @@ class MovementState extends RefCounted:
 	const CAPSULE_DIAMETER_M: float = 0.8
 	const FLOOR_SNAP_M: float = 0.35
 	const MAX_FLOOR_ANGLE_DEG: float = 46.0
-	const MAX_STAMINA: float = 100.0
-	const SPRINT_DRAIN_PER_S: float = 16.0
-	const SPRINT_RECOVERY_PER_S: float = 12.0
-	const SPRINT_EXHAUST_COOLDOWN_S: float = 1.5
+	const MAX_STAMINA: float = 180.0
+	const SPRINT_DRAIN_PER_S: float = 9.0
+	const SPRINT_RECOVERY_PER_S: float = 18.0
+	const SPRINT_EXHAUST_COOLDOWN_S: float = 1.0
 	const SPRINT_MIN_START_STAMINA: float = 5.0
 	const AIM_RECOVERY_MULTIPLIER: float = 0.75
 	const CROUCH_RECOVERY_MULTIPLIER: float = 0.9
+	const STEP_HEIGHT_M: float = 0.55
+	const JUMP_ENABLED: bool = true
+	const JUMP_VELOCITY_MPS: float = 5.7
+	const JUMP_GRAVITY_MPS2: float = 16.5
+	const JUMP_COYOTE_S: float = 0.10
+	const JUMP_BUFFER_S: float = 0.10
 	const STANCES: Array[String] = ["stand", "crouch"]
 	const EPS: float = 1e-9
 	const TRAVERSAL_RULES := {
@@ -175,7 +224,7 @@ class MovementState extends RefCounted:
 	var stance: String = "stand"
 	var aiming: bool = false
 	var sprinting: bool = false
-	var stamina: float = 100.0
+	var stamina: float = 180.0
 	var sprint_cooldown: float = 0.0
 	var traversal: Variant = null
 
@@ -549,7 +598,15 @@ class MovementState extends RefCounted:
 		return _result(true, "", str(plan["kind"]), cancelled, float(plan["duration"]), cost)
 
 	func request_jump() -> Dictionary:
-		return _result(false, "jump_disabled")
+		if not JUMP_ENABLED:
+			return _result(false, "jump_disabled")
+		if traversal != null:
+			return _result(false, "traversal")
+		if aiming:
+			return _result(false, "aiming")
+		if stance == "crouch":
+			return _result(false, "crouched")
+		return _result(true, "", "jump")
 
 	func _recovery_multiplier() -> float:
 		if aiming:

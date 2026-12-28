@@ -108,7 +108,13 @@ must obey:
   implemented and tested; the compiled 256 m Juniper Trench pocket world
   (`WW1TerrainField`, `WW1PocketWorld`, look-dev lab) backs the WW1 trench
   mission runtime (`trench_mission.tscn/.gd` + player/enemy/FX/HUD/compass,
-  `ww1_trench_mission_rules.gd`, `docs/lookdev/TRENCH_MISSION.md`); the generic
+  `ww1_trench_mission_rules.gd`, `ww1_kit_colliders.gd`,
+  `docs/lookdev/TRENCH_MISSION.md`); the 2026-12-28 playtest control pass
+  fixes mouse-look X inversion, enables a grounded Space jump (~0.98 m apex;
+  cannot clear trench walls), raises sprint stamina to 180 (9/s drain, 18/s
+  recovery, 1.0 s cooldown), adds 0.55 m step-up/step-down with kit collider
+  support/blocking, and gives ladder traversal smooth mount/climb/dismount
+  motion with procedural FP rail-hand/weapon-lowered animation; the generic
   `mission_flow.tscn/.gd` host + `LoadingRules`/`EraContext`/`EraRegistry`/
   `MissionRuntimeRegistry`/`MissionFlowRules` wire the normal local solo
   contract flow (Orders -> `start_mission` -> Loading -> configured runtime ->

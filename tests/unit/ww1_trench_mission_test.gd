@@ -448,35 +448,46 @@ func test_movement_stamina_traversal_and_snapshot_determinism() -> void:
 	assert_true(bool(m.call("request_sprint", true)["ok"]))
 	var st1: Dictionary = m.call("step", 1.0, 0.0, 1.0)
 	assert_in_delta(float(st1["distance"]), 4.2, 1e-6)
-	assert_in_delta(float(st1["stamina"]), 84.0, 1e-6)
+	assert_in_delta(float(st1["stamina"]), 171.0, 1e-6)
 	assert_true(bool(st1["sprinting"]))
 	var st2: Dictionary = m.call("step", 4.0, 0.0, 1.0)
-	assert_in_delta(float(st2["stamina"]), 20.0, 1e-4)
+	assert_in_delta(float(st2["stamina"]), 135.0, 1e-4)
 	assert_true(bool(st2["sprinting"]))
-	var st3: Dictionary = m.call("step", 2.0, 0.0, 1.0)
+	var st3: Dictionary = m.call("step", 15.0, 0.0, 1.0)
 	assert_true(bool(st3["sprint_exhausted"]))
 	assert_false(bool(st3["sprinting"]))
-	assert_in_delta(float(st3["stamina"]), 9.0, 1e-4, "exhausted sprint drains then walks/recover")
-	assert_in_delta(float(st3["distance"]), 7.05, 1e-4)
+	assert_in_delta(float(st3["stamina"]), 0.0, 1e-4, "exhausted sprint drains then walks/recover")
+	assert_in_delta(float(st3["distance"]), 63.0, 1e-4)
 	assert_false(bool(m.call("can_sprint")))
 	assert_eq(str(m.call("sprint_block_reason")), "cooldown")
-	m.call("step", 0.8, 0.0, 0.0)
+	m.call("step", 1.0, 0.0, 0.0)
 	assert_true(bool(m.call("can_sprint")))
+	assert_true(bool(m.call("request_sprint", true)["ok"]))
+	assert_true(bool(m.call("request_crouch", true)["ok"]))
+	assert_eq(str(m.get("stance")), "crouch")
+	if bool(m.get("sprinting")):
+		m.call("request_crouch", false)
+		m.call("request_crouch", true)
+	assert_false(bool(m.call("request_sprint", true)["ok"]))
+	assert_eq(str(m.call("sprint_block_reason")), "crouched")
+	var crouch_step: Dictionary = m.call("step", 1.0, 0.0, 1.0)
+	assert_in_delta(float(crouch_step["distance"]), 1.4, 1e-6)
+	assert_true(bool(m.call("request_crouch", false)["ok"]))
 	assert_true(bool(m.call("request_sprint", true)["ok"]))
 	assert_true(bool(m.call("request_aim", true)["ok"]))
 	assert_false(bool(m.get("sprinting")))
 	assert_false(bool(m.call("request_sprint", true)["ok"]))
 	assert_eq(str(m.call("sprint_block_reason")), "aiming")
-	m.call("request_aim", false)
-	assert_true(bool(m.call("request_crouch", true)["ok"]))
-	assert_eq(str(m.get("stance")), "crouch")
-	var crouch_step: Dictionary = m.call("step", 1.0, 0.0, 1.0)
-	assert_in_delta(float(crouch_step["distance"]), 1.4, 1e-6)
-	assert_false(bool(m.call("request_sprint", true)["ok"]))
-	assert_eq(str(m.call("sprint_block_reason")), "crouched")
 	var jump_res: Dictionary = m.call("request_jump")
 	assert_false(bool(jump_res["ok"]))
-	assert_eq(str(jump_res["reason"]), "jump_disabled")
+	assert_eq(str(jump_res["reason"]), "aiming")
+	m.call("request_aim", false)
+	var jump_ok: Dictionary = m.call("request_jump")
+	assert_true(bool(jump_ok["ok"]))
+	assert_eq(str(jump_ok["action"]), "jump")
+	assert_true(bool(m.call("request_crouch", true)["ok"]))
+	assert_eq(str(m.call("request_jump")["reason"]), "crouched")
+	assert_true(bool(m.call("request_crouch", false)["ok"]))
 	# Crouch cancels sprint.
 	var m2: RefCounted = WW1MovementRules.state_from_options({})
 	m2.call("request_sprint", true)
@@ -654,6 +665,26 @@ func test_mission_snapshot_build_validate_and_sector_restore() -> void:
 	assert_true(bad_restore is Dictionary and (bad_restore as Dictionary).has("error"))
 
 
+func test_mouse_look_right_and_jump_space_semantics() -> void:
+	var player_script: GDScript = load("res://game/src/ui/trench_player.gd") as GDScript
+	assert_is_not_null(player_script)
+	var look_right: Vector2 = player_script.mouse_look_delta(Vector2(120.0, 0.0))
+	assert_greater(look_right.x, 0.0, "mouse right maps to positive look.x")
+	var angles: Vector2 = player_script.apply_look_input(0.0, 0.0, look_right)
+	assert_less(angles.x, 0.0, "positive look.x decreases Godot yaw (turns right)")
+	var aim_x: float = -sin(angles.x) * cos(angles.y)
+	var aim_z: float = -cos(angles.x) * cos(angles.y)
+	assert_greater(aim_x, 0.0, "turning right points aim direction toward +X")
+	assert_less(aim_z, 0.0, "forward remains -Z")
+	var look_down: Vector2 = player_script.mouse_look_delta(Vector2(0.0, 120.0))
+	assert_less(look_down.y, 0.0, "mouse down maps to negative look.y")
+	var down_angles: Vector2 = player_script.apply_look_input(0.0, 0.0, look_down)
+	assert_less(down_angles.y, 0.0, "non-inverted Y looks down")
+	var clamped: Vector2 = player_script.apply_look_input(0.0, 0.0, Vector2(0.0, -100.0))
+	assert_less_equal(clamped.y, deg_to_rad(80.0) + 1e-6)
+	assert_true(FileAccess.get_file_as_string("res://game/src/ui/trench_player.gd").contains("KEY_SPACE"))
+
+
 func test_trench_mission_runtime_files_assets_and_scene_contract() -> void:
 	for path in [
 		"res://game/src/ui/trench_mission.tscn",
@@ -664,6 +695,7 @@ func test_trench_mission_runtime_files_assets_and_scene_contract() -> void:
 		"res://game/src/ui/trench_mission_hud.gd",
 		"res://game/src/ui/trench_compass.gd",
 		"res://game/src/rules/ww1_trench_mission_rules.gd",
+		"res://game/src/rules/ww1_kit_colliders.gd",
 		"res://lookdev/trench_runtime/mission_smoke_probe.gd",
 		"res://lookdev/trench_runtime/mission_gameplay_probe.gd",
 		"res://lookdev/trench_runtime/mission_visual_probe.gd",
@@ -702,7 +734,7 @@ func test_trench_mission_runtime_files_assets_and_scene_contract() -> void:
 	assert_true(player_src.contains("ViewMotionRules"))
 	assert_true(player_src.contains("feel_rig.gd"))
 	assert_true(player_src.contains("feel_audio.gd"))
-	assert_false(player_src.contains("request_jump"), "no decorative jump action in the player controller")
+	assert_true(player_src.contains("request_jump"), "player controller wires grounded Space jump")
 	var enemy_src: String = FileAccess.get_file_as_string("res://game/src/ui/trench_enemy_actor.gd")
 	assert_true(enemy_src.contains("AnimationTree"))
 	assert_true(enemy_src.contains("duplicate(Node.DUPLICATE_USE_INSTANTIATION)"))

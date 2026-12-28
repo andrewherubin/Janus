@@ -41,8 +41,13 @@ legacy 2 km map/POI QA, WW1 co-op replication and manual WW1 UI/trench gameplay
   for German contracts, spawns in the side's snapped dressed hero fire bay
   (`front_bay_2`, British (-18.06,3.10,89.18), German mirrored), uses snapped
   pocket anchors for objectives/defenders, `WW1TerrainField` capsule grounding/
-  collision, wire-belt proxies and bidirectional ladder/vault traversal
-  (normal + reverse enemy ladders). Review polish restored pocket look-dev
+  collision, `WW1KitColliders` manifest-collider support/blocking proxies
+  (walkable duckboards/fire-step boards/low crates/sandbags; blocking
+  barrels/parapets/crates/ruin walls/trees/dugouts; revetments/wire/ladders
+  owned by terrain/wire/traversal), wire-belt proxies and bidirectional
+  ladder/vault traversal (normal + reverse enemy ladders) with smooth
+  mount/climb/dismount paths and procedural FP rail-hand/weapon-lowered
+  animation. Review polish restored pocket look-dev
   sky/tonemap/fog/sun-white-balance grading, added template/viewmodel material
   toning (matte metal/arms, no chrome/gold), and phase-specific banners.
 - **Player/feel:** first-person camera stack reusing Feel Lab `feel_rig.gd`
@@ -52,13 +57,18 @@ legacy 2 km map/POI QA, WW1 co-op replication and manual WW1 UI/trench gameplay
   smoke and suppressed legacy FeelRig flash/smoke/light, with the own muzzle
   light lowered to energy 0.20/range 1.35 so iron sights stay readable and
   steel is matte. Heavy-sim `WW1MovementRules` walk 2.4/crouch 1.4/sprint
-  4.2 m/s with stamina, cooldown/exhaustion and sprint blocks while
-  ADS/crouched; pure
+  4.2 m/s with 180 stamina (9/s drain = 20 s full sprint, 18/s recovery, 1.0 s
+  exhaustion cooldown, 5 min start), sprint blocks while ADS/crouched and
+  0.55 m step-up/step-down with kit support/blocking; grounded Space jump
+  (velocity 5.7 m/s, gravity 16.5 m/s^2, ~0.98 m apex, 0.10 s coyote/buffer,
+  edge/hold prevention, blocked while ADS/crouched/traversing, cannot clear
+  ~2.3 m trench walls); mouse-look X fixed so right turns right (Y stays
+  non-inverted); pure
   `WW1ActionTimeline` ADS 0.36/0.29 s FOV 74/48, fire, automatic 0.72 s bolt
   cycle, SMLE 2.45 s / G98 2.62 s reload with reserve planning (10/40, 5/30),
   bayonet and grenade timings; ballistic spread/recoil/hit zones via
-  `CombatBallistics`; crouch eye 1.60->1.15 m, `ViewMotionRules` camera feel,
-  no jump; 100 health, no regeneration, friendly fire off, downed + 12 s
+  `CombatBallistics`; crouch eye 1.60->1.15 m, `ViewMotionRules` camera feel;
+  100 health, no regeneration, friendly fire off, downed + 12 s
   bleed-out (solo fails `bled_out`), `try_revive_support` co-op hook.
 - **Enemies/waves:** 17 initial assault defenders from sector node defender
   counts (snapped trench anchors) + deterministic defense probes (18/68/118 s,
@@ -93,16 +103,26 @@ legacy 2 km map/POI QA, WW1 co-op replication and manual WW1 UI/trench gameplay
   transform/timeline/reserve/RNG + enemy specs + mission stats) and
   `validate_remote_action(peer_id, action)`; deterministic 3 s replay equality
   verified; no ENet transport/replication.
-- **Evidence/tests:** `tests/unit/ww1_trench_mission_test.gd` 9 tests
+- **Evidence/tests:** `tests/unit/ww1_trench_mission_test.gd` 10 tests
   (rules/ammo/vitals/no-FF/bleed/revive, enemy math/rosters, assault/defense
-  sector loops both sides, movement/stamina/traversal, weapon ADS/fire/bolt/
-  reload/reserve/events, mission snapshot, file/scene contract). Headless
+  sector loops both sides, movement/stamina/traversal/jump gating, mouse-look
+  right/inverted-Y helper semantics, weapon ADS/fire/bolt/reload/reserve/
+  events, mission snapshot, file/scene contract),
+  `tests/unit/ww1_kit_colliders_test.gd` 3 tests (committed kit collider
+  load/walkable support/tall blocking/synthetic rotated-scale/wire skip),
+  `mission_controls_probe.gd` PASS (look X/Y hardware+virtual, 180 stamina
+  HUD/20 s exhaustion/36 point 2 s recovery, 0.94 m jump apex, hold/ADS/crouch/
+  trench-wall gating, firestep/crate step-up 0.52/0.32 m, barrel block 0.76 m),
+  `mission_ladder_probe.gd` PASS (smooth 0.05-0.09 m max frame step, 0.8 deg
+  max yaw step, 180-frame completion, start/mount/climb/mid/top/exited
+  Forward+ frames outside repo). Headless
   probes under `lookdev/trench_runtime/`: smoke 4/4 mission/side PASS (ready
   2.23-2.53 s, reload/crouch/grenade/audio/snapshot/clean teardown), gameplay
   6/6 PASS (assault British full victory, defense British victory, defense
   German breach loss at 212.6 s, FF + bleed-out death, snapshot replay equal,
   German hero-spawn mapping (18.06,-89.18)->objective (27.94,89.18); includes
-  ladder up/down, wire collision/cut, real shot kill), soak 60 s x2 PASS (max
+  ladder up/down with smooth telemetry, wire collision/cut, real shot kill),
+  soak 60 s x2 PASS (max
   17/6 active, FX 41/15, nodes 1,142/973, 0 ground/bounds/cap/NaN issues,
   update avg 10.0/9.8 ms). Review polish pass `52116ef` (muzzle flash/ADS,
   lighting/material cohesion, dressed hero spawn, phase/result/debrief copy,
@@ -137,9 +157,9 @@ legacy 2 km map/POI QA, WW1 co-op replication and manual WW1 UI/trench gameplay
   runtime, only snapshot/action/revive hooks (LAN sessions still route to the
   data-mapped legacy `mission.tscn` co-op runtime); existing 8 enemy archetypes
   only (no MG emplacement / separate sergeant), shared CC0 weaponless clips +
-  GDScript IK overlay (no authored rifle clips), no kit colliders
-  (terrain/capsule + wire + traversal anchors), no fire-step raised walk surface
-  (ladder/vault required), enemy movement ignores wire collision, no
+  GDScript IK overlay (no authored rifle clips, no authored ladder climb clip —
+  ladder traversal uses procedural camera/arm/weapon motion), enemy movement
+  ignores wire/kit collision (no enemy jump/capsule kit collision), no
   data-defined WW1 victory bonus, no manual interactive 1280x720 playtest QA,
   external blind/manual review, listening QA or Gate sign-off.
 
@@ -751,12 +771,16 @@ anything beyond this list without adding code and passing tests.
   JSON-able snapshot/restore. Durations/ranges are checked against
   `docs/design/ww1_standards.json` in tests.
 - **Heavy-simulation movement (`game/src/core/ww1_movement.py`):** walk 2.4,
-  crouch 1.4, stamina-limited sprint 4.2 m/s; sprint blocked while aiming,
-  crouched, exhausted/cooling down or traversing; stamina drain/recovery and
-  exhaustion cooldown; ADS/aiming and crouch speed/recovery multipliers;
-  1.25x weapon handling multiplier; contextual vault/mantle/climb/ladder
-  traversal validation with 0.4 m capsule, 0.35 m floor snap, 46 degree max
-  floor angle, stamina costs and deterministic step/snapshot API.
+  crouch 1.4, stamina-limited sprint 4.2 m/s with 180 max stamina, 9/s sprint
+  drain (20 s full sprint), 18/s recovery, 1.0 s exhaustion cooldown and 5 min
+  sprint start; sprint blocked while aiming, crouched, exhausted/cooling down
+  or traversing; ADS/aiming and crouch speed/recovery multipliers; grounded
+  jump request gating (aiming/crouched/traversal blocked; 5.7 m/s velocity,
+  16.5 m/s^2 gravity -> 0.9845 m apex, 0.10 s coyote/buffer constants, 0.55 m
+  step height); 1.25x weapon handling multiplier; contextual
+  vault/mantle/climb/ladder traversal validation with 0.4 m capsule, 0.35 m
+  floor snap, 46 degree max floor angle, stamina costs and deterministic
+  step/snapshot API.
 - **Trench sector rules (`game/src/core/ww1_sector.py`):** shared Ancre/Juniper
   pocket parameterized by `player_side` (`british_commonwealth` /
   `german_empire`, 180-degree player-frame orientation) with phase clock
@@ -796,8 +820,9 @@ anything beyond this list without adding code and passing tests.
   walk/crouch/sprint/ADS speeds, stamina drain/recovery/exhaustion cooldown,
   sprint gates, aim/crouch recovery multipliers, 1.25x handling, traversal
   rule/validation/plan/classification for vault/mantle/climb/ladder with
-  0.4 m capsule/0.35 m floor snap/46 deg angle, disabled jump, step and
-  snapshot/restore.
+  0.4 m capsule/0.35 m floor snap/0.55 m step height/46 deg angle, grounded
+  jump request gating + jump apex constants, 180 stamina/9 drain/18 recovery/
+  1.0 cooldown, step and snapshot/restore; `movement_constants` parity fixture.
 - **Sector parity:** new `game/src/rules/ww1_sector_rules.gd`
   (`WW1SectorRules` + inner `DeterministicRng`/`SectorState`) mirrors
   `ww1_sector.py`: side-parameterized British/German player frame, sector/

@@ -3,7 +3,11 @@
 **Status:** Implemented on branch `ww1/trench-runtime` (2026-12-28, base
 `afe530c`, including the 2026-12-28 review polish pass `52116ef`) and **now
 wired into the normal local solo game flow on `ww1/mission-flow`** via the
-generic data-driven `mission_flow.tscn/.gd` host. A lean solo-playable trench
+generic data-driven `mission_flow.tscn/.gd` host; the 2026-12-28 playtest
+control-fix pass (mouse-look X right-turn, grounded Space jump, 180 stamina/
+HUD scale, 0.55 m step-up + kit colliders/support, smooth ladder traversal
+with procedural FP rail-hand/weapon-lowered pose) is also included. A lean
+solo-playable trench
 mission scene (`game/src/ui/trench_mission.tscn` / `.gd`) runs both
 side-parameterized WW1 missions on the compiled 256 m Juniper Trench pocket:
 `ww1_over_the_top` (assault) and `ww1_stand_to` (defense), from either
@@ -54,22 +58,23 @@ are the hooks for later UI/co-op wiring.
 
 | Input | Action |
 |---|---|
-| `W A S D` + mouse | Move / look (first click captures the mouse; `Esc` releases/re-captures) |
-| `Shift` (hold) | Double-time sprint 4.2 m/s; stamina-limited, blocked while aiming/crouched/exhausted/cooldown |
+| `W A S D` + mouse | Move / look (mouse right turns view right; classic non-inverted Y; first click captures the mouse; `Esc` releases/re-captures) |
+| `Shift` (hold) | Double-time sprint 4.2 m/s; 180 stamina (9/s drain = 20 s full sprint, 18/s recovery, 1.0 s exhaustion cooldown, 5 restart threshold); blocked while aiming/crouched/exhausted/cooldown |
+| `Space` | Grounded jump (~0.98 m apex, 0.10 s coyote/buffer, edge-triggered so holding does not repeat; blocked while aiming/crouched/traversing; clears low sandbag/fire-step/debris steps, not ~2.3 m trench walls) |
 | `C` / `Ctrl` | Toggle stand/crouch (eye 1.60 m -> 1.15 m over 0.18 s, 1.4 m/s crouch walk) |
 | Right mouse (hold) | ADS 0.36 s raise / 0.29 s lower, FOV 74 -> 48, sight-aligned SMLE/Gewehr 98 |
 | Left mouse | Fire single shot (0.04 s trigger offset, pooled flash/smoke/casing, ballistic spread/recoil); automatic 0.72 s bolt cycle blocks the next shot |
 | `R` | Reload: SMLE 2.45 s magazine, Gewehr 98 2.62 s stripper clip; reserve consumed on completion, partial reloads respected |
 | `G` | Grenade (Mills No.5 / Stielhandgranate M1917 visual throw, 3.6 s fuse, 3 carried, arc/bounce/explosion) |
 | `V` / `F` | Bayonet/melee lunge (0.45 s, hit window at 0.15-0.22 s, ~2.2 m cone) |
-| `E` (tap) | Climb/descend a ladder or vault (runtime traversal uses `WW1MovementRules` timing/stamina) |
+| `E` (tap) | Climb/descend a ladder or vault (smooth mount/climb/dismount path, aligned camera, procedural FP rail-hand/weapon-lowered pose; `WW1MovementRules` timing/stamina; fire/movement locked during traversal) |
 | `E` (hold) | Clear/capture an objective node, plant a dugout charge (3 s plant + 3 s fuse), or cut intact wire (9 s) |
 | `Esc` | Isolated scene: release/recapture mouse during play; leave scene on result screen. Normal flow: host pause/resume overlay (mouse released, recaptured on resume) / abort |
 
-There is no jump input/action. No permanent reticle dot; a brief hit marker and
-damage vignette report hits. The HUD shows only sparse atmospheric text:
-mission/phase clock, five-line objective tracker, compass strip with objective
-bearing/range, health/stamina bars, ammo/reserve/grenade/state readout,
+No permanent reticle dot; a brief hit marker and damage vignette report hits.
+The HUD shows only sparse atmospheric text: mission/phase clock, five-line
+objective tracker, compass strip with objective bearing/range, health/stamina
+bars (stamina full scale 180), ammo/reserve/grenade/state readout,
 interaction prompt and a briefing/result overlay.
 
 ## What is implemented
@@ -107,9 +112,22 @@ interaction prompt and a briefing/result overlay.
   Objective interaction points and the 17 initial assault defenders use the
   snapped anchors (`german_front_bay_1`, etc.) on walkable trench floors.
 - Player grounding/collision uses `WW1TerrainField`: bilinear/strip/mesh
-  `ground_height`, 0.46 m max floor angle (`46 deg`), 0.4 m capsule ring with
-  0.35 m floor snap (`capsule_standable`), axis-separated slide, and arena
-  clamps. No physics bodies/HeightMapShape are needed for the player controller.
+  `ground_height`, 0.46 m max floor angle (`46 deg`), 0.4 m capsule ring,
+  0.35 m floor snap/terrain ring baseline with a 0.55 m step-up/step-down
+  budget (`WW1MovementRules.STEP_HEIGHT_M`), substep axis-separated slide, and
+  arena clamps. No physics bodies/HeightMapShape are needed for the player
+  controller.
+- `WW1KitColliders` (`game/src/rules/ww1_kit_colliders.gd`) builds deterministic
+  support/blocking proxies from the committed `trench_kit/manifest.json`
+  colliders + `pocket_kit.json` instance transforms: low walkable props
+  (duckboards, fire-step boards, low sandbag clusters, low crates, rubble) act
+  as exact-height step-up support surfaces; tall props (crates/barrels beyond
+  step height, sandbag parapets/piles as stepped cover, ruin walls, trees,
+  dugout flanks/lintel) block the capsule. Wire belts stay owned by the mission
+  wire-gap proxy, ladders by traversal anchors, and revetment panels by the
+  steep terrain wall (their thick leaning collider boxes are skipped so fire
+  steps/duckboards stay usable). Vertical support/overlap uses exact OBB
+  intersection + spatial hashing (~400 primitive proxies).
 - Wire belts are minimal collision proxies: crossing is blocked outside the
   built wire gap; tracked defender-side belts stay blocked while `pending` or
   `intact` (including the future shell-cut gap) and become passable when the
@@ -119,12 +137,19 @@ interaction prompt and a briefing/result overlay.
   any side near the ladder base or its computed outside landing point (so the
   player can climb out of their own trench and descend into the opposing
   trench); vault anchors (6) are usable near their base. Timings/stamina come
-  from `WW1MovementRules.request_traversal`.
-- Trench fire steps are not carved as separate walkable heights in the pocket
-  heightfield; fighting from a parapet is done by climbing the ladder to the
-  outside parapet lip (probe screenshots use that position). Auto-climb when
-  pushing against a fire-step remains awkward and is still not claimed as a
-  raised walk surface; ladder/vault remains the supported traversal.
+  from `WW1MovementRules.request_traversal`; mission passes ladder base/top
+  hints into the player path. Ladder motion is a smooth three-phase path
+  (mount to a body offset behind the ladder plane, eased climb along the leaned
+  ladder line, eased dismount to the landing/step-off), with yaw/pitch aligned
+  toward/up the ladder, fire/reload/ADS/crouch locked during traversal, weapon
+  lowered/slung away during the climb and both FP arms posed alternating on
+  ladder rails/rungs (procedural, no authored clip).
+- Fire steps and duckboards now support stepping up/walking across them
+  (0.52 m observed fire-step rise, 0.32 m crate rise) without jumping; a
+  grounded jump (~0.98 m apex) clears low sandbag steps/debris/low walls but
+  cannot clear the ~2.3 m trench walls (jump attempts stay inside the trench).
+  Large crates/barrels block the capsule (0.76 m barrel center distance at
+  contact) instead of clipping through.
 
 ### 2. Player controller and heavy-simulation feel
 
@@ -140,10 +165,19 @@ interaction prompt and a briefing/result overlay.
   range 1.35 at the barrel, and tones duplicated viewmodel materials
   (metallic <=0.30, specular <=0.20, roughness >=0.86, metal albedo darkened
   0.14) so sights stay readable while firing and steel is not chrome/gold.
-- Movement/stamina/crouch/sprint gates run through `WW1MovementRules`;
+- Movement/stamina/crouch/sprint/jump gates run through `WW1MovementRules`;
   camera/weapon motion through `ViewMotionRules` + `CombatBallistics` recoil
   (crouch transition, landing dip, sprint FOV +4, ADS FOV 48, zero-drift aim;
   feel springs only move pivots/viewmodel, aim direction comes from yaw/pitch).
+  Runtime vertical physics integrates `JUMP_VELOCITY_MPS=5.7` against
+  `JUMP_GRAVITY_MPS2=16.5` (~0.98 m apex), with 0.10 s coyote/buffer timers,
+  edge/hold prevention, ADS/crouch/traversal gating, landing dip/audio on
+  impacts >2.2 m/s, and 180 stamina (9/s drain = 20 s full sprint, 18/s
+  recovery, 1.0 s cooldown, 5 restart minimum). Mouse look uses
+  `mouse_look_delta` (right drag -> positive look.x -> yaw decreases/right;
+  down drag -> negative look.y -> pitch decreases/down, non-inverted Y);
+  virtual input follows the same convention. Snapshot/restore persists
+  vertical velocity, grounded and jump timer state in addition to movement.
 - Weapon handling is the pure `WW1ActionTimeline` (ADS raise 0.36/lower 0.29,
   fire 0.10 s with 0.04 s shot event, bolt cycle 0.72 s, SMLE 2.45 s/G98
   2.62 s reload, sprint-out-to-fire, 0.18 s input buffer, bayonet/grenade
@@ -161,8 +195,9 @@ interaction prompt and a briefing/result overlay.
   every 1.6 m for parapet/ground blocks and spawn pooled tracers/impacts.
 - Player vitals use `WW1TrenchMissionRules.PlayerVitals`: 100 health, no
   passive regeneration, friendly fire rejected, downed at 0 with a 12 s
-  bleed-out timer; solo bleed-out fails the mission (`bled_out`). No jump
-  action exists; optional `try_revive_support(health)` is the co-op host hook.
+  bleed-out timer; solo bleed-out fails the mission (`bled_out`). Grounded
+  Space jump is implemented (playtest revision); optional
+  `try_revive_support(health)` is the co-op host hook.
 - Shots/melee/grenades resolve only against the opposing side; self-grenade
   and dugout blast hazards are bounded by distance.
 
@@ -309,7 +344,11 @@ interaction prompt and a briefing/result overlay.
 | `game/src/ui/trench_fx.gd` | Pooled tracer/flash/smoke/dust/explosion FX. |
 | `game/src/ui/trench_mission_hud.gd`, `trench_compass.gd` | Minimal atmospheric HUD, briefing/result overlays, compass strip, vignette. |
 | `game/src/rules/ww1_trench_mission_rules.gd` | Pure rules: side mirroring, arena clamp, weapon profiles, reserve/reload plan, `PlayerVitals`, archetype rosters, wave roles, defense probe schedule, enemy hit chance/damage, player hit damage, mission snapshot build/validate. |
-| `tests/unit/ww1_trench_mission_test.gd` | 9 headless deterministic tests (rules, vitals/no-FF/bleed/revive, enemy math, sector assault/defense both sides, movement/stamina/traversal, weapon ADS/fire/bolt/reload/reserve/events, snapshot, file/scene contract). |
+| `tests/unit/ww1_trench_mission_test.gd` | 10 headless deterministic tests (rules, vitals/no-FF/bleed/revive, enemy math, sector assault/defense both sides, movement/stamina/traversal/jump gating, mouse-look right-turn/non-inverted-Y semantics, weapon ADS/fire/bolt/reload/reserve/events, snapshot, file/scene contract). |
+| `tests/unit/ww1_kit_colliders_test.gd` | 3 tests for committed kit collider loading/skipped wire+ladders, duckboard/firestep/crate step support + tall blocking, synthetic rotated/scaled OBB/cylinder/wire-skip support/overlap behavior. |
+| `game/src/rules/ww1_kit_colliders.gd` | Deterministic kit collider/support proxy (manifest boxes/cylinders + instance transforms, exact vertical top, spatial hash; skips wire/ladder/revetment modules owned by wire/traversal/terrain). |
+| `lookdev/trench_runtime/mission_controls_probe.gd` | Headless runtime probe: hardware+virtual look right/down signs, 180 stamina/HUD/20 s exhaustion/36-point 2 s recovery, 0.94 m jump apex + hold/ADS/crouch/trench-wall gating, fire-step 0.52 m/crate 0.32 m step-up, barrel volumetric block, no clipping. |
+| `lookdev/trench_runtime/mission_ladder_probe.gd` | Headless ladder telemetry + optional Forward+ frame shots (start/mount/climb/mid/top step-off/exited): smooth per-frame step/yaw, aligned pitch/yaw, ladder blend/weapon hide, completion/no stuck. |
 | `tests/unit/mission_flow_test.gd` (+ shared `game/tests/fixtures/multi_era/synthetic_era_profiles.json`) | 5 tests: era-registry-driven runtime/loading plan/config; victory/failure/death confirmation/bonus/side/mission `janus-mission-result-v1` mapping with persistence; synthetic `test_1918_front` routing/loading/result/theme/copy/selections without code changes; generic host runtime configuration/pause UI. |
 | `lookdev/trench_runtime/mission_flow_probe.gd` | Headless end-to-end probe: native contract -> `mission_flow` -> real trench runtime configured from contract/seed -> real `_finish_mission` -> GameState/Results handoff for German assault victory and British defense line-breach failure. |
 | `lookdev/trench_runtime/mission_smoke_probe.gd` | Headless 4-combo load/movement/stamina/ADS/fire/bolt/reload/reserve/crouch/grenade/audio/snapshot probe with clean teardown. |
@@ -348,6 +387,9 @@ python game/tests/harness/test_multiplayer.py
 & $godot --headless --path . --script res://lookdev/trench_runtime/mission_flow_probe.gd
 & $godot --headless --path . --quit-after 50000 --script res://lookdev/trench_runtime/mission_smoke_probe.gd -- --out=<temp>\smoke.json
 & $godot --headless --path . --quit-after 800000 --script res://lookdev/trench_runtime/mission_gameplay_probe.gd -- --out=<temp>\gameplay.json
+& $godot --headless --path . --script res://lookdev/trench_runtime/mission_controls_probe.gd -- --out=<temp>\controls.json
+& $godot --headless --path . --script res://lookdev/trench_runtime/mission_ladder_probe.gd -- --out=<temp>\ladder.json
+& $godot --path . --script res://lookdev/trench_runtime/mission_ladder_probe.gd -- --out=<temp>\ladder\ladder.json --shots=<temp>\ladder --width=1280 --height=720
 & $godot --headless --path . --quit-after 500000 --script res://lookdev/trench_runtime/mission_soak_probe.gd -- --out=<temp>\soak.json --seconds=60
 & $godot --path . --script res://lookdev/trench_runtime/mission_visual_probe.gd -- --mode=shots --shots=<temp>\shots_1080 --width=1920 --height=1080 --bench=<temp>\shots_1080\shots_1920x1080.json
 & $godot --path . --script res://lookdev/trench_runtime/mission_visual_probe.gd -- --mode=shots --shots=<temp>\shots_900 --width=1600 --height=900 --bench=<temp>\shots_900\shots_1600x900.json
@@ -421,6 +463,50 @@ files; harness 5/5 PASS.
   avg 10.0 ms / p95 12.9 / p99 13.6 / max 28.7; defense avg 9.8 / p95 14.0 /
   p99 14.7 / max 23.4. No leak errors at exit.
 - Unit tests: `tests/unit/ww1_trench_mission_test.gd` **9/9 PASS**.
+
+### Playtest control-fix verification (2026-12-28)
+
+Evidence outside repo: `...\lookdev-shots\playtest_fixes\controls\`
+(`controls.json`, `ladder\ladder.json`, `ladder\01_ladder_start_1280x720.png`,
+`03_ladder_climb`, `04_ladder_mid`, `05_ladder_mantle`, `06_ladder_top_step`,
+`07_ladder_exited`, `smoke.json`, `gameplay.json`, `soak.json`, `visual\`).
+
+- `mission_controls_probe.gd`: **PASS**. Hardware mouse right (look.x +0.352)
+  decreases yaw (-20.17 deg) and aim.x +0.3448 (turns right); mouse down gives
+  look.y -0.352, pitch -20.17 deg, aim.y -0.3448 (non-inverted); virtual look
+  right yaw -14.32 deg. Stamina max/HUD scale 180; 10 s sprint leaves 90.0 and
+  still sprinting; exhaustion at 20.0 s with 1.0 s cooldown; 2 s recovery
+  +36.0. Single jump apex 0.937 m (sampled), one launch, lands grounded,
+  holding jump for 2 s gives one launch, release+press launches again, ADS and
+  crouch block jump, forward+jump attempts stay inside the trench
+  (wall max y 4.66 vs start 3.20, z min 88.21). Fire-step walk-up rises 0.52 m
+  over 0.76 m with no jump; low crate walk-over rises 0.32 m and crosses;
+  barrel blocks at 0.76 m center distance (no clip-through).
+- `mission_ladder_probe.gd`: **PASS**. Headless telemetry max frame step
+  0.047 m, max yaw step <1 deg, 180-frame completion, ladder blend peak 1.0,
+  weapon hidden mid-climb and restored on exit, prompt `E — CLIMB LADDER`,
+  y span ~2.44 m, final at outside landing no longer traversing. Forward+
+  1280x720 frames inspected: start shows ladder/prompt; climb/mid show aligned
+  camera up the ladder with alternating FP hand(s) on ladder rails/rungs and
+  weapon stowed; mantle/top shows weapon returned and leveled view stepping
+  off; exited shows outside landing with descend prompt.
+- `mission_gameplay_probe.gd`: **PASS 6/6**; assault ladder telemetry
+  max step 0.141 m, blend peak 1.0, y span 2.07 m, complete/no stuck; enemy
+  ladder descent still lands at (57.63,-88.15) with dy -1.93 m; snapshot
+  replay equal; all mission/defense/death/FF cases unchanged.
+- `mission_smoke_probe.gd`: **PASS 4/4** mission/side cases (including new kit
+  collider build in player load, snapshot restore, movement/ADS/reload/crouch/
+  grenade/audio). `mission_flow_probe.gd`: **PASS 2/2**.
+- `mission_soak_probe.gd` 60 s x2: **PASS**; max ground error 0.0, 0
+  bounds/NaN/cap violations, 17/6 max active enemies (parallel headless run
+  update avg 15.2/13.3 ms, p95 19.5/18.5 ms due concurrent probes; serial
+  baseline remains ~10 ms).
+- `mission_visual_probe.gd` 1920x1080: **PASS** 16 shots + 2 contact sheets
+  (`save_err=0`, non-blank; draw calls 205-360, primitives 1.44-2.12M).
+- Unit suites: full Godot suite **548 passed / 0 failed / 72 files**; Python
+  suite **1336 passed / 1 skipped** with coverage gate **97.37%** branch
+  coverage (`ww1_movement.py` 99.58%); `python tools/dev.py verify` PASS;
+  parity fixture check PASS; multiplayer harness 5/5 PASS.
 
 ### Forward+ visual evidence
 
@@ -511,14 +597,23 @@ remains an honest review item. Bench JSON lives at
   static chest-attached rifle pose driven by the AnimationTree); GDScript IK
   remains CPU-heavy and no `SkeletonModifier3D` migration was done. No authored
   enemy melee, flinch, fallback/traverse or death variants (single `death_front`).
-- **Collision/geometry:** no kit mesh colliders; movement relies on
-  terrain/strip capsule occupancy plus wire-belt proxies and traversal anchors.
-  Fire steps are not separate walkable heights, so seeing/fighting over a
-  parapet requires the ladder or vault. Enemy movement snaps to terrain height
-  without capsule collision/wire blocking and can clip through wire visuals.
-  Cutting a wire belt opens the whole belt. The strongpoint/german dugout
-  visuals/positions use snapped anchors; part of the farm/mill ruins remain
-  walk-through outside terrain cellars.
+- **Collision/geometry:** player collision uses terrain/strip capsule
+  occupancy, `WW1KitColliders` manifest-collider support/blocking proxies,
+  wire-belt proxies and traversal anchors; kit meshes are not physics bodies.
+  Revetment panels are terrain-owned (their thicker leaning manifest boxes are
+  skipped so fire steps remain usable), ladder meshes use traversal anchors,
+  and low decorative debris/crater-rim pieces have no colliders. Fire
+  steps/duckboards/low crates/sandbag courses are step-up support surfaces
+  (0.55 m budget); low parapets stay climbable via jump/step. Enemy movement
+  snaps to terrain height without capsule kit/wire collision or jump and can
+  clip through wire/props; cutting a wire belt opens the whole belt. The
+  strongpoint/german dugout visuals/positions use snapped anchors; part of the
+  farm/mill ruins remain walk-through outside terrain cellars.
+- **Ladder animation:** traversal is smooth path motion with aligned camera
+  and procedural FP rail-hand/weapon-lowered pose (no authored ladder climb
+  clip/animation in the CC0 library); camera rises above the short fire-step
+  ladder midway as expected and the hands transition back to the rifle during
+  the top mantle.
 - **Audio:** no dedicated whistle/sergeant voice/bugle samples exist in the
   65-event CC0 manifest (order/zero-hour cues map to `ui.field_telephone`,
   `ui.metal.click`, `artillery.fire`, etc.); no listening QA was performed
