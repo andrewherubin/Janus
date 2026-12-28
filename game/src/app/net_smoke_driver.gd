@@ -107,8 +107,9 @@ func _on_lobby_changed() -> void:
 			if GameState.active_contract != null and str(GameState.active_contract.id) != "":
 				cid = str(GameState.active_contract.id)
 			else:
-				var contracts := GameState.new_contracts()
+				var contracts := GameState.new_contracts("ww1")
 				if not contracts.is_empty():
+					GameState.active_contract = contracts[0]
 					cid = str(contracts[0].id)
 			print("NET_SMOKE starting mission cid=%s" % cid)
 			SessionNet.request_start_mission(cid)
@@ -120,7 +121,8 @@ func _on_mission_started(contract_id: String) -> void:
 	print("NET_SMOKE mission_started=%s role=%s mode=%s" % [contract_id, _role, _mode])
 	# ensure game state is started for mission scene flow
 	if GameState.active_contract == null:
-		GameState.active_contract = ContractData.new(contract_id, "wwii", false, 1.0)
+		var mission_id := contract_id if contract_id.begins_with("ww1_") else "ww1_over_the_top"
+		GameState.active_contract = ContractData.new(contract_id, "ww1", false, 1.0, mission_id, ContentService.DEFAULT_PLAYER_SIDE)
 	if not GameState.mission_started:
 		GameState.start_mission(GameState.active_contract)
 

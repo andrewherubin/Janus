@@ -10,7 +10,19 @@ from typing import Any, Dict, List, Optional, Tuple
 # loaders.py lives in game/src/content/, so game/ is parents[2].
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 
-WEATHER_PRESET_IDS = {"overcast_dawn", "mud_rain", "dusk_ember", "misty_dawn"}
+WEATHER_PRESET_IDS = {
+    "overcast_dawn",
+    "mud_rain",
+    "dusk_ember",
+    "misty_dawn",
+    "overcast",
+    "mist",
+    "rain",
+}
+ACTIVE_ERA = "ww1"
+WEAPON_TYPES = {"rifle", "pistol", "shotgun", "machine_gun", "throwable", "melee"}
+ENEMY_SIDES = {"british_commonwealth", "german_empire"}
+ENEMY_ROLES = {"rifleman", "bomber", "sniper", "signaller"}
 SITE_PROFILES = {"village", "strongpoint", "depot", "farmstead"}
 LANDMARK_KINDS = {
     "checkpoint",
@@ -29,6 +41,16 @@ LANDMARK_KINDS = {
     "bocage_gate",
     "dugout_trench",
     "wreck_truck",
+    "flooded_crater_basin",
+    "pillbox",
+    "ruined_mill",
+    "orchard",
+    "sunken_road",
+    "graveyard",
+    "dugout",
+    "mg_post",
+    "well",
+    "shattered_tree",
 }
 FIELD_KINDS = {"field_olive", "field_dry", "field_green"}
 SITE_BOUNDS_MARGIN = 6.0
@@ -252,9 +274,13 @@ def validate_weapons(data: Any) -> None:
                 raise ValidationFailedError(f"Weapon {weapon_id!r} has invalid 'pellet_count'")
         if "automatic" in weapon and not isinstance(weapon["automatic"], bool):
             raise ValidationFailedError(f"Weapon {weapon_id!r} has invalid 'automatic'")
+        weapon_type = weapon.get("type")
+        if weapon_type is not None and weapon_type not in WEAPON_TYPES:
+            raise ValidationFailedError(f"Weapon {weapon_id!r} has invalid 'type'")
         if "reserve_ammo" in weapon:
             value = weapon["reserve_ammo"]
-            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            minimum_reserve = 0 if weapon_type in ("throwable", "melee") else 1
+            if isinstance(value, bool) or not isinstance(value, int) or value < minimum_reserve:
                 raise ValidationFailedError(f"Weapon {weapon_id!r} has invalid 'reserve_ammo'")
         if "burst_rounds" in weapon:
             value = weapon["burst_rounds"]
@@ -295,6 +321,18 @@ def validate_enemies(data: Any) -> None:
         if "squad_role" in enemy:
             if not isinstance(enemy["squad_role"], str) or enemy["squad_role"] not in ENEMY_SQUAD_ROLES:
                 raise ValidationFailedError(f"Enemy {enemy_id!r} has invalid 'squad_role'")
+        if "side" in enemy and enemy["side"] not in ENEMY_SIDES:
+            raise ValidationFailedError(f"Enemy {enemy_id!r} has invalid 'side'")
+        if "role" in enemy and enemy["role"] not in ENEMY_ROLES:
+            raise ValidationFailedError(f"Enemy {enemy_id!r} has invalid 'role'")
+        if "era" in enemy and (not isinstance(enemy["era"], str) or not enemy["era"].strip()):
+            raise ValidationFailedError(f"Enemy {enemy_id!r} has invalid 'era'")
+        if "weapon_id" in enemy and (not isinstance(enemy["weapon_id"], str) or not enemy["weapon_id"].strip()):
+            raise ValidationFailedError(f"Enemy {enemy_id!r} has invalid 'weapon_id'")
+        if "kit" in enemy:
+            kit = enemy["kit"]
+            if not isinstance(kit, list) or any(not isinstance(item, str) or not item.strip() for item in kit):
+                raise ValidationFailedError(f"Enemy {enemy_id!r} has invalid 'kit'")
         for field, low, high in (
             ("fov_degrees", 30.0, 360.0),
             ("cover_radius", 0.0, 20.0),
@@ -697,7 +735,7 @@ def validate_missions(
 ) -> None:
     if not isinstance(data, dict) or not data:
         raise ValidationFailedError("missions.json must be a non-empty object")
-    bound_sites: Dict[Tuple[str, str], str] = {}
+    bound_sites: Dict[Tuple[str, str], Tuple[str, bool]] = {}
     compositions: Dict[Tuple[str, str, Tuple[str, ...], Tuple[str, ...]], str] = {}
     for mission_id, mission in data.items():
         if not isinstance(mission, dict):
@@ -764,16 +802,21 @@ def validate_missions(
             if len(enemy_ids) > len(site_def.get("enemy_spawns", [])):
                 raise ValidationFailedError(f"{label} has more enemies than site spawn anchors")
             site_key = (map_id, site_id)
+            shared = mission.get("shared_sector") is True
             if site_key in bound_sites:
-                raise ValidationFailedError(
-                    f"{label} reuses site {site_id!r} already bound by {bound_sites[site_key]!r}"
-                )
-            bound_sites[site_key] = mission_id
+                previous_id, previous_shared = bound_sites[site_key]
+                if not (shared and previous_shared):
+                    raise ValidationFailedError(
+                        f"{label} reuses site {site_id!r} already bound by {previous_id!r}"
+                    )
+            else:
+                bound_sites[site_key] = (mission_id, shared)
         map_def_for_site = _map_for_site(maps, site_id) if maps is not None else None
         _validate_mission_camp(label, mission, site_def, map_def_for_site)
         _validate_mission_objectives(label, mission, site_def, map_def_for_site)
         _validate_mission_assault(label, mission, site_def, map_def_for_site)
         _validate_mission_defense(label, mission, site_def, map_def_for_site)
+        _validate_mission_order_fields(label, mission, enemies)
         if maps is not None:
             composition = (map_id, weather, tuple(enemy_ids))
             if composition in compositions:
@@ -1166,6 +1209,72 @@ def _validate_mission_defense(
                     )
 
 
+def _validate_mission_order_fields(
+    label: str,
+    mission: Dict[str, Any],
+    enemies: Optional[Dict[str, Any]],
+) -> None:
+    if "shared_sector" in mission and not isinstance(mission["shared_sector"], bool):
+        raise ValidationFailedError(f"{label} shared_sector must be a boolean")
+    player_sides: List[str] = []
+    if "side_selectable" in mission:
+        if not isinstance(mission["side_selectable"], bool):
+            raise ValidationFailedError(f"{label} side_selectable must be a boolean")
+        if mission["side_selectable"]:
+            raw_sides = mission.get("player_sides")
+            if (
+                not isinstance(raw_sides, list)
+                or len(raw_sides) != 2
+                or set(raw_sides) != {"british_commonwealth", "german_empire"}
+            ):
+                raise ValidationFailedError(
+                    f"{label} side_selectable mission must list both ww1 player_sides"
+                )
+            player_sides = [str(side) for side in raw_sides]
+            anchor_side = mission.get("anchor_side")
+            if anchor_side not in player_sides:
+                raise ValidationFailedError(f"{label} anchor_side must be a selectable side")
+            _require_text(mission, "sector_id", label)
+    if mission.get("side_selectable") is True and "enemy_ids_by_player_side" not in mission:
+        raise ValidationFailedError(f"{label} side_selectable mission requires enemy_ids_by_player_side")
+    if "enemy_ids_by_player_side" in mission:
+        mapping = mission["enemy_ids_by_player_side"]
+        if not isinstance(mapping, dict) or not mapping:
+            raise ValidationFailedError(f"{label} enemy_ids_by_player_side must be a non-empty object")
+        expected_sides = set(player_sides) if player_sides else set(mapping)
+        if set(mapping) != expected_sides:
+            raise ValidationFailedError(f"{label} enemy_ids_by_player_side keys must match player_sides")
+        for side, ids in mapping.items():
+            if not isinstance(ids, list) or not ids or any(
+                not isinstance(enemy_id, str) or not enemy_id for enemy_id in ids
+            ):
+                raise ValidationFailedError(
+                    f"{label} enemy_ids_by_player_side[{side!r}] must be a non-empty list of ids"
+                )
+            if enemies is not None:
+                for enemy_id in ids:
+                    if enemy_id not in enemies:
+                        raise ValidationFailedError(
+                            f"{label} enemy_ids_by_player_side[{side!r}] references unknown enemy {enemy_id!r}"
+                        )
+    if "optional_objective_indices" in mission:
+        indices = mission["optional_objective_indices"]
+        template = mission.get("objective_template") or []
+        if not isinstance(indices, list):
+            raise ValidationFailedError(f"{label} optional_objective_indices must be a list")
+        seen: set[int] = set()
+        for raw_index in indices:
+            if isinstance(raw_index, bool) or not isinstance(raw_index, int):
+                raise ValidationFailedError(f"{label} optional_objective_indices must contain integers")
+            if raw_index < 0 or raw_index >= len(template):
+                raise ValidationFailedError(f"{label} optional objective index out of range")
+            if raw_index in seen:
+                raise ValidationFailedError(f"{label} optional objective index duplicated")
+            if template[raw_index] == "extract":
+                raise ValidationFailedError(f"{label} optional objective cannot be extract")
+            seen.add(raw_index)
+
+
 def load_eras(data_dir: Optional[Path] = None) -> Dict[str, Any]:
     data = load_json("eras.json", data_dir)
     validate_eras(data)
@@ -1232,16 +1341,52 @@ def load_enemy_config(enemy_id: str, data_dir: Optional[Path] = None) -> Optiona
 
 
 WEAPON_BY_CLASS = {
-    "vanguard": "rifle_m24",
-    "marksman": "shotgun_12ga",
-    "support": "pistol_1911",
-    "specialist": "rifle_30cal",
+    "vanguard": "smle_no1_mk3",
+    "marksman": "smle_no1_mk3",
+    "support": "webley_mk6",
+    "specialist": "smle_no1_mk3",
 }
+WEAPON_BY_CLASS_BY_SIDE = {
+    "vanguard": {"british_commonwealth": "smle_no1_mk3", "german_empire": "gewehr_98"},
+    "marksman": {"british_commonwealth": "smle_no1_mk3", "german_empire": "gewehr_98"},
+    "support": {"british_commonwealth": "webley_mk6", "german_empire": "luger_p08"},
+    "specialist": {"british_commonwealth": "smle_no1_mk3", "german_empire": "gewehr_98"},
+}
+PLAYER_SIDES = ("british_commonwealth", "german_empire")
 
 
-def get_weapon_by_class(class_type: str, data_dir: Optional[Path] = None) -> Optional[Dict[str, Any]]:
-    weapon_id = WEAPON_BY_CLASS.get(class_type, "rifle_m24")
+def get_weapon_by_class(
+    class_type: str,
+    data_dir: Optional[Path] = None,
+    player_side: str = "british_commonwealth",
+) -> Optional[Dict[str, Any]]:
+    by_side = WEAPON_BY_CLASS_BY_SIDE.get(class_type, WEAPON_BY_CLASS_BY_SIDE["vanguard"])
+    weapon_id = by_side.get(player_side, WEAPON_BY_CLASS.get(class_type, "smle_no1_mk3"))
     return load_weapon_config(weapon_id, data_dir)
+
+
+def load_legacy_ww2_content(data_dir: Optional[Path] = None) -> Dict[str, Any]:
+    """Load the temporary legacy WW2 catalogs still used by the legacy mission scene."""
+    base = Path(data_dir) if data_dir is not None else DATA_DIR
+    files = {
+        "eras": "legacy_ww2_eras.json",
+        "weapons": "legacy_ww2_weapons.json",
+        "enemies": "legacy_ww2_enemies.json",
+        "maps": "legacy_ww2_maps.json",
+        "missions": "legacy_ww2_missions.json",
+    }
+    loaded = {key: load_json(name, base) for key, name in files.items()}
+    validate_eras(loaded["eras"])
+    validate_weapons(loaded["weapons"])
+    validate_enemies(loaded["enemies"])
+    validate_maps(loaded["maps"], eras=loaded["eras"])
+    validate_missions(
+        loaded["missions"],
+        maps=loaded["maps"],
+        enemies=loaded["enemies"],
+        eras=loaded["eras"],
+    )
+    return loaded
 
 
 DEFAULT_CELL_SIZE = 8.0

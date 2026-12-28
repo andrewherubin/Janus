@@ -337,8 +337,8 @@ func test_mission_world_builds_environment_and_treeline() -> void:
 
 
 func test_content_weapon_ids_have_world_and_view_models() -> void:
-	var weapons: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://game/data/weapons.json"))
-	assert_greater(weapons.size(), 0, "weapons.json should not be empty")
+	var weapons: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://game/data/legacy_ww2_weapons.json"))
+	assert_greater(weapons.size(), 0, "legacy_ww2_weapons.json should not be empty")
 	for weapon_id in weapons.keys():
 		assert_true(_load_mesh(str(weapon_id)) != null, "missing world weapon model for %s" % str(weapon_id))
 		assert_true(_load_mesh("view_" + str(weapon_id)) != null, "missing view weapon model for %s" % str(weapon_id))

@@ -86,7 +86,7 @@ func test_starter_roster_has_generated_identity_and_selection() -> void:
 	assert_true(IdentityRules.has_complete_identity(starter))
 	assert_false(starter.name.is_empty())
 	assert_false(starter.callsign.is_empty())
-	assert_eq(starter.model_variant, "vanguard_assault")
+	assert_eq(starter.model_variant, "rifleman_1916")
 	assert_eq(_state.selected_merc_uuid, starter.merc_uuid)
 	assert_eq(_state.get_active_merc(), starter)
 
@@ -97,7 +97,7 @@ func test_recruit_generates_unique_identity_and_persists_selection() -> void:
 	assert_is_not_null(second)
 	assert_ne(second.name, starter.name)
 	assert_ne(second.callsign, starter.callsign)
-	assert_eq(second.model_variant, "marksman_scout")
+	assert_eq(second.model_variant, "sniper_1916")
 	var third: MercenaryData = _state.recruit_merc("support", 100)
 	assert_is_not_null(third)
 	assert_ne(third.name, starter.name)
@@ -155,7 +155,7 @@ func test_legacy_save_migrates_identity_and_persists_on_save() -> void:
 	assert_eq(migrated_state.roster.size(), 1)
 	var migrated: MercenaryData = migrated_state.roster[0]
 	assert_true(IdentityRules.has_complete_identity(migrated))
-	assert_eq(migrated.model_variant, "support_medic")
+	assert_eq(migrated.model_variant, "signaller_1916")
 	assert_eq(migrated_state.selected_merc_uuid, "legacy-merc-9")
 	assert_true(migrated_state.save())
 	var migrated_name := migrated.name
@@ -196,38 +196,64 @@ func test_player_progression_and_reward_summary_persist() -> void:
 	reloaded.free()
 
 
-func test_legacy_save_with_player_level_only_migrates_to_xp() -> void:
-	var legacy_service = SaveServiceScript.new(_save_path, _journal_path)
-	var legacy_profile: Dictionary = legacy_service.default_profile()
-	legacy_profile["profile"]["starter_created"] = true
-	legacy_profile["profile"]["player_level"] = 4
-	legacy_profile["profile"].erase("player_xp")
-	assert_true(legacy_service.save_profile(legacy_profile))
+func test_legacy_v2_profile_hard_resets_instead_of_migrating_progress() -> void:
+	var v2_save := {
+		"version": 2,
+		"profile": {
+			"id": "legacy-profile",
+			"version": 2,
+			"era_pref": "wwii",
+			"roster": [{"uuid": "legacy-merc", "class_type": "support", "level": 4, "xp": 475}],
+			"player_level": 4,
+		},
+		"deployment_journal": {"entries": []},
+		"settings": {"difficulty": "normal", "sound_enabled": true},
+	}
+	var file := FileAccess.open(_save_path, FileAccess.WRITE)
+	assert_is_not_null(file)
+	file.store_string(JSON.stringify(v2_save))
+	file.close()
 
-	var migrated = GameStateScript.new()
-	migrated.save_service = SaveServiceScript.new(_save_path, _journal_path)
-	migrated.load_profile_state()
-	assert_eq(migrated.player_level, 4)
-	assert_eq(migrated.player_xp, ProgressionRules.total_xp_for_level(4))
-	assert_true(migrated.save())
-	migrated.free()
+	var loaded = GameStateScript.new()
+	loaded.save_service = SaveServiceScript.new(_save_path, _journal_path)
+	loaded.load_profile_state()
+	assert_eq(loaded.player_level, 1)
+	assert_eq(loaded.player_xp, 0)
+	assert_eq(loaded.roster.size(), 0)
+	assert_eq(int(loaded.profile.get("version", 0)), 3)
+	assert_eq(str((loaded.profile.get("profile", {}) as Dictionary).get("era_pref", "")), "ww1")
+	assert_eq(str(loaded.save_service.last_load_status.get("source", "")), "hard_reset_v2")
+	assert_true(loaded.save())
+	loaded.free()
 
 	var reloaded = GameStateScript.new()
 	reloaded.save_service = SaveServiceScript.new(_save_path, _journal_path)
 	reloaded.load_profile_state()
-	assert_eq(reloaded.player_level, 4)
-	assert_eq(reloaded.player_xp, 475)
+	assert_eq(reloaded.player_level, 1)
+	assert_eq(reloaded.player_xp, 0)
+	assert_eq(reloaded.roster.size(), 0)
 	reloaded.free()
 
 
 func test_corrupt_player_fields_fall_back_safely() -> void:
-	var legacy_service = SaveServiceScript.new(_save_path, _journal_path)
-	var legacy_profile: Dictionary = legacy_service.default_profile()
-	legacy_profile["profile"]["starter_created"] = true
-	legacy_profile["profile"]["player_xp"] = "corrupt"
-	legacy_profile["profile"]["player_level"] = -3
-	legacy_profile["last_reward_summary"] = "not a dictionary"
-	assert_true(legacy_service.save_profile(legacy_profile))
+	var corrupt_save := {
+		"version": 3,
+		"profile": {
+			"id": "corrupt-profile",
+			"version": 3,
+			"era_pref": "ww1",
+			"roster": [],
+			"player_xp": "corrupt",
+			"player_level": -3,
+		},
+		"deployment_journal": {"entries": []},
+		"settings": {"difficulty": "normal", "sound_enabled": true},
+		"last_reward_summary": "not a dictionary",
+	}
+	var file := FileAccess.open(_save_path, FileAccess.WRITE)
+	assert_is_not_null(file)
+	file.store_string(JSON.stringify(corrupt_save))
+	file.close()
 
 	var loaded = GameStateScript.new()
 	loaded.save_service = SaveServiceScript.new(_save_path, _journal_path)
@@ -310,8 +336,8 @@ func test_recruit_merc_clears_stale_candidate_pool() -> void:
 
 func test_customize_merc_appearance_validates_and_persists() -> void:
 	var merc: MercenaryData = _state.roster[0]
-	var target_palette := "khaki" if merc.uniform_palette != "khaki" else "forest"
-	var target_helmet := "netted" if merc.helmet_variant != "netted" else "field_cap"
+	var target_palette := "khaki" if merc.uniform_palette != "khaki" else "field_brown"
+	var target_helmet := "brodie_netted" if merc.helmet_variant != "brodie_netted" else "stahlhelm_netted"
 	var class_variants: Array = IdentityRules.CLASS_GEAR_VARIANTS.get(merc.class_type, [])
 	var target_gear := str(class_variants[0]) if merc.gear_variant != str(class_variants[0]) else str(class_variants[1])
 	assert_true(_state.customize_merc_appearance(merc.merc_uuid, "uniform_palette", target_palette))
@@ -366,6 +392,8 @@ func test_legacy_save_without_player_fields_loads_defaults_and_saves_them() -> v
 	loaded.load_profile_state()
 	assert_eq(loaded.player_xp, 0)
 	assert_eq(loaded.player_level, 1)
+	assert_eq(int(loaded.profile.get("version", 0)), 3)
+	assert_eq(str((loaded.profile.get("profile", {}) as Dictionary).get("era_pref", "")), "ww1")
 	assert_true(loaded.save())
 	loaded.free()
 
@@ -374,4 +402,5 @@ func test_legacy_save_without_player_fields_loads_defaults_and_saves_them() -> v
 	reloaded.load_profile_state()
 	assert_eq(reloaded.player_xp, 0)
 	assert_eq(reloaded.player_level, 1)
+	assert_eq(int(reloaded.profile.get("version", 0)), 3)
 	reloaded.free()

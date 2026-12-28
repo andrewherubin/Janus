@@ -84,7 +84,8 @@ class TestArmoryCapacity:
 class TestSavePersistenceFlow:
     def test_save_and_reload_profile(self, tmp_path):
         profile = get_profile(tmp_path)
-        assert profile["version"] == 2
+        assert profile["version"] == 3
+        assert profile["profile"]["era_pref"] == "ww1"
         profile["profile"]["roster"] = ["merc_001"]
         save_profile(profile, tmp_path)
         reloaded = get_profile(tmp_path)
@@ -105,8 +106,35 @@ class TestSavePersistenceFlow:
             get_profile(tmp_path)
 
     def test_schema_invalid_save_raises(self, tmp_path):
-        (tmp_path / "save.json").write_text(json.dumps({"version": 2}), encoding="utf-8")
+        (tmp_path / "save.json").write_text(json.dumps({"version": 3}), encoding="utf-8")
         with pytest.raises(SchemaMismatchError):
             get_profile(tmp_path)
         with pytest.raises(SchemaMismatchError):
             save_profile({"version": 2}, tmp_path)
+        with pytest.raises(SchemaMismatchError):
+            save_profile({"version": 3}, tmp_path)
+
+    def test_v2_profile_is_hard_reset_on_load(self, tmp_path):
+        legacy = {
+            "version": 2,
+            "profile": {
+                "id": "old",
+                "version": 2,
+                "era_pref": "wwii",
+                "roster": [{"uuid": "old-merc"}],
+                "player_xp": 300,
+                "player_level": 4,
+            },
+            "deployment_journal": {"entries": [{"result": "completed"}]},
+            "settings": {"difficulty": "normal", "sound_enabled": True},
+        }
+        (tmp_path / "save.json").write_text(json.dumps(legacy), encoding="utf-8")
+        (tmp_path / "save.bak.20260101000000000000").write_text(json.dumps(legacy), encoding="utf-8")
+        (tmp_path / "journal.json").write_text(json.dumps([{"event": "extract"}]), encoding="utf-8")
+        reloaded = get_profile(tmp_path)
+        assert reloaded["version"] == 3
+        assert reloaded["profile"]["era_pref"] == "ww1"
+        assert reloaded["profile"]["roster"] == []
+        assert reloaded["profile"]["player_xp"] == 0
+        assert list(tmp_path.glob("save.bak.*")) == []
+        assert not (tmp_path / "journal.json").exists()

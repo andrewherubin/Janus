@@ -115,9 +115,13 @@ func test_shell_armory_identity_loadout_and_platform_headless() -> void:
 	assert_is_not_null(bay)
 	assert_eq(bay.get_merc(), GameState.roster[0])
 	assert_true(bay.get_model().is_using_rigged_models())
+	var side := GameState.active_contract.player_side if GameState.active_contract != null else ContentService.DEFAULT_PLAYER_SIDE
+	var content := ContentService.new()
+	var vanguard_weapon_name := str(content.get_weapon_for_class("vanguard", side).get("name", ""))
+	var support_weapon_name := str(content.get_weapon_for_class("support", side).get("name", ""))
 	var loadout_label := shell.find_child("LoadoutLabel", true, false) as Label
 	assert_true(loadout_label.text.contains(GameState.roster[0].display_name()))
-	assert_true(loadout_label.text.contains("M1 Garand"))
+	assert_true(loadout_label.text.contains(vanguard_weapon_name))
 	var roster_box := shell.find_child("RosterBox", true, false) as HBoxContainer
 	assert_eq(roster_box.get_child_count(), 2)
 	var second_row := roster_box.get_child(1) as Button
@@ -126,7 +130,7 @@ func test_shell_armory_identity_loadout_and_platform_headless() -> void:
 	assert_eq(bay.get_merc(), GameState.roster[1])
 	loadout_label = shell.find_child("LoadoutLabel", true, false) as Label
 	assert_true(loadout_label.text.contains(GameState.roster[1].display_name()))
-	assert_true(loadout_label.text.contains(".45 ACP Pistol"))
+	assert_true(loadout_label.text.contains(support_weapon_name))
 	assert_true(loadout_label.text.contains("KIT 0/2"))
 	assert_true((shell.find_child("LoadoutFeedback", true, false) as Label).text.contains("ACTIVE"))
 	# Switching active merc in armory keeps the contract lock and relocks the merc.

@@ -1,4 +1,4 @@
-"""Pure deterministic mercenary identity and appearance generation."""
+"""Pure deterministic mercenary identity and appearance generation (WW1)."""
 
 from __future__ import annotations
 
@@ -120,88 +120,88 @@ CALLSIGNS: Tuple[str, ...] = (
 )
 
 ORIGIN_IDS: Tuple[str, ...] = (
-    "appalachian_farmhand",
-    "glasgow_dockworker",
-    "normandy_resistance",
-    "brooklyn_longshoreman",
-    "canadian_timber_camp",
-    "london_east_end",
-    "polish_cavalry",
-    "norwegian_fisherman",
-    "sicilian_mechanic",
-    "midwest_rail_crew",
     "scottish_highlander",
-    "desert_rat",
-    "carpathian_guide",
+    "glasgow_dockworker",
+    "london_east_end",
     "dublin_stoker",
-    "montana_rancher",
+    "kent_hop_picker",
+    "welsh_collier",
+    "canadian_timber_camp",
     "australian_outback",
+    "newfoundland_fisherman",
+    "south_african_prospector",
+    "silesian_foundryman",
+    "bavarian_forester",
+    "prussian_landowner",
+    "hanover_railman",
+    "saxon_mechanic",
+    "ruhr_miner",
 )
 
 ORIGINS: Dict[str, Dict[str, str]] = {
-    "appalachian_farmhand": {
-        "label": "Appalachian Farmhand",
-        "background": "Raised on a hardscrabble farm; learned to shoot and repair engines before enlisting.",
+    "scottish_highlander": {
+        "label": "Scottish Highlander",
+        "background": "Raised in the glens; steady with a rifle and stubborn in the line.",
     },
     "glasgow_dockworker": {
         "label": "Glasgow Dockworker",
-        "background": "Hauled timber and cargo on the Clyde; tough in a brawl and calm under fire.",
-    },
-    "normandy_resistance": {
-        "label": "Normandy Resistance",
-        "background": "Moved supplies by night behind occupied lines and knows every hedgerow.",
-    },
-    "brooklyn_longshoreman": {
-        "label": "Brooklyn Longshoreman",
-        "background": "Worked the docks and boxing gyms; loyal to the squad and quick with a joke.",
-    },
-    "canadian_timber_camp": {
-        "label": "Canadian Timber Camp",
-        "background": "Felled pines in the northern woods; carries a woodsman's patience and steady aim.",
+        "background": "Hauled timber and cargo on the Clyde; tough in a brawl and calm under shellfire.",
     },
     "london_east_end": {
         "label": "London East End",
-        "background": "Grew up during the Blitz; sharp-eyed, streetwise, and impossible to rattle.",
-    },
-    "polish_cavalry": {
-        "label": "Polish Cavalry",
-        "background": "Rode with a cavalry regiment before the war; proud, disciplined, and fearless.",
-    },
-    "norwegian_fisherman": {
-        "label": "Norwegian Fisherman",
-        "background": "Skippered a trawler through cold northern fjords; rugged and practical.",
-    },
-    "sicilian_mechanic": {
-        "label": "Sicilian Mechanic",
-        "background": "Rebuilt truck engines from scrap; can coax any machine back to life.",
-    },
-    "midwest_rail_crew": {
-        "label": "Midwest Rail Crew",
-        "background": "Laid track across the plains; strong-backed and used to long hard days.",
-    },
-    "scottish_highlander": {
-        "label": "Scottish Highlander",
-        "background": "Raised in the glens; patient in the hills and deadly with a rifle.",
-    },
-    "desert_rat": {
-        "label": "Desert Rat",
-        "background": "Fought across the North African dunes; hardened by heat, sand, and long patrols.",
-    },
-    "carpathian_guide": {
-        "label": "Carpathian Guide",
-        "background": "Guided smugglers through mountain passes; reads terrain like a map.",
+        "background": "Grew up in the crowded streets of the East End; sharp-eyed, streetwise, and hard to rattle.",
     },
     "dublin_stoker": {
         "label": "Dublin Stoker",
         "background": "Stoked boilers on merchant ships; fearless in tight spaces and foul weather.",
     },
-    "montana_rancher": {
-        "label": "Montana Rancher",
-        "background": "Rode fence lines and tracked wolves; self-reliant and hard to surprise.",
+    "kent_hop_picker": {
+        "label": "Kent Hop Picker",
+        "background": "Worked the Kentish harvests before the colours called; patient and used to long days.",
+    },
+    "welsh_collier": {
+        "label": "Welsh Collier",
+        "background": "Cut coal in the Valleys; reads dark ground and keeps his head when the earth shakes.",
+    },
+    "canadian_timber_camp": {
+        "label": "Canadian Timber Camp",
+        "background": "Felled pines in the northern woods; carries a woodsman's patience and steady aim.",
     },
     "australian_outback": {
         "label": "Australian Outback",
-        "background": "Came off a sheep station in the back country; dry humor and a straight shot.",
+        "background": "Came off a sheep station in the back country; dry humour and a straight shot.",
+    },
+    "newfoundland_fisherman": {
+        "label": "Newfoundland Fisherman",
+        "background": "Worked the cold Atlantic banks; rugged, practical, and unbothered by rough seas.",
+    },
+    "south_african_prospector": {
+        "label": "South African Prospector",
+        "background": "Prospected the veld before the war; can track a trail and stretch a ration.",
+    },
+    "silesian_foundryman": {
+        "label": "Silesian Foundryman",
+        "background": "Cast steel in a Silesian works; knows machinery and does not flinch at noise.",
+    },
+    "bavarian_forester": {
+        "label": "Bavarian Forester",
+        "background": "Tended alpine woods and hunted deer; quiet on his feet and deadly patient.",
+    },
+    "prussian_landowner": {
+        "label": "Prussian Landowner",
+        "background": "Raised on an East Prussian estate; proud, disciplined, and schooled in the drill book.",
+    },
+    "hanover_railman": {
+        "label": "Hanover Railman",
+        "background": "Worked the Hanover rail yards; keeps timetables in his head and never wastes a round.",
+    },
+    "saxon_mechanic": {
+        "label": "Saxon Mechanic",
+        "background": "Repaired farm engines in Saxony; can coax any machine back to life.",
+    },
+    "ruhr_miner": {
+        "label": "Ruhr Miner",
+        "background": "Dug seams in the Ruhr; strong-backed, suspicious of officers, and steady underground.",
     },
 }
 
@@ -215,58 +215,72 @@ SKIN_TONE_COLORS: Dict[str, Tuple[float, float, float]] = {
     "deep": (0.28, 0.20, 0.15),
 }
 
-ORIGIN_ERAS: Tuple[str, ...] = ("wwii",)
+ORIGIN_ERAS: Tuple[str, ...] = ("ww1",)
 ORIGIN_ERA_LABELS: Dict[str, str] = {
-    "wwii": "World War II",
+    "ww1": "World War I",
 }
 
-UNIFORM_PALETTES: Tuple[str, ...] = ("olive", "khaki", "slate", "sand", "forest", "burgundy")
+UNIFORM_PALETTES: Tuple[str, ...] = (
+    "khaki",
+    "feldgrau",
+    "olive",
+    "slate",
+    "sand",
+    "field_brown",
+)
 UNIFORM_PALETTE_COLORS: Dict[str, Tuple[float, float, float]] = {
+    "khaki": (0.48, 0.42, 0.28),
+    "feldgrau": (0.36, 0.40, 0.36),
     "olive": (0.28, 0.31, 0.19),
-    "khaki": (0.52, 0.45, 0.28),
     "slate": (0.27, 0.32, 0.38),
     "sand": (0.56, 0.48, 0.33),
-    "forest": (0.20, 0.33, 0.20),
-    "burgundy": (0.40, 0.20, 0.18),
+    "field_brown": (0.34, 0.27, 0.18),
 }
 
-HELMET_VARIANTS: Tuple[str, ...] = ("standard", "netted", "field_cap")
+HELMET_VARIANTS: Tuple[str, ...] = (
+    "brodie",
+    "stahlhelm",
+    "brodie_netted",
+    "stahlhelm_netted",
+)
 HELMET_LABELS: Dict[str, str] = {
-    "standard": "Steel Helmet",
-    "netted": "Netted Helmet",
-    "field_cap": "Field Cap",
+    "brodie": "Brodie Helmet",
+    "stahlhelm": "Stahlhelm",
+    "brodie_netted": "Netted Brodie Helmet",
+    "stahlhelm_netted": "Netted Stahlhelm",
 }
 
 CLASS_GEAR_VARIANTS: Dict[str, Tuple[str, ...]] = {
-    "vanguard": ("ammo_bandolier", "armor_plate"),
-    "marksman": ("binoculars", "camo_veil"),
-    "support": ("medic_satchel", "radio_pack"),
-    "specialist": ("tool_pack", "demo_charges"),
+    "vanguard": ("ammo_bandolier", "wire_cutters", "entrenching_tool"),
+    "marksman": ("binoculars", "scrim"),
+    "support": ("field_telephone", "first_aid_satchel"),
+    "specialist": ("demolition_satchel", "smoke_bomb", "wire_cutters"),
 }
 
 GEAR_LABELS: Dict[str, str] = {
     "ammo_bandolier": "Ammo Bandolier",
-    "armor_plate": "Chest Plate",
+    "wire_cutters": "Wire Cutters",
+    "entrenching_tool": "Entrenching Tool",
     "binoculars": "Binoculars",
-    "camo_veil": "Camo Veil",
-    "medic_satchel": "Medic Satchel",
-    "radio_pack": "Radio Pack",
-    "tool_pack": "Tool Pack",
-    "demo_charges": "Demo Charges",
+    "scrim": "Scrim Veil",
+    "field_telephone": "Field Telephone",
+    "first_aid_satchel": "First Aid Satchel",
+    "demolition_satchel": "Demolition Satchel",
+    "smoke_bomb": "Smoke Bombs",
 }
 
 CLASS_MODEL_VARIANTS: Dict[str, str] = {
-    "vanguard": "vanguard_assault",
-    "marksman": "marksman_scout",
-    "support": "support_medic",
-    "specialist": "specialist_engineer",
+    "vanguard": "rifleman_1916",
+    "marksman": "sniper_1916",
+    "support": "signaller_1916",
+    "specialist": "bomber_1916",
 }
 
 CLASS_ROLE_TITLES: Dict[str, str] = {
-    "vanguard": "Vanguard - Frontline",
-    "marksman": "Marksman - Scout",
-    "support": "Support - Field Medic",
-    "specialist": "Specialist - Engineer",
+    "vanguard": "Rifleman - Line Section",
+    "marksman": "Sniper - Scout",
+    "support": "Signaller - Bearer",
+    "specialist": "Bomber - Sapper",
 }
 
 CLASS_ACCENTS: Dict[str, Tuple[float, float, float]] = {

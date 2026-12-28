@@ -24,6 +24,13 @@ SPECIALIZATION_REQUIREMENTS: Dict[str, Dict[str, int]] = {
     "specialist": {"misc_mastery": 3, "specialist_ultimate": 6},
 }
 
+ROLE_TO_CLASS: Dict[str, str] = {
+    "rifleman": "vanguard",
+    "bomber": "specialist",
+    "sniper": "marksman",
+    "signaller": "support",
+}
+
 # Each unlocked specialization grants a small permanent mission-XP bonus for
 # that mercenary. Bonuses are active starting with the next deployment after
 # the unlock (the reward that unlocks a specialization uses the pre-reward

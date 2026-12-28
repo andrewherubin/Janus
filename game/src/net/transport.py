@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Dict, List, Optional, Tuple
 
-PROTOCOL_VERSION = 1
+PROTOCOL_VERSION = 3
 MAX_CLIENTS = 6
 MAX_PLAYERS = MAX_CLIENTS + 1  # host + up to 6 clients
 

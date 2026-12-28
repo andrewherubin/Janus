@@ -54,7 +54,7 @@ static func planned_resource_paths() -> Array[String]:
 	var paths: Array[String] = [LoadingRules.MISSION_SCENE]
 	paths.append_array(LoadingRules.SHADER_PATHS)
 	paths.append_array(LoadingRules.AUDIO_PATHS)
-	for asset_id in CharacterAssetLibrary.era_pool("wwii"):
+	for asset_id in CharacterAssetLibrary.era_pool("ww1"):
 		if CharacterAssetLibrary.has_asset(asset_id):
 			paths.append(CharacterAssetLibrary.scene_path(asset_id))
 	for enemy_asset in ["modern_soldier", "female_soldier"]:
@@ -141,7 +141,7 @@ func _build_ui() -> void:
 	var kicker := UITheme.make_label("DEPLOYING", UITheme.FONT_MICRO, UITheme.COLOR_BRASS_PALE, false)
 	kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(kicker)
-	_mission_label = UITheme.make_label("Normandy Deployment", 28, UITheme.COLOR_GOLD, true)
+	_mission_label = UITheme.make_label("Somme Deployment", 28, UITheme.COLOR_GOLD, true)
 	_mission_label.name = "LoadingMissionLabel"
 	_mission_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(_mission_label)
@@ -221,15 +221,17 @@ func _sync_mission_text() -> void:
 		return
 	var contract := GameState.active_contract
 	if contract == null:
-		_mission_label.text = "Normandy Deployment"
+		_mission_label.text = "Somme Deployment"
 		if _meta_label != null:
 			_meta_label.text = ""
 		if _contract_chip != null:
 			UITheme.set_chip_text(_contract_chip, "NO CONTRACT")
 			UITheme.restyle_chip(_contract_chip, UITheme.COLOR_MUTED)
 		return
-	var mission := _content.get_mission_for_contract(contract.mission_id, contract.id, contract.era)
-	var mission_name := str(mission.get("name", "Normandy Deployment"))
+	var mission := _content.get_mission_for_contract(
+		contract.mission_id, contract.id, contract.era, contract.player_side
+	)
+	var mission_name := str(mission.get("name", "Somme Deployment"))
 	_mission_label.text = mission_name
 	if _meta_label != null:
 		_meta_label.text = str(mission.get("setting", ""))

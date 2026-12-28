@@ -9,7 +9,7 @@ signal mission_started(contract_id: String)
 
 const DEFAULT_PORT := 7000
 const MAX_CLIENTS := 6
-const PROTOCOL_VERSION := "2"
+const PROTOCOL_VERSION := "3"
 const VERSION_FILE_PATH := "res://VERSION"
 const FALLBACK_GAME_VERSION := "0.0.0-unknown"
 const REASON_PROTOCOL_MISMATCH := "protocol_mismatch"
@@ -347,19 +347,23 @@ func _start_mission_rpc(new_contract_data: Dictionary) -> void:
 
 
 func _build_contract_data(new_contract_id: String) -> Dictionary:
-	# Prefer the actively selected contract so era/difficulty stay consistent across peers.
+	# Prefer the actively selected contract so era/difficulty/side stay consistent across peers.
 	if GameState != null and GameState.active_contract != null and str(GameState.active_contract.id) == new_contract_id:
 		return {
 			"id": str(GameState.active_contract.id),
 			"era": str(GameState.active_contract.era),
 			"is_hard": bool(GameState.active_contract.is_hard),
 			"reward_multiplier": float(GameState.active_contract.reward_multiplier),
+			"mission_id": str(GameState.active_contract.mission_id),
+			"player_side": str(GameState.active_contract.player_side),
 		}
 	return {
 		"id": new_contract_id,
-		"era": "wwii",
+		"era": "ww1",
 		"is_hard": false,
 		"reward_multiplier": 1.0,
+		"mission_id": "",
+		"player_side": "british_commonwealth",
 	}
 
 
@@ -369,10 +373,12 @@ func _apply_start_mission(new_contract_data: Dictionary) -> void:
 	mission_active = true
 	# Ensure all peers start the same contract metadata.
 	if GameState != null:
-		var era := str(contract_data.get("era", "wwii"))
+		var era := str(contract_data.get("era", "ww1"))
 		var is_hard := bool(contract_data.get("is_hard", false))
 		var reward := float(contract_data.get("reward_multiplier", 1.0))
-		GameState.active_contract = ContractData.new(contract_id, era, is_hard, reward)
+		var mission_id := str(contract_data.get("mission_id", ""))
+		var player_side := str(contract_data.get("player_side", "british_commonwealth"))
+		GameState.active_contract = ContractData.new(contract_id, era, is_hard, reward, mission_id, player_side)
 	mission_started.emit(contract_id)
 
 

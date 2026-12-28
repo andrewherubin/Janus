@@ -321,3 +321,50 @@ class TestMissions:
         assert missions.attempt_extraction("m1") is False
         missions.start_objective_sequence()
         assert missions.complete_objective("does_not_exist", "m1") is False
+
+
+class TestWW1SideContracts:
+    def test_active_era_and_default_player_side(self):
+        from core.contracts import ACTIVE_ERA, DEFAULT_PLAYER_SIDE
+        option = generate_offering(1, rng=random.Random(5), count=2, mission_ids=["ww1_over_the_top", "ww1_stand_to"])[0]
+        assert option.era == "ww1"
+        assert option.era == ACTIVE_ERA
+        assert option.player_side in ("british_commonwealth", "german_empire")
+        assert DEFAULT_PLAYER_SIDE in ("british_commonwealth", "german_empire")
+        revealed = option.reveal()
+        assert revealed["player_side"] == option.player_side
+
+    def test_offering_mixes_both_player_sides_deterministically(self):
+        a = generate_offering(
+            2, rng=random.Random(9), count=2,
+            mission_ids=["ww1_over_the_top", "ww1_stand_to"],
+        )
+        b = generate_offering(
+            2, rng=random.Random(9), count=2,
+            mission_ids=["ww1_over_the_top", "ww1_stand_to"],
+        )
+        assert [(o.id, o.mission_id, o.player_side, o.is_hard) for o in a] == [
+            (o.id, o.mission_id, o.player_side, o.is_hard) for o in b
+        ]
+        assert {o.mission_id for o in a} == {"ww1_over_the_top", "ww1_stand_to"}
+        assert {o.player_side for o in a} == {"british_commonwealth", "german_empire"}
+
+    def test_single_mission_offer_can_offer_both_sides(self):
+        options = generate_offering(
+            1, rng=random.Random(4), count=2, mission_ids=["ww1_over_the_top"],
+        )
+        assert len(options) == 2
+        assert {o.id for o in options} == {"ww1_over_the_top", "ww1_over_the_top_2"}
+        assert [o.mission_id for o in options] == ["ww1_over_the_top", "ww1_over_the_top"]
+        assert {o.player_side for o in options} == {"british_commonwealth", "german_empire"}
+
+    def test_mission_objectives_support_optional_indices_without_raw_entries(self):
+        mission_def = {
+            "objective_template": ["clear", "capture", "retrieve", "extract"],
+            "objective_descriptions": ["Clear", "Take", "Recover orders", "Withdraw"],
+            "optional_objective_indices": [2],
+        }
+        objectives = objectives_for_mission("ww1_contract", mission_def)
+        assert [objective.kind for objective in objectives] == ["clear", "capture", "retrieve", "extract"]
+        assert [objective.optional for objective in objectives] == [False, False, True, False]
+        assert objectives[2].description == "Recover orders"

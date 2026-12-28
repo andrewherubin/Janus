@@ -45,7 +45,7 @@ func _complete_all_objectives() -> void:
 
 
 func test_start_mission_sets_objectives_and_journal() -> void:
-	var contract = ContractDataScript.new("contract_1", "wwii", false, 1.0)
+	var contract = ContractDataScript.new("ww1_over_the_top", "ww1", false, 1.0, "ww1_over_the_top", "british_commonwealth")
 	_state.start_mission(contract)
 	assert_true(_state.mission_started)
 	assert_greater_equal(_state.objectives.size(), MissionRules.MIN_OBJECTIVES)
@@ -58,11 +58,16 @@ func test_start_mission_sets_objectives_and_journal() -> void:
 	assert_true(has_optional, "mission objectives should preserve optional side objectives")
 	var entries: Array = _state.save_service.load_journal_entries()
 	assert_true(entries.size() >= 1)
-	assert_eq(str(entries[entries.size() - 1].get("event", "")), "deploy")
+	var last_entry: Dictionary = entries[entries.size() - 1]
+	assert_eq(str(last_entry.get("event", "")), "deploy")
+	var deploy_data: Dictionary = last_entry.get("data", {})
+	assert_eq(str(deploy_data.get("era", "")), "ww1")
+	assert_eq(str(deploy_data.get("player_side", "")), "british_commonwealth")
+	assert_eq(str(deploy_data.get("mission_id", "")), "ww1_over_the_top")
 
 
 func test_extract_all_completes_when_all_objectives_done() -> void:
-	var contract = ContractDataScript.new("contract_1", "wwii", false, 1.0)
+	var contract = ContractDataScript.new("ww1_over_the_top", "ww1", false, 1.0, "ww1_over_the_top", "british_commonwealth")
 	_state.start_mission(contract)
 	_complete_all_objectives()
 	assert_true(_state.can_extract())
@@ -98,7 +103,7 @@ func test_extract_all_completes_when_all_objectives_done() -> void:
 
 
 func test_extract_all_is_idempotent_and_reload_does_not_regrant() -> void:
-	var contract = ContractDataScript.new("contract_1", "wwii", false, 1.0)
+	var contract = ContractDataScript.new("ww1_over_the_top", "ww1", false, 1.0, "ww1_over_the_top", "british_commonwealth")
 	_state.start_mission(contract)
 	_complete_all_objectives()
 	assert_eq(_state.extract_all(), "completed")
@@ -130,7 +135,7 @@ func test_extract_all_is_idempotent_and_reload_does_not_regrant() -> void:
 
 
 func test_start_mission_and_recruit_clear_last_reward_summary() -> void:
-	var contract = ContractDataScript.new("contract_1", "wwii", false, 1.0)
+	var contract = ContractDataScript.new("ww1_over_the_top", "ww1", false, 1.0, "ww1_over_the_top", "british_commonwealth")
 	_state.start_mission(contract)
 	_complete_all_objectives()
 	assert_eq(_state.extract_all(), "completed")
@@ -152,7 +157,7 @@ func test_hard_contract_scales_rewards_and_unlocks_specialization() -> void:
 	_state.roster[0].class_type = "vanguard"
 	_state.roster[0].level = 4
 	_state.roster[0].xp = 700
-	var contract = ContractDataScript.new("hard_contract", "wwii", true, 1.1)
+	var contract = ContractDataScript.new("hard_contract", "ww1", true, 1.1, "ww1_over_the_top", "german_empire")
 	_state.start_mission(contract)
 	_complete_all_objectives()
 	assert_eq(_state.extract_all(), "completed")
@@ -182,7 +187,7 @@ func test_partial_extraction_rewards_only_extracted_survivors() -> void:
 	var roster_ids: Array[String] = []
 	for merc in _state.roster:
 		roster_ids.append(merc.merc_uuid)
-	var contract = ContractDataScript.new("contract_1", "wwii", false, 1.0)
+	var contract = ContractDataScript.new("ww1_over_the_top", "ww1", false, 1.0, "ww1_over_the_top", "british_commonwealth")
 	_state.start_mission(contract)
 	_complete_all_objectives()
 	# Only the first merc finishes extraction; second is alive but left behind, third dies.
@@ -214,7 +219,7 @@ func test_partial_extraction_rewards_only_extracted_survivors() -> void:
 
 
 func test_fail_and_abort_never_grant_xp_or_levels() -> void:
-	var contract = ContractDataScript.new("contract_1", "wwii", false, 1.0)
+	var contract = ContractDataScript.new("ww1_over_the_top", "ww1", false, 1.0, "ww1_over_the_top", "british_commonwealth")
 	_state.start_mission(contract)
 	_complete_all_objectives()
 	var aborted: String = _state.abort_mission()
@@ -256,7 +261,7 @@ func test_fail_and_abort_never_grant_xp_or_levels() -> void:
 
 
 func test_all_dead_failure_reports_all_dead_and_zero_rewards() -> void:
-	_state.start_mission(ContractDataScript.new("contract_1", "wwii", false, 1.0))
+	_state.start_mission(ContractDataScript.new("ww1_over_the_top", "ww1", false, 1.0, "ww1_over_the_top", "british_commonwealth"))
 	_state.roster[0].state = "dead"
 	assert_eq(_state.fail_mission(), "all_dead")
 	assert_eq(_state.roster.size(), 0)

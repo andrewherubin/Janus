@@ -1,9 +1,10 @@
-"""Integration test — complete headless paper loop over the core modules."""
+"""Integration test — complete headless WW1 paper loop over the core modules."""
 
 from __future__ import annotations
 
 import random
 
+from content.loaders import load_all_content
 from core.combat import (
     Weapon,
     apply_armor_reduction,
@@ -12,7 +13,7 @@ from core.combat import (
     kill_merc,
 )
 from core.contracts import DeploymentManager, generate_offering
-from core.missions import MissionManager, determine_end_state
+from core.missions import MissionManager, determine_end_state, objectives_for_mission
 from core.progression import add_xp, apply_mission_rewards, normalize_player_progress
 from core.roster import Mercenary, PlayerRoster, recruit_merc
 from platform_services.save import get_profile, save_profile
@@ -24,6 +25,7 @@ class TestPaperLoop:
         second = recruit_merc(rng_seed=42, level=5)
         assert first.uuid == second.uuid
         assert first.rarity == second.rarity
+        assert first.origin_era == "ww1"
 
     def test_roster_capacity_is_enforced(self):
         roster = PlayerRoster("player_001")
@@ -33,45 +35,70 @@ class TestPaperLoop:
         assert roster.add_merc(recruit_merc(rng_seed=99, level=5)) is False
 
     def test_complete_loop_from_recruit_to_save(self, tmp_path):
-        # 1. Recruit and add to roster
+        content = load_all_content()
+        mission_ids = sorted(content["missions"])
+        # 1. Recruit and add to roster.
         roster = PlayerRoster("player_001")
         merc = recruit_merc(rng_seed=42, level=5, class_type="vanguard")
         assert roster.add_merc(merc)
 
-        # 2. Generate offering and lock in a contract
-        option = generate_offering(player_level=5, rng=random.Random(42))[0]
+        # 2. Generate a side-selectable WW1 offering and lock in a contract.
+        options = generate_offering(
+            player_level=5, rng=random.Random(42), count=2,
+            mission_ids=mission_ids,
+        )
+        assert len(options) == 2
+        option = options[0]
+        assert option.era == "ww1"
+        assert option.player_side in ("british_commonwealth", "german_empire")
         manager = DeploymentManager(player_level=5)
         assert manager.select_contract(option, roster)
         assert manager.lock_in(option.id, roster)
         manager.set_all_players_locked(True)
         assert manager.start_deployment(option.id, roster)
 
-        # 3. Complete all sequential objectives and extract
-        missions = MissionManager(option.id)
+        # 3. Build that mission's order objectives and extract.
+        missions = MissionManager(
+            option.id,
+            objectives_for_mission(option.id, content["missions"][option.mission_id]),
+        )
         assert missions.start_objective_sequence()
         for objective in missions.get_objectives():
+            if objective.optional:
+                continue
             assert missions.complete_objective(objective.id, merc.uuid)
         assert missions.attempt_extraction(merc.uuid)
         extract_merc(merc)
         assert determine_end_state(roster.mercs) == "completed"
 
-        # 4. Finalize rewards and award XP
+        # 4. Finalize rewards and award XP.
         rewards = manager.finalize_rewards(True)
         assert rewards["applied"] is True
         assert rewards["multiplier"] > 0
         assert add_xp(merc, 1318) is True
         assert merc.level == 6
 
-        # 5. Persist and reload profile around the completed deployment
+        # 5. Persist and reload the v3 profile around the completed deployment.
         profile = get_profile(tmp_path)
-        profile["profile"]["roster"] = [merc.uuid]
+        assert profile["version"] == 3
+        assert profile["profile"]["era_pref"] == "ww1"
+        profile["profile"]["roster"] = [merc.to_dict()]
         profile["deployment_journal"]["entries"].append(
-            {"contract": option.id, "result": "completed", "multiplier": rewards["multiplier"]}
+            {
+                "contract": option.id,
+                "mission_id": option.mission_id,
+                "player_side": option.player_side,
+                "result": "completed",
+                "multiplier": rewards["multiplier"],
+            }
         )
         save_profile(profile, tmp_path)
         reloaded = get_profile(tmp_path)
-        assert reloaded["profile"]["roster"] == [merc.uuid]
+        assert reloaded["profile"]["roster"][0]["uuid"] == merc.uuid
         assert reloaded["deployment_journal"]["entries"][-1]["result"] == "completed"
+        assert reloaded["deployment_journal"]["entries"][-1]["player_side"] == option.player_side
+        loaded_merc = Mercenary.from_dict(reloaded["profile"]["roster"][0])
+        assert loaded_merc.origin_era == "ww1"
 
     def test_failed_deployment_gives_no_rewards_and_can_kill_merc(self):
         roster = PlayerRoster("player_002")
@@ -79,7 +106,10 @@ class TestPaperLoop:
         roster.add_merc(merc)
 
         manager = DeploymentManager(player_level=1)
-        option = generate_offering(player_level=1, rng=random.Random(1))[0]
+        option = generate_offering(
+            player_level=1, rng=random.Random(1), count=2,
+            mission_ids=["ww1_over_the_top", "ww1_stand_to"],
+        )[0]
         manager.select_contract(option, roster)
         manager.lock_in(option.id, roster)
         manager.set_all_players_locked(True)
@@ -97,7 +127,7 @@ class TestPaperLoop:
         first = [apply_armor_reduction(calculate_base_damage(weapon, rng_a), 2) for _ in range(5)]
         second = [apply_armor_reduction(calculate_base_damage(weapon, rng_b), 2) for _ in range(5)]
         assert first == second
-        assert all(17 <= value <= 22 for value in first)  # 35-45 base, 50% armor reduction
+        assert all(17 <= value <= 22 for value in first)
         assert apply_armor_reduction(40, 2) == 20
 
     def test_partial_rewards_permadeath_boundary_and_save_roundtrip(self, tmp_path):
@@ -127,7 +157,6 @@ class TestPaperLoop:
         assert breakdown["player_xp_after"] == 141
         assert breakdown["player_level_after"] == 2
 
-        # Permadeath boundary: dead merc is removed, survivor persists with rewards.
         surviving_roster = [merc for merc in roster.mercs if merc.state != "dead"]
         assert [merc.uuid for merc in surviving_roster] == ["survivor_1"]
         profile = get_profile(tmp_path)

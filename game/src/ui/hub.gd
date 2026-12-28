@@ -635,8 +635,15 @@ func _is_deploy_ready() -> bool:
 	return _is_merc_locked() and _is_contract_locked() and _selected_merc() != null
 
 
+func _active_player_side() -> String:
+	if GameState.active_contract != null and GameState.active_contract.player_side != "":
+		return GameState.active_contract.player_side
+	return ContentService.DEFAULT_PLAYER_SIDE
+
+
 func _mission_for_contract(contract: ContractData) -> Dictionary:
-	return _content.get_mission_for_contract(contract.mission_id, contract.id, contract.era)
+	var side := contract.player_side if contract != null else _active_player_side()
+	return _content.get_mission_for_contract(contract.mission_id, contract.id, contract.era, side)
 
 
 func _mission_objective_kinds(mission: Dictionary) -> Array[String]:
@@ -698,7 +705,9 @@ func _setting_for_contract(contract: ContractData, mission: Dictionary) -> Strin
 		return "Cold War conflict zone"
 	if contract.era == "modern":
 		return "Modern conflict zone"
-	return "WWII European theatre (forest/outpost zone)"
+	if contract.era == "ww1":
+		return "Somme/Ancre sector, September 1916"
+	return "European theatre"
 
 
 func _next_unlock_text(merc: MercenaryData) -> String:
@@ -741,7 +750,7 @@ func _equipped_names(merc: MercenaryData) -> String:
 func _loadout_summary(merc: MercenaryData) -> String:
 	if merc == null:
 		return "NO OPERATIVE"
-	var weapon := _content.get_weapon_for_class(merc.class_type)
+	var weapon := _content.get_weapon_for_class(merc.class_type, _active_player_side())
 	var weapon_name := str(weapon.get("name", "Unknown"))
 	var equipped := _equipped_names(merc)
 	return "%s  ·  %s  ·  LV %d\nHP %d/%d  ·  %s  ·  KIT %d/%d: %s" % [
@@ -1359,7 +1368,7 @@ func _refresh_merc_detail(merc: MercenaryData) -> void:
 		hp_row.name = "MercHpMeter"
 		_merc_stat_box.add_child(hp_row)
 
-	var weapon_name := str(_content.get_weapon_for_class(merc.class_type).get("name", "Class weapon"))
+	var weapon_name := str(_content.get_weapon_for_class(merc.class_type, _active_player_side()).get("name", "Class weapon"))
 	var unlocked := ProgressionRules.get_unlocked_specializations(merc.class_type, merc.level)
 	var spec_names: Array[String] = []
 	for spec_id in unlocked:
@@ -1601,7 +1610,7 @@ func _refresh_recruit() -> void:
 	var era_chip := UITheme.make_chip(IdentityRules.origin_era_label(selected_cand.origin_era).to_upper(), UITheme.COLOR_BRASS_PALE)
 	era_chip.name = "RecruitChipEra"
 	_recruit_chips_box.add_child(era_chip)
-	var weapon := _content.get_weapon_for_class(selected_cand.class_type)
+	var weapon := _content.get_weapon_for_class(selected_cand.class_type, _active_player_side())
 	var weapon_name := str(weapon.get("name", "Class weapon"))
 	var weapon_id := str(weapon.get("id", ""))
 	var damage_min := str(weapon.get("damage_min", "?"))
@@ -1717,7 +1726,7 @@ func _build_contracts_page(page: VBoxContainer) -> void:
 	var map_glyph := UITheme.make_glyph("map", 15.0, UITheme.COLOR_BRASS_PALE, 0.85)
 	map_glyph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	map_head.add_child(map_glyph)
-	map_head.add_child(UITheme.make_label("COTENTIN · JUNE 1944", UITheme.FONT_MICRO, UITheme.COLOR_BRASS_PALE, false))
+	map_head.add_child(UITheme.make_label("%s · %s" % [StrategicMapRules.region_label(), StrategicMapRules.historical_date()], UITheme.FONT_MICRO, UITheme.COLOR_BRASS_PALE, false))
 	var map_spacer := Control.new()
 	map_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	map_head.add_child(map_spacer)
@@ -1792,7 +1801,7 @@ func _build_contracts_page(page: VBoxContainer) -> void:
 	_contract_reward_chip = UITheme.make_chip("x?", UITheme.COLOR_GOLD)
 	_contract_reward_chip.name = "ContractRewardChip"
 	_contract_meta_row.add_child(_contract_reward_chip)
-	_contract_era_chip = UITheme.make_chip("WWII", UITheme.COLOR_MUTED)
+	_contract_era_chip = UITheme.make_chip("WW1", UITheme.COLOR_MUTED)
 	_contract_era_chip.name = "ContractEraChip"
 	_contract_meta_row.add_child(_contract_era_chip)
 	_contract_objectives_box = HBoxContainer.new()
@@ -1908,7 +1917,7 @@ func _rebuild_contract_cards() -> void:
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.clip_contents = true
 		btn.focus_mode = Control.FOCUS_ALL
-		btn.tooltip_text = str(mission.get("name", "Contract"))
+		btn.tooltip_text = "%s · %s" % [str(mission.get("name", "Contract")), ContractRules.side_label(c)]
 		btn.text = "%02d\n%s · %s" % [
 			i + 1,
 			ContractRules.risk_label(c),
@@ -1978,9 +1987,10 @@ func _update_contract_detail() -> void:
 	var date_text := StrategicMapRules.historical_date()
 	var weather_text := StrategicMapRules.weather_label(str(mission.get("weather", "")))
 	var time_text := StrategicMapRules.time_label(str(mission.get("time_of_day", "")))
+	var side_text := ContractRules.side_label(c)
 	_contract_detail_title.text = str(mission.get("name", "Mission"))
 	_contract_detail_title.tooltip_text = _setting_for_contract(c, mission)
-	_contract_detail_meta.text = "%s\n%s · %s · %s" % [place, date_text, weather_text, time_text]
+	_contract_detail_meta.text = "%s\n%s · %s · %s\nSIDE  %s" % [place, date_text, weather_text, time_text, side_text]
 	_contract_placeholder.visible = false
 	_contract_detail_content.visible = true
 	UITheme.set_chip_text(_contract_risk_chip, ContractRules.risk_label(c))
@@ -2382,7 +2392,7 @@ func _refresh_armory() -> void:
 		_armory_gear_pips_box.remove_child(child)
 		child.queue_free()
 	if active_merc != null:
-		var weapon := _content.get_weapon_for_class(active_merc.class_type)
+		var weapon := _content.get_weapon_for_class(active_merc.class_type, _active_player_side())
 		_armory_weapon_label.text = "%s · %s" % [
 			str(weapon.get("name", "Unknown")).to_upper(),
 			str(weapon.get("id", "")),
@@ -2520,7 +2530,7 @@ func _equip_selected() -> void:
 		_armory_loadout_feedback.add_theme_color_override("font_color", UITheme.accessibility_text_color(UITheme.COLOR_WARNING))
 		_armory_loadout_feedback.text = "NO OPERATIVE"
 		return
-	var weapon := _content.get_weapon_for_class(merc.class_type)
+	var weapon := _content.get_weapon_for_class(merc.class_type, _active_player_side())
 	var weapon_id := str(weapon.get("id", ""))
 	if weapon_id == "":
 		_armory_loadout_feedback.add_theme_color_override("font_color", UITheme.accessibility_text_color(UITheme.COLOR_WARNING))

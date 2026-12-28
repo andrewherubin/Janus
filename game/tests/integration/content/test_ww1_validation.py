@@ -12,9 +12,12 @@ from content.ww1_validation import (
     WW1MissingFileError,
     WW1ValidationError,
     load_all_ww1_content,
+    load_ww1_identity,
     load_ww1_missions,
     load_ww1_roles,
     load_ww1_sector,
+    validate_ww1_active_orders,
+    validate_ww1_identity,
     validate_ww1_missions,
     validate_ww1_roles,
     validate_ww1_sector,
@@ -114,8 +117,39 @@ class TestLoaders:
             assert mission["side_selectable"] is True
             assert set(mission["player_sides"]) == {"british_commonwealth", "german_empire"}
         combined = load_all_ww1_content()
-        assert set(combined) == {"sector", "roles", "missions"}
+        assert set(combined) == {"sector", "roles", "missions", "identity"}
         assert combined["sector"]["id"] == "juniper_pocket"
+        identity = combined["identity"]
+        assert identity["origin_eras"] == ["ww1"]
+        assert "scottish_highlander" in identity["origins"]
+        assert "british_commonwealth" not in identity["origins"]
+        assert "feldgrau" in identity["uniform_palettes"]
+        assert "khaki" in identity["uniform_palettes"]
+        assert "stahlhelm" in identity["helmet_variants"]
+        assert "brodie" in identity["helmet_variants"]
+        roles_map = roles["roles"]
+        assert {role: roles_map[role]["class_type"] for role in roles_map} == {
+            "rifleman": "vanguard",
+            "bomber": "specialist",
+            "sniper": "marksman",
+            "signaller": "support",
+        }
+        assert roles_map["rifleman"]["kit_by_side"] == {
+            "british_commonwealth": ["mills_no5", "pattern_1907_bayonet"],
+            "german_empire": ["stielhandgranate_m1917", "trench_club"],
+        }
+        assert roles_map["signaller"]["kit_by_side"]["german_empire"][0] == "luger_p08"
+        assert "smle_no1_mk3" in roles_map["rifleman"]["weapons"]
+        assert "gewehr_98" in roles_map["rifleman"]["weapons"]
+        assert "lewis_gun" in roles["weapon_roster"]
+        assert "mg08_15" in roles["weapon_roster"]
+        assert roles["class_sides_primary"]["support"] == {
+            "british_commonwealth": "webley_mk6",
+            "german_empire": "luger_p08",
+        }
+        from content.loaders import load_all_content
+        active = load_all_content()
+        validate_ww1_active_orders(active["missions"], missions, sector, roles)
 
     def test_missing_file_and_invalid_json(self, tmp_path):
         with pytest.raises(WW1MissingFileError):
@@ -124,6 +158,8 @@ class TestLoaders:
             load_ww1_roles(tmp_path)
         with pytest.raises(WW1MissingFileError):
             load_ww1_missions(tmp_path)
+        with pytest.raises(WW1MissingFileError):
+            load_ww1_identity(tmp_path)
         (tmp_path / "sector_ancre_juniper.json").write_text("{not json", encoding="utf-8")
         with pytest.raises(WW1ContentError):
             load_ww1_sector(tmp_path)
@@ -132,6 +168,121 @@ class TestLoaders:
         validate_ww1_missions(_missions())
         validate_ww1_missions(_missions(), sector=_sector(), roles=None)
         validate_ww1_missions(_missions(), sector=None, roles=_roles())
+
+
+
+class TestIdentityValidation:
+    def test_real_identity_loads(self):
+        data = load_ww1_identity()
+        validate_ww1_identity(data)
+        assert data["schema"] == "janus-ww1-identity-v1"
+        assert len(data["origins"]) >= 10
+        assert len(data["first_names"]) >= 20
+        assert len(data["last_names"]) >= 20
+        assert len(data["callsigns"]) >= 20
+
+    @pytest.mark.parametrize(
+        "path,value",
+        [
+            (("schema",), "wrong"),
+            (("era",), "ww2"),
+            (("origin_eras",), []),
+            (("origin_eras",), ["ww1", "ww1"]),
+            (("origin_era_labels",), []),
+            (("first_names",), []),
+            (("first_names",), ["Ada", "Ada"]),
+            (("last_names",), [""]),
+            (("callsigns",), "not-list"),
+            (("origins",), {}),
+            (("origins", "scottish_highlander"), "bad"),
+            (("origins", "scottish_highlander", "label"), ""),
+            (("origins", "scottish_highlander", "background"), ""),
+            (("skin_tones",), ["fair"]),
+            (("skin_tone_colors",), {}),
+            (("skin_tone_colors", "fair"), [2.0, 0.0, 0.0]),
+            (("uniform_palettes",), []),
+            (("uniform_palette_colors",), {}),
+            (("helmet_variants",), ["brodie"]),
+            (("helmet_labels",), {}),
+            (("helmet_labels", "brodie"), ""),
+            (("class_gear_variants",), {}),
+            (("class_gear_variants", "support"), ["only_one"]),
+            (("class_gear_variants", "support"), ["missing_gear"]),
+            (("gear_labels",), {}),
+            (("class_model_variants",), {}),
+            (("class_model_variants", "support"), ""),
+            (("class_role_titles",), {}),
+            (("class_role_titles", "support"), ""),
+            (("class_accents",), {}),
+            (("class_accents", "support"), [2.0, 0.0, 0.0]),
+        ],
+    )
+    def test_identity_rejections(self, path, value):
+        import copy
+        data = copy.deepcopy(load_ww1_identity())
+        target = data
+        for key in path[:-1]:
+            target = target[key]
+        target[path[-1]] = value
+        with pytest.raises(WW1ValidationError):
+            validate_ww1_identity(data)
+
+    @pytest.mark.parametrize("bad", [[], "identity", None])
+    def test_identity_non_object_rejected(self, bad):
+        with pytest.raises(WW1ValidationError):
+            validate_ww1_identity(bad)
+
+
+class TestActiveOrderValidation:
+    def _active(self):
+        from content.loaders import load_all_content
+        data = load_all_content()
+        return data["missions"], data["eras"], data["weapons"], data["enemies"], data["maps"]
+
+    def test_real_active_orders_bind_to_ww1_sector(self):
+        orders, _, _, _, _ = self._active()
+        ww1 = load_all_ww1_content()
+        validate_ww1_active_orders(orders, ww1["missions"], ww1["sector"], ww1["roles"])
+        for mission_id, order in orders.items():
+            assert order["side_selectable"] is True
+            assert set(order["player_sides"]) == {"british_commonwealth", "german_empire"}
+            assert order["sector_id"] == "juniper_pocket"
+            assert order["map_id"] == "ancre_trois_tilleuls"
+            assert order["site_id"] == "juniper_pocket"
+            assert order["ww1_mission_id"] == mission_id
+            assert order["objective_template"][-1] == "extract"
+            assert len(order["objective_descriptions"]) == len(order["objective_template"])
+            assert order["optional_objective_indices"]
+
+    @pytest.mark.parametrize(
+        "mutator",
+        [
+            lambda o, w: o["ww1_over_the_top"].__setitem__("era", "wwii"),
+            lambda o, w: o["ww1_over_the_top"].__setitem__("sector_id", "other"),
+            lambda o, w: o["ww1_over_the_top"].__setitem__("map_id", "other"),
+            lambda o, w: o["ww1_over_the_top"].__setitem__("site_id", "other"),
+            lambda o, w: o["ww1_over_the_top"].__setitem__("kind", "defense"),
+            lambda o, w: o["ww1_over_the_top"].__setitem__("ww1_mission_id", "other"),
+            lambda o, w: o["ww1_over_the_top"].__setitem__("side_selectable", False),
+            lambda o, w: o["ww1_over_the_top"].__setitem__("player_sides", ["british_commonwealth"]),
+            lambda o, w: o["ww1_over_the_top"].__setitem__("anchor_side", "german_empire"),
+            lambda o, w: o["ww1_over_the_top"].__setitem__("objective_template", ["clear", "extract"]),
+            lambda o, w: o["ww1_over_the_top"].__setitem__("objective_descriptions", ["one"]),
+            lambda o, w: o["ww1_over_the_top"].__setitem__("optional_objective_indices", [6]),
+            lambda o, w: o["ww1_over_the_top"].__setitem__("optional_objective_indices", ["bad"]),
+            lambda o, w: o["ww1_over_the_top"].__setitem__("enemy_ids_by_player_side", {}),
+            lambda o, w: o["ww1_over_the_top"].__setitem__("enemy_ids", ["german_rifleman"]),
+            lambda o, w: o.pop("ww1_stand_to"),
+        ],
+    )
+    def test_active_order_binding_rejections(self, mutator):
+        import copy
+        orders, _, _, _, _ = self._active()
+        bad = copy.deepcopy(orders)
+        ww1 = load_all_ww1_content()
+        mutator(bad, ww1)
+        with pytest.raises(WW1ValidationError):
+            validate_ww1_active_orders(bad, ww1["missions"], ww1["sector"], ww1["roles"])
 
 
 class TestSectorValidation:
@@ -557,6 +708,10 @@ class TestRolesValidation:
             (("roles", "rifleman", "wire_cut_multiplier"), "fast"),
             (("roles", "rifleman", "solo_action_multiplier"), 0.5),
             (("roles", "rifleman", "solo_action_multiplier"), 4),
+            (("roles", "rifleman", "class_type"), "support"),
+            (("roles", "rifleman", "class_type"), ""),
+            (("roles", "rifleman", "class_type"), 3),
+            (("roles", "rifleman", "capacity"), 3),
         ],
     )
     def test_roles_rejections(self, path, value):

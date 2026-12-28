@@ -4,22 +4,22 @@ extends RefCounted
 ## Central narrative, onboarding, help and debrief copy for the Janus client.
 ## The company voice is consistent throughout: an interdimensional mercenary
 ## company of elite operators pulled from their own eras, currently contracted
-## into occupied WWII Normandy. Keep entries concise and screen-ready.
+## into the WW1 Somme/Ancre sector, September 1916. Keep entries concise.
 
 const COMPANY_NAME := "Janus Company"
 const COMPANY_KICKER := "INTERDIMENSIONAL MERCENARY COMPANY"
 
 const BOOT_EYEBROW := "JANUS COMPANY // INTERDIMENSIONAL MERCENARY OUTFIT"
-const BOOT_SUBTITLE := "Elite operators pulled from their eras. Historical extraction contracts. Permadeath."
-const BOOT_DESCRIPTION := "The Janus Company hires elite operators out of their own eras and drops them into wars that are not theirs. Every current contract runs through occupied Normandy: seize the position, extract alive, or hold it against the counterattack. Your roster persists between contracts - and if a mercenary falls, they are gone."
-const BOOT_TAGS := ["WWII NORMANDY", "OUT OF TIME", "PERMADEATH", "LOCAL SAVES"]
+const BOOT_SUBTITLE := "Operators pulled from their eras. Trench contracts on the Somme/Ancre front. Permadeath."
+const BOOT_DESCRIPTION := "The Janus Company hires specialists out of their own eras and drops them into wars that are not theirs. Current contracts run through the Ancre sector, September 1916: cross No Man's Land, seize the trench, or hold it against the counterattack. Your roster persists between contracts - and if a mercenary falls, they are gone."
+const BOOT_TAGS := ["WW1 SOMME 1916", "OUT OF TIME", "PERMADEATH", "LOCAL SAVES"]
 
 const HUB_EYEBROW := "Janus Company // Command Post"
-const HUB_SUBTITLE := "Command post for the Janus Company. Operators are pulled from their own eras for this front - permadeath is permanent."
+const HUB_SUBTITLE := "Command post for the Janus Company. Operators are pulled from their own eras for the Ancre front - permadeath is permanent."
 const HUB_FIELD_NOTES := "Flow: Deploy lock-in -> Contracts -> Armory -> mission. Roster cap 3; the active mercenary carries their name, look, and class weapon into missions. Wounds do not heal in the field, and fallen mercenaries are gone for good."
 
 const ARMORY_EYEBROW := "Janus Company // Armory & Contracts"
-const ARMORY_SUBTITLE := "Fit your active mercenary, choose a company contract, and deploy to the Normandy front."
+const ARMORY_SUBTITLE := "Fit your active mercenary, choose a company contract, and deploy to the Somme sector."
 const LOBBY_EYEBROW := "Janus Company // Co-op LAN Session"
 const LOBBY_SUBTITLE := "Host or join a squad session, lock in, and deploy together. Every player must use the same game version."
 
@@ -27,8 +27,8 @@ const RESULTS_KICKER := "AFTER-ACTION REPORT // JANUS COMPANY"
 const PROFILE_SUBTITLE := "Local profile, saves, backups, journal and diagnostics. Everything stays on this PC - no cloud, accounts, or telemetry."
 const DIAGNOSTICS_LOCAL_NOTE := "Local-only diagnostic bundle. Nothing is uploaded; the file stays on this PC."
 
-const BRIEFING_COMPANY_NOTE := "Janus Company contract: operators pulled from other eras, dropped into this front. Seize the position, bring your people home, and keep the outfit's name clean."
-const BRIEFING_TIP := "Field tip: clear the local garrison to seize the position. Hold E at the captured position to defend it for bonus pay, or extract immediately. Wounds do not heal - extract alive."
+const BRIEFING_COMPANY_NOTE := "Janus Company contract: operators pulled from their own eras, attached to divisional staff on the Somme/Ancre front. Clear the trench line, bring your people home, and keep the outfit's name clean."
+const BRIEFING_TIP := "Field tip: clear the local garrison to seize the trench, bomb the dugout, hold the strongpoint, or stand-to against the counterattack. Wounds do not heal - reach the relief point to extract alive."
 
 const CONTROLS_REFERENCE: Array = [
 	{"keys": "W A S D", "action": "Move"},
@@ -50,8 +50,8 @@ const ONBOARDING_STEPS: Array = [
 		"kicker": "THE OUTFIT",
 		"glyph": "compass",
 		"title": "JANUS COMPANY",
-		"body": "An interdimensional mercenary outfit. Operators pulled from their own eras, contracted into occupied Normandy, 1944.",
-		"keys": ["JANUS COMPANY", "WWII NORMANDY"],
+		"body": "An interdimensional mercenary outfit. Operators pulled from their own eras into the Ancre sector, September 1916.",
+		"keys": ["JANUS COMPANY", "WW1 SOMME 1916"],
 	},
 	{
 		"id": "move_look",

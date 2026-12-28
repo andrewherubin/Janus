@@ -44,6 +44,17 @@ Aliases from older doc names are accepted by the harness.
 - Multi-process client harness, reconnect state sync, artifact collection
 - Godot lobby/network scenes
 
+## WW1 Protocol v3 & Side Selectable Contract Payload (Implemented 2026-12-28)
+
+- Python `net.transport.PROTOCOL_VERSION = 3` and Godot
+  `SessionNet.PROTOCOL_VERSION = "3"`; mismatched clients/hosts still reject
+  clearly.
+- Host contract/start payload includes `mission_id` and `player_side`
+  (`british_commonwealth`/`german_empire`) in addition to id/era/difficulty/
+  reward; clients construct the same `ContractData` (era default `ww1`) and
+  emit mission start. `net_smoke_driver` starts WW1 mission ids/orders and ENet
+  lobby + mission smokes pass.
+
 ## Godot ENet Mission Replication Additions (Implemented)
 
 - `mission.gd` snapshot payloads include `enemies` fields (`id`, `pos`, `role`,

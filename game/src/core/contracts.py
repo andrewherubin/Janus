@@ -13,6 +13,9 @@ HARD_CONTRACT_CHANCE = 0.40
 MIN_OFFERING_OPTIONS = 2
 MAX_OFFERING_OPTIONS = 3
 MAX_REWARD_BONUS = 0.50
+ACTIVE_ERA = "ww1"
+DEFAULT_PLAYER_SIDE = "british_commonwealth"
+PLAYER_SIDES = ("british_commonwealth", "german_empire")
 
 
 class ContractState(str, Enum):
@@ -28,12 +31,13 @@ class ContractOption:
     """A generated contract option with hidden difficulty/reward."""
 
     id: str
-    era: str = "wwii"
+    era: str = ACTIVE_ERA
     is_hard: bool = False
     reward_multiplier: float = 1.0
     difficulty_hidden: bool = True
     reward_hidden: bool = True
     mission_id: Optional[str] = None
+    player_side: str = DEFAULT_PLAYER_SIDE
 
     def reveal(self) -> Dict[str, object]:
         """Reveal hidden difficulty and reward once selected."""
@@ -45,6 +49,7 @@ class ContractOption:
             "is_hard": self.is_hard,
             "reward_multiplier": self.reward_multiplier,
             "mission_id": self.mission_id,
+            "player_side": self.player_side,
         }
 
 
@@ -65,15 +70,29 @@ def reward_multiplier_for_level(player_level: int) -> float:
     return 1.0 + min(MAX_REWARD_BONUS, (level - 1) * 0.10)
 
 
+def _unique_sides(sides: Optional[Sequence[str]]) -> List[str]:
+    if sides is None:
+        return list(PLAYER_SIDES)
+    pool: List[str] = []
+    for raw in sides:
+        side = str(raw)
+        if side in PLAYER_SIDES and side not in pool:
+            pool.append(side)
+    return pool
+
+
 def generate_offering(player_level: int = 1, rng: Optional[random.Random] = None,
-                      era: str = "wwii",
+                      era: str = ACTIVE_ERA,
                       count: Optional[int] = None,
-                      mission_ids: Optional[Sequence[str]] = None) -> List[ContractOption]:
+                      mission_ids: Optional[Sequence[str]] = None,
+                      player_sides: Optional[Sequence[str]] = None) -> List[ContractOption]:
     """Generate 2-3 distinct contract options with hidden difficulty/reward.
 
     When mission_ids are supplied (e.g. the era's mission records from
     game/data/missions.json), each option carries a mission_id and the offering
-    binds distinct missions whenever enough distinct records exist.
+    binds distinct missions whenever enough distinct records exist. WW1
+    offerings also carry a selectable player_side and mix both sides when
+    multiple options are offered.
     """
     r = rng if rng is not None else random.Random()
     n = count if count is not None else r.randint(MIN_OFFERING_OPTIONS, MAX_OFFERING_OPTIONS)
@@ -84,6 +103,11 @@ def generate_offering(player_level: int = 1, rng: Optional[random.Random] = None
         n = min(n, len(pool))
     if pool:
         r.shuffle(pool)
+    side_pool = _unique_sides(player_sides) if era == ACTIVE_ERA else [DEFAULT_PLAYER_SIDE]
+    if not side_pool:
+        side_pool = [DEFAULT_PLAYER_SIDE]
+    if era == ACTIVE_ERA and len(side_pool) > 1:
+        r.shuffle(side_pool)
     options: List[ContractOption] = []
     used_ids: set[str] = set()
     for i in range(n):
@@ -94,6 +118,7 @@ def generate_offering(player_level: int = 1, rng: Optional[random.Random] = None
         else:
             option_id = f"contract_{i}"
         used_ids.add(option_id)
+        player_side = side_pool[i % len(side_pool)]
         options.append(
             ContractOption(
                 id=option_id,
@@ -101,6 +126,7 @@ def generate_offering(player_level: int = 1, rng: Optional[random.Random] = None
                 is_hard=is_hard,
                 reward_multiplier=multiplier,
                 mission_id=mission_id,
+                player_side=player_side,
             )
         )
     return options
@@ -121,6 +147,8 @@ class DeploymentManager:
     def select_contract(self, option: ContractOption, roster: PlayerRoster) -> bool:
         """Select an offered contract and enter LOCKING (idempotent)."""
         if option is None:
+            return False
+        if option.player_side not in ("", *PLAYER_SIDES):
             return False
         if len(roster.mercs) == 0:
             return False

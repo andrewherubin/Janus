@@ -6,7 +6,25 @@ runtime rules (`game/src/rules/mission_rules.gd`, `mission_layout.gd`), mission 
 `mission_hud.gd`). Covered by Python + GDScript tests and local Forward+ probes;
 manual visual/balance QA remains pending.
 
-**Last updated:** 2026-12-27
+**Last updated:** 2026-12-28
+
+**WW1 active order layer (implemented in content/services/state; full trench
+mission runtime pending):** `game/data/missions.json` now contains the two
+active WW1 side-selectable orders `ww1_over_the_top` (assault:
+clear/destroy/clear/clear/capture/optional retrieve/extract) and
+`ww1_stand_to` (defense: defend/defend/defend/optional recon/extract), both on
+shared `map_id=ancre_trois_tilleuls` / `site_id= sector_id=juniper_pocket`
+(`shared_sector=true`), bound to `game/data/ww1/missions_ww1.json` and
+`game/data/ww1/sector_ancre_juniper.json`. Each order lists `player_sides`,
+`anchor_side`, `enemy_ids_by_player_side`, `optional_objective_indices`,
+`weather`/`time_of_day` and order brief; `ContentService` resolves the opposing
+enemy pool for a contract side and `GameState`/`core.missions` read
+`optional_objective_indices` as optional objectives. `game/data/maps.json` is
+the active 1024 m Ancre sector with the `juniper_pocket` site; game data/loader
+validation and paper-loop/state/contract tests use these WW1 records. The
+legacy WW2 maps/missions gameplay below remains temporarily in
+`legacy_ww2_maps.json`/`legacy_ww2_missions.json` for the legacy mission scene
+until the WW1 trench mission runtime replaces it.
 
 ## Core sequential objective rules (`game/src/core/missions.py`)
 

@@ -86,10 +86,10 @@ class TestIdentityTables:
     def test_helmet_variants_have_labels(self):
         assert set(HELMET_VARIANTS) == set(HELMET_LABELS.keys())
         assert set(CLASS_MODEL_VARIANTS.values()) == {
-            "vanguard_assault",
-            "marksman_scout",
-            "support_medic",
-            "specialist_engineer",
+            "rifleman_1916",
+            "sniper_1916",
+            "signaller_1916",
+            "bomber_1916",
         }
 
 
@@ -106,7 +106,7 @@ class TestGenerateIdentity:
         assert first.uniform_palette in UNIFORM_PALETTES
         assert first.helmet_variant in HELMET_VARIANTS
         assert first.gear_variant in CLASS_GEAR_VARIANTS["marksman"]
-        assert first.model_variant == "marksman_scout"
+        assert first.model_variant == "sniper_1916"
 
     def test_different_seeds_generate_different_fields(self):
         identities = {generate_identity(random.Random(seed), "support") for seed in range(12)}
@@ -114,7 +114,7 @@ class TestGenerateIdentity:
 
     def test_unknown_class_uses_vanguard_defaults(self):
         identity = generate_identity(random.Random(7), "wizard")
-        assert identity.model_variant == "vanguard_assault"
+        assert identity.model_variant == "rifleman_1916"
         assert identity.gear_variant in CLASS_GEAR_VARIANTS["vanguard"]
 
     def test_used_names_and_callsigns_are_avoided(self):
@@ -188,7 +188,7 @@ class TestSeedAndMigration:
         assert filled["uniform_palette"] in UNIFORM_PALETTES
         assert filled["helmet_variant"] in HELMET_VARIANTS
         assert filled["gear_variant"] in GEAR_LABELS
-        assert filled["model_variant"] == "support_medic"
+        assert filled["model_variant"] == "signaller_1916"
         assert filled["callsign"]
         assert filled["background"]
 
@@ -214,7 +214,32 @@ class TestSeedAndMigration:
 
     def test_origin_era_defaults_to_enabled_era(self):
         identity = generate_identity(random.Random(42), "vanguard")
-        assert identity.origin_era == "wwii"
-        assert ORIGIN_ERA_LABELS[identity.origin_era] == "World War II"
+        assert identity.origin_era == "ww1"
+        assert ORIGIN_ERA_LABELS[identity.origin_era] == "World War I"
         legacy = fill_identity_fields({"name": "Old Timer"}, "vanguard", 7)
-        assert legacy["origin_era"] == "wwii"
+        assert legacy["origin_era"] == "ww1"
+
+    def test_identity_data_file_mirrors_runtime_tables(self):
+        import json
+        from pathlib import Path
+        from core import identity as runtime_identity
+        data_path = Path(__file__).resolve().parents[4] / "game" / "data" / "ww1" / "identity_ww1.json"
+        data = json.loads(data_path.read_text(encoding="utf-8"))
+        assert data["origin_eras"] == list(ORIGIN_ERAS)
+        assert data["origin_era_labels"] == ORIGIN_ERA_LABELS
+        assert tuple(data["first_names"]) == FIRST_NAMES
+        assert tuple(data["last_names"]) == LAST_NAMES
+        assert tuple(data["callsigns"]) == CALLSIGNS
+        assert tuple(data["origins"]) == ORIGIN_IDS
+        for origin_id, entry in ORIGINS.items():
+            assert data["origins"][origin_id] == entry
+        assert tuple(data["skin_tones"]) == SKIN_TONES
+        assert tuple(data["uniform_palettes"]) == UNIFORM_PALETTES
+        assert tuple(data["helmet_variants"]) == HELMET_VARIANTS
+        assert data["helmet_labels"] == HELMET_LABELS
+        assert data["gear_labels"] == GEAR_LABELS
+        assert data["class_model_variants"] == CLASS_MODEL_VARIANTS
+        assert data["class_role_titles"] == CLASS_ROLE_TITLES
+        for class_type, variants in CLASS_GEAR_VARIANTS.items():
+            assert tuple(data["class_gear_variants"][class_type]) == variants
+        assert set(data["class_accents"]) == set(runtime_identity.CLASS_CAPACITY if hasattr(runtime_identity, "CLASS_CAPACITY") else CLASS_ACCENTS)

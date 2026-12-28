@@ -27,12 +27,12 @@ func test_portrait_colors_follow_mercenary_identity() -> void:
 	assert_eq(colors["helmet"], IdentityRules.helmet_color(merc.helmet_variant, merc.uniform_palette))
 	assert_eq(colors["accent"], IdentityRules.class_accent("support"))
 	var other := RosterRules.recruit_merc(22, 1, "marksman")
-	other.uniform_palette = "burgundy"
+	other.uniform_palette = "field_brown"
 	other.skin_tone = "deep"
 	other.helmet_variant = "netted"
 	var other_colors := MercenaryPortrait.colors_for(other)
 	assert_ne(other_colors["uniform"], colors["uniform"])
-	assert_eq(other_colors["uniform"], IdentityRules.uniform_color("burgundy"))
+	assert_eq(other_colors["uniform"], IdentityRules.uniform_color("field_brown"))
 	var portrait := MercenaryPortrait.new()
 	portrait.set_merc(merc)
 	assert_eq(portrait.get_merc(), merc)
@@ -151,7 +151,7 @@ func test_player_visual_uses_mercenary_model_style() -> void:
 	var mission: Variant = MissionScript.new()
 	var merc := MercenaryData.new("merc-player-1", "marksman", "uncommon", 3)
 	merc.name = "Cassian Thorne"
-	merc.uniform_palette = "forest"
+	merc.uniform_palette = "feldgrau"
 	merc.skin_tone = "tan"
 	merc.helmet_variant = "netted"
 	merc.gear_variant = "binoculars"

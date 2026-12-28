@@ -55,7 +55,7 @@ func _new_combat_mission(weapon_id: String, seed_value: int = 42) -> Variant:
 
 func test_weapon_data_loads_recoil_spread_params() -> void:
 	var service := ContentService.new()
-	var weapons := service.load_weapons()
+	var weapons := service.load_legacy_weapons()
 	assert_true(weapons.size() >= 5)
 	for weapon_id in ["rifle_m24", "pistol_1911", "mg_browning", "shotgun_12ga", "rifle_30cal"]:
 		assert_true(weapons.has(weapon_id), "weapon missing: %s" % weapon_id)

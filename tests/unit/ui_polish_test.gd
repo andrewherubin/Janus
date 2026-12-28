@@ -468,7 +468,7 @@ func test_shell_armory_readiness_checklist_and_empty_gating() -> void:
 	var row0 := (shell.find_child("RosterBox", true, false) as HBoxContainer).get_child(0) as Button
 	var row0_style := row0.get_theme_stylebox("normal") as StyleBoxFlat
 	assert_eq(row0_style.border_width_left, 5)
-	var target_palette := "khaki" if GameState.roster[0].uniform_palette != "khaki" else "forest"
+	var target_palette := "khaki" if GameState.roster[0].uniform_palette != "khaki" else "field_brown"
 	var option := shell.find_child("ArmoryUniformOption_%s" % target_palette, true, false) as Button
 	assert_is_not_null(option)
 	assert_eq(option.get_meta("swatch_color"), IdentityRules.uniform_color(target_palette))

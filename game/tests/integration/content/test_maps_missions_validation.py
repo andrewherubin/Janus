@@ -30,22 +30,22 @@ REAL_DIR = DATA_DIR
 
 @pytest.fixture
 def real_maps():
-    return copy.deepcopy(load_json("maps.json", REAL_DIR))
+    return copy.deepcopy(load_json("legacy_ww2_maps.json", REAL_DIR))
 
 
 @pytest.fixture
 def real_missions():
-    return copy.deepcopy(load_json("missions.json", REAL_DIR))
+    return copy.deepcopy(load_json("legacy_ww2_missions.json", REAL_DIR))
 
 
 @pytest.fixture
 def real_enemies():
-    return copy.deepcopy(load_json("enemies.json", REAL_DIR))
+    return copy.deepcopy(load_json("legacy_ww2_enemies.json", REAL_DIR))
 
 
 @pytest.fixture
 def real_eras():
-    return copy.deepcopy(load_json("eras.json", REAL_DIR))
+    return copy.deepcopy(load_json("legacy_ww2_eras.json", REAL_DIR))
 
 
 def _map(maps):
@@ -155,23 +155,23 @@ class TestMapSchemaValidation:
         real_maps["wwii_shared_front"]["hamlets"][0]["name"] = "Checked Hamlet"
         validate_maps(real_maps)
         for bad_hamlets in ("bad", ["bad"]):
-            broken = copy.deepcopy(load_json("maps.json", REAL_DIR))
+            broken = copy.deepcopy(load_json("legacy_ww2_maps.json", REAL_DIR))
             _map(broken)["hamlets"] = bad_hamlets
             with pytest.raises(ValidationFailedError):
                 validate_maps(broken)
-        broken = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        broken = copy.deepcopy(load_json("legacy_ww2_maps.json", REAL_DIR))
         _map(broken)["hamlets"][1]["id"] = _map(broken)["hamlets"][0]["id"]
         with pytest.raises(ValidationFailedError):
             validate_maps(broken)
-        broken = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        broken = copy.deepcopy(load_json("legacy_ww2_maps.json", REAL_DIR))
         _map(broken)["hamlets"][0]["name"] = ""
         with pytest.raises(ValidationFailedError):
             validate_maps(broken)
-        broken = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        broken = copy.deepcopy(load_json("legacy_ww2_maps.json", REAL_DIR))
         _map(broken)["hamlets"][0]["center"] = [2000.0, 0.0]
         with pytest.raises(ValidationFailedError):
             validate_maps(broken)
-        broken = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        broken = copy.deepcopy(load_json("legacy_ww2_maps.json", REAL_DIR))
         _map(broken)["hamlets"][0]["yaw"] = "north"
         with pytest.raises(ValidationFailedError):
             validate_maps(broken)
@@ -180,35 +180,35 @@ class TestMapSchemaValidation:
         real_maps["wwii_shared_front"]["landmarks"] = _map(real_maps)["landmarks"][:-1]
         validate_maps(real_maps)
         for bad_landmarks in ("bad", ["bad"]):
-            broken = copy.deepcopy(load_json("maps.json", REAL_DIR))
+            broken = copy.deepcopy(load_json("legacy_ww2_maps.json", REAL_DIR))
             _map(broken)["landmarks"] = bad_landmarks
             with pytest.raises(ValidationFailedError):
                 validate_maps(broken)
-        broken = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        broken = copy.deepcopy(load_json("legacy_ww2_maps.json", REAL_DIR))
         _map(broken)["landmarks"][0]["id"] = ""
         with pytest.raises(ValidationFailedError):
             validate_maps(broken)
-        broken = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        broken = copy.deepcopy(load_json("legacy_ww2_maps.json", REAL_DIR))
         _map(broken)["landmarks"][1]["id"] = _map(broken)["landmarks"][0]["id"]
         with pytest.raises(ValidationFailedError):
             validate_maps(broken)
-        broken = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        broken = copy.deepcopy(load_json("legacy_ww2_maps.json", REAL_DIR))
         _map(broken)["landmarks"][0]["kind"] = "neon_arcade"
         with pytest.raises(ValidationFailedError):
             validate_maps(broken)
-        broken = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        broken = copy.deepcopy(load_json("legacy_ww2_maps.json", REAL_DIR))
         _map(broken)["landmarks"][0]["center"] = [2000.0, 0.0]
         with pytest.raises(ValidationFailedError):
             validate_maps(broken)
-        broken = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        broken = copy.deepcopy(load_json("legacy_ww2_maps.json", REAL_DIR))
         _map(broken)["landmarks"][0]["center"] = [0.0]
         with pytest.raises(ValidationFailedError):
             validate_maps(broken)
-        broken = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        broken = copy.deepcopy(load_json("legacy_ww2_maps.json", REAL_DIR))
         _map(broken)["landmarks"][0]["yaw"] = "north"
         with pytest.raises(ValidationFailedError):
             validate_maps(broken)
-        broken = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        broken = copy.deepcopy(load_json("legacy_ww2_maps.json", REAL_DIR))
         del _map(broken)["landmarks"]
         validate_maps(broken)
 
@@ -216,7 +216,10 @@ class TestMapSchemaValidation:
         validate_maps(real_maps, eras=real_eras)
         landmarks = _map(real_maps)["landmarks"]
         assert len(landmarks) == 56
-        assert {item["kind"] for item in landmarks} == LANDMARK_KINDS
+        assert {item["kind"] for item in landmarks} == LANDMARK_KINDS - {
+            "flooded_crater_basin", "pillbox", "ruined_mill", "orchard",
+            "sunken_road", "graveyard", "dugout", "mg_post", "well", "shattered_tree",
+        }
         assert len({item["id"] for item in landmarks}) == len(landmarks)
         pond = _map(real_maps)["water"]["pond"]
         px, pz = pond["center"]
@@ -372,7 +375,7 @@ class TestMapSchemaValidation:
             validate_maps(real_maps)
         real_maps = copy.deepcopy(real_maps)
         # Re-read a fresh fixture for each missing field via explicit copies.
-        original = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        original = copy.deepcopy(load_json("legacy_ww2_maps.json", REAL_DIR))
         for field in (
             "id",
             "name",
@@ -420,7 +423,7 @@ class TestMapSchemaValidation:
         site["insertion"] = [[-1200.0, 900.0]]
         with pytest.raises(ValidationFailedError):
             validate_maps(real_maps)
-        maps = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        maps = copy.deepcopy(load_json("legacy_ww2_maps.json", REAL_DIR))
         creek_point = _map(maps)["water"]["creek"][13]
         site = _site(maps, "woodland_bridge")
         site["insertion"] = [list(creek_point)]
@@ -428,7 +431,7 @@ class TestMapSchemaValidation:
         with pytest.raises(ValidationFailedError):
             validate_maps(maps)
         # A site placed directly on the pond also fails the water clearance.
-        maps = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        maps = copy.deepcopy(load_json("legacy_ww2_maps.json", REAL_DIR))
         pond_center = _map(maps)["water"]["pond"]["center"]
         site = _site(maps, "woodland_bridge")
         site["center"] = list(pond_center)
@@ -449,7 +452,7 @@ class TestMapSchemaValidation:
 
     def test_site_points_must_be_within_radius_for_each_anchor(self, real_maps):
         for field in ("staging_center", "objectives", "extraction", "enemy_spawns", "reinforcement_spawns"):
-            maps = copy.deepcopy(load_json("maps.json", REAL_DIR))
+            maps = copy.deepcopy(load_json("legacy_ww2_maps.json", REAL_DIR))
             site = _site(maps)
             if field in ("objectives", "enemy_spawns", "reinforcement_spawns"):
                 site[field] = [[-10.0, -10.0]]
@@ -613,7 +616,7 @@ class TestMissionBindingValidation:
         del _mission(real_missions)["map_id"]
         with pytest.raises(ValidationFailedError):
             validate_missions(real_missions, maps=real_maps, enemies=real_enemies, eras=real_eras)
-        real_missions = copy.deepcopy(load_json("missions.json", REAL_DIR))
+        real_missions = copy.deepcopy(load_json("legacy_ww2_missions.json", REAL_DIR))
         del _mission(real_missions)["site_id"]
         with pytest.raises(ValidationFailedError):
             validate_missions(real_missions, maps=real_maps, enemies=real_enemies, eras=real_eras)
@@ -627,7 +630,7 @@ class TestMissionBindingValidation:
         _mission(real_missions)["map_id"] = "missing_map"
         with pytest.raises(ValidationFailedError):
             validate_missions(real_missions, maps=real_maps, enemies=real_enemies, eras=real_eras)
-        real_missions = copy.deepcopy(load_json("missions.json", REAL_DIR))
+        real_missions = copy.deepcopy(load_json("legacy_ww2_missions.json", REAL_DIR))
         _mission(real_missions)["site_id"] = "missing_site"
         with pytest.raises(ValidationFailedError):
             validate_missions(real_missions, maps=real_maps, enemies=real_enemies, eras=real_eras)
@@ -892,8 +895,12 @@ class TestMissionBindingValidation:
     def test_real_content_loads_with_maps_section(self):
         content = load_all_content(REAL_DIR)
         assert set(content) == {"eras", "weapons", "enemies", "maps", "missions"}
-        assert len(content["maps"]["wwii_shared_front"]["sites"]) == 4
-        assert len(content["missions"]) == 4
+        assert list(content["eras"]) == ["ww1"]
+        assert list(content["maps"]) == ["ancre_trois_tilleuls"]
+        assert len(content["maps"]["ancre_trois_tilleuls"]["sites"]) == 1
+        assert set(content["missions"]) == {"ww1_over_the_top", "ww1_stand_to"}
+        assert len(content["weapons"]) == 10
+        assert len(content["enemies"]) == 8
 
 
 
@@ -1095,7 +1102,7 @@ class TestElevationValidation:
         depressions.append(duplicate)
         with pytest.raises(ValidationFailedError):
             validate_maps(real_maps)
-        maps = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        maps = copy.deepcopy(load_json("legacy_ww2_maps.json", REAL_DIR))
         depressions = _map(maps)["elevation"]["depressions"]
         depressions[0]["depth"] = 10.0
         depressions[0]["falloff"] = 5.0
@@ -1133,21 +1140,21 @@ class TestElevationValidation:
         pads.append(duplicate)
         with pytest.raises(ValidationFailedError):
             validate_maps(real_maps)
-        maps = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        maps = copy.deepcopy(load_json("legacy_ww2_maps.json", REAL_DIR))
         _map(maps)["elevation"]["pad_radii"] = "large"
         with pytest.raises(ValidationFailedError):
             validate_maps(maps)
-        maps = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        maps = copy.deepcopy(load_json("legacy_ww2_maps.json", REAL_DIR))
         _map(maps)["elevation"]["pad_radii"]["spawn"] = 0.0
         with pytest.raises(ValidationFailedError):
             validate_maps(maps)
-        maps = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        maps = copy.deepcopy(load_json("legacy_ww2_maps.json", REAL_DIR))
         _map(maps)["elevation"]["pad_falloff_factor"] = 5.0
         with pytest.raises(ValidationFailedError):
             validate_maps(maps)
 
     def test_elevation_water_carve_validation(self, real_maps):
-        maps = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        maps = copy.deepcopy(load_json("legacy_ww2_maps.json", REAL_DIR))
         _map(maps)["elevation"]["water_carve"] = "deep"
         with pytest.raises(ValidationFailedError):
             validate_maps(maps)
@@ -1158,17 +1165,17 @@ class TestElevationValidation:
             ("creek_core_width", 0.0),
             ("creek_falloff", 0.0),
         ]:
-            maps = copy.deepcopy(load_json("maps.json", REAL_DIR))
+            maps = copy.deepcopy(load_json("legacy_ww2_maps.json", REAL_DIR))
             _map(maps)["elevation"]["water_carve"][key] = value
             with pytest.raises(ValidationFailedError):
                 validate_maps(maps)
-        maps = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        maps = copy.deepcopy(load_json("legacy_ww2_maps.json", REAL_DIR))
         _map(maps)["elevation"]["water_carve"]["pond_depth"] = 5.0
         _map(maps)["elevation"]["water_carve"]["pond_bank"] = 1.0
         _map(maps)["elevation"]["max_grade_degrees"] = 20.0
         with pytest.raises(ValidationFailedError):
             validate_maps(maps)
-        maps = copy.deepcopy(load_json("maps.json", REAL_DIR))
+        maps = copy.deepcopy(load_json("legacy_ww2_maps.json", REAL_DIR))
         _map(maps)["elevation"]["water_carve"]["creek_depth"] = 4.0
         _map(maps)["elevation"]["water_carve"]["creek_falloff"] = 2.0
         _map(maps)["elevation"]["max_grade_degrees"] = 20.0

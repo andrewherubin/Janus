@@ -82,11 +82,11 @@ func _apply_runtime_settings() -> void:
 
 func default_profile_fallback() -> Dictionary:
 	return {
-		"version": 2,
+		"version": SaveServiceScript.SCHEMA_VERSION,
 		"profile": {
 			"id": "fallback",
-			"version": 2,
-			"era_pref": "wwii",
+			"version": SaveServiceScript.SCHEMA_VERSION,
+			"era_pref": "ww1",
 			"roster": [],
 			"player_xp": 0,
 			"player_level": 1,
@@ -175,7 +175,7 @@ func ensure_roster() -> void:
 		ensure_starter_roster()
 
 
-func new_contracts(era: String = "wwii", seed_override: int = -1) -> Array[ContractData]:
+func new_contracts(era: String = "ww1", seed_override: int = -1) -> Array[ContractData]:
 	var rng := RandomNumberGenerator.new()
 	if seed_override >= 0:
 		rng.seed = int(seed_override)
@@ -183,7 +183,8 @@ func new_contracts(era: String = "wwii", seed_override: int = -1) -> Array[Contr
 		rng.randomize()
 	var content := ContentService.new()
 	var mission_ids := content.get_mission_ids_for_era(era)
-	return ContractRules.generate_offering(player_level, rng, era, -1, mission_ids)
+	var sides: Array = ContentService.PLAYER_SIDES if era == "ww1" else []
+	return ContractRules.generate_offering(player_level, rng, era, -1, mission_ids, sides)
 
 
 func start_mission(contract: ContractData) -> void:
@@ -207,6 +208,7 @@ func start_mission(contract: ContractData) -> void:
 		"contract_id": active_contract.id if active_contract != null else "",
 		"mission_id": active_contract.mission_id if active_contract != null else "",
 		"era": active_contract.era if active_contract != null else "",
+		"player_side": active_contract.player_side if active_contract != null else "",
 		"reward_multiplier": active_contract.reward_multiplier if active_contract != null else 1.0,
 	})
 	save()
@@ -214,15 +216,21 @@ func start_mission(contract: ContractData) -> void:
 
 func _objectives_for_contract(contract: ContractData) -> Array[ObjectiveData]:
 	var contract_id := contract.id if contract != null else "contract"
-	var era := contract.era if contract != null else "wwii"
+	var era := contract.era if contract != null else "ww1"
 	var mission_id := contract.mission_id if contract != null else ""
+	var player_side := contract.player_side if contract != null else ""
 	var content := ContentService.new()
-	var mission_def := content.get_mission_for_contract(mission_id, contract_id, era)
+	var mission_def := content.get_mission_for_contract(mission_id, contract_id, era, player_side)
 	var template: Array = mission_def.get("objective_template", [])
 	if template.is_empty():
 		return MissionRules.default_objectives(contract_id)
 	var descriptions: Array = mission_def.get("objective_descriptions", [])
 	var raw_objectives: Array = mission_def.get("objectives", []) if typeof(mission_def.get("objectives", [])) == TYPE_ARRAY else []
+	var optional_indices_raw: Array = mission_def.get("optional_objective_indices", []) if typeof(mission_def.get("optional_objective_indices", [])) == TYPE_ARRAY else []
+	var optional_indices: Array = []
+	for raw_index in optional_indices_raw:
+		if typeof(raw_index) == TYPE_INT or typeof(raw_index) == TYPE_FLOAT:
+			optional_indices.append(int(raw_index))
 	var result: Array[ObjectiveData] = []
 	for i in range(template.size()):
 		var kind := str(template[i])
@@ -234,7 +242,7 @@ func _objectives_for_contract(contract: ContractData) -> Array[ObjectiveData]:
 			description = str(descriptions[i])
 		if description == "":
 			description = "Objective %d" % (i + 1)
-		var optional := bool(raw_obj.get("optional", false))
+		var optional := bool(raw_obj.get("optional", false)) or optional_indices.has(i)
 		result.append(ObjectiveData.new("%s_obj_%d" % [contract_id, i + 1], kind, description, optional))
 	return result
 
@@ -471,7 +479,7 @@ func _hydrate_from_profile() -> void:
 	recruit_candidates.clear()
 	var p: Dictionary = profile["profile"]
 	if str(p.get("era_pref", "")) == "":
-		p["era_pref"] = "wwii"
+		p["era_pref"] = "ww1"
 	var roster_data: Variant = p.get("roster", [])
 	if typeof(roster_data) == TYPE_ARRAY:
 		for item in roster_data:
@@ -507,6 +515,7 @@ func _sync_profile() -> void:
 		profile = save_service.default_profile() if save_service != null else default_profile_fallback()
 	var p: Dictionary = profile["profile"]
 	p["version"] = SaveServiceScript.SCHEMA_VERSION
+	p["era_pref"] = "ww1"
 	p["roster"] = []
 	for merc in roster:
 		p["roster"].append(merc.to_dict())
@@ -679,7 +688,7 @@ func journal_summary(limit: int = 12) -> String:
 		var data: Variant = entry.get("data", {})
 		if typeof(data) == TYPE_DICTIONARY:
 			var data_dict: Dictionary = data
-			for key in ["result", "contract_id", "mission_id", "roster_size"]:
+			for key in ["result", "contract_id", "mission_id", "player_side", "roster_size"]:
 				if data_dict.has(key):
 					detail_parts.append("%s=%s" % [key, str(data_dict[key])])
 		var line := "%s  %s" % [stamp, event_name]

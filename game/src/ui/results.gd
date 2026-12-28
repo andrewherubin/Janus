@@ -603,12 +603,14 @@ func _style_manifest_card(card: PanelContainer, accent: Color) -> void:
 
 func _mission_name_for_contract(contract_id: String) -> String:
 	var content := ContentService.new()
-	var era := "wwii"
+	var era := "ww1"
 	var mission_id := ""
+	var player_side := ""
 	if GameState.active_contract != null and str(GameState.active_contract.id) == contract_id:
 		mission_id = str(GameState.active_contract.mission_id)
 		era = str(GameState.active_contract.era)
-	var mission: Dictionary = content.get_mission_for_contract(mission_id, contract_id, era)
+		player_side = str(GameState.active_contract.player_side)
+	var mission: Dictionary = content.get_mission_for_contract(mission_id, contract_id, era, player_side)
 	if mission.is_empty():
 		return "Mission"
 	return str(mission.get("name", "Mission"))

@@ -413,7 +413,8 @@ func _refresh_active_merc_card() -> void:
 
 func _content_weapon_name(class_type: String) -> String:
 	var content := ContentService.new()
-	var weapon := content.get_weapon_for_class(class_type)
+	var side := GameState.active_contract.player_side if GameState.active_contract != null else ContentService.DEFAULT_PLAYER_SIDE
+	var weapon := content.get_weapon_for_class(class_type, side)
 	return str(weapon.get("name", "Class weapon"))
 
 
@@ -490,7 +491,7 @@ func _on_error(message: String) -> void:
 func _on_mission_started(start_contract_id: String) -> void:
 	var contract: ContractData = GameState.active_contract
 	if contract == null:
-		contract = ContractData.new(start_contract_id, "wwii", false, 1.0)
+		contract = ContractData.new(start_contract_id, "ww1", false, 1.0)
 	GameState.start_mission(contract)
 	mission_launch_requested.emit()
 
@@ -620,9 +621,10 @@ func _refresh() -> void:
 	if selected_id == "" and GameState.active_contract != null:
 		selected_id = str(GameState.active_contract.id)
 	if GameState.active_contract != null:
-		_contract_label.text = "%s · %s" % [
+		_contract_label.text = "%s · %s · %s" % [
 			GameState.active_contract.id,
 			str(GameState.active_contract.era).to_upper(),
+			ContractRules.side_label(GameState.active_contract),
 		]
 	elif selected_id != "":
 		_contract_label.text = selected_id

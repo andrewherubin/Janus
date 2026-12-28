@@ -2,9 +2,12 @@ class_name SaveService
 extends RefCounted
 
 ## Local save/load for the Godot runtime.
-## Uses a schema compatible with the Python save service (version 2).
+## Uses the WW1 hard-reset profile schema (version 3), compatible with the
+## Python save service. Existing v2 profiles and backups are cleared on the
+## first v3 load; settings reset to defaults with the fresh profile.
 
-const SCHEMA_VERSION := 2
+const SCHEMA_VERSION := 3
+const ACTIVE_ERA := "ww1"
 const DEFAULT_SAVE_FILE := "user://save.json"
 const DEFAULT_JOURNAL_FILE := "user://journal.json"
 
@@ -31,7 +34,7 @@ func default_profile() -> Dictionary:
 		"profile": {
 			"id": _new_profile_id(),
 			"version": SCHEMA_VERSION,
-			"era_pref": "wwii",
+			"era_pref": ACTIVE_ERA,
 			"roster": [],
 			"player_xp": 0,
 			"player_level": 1,
@@ -45,7 +48,7 @@ func load_profile() -> Dictionary:
 	if not FileAccess.file_exists(save_path):
 		_set_load_status(
 			"fresh",
-			"No local save found - starting a fresh profile on this PC.",
+			"No local save found - starting a fresh WW1 profile on this PC.",
 			""
 		)
 		return default_profile()
@@ -58,6 +61,8 @@ func load_profile() -> Dictionary:
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return _recover_or_default("Janus: save file invalid JSON/object")
 	var data: Dictionary = parsed
+	if _is_legacy_profile(data):
+		return _hard_reset_legacy_profile()
 	if not validate_profile(data):
 		return _recover_or_default("Janus: save file failed validation")
 	_set_load_status("loaded", "Loaded local save.", "")
@@ -70,12 +75,17 @@ func save_profile(profile: Dictionary) -> bool:
 		return false
 	var json_text := JSON.stringify(profile, "  ", true)
 	var tmp_path := save_path + ".tmp"
+	var legacy_existing := false
 	if FileAccess.file_exists(save_path):
 		var old_file := FileAccess.open(save_path, FileAccess.READ)
 		var old_text := old_file.get_as_text() if old_file != null else ""
 		if old_file != null:
 			old_file.close()
-		if old_text != json_text:
+		var old_parsed: Variant = _parse_json(old_text)
+		if typeof(old_parsed) == TYPE_DICTIONARY and _is_legacy_profile(old_parsed):
+			legacy_existing = true
+			_clear_legacy_state()
+		elif old_text != json_text:
 			_write_backup(old_text)
 	var tmp_file := FileAccess.open(tmp_path, FileAccess.WRITE)
 	if tmp_file == null:
@@ -96,6 +106,8 @@ func save_profile(profile: Dictionary) -> bool:
 		direct.close()
 		if FileAccess.file_exists(tmp_path):
 			DirAccess.remove_absolute(abs_tmp)
+	if legacy_existing:
+		_clear_legacy_journal()
 	return true
 
 
@@ -106,7 +118,32 @@ func validate_profile(data: Variant) -> bool:
 	for field in ["version", "profile", "deployment_journal", "settings"]:
 		if not dict.has(field):
 			return false
-	if typeof(dict.get("profile")) != TYPE_DICTIONARY:
+	var version_value: Variant = dict.get("version")
+	if typeof(version_value) != TYPE_INT and typeof(version_value) != TYPE_FLOAT:
+		return false
+	if int(version_value) != SCHEMA_VERSION or float(version_value) != float(SCHEMA_VERSION):
+		return false
+	var profile: Variant = dict.get("profile")
+	if typeof(profile) != TYPE_DICTIONARY:
+		return false
+	var profile_dict: Dictionary = profile
+	var profile_version: Variant = profile_dict.get("version")
+	if typeof(profile_version) != TYPE_INT and typeof(profile_version) != TYPE_FLOAT:
+		return false
+	if int(profile_version) != SCHEMA_VERSION or float(profile_version) != float(SCHEMA_VERSION):
+		return false
+	if str(profile_dict.get("era_pref", "")) != ACTIVE_ERA:
+		return false
+	if typeof(profile_dict.get("roster", null)) != TYPE_ARRAY:
+		return false
+	if not _is_non_negative_int(profile_dict.get("player_xp", null)):
+		return false
+	var level: Variant = profile_dict.get("player_level", null)
+	if not _is_non_negative_int(level) or int(level) < 1:
+		return false
+	if typeof(dict.get("deployment_journal", null)) != TYPE_DICTIONARY:
+		return false
+	if typeof(dict.get("settings", null)) != TYPE_DICTIONARY:
 		return false
 	return true
 
@@ -264,6 +301,59 @@ func _find_valid_backup() -> Dictionary:
 		if validate_profile(parsed):
 			return {"profile": parsed, "path": path}
 	return {}
+
+
+func _is_legacy_profile(data: Dictionary) -> bool:
+	var versions: Array[int] = []
+	var raw_version: Variant = data.get("version", null)
+	if typeof(raw_version) == TYPE_INT or typeof(raw_version) == TYPE_FLOAT:
+		versions.append(int(raw_version))
+	var raw_profile: Variant = data.get("profile", null)
+	if typeof(raw_profile) == TYPE_DICTIONARY:
+		var profile_version: Variant = (raw_profile as Dictionary).get("version", null)
+		if typeof(profile_version) == TYPE_INT or typeof(profile_version) == TYPE_FLOAT:
+			versions.append(int(profile_version))
+	if versions.is_empty():
+		return false
+	var minimum := versions[0]
+	for version in versions:
+		minimum = mini(minimum, version)
+	return minimum < SCHEMA_VERSION
+
+
+func _is_non_negative_int(value: Variant) -> bool:
+	if typeof(value) == TYPE_INT:
+		return int(value) >= 0
+	if typeof(value) == TYPE_FLOAT:
+		return is_finite(float(value)) and float(value) >= 0.0 and float(value) == floorf(float(value))
+	return false
+
+
+func _clear_legacy_state() -> void:
+	for path in [save_path, save_path + ".tmp", journal_path, journal_path + ".tmp"]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	for backup_path in list_backups():
+		if FileAccess.file_exists(backup_path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(backup_path))
+
+
+func _clear_legacy_journal() -> void:
+	for path in [journal_path, journal_path + ".tmp"]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+func _hard_reset_legacy_profile() -> Dictionary:
+	_clear_legacy_state()
+	var fresh := default_profile()
+	save_profile(fresh)
+	_set_load_status(
+		"hard_reset_v2",
+		"Existing v2 local profile hard-reset for WW1. Fresh v3 profile started on this PC.",
+		""
+	)
+	return fresh
 
 
 func _recover_or_default(reason: String) -> Dictionary:

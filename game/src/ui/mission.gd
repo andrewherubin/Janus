@@ -11745,11 +11745,13 @@ func _setup_mission_def() -> void:
 	var era := "wwii"
 	var mission_id := ""
 	var contract_id := ""
+	var player_side := ""
 	if GameState.active_contract != null:
 		era = str(GameState.active_contract.era)
 		mission_id = str(GameState.active_contract.mission_id)
 		contract_id = str(GameState.active_contract.id)
-	_mission_def = _content.get_mission_for_contract(mission_id, contract_id, era)
+		player_side = str(GameState.active_contract.player_side)
+	_mission_def = _content.get_mission_for_contract(mission_id, contract_id, era, player_side)
 	_layout = {}
 
 
@@ -12289,8 +12291,8 @@ func _add_style_cylinder(parent: Node3D, radius: float, height: float, pos: Vect
 
 func _add_helmet_style_attachments(parent: Node3D, merc: MercenaryData) -> void:
 	match merc.helmet_variant:
-		"netted":
-			var netted_group := _style_group(parent, "Helmet_netted")
+		"netted", "brodie_netted", "stahlhelm_netted":
+			var netted_group := _style_group(parent, "Helmet_%s" % _helmet_style_variant_name(merc.helmet_variant))
 			var band := TorusMesh.new()
 			band.inner_radius = 0.165
 			band.outer_radius = 0.198
@@ -12305,9 +12307,35 @@ func _add_helmet_style_attachments(parent: Node3D, merc: MercenaryData) -> void:
 			_add_style_cylinder(cap_group, 0.165, 0.09, Vector3(0.0, 0.80, 0.0), IdentityRules.uniform_dark_color(merc.uniform_palette))
 			_add_style_box(cap_group, Vector3(0.28, 0.028, 0.16), Vector3(0.0, 0.69, 0.19), IdentityRules.uniform_dark_color(merc.uniform_palette))
 			_add_style_box(cap_group, Vector3(0.04, 0.04, 0.02), Vector3(0.0, 0.79, 0.16), Color(0.78, 0.62, 0.24, 1.0))
+		"brodie":
+			var brodie_group := _style_group(parent, "Helmet_brodie")
+			_add_style_mesh(brodie_group, _bowl_mesh(0.19, 0.08), Vector3(0.0, 0.73, 0.0), IdentityRules.helmet_color("brodie", merc.uniform_palette))
+			_add_style_mesh(brodie_group, _bowl_mesh(0.23, 0.025), Vector3(0.0, 0.705, 0.0), IdentityRules.helmet_color("brodie", merc.uniform_palette).darkened(0.12))
+		"stahlhelm":
+			var stahl_group := _style_group(parent, "Helmet_stahlhelm")
+			_add_style_mesh(stahl_group, _bowl_mesh(0.19, 0.12), Vector3(0.0, 0.73, 0.0), IdentityRules.helmet_color("stahlhelm", merc.uniform_palette))
+			_add_style_box(stahl_group, Vector3(0.36, 0.035, 0.05), Vector3(0.0, 0.70, 0.17), IdentityRules.helmet_color("stahlhelm", merc.uniform_palette).darkened(0.12))
+			_add_style_box(stahl_group, Vector3(0.05, 0.025, 0.22), Vector3(0.0, 0.78, 0.05), IdentityRules.helmet_color("stahlhelm", merc.uniform_palette).lightened(0.05))
 		_:
 			var standard_group := _style_group(parent, "Helmet_standard")
 			_add_style_box(standard_group, Vector3(0.045, 0.04, 0.03), Vector3(0.0, 0.705, 0.205), Color(0.30, 0.31, 0.27, 1.0))
+
+
+func _helmet_style_variant_name(variant: String) -> String:
+	if variant == "brodie_netted":
+		return "brodie_netted"
+	if variant == "stahlhelm_netted":
+		return "stahlhelm_netted"
+	return "netted"
+
+
+func _bowl_mesh(radius: float, height: float) -> Mesh:
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = radius * 0.62
+	cylinder.bottom_radius = radius
+	cylinder.height = height
+	cylinder.radial_segments = 16
+	return cylinder
 
 
 func _add_gear_style_attachments(parent: Node3D, merc: MercenaryData) -> void:
@@ -12631,7 +12659,12 @@ func _setup_weapon() -> void:
 	GameState.ensure_roster()
 	var merc: MercenaryData = GameState.get_active_merc()
 	var class_type := merc.class_type if merc != null else "vanguard"
-	var weapon_dict := _content.get_weapon_for_class(class_type)
+	var weapon_era := "wwii"
+	var weapon_side := ContentService.DEFAULT_PLAYER_SIDE
+	if GameState.active_contract != null:
+		weapon_era = str(GameState.active_contract.era)
+		weapon_side = str(GameState.active_contract.player_side)
+	var weapon_dict := _content.get_weapon_for_class(class_type, weapon_side, weapon_era)
 	_weapon_id = str(weapon_dict.get("id", "rifle_m24"))
 	_weapon_name = str(weapon_dict.get("name", "Weapon"))
 	_weapon_params = CombatBallistics.weapon_params(weapon_dict)

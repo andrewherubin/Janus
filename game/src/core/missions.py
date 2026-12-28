@@ -57,6 +57,12 @@ def objectives_for_mission(contract_id: str, mission_def: dict | None = None) ->
         return default_objectives(contract_id)
     descriptions = mission_def.get("objective_descriptions") or []
     raw_objectives = mission_def.get("objectives") or []
+    optional_indices_raw = mission_def.get("optional_objective_indices") or []
+    optional_indices = {
+        int(index)
+        for index in optional_indices_raw
+        if isinstance(index, int) and not isinstance(index, bool)
+    }
     result: List[Objective] = []
     for index, kind in enumerate(template):
         raw = raw_objectives[index] if index < len(raw_objectives) and isinstance(raw_objectives[index], dict) else {}
@@ -65,12 +71,13 @@ def objectives_for_mission(contract_id: str, mission_def: dict | None = None) ->
             description = str(descriptions[index])
         if not description:
             description = f"Objective {index + 1}"
+        optional = bool(raw.get("optional", False)) or index in optional_indices
         result.append(
             Objective(
                 id=f"{contract_id}_obj_{index + 1}",
                 kind=str(kind),
                 description=description,
-                optional=bool(raw.get("optional", False)),
+                optional=optional,
             )
         )
     return result

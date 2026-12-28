@@ -624,6 +624,21 @@ def validate_ww1_roles(data: Any) -> None:
         allowed_kit = set(STANDARD_WEAPON_ROSTER) | EQUIPMENT_IDS
         for item in kit:
             _require_allowed(item, sorted(allowed_kit), f"role {role_id} kit item")
+        kit_by_side = _require_mapping(role.get("kit_by_side"), f"role {role_id} kit_by_side")
+        if set(kit_by_side) != set(SIDES):
+            _fail(f"role {role_id} kit_by_side must map both sides")
+        for side in SIDES:
+            side_kit = _require_list(kit_by_side.get(side), f"role {role_id} kit_by_side[{side}]")
+            if len(side_kit) != len(set(side_kit)):
+                _fail(f"role {role_id} kit_by_side[{side}] contains duplicates")
+            for item in side_kit:
+                _require_allowed(item, sorted(allowed_kit), f"role {role_id} kit_by_side[{side}] item")
+        class_type = _require_str(role, "class_type", f"role {role_id}")
+        expected_class = ROLE_CLASS_MAP[role_id]
+        if class_type != expected_class:
+            _fail(f"role {role_id} must map to class slot {expected_class!r}")
+        if capacity != CLASS_CAPACITIES[expected_class]:
+            _fail(f"role {role_id} capacity must match class slot capacity {CLASS_CAPACITIES[expected_class]}")
         revive = _require_bool(role, "revive", f"role {role_id}")
         if revive != (role_id == "signaller"):
             _fail("only the signaller role may revive (support-only invariant)")
@@ -999,6 +1014,194 @@ def validate_ww1_missions(
         _validate_mission(str(mission_id), raw, sector, roles)
 
 
+IDENTITY_SCHEMA = "janus-ww1-identity-v1"
+ROLE_CLASS_MAP = {
+    "rifleman": "vanguard",
+    "bomber": "specialist",
+    "sniper": "marksman",
+    "signaller": "support",
+}
+CLASS_CAPACITIES = {"vanguard": 4, "marksman": 3, "support": 2, "specialist": 3}
+
+
+def validate_ww1_identity(data: Any) -> None:
+    doc = _require_mapping(data, "identity")
+    if doc.get("schema") != IDENTITY_SCHEMA:
+        _fail(f"identity schema must be {IDENTITY_SCHEMA}")
+    if doc.get("era") != "ww1":
+        _fail("identity era must be ww1")
+    origin_eras = _require_list(doc.get("origin_eras"), "identity origin_eras")
+    if origin_eras != ["ww1"]:
+        _fail("identity origin_eras must be ['ww1']")
+    labels = _require_mapping(doc.get("origin_era_labels"), "identity origin_era_labels")
+    if not isinstance(labels.get("ww1"), str) or not labels["ww1"].strip():
+        _fail("identity origin_era_labels must label ww1")
+    for list_key, minimum in (
+        ("first_names", 20),
+        ("last_names", 20),
+        ("callsigns", 20),
+        ("skin_tones", 4),
+        ("uniform_palettes", 4),
+        ("helmet_variants", 2),
+    ):
+        values = _require_list(doc.get(list_key), f"identity {list_key}")
+        if len(values) < minimum or len(set(values)) != len(values):
+            _fail(f"identity {list_key} must contain at least {minimum} unique strings")
+        if any(not isinstance(value, str) or not value.strip() for value in values):
+            _fail(f"identity {list_key} entries must be non-empty strings")
+    origins = _require_mapping(doc.get("origins"), "identity origins")
+    if len(origins) < 10:
+        _fail("identity origins must define at least 10 entries")
+    for origin_id, entry in origins.items():
+        origin = _require_mapping(entry, f"identity origin {origin_id}")
+        _require_str(origin, "label", f"identity origin {origin_id}")
+        _require_str(origin, "background", f"identity origin {origin_id}")
+    skin_colors = _require_mapping(doc.get("skin_tone_colors"), "identity skin_tone_colors")
+    if set(skin_colors) != set(doc["skin_tones"]):
+        _fail("identity skin_tone_colors must match skin_tones")
+    palette_colors = _require_mapping(
+        doc.get("uniform_palette_colors"), "identity uniform_palette_colors"
+    )
+    if set(palette_colors) != set(doc["uniform_palettes"]):
+        _fail("identity uniform_palette_colors must match uniform_palettes")
+    for color_key, color_name in (("skin_tone_colors", "skin"), ("uniform_palette_colors", "palette")):
+        for name, color in doc[color_key].items():
+            if (
+                not isinstance(color, list)
+                or len(color) != 3
+                or any(
+                    isinstance(channel, bool)
+                    or not isinstance(channel, (int, float))
+                    or not 0.0 <= float(channel) <= 1.0
+                    for channel in color
+                )
+            ):
+                _fail(f"identity {color_key}[{name}] must be an RGB triple in [0, 1]")
+    helmet_labels = _require_mapping(doc.get("helmet_labels"), "identity helmet_labels")
+    if set(helmet_labels) != set(doc["helmet_variants"]):
+        _fail("identity helmet_labels must match helmet_variants")
+    for variant, label in helmet_labels.items():
+        if not isinstance(label, str) or not label.strip():
+            _fail(f"identity helmet label for {variant!r} must be non-empty")
+    class_gear = _require_mapping(doc.get("class_gear_variants"), "identity class_gear_variants")
+    gear_labels = _require_mapping(doc.get("gear_labels"), "identity gear_labels")
+    if set(class_gear) != set(CLASS_CAPACITIES):
+        _fail("identity class_gear_variants must cover all four class slots")
+    for class_type, variants in class_gear.items():
+        _require_list(variants, f"identity class_gear_variants[{class_type}]")
+        if len(variants) < 2:
+            _fail(f"identity class_gear_variants[{class_type}] needs at least 2 variants")
+        for variant in variants:
+            if variant not in gear_labels:
+                _fail(f"identity gear variant {variant!r} has no label")
+    for key, expected in (
+        ("class_model_variants", CLASS_CAPACITIES),
+        ("class_role_titles", CLASS_CAPACITIES),
+        ("class_accents", CLASS_CAPACITIES),
+    ):
+        table = _require_mapping(doc.get(key), f"identity {key}")
+        if set(table) != set(expected):
+            _fail(f"identity {key} must cover all four class slots")
+    for class_type, model_variant in doc["class_model_variants"].items():
+        if not isinstance(model_variant, str) or not model_variant.strip():
+            _fail(f"identity class_model_variants[{class_type}] must be non-empty")
+    for class_type, title in doc["class_role_titles"].items():
+        if not isinstance(title, str) or not title.strip():
+            _fail(f"identity class_role_titles[{class_type}] must be non-empty")
+    for class_type, accent in doc["class_accents"].items():
+        if (
+            not isinstance(accent, list)
+            or len(accent) != 3
+            or any(
+                isinstance(channel, bool)
+                or not isinstance(channel, (int, float))
+                or not 0.0 <= float(channel) <= 1.0
+                for channel in accent
+            )
+        ):
+            _fail(f"identity class_accents[{class_type}] must be an RGB triple in [0, 1]")
+
+
+def validate_ww1_active_orders(
+    orders: Any,
+    missions: Any,
+    sector: Any,
+    roles: Any,
+) -> None:
+    """Validate the active mission/order templates against WW1 sector and raw missions."""
+    order_map = _require_mapping(orders, "active missions")
+    raw_map = _require_mapping(
+        _require_mapping(missions, "ww1 missions").get("missions"), "ww1 missions map"
+    )
+    sector_map = _require_mapping(sector, "sector")
+    roles_map = _require_mapping(roles, "roles")
+    if set(order_map) != set(raw_map):
+        _fail("active mission orders must map exactly to the WW1 raw missions")
+    for mission_id, raw_order in order_map.items():
+        order = _require_mapping(raw_order, f"active mission {mission_id}")
+        raw_mission = _require_mapping(raw_map[mission_id], f"ww1 mission {mission_id}")
+        if order.get("id") != mission_id:
+            _fail(f"active mission {mission_id} id must match key")
+        if order.get("era") != "ww1":
+            _fail(f"active mission {mission_id} era must be ww1")
+        if order.get("sector_id") != sector_map.get("id"):
+            _fail(f"active mission {mission_id} must bind shared sector {sector_map.get('id')!r}")
+        if order.get("map_id") != sector_map.get("map_id"):
+            _fail(f"active mission {mission_id} must bind sector map_id")
+        if order.get("site_id") != sector_map.get("id"):
+            _fail(f"active mission {mission_id} must bind sector pocket site")
+        if order.get("ww1_mission_id") != raw_mission.get("id"):
+            _fail(f"active mission {mission_id} must reference its raw WW1 mission")
+        if order.get("kind") != raw_mission.get("kind"):
+            _fail(f"active mission {mission_id} kind must match raw mission kind")
+        if order.get("side_selectable") is not True:
+            _fail(f"active mission {mission_id} must be side_selectable")
+        sides = _require_list(order.get("player_sides"), f"active mission {mission_id} player_sides")
+        if set(sides) != set(SIDES) or len(sides) != len(SIDES):
+            _fail(f"active mission {mission_id} player_sides must list both sides")
+        if order.get("anchor_side") != sector_map.get("anchor_side"):
+            _fail(f"active mission {mission_id} anchor_side must match sector anchor_side")
+        template = _require_list(order.get("objective_template"), f"active mission {mission_id} objective_template")
+        if not 4 <= len(template) <= 8:
+            _fail(f"active mission {mission_id} objective_template must have 4-8 entries")
+        if template[-1] != "extract":
+            _fail(f"active mission {mission_id} objective_template must end with extract")
+        if any(not isinstance(kind, str) or not kind.strip() for kind in template):
+            _fail(f"active mission {mission_id} objective template kinds must be strings")
+        descriptions = _require_list(
+            order.get("objective_descriptions"), f"active mission {mission_id} objective_descriptions"
+        )
+        if len(descriptions) != len(template):
+            _fail(f"active mission {mission_id} objective_descriptions must match template")
+        optional_indices = order.get("optional_objective_indices", [])
+        if not isinstance(optional_indices, list):
+            _fail(f"active mission {mission_id} optional_objective_indices must be a list")
+        for index in optional_indices:
+            if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < len(template) - 1:
+                _fail(f"active mission {mission_id} has invalid optional objective index")
+        enemy_by_side = _require_mapping(
+            order.get("enemy_ids_by_player_side"),
+            f"active mission {mission_id} enemy_ids_by_player_side",
+        )
+        if set(enemy_by_side) != set(SIDES):
+            _fail(f"active mission {mission_id} enemy_ids_by_player_side must map both sides")
+        for player_side, enemy_ids in enemy_by_side.items():
+            ids = _require_list(enemy_ids, f"active mission {mission_id} enemy_ids[{player_side}]")
+            if not ids or any(not isinstance(enemy_id, str) or not enemy_id.strip() for enemy_id in ids):
+                _fail(f"active mission {mission_id} enemy_ids[{player_side}] must be non-empty strings")
+        default_enemies = _require_list(order.get("enemy_ids"), f"active mission {mission_id} enemy_ids")
+        if default_enemies != enemy_by_side.get(order.get("anchor_side")):
+            _fail(f"active mission {mission_id} default enemy_ids must equal the anchor side opponent pool")
+        if not roles_map.get("roles"):
+            _fail("roles map must not be empty")
+
+
+def load_ww1_identity(data_dir: Optional[Path] = None) -> Dict[str, Any]:
+    data = _load_json("identity_ww1.json", data_dir)
+    validate_ww1_identity(data)
+    return data
+
+
 def load_ww1_sector(data_dir: Optional[Path] = None) -> Dict[str, Any]:
     data = _load_json("sector_ancre_juniper.json", data_dir)
     validate_ww1_sector(data)
@@ -1026,4 +1229,5 @@ def load_all_ww1_content(data_dir: Optional[Path] = None) -> Dict[str, Any]:
     sector = load_ww1_sector(data_dir)
     roles = load_ww1_roles(data_dir)
     missions = load_ww1_missions(data_dir, sector=sector, roles=roles)
-    return {"sector": sector, "roles": roles, "missions": missions}
+    identity = load_ww1_identity(data_dir)
+    return {"sector": sector, "roles": roles, "missions": missions, "identity": identity}

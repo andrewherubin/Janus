@@ -1,91 +1,82 @@
 {
-  "wwii": {
-    "id": "wwii",
-    "name": "World War II",
-    "year": 1942,
-    "description": "Urban battlefield in France, 1942",
+  "ww1": {
+    "id": "ww1",
+    "name": "World War I",
+    "year": 1916,
+    "active": true,
+    "setting": "Somme/Ancre sector, September 1916",
+    "description": "Western Front trench warfare in the fictionalized Ancre sector, September 1916.",
     "factions": [
       {
-        "id": "germans",
-        "name": "German Wehrmacht",
-        "color": "#8B4513",
-        "uniform_color": "#2F4F4F",
-        "equipment": {"armor_value": 2, "health_bonus": 1.2}
+        "id": "british_commonwealth",
+        "name": "British Commonwealth",
+        "side": 1,
+        "color": "#8C7A4B",
+        "uniform_color": "#6B6142",
+        "equipment": {"armor_value": 1, "health_bonus": 1.0},
+        "primary_weapons": [
+          "smle_no1_mk3",
+          "webley_mk6",
+          "lewis_gun",
+          "mills_no5",
+          "pattern_1907_bayonet"
+        ]
       },
       {
-        "id": "allies",
-        "name": "Allied Forces",
-        "color": "#006400",
-        "uniform_color": "#3B7A3B",
-        "equipment": {"armor_value": 1, "health_bonus": 1.0}
+        "id": "german_empire",
+        "name": "German Empire",
+        "side": -1,
+        "color": "#5B6560",
+        "uniform_color": "#5A6259",
+        "equipment": {"armor_value": 1.5, "health_bonus": 1.0},
+        "primary_weapons": [
+          "gewehr_98",
+          "luger_p08",
+          "mg08_15",
+          "stielhandgranate_m1917",
+          "trench_club"
+        ]
       }
     ],
     "environments": [
-      {"id": "urban_street", "name": "Urban Street", "fog_density": 0.5, "lighting": "dusk"},
-      {"id": "industrial_zone", "name": "Industrial Zone", "fog_density": 0.3, "lighting": "night"}
-    ],
-    "weapons": [
-      {"id": "rifle_m24", "name": "M1 Garand", "damage_min": 35, "damage_max": 45, "fire_rate": 0.25, "ammo_type": "m1_garand", "reload_time": 1.5, "range": 80, "accuracy": 0.9},
-      {"id": "pistol_1911", "name": ".45 ACP Pistol", "damage_min": 20, "damage_max": 30, "fire_rate": 0.15, "ammo_type": "1911_shell", "reload_time": 1.0, "range": 30, "accuracy": 0.95},
-      {"id": "mg_browning", "name": "M1919A4 Machine Gun", "damage_min": 25, "damage_max": 35, "fire_rate": 0.05, "ammo_type": "m1919_ammo", "reload_time": 3.0, "range": 60, "accuracy": 0.7}
-    ]
-  },
-  "ancient": {
-    "id": "ancient",
-    "name": "Ancient Mediterranean",
-    "year": -450,
-    "description": "Battlefield in Athens, 450 BCE",
-    "factions": [
       {
-        "id": "athenians",
-        "name": "Athenian Phalanx",
-        "color": "#FFD700",
-        "uniform_color": "#CD853F",
-        "equipment": {"armor_value": 1, "health_bonus": 1.1}
+        "id": "overcast_dawn",
+        "name": "Overcast Dawn",
+        "fog_density": 0.45,
+        "lighting": "overcast_dawn",
+        "weather": "overcast",
+        "time_of_day": "dawn"
       },
       {
-        "id": "spartans",
-        "name": "Spartan Hoplites",
-        "color": "#8B0000",
-        "uniform_color": "#2F4F4F",
-        "equipment": {"armor_value": 3, "health_bonus": 1.5}
-      }
-    ],
-    "environments": [
-      {"id": "agora", "name": "Athenian Agora", "fog_density": 0.1, "lighting": "day"}
-    ],
-    "weapons": [
-      {"id": "spear_wood", "name": "Wooden Spear", "damage_min": 10, "damage_max": 15, "fire_rate": 0.1, "ammo_type": "none", "reload_time": 0.5, "range": 25, "accuracy": 0.8},
-      {"id": "sword_iron", "name": "Iron Sword", "damage_min": 15, "damage_max": 25, "fire_rate": 0.3, "ammo_type": "none", "reload_time": 0.2, "range": 15, "accuracy": 0.7}
-    ]
-  },
-  "medieval": {
-    "id": "medieval",
-    "name": "Medieval Europe",
-    "year": 1243,
-    "description": "Siege at Acre, 1243 CE",
-    "factions": [
-      {
-        "id": "crusaders",
-        "name": "Crusader Knights",
-        "color": "#FFFFFF",
-        "uniform_color": "#8B0000",
-        "equipment": {"armor_value": 4, "health_bonus": 1.8}
+        "id": "mud_rain",
+        "name": "Mud & Rain",
+        "fog_density": 0.35,
+        "lighting": "mud_rain",
+        "weather": "mud_rain",
+        "time_of_day": "day"
       },
       {
-        "id": "moors",
-        "name": "Mamluk Warriors",
-        "color": "#2F4F4F",
-        "uniform_color": "#CD853F",
-        "equipment": {"armor_value": 3, "health_bonus": 1.4}
+        "id": "misty_dawn",
+        "name": "Mist",
+        "fog_density": 0.6,
+        "lighting": "misty_dawn",
+        "weather": "mist",
+        "time_of_day": "dawn"
       }
     ],
-    "environments": [
-      {"id": "acre_walls", "name": "Acre Walls", "fog_density": 0.2, "lighting": "day"}
-    ],
+    "weather_presets": ["overcast_dawn", "mud_rain", "misty_dawn"],
+    "time_presets": ["dawn", "day", "dusk", "night"],
     "weapons": [
-      {"id": "longbow", "name": "English Longbow", "damage_min": 25, "damage_max": 35, "fire_rate": 0.8, "ammo_type": "arrow", "reload_time": 1.0, "range": 100, "accuracy": 0.6},
-      {"id": "spear_iron", "name": "Iron Spear", "damage_min": 8, "damage_max": 12, "fire_rate": 0.15, "ammo_type": "none", "reload_time": 0.4, "range": 30, "accuracy": 0.7}
+      {"id": "smle_no1_mk3", "name": "SMLE No.1 MkIII", "damage_min": 46, "damage_max": 62, "fire_rate": 0.72, "ammo_type": "303_british", "reload_time": 2.55, "range": 240, "accuracy": 0.88},
+      {"id": "gewehr_98", "name": "Gewehr 98", "damage_min": 50, "damage_max": 66, "fire_rate": 0.84, "ammo_type": "792x57_mauser", "reload_time": 2.9, "range": 260, "accuracy": 0.9},
+      {"id": "webley_mk6", "name": "Webley Mk VI", "damage_min": 28, "damage_max": 40, "fire_rate": 0.38, "ammo_type": "455_webley", "reload_time": 1.6, "range": 45, "accuracy": 0.78},
+      {"id": "luger_p08", "name": "Luger P08", "damage_min": 24, "damage_max": 34, "fire_rate": 0.18, "ammo_type": "9mm_parabellum", "reload_time": 1.45, "range": 50, "accuracy": 0.82},
+      {"id": "lewis_gun", "name": "Lewis Gun", "damage_min": 34, "damage_max": 44, "fire_rate": 0.11, "ammo_type": "303_british", "reload_time": 4.4, "range": 180, "accuracy": 0.68},
+      {"id": "mg08_15", "name": "MG08/15", "damage_min": 36, "damage_max": 46, "fire_rate": 0.1, "ammo_type": "792x57_mauser", "reload_time": 4.8, "range": 190, "accuracy": 0.7},
+      {"id": "mills_no5", "name": "Mills No.5 Grenade", "damage_min": 70, "damage_max": 110, "fire_rate": 0.75, "ammo_type": "none", "reload_time": 0.75, "range": 18, "accuracy": 0.8},
+      {"id": "stielhandgranate_m1917", "name": "Stielhandgranate M1917", "damage_min": 75, "damage_max": 115, "fire_rate": 0.9, "ammo_type": "none", "reload_time": 0.9, "range": 20, "accuracy": 0.82},
+      {"id": "pattern_1907_bayonet", "name": "Pattern 1907 Bayonet", "damage_min": 55, "damage_max": 75, "fire_rate": 0.72, "ammo_type": "none", "reload_time": 0.72, "range": 2.4, "accuracy": 0.95},
+      {"id": "trench_club", "name": "Trench Club", "damage_min": 45, "damage_max": 65, "fire_rate": 0.55, "ammo_type": "none", "reload_time": 0.55, "range": 2.0, "accuracy": 0.9}
     ]
   }
 }
