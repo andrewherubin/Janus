@@ -1,0 +1,286 @@
+{
+  "schema": "janus-ww1-roles-v1",
+  "era": "ww1",
+  "factions": [
+    "british_commonwealth",
+    "german_empire"
+  ],
+  "weapon_roster": [
+    "smle_no1_mk3",
+    "gewehr_98",
+    "webley_mk6",
+    "luger_p08",
+    "lewis_gun",
+    "mg08_15",
+    "mills_no5",
+    "stielhandgranate_m1917",
+    "pattern_1907_bayonet",
+    "trench_club"
+  ],
+  "roles": {
+    "rifleman": {
+      "label": "Rifleman",
+      "capacity": 4,
+      "primary_by_side": {
+        "british_commonwealth": "smle_no1_mk3",
+        "german_empire": "gewehr_98"
+      },
+      "weapons": [
+        "smle_no1_mk3",
+        "gewehr_98",
+        "pattern_1907_bayonet",
+        "trench_club",
+        "mills_no5",
+        "stielhandgranate_m1917"
+      ],
+      "kit": [
+        "mills_no5",
+        "pattern_1907_bayonet"
+      ],
+      "revive": false,
+      "wire_cut_multiplier": 1.8,
+      "solo_action_multiplier": 1.0
+    },
+    "bomber": {
+      "label": "Bomber",
+      "capacity": 3,
+      "primary_by_side": {
+        "british_commonwealth": "smle_no1_mk3",
+        "german_empire": "gewehr_98"
+      },
+      "weapons": [
+        "smle_no1_mk3",
+        "gewehr_98",
+        "mills_no5",
+        "stielhandgranate_m1917",
+        "pattern_1907_bayonet",
+        "trench_club"
+      ],
+      "kit": [
+        "mills_no5",
+        "smoke_bomb",
+        "wire_cutters",
+        "demolition_satchel"
+      ],
+      "revive": false,
+      "wire_cut_multiplier": 0.55,
+      "solo_action_multiplier": 1.0
+    },
+    "sniper": {
+      "label": "Sniper",
+      "capacity": 3,
+      "primary_by_side": {
+        "british_commonwealth": "smle_no1_mk3",
+        "german_empire": "gewehr_98"
+      },
+      "weapons": [
+        "smle_no1_mk3",
+        "gewehr_98",
+        "webley_mk6",
+        "luger_p08",
+        "pattern_1907_bayonet"
+      ],
+      "kit": [
+        "binoculars",
+        "flare_pistol",
+        "scrim"
+      ],
+      "revive": false,
+      "wire_cut_multiplier": 1.8,
+      "solo_action_multiplier": 1.0
+    },
+    "signaller": {
+      "label": "Signaller-Bearer",
+      "capacity": 2,
+      "primary_by_side": {
+        "british_commonwealth": "webley_mk6",
+        "german_empire": "luger_p08"
+      },
+      "weapons": [
+        "webley_mk6",
+        "luger_p08",
+        "smle_no1_mk3",
+        "gewehr_98"
+      ],
+      "kit": [
+        "field_telephone",
+        "first_aid_satchel"
+      ],
+      "revive": true,
+      "wire_cut_multiplier": 1.8,
+      "solo_action_multiplier": 1.0
+    }
+  },
+  "weapon_actions": {
+    "smle_no1_mk3": {
+      "weapon_class": "bolt_rifle",
+      "capacity": 10,
+      "reserve_ammo": 40,
+      "reload_kind": "clip",
+      "reload_duration": 2.55,
+      "bolt_cycle": 0.72,
+      "fire_interval": 0.72,
+      "ads_raise": 0.36,
+      "ads_lower": 0.28,
+      "sprint_enter": 0.18,
+      "sprint_out_to_fire": 0.36,
+      "melee_kind": "bayonet",
+      "melee_duration": 0.78,
+      "throw_duration": 0.8,
+      "fuse_seconds": 4.0
+    },
+    "gewehr_98": {
+      "weapon_class": "bolt_rifle",
+      "capacity": 5,
+      "reserve_ammo": 30,
+      "reload_kind": "clip",
+      "reload_duration": 2.9,
+      "bolt_cycle": 0.84,
+      "fire_interval": 0.84,
+      "ads_raise": 0.4,
+      "ads_lower": 0.32,
+      "sprint_enter": 0.2,
+      "sprint_out_to_fire": 0.4,
+      "melee_kind": "bayonet",
+      "melee_duration": 0.82,
+      "throw_duration": 0.86,
+      "fuse_seconds": 4.5
+    },
+    "webley_mk6": {
+      "weapon_class": "pistol",
+      "capacity": 6,
+      "reserve_ammo": 18,
+      "reload_kind": "pistol",
+      "reload_duration": 1.6,
+      "bolt_cycle": null,
+      "fire_interval": 0.38,
+      "ads_raise": 0.3,
+      "ads_lower": 0.24,
+      "sprint_enter": 0.15,
+      "sprint_out_to_fire": 0.26,
+      "melee_kind": "strike",
+      "melee_duration": 0.62,
+      "throw_duration": 0.8,
+      "fuse_seconds": 4.0
+    },
+    "luger_p08": {
+      "weapon_class": "pistol",
+      "capacity": 8,
+      "reserve_ammo": 24,
+      "reload_kind": "pistol",
+      "reload_duration": 1.45,
+      "bolt_cycle": null,
+      "fire_interval": 0.18,
+      "ads_raise": 0.3,
+      "ads_lower": 0.25,
+      "sprint_enter": 0.15,
+      "sprint_out_to_fire": 0.24,
+      "melee_kind": "strike",
+      "melee_duration": 0.6,
+      "throw_duration": 0.8,
+      "fuse_seconds": 4.0
+    },
+    "lewis_gun": {
+      "weapon_class": "lmg",
+      "capacity": 47,
+      "reserve_ammo": 94,
+      "reload_kind": "mg_feed",
+      "reload_duration": 4.4,
+      "bolt_cycle": null,
+      "fire_interval": 0.11,
+      "ads_raise": 0.42,
+      "ads_lower": 0.34,
+      "sprint_enter": 0.24,
+      "sprint_out_to_fire": 0.45,
+      "melee_kind": "strike",
+      "melee_duration": 0.95,
+      "throw_duration": 0.9,
+      "fuse_seconds": 4.0
+    },
+    "mg08_15": {
+      "weapon_class": "lmg",
+      "capacity": 100,
+      "reserve_ammo": 200,
+      "reload_kind": "mg_feed",
+      "reload_duration": 4.8,
+      "bolt_cycle": null,
+      "fire_interval": 0.1,
+      "ads_raise": 0.42,
+      "ads_lower": 0.34,
+      "sprint_enter": 0.24,
+      "sprint_out_to_fire": 0.45,
+      "melee_kind": "strike",
+      "melee_duration": 1.0,
+      "throw_duration": 0.9,
+      "fuse_seconds": 4.5
+    },
+    "mills_no5": {
+      "weapon_class": "throwable",
+      "capacity": 0,
+      "reserve_ammo": 0,
+      "reload_kind": "none",
+      "reload_duration": 0.0,
+      "bolt_cycle": null,
+      "fire_interval": 0.0,
+      "ads_raise": 0.34,
+      "ads_lower": 0.28,
+      "sprint_enter": 0.18,
+      "sprint_out_to_fire": 0.3,
+      "melee_kind": "strike",
+      "melee_duration": 0.7,
+      "throw_duration": 0.75,
+      "fuse_seconds": 4.0
+    },
+    "stielhandgranate_m1917": {
+      "weapon_class": "throwable",
+      "capacity": 0,
+      "reserve_ammo": 0,
+      "reload_kind": "none",
+      "reload_duration": 0.0,
+      "bolt_cycle": null,
+      "fire_interval": 0.0,
+      "ads_raise": 0.34,
+      "ads_lower": 0.28,
+      "sprint_enter": 0.18,
+      "sprint_out_to_fire": 0.3,
+      "melee_kind": "strike",
+      "melee_duration": 0.72,
+      "throw_duration": 0.9,
+      "fuse_seconds": 4.5
+    },
+    "pattern_1907_bayonet": {
+      "weapon_class": "melee",
+      "capacity": 0,
+      "reserve_ammo": 0,
+      "reload_kind": "none",
+      "reload_duration": 0.0,
+      "bolt_cycle": null,
+      "fire_interval": 0.0,
+      "ads_raise": 0.3,
+      "ads_lower": 0.24,
+      "sprint_enter": 0.14,
+      "sprint_out_to_fire": 0.25,
+      "melee_kind": "bayonet",
+      "melee_duration": 0.72,
+      "throw_duration": 0.8,
+      "fuse_seconds": 4.0
+    },
+    "trench_club": {
+      "weapon_class": "melee",
+      "capacity": 0,
+      "reserve_ammo": 0,
+      "reload_kind": "none",
+      "reload_duration": 0.0,
+      "bolt_cycle": null,
+      "fire_interval": 0.0,
+      "ads_raise": 0.3,
+      "ads_lower": 0.24,
+      "sprint_enter": 0.14,
+      "sprint_out_to_fire": 0.28,
+      "melee_kind": "club",
+      "melee_duration": 0.55,
+      "throw_duration": 0.8,
+      "fuse_seconds": 4.0
+    }
+  }
+}
