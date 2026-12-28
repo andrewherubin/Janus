@@ -15,6 +15,13 @@ changing it. Status must match `docs/context/CURRENT_STATE.md`.
 | WW1 vertical-slice definition, gates 0-5, build order, Look-Dev/Rifle Feel Lab plan | `docs/design/WW1_VERTICAL_SLICE.md` | `game/tests/unit/tools/test_next_era_standards.py` |
 | Agent/project contract & truth docs pointing at binding next-era standards (WW1 not implemented yet) | `AGENTS.md`, `docs/context/CURRENT_STATE.md`, `docs/ARCHITECTURE.md`, `docs/context/STATE_OWNERSHIP.md`, `README.md`, `docs/KNOWN_ISSUES.md` | `tools/check_architecture.py`, `game/tests/unit/tools/test_release_docs.py` |
 
+## Next-Era (WW1) Audio Foundation & Standalone Runtime (Implemented, 2026-12-27; Not Wired Into Gameplay)
+
+| Feature | Source | Primary tests |
+|---------|--------|---------------|
+| WW1 CC0 audio foundation: 213 assets (205 48 kHz mono WAV + 8 stereo OGG beds), canonical manifest (`game/assets/ww1/audio/ww1_audio_manifest.json`, 65 events, 17-bus graph, zones, provenance), validator/analyzer/build tools, look-dev probe report | `game/assets/ww1/audio/`, `tools/ww1_audio/`, `lookdev/audio_probe/`, `docs/lookdev/AUDIO_FOUNDATION.md` | `game/tests/unit/tools/test_ww1_audio_manifest.py` (9), `python tools/ww1_audio/validate_audio_manifest.py` |
+| Standalone WW1 audio runtime module (not autoload/gameplay wired; WW2 `AudioManager` untouched): manifest assets/cache, idempotent 17-bus graph/effects/Master HardLimiter, 24 2D + 64 3D voice pools + 5 beds, priority/category/global caps, distance tiers/far stop, logical layered events + seeded variants/cooldowns, surface footsteps, whiz/crack + delayed speed-of-sound boom, 40/s occlusion budget + Occluded routing, Area3D reverb zone helpers, listener attach/smoothing, bed/detail crossfade managers, perceptual volume/settings/ducking/music transitions, cosmetic coop payload helpers, limiter/peak QA hooks | `game/src/rules/ww1_audio_rules.gd`, `game/src/app/ww1_audio_runtime.gd`, `docs/design/WW1_AUDIO_RUNTIME.md` | `tests/unit/ww1_audio_runtime_test.gd` (16 headless tests), `python tools/dev.py godot-test`, `python tools/dev.py verify` |
+
 ## Next-Era (WW1) Gate 1 Look-Dev Streams & Integrated Bay (Implemented, 2026-12-27; Not Gate 1 Sign-Off)
 
 | Feature | Source | Primary tests |
