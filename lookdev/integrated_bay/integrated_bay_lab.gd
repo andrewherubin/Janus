@@ -1120,6 +1120,10 @@ func _solve_arms_for_weapon(poser: RefCounted, wd: Dictionary, xf: Transform3D, 
 		poser.apply_grip_pose(_grip_poses, "r", str(opts.get("grip_r", "rifle_right_grip")))
 		poser.apply_grip_pose(_grip_poses, "l", str(opts.get("grip_l", "rifle_left_support")))
 		poser.solve_fk()
+	if _verbose:
+		var err_r: float = (poser.bone_pos("hand_r") as Vector3).distance_to(wrist_r)
+		var err_l: float = (poser.bone_pos("hand_l") as Vector3).distance_to(wrist_l)
+		print("HAND_REACH %s right_wrist_err_mm=%.2f left_wrist_err_mm=%.2f" % [poser.tag, err_r * 1000.0, err_l * 1000.0])
 
 
 func _load_grip_poses() -> void:
@@ -1454,6 +1458,10 @@ func _build_fp_rig() -> void:
 	if not _grip_poses.is_empty():
 		poser.apply_grip_pose(_grip_poses, "", "fp_rifle_grip")
 		poser.solve_fk()
+	if _verbose:
+		var ferr_r: float = (poser.bone_pos("hand_r") as Vector3).distance_to(wrist_r_model)
+		var ferr_l: float = (poser.bone_pos("hand_l") as Vector3).distance_to(wrist_l_model)
+		print("HAND_REACH FP right_wrist_err_mm=%.2f left_wrist_err_mm=%.2f" % [ferr_r * 1000.0, ferr_l * 1000.0])
 	poser.apply()
 	_fp_rig.visible = false
 

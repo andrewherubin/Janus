@@ -80,6 +80,7 @@ class SheetCanvas extends Control:
 func _initialize() -> void:
 	var shots_dir: String = ""
 	var out_dir: String = ""
+	var diag_dir: String = ""
 	var res: String = "1920x1080"
 	for raw in OS.get_cmdline_user_args():
 		var s: String = String(raw)
@@ -89,12 +90,14 @@ func _initialize() -> void:
 			out_dir = s.substr(6)
 		elif s.begins_with("--res="):
 			res = s.substr(6)
+		elif s.begins_with("--diag="):
+			diag_dir = s.substr(7)
 	if shots_dir == "" or out_dir == "":
 		push_error("usage: --shots=<render dir> --out=<sheet dir> [--res=1920x1080]")
 		quit(2)
 		return
 	DirAccess.make_dir_recursive_absolute(out_dir)
-	_build_jobs(shots_dir, out_dir, res)
+	_build_jobs(shots_dir, out_dir, res, diag_dir)
 	_sub = SubViewport.new()
 	_sub.size = Vector2i(int(_jobs[0]["w"]), int(_jobs[0]["h"]))
 	_sub.transparent_bg = false
@@ -109,7 +112,7 @@ func _initialize() -> void:
 	_prepare_job(0)
 
 
-func _build_jobs(shots_dir: String, out_dir: String, res: String) -> void:
+func _build_jobs(shots_dir: String, out_dir: String, res: String, diag_dir: String = "") -> void:
 	var _unused: String = res
 	var key_order: Array[String] = [
 		"inside_trench_bay", "over_the_top", "nml_combat",
@@ -182,6 +185,47 @@ func _build_jobs(shots_dir: String, out_dir: String, res: String) -> void:
 		"cells": small_cells,
 		"footer": [],
 	})
+	if diag_dir != "":
+		var diag_order: Array = [
+			["diag_british_aim_right_hand_side", "British aiming — right trigger hand (side)"],
+			["diag_british_aim_support_hand_left", "British aiming — left fore-end support (left)"],
+			["diag_british_aim_both_hands_top", "British aiming — both hands (top / 3q)"],
+			["diag_german_aim_right_hand_side", "German aiming — right trigger hand (side)"],
+			["diag_german_aim_support_hand_left", "German aiming — left fore-end support (left)"],
+			["diag_german_aim_both_hands_top", "German aiming — both hands (top / 3q)"],
+			["diag_british_port_both_hands_top", "British high-port — both hands (front / top)"],
+			["diag_fp_hands_center", "First-person — trigger hand / wrist close-up"],
+		]
+		var diag_cells: Array = []
+		for d in diag_order:
+			diag_cells.append({
+				"kind": "image",
+				"path": diag_dir.path_join("%s_1920x1080.png" % String(d[0])),
+				"label": String(d[1]),
+			})
+		diag_cells.append({
+			"kind": "info",
+			"head": "Hand-contact diagnostics",
+			"lines": [
+				"1920x1080 close-ups from the live integrated scene (camera-local FP rig for FP).",
+				"Right hand: palm on right/lower stock wrist, fingers curled around, index forward.",
+				"Left hand: palm cupped under the fore-end, fingers curled up the far side.",
+				"Both hands solved with oriented two-bone IK to weapon-local palm/finger frames.",
+				"Grip presets from game/assets/ww1/characters/grip_poses.json.",
+				"Support point is on the fore-end ahead of the magazine (not the distant manifest",
+				"socket); see docs/lookdev/INTEGRATED_BAY.md for contact offsets and gaps.",
+				"Diagnostics live outside the repo under lookdev-shots/integrated/final/diagnostics/.",
+			],
+		})
+		_jobs.append({
+			"output": out_dir.path_join("sheet_hand_diagnostics_2560x1440.png"),
+			"w": 2560, "h": 1440, "cols": 3, "rows": 3,
+			"cell_w": 720, "cell_h": 405, "label_h": 30, "gap_x": 40, "gap_y": 14, "start_y": 104,
+			"title": "Gate 1 Integrated Bay — hand / weapon contact diagnostics",
+			"subtitle": "Explicit palm-normal + finger-direction IK contact on SMLE / Gewehr 98 · weapon-probe FP arms + SMLE hip composition",
+			"cells": diag_cells,
+			"footer": [],
+		})
 
 
 func _prepare_job(index: int) -> void:
