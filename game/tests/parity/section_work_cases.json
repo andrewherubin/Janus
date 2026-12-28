@@ -1,0 +1,2775 @@
+{
+  "schema": "janus-section-work-parity-v1",
+  "patterns_path": "res://game/data/kit_patterns.json",
+  "manifests": {
+    "ww1": "res://game/data/ww1/kit_ww1.json",
+    "synthetic": "res://game/tests/fixtures/multi_era/synthetic_kit_test_1918.json"
+  },
+  "missions_path": "res://game/data/ww1/missions_ww1.json",
+  "constants": {
+    "bleedout_seconds": 30.0,
+    "revive_channel_standard_s": 4.0,
+    "revive_channel_trait_s": 3.0,
+    "revive_aid_threshold": 2,
+    "revive_hp_cost": 25,
+    "revive_heal": 50,
+    "abandon_down_hold_s": 3.0,
+    "pin_threshold": 4.0,
+    "spotter_bonus": 1.0
+  },
+  "scaling_table": {
+    "1": {
+      "wave_mult": 0.4,
+      "active_lanes": 1,
+      "lane_power_mult": 1.7,
+      "defender_mult": 0.7,
+      "frontage": 1,
+      "extra_parallel_sites": 0
+    },
+    "2": {
+      "wave_mult": 0.55,
+      "active_lanes": 2,
+      "lane_power_mult": 1.2,
+      "defender_mult": 0.85,
+      "frontage": 2,
+      "extra_parallel_sites": 0
+    },
+    "3": {
+      "wave_mult": 0.65,
+      "active_lanes": 2,
+      "lane_power_mult": 1.0,
+      "defender_mult": 0.95,
+      "frontage": 2,
+      "extra_parallel_sites": 0
+    },
+    "4": {
+      "wave_mult": 1.0,
+      "active_lanes": 3,
+      "lane_power_mult": 1.0,
+      "defender_mult": 1.0,
+      "frontage": 2,
+      "extra_parallel_sites": 0
+    },
+    "5": {
+      "wave_mult": 1.15,
+      "active_lanes": 3,
+      "lane_power_mult": 1.0,
+      "defender_mult": 1.1,
+      "frontage": 2,
+      "extra_parallel_sites": 1
+    },
+    "6": {
+      "wave_mult": 1.3,
+      "active_lanes": 4,
+      "lane_power_mult": 1.0,
+      "defender_mult": 1.15,
+      "frontage": 2,
+      "extra_parallel_sites": 1
+    },
+    "7": {
+      "wave_mult": 1.45,
+      "active_lanes": 4,
+      "lane_power_mult": 1.0,
+      "defender_mult": 1.2,
+      "frontage": 2,
+      "extra_parallel_sites": 2
+    }
+  },
+  "scaling_cases": [
+    {
+      "player_count": 1,
+      "expected": {
+        "player_count": 1,
+        "scaling_bracket": 1,
+        "wave_mult": 0.4,
+        "active_lanes": 1,
+        "lane_power_mult": 1.7,
+        "defender_mult": 0.7,
+        "frontage": 1,
+        "extra_parallel_sites": 0
+      }
+    },
+    {
+      "player_count": 2,
+      "expected": {
+        "player_count": 2,
+        "scaling_bracket": 2,
+        "wave_mult": 0.55,
+        "active_lanes": 2,
+        "lane_power_mult": 1.2,
+        "defender_mult": 0.85,
+        "frontage": 2,
+        "extra_parallel_sites": 0
+      }
+    },
+    {
+      "player_count": 3,
+      "expected": {
+        "player_count": 3,
+        "scaling_bracket": 3,
+        "wave_mult": 0.65,
+        "active_lanes": 2,
+        "lane_power_mult": 1.0,
+        "defender_mult": 0.95,
+        "frontage": 2,
+        "extra_parallel_sites": 0
+      }
+    },
+    {
+      "player_count": 4,
+      "expected": {
+        "player_count": 4,
+        "scaling_bracket": 4,
+        "wave_mult": 1.0,
+        "active_lanes": 3,
+        "lane_power_mult": 1.0,
+        "defender_mult": 1.0,
+        "frontage": 2,
+        "extra_parallel_sites": 0
+      }
+    },
+    {
+      "player_count": 5,
+      "expected": {
+        "player_count": 5,
+        "scaling_bracket": 5,
+        "wave_mult": 1.15,
+        "active_lanes": 3,
+        "lane_power_mult": 1.0,
+        "defender_mult": 1.1,
+        "frontage": 2,
+        "extra_parallel_sites": 1
+      }
+    },
+    {
+      "player_count": 6,
+      "expected": {
+        "player_count": 6,
+        "scaling_bracket": 6,
+        "wave_mult": 1.3,
+        "active_lanes": 4,
+        "lane_power_mult": 1.0,
+        "defender_mult": 1.15,
+        "frontage": 2,
+        "extra_parallel_sites": 1
+      }
+    },
+    {
+      "player_count": 7,
+      "expected": {
+        "player_count": 7,
+        "scaling_bracket": 7,
+        "wave_mult": 1.45,
+        "active_lanes": 4,
+        "lane_power_mult": 1.0,
+        "defender_mult": 1.2,
+        "frontage": 2,
+        "extra_parallel_sites": 2
+      }
+    }
+  ],
+  "derive_roles_cases": [
+    {
+      "name": "medic_caps",
+      "capabilities": {
+        "assault": 4.0,
+        "overwatch": 3.0,
+        "precision": 2.0,
+        "breach": 0.0,
+        "recon": 0.0,
+        "signal": 0.0,
+        "aid": 4.0,
+        "melee": 1.0,
+        "reach": 0.0,
+        "shield": 0.0,
+        "formation": 0.0,
+        "armor": 0.0,
+        "stealth": 2.0,
+        "supply": 0.0
+      },
+      "expected": [
+        "aid",
+        "assault",
+        "overwatch",
+        "precision",
+        "stealth"
+      ]
+    },
+    {
+      "name": "stretcher_caps",
+      "capabilities": {
+        "assault": 5.0,
+        "overwatch": 3.0,
+        "precision": 2.0,
+        "breach": 3.0,
+        "recon": 0.0,
+        "signal": 0.0,
+        "aid": 2.2,
+        "melee": 2.0,
+        "reach": 0.0,
+        "shield": 0.0,
+        "formation": 0.0,
+        "armor": 0.0,
+        "stealth": 0.0,
+        "supply": 0.0
+      },
+      "expected": [
+        "aid",
+        "assault",
+        "breach",
+        "melee",
+        "overwatch",
+        "precision"
+      ]
+    },
+    {
+      "name": "plain_caps",
+      "capabilities": {
+        "assault": 5.0,
+        "overwatch": 3.0,
+        "precision": 2.0,
+        "breach": 3.0,
+        "recon": 0.0,
+        "signal": 0.0,
+        "aid": 0.0,
+        "melee": 2.0,
+        "reach": 0.0,
+        "shield": 0.0,
+        "formation": 0.0,
+        "armor": 0.0,
+        "stealth": 0.0,
+        "supply": 0.0
+      },
+      "expected": [
+        "assault",
+        "breach",
+        "melee",
+        "overwatch",
+        "precision"
+      ]
+    },
+    {
+      "name": "signaller_caps",
+      "capabilities": {
+        "assault": 4.0,
+        "overwatch": 3.0,
+        "precision": 2.0,
+        "breach": 0.0,
+        "recon": 0.0,
+        "signal": 5.0,
+        "aid": 0.0,
+        "melee": 1.0,
+        "reach": 0.0,
+        "shield": 0.0,
+        "formation": 0.0,
+        "armor": 0.0,
+        "stealth": 2.0,
+        "supply": 1.0
+      },
+      "expected": [
+        "assault",
+        "overwatch",
+        "precision",
+        "signal",
+        "stealth"
+      ]
+    },
+    {
+      "name": "empty_caps",
+      "capabilities": {},
+      "expected": []
+    },
+    {
+      "name": "boundary_values",
+      "capabilities": {
+        "assault": 1.99,
+        "aid": 2.0,
+        "breach": 6.0,
+        "supply": 0.0
+      },
+      "expected": [
+        "aid",
+        "breach"
+      ]
+    }
+  ],
+  "section_coverage_cases": [
+    {
+      "name": "solo_plain",
+      "players": [
+        {
+          "merc_uuid": "S1",
+          "effective_capabilities": {
+            "assault": 5.0,
+            "overwatch": 3.0,
+            "precision": 2.0,
+            "breach": 3.0,
+            "recon": 0.0,
+            "signal": 0.0,
+            "aid": 0.0,
+            "melee": 2.0,
+            "reach": 0.0,
+            "shield": 0.0,
+            "formation": 0.0,
+            "armor": 0.0,
+            "stealth": 0.0,
+            "supply": 0.0
+          }
+        }
+      ],
+      "expected": {
+        "advisory": true,
+        "blocking": false,
+        "player_count": 1,
+        "players": [
+          {
+            "id": "S1",
+            "roles": [
+              "assault",
+              "breach",
+              "melee",
+              "overwatch",
+              "precision"
+            ]
+          }
+        ],
+        "role_counts": {
+          "assault": 1,
+          "breach": 1,
+          "melee": 1,
+          "overwatch": 1,
+          "precision": 1
+        }
+      }
+    },
+    {
+      "name": "mixed_three_duplicates_allowed",
+      "players": [
+        {
+          "merc_uuid": "P1",
+          "effective_capabilities": {
+            "assault": 5.0,
+            "overwatch": 3.0,
+            "precision": 2.0,
+            "breach": 3.0,
+            "recon": 0.0,
+            "signal": 0.0,
+            "aid": 0.0,
+            "melee": 2.0,
+            "reach": 0.0,
+            "shield": 0.0,
+            "formation": 0.0,
+            "armor": 0.0,
+            "stealth": 0.0,
+            "supply": 0.0
+          }
+        },
+        {
+          "merc_uuid": "P2",
+          "effective_capabilities": {
+            "assault": 4.0,
+            "overwatch": 3.0,
+            "precision": 2.0,
+            "breach": 0.0,
+            "recon": 0.0,
+            "signal": 0.0,
+            "aid": 4.0,
+            "melee": 1.0,
+            "reach": 0.0,
+            "shield": 0.0,
+            "formation": 0.0,
+            "armor": 0.0,
+            "stealth": 2.0,
+            "supply": 0.0
+          }
+        },
+        {
+          "merc_uuid": "P3",
+          "effective_capabilities": {
+            "assault": 4.0,
+            "overwatch": 3.0,
+            "precision": 2.0,
+            "breach": 0.0,
+            "recon": 0.0,
+            "signal": 5.0,
+            "aid": 0.0,
+            "melee": 1.0,
+            "reach": 0.0,
+            "shield": 0.0,
+            "formation": 0.0,
+            "armor": 0.0,
+            "stealth": 2.0,
+            "supply": 1.0
+          }
+        }
+      ],
+      "expected": {
+        "advisory": true,
+        "blocking": false,
+        "player_count": 3,
+        "players": [
+          {
+            "id": "P1",
+            "roles": [
+              "assault",
+              "breach",
+              "melee",
+              "overwatch",
+              "precision"
+            ]
+          },
+          {
+            "id": "P2",
+            "roles": [
+              "aid",
+              "assault",
+              "overwatch",
+              "precision",
+              "stealth"
+            ]
+          },
+          {
+            "id": "P3",
+            "roles": [
+              "assault",
+              "overwatch",
+              "precision",
+              "signal",
+              "stealth"
+            ]
+          }
+        ],
+        "role_counts": {
+          "aid": 1,
+          "assault": 3,
+          "breach": 1,
+          "melee": 1,
+          "overwatch": 3,
+          "precision": 3,
+          "signal": 1,
+          "stealth": 2
+        }
+      }
+    }
+  ],
+  "work_cases": [
+    {
+      "name": "work_hold_lane_0",
+      "task_id": "hold_lane",
+      "caps": {
+        "assault": 5.0,
+        "overwatch": 3.0,
+        "precision": 2.0,
+        "breach": 3.0,
+        "recon": 0.0,
+        "signal": 0.0,
+        "aid": 0.0,
+        "melee": 2.0,
+        "reach": 0.0,
+        "shield": 0.0,
+        "formation": 0.0,
+        "armor": 0.0,
+        "stealth": 0.0,
+        "supply": 0.0
+      },
+      "expected_resolve": {
+        "task_id": "hold_lane",
+        "seconds": 6.0,
+        "specialist": true,
+        "generic": false,
+        "generic_source": "baseline",
+        "fast_seconds": 6.0,
+        "generic_seconds": 14.0,
+        "best_capability": 3.0,
+        "threshold": 3.0
+      },
+      "expected_seconds": 6.0
+    },
+    {
+      "name": "work_hold_lane_1",
+      "task_id": "hold_lane",
+      "caps": {
+        "overwatch": 2.99
+      },
+      "expected_resolve": {
+        "task_id": "hold_lane",
+        "seconds": 14.0,
+        "specialist": false,
+        "generic": true,
+        "generic_source": "baseline",
+        "fast_seconds": 6.0,
+        "generic_seconds": 14.0,
+        "best_capability": 2.99,
+        "threshold": 3.0
+      },
+      "expected_seconds": 14.0
+    },
+    {
+      "name": "work_hold_lane_2",
+      "task_id": "hold_lane",
+      "caps": {
+        "shield": 3.0
+      },
+      "expected_resolve": {
+        "task_id": "hold_lane",
+        "seconds": 6.0,
+        "specialist": true,
+        "generic": false,
+        "generic_source": "baseline",
+        "fast_seconds": 6.0,
+        "generic_seconds": 14.0,
+        "best_capability": 3.0,
+        "threshold": 3.0
+      },
+      "expected_seconds": 6.0
+    },
+    {
+      "name": "work_assault_point_3",
+      "task_id": "assault_point",
+      "caps": {
+        "assault": 4.0,
+        "overwatch": 3.0,
+        "precision": 2.0,
+        "breach": 0.0,
+        "recon": 0.0,
+        "signal": 5.0,
+        "aid": 0.0,
+        "melee": 1.0,
+        "reach": 0.0,
+        "shield": 0.0,
+        "formation": 0.0,
+        "armor": 0.0,
+        "stealth": 2.0,
+        "supply": 1.0
+      },
+      "expected_resolve": {
+        "task_id": "assault_point",
+        "seconds": 8.0,
+        "specialist": true,
+        "generic": false,
+        "generic_source": "baseline",
+        "fast_seconds": 8.0,
+        "generic_seconds": 14.0,
+        "best_capability": 4.0,
+        "threshold": 4.0
+      },
+      "expected_seconds": 8.0
+    },
+    {
+      "name": "work_pick_target_4",
+      "task_id": "pick_target",
+      "caps": {
+        "precision": 2.99
+      },
+      "expected_resolve": {
+        "task_id": "pick_target",
+        "seconds": 16.0,
+        "specialist": false,
+        "generic": true,
+        "generic_source": "field_store",
+        "fast_seconds": 5.0,
+        "generic_seconds": 16.0,
+        "best_capability": 2.99,
+        "threshold": 3.0
+      },
+      "expected_seconds": 16.0
+    },
+    {
+      "name": "work_breach_obstacle_5",
+      "task_id": "breach_obstacle",
+      "caps": {
+        "assault": 5.0,
+        "overwatch": 3.0,
+        "precision": 2.0,
+        "breach": 3.0,
+        "recon": 0.0,
+        "signal": 0.0,
+        "aid": 0.0,
+        "melee": 2.0,
+        "reach": 0.0,
+        "shield": 0.0,
+        "formation": 0.0,
+        "armor": 0.0,
+        "stealth": 0.0,
+        "supply": 0.0
+      },
+      "expected_resolve": {
+        "task_id": "breach_obstacle",
+        "seconds": 5.0,
+        "specialist": true,
+        "generic": false,
+        "generic_source": "field_store",
+        "fast_seconds": 5.0,
+        "generic_seconds": 14.0,
+        "best_capability": 3.0,
+        "threshold": 3.0
+      },
+      "expected_seconds": 5.0
+    },
+    {
+      "name": "work_breach_obstacle_6",
+      "task_id": "breach_obstacle",
+      "caps": {
+        "breach": 2.99
+      },
+      "expected_resolve": {
+        "task_id": "breach_obstacle",
+        "seconds": 14.0,
+        "specialist": false,
+        "generic": true,
+        "generic_source": "field_store",
+        "fast_seconds": 5.0,
+        "generic_seconds": 14.0,
+        "best_capability": 2.99,
+        "threshold": 3.0
+      },
+      "expected_seconds": 14.0
+    },
+    {
+      "name": "work_scout_route_7",
+      "task_id": "scout_route",
+      "caps": {
+        "recon": 3.0
+      },
+      "expected_resolve": {
+        "task_id": "scout_route",
+        "seconds": 6.0,
+        "specialist": true,
+        "generic": false,
+        "generic_source": "baseline",
+        "fast_seconds": 6.0,
+        "generic_seconds": 16.0,
+        "best_capability": 3.0,
+        "threshold": 3.0
+      },
+      "expected_seconds": 6.0
+    },
+    {
+      "name": "work_call_support_8",
+      "task_id": "call_support",
+      "caps": {
+        "assault": 4.0,
+        "overwatch": 3.0,
+        "precision": 2.0,
+        "breach": 0.0,
+        "recon": 0.0,
+        "signal": 5.0,
+        "aid": 0.0,
+        "melee": 1.0,
+        "reach": 0.0,
+        "shield": 0.0,
+        "formation": 0.0,
+        "armor": 0.0,
+        "stealth": 2.0,
+        "supply": 1.0
+      },
+      "expected_resolve": {
+        "task_id": "call_support",
+        "seconds": 4.0,
+        "specialist": true,
+        "generic": false,
+        "generic_source": "prop",
+        "fast_seconds": 4.0,
+        "generic_seconds": 14.0,
+        "best_capability": 5.0,
+        "threshold": 4.0
+      },
+      "expected_seconds": 4.0
+    },
+    {
+      "name": "work_call_support_9",
+      "task_id": "call_support",
+      "caps": {
+        "signal": 3.99
+      },
+      "expected_resolve": {
+        "task_id": "call_support",
+        "seconds": 14.0,
+        "specialist": false,
+        "generic": true,
+        "generic_source": "prop",
+        "fast_seconds": 4.0,
+        "generic_seconds": 14.0,
+        "best_capability": 3.99,
+        "threshold": 4.0
+      },
+      "expected_seconds": 14.0
+    },
+    {
+      "name": "work_treat_casualty_10",
+      "task_id": "treat_casualty",
+      "caps": {
+        "assault": 4.0,
+        "overwatch": 3.0,
+        "precision": 2.0,
+        "breach": 0.0,
+        "recon": 0.0,
+        "signal": 0.0,
+        "aid": 4.0,
+        "melee": 1.0,
+        "reach": 0.0,
+        "shield": 0.0,
+        "formation": 0.0,
+        "armor": 0.0,
+        "stealth": 2.0,
+        "supply": 0.0
+      },
+      "expected_resolve": {
+        "task_id": "treat_casualty",
+        "seconds": 4.0,
+        "specialist": true,
+        "generic": false,
+        "generic_source": "aid_post",
+        "fast_seconds": 4.0,
+        "generic_seconds": 18.0,
+        "best_capability": 4.0,
+        "threshold": 2.0
+      },
+      "expected_seconds": 4.0
+    },
+    {
+      "name": "work_treat_casualty_11",
+      "task_id": "treat_casualty",
+      "caps": {
+        "assault": 5.0,
+        "overwatch": 3.0,
+        "precision": 2.0,
+        "breach": 3.0,
+        "recon": 0.0,
+        "signal": 0.0,
+        "aid": 2.2,
+        "melee": 2.0,
+        "reach": 0.0,
+        "shield": 0.0,
+        "formation": 0.0,
+        "armor": 0.0,
+        "stealth": 0.0,
+        "supply": 0.0
+      },
+      "expected_resolve": {
+        "task_id": "treat_casualty",
+        "seconds": 4.0,
+        "specialist": true,
+        "generic": false,
+        "generic_source": "aid_post",
+        "fast_seconds": 4.0,
+        "generic_seconds": 18.0,
+        "best_capability": 2.2,
+        "threshold": 2.0
+      },
+      "expected_seconds": 4.0
+    },
+    {
+      "name": "work_treat_casualty_12",
+      "task_id": "treat_casualty",
+      "caps": {
+        "aid": 1.99
+      },
+      "expected_resolve": {
+        "task_id": "treat_casualty",
+        "seconds": 18.0,
+        "specialist": false,
+        "generic": true,
+        "generic_source": "aid_post",
+        "fast_seconds": 4.0,
+        "generic_seconds": 18.0,
+        "best_capability": 1.99,
+        "threshold": 2.0
+      },
+      "expected_seconds": 18.0
+    },
+    {
+      "name": "work_resupply_13",
+      "task_id": "resupply",
+      "caps": {
+        "supply": 2.0
+      },
+      "expected_resolve": {
+        "task_id": "resupply",
+        "seconds": 6.0,
+        "specialist": true,
+        "generic": false,
+        "generic_source": "field_store",
+        "fast_seconds": 6.0,
+        "generic_seconds": 12.0,
+        "best_capability": 2.0,
+        "threshold": 2.0
+      },
+      "expected_seconds": 6.0
+    },
+    {
+      "name": "work_resupply_14",
+      "task_id": "resupply",
+      "caps": {},
+      "expected_resolve": {
+        "task_id": "resupply",
+        "seconds": 12.0,
+        "specialist": false,
+        "generic": true,
+        "generic_source": "field_store",
+        "fast_seconds": 6.0,
+        "generic_seconds": 12.0,
+        "best_capability": 0.0,
+        "threshold": 2.0
+      },
+      "expected_seconds": 12.0
+    }
+  ],
+  "pin_cases": [
+    {
+      "name": "solo_line_no_spotter",
+      "crew_caps": [
+        {
+          "overwatch": 3.0,
+          "recon": 0.0
+        }
+      ],
+      "expected_strength": 3.0,
+      "expected_pinned": false
+    },
+    {
+      "name": "line_plus_scout_spotter",
+      "crew_caps": [
+        {
+          "overwatch": 3.0
+        },
+        {
+          "recon": 3.0
+        }
+      ],
+      "expected_strength": 4.0,
+      "expected_pinned": true
+    },
+    {
+      "name": "heavy_pins",
+      "crew_caps": [
+        {
+          "overwatch": 4.0
+        }
+      ],
+      "expected_strength": 4.0,
+      "expected_pinned": true
+    },
+    {
+      "name": "two_line",
+      "crew_caps": [
+        {
+          "overwatch": 3.0
+        },
+        {
+          "overwatch": 3.0
+        }
+      ],
+      "expected_strength": 6.0,
+      "expected_pinned": true
+    },
+    {
+      "name": "recon_only_no_fire",
+      "crew_caps": [
+        {
+          "overwatch": 0.0,
+          "recon": 5.0
+        }
+      ],
+      "expected_strength": 0.0,
+      "expected_pinned": false
+    },
+    {
+      "name": "empty_crew",
+      "crew_caps": [],
+      "expected_strength": 0.0,
+      "expected_pinned": false
+    }
+  ],
+  "lane_power_cases": [
+    {
+      "name": "plain",
+      "capabilities": {
+        "overwatch": 3.0,
+        "assault": 4.0,
+        "melee": 2.0
+      },
+      "expected": 5.5
+    },
+    {
+      "name": "shield_anchor",
+      "capabilities": {
+        "shield": 3.0,
+        "formation": 2.0,
+        "melee": 3.0
+      },
+      "expected": 3.25
+    },
+    {
+      "name": "mixed",
+      "capabilities": {
+        "overwatch": 1.0,
+        "assault": 1.0,
+        "shield": 1.0,
+        "formation": 1.0,
+        "melee": 1.0
+      },
+      "expected": 2.75
+    }
+  ],
+  "lane_coverage_cases": [
+    {
+      "name": "two_defenders_one_threat",
+      "defenders": [
+        {
+          "id": "P1",
+          "capabilities": {
+            "overwatch": 3.0,
+            "assault": 4.0
+          }
+        },
+        {
+          "id": "P2",
+          "capabilities": {
+            "overwatch": 4.0,
+            "assault": 2.0
+          }
+        }
+      ],
+      "lane_threats": [
+        10.0
+      ],
+      "lane_power_mult": 1.0,
+      "expected": {
+        "lanes": [
+          [
+            "P1",
+            "P2"
+          ]
+        ],
+        "remaining": [
+          0.0
+        ],
+        "breached": [
+          false
+        ],
+        "covered": true,
+        "total_deficit": 0.0
+      }
+    },
+    {
+      "name": "two_lanes_balanced",
+      "defenders": [
+        {
+          "id": "P1",
+          "capabilities": {
+            "overwatch": 3.0,
+            "assault": 4.0
+          }
+        },
+        {
+          "id": "P2",
+          "capabilities": {
+            "overwatch": 3.0,
+            "melee": 3.0
+          }
+        }
+      ],
+      "lane_threats": [
+        4.0,
+        4.0
+      ],
+      "lane_power_mult": 1.0,
+      "expected": {
+        "lanes": [
+          [
+            "P1"
+          ],
+          [
+            "P2"
+          ]
+        ],
+        "remaining": [
+          0.0,
+          0.25
+        ],
+        "breached": [
+          false,
+          true
+        ],
+        "covered": false,
+        "total_deficit": 0.25
+      }
+    },
+    {
+      "name": "three_lanes_deficit",
+      "defenders": [
+        {
+          "id": "P3",
+          "capabilities": {
+            "overwatch": 2.0
+          }
+        },
+        {
+          "id": "P1",
+          "capabilities": {
+            "overwatch": 3.0
+          }
+        }
+      ],
+      "lane_threats": [
+        6.0,
+        3.0,
+        2.0
+      ],
+      "lane_power_mult": 0.8,
+      "expected": {
+        "lanes": [
+          [
+            "P1",
+            "P3"
+          ],
+          [],
+          []
+        ],
+        "remaining": [
+          2.0,
+          3.0,
+          2.0
+        ],
+        "breached": [
+          true,
+          true,
+          true
+        ],
+        "covered": false,
+        "total_deficit": 7.0
+      }
+    },
+    {
+      "name": "tie_break_id",
+      "defenders": [
+        {
+          "id": "B",
+          "capabilities": {
+            "overwatch": 2.0
+          }
+        },
+        {
+          "id": "A",
+          "capabilities": {
+            "overwatch": 2.0
+          }
+        }
+      ],
+      "lane_threats": [
+        4.0,
+        4.0
+      ],
+      "lane_power_mult": 1.0,
+      "expected": {
+        "lanes": [
+          [
+            "A"
+          ],
+          [
+            "B"
+          ]
+        ],
+        "remaining": [
+          2.0,
+          2.0
+        ],
+        "breached": [
+          true,
+          true
+        ],
+        "covered": false,
+        "total_deficit": 4.0
+      }
+    },
+    {
+      "name": "zero_threats",
+      "defenders": [
+        {
+          "id": "P1",
+          "capabilities": {
+            "overwatch": 3.0
+          }
+        }
+      ],
+      "lane_threats": [
+        0.0,
+        0.0
+      ],
+      "lane_power_mult": 1.0,
+      "expected": {
+        "lanes": [
+          [
+            "P1"
+          ],
+          []
+        ],
+        "remaining": [
+          0.0,
+          0.0
+        ],
+        "breached": [
+          false,
+          false
+        ],
+        "covered": true,
+        "total_deficit": 0.0
+      }
+    }
+  ],
+  "breach_cases": [
+    {
+      "name": "positive",
+      "deficit": 2.5,
+      "dt": 1.2,
+      "expected_pressure": 3.0,
+      "expected_accumulate": 4.25,
+      "expected_breached": true
+    },
+    {
+      "name": "zero",
+      "deficit": 0.0,
+      "dt": 3.0,
+      "expected_pressure": 0.0,
+      "expected_accumulate": 1.25,
+      "expected_breached": false
+    },
+    {
+      "name": "negative_clamped",
+      "deficit": -1.0,
+      "dt": 2.0,
+      "expected_pressure": 0.0,
+      "expected_accumulate": 1.25,
+      "expected_breached": false
+    }
+  ],
+  "revive_cases": [
+    {
+      "name": "medic_issue",
+      "resolved": {
+        "effective_capabilities": {
+          "assault": 4.0,
+          "overwatch": 3.0,
+          "precision": 2.0,
+          "breach": 0.0,
+          "recon": 0.0,
+          "signal": 0.0,
+          "aid": 4.0,
+          "melee": 1.0,
+          "reach": 0.0,
+          "shield": 0.0,
+          "formation": 0.0,
+          "armor": 0.0,
+          "stealth": 2.0,
+          "supply": 0.0
+        },
+        "trait_ids": [],
+        "has_stretcher_bearer": false
+      },
+      "expected_capability": true,
+      "expected_channel": 4.0,
+      "expected_profile": {
+        "can_revive": true,
+        "channel_seconds": 4.0,
+        "hp_cost": 25,
+        "heal": 50,
+        "bleedout_seconds": 30.0,
+        "self_revive": false,
+        "requires_other": true
+      }
+    },
+    {
+      "name": "stretcher_line",
+      "resolved": {
+        "effective_capabilities": {
+          "assault": 5.0,
+          "overwatch": 3.0,
+          "precision": 2.0,
+          "breach": 3.0,
+          "recon": 0.0,
+          "signal": 0.0,
+          "aid": 2.2,
+          "melee": 2.0,
+          "reach": 0.0,
+          "shield": 0.0,
+          "formation": 0.0,
+          "armor": 0.0,
+          "stealth": 0.0,
+          "supply": 0.0
+        },
+        "trait_ids": [
+          "stretcher_bearer"
+        ],
+        "has_stretcher_bearer": true
+      },
+      "expected_capability": true,
+      "expected_channel": 3.0,
+      "expected_profile": {
+        "can_revive": true,
+        "channel_seconds": 3.0,
+        "hp_cost": 25,
+        "heal": 50,
+        "bleedout_seconds": 30.0,
+        "self_revive": false,
+        "requires_other": true
+      }
+    },
+    {
+      "name": "plain_line",
+      "resolved": {
+        "effective_capabilities": {
+          "assault": 5.0,
+          "overwatch": 3.0,
+          "precision": 2.0,
+          "breach": 3.0,
+          "recon": 0.0,
+          "signal": 0.0,
+          "aid": 0.0,
+          "melee": 2.0,
+          "reach": 0.0,
+          "shield": 0.0,
+          "formation": 0.0,
+          "armor": 0.0,
+          "stealth": 0.0,
+          "supply": 0.0
+        },
+        "trait_ids": [],
+        "has_stretcher_bearer": false
+      },
+      "expected_capability": false,
+      "expected_channel": 4.0,
+      "expected_profile": {
+        "can_revive": false,
+        "channel_seconds": 4.0,
+        "hp_cost": 25,
+        "heal": 50,
+        "bleedout_seconds": 30.0,
+        "self_revive": false,
+        "requires_other": true
+      }
+    },
+    {
+      "name": "low_aid",
+      "resolved": {
+        "effective_capabilities": {
+          "aid": 1.99
+        },
+        "trait_ids": [],
+        "has_stretcher_bearer": false
+      },
+      "expected_capability": false,
+      "expected_channel": 4.0,
+      "expected_profile": {
+        "can_revive": false,
+        "channel_seconds": 4.0,
+        "hp_cost": 25,
+        "heal": 50,
+        "bleedout_seconds": 30.0,
+        "self_revive": false,
+        "requires_other": true
+      }
+    },
+    {
+      "name": "stretcher_flag_only",
+      "resolved": {
+        "effective_capabilities": {
+          "aid": 2.5
+        },
+        "trait_ids": [],
+        "has_stretcher_bearer": true
+      },
+      "expected_capability": true,
+      "expected_channel": 3.0,
+      "expected_profile": {
+        "can_revive": true,
+        "channel_seconds": 3.0,
+        "hp_cost": 25,
+        "heal": 50,
+        "bleedout_seconds": 30.0,
+        "self_revive": false,
+        "requires_other": true
+      }
+    }
+  ],
+  "revive_validation_cases": [
+    {
+      "name": "medic_revives_plain",
+      "reviver": {
+        "id": "P1",
+        "alive": true,
+        "downed": false,
+        "resolved": {
+          "effective_capabilities": {
+            "assault": 4.0,
+            "overwatch": 3.0,
+            "precision": 2.0,
+            "breach": 0.0,
+            "recon": 0.0,
+            "signal": 0.0,
+            "aid": 4.0,
+            "melee": 1.0,
+            "reach": 0.0,
+            "shield": 0.0,
+            "formation": 0.0,
+            "armor": 0.0,
+            "stealth": 2.0,
+            "supply": 0.0
+          },
+          "trait_ids": [],
+          "has_stretcher_bearer": false
+        }
+      },
+      "target": {
+        "id": "P2",
+        "alive": true,
+        "downed": true
+      },
+      "in_range": true,
+      "expected": {
+        "ok": true,
+        "reason": "",
+        "channel_seconds": 4.0,
+        "hp_cost": 25,
+        "heal": 50,
+        "bleedout_seconds": 30.0,
+        "self_revive": false
+      }
+    },
+    {
+      "name": "stretcher_revives",
+      "reviver": {
+        "id": "P3",
+        "alive": true,
+        "downed": false,
+        "resolved": {
+          "effective_capabilities": {
+            "assault": 5.0,
+            "overwatch": 3.0,
+            "precision": 2.0,
+            "breach": 3.0,
+            "recon": 0.0,
+            "signal": 0.0,
+            "aid": 2.2,
+            "melee": 2.0,
+            "reach": 0.0,
+            "shield": 0.0,
+            "formation": 0.0,
+            "armor": 0.0,
+            "stealth": 0.0,
+            "supply": 0.0
+          },
+          "trait_ids": [
+            "stretcher_bearer"
+          ],
+          "has_stretcher_bearer": true
+        }
+      },
+      "target": {
+        "id": "P2",
+        "alive": true,
+        "downed": true
+      },
+      "in_range": true,
+      "expected": {
+        "ok": true,
+        "reason": "",
+        "channel_seconds": 3.0,
+        "hp_cost": 25,
+        "heal": 50,
+        "bleedout_seconds": 30.0,
+        "self_revive": false
+      }
+    },
+    {
+      "name": "plain_cannot_revive",
+      "reviver": {
+        "id": "P1",
+        "alive": true,
+        "downed": false,
+        "resolved": {
+          "effective_capabilities": {
+            "assault": 5.0,
+            "overwatch": 3.0,
+            "precision": 2.0,
+            "breach": 3.0,
+            "recon": 0.0,
+            "signal": 0.0,
+            "aid": 0.0,
+            "melee": 2.0,
+            "reach": 0.0,
+            "shield": 0.0,
+            "formation": 0.0,
+            "armor": 0.0,
+            "stealth": 0.0,
+            "supply": 0.0
+          },
+          "trait_ids": [],
+          "has_stretcher_bearer": false
+        }
+      },
+      "target": {
+        "id": "P2",
+        "alive": true,
+        "downed": true
+      },
+      "in_range": true,
+      "expected": {
+        "ok": false,
+        "reason": "no_aid_capability",
+        "channel_seconds": 4.0,
+        "hp_cost": 25,
+        "heal": 50,
+        "bleedout_seconds": 30.0,
+        "self_revive": false
+      }
+    },
+    {
+      "name": "self_revive_forbidden",
+      "reviver": {
+        "id": "P1",
+        "alive": true,
+        "downed": false,
+        "resolved": {
+          "effective_capabilities": {
+            "assault": 4.0,
+            "overwatch": 3.0,
+            "precision": 2.0,
+            "breach": 0.0,
+            "recon": 0.0,
+            "signal": 0.0,
+            "aid": 4.0,
+            "melee": 1.0,
+            "reach": 0.0,
+            "shield": 0.0,
+            "formation": 0.0,
+            "armor": 0.0,
+            "stealth": 2.0,
+            "supply": 0.0
+          },
+          "trait_ids": [],
+          "has_stretcher_bearer": false
+        }
+      },
+      "target": {
+        "id": "P1",
+        "alive": true,
+        "downed": true
+      },
+      "in_range": true,
+      "expected": {
+        "ok": false,
+        "reason": "self_revive_forbidden",
+        "channel_seconds": 4.0,
+        "hp_cost": 25,
+        "heal": 50,
+        "bleedout_seconds": 30.0,
+        "self_revive": false
+      }
+    },
+    {
+      "name": "reviver_dead",
+      "reviver": {
+        "id": "P1",
+        "alive": false,
+        "downed": true,
+        "resolved": {
+          "effective_capabilities": {
+            "assault": 4.0,
+            "overwatch": 3.0,
+            "precision": 2.0,
+            "breach": 0.0,
+            "recon": 0.0,
+            "signal": 0.0,
+            "aid": 4.0,
+            "melee": 1.0,
+            "reach": 0.0,
+            "shield": 0.0,
+            "formation": 0.0,
+            "armor": 0.0,
+            "stealth": 2.0,
+            "supply": 0.0
+          },
+          "trait_ids": [],
+          "has_stretcher_bearer": false
+        }
+      },
+      "target": {
+        "id": "P2",
+        "alive": true,
+        "downed": true
+      },
+      "in_range": true,
+      "expected": {
+        "ok": false,
+        "reason": "reviver_dead",
+        "channel_seconds": 4.0,
+        "hp_cost": 25,
+        "heal": 50,
+        "bleedout_seconds": 30.0,
+        "self_revive": false
+      }
+    },
+    {
+      "name": "reviver_down",
+      "reviver": {
+        "id": "P1",
+        "alive": true,
+        "downed": true,
+        "resolved": {
+          "effective_capabilities": {
+            "assault": 4.0,
+            "overwatch": 3.0,
+            "precision": 2.0,
+            "breach": 0.0,
+            "recon": 0.0,
+            "signal": 0.0,
+            "aid": 4.0,
+            "melee": 1.0,
+            "reach": 0.0,
+            "shield": 0.0,
+            "formation": 0.0,
+            "armor": 0.0,
+            "stealth": 2.0,
+            "supply": 0.0
+          },
+          "trait_ids": [],
+          "has_stretcher_bearer": false
+        }
+      },
+      "target": {
+        "id": "P2",
+        "alive": true,
+        "downed": true
+      },
+      "in_range": true,
+      "expected": {
+        "ok": false,
+        "reason": "reviver_down",
+        "channel_seconds": 4.0,
+        "hp_cost": 25,
+        "heal": 50,
+        "bleedout_seconds": 30.0,
+        "self_revive": false
+      }
+    },
+    {
+      "name": "target_dead",
+      "reviver": {
+        "id": "P1",
+        "alive": true,
+        "downed": false,
+        "resolved": {
+          "effective_capabilities": {
+            "assault": 4.0,
+            "overwatch": 3.0,
+            "precision": 2.0,
+            "breach": 0.0,
+            "recon": 0.0,
+            "signal": 0.0,
+            "aid": 4.0,
+            "melee": 1.0,
+            "reach": 0.0,
+            "shield": 0.0,
+            "formation": 0.0,
+            "armor": 0.0,
+            "stealth": 2.0,
+            "supply": 0.0
+          },
+          "trait_ids": [],
+          "has_stretcher_bearer": false
+        }
+      },
+      "target": {
+        "id": "P2",
+        "alive": false,
+        "downed": true
+      },
+      "in_range": true,
+      "expected": {
+        "ok": false,
+        "reason": "target_dead",
+        "channel_seconds": 4.0,
+        "hp_cost": 25,
+        "heal": 50,
+        "bleedout_seconds": 30.0,
+        "self_revive": false
+      }
+    },
+    {
+      "name": "target_not_downed",
+      "reviver": {
+        "id": "P1",
+        "alive": true,
+        "downed": false,
+        "resolved": {
+          "effective_capabilities": {
+            "assault": 4.0,
+            "overwatch": 3.0,
+            "precision": 2.0,
+            "breach": 0.0,
+            "recon": 0.0,
+            "signal": 0.0,
+            "aid": 4.0,
+            "melee": 1.0,
+            "reach": 0.0,
+            "shield": 0.0,
+            "formation": 0.0,
+            "armor": 0.0,
+            "stealth": 2.0,
+            "supply": 0.0
+          },
+          "trait_ids": [],
+          "has_stretcher_bearer": false
+        }
+      },
+      "target": {
+        "id": "P2",
+        "alive": true,
+        "downed": false
+      },
+      "in_range": true,
+      "expected": {
+        "ok": false,
+        "reason": "target_not_downed",
+        "channel_seconds": 4.0,
+        "hp_cost": 25,
+        "heal": 50,
+        "bleedout_seconds": 30.0,
+        "self_revive": false
+      }
+    },
+    {
+      "name": "out_of_range",
+      "reviver": {
+        "id": "P1",
+        "alive": true,
+        "downed": false,
+        "resolved": {
+          "effective_capabilities": {
+            "assault": 4.0,
+            "overwatch": 3.0,
+            "precision": 2.0,
+            "breach": 0.0,
+            "recon": 0.0,
+            "signal": 0.0,
+            "aid": 4.0,
+            "melee": 1.0,
+            "reach": 0.0,
+            "shield": 0.0,
+            "formation": 0.0,
+            "armor": 0.0,
+            "stealth": 2.0,
+            "supply": 0.0
+          },
+          "trait_ids": [],
+          "has_stretcher_bearer": false
+        }
+      },
+      "target": {
+        "id": "P2",
+        "alive": true,
+        "downed": true
+      },
+      "in_range": false,
+      "expected": {
+        "ok": false,
+        "reason": "out_of_range",
+        "channel_seconds": 4.0,
+        "hp_cost": 25,
+        "heal": 50,
+        "bleedout_seconds": 30.0,
+        "self_revive": false
+      }
+    }
+  ],
+  "revive_effect_cases": [
+    {
+      "reviver_hp": 100.0,
+      "target_hp": 20.0,
+      "target_max_hp": 100.0,
+      "expected": {
+        "reviver_hp": 75.0,
+        "target_hp": 70.0,
+        "target_downed": false,
+        "target_bleed_remaining": 0.0
+      }
+    },
+    {
+      "reviver_hp": 30.0,
+      "target_hp": 80.0,
+      "target_max_hp": 100.0,
+      "expected": {
+        "reviver_hp": 5.0,
+        "target_hp": 100.0,
+        "target_downed": false,
+        "target_bleed_remaining": 0.0
+      }
+    },
+    {
+      "reviver_hp": 20.0,
+      "target_hp": 0.0,
+      "target_max_hp": 100.0,
+      "expected": {
+        "reviver_hp": 0.0,
+        "target_hp": 50.0,
+        "target_downed": false,
+        "target_bleed_remaining": 0.0
+      }
+    },
+    {
+      "reviver_hp": 25.0,
+      "target_hp": 100.0,
+      "target_max_hp": 100.0,
+      "expected": {
+        "reviver_hp": 0.0,
+        "target_hp": 100.0,
+        "target_downed": false,
+        "target_bleed_remaining": 0.0
+      }
+    }
+  ],
+  "bleedout_cases": [
+    {
+      "name": "start",
+      "downed_at": 10.0,
+      "now": 10.0,
+      "expected_remaining": 30.0,
+      "expected_expired": false
+    },
+    {
+      "name": "mid",
+      "downed_at": 10.0,
+      "now": 25.5,
+      "expected_remaining": 14.5,
+      "expected_expired": false
+    },
+    {
+      "name": "exact_expiry",
+      "downed_at": 10.0,
+      "now": 40.0,
+      "expected_remaining": 0.0,
+      "expected_expired": true
+    },
+    {
+      "name": "after_expiry",
+      "downed_at": 10.0,
+      "now": 45.0,
+      "expected_remaining": 0.0,
+      "expected_expired": true
+    },
+    {
+      "name": "before_reset_clamped",
+      "downed_at": 10.0,
+      "now": 5.0,
+      "expected_remaining": 30.0,
+      "expected_expired": false
+    }
+  ],
+  "relief_cases": [
+    {
+      "name": "solo_in_zone",
+      "players": [
+        {
+          "id": "P1",
+          "alive": true,
+          "connected": true,
+          "in_zone": true
+        }
+      ],
+      "hold_active": false,
+      "hold_elapsed_seconds": 0.0,
+      "expected_gate": {
+        "can_relieve": true,
+        "waiting_ids": [],
+        "living_count": 1,
+        "connected_living_count": 1,
+        "all_living_in_zone": true
+      },
+      "expected_abandon": {
+        "can_abandon": false,
+        "ready": false,
+        "hold_seconds": 3.0,
+        "held_seconds": 0.0,
+        "remaining_seconds": 3.0,
+        "downed_ids": [],
+        "left_behind_ids": [],
+        "blockers": [
+          "no_downed_casualty",
+          "hold_not_active"
+        ]
+      },
+      "expected_outcome": {
+        "status": "relief",
+        "outcome": "extracted",
+        "left_behind_ids": [],
+        "waiting_ids": []
+      }
+    },
+    {
+      "name": "solo_not_in_zone",
+      "players": [
+        {
+          "id": "P1",
+          "alive": true,
+          "connected": true,
+          "in_zone": false
+        }
+      ],
+      "hold_active": false,
+      "hold_elapsed_seconds": 0.0,
+      "expected_gate": {
+        "can_relieve": false,
+        "waiting_ids": [
+          "P1"
+        ],
+        "living_count": 1,
+        "connected_living_count": 1,
+        "all_living_in_zone": false
+      },
+      "expected_abandon": {
+        "can_abandon": false,
+        "ready": false,
+        "hold_seconds": 3.0,
+        "held_seconds": 0.0,
+        "remaining_seconds": 3.0,
+        "downed_ids": [],
+        "left_behind_ids": [],
+        "blockers": [
+          "no_downed_casualty",
+          "survivors_not_at_relief",
+          "hold_not_active"
+        ]
+      },
+      "expected_outcome": {
+        "status": "waiting",
+        "outcome": "",
+        "left_behind_ids": [],
+        "waiting_ids": [
+          "P1"
+        ],
+        "blockers": [
+          "no_downed_casualty",
+          "survivors_not_at_relief",
+          "hold_not_active"
+        ]
+      }
+    },
+    {
+      "name": "duo_waiting",
+      "players": [
+        {
+          "id": "P1",
+          "alive": true,
+          "connected": true,
+          "in_zone": true
+        },
+        {
+          "id": "P2",
+          "alive": true,
+          "connected": true,
+          "in_zone": false
+        }
+      ],
+      "hold_active": false,
+      "hold_elapsed_seconds": 0.0,
+      "expected_gate": {
+        "can_relieve": false,
+        "waiting_ids": [
+          "P2"
+        ],
+        "living_count": 2,
+        "connected_living_count": 2,
+        "all_living_in_zone": false
+      },
+      "expected_abandon": {
+        "can_abandon": false,
+        "ready": false,
+        "hold_seconds": 3.0,
+        "held_seconds": 0.0,
+        "remaining_seconds": 3.0,
+        "downed_ids": [],
+        "left_behind_ids": [],
+        "blockers": [
+          "no_downed_casualty",
+          "survivors_not_at_relief",
+          "hold_not_active"
+        ]
+      },
+      "expected_outcome": {
+        "status": "waiting",
+        "outcome": "",
+        "left_behind_ids": [],
+        "waiting_ids": [
+          "P2"
+        ],
+        "blockers": [
+          "no_downed_casualty",
+          "survivors_not_at_relief",
+          "hold_not_active"
+        ]
+      }
+    },
+    {
+      "name": "duo_all_in_zone_dead_ignored",
+      "players": [
+        {
+          "id": "P1",
+          "alive": true,
+          "connected": true,
+          "in_zone": true
+        },
+        {
+          "id": "P2",
+          "alive": true,
+          "connected": true,
+          "in_zone": true
+        },
+        {
+          "id": "P3",
+          "alive": false,
+          "connected": true,
+          "in_zone": false
+        }
+      ],
+      "hold_active": false,
+      "hold_elapsed_seconds": 0.0,
+      "expected_gate": {
+        "can_relieve": true,
+        "waiting_ids": [],
+        "living_count": 2,
+        "connected_living_count": 2,
+        "all_living_in_zone": true
+      },
+      "expected_abandon": {
+        "can_abandon": false,
+        "ready": false,
+        "hold_seconds": 3.0,
+        "held_seconds": 0.0,
+        "remaining_seconds": 3.0,
+        "downed_ids": [],
+        "left_behind_ids": [],
+        "blockers": [
+          "no_downed_casualty",
+          "hold_not_active"
+        ]
+      },
+      "expected_outcome": {
+        "status": "relief",
+        "outcome": "extracted",
+        "left_behind_ids": [],
+        "waiting_ids": []
+      }
+    },
+    {
+      "name": "disconnected_ignored_brought_in",
+      "players": [
+        {
+          "id": "P1",
+          "alive": true,
+          "connected": true,
+          "in_zone": true
+        },
+        {
+          "id": "P2",
+          "alive": true,
+          "connected": false,
+          "in_zone": false
+        }
+      ],
+      "hold_active": false,
+      "hold_elapsed_seconds": 0.0,
+      "expected_gate": {
+        "can_relieve": true,
+        "waiting_ids": [],
+        "living_count": 2,
+        "connected_living_count": 1,
+        "all_living_in_zone": true
+      },
+      "expected_abandon": {
+        "can_abandon": false,
+        "ready": false,
+        "hold_seconds": 3.0,
+        "held_seconds": 0.0,
+        "remaining_seconds": 3.0,
+        "downed_ids": [],
+        "left_behind_ids": [],
+        "blockers": [
+          "no_downed_casualty",
+          "hold_not_active"
+        ]
+      },
+      "expected_outcome": {
+        "status": "relief",
+        "outcome": "extracted",
+        "left_behind_ids": [],
+        "waiting_ids": []
+      }
+    },
+    {
+      "name": "abandon_hold_partial",
+      "players": [
+        {
+          "id": "P1",
+          "alive": true,
+          "connected": true,
+          "in_zone": true
+        },
+        {
+          "id": "P2",
+          "alive": true,
+          "connected": true,
+          "downed": true,
+          "in_zone": false
+        }
+      ],
+      "hold_active": true,
+      "hold_elapsed_seconds": 2.5,
+      "expected_gate": {
+        "can_relieve": false,
+        "waiting_ids": [
+          "P2"
+        ],
+        "living_count": 2,
+        "connected_living_count": 2,
+        "all_living_in_zone": false
+      },
+      "expected_abandon": {
+        "can_abandon": false,
+        "ready": false,
+        "hold_seconds": 3.0,
+        "held_seconds": 2.5,
+        "remaining_seconds": 0.5,
+        "downed_ids": [
+          "P2"
+        ],
+        "left_behind_ids": [],
+        "blockers": []
+      },
+      "expected_outcome": {
+        "status": "waiting",
+        "outcome": "",
+        "left_behind_ids": [],
+        "waiting_ids": [
+          "P2"
+        ],
+        "blockers": []
+      }
+    },
+    {
+      "name": "abandon_hold_complete",
+      "players": [
+        {
+          "id": "P1",
+          "alive": true,
+          "connected": true,
+          "in_zone": true
+        },
+        {
+          "id": "P2",
+          "alive": true,
+          "connected": true,
+          "downed": true,
+          "in_zone": false
+        }
+      ],
+      "hold_active": true,
+      "hold_elapsed_seconds": 3.0,
+      "expected_gate": {
+        "can_relieve": false,
+        "waiting_ids": [
+          "P2"
+        ],
+        "living_count": 2,
+        "connected_living_count": 2,
+        "all_living_in_zone": false
+      },
+      "expected_abandon": {
+        "can_abandon": true,
+        "ready": true,
+        "hold_seconds": 3.0,
+        "held_seconds": 3.0,
+        "remaining_seconds": 0.0,
+        "downed_ids": [
+          "P2"
+        ],
+        "left_behind_ids": [
+          "P2"
+        ],
+        "blockers": []
+      },
+      "expected_outcome": {
+        "status": "abandon_withdraw",
+        "outcome": "withdrawn",
+        "left_behind_ids": [
+          "P2"
+        ],
+        "survivor_ids": [
+          "P1"
+        ],
+        "waiting_ids": [
+          "P2"
+        ]
+      }
+    },
+    {
+      "name": "abandon_no_hold",
+      "players": [
+        {
+          "id": "P1",
+          "alive": true,
+          "connected": true,
+          "in_zone": true
+        },
+        {
+          "id": "P2",
+          "alive": true,
+          "connected": true,
+          "downed": true,
+          "in_zone": false
+        }
+      ],
+      "hold_active": false,
+      "hold_elapsed_seconds": 3.0,
+      "expected_gate": {
+        "can_relieve": false,
+        "waiting_ids": [
+          "P2"
+        ],
+        "living_count": 2,
+        "connected_living_count": 2,
+        "all_living_in_zone": false
+      },
+      "expected_abandon": {
+        "can_abandon": false,
+        "ready": false,
+        "hold_seconds": 3.0,
+        "held_seconds": 3.0,
+        "remaining_seconds": 0.0,
+        "downed_ids": [
+          "P2"
+        ],
+        "left_behind_ids": [],
+        "blockers": [
+          "hold_not_active"
+        ]
+      },
+      "expected_outcome": {
+        "status": "waiting",
+        "outcome": "",
+        "left_behind_ids": [],
+        "waiting_ids": [
+          "P2"
+        ],
+        "blockers": [
+          "hold_not_active"
+        ]
+      }
+    },
+    {
+      "name": "abandon_survivor_not_at_relief",
+      "players": [
+        {
+          "id": "P1",
+          "alive": true,
+          "connected": true,
+          "in_zone": false
+        },
+        {
+          "id": "P2",
+          "alive": true,
+          "connected": true,
+          "downed": true,
+          "in_zone": false
+        }
+      ],
+      "hold_active": true,
+      "hold_elapsed_seconds": 3.0,
+      "expected_gate": {
+        "can_relieve": false,
+        "waiting_ids": [
+          "P1",
+          "P2"
+        ],
+        "living_count": 2,
+        "connected_living_count": 2,
+        "all_living_in_zone": false
+      },
+      "expected_abandon": {
+        "can_abandon": false,
+        "ready": false,
+        "hold_seconds": 3.0,
+        "held_seconds": 3.0,
+        "remaining_seconds": 0.0,
+        "downed_ids": [
+          "P2"
+        ],
+        "left_behind_ids": [],
+        "blockers": [
+          "survivors_not_at_relief"
+        ]
+      },
+      "expected_outcome": {
+        "status": "waiting",
+        "outcome": "",
+        "left_behind_ids": [],
+        "waiting_ids": [
+          "P1",
+          "P2"
+        ],
+        "blockers": [
+          "survivors_not_at_relief"
+        ]
+      }
+    },
+    {
+      "name": "abandon_no_downed",
+      "players": [
+        {
+          "id": "P1",
+          "alive": true,
+          "connected": true,
+          "in_zone": true
+        }
+      ],
+      "hold_active": true,
+      "hold_elapsed_seconds": 3.0,
+      "expected_gate": {
+        "can_relieve": true,
+        "waiting_ids": [],
+        "living_count": 1,
+        "connected_living_count": 1,
+        "all_living_in_zone": true
+      },
+      "expected_abandon": {
+        "can_abandon": false,
+        "ready": false,
+        "hold_seconds": 3.0,
+        "held_seconds": 3.0,
+        "remaining_seconds": 0.0,
+        "downed_ids": [],
+        "left_behind_ids": [],
+        "blockers": [
+          "no_downed_casualty"
+        ]
+      },
+      "expected_outcome": {
+        "status": "relief",
+        "outcome": "extracted",
+        "left_behind_ids": [],
+        "waiting_ids": []
+      }
+    },
+    {
+      "name": "downed_only_connected",
+      "players": [
+        {
+          "id": "P1",
+          "alive": true,
+          "connected": true,
+          "downed": true,
+          "in_zone": false
+        }
+      ],
+      "hold_active": true,
+      "hold_elapsed_seconds": 3.0,
+      "expected_gate": {
+        "can_relieve": false,
+        "waiting_ids": [
+          "P1"
+        ],
+        "living_count": 1,
+        "connected_living_count": 1,
+        "all_living_in_zone": false
+      },
+      "expected_abandon": {
+        "can_abandon": false,
+        "ready": false,
+        "hold_seconds": 3.0,
+        "held_seconds": 3.0,
+        "remaining_seconds": 0.0,
+        "downed_ids": [
+          "P1"
+        ],
+        "left_behind_ids": [],
+        "blockers": [
+          "no_living_survivor"
+        ]
+      },
+      "expected_outcome": {
+        "status": "waiting",
+        "outcome": "",
+        "left_behind_ids": [],
+        "waiting_ids": [
+          "P1"
+        ],
+        "blockers": [
+          "no_living_survivor"
+        ]
+      }
+    }
+  ],
+  "credit_cases": [
+    {
+      "name": "mixed_credits",
+      "events": [
+        {
+          "peer_id": "P1",
+          "task_id": "hold_lane",
+          "instance_id": "east_wave1",
+          "units": 1
+        },
+        {
+          "peer_id": "P1",
+          "task_id": "hold_lane",
+          "instance_id": "east_wave1",
+          "units": 3
+        },
+        {
+          "peer_id": "P1",
+          "task_id": "hold_lane",
+          "instance_id": "west_wave1",
+          "units": 2
+        },
+        {
+          "peer_id": "P2",
+          "task_id": "breach_obstacle",
+          "instance_id": "wire_south",
+          "units": 1
+        },
+        {
+          "peer_id": "P2",
+          "task_id": "breach_obstacle",
+          "instance_id": "wire_north",
+          "units": 1
+        },
+        {
+          "peer_id": "P2",
+          "task_id": "breach_obstacle",
+          "instance_id": "wire_north",
+          "units": 1
+        },
+        {
+          "peer_id": "P3",
+          "task_id": "call_support",
+          "instance_id": "call_fire_1",
+          "units": 5
+        },
+        {
+          "peer_id": "P3",
+          "task_id": "call_support",
+          "instance_id": "call_fire_2",
+          "units": 1
+        }
+      ],
+      "peers": [
+        "P1",
+        "P2",
+        "P3",
+        "P4"
+      ],
+      "expected": {
+        "P1": {
+          "hold_lane": 3
+        },
+        "P2": {
+          "breach_obstacle": 2
+        },
+        "P3": {
+          "call_support": 2
+        },
+        "P4": {}
+      }
+    },
+    {
+      "name": "zero_units_and_unknown_peer",
+      "events": [
+        {
+          "peer_id": "P1",
+          "task_id": "treat_casualty",
+          "instance_id": "revive_1",
+          "units": 0
+        },
+        {
+          "peer_id": "P9",
+          "task_id": "resupply",
+          "instance_id": "ammo_1"
+        }
+      ],
+      "peers": [],
+      "expected": {
+        "P1": {},
+        "P9": {
+          "resupply": 1
+        }
+      }
+    }
+  ],
+  "citation_cases": [
+    {
+      "name": "no_citations",
+      "team_events": {
+        "outcome": "failed",
+        "player_count": 1
+      },
+      "credits": null,
+      "expected": []
+    },
+    {
+      "name": "coop_all_living",
+      "team_events": {
+        "outcome": "extracted",
+        "player_count": 4,
+        "all_living_extracted": true,
+        "left_behind_ids": [],
+        "wire_cuts": 2,
+        "waves_total": 3,
+        "waves_repelled": 3,
+        "lane_breaches": 0,
+        "registered_call": true,
+        "revives": 1
+      },
+      "credits": null,
+      "expected": [
+        "no_one_left_behind",
+        "wire_and_wire",
+        "held_the_line",
+        "registered_call",
+        "brought_them_in"
+      ]
+    },
+    {
+      "name": "solo_not_no_one_left_behind",
+      "team_events": {
+        "outcome": "completed",
+        "player_count": 1,
+        "all_living_extracted": true,
+        "wire_cuts": 1,
+        "waves_total": 2,
+        "waves_repelled": 2,
+        "lane_breaches": 1
+      },
+      "credits": null,
+      "expected": []
+    },
+    {
+      "name": "left_behind_blocks_citation",
+      "team_events": {
+        "outcome": "extracted",
+        "player_count": 3,
+        "all_living_extracted": false,
+        "left_behind_ids": [
+          "P2"
+        ],
+        "wire_cuts": 0,
+        "waves_total": 1,
+        "waves_repelled": 1
+      },
+      "credits": {
+        "P1": {
+          "breach_obstacle": 2
+        }
+      },
+      "expected": [
+        "wire_and_wire",
+        "held_the_line"
+      ]
+    }
+  ],
+  "field_store_cases": [
+    {
+      "name": "assembly_wire_cutters_british",
+      "store": {
+        "id": "assembly_store",
+        "label": "Assembly Store",
+        "anchor_id": "rear_staging_store",
+        "side_selector": "own",
+        "items": [
+          {
+            "item_id": "wire_cutters",
+            "uses": 1,
+            "use_seconds": 9.0,
+            "task_id": "breach_obstacle"
+          },
+          {
+            "item_id": "demolition_satchel",
+            "uses": 1,
+            "use_seconds": 8.0,
+            "task_id": "breach_obstacle"
+          },
+          {
+            "item_id": "smoke_bomb",
+            "uses": 1,
+            "use_seconds": 3.0,
+            "task_id": "scout_route"
+          }
+        ]
+      },
+      "item_id": "wire_cutters",
+      "player_side": "british_commonwealth",
+      "manifest": "ww1",
+      "expected": {
+        "ok": true,
+        "reason": "",
+        "item_id": "wire_cutters",
+        "label": "Wire Cutters",
+        "use_seconds": 9.0,
+        "uses": 1,
+        "task_id": "breach_obstacle",
+        "source": "field_store",
+        "capabilities": {
+          "breach": 2
+        }
+      }
+    },
+    {
+      "name": "assembly_charge_german",
+      "store": {
+        "id": "assembly_store",
+        "label": "Assembly Store",
+        "anchor_id": "rear_staging_store",
+        "side_selector": "own",
+        "items": [
+          {
+            "item_id": "wire_cutters",
+            "uses": 1,
+            "use_seconds": 9.0,
+            "task_id": "breach_obstacle"
+          },
+          {
+            "item_id": "demolition_satchel",
+            "uses": 1,
+            "use_seconds": 8.0,
+            "task_id": "breach_obstacle"
+          },
+          {
+            "item_id": "smoke_bomb",
+            "uses": 1,
+            "use_seconds": 3.0,
+            "task_id": "scout_route"
+          }
+        ]
+      },
+      "item_id": "demolition_satchel",
+      "player_side": "german_empire",
+      "manifest": "ww1",
+      "expected": {
+        "ok": true,
+        "reason": "",
+        "item_id": "demolition_satchel",
+        "label": "Demolition Satchel",
+        "use_seconds": 8.0,
+        "uses": 1,
+        "task_id": "breach_obstacle",
+        "source": "field_store",
+        "capabilities": {
+          "breach": 3,
+          "assault": 1
+        }
+      }
+    },
+    {
+      "name": "strongpoint_phone_german",
+      "store": {
+        "id": "strongpoint_store",
+        "label": "Strongpoint Store",
+        "anchor_id": "strongpoint_store",
+        "side_selector": "enemy",
+        "items": [
+          {
+            "item_id": "field_telephone",
+            "uses": 1,
+            "use_seconds": 12.0,
+            "task_id": "call_support"
+          },
+          {
+            "item_id": "flare_pistol",
+            "uses": 2,
+            "use_seconds": 6.0,
+            "task_id": "call_support"
+          }
+        ]
+      },
+      "item_id": "field_telephone",
+      "player_side": "german_empire",
+      "manifest": "ww1",
+      "expected": {
+        "ok": true,
+        "reason": "",
+        "item_id": "field_telephone",
+        "label": "Field Telephone",
+        "use_seconds": 12.0,
+        "uses": 1,
+        "task_id": "call_support",
+        "source": "field_store",
+        "capabilities": {
+          "signal": 4
+        }
+      }
+    },
+    {
+      "name": "stand_to_aid_british",
+      "store": {
+        "id": "stand_to_store",
+        "label": "Stand-to Store",
+        "anchor_id": "rear_staging_store",
+        "side_selector": "own",
+        "items": [
+          {
+            "item_id": "first_aid_satchel",
+            "uses": 1,
+            "use_seconds": 18.0,
+            "task_id": "treat_casualty"
+          },
+          {
+            "item_id": "wire_cutters",
+            "uses": 1,
+            "use_seconds": 9.0,
+            "task_id": "breach_obstacle"
+          },
+          {
+            "item_id": "flare_pistol",
+            "uses": 2,
+            "use_seconds": 6.0,
+            "task_id": "call_support"
+          }
+        ]
+      },
+      "item_id": "first_aid_satchel",
+      "player_side": "british_commonwealth",
+      "manifest": "ww1",
+      "expected": {
+        "ok": true,
+        "reason": "",
+        "item_id": "first_aid_satchel",
+        "label": "First Aid Satchel",
+        "use_seconds": 18.0,
+        "uses": 1,
+        "task_id": "treat_casualty",
+        "source": "field_store",
+        "capabilities": {
+          "aid": 4
+        }
+      }
+    },
+    {
+      "name": "stand_to_flares_german",
+      "store": {
+        "id": "stand_to_store",
+        "label": "Stand-to Store",
+        "anchor_id": "rear_staging_store",
+        "side_selector": "own",
+        "items": [
+          {
+            "item_id": "first_aid_satchel",
+            "uses": 1,
+            "use_seconds": 18.0,
+            "task_id": "treat_casualty"
+          },
+          {
+            "item_id": "wire_cutters",
+            "uses": 1,
+            "use_seconds": 9.0,
+            "task_id": "breach_obstacle"
+          },
+          {
+            "item_id": "flare_pistol",
+            "uses": 2,
+            "use_seconds": 6.0,
+            "task_id": "call_support"
+          }
+        ]
+      },
+      "item_id": "flare_pistol",
+      "player_side": "german_empire",
+      "manifest": "ww1",
+      "expected": {
+        "ok": true,
+        "reason": "",
+        "item_id": "flare_pistol",
+        "label": "Signal Flares",
+        "use_seconds": 6.0,
+        "uses": 2,
+        "task_id": "call_support",
+        "source": "field_store",
+        "capabilities": {
+          "signal": 2
+        }
+      }
+    },
+    {
+      "name": "missing_item",
+      "store": {
+        "id": "assembly_store",
+        "label": "Assembly Store",
+        "anchor_id": "rear_staging_store",
+        "side_selector": "own",
+        "items": [
+          {
+            "item_id": "wire_cutters",
+            "uses": 1,
+            "use_seconds": 9.0,
+            "task_id": "breach_obstacle"
+          },
+          {
+            "item_id": "demolition_satchel",
+            "uses": 1,
+            "use_seconds": 8.0,
+            "task_id": "breach_obstacle"
+          },
+          {
+            "item_id": "smoke_bomb",
+            "uses": 1,
+            "use_seconds": 3.0,
+            "task_id": "scout_route"
+          }
+        ]
+      },
+      "item_id": "bandolier",
+      "player_side": "british_commonwealth",
+      "manifest": "ww1",
+      "expected": {
+        "ok": false,
+        "reason": "not_in_store",
+        "item_id": "bandolier"
+      }
+    },
+    {
+      "name": "wrong_side_item",
+      "store": {
+        "id": "assembly_store",
+        "label": "Assembly Store",
+        "anchor_id": "rear_staging_store",
+        "side_selector": "own",
+        "items": [
+          {
+            "item_id": "wire_cutters",
+            "uses": 1,
+            "use_seconds": 9.0,
+            "task_id": "breach_obstacle"
+          },
+          {
+            "item_id": "demolition_satchel",
+            "uses": 1,
+            "use_seconds": 8.0,
+            "task_id": "breach_obstacle"
+          },
+          {
+            "item_id": "smoke_bomb",
+            "uses": 1,
+            "use_seconds": 3.0,
+            "task_id": "scout_route"
+          }
+        ]
+      },
+      "item_id": "smle_no1_mk3",
+      "player_side": "german_empire",
+      "manifest": "ww1",
+      "expected": {
+        "ok": false,
+        "reason": "wrong_side",
+        "item_id": "smle_no1_mk3"
+      }
+    }
+  ]
+}

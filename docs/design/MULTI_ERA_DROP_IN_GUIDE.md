@@ -19,11 +19,9 @@ Synthetic eras for tests live only under `game/tests/fixtures/`.
    mapping, default mission, preload manifest), `save` metadata.
 2. **Era Pack Data:** add catalogs under `game/data/eras/<era_id>/`
    (`eras.json`, `weapons.json`, `enemies.json`, `maps.json`, `missions.json`,
-   `identity.json`, era-specific sector/mission rules data, and per the signed
-   Mercenary & Section Work design `kit_<era>.json` — universal patterns are
-   resolved by the era kit manifest; see `MERCENARY_AND_SECTION_WORK.md` §2/§7
-   and `PLAYTEST_ROADMAP.md`) and validate them with strict Python/GDScript
-   validators in the same PR.
+   `identity.json`, era-specific sector/mission rules data) and validate them
+   with strict Python/GDScript validators in the same PR. The era also needs
+   its kit manifest (see step 8).
 3. **Assets & Provenance:** put era art/audio/terrain under
    `game/assets/eras/<era_id>/...` with `manifest.json`, `PROVENANCE.md` and
    license files (CC0/PD default; CC-BY written approval; no BBC/Sonniss/
@@ -48,6 +46,38 @@ Synthetic eras for tests live only under `game/tests/fixtures/`.
    resolution test if shared code changed, GDScript tests for theme/runtime/
    contract descriptors, and a runtime/mission smoke. Use the synthetic
    fixture below.
+8. **Kit Manifest (Mercenary & Section Work):** universal capabilities/mod
+   families/patterns/crew-task templates live once in
+   `game/data/kit_patterns.json` (`janus-kit-patterns-v1`); each era supplies
+   one `kit_<era>.json` (`janus-era-kit-v1`):
+   1. Add the manifest path to the era profile as `content.catalogs.kit`
+      (plus shared `kit_patterns` path if not using the loader default) and
+      include both in `runtime.preload.content`; loading plans also expose
+      `kit_manifest` / `kit_patterns`.
+   2. Ship `kit_<era>.json` with `supported_patterns` (subset of universal
+      patterns + only explicit era extensions), all pattern bindings for every
+      side × `issue`/`veteran`/`signature` (3–7 items per kit; issue baseline,
+      one +1 upgrade per tier step), `items` with `era_id` / `sides` /
+      0–6 capability ratings / optional `firearm`, all 6 `mod_bindings`, 8–9
+      `crew_tasks` with valid `generic_source` and `generic_seconds >
+      fast_seconds` (revive/`treat_casualty` optional, never required),
+      `trait_domains`, per-side `visual_identity`, `balance_policy` (0.20
+      total / +1 domain), and `black_powder` (`none` / `siege_only` / `issue`).
+   3. Validate every pattern core contract, tier caps/monotonicity, 3–7
+      unique era/side-legal items (zero cross-era/wrong-side), no player
+      firearms when `black_powder != "issue"`, every shared trait/mod family
+      hooks at least one era `trait_domains` entry, every required crew task
+      has a slower generic fallback, and add a synthetic second-era kit
+      manifest test in Python + GDScript (no WW1 labels/items in shared rules).
+   4. Shared UI/runtime reads era labels/tokens/glyphs from the manifest
+      (`EraRegistry.kit_manifest_path()` / `kit_patterns_path()`), never
+      hardcodes WW1 pattern/tier/task labels; resolution/coverage/revive/
+      scaling/field-store logic lives in shared `core/kit_patterns.py` +
+      `core/section_work.py` with GDScript parity mirrors.
+   5. A manifest alone is data-only. A real era still needs runtime scene(s),
+      authored/CC0-PD assets, audio, provenance, validated theme/copy/save
+      metadata and Gate sign-off before promotion out of fixtures; never
+      register a synthetic/fake production era in `game/data`.
 
 ## Profile Template (schema `janus-era-profile-v1`)
 
@@ -88,7 +118,9 @@ Synthetic eras for tests live only under `game/tests/fixtures/`.
           "maps": "res://game/data/eras/<era_id>/maps.json",
           "missions": "res://game/data/eras/<era_id>/missions.json",
           "roles": "res://game/data/eras/<era_id>/roles.json",
-          "identity": "res://game/data/eras/<era_id>/identity.json"
+          "identity": "res://game/data/eras/<era_id>/identity.json",
+          "kit": "res://game/data/eras/<era_id>/kit_<era_id>.json",
+          "kit_patterns": "res://game/data/kit_patterns.json"
         },
         "asset_roots": {
           "characters": "res://game/assets/eras/<era_id>/characters/",
@@ -136,12 +168,17 @@ Synthetic eras for tests live only under `game/tests/fixtures/`.
 `game/tests/fixtures/multi_era/synthetic_era_profiles.json` defines
 `test_1918_front` (theme `test_era_cartographic`, map renderer
 `cartographic_grid`, sides `north_compact`/`south_league`, runtime kinds
-`urban_field`/`trench`, copy "Test Era 1918", save schema 4). It is test data
-only and is resolved by `game/tests/unit/content/test_era_profiles.py`,
-`tests/unit/era_profiles_test.gd` and
-`tests/unit/era_theme_tokens_test.gd` to prove shared helpers have no WW1
-hardcodes. Copy it as a starting point for new negative/resolution tests; never
-register synthetic eras in production `game/data/era_profiles.json`.
+`urban_field`/`trench`, copy "Test Era 1918", save schema 4) and
+`game/tests/fixtures/multi_era/synthetic_kit_test_1918.json` supplies its
+synthetic kit manifest (distinct labels/items/5-pattern subset/pattern
+fallback/siege-only black powder + unbound siege prop). Both are test data
+only and are resolved by `game/tests/unit/content/test_era_profiles.py`,
+`tests/unit/era_profiles_test.gd`, `tests/unit/era_theme_tokens_test.gd` and
+the kit/Section Work parity tests (`kit_section_parity_test.gd`,
+`kit_section_rules_test.gd`, `test_kit_patterns.py`,
+`test_kit_section_parity_fixtures.py`) to prove shared helpers have no WW1
+hardcodes. Copy them as a starting point for new negative/resolution tests;
+never register synthetic eras in production `game/data/era_profiles.json`.
 
 ## Validation Commands
 

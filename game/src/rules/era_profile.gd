@@ -23,7 +23,8 @@ const REQUIRED_GLYPH_TOKENS: Array[String] = [
 const REQUIRED_COPY_TEXT_KEYS: Array[String] = [
 	"era_label", "title", "tagline", "date_label", "place_label", "setting", "loading_title",
 ]
-const REQUIRED_CATALOG_KEYS: Array[String] = ["weapons", "enemies", "maps", "missions", "roles", "identity"]
+const REQUIRED_CATALOG_KEYS: Array[String] = ["weapons", "enemies", "maps", "missions", "roles", "identity", "kit"]
+const DEFAULT_KIT_PATTERNS_PATH := "res://game/data/kit_patterns.json"
 const REQUIRED_ASSET_ROOTS: Array[String] = ["characters", "weapons", "audio"]
 const REQUIRED_AUDIO_KEYS: Array[String] = [
 	"manifest", "schema", "runtime_module", "bus_profile", "ambience_bed", "ui_profile",
@@ -389,6 +390,17 @@ func catalog_path(key: String) -> String:
 	if not catalogs.has(key):
 		return ""
 	return str(catalogs[key])
+
+
+func kit_manifest_path() -> String:
+	return catalog_path("kit")
+
+
+func kit_patterns_path() -> String:
+	var catalogs := _dict(_dict(data.get("content", {})).get("catalogs", {}))
+	if not catalogs.has("kit_patterns"):
+		return DEFAULT_KIT_PATTERNS_PATH
+	return str(catalogs["kit_patterns"])
 
 
 func asset_root(key: String) -> String:

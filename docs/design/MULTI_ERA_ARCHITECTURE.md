@@ -13,7 +13,8 @@ Machine-readable validation lives in `docs/design/ww1_standards.json`
 Implementation status is tracked truthfully in
 [`docs/context/CURRENT_STATE.md`](../context/CURRENT_STATE.md).
 
-**Signed redesign update (2026-12-28, design only):** the playtest-stage
+**Signed redesign update (2026-12-28, Phase 1B pure kit/Section Work rules
+implemented; Phase 1A/UI/runtime/co-op pending):** the playtest-stage
 Mercenary & Section Work redesign
 ([`MERCENARY_AND_SECTION_WORK.md`](MERCENARY_AND_SECTION_WORK.md), sequenced
 in [`PLAYTEST_ROADMAP.md`](PLAYTEST_ROADMAP.md)) replaces the v4 company
@@ -27,27 +28,45 @@ Honour/intake/notice/legacy/settings/onboarding live in `company`, era-scoped
 completions/discovery/unlocks/onboarding flags live in `eras.<era_id>`, and
 adding eras never wipes the company. Shared shell becomes 3 tabs
 (`DEPLOY`/`SECTION`/`LAN`) with soft kit-derived labels and era-supplied
-labels/tokens. Current v3 code and the legacy migration notes below remain
-historical until Phase 1 lands.
+labels/tokens. **Landing status:** Phase 1B adds the shared kit-pattern
+catalog `game/data/kit_patterns.json` (`janus-kit-patterns-v1`), WW1 manifest
+`game/data/ww1/kit_ww1.json` (`janus-era-kit-v1`, 8 patterns × 2 sides × 3
+bounded tiers, 6 mod bindings, 8 crew tasks, `black_powder: "issue"`), pure
+Python `core/kit_patterns.py` + `core/section_work.py` (resolution, 75–125
+clamp, coverage/soft labels, revive/relief/credits/field stores, 1–7 scaling),
+strict content validation, GDScript neutral fallback and loading-plan fields,
+and Python/GDScript parity mirrors/golden fixtures replayed with WW1 and a
+synthetic `test_1918_front` kit manifest. `roles_ww1.json` role/class blocks
+and current runtime/UI/save-v3/code paths remain transitional until Phase 2/3;
+Phase 1A company/save v4 is a parallel stream not yet merged here.
 
 **Seeded now (code + tests):**
 
 - `game/data/era_profiles.json` - versioned era profile registry containing
   the active `ww1` profile (theme tokens, copy tokens, factions/sides, map
   metadata, runtime routing, preload manifest, audio manifest, save metadata,
-  content/asset roots).
+  content/asset roots, `content.catalogs.kit` + `kit_patterns`).
 - Python `game/src/content/era_profiles.py` - schema validator, `EraRegistry`,
   path resolver, mission/contract descriptor normalization, loading-plan
-  builder.
+  builder (includes `kit_manifest`/`kit_patterns`).
 - GDScript `game/src/rules/era_profile.gd` (`EraProfile`),
   `game/src/rules/era_registry.gd` (`EraRegistry`) and
   `game/src/ui/era_theme_tokens.gd` (`EraThemeTokens`) - runtime validation,
-  theme/copy/faction/runtime resolution with neutral fallback.
-- Synthetic second-era fixture
-  `game/tests/fixtures/multi_era/synthetic_era_profiles.json` (test data only)
-  plus Python and GDScript tests that resolve a non-WW1 era
-  (`test_1918_front`, different palette/fonts/glyphs/copy/factions/map
-  renderer/runtime scenes/save schema) with zero WW1 hardcodes.
+  theme/copy/faction/runtime resolution with neutral fallback and kit path
+  accessors.
+- Kit/Section Work pure rules + parity (Phase 1B): `game/data/kit_patterns.json`,
+  `game/data/ww1/kit_ww1.json`, `game/src/core/kit_patterns.py`,
+  `core/section_work.py`, `game/src/rules/kit_rules.gd`,
+  `section_work_rules.gd`, `game/tests/parity/era_kit_cases.json`,
+  `section_work_cases.json`, `tools/build_kit_parity_fixtures.py`, strict
+  loaders/validators and additive mission/sector scaling/crew-task/lane/
+  field-store/withdraw/deed/contract data. Not wired into UI/runtime/ENet yet.
+- Synthetic second-era fixtures
+  `game/tests/fixtures/multi_era/synthetic_era_profiles.json` and
+  `synthetic_kit_test_1918.json` (test data only) plus Python and GDScript
+  tests that resolve a non-WW1 era (`test_1918_front`, different palette/
+  fonts/glyphs/copy/factions/map renderer/runtime scenes/save schema/kit
+  labels/items/patterns/black-powder policy) with zero WW1 hardcodes.
 
 **Mission-flow integration update (branch `ww1/mission-flow`, 2026-12-28):**
 the shared mission flow/loading/result/side/copy/theme seams now consume the
@@ -388,7 +407,9 @@ Mapping of current files:
 | `game/data/ww1/roles_ww1.json` | `game/data/eras/ww1/roles.json` | Role/class/kit mapping is era data. |
 | `game/data/ww1/identity_ww1.json` | `game/data/eras/ww1/identity.json` | Origins/palettes/helmets/models are era data. |
 | `game/data/ww1/missions_ww1.json` | `game/data/eras/ww1/missions_rules.json` | Pure rules definitions. |
-| `game/data/ww1/sector_ancre_juniper.json` | `game/data/eras/ww1/sector_ancre_juniper.json` | Era sector rules data. |
+| `game/data/ww1/sector_ancre_juniper.json` | `game/data/eras/ww1/sector_ancre_juniper.json` | Era sector rules data (incl. lanes/work anchors). |
+| `game/data/kit_patterns.json` | `game/data/kit_patterns.json` | Shared universal kit patterns/capabilities/mod families/crew-task templates (`janus-kit-patterns-v1`). |
+| `game/data/ww1/kit_ww1.json` | `game/data/eras/ww1/kit_ww1.json` | Era kit manifest (`janus-era-kit-v1`; 8 WW1 patterns × sides × 3 bounded tiers, items, mod bindings, crew tasks, visual identity). |
 | `game/data/legacy_ww2_*.json` | none (delete with legacy mission scene) | Not an era profile/pack; git history preserves legacy. |
 | `game/assets/ww1/*` | `game/assets/eras/ww1/*` (later mechanical move) | Profile asset roots switch in same PR. |
 
@@ -453,7 +474,8 @@ credits; current 6 internal tabs remain until Phase 2 lands):
 | `MissionResult` | Normalized deployment result schema | Host runtime -> shared Results/rewards/journal | `MissionFlowRules` normalizes runtime results and emits `janus-mission-result-v1` (objectives/casualties/rewards/stats/meta) then applies to `GameState` progression/permadeath/journal/save and Results handoff; runtime-specific native result is adapted in `MissionFlowRules`; further runtime consumers/UI token migration pending |
 | `LoadingPlanBuilder` | Build ordered preload units/title/scene from profile+mission+contract | Python/GDScript registry `build_loading_plan`; `rules/loading_rules.gd`/`loading.gd` consume it | Yes: registry loading plan + profile preload manifest drive `LoadingRules`/`LoadingScreen` progress/stages/plan/handoff (solo `mission_flow` vs profile legacy fallback for active LAN) |
 | `ContentPathResolver` | Map profile catalogs/asset roots/res paths to safe local paths | Python `resolve_game_path`; GDScript `EraRegistry.resolve_game_path`/getters | Yes helpers; `ContentService` still uses flat constants |
-| Company save v4 | Global `janus-company-v1` company + per-era buckets; hard reset below v4, **no v3→v4 migration** | `platform_services/save.py`, `app/save_service.gd` | Pending (signed design documented; v3 only in code) |
+| Kit manifest / Section Work rules | Era/side recipe resolution, capability clamp, coverage/soft labels, 1–7 scaling, crew tasks/generic fallbacks, revive/relief/credits/field stores | `core/kit_patterns.py`, `core/section_work.py`; GDScript `rules/kit_rules.gd`, `section_work_rules.gd`; `era_profiles.json` `content.catalogs.kit` | Pure rules/catalogs/validators/parity implemented (Phase 1B); runtime/UI/ENet wiring pending Phases 2–4; `roles_ww1.json` blocks transitional |
+| Company save v4 | Global `janus-company-v1` company + per-era buckets; hard reset below v4, **no v3→v4 migration** | `platform_services/save.py`, `app/save_service.gd` | Pending (signed design documented; v3 only in code; Phase 1A parallel stream) |
 
 **Ownership rules:** era profiles are read-only local content selected by the
 local player's `active_era_id`/contract era; contract generation/acceptance
@@ -467,9 +489,11 @@ resolution must be deterministic from profile + contract/mission data.
 **Do:**
 
 - Add new eras as data/asset packs: a profile entry in `era_profiles.json`,
-  catalogs/identity/roles/missions/sector data, manifest/provenance assets,
-  audio manifest, runtime scene(s) and tests; no core/shared UI edits needed
-  for content-only eras.
+  catalogs/identity/missions/sector data, a `kit_<era>.json` manifest
+  (`content.catalogs.kit` + preload, shared `kit_patterns.json`), validated
+  per-side × 3-tier bindings/items/mod bindings/crew tasks/visual identity/
+  `black_powder` policy, manifest/provenance assets, audio manifest, runtime
+  scene(s) and tests; no core/shared UI edits needed for content-only eras.
 - Route shared components through `EraRegistry`/`EraProfile`/`EraThemeTokens`
   /resolved descriptors instead of reading `era_id` strings or fixed paths.
 - Test any shared/era-agnostic component with the synthetic era fixture

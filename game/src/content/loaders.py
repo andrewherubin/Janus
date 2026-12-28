@@ -56,6 +56,50 @@ FIELD_KINDS = {"field_olive", "field_dry", "field_green"}
 SITE_BOUNDS_MARGIN = 6.0
 MAP_FEATURE_MARGIN = 2.0
 WEAPON_FIRE_MODES = {"single", "burst", "auto"}
+KIT_PATTERNS_SCHEMA = "janus-kit-patterns-v1"
+KIT_CAPABILITY_IDS = (
+    "assault",
+    "overwatch",
+    "precision",
+    "breach",
+    "recon",
+    "signal",
+    "aid",
+    "melee",
+    "reach",
+    "shield",
+    "formation",
+    "armor",
+    "stealth",
+    "supply",
+)
+KIT_MOD_FAMILY_IDS = ("sight", "grip", "load", "care", "field", "signal")
+KIT_PATTERN_IDS = (
+    "line",
+    "marksman",
+    "heavy",
+    "skirmisher",
+    "sapper",
+    "signaller",
+    "medic",
+    "shield_anchor",
+    "reach",
+    "duelist",
+)
+KIT_CREW_TASK_IDS = (
+    "hold_lane",
+    "assault_point",
+    "pick_target",
+    "breach_obstacle",
+    "scout_route",
+    "call_support",
+    "treat_casualty",
+    "break_formation",
+    "resupply",
+)
+KIT_TIERS = ("issue", "veteran", "signature")
+KIT_GENERIC_SOURCES = ("baseline", "field_store", "prop", "aid_post")
+KIT_BLACK_POWDER_POLICIES = ("none", "siege_only", "issue")
 ENEMY_AI_ROLES = {"infantry", "leader", "gunner"}
 ENEMY_SQUAD_ROLES = {"leader", "assault", "support"}
 SUPPORTED_OBJECTIVE_KINDS = {
@@ -1273,6 +1317,165 @@ def _validate_mission_order_fields(
             if template[raw_index] == "extract":
                 raise ValidationFailedError(f"{label} optional objective cannot be extract")
             seen.add(raw_index)
+
+
+def validate_kit_patterns(data: Any) -> None:
+    if not isinstance(data, dict) or not data:
+        raise ValidationFailedError("kit_patterns.json must be a non-empty object")
+    allowed = {
+        "schema",
+        "capability_count",
+        "mod_family_count",
+        "pattern_count",
+        "crew_task_template_count",
+        "kit_tiers",
+        "tier_caps",
+        "capability_rating_range",
+        "modifier_scale",
+        "modifier_factor_clamp",
+        "min_kit_items",
+        "max_kit_items",
+        "max_mods_per_kit",
+        "max_traits",
+        "black_powder_policies",
+        "generic_sources",
+        "capabilities",
+        "mod_families",
+        "patterns",
+        "crew_task_templates",
+    }
+    extra = sorted(set(data.keys()) - allowed)
+    if extra:
+        raise ValidationFailedError(f"kit_patterns.json has unknown field(s): {extra}")
+    missing = [key for key in allowed if key not in data]
+    if missing:
+        raise ValidationFailedError(f"kit_patterns.json missing field(s): {missing}")
+    if data.get("schema") != KIT_PATTERNS_SCHEMA:
+        raise ValidationFailedError(f"kit_patterns schema must be {KIT_PATTERNS_SCHEMA!r}")
+    for key, expected in (
+        ("capability_count", len(KIT_CAPABILITY_IDS)),
+        ("mod_family_count", len(KIT_MOD_FAMILY_IDS)),
+        ("pattern_count", len(KIT_PATTERN_IDS)),
+        ("crew_task_template_count", len(KIT_CREW_TASK_IDS)),
+        ("modifier_scale", 100),
+        ("min_kit_items", 3),
+        ("max_kit_items", 7),
+        ("max_mods_per_kit", 2),
+        ("max_traits", 3),
+    ):
+        value = data.get(key)
+        if isinstance(value, bool) or not isinstance(value, int) or value != expected:
+            raise ValidationFailedError(f"kit_patterns {key} must be {expected}")
+    if data.get("kit_tiers") != list(KIT_TIERS):
+        raise ValidationFailedError("kit_patterns kit_tiers mismatch")
+    if data.get("black_powder_policies") != list(KIT_BLACK_POWDER_POLICIES):
+        raise ValidationFailedError("kit_patterns black_powder_policies mismatch")
+    if data.get("generic_sources") != list(KIT_GENERIC_SOURCES):
+        raise ValidationFailedError("kit_patterns generic_sources mismatch")
+    if data.get("capability_rating_range") != [0, 6]:
+        raise ValidationFailedError("kit_patterns capability_rating_range must be [0, 6]")
+    if data.get("modifier_factor_clamp") != [75, 125]:
+        raise ValidationFailedError("kit_patterns modifier_factor_clamp must be [75, 125]")
+    tier_caps = data.get("tier_caps")
+    if not isinstance(tier_caps, dict) or set(tier_caps) != {
+        "max_tier_total_gain",
+        "max_tier_domain_gain",
+    }:
+        raise ValidationFailedError("kit_patterns tier_caps shape invalid")
+    if tier_caps.get("max_tier_total_gain") != 0.2 or tier_caps.get("max_tier_domain_gain") != 1:
+        raise ValidationFailedError("kit_patterns tier_caps must be 0.20 total and 1 domain")
+    capabilities = data.get("capabilities")
+    if not isinstance(capabilities, list) or len(capabilities) != len(KIT_CAPABILITY_IDS):
+        raise ValidationFailedError("kit_patterns capabilities must list 14 entries")
+    seen_caps: List[str] = []
+    for index, raw in enumerate(capabilities):
+        if not isinstance(raw, dict) or set(raw.keys()) != {"id", "label", "kind"}:
+            raise ValidationFailedError(f"kit_patterns capability[{index}] shape invalid")
+        for field in ("id", "label", "kind"):
+            if not isinstance(raw.get(field), str) or not raw[field].strip():
+                raise ValidationFailedError(f"kit_patterns capability[{index}] {field} invalid")
+        if raw["id"] in seen_caps:
+            raise ValidationFailedError(f"kit_patterns duplicate capability {raw['id']!r}")
+        seen_caps.append(raw["id"])
+    if set(seen_caps) != set(KIT_CAPABILITY_IDS):
+        raise ValidationFailedError("kit_patterns capabilities mismatch canonical ids")
+    families = data.get("mod_families")
+    if not isinstance(families, dict) or set(families) != set(KIT_MOD_FAMILY_IDS):
+        raise ValidationFailedError("kit_patterns mod_families must define 6 families")
+    for family_id, raw in families.items():
+        if not isinstance(raw, dict) or set(raw.keys()) != {"id", "label", "modifiers", "summary"}:
+            raise ValidationFailedError(f"kit_patterns mod family {family_id} shape invalid")
+        if raw.get("id") != family_id:
+            raise ValidationFailedError(f"kit_patterns mod family {family_id} id mismatch")
+        for field in ("label", "summary"):
+            if not isinstance(raw.get(field), str) or not raw[field].strip():
+                raise ValidationFailedError(f"kit_patterns mod family {family_id} {field} invalid")
+        modifiers = raw.get("modifiers")
+        if not isinstance(modifiers, dict) or not modifiers:
+            raise ValidationFailedError(f"kit_patterns mod family {family_id} modifiers invalid")
+        for cap, percent in modifiers.items():
+            if cap not in KIT_CAPABILITY_IDS or isinstance(percent, bool) or not isinstance(percent, int) or percent <= 0:
+                raise ValidationFailedError(f"kit_patterns mod family {family_id} modifier invalid")
+    patterns = data.get("patterns")
+    if not isinstance(patterns, dict) or set(patterns) != set(KIT_PATTERN_IDS):
+        raise ValidationFailedError("kit_patterns patterns must define 10 patterns")
+    affinity = set(KIT_CAPABILITY_IDS) | set(KIT_MOD_FAMILY_IDS)
+    for pattern_id, raw in patterns.items():
+        required = {"id", "label", "summary", "core_caps", "core_any", "default_mods"}
+        if not isinstance(raw, dict) or set(raw.keys()) != required:
+            raise ValidationFailedError(f"kit_patterns pattern {pattern_id} shape invalid")
+        if raw.get("id") != pattern_id:
+            raise ValidationFailedError(f"kit_patterns pattern {pattern_id} id mismatch")
+        for field in ("label", "summary"):
+            if not isinstance(raw.get(field), str) or not raw[field].strip():
+                raise ValidationFailedError(f"kit_patterns pattern {pattern_id} {field} invalid")
+        core_caps = raw.get("core_caps")
+        if not isinstance(core_caps, dict) or not core_caps:
+            raise ValidationFailedError(f"kit_patterns pattern {pattern_id} core_caps invalid")
+        for cap, minimum in core_caps.items():
+            if cap not in KIT_CAPABILITY_IDS or isinstance(minimum, bool) or not isinstance(minimum, int) or not 1 <= minimum <= 6:
+                raise ValidationFailedError(f"kit_patterns pattern {pattern_id} core_caps invalid")
+        core_any = raw.get("core_any")
+        if not isinstance(core_any, list):
+            raise ValidationFailedError(f"kit_patterns pattern {pattern_id} core_any invalid")
+        for alternative in core_any:
+            if not isinstance(alternative, dict) or not alternative:
+                raise ValidationFailedError(f"kit_patterns pattern {pattern_id} core_any entry invalid")
+            for cap, minimum in alternative.items():
+                if cap not in KIT_CAPABILITY_IDS or isinstance(minimum, bool) or not isinstance(minimum, int) or not 1 <= minimum <= 6:
+                    raise ValidationFailedError(f"kit_patterns pattern {pattern_id} core_any entry invalid")
+        default_mods = raw.get("default_mods")
+        if (
+            not isinstance(default_mods, list)
+            or not default_mods
+            or len(set(default_mods)) != len(default_mods)
+            or any(not isinstance(entry, str) or entry not in affinity for entry in default_mods)
+        ):
+            raise ValidationFailedError(f"kit_patterns pattern {pattern_id} default_mods invalid")
+    templates = data.get("crew_task_templates")
+    if not isinstance(templates, dict) or set(templates) != set(KIT_CREW_TASK_IDS):
+        raise ValidationFailedError("kit_patterns crew_task_templates must define 9 templates")
+    for task_id, raw in templates.items():
+        if not isinstance(raw, dict) or set(raw.keys()) != {"id", "purpose", "default_caps", "fallback_model"}:
+            raise ValidationFailedError(f"kit_patterns crew task template {task_id} shape invalid")
+        if raw.get("id") != task_id or raw.get("fallback_model") != "generic_slower":
+            raise ValidationFailedError(f"kit_patterns crew task template {task_id} values invalid")
+        if not isinstance(raw.get("purpose"), str) or not raw["purpose"].strip():
+            raise ValidationFailedError(f"kit_patterns crew task template {task_id} purpose invalid")
+        caps = raw.get("default_caps")
+        if (
+            not isinstance(caps, list)
+            or not caps
+            or len(set(caps)) != len(caps)
+            or any(not isinstance(cap, str) or cap not in KIT_CAPABILITY_IDS for cap in caps)
+        ):
+            raise ValidationFailedError(f"kit_patterns crew task template {task_id} default_caps invalid")
+
+
+def load_kit_patterns(data_dir: Optional[Path] = None) -> Dict[str, Any]:
+    data = load_json("kit_patterns.json", data_dir)
+    validate_kit_patterns(data)
+    return data
 
 
 def load_eras(data_dir: Optional[Path] = None) -> Dict[str, Any]:
