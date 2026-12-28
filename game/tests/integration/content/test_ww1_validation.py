@@ -175,7 +175,7 @@ class TestIdentityValidation:
     def test_real_identity_loads(self):
         data = load_ww1_identity()
         validate_ww1_identity(data)
-        assert data["schema"] == "janus-ww1-identity-v1"
+        assert data["schema"] == "janus-identity-v1"
         assert len(data["origins"]) >= 10
         assert len(data["first_names"]) >= 20
         assert len(data["last_names"]) >= 20

@@ -1,0 +1,1264 @@
+{
+  "deed_cases": [
+    {
+      "expected_deeds": [
+        "took_strongpoint",
+        "bombed_dugout",
+        "recovered_orders",
+        "wire_under_fire"
+      ],
+      "mission_bindings": {},
+      "name": "assault_complete_optional",
+      "opts": {
+        "downed": false,
+        "extracted": true,
+        "hard": false,
+        "mission_kind": "assault",
+        "objectives_completed": true,
+        "optional_complete": true,
+        "player_count": 1
+      },
+      "outcome_events": [
+        "wire_under_fire"
+      ]
+    },
+    {
+      "expected_deeds": [
+        "took_strongpoint",
+        "bombed_dugout",
+        "hard_extraction",
+        "wire_under_fire",
+        "brought_home"
+      ],
+      "mission_bindings": {},
+      "name": "assault_hard_downed_solo",
+      "opts": {
+        "downed": true,
+        "extracted": true,
+        "hard": true,
+        "mission_kind": "assault",
+        "objectives_completed": true,
+        "optional_complete": false,
+        "player_count": 1
+      },
+      "outcome_events": [
+        "wire_under_fire",
+        "saved_ally",
+        "no_one_left_behind"
+      ]
+    },
+    {
+      "expected_deeds": [
+        "held_the_line",
+        "reported_lanes",
+        "repelled_the_wave",
+        "stopped_the_patrol"
+      ],
+      "mission_bindings": {},
+      "name": "defense_complete_optional_events",
+      "opts": {
+        "downed": false,
+        "extracted": true,
+        "hard": false,
+        "mission_kind": "defense",
+        "objectives_completed": true,
+        "optional_complete": true,
+        "player_count": 1
+      },
+      "outcome_events": [
+        "repelled_the_wave",
+        "stopped_the_patrol"
+      ]
+    },
+    {
+      "expected_deeds": [
+        "held_the_line",
+        "repelled_the_wave",
+        "flawless_hold",
+        "hard_extraction"
+      ],
+      "mission_bindings": {},
+      "name": "defense_hard_flawless_hold",
+      "opts": {
+        "all_waves_repelled": true,
+        "downed": false,
+        "extracted": true,
+        "hard": true,
+        "mission_kind": "defense",
+        "no_lane_breach": true,
+        "objectives_completed": true,
+        "optional_complete": false,
+        "player_count": 1
+      },
+      "outcome_events": [
+        "repelled_the_wave",
+        "no_breach",
+        "all_waves_repelled"
+      ]
+    },
+    {
+      "expected_deeds": [
+        "no_one_left_behind",
+        "saved_ally"
+      ],
+      "mission_bindings": {},
+      "name": "coop_two_players_ally_deeds",
+      "opts": {
+        "downed": false,
+        "extracted": true,
+        "hard": false,
+        "mission_kind": null,
+        "objectives_completed": true,
+        "optional_complete": false,
+        "player_count": 2
+      },
+      "outcome_events": [
+        "saved_ally",
+        "no_one_left_behind"
+      ]
+    },
+    {
+      "expected_deeds": [
+        "brought_home"
+      ],
+      "mission_bindings": {},
+      "name": "downed_extracted_objectives_incomplete_brought_home",
+      "opts": {
+        "downed": true,
+        "extracted": true,
+        "hard": false,
+        "mission_kind": "assault",
+        "objectives_completed": false,
+        "optional_complete": false,
+        "player_count": 1
+      },
+      "outcome_events": []
+    },
+    {
+      "expected_deeds": [],
+      "mission_bindings": {},
+      "name": "killed_no_deeds",
+      "opts": {
+        "downed": true,
+        "extracted": false,
+        "hard": true,
+        "killed": true,
+        "mission_kind": "assault",
+        "objectives_completed": true,
+        "player_count": 2
+      },
+      "outcome_events": [
+        "wire_under_fire"
+      ]
+    },
+    {
+      "expected_deeds": [],
+      "mission_bindings": {},
+      "name": "withdrawn_no_deeds",
+      "opts": {
+        "downed": false,
+        "extracted": false,
+        "hard": false,
+        "mission_kind": "defense",
+        "objectives_completed": false,
+        "player_count": 1
+      },
+      "outcome_events": [
+        "saved_ally"
+      ]
+    },
+    {
+      "expected_deeds": [
+        "took_strongpoint"
+      ],
+      "mission_bindings": {
+        "trench_raid_won": "took_strongpoint"
+      },
+      "name": "era_binding_custom_event",
+      "opts": {
+        "downed": false,
+        "extracted": true,
+        "hard": false,
+        "mission_kind": null,
+        "objectives_completed": true,
+        "optional_complete": false,
+        "player_count": 1
+      },
+      "outcome_events": [
+        "trench_raid_won"
+      ]
+    },
+    {
+      "expected_deeds": [
+        "took_strongpoint",
+        "bombed_dugout",
+        "recovered_orders",
+        "wire_under_fire"
+      ],
+      "mission_bindings": {},
+      "name": "structured_outcome_mapping",
+      "opts": {},
+      "outcome_events": {
+        "events": [
+          "wire_under_fire"
+        ],
+        "extracted": true,
+        "mission_kind": "assault",
+        "objectives_completed": true,
+        "optional_complete": true
+      }
+    }
+  ],
+  "legend_cases": [
+    {
+      "expected": {
+        "checklist": {
+          "complete": false,
+          "distinct_deeds": 0,
+          "distinct_deeds_complete": false,
+          "distinct_deeds_target": 3,
+          "eligible": false,
+          "extractions": 0,
+          "extractions_complete": false,
+          "extractions_target": 3,
+          "hard_extractions": 0,
+          "next": "3 more extraction(s)",
+          "notable_complete": false,
+          "notable_deeds": 0,
+          "notable_deeds_target": 1,
+          "tier": "NONE"
+        },
+        "eligible": false,
+        "keepsake": "engraved_pocket_watch",
+        "legend_pension": 0,
+        "tier": "NONE",
+        "veteran_pension": 0
+      },
+      "keepsake_seed": 1916,
+      "merc": {
+        "deeds": [],
+        "name": "Test Merc",
+        "nickname": "Dusty",
+        "record": {
+          "contracts": 1,
+          "downed": 0,
+          "extracted": 0,
+          "hard_contracts": 0,
+          "hard_extracted": 0,
+          "last_contract_id": null,
+          "last_era_id": null,
+          "last_mission_id": null,
+          "last_side": null,
+          "optional_objectives": 0
+        },
+        "uuid": "merc-0000000000000001"
+      },
+      "name": "fresh"
+    },
+    {
+      "expected": {
+        "checklist": {
+          "complete": false,
+          "distinct_deeds": 0,
+          "distinct_deeds_complete": false,
+          "distinct_deeds_target": 3,
+          "eligible": false,
+          "extractions": 1,
+          "extractions_complete": false,
+          "extractions_target": 3,
+          "hard_extractions": 0,
+          "next": "2 more extraction(s)",
+          "notable_complete": false,
+          "notable_deeds": 0,
+          "notable_deeds_target": 1,
+          "tier": "VETERAN"
+        },
+        "eligible": false,
+        "keepsake": "brass_trench_lighter",
+        "legend_pension": 0,
+        "tier": "VETERAN",
+        "veteran_pension": 0
+      },
+      "keepsake_seed": 1916,
+      "merc": {
+        "deeds": [],
+        "name": "Test Merc",
+        "nickname": "Dusty",
+        "record": {
+          "contracts": 1,
+          "downed": 0,
+          "extracted": 1,
+          "hard_contracts": 0,
+          "hard_extracted": 0,
+          "last_contract_id": null,
+          "last_era_id": null,
+          "last_mission_id": null,
+          "last_side": null,
+          "optional_objectives": 0
+        },
+        "uuid": "merc-0000000000000002"
+      },
+      "name": "veteran_one_extraction"
+    },
+    {
+      "expected": {
+        "checklist": {
+          "complete": false,
+          "distinct_deeds": 2,
+          "distinct_deeds_complete": false,
+          "distinct_deeds_target": 3,
+          "eligible": false,
+          "extractions": 2,
+          "extractions_complete": false,
+          "extractions_target": 3,
+          "hard_extractions": 1,
+          "next": "1 more extraction(s)",
+          "notable_complete": false,
+          "notable_deeds": 0,
+          "notable_deeds_target": 1,
+          "tier": "REMARKABLE"
+        },
+        "eligible": false,
+        "keepsake": "brass_trench_lighter",
+        "legend_pension": 0,
+        "tier": "REMARKABLE",
+        "veteran_pension": 20
+      },
+      "keepsake_seed": 1977,
+      "merc": {
+        "deeds": [
+          {
+            "contract_id": "c1",
+            "deed_id": "took_strongpoint",
+            "era_id": "ww1",
+            "hard": false,
+            "mission_id": "m1",
+            "side": "british_commonwealth"
+          },
+          {
+            "contract_id": "c1",
+            "deed_id": "held_the_line",
+            "era_id": "ww1",
+            "hard": false,
+            "mission_id": "m1",
+            "side": "british_commonwealth"
+          }
+        ],
+        "name": "Test Merc",
+        "nickname": "Dusty",
+        "record": {
+          "contracts": 2,
+          "downed": 0,
+          "extracted": 2,
+          "hard_contracts": 1,
+          "hard_extracted": 1,
+          "last_contract_id": null,
+          "last_era_id": null,
+          "last_mission_id": null,
+          "last_side": null,
+          "optional_objectives": 0
+        },
+        "uuid": "merc-0000000000000003"
+      },
+      "name": "remarkable_two_extractions_two_deeds"
+    },
+    {
+      "expected": {
+        "checklist": {
+          "complete": true,
+          "distinct_deeds": 3,
+          "distinct_deeds_complete": true,
+          "distinct_deeds_target": 3,
+          "eligible": true,
+          "extractions": 3,
+          "extractions_complete": true,
+          "extractions_target": 3,
+          "hard_extractions": 2,
+          "next": "",
+          "notable_complete": true,
+          "notable_deeds": 1,
+          "notable_deeds_target": 1,
+          "tier": "LEGEND-ELECT"
+        },
+        "eligible": true,
+        "keepsake": "regimental_cufflinks",
+        "legend_pension": 120,
+        "tier": "LEGEND-ELECT",
+        "veteran_pension": 40
+      },
+      "keepsake_seed": 1916,
+      "merc": {
+        "deeds": [
+          {
+            "contract_id": "c1",
+            "deed_id": "took_strongpoint",
+            "era_id": "ww1",
+            "hard": false,
+            "mission_id": "m1",
+            "side": "british_commonwealth"
+          },
+          {
+            "contract_id": "c1",
+            "deed_id": "hard_extraction",
+            "era_id": "ww1",
+            "hard": false,
+            "mission_id": "m1",
+            "side": "british_commonwealth"
+          },
+          {
+            "contract_id": "c1",
+            "deed_id": "held_the_line",
+            "era_id": "ww1",
+            "hard": false,
+            "mission_id": "m1",
+            "side": "british_commonwealth"
+          }
+        ],
+        "name": "Test Merc",
+        "nickname": "Dusty",
+        "record": {
+          "contracts": 3,
+          "downed": 0,
+          "extracted": 3,
+          "hard_contracts": 2,
+          "hard_extracted": 2,
+          "last_contract_id": null,
+          "last_era_id": null,
+          "last_mission_id": null,
+          "last_side": null,
+          "optional_objectives": 0
+        },
+        "uuid": "merc-0000000000000004"
+      },
+      "name": "legend_elect_three_extractions_three_deeds_notable"
+    },
+    {
+      "expected": {
+        "checklist": {
+          "complete": false,
+          "distinct_deeds": 3,
+          "distinct_deeds_complete": true,
+          "distinct_deeds_target": 3,
+          "eligible": false,
+          "extractions": 5,
+          "extractions_complete": true,
+          "extractions_target": 3,
+          "hard_extractions": 0,
+          "next": "1 more notable deed(s)",
+          "notable_complete": false,
+          "notable_deeds": 0,
+          "notable_deeds_target": 1,
+          "tier": "REMARKABLE"
+        },
+        "eligible": false,
+        "keepsake": "silk_section_scarf",
+        "legend_pension": 0,
+        "tier": "REMARKABLE",
+        "veteran_pension": 40
+      },
+      "keepsake_seed": 1916,
+      "merc": {
+        "deeds": [
+          {
+            "contract_id": "c1",
+            "deed_id": "took_strongpoint",
+            "era_id": "ww1",
+            "hard": false,
+            "mission_id": "m1",
+            "side": "british_commonwealth"
+          },
+          {
+            "contract_id": "c1",
+            "deed_id": "bombed_dugout",
+            "era_id": "ww1",
+            "hard": false,
+            "mission_id": "m1",
+            "side": "british_commonwealth"
+          },
+          {
+            "contract_id": "c1",
+            "deed_id": "held_the_line",
+            "era_id": "ww1",
+            "hard": false,
+            "mission_id": "m1",
+            "side": "british_commonwealth"
+          }
+        ],
+        "name": "Test Merc",
+        "nickname": "Dusty",
+        "record": {
+          "contracts": 5,
+          "downed": 0,
+          "extracted": 5,
+          "hard_contracts": 0,
+          "hard_extracted": 0,
+          "last_contract_id": null,
+          "last_era_id": null,
+          "last_mission_id": null,
+          "last_side": null,
+          "optional_objectives": 0
+        },
+        "uuid": "merc-0000000000000005"
+      },
+      "name": "not_legend_missing_notable_deed"
+    },
+    {
+      "expected": {
+        "checklist": {
+          "complete": true,
+          "distinct_deeds": 13,
+          "distinct_deeds_complete": true,
+          "distinct_deeds_target": 3,
+          "eligible": true,
+          "extractions": 20,
+          "extractions_complete": true,
+          "extractions_target": 3,
+          "hard_extractions": 20,
+          "next": "",
+          "notable_complete": true,
+          "notable_deeds": 8,
+          "notable_deeds_target": 1,
+          "tier": "LEGEND-ELECT"
+        },
+        "eligible": true,
+        "keepsake": "silk_section_scarf",
+        "legend_pension": 150,
+        "tier": "LEGEND-ELECT",
+        "veteran_pension": 40
+      },
+      "keepsake_seed": 2001,
+      "merc": {
+        "deeds": [
+          {
+            "contract_id": "c1",
+            "deed_id": "took_strongpoint",
+            "era_id": "ww1",
+            "hard": false,
+            "mission_id": "m1",
+            "side": "british_commonwealth"
+          },
+          {
+            "contract_id": "c1",
+            "deed_id": "bombed_dugout",
+            "era_id": "ww1",
+            "hard": false,
+            "mission_id": "m1",
+            "side": "british_commonwealth"
+          },
+          {
+            "contract_id": "c1",
+            "deed_id": "held_the_line",
+            "era_id": "ww1",
+            "hard": false,
+            "mission_id": "m1",
+            "side": "british_commonwealth"
+          },
+          {
+            "contract_id": "c1",
+            "deed_id": "repelled_the_wave",
+            "era_id": "ww1",
+            "hard": false,
+            "mission_id": "m1",
+            "side": "british_commonwealth"
+          },
+          {
+            "contract_id": "c1",
+            "deed_id": "stopped_the_patrol",
+            "era_id": "ww1",
+            "hard": false,
+            "mission_id": "m1",
+            "side": "british_commonwealth"
+          },
+          {
+            "contract_id": "c1",
+            "deed_id": "recovered_orders",
+            "era_id": "ww1",
+            "hard": false,
+            "mission_id": "m1",
+            "side": "british_commonwealth"
+          },
+          {
+            "contract_id": "c1",
+            "deed_id": "reported_lanes",
+            "era_id": "ww1",
+            "hard": false,
+            "mission_id": "m1",
+            "side": "british_commonwealth"
+          },
+          {
+            "contract_id": "c1",
+            "deed_id": "hard_extraction",
+            "era_id": "ww1",
+            "hard": false,
+            "mission_id": "m1",
+            "side": "british_commonwealth"
+          },
+          {
+            "contract_id": "c1",
+            "deed_id": "wire_under_fire",
+            "era_id": "ww1",
+            "hard": false,
+            "mission_id": "m1",
+            "side": "british_commonwealth"
+          },
+          {
+            "contract_id": "c1",
+            "deed_id": "brought_home",
+            "era_id": "ww1",
+            "hard": false,
+            "mission_id": "m1",
+            "side": "british_commonwealth"
+          },
+          {
+            "contract_id": "c1",
+            "deed_id": "flawless_hold",
+            "era_id": "ww1",
+            "hard": false,
+            "mission_id": "m1",
+            "side": "british_commonwealth"
+          },
+          {
+            "contract_id": "c1",
+            "deed_id": "saved_ally",
+            "era_id": "ww1",
+            "hard": false,
+            "mission_id": "m1",
+            "side": "british_commonwealth"
+          },
+          {
+            "contract_id": "c1",
+            "deed_id": "no_one_left_behind",
+            "era_id": "ww1",
+            "hard": false,
+            "mission_id": "m1",
+            "side": "british_commonwealth"
+          }
+        ],
+        "name": "Test Merc",
+        "nickname": "Dusty",
+        "record": {
+          "contracts": 20,
+          "downed": 0,
+          "extracted": 20,
+          "hard_contracts": 20,
+          "hard_extracted": 20,
+          "last_contract_id": null,
+          "last_era_id": null,
+          "last_mission_id": null,
+          "last_side": null,
+          "optional_objectives": 0
+        },
+        "uuid": "merc-0000000000000006"
+      },
+      "name": "legend_pension_cap_and_veteran_cap"
+    }
+  ],
+  "rng_cases": [
+    {
+      "expected_below": [
+        0,
+        61,
+        0
+      ],
+      "expected_next_u64_hex": [
+        "910a2dec89025cc1",
+        "beeb8da1658eec67",
+        "f893a2eefb32555e"
+      ],
+      "expected_random": 0.877349,
+      "expected_shuffle": [
+        "e",
+        "c",
+        "b",
+        "a",
+        "d"
+      ],
+      "seed": 1
+    },
+    {
+      "expected_below": [
+        6,
+        36,
+        0
+      ],
+      "expected_next_u64_hex": [
+        "459a4ea43e10c207",
+        "849680d4ed10a27c",
+        "45e7fa8cb0827dc2"
+      ],
+      "expected_random": 0.543028,
+      "expected_shuffle": [
+        "d",
+        "c",
+        "b",
+        "e",
+        "a"
+      ],
+      "seed": 1916
+    },
+    {
+      "expected_below": [
+        6,
+        43,
+        0
+      ],
+      "expected_next_u64_hex": [
+        "c8599235b61352eb",
+        "bb54a66d8f7e4c9a",
+        "34fbf3039b628c8b"
+      ],
+      "expected_random": 0.725697,
+      "expected_shuffle": [
+        "b",
+        "c",
+        "d",
+        "a",
+        "e"
+      ],
+      "seed": 424242
+    }
+  ],
+  "schema": "janus-recruitment-legends-parity-v1",
+  "seed_for_cases": [
+    {
+      "expected_hex": "67af478bc3d57262",
+      "parts": [
+        "intake",
+        1916,
+        0,
+        0,
+        "ww1"
+      ]
+    },
+    {
+      "expected_hex": "1ce3cd45975589a6",
+      "parts": [
+        "notice",
+        42,
+        1,
+        "ww1",
+        "specialist",
+        "line"
+      ]
+    },
+    {
+      "expected_hex": "f81455feea5b4043",
+      "parts": [
+        "keepsake",
+        1916,
+        "merc-deadbeefcafebabe"
+      ]
+    },
+    {
+      "expected_hex": "ba02f5f0cad10bd7",
+      "parts": [
+        "company",
+        "ww1",
+        1916
+      ]
+    }
+  ],
+  "tier_cases": [
+    {
+      "era_id": "ww1",
+      "expected": {
+        "deeds": [],
+        "kit": {
+          "mods": [],
+          "pattern_id": "line",
+          "tier": "issue",
+          "wear": 0
+        },
+        "look": {
+          "age": "seasoned",
+          "build": "stocky",
+          "facial_hair": "clean",
+          "skin_tone": "umber"
+        },
+        "name": "Petra Ashby",
+        "nickname": "Dusty",
+        "origin": {
+          "background": "Worked the Hanover rail yards; keeps timetables in his head and never wastes a round.",
+          "era_id": "ww1",
+          "label": "Hanover Railman",
+          "origin_id": "hanover_railman"
+        },
+        "record": {
+          "contracts": 0,
+          "downed": 0,
+          "extracted": 0,
+          "hard_contracts": 0,
+          "hard_extracted": 0,
+          "last_contract_id": null,
+          "last_era_id": null,
+          "last_mission_id": null,
+          "last_side": null,
+          "optional_objectives": 0
+        },
+        "recruit_tier": "founder",
+        "scars": [],
+        "traits": [
+          "iron_gut",
+          "game_leg"
+        ],
+        "uuid": "merc-ccfb4293f7a6201c",
+        "wounded": false
+      },
+      "name": "founder_1",
+      "pattern_id": "line",
+      "seed_for_parts": [
+        "tier-case",
+        "founder",
+        1
+      ],
+      "tier_id": "founder",
+      "used_names": [
+        "Used Name 1"
+      ],
+      "used_nicknames": [],
+      "used_uuids": [
+        "merc-0000000000000001"
+      ]
+    },
+    {
+      "era_id": "ww1",
+      "expected": {
+        "deeds": [],
+        "kit": {
+          "mods": [],
+          "pattern_id": "duelist",
+          "tier": "issue",
+          "wear": 0
+        },
+        "look": {
+          "age": "young",
+          "build": "lean",
+          "facial_hair": "beard",
+          "skin_tone": "olive"
+        },
+        "name": "Yorick Yates",
+        "nickname": "Nobby",
+        "origin": {
+          "background": "Worked the cold Atlantic banks; rugged, practical, and unbothered by rough seas.",
+          "era_id": "ww1",
+          "label": "Newfoundland Fisherman",
+          "origin_id": "newfoundland_fisherman"
+        },
+        "record": {
+          "contracts": 0,
+          "downed": 0,
+          "extracted": 0,
+          "hard_contracts": 0,
+          "hard_extracted": 0,
+          "last_contract_id": null,
+          "last_era_id": null,
+          "last_mission_id": null,
+          "last_side": null,
+          "optional_objectives": 0
+        },
+        "recruit_tier": "volunteer",
+        "scars": [],
+        "traits": [
+          "steady_nerves",
+          "loud_footed"
+        ],
+        "uuid": "merc-eb5a5b853e1126de",
+        "wounded": false
+      },
+      "name": "volunteer_2",
+      "pattern_id": "",
+      "seed_for_parts": [
+        "tier-case",
+        "volunteer",
+        2
+      ],
+      "tier_id": "volunteer",
+      "used_names": [
+        "Used Name 1"
+      ],
+      "used_nicknames": [],
+      "used_uuids": [
+        "merc-0000000000000001"
+      ]
+    },
+    {
+      "era_id": "ww1",
+      "expected": {
+        "deeds": [],
+        "kit": {
+          "mods": [],
+          "pattern_id": "duelist",
+          "tier": "issue",
+          "wear": 0
+        },
+        "look": {
+          "age": "young",
+          "build": "wiry",
+          "facial_hair": "clean",
+          "skin_tone": "deep"
+        },
+        "name": "Yorick Kessler",
+        "nickname": "Brick",
+        "origin": {
+          "background": "Worked the Kentish harvests before the colours called; patient and used to long days.",
+          "era_id": "ww1",
+          "label": "Kent Hop Picker",
+          "origin_id": "kent_hop_picker"
+        },
+        "record": {
+          "contracts": 0,
+          "downed": 0,
+          "extracted": 0,
+          "hard_contracts": 0,
+          "hard_extracted": 0,
+          "last_contract_id": null,
+          "last_era_id": null,
+          "last_mission_id": null,
+          "last_side": null,
+          "optional_objectives": 0
+        },
+        "recruit_tier": "volunteer",
+        "scars": [],
+        "traits": [
+          "field_wise",
+          "by_the_book",
+          "shaky_hands"
+        ],
+        "uuid": "merc-384c2de362bee7f6",
+        "wounded": false
+      },
+      "name": "volunteer_3",
+      "pattern_id": "",
+      "seed_for_parts": [
+        "tier-case",
+        "volunteer",
+        3
+      ],
+      "tier_id": "volunteer",
+      "used_names": [
+        "Used Name 2"
+      ],
+      "used_nicknames": [
+        "Dusty"
+      ],
+      "used_uuids": [
+        "merc-0000000000000002"
+      ]
+    },
+    {
+      "era_id": "ww1",
+      "expected": {
+        "deeds": [],
+        "kit": {
+          "mods": [],
+          "pattern_id": "heavy",
+          "tier": "veteran",
+          "wear": 0
+        },
+        "look": {
+          "age": "young",
+          "build": "broad",
+          "facial_hair": "clean",
+          "skin_tone": "light"
+        },
+        "name": "Cassian Hawke",
+        "nickname": "Paddy",
+        "origin": {
+          "background": "Hauled timber and cargo on the Clyde; tough in a brawl and calm under shellfire.",
+          "era_id": "ww1",
+          "label": "Glasgow Dockworker",
+          "origin_id": "glasgow_dockworker"
+        },
+        "record": {
+          "contracts": 0,
+          "downed": 0,
+          "extracted": 0,
+          "hard_contracts": 0,
+          "hard_extracted": 0,
+          "last_contract_id": null,
+          "last_era_id": null,
+          "last_mission_id": null,
+          "last_side": null,
+          "optional_objectives": 0
+        },
+        "recruit_tier": "volunteer",
+        "scars": [],
+        "traits": [
+          "steady_nerves",
+          "hard_of_hearing",
+          "game_leg"
+        ],
+        "uuid": "merc-9236dfd63fc2cee2",
+        "wounded": false
+      },
+      "name": "volunteer_4",
+      "pattern_id": "",
+      "seed_for_parts": [
+        "tier-case",
+        "volunteer",
+        4
+      ],
+      "tier_id": "volunteer",
+      "used_names": [
+        "Used Name 3"
+      ],
+      "used_nicknames": [],
+      "used_uuids": [
+        "merc-0000000000000003"
+      ]
+    },
+    {
+      "era_id": "ww1",
+      "expected": {
+        "deeds": [],
+        "kit": {
+          "mods": [],
+          "pattern_id": "marksman",
+          "tier": "issue",
+          "wear": 0
+        },
+        "look": {
+          "age": "weathered",
+          "build": "broad",
+          "facial_hair": "beard",
+          "skin_tone": "tan"
+        },
+        "name": "Petra Larkin",
+        "nickname": "Tiny",
+        "origin": {
+          "background": "Worked the Hanover rail yards; keeps timetables in his head and never wastes a round.",
+          "era_id": "ww1",
+          "label": "Hanover Railman",
+          "origin_id": "hanover_railman"
+        },
+        "record": {
+          "contracts": 0,
+          "downed": 0,
+          "extracted": 0,
+          "hard_contracts": 0,
+          "hard_extracted": 0,
+          "last_contract_id": null,
+          "last_era_id": null,
+          "last_mission_id": null,
+          "last_side": null,
+          "optional_objectives": 0
+        },
+        "recruit_tier": "contractor",
+        "scars": [],
+        "traits": [
+          "field_wise",
+          "by_the_book"
+        ],
+        "uuid": "merc-7752e5310406129a",
+        "wounded": false
+      },
+      "name": "contractor_5",
+      "pattern_id": "marksman",
+      "seed_for_parts": [
+        "tier-case",
+        "contractor",
+        5
+      ],
+      "tier_id": "contractor",
+      "used_names": [
+        "Used Name 1"
+      ],
+      "used_nicknames": [],
+      "used_uuids": [
+        "merc-0000000000000001"
+      ]
+    },
+    {
+      "era_id": "ww1",
+      "expected": {
+        "deeds": [],
+        "kit": {
+          "mods": [],
+          "pattern_id": "medic",
+          "tier": "issue",
+          "wear": 0
+        },
+        "look": {
+          "age": "seasoned",
+          "build": "wiry",
+          "facial_hair": "stubble",
+          "skin_tone": "umber"
+        },
+        "name": "Orson Thorne",
+        "nickname": "Brick",
+        "origin": {
+          "background": "Came off a sheep station in the back country; dry humour and a straight shot.",
+          "era_id": "ww1",
+          "label": "Australian Outback",
+          "origin_id": "australian_outback"
+        },
+        "record": {
+          "contracts": 0,
+          "downed": 0,
+          "extracted": 0,
+          "hard_contracts": 0,
+          "hard_extracted": 0,
+          "last_contract_id": null,
+          "last_era_id": null,
+          "last_mission_id": null,
+          "last_side": null,
+          "optional_objectives": 0
+        },
+        "recruit_tier": "specialist",
+        "scars": [],
+        "traits": [
+          "stretcher_bearer",
+          "keen_eye",
+          "game_leg"
+        ],
+        "uuid": "merc-cad027487a18904c",
+        "wounded": false
+      },
+      "name": "specialist_6",
+      "pattern_id": "medic",
+      "seed_for_parts": [
+        "tier-case",
+        "specialist",
+        6
+      ],
+      "tier_id": "specialist",
+      "used_names": [
+        "Used Name 1"
+      ],
+      "used_nicknames": [],
+      "used_uuids": [
+        "merc-0000000000000001"
+      ]
+    },
+    {
+      "era_id": "ww1",
+      "expected": {
+        "deeds": [],
+        "kit": {
+          "mods": [
+            "sight"
+          ],
+          "pattern_id": "duelist",
+          "tier": "veteran",
+          "wear": 0
+        },
+        "look": {
+          "age": "young",
+          "build": "lean",
+          "facial_hair": "moustache",
+          "skin_tone": "olive"
+        },
+        "name": "Fenris Bramwell",
+        "nickname": "Nipper",
+        "origin": {
+          "background": "Grew up in the crowded streets of the East End; sharp-eyed, streetwise, and hard to rattle.",
+          "era_id": "ww1",
+          "label": "London East End",
+          "origin_id": "london_east_end"
+        },
+        "record": {
+          "contracts": 0,
+          "downed": 0,
+          "extracted": 0,
+          "hard_contracts": 0,
+          "hard_extracted": 0,
+          "last_contract_id": null,
+          "last_era_id": null,
+          "last_mission_id": null,
+          "last_side": null,
+          "optional_objectives": 0
+        },
+        "recruit_tier": "renowned",
+        "scars": [],
+        "traits": [
+          "field_wise",
+          "quick_hands",
+          "by_the_book"
+        ],
+        "uuid": "merc-7e7feec1795a5ddd",
+        "wounded": false
+      },
+      "name": "renowned_7",
+      "pattern_id": "duelist",
+      "seed_for_parts": [
+        "tier-case",
+        "renowned",
+        7
+      ],
+      "tier_id": "renowned",
+      "used_names": [
+        "Used Name 1"
+      ],
+      "used_nicknames": [],
+      "used_uuids": [
+        "merc-0000000000000001"
+      ]
+    },
+    {
+      "era_id": "ww1",
+      "expected": {
+        "deeds": [],
+        "kit": {
+          "mods": [
+            "field"
+          ],
+          "pattern_id": "signaller",
+          "tier": "signature",
+          "wear": 0
+        },
+        "look": {
+          "age": "young",
+          "build": "stocky",
+          "facial_hair": "stubble",
+          "skin_tone": "deep"
+        },
+        "name": "Kestrel Graves",
+        "nickname": "Tiny",
+        "origin": {
+          "background": "Repaired farm engines in Saxony; can coax any machine back to life.",
+          "era_id": "ww1",
+          "label": "Saxon Mechanic",
+          "origin_id": "saxon_mechanic"
+        },
+        "record": {
+          "contracts": 0,
+          "downed": 0,
+          "extracted": 0,
+          "hard_contracts": 0,
+          "hard_extracted": 0,
+          "last_contract_id": null,
+          "last_era_id": null,
+          "last_mission_id": null,
+          "last_side": null,
+          "optional_objectives": 0
+        },
+        "recruit_tier": "renowned",
+        "scars": [],
+        "traits": [
+          "steady_nerves",
+          "strong_back",
+          "game_leg"
+        ],
+        "uuid": "merc-45faf0667ecceaff",
+        "wounded": false
+      },
+      "name": "renowned_8",
+      "pattern_id": "signaller",
+      "seed_for_parts": [
+        "tier-case",
+        "renowned",
+        8
+      ],
+      "tier_id": "renowned",
+      "used_names": [
+        "Used Name 2"
+      ],
+      "used_nicknames": [
+        "Dusty"
+      ],
+      "used_uuids": [
+        "merc-0000000000000002"
+      ]
+    }
+  ]
+}

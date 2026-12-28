@@ -2,10 +2,13 @@
 
 **Last updated:** 2026-12-28
 
-## Signed Mercenary & Section Work Ownership (Design Only, 2026-12-28; Implementation Not Started)
+## Signed Mercenary & Section Work Ownership (Phase 1A Pure Rules/Data/Save-v4 Implemented 2026-12-28; Not Wired Into GameState/UI/Runtime)
 
-The current implementation below still runs levels/XP/classes/rarity/equip/
-save v3. The signed-off redesign
+Phase 1A pure company/mercenary/recruitment/deeds/save-v4 rules, catalogs,
+validators, GDScript parity mirrors and tests are now implemented (see
+`docs/context/CURRENT_STATE.md`); they are not yet consumed by GameState/UI/runtime.
+The active shipped game path below still runs levels/XP/classes/rarity/equip/save v3
+until Phase 2/3 migration. The signed-off redesign
 (`docs/design/MERCENARY_AND_SECTION_WORK.md`, roadmap
 `docs/design/PLAYTEST_ROADMAP.md`, headline values in
 `docs/design/ww1_standards.json` `mercenary_section_work`) changes ownership
@@ -20,6 +23,15 @@ as follows once Phase 1+ land:
 | Section Work co-op | Host (authoritative); each local company settles own merc | No classes/caps/locks; soft labels/coverage advisory; 8–9 era crew tasks with specialist fast + generic slower fallback + contract-only era/side field stores; capability revive (effective aid ≥2: satchel/medic kit or Stretcher-Bearer trait) 4 s/3 s channel, 25 HP cost, +50 heal, 30 s bleed, no self-revive (amends INVARIANTS Support-only line when Phase 3 lands); team relief all living + explicit 3 s abandon-downed (permadeath); credits/citations/notable feed only, no live scoreboard/XP; exact 1–7 scaling of counts/lanes/frontage/sites only never HP/aim, fixed by lobby count; no AI mates/matchmaking |
 | Session protocol v4 (separate from save v4) | Host | Bump session protocol v3→v4; validated per-peer merc snapshot (recipe/traits/mods/wounded), host-derived capabilities/modifiers/revive; authoritative `section_state`/events/RPC validation; per-peer outcome+deeds+credits payload; each local company settles own merc; reconnect reserved slot, late join rejected, frozen disconnect brought in at relief |
 | UI/DEPLOY/SECTION/LAN | Local presentation (era-profile/manifest data) | 3-tab shell; DEPLOY = orders+muster+read-only resolved kit preview; SECTION = roster/dossier + Hiring/Draft + Hall/Veterans/Roll of Honour/ledger; LAN lobby; 3 traits/2 mods/kit tier/recruit tier/legend checklist visible; retirement modal blocked deployed; era labels/glyphs/tokens via `EraThemeTokens`/manifest, no era hardcodes; accessibility/text-density budgets retained |
+
+### Phase 1A Implementation State (2026-12-28)
+
+| Seam | Implemented source | Status |
+|---|---|---|
+| Company/mercenary/recruitment/deeds pure rules (`Mercenary`/`Origin`/`Look`/`KitRecipe`/`DeedEntry`/`Scar`/`Record`, tiered deterministic candidate generation, free draft/paid notice/emergency floor, ledger/settlement/wounds/death/memorial/treatment, Veteran/Legend retirement/Hall/Veterans/legacy fixtures/fund/patron tiers, 13 deeds + Legend checklist/pensions/keepsake) | `game/src/core/{mercenary,company,recruitment,deeds}.py`, mirrors `game/src/rules/{mercenary_data,company_rules,recruitment_rules,deeds_rules}.gd`, catalogs `game/data/{company_traits,deeds,company_rules}.json` | Implemented & tested; **not wired into GameState/UI/runtime**; active path still legacy |
+| Clean v4 save helpers (`janus-company-v1` validation/fresh profile/hard reset below v4/backup rotation/recovery/diagnostics) | `game/src/platform_services/save.py` | Implemented & tested additively; **active save remains v3** until Phase 2 switches GameState/SaveService/UI together |
+| Transitional identity/contract/combat helpers | `game/src/core/{identity,contracts,combat}.py`, `game/src/rules/identity_rules.gd`, `game/data/ww1/identity_ww1.json` | Additive helpers/period nicknames implemented; legacy class-gear/origin-uniform fields, hidden contract flags/level multiplier and Support-only revive retained for unmigrated consumers; destructive removals deferred to Phase 2/3 (kit role blocks Phase 1B) |
+| Phase 1B + Phase 2/3/4 | kit pattern/manifest/Section Work; 3-tab UI; GameState/save/runtime; ENet protocol v4 | Pending separate streams/phases |
 
 ## Ownership Rules (Design Invariants)
 
@@ -84,6 +96,8 @@ as follows once Phase 1+ land:
 | Shared map/site layout, elevation + mission binding | `game/data/maps.json`, `game/data/missions.json`, `game/src/app/content_service.gd`, `game/src/rules/mission_layout.gd`, `game/src/rules/terrain_height.gd`, `game/src/ui/mission.gd` | Active WW1 contract resolves shared `ancre_trois_tilleuls`/`juniper_pocket` order with side-specific enemy pool/objective template; Python validation is strict (shared-sector rule validates both WW1 orders on same pocket); legacy 120 m flat fallback retained if maps content is missing; legacy WW2 map/mission catalogs remain temp `legacy_ww2_*` files for the old mission scene |
 | WW1 pure rules + GDScript parity | `game/src/core/ww1_actions.py`, `ww1_movement.py`, `ww1_sector.py`; `game/src/rules/ww1_action_timeline.gd`, `ww1_movement_rules.gd`, `ww1_sector_rules.gd`; `game/tests/parity/ww1_*_cases.json`; `tools/build_ww1_parity_fixtures.py` | Pure deterministic host-authoritative rule reference (stdlib only) + exact GDScript mirrors verified against shared golden fixtures in `game/tests/unit/core/test_ww1_parity_fixtures.py` and `tests/unit/ww1_python_parity_test.gd`; wired into WW1 trench player/sector runtime (solo flow) |
 | Living two-sided battlefield rules + view-gated LOD runtime | `game/src/rules/battlefield_rules.gd`, `game/src/ui/battlefield_runtime.gd` | Pure deterministic seeded sector/hotspot simulation (4 sites + crossroads, 20 squads, 60 combatants) with capture/reinforce events, `step_subset` active-hotspot stepping, view/proximity-gated `active_hotspot_ids_for_view` (205 m proximity / 340 m frustum / 45 m release hysteresis); runtime actor LOD within 205 m (max 2 sectors/24 actors, 1 spawn/frame, lightweight combined soldier visual, far actor update/pose throttling), capped corpses/FX, host snapshot RPC; far/unseen hotspots sleep, clients apply snapshots only |
+
+| Phase 1A company/mercenary/recruitment/deeds + v4 save helpers | `game/src/core/{mercenary,company,recruitment,deeds}.py`, `game/src/platform_services/save.py`, `game/data/{company_traits,deeds,company_rules}.json`, `game/src/rules/{mercenary_data,company_rules,recruitment_rules,deeds_rules}.gd` | Pure deterministic v4 rules/catalogs/validators/GDScript parity + additive save-v4 helpers; not wired into active GameState/UI/runtime (legacy v3/UI path remains until Phase 2/3) |
 
 ## Boundary Rules
 
