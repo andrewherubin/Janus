@@ -17,6 +17,8 @@ const ENEMY_SCRIPT = preload("res://game/src/ui/trench_enemy_actor.gd")
 const FX_SCRIPT = preload("res://game/src/ui/trench_fx.gd")
 const HUD_SCRIPT = preload("res://game/src/ui/trench_mission_hud.gd")
 const Rules = preload("res://game/src/rules/ww1_trench_mission_rules.gd")
+const Guidance = preload("res://game/src/rules/ww1_guidance_rules.gd")
+const WaypointScript = preload("res://game/src/ui/trench_waypoint_marker.gd")
 
 const SECTOR_PATH := "res://game/data/ww1/sector_ancre_juniper.json"
 const MISSIONS_PATH := "res://game/data/ww1/missions_ww1.json"
@@ -151,6 +153,9 @@ var _templates_loaded: Array = []
 var _result_panel_shown: bool = false
 var _loading_layer: CanvasLayer
 var _loading_shown_ms: int = 0
+var _waypoint_markers: Array = []
+var _guidance: Dictionary = {}
+var _guide_time: float = 0.0
 
 
 func configure_runtime(options: Dictionary) -> void:
@@ -404,12 +409,15 @@ func _load_mission() -> void:
 	_ensure_template("weapon_%s" % _enemy_visual_weapon())
 	load_stats["stages"]["template_lod2_ms"] = Time.get_ticks_msec() - t_stage
 
+	_setup_waypoint_markers()
 	_setup_ambient()
 	if mission_kind == "assault":
 		_spawn_initial_defenders()
 	_probe_index = 0
 	_refresh_phase_visuals(true)
 	player.teleport_to(spawn_feet, facing_yaw)
+	_refresh_hud()
+	_update_waypoints(0.0)
 	load_stats["ready_ms"] = Time.get_ticks_msec() - _started_ms
 	_ready_ms = int(load_stats["ready_ms"])
 	load_stats["max_step_ms"] = float((load_stats.get("world_load", {}) as Dictionary).get("max_step_ms", 0.0))
@@ -746,6 +754,17 @@ func _objective_label(kind: String, role: String) -> String:
 		"hold_node":
 			return "Hold %s" % name
 	return name
+
+
+func _setup_waypoint_markers() -> void:
+	_waypoint_markers.clear()
+	for spec in [["ObjectiveBeacon", "primary"], ["HoldBeaconA", "secondary"], ["HoldBeaconB", "secondary"], ["LaneBeacon", "lane"]]:
+		var m: Node3D = WaypointScript.new() as Node3D
+		m.name = str(spec[0])
+		add_child(m)
+		m.call("setup", str(spec[1]))
+		m.visible = false
+		_waypoint_markers.append(m)
 
 
 func _setup_grenade_pool() -> void:
@@ -1164,6 +1183,7 @@ func advance(dt: float) -> void:
 	if rt != null and rt.has_method("update_detail_emitters"):
 		rt.update_detail_emitters(player.eye_world(), delta)
 	_refresh_hud()
+	_update_waypoints(delta)
 	hud.advance(delta)
 
 
@@ -1176,29 +1196,29 @@ func _phase_banner(phase_name: String) -> Array:
 	if mission_kind == "assault":
 		match phase_name:
 			"prep":
-				return ["OVER THE TOP", "Zero hour in %s" % _format_time(_phase_remaining(state))]
+				return ["ZERO HOUR IN %s" % _format_time(_phase_remaining(state)), "Follow the brass beacon to Fire Bay I"]
 			"barrage":
-				return ["ZERO HOUR", "Creeping barrage away - keep behind it"]
+				return ["ZERO HOUR", "Creeping barrage away — wait for it to lift"]
 			"assault":
-				return ["OVER THE TOP", "Clear the bays, dugout and strongpoint"]
+				return ["OVER THE TOP", "Clear Fire Bay I, then bomb the Dugout"]
 			"consolidate":
-				return ["CONSOLIDATE", "Dig in - counterattack expected"]
+				return ["STRONGPOINT TAKEN", "Dig in — counterattack forming"]
 			"counterattack":
-				return ["COUNTERATTACK", "Stand to the parapet"]
+				return ["COUNTERATTACK", "Hold the strongpoint — repel the waves"]
 			"relief":
-				return ["RELIEF", "Handover in %s" % _format_time(state.relief_remaining())]
+				return ["RELIEF", "Handover in %s — hold the line" % _format_time(state.relief_remaining())]
 	else:
 		match phase_name:
 			"prep":
-				return ["STAND TO", "Watch No Man's Land - attack expected"]
+				return ["STAND TO", "Hold Fire Bay I, Traverse and Strongpoint"]
 			"assault":
-				return ["PROBE ATTACK", "Enemy parties crossing No Man's Land"]
+				return ["PROBE ATTACK", "Enemy probes crossing No Man's Land — defend the points"]
 			"consolidate":
-				return ["STAND TO", "Resupply - the main attack is coming"]
+				return ["STAND TO", "Resupply — the main attack is forming"]
 			"counterattack":
-				return ["COUNTERATTACK", "Hold the line"]
+				return ["COUNTERATTACK", "Hold all three points — repel the waves"]
 			"relief":
-				return ["RELIEF", "Handover in %s" % _format_time(state.relief_remaining())]
+				return ["RELIEF", "Handover in %s — hold the line" % _format_time(state.relief_remaining())]
 	return [phase_name.to_upper(), ""]
 
 
@@ -1210,8 +1230,8 @@ func _on_phase_entered(phase_name: String, initial: bool) -> void:
 	if initial and not _briefing_done:
 		_briefing_done = true
 		if not _no_briefing:
-			hud.show_briefing(_briefing_title(), _briefing_body(), _controls_text(), 8.0)
-			hud.show_banner(title, sub, 11.5)
+			hud.show_briefing(_briefing_title(), _briefing_body(), _controls_text(), 10.5, _briefing_steps())
+			hud.show_banner(title, sub, 14.0)
 		else:
 			hud.show_banner(title, sub, 4.4)
 		_play_2d("ui.paper.rustle", -5.0)
@@ -1240,21 +1260,15 @@ func _briefing_sub() -> String:
 
 
 func _briefing_body() -> String:
-	if mission_kind == "assault":
-		return (
-			"Zero hour approaches. Follow the creeping barrage across No Man's Land: " +
-			"clear the fire bays, bomb the dugout, take the strongpoint, then hold it " +
-			"against the counterattack until relief. Wounds do not heal."
-		)
-	return (
-		"Dawn stand-to on the Juniper line. Hold Fire Bay I, the traverse and the " +
-		"strongpoint through enemy probes and counterattack waves until relief. " +
-		"Yield the line and the contract is lost; wounds do not heal."
-	)
+	return Guidance.briefing_summary(mission_kind)
+
+
+func _briefing_steps() -> String:
+	return Guidance.briefing_route_text(mission_kind)
 
 
 func _controls_text() -> String:
-	return "WASD move · Mouse look · Shift double-time · C/Ctrl crouch · RMB aim · LMB fire · R reload · G grenade · V bayonet · E interact · Esc release mouse"
+	return Guidance.briefing_controls_text()
 
 
 func _refresh_phase_visuals(initial: bool) -> void:
@@ -1294,18 +1308,23 @@ func _handle_sector_events(events: Array) -> void:
 			"node_cleared":
 				_interact_hold_consumed = true
 				var role: String = str(data.get("role", ""))
-				hud.show_banner("%s CLEARED" % _role_label(role).to_upper(), "", 2.6)
+				var next_lbl: String = _next_assault_objective_label()
+				hud.show_banner(
+					"%s CLEARED" % _role_label(role).to_upper(),
+					"Next: %s" % next_lbl if next_lbl != "" else "Hold the Strongpoint — counterattack forming",
+					3.0
+				)
 				_play_2d("ui.metal.click", -5.0)
 				hud.show_hit_marker()
 			"node_captured":
 				_interact_hold_consumed = true
 				var role2: String = str(data.get("role", ""))
-				hud.show_banner("%s TAKEN" % _role_label(role2).to_upper(), "Hold it", 3.0)
+				hud.show_banner("%s TAKEN" % _role_label(role2).to_upper(), "Hold it — counterattack forming", 3.4)
 				_play_2d("ui.field_telephone", -5.0)
 				_refresh_wire_open_states()
 			"dugout_charge_planted":
 				_interact_hold_consumed = true
-				hud.show_banner("CHARGE PLANTED", "Fuse lit — clear the dugout", 2.6)
+				hud.show_banner("CHARGE PLANTED", "Fuse lit — stand clear of the dugout", 2.6)
 				_play_2d("ui.metal.click", -4.0)
 			"dugout_detonated":
 				_interact_hold_consumed = true
@@ -1391,7 +1410,8 @@ func _on_dugout_detonated(dugout_id: String) -> void:
 	if fx != null:
 		fx.spawn_explosion(p, 1.9)
 	_play_3d("explosion.grenade", p, 0.0)
-	hud.show_banner("DUGOUT DESTROYED", "", 3.0)
+	var next_lbl: String = _next_assault_objective_label()
+	hud.show_banner("DUGOUT DESTROYED", "Next: %s" % next_lbl if next_lbl != "" else "Hold the Strongpoint", 3.2)
 	# Blast kills opposing defenders in the dugout and can wound a careless player.
 	for rec_v in enemies:
 		var rec: Dictionary = rec_v as Dictionary
@@ -1496,7 +1516,8 @@ func _update_interaction(delta: float) -> void:
 	var ppos: Vector3 = player.position
 	var prompt: String = ""
 	var handled: bool = false
-	# 1) objectives
+	var allowed_phase: bool = WW1SectorRules.ACTION_ALLOWED_PHASES.has(state.phase())
+	# 1) objectives (prompts appear from just outside the ring, before arrival).
 	for entry_v in _objectives_cache:
 		var entry: Dictionary = entry_v as Dictionary
 		var obj: Dictionary = _objective_for_target(str(entry["target_id"]))
@@ -1508,13 +1529,18 @@ func _update_interaction(delta: float) -> void:
 		var pos: Vector3 = entry["pos_world"] as Vector3
 		var radius: float = float(entry["radius"])
 		var dist: float = Vector2(ppos.x - pos.x, ppos.z - pos.z).length()
-		if dist > radius + 0.8:
+		if dist > radius + 5.0:
 			continue
 		handled = true
 		var target_id: String = str(entry["target_id"])
-		var allowed_phase: bool = WW1SectorRules.ACTION_ALLOWED_PHASES.has(state.phase())
+		var role_name: String = _role_label(str(entry["role"])).to_upper()
+		var label_up: String = str(entry["label"]).to_upper()
+		var in_range: bool = dist <= radius + 0.8
 		if not allowed_phase:
-			prompt = "%s — WAIT FOR ZERO HOUR" % str(entry["label"]).to_upper()
+			if state.phase() == "barrage":
+				prompt = "%s — WAIT FOR BARRAGE TO LIFT (%s)" % [label_up, _format_time(_phase_remaining(state))]
+			else:
+				prompt = "%s — WAIT FOR ZERO HOUR (%s)" % [label_up, _format_time(_phase_remaining(state))]
 			break
 		var blockers: int = _living_enemies_in_radius(pos, radius + 1.5)
 		var active: Variant = state.active
@@ -1524,21 +1550,32 @@ func _update_interaction(delta: float) -> void:
 				var total: float = float(act.get("duration", 0.0))
 				var started: float = float(act.get("started_at", 0.0))
 				var remain: float = maxf(0.0, started + total - float(state.time))
-				var verb: String = "PLANTING CHARGE" if kind == "bomb_dugout" else "CLEARING"
-				prompt = "%s... %.1fs" % [verb, remain]
+				var verb: String = "PLANTING CHARGE" if kind == "bomb_dugout" else ("CLEARING & CAPTURING" if kind == "capture_strongpoint" else "CLEARING")
+				prompt = "%s %s... %.1fs" % [verb, role_name, remain]
 				if not e_held:
 					state.cancel_action()
 			else:
 				prompt = "BUSY"
 			break
+		if kind == "bomb_dugout" and str(state.dugout_status(target_id)) == "charge_planted":
+			var fuse_rem: float = 0.0
+			if state.dugout_fuses.has(target_id):
+				fuse_rem = maxf(0.0, float(state.dugout_fuses[target_id]) - float(state.time))
+			prompt = "CHARGE PLANTED — STAND CLEAR  %.1fs" % fuse_rem
+			break
 		if blockers > 0:
-			prompt = "CLEAR THE DEFENDERS FIRST"
+			prompt = "CLEAR THE DEFENDERS FIRST — %s (%d)" % [label_up, blockers]
+			break
+		if not in_range:
+			if kind == "bomb_dugout":
+				prompt = "MOVE TO THE DUGOUT — HOLD E TO PLANT CHARGE"
+			elif kind == "capture_strongpoint":
+				prompt = "MOVE INTO THE RING — HOLD E TO CAPTURE"
+			else:
+				prompt = "MOVE INTO THE RING — HOLD E TO CLEAR"
 			break
 		if kind == "bomb_dugout":
-			if str(state.dugout_status(target_id)) == "charge_planted":
-				prompt = "CHARGE PLANTED — STAND CLEAR"
-				break
-			prompt = "HOLD E — PLANT CHARGE"
+			prompt = "HOLD E — PLANT CHARGE AT DUGOUT"
 			if e_held:
 				if str(state.active_action_kind()) != "dugout_charge":
 					var res_d: Dictionary = state.begin_dugout_charge(target_id)
@@ -1552,7 +1589,7 @@ func _update_interaction(delta: float) -> void:
 				_cancel_active_if_released(true)
 		else:
 			var verb2: String = "CLEAR & CAPTURE" if kind == "capture_strongpoint" else "CLEAR"
-			prompt = "HOLD E — %s" % verb2
+			prompt = "HOLD E — %s %s" % [verb2, role_name]
 			if e_held:
 				var res_n: Dictionary = state.begin_node_action(target_id)
 				if not bool(res_n.get("ok", false)):
@@ -1571,28 +1608,58 @@ func _update_interaction(delta: float) -> void:
 				prompt = "CUTTING WIRE... %.1fs" % remain_w
 				handled = true
 	if not handled and state.active == null:
+		# Show pending/intact wire guidance for the closest belt within reach.
+		var best_wire_id: String = ""
+		var best_wire_dist: float = 1.0e9
 		for wid_v in state.wire_states.keys():
 			var wid: String = str(wid_v)
-			if str(state.wire_states[wid]) != "intact":
+			var wst_loop: String = str(state.wire_states[wid])
+			if wst_loop != "pending" and wst_loop != "intact":
 				continue
 			if not _wire_world.has(wid):
 				continue
 			var wd: Dictionary = _wire_world[wid] as Dictionary
-			var dist_w: float = _distance_to_polyline(Vector2(ppos.x, ppos.z), wd["points"] as Array)
-			if dist_w > Rules.WIRE_CUT_RANGE_M:
-				continue
+			var dw: float = _distance_to_polyline(Vector2(ppos.x, ppos.z), wd["points"] as Array)
+			if dw <= Rules.WIRE_CUT_RANGE_M and dw < best_wire_dist:
+				best_wire_dist = dw
+				best_wire_id = wid
+		if best_wire_id != "":
 			handled = true
-			if not WW1SectorRules.ACTION_ALLOWED_PHASES.has(state.phase()):
-				prompt = "WIRE — WAIT FOR ZERO HOUR"
+			var wst: String = str(state.wire_states[best_wire_id])
+			if wst == "pending":
+				if state.phase() == "barrage":
+					prompt = "WIRE BELT BLOCKS THE LINE — WAIT FOR BARRAGE TO LIFT (%s)" % _format_time(_phase_remaining(state))
+				elif state.phase() == "prep":
+					prompt = "WIRE BELT BLOCKS THE LINE — WAIT FOR ZERO HOUR (%s)" % _format_time(_phase_remaining(state))
+				else:
+					prompt = "WIRE BELT BLOCKS THE LINE — FOLLOW THE BARRAGE"
+			elif wst == "intact":
+				if not allowed_phase:
+					prompt = "WIRE — WAIT FOR ZERO HOUR (%s)" % _format_time(_phase_remaining(state))
+				else:
+					prompt = "HOLD E — CUT WIRE"
+					if e_held:
+						var res_w: Dictionary = state.begin_wire_cut(best_wire_id)
+						if not bool(res_w.get("ok", false)):
+							prompt = str(res_w.get("reason", "")).to_upper()
+					else:
+						_cancel_active_if_released(true)
+	# 2b) defensive point pressure / stand-to guidance.
+	if not handled and not e_held and mission_kind == "defense":
+		var threat: Dictionary = _defense_threat_prompt(ppos)
+		if not threat.is_empty():
+			prompt = str(threat.get("text", ""))
+			handled = true
+	if not handled and mission_kind == "defense":
+		for entry_v in _objectives_cache:
+			var entry_d: Dictionary = entry_v as Dictionary
+			if str(entry_d["kind"]) != "hold_node":
+				continue
+			var pos_d: Vector3 = entry_d["pos_world"] as Vector3
+			if Vector2(ppos.x - pos_d.x, ppos.z - pos_d.z).length() <= float(entry_d["radius"]) + 1.0:
+				if state.node_status(str(entry_d["target_id"])) != "lost":
+					prompt = "DEFEND %s — KEEP THE ENEMY OUT OF THE RING" % _role_label(str(entry_d["role"])).to_upper()
 				break
-			prompt = "HOLD E — CUT WIRE"
-			if e_held:
-				var res_w: Dictionary = state.begin_wire_cut(wid)
-				if not bool(res_w.get("ok", false)):
-					prompt = str(res_w.get("reason", "")).to_upper()
-			else:
-				_cancel_active_if_released(true)
-			break
 	# 3) traversal anchors (ladders and vaults, either side; ladders work both ways)
 	if not handled and state.active == null:
 		for t_v in traversal_anchors:
@@ -2439,67 +2506,535 @@ func _format_time(seconds: float) -> String:
 	return "%02d:%02d" % [total / 60, total % 60]
 
 
-func _refresh_hud() -> void:
-	if hud == null or player == null:
-		return
-	var hd: Dictionary = player.hd_state()
-	var lines: Array = []
-	var objective_bearings: Array = []
-	var objective_ranges: Array = []
-	var nearest_obj: Dictionary = {}
-	var nearest_dist: float = 1.0e9
+func _next_assault_objective_label() -> String:
+	if mission_kind != "assault":
+		return ""
 	for entry_v in _objectives_cache:
 		var entry: Dictionary = entry_v as Dictionary
 		var obj: Dictionary = _objective_for_target(str(entry["target_id"]))
-		if obj.is_empty():
+		if obj.is_empty() or not state.objective_done(obj):
+			return str(entry["label"])
+	return ""
+
+
+func _objective_action_hint(entry: Dictionary) -> String:
+	var kind: String = str(entry.get("kind", ""))
+	match kind:
+		"bomb_dugout":
+			return "Clear defenders, then HOLD E at the dugout to plant a charge. Stand clear of the blast."
+		"capture_strongpoint":
+			return "Clear defenders, then HOLD E to capture. Hold it against the counterattack until relief."
+		"clear_node":
+			return "Clear defenders, then HOLD E inside the ring to clear this position."
+		"hold_node":
+			return "Keep attackers out of the ring — they breach a point in 3 s."
+	return "Follow the brass beacon to the objective."
+
+
+func _node_threat_info(entry: Dictionary) -> Dictionary:
+	var target_id: String = str(entry.get("target_id", ""))
+	var pos: Vector3 = entry.get("pos_world", Vector3.ZERO) as Vector3
+	var radius: float = float(entry.get("radius", 4.0))
+	var count: int = 0
+	var capture: float = 0.0
+	var presence: bool = false
+	var min_dist: float = 100000.0
+	for rec_v in enemies:
+		var rec: Dictionary = rec_v as Dictionary
+		if not bool(rec.get("alive", false)):
 			continue
-		var kind: String = str(entry["kind"])
-		var done: bool = state.objective_done(obj)
-		var label: String = str(entry["label"])
-		var marker: String = "✓" if done else "▸"
-		var suffix: String = ""
-		if kind == "hold_node":
-			var st: String = state.node_status(str(entry["target_id"]))
-			if st == "lost":
-				marker = "×"
-				suffix = " — LOST"
-			elif done:
-				marker = "●"
-				suffix = " — HELD"
-			else:
-				suffix = " — CONTESTED"
-		elif done:
-			suffix = " — DONE"
-		lines.append("%s %s%s" % [marker, label, suffix])
-		var pos: Vector3 = entry["pos_world"] as Vector3
-		var dist: float = Vector2(player.position.x - pos.x, player.position.z - pos.z).length()
-		if not done or kind == "hold_node":
-			if dist < nearest_dist:
-				nearest_dist = dist
-				nearest_obj = entry
-	# Compass shows up to two nearest incomplete objectives (or relief anchor).
-	if not nearest_obj.is_empty():
-		var pos2: Vector3 = nearest_obj["pos_world"] as Vector3
-		objective_bearings.append(_bearing_to(pos2))
-		objective_ranges.append(nearest_dist)
-	elif state.phase() == "relief":
+		var actor: Node3D = rec.get("actor", null) as Node3D
+		if actor == null or not is_instance_valid(actor):
+			continue
+		var d: float = Vector2(actor.position.x - pos.x, actor.position.z - pos.z).length()
+		var tn: String = str(rec.get("target_node", ""))
+		var grp: String = str(rec.get("group", ""))
+		if tn == target_id or (grp in ["probe", "wave"] and d <= radius + 2.0):
+			presence = true
+			min_dist = minf(min_dist, d)
+			capture = maxf(capture, float(rec.get("capture_t", 0.0)))
+			if d <= radius + 10.0:
+				count += 1
+	return {"presence": presence, "count": count, "capture": capture, "min_dist": min_dist}
+
+
+func _defense_predicted_target_index(wave_index: int) -> int:
+	var roles: Array = ["front_bay_1", "front_traverse", "front_strongpoint"]
+	var role: String = str(roles[posmod(wave_index, roles.size())])
+	for i in range(_objectives_cache.size()):
+		if str((_objectives_cache[i] as Dictionary).get("role", "")) == role:
+			return i
+	return -1
+
+
+func _defense_threat_prompt(ppos: Vector3) -> Dictionary:
+	for entry_v in _objectives_cache:
+		var entry: Dictionary = entry_v as Dictionary
+		if str(entry["kind"]) != "hold_node":
+			continue
+		var target_id: String = str(entry["target_id"])
+		if state.node_status(target_id) == "lost":
+			continue
+		var info: Dictionary = _node_threat_info(entry)
+		if bool(info.get("presence", false)) and (int(info.get("count", 0)) > 0 or float(info.get("capture", 0.0)) > 0.0):
+			var name_up: String = _role_label(str(entry["role"])).to_upper()
+			if float(info.get("capture", 0.0)) > 0.0:
+				return {"text": "ENEMY TAKING %s — STOP THEM NOW" % name_up, "target_id": target_id}
+			return {"text": "%s UNDER ATTACK — CLEAR THE ATTACKERS" % name_up, "target_id": target_id}
+	return {}
+
+
+func _contact_bearings() -> Array:
+	var cand: Array = []
+	for rec_v in enemies:
+		var rec: Dictionary = rec_v as Dictionary
+		if not bool(rec.get("alive", false)):
+			continue
+		var actor: Node3D = rec.get("actor", null) as Node3D
+		if actor == null or not is_instance_valid(actor):
+			continue
+		var d: float = actor.position.distance_to(player.position)
+		if d > 135.0:
+			continue
+		var grp: String = str(rec.get("group", ""))
+		var priority: int = 0 if grp in ["probe", "wave"] else 1
+		cand.append({"priority": priority, "dist": d, "bearing": _bearing_to(actor.position + Vector3(0.0, 1.0, 0.0))})
+	cand.sort_custom(func(a, b):
+		if int((a as Dictionary)["priority"]) != int((b as Dictionary)["priority"]):
+			return int((a as Dictionary)["priority"]) < int((b as Dictionary)["priority"])
+		return float((a as Dictionary)["dist"]) < float((b as Dictionary)["dist"]))
+	var out: Array = []
+	for item_v in cand:
+		var item: Dictionary = item_v as Dictionary
+		var bearing: float = float(item["bearing"])
+		var dup: bool = false
+		for existing in out:
+			if absf(wrapf(bearing - float(existing), -180.0, 180.0)) < 18.0:
+				dup = true
+				break
+		if dup:
+			continue
+		out.append(bearing)
+		if out.size() >= 2:
+			break
+	return out
+
+
+func _optional_wire_text() -> String:
+	if mission_kind != "assault" or state == null:
+		return ""
+	var prefix: String = "german" if enemy_side == Rules.SIDE_GERMAN else "british"
+	var wid: String = prefix + "_wire_south"
+	if not state.wire_states.has(wid):
+		return ""
+	if str(state.wire_states[wid]) == "intact":
+		return "OPTIONAL · Cut the south wire (HOLD E) to open a second lane"
+	return ""
+
+
+func _wire_gap_marker_spec() -> Dictionary:
+	if mission_kind != "assault" or state == null or player == null:
+		return {}
+	var phase_name: String = state.phase()
+	if not (phase_name in ["prep", "barrage", "assault"]):
+		return {}
+	var prefix: String = "german" if enemy_side == Rules.SIDE_GERMAN else "british"
+	var wid: String = prefix + "_wire_north"
+	if not state.wire_states.has(wid) or not _wire_world.has(wid):
+		return {}
+	var wst: String = str(state.wire_states[wid])
+	if wst != "pending" and wst != "open":
+		return {}
+	var wd: Dictionary = _wire_world[wid] as Dictionary
+	var gap_center: Vector2 = wd.get("fx_point", Vector2.ZERO) as Vector2
+	var gp: Vector3 = _ground_pos_2(gap_center)
+	var rel: Vector2 = Vector2(player.position.x - gp.x, player.position.z - gp.z)
+	if rel.dot(_world_attack_dir) > 4.0:
+		return {}
+	if rel.length() < 7.0:
+		return {}
+	return {"slot": 3, "pos": gp, "text": "WIRE GAP\nLANE TO FIRE BAY I", "primary": false, "danger": false}
+
+
+func _compute_guidance() -> Dictionary:
+	var out: Dictionary = {
+		"active": false, "headline": "", "sub": "", "hint": "", "danger": false,
+		"active_world": Vector3.ZERO, "distance": 0.0, "rows": [],
+		"optional_text": _optional_wire_text(),
+		"optional_done": false,
+		"compass_bearings": [], "compass_ranges": [], "compass_indices": [],
+		"compass_active": 0, "contacts": [], "markers": [], "active_index": -1,
+		"zone_inside": false, "zone_kind": "", "zone_radius": 0.0, "zone_label": "",
+		"zone_danger": false, "inside_objective_zone": false,
+	}
+	if state == null or player == null or _objectives_cache.is_empty():
+		return out
+	var ppos: Vector3 = player.position
+	var phase_name: String = state.phase()
+	var total: int = _objectives_cache.size()
+	var done_flags: Array = []
+	var node_states: Array = []
+	var threat_infos: Array = []
+	for entry_v in _objectives_cache:
+		var entry: Dictionary = entry_v as Dictionary
+		var obj: Dictionary = _objective_for_target(str(entry["target_id"]))
+		done_flags.append((not obj.is_empty()) and state.objective_done(obj))
+		node_states.append(state.node_status(str(entry["target_id"])))
+		if mission_kind == "defense":
+			threat_infos.append(_node_threat_info(entry))
+	var rows: Array = []
+	var markers: Array = []
+	var headline: String = ""
+	var sub: String = ""
+	var hint: String = ""
+	var danger: bool = false
+	var active_world: Vector3 = Vector3.ZERO
+	var active_dist: float = 0.0
+	var active_index: int = -1
+	var compass_bearings: Array = []
+	var compass_ranges: Array = []
+	var compass_indices: Array = []
+	var compass_active: int = 0
+	var zone_radius: float = 0.0
+	var zone_name: String = ""
+	# ---------------- Relief handover overrides the objective card ----------------
+	if phase_name == "relief":
 		var ra: Dictionary = state.relief_anchor()
 		var rp: Array = ra.get("pos", [0.0, 0.0]) as Array
 		var rw2: Vector2 = _rules_to_world_2(Vector2(float(rp[0]), float(rp[1])))
 		var rp3: Vector3 = _ground_pos_2(rw2)
-		objective_bearings.append(_bearing_to(rp3))
-		objective_ranges.append(Vector2(player.position.x - rp3.x, player.position.z - rp3.z).length())
+		active_world = rp3
+		active_dist = Vector2(ppos.x - rp3.x, ppos.z - rp3.z).length()
+		headline = "RELIEF HANDOVER"
+		sub = "HOLD THE LINE  ·  %s LEFT" % _format_time(state.relief_remaining())
+		hint = "Keep the position until the relief takes over. Then the line is handed over."
+		zone_radius = 6.0
+		zone_name = "RELIEF HANDOVER"
+		compass_bearings.append(_bearing_to(rp3))
+		compass_ranges.append(active_dist)
+		compass_indices.append("R")
+		markers.append({
+			"slot": 0, "pos": rp3, "primary": true, "danger": false,
+			"text": "RELIEF HANDOVER\n%s · %s" % [_format_time(state.relief_remaining()), Guidance.format_distance(active_dist)],
+		})
+	# ---------------- Assault ----------------
+	elif mission_kind == "assault":
+		active_index = Guidance.assault_active_index(done_flags)
+		for i in range(total):
+			var entry_a: Dictionary = _objectives_cache[i] as Dictionary
+			var done_a: bool = bool(done_flags[i])
+			var tone_a: String = "done" if done_a else ("active" if i == active_index else "pending")
+			var prefix_a: String = "✓" if done_a else ("▸" if i == active_index else "·")
+			rows.append({
+				"text": "%s %d  %s%s" % [prefix_a, i + 1, str(entry_a["label"]), "  — DONE" if done_a else ""],
+				"tone": tone_a,
+			})
+		var wire_spec: Dictionary = _wire_gap_marker_spec()
+		if not wire_spec.is_empty():
+			markers.append(wire_spec)
+		if active_index >= 0:
+			var entry: Dictionary = _objectives_cache[active_index] as Dictionary
+			var pos_a: Vector3 = entry["pos_world"] as Vector3
+			active_world = pos_a
+			active_dist = Vector2(ppos.x - pos_a.x, ppos.z - pos_a.z).length()
+			var name_up: String = str(entry["label"]).to_upper()
+			headline = "%d/%d  %s" % [active_index + 1, total, name_up]
+			var radius_a: float = float(entry["radius"])
+			zone_radius = radius_a + 0.8
+			zone_name = _role_label(str(entry["role"])).to_upper()
+			var blockers_a: int = _living_enemies_in_radius(pos_a, radius_a + 1.5)
+			if phase_name == "prep":
+				sub = "WAIT FOR ZERO HOUR %s  ·  %s" % [_format_time(_phase_remaining(state)), Guidance.format_distance(active_dist)]
+			elif phase_name == "barrage":
+				sub = "WAIT FOR BARRAGE TO LIFT  ·  %s" % Guidance.format_distance(active_dist)
+			elif active_dist <= radius_a + 0.8:
+				sub = "AT %s  ·  HOLD E" % _role_label(str(entry["role"])).to_upper()
+				danger = blockers_a > 0
+				if blockers_a > 0:
+					sub = "CLEAR THE DEFENDERS  ·  %d LEFT" % blockers_a
+			elif blockers_a > 0 and active_dist <= radius_a + 16.0:
+				sub = "CLEAR THE DEFENDERS  ·  %s" % Guidance.format_distance(active_dist)
+				danger = true
+			else:
+				sub = "FOLLOW THE BRASS BEACON  ·  %s" % Guidance.format_distance(active_dist)
+			hint = _objective_action_hint(entry)
+			compass_bearings.append(_bearing_to(pos_a))
+			compass_ranges.append(active_dist)
+			compass_indices.append(str(active_index + 1))
+			compass_active = 0
+			for j in range(active_index + 1, total):
+				if not bool(done_flags[j]):
+					var entry_n: Dictionary = _objectives_cache[j] as Dictionary
+					var pos_n: Vector3 = entry_n["pos_world"] as Vector3
+					compass_bearings.append(_bearing_to(pos_n))
+					compass_ranges.append(Vector2(ppos.x - pos_n.x, ppos.z - pos_n.z).length())
+					compass_indices.append(str(j + 1))
+					break
+			markers.append({
+				"slot": 0, "pos": pos_a, "primary": true, "danger": danger,
+				"text": "%d/%d  %s\n%s" % [active_index + 1, total, name_up, Guidance.format_distance(active_dist)],
+			})
+		else:
+			# All required objectives taken; hold the strongpoint through the counterattack.
+			var strong_entry: Dictionary = {}
+			var strong_idx: int = total - 1
+			for i in range(total):
+				var e_s: Dictionary = _objectives_cache[i] as Dictionary
+				if str(e_s["kind"]) == "capture_strongpoint":
+					strong_entry = e_s
+					strong_idx = i
+					break
+			if strong_entry.is_empty():
+				strong_entry = _objectives_cache[total - 1] as Dictionary
+			var pos_s: Vector3 = strong_entry["pos_world"] as Vector3
+			active_world = pos_s
+			active_dist = Vector2(ppos.x - pos_s.x, ppos.z - pos_s.z).length()
+			active_index = strong_idx
+			zone_radius = float(strong_entry["radius"]) + 0.8
+			zone_name = "STRONGPOINT"
+			headline = "HOLD THE STRONGPOINT"
+			if phase_name == "counterattack":
+				var ca: String = str(state.ca_state)
+				var total_w: int = _total_waves()
+				if ca == "active" and state.ca_deadline_at != null:
+					headline = "REPEL WAVE %d/%d" % [mini(int(state.waves_spawned), total_w), total_w]
+					sub = "HOLD THE STRONGPOINT  ·  %s LEFT" % _format_time(maxf(0.0, float(state.ca_deadline_at) - float(state.time)))
+					danger = true
+					hint = "Kill the attackers before they take the strongpoint."
+				elif ca == "delay" and state.ca_deadline_at != null:
+					sub = "WAVE %d REPELLED  ·  NEXT WAVE %s" % [int(state.waves_repelled), _format_time(maxf(0.0, float(state.ca_deadline_at) - float(state.time)))]
+					hint = "Stand by — watch No Man's Land for the next wave."
+				elif ca == "warning" and state.ca_deadline_at != null:
+					sub = "COUNTERATTACK IN %s  ·  %d WAVES" % [_format_time(maxf(0.0, float(state.ca_deadline_at) - float(state.time))), total_w]
+					danger = true
+					hint = "Stand to the strongpoint — repel the counterattack."
+				else:
+					sub = "COUNTERATTACK BROKEN  ·  HOLD FOR RELIEF"
+					hint = "Keep the strongpoint until the relief arrives."
+			else:
+				sub = "COUNTERATTACK IN %s  ·  HOLD IT" % _format_time(_phase_remaining(state))
+				hint = "Dig in on the strongpoint. Keep the enemy out of the ring."
+			compass_bearings.append(_bearing_to(pos_s))
+			compass_ranges.append(active_dist)
+			compass_indices.append(str(strong_idx + 1))
+			compass_active = 0
+			markers.append({
+				"slot": 0, "pos": pos_s, "primary": true, "danger": danger,
+				"text": "%s\n%s" % [headline, Guidance.format_distance(active_dist)],
+			})
+	# ---------------- Defense ----------------
+	else:
+		var threat_flags: Array = []
+		var lost_flags: Array = []
+		for i in range(total):
+			var lost_i: bool = str(node_states[i]) == "lost"
+			lost_flags.append(lost_i)
+			var ti: Dictionary = threat_infos[i] as Dictionary
+			var under_i: bool = (not lost_i) and (
+				float(ti.get("capture", 0.0)) > 0.0 or int(ti.get("count", 0)) > 0
+			)
+			threat_flags.append(under_i)
+		var active_idx: int = Guidance.defense_active_index(threat_flags, lost_flags, 0)
+		var expected_idx: int = -1
+		for i in range(total):
+			if bool(lost_flags[i]):
+				continue
+			if bool((threat_infos[i] as Dictionary).get("presence", false)):
+				expected_idx = i
+				break
+		var predicted_only: bool = false
+		var expected_only: bool = false
+		if active_idx >= 0 and not bool(threat_flags[active_idx]):
+			if expected_idx >= 0:
+				active_idx = expected_idx
+				predicted_only = true
+				expected_only = true
+			elif phase_name == "counterattack" and int(state.waves_spawned) < _total_waves():
+				var pred_idx: int = _defense_predicted_target_index(int(state.waves_spawned))
+				if pred_idx >= 0 and not bool(lost_flags[pred_idx]):
+					active_idx = pred_idx
+					predicted_only = true
+		var active_danger: bool = active_idx >= 0 and bool(threat_flags[active_idx])
+		for i in range(total):
+			var entry_d: Dictionary = _objectives_cache[i] as Dictionary
+			var lost_d: bool = bool(lost_flags[i])
+			var th_d: bool = bool(threat_flags[i])
+			var st_text: String = "LOST" if lost_d else ("UNDER ATTACK" if th_d else "HELD")
+			var prefix_d: String = "×" if lost_d else ("!" if th_d else "✓")
+			var tone_d: String = "danger" if (lost_d or th_d) else ("active" if i == active_idx else "done")
+			rows.append({
+				"text": "%s %d  %s  — %s" % [prefix_d, i + 1, _role_label(str(entry_d["role"])), st_text],
+				"tone": tone_d,
+			})
+		if active_idx >= 0:
+			var entry_b: Dictionary = _objectives_cache[active_idx] as Dictionary
+			var pos_b: Vector3 = entry_b["pos_world"] as Vector3
+			var name_b: String = _role_label(str(entry_b["role"])).to_upper()
+			active_world = pos_b
+			active_dist = Vector2(ppos.x - pos_b.x, ppos.z - pos_b.z).length()
+			headline = "HOLD %s" % name_b
+			var radius_b: float = float(entry_b["radius"])
+			zone_radius = radius_b + 0.8
+			zone_name = name_b
+			if active_danger:
+				danger = true
+				headline = "DEFEND %s" % name_b
+				var ti_b: Dictionary = threat_infos[active_idx] as Dictionary
+				if float(ti_b.get("capture", 0.0)) > 0.0:
+					sub = "ENEMY TAKING THE POINT  ·  %s" % Guidance.format_distance(active_dist)
+				else:
+					sub = "UNDER ATTACK  ·  %s" % Guidance.format_distance(active_dist)
+				hint = "Kill the attackers inside the ring — they breach a point in 3 s."
+			elif predicted_only and expected_only:
+				danger = true
+				sub = "ENEMY CROSSING NML TO THIS POINT  ·  %s" % Guidance.format_distance(active_dist)
+				hint = "Move to the ring and stop them before they plant."
+			elif predicted_only:
+				sub = "NEXT WAVE TARGET  ·  %s" % Guidance.format_distance(active_dist)
+				hint = "Stand to this point — the counterattack is coming."
+			elif active_dist <= radius_b + 1.2:
+				sub = "IN POSITION  ·  KEEP ENEMIES OUT OF THE RING"
+				hint = "Hold all three points. Keep enemies out of the rings until relief."
+			else:
+				sub = "FOLLOW THE BRASS BEACON  ·  %s" % Guidance.format_distance(active_dist)
+				hint = "Hold all three points. Keep enemies out of the rings until relief."
+			for i in range(total):
+				var entry_m: Dictionary = _objectives_cache[i] as Dictionary
+				var pos_m: Vector3 = entry_m["pos_world"] as Vector3
+				var is_active_m: bool = i == active_idx
+				var m_danger: bool = bool(threat_flags[i]) or bool(lost_flags[i]) or (is_active_m and active_danger)
+				var status_m: String = "LOST" if bool(lost_flags[i]) else ("UNDER ATTACK" if bool(threat_flags[i]) else "HELD")
+				var text_m: String = "%s\n%s" % [_role_label(str(entry_m["role"])).to_upper(), status_m]
+				if is_active_m:
+					text_m = "%s\n%s" % [_role_label(str(entry_m["role"])).to_upper(), Guidance.format_distance(active_dist)]
+				markers.append({
+					"slot": i, "pos": pos_m, "primary": is_active_m, "danger": m_danger, "text": text_m,
+				})
+				compass_bearings.append(_bearing_to(pos_m))
+				compass_ranges.append(Vector2(ppos.x - pos_m.x, ppos.z - pos_m.z).length())
+				compass_indices.append(str(i + 1))
+			compass_active = active_idx
+	out["active"] = headline != ""
+	out["headline"] = headline
+	out["sub"] = sub
+	out["hint"] = hint
+	out["danger"] = danger
+	out["active_world"] = active_world
+	out["distance"] = active_dist
+	out["rows"] = rows
+	out["active_index"] = active_index
+	out["compass_bearings"] = compass_bearings
+	out["compass_ranges"] = compass_ranges
+	out["compass_indices"] = compass_indices
+	out["compass_active"] = compass_active
+	out["contacts"] = _contact_bearings()
+	var p2: Vector2 = Vector2(ppos.x, ppos.z)
+	var inside_obj: bool = active_world != Vector3.ZERO and zone_radius > 0.01 and Guidance.in_zone(ppos.x, ppos.z, active_world.x, active_world.z, zone_radius)
+	var zone_inside: bool = inside_obj
+	var zone_kind: String = "objective" if inside_obj else ""
+	var zone_label: String = ("IN OBJECTIVE AREA  ·  %s" % zone_name) if inside_obj else ""
+	var zone_danger: bool = inside_obj and danger
+	if not inside_obj and mission_kind == "assault" and phase_name in ["barrage", "assault", "counterattack"]:
+		if Guidance.in_corridor(ppos.x, ppos.z, _world_own_front.x, _world_own_front.y, _world_enemy_front.x, _world_enemy_front.y, 8.0, 22.0):
+			zone_inside = true
+			zone_kind = "nml"
+			zone_label = "CROSSING NO MAN'S LAND  ·  FOLLOW THE BARRAGE"
+			zone_danger = false
+	elif not inside_obj and mission_kind == "defense" and phase_name in ["assault", "counterattack"]:
+		if Guidance.in_corridor(ppos.x, ppos.z, _world_own_front.x, _world_own_front.y, _world_enemy_front.x, _world_enemy_front.y, 8.0, 22.0):
+			zone_inside = true
+			zone_kind = "nml"
+			zone_label = "IN NO MAN'S LAND  ·  WATCH FOR PROBES"
+			zone_danger = false
+	for mk_v in markers:
+		var mk: Dictionary = mk_v as Dictionary
+		if bool(mk.get("primary", false)) and zone_radius > 0.01:
+			mk["zone_radius"] = zone_radius
+			mk["inside_zone"] = inside_obj
+		else:
+			mk["zone_radius"] = 0.0
+			mk["inside_zone"] = false
+	out["zone_inside"] = zone_inside
+	out["zone_kind"] = zone_kind
+	out["zone_radius"] = zone_radius
+	out["zone_label"] = zone_label
+	out["zone_danger"] = zone_danger
+	out["inside_objective_zone"] = inside_obj
+	out["markers"] = markers
+	return out
+
+
+func _project_guidance_pointer(world_pos: Vector3, p_danger: bool, label_text: String, distance_m: float) -> Dictionary:
+	if player == null or player.camera == null or not player.camera.is_inside_tree():
+		return {}
+	if Vector2(player.position.x - world_pos.x, player.position.z - world_pos.z).length() < 1.2:
+		return {}
+	var cam: Camera3D = player.camera
+	var anchor: Vector3 = world_pos + Vector3(0.0, 2.8, 0.0)
+	var cam_xf: Transform3D = cam.global_transform
+	var local: Vector3 = cam_xf.basis.inverse() * (anchor - cam_xf.origin)
+	var in_front: bool = not cam.is_position_behind(anchor)
+	var projected: Vector2 = cam.unproject_position(anchor)
+	var vsize: Vector2 = get_viewport().get_visible_rect().size
+	if vsize.x <= 1.0 or vsize.y <= 1.0:
+		vsize = Vector2(1280.0, 720.0)
+	var safe: Rect2 = Rect2(436.0, 224.0, maxf(240.0, vsize.x - 436.0 - 70.0), maxf(180.0, vsize.y - 224.0 - 190.0))
+	var layout: Dictionary = Guidance.pointer_layout(vsize, safe, local, in_front, projected)
+	return {
+		"active": true,
+		"mode": str(layout["mode"]),
+		"pos": layout["pos"] as Vector2,
+		"dir": layout["dir"] as Vector2,
+		"label": label_text,
+		"distance_m": distance_m,
+		"distance_text": Guidance.format_distance(distance_m),
+		"danger": p_danger,
+	}
+
+
+func _update_waypoints(delta: float) -> void:
+	if _waypoint_markers.is_empty() or player == null:
+		return
+	var cam: Camera3D = player.camera
+	var cam_pos: Vector3 = cam.global_position if cam != null and cam.is_inside_tree() else player.eye_world()
+	var used: Dictionary = {}
+	var specs: Array = _guidance.get("markers", []) as Array
+	for spec_v in specs:
+		var spec: Dictionary = spec_v as Dictionary
+		var slot: int = int(spec.get("slot", 0))
+		if slot < 0 or slot >= _waypoint_markers.size():
+			continue
+		var marker: Node3D = _waypoint_markers[slot] as Node3D
+		marker.call(
+			"set_objective", spec["pos"] as Vector3, str(spec.get("text", "")),
+			bool(spec.get("primary", true)), bool(spec.get("danger", false)),
+			float(spec.get("zone_radius", 0.0)), bool(spec.get("inside_zone", false))
+		)
+		marker.call("advance", delta, cam_pos)
+		used[slot] = true
+	for i in range(_waypoint_markers.size()):
+		if not used.has(i):
+			var marker_i: Node3D = _waypoint_markers[i] as Node3D
+			marker_i.call("hide_marker")
+
+
+func _refresh_hud() -> void:
+	if hud == null or player == null:
+		return
+	var hd: Dictionary = player.hd_state()
+	var g: Dictionary = _compute_guidance()
+	_guidance = g
 	var phase_name: String = state.phase()
-	var clock_txt: String = "%s  ·  %s  ·  %s left" % [
+	var clock_txt: String = "%s  ·  T+%s  ·  MISSION %s LEFT" % [
 		str(CLOCK_TEXT_PHASE.get(phase_name, phase_name.to_upper())),
 		_format_time(float(state.time)),
 		_format_time(state.time_limit_remaining()),
 	]
 	if phase_name == "relief":
-		clock_txt = "RELIEF HANDOVER  ·  %s" % _format_time(state.relief_remaining())
+		clock_txt = "RELIEF HANDOVER  ·  %s LEFT" % _format_time(state.relief_remaining())
 	var wave_text: String = ""
 	if phase_name == "barrage":
-		wave_text = "BARRAGE LINE  +%d m" % int(round(state.barrage_line_m()))
+		wave_text = "BARRAGE LINE  +%d m  ·  %s TO LIFT" % [int(round(state.barrage_line_m())), _format_time(_phase_remaining(state))]
 	elif phase_name == "counterattack":
 		var ca: String = str(state.ca_state)
 		var total_w: int = _total_waves()
@@ -2556,9 +3091,23 @@ func _refresh_hud() -> void:
 			status_parts.append("STAMINA %d" % int(round(float(hd["stamina"]))))
 		elif float(hd["stamina"]) < 99.5:
 			status_parts.append("WINDED %d" % int(round(float(hd["stamina"]))))
+	var guide: Dictionary = {}
+	if bool(g.get("active", false)) and not bool(hd["downed"]) and not mission_finished and not bool(g.get("inside_objective_zone", false)):
+		guide = _project_guidance_pointer(
+			g["active_world"] as Vector3,
+			bool(g.get("danger", false)),
+			str(g.get("headline", "")),
+			float(g.get("distance", 0.0))
+		)
 	hud.refresh({
-		"objectives_text": "\n".join(lines),
 		"phase_label": "%s  ·  %s" % [str(mission_raw.get("name", mission_id)).to_upper(), str(SIDE_LABELS.get(player_side, "")).to_upper()],
+		"objective_headline": str(g.get("headline", "")),
+		"objective_sub": str(g.get("sub", "")),
+		"objective_hint": str(g.get("hint", "")),
+		"objective_danger": bool(g.get("danger", false)),
+		"checklist_rows": g.get("rows", []),
+		"optional_text": str(g.get("optional_text", "")),
+		"optional_done": bool(g.get("optional_done", false)),
 		"clock_text": clock_txt,
 		"wave_text": wave_text,
 		"ammo_text": ammo_text,
@@ -2569,8 +3118,15 @@ func _refresh_hud() -> void:
 		"max_health": float(hd["max_health"]),
 		"stamina": float(hd["stamina"]),
 		"bearing_deg": fposmod(-rad_to_deg(player.yaw), 360.0),
-		"objective_bearings": objective_bearings,
-		"objective_ranges": objective_ranges,
+		"objective_bearings": g.get("compass_bearings", []),
+		"objective_ranges": g.get("compass_ranges", []),
+		"objective_indices": g.get("compass_indices", []),
+		"compass_active_index": int(g.get("compass_active", 0)),
+		"contact_bearings": g.get("contacts", []),
+		"guide": guide,
+		"zone_inside": bool(g.get("zone_inside", false)),
+		"zone_label": str(g.get("zone_label", "")),
+		"zone_danger": bool(g.get("zone_danger", false)),
 		"downed": bool(hd["downed"]),
 	})
 
@@ -2782,6 +3338,8 @@ func restore_snapshot(snapshot: Dictionary) -> bool:
 	if hud != null and hud.has_method("hide_result"):
 		hud.call("hide_result")
 	_last_phase = ""
+	_refresh_hud()
+	_update_waypoints(0.0)
 	return true
 
 

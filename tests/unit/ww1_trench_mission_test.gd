@@ -663,10 +663,15 @@ func test_trench_mission_runtime_files_assets_and_scene_contract() -> void:
 		"res://game/src/ui/trench_fx.gd",
 		"res://game/src/ui/trench_mission_hud.gd",
 		"res://game/src/ui/trench_compass.gd",
+		"res://game/src/ui/trench_guidance_overlay.gd",
+		"res://game/src/ui/trench_waypoint_marker.gd",
 		"res://game/src/rules/ww1_trench_mission_rules.gd",
+		"res://game/src/rules/ww1_guidance_rules.gd",
 		"res://lookdev/trench_runtime/mission_smoke_probe.gd",
 		"res://lookdev/trench_runtime/mission_gameplay_probe.gd",
 		"res://lookdev/trench_runtime/mission_visual_probe.gd",
+		"res://lookdev/trench_runtime/mission_guidance_probe.gd",
+		"res://lookdev/trench_runtime/mission_reload_probe.gd",
 		"res://game/assets/ww1/animations/ww1_animation_library.res",
 		"res://game/assets/ww1/characters/grip_poses.json",
 		"res://game/assets/ww1/characters/british/british_rifleman_lod0.glb",
@@ -696,6 +701,18 @@ func test_trench_mission_runtime_files_assets_and_scene_contract() -> void:
 	assert_true(mission_src.contains("func advance"))
 	assert_true(mission_src.contains("_finish_mission"))
 	assert_true(mission_src.contains("try_revive_support"))
+	assert_true(mission_src.contains("ww1_guidance_rules.gd"))
+	assert_true(mission_src.contains("trench_waypoint_marker.gd"))
+	assert_true(mission_src.contains("_compute_guidance"))
+	assert_true(mission_src.contains("_update_waypoints"))
+	assert_true(mission_src.contains("_briefing_steps"))
+	var hud_src: String = FileAccess.get_file_as_string("res://game/src/ui/trench_mission_hud.gd")
+	assert_true(hud_src.contains("trench_guidance_overlay.gd"))
+	assert_true(hud_src.contains("objective_headline"))
+	assert_true(hud_src.contains("checklist_rows"))
+	var compass_src: String = FileAccess.get_file_as_string("res://game/src/ui/trench_compass.gd")
+	assert_true(compass_src.contains("objective_indices"))
+	assert_true(compass_src.contains("contact_bearings"))
 	var player_src: String = FileAccess.get_file_as_string("res://game/src/ui/trench_player.gd")
 	assert_true(player_src.contains("WW1MovementRules"))
 	assert_true(player_src.contains("WW1ActionTimeline") or player_src.contains("ww1_action_timeline.gd"))
