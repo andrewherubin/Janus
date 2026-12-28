@@ -11,7 +11,13 @@ Read it fully before editing. If instructions conflict, the stricter rule wins.
 4. `docs/ARCHITECTURE.md` - module boundaries and dependency direction
 5. `docs/context/COMMANDS.md` - exact local and CI commands
 6. `docs/context/STATE_OWNERSHIP.md` and `docs/context/CHANGE_MAP.md`
-7. `docs/V1_AUDIT.md` and `docs/V1_BACKLOG.md` - current V1 gap audit and prioritized backlog
+7. `docs/design/MERCENARY_AND_SECTION_WORK.md` and
+   `docs/design/PLAYTEST_ROADMAP.md` - **signed-off canonical Mercenary &
+   Section Work redesign (no levels/XP/classes/rarity/shared stash/gear shop;
+   personal kit patterns resolved by era manifests; Section Work co-op; v4
+   company save) and the current playtest roadmap** which supersedes
+   `docs/V1_AUDIT.md` / `docs/V1_BACKLOG.md` planning for this phase (V1 docs
+   remain historical gap/audit references)
 8. `docs/design/NEXT_ERA_CARRYOVER.md`, `docs/design/WW1_QUALITY_STANDARDS.md`,
    `docs/design/WW1_VERTICAL_SLICE.md`, `docs/design/ww1_standards.json`,
    `docs/design/MULTI_ERA_ARCHITECTURE.md`,
@@ -36,8 +42,12 @@ describe WW1 as implemented before code/assets/tests exist. All new-era work
 must obey:
 
 - **Carryover:** invariants, deterministic rules/parity, host authority, local
-  saves, `$0` recurring cost, roster/XP/contract patterns, release/update
-  tooling and asset governance carry forward. WW2 maps, POIs, mission chains,
+  saves, `$0` recurring cost, named-person/roster/permadeath/contract patterns,
+  release/update tooling and asset governance carry forward. For the current
+  playtest phase the signed Mercenary & Section Work design supersedes the
+  inherited levels/XP/specialization/class/rarity/shared-stash/gear-shop layer
+  (see `docs/design/MERCENARY_AND_SECTION_WORK.md` + `PLAYTEST_ROADMAP.md`);
+  WW2 maps, POIs, mission chains,
   camps, procedural hero art, 24-bone character GLBs, procedural gun OBJs and
   generated synthetic audio are retired for the new era (archive, do not
   polish).
@@ -90,7 +100,22 @@ must obey:
   re-theme, pocket world and solo trench mission runtime implemented; co-op
   replication/Gates pending):** seven feasibility spikes, Gate 0 decisions and
   binding quality/LOD/carryover standards are committed under `docs/spikes/`
-  and `docs/design/`; a WW1 audio foundation and `WW1AudioRuntime` module exist
+  and `docs/design/`; the **signed-off Mercenary & Section Work redesign**
+  (`docs/design/MERCENARY_AND_SECTION_WORK.md`, enforced headline values in
+  `docs/design/ww1_standards.json` `mercenary_section_work`) and **current
+  playtest roadmap** (`docs/design/PLAYTEST_ROADMAP.md`) are design-only:
+  implementation has not started; in-flight playtest fixes (mouse look, jump/
+  step-up/clipping, stamina, ladder/reload animation, mission clarity) are
+  handled in Phase 0. The design replaces levels/XP/classes/rarity/capacities/
+  shared stash/gear shop with personal mercenaries (max 3 traits, max 2 bonded
+  mods, kit pattern/tier recipe resolved by era manifests, v4 `janus-company-
+  v1` save with hard reset and no migration, tiered recruitment, deeds/Legend/
+  Hall/Roll of Honour), Section Work co-op (soft labels, crew tasks with
+  generic fallbacks + field stores, team relief/abandon-downed, capability
+  revive, 1-7 count/lane/frontage/site scaling, credits/citations, host-
+  authoritative session protocol v4) and a 3-tab DEPLOY/SECTION/LAN shell; the
+  roadmap phases (0-5) are the ordering contract for this work; a WW1 audio
+  foundation and `WW1AudioRuntime` module exist
   and are headless-tested (wired into Feel Lab/trench mission runtime; manual
   listening QA pending); the multi-era architecture contract
   (`docs/design/MULTI_ERA_ARCHITECTURE.md` + drop-in guide),

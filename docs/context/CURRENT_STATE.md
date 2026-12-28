@@ -27,6 +27,65 @@ multi-era architecture stream. Manual 2-PC LAN validation, full gameplay replica
 manual GPU visual/performance review, manual movement feel QA, ADS sight-picture QA,
 legacy 2 km map/POI QA, WW1 co-op replication and manual WW1 UI/trench gameplay
 1080p/1280x720 visual/accessibility/listening QA remain partial/pending.
+**Mercenary & Section Work redesign (2026-12-28): signed-off design/roadmap
+only — implementation not started;** see the section below and
+`docs/design/MERCENARY_AND_SECTION_WORK.md` / `docs/design/PLAYTEST_ROADMAP.md`.
+The current game still runs levels/XP/class/rarity/equip/save v3; in-flight
+playtest fixes (mouse look, jump/step-up/clipping, stamina, ladder/reload
+animation, mission clarity) live on separate branches and are not merged on
+this design branch.
+
+## Mercenary & Section Work Redesign + Playtest Roadmap (Signed-Off Design Only, 2026-12-28; Implementation Not Started)
+
+- **Signed-off canonical design:** `docs/design/MERCENARY_AND_SECTION_WORK.md`
+  (user-approved direction + critical review resolving contradictions across
+  five follow-up spikes) defines the playtest-stage redesign: personal
+  Hunt-style mercenaries (named person record, 3-trait max capability-domain
+  traits, max 2 bonded mod families, pattern + kit tier + mods/wear recipe with
+  no concrete item ids), 10 universal kit patterns / 14 capability domains / 6
+  mod families / 3 bounded kit tiers (Issue/Veteran/Signature ≤ +20% total and
+  ≤ +1/domain vs Issue, no new verbs/exclusives), era kit manifests per
+  side/item/labels/visuals/8–9 crew tasks with black-powder policy and zero
+  cross-era/wrong-side resolution; tiered recruitment (Founder/Volunteer free,
+  Contractor £40, Specialist £80, Renowned £140, one paid notice/cycle for 2
+  candidates + guaranteed pattern, free Volunteer intake/emergency floor);
+  ledger economy (start £120, fees £120/£180, optional +£30, treatment/gratuity
+  £15 clamped, no debt/gear shop); 13 shared deeds + Veteran/Remarkable/
+  Legend-Elect thresholds, bounded Veteran/Legend pensions, Hall of Fame vs
+  Roll of Honour, cosmetic legacy sinks; Section Work co-op without classes
+  (soft labels, advisory coverage, crew tasks with generic fallbacks +
+  contract-only field stores, 4 s/3 s capability revive channel 25 HP cost/50
+  heal/30 s bleed/no self-revive, team relief + 3 s abandon-downed, credits/
+  citations/notable feed only, exact 1–7 count/lane/frontage/site scaling never
+  HP/aim, host protocol v4 needs); 3-tab `DEPLOY`/`SECTION`/`LAN` shell with
+  dossier/draft/kit preview/retirement modal/Hall/results; clean save schema
+  v4 `janus-company-v1` with hard reset and **no v3→v4 migration**. Explicit
+  rejections: levels/XP/skill trees/class locks/capacities/rarity labels/
+  shared stash/offline gear buying/per-mission kit assembly/constant build
+  loop/paid real-money/Hall stacking perks.
+- **Current roadmap:** `docs/design/PLAYTEST_ROADMAP.md` (supersedes older
+  V1 WW2 planning/backlog prioritization for this phase; V1 docs remain
+  historical references): Phase 0 finish/merge in-flight playtest fixes;
+  Phase 1A/1B parallel pure rules/data/save v4 + kit/Section Work + GDScript
+  parity; Phase 2 3-tab UI/dossier/draft/Hall/results + probes; Phase 3 trench
+  runtime integration; Phase 4 ENet protocol v4 co-op replication/settlement/
+  smokes/reconnect; Phase 5 tuning/QA/next-era design/legacy cleanup. Design
+  is signed off; **no production code/data/assets have been changed for the
+  redesign yet** and Gates 1–5 remain unsigned.
+- **Spikes/prototypes merged into this branch:** `docs/spikes/` now also holds
+  `MERCENARY_SYSTEM_CRITIQUE.md`, `MERCENARY_HUNTER_MODEL.md`,
+  `COOP_WITHOUT_CLASSES.md`, `ERA_KIT_FAMILIES.md`,
+  `RECRUITMENT_LEGENDS.md` + five deterministic prototypes under
+  `tools/spikes/` (all self-check PASS; spike artifacts only, never imported
+  by `game/src`); `docs/spikes/README.md` indexes them. Headline design
+  invariants are validated from `docs/design/ww1_standards.json`
+  (`mercenary_section_work`) by `tools/validate_standards.py`.
+- **Truthful guardrail updates:** `AGENTS.md`, `STATE_OWNERSHIP.md`,
+  `CHANGE_MAP.md`, `MULTI_ERA_ARCHITECTURE.md`, `MULTI_ERA_DROP_IN_GUIDE.md`,
+  `WW1_VERTICAL_SLICE.md`, `NEXT_ERA_CARRYOVER.md` and `INVARIANTS.md` (pending
+  amendment note for Support-only revive capability) point at the signed
+  design/roadmap; live implementation status above is unchanged (current game
+  still runs the inherited roster/XP/class/rarity/save-v3 system).
 
 ## WW1 Trench Mission Runtime Slice (Implemented on branch `ww1/trench-runtime`, 2026-12-28; Wired Into Normal Solo Flow via `ww1/mission-flow`, Co-op Replication Pending, Not Gate-Signed)
 

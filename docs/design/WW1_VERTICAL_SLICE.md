@@ -18,6 +18,17 @@ QA and Gates 2-5 remain pending. Governed by
 [`docs/design/ww1_standards.json`](ww1_standards.json),
 [`WW1_QUALITY_STANDARDS.md`](WW1_QUALITY_STANDARDS.md) and
 [`NEXT_ERA_CARRYOVER.md`](NEXT_ERA_CARRYOVER.md).
+**Playtest-stage redesign update (2026-12-28, design only):** the signed
+[`MERCENARY_AND_SECTION_WORK.md`](MERCENARY_AND_SECTION_WORK.md) contract and
+[`PLAYTEST_ROADMAP.md`](PLAYTEST_ROADMAP.md) sequence replace the inherited
+four-class/XP/rarity/equip slice language with personal mercenaries (3-trait
+capability-domain traits, max 2 bonded mods, pattern/kit-tier/manifest-resolved
+kit), 8 WW1 universal patterns + crew tasks/generic fallbacks/field stores,
+tiered recruitment/economy/ledger, deeds/Legend/Hall/Veterans/Roll of Honour,
+Section Work co-op (revive capability, team relief, 1–7 scaling) and clean v4
+`janus-company-v1` save. Until roadmap phases land the implemented code still
+runs the old rules; Gates 1–5 remain unsigned and manual QA/co-op replication
+pending.
 
 ## Slice Identity
 
@@ -47,10 +58,17 @@ QA and Gates 2-5 remain pending. Governed by
 - **First-slice exclusions:** gas alarms/masks/gas warfare, vehicles, campaign
   meta, second pocket, French/US factions, full raid/rescue/OP/strongpoint
   mission set.
-- **Roles (4 classes + kit):** `rifleman` (SMLE / Mills / bayonet; Lewis Gun
-  as kit), `bomber` (grenades/demolition/wire cutting), `sniper` (scoped SMLE/
-  observation), `signaller` (field telephone/whistle/revive/report support).
-  Mission completable solo by any role with slower generic fallbacks.
+- **Roles (current implemented legacy of slice; superseded by signed
+  redesign for implementation phases):** `rifleman` (SMLE / Mills / bayonet;
+  Lewis Gun as kit), `bomber` (grenades/demolition/wire cutting), `sniper`
+  (scoped SMLE/observation), `signaller` (field telephone/whistle/revive/
+  report support). Mission completable solo by any role with slower generic
+  fallbacks. **Signed redesign:** no classes/caps; 8 WW1 kit patterns
+  (line, marksman, heavy, skirmisher, sapper, signaller, medic, duelist) with
+  soft labels, capability-domain traits/mods, crew tasks with generic
+  fallbacks + field stores, capability revive, team relief/abandon-downed,
+  and 1–7 count/lane/frontage scaling — see
+  `MERCENARY_AND_SECTION_WORK.md` §2/§5 and `PLAYTEST_ROADMAP.md`.
 - **Weapons/core roster:** SMLE No.1 MkIII, Gewehr 98, Webley Mk VI, Luger P08,
   Lewis Gun, MG08/15 (enemy world/emplacement), Mills No.5, Stielhandgranate
   M1917, Pattern 1907 bayonet, trench club. Second wave: French/US (Berthier/
@@ -163,13 +181,16 @@ Scope:
   while aiming/crouched), slower ADS/handling, contextual vault/ladder/climb/
   mantle, no decorative jump; movement/capsule/cover tests pass.
 - **Invariants/regressions:** permadeath, no regen, friendly fire off, host
-  authority, local saves, $0 verified; **hard reset** v2 profiles into a fresh
-  v3 profile (no WW2 progress carried); deterministic sector snapshot
+  authority, local saves, $0 verified; current v3 profile hard-resets v2; the
+  signed redesign replaces this with fresh **v4 `janus-company-v1` hard reset
+  below v4, no v3→v4 migration** (Phase 1); deterministic sector snapshot
   round-trip; ENet lobby + trench mission headless smoke passes for both sides;
   no new runtime dependency; gas/masks not required in this slice.
-- **UX:** Command Post -> Orders (trench map) -> Kit -> Loading -> Mission ->
-  Results works without dead ends; results show casualties, objective outcome,
-  XP and relief/withdrawal; text stays sparse/atmospheric per UI standards.
+- **UX:** current Command Post -> Orders (trench map) -> Kit -> Loading ->
+  Mission -> Results works without dead ends; signed redesign target is
+  3-tab `DEPLOY`/`SECTION`/`LAN` shell with dossier/draft/Hall/results
+  person-first debrief (Section Work credits, ledger, deeds; no XP/levels);
+  text stays sparse/atmospheric per UI standards.
 - **Audio (Gate 5):** layered CC0 48 kHz directional soundscape, no synthetic
   tones, loudness/master limiter targets met, manual headphone/speaker + 2-PC
   LAN listening QA signed off.
