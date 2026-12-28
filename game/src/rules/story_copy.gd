@@ -128,6 +128,15 @@ const OUTCOME_CAUSES: Dictionary = {
 	"squad_wiped": "The squad was wiped out before extraction.",
 	"failed": "The squad failed to reach extraction.",
 	"all_dead": "All mercenaries were lost in the field.",
+	"relief_handover": "All objectives were secured and the position was handed over to the relief.",
+	"phase_plan_complete": "The mission objective was secured and the relief handover began.",
+	"line_breached": "The defensive line was breached before the relief arrived.",
+	"player_killed": "The deployed operative was killed in action.",
+	"bled_out": "The deployed operative bled out before support could arrive.",
+	"phase_timeout": "The phase clock expired before the objective was secured.",
+	"timeout": "The mission clock expired before the relief arrived.",
+	"mission_complete": "The mission was completed successfully.",
+	"mission_failed": "The mission ended in failure.",
 }
 
 

@@ -1,6 +1,6 @@
 # Janus Project Structure
 
-**Status:** Current (pure-Python core + runnable Godot 4.8 client; imported 3D model pipeline; multi-era architecture foundations seeded)
+**Status:** Current (pure-Python core + runnable Godot 4.8 client; multi-era architecture foundations seeded; WW1 trench mission runtime wired into normal solo flow via data-driven flow/loading/result seams)
 **Last updated:** 2026-12-28
 
 ## Directory Layout
@@ -29,12 +29,12 @@ game/
     models/                     Generated OBJ + MTL models (weapons, view weapons, soldiers, props)
     logo.svg, janus.ico         UI logo and Windows icon
   data/
-    era_profiles.json           Multi-era profile registry (WW1 profile: theme/copy/factions/runtime/audio/preload/save metadata)
+    era_profiles.json           Multi-era profile registry (WW1 profile: theme/copy/factions/map/runtime/audio/preload/save metadata)
     eras.json                   Eras, factions, environments, weapons
     weapons.json                Weapon stats
     enemies.json                Enemy archetypes
     maps.json                   Shared 2 km historically inspired map, 4 large POIs, elevation heightfield, roads/fields/water/POIs
-    missions.json               Mission records bound to map/site/weather/enemies/objectives
+    missions.json               Active mission records bound to map/site/weather/enemies/objectives (runtime kind/scene resolved via era profile mapping)
   src/
     core/                       Pure deterministic rules, stdlib only
       roster.py                 Roster, recruitment rarity, class capacity, identity integration
@@ -72,10 +72,13 @@ game/
       story_copy.gd             Central company-voice briefing/onboarding/outcome copy catalog
       onboarding_rules.gd       Pure persisted onboarding state (seen/don't-show-again/replay)
       contextual_help.gd        Pure rate-limited in-mission hint selection
-      strategic_map_rules.gd    WW1 Ancre/Juniper trench map data/labels/pins (to move into WW1 era pack)
-      era_profile.gd            Era profile validation/accessors/runtime scene resolution
-      era_registry.gd           Multi-era registry: theme/copy/factions/mission runtime/contract/loading resolution + fallback
-      loading_rules.gd          Pure loading resource plan/progress/stage/failure helpers (path list migration to profile preload pending)
+      strategic_map_rules.gd    Static WW1 Ancre/Juniper trench map pin positions/labels for Orders map (multi-era map renderer deferred)
+      era_profile.gd            Era profile schema validation/accessors/mission runtime kind+scene resolution
+      era_registry.gd           Multi-era registry: theme/copy/factions/content/audio/save/preload/mission/contract/loading-plan resolution + neutral fallback
+      era_context.gd            Cached EraRegistry accessor for flow/loading/contract/result helpers + test registry override
+      mission_runtime_registry.gd Data-driven runtime/flow scene resolution through EraRegistry profile runtime maps (flow scene + legacy multiplayer fallback)
+      mission_flow_rules.gd     Era-agnostic contract/mission/era options, deterministic seed, normalized janus-mission-result-v1 mapping + apply-to-GameState progression/permadeath/journal
+      loading_rules.gd          Pure loading plan/runtime scene routing/progress/stage/failure helpers (EraRegistry preload manifest + mission data driven)
     ui/                         Godot scenes/scripts: Boot, tabbed Command shell (hub.tscn: Deploy/Mercenaries/Recruit/Contracts/Armory/Multiplayer tabs), platform bays, tactical contracts map, Loading, Lobby (reusable LobbyPanel), Mission, Results, Settings, Profile, onboarding/field-manual overlay, shared UITheme + procedural operations-table backdrop/command glyphs + 3D mercenary model preview
       command_backdrop.gd       Procedural operations-table backdrop (map/grid/lamp/grain/watermarks/vignette; low-rate flicker disabled in reduced motion)
       command_glyph.gd          Procedural line/silhouette glyph set for tabs/classes/kits/objectives/status/onboarding icons
@@ -84,10 +87,19 @@ game/
       profile.gd                Local-only profile/save/backup/journal/diagnostics screen
       onboarding_overlay.gd     Skippable onboarding + replayable field manual overlay
       platform_bay.gd           Numbered platform bay (static unarmed 3D preview or open/remote placeholder)
-      tactical_map.gd           Custom-drawn Cotentin land/sea/roads/river/compass/pin map control
-      loading.gd / loading.tscn Full-screen loading transition (threaded preload/progress/timeout/failure/retry/handoff)
+      tactical_map.gd           Custom-drawn WW1 Ancre/Juniper trench blueprint map control (multi-era map renderer deferred)
+      loading.gd / loading.tscn Full-screen loading transition (era-profile resource plan, progress/timeout/failure/retry, solo mission-flow or multiplayer runtime handoff)
+      mission_flow.gd/.tscn     Generic mission flow host: configures/instantiates data-selected runtime, generic options interface, pause/resume/abort guard, normalized result -> GameState -> results handoff
       lobby_panel.gd            Reusable LAN lobby panel embedded in shell Multiplayer tab and lobby.tscn wrapper
       perf_overlay.gd           Reusable hidden-by-default F3 debug performance overlay (headless-safe, throttled; lab-wired only)
+      trench_mission.tscn/.gd   Lean solo WW1 Juniper Trench mission runtime (assault + defense, both sides; wired into normal solo flow via mission_flow; minimal flow_mode/override_seed/configure_runtime hooks)
+      trench_player.gd          First-person heavy-sim player controller reusing Feel Lab rig/audio + movement/timeline rules
+      trench_enemy_actor.gd     LOD enemy presenter (cached GLB templates, AnimationTree locomotion, near-only weapon IK overlay)
+      trench_fx.gd              Pooled tracer/muzzle/billboard-smoke/impact/explosion FX
+      trench_mission_hud.gd     Khaki/brass mission HUD, briefing/debrief overlays, damage vignette
+      trench_compass.gd         Compass strip + objective bearing/range marker
+      ww1_trench_mission_rules.gd (rules/) Pure side mirroring, ammo/reserve, player vitals/no-FF/bleed, rosters, hit math, snapshot validation
+      mission.gd / mission.tscn Legacy WW2 mission scene/world retained for ENet LAN co-op path, net-smoke and its tests/probes until WW1 co-op replication; not the default solo mission
   lookdev/
     integrated_bay/             Gate 1 integrated look-dev bay scene/scripts + station bench hook
     perf_baselines/             Committed same-machine reference performance baselines
@@ -106,7 +118,8 @@ game/
 tests/
   run_tests.gd                  Headless GDScript test entrypoint
   framework/                    Minimal GDScript test framework
-  unit/                         GDScript unit tests (rules, services, mission models/assets)
+  fixtures/                     Test-only fixtures (synthetic second-era catalog for flow seam tests)
+  unit/                         GDScript unit tests (rules, services, mission models/assets, mission flow seams)
 docs/
   ARCHITECTURE.md               This file
   PLAYTEST.md                   Player-facing test checklist

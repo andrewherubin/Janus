@@ -24,13 +24,15 @@
 > PASS including byte-identical rebuild; `tools/ww1_art/verify_terrain.py` PASS
 > byte-identical; audio manifest / weapon assets / WW1 characters / trench kit
 > validators PASS; `build_ww1_parity_fixtures.py --check` OK; release-docs
-> truth tests PASS. **Pending / not signed off:** the 256 m Juniper pocket is a
-> look-dev/runtime world and is not yet wired into the trench mission runtime,
-> UI or era switch; the active UI is re-themed to WW1 operations-table/trench
-> map and WW1 soldier/weapon previews, but the playable mission loop still uses
-> the temporary legacy WWII mission scene/world; characters, weapons, audio and
-> mission rules are not integrated into `WW1PocketWorld` or the trench runtime;
-> external blind/manual Gate 1 review and Gates 1-5 sign-off remain pending.
+> truth tests PASS. **Update on `ww1/mission-flow` (2026-12-28):** the WW1
+> trench mission runtime (backed by the 256 m Juniper pocket with characters/
+> weapons/audio/rules) is now wired into the normal local solo flow via the
+> data-driven `mission_flow` host/`EraProfile`/`MissionRuntimeRegistry`/
+> `MissionFlowRules` seams; legacy mission scene remains only for ENet LAN
+> co-op/legacy tests. **Pending / not signed off:** WW1 co-op mission
+> replication, gate sign-off, external blind/manual Gate 1 review, manual
+> interactive/listening QA, full multi-era UI tokenization/save/extra-era
+> content remain pending; Gates 1-5 are not signed off.
 >
 > **Branch status (historical, `ww1/main-integration`):** Local integration
 > branch created from `origin/main` (`6a1ec96`); not pushed and not merged to

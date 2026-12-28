@@ -11,11 +11,19 @@
 the Boot/Command Post/Orders/Kit/Results/Loading/Profile/Settings/onboarding UI
 are re-themed to the WW1 Somme/Ancre September 1916 pivot (British/German sides,
 trench-sector map, committed WW1 soldier/weapon previews, local save v3 hard
-reset). A compiled 256 m Juniper Trench pocket world look-dev lab (terrain/kit
-assets, runtime sampler/loader, 7 stations) is also merged and validates
-byte-identically, but is not yet wired into the mission runtime/UI; the
-playable mission loop below is still the temporary legacy WWII mission
-scene/world until the WW1 trench runtime lands.
+reset). The compiled 256 m Juniper Trench pocket world backs the WW1 trench
+mission runtime, and the normal local **solo** flow now plays the WW1 trench
+mission end to end (Orders/contract -> Loading -> generic data-driven
+`mission_flow` host -> trench runtime -> objectives/XP/rewards/permadeath/
+journal/save -> Results, both missions and both sides; host pause/abort guard).
+Mission runtime/loading/result/side/copy/theme seams are data-driven from era
+profile + mission runtime data with a synthetic second-era fixture test; full
+multi-era UI tokenization/extra eras remain deferred. The temporary legacy
+WWII mission scene/world is no longer the default solo mission; it remains
+for the existing ENet LAN co-op path and legacy tests/probes until WW1 co-op
+replication lands (the historical feature list below describes the legacy
+prototype and its playtest build). Manual interactive/listening QA, external
+Gate review and Gates 1-5 sign-off remain pending.
 
 ### What this build includes
 

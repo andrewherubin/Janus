@@ -611,10 +611,13 @@ func _style_manifest_card(card: PanelContainer, accent: Color) -> void:
 func _results_player_side() -> String:
 	if GameState.active_contract != null and str(GameState.active_contract.player_side) != "":
 		return str(GameState.active_contract.player_side)
+	var era := EraContext.default_era_id()
+	if GameState.active_contract != null and str(GameState.active_contract.era) != "":
+		era = str(GameState.active_contract.era)
 	var merc := GameState.get_active_merc()
 	if merc != null:
 		return IdentityRules.origin_side(str(merc.origin))
-	return ContentService.DEFAULT_PLAYER_SIDE
+	return EraContext.default_side(era)
 
 
 func _mission_name_for_contract(contract_id: String) -> String:

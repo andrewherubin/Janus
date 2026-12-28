@@ -10,11 +10,14 @@ and WW1 UI re-theme). This is **pocket look-dev / runtime evidence only**; it
 is **not** a passed Gate 1, not a mission scene and not a claim that the WW1
 era pivot is complete. External blind/manual review, characters/weapons in the
 pocket scene, mission/UI/era wiring and Gates 1-5 sign-off remain pending. The
-pocket lives alongside the active WW1 catalogs and re-themed UI; the legacy
-WW2 mission scene remains the playable fallback until the trench runtime lands.
-Merged verification: `python tools/dev.py verify` PASS, Python 1209 passed / 1
-skipped, coverage 97.20%, GDScript 523 passed / 0 failed / 67 files,
-multiplayer harness 5/5, ENet lobby+mission smokes PASS,
+pocket lives alongside the active WW1 catalogs and re-themed UI; the WW1
+trench mission runtime (backed by this pocket) is now wired into the normal
+local solo flow on `ww1/mission-flow`, while the legacy WW2 mission scene
+remains only for the ENet LAN co-op path/legacy tests until WW1 co-op
+replication lands. Pocket-merge verification (historical): `python tools/dev.py
+verify` PASS, Python 1209 passed / 1 skipped, coverage 97.20%, GDScript 523
+passed / 0 failed / 67 files, multiplayer harness 5/5, ENet lobby+mission
+smokes PASS,
 `python tools/ww1_art/verify_pocket.py` byte-identical rebuild PASS.
 
 ## 1. Scope and coordinate system
@@ -378,9 +381,12 @@ without runtime compression for the pocket's texture set.
 - Not a Gate 1 pass: external blind 3-reviewer/manual QA review is pending;
   the agent's delegated visual inspection only confirms coherent non-blank
   stations and the targeted defects above were fixed.
-- The pocket is a look-dev / runtime scene, not a playable mission: player
-  movement/combat, characters/weapons/FP arms, Audio, mission rules/UI, era
-  switching and ENet replication are not wired into `WW1PocketWorld`. The
+- `WW1PocketWorld` itself remains a reusable look-dev/runtime world loader: the
+  playable solo WW1 trench mission (`trench_mission.tscn/.gd`, wired into the
+  normal local flow via `mission_flow`) composes it with player movement/combat,
+  characters/weapons/FP arms, WW1 audio, mission rules/HUD and progression;
+  multi-era switching and ENet co-op mission replication are not wired into
+  `WW1PocketWorld` (LAN still routes to the legacy mission scene). The
   server/core sector rules and content data exist separately (see
   `docs/context/CURRENT_STATE.md`).
 - Optional `HeightMapShape3D` collision builders exist in `WW1TerrainField`,
