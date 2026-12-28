@@ -1,18 +1,36 @@
 # WW1 Trench Mission Runtime — Juniper Trench Vertical Slice
 
-**Status:** Implemented on branch `ww1/trench-runtime` (2026-12-28, base
-`afe530c`), committed but **not pushed/merged**. A new lean solo-playable
-trench mission scene (`game/src/ui/trench_mission.tscn` / `.gd`) runs both
-side-parameterized WW1 missions on the compiled 256 m Juniper Trench pocket:
-`ww1_over_the_top` (assault) and `ww1_stand_to` (defense), from either
-British/Commonwealth or German Empire contracts. It is **not wired into Boot,
-Hub, contracts, Loading, Results, save/XP/roster or ENet co-op yet**; the
-legacy WW2 `mission.gd` scene/world remains untouched as the main-menu
-fallback. Manually reviewed Forward+ screenshots and local probes pass below,
-but this is not a Gate 1-5 sign-off and manual interactive playtesting,
-listening QA and external review remain pending.
+**Status:** Previously implemented on branch `ww1/trench-runtime` (2026-12-28)
+and **now wired into the normal local solo game flow on `ww1/mission-flow`**
+via the generic data-driven `mission_flow.tscn/.gd` host. A lean
+solo-playable trench mission scene (`game/src/ui/trench_mission.tscn` / `.gd`)
+runs both side-parameterized WW1 missions on the compiled 256 m Juniper
+Trench pocket: `ww1_over_the_top` (assault) and `ww1_stand_to` (defense), from
+either British/Commonwealth or German Empire contracts. Orders/contract lock
+-> `GameState.start_mission(contract)` -> Loading (era-profile plan) ->
+`mission_flow` -> configured trench runtime -> Results uses the active
+contract mission id/side with a deterministic contract/era/mission/side
+seed; victory completes required order objectives and extracts with rewards,
+failure applies deployed-active-merc permadeath/no rewards, journal/save/XP
+persist. The legacy WW2 `mission.gd` scene/world is no longer the default solo
+mission; it remains intact only as the data-mapped ENet LAN co-op runtime
+(until WW1 co-op replication exists), net-smoke driver target and legacy
+tests/probes. `trench_mission.gd` game logic is unchanged except minimal
+`flow_mode`/`override_seed`/`configure_runtime(options)` flow hooks (suppresses
+probe/result-panel/quit path in flow mode; host pause guard handles Esc).
+Manually reviewed Forward+ screenshots and local probes pass below, but this
+is not a Gate 1-5 sign-off and manual interactive playtesting, listening QA,
+external review and WW1 co-op replication remain pending.
 
-## Play it (isolated scene)
+## Play it (normal flow or isolated scene)
+
+Normal local flow: Boot -> Deploy -> Orders (lock order) -> Kit -> Lock In &
+Deploy -> Loading -> trench mission (briefing plays in-mission) -> Results.
+In flow mode `Esc` opens the host pause overlay (Resume / Abort Mission; abort
+returns to Results with no XP/rewards and surviving operatives returned to
+roster, fallen stay lost); the mission's own result panel/quit-on-Esc/click
+path is disabled so the host owns Results handoff. Direct isolated CLI launch
+still works for probes/screenshots:
 
 ```powershell
 $godot = "C:\Users\Andrew\Documents\Godot_v4.8-stable_win64_console.exe"
@@ -45,7 +63,7 @@ are the hooks for later UI/co-op wiring.
 | `V` / `F` | Bayonet/melee lunge (0.45 s, hit window at 0.15-0.22 s, ~2.2 m cone) |
 | `E` (tap) | Climb/descend a ladder or vault (runtime traversal uses `WW1MovementRules` timing/stamina) |
 | `E` (hold) | Clear/capture an objective node, plant a dugout charge (3 s plant + 3 s fuse), or cut intact wire (9 s) |
-| `Esc` | Release/recapture mouse during play; leave scene on result screen |
+| `Esc` | Isolated scene: release/recapture mouse during play; leave scene on result screen. Normal flow: host pause/resume overlay (mouse released, recaptured on resume) / abort |
 
 There is no jump input/action. No permanent reticle dot; a brief hit marker and
 damage vignette report hits. The HUD shows only sparse atmospheric text:
@@ -247,13 +265,17 @@ interaction prompt and a briefing/result overlay.
 
 | File | Role |
 |---|---|
-| `game/src/ui/trench_mission.tscn/.gd` | Mission scene/controller: async pocket world + player + FX + HUD load sequence, sector rules loop/events, enemy AI/spawning, projectile/hitscan/melee/grenade resolution, interactions/traversal/wires, barrage/probe/wave scheduling, snapshot/restore/host hooks, isolated probe-friendly args. |
+| `game/src/ui/mission_flow.tscn/.gd` | Generic era-agnostic mission host: data-resolves runtime scene/options, instantiates/configures runtime via `configure_runtime(options)` (contract/era/mission/side/seed/flow mode/briefing), connects `mission_ready`/`mission_ended`, owns pause/resume/abort UI (era copy/theme tokens), maps normalized result through `MissionFlowRules.apply_result` to GameState progression/permadeath/journal/save, hands off to `results.tscn`. |
+| `game/src/rules/era_profile.gd`, `mission_runtime_registry.gd`, `mission_flow_rules.gd` | Data-driven era profile readers (`eras.json` profile), mission runtime/flow registry (`mission_runtimes.json` + mission runtime fields; test catalog override), normalized result/apply-to-state mapping + deterministic seed/runtime options. |
+| `game/src/ui/trench_mission.tscn/.gd` | Mission scene/controller: async pocket world + player + FX + HUD load sequence, sector rules loop/events, enemy AI/spawning, projectile/hitscan/melee/grenade resolution, interactions/traversal/wires, barrage/probe/wave scheduling, snapshot/restore/host hooks, isolated probe-friendly args; minimal flow hooks (`configure_runtime(options)` maps mission_id/side/seed/flow_mode/briefing; `flow_mode` keeps briefing, skips window reconfigure, suppresses own result panel and Escape/click quit, still emits `mission_ended(result)`). |
 | `game/src/ui/trench_player.gd` | First-person controller: camera stack, FeelRig/FeelAudio reuse, movement/stamina/traversal grounding/collision, timeline input requests, reserve/grenade/byonet handling, recoil/spread/crouch/landing, vitals/death hook, player snapshot. |
 | `game/src/ui/trench_enemy_actor.gd` | Enemy presentation: cached GLB template duplicates, LOD0/1/2 swap, shared AnimationTree locomotion/crouch, weapon in hands, near-only SoldierPoser arm IK overlay, death clip. |
 | `game/src/ui/trench_fx.gd` | Pooled tracer/flash/smoke/dust/explosion FX. |
 | `game/src/ui/trench_mission_hud.gd`, `trench_compass.gd` | Minimal atmospheric HUD, briefing/result overlays, compass strip, vignette. |
 | `game/src/rules/ww1_trench_mission_rules.gd` | Pure rules: side mirroring, arena clamp, weapon profiles, reserve/reload plan, `PlayerVitals`, archetype rosters, wave roles, defense probe schedule, enemy hit chance/damage, player hit damage, mission snapshot build/validate. |
 | `tests/unit/ww1_trench_mission_test.gd` | 9 headless deterministic tests (rules, vitals/no-FF/bleed/revive, enemy math, sector assault/defense both sides, movement/stamina/traversal, weapon ADS/fire/bolt/reload/reserve/events, snapshot, file/scene contract). |
+| `tests/unit/mission_flow_test.gd` (+ `tests/fixtures/synthetic_era_catalog.json`) | 5 tests: era-profile-driven runtime/loading plan/config; victory/failure/death confirmation/bonus/side/mission mapping with persistence; synthetic second-era routing/loading/result/theme/copy/selections without code changes; generic host runtime configuration/pause UI. |
+| `lookdev/trench_runtime/mission_flow_probe.gd` | Headless end-to-end probe: native contract -> `mission_flow` -> real trench runtime configured from contract/seed -> real `_finish_mission` -> GameState/Results handoff for German assault victory and British defense line-breach failure. |
 | `lookdev/trench_runtime/mission_smoke_probe.gd` | Headless 4-combo load/movement/stamina/ADS/fire/bolt/reload/reserve/crouch/grenade/audio/snapshot probe with clean teardown. |
 | `lookdev/trench_runtime/mission_gameplay_probe.gd` | Headless full-loop probe: assault both sides, defense victory, defense breach loss, friendly fire/bleed-out death, snapshot replay equality, wire collision/cut, ladder up+enemy ladder descent, real player-shot kill, defenders walkable. |
 | `lookdev/trench_runtime/mission_soak_probe.gd` | 60 s assault combat + 60 s defense wave soak; CPU update timing, cap/FX/node/grounding/NaN bounds. |
@@ -263,8 +285,11 @@ Dependencies reused: `WW1PocketWorld`, `WW1TerrainField`, `WW1SectorRules`,
 `WW1MovementRules`, `WW1ActionTimeline`, `CombatBallistics`, `ViewMotionRules`,
 `MovementRules`, `WW1AudioRuntime`, `feel_rig.gd`, `feel_audio.gd`,
 `soldier_poser.gd`, `ww1_animation_library.res`, character/weapon/kit GLBs.
-No new runtime dependencies, assets, paid/cloud services, data JSON edits,
-`project.godot` changes or legacy scene edits were made.
+Normal-flow wiring on `ww1/mission-flow` adds data-driven `eras.json` profile
+fields, `mission_runtimes.json`, mission runtime fields, `EraProfile`/
+`MissionRuntimeRegistry`/`MissionFlowRules`, `mission_flow.tscn/.gd`, updated
+loading/resources, and GameState journal/cause mapping; no new runtime
+dependencies, paid/cloud services or legacy scene gameplay edits were made.
 
 ## Verification and evidence
 
@@ -283,6 +308,7 @@ python tools/dev.py coverage
 python tools/dev.py godot-test --godot $godot
 python game/tests/harness/test_multiplayer.py
 # Trench probes
+& $godot --headless --path . --script res://lookdev/trench_runtime/mission_flow_probe.gd
 & $godot --headless --path . --quit-after 50000 --script res://lookdev/trench_runtime/mission_smoke_probe.gd -- --out=<temp>\smoke.json
 & $godot --headless --path . --quit-after 800000 --script res://lookdev/trench_runtime/mission_gameplay_probe.gd -- --out=<temp>\gameplay.json
 & $godot --headless --path . --quit-after 500000 --script res://lookdev/trench_runtime/mission_soak_probe.gd -- --out=<temp>\soak.json --seconds=60
@@ -308,6 +334,14 @@ python game/tests/harness/test_multiplayer.py
 
 ### Headless probe results (2026-12-28, local GTX 1070 Ti machine)
 
+- `mission_flow_probe.gd` (normal-flow wiring): **PASS** 2/2 cases on
+  `ww1/mission-flow` - German `ww1_over_the_top` assault victory through the
+  generic host/real runtime produced `completed`/`relief_handover`, reward
+  XP/roster retained, runtime probe/briefing flags in flow configuration,
+  contract-derived seed, and Results scene handoff; British `ww1_stand_to`
+  defense `line_breached` loss produced `all_dead`/permanent roster removal,
+  0 XP and Results handoff. Runtime suppressed its own result panel in flow
+  mode; repeated probe run also clean (`ok=true cases=2 errors=0`).
 - `mission_smoke_probe.gd`: **PASS** all 4 mission/side cases; ready 2,271-2,551
   ms warm (world 1,547-1,714 ms, player 622-664 ms); movement 1.20 m in 0.5 s
   walk; sprint drains stamina (76 after 1.5 s); ADS settles; 1 shot decrements
@@ -389,14 +423,25 @@ review item. Bench JSON lives at `...\trench_runtime\bench_1080.json`.
 
 ## Known gaps / not claimed
 
-- **Not wired into the main UI flow:** Boot/Hub/Contracts/Kit/Loading/Results,
-  save/XP/roster/permadeath persistence, settings/FOV/keybinding integration
-  and the legacy mission scene swap are untouched; the new scene is launched
-  directly or by probes. Main menu still runs the legacy WW2 mission.
-- **No ENet replication:** solo only; `get_snapshot/apply_snapshot` and
-  `validate_remote_action(peer_id, action)` are host-authority hooks with no
-  transport, client prediction, reconciliation or 1+6 lobby wiring. Support
-  revive exists only as `try_revive_support()`.
+- **Solo flow wired; co-op replication still pending:** normal local
+  Orders/Contracts -> Loading -> `mission_flow` -> trench runtime -> Results is
+  wired with objectives/XP/rewards/permadeath/journal/save persistence and a
+  host pause/abort guard. ENet LAN sessions still route (via mission data) to
+  the legacy `mission.tscn` co-op runtime; WW1 `get_snapshot/apply_snapshot`
+  and `validate_remote_action(peer_id, action)` remain host-authority hooks
+  with no transport, client prediction, reconciliation or 1+6 lobby wiring.
+  Support revive exists only as `try_revive_support()`. Settings/FOV/keybinding
+  runtime integration inside the trench scene, manual interactive QA and
+  external review remain pending. Current WW1 mission data defines no victory
+  bonus field (flows map `bonus_xp_percent` 0); future data-defined bonus
+  fields are supported only on victory with all spawned waves repelled.
+- **Multi-era seams partially generalized:** mission runtime/loading routing,
+  preload plan, contract/era/mission/side/seed config, normalized result/
+  progression/permadeath/journal mapping, host pause copy/theme and era-aware
+  side labels/shorts/colours are data-driven (proven by synthetic second-era
+  fixture). Full UI palette/backdrop/Orders-map/StoryCopy/identity preview/
+  save-era-pref multi-era tokenization and extra-era catalogs remain deferred
+  to the parallel multi-era architecture stream.
 - **Enemy content/anim limitations:** uses the existing 8 role archetypes only
   (no separate MG emplacement/mounted MG08 or officer/sergeant beyond the
   signaller leader behaviour); weapons are limited to SMLE/G98/pistol fire
@@ -424,10 +469,12 @@ review item. Bench JSON lives at `...\trench_runtime\bench_1080.json`.
   follow player location dynamically.
 - **FX/UI:** smoke/flash/tracer meshes are untextured primitives; no decals,
   particle shaders, shell-shock blur, bullet-richochet visuals, or animated
-  flag/sign. No pause menu, mission-internal settings, key rebinding, subtitle
-  system, F3 overlay hook or loading progress bar in the isolated scene (only
-  a static loading overlay). HUD layout is verified at 1600x900/1920x1080;
-  interactive 1280x720 manual QA is still pending.
+  flag/sign. In flow mode the generic host provides a minimal pause/resume/
+  abort overlay; mission-internal settings, key rebinding, subtitle system and
+  F3 overlay hook remain absent, and the isolated scene shows only a static
+  loading overlay (the normal flow has the era-profile Loading screen before
+  the runtime's brief overlays). HUD layout is verified at
+  1600x900/1920x1080; interactive 1280x720 manual QA is still pending.
 - **Perf scope:** bench covers 6 stations on one machine at 1080p in a
   non-interactive probe; interactive mouse/input/full-screen/1280x720/menus
   and sustained multi-minute play with all waves converge were not benchmarked

@@ -1,0 +1,13 @@
+{
+  "schema": "janus-mission-runtimes-v1",
+  "default_flow_scene": "res://game/src/ui/mission_flow.tscn",
+  "runtimes": {
+    "trench_mission": {
+      "scene": "res://game/src/ui/trench_mission.tscn",
+      "flow_scene": "res://game/src/ui/mission_flow.tscn"
+    },
+    "legacy_battlefield": {
+      "scene": "res://game/src/ui/mission.tscn"
+    }
+  }
+}

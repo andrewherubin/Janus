@@ -25,10 +25,10 @@ feature-complete V1. See [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md),
 | Area | Status |
 |---|---|
 | Pure-Python rules core (`core`, `content`, `platform_services`, `net`, `app`) | Implemented and tested |
-| Godot 4.8 client (WW1 re-themed Boot, tabbed command shell: Deploy/Section/Recruit/Orders/Kit/LAN, Lobby, Loading, Mission, Results, Settings, Profile; 3D mission gameplay, local saves, real ENet LAN session flow) | Playable early playtest with active WW1 data/UI and the temporary legacy mission scene; audio/onboarding/settings depth/advanced AI/equipment economy incomplete |
-| Content | Active WW1 Somme/Ancre 1916 data: shared `ancre_trois_tilleuls` map + `juniper_pocket` site, 10 weapons, 8 British/German enemy archetypes, 4 roles, 2 side-selectable orders (`ww1_over_the_top`, `ww1_stand_to`); the played 3D mission loop still starts the temporary legacy WWII mission scene/world (4 POIs, `legacy_ww2_*` catalogs) until the WW1 trench runtime lands |
-| Imported/generated 3D models and PBR environment assets | Implemented (WW1 look-dev British/German soldiers, weapons, trench kit/terrain, compiled 256 m Juniper Trench pocket world under `game/assets/ww1/`; legacy 54 generated models + CC0 environment/character assets for the legacy mission scene); fallback remains if assets are missing |
-| Compiled 256 m Juniper Trench pocket world (look-dev) | Implemented and validated byte-identically (`tools/ww1_art/pocket_*.py`, `WW1TerrainField`, `WW1PocketWorld`, `lookdev/pocket_world/`, `docs/lookdev/POCKET_WORLD.md`); not yet wired into the mission runtime/UI |
+| Godot 4.8 client (WW1 re-themed Boot, tabbed command shell: Deploy/Section/Recruit/Orders/Kit/LAN, Lobby, Loading, Mission, Results, Settings, Profile; WW1 trench 3D mission solo from normal local flow, local saves, real ENet LAN session flow) | Playable early playtest with active WW1 data/UI and playable WW1 trench mission solo; ENet LAN still uses the legacy mission scene pending WW1 co-op replication; audio/onboarding/settings depth/advanced AI/equipment economy incomplete |
+| Content | Active WW1 Somme/Ancre 1916 data: shared `ancre_trois_tilleuls` map + `juniper_pocket` site, 10 weapons, 8 British/German enemy archetypes, 4 roles, 2 side-selectable orders (`ww1_over_the_top`, `ww1_stand_to`); normal local solo flow plays the WW1 trench mission via data-driven era profile/mission runtime seams (`eras.json`, `mission_runtimes.json`, `mission_flow.tscn/.gd`); legacy WWII mission scene/world (`legacy_ww2_*`, 4 POIs) remains only for ENet LAN co-op/legacy tests until WW1 co-op replication lands |
+| Imported/generated 3D models and PBR environment assets | Implemented (WW1 authored/CC0 British/German soldiers, weapons, trench kit/terrain, compiled 256 m Juniper Trench pocket world and animation library under `game/assets/ww1/`; legacy 54 generated models + CC0 environment/character assets retained for the legacy mission scene); fallback remains if assets are missing |
+| Compiled 256 m Juniper Trench pocket world | Implemented, validated byte-identically (`tools/ww1_art/pocket_*.py`, `WW1TerrainField`, `WW1PocketWorld`, `lookdev/pocket_world/`, `docs/lookdev/POCKET_WORLD.md`) and used by the WW1 trench mission runtime; external Gate 1 review and manual QA still pending |
 | Deterministic multiplayer session rules + harness (in-process) | Implemented and tested |
 | GDScript unit suite + real headless ENet smoke | Automated in CI |
 | Branch coverage gate (`game/src`, branch) | Enforced at >= 95% |
@@ -53,18 +53,24 @@ order and machine-readable budgets are:
 - [`docs/design/ww1_standards.json`](docs/design/ww1_standards.json)
 
 **WW1 pivot implementation is in progress:** Gate 0 decisions, Gate 1
-look-dev assets/labs, pure Python/GDScript rules/parity, the stand-alone audio
-runtime and animation library, performance tooling, active WW1 catalogs,
+look-dev assets/labs, pure Python/GDScript rules/parity, the audio runtime
+and animation library, performance tooling, active WW1 catalogs,
 side-selectable contracts, WW1 identity, save schema v3 hard reset, the
 active WW1 UI re-theme (trench map, side badges/markers, WW1 soldier/weapon
-previews, operations-table backdrop) and the compiled 256 m Juniper Trench
-pocket world look-dev lab (`docs/lookdev/POCKET_WORLD.md`) are implemented
-and tested. External Gate 1 blind/manual review and sign-off, the WW1 trench
-mission scene/world runtime (wiring the pocket world into mission/UI/era
-runtime) and character runtime integration remain pending; the playable
-mission loop still launches the temporary legacy WWII mission scene/world and
-does not meet the new visual/audio bar. Run `python tools/validate_standards.py`
-(also part of `dev.py verify`) to check the encoded standards.
+previews, operations-table backdrop), the compiled 256 m Juniper Trench
+pocket world (`docs/lookdev/POCKET_WORLD.md`) and the WW1 trench mission
+runtime (`docs/lookdev/TRENCH_MISSION.md`) are implemented and tested. The
+normal local solo contract flow now plays the WW1 trench mission end to end
+(Orders/contract -> Loading -> generic data-driven `mission_flow` host ->
+configured trench runtime -> normalized progression/permadeath/journal/save
+-> Results); a synthetic second-era fixture test proves the flow/loading/
+result/side/copy/theme seams are data-driven for future eras. External Gate 1
+blind/manual review and sign-off, WW1 co-op mission replication (LAN still
+uses the legacy mission scene), manual interactive/listening QA and full
+multi-era UI tokenization/save/extra-era catalogs remain pending; the legacy
+WWII mission scene/world is no longer the default solo mission. Run
+`python tools/validate_standards.py` (also part of `dev.py verify`) to check
+the encoded standards.
 
 ## Install (Windows, early playtest)
 
@@ -86,12 +92,14 @@ Current early-build notes:
   camera/collision profile and slows movement; headroom blocks standing under low
   ceilings. Traversal uses actual-distance stride motion with subtle bounded
   accel/strafe/turn/crouch weight and ADS-attenuated sway (no random camera shake).
-- Active data/UI is the WW1 Somme/Ancre 1916 pivot: British/German sides, 10-weapon roster, 4 roles, shared Ancre/Trois Tilleuls map/Juniper Pocket sector and two side-selectable orders, with save schema v3 hard-resetting older profiles. A compiled 256 m Juniper Trench pocket world look-dev lab (terrain/kit/water assets, runtime sampler/loader, 7 stations) validates byte-identically but is not yet wired into the mission runtime/UI. The playable 3D mission loop still launches the temporary legacy mission scene/world (legacy WWII 2 km map/POIs and `legacy_ww2_*` catalogs) until the WW1 trench mission runtime lands.
+- Active data/UI is the WW1 Somme/Ancre 1916 pivot: British/German sides, 10-weapon roster, 4 roles, shared Ancre/Trois Tilleuls map/Juniper Pocket sector and two side-selectable orders, with save schema v3 hard-resetting older profiles. A compiled 256 m Juniper Trench pocket world (terrain/kit/water/animation assets, runtime sampler/loader, 7 stations) and the WW1 trench mission runtime are implemented and playable solo from the normal local flow (Orders -> Loading -> configured runtime -> Results with objectives/XP/rewards/permadeath/journal/save). The mission flow/loading/result seams are data-driven by era profile (`eras.json`), mission runtime fields (`missions.json`) and `mission_runtimes.json`, proven by a synthetic second-era test fixture. The legacy WWII mission scene/world (legacy 2 km map/POIs and `legacy_ww2_*` catalogs) is no longer the default solo mission; it remains only for the existing ENet LAN co-op path and legacy tests until WW1 co-op replication lands.
 - Co-op is real ENet LAN play (host/join/lock-in/start in Lobby; 1 host + up to 6 clients). Matchmaking,
   reconnect, and full-gameplay replication are not implemented yet; automated
   headless ENet smoke passes, while a manual 2-PC LAN check is still pending.
-- Character/weapon animation, and environment runtime integration for the WW1
-  trench scene remain pending. The atmosphere-first WW1 UI re-theme is
+- WW1 trench runtime combat/environment art, locomotion IK, and manual QA/co-op
+  replication remain partial/pending (see `docs/lookdev/TRENCH_MISSION.md`); the
+  WW1 trench scene uses the committed pocket world, characters, weapons,
+  animation library and `WW1AudioRuntime`. The atmosphere-first WW1 UI re-theme is
   implemented and GDScript-tested with visible text-density budgets, including
   a custom-drawn Ancre/Juniper trench map, side badges/colours/markers,
   operations-table backdrop, WW1 Brodie/Stahlhelm soldier previews (unarmed

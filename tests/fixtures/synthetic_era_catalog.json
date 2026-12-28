@@ -1,0 +1,80 @@
+{
+  "description": "Test-only synthetic era fixture. Not production content; proves shared mission flow seams are data-driven.",
+  "eras": {
+    "era_synth": {
+      "id": "era_synth",
+      "name": "Synthetic Test Era",
+      "year": 2140,
+      "active": true,
+      "setting": "Test Range Nine",
+      "profile": {
+        "default_player_side": "cobalt",
+        "player_sides": ["cobalt", "amber"],
+        "side_aliases": {
+          "cobalt_alias": "cobalt",
+          "amber_alias": "amber"
+        },
+        "runtime_kind": "synth_front",
+        "sides": {
+          "cobalt": {
+            "label": "COBALT DIRECTORATE",
+            "short": "COBALT",
+            "color": "#3366CC",
+            "faction": "cobalt"
+          },
+          "amber": {
+            "label": "AMBER SYNDICATE",
+            "short": "AMBER",
+            "color": "#CC8833",
+            "faction": "amber"
+          }
+        },
+        "content_paths": {
+          "roles": "res://tests/fixtures/synth/roles.json",
+          "sector": "res://tests/fixtures/synth/sector.json",
+          "identity": "res://tests/fixtures/synth/identity.json"
+        },
+        "loading": {
+          "shaders": ["res://tests/fixtures/synth/synth.gdshader"],
+          "audio": ["res://tests/fixtures/synth/synth_theme.ogg"],
+          "content": ["res://tests/fixtures/synth/content.json"],
+          "assets": ["res://tests/fixtures/synth/runtime_asset.bin"]
+        },
+        "copy": {
+          "loading_fallback_title": "Synth Deployment",
+          "loading_kicker": "SYNTH DEPLOYING",
+          "pause_title": "SYNTH PAUSED",
+          "pause_body": "Synthetic pause body.",
+          "pause_abort_note": "Synthetic abort note."
+        },
+        "theme": {
+          "accent": "#33CC99",
+          "accent_bright": "#99FFCC"
+        }
+      }
+    }
+  },
+  "runtimes": {
+    "schema": "janus-mission-runtimes-v1",
+    "default_flow_scene": "res://game/src/ui/mission_flow.tscn",
+    "runtimes": {
+      "synth_front": {
+        "scene": "res://tests/fixtures/synth/synth_runtime.tscn",
+        "flow_scene": "res://tests/fixtures/synth/synth_flow.tscn"
+      }
+    }
+  },
+  "missions": {
+    "synth_sortie": {
+      "id": "synth_sortie",
+      "era": "era_synth",
+      "name": "Synth Sortie",
+      "kind": "skirmish",
+      "runtime_kind": "synth_front",
+      "objective_template": ["clear", "extract"],
+      "objective_descriptions": ["Clear the test range", "Reach extraction"],
+      "enemy_ids": ["synth_drone"],
+      "defense_bonus_percent": 0.25
+    }
+  }
+}

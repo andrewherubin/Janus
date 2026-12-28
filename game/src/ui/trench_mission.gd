@@ -71,6 +71,8 @@ var probe_mode: bool = false
 var auto_advance: bool = true
 var override_mission_id: String = ""
 var override_side: String = ""
+var override_seed: int = -1
+var flow_mode: bool = false
 var force_probe_mode: bool = false
 var force_no_briefing: bool = false
 var ready_done: bool = false
@@ -151,6 +153,19 @@ var _loading_layer: CanvasLayer
 var _loading_shown_ms: int = 0
 
 
+func configure_runtime(options: Dictionary) -> void:
+	if options.has("mission_id"):
+		override_mission_id = str(options.get("mission_id", ""))
+	if options.has("player_side"):
+		override_side = str(options.get("player_side", ""))
+	if options.has("seed"):
+		override_seed = int(options.get("seed", -1))
+	if options.has("flow_mode"):
+		flow_mode = bool(options.get("flow_mode", false))
+	if options.has("briefing") and not bool(options.get("briefing", true)):
+		force_no_briefing = true
+
+
 func _ready() -> void:
 	_started_ms = Time.get_ticks_msec()
 	args = _parse_args()
@@ -159,10 +174,17 @@ func _ready() -> void:
 	var requested_side: String = (override_side if override_side != "" else str(args.get("side", Rules.SIDE_BRITISH))).to_lower()
 	player_side = str(SIDE_ALIASES.get(requested_side, Rules.SIDE_BRITISH))
 	enemy_side = Rules.opponent(player_side)
-	seed_value = int(str(args.get("seed", "1916")))
-	probe_mode = force_probe_mode or str(args.get("probe", "0")) != "0"
-	_no_briefing = probe_mode or force_no_briefing or str(args.get("no-briefing", "0")) != "0"
-	if not probe_mode:
+	if override_seed >= 0:
+		seed_value = override_seed
+	else:
+		seed_value = int(str(args.get("seed", "1916")))
+	if flow_mode:
+		probe_mode = false
+		_no_briefing = force_no_briefing
+	else:
+		probe_mode = force_probe_mode or str(args.get("probe", "0")) != "0"
+		_no_briefing = probe_mode or force_no_briefing or str(args.get("no-briefing", "0")) != "0"
+	if not probe_mode and not flow_mode:
 		_configure_window(int(str(args.get("width", "1280"))), int(str(args.get("height", "720"))))
 	_show_loading_overlay()
 	add_to_group("trench_mission")
@@ -2223,15 +2245,16 @@ func _finish_mission(outcome: String, reason: String) -> void:
 	)
 	result["title"] = result_title
 	result["reason_text"] = result_reason
-	hud.show_result({
-		"title": result_title,
-		"victory": victory,
-		"reason_text": result_reason,
-		"stats_text": stats_text,
-		"hint": "Esc / click to leave" if not probe_mode else "",
-	})
-	_result_panel_shown = true
-	_play_2d("ui.paper.rustle", -4.0)
+	if not flow_mode:
+		hud.show_result({
+			"title": result_title,
+			"victory": victory,
+			"reason_text": result_reason,
+			"stats_text": stats_text,
+			"hint": "Esc / click to leave" if not probe_mode else "",
+		})
+		_result_panel_shown = true
+		_play_2d("ui.paper.rustle", -4.0)
 	print("TRENCH_MISSION_ENDED %s" % JSON.stringify(result))
 	mission_ended.emit(result)
 
@@ -2427,7 +2450,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var key: int = (event as InputEventKey).physical_keycode
 		if key == KEY_ESCAPE:
 			if mission_finished:
-				if not probe_mode:
+				if not probe_mode and not flow_mode:
 					get_tree().quit(0)
 			elif player != null and player.interactive and DisplayServer.get_name() != "headless":
 				if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -2435,7 +2458,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				else:
 					Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 			get_viewport().set_input_as_handled()
-	if mission_finished and event is InputEventMouseButton and (event as InputEventMouseButton).pressed and not probe_mode:
+	if mission_finished and event is InputEventMouseButton and (event as InputEventMouseButton).pressed and not probe_mode and not flow_mode:
 		get_tree().quit(0)
 
 

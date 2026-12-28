@@ -8,9 +8,8 @@ extends Control
 ## deterministically without waiting on threaded resources.
 
 const POLL_INTERVAL := 0.05
-const CONTENT_LOAD_FILES: Array[String] = LoadingRules.CONTENT_PATHS
 
-var target_scene: String = LoadingRules.MISSION_SCENE
+var target_scene: String = ""
 var handoff_enabled: bool = true
 var last_handoff_scene: String = ""
 
@@ -38,6 +37,7 @@ var _status_label: Label = null
 var _mission_label: Label = null
 var _meta_label: Label = null
 var _contract_chip: PanelContainer = null
+var _kicker_label: Label = null
 var _emblem: CommandEmblem = null
 var _loading_panel: PanelContainer = null
 var _failure_panel: PanelContainer = null
@@ -51,25 +51,52 @@ func _ready() -> void:
 	_begin_loading()
 
 
-static func planned_resource_paths() -> Array[String]:
-	var paths: Array[String] = [LoadingRules.MISSION_SCENE]
-	paths.append_array(LoadingRules.SHADER_PATHS)
-	paths.append_array(LoadingRules.AUDIO_PATHS)
-	for path in WW1CharacterLibrary.preview_asset_paths():
-		if not paths.has(path):
-			paths.append(path)
-	# The legacy mission scene still loads its temporary character pool.
-	for asset_id in CharacterAssetLibrary.era_pool("ww1"):
-		if CharacterAssetLibrary.has_asset(asset_id):
-			var legacy_path := CharacterAssetLibrary.scene_path(asset_id)
-			if not paths.has(legacy_path):
-				paths.append(legacy_path)
-	for enemy_asset in ["modern_soldier", "female_soldier"]:
-		if CharacterAssetLibrary.has_asset(enemy_asset):
-			var enemy_path := CharacterAssetLibrary.scene_path(enemy_asset)
-			if not paths.has(enemy_path):
-				paths.append(enemy_path)
-	return paths
+static func planned_resource_paths(
+	contract: ContractData = null, mission_def: Dictionary = {}, multiplayer_active: bool = false
+) -> Array[String]:
+	var active := contract if contract != null else GameState.active_contract
+	return LoadingRules.resource_plan_for_contract(active, mission_def, multiplayer_active)
+
+
+func _active_mission_def() -> Dictionary:
+	var contract := GameState.active_contract
+	if contract == null:
+		return {}
+	return _content.get_mission_for_contract(
+		str(contract.mission_id), str(contract.id), str(contract.era), str(contract.player_side)
+	)
+
+
+func _session_multiplayer_active() -> bool:
+	var loop := Engine.get_main_loop()
+	var tree := loop as SceneTree
+	if tree == null or tree.root == null:
+		return false
+	var net := tree.root.get_node_or_null("SessionNet")
+	if net == null:
+		return false
+	var players_v: Variant = net.get("players")
+	if typeof(players_v) == TYPE_DICTIONARY:
+		return (players_v as Dictionary).size() > 1
+	return false
+
+
+func _resolve_target_scene() -> String:
+	if target_scene != "":
+		return target_scene
+	return LoadingRules.mission_scene_for(
+		GameState.active_contract, _active_mission_def(), _session_multiplayer_active()
+	)
+
+
+func _planned_paths() -> Array[String]:
+	return LoadingRules.resource_plan_for_contract(
+		GameState.active_contract, _active_mission_def(), _session_multiplayer_active()
+	)
+
+
+func _content_paths() -> Array[String]:
+	return LoadingRules.category_paths_for_contract(GameState.active_contract, "content")
 
 
 func is_complete() -> bool:
@@ -122,11 +149,11 @@ func _build_ui() -> void:
 		top_logo_frame.add_child(top_logo)
 	else:
 		top_logo_frame.add_child(UITheme.make_emblem(24.0, UITheme.COLOR_GOLD, 0.9))
-	var top_kicker := UITheme.make_label("JANUS COMPANY // DEPLOYMENT", UITheme.FONT_MICRO, UITheme.COLOR_BRASS_PALE, false)
-	top_kicker.name = "LoadingKicker"
-	top_kicker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_kicker.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	top_row.add_child(top_kicker)
+	_kicker_label = UITheme.make_label("JANUS COMPANY // DEPLOYMENT", UITheme.FONT_MICRO, UITheme.COLOR_BRASS_PALE, false)
+	_kicker_label.name = "LoadingKicker"
+	_kicker_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_kicker_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top_row.add_child(_kicker_label)
 	_contract_chip = UITheme.make_chip("NO CONTRACT", UITheme.COLOR_MUTED)
 	_contract_chip.name = "LoadingContractChip"
 	_contract_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -150,7 +177,7 @@ func _build_ui() -> void:
 	var kicker := UITheme.make_label("DEPLOYING", UITheme.FONT_MICRO, UITheme.COLOR_BRASS_PALE, false)
 	kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(kicker)
-	_mission_label = UITheme.make_label("Somme Deployment", 28, UITheme.COLOR_GOLD, true)
+	_mission_label = UITheme.make_label("Deployment", 28, UITheme.COLOR_GOLD, true)
 	_mission_label.name = "LoadingMissionLabel"
 	_mission_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(_mission_label)
@@ -229,23 +256,36 @@ func _sync_mission_text() -> void:
 	if _mission_label == null:
 		return
 	var contract := GameState.active_contract
+	var era := EraProfile.default_era_id()
+	if contract != null and str(contract.era).strip_edges() != "":
+		era = str(contract.era).strip_edges()
+	var accent := EraProfile.theme_color(era, "accent", UITheme.COLOR_GOLD)
+	if _kicker_label != null:
+		_kicker_label.text = "JANUS COMPANY // %s" % EraProfile.copy(era, "loading_kicker", "DEPLOYING")
+	_mission_label.add_theme_color_override("font_color", accent)
 	if contract == null:
-		_mission_label.text = "Somme Deployment"
+		_mission_label.text = EraProfile.copy(era, "loading_fallback_title", "Deployment")
 		if _meta_label != null:
 			_meta_label.text = ""
 		if _contract_chip != null:
 			UITheme.set_chip_text(_contract_chip, "NO CONTRACT")
 			UITheme.restyle_chip(_contract_chip, UITheme.COLOR_MUTED)
 		if _emblem != null:
-			_emblem.set_emblem_color(UITheme.COLOR_BRASS_PALE, 0.88)
+			_emblem.set_emblem_color(EraProfile.theme_color(era, "accent_bright", UITheme.COLOR_BRASS_PALE), 0.88)
 		return
 	var mission := _content.get_mission_for_contract(
 		contract.mission_id, contract.id, contract.era, contract.player_side
 	)
-	var mission_name := str(mission.get("name", "Somme Deployment"))
+	var fallback_title := EraProfile.copy(
+		era, "loading_fallback_title", str(EraProfile.profile(era).get("name", "Deployment"))
+	)
+	var mission_name := str(mission.get("name", fallback_title))
 	_mission_label.text = mission_name
 	if _meta_label != null:
-		_meta_label.text = "%s · %s" % [str(mission.get("setting", "")), ContractRules.side_short_label(contract)]
+		var setting := str(mission.get("setting", ""))
+		if setting == "":
+			setting = str(EraProfile.profile(era).get("setting", ""))
+		_meta_label.text = "%s · %s" % [setting, ContractRules.side_short_label(contract)]
 	if _contract_chip != null:
 		UITheme.set_chip_text(_contract_chip, "%s · %s" % [str(contract.id).to_upper(), str(contract.era).to_upper()])
 		UITheme.restyle_chip(_contract_chip, ContractRules.side_color_for_contract(contract))
@@ -268,6 +308,11 @@ func _begin_loading() -> void:
 		_loading_panel.visible = true
 	if _failure_panel != null:
 		_failure_panel.visible = false
+	target_scene = _resolve_target_scene()
+	if target_scene == "":
+		_sync_mission_text()
+		_show_failure("Mission runtime scene is unavailable.")
+		return
 	_sync_mission_text()
 	if DisplayServer.get_name() == "headless":
 		_begin_headless_fast_path()
@@ -281,7 +326,7 @@ func _begin_headless_fast_path() -> void:
 	if not content_ok:
 		_show_failure("Required local content files are missing.")
 		return
-	_content_units = CONTENT_LOAD_FILES.size()
+	_content_units = _content_paths().size()
 	_total_units = _content_units
 	_set_progress(1.0, "Prepared (headless fast path)")
 	_min_display = 0.0
@@ -292,7 +337,10 @@ func _begin_headless_fast_path() -> void:
 
 
 func _verify_content_files() -> bool:
-	for path in CONTENT_LOAD_FILES:
+	var content_paths := _content_paths()
+	if content_paths.is_empty():
+		return false
+	for path in content_paths:
 		if not FileAccess.file_exists(path):
 			return false
 	_content.load_weapons()
@@ -309,9 +357,11 @@ func _start_content_and_requests() -> void:
 	if not _verify_content_files():
 		_show_failure("Required local content files are missing.")
 		return
-	_content_units = CONTENT_LOAD_FILES.size()
-	_set_progress(clampf(float(_content_units) / float(_content_units + planned_resource_paths().size()), 0.0, 1.0), "Reading local content tables")
-	for path in planned_resource_paths():
+	var content_units := _content_paths().size()
+	var planned := _planned_paths()
+	_content_units = content_units
+	_set_progress(clampf(float(_content_units) / float(_content_units + planned.size()), 0.0, 1.0), "Reading local content tables")
+	for path in planned:
 		_request_resource(path)
 		if _failed:
 			return
@@ -322,14 +372,15 @@ func _start_content_and_requests() -> void:
 
 
 func _request_resource(path: String) -> void:
-	if path.begins_with("res://game/assets/ww1/") and path.ends_with(".glb"):
-		# WW1 UI/showroom GLBs load on demand through runtime GLTFDocument, so
-		# the loading transition must not depend on gitignored .import state.
+	if path.ends_with(".glb") or path.ends_with(".bin") or path.ends_with(".json") or path.ends_with(".png"):
+		# Runtime-loaded model/raw-data manifests load on demand (e.g. through
+		# GLTFDocument/binary readers), so the loading transition must not
+		# depend on gitignored .import state.
 		_skipped_units += 1
 		return
 	if not ResourceLoader.exists(path):
 		if path == target_scene:
-			_show_failure("Mission scene is unavailable: %s" % path)
+			_show_failure("Mission runtime scene is unavailable: %s" % path)
 			return
 		_skipped_units += 1
 		return

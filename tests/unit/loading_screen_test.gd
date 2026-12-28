@@ -58,6 +58,8 @@ func test_loading_rules_progress_helpers_stage_labels_and_messages() -> void:
 	assert_eq(LoadingRules.stage_label_for_path("res://game/shaders/post_process.gdshader"), "Compiling mission shaders")
 	assert_eq(LoadingRules.stage_label_for_path("res://game/data/missions.json"), "Reading local content tables")
 	assert_eq(LoadingRules.stage_label_for_path("res://game/src/ui/mission.tscn"), "Preparing mission scenes and world")
+	assert_eq(LoadingRules.stage_label_for_path("res://game/src/ui/mission_flow.tscn"), "Preparing mission scenes and world")
+	assert_eq(LoadingRules.stage_label_for_path("res://game/assets/ww1/pocket/pocket.meta.json"), "Preparing terrain, models and animation assets")
 	assert_eq(LoadingRules.stage_label_for_path("res://game/other.tres"), "Preparing deployment resources")
 	assert_true(LoadingRules.failure_message("").contains("failed"))
 	assert_true(LoadingRules.failure_message("disk error").contains("disk error"))
@@ -66,18 +68,22 @@ func test_loading_rules_progress_helpers_stage_labels_and_messages() -> void:
 
 
 func test_planned_resources_cover_mission_shaders_characters_audio_and_content() -> void:
-	var paths := LoadingScreen.planned_resource_paths()
+	var contract := ContractData.new("ww1_over_the_top", "ww1", false, 1.0, "ww1_over_the_top", "british_commonwealth")
+	GameState.active_contract = contract
+	var paths := LoadingScreen.planned_resource_paths(contract)
 	assert_greater_equal(paths.size(), 10)
-	assert_has(paths, LoadingRules.MISSION_SCENE)
-	for shader_path in LoadingRules.SHADER_PATHS:
+	assert_has(paths, LoadingRules.mission_scene_for(contract))
+	assert_has(paths, LoadingRules.runtime_scene_for(contract))
+	for shader_path in LoadingRules.category_paths_for_contract(contract, "shaders"):
 		assert_has(paths, shader_path)
 		assert_true(ResourceLoader.exists(shader_path), "shader resource should exist: %s" % shader_path)
-	for audio_path in LoadingRules.AUDIO_PATHS:
+	for audio_path in LoadingRules.category_paths_for_contract(contract, "audio"):
 		assert_has(paths, audio_path)
 		assert_true(FileAccess.file_exists(audio_path), "audio file should exist: %s" % audio_path)
 	var has_character := false
 	var has_ww1_character := false
 	for path in paths:
+		assert_true(FileAccess.file_exists(str(path)), "planned loading path should exist: %s" % path)
 		if str(path).contains("/characters/"):
 			has_character = true
 			if str(path).ends_with(".glb"):
@@ -91,12 +97,26 @@ func test_planned_resources_cover_mission_shaders_characters_audio_and_content()
 		"res://game/assets/ww1/characters/british/british_rifleman_lod1.glb",
 		"res://game/assets/ww1/characters/german/german_rifleman_lod0.glb",
 		"res://game/assets/ww1/characters/german/german_rifleman_lod1.glb",
+		"res://game/assets/ww1/animations/ww1_animation_library.res",
+		"res://game/assets/ww1/pocket/pocket.meta.json",
+		"res://game/assets/ww1/terrain/manifest.json",
+		"res://game/assets/ww1/audio/ww1_audio_manifest.json",
+		"res://game/assets/ww1/weapons/smle_no1_mk3/smle_no1_mk3_lod0.glb",
 	]:
 		assert_has(paths, required_path)
-	assert_true(LoadingRules.CONTENT_PATHS.has("res://game/data/ww1/sector_ancre_juniper.json"))
-	assert_true(LoadingRules.CONTENT_PATHS.has("res://game/data/ww1/roles_ww1.json"))
-	for content_path in LoadingRules.CONTENT_PATHS:
+	var content_paths := LoadingRules.category_paths_for_contract(contract, "content")
+	assert_true(content_paths.has("res://game/data/ww1/sector_ancre_juniper.json"))
+	assert_true(content_paths.has("res://game/data/ww1/roles_ww1.json"))
+	assert_true(content_paths.has("res://game/data/mission_runtimes.json"))
+	for content_path in content_paths:
 		assert_true(FileAccess.file_exists(content_path), "content file should exist: %s" % content_path)
+	assert_eq(LoadingRules.mission_scene_for(contract), "res://game/src/ui/mission_flow.tscn")
+	assert_eq(LoadingRules.runtime_scene_for(contract), "res://game/src/ui/trench_mission.tscn")
+	assert_eq(
+		LoadingRules.mission_scene_for(contract, {}, true),
+		"res://game/src/ui/mission.tscn",
+		"multiplayer routing uses the data-defined co-op runtime until WW1 co-op replication lands"
+	)
 
 
 func test_loading_screen_headless_fast_path_progress_and_handoff() -> void:
@@ -122,7 +142,7 @@ func test_loading_screen_headless_fast_path_progress_and_handoff() -> void:
 	assert_true(_chip_text(contract_chip).contains("WW1_OVER_THE_TOP"))
 	assert_eq(contract_chip.get_meta("chip_color"), ContractRules.side_color_for("german_empire"))
 	assert_is_null(screen.find_child("LoadingTipLabel", true, false), "loading screen should stay concise")
-	assert_eq(str(screen.get_meta("last_scene_target", "")), LoadingRules.MISSION_SCENE)
+	assert_eq(str(screen.get_meta("last_scene_target", "")), LoadingRules.mission_scene_for(GameState.active_contract))
 	assert_eq(int((screen.get("_requested_paths") as Array).size()), 0, "headless fast path must not start threaded waits")
 	screen.free()
 

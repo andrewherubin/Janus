@@ -11,16 +11,24 @@ identity and saves are **WW1 Somme/Ancre September 1916** (British/German sides,
 weapons, 4 roles, shared Ancre/Juniper map, two side-selectable orders, save schema v3
 hard reset) and the Boot/Command Post/Orders/Kit/Loading/Results/Settings/Profile/
 Lobby/Onboarding surfaces are re-themed to the WW1 operations-table/trench-map look with
-committed WW1 soldier/weapon previews. **The playable 3D mission loop still launches the
-temporary legacy WWII mission scene/world** (shared 2 km battlefield, 4 POIs, legacy
-`legacy_ww2_*` catalogs/assets) until the WW1 trench mission runtime lands; it keeps its
-generated/imported 3D world, Forward+ presentation, host-authoritative projectile
-combat, revive/permadeath rules and automated tests. Manual 2-PC LAN validation,
-full gameplay replication, manual GPU visual/performance review, manual movement feel
-QA, ADS sight-picture QA, legacy 2 km map/POI QA and manual WW1 UI 1080p visual/
-accessibility QA remain partial/pending.
+committed WW1 soldier/weapon previews. **The normal local contract flow now plays the
+WW1 Juniper Trench mission solo** through Loading -> generic mission flow host ->
+`trench_mission.tscn` -> Results, with objectives/XP/rewards/permadeath/journal/save
+persistence wired into `GameState` for both missions and both sides. The **temporary
+legacy WWII mission scene/world** (`mission.tscn`, shared 2 km battlefield/POIs,
+`legacy_ww2_*` catalogs/assets) is no longer the default local mission: it remains
+intact for the existing ENet LAN co-op path until WW1 co-op replication lands, for its
+tests/probes, and for later cleanup. Mission runtime/loading/side/result/copy/theme
+seams are now data-driven through era profile data (`game/data/eras.json`) +
+`game/data/mission_runtimes.json` + mission runtime fields so future eras can plug in
+without flow code changes (see the Mission Flow Wiring & Multi-Era Seams section);
+existing WW1-specific UI/theme/save wording and deep UI tokenization remain for the
+parallel multi-era stream. Manual 2-PC LAN validation, full gameplay replication,
+manual GPU visual/performance review, manual movement feel QA, ADS sight-picture QA,
+legacy 2 km map/POI QA, WW1 co-op replication and manual WW1 UI/trench gameplay
+1080p/1280x720 visual/accessibility/listening QA remain partial/pending.
 
-## WW1 Trench Mission Runtime Slice (Implemented on branch `ww1/trench-runtime`, 2026-12-28; Not Wired Into Main UI/Co-op, Not Gate-Signed)
+## WW1 Trench Mission Runtime Slice (Implemented on branch `ww1/trench-runtime`, 2026-12-28; Wired Into Normal Solo Flow via `ww1/mission-flow`, Co-op Replication Pending, Not Gate-Signed)
 
 - **New isolated mission runtime:** `game/src/ui/trench_mission.tscn/.gd`
   (with `trench_player.gd`, `trench_enemy_actor.gd`, `trench_fx.gd`,
@@ -86,20 +94,116 @@ accessibility QA remain partial/pending.
   15.56, 1% low 66.8-96.2 fps, draws 269-343, prims 1.62-1.87M, video mem
   ~757 MB, nodes 858/539 (an earlier quieter run: 6.4-7.6 ms avg, p95
   6.9-8.4, p99 7.1-8.8). Details/controls/gaps: `docs/lookdev/TRENCH_MISSION.md`.
-- **Pending/honest gaps:** not wired into Boot/Hub/contracts/Loading/Results/
-  save-XP-roster or main menu (legacy WW2 mission scene remains fallback);
-  no ENet co-op, only hooks; existing 8 enemy archetypes only (no MG emplacement
-  / separate sergeant), shared CC0 weaponless clips + GDScript IK overlay (no
-  authored rifle clips), no kit colliders (terrain/capsule + wire + traversal
-  anchors), no fire-step raised walk surface (ladder/vault required), enemy
-  movement ignores wire collision, no manual listening/visual/interactive
-  1280x720 playtest QA or Gate sign-off. Main UI, `project.godot`, data JSON
-  and legacy scene were not changed.
+- **Wiring (added on `ww1/mission-flow`):** now launched by the normal local
+  Orders/contract lock -> `GameState.start_mission(contract)` -> Loading ->
+  generic mission flow host -> configured runtime -> Results flow for both
+  missions/sides with no CLI args, while direct `trench_mission.tscn` CLI
+  probe launch remains supported (see next section). Runtime result mapping
+  marks required order objectives complete on victory, calls idempotent
+  `GameState.extract_all(bonus, reason)` / saves/progression, or marks the
+  deployed active merc dead and calls `GameState.fail_mission(reason)` on
+  killed/bled_out/line_breached/timeout/phase_timeout with truthful
+  `last_result`/`last_result_cause` and no rewards. Current WW1 mission data
+  defines no victory bonus field, so `bonus_xp_percent` is 0; future
+  data-defined `defense_bonus_percent`/`victory_bonus_xp_percent` applies on
+  victory only when all spawned waves were repelled. A flow-host pause guard
+  (`Esc` pause/resume with mouse release/recapture, Abort Mission with
+  no-reward semantics) replaces the isolated scene's result quit/escape path;
+  `trench_mission.gd` adds only minimal `flow_mode`/`override_seed`/
+  `configure_runtime(options)` hooks (internal gameplay untouched).
+- **Pending/honest gaps:** no ENet co-op replication for the WW1 trench
+  runtime, only snapshot/action/revive hooks (LAN sessions still route to the
+  data-mapped legacy `mission.tscn` co-op runtime); existing 8 enemy archetypes
+  only (no MG emplacement / separate sergeant), shared CC0 weaponless clips +
+  GDScript IK overlay (no authored rifle clips), no kit colliders
+  (terrain/capsule + wire + traversal anchors), no fire-step raised walk surface
+  (ladder/vault required), enemy movement ignores wire collision, no
+  data-defined WW1 victory bonus, no manual interactive 1280x720 playtest QA,
+  external blind/manual review, listening QA or Gate sign-off.
+
+## Mission Flow Wiring & Multi-Era Seams (Implemented 2026-12-28 on `ww1/mission-flow`)
+
+- **Era-profile + mission data seam:** `game/data/eras.json` era entries now
+  carry a `profile` object (side defaults/aliases/labels/colours/factions,
+  runtime kind, content paths, loading plan shader/audio/content/assets paths,
+  copy overrides, theme tokens); `game/data/mission_runtimes.json` is the
+  data-driven runtime/flow scene registry (`trench_mission` -> runtime
+  `trench_mission.tscn` + generic flow host `mission_flow.tscn`;
+  `legacy_battlefield` -> `mission.tscn`); active `game/data/missions.json`
+  records declare `runtime_kind`/`runtime_scene` and the explicit
+  `multiplayer_runtime_kind`/`multiplayer_runtime_scene` co-op routing (legacy
+  mission scene until WW1 co-op replication exists). `EraProfile`
+  (`era_profile.gd`), `MissionRuntimeRegistry` (`mission_runtime_registry.gd`)
+  and `MissionFlowRules` (`mission_flow_rules.gd`) read that data; tests can
+  inject a synthetic catalog override without touching production content.
+- **Generic flow host/adapter:** `game/src/ui/mission_flow.tscn/.gd` (generic,
+  era-agnostic) resolves the active contract/mission runtime from data,
+  instantiates the configured runtime scene, passes generic options
+  (`contract_id`, `era`, `mission_id`, `player_side`, deterministic
+  contract/era/mission/side-derived `seed`, `runtime_kind`, `runtime_scene`,
+  `flow_mode`, `briefing`) through the documented `configure_runtime(options)`
+  interface (or matching exposed properties), connects signals by name
+  (`mission_ready`, `mission_ended`), owns pause/resume/abort guard UI driven
+  by era-profile copy/theme tokens, applies normalized results via
+  `MissionFlowRules.apply_result` to `GameState` (objective completion,
+  extraction/rewards, permadeath, truthful cause, contract metadata in
+  journal/extract/failed entries, save), and transitions to `results.tscn`.
+  `GameState.fail_mission(cause)` now preserves an explicit cause even when the
+  outcome is `all_dead`; `_contract_journal_fields` records contract/mission/
+  era/side on extract/abort/fail entries; `new_contracts`/objective fallback /
+  profile era fallback derive from era data instead of literal WW1 defaults.
+  No era/mission/side ids are hardcoded in `mission_flow.gd`, `LoadingRules`,
+  `MissionFlowRules`, `EraProfile` or `MissionRuntimeRegistry`.
+- **Loading + side/copy/theme touches:** `LoadingRules` derives the mission
+  loading scene, runtime scene and full preload plan from era profile/mission
+  data (`mission_scene_for`, `runtime_scene_for`,
+  `resource_plan_for_contract`, profile `loading` categories); the WW1 profile
+  includes pocket/terrain/characters/weapons/animations/audio/shader/manifest
+  paths. `LoadingScreen` uses regional profile copy/theme accent and side
+  colours/labels via `ContractRules` (delegating to `EraProfile` for side
+  labels/shorts/colours/factions with WW1 profile values); `Results` side
+  fallback uses era profile defaults and existing contract mission/side chips
+  now resolve through era-aware `ContractRules`; mission pause overlay uses
+  era profile copy/theme tokens. `loading.gd` no longer enumerates WW1 assets
+  or legacy scene scenes directly; raw `.glb/.bin/.json/.png` plan entries are
+  skipped for threaded loading as runtime-loaded data.
+- **Co-op/LAN behavior:** solo/local contract flow uses the data-mapped WW1
+  trench runtime; when a multi-player ENet session is active, Loading selects
+  the mission's explicit `multiplayer_runtime_scene` (legacy `mission.tscn`)
+  so existing LAN smoke/tests keep working and LAN is not falsely claimed as
+  WW1 co-op. Existing net-smoke driver still drives the legacy mission scene
+  directly.
+- **Tests/probes:** `tests/unit/mission_flow_test.gd` (5 tests) covers WW1
+  profile-driven runtime/loading plan/config, deterministic seeds,
+  victory/failure/death confirmation/bonus/side/mission mapping with save/
+  journal persistence, and a synthetic second-era fixture
+  (`tests/fixtures/synthetic_era_catalog.json`, test data only) proving
+  routing/loading plan/result mapping/theme/copy/side selection work for a
+  different era with no code changes; `tests/unit/loading_screen_test.gd` was
+  updated for the data-driven plan/routing; `lookdev/trench_runtime/
+  mission_flow_probe.gd` headless end-to-end probe passed both real-runtime
+  cases (German assault victory -> completed/Results scene; British defense
+  line-breach failure -> all_dead/permadeath/Results scene; seeds configured
+  from contract, flow mode suppresses mission result panel/probe/quit).
+- **Generalized now vs deferred to the parallel multi-era architecture
+  stream:** generalized are mission runtime/loading flow routing, preload
+  plan, contract/era/mission/side/seed config, normalized result/XP/
+  permadeath/journal mapping, pause copy/theme lookup for touched flow pieces,
+  era-aware side labels/shorts/colours/factions, and loading/pause copy/theme
+  overrides. Still WW1-specialized/deferred: active top-level catalogs
+  (`weapons/enemies/maps/missions.json`, `roles_ww1.json`, `identity_ww1.json`,
+  sector) and UI theme palette/glyphs/backdrop/Orders map renderer
+  (`UITheme`, `CommandBackdrop`, `TacticalMap`, `StrategicMapRules`),
+  `StoryCopy`/onboarding/Field Manual/Results copy, identity/roster preview
+  assets, Python core content loaders/contract offering defaults, and save v3
+  `era_pref` single-era validation/hard-reset. Full UI tokenization,
+  multi-era profile save migration and additional era content remain with the
+  dedicated multi-era architecture stream.
 
 This file is the single source of truth for what is implemented. Do not claim
 anything beyond this list without adding code and passing tests.
 
-## WW1 UI Re-Theme, Trench Sector Map & Preview Assets (Implemented 2026-12-28; Trench Mission Runtime Pending)
+## WW1 UI Re-Theme, Trench Sector Map & Preview Assets (Implemented 2026-12-28; Trench Mission Runtime Now Wired)
 
 - **Story/copy & vocabulary:** `StoryCopy` and active screen labels/settings/profile/
   onboarding/loading/results/menu copy are WW1 Somme/Ancre 1916, Janus contracted
@@ -160,14 +264,14 @@ anything beyond this list without adding code and passing tests.
   `loading_screen_test.gd`, `onboarding_help_test.gd`, `profile_diagnostics_test.gd`,
   `mercenary_visuals_test.gd`, `save_service_test.gd`, Python `test_ui_integration.py`,
   `test_identity.py`, `test_release_docs.py`; `python tools/dev.py verify/test/coverage`
-  and Godot suite pass (counts in the verification note below). Trench mission
-  runtime/world, traditional runtime character integration into the mission scene,
-  recorded audio wiring and Gates 1-5 sign-off remain pending; legacy mission scene
-  and `legacy_ww2_*` files are intentionally retained for now.
+  and Godot suite pass (counts in the verification note below). The WW1 trench
+  mission runtime and normal solo flow wiring are now implemented (see above);
+  WW1 co-op replication, manual interactive/listening/2-PC LAN QA, external
+  Gate 1 review and Gates 1-5 sign-off remain pending. Legacy mission scene and
+  `legacy_ww2_*` files are intentionally retained for the ENet LAN co-op path
+  and legacy tests until later cleanup.
 
-## WW1 Active Content, Contracts, Identity & Save v3 Pivot (Implemented 2026-12-28; Trench Runtime Pending)
-
-## WW1 Active Content, Contracts, Identity & Save v3 Pivot (Implemented 2026-12-28; Trench Mission Runtime Added on Branch `ww1/trench-runtime`)
+## WW1 Active Content, Contracts, Identity & Save v3 Pivot (Implemented 2026-12-28; Trench Mission Runtime Wired Into Solo Flow)
 
 - **Active WW1 catalogs/data:** top-level `game/data/{eras,weapons,enemies,maps,missions}.json`
   are now active WW1 data (single `ww1` era; British Commonwealth vs German
@@ -189,9 +293,10 @@ anything beyond this list without adding code and passing tests.
   (`validate_ww1_active_orders`, identity validation, role/class/kit
   validation, shared-sector order binding, throwable/melee ammo rules); WW2
   catalogs moved to temporary `game/data/legacy_ww2_*.json` because the legacy
-  `mission.gd` scene and its tests still reference them through
-  `ContentService` fallbacks until the trench mission runtime lands (validated
-  by `load_legacy_ww2_content()`; delete with the legacy scene).
+  `mission.gd` scene (retained for the existing ENet LAN co-op path and its
+  tests/probes until WW1 co-op replication lands) still references them through
+  `ContentService` fallbacks (validated by `load_legacy_ww2_content()`; delete
+  with the legacy scene).
 - **Side-selectable contracts:** Python `ContractOption`/`generate_offering`
   and GDScript `ContractData`/`ContractRules`/`GameState.new_contracts` carry
   `player_side` (British/German), default era `ww1`, deterministic side mix for
@@ -218,12 +323,14 @@ anything beyond this list without adding code and passing tests.
   recovery, local journals/diagnostics and atomic writes remain intact. GameState
   fallback profiles/sync use v3/ww1.
 - **Active-era services/state:** `ContentService` reads active WW1 catalogs
-  (legacy id fallback only for the legacy mission scene), `GameState` defaults
-  to WW1 contracts/identity/journal sides, `net_smoke_driver` drives
-  `ww1_over_the_top`/`ww1_stand_to` mission data, `loading_rules` checks WW1
-  files, and `mission.gd` compiles/runs with legacy compatibility edits (side/
-  era-aware weapon lookup, WW1 gear/helmet attachments) while the full WW1
-  trench mission scene/world/UI visual re-theme remains a separate stream.
+  (legacy id fallback for the legacy mission scene) and era-profile content
+  paths, `GameState` defaults to era-profile contracts/era/journal sides,
+  `net_smoke_driver` drives `ww1_over_the_top`/`ww1_stand_to` mission data,
+  `LoadingRules` builds its plan/routing from era profile + mission runtime
+  data, `mission_flow.tscn/.gd` hosts the configured runtime, and `mission.gd`
+  compiles/runs as the legacy LAN/test scene with compatibility edits (side/
+  era-aware weapon lookup, WW1 gear/helmet attachments). Multi-era UI
+  tokenization/catalogs/save remain deferred to the parallel multi-era stream.
 - **Verification (2026-12-28, merged `ww1/pocket-merge` on `origin/main`
   `cc4c51b` + `ww1/pocket-world` `0ac79cf` + `ww1/ui-theme` `b6b8eeb`):**
   headless Godot 4.8 import (`--import --quit`) PASS; `python tools/dev.py
@@ -244,12 +351,12 @@ anything beyond this list without adding code and passing tests.
   `validate_audio_manifest` PASS (65 events / 213 CC0 assets),
   `validate_assets` PASS, `validate_ww1_characters` PASS,
   `validate_trench_kit` PASS (42 modules), parity fixtures `--check` OK,
-  release-docs truth tests PASS. Remaining pending: WW1 trench mission
-  scene/world runtime (wiring the pocket look-dev world into mission/UI/era
-  runtime; the legacy mission scene remains the placeholder), WW1
-  character/weapon/terrain runtime integration into that mission scene,
-  recorded/layered audio wiring, manual visual/balance/UI/LAN QA, and Gate 1+
-  sign-off.
+  release-docs truth tests PASS. At that merge snapshot remaining pending were
+  the WW1 trench mission scene/world runtime, runtime character/weapon/audio
+  integration, manual QA and Gate 1+ sign-off; the trench runtime and normal
+  local solo flow wiring are now implemented in the sections above (manual
+  interactive/listening/2-PC LAN QA, WW1 co-op replication and Gate sign-off
+  still pending).
 
 ## Next-Era (WW1) Juniper Trench 256 m Pocket World (Implemented and merged 2026-12-28; Look-Dev/Pocket Evidence Only, Gates Not Signed Off)
 
@@ -324,10 +431,12 @@ anything beyond this list without adding code and passing tests.
   heightmap, deterministic kit rebuild to exact committed bytes, side
   symmetry, walk coverage, world/lab resource contract and env-gated full
   byte-identical rebuild; `python tools/ww1_art/verify_pocket.py` (including
-  deterministic byte-identical rebuild) passes. This is pocket look-dev /
-  runtime evidence only: characters/weapons are not yet integrated into the
-  pocket scene, mission/UI/era switching are not wired, external blind/manual
-  review and Gates 1-5 sign-off remain pending.
+  deterministic byte-identical rebuild) passes. The pocket world now backs the
+  WW1 trench mission runtime wired into the normal solo flow (terrain/world/
+  character/weapon/audio runtime integration via `trench_mission`), but this
+  remains look-dev/vertical-slice evidence rather than a passed Gate 1:
+  external blind/manual review, interactive playtest QA and Gates 1-5 sign-off
+  remain pending.
 
 ## Next-Era (WW1) Pivot Standards & Spike Phase (Adopted 2026-12-27; Implementation Not Started)
 
@@ -335,14 +444,14 @@ anything beyond this list without adding code and passing tests.
   indexed in `docs/spikes/README.md`) drove a standards reset for the next era:
   WW1 Western Front 1916 Somme/Ancre sector, British/Commonwealth vs German
   Empire, trench warfare. Active content catalogs, contracts, identity, story
-  copy and save v3 have since pivoted to WW1 (#176, section above), while the
-  shipped playable mission scene/world runtime remains the legacy WW2
-  prototype (`legacy_ww2_*` catalogs); WW1 trench mission/world, atmospheric
-  UI re-theme and character/weapon/terrain runtime replacement are not yet
-  implemented. A standalone WW1 audio foundation (213 CC0 assets, manifest,
-  validator) and runtime module (`WW1AudioRuntime`, not wired into gameplay or
-  the era switch; manual listening QA pending) exist; see the WW1 audio section
-  below.
+  copy and save v3 have since pivoted to WW1 (#176, section above); the active
+  UI re-theme, compiled pocket world, WW1 trench mission runtime and normal
+  solo flow wiring are now implemented (sections above), while the legacy WW2
+  mission scene/world remains only as the ENet LAN co-op / test path. A
+  standalone WW1 audio foundation (213 CC0 assets, manifest, validator) and
+  runtime module (`WW1AudioRuntime`) exist and are wired into the trench
+  mission runtime/Feel Lab (manual listening QA pending); see the WW1 audio
+  section below.
 - **Consolidation on integration branch (2026-12-28, not merged to `main`,
   Gate 1 not fully signed off):** the core/parity (with `ww1/feel-lab` and
   initial integrated-bay snapshot `d877017`), audio runtime, animation library,
@@ -420,8 +529,10 @@ anything beyond this list without adding code and passing tests.
   remain pending. The active WW1 content/data/contracts/identity/save-v3 pivot
   (#176) is implemented and preserved on merged `main`, but the WW1 trench
   mission scene/world runtime, atmospheric UI re-theme and gameplay audio
-  integration remain pending (the standalone WW1 audio runtime module below is
-  look-dev tested, not wired into gameplay).
+  integration were pending at that gate snapshot; they are now implemented in
+  later sections (WW1 trench mission runtime wired into normal solo flow via
+  `mission_flow`, active UI re-theme, `WW1AudioRuntime` wired into the trench
+  runtime/Feel Lab; manual QA/Gate sign-off still pending).
 - **Gate 3 Rifle Feel Lab foundation + audio/manipulation/drill update (foundation merged via
   `ww1/core-gdscript-parity`; audio/manipulation/drill update merged onto main
   `8a0a9fd` via `ww1/feel-audio-merge` from `ww1/feel-audio-integration`
@@ -460,7 +571,8 @@ anything beyond this list without adding code and passing tests.
   `tests/unit/ww1_anim_drill_test.gd` (1). The active WW1 content pivot
   (`game/data` active WW1 catalogs, side-selectable contracts, story copy, UI,
   `GameState`, save v3) is unchanged by this look-dev work; the lab uses WW1
-  weapon ids/assets only and is not wired into gameplay. Remaining Gate 3
+  weapon ids/assets and its rig/audio bridge is reused by the trench runtime
+  player (Gate 3 sign-off still pending). Remaining Gate 3
   blockers: authored clips/`AnimationTree`/`SkeletonModifier3D` migration for
   the FP Feel Lab, per-digit hand IK/FP arms art rework, authored two-handed
   rifle/aim/bolt/reload clips and events for third-person actors (free UAL
@@ -639,9 +751,10 @@ anything beyond this list without adding code and passing tests.
   coop payload, limiter stress/peaks, missing-manifest safety, node leak/
   idempotent init) and `game/tests/unit/tools/test_ww1_audio_manifest.py`
   (9 pytest tests incl. canonical path/zones/event schema/validator CLI).
-  Still not wired into `project.godot`/`AudioManager`/mission/menu/settings UI,
-  no gameplay event hooks or audio replication; manual listening/spatial QA
-  pending.
+  Not wired into `project.godot`/legacy `AudioManager`/menu/settings UI; it is
+  wired into the WW1 trench mission runtime and Feel Lab via their audio
+  bridges (later sections), with no ENet audio replication; manual listening/
+  spatial QA pending.
 
 
 ## WW1 Performance Gate, F3 Debug Overlay & Structural Budgets (Implemented, 2026-12-28; Gate 1 Not Signed Off)
@@ -1193,16 +1306,21 @@ anything beyond this list without adding code and passing tests.
 - **Loading transition (`game/src/ui/loading.gd`/`loading.tscn`,
   `game/src/rules/loading_rules.gd`):** real full-screen Forward+ loading
   screen with mission/contract brief, progress bar/percent, rotating stage
-  status, minimum display (0.9 s) to avoid flash, and 30 s timeout. Loads via
-  `ResourceLoader.load_threaded_request` the mission scene, 4 mission shaders,
-  era/enemy character GLBs, representative audio assets and verifies local
-  content JSON (`LoadingScreen.planned_resource_paths()`), then hands off to
-  `mission.tscn`. Headless/test runs use a deterministic immediate fast path
-  (no threaded waits); failure/timeout shows failure panel with `Retry Loading`
-  and `Return to Command` (to `hub.tscn`). Armory deploy and LAN lobby/shell
-  Multiplayer mission start both route through loading. `mission.gd` untouched;
-  `GameState.start_mission` and `SessionNet` host/client start flow preserved
-  (net smoke unchanged).
+  status, minimum display (0.9 s) to avoid flash, and 30 s timeout. The loading
+  plan and handoff scene now come from era profile + mission runtime data
+  (`LoadingRules.mission_scene_for`/`runtime_scene_for`/
+  `resource_plan_for_contract`): solo local flow loads the generic
+  `mission_flow.tscn` host (which instantiates the configured `trench_mission`
+  runtime), while an active multiplayer ENet session uses the mission's
+  data-defined multiplayer runtime (legacy `mission.tscn`) until WW1 co-op
+  replication exists. WW1 profile preload paths cover pocket/terrain/
+  characters/weapons/animations/audio/shader/manifest resources and content
+  JSON; threaded requests skip runtime-loaded raw/GLB files. Headless/test runs
+  use a deterministic immediate fast path (no threaded waits); failure/timeout
+  shows failure panel with `Retry Loading` and `Return to Command` (to
+  `hub.tscn`). Armory deploy and LAN lobby/shell Multiplayer mission start both
+  route through loading. `GameState.start_mission` and `SessionNet` host/client
+  start flow preserved (net smoke unchanged).
 - **Multiplayer tab & lobby reuse (`game/src/ui/lobby_panel.gd`):** extracted
   the existing LAN lobby UI/logic into reusable `LobbyPanel`; shell
   Multiplayer tab embeds it (`show_back_buttons=false`, session stays open while

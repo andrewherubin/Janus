@@ -75,27 +75,37 @@ as implemented before code/assets/tests exist. All new-era work must obey:
   separate 3D training range, runtime flags, debug overlay, JSON Schema files,
   and GDScript/Godot coverage tooling. See `docs/KNOWN_ISSUES.md` and
   `docs/V1_BACKLOG.md` for current status.
-- **Next-era WW1 pivot (standards adopted; content/services/save v3 implemented;
-  trench runtime pending):** seven feasibility spikes, Gate 0 decisions and
+- **Next-era WW1 pivot (standards adopted; content/services/save v3, UI
+  re-theme, pocket world and solo trench mission runtime implemented; co-op
+  replication/Gates pending):** seven feasibility spikes, Gate 0 decisions and
   binding quality/LOD/carryover standards are committed under `docs/spikes/`
-  and `docs/design/`; a standalone WW1 audio foundation and `WW1AudioRuntime`
-  module exist and are headless-tested (not wired into gameplay/era switch;
-  manual listening QA pending); active WW1 `game/data/` catalogs (era, 10
-  weapons, 8 enemies, shared Ancre/Juniper map/site, two side-selectable
-  missions), roles/class mapping/identity pools, side-selectable contracts,
-  and save schema v3 hard-reset local profiles are implemented and tested;
-  a compiled 256 m Juniper Trench look-dev pocket world (compiler/validator,
-  `WW1TerrainField`, `WW1PocketWorld`, look-dev lab) is merged as look-dev
-  evidence only and is not wired into the mission runtime/UI;
-  legacy WW2 catalogs remain only as temporary `legacy_ww2_*` files for the
-  legacy mission scene. The active UI is re-themed to WW1 operations-table/
-  trench-map presentation with side-selectable order badges/markers and
-  committed WW1 British/German soldier/weapon showroom previews (unarmed
-  static showroom; side rifle in Kit); tests and Forward+ 1600x900/1920x1080
-  probes cover the UI. The WW1 trench mission scene/world runtime, authored
-  character/weapon runtime integration into the mission scene, recorded audio
-  wiring and Gates 1-5 remain pending; the playable mission loop is still the
-  temporary legacy WWII mission scene/world.
+  and `docs/design/`; a WW1 audio foundation and `WW1AudioRuntime` module exist
+  and are headless-tested (wired into Feel Lab/trench mission runtime; manual
+  listening QA pending); active WW1 `game/data/` catalogs (era, 10 weapons, 8
+  enemies, shared Ancre/Juniper map/site, two side-selectable missions) plus
+  data-driven era profile (`eras.json`), mission runtime registry
+  (`mission_runtimes.json`) and mission runtime fields, roles/class mapping/
+  identity pools, side-selectable contracts, and save schema v3 hard-reset
+  local profiles are implemented and tested; the compiled 256 m Juniper
+  Trench pocket world (`WW1TerrainField`, `WW1PocketWorld`, look-dev lab) backs
+  the WW1 trench mission runtime (`trench_mission.tscn/.gd` + player/enemy/FX/
+  HUD/compass, `ww1_trench_mission_rules.gd`, `docs/lookdev/TRENCH_MISSION.md`);
+  the generic `mission_flow.tscn/.gd` host + `LoadingRules`/`EraProfile`/
+  `MissionRuntimeRegistry`/`MissionFlowRules` wire the normal local solo
+  contract flow (Orders -> `start_mission` -> Loading -> configured runtime ->
+  normalized result/progression/permadeath/journal/save -> Results) with
+  WW1 values as the first data-driven era profile; a synthetic second-era
+  fixture test proves the seams need no era-specific flow code. Multi-era UI
+  tokenization/extra-era catalogs/save migration remain deferred to the
+  parallel multi-era stream. Legacy WW2 catalogs/scene (`legacy_ww2_*`,
+  `mission.tscn`) remain only for the existing ENet LAN co-op path, net-smoke
+  and legacy tests/probes; the legacy mission scene is no longer the default
+  solo mission. The active UI is re-themed to WW1 operations-table/trench-map
+  presentation with side-selectable order badges/markers and committed WW1
+  British/German soldier/weapon showroom previews; tests and Forward+
+  1600x900/1920x1080 probes cover the UI. WW1 co-op mission replication,
+  manual interactive/listening QA, external review and Gates 1-5 remain
+  pending.
 - `game/src/ui/`, `game/src/rules/`, `game/assets/models/`, and
   `project.godot` contain real implemented files. Do not replace real
   `.gd` files with stubs or documentation to simulate implementation.
