@@ -23,13 +23,12 @@ func _find_override_color(mesh_instance: MeshInstance3D, material_name: String) 
 
 
 func _make_preview_merc() -> MercenaryData:
-	var merc := MercenaryData.new("preview-merc-1", "support", "rare", 2)
+	var merc := MercenaryData.new("merc-0123456789abcdef")
 	merc.name = "Nolan Frost"
-	merc.callsign = "Rook"
-	merc.uniform_palette = "slate"
-	merc.skin_tone = "fair"
-	merc.helmet_variant = "field_cap"
-	merc.gear_variant = "medic_satchel"
+	merc.nickname = "Rook"
+	merc.origin = MercenaryData.Origin.new("ww1", "scottish_highlander", "Scottish Highlander", "Raised in the glens.")
+	merc.look = MercenaryData.Look.new("fair", "seasoned", "lean", "clean")
+	merc.kit = MercenaryData.KitRecipe.new("medic", "issue", [], 0)
 	return merc
 
 
@@ -43,7 +42,6 @@ func _find_bone_index(skeleton: Skeleton3D, bone_name: String) -> int:
 func test_preview_builds_rigged_showroom_character_and_stage() -> void:
 	var preview := MercenaryModelPreview.new()
 	var merc := _make_preview_merc()
-	merc.origin = "scottish_highlander"
 	preview.set_merc(merc)
 	assert_eq(preview.get_merc(), merc)
 	assert_true(preview.is_using_models(), "authored WW1 rigged character should be used")
@@ -101,14 +99,16 @@ func test_preview_builds_rigged_showroom_character_and_stage() -> void:
 	assert_greater_equal(preview.get_light_nodes().size(), 4)
 	assert_less(preview.get_camera().position.z, 3.8, "showroom camera should frame the character tighter")
 
-	var german := MercenaryData.new("preview-merc-d", "marksman", "common", 1)
+	var german := MercenaryData.new("merc-fedcba9876543210")
 	german.name = "Bastian Kane"
-	german.origin = "bavarian_forester"
+	german.origin = MercenaryData.Origin.new("ww1", "bavarian_forester", "Bavarian Forester", "Tended alpine woods.")
+	german.kit = MercenaryData.KitRecipe.new("marksman", "issue", [], 0)
 	preview.set_merc(german)
+	assert_eq(preview.get_character_faction(), "british", "side comes from the contract, not origin")
+	preview.set_player_side("german_empire")
 	assert_eq(preview.get_character_faction(), "german")
 	assert_eq(preview.get_character_asset_id(), "german_rifleman_lod0")
 	assert_eq(preview.get_character_asset_path(), "res://game/assets/ww1/characters/german/german_rifleman_lod0.glb")
-	# An explicit contract side overrides the mercenary origin for side-selectable orders.
 	preview.set_player_side("british_commonwealth")
 	assert_eq(preview.get_character_faction(), "british")
 	assert_eq(preview.get_character_asset_id(), "british_rifleman_lod0")
@@ -129,7 +129,6 @@ func test_preview_builds_rigged_showroom_character_and_stage() -> void:
 func test_preview_static_ww1_pose_compact_lod_armed_weapon_and_fallbacks() -> void:
 	var preview := MercenaryModelPreview.new()
 	var merc := _make_preview_merc()
-	merc.origin = "scottish_highlander"
 	preview.set_merc(merc)
 	var skeleton := preview.get_character_skeleton()
 	assert_is_not_null(skeleton)
@@ -173,10 +172,13 @@ func test_preview_static_ww1_pose_compact_lod_armed_weapon_and_fallbacks() -> vo
 	assert_is_null(preview.get_weapon_node())
 	assert_true(preview.get_model_root().find_child("Gun*", true, false) == null)
 
-	var german := MercenaryData.new("preview-merc-armed-d", "vanguard", "common", 1)
-	german.origin = "bavarian_forester"
+	var german := MercenaryData.new("merc-aaaaaaaaaaaaaaaa")
+	german.name = "Bastian Kane"
+	german.origin = MercenaryData.Origin.new("ww1", "bavarian_forester", "Bavarian Forester", "Tended alpine woods.")
+	german.kit = MercenaryData.KitRecipe.new("line", "issue", [], 0)
 	var german_preview := MercenaryModelPreview.new()
 	german_preview.armed = true
+	german_preview.set_player_side("german_empire")
 	german_preview.set_merc(german)
 	assert_true(german_preview.is_armed())
 	assert_eq(german_preview.get_character_faction(), "german")
@@ -210,7 +212,7 @@ func test_preview_legacy_modular_and_primitive_fallbacks() -> void:
 	assert_is_not_null(legacy_root.get_node_or_null("ArmL"))
 	assert_is_not_null(legacy_root.get_node_or_null("ArmR"))
 	var torso := legacy_root.get_node("Torso") as MeshInstance3D
-	assert_eq(_find_override_color(torso, "uniform_ally"), IdentityRules.uniform_color("slate"))
+	assert_eq(_find_override_color(torso, "uniform_ally"), IdentityRules.uniform_color("khaki"))
 	assert_eq(_find_override_color(torso, "skin"), IdentityRules.skin_color("fair"))
 	var uniform_mat := _find_override_material(torso, "uniform_ally")
 	assert_is_not_null(uniform_mat)
@@ -222,9 +224,9 @@ func test_preview_legacy_modular_and_primitive_fallbacks() -> void:
 	var style_root := legacy_root.get_node_or_null("AppearanceStyle")
 	assert_is_not_null(style_root)
 	if style_root != null:
-		assert_is_not_null(style_root.get_node_or_null("Class_support"))
+		assert_is_not_null(style_root.get_node_or_null("Pattern_medic"))
 		assert_is_not_null(style_root.get_node_or_null("Gear_medic_satchel"))
-		assert_is_not_null(style_root.get_node_or_null("Helmet_field_cap"))
+		assert_is_not_null(style_root.get_node_or_null("Helmet_brodie"))
 	legacy.free()
 
 	var preview := MercenaryModelPreview.new()
@@ -237,7 +239,7 @@ func test_preview_legacy_modular_and_primitive_fallbacks() -> void:
 	var fallback_torso := root.get_node_or_null("FallbackTorso") as MeshInstance3D
 	assert_is_not_null(fallback_torso)
 	assert_true(fallback_torso.material_override is StandardMaterial3D)
-	assert_eq((fallback_torso.material_override as StandardMaterial3D).albedo_color, IdentityRules.uniform_color("slate"))
+	assert_eq((fallback_torso.material_override as StandardMaterial3D).albedo_color, IdentityRules.uniform_color("khaki"))
 	var head := root.get_node_or_null("FallbackHead") as MeshInstance3D
 	assert_is_not_null(head)
 	assert_is_not_null(root.get_node_or_null("FallbackHelmet"))
@@ -301,23 +303,20 @@ func test_preview_turntable_drag_rotation_and_compact_state() -> void:
 
 
 func test_preview_style_attachments_cover_all_variants_idempotently() -> void:
-	for class_type in ["vanguard", "marksman", "support", "specialist", "unknown"]:
-		for helmet_variant in IdentityRules.HELMET_VARIANTS:
-			for gear_variant in IdentityRules.GEAR_LABELS.keys():
-				var merc := MercenaryData.new("m-%s-%s" % [class_type, gear_variant], class_type, "common", 1)
-				merc.helmet_variant = str(helmet_variant)
-				merc.gear_variant = str(gear_variant)
+	for pattern_id in MercenaryData.V4_PATTERNS:
+		for tier in MercenaryData.V4_KIT_TIERS:
+			for side in ["british_commonwealth", "german_empire"]:
+				var merc := MercenaryData.new("m-%s-%s" % [pattern_id, tier])
+				merc.kit = MercenaryData.KitRecipe.new(str(pattern_id), str(tier), [], 0)
 				var root := Node3D.new()
-				var style_root := MercenaryModelPreview.build_style_attachments(root, merc)
-				var second := MercenaryModelPreview.build_style_attachments(root, merc)
+				var style_root := MercenaryModelPreview.build_style_attachments(root, merc, str(side))
+				var second := MercenaryModelPreview.build_style_attachments(root, merc, str(side))
 				assert_eq(style_root, second)
 				assert_eq(root.get_node("AppearanceStyle"), style_root)
-				assert_is_not_null(style_root.get_node_or_null("Class_%s" % class_type))
-				assert_is_not_null(style_root.get_node_or_null("Gear_%s" % gear_variant))
-				var helmet_node := "Helmet_%s" % str(helmet_variant)
-				if str(helmet_variant) == "standard":
-					helmet_node = "Helmet_standard"
-				assert_is_not_null(style_root.get_node_or_null(helmet_node))
+				assert_is_not_null(style_root.get_node_or_null("Pattern_%s" % str(pattern_id)))
+				assert_is_not_null(style_root.get_node_or_null("Gear_%s" % IdentityRules.pattern_gear_marker(str(pattern_id))))
+				var helmet_variant := IdentityRules.helmet_variant_for_side(str(side), str(tier))
+				assert_is_not_null(style_root.get_node_or_null("Helmet_%s" % helmet_variant))
 				assert_eq(style_root.get_child_count(), 3, "attachment groups are idempotent")
 				root.free()
 	assert_is_null(MercenaryModelPreview.build_style_attachments(null, null))
@@ -328,23 +327,18 @@ func test_preview_style_attachments_cover_all_variants_idempotently() -> void:
 
 func test_preview_appearance_tint_and_weapon_helpers() -> void:
 	var merc := _make_preview_merc()
-	merc.uniform_palette = "khaki"
-	merc.skin_tone = "umber"
-	merc.helmet_variant = "netted"
+	merc.look.skin_tone = "umber"
+	merc.kit.tier = "issue"
 	assert_eq(MercenaryModelPreview.appearance_tint_for_material("uniform_ally", merc), IdentityRules.uniform_color("khaki"))
 	assert_eq(MercenaryModelPreview.appearance_tint_for_material("sleeve_ally", merc), IdentityRules.uniform_color("khaki"))
 	assert_eq(MercenaryModelPreview.appearance_tint_for_material("uniform_ally_dark", merc), IdentityRules.uniform_dark_color("khaki"))
 	assert_eq(MercenaryModelPreview.appearance_tint_for_material("skin", merc), IdentityRules.skin_color("umber"))
 	assert_eq(MercenaryModelPreview.appearance_tint_for_material("skin_dark", merc), IdentityRules.skin_color("umber"))
-	assert_eq(MercenaryModelPreview.appearance_tint_for_material("helmet_ally", merc), IdentityRules.helmet_color("netted", "khaki"))
+	assert_eq(MercenaryModelPreview.appearance_tint_for_material("helmet_ally", merc), IdentityRules.helmet_color("brodie", "khaki"))
+	assert_eq(MercenaryModelPreview.appearance_tint_for_material("uniform_ally", merc, "german_empire"), IdentityRules.uniform_color("feldgrau"))
+	assert_eq(MercenaryModelPreview.appearance_tint_for_material("helmet_ally", merc, "german_empire"), IdentityRules.helmet_color("stahlhelm", "feldgrau"))
 	assert_is_null(MercenaryModelPreview.appearance_tint_for_material("wood", merc))
 	assert_is_null(MercenaryModelPreview.appearance_tint_for_material("uniform_ally", null))
-
-	assert_eq(MercenaryModelPreview.weapon_model_for_class("vanguard"), "smle_no1_mk3")
-	assert_eq(MercenaryModelPreview.weapon_model_for_class("marksman"), "smle_no1_mk3")
-	assert_eq(MercenaryModelPreview.weapon_model_for_class("support"), "webley_mk6")
-	assert_eq(MercenaryModelPreview.weapon_model_for_class("specialist"), "smle_no1_mk3")
-	assert_eq(MercenaryModelPreview.weapon_model_for_class("unknown"), "smle_no1_mk3")
 
 	assert_eq(MercenaryModelPreview.apply_appearance_overrides(null, null), 0)
 	var bare := MeshInstance3D.new()
@@ -364,6 +358,56 @@ func test_preview_appearance_tint_and_weapon_helpers() -> void:
 	assert_greater(retained.size(), 0)
 	mi.free()
 	retained.clear()
+
+
+func test_preview_supersamples_msaa_and_lod_quality() -> void:
+	var preview := MercenaryModelPreview.new()
+	preview.custom_minimum_size = Vector2(300.0, 360.0)
+	preview.size = Vector2(300.0, 360.0)
+	var merc := _make_preview_merc()
+	preview.set_merc(merc)
+	var viewport := preview.get_viewport_node()
+	assert_eq(viewport.msaa_3d, Viewport.MSAA_4X, "hero previews render with 4x MSAA")
+	assert_eq(viewport.screen_space_aa, Viewport.SCREEN_SPACE_AA_FXAA)
+	assert_true(viewport.use_debanding)
+	assert_in_delta(viewport.scaling_3d_scale, 1.0, 0.001)
+	assert_greater_equal(viewport.size.y, 720, "hero previews render at 2x supersampling")
+	assert_eq(viewport.size, Vector2i(600, 720))
+	var container := preview.get_container()
+	assert_eq(container.texture_filter, CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC)
+	assert_true(container.scale.x < 1.0 and container.scale.y < 1.0, "supersampled viewport is drawn down into the control rect")
+	# Resizing re-evaluates the supersampled target and caps the maximum edge.
+	preview.size = Vector2(520.0, 720.0)
+	preview.call("_update_render_size")
+	assert_eq(maxi(viewport.size.x, viewport.size.y), MercenaryModelPreview.RENDER_MAX_EDGE)
+	assert_greater(viewport.size.x, 0)
+	# Compact thumbnails use the smaller MSAA budget and LOD1; hero previews stay LOD0.
+	var compact := MercenaryModelPreview.new()
+	compact.compact = true
+	compact.custom_minimum_size = Vector2(70.0, 84.0)
+	compact.size = Vector2(70.0, 84.0)
+	compact.set_merc(merc)
+	assert_eq(compact.get_viewport_node().msaa_3d, Viewport.MSAA_2X)
+	assert_eq(compact.get_viewport_node().size, Vector2i(140, 168))
+	assert_eq(compact.get_character_lod(), 1)
+	assert_true(compact.get_showroom_style() == "studio")
+	# Hall style opts into a warmer alcove set and LOD0 even when requested compactly.
+	var hall := MercenaryModelPreview.new()
+	hall.set_showroom_style("hall")
+	hall.set_interactive(false)
+	hall.custom_minimum_size = Vector2(260.0, 320.0)
+	hall.size = Vector2(260.0, 320.0)
+	hall.set_merc(merc)
+	assert_eq(hall.get_showroom_style(), "hall")
+	assert_eq(hall.get_character_lod(), 0)
+	assert_is_not_null(hall.get_viewport_node().get_node_or_null("ShowroomLintel"))
+	assert_is_not_null(hall.get_viewport_node().get_node_or_null("ShowroomBackdrop"))
+	assert_is_not_null(hall.get_viewport_node().get_node_or_null("ShowroomFloor"))
+	assert_greater_equal(hall.get_light_nodes().size(), 5)
+	assert_eq(hall.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	preview.free()
+	compact.free()
+	hall.free()
 
 
 func test_preview_renders_once_on_change_and_disables_hidden_bay_rendering() -> void:
@@ -397,8 +441,8 @@ func test_preview_renders_once_on_change_and_disables_hidden_bay_rendering() -> 
 
 
 func test_preview_rebuild_releases_shared_asset_materials_cleanly() -> void:
-	var merc_a := MercenaryData.new("shared-preview-a", "vanguard", "common", 1)
-	var merc_b := MercenaryData.new("shared-preview-a", "vanguard", "common", 1)
+	var merc_a := MercenaryData.new("merc-shared-preview-a")
+	var merc_b := MercenaryData.new("merc-shared-preview-a")
 	var preview_a := MercenaryModelPreview.new()
 	var preview_b := MercenaryModelPreview.new()
 	preview_a.set_merc(merc_a)

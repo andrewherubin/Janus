@@ -353,7 +353,8 @@ func _build_contract_data(new_contract_id: String) -> Dictionary:
 			"id": str(GameState.active_contract.id),
 			"era": str(GameState.active_contract.era),
 			"is_hard": bool(GameState.active_contract.is_hard),
-			"reward_multiplier": float(GameState.active_contract.reward_multiplier),
+			"base_fee": int(GameState.active_contract.base_fee),
+			"optional_bonus": int(GameState.active_contract.optional_bonus),
 			"mission_id": str(GameState.active_contract.mission_id),
 			"player_side": str(GameState.active_contract.player_side),
 		}
@@ -361,7 +362,8 @@ func _build_contract_data(new_contract_id: String) -> Dictionary:
 		"id": new_contract_id,
 		"era": "ww1",
 		"is_hard": false,
-		"reward_multiplier": 1.0,
+		"base_fee": 120,
+		"optional_bonus": 30,
 		"mission_id": "",
 		"player_side": "british_commonwealth",
 	}
@@ -375,10 +377,14 @@ func _apply_start_mission(new_contract_data: Dictionary) -> void:
 	if GameState != null:
 		var era := str(contract_data.get("era", "ww1"))
 		var is_hard := bool(contract_data.get("is_hard", false))
-		var reward := float(contract_data.get("reward_multiplier", 1.0))
 		var mission_id := str(contract_data.get("mission_id", ""))
 		var player_side := str(contract_data.get("player_side", "british_commonwealth"))
-		GameState.active_contract = ContractData.new(contract_id, era, is_hard, reward, mission_id, player_side)
+		var terms := {}
+		if contract_data.has("base_fee"):
+			terms["base_fee"] = int(contract_data.get("base_fee", 120))
+		if contract_data.has("optional_bonus"):
+			terms["optional_bonus"] = int(contract_data.get("optional_bonus", 30))
+		GameState.active_contract = ContractData.new(contract_id, era, is_hard, mission_id, player_side, terms)
 	mission_started.emit(contract_id)
 
 

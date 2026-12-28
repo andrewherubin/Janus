@@ -510,7 +510,7 @@ class TestMissionBindingValidation:
 
     def test_contract_offering_still_binds_four_real_missions(self, real_missions):
         mission_ids = sorted(real_missions)
-        options = generate_offering(1, rng=__import__("random").Random(11), count=3, mission_ids=mission_ids)
+        options = generate_offering(11, "ww1", 3, mission_ids)
         assert len(options) == 3
         assert len({option.mission_id for option in options}) == 3
         assert {option.mission_id for option in options} <= set(mission_ids)

@@ -1,112 +1,91 @@
-"""Integration tests - mercenary identity persistence through the local save."""
+"""Integration tests - v4 mercenary records persist through local company saves."""
 
 from __future__ import annotations
 
+import copy
 import json
 
-from core.roster import Mercenary, recruit_merc
-from platform_services.save import get_profile, save_profile, validate_profile
+import pytest
+from core.mercenary import Mercenary
+from core.recruitment import generate_candidate, default_identity_catalog, default_traits_catalog, SplitMix64
+from platform_services.save import (
+    CompanySchemaError,
+    fresh_company_profile,
+    get_profile,
+    save_profile,
+    validate_profile,
+)
 
 
 class TestMercenaryIdentityPersistence:
-    def test_generated_identity_roundtrips_through_v3_save_file(self, tmp_path):
-        merc = recruit_merc(rng_seed=314, level=2, class_type="specialist")
-        profile = get_profile(tmp_path)
-        profile["profile"]["roster"] = [merc.to_dict()]
-        profile["profile"]["active_merc_uuid"] = merc.uuid
+    def test_generated_person_roundtrips_through_v4_save_file(self, tmp_path):
+        profile = fresh_company_profile(1916)
+        person = copy.deepcopy(profile["company"]["roster"][0])
+        profile["company"]["roster"] = [person]
         save_profile(profile, tmp_path)
-
         reloaded = get_profile(tmp_path)
         assert validate_profile(reloaded) is True
-        assert reloaded["version"] == 3
-        assert reloaded["profile"]["active_merc_uuid"] == merc.uuid
-        loaded = Mercenary.from_dict(reloaded["profile"]["roster"][0])
-        assert loaded.to_dict() == merc.to_dict()
-        assert loaded.origin_era == "ww1"
+        assert reloaded["version"] == 4
+        assert reloaded["schema"] == "janus-company-v1"
+        loaded = Mercenary.from_dict(reloaded["company"]["roster"][0])
+        assert loaded.to_dict() == person
+        assert loaded.origin.era_id == "ww1"
+        assert loaded.look.skin_tone in {"fair", "light", "olive", "tan", "umber", "deep"}
 
-    def test_generated_specialization_unlocks_are_serialized_and_reloaded(self, tmp_path):
-        merc = recruit_merc(rng_seed=733, level=3, class_type="specialist")
-        payload = merc.to_dict()
-        assert payload["unlocked_specializations"] == ["misc_mastery"]
-        profile = get_profile(tmp_path)
-        profile["profile"]["roster"] = [payload]
+    def test_person_traits_kit_wounds_deeds_scars_and_record_roundtrip(self, tmp_path):
+        profile = fresh_company_profile(1916)
+        person = profile["company"]["roster"][0]
+        person["wounded"] = True
+        person["kit"] = {"pattern_id": "medic", "tier": "signature", "mods": ["care"], "wear": 3}
+        person["deeds"] = [{
+            "deed_id": "took_strongpoint", "contract_id": "c1", "mission_id": "m1",
+            "era_id": "ww1", "side": "british_commonwealth", "hard": True,
+        }]
+        person["scars"] = [{
+            "mission_id": "m1", "contract_id": "c1", "label": "Over the Top",
+            "era_id": "ww1", "side": "british_commonwealth",
+        }]
+        person["record"]["contracts"] = 2
+        person["record"]["extracted"] = 1
+        person["record"]["last_side"] = "british_commonwealth"
         save_profile(profile, tmp_path)
-
         reloaded = get_profile(tmp_path)
-        loaded = Mercenary.from_dict(reloaded["profile"]["roster"][0])
-        assert loaded.level == 3
-        assert loaded.to_dict()["unlocked_specializations"] == ["misc_mastery"]
+        loaded = Mercenary.from_dict(reloaded["company"]["roster"][0])
+        assert loaded.to_dict() == person
+        assert loaded.wounded is True
+        assert loaded.effective_max_health() == 70
+        assert loaded.kit.tier == "signature"
+        assert loaded.deeds[0].deed_id == "took_strongpoint"
+        assert loaded.scars[0].label == "Over the Top"
+        assert loaded.record.extracted == 1
 
-    def test_legacy_v3_mercenary_entry_without_identity_loads_and_migrates(self, tmp_path):
-        profile = get_profile(tmp_path)
-        profile["profile"]["roster"] = [
-            {
-                "uuid": "merc-00000000deadbeef",
-                "class_type": "marksman",
-                "rarity": "common",
-                "level": 2,
-                "xp": 150,
-                "max_health": 100,
-                "health": 100,
-                "bleed_timer": 0.0,
-                "state": "active",
-                "equipment": [],
-            }
-        ]
-        save_profile(profile, tmp_path)
+    def test_legacy_class_entry_is_rejected_by_v4_save_validation(self, tmp_path):
+        profile = fresh_company_profile(1916)
+        profile["company"]["roster"][0]["rarity"] = "rare"
+        assert validate_profile(profile) is False
+        with pytest.raises(CompanySchemaError):
+            save_profile(profile, tmp_path)
+        assert not (tmp_path / "save.json").exists()
 
-        reloaded = get_profile(tmp_path)
-        assert validate_profile(reloaded) is True
-        assert "name" not in reloaded["profile"]["roster"][0]
-        migrated = Mercenary.from_dict(reloaded["profile"]["roster"][0])
-        assert migrated.name and migrated.callsign
-        assert migrated.model_variant == "sniper_1916"
-        assert migrated.origin_era == "ww1"
-        assert migrated.origin
-
-        reloaded["profile"]["roster"] = [migrated.to_dict()]
-        save_profile(reloaded, tmp_path)
-        again = get_profile(tmp_path)
-        restored = Mercenary.from_dict(again["profile"]["roster"][0])
-        assert restored.to_dict() == migrated.to_dict()
-
-    def test_v2_save_is_hard_reset_before_mercenary_load(self, tmp_path):
-        legacy_save = {
-            "version": 2,
-            "profile": {
-                "id": "legacy-profile",
-                "version": 2,
-                "era_pref": "wwii",
-                "roster": [{"uuid": "old-merc", "class_type": "support", "level": 4}],
-                "player_xp": 400,
-                "player_level": 4,
-            },
-            "deployment_journal": {"entries": []},
-            "settings": {"difficulty": "normal", "sound_enabled": True},
-        }
-        (tmp_path / "save.json").write_text(json.dumps(legacy_save), encoding="utf-8")
-        loaded = get_profile(tmp_path)
-        assert validate_profile(loaded) is True
-        assert loaded["version"] == 3
-        assert loaded["profile"]["era_pref"] == "ww1"
-        assert loaded["profile"]["roster"] == []
-        assert loaded["profile"]["player_xp"] == 0
-
-    def test_v3_save_without_active_merc_field_still_validates(self, tmp_path):
-        legacy_save = {
+    def test_v3_and_v2_saves_hard_reset_before_mercenary_load(self, tmp_path):
+        legacy = {
             "version": 3,
             "profile": {
-                "id": "legacy-profile",
-                "version": 3,
-                "era_pref": "ww1",
-                "roster": [],
-                "player_xp": 0,
-                "player_level": 1,
+                "id": "old-profile", "version": 3, "era_pref": "ww1",
+                "roster": [{"uuid": "old", "class_type": "support", "level": 4}],
+                "player_xp": 400, "player_level": 4,
             },
             "deployment_journal": {"entries": []},
             "settings": {"difficulty": "normal", "sound_enabled": True},
         }
-        (tmp_path / "save.json").write_text(json.dumps(legacy_save), encoding="utf-8")
+        (tmp_path / "save.json").write_text(json.dumps(legacy), encoding="utf-8")
+        (tmp_path / "save.bak.20260101000000000000").write_text(json.dumps(legacy), encoding="utf-8")
+        (tmp_path / "journal.json").write_text("[]", encoding="utf-8")
         loaded = get_profile(tmp_path)
         assert validate_profile(loaded) is True
-        assert loaded["profile"]["roster"] == []
+        assert loaded["version"] == 4
+        assert loaded["active_era_id"] == "ww1"
+        assert len(loaded["company"]["roster"]) == 1
+        assert loaded["company"]["roster"][0]["recruit_tier"] == "founder"
+        assert list(tmp_path.glob("save.bak.*")) == []
+        assert not (tmp_path / "journal.json").exists()

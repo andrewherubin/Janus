@@ -5,8 +5,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Iterable, List, Set
 
-from core.roster import Mercenary
-
 MIN_OBJECTIVES = 4
 MAX_OBJECTIVES = 8
 LEGACY_FALLBACK_OBJECTIVES = 2
@@ -138,20 +136,6 @@ class MissionManager:
         if not self.started or not self.objectives:
             return False
         return self.merc_completed_required(merc_uuid)
-
-
-def determine_end_state(mercenaries: Iterable[Mercenary]) -> str:
-    """Return ``completed``, ``all_dead`` or ``partial`` for a party outcome."""
-    mercs = list(mercenaries)
-    if not mercs:
-        return "all_dead"
-    extracted = sum(1 for m in mercs if m.state == "extracted")
-    dead = sum(1 for m in mercs if m.state == "dead")
-    if extracted == len(mercs):
-        return "completed"
-    if dead == len(mercs):
-        return "all_dead"
-    return "partial"
 
 
 def handle_unresolved_contract() -> str:

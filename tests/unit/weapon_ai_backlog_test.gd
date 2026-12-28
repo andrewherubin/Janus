@@ -25,15 +25,37 @@ func _restore_gamestate(saved: Dictionary) -> void:
 	GameState.mission_started = saved["mission_started"]
 
 
-func _setup_merc(class_type: String = "vanguard") -> MercenaryData:
-	var merc := MercenaryData.new("weapon_ai_merc", class_type, "common", 1)
-	merc.max_health = 100
-	merc.health = 100
-	merc.state = "active"
-	var roster: Array[MercenaryData] = [merc]
-	GameState.roster = roster
-	GameState.selected_merc_uuid = merc.merc_uuid
+func _setup_merc(_legacy_role: String = "vanguard") -> MercenaryData:
+	GameState.ensure_starter_roster()
+	if GameState.roster.is_empty():
+		GameState.new_profile(false)
+	var merc := GameState.get_active_merc()
+	GameState.mission_hp = 100
+	GameState.mission_max_hp = 100
+	GameState.mission_dead = false
 	return merc
+
+
+func _configure_weapon(mission: Variant, weapon_id: String) -> void:
+	var weapon := ContentService.new().get_weapon(weapon_id)
+	assert_false(weapon.is_empty(), "missing weapon data %s" % weapon_id)
+	mission._weapon_id = weapon_id
+	mission._weapon_name = str(weapon.get("name", "Weapon"))
+	mission._weapon_params = CombatBallistics.weapon_params(weapon)
+	mission._fire_rate = float(weapon.get("fire_rate", 0.25))
+	mission._magazine_size = int(weapon.get("magazine_size", 8))
+	mission._reload_time = float(weapon.get("reload_time", 1.5))
+	mission._reserve_ammo = maxi(0, int(mission._weapon_params.get("reserve_ammo", mission._magazine_size * CombatBallistics.DEFAULT_RESERVE_MAGAZINES)))
+	mission._reserve_ammo_max = mission._reserve_ammo
+	mission._reserve_initialised = true
+	mission._sync_fire_modes(weapon)
+	mission._fire_mode_index = 0
+	mission._fire_mode = mission._weapon_fire_modes[0] if not mission._weapon_fire_modes.is_empty() else CombatBallistics.FIRE_MODE_SINGLE
+	mission._burst_remaining = 0
+	mission._ammo_in_mag = mission._magazine_size
+	mission._fire_cooldown = 0.0
+	mission._reload_remaining = 0.0
+	mission._trigger_held = false
 
 
 func _strings(values: Array) -> Array[String]:
@@ -150,7 +172,7 @@ func test_fire_mode_selector_burst_cycle_and_reserve_reload_in_mission() -> void
 	var saved := _save_gamestate()
 	_setup_merc("vanguard")
 	var rifle_mission: Variant = MissionScript.new()
-	rifle_mission._setup_weapon()
+	_configure_weapon(rifle_mission, "rifle_m24")
 	assert_eq(rifle_mission._weapon_id, "rifle_m24")
 	assert_eq(rifle_mission._fire_mode, "single")
 	assert_eq(rifle_mission._reserve_ammo, 40)
@@ -169,7 +191,7 @@ func test_fire_mode_selector_burst_cycle_and_reserve_reload_in_mission() -> void
 	mission._camera = camera
 	mission._weapon_pose = {"kick": 0.1}
 	mission._rng.seed = 123
-	mission._setup_weapon()
+	_configure_weapon(mission, "rifle_30cal")
 	assert_eq(mission._weapon_id, "rifle_30cal")
 	assert_eq(mission._fire_mode, "single")
 	assert_eq(mission._burst_rounds, 3)
@@ -239,7 +261,7 @@ func test_fire_mode_selector_burst_cycle_and_reserve_reload_in_mission() -> void
 	# Full reload consumes the reserve pool.
 	_setup_merc("vanguard")
 	var reload_mission: Variant = MissionScript.new()
-	reload_mission._setup_weapon()
+	_configure_weapon(reload_mission, "rifle_m24")
 	reload_mission._ammo_in_mag = 2
 	reload_mission._finish_reload()
 	assert_eq(reload_mission._ammo_in_mag, 8)
@@ -655,7 +677,7 @@ func test_missed_enemy_shot_whiz_by_and_suppression_feedback() -> void:
 	}
 	mission._enemy_fire_shot(enemy, Vector3(0.0, 1.0, -6.0), 6.0, Vector3(0.0, 0.0, 1.0))
 	assert_eq(str(mission._hit_feedback), "", "miss must not use hit feedback text")
-	assert_eq(merc.health, 100, "whiz-by miss deals no damage")
+	assert_eq(GameState.mission_hp, 100, "whiz-by miss deals no damage")
 	assert_eq(mission._suppression_events, 1)
 	assert_true(mission._hud.active_event_texts().has(EnemyCombatRules.WHIZ_BY_TEXT))
 	var matching_events := 0

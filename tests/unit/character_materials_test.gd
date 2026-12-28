@@ -122,9 +122,10 @@ func test_character_material_build_binds_pbr_maps_and_weathering():
 
 func test_preview_and_mission_character_meshes_use_character_pbr_materials():
 	var preview := MercenaryModelPreview.new()
-	var merc := MercenaryData.new("char-mat-merc", "vanguard", "rare", 2)
-	merc.uniform_palette = "olive"
-	merc.skin_tone = "tan"
+	var merc := MercenaryData.new("char-mat-merc")
+	merc.kit.pattern_id = "line"
+	merc.kit.tier = "issue"
+	merc.look.skin_tone = "tan"
 	preview.set_merc(merc)
 	assert_true(preview.is_using_ww1_rig(), "showroom preview should use the authored WW1 rigged soldier")
 	var rig_mesh := preview.get_character_mesh()
@@ -154,7 +155,7 @@ func test_preview_and_mission_character_meshes_use_character_pbr_materials():
 		assert_is_not_null(wool.normal_texture)
 		assert_is_not_null(wool.roughness_texture)
 		assert_is_not_null(wool.ao_texture)
-		assert_eq(wool.albedo_color, IdentityRules.uniform_color("olive"))
+		assert_eq(wool.albedo_color, IdentityRules.uniform_color(IdentityRules.side_palette(EraContext.default_side())))
 	var skin := _find_override(torso, "skin")
 	assert_is_not_null(skin)
 	if skin != null:
@@ -167,7 +168,7 @@ func test_preview_and_mission_character_meshes_use_character_pbr_materials():
 	var style_root := root.get_node_or_null("AppearanceStyle")
 	assert_is_not_null(style_root)
 	if style_root != null:
-		var class_node := style_root.get_node_or_null("Class_vanguard") as Node3D
+		var class_node := style_root.get_node_or_null("Pattern_line") as Node3D
 		assert_is_not_null(class_node)
 		if class_node != null and class_node.get_child_count() > 0:
 			var style_mesh := class_node.get_child(0) as MeshInstance3D
@@ -240,14 +241,14 @@ func test_preview_and_mission_character_meshes_use_character_pbr_materials():
 	assert_is_not_null(raw_arm)
 	var mi := MeshInstance3D.new()
 	mi.mesh = raw_arm
-	var identity_merc := MercenaryData.new("char-mat-merc-2", "marksman", "uncommon", 2)
-	identity_merc.uniform_palette = "khaki"
-	identity_merc.skin_tone = "umber"
+	var identity_merc := MercenaryData.new("char-mat-merc-2")
+	identity_merc.kit.pattern_id = "marksman"
+	identity_merc.look.skin_tone = "umber"
 	mission._apply_appearance_material_overrides(mi, identity_merc)
 	var sleeve := _find_override(mi, "sleeve_ally")
 	assert_is_not_null(sleeve)
 	if sleeve != null:
-		assert_eq(sleeve.albedo_color, IdentityRules.uniform_color("khaki"))
+		assert_eq(sleeve.albedo_color, IdentityRules.uniform_color(IdentityRules.side_palette(EraContext.default_side())))
 		assert_is_not_null(sleeve.albedo_texture)
 		assert_true(sleeve.albedo_texture.resource_path.ends_with("char_wool.png"))
 		assert_is_not_null(sleeve.roughness_texture)

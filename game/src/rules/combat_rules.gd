@@ -1,11 +1,17 @@
 class_name CombatRules
 extends RefCounted
 
-## Deterministic combat rules (GDScript runtime port).
+## Deterministic combat/revive rules (GDScript runtime port). Revive is
+## capability-gated: any resolved mercenary with effective aid >= 2 (medical
+## kit or Stretcher-Bearer trait grant) can revive; there is no class check.
 
 const DOWNED_THRESHOLD: float = 0.25
 const REVIVE_MAX_HEAL: int = 50
 const REVIVE_HEALTH_COST: int = 25
+const REVIVE_BLEEDOUT_SECONDS: float = 30.0
+const REVIVE_CHANNEL_STANDARD_S: float = 4.0
+const REVIVE_CHANNEL_TRAIT_S: float = 3.0
+const REVIVE_AID_THRESHOLD: float = 2.0
 const ARMOR_REDUCTION_PER_POINT: float = 0.25
 
 
@@ -27,24 +33,6 @@ static func is_downed_health(health: int, max_health: int) -> bool:
 	return float(health) < float(max_health) * DOWNED_THRESHOLD
 
 
-static func is_downed(merc: MercenaryData) -> bool:
-	return is_downed_health(merc.health, merc.max_health)
-
-
-static func update_bleed_timer(merc: MercenaryData, delta: float) -> void:
-	merc.bleed_timer = maxf(0.0, merc.bleed_timer - delta)
-	if merc.bleed_timer <= 0.0 and merc.state != "extracted":
-		merc.state = "dead"
-
-
-static func can_revive_class(class_type: String) -> bool:
-	return class_type == "support"
-
-
-static func can_revive(merc: MercenaryData) -> bool:
-	return can_revive_class(merc.class_type)
-
-
 static func revive_health_result(reviver_health: int, target_health: int, target_max_health: int) -> Dictionary:
 	var heal := mini(REVIVE_MAX_HEAL, maxi(0, target_max_health - target_health))
 	return {
@@ -54,26 +42,45 @@ static func revive_health_result(reviver_health: int, target_health: int, target
 	}
 
 
-static func perform_revive(reviver: MercenaryData, target: MercenaryData) -> bool:
-	if not can_revive(reviver):
-		return false
-	if reviver.state == "dead" or target.state == "dead":
-		return false
-	if not is_downed(target):
-		return false
-	if reviver.health <= REVIVE_HEALTH_COST:
-		return false
-	var result := revive_health_result(reviver.health, target.health, target.max_health)
-	reviver.health = int(result["reviver_health"])
-	target.health = int(result["target_health"])
-	return true
+static func can_revive_capabilities(capabilities: Dictionary) -> bool:
+	return float(capabilities.get("aid", 0.0)) + 1e-9 >= REVIVE_AID_THRESHOLD
 
 
-static func kill_merc(merc: MercenaryData) -> void:
-	merc.health = 0
-	merc.state = "dead"
+static func can_revive_resolved(resolved: Dictionary) -> bool:
+	if resolved.is_empty():
+		return false
+	if resolved.has("revive_capable") and bool(resolved.get("revive_capable", false)):
+		return true
+	var caps: Variant = resolved.get("effective_capabilities", resolved.get("capabilities", {}))
+	return typeof(caps) == TYPE_DICTIONARY and can_revive_capabilities(caps as Dictionary)
 
 
-static func extract_merc(merc: MercenaryData) -> void:
-	if merc.state != "dead":
-		merc.state = "extracted"
+static func can_revive_profile(snapshot: Dictionary) -> bool:
+	if snapshot.is_empty():
+		return false
+	if bool(snapshot.get("revive_capable", false)):
+		return true
+	var resolved: Variant = snapshot.get("resolved_kit", {})
+	if typeof(resolved) == TYPE_DICTIONARY and can_revive_resolved(resolved as Dictionary):
+		return true
+	var direct_caps: Variant = snapshot.get("effective_capabilities", snapshot.get("capabilities", snapshot))
+	return typeof(direct_caps) == TYPE_DICTIONARY and can_revive_capabilities(direct_caps as Dictionary)
+
+
+static func can_revive_key(key: String) -> bool:
+	var text := key.strip_edges().to_lower()
+	if text == "medic" or text == "support":
+		return true
+	return text.contains("stretcher_bearer")
+
+
+static func revive_channel_seconds(has_stretcher_or_resolved: Variant) -> float:
+	if typeof(has_stretcher_or_resolved) == TYPE_BOOL:
+		return REVIVE_CHANNEL_TRAIT_S if bool(has_stretcher_or_resolved) else REVIVE_CHANNEL_STANDARD_S
+	if typeof(has_stretcher_or_resolved) == TYPE_DICTIONARY:
+		var map: Dictionary = has_stretcher_or_resolved as Dictionary
+		if map.has("revive_channel_seconds"):
+			return float(map.get("revive_channel_seconds", REVIVE_CHANNEL_STANDARD_S))
+		if bool(map.get("has_stretcher_bearer", false)):
+			return REVIVE_CHANNEL_TRAIT_S
+	return REVIVE_CHANNEL_STANDARD_S

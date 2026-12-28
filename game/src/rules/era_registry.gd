@@ -241,11 +241,11 @@ static func _fallback_profile_data() -> Dictionary:
 			},
 		},
 		"save": {
-			"expected_schema": 3,
-			"active_era_field": "profile.era_pref",
-			"hard_reset_below_schema": 0,
-			"company_global_fields": ["roster", "player_xp", "player_level", "settings"],
-			"era_scoped_fields": [],
+			"expected_schema": 4,
+			"active_era_field": "active_era_id",
+			"hard_reset_below_schema": 4,
+			"company_global_fields": ["id", "seed", "ledger", "cycle", "contracts_settled", "fees_earned", "pension_total_paid", "roster", "intake", "notice", "hall_of_fame", "veterans", "memorial", "legacy", "journal", "discovery", "settings", "onboarding"],
+			"era_scoped_fields": ["completions", "discovery", "unlocks", "onboarding_seen", "contracts_completed"],
 		},
 	}
 
@@ -506,8 +506,12 @@ func resolve_contract(contract: Variant, mission_def: Dictionary = {}, era_id: S
 	if not era_profile.player_sides().has(side_id):
 		return {"ok": false, "error": "invalid player side '%s' for era '%s'" % [side_id, resolved_era]}
 	var side_info := era_profile.side_info(side_id)
-	var raw_multiplier: Variant = _field(contract, "reward_multiplier", 1.0)
-	var multiplier := 1.0 if raw_multiplier == null else float(raw_multiplier)
+	var is_hard := bool(_field(contract, "is_hard", false))
+	var raw_modifiers: Variant = _field(contract, "hard_modifiers", [])
+	var hard_modifiers: Array = []
+	if typeof(raw_modifiers) == TYPE_ARRAY:
+		for item in (raw_modifiers as Array):
+			hard_modifiers.append(str(item))
 	return {
 		"ok": true,
 		"schema": CONTRACT_DESCRIPTOR_SCHEMA,
@@ -525,14 +529,19 @@ func resolve_contract(contract: Variant, mission_def: Dictionary = {}, era_id: S
 		"player_side_short": str(side_info.get("short_label", "")),
 		"player_side_color": str(side_info.get("color", "")),
 		"faction_key": str(side_info.get("faction_key", side_id)),
-		"is_hard": bool(_field(contract, "is_hard", false)),
-		"reward_multiplier": multiplier,
-		"difficulty_hidden": bool(_field(contract, "difficulty_hidden", true)),
-		"reward_hidden": bool(_field(contract, "reward_hidden", true)),
+		"is_hard": is_hard,
+		"risk": str(_field(contract, "risk", "hard" if is_hard else "standard")),
+		"base_fee": int(_field(contract, "base_fee", ContractRules.fee_for(is_hard))),
+		"fee": int(_field(contract, "base_fee", ContractRules.fee_for(is_hard))),
+		"optional_bonus": int(_field(contract, "optional_bonus", ContractRules.optional_bonus_value())),
+		"optional_label": str(_field(contract, "optional_label", "optional objective")),
+		"intel": str(_field(contract, "intel", "")),
+		"hard_modifiers": hard_modifiers,
+		"era_time": str(_field(contract, "era_time", "")),
+		"location": str(_field(contract, "location", "")),
 		"theme_id": str(mission_result.get("theme_id", "")),
 		"audio_bed": str(mission_result.get("audio_bed", "")),
 	}
-
 
 func build_loading_plan(mission_def: Dictionary = {}, contract: Variant = null, era_id: String = "") -> Dictionary:
 	var raw_era := era_id.strip_edges()

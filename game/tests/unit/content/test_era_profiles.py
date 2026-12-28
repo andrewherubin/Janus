@@ -129,7 +129,9 @@ def test_production_registry_resolves_ww1_profile_theme_copy_and_routing() -> No
     with pytest.raises(EraProfileError):
         registry.asset_root("missing")
     assert registry.audio_manifest() == "res://game/assets/ww1/audio/ww1_audio_manifest.json"
-    assert registry.save_config()["expected_schema"] == 3
+    assert registry.save_config()["expected_schema"] == 4
+    assert registry.save_config()["active_era_field"] == "active_era_id"
+    assert registry.save_config()["hard_reset_below_schema"] == 4
     preload = registry.preload_manifest()
     assert set(preload.keys()) == set(REQUIRED_PRELOAD_KEYS)
     assert "res://game/data/eras.json" in preload["content"]
@@ -162,23 +164,24 @@ def test_production_registry_resolves_ww1_profile_theme_copy_and_routing() -> No
     assert resolved["mission_scene"] == "res://game/src/ui/trench_mission.tscn"
     assert resolved["theme_id"] == "ww1_operations_table"
     assert resolved["faction_key"] == "british"
-    assert resolved["difficulty_hidden"] is True
-    german_contract = {
-        "id": "ww1_stand_to",
-        "era": "ww1",
-        "mission_id": "ww1_stand_to",
-        "player_side": "german_empire",
-        "is_hard": True,
-        "reward_multiplier": 1.4,
-        "difficulty_hidden": False,
-        "reward_hidden": False,
-    }
+    assert resolved["risk"] == "standard"
+    assert resolved["base_fee"] == 120
+    assert resolved["fee"] == 120
+    assert resolved["optional_bonus"] == 30
+    assert resolved["optional_label"] == "optional objective"
+    assert "reward_multiplier" not in resolved and "difficulty_hidden" not in resolved and "reward_hidden" not in resolved
+    german_contract = ContractOption(
+        id="ww1_stand_to", era="ww1", mission_id="ww1_stand_to",
+        player_side="german_empire", is_hard=True,
+    )
     german = registry.resolve_contract(german_contract, missions["ww1_stand_to"])
     assert german["player_side_short"] == "GERMAN"
     assert german["is_hard"] is True
-    assert german["reward_multiplier"] == 1.4
-    assert german["difficulty_hidden"] is False
-    assert german["reward_hidden"] is False
+    assert german["risk"] == "hard"
+    assert german["base_fee"] == 180
+    assert german["optional_bonus"] == 30
+    assert "reward_multiplier" not in german
+    assert "difficulty_hidden" not in german and "reward_hidden" not in german
     plan = registry.build_loading_plan(mission, contract)
     assert plan["schema"] == LOADING_PLAN_SCHEMA
     assert plan["title"] == "Somme Deployment"
@@ -224,7 +227,7 @@ def test_synthetic_second_era_resolves_with_zero_ww1_hardcodes() -> None:
     assert registry.asset_root("characters") == "res://game/assets/eras/test_1918_front/characters/"
     assert registry.audio_manifest() == "res://game/assets/eras/test_1918_front/audio/manifest.json"
     assert registry.save_config()["expected_schema"] == 4
-    assert registry.save_config()["era_scoped_fields"] == ["completions", "discovery", "unlocks"]
+    assert registry.save_config()["era_scoped_fields"] == ["completions", "discovery", "unlocks", "onboarding_seen", "contracts_completed"]
     preload = registry.preload_manifest()
     assert preload["content"][0] == "res://game/data/eras/test_1918_front/era_profile.json"
 
@@ -268,9 +271,6 @@ def test_synthetic_second_era_resolves_with_zero_ww1_hardcodes() -> None:
         "mission_id": "test_assault_mission",
         "player_side": "",
         "is_hard": False,
-        "reward_multiplier": None,
-        "difficulty_hidden": True,
-        "reward_hidden": True,
     }
     resolved = registry.resolve_contract(contract, {"id": "test_assault_mission", "era": "test_1918_front", "kind": "assault"})
     assert resolved["era_id"] == "test_1918_front"
@@ -279,7 +279,9 @@ def test_synthetic_second_era_resolves_with_zero_ww1_hardcodes() -> None:
     assert resolved["player_side_short"] == "NORTH"
     assert resolved["player_side_color"] == "#4A8AD0"
     assert resolved["faction_key"] == "north"
-    assert resolved["reward_multiplier"] == 1.0
+    assert resolved["fee"] == 120
+    assert resolved["optional_bonus"] == 30
+    assert "reward_multiplier" not in resolved
     assert resolved["runtime_kind"] == "urban_field"
     assert resolved["theme_id"] == "test_era_cartographic"
     assert resolved["audio_bed"] == "test_front_ambience"

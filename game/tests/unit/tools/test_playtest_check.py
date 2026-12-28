@@ -22,19 +22,8 @@ def _write(path: Path, text: str) -> None:
 
 
 def _valid_profile() -> dict:
-    return {
-        "version": 3,
-        "profile": {
-            "id": "p1",
-            "version": 3,
-            "era_pref": "ww1",
-            "roster": [],
-            "player_xp": 0,
-            "player_level": 1,
-        },
-        "deployment_journal": {"entries": []},
-        "settings": {"difficulty": "normal", "sound_enabled": True},
-    }
+    from platform_services.save import fresh_company_profile
+    return fresh_company_profile(1916)
 
 
 def test_save_inspection_reports_healthy_save_journal_and_backups(tmp_path):

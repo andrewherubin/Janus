@@ -65,22 +65,5 @@ static func attempt_extraction(objectives: Array[ObjectiveData], merc_uuid: Stri
 	return merc_completed_required(objectives, merc_uuid)
 
 
-static func determine_end_state(mercenaries: Array[MercenaryData]) -> String:
-	if mercenaries.is_empty():
-		return "all_dead"
-	var extracted := 0
-	var dead := 0
-	for merc in mercenaries:
-		if merc.state == "extracted":
-			extracted += 1
-		elif merc.state == "dead":
-			dead += 1
-	if extracted == mercenaries.size():
-		return "completed"
-	if dead == mercenaries.size():
-		return "all_dead"
-	return "partial"
-
-
 static func handle_unresolved_contract() -> String:
 	return "aborted"

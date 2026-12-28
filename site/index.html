@@ -194,10 +194,10 @@
             <p class="eyebrow">Early Playtest Build 0.1.0-playtest.16 - Co-op Mercenary Shooter</p>
             <h1><span class="gold">JANUS</span><br />Take the contract.<br />Get out alive.</h1>
             <p class="lead">
-              Build a crew of specialists and deploy into tense contracts. Active data and UI are on
-              the WW1 Somme/Ancre front and the WW1 trench mission is playable solo from the normal
-              local flow; ENet LAN co-op still uses the temporary legacy WWII mission scene until WW1
-              co-op replication lands.
+              Build a company of named specialists and deploy into tense contracts. Active data and UI
+              are on the WW1 Somme/Ancre front with a 3-tab DEPLOY / SECTION / LAN company shell and
+              save v4, and the WW1 trench mission is playable solo from the normal local flow; ENet LAN
+              co-op still uses the temporary legacy WWII mission scene until WW1 co-op replication lands.
             </p>
             <div class="cta-row">
               <a class="btn btn-primary" href="Janus-Setup.exe" download>Download for Windows</a>
@@ -205,11 +205,12 @@
             </div>
             <p class="meta"><strong>Free early playtest build.</strong> Install, launch, and jump into a contract — this build is still in active development.</p>
             <div class="version-banner">
-              <strong>Early playtest notice:</strong> WW1 active data/UI, save v3 hard reset and the solo WW1 trench
+              <strong>Early playtest notice:</strong> WW1 active data/UI, 3-tab company shell, save v4 hard reset
+              (clears older saves/backups/journal; no migration) and the solo WW1 trench
               mission runtime are in place; the temporary legacy WWII mission scene/world remains only for the existing
               ENet LAN co-op path until WW1 co-op replication lands. Recorded audio/voice-over, some
-              settings/accessibility depth, advanced AI/pathfinding, manual QA and full co-op replication are not complete yet.
-              <a href="#known-issues">Read the known issues</a> before playing.
+              settings/accessibility depth, advanced AI/pathfinding, manual QA, Phase 3 runtime integration and full co-op
+              replication are not complete yet. <a href="#known-issues">Read the known issues</a> before playing.
             </div>
           </div>
           <div class="hero-mark">
@@ -220,7 +221,7 @@
         <div class="stats" aria-label="Game highlights">
           <div class="stat"><div class="k">1-7</div><div class="l">LAN Co-op (Host + 6)</div></div>
           <div class="stat"><div class="k">WW1</div><div class="l">Ancre 1916 Data / UI</div></div>
-          <div class="stat"><div class="k">4</div><div class="l">Roles</div></div>
+          <div class="stat"><div class="k">3</div><div class="l">Company Tabs (Deploy / Section / LAN)</div></div>
           <div class="stat"><div class="k">Permadeath</div><div class="l">Every Loss Matters</div></div>
         </div>
       </div>
@@ -263,20 +264,20 @@
           </div>
           <div class="split">
             <div class="card">
-              <div class="tag">Merc Roles</div>
-              <h3>Choose how you fight</h3>
+              <div class="tag">Personal Mercenaries</div>
+              <h3>People, not build templates</h3>
               <ul class="list">
-                <li><strong style="color:#efe9d8">Rifleman</strong> - line section rifle, bombs and bayonet.</li>
-                <li><strong style="color:#efe9d8">Bomber</strong> - grenades, smoke, wire cutting and demolition.</li>
-                <li><strong style="color:#efe9d8">Sniper</strong> - scoped observation and overwatch from cover.</li>
-                <li><strong style="color:#efe9d8">Signaller-Bearer</strong> - field telephone, reports and revive support.</li>
+                <li><strong style="color:#efe9d8">Traits &amp; background</strong> - named volunteers and paid notice hires with period origins, looks, positives and flaws.</li>
+                <li><strong style="color:#efe9d8">Personal kit patterns</strong> - recipes resolved by era/side manifests into concrete issue (weapons, tools, aids), with bonded field mods and no shared stash or gear shop.</li>
+                <li><strong style="color:#efe9d8">Ledger &amp; retirement</strong> - transparent fees/optional bonuses, treatment and gratuity, deeds, Legend-Elect retirement, Hall of Fame/Veterans or the Roll of Honour.</li>
+                <li><strong style="color:#efe9d8">No levels/XP/classes/rarity</strong> - roster cap 3, one deployed per contract, only the deployed mercenary earns or dies.</li>
               </ul>
             </div>
             <div class="card">
               <div class="tag">The Stakes</div>
               <h3>Victory means survival</h3>
-              <p class="quote">“A successful mission isn’t the one with the most kills. It’s the one you walk away from.”</p>
-              <p style="margin-top:16px; color:var(--muted);">Bring friends, watch each other’s backs, and turn a bad contract into a legendary extraction.</p>
+              <p class="quote">"A successful mission isn't the one with the most kills. It's the one you walk away from."</p>
+              <p style="margin-top:16px; color:var(--muted);">Wounds carry over, scars stay, personal kit and bonded mods are lost on death, and the bench stays home. Bring friends, watch each other's backs, and turn a bad contract into a legendary extraction.</p>
             </div>
           </div>
         </div>
@@ -294,10 +295,10 @@
               <div class="tag">In This Build</div>
               <h3>Playable now</h3>
               <ul class="status-list list">
-                <li><strong>WW1 active data/UI + solo trench mission runtime:</strong> active catalogs are the Somme/Ancre September 1916 sector (shared Ancre/Trois Tilleuls map, Juniper Trench pocket, 10 weapons, British/German role kits, two side-selectable orders, 4 roles) with save v3 hard-resetting older profiles. Boot/Command Post/Orders/Kit/Results/loading/profile/settings carry the WW1 operations-table re-theme with a British/German trench map and committed WW1 soldier/weapon previews. The compiled 256 m Juniper Trench pocket world backs the WW1 trench mission runtime, which is playable solo end to end from the normal local flow (Orders/contract -> Loading -> generic data-driven mission flow host -> trench runtime -> progression/permadeath/journal/save -> Results, both missions and both sides). The temporary legacy WWII mission scene/world is no longer the default solo mission; it remains only for the existing ENet LAN co-op path and legacy tests until WW1 co-op replication lands. Mission runtime/loading/result/side/copy/theme seams are data-driven by `game/data/era_profiles.json` (`EraRegistry` profile runtime mapping), proven by a synthetic second-era test fixture; full multi-era UI tokenization/extra-era content/save migration remain deferred.</li>
-                <li><strong>Combat:</strong> real projectile travel/drop, recoil/spread, ADS iron sights/scope, body-zone hits, downed/bleed-out/revive rules, permadeath, and no regeneration; the WW1 trench runtime uses SMLE/G98 handling and heavy-sim WW1 movement/timeline rules plus WW1 enemy archetypes, while the legacy LAN mission scene retains its temporary legacy weapon set.</li>
-                <li><strong>Command Post flow:</strong> atmospheric operations-table shell (procedural brass/trench glyphs and backdrop, compact icon tabs and visual flow stepper, short cues + detail drawers) covering Deploy / Section / Recruit / Orders / Kit / LAN: static unarmed 3D WW1 soldier platform bays, 3-candidate recruit pick-one (roster cap 3, free refresh), visual uniform swatches + Brodie/Stahlhelm/kit glyph presets, a dominant custom-drawn Ancre/Juniper trench-sector map with side-coloured orders pins and British/German badges, tight results/loading/settings/profile/LAN screens, and a real loading transition (era-profile progress/status/plan, headless-test fast path, failure retry/return) into the mission flow host + in-mission briefing.</li>
-                <li><strong>Progression:</strong> local saves, roster recruitment with 3D platform bays, orders revealed on selection, XP/levels, specialization bonuses, results/debrief, and persistent journal entries; WW1 trench victory completes required order objectives and extracts with rewards, while killed/bled-out/line-breach/timeout failures apply deployed-active-merc permadeath with no rewards and truthful causes.</li>
+                <li><strong>WW1 active data/UI + solo trench mission runtime:</strong> active catalogs are the Somme/Ancre September 1916 sector (shared Ancre/Trois Tilleuls map, Juniper Trench pocket, 10 weapons, British/German enemy archetypes, company traits/deeds/rules, kit patterns/WW1 manifest, two side-selectable orders) with save v4 <code>janus-company-v1</code> hard-resetting older profiles/backups/journal (no migration). The compiled 256 m Juniper Trench pocket world backs the WW1 trench mission runtime, playable solo end to end from the normal local flow (Deploy -> Loading -> generic data-driven mission flow host -> trench runtime -> v4 settlement/permadeath/journal/save -> Results, both missions and both sides). The temporary legacy WWII mission scene/world is no longer the default solo mission; it remains only for the existing ENet LAN co-op path and legacy tests until WW1 co-op replication lands. Mission runtime/loading/result/side/copy/theme seams are data-driven by <code>game/data/era_profiles.json</code>, proven by a synthetic second-era test fixture; full multi-era UI tokenization/extra-era content remain deferred.</li>
+                <li><strong>Combat:</strong> real projectile travel/drop, recoil/spread, ADS iron sights/scope, body-zone hits, downed/bleed-out/revive rules, permadeath, and no regeneration; the WW1 trench runtime uses SMLE/G98 handling and heavy-sim WW1 movement/timeline rules plus WW1 enemy archetypes, while the legacy LAN mission scene retains its temporary legacy weapon set. Phase 3 runtime integration of resolved kit capabilities/Section Work co-op mechanics is still pending.</li>
+                <li><strong>Command Post flow:</strong> a 3-tab DEPLOY / SECTION / LAN company shell with a visual-first full-bleed WW1 Somme atmospheric treatment whose backdrops reuse the actual committed mission world (real terrain/trench kit/overcast sky from WW1PocketWorld rendered once at runtime into cached per-screen world plates via era-profile map metadata, with light fog/haze/rain/vignette grading and a neutral era-token fallback), aged parchment/map/ruled/board/plaque field sheets, serif display headings and ink buttons/stamps and no mercenary model cards or character previews (typographic dossiers/stamps/plaques only): DEPLOY has an ink-on-parchment Ancre/Juniper trench-sector map, transparent ink order rows, typed Muster + roster selector and read-only kit preview/side toggle; SECTION has typographic Roster dossier/treatment/retirement modal, free Draft + persisted tiered notices (GBP 40/80/140), and dark Hall plaque wall/Veterans/Roll of Honour/Legacy fixtures/fund; LAN shows a signal board + typographic squad roster and advisory Section Coverage; loading uses era-profile progress/status/plan with headless fast path and failure retry/return. Forward+ 1920x1080/1600x900/1280x720 screenshots/contact sheets were captured outside the repo for the current world-sourced atmospheric pass; manual visual/accessibility sign-off is still pending.</li>
+                <li><strong>Company ledger &amp; progression:</strong> local v4 saves, deterministic 2-3 transparent orders, roster cap 3, free/tiered recruitment, personal traits and kit patterns, wounds/scars, deeds, Legend-Elect retirement, Hall of Fame/Veterans/Roll of Honour, cosmetic Legacy fixtures, Benevolent Fund, person-first Results/debrief, local journal and diagnostics. No levels/XP/classes/rarity/specializations/shared stash/gear shop/armory/equip/refresh/lock-in.</li>
                 <li><strong>LAN co-op:</strong> host/join/lock-in/start and host-authoritative mission state over ENet (1 host + up to 6 clients), with an embedded LAN tab plus standalone lobby screen; LAN currently routes to the legacy mission scene (WW1 trench co-op replication pending).</li>
                 <li><strong>Windows launcher/updater:</strong> windowless desktop shortcut, hidden async update check/apply with progress, and automatic relaunch.</li>
               </ul>
@@ -309,10 +310,10 @@
                 <li><strong>No recorded audio yet:</strong> a locally generated synthetic audio pass (52 WAVs) is wired to the legacy mission prototype plus a CC0 WW1 audio runtime module wired into the WW1 trench mission runtime and Feel Lab; it is not recorded WW1 foley or voice-over, and manual listening/spatialization/mix QA is still pending.</li>
                 <li><strong>Onboarding/settings:</strong> a skippable first-run Field Manual, replayable help/contextual hints, and a Profile / Saves &amp; Diagnostics screen are included; there is no separate 3D training range. Settings persists Master/Music/SFX/Ambient/UI volumes + mute, sensitivity, invert-Y, FOV, fullscreen, VSync, high-contrast UI, reduced motion, radio subtitles and primary-key rebinding; resolution/quality presets, UI scale, subtitle styling and full gamepad/axis rebinding are still missing.</li>
                 <li><strong>Enemy AI:</strong> local aggro/leash, telegraphed ranged fire, fire modes/reserve reloads, role profiles, perception states, local cover peek/regroup and suppression exist, but there is no NavMesh pathfinding, multi-unit squad pathing, destructible cover or enemy projectile ballistics.</li>
-                <li><strong>Co-op limits:</strong> the WW1 trench mission is solo-only (snapshot/action/revive hooks exist, no ENet replication; LAN still uses the legacy mission scene); no matchmaking or mid-mission reconnect; legacy gameplay replication is partial (basic movement/enemy/objective snapshots). A real 2-PC LAN validation is still pending.</li>
+                <li><strong>Co-op limits:</strong> the WW1 trench mission is solo-only (snapshot/action/revive hooks exist, no ENet replication; LAN still uses the legacy mission scene, session protocol v3); no matchmaking or mid-mission reconnect; legacy gameplay replication is partial (basic movement/enemy/objective snapshots). WW1 protocol v4 co-op/section work replication is pending. A real 2-PC LAN validation is still pending.</li>
                 <li><strong>Install/update QA:</strong> the installer and updater verify release checksums and roll back failed file applies locally, but a clean-PC install and published-release self-update smoke are still pending. If no versioned release is published yet, the installer/updater uses the main-archive fallback without a package checksum.</li>
-                <li><strong>Performance/UI QA:</strong> visibility ranges, lightweight scatter proxies, gated lights/sites and view-gated battlefield simulation are implemented; menu platform previews render statically on change and hidden tabs stop rendering. Manual reference-hardware 1080p soak/visual/focus/contrast QA, runtime quality presets, slow-disk timeout and a real 2-PC LAN start through loading remain pending.</li>
-                <li><strong>Other eras:</strong> the WW1 trench mission is playable solo; other eras are not playable yet, though the mission runtime/loading/result/side/copy/theme seams are data-driven for future eras (full multi-era UI tokenization/save/extra-era catalogs remain pending). Equipment/inventory economy and skill trees are not implemented (the Command Post shows an explicit early-depth note, and recruiting has no signing fee).</li>
+                <li><strong>Performance/UI QA:</strong> visibility ranges, lightweight scatter proxies, gated lights/sites and view-gated battlefield simulation are implemented; active UI screens use shader/overlay backdrop motion that is skipped in headless/reduced-motion mode with no 3D character preview SubViewports (legacy preview components remain unused). Manual reference-hardware 1080p soak/visual/focus/contrast QA of the Phase 2 atmospheric UI pass, runtime quality presets, slow-disk timeout and a real 2-PC LAN start through loading remain pending.</li>
+                <li><strong>Phase 3-5 / other eras:</strong> the WW1 trench mission is playable solo and the Phase 2 company UI/state/save v4 is implemented and tested on branch <code>ww1/phase2-company-ui</code> pending merge; Phase 3 trench runtime integration of resolved kit capabilities/Section Work mechanics (capability revive, team relief, crew tasks, scaling), Phase 4 WW1 protocol v4 co-op replication and Phase 5 tuning/manual QA/legacy cleanup remain pending, and Gates 1-5 are not signed off. Other eras are not playable yet, though the mission runtime/loading/result/side/copy/theme seams are data-driven for future eras (full multi-era UI tokenization/extra-era catalogs remain pending).</li>
               </ul>
             </div>
           </div>

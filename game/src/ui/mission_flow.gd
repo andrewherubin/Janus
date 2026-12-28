@@ -55,7 +55,8 @@ func _bootstrap_flow() -> void:
 	_mission_def = content.get_mission_for_contract(
 		str(_contract.mission_id), str(_contract.id), _era, str(_contract.player_side)
 	)
-	_options = MissionFlowRules.runtime_options_for_contract(_contract, _mission_def)
+	var deploy_snapshot: Dictionary = GameState.deploy_snapshot_for_contract(_contract)
+	_options = MissionFlowRules.runtime_options_for_contract(_contract, _mission_def, deploy_snapshot)
 	_build_pause_ui()
 	var runtime_scene := str(_options.get("runtime_scene", "")).strip_edges()
 	if runtime_scene == "" or not ResourceLoader.exists(runtime_scene):
@@ -178,7 +179,7 @@ func _build_pause_ui() -> void:
 	_abort_btn.pressed.connect(abort_to_command)
 	column.add_child(_abort_btn)
 	_pause_abort_note = UITheme.make_label(
-		EraContext.copy(_era, "pause_abort_note", "Abort: no XP or rewards."),
+		EraContext.copy(_era, "pause_abort_note", "Abort: no fee or rewards; fallen mercenaries stay lost."),
 		UITheme.FONT_MICRO, UITheme.COLOR_MUTED, true
 	)
 	_pause_abort_note.name = "PauseAbortNote"

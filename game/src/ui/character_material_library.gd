@@ -193,7 +193,8 @@ static func material_from_source(
 static func apply_to_mesh(
 	mesh_instance: MeshInstance3D,
 	merc: MercenaryData = null,
-	wetness: float = 0.0
+	wetness: float = 0.0,
+	side: String = ""
 ) -> int:
 	if mesh_instance == null or mesh_instance.mesh == null:
 		return 0
@@ -207,7 +208,7 @@ static func apply_to_mesh(
 		var mat_name := str(src.resource_name)
 		var tint: Variant = null
 		if merc != null:
-			tint = appearance_tint(mat_name, merc)
+			tint = appearance_tint(mat_name, merc, side)
 		var mat := material_from_source(src, wetness, tint)
 		if mat == null:
 			continue
@@ -216,17 +217,21 @@ static func apply_to_mesh(
 	return applied
 
 
-static func appearance_tint(mat_name: String, merc: MercenaryData) -> Variant:
+static func appearance_tint(mat_name: String, merc: MercenaryData, side: String = "") -> Variant:
 	if merc == null:
 		return null
+	var resolved_side := side if side.strip_edges() != "" else EraContext.default_side()
+	var palette := IdentityRules.side_palette(resolved_side)
+	var tier := str(merc.kit.tier) if merc.kit != null else "issue"
+	var helmet_variant := IdentityRules.helmet_variant_for_side(resolved_side, tier)
 	match mat_name:
 		"uniform_ally", "sleeve_ally":
-			return IdentityRules.uniform_color(merc.uniform_palette)
+			return IdentityRules.uniform_color(palette)
 		"uniform_ally_dark":
-			return IdentityRules.uniform_dark_color(merc.uniform_palette)
+			return IdentityRules.uniform_dark_color(palette)
 		"skin", "skin_dark":
-			return IdentityRules.skin_color(merc.skin_tone)
+			return IdentityRules.skin_color(merc.look.skin_tone if merc.look != null else "tan")
 		"helmet_ally":
-			return IdentityRules.helmet_color(merc.helmet_variant, merc.uniform_palette)
+			return IdentityRules.helmet_color(helmet_variant, palette)
 		_:
 			return null

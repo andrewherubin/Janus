@@ -83,7 +83,7 @@ func _group_header(parent: VBoxContainer, glyph_name: String, text_value: String
 
 func _build_ui() -> void:
 	UITheme.apply_theme(self)
-	UITheme.add_backdrop(self)
+	UITheme.add_backdrop(self, "utility")
 	var margin := UITheme.add_screen_margin(self)
 
 	var root := VBoxContainer.new()
@@ -117,7 +117,7 @@ func _build_ui() -> void:
 	body.add_theme_constant_override("separation", 9)
 	root.add_child(body)
 
-	var left := UITheme.make_panel("panel", 9)
+	var left := UITheme.make_field_sheet("board", 16)
 	left.name = "ControlsPanel"
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.size_flags_stretch_ratio = 0.96
@@ -202,7 +202,7 @@ func _build_ui() -> void:
 		rebind_grid.add_child(rebind_btn)
 		_rebind_buttons[str(action)] = rebind_btn
 
-	var right := UITheme.make_panel("hero", 9)
+	var right := UITheme.make_field_sheet("board", 16)
 	right.name = "PreferencesPanel"
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.size_flags_stretch_ratio = 1.08
@@ -313,6 +313,10 @@ func _build_ui() -> void:
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	rv.add_child(spacer)
 
+	var save_note := UITheme.make_label("Local company save: schema v4 janus-company-v1. Saves below v4 are hard-reset (no migration).", UITheme.FONT_MICRO, UITheme.COLOR_DIM, true)
+	save_note.name = "SettingsSaveNote"
+	rv.add_child(save_note)
+
 	var status_panel := UITheme.make_panel("alt", 5)
 	status_panel.name = "SettingsStatusPanel"
 	rv.add_child(status_panel)
@@ -341,7 +345,7 @@ func _build_ui() -> void:
 
 func _load_values() -> void:
 	_loading = true
-	var settings: Dictionary = AudioRules.normalize_settings(GameState.profile.get("settings", {}))
+	var settings: Dictionary = GameState.runtime_settings()
 	_sens_slider.set_value_no_signal(clampf(float(settings.get("mouse_sensitivity", 1.0)), AudioRules.SENS_MIN, AudioRules.SENS_MAX))
 	_fov_slider.set_value_no_signal(clampf(float(settings.get("fov", AudioRules.FOV_DEFAULT)), AudioRules.FOV_MIN, AudioRules.FOV_MAX))
 	_invert_y.set_pressed_no_signal(bool(settings.get("invert_y", false)))
@@ -499,7 +503,7 @@ func _reset_keybinds() -> void:
 
 
 func _collect_form_settings() -> Dictionary:
-	var settings := AudioRules.normalize_settings(GameState.profile.get("settings", {}))
+	var settings := GameState.runtime_settings()
 	settings["mouse_sensitivity"] = float(_sens_slider.value)
 	settings["fov"] = float(_fov_slider.value)
 	settings["invert_y"] = bool(_invert_y.button_pressed)

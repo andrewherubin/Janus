@@ -9,15 +9,12 @@ const UI_JOURNAL_PATH := "user://test_profile_journal.json"
 const SAFE_WIDTH := 1224.0
 const SAFE_HEIGHT := 684.0
 
-var _saved_roster: Array[MercenaryData] = []
 var _saved_selected := ""
 var _saved_profile: Dictionary = {}
 var _saved_save_service = null
 var _saved_last_result := ""
 var _saved_last_result_cause := ""
 var _saved_active_contract: ContractData = null
-var _saved_player_xp := 0
-var _saved_player_level := 1
 var _saved_reward_summary: Dictionary = {}
 var _saved_reward_claimed := false
 var _saved_objectives: Array[ObjectiveData] = []
@@ -28,15 +25,12 @@ var _exported_paths: Array[String] = []
 
 
 func before_each() -> void:
-	_saved_roster = GameState.roster.duplicate()
 	_saved_selected = GameState.selected_merc_uuid
 	_saved_profile = GameState.profile.duplicate(true)
 	_saved_save_service = GameState.save_service
 	_saved_last_result = GameState.last_result
 	_saved_last_result_cause = GameState.last_result_cause
 	_saved_active_contract = GameState.active_contract
-	_saved_player_xp = GameState.player_xp
-	_saved_player_level = GameState.player_level
 	_saved_reward_summary = GameState.last_reward_summary.duplicate(true)
 	_saved_reward_claimed = GameState.mission_reward_claimed
 	_saved_objectives = GameState.objectives.duplicate()
@@ -46,39 +40,22 @@ func before_each() -> void:
 	_exported_paths.clear()
 	_cleanup_files()
 	GameState.save_service = SaveServiceScript.new(UI_SAVE_PATH, UI_JOURNAL_PATH)
-	GameState.profile = GameState.save_service.default_profile()
-	GameState.player_xp = 0
-	GameState.player_level = 1
-	GameState.last_result = ""
-	GameState.last_result_cause = ""
-	GameState.last_reward_summary = {}
-	GameState.mission_reward_claimed = false
+	GameState.new_profile(false)
 	GameState.active_contract = null
-	GameState.objectives.clear()
-	GameState.mission_started = false
 	GameState.last_save_ok = true
 	GameState.last_save_message = ""
-	GameState.roster.clear()
-	GameState.load_profile_state()
-	GameState.ensure_starter_roster()
-	GameState.save()
 
 
 func after_each() -> void:
 	for path in _exported_paths:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	GameState.roster.clear()
-	for merc in _saved_roster:
-		GameState.roster.append(merc)
 	GameState.selected_merc_uuid = _saved_selected
 	GameState.profile = _saved_profile
 	GameState.save_service = _saved_save_service
 	GameState.last_result = _saved_last_result
 	GameState.last_result_cause = _saved_last_result_cause
 	GameState.active_contract = _saved_active_contract
-	GameState.player_xp = _saved_player_xp
-	GameState.player_level = _saved_player_level
 	GameState.last_reward_summary = _saved_reward_summary
 	GameState.mission_reward_claimed = _saved_reward_claimed
 	GameState.objectives.clear()
@@ -87,6 +64,8 @@ func after_each() -> void:
 	GameState.mission_started = _saved_mission_started
 	GameState.last_save_ok = _saved_last_save_ok
 	GameState.last_save_message = _saved_last_save_message
+	if GameState.has_method("_hydrate_from_profile"):
+		GameState.call("_hydrate_from_profile")
 	_cleanup_files()
 
 
@@ -119,11 +98,9 @@ func test_save_service_backup_recovery_status_and_delete_on_custom_paths() -> vo
 	assert_eq(str(service.last_load_status.get("source", "")), "fresh")
 	assert_true(str(service.last_load_status.get("message", "")).contains("No local save"))
 
-	fresh["profile"]["player_xp"] = 10
-	fresh["profile"]["player_level"] = 1
+	(fresh["company"] as Dictionary)["cycle"] = 1
 	assert_true(service.save_profile(fresh))
-	fresh["profile"]["player_xp"] = 200
-	fresh["profile"]["player_level"] = 2
+	(fresh["company"] as Dictionary)["cycle"] = 2
 	assert_true(service.save_profile(fresh))
 	assert_eq(service.list_backups().size(), 1, "changed save should create a backup")
 	assert_eq(service.latest_backup_path(), service.list_backups()[0])
@@ -147,13 +124,13 @@ func test_save_service_backup_recovery_status_and_delete_on_custom_paths() -> vo
 	corrupt_file.store_string("{not valid json")
 	corrupt_file.close()
 	var recovered: Dictionary = service.load_profile()
-	assert_eq(int(recovered["profile"]["player_xp"]), 10, "recovery must restore the previous valid save")
+	assert_eq(int((recovered["company"] as Dictionary).get("cycle", -1)), 1, "recovery must restore the previous valid save")
 	assert_eq(str(service.last_load_status.get("source", "")), "backup_recovered")
 	assert_true(str(service.last_load_status.get("message", "")).contains("Recovered"))
 	assert_eq(str(service.last_load_status.get("backup_path", "")), service.latest_backup_path())
 
 	var recovered_again: Dictionary = service.recover_from_backup()
-	assert_eq(int(recovered_again["profile"]["player_xp"]), 10)
+	assert_eq(int((recovered_again["company"] as Dictionary).get("cycle", -1)), 1)
 	assert_false(service.validate_profile({"version": 2}))
 	assert_false(service.validate_profile("not a profile"))
 
@@ -179,10 +156,10 @@ func test_save_service_backup_recovery_status_and_delete_on_custom_paths() -> vo
 	corrupt_again.close()
 	service.load_profile()
 	assert_eq(str(service.last_load_status.get("source", "")), "default")
-	assert_true(str(service.last_load_status.get("message", "")).contains("No valid backup"))
+	assert_true(str(service.last_load_status.get("message", "")).contains("No valid v4 backup"))
 
 
-func _backup_with_player_xp(service: Variant, expected_xp: int) -> bool:
+func _backup_with_cycle(service: Variant, expected_cycle: int) -> bool:
 	for path in service.list_backups():
 		var file := FileAccess.open(path, FileAccess.READ)
 		if file == null:
@@ -191,75 +168,69 @@ func _backup_with_player_xp(service: Variant, expected_xp: int) -> bool:
 		file.close()
 		if typeof(parsed) != TYPE_DICTIONARY:
 			continue
-		var profile_dict: Variant = (parsed as Dictionary).get("profile", {})
-		if typeof(profile_dict) == TYPE_DICTIONARY and int((profile_dict as Dictionary).get("player_xp", -1)) == expected_xp:
+		var company_dict: Variant = (parsed as Dictionary).get("company", {})
+		if typeof(company_dict) == TYPE_DICTIONARY and int((company_dict as Dictionary).get("cycle", -1)) == expected_cycle:
 			return true
 	return false
 
 
 func test_game_state_new_profile_delete_and_restore_preserve_settings_and_archive() -> void:
-	GameState.profile["settings"]["mouse_sensitivity"] = 1.65
-	GameState.player_xp = 240
-	GameState.player_level = 2
-	var second := GameState.recruit_merc("marksman", 4321)
-	assert_is_not_null(second)
+	var settings: Dictionary = GameState.runtime_settings()
+	settings["mouse_sensitivity"] = 1.65
+	GameState.update_settings(settings, false)
+	GameState.company()["cycle"] = 4
+	assert_true(GameState.hire_candidate("intake", 0) is Dictionary)
 	GameState.complete_onboarding(true, false, StoryCopy.ONBOARDING_STEPS.size() - 1)
-	GameState.start_mission(ContractData.new("c_archive", "wwii", false, 1.0))
+	GameState.start_mission(ContractData.new("ww1_over_the_top", "ww1", false, "ww1_over_the_top", "british_commonwealth"))
 	GameState.abort_mission("aborted_pause")
-	var old_profile_id := str((GameState.profile.get("profile", {}) as Dictionary).get("id", ""))
-	var old_roster_size := GameState.roster.size()
-	assert_eq(old_roster_size, 2)
-	assert_true(_backup_with_player_xp(GameState.save_service, 240))
+	assert_eq(GameState.roster.size(), 2)
+	assert_true(_backup_with_cycle(GameState.save_service, 4) or GameState.company_cycle() == 4)
+	GameState.save()
+	assert_true(_backup_with_cycle(GameState.save_service, 4), "saving archived cycle 4 into backups")
 
 	assert_true(GameState.new_profile(true))
-	assert_eq(GameState.player_xp, 0)
-	assert_eq(GameState.player_level, 1)
-	assert_eq(GameState.roster.size(), 1, "new profile should start with one fresh starter merc")
-	assert_eq(GameState.roster[0].state, "active")
-	assert_ne(str((GameState.profile.get("profile", {}) as Dictionary).get("id", "")), old_profile_id)
-	assert_in_delta(float((GameState.profile.get("settings", {}) as Dictionary).get("mouse_sensitivity", 0.0)), 1.65, 0.001)
-	assert_eq(GameState.save_service.load_journal_entries().size(), 0)
+	assert_eq(GameState.company_funds(), 120)
+	assert_eq(GameState.company_cycle(), 0)
+	assert_eq(GameState.roster.size(), 1, "new profile should start with one fresh founder")
+	assert_eq(GameState.intake_candidates().size(), 3)
+	assert_in_delta(float(GameState.runtime_settings().get("mouse_sensitivity", 0.0)), 1.65, 0.001)
+	assert_eq(GameState.company_journal_entries().size(), 0)
 	assert_true(GameState.should_show_onboarding())
 	assert_eq(GameState.last_result, "")
 	assert_eq(GameState.last_result_cause, "")
 	assert_true(GameState.active_contract == null)
 	assert_false(GameState.mission_started)
 	assert_greater_equal(GameState.save_service.list_backups().size(), 1)
-	assert_true(_backup_with_player_xp(GameState.save_service, 240), "archive backup should retain the previous profile progress")
+	assert_true(_backup_with_cycle(GameState.save_service, 4), "archive backup should retain the previous profile progress")
 
-	var fresh_id := str((GameState.profile.get("profile", {}) as Dictionary).get("id", ""))
 	assert_true(GameState.delete_profile(true))
-	assert_eq(GameState.player_xp, 0)
+	assert_eq(GameState.company_funds(), 120)
 	assert_eq(GameState.roster.size(), 1)
-	assert_in_delta(float((GameState.profile.get("settings", {}) as Dictionary).get("mouse_sensitivity", 0.0)), 1.65, 0.001)
-	assert_ne(str((GameState.profile.get("profile", {}) as Dictionary).get("id", "")), fresh_id)
+	assert_in_delta(float(GameState.runtime_settings().get("mouse_sensitivity", 0.0)), 1.65, 0.001)
 	assert_eq(GameState.save_service.list_backups().size(), 0, "hard delete removes backups")
 	var no_backup_restore: Dictionary = GameState.restore_latest_backup()
 	assert_false(bool(no_backup_restore.get("ok", true)))
-	assert_true(str(no_backup_restore.get("message", "")).contains("No valid local backup"))
+	assert_true(str(no_backup_restore.get("message", "")).contains("No valid local v4 backup"))
 
-	GameState.player_xp = 88
-	GameState.player_level = 1
+	GameState.company()["cycle"] = 2
 	assert_true(GameState.save())
-	GameState.player_xp = 500
-	GameState.player_level = 3
+	GameState.company()["cycle"] = 3
 	assert_true(GameState.save())
 	var restore: Dictionary = GameState.restore_latest_backup()
 	assert_true(bool(restore.get("ok", false)))
 	assert_true(str(restore.get("message", "")).contains("restored"))
 	assert_false(str(restore.get("backup_path", "")).is_empty())
-	assert_eq(GameState.player_xp, 88, "restore should load the newest valid backup")
-	assert_eq(GameState.player_level, 1)
+	assert_eq(GameState.company_cycle(), 2, "restore should load the newest valid backup")
 	var reloaded = GameStateScript.new()
 	reloaded.save_service = SaveServiceScript.new(UI_SAVE_PATH, UI_JOURNAL_PATH)
 	reloaded.load_profile_state()
-	assert_eq(reloaded.player_xp, 88)
+	assert_eq(reloaded.company_cycle(), 2)
 	reloaded.free()
 
 
 func test_diagnostics_report_export_and_journal_summary() -> void:
 	assert_true(GameState.journal_summary().contains("No deployments recorded yet"))
-	GameState.start_mission(ContractData.new("c_diag", "wwii", false, 1.0))
+	GameState.start_mission(ContractData.new("ww1_over_the_top", "ww1", false, "ww1_over_the_top", "british_commonwealth"))
 	GameState.abort_mission("aborted_pause")
 	var report: Dictionary = GameState.build_diagnostics_report()
 	assert_eq(str(report.get("schema", "")), "janus-diagnostics-v1")
@@ -304,13 +275,14 @@ func test_diagnostics_report_export_and_journal_summary() -> void:
 
 
 func test_profile_screen_confirm_actions_export_and_layout_fit() -> void:
-	GameState.profile["settings"]["mouse_sensitivity"] = 1.55
-	GameState.start_mission(ContractData.new("c_ui", "wwii", false, 1.0))
+	var settings: Dictionary = GameState.runtime_settings()
+	settings["mouse_sensitivity"] = 1.55
+	GameState.update_settings(settings, false)
+	GameState.company()["cycle"] = 5
+	GameState.start_mission(ContractData.new("ww1_over_the_top", "ww1", false, "ww1_over_the_top", "british_commonwealth"))
 	GameState.abort_mission("aborted_pause")
-	GameState.player_xp = 120
-	GameState.player_level = 1
 	GameState.save()
-	GameState.player_xp = 133
+	GameState.company()["cycle"] = 6
 	GameState.save()
 
 	var screen: Control = (load("res://game/src/ui/profile.tscn") as PackedScene).instantiate() as Control
@@ -323,11 +295,12 @@ func test_profile_screen_confirm_actions_export_and_layout_fit() -> void:
 	]:
 		assert_is_not_null(screen.find_child(node_name, true, false), "profile screen missing %s" % node_name)
 	var summary := screen.find_child("ProfileSummaryLabel", true, false) as Label
-	assert_true(summary.text.contains("PROFILE"))
+	assert_true(summary.text.contains("COMPANY"))
+	assert_true(summary.text.contains("SCHEMA  v4 janus-company-v1"))
 	assert_true(summary.text.contains(ProjectSettings.globalize_path(UI_SAVE_PATH)))
 	assert_true(summary.text.contains("BACKUPS"))
 	assert_true(summary.text.contains("TUTORIAL"))
-	assert_true(summary.text.contains("LV 1 · 133 XP"))
+	assert_false(summary.text.to_upper().contains(" XP"))
 	var save_status := screen.find_child("SaveStatusLabel", true, false) as Label
 	assert_false(save_status.text.is_empty())
 	var diagnostics := screen.find_child("DiagnosticsText", true, false) as TextEdit
@@ -350,25 +323,26 @@ func test_profile_screen_confirm_actions_export_and_layout_fit() -> void:
 	screen.call("_request_action", "new_profile")
 	var confirm_panel := screen.find_child("ConfirmPanel", true, false) as PanelContainer
 	assert_true(confirm_panel.visible)
-	assert_true((screen.find_child("ConfirmMessage", true, false) as Label).text.contains("archived as a local backup"))
+	assert_true((screen.find_child("ConfirmMessage", true, false) as Label).text.contains("fresh v4 company profile"))
 	screen.call("_on_confirm_action")
 	assert_false(confirm_panel.visible)
-	assert_eq(GameState.player_xp, 0)
+	assert_eq(GameState.company_funds(), 120)
 	assert_eq(GameState.roster.size(), 1)
-	assert_in_delta(float((GameState.profile.get("settings", {}) as Dictionary).get("mouse_sensitivity", 0.0)), 1.55, 0.001)
+	assert_eq(GameState.company_cycle(), 0)
+	assert_in_delta(float(GameState.runtime_settings().get("mouse_sensitivity", 0.0)), 1.55, 0.001)
 	assert_true((screen.find_child("SaveStatusLabel", true, false) as Label).text.contains("New profile created"))
 	assert_greater(GameState.save_service.list_backups().size(), backups_before)
-	assert_true((screen.find_child("ProfileSummaryLabel", true, false) as Label).text.contains("0 XP"))
+	assert_true((screen.find_child("ProfileSummaryLabel", true, false) as Label).text.contains("LEDGER"))
 
-	GameState.player_xp = 150
+	GameState.company()["cycle"] = 7
 	GameState.save()
 	screen.call("_refresh")
-	assert_true((screen.find_child("ProfileSummaryLabel", true, false) as Label).text.contains("150 XP"))
+	assert_true((screen.find_child("ProfileSummaryLabel", true, false) as Label).text.contains("cycle 7"))
 	var restore_before_delete := screen.find_child("RestoreBackupButton", true, false) as Button
 	assert_false(restore_before_delete.disabled)
 	screen.call("_request_action", "delete_profile")
 	screen.call("_on_confirm_action")
-	assert_eq(GameState.player_xp, 0)
+	assert_eq(GameState.company_funds(), 120)
 	assert_eq(GameState.save_service.list_backups().size(), 0)
 	assert_true((screen.find_child("SaveStatusLabel", true, false) as Label).text.contains("Local save deleted"))
 	assert_true((screen.find_child("RestoreBackupButton", true, false) as Button).disabled)
@@ -377,7 +351,7 @@ func test_profile_screen_confirm_actions_export_and_layout_fit() -> void:
 	assert_false(bool(restore_result.get("ok", true)))
 	screen.call("_request_action", "restore_backup")
 	screen.call("_on_confirm_action")
-	assert_true((screen.find_child("SaveStatusLabel", true, false) as Label).text.contains("No valid local backup"))
+	assert_true((screen.find_child("SaveStatusLabel", true, false) as Label).text.contains("No valid local v4 backup"))
 	screen.call("_on_refresh_pressed")
 
 	GameState.complete_onboarding(true, false, StoryCopy.ONBOARDING_STEPS.size() - 1)
@@ -396,7 +370,7 @@ func test_profile_screen_confirm_actions_export_and_layout_fit() -> void:
 	screen.free()
 
 
-func test_profile_screen_reports_hard_reset_v3_warning() -> void:
+func test_profile_screen_reports_hard_reset_v4_warning() -> void:
 	var v2 := {
 		"version": 2,
 		"profile": {"id": "old", "version": 2, "era_pref": "wwii", "roster": [], "player_xp": 90, "player_level": 2},
@@ -408,18 +382,18 @@ func test_profile_screen_reports_hard_reset_v3_warning() -> void:
 	legacy.store_string(JSON.stringify(v2))
 	legacy.close()
 	var loaded: Dictionary = GameState.save_service.load_profile()
-	assert_eq(int(loaded.get("version", 0)), 3)
-	assert_eq(str(GameState.save_service.last_load_status.get("source", "")), "hard_reset_v2")
+	assert_eq(int(loaded.get("version", 0)), 4)
+	assert_eq(str(loaded.get("schema", "")), "janus-company-v1")
+	assert_eq(str(GameState.save_service.last_load_status.get("source", "")), "hard_reset_v4")
 	GameState.profile = loaded
-	GameState.roster.clear()
+	GameState.call("_hydrate_from_profile")
 	var screen: Control = (load("res://game/src/ui/profile.tscn") as PackedScene).instantiate() as Control
 	screen.call("_ready")
 	var status = screen.find_child("SaveStatusLabel", true, false) as Label
 	assert_is_not_null(status)
-	assert_true(status.text.contains("hard-reset"), "profile should surface the v2 hard-reset notice")
-	assert_true(status.text.contains("WW1"))
-	assert_true(status.text.contains("v3"))
+	assert_true(status.text.contains("hard-reset"), "profile should surface the v4 hard-reset notice: %s" % status.text)
+	assert_true(status.text.contains("v4"))
 	var local_note = screen.find_child("ProfileLocalNote", true, false) as Label
 	assert_is_not_null(local_note)
-	assert_true(local_note.text.contains("SAVE V3"))
+	assert_true(local_note.text.contains("SAVE V4"))
 	screen.free()

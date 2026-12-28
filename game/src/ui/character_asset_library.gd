@@ -408,8 +408,8 @@ static func era_pool(era_id: String) -> Array[String]:
 
 
 static func mercenary_era_for(merc: MercenaryData) -> String:
-	if merc != null and CHARACTER_ERA_IDS.has(merc.origin_era):
-		return merc.origin_era
+	if merc != null and merc.origin != null and CHARACTER_ERA_IDS.has(merc.origin.era_id):
+		return merc.origin.era_id
 	return CHARACTER_ERA_IDS[0] if not CHARACTER_ERA_IDS.is_empty() else "wwii"
 
 
@@ -427,7 +427,7 @@ static func mercenary_asset_for(merc: MercenaryData) -> String:
 			candidates.append(asset_id)
 	if candidates.is_empty():
 		candidates = pool
-	var selection_seed := IdentityRules.seed_from_uuid("%s:%s" % [merc.merc_uuid, merc.class_type])
+	var selection_seed := IdentityRules.seed_from_uuid("%s:%s" % [merc.merc_uuid, str(merc.kit.pattern_id) if merc.kit != null else "line"])
 	return candidates[selection_seed % candidates.size()]
 
 
@@ -440,27 +440,29 @@ static func enemy_asset_for(_style: String, enemy_id: String) -> String:
 static func identity_tint(merc: MercenaryData) -> Color:
 	if merc == null:
 		return Color(1.0, 1.0, 1.0, 1.0)
-	var palette_wash: Color = IdentityRules.uniform_color(merc.uniform_palette).lightened(0.55)
-	return Color(1.0, 1.0, 1.0, 1.0).lerp(palette_wash, 0.18)
+	var palette_wash: Color = IdentityRules.uniform_color(IdentityRules.side_palette(EraContext.default_side())).lightened(0.55)
+	var skin := IdentityRules.skin_color(merc.look.skin_tone if merc.look != null else "tan")
+	var wash := palette_wash.lerp(skin, 0.16)
+	return Color(1.0, 1.0, 1.0, 1.0).lerp(wash, 0.18)
 
 
 static func first_person_palette_tint(merc: MercenaryData) -> Color:
 	if merc == null:
 		return Color(0.70, 0.68, 0.56, 1.0)
-	return IdentityRules.uniform_color(merc.uniform_palette).lightened(0.24)
+	return IdentityRules.uniform_color(IdentityRules.side_palette(EraContext.default_side())).lightened(0.24)
 
 
 static func first_person_skin_tint(merc: MercenaryData) -> Color:
 	if merc == null:
 		return Color(0.76, 0.63, 0.53, 1.0)
-	return IdentityRules.skin_color(merc.skin_tone)
+	return IdentityRules.skin_color(merc.look.skin_tone if merc.look != null else "tan")
 
 
 static func first_person_glove_tint(merc: MercenaryData) -> Color:
 	if merc == null:
 		return Color(0.45, 0.38, 0.28, 1.0)
 	var base := Color(0.45, 0.38, 0.28, 1.0)
-	match merc.gear_variant:
+	match IdentityRules.pattern_gear_marker(str(merc.kit.pattern_id) if merc.kit != null else "line"):
 		"ammo_bandolier":
 			base = Color(0.42, 0.30, 0.20, 1.0)
 		"armor_plate":
@@ -479,12 +481,12 @@ static func first_person_glove_tint(merc: MercenaryData) -> Color:
 			base = Color(0.42, 0.25, 0.18, 1.0)
 		_:
 			base = Color(0.45, 0.38, 0.28, 1.0)
-	var palette := IdentityRules.uniform_color(merc.uniform_palette)
+	var palette := IdentityRules.uniform_color(IdentityRules.side_palette(EraContext.default_side()))
 	base = base.lerp(palette.darkened(0.12), 0.22)
-	match merc.class_type:
-		"support":
+	match str(merc.kit.pattern_id) if merc.kit != null else "line":
+		"medic", "signaller":
 			base = base.lightened(0.04)
-		"specialist":
+		"sapper", "duelist":
 			base = base.darkened(0.05)
 		_:
 			pass
@@ -494,11 +496,11 @@ static func first_person_glove_tint(merc: MercenaryData) -> Color:
 static func first_person_arm_tint(merc: MercenaryData) -> Color:
 	if merc == null:
 		return Color(1.0, 1.0, 1.0, 1.0)
-	var palette_wash: Color = IdentityRules.uniform_color(merc.uniform_palette).lightened(0.52)
+	var palette_wash: Color = IdentityRules.uniform_color(IdentityRules.side_palette(EraContext.default_side())).lightened(0.52)
 	var tint := Color(1.0, 1.0, 1.0, 1.0).lerp(palette_wash, 0.30)
-	var skin := IdentityRules.skin_color(merc.skin_tone)
+	var skin := IdentityRules.skin_color(merc.look.skin_tone if merc.look != null else "tan")
 	tint = tint.lerp(skin, 0.08)
-	match merc.gear_variant:
+	match IdentityRules.pattern_gear_marker(str(merc.kit.pattern_id) if merc.kit != null else "line"):
 		"armor_plate", "radio_pack":
 			tint = tint.darkened(0.06)
 		"camo_veil":
@@ -507,8 +509,8 @@ static func first_person_arm_tint(merc: MercenaryData) -> Color:
 			tint = tint.lerp(Color(0.95, 0.93, 0.88, 1.0), 0.04)
 		_:
 			pass
-	match merc.helmet_variant:
-		"netted":
+	match IdentityRules.helmet_variant_for_side(EraContext.default_side(), str(merc.kit.tier) if merc.kit != null else "issue"):
+		"netted", "brodie_netted", "stahlhelm_netted":
 			tint = tint.darkened(0.03)
 		"field_cap":
 			tint = tint.lightened(0.02)

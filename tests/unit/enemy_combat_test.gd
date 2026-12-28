@@ -17,6 +17,9 @@ func _save_gamestate() -> Dictionary:
 		"last_result": GameState.last_result,
 		"last_reward_summary": GameState.last_reward_summary,
 		"mission_reward_claimed": GameState.mission_reward_claimed,
+		"mission_hp": GameState.mission_hp,
+		"mission_max_hp": GameState.mission_max_hp,
+		"mission_dead": GameState.mission_dead,
 	}
 
 
@@ -29,16 +32,19 @@ func _restore_gamestate(saved: Dictionary) -> void:
 	GameState.last_result = saved["last_result"]
 	GameState.last_reward_summary = saved["last_reward_summary"]
 	GameState.mission_reward_claimed = saved["mission_reward_claimed"]
+	GameState.mission_hp = int(saved["mission_hp"])
+	GameState.mission_max_hp = int(saved["mission_max_hp"])
+	GameState.mission_dead = bool(saved["mission_dead"])
 
 
 func _setup_active_merc(health: int = 100) -> MercenaryData:
-	var merc := MercenaryData.new("enemy_test_merc", "vanguard", "common", 1)
-	merc.max_health = 100
-	merc.health = health
-	merc.state = "active"
-	var roster: Array[MercenaryData] = [merc]
-	GameState.roster = roster
-	GameState.selected_merc_uuid = merc.merc_uuid
+	GameState.ensure_starter_roster()
+	if GameState.roster.is_empty():
+		GameState.new_profile(false)
+	var merc := GameState.get_active_merc()
+	GameState.mission_hp = health
+	GameState.mission_max_hp = 100
+	GameState.mission_dead = false
 	return merc
 
 
@@ -140,7 +146,7 @@ func test_enemy_attack_telegraphs_rolls_accuracy_bursts_and_cancels() -> void:
 	mission._update_enemy_attack(enemy, null, pos, 6.0, dir, true, 0.016)
 	assert_true(bool(enemy["aiming"]), "enemy should shoulder/aim before firing")
 	assert_in_delta(float(enemy["aim_timer"]), EnemyCombatRules.aim_delay(0), 0.001)
-	assert_eq(merc.health, 100, "telegraph must not deal damage on the first tick")
+	assert_eq(GameState.mission_hp, 100, "telegraph must not deal damage on the first tick")
 
 	# Losing engagement/LOS cancels the prepared shot.
 	mission._update_enemy_attack(enemy, null, pos, 6.0, dir, false, 0.016)
@@ -158,7 +164,7 @@ func test_enemy_attack_telegraphs_rolls_accuracy_bursts_and_cancels() -> void:
 	var roll := probe.randf()
 	var expected := EnemyCombatRules.resolve_shot(roll, 6.0, 8.0, false, false, false, 10)
 	mission._update_enemy_attack(enemy, null, pos, 6.0, dir, true, aim_delay + 0.001)
-	assert_eq(merc.health, 100 - int(expected["damage"]), "enemy shot should use the deterministic accuracy roll")
+	assert_eq(GameState.mission_hp, 100 - int(expected["damage"]), "enemy shot should use the deterministic accuracy roll")
 	if bool(expected["hit"]):
 		assert_true(str(mission._hit_feedback).contains("fired"), "confirmed enemy hit should feed back")
 	else:
@@ -170,7 +176,7 @@ func test_enemy_attack_telegraphs_rolls_accuracy_bursts_and_cancels() -> void:
 	# Burst weapon fires follow-up rounds on cadence without an instant re-aim.
 	mission._rng.seed = 9
 	mission._player_hit_invuln = 0.0
-	merc.health = 100
+	GameState.mission_hp = 100
 	mission._hit_feedback = ""
 	var sergeant := _make_enemy(1, "german_sergeant", 10.0, 12)
 	mission._update_enemy_attack(sergeant, null, pos, 6.0, dir, true, 0.016)
@@ -182,13 +188,13 @@ func test_enemy_attack_telegraphs_rolls_accuracy_bursts_and_cancels() -> void:
 	assert_true(bool(sergeant["aiming"]))
 	assert_eq(int(sergeant["burst_left"]), 1, "sergeant should queue one follow-up shot")
 	assert_in_delta(float(sergeant["fire_cooldown"]), EnemyCombatRules.INTRA_BURST_INTERVAL, 0.001)
-	var after_first_health := merc.health
+	var after_first_health := GameState.mission_hp
 	var first_expected := EnemyCombatRules.resolve_shot(first_roll, 6.0, 10.0, false, false, false, 12)
 	if bool(first_expected["hit"]):
 		assert_eq(after_first_health, 100 - int(first_expected["damage"]))
 	# Cooldown blocks an immediate extra shot.
 	mission._update_enemy_attack(sergeant, null, pos, 6.0, dir, true, 0.05)
-	assert_eq(merc.health, after_first_health)
+	assert_eq(GameState.mission_hp, after_first_health)
 	assert_eq(int(sergeant["burst_left"]), 1)
 	mission._update_enemy_attack(sergeant, null, pos, 6.0, dir, true, EnemyCombatRules.INTRA_BURST_INTERVAL + 0.001)
 	assert_eq(int(sergeant["burst_left"]), 0)
@@ -196,10 +202,10 @@ func test_enemy_attack_telegraphs_rolls_accuracy_bursts_and_cancels() -> void:
 	assert_greater(float(sergeant["fire_cooldown"]), 2.0, "burst completion should trigger a long recovery")
 
 	# Contact damage remains distinct from ranged fire.
-	merc.health = 100
+	GameState.mission_hp = 100
 	mission._player_hit_invuln = 0.0
 	mission._apply_player_contact_damage(0.1, enemy)
-	assert_eq(merc.health, 90)
+	assert_eq(GameState.mission_hp, 90)
 	mission.free()
 	_restore_gamestate(saved)
 
@@ -207,7 +213,7 @@ func test_enemy_attack_telegraphs_rolls_accuracy_bursts_and_cancels() -> void:
 func test_enemy_world_labels_are_conditional_and_hide_when_dead() -> void:
 	var saved := _save_gamestate()
 	var old_contract := GameState.active_contract
-	GameState.active_contract = ContractData.new("wwii_patrol", "wwii", false, 1.0, "wwii_patrol")
+	GameState.active_contract = ContractData.new("wwii_patrol", "wwii", false, "wwii_patrol")
 	var mission: Variant = MissionScript.new()
 	mission._mission_def = ContentService.new().get_mission("wwii_patrol")
 	mission._ensure_layout()
@@ -312,6 +318,7 @@ func test_enemy_label_state_pure_helper_and_aim_cone() -> void:
 func test_sprint_fire_delay_queues_shot_and_semi_auto_does_not_hold_fire() -> void:
 	var saved := _save_gamestate()
 	_setup_active_merc(100)
+	GameState.active_contract = ContractData.new("wwii_patrol", "wwii", false, "wwii_patrol")
 	var mission: Variant = MissionScript.new()
 	mission._rng.seed = 5
 	mission._camera = Camera3D.new()

@@ -25,8 +25,8 @@ feature-complete V1. See [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md),
 | Area | Status |
 |---|---|
 | Pure-Python rules core (`core`, `content`, `platform_services`, `net`, `app`) | Implemented and tested |
-| Godot 4.8 client (WW1 re-themed Boot, tabbed command shell: Deploy/Section/Recruit/Orders/Kit/LAN, Lobby, Loading, Mission, Results, Settings, Profile; WW1 trench 3D mission solo from normal local flow, local saves, real ENet LAN session flow) | Playable early playtest with active WW1 data/UI and playable WW1 trench mission solo; ENet LAN still uses the legacy mission scene pending WW1 co-op replication; audio/onboarding/settings depth/advanced AI/equipment economy incomplete |
-| Content | Active WW1 Somme/Ancre 1916 data: shared `ancre_trois_tilleuls` map + `juniper_pocket` site, 10 weapons, 8 British/German enemy archetypes, 4 roles, 2 side-selectable orders (`ww1_over_the_top`, `ww1_stand_to`); normal local solo flow plays the WW1 trench mission via data-driven era profile/mission runtime seams (`era_profiles.json`, `mission_flow.tscn/.gd`); legacy WWII mission scene/world (`legacy_ww2_*`, 4 POIs) remains only for ENet LAN co-op/legacy tests until WW1 co-op replication lands |
+| Godot 4.8 client (WW1-themed Boot, 3-tab DEPLOY/SECTION/LAN company shell with v4 company state/save, dossier/draft/tiered hiring/Hall/retirement modal, person-first Results, Lobby, Loading, Mission; WW1 trench 3D mission solo from normal local flow, local saves, real ENet LAN session flow) | Phase 2 Mercenary & Section Work company UI/state/save v4 + visual overhaul implemented/tested on branch `ww1/phase2-company-ui` (pending merge); playable WW1 trench mission solo; ENet LAN still uses the legacy mission scene pending Phase 4 WW1 co-op replication; audio/onboarding/settings depth/Phase 3 runtime integration incomplete |
+| Content | Active WW1 Somme/Ancre 1916 data: shared `ancre_trois_tilleuls` map + `juniper_pocket` site, 10 weapons, 8 British/German enemy archetypes, 4 legacy role kits, 2 side-selectable missions/orders (`ww1_over_the_top`, `ww1_stand_to`), company traits/deeds/rules, kit patterns/WW1 manifest and v4 identity; transparent orders/fees/optional/risk/intel; active save schema 4 `janus-company-v1` (hard reset below v4, no migration); normal local solo flow plays the WW1 trench mission via data-driven era profile/mission runtime seams (`era_profiles.json`, `mission_flow.tscn/.gd`); legacy WWII mission scene/world (`legacy_ww2_*`, 4 POIs) remains only for ENet LAN co-op/legacy tests until WW1 co-op replication lands |
 | Imported/generated 3D models and PBR environment assets | Implemented (WW1 authored/CC0 British/German soldiers, weapons, trench kit/terrain, compiled 256 m Juniper Trench pocket world and animation library under `game/assets/ww1/`; legacy 54 generated models + CC0 environment/character assets retained for the legacy mission scene); fallback remains if assets are missing |
 | Compiled 256 m Juniper Trench pocket world | Implemented, validated byte-identically (`tools/ww1_art/pocket_*.py`, `WW1TerrainField`, `WW1PocketWorld`, `lookdev/pocket_world/`, `docs/lookdev/POCKET_WORLD.md`) and used by the WW1 trench mission runtime; external Gate 1 review and manual QA still pending |
 | Deterministic multiplayer session rules + harness (in-process) | Implemented and tested |
@@ -52,23 +52,54 @@ order and machine-readable budgets are:
 - [`docs/design/WW1_VERTICAL_SLICE.md`](docs/design/WW1_VERTICAL_SLICE.md)
 - [`docs/design/ww1_standards.json`](docs/design/ww1_standards.json)
 
-**WW1 pivot implementation is in progress:** Gate 0 decisions, Gate 1
-look-dev assets/labs, pure Python/GDScript rules/parity, the audio runtime
-and animation library, performance tooling, active WW1 catalogs,
-side-selectable contracts, WW1 identity, save schema v3 hard reset, the
-active WW1 UI re-theme (trench map, side badges/markers, WW1 soldier/weapon
-previews, operations-table backdrop), the compiled 256 m Juniper Trench
-pocket world (`docs/lookdev/POCKET_WORLD.md`) and the WW1 trench mission
-runtime (`docs/lookdev/TRENCH_MISSION.md`) are implemented and tested. The
-normal local solo contract flow now plays the WW1 trench mission end to end
-(Orders/contract -> Loading -> generic data-driven `mission_flow` host ->
-configured trench runtime -> normalized progression/permadeath/journal/save
--> Results); a synthetic second-era fixture test proves the flow/loading/
-result/side/copy/theme seams are data-driven for future eras. External Gate 1
-blind/manual review and sign-off, WW1 co-op mission replication (LAN still
-uses the legacy mission scene), manual interactive/listening QA and full
-multi-era UI tokenization/save/extra-era catalogs remain pending; the legacy
-WWII mission scene/world is no longer the default solo mission. Run
+**WW1 pivot + Mercenary & Section Work redesign implementation is in progress
+(Phase 2 implemented/tested on branch `ww1/phase2-company-ui`, pending merge):**
+Gate 0 decisions, Gate 1 look-dev assets/labs, pure Python/GDScript rules/
+parity, the audio runtime and animation library, performance tooling, active
+WW1 catalogs, side-selectable contracts, WW1 identity, the compiled 256 m
+Juniper Trench pocket world (`docs/lookdev/POCKET_WORLD.md`) and the WW1 trench
+mission runtime (`docs/lookdev/TRENCH_MISSION.md`) are implemented and tested;
+the normal local solo contract flow plays the WW1 trench mission end to end
+(Deploy -> `GameState.start_mission` -> Loading -> generic data-driven
+`mission_flow` host -> configured trench runtime -> normalized v4 settlement/
+permadeath/journal/save -> Results), with a synthetic second-era fixture test
+proving flow/loading/result/side/copy/theme seams are data-driven.
+
+**Phase 0** playtest controls/guidance and test-loop speedup are merged on
+main. **Phase 1A** company/mercenary/recruitment/deeds/v4-prep rules and
+**Phase 1B** kit-pattern/era-manifest/Section Work pure rules + catalogs +
+Python/GDScript parity are implemented and tested. **Phase 2** is implemented
+and tested on branch `ww1/phase2-company-ui`: active save v4
+`janus-company-v1` (hard reset below v4 clears saves/backups/journal, no
+migration), 3-tab `DEPLOY`/`SECTION`/`LAN` company shell (transparent seeded
+orders/ink-on-parchment tactical map/typographic Muster + roster selector/
+read-only resolved kit preview/side toggle/single Deploy; ROSTER typographic
+dossier/treatment/retirement hold modal with Legend-Elect/deployed gating;
+HIRING free volunteer intake + persisted once/cycle tiered notices GBP
+40/80/140 with guaranteed pattern; HALL dark plaque wall + accessible plaques/
+Roll of Honour/Veterans/Legacy fixtures/Benevolent Fund; LAN signal board +
+typographic squad roster/Section Coverage), person-first Results debrief
+sheet, updated Boot/Loading/Profile/Settings/Onboarding/Field Manual, and
+removed legacy levels/XP/specializations/classes/rarity/capacity/armory/equip/
+refresh/lock-in paths. The Phase 2 UI was reworked from scratch as a
+visual-first full-bleed atmospheric WW1 Somme treatment cohesive with mission
+screens: backdrops reuse the actual mission pocket world (terrain/trench kit/
+overcast sky rendered once at runtime from WW1PocketWorld through era-profile
+`map.backdrop` metadata into cached world plates, graded with light fog/haze/
+rain/vignette; neutral era-token fallback), aged parchment/map/ruled/board/
+plaque paper sheets, serif display hierarchy, ink buttons/stamps
+and responsive 1280x720 layouts with no mercenary model cards or character
+previews on active screens (typographic dossiers/plaques only; legacy preview
+components remain unused); era-profile copy/tokens + synthetic second-era
+panel preserved. Evidence: headless + Forward+ 1920x1080/1600x900/1280x720 UI
+probe screenshots/contact sheets/JSON reports under temp
+`lookdev-shots/p2_ui/v3` (Boot/Deploy/Roster/Retirement/Hiring/Hall/Results/
+Loading/LAN/synthetic panel) via `lookdev/ui_probe/company_ui_probe.gd`; see
+`docs/lookdev/COMPANY_UI.md` (manual visual sign-off pending). **Pending:** Phase 3 trench runtime consumption
+of resolved kits/Section Work mechanics, Phase 4 WW1 ENet protocol v4 co-op
+replication/settlement/reconnect/smokes (legacy LAN mission scene remains
+temporary until then), Phase 5 tuning/manual QA/next-era design/legacy cleanup/
+tokenization, external Gate 1 review and Gates 2-5 sign-off. Run
 `python tools/validate_standards.py` (also part of `dev.py verify`) to check
 the encoded standards.
 
@@ -92,20 +123,24 @@ Current early-build notes:
   camera/collision profile and slows movement; headroom blocks standing under low
   ceilings. Traversal uses actual-distance stride motion with subtle bounded
   accel/strafe/turn/crouch weight and ADS-attenuated sway (no random camera shake).
-- Active data/UI is the WW1 Somme/Ancre 1916 pivot: British/German sides, 10-weapon roster, 4 roles, shared Ancre/Trois Tilleuls map/Juniper Pocket sector and two side-selectable orders, with save schema v3 hard-resetting older profiles. A compiled 256 m Juniper Trench pocket world (terrain/kit/water/animation assets, runtime sampler/loader, 7 stations) and the WW1 trench mission runtime are implemented and playable solo from the normal local flow (Orders -> Loading -> configured runtime -> Results with objectives/XP/rewards/permadeath/journal/save). The mission flow/loading/result seams are data-driven by `game/data/era_profiles.json` through `EraRegistry`/`EraProfile`/`EraThemeTokens`/`EraContext` (runtime kinds/scenes, flow scene, preload manifest, side/copy/theme tokens), proven by the shared synthetic `test_1918_front` second-era fixture. The legacy WWII mission scene/world (legacy 2 km map/POIs and `legacy_ww2_*` catalogs) is no longer the default solo mission; it remains only for the existing ENet LAN co-op path and legacy tests until WW1 co-op replication lands. Remaining multi-era migration (shared UI/map/copy/identity/audio tokenization, era selector, save v4 company/per-era buckets, extra-era packs) follows `docs/design/MULTI_ERA_ARCHITECTURE.md`.
+- Active data/UI is the WW1 Somme/Ancre 1916 pivot: British/German sides, 10-weapon roster, 8 enemy archetypes, shared Ancre/Trois Tilleuls map / Juniper Trench pocket sector, two side-selectable orders, company traits/deeds/rules, kit patterns/WW1 manifest and `janus-company-v1` save schema v4 (hard resetting older profiles/backups/journal, no migration). Phase 2 active UI is the 3-tab DEPLOY/SECTION/LAN shell with transparent orders/read-only kit preview/single Deploy, Roster dossier/treatment/gated retirement, free draft + persisted tiered hiring notices, Hall/Veterans/Roll/Legacy/fund, person-first Results and updated Boot/Profile/Settings/Onboarding; legacy levels/XP/specializations/classes/rarity/capacity/armory/equip/refresh/lock-in paths are removed. A compiled 256 m Juniper Trench pocket world (terrain/kit/water/animation assets, runtime sampler/loader, 7 stations) and the WW1 trench mission runtime are implemented and playable solo from the normal local flow (Deploy -> Loading -> configured runtime -> v4 settlement/Results with objectives/wounds/scars/kit/deeds/permadeath/journal/save). The mission flow/loading/result seams are data-driven by `game/data/era_profiles.json` through `EraRegistry`/`EraProfile`/`EraThemeTokens`/`EraContext`, proven by the shared synthetic `test_1918_front` second-era fixture. The legacy WWII mission scene/world (legacy 2 km map/POIs and `legacy_ww2_*` catalogs) is no longer the default solo mission; it remains only for the existing ENet LAN co-op path and legacy tests until WW1 co-op replication lands. Remaining work: Phase 3 trench runtime integration of resolved kits/Section Work mechanics, Phase 4 WW1 ENet protocol v4 co-op replication/reconnect, Phase 5 tuning/manual QA/next-era/legacy cleanup + remaining multi-era UI/save-era-selector migration (`docs/design/MULTI_ERA_ARCHITECTURE.md`), Gates 1-5 sign-off.
 - Co-op is real ENet LAN play (host/join/lock-in/start in Lobby; 1 host + up to 6 clients). Matchmaking,
   reconnect, and full-gameplay replication are not implemented yet; automated
   headless ENet smoke passes, while a manual 2-PC LAN check is still pending.
 - WW1 trench runtime combat/environment art, locomotion IK, and manual QA/co-op
   replication remain partial/pending (see `docs/lookdev/TRENCH_MISSION.md`); the
   WW1 trench scene uses the committed pocket world, characters, weapons,
-  animation library and `WW1AudioRuntime`. The atmosphere-first WW1 UI re-theme is
-  implemented and GDScript-tested with visible text-density budgets, including
-  a custom-drawn Ancre/Juniper trench map, side badges/colours/markers,
-  operations-table backdrop, WW1 Brodie/Stahlhelm soldier previews (unarmed
-  showroom; side rifle in Kit) built from committed `game/assets/ww1/` assets,
-  and Forward+ 1600x900/1920x1080 probes captured outside the repo; manual
-  1080p visual/focus/contrast/accessibility QA is still pending.
+  animation library and `WW1AudioRuntime`. The WW1 UI re-theme is
+  implemented and GDScript-tested with visible text-density budgets: the
+  Phase 2 atmospheric Somme treatment reuses the actual mission pocket world
+  (real terrain/trench kit/overcast sky captured once at runtime into cached
+  world plates per screen from era-profile `map.backdrop` metadata, graded
+  with light fog/haze/rain/vignette; neutral era-token fallback for headless/
+  synthetic eras), aged paper/board field sheets, ink-on-paper Ancre/Juniper
+  trench map, side badges/colours/markers, typographic people dossiers/plaques
+  and no character model cards; Forward+ 1920x1080/1600x900/1280x720 probes
+  were captured outside the repo (`lookdev-shots/p2_ui/v3`);
+  manual visual/focus/contrast/accessibility QA is still pending.
   A locally generated synthetic audio pass (52 WAVs: per-weapon/enemy fire,
   reloads, impacts, whiz-by, footsteps/jump/land, UI/cues, ambient beds and
   muted music layers), pooled 2D/3D audio manager, radio subtitles toggle and
@@ -126,39 +161,50 @@ Current early-build notes:
   host-authoritative validation; full player-side incoming armor/downed
   threshold parity remains incomplete.
   Equipment/inventory/economy is not implemented.
-- The Boot Play button opens the atmospheric WW1 **Command Post**
-  (Ancre operations-table trench-map backdrop, procedural brass glyphs,
-  compact header/tabs/visual flow stepper; one title per panel and short
-  cues/detail drawers instead of helper paragraphs): **DEPLOY** (large active
-  operative platform, class-coloured roster cards, 6 compact LAN squad bays;
-  lock in mercenary) -> **SECTION** (3 platform bays, selected operative drawer
-  with XP/HP meters and visual uniform swatches + Brodie/Stahlhelm/class-kit
-  glyph presets) -> **RECRUIT** (3 candidate platforms, visual weapon stat
-  bars, selected candidate file, sign 1, roster cap 3, free refresh, no signing
-  fee) -> **ORDERS** (dominant custom-drawn Ancre/Juniper trench-sector map
-  with opposing British/German front lines, No Man's Land craters/wire,
-  sector landmarks, side-coloured pin markers and British/German side
-  badges/chips; labels only on selected/hovered pins; selected order brief
-  with risk/reward/side chips, objectives, enemy forces and active merc lock;
-  refresh) -> **KIT** (platform with the side rifle held, EQUIP/CLEAR class
-  weapon, visual appearance options, compact readiness rows, locked order
-  panel) -> **LOCK IN & DEPLOY** -> loading screen (centered side-coloured
-  emblem/mission/progress; headless fast path; failure retry/return to
-  command) -> mission. The **LAN** tab/lobby stays minimal until connected
-  (host/join fields and LAN hero; once connected reveals squad slots, active
-  operative, contract and lock/start through loading); the standalone
-  `lobby.tscn` screen remains reachable from Boot/Results.
+- The Boot Play button opens the WW1 **Command Post**, a 3-tab
+  **DEPLOY / SECTION / LAN** shell backed by v4 company state: **DEPLOY** has
+  an Operations Board with custom-drawn Ancre/Juniper trench-sector map and
+  transparent deterministic ink order rows (side/risk/time/intel/fee/
+  optional), a typographic **Muster** (name/meta/traits/kit/soft roles plus
+  roster selector, no model card), and a read-only concrete **Kit Preview**
+  with side toggle, risk note and one **DEPLOY** action; **SECTION** splits
+  into **ROSTER** (typographic ledger bays, dossier with ink stamp, traits/
+  kit/record/Legend-Elect checklist, TREAT and gated RETIRE / RETIRE AS LEGEND
+  opening a hold-to-confirm modal, ruled ledger/journal), **HIRING** (3 free
+  volunteer draft slips + persisted once-per-cycle tiered notices at GBP
+  40/80/140 with guaranteed pattern and visible odds; no refresh), and
+  **HALL** (dark plaque wall for up to 3 featured Legends + accessible Hall
+  plaques, Roll of Honour, Veterans, cosmetic Legacy fixtures and Benevolent
+  Fund); **LAN** shows the session signal board plus typographic squad roster
+  and advisory Section Coverage. Legacy 6-tab/Recruit/Orders/Kit/Armory/
+  refresh/equip/lock-in flow is gone. **Results** is a person-first debrief
+  sheet: typed deployed record with ink stamp, outcome/status, wounds/scars,
+  kit returned/lost, ledger lines, deeds, Section Work credits/citations,
+  Legend-Elect status, field-mod offer and onward prompts; no XP/level/spec.
+  **Visual-first atmospheric overhaul:** full-bleed backdrops reuse the actual
+  committed mission world (WW1PocketWorld terrain/trench kit/overcast sky
+  rendered once at runtime into cached plates for each screen view from
+  era-profile `map.backdrop` metadata; static/frozen under reduced motion or
+  headless; light post-grade/fog/haze/rain/vignette over real pixels; neutral
+  era-token fallback), aged parchment/map/ruled/board/plaque 9-slice materials,
+  serif display headings, ink buttons/stamps, responsive 1280x720 layouts and
+  no mercenary model cards/portraits on active screens (typographic dossiers/
+  plaques only); 1920x1080/1600x900/1280x720 Forward+ probes and contact
+  sheets are captured outside the repo (`p2_ui/v3`) and inspected, manual
+  visual sign-off pending.
 - First-run onboarding is a glyph-led, skippable Field Manual overlay
   (replayable from Boot, Command Post and the mission pause menu) plus
   in-mission contextual hints. Profile / Saves & Diagnostics (Boot/Command
-  Post) manages the single local profile with compact record lines, backup
+  Post) manages the single local v4 profile with compact record lines, backup
   restore, recent journal and local-only diagnostics export; Results leads with
-  the outcome banner and squad manifest cards plus concise cause/consequence,
-  objectives, losses, rewards and player progression.
+  a person-first outcome banner/deployed card plus concise cause/consequence,
+  objectives, wounds/scars, kit status, ledger, deeds, Section Work,
+  Legend-Elect and onward prompts (no XP/level/spec panels).
 - Narrative voice frames Janus Company as a contracted specialist section
-  pulling operators out of their eras to the Somme/Ancre trenches, September
-  1916; active era pools expose `ww1` only and old v2 profiles are hard-reset
-  into fresh v3 local profiles on load.
+  pulling specialists out of their eras to the Somme/Ancre trenches, September
+  1916; active era pools expose `ww1` only and profiles below schema 4 are
+  hard-reset into fresh v4 `janus-company-v1` local companies on load (saves,
+  backups and journal cleared; no migration).
 - Saves/logs are local (`user://` / `%APPDATA%\Godot\app_userdata\Janus`);
   backups are kept beside `save.json`; no accounts, cloud, or telemetry.
   `python tools/playtest_check.py save --save-dir <path> [--backup-out <dir>] [--recover]`
@@ -200,7 +246,7 @@ python tools/playtest_check.py checklist
 Run a single Python test file:
 
 ```bash
-python tools/dev.py test game/tests/unit/core/test_roster_recruitment.py
+python tools/dev.py test game/tests/unit/core/test_company_recruitment_v4.py
 ```
 
 ## Project Layout
@@ -213,7 +259,7 @@ game/src/platform_services/ Python local save system and logging
 game/src/net/               Python host-authoritative session state model + Godot ENet session wrapper
 game/src/app/               Python screen flow model + Godot game state/content/save services
 game/src/rules/             GDScript rules/data classes for the Godot runtime
-game/src/ui/                Godot scenes/scripts: Boot, tabbed command shell (hub.tscn: Deploy/Mercenaries/Recruit/Contracts/Armory/Multiplayer), platform bays, tactical contracts map, loading transition, Lobby, Mission, Results, Settings, Profile
+game/src/ui/                Godot scenes/scripts: Boot, 3-tab company shell (hub.tscn: DEPLOY/SECTION/LAN), dossier/hiring/Hall, tactical map, loading, Lobby/LobbyPanel, mission_flow, WW1 trench mission/legacy LAN mission, Results, Settings, Profile
 game/assets/models/         Generated OBJ + MTL 3D models (54 models, legacy mission scene)
 game/assets/environment/    Committed CC0 PBR environment textures/models + manifest
 game/assets/characters/     Committed CC0 rigged character GLBs (temporary legacy mission pool)

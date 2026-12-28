@@ -1,30 +1,10 @@
 class_name IdentityRules
 extends RefCounted
 
-## Deterministic mercenary identity and appearance tables (WW1 GDScript runtime port).
-
-const MAX_IDENTITY_ATTEMPTS: int = 24
-
-const FIRST_NAMES: Array = [
-	"Ada", "Aldric", "Bastian", "Brenna", "Cassian", "Dagny", "Eamon", "Elsa",
-	"Fenris", "Freya", "Gareth", "Greta", "Halden", "Hilde", "Ivo", "Ingrid",
-	"Jorund", "Kara", "Kestrel", "Lucian", "Maren", "Mira", "Nadia", "Nolan",
-	"Orson", "Petra", "Rurik", "Soren", "Talia", "Ulrich", "Vera", "Viktor",
-	"Willem", "Yorick", "Zane",
-]
-
-const LAST_NAMES: Array = [
-	"Ashby", "Blackwood", "Bramwell", "Carrow", "Crane", "Draven", "Dunmore",
-	"Ellery", "Falk", "Frost", "Graves", "Grimm", "Hawke", "Holloway", "Ironwood",
-	"Kane", "Kessler", "Larkin", "Lowell", "Mercer", "North", "Oakes", "Pike",
-	"Quill", "Rourke", "Stone", "Thorne", "Vance", "Wolfe", "Yates",
-]
-
-const CALLSIGNS: Array = [
-	"Dusty", "Paddy", "Taffy", "Nobby", "Ginger", "Snowy", "Sapper", "Padre",
-	"Sandy", "Lofty", "Buster", "Smiler", "Jock", "Mac", "Topper", "Tiny",
-	"Frost", "Brick", "Sparrow", "Grit", "Cobber", "Digger", "Chalky", "Nipper",
-]
+## Shared deterministic look/side visual helpers for v4 mercenary persons.
+## People store their own origin snapshot and look; uniform, helmet, palette
+## and tier trim derive from the contract side/era (never from origin), read
+## from the era identity/kit manifest visuals.
 
 const ORIGIN_IDS: Array = [
 	"scottish_highlander", "glasgow_dockworker", "london_east_end",
@@ -111,11 +91,6 @@ const SKIN_TONE_COLORS: Dictionary = {
 	"deep": Color(0.28, 0.20, 0.15, 1.0),
 }
 
-const ORIGIN_ERAS: Array[String] = ["ww1"]
-const ORIGIN_ERA_LABELS: Dictionary = {
-	"ww1": "World War I",
-}
-
 const UNIFORM_PALETTES: Array = ["khaki", "feldgrau", "olive", "slate", "sand", "field_brown"]
 const UNIFORM_PALETTE_COLORS: Dictionary = {
 	"khaki": Color(0.48, 0.42, 0.28, 1.0),
@@ -134,13 +109,6 @@ const HELMET_LABELS: Dictionary = {
 	"stahlhelm_netted": "Netted Stahlhelm",
 }
 
-const CLASS_GEAR_VARIANTS: Dictionary = {
-	"vanguard": ["ammo_bandolier", "wire_cutters", "entrenching_tool"],
-	"marksman": ["binoculars", "scrim"],
-	"support": ["field_telephone", "first_aid_satchel"],
-	"specialist": ["demolition_satchel", "smoke_bomb", "wire_cutters"],
-}
-
 const GEAR_LABELS: Dictionary = {
 	"ammo_bandolier": "Ammo Bandolier",
 	"wire_cutters": "Wire Cutters",
@@ -153,59 +121,28 @@ const GEAR_LABELS: Dictionary = {
 	"smoke_bomb": "Smoke Bombs",
 }
 
-const CLASS_MODEL_VARIANTS: Dictionary = {
-	"vanguard": "rifleman_1916",
-	"marksman": "sniper_1916",
-	"support": "signaller_1916",
-	"specialist": "bomber_1916",
+const PATTERN_GEAR_MARKERS: Dictionary = {
+	"line": "ammo_bandolier",
+	"marksman": "binoculars",
+	"heavy": "ammo_bandolier",
+	"skirmisher": "camo_veil",
+	"sapper": "demo_charges",
+	"signaller": "field_telephone",
+	"medic": "medic_satchel",
+	"shield_anchor": "armor_plate",
+	"reach": "entrenching_tool",
+	"duelist": "wire_cutters",
 }
 
-const CLASS_ROLE_TITLES: Dictionary = {
-	"vanguard": "Rifleman - Line Section",
-	"marksman": "Sniper - Scout",
-	"support": "Signaller - Bearer",
-	"specialist": "Bomber - Sapper",
+const SIDE_PALETTES: Dictionary = {
+	"british_commonwealth": "khaki",
+	"german_empire": "feldgrau",
 }
 
-const CLASS_ACCENTS: Dictionary = {
-	"vanguard": Color(0.82, 0.62, 0.25, 1.0),
-	"marksman": Color(0.45, 0.72, 0.82, 1.0),
-	"support": Color(0.80, 0.34, 0.32, 1.0),
-	"specialist": Color(0.75, 0.55, 0.85, 1.0),
+const SIDE_ACCENTS: Dictionary = {
+	"british_commonwealth": Color(0.82, 0.68, 0.36, 1.0),
+	"german_empire": Color(0.62, 0.72, 0.68, 1.0),
 }
-
-const IDENTITY_FIELDS: Array = [
-	"name", "callsign", "origin", "background", "skin_tone",
-	"uniform_palette", "helmet_variant", "gear_variant", "model_variant", "origin_era",
-]
-
-
-static func _pick(rng: RandomNumberGenerator, options: Array) -> String:
-	return str(options[rng.randi_range(0, options.size() - 1)])
-
-
-static func _unique_name(rng: RandomNumberGenerator, used_names: Array) -> String:
-	var candidate := ""
-	for _i in range(MAX_IDENTITY_ATTEMPTS):
-		candidate = "%s %s" % [_pick(rng, FIRST_NAMES), _pick(rng, LAST_NAMES)]
-		if not used_names.has(candidate):
-			return candidate
-	var suffix := 2
-	while used_names.has("%s %d" % [candidate, suffix]):
-		suffix += 1
-	return "%s %d" % [candidate, suffix]
-
-
-static func _unique_callsign(rng: RandomNumberGenerator, used_callsigns: Array) -> String:
-	var candidate := ""
-	for _i in range(MAX_IDENTITY_ATTEMPTS):
-		candidate = _pick(rng, CALLSIGNS)
-		if not used_callsigns.has(candidate):
-			return candidate
-	var suffix := 2
-	while used_callsigns.has("%s-%d" % [candidate, suffix]):
-		suffix += 1
-	return "%s-%d" % [candidate, suffix]
 
 
 static func seed_from_uuid(merc_uuid: String) -> int:
@@ -213,82 +150,6 @@ static func seed_from_uuid(merc_uuid: String) -> int:
 	for i in range(merc_uuid.length()):
 		value = ((value ^ merc_uuid.unicode_at(i)) * 16777619) & 0x7FFFFFFF
 	return value
-
-
-static func generate(
-	rng: RandomNumberGenerator,
-	class_type: String = "vanguard",
-	used_names: Array = [],
-	used_callsigns: Array = []
-) -> Dictionary:
-	var gear_options: Array = CLASS_GEAR_VARIANTS.get(class_type, CLASS_GEAR_VARIANTS["vanguard"])
-	var model_variant := str(CLASS_MODEL_VARIANTS.get(class_type, CLASS_MODEL_VARIANTS["vanguard"]))
-	var merc_name := _unique_name(rng, used_names)
-	var callsign := _unique_callsign(rng, used_callsigns)
-	var origin_id := _pick(rng, ORIGIN_IDS)
-	var skin_tone := _pick(rng, SKIN_TONES)
-	var side := origin_side(origin_id)
-	var palette_options: Array = ["khaki", "sand", "field_brown"] if side == "british_commonwealth" else ["feldgrau", "slate", "field_brown"]
-	var helmet_options: Array = ["brodie", "brodie_netted"] if side == "british_commonwealth" else ["stahlhelm", "stahlhelm_netted"]
-	var uniform_palette := _pick(rng, palette_options)
-	var helmet_variant := _pick(rng, helmet_options)
-	var gear_variant := _pick(rng, gear_options)
-	var origin_era := ORIGIN_ERAS[0] if ORIGIN_ERAS.size() == 1 else _pick(rng, ORIGIN_ERAS)
-	return {
-		"name": merc_name,
-		"callsign": callsign,
-		"origin": origin_id,
-		"background": str((ORIGINS[origin_id] as Dictionary).get("background", "")),
-		"skin_tone": skin_tone,
-		"uniform_palette": uniform_palette,
-		"helmet_variant": helmet_variant,
-		"gear_variant": gear_variant,
-		"model_variant": model_variant,
-		"origin_era": origin_era,
-	}
-
-
-static func is_valid_field(field: String, value: String) -> bool:
-	if value.strip_edges().is_empty():
-		return false
-	match field:
-		"origin":
-			return ORIGIN_IDS.has(value)
-		"skin_tone":
-			return SKIN_TONES.has(value)
-		"uniform_palette":
-			return UNIFORM_PALETTES.has(value)
-		"helmet_variant":
-			return HELMET_VARIANTS.has(value)
-		"gear_variant":
-			return GEAR_LABELS.has(value)
-		"model_variant":
-			return CLASS_MODEL_VARIANTS.values().has(value)
-		"origin_era":
-			return ORIGIN_ERAS.has(value)
-		_:
-			return true
-
-
-static func has_complete_identity(merc: MercenaryData) -> bool:
-	for field in IDENTITY_FIELDS:
-		var key := str(field)
-		if not is_valid_field(key, str(merc.get(key))):
-			return false
-	return true
-
-
-static func ensure_identity(merc: MercenaryData) -> void:
-	if merc == null or has_complete_identity(merc):
-		return
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_from_uuid(merc.merc_uuid)
-	var generated := generate(rng, merc.class_type)
-	for field in IDENTITY_FIELDS:
-		var key := str(field)
-		var current := str(merc.get(key))
-		if not is_valid_field(key, current):
-			merc.set(key, str(generated.get(key, "")))
 
 
 static func skin_color(skin_tone: String) -> Color:
@@ -318,36 +179,51 @@ static func helmet_color(helmet_variant: String, uniform_palette: String) -> Col
 			return base.darkened(0.25)
 
 
-static func class_accent(class_type: String) -> Color:
-	return CLASS_ACCENTS.get(class_type, CLASS_ACCENTS["vanguard"]) as Color
+static func side_palette(side: String) -> String:
+	return str(SIDE_PALETTES.get(side, "khaki"))
 
 
-static func role_title(class_type: String) -> String:
-	return str(CLASS_ROLE_TITLES.get(class_type, "Mercenary"))
+static func side_accent(side: String) -> Color:
+	if SIDE_ACCENTS.has(side):
+		return SIDE_ACCENTS[side] as Color
+	var era_side := side if side != "" else EraContext.default_side()
+	if EraContext.has_era(EraContext.default_era_id()):
+		var configured := EraContext.side_color(EraContext.default_era_id(), era_side, Color(0.82, 0.68, 0.36, 1.0))
+		if configured != Color(0.55, 0.50, 0.38, 1.0):
+			return configured.lightened(0.12)
+	return SIDE_ACCENTS["british_commonwealth"] as Color
 
 
-static func origin_era_label(era_id: String) -> String:
-	return str(ORIGIN_ERA_LABELS.get(era_id, "Unknown Era"))
+static func helmet_variant_for_side(side: String, kit_tier: String = "issue") -> String:
+	var german := side == "german_empire" or side == "german" or side == "germany"
+	var netted := kit_tier == "veteran" or kit_tier == "signature"
+	if german:
+		return "stahlhelm_netted" if netted else "stahlhelm"
+	return "brodie_netted" if netted else "brodie"
+
+
+static func pattern_gear_marker(pattern_id: String) -> String:
+	return str(PATTERN_GEAR_MARKERS.get(pattern_id, "ammo_bandolier"))
 
 
 static func origin_label(origin_id: String) -> String:
 	var entry: Variant = ORIGINS.get(origin_id, {})
 	if typeof(entry) != TYPE_DICTIONARY:
-		return "Unknown Origin"
-	return str((entry as Dictionary).get("label", "Unknown Origin"))
+		return origin_id.replace("_", " ").capitalize()
+	return str((entry as Dictionary).get("label", origin_id))
 
 
-static func origin_side(origin_id: String) -> String:
-	if origin_id in [
-		"silesian_foundryman", "bavarian_forester", "prussian_landowner",
-		"hanover_railman", "saxon_mechanic", "ruhr_miner",
-	]:
-		return "german_empire"
-	return "british_commonwealth"
+static func origin_background(origin_id: String) -> String:
+	var entry: Variant = ORIGINS.get(origin_id, {})
+	if typeof(entry) != TYPE_DICTIONARY:
+		return ""
+	return str((entry as Dictionary).get("background", ""))
 
 
-static func origin_helmet(origin_id: String) -> String:
-	return "stahlhelm" if origin_side(origin_id) == "german_empire" else "brodie"
+static func origin_era_label(era_id: String) -> String:
+	if EraContext.has_era(era_id):
+		return EraContext.copy(era_id, "era_label", era_id)
+	return era_id
 
 
 static func helmet_label(helmet_variant: String) -> String:
@@ -358,23 +234,34 @@ static func gear_label(gear_variant: String) -> String:
 	return str(GEAR_LABELS.get(gear_variant, gear_variant.capitalize()))
 
 
-static func appearance_summary(merc: MercenaryData) -> String:
-	return "%s uniform, %s, %s, %s skin" % [
-		merc.uniform_palette.capitalize(),
-		helmet_label(merc.helmet_variant),
-		gear_label(merc.gear_variant),
-		merc.skin_tone.capitalize(),
+static func look_summary(look: MercenaryData.Look) -> String:
+	if look == null:
+		return ""
+	return "%s, %s build, %s, %s skin" % [
+		str(look.age).capitalize(), str(look.build), str(look.facial_hair).replace("_", " "), str(look.skin_tone),
 	]
 
 
-static func recruit_reveal(merc: MercenaryData) -> String:
-	return "NEW RECRUIT: %s\n%s | %s | %s rarity\nEra: %s | Origin: %s - %s\nLook: %s" % [
-		merc.display_name(),
-		role_title(merc.class_type),
-		merc.class_type.capitalize(),
-		merc.rarity.capitalize(),
-		origin_era_label(merc.origin_era),
-		origin_label(merc.origin),
-		merc.background,
-		appearance_summary(merc),
-	]
+static func appearance_summary(merc: MercenaryData, side: String = "") -> String:
+	if merc == null:
+		return ""
+	var resolved_side := side if side != "" else EraContext.default_side()
+	var palette := side_palette(resolved_side)
+	var helmet := helmet_variant_for_side(resolved_side, str(merc.kit.tier) if merc.kit != null else "issue")
+	return "%s uniform, %s, %s" % [palette.capitalize(), helmet_label(helmet), look_summary(merc.look)]
+
+
+static func side_visual_identity(side: String, era: String = "") -> Dictionary:
+	var resolved_era := era if era != "" else EraContext.default_era_id()
+	var content := ContentService.new()
+	var identity := content.load_identity(resolved_era)
+	var visuals: Variant = identity.get("visual_identity", {})
+	if typeof(visuals) == TYPE_DICTIONARY and (visuals as Dictionary).has(side):
+		return ((visuals as Dictionary)[side] as Dictionary).duplicate(true)
+	return {
+		"uniform": side_palette(side) + " service dress",
+		"headgear": helmet_label(helmet_variant_for_side(side)),
+		"palette": side_palette(side),
+		"insignia": "",
+		"tier_trim": {},
+	}

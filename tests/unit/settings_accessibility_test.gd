@@ -10,40 +10,26 @@ const SAVE_PATH := "user://test_audio_settings_save.json"
 const JOURNAL_PATH := "user://test_audio_settings_journal.json"
 const FRAME := 1.0 / 60.0
 
-var _saved_roster: Array[MercenaryData] = []
 var _saved_selected := ""
 var _saved_profile: Dictionary = {}
 var _saved_save_service = null
 var _saved_last_result := ""
 var _saved_active_contract: ContractData = null
-var _saved_player_xp := 0
-var _saved_player_level := 1
 var _saved_reward_summary: Dictionary = {}
 var _saved_reward_claimed := false
 
 
 func before_each() -> void:
-	_saved_roster = GameState.roster.duplicate()
 	_saved_selected = GameState.selected_merc_uuid
 	_saved_profile = GameState.profile.duplicate(true)
 	_saved_save_service = GameState.save_service
 	_saved_last_result = GameState.last_result
 	_saved_active_contract = GameState.active_contract
-	_saved_player_xp = GameState.player_xp
-	_saved_player_level = GameState.player_level
 	_saved_reward_summary = GameState.last_reward_summary.duplicate(true)
 	_saved_reward_claimed = GameState.mission_reward_claimed
 	_cleanup_files()
 	GameState.save_service = SaveServiceScript.new(SAVE_PATH, JOURNAL_PATH)
-	GameState.profile = GameState.save_service.default_profile()
-	GameState.player_xp = 0
-	GameState.player_level = 1
-	GameState.last_reward_summary = {}
-	GameState.mission_reward_claimed = false
-	GameState.roster.clear()
-	var merc := RosterRules.recruit_merc(901, 2, "vanguard")
-	GameState.roster.append(merc)
-	GameState.selected_merc_uuid = merc.merc_uuid
+	GameState.new_profile(false)
 	GameState.last_result = ""
 	GameState.active_contract = null
 	AudioManager.apply_settings(AudioRules.default_settings())
@@ -63,18 +49,15 @@ func after_each() -> void:
 	AudioManager.set_music_state("silent", true)
 	AudioManager.update_ambient({}, true)
 	AudioManager.reset_play_stats()
-	GameState.roster.clear()
-	for merc in _saved_roster:
-		GameState.roster.append(merc)
 	GameState.selected_merc_uuid = _saved_selected
 	GameState.profile = _saved_profile
 	GameState.save_service = _saved_save_service
 	GameState.last_result = _saved_last_result
 	GameState.active_contract = _saved_active_contract
-	GameState.player_xp = _saved_player_xp
-	GameState.player_level = _saved_player_level
 	GameState.last_reward_summary = _saved_reward_summary
 	GameState.mission_reward_claimed = _saved_reward_claimed
+	if GameState.has_method("_hydrate_from_profile"):
+		GameState.call("_hydrate_from_profile")
 	_cleanup_files()
 
 
@@ -221,12 +204,12 @@ func test_settings_save_persists_and_applies_audio_video_accessibility_preferenc
 	assert_true(AudioServer.is_bus_mute(AudioManager.bus_index("Master")), "preview mute should mute the master bus")
 	# Not persisted yet.
 	assert_true(not GameState.save_service.load_profile().is_empty(), "profile should remain loadable")
-	assert_in_delta(float((GameState.save_service.load_profile()["settings"] as Dictionary).get("master_volume", 0.0)), 80.0, 0.0001)
+	assert_in_delta(float(((GameState.save_service.load_profile()["company"] as Dictionary)["settings"] as Dictionary).get("master_volume", 0.0)), 80.0, 0.0001)
 
 	settings.call("_save")
 	assert_eq(status.text, "Settings saved.")
 	var loaded: Dictionary = GameState.save_service.load_profile()
-	var saved_settings: Dictionary = loaded.get("settings", {})
+	var saved_settings: Dictionary = (loaded.get("company", {}) as Dictionary).get("settings", {})
 	assert_in_delta(float(saved_settings.get("master_volume", 0.0)), 35.0, 0.0001)
 	assert_in_delta(float(saved_settings.get("music_volume", 0.0)), 40.0, 0.0001)
 	assert_in_delta(float(saved_settings.get("sfx_volume", 0.0)), 60.0, 0.0001)
@@ -270,7 +253,7 @@ func test_key_rebinding_capture_cancel_save_and_reset():
 	settings.call("_save")
 	assert_eq(_input_keycodes("interact"), [KEY_F], "saved rebind should update the InputMap action")
 	var loaded: Dictionary = GameState.save_service.load_profile()
-	var binds: Dictionary = (loaded["settings"] as Dictionary).get("keybinds", {})
+	var binds: Dictionary = ((loaded["company"] as Dictionary)["settings"] as Dictionary).get("keybinds", {})
 	assert_eq(int((binds["interact"] as Array)[0]), KEY_F)
 
 	settings.call("_begin_rebind", "jump")
@@ -297,7 +280,7 @@ func test_key_rebinding_capture_cancel_save_and_reset():
 
 
 func test_game_state_update_settings_normalizes_applies_and_persists():
-	var defaults: Dictionary = SaveServiceScript.new(SAVE_PATH, JOURNAL_PATH).default_profile().get("settings", {})
+	var defaults: Dictionary = (SaveServiceScript.new(SAVE_PATH, JOURNAL_PATH).default_profile().get("company", {}) as Dictionary).get("settings", {})
 	for key in ["master_volume", "music_volume", "sfx_volume", "ambient_volume", "ui_volume", "muted", "mouse_sensitivity", "invert_y", "fov", "fullscreen", "vsync", "high_contrast", "reduced_motion", "subtitles", "keybinds"]:
 		assert_true(defaults.has(key), "default profile settings missing %s" % key)
 
@@ -330,7 +313,7 @@ func test_game_state_update_settings_normalizes_applies_and_persists():
 	assert_true(bool(manager_settings["muted"]))
 	assert_true(AudioServer.is_bus_mute(AudioManager.bus_index("Master")))
 	var persisted: Dictionary = GameState.save_service.load_profile()
-	var saved_settings: Dictionary = persisted["settings"]
+	var saved_settings: Dictionary = (persisted["company"] as Dictionary)["settings"]
 	assert_in_delta(float(saved_settings["master_volume"]), 100.0, 0.0001)
 	assert_true(bool(saved_settings["muted"]))
 	assert_in_delta(float(saved_settings["sfx_volume"]), 55.0, 0.0001)
@@ -338,7 +321,7 @@ func test_game_state_update_settings_normalizes_applies_and_persists():
 	# Persist=false updates/apply without writing the save file again.
 	GameState.update_settings({"master_volume": 12.0}, false)
 	assert_in_delta(float(AudioManager.current_settings()["master_volume"]), 12.0, 0.0001)
-	assert_in_delta(float((GameState.save_service.load_profile()["settings"] as Dictionary)["master_volume"]), 100.0, 0.0001)
+	assert_in_delta(float(((GameState.save_service.load_profile()["company"] as Dictionary)["settings"] as Dictionary)["master_volume"]), 100.0, 0.0001)
 
 
 func test_high_contrast_theme_and_reduced_motion_mission_hooks():

@@ -354,8 +354,8 @@ func test_scatter_is_deterministic_and_avoids_roads_and_objectives():
 
 func test_objective_and_extraction_markers_are_muted():
 	var mission: Variant = _new_mission()
-	GameState.ensure_roster()
-	GameState.start_mission(ContractData.new("realism_test_contract", "wwii", false, 1.0))
+	GameState.ensure_starter_roster()
+	GameState.start_mission(ContractData.new("realism_test_contract", "wwii", false))
 	mission._build_objectives()
 	mission._build_extraction()
 	assert_eq(mission._objective_markers.size(), GameState.objectives.size())

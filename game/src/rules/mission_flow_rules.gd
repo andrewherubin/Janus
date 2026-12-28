@@ -2,8 +2,8 @@ class_name MissionFlowRules
 extends RefCounted
 
 ## Era-agnostic mission flow rules: contract/mission/era runtime options,
-## deterministic seed, normalized mission result mapping and apply-to-GameState
-## progression/permadeath/journal output. Era/profile data comes from
+## deterministic seed, normalized mission result mapping and person-first
+## settlement applied to the v4 Company state. Era/profile data comes from
 ## EraRegistry/EraContext (game/data/era_profiles.json); no era id branches.
 
 const MISSION_RESULT_SCHEMA := "janus-mission-result-v1"
@@ -95,7 +95,8 @@ static func fallback_contract() -> ContractData:
 			var ids: Array[String] = profile.mission_ids()
 			mission_id = ids[0] if not ids.is_empty() else ""
 	var contract_id := mission_id if mission_id != "" else "%s_fallback" % era
-	return ContractData.new(contract_id, era, false, 1.0, mission_id, side)
+	var contract := ContractData.new(contract_id, era, false, mission_id, side)
+	return ContractRules.enrich_contract(contract, {}) if contract != null else contract
 
 
 static func seed_for(era: String, mission_id: String, player_side: String, contract_id: String) -> int:
@@ -106,12 +107,21 @@ static func seed_for(era: String, mission_id: String, player_side: String, contr
 	return maxi(1, value)
 
 
-static func runtime_options_for_contract(contract: ContractData, mission_def: Dictionary = {}) -> Dictionary:
+static func runtime_options_for_contract(
+	contract: ContractData, mission_def: Dictionary = {}, deploy_snapshot: Dictionary = {}
+) -> Dictionary:
 	var mission := _resolved_mission(contract, mission_def)
 	var config := resolve_contract_config(contract, mission)
 	var descriptor: Dictionary = config.get("contract_descriptor", {}) as Dictionary
 	var era := str(config.get("era_id", ""))
 	var side := str(config.get("player_side", ""))
+	var detailed_mission := ContractRules._sector_mission_def(
+		str(contract.mission_id) if contract != null else "", era
+	)
+	var terms := ContractRules.contract_terms(
+		contract, mission, detailed_mission, RecruitmentRules.rules_catalog()
+	) if contract != null else {}
+	var snapshot: Dictionary = deploy_snapshot.duplicate(true) if not deploy_snapshot.is_empty() else {}
 	var options: Dictionary = {
 		"contract_id": str(config.get("contract_id", "")),
 		"era": era,
@@ -125,6 +135,7 @@ static func runtime_options_for_contract(contract: ContractData, mission_def: Di
 		"flow_mode": true,
 		"briefing": true,
 		"contract_descriptor": descriptor.duplicate(true),
+		"contract_terms": terms,
 		"mission_def": mission.duplicate(true),
 		"player_side_label": EraContext.side_label(era, side),
 		"player_side_short": EraContext.side_short_label(era, side),
@@ -134,6 +145,24 @@ static func runtime_options_for_contract(contract: ContractData, mission_def: Di
 		"site_id": str(descriptor.get("site_id", "")),
 		"audio_bed": str(descriptor.get("audio_bed", "")),
 		"loading_plan": LoadingRules.loading_plan_for_contract(contract, mission, false),
+		"deploy_snapshot": snapshot,
+		"deployed_merc": snapshot,
+		"deployed_merc_uuid": str(snapshot.get("merc_uuid", "")),
+		"pattern_id": str(snapshot.get("pattern_id", "")),
+		"resolved_pattern_id": str(snapshot.get("resolved_pattern_id", "")),
+		"pattern_label": str(snapshot.get("pattern_label", "")),
+		"kit_tier": str(snapshot.get("kit_tier", "")),
+		"tier_label": str(snapshot.get("tier_label", "")),
+		"kit_items": (snapshot.get("kit_items", []) as Array).duplicate(),
+		"kit_labels": (snapshot.get("kit_labels", []) as Array).duplicate(),
+		"kit_mods": (snapshot.get("kit_mods", []) as Array).duplicate(),
+		"traits": (snapshot.get("traits", []) as Array).duplicate(),
+		"wounded": bool(snapshot.get("wounded", false)),
+		"max_health": int(snapshot.get("max_health", 100)),
+		"capabilities": (snapshot.get("effective_capabilities", {}) as Dictionary).duplicate(true),
+		"soft_labels": (snapshot.get("soft_labels", []) as Array).duplicate(),
+		"revive_capable": bool(snapshot.get("revive_capable", false)),
+		"revive_channel_seconds": float(snapshot.get("revive_channel_seconds", 4.0)),
 	}
 	return options
 
@@ -176,6 +205,12 @@ static func normalize_result(
 		"kills": int(result.get("kills", 0)),
 		"extras": extras,
 	}
+	var events: Array = []
+	for event_key in ["events", "deeds_events", "outcome_events"]:
+		if result.has(event_key) and typeof(result[event_key]) == TYPE_ARRAY:
+			for item in (result[event_key] as Array):
+				if not events.has(str(item)):
+					events.append(str(item))
 	var normalized := {
 		"schema": MISSION_RESULT_SCHEMA,
 		"victory": victory,
@@ -194,31 +229,16 @@ static func normalize_result(
 			"setting": str(mission.get("setting", "")),
 			"weather": str(mission.get("weather", "")),
 		},
+		"events": events,
+		"optional_complete": bool(result.get("optional_complete", result.get("optional_done", false))),
+		"downed": bool(result.get("downed", result.get("player_downed", false))),
+		"no_lane_breach": bool(result.get("no_lane_breach", result.get("no_breach", false))),
+		"all_waves_repelled": bool(result.get("all_waves_repelled", false)),
+		"citations": result.get("citations", []) if typeof(result.get("citations", [])) == TYPE_ARRAY else [],
+		"credits": result.get("credits", {}) if typeof(result.get("credits", {})) == TYPE_DICTIONARY else {},
+		"section_work": result.get("section_work", {}) if typeof(result.get("section_work", {})) == TYPE_DICTIONARY else {},
 	}
 	return normalized
-
-
-static func bonus_xp_percent(result: Dictionary, mission_def: Dictionary = {}) -> float:
-	if not is_victory_result(result):
-		return 0.0
-	var raw: Variant = mission_def.get("victory_bonus_xp_percent", null)
-	if raw == null:
-		raw = mission_def.get("defense_bonus_percent", null)
-	var rewards: Variant = mission_def.get("rewards", {})
-	if raw == null and typeof(rewards) == TYPE_DICTIONARY:
-		raw = (rewards as Dictionary).get("victory_bonus_xp_percent", null)
-	if raw == null and typeof(rewards) == TYPE_DICTIONARY:
-		raw = (rewards as Dictionary).get("defense_bonus_percent", null)
-	if typeof(raw) != TYPE_INT and typeof(raw) != TYPE_FLOAT:
-		return 0.0
-	var bonus := clampf(float(raw), 0.0, 1.0)
-	if bonus <= 0.0:
-		return 0.0
-	var spawned := maxi(0, int(result.get("waves_spawned", 0)))
-	var repelled := maxi(0, int(result.get("waves_repelled", 0)))
-	if spawned > 0 and repelled < spawned:
-		return 0.0
-	return bonus
 
 
 static func _objective_output(state: Object) -> Array:
@@ -239,35 +259,9 @@ static func _objective_output(state: Object) -> Array:
 	return out
 
 
-static func _merc_ids(roster: Array, state_filter: String = "") -> Array:
-	var out: Array = []
-	for merc_v in roster:
-		if merc_v == null:
-			continue
-		if state_filter != "" and str(merc_v.get("state")) != state_filter:
-			continue
-		var uuid := str(merc_v.get("merc_uuid"))
-		if uuid != "" and not out.has(uuid):
-			out.append(uuid)
-	return out
-
-
-static func _rewards_output(state: Object, contract: ContractData) -> Dictionary:
+static func _summary_dict(state: Object) -> Dictionary:
 	var summary_v: Variant = state.get("last_reward_summary")
-	var summary: Dictionary = summary_v if typeof(summary_v) == TYPE_DICTIONARY else {}
-	var rewarded := bool(summary.get("rewarded", false))
-	var multiplier := float(summary.get("reward_multiplier", contract.reward_multiplier if contract != null else 1.0))
-	var xp_per_survivor := int(summary.get("merc_base_xp", 0))
-	var total_xp := int(summary.get("total_merc_xp", 0)) + int(summary.get("total_player_xp", 0))
-	if total_xp == 0 and int(summary.get("total_player_xp", 0)) > 0:
-		total_xp = int(summary.get("total_player_xp", 0))
-	return {
-		"applied": true,
-		"success": rewarded,
-		"multiplier": multiplier,
-		"xp_per_survivor": xp_per_survivor,
-		"total_xp": total_xp,
-	}
+	return summary_v as Dictionary if typeof(summary_v) == TYPE_DICTIONARY else {}
 
 
 static func apply_result(state: Object, result: Dictionary, mission_def: Dictionary = {}) -> Dictionary:
@@ -277,21 +271,28 @@ static func apply_result(state: Object, result: Dictionary, mission_def: Diction
 	var contract: ContractData = contract_v as ContractData if contract_v is ContractData else null
 	var mission := _resolved_mission(contract, mission_def)
 	var normalized := normalize_result(result, contract, mission)
-	var roster_before: Array = (state.get("roster") as Array).duplicate()
-	var dead_before: Array = _merc_ids(roster_before, "dead")
-	var alive_before: Array = []
-	for merc_v in roster_before:
-		if merc_v != null and str(merc_v.get("state")) != "dead":
-			var uuid := str(merc_v.get("merc_uuid"))
-			if uuid != "" and not alive_before.has(uuid):
-				alive_before.append(uuid)
+	var deployed_uuid := str(state.get("deployed_merc_uuid"))
+	if deployed_uuid == "":
+		if state.has_method("get_active_merc"):
+			var active_v: Variant = state.call("get_active_merc")
+			if active_v != null:
+				deployed_uuid = str(active_v.get("merc_uuid"))
 	var completed: Array[String] = []
-	var bonus := 0.0
-	var permadeath := false
-	var dead_uuid := ""
 	var final_result := ""
 	var success := bool(normalized["victory"])
-	if success:
+	var settle_opts := {
+		"optional_complete": bool(normalized["optional_complete"]),
+		"downed": bool(normalized["downed"]),
+		"events": normalized["events"],
+		"citations": normalized["citations"],
+		"credits": normalized["credits"],
+		"no_lane_breach": bool(normalized["no_lane_breach"]),
+		"all_waves_repelled": bool(normalized["all_waves_repelled"]),
+	}
+	if bool(state.get("mission_reward_claimed")):
+		final_result = str(state.get("last_result"))
+		success = final_result == "completed"
+	elif success:
 		var objectives_v: Variant = state.get("objectives")
 		if typeof(objectives_v) == TYPE_ARRAY:
 			for obj_v in (objectives_v as Array):
@@ -302,37 +303,76 @@ static func apply_result(state: Object, result: Dictionary, mission_def: Diction
 					continue
 				if bool(state.call("complete_objective", obj_id)):
 					completed.append(obj_id)
-		bonus = bonus_xp_percent(result, mission)
-		final_result = str(state.call("extract_all", bonus, str(normalized["reason"])))
+		final_result = str(state.call("extract_all", 0.0, str(normalized["reason"]), settle_opts))
 	else:
-		permadeath = true
-		if state.has_method("get_active_merc"):
-			var merc_v: Variant = state.call("get_active_merc")
-			if merc_v != null:
-				if merc_v is Object:
-					var merc: Object = merc_v as Object
-					merc.set("state", "dead")
-					merc.set("health", 0)
-					merc.set("bleed_timer", 0.0)
-					dead_uuid = str(merc.get("merc_uuid"))
-		bonus = 0.0
-		final_result = str(state.call("fail_mission", str(normalized["reason"])))
+		final_result = str(state.call("fail_mission", str(normalized["reason"]), settle_opts))
 	var saved := true
 	if state.has_method("save"):
 		saved = bool(state.call("save"))
 	var cause := str(state.get("last_result_cause"))
-	var dead_ids: Array = dead_before.duplicate()
-	if dead_uuid != "" and not dead_ids.has(dead_uuid):
-		dead_ids.append(dead_uuid)
-	var extracted_ids: Array = []
-	if success:
-		for uuid in alive_before:
-			if not dead_ids.has(uuid):
-				extracted_ids.append(uuid)
+	var summary := _summary_dict(state)
+	var killed := str(summary.get("status", "")) == "killed"
+	var extracted := str(summary.get("status", "")) == "extracted"
+	var dead_ids: Array = [deployed_uuid] if killed and deployed_uuid != "" else []
+	var extracted_ids: Array = [deployed_uuid] if extracted and deployed_uuid != "" else []
 	var final_stats: Dictionary = (normalized["stats"] as Dictionary).duplicate(true)
 	var stats_extras: Dictionary = (final_stats.get("extras", {}) as Dictionary).duplicate(true)
-	final_stats["objectives_completed"] = completed.size()
+	final_stats["objectives_completed"] = completed.size() if success else int(final_stats.get("objectives_completed", 0))
 	final_stats["extras"] = stats_extras
+	var payout_success := extracted and bool(summary.get("objectives_completed", false))
+	var rewards := {
+		"applied": true,
+		"success": payout_success,
+		"fee": int(summary.get("fee", 0)),
+		"optional_bonus": int(summary.get("optional_bonus", 0)),
+		"payout": int(summary.get("payout", 0)),
+		"gratuity": int(summary.get("gratuity", 0)),
+		"ledger_delta": int(summary.get("ledger_delta", 0)),
+		"ledger_before": int(summary.get("ledger_before", 0)),
+		"ledger_after": int(summary.get("ledger_after", 0)),
+		"hard": contract.is_hard if contract != null else false,
+		"risk": "hard" if (contract != null and contract.is_hard) else "standard",
+	}
+	var checklist: Dictionary = summary.get("legend_checklist", {}) if typeof(summary.get("legend_checklist", {})) == TYPE_DICTIONARY else {}
+	var deed_ids: Array = (summary.get("deeds_earned", []) as Array).duplicate() if typeof(summary.get("deeds_earned", [])) == TYPE_ARRAY else []
+	var deed_labels: Array = (summary.get("deed_labels", []) as Array).duplicate() if typeof(summary.get("deed_labels", [])) == TYPE_ARRAY else []
+	var scars_added: Array = (summary.get("scars_added", []) as Array).duplicate() if typeof(summary.get("scars_added", [])) == TYPE_ARRAY else []
+	var mods_lost: Array = (summary.get("mods_lost", []) as Array).duplicate() if typeof(summary.get("mods_lost", [])) == TYPE_ARRAY else []
+	var field_offer: Array = (summary.get("field_mod_offer", []) as Array).duplicate() if typeof(summary.get("field_mod_offer", [])) == TYPE_ARRAY else []
+	var merc_outcome := str(summary.get("status", "not_extracted"))
+	var deployed_merc := {
+		"uuid": str(summary.get("merc_uuid", deployed_uuid)),
+		"name": str(summary.get("merc_name", "")),
+		"outcome": merc_outcome,
+		"status": merc_outcome,
+		"wounded": bool(summary.get("wounded_after", false)),
+		"wounded_after": bool(summary.get("wounded_after", false)),
+		"scars_added": scars_added,
+		"kit_lost": bool(summary.get("kit_lost", killed)),
+		"kit_returned": (not bool(summary.get("kit_lost", killed))) and extracted,
+		"mods_lost": mods_lost,
+		"deeds_earned": deed_ids,
+		"deed_labels": deed_labels,
+		"ledger_delta": int(summary.get("ledger_delta", 0)),
+		"fee": int(summary.get("fee", 0)),
+		"optional_bonus": int(summary.get("optional_bonus", 0)),
+		"payout": int(summary.get("payout", 0)),
+		"gratuity": int(summary.get("gratuity", 0)),
+		"field_mod_offer": field_offer,
+		"field_mod_applied": str(summary.get("field_mod_applied", "")),
+		"legend_tier_after": str(summary.get("legend_tier_after", "NONE")),
+		"became_legend_elect": bool(summary.get("became_legend_elect", false)),
+		"legend_elect_at_death": bool(summary.get("legend_elect_at_death", false)),
+		"legend_checklist": checklist.duplicate(true),
+		"legend_eligible": bool(checklist.get("eligible", false)),
+		"contract_label": str(summary.get("contract_label", contract.label if contract != null else "")),
+		"optional_label": str(summary.get("optional_label", contract.optional_label if contract != null else "")),
+	}
+	var section_work := (normalized.get("section_work", {}) as Dictionary).duplicate(true)
+	if not (normalized.get("credits", {}) as Dictionary).is_empty():
+		section_work["credits"] = (normalized.get("credits", {}) as Dictionary).duplicate(true)
+	if not (normalized.get("citations", []) as Array).is_empty():
+		section_work["citations"] = (normalized.get("citations", []) as Array).duplicate()
 	var plan: Dictionary = {
 		"schema": MISSION_RESULT_SCHEMA,
 		"victory": success,
@@ -348,6 +388,7 @@ static func apply_result(state: Object, result: Dictionary, mission_def: Diction
 		"contract_id": str(normalized["contract_id"]),
 		"runtime_kind": str(normalized["runtime_kind"]),
 		"player_side": str(normalized["player_side"]),
+		"side": str(normalized["player_side"]),
 		"objectives": _objective_output(state),
 		"completed_objectives": completed,
 		"casualties": {
@@ -355,12 +396,40 @@ static func apply_result(state: Object, result: Dictionary, mission_def: Diction
 			"extracted": extracted_ids,
 			"missing": [],
 		},
-		"rewards": _rewards_output(state, contract),
+		"rewards": rewards,
 		"stats": final_stats,
 		"mission_meta": (normalized["mission_meta"] as Dictionary).duplicate(true),
-		"bonus_xp_percent": bonus,
-		"permadeath": permadeath,
-		"dead_merc_uuid": dead_uuid,
+		"permadeath": killed,
+		"dead_merc_uuid": deployed_uuid if killed else "",
+		"deployed_merc_uuid": deployed_uuid,
+		"deployed_merc": deployed_merc,
+		"deploy_outcome": merc_outcome,
+		"wounded": bool(summary.get("wounded_after", false)),
+		"scars_added": scars_added,
+		"kit_lost": bool(summary.get("kit_lost", killed)),
+		"kit_returned": (not bool(summary.get("kit_lost", killed))) and extracted,
+		"deeds": deed_ids,
+		"deeds_earned": deed_ids,
+		"deed_labels": deed_labels,
+		"ledger_delta": int(summary.get("ledger_delta", 0)),
+		"ledger_before": int(summary.get("ledger_before", 0)),
+		"ledger_after": int(summary.get("ledger_after", 0)),
+		"fee": int(summary.get("fee", 0)),
+		"optional_bonus": int(summary.get("optional_bonus", 0)),
+		"payout": int(summary.get("payout", 0)),
+		"gratuity": int(summary.get("gratuity", 0)),
+		"legend_tier_after": str(summary.get("legend_tier_after", "NONE")),
+		"became_legend_elect": bool(summary.get("became_legend_elect", false)),
+		"legend_elect_at_death": bool(summary.get("legend_elect_at_death", false)),
+		"legend_checklist": checklist.duplicate(true),
+		"legend_eligible": bool(checklist.get("eligible", false)),
+		"field_mod_offer": field_offer,
+		"field_mod_applied": str(summary.get("field_mod_applied", "")),
+		"section_work": section_work,
+		"citations": (normalized.get("citations", []) as Array).duplicate(),
+		"credits": (normalized.get("credits", {}) as Dictionary).duplicate(true),
 		"saved": saved,
 	}
+	if state != null:
+		state.set("last_mission_plan", plan.duplicate(true))
 	return plan

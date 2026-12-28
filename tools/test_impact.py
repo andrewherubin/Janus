@@ -37,8 +37,8 @@ CORE_GD_TESTS = (
     "tests/unit/combat_overhaul_test.gd",
     "tests/unit/enemy_squad_ai_test.gd",
     "tests/unit/mission_rules_test.gd",
-    "tests/unit/progression_rules_test.gd",
-    "tests/unit/roster_rules_test.gd",
+    "tests/unit/company_v4_rules_test.gd",
+    "tests/unit/company_v4_rules_test.gd",
     "tests/unit/session_net_test.gd",
     "tests/unit/ww1_python_parity_test.gd",
 )
@@ -48,8 +48,8 @@ UI_SHELL_GD_TESTS = (
     "tests/unit/onboarding_help_test.gd",
     "tests/unit/profile_diagnostics_test.gd",
     "tests/unit/settings_accessibility_test.gd",
-    "tests/unit/ui_polish_test.gd",
-    "tests/unit/ui_screens_revamp_test.gd",
+    "tests/unit/company_ui_v4_test.gd",
+    "tests/unit/company_ui_v4_test.gd",
     "tests/unit/ui_theme_test.gd",
     "tests/unit/ww1_ui_theme_test.gd",
 )
@@ -58,7 +58,7 @@ MISSION_GD_TESTS = (
     "tests/unit/battlefield_test.gd",
     "tests/unit/enemy_squad_ai_test.gd",
     "tests/unit/environment_assets_test.gd",
-    "tests/unit/game_state_mission_test.gd",
+    "tests/unit/game_state_test.gd",
     "tests/unit/map_elevation_test.gd",
     "tests/unit/map_grounding_geometry_density_test.gd",
     "tests/unit/map_liveliness_test.gd",
@@ -79,7 +79,7 @@ PREVIEW_GD_TESTS = (
     "tests/unit/character_asset_library_test.gd",
     "tests/unit/character_materials_test.gd",
     "tests/unit/mercenary_model_preview_test.gd",
-    "tests/unit/mercenary_ui_test.gd",
+    "tests/unit/company_ui_v4_test.gd",
     "tests/unit/mercenary_visuals_test.gd",
     "tests/unit/ww1_ui_theme_test.gd",
 )
@@ -102,13 +102,13 @@ RULES_GD_TEST_MAP: Dict[str, Tuple[str, ...]] = {
     ),
     "contract_data.gd": (
         "tests/unit/contract_mission_binding_test.gd",
-        "tests/unit/game_state_mission_test.gd",
+        "tests/unit/game_state_test.gd",
         "tests/unit/game_state_test.gd",
     ),
     "contract_rules.gd": (
         "tests/unit/contract_mission_binding_test.gd",
         "tests/unit/strategic_map_test.gd",
-        "tests/unit/ui_screens_revamp_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
     ),
     "enemy_ai_rules.gd": ("tests/unit/enemy_combat_test.gd", "tests/unit/enemy_squad_ai_test.gd"),
     "enemy_combat_rules.gd": ("tests/unit/enemy_combat_test.gd", "tests/unit/enemy_squad_ai_test.gd"),
@@ -116,7 +116,7 @@ RULES_GD_TEST_MAP: Dict[str, Tuple[str, ...]] = {
     "era_registry.gd": ("tests/unit/era_profiles_test.gd", "tests/unit/era_theme_tokens_test.gd"),
     "identity_rules.gd": (
         "tests/unit/mercenary_identity_test.gd",
-        "tests/unit/mercenary_ui_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
         "tests/unit/ww1_ui_theme_test.gd",
     ),
     "loading_rules.gd": ("tests/unit/loading_screen_test.gd",),
@@ -124,7 +124,7 @@ RULES_GD_TEST_MAP: Dict[str, Tuple[str, ...]] = {
     "mercenary_data.gd": (
         "tests/unit/game_state_test.gd",
         "tests/unit/mercenary_identity_test.gd",
-        "tests/unit/mercenary_ui_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
     ),
     "mission_input.gd": ("tests/unit/mission_input_test.gd",),
     "mission_layout.gd": (
@@ -148,21 +148,21 @@ RULES_GD_TEST_MAP: Dict[str, Tuple[str, ...]] = {
         "tests/unit/mission_rules_test.gd",
     ),
     "onboarding_rules.gd": ("tests/unit/onboarding_help_test.gd",),
-    "progression_rules.gd": ("tests/unit/progression_rules_test.gd",),
+    "progression_rules.gd": ("tests/unit/company_v4_rules_test.gd",),
     "roster_rules.gd": (
         "tests/unit/mercenary_identity_test.gd",
-        "tests/unit/roster_rules_test.gd",
+        "tests/unit/company_v4_rules_test.gd",
     ),
     "story_copy.gd": (
         "tests/unit/onboarding_help_test.gd",
         "tests/unit/profile_diagnostics_test.gd",
-        "tests/unit/ui_polish_test.gd",
-        "tests/unit/ui_screens_revamp_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
         "tests/unit/ww1_ui_theme_test.gd",
     ),
     "strategic_map_rules.gd": (
         "tests/unit/strategic_map_test.gd",
-        "tests/unit/ui_screens_revamp_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
         "tests/unit/ww1_ui_theme_test.gd",
     ),
     "terrain_height.gd": ("tests/unit/battlefield_test.gd", "tests/unit/map_elevation_test.gd"),
@@ -203,7 +203,7 @@ UI_GD_TEST_MAP: Dict[str, Tuple[str, ...]] = {
         "tests/unit/bootstrap_smoke_test.gd",
         "tests/unit/loading_screen_test.gd",
         "tests/unit/onboarding_help_test.gd",
-        "tests/unit/ui_polish_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
         "tests/unit/updater_launcher_test.gd",
     ),
     "character_actor.gd": (
@@ -221,17 +221,17 @@ UI_GD_TEST_MAP: Dict[str, Tuple[str, ...]] = {
         "tests/unit/character_materials_test.gd",
     ),
     "command_backdrop.gd": (
-        "tests/unit/ui_polish_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
         "tests/unit/ui_theme_test.gd",
         "tests/unit/ww1_ui_theme_test.gd",
     ),
     "command_emblem.gd": (
-        "tests/unit/ui_polish_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
         "tests/unit/ui_theme_test.gd",
         "tests/unit/ww1_ui_theme_test.gd",
     ),
     "command_glyph.gd": (
-        "tests/unit/ui_polish_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
         "tests/unit/ui_theme_test.gd",
         "tests/unit/ww1_ui_theme_test.gd",
     ),
@@ -242,34 +242,34 @@ UI_GD_TEST_MAP: Dict[str, Tuple[str, ...]] = {
     ),
     "hub.gd": (
         "tests/unit/loading_screen_test.gd",
-        "tests/unit/mercenary_ui_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
         "tests/unit/onboarding_help_test.gd",
         "tests/unit/profile_diagnostics_test.gd",
         "tests/unit/strategic_map_test.gd",
-        "tests/unit/ui_audio_hooks_test.gd",
-        "tests/unit/ui_polish_test.gd",
-        "tests/unit/ui_screens_revamp_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
         "tests/unit/ww1_ui_theme_test.gd",
     ),
     "loading.gd": (
         "tests/unit/bootstrap_smoke_test.gd",
         "tests/unit/loading_screen_test.gd",
-        "tests/unit/ui_polish_test.gd",
-        "tests/unit/ui_screens_revamp_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
     ),
     "lobby.gd": (
         "tests/unit/loading_screen_test.gd",
         "tests/unit/session_net_test.gd",
-        "tests/unit/ui_audio_hooks_test.gd",
-        "tests/unit/ui_polish_test.gd",
-        "tests/unit/ui_screens_revamp_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
     ),
     "lobby_panel.gd": (
         "tests/unit/loading_screen_test.gd",
         "tests/unit/session_net_test.gd",
-        "tests/unit/ui_audio_hooks_test.gd",
-        "tests/unit/ui_polish_test.gd",
-        "tests/unit/ui_screens_revamp_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
     ),
     "map_liveliness_builder.gd": (
         "tests/unit/map_grounding_geometry_density_test.gd",
@@ -284,8 +284,8 @@ UI_GD_TEST_MAP: Dict[str, Tuple[str, ...]] = {
         "tests/unit/ww1_ui_theme_test.gd",
     ),
     "mercenary_portrait.gd": (
-        "tests/unit/mercenary_ui_test.gd",
-        "tests/unit/ui_screens_revamp_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
         "tests/unit/ww1_ui_theme_test.gd",
     ),
     "mission.gd": MISSION_GD_TESTS,
@@ -293,46 +293,46 @@ UI_GD_TEST_MAP: Dict[str, Tuple[str, ...]] = {
         "tests/unit/mission_graphics_test.gd",
         "tests/unit/mission_hud_test.gd",
         "tests/unit/mission_input_test.gd",
-        "tests/unit/ui_polish_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
     ),
     "onboarding_overlay.gd": (
         "tests/unit/onboarding_help_test.gd",
-        "tests/unit/ui_polish_test.gd",
-        "tests/unit/ui_screens_revamp_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
     ),
     "perf_overlay.gd": ("tests/unit/perf_overlay_test.gd",),
     "platform_bay.gd": (
         "tests/unit/mercenary_model_preview_test.gd",
-        "tests/unit/mercenary_ui_test.gd",
-        "tests/unit/ui_screens_revamp_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
         "tests/unit/ww1_ui_theme_test.gd",
     ),
     "profile.gd": (
         "tests/unit/onboarding_help_test.gd",
         "tests/unit/profile_diagnostics_test.gd",
         "tests/unit/settings_accessibility_test.gd",
-        "tests/unit/ui_polish_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
     ),
     "results.gd": (
-        "tests/unit/game_state_mission_test.gd",
+        "tests/unit/game_state_test.gd",
         "tests/unit/mission_assault_defense_test.gd",
-        "tests/unit/ui_polish_test.gd",
-        "tests/unit/ui_screens_revamp_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
     ),
     "settings.gd": (
         "tests/unit/onboarding_help_test.gd",
         "tests/unit/settings_accessibility_test.gd",
-        "tests/unit/ui_audio_hooks_test.gd",
-        "tests/unit/ui_polish_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
     ),
     "tactical_map.gd": (
         "tests/unit/strategic_map_test.gd",
-        "tests/unit/ui_screens_revamp_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
         "tests/unit/ww1_ui_theme_test.gd",
     ),
     "ui_theme.gd": (
-        "tests/unit/ui_polish_test.gd",
-        "tests/unit/ui_screens_revamp_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
         "tests/unit/ui_theme_test.gd",
         "tests/unit/ww1_ui_theme_test.gd",
     ),
@@ -374,7 +374,7 @@ APP_GD_TEST_MAP: Dict[str, Tuple[str, ...]] = {
     "audio_manager.gd": (
         "tests/unit/audio_manager_test.gd",
         "tests/unit/mission_audio_test.gd",
-        "tests/unit/ui_audio_hooks_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
     ),
     "content_service.gd": (
         "tests/unit/content_service_test.gd",
@@ -382,17 +382,17 @@ APP_GD_TEST_MAP: Dict[str, Tuple[str, ...]] = {
         "tests/unit/era_profiles_test.gd",
         "tests/unit/game_state_test.gd",
         "tests/unit/strategic_map_test.gd",
-        "tests/unit/ui_screens_revamp_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
     ),
     "game_state.gd": (
-        "tests/unit/game_state_mission_test.gd",
+        "tests/unit/game_state_test.gd",
         "tests/unit/game_state_test.gd",
         "tests/unit/loading_screen_test.gd",
         "tests/unit/onboarding_help_test.gd",
         "tests/unit/profile_diagnostics_test.gd",
         "tests/unit/save_service_test.gd",
         "tests/unit/settings_accessibility_test.gd",
-        "tests/unit/ui_screens_revamp_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
     ),
     "net_smoke_driver.gd": ("tests/unit/session_net_test.gd",),
     "save_service.gd": (
@@ -400,7 +400,7 @@ APP_GD_TEST_MAP: Dict[str, Tuple[str, ...]] = {
         "tests/unit/profile_diagnostics_test.gd",
         "tests/unit/save_service_test.gd",
         "tests/unit/settings_accessibility_test.gd",
-        "tests/unit/ui_polish_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
     ),
     "ww1_audio_runtime.gd": (
         "tests/unit/mission_audio_test.gd",
@@ -413,7 +413,7 @@ NET_GD_TEST_MAP: Dict[str, Tuple[str, ...]] = {
     "session_net.gd": (
         "tests/unit/loading_screen_test.gd",
         "tests/unit/session_net_test.gd",
-        "tests/unit/ui_screens_revamp_test.gd",
+        "tests/unit/company_ui_v4_test.gd",
     ),
 }
 
@@ -648,7 +648,7 @@ def _map_assets(path: str, builder: _PlanBuilder) -> bool:
             "tests/unit/audio_manager_test.gd",
             "tests/unit/audio_rules_test.gd",
             "tests/unit/mission_audio_test.gd",
-            "tests/unit/ui_audio_hooks_test.gd",
+            "tests/unit/company_ui_v4_test.gd",
         )
         return True
     if path.startswith("game/assets/characters/"):
@@ -691,7 +691,7 @@ def plan_impact(changed: Sequence[str], repo_root: Optional[Path] = None) -> Imp
                 builder.gd("tests/unit/ww1_python_parity_test.gd")
             elif path.endswith("ballistics.py"):
                 builder.gd("tests/unit/combat_overhaul_test.gd", "tests/unit/combat_rules_test.gd")
-            elif path.endswith("roster.py"):
+            elif path.endswith(("mercenary.py", "company.py", "recruitment.py", "deeds.py")):
                 builder.py(
                     "game/tests/integration/platform_services/test_mercenary_persistence.py",
                     "game/tests/integration/platform_services/test_save_service.py",
@@ -754,7 +754,7 @@ def plan_impact(changed: Sequence[str], repo_root: Optional[Path] = None) -> Imp
                 "tests/unit/contract_mission_binding_test.gd",
                 "tests/unit/strategic_map_test.gd",
                 "tests/unit/mission_rules_test.gd",
-                "tests/unit/game_state_mission_test.gd",
+                "tests/unit/game_state_test.gd",
                 "tests/unit/ww1_python_parity_test.gd",
             )
             builder.note(f"{path}: content data -> Python content/core + GDScript content tests")
@@ -829,7 +829,7 @@ def plan_impact(changed: Sequence[str], repo_root: Optional[Path] = None) -> Imp
             )
             builder.gd(
                 "tests/unit/combat_overhaul_test.gd",
-                "tests/unit/progression_rules_test.gd",
+                "tests/unit/company_v4_rules_test.gd",
                 "tests/unit/ww1_python_parity_test.gd",
             )
             builder.note(f"{path}: parity fixture -> Python + GDScript parity tests")

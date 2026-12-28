@@ -69,10 +69,10 @@ func test_v4_person_validation_and_classes() -> void:
 
 	var person: Variant = MercenaryData.from_v4_dict(valid, traits, identity)
 	assert_eq(typeof(person), TYPE_OBJECT)
-	var person_typed: MercenaryData.Person = person as MercenaryData.Person
+	var person_typed: MercenaryData = person as MercenaryData
 	assert_eq(person_typed.to_dict(), valid)
 	assert_eq(person_typed.max_health(), 100)
-	assert_eq(MercenaryData.Person.new().display_name(), "")
+	assert_eq(MercenaryData.new().display_name(), "Unknown")
 	var invalid_result: Variant = MercenaryData.from_v4_dict({"uuid": "bad"}, traits, identity)
 	assert_true(typeof(invalid_result) == TYPE_DICTIONARY and (invalid_result as Dictionary).has("error"))
 
