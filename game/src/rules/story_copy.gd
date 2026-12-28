@@ -6,9 +6,9 @@ extends RefCounted
 ## era profile where applicable while onboarding teaches the shared v4 systems.
 
 const COMPANY_NAME := "Janus Company"
-const COMPANY_KICKER := "CONTRACTED SPECIALIST SECTION"
+const COMPANY_KICKER := "CONTRACTED SPECIALIST COMPANY"
 
-const BOOT_EYEBROW := "JANUS COMPANY // CONTRACTED SPECIALIST SECTION"
+const BOOT_EYEBROW := "JANUS COMPANY // CONTRACTED SPECIALIST COMPANY"
 const BOOT_SUBTITLE := "Out-of-time specialists. Somme/Ancre trenches, September 1916. Permadeath."
 const BOOT_DESCRIPTION := "Janus Company hires specialists out of their eras for the Ancre sector, September 1916. Cross No Man's Land, seize the trench, or hold it. Fallen mercenaries stay gone."
 const BOOT_TAGS := ["SOMME 1916", "ANCRE FRONT", "PERMADEATH", "LOCAL SAVES"]
@@ -19,7 +19,7 @@ const HUB_FIELD_NOTES := "Pick one mercenary to deploy. Orders show risk, fee an
 const DEPLOY_EYEBROW := "Janus Company // Deploy"
 const DEPLOY_SUBTITLE := "Choose an order and one mercenary. Review the resolved kit before deploying."
 const LOBBY_EYEBROW := "Janus Company // Co-op LAN Session"
-const LOBBY_SUBTITLE := "Host or join a section session, lock in, and deploy together. Match versions."
+const LOBBY_SUBTITLE := "Host or join a company session, lock in, and deploy together. Match versions."
 
 const RESULTS_KICKER := "AFTER-ACTION REPORT // JANUS COMPANY"
 const PROFILE_SUBTITLE := "Local company save, backups, journal and diagnostics. Stays on this PC."
@@ -48,7 +48,7 @@ const ONBOARDING_STEPS: Array = [
 		"kicker": "THE COMPANY",
 		"glyph": "trench",
 		"title": "JANUS COMPANY",
-		"body": "A contracted specialist section pulled out of time to the Ancre trenches, September 1916. Your company and its people persist on this PC.",
+		"body": "A contracted specialist company pulled out of time to the Ancre trenches, September 1916. Your company and its people persist on this PC.",
 		"keys": ["JANUS COMPANY", "SOMME 1916"],
 	},
 	{
@@ -123,7 +123,7 @@ const OUTCOME_CAUSES: Dictionary = {
 	"aborted_pause": "The mission was aborted from the pause menu before extraction.",
 	"aborted": "The mission was aborted before extraction.",
 	"active_merc_killed": "The deployed mercenary was killed before extraction.",
-	"squad_wiped": "The section was wiped out before extraction.",
+	"squad_wiped": "The company was wiped out before extraction.",
 	"failed": "The deployed mercenary failed to reach extraction.",
 	"all_dead": "The deployed mercenary was lost in the field.",
 	"relief_handover": "All objectives were secured and the position was handed over to the relief.",
@@ -273,7 +273,7 @@ static func mercenary_loss_line(lost_names: Array, deaths: int, result: String =
 
 static func results_next_step(result: String, roster_empty: bool) -> String:
 	if roster_empty:
-		return "NEXT STEP: Draft a replacement in SECTION → HIRING."
+		return "NEXT STEP: Draft a replacement in MERCENARIES → HIRING."
 	if result == "completed" or result == "partial":
 		return "NEXT STEP: Return to the Command Post to treat wounds, review the dossier or take another order."
 	return "NEXT STEP: Return to the Command Post, check the roster and draft a replacement if needed."

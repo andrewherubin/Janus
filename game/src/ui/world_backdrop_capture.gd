@@ -89,15 +89,35 @@ static func request_plate(tree: SceneTree, era_key: String, cfg: Dictionary, vie
 	node.name = "WorldBackdropCapture"
 	node.set("_era_key", era_key)
 	node.set("_cfg", cfg.duplicate(true))
-	tree.root.add_child(node)
-	node.call_deferred("_run")
+	attach_capture_node(tree, node)
 	return null
+
+
+static func attach_capture_node(tree: SceneTree, node: Node) -> void:
+	if tree == null or tree.root == null or node == null:
+		return
+	# _ready()/CommandBackdrop may run while a screen parent is still busy
+	# setting up children; deferred add_child is safe from that timing and the
+	# capture node starts its coroutine from _ready() only once inside the tree.
+	tree.root.call_deferred("add_child", node)
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _exit_tree() -> void:
+	if _era_key != "" and _capturing.has(_era_key):
+		_failed[_era_key] = "capture_aborted"
+		_capturing.erase(_era_key)
 
 
 func _finish_fail(reason: String) -> void:
 	if _era_key != "":
 		_failed[_era_key] = reason
 		_capturing.erase(_era_key)
+		if DisplayServer.get_name() != "headless":
+			push_warning("World backdrop capture failed (%s): %s" % [_era_key, reason])
 	if is_inside_tree():
 		queue_free()
 
@@ -120,6 +140,9 @@ func _ground_point(terrain: Variant, raw_pos: Array) -> Vector3:
 
 
 func _run() -> void:
+	if not is_inside_tree() or get_tree() == null:
+		_finish_fail("not_in_tree")
+		return
 	var world_path := str(_cfg.get("world_script", ""))
 	var script_res: Resource = load(world_path)
 	if script_res == null or not (script_res is Script):

@@ -1,6 +1,8 @@
 extends Control
 
 const InkStampScript = preload("res://game/src/ui/ink_stamp.gd")
+const ShowroomScript = preload("res://game/src/ui/mercenary_showroom.gd")
+const STORY_Copy = preload("res://game/src/rules/story_copy.gd")
 
 ## Person-first after-action debrief: deployed mercenary outcome, wounds,
 ## scars, kit returned/lost, ledger delta lines, deeds, citations, Section Work
@@ -23,6 +25,9 @@ var _field_mod_box: VBoxContainer = null
 var _return_hub_btn: Button = null
 var _treat_btn: Button = null
 var _deploy_again_btn: Button = null
+var _results_showroom = null
+var _deployed_side: String = ""
+var _deployed_era: String = ""
 
 
 func _ready() -> void:
@@ -88,6 +93,10 @@ func _build_ui() -> void:
 	var era := str(plan.get("era_id", plan.get("era", GameState.active_era_id())))
 	if not EraContext.has_era(era):
 		era = GameState.active_era_id()
+	_deployed_era = era
+	_deployed_side = str(plan.get("player_side", plan.get("side", EraContext.default_side(era))))
+	if _deployed_side.strip_edges() == "":
+		_deployed_side = EraContext.default_side(era)
 	var deployed: Dictionary = plan.get("deployed_merc", {}) if typeof(plan.get("deployed_merc", {})) == TYPE_DICTIONARY else {}
 	var backdrop_mode := "default"
 	if result in ["failed", "all_dead"]:
@@ -96,18 +105,18 @@ func _build_ui() -> void:
 		backdrop_mode = "results_success"
 	UITheme.add_backdrop(self, backdrop_mode)
 	var margin := UITheme.add_screen_margin(self)
-	margin.add_theme_constant_override("margin_left", 34)
-	margin.add_theme_constant_override("margin_right", 34)
-	margin.add_theme_constant_override("margin_top", 22)
-	margin.add_theme_constant_override("margin_bottom", 18)
+	margin.add_theme_constant_override("margin_left", 28)
+	margin.add_theme_constant_override("margin_right", 28)
+	margin.add_theme_constant_override("margin_top", 16)
+	margin.add_theme_constant_override("margin_bottom", 14)
 	var root := VBoxContainer.new()
 	root.name = "ResultsRoot"
-	root.add_theme_constant_override("separation", 8)
+	root.add_theme_constant_override("separation", 6)
 	root.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	margin.add_child(root)
 
-	# Full-bleed outcome masthead over mission-tinted backdrop.
+	# Compact full-bleed outcome masthead.
 	_outcome_banner = PanelContainer.new()
 	_outcome_banner.name = "OutcomeBanner"
 	var transparent := StyleBoxFlat.new()
@@ -119,25 +128,25 @@ func _build_ui() -> void:
 	_outcome_banner.add_theme_stylebox_override("panel", transparent)
 	root.add_child(_outcome_banner)
 	var banner_row := HBoxContainer.new()
-	banner_row.add_theme_constant_override("separation", 16)
+	banner_row.add_theme_constant_override("separation", 12)
 	_outcome_banner.add_child(banner_row)
-	var emblem := UITheme.make_emblem(72.0, accent, 0.88)
+	var emblem := UITheme.make_emblem(56.0, accent, 0.88)
 	emblem.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	banner_row.add_child(emblem)
 	var banner_left := VBoxContainer.new()
 	banner_left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	banner_left.add_theme_constant_override("separation", 2)
+	banner_left.add_theme_constant_override("separation", 0)
 	banner_row.add_child(banner_left)
 	var top_row := HBoxContainer.new()
 	top_row.add_theme_constant_override("separation", 8)
 	banner_left.add_child(top_row)
-	var kicker := UITheme.make_label(EraContext.copy(era, "results_kicker", StoryCopy.RESULTS_KICKER), 10, Color(0.85, 0.80, 0.64, 0.90), false)
+	var kicker := UITheme.make_label(EraContext.copy(era, "results_kicker", StoryCopy.RESULTS_KICKER), 9, Color(0.85, 0.80, 0.64, 0.92), false)
 	kicker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	banner_left.add_child(kicker)
+	top_row.add_child(kicker)
 	_result_chip = UITheme.make_chip(result.to_upper(), accent)
 	_result_chip.name = "ResultChip"
 	top_row.add_child(_result_chip)
-	var title := UITheme.make_display_label(StoryCopy.outcome_title(result), 44, accent, false)
+	var title := UITheme.make_display_label(StoryCopy.outcome_title(result), 38, accent, false)
 	title.name = "Title"
 	title.add_theme_color_override("font_color", UITheme.accessibility_text_color(accent))
 	title.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.55))
@@ -157,29 +166,28 @@ func _build_ui() -> void:
 	for chip_text_value in [
 		str(plan.get("mission_id", "MISSION")).to_upper(),
 		ContractRules.side_short_label(contract),
-		ContractRules.risk_label(contract),
 		CompanyDisplay.era_summary_line(era),
 	]:
 		var chip := UITheme.make_chip(str(chip_text_value), UITheme.COLOR_BRASS_PALE)
 		meta_row.add_child(chip)
-	root.add_child(UITheme.make_divider(Color(0.74, 0.63, 0.40, 0.34), 1))
+	root.add_child(UITheme.make_divider(Color(0.74, 0.63, 0.40, 0.30), 1))
 
 	var body := HBoxContainer.new()
 	body.name = "ResultsBody"
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 16)
+	body.add_theme_constant_override("separation", 12)
 	root.add_child(body)
 
-	# Left: field debrief sheet (parchment + ink).
-	var left := UITheme.make_field_sheet("paper", 20)
+	# Left: field debrief paper sheet (ledger first, secondary details kept concise).
+	var left := UITheme.make_field_sheet("paper", 16)
 	left.name = "DebriefPanel"
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	left.size_flags_stretch_ratio = 1.04
+	left.size_flags_stretch_ratio = 1.0
 	body.add_child(left)
 	var lv := VBoxContainer.new()
-	lv.add_theme_constant_override("separation", 5)
+	lv.add_theme_constant_override("separation", 4)
 	lv.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	left.add_child(lv)
 	var debrief_head := HBoxContainer.new()
@@ -191,11 +199,11 @@ func _build_ui() -> void:
 	debrief_head.add_child(debrief_title_col)
 	var debrief_kicker := UITheme.make_label("AFTER-ACTION REPORT  ·  PERSONAL", 9, UITheme.COLOR_PAPER_RED, false)
 	debrief_title_col.add_child(debrief_kicker)
-	var debrief_title := UITheme.make_display_label("Field Debrief", 27, UITheme.COLOR_PAPER_INK, false)
+	var debrief_title := UITheme.make_display_label("Field Debrief", 26, UITheme.COLOR_PAPER_INK, false)
 	debrief_title_col.add_child(debrief_title)
 	_status_label = UITheme.make_label("", 12, UITheme.COLOR_PAPER_INK, true)
 	_status_label.name = "ResultSummary"
-	_status_label.add_theme_constant_override("line_spacing", 3)
+	_status_label.add_theme_constant_override("line_spacing", 2)
 	lv.add_child(_status_label)
 	var completed_objectives := 0
 	for obj in GameState.objectives:
@@ -230,33 +238,40 @@ func _build_ui() -> void:
 	lv.add_child(UITheme.make_divider(Color(0.22, 0.18, 0.11, 0.24), 1))
 	var sw_panel := VBoxContainer.new()
 	sw_panel.name = "SectionWorkPanel"
-	sw_panel.add_theme_constant_override("separation", 2)
+	sw_panel.add_theme_constant_override("separation", 1)
 	lv.add_child(sw_panel)
 	var sw_head := UITheme.make_label("SECTION WORK", 10, UITheme.COLOR_PAPER_RED, false)
 	sw_panel.add_child(sw_head)
-	_section_work_label = UITheme.make_label("", 12, UITheme.COLOR_PAPER_INK, true)
+	_section_work_label = UITheme.make_label("", 11, UITheme.COLOR_PAPER_INK, true)
 	_section_work_label.name = "SectionWorkText"
-	_section_work_label.add_theme_constant_override("line_spacing", 2)
+	_section_work_label.add_theme_constant_override("line_spacing", 1)
 	sw_panel.add_child(_section_work_label)
-	_legend_elect_label = UITheme.make_label("", 12, UITheme.COLOR_PAPER_RED, true)
+	_legend_elect_label = UITheme.make_label("", 11, UITheme.COLOR_PAPER_RED, true)
 	_legend_elect_label.name = "LegendElectNotification"
 	lv.add_child(_legend_elect_label)
 	_field_mod_box = VBoxContainer.new()
 	_field_mod_box.name = "FieldModPanel"
-	_field_mod_box.add_theme_constant_override("separation", 4)
+	_field_mod_box.add_theme_constant_override("separation", 3)
 	lv.add_child(_field_mod_box)
 
-	# Right: deployed mercenary dossier sheet (typographic, no thumbnails).
-	var right := UITheme.make_field_sheet("paper", 20)
-	right.name = "DeployedPanel"
+	# Right: deployed mercenary visual composition: 3D hero + compact paper record.
+	var right := HBoxContainer.new()
+	right.name = "DeployedShowcase"
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	right.size_flags_stretch_ratio = 0.82
+	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right.size_flags_stretch_ratio = 1.12
+	right.add_theme_constant_override("separation", 2)
 	body.add_child(right)
+	var deployed_panel := UITheme.make_field_sheet("paper", 16)
+	deployed_panel.name = "DeployedPanel"
+	deployed_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	deployed_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	deployed_panel.size_flags_stretch_ratio = 0.92
+	right.add_child(deployed_panel)
 	var rv := VBoxContainer.new()
 	rv.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	rv.add_theme_constant_override("separation", 5)
-	right.add_child(rv)
+	rv.add_theme_constant_override("separation", 4)
+	deployed_panel.add_child(rv)
 	var deployed_kicker := UITheme.make_label("PERSON RECORD  ·  DEPLOYED MERCENARY", 9, UITheme.COLOR_PAPER_RED, false)
 	rv.add_child(deployed_kicker)
 	var card := VBoxContainer.new()
@@ -264,7 +279,7 @@ func _build_ui() -> void:
 	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	card.add_theme_constant_override("separation", 4)
 	rv.add_child(card)
-	_deployed_name_label = UITheme.make_display_label("", 34, UITheme.COLOR_PAPER_INK, true)
+	_deployed_name_label = UITheme.make_display_label("", 30, UITheme.COLOR_PAPER_INK, true)
 	_deployed_name_label.name = "DeployedName"
 	card.add_child(_deployed_name_label)
 	var stamp_row := HBoxContainer.new()
@@ -274,7 +289,7 @@ func _build_ui() -> void:
 	_deployed_stamp.name = "DeployedStamp"
 	stamp_row.add_child(_deployed_stamp)
 	card.add_child(UITheme.make_divider(Color(0.22, 0.18, 0.11, 0.30), 1))
-	_deployed_status_label = UITheme.make_label("", 14, UITheme.COLOR_PAPER_INK, true)
+	_deployed_status_label = UITheme.make_label("", 13, UITheme.COLOR_PAPER_INK, true)
 	_deployed_status_label.name = "DeployedStatus"
 	card.add_child(_deployed_status_label)
 	_deployed_wounds_label = UITheme.make_label("", 12, UITheme.COLOR_PAPER_INK, true)
@@ -285,39 +300,51 @@ func _build_ui() -> void:
 	_deployed_kit_label.name = "DeployedKit"
 	_deployed_kit_label.add_theme_constant_override("line_spacing", 2)
 	card.add_child(_deployed_kit_label)
-	_deployed_deeds_label = UITheme.make_label("", 12, UITheme.COLOR_PAPER_RED, true)
+	_deployed_deeds_label = UITheme.make_label("", 11, UITheme.COLOR_PAPER_RED, true)
 	_deployed_deeds_label.name = "DeployedDeeds"
 	card.add_child(_deployed_deeds_label)
+	_results_showroom = ShowroomScript.new()
+	_results_showroom.name = "ResultsMercShowroom"
+	_results_showroom.set_framing("full")
+	_results_showroom.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_results_showroom.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_results_showroom.custom_minimum_size = Vector2(280.0, 380.0)
+	_results_showroom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	right.add_child(_results_showroom)
 
 	_fill_content(plan, deployed, result, era)
+	var person := _deployed_person(plan, deployed)
+	if not person.is_empty() and _results_showroom != null:
+		var outcome_status := str(deployed.get("status", deployed.get("outcome", plan.get("deploy_outcome", "not_extracted"))))
+		_results_showroom.set_merc_dict(person, _deployed_side, era, "full", "guard" if outcome_status == "extracted" else "weary")
 
 	var footer := HBoxContainer.new()
 	footer.name = "ResultsFooter"
 	footer.alignment = BoxContainer.ALIGNMENT_END
-	footer.add_theme_constant_override("separation", 10)
+	footer.add_theme_constant_override("separation", 8)
 	root.add_child(footer)
-	_treat_btn = UITheme.make_button("TREAT £15", "secondary", Vector2(106.0, 36.0))
+	_treat_btn = UITheme.make_button("TREAT £15", "secondary", Vector2(104.0, 34.0))
 	_treat_btn.name = "TreatPromptButton"
 	_treat_btn.visible = bool(deployed.get("wounded_after", deployed.get("wounded", false))) and str(deployed.get("status", "")) == "extracted"
 	_treat_btn.disabled = not _treat_btn.visible or GameState.company_funds() <= 0
-	_treat_btn.tooltip_text = "TREAT in SECTION → ROSTER"
+	_treat_btn.tooltip_text = "TREAT in MERCENARIES → ROSTER"
 	_treat_btn.pressed.connect(_on_treat_prompt)
 	_style_bone_button(_treat_btn, false)
 	footer.add_child(_treat_btn)
-	var draft_btn := UITheme.make_ghost_button("DRAFT", Vector2(82.0, 36.0), UITheme.COLOR_BONE)
+	var draft_btn := UITheme.make_ghost_button("DRAFT", Vector2(72.0, 34.0), UITheme.COLOR_BONE)
 	draft_btn.name = "DraftPromptButton"
 	draft_btn.pressed.connect(_go_section.bind("hiring"))
 	footer.add_child(draft_btn)
-	var roster_btn := UITheme.make_ghost_button("ROSTER", Vector2(86.0, 36.0), UITheme.COLOR_BONE)
+	var roster_btn := UITheme.make_ghost_button("ROSTER", Vector2(78.0, 34.0), UITheme.COLOR_BONE)
 	roster_btn.name = "RetirePromptButton"
-	roster_btn.tooltip_text = "Open SECTION → ROSTER to inspect, treat or retire"
+	roster_btn.tooltip_text = "Open MERCENARIES → ROSTER to inspect, treat or retire"
 	roster_btn.pressed.connect(_go_section.bind("roster"))
 	footer.add_child(roster_btn)
-	var hall_btn := UITheme.make_ghost_button("HALL", Vector2(72.0, 36.0), UITheme.COLOR_BONE)
+	var hall_btn := UITheme.make_ghost_button("HALL", Vector2(64.0, 34.0), UITheme.COLOR_BONE)
 	hall_btn.name = "HallPromptButton"
 	hall_btn.pressed.connect(_go_section.bind("hall"))
 	footer.add_child(hall_btn)
-	var back := UITheme.make_ghost_button("RETURN TO COMMAND", Vector2(166.0, 36.0), UITheme.COLOR_BONE)
+	var back := UITheme.make_ghost_button("RETURN TO COMMAND", Vector2(158.0, 34.0), UITheme.COLOR_BONE)
 	back.name = "ReturnToHubButton"
 	back.pressed.connect(func() -> void:
 		GameState.request_shell_tab("deploy")
@@ -325,10 +352,10 @@ func _build_ui() -> void:
 	)
 	footer.add_child(back)
 	_return_hub_btn = back
-	_deploy_again_btn = UITheme.make_button("DEPLOY AGAIN", "primary", Vector2(148.0, 38.0))
+	_deploy_again_btn = UITheme.make_button("DEPLOY AGAIN", "primary", Vector2(144.0, 36.0))
 	_deploy_again_btn.name = "DeployAgainButton"
 	_deploy_again_btn.add_theme_font_override("font", UITheme.display_font())
-	_deploy_again_btn.add_theme_font_size_override("font_size", 17)
+	_deploy_again_btn.add_theme_font_size_override("font_size", 16)
 	_deploy_again_btn.pressed.connect(func() -> void:
 		GameState.request_shell_tab("deploy")
 		UITheme.change_scene(self, "res://game/src/ui/hub.tscn")
@@ -339,14 +366,14 @@ func _build_ui() -> void:
 		var mp: MultiplayerAPI = multiplayer
 		has_net = mp != null and mp.multiplayer_peer != null and SessionNet.players.size() > 0
 	if has_net:
-		var lobby := UITheme.make_ghost_button("RETURN TO LAN", Vector2(128.0, 36.0), UITheme.COLOR_BONE)
+		var lobby := UITheme.make_ghost_button("RETURN TO LAN", Vector2(120.0, 34.0), UITheme.COLOR_BONE)
 		lobby.name = "ReturnToLobbyButton"
 		lobby.pressed.connect(func() -> void:
 			GameState.request_shell_tab("lan")
 			UITheme.change_scene(self, "res://game/src/ui/lobby.tscn")
 		)
 		footer.add_child(lobby)
-	UITheme.play_entrance(root, 0.0, 0.18)
+	UITheme.play_entrance(root, 0.0, 0.16)
 
 
 func _style_bone_button(button: Button, primary: bool) -> void:
@@ -422,7 +449,7 @@ func _fill_content(plan: Dictionary, deployed: Dictionary, result: String, era: 
 		"CAUSE  %s" % str(explanation.get("cause", "")),
 		str(explanation.get("consequence", "")),
 		"OBJECTIVES  %s" % objective_text,
-		"SECTION  %d/%d" % [GameState.roster_dicts().size(), GameState.max_roster_size()],
+		"MERCENARIES  %d/%d" % [GameState.roster_dicts().size(), GameState.max_roster_size()],
 	]
 	_status_label.text = "\n".join(status_lines)
 	var merc_name := str(deployed.get("merc_name", deployed.get("name", "")))
@@ -462,7 +489,7 @@ func _fill_content(plan: Dictionary, deployed: Dictionary, result: String, era: 
 		_legend_elect_label.text = "FELL BEFORE RETIREMENT — %s was Legend-Elect; Roll of Honour entry recorded, Hall forfeited." % merc_name
 		_legend_elect_label.visible = true
 	elif legend_elect:
-		_legend_elect_label.text = "LEGEND-ELECT — %s is eligible to RETIRE AS LEGEND from SECTION → ROSTER (keeps serving unless retired)." % merc_name
+		_legend_elect_label.text = "LEGEND-ELECT — %s is eligible to RETIRE AS LEGEND from MERCENARIES → ROSTER (keeps serving unless retired)." % merc_name
 		_legend_elect_label.visible = true
 	else:
 		var checklist_raw: Variant = deployed.get("legend_checklist", plan.get("legend_checklist", {}))
