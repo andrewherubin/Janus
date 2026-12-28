@@ -19,6 +19,12 @@ from content.loaders import (  # noqa: E402
     load_all_content,
     load_legacy_ww2_content,
 )
+from content.era_profiles import (  # noqa: E402
+    EraProfileError,
+    EraRegistry,
+    load_era_profiles,
+    resolve_game_path,
+)
 from content.ww1_validation import (  # noqa: E402
     WW1ContentError,
     load_all_ww1_content,
@@ -26,8 +32,37 @@ from content.ww1_validation import (  # noqa: E402
 )
 
 
+def _validate_era_profiles(eras: dict) -> str:
+    registry = EraRegistry(load_era_profiles())
+    checked = 0
+    for era_id in registry.era_ids():
+        if era_id not in eras:
+            raise EraProfileError(f"era profile {era_id!r} is not present in eras.json")
+        profile = registry.profile(era_id)
+        for key, res_path in profile["content"]["catalogs"].items():
+            catalog_path = resolve_game_path(res_path, REPO_ROOT)
+            if not catalog_path.is_file():
+                raise EraProfileError(
+                    f"era profile {era_id!r} catalog {key!r} missing file {res_path}"
+                )
+        for key, res_path in profile["content"]["asset_roots"].items():
+            root_path = resolve_game_path(res_path, REPO_ROOT)
+            if not root_path.is_dir():
+                raise EraProfileError(
+                    f"era profile {era_id!r} asset root {key!r} missing directory {res_path}"
+                )
+        audio_path = resolve_game_path(profile["audio"]["manifest"], REPO_ROOT)
+        if not audio_path.is_file():
+            raise EraProfileError(
+                f"era profile {era_id!r} audio manifest missing {profile['audio']['manifest']}"
+            )
+        checked += 1
+    return f"profiles={checked}, default={registry.default_era_id}"
+
+
 def main() -> int:
     failed = False
+    content = None
     try:
         content = load_all_content()
         summary = ", ".join(f"{name}={len(items)}" for name, items in content.items())
@@ -35,6 +70,13 @@ def main() -> int:
     except ContentError as exc:
         print(f"FAIL content validation: {exc}")
         failed = True
+    if content is not None:
+        try:
+            summary = _validate_era_profiles(content["eras"])
+            print(f"PASS multi-era profile validation ({summary})")
+        except EraProfileError as exc:
+            print(f"FAIL multi-era profile validation: {exc}")
+            failed = True
     try:
         ww1 = load_all_ww1_content()
         sector = ww1["sector"]

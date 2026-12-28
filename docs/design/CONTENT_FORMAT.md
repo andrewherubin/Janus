@@ -3,7 +3,63 @@
 **Status:** Implemented for eras/weapons/enemies/maps/sites/missions JSON with
 strict Python validation and GDScript runtime loading; JSON Schema files are
 not present yet (inline validators remain the schema). **Active era/data is
-WW1** (Somme/Ancre, September 1916) as of 2026-12-28.
+WW1** (Somme/Ancre, September 1916) as of 2026-12-28. Multi-era profile registry
+(`game/data/era_profiles.json`) is implemented/validated; shared-component and
+`game/data/eras/<era_id>/` pack-layout migration is pending (see
+`MULTI_ERA_ARCHITECTURE.md`).
+
+## Multi-Era Profile Registry (`game/data/era_profiles.json`, Implemented 2026-12-28)
+
+- Root document `janus-era-profiles-v1`: `schema`, `default_era` (`ww1`), and
+  `profiles` object keyed by `era_id`. Each profile is
+  `janus-era-profile-v1` with: `era_id` (matching key), `world`
+  (period/year/region/sector/pocket), `copy` (era label/title/tagline/date/
+  place/setting/loading title/boot tags plus briefing/onboarding tokens),
+  `theme` (`id`, `backdrop`, `emblem`, `map_renderer`, `era_badge`,
+  `audio_bed`, 30 required `#RRGGBB` palette tokens, 6 positive font sizes, 14
+  semantic glyph mappings), `factions` (`sides` label/short_label/color/
+  faction_key/order, `player_sides`, `default_side`), `content` (`pack_id`,
+  `layout`, `data_root`, required `catalogs` weapons/enemies/maps/missions/
+  roles/identity + optional extras, required `asset_roots` characters/weapons/
+  audio + extras, optional `manifests`/`provenance`), `map` (renderer matching
+  `theme.map_renderer`, map/sector id + region/date/sector labels), `audio`
+  (manifest/schema/runtime module/bus profile/ambience bed/UI profile),
+  `runtime` (`kind`, `mission_runtime_scenes` kind -> `.tscn`, optional
+  `mission_kind_runtime`/`mission_overrides` validated against scene kinds,
+  `default_mission_id` in `mission_ids`, optional `legacy_fallback_scene`,
+  `preload` content/shaders/audio/scenes lists), and `save` (`expected_schema`,
+  `active_era_field`, `hard_reset_below_schema`, `company_global_fields`,
+  `era_scoped_fields`).
+- Active WW1 profile values mirror current content: catalogs under
+  `res://game/data/` + `game/data/ww1/`, asset roots under
+  `res://game/assets/ww1/`, audio manifest
+  `res://game/assets/ww1/audio/ww1_audio_manifest.json`, map renderer
+  `trench_sector`, sides `british_commonwealth`/`german_empire`, runtime kind
+  `trench` -> `res://game/src/ui/trench_mission.tscn` (assault/defense mapped
+  to trench; legacy fallback scene `res://game/src/ui/mission.tscn`).
+- Validation: `game/src/content/era_profiles.py` (`validate_era_profile(s)`,
+  `load_era_profiles`, `EraRegistry`) and GDScript `game/src/rules/era_profile.gd`
+  (`EraProfile.validate`), `game/src/rules/era_registry.gd` (`EraRegistry`)
+  enforce the schema, safe `res://` paths, runtime-kind scene references,
+  preload list shape and save metadata bounds. `EraRegistry` also resolves
+  theme/copy/sides/content paths/audio/preload, mission runtime scene
+  (explicit -> mission `runtime_kind` -> mission override -> mission kind map
+  -> default), normalized contract descriptors (`janus-contract-descriptor-v1`)
+  and loading plans (`janus-loading-plan-v1`).
+- `tools/validate_content.py` loads/validates the registry and checks that
+  every production profile's era exists in `eras.json` and that its catalog,
+  asset-root and audio-manifest paths exist. `tools/validate_standards.py`
+  checks the manifest `multi_era` block, docs and registry schema/default era.
+- Target drop-in layout: new eras add a profile entry + pack under
+  `game/data/eras/<era_id>/...` and `game/assets/eras/<era_id>/...`; WW1's flat
+  top-level files map mechanically in a later PR (see
+  `MULTI_ERA_ARCHITECTURE.md` section 7/11). WW1 remains the default/first era.
+- Tests: `game/tests/unit/content/test_era_profiles.py` (production load,
+  synthetic `test_1918_front` fixture resolution with zero WW1 hardcodes,
+  validation negative matrix, fallback/loading-plan/path resolver),
+  `tests/unit/era_profiles_test.gd` and `tests/unit/era_theme_tokens_test.gd`
+  (GDScript registry/validation/fallback/theme tokens; synthetic fixture
+  `game/tests/fixtures/multi_era/synthetic_era_profiles.json`, test-data only).
 
 ## Active WW1 Catalog Summary (`game/data/`, validated by `python tools/dev.py verify`)
 

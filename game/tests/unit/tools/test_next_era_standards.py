@@ -64,6 +64,15 @@ def test_manifest_encodes_reconciled_performance_and_lod_limits():
     assert audio["synthetic_sine_ui_tones_allowed"] is False
     assert data["licensing"]["provenance_manifest_required"] is True
     assert data["licensing"]["new_runtime_dependencies_allowed"] is False
+    multi_era = data["multi_era"]
+    assert multi_era["era_profiles_path"] == "game/data/era_profiles.json"
+    assert multi_era["profiles_schema"] == "janus-era-profiles-v1"
+    assert multi_era["profile_schema"] == "janus-era-profile-v1"
+    assert multi_era["company_persistent_across_eras"] is True
+    assert multi_era["hardcoded_era_ids_in_shared_components_allowed"] is False
+    assert multi_era["next_save_schema"] >= 4
+    assert (REPO_ROOT / multi_era["architecture_doc"]).is_file()
+    assert (REPO_ROOT / multi_era["drop_in_guide"]).is_file()
     gate0 = data["gate0_decisions"]
     assert gate0["status"] == "recorded"
     assert gate0["movement_mode"] == "heavy_simulation"
@@ -89,10 +98,12 @@ def test_validator_rejects_inconsistent_budget_and_missing_docs(tmp_path):
     manifest_path = tmp_path / "docs/design/ww1_standards.json"
     data = json.loads(manifest_path.read_text(encoding="utf-8"))
     data["frame_budget_ms"]["gpu_typical_max"] = 25.0
+    data["multi_era"]["company_persistent_across_eras"] = False
     manifest_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
     (tmp_path / "docs/design/WW1_VERTICAL_SLICE.md").unlink()
     result = standards.validate_standards(tmp_path)
     assert not result["ok"]
     joined = " | ".join(result["errors"])
     assert "gpu_typical_max" in joined
+    assert "company persistent across eras" in joined
     assert "WW1_VERTICAL_SLICE.md" in joined or "missing standards doc" in joined

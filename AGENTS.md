@@ -13,16 +13,27 @@ Read it fully before editing. If instructions conflict, the stricter rule wins.
 6. `docs/context/STATE_OWNERSHIP.md` and `docs/context/CHANGE_MAP.md`
 7. `docs/V1_AUDIT.md` and `docs/V1_BACKLOG.md` - current V1 gap audit and prioritized backlog
 8. `docs/design/NEXT_ERA_CARRYOVER.md`, `docs/design/WW1_QUALITY_STANDARDS.md`,
-   `docs/design/WW1_VERTICAL_SLICE.md`, `docs/design/ww1_standards.json`, and
-   `docs/spikes/` - adopted WW1 next-era standards, carryover ledger, build order
-   and spike evidence
+   `docs/design/WW1_VERTICAL_SLICE.md`, `docs/design/ww1_standards.json`,
+   `docs/design/MULTI_ERA_ARCHITECTURE.md`,
+   `docs/design/MULTI_ERA_DROP_IN_GUIDE.md`, and `docs/spikes/` - adopted WW1
+   next-era standards, multi-era architecture contract, carryover ledger,
+   build order and spike evidence
 
-## Next-Era (WW1) Standards (Binding)
+## Next-Era (WW1 First, Multi-Era Always) Standards (Binding)
 
 The project is pivoting its first era from WW2 to **WW1 Western Front (1916
-Somme/Ancre sector)**. The current shipped WW2 build remains the working
-playtest prototype until WW1 replacements pass the gates; do not describe WW1
-as implemented before code/assets/tests exist. All new-era work must obey:
+Somme/Ancre sector)**. Janus is a contracted specialist company that takes
+contracts in different places and times; WW1 is the **first era, not the only
+era**. Future eras must be data/asset packs sharing the company, UI shell,
+flow, saves/economy, contracts, mission-runtime registry and theme system
+(`docs/design/MULTI_ERA_ARCHITECTURE.md`). Shared components must not hardcode
+era ids, copy, side labels/colors, mission scenes, asset paths or save schema
+assumptions; new eras add a profile in `game/data/era_profiles.json` + era pack
+data/assets/tests and run the drop-in checklist. Synthetic test eras live only
+in test fixtures, never production data. The current shipped WW2 build remains
+the working playtest prototype until WW1 replacements pass the gates; do not
+describe WW1 as implemented before code/assets/tests exist. All new-era work
+must obey:
 
 - **Carryover:** invariants, deterministic rules/parity, host authority, local
   saves, `$0` recurring cost, roster/XP/contract patterns, release/update
@@ -80,7 +91,12 @@ as implemented before code/assets/tests exist. All new-era work must obey:
   binding quality/LOD/carryover standards are committed under `docs/spikes/`
   and `docs/design/`; a standalone WW1 audio foundation and `WW1AudioRuntime`
   module exist and are headless-tested (not wired into gameplay/era switch;
-  manual listening QA pending); active WW1 `game/data/` catalogs (era, 10
+  manual listening QA pending); the multi-era architecture contract
+  (`docs/design/MULTI_ERA_ARCHITECTURE.md` + drop-in guide),
+  `game/data/era_profiles.json` (WW1 profile), Python/GDScript profile+registry
+  resolvers and the `EraThemeTokens` helper with synthetic second-era tests are
+  seeded (shared UI/content/contracts/identity wiring, save v4 migration and
+  era-selector UX pending); active WW1 `game/data/` catalogs (era, 10
   weapons, 8 enemies, shared Ancre/Juniper map/site, two side-selectable
   missions), roles/class mapping/identity pools, side-selectable contracts,
   and save schema v3 hard-reset local profiles are implemented and tested;

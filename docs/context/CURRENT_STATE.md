@@ -30,6 +30,89 @@ anything beyond this list without adding code and passing tests.
 - **Lab/probe:** `lookdev/rifle_anim_lab/` (`rifle_anim_lab.tscn`, `rifle_anim_lab.gd`, `rifle_anim_actor.gd`, `render_sheets.gd`) drives a real `AnimationTree` (BlendSpace1D aim idle/walk/jog + crouch Blend2 + one swap-animation OneShot action slot) on British/German LOD0/LOD1 rigs with attached SMLE/G98 GLBs, manifest part props/events, trench-range kit world and Forward+ renders. Headless validation: 531 checks, 0 errors; CPU median 8 LOD1 actors 317.1 µs/frame (39.6 µs/actor), 24 LOD2 actors 743.3 µs/frame (31.0 µs/actor), ~7.5-10× lower than the old `anim_drill` GDScript IK overlay with no per-frame IK for these clips. 67 stills each at 1920x1080/1600x900 + 7 contact sheets (2560x1440) under `C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\anim_authoring\final\` (outside repo). Docs: `docs/lookdev/RIFLE_COMBAT_ANIMATIONS.md`.
 - **Tests:** new `tests/unit/ww1_rifle_anim_test.gd` (4) and `game/tests/unit/tools/test_ww1_rifle_anim.py` (4). Honest gaps: not wired into mission scene/AI/UI and old `anim_drill` overlay untouched; no grenade/underhand/sprint-carry/low-ready/crouch-walk/prone/trench-peek/raise-lower/directional-death clips; fingers use baked grip/relaxed/closed presets (no per-digit contact IK); cross-faction playback is structurally shared but exact fit authored per faction/weapon pair; lab-only skinning workaround leaves rear-view back cut; parts are manifest-driven (props primitive). Gate 2/3 sign-off pending.
 
+## Multi-Era Architecture Contract & Foundations (Adopted/Seeded 2026-12-28; Shared-Component Migration Pending)
+
+- **User direction:** Janus is a contracted specialist company taking contracts
+  across places and times; **WW1 is the first era, not the only era**. New eras
+  must be data/asset packs sharing the company, UI shell, flow, save/economy,
+  contracts, mission-runtime registry and theme system.
+- **Canonical docs:** `docs/design/MULTI_ERA_ARCHITECTURE.md` (core concepts:
+  Company, Era Profile/Theme/Copy/Content Pack, Contract descriptor, Mission
+  Runtime kind/registry, MissionResult schema, LoadingPlan, audio profile/
+  asset provenance, save v3->v4 evolution, shared UI/map-renderer strategy,
+  do/don't rules, file-by-file migration plan and WW1-owned list) and
+  `docs/design/MULTI_ERA_DROP_IN_GUIDE.md` (drop-in checklist, profile
+  template, synthetic fixture usage). `docs/design/ww1_standards.json` carries
+  a `multi_era` block validated by `tools/validate_standards.py`; both docs
+  are required by `tools/check_architecture.py` and linked from `AGENTS.md`.
+- **Profile registry + WW1 profile (implemented):** `game/data/era_profiles.json`
+  (`janus-era-profiles-v1`, default `ww1`) contains the active `ww1` profile:
+  world/period/region, copy tokens, theme id/backdrop/emblem/glyph set/
+  `trench_sector` map renderer/era badge/audio bed, 30 palette color tokens,
+  6 font sizes, 14 semantic glyphs, British/German side labels/colors/factions/
+  default side, content catalog paths + asset roots/manifests/provenance,
+  map metadata, audio manifest/schema/runtime module/bus profile, runtime kind
+  `trench` -> `res://game/src/ui/trench_mission.tscn` with assault/defense
+  mapping + mission id list/preload manifest, save metadata (expected schema
+  3, hard-reset-below 3, global fields) and legacy fallback mission scene.
+  Validated by `tools/validate_content.py` (schema + catalog/asset-root/audio
+  manifest existence + era match against `eras.json`).
+- **Python profile/registry helpers (implemented, stdlib only):**
+  `game/src/content/era_profiles.py` - `validate_era_profile(s)`/
+  `load_era_profiles`, `EraRegistry` (profile/theme/copy/factions/sides/map/
+  catalog path/asset root/audio/save/preload getters, `resolve` with explicit
+  unknown-era errors or fallback, `resolve_mission` runtime-kind resolution:
+  explicit -> mission `runtime_kind` -> mission override -> mission kind map ->
+  default kind, `resolve_contract` -> `janus-contract-descriptor-v1`,
+  `build_loading_plan` -> `janus-loading-plan-v1`), `resolve_game_path`.
+- **GDScript profile/registry/theme helpers (implemented):**
+  `game/src/rules/era_profile.gd` (`EraProfile`: schema validation with error
+  list, typed accessors, mission runtime kind/scene resolution),
+  `game/src/rules/era_registry.gd` (`EraRegistry`: `from_path`/`from_dict`/
+  `fallback`, validation errors, unknown-era/fallback resolution, mission/
+  contract/loading-plan descriptors, `resolve_game_path`; missing/invalid file
+  installs a neutral fallback profile), `game/src/ui/era_theme_tokens.gd`
+  (`EraThemeTokens`: parse palette/fonts/glyphs/labels from profile, per-token
+  fallbacks with `missing_tokens`, `color`/`font_size`/`glyph`/`label_text`/
+  `label_tags`, `apply_to_theme`/`build_theme`). These are additive helpers;
+  shared UI/data/flow components are not yet migrated to them.
+- **Synthetic-era test fixtures/tests:** test-only fixture
+  `game/tests/fixtures/multi_era/synthetic_era_profiles.json` (`test_1918_front`
+  with distinct theme/copy/factions/map renderer/runtime scenes
+  `urban_field`/`trench`/save schema 4) resolved without WW1 hardcodes by
+  Python `game/tests/unit/content/test_era_profiles.py` and GDScript
+  `tests/unit/era_profiles_test.gd`, `tests/unit/era_theme_tokens_test.gd`
+  (plus validation/fallback/mutation/theme-application coverage); synthetic
+  era is never production content.
+- **Not yet implemented (migration pending, documented in the architecture
+  doc table):** wiring shared UI (`hub.gd`/`tactical_map.gd`/`ui_theme.gd`/
+  `boot.gd`/loading/results/settings/profile/onboarding/backdrop/emblem/
+  glyphs) to tokens/registry, `StoryCopy`/`StrategicMapRules`/`ContentService`/
+  `ContractRules`/`GameState`/`SessionNet`/`identity_rules`/`core/identity`
+  generalization, era/time selector + cross-era company roster/kit UX, map
+  renderer registry, MissionResult serializer + MissionRuntimeRegistry runtime
+  interface/wiring (with trench runtime stream), audio manifest wiring,
+  save schema v4 (`active_era_id` + global company vs `eras.<id>` buckets,
+  non-destructive v3->v4 migration), WW1 flat data/assets move to
+  `game/data/eras/ww1` + `game/assets/eras/ww1`, deletion of `legacy_ww2_*`/
+  legacy mission scene, and a static guard against new hardcoded era ids in
+  shared components. Current hardcoded WW1 UI/data behaviour is unchanged and
+  covered by existing tests.
+- **Verification (2026-12-28, branch `ww1/multi-era-architecture`):**
+  `python tools/dev.py verify` PASS (repository guardrails; content validation
+  `eras=1, weapons=10, enemies=8, maps=1, missions=2`; **multi-era profile
+  validation `profiles=1, default=ww1`**; WW1 content/sector/roles/missions/
+  identity; legacy migration; active order binding; environment assets;
+  next-era standards `era=ww1, spikes=7, gates=6`; WW1 performance budgets);
+  `python tools/dev.py test` **1336 passed / 1 skipped**; branch coverage gate
+  PASS at **97.38%** (`game/src/content/era_profiles.py` 100.00% stmts/branch);
+  `python tools/dev.py godot-test` **530 passed / 0 failed / 69 files**
+  (includes `era_profiles_test.gd` and `era_theme_tokens_test.gd` with the
+  synthetic `test_1918_front` fixture); deterministic multiplayer harness
+  **5/5 PASS**. Extracted GLB texture side-files produced by local Godot import
+  were removed from the worktree; no new runtime dependencies/deps/paid/cloud
+  services added.
+
 ## WW1 UI Re-Theme, Trench Sector Map & Preview Assets (Implemented 2026-12-28; Trench Mission Runtime Pending)
 
 - **Story/copy & vocabulary:** `StoryCopy` and active screen labels/settings/profile/
