@@ -42,6 +42,8 @@ REQUIRED_CONTEXT_FILES = [
     "docs/design/ww1_standards.json",
     "docs/design/MULTI_ERA_ARCHITECTURE.md",
     "docs/design/MULTI_ERA_DROP_IN_GUIDE.md",
+    "docs/design/MERCENARY_AND_SECTION_WORK.md",
+    "docs/design/PLAYTEST_ROADMAP.md",
     "docs/spikes/README.md",
 ]
 

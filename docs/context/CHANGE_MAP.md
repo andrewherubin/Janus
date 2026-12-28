@@ -5,6 +5,15 @@
 Use this map to find where a feature lives and which tests must be updated when
 changing it. Status must match `docs/context/CURRENT_STATE.md`.
 
+## Mercenary & Section Work Redesign + Playtest Roadmap (Signed-Off Design Only, 2026-12-28; Implementation Not Started)
+
+| Feature | Source | Primary tests |
+|---------|--------|---------------|
+| Signed canonical Mercenary & Section Work design (person record, clean v4 `janus-company-v1` no-migration save, universal kit patterns/capability domains/mod families/3 bounded tiers + era manifests, WW1 8 patterns, tiered recruitment/economy ledger, 13 deeds/Legend tiers/Veteran+Legend retirement/Hall vs Roll of Honour, Section Work co-op crew tasks/generic fallbacks/field stores/revive/team relief/1–7 scaling/credits/citations/protocol v4 needs, 3-tab DEPLOY/SECTION/LAN UX, module/data contracts, signed decisions/deferred/risks/acceptance) | `docs/design/MERCENARY_AND_SECTION_WORK.md`, `docs/design/ww1_standards.json` (`mercenary_section_work`), `AGENTS.md` | `tools/validate_standards.py`, `game/tests/unit/tools/test_next_era_standards.py`, `python tools/dev.py verify` |
+| Current playtest roadmap: truthful implemented baseline, in-flight playtest fixes (mouse look/jump/step-up/clipping/stamina/ladder-reload animation/mission clarity — separate branches, not merged here), Phase 0 fixes/merge, Phase 1A/1B pure rules/data/save v4 + kit/Section Work parity, Phase 2 3-tab UI/Hall/results/probes, Phase 3 trench runtime integration, Phase 4 ENet protocol v4 co-op, Phase 5 tuning/QA/next eras/cleanup; owners/dependencies/exit criteria/deferred list | `docs/design/PLAYTEST_ROADMAP.md`, `docs/context/CURRENT_STATE.md`, `docs/context/STATE_OWNERSHIP.md` | `tools/validate_standards.py` (design/roadmap presence + terms), docs guardrails |
+| Follow-up design spikes + prototypes merged as supporting evidence (critique, Hunter personal mercs, Section Work co-op, era kit / capability grammar, recruitment/Legends/Hall) with index; prototypes deterministic self-check artifacts only (not production) | `docs/spikes/{MERCENARY_SYSTEM_CRITIQUE,MERCENARY_HUNTER_MODEL,COOP_WITHOUT_CLASSES,ERA_KIT_FAMILIES,RECRUITMENT_LEGENDS}.md`, `tools/spikes/{mercenary_system,mercenary_hunter_model,coop_section,era_kit_families,recruitment_legends}_prototype.py`, `docs/spikes/README.md` | `python -m py_compile` + prototype self-check; `tools/validate_standards.py` source files exist |
+| Pending invariant/doc pointers for the redesign (amended revive rule becomes live in Phase 3); current implementation remains levels/XP/class/rarity/equip/save v3 | `docs/context/INVARIANTS.md` (pending amendment note), `docs/design/MULTI_ERA_ARCHITECTURE.md`, `MULTI_ERA_DROP_IN_GUIDE.md`, `WW1_VERTICAL_SLICE.md`, `NEXT_ERA_CARRYOVER.md` | `tools/validate_standards.py`, `python tools/dev.py verify` |
+
 ## Multi-Era Architecture Contract & Foundations (Adopted/Seeded 2026-12-28; Mission Flow/Loading/Results Seams Wired; Remaining Shared-Component Migration Pending)
 
 | Feature | Source | Primary tests |

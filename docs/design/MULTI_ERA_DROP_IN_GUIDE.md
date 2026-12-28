@@ -19,8 +19,11 @@ Synthetic eras for tests live only under `game/tests/fixtures/`.
    mapping, default mission, preload manifest), `save` metadata.
 2. **Era Pack Data:** add catalogs under `game/data/eras/<era_id>/`
    (`eras.json`, `weapons.json`, `enemies.json`, `maps.json`, `missions.json`,
-   `roles.json`, `identity.json`, era-specific sector/mission rules data) and
-   validate them with strict Python/GDScript validators in the same PR.
+   `identity.json`, era-specific sector/mission rules data, and per the signed
+   Mercenary & Section Work design `kit_<era>.json` — universal patterns are
+   resolved by the era kit manifest; see `MERCENARY_AND_SECTION_WORK.md` §2/§7
+   and `PLAYTEST_ROADMAP.md`) and validate them with strict Python/GDScript
+   validators in the same PR.
 3. **Assets & Provenance:** put era art/audio/terrain under
    `game/assets/eras/<era_id>/...` with `manifest.json`, `PROVENANCE.md` and
    license files (CC0/PD default; CC-BY written approval; no BBC/Sonniss/
@@ -34,10 +37,13 @@ Synthetic eras for tests live only under `game/tests/fixtures/`.
    `EraRegistry`/`EraThemeTokens` (no hardcoded era ids/copy/colors/scenes in
    shared components); map renderer key resolves a shared map-renderer
    implementation.
-6. **Save/Company:** company roster/XP/gear/journal/settings stay global;
-   era-specific completions/discovery/unlocks go in the `eras.<era_id>` bucket
-   (schema v4+). Adding an era must not wipe the company; hard reset only for
-   an approved one-time pivot.
+6. **Save/Company:** signed playtest save schema v4 `janus-company-v1`
+   (hard reset below v4, no v3→v4 migration) keeps company roster (with
+   personal kit recipes/deeds/scars), ledger, journal, discovery, Hall,
+   Veterans, Roll of Honour, intake/notice, legacy, settings/onboarding global;
+   era-specific completions/discovery/unlocks/onboarding/contract counts go in
+   `eras.<era_id>`. Adding an era must not wipe the company; hard reset only
+   for an approved one-time pivot.
 7. **Tests:** add Python loader/schema/negative tests, a synthetic-era
    resolution test if shared code changed, GDScript tests for theme/runtime/
    contract descriptors, and a runtime/mission smoke. Use the synthetic
@@ -117,7 +123,7 @@ Synthetic eras for tests live only under `game/tests/fixtures/`.
       "save": {
         "expected_schema": 4, "active_era_field": "active_era_id",
         "hard_reset_below_schema": 0,
-        "company_global_fields": ["roster", "player_xp", "player_level", "settings", "journal"],
+        "company_global_fields": ["roster", "ledger", "journal", "deeds", "hall_of_fame", "veterans", "memorial", "settings"],
         "era_scoped_fields": ["completions", "discovery", "unlocks"]
       }
     }
