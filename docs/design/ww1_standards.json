@@ -618,6 +618,34 @@
     "extraction_required_for_victory": true,
     "extraction_trigger_phase": "relief"
   },
+  "combat_fairness": {
+    "enemy_discovery_delay_s": [
+      0.6,
+      1.5
+    ],
+    "enemy_aim_settle_s": [
+      0.65,
+      1.6
+    ],
+    "enemy_first_shot_miss_mult": 0.3,
+    "enemy_aim_floor": 0.1,
+    "enemy_suppression_accuracy_mult": 0.55,
+    "enemy_hit_cap_exposed": 0.65,
+    "enemy_hit_cap_covered": 0.6,
+    "enemy_no_same_frame_lethal": true,
+    "enemy_requires_discovery_before_fire": true,
+    "first_contact_warnings": [
+      "tracer",
+      "muzzle_flash",
+      "whiz_crack",
+      "damage_vignette_near_miss"
+    ],
+    "garrison_player_range_m": 205.0,
+    "garrison_fire_settle_s": 0.85,
+    "garrison_player_hit_cap": 0.22,
+    "garrison_near_miss_m": 2.8,
+    "garrison_single_shot_boundary": "resolve_incoming_shot"
+  },
   "ambient_battle": {
     "enabled": true,
     "friendly_actors": 18,
@@ -651,7 +679,7 @@
       8.0,
       14.0
     ],
-    "damage_to_player": false,
+    "damage_to_player": true,
     "counts_as_mission_enemy": false,
     "affects_objectives": false,
     "affects_wave_or_probe_counts": false,
@@ -691,7 +719,23 @@
       "lod1": 8,
       "lod2": 20,
       "visible_at_spawn_bench": 18
-    }
+    },
+    "enemy_trench_garrison_actors": 6,
+    "enemy_ridge_outpost_actors": 4,
+    "total_actors": 28,
+    "friendly_ambient_damage_to_player": false,
+    "enemy_garrison_damage_to_player": true,
+    "enemy_garrison_killable": true,
+    "enemy_garrison_uses_shared_shot_boundary": true,
+    "enemy_garrison_duck_after_shot": true,
+    "enemy_garrison_relocates": true,
+    "enemy_garrison_suppressible": true,
+    "garrison_respawn_s": [
+      10.0,
+      16.0
+    ],
+    "garrison_player_facing_cos": 0.25,
+    "front_friendly_actors": 6
   },
   "vertical_slice": {
     "sector_id": "ancre_trois_tilleuls",
@@ -843,7 +887,20 @@
       0.24,
       0.34
     ],
-    "sprint_out_to_fire_s_max": 0.45
+    "sprint_out_to_fire_s_max": 0.45,
+    "crouch_mode": "hold",
+    "stand_eye_height_m": 1.6,
+    "crouch_eye_height_m": 1.15,
+    "crouch_transition_s": 0.18,
+    "crouch_requires_clearance_to_stand": true,
+    "peek_enabled": true,
+    "peek_eye_height_m": 3.1,
+    "peek_forward_lean_m": 0.22,
+    "peek_lateral_lean_m": 0.1,
+    "peek_transition_s": 0.16,
+    "peek_exposes_player": true,
+    "peek_requires_clearance": true,
+    "peek_blocks_sprint": true
   },
   "ballistics": {
     "model": "linear_drag_constant_gravity",

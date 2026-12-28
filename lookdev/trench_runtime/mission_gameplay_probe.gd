@@ -643,6 +643,9 @@ func _case_snapshot_replay() -> void:
 	# Audio seed sequence is cosmetic; compare the full gameplay snapshot state.
 	(cmp_a["extras"] as Dictionary).erase("sound_seq")
 	(cmp_b["extras"] as Dictionary).erase("sound_seq")
+	# Ambient battle has its own full snapshot/restore and cosmetic FX/audio.
+	(cmp_a["extras"] as Dictionary).erase("ambient")
+	(cmp_b["extras"] as Dictionary).erase("ambient")
 	var same: bool = JSON.stringify(cmp_a) == JSON.stringify(cmp_b)
 	var rec: Dictionary = {
 		"snapshot_bytes": JSON.stringify(snap).length(),

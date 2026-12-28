@@ -72,8 +72,9 @@ static func briefing_route_text(kind: String) -> String:
 
 static func briefing_controls_text() -> String:
 	return (
-		"WASD move · Mouse look · Space jump · Shift sprint · C crouch · LMB fire · RMB aim · R reload\n"
-		+ "G grenade · V bayonet · E interact (hold) · Esc free mouse · Bullets fly and drop over distance"
+		"WASD move · Mouse look · Space jump · Shift sprint · C/Ctrl crouch (hold) · Q peek (hold)\n"
+		+ "LMB fire · RMB aim · R reload · G grenade · V bayonet · E interact (hold) · Esc free mouse\n"
+		+ "Bullets fly and drop over distance · Hold Q at the parapet to peek and fire; release to duck"
 	)
 
 

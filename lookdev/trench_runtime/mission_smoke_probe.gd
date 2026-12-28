@@ -198,17 +198,17 @@ func _run() -> void:
 		rec["reserve_before_reload"] = reserve_before
 		rec["reserve_after_reload"] = int(player.reserve_ammo)
 		rec["reload_in_progress_after"] = bool(player.get("reload_in_progress"))
-		# Crouch eye height + sprint denial while crouched.
-		mission.set_virtual_input({"crouch_toggle": true})
+		# Hold-to-crouch eye height + sprint denial while crouch is held, then release stands.
+		mission.set_virtual_input({"crouch_held": true})
 		for i in range(30):
 			mission.advance(1.0 / 60.0)
 		rec["crouch_stance"] = str(player.movement.stance)
 		rec["crouch_eye_height"] = snappedf(float(player.camera_pivot.position.y), 0.001)
-		mission.set_virtual_input({"move": Vector2(0.0, 1.0), "sprint": true})
+		mission.set_virtual_input({"crouch_held": true, "move": Vector2(0.0, 1.0), "sprint": true})
 		for i in range(30):
 			mission.advance(1.0 / 60.0)
 		rec["crouch_sprint_blocked"] = not bool(player.movement.sprinting)
-		mission.set_virtual_input({"crouch_toggle": true})
+		mission.set_virtual_input({})
 		for i in range(30):
 			mission.advance(1.0 / 60.0)
 		rec["stand_eye_height"] = snappedf(float(player.camera_pivot.position.y), 0.001)

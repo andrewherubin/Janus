@@ -197,13 +197,19 @@ func _case_split(seconds: float) -> Dictionary:
 		and int(end_state.get("down_events", 0)) >= 1
 		and int(end_state.get("tracer_spawns_total", 0)) >= 50
 		and int(end_state.get("flash_spawns_total", 0)) >= 50
-		and bool(end_state.get("damage_to_player", true)) == false
+		and bool(end_state.get("friendly_ambient_damage_to_player", true)) == false
+		and bool(end_state.get("enemy_garrison_damage_to_player", false)) == true
+		and bool(end_state.get("enemy_garrison_killable", false)) == true
 		and bool(end_state.get("counts_as_mission_enemy", true)) == false
 		and bool(end_state.get("affects_objectives", true)) == false
+		and bool(end_state.get("affects_wave_or_probe_counts", true)) == false
 		and float(tac["player_health"]) == 100.0
 		and int(tac["mission_enemies_after"]) == int(tac["mission_enemies_initial"])
 		and int(tac["kills"]) == 0
-		and int(tac["max_nodes"]) <= 2500
+		and int(tac["max_nodes"]) <= 2800
+		and int(tac["initial"]["actor_count"]) == 28
+		and int(end_state.get("enemy_trench_garrison_actors", 0)) == 6
+		and int(end_state.get("enemy_ridge_outpost_actors", 0)) == 4
 		and float(tac["update_ms_avg"]) <= 14.0
 		and float(tac["update_ms_p95"]) <= 22.0
 		and (actor_states.has("engage") or actor_states.has("move") or actor_states.has("duck") or actor_states.has("down"))
@@ -219,48 +225,57 @@ func _case_split(seconds: float) -> Dictionary:
 	return tac
 
 
-func _case_near_enemy_no_damage() -> Dictionary:
-	# Defense prep has no mission enemies: standing next to enemy ambient
-	# soldiers must never hurt the player and objectives stay untouched.
+func _case_hidden_player_safe() -> Dictionary:
+	# Defense prep has no mission enemies: a player crouched hidden in the own
+	# trench is safe from the opposing garrison while ambient battle continues;
+	# objectives stay untouched.
 	var m: Node = await _spawn("ww1_stand_to", "british_commonwealth")
 	var player: Node = m.get("player") as Node
 	player.debug_invulnerable = false
-	var field: WW1TerrainField = m.get("field") as WW1TerrainField
-	var enemy_spot: Vector3 = _find_ambient_actor(m, "german_empire", true)
-	var rec: Dictionary = {"enemy_spot": [snappedf(enemy_spot.x, 0.01), snappedf(enemy_spot.y, 0.01), snappedf(enemy_spot.z, 0.01)]}
-	var stand_x: float = enemy_spot.x + 4.0
-	var stand_z: float = enemy_spot.z + 3.0
-	player.teleport_to(Vector3(stand_x, field.ground_height(stand_x, stand_z), stand_z), 0.0)
 	var state_before: Dictionary = m.call("get_ambient_state") as Dictionary
 	var health_before: float = float(player.vitals.health)
-	for i in range(420):
+	m.set_virtual_input({"crouch_held": true})
+	for _i in range(420):
 		m.advance(FRAME_DT)
+	m.set_virtual_input({})
 	var state_after: Dictionary = m.call("get_ambient_state") as Dictionary
 	var obj: Array = (m.get("state") as RefCounted).get("objectives") as Array
 	var any_lost: bool = false
 	for o_v in obj:
 		if str((m.get("state") as RefCounted).call("node_status", str((o_v as Dictionary)["target_id"]))) == "lost":
 			any_lost = true
-	rec["health_before"] = snappedf(health_before, 0.1)
-	rec["health_after"] = snappedf(float(player.vitals.health), 0.1)
-	rec["downed"] = bool(player.vitals.downed)
-	rec["mission_enemies"] = (m.get("enemies") as Array).size()
-	rec["kills"] = int(m.get("kills"))
-	rec["any_objective_lost"] = any_lost
-	rec["enemy_shots_delta"] = int(state_after.get("shots_enemy", 0)) - int(state_before.get("shots_enemy", 0))
-	rec["friendly_shots_delta"] = int(state_after.get("shots_friend", 0)) - int(state_before.get("shots_friend", 0))
+	var rec: Dictionary = {
+		"health_before": snappedf(health_before, 0.1),
+		"health_after": snappedf(float(player.vitals.health), 0.1),
+		"downed": bool(player.vitals.downed),
+		"mission_enemies": (m.get("enemies") as Array).size(),
+		"kills": int(m.get("kills")),
+		"any_objective_lost": any_lost,
+		"garrison_shots_before": int(state_before.get("garrison_shots_at_player", 0)),
+		"garrison_shots_after": int(state_after.get("garrison_shots_at_player", 0)),
+		"enemy_shots_delta": int(state_after.get("shots_enemy", 0)) - int(state_before.get("shots_enemy", 0)),
+		"friendly_shots_delta": int(state_after.get("shots_friend", 0)) - int(state_before.get("shots_friend", 0)),
+		"post_kinds": {},
+	}
+	for rec_v in ((m.get("ambient") as Node).get("_actors") as Array):
+		var ar: Dictionary = rec_v as Dictionary
+		var pk: String = str(ar.get("post_kind", ""))
+		rec["post_kinds"][pk] = int(rec["post_kinds"].get(pk, 0)) + 1
 	rec["ok"] = (
 		float(rec["health_after"]) == float(rec["health_before"])
 		and not bool(rec["downed"])
 		and int(rec["mission_enemies"]) == 0
 		and int(rec["kills"]) == 0
 		and not bool(rec["any_objective_lost"])
+		and int(rec["garrison_shots_after"]) == int(rec["garrison_shots_before"])
 		and int(rec["enemy_shots_delta"]) >= 10
 		and int(rec["friendly_shots_delta"]) >= 10
+		and int((rec["post_kinds"] as Dictionary).get("trench", 0)) == 24
+		and int((rec["post_kinds"] as Dictionary).get("ridge_outpost", 0)) == 4
 	)
 	if not bool(rec["ok"]):
-		_fail("ambient near-enemy safety case failed: %s" % JSON.stringify(rec))
-	(_report["cases"] as Dictionary)["ambient_near_enemy_no_damage"] = rec
+		_fail("ambient hidden-player safety case failed: %s" % JSON.stringify(rec))
+	(_report["cases"] as Dictionary)["ambient_hidden_player_safe"] = rec
 	await _free_mission(m)
 	return rec
 
@@ -507,7 +522,7 @@ func _run() -> void:
 	_configure_window()
 	if not _bench_only:
 		await _case_split(32.0)
-		await _case_near_enemy_no_damage()
+		await _case_hidden_player_safe()
 		await _case_objectives_isolated()
 		await _case_determinism()
 	await _run_visual_evidence()

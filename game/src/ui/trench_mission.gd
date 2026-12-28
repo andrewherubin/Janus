@@ -39,11 +39,11 @@ const PLAYER_HIT_CAPSULE_RADIUS_M := 0.32
 const ENEMY_EXPOSED_COVER_MAX := 0.35
 const MAX_EXPOSED_ADVANCERS := 4
 const ENEMY_EXPOSED_FIRE_RANGE_BONUS_M := 16.0
-const ENEMY_EXPOSED_FIRE_CD_MULT := 0.78
-const ENEMY_EXPOSED_SETTLE_MULT := 0.90
-const ENEMY_EXPOSED_SUPPRESSION_AIMED_FRACTION := 0.30
-const ENEMY_EXPOSED_SUPPRESSION_CHANCE_MULT := 0.35
 const ENEMY_EXPOSED_TOP_DAMAGE_MULT := 1.25
+const ENEMY_SUPPRESSION_TIME_S := 2.2
+const ENEMY_SUPPRESSION_RADIUS_M := 4.5
+const GARRISON_SUPPRESSION_TIME_S := 2.4
+const GARRISON_SUPPRESSION_RADIUS_M := 5.5
 const SIDE_ALIASES := {
 	"british": Rules.SIDE_BRITISH,
 	"british_commonwealth": Rules.SIDE_BRITISH,
@@ -186,6 +186,12 @@ var _loading_shown_ms: int = 0
 var _waypoint_markers: Array = []
 var _guidance: Dictionary = {}
 var _guide_time: float = 0.0
+var mission_enemy_shots: int = 0
+var mission_enemy_hits: int = 0
+var mission_enemy_near_misses: int = 0
+var garrison_kills: int = 0
+var _incoming_hit_time: float = -1.0
+var _incoming_same_time_damage: float = 0.0
 
 
 func configure_runtime(options: Dictionary) -> void:
@@ -1265,8 +1271,13 @@ func _spawn_enemy(
 		"route": route,
 		"route_i": int(extra.get("route_i", 0)),
 		"alert": false,
+		"discovered": false,
 		"alert_timer": 0.0,
+		"awareness_t": 0.0,
 		"aim_t": 0.0,
+		"shots_at_target": 0,
+		"suppressed_t": 0.0,
+		"lost_los_t": 0.0,
 		"fire_cd": _rng_ai.randf_range(0.4, 1.6),
 		"capture_t": 0.0,
 		"move_speed": 0.0,
@@ -1506,7 +1517,7 @@ func advance(dt: float) -> void:
 	var input_for_player: Dictionary = _virtual_input if not _virtual_input.is_empty() else {}
 	player.step(delta, input_for_player)
 	if not _virtual_input.is_empty():
-		for key in ["fire", "reload", "grenade", "melee", "crouch_toggle", "jump"]:
+		for key in ["fire", "reload", "grenade", "melee", "jump"]:
 			_virtual_input[key] = false
 		_virtual_input["look"] = Vector2.ZERO
 	_update_melee_window()
@@ -2271,9 +2282,10 @@ func _sweep_projectile_segment(proj: Dictionary, start: Vector3, end: Vector3) -
 	var hit_kind: String = ""
 	var hit_rec: Dictionary = {}
 	var hit_data: Dictionary = {}
+	var hit_garrison_id: int = -1
 	var seg_len: float = start.distance_to(end)
 	if seg_len <= 0.00001:
-		return {"t": 2.0, "kind": "", "rec": {}, "hit": {}}
+		return {"t": 2.0, "kind": "", "rec": {}, "hit": {}, "garrison_id": -1}
 	var terrain_t: float = _sweep_terrain_t(start, end)
 	if terrain_t >= 0.0 and terrain_t < best_t:
 		best_t = terrain_t
@@ -2316,6 +2328,26 @@ func _sweep_projectile_segment(proj: Dictionary, start: Vector3, end: Vector3) -
 				hit_kind = "enemy"
 				hit_rec = rec
 				hit_data = hit
+				hit_garrison_id = -1
+		if ambient != null and is_instance_valid(ambient):
+			for target_v in (ambient.call("get_hittable_garrison") as Array):
+				var target: Dictionary = target_v as Dictionary
+				var g_actor: Node3D = target.get("actor", null) as Node3D
+				if g_actor == null or not is_instance_valid(g_actor):
+					continue
+				var g_hit: Dictionary = CombatBallistics.locate_hit_segment(
+					start, end, g_actor.call("hit_origin"), float(g_actor.get("aim_yaw_deg")), true
+				)
+				if g_hit.is_empty():
+					continue
+				var gd: float = float(g_hit.get("distance", seg_len))
+				var gt: float = clampf(gd / seg_len, 0.0, 1.0)
+				if gt < best_t:
+					best_t = gt
+					hit_kind = "garrison"
+					hit_rec = {}
+					hit_data = g_hit
+					hit_garrison_id = int(target.get("id", -1))
 	elif pkind == "enemy":
 		if player != null and player.is_alive() and pside != player_side:
 			var feet: Vector3 = player.position
@@ -2331,12 +2363,34 @@ func _sweep_projectile_segment(proj: Dictionary, start: Vector3, end: Vector3) -
 				best_t = pt
 				hit_kind = "player"
 				hit_data = {"point": start.lerp(end, pt), "zone": "torso"}
-	return {"t": best_t, "kind": hit_kind, "rec": hit_rec, "hit": hit_data}
+	return {"t": best_t, "kind": hit_kind, "rec": hit_rec, "hit": hit_data, "garrison_id": hit_garrison_id}
 
 
 func _resolve_projectile_impact(proj: Dictionary, hit: Dictionary, hit_pos: Vector3, travelled: float) -> void:
 	var hk: String = str(hit.get("kind", ""))
 	var kind_label: String = ("player" if hk == "enemy" else ("enemy" if hk == "player" else "world"))
+	if hk == "garrison":
+		var gid: int = int(hit.get("garrison_id", -1))
+		var g_hit_data: Dictionary = hit.get("hit", {}) as Dictionary
+		var g_zone: String = str(g_hit_data.get("zone", "torso"))
+		var g_damage: float = float(Rules.player_hit_damage(
+			str(proj.get("weapon_id", "smle_no1_mk3")), g_zone, travelled, _rng_combat.randf()
+		))
+		shots_hit += 1
+		if hud != null:
+			hud.show_hit_marker()
+		if fx != null:
+			fx.spawn_impact(hit_pos, "stone" if g_zone == "head" else "mud")
+		_play_3d("impact.mud", hit_pos, -6.0)
+		if ambient != null and is_instance_valid(ambient) and gid >= 0:
+			var g_res: Dictionary = ambient.call("apply_garrison_hit", gid, g_damage, g_zone, hit_pos) as Dictionary
+			if bool(g_res.get("killed", false)):
+				garrison_kills += 1
+		_alert_enemies_near(hit_pos, 18.0, 12.0)
+		_suppress_enemies_near(hit_pos, ENEMY_SUPPRESSION_RADIUS_M, 1.6)
+		if ambient != null and is_instance_valid(ambient):
+			ambient.call("suppress_near", hit_pos, GARRISON_SUPPRESSION_RADIUS_M, GARRISON_SUPPRESSION_TIME_S)
+		return
 	if hk == "enemy":
 		var rec: Dictionary = hit.get("rec", {}) as Dictionary
 		if rec.is_empty() or not bool(rec.get("alive", false)):
@@ -2357,11 +2411,25 @@ func _resolve_projectile_impact(proj: Dictionary, hit: Dictionary, hit_pos: Vect
 			fx.spawn_impact(hit_pos, "stone" if zone == "head" else "mud")
 		_play_3d("impact.mud", hit_pos, -6.0)
 		_damage_enemy(rec, damage, zone, hit_pos)
-		_alert_enemies_near(hit_pos, 18.0, 15.0)
+		_alert_enemies_near(hit_pos, 18.0, 12.0)
+		_suppress_enemies_near(hit_pos, ENEMY_SUPPRESSION_RADIUS_M, ENEMY_SUPPRESSION_TIME_S)
+		if ambient != null and is_instance_valid(ambient):
+			ambient.call("suppress_near", hit_pos, GARRISON_SUPPRESSION_RADIUS_M, GARRISON_SUPPRESSION_TIME_S)
 	elif hk == "player":
 		var dmg: float = float(proj.get("damage", 0.0))
-		if player != null and player.is_alive():
-			player.take_damage(dmg, str(proj.get("side", "")))
+		if player != null and player.is_alive() and dmg > 0.0:
+			var now_t: float = float(state.time) if state != null else mission_elapsed
+			if absf(now_t - _incoming_hit_time) <= 1.0e-6:
+				_incoming_same_time_damage += dmg
+			else:
+				_incoming_hit_time = now_t
+				_incoming_same_time_damage = dmg
+			if float(player.vitals.health) >= 1.0:
+				var prior_dmg: float = _incoming_same_time_damage - dmg
+				var room: float = maxf(0.0, float(player.vitals.health) - 1.0 - prior_dmg)
+				dmg = minf(dmg, room)
+			if dmg > 0.0:
+				player.take_damage(dmg, str(proj.get("side", "")))
 		if fx != null:
 			fx.spawn_impact(hit_pos, "mud")
 		_play_3d("impact.mud", hit_pos, -7.0)
@@ -2369,6 +2437,11 @@ func _resolve_projectile_impact(proj: Dictionary, hit: Dictionary, hit_pos: Vect
 		if fx != null:
 			fx.spawn_impact(hit_pos, "stone" if hk == "kit" else _surface_at_world(hit_pos))
 		_play_3d("impact.mud", hit_pos, -9.0)
+		if str(proj.get("kind", "")) == "player":
+			_alert_enemies_near(hit_pos, 28.0, 5.0)
+			_suppress_enemies_near(hit_pos, ENEMY_SUPPRESSION_RADIUS_M, 1.4)
+			if ambient != null and is_instance_valid(ambient):
+				ambient.call("suppress_near", hit_pos, GARRISON_SUPPRESSION_RADIUS_M, 1.4)
 	if str(proj.get("kind", "")) == "player":
 		proj["last_impact"] = kind_label
 
@@ -2482,6 +2555,25 @@ func _surface_at_world(p: Vector3) -> String:
 	return "mud"
 
 
+func get_combat_target_state() -> Dictionary:
+	if player == null or not is_instance_valid(player):
+		return {"alive": false}
+	var peeking: bool = bool(player.call("is_peeking"))
+	var exposed: bool = _is_exposed_pos(player.position) or peeking
+	return {
+		"alive": bool(player.call("is_alive")),
+		"position": player.position,
+		"eye": player.eye_world(),
+		"exposed": exposed,
+		"peeking": peeking,
+		"crouched": str(player.movement.stance) == "crouch",
+		"moving": player.last_moved_distance > 0.0005,
+		"sprinting": bool(player.movement.sprinting),
+		"noisy": _player_gunfire_alert_t > 0.0,
+		"health": float(player.vitals.health),
+	}
+
+
 func _alert_enemies_near(pos: Vector3, radius: float, alert_seconds: float) -> void:
 	for rec_v in enemies:
 		var rec: Dictionary = rec_v as Dictionary
@@ -2493,7 +2585,22 @@ func _alert_enemies_near(pos: Vector3, radius: float, alert_seconds: float) -> v
 		if Vector2(actor.position.x - pos.x, actor.position.z - pos.z).length() <= radius:
 			rec["alert"] = true
 			rec["alert_timer"] = maxf(float(rec.get("alert_timer", 0.0)), alert_seconds)
+			rec["awareness_t"] = maxf(float(rec.get("awareness_t", 0.0)), 0.35)
 			rec["last_seen"] = player.position
+
+
+func _suppress_enemies_near(pos: Vector3, radius: float, seconds: float) -> void:
+	for rec_v in enemies:
+		var rec: Dictionary = rec_v as Dictionary
+		if not bool(rec.get("alive", false)):
+			continue
+		var actor: Node3D = rec["actor"] as Node3D
+		if actor == null or not is_instance_valid(actor):
+			continue
+		if Vector2(actor.position.x - pos.x, actor.position.z - pos.z).length() <= radius:
+			rec["suppressed_t"] = maxf(float(rec.get("suppressed_t", 0.0)), seconds)
+			rec["aim_t"] = maxf(0.0, float(rec.get("aim_t", 0.0)) * 0.25)
+			rec["fire_cd"] = maxf(float(rec.get("fire_cd", 0.0)), 0.35)
 
 
 func _damage_enemy(rec: Dictionary, damage: float, zone: String, hit_point: Vector3) -> void:
@@ -2502,6 +2609,8 @@ func _damage_enemy(rec: Dictionary, damage: float, zone: String, hit_point: Vect
 	rec["health"] = float(rec["health"]) - damage
 	rec["alert"] = true
 	rec["alert_timer"] = 15.0
+	rec["awareness_t"] = maxf(float(rec.get("awareness_t", 0.0)), 4.0)
+	rec["discovered"] = true
 	rec["last_seen"] = player.position
 	var actor: Node3D = rec["actor"] as Node3D
 	if float(rec["health"]) <= 0.0:
@@ -2513,8 +2622,9 @@ func _damage_enemy(rec: Dictionary, damage: float, zone: String, hit_point: Vect
 		_play_3d("impact.mud", hit_point, -4.0)
 	elif actor != null and is_instance_valid(actor):
 		rec["aim_t"] = 0.0
+		rec["suppressed_t"] = maxf(float(rec.get("suppressed_t", 0.0)), 1.8)
 		if zone == "head":
-			rec["fire_cd"] = maxf(float(rec.get("fire_cd", 0.0)), 1.0)
+			rec["fire_cd"] = maxf(float(rec.get("fire_cd", 0.0)), 1.4)
 
 
 func _update_melee_window() -> void:
@@ -2699,7 +2809,9 @@ func _update_enemies(delta: float) -> void:
 	var crouched: bool = str(player.movement.stance) == "crouch"
 	var moving: bool = player.last_moved_distance > 0.0005
 	var sprinting: bool = bool(player.movement.sprinting)
-	var player_exposed: bool = player.is_alive() and _is_exposed_pos(p_pos)
+	var p_peeking: bool = bool(player.call("is_peeking"))
+	var player_exposed: bool = player.is_alive() and (_is_exposed_pos(p_pos) or p_peeking)
+	var player_noisy: bool = _player_gunfire_alert_t > 0.0
 	var kept: Array = []
 	var overlay_candidates: Array = []
 	var exposed_runners: int = 0
@@ -2753,28 +2865,44 @@ func _update_enemies(delta: float) -> void:
 		var fov_half_cos: float = cos(deg_to_rad(clampf(float(data.get("fov_degrees", 180.0)) * 0.5, 30.0, 180.0)))
 		var can_see: bool = false
 		var want_los: bool = false
-		if flat_dist < 7.5:
-			can_see = true
+		var heard_gunfire: bool = player_noisy and flat_dist <= float(data.get("hearing_range", 46.0))
+		if flat_dist < 7.5 and player.is_alive():
+			want_los = true
 		elif flat_dist <= vision * 1.15 and facing_dot >= fov_half_cos * 0.85:
 			want_los = true
 		elif player_exposed and flat_dist <= minf(vision * 1.75, 62.0) and facing_dot >= -0.25:
 			want_los = true
+		elif heard_gunfire and facing_dot >= -0.5:
+			want_los = true
 		if want_los and player.is_alive():
 			can_see = _has_los(pos + Vector3(0.0, 1.35, 0.0), p_eye)
-		var heard_gunfire: bool = _player_gunfire_alert_t > 0.0 and flat_dist <= float(data.get("hearing_range", 46.0))
-		if can_see and player.is_alive():
-			rec["alert"] = true
-			rec["alert_timer"] = maxf(float(rec["alert_timer"]), 5.0)
+		var los: bool = can_see and player.is_alive()
+		var awareness_t: float = float(rec.get("awareness_t", 0.0))
+		var discovery_delay: float = Rules.enemy_discovery_delay(data, flat_dist, crouched, player_exposed, heard_gunfire)
+		if los:
+			var rate: float = Rules.enemy_awareness_rate(player_exposed, crouched, moving, player_noisy, heard_gunfire)
+			awareness_t = minf(discovery_delay * 1.5 + 1.0, awareness_t + delta * rate)
 			rec["last_seen"] = p_pos
 		elif heard_gunfire:
-			rec["alert"] = true
-			rec["alert_timer"] = maxf(float(rec["alert_timer"]), 3.5)
+			awareness_t = minf(discovery_delay, awareness_t + delta * 0.75)
 			rec["last_seen"] = p_pos
+		else:
+			awareness_t = maxf(0.0, awareness_t - delta * 0.85)
+		rec["awareness_t"] = awareness_t
+		var discovered_now: bool = los and Rules.enemy_discovered(awareness_t, discovery_delay)
+		rec["discovered"] = discovered_now
+		if discovered_now:
+			rec["alert"] = true
+			rec["alert_timer"] = maxf(float(rec["alert_timer"]), 5.0)
+		elif heard_gunfire:
+			rec["alert"] = true
+			rec["alert_timer"] = maxf(float(rec["alert_timer"]), 2.4)
 		else:
 			rec["alert_timer"] = maxf(0.0, float(rec["alert_timer"]) - delta)
 			if float(rec["alert_timer"]) <= 0.0:
 				rec["alert"] = false
-		var los: bool = can_see and player.is_alive()
+		var suppressed_t: float = maxf(0.0, float(rec.get("suppressed_t", 0.0)) - delta)
+		rec["suppressed_t"] = suppressed_t
 		var group: String = str(rec["group"])
 		var role: String = str(rec["role"])
 		var cover: float = float(rec.get("cover", _terrain_cover_at(pos)))
@@ -2794,8 +2922,10 @@ func _update_enemies(delta: float) -> void:
 				var d2: Vector2 = Vector2(tgt.x - pos.x, tgt.z - pos.z)
 				if d2.length() > 0.2:
 					desired_yaw = rad_to_deg(atan2(-d2.x, -d2.y))
-			if bool(rec["alert"]) and los and flat_dist < 72.0:
+			if discovered_now and los and flat_dist < 72.0:
 				aiming = true
+			if suppressed_t > 0.0:
+				crouch_target = maxf(crouch_target, 0.62)
 		else:
 			var route: Array = rec.get("route", []) as Array
 			var route_i: int = int(rec.get("route_i", 0))
@@ -2876,11 +3006,18 @@ func _update_enemies(delta: float) -> void:
 					rec["cover"] = next_cover
 					rec["cover_pos"] = Vector2(pos.x, pos.z)
 					rec["exposed"] = next_cover < ENEMY_EXPOSED_COVER_MAX
-			if bool(rec["alert"]) and los and flat_dist <= 70.0:
+			if heard_gunfire and bool(rec["alert"]):
+				var patrol_tp: Vector2 = Vector2(p_pos.x - pos.x, p_pos.z - pos.z)
+				if patrol_tp.length() > 0.2:
+					desired_yaw = rad_to_deg(atan2(-patrol_tp.x, -patrol_tp.y))
+			if discovered_now and los and flat_dist <= 70.0:
 				aiming = true
 				var tp: Vector2 = Vector2(p_pos.x - pos.x, p_pos.z - pos.z)
 				if tp.length() > 0.2:
 					desired_yaw = rad_to_deg(atan2(-tp.x, -tp.y))
+			if suppressed_t > 0.0:
+				crouch_target = maxf(crouch_target, 0.62)
+				move_speed_target *= 0.65
 			# Probe/defense wave capture pressure on hold nodes.
 			if mission_kind == "defense" and (group == "probe" or group == "wave"):
 				var node_id: String = str(rec.get("target_node", ""))
@@ -2908,37 +3045,42 @@ func _update_enemies(delta: float) -> void:
 		# Commit logical position to the visual actor before firing/LOD updates.
 		if actor != null and is_instance_valid(actor):
 			actor.position = pos
-		# Firing / grenade attacks
+		# Firing / grenade attacks: discovery + aim settle before any shot.
 		rec["fire_cd"] = maxf(0.0, float(rec["fire_cd"]) - delta)
 		var weapon_id: String = str(data.get("weapon_id", "smle_no1_mk3"))
 		var is_pistol: bool = weapon_id in ["webley_mk6", "luger_p08"]
 		var fire_range: float = 34.0 if is_pistol else (66.0 if role == "sniper" else 58.0)
-		if player_exposed and bool(rec["alert"]) and los:
+		if player_exposed and discovered_now and los:
 			fire_range += ENEMY_EXPOSED_FIRE_RANGE_BONUS_M
-		if bool(rec["alert"]) and los and flat_dist <= fire_range:
+		if discovered_now and los and flat_dist <= fire_range and suppressed_t <= 0.0:
 			aiming = true
 			rec["aim_pose"] = true
 			rec["aim_t"] = float(rec["aim_t"]) + delta
-			var settle: float = 1.25 if role == "sniper" else (0.9 if not is_pistol else 0.65)
-			if player_exposed:
-				settle *= ENEMY_EXPOSED_SETTLE_MULT
-				if float(rec["aim_t"]) < settle:
-					# Stagger the exposed-target volley by deterministic per-id delay.
-					rec["fire_cd"] = maxf(float(rec["fire_cd"]), 0.12 + 0.16 * float(int(rec["id"]) % 6))
+			rec["lost_los_t"] = 0.0
+			var settle: float = Rules.enemy_aim_settle_time(data, flat_dist, player_exposed or p_peeking)
 			var role_bomber: bool = role == "bomber"
-			if role_bomber and flat_dist >= 7.0 and flat_dist <= 23.0 and float(rec["aim_t"]) >= 1.1 and float(rec["fire_cd"]) <= 0.0:
+			if role_bomber and flat_dist >= 7.0 and flat_dist <= 23.0 and float(rec["aim_t"]) >= 1.15 and float(rec["fire_cd"]) <= 0.0:
 				_enemy_throw_grenade(rec, p_pos)
 				rec["aim_t"] = 0.0
 				rec["fire_cd"] = 5.8
 			elif float(rec["aim_t"]) >= settle and float(rec["fire_cd"]) <= 0.0 and role != "bomber":
-				_enemy_fire(rec, p_eye, flat_dist, crouched, moving, sprinting, is_pistol, player_exposed)
+				var first_shot: bool = int(rec.get("shots_at_target", 0)) == 0
+				var suppression_amt: float = clampf(suppressed_t / maxf(0.1, ENEMY_SUPPRESSION_TIME_S), 0.0, 1.0)
+				_enemy_fire(rec, p_eye, flat_dist, crouched, moving, sprinting, is_pistol, player_exposed or p_peeking, first_shot, suppression_amt)
 				rec["aim_t"] = 0.0
-				var base_cd: float = 1.15 if is_pistol else (2.7 if role == "sniper" else 2.15)
-				if player_exposed:
-					base_cd *= ENEMY_EXPOSED_FIRE_CD_MULT
-				rec["fire_cd"] = base_cd + _rng_ai.randf() * 0.6
+				rec["shots_at_target"] = int(rec.get("shots_at_target", 0)) + 1
+				var base_cd: float = 1.25 if is_pistol else (3.15 if role == "sniper" else 2.45)
+				rec["fire_cd"] = base_cd + _rng_ai.randf() * 0.8
 		else:
-			rec["aim_t"] = maxf(0.0, float(rec["aim_t"]) - delta * 0.8)
+			rec["aim_t"] = maxf(0.0, float(rec["aim_t"]) - delta * (1.6 if not los else 0.8))
+			if los:
+				rec["lost_los_t"] = 0.0
+			else:
+				rec["lost_los_t"] = float(rec.get("lost_los_t", 0.0)) + delta
+				if float(rec["lost_los_t"]) >= 0.35:
+					rec["aim_t"] = 0.0
+				if float(rec["lost_los_t"]) >= 1.2:
+					rec["shots_at_target"] = 0
 		# Smooth facing and update actor state
 		var cur_yaw: float = float(rec["aim_yaw"])
 		var turn_speed: float = 260.0 if aiming else 200.0
@@ -2974,47 +3116,147 @@ func _update_enemies(delta: float) -> void:
 		actor.call("advance", delta, overlay_ids.has(int(rec["id"])))
 
 
-func _enemy_fire(rec: Dictionary, p_eye: Vector3, flat_dist: float, crouched: bool, moving: bool, sprinting: bool, is_pistol: bool, target_exposed: bool = false) -> void:
+func _enemy_fire(
+	rec: Dictionary,
+	p_eye: Vector3,
+	flat_dist: float,
+	crouched: bool,
+	moving: bool,
+	sprinting: bool,
+	is_pistol: bool,
+	target_exposed: bool = false,
+	first_shot: bool = false,
+	suppression: float = 0.0
+) -> void:
 	var actor: Node3D = rec["actor"] as Node3D
 	if actor == null or not is_instance_valid(actor):
 		return
 	var data: Dictionary = rec["data"] as Dictionary
 	var muzzle: Vector3 = actor.call("muzzle_world")
-	var target: Vector3 = p_eye
-	var chance: float = Rules.enemy_hit_chance(data, flat_dist, crouched, moving, sprinting, float(rec["aim_t"]), target_exposed)
+	resolve_incoming_shot({
+		"source": "mission_enemy",
+		"actor": actor,
+		"origin": muzzle,
+		"target": p_eye,
+		"side": str(rec["side"]),
+		"role": str(rec["role"]),
+		"enemy_data": data,
+		"weapon_id": str(data.get("weapon_id", "smle_no1_mk3")),
+		"flat_dist": flat_dist,
+		"target_crouched": crouched,
+		"target_moving": moving,
+		"target_sprinting": sprinting,
+		"target_exposed": target_exposed,
+		"aim_seconds": float(rec.get("aim_t", 0.0)),
+		"awareness_seconds": float(rec.get("awareness_t", 0.0)),
+		"first_shot": first_shot,
+		"suppression": suppression,
+		"is_pistol": is_pistol,
+		"shooter_id": int(rec.get("id", 0)),
+	})
+
+
+func resolve_incoming_shot(payload: Dictionary) -> Dictionary:
+	## Single enemy-to-player shot boundary used by mission AI and the opposing
+	## trench garrison: fairness roll decides the aim point, then a real flying
+	## projectile (travel time, drop, drag, swept collision) carries the shot.
+	if mission_finished or player == null or not player.is_alive():
+		return {"fired": false, "hit": false, "reason": "unavailable"}
+	var source_name: String = str(payload.get("source", "mission_enemy"))
+	var origin: Vector3 = payload.get("origin", Vector3.ZERO) as Vector3
+	var target: Vector3 = payload.get("target", player.eye_world()) as Vector3
+	var side_value: String = str(payload.get("side", enemy_side))
+	var data_v: Variant = payload.get("enemy_data", null)
+	var data: Dictionary = data_v as Dictionary if data_v is Dictionary else {"weapon_id": "smle_no1_mk3", "damage": 16, "accuracy": 1.0}
+	var weapon_id: String = str(payload.get("weapon_id", data.get("weapon_id", "smle_no1_mk3")))
+	var is_pistol: bool = bool(payload.get("is_pistol", weapon_id in ["webley_mk6", "luger_p08"]))
+	var flat_dist: float = float(payload.get("flat_dist", origin.distance_to(target)))
+	var crouched: bool = bool(payload.get("target_crouched", str(player.movement.stance) == "crouch"))
+	var moving: bool = bool(payload.get("target_moving", player.last_moved_distance > 0.0005))
+	var sprinting: bool = bool(payload.get("target_sprinting", bool(player.movement.sprinting)))
+	var target_exposed: bool = bool(payload.get("target_exposed", false))
+	var aim_s: float = float(payload.get("aim_seconds", 0.0))
+	var awareness_s: float = float(payload.get("awareness_seconds", -1.0))
+	var first_shot: bool = bool(payload.get("first_shot", false))
+	var suppression: float = float(payload.get("suppression", 0.0))
+	var chance: float = Rules.enemy_hit_chance(
+		data, flat_dist, crouched, moving, sprinting, aim_s, target_exposed,
+		awareness_s, first_shot, suppression
+	)
 	if is_pistol:
 		chance *= 0.82
-	if target_exposed:
-		# Exposed return fire mixes visible suppression bursts with aimed shots.
-		if _rng_combat.randf() >= ENEMY_EXPOSED_SUPPRESSION_AIMED_FRACTION:
-			chance *= ENEMY_EXPOSED_SUPPRESSION_CHANCE_MULT
-	var hit_roll: bool = Rules.roll_enemy_shot(chance, _rng_combat.randf())
+	if source_name == "garrison":
+		chance = minf(chance * 2.0, Rules.GARRISON_PLAYER_HIT_CAP)
+	var roll_v: Variant = payload.get("roll", null)
+	var roll: float = float(roll_v) if typeof(roll_v) == TYPE_FLOAT or typeof(roll_v) == TYPE_INT else _rng_combat.randf()
+	var hit: bool = Rules.roll_enemy_shot(chance, roll)
 	var end_point: Vector3 = target
-	if not hit_roll:
-		var miss_dir: Vector3 = (_rng_vfx.randf_range(-1.0, 1.0) * Vector3(1.0, 0.0, 0.0) + Vector3(0.0, _rng_vfx.randf_range(0.05, 0.9), 0.0) + _rng_vfx.randf_range(-1.0, 1.0) * Vector3(0.0, 0.0, 1.0)).normalized()
-		var miss_dist: float = _rng_vfx.randf_range(0.7, 2.4)
-		end_point = target + miss_dir * miss_dist
-	var shot_dir: Vector3 = (end_point - muzzle)
+	var miss_dist: float = 0.0
+	if not hit:
+		var miss_offset_v: Variant = payload.get("miss_offset", null)
+		var miss_offset: Vector3
+		if typeof(miss_offset_v) == TYPE_VECTOR3:
+			miss_offset = miss_offset_v as Vector3
+		else:
+			miss_offset = (
+				_rng_vfx.randf_range(-1.0, 1.0) * Vector3(1.0, 0.0, 0.0)
+				+ Vector3(0.0, _rng_vfx.randf_range(0.05, 0.9), 0.0)
+				+ _rng_vfx.randf_range(-1.0, 1.0) * Vector3(0.0, 0.0, 1.0)
+			).normalized()
+			miss_offset *= _rng_vfx.randf_range(0.7, 2.4)
+			if first_shot:
+				miss_offset *= 1.25
+		end_point = target + miss_offset
+		miss_dist = miss_offset.length()
+	var shot_dir: Vector3 = end_point - origin
 	if shot_dir.length() < 0.01:
 		shot_dir = Vector3(0.0, 0.0, -1.0)
 	shot_dir = shot_dir.normalized()
 	if fx != null:
-		fx.spawn_muzzle(muzzle, 0.85)
-		fx.spawn_gun_smoke(muzzle, shot_dir, 0.8)
-	actor.call("kick_fire")
-	var fire_event: String = "weapon.%s.fire" % ("smle" if str(rec["side"]) == Rules.SIDE_BRITISH else "gew98")
+		fx.spawn_muzzle(origin, 0.85)
+		fx.spawn_gun_smoke(origin, shot_dir, 0.8)
+		# Immediate visible tracer line for readability; projectile carries the
+		# real delayed impact/flight.
+		fx.spawn_tracer(origin, end_point)
+	var actor_v: Variant = payload.get("actor", null)
+	if actor_v is Node3D and is_instance_valid(actor_v as Node3D):
+		(actor_v as Node3D).call("kick_fire")
+	var fire_event: String = "weapon.%s.fire" % ("smle" if side_value == Rules.SIDE_BRITISH else "gew98")
 	if is_pistol:
 		fire_event = "weapon.pistol.fire"
-	_play_3d(fire_event, muzzle, 0.0)
-	var dmg: int = Rules.player_damage_for_hit(data)
-	if is_pistol:
-		dmg = maxi(6, int(round(float(dmg) * 0.72)))
-	var weapon_id: String = str(data.get("weapon_id", "smle_no1_mk3"))
-	# Actual projectile: travels from the enemy muzzle, can be blocked by
-	# terrain/parapets/kit or dodged while in flight.
-	fire_projectile(muzzle, shot_dir, weapon_id, "enemy", str(rec["side"]), {
-		"shooter_id": int(rec["id"]), "damage": float(dmg), "is_pistol": is_pistol,
+	if source_name == "mission_enemy" or flat_dist <= 120.0:
+		_play_3d(fire_event, origin, 0.0)
+	if source_name == "mission_enemy":
+		mission_enemy_shots += 1
+		if hit:
+			mission_enemy_hits += 1
+		else:
+			mission_enemy_near_misses += 1
+	var dmg: float = 0.0
+	if hit:
+		dmg = float(Rules.player_damage_for_hit(data)) * float(payload.get("damage_mult", 1.0))
+		if is_pistol:
+			dmg = maxf(6.0, round(dmg * 0.72))
+	elif miss_dist <= Rules.GARRISON_NEAR_MISS_M and hud != null and flat_dist <= 220.0:
+		hud.flash_damage(0.07)
+	# Actual damage/impact resolves when the projectile reaches the player or
+	# world collider (can be dodged, blocked by parapets/terrain or miss).
+	fire_projectile(origin, shot_dir, weapon_id, "enemy", side_value, {
+		"shooter_id": int(payload.get("shooter_id", 0)),
+		"damage": dmg,
+		"is_pistol": is_pistol,
 	})
+	return {
+		"fired": true,
+		"hit": hit,
+		"chance": snappedf(chance, 0.0001),
+		"roll": snappedf(roll, 0.0001),
+		"damage": dmg,
+		"end_point": end_point,
+		"miss_distance": miss_dist,
+		"source": source_name,
+		"projectile": true,
+	}
 
 
 func _enemy_throw_grenade(rec: Dictionary, target_feet: Vector3) -> void:
@@ -3715,7 +3957,10 @@ func _refresh_hud() -> void:
 	if bool(hd["downed"]):
 		status_parts.append("DOWN — BLEED-OUT %.1fs" % float(hd["bleed_timer"]))
 	else:
-		status_parts.append("CROUCH" if str(hd["stance"]) == "crouch" else ("DOUBLE-TIME" if bool(hd["sprinting"]) else "STAND"))
+		if bool(hd.get("peeking", false)):
+			status_parts.append("PEEK")
+		else:
+			status_parts.append("CROUCH" if str(hd["stance"]) == "crouch" else ("DOUBLE-TIME" if bool(hd["sprinting"]) else "STAND"))
 		if bool(hd["sprinting"]):
 			status_parts.append("STAMINA %d" % int(round(float(hd["stamina"]))))
 		else:
@@ -3931,8 +4176,13 @@ func get_snapshot() -> Dictionary:
 			"route": _route_to_snapshot(rec.get("route", []) as Array),
 			"route_i": int(rec.get("route_i", 0)),
 			"alert": bool(rec.get("alert", false)),
+			"discovered": bool(rec.get("discovered", false)),
 			"alert_timer": float(rec.get("alert_timer", 0.0)),
+			"awareness_t": float(rec.get("awareness_t", 0.0)),
 			"aim_t": float(rec.get("aim_t", 0.0)),
+			"shots_at_target": int(rec.get("shots_at_target", 0)),
+			"suppressed_t": float(rec.get("suppressed_t", 0.0)),
+			"lost_los_t": float(rec.get("lost_los_t", 0.0)),
 			"fire_cd": float(rec.get("fire_cd", 0.0)),
 			"capture_t": float(rec.get("capture_t", 0.0)),
 			"crouch": float(rec.get("crouch", 0.0)),
@@ -3966,6 +4216,12 @@ func get_snapshot() -> Dictionary:
 		"atmos_last_event": _atmos_last_event,
 		"was_bayonet_window": _was_bayonet_window,
 		"interact_hold_consumed": _interact_hold_consumed,
+		"mission_enemy_shots": mission_enemy_shots,
+		"mission_enemy_hits": mission_enemy_hits,
+		"mission_enemy_near_misses": mission_enemy_near_misses,
+		"garrison_kills": garrison_kills,
+		"incoming_hit_time": _incoming_hit_time,
+		"incoming_same_time_damage": _incoming_same_time_damage,
 		"projectile_cursor": _projectile_cursor,
 		"projectile_id_next": _projectile_id_next,
 		"projectiles_spawned_total": projectiles_spawned_total,
@@ -4019,6 +4275,12 @@ func restore_snapshot(snapshot: Dictionary) -> bool:
 	_atmos_last_event = str(extras.get("atmos_last_event", _atmos_last_event))
 	_was_bayonet_window = bool(extras.get("was_bayonet_window", false))
 	_interact_hold_consumed = bool(extras.get("interact_hold_consumed", false))
+	mission_enemy_shots = int(extras.get("mission_enemy_shots", 0))
+	mission_enemy_hits = int(extras.get("mission_enemy_hits", 0))
+	mission_enemy_near_misses = int(extras.get("mission_enemy_near_misses", 0))
+	garrison_kills = int(extras.get("garrison_kills", 0))
+	_incoming_hit_time = float(extras.get("incoming_hit_time", -1.0))
+	_incoming_same_time_damage = float(extras.get("incoming_same_time_damage", 0.0))
 	_projectile_cursor = int(extras.get("projectile_cursor", 0))
 	_projectile_id_next = int(extras.get("projectile_id_next", 1))
 	projectiles_spawned_total = int(extras.get("projectiles_spawned_total", 0))
@@ -4050,8 +4312,13 @@ func restore_snapshot(snapshot: Dictionary) -> bool:
 		if not rec.is_empty():
 			rec["health"] = clampf(float(spec.get("health", rec["max_health"])), 1.0, float(rec["max_health"]))
 			rec["alert"] = bool(spec.get("alert", false))
+			rec["discovered"] = bool(spec.get("discovered", false))
 			rec["alert_timer"] = float(spec.get("alert_timer", 0.0))
+			rec["awareness_t"] = float(spec.get("awareness_t", 0.0))
 			rec["aim_t"] = float(spec.get("aim_t", 0.0))
+			rec["shots_at_target"] = int(spec.get("shots_at_target", 0))
+			rec["suppressed_t"] = float(spec.get("suppressed_t", 0.0))
+			rec["lost_los_t"] = float(spec.get("lost_los_t", 0.0))
 			rec["fire_cd"] = float(spec.get("fire_cd", 0.0))
 			rec["capture_t"] = float(spec.get("capture_t", 0.0))
 			rec["crouch"] = float(spec.get("crouch", 0.0))

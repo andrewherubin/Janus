@@ -106,7 +106,24 @@ def test_manifest_encodes_reconciled_performance_and_lod_limits():
     assert movement["fall_damage_max"] == 60.0
     assert movement["fall_damage_min_health"] == 1.0
     assert movement["ads_raise_s"] == [0.30, 0.42]
+    assert movement["crouch_mode"] == "hold"
+    assert movement["stand_eye_height_m"] == 1.60
+    assert movement["crouch_eye_height_m"] == 1.15
+    assert movement["crouch_requires_clearance_to_stand"] is True
+    assert movement["peek_enabled"] is True
+    assert 2.7 <= movement["peek_eye_height_m"] <= 3.2
+    assert movement["peek_exposes_player"] is True
+    assert movement["peek_requires_clearance"] is True
+    assert movement["peek_blocks_sprint"] is True
     assert "playtest" in gate0["movement_playtest_update"].lower()
+    fairness = data["combat_fairness"]
+    assert fairness["enemy_discovery_delay_s"] == [0.60, 1.50]
+    assert fairness["enemy_first_shot_miss_mult"] <= 0.5
+    assert fairness["enemy_no_same_frame_lethal"] is True
+    assert fairness["enemy_requires_discovery_before_fire"] is True
+    assert len(fairness["first_contact_warnings"]) >= 3
+    assert fairness["garrison_player_range_m"] >= 150.0
+    assert fairness["garrison_single_shot_boundary"] == "resolve_incoming_shot"
     zones = data["mission_zones"]
     assert zones["defense_hold_radius_m"]["front_strongpoint"] == 15.0
     assert zones["defense_hold_radius_m"]["front_bay_1"] == 12.0
@@ -122,9 +139,23 @@ def test_manifest_encodes_reconciled_performance_and_lod_limits():
     assert ambient["friendly_actors"] + ambient["enemy_actors"] == 28
     assert ambient["rear_friendly_actors"] == 12
     assert ambient["nml_enemy_actors"] == 4
+    assert ambient["enemy_trench_garrison_actors"] == 6
+    assert ambient["enemy_ridge_outpost_actors"] == 4
+    assert ambient["enemy_trench_garrison_actors"] + ambient["enemy_ridge_outpost_actors"] == ambient["enemy_actors"]
     assert ambient["actor_update_far_hz"] <= 12.0
     assert ambient["actor_update_near_distance_m"] <= 35.0
-    assert ambient["damage_to_player"] is False
+    assert ambient["damage_to_player"] is True
+    assert ambient["friendly_ambient_damage_to_player"] is False
+    assert ambient["enemy_garrison_damage_to_player"] is True
+    assert ambient["enemy_garrison_killable"] is True
+    assert ambient["enemy_garrison_uses_shared_shot_boundary"] is True
+    assert ambient["enemy_garrison_suppressible"] is True
+    assert ambient["enemy_garrison_duck_after_shot"] is True
+    assert ambient["enemy_garrison_relocates"] is True
+    assert ambient["garrison_respawn_s"] == [10.0, 16.0]
+    assert ambient["garrison_player_facing_cos"] == 0.25
+    assert "combat_fairness" in data
+    assert data["ballistics"]["projectile_pool"] == 128
     assert ambient["counts_as_mission_enemy"] is False
     assert ambient["affects_objectives"] is False
     ballistics = data["ballistics"]
