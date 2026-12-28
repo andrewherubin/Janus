@@ -1073,15 +1073,10 @@ func _legs_pose(poser: RefCounted, left_ankle: Vector3, right_ankle: Vector3, le
 
 
 func _hand_grip_offsets(wd: Dictionary, fp_support: bool = false) -> Dictionary:
-	# Weapon-local hand frames: local +X = weapon right, +Y = up, -Z = muzzle.
-	# Right hand: palm on the right/lower side of the stock wrist, fingers
-	# pointing forward along the stock and curling left/up around it; the
-	# radial (+X hand) side is up/right (index finger forward near the trigger).
+	# Legacy weapon-local hand frames used for weapons without a weapon_fit entry.
 	var nr: Vector3 = Vector3(-0.88, 0.42, 0.10).normalized()
 	var fr: Vector3 = Vector3(-0.33, 0.12, -0.94).normalized()
 	fr = (fr - nr * fr.dot(nr)).normalized()
-	# Left hand: palm cupped under the fore-end from below-left, fingers
-	# pointing forward along the stock and curling up the right side.
 	var nl: Vector3 = Vector3(0.18, 0.96, 0.20).normalized()
 	var fl: Vector3 = Vector3(0.22, 0.10, -0.97).normalized()
 	fl = (fl - nl * fl.dot(nl)).normalized()
@@ -1090,9 +1085,6 @@ func _hand_grip_offsets(wd: Dictionary, fp_support: bool = false) -> Dictionary:
 	var grip_contact: Vector3 = wd["grip_contact"] as Vector3
 	var fore_contact: Vector3 = wd["fore_contact"] as Vector3
 	if fp_support:
-		# First-person arms can reach further down the fore-end when the
-		# shoulder rig is moved forward; placing the support hand there keeps
-		# it visibly separate from the trigger hand and off the receiver.
 		fore_contact = Vector3(-0.004, -0.038, -0.235)
 	var wrist_r_local: Vector3 = grip_contact - fr * palm_y - nr * palm_z
 	var wrist_l_local: Vector3 = fore_contact - fl * palm_y - nl * palm_z
@@ -1102,7 +1094,51 @@ func _hand_grip_offsets(wd: Dictionary, fp_support: bool = false) -> Dictionary:
 	}
 
 
+func _weapon_fit_entry(weapon_id: String, side: String) -> Dictionary:
+	var wf: Variant = _grip_poses.get("weapon_fit", {})
+	if not (wf is Dictionary):
+		return {}
+	var wd: Variant = (wf as Dictionary).get(weapon_id, {})
+	if not (wd is Dictionary):
+		return {}
+	var key: String = side
+	if side == "r":
+		key = "right"
+	elif side == "l":
+		key = "left"
+	var e: Variant = (wd as Dictionary).get(key, {})
+	return e if e is Dictionary else {}
+
+
+func _weapon_fit_wrist_local(weapon_id: String, side: String) -> Vector3:
+	var entry: Dictionary = _weapon_fit_entry(weapon_id, side)
+	var wp: Variant = entry.get("wrist_pos_m", [])
+	if wp is Array and (wp as Array).size() == 3:
+		return Vector3(float(wp[0]), float(wp[1]), float(wp[2]))
+	return Vector3.ZERO
+
+
 func _solve_arms_for_weapon(poser: RefCounted, wd: Dictionary, xf: Transform3D, opts: Dictionary) -> void:
+	var pole_r: Vector3 = opts.get("pole_r", Vector3(-0.70, -0.55, -0.45)) as Vector3
+	var pole_l: Vector3 = opts.get("pole_l", Vector3(0.55, -0.75, 0.05)) as Vector3
+	var wid: String = str(wd.get("id", ""))
+	poser.solve_fk()
+	var fit_r: Dictionary = _weapon_fit_entry(wid, "r")
+	var fit_l: Dictionary = _weapon_fit_entry(wid, "l")
+	if not fit_r.is_empty() and not fit_l.is_empty():
+		# Weapon-local fitted grips from grip_poses.json v2: wrist transforms +
+		# authoritative hand rotations + solved finger poses for both hands.
+		poser.apply_weapon_fit_arm(_grip_poses, wid, "r", xf, pole_r)
+		poser.apply_weapon_fit_arm(_grip_poses, wid, "l", xf, pole_l)
+		poser.solve_fk()
+		if _verbose:
+			var target_r: Vector3 = xf * _weapon_fit_wrist_local(wid, "r")
+			var target_l: Vector3 = xf * _weapon_fit_wrist_local(wid, "l")
+			var err_r: float = (poser.bone_pos("hand_r") as Vector3).distance_to(target_r)
+			var err_l: float = (poser.bone_pos("hand_l") as Vector3).distance_to(target_l)
+			print("HAND_REACH %s fit=%s right_wrist_err_mm=%.2f left_wrist_err_mm=%.2f" % [poser.tag, wid, err_r * 1000.0, err_l * 1000.0])
+		return
+	# Fallback for weapons without weapon_fit entries: oriented palm/finger IK.
 	var offs: Dictionary = _hand_grip_offsets(wd)
 	var wrist_r: Vector3 = xf * (offs["wrist_r"] as Vector3)
 	var wrist_l: Vector3 = xf * (offs["wrist_l"] as Vector3)
@@ -1110,16 +1146,21 @@ func _solve_arms_for_weapon(poser: RefCounted, wd: Dictionary, xf: Transform3D, 
 	var nr: Vector3 = (xf.basis * (offs["palm_r"] as Vector3)).normalized()
 	var fl: Vector3 = (xf.basis * (offs["finger_l"] as Vector3)).normalized()
 	var nl: Vector3 = (xf.basis * (offs["palm_l"] as Vector3)).normalized()
-	var pole_r: Vector3 = opts.get("pole_r", Vector3(-0.70, -0.55, -0.45)) as Vector3
-	var pole_l: Vector3 = opts.get("pole_l", Vector3(0.55, -0.70, 0.10)) as Vector3
 	poser.solve_fk()
 	poser.ik_arm_oriented("r", wrist_r, fr, nr, pole_r)
 	poser.ik_arm_oriented("l", wrist_l, fl, nl, pole_l)
 	poser.solve_fk()
 	if not _grip_poses.is_empty():
-		poser.apply_grip_pose(_grip_poses, "r", str(opts.get("grip_r", "rifle_right_grip")))
-		poser.apply_grip_pose(_grip_poses, "l", str(opts.get("grip_l", "rifle_left_support")))
-		poser.solve_fk()
+		var poses: Variant = _grip_poses.get("poses", {})
+		if poses is Dictionary:
+			var pd: Dictionary = poses
+			var g_r: String = str(opts.get("grip_r", "rifle_right_grip"))
+			var g_l: String = str(opts.get("grip_l", "rifle_left_support"))
+			if pd.has(g_r):
+				poser.apply_grip_pose(_grip_poses, "r", g_r)
+			if pd.has(g_l):
+				poser.apply_grip_pose(_grip_poses, "l", g_l)
+			poser.solve_fk()
 	if _verbose:
 		var err_r: float = (poser.bone_pos("hand_r") as Vector3).distance_to(wrist_r)
 		var err_l: float = (poser.bone_pos("hand_l") as Vector3).distance_to(wrist_l)
@@ -1316,8 +1357,14 @@ func _build_diag_jobs() -> void:
 		var wxf: Transform3D = wrap.transform * xf
 		var wb: Basis = wxf.basis
 		var up: Vector3 = wrap.transform.basis.y.normalized()
-		var grip: Vector3 = wxf * (wd["grip_contact"] as Vector3)
-		var fore: Vector3 = wxf * (wd["fore_contact"] as Vector3)
+		var grip_local: Vector3 = wd["grip_contact"] as Vector3
+		var fore_local: Vector3 = wd["fore_contact"] as Vector3
+		if not _weapon_fit_entry(wid, "r").is_empty():
+			grip_local = _weapon_fit_wrist_local(wid, "r") + Vector3(0.0, -0.012, -0.015)
+		if not _weapon_fit_entry(wid, "l").is_empty():
+			fore_local = _weapon_fit_wrist_local(wid, "l") + Vector3(0.0, -0.010, -0.015)
+		var grip: Vector3 = wxf * grip_local
+		var fore: Vector3 = wxf * fore_local
 		var mid: Vector3 = (grip + fore) * 0.5
 		_diag_jobs.append({
 			"name": "diag_%s_right_hand_side" % tag,
@@ -1410,58 +1457,54 @@ func _build_fp_rig() -> void:
 	_fp_rig = Node3D.new()
 	_fp_rig.name = "FPRig"
 	_fp_camera.add_child(_fp_rig)
-	var wbase: Node3D = _weapon_base("smle_no1_mk3")
+	var weapon_id: String = "smle_no1_mk3"
+	var wbase: Node3D = _weapon_base(weapon_id)
 	var abase: Node3D = _character_arms_base("british")
 	if wbase == null or abase == null:
+		return
+	if _weapon_fit_entry(weapon_id, "r").is_empty() or _weapon_fit_entry(weapon_id, "l").is_empty():
 		return
 	var w: Node3D = wbase.duplicate() as Node3D
 	_fp_rig.add_child(w)
 	var inner: Node3D = w.get_child(0) as Node3D
-	var grip_local: Vector3 = Vector3(0.0, -0.026, 0.060)
-	inner.rotation_degrees = Vector3(2.0, 8.5, -8.5)
-	inner.position = Vector3(0.152, -0.132, -0.242) - inner.transform.basis * grip_local
+	# Weapon presentation in camera space: yawed slightly left so the muzzle
+	# converges toward the crosshair, canted a little so the bolt/stock read.
+	inner.rotation_degrees = Vector3(1.5, 8.0, -8.0)
+	var r_wp: Array = _weapon_fit_entry(weapon_id, "r").get("wrist_pos_m", [0.0, 0.0, 0.0])
+	var r_local := Vector3(float(r_wp[0]), float(r_wp[1]), float(r_wp[2]))
+	inner.position = Vector3(0.100, -0.055, -0.145) - inner.transform.basis * r_local
 	var sl: Node = w.find_child("Sling", true, false)
 	if sl is Node3D:
 		(sl as Node3D).visible = false
 	var arms: Node3D = abase.duplicate() as Node3D
-	var model_xf: Transform3D = Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, -1.60, -0.14))
+	var model_xf: Transform3D = Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, -1.60, -0.085))
 	arms.transform = model_xf
 	_fp_rig.add_child(arms)
 	var skel: Skeleton3D = _find_skeleton(arms)
+	if skel == null:
+		return
 	var poser: RefCounted = PoserScript.new()
 	poser.verbose = _verbose
 	poser.setup(skel)
-	var wd_fp: Dictionary = _get_weapon_data("smle_no1_mk3")
-	var offs: Dictionary = _hand_grip_offsets(wd_fp, true)
-	var xf_cam: Transform3D = inner.transform
-	var wrist_r_cam: Vector3 = xf_cam * (offs["wrist_r"] as Vector3)
-	var wrist_l_cam: Vector3 = xf_cam * (offs["wrist_l"] as Vector3)
-	var fr_cam: Vector3 = (xf_cam.basis * (offs["finger_r"] as Vector3)).normalized()
-	var nr_cam: Vector3 = (xf_cam.basis * (offs["palm_r"] as Vector3)).normalized()
-	var fl_cam: Vector3 = (xf_cam.basis * (offs["finger_l"] as Vector3)).normalized()
-	var nl_cam: Vector3 = (xf_cam.basis * (offs["palm_l"] as Vector3)).normalized()
-	var inv_model: Transform3D = model_xf.affine_inverse()
+	# Weapon-local fits are solved in glTF weapon space; transform them into the
+	# FP arms' skeleton model space and let IK bring both elbows in naturally.
+	var fit_xf: Transform3D = model_xf.affine_inverse() * inner.transform
 	var inv_basis: Basis = model_xf.basis.inverse()
-	var wrist_r_model: Vector3 = inv_model * wrist_r_cam
-	var wrist_l_model: Vector3 = inv_model * wrist_l_cam
-	var fr_model: Vector3 = (inv_basis * fr_cam).normalized()
-	var nr_model: Vector3 = (inv_basis * nr_cam).normalized()
-	var fl_model: Vector3 = (inv_basis * fl_cam).normalized()
-	var nl_model: Vector3 = (inv_basis * nl_cam).normalized()
+	var pole_r: Vector3 = (inv_basis * Vector3(0.62, -0.86, 0.10)).normalized()
+	var pole_l: Vector3 = (inv_basis * Vector3(-0.62, -0.86, 0.10)).normalized()
 	poser.verbose = _verbose
 	poser.tag = "FP"
 	poser.reset()
 	poser.solve_fk()
-	poser.ik_arm_oriented("r", wrist_r_model, fr_model, nr_model, Vector3(-0.7, -0.6, -0.4))
-	poser.ik_arm_oriented("l", wrist_l_model, fl_model, nl_model, Vector3(0.6, -0.7, -0.3))
+	var ok_r: bool = poser.apply_weapon_fit_arm(_grip_poses, weapon_id, "r", fit_xf, pole_r)
+	var ok_l: bool = poser.apply_weapon_fit_arm(_grip_poses, weapon_id, "l", fit_xf, pole_l)
+	if not (ok_r and ok_l):
+		return
 	poser.solve_fk()
-	if not _grip_poses.is_empty():
-		poser.apply_grip_pose(_grip_poses, "", "fp_rifle_grip")
-		poser.solve_fk()
 	if _verbose:
-		var ferr_r: float = (poser.bone_pos("hand_r") as Vector3).distance_to(wrist_r_model)
-		var ferr_l: float = (poser.bone_pos("hand_l") as Vector3).distance_to(wrist_l_model)
-		print("HAND_REACH FP right_wrist_err_mm=%.2f left_wrist_err_mm=%.2f" % [ferr_r * 1000.0, ferr_l * 1000.0])
+		var ferr_r: float = (poser.bone_pos("hand_r") as Vector3).distance_to(fit_xf * _weapon_fit_wrist_local(weapon_id, "r"))
+		var ferr_l: float = (poser.bone_pos("hand_l") as Vector3).distance_to(fit_xf * _weapon_fit_wrist_local(weapon_id, "l"))
+		print("HAND_REACH FP fit=%s right_wrist_err_mm=%.2f left_wrist_err_mm=%.2f" % [weapon_id, ferr_r * 1000.0, ferr_l * 1000.0])
 	poser.apply()
 	_fp_rig.visible = false
 

@@ -298,7 +298,7 @@ func _aim(pos: Vector3, target: Vector3, fov: float) -> void:
 	camera.look_at_from_position(pos, target, Vector3.UP)
 
 
-func _snap(name: String) -> void:
+func _snap(name: String, check_points: Array = []) -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
@@ -309,8 +309,65 @@ func _snap(name: String) -> void:
 		"draw_calls": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 		"primitives": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
 		"objects": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)}
+	# Programmatic non-blank / foreground framing check (all shots; hard-gated for grip_* diagnostics)
+	var small := Image.new()
+	small.copy_from(img)
+	small.resize(64, 36, Image.INTERPOLATE_BILINEAR)
+	var sum := 0.0
+	var sum2 := 0.0
+	var uniq := {}
+	var sw := small.get_width()
+	var sh := small.get_height()
+	for yy in range(sh):
+		for xx in range(sw):
+			var c := small.get_pixel(xx, yy)
+			var l := 0.299 * c.r + 0.587 * c.g + 0.114 * c.b
+			sum += l
+			sum2 += l * l
+			uniq[(int(c.r * 15.0) * 256 + int(c.g * 15.0)) * 256 + int(c.b * 15.0)] = true
+	var px := float(sw * sh)
+	var mean_l := sum / px
+	var std_l := sqrt(maxf(0.0, sum2 / px - mean_l * mean_l))
+	var nonblank: bool = std_l > 0.012 and uniq.size() >= 12
+	var in_frame := 0
+	var behind := 0
+	var min_margin := 1.0
+	for pv in check_points:
+		var wp: Vector3 = pv
+		if camera.is_position_behind(wp):
+			behind += 1
+			continue
+		var sp: Vector2 = camera.unproject_position(wp)
+		if sp.x >= 0.0 and sp.x <= float(img.get_width()) and sp.y >= 0.0 and sp.y <= float(img.get_height()):
+			in_frame += 1
+		var mx: float = minf(sp.x, float(img.get_width()) - sp.x) / float(img.get_width())
+		var my: float = minf(sp.y, float(img.get_height()) - sp.y) / float(img.get_height())
+		min_margin = minf(min_margin, minf(mx, my))
+	var framed := true
+	if not check_points.is_empty():
+		framed = in_frame >= max(1, int(ceil(float(check_points.size()) * 0.5)))
+	var is_diag := name.contains("grip_")
+	var diag_pass: bool = nonblank and framed
+	info["diag"] = {
+		"diagnostic": is_diag,
+		"mean": snappedf(mean_l, 0.001),
+		"std": snappedf(std_l, 0.001),
+		"unique_colors": uniq.size(),
+		"nonblank": nonblank,
+		"check_points": check_points.size(),
+		"in_frame": in_frame,
+		"behind": behind,
+		"min_margin": snappedf(min_margin, 0.001),
+		"framed": framed,
+		"pass": diag_pass,
+	}
 	results["shots"].append(info)
 	print("PROBE_SHOT ", name, " ", img.get_width(), "x", img.get_height(), " draws=", info["draw_calls"], " prims=", info["primitives"])
+	if is_diag:
+		if diag_pass:
+			print("PROBE_DIAG_OK ", name, " in=", in_frame, "/", check_points.size(), " mean=", info["diag"]["mean"], " std=", info["diag"]["std"], " uniq=", uniq.size(), " margin=", info["diag"]["min_margin"])
+		else:
+			print("PROBE_DIAG_FAIL ", name, " in=", in_frame, "/", check_points.size(), " nonblank=", nonblank, " framed=", framed, " std=", info["diag"]["std"], " uniq=", uniq.size(), " behind=", behind)
 
 
 func _scene_draws() -> Dictionary:
@@ -534,13 +591,13 @@ func _weapon_data(weapon_id: String) -> Dictionary:
 		return {
 			"id": "smle_no1_mk3",
 			"grip_r": Vector3(0.0, -0.026, 0.060),
-			"support": Vector3(0.0, -0.030, -0.165),
+			"support": Vector3(0.0, -0.030, -0.312),
 			"butt": Vector3(0.0, -0.070, 0.352),
 		}
 	return {
 		"id": "gewehr_98",
 		"grip_r": Vector3(0.0, -0.028, 0.052),
-		"support": Vector3(0.0, -0.032, -0.175),
+		"support": Vector3(0.0, -0.030, -0.222),
 		"butt": Vector3(0.0, -0.074, 0.352),
 	}
 
@@ -602,13 +659,28 @@ func _pose_rifle_grip(poser: RefCounted, wd: Dictionary, opts: Dictionary) -> Tr
 	var support: Vector3 = xf * (wd["support"] as Vector3)
 	var hd_r: Vector3 = (xf.basis * Vector3(-0.2, 0.10, -1.0)).normalized()
 	var hd_l: Vector3 = (xf.basis * Vector3(0.28, 0.12, -1.0)).normalized()
-	poser.solve_fk()
-	poser.ik_arm("r", grip_r - hd_r * 0.065, hd_r, Vector3(-0.70, -0.55, -0.45))
-	poser.ik_arm("l", support - hd_l * 0.07, hd_l, Vector3(0.55, -0.75, 0.05))
+	var pole_r: Vector3 = Vector3(-0.70, -0.55, -0.45)
+	var pole_l: Vector3 = Vector3(0.55, -0.75, 0.05)
+	var wid: String = str(wd.get("id", ""))
+	var fit_r: bool = false
+	var fit_l: bool = false
 	poser.solve_fk()
 	if not grip_doc.is_empty():
-		poser.apply_grip_pose(grip_doc, "r", str(opts.get("grip_r", "rifle_right_grip")))
-		poser.apply_grip_pose(grip_doc, "l", str(opts.get("grip_l", "rifle_left_support")))
+		fit_r = poser.apply_weapon_fit_arm(grip_doc, wid, "r", xf, pole_r)
+		fit_l = poser.apply_weapon_fit_arm(grip_doc, wid, "l", xf, pole_l)
+	if fit_r and fit_l:
+		poser.solve_fk()
+		return xf
+	if not fit_r:
+		poser.ik_arm("r", grip_r - hd_r * 0.065, hd_r, pole_r)
+	if not fit_l:
+		poser.ik_arm("l", support - hd_l * 0.07, hd_l, pole_l)
+	poser.solve_fk()
+	if not grip_doc.is_empty():
+		if not fit_r:
+			poser.apply_grip_pose(grip_doc, "r", str(opts.get("grip_r", "rifle_right_grip")))
+		if not fit_l:
+			poser.apply_grip_pose(grip_doc, "l", str(opts.get("grip_l", "rifle_left_support")))
 		poser.solve_fk()
 	return xf
 
@@ -667,22 +739,33 @@ func _render_grip_figure(faction: String, weapon_id: String, tag: String, prefix
 	poser.solve_fk()
 	poser.apply()
 	await get_tree().process_frame
-	_aim_xf(xf, Vector3(0.34, 0.10, 0.12), Vector3(0.0, -0.045, 0.075), 26.0)
-	await _snap(prefix + "grip_" + tag + "_right_hand_outer")
-	_aim_xf(xf, Vector3(-0.35, 0.10, 0.25), Vector3(0.0, -0.03, 0.12), 26.0)
-	await _snap(prefix + "grip_" + tag + "_right_hand_inner")
-	_aim_xf(xf, Vector3(-0.26, 0.02, 0.29), Vector3(0.0, -0.055, 0.015), 22.0)
-	await _snap(prefix + "grip_" + tag + "_trigger_close")
-	_aim_xf(xf, Vector3(0.16, 0.42, 0.30), Vector3(0.0, -0.045, 0.075), 26.0)
-	await _snap(prefix + "grip_" + tag + "_right_hand_top")
-	_aim_xf(xf, Vector3(-0.34, 0.06, 0.05), Vector3(0.0, -0.03, -0.12), 26.0)
-	await _snap(prefix + "grip_" + tag + "_left_hand_outer")
-	_aim_xf(xf, Vector3(0.34, 0.06, 0.05), Vector3(0.0, -0.03, -0.12), 26.0)
-	await _snap(prefix + "grip_" + tag + "_left_hand_inner")
-	_aim_xf(xf, Vector3(0.60, 0.42, 0.72), Vector3(0.0, 0.02, -0.02), 34.0)
-	await _snap(prefix + "grip_" + tag + "_both_hands_3q")
+	var sz: float = -0.312 if weapon_id == "smle_no1_mk3" else -0.222
+	var trig_local := Vector3(0.0048, -0.054, -0.014) if weapon_id == "smle_no1_mk3" else Vector3(0.0040, -0.055, -0.007)
+	var pts_r: Array = [poser.bone_pos("hand_r"), poser.bone_pos("index_03_r")]
+	var pts_l: Array = [poser.bone_pos("hand_l"), poser.bone_pos("middle_03_l"), poser.bone_pos("thumb_03_l")]
+	var pts_both: Array = pts_r + pts_l + [xf * trig_local]
+	# right hand: view from in front of the sleeve so the cuff never blocks the hand
+	_aim_xf(xf, Vector3(0.30, 0.15, -0.10), Vector3(0.0, -0.040, 0.060), 24.0)
+	await _snap(prefix + "grip_" + tag + "_right_hand_outer", pts_r)
+	_aim_xf(xf, Vector3(-0.28, 0.04, -0.05), Vector3(0.0, -0.045, 0.065), 24.0)
+	await _snap(prefix + "grip_" + tag + "_right_hand_inner", pts_r)
+	_aim_xf(xf, Vector3(0.08, -0.24, -0.12), Vector3(0.004, -0.052, 0.004), 22.0)
+	await _snap(prefix + "grip_" + tag + "_trigger_close", [poser.bone_pos("index_03_r"), poser.bone_pos("hand_r"), xf * trig_local])
+	_aim_xf(xf, Vector3(0.05, 0.42, -0.03), Vector3(0.0, -0.035, 0.068), 24.0)
+	await _snap(prefix + "grip_" + tag + "_right_hand_top", pts_r)
+	# left support hand: cameras centred on the fitted fore-end grip (front/side/top/under)
+	_aim_xf(xf, Vector3(-0.28, 0.01, sz - 0.09), Vector3(0.0, -0.026, sz + 0.005), 24.0)
+	await _snap(prefix + "grip_" + tag + "_left_hand_outer", pts_l)
+	_aim_xf(xf, Vector3(0.30, 0.04, sz - 0.12), Vector3(0.0, -0.028, sz + 0.02), 24.0)
+	await _snap(prefix + "grip_" + tag + "_left_hand_inner", pts_l)
+	_aim_xf(xf, Vector3(0.0, 0.36, sz + 0.02), Vector3(0.0, -0.020, sz), 24.0)
+	await _snap(prefix + "grip_" + tag + "_left_hand_top", pts_l)
+	_aim_xf(xf, Vector3(0.16, -0.27, sz - 0.17), Vector3(0.0, -0.032, sz + 0.01), 26.0)
+	await _snap(prefix + "grip_" + tag + "_left_hand_under", pts_l)
+	_aim_xf(xf, Vector3(0.66, 0.34, 0.30), Vector3(0.0, -0.01, -0.11), 36.0)
+	await _snap(prefix + "grip_" + tag + "_both_hands_3q", pts_both)
 	_aim(Vector3(1.15, 1.45, 4.6), Vector3(0.0, 1.02, 0.0), 38.0)
-	await _snap(prefix + "grip_" + tag + "_aim_5m")
+	await _snap(prefix + "grip_" + tag + "_aim_5m", [poser.bone_pos("head"), poser.bone_pos("pelvis"), poser.bone_pos("hand_r"), poser.bone_pos("hand_l")])
 
 
 func _render_grip_isolated(prefix: String) -> void:
@@ -700,10 +783,12 @@ func _render_grip_isolated(prefix: String) -> void:
 		poser.solve_fk()
 		poser.apply()
 		await get_tree().process_frame
-		_aim(Vector3(-0.86, 1.07, 0.64), Vector3(-0.46, 0.98, 0.22), 28.0)
-		await _snap(prefix + "grip_" + pose_name + "_right_hand")
-		_aim(Vector3(0.86, 1.07, 0.64), Vector3(0.46, 0.98, 0.22), 28.0)
-		await _snap(prefix + "grip_" + pose_name + "_left_hand")
+		var rh: Vector3 = poser.bone_pos("hand_r")
+		var lh: Vector3 = poser.bone_pos("hand_l")
+		_aim(Vector3(-0.86, 1.07, 0.64), rh + (poser.bone_pos("middle_02_r") - rh) * 0.7, 28.0)
+		await _snap(prefix + "grip_" + pose_name + "_right_hand", [rh, poser.bone_pos("middle_03_r")])
+		_aim(Vector3(0.86, 1.07, 0.64), lh + (poser.bone_pos("middle_02_l") - lh) * 0.7, 28.0)
+		await _snap(prefix + "grip_" + pose_name + "_left_hand", [lh, poser.bone_pos("middle_03_l")])
 
 	# Mills No.5 hold: right hand gripping the bomb in front of the chest
 	await _clear_models()
@@ -726,10 +811,11 @@ func _render_grip_isolated(prefix: String) -> void:
 	var bomb: Node3D = _attach_weapon_grip(wrap, "mills_no5", bomb_xf)
 	if bomb != null:
 		await get_tree().process_frame
+		var mh: Vector3 = mposer.bone_pos("hand_r")
 		_aim(bomb_xf * Vector3(0.30, 0.16, 0.34), bomb_xf * Vector3(0.0, 0.0, 0.0), 26.0)
-		await _snap(prefix + "grip_mills_hold_right_hand")
+		await _snap(prefix + "grip_mills_hold_right_hand", [bomb_xf * Vector3.ZERO, mh])
 		_aim(bomb_xf * Vector3(-0.30, 0.14, 0.30), bomb_xf * Vector3(0.0, 0.0, 0.0), 26.0)
-		await _snap(prefix + "grip_mills_hold_left_side")
+		await _snap(prefix + "grip_mills_hold_left_side", [bomb_xf * Vector3.ZERO, mh])
 
 
 func _render_fp_grip(prefix: String) -> void:
@@ -740,23 +826,28 @@ func _render_fp_grip(prefix: String) -> void:
 		return
 	if _poser_script == null or grip_doc.is_empty():
 		return
+	var wf: Dictionary = grip_doc.get("weapon_fit", {})
+	var wfit: Variant = wf.get("smle_no1_mk3", {})
+	if not (wfit is Dictionary) or not (wfit as Dictionary).has("right") or not (wfit as Dictionary).has("left"):
+		return
+	var wd_fit: Dictionary = wfit
+	var r_wp: Array = (wd_fit["right"] as Dictionary)["wrist_pos_m"]
+	var l_wp: Array = (wd_fit["left"] as Dictionary)["wrist_pos_m"]
+	var r_local := Vector3(float(r_wp[0]), float(r_wp[1]), float(r_wp[2]))
+	var l_local := Vector3(float(l_wp[0]), float(l_wp[1]), float(l_wp[2]))
 	camera.fov = 72.0
 	camera.look_at_from_position(Vector3.ZERO, Vector3(0.0, 0.0, -2.0), Vector3.UP)
 	var rig_root := Node3D.new()
 	rig_root.name = "fp_grip_rig"
 	models_root.add_child(rig_root)
 	var arms_inst: Node3D = (load(arms_path) as PackedScene).instantiate() as Node3D
-	var model_xf := Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, -1.60, -0.02))
+	var model_xf := Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, -1.60, -0.085))
 	arms_inst.transform = model_xf
 	rig_root.add_child(arms_inst)
 	var weapon_inst: Node3D = (load(wpath) as PackedScene).instantiate() as Node3D
 	var inner: Node3D = weapon_inst.get_child(0) as Node3D
-	var grip_local2 := Vector3(0.0, -0.026, 0.060)
-	var sock_r := inner.find_child("right_hand_grip", true, false) as Node3D
-	if sock_r != null:
-		grip_local2 = sock_r.position
-	inner.rotation_degrees = Vector3(2.0, 8.5, -8.5)
-	inner.position = Vector3(0.152, -0.132, -0.242) - inner.transform.basis * grip_local2
+	inner.rotation_degrees = Vector3(1.5, 8.0, -8.0)
+	inner.position = Vector3(0.100, -0.055, -0.145) - inner.transform.basis * r_local
 	rig_root.add_child(weapon_inst)
 	var sl: Node = weapon_inst.find_child("Sling", true, false)
 	if sl is Node3D:
@@ -766,26 +857,47 @@ func _render_fp_grip(prefix: String) -> void:
 		return
 	var poser: RefCounted = _poser_script.new()
 	poser.setup(skel)
-	var grip_cam: Vector3 = inner.transform * grip_local2
-	var support_cam: Vector3 = inner.transform * Vector3(0.0, -0.030, -0.165)
-	var inv_model: Transform3D = model_xf.affine_inverse()
-	var grip_model: Vector3 = inv_model * grip_cam
-	var support_model: Vector3 = inv_model * support_cam
+	var fit_xf: Transform3D = model_xf.affine_inverse() * inner.transform
 	var inv_basis: Basis = model_xf.basis.inverse()
-	var hd_r_cam: Vector3 = (inner.transform.basis * Vector3(-0.18, 0.10, -1.0)).normalized()
-	var hd_l_cam: Vector3 = (inner.transform.basis * Vector3(0.28, 0.12, -1.0)).normalized()
-	var hd_r_model: Vector3 = (inv_basis * hd_r_cam).normalized()
-	var hd_l_model: Vector3 = (inv_basis * hd_l_cam).normalized()
+	var pole_r: Vector3 = (inv_basis * Vector3(0.62, -0.86, 0.10)).normalized()
+	var pole_l: Vector3 = (inv_basis * Vector3(-0.62, -0.86, 0.10)).normalized()
 	poser.reset()
 	poser.solve_fk()
-	poser.ik_arm("r", grip_model - hd_r_model * 0.065, hd_r_model, Vector3(-0.7, -0.6, -0.4))
-	poser.ik_arm("l", support_model - hd_l_model * 0.07, hd_l_model, Vector3(0.55, -0.8, 0.0))
-	poser.solve_fk()
-	poser.apply_grip_pose(grip_doc, "", "fp_rifle_grip")
+	var ok_r: bool = poser.apply_weapon_fit_arm(grip_doc, "smle_no1_mk3", "r", fit_xf, pole_r)
+	var ok_l: bool = poser.apply_weapon_fit_arm(grip_doc, "smle_no1_mk3", "l", fit_xf, pole_l)
 	poser.solve_fk()
 	poser.apply()
+	var r_cam: Vector3 = inner.transform * r_local
+	var l_cam: Vector3 = inner.transform * l_local
+	var trig_cam: Vector3 = inner.transform * Vector3(0.0048, -0.054, -0.014)
+	var mid_cam: Vector3 = (r_cam + l_cam) * 0.5
+	print("PROBE_FP fit_r=", ok_r, " fit_l=", ok_l, " r_wrist_cam=", r_cam, " l_wrist_cam=", l_cam)
 	await get_tree().process_frame
-	await _snap(prefix + "grip_fp_british_smle_hip")
+	await _snap(prefix + "grip_fp_british_smle_hip", [r_cam, l_cam, trig_cam])
+	# diagnostic closeups of the posed FP rig using explicit camera-space world points;
+	# hide the probe ground plane because the FP rig sits below y=0 around the eye origin
+	var ground_was_visible: bool = ground != null and ground.visible
+	if ground != null:
+		ground.visible = false
+	camera.fov = 26.0
+	camera.look_at_from_position(r_cam + Vector3(0.24, 0.10, -0.11), trig_cam + Vector3(0.0, 0.02, 0.02), Vector3.UP)
+	await _snap(prefix + "grip_fp_smle_right_close", [r_cam, trig_cam])
+	camera.look_at_from_position(l_cam + Vector3(0.30, 0.12, 0.08), inner.transform * Vector3(0.0, -0.028, -0.292), Vector3.UP)
+	await _snap(prefix + "grip_fp_smle_left_close", [l_cam, inner.transform * Vector3(0.0, -0.030, -0.292)])
+	camera.fov = 31.0
+	camera.look_at_from_position(mid_cam + Vector3(0.36, 0.17, -0.21), mid_cam + Vector3(0.0, -0.015, 0.015), Vector3.UP)
+	await _snap(prefix + "grip_fp_smle_both_3q", [r_cam, l_cam, mid_cam])
+	camera.fov = 28.0
+	camera.look_at_from_position(trig_cam + Vector3(0.10, -0.24, -0.04), trig_cam + Vector3(0.00, 0.0, 0.01), Vector3.UP)
+	await _snap(prefix + "grip_fp_smle_trigger_under", [r_cam, trig_cam])
+	camera.look_at_from_position(r_cam + Vector3(0.16, 0.30, -0.04), r_cam + Vector3(-0.02, -0.03, -0.04), Vector3.UP)
+	await _snap(prefix + "grip_fp_smle_right_top", [r_cam, trig_cam])
+	camera.look_at_from_position(l_cam + Vector3(-0.24, 0.10, -0.12), l_cam + Vector3(0.04, -0.01, -0.02), Vector3.UP)
+	await _snap(prefix + "grip_fp_smle_left_outer", [l_cam, inner.transform * Vector3(0.0, -0.030, -0.292)])
+	if ground != null:
+		ground.visible = ground_was_visible
+	camera.fov = 72.0
+	camera.look_at_from_position(Vector3.ZERO, Vector3(0.0, 0.0, -2.0), Vector3.UP)
 
 
 func _render_grips() -> void:

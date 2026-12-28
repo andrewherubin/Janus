@@ -75,6 +75,7 @@ FACTION_SPECS: Dict[str, dict] = {
         "hair_tint": "#3a2d21",
         "skin_grime": 0.42,
         "stubble": 0.40,
+        "body_targets": [("measure-upperarm-length-incr", 0.50), ("measure-lowerarm-length-incr", 0.50)],
         "face_targets": [
             ("head-square", 0.55), ("chin-width-incr", 0.45), ("chin-prominent-incr", 0.25),
             ("nose-hump-incr", 0.55), ("nose-scale-horiz-incr", 0.30), ("nose-width2-incr", 0.25),
@@ -98,6 +99,7 @@ FACTION_SPECS: Dict[str, dict] = {
         "hair_tint": "#40332a",
         "skin_grime": 0.44,
         "stubble": 0.34,
+        "body_targets": [("measure-upperarm-length-incr", 0.50), ("measure-lowerarm-length-incr", 0.50)],
         "face_targets": [
             ("head-oval", 0.45), ("chin-prominent-incr", 0.45), ("chin-height-incr", 0.25),
             ("l-cheek-volume-decr", 0.35), ("r-cheek-volume-decr", 0.35),
@@ -144,7 +146,7 @@ def setup_mpfb_human(spec: dict) -> Tuple[bpy.types.Object, bpy.types.Object, Di
         HumanObjectProperties.set_value(key, val, entity_reference=basemesh)
     TargetService.reapply_macro_details(basemesh)
     # distinct facial structure per faction via MPFB face targets (brow/cheek/nose/jaw/ears)
-    for tname, tweight in spec.get("face_targets", []):
+    for tname, tweight in list(spec.get("body_targets", [])) + list(spec.get("face_targets", [])):
         tpath = TargetService.target_full_path(tname)
         if tpath:
             TargetService.load_target(basemesh, tpath, weight=float(tweight), name=tname)
@@ -201,7 +203,7 @@ def build_zones(faction: str, ph: HavenTextures, tex_paths: Dict[str, str], metr
     gz = metrics.ground_z
     z: Dict[str, ZoneMaterial] = {}
     if faction == "british":
-        z["brit_tunic"] = materials.make_cloth_zone("Brit_Tunic", ph, "poly_wool_herringbone", "#5b5442", rough_base=0.93, tile_scale=5.0, weave_scale=170.0, weave_bump=0.42, dirt_amount=0.60, ground_z=gz, variation=0.24)
+        z["brit_tunic"] = materials.make_cloth_zone("Brit_Tunic", ph, "poly_wool_herringbone", "#5b5442", rough_base=0.93, tile_scale=5.0, weave_scale=170.0, weave_bump=0.42, dirt_amount=0.60, ground_z=gz, variation=0.24, sleeve_wear=0.75)
         z["brit_breeches"] = materials.make_cloth_zone("Brit_Breeches", ph, "poly_wool_herringbone", "#554e40", rough_base=0.93, tile_scale=4.8, weave_scale=170.0, weave_bump=0.40, dirt_amount=0.56, ground_z=gz, variation=0.20)
         z["brit_puttee"] = materials.make_cloth_zone("Brit_Puttee", ph, "poly_wool_herringbone", "#675f4c", rough_base=0.93, tile_scale=6.4, weave_scale=195.0, weave_bump=0.52, dirt_amount=0.70, ground_z=gz, variation=0.18)
         z["brit_webbing"] = materials.make_cloth_zone("Brit_Webbing", ph, "hessian_380", "#7a7259", rough_base=0.85, tile_scale=8.0, weave_scale=220.0, weave_bump=0.46, dirt_amount=0.42, ground_z=gz, variation=0.15)
@@ -216,7 +218,7 @@ def build_zones(faction: str, ph: HavenTextures, tex_paths: Dict[str, str], metr
         z["gear_steel"] = materials.make_metal_zone("Gear_Steel", ph, "#676b6c", metallic=0.82, rough_base=0.44, tile_scale=18.0, paint=False, dirt_amount=0.42, ground_z=gz, worn_metal_hex="#83868a", group="gear")
         z["gear_wood"] = materials.make_leather_zone("Gear_Wood", ph, "#523623", tile_scale=18.0, rough_base=0.58, dirt_amount=0.24, ground_z=gz, scuff=0.15)
     else:
-        z["ger_tunic"] = materials.make_cloth_zone("Ger_Tunic", ph, "poly_wool_herringbone", "#484f48", rough_base=0.93, tile_scale=5.1, weave_scale=170.0, weave_bump=0.42, dirt_amount=0.60, ground_z=gz, variation=0.24)
+        z["ger_tunic"] = materials.make_cloth_zone("Ger_Tunic", ph, "poly_wool_herringbone", "#484f48", rough_base=0.93, tile_scale=5.1, weave_scale=170.0, weave_bump=0.42, dirt_amount=0.60, ground_z=gz, variation=0.24, sleeve_wear=0.75)
         z["ger_breeches"] = materials.make_cloth_zone("Ger_Breeches", ph, "poly_wool_herringbone", "#4b514c", rough_base=0.93, tile_scale=4.8, weave_scale=170.0, weave_bump=0.40, dirt_amount=0.56, ground_z=gz, variation=0.20)
         z["ger_canvas"] = materials.make_cloth_zone("Ger_Canvas", ph, "hessian_380", "#706b57", rough_base=0.87, tile_scale=6.8, weave_scale=205.0, weave_bump=0.42, dirt_amount=0.44, ground_z=gz, variation=0.16)
         z["ger_felt"] = materials.make_cloth_zone("Ger_Felt", ph, "poly_wool_herringbone", "#656357", rough_base=0.94, tile_scale=5.4, weave_scale=185.0, weave_bump=0.40, dirt_amount=0.42, ground_z=gz, variation=0.16)
@@ -239,6 +241,9 @@ def build_zones(faction: str, ph: HavenTextures, tex_paths: Dict[str, str], metr
     face_params = dict(spec.get("face", {}))
     face_params.update({"center_y": metrics.head_center.y, "eye_z": eye_z, "eye_x": eye_x, "eye_y": eye_y, "top": metrics.head_top, "chin_eye_delta": 0.118})
     z["skin"] = materials.make_skin_zone("Skin", tex_paths["skin"], tint_hex=spec["skin_tint"], stubble=spec.get("stubble", 0.2), grime=spec["skin_grime"], ground_z=gz, hair_params=hair_params, face=face_params)
+    z["skin_nail"] = materials.make_nail_zone("SkinNails", "#967a68" if faction == "british" else "#9a7f6d")
+    z["skin_cuticle"] = materials.make_cuticle_zone("SkinCuticle")
+    z["skin_nail_dirt"] = materials.make_nail_dirt_zone("SkinNailDirt")
     if "eyes" in tex_paths:
         z["eye"] = materials.make_eye_zone("Eyes", tex_paths["eyes"])
     if "brows" in tex_paths:
@@ -292,6 +297,257 @@ def extract_hair_shell(ctx: BuildContext, metrics: BodyMetrics, zone: str, y_bac
         obj.data.uv_layers.new(name="UVMap")
     ctx.add(obj, zone, weighting="rigid", bone="head")
     return obj
+
+
+def _clamp01(x: float) -> float:
+    return 0.0 if x < 0.0 else (1.0 if x > 1.0 else x)
+
+
+def sculpt_hands(body: bpy.types.Object, rig: bpy.types.Object, weights: List[Dict[str, float]]) -> None:
+    """Deterministic anatomical hand sculpt: knuckle bulges, tapered phalanges, joint creases, palm pads."""
+    me = body.data
+    bones = rig.data.bones
+    finger_names = ("index", "middle", "ring", "pinky", "thumb")
+    inv: Dict[str, Tuple[Matrix, float]] = {}
+    knuckles: Dict[str, List[Vector]] = {}
+    palm_ref: Dict[str, Tuple[Vector, Vector]] = {}
+    for side in ("l", "r"):
+        hb = bones.get(f"hand_{side}")
+        if hb is None:
+            continue
+        hm = hb.matrix_local.copy()
+        hinv = hm.inverted()
+        inv[f"hand_{side}"] = (hinv, hb.length)
+        ks: List[Vector] = []
+        for fn in finger_names:
+            for seg in (1, 2, 3):
+                bn = f"{fn}_{seg:02d}_{side}"
+                b = bones.get(bn)
+                if b is not None:
+                    inv[bn] = (b.matrix_local.inverted(), b.length)
+            fb = bones.get(f"{fn}_01_{side}")
+            if fb is not None:
+                ks.append(hinv @ (fb.matrix_local.translation))
+        knuckles[side] = ks
+        tb = bones.get(f"thumb_01_{side}")
+        pb = bones.get(f"pinky_01_{side}")
+        if tb is not None and pb is not None:
+            palm_ref[side] = (hinv @ tb.matrix_local.translation, hinv @ pb.matrix_local.translation)
+    if not inv:
+        return
+    finger_set = tuple(b for b in inv if not b.startswith("hand_"))
+    moves: List[Vector] = []
+    for vi, v in enumerate(me.vertices):
+        w = weights[vi]
+        if not w:
+            moves.append(Vector((0.0, 0.0, 0.0)))
+            continue
+        hand_w = 0.0
+        for bn, wt in w.items():
+            if bn.startswith(("hand_", "index_", "middle_", "ring_", "pinky_", "thumb_")):
+                hand_w += wt
+        if hand_w < 0.35:
+            moves.append(Vector((0.0, 0.0, 0.0)))
+            continue
+        fade = smoothstep(0.35, 0.72, hand_w)
+        delta_total = Vector((0.0, 0.0, 0.0))
+        for bn, wt in w.items():
+            if wt < 0.12 or bn not in inv:
+                continue
+            bmat_inv, blen = inv[bn]
+            local = bmat_inv @ v.co
+            dl = Vector((0.0, 0.0, 0.0))
+            if bn in finger_set:
+                fn, seg_str, side = bn.split("_")
+                t = local.y / max(blen, 1e-4)
+                if -0.45 <= t <= 1.55:
+                    rr = math.hypot(local.x, local.z)
+                    if rr > 1e-6:
+                        if seg_str == "01":
+                            base_amp = 0.105 if fn != "thumb" else 0.085
+                        elif seg_str == "02":
+                            base_amp = 0.082
+                        else:
+                            base_amp = 0.050
+                        mid = math.sin(math.pi * _clamp01(t))
+                        taper = 0.095 * mid
+                        bulge = base_amp * math.exp(-((t - 0.10) / 0.25) ** 2)
+                        bulge += 0.045 * math.exp(-((t - 1.02) / 0.17) ** 2)
+                        if seg_str == "03":
+                            bulge += 0.060 * math.exp(-((t - 0.86) / 0.18) ** 2)
+                        groove = 0.060 * math.exp(-((t - 0.03) / 0.085) ** 2)
+                        dorsal = 1.0 if local.z <= 0.0 else 0.62
+                        if seg_str == "01":
+                            scan = bulge * (0.60 + 0.50 * dorsal) - groove - taper
+                        else:
+                            scan = bulge - 0.55 * groove - taper
+                        if t > 1.10:
+                            scan *= max(0.0, 1.0 - (t - 1.10) / 0.40)
+                        scale = max(0.80, min(1.24, 1.0 + scan))
+                        dl.x = local.x * (scale - 1.0)
+                        dl.z = local.z * (scale - 1.0)
+                        # slight dorsal flattening of the volar pad / nose shaping at the tip
+                        if seg_str == "03" and t > 0.70 and local.z > 0.0:
+                            dl.z -= 0.00035 * math.exp(-((t - 0.90) / 0.22) ** 2)
+            elif bn.startswith("hand_"):
+                side = bn.split("_")[1]
+                lx, ly, lz = local.x, local.y, local.z
+                if -0.030 <= ly <= 0.115 and abs(lx) <= 0.095:
+                    edge_fade = smoothstep(-0.030, 0.005, ly) * (1.0 - smoothstep(0.098, 0.112, ly))
+                    side_fade = 1.0 - smoothstep(0.078, 0.094, abs(lx))
+                    env = edge_fade * side_fade
+                    if env > 0.001:
+                        # dorsal knuckle ridge bumps at the four MCP joints
+                        for k in knuckles.get(side, []):
+                            d2 = ((lx - k.x) / 0.0105) ** 2 + ((ly - (k.y - 0.004)) / 0.0125) ** 2
+                            g = math.exp(-d2) * env
+                            if lz < 0.003:
+                                dorsal_w = _clamp01(-lz / 0.004 + 0.35)
+                                dl.z -= 0.0026 * g * dorsal_w
+                                dl.x += -lx * 0.0004 * g * dorsal_w
+                        # palmar thenar / hypothenar pads and slight palm hollow
+                        if lz > -0.002:
+                            palm_w = _clamp01((lz + 0.002) / 0.006) * env
+                            refs = palm_ref.get(side)
+                            if refs is not None:
+                                tpos, ppos = refs
+                                tc = Vector((tpos.x * 0.62, min(0.060, tpos.y * 0.35 + 0.036), lz))
+                                pc = Vector((ppos.x * 0.66, min(0.062, ppos.y * 0.35 + 0.038), lz))
+                                gt = math.exp(-(((lx - tc.x) / 0.021) ** 2 + ((ly - tc.y) / 0.026) ** 2))
+                                gp = math.exp(-(((lx - pc.x) / 0.017) ** 2 + ((ly - pc.y) / 0.024) ** 2))
+                                dl.z += (0.0034 * gt + 0.0027 * gp) * palm_w
+                                gh = math.exp(-((lx / 0.018) ** 2 + ((ly - 0.056) / 0.020) ** 2))
+                                dl.z -= 0.0008 * gh * palm_w
+            if dl.length_squared > 0.0:
+                bmat = rig.data.bones[bn].matrix_local
+                delta_total += (bmat @ (local + dl) - v.co) * wt
+        moves.append(delta_total * fade * 0.88)
+    for vi, d in enumerate(moves):
+        if d.length_squared > 0.0:
+            me.vertices[vi].co += d
+    me.update()
+
+
+def build_hand_nails(ctx: BuildContext, zone: str = "skin_nail", cuticle_zone: str = "skin_cuticle", dirt_zone: str = "skin_nail_dirt") -> None:
+    """Fingernail plates conformed to the distal phalanx surface, plus cuticle and free-edge dirt strips."""
+    body = getattr(ctx, "cleaned_body", None)
+    rig = ctx.rig
+    if body is None:
+        return
+    me = body.data
+    vg = {g.index: g.name for g in body.vertex_groups}
+    for side in ("r", "l"):
+        for fn in ("thumb", "index", "middle", "ring", "pinky"):
+            bname = f"{fn}_03_{side}"
+            bone = rig.data.bones.get(bname)
+            if bone is None:
+                continue
+            M = bone.matrix_local.copy()
+            Minv = M.inverted()
+            pts = []
+            for v in me.vertices:
+                w = 0.0
+                for ge in v.groups:
+                    if vg.get(ge.group) == bname:
+                        w = max(w, ge.weight)
+                if w > 0.35:
+                    pts.append(Minv @ v.co)
+            if len(pts) < 8:
+                continue
+            xs = [p.x for p in pts]; ys = [p.y for p in pts]; zs = [p.z for p in pts]
+            xmin, xmax = min(xs), max(xs)
+            ymin_v, ymax_v = min(ys), max(ys)
+            zmin, zmax = min(zs), max(zs)
+            xc = 0.5 * (xmin + xmax)
+            zc = 0.5 * (zmin + zmax)
+            rx = max(0.0042, 0.5 * (xmax - xmin))
+            rz = max(0.0032, 0.5 * (zmax - zmin))
+            yspan = max(ymax_v - ymin_v, bone.length * 0.72)
+            y0 = ymin_v + yspan * 0.42
+            y1 = ymin_v + yspan * 0.90
+            half_w = rx * 0.54
+            dorsal = sorted(pts, key=lambda p: p.z)[: max(6, int(len(pts) * 0.55))]
+            if fn == "thumb":
+                dorsal = [p for p in pts if p.z <= zc - 0.05 * rz] or dorsal
+
+            def surf_z(x: float, y: float) -> float:
+                num = 0.0
+                den = 0.0
+                for p in dorsal:
+                    dx = (p.x - x) / max(rx * 0.62, 1e-4)
+                    dy = (p.y - y) / max(yspan * 0.20, 1e-4)
+                    w = math.exp(-(dx * dx + dy * dy) * 1.7) + 1e-4
+                    num += p.z * w
+                    den += w
+                zd = num / den
+                side_term = max(0.06, 1.0 - ((x - xc) / max(rx, 1e-4)) ** 2)
+                ze = zc - rz * math.sqrt(side_term)
+                return max(ze - 0.0016, min(zd, ze + 0.0005))
+
+            def nail_hw(v: float) -> float:
+                base = 0.96 + 0.06 * math.sin(math.pi * v)
+                tip = 1.0 - 0.26 * max(0.0, (v - 0.70) / 0.30) ** 2
+                return half_w * base * tip
+
+            nu, nv = 4, 4
+            plate = []
+            for j in range(nv):
+                v = j / (nv - 1)
+                y = y0 + (y1 - y0) * v
+                for i in range(nu):
+                    u = -1.0 + 2.0 * i / (nu - 1)
+                    x = xc + u * nail_hw(v)
+                    proud = 0.00020 + 0.00026 * math.sin(math.pi * v) * (1.0 - 0.4 * u * u) + 0.00009 * (1.0 - u * u)
+                    plate.append(M @ Vector((x, y, surf_z(x, y) - proud)))
+            faces = []
+            for j in range(nv - 1):
+                for i in range(nu - 1):
+                    a = j * nu + i
+                    faces.append((a, a + 1, a + nu + 1, a + nu))
+            nail = mesh_from_pydata(f"Nail_{fn}_{side}", plate, faces, smooth=True)
+            recalc_normals(nail)
+            add_solidify(nail, 0.00032, offset=-1.0)
+            recalc_normals(nail)
+            ctx.add(nail, zone, weighting="rigid", bone=bname)
+
+            # cuticle / proximal nail-fold ridge wrapping the base corners
+            rows, cols = 2, 4
+            cut_pts = []
+            for j in range(rows):
+                tr = j / (rows - 1)
+                for i in range(cols):
+                    u = -1.0 + 2.0 * i / (cols - 1)
+                    sf = 1.0 + 0.11 * max(0.0, abs(u) - 0.62) / 0.38
+                    x = xc + u * nail_hw(0.02) * sf
+                    y = y0 + (0.0019 * (1.0 - tr) - 0.0005 * tr) * sf
+                    cut_pts.append(M @ Vector((x, y, surf_z(x, y) - (0.00008 + 0.00016 * tr))))
+            cut_faces = []
+            for j in range(rows - 1):
+                for i in range(cols - 1):
+                    a = j * cols + i
+                    cut_faces.append((a, a + 1, a + cols + 1, a + cols))
+            cut = mesh_from_pydata(f"Cuticle_{fn}_{side}", cut_pts, cut_faces, smooth=True)
+            recalc_normals(cut)
+            ctx.add(cut, cuticle_zone, weighting="rigid", bone=bname)
+
+            # dark free-edge / under-nail strip
+            drows, dcols = 2, 3
+            dirt_pts = []
+            for j in range(drows):
+                tr = j / (drows - 1)
+                for i in range(dcols):
+                    u = -1.0 + 2.0 * i / (dcols - 1)
+                    x = xc + u * nail_hw(1.0) * 0.96
+                    y = y1 + (0.0001 + 0.0016 * tr) * max(0.25, 1.0 - 0.55 * (u * u))
+                    dirt_pts.append(M @ Vector((x, y, surf_z(x, y) - (0.00040 - 0.00020 * tr) * (1.0 - 0.3 * u * u) - 0.00008)))
+            dirt_faces = []
+            for j in range(drows - 1):
+                for i in range(dcols - 1):
+                    a = j * dcols + i
+                    dirt_faces.append((a, a + 1, a + dcols + 1, a + dcols))
+            dirt = mesh_from_pydata(f"NailDirt_{fn}_{side}", dirt_pts, dirt_faces, smooth=True)
+            recalc_normals(dirt)
+            ctx.add(dirt, dirt_zone, weighting="rigid", bone=bname)
 
 
 def clean_body_for_export(ctx: BuildContext, zone: str = "skin", min_neck_z: float = 1.435) -> bpy.types.Object:
@@ -389,8 +645,8 @@ def clean_body_for_export(ctx: BuildContext, zone: str = "skin", min_neck_z: flo
             bpy.ops.object.modifier_apply(modifier=dec.name)
         return tri_count(o)
 
-    head_tris = decimate_region(head_obj, 6900)
-    hand_tris = decimate_region(hand_obj, 1700)
+    head_tris = decimate_region(head_obj, 6200)
+    hand_tris = decimate_region(hand_obj, 4600)
     body = join_objects([head_obj, hand_obj], "Human")
     me = body.data
     log(f"body skin cropped/decimated: head_tris={head_tris} hand_tris={hand_tris} total={tri_count(body)}")
@@ -405,11 +661,13 @@ def clean_body_for_export(ctx: BuildContext, zone: str = "skin", min_neck_z: flo
                 w[nm] = ge.weight
         new_ws.append(normalize_weight_dict(w))
     set_vertex_weights(body, new_ws, rig, add_armature=False)
+    sculpt_hands(body, rig, new_ws)
     for mod in list(body.modifiers):
         body.modifiers.remove(mod)
     for p in me.polygons:
         p.use_smooth = True
     ctx.add(body, zone, weighting="existing")
+    ctx.cleaned_body = body
     return body
 
 
@@ -568,94 +826,266 @@ def make_lod_material(src_mat: bpy.types.Material, name: str, albedo: str, norma
     return materials.make_baked_material(name, albedo, normal, orm, alpha_mode="MASK" if alpha else "OPAQUE")
 
 
-def build_fp_arms(lod0_obj: bpy.types.Object, rig: bpy.types.Object, out_path: str, armature: bpy.types.Object) -> Optional[int]:
-    arm_obj = lod0_obj.copy()
-    arm_obj.data = lod0_obj.data.copy()
-    arm_obj.name = "FPArms"
-    arm_obj.data.name = "FPArms"
-    bpy.context.scene.collection.objects.link(arm_obj)
-    for m in list(arm_obj.modifiers):
-        arm_obj.modifiers.remove(m)
-    arm_obj.parent = None
-    slot_names = [m.name if m else "" for m in arm_obj.data.materials]
+def _remove_modifiers(obj: bpy.types.Object) -> None:
+    for m in list(obj.modifiers):
+        obj.modifiers.remove(m)
+
+
+def _crop_obj_by_weights(obj: bpy.types.Object, rig: bpy.types.Object, prefixes: Sequence[str], keep_mat_pred=None) -> None:
     bone_names = {b.name for b in rig.data.bones}
-    vg_names = {g.index: g.name for g in arm_obj.vertex_groups}
-    arm_bones = ("lowerarm_l", "lowerarm_r", "hand_l", "hand_r", "index_", "middle_", "ring_", "pinky_", "thumb_")
-    keep_vert = []
-    for v in arm_obj.data.vertices:
+    vg = {g.index: g.name for g in obj.vertex_groups}
+    keep_v = []
+    for v in obj.data.vertices:
         w = 0.0
         for ge in v.groups:
-            nm = vg_names.get(ge.group, "")
-            if nm in bone_names and nm.startswith(arm_bones):
+            nm = vg.get(ge.group, "")
+            if nm in bone_names and nm.startswith(tuple(prefixes)):
                 w += ge.weight
-        keep_vert.append(w > 0.45)
-    keep_mat_idx = {i for i, n in enumerate(slot_names) if "gear" not in n.lower()}
+        keep_v.append(w > 0.45)
     bm = bmesh.new()
-    bm.from_mesh(arm_obj.data)
-    bm.verts.ensure_lookup_table()
+    bm.from_mesh(obj.data)
     bm.faces.ensure_lookup_table()
     kill = []
     for f in bm.faces:
-        if f.material_index not in keep_mat_idx:
+        if keep_mat_pred is not None and not keep_mat_pred(f.material_index):
             kill.append(f)
             continue
-        if not any(keep_vert[v.index] for v in f.verts):
+        if not all(keep_v[v.index] for v in f.verts):
             kill.append(f)
     bmesh.ops.delete(bm, geom=kill, context="FACES")
     loose = [v for v in bm.verts if not v.link_faces]
     if loose:
         bmesh.ops.delete(bm, geom=loose, context="VERTS")
-    bm.to_mesh(arm_obj.data)
+    bm.to_mesh(obj.data)
     bm.free()
-    keep_sorted = sorted(keep_mat_idx)
-    keep_mats = [arm_obj.data.materials[i] for i in keep_sorted]
-    old_map = {old_i: new_i for new_i, old_i in enumerate(keep_sorted)}
-    poly_old = [p.material_index for p in arm_obj.data.polygons]
-    arm_obj.data.materials.clear()
-    for m in keep_mats:
-        arm_obj.data.materials.append(m)
-    for p, old_i in zip(arm_obj.data.polygons, poly_old):
-        p.material_index = old_map.get(old_i, 0)
-    arm_obj.data.update()
-    # FP hands read oversized in first person: slim hand/finger geometry ~5.5% around each wrist pivot
+    obj.data.update()
+
+
+def cap_open_boundaries(obj: bpy.types.Object) -> None:
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.edges.ensure_lookup_table()
+    boundary = [e for e in bm.edges if len(e.link_faces) == 1]
+    if boundary:
+        try:
+            bmesh.ops.holes_fill(bm, edges=boundary, sides=0)
+        except Exception:
+            bmesh.ops.triangle_fill(bm, edges=boundary, use_beauty=True)
+    loose = [v for v in bm.verts if not v.link_faces]
+    if loose:
+        bmesh.ops.delete(bm, geom=loose, context="VERTS")
+    ngons = [f for f in bm.faces if len(f.verts) > 4]
+    if ngons:
+        bmesh.ops.triangulate(bm, faces=ngons)
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+
+
+def collect_fp_hand_sources(skin_objs: Sequence[bpy.types.Object], zones: Dict[str, ZoneMaterial], rig: bpy.types.Object) -> List[bpy.types.Object]:
+    skin_mat = zones["skin"].material
+    nail_mats = [zones[k].material for k in ("skin_nail", "skin_cuticle", "skin_nail_dirt") if k in zones]
+    body = None
+    nails = []
+    for o in skin_objs:
+        mats = [m for m in o.data.materials if m is not None]
+        if skin_mat in mats:
+            if body is None or len(o.data.polygons) > len(body.data.polygons):
+                body = o
+        elif any(m in mats for m in nail_mats):
+            nails.append(o)
+    if body is None:
+        return []
+    hand = body.copy()
+    hand.data = body.data.copy()
+    hand.name = "FPHandSource"
+    hand.data.name = "FPHandSource"
+    bpy.context.scene.collection.objects.link(hand)
+    _remove_modifiers(hand)
+    hand.parent = None
+    hand.matrix_world = Matrix.Identity(4)
+    _crop_obj_by_weights(hand, rig, ("hand_", "index_", "middle_", "ring_", "pinky_", "thumb_"))
+    out = [hand]
+    for n in nails:
+        d = n.copy()
+        d.data = n.data.copy()
+        d.name = "FPNailSource"
+        d.data.name = "FPNailSource"
+        bpy.context.scene.collection.objects.link(d)
+        _remove_modifiers(d)
+        d.parent = None
+        d.matrix_world = Matrix.Identity(4)
+        out.append(d)
+    log(f"fp hand sources: hand tris={tri_count(hand)} nails={len(nails)}")
+    return out
+
+
+def build_fp_arms(lod0_obj: bpy.types.Object, rig: bpy.types.Object, out_path: str, armature: bpy.types.Object, zones: Dict[str, ZoneMaterial], fp_hand_sources: Sequence[bpy.types.Object], tex_dir: str, faction: str) -> Optional[dict]:
+    if not fp_hand_sources:
+        log("WARNING: no FP hand sources; skipping fp arms")
+        return None
+    # --- dedicated FP hand mesh: subdivided hand + source-res nails, baked to a 2K hand-only atlas ---
+    hand_src = fp_hand_sources[0]
+    hand_obj = hand_src.copy()
+    hand_obj.data = hand_src.data.copy()
+    hand_obj.name = "FPHand"
+    hand_obj.data.name = "FPHand"
+    bpy.context.scene.collection.objects.link(hand_obj)
+    _remove_modifiers(hand_obj)
+    hand_obj.parent = None
+    hand_obj.matrix_world = Matrix.Identity(4)
+    sub = hand_obj.modifiers.new("FpHandSubdiv", "SUBSURF")
+    sub.levels = 1
+    sub.render_levels = 1
+    set_active(hand_obj)
+    bpy.ops.object.modifier_apply(modifier=sub.name)
+    if tri_count(hand_obj) > 4900:
+        decimate_to(hand_obj, 4900)
+    nail_objs = []
+    for nsrc in fp_hand_sources[1:]:
+        nd = nsrc.copy()
+        nd.data = nsrc.data.copy()
+        nd.name = "FPNail"
+        nd.data.name = "FPNail"
+        bpy.context.scene.collection.objects.link(nd)
+        _remove_modifiers(nd)
+        nd.parent = None
+        nd.matrix_world = Matrix.Identity(4)
+        nail_objs.append(nd)
+    if nail_objs:
+        hand_obj = join_objects([hand_obj] + nail_objs, "FPHand")
+        _remove_modifiers(hand_obj)
+        hand_obj.parent = None
+        hand_obj.matrix_world = Matrix.Identity(4)
+    if not hand_obj.data.uv_layers:
+        hand_obj.data.uv_layers.new(name="UVMap")
+    hand_obj.data.uv_layers[0].name = "UVMap"
+    atl = hand_obj.data.uv_layers.new(name="AtlasUV")
+    hand_obj.data.uv_layers.active = atl
+    atl.active_render = True
+    smart_unwrap(hand_obj)
+    fp_zone_list = [zones["skin"]] + [zones[k] for k in ("skin_nail", "skin_cuticle", "skin_nail_dirt") if k in zones]
+    fp_prefix = f"{faction}_fp_hand"
+    fp_paths = materials.bake_material_group(
+        hand_obj, fp_zone_list, "fp_hand", 2048, tex_dir, fp_prefix, has_alpha=False,
+        ao_samples=12, jpeg_quality=92, map_sizes={"albedo": 2048, "normal": 2048, "orm": 512},
+    )
+    fp_hand_mat = materials.make_baked_material(f"M_{faction}_fp_hand", fp_paths["albedo"], fp_paths["normal"], fp_paths["orm"], alpha_mode="OPAQUE")
+    old_uv = hand_obj.data.uv_layers.get("UVMap")
+    if old_uv is not None and old_uv.name == "UVMap":
+        hand_obj.data.uv_layers.remove(old_uv)
+    atl2 = hand_obj.data.uv_layers.get("AtlasUV")
+    if atl2 is not None:
+        atl2.name = "UVMap"
+        hand_obj.data.uv_layers.active = atl2
+        atl2.active_render = True
+    hand_obj.data.materials.clear()
+    hand_obj.data.materials.append(fp_hand_mat)
+    for p in hand_obj.data.polygons:
+        p.material_index = 0
+        p.use_smooth = True
+    # slim FP hands ~5.5% around each wrist pivot (fix oversized FP read)
     rig_bones = {b.name: b for b in rig.data.bones}
-    vg_names_fp = {g.index: g.name for g in arm_obj.vertex_groups}
+    vg = {g.index: g.name for g in hand_obj.vertex_groups}
     for side_fp in ("l", "r"):
         hb = rig_bones.get(f"hand_{side_fp}")
         if hb is None:
             continue
         wrist = rig.matrix_world @ hb.head_local
-        for v_fp in arm_obj.data.vertices:
+        for v in hand_obj.data.vertices:
             wh = 0.0
-            for ge in v_fp.groups:
-                nm = vg_names_fp.get(ge.group, "")
+            for ge in v.groups:
+                nm = vg.get(ge.group, "")
                 if nm.startswith(("hand_", "index_", "middle_", "ring_", "pinky_", "thumb_")) and nm.endswith("_" + side_fp):
                     wh += ge.weight
             if wh > 0.15:
                 fac = min(1.0, (wh - 0.15) / 0.5)
-                v_fp.co = wrist + (v_fp.co - wrist) * (1.0 - 0.055 * fac)
-    arm_obj.data.update()
-    # FP arms are a dedicated close-up mesh: add one subdivision pass to restore finger/cuff
-    # density lost by the LOD0 body skin budget, then keep the 8-12k triangle target
-    tris = tri_count(arm_obj)
-    if tris < 8000:
-        sub = arm_obj.modifiers.new("FpSubdiv", "SUBSURF")
-        sub.levels = 1
-        sub.render_levels = 1
-        set_active(arm_obj)
-        bpy.ops.object.modifier_apply(modifier=sub.name)
-        tris = tri_count(arm_obj)
-    if tris > 12000:
-        tris = decimate_to(arm_obj, 11000)
-    cleanup_degenerate_geometry(arm_obj)
-    tris = tri_count(arm_obj)
-    for p in arm_obj.data.polygons:
+                v.co = wrist + (v.co - wrist) * (1.0 - 0.055 * fac)
+    hand_obj.data.update()
+    clean_weights_all(hand_obj, rig)
+    # --- uniform sleeves cropped from LOD0 (keep the LOD0 2K uniform atlas) ---
+    sleeves = lod0_obj.copy()
+    sleeves.data = lod0_obj.data.copy()
+    sleeves.name = "FPSleeves"
+    sleeves.data.name = "FPSleeves"
+    bpy.context.scene.collection.objects.link(sleeves)
+    _remove_modifiers(sleeves)
+    sleeves.parent = None
+    sleeves.matrix_world = Matrix.Identity(4)
+    slot_names = [m.name if m else "" for m in sleeves.data.materials]
+    uni_slots = [i for i, n in enumerate(slot_names) if "uniform" in n.lower()]
+    if not uni_slots:
+        log("WARNING: no uniform material slot on LOD0 for FP sleeves")
+        return None
+    uni_slot = uni_slots[0]
+    uni_mat = sleeves.data.materials[uni_slot]
+    arm_prefixes = ("upperarm_l", "upperarm_r", "lowerarm_l", "lowerarm_r", "hand_l", "hand_r", "index_", "middle_", "ring_", "pinky_", "thumb_")
+    _crop_obj_by_weights(sleeves, rig, arm_prefixes, keep_mat_pred=lambda i: i == uni_slot)
+    sleeves.data.materials.clear()
+    sleeves.data.materials.append(uni_mat)
+    for p in sleeves.data.polygons:
+        p.material_index = 0
+    if tri_count(sleeves) < 3600:
+        ssub = sleeves.modifiers.new("FpSleeveSubdiv", "SUBSURF")
+        ssub.levels = 1
+        ssub.render_levels = 1
+        set_active(sleeves)
+        bpy.ops.object.modifier_apply(modifier=ssub.name)
+    if tri_count(sleeves) > 5200:
+        decimate_to(sleeves, 4800)
+    cap_open_boundaries(sleeves)
+    # slim FP sleeves ~9% around the arm bone axis so first-person forearms do not read oversized
+    fp_bones = {b.name: b for b in rig.data.bones}
+    fvg = {g.index: g.name for g in sleeves.vertex_groups}
+    for v in sleeves.data.vertices:
+        best_name = ""
+        best_w = 0.0
+        for ge in v.groups:
+            nm = fvg.get(ge.group, "")
+            if nm.startswith(("upperarm_", "lowerarm_")) and ge.weight > best_w:
+                best_w = ge.weight
+                best_name = nm
+        if not best_name or best_w < 0.25:
+            continue
+        b = fp_bones.get(best_name)
+        if b is None:
+            continue
+        axis = (b.matrix_local.to_3x3() @ Vector((0.0, 1.0, 0.0))).normalized()
+        head = b.matrix_local.translation
+        rel = v.co - head
+        along = rel.dot(axis) * axis
+        radial = rel - along
+        fac = 0.905 * min(1.0, (best_w - 0.25) / 0.45 + 0.35)
+        v.co = head + along + radial * fac
+    sleeves.data.update()
+    for o in (sleeves, hand_obj):
+        _remove_modifiers(o)
+        o.parent = None
+        o.matrix_world = Matrix.Identity(4)
+    clean_weights_all(sleeves, rig)
+    for o in (sleeves, hand_obj):
+        _remove_modifiers(o)
+        o.parent = None
+        o.matrix_world = Matrix.Identity(4)
+    arms = join_objects([sleeves, hand_obj], "FPArms")
+    cleanup_degenerate_geometry(arms)
+    bm_arm = bmesh.new()
+    bm_arm.from_mesh(arms.data)
+    ngons_arm = [f for f in bm_arm.faces if len(f.verts) > 4]
+    if ngons_arm:
+        bmesh.ops.triangulate(bm_arm, faces=ngons_arm)
+        bm_arm.to_mesh(arms.data)
+        arms.data.update()
+    bm_arm.free()
+    for p in arms.data.polygons:
         p.use_smooth = True
-    log(f"fp arms tris={tris} mats={[m.name for m in arm_obj.data.materials]}")
-    ensure_armature(arm_obj, rig)
-    export_glb(rig, [arm_obj], out_path)
-    bpy.data.objects.remove(arm_obj, do_unlink=True)
-    return tris
+    tris = tri_count(arms)
+    mat_names = [uni_mat.name, fp_hand_mat.name]
+    ensure_armature(arms, rig)
+    log(f"fp arms tris={tris} mats={mat_names}")
+    export_glb(rig, [arms], out_path)
+    bpy.data.objects.remove(arms, do_unlink=True)
+    return {"tris": tris, "materials": mat_names, "textures": {k: os.path.basename(v) for k, v in fp_paths.items()}}
 
 
 def glb_tri_count(path: str) -> int:
@@ -867,8 +1297,8 @@ def build_faction(faction: str, out_root: str, cache_root: str, args: argparse.N
             ease_table=[(0.786, 0.006), (0.86, 0.014), (0.92, 0.013), (0.98, 0.011), (1.04, 0.009), (1.10, 0.011), (1.16, 0.014), (1.22, 0.015), (1.28, 0.015), (1.34, 0.013), (1.38, 0.011), (1.42, 0.009), (1.452, 0.005)],
             skirt_folds=0.010,
             body_folds=0.0028,
-            segments=38,
-            rings=21,
+            segments=32,
+            rings=16,
             seed=0.35,
         )
         surf = TunicSurface(metrics, tunic_params)
@@ -898,8 +1328,8 @@ def build_faction(faction: str, out_root: str, cache_root: str, args: argparse.N
             ease_table=[(0.796, 0.006), (0.86, 0.015), (0.92, 0.014), (0.98, 0.012), (1.04, 0.010), (1.10, 0.012), (1.16, 0.014), (1.22, 0.016), (1.28, 0.016), (1.34, 0.014), (1.38, 0.012), (1.42, 0.009), (1.456, 0.005)],
             skirt_folds=0.009,
             body_folds=0.0026,
-            segments=38,
-            rings=21,
+            segments=32,
+            rings=16,
             seed=1.45,
         )
         surf = TunicSurface(metrics, tunic_params)
@@ -921,6 +1351,7 @@ def build_faction(faction: str, out_root: str, cache_root: str, args: argparse.N
         gear.build_german_belt_kit(ctx, surf, "ger_leather", "ger_leather_dark", "ger_canvas", "ger_felt", "ger_metal_steel", "ger_aluminium", "ger_canvas")
 
     clean_body_for_export(ctx, "skin")
+    build_hand_nails(ctx, "skin_nail", "skin_cuticle", "skin_nail_dirt")
     log(f"parts built: {len(ctx.parts)} tris={sum(tri_count(p.obj) for p in ctx.parts)}")
     for p in sorted(ctx.parts, key=lambda p: -tri_count(p.obj))[:48]:
         log(f"  part {p.obj.name:24s} zone={p.zone:20s} tris={tri_count(p.obj)}")
@@ -943,6 +1374,7 @@ def build_faction(faction: str, out_root: str, cache_root: str, args: argparse.N
             clean_weights_all(o, rig)
             objs.append(o)
         prepared[gname] = objs
+    fp_hand_sources = collect_fp_hand_sources(prepared["skin"], zones, rig)
 
     # For LOD2 combined atlas: duplicate all pre-bake objects and join them
     lod2_parts = []
@@ -989,11 +1421,11 @@ def build_faction(faction: str, out_root: str, cache_root: str, args: argparse.N
         o.use_smooth = True
 
     # --- bake atlases ---
-    bake_sizes = {"uniform": 2048, "gear": 1024, "skin": 1024}
+    bake_sizes = {"uniform": 2048, "gear": 1024, "skin": 2048}
     map_sizes = {
         "uniform": {"albedo": 2048, "normal": 2048, "orm": 512},
         "gear": {"albedo": 1024, "normal": 1024, "orm": 512},
-        "skin": {"albedo": 1024, "normal": 1024, "orm": 512},
+        "skin": {"albedo": 2048, "normal": 2048, "orm": 512},
     }
     prefixes = {
         "uniform": f"{faction}_uniform",
@@ -1100,6 +1532,10 @@ def build_faction(faction: str, out_root: str, cache_root: str, args: argparse.N
             alb = materials.downscale_image(p["albedo"], os.path.join(tex_dir, f"lod1_{prefixes[gname]}_albedo.jpg"), 1024, is_srgb=True)
             nor = materials.downscale_image(p["normal"], os.path.join(tex_dir, f"lod1_{prefixes[gname]}_normal.jpg"), 1024, is_srgb=False)
             orm = p["orm"]
+        elif gname == "skin":
+            alb = materials.downscale_image(p["albedo"], os.path.join(tex_dir, f"lod1_{prefixes[gname]}_albedo.png"), 1024, is_srgb=True)
+            nor = materials.downscale_image(p["normal"], os.path.join(tex_dir, f"lod1_{prefixes[gname]}_normal.jpg"), 1024, is_srgb=False)
+            orm = p["orm"]
         else:
             alb, nor, orm = p["albedo"], p["normal"], p["orm"]
         nm = materials.make_baked_material(f"M_{faction}_{gname}_LOD1", alb, nor, orm, alpha_mode="MASK" if gname == "skin" else "OPAQUE")
@@ -1140,12 +1576,13 @@ def build_faction(faction: str, out_root: str, cache_root: str, args: argparse.N
 
     # --- FP arms from LOD0 ---
     fp_tris = None
+    fp_info = None
     fp_path = os.path.join(out_dir, f"{spec['slug']}_fp_arms.glb")
     if not args.no_fp_arms:
-        # hide other meshes during export; build fp arms from LOD0 mesh
-        fp_tris = build_fp_arms(lod0, rig, fp_path, arm_export)
-        if os.path.exists(fp_path):
+        fp_info = build_fp_arms(lod0, rig, fp_path, arm_export, zones, fp_hand_sources, tex_dir, faction)
+        if fp_info is not None and os.path.exists(fp_path):
             fp_tris = glb_tri_count(fp_path)
+            fp_info["tris"] = fp_tris
 
     # remove LOD helpers before manifest? keep objects but count
     # texture stats from files
@@ -1192,12 +1629,12 @@ def build_faction(faction: str, out_root: str, cache_root: str, args: argparse.N
             "bone_names": bone_names,
         },
         "lods": {
-            "lod0": {"file": os.path.basename(lod0_path), "triangles": lod0_tris, "materials": len(lod0.data.materials), "material_names": [m.name for m in lod0.data.materials], "texture_px_max": 2048, "map_sizes_px": {"uniform": "2048 albedo/normal, 512 ORM", "gear": "1024 albedo/normal, 512 ORM", "skin": "1024 albedo/normal, 512 ORM"}, "distance_m": "0-15"},
+            "lod0": {"file": os.path.basename(lod0_path), "triangles": lod0_tris, "materials": len(lod0.data.materials), "material_names": [m.name for m in lod0.data.materials], "texture_px_max": 2048, "map_sizes_px": {"uniform": "2048 albedo/normal, 512 ORM", "gear": "1024 albedo/normal, 512 ORM", "skin": "2048 albedo/normal, 512 ORM"}, "distance_m": "0-15"},
             "lod1": {"file": os.path.basename(lod1_path), "triangles": actual_lod1, "materials": len(lod1.data.materials), "material_names": [m.name for m in lod1.data.materials], "texture_px_max": 1024, "distance_m": "15-35"},
             "lod2": {"file": os.path.basename(lod2_path), "triangles": actual_lod2, "materials": len(lod2.data.materials), "material_names": [m.name for m in lod2.data.materials], "texture_px_max": 1024, "distance_m": "35-70"},
             "shadow_proxy": {"status": "optional_not_authored_in_first_pass_separate_glb", "note": "LOD2 single-material mesh may serve as shadow caster; dedicated 0.8-1.5k 1-material proxy pending."},
             "lod3_impostor": {"status": "deferred_pending_gate2"},
-            "fp_arms": {"file": os.path.basename(fp_path) if fp_tris else None, "triangles": fp_tris, "materials": 2 if fp_tris else 0, "note": "Dedicated forearm/hand mesh from same rig with fingers; shares LOD0 uniform+skin materials/maps." if fp_tris else "deferred"},
+            "fp_arms": {"file": os.path.basename(fp_path) if fp_tris else None, "triangles": fp_tris, "materials": 2 if fp_tris else 0, "material_names": fp_info["materials"] if fp_info else [], "texture_px_max": 2048, "note": "Dedicated forearm/hand mesh from same rig with sculpted nails; 2 material slots = LOD0 uniform sleeve atlas (2K) + dedicated 2K FP hand atlas (albedo/normal 2048, ORM 512)." if fp_tris else "deferred"},
         },
         "materials": {
             "lod0_slots": [m.name for m in lod0.data.materials],
@@ -1206,7 +1643,8 @@ def build_faction(faction: str, out_root: str, cache_root: str, args: argparse.N
                     "albedo": os.path.basename(p["albedo"]), "normal": os.path.basename(p["normal"]), "orm": os.path.basename(p["orm"]),
                 } for g, p in tex_paths_out.items()
             },
-            "note": "ORM = R AO, G roughness, B metallic. Skin albedo is RGBA PNG with alpha scissor for brows/lashes.",
+            "fp_hand_textures": fp_info["textures"] if fp_info else {},
+            "note": "ORM = R AO, G roughness, B metallic. Skin albedo is RGBA PNG with alpha scissor for brows/lashes. fp_hand_textures are the dedicated baked FP hand atlas maps embedded in fp_arms.glb.",
         },
         "files": files,
         "textures": tex_stats(),

@@ -1,8 +1,15 @@
 # WW1 Character Look-Dev Lab (Gate 1) - British 1916 Rifleman & German 1916 Infantryman
 
 **Status:** Gate 1 look-dev candidates authored, measured, seam/artifact-cleaned,
-cohesion-passed and **polish-passed** on branch `lookdev/characters-polish`
-(2026-12-27, feedback iteration 3: grip-pose presets, stronger faces,
+cohesion-passed and **polish-passed (iterations 3-5)** on branch
+`lookdev/characters-polish` (2026-12-27/28; iteration 5: anatomical hand
+sculpt + conformed nails/cuticle/under-nail dirt, 2K LOD0 skin atlas,
+re-solved weapon-fit grips with palm-heel/thumb contact and tighter
+penetration, snug rolled cuffs + sleeve folds/dirt, clean welded FP arms with
+smooth normals, programmatic diagnostic framing/non-blank gate; iteration 4:
+physical weapon-fit grip solves for the SMLE / Gewehr 98 with wrist
+transforms + solved fingers, detailed LOD0 hands, dedicated 2K FP hand atlas
+and two-arm first-person SMLE rig; iteration 3: grip presets, stronger faces,
 gear/helmet/boot detail, mud on upper body/helmets, 1K gear maps).
 **Gate 1 is NOT signed off and Gate 2 has NOT passed** - these are
 hero-prototype GLBs with a first LOD chain, dedicated FP arms and honest
@@ -27,8 +34,9 @@ streams)
 | Uniform / headgear | Khaki drab 1902 Pattern Service Dress: fitted tunic with stand collar, 5-button placket, 2 pleated breast + 2 pleated skirt pockets with flaps/studs, shoulder straps, cuffs with buttons, richer sculpted folds/drape (belt blousing, back/shoulder-blade pull, elbow/cuff gathers, hem gathers); fitted breeches bloused over spiral-wrapped puttees with stronger wrap edges + tie tape/knot; ankle boots with single continuous foot-ankle shell, sculpted vamp creases, sole/heel + steel heel plate, leather tongue, 4 pairs of brass eyelets and crossed laces; Brodie Mk I (dented shallow bowl, wavy rolled-brim bead, liner, chinstrap with frame buckle/keeper/tab) with scrim net and torn burlap scrim scraps, worn/muddy paint | Feldgrau M1910/15 tunic: stand collar, 8-button front, 2 breast + 2 skirt pockets, shoulder straps, cuffs, stronger sculpted folds/drape; fitted breeches bloused over tall jackboots (continuous creased upper, sole/heel + steel heel plate, back seam, shaft overlapping the breeches); Stahlhelm M1916 (dented shell, stepped/flared rim, hollow side vent lugs with bolts, liner rivets, dark inner liner band, frame-buckled chinstrap, heavier paint chips/rust/mud splashes) |
 | Load carriage / kit | 1908 pattern canvas webbing belt + frame buckle with prong/keeper, 5 basic pouches (2 left/right front + rear) with folded flap lip/stitch lines/thicker bodies, 6 belt keepers, shoulder straps + adjusters; canvas pack with stitched flap, side pockets, 2 leather straps/buckles/keepers and a wool greatcoat roll with strap buckles; haversack with pleats/gussets, leather closure strap and buckle; canvas-covered water bottle with two cradle ties/buckle; Pattern 1907 bayonet + scabbard, frog, handle, guard and chape | Leather belt + frame buckle with prong/keeper + 6 keepers; two thick triple-cell leather ammunition pouches with flap lip/stitch lines; leather Y-straps with padded/stitched back pad, ring and wider rear straps routed around the canister; canvas bread bag with pleats/gussets, strap buckles; felt-covered canteen with seam band/cup strap + aluminium cup/lid; gas-mask canister (`Bereitschaftsbüchse`) mounted clear of the Y-straps on the back with two canvas bands, saddle straps/buckles, belt straps, lid rim and carrying handle |
 | Head / skin | MPFB2 parametric male with face targets (`head-square`, wider chin/jaw, nose hump/width, brow/cheek bones, eye bags) + `middleage_caucasian_male` CC0 skin, aged/weathered matte complexion, mottled ruddiness, nose/cheek/ear warmth, eye-socket/lid-crease/lash-line shading, lip colour/crease, moustache/beard/stubble shadow, painted nape/sideburn hair, brow scar, soot/mud flecks and grime; hair-stroke CC0 brow/lash cards re-shaded as two-tone strands; low-poly eyes with warm off-white sclera, darker iris contrast and wet iris roughness | MPFB2 parametric male with face targets (`head-oval`, prominent chin, lean cheeks, cheekbones, longer/raised nose, ear wings, lip) + `young_caucasian_male2` CC0 skin, younger leaner field-worn face, warmer eyes/cheek tone, light stubble/moustache, painted nape/sideburn hair, soot/mud flecks and grime |
-| Mesh | Single skinned mesh, 3 material slots (Uniform: 2048 albedo/normal + 512 ORM; Gear: 1024 albedo/normal + 512 ORM; Skin: 1024 albedo/normal + 512 ORM), max 4 weights/vertex | Same budgets/materials (Uniform: 2048 albedo/normal + 512 ORM; Gear: 1024/1024/512; Skin: 1024/1024/512) |
-| LODs | LOD0 target 25-35k (measured 34,676), LOD1 10-15k, LOD2 4-6k single-material; dedicated `fp_arms.glb` 8-12k / 2 materials (hands slimmed ~5.5% around wrist, shared grip pose applied at runtime) | Same chain (LOD0 33,128) |
+| Mesh | Single skinned mesh, 3 material slots (Uniform: 2048 albedo/normal + 512 ORM; Gear: 1024 albedo/normal + 512 ORM; Skin: 2048 albedo/normal + 512 ORM, RGBA PNG with nail/cuticle/under-nail-dirt zones; LOD1 uses 1K skin downscales), max 4 weights/vertex | Same budgets/materials (Uniform: 2048/2048/512; Gear: 1024/1024/512; Skin: 2048/2048/512) |
+| Hands | LOD0 hand/forearm region 4,600 tris (head 6,200) with deterministic anatomical sculpt (knuckle/joint bulges, tapered phalanges, joint creases, dorsal MCP ridges, thenar/hypothenar pads, palm hollow), 10 surface-conformed nail plates + cuticle strips + under-nail dirt crescents, grime/tan/soot + crease/micro-dirt/knuckle colour and 2K skin albedo/normal; arms lengthened via MPFB upper/lower-arm length targets (0.50); per-weapon weapon-fit grip solves | Same hand sculpt/nail/skin treatment; German hand fitted to Gewehr 98 |
+| LODs | LOD0 target 25-35k (measured 34,648), LOD1 10-15k, LOD2 4-6k single-material; dedicated `fp_arms.glb` 8-12k / 2 materials (welded uniform sleeves with upper arm, snug rolled cuffs, keeper strap/button, folds/wear, dedicated 2K FP hand atlas: albedo/normal 2048 + ORM 512, hand 4.9k + nails/cuticle/dirt, both arms posed at runtime from `weapon_fit`) | Same chain (LOD0 34,112) |
 
 The geometry, UV unwrap, Cycles atlas bake and GLB export are reproducible
 headlessly from `tools/ww1_art/build_ww1_characters.py`. Provenance, licence
@@ -112,12 +120,16 @@ python tools/ww1_art/validate_ww1_characters.py --dir game/assets/ww1/characters
 python tools/ww1_art/build_grip_poses.py --out game/assets/ww1/characters/grip_poses.json
 
 # 3c. Grip-pose hand checks only (fast iteration; copies weapons + poser into
-#     the scratch project, applies grip_poses.json and renders closeups):
+#     the scratch project, applies grip_poses.json and renders closeups; the
+#     probe runs check_shots.py automatically and writes diag_check.json):
 python lookdev/characters_probe/run_probe.py `
   --assets game/assets/ww1/characters `
   --godot "C:\Users\Andrew\Documents\Godot_v4.8-stable_win64_console.exe" `
   --shots C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\characters\polish\grips `
   --grips-only
+# Standalone non-blank/foreground re-check of the diagnostic PNGs (stdlib only):
+python lookdev/characters_probe/check_shots.py `
+  --shots C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\characters\polish\final_shots_v5
 
 # 4. Blender mesh-integrity audit (degenerate/duplicate tris, loose verts,
 #    non-manifold/winding/UV checks, BVH overlap diagnostics; writes JSON)
@@ -135,7 +147,7 @@ python lookdev/characters_probe/run_probe.py `
   --assets game/assets/ww1/characters `
   --godot "C:\Users\Andrew\Documents\Godot_v4.8-stable_win64_console.exe" `
   --kit-dir "..\lookdev-kit\game\assets\ww1\trench_kit" `
-  --shots C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\characters\polish\final_shots
+  --shots C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\characters\polish\final_shots_v5
 ```
 
 The generator reads local MPFB system assets and the Poly Haven cache; it does
@@ -155,22 +167,22 @@ metric rather than BC/BPTC GPU VRAM).
 
 | Faction | Asset | Tris / target | Bones / fingers | Mat slots (target) | Embedded maps | GLB size | Imported .ctex |
 |---|---|---:|---:|---:|---|---:|---:|
-| british | lod0 | 34,636 / 25-35k (hard 40k) | 53/30 | 3 (<=3 target/4 hard) | 2048x2048 jpeg x2, 1024x1024 jpeg x4, 1024x1024 png, 512x512 jpeg x2 | 5.85 MiB | 16.12 MiB |
-| british | lod1 | 13,176 / 10-15k | 53/30 | 3 (<=3) | 1024x1024 jpeg x5, 1024x1024 png, 512x512 jpeg x3 | 3.49 MiB | 8.42 MiB |
-| british | lod2 | 5,058 / 4-6k | 53/30 | 1 (<=2) | 1024x1024 jpeg, 1024x1024 png, 512x512 jpeg | 2.25 MiB | 3.34 MiB |
-| british | fp_arms | 10,999 / 8-12k | 53/30 | 2 (<=2) | 2048x2048 jpeg x2, 1024x1024 jpeg, 1024x1024 png, 512x512 jpeg x2 | 3.80 MiB | 13.40 MiB |
-| german | lod0 | 33,048 / 25-35k (hard 40k) | 53/30 | 3 (<=3 target/4 hard) | 2048x2048 jpeg x2, 1024x1024 jpeg x4, 1024x1024 png, 512x512 jpeg x2 | 5.56 MiB | 15.38 MiB |
-| german | lod1 | 13,192 / 10-15k | 53/30 | 3 (<=3) | 1024x1024 jpeg x5, 1024x1024 png, 512x512 jpeg x3 | 3.37 MiB | 8.01 MiB |
-| german | lod2 | 5,093 / 4-6k | 53/30 | 1 (<=2) | 1024x1024 jpeg, 1024x1024 png, 512x512 jpeg | 2.16 MiB | 3.20 MiB |
-| german | fp_arms | 11,000 / 8-12k | 53/30 | 2 (<=2) | 2048x2048 jpeg x2, 1024x1024 jpeg, 1024x1024 png, 512x512 jpeg x2 | 3.69 MiB | 12.63 MiB |
+| british | lod0 | 34,648 / 25-35k (hard 40k) | 53/30 | 3 (<=3 target/4 hard) | 2048x2048 jpeg x3, 2048x2048 png, 1024x1024 jpeg x2, 512x512 jpeg x3 | 9.64 MiB | 21.87 MiB |
+| british | lod1 | 13,180 / 10-15k | 53/30 | 3 (<=3) | 1024x1024 jpeg x5, 1024x1024 png, 512x512 jpeg x3 | 3.62 MiB | 8.42 MiB |
+| british | lod2 | 5,051 / 4-6k | 53/30 | 1 (<=2) | 1024x1024 jpeg, 1024x1024 png, 512x512 jpeg | 2.24 MiB | 3.31 MiB |
+| british | fp_arms | 10,649 / 8-12k | 53/30 | 2 (<=2) | 2048x2048 jpeg x4 (uniform + fp_hand albedo/normal), 512x512 jpeg x2 | 2.86 MiB | 14.04 MiB |
+| german | lod0 | 34,112 / 25-35k (hard 40k) | 53/30 | 3 (<=3 target/4 hard) | 2048x2048 jpeg x3, 2048x2048 png, 1024x1024 jpeg x2, 512x512 jpeg x3 | 9.41 MiB | 21.05 MiB |
+| german | lod1 | 13,192 / 10-15k | 53/30 | 3 (<=3) | 1024x1024 jpeg x5, 1024x1024 png, 512x512 jpeg x3 | 3.47 MiB | 7.96 MiB |
+| german | lod2 | 5,083 / 4-6k | 53/30 | 1 (<=2) | 1024x1024 jpeg, 1024x1024 png, 512x512 jpeg | 2.17 MiB | 3.19 MiB |
+| german | fp_arms | 10,641 / 8-12k | 53/30 | 2 (<=2) | 2048x2048 jpeg x4 (uniform + fp_hand albedo/normal), 512x512 jpeg x2 | 2.71 MiB | 13.00 MiB |
 
-**Comparison with `docs/design/ww1_standards.json` (measured 2026-12-27, polish build):**
+**Comparison with `docs/design/ww1_standards.json` (measured 2026-12-28, iteration 5 build):**
 
-- **Triangles:** LOD0 British 34,636 / German 33,048 - inside the 25-35k target and under the 40k hard cap. LOD1 13,176 / 13,192 inside 10-15k. LOD2 5,058 / 5,093 inside 4-6k. FP arms 10,999 / 11,000 inside 8-12k (exported triangle counts from `validate_ww1_characters.py`).
+- **Triangles:** LOD0 British 34,648 / German 34,112 - inside the 25-35k target and under the 40k hard cap. LOD1 13,180 / 13,192 inside 10-15k. LOD2 5,051 / 5,083 inside 4-6k. FP arms 10,649 / 10,641 inside 8-12k (exported triangle counts from `validate_ww1_characters.py`).
 - **Skeleton / weights:** 53 bones (within 50-65), 30 finger bones (`thumb/index/middle/ring/pinky_01..03_l/r`), maximum 4 influences/vertex, normalized, zero unweighted vertices on every LOD and FP arms. MPFB `game_engine` core bone names and humanoid mapping notes are in `manifest.json`; a `BoneMap` resource and jaw/eye bones are not added yet; the 30 finger bones are driven at runtime by `grip_poses.json` + `soldier_poser.gd`.
 - **Materials / draw calls:** LOD0 has 1 skinned mesh, 3 material slots (target <=3, hard cap <=4); LOD1 3; LOD2 1; FP arms 2. Probe draw-call delta is +6 per LOD0/LOD1 (3 surfaces in main + shadow pass) and +2 per LOD2 (1 surface + shadow), well inside <=12 draw calls/visible LOD0; 10 LOD0 copies add +60 draws / 599,400 primitives (linear per-instance surface cost, no static batching at this distance yet).
-- **Textures / size:** runtime maps are 2K max (LOD0 uniform albedo+normal 2048; gear albedo+normal **1024**; skin albedo+normal 1024; ORM 512 each). Imported `.ctex` (lossless probe import incl. mipmaps): LOD0 British 16.12 MiB / German 15.38 MiB - **~1.4-2.1 MiB above the 8-14 MiB per-variant target**, the documented trade-off for raising the gear atlas from 512/256 to 1024/512 for close-up helmet/webbing/leather sharpness. LOD1 8.42 / 8.01 MiB; LOD2 3.34 / 3.20 MiB; FP arms 13.40 / 12.63 MiB. Two-faction roster total is 54.5 MiB for the six LOD0-2 GLBs (plus 26.0 MiB FP arms = 80.5 MiB), inside the <=120 MiB roster budget; in a runtime with BC/BPTC compression the true VRAM would be lower. LOD1 reuses the LOD0 gear/skin maps and downscales only the uniform albedo/normal to 1K; LOD2 uses a combined single 1K atlas.
-- **Deviations / not yet met:** no dedicated 0.8-1.5k shadow proxy, no 1.2-2.5k LOD3/impostor (deferred, listed in manifests); LOD1/LOD2 use automatic collapse decimation rather than hand-retopologised meshes; FP arms reuse LOD0 uniform+skin atlases (no dedicated FP hand atlas) and have no bolt/reload poses; LOD0 `.ctex` slightly over the 8-14 MiB per-variant metric; no animations, `BoneMap` or collision yet; skin atlas is alphaMode MASK because brows/lashes are alpha-scissor cards; remaining LOD0 hardware degenerate/non-manifold triangles are listed in the audit table below.
+- **Textures / size:** runtime maps are 2K max (LOD0 uniform albedo+normal 2048; gear albedo+normal **1024**; **skin albedo+normal 2048** with nail/cuticle/under-nail-dirt zones; ORM 512 each; LOD1 embeds 1024x1024 skin downscales; FP arms add a dedicated 2048 hand atlas albedo+normal + 512 ORM). Imported `.ctex` (lossless probe import incl. mipmaps): LOD0 British 21.87 MiB / German 21.05 MiB - ~7-8 MiB above the 8-14 MiB per-variant target (the cost of 2K LOD0 skin maps for hand/face closeups plus 1024 gear). LOD1 8.42 / 7.96 MiB; LOD2 3.31 / 3.19 MiB; FP arms 14.04 / 13.00 MiB. Two-faction roster total is 65.8 MiB for the six LOD0-2 GLBs (plus 27.0 MiB FP arms = 92.8 MiB), inside the <=120 MiB roster budget; in a runtime with BC/BPTC compression the true VRAM would be lower. LOD1 reuses the LOD0 gear ORM and downscales uniform albedo/normal and skin albedo/normal to 1K; LOD2 uses a combined single 1K atlas.
+- **Deviations / not yet met:** no dedicated 0.8-1.5k shadow proxy, no 1.2-2.5k LOD3/impostor (deferred, listed in manifests); LOD1/LOD2 use automatic collapse decimation rather than hand-retopologised meshes; FP arms have one SMLE hip pose only (no aim/ADS, bolt/reload or G98 FP variant) and their 2K hand atlas plus shared 2K uniform atlas push lossless `.ctex` to 13.0-14.0 MiB; LOD0 `.ctex` is over the 8-14 MiB per-variant metric because the skin atlas is 2K; no animations, `BoneMap` or collision yet; skin atlas is alphaMode MASK because brows/lashes are alpha-scissor cards; remaining non-manifold/hardware triangle counts are listed in the audit table below.
 
 ## Forward+ Probe: Lighting, Draw Calls and Screenshots
 
@@ -214,27 +226,33 @@ Probe baseline (sky + mud ground, no character): **1 draw call, 51,842 primitive
 
 ### Screenshots (all outside the repo)
 
-**Current polish set:** `C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\characters\polish\final_shots\`
-(126 PNGs: the standard 1920x1080 and 1600x900 sets, plus 23 grip-pose
-checks at 1920x1080, `probe_results.json` and `probe_summary.json`).
+**Current polish set (iteration 5):**
+`C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\characters\polish\final_shots_v5\`
+(full 1920x1080 + 1600x900 standard/duo/cohesion/draw-sweep probe set plus the
+grip and FP diagnostics, `probe_results.json`, `probe_summary.json` and
+`diag_check.json`); `...\polish\hands_iter10\` holds the same final grip/FP
+shots from the grips-only pass. The iteration 4 set remains in
+`...\polish\final_shots_v4\` for comparison.
 
 - **british (1920x1080 + 1600x900):** `*_british_front_close.png`, `*_british_closeup.png`, `*_british_face.png`, `*_british_detail_head_collar.png`, `*_british_detail_shoulder_chest.png`, `*_british_detail_waist_belt.png`, `*_british_detail_cuff_hand.png`, `*_british_detail_legs_boots.png`, `*_british_detail_back_upper.png`, `*_british_detail_back_hips.png`, `*_british_detail_helmet_side.png`, `*_british_side.png`, `*_british_back.png`, `*_british_gameplay_10m.png`, `*_british_mid_20m_lod1.png`, `*_british_lod1_8m_check.png`, `*_british_far_40m_lod2.png`, `*_british_far_40m_lod2_zoom.png`, `*_british_lod2_8m_check.png`, `*_british_far_40m_lod0ref.png`
 - **german (1920x1080 + 1600x900):** same 20-shot set with `german` in the name.
 - **duo (1920x1080 + 1600x900):** `*_duo_front_5m.png`, `*_duo_closeup.png`, `*_duo_gameplay_10m.png`, `*_duo_back_3q.png`, `*_duo_gameplay_20m.png`
 - **cohesion with trench-kit props + matched mud/overcast (1920x1080 + 1600x900):** `*_cohesion_duo_front_5m.png`, `*_cohesion_duo_closeup_3m.png`, `*_cohesion_duo_gameplay_10m.png`, `*_cohesion_duo_back_3q.png`, `*_cohesion_british_3m.png`, `*_cohesion_german_3m.png`
-- **grip-pose checks (1920x1080, posed soldiers aiming/posing with `grip_poses.json`):**
-  - `1920x1080_grip_british_smle_{right_hand_outer,right_hand_inner,trigger_close,right_hand_top,left_hand_outer,left_hand_inner,both_hands_3q,aim_5m}.png`
-  - `1920x1080_grip_german_g98_{same eight}.png`
+- **grip / weapon-fit checks (1920x1080, posed soldiers using `weapon_fit`; all gated by `check_shots.py`):**
+  - `1920x1080_grip_british_smle_{right_hand_outer,right_hand_inner,trigger_close,right_hand_top,left_hand_outer,left_hand_inner,left_hand_top,left_hand_under,both_hands_3q,aim_5m}.png`
+  - `1920x1080_grip_german_g98_{same ten}.png`
   - `1920x1080_grip_{relaxed,crate_rest}_{right,left}_hand.png`
   - `1920x1080_grip_mills_hold_{right_hand,left_side}.png`
-  - `1920x1080_grip_fp_british_smle_hip.png` (first-person arms + SMLE with `fp_rifle_grip`)
+  - `1920x1080_grip_fp_british_smle_hip.png`, `1920x1080_grip_fp_smle_{right_close,left_close,both_3q,trigger_under,right_top,left_outer}.png`
+  - `diag_check.json` (per-image std/unique-colour/foreground/pass report)
 - **draw sweep (1920x1080):** `1920x1080_draw_sweep_10x_british.png`
-- **integrated bay re-render with polished characters + grip poses (1920x1080, optional probe):** `C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\characters\polish\integrated\1920x1080\<station>_1920x1080.png` (all eight stations; see `INTEGRATED_BAY.md`)
-- **earlier iteration 2 set (superseded, kept for comparison):** `C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\characters\final_shots\` and comparison sheets `...\characters\cohesion\cohesion_sheet_*.png`
+- **integrated bay re-render (iteration 5, 1920x1080):** `C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\characters\polish\integrated_v5\1920x1080\<station>_1920x1080.png` (all eight stations; `first_person_trench` uses the rebuilt FP arms + SMLE fit; see `INTEGRATED_BAY.md`)
+- **earlier sets (superseded, kept for comparison):** `...\polish\final_shots_v4\` + `...\polish\integrated_v4\` (iteration 4), `...\polish\final_shots\` + `...\polish\integrated\` (iteration 3), `...\characters\final_shots\` (iteration 2) and comparison sheets `...\characters\cohesion\cohesion_sheet_*.png`
 
-Only `polish\final_shots`, `polish\integrated` and the grip checks are
-presented as the current best iteration; `grip_iter*` / `iter1_*` / earlier
-scratch folders are discarded iteration artifacts.
+Only `polish\final_shots_v5`, `polish\integrated_v5` (iteration 5) and the
+grip/FP diagnostics are presented as the current best iteration; `hands_iter1..9`
+/ `grip_iter*` / `iter1_*` / earlier scratch folders are discarded iteration
+artifacts.
 
 ## Provenance and Licensing
 
@@ -374,36 +392,31 @@ polygons meet sometimes especially different materials". High-res crops
    PCSS noise, not geometry; probe now uses PCF soft shadows with
    `shadow_blur = 0`, filter quality 1 and `light_angular_distance = 0`.
 
-### Mesh-integrity audit (new `tools/ww1_art/audit_ww1_meshes.py`)
+### Mesh-integrity audit (`tools/ww1_art/audit_ww1_meshes.py`)
 
 Blender headless read-back of the committed GLBs after position welding
-(polish iteration 3 build; degenerate faces are dissolved before export):
+(iteration 5 build; degenerate faces are dissolved before export):
 
 | Asset | Tris | Degenerate | Exact dup | Loose verts | Non-manifold edges | Boundary edges | Bad winding | UV outliers | Self-overlap same-mat | Self-overlap cross-mat |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| british lod0 | 34,636 | 0 | 0 | 0 | 50 | 808 | 0 | 0 | 13,003 | 1,668 |
-| british lod1 | 13,176 | 0 | 0 | 0 | 0 | 732 | 0 | 0 | 6,514 | 777 |
-| british lod2 | 5,058 | 0 | 0 | 0 | 0 | 830 | 0 | 0 | 5,054 | 0 |
-| british fp_arms | 10,999 | 0 | 0 | 0 | 0 | 299 | 0 | 0 | 611 | 0 |
-| german lod0 | 33,048 | 0 | 0 | 0 | 36 | 386 | 0 | 0 | 9,799 | 1,273 |
-| german lod1 | 13,192 | 0 | 0 | 0 | 24 | 304 | 0 | 0 | 4,908 | 902 |
-| german lod2 | 5,093 | 0 | 0 | 0 | 0 | 365 | 0 | 0 | 3,693 | 0 |
-| german fp_arms | 11,000 | 0 | 0 | 0 | 0 | 262 | 0 | 0 | 633 | 0 |
+| british lod0 | 34,648 | 0 | 0 | 0 | 50 | 904 | 0 | 0 | 12,569 | 1,664 |
+| british lod1 | 13,180 | 0 | 0 | 0 | 12 | 770 | 0 | 0 | 6,593 | 865 |
+| british lod2 | 5,051 | 0 | 0 | 0 | 0 | 851 | 0 | 0 | 4,744 | 0 |
+| british fp_arms | 10,649 | 0 | 0 | 0 | 4 | 253 | 0 | 0 | 1,721 | 0 |
+| german lod0 | 34,112 | 0 | 0 | 0 | 36 | 534 | 0 | 0 | 9,419 | 1,297 |
+| german lod1 | 13,192 | 0 | 0 | 0 | 24 | 406 | 0 | 0 | 4,890 | 900 |
+| german lod2 | 5,083 | 0 | 0 | 0 | 0 | 433 | 0 | 0 | 3,463 | 0 |
+| german fp_arms | 10,641 | 0 | 0 | 0 | 8 | 310 | 0 | 0 | 1,785 | 0 |
 
-Degenerate/duplicate/loose-vertex/winding/UV checks are clean or near-zero:
-`validate_ww1_characters.py` and the audit report 0 degenerate triangles, 0
-duplicate triangles, 0 loose vertices, 0 bad-winding edges, 0 UV outliers and
-no unweighted vertices on every LOD; the residual non-manifold edges
-(50/36 on the two LOD0 meshes, 24 on German LOD1, 0 elsewhere) are dozens
-out of ~33k from small overlapping hardware/ribbon-end pieces (not visible in
-renders) and remain listed as a cleanup item. Boundary edges
-are expected open garment hems/caps, alpha cards, single-sided Brodie net
-cords and solidify rims. BVH self-overlap is reported as a diagnostic only
-(intentional layered garment/gear shells): same-material and cross-material
-non-adjacent intersecting triangle pairs on LOD0 come mostly from layered
-cloth/webbing/straps, the scrim net/scraps and pouches sitting on the body;
-no duplicate triangles were found and no cross-material overlap appears as
-visible flicker in the current renders.
+Degenerate/duplicate/loose-vertex/winding/UV checks are completely clean for
+the iteration 5 build: 0 degenerate triangles, 0 duplicate triangles, 0 loose
+vertices, 0 bad-winding edges, 0 UV outliers and no unweighted vertices on
+every LOD and FP arms. Residual non-manifold edges (50/36 on the two LOD0
+meshes, 12/24 on LOD1, 4/8 on FP arms, 0 on LOD2) are dozens out of ~34k from
+small overlapping hardware/ribbon-end pieces (not visible in renders);
+boundary-edge counts include the glTF UV/normal seam splits. Self-overlap
+pairs are diagnostic only (layered garments/gear/straps; the FP arms are down
+to ~1.7-1.8k same-material pairs).
 
 ## Grounded-Realism Cohesion Pass vs Terrain / Trench Kit
 
@@ -545,11 +558,11 @@ the 53-bone/30-finger rig, LOD triangle targets or material-slot budgets.
   `1920x1080_grip_{relaxed,crate_rest}_{right,left}_hand.png`,
   `1920x1080_grip_mills_hold_{right_hand,left_side}.png`,
   `1920x1080_grip_fp_british_smle_hip.png`.
-- **Observed:** fingers now wrap the stock wrist/fore-end and the trigger
-  finger lies along the stock/trigger area; no rifle is held by an open
-  palm anymore. Remaining gap: finger geometry is still ~1.7k tris in LOD0
-  with simple knuckle silhouettes, and the authored pose is a static grip
-  preset (no per-weapon micro-adjust beyond the shared wrist offsets).
+- **Observed (iteration 3, superseded by iteration 4):** the authored presets
+  were applied at runtime, but the follow-up 1080p review showed the hands
+  still floated/clawed because the hand rest pose/axes were guessed. Iteration
+  4 replaces these with per-weapon physical solves, detailed hands and a
+  two-arm FP rig.
 
 ### B. Faces / heads
 
@@ -625,6 +638,382 @@ the 53-bone/30-finger rig, LOD triangle targets or material-slot budgets.
   hand/finger geometry is slimmed ~5.5% around each wrist pivot in the FP
   mesh only; `fp_rifle_grip` pre-poses both hands at runtime.
 
+## Polish Iteration 4 - Physical Weapon-Fit Grips, Hand Detail and Two-Arm FP Rig
+
+Follow-up review of the iteration 3 grip shots at 1080p showed the authored
+presets still floating/clawing: the MPFB hand rest pose is already curled, the
+hand-bone local axes are twisted ~45 deg from the palm plane, the guessed
+world orientation mis-mapped the knuckle row/curl axis, the trigger guard and
+other shells were accepted as contact surfaces, node translations on the
+weapon GLBs (Bolt/Trigger/Magazine/Sling) were ignored, and the first-person
+shot showed a single oversized sleeve with a bare hand hovering near the
+trigger and no visible left support hand. This pass replaces the guessed
+orientation with physical solves against the committed weapon meshes and
+rebuilds the hand and FP presentation.
+
+### A. Weapon-local grip solves (`grip_poses.json` v2)
+
+- **Files:** `game/assets/ww1/characters/grip_poses.json` (generated by
+  `tools/ww1_art/build_grip_poses.py`, checked by
+  `tools/ww1_art/validate_ww1_characters.py`).
+- **Offline solver (scratch tooling outside the repo):** extracted the
+  hand/finger-weighted vertices (right 777 / left 707 British, 777 / 707
+  German) in hand-bone-local coordinates from the committed LOD0 GLB, loaded
+  the SMLE / Gewehr 98 LOD0 GLBs with their node transforms, split the meshes
+  into connected components and built per-component signed-distance sets.
+  Hand contacts target the main wooden stock component (SMLE 5,516 tris,
+  G98 6,344 tris); the right index tip targets the Trigger component;
+  penetration is checked against the wooden stock + trigger (2.6 mm
+  allowance) and the SMLE protruding magazine box (1 mm clearance). 31 free
+  parameters (hand translation 3 + rotation vector 3 in the fitted base frame,
+  4 fingers x [rx1,rx2,rx3,rz1], thumb 9) were optimised with Adam + coordinate
+  polish inside anatomical joint bounds. The left support hand adds spread
+  priors (index..pinky along the fore-end, fingers wrapping the right side,
+  thumb on the left side, palm under the fore-end) and an up/right palm-normal
+  prior; the SMLE support palm target sits ahead of the magazine
+  (weapon-local z = -0.312 m, G98 z = -0.222 m).
+- **Pose set (11 poses x 30 finger bones):** solved
+  `rifle_right_grip_smle`, `rifle_left_support_smle`,
+  `rifle_right_grip_g98`, `rifle_left_support_g98`; legacy aliases
+  `rifle_right_grip` / `rifle_left_support` (SMLE solves); `relaxed`,
+  `crate_rest`, `mills_hold`; combined `fp_rifle_grip` (SMLE left + right)
+  and `fp_rifle_grip_g98`.
+- **`weapon_fit` section (v2, per weapon and hand):** canonical pairing is
+  SMLE = British hand solve, Gewehr 98 = German hand solve. Each entry stores
+  the hand bone head `wrist_pos_m`, hand bone global orientation
+  `hand_rot_quat_xyzw` (x, y, z, w) in **weapon-local glTF coordinates**
+  (X right, Y up, Z back, metres; the same frame as the weapon GLB and the
+  Godot skeleton model space), the pre-solved finger `pose` name and solver
+  diagnostics:
+
+```json
+"weapon_fit": {
+  "smle_no1_mk3": {
+    "right": {
+      "pose": "rifle_right_grip_smle",
+      "wrist_pos_m": [0.03366, 0.03006, 0.09471],
+      "hand_rot_quat_xyzw": [-0.918333, -0.040417, 0.358652, 0.162483],
+      "diagnostics": { "cost": 1049.6, "pen_min_mm": -3.6, "pen_below_3": 1 }
+    },
+    "left": {
+      "pose": "rifle_left_support_smle",
+      "wrist_pos_m": [-0.0721, -0.02799, -0.28349],
+      "hand_rot_quat_xyzw": [-0.754125, -0.539344, -0.246475, 0.282231],
+      "diagnostics": { "cost": 1441.9, "pen_min_mm": -4.7, "pen_below_3": 2 }
+    }
+  },
+  "gewehr_98": { "right": { "...": "rifle_right_grip_g98" }, "left": { "...": "rifle_left_support_g98" } }
+}
+```
+
+- **Solver residuals (full weapon mesh check after polish):**
+
+| Weapon / hand | Cost | Min signed pen (mm) | Verts < -3 mm | Notes |
+|---|---:|---:|---:|---|
+| SMLE right (British hand) | 1049.6 | -3.6 | 1 / 129 | palm centre 1.5 mm, index pad on trigger target, middle/ring/pinky tips 2-3 mm |
+| SMLE left (British hand) | 1441.9 | -4.7 | 2 / 124 | palm centre +2.6 mm, pinky/tips 1.5-4.5 mm, thumb wraps left side (+1.8 mm base); heel/thenar pads float 27-35 mm off the narrow fore-end |
+| G98 right (German hand) | 1536.5 | -3.9 | 2 / 135 | pinky/ring joints at their tight-curl limits |
+| G98 left (German hand) | 1416.5 | -5.0 | 2 / 127 | palm centre +2.0 mm, fingers wrap right side, thumb on left |
+
+- **Runtime API (`lookdev/integrated_bay/soldier_poser.gd`):**
+  - `ik_arm_transform(side: String, wrist_target: Vector3, hand_global_rot: Quaternion, pole: Vector3)` - two-bone IK for the arm with an explicit authoritative hand orientation (replaces the old hand-direction hint).
+  - `apply_weapon_fit_arm(grip_doc: Dictionary, weapon_id: String, side: String, xf: Transform3D, pole: Vector3) -> bool` - `xf` is the weapon transform in skeleton model space; resolves `weapon_fit[weapon_id][right|left]` (`side` `"r"`/`"l"`), sets `wrist_model = xf * wrist_pos_m` and `hand_global_rot_model = xf.basis.get_rotation_quaternion() * hand_rot_quat_xyzw`, runs the arm IK and applies the referenced pose's rest-local finger deltas. Call `poser.solve_fk()` before and after.
+  - Integration recipe:
+    ```gdscript
+    poser.solve_fk()
+    poser.apply_weapon_fit_arm(grip_doc, weapon_id, "r", xf, pole_r)
+    poser.apply_weapon_fit_arm(grip_doc, weapon_id, "l", xf, pole_l)
+    poser.solve_fk()
+    ```
+  - Godot FK verification: with an identity-ish reachable test transform, `poser.bone_pos()` for `hand_r`, `index_01..03_r`, `middle_03_r`, `thumb_03_r` matched the offline FK to <0.01 mm, so the exported quats/finger deltas map exactly.
+  - `integrated_bay_lab.gd::_solve_arms_for_weapon()` now uses `weapon_fit` for both hands (legacy hand-direction fallback kept only if a weapon lacks a fit). `build_grip_poses.py` remains deterministic and stdlib-only (fitted numbers are embedded as static tables).
+
+### B. Hands: geometry, nails, texture, arm reach
+
+- **LOD0 hand mesh:** hand/forearm region raised from 1,700 to **3,849 tris**
+  (`decimate_region(hand_obj, 3850)`; head lowered 6,900 -> 6,600 so LOD0 stays
+  inside the 25-35k target). LOD0 totals British 34,529 / German 33,581 tris.
+- **Nail plates:** `build_hand_nails()` adds a curved 4x4 plate with 0.42 mm
+  solidify on the dorsal side of every distal phalanx (10 plates, rigid to
+  `thumb/index/middle/ring/pinky_03_l/r`), sized to ~52% of the fingertip half
+  width and 42-90% of its length, offset 0.26-0.56 mm above the skin. Baked as
+  a separate `SkinNails` zone into the skin atlas (`make_nail_zone`: muted
+  pink-brown tint `#967a68` / `#9a7f6d`, longitudinal streaks, dirty low
+  streaks, roughness 0.36-0.54, subtle streak bump).
+- **Skin shader (hands):** existing hand grime/tan/soot masks plus new
+  knuckle/palm-crease dirt (`hand_crease`), tendon/vein colour shifts
+  (`hand_tendon`) and a hand-height normal contribution (hand-only noises added
+  to the skin bump chain). All confined to the hand region (`abs_px` mask), so
+  faces are unchanged.
+- **Arm reach:** MPFB length targets `measure-upperarm-length-incr` 0.50 and
+  `measure-lowerarm-length-incr` 0.50 lengthen both arms (upper 0.245 ->
+  0.280 m, lower 0.224 -> 0.256 m, ~0.535 m shoulder-to-wrist reach) so the
+  support hand can reach the fore-end ahead of the magazine and the FP arms
+  reach both grips without IK clamping.
+- **Budget trims to pay for +2.1k hand/nail tris:** tunic body 36x19 ->
+  34x18 rings, sleeves 14 -> 12 segments, breeches 16x14 -> 14x13, puttees
+  12x19 -> 10x15, boots 1,070 -> 850, jackboots 1,950 -> 1,700, Brodie net
+  meridian cables 10 -> 9 and latitude rings 3 -> 2. LOD0/LOD1/LOD2 triangle
+  targets still met.
+
+### C. First-person arms: dedicated atlas, upper-arm sleeves and two-arm rig
+
+- **Dedicated FP hand atlas:** `build_fp_arms()` now extracts only the
+  hand/finger faces from LOD0 (plus the nail plates), subdivides once
+  (3,849 -> ~15k), decimates the hand to 4,900 tris, joins the nail plates,
+  unwraps to a dedicated atlas and bakes a **hand-only 2K atlas** (`*_fp_hand_albedo.jpg`, `*_fp_hand_normal.jpg` 2048; ORM 512) using the same
+  skin + nail zones. The FP arms GLB therefore has 2 materials:
+  `M_*_uniform` (LOD0 2K uniform atlas, sleeves) and `M_*_fp_hand` (dedicated
+  hand atlas). `manifest.json` records `fp_hand_textures` and the textured map
+  sizes; the extra maps live in `*_fp_hand_{albedo,normal,orm}.jpg`.
+- **Sleeves:** cropped from LOD0 with `upperarm_l/r`, `lowerarm_l/r` and hand
+  weights (previously lower-arm only), so the forearm sleeve continues past
+  the elbow instead of ending in an open tube near the camera; boundary loops
+  are capped with `cap_open_boundaries()` (bmesh `holes_fill`). Sleeves are
+  decimated to <= 4,800 tris. FP arm totals: British `10,658` tris,
+  German `10,692` tris (both inside 8-12k, 2 material slots, 53/30
+  bones).
+- **FP rig (`integrated_bay_lab.gd::_build_fp_rig` and probe
+  `_render_fp_grip`):** the SMLE is positioned in camera space by anchoring
+  the fitted right wrist: `inner.rotation_degrees = (1.5, 8.0, -8.0)`,
+  `inner.position = (0.100, -0.055, -0.145) - basis * wrist_pos_m(right)`
+  (sling hidden). Both arms are solved from `weapon_fit.smle_no1_mk3`
+  transformed into the FP arms model space (`model_xf = Basis(UP, PI)` at
+  `(0, -1.60, -0.085)`; poles down-outward in camera space): right hand wraps
+  the stock wrist with index pad on the trigger, left hand cups the fore-end
+  ahead of the magazine, with both sleeves entering from the bottom of frame.
+
+### D. Probe diagnostics and iteration evidence
+
+- **Probe (`lookdev/characters_probe/main.gd` + `run_probe.py`):**
+  `_pose_rifle_grip()` uses `apply_weapon_fit_arm()` for both hands (weapon id
+  from `grip_poses.json`); `_weapon_data()` `support` points updated to the
+  fitted fore-end locations (`SMLE z -0.312`, `G98 z -0.222`); left-hand
+  closeup cameras were re-centred on the fitted fore-end grip and moved to the
+  front side of the sleeve; added `1920x1080_grip_*_left_hand_top.png`; FP
+  checks now render `1920x1080_grip_fp_british_smle_hip.png`,
+  `1920x1080_grip_fp_smle_{right_close,left_close,both_3q,trigger_under}.png`.
+- **Iteration trail (temp, outside repo):**
+  `...\lookdev-shots\characters\polish\hands_iter1` (pre-fix: API key
+  mismatch fell back to legacy hand-direction IK - clawed hand, exposed by
+  inspecting these shots), `hands_iter2` (weapon-fit active: grip physically
+  correct but oversized bright nails, sleeves cut at elbow, FP right hand
+  cropped low), `hands_iter3` (re-framed closeups + raised FP anchor; verified
+  final camera framing), and final set `C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\characters\polish\final_shots_v4`.
+- **Final diagnostics (1920x1080, outside repo):**
+  `C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\characters\polish\final_shots_v4\1920x1080_grip_*` and `C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\characters\polish\final_shots_v4\1920x1080_grip_fp_*.png`.
+  `C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\characters\polish\integrated_v4\1920x1080` re-renders the eight integrated-bay stations including
+  `first_person_trench_1920x1080.png` with the two-arm FP rig.
+- **Observed in the final closeups:** right hand palm/back wraps the stock
+  wrist with the index finger pad sitting on the trigger blade (seen from
+  below/front and right side); middle/ring/pinky fingers wrap under and up the
+  left side; left support hand cups the fore-end ahead of the SMLE magazine
+  with four fingers wrapping up the right side and the thumb on the left; FP
+  hip view shows both khaki sleeves entering from the bottom corners, the
+  right hand on the stock wrist near the trigger and the left hand under the
+  fore-end, with the SMLE muzzle converging toward screen centre.
+- **Remaining weak spots (honest):**
+  - The fore-end is narrow (~30 mm), so the left palm heel/thenar pads still
+    float 27-35 mm off the wood; contact is carried by the palm centre, finger
+    pads and thumb, not a flat palm wrap.
+  - Minimum signed penetration reaches -4.7 to -5.0 mm at 2 vertices on the
+    left-hand fits (skin pinch into the fore-end at the tightly curled finger
+    base); right-hand fits stay at -3.6 to -3.9 mm (1-2 verts). Not visible at
+    gameplay distance but present in extreme closeups.
+  - Some solved finger joints sit at joint limits (e.g. G98 right little
+    finger 88 deg proximal curl; left-hand ring/middle spread rz at -31.5 deg),
+    so the G98 trigger grip reads slightly tighter/more cramped than the SMLE
+    one.
+  - From the left side, the support-hand thumb reads as a short tucked shape
+    rather than a prominent wrap; the hand-solved thumb pad contacts the left
+    side but the silhouette is weak in `left_hand_outer`.
+  - Nail plates are still simple curved 4x4 plates; after halving their area,
+    toning the tint darker and cutting solidify to 0.42 mm they read as
+    subdued natural nails, not sculpted cuticle/fold geometry.
+  - The FP sleeves still read thick at the cuff in extreme closeup
+    (`grip_fp_smle_left_close`), and the FP rig has only the single SMLE hip
+    hold (no aim/ADS, bolt-cycle or reload pose; no G98 FP rig).
+  - Hand LOD0 geometry is 3,849 tris (2.3x iteration 3, ~3.6k of the LOD0
+    budget); knuckles/tendons are still mesh silhouette + normal detail, not
+    sculpted anatomy; FP hand atlas `.ctex` pushes FP arms to
+    `16.24` / `16.62` MiB (lossless probe import) but the
+    two-faction roster total remains inside <= 120 MiB.
+  - The solver scripts (`hand_fit.py` / `fit_adam.py`) live in temp scratch,
+    not the repo; `build_grip_poses.py` reproduces the JSON from the embedded
+    static solves but re-solving from scratch currently needs those scratch
+    tools.
+
+## Polish Iteration 5 - Hand Sculpt, Snug Rolled Cuffs, FP Cleanup and Diagnostic Gates
+
+Follow-up review of the iteration 4 renders flagged four remaining issues:
+the left support hand still read as a smooth blob floating under the narrow
+fore-end, the right index/trigger finger separation was weak, fingers read
+clay/sausage-like at close-up, the sleeve cuffs still showed a hollow opening
+and the FP forearms were cylindrical/pale, and `grip_fp_smle_both_3q.png`
+rendered only the probe ground plane. This pass addresses each item.
+
+### A. Weapon-fit re-solve against the sculpted hands
+
+- Hand data re-extracted from the rebuilt LOD0 GLB after the hand sculpt and
+  nails were added (British right 2,141 / left 2,219 verts; German right 2,177
+  / left 2,204 verts in hand/finger-weighted topology).
+- Solver changes (`fit_adam.py` scratch tool): left palm-heel contact weight
+  0.15 -> 0.95, hypothenar 0.90, thenar 0.15 (it geometrically cannot reach
+  the narrow stock alongside heel/centre), palm-centre anchor relaxed 5.0 ->
+  1.25 so the hand root can rotate into the heel-contact basin; left root
+  rotation bounds widened to [-0.72, 0.62] rad and translation to
+  +/-0.040 m; both thumbs get weighted contact (pads x1.30) with side/top
+  priors (left thumb on the left side x <= -0.004 and y >= -0.036; right thumb
+  wraps over the top-left x <= -0.005, y >= -0.031); right middle/ring/pinky
+  wrap zone tightened; pinky pads boosted x1.65; trigger finger gets a slight
+  MCP flexion preference (0.32 rad) + extended PIP/DIP; dense stock/trigger
+  penetration slack tightened to 1.05 mm (left) / 1.25 mm (right) with 15x
+  curvature; German right warm-started from the British SMLE solve (the cold
+  solve left the G98 pinky ~8 mm off the grip).
+- `grip_poses.json` regenerated: all 11 poses x 30 finger bones and
+  `weapon_fit` wrist transforms updated; the embedded `diagnostics` updated.
+
+| Weapon / hand | Cost | Min signed pen (mm) | Verts < -3 mm | Key contact gaps (pad surface mm) |
+|---|---:|---:|---:|---|
+| SMLE right (British) | 1900.1 | -2.1 | 0 / 133 | index pad on trigger; middle/ring <=1.2; pinky pads 1.6-3.7; thumb pads 1.3-2.2; palm centre 1.8, heel 12.5 |
+| SMLE left (British) | 2637.1 | -3.1 | 1 / 133 | palm centre 2.95, hypothenar 3.07 embedded, heel 18.9; fingers <=1.4; thumb pads 2.1-5.1; thenar 34.2 float |
+| G98 right (German) | 1386.5 | -1.8 | 0 / 133 | index pad on trigger; middle <=1.2; pinky pads 2.4-4.0; thumb pads 1.3-2.8; palm centre 1.4, heel 4.2 |
+| G98 left (German) | 2034.1 | -2.2 | 0 / 132 | palm centre/hypothenar contact; heel 16.3; pinky pads 1.5-2.8; thumb pads 1.6-4.3; thenar 40.2 float |
+
+- **Effect:** support-hand penetration dropped from -4.7/-5.0 mm (5 verts
+  flagged) to -2.2/-3.1 mm (0-1 verts < -3 mm); right-hand penetration is
+  -1.8/-2.1 mm with zero vertices < -3 mm. The support palm now rotates onto
+  the left side of the fore-end (heel gap roughly halved to 16-19 mm, palm
+  surface visibly hugging the left/bottom corner in top/under views), while
+  fingers wrap the right side and the thumb wraps the left side.
+
+### B. Hand sculpt, nails and 2K skin atlas
+
+- **`sculpt_hands()` (deterministic, in `build_ww1_characters.py`):** applied
+  to the hand region after decimation and before nails:
+  - Per-phalanx radial sculpt in each finger bone's rest frame: knuckle/base
+    bulge (10.5% proximal, 8.2% middle, 5.0% distal; dorsal-weighted for
+    MCP/PIP joints), mid-shaft taper (~9.5%), joint crease grooves near
+    phalanx bases, distal fingertip pad bulge and slight palmar tip
+    flattening for thumb/index/middle/ring/pinky on both hands.
+  - Hand-bone palm sculpt in hand-local coordinates: dorsal MCP knuckle ridge
+    bumps (+2.6 mm dorsal around each finger_01 base), thenar eminence pad
+    (+3.4 mm palmar), hypothenar pad (+2.7 mm palmar), slight central palm
+    hollow (-0.8 mm), all weight-blended and edge-faded.
+  - Geometry budget: LOD0 hand/forearm region raised 3,849 -> **4,600 tris**
+    (head 6,600 -> 6,200); total LOD0 **34,648 / 34,112 tris** (<=35k).
+- **Nails rebuilt:** plates sample the actual sculpted distal-phalanx dorsal
+  surface by inverse-distance interpolation over dorsal vertices (4x4 grid
+  with rounded free edge, 0.20-0.55 mm proud, 0.32 mm solidify) instead of an
+  ellipsoid guess; a separate cuticle/proximal nail-fold strip
+  (`skin_cuticle` zone, 2x4 single-sided grid) wraps the base corners and a
+  dark free-edge/under-nail crescent (`skin_nail_dirt` zone, 2x3 grid) sits
+  below the nail tip.
+- **Skin atlas raised to 2048:** LOD0 skin albedo (RGBA PNG) and normal map
+  are now 2048x2048 (ORM stays 512); LOD1 embeds 1024x1024 downscales
+  (`lod1_*_skin_albedo.png` / `_normal.jpg`), keeping LOD1 inside the 1K
+  per-map limit. The dedicated FP hand atlas (2048 albedo/normal RGBA, 512
+  ORM) is re-baked from the new sculpted hand + nail + cuticle + dirt zones.
+- **Skin shader:** stronger hand crease dirt (0.44), fine micro-dirt mask
+  (0.28), knuckle/back-of-hand tone (0.24), tendon red (0.24), and a third
+  hand micro-normal layer (weight 0.80) on top of the existing pore/wrinkle
+  bump; nail zone gains streak/chip/dirt mix and subtle ridge bump; cuticle
+  zone uses a dry dirty skin tone; nail-dirt zone is a dark matte brown.
+- **Budget trimming:** tunic body 32x16 rings, breeches 12 rings, puttees
+  9x13, boots 800 tris, Brodie net 9 meridians x 2 latitude rings, sleeves
+  14 segments x 12 stations (raised from 12 for rounder silhouettes).
+  `sculpt_hands` and the new nail strips are in the generator, so future
+  rebuilds reproduce the same meshes.
+
+### C. Snug rolled cuffs, sleeve folds and FP arms cleanup
+
+- **Rolled cuff profile (`garments.build_sleeves`):** the cuff band is now a
+  snug rolled cuff hugging the wrist: 6 rings from 20 mm distal overhang
+  (radius wrist skin + 3.2 mm) through a rolled lip (+9.2 mm) and band
+  (+11.6 mm) to the proximal edge (+13.8 mm), with seated creases and a
+  keeper strap + smaller brass cuff button (radius 6.8 mm). This closes the
+  large hollow cuff opening seen in iteration 4 closeups.
+- **Sleeve folds + wear:** sleeve crease amplitudes increased (elbow
+  bunching 0.62, forearm twist 0.44, cuff gathers 0.46) plus axial
+  compression rings at the elbow bend and above the cuff, 14 segments.
+  `make_cloth_zone(..., sleeve_wear=0.75)` adds arm-masked crease dirt (0.40),
+  cuff-biased dirt gradient, damp patches (roughness -0.26) and an extra fold
+  bump (strength 0.40, distance 1.3 mm) on the tunic zones so FP and LOD0
+  sleeves share the same worn cloth.
+- **FP arms rebuilt cleanly in the generator:** `_crop_obj_by_weights()` now
+  keeps a face only when all vertices pass the arm-weight test (removing the
+  torso/armpit shard faces that survived the old any-vertex crop); sleeves
+  include upper arm + forearm + rolled cuff, get the FP-only ~8% radial slim
+  pass around the arm bone axes, one Catmull-Clark subdivision and decimation
+  after welding (no UV-seam tearing), then join the subdivided/decimated hand
+  (4,900 tris + nails/cuticle/dirt) with smooth normals and triangulated
+  caps. FP arms: **10,649 / 10,641 tris** (8-12k target), 2 material slots
+  (`M_*_uniform` 2K sleeve atlas + `M_*_fp_hand` dedicated 2K hand atlas),
+  53/30 rig. The duplicated/n-gon cap/tangent issue found while repairing the
+  first attempt is covered by triangulating every n-gon in
+  `cap_open_boundaries()` and before FP-arm export.
+
+### D. Diagnostic cameras and programmatic non-blank/foreground gate
+
+- **FP camera bug fixed:** the FP rig is posed around eye height in camera
+  space, which sits below the probe ground plane (y=0). Closeup cameras
+  looking down at the hands hit the ground plane before the rig, producing
+  the mud-only `grip_fp_smle_both_3q.png`. The probe now hides the ground
+  while rendering FP closeups and restores it afterwards.
+- **New camera set (1920x1080):** third-person right outer/inner/trigger/top;
+  left outer/inner/top/under (new `left_hand_under`); both-hands 3/4; aim 5 m;
+  FP hip, right close, left close, both 3/4, trigger under, right top, left
+  outer. All diagnostic shots are passed explicit world-space target points
+  (hand/finger bones, trigger, bomb centre) to `_snap(name, check_points)`.
+- **In-engine gate (`lookdev/characters_probe/main.gd`):** every shot records
+  `diag` with 64x36 luma mean/std, unique quantized colour count, non-blank
+  flag, projected target points in-frame/behind count, minimum screen margin
+  and pass/fail; diagnostic shots print `PROBE_DIAG_OK` / `PROBE_DIAG_FAIL`
+  and are stored in `probe_results.json`.
+- **External gate (`lookdev/characters_probe/check_shots.py`, stdlib-only):**
+  decodes every `1920x1080_grip_*.png`, requires 1920x1080, std >= 0.015,
+  >= 48 unique colours, foreground fraction >= 2% or edge fraction >= 4%,
+  and cross-checks the probe geometry diag pass/in-frame fields.
+  `run_probe.py` invokes it automatically, prints `DIAG_CHECK PASS/FAIL` and
+  writes `diag_check.json`; the run exits non-zero if any diagnostic image
+  fails.
+- **Final diagnostic outputs (outside repo):** `C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\characters\polish\final_shots_v5` (full probe
+  with `--kit-dir`, including all grip diagnostics and `diag_check.json`),
+  `C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\characters\polish\integrated_v5\1920x1080` (all eight integrated-bay stations at 1920x1080; the
+  FP station uses the rebuilt FP arms/SMLE fit). Iteration trail remains in
+  `...\polish\hands_iter1..9` (scratch) and `...\polish\final_shots_v4`
+  / `integrated_v4` (iteration 4).
+
+### E. Remaining weak spots after iteration 5
+
+- The left support-hand heel pad still floats ~16-19 mm off the narrow
+  fore-end (down from ~29-36 mm); the rigid palm plane cannot conform to the
+  ~30 mm wide stock, so wrap is carried by palm centre/hypothenar, finger
+  pads and thumb pads. The thenar eminence floats 34-40 mm off the stock in
+  all support fits.
+- Support-hand penetration is -2.2 to -3.1 mm (0-1 verts < -3 mm); right-hand
+  penetration is -1.8 to -2.1 mm (0 verts < -3 mm). Some left/right finger
+  joints remain near joint limits (e.g., G98/left finger spread rz at -31.5
+  deg, pinky wrap curl ~1.6-1.7 rad).
+- Trigger finger is straight-extended to the trigger pad (slight MCP flexion
+  preference only; PIP/DIP stay extended); separation reads through the
+  index/MCP gap and sculpted knuckles rather than a strongly curled finger.
+- Fingernails are 4x4 conformed plates plus cuticle/edge strips, not sculpted
+  nail folds; hand creases/tendons are geometric + 2K normal/albedo detail,
+  not scan-level micro-geometry. The 2K LOD0 skin atlas pushes per-variant
+  lossless `.ctex` to 21.87 / 21.05 MiB (14.04 /
+  13.00 MiB for FP arms) - above the 8-14 MiB per-variant target, though
+  the two-faction roster total (~92.8 MiB) stays under 120 MiB.
+- FP sleeves now carry folds, cuff strap/button, dirt/damp and a snug rolled
+  cuff, but the FP closeup still shows some low-poly cloth faceting at the
+  cuff roll and the forearm remains a thick tube shape near the camera; the
+  FP rig has only the single SMLE hip hold (no ADS, bolt/reload or G98 variant).
+- Third-person sleeve/cuff closeups still show angular fold faceting at
+  extreme magnification (14-segment / 12-station tube), and the rolled cuff
+  can still expose a small dark shadow gap when the wrist bends sharply.
+- Solver scratch scripts stay outside the repo; `build_grip_poses.py`
+  reproduces `grip_poses.json` deterministically from embedded static solves.
+
 ## Honest Self-Critique vs Battlefield 1 / Verdun Bar
 
 This is a credible Gate 1 look-dev candidate with readable WW1 silhouettes
@@ -640,15 +1029,25 @@ and physical material separation, but it is **not yet at the reference bar**:
   alpha cards rather than hair geometry, eyes have no refraction/corneal
   bulge and sit in deep helmet shadow in the front 1 m face shot. Stubble and
   moustache read as painted shadow + bump rather than individual hairs.
-- **Hands / grip:** Finger-grip presets (`grip_poses.json`) now wrap the SMLE
-  and Gewehr 98 stock/fore-end and put the trigger finger along the stock
-  wrist/trigger area; relaxed, crate-rest, Mills hold and first-person grip
-  presets exist and are applied by `soldier_poser.gd`. Remaining gaps:
-  LOD0 hand geometry is ~1.7k tris with simple knuckle/fingertip silhouettes;
-  one shared right/left grip preset covers both rifles instead of per-weapon
-  digit solves; the FP hand still shares the 1K skin atlas (no dedicated FP
-  hand map) and the FP forearm/sleeve still reads large in the hip
-  composition even though the hand mesh is slimmed ~5.5%.
+- **Hands / grip:** `grip_poses.json` v2 carries physical weapon-local solves
+  for the SMLE and Gewehr 98 (`weapon_fit` wrist transform + solved finger
+  deltas) applied by `soldier_poser.gd`; the right hand wraps the stock wrist
+  with the index pad on the trigger and the thumb now wraps the top-left
+  side, and the left hand cups the fore-end ahead of the SMLE magazine with
+  fingers wrapping the right side and palm heel/hypothenar toward the left
+  side, in third-person aim/high-port poses and the two-arm first-person rig.
+  LOD0 hands are 4,600 tris with deterministic anatomical sculpt (knuckle/joint
+  bulges, tapered phalanges, joint creases, dorsal MCP ridges, thenar/
+  hypothenar pads, palm hollow), surface-conformed nail plates + cuticle
+  strips + under-nail dirt crescents, and 2K skin albedo/normal maps.
+  Remaining gaps: the rigid palm heel still floats 16-19 mm off the narrow
+  fore-end and the thenar eminence 30-40 mm (support wrap is carried by palm
+  centre/hypothenar, finger pads and thumb pads); support penetration is
+  -2.2/-3.1 mm (0-1 verts < -3 mm) and right-hand -1.8/-2.1 mm; index remains
+  straight-extended to the trigger (subtle MCP flexion only); some joints sit
+  near limits (pinky curl 1.6-1.7 rad, spread -31.5 deg); nails are simple
+  conformed plates rather than sculpted folds; poses are static rest-local
+  finger deltas (no per-digit IK/collision or animation).
 - **Cloth and folds:** Stronger sculpted folds (belt blousing, back/shoulder
   pull, side tension, elbow/forearm/cuff gathers, knee/seat/hem gathers),
   a centre-back seam ridge and upper-body/back/sleeve mud splashes + damp
@@ -683,26 +1082,34 @@ and physical material separation, but it is **not yet at the reference bar**:
   bag/haversack bases are still rounded boxes with slab pleats, and buckles
   are simple bar frames rather than stamped hardware.
 - **Materials/VRAM:** Sized for close-up sharpness: LOD0 uniform 2048
-  albedo/normal + 512 ORM, **gear 1024 albedo/normal + 512 ORM**, skin 1024
-  albedo/normal + 512 ORM. Measured lossless `.ctex` footprint rises to
-  16.13 MiB (British) / 15.38 MiB (German) per LOD0 variant, i.e. ~1.4-2.1
-  MiB above the 8-14 MiB per-variant target on the probe's lossless-import
-  metric (the metric is not VRAM compression; two-faction roster total is
-  still inside the <=120 MiB budget). Skin remains 1K rather than 2K;
-  packing a shared faction atlas or VRAM-compressed import is the clean way
-  to get both under 14 MiB and 2K faces.
-- **LODs:** LOD1 (~13.2k) and LOD2 (~5.2k) are automatic collapse decimates
+  albedo/normal + 512 ORM, **gear 1024 albedo/normal + 512 ORM**, **skin 2048
+  albedo/normal + 512 ORM** (RGBA with nail/cuticle/under-nail-dirt zones),
+  LOD1 downscales uniform and skin albedo/normal to 1K, and FP arms carry a
+  dedicated 2K hand atlas (2048 albedo/normal + 512 ORM) plus the 2K uniform
+  sleeve atlas. Measured lossless `.ctex` is 21.87 MiB (British) / 21.05 MiB
+  (German) per LOD0 variant, ~7-8 MiB above the 8-14 MiB per-variant target
+  (the price of 2K skin for hands/face plus 1024 gear); LOD1 8.42 / 7.96 MiB,
+  LOD2 3.31 / 3.19 MiB, FP arms 14.04 / 13.00 MiB. Two-faction LOD0-2 roster
+  total is 65.8 MiB (plus 27.0 MiB FP arms = 92.8 MiB), inside the <=120 MiB
+  roster budget; in a runtime with BC/BPTC compression the true VRAM would be
+  lower. A shared faction atlas or VRAM-compressed import is the clean way to
+  get every variant back under the per-variant target.
+- **LODs:** LOD1 (~13.2k) and LOD2 (~5.1k) are automatic collapse decimates
   sharing the same UVs/atlases; 8 m `lod1_8m_check` / `lod2_8m_check` and
   20 m/40 m shots were inspected: silhouettes/colours and material slots hold
-  up at gameplay distances, thin net cords/eyelets/laces simplify or vanish
-  at LOD1/LOD2 without visible tears, and LOD2 still uses only 1 material.
-  There is no dedicated LOD3/impostor or 0.8-1.5k shadow proxy yet
+  up at gameplay distances, thin net cords/eyelets/laces/nail plates simplify
+  or vanish at LOD1/LOD2 without visible tears, and LOD2 still uses only 1
+  material. There is no dedicated LOD3/impostor or 0.8-1.5k shadow proxy yet
   (documented as pending in `manifest.json`).
-- **FP arms:** `*_fp_arms.glb` is derived from the LOD0 uniform + skin
-  material slots (2 mats, fingers visible, one subdivision pass to 11k tris),
-  now with hands slimmed ~5.5% and pre-posed via `fp_rifle_grip`. It still
-  has no dedicated FP texture set, no per-weapon bolt/reload poses and no
-  attachment sockets yet.
+- **FP arms:** `*_fp_arms.glb` has 2 material slots: LOD0 uniform sleeves
+  (welded upper arm + forearm + rolled cuff, keeper strap/button, folds/damp/
+  dirt, ~8% FP-only slim) and a dedicated 2K FP hand atlas (subdivided hand +
+  nails/cuticle/dirt), 10,649 / 10,641 tris total, smooth welded normals. Both
+  arms are posed at runtime from `weapon_fit.smle_no1_mk3`. Remaining: only a
+  single SMLE hip hold (no ADS/aim, bolt-cycle or reload poses), no G98 FP rig
+  variant, low-poly cloth faceting at the cuff roll in extreme closeup, the
+  forearm still reads as a thick tube near the camera, and no attachment
+  sockets/animation clips yet.
 - **Animation/runtime:** these GLBs contain no animation clips, no `BoneMap`
   resource, no AnimationTree/IK setup and no collision/hitboxes; they are
   look-dev assets only. MPFB `game_engine` bone names and a humanoid mapping
@@ -712,21 +1119,28 @@ and physical material separation, but it is **not yet at the reference bar**:
 
 1. **Gate 1 look-dev review:** mount the polished GLBs in the actual 30 m
    trench bay (re-rendered integrated stations are in
-   `lookdev-shots/characters/polish/integrated/`), collect blind-review
+   `lookdev-shots/characters/polish/integrated_v5/1920x1080/`), collect blind-review
    feedback at 1080p (does it read as WW1 under overcast trench lighting?).
 2. **LOD/impostor/shadow proxy:** hand/weight-painted or decimation-verified
    LOD1/LOD2 (check face/finger/net collapse), dedicated 0.8-1.5k 1-material
    shadow proxy, and 2-plane/8-view impostor or 1.2-2.5k LOD3.
 3. **Atlas/VRAM tuning:** shared faction atlas or VRAM-compressed import so
-   the 1K gear atlas fits the 8-14 MiB lossless-ctex target and skin can move
-   to 2K; dedicated FP hand atlas.
-4. **Art pass for Gate 2 bar:** per-weapon finger grip solves (SMLE vs G98
-   fore-end width/trigger position, bolt-hand poses), higher-resolution hand
-   mesh with nails/knuckles/tendons, scanned or displaced facial micro-detail
-   (wrinkles/pores/asymmetry, hair-card brows), eye refraction/wetline, frayed
-   cloth scrim, stamped buckles, modelled stitch rows/button threads, softer
-   cloth-pleat topology for pack/bread bag/haversack, and fixing the remaining
-   LOD0 degenerate/non-manifold hardware triangles reported by the audit.
+   the lossless `.ctex` per-variant figures return inside 8-14 MiB. LOD0 skin
+   is now 2K, LOD1 downscales it to 1K, and FP arms have a dedicated 2K hand
+   atlas; the per-variant lossless-ctex figures are 21.9/21.1 MiB (LOD0) and
+   14.0/13.0 MiB (FP arms) while the two-faction roster total (92.8 MiB) stays
+   under 120 MiB.
+4. **Art pass for Gate 2 bar:** per-weapon grip solves, anatomical hand sculpt
+   with conformed nails/cuticle, 2K skin maps, snug rolled cuffs and a two-arm
+   FP rig now exist; remaining: finger IK/collision and palm-conforming/rigid
+   support-hand relief, FP aim/ADS, bolt-cycle and reload poses (and a G98 FP
+   arm variant), higher-resolution sculpted hand/nail-fold detail, scanned or
+   displaced facial micro-detail (wrinkles/pores/asymmetry, hair-card brows),
+   eye refraction/wetline, frayed cloth scrim, stamped buckles, modelled stitch
+   rows/button threads, softer cloth-pleat topology for pack/bread bag/haversack
+   and more sleeve resolution for closeups, and the remaining LOD0
+   non-manifold hardware edges reported by the audit (degenerate/duplicate/
+   loose/winding/UV are all clean).
 5. **True in-scene cohesion review:** mount the characters inside the actual
    terrain/trench bay + trench-kit scene (not only matched probe light/mud +
    props), render 3-15 m and 40 m gameplay angles under the terrain lighting/

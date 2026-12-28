@@ -204,6 +204,60 @@ func ik_arm_oriented(side: String, wrist_target: Vector3, finger_dir: Vector3, p
 	_has_override[idx(end)] = 1
 
 
+## Place the hand bone with an explicit model-space orientation (used by the
+## weapon-local grip fits in grip_poses.json: the hand rotation is authoritative,
+## not derived from a hand-direction hint).
+func ik_arm_transform(side: String, wrist_target: Vector3, hand_global_rot: Quaternion, pole: Vector3) -> void:
+	var upper: String = "upperarm_" + side
+	var lower: String = "lowerarm_" + side
+	var end: String = "hand_" + side
+	_solve_two_bone(upper, lower, end, wrist_target, pole, "arm_" + side)
+	var ei: int = idx(end)
+	if ei < 0:
+		return
+	_override_rot[ei] = hand_global_rot.normalized()
+	_has_override[ei] = 1
+
+
+## Pose one arm from a grip_poses.json `weapon_fit[weapon_id][side]` entry.
+## `xf` is the weapon transform in the skeleton's model space; `wrist_pos_m`
+## and `hand_rot_quat_xyzw` are stored in weapon-local glTF coordinates
+## (X right, Y up, Z back). Applies the referenced finger pose deltas too.
+## Returns true when a fit entry was found and applied; call solve_fk() after.
+func apply_weapon_fit_arm(grip_doc: Dictionary, weapon_id: String, side: String, xf: Transform3D, pole: Vector3) -> bool:
+	var wf: Dictionary = grip_doc.get("weapon_fit", {})
+	if not wf.has(weapon_id):
+		return false
+	var wd: Variant = wf[weapon_id]
+	if not (wd is Dictionary):
+		return false
+	var key: String = side
+	if side == "r":
+		key = "right"
+	elif side == "l":
+		key = "left"
+	var sides: Dictionary = wd
+	if not sides.has(key):
+		return false
+	var e: Variant = sides[key]
+	if not (e is Dictionary):
+		return false
+	var entry: Dictionary = e
+	var wp: Variant = entry.get("wrist_pos_m", [])
+	var hr: Variant = entry.get("hand_rot_quat_xyzw", [])
+	if not (wp is Array) or not (hr is Array) or (wp as Array).size() != 3 or (hr as Array).size() != 4:
+		return false
+	var wrist_local := Vector3(float(wp[0]), float(wp[1]), float(wp[2]))
+	var q_local := Quaternion(float(hr[0]), float(hr[1]), float(hr[2]), float(hr[3])).normalized()
+	var wrist_model: Vector3 = xf * wrist_local
+	var q_model: Quaternion = (xf.basis.get_rotation_quaternion() * q_local).normalized()
+	ik_arm_transform(side, wrist_model, q_model, pole)
+	var pose_name: String = str(entry.get("pose", ""))
+	if pose_name != "":
+		apply_grip_pose(grip_doc, side, pose_name)
+	return true
+
+
 func ik_leg(side: String, ankle_target: Vector3, pole: Vector3, foot_yaw_deg: float) -> void:
 	var upper: String = "thigh_" + side
 	var lower: String = "calf_" + side

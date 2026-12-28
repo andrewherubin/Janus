@@ -99,7 +99,7 @@
   "lods": {
     "lod0": {
       "file": "german_rifleman_lod0.glb",
-      "triangles": 33048,
+      "triangles": 34112,
       "materials": 3,
       "material_names": [
         "M_german_uniform",
@@ -110,7 +110,7 @@
       "map_sizes_px": {
         "uniform": "2048 albedo/normal, 512 ORM",
         "gear": "1024 albedo/normal, 512 ORM",
-        "skin": "1024 albedo/normal, 512 ORM"
+        "skin": "2048 albedo/normal, 512 ORM"
       },
       "distance_m": "0-15"
     },
@@ -128,7 +128,7 @@
     },
     "lod2": {
       "file": "german_rifleman_lod2.glb",
-      "triangles": 5093,
+      "triangles": 5083,
       "materials": 1,
       "material_names": [
         "M_german_LOD2"
@@ -145,9 +145,14 @@
     },
     "fp_arms": {
       "file": "german_rifleman_fp_arms.glb",
-      "triangles": 11000,
+      "triangles": 10641,
       "materials": 2,
-      "note": "Dedicated forearm/hand mesh from same rig with fingers; shares LOD0 uniform+skin materials/maps."
+      "material_names": [
+        "M_german_uniform",
+        "M_german_fp_hand"
+      ],
+      "texture_px_max": 2048,
+      "note": "Dedicated forearm/hand mesh from same rig with sculpted nails; 2 material slots = LOD0 uniform sleeve atlas (2K) + dedicated 2K FP hand atlas (albedo/normal 2048, ORM 512)."
     }
   },
   "materials": {
@@ -173,100 +178,130 @@
         "orm": "german_skin_orm.jpg"
       }
     },
-    "note": "ORM = R AO, G roughness, B metallic. Skin albedo is RGBA PNG with alpha scissor for brows/lashes."
+    "fp_hand_textures": {
+      "albedo": "german_fp_hand_albedo.jpg",
+      "normal": "german_fp_hand_normal.jpg",
+      "orm": "german_fp_hand_orm.jpg"
+    },
+    "note": "ORM = R AO, G roughness, B metallic. Skin albedo is RGBA PNG with alpha scissor for brows/lashes. fp_hand_textures are the dedicated baked FP hand atlas maps embedded in fp_arms.glb."
   },
   "files": [
     {
       "file": "german_rifleman_lod0.glb",
-      "bytes": 5825012,
-      "sha256": "e9bb6211fe2f7f9989aa3cc2ed2a0f75ab5321b12706f8043f331d9f5d825ddb"
+      "bytes": 9863948,
+      "sha256": "2e44e605b24678fd6e8735849918f19db5eb4ee9508c5fdca01eee582fec6c1c"
     },
     {
       "file": "german_rifleman_lod1.glb",
-      "bytes": 3528792,
-      "sha256": "d9f9f78c429438e69ff57379761d981f0977d62f262090e840cae0ca112cbf2e"
+      "bytes": 3641944,
+      "sha256": "999442b1800a2694ed0da8e9037ada5c18fc4b6b0e15a083dfdf3a641ce8fca9"
     },
     {
       "file": "german_rifleman_lod2.glb",
-      "bytes": 2267292,
-      "sha256": "9185cd4921f9cad728b024f95d01d407a66a8ce962a4c6a199c81edfef00c1d0"
+      "bytes": 2275612,
+      "sha256": "ccaaf38743096db79261ef74604446d5f1abb23aa59ba3d4b7cfcbb9075a59a5"
     },
     {
       "file": "german_rifleman_fp_arms.glb",
-      "bytes": 3865776,
-      "sha256": "92536ac9066857addd6cfe45b9a02f073319f875c64ff573e0076df551f78330"
+      "bytes": 2839988,
+      "sha256": "e93168193c4955d3b97d6dd6bea7c3d12016b880222bbad008c4892e31ed4d91"
     }
   ],
   "textures": [
     {
+      "file": "textures/german_fp_hand_albedo.jpg",
+      "bytes": 403375,
+      "sha256": "eed2dc7a2933c733f8d402aa5dac0c4301b28a8fdf314a54e2d1f15d96b7cc5b"
+    },
+    {
+      "file": "textures/german_fp_hand_normal.jpg",
+      "bytes": 83679,
+      "sha256": "147172b5f8b186747c167568e6dbe0db80778717b7859689149ad48b5f85f162"
+    },
+    {
+      "file": "textures/german_fp_hand_orm.jpg",
+      "bytes": 56493,
+      "sha256": "76a9d61e5a7699b16eff4e484366272b32c9cda50741110a0036affa371c5b3e"
+    },
+    {
       "file": "textures/german_gear_albedo.jpg",
-      "bytes": 151260,
-      "sha256": "625e68accb7a31dc1a714720c4d37abfe07ca04c6b5476ceae6cee7d099ca9b0"
+      "bytes": 152661,
+      "sha256": "236a0060b16062e0222c2f2f2b967742290ff2177aa300ffb206a73db7dd5397"
     },
     {
       "file": "textures/german_gear_normal.jpg",
-      "bytes": 147046,
-      "sha256": "081c0af27386bce939ac1279ab1a5403bb1c93b595eb7eb84cd366c5ce24a19b"
+      "bytes": 146999,
+      "sha256": "9fd7fd76054b5e9ef1bc002719ac1eb51f8debf89a1ce79cf9fe1b9855ada10f"
     },
     {
       "file": "textures/german_gear_orm.jpg",
-      "bytes": 103379,
-      "sha256": "7d566ceceddbff6b6fc97d59c2b7615fb3fb51e7739d14ece9741f5219ecb97d"
+      "bytes": 103781,
+      "sha256": "93644ec07adf0c2aafd36fdbaeb1e1499f98abfcf7cd78c3ff9ac6673c42095a"
     },
     {
       "file": "textures/german_lod2_albedo.png",
-      "bytes": 1481248,
-      "sha256": "619953f5f26b9a7d8ac68f009e1df887a145df1f84b6df9297f1b532882b22d5"
+      "bytes": 1480266,
+      "sha256": "5b7cdd35d477b5651ebc5efce59ecd659e8af731170603cf711d307780c3c590"
     },
     {
       "file": "textures/german_lod2_normal.jpg",
-      "bytes": 178166,
-      "sha256": "4ac00d34f13e315397d83778ee523bd8dc893b90f0eea0385eb224115069a7c5"
+      "bytes": 177310,
+      "sha256": "e8469a161391e140dad9afb727d991502ae75cb994eb3fd744c72fee97de856e"
     },
     {
       "file": "textures/german_lod2_orm.jpg",
-      "bytes": 111316,
-      "sha256": "952889dfb168cbf643cccd84e27acc814168546007b292f4fe5adf4f8a0e68d3"
+      "bytes": 111314,
+      "sha256": "23ff1ad6df0a57032978ba3ba377246e59a1123c8a413654dcc92ca09e4b93ad"
     },
     {
       "file": "textures/german_skin_albedo.png",
-      "bytes": 1417943,
-      "sha256": "e45a39f9aeb5cf95159e7741bda25880cda9affb1b604cd3c68f1bc0deb70acd"
+      "bytes": 5007132,
+      "sha256": "9b4863dd6e4116b7f8f5972c5e890b97545f621375ba93bf71043145ba937624"
     },
     {
       "file": "textures/german_skin_normal.jpg",
-      "bytes": 141844,
-      "sha256": "67f6bdcef2b654d9c7b65fc4d3a86222be80ad8ee82123e1fe6d51b2501b2e4b"
+      "bytes": 476880,
+      "sha256": "34c36ab8fe74ed43517267923bf4afc9a44cdb480f37ca9ef4c75fc1ed6a8b30"
     },
     {
       "file": "textures/german_skin_orm.jpg",
-      "bytes": 59399,
-      "sha256": "8b9cef504f1facb34ee9eaf97f3669d41ab4724cdca73ebca9ab20ec197a271a"
+      "bytes": 82976,
+      "sha256": "67fc970c144717976cc195abc96550d2f1e24860c2cd93161d6022699e2ce048"
     },
     {
       "file": "textures/german_uniform_albedo.jpg",
-      "bytes": 582672,
-      "sha256": "1002065916cc8be716c44989ff6a5b73342de999222b75209b6d69faf4ed0be7"
+      "bytes": 568761,
+      "sha256": "fdc5a074a16be0dc6d1f4a322b616f6cebbfdadbdc102806187dab37a30bed81"
     },
     {
       "file": "textures/german_uniform_normal.jpg",
-      "bytes": 945621,
-      "sha256": "97e62173a671ac7549abb86ba05dacf97e1d8f669e151391027b314a9bebc6dd"
+      "bytes": 953000,
+      "sha256": "20634719c0375324cf33f7cb0b73b466b5ddb33464c0520ef511f2189be289a4"
     },
     {
       "file": "textures/german_uniform_orm.jpg",
-      "bytes": 110790,
-      "sha256": "d3ea256859a2fe4d9b4f18ab561b2b2eb90d24427c9dc2d57b52c90e88745b6a"
+      "bytes": 108215,
+      "sha256": "efe75ccf45d26114b54920235698c8bbd1137861c608ae4e7d089460d812153b"
+    },
+    {
+      "file": "textures/lod1_german_skin_albedo.png",
+      "bytes": 1531041,
+      "sha256": "2cd067fc3631ec47bd955622dbd294ea0e0317e5a1415ef8682c8da2edd358af"
+    },
+    {
+      "file": "textures/lod1_german_skin_normal.jpg",
+      "bytes": 96186,
+      "sha256": "9e42a89c72dcf7b7a10b05e007f861228c4f1e5cd9aa872f12302d7d264f8c27"
     },
     {
       "file": "textures/lod1_german_uniform_albedo.jpg",
-      "bytes": 166925,
-      "sha256": "86b650a0bcc041b69bdbbb8f81a07dc82356b278df61fe2b1a24fd0847dc9a4c"
+      "bytes": 163900,
+      "sha256": "c658c94965484d90ec44ff8663709fdd7427f6614ceea180be7ba5aba0d1075e"
     },
     {
       "file": "textures/lod1_german_uniform_normal.jpg",
-      "bytes": 178984,
-      "sha256": "61965ba68c287c84f2d9fdaa72679b7d91440b23462291d08c06d133b564aaef"
+      "bytes": 182495,
+      "sha256": "7e2e5f11659c1df7eb6caff127acfd572b7e2762691559f1dd5e63f98ae251bd"
     }
   ],
   "provenance": {
@@ -524,5 +559,5 @@
     "authored_geometry": "tools/ww1_art (project-owned, CC0-1.0)",
     "generated_date_local": "2026-12-27"
   },
-  "build_time_s": 311.7
+  "build_time_s": 1721.0
 }
