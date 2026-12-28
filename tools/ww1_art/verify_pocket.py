@@ -6,7 +6,7 @@ Checks:
   2. trench cross-section metrics vs WW1 standards (depth/floor/step/traverse)
   3. runtime sampler fixtures (heightfield / terrain mesh / strip / ground)
   4. anchors + traversal anchors validated against core movement rules
-  5. capsule (0.4 m radius, 0.35 m floor snap, 46 deg floor) walkability along
+  5. capsule (0.3 m radius, 0.35 m floor snap, 46 deg floor) walkability along
      every trench centreline, wire-gap crossing lane, sunken road and cellars
   6. placed 42-module kit grounding, side symmetry (180-degree rotation),
      walk-corridor clearance and wire-gap clearance
@@ -46,7 +46,7 @@ STANDARDS_PATH = REPO_ROOT / "docs" / "design" / "ww1_standards.json"
 SHADER_PATH = REPO_ROOT / "game" / "shaders" / "ww1" / "terrain_ww1.gdshader"
 PREFIX = "pocket"
 TOL = 1e-3
-CAPSULE_RADIUS = 0.4
+CAPSULE_RADIUS = 0.3
 FLOOR_SNAP = 0.35
 MAX_FLOOR_ANGLE = 46.0
 
@@ -559,7 +559,7 @@ def verify_static(pocket_dir: Path, kit_dir: Path, check_walk_clearance: bool = 
                     walk_bad += 1
                     if walk_bad <= 8:
                         errors.append(f"walk slope {slope:.1f} deg > 46 at {pl.id} s={s:.2f} ({wx:.1f},{wz:.1f})")
-                # capsule ring: floor snap <= 0.35 m at radius 0.4 m
+                # capsule ring: floor snap <= 0.35 m at radius 0.3 m
                 for k in range(8):
                     ang = k * math.tau / 8.0
                     rx = wx + math.cos(ang) * CAPSULE_RADIUS
@@ -610,7 +610,7 @@ def verify_static(pocket_dir: Path, kit_dir: Path, check_walk_clearance: bool = 
                 gap_bad += 1
                 if gap_bad <= 6:
                     errors.append(f"wire-gap lane slope {slope:.1f} at s={s:.1f} ({px:.1f},{pz:.1f})")
-            # capsule ring step vs snap (0.4 m radius)
+            # capsule ring step vs snap (0.3 m radius)
             for k in range(4):
                 ang = k * math.pi / 2.0
                 rh = field.ground_height(px + math.cos(ang) * CAPSULE_RADIUS, pz + math.sin(ang) * CAPSULE_RADIUS)

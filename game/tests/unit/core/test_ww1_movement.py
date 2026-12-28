@@ -58,9 +58,31 @@ class TestConstantsAndHelpers:
         assert movement.JUMP_BUFFER_S == move["jump_buffer_s"] == 0.1
         assert movement.jump_apex_height() == pytest.approx(move["jump_apex_m"], abs=1e-5)
         constants = movement.movement_constants()
-        assert constants["capsule_radius_m"] == move["capsule_radius_m"] == 0.4
+        assert constants["capsule_radius_m"] == move["capsule_radius_m"] == 0.3
+        assert constants["capsule_diameter_m"] == move["capsule_diameter_m"] == 0.6
         assert constants["floor_snap_m"] == move["floor_snap_m"] == 0.35
         assert constants["max_floor_angle_deg"] == move["max_floor_angle_deg"] == 46.0
+        assert constants["fall_safe_height_m"] == move["fall_safe_height_m"] == 1.8
+        assert constants["fall_damage_per_m"] == move["fall_damage_per_m"] == 14.0
+        assert constants["fall_damage_max"] == move["fall_damage_max"] == 60.0
+        assert constants["fall_damage_min_health"] == move["fall_damage_min_health"] == 1.0
+        assert move["upper_level_walkable"] is True
+        assert move["step_off_ledges_allowed"] is True
+
+    def test_fall_damage_curve_and_validation(self):
+        assert movement.fall_damage(0.0) == 0.0
+        assert movement.fall_damage(0.9) == 0.0
+        assert movement.fall_damage(1.8) == 0.0
+        assert movement.fall_damage(2.4) == pytest.approx((2.4 - 1.8) * 14.0)
+        assert movement.fall_damage(2.9) == pytest.approx((2.9 - 1.8) * 14.0)
+        assert movement.fall_damage(8.0) == 60.0
+        assert movement.fall_damage(8.0) == movement.FALL_DAMAGE_MAX
+        with pytest.raises(ValueError):
+            movement.fall_damage(-0.1)
+        with pytest.raises(ValueError):
+            movement.fall_damage("1.0")
+        with pytest.raises(ValueError):
+            movement.fall_damage(float("nan"))
 
     def test_movement_speed_multipliers(self):
         assert movement_speed() == 2.4
@@ -85,8 +107,8 @@ class TestConstantsAndHelpers:
             with pytest.raises(ValueError):
                 effective_handling_time(bad)
         profile = capsule_profile()
-        assert profile["radius_m"] == CAPSULE_RADIUS_M == 0.4
-        assert profile["diameter_m"] == CAPSULE_DIAMETER_M == 0.8
+        assert profile["radius_m"] == CAPSULE_RADIUS_M == 0.3
+        assert profile["diameter_m"] == CAPSULE_DIAMETER_M == 0.6
         assert profile["floor_snap_m"] == FLOOR_SNAP_M == 0.35
         assert profile["max_floor_angle_deg"] == MAX_FLOOR_ANGLE_DEG == 46.0
         assert profile["weapon_handling_multiplier"] == 1.25
@@ -96,6 +118,10 @@ class TestConstantsAndHelpers:
         assert profile["jump_gravity_m_s2"] == 16.5
         assert profile["jump_apex_m"] == pytest.approx(movement.jump_apex_height())
         assert 0.85 <= profile["jump_apex_m"] <= 1.1
+        assert profile["fall_safe_height_m"] == 1.8
+        assert profile["fall_damage_per_m"] == 14.0
+        assert profile["fall_damage_max"] == 60.0
+        assert profile["fall_damage_min_health"] == 1.0
 
 
 class TestTraversalRules:
@@ -103,7 +129,7 @@ class TestTraversalRules:
         vault = plan_traversal("vault", height_m=0.8, clearance_m=1.0, gap_m=1.0, floor_angle_deg=10)
         assert vault.duration == pytest.approx(0.55 + 0.35 * 0.8)
         assert vault.stamina_cost == pytest.approx(4.0 + 3.0 * 0.8)
-        assert vault.capsule_radius_m == 0.4
+        assert vault.capsule_radius_m == 0.3
         assert TraversalPlan.from_dict(vault.to_dict()) == vault
 
         mantle = plan_traversal("mantle", height_m=1.2)
@@ -409,7 +435,7 @@ class TestMovementStep:
         assert state.stamina == pytest.approx(
             MAX_STAMINA - plan.stamina_cost + 18.0 * remaining
         )
-        assert capsule_profile()["radius_m"] == 0.4
+        assert capsule_profile()["radius_m"] == 0.3
 
     def test_snapshot_round_trip_and_invalid_schema(self):
         state = MovementState(stance="crouch", stamina=50.0, x=1.0, z=2.0, aiming=True)

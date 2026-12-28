@@ -17,8 +17,8 @@ CROUCH_SPEED_MPS = 1.4
 SPRINT_SPEED_MPS = 4.2
 ADS_SPEED_MULTIPLIER = 0.62
 WEAPON_HANDLING_MULTIPLIER = 1.25
-CAPSULE_RADIUS_M = 0.4
-CAPSULE_DIAMETER_M = 0.8
+CAPSULE_RADIUS_M = 0.3
+CAPSULE_DIAMETER_M = 0.6
 FLOOR_SNAP_M = 0.35
 MAX_FLOOR_ANGLE_DEG = 46.0
 
@@ -35,6 +35,10 @@ JUMP_VELOCITY_MPS = 5.7
 JUMP_GRAVITY_MPS2 = 16.5
 JUMP_COYOTE_S = 0.10
 JUMP_BUFFER_S = 0.10
+FALL_SAFE_HEIGHT_M = 1.8
+FALL_DAMAGE_PER_M = 14.0
+FALL_DAMAGE_MAX = 60.0
+FALL_DAMAGE_MIN_HEALTH = 1.0
 
 STANCES = ("stand", "crouch")
 TRAVERSAL_KINDS = ("vault", "ladder", "climb", "mantle")
@@ -321,6 +325,17 @@ def jump_apex_height() -> float:
     return JUMP_VELOCITY_MPS * JUMP_VELOCITY_MPS / (2.0 * JUMP_GRAVITY_MPS2)
 
 
+def fall_damage(fall_height_m: float) -> float:
+    """Health loss for a landing after falling fall_height_m; safe below threshold."""
+    height = _finite(fall_height_m, "fall_height_m")
+    if height < 0.0:
+        raise ValueError("fall_height_m must be non-negative")
+    if height <= FALL_SAFE_HEIGHT_M:
+        return 0.0
+    raw = (height - FALL_SAFE_HEIGHT_M) * FALL_DAMAGE_PER_M
+    return min(FALL_DAMAGE_MAX, raw)
+
+
 def movement_constants() -> Dict[str, Any]:
     return {
         "walk_speed_m_s": WALK_SPEED_MPS,
@@ -345,6 +360,10 @@ def movement_constants() -> Dict[str, Any]:
         "jump_apex_m": jump_apex_height(),
         "jump_coyote_s": JUMP_COYOTE_S,
         "jump_buffer_s": JUMP_BUFFER_S,
+        "fall_safe_height_m": FALL_SAFE_HEIGHT_M,
+        "fall_damage_per_m": FALL_DAMAGE_PER_M,
+        "fall_damage_max": FALL_DAMAGE_MAX,
+        "fall_damage_min_health": FALL_DAMAGE_MIN_HEALTH,
         "step_height_m": STEP_HEIGHT_M,
     }
 
@@ -368,6 +387,10 @@ def capsule_profile() -> Dict[str, Any]:
         "jump_velocity_m_s": JUMP_VELOCITY_MPS,
         "jump_gravity_m_s2": JUMP_GRAVITY_MPS2,
         "jump_apex_m": jump_apex_height(),
+        "fall_safe_height_m": FALL_SAFE_HEIGHT_M,
+        "fall_damage_per_m": FALL_DAMAGE_PER_M,
+        "fall_damage_max": FALL_DAMAGE_MAX,
+        "fall_damage_min_health": FALL_DAMAGE_MIN_HEALTH,
     }
 
 

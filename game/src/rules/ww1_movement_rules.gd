@@ -10,8 +10,8 @@ const CROUCH_SPEED_MPS: float = 1.4
 const SPRINT_SPEED_MPS: float = 4.2
 const ADS_SPEED_MULTIPLIER: float = 0.62
 const WEAPON_HANDLING_MULTIPLIER: float = 1.25
-const CAPSULE_RADIUS_M: float = 0.4
-const CAPSULE_DIAMETER_M: float = 0.8
+const CAPSULE_RADIUS_M: float = 0.3
+const CAPSULE_DIAMETER_M: float = 0.6
 const FLOOR_SNAP_M: float = 0.35
 const MAX_FLOOR_ANGLE_DEG: float = 46.0
 
@@ -28,6 +28,10 @@ const JUMP_VELOCITY_MPS: float = 5.7
 const JUMP_GRAVITY_MPS2: float = 16.5
 const JUMP_COYOTE_S: float = 0.10
 const JUMP_BUFFER_S: float = 0.10
+const FALL_SAFE_HEIGHT_M: float = 1.8
+const FALL_DAMAGE_PER_M: float = 14.0
+const FALL_DAMAGE_MAX: float = 60.0
+const FALL_DAMAGE_MIN_HEALTH: float = 1.0
 
 const STANCES: Array[String] = ["stand", "crouch"]
 const TRAVERSAL_KINDS: Array[String] = ["vault", "ladder", "climb", "mantle"]
@@ -75,6 +79,21 @@ static func jump_apex_height() -> float:
 	return JUMP_VELOCITY_MPS * JUMP_VELOCITY_MPS / (2.0 * JUMP_GRAVITY_MPS2)
 
 
+static func fall_damage(fall_height_m: Variant) -> Variant:
+	var kind: int = typeof(fall_height_m)
+	if kind != TYPE_INT and kind != TYPE_FLOAT:
+		return {"error": "fall_height_m must be numeric"}
+	var height: float = float(fall_height_m)
+	if is_nan(height) or is_inf(height):
+		return {"error": "fall_height_m must be finite"}
+	if height < 0.0:
+		return {"error": "fall_height_m must be non-negative"}
+	if height <= FALL_SAFE_HEIGHT_M:
+		return 0.0
+	var raw: float = (height - FALL_SAFE_HEIGHT_M) * FALL_DAMAGE_PER_M
+	return minf(FALL_DAMAGE_MAX, raw)
+
+
 static func movement_constants() -> Dictionary:
 	return {
 		"walk_speed_m_s": WALK_SPEED_MPS,
@@ -99,6 +118,10 @@ static func movement_constants() -> Dictionary:
 		"jump_apex_m": jump_apex_height(),
 		"jump_coyote_s": JUMP_COYOTE_S,
 		"jump_buffer_s": JUMP_BUFFER_S,
+		"fall_safe_height_m": FALL_SAFE_HEIGHT_M,
+		"fall_damage_per_m": FALL_DAMAGE_PER_M,
+		"fall_damage_max": FALL_DAMAGE_MAX,
+		"fall_damage_min_health": FALL_DAMAGE_MIN_HEALTH,
 		"step_height_m": STEP_HEIGHT_M,
 	}
 
@@ -119,6 +142,10 @@ static func capsule_profile() -> Dictionary:
 		"jump_velocity_m_s": JUMP_VELOCITY_MPS,
 		"jump_gravity_m_s2": JUMP_GRAVITY_MPS2,
 		"jump_apex_m": jump_apex_height(),
+		"fall_safe_height_m": FALL_SAFE_HEIGHT_M,
+		"fall_damage_per_m": FALL_DAMAGE_PER_M,
+		"fall_damage_max": FALL_DAMAGE_MAX,
+		"fall_damage_min_health": FALL_DAMAGE_MIN_HEALTH,
 	}
 
 
@@ -136,8 +163,8 @@ class MovementState extends RefCounted:
 	const SPRINT_SPEED_MPS: float = 4.2
 	const ADS_SPEED_MULTIPLIER: float = 0.62
 	const WEAPON_HANDLING_MULTIPLIER: float = 1.25
-	const CAPSULE_RADIUS_M: float = 0.4
-	const CAPSULE_DIAMETER_M: float = 0.8
+	const CAPSULE_RADIUS_M: float = 0.3
+	const CAPSULE_DIAMETER_M: float = 0.6
 	const FLOOR_SNAP_M: float = 0.35
 	const MAX_FLOOR_ANGLE_DEG: float = 46.0
 	const MAX_STAMINA: float = 180.0
@@ -153,6 +180,10 @@ class MovementState extends RefCounted:
 	const JUMP_GRAVITY_MPS2: float = 16.5
 	const JUMP_COYOTE_S: float = 0.10
 	const JUMP_BUFFER_S: float = 0.10
+	const FALL_SAFE_HEIGHT_M: float = 1.8
+	const FALL_DAMAGE_PER_M: float = 14.0
+	const FALL_DAMAGE_MAX: float = 60.0
+	const FALL_DAMAGE_MIN_HEALTH: float = 1.0
 	const STANCES: Array[String] = ["stand", "crouch"]
 	const EPS: float = 1e-9
 	const TRAVERSAL_RULES := {
@@ -161,7 +192,7 @@ class MovementState extends RefCounted:
 			"min_height_m": 0.35,
 			"max_height_m": 1.10,
 			"max_gap_m": 1.6,
-			"min_clearance_m": 0.8,
+			"min_clearance_m": 0.6,
 			"max_floor_angle_deg": 46.0,
 			"base_duration_s": 0.55,
 			"seconds_per_m": 0.35,
@@ -176,7 +207,7 @@ class MovementState extends RefCounted:
 			"min_height_m": 0.80,
 			"max_height_m": 1.80,
 			"max_gap_m": 0.6,
-			"min_clearance_m": 0.8,
+			"min_clearance_m": 0.6,
 			"max_floor_angle_deg": 46.0,
 			"base_duration_s": 0.85,
 			"seconds_per_m": 0.30,
@@ -191,7 +222,7 @@ class MovementState extends RefCounted:
 			"min_height_m": 1.60,
 			"max_height_m": 3.20,
 			"max_gap_m": 0.8,
-			"min_clearance_m": 0.8,
+			"min_clearance_m": 0.6,
 			"max_floor_angle_deg": 46.0,
 			"base_duration_s": 1.10,
 			"seconds_per_m": 0.35,
@@ -206,7 +237,7 @@ class MovementState extends RefCounted:
 			"min_height_m": 0.50,
 			"max_height_m": 6.0,
 			"max_gap_m": 1.0,
-			"min_clearance_m": 0.8,
+			"min_clearance_m": 0.6,
 			"max_floor_angle_deg": 46.0,
 			"base_duration_s": 0.0,
 			"seconds_per_m": 1.0 / 1.1,

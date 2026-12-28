@@ -312,6 +312,15 @@ func _case_assault() -> void:
 	rec["seconds_to_counterattack"] = snappedf(t_counter, 0.01)
 	var wave_sizes: Array = []
 	var max_active: int = 0
+	var max_exposed_runners: int = 0
+	var defenders_home_max_drift: float = 0.0
+	var defenders_home: Dictionary = {}
+	for rec_v in (m.get("enemies") as Array):
+		var drec: Dictionary = rec_v as Dictionary
+		if str(drec.get("group", "")) == "defender":
+			var da: Node3D = drec.get("actor", null) as Node3D
+			if da != null and is_instance_valid(da):
+				defenders_home[int(drec["id"])] = drec["home"] as Vector3
 	var t_relief: float = -1.0
 	var elapsed_ca: float = 0.0
 	while elapsed_ca < 300.0 and not bool(m.get("mission_finished")):
@@ -326,6 +335,17 @@ func _case_assault() -> void:
 			wave_sizes[wi] = int((wm[k] as Dictionary).get("spawned", 0))
 		if str(state.call("phase")) == "relief" and t_relief < 0.0:
 			t_relief = elapsed_ca
+		var exposed_now: int = 0
+		for rec_v in (m.get("enemies") as Array):
+			var erec: Dictionary = rec_v as Dictionary
+			if not bool(erec.get("alive", false)):
+				continue
+			if str(erec.get("group", "")) in ["wave", "probe"] and bool(erec.get("exposed", false)):
+				exposed_now += 1
+			var ea: Node3D = erec.get("actor", null) as Node3D
+			if ea != null and is_instance_valid(ea) and defenders_home.has(int(erec["id"])):
+				defenders_home_max_drift = maxf(defenders_home_max_drift, ea.position.distance_to(defenders_home[int(erec["id"])] as Vector3))
+		max_exposed_runners = maxi(max_exposed_runners, exposed_now)
 	var result: Dictionary = m.get("result") as Dictionary
 	rec["wave_spawn_sizes"] = wave_sizes
 	rec["max_active_enemies"] = max_active
@@ -334,6 +354,8 @@ func _case_assault() -> void:
 	rec["reason"] = str(result.get("reason", ""))
 	rec["waves_repelled"] = int(result.get("waves_repelled", 0))
 	rec["result"] = result.duplicate()
+	rec["defenders_home_max_drift"] = snappedf(defenders_home_max_drift, 0.01)
+	rec["max_exposed_runners"] = max_exposed_runners
 	var ok: bool = (
 		str(rec["start_phase"]) == "prep"
 		and str(rec["phase_after_prep"]) == "barrage"
@@ -357,6 +379,8 @@ func _case_assault() -> void:
 		and float(rec["ladder_max_step_m"]) > 0.001 and float(rec["ladder_max_step_m"]) < 0.25
 		and float(rec["ladder_blend_peak"]) > 0.95
 		and float(rec["ladder_y_span_m"]) > 1.2
+		and int(rec["max_exposed_runners"]) <= 4
+		and float(rec["defenders_home_max_drift"]) < 0.5
 	)
 	rec["ok"] = ok
 	if not ok:
@@ -464,17 +488,25 @@ func _case_defense_loss() -> void:
 	player.debug_invulnerable = true
 	var t: float = 0.0
 	var max_active: int = 0
+	var max_exposed_loss: int = 0
 	while t < 300.0 and not bool(m.get("mission_finished")):
 		m.advance(STEP)
 		t += STEP
 		max_active = maxi(max_active, int(m.call("_active_enemy_count")))
+		var exposed_now: int = 0
+		for rec_v in (m.get("enemies") as Array):
+			var erec: Dictionary = rec_v as Dictionary
+			if bool(erec.get("alive", false)) and bool(erec.get("exposed", false)):
+				exposed_now += 1
+		max_exposed_loss = maxi(max_exposed_loss, exposed_now)
 	var result: Dictionary = m.get("result") as Dictionary
 	rec["elapsed"] = snappedf(t, 0.1)
 	rec["outcome"] = str(result.get("outcome", ""))
 	rec["reason"] = str(result.get("reason", ""))
 	rec["nodes"] = _node_states(m)
 	rec["max_active_enemies"] = max_active
-	var ok: bool = str(rec["outcome"]) == "loss" and str(rec["reason"]) == "line_breached" and not bool((rec["nodes"] as Dictionary).get("all_held", true)) and max_active <= 24
+	rec["max_exposed_runners"] = max_exposed_loss
+	var ok: bool = str(rec["outcome"]) == "loss" and str(rec["reason"]) == "line_breached" and not bool((rec["nodes"] as Dictionary).get("all_held", true)) and max_active <= 24 and max_exposed_loss <= 4
 	rec["ok"] = ok
 	if not ok:
 		_fail("defense loss case failed: %s" % JSON.stringify(rec))

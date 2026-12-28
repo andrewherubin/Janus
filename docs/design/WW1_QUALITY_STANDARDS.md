@@ -121,7 +121,8 @@ baseline, overlay API and structural budget tests are documented in
   parados, sumps, traverses every 5-7 m), carved into heightfield for collision
   plus 4-6 m corridor strip meshes at 0.2-0.25 m cross-section and a modular
   kit (duckboards, revetment, sandbags, wire/concertina, dugout, debris).
-  Validate with the 0.4 m capsule, 0.35 m floor snap and 46 degree floor angle.
+  Validate with the 0.30 m capsule (playtest-2 round 2; 0.60 m diameter),
+  0.35 m floor snap and 46 degree floor angle.
 - **Materials:** 8-10 layers total: 4 hero 2K (wet mud, chalk/clay, broken
   earth, residual grass), 4-6 secondary 1K; shader samples <=8 textures;
   height blending, triplanar steep-wall layer, noise-texture macro variation
@@ -205,11 +206,26 @@ sockets; runtime maps <=2K (albedo + OpenGL normal + ORM; 1-2 material slots).
   5.7 m/s, gravity 16.5 m/s^2, ~0.98 m apex, 0.10 s coyote/buffer; blocked
   while aiming/crouched/traversing; cannot clear ~2.3 m trench walls) plus
   contextual vault/ladder/climb/mantle; 0.55 m step-up/step-down with kit
-  collider support/blocking on the 0.4 m capsule/46 degree slope rules; no
-  sprint-while-ADS; movement/weapon handling deliberately weightier than the
-  legacy arcade prototype (tune speeds/stamina in Feel Lab with telemetry +
-  manual QA; the 2026-12-28 playtest revision reverses the earlier no-jump
-  Gate 0 decision).
+  collider support/blocking on the 0.30 m capsule (0.60 m diameter) / 46 degree
+  slope rules; no sprint-while-ADS; movement/weapon handling deliberately
+  weightier than the legacy arcade prototype (tune speeds/stamina in Feel Lab
+  with telemetry + manual QA; the 2026-12-28 playtest revision reverses the
+  earlier no-jump Gate 0 decision). Playtest-2 round 2 adds an asymmetric
+  wall-only capsule ring, walkable upper level/parapet, ledge step-off/fall and
+  terrain angular wall glide; falling uses the pure fall-damage curve
+  (safe 1.8 m, 14 damage/m, cap 60, minimum 1 health; falls cannot directly
+  down/kill). Manual slope/step/fall feel QA remains pending.
+- **Ambient battle layer (playtest-2 round 2):** `game/src/ui/ambient_battle.gd`
+  runs a deterministic seeded cosmetic 12-actor friendly/enemy background battle
+  (6+6, LOD1/LOD2 shadows off, 20 Hz visual advance throttle) plus pooled
+  distant tracer/flash/shell-smoke/flare spectacle reusing existing
+  `artillery.distant.boom` and near weapon fire event ids (no constant ambient
+  beds/detail emitters; no new runtime deps). Ambient fire is cosmetic: it never
+  damages the player or mission enemies and never counts as mission
+  enemies/waves/probes/objectives. Budgets live in
+  `docs/design/ww1_standards.json` `ambient_battle` and are validated (12 actors,
+  16-tracer/16-flash pools, Forward+ 1080p bench avg <=16.67 ms / primitives
+  <=2.2M). Manual listening/visual QA remains pending.
 - Timing targets (heavy-simulation tuning supersedes earlier arcade values):
   ADS raise 0.30-0.42 s / lower 0.24-0.34 s; sprint enter <=0.25 s,
   out-to-fire <=0.45 s; bolt cycle 0.60-0.85 s (unlock/back/forward/lock phases

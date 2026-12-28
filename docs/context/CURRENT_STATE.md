@@ -170,7 +170,7 @@ marked as active/legacy LAN-only.
   (18 shots x 3 resolutions + sheets + zone assertions) and
   `mission_reload_probe.gd` (real-mission reload frames/sheets at 1920x1080 for
   SMLE/G98).
-- **Playtest-2 feel/audio pass (2026-12-28, branch `fix/playtest2-feel-audio` on main `643d80b`; not merged):**
+- **Playtest-2 feel/audio pass (2026-12-28, merged on main `c7c6c4b`, integrated in `fix/playtest2-movement-ai`):**
   audio softened/muted/minimal: soft-mix bus trims (Master -2, Music -8,
   SFX -4, Ambient -12, UI -8 dB in `WW1AudioRules.BUS_MIX_TRIM_DB`), sub-bus
   trims/low-pass filters/slower-attack compressors (`SFX.Weapons` -2.5/6 kHz,
@@ -213,6 +213,82 @@ marked as active/legacy LAN-only.
   error 0.0 m / 0.0% viewport, eye 0.200 m, hip yaw -1.5 deg / pitch -1.0
   deg), Feel Lab telemetry **124 checks/weapon 0 failed** (fixtures
   regenerated).
+- **Playtest-2 round-2 movement/zones/enemy-top/ambient pass (2026-12-28, branch `fix/playtest2-movement-ai` on main merged with `c7c6c4b`):**
+  player capsule reduced to **0.30 m radius / 0.60 m diameter** (Python/GDScript
+  movement rules, `WW1TerrainField`, standards/fixtures/tests; `pocket.meta.json`
+  standard key + art validator/generator updated). Collision uses an asymmetric
+  wall-only capsule ring (`capsule_clear_of_rise`) + ledge step-off/fall,
+  progressive angular wall glide around terrain doglegs/corners (tall kit props
+  stay solid blockers; barrel still blocks at 0.76 m), downhill airborne/ground
+  wall sliding, narrow trench floors/fire bays/traverses now walk at full speed
+  with zero acceptance stall in probe segments (5 straight walk segments across
+  bay2/bay1/traverse/west line: 0.0 s max stall, full 2.4 m/s forward distance).
+  Ladder descent fixed end-to-end (camera faces into trench/down at ladder,
+  trench-side body offset, landing resolved to firestep/floor support, no stuck,
+  movement ~1.5 m/s after dismount; descent telemetry smooth `max_step 0.10 m`,
+  complete ~180 frames); upper-level/parapet walking is smooth (6 m in 2.5 s
+  with zero stall) and players can walk/jump off the parapet into the trench
+  without a ladder (walk-off ~2.1 m fall / 4.1 damage, jump-off ~3.3-3.4 m /
+  21-23 damage). Fall damage rules: safe 1.8 m, 14 damage/m, cap 60, minimum
+  health 1.0 (falls injure, never directly down/kill); Python/GDScript parity
+  `fall_damage` + `fall_peak_y` snapshot field. Expanded sector zones (sector
+  JSON + `mission_zones` standards validated): fire bays 12 m (guidance 12.8),
+  traverse 10 m (10.8), strongpoint 15 m (15.8), dugout pos 8, front line 7,
+  support 6, rear 5, listening 7; defense hold/breach/contest and assault
+  clear/capture/guidance use them. Enemy AI: cover classification via 4-sample
+  2.6 m terrain rise (cached), defenders spawn in cover (min cover 0.47) and hold
+  posts (home drift 0); wave/probe waypoint routes use own support/front trench
+  anchors + crater lanes + hold point, spawns nudged into cover, and exposed
+  open-top runners capped at **4** (gameplay probe verifies assault/defense
+  max_exposed_runners <= 4); exposed runners crouch-move slower, pause to
+  fire, and take +25% player-shot damage. Exposed player on top/open gets
+  widened skyline LOS spotting (<=62 m), staggered reaction volley, faster
+  exposed firing (cooldown x0.78/settle x0.90/range +16 m), exposed hit-chance
+  +12% (cap 0.92) with 30% aimed / 70% suppression (35% hit chance) mix: probe
+  at ~8-14 m from six strongpoint defenders takes first damage ~1.0 s and is
+  downed ~6 s; trench cover stays safe (`_is_exposed_pos` false in trench).
+  Cosmetic ambient battle layer `game/src/ui/ambient_battle.gd`: 12 seeded
+  ambient soldiers (6 friendly + 6 enemy, LOD1/LOD2 shadows off, 20 Hz visual
+  advance throttle) in trench/top positions with engage/duck/move/down-respawn
+  states, shouldered bursts/muzzle flashes/tracers/recoil kick, near-miss duck
+  reactions, 16-28 s down events + 8-14 s respawn; ambient shots never damage
+  player or mission enemies, never count as mission enemies/kills/waves/probes,
+  never affect objectives. Distant spectacle pools 16 ambient tracers + 16
+  flashes (own pools) plus `trench_fx` distant shell bursts/smoke columns/flares
+  (2.5-5.2 s shells, 14-24 s flares) and reuses audio ids
+  `artillery.distant.boom` + near `weapon.smle.fire`/`weapon.gew98.fire` at low
+  gain without re-adding beds/detail emitters (#188 intermittent atmosphere
+  preserved). Headless ambient probe: 12 actors, per-side 6/6, 32 s split
+  shots friend 84/enemy 106/distant 89, shells 9, flares 2, down events 1,
+  determinism exact, near-enemy 7 s player health 100 (no damage, enemy+17
+  fire events), assault 8 s objectives 0 and all 17 defenders undamaged;
+  headless defense-prep update 5.2 ms (nodes 901 vs 642 base); Forward+
+  1920x1080 NML bench: avg **13.8 ms**, p95 15.2, p99 15.7, draws max 345,
+  prims max 1.82M (baseline 13.3 ms). New tests:
+  `tests/unit/ww1_playtest2_movement_test.gd` (4), updated movement
+  unit/parity/standards/validation tests, `mission_controls_probe` (wall bound
+  updated; barrel block intact), `mission_gameplay_probe` (exposed cap /
+  defender drift telemetry), new `mission_movement_probe.gd` + 
+  `mission_ambient_probe.gd` (headless + Forward+ shots/bench), guidance probe
+  staging moved outside expanded strongpoint ring. Evidence:
+  `...\lookdev-shots\playtest2\movement\` (`movement_probe.json`,
+  `movement_visual.json`, `shots\`, `ladder\`, `ladder_up.json`,
+  `controls.json`, `gameplay.json`, `smoke.json`, `flow.json`, `soak.json`,
+  `guidance\`, `ambient\`). Final verification (merged with `origin/main`
+  `c7c6c4b`): `python tools/dev.py verify` PASS; `python tools/dev.py
+  coverage` PASS **97.46%** branch; `python tools/dev.py godot-test --parallel
+  4` **585 passed / 0 failed / 81 files** in 160.0 s; multiplayer harness
+  **5/5 PASS**; probes PASS: controls, ladder headless (max_step 0.047 m,
+  completed_frame 180), smoke 4/4, gameplay 6/6 (assault/defense
+  max_exposed_runners 4, defender drift 0, defense loss 216.6 s), flow 2/2,
+  movement (headless + Forward+ 1920x1080 shots; 0.0 s trench walk stalls,
+  ladder down_completed_frame 180/post walk 1.52 m no stall, walk-off fall
+  2.09 m/4.1 dmg, jump-off 3.3-3.4 m/21-23 dmg, exposed first damage 1.03 s /
+  downed in 6 s), ambient (headless + Forward+ shots/bench), soak 60 s x2
+  (assault update avg 16.4 ms/p95 19.6, max 17 enemies/1703 nodes/127 FX/0
+  ground error; defense avg 8.1/p95 12.8, max 6/1989/20/0), guidance 18 shots
+  x 1920x1080 + sheets, ads/hip both sides PASS. **Manual
+  interactive/listening QA, external review and Gates 1-5 remain pending.**
 - **Mission loop/FX/HUD/audio:** prep -> creeping barrage impacts/audio/smoke
   and shell-cut wire -> objective actions (clear bays/traverse, bomb dugout,
   capture strongpoint) or defense hold/breach -> consolidate -> counterattack

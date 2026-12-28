@@ -195,6 +195,10 @@ func test_enemy_rosters_waves_probe_schedule_and_hit_math() -> void:
 	var far_c: float = Rules.enemy_hit_chance(rifle, 52.0, false, false, false, 1.5)
 	assert_greater(close_c, far_c)
 	assert_less_equal(close_c, 0.90)
+	var exposed_c: float = Rules.enemy_hit_chance(rifle, 20.0, false, false, false, 1.2, true)
+	var covered_c: float = Rules.enemy_hit_chance(rifle, 20.0, false, false, false, 1.2, false)
+	assert_greater(exposed_c, covered_c, "exposed top/open target takes more accurate return fire")
+	assert_less_equal(exposed_c, 0.92)
 	assert_greater_equal(far_c, 0.03)
 	var crouch_c: float = Rules.enemy_hit_chance(rifle, 20.0, true, false, false, 1.0)
 	var stand_c: float = Rules.enemy_hit_chance(rifle, 20.0, false, false, false, 1.0)
@@ -691,6 +695,7 @@ func test_trench_mission_runtime_files_assets_and_scene_contract() -> void:
 		"res://game/src/ui/trench_mission.gd",
 		"res://game/src/ui/trench_player.gd",
 		"res://game/src/ui/trench_enemy_actor.gd",
+		"res://game/src/ui/ambient_battle.gd",
 		"res://game/src/ui/trench_fx.gd",
 		"res://game/src/ui/trench_mission_hud.gd",
 		"res://game/src/ui/trench_compass.gd",
@@ -701,6 +706,8 @@ func test_trench_mission_runtime_files_assets_and_scene_contract() -> void:
 		"res://game/src/rules/ww1_guidance_rules.gd",
 		"res://lookdev/trench_runtime/mission_smoke_probe.gd",
 		"res://lookdev/trench_runtime/mission_gameplay_probe.gd",
+		"res://lookdev/trench_runtime/mission_movement_probe.gd",
+		"res://lookdev/trench_runtime/mission_ambient_probe.gd",
 		"res://lookdev/trench_runtime/mission_visual_probe.gd",
 		"res://lookdev/trench_runtime/mission_guidance_probe.gd",
 		"res://lookdev/trench_runtime/mission_reload_probe.gd",
@@ -738,6 +745,11 @@ func test_trench_mission_runtime_files_assets_and_scene_contract() -> void:
 	assert_true(mission_src.contains("_compute_guidance"))
 	assert_true(mission_src.contains("_update_waypoints"))
 	assert_true(mission_src.contains("_briefing_steps"))
+	assert_true(mission_src.contains("ambient_battle.gd"))
+	assert_true(mission_src.contains("_setup_ambient_battle"))
+	assert_true(mission_src.contains("get_ambient_state"))
+	assert_true(mission_src.contains("_terrain_cover_at"))
+	assert_true(mission_src.contains("MAX_EXPOSED_ADVANCERS"))
 	var hud_src: String = FileAccess.get_file_as_string("res://game/src/ui/trench_mission_hud.gd")
 	assert_true(hud_src.contains("trench_guidance_overlay.gd"))
 	assert_true(hud_src.contains("objective_headline"))

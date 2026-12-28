@@ -14,7 +14,13 @@ stamina or exhaustion/cooldown), and the **2026-12-28 Playtest-2 feel/audio
 pass** (subtle/muted soft audio mix with no constant ambient beds/detail
 emitters, intermittent deterministic distant artillery + sporadic distant
 battle texture, sparse soft barrage audio, calibrated real-sight ADS lock and
-forward-pointing hip/sprint viewmodel pose) are merged here. A lean
+forward-pointing hip/sprint viewmodel pose), and the **2026-12-28 Playtest-2
+round-2 movement/zone/enemy/ambient pass** (0.30 m capsule + asymmetric wall
+collision + angular wall glide, smooth ladder descent + camera facing fix,
+walkable upper level with ledge step-off/fall damage, expanded 10-15 m hold/
+objective zones, exposed-top enemy return fire + covered/staggered advance, and
+a cosmetic ambient friendly/enemy battle layer + distant battlefield spectacle
+reusing the existing distant-artillery/weapon audio event ids) are merged here. A lean
 solo-playable trench
 mission scene (`game/src/ui/trench_mission.tscn` / `.gd`) runs both
 side-parameterized WW1 missions on the compiled 256 m Juniper Trench pocket:
@@ -124,11 +130,15 @@ and structured briefing/result overlays.
   Objective interaction points and the 17 initial assault defenders use the
   snapped anchors (`german_front_bay_1`, etc.) on walkable trench floors.
 - Player grounding/collision uses `WW1TerrainField`: bilinear/strip/mesh
-  `ground_height`, 0.46 m max floor angle (`46 deg`), 0.4 m capsule ring,
-  0.35 m floor snap/terrain ring baseline with a 0.55 m step-up/step-down
-  budget (`WW1MovementRules.STEP_HEIGHT_M`), substep axis-separated slide, and
-  arena clamps. No physics bodies/HeightMapShape are needed for the player
-  controller.
+  `ground_height`, 0.46 m max floor angle (`46 deg`), **0.30 m capsule
+  radius (0.60 m diameter)**, 0.35 m floor snap/terrain ring baseline with a
+  0.55 m step-up/step-down budget (`WW1MovementRules.STEP_HEIGHT_M`), asymmetric
+  wall-only capsule ring (overhanging ledges allowed, rising walls/parapets
+  block), progressive angular wall glide around terrain doglegs/corners (tall
+  kit props stay solid blockers), 1.8 m safe fall height / 14 damage per metre
+  (capped 60, minimum 1 health), substep axis-separated slide, and arena
+  clamps. No physics bodies/HeightMapShape are needed for the player
+  controller. See section 8 for round-2 movement details.
 - `WW1KitColliders` (`game/src/rules/ww1_kit_colliders.gd`) builds deterministic
   support/blocking proxies from the committed `trench_kit/manifest.json`
   colliders + `pocket_kit.json` instance transforms: low walkable props
@@ -416,7 +426,12 @@ and structured briefing/result overlays.
 - **Objective spaces/zones (new feedback):** every active objective defines a
   circular space from its node/dugout radius (+0.8 m; relief 6 m; defense hold
   radii; assault clear/bomb/capture radii) plus an NML corridor between the
-  front lines (8 m from own line to 22 m before enemy line). A subtle 3D ground
+  front lines (8 m from own line to 22 m before enemy line). Playtest-2 round 2
+  expanded the node radii (sector JSON + `mission_zones` standards): Fire Bays
+  I/II **12 m** (guidance zone 12.8 m), Traverse **10 m** (10.8 m), Strongpoint
+  **15 m** (15.8 m), dugout position 8 m, front line 7 m, support 6 m, rear 5 m,
+  listening post 7 m; defender/breach/contest checks and guidance rings use the
+  same expanded radii. A subtle 3D ground
   perimeter ring (`ObjectiveSpacePerimeter`, thin depth-tested torus at zone
   radius) is shown when near/inside the active space. Entering the objective
   space hides the active beacon shaft/glyph/label/pointer (so the fight is
@@ -488,7 +503,115 @@ and structured briefing/result overlays.
   1920x1080, records HUD-visible phase/ammo/reserve per frame and builds 12-frame
   contact sheets + JSON per weapon and combined.
 
-### 7. Playtest-2 feel/audio pass (2026-12-28)
+### 7. Playtest-2 round-2 movement, zones, enemy top behavior and ambient battle (2026-12-28)
+
+- **Trench movement smoothing/collision:** player capsule reduced from 0.4 m
+  to **0.30 m radius / 0.60 m diameter** (`WW1MovementRules`,
+  `WW1TerrainField`, Python `ww1_movement.py`, `ww1_standards.json`,
+  machinery fixture/builder); terrain validation uses an asymmetric wall-only
+  capsule ring (`capsule_clear_of_rise`) instead of a symmetric ring height
+  diff, so center floor positions are not rejected merely because a wall/parapet
+  is within 0.30 m. Grounded horizontal movement allows stepping off ledges and
+  falling, walks at full speed through 1.18 m trench floors and fire bays, and
+  uses progressive angular wall glide (18-90 deg candidates) around terrain
+  doglegs/traverse corners while tall kit props (barrels/crates/parapets)
+  remain solid blockers (`_can_occupy(..., ignore_kit)` distinguishes terrain
+  vs kit blocking). Landing on a steep terrain wall (>46 deg) does not stick:
+  airborne wall contact drifts downhill while continuing to fall, and grounded
+  steep slopes slide downhill. Kit collider support/blocking remains exact and
+  big props block on center (barrel 0.76 m contact distance).
+- **Ladder descent + upper level:** ladder traversal camera facing is reversed
+  for descent (faces into the trench/ladder and looks down at the rungs) while
+  the mount/climb/dismount body offset stays on the trench side; landing targets
+  resolve onto standable support (ladder base firestep/floor), traversal state
+  cleans up, and movement works immediately after dismount. Upper-level/top
+  movement is smooth along parapets/open ground; stepping or jumping off the
+  upper level into a trench works without the ladder (including where a ladder
+  exists).
+- **Fall damage:** pure rules `WW1MovementRules.fall_damage` / Python
+  `fall_damage` and `ww1_standards.json` `movement` fields: safe fall height
+  **1.8 m**, then **14 damage per metre**, capped at **60**, clamped to leave
+  at least **1 health** (falls injure/never directly down or kill; friendly
+  fire stays disabled). `trench_player.gd` tracks peak airborne height, lands
+  with existing dip/audio, and applies fall damage via `take_damage(...,
+  "environment_fall")`; snapshot persists `fall_peak_y`. Trench drops (~2.1-2.6 m)
+  deal light ~4-11 damage; jumping off the parapet (~3.3-3.4 m drop with apex)
+  deals ~21-23 damage; landing settles/grounds normally.
+- **Expanded hold/objective zones:** see section 5; defense hold/breach/
+  guidance zones are now fire bays 12 m / traverse 10 m / strongpoint 15 m
+  (zones +0.8 m), enemy breach remains 3 s inside the larger ring, and assault
+  clear/capture follows the same node radii. `sector_ancre_juniper.json` both
+  sides mirrored, `mission_zones` standards validated against data
+  (`tools/validate_standards.py`), guidance ring/badge alignment verified in
+  `mission_movement_probe.gd` (11/12.7 m inside, 13.6 m outside at bay I;
+  defense bay I 12/12.7 inside, 13.6 outside).
+- **Enemy upper-level/return fire/cover:** `_terrain_cover_at` classifies
+  trench/cover vs open top using 4 cardinal 2.6 m ground-rise samples (cached per
+  enemy until moved >0.3 m). Defenders spawn biased into cover (min defender
+  cover >0.45) and never leave their trench posts (home drift 0). Wave/probe
+  advances use deterministic waypoint routes through own communication/support
+  trenches, crater lanes and the hold point, spawn nudged to nearby cover, and
+  are limited to **4 exposed wave/probe runners at once** (others hold crouched
+  in cover). Exposed runners move slower/crouched, pause periodically to aim/
+  fire, take **+25% player-shot damage** (no cover), and are visibly exposed;
+  the cap is enforced in `mission_gameplay_probe` (`max_exposed_runners <= 4`
+  in assault and German defense-loss runs). When the player is exposed on the
+  top/parapet/open ground (`_is_exposed_pos` true; false in trench floor),
+  alerted enemies spot the skyline silhouette from wider arcs/range (<=62 m,
+  LOS-checked), stagger a reaction volley, fire more often (cooldown x0.78,
+  settle x0.90, range +16 m) and use exposed-target hit chance (+12% factor,
+  cap 0.92) with mixed suppression bursts (30% aimed, 70% at 35% hit chance) so
+  standing in the open near defenders is dangerous but not instantaneous:
+  probe at ~8-14 m from the strongpoint's six defenders takes first damage
+  ~1.0 s and is downed within ~6 s if standing in the open. Defenders remain in
+  cover (drift 0, min cover 0.47). Friendly fire stays disabled.
+- **Ambient/background battle layer (`game/src/ui/ambient_battle.gd`):**
+  deterministic seeded cosmetic layer (separate RNG, no snapshot/gameplay RNG
+  impact): **12 ambient soldiers** (6 friendly player-side + 6 enemy-side,
+  LOD1 friendly / LOD2 enemy, shadows off, ~20 Hz visual advance throttle) at
+  own/enemy fire bays, traverses, strongpoints, parapets/tops; lightweight
+  engage/duck/move/down-respawn state machine with shouldered aiming, bursts
+  (muzzle flash + short tracer + recoil kick), cover repositioning, duck
+  reactions to near misses and occasional down/respawn (16-28 s interval,
+  8-14 s respawn). Ambient shots are **cosmetic only**: they never call
+  `take_damage`, never enter the mission `enemies` roster, never count as
+  mission enemies/kills/waves/probes, never clear/breach/contest objectives and
+  never damage mission enemies. Distant battlefield spectacle pools 16 tracer
+  streaks + 16 flash spheres (`ambient_battle.gd` own pools, no new nodes per
+  shot) and reuses `trench_fx` distant puffs/flashes for periodic shell bursts
+  (2.5-5.2 s), smoke columns, tracer arcs/crossings and flares (14-24 s); music
+  beds unchanged. Audio hooks reuse existing event ids: ambient near shots use
+  `weapon.smle.fire`/`weapon.gew98.fire` (throttled, low gain), distant shell
+  bursts use `artillery.distant.boom` (soft, gated), layered over the #188
+  intermittent `_update_atmosphere` schedule without re-adding ambient beds or
+  detail emitters. Ambient actor visuals are separate from ADS/hip/weapon pose
+  code. Headless determinism case proves two same-seed runs match exactly;
+  Forward+ 1080p NML bench: 12 actors, **avg 13.8 ms / p95 15.2 / p99 15.7**
+  (baseline 13.3 ms), draws max 345, primitives max 1.82M, active nodes ~1,989
+  in soak (<=2,500); headless defense-prep ambient update adds ~2 ms
+  (5.7 ms total), code paths keep the soak cap/FX/node checks green.
+- **Tests/probes/evidence:** new `tests/unit/ww1_playtest2_movement_test.gd`
+  (4 headless tests: capsule/fall curve, sector zone radii, movement standards
+  + ambient script contract, exposed hit-chance bonus), updated movement
+  pure/parity tests + fixtures, `mission_controls_probe.gd` (0.30 m wall bound,
+  barrel still solid block), `mission_gameplay_probe.gd` (max 4 exposed
+  runners + defender drift/cover telemetry; full 6 case suite), new
+  `lookdev/trench_runtime/mission_movement_probe.gd` (headless + Forward+
+  1920x1080 shots: trench walk zero-stall telemetry across five bay/traverse
+  segments, top-edge walk, ladder up+down telemetry, step-off/fall damage,
+  jump-off edges x3, hold-zone guidance, exposed return fire; ladder descent
+  rendered), new `lookdev/trench_runtime/mission_ambient_probe.gd` (headless
+  split/near-enemy safety/objective-isolation/determinism + Forward+ 1080p
+  shots + perf bench). Evidence outside repo under
+  `...\lookdev-shots\playtest2\movement\` (`movement_probe.json`,
+  `movement_visual.json`, `shots\`, `ladder\`, `ladder_up.json`,
+  `controls.json`, `gameplay.json`, `smoke.json`, `flow.json`, `soak.json`,
+  `guidance\`, `ambient\ambient_probe.json`,
+  `ambient\ambient_visual.json`, `ambient\shots\`, `ambient\bench_1080.json`).
+  **Manual interactive playtest QA, external review, and Gates 1-5 remain
+  pending.**
+
+### 7b. Playtest-2 feel/audio pass (2026-12-28)
 
 - **Audio soft mix:** bus/event mix trims, low-pass smoothing, longer-attack
   compressors, reduced reverb wet, damped random variation, lower concurrency
@@ -528,8 +651,9 @@ and structured briefing/result overlays.
 |---|---|
 | `game/src/ui/mission_flow.tscn/.gd` | Generic era-agnostic mission host: data-resolves runtime scene/options, instantiates/configures runtime via `configure_runtime(options)` (contract/era/mission/side/seed/flow mode/briefing), connects `mission_ready`/`mission_ended`, owns pause/resume/abort UI (era copy/theme tokens), maps normalized result through `MissionFlowRules.apply_result` to GameState progression/permadeath/journal/save, hands off to `results.tscn`. |
 | `game/src/rules/era_registry.gd`, `era_context.gd`, `mission_runtime_registry.gd`, `mission_flow_rules.gd` | Data-driven era profile registry (`game/data/era_profiles.json`, `EraProfile`/`EraThemeTokens`), cached flow context + test registry override, mission runtime/flow scene resolution through profile runtime maps, normalized `janus-mission-result-v1` result/apply-to-state mapping + deterministic seed/runtime options. |
-| `game/src/ui/trench_mission.tscn/.gd` | Mission scene/controller: async pocket world + player + FX + HUD load sequence, `WW1KitColliders` setup, sector rules loop/events, enemy AI/spawning, projectile/hitscan/melee/grenade resolution, interactions/traversal/wires (incl. ladder base/top hints), barrage/probe/wave scheduling, guidance/zone/waypoint updates, snapshot/restore/host hooks, isolated probe-friendly args; minimal flow hooks (`configure_runtime(options)` maps mission_id/side/seed/flow_mode/briefing; `flow_mode` keeps briefing, skips window reconfigure, suppresses own result panel and Escape/click quit, still emits `mission_ended(result)`). |
-| `game/src/ui/trench_player.gd` | First-person controller: camera stack, FeelRig/FeelAudio reuse, `mouse_look_delta`/`apply_look_input` right-turn fix, 180-stamina sprint, grounded Space jump/coyote/buffer/gating, 0.55 m step-up + `WW1KitColliders` support/blocking, smooth ladder traversal + rail-hand pose ctx, timeline input requests, reserve/grenade/bayonet handling, recoil/spread/crouch/landing, vitals/death hook, player snapshot. |
+| `game/src/ui/trench_mission.tscn/.gd` | Mission scene/controller: async pocket world + player + FX + HUD load sequence, `WW1KitColliders` setup, sector rules loop/events, enemy AI/spawning, projectile/hitscan/melee/grenade resolution, interactions/traversal/wires (incl. ladder base/top hints), barrage/probe/wave scheduling, guidance/zone/waypoint updates, `ambient_battle.gd` setup/advance (`get_ambient_state`), snapshot/restore/host hooks, isolated probe-friendly args; minimal flow hooks (`configure_runtime(options)` maps mission_id/side/seed/flow_mode/briefing; `flow_mode` keeps briefing, skips window reconfigure, suppresses own result panel and Escape/click quit, still emits `mission_ended(result)`). Playtest-2 round 2 adds 0.30 m capsule/ledge/fall movement, expanded hold/objective radii, cover classification + waypoint routes + exposed-runner cap + exposed-player return fire, and the cosmetic ambient battle layer. |
+| `game/src/ui/trench_player.gd` | First-person controller: camera stack, FeelRig/FeelAudio reuse, `mouse_look_delta`/`apply_look_input` right-turn fix, 180-stamina sprint, grounded Space jump/coyote/buffer/gating, 0.55 m step-up + `WW1KitColliders` support/blocking, 0.30 m asymmetric wall-only ring/ledge step-off/fall damage (`fall_damage`, `fall_peak_y`), terrain angular wall glide + downhill slide, smooth bidirectional ladder traversal (descent facing/camera fix) + rail-hand pose ctx, timeline input requests, reserve/grenade/bayonet handling, recoil/spread/crouch/landing, ADS/hip measurement helpers, vitals/death hook, player snapshot. |
+| `game/src/ui/ambient_battle.gd` | Playtest-2 round-2 cosmetic deterministic ambient battle layer: 12 seeded friendly/enemy background soldiers (LOD1/LOD2, shadows off, 20 Hz visual throttle) with engage/duck/move/down-respawn state machine, shouldered bursts/muzzle traces/kick, own 16-tracer + 16-flash pools, pooled distant shell smoke/flare spectacle via `trench_fx`, existing distant/weapon audio event ids, no damage to player/mission enemies and no objective/wave/probe counts. |
 | `game/src/ui/trench_enemy_actor.gd` | Enemy presentation: cached GLB template duplicates, LOD0/1/2 swap, shared AnimationTree locomotion/crouch, weapon in hands, near-only SoldierPoser arm IK overlay, death clip. |
 | `game/src/ui/trench_fx.gd` | Pooled tracer/flash/smoke/dust/explosion FX. |
 | `game/src/ui/trench_mission_hud.gd`, `trench_compass.gd`, `trench_guidance_overlay.gd`, `trench_waypoint_marker.gd` | Objective-card HUD, briefing/result overlays, expanded compass, 3D beacons/objective-space perimeter rings, screen-space pointer, zone badge + soft edge-glow vignette. |
@@ -539,14 +663,17 @@ and structured briefing/result overlays.
 | `tests/unit/ww1_guidance_test.gd` | 6 headless tests: assault route sequencing, defense threat/lost priority, route/briefing copy per mission, distance formatting, zone + NML corridor membership, pointer on-screen/edge/behind/safe-rect layout at 1920/1600/1280. |
 | `tests/unit/ww1_reload_presentation_test.gd` | 3 headless tests: SMLE/G98 reload phase/event order, exact timings, eased reload-pose no-snap envelope, clip/mag state, ammo refill on reload_ready, early-cancel/committed consistency. |
 | `tests/unit/ww1_kit_colliders_test.gd` | 3 tests for committed kit collider loading/skipped wire+ladders, duckboard/firestep/crate step support + tall blocking, synthetic rotated/scaled OBB/cylinder/wire-skip support/overlap behavior. |
+| `tests/unit/ww1_playtest2_movement_test.gd` | 4 headless tests: 0.30 m capsule + fall damage curve/validation, expanded sector hold/assault zone radii + standards sync, movement standards + ambient battle script contract (no player damage/bypass), exposed-target hit-chance bonus. |
 | `game/src/rules/ww1_kit_colliders.gd` | Deterministic kit collider/support proxy (manifest boxes/cylinders + instance transforms, exact vertical top, spatial hash; skips wire/ladder/revetment modules owned by wire/traversal/terrain). |
-| `lookdev/trench_runtime/mission_controls_probe.gd` | Headless runtime probe: hardware+virtual look right/down signs, 180 stamina/HUD/20 s exhaustion/36-point 2 s recovery, 0.94 m jump apex + hold/ADS/crouch/trench-wall gating, fire-step 0.52 m/crate 0.32 m step-up, barrel volumetric block, no clipping; HUD status clean at 173/180, WINDED at 30/180 and exhausted/cooldown. |
+| `lookdev/trench_runtime/mission_controls_probe.gd` | Headless runtime probe: hardware+virtual look right/down signs, 180 stamina/HUD/20 s exhaustion/36-point 2 s recovery, 0.94 m jump apex + hold/ADS/crouch/trench-wall gating (0.30 m capsule wall bound), fire-step 0.52 m/crate 0.32 m step-up, barrel volumetric block, no clipping; HUD status clean at 173/180, WINDED at 30/180 and exhausted/cooldown. |
+| `lookdev/trench_runtime/mission_movement_probe.gd` | Playtest-2 round-2 movement probe (headless + Forward+ 1920x1080 shots): five trench bay/traverse straight-walk zero-stall telemetry, upper-level top-edge walking, ladder up/down complete/smooth/movement-after telemetry, walk-off and jump-off fall heights/damage/landing, fall damage curve, assault+defense zone radii/guidance membership, defender cover/hold drift, player exposure vs cover, exposed-target return fire first-damage/damage; optional evidence shots (`trench_spawn`, `upper_level`, `ladder_top`, `ladder_down_mid`, `ladder_down_end`, `fall_midair`, `fall_landed`, `exposed_return_fire`, `defense_hold_zone_inside`). |
+| `lookdev/trench_runtime/mission_ambient_probe.gd` | Playtest-2 round-2 ambient battle probe (headless + Forward+ shots/bench): 12-actor split/state/fire/shell/flare/down counts over 32 s, near-enemy no-damage/no-objective safety, assault objective/enemy isolation, determinism across same-seed runs, headless update/node bounds, 1080p NML perf bench (avg/p95/p99/draws/prims/baseline) + four Forward+ visual evidence shots. |
 | `lookdev/trench_runtime/mission_ladder_probe.gd` | Headless ladder telemetry + optional Forward+ frame shots (start/mount/climb/mid/top step-off/exited): smooth per-frame step/yaw, aligned pitch/yaw, ladder blend/weapon hide, completion/no stuck. |
 | `tests/unit/mission_flow_test.gd` (+ shared `game/tests/fixtures/multi_era/synthetic_era_profiles.json`) | 5 tests: era-registry-driven runtime/loading plan/config; victory/failure/death confirmation/bonus/side/mission `janus-mission-result-v1` mapping with persistence; synthetic `test_1918_front` routing/loading/result/theme/copy/selections without code changes; generic host runtime configuration/pause UI. |
 | `lookdev/trench_runtime/mission_flow_probe.gd` | Headless end-to-end probe: native contract -> `mission_flow` -> real trench runtime configured from contract/seed -> real `_finish_mission` -> GameState/Results handoff for German assault victory and British defense line-breach failure. |
 | `lookdev/trench_runtime/mission_smoke_probe.gd` | Headless 4-combo load/guidance/zone outside-inside-outside/movement/stamina/ADS/fire/bolt/reload-reserve-with-mid-reload-check/crouch/grenade/audio/snapshot probe with clean teardown. |
-| `lookdev/trench_runtime/mission_gameplay_probe.gd` | Headless full-loop probe: assault both sides, defense victory, defense breach loss, friendly fire/bleed-out death, snapshot replay equality, wire collision/cut, ladder up+enemy ladder descent, real player-shot kill, defenders walkable. |
-| `lookdev/trench_runtime/mission_soak_probe.gd` | 60 s assault combat + 60 s defense wave soak; CPU update timing, cap/FX/node/grounding/NaN bounds. |
+| `lookdev/trench_runtime/mission_gameplay_probe.gd` | Headless full-loop probe: assault both sides, defense victory, defense breach loss, friendly fire/bleed-out death, snapshot replay equality, wire collision/cut, ladder up+enemy ladder descent, real player-shot kill, defenders walkable, max exposed runners <=4 + defender home drift telemetry. |
+| `lookdev/trench_runtime/mission_soak_probe.gd` | 60 s assault combat + 60 s defense wave soak; CPU update timing, cap/FX/node/grounding (terrain or kit support)/NaN bounds. |
 | `lookdev/trench_runtime/mission_visual_probe.gd` | Forward+ 16-shot staged evidence capture at 1920x1080 / 1600x900 / 1280x720 (+ 2 contact sheets per resolution) and 6-station vsync-off perf bench. Staged shots use probe teleports/group placement plus probe-forced clearing of probe defenders for pacing, while enemies fire/aim through real mission AI and the result shot completes the real mission objective/wave loop. |
 | `lookdev/trench_runtime/mission_guidance_probe.gd` | Forward+ guidance evidence: 18 staged shots at 1920x1080 / 1600x900 / 1280x720 (both missions and both sides: briefings, spawn, barrage NML, NML zone, dugout outside/blockers/plant, strongpoint outside/inside, counterattack, defense spawn/threat/inside-zone/counterattack) + 2 contact sheets/resolution + JSON of headline/sub/hint/rows/pointer/zone state, with outside->inside zone assertions. |
 | `lookdev/trench_runtime/mission_reload_probe.gd` | Forward+ real-mission reload evidence: fires one round + real R reload for British SMLE and German G98 at 1920x1080, captures 12 frames/weapon with live HUD ammo/reserve, asserts phase order/timing/mid-reload ammo+reserve unchanged/refill at ready/no-snap bounds/return-to-hip, writes JSON + per-weapon/combined contact sheets. |
@@ -598,11 +725,68 @@ python game/tests/harness/test_multiplayer.py
 & $godot --path . --script res://lookdev/trench_runtime/mission_guidance_probe.gd -- --out=<shots>\playtest_fixes\guidance\mission\1600x900 --width=1600 --height=900
 & $godot --path . --script res://lookdev/trench_runtime/mission_guidance_probe.gd -- --out=<shots>\playtest_fixes\guidance\mission\1280x720 --width=1280 --height=720
 & $godot --path . --script res://lookdev/trench_runtime/mission_reload_probe.gd -- --out=<shots>\playtest_fixes\guidance\reload --width=1920 --height=1080
+# Playtest-2 round-2 movement/ambient evidence (outside repo)
+& $godot --headless --path . --script res://lookdev/trench_runtime/mission_movement_probe.gd -- --out=<shots>\playtest2\movement\movement_probe.json
+& $godot --path . --script res://lookdev/trench_runtime/mission_movement_probe.gd -- --out=<shots>\playtest2\movement\movement_visual.json --shots=<shots>\playtest2\movement\shots --width=1920 --height=1080
+& $godot --headless --path . --script res://lookdev/trench_runtime/mission_ambient_probe.gd -- --out=<shots>\playtest2\movement\ambient\ambient_probe.json
+& $godot --path . --script res://lookdev/trench_runtime/mission_ambient_probe.gd -- --out=<shots>\playtest2\movement\ambient\ambient_visual.json --shots=<shots>\playtest2\movement\ambient\shots --bench=<shots>\playtest2\movement\ambient\bench_1080.json --width=1920 --height=1080
 # Playtest-2 audio/ADS/hip evidence (outside repo)
 & $godot --path . --script res://lookdev/trench_runtime/mission_ads_hip_probe.gd -- --out=<shots>\playtest2\feel_audio --width=1920 --height=1080
 & $godot --path . --script res://lookdev/trench_runtime/mission_ads_hip_probe.gd -- --out=<shots>\playtest2\feel_audio --width=1600 --height=900
 & $godot --path . --script res://lookdev/trench_runtime/mission_ads_hip_probe.gd -- --out=<shots>\playtest2\feel_audio --width=1280 --height=720
 ```
+
+### Playtest-2 round-2 movement/ambient verification (2026-12-28, merged with main `c7c6c4b`)
+
+Evidence root (outside repo):
+`C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\playtest2\movement\`
+(`movement_probe.json`, `movement_visual.json`, `shots\`, `ladder\`,
+`ladder_up.json`, `controls.json`, `smoke.json`, `gameplay.json`, `flow.json`,
+`soak.json`, `guidance\`, `ads_hip\`, `ambient\ambient_probe.json`,
+`ambient\ambient_visual.json`, `ambient\shots\`, `ambient\bench_1080.json`).
+
+- **Gates:** `python tools/dev.py verify` PASS; `python tools/dev.py coverage`
+  PASS **97.46% branch** (`ww1_movement.py` 99.59%); `python tools/dev.py
+  godot-test --parallel 4` **585 passed / 0 failed / 81 files** in 160.0 s;
+  multiplayer harness **5/5 PASS**.
+- **Headless probes:** `mission_controls_probe` PASS (barrel still blocks at
+  0.76 m, wall jump attempts stay inside trench); `mission_ladder_probe` PASS
+  (max_step 0.047 m, completed_frame 180); `mission_smoke_probe` PASS 4/4
+  (incl. #188 ADS/hip and atmospheric assertions); `mission_gameplay_probe`
+  PASS 6/6 (assault max_exposed_runners **4**, defender home drift **0.0**,
+  defense loss line_breached at **216.6 s**, max_exposed_runners **4**,
+  snapshot replay equal 10,868 bytes); `mission_flow_probe` PASS 2/2;
+  `mission_movement_probe` PASS all checks (trench walk zero stalls across 5
+  segments at full 2.4 m/s; upper top-edge walk 6 m zero stall; ladder up
+  +2.45 m / down -1.94 m with descend prompt, smooth 0.101 m max step, post-
+  dismount walk 1.52 m with no stall; walk-off fall height 2.09 m -> 4.1
+  damage, health 95.9, then walk works; three jump-off edges fall 3.32-3.42 m
+  -> 21.3-22.7 damage, grounded; assault radii bay1 12 / traverse 10 /
+  strongpoint 15 with zones 12.8/10.8/15.8 and inside at 12.0-12.7 m/outside
+  13.6 m; defenders min cover 0.60, drift 0.0; exposed player first damage
+  1.03 s, 100 damage/downed within 6 s in the open); `mission_ambient_probe`
+  PASS (12 actors 6+6, 32 s shots friend 84 / enemy 106 / distant 89, shells
+  9, flares 2, down events 1; determinism exact; near-enemy 7 s player health
+  100 no damage with enemy+17 shots; assault isolation 17/17 undamaged, 0
+  objectives, 0 kills; headless defense-prep update 5.2 ms, max nodes 901);
+  `mission_soak_probe` 60 s x2 PASS (assault update avg 16.4 ms / p95 19.6,
+  max 17 enemies / 1703 nodes / 127 FX / 0.0 ground error; defense avg 8.1 /
+  p95 12.8, max 6 / 1989 / 20 / 0.0).
+- **Forward+ probes (GTX 1070 Ti local machine):**
+  `mission_movement_probe` 9 evidence shots at 1920x1080 (`trench_spawn`,
+  `upper_level`, `ladder_top` showing ladder + DESCEND prompt, `ladder_down_mid`,
+  `ladder_down_end` bottom + CLIMB prompt, `fall_midair`, `fall_landed` reduced
+  health, `exposed_return_fire` damage vignette/prompt, `defense_hold_zone_inside`
+  showing expanded Fire Bay I hold zone badge alongside ambient friendly NPCs);
+  `mission_ambient_probe` 4 shots at 1920x1080 (friendly line soldiers in
+  trench/parapet, top/NML view with distant tracer flash, NML enemy line with
+  tracer arc/smoke, enemy trench ambient soldiers) + 1080p NML bench: avg
+  **13.8 ms**, p95 15.2, p99 15.7, max 16.33, draws max 345, primitives max
+  1,816,787, 12 visible ambient actors (baseline without ambient render 13.3 ms);
+  `mission_guidance_probe` PASS 18 shots + 2 sheets at 1920x1080 (strongpoint
+  outside staging moved to +17.2 m outside expanded 15.8 m ring);
+  `mission_ads_hip_probe` PASS both sides at 1920x1080 (ADS align error 0.0 m /
+  0.0% viewport, hip yaw -1.50 / pitch -1.00).
 
 ### Repository gate results
 
@@ -917,17 +1101,30 @@ remains an honest review item. Bench JSON lives at
   remains CPU-heavy and no `SkeletonModifier3D` migration was done. No authored
   enemy melee, flinch, fallback/traverse or death variants (single `death_front`).
 - **Collision/geometry:** player collision uses terrain/strip capsule
-  occupancy, `WW1KitColliders` manifest-collider support/blocking proxies,
-  wire-belt proxies and traversal anchors; kit meshes are not physics bodies.
-  Revetment panels are terrain-owned (their thicker leaning manifest boxes are
-  skipped so fire steps remain usable), ladder meshes use traversal anchors,
-  and low decorative debris/crater-rim pieces have no colliders. Fire
+  occupancy (0.30 m asymmetric wall-only ring, ledge step-off/fall, terrain
+  angular wall glide), `WW1KitColliders` manifest-collider support/blocking
+  proxies, wire-belt proxies and traversal anchors; kit meshes are not physics
+  bodies. Revetment panels are terrain-owned (their thicker leaning manifest
+  boxes are skipped so fire steps remain usable), ladder meshes use traversal
+  anchors, and low decorative debris/crater-rim pieces have no colliders. Fire
   steps/duckboards/low crates/sandbag courses are step-up support surfaces
-  (0.55 m budget); low parapets stay climbable via jump/step. Enemy movement
-  snaps to terrain height without capsule kit/wire collision or jump and can
-  clip through wire/props; cutting a wire belt opens the whole belt. The
-  strongpoint/german dugout visuals/positions use snapped anchors; part of the
-  farm/mill ruins remain walk-through outside terrain cellars.
+  (0.55 m budget). Enemy movement now uses deterministic support/front trench/
+  crater-lane waypoint routes and cover classification with a max-4 exposed
+  runner cap, but still snaps to terrain height without capsule kit/wire
+  collision or jump and can clip through wire/props; cutting a wire belt opens
+  the whole belt. The strongpoint/german dugout visuals/positions use snapped
+  anchors; part of the farm/mill ruins remain walk-through outside terrain
+  cellars.
+- **Ambient battle limits:** ambient actors are cosmetic/lightweight state
+  machines (no real ballistics/health; no player or mission-enemy damage;
+  ambient hits are rare down/respawn reactions on other ambient actors only),
+  use LOD1/LOD2 templates with shadows off and 20 Hz visual advance, and are
+  hidden for own-side actors beyond 95 m (enemy-side visible to 230 m). Distant
+  tracers/shells/flares are pooled approximations, not a separate simulated
+  battlefield; ambient shots use existing `artillery.distant.boom` and near
+  weapon-fire ids at low/throttled gain (no new beds; manual listening QA
+  pending). Ambient state is deliberately excluded from mission snapshots/replay
+  and seeded independently.
 - **Ladder animation:** traversal is smooth path motion with aligned camera
   and procedural FP rail-hand/weapon-lowered pose (no authored ladder climb
   clip/animation in the CC0 library); camera rises above the short fire-step

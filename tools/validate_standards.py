@@ -350,8 +350,14 @@ def validate_standards(repo_root: Path | None = None) -> Dict[str, Any]:
     expect(movement.get("sprint_while_crouched") is False, "heavy simulation disables sprint while crouched")
     expect(movement.get("jump_enabled") is True, "playtest movement decision enables a grounded jump")
     expect(movement.get("walk_speed_m_s", 99) <= movement.get("sprint_speed_m_s", 0), "movement speeds inconsistent")
-    expect(movement.get("capsule_radius_m") == 0.4, "movement capsule radius must stay 0.4 m")
-    expect(movement.get("capsule_diameter_m") == 0.8, "movement capsule diameter must stay 0.8 m")
+    expect(
+        0.28 <= movement.get("capsule_radius_m", 0.0) <= 0.32,
+        "movement capsule radius must stay in the 0.28-0.32 m playtest band",
+    )
+    expect(
+        movement.get("capsule_radius_m") == 0.3 and movement.get("capsule_diameter_m") == 0.6,
+        "movement capsule must be 0.30 m radius / 0.60 m diameter",
+    )
     expect(movement.get("floor_snap_m") == 0.35, "movement floor snap must stay 0.35 m")
     expect(movement.get("max_floor_angle_deg") == 46.0, "movement max floor angle must stay 46 deg")
     expect(0.45 <= movement.get("step_height_m", 0.0) <= 0.55, "step height must stay in 0.45-0.55 m")
@@ -375,7 +381,78 @@ def validate_standards(repo_root: Path | None = None) -> Dict[str, Any]:
     expect(jump_apex > movement.get("step_height_m", 0.0), "jump must reach above step height")
     expect(jump_apex < 2.0, "jump must not clear 2.3 m trench walls")
     expect(movement.get("jump_coyote_s", 0.0) > 0.0 and movement.get("jump_buffer_s", 0.0) > 0.0, "jump coyote/buffer timers required")
+    expect(movement.get("upper_level_walkable") is True, "upper trench/parapet level must stay walkable")
+    expect(movement.get("step_off_ledges_allowed") is True, "players must be able to step off ledges into trenches")
+    safe_fall = movement.get("fall_safe_height_m", 0.0)
+    expect(1.4 <= safe_fall <= 2.2, "safe fall height must sit in the 1.4-2.2 m band")
+    expect(1.0 <= movement.get("fall_damage_per_m", 0.0) <= 30.0, "fall damage per metre out of range")
+    expect(20.0 <= movement.get("fall_damage_max", 0.0) <= 80.0, "fall damage cap out of range")
+    expect(
+        movement.get("fall_damage_min_health") == 1.0,
+        "fall damage must leave at least 1 health (never directly down/kill)",
+    )
     expect(bool(gate0.get("movement_playtest_update", "")), "Gate 0 movement playtest revision must be recorded")
+
+    zones = data.get("mission_zones", {})
+    expect(isinstance(zones, dict) and bool(zones), "missing mission_zones block")
+    if isinstance(zones, dict):
+        hold = zones.get("defense_hold_radius_m", {})
+        expect(isinstance(hold, dict), "mission_zones defense_hold_radius_m must be an object")
+        if isinstance(hold, dict):
+            for role in ("front_bay_1", "front_bay_2", "front_traverse", "front_strongpoint"):
+                radius = hold.get(role, 0.0)
+                expect(10.0 <= radius <= 20.0, f"defense hold radius for {role} must be 10-20 m")
+            expect(
+                hold.get("front_strongpoint", 0.0) >= hold.get("front_bay_1", 0.0),
+                "strongpoint hold zone must be at least as large as a fire bay zone",
+            )
+        expect(0.0 <= zones.get("zone_grace_m", 99.0) <= 1.0, "zone grace margin must stay <= 1 m")
+        expect(zones.get("enemy_breach_seconds") == 3.0, "enemy breach time must stay 3 s")
+        sector_path = root / "game" / "data" / "ww1" / "sector_ancre_juniper.json"
+        expect(sector_path.is_file(), "missing sector data for mission_zones validation")
+        if sector_path.is_file():
+            try:
+                sector = json.loads(sector_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as exc:
+                errors.append(f"invalid sector data for mission_zones: {exc}")
+            else:
+                nodes = sector.get("trench_nodes", [])
+                for node in nodes:
+                    if not isinstance(node, dict):
+                        continue
+                    role = str(node.get("role", ""))
+                    radius_value = float(node.get("radius_m", 0.0))
+                    if role in hold and isinstance(hold, dict):
+                        expect(
+                            abs(radius_value - float(hold.get(role, -1.0))) <= 1e-6,
+                            f"trench node {node.get('id')} radius_m must match mission_zones defense_hold_radius_m",
+                        )
+                    assault_map = zones.get("assault_node_radius_m", {})
+                    if isinstance(assault_map, dict) and role in assault_map:
+                        expect(
+                            abs(radius_value - float(assault_map.get(role, -1.0))) <= 1e-6,
+                            f"trench node {node.get('id')} radius_m must match mission_zones assault_node_radius_m",
+                        )
+
+    ambient = data.get("ambient_battle", {})
+    expect(isinstance(ambient, dict) and bool(ambient), "missing ambient_battle block")
+    if isinstance(ambient, dict):
+        expect(ambient.get("enabled") is True, "ambient battle layer must be enabled")
+        total_actors = int(ambient.get("friendly_actors", 0)) + int(ambient.get("enemy_actors", 0))
+        expect(8 <= total_actors <= 14, "ambient battle actor count must stay in the 8-14 budget")
+        expect(ambient.get("friendly_actors") == ambient.get("enemy_actors"), "ambient sides must be balanced")
+        expect(ambient.get("damage_to_player") is False, "ambient battle must never damage the player")
+        expect(ambient.get("counts_as_mission_enemy") is False, "ambient actors must not count as mission enemies")
+        expect(ambient.get("affects_objectives") is False, "ambient actors must not affect objectives")
+        expect(ambient.get("affects_wave_or_probe_counts") is False, "ambient actors must not affect wave/probe counts")
+        expect(int(ambient.get("distant_tracer_pool", 0)) >= 8, "distant tracer pool too small")
+        expect(int(ambient.get("distant_flash_pool", 0)) >= 8, "distant flash pool too small")
+        for key in ("distant_shell_interval_s", "distant_tracer_interval_s", "ambient_burst_gap_s", "ambient_shot_gap_s"):
+            span = ambient.get(key, [])
+            expect(
+                isinstance(span, list) and len(span) == 2 and 0.0 < span[0] <= span[1],
+                f"ambient_battle {key} must be an increasing positive range",
+            )
 
     frame = data.get("frame_budget_ms", {})
     gpu_parts = (
