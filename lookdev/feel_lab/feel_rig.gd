@@ -21,6 +21,23 @@ const CASING_POOL_SIZE := 6
 const CASING_LIFETIME_S := 0.9
 const FLASH_LIFETIME_S := 0.055
 const SMOKE_LIFETIME_S := 0.42
+const SMOKE_PUFF_COUNT := 3
+const HANDLE_PALM_FWD_M := 0.046
+const HANDLE_PALM_IN_M := 0.012
+const MAG_GRAB_LOCAL := Vector3(0.020, -0.030, 0.004)
+const MAG_PALM_FWD_M := 0.042
+const MAG_PALM_IN_M := 0.014
+const CLIP_GRAB_TOP_M := 0.018
+const CLIP_PALM_FWD_M := 0.040
+const CLIP_PALM_IN_M := 0.012
+const RIGHT_REACH_OFFSET_VM := Vector3(-0.018, -0.018, -0.105)
+const RIGHT_FINGER_BONES: Array[String] = [
+	"thumb_01_r", "thumb_02_r", "thumb_03_r",
+	"index_01_r", "index_02_r", "index_03_r",
+	"middle_01_r", "middle_02_r", "middle_03_r",
+	"ring_01_r", "ring_02_r", "ring_03_r",
+	"pinky_01_r", "pinky_02_r", "pinky_03_r",
+]
 
 const KICK_PITCH_IMPULSE := 128.0
 const KICK_YAW_IMPULSE := 52.0
@@ -70,14 +87,36 @@ var _grip_local: Vector3 = Vector3.ZERO
 var clip_root: Node3D
 var clip_round_nodes: Array[Node3D] = []
 var clip_strip_mesh: MeshInstance3D
+var fresh_mag_root: Node3D
+var fresh_mag_mesh: MeshInstance3D
+var _mag_rest_local: Transform3D = Transform3D.IDENTITY
+var _bolt_rest_local: Transform3D = Transform3D.IDENTITY
+var _bolt_handle_offset_local: Vector3 = Vector3.ZERO
 
 var flash_root: Node3D
 var flash_core: MeshInstance3D
 var flash_light: OmniLight3D
 var smoke_root: Node3D
-var smoke_mesh: MeshInstance3D
+var smoke_puffs: Array[MeshInstance3D] = []
+var smoke_mats: Array[StandardMaterial3D] = []
 var smoke_mat: StandardMaterial3D
+var smoke_mesh: MeshInstance3D
 var flash_mat: StandardMaterial3D
+
+var _right_pose_quats: Dictionary = {}
+var _blended_right_pose_cache: Dictionary = {}
+var _manip: Dictionary = {
+	"active": false, "mode": "grip", "phase": "", "contact_kind": "grip",
+	"finger_closed": 0.0, "weights": {"grip": 1.0, "relaxed": 0.0, "bolt": 0.0},
+	"contact_point": Vector3.ZERO, "frame": {},
+}
+var _right_contact_point_w: Vector3 = Vector3.ZERO
+var _right_palm_w: Vector3 = Vector3.ZERO
+var _right_wrist_w: Vector3 = Vector3.ZERO
+var _left_palm_w: Vector3 = Vector3.ZERO
+var _last_manip_diag: Dictionary = {}
+var _grip_contact_local: Vector3 = Vector3.ZERO
+var _fore_contact_local: Vector3 = Vector3.ZERO
 
 var casing_pool: Array[MeshInstance3D] = []
 var casing_state: Array[Dictionary] = []
@@ -154,21 +193,26 @@ func setup(p_viewmodel_root: Node3D, p_weapon_id: String, p_faction: String, p_g
 	if bolt_node != null:
 		rest["Bolt"] = bolt_node.transform
 		_part_rest_bolt = bolt_node.transform
+		_bolt_rest_local = _local_xf(bolt_node, weapon_root)
+		_bolt_handle_offset_local = _bolt_rest_local.affine_inverse() * socket_pos("bolt_handle")
 	if trigger_node != null:
 		rest["Trigger"] = trigger_node.transform
 		_part_rest_trigger = trigger_node.transform
 	if magazine_node != null:
 		rest["Magazine"] = magazine_node.transform
 		_part_rest_magazine = magazine_node.transform
+		_mag_rest_local = _local_xf(magazine_node, weapon_root)
 	if rear_sight_node != null:
 		rest["RearSight"] = rear_sight_node.transform
 	_build_poses()
 	hand_local = _hand_grip_offsets(true)
 	_build_clip_prop()
+	_build_fresh_mag_prop()
 	_build_fx()
 	_build_casings()
 	if not _setup_arms():
 		return false
+	_build_right_pose_tables()
 	set_timeline(TimelineScript.new(weapon_id))
 	return true
 
@@ -249,6 +293,9 @@ func _hand_grip_offsets(fp_support: bool) -> Dictionary:
 
 
 func _build_poses() -> void:
+	var wd: Dictionary = _weapon_data()
+	_grip_contact_local = wd["grip_contact"] as Vector3
+	_fore_contact_local = Vector3(-0.004, -0.038, -0.235)
 	_grip_local = socket_pos("right_hand_grip")
 	var hip_basis: Basis = Basis.from_euler(Vector3(deg_to_rad(2.0), deg_to_rad(8.5), deg_to_rad(-8.5)))
 	var hip_origin: Vector3 = Vector3(0.152, -0.132, -0.242) - hip_basis * _grip_local
@@ -261,11 +308,11 @@ func _build_poses() -> void:
 	sprint_xf = Transform3D(sprint_basis, sprint_anchor - sprint_basis * _grip_local)
 	if weapon_id == "gewehr_98":
 		var g98_reload_basis: Basis = Basis.from_euler(Vector3(deg_to_rad(15.0), deg_to_rad(10.0), deg_to_rad(32.0)))
-		var g98_reload_anchor: Vector3 = Vector3(0.15, -0.155, -0.255)
+		var g98_reload_anchor: Vector3 = Vector3(0.155, -0.150, -0.215)
 		reload_xf = Transform3D(g98_reload_basis, g98_reload_anchor - g98_reload_basis * _grip_local)
 	else:
 		var reload_basis: Basis = Basis.from_euler(Vector3(deg_to_rad(-6.0), deg_to_rad(16.0), deg_to_rad(-58.0)))
-		var reload_anchor: Vector3 = Vector3(0.12, -0.085, -0.235)
+		var reload_anchor: Vector3 = Vector3(0.185, -0.085, -0.195)
 		reload_xf = Transform3D(reload_basis, reload_anchor - reload_basis * _grip_local)
 
 
@@ -337,6 +384,86 @@ func _build_clip_prop() -> void:
 		clip_round_nodes.append(mi)
 
 
+func _build_fresh_mag_prop() -> void:
+	if weapon_id != "smle_no1_mk3" or magazine_node == null or not (magazine_node is MeshInstance3D):
+		return
+	fresh_mag_root = Node3D.new()
+	fresh_mag_root.name = "FreshMagazineProp"
+	fresh_mag_root.visible = false
+	weapon_root.add_child(fresh_mag_root)
+	fresh_mag_mesh = MeshInstance3D.new()
+	fresh_mag_mesh.name = "FreshMagazineMesh"
+	fresh_mag_mesh.mesh = (magazine_node as MeshInstance3D).mesh
+	if magazine_node is GeometryInstance3D:
+		fresh_mag_mesh.material_override = (magazine_node as GeometryInstance3D).material_override
+	var src_xf: Transform3D = (magazine_node as Node3D).transform
+	fresh_mag_mesh.transform = src_xf
+	fresh_mag_root.add_child(fresh_mag_mesh)
+
+
+func _build_right_pose_tables() -> void:
+	_right_pose_quats.clear()
+	_blended_right_pose_cache.clear()
+	var poses: Dictionary = grip_doc.get("poses", {}) as Dictionary
+	var names: Array = ["rifle_right_grip", "relaxed"]
+	var table: Dictionary = {}
+	for pname in names:
+		var pose_dict: Dictionary = poses.get(str(pname), {}) as Dictionary
+		var bones: Dictionary = pose_dict.get("bones", {}) as Dictionary
+		var quats: Dictionary = {}
+		for bname in RIGHT_FINGER_BONES:
+			var q: Quaternion = poser._grip_delta_quat(bones.get(bname, null)) if bones.has(bname) else Quaternion.IDENTITY
+			quats[bname] = q
+		table[str(pname)] = quats
+	# Lab-authored closed grasp pose for the bolt knob / magazine / stripper clip:
+	# derived as a tighter curl than the trigger grip, blended with grip_poses.json
+	# poses by _right_pose_for(). Thumb wraps over/around the part.
+	var bolt_eulers: Dictionary = {
+		"index_01_r": [38.0, 0.0, 8.0], "index_02_r": [58.0, 0.0, 0.0], "index_03_r": [44.0, 0.0, 0.0],
+		"middle_01_r": [42.0, 0.0, 2.0], "middle_02_r": [62.0, 0.0, 0.0], "middle_03_r": [46.0, 0.0, 0.0],
+		"ring_01_r": [46.0, 0.0, 0.0], "ring_02_r": [66.0, 0.0, 0.0], "ring_03_r": [48.0, 0.0, 0.0],
+		"pinky_01_r": [50.0, 0.0, -2.0], "pinky_02_r": [68.0, 0.0, 0.0], "pinky_03_r": [48.0, 0.0, 0.0],
+		"thumb_01_r": [24.0, -12.0, -4.0], "thumb_02_r": [22.0, 18.0, -8.0], "thumb_03_r": [30.0, -16.0, 8.0],
+	}
+	var bolt_quats: Dictionary = {}
+	for bname in RIGHT_FINGER_BONES:
+		var e: Array = bolt_eulers.get(bname, [0.0, 0.0, 0.0]) as Array
+		bolt_quats[bname] = poser._euler_xyz_quat(float(e[0]), float(e[1]), float(e[2]))
+	table["bolt"] = bolt_quats
+	_right_pose_quats = table
+
+
+func _right_pose_for(weights: Dictionary) -> Dictionary:
+	var wg: float = clampf(float(weights.get("grip", 1.0)), 0.0, 1.0)
+	var wr: float = clampf(float(weights.get("relaxed", 0.0)), 0.0, 1.0)
+	var wb: float = clampf(float(weights.get("bolt", 0.0)), 0.0, 1.0)
+	var total: float = maxf(0.0001, wg + wr + wb)
+	wg /= total
+	wr /= total
+	wb /= total
+	var key: String = "%d_%d_%d" % [roundi(wg * 24.0), roundi(wr * 24.0), roundi(wb * 24.0)]
+	if _blended_right_pose_cache.has(key):
+		return _blended_right_pose_cache[key] as Dictionary
+	var pg: Dictionary = _right_pose_quats.get("rifle_right_grip", {}) as Dictionary
+	var pr: Dictionary = _right_pose_quats.get("relaxed", {}) as Dictionary
+	var pb: Dictionary = _right_pose_quats.get("bolt", {}) as Dictionary
+	var pose_dict: Dictionary = {"bones": {}}
+	var bones: Dictionary = pose_dict["bones"] as Dictionary
+	for bname in RIGHT_FINGER_BONES:
+		# Weighted iterative quaternion blend: grip -> relaxed -> bolt.
+		var q_acc: Quaternion = Quaternion.IDENTITY
+		var q_g: Quaternion = pg.get(bname, Quaternion.IDENTITY) as Quaternion
+		var q_r: Quaternion = pr.get(bname, Quaternion.IDENTITY) as Quaternion
+		var q_b: Quaternion = pb.get(bname, Quaternion.IDENTITY) as Quaternion
+		var q_from_r: Quaternion = q_r.slerp(q_b, wb / maxf(0.0001, wr + wb))
+		q_acc = q_g.slerp(q_from_r, wr + wb)
+		var arr: Array = [q_acc.x, q_acc.y, q_acc.z, q_acc.w]
+		bones[bname] = {"quat_xyzw": arr}
+	if _blended_right_pose_cache.size() < 512:
+		_blended_right_pose_cache[key] = pose_dict
+	return pose_dict
+
+
 func _build_fx() -> void:
 	flash_root = Node3D.new()
 	flash_root.name = "MuzzleFlash"
@@ -386,12 +513,17 @@ func _build_fx() -> void:
 	smoke_geo.height = 0.15
 	smoke_geo.radial_segments = 8
 	smoke_geo.rings = 4
-	smoke_mesh = MeshInstance3D.new()
-	smoke_mesh.name = "SmokeMesh"
-	smoke_mesh.mesh = smoke_geo
-	smoke_mesh.material_override = smoke_mat
-	smoke_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	smoke_root.add_child(smoke_mesh)
+	for i in range(SMOKE_PUFF_COUNT):
+		var puff_mat: StandardMaterial3D = smoke_mat.duplicate() as StandardMaterial3D
+		var puff: MeshInstance3D = MeshInstance3D.new()
+		puff.name = "SmokePuff_%d" % i
+		puff.mesh = smoke_geo
+		puff.material_override = puff_mat
+		puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		smoke_root.add_child(puff)
+		smoke_puffs.append(puff)
+		smoke_mats.append(puff_mat)
+	smoke_mesh = smoke_puffs[0]
 	smoke_root.visible = false
 
 
@@ -458,6 +590,9 @@ func reset_visual_state() -> void:
 		clip_root.visible = false
 		clip_root.position = G98_CLIP_LOCAL
 		clip_root.rotation_degrees = Vector3.ZERO
+	if fresh_mag_root != null:
+		fresh_mag_root.visible = false
+		fresh_mag_root.transform = _mag_rest_local
 	for state in casing_state:
 		(state as Dictionary)["active"] = false
 	for mi in casing_pool:
@@ -468,6 +603,14 @@ func reset_visual_state() -> void:
 		trigger_node.transform = _part_rest_trigger
 	if magazine_node != null:
 		magazine_node.transform = _part_rest_magazine
+		magazine_node.visible = true
+	_manip = {
+		"active": false, "mode": "grip", "phase": "", "contact_kind": "grip",
+		"finger_closed": 0.0, "weights": {"grip": 1.0, "relaxed": 0.0, "bolt": 0.0},
+		"contact_point": (hand_local.get("wrist_r", Vector3.ZERO) as Vector3),
+		"frame": {},
+	}
+	_last_manip_diag = {}
 	if weapon_root != null:
 		weapon_root.transform = hip_xf
 	if arms_root != null:
@@ -536,7 +679,39 @@ func _apply_part_animation(snapshot: Dictionary) -> void:
 		trigger_node.transform = Transform3D(trig_basis, _part_rest_trigger.origin)
 	if magazine_node != null and weapon_id == "smle_no1_mk3":
 		var mag_drop: float = float(snapshot.get("mag_drop_m", 0.0))
+		var mag_drop_local: Vector3 = _mag_rest_local.origin + Vector3(0.0, -mag_drop, 0.0)
 		magazine_node.transform = Transform3D(_part_rest_magazine.basis, _part_rest_magazine.origin + Vector3(0.0, -mag_drop, 0.0))
+		var rphase: String = str(snapshot.get("reload_phase", ""))
+		var rprog: float = clampf(float(snapshot.get("reload_phase_progress", 0.0)), 0.0, 1.0)
+		# During fetch/insert the original (dropped) magazine is replaced by the
+		# fresh magazine prop that rides the right hand into the well.
+		var old_visible: bool = true
+		if str(snapshot.get("state", "")) == "reload":
+			if rphase == "mag_fetch" or rphase == "mag_insert":
+				old_visible = false
+			elif rphase == "mag_seat" and rprog < 0.35:
+				old_visible = false
+		magazine_node.visible = old_visible
+		if fresh_mag_root != null:
+			var fresh_visible: bool = false
+			var fresh_xf: Transform3D = _mag_rest_local
+			if str(snapshot.get("state", "")) == "reload":
+				if rphase == "mag_fetch" and rprog >= 0.34:
+					fresh_visible = true
+					var q: float = _smooth01((rprog - 0.34) / 0.66)
+					var p0: Vector3 = _mag_rest_local.origin + Vector3(0.105, -0.240, 0.045)
+					var p1: Vector3 = _mag_rest_local.origin + Vector3(0.0, -0.155, 0.0)
+					fresh_xf.origin = p0.lerp(p1, q)
+					fresh_xf.basis = _mag_rest_local.basis * Basis(Vector3(1.0, 0.0, 0.0), deg_to_rad(-22.0 * (1.0 - q)))
+				elif rphase == "mag_insert":
+					fresh_visible = true
+					var q2: float = _smooth01(rprog)
+					fresh_xf.origin = (_mag_rest_local.origin + Vector3(0.0, -0.155, 0.0)).lerp(_mag_rest_local.origin, q2)
+				elif rphase == "mag_seat" and rprog < 0.35:
+					fresh_visible = true
+					fresh_xf = _mag_rest_local
+			fresh_mag_root.visible = fresh_visible
+			fresh_mag_root.transform = fresh_xf
 	if clip_root != null:
 		var clip_visible: bool = bool(snapshot.get("clip_visible", false))
 		clip_root.visible = clip_visible
@@ -579,13 +754,283 @@ func _apply_part_animation(snapshot: Dictionary) -> void:
 				pushed = 0
 
 
-func _update_arms_ik(weapon_xf: Transform3D) -> void:
+func _dynamic_bolt_handle_local() -> Vector3:
+	if bolt_node == null:
+		return socket_pos("bolt_handle")
+	return _local_xf(bolt_node, weapon_root) * _bolt_handle_offset_local
+
+
+func _dynamic_mag_contact_local() -> Vector3:
+	if magazine_node == null:
+		return socket_pos("magazine_well") + MAG_GRAB_LOCAL
+	return _local_xf(magazine_node, weapon_root) * MAG_GRAB_LOCAL
+
+
+func _dynamic_clip_contact_local() -> Vector3:
+	if clip_root == null:
+		return G98_CLIP_LOCAL + Vector3(0.0, CLIP_GRAB_TOP_M, 0.0)
+	return clip_root.transform * Vector3(0.0, CLIP_GRAB_TOP_M, 0.0)
+
+
+func _basis_from_fp(fr: Vector3, nr: Vector3) -> Basis:
+	var y_axis: Vector3 = fr.normalized()
+	if y_axis.length_squared() < 0.5:
+		y_axis = Vector3(0.0, 0.0, -1.0)
+	var z_axis: Vector3 = nr - y_axis * nr.dot(y_axis)
+	if z_axis.length_squared() < 0.000001:
+		z_axis = y_axis.cross(Vector3.RIGHT)
+	z_axis = z_axis.normalized()
+	var x_axis: Vector3 = y_axis.cross(z_axis).normalized()
+	return Basis(x_axis, y_axis, z_axis)
+
+
+func _frame_from_contact(contact: Vector3, fr: Vector3, nr: Vector3, palm_y: float, palm_z: float) -> Dictionary:
+	var b: Basis = _basis_from_fp(fr, nr)
+	return {"wrist": contact - b.y * palm_y - b.z * palm_z, "basis": b}
+
+
+func _frame_grip() -> Dictionary:
+	var b: Basis = _basis_from_fp(hand_local["finger_r"] as Vector3, hand_local["palm_r"] as Vector3)
+	return {"wrist": hand_local["wrist_r"] as Vector3, "basis": b}
+
+
+func _frame_handle() -> Dictionary:
+	var fr: Vector3 = hand_local["finger_r"] as Vector3
+	var nr: Vector3 = hand_local["palm_r"] as Vector3
+	return _frame_from_contact(_dynamic_bolt_handle_local(), fr, nr, HANDLE_PALM_FWD_M, HANDLE_PALM_IN_M)
+
+
+func _frame_mag_at(contact: Vector3) -> Dictionary:
+	var fr: Vector3 = Vector3(-0.25, 0.10, -0.96).normalized()
+	var nr: Vector3 = Vector3(0.10, 0.96, 0.15).normalized()
+	return _frame_from_contact(contact, fr, nr, MAG_PALM_FWD_M, MAG_PALM_IN_M)
+
+
+func _frame_clip_at(contact: Vector3) -> Dictionary:
+	var fr: Vector3 = Vector3(-0.20, -0.35, -0.92).normalized()
+	var nr: Vector3 = Vector3(-0.86, 0.35, 0.36).normalized()
+	return _frame_from_contact(contact, fr, nr, CLIP_PALM_FWD_M, CLIP_PALM_IN_M)
+
+
+func _blend_frame(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
+	var k: float = clampf(t, 0.0, 1.0)
+	var wa: Vector3 = a["wrist"] as Vector3
+	var wb: Vector3 = b["wrist"] as Vector3
+	var ba: Basis = a["basis"] as Basis
+	var bb: Basis = b["basis"] as Basis
+	var q: Quaternion = ba.get_rotation_quaternion().slerp(bb.get_rotation_quaternion(), k)
+	return {"wrist": wa.lerp(wb, k), "basis": Basis(q)}
+
+
+func _w_grip() -> Dictionary:
+	return {"grip": 1.0, "relaxed": 0.0, "bolt": 0.0}
+
+
+func _w_open() -> Dictionary:
+	return {"grip": 0.0, "relaxed": 1.0, "bolt": 0.0}
+
+
+func _w_closed() -> Dictionary:
+	return {"grip": 0.0, "relaxed": 0.0, "bolt": 1.0}
+
+
+func _w_blend(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
+	var k: float = clampf(t, 0.0, 1.0)
+	return {
+		"grip": lerpf(float(a.get("grip", 0.0)), float(b.get("grip", 0.0)), k),
+		"relaxed": lerpf(float(a.get("relaxed", 0.0)), float(b.get("relaxed", 0.0)), k),
+		"bolt": lerpf(float(a.get("bolt", 0.0)), float(b.get("bolt", 0.0)), k),
+	}
+
+
+func _travel_weights(p: float) -> Dictionary:
+	# Release the trigger-grip fingers, then wrap closed around the part.
+	var x: float = clampf(p, 0.0, 1.0)
+	if x < 0.35:
+		return _w_blend(_w_grip(), _w_open(), _smooth01(x / 0.35))
+	if x < 0.72:
+		return _w_blend(_w_open(), _w_closed(), _smooth01((x - 0.35) / 0.37))
+	return _w_closed()
+
+
+func _return_weights(p: float) -> Dictionary:
+	var x: float = clampf(p, 0.0, 1.0)
+	if x < 0.35:
+		return _w_blend(_w_closed(), _w_open(), _smooth01(x / 0.35))
+	if x < 0.80:
+		return _w_blend(_w_open(), _w_grip(), _smooth01((x - 0.35) / 0.45))
+	return _w_grip()
+
+
+func _manip_result(mode: String, phase: String, frame: Dictionary, weights: Dictionary, contact_kind: String, contact_point: Vector3, active: bool = true) -> Dictionary:
+	return {
+		"active": active,
+		"mode": mode,
+		"phase": phase,
+		"frame": frame,
+		"weights": weights,
+		"contact_kind": contact_kind,
+		"contact_point": contact_point,
+		"finger_closed": clampf(float(weights.get("bolt", 0.0)), 0.0, 1.0),
+	}
+
+
+func _bolt_cycle_manip(phase: String, prog: float, grip: Dictionary, handle: Dictionary) -> Dictionary:
+	var handle_pt: Vector3 = _dynamic_bolt_handle_local()
+	if phase == "unlock":
+		if prog < 0.45:
+			var t: float = _smooth01(prog / 0.45)
+			return _manip_result("bolt", "unlock", _blend_frame(grip, handle, t), _travel_weights(prog / 0.45), "bolt" if t > 0.55 else "grip", handle_pt)
+		return _manip_result("bolt", "unlock", handle, _w_closed(), "bolt", handle_pt)
+	if phase == "pull_back":
+		return _manip_result("bolt", "pull_back", handle, _w_closed(), "bolt", handle_pt)
+	if phase == "push_forward":
+		return _manip_result("bolt", "push_forward", handle, _w_closed(), "bolt", handle_pt)
+	# lock
+	if prog < 0.62:
+		return _manip_result("bolt", "lock", handle, _w_closed(), "bolt", handle_pt)
+	var r: float = _smooth01((prog - 0.62) / 0.38)
+	return _manip_result("bolt", "lock", _blend_frame(handle, grip, r), _return_weights(r), "bolt" if r < 0.45 else "grip", handle_pt)
+
+
+func _reload_manip(snapshot: Dictionary, phase: String, prog: float, grip: Dictionary) -> Dictionary:
+	var handle: Dictionary = _frame_handle()
+	var handle_pt: Vector3 = _dynamic_bolt_handle_local()
+	if weapon_id == "smle_no1_mk3":
+		var mag_contact: Vector3 = _dynamic_mag_contact_local()
+		var magframe: Dictionary = _frame_mag_at(mag_contact)
+		match phase:
+			"bolt_open":
+				if prog < 0.35:
+					var t: float = _smooth01(prog / 0.35)
+					return _manip_result("bolt", phase, _blend_frame(grip, handle, t), _travel_weights(prog / 0.35), "bolt" if t > 0.55 else "grip", handle_pt)
+				return _manip_result("bolt", phase, handle, _w_closed(), "bolt", handle_pt)
+			"mag_release":
+				var t2: float = _smooth01(prog)
+				var w: Dictionary
+				if prog < 0.35:
+					w = _w_blend(_w_closed(), _w_open(), _smooth01(prog / 0.35))
+				else:
+					w = _w_blend(_w_open(), _w_closed(), _smooth01((prog - 0.35) / 0.45))
+				return _manip_result("mag", phase, _blend_frame(handle, magframe, t2), w, "mag" if t2 > 0.55 else "bolt", mag_contact)
+			"mag_drop":
+				var w2: Dictionary = _w_closed()
+				if prog >= 0.78:
+					w2 = _w_blend(_w_closed(), _w_open(), _smooth01((prog - 0.78) / 0.22))
+				return _manip_result("mag", phase, magframe, w2, "mag" if prog < 0.78 else "release", mag_contact)
+			"mag_fetch":
+				var pouch: Vector3 = _mag_rest_local.origin + Vector3(0.105, -0.240, 0.045)
+				var pouch_frame: Dictionary = _frame_mag_at(pouch)
+				if prog < 0.45:
+					var t3: float = _smooth01(prog / 0.45)
+					var w3: Dictionary = _w_blend(_w_closed(), _w_open(), _smooth01(prog / 0.25))
+					return _manip_result("mag", phase, _blend_frame(magframe, pouch_frame, t3), w3, "release", mag_contact)
+				var fresh_contact: Vector3 = mag_contact
+				if fresh_mag_root != null and fresh_mag_root.visible:
+					fresh_contact = fresh_mag_root.transform * MAG_GRAB_LOCAL
+				var fresh_frame: Dictionary = _frame_mag_at(fresh_contact)
+				var w4: Dictionary = _w_blend(_w_open(), _w_closed(), _smooth01((prog - 0.45) / 0.30))
+				return _manip_result("mag", phase, fresh_frame, w4, "mag" if prog > 0.55 else "release", fresh_contact)
+			"mag_insert":
+				var fresh_contact2: Vector3 = mag_contact
+				if fresh_mag_root != null:
+					fresh_contact2 = fresh_mag_root.transform * MAG_GRAB_LOCAL
+				return _manip_result("mag", phase, _frame_mag_at(fresh_contact2), _w_closed(), "mag", fresh_contact2)
+			"mag_seat":
+				if prog < 0.35:
+					return _manip_result("mag", phase, _frame_mag_at(mag_contact), _w_closed(), "mag", mag_contact)
+				var t4: float = _smooth01((prog - 0.35) / 0.65)
+				var w5: Dictionary
+				if t4 < 0.35:
+					w5 = _w_blend(_w_closed(), _w_open(), _smooth01(t4 / 0.35))
+				else:
+					w5 = _w_blend(_w_open(), _w_closed(), _smooth01((t4 - 0.35) / 0.45))
+				return _manip_result("bolt", phase, _blend_frame(_frame_mag_at(mag_contact), handle, t4), w5, "bolt" if t4 > 0.55 else "mag", handle_pt)
+			"bolt_close":
+				return _manip_result("bolt", phase, handle, _w_closed(), "bolt", handle_pt)
+			"ready":
+				if prog < 0.60:
+					var r: float = _smooth01(prog / 0.60)
+					return _manip_result("bolt", phase, _blend_frame(handle, grip, r), _return_weights(r), "bolt" if r < 0.45 else "grip", handle_pt)
+				return _manip_result("bolt", phase, grip, _w_grip(), "grip", handle_pt, false)
+		return _manip_result("bolt", phase, handle, _w_closed(), "bolt", handle_pt)
+	# Gewehr 98 stripper-clip reload
+	var clip_contact: Vector3 = _dynamic_clip_contact_local()
+	var clipframe: Dictionary = _frame_clip_at(clip_contact)
+	match phase:
+		"bolt_open":
+			if prog < 0.35:
+				var t0: float = _smooth01(prog / 0.35)
+				return _manip_result("bolt", phase, _blend_frame(grip, handle, t0), _travel_weights(prog / 0.35), "bolt" if t0 > 0.55 else "grip", handle_pt)
+			return _manip_result("bolt", phase, handle, _w_closed(), "bolt", handle_pt)
+		"clip_guide":
+			if prog < 0.35:
+				var t1: float = _smooth01(prog / 0.35)
+				var w1: Dictionary
+				if prog < 0.18:
+					w1 = _w_blend(_w_closed(), _w_open(), _smooth01(prog / 0.18))
+				else:
+					w1 = _w_blend(_w_open(), _w_closed(), _smooth01((prog - 0.18) / 0.17))
+				return _manip_result("clip", phase, _blend_frame(handle, clipframe, t1), w1, "clip" if t1 > 0.55 else "bolt", clip_contact)
+			return _manip_result("clip", phase, clipframe, _w_closed(), "clip", clip_contact)
+		"clip_insert":
+			return _manip_result("clip", phase, clipframe, _w_closed(), "clip", clip_contact)
+		"round_push":
+			var cyc: float = prog * 5.0
+			var frac: float = cyc - floor(cyc)
+			var push_off: float = -0.009 * _smooth01(clampf(frac / 0.72, 0.0, 1.0))
+			var push_contact: Vector3 = clip_contact + Vector3(0.0, push_off, 0.0)
+			return _manip_result("clip", phase, _frame_clip_at(push_contact), _w_closed(), "clip", push_contact)
+		"clip_eject":
+			if prog < 0.35:
+				return _manip_result("clip", phase, clipframe, _w_closed(), "clip", clip_contact)
+			var t2: float = _smooth01((prog - 0.35) / 0.65)
+			var w2: Dictionary
+			if prog < 0.55:
+				w2 = _w_blend(_w_closed(), _w_open(), _smooth01((prog - 0.35) / 0.20))
+			else:
+				w2 = _w_blend(_w_open(), _w_closed(), _smooth01((prog - 0.55) / 0.30))
+			return _manip_result("bolt", phase, _blend_frame(clipframe, handle, t2), w2, "bolt" if t2 > 0.45 else "clip", handle_pt)
+		"bolt_close":
+			return _manip_result("bolt", phase, handle, _w_closed(), "bolt", handle_pt)
+		"ready":
+			if prog < 0.60:
+				var r2: float = _smooth01(prog / 0.60)
+				return _manip_result("bolt", phase, _blend_frame(handle, grip, r2), _return_weights(r2), "bolt" if r2 < 0.45 else "grip", handle_pt)
+			return _manip_result("bolt", phase, grip, _w_grip(), "grip", handle_pt, false)
+	return _manip_result("bolt", phase, handle, _w_closed(), "bolt", handle_pt)
+
+
+func _compute_right_manip(snapshot: Dictionary) -> Dictionary:
+	var grip: Dictionary = _frame_grip()
+	var state: String = str(snapshot.get("state", "hip"))
+	if state == "bolt_cycle":
+		var bphase: String = str(snapshot.get("bolt_phase", ""))
+		var bprog: float = clampf(float(snapshot.get("bolt_phase_progress", 0.0)), 0.0, 1.0)
+		var handle_pt: Vector3 = _dynamic_bolt_handle_local()
+		var res: Dictionary = _bolt_cycle_manip(bphase, bprog, grip, _frame_handle())
+		res["contact_point_ref"] = handle_pt
+		return res
+	if state == "reload":
+		var rphase: String = str(snapshot.get("reload_phase", ""))
+		var rprog: float = clampf(float(snapshot.get("reload_phase_progress", 0.0)), 0.0, 1.0)
+		if rphase != "":
+			return _reload_manip(snapshot, rphase, rprog, grip)
+	return _manip_result("grip", "", grip, _w_grip(), "grip", _grip_contact_local, false)
+
+
+func _update_arms_ik(weapon_xf: Transform3D, snapshot: Dictionary) -> void:
 	if poser == null:
 		return
-	var wr_vm: Vector3 = weapon_xf * (hand_local["wrist_r"] as Vector3)
+	var manip: Dictionary = _compute_right_manip(snapshot)
+	_manip = manip
+	var rframe: Dictionary = manip["frame"] as Dictionary
+	var rwrist_local: Vector3 = rframe["wrist"] as Vector3
+	var rbasis: Basis = rframe["basis"] as Basis
+	var wr_vm: Vector3 = weapon_xf * rwrist_local
 	var wl_vm: Vector3 = weapon_xf * (hand_local["wrist_l"] as Vector3)
-	var fr_vm: Vector3 = (weapon_xf.basis * (hand_local["finger_r"] as Vector3)).normalized()
-	var nr_vm: Vector3 = (weapon_xf.basis * (hand_local["palm_r"] as Vector3)).normalized()
+	var fr_vm: Vector3 = (weapon_xf.basis * rbasis.y).normalized()
+	var nr_vm: Vector3 = (weapon_xf.basis * rbasis.z).normalized()
 	var fl_vm: Vector3 = (weapon_xf.basis * (hand_local["finger_l"] as Vector3)).normalized()
 	var nl_vm: Vector3 = (weapon_xf.basis * (hand_local["palm_l"] as Vector3)).normalized()
 	var inv_model: Transform3D = _current_arms_xf.affine_inverse()
@@ -596,20 +1041,49 @@ func _update_arms_ik(weapon_xf: Transform3D) -> void:
 	var nr_m: Vector3 = (inv_basis * nr_vm).normalized()
 	var fl_m: Vector3 = (inv_basis * fl_vm).normalized()
 	var nl_m: Vector3 = (inv_basis * nl_vm).normalized()
+	var grip_wrist: Vector3 = hand_local["wrist_r"] as Vector3
+	var reach: float = clampf((rwrist_local.distance_to(grip_wrist) - 0.035) / 0.11, 0.0, 1.0)
 	poser.reset()
+	if reach > 0.0001:
+		poser.add_world_offset("upperarm_r", inv_basis * (RIGHT_REACH_OFFSET_VM * _smooth01(reach)))
 	poser.solve_fk()
 	poser.ik_arm_oriented("r", wr_m, fr_m, nr_m, Vector3(-0.7, -0.6, -0.4))
 	poser.ik_arm_oriented("l", wl_m, fl_m, nl_m, Vector3(0.6, -0.7, -0.3))
 	poser.solve_fk()
 	if not grip_doc.is_empty():
-		poser.apply_grip_pose(grip_doc, "r", "rifle_right_grip")
 		poser.apply_grip_pose(grip_doc, "l", "rifle_left_support")
+		var rpose: Dictionary = _right_pose_for(manip["weights"] as Dictionary)
+		poser.apply_grip_pose(rpose, "r", "")
 		poser.solve_fk()
 	poser.apply()
 	if poser.has_method("bone_pos"):
 		_ik_err_r = (poser.bone_pos("hand_r") as Vector3).distance_to(wr_m)
 		_ik_err_l = (poser.bone_pos("hand_l") as Vector3).distance_to(wl_m)
 		_ik_err_peak = maxf(_ik_err_peak, maxf(_ik_err_r, _ik_err_l))
+		var m2w_pos: Transform3D = weapon_xf.affine_inverse() * _current_arms_xf
+		var m2w_basis: Basis = weapon_xf.basis.inverse() * _current_arms_xf.basis
+		var wr_m_pos: Vector3 = poser.bone_pos("hand_r") as Vector3
+		var wl_m_pos: Vector3 = poser.bone_pos("hand_l") as Vector3
+		var qr: Quaternion = poser.bone_rot("hand_r") as Quaternion
+		var ql: Quaternion = poser.bone_rot("hand_l") as Quaternion
+		var fr_w: Vector3 = (m2w_basis * (qr * Vector3.UP)).normalized()
+		var nr_w: Vector3 = (m2w_basis * (qr * Vector3.BACK)).normalized()
+		var fl_w: Vector3 = (m2w_basis * (ql * Vector3.UP)).normalized()
+		var nl_w: Vector3 = (m2w_basis * (ql * Vector3.BACK)).normalized()
+		_right_wrist_w = m2w_pos * wr_m_pos
+		_right_palm_w = _right_wrist_w + fr_w * 0.050
+		var left_wrist_w: Vector3 = m2w_pos * wl_m_pos
+		_left_palm_w = left_wrist_w + fl_w * 0.050
+		_last_manip_diag = {
+			"right_wrist_local": _right_wrist_w,
+			"right_palm_local": _right_palm_w,
+			"right_finger_local": fr_w,
+			"right_palm_normal_local": nr_w,
+			"left_wrist_local": left_wrist_w,
+			"left_palm_local": _left_palm_w,
+			"left_finger_local": fl_w,
+			"left_palm_normal_local": nl_w,
+		}
 
 
 func _zero_small(value: float, vel: float, val_eps: float, vel_eps: float) -> Vector2:
@@ -670,7 +1144,7 @@ func apply_snapshot(snapshot: Dictionary, delta: float, ctx: Dictionary) -> void
 	if arms_root != null:
 		arms_root.transform = _current_arms_xf
 	_apply_part_animation(snapshot)
-	_update_arms_ik(weapon_xf)
+	_update_arms_ik(weapon_xf, snapshot)
 	_apply_fx_visuals()
 
 
@@ -837,11 +1311,64 @@ func _apply_fx_visuals() -> void:
 		if smoke_on:
 			var age: float = SMOKE_LIFETIME_S - _smoke_t
 			var f: float = clampf(age / SMOKE_LIFETIME_S, 0.0, 1.0)
-			var s2: float = 0.55 + 1.8 * f
-			smoke_mesh.scale = Vector3(s2, s2, s2 * 1.6)
-			smoke_mesh.position = Vector3(0.0, 0.015 * f, -0.10 * f)
-			var alpha: float = 0.30 * (1.0 - f)
-			smoke_mat.albedo_color = Color(0.62, 0.62, 0.60, alpha)
+			for i in range(smoke_puffs.size()):
+				var puff: MeshInstance3D = smoke_puffs[i]
+				var delay: float = float(i) * 0.055
+				var pf: float = clampf((age - delay) / maxf(0.05, SMOKE_LIFETIME_S - delay), 0.0, 1.0)
+				var s2: float = (0.45 + 1.55 * pf) * (1.0 + 0.18 * float(i))
+				puff.scale = Vector3(s2, s2, s2 * 1.55)
+				var spread_x: float = (float(i) - 1.0) * 0.012 * pf
+				var spread_y: float = (0.012 + 0.020 * float(i)) * pf
+				puff.position = Vector3(spread_x, spread_y, -0.08 - 0.14 * pf * (1.0 + 0.25 * float(i)))
+				var alpha: float = (0.26 - 0.045 * float(i)) * (1.0 - pf) * clampf(pf * 8.0 + 0.2, 0.0, 1.0)
+				var mat_i: StandardMaterial3D = smoke_mats[i]
+				mat_i.albedo_color = Color(0.62 - 0.03 * float(i), 0.62, 0.60, alpha)
+
+
+func measure_manipulation() -> Dictionary:
+	var frame: Dictionary = _manip.get("frame", {}) as Dictionary
+	var weights: Dictionary = _manip.get("weights", {}) as Dictionary
+	var contact_kind: String = str(_manip.get("contact_kind", "grip"))
+	var contact_point: Vector3 = _manip.get("contact_point", Vector3.ZERO) as Vector3
+	var right_wrist: Vector3 = _last_manip_diag.get("right_wrist_local", Vector3.ZERO) as Vector3
+	var right_palm: Vector3 = _last_manip_diag.get("right_palm_local", Vector3.ZERO) as Vector3
+	var left_palm: Vector3 = _last_manip_diag.get("left_palm_local", Vector3.ZERO) as Vector3
+	var frame_wrist: Vector3 = frame.get("wrist", Vector3.ZERO) as Vector3
+	var contact_error: float = right_palm.distance_to(contact_point)
+	var handle_local: Vector3 = _dynamic_bolt_handle_local()
+	var mag_local: Vector3 = _dynamic_mag_contact_local()
+	var clip_local: Vector3 = _dynamic_clip_contact_local()
+	var fresh_visible: bool = fresh_mag_root != null and fresh_mag_root.visible
+	return {
+		"active": bool(_manip.get("active", false)),
+		"mode": str(_manip.get("mode", "grip")),
+		"phase": str(_manip.get("phase", "")),
+		"contact_kind": contact_kind,
+		"finger_closed": snappedf(float(_manip.get("finger_closed", 0.0)), 0.0001),
+		"weights": {
+			"grip": snappedf(float(weights.get("grip", 1.0)), 0.0001),
+			"relaxed": snappedf(float(weights.get("relaxed", 0.0)), 0.0001),
+			"bolt": snappedf(float(weights.get("bolt", 0.0)), 0.0001),
+		},
+		"target_wrist_local": frame_wrist,
+		"right_wrist_local": right_wrist,
+		"right_palm_local": right_palm,
+		"left_palm_local": left_palm,
+		"contact_point_local": contact_point,
+		"contact_error_m": snappedf(contact_error, 0.000001),
+		"right_wrist_grip_error_m": snappedf(right_wrist.distance_to(hand_local.get("wrist_r", Vector3.ZERO) as Vector3), 0.000001),
+		"right_palm_grip_error_m": snappedf(right_palm.distance_to(_grip_contact_local), 0.000001),
+		"right_wrist_to_handle_m": snappedf(right_wrist.distance_to(handle_local), 0.00001),
+		"right_palm_to_handle_m": snappedf(right_palm.distance_to(handle_local), 0.00001),
+		"left_palm_fore_error_m": snappedf(left_palm.distance_to(_fore_contact_local), 0.00001),
+		"bolt_handle_local": handle_local,
+		"mag_contact_local": mag_local,
+		"clip_contact_local": clip_local,
+		"clip_visible": clip_root != null and clip_root.visible,
+		"fresh_mag_visible": fresh_visible,
+		"ik_error_r_m": snappedf(_ik_err_r, 0.000001),
+		"ik_error_l_m": snappedf(_ik_err_l, 0.000001),
+	}
 
 
 func measure_part_rest_error() -> Dictionary:
