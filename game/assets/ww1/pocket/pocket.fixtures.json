@@ -1,0 +1,3927 @@
+{
+ "schema": "janus-ww1-pocket-fixtures-v1",
+ "bounds": {
+  "x_min": -128.0,
+  "x_max": 128.0,
+  "z_min": -160.0,
+  "z_max": 160.0
+ },
+ "height_cell_m": 0.5,
+ "mesh_cell_m": 1.28,
+ "mesh_nx": 201,
+ "mesh_nz": 251,
+ "height_min_m": -4.0,
+ "height_max_m": 16.0,
+ "samples": [
+  {
+   "x": -124.0,
+   "z": -156.0,
+   "kind": "lattice",
+   "height": 8.42481,
+   "terrain": 8.4205,
+   "strip": null,
+   "ground": 8.4205,
+   "slope_deg": 3.184
+  },
+  {
+   "x": -105.5,
+   "z": -156.0,
+   "kind": "lattice",
+   "height": 9.17311,
+   "terrain": 9.18324,
+   "strip": null,
+   "ground": 9.18324,
+   "slope_deg": 5.378
+  },
+  {
+   "x": -87.0,
+   "z": -156.0,
+   "kind": "lattice",
+   "height": 8.13581,
+   "terrain": 8.13597,
+   "strip": null,
+   "ground": 8.13597,
+   "slope_deg": 6.502
+  },
+  {
+   "x": -68.5,
+   "z": -156.0,
+   "kind": "lattice",
+   "height": 6.53513,
+   "terrain": 6.54169,
+   "strip": null,
+   "ground": 6.54169,
+   "slope_deg": 3.832
+  },
+  {
+   "x": -50.0,
+   "z": -156.0,
+   "kind": "lattice",
+   "height": 5.87686,
+   "terrain": 5.8731,
+   "strip": null,
+   "ground": 5.8731,
+   "slope_deg": 1.406
+  },
+  {
+   "x": -31.5,
+   "z": -156.0,
+   "kind": "lattice",
+   "height": 5.36751,
+   "terrain": 5.36806,
+   "strip": null,
+   "ground": 5.36806,
+   "slope_deg": 1.956
+  },
+  {
+   "x": -13.0,
+   "z": -156.0,
+   "kind": "lattice",
+   "height": 4.85176,
+   "terrain": 4.8463,
+   "strip": null,
+   "ground": 4.8463,
+   "slope_deg": 1.398
+  },
+  {
+   "x": 5.5,
+   "z": -156.0,
+   "kind": "lattice",
+   "height": 4.63447,
+   "terrain": 4.65155,
+   "strip": null,
+   "ground": 4.65155,
+   "slope_deg": 0.729
+  },
+  {
+   "x": 24.0,
+   "z": -156.0,
+   "kind": "lattice",
+   "height": 4.83711,
+   "terrain": 4.83608,
+   "strip": null,
+   "ground": 4.83608,
+   "slope_deg": 0.973
+  },
+  {
+   "x": 42.5,
+   "z": -156.0,
+   "kind": "lattice",
+   "height": 5.17159,
+   "terrain": 5.17402,
+   "strip": null,
+   "ground": 5.17402,
+   "slope_deg": 1.578
+  },
+  {
+   "x": 61.0,
+   "z": -156.0,
+   "kind": "lattice",
+   "height": 5.39406,
+   "terrain": 5.40089,
+   "strip": null,
+   "ground": 5.40089,
+   "slope_deg": 0.779
+  },
+  {
+   "x": 79.5,
+   "z": -156.0,
+   "kind": "lattice",
+   "height": 5.71756,
+   "terrain": 5.72345,
+   "strip": null,
+   "ground": 5.72345,
+   "slope_deg": 1.642
+  },
+  {
+   "x": 98.0,
+   "z": -156.0,
+   "kind": "lattice",
+   "height": 6.45029,
+   "terrain": 6.45146,
+   "strip": null,
+   "ground": 6.45146,
+   "slope_deg": 3.344
+  },
+  {
+   "x": 116.5,
+   "z": -156.0,
+   "kind": "lattice",
+   "height": 7.46105,
+   "terrain": 7.46674,
+   "strip": null,
+   "ground": 7.46674,
+   "slope_deg": 3.541
+  },
+  {
+   "x": -124.0,
+   "z": -135.5,
+   "kind": "lattice",
+   "height": 8.64179,
+   "terrain": 8.64017,
+   "strip": null,
+   "ground": 8.64017,
+   "slope_deg": 3.563
+  },
+  {
+   "x": -105.5,
+   "z": -135.5,
+   "kind": "lattice",
+   "height": 9.30251,
+   "terrain": 9.30539,
+   "strip": null,
+   "ground": 9.30539,
+   "slope_deg": 2.241
+  },
+  {
+   "x": -87.0,
+   "z": -135.5,
+   "kind": "lattice",
+   "height": 8.3888,
+   "terrain": 8.38559,
+   "strip": null,
+   "ground": 8.38559,
+   "slope_deg": 5.913
+  },
+  {
+   "x": -68.5,
+   "z": -135.5,
+   "kind": "lattice",
+   "height": 6.77684,
+   "terrain": 6.43219,
+   "strip": 6.43034,
+   "ground": 6.43034,
+   "slope_deg": 17.234
+  },
+  {
+   "x": -50.0,
+   "z": -135.5,
+   "kind": "lattice",
+   "height": 5.64858,
+   "terrain": 5.65397,
+   "strip": null,
+   "ground": 5.65397,
+   "slope_deg": 2.422
+  },
+  {
+   "x": -31.5,
+   "z": -135.5,
+   "kind": "lattice",
+   "height": 4.99184,
+   "terrain": 4.9892,
+   "strip": null,
+   "ground": 4.9892,
+   "slope_deg": 2.201
+  },
+  {
+   "x": -13.0,
+   "z": -135.5,
+   "kind": "lattice",
+   "height": 4.57374,
+   "terrain": 4.56965,
+   "strip": null,
+   "ground": 4.56965,
+   "slope_deg": 0.531
+  },
+  {
+   "x": 5.5,
+   "z": -135.5,
+   "kind": "lattice",
+   "height": 4.53712,
+   "terrain": 4.53616,
+   "strip": null,
+   "ground": 4.53616,
+   "slope_deg": 1.273
+  },
+  {
+   "x": 24.0,
+   "z": -135.5,
+   "kind": "lattice",
+   "height": 4.85298,
+   "terrain": 4.85305,
+   "strip": null,
+   "ground": 4.85305,
+   "slope_deg": 1.577
+  },
+  {
+   "x": 42.5,
+   "z": -135.5,
+   "kind": "lattice",
+   "height": 5.33639,
+   "terrain": 5.32625,
+   "strip": null,
+   "ground": 5.32625,
+   "slope_deg": 1.637
+  },
+  {
+   "x": 61.0,
+   "z": -135.5,
+   "kind": "lattice",
+   "height": 5.8323,
+   "terrain": 5.84069,
+   "strip": null,
+   "ground": 5.84069,
+   "slope_deg": 1.367
+  },
+  {
+   "x": 79.5,
+   "z": -135.5,
+   "kind": "lattice",
+   "height": 6.2858,
+   "terrain": 6.288,
+   "strip": null,
+   "ground": 6.288,
+   "slope_deg": 2.541
+  },
+  {
+   "x": 98.0,
+   "z": -135.5,
+   "kind": "lattice",
+   "height": 6.7863,
+   "terrain": 6.79096,
+   "strip": null,
+   "ground": 6.79096,
+   "slope_deg": 2.095
+  },
+  {
+   "x": 116.5,
+   "z": -135.5,
+   "kind": "lattice",
+   "height": 7.27062,
+   "terrain": 7.27598,
+   "strip": null,
+   "ground": 7.27598,
+   "slope_deg": 1.532
+  },
+  {
+   "x": -124.0,
+   "z": -115.0,
+   "kind": "lattice",
+   "height": 8.04242,
+   "terrain": 8.03808,
+   "strip": null,
+   "ground": 8.03808,
+   "slope_deg": 1.69
+  },
+  {
+   "x": -105.5,
+   "z": -115.0,
+   "kind": "lattice",
+   "height": 8.34882,
+   "terrain": 8.35597,
+   "strip": null,
+   "ground": 8.35597,
+   "slope_deg": 1.492
+  },
+  {
+   "x": -87.0,
+   "z": -115.0,
+   "kind": "lattice",
+   "height": 7.85168,
+   "terrain": 7.85639,
+   "strip": null,
+   "ground": 7.85639,
+   "slope_deg": 3.147
+  },
+  {
+   "x": -68.5,
+   "z": -115.0,
+   "kind": "lattice",
+   "height": 6.8455,
+   "terrain": 6.2664,
+   "strip": 6.2679,
+   "ground": 6.2679,
+   "slope_deg": 37.913
+  },
+  {
+   "x": -50.0,
+   "z": -115.0,
+   "kind": "lattice",
+   "height": 5.56039,
+   "terrain": 5.56234,
+   "strip": null,
+   "ground": 5.56234,
+   "slope_deg": 2.826
+  },
+  {
+   "x": -31.5,
+   "z": -115.0,
+   "kind": "lattice",
+   "height": 4.8542,
+   "terrain": 4.85538,
+   "strip": 4.85782,
+   "ground": 4.85782,
+   "slope_deg": 1.425
+  },
+  {
+   "x": -13.0,
+   "z": -115.0,
+   "kind": "lattice",
+   "height": 4.65034,
+   "terrain": 4.63092,
+   "strip": 4.60299,
+   "ground": 4.60299,
+   "slope_deg": 7.687
+  },
+  {
+   "x": 5.5,
+   "z": -115.0,
+   "kind": "lattice",
+   "height": 4.7364,
+   "terrain": 4.75304,
+   "strip": 4.76158,
+   "ground": 4.76158,
+   "slope_deg": 4.314
+  },
+  {
+   "x": 24.0,
+   "z": -115.0,
+   "kind": "lattice",
+   "height": 4.98482,
+   "terrain": 4.98485,
+   "strip": null,
+   "ground": 4.98485,
+   "slope_deg": 1.056
+  },
+  {
+   "x": 42.5,
+   "z": -115.0,
+   "kind": "lattice",
+   "height": 5.45113,
+   "terrain": 5.457,
+   "strip": null,
+   "ground": 5.457,
+   "slope_deg": 2.444
+  },
+  {
+   "x": 61.0,
+   "z": -115.0,
+   "kind": "lattice",
+   "height": 6.19547,
+   "terrain": 6.19663,
+   "strip": null,
+   "ground": 6.19663,
+   "slope_deg": 2.716
+  },
+  {
+   "x": 79.5,
+   "z": -115.0,
+   "kind": "lattice",
+   "height": 6.88182,
+   "terrain": 6.88515,
+   "strip": null,
+   "ground": 6.88515,
+   "slope_deg": 1.563
+  },
+  {
+   "x": 98.0,
+   "z": -115.0,
+   "kind": "lattice",
+   "height": 7.12718,
+   "terrain": 7.12667,
+   "strip": null,
+   "ground": 7.12667,
+   "slope_deg": 0.269
+  },
+  {
+   "x": 116.5,
+   "z": -115.0,
+   "kind": "lattice",
+   "height": 6.95537,
+   "terrain": 6.95946,
+   "strip": null,
+   "ground": 6.95946,
+   "slope_deg": 1.903
+  },
+  {
+   "x": -124.0,
+   "z": -94.5,
+   "kind": "lattice",
+   "height": 7.36431,
+   "terrain": 7.36447,
+   "strip": null,
+   "ground": 7.36447,
+   "slope_deg": 3.012
+  },
+  {
+   "x": -105.5,
+   "z": -94.5,
+   "kind": "lattice",
+   "height": 7.67346,
+   "terrain": 7.667,
+   "strip": null,
+   "ground": 7.667,
+   "slope_deg": 2.574
+  },
+  {
+   "x": -87.0,
+   "z": -94.5,
+   "kind": "lattice",
+   "height": 7.45068,
+   "terrain": 7.44727,
+   "strip": null,
+   "ground": 7.44727,
+   "slope_deg": 2.393
+  },
+  {
+   "x": -68.5,
+   "z": -94.5,
+   "kind": "lattice",
+   "height": 6.69413,
+   "terrain": 6.71844,
+   "strip": 6.71979,
+   "ground": 6.71979,
+   "slope_deg": 0.786
+  },
+  {
+   "x": -50.0,
+   "z": -94.5,
+   "kind": "lattice",
+   "height": 5.82467,
+   "terrain": 5.76347,
+   "strip": 5.68151,
+   "ground": 5.68151,
+   "slope_deg": 18.605
+  },
+  {
+   "x": -31.5,
+   "z": -94.5,
+   "kind": "lattice",
+   "height": 5.17708,
+   "terrain": 5.18944,
+   "strip": null,
+   "ground": 5.18944,
+   "slope_deg": 1.999
+  },
+  {
+   "x": -13.0,
+   "z": -94.5,
+   "kind": "lattice",
+   "height": 5.03548,
+   "terrain": 5.03256,
+   "strip": null,
+   "ground": 5.03256,
+   "slope_deg": 1.272
+  },
+  {
+   "x": 5.5,
+   "z": -94.5,
+   "kind": "lattice",
+   "height": 5.08278,
+   "terrain": 5.09477,
+   "strip": null,
+   "ground": 5.09477,
+   "slope_deg": 1.616
+  },
+  {
+   "x": 24.0,
+   "z": -94.5,
+   "kind": "lattice",
+   "height": 5.32479,
+   "terrain": 5.32344,
+   "strip": null,
+   "ground": 5.32344,
+   "slope_deg": 1.864
+  },
+  {
+   "x": 42.5,
+   "z": -94.5,
+   "kind": "lattice",
+   "height": 5.75906,
+   "terrain": 5.76702,
+   "strip": null,
+   "ground": 5.76702,
+   "slope_deg": 2.415
+  },
+  {
+   "x": 61.0,
+   "z": -94.5,
+   "kind": "lattice",
+   "height": 6.43961,
+   "terrain": 6.43955,
+   "strip": null,
+   "ground": 6.43955,
+   "slope_deg": 2.591
+  },
+  {
+   "x": 79.5,
+   "z": -94.5,
+   "kind": "lattice",
+   "height": 6.96269,
+   "terrain": 6.95881,
+   "strip": null,
+   "ground": 6.95881,
+   "slope_deg": 2.368
+  },
+  {
+   "x": 98.0,
+   "z": -94.5,
+   "kind": "lattice",
+   "height": 6.99779,
+   "terrain": 6.99857,
+   "strip": null,
+   "ground": 6.99857,
+   "slope_deg": 1.827
+  },
+  {
+   "x": 116.5,
+   "z": -94.5,
+   "kind": "lattice",
+   "height": 6.48783,
+   "terrain": 6.49375,
+   "strip": null,
+   "ground": 6.49375,
+   "slope_deg": 1.96
+  },
+  {
+   "x": -124.0,
+   "z": -74.0,
+   "kind": "lattice",
+   "height": 6.44877,
+   "terrain": 6.44851,
+   "strip": null,
+   "ground": 6.44851,
+   "slope_deg": 3.872
+  },
+  {
+   "x": -105.5,
+   "z": -74.0,
+   "kind": "lattice",
+   "height": 6.56565,
+   "terrain": 6.5802,
+   "strip": null,
+   "ground": 6.5802,
+   "slope_deg": 4.481
+  },
+  {
+   "x": -87.0,
+   "z": -74.0,
+   "kind": "lattice",
+   "height": 6.56077,
+   "terrain": 6.55773,
+   "strip": null,
+   "ground": 6.55773,
+   "slope_deg": 3.869
+  },
+  {
+   "x": -68.5,
+   "z": -74.0,
+   "kind": "lattice",
+   "height": 6.46677,
+   "terrain": 6.46527,
+   "strip": null,
+   "ground": 6.46527,
+   "slope_deg": 0.222
+  },
+  {
+   "x": -50.0,
+   "z": -74.0,
+   "kind": "lattice",
+   "height": 6.3447,
+   "terrain": 6.34076,
+   "strip": null,
+   "ground": 6.34076,
+   "slope_deg": 4.518
+  },
+  {
+   "x": -31.5,
+   "z": -74.0,
+   "kind": "lattice",
+   "height": 5.91196,
+   "terrain": 5.91063,
+   "strip": null,
+   "ground": 5.91063,
+   "slope_deg": 1.629
+  },
+  {
+   "x": -13.0,
+   "z": -74.0,
+   "kind": "lattice",
+   "height": 5.6492,
+   "terrain": 5.60842,
+   "strip": 5.59913,
+   "ground": 5.59913,
+   "slope_deg": 9.233
+  },
+  {
+   "x": 5.5,
+   "z": -74.0,
+   "kind": "lattice",
+   "height": 5.5967,
+   "terrain": 5.59529,
+   "strip": null,
+   "ground": 5.59529,
+   "slope_deg": 1.167
+  },
+  {
+   "x": 24.0,
+   "z": -74.0,
+   "kind": "lattice",
+   "height": 5.84756,
+   "terrain": 5.85052,
+   "strip": null,
+   "ground": 5.85052,
+   "slope_deg": 3.54
+  },
+  {
+   "x": 42.5,
+   "z": -74.0,
+   "kind": "lattice",
+   "height": 6.23362,
+   "terrain": 6.21079,
+   "strip": null,
+   "ground": 6.21079,
+   "slope_deg": 0.3
+  },
+  {
+   "x": 61.0,
+   "z": -74.0,
+   "kind": "lattice",
+   "height": 6.42161,
+   "terrain": 6.42348,
+   "strip": null,
+   "ground": 6.42348,
+   "slope_deg": 1.99
+  },
+  {
+   "x": 79.5,
+   "z": -74.0,
+   "kind": "lattice",
+   "height": 6.44602,
+   "terrain": 6.43432,
+   "strip": null,
+   "ground": 6.43432,
+   "slope_deg": 2.963
+  },
+  {
+   "x": 98.0,
+   "z": -74.0,
+   "kind": "lattice",
+   "height": 6.22385,
+   "terrain": 6.22319,
+   "strip": null,
+   "ground": 6.22319,
+   "slope_deg": 3.846
+  },
+  {
+   "x": 116.5,
+   "z": -74.0,
+   "kind": "lattice",
+   "height": 5.81888,
+   "terrain": 5.81941,
+   "strip": null,
+   "ground": 5.81941,
+   "slope_deg": 1.139
+  },
+  {
+   "x": -124.0,
+   "z": -53.5,
+   "kind": "lattice",
+   "height": 5.11299,
+   "terrain": 5.11203,
+   "strip": null,
+   "ground": 5.11203,
+   "slope_deg": 2.901
+  },
+  {
+   "x": -105.5,
+   "z": -53.5,
+   "kind": "lattice",
+   "height": 5.23995,
+   "terrain": 5.21729,
+   "strip": null,
+   "ground": 5.21729,
+   "slope_deg": 16.006
+  },
+  {
+   "x": -87.0,
+   "z": -53.5,
+   "kind": "lattice",
+   "height": 5.36141,
+   "terrain": 5.35283,
+   "strip": null,
+   "ground": 5.35283,
+   "slope_deg": 3.491
+  },
+  {
+   "x": -68.5,
+   "z": -53.5,
+   "kind": "lattice",
+   "height": 5.88205,
+   "terrain": 5.85387,
+   "strip": null,
+   "ground": 5.85387,
+   "slope_deg": 2.742
+  },
+  {
+   "x": -50.0,
+   "z": -53.5,
+   "kind": "lattice",
+   "height": 5.51064,
+   "terrain": 5.54553,
+   "strip": null,
+   "ground": 5.54553,
+   "slope_deg": 26.118
+  },
+  {
+   "x": -31.5,
+   "z": -53.5,
+   "kind": "lattice",
+   "height": 6.58457,
+   "terrain": 6.56652,
+   "strip": null,
+   "ground": 6.56652,
+   "slope_deg": 0.935
+  },
+  {
+   "x": -13.0,
+   "z": -53.5,
+   "kind": "lattice",
+   "height": 6.40696,
+   "terrain": 6.41551,
+   "strip": 6.39453,
+   "ground": 6.39453,
+   "slope_deg": 5.236
+  },
+  {
+   "x": 5.5,
+   "z": -53.5,
+   "kind": "lattice",
+   "height": 4.56275,
+   "terrain": 4.73549,
+   "strip": null,
+   "ground": 4.73549,
+   "slope_deg": 25.352
+  },
+  {
+   "x": 24.0,
+   "z": -53.5,
+   "kind": "lattice",
+   "height": 6.40421,
+   "terrain": 6.41715,
+   "strip": null,
+   "ground": 6.41715,
+   "slope_deg": 1.106
+  },
+  {
+   "x": 42.5,
+   "z": -53.5,
+   "kind": "lattice",
+   "height": 6.42374,
+   "terrain": 6.41891,
+   "strip": null,
+   "ground": 6.41891,
+   "slope_deg": 1.93
+  },
+  {
+   "x": 61.0,
+   "z": -53.5,
+   "kind": "lattice",
+   "height": 6.10941,
+   "terrain": 6.09425,
+   "strip": null,
+   "ground": 6.09425,
+   "slope_deg": 2.921
+  },
+  {
+   "x": 79.5,
+   "z": -53.5,
+   "kind": "lattice",
+   "height": 5.53017,
+   "terrain": 5.52635,
+   "strip": null,
+   "ground": 5.52635,
+   "slope_deg": 3.269
+  },
+  {
+   "x": 98.0,
+   "z": -53.5,
+   "kind": "lattice",
+   "height": 5.10536,
+   "terrain": 5.0825,
+   "strip": null,
+   "ground": 5.0825,
+   "slope_deg": 3.154
+  },
+  {
+   "x": 116.5,
+   "z": -53.5,
+   "kind": "lattice",
+   "height": 4.82979,
+   "terrain": 4.827,
+   "strip": null,
+   "ground": 4.827,
+   "slope_deg": 1.178
+  },
+  {
+   "x": -124.0,
+   "z": -33.0,
+   "kind": "lattice",
+   "height": 3.78668,
+   "terrain": 3.77607,
+   "strip": null,
+   "ground": 3.77607,
+   "slope_deg": 4.783
+  },
+  {
+   "x": -105.5,
+   "z": -33.0,
+   "kind": "lattice",
+   "height": 4.00275,
+   "terrain": 4.01183,
+   "strip": null,
+   "ground": 4.01183,
+   "slope_deg": 6.655
+  },
+  {
+   "x": -87.0,
+   "z": -33.0,
+   "kind": "lattice",
+   "height": 4.63142,
+   "terrain": 4.63651,
+   "strip": null,
+   "ground": 4.63651,
+   "slope_deg": 4.597
+  },
+  {
+   "x": -68.5,
+   "z": -33.0,
+   "kind": "lattice",
+   "height": 5.23476,
+   "terrain": 5.25873,
+   "strip": null,
+   "ground": 5.25873,
+   "slope_deg": 2.422
+  },
+  {
+   "x": -50.0,
+   "z": -33.0,
+   "kind": "lattice",
+   "height": 6.17868,
+   "terrain": 6.17606,
+   "strip": null,
+   "ground": 6.17606,
+   "slope_deg": 4.578
+  },
+  {
+   "x": -31.5,
+   "z": -33.0,
+   "kind": "lattice",
+   "height": 6.47532,
+   "terrain": 6.65137,
+   "strip": null,
+   "ground": 6.65137,
+   "slope_deg": 33.705
+  },
+  {
+   "x": -13.0,
+   "z": -33.0,
+   "kind": "lattice",
+   "height": 7.19493,
+   "terrain": 7.22606,
+   "strip": null,
+   "ground": 7.22606,
+   "slope_deg": 1.535
+  },
+  {
+   "x": 5.5,
+   "z": -33.0,
+   "kind": "lattice",
+   "height": 7.15099,
+   "terrain": 6.93631,
+   "strip": null,
+   "ground": 6.93631,
+   "slope_deg": 18.377
+  },
+  {
+   "x": 24.0,
+   "z": -33.0,
+   "kind": "lattice",
+   "height": 6.82658,
+   "terrain": 6.82201,
+   "strip": null,
+   "ground": 6.82201,
+   "slope_deg": 1.645
+  },
+  {
+   "x": 42.5,
+   "z": -33.0,
+   "kind": "lattice",
+   "height": 6.31052,
+   "terrain": 6.30195,
+   "strip": null,
+   "ground": 6.30195,
+   "slope_deg": 2.343
+  },
+  {
+   "x": 61.0,
+   "z": -33.0,
+   "kind": "lattice",
+   "height": 5.52743,
+   "terrain": 5.50868,
+   "strip": null,
+   "ground": 5.50868,
+   "slope_deg": 3.565
+  },
+  {
+   "x": 79.5,
+   "z": -33.0,
+   "kind": "lattice",
+   "height": 4.85084,
+   "terrain": 4.85054,
+   "strip": null,
+   "ground": 4.85054,
+   "slope_deg": 2.118
+  },
+  {
+   "x": 98.0,
+   "z": -33.0,
+   "kind": "lattice",
+   "height": 4.20111,
+   "terrain": 4.1949,
+   "strip": null,
+   "ground": 4.1949,
+   "slope_deg": 1.628
+  },
+  {
+   "x": 116.5,
+   "z": -33.0,
+   "kind": "lattice",
+   "height": 3.67681,
+   "terrain": 3.67965,
+   "strip": null,
+   "ground": 3.67965,
+   "slope_deg": 1.23
+  },
+  {
+   "x": -124.0,
+   "z": -12.5,
+   "kind": "lattice",
+   "height": 2.89372,
+   "terrain": 2.89141,
+   "strip": null,
+   "ground": 2.89141,
+   "slope_deg": 1.901
+  },
+  {
+   "x": -105.5,
+   "z": -12.5,
+   "kind": "lattice",
+   "height": 4.28016,
+   "terrain": 4.27631,
+   "strip": null,
+   "ground": 4.27631,
+   "slope_deg": 9.189
+  },
+  {
+   "x": -87.0,
+   "z": -12.5,
+   "kind": "lattice",
+   "height": 5.84024,
+   "terrain": 5.8396,
+   "strip": null,
+   "ground": 5.8396,
+   "slope_deg": 6.352
+  },
+  {
+   "x": -68.5,
+   "z": -12.5,
+   "kind": "lattice",
+   "height": 3.26238,
+   "terrain": 3.34172,
+   "strip": null,
+   "ground": 3.34172,
+   "slope_deg": 6.721
+  },
+  {
+   "x": -50.0,
+   "z": -12.5,
+   "kind": "lattice",
+   "height": 5.79019,
+   "terrain": 5.78985,
+   "strip": null,
+   "ground": 5.78985,
+   "slope_deg": 3.334
+  },
+  {
+   "x": -31.5,
+   "z": -12.5,
+   "kind": "lattice",
+   "height": 6.84337,
+   "terrain": 6.89196,
+   "strip": null,
+   "ground": 6.89196,
+   "slope_deg": 8.707
+  },
+  {
+   "x": -13.0,
+   "z": -12.5,
+   "kind": "lattice",
+   "height": 8.20325,
+   "terrain": 7.96422,
+   "strip": null,
+   "ground": 7.96422,
+   "slope_deg": 11.368
+  },
+  {
+   "x": 5.5,
+   "z": -12.5,
+   "kind": "lattice",
+   "height": 8.13031,
+   "terrain": 7.8173,
+   "strip": null,
+   "ground": 7.8173,
+   "slope_deg": 10.737
+  },
+  {
+   "x": 24.0,
+   "z": -12.5,
+   "kind": "lattice",
+   "height": 7.0988,
+   "terrain": 7.09445,
+   "strip": null,
+   "ground": 7.09445,
+   "slope_deg": 3.209
+  },
+  {
+   "x": 42.5,
+   "z": -12.5,
+   "kind": "lattice",
+   "height": 6.01328,
+   "terrain": 5.80356,
+   "strip": null,
+   "ground": 5.80356,
+   "slope_deg": 19.427
+  },
+  {
+   "x": 61.0,
+   "z": -12.5,
+   "kind": "lattice",
+   "height": 5.29274,
+   "terrain": 5.29409,
+   "strip": null,
+   "ground": 5.29409,
+   "slope_deg": 1.087
+  },
+  {
+   "x": 79.5,
+   "z": -12.5,
+   "kind": "lattice",
+   "height": 5.73526,
+   "terrain": 5.75101,
+   "strip": null,
+   "ground": 5.75101,
+   "slope_deg": 4.683
+  },
+  {
+   "x": 98.0,
+   "z": -12.5,
+   "kind": "lattice",
+   "height": 5.20668,
+   "terrain": 5.1718,
+   "strip": null,
+   "ground": 5.1718,
+   "slope_deg": 9.958
+  },
+  {
+   "x": 116.5,
+   "z": -12.5,
+   "kind": "lattice",
+   "height": 3.22271,
+   "terrain": 3.23091,
+   "strip": null,
+   "ground": 3.23091,
+   "slope_deg": 4.88
+  },
+  {
+   "x": -124.0,
+   "z": 8.0,
+   "kind": "lattice",
+   "height": 2.79667,
+   "terrain": 2.78742,
+   "strip": null,
+   "ground": 2.78742,
+   "slope_deg": 2.68
+  },
+  {
+   "x": -105.5,
+   "z": 8.0,
+   "kind": "lattice",
+   "height": 4.51667,
+   "terrain": 4.49838,
+   "strip": null,
+   "ground": 4.49838,
+   "slope_deg": 9.523
+  },
+  {
+   "x": -87.0,
+   "z": 8.0,
+   "kind": "lattice",
+   "height": 6.29404,
+   "terrain": 6.27993,
+   "strip": null,
+   "ground": 6.27993,
+   "slope_deg": 6.197
+  },
+  {
+   "x": -68.5,
+   "z": 8.0,
+   "kind": "lattice",
+   "height": 5.51278,
+   "terrain": 5.50887,
+   "strip": null,
+   "ground": 5.50887,
+   "slope_deg": 7.107
+  },
+  {
+   "x": -50.0,
+   "z": 8.0,
+   "kind": "lattice",
+   "height": 5.69039,
+   "terrain": 5.69023,
+   "strip": null,
+   "ground": 5.69023,
+   "slope_deg": 3.399
+  },
+  {
+   "x": -31.5,
+   "z": 8.0,
+   "kind": "lattice",
+   "height": 6.68315,
+   "terrain": 6.69442,
+   "strip": null,
+   "ground": 6.69442,
+   "slope_deg": 4.677
+  },
+  {
+   "x": -13.0,
+   "z": 8.0,
+   "kind": "lattice",
+   "height": 7.67468,
+   "terrain": 7.67741,
+   "strip": null,
+   "ground": 7.67741,
+   "slope_deg": 3.336
+  },
+  {
+   "x": 5.5,
+   "z": 8.0,
+   "kind": "lattice",
+   "height": 7.86664,
+   "terrain": 7.87867,
+   "strip": null,
+   "ground": 7.87867,
+   "slope_deg": 1.86
+  },
+  {
+   "x": 24.0,
+   "z": 8.0,
+   "kind": "lattice",
+   "height": 7.299,
+   "terrain": 7.3371,
+   "strip": null,
+   "ground": 7.3371,
+   "slope_deg": 8.854
+  },
+  {
+   "x": 42.5,
+   "z": 8.0,
+   "kind": "lattice",
+   "height": 6.14115,
+   "terrain": 6.12661,
+   "strip": null,
+   "ground": 6.12661,
+   "slope_deg": 3.112
+  },
+  {
+   "x": 61.0,
+   "z": 8.0,
+   "kind": "lattice",
+   "height": 5.33669,
+   "terrain": 5.33675,
+   "strip": null,
+   "ground": 5.33675,
+   "slope_deg": 1.535
+  },
+  {
+   "x": 79.5,
+   "z": 8.0,
+   "kind": "lattice",
+   "height": 6.09873,
+   "terrain": 6.092,
+   "strip": null,
+   "ground": 6.092,
+   "slope_deg": 3.849
+  },
+  {
+   "x": 98.0,
+   "z": 8.0,
+   "kind": "lattice",
+   "height": 5.46883,
+   "terrain": 5.47807,
+   "strip": null,
+   "ground": 5.47807,
+   "slope_deg": 6.665
+  },
+  {
+   "x": 116.5,
+   "z": 8.0,
+   "kind": "lattice",
+   "height": 3.22087,
+   "terrain": 3.22343,
+   "strip": null,
+   "ground": 3.22343,
+   "slope_deg": 4.306
+  },
+  {
+   "x": -124.0,
+   "z": 28.5,
+   "kind": "lattice",
+   "height": 3.40978,
+   "terrain": 3.39315,
+   "strip": null,
+   "ground": 3.39315,
+   "slope_deg": 3.679
+  },
+  {
+   "x": -105.5,
+   "z": 28.5,
+   "kind": "lattice",
+   "height": 3.88556,
+   "terrain": 3.90863,
+   "strip": null,
+   "ground": 3.90863,
+   "slope_deg": 3.523
+  },
+  {
+   "x": -87.0,
+   "z": 28.5,
+   "kind": "lattice",
+   "height": 4.64607,
+   "terrain": 4.63241,
+   "strip": null,
+   "ground": 4.63241,
+   "slope_deg": 2.406
+  },
+  {
+   "x": -68.5,
+   "z": 28.5,
+   "kind": "lattice",
+   "height": 5.25399,
+   "terrain": 5.23513,
+   "strip": null,
+   "ground": 5.23513,
+   "slope_deg": 1.553
+  },
+  {
+   "x": -50.0,
+   "z": 28.5,
+   "kind": "lattice",
+   "height": 5.90463,
+   "terrain": 5.90672,
+   "strip": null,
+   "ground": 5.90672,
+   "slope_deg": 3.43
+  },
+  {
+   "x": -31.5,
+   "z": 28.5,
+   "kind": "lattice",
+   "height": 6.73655,
+   "terrain": 6.77113,
+   "strip": null,
+   "ground": 6.77113,
+   "slope_deg": 9.538
+  },
+  {
+   "x": -13.0,
+   "z": 28.5,
+   "kind": "lattice",
+   "height": 7.20714,
+   "terrain": 7.20646,
+   "strip": null,
+   "ground": 7.20646,
+   "slope_deg": 3.416
+  },
+  {
+   "x": 5.5,
+   "z": 28.5,
+   "kind": "lattice",
+   "height": 7.3167,
+   "terrain": 7.11722,
+   "strip": null,
+   "ground": 7.11722,
+   "slope_deg": 13.87
+  },
+  {
+   "x": 24.0,
+   "z": 28.5,
+   "kind": "lattice",
+   "height": 7.07836,
+   "terrain": 7.08223,
+   "strip": null,
+   "ground": 7.08223,
+   "slope_deg": 1.463
+  },
+  {
+   "x": 42.5,
+   "z": 28.5,
+   "kind": "lattice",
+   "height": 6.38834,
+   "terrain": 6.42025,
+   "strip": null,
+   "ground": 6.42025,
+   "slope_deg": 3.697
+  },
+  {
+   "x": 61.0,
+   "z": 28.5,
+   "kind": "lattice",
+   "height": 5.57412,
+   "terrain": 5.5629,
+   "strip": null,
+   "ground": 5.5629,
+   "slope_deg": 4.938
+  },
+  {
+   "x": 79.5,
+   "z": 28.5,
+   "kind": "lattice",
+   "height": 4.813,
+   "terrain": 4.8165,
+   "strip": null,
+   "ground": 4.8165,
+   "slope_deg": 1.19
+  },
+  {
+   "x": 98.0,
+   "z": 28.5,
+   "kind": "lattice",
+   "height": 4.11109,
+   "terrain": 4.14021,
+   "strip": null,
+   "ground": 4.14021,
+   "slope_deg": 2.801
+  },
+  {
+   "x": 116.5,
+   "z": 28.5,
+   "kind": "lattice",
+   "height": 3.56512,
+   "terrain": 3.55354,
+   "strip": null,
+   "ground": 3.55354,
+   "slope_deg": 1.347
+  },
+  {
+   "x": -124.0,
+   "z": 49.0,
+   "kind": "lattice",
+   "height": 4.46754,
+   "terrain": 4.47361,
+   "strip": null,
+   "ground": 4.47361,
+   "slope_deg": 1.88
+  },
+  {
+   "x": -105.5,
+   "z": 49.0,
+   "kind": "lattice",
+   "height": 4.70008,
+   "terrain": 4.71813,
+   "strip": null,
+   "ground": 4.71813,
+   "slope_deg": 1.745
+  },
+  {
+   "x": -87.0,
+   "z": 49.0,
+   "kind": "lattice",
+   "height": 4.08667,
+   "terrain": 4.21644,
+   "strip": null,
+   "ground": 4.21644,
+   "slope_deg": 25.061
+  },
+  {
+   "x": -68.5,
+   "z": 49.0,
+   "kind": "lattice",
+   "height": 5.74105,
+   "terrain": 5.72785,
+   "strip": null,
+   "ground": 5.72785,
+   "slope_deg": 0.884
+  },
+  {
+   "x": -50.0,
+   "z": 49.0,
+   "kind": "lattice",
+   "height": 6.23423,
+   "terrain": 6.24159,
+   "strip": null,
+   "ground": 6.24159,
+   "slope_deg": 0.488
+  },
+  {
+   "x": -31.5,
+   "z": 49.0,
+   "kind": "lattice",
+   "height": 6.51957,
+   "terrain": 6.51413,
+   "strip": null,
+   "ground": 6.51413,
+   "slope_deg": 2.123
+  },
+  {
+   "x": -13.0,
+   "z": 49.0,
+   "kind": "lattice",
+   "height": 6.61204,
+   "terrain": 6.62368,
+   "strip": null,
+   "ground": 6.62368,
+   "slope_deg": 5.852
+  },
+  {
+   "x": 5.5,
+   "z": 49.0,
+   "kind": "lattice",
+   "height": 4.74006,
+   "terrain": 4.88751,
+   "strip": null,
+   "ground": 4.88751,
+   "slope_deg": 22.305
+  },
+  {
+   "x": 24.0,
+   "z": 49.0,
+   "kind": "lattice",
+   "height": 6.70573,
+   "terrain": 6.69673,
+   "strip": null,
+   "ground": 6.69673,
+   "slope_deg": 2.159
+  },
+  {
+   "x": 42.5,
+   "z": 49.0,
+   "kind": "lattice",
+   "height": 6.56992,
+   "terrain": 6.56195,
+   "strip": null,
+   "ground": 6.56195,
+   "slope_deg": 2.307
+  },
+  {
+   "x": 61.0,
+   "z": 49.0,
+   "kind": "lattice",
+   "height": 6.01846,
+   "terrain": 6.02195,
+   "strip": null,
+   "ground": 6.02195,
+   "slope_deg": 3.987
+  },
+  {
+   "x": 79.5,
+   "z": 49.0,
+   "kind": "lattice",
+   "height": 5.25032,
+   "terrain": 5.28599,
+   "strip": null,
+   "ground": 5.28599,
+   "slope_deg": 3.899
+  },
+  {
+   "x": 98.0,
+   "z": 49.0,
+   "kind": "lattice",
+   "height": 4.81361,
+   "terrain": 4.8269,
+   "strip": null,
+   "ground": 4.8269,
+   "slope_deg": 3.887
+  },
+  {
+   "x": 116.5,
+   "z": 49.0,
+   "kind": "lattice",
+   "height": 4.82521,
+   "terrain": 4.82498,
+   "strip": null,
+   "ground": 4.82498,
+   "slope_deg": 2.943
+  },
+  {
+   "x": -124.0,
+   "z": 69.5,
+   "kind": "lattice",
+   "height": 5.42458,
+   "terrain": 5.41665,
+   "strip": null,
+   "ground": 5.41665,
+   "slope_deg": 1.197
+  },
+  {
+   "x": -105.5,
+   "z": 69.5,
+   "kind": "lattice",
+   "height": 5.94888,
+   "terrain": 5.9582,
+   "strip": null,
+   "ground": 5.9582,
+   "slope_deg": 3.382
+  },
+  {
+   "x": -87.0,
+   "z": 69.5,
+   "kind": "lattice",
+   "height": 6.12741,
+   "terrain": 6.14539,
+   "strip": null,
+   "ground": 6.14539,
+   "slope_deg": 2.902
+  },
+  {
+   "x": -68.5,
+   "z": 69.5,
+   "kind": "lattice",
+   "height": 6.31022,
+   "terrain": 6.33976,
+   "strip": null,
+   "ground": 6.33976,
+   "slope_deg": 3.7
+  },
+  {
+   "x": -50.0,
+   "z": 69.5,
+   "kind": "lattice",
+   "height": 6.34257,
+   "terrain": 6.34272,
+   "strip": 6.34435,
+   "ground": 6.34435,
+   "slope_deg": 0.46
+  },
+  {
+   "x": -31.5,
+   "z": 69.5,
+   "kind": "lattice",
+   "height": 6.11887,
+   "terrain": 6.1205,
+   "strip": null,
+   "ground": 6.1205,
+   "slope_deg": 2.689
+  },
+  {
+   "x": -13.0,
+   "z": 69.5,
+   "kind": "lattice",
+   "height": 5.78866,
+   "terrain": 5.8153,
+   "strip": null,
+   "ground": 5.8153,
+   "slope_deg": 3.455
+  },
+  {
+   "x": 5.5,
+   "z": 69.5,
+   "kind": "lattice",
+   "height": 5.71756,
+   "terrain": 5.70881,
+   "strip": null,
+   "ground": 5.70881,
+   "slope_deg": 2.262
+  },
+  {
+   "x": 24.0,
+   "z": 69.5,
+   "kind": "lattice",
+   "height": 5.91135,
+   "terrain": 5.90919,
+   "strip": null,
+   "ground": 5.90919,
+   "slope_deg": 1.141
+  },
+  {
+   "x": 42.5,
+   "z": 69.5,
+   "kind": "lattice",
+   "height": 6.29587,
+   "terrain": 6.28072,
+   "strip": null,
+   "ground": 6.28072,
+   "slope_deg": 2.609
+  },
+  {
+   "x": 61.0,
+   "z": 69.5,
+   "kind": "lattice",
+   "height": 6.47013,
+   "terrain": 6.47136,
+   "strip": null,
+   "ground": 6.47136,
+   "slope_deg": 9.122
+  },
+  {
+   "x": 79.5,
+   "z": 69.5,
+   "kind": "lattice",
+   "height": 6.34684,
+   "terrain": 6.33035,
+   "strip": null,
+   "ground": 6.33035,
+   "slope_deg": 3.369
+  },
+  {
+   "x": 98.0,
+   "z": 69.5,
+   "kind": "lattice",
+   "height": 6.30747,
+   "terrain": 6.28358,
+   "strip": null,
+   "ground": 6.28358,
+   "slope_deg": 1.699
+  },
+  {
+   "x": 116.5,
+   "z": 69.5,
+   "kind": "lattice",
+   "height": 6.22782,
+   "terrain": 6.23146,
+   "strip": null,
+   "ground": 6.23146,
+   "slope_deg": 5.115
+  },
+  {
+   "x": -124.0,
+   "z": 90.0,
+   "kind": "lattice",
+   "height": 6.1561,
+   "terrain": 6.15209,
+   "strip": null,
+   "ground": 6.15209,
+   "slope_deg": 2.6
+  },
+  {
+   "x": -105.5,
+   "z": 90.0,
+   "kind": "lattice",
+   "height": 6.73198,
+   "terrain": 6.72547,
+   "strip": null,
+   "ground": 6.72547,
+   "slope_deg": 2.604
+  },
+  {
+   "x": -87.0,
+   "z": 90.0,
+   "kind": "lattice",
+   "height": 6.95079,
+   "terrain": 6.95159,
+   "strip": null,
+   "ground": 6.95159,
+   "slope_deg": 1.401
+  },
+  {
+   "x": -68.5,
+   "z": 90.0,
+   "kind": "lattice",
+   "height": 4.44221,
+   "terrain": 4.86436,
+   "strip": 4.47316,
+   "ground": 4.47316,
+   "slope_deg": 7.163
+  },
+  {
+   "x": -50.0,
+   "z": 90.0,
+   "kind": "lattice",
+   "height": 4.29786,
+   "terrain": 4.58886,
+   "strip": 4.35018,
+   "ground": 4.35018,
+   "slope_deg": 74.611
+  },
+  {
+   "x": -31.5,
+   "z": 90.0,
+   "kind": "lattice",
+   "height": 3.86694,
+   "terrain": 4.12828,
+   "strip": 4.001,
+   "ground": 4.001,
+   "slope_deg": 75.063
+  },
+  {
+   "x": -13.0,
+   "z": 90.0,
+   "kind": "lattice",
+   "height": 3.15526,
+   "terrain": 3.39661,
+   "strip": 3.57282,
+   "ground": 3.57282,
+   "slope_deg": 69.268
+  },
+  {
+   "x": 5.5,
+   "z": 90.0,
+   "kind": "lattice",
+   "height": 2.89281,
+   "terrain": 2.96845,
+   "strip": 2.99903,
+   "ground": 2.99903,
+   "slope_deg": 18.16
+  },
+  {
+   "x": 24.0,
+   "z": 90.0,
+   "kind": "lattice",
+   "height": 2.98436,
+   "terrain": 3.26508,
+   "strip": 3.12981,
+   "ground": 3.12981,
+   "slope_deg": 21.23
+  },
+  {
+   "x": 42.5,
+   "z": 90.0,
+   "kind": "lattice",
+   "height": 3.37987,
+   "terrain": 4.01554,
+   "strip": 3.57857,
+   "ground": 3.57857,
+   "slope_deg": 51.611
+  },
+  {
+   "x": 61.0,
+   "z": 90.0,
+   "kind": "lattice",
+   "height": 6.35416,
+   "terrain": 6.34405,
+   "strip": null,
+   "ground": 6.34405,
+   "slope_deg": 3.381
+  },
+  {
+   "x": 79.5,
+   "z": 90.0,
+   "kind": "lattice",
+   "height": 5.43008,
+   "terrain": 5.62708,
+   "strip": 5.65718,
+   "ground": 5.65718,
+   "slope_deg": 70.983
+  },
+  {
+   "x": 98.0,
+   "z": 90.0,
+   "kind": "lattice",
+   "height": 7.48333,
+   "terrain": 7.47888,
+   "strip": null,
+   "ground": 7.47888,
+   "slope_deg": 2.709
+  },
+  {
+   "x": 116.5,
+   "z": 90.0,
+   "kind": "lattice",
+   "height": 7.32586,
+   "terrain": 7.33072,
+   "strip": null,
+   "ground": 7.33072,
+   "slope_deg": 2.805
+  },
+  {
+   "x": -124.0,
+   "z": 110.5,
+   "kind": "lattice",
+   "height": 6.71458,
+   "terrain": 6.71736,
+   "strip": null,
+   "ground": 6.71736,
+   "slope_deg": 1.177
+  },
+  {
+   "x": -105.5,
+   "z": 110.5,
+   "kind": "lattice",
+   "height": 7.07347,
+   "terrain": 7.07506,
+   "strip": null,
+   "ground": 7.07506,
+   "slope_deg": 0.705
+  },
+  {
+   "x": -87.0,
+   "z": 110.5,
+   "kind": "lattice",
+   "height": 7.1046,
+   "terrain": 7.1026,
+   "strip": 7.09909,
+   "ground": 7.09909,
+   "slope_deg": 3.067
+  },
+  {
+   "x": -68.5,
+   "z": 110.5,
+   "kind": "lattice",
+   "height": 5.85306,
+   "terrain": 5.96138,
+   "strip": 5.87048,
+   "ground": 5.87048,
+   "slope_deg": 73.408
+  },
+  {
+   "x": -50.0,
+   "z": 110.5,
+   "kind": "lattice",
+   "height": 5.7908,
+   "terrain": 5.41745,
+   "strip": 5.41449,
+   "ground": 5.41449,
+   "slope_deg": 50.992
+  },
+  {
+   "x": -31.5,
+   "z": 110.5,
+   "kind": "lattice",
+   "height": 3.36614,
+   "terrain": 3.49267,
+   "strip": 3.39668,
+   "ground": 3.39668,
+   "slope_deg": 17.593
+  },
+  {
+   "x": -13.0,
+   "z": 110.5,
+   "kind": "lattice",
+   "height": 3.06004,
+   "terrain": 3.19124,
+   "strip": 3.09048,
+   "ground": 3.09048,
+   "slope_deg": 16.129
+  },
+  {
+   "x": 5.5,
+   "z": 110.5,
+   "kind": "lattice",
+   "height": 2.90715,
+   "terrain": 2.96344,
+   "strip": 2.9375,
+   "ground": 2.9375,
+   "slope_deg": 14.991
+  },
+  {
+   "x": 24.0,
+   "z": 110.5,
+   "kind": "lattice",
+   "height": 2.93187,
+   "terrain": 3.08575,
+   "strip": 2.96227,
+   "ground": 2.96227,
+   "slope_deg": 15.796
+  },
+  {
+   "x": 42.5,
+   "z": 110.5,
+   "kind": "lattice",
+   "height": 3.39574,
+   "terrain": 4.10928,
+   "strip": 3.42387,
+   "ground": 3.42387,
+   "slope_deg": 59.357
+  },
+  {
+   "x": 61.0,
+   "z": 110.5,
+   "kind": "lattice",
+   "height": 6.5452,
+   "terrain": 5.85852,
+   "strip": 5.90659,
+   "ground": 5.90659,
+   "slope_deg": 49.227
+  },
+  {
+   "x": 79.5,
+   "z": 110.5,
+   "kind": "lattice",
+   "height": 5.57015,
+   "terrain": 6.38333,
+   "strip": 6.60809,
+   "ground": 6.60809,
+   "slope_deg": 73.189
+  },
+  {
+   "x": 98.0,
+   "z": 110.5,
+   "kind": "lattice",
+   "height": 8.13886,
+   "terrain": 8.13376,
+   "strip": null,
+   "ground": 8.13376,
+   "slope_deg": 2.648
+  },
+  {
+   "x": 116.5,
+   "z": 110.5,
+   "kind": "lattice",
+   "height": 8.07355,
+   "terrain": 8.0737,
+   "strip": null,
+   "ground": 8.0737,
+   "slope_deg": 2.95
+  },
+  {
+   "x": -124.0,
+   "z": 131.0,
+   "kind": "lattice",
+   "height": 7.30632,
+   "terrain": 7.32008,
+   "strip": null,
+   "ground": 7.32008,
+   "slope_deg": 2.069
+  },
+  {
+   "x": -105.5,
+   "z": 131.0,
+   "kind": "lattice",
+   "height": 7.05852,
+   "terrain": 7.04807,
+   "strip": null,
+   "ground": 7.04807,
+   "slope_deg": 1.404
+  },
+  {
+   "x": -87.0,
+   "z": 131.0,
+   "kind": "lattice",
+   "height": 6.62577,
+   "terrain": 6.63853,
+   "strip": null,
+   "ground": 6.63853,
+   "slope_deg": 2.807
+  },
+  {
+   "x": -68.5,
+   "z": 131.0,
+   "kind": "lattice",
+   "height": 6.23331,
+   "terrain": 5.79409,
+   "strip": 5.79706,
+   "ground": 5.79706,
+   "slope_deg": 25.298
+  },
+  {
+   "x": -50.0,
+   "z": 131.0,
+   "kind": "lattice",
+   "height": 5.58846,
+   "terrain": 5.58837,
+   "strip": null,
+   "ground": 5.58837,
+   "slope_deg": 0.95
+  },
+  {
+   "x": -31.5,
+   "z": 131.0,
+   "kind": "lattice",
+   "height": 5.05592,
+   "terrain": 5.05,
+   "strip": null,
+   "ground": 5.05,
+   "slope_deg": 0.341
+  },
+  {
+   "x": -13.0,
+   "z": 131.0,
+   "kind": "lattice",
+   "height": 4.65156,
+   "terrain": 4.64324,
+   "strip": null,
+   "ground": 4.64324,
+   "slope_deg": 2.72
+  },
+  {
+   "x": 5.5,
+   "z": 131.0,
+   "kind": "lattice",
+   "height": 4.50935,
+   "terrain": 4.51252,
+   "strip": null,
+   "ground": 4.51252,
+   "slope_deg": 0.852
+  },
+  {
+   "x": 24.0,
+   "z": 131.0,
+   "kind": "lattice",
+   "height": 4.76661,
+   "terrain": 4.75613,
+   "strip": null,
+   "ground": 4.75613,
+   "slope_deg": 1.992
+  },
+  {
+   "x": 42.5,
+   "z": 131.0,
+   "kind": "lattice",
+   "height": 5.31899,
+   "terrain": 5.30741,
+   "strip": null,
+   "ground": 5.30741,
+   "slope_deg": 1.925
+  },
+  {
+   "x": 61.0,
+   "z": 131.0,
+   "kind": "lattice",
+   "height": 6.17929,
+   "terrain": 6.18535,
+   "strip": null,
+   "ground": 6.18535,
+   "slope_deg": 4.655
+  },
+  {
+   "x": 79.5,
+   "z": 131.0,
+   "kind": "lattice",
+   "height": 7.60388,
+   "terrain": 7.60887,
+   "strip": null,
+   "ground": 7.60887,
+   "slope_deg": 5.056
+  },
+  {
+   "x": 98.0,
+   "z": 131.0,
+   "kind": "lattice",
+   "height": 8.90852,
+   "terrain": 8.93188,
+   "strip": null,
+   "ground": 8.93188,
+   "slope_deg": 4.022
+  },
+  {
+   "x": 116.5,
+   "z": 131.0,
+   "kind": "lattice",
+   "height": 8.81209,
+   "terrain": 8.82009,
+   "strip": null,
+   "ground": 8.82009,
+   "slope_deg": 3.253
+  },
+  {
+   "x": -124.0,
+   "z": 151.5,
+   "kind": "lattice",
+   "height": 7.80224,
+   "terrain": 7.79461,
+   "strip": null,
+   "ground": 7.79461,
+   "slope_deg": 2.882
+  },
+  {
+   "x": -105.5,
+   "z": 151.5,
+   "kind": "lattice",
+   "height": 6.8806,
+   "terrain": 6.88317,
+   "strip": null,
+   "ground": 6.88317,
+   "slope_deg": 2.569
+  },
+  {
+   "x": -87.0,
+   "z": 151.5,
+   "kind": "lattice",
+   "height": 6.0383,
+   "terrain": 6.04419,
+   "strip": null,
+   "ground": 6.04419,
+   "slope_deg": 1.645
+  },
+  {
+   "x": -68.5,
+   "z": 151.5,
+   "kind": "lattice",
+   "height": 5.62875,
+   "terrain": 5.61686,
+   "strip": null,
+   "ground": 5.61686,
+   "slope_deg": 1.953
+  },
+  {
+   "x": -50.0,
+   "z": 151.5,
+   "kind": "lattice",
+   "height": 5.33913,
+   "terrain": 5.34542,
+   "strip": null,
+   "ground": 5.34542,
+   "slope_deg": 1.893
+  },
+  {
+   "x": -31.5,
+   "z": 151.5,
+   "kind": "lattice",
+   "height": 5.00374,
+   "terrain": 5.00726,
+   "strip": null,
+   "ground": 5.00726,
+   "slope_deg": 1.258
+  },
+  {
+   "x": -13.0,
+   "z": 151.5,
+   "kind": "lattice",
+   "height": 4.66316,
+   "terrain": 4.65498,
+   "strip": null,
+   "ground": 4.65498,
+   "slope_deg": 1.091
+  },
+  {
+   "x": 5.5,
+   "z": 151.5,
+   "kind": "lattice",
+   "height": 4.65522,
+   "terrain": 4.64956,
+   "strip": null,
+   "ground": 4.64956,
+   "slope_deg": 2.154
+  },
+  {
+   "x": 24.0,
+   "z": 151.5,
+   "kind": "lattice",
+   "height": 5.05226,
+   "terrain": 5.05625,
+   "strip": null,
+   "ground": 5.05625,
+   "slope_deg": 2.396
+  },
+  {
+   "x": 42.5,
+   "z": 151.5,
+   "kind": "lattice",
+   "height": 5.61532,
+   "terrain": 5.61397,
+   "strip": null,
+   "ground": 5.61397,
+   "slope_deg": 1.074
+  },
+  {
+   "x": 61.0,
+   "z": 151.5,
+   "kind": "lattice",
+   "height": 6.2034,
+   "terrain": 6.19113,
+   "strip": null,
+   "ground": 6.19113,
+   "slope_deg": 2.06
+  },
+  {
+   "x": 79.5,
+   "z": 151.5,
+   "kind": "lattice",
+   "height": 7.55718,
+   "terrain": 7.55841,
+   "strip": null,
+   "ground": 7.55841,
+   "slope_deg": 6.466
+  },
+  {
+   "x": 98.0,
+   "z": 151.5,
+   "kind": "lattice",
+   "height": 9.32387,
+   "terrain": 9.31912,
+   "strip": null,
+   "ground": 9.31912,
+   "slope_deg": 3.768
+  },
+  {
+   "x": 116.5,
+   "z": 151.5,
+   "kind": "lattice",
+   "height": 9.0663,
+   "terrain": 9.06435,
+   "strip": null,
+   "ground": 9.06435,
+   "slope_deg": 4.514
+  },
+  {
+   "x": 45.954,
+   "z": 100.963,
+   "kind": "random",
+   "height": 5.50101,
+   "terrain": 5.49842,
+   "strip": null,
+   "ground": 5.49842,
+   "slope_deg": 3.306
+  },
+  {
+   "x": -45.111,
+   "z": 105.518,
+   "kind": "random",
+   "height": 5.67189,
+   "terrain": 5.6628,
+   "strip": null,
+   "ground": 5.6628,
+   "slope_deg": 2.24
+  },
+  {
+   "x": 47.938,
+   "z": -146.796,
+   "kind": "random",
+   "height": 5.35217,
+   "terrain": 5.35829,
+   "strip": null,
+   "ground": 5.35829,
+   "slope_deg": 1.79
+  },
+  {
+   "x": 75.764,
+   "z": 115.97,
+   "kind": "random",
+   "height": 7.1875,
+   "terrain": 7.18435,
+   "strip": null,
+   "ground": 7.18435,
+   "slope_deg": 3.719
+  },
+  {
+   "x": 37.002,
+   "z": 28.236,
+   "kind": "random",
+   "height": 6.60674,
+   "terrain": 6.61252,
+   "strip": null,
+   "ground": 6.61252,
+   "slope_deg": 3.029
+  },
+  {
+   "x": -86.949,
+   "z": 17.784,
+   "kind": "random",
+   "height": 5.30389,
+   "terrain": 5.29963,
+   "strip": null,
+   "ground": 5.29963,
+   "slope_deg": 6.546
+  },
+  {
+   "x": -67.506,
+   "z": -148.793,
+   "kind": "random",
+   "height": 6.56006,
+   "terrain": 6.56769,
+   "strip": null,
+   "ground": 6.56769,
+   "slope_deg": 3.736
+  },
+  {
+   "x": -96.869,
+   "z": -74.88,
+   "kind": "random",
+   "height": 6.61284,
+   "terrain": 6.61745,
+   "strip": null,
+   "ground": 6.61745,
+   "slope_deg": 2.42
+  },
+  {
+   "x": 83.477,
+   "z": -24.055,
+   "kind": "random",
+   "height": 4.95291,
+   "terrain": 4.94822,
+   "strip": null,
+   "ground": 4.94822,
+   "slope_deg": 2.77
+  },
+  {
+   "x": -75.144,
+   "z": -32.292,
+   "kind": "random",
+   "height": 5.02485,
+   "terrain": 5.0198,
+   "strip": null,
+   "ground": 5.0198,
+   "slope_deg": 3.14
+  },
+  {
+   "x": -30.727,
+   "z": 91.322,
+   "kind": "random",
+   "height": 5.62841,
+   "terrain": 5.65305,
+   "strip": 5.6367,
+   "ground": 5.6367,
+   "slope_deg": 32.829
+  },
+  {
+   "x": -92.876,
+   "z": -105.737,
+   "kind": "random",
+   "height": 7.90382,
+   "terrain": 7.90687,
+   "strip": null,
+   "ground": 7.90687,
+   "slope_deg": 1.271
+  },
+  {
+   "x": -32.463,
+   "z": -14.446,
+   "kind": "random",
+   "height": 6.82262,
+   "terrain": 6.80636,
+   "strip": null,
+   "ground": 6.80636,
+   "slope_deg": 2.707
+  },
+  {
+   "x": -19.617,
+   "z": -6.77,
+   "kind": "random",
+   "height": 7.45809,
+   "terrain": 7.45138,
+   "strip": null,
+   "ground": 7.45138,
+   "slope_deg": 1.815
+  },
+  {
+   "x": -59.123,
+   "z": 28.392,
+   "kind": "random",
+   "height": 5.49169,
+   "terrain": 5.48779,
+   "strip": null,
+   "ground": 5.48779,
+   "slope_deg": 4.663
+  },
+  {
+   "x": 71.102,
+   "z": -146.89,
+   "kind": "random",
+   "height": 5.75726,
+   "terrain": 5.76692,
+   "strip": null,
+   "ground": 5.76692,
+   "slope_deg": 1.548
+  },
+  {
+   "x": -29.884,
+   "z": -53.82,
+   "kind": "random",
+   "height": 6.53267,
+   "terrain": 6.54038,
+   "strip": null,
+   "ground": 6.54038,
+   "slope_deg": 3.121
+  },
+  {
+   "x": 24.874,
+   "z": 47.892,
+   "kind": "random",
+   "height": 6.72549,
+   "terrain": 6.72402,
+   "strip": null,
+   "ground": 6.72402,
+   "slope_deg": 1.631
+  },
+  {
+   "x": 99.225,
+   "z": 83.741,
+   "kind": "random",
+   "height": 7.17674,
+   "terrain": 7.16026,
+   "strip": null,
+   "ground": 7.16026,
+   "slope_deg": 2.889
+  },
+  {
+   "x": 100.266,
+   "z": 47.33,
+   "kind": "random",
+   "height": 4.72351,
+   "terrain": 4.7185,
+   "strip": null,
+   "ground": 4.7185,
+   "slope_deg": 3.507
+  },
+  {
+   "x": 113.038,
+   "z": -63.274,
+   "kind": "random",
+   "height": 5.39714,
+   "terrain": 5.39389,
+   "strip": null,
+   "ground": 5.39389,
+   "slope_deg": 3.667
+  },
+  {
+   "x": 40.846,
+   "z": -42.962,
+   "kind": "random",
+   "height": 5.41582,
+   "terrain": 5.49559,
+   "strip": null,
+   "ground": 5.49559,
+   "slope_deg": 14.223
+  },
+  {
+   "x": 17.41,
+   "z": -22.714,
+   "kind": "random",
+   "height": 7.24486,
+   "terrain": 7.23331,
+   "strip": null,
+   "ground": 7.23331,
+   "slope_deg": 2.995
+  },
+  {
+   "x": -105.028,
+   "z": 119.434,
+   "kind": "random",
+   "height": 7.11204,
+   "terrain": 7.10865,
+   "strip": null,
+   "ground": 7.10865,
+   "slope_deg": 0.442
+  },
+  {
+   "x": -17.162,
+   "z": -150.134,
+   "kind": "random",
+   "height": 4.83478,
+   "terrain": 4.8351,
+   "strip": null,
+   "ground": 4.8351,
+   "slope_deg": 1.718
+  },
+  {
+   "x": 24.378,
+   "z": 50.107,
+   "kind": "random",
+   "height": 6.66671,
+   "terrain": 6.65696,
+   "strip": null,
+   "ground": 6.65696,
+   "slope_deg": 4.81
+  },
+  {
+   "x": -27.652,
+   "z": -44.304,
+   "kind": "random",
+   "height": 6.77174,
+   "terrain": 6.77068,
+   "strip": null,
+   "ground": 6.77068,
+   "slope_deg": 1.972
+  },
+  {
+   "x": 90.917,
+   "z": -131.695,
+   "kind": "random",
+   "height": 6.71166,
+   "terrain": 6.71036,
+   "strip": null,
+   "ground": 6.71036,
+   "slope_deg": 2.891
+  },
+  {
+   "x": -41.54,
+   "z": -98.218,
+   "kind": "random",
+   "height": 5.37432,
+   "terrain": 5.36779,
+   "strip": null,
+   "ground": 5.36779,
+   "slope_deg": 3.191
+  },
+  {
+   "x": -75.739,
+   "z": 131.414,
+   "kind": "random",
+   "height": 6.33735,
+   "terrain": 6.33319,
+   "strip": null,
+   "ground": 6.33319,
+   "slope_deg": 2.543
+  },
+  {
+   "x": 115.27,
+   "z": 149.23,
+   "kind": "random",
+   "height": 9.20719,
+   "terrain": 9.20921,
+   "strip": null,
+   "ground": 9.20921,
+   "slope_deg": 2.682
+  },
+  {
+   "x": -21.353,
+   "z": -77.626,
+   "kind": "random",
+   "height": 5.61952,
+   "terrain": 5.61645,
+   "strip": null,
+   "ground": 5.61645,
+   "slope_deg": 3.182
+  },
+  {
+   "x": -106.094,
+   "z": 40.997,
+   "kind": "random",
+   "height": 4.29346,
+   "terrain": 4.29411,
+   "strip": null,
+   "ground": 4.29411,
+   "slope_deg": 2.691
+  },
+  {
+   "x": 115.866,
+   "z": -153.972,
+   "kind": "random",
+   "height": 7.44023,
+   "terrain": 7.43297,
+   "strip": null,
+   "ground": 7.43297,
+   "slope_deg": 3.258
+  },
+  {
+   "x": -58.974,
+   "z": 60.154,
+   "kind": "random",
+   "height": 6.27296,
+   "terrain": 6.2695,
+   "strip": null,
+   "ground": 6.2695,
+   "slope_deg": 1.277
+  },
+  {
+   "x": 35.464,
+   "z": -89.731,
+   "kind": "random",
+   "height": 3.46268,
+   "terrain": 3.53407,
+   "strip": 3.48879,
+   "ground": 3.48879,
+   "slope_deg": 26.141
+  },
+  {
+   "x": 71.25,
+   "z": -76.908,
+   "kind": "random",
+   "height": 6.52482,
+   "terrain": 6.53589,
+   "strip": null,
+   "ground": 6.53589,
+   "slope_deg": 3.144
+  },
+  {
+   "x": 61.132,
+   "z": 61.558,
+   "kind": "random",
+   "height": 6.36632,
+   "terrain": 6.34321,
+   "strip": null,
+   "ground": 6.34321,
+   "slope_deg": 13.679
+  },
+  {
+   "x": 118.99,
+   "z": 149.292,
+   "kind": "random",
+   "height": 8.96768,
+   "terrain": 8.9631,
+   "strip": null,
+   "ground": 8.9631,
+   "slope_deg": 3.658
+  },
+  {
+   "x": 88.387,
+   "z": -58.157,
+   "kind": "random",
+   "height": 5.54012,
+   "terrain": 5.54371,
+   "strip": null,
+   "ground": 5.54371,
+   "slope_deg": 3.572
+  },
+  {
+   "x": -80.476,
+   "z": -83.023,
+   "kind": "random",
+   "height": 6.90525,
+   "terrain": 6.89926,
+   "strip": null,
+   "ground": 6.89926,
+   "slope_deg": 2.222
+  },
+  {
+   "x": -79.633,
+   "z": -30.202,
+   "kind": "random",
+   "height": 4.85354,
+   "terrain": 4.84818,
+   "strip": null,
+   "ground": 4.84818,
+   "slope_deg": 1.799
+  },
+  {
+   "x": -60.661,
+   "z": -8.705,
+   "kind": "random",
+   "height": 3.26031,
+   "terrain": 3.33158,
+   "strip": null,
+   "ground": 3.33158,
+   "slope_deg": 16.967
+  },
+  {
+   "x": 1.736,
+   "z": -153.192,
+   "kind": "random",
+   "height": 4.63324,
+   "terrain": 4.62658,
+   "strip": null,
+   "ground": 4.62658,
+   "slope_deg": 0.764
+  },
+  {
+   "x": -51.386,
+   "z": 110.011,
+   "kind": "random",
+   "height": 6.08036,
+   "terrain": 6.0307,
+   "strip": 6.0322,
+   "ground": 6.0322,
+   "slope_deg": 19.644
+  },
+  {
+   "x": 26.883,
+   "z": -4.93,
+   "kind": "random",
+   "height": 7.38144,
+   "terrain": 7.28222,
+   "strip": null,
+   "ground": 7.28222,
+   "slope_deg": 13.996
+  },
+  {
+   "x": -76.186,
+   "z": -57.907,
+   "kind": "random",
+   "height": 5.83383,
+   "terrain": 5.85701,
+   "strip": null,
+   "ground": 5.85701,
+   "slope_deg": 3.179
+  },
+  {
+   "x": -30.107,
+   "z": 26.083,
+   "kind": "random",
+   "height": 7.19051,
+   "terrain": 6.65861,
+   "strip": null,
+   "ground": 6.65861,
+   "slope_deg": 26.765
+  },
+  {
+   "x": -123.603,
+   "z": 147.295,
+   "kind": "random",
+   "height": 7.71926,
+   "terrain": 7.71727,
+   "strip": null,
+   "ground": 7.71727,
+   "slope_deg": 1.98
+  },
+  {
+   "x": 14.012,
+   "z": 94.442,
+   "kind": "random",
+   "height": 5.05748,
+   "terrain": 5.05158,
+   "strip": null,
+   "ground": 5.05158,
+   "slope_deg": 1.15
+  },
+  {
+   "x": -92.206,
+   "z": 58.562,
+   "kind": "random",
+   "height": 5.45036,
+   "terrain": 5.44515,
+   "strip": null,
+   "ground": 5.44515,
+   "slope_deg": 2.585
+  },
+  {
+   "x": 104.78,
+   "z": 32.822,
+   "kind": "random",
+   "height": 3.95529,
+   "terrain": 3.94236,
+   "strip": null,
+   "ground": 3.94236,
+   "slope_deg": 3.129
+  },
+  {
+   "x": -41.59,
+   "z": 154.066,
+   "kind": "random",
+   "height": 5.1667,
+   "terrain": 5.18004,
+   "strip": null,
+   "ground": 5.18004,
+   "slope_deg": 1.343
+  },
+  {
+   "x": 102.821,
+   "z": -96.502,
+   "kind": "random",
+   "height": 6.96507,
+   "terrain": 6.95588,
+   "strip": null,
+   "ground": 6.95588,
+   "slope_deg": 2.659
+  },
+  {
+   "x": -42.482,
+   "z": -17.16,
+   "kind": "random",
+   "height": 6.23339,
+   "terrain": 6.23367,
+   "strip": null,
+   "ground": 6.23367,
+   "slope_deg": 2.995
+  },
+  {
+   "x": 20.733,
+   "z": -53.04,
+   "kind": "random",
+   "height": 6.42721,
+   "terrain": 6.43205,
+   "strip": null,
+   "ground": 6.43205,
+   "slope_deg": 3.97
+  },
+  {
+   "x": -111.278,
+   "z": -46.862,
+   "kind": "random",
+   "height": 4.29228,
+   "terrain": 4.43123,
+   "strip": null,
+   "ground": 4.43123,
+   "slope_deg": 37.862
+  },
+  {
+   "x": -23.758,
+   "z": -23.15,
+   "kind": "random",
+   "height": 7.18394,
+   "terrain": 7.18644,
+   "strip": null,
+   "ground": 7.18644,
+   "slope_deg": 7.574
+  },
+  {
+   "x": 38.837,
+   "z": 39.874,
+   "kind": "random",
+   "height": 6.64472,
+   "terrain": 6.64225,
+   "strip": null,
+   "ground": 6.64225,
+   "slope_deg": 2.137
+  },
+  {
+   "x": 49.426,
+   "z": -10.92,
+   "kind": "random",
+   "height": 5.6685,
+   "terrain": 5.66289,
+   "strip": null,
+   "ground": 5.66289,
+   "slope_deg": 2.37
+  },
+  {
+   "x": -75.938,
+   "z": 32.729,
+   "kind": "random",
+   "height": 5.03806,
+   "terrain": 4.88782,
+   "strip": null,
+   "ground": 4.88782,
+   "slope_deg": 25.948
+  },
+  {
+   "x": 33.852,
+   "z": -117.811,
+   "kind": "random",
+   "height": 5.16263,
+   "terrain": 5.16686,
+   "strip": null,
+   "ground": 5.16686,
+   "slope_deg": 2.014
+  },
+  {
+   "x": 88.71,
+   "z": 13.978,
+   "kind": "random",
+   "height": 5.61808,
+   "terrain": 5.61879,
+   "strip": null,
+   "ground": 5.61879,
+   "slope_deg": 4.284
+  },
+  {
+   "x": 13.516,
+   "z": 111.821,
+   "kind": "random",
+   "height": 2.80788,
+   "terrain": 2.84429,
+   "strip": 2.89455,
+   "ground": 2.89455,
+   "slope_deg": 16.889
+  },
+  {
+   "x": -75.64,
+   "z": -83.398,
+   "kind": "random",
+   "height": 6.78008,
+   "terrain": 6.78551,
+   "strip": null,
+   "ground": 6.78551,
+   "slope_deg": 3.164
+  },
+  {
+   "x": 19.716,
+   "z": -150.353,
+   "kind": "random",
+   "height": 4.7384,
+   "terrain": 4.73864,
+   "strip": null,
+   "ground": 4.73864,
+   "slope_deg": 1.136
+  },
+  {
+   "x": 71.374,
+   "z": 23.525,
+   "kind": "random",
+   "height": 5.35801,
+   "terrain": 5.32737,
+   "strip": null,
+   "ground": 5.32737,
+   "slope_deg": 6.493
+  },
+  {
+   "x": 16.194,
+   "z": -36.816,
+   "kind": "random",
+   "height": 6.88057,
+   "terrain": 6.8825,
+   "strip": null,
+   "ground": 6.8825,
+   "slope_deg": 2.457
+  },
+  {
+   "x": 120.553,
+   "z": -24.804,
+   "kind": "random",
+   "height": 3.32256,
+   "terrain": 3.30626,
+   "strip": null,
+   "ground": 3.30626,
+   "slope_deg": 3.488
+  },
+  {
+   "x": -10.218,
+   "z": -117.281,
+   "kind": "random",
+   "height": 4.61704,
+   "terrain": 4.62233,
+   "strip": null,
+   "ground": 4.62233,
+   "slope_deg": 0.803
+  },
+  {
+   "x": 120.602,
+   "z": -128.201,
+   "kind": "random",
+   "height": 7.2112,
+   "terrain": 7.21215,
+   "strip": null,
+   "ground": 7.21215,
+   "slope_deg": 2.15
+  },
+  {
+   "x": 22.89,
+   "z": 47.923,
+   "kind": "random",
+   "height": 6.67998,
+   "terrain": 6.69415,
+   "strip": null,
+   "ground": 6.69415,
+   "slope_deg": 1.551
+  },
+  {
+   "x": 12.276,
+   "z": 109.606,
+   "kind": "random",
+   "height": 4.85381,
+   "terrain": 4.82961,
+   "strip": 4.83907,
+   "ground": 4.83907,
+   "slope_deg": 6.737
+  },
+  {
+   "x": 2.356,
+   "z": -150.384,
+   "kind": "random",
+   "height": 4.59114,
+   "terrain": 4.58418,
+   "strip": null,
+   "ground": 4.58418,
+   "slope_deg": 0.846
+  },
+  {
+   "x": 66.935,
+   "z": -32.854,
+   "kind": "random",
+   "height": 5.31304,
+   "terrain": 5.29779,
+   "strip": null,
+   "ground": 5.29779,
+   "slope_deg": 5.078
+  },
+  {
+   "x": -85.014,
+   "z": 124.862,
+   "kind": "random",
+   "height": 6.76389,
+   "terrain": 6.7691,
+   "strip": null,
+   "ground": 6.7691,
+   "slope_deg": 1.515
+  },
+  {
+   "x": -43.326,
+   "z": -38.563,
+   "kind": "random",
+   "height": 6.5263,
+   "terrain": 6.55109,
+   "strip": null,
+   "ground": 6.55109,
+   "slope_deg": 6.331
+  },
+  {
+   "x": -42.904,
+   "z": 69.326,
+   "kind": "random",
+   "height": 6.26369,
+   "terrain": 6.27102,
+   "strip": null,
+   "ground": 6.27102,
+   "slope_deg": 0.429
+  },
+  {
+   "x": -32.513,
+   "z": 146.796,
+   "kind": "random",
+   "height": 5.03394,
+   "terrain": 5.02871,
+   "strip": null,
+   "ground": 5.02871,
+   "slope_deg": 1.155
+  },
+  {
+   "x": -79.335,
+   "z": -123.427,
+   "kind": "random",
+   "height": 7.48133,
+   "terrain": 7.48028,
+   "strip": null,
+   "ground": 7.48028,
+   "slope_deg": 4.776
+  },
+  {
+   "x": 26.71,
+   "z": -86.923,
+   "kind": "random",
+   "height": 5.81992,
+   "terrain": 5.66968,
+   "strip": 5.54605,
+   "ground": 5.54605,
+   "slope_deg": 27.09
+  },
+  {
+   "x": 24.602,
+   "z": 148.98,
+   "kind": "random",
+   "height": 5.02851,
+   "terrain": 5.03059,
+   "strip": null,
+   "ground": 5.03059,
+   "slope_deg": 2.869
+  },
+  {
+   "x": -47.938,
+   "z": 97.313,
+   "kind": "random",
+   "height": 5.9071,
+   "terrain": 5.90743,
+   "strip": null,
+   "ground": 5.90743,
+   "slope_deg": 1.612
+  },
+  {
+   "x": -80.352,
+   "z": -13.603,
+   "kind": "random",
+   "height": 5.46578,
+   "terrain": 5.46791,
+   "strip": null,
+   "ground": 5.46791,
+   "slope_deg": 20.866
+  },
+  {
+   "x": 72.813,
+   "z": 0.0,
+   "kind": "random",
+   "height": 5.85464,
+   "terrain": 5.85133,
+   "strip": null,
+   "ground": 5.85133,
+   "slope_deg": 3.86
+  },
+  {
+   "x": -9.002,
+   "z": -116.095,
+   "kind": "random",
+   "height": 4.63029,
+   "terrain": 4.63203,
+   "strip": null,
+   "ground": 4.63203,
+   "slope_deg": 1.139
+  },
+  {
+   "x": 10.292,
+   "z": 8.861,
+   "kind": "random",
+   "height": 7.73087,
+   "terrain": 7.73208,
+   "strip": null,
+   "ground": 7.73208,
+   "slope_deg": 2.42
+  },
+  {
+   "x": -14.21,
+   "z": 132.413,
+   "kind": "random",
+   "height": 4.66193,
+   "terrain": 4.66054,
+   "strip": null,
+   "ground": 4.66054,
+   "slope_deg": 2.223
+  },
+  {
+   "x": 111.65,
+   "z": -153.254,
+   "kind": "random",
+   "height": 7.1963,
+   "terrain": 7.19989,
+   "strip": null,
+   "ground": 7.19989,
+   "slope_deg": 2.3
+  },
+  {
+   "x": -62.769,
+   "z": -117.874,
+   "kind": "random",
+   "height": 6.30141,
+   "terrain": 6.30292,
+   "strip": null,
+   "ground": 6.30292,
+   "slope_deg": 4.186
+  },
+  {
+   "x": -80.268,
+   "z": 89.1,
+   "kind": "front_center",
+   "height": 5.02167,
+   "terrain": 5.12497,
+   "strip": 5.0528,
+   "ground": 5.0528,
+   "slope_deg": 21.564
+  },
+  {
+   "x": 80.268,
+   "z": -89.1,
+   "kind": "front_center_mirror",
+   "height": 5.02167,
+   "terrain": 5.12419,
+   "strip": 5.0528,
+   "ground": 5.0528,
+   "slope_deg": 21.564
+  },
+  {
+   "x": -62.545,
+   "z": 89.1,
+   "kind": "front_center",
+   "height": 4.20287,
+   "terrain": 4.58725,
+   "strip": 4.2339,
+   "ground": 4.2339,
+   "slope_deg": 1.291
+  },
+  {
+   "x": 62.545,
+   "z": -89.1,
+   "kind": "front_center_mirror",
+   "height": 4.20287,
+   "terrain": 4.58506,
+   "strip": 4.2339,
+   "ground": 4.2339,
+   "slope_deg": 1.291
+  },
+  {
+   "x": -40.698,
+   "z": 90.852,
+   "kind": "front_center",
+   "height": 3.56162,
+   "terrain": 3.71623,
+   "strip": 3.59453,
+   "ground": 3.59453,
+   "slope_deg": 2.379
+  },
+  {
+   "x": 40.698,
+   "z": -90.852,
+   "kind": "front_center_mirror",
+   "height": 3.56162,
+   "terrain": 3.71423,
+   "strip": 3.59453,
+   "ground": 3.59453,
+   "slope_deg": 2.379
+  },
+  {
+   "x": -14.973,
+   "z": 90.9,
+   "kind": "front_center",
+   "height": 3.05522,
+   "terrain": 3.08673,
+   "strip": 3.0864,
+   "ground": 3.0864,
+   "slope_deg": 1.47
+  },
+  {
+   "x": 14.973,
+   "z": -90.9,
+   "kind": "front_center_mirror",
+   "height": 3.05522,
+   "terrain": 3.08687,
+   "strip": 3.0864,
+   "ground": 3.0864,
+   "slope_deg": 1.47
+  },
+  {
+   "x": 12.49,
+   "z": 89.754,
+   "kind": "front_center",
+   "height": 2.87153,
+   "terrain": 2.90282,
+   "strip": 2.91072,
+   "ground": 2.91072,
+   "slope_deg": 1.372
+  },
+  {
+   "x": -12.49,
+   "z": -89.754,
+   "kind": "front_center_mirror",
+   "height": 2.87153,
+   "terrain": 2.90282,
+   "strip": 2.91072,
+   "ground": 2.91072,
+   "slope_deg": 1.372
+  },
+  {
+   "x": 38.487,
+   "z": 90.268,
+   "kind": "front_center",
+   "height": 3.22865,
+   "terrain": 3.24907,
+   "strip": 3.25969,
+   "ground": 3.25969,
+   "slope_deg": 0.619
+  },
+  {
+   "x": -38.487,
+   "z": -90.268,
+   "kind": "front_center_mirror",
+   "height": 3.22865,
+   "terrain": 3.24855,
+   "strip": 3.25969,
+   "ground": 3.25969,
+   "slope_deg": 0.619
+  },
+  {
+   "x": 57.577,
+   "z": 96.8,
+   "kind": "front_center",
+   "height": 3.82075,
+   "terrain": 3.88689,
+   "strip": 3.85178,
+   "ground": 3.85178,
+   "slope_deg": 3.065
+  },
+  {
+   "x": -57.577,
+   "z": -96.8,
+   "kind": "front_center_mirror",
+   "height": 3.82075,
+   "terrain": 3.87401,
+   "strip": 3.85178,
+   "ground": 3.85178,
+   "slope_deg": 3.065
+  },
+  {
+   "x": 76.295,
+   "z": 90.338,
+   "kind": "front_center",
+   "height": 4.76441,
+   "terrain": 5.19232,
+   "strip": 4.7955,
+   "ground": 4.7955,
+   "slope_deg": 2.185
+  },
+  {
+   "x": -76.295,
+   "z": -90.338,
+   "kind": "front_center_mirror",
+   "height": 4.76441,
+   "terrain": 5.197,
+   "strip": 4.7955,
+   "ground": 4.7955,
+   "slope_deg": 2.185
+  },
+  {
+   "x": 0.0,
+   "z": 0.0,
+   "kind": "road_center",
+   "height": 6.12528,
+   "terrain": 6.12528,
+   "strip": null,
+   "ground": 6.12528,
+   "slope_deg": 0.0
+  },
+  {
+   "x": 2.0,
+   "z": 34.0,
+   "kind": "road_mid",
+   "height": 5.30068,
+   "terrain": 5.29353,
+   "strip": null,
+   "ground": 5.29353,
+   "slope_deg": 1.334
+  },
+  {
+   "x": -70.0,
+   "z": -10.0,
+   "kind": "basin",
+   "height": 3.4052,
+   "terrain": 3.40591,
+   "strip": null,
+   "ground": 3.40591,
+   "slope_deg": 2.258
+  },
+  {
+   "x": -58.0,
+   "z": -22.0,
+   "kind": "basin_shore",
+   "height": 5.58907,
+   "terrain": 5.62047,
+   "strip": null,
+   "ground": 5.62047,
+   "slope_deg": 1.748
+  },
+  {
+   "x": 90.0,
+   "z": 1.5,
+   "kind": "farm",
+   "height": 4.62989,
+   "terrain": 4.64907,
+   "strip": null,
+   "ground": 4.64907,
+   "slope_deg": 3.018
+  },
+  {
+   "x": -104.0,
+   "z": -151.0,
+   "kind": "mill",
+   "height": 7.6228,
+   "terrain": 7.62893,
+   "strip": null,
+   "ground": 7.62893,
+   "slope_deg": 2.317
+  },
+  {
+   "x": -50.0,
+   "z": -95.0,
+   "kind": "pillbox",
+   "height": 5.80331,
+   "terrain": 5.75568,
+   "strip": 5.67546,
+   "ground": 5.67546,
+   "slope_deg": 17.332
+  },
+  {
+   "x": 58.0,
+   "z": 60.0,
+   "kind": "wire_gap",
+   "height": 5.39834,
+   "terrain": 5.51891,
+   "strip": null,
+   "ground": 5.51891,
+   "slope_deg": 10.813
+  },
+  {
+   "x": 15.0,
+   "z": 55.0,
+   "kind": "sap_head",
+   "height": 6.37736,
+   "terrain": 6.3735,
+   "strip": 6.375,
+   "ground": 6.375,
+   "slope_deg": 3.654
+  },
+  {
+   "x": -0.507,
+   "z": 89.6575,
+   "kind": "anchor",
+   "height": 2.89725,
+   "terrain": 2.95411,
+   "strip": 2.94713,
+   "ground": 2.94713,
+   "slope_deg": 4.047
+  },
+  {
+   "x": 0.507,
+   "z": -89.6575,
+   "kind": "anchor",
+   "height": 2.89725,
+   "terrain": 2.95411,
+   "strip": 2.93256,
+   "ground": 2.93256,
+   "slope_deg": 3.043
+  },
+  {
+   "x": 0.3697,
+   "z": 129.9669,
+   "kind": "anchor",
+   "height": 2.37956,
+   "terrain": 2.72576,
+   "strip": 2.40949,
+   "ground": 2.40949,
+   "slope_deg": 0.408
+  },
+  {
+   "x": -0.3697,
+   "z": -129.9669,
+   "kind": "anchor",
+   "height": 2.37956,
+   "terrain": 2.72596,
+   "strip": 2.40949,
+   "ground": 2.40949,
+   "slope_deg": 0.408
+  },
+  {
+   "x": -0.0775,
+   "z": 112.0415,
+   "kind": "anchor",
+   "height": 2.59357,
+   "terrain": 2.60376,
+   "strip": 2.6245,
+   "ground": 2.6245,
+   "slope_deg": 1.014
+  },
+  {
+   "x": 0.0775,
+   "z": -112.0415,
+   "kind": "anchor",
+   "height": 2.59357,
+   "terrain": 2.60434,
+   "strip": 2.6245,
+   "ground": 2.6245,
+   "slope_deg": 1.014
+  },
+  {
+   "x": 27.9408,
+   "z": 89.18,
+   "kind": "anchor",
+   "height": 2.99411,
+   "terrain": 3.11517,
+   "strip": 3.02514,
+   "ground": 3.02514,
+   "slope_deg": 2.07
+  },
+  {
+   "x": -27.9408,
+   "z": -89.18,
+   "kind": "anchor",
+   "height": 2.99411,
+   "terrain": 3.11377,
+   "strip": 3.02514,
+   "ground": 3.02514,
+   "slope_deg": 2.07
+  },
+  {
+   "x": -18.0583,
+   "z": 89.18,
+   "kind": "anchor",
+   "height": 3.06573,
+   "terrain": 3.19522,
+   "strip": 3.09673,
+   "ground": 3.09673,
+   "slope_deg": 1.574
+  },
+  {
+   "x": 18.0583,
+   "z": -89.18,
+   "kind": "anchor",
+   "height": 3.06573,
+   "terrain": 3.19787,
+   "strip": 3.09673,
+   "ground": 3.09673,
+   "slope_deg": 1.574
+  },
+  {
+   "x": 6.3441,
+   "z": 89.1593,
+   "kind": "anchor",
+   "height": 2.87272,
+   "terrain": 2.97126,
+   "strip": 2.90455,
+   "ground": 2.90455,
+   "slope_deg": 0.883
+  },
+  {
+   "x": -6.3441,
+   "z": -89.1593,
+   "kind": "anchor",
+   "height": 2.87272,
+   "terrain": 2.97618,
+   "strip": 2.90455,
+   "ground": 2.90455,
+   "slope_deg": 0.883
+  },
+  {
+   "x": 43.8139,
+   "z": 84.1285,
+   "kind": "anchor",
+   "height": 3.67195,
+   "terrain": 3.9745,
+   "strip": 3.70188,
+   "ground": 3.70188,
+   "slope_deg": 2.317
+  },
+  {
+   "x": -43.8139,
+   "z": -84.1285,
+   "kind": "anchor",
+   "height": 3.67195,
+   "terrain": 3.97235,
+   "strip": 3.70188,
+   "ground": 3.70188,
+   "slope_deg": 2.317
+  },
+  {
+   "x": 60.0617,
+   "z": 96.88,
+   "kind": "anchor",
+   "height": 3.95234,
+   "terrain": 3.99943,
+   "strip": 3.98328,
+   "ground": 3.98328,
+   "slope_deg": 3.123
+  },
+  {
+   "x": -60.0617,
+   "z": -96.88,
+   "kind": "anchor",
+   "height": 3.95234,
+   "terrain": 3.9923,
+   "strip": 3.98328,
+   "ground": 3.98328,
+   "slope_deg": 3.123
+  },
+  {
+   "x": -49.9,
+   "z": 72.0505,
+   "kind": "anchor",
+   "height": 5.55259,
+   "terrain": 5.56145,
+   "strip": 5.58193,
+   "ground": 5.58193,
+   "slope_deg": 26.944
+  },
+  {
+   "x": 49.9,
+   "z": -72.0505,
+   "kind": "anchor",
+   "height": 5.55259,
+   "terrain": 5.56145,
+   "strip": 5.58193,
+   "ground": 5.58193,
+   "slope_deg": 26.944
+  },
+  {
+   "x": 70.111,
+   "z": 111.8658,
+   "kind": "anchor",
+   "height": 4.66102,
+   "terrain": 5.05973,
+   "strip": 4.6921,
+   "ground": 4.6921,
+   "slope_deg": 3.765
+  },
+  {
+   "x": -70.111,
+   "z": -111.8658,
+   "kind": "anchor",
+   "height": 4.66102,
+   "terrain": 5.0599,
+   "strip": 4.6921,
+   "ground": 4.6921,
+   "slope_deg": 3.765
+  },
+  {
+   "x": -70.111,
+   "z": 111.8658,
+   "kind": "anchor",
+   "height": 4.46144,
+   "terrain": 4.49642,
+   "strip": 4.49255,
+   "ground": 4.49255,
+   "slope_deg": 2.396
+  },
+  {
+   "x": 70.111,
+   "z": -111.8658,
+   "kind": "anchor",
+   "height": 4.46144,
+   "terrain": 4.49642,
+   "strip": 4.49255,
+   "ground": 4.49255,
+   "slope_deg": 2.396
+  },
+  {
+   "x": 15.0,
+   "z": 55.55,
+   "kind": "anchor",
+   "height": 6.29358,
+   "terrain": 6.33038,
+   "strip": 6.3277,
+   "ground": 6.3277,
+   "slope_deg": 7.624
+  },
+  {
+   "x": -15.0,
+   "z": -55.55,
+   "kind": "anchor",
+   "height": 6.29358,
+   "terrain": 6.33024,
+   "strip": 6.32758,
+   "ground": 6.32758,
+   "slope_deg": 7.62
+  },
+  {
+   "x": 90.0,
+   "z": 0.0,
+   "kind": "anchor",
+   "height": 4.65736,
+   "terrain": 4.65499,
+   "strip": null,
+   "ground": 4.65499,
+   "slope_deg": 34.877
+  },
+  {
+   "x": -52.2057,
+   "z": -95.076,
+   "kind": "anchor",
+   "height": 3.64542,
+   "terrain": 3.96094,
+   "strip": 3.67644,
+   "ground": 3.67644,
+   "slope_deg": 2.879
+  },
+  {
+   "x": -100.0,
+   "z": -150.0,
+   "kind": "anchor",
+   "height": 8.18341,
+   "terrain": 8.63557,
+   "strip": null,
+   "ground": 8.63557,
+   "slope_deg": 37.837
+  },
+  {
+   "x": 90.0,
+   "z": 150.0,
+   "kind": "anchor",
+   "height": 8.77272,
+   "terrain": 8.75817,
+   "strip": null,
+   "ground": 8.75817,
+   "slope_deg": 7.013
+  },
+  {
+   "x": 120.0,
+   "z": 20.0,
+   "kind": "anchor",
+   "height": 3.20775,
+   "terrain": 3.19736,
+   "strip": null,
+   "ground": 3.19736,
+   "slope_deg": 2.113
+  },
+  {
+   "x": -110.0,
+   "z": 30.0,
+   "kind": "anchor",
+   "height": 3.79706,
+   "terrain": 3.78412,
+   "strip": null,
+   "ground": 3.78412,
+   "slope_deg": 1.503
+  },
+  {
+   "x": 80.0,
+   "z": -45.0,
+   "kind": "anchor",
+   "height": 5.09499,
+   "terrain": 5.10818,
+   "strip": null,
+   "ground": 5.10818,
+   "slope_deg": 3.807
+  },
+  {
+   "x": 50.0,
+   "z": 72.0,
+   "kind": "anchor",
+   "height": 6.46525,
+   "terrain": 6.45263,
+   "strip": null,
+   "ground": 6.45263,
+   "slope_deg": 10.331
+  },
+  {
+   "x": 96.4069,
+   "z": 0.1382,
+   "kind": "anchor",
+   "height": 5.9523,
+   "terrain": 5.93174,
+   "strip": null,
+   "ground": 5.93174,
+   "slope_deg": 5.465
+  },
+  {
+   "x": -96.9196,
+   "z": -150.0049,
+   "kind": "anchor",
+   "height": 9.29398,
+   "terrain": 9.25992,
+   "strip": null,
+   "ground": 9.25992,
+   "slope_deg": 1.791
+  },
+  {
+   "x": -57.6286,
+   "z": 88.15,
+   "kind": "anchor",
+   "height": 4.25317,
+   "terrain": 4.50767,
+   "strip": 4.36041,
+   "ground": 4.36041,
+   "slope_deg": 6.019
+  },
+  {
+   "x": -18.2,
+   "z": 88.15,
+   "kind": "anchor",
+   "height": 3.29917,
+   "terrain": 3.57126,
+   "strip": 3.39337,
+   "ground": 3.39337,
+   "slope_deg": 11.353
+  },
+  {
+   "x": 8.0857,
+   "z": 88.15,
+   "kind": "anchor",
+   "height": 3.1156,
+   "terrain": 3.37687,
+   "strip": 3.1972,
+   "ground": 3.1972,
+   "slope_deg": 10.209
+  },
+  {
+   "x": 73.8,
+   "z": 88.15,
+   "kind": "anchor",
+   "height": 4.78526,
+   "terrain": 5.06181,
+   "strip": 4.85945,
+   "ground": 4.85945,
+   "slope_deg": 14.135
+  },
+  {
+   "x": -59.0,
+   "z": 110.35,
+   "kind": "anchor",
+   "height": 4.44407,
+   "terrain": 4.50843,
+   "strip": 4.37544,
+   "ground": 4.37544,
+   "slope_deg": 8.776
+  },
+  {
+   "x": 21.0,
+   "z": 110.35,
+   "kind": "anchor",
+   "height": 2.97664,
+   "terrain": 3.01772,
+   "strip": 2.93775,
+   "ground": 2.93775,
+   "slope_deg": 3.325
+  },
+  {
+   "x": 57.6286,
+   "z": -88.15,
+   "kind": "anchor",
+   "height": 4.25317,
+   "terrain": 4.50685,
+   "strip": 4.36041,
+   "ground": 4.36041,
+   "slope_deg": 7.18
+  },
+  {
+   "x": 18.2,
+   "z": -88.15,
+   "kind": "anchor",
+   "height": 3.29917,
+   "terrain": 3.56477,
+   "strip": 3.39337,
+   "ground": 3.39337,
+   "slope_deg": 9.318
+  },
+  {
+   "x": -8.0857,
+   "z": -88.15,
+   "kind": "anchor",
+   "height": 3.1156,
+   "terrain": 3.39231,
+   "strip": 3.1972,
+   "ground": 3.1972,
+   "slope_deg": 13.746
+  },
+  {
+   "x": -73.8,
+   "z": -88.15,
+   "kind": "anchor",
+   "height": 4.78526,
+   "terrain": 5.05802,
+   "strip": 4.85945,
+   "ground": 4.85945,
+   "slope_deg": 15.424
+  },
+  {
+   "x": 59.0,
+   "z": -110.35,
+   "kind": "anchor",
+   "height": 4.43134,
+   "terrain": 4.48619,
+   "strip": 4.37544,
+   "ground": 4.37544,
+   "slope_deg": 7.339
+  },
+  {
+   "x": -21.0,
+   "z": -110.35,
+   "kind": "anchor",
+   "height": 2.98067,
+   "terrain": 3.02438,
+   "strip": 2.93775,
+   "ground": 2.93775,
+   "slope_deg": 5.482
+  },
+  {
+   "x": 0.0,
+   "z": 142.56,
+   "kind": "anchor",
+   "height": 3.59434,
+   "terrain": 3.59451,
+   "strip": 3.6243,
+   "ground": 3.6243,
+   "slope_deg": 15.301
+  },
+  {
+   "x": 70.0,
+   "z": 138.56,
+   "kind": "anchor",
+   "height": 5.89111,
+   "terrain": 6.0545,
+   "strip": 5.92092,
+   "ground": 5.92092,
+   "slope_deg": 15.619
+  },
+  {
+   "x": -70.0,
+   "z": 138.56,
+   "kind": "anchor",
+   "height": 5.04411,
+   "terrain": 5.26782,
+   "strip": 5.074,
+   "ground": 5.074,
+   "slope_deg": 13.614
+  },
+  {
+   "x": -0.0,
+   "z": -142.56,
+   "kind": "anchor",
+   "height": 3.59434,
+   "terrain": 3.59451,
+   "strip": 3.6243,
+   "ground": 3.6243,
+   "slope_deg": 15.301
+  },
+  {
+   "x": -70.0,
+   "z": -138.56,
+   "kind": "anchor",
+   "height": 5.89111,
+   "terrain": 6.05469,
+   "strip": 5.92092,
+   "ground": 5.92092,
+   "slope_deg": 15.619
+  },
+  {
+   "x": 70.0,
+   "z": -138.56,
+   "kind": "anchor",
+   "height": 5.04411,
+   "terrain": 5.26792,
+   "strip": 5.074,
+   "ground": 5.074,
+   "slope_deg": 13.614
+  }
+ ]
+}

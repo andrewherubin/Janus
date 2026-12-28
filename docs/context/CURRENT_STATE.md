@@ -4,22 +4,90 @@
 **Status:** Playable early build. Pure-Python deterministic rules/tooling, a runnable
 Godot 4.8 client (tabbed command shell + 3D mission loop + real ENet LAN co-op session flow),
 generated/imported 3D models, generated mercenary identities/appearance variants,
-3D mercenary platform bays and previews across the command shell, a custom tactical
-contracts map, a real mission loading transition, a shared UI theme across all
-screens, local saves, the 2-step hidden-window auto-relaunch updater, and automated
-Python/GDScript/ENet-smoke checks are implemented and covered by tests. The mission
-uses a shared 2 km historically inspired open battlefield with four large mission POIs, authored allied forward camps and varied 7-entry local objective chains, and a Forward+ grounded-realism presentation (SSAO/glow/volumetric fog, weather
-presets, sight-aligned iron/scope ADS weapon handling with no permanent HUD reticle dot, rig animation, impact/ambient battle FX) with grounded
-acceleration/deceleration movement, single grounded Space jump (coyote/buffer, crouch
-headroom rule, no double jump/hold-repeat), hold-to-crouch, forward sprint, and
-distance-driven embodied stride/view motion (accel/strafe/turn/crouch weight, subtle
-idle breathing, ADS attenuation, bounded landing dip, cumulative amplitudes capped to
-prevent shake), host-authoritative projectile weaponry (per-weapon bullet speed/gravity/drop/drag, travel-time swept-collision impacts, no hitscan damage), host-authoritative Support-only paid co-op revive parity (canonical 25-health cost/heal cap, sender/proximity/state validation), and a 2026-12-26 core gameplay quality pass adding telegraphed deterministic-accuracy enemy fire/bursts, conditional enemy labels, sprint-to-fire weapon control, staged/safe-area HUD markers, centered themed briefing/pause overlays, and Forward+ scene polish (fog clamp fix, seam-free direction-sphere sky clouds, blended field/site patch tones, terrain readability, finer farmhouse plaster). Manual 2-PC
-LAN validation, full gameplay replication, manual GPU visual/performance review,
-manual movement feel QA, manual ADS sight-picture QA, manual QA of the 2 km shared map/POI layouts, and remaining content polish remain partial.
+3D operative platform bays and previews across the command shell, local saves, the
+2-step hidden-window auto-relaunch updater, and automated Python/GDScript/ENet-smoke
+checks are implemented and covered by tests. Active `game/data/` catalogs, contracts,
+identity and saves are **WW1 Somme/Ancre September 1916** (British/German sides, 10
+weapons, 4 roles, shared Ancre/Juniper map, two side-selectable orders, save schema v3
+hard reset) and the Boot/Command Post/Orders/Kit/Loading/Results/Settings/Profile/
+Lobby/Onboarding surfaces are re-themed to the WW1 operations-table/trench-map look with
+committed WW1 soldier/weapon previews. **The playable 3D mission loop still launches the
+temporary legacy WWII mission scene/world** (shared 2 km battlefield, 4 POIs, legacy
+`legacy_ww2_*` catalogs/assets) until the WW1 trench mission runtime lands; it keeps its
+generated/imported 3D world, Forward+ presentation, host-authoritative projectile
+combat, revive/permadeath rules and automated tests. Manual 2-PC LAN validation,
+full gameplay replication, manual GPU visual/performance review, manual movement feel
+QA, ADS sight-picture QA, legacy 2 km map/POI QA and manual WW1 UI 1080p visual/
+accessibility QA remain partial/pending.
 
 This file is the single source of truth for what is implemented. Do not claim
 anything beyond this list without adding code and passing tests.
+
+## WW1 UI Re-Theme, Trench Sector Map & Preview Assets (Implemented 2026-12-28; Trench Mission Runtime Pending)
+
+- **Story/copy & vocabulary:** `StoryCopy` and active screen labels/settings/profile/
+  onboarding/loading/results/menu copy are WW1 Somme/Ancre 1916, Janus contracted
+  specialist section, British/German sides and short atmospheric cues (no WWII/
+  Normandy/Cotentin/1944 references in active UI scripts); onboarding/Field Manual
+  keeps concise steps and all existing flows; profile surfaces the local save v3
+  hard-reset notice/"SAVE V3" note and new-profile confirm text names the fresh v3
+  WW1 profile.
+- **Trench-sector Orders map:** `StrategicMapRules` now carries the
+  `ancre_trois_tilleuls`/`juniper_pocket` trench map data (British/German front and
+  support lines, No Man's Land band, communication trenches, wire belts, sunken road,
+  crater marks, sector landmarks Ferme des Trois Tilleuls, Flooded Crater Basin,
+  Strongpoint Pillbox, Ruined Mill/Château, Aid Post Dugout, Shattered Orchard, Lone
+  Pollard Willow, side-aware pin positions). `TacticalMap` replaces the Cotentin
+  coastline with a custom-drawn blueprint trench map (opposing lines, NML hatching/
+  craters, landmarks/icons, sparse labels, British circular/German diamond side
+  markers, side-coloured pins, legend). Contracts show a side chip/badge and card side
+  text (`BRITISH`/`GERMAN`) with distinct side colours; hidden risk/reward/lock-in
+  invariants remain.
+- **Hub/side flows:** tabs/flow labels are `DEPLOY / SECTION / RECRUIT / ORDERS / KIT /
+  LAN`; role chips/details read roles from `roles_ww1.json` via
+  `ContentService.role_label_for_class` (Rifleman/Bomber/Sniper/Signaller-Bearer),
+  class weapons/kits resolve per side from role data (SMLE/Gewehr 98, Webley/Luger),
+  and the German contract armory/loading/results/lobby previews/weapon follow the
+  contract side. Roster/mercenary/recruit generations keep origin-coherent
+  Brodie/Brodie-netted + khaki/sand/field-brown for British/Commonwealth origins and
+  Stahlhelm/Stahlhelm-netted + feldgrau/slate/field-brown for German origins (Python
+  + GDScript parity).
+- **WW1 preview assets:** new `WW1CharacterLibrary` runtime-loads the committed
+  `game/assets/ww1/characters/{british,german}/*_rifleman_lod0/lod1.glb` (embedded PBR
+  textures, 53-bone rig, cached GLTFDocument scenes, no `.import` dependency) and
+  `game/assets/ww1/weapons/{smle_no1_mk3,gewehr_98}/*_lod0.glb` + `grip_poses.json`;
+  new production `WW1SoldierPoser` adapts the look-dev pose/fit helper.
+  `MercenaryModelPreview` uses WW1 soldiers in Boot/Deploy/Section/Recruit/Lobby/
+  Results/Kit (full previews LOD0, compact cards LOD1), holds a relaxed static
+  unarmed showroom pose, supports explicit contract-side override, and Kit opts into
+  holding the side rifle (SMLE/G98) with fitted arm/finger poses. Primitive/modular
+  fallback remains when assets are disabled/missing; previews stay static `UPDATE_ONCE`,
+  disabled on hidden tabs, and don't run per-frame idle processing.
+- **Backdrop/emblem/glyphs:** `CommandBackdrop` is now a faint Ancre sector trench-map
+  operations table (front/support lines, NML, craters/sunken road/landmarks, lamp
+  pools, paper grain, compass/emblem/vignette); `CommandEmblem` is a brass
+  operations-compass motif; `CommandGlyph` adds Brodie/Brodie-netted/Stahlhelm/
+  Stahlhelm-netted, trench, crater, pillbox, ruin, aid-post, barbed-wire and dugout
+  glyphs; `UITheme.make_glyph`/helmet/gear mappings updated. `MercenaryPortrait`
+  draws WW1 Brodie/Stahlhelm and WW1 gear markers.
+- **Visual verification:** Forward+ probes captured outside the repo at 1600x900 and
+  1920x1080 for Boot, all six Command tabs (including British and German Orders/Kit),
+  Loading, Results (British/German), Settings, Profile, Lobby/LAN and Onboarding under
+  `C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\ui_ww1\` with contact
+  sheets; inspection found coherent muted khaki–feldgrau–mud/overcast operations-table
+  and readable text within budgets.
+- **Tests:** new `tests/unit/ww1_ui_theme_test.gd` (catalogue/paths/fallback, side
+  badges/colours/markers, trench map labels/landmarks, preview binding/LOD/armed
+  rifle, active-script copy isolation, identity coherence, hard-reset v3 notice);
+  updated `strategic_map_test.gd`, `mercenary_model_preview_test.gd`,
+  `character_materials_test.gd`, `ui_polish_test.gd`, `ui_screens_revamp_test.gd`,
+  `loading_screen_test.gd`, `onboarding_help_test.gd`, `profile_diagnostics_test.gd`,
+  `mercenary_visuals_test.gd`, `save_service_test.gd`, Python `test_ui_integration.py`,
+  `test_identity.py`, `test_release_docs.py`; `python tools/dev.py verify/test/coverage`
+  and Godot suite pass (counts in the verification note below). Trench mission
+  runtime/world, traditional runtime character integration into the mission scene,
+  recorded audio wiring and Gates 1-5 sign-off remain pending; legacy mission scene
+  and `legacy_ww2_*` files are intentionally retained for now.
 
 ## WW1 Active Content, Contracts, Identity & Save v3 Pivot (Implemented 2026-12-28; Trench Runtime Pending)
 
@@ -78,15 +146,110 @@ anything beyond this list without adding code and passing tests.
   files, and `mission.gd` compiles/runs with legacy compatibility edits (side/
   era-aware weapon lookup, WW1 gear/helmet attachments) while the full WW1
   trench mission scene/world/UI visual re-theme remains a separate stream.
-- **Verification (2026-12-28):** `python tools/dev.py verify` PASS (including
-  active WW1 content, WW1 sector/roles/missions/identity, legacy migration
-  validation and active order binding); Python suite PASS with new WW1
-  loader/contract/identity/save-v3/paper-loop tests; branch coverage gate PASS;
-  GDScript suite 506 passed / 0 failed / 62 files; deterministic multiplayer
-  harness PASS; ENet lobby + mission headless smokes PASS with WW1 mission data.
-  Remaining pending: WW1 trench mission scene/world runtime and side-symmetric
-  3D pocket, full atmospheric UI re-theme, WW1 character/weapon/terrain runtime
-  asset integration, manual visual/balance/LAN QA, and Gate 1+ sign-off.
+- **Verification (2026-12-28, merged `ww1/pocket-merge` on `origin/main`
+  `cc4c51b` + `ww1/pocket-world` `0ac79cf` + `ww1/ui-theme` `b6b8eeb`):**
+  headless Godot 4.8 import (`--import --quit`) PASS; `python tools/dev.py
+  verify` PASS (repository guardrails; content validation `eras=1, weapons=10,
+  enemies=8, maps=1, missions=2`; WW1 content `sector=juniper_pocket, nodes=18,
+  wires=4, roles=4, weapons=10, missions=2, origins=16`; legacy migration
+  `maps=1, missions=4`; active order binding `missions=2,
+  map=ancre_trois_tilleuls`; environment assets; next-era standards `era=ww1,
+  spikes=7, gates=6`; WW1 performance budgets `terrain_tris=129318,
+  terrain_render_tris=142882, shader_fetches=8, kit_modules=42, weapon_lods=9,
+  character_lods=8, baseline_stations=8`); `python tools/dev.py test` **1209
+  passed / 1 skipped** (env-gated full pocket rebuild) in 288.49 s; branch
+  coverage gate PASS at **97.20%**; `python tools/dev.py godot-test` **523
+  passed / 0 failed / 67 files**; deterministic multiplayer harness 5/5 PASS;
+  ENet headless lobby + mission smokes PASS (`ww1_over_the_top` /
+  `ww1_stand_to`); `tools/ww1_art/verify_pocket.py` PASS including
+  byte-identical rebuild; `tools/ww1_art/verify_terrain.py` PASS byte-identical;
+  `validate_audio_manifest` PASS (65 events / 213 CC0 assets),
+  `validate_assets` PASS, `validate_ww1_characters` PASS,
+  `validate_trench_kit` PASS (42 modules), parity fixtures `--check` OK,
+  release-docs truth tests PASS. Remaining pending: WW1 trench mission
+  scene/world runtime (wiring the pocket look-dev world into mission/UI/era
+  runtime; the legacy mission scene remains the placeholder), WW1
+  character/weapon/terrain runtime integration into that mission scene,
+  recorded/layered audio wiring, manual visual/balance/UI/LAN QA, and Gate 1+
+  sign-off.
+
+## Next-Era (WW1) Juniper Trench 256 m Pocket World (Implemented and merged 2026-12-28; Look-Dev/Pocket Evidence Only, Gates Not Signed Off)
+
+- **Compiled pocket:** a deterministic pure-Python compiler
+  (`tools/ww1_art/pocket_field.py`, `pocket_layout.py`, `build_pocket.py`,
+  `verify_pocket.py`) builds a 256 m frontage x 320 m depth playable pocket
+  inside `ancre_trois_tilleuls` (pocket local coordinates match
+  `sector_ancre_juniper.json` node positions; British line at z=+90 facing -Z,
+  German line at z=-90 facing +Z; exact 180-degree symmetry
+  `(x, y, z) -> (-x, y, -z)`). Committed output under
+  `game/assets/ww1/pocket/`: 513x641 16-bit 0.5 m heightfield, 512x640 hero/extra
+  baked splat maps, 20-chunk 1.28 m terrain mesh (94,320 tris), 109,418-tri
+  corridor strip (strip rows + 14 fine 0.25 m junction patches + 2,606-tri
+  front-facing gap fill + 2,824-tri steep wall backfaces over terrain hole
+  cells), 9,700-tri shadow
+  proxy, 3,016-tri outer apron, 7,838-tri water mesh (basin, 20 flooded craters,
+  14 sumps; ~504 m2), 391-sample runtime parity fixtures and metadata. Render
+  terrain total 206,754 tris (<=300k cap; body terrain 94,320 <=150k typical);
+  shadow estimate 238,236 tris (<=250k).
+- **Reused terrain stack:** shared 128 m terrain assets/HDRI under
+  `game/assets/ww1/terrain/` and the opaque 8-fetch
+  `game/shaders/ww1/terrain_ww1.gdshader`, extended backward-compatibly with
+  rectangular `patch_min` / `patch_extent` / `patch_half_extent` bounds and an
+  optional `specular_scale` wet-glare control (defaults preserve prior look-dev
+  behaviour).
+- **Trench network and landmarks:** 18 mirrored polylines (1,215.6 m
+  centreline): front lines with fire bays/traverses/strongpoints, support
+  lines, communication trenches, listening saps and dugout spurs; measured bay
+  depth median 2.19 m (2.14-2.39), floor width median 1.18 m (min 1.12), fire
+  step max 0.30 m (<=0.34), traverse spacing median 6.57 m, comm depth 2.13 m /
+  floor 1.20 m; sunken road, farm and mill cellars, flooded basin at
+  (-70, -10), 164 craters (27 lane, 112 scatter, 55 flooded), exact symmetric
+  8.4 m wire gaps at (58, 60) / (-58, -60), and anchored landmarks (ruined
+  farm, mill, pillbox strongpoint, basin, orchard, graveyard, lone tree, sunken
+  road, aid post, listening post).
+- **Runtime sampler/collision helper:** `game/src/rules/ww1_terrain_field.gd`
+  (`WW1TerrainField`): bilinear 0.5 m heightfield, exact chunk triangulation
+  height, exact max strip triangle height, ground preference and source,
+  normals/slope/floor info, 0.4 m capsule / 0.35 m floor snap / 46 degree
+  standability, per-chunk heightmap builder and mirror helpers. Committed
+  fixtures match Python within 5e-6 m height/terrain/strip/ground and 0.0005
+  degree slope.
+- **Deterministic kit layout:** `pocket_layout.py` writes
+  `game/assets/ww1/pocket/pocket_kit.json`: 1,237 instances (489 British + 489
+  German + 259 neutral) using 40 of the 42 existing trench-kit module types,
+  581,862 LOD0 tris, 269,758 selected shadow tris, exact 180-degree
+  British/German position/basis twins, 44 anchors plus 18 traversal anchors
+  (12 ladder, 6 vault) validated against `core.ww1_movement`; grounding worst
+  float 0.335 m / bury -1.12 m; 2,410 walk-corridor samples with zero capsule
+  or clearance violations; wire-gap crossing lane, sunken road and cellar
+  entry/floor walkability checks pass. Includes trench dressing, sandbags,
+  wire belts, duckboards, revetments, fire-step boards, ladders, ruins,
+  orchard, graveyard, lone tree, pillbox emplacement, aid post, basin wreckage
+  and crater debris.
+- **Runnable Godot loader and lab:** `game/src/ui/ww1_pocket_world.gd`
+  (`WW1PocketWorld`, reusable `Node3D`) asynchronously builds the overcast
+  lighting/sky/fog/ACES environment, terrain chunks, strip, shadow proxy,
+  apron, water and per-module MultiMesh kit (shared 9-material ORM palette;
+  uncompressed runtime texture path default) across frames with staged timing
+  stats. Lab scene `lookdev/pocket_world/pocket_world_lab.tscn`/`.gd` provides
+  `--shot` / `--shots` / `--bench` modes and 7 fixed stations
+  (`allied_front_inside`, `allied_firestep_nml`, `nml_crossing`,
+  `german_strongpoint`, `flooded_basin`, `aid_post_support`, `overview`);
+  local GTX 1070 Ti Forward+ warm load ~1.72-1.85 s in final benches
+  (1.76-2.13 s across runs; <=4 s target), max step ~0.45-0.49 s; final
+  1920x1080 + 1600x900 renders and 150-frame benches are
+  temp artifacts outside the repo and are summarized in
+  `docs/lookdev/POCKET_WORLD.md`.
+- **Tests/validation:** `game/tests/unit/tools/test_ww1_pocket.py` and
+  `tests/unit/ww1_terrain_field_test.gd` cover static spec/budget validation,
+  network/crater symmetry, field/fixture parity, capsule floors, chunk
+  heightmap, deterministic kit rebuild to exact committed bytes, side
+  symmetry, walk coverage, world/lab resource contract and env-gated full
+  byte-identical rebuild; `python tools/ww1_art/verify_pocket.py` (including
+  deterministic byte-identical rebuild) passes. This is pocket look-dev /
+  runtime evidence only: characters/weapons are not yet integrated into the
+  pocket scene, mission/UI/era switching are not wired, external blind/manual
+  review and Gates 1-5 sign-off remain pending.
 
 ## Next-Era (WW1) Pivot Standards & Spike Phase (Adopted 2026-12-27; Implementation Not Started)
 
@@ -614,8 +777,12 @@ anything beyond this list without adding code and passing tests.
   wrecks; manual reference-GPU 1080p visual/performance soak QA remains pending
   (V1-027).
 
-## Atmospheric Command-Post UI Declutter Pass (Implemented, Manual QA Pending, 2026-12-27)
+## Atmospheric Command-Post UI Declutter Pass (Implemented, Manual QA Pending, 2026-12-27; Re-themed to WW1 2026-12-28)
 
+- **WW1 re-theme note (2026-12-28):** the screens/backdrop/map/previews described
+  below are now re-themed to WW1 Ancre/Juniper operations-table/trench-map copy
+  and committed WW1 soldier/weapon assets; the Cotentin/WW2 labels and legacy
+  GLB previews listed in this historical entry no longer describe the active UI.
 - **Shell/Boot/utility declutter:** Boot, the tabbed Command Post
   (Deploy/Mercenaries/Recruit/Contracts/Armory/Multiplayer), Loading, Results,
   Settings, Profile, Lobby and the onboarding overlay were rebuilt around an
@@ -1537,7 +1704,8 @@ anything beyond this list without adding code and passing tests.
 | 3D model import pipeline: imported OBJ becomes multi-surface `ArrayMesh` with embedded `StandardMaterial3D` materials; CI runs `godot --headless --path . --import --quit`; `update.ps1` imports after updates; boot retries import on first launch if assets are not yet imported | `game/assets/models/`, `boot.gd`, `update.ps1`, `.github/workflows/ci.yml` | `tests/unit/model_assets_test.gd`; local missing-import boot probe; generated `*.import`/`*.uid` files are ignored |
 | Godot local save/load (`user://` profile, schema v3 `era_pref=ww1`), fresh WW1 hard reset of v2 saves/backups/journal, v3 backup rotation/recovery only, starter roster, generated identity fields preserved, permadeath pruning, active-merc selection persisted, contract reveal/deploy gating, local journal entries with reward summaries + `player_side`, persisted player `player_xp`/derived `player_level` + corrupt-field fallback, persisted `last_reward_summary`/`mission_reward_claimed`, per-merc persisted `unlocked_specializations` | `game/src/app/save_service.gd`, `game/src/app/game_state.gd`, `game/src/rules/mercenary_data.gd` | `tests/unit/save_service_test.gd`, `tests/unit/game_state_test.gd`, `tests/unit/game_state_mission_test.gd` |
 | Godot mercenary identity/appearance runtime: deterministic seeded name/callsign/origin/appearance generation, duplicate avoidance per roster, class model variants, active-merc selection, legacy save migration | `game/src/rules/identity_rules.gd`, `game/src/rules/mercenary_data.gd`, `game/src/rules/roster_rules.gd`, `game/src/app/game_state.gd` | `tests/unit/mercenary_identity_test.gd`, `tests/unit/game_state_test.gd`, `tests/unit/save_service_test.gd` |
-| Tabbed Command shell mercenary/platform UX: reusable headless-safe static/unarmed 3D `MercenaryModelPreview` (SubViewport `UPDATE_ONCE` on change + hidden-tab disable, showroom backdrop/floor/pedestal + layered key/fill/face-fill/warm+cool rim lights + subtle glow/SSAO/filmic tonemap + tighter framing + rigged era-pool CC0 humans with PBR `CharacterMaterialLibrary` tints, modular/primitive fallback, drag rotate, no weapon) placed in numbered `PlatformBay` cards across Deploy (active merc + 6 LAN/open squad bays), Mercenaries (roster lineup/details/uniform-helmet-class-kit customization/make active), Recruit (3 candidates, pick 1, roster cap 3, free refresh/no fee, deterministic candidate pool), Contracts (custom-drawn Cotentin map with 4 historical pins/landmarks + hover/click/keyboard/hidden-reveal contract cards), Armory (class weapon equip/clear, appearance options, loadout summary, locked contract, readiness checklist) and Lobby/Boot/Results compact cards; Results 3D squad manifest; shell header player level/roster chips + XP/contract progress; no standalone armory scene (removed) | `game/src/ui/hub.gd`/`hub.tscn`, `game/src/ui/platform_bay.gd`, `game/src/ui/tactical_map.gd`, `game/src/ui/mercenary_model_preview.gd`, `game/src/ui/mercenary_portrait.gd`, `game/src/ui/results.gd`, `game/src/ui/lobby_panel.gd`, `game/src/rules/strategic_map_rules.gd` | `tests/unit/mercenary_ui_test.gd`, `tests/unit/mercenary_model_preview_test.gd`, `tests/unit/ui_screens_revamp_test.gd`, `tests/unit/strategic_map_test.gd`, `tests/unit/mercenary_identity_test.gd` |
+| WW1 UI re-theme (2026-12-28): story/copy, side badges/colours/markers, Ancre/Juniper trench map, WW1 Brodie/Stahlhelm + rifle showroom previews, operations-table backdrop/emblem/glyphs, side-coherent identity generation, v3 hard-reset notice | `game/src/rules/story_copy.gd`, `strategic_map_rules.gd`, `contract_rules.gd`, `identity_rules.gd`, `loading_rules.gd`, `game/src/core/identity.py`, `game/src/ui/ww1_character_library.gd`, `ww1_soldier_poser.gd`, `mercenary_model_preview.gd`, `mercenary_portrait.gd`, `platform_bay.gd`, `tactical_map.gd`, `command_backdrop.gd`, `command_emblem.gd`, `command_glyph.gd`, `ui_theme.gd`, `boot.gd`, `hub.gd`, `loading.gd`, `results.gd`, `lobby_panel.gd`, `profile.gd`, `settings.gd` | `tests/unit/ww1_ui_theme_test.gd`, `strategic_map_test.gd`, `mercenary_model_preview_test.gd`, `character_materials_test.gd`, `mercenary_visuals_test.gd`, `ui_polish_test.gd`, `ui_screens_revamp_test.gd`, `loading_screen_test.gd`, `onboarding_help_test.gd`, `profile_diagnostics_test.gd`, `save_service_test.gd`, `game/tests/integration/core/test_ui_integration.py`, `game/tests/unit/core/test_identity.py` |
+| Tabbed Command shell mercenary/platform UX (historical 2026-12-27 entry; UI re-themed to WW1 2026-12-28): reusable headless-safe static/unarmed 3D `MercenaryModelPreview` (SubViewport `UPDATE_ONCE` on change + hidden-tab disable, showroom backdrop/floor/pedestal + layered key/fill/face-fill/warm+cool rim lights + subtle glow/SSAO/filmic tonemap + tighter framing + rigged era-pool CC0 humans with PBR `CharacterMaterialLibrary` tints, modular/primitive fallback, drag rotate, no weapon) placed in numbered `PlatformBay` cards across Deploy (active merc + 6 LAN/open squad bays), Mercenaries (roster lineup/details/uniform-helmet-class-kit customization/make active), Recruit (3 candidates, pick 1, roster cap 3, free refresh/no fee, deterministic candidate pool), Contracts (custom-drawn Cotentin map with 4 historical pins/landmarks + hover/click/keyboard/hidden-reveal contract cards), Armory (class weapon equip/clear, appearance options, loadout summary, locked contract, readiness checklist) and Lobby/Boot/Results compact cards; Results 3D squad manifest; shell header player level/roster chips + XP/contract progress; no standalone armory scene (removed) | `game/src/ui/hub.gd`/`hub.tscn`, `game/src/ui/platform_bay.gd`, `game/src/ui/tactical_map.gd`, `game/src/ui/mercenary_model_preview.gd`, `game/src/ui/mercenary_portrait.gd`, `game/src/ui/results.gd`, `game/src/ui/lobby_panel.gd`, `game/src/rules/strategic_map_rules.gd` | `tests/unit/mercenary_ui_test.gd`, `tests/unit/mercenary_model_preview_test.gd`, `tests/unit/ui_screens_revamp_test.gd`, `tests/unit/strategic_map_test.gd`, `tests/unit/mercenary_identity_test.gd` |
 | Shared command-post UI theme + visual flair: grounded bone/olive/brass/rust palette, typography/spacing rhythm, layered backdrop (deep gradient + procedural `CommandBackdrop` grid, deterministic paper grain, registration ticks, compass watermark, vignette + top brass rails), procedural `CommandEmblem` insignia, shadowed panel kinds (panel/alt/inset/hero/status/card/banner/brass/rail/modal with accent top rails), primary/secondary/ghost/danger/card/class button variants + compact `style_option_button`, hover/pressed/disabled and expanded focus rings, chips/keycaps/status dots/stat tiles/section-header rails, progress bars, framed headers with logo plate + rule, headless-safe entrance fade (`play_entrance`), initial-focus helper (`request_focus`) and `change_scene` helper (last_scene_target meta + in-tree-only change); applied across Boot, tabbed Command shell, platform bays, tactical map, Loading, Lobby panel, Results, Settings and mission overlays | `game/src/ui/ui_theme.gd`, `game/src/ui/command_backdrop.gd`, `game/src/ui/command_emblem.gd`, `game/src/ui/boot.gd`, `game/src/ui/hub.gd`, `game/src/ui/platform_bay.gd`, `game/src/ui/tactical_map.gd`, `game/src/ui/loading.gd`, `game/src/ui/lobby_panel.gd`, `game/src/ui/lobby.gd`, `game/src/ui/results.gd`, `game/src/ui/settings.gd`, `game/src/ui/mercenary_portrait.gd` | `tests/unit/ui_theme_test.gd`, `tests/unit/ui_screens_revamp_test.gd`, `tests/unit/ui_polish_test.gd` |
 | Screen-by-screen UX revamp (V1-073 partial): Boot identity showcase with tag chips + grouped updater card and prominent Play/Command action; tabbed Command shell header/utilities (Settings/Profile/Manual/Menu) + 6 tabs + Deploy->Contracts->Armory flow strip/next-step guidance, Deploy roster tiles/active platform/6 LAN squad bays, Mercenaries lineup/detail/customization/make active, Recruit 3-candidate pick-1/full guidance/refresh, Contracts custom map + contract cards/brief, Armory roster/kit/appearance/checklist/contract summary/gated deploy, Loading progress/failure/retry/return, Multiplayer embedded lobby; standalone Lobby connection/status chips, 4-step guide, copyable host address, scrollable squad slots/player lock chips, active-merc status chip; Results outcome banner/emblem + contract/mission/era/risk chips, grouped rewards/progression/unlock panels + XP bar, styled manifest cards, primary action swaps to Return to Command when roster is empty; Settings grouped Aim/Display panels, keycap control rows, saved/unsaved status panel; keyboard focus starts on primary action; all six shell pages + chrome fit 1280x720 safe content in stress layouts (full roster, contracts) | `game/src/ui/boot.gd`, `game/src/ui/hub.gd`, `game/src/ui/platform_bay.gd`, `game/src/ui/tactical_map.gd`, `game/src/ui/loading.gd`, `game/src/ui/lobby_panel.gd`, `game/src/ui/lobby.gd`, `game/src/ui/results.gd`, `game/src/ui/settings.gd` | `tests/unit/ui_polish_test.gd`, `tests/unit/ui_screens_revamp_test.gd`, `tests/unit/mercenary_ui_test.gd`, `tests/unit/strategic_map_test.gd`, `tests/unit/loading_screen_test.gd`; manual visual QA at 1280x720/1920x1080 pending |
 | Godot content service + rules/data classes (parallel GDScript rules/content for runtime, including identity/appearance tables and migration, contract `mission_id` + bound/legacy mission resolution, enemy composition summaries, deterministic `TerrainHeight` elevation sampler + Python parity fixture) | `game/src/app/content_service.gd`, `game/src/rules/*.gd` (incl. `terrain_height.gd`), `game/data/*.json`, `game/tests/parity/terrain_height_cases.json` | `tests/unit/content_service_test.gd`, `tests/unit/roster_rules_test.gd`, `tests/unit/mercenary_identity_test.gd`, `tests/unit/contract_mission_binding_test.gd`, `tests/unit/map_elevation_test.gd` |

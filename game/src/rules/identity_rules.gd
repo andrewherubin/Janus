@@ -229,8 +229,11 @@ static func generate(
 	var callsign := _unique_callsign(rng, used_callsigns)
 	var origin_id := _pick(rng, ORIGIN_IDS)
 	var skin_tone := _pick(rng, SKIN_TONES)
-	var uniform_palette := _pick(rng, UNIFORM_PALETTES)
-	var helmet_variant := _pick(rng, HELMET_VARIANTS)
+	var side := origin_side(origin_id)
+	var palette_options: Array = ["khaki", "sand", "field_brown"] if side == "british_commonwealth" else ["feldgrau", "slate", "field_brown"]
+	var helmet_options: Array = ["brodie", "brodie_netted"] if side == "british_commonwealth" else ["stahlhelm", "stahlhelm_netted"]
+	var uniform_palette := _pick(rng, palette_options)
+	var helmet_variant := _pick(rng, helmet_options)
 	var gear_variant := _pick(rng, gear_options)
 	var origin_era := ORIGIN_ERAS[0] if ORIGIN_ERAS.size() == 1 else _pick(rng, ORIGIN_ERAS)
 	return {
@@ -334,6 +337,19 @@ static func origin_label(origin_id: String) -> String:
 	if typeof(entry) != TYPE_DICTIONARY:
 		return "Unknown Origin"
 	return str((entry as Dictionary).get("label", "Unknown Origin"))
+
+
+static func origin_side(origin_id: String) -> String:
+	if origin_id in [
+		"silesian_foundryman", "bavarian_forester", "prussian_landowner",
+		"hanover_railman", "saxon_mechanic", "ruhr_miner",
+	]:
+		return "german_empire"
+	return "british_commonwealth"
+
+
+static func origin_helmet(origin_id: String) -> String:
+	return "stahlhelm" if origin_side(origin_id) == "german_empire" else "brodie"
 
 
 static func helmet_label(helmet_variant: String) -> String:

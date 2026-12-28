@@ -7,6 +7,16 @@
 **See also:** `docs/KNOWN_ISSUES.md`, `docs/PLAYTEST.md`,
 `docs/RELEASE_CHECKLIST.md`, `docs/context/CURRENT_STATE.md`.
 
+**Current-tree note (2026-12-28):** active data/contracts/identity/save v3 and
+the Boot/Command Post/Orders/Kit/Results/Loading/Profile/Settings/onboarding UI
+are re-themed to the WW1 Somme/Ancre September 1916 pivot (British/German sides,
+trench-sector map, committed WW1 soldier/weapon previews, local save v3 hard
+reset). A compiled 256 m Juniper Trench pocket world look-dev lab (terrain/kit
+assets, runtime sampler/loader, 7 stations) is also merged and validates
+byte-identically, but is not yet wired into the mission runtime/UI; the
+playable mission loop below is still the temporary legacy WWII mission
+scene/world until the WW1 trench runtime lands.
+
 ### What this build includes
 
 - Playable Godot 4.8 Forward+ client: Boot, Hub, Armory, Lobby, Mission,

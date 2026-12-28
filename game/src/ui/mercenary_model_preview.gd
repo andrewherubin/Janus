@@ -5,6 +5,8 @@ extends Control
 ## rigged character model, unarmed showroom stance).
 
 const MODEL_DIR := "res://game/assets/models/"
+const CATEGORY_LIBRARY = preload("res://game/src/ui/ww1_character_library.gd")
+const SOLDIER_POSER = preload("res://game/src/ui/ww1_soldier_poser.gd")
 const CLASS_WEAPON_IDS := {
 	"vanguard": "smle_no1_mk3",
 	"marksman": "smle_no1_mk3",
@@ -18,10 +20,14 @@ const FALLBACK_HELMET := Color(0.23, 0.26, 0.18, 1.0)
 var compact: bool = false
 var force_fallback: bool = false
 var use_rigged_assets: bool = true
+var use_ww1_assets: bool = true
+var armed: bool = false
+var player_side: String = ""
 var mesh_loader: Callable = Callable()
 var _merc: MercenaryData = null
 var _built: bool = false
 var _use_models: bool = false
+var _use_ww1_rig: bool = false
 var _container: SubViewportContainer = null
 var _viewport: SubViewport = null
 var _environment: WorldEnvironment = null
@@ -30,6 +36,12 @@ var _stage: Node3D = null
 var _model_root: Node3D = null
 var _character_actor: CharacterActor = null
 var _character_asset_id: String = ""
+var _character_faction: String = ""
+var _character_lod: int = 0
+var _ww1_root: Node3D = null
+var _ww1_skeleton: Skeleton3D = null
+var _ww1_mesh: MeshInstance3D = null
+var _weapon_node: Node3D = null
 var _showcase_animation: String = "idle"
 var _frame: Panel = null
 var _lights: Array[Light3D] = []
@@ -87,7 +99,7 @@ func _request_render() -> void:
 
 
 func _update_processing() -> void:
-	var keep_running := _merc != null and (_auto_rotate or _showcase_animation != "idle")
+	var keep_running := _merc != null and _auto_rotate
 	set_process(keep_running)
 
 
@@ -322,6 +334,33 @@ func set_merc(merc: MercenaryData) -> void:
 	_request_render()
 
 
+func set_player_side(side: String) -> void:
+	var clean := side.strip_edges()
+	if clean == player_side:
+		return
+	player_side = clean
+	if _merc != null:
+		_rebuild_model()
+		_request_render()
+
+
+func get_player_side() -> String:
+	return player_side
+
+
+func set_armed(value: bool) -> void:
+	if armed == value:
+		return
+	armed = value
+	if _merc != null:
+		_rebuild_model()
+		_request_render()
+
+
+func is_armed() -> bool:
+	return armed
+
+
 func get_merc() -> MercenaryData:
 	return _merc
 
@@ -331,11 +370,43 @@ func is_using_models() -> bool:
 
 
 func is_using_rigged_models() -> bool:
+	if _use_ww1_rig and _ww1_root != null and _ww1_skeleton != null:
+		return true
 	return _character_actor != null and _character_actor.is_valid_actor()
+
+
+func is_using_ww1_rig() -> bool:
+	return _use_ww1_rig and _ww1_root != null and _ww1_skeleton != null
 
 
 func get_character_asset_id() -> String:
 	return _character_asset_id
+
+
+func get_character_faction() -> String:
+	return _character_faction
+
+
+func get_character_lod() -> int:
+	return _character_lod
+
+
+func get_character_asset_path() -> String:
+	if _character_faction == "":
+		return ""
+	return CATEGORY_LIBRARY.asset_path(_character_faction, _character_lod)
+
+
+func get_character_skeleton() -> Skeleton3D:
+	return _ww1_skeleton
+
+
+func get_character_mesh() -> MeshInstance3D:
+	return _ww1_mesh
+
+
+func get_weapon_node() -> Node3D:
+	return _weapon_node
 
 
 func get_character_actor() -> CharacterActor:
@@ -447,22 +518,30 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _release_model_root() -> void:
-	if _model_root == null:
-		return
-	if _character_actor != null and _character_actor.mesh_instance != null and _character_actor.mesh_instance.mesh != null:
-		var rig_mesh := _character_actor.mesh_instance
-		for surface_index in range(rig_mesh.mesh.get_surface_count()):
-			rig_mesh.set_surface_override_material(surface_index, null)
-	if _model_root.get_parent() != null:
-		_model_root.get_parent().remove_child(_model_root)
-	_model_root.free()
+	if _model_root != null:
+		if _character_actor != null and _character_actor.mesh_instance != null and _character_actor.mesh_instance.mesh != null:
+			var rig_mesh := _character_actor.mesh_instance
+			for surface_index in range(rig_mesh.mesh.get_surface_count()):
+				rig_mesh.set_surface_override_material(surface_index, null)
+		if _model_root.get_parent() != null:
+			_model_root.get_parent().remove_child(_model_root)
+		_model_root.free()
 	_model_root = null
+	_character_actor = null
+	_ww1_root = null
+	_ww1_skeleton = null
+	_ww1_mesh = null
+	_weapon_node = null
+	_use_ww1_rig = false
+	_character_faction = ""
+	_character_lod = 0
 
 
 func _rebuild_model() -> void:
 	_release_model_root()
 	_override_materials.clear()
 	_use_models = false
+	_use_ww1_rig = false
 	_character_actor = null
 	_character_asset_id = ""
 	if _stage == null:
@@ -474,10 +553,8 @@ func _rebuild_model() -> void:
 	if _merc == null:
 		_request_render()
 		return
-	var rigged := _build_rigged_character(_model_root, _merc)
+	var rigged := _build_ww1_character(_model_root, _merc)
 	if not rigged.is_empty():
-		_character_actor = rigged.get("actor") as CharacterActor
-		_character_asset_id = str(rigged.get("asset_id", ""))
 		_use_models = true
 		_request_render()
 		return
@@ -486,21 +563,148 @@ func _rebuild_model() -> void:
 	_request_render()
 
 
-func _build_rigged_character(parent: Node3D, merc: MercenaryData) -> Dictionary:
-	if force_fallback or not use_rigged_assets or merc == null:
+func _build_ww1_character(parent: Node3D, merc: MercenaryData) -> Dictionary:
+	if force_fallback or not use_rigged_assets or not use_ww1_assets or merc == null:
 		return {}
-	var asset_id := CharacterAssetLibrary.mercenary_asset_for(merc)
-	var actor := CharacterActor.new()
-	actor.name = "CharacterRig"
-	if not actor.setup(asset_id, CharacterAssetLibrary.DEFAULT_HEIGHT_M, _showcase_animation):
-		actor.free()
+	if not CATEGORY_LIBRARY.asset_exists(CATEGORY_LIBRARY.faction_for_merc(merc, player_side), 1 if compact else 0):
+		var fallback_faction := CATEGORY_LIBRARY.faction_for_merc(merc, player_side)
+		if not CATEGORY_LIBRARY.asset_exists(fallback_faction, 0):
+			return {}
+	var faction := CATEGORY_LIBRARY.faction_for_merc(merc, player_side)
+	var lod := 1 if compact else 0
+	var rig := CATEGORY_LIBRARY.load_character(faction, lod)
+	if rig.is_empty() and lod != 0:
+		faction = CATEGORY_LIBRARY.faction_for_merc(merc, player_side)
+		rig = CATEGORY_LIBRARY.load_character(faction, 0)
+		lod = 0
+	if rig.is_empty():
 		return {}
-	# Feet rest on the pedestal top, normalized rig is 1.8 m tall.
-	actor.position = Vector3(0.0, -0.80, 0.0)
-	parent.add_child(actor)
-	actor.set_tint(CharacterAssetLibrary.identity_tint(merc), 0.0)
-	actor.advance_showcase(0.0, _showcase_animation)
-	return {"actor": actor, "asset_id": asset_id, "use_models": true}
+	var node := rig.get("root") as Node3D
+	var skeleton := rig.get("skeleton") as Skeleton3D
+	var mesh := rig.get("mesh") as MeshInstance3D
+	if node == null or skeleton == null or mesh == null:
+		if node != null:
+			node.free()
+		return {}
+	node.name = "CharacterRig"
+	node.position = Vector3(0.0, -0.80 - float(rig.get("feet_offset_y", 0.0)), 0.0)
+	parent.add_child(node)
+	_ww1_root = node
+	_ww1_skeleton = skeleton
+	_ww1_mesh = mesh
+	_character_faction = faction
+	_character_lod = lod
+	_character_asset_id = str(rig.get("asset_id", ""))
+	_use_ww1_rig = true
+	_apply_ww1_material(merc, faction)
+	if armed:
+		_attach_armed_weapon(faction, skeleton, node)
+	else:
+		_pose_preview_idle(skeleton)
+	return {"use_models": true, "faction": faction, "lod": lod, "asset_id": _character_asset_id}
+
+
+func _apply_ww1_material(merc: MercenaryData, faction: String) -> void:
+	if _ww1_mesh == null or _ww1_mesh.mesh == null:
+		return
+	var tint := CATEGORY_LIBRARY.identity_tint(merc, faction)
+	for surface_index in range(_ww1_mesh.mesh.get_surface_count()):
+		var source := _ww1_mesh.mesh.surface_get_material(surface_index)
+		if source is StandardMaterial3D:
+			var mat := (source as StandardMaterial3D).duplicate() as StandardMaterial3D
+			if mat == null:
+				continue
+			mat.resource_name = "ww1_character"
+			mat.albedo_color = tint
+			mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			_ww1_mesh.set_surface_override_material(surface_index, mat)
+			_override_materials.append(mat)
+
+
+func _pose_preview_idle(skeleton: Skeleton3D) -> void:
+	if skeleton == null:
+		return
+	var poser = SOLDIER_POSER.new()
+	poser.setup(skeleton)
+	var grip_doc: Dictionary = CATEGORY_LIBRARY.load_grip_poses()
+	poser.reset()
+	poser.rotate_world("spine_01", Vector3.RIGHT, 1.0)
+	poser.rotate_world("head", Vector3.UP, -4.0)
+	poser.solve_fk()
+	poser.ik_leg("l", Vector3(0.15, 0.04, 0.02), Vector3(0.15, 0.35, 1.0), 6.0)
+	poser.ik_leg("r", Vector3(-0.15, 0.04, -0.02), Vector3(-0.15, 0.35, 1.0), -8.0)
+	poser.solve_fk()
+	poser.ik_arm_oriented("l", Vector3(0.25, 0.84, 0.06), Vector3(0.04, -1.0, 0.02), Vector3(-1.0, 0.0, 0.0), Vector3(0.24, -0.80, -0.55))
+	poser.ik_arm_oriented("r", Vector3(-0.25, 0.83, 0.06), Vector3(-0.04, -1.0, 0.02), Vector3(1.0, 0.0, 0.0), Vector3(-0.24, -0.80, -0.55))
+	poser.solve_fk()
+	if not grip_doc.is_empty():
+		poser.apply_grip_pose(grip_doc, "", "relaxed")
+		poser.solve_fk()
+	poser.apply()
+
+
+func _attach_armed_weapon(faction: String, skeleton: Skeleton3D, root: Node3D) -> void:
+	if skeleton == null or root == null:
+		return
+	var weapon_id: String = CATEGORY_LIBRARY.weapon_id_for_faction(faction)
+	var weapon: Node3D = CATEGORY_LIBRARY.load_weapon(weapon_id)
+	if weapon == null:
+		return
+	weapon.name = "Gun"
+	var sling := weapon.find_child("Sling", true, false)
+	if sling is Node3D:
+		(sling as Node3D).visible = false
+	var poser = SOLDIER_POSER.new()
+	poser.setup(skeleton)
+	var xf := _pose_preview_rifle(poser, weapon_id)
+	weapon.transform = xf
+	root.add_child(weapon)
+	_weapon_node = weapon
+
+
+static func _weapon_basis(aim: Vector3, up_hint: Vector3) -> Basis:
+	var a := aim.normalized()
+	var x := a.cross(up_hint)
+	if x.length_squared() < 0.0001:
+		x = a.cross(Vector3.RIGHT)
+	x = x.normalized()
+	var z := -a
+	var y := z.cross(x).normalized()
+	return Basis(x, y, z)
+
+
+func _pose_preview_rifle(poser, weapon_id: String) -> Transform3D:
+	var grip_doc: Dictionary = CATEGORY_LIBRARY.load_grip_poses()
+	var butt := Vector3(0.0, -0.070, 0.352)
+	if weapon_id == "gewehr_98":
+		butt = Vector3(0.0, -0.074, 0.352)
+	poser.reset()
+	poser.add_world_offset("pelvis", Vector3(0.0, -0.025, 0.0))
+	poser.rotate_world("pelvis", Vector3.UP, -8.0)
+	poser.rotate_world("spine_01", Vector3.UP, -6.0)
+	poser.rotate_world("spine_01", Vector3.RIGHT, 3.0)
+	poser.rotate_world("spine_02", Vector3.UP, -8.0)
+	poser.rotate_world("spine_02", Vector3.RIGHT, 3.0)
+	poser.rotate_world("spine_03", Vector3.UP, -6.0)
+	poser.rotate_world("spine_03", Vector3.RIGHT, 2.0)
+	poser.rotate_world("neck_01", Vector3.UP, 8.0)
+	poser.rotate_world("head", Vector3.UP, 10.0)
+	poser.rotate_world("clavicle_l", Vector3.UP, -14.0)
+	poser.solve_fk()
+	poser.ik_leg("l", Vector3(0.17, 0.07, 0.15), Vector3(0.15, 0.35, 1.0), 8.0)
+	poser.ik_leg("r", Vector3(-0.17, 0.07, -0.10), Vector3(-0.15, 0.35, 1.0), -22.0)
+	poser.solve_fk()
+	var aim := Vector3(0.50, -0.02, 1.0).normalized()
+	var wb := _weapon_basis(aim, Vector3.UP)
+	var anchor: Vector3 = poser.bone_pos("upperarm_r")
+	var butt_world: Vector3 = anchor + Vector3(0.060, -0.045, 0.055)
+	var xf := Transform3D(wb, butt_world - wb * butt)
+	if not grip_doc.is_empty():
+		poser.apply_weapon_fit_arm(grip_doc, weapon_id, "r", xf, Vector3(-0.62, -0.78, -0.55))
+		poser.apply_weapon_fit_arm(grip_doc, weapon_id, "l", xf, Vector3(0.45, -0.95, -0.20))
+	poser.solve_fk()
+	poser.apply()
+	return xf
 
 
 func _model_mesh(model_name: String) -> Mesh:

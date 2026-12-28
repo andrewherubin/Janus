@@ -9276,7 +9276,7 @@ func _build_briefing_overlay() -> void:
 	body.custom_minimum_size = Vector2(712, 0)
 	body.add_theme_constant_override("line_spacing", 3)
 	var mission_name := str(_mission_def.get("name", "Mission"))
-	var era := str(GameState.active_contract.era).to_upper() if GameState.active_contract != null else "WWII"
+	var era := str(GameState.active_contract.era).to_upper() if GameState.active_contract != null else "WW1"
 	var setting := _mission_setting()
 	var lines: Array[String] = []
 	var active_merc := GameState.get_active_merc()
@@ -11772,7 +11772,7 @@ func _mission_setting() -> String:
 		return "Cold War Zone"
 	if era == "modern":
 		return "Modern Zone"
-	return "WWII Field Outpost"
+	return "Ancre Sector, September 1916"
 
 
 func _apply_runtime_settings() -> void:
@@ -14995,7 +14995,7 @@ func _mission_header_lines() -> Array[String]:
 	var lines: Array[String] = []
 	var contract_id := GameState.active_contract.id if GameState.active_contract != null else "(none)"
 	var mission_name := str(_mission_def.get("name", "Mission"))
-	var era_name := str(GameState.active_contract.era).to_upper() if GameState.active_contract != null else "WWII"
+	var era_name := str(GameState.active_contract.era).to_upper() if GameState.active_contract != null else "WW1"
 	var setting := _mission_setting()
 	var net_label := "SOLO"
 	if _is_net_mode():

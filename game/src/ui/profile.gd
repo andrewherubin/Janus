@@ -166,7 +166,8 @@ func _build_ui() -> void:
 	var spacer_left := Control.new()
 	spacer_left.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	lv.add_child(spacer_left)
-	var local_note := UITheme.make_label("LOCAL ONLY · NO TELEMETRY", UITheme.FONT_MICRO, UITheme.COLOR_DIM, false)
+	var local_note := UITheme.make_label("LOCAL ONLY · SAVE V3 · NO TELEMETRY", UITheme.FONT_MICRO, UITheme.COLOR_DIM, false)
+	local_note.name = "ProfileLocalNote"
 	lv.add_child(local_note)
 
 	var right := UITheme.make_panel("panel", 11)
@@ -253,8 +254,9 @@ func _refresh() -> void:
 	if typeof(profile_dict) == TYPE_DICTIONARY:
 		profile_id = str((profile_dict as Dictionary).get("id", ""))
 	var roster_names: Array[String] = []
+	var content := ContentService.new()
 	for merc in GameState.roster:
-		roster_names.append("%s (%s)" % [merc.display_name(), merc.class_type.capitalize()])
+		roster_names.append("%s (%s)" % [merc.display_name(), content.role_label_for_class(merc.class_type)])
 	var roster_text := "none" if roster_names.is_empty() else ", ".join(roster_names)
 	var last_result_text := "none"
 	if GameState.last_result != "":
@@ -328,7 +330,7 @@ func _request_action(action: String) -> void:
 	var message := ""
 	match action:
 		"new_profile":
-			message = "Start new profile? Current save is archived as a local backup."
+			message = "Start fresh v3 WW1 profile? Current save is archived as a local backup."
 		"delete_profile":
 			message = "Delete local save, journal and backups? This cannot be undone."
 		"restore_backup":

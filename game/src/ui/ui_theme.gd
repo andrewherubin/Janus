@@ -2,8 +2,9 @@ class_name UITheme
 extends RefCounted
 
 ## Shared UI theme/style helpers for the Janus menu screens (headless-safe).
-## Grounded WWII command-post system: bone/olive/field-green panels, brass
-## accents, restrained rust warnings and clear focus/hover hierarchy.
+## Grounded WW1 command-post system: bone/olive/field-green panels, muted
+## khaki/feldgrau side accents, brass highlights, restrained rust warnings and
+## clear focus/hover hierarchy.
 
 const CommandBackdropScript = preload("res://game/src/ui/command_backdrop.gd")
 const CommandEmblemScript = preload("res://game/src/ui/command_emblem.gd")
@@ -38,6 +39,9 @@ const COLOR_PAPER := Color(0.875, 0.840, 0.720, 1.0)
 const COLOR_RUST := Color(0.720, 0.420, 0.250, 1.0)
 const COLOR_SHADOW := Color(0.0, 0.0, 0.0, 0.34)
 const COLOR_FOCUS := Color(0.980, 0.880, 0.580, 0.95)
+const COLOR_KHAKI := Color(0.680, 0.550, 0.290, 1.0)
+const COLOR_FELDGRAU := Color(0.440, 0.530, 0.510, 1.0)
+const COLOR_MUD := Color(0.250, 0.215, 0.155, 1.0)
 
 const FONT_DISPLAY := 34
 const FONT_TITLE := 26
@@ -820,12 +824,20 @@ static func gear_variant_glyph(variant: String) -> String:
 
 static func helmet_variant_glyph(variant: String) -> String:
 	match variant:
-		"netted", "brodie_netted", "stahlhelm_netted":
+		"brodie":
+			return "brodie"
+		"brodie_netted":
+			return "brodie_netted"
+		"stahlhelm":
+			return "stahlhelm"
+		"stahlhelm_netted":
+			return "stahlhelm_netted"
+		"netted":
 			return "helmet_netted"
 		"field_cap":
 			return "helmet_cap"
 		_:
-			return "helmet_steel"
+			return "brodie"
 
 
 static func make_chip(text: String, color: Color, filled: bool = false) -> PanelContainer:
