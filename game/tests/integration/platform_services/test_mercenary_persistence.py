@@ -9,7 +9,7 @@ from platform_services.save import get_profile, save_profile, validate_profile
 
 
 class TestMercenaryIdentityPersistence:
-    def test_generated_identity_roundtrips_through_save_file(self, tmp_path):
+    def test_generated_identity_roundtrips_through_v3_save_file(self, tmp_path):
         merc = recruit_merc(rng_seed=314, level=2, class_type="specialist")
         profile = get_profile(tmp_path)
         profile["profile"]["roster"] = [merc.to_dict()]
@@ -18,10 +18,11 @@ class TestMercenaryIdentityPersistence:
 
         reloaded = get_profile(tmp_path)
         assert validate_profile(reloaded) is True
-        assert reloaded["version"] == 2
+        assert reloaded["version"] == 3
         assert reloaded["profile"]["active_merc_uuid"] == merc.uuid
         loaded = Mercenary.from_dict(reloaded["profile"]["roster"][0])
         assert loaded.to_dict() == merc.to_dict()
+        assert loaded.origin_era == "ww1"
 
     def test_generated_specialization_unlocks_are_serialized_and_reloaded(self, tmp_path):
         merc = recruit_merc(rng_seed=733, level=3, class_type="specialist")
@@ -36,7 +37,7 @@ class TestMercenaryIdentityPersistence:
         assert loaded.level == 3
         assert loaded.to_dict()["unlocked_specializations"] == ["misc_mastery"]
 
-    def test_legacy_v2_mercenary_entry_loads_and_migrates(self, tmp_path):
+    def test_legacy_v3_mercenary_entry_without_identity_loads_and_migrates(self, tmp_path):
         profile = get_profile(tmp_path)
         profile["profile"]["roster"] = [
             {
@@ -59,7 +60,8 @@ class TestMercenaryIdentityPersistence:
         assert "name" not in reloaded["profile"]["roster"][0]
         migrated = Mercenary.from_dict(reloaded["profile"]["roster"][0])
         assert migrated.name and migrated.callsign
-        assert migrated.model_variant == "marksman_scout"
+        assert migrated.model_variant == "sniper_1916"
+        assert migrated.origin_era == "ww1"
         assert migrated.origin
 
         reloaded["profile"]["roster"] = [migrated.to_dict()]
@@ -68,14 +70,38 @@ class TestMercenaryIdentityPersistence:
         restored = Mercenary.from_dict(again["profile"]["roster"][0])
         assert restored.to_dict() == migrated.to_dict()
 
-    def test_legacy_save_without_active_merc_field_still_validates(self, tmp_path):
+    def test_v2_save_is_hard_reset_before_mercenary_load(self, tmp_path):
         legacy_save = {
             "version": 2,
             "profile": {
                 "id": "legacy-profile",
                 "version": 2,
                 "era_pref": "wwii",
+                "roster": [{"uuid": "old-merc", "class_type": "support", "level": 4}],
+                "player_xp": 400,
+                "player_level": 4,
+            },
+            "deployment_journal": {"entries": []},
+            "settings": {"difficulty": "normal", "sound_enabled": True},
+        }
+        (tmp_path / "save.json").write_text(json.dumps(legacy_save), encoding="utf-8")
+        loaded = get_profile(tmp_path)
+        assert validate_profile(loaded) is True
+        assert loaded["version"] == 3
+        assert loaded["profile"]["era_pref"] == "ww1"
+        assert loaded["profile"]["roster"] == []
+        assert loaded["profile"]["player_xp"] == 0
+
+    def test_v3_save_without_active_merc_field_still_validates(self, tmp_path):
+        legacy_save = {
+            "version": 3,
+            "profile": {
+                "id": "legacy-profile",
+                "version": 3,
+                "era_pref": "ww1",
                 "roster": [],
+                "player_xp": 0,
+                "player_level": 1,
             },
             "deployment_journal": {"entries": []},
             "settings": {"difficulty": "normal", "sound_enabled": True},

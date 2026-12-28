@@ -271,7 +271,7 @@ func test_shell_mercenaries_lineup_details_customization_and_make_active() -> vo
 	assert_true(detail.text.contains("ORIGIN"))
 	assert_true(detail.text.contains(IdentityRules.origin_label(GameState.roster[1].origin)))
 	assert_true(detail.text.contains("PERMADEATH"))
-	assert_true(detail.text.contains(".45 ACP Pistol"))
+	assert_true(detail.text.contains("Webley Mk VI"))
 	assert_true(detail.text.contains("SPECS"))
 	assert_true(detail.tooltip_text.contains(GameState.roster[1].background))
 	var active_btn := shell.find_child("MakeActiveButton", true, false) as Button
@@ -281,12 +281,12 @@ func test_shell_mercenaries_lineup_details_customization_and_make_active() -> vo
 	assert_true((shell.find_child("MercCustomizeFeedback", true, false) as Label).text.contains("ACTIVE"))
 
 	# Customize uniform, helmet and class kit options; persists through save.
-	var target_palette := "khaki" if GameState.roster[1].uniform_palette != "khaki" else "forest"
+	var target_palette := "khaki" if GameState.roster[1].uniform_palette != "khaki" else "field_brown"
 	var palette_btn := shell.find_child("MercUniformOption_%s" % target_palette, true, false) as Button
 	assert_is_not_null(palette_btn)
 	palette_btn.pressed.emit()
 	assert_eq(GameState.roster[1].uniform_palette, target_palette)
-	var target_helmet := "netted" if GameState.roster[1].helmet_variant != "netted" else "field_cap"
+	var target_helmet := "brodie_netted" if GameState.roster[1].helmet_variant != "brodie_netted" else "stahlhelm_netted"
 	(shell.find_child("MercHelmetOption_%s" % target_helmet, true, false) as Button).pressed.emit()
 	assert_eq(GameState.roster[1].helmet_variant, target_helmet)
 	var gear_variants: Array = IdentityRules.CLASS_GEAR_VARIANTS[GameState.roster[1].class_type]
@@ -415,7 +415,8 @@ func test_shell_contracts_map_pins_hidden_reveal_and_lock_validation() -> void:
 	assert_true(detail_title.text.contains(str(mission.get("name", ""))))
 	assert_true(detail_title.tooltip_text.contains(str(mission.get("setting", ""))))
 	var detail_meta := shell.find_child("ContractDetailMeta", true, false) as Label
-	assert_true(detail_meta.text.contains("JUNE 1944"))
+	assert_true(detail_meta.text.contains("SEPTEMBER 1916"))
+	assert_true(detail_meta.text.contains("SIDE"))
 	assert_true(detail_meta.text.contains(StrategicMapRules.weather_label(str(mission.get("weather", "")))))
 	assert_true(detail_meta.text.contains(StrategicMapRules.time_label(str(mission.get("time_of_day", "")))))
 	var risk_chip := shell.find_child("ContractRiskChip", true, false) as PanelContainer
@@ -487,7 +488,8 @@ func test_shell_armory_loadout_customization_readiness_and_empty_gating() -> voi
 	assert_eq(bay_model.get_viewport_node().render_target_update_mode, SubViewport.UPDATE_ONCE)
 	assert_is_null(bay_model.get_model_root().find_child("Gun*", true, true))
 	var active_content := ContentService.new()
-	var active_weapon := active_content.get_weapon_for_class(GameState.get_active_merc().class_type)
+	var active_side := GameState.active_contract.player_side if GameState.active_contract != null else ContentService.DEFAULT_PLAYER_SIDE
+	var active_weapon := active_content.get_weapon_for_class(GameState.get_active_merc().class_type, active_side)
 	var active_weapon_name := str(active_weapon.get("name", ""))
 	var loadout_label := shell.find_child("LoadoutLabel", true, false) as Label
 	assert_true(loadout_label.text.contains(GameState.get_active_merc().display_name()))

@@ -1,51 +1,35 @@
 class_name StrategicMapRules
 extends RefCounted
 
-## Static data for the Cotentin tactical operations map shown on the Contracts page.
-## Pin positions are normalized (0..1) placements on the stylized UI map and are
-## keyed by mission id so offerings bind cleanly to historical locations.
+## Static data for the Ancre/Juniper tactical operations map shown on the
+## Contracts page. Pin positions are normalized (0..1) placements on the
+## stylized UI map and are keyed by mission id.
 
-const REGION_LABEL := "COTENTIN PENINSULA // NORMANDY"
-const HISTORICAL_DATE := "JUNE 1944"
+const REGION_LABEL := "ANCRE // SOMME"
+const HISTORICAL_DATE := "SEPTEMBER 1916"
 const DEFAULT_PIN_X := 0.5
 const DEFAULT_PIN_Y := 0.5
 
 const MISSION_PINS: Dictionary = {
-	"wwii_patrol": {
-		"x": 0.52,
-		"y": 0.34,
-		"label": "Sainte-Mère-Église",
-		"short": "STE-MÈRE-ÉGLISE",
-		"landmark": "Town Square",
-	},
-	"wwii_strongpoint": {
-		"x": 0.20,
-		"y": 0.48,
-		"label": "Pointe du Hoc",
-		"short": "POINTE DU HOC",
-		"landmark": "Battery Ridge",
-	},
-	"wwii_woodland_ambush": {
+	"ww1_over_the_top": {
 		"x": 0.44,
-		"y": 0.58,
-		"label": "La Fière",
-		"short": "LA FIÈRE",
-		"landmark": "Causeway & Farmstead",
+		"y": 0.36,
+		"label": "Juniper Trench",
+		"short": "JUNIPER TRENCH",
+		"landmark": "No Man's Land & Strongpoint",
 	},
-	"wwii_supply_raid": {
-		"x": 0.74,
-		"y": 0.78,
-		"label": "Vire",
-		"short": "VIRE",
-		"landmark": "Rail Marshalling Yard",
+	"ww1_stand_to": {
+		"x": 0.56,
+		"y": 0.58,
+		"label": "Juniper Trench",
+		"short": "JUNIPER POCKET",
+		"landmark": "Forward Fire Bays",
 	},
 }
 
 const PIN_ORDER: Array[String] = [
-	"wwii_patrol",
-	"wwii_strongpoint",
-	"wwii_woodland_ambush",
-	"wwii_supply_raid",
+	"ww1_over_the_top",
+	"ww1_stand_to",
 ]
 
 const WEATHER_LABELS: Dictionary = {
@@ -53,6 +37,9 @@ const WEATHER_LABELS: Dictionary = {
 	"mud_rain": "Mud & Rain",
 	"dusk_ember": "Dusk Embers",
 	"misty_dawn": "Misty Dawn",
+	"overcast": "Overcast",
+	"mist": "Mist",
+	"rain": "Rain",
 }
 
 const TIME_LABELS: Dictionary = {

@@ -125,13 +125,13 @@ func test_story_copy_catalog_covers_onboarding_and_company_identity() -> void:
 	for needle in [
 		"wasd", "mouse", "rmb", "reticle", "press r", "hold e", "space", "crouch",
 		"sprint", "revive", "permadeath", "extract", "counterattack", "defend",
-		"normandy", "interdimensional",
+		"ancre", "interdimensional",
 	]:
 		assert_true(lower.contains(needle), "onboarding copy should teach '%s'" % needle)
 	assert_has(StoryCopy.ONBOARDING_STEPS[0]["keys"], "JANUS COMPANY")
 	assert_true(StoryCopy.BOOT_EYEBROW.contains("JANUS COMPANY"))
 	assert_true(StoryCopy.BOOT_DESCRIPTION.contains("eras"))
-	assert_true(StoryCopy.BOOT_DESCRIPTION.contains("Normandy"))
+	assert_true(StoryCopy.BOOT_DESCRIPTION.contains("Ancre"))
 	assert_true(StoryCopy.HUB_EYEBROW.contains("Janus Company"))
 	assert_true(StoryCopy.HUB_SUBTITLE.contains("own eras"))
 	assert_true(StoryCopy.ARMORY_EYEBROW.contains("Janus Company"))
@@ -146,9 +146,9 @@ func test_story_copy_catalog_covers_onboarding_and_company_identity() -> void:
 	assert_eq(StoryCopy.outcome_title("aborted"), "MISSION ABORTED")
 	assert_eq(StoryCopy.outcome_title("failed"), "MISSION FAILED")
 	assert_eq(StoryCopy.outcome_title("all_dead"), "KIA - MISSION FAILED")
-	assert_eq(IdentityRules.origin_era_label("wwii"), "World War II")
+	assert_eq(IdentityRules.origin_era_label("ww1"), "World War I")
 	assert_eq(IdentityRules.ORIGIN_ERAS.size(), 1)
-	assert_eq(IdentityRules.ORIGIN_ERAS[0], "wwii")
+	assert_eq(IdentityRules.ORIGIN_ERAS[0], "ww1")
 
 
 func test_story_copy_avoids_forbidden_design_or_sci_fi_terms() -> void:
@@ -284,7 +284,7 @@ func test_onboarding_overlay_navigation_skip_and_dont_show() -> void:
 	assert_eq(overlay.step_count(), StoryCopy.ONBOARDING_STEPS.size())
 	assert_eq(overlay.current_step_id(), "company")
 	assert_eq((overlay.find_child("OnboardingTitle", true, false) as Label).text, str(StoryCopy.ONBOARDING_STEPS[0]["title"]))
-	assert_true((overlay.find_child("OnboardingBody", true, false) as Label).text.contains("Normandy"))
+	assert_true((overlay.find_child("OnboardingBody", true, false) as Label).text.contains("Ancre"))
 	var keys_box := overlay.find_child("OnboardingKeys", true, false) as HBoxContainer
 	assert_greater(keys_box.get_child_count(), 0)
 	assert_false((overlay.find_child("OnboardingBackButton", true, false) as Button).visible)

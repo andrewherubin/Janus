@@ -4,6 +4,8 @@ import random
 
 import pytest
 from core.roster import (
+    CLASS_TO_ROLE,
+    ROLE_TO_CLASS,
     ClassCapacity,
     Mercenary,
     PlayerRoster,
@@ -98,6 +100,19 @@ class TestClassCapacity:
 
     def test_unknown_class_defaults_to_three(self):
         assert ClassCapacity.get_class_capacity("unknown") == 3
+
+    def test_ww1_role_to_class_mapping_matches_capacity_slots(self):
+        assert ROLE_TO_CLASS == {
+            "rifleman": "vanguard",
+            "bomber": "specialist",
+            "sniper": "marksman",
+            "signaller": "support",
+        }
+        assert CLASS_TO_ROLE == {value: key for key, value in ROLE_TO_CLASS.items()}
+        assert ClassCapacity.get_class_capacity(ROLE_TO_CLASS["rifleman"]) == 4
+        assert ClassCapacity.get_class_capacity(ROLE_TO_CLASS["bomber"]) == 3
+        assert ClassCapacity.get_class_capacity(ROLE_TO_CLASS["sniper"]) == 3
+        assert ClassCapacity.get_class_capacity(ROLE_TO_CLASS["signaller"]) == 2
 
     def test_equip_respects_capacity_and_uniqueness(self):
         merc = Mercenary(uuid="m1", class_type="support")

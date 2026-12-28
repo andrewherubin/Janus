@@ -1,0 +1,154 @@
+{
+  "schema": "janus-ww1-identity-v1",
+  "era": "ww1",
+  "origin_eras": ["ww1"],
+  "origin_era_labels": {
+    "ww1": "World War I"
+  },
+  "first_names": [
+    "Ada", "Aldric", "Bastian", "Brenna", "Cassian", "Dagny", "Eamon", "Elsa",
+    "Fenris", "Freya", "Gareth", "Greta", "Halden", "Hilde", "Ivo", "Ingrid",
+    "Jorund", "Kara", "Kestrel", "Lucian", "Maren", "Mira", "Nadia", "Nolan",
+    "Orson", "Petra", "Rurik", "Soren", "Talia", "Ulrich", "Vera", "Viktor",
+    "Willem", "Yorick", "Zane"
+  ],
+  "last_names": [
+    "Ashby", "Blackwood", "Bramwell", "Carrow", "Crane", "Draven", "Dunmore",
+    "Ellery", "Falk", "Frost", "Graves", "Grimm", "Hawke", "Holloway", "Ironwood",
+    "Kane", "Kessler", "Larkin", "Lowell", "Mercer", "North", "Oakes", "Pike",
+    "Quill", "Rourke", "Stone", "Thorne", "Vance", "Wolfe", "Yates"
+  ],
+  "callsigns": [
+    "Aces", "Badger", "Bishop", "Brick", "Cinder", "Cobra", "Dingo", "Dusty",
+    "Echo", "Falcon", "Flint", "Ghost", "Grit", "Grizzly", "Havoc", "Hawk",
+    "Jackal", "Kodiak", "Lancer", "Maverick", "Moose", "Nitro", "Nomad", "Onyx",
+    "Ranger", "Reaper", "Rook", "Sparrow", "Striker", "Talon", "Titan", "Vandal",
+    "Viper", "Whiskey", "Wraith", "Yeti", "Zephyr"
+  ],
+  "origins": {
+    "scottish_highlander": {
+      "label": "Scottish Highlander",
+      "background": "Raised in the glens; steady with a rifle and stubborn in the line."
+    },
+    "glasgow_dockworker": {
+      "label": "Glasgow Dockworker",
+      "background": "Hauled timber and cargo on the Clyde; tough in a brawl and calm under shellfire."
+    },
+    "london_east_end": {
+      "label": "London East End",
+      "background": "Grew up in the crowded streets of the East End; sharp-eyed, streetwise, and hard to rattle."
+    },
+    "dublin_stoker": {
+      "label": "Dublin Stoker",
+      "background": "Stoked boilers on merchant ships; fearless in tight spaces and foul weather."
+    },
+    "kent_hop_picker": {
+      "label": "Kent Hop Picker",
+      "background": "Worked the Kentish harvests before the colours called; patient and used to long days."
+    },
+    "welsh_collier": {
+      "label": "Welsh Collier",
+      "background": "Cut coal in the Valleys; reads dark ground and keeps his head when the earth shakes."
+    },
+    "canadian_timber_camp": {
+      "label": "Canadian Timber Camp",
+      "background": "Felled pines in the northern woods; carries a woodsman's patience and steady aim."
+    },
+    "australian_outback": {
+      "label": "Australian Outback",
+      "background": "Came off a sheep station in the back country; dry humour and a straight shot."
+    },
+    "newfoundland_fisherman": {
+      "label": "Newfoundland Fisherman",
+      "background": "Worked the cold Atlantic banks; rugged, practical, and unbothered by rough seas."
+    },
+    "south_african_prospector": {
+      "label": "South African Prospector",
+      "background": "Prospected the veld before the war; can track a trail and stretch a ration."
+    },
+    "silesian_foundryman": {
+      "label": "Silesian Foundryman",
+      "background": "Cast steel in a Silesian works; knows machinery and does not flinch at noise."
+    },
+    "bavarian_forester": {
+      "label": "Bavarian Forester",
+      "background": "Tended alpine woods and hunted deer; quiet on his feet and deadly patient."
+    },
+    "prussian_landowner": {
+      "label": "Prussian Landowner",
+      "background": "Raised on an East Prussian estate; proud, disciplined, and schooled in the drill book."
+    },
+    "hanover_railman": {
+      "label": "Hanover Railman",
+      "background": "Worked the Hanover rail yards; keeps timetables in his head and never wastes a round."
+    },
+    "saxon_mechanic": {
+      "label": "Saxon Mechanic",
+      "background": "Repaired farm engines in Saxony; can coax any machine back to life."
+    },
+    "ruhr_miner": {
+      "label": "Ruhr Miner",
+      "background": "Dug seams in the Ruhr; strong-backed, suspicious of officers, and steady underground."
+    }
+  },
+  "skin_tones": ["fair", "light", "olive", "tan", "umber", "deep"],
+  "skin_tone_colors": {
+    "fair": [0.86, 0.73, 0.64],
+    "light": [0.80, 0.64, 0.52],
+    "olive": [0.68, 0.53, 0.38],
+    "tan": [0.57, 0.42, 0.29],
+    "umber": [0.42, 0.30, 0.21],
+    "deep": [0.28, 0.20, 0.15]
+  },
+  "uniform_palettes": ["khaki", "feldgrau", "olive", "slate", "sand", "field_brown"],
+  "uniform_palette_colors": {
+    "khaki": [0.48, 0.42, 0.28],
+    "feldgrau": [0.36, 0.40, 0.36],
+    "olive": [0.28, 0.31, 0.19],
+    "slate": [0.27, 0.32, 0.38],
+    "sand": [0.56, 0.48, 0.33],
+    "field_brown": [0.34, 0.27, 0.18]
+  },
+  "helmet_variants": ["brodie", "stahlhelm", "brodie_netted", "stahlhelm_netted"],
+  "helmet_labels": {
+    "brodie": "Brodie Helmet",
+    "stahlhelm": "Stahlhelm",
+    "brodie_netted": "Netted Brodie Helmet",
+    "stahlhelm_netted": "Netted Stahlhelm"
+  },
+  "class_gear_variants": {
+    "vanguard": ["ammo_bandolier", "wire_cutters", "entrenching_tool"],
+    "marksman": ["binoculars", "scrim"],
+    "support": ["field_telephone", "first_aid_satchel"],
+    "specialist": ["demolition_satchel", "smoke_bomb", "wire_cutters"]
+  },
+  "gear_labels": {
+    "ammo_bandolier": "Ammo Bandolier",
+    "wire_cutters": "Wire Cutters",
+    "entrenching_tool": "Entrenching Tool",
+    "binoculars": "Binoculars",
+    "scrim": "Scrim Veil",
+    "field_telephone": "Field Telephone",
+    "first_aid_satchel": "First Aid Satchel",
+    "demolition_satchel": "Demolition Satchel",
+    "smoke_bomb": "Smoke Bombs"
+  },
+  "class_model_variants": {
+    "vanguard": "rifleman_1916",
+    "marksman": "sniper_1916",
+    "support": "signaller_1916",
+    "specialist": "bomber_1916"
+  },
+  "class_role_titles": {
+    "vanguard": "Rifleman - Line Section",
+    "marksman": "Sniper - Scout",
+    "support": "Signaller - Bearer",
+    "specialist": "Bomber - Sapper"
+  },
+  "class_accents": {
+    "vanguard": [0.82, 0.62, 0.25],
+    "marksman": [0.45, 0.72, 0.82],
+    "support": [0.80, 0.34, 0.32],
+    "specialist": [0.75, 0.55, 0.85]
+  }
+}

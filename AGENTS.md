@@ -75,14 +75,19 @@ as implemented before code/assets/tests exist. All new-era work must obey:
   separate 3D training range, runtime flags, debug overlay, JSON Schema files,
   and GDScript/Godot coverage tooling. See `docs/KNOWN_ISSUES.md` and
   `docs/V1_BACKLOG.md` for current status.
-- **Next-era WW1 pivot (standards adopted, implementation pending):** seven
-  feasibility spikes and binding quality/LOD/carryover standards are committed
-  under `docs/spikes/` and `docs/design/`; a standalone WW1 audio foundation
-  (213 CC0 assets + manifest/validator) and `WW1AudioRuntime` module exist and
-  are headless-tested, but they are not wired into gameplay/era switch and
-  manual listening QA is pending; no WW1 gameplay, terrain, character, weapon
-  or animation replacement is implemented yet. Gate 0 decisions and the
-  Look-Dev Lab come first.
+- **Next-era WW1 pivot (standards adopted; content/services/save v3 implemented;
+  trench runtime pending):** seven feasibility spikes, Gate 0 decisions and
+  binding quality/LOD/carryover standards are committed under `docs/spikes/`
+  and `docs/design/`; a standalone WW1 audio foundation and `WW1AudioRuntime`
+  module exist and are headless-tested (not wired into gameplay/era switch;
+  manual listening QA pending); active WW1 `game/data/` catalogs (era, 10
+  weapons, 8 enemies, shared Ancre/Juniper map/site, two side-selectable
+  missions), roles/class mapping/identity pools, side-selectable contracts,
+  and save schema v3 hard-reset local profiles are implemented and tested;
+  legacy WW2 catalogs remain only as temporary `legacy_ww2_*` files for the
+  legacy mission scene. The WW1 trench mission scene/world runtime, UI visual
+  re-theme, authored character/weapon runtime integration and Gates 1-5 remain
+  pending.
 - `game/src/ui/`, `game/src/rules/`, `game/assets/models/`, and
   `project.godot` contain real implemented files. Do not replace real
   `.gd` files with stubs or documentation to simulate implementation.

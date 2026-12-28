@@ -175,21 +175,21 @@ const CATALOG: Dictionary = {
 	},
 }
 
-const CHARACTER_ERA_IDS: Array[String] = ["wwii"]
+const CHARACTER_ERA_IDS: Array[String] = ["ww1"]
 const ERA_CHARACTER_POOLS: Dictionary = {
-	"wwii": {
-		"label": "World War II",
+	"ww1": {
+		"label": "World War I (shared base fallback until trench character runtime integration)",
 		"assets": ["female_pilot", "mechanic", "jungle_explorer", "female_mechanic", "fisherman"],
 	},
 }
 const FALLBACK_MERC_ASSET: String = "mechanic"
 
 const ERA_OVERLAYS: Dictionary = {
-	"wwii": {
-		"label": "1940s period field overlay",
-		"wash": Color(0.80, 0.82, 0.70, 1.0),
-		"accent": Color(0.82, 0.62, 0.25, 1.0),
-		"notes": "Muted olive and field-grey wash over the era-agnostic mercenary base; period weapons and webbing attach to the shared skeleton. Full WWII uniform meshes remain a future outfit layer.",
+	"ww1": {
+		"label": "1916 Somme field overlay",
+		"wash": Color(0.78, 0.75, 0.65, 1.0),
+		"accent": Color(0.72, 0.58, 0.28, 1.0),
+		"notes": "Khaki and feldgrau wash over the shared mercenary base until authored WW1 character runtime integration. Trench kit and period weapons attach to the shared skeleton.",
 	},
 	"modern": {
 		"label": "Modern tactical overlay",
@@ -534,8 +534,10 @@ static func era_overlay_id(era: String) -> String:
 	var key := era.to_lower()
 	if key == "":
 		return "modern"
+	if "ww1" in key or "wwi" in key or "world_war_i" in key or "1916" in key or "somme" in key:
+		return "ww1"
 	if "wwii" in key or "ww2" in key or "world_war" in key or "194" in key:
-		return "wwii"
+		return "modern"
 	if "future" in key or "sci" in key or "cyber" in key:
 		return "future"
 	if "ancient" in key or "medieval" in key or "roman" in key or "viking" in key:

@@ -2,7 +2,68 @@
 
 **Status:** Implemented for eras/weapons/enemies/maps/sites/missions JSON with
 strict Python validation and GDScript runtime loading; JSON Schema files are
-not present yet (inline validators remain the schema).
+not present yet (inline validators remain the schema). **Active era/data is
+WW1** (Somme/Ancre, September 1916) as of 2026-12-28.
+
+## Active WW1 Catalog Summary (`game/data/`, validated by `python tools/dev.py verify`)
+
+- `eras.json` - single active `ww1` era: year 1916, Somme/Ancre setting,
+  factions `british_commonwealth` + `german_empire` (sides/colors/uniforms/
+  primary weapons), environments `overcast_dawn` / `mud_rain` / `misty_dawn`,
+  weather/time presets and 10-weapon roster summaries.
+- `weapons.json` - exactly the 10 WW1 roster weapons: `smle_no1_mk3`,
+  `gewehr_98`, `webley_mk6`, `luger_p08`, `lewis_gun`, `mg08_15`, `mills_no5`,
+  `stielhandgranate_m1917`, `pattern_1907_bayonet`, `trench_club` with
+  damage/recoil/spread/falloff/projectile/fire-mode/reserve-reload stats
+  consistent with `ww1/roles_ww1.json` action timings; side/role tags; strict
+  validation requires `magazine_size`/`reserve_ammo >= 1` for firearms and
+  allows `reserve_ammo=0` only for `throwable`/`melee`.
+- `enemies.json` - 8 WW1 archetypes (4 role kits per side):
+  `british_rifleman/bomber/sniper/signaller` and
+  `german_rifleman/bomber/sniper/signaller` with side/role/era/weapon/kit plus
+  standard health/armor/AI fields.
+- `maps.json` - active shared map `ancre_trois_tilleuls` (1024 m sector,
+  `half_extent=512`, flat legacy-compatible terrain schema with WW1
+  landmarks, roads/fields/mud/craters/water) and one `juniper_pocket` site
+  (radius 250, staging [0,180], insertion/objectives/extraction/enemy/
+  reinforcement anchors) bound to the shared sector.
+- `missions.json` - two side-selectable WW1 order/mission records
+  `ww1_over_the_top` / `ww1_stand_to` on shared map/site/sector
+  (`shared_sector=true`), with required legacy-compatible fields (era/map/site/
+  weather/time/objective_template/descriptions/enemy_ids) plus WW1 side fields
+  `side_selectable`, `player_sides`, `anchor_side`, `sector_id`,
+  `ww1_mission_id`, `enemy_ids_by_player_side` and
+  `optional_objective_indices` (validated strictly; shared-sector rule allows
+  both missions on the same site).
+- `ww1/roles_ww1.json` - 4 roles (`rifleman/bomber/sniper/signaller`) mapped to
+  class slots via `class_type` (`vanguard/specialist/marksman/support`) with
+  capacities matching roster classes (4/3/3/2), per-side primary weapons,
+  per-side kits `kit_by_side`, signaller-only `revive`, wire/solo modifiers,
+  and 10 weapon action override profiles (strict validation).
+- `ww1/identity_ww1.json` - `janus-ww1-identity-v1`: `origin_eras=["ww1"]`,
+  first/last/callsign pools, 16 British/Commonwealth + German origins,
+  skin/uniform palette/helmet (Brodie/Stahlhelm + netted), class gear variants/
+  labels, class model variants (`rifleman_1916`/`sniper_1916`/`signaller_1916`/
+  `bomber_1916`), role titles and accents; validated against runtime core/
+  GDScript tables.
+- `ww1/missions_ww1.json` / `ww1/sector_ancre_juniper.json` - pure WW1 rules
+  mission definitions and shared sector (nodes/wires/dugouts/lanes/craters/
+  landmarks/symmetry) validated by `content.ww1_validation`, cross-validated
+  against active orders via `validate_ww1_active_orders`.
+- **Temporary legacy migration files:** `legacy_ww2_eras.json`,
+  `legacy_ww2_weapons.json`, `legacy_ww2_enemies.json`,
+  `legacy_ww2_maps.json`, `legacy_ww2_missions.json` remain only for the legacy
+  `mission.gd` scene and its legacy test fixtures until the WW1 trench mission
+  runtime lands; they are validated by `load_legacy_ww2_content()` and
+  `tools/validate_content.py`, and are not loaded by active flow except
+  id-based fallback lookups in `ContentService`. Delete them when the legacy
+  mission scene is retired.
+
+## Legacy Data File Reference (`game/data/legacy_ww2_*.json`, temporary)
+
+The schema details below describe the previous WW2 data files retained under
+the `legacy_ww2_` names for the migration window; active top-level catalogs
+above are WW1.
 
 ## Data Files (`game/data/`)
 

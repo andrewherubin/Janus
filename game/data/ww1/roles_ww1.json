@@ -39,7 +39,18 @@
       ],
       "revive": false,
       "wire_cut_multiplier": 1.8,
-      "solo_action_multiplier": 1.0
+      "solo_action_multiplier": 1.0,
+      "class_type": "vanguard",
+      "kit_by_side": {
+        "british_commonwealth": [
+          "mills_no5",
+          "pattern_1907_bayonet"
+        ],
+        "german_empire": [
+          "stielhandgranate_m1917",
+          "trench_club"
+        ]
+      }
     },
     "bomber": {
       "label": "Bomber",
@@ -64,7 +75,22 @@
       ],
       "revive": false,
       "wire_cut_multiplier": 0.55,
-      "solo_action_multiplier": 1.0
+      "solo_action_multiplier": 1.0,
+      "class_type": "specialist",
+      "kit_by_side": {
+        "british_commonwealth": [
+          "mills_no5",
+          "smoke_bomb",
+          "wire_cutters",
+          "demolition_satchel"
+        ],
+        "german_empire": [
+          "stielhandgranate_m1917",
+          "smoke_bomb",
+          "wire_cutters",
+          "demolition_satchel"
+        ]
+      }
     },
     "sniper": {
       "label": "Sniper",
@@ -87,7 +113,20 @@
       ],
       "revive": false,
       "wire_cut_multiplier": 1.8,
-      "solo_action_multiplier": 1.0
+      "solo_action_multiplier": 1.0,
+      "class_type": "marksman",
+      "kit_by_side": {
+        "british_commonwealth": [
+          "binoculars",
+          "flare_pistol",
+          "scrim"
+        ],
+        "german_empire": [
+          "binoculars",
+          "flare_pistol",
+          "scrim"
+        ]
+      }
     },
     "signaller": {
       "label": "Signaller-Bearer",
@@ -108,7 +147,20 @@
       ],
       "revive": true,
       "wire_cut_multiplier": 1.8,
-      "solo_action_multiplier": 1.0
+      "solo_action_multiplier": 1.0,
+      "class_type": "support",
+      "kit_by_side": {
+        "british_commonwealth": [
+          "webley_mk6",
+          "field_telephone",
+          "first_aid_satchel"
+        ],
+        "german_empire": [
+          "luger_p08",
+          "field_telephone",
+          "first_aid_satchel"
+        ]
+      }
     }
   },
   "weapon_actions": {
@@ -281,6 +333,30 @@
       "melee_duration": 0.55,
       "throw_duration": 0.8,
       "fuse_seconds": 4.0
+    }
+  },
+  "role_classes": {
+    "rifleman": "vanguard",
+    "bomber": "specialist",
+    "sniper": "marksman",
+    "signaller": "support"
+  },
+  "class_sides_primary": {
+    "vanguard": {
+      "british_commonwealth": "smle_no1_mk3",
+      "german_empire": "gewehr_98"
+    },
+    "marksman": {
+      "british_commonwealth": "smle_no1_mk3",
+      "german_empire": "gewehr_98"
+    },
+    "support": {
+      "british_commonwealth": "webley_mk6",
+      "german_empire": "luger_p08"
+    },
+    "specialist": {
+      "british_commonwealth": "smle_no1_mk3",
+      "german_empire": "gewehr_98"
     }
   }
 }

@@ -1,1199 +1,130 @@
 {
-  "wwii_patrol": {
-    "id": "wwii_patrol",
-    "era": "wwii",
-    "name": "Sainte-M\u00c3\u00a8re-\u00c3\u2030glise Sweep",
-    "map_id": "wwii_shared_front",
-    "site_id": "village_outskirts",
-    "setting": "Sainte-M\u00c3\u00a8re-\u00c3\u2030glise town square, Cotentin, Normandy",
-    "weather": "overcast_dawn",
+  "ww1_over_the_top": {
+    "id": "ww1_over_the_top",
+    "era": "ww1",
+    "name": "Over the Top",
+    "task": "The Push",
+    "kind": "assault",
+    "map_id": "ancre_trois_tilleuls",
+    "site_id": "juniper_pocket",
+    "sector_id": "juniper_pocket",
+    "ww1_mission_id": "ww1_over_the_top",
+    "shared_sector": true,
+    "side_selectable": true,
+    "player_sides": ["british_commonwealth", "german_empire"],
+    "anchor_side": "british_commonwealth",
     "time_of_day": "dawn",
-    "objective_template": [
-      "clear",
-      "recon",
-      "secure",
-      "retrieve",
-      "destroy",
-      "capture",
-      "extract"
-    ],
-    "objective_descriptions": [
-      "Clear the road checkpoint on the northern approach to Sainte-Mere-Eglise",
-      "Signal a reconnaissance report from the orchard observation post",
-      "Secure the farmhouse compound east of the orchard lane",
-      "Optional: recover the town defense ledger from the abandoned aid post",
-      "Sabotage the German radio post north-west of the square",
-      "Seize the church square and town hall at Sainte-Mere-Eglise",
-      "Reach the orchard extraction lane outside the square"
-    ],
-    "enemy_ids": [
-      "german_soldier",
-      "german_soldier",
-      "german_sergeant",
-      "german_soldier",
-      "german_soldier"
-    ],
-    "camp": {
-      "label": "Sainte-Mere-Eglise Roadhead Forward Camp",
-      "description": "Allied forward camp at the north-west roadhead: command tent, aid station, supply dump, mortar pit and sandbag line covering the approach to the town square.",
-      "radius": 22.0,
-      "spawn_positions": [
-        [
-          -775.9,
-          326.0
-        ],
-        [
-          -764.6,
-          324.1
-        ],
-        [
-          -762.3,
-          328.9
-        ],
-        [
-          -768.9,
-          337.7
-        ],
-        [
-          -775.4,
-          335.9
-        ],
-        [
-          -777.7,
-          331.1
-        ]
-      ]
-    },
-    "objectives": [
-      {
-        "kind": "clear",
-        "description": "Clear the road checkpoint on the northern approach to Sainte-Mere-Eglise",
-        "label": "Road checkpoint",
-        "prop": "checkpoint",
-        "radius": 10.0,
-        "position": [
-          -671.0,
-          437.0
-        ],
-        "hold_seconds": 1.5,
-        "enemy_positions": [
-          [
-            -681.0,
-            429.5
-          ],
-          [
-            -677.0,
-            426.0
-          ],
-          [
-            -671.8,
-            424.5
-          ],
-          [
-            -666.6,
-            425.3
-          ]
-        ]
-      },
-      {
-        "kind": "recon",
-        "description": "Signal a reconnaissance report from the orchard observation post",
-        "label": "Orchard OP",
-        "prop": "observation",
-        "radius": 10.0,
-        "position": [
-          -615.0,
-          473.0
-        ],
-        "hold_seconds": 2.4,
-        "enemy_positions": [
-          [
-            -624.5,
-            464.9
-          ],
-          [
-            -620.2,
-            461.7
-          ]
-        ]
-      },
-      {
-        "kind": "secure",
-        "description": "Secure the farmhouse compound east of the orchard lane",
-        "label": "Orchard farmhouse",
-        "prop": "farmhouse",
-        "radius": 10.0,
-        "position": [
-          -506.0,
-          447.0
-        ],
-        "hold_seconds": 2.8,
-        "enemy_positions": [
-          [
-            -498.6,
-            437.0
-          ],
-          [
-            -495.1,
-            441.0
-          ],
-          [
-            -512.6,
-            457.6
-          ]
-        ]
-      },
-      {
-        "kind": "retrieve",
-        "description": "Optional: recover the town defense ledger from the abandoned aid post",
-        "label": "Aid post intel",
-        "prop": "intel",
-        "radius": 8.0,
-        "position": [
-          -617.0,
-          559.0
-        ],
-        "hold_seconds": 1.4,
-        "optional": true,
-        "enemy_positions": [
-          [
-            -627.3,
-            566.1
-          ],
-          [
-            -629.3,
-            561.1
-          ]
-        ]
-      },
-      {
-        "kind": "destroy",
-        "description": "Sabotage the German radio post north-west of the square",
-        "label": "Radio post",
-        "prop": "radio",
-        "radius": 10.0,
-        "position": [
-          -544.0,
-          591.0
-        ],
-        "hold_seconds": 2.6,
-        "enemy_positions": [
-          [
-            -541.3,
-            603.2
-          ],
-          [
-            -546.6,
-            603.2
-          ]
-        ]
-      },
-      {
-        "kind": "capture",
-        "description": "Seize the church square and town hall at Sainte-Mere-Eglise",
-        "label": "Church square",
-        "prop": "flag",
-        "radius": 12.0,
-        "position": [
-          -560.0,
-          520.0
-        ],
-        "hold_seconds": 3.0
-      },
-      {
-        "kind": "extract",
-        "description": "Reach the orchard extraction lane outside the square",
-        "label": "Extraction lane",
-        "prop": "",
-        "radius": 4.0,
-        "hold_seconds": 2.0
-      }
-    ],
-    "assault": {
-      "label": "Seize the church square and town hall at Sainte-Mere-Eglise",
-      "position": [
-        -560.0,
-        520.0
-      ],
-      "radius": 30.0,
-      "leash_radius": 68.0,
-      "garrison_positions": [
-        [
-          -545.0,
-          525.5
-        ],
-        [
-          -548.6,
-          531.3
-        ],
-        [
-          -554.4,
-          535.0
-        ],
-        [
-          -561.1,
-          536.0
-        ],
-        [
-          -567.7,
-          534.0
-        ],
-        [
-          -572.8,
-          529.6
-        ],
-        [
-          -575.7,
-          523.3
-        ],
-        [
-          -575.6,
-          516.5
-        ],
-        [
-          -564.6,
-          504.7
-        ],
-        [
-          -557.8,
-          504.2
-        ],
-        [
-          -544.0,
-          519.1
-        ],
-        [
-          -566.9,
-          537.7
-        ]
-      ]
-    },
-    "defense": {
-      "label": "Hold the church square against the German counterattack",
-      "waves": [
-        4,
-        5,
-        6
-      ],
-      "wave_delay_seconds": 4.0,
-      "bonus_xp_percent": 0.25,
-      "wave_spawn_positions": [
-        [
-          -440.0,
-          520.0
-        ],
-        [
-          -590.0,
-          440.0
-        ],
-        [
-          -680.0,
-          565.0
-        ],
-        [
-          -505.0,
-          620.0
-        ]
-      ]
-    }
-  },
-  "wwii_strongpoint": {
-    "id": "wwii_strongpoint",
-    "era": "wwii",
-    "name": "Pointe du Hoc Battery Raid",
-    "map_id": "wwii_shared_front",
-    "site_id": "hill_strongpoint",
-    "setting": "Pointe du Hoc / Hill 314 battery ridge, Cotentin, Normandy",
-    "weather": "mud_rain",
-    "time_of_day": "day",
-    "objective_template": [
-      "clear",
-      "destroy",
-      "recon",
-      "retrieve",
-      "defend",
-      "capture",
-      "extract"
-    ],
-    "objective_descriptions": [
-      "Clear the wire checkpoint on the battery ridge track",
-      "Sabotage the forward artillery piece covering the ridge track",
-      "Signal the range and bunker layout from the ridge signal post",
-      "Optional: recover the battery firing orders from the command post",
-      "Hold the observation post for eight seconds while the report is relayed",
-      "Storm and seize the casemate complex on Pointe du Hoc ridge",
-      "Reach the south-west track extraction lane"
-    ],
-    "enemy_ids": [
-      "german_machine_gunner",
-      "german_soldier",
-      "german_sergeant",
-      "german_soldier",
-      "german_machine_gunner"
-    ],
-    "camp": {
-      "label": "Pointe du Hoc Ridge Forward Camp",
-      "description": "Allied ridge forward camp below the battery: command tent, aid station, sandbag line, mortar pit and supply dump.",
-      "radius": 22.0,
-      "spawn_positions": [
-        [
-          -767.1,
-          -760.3
-        ],
-        [
-          -765.4,
-          -765.9
-        ],
-        [
-          -759.7,
-          -767.1
-        ],
-        [
-          -754.1,
-          -765.4
-        ],
-        [
-          -753.0,
-          -758.3
-        ],
-        [
-          -765.9,
-          -754.6
-        ]
-      ]
-    },
-    "objectives": [
-      {
-        "kind": "clear",
-        "description": "Clear the wire checkpoint on the battery ridge track",
-        "label": "Ridge track checkpoint",
-        "prop": "checkpoint",
-        "radius": 10.0,
-        "position": [
-          -689.0,
-          -669.0
-        ],
-        "hold_seconds": 1.5,
-        "enemy_positions": [
-          [
-            -697.8,
-            -677.8
-          ],
-          [
-            -693.3,
-            -680.7
-          ],
-          [
-            -688.1,
-            -681.5
-          ],
-          [
-            -682.9,
-            -679.9
-          ]
-        ]
-      },
-      {
-        "kind": "destroy",
-        "description": "Sabotage the forward artillery piece covering the ridge track",
-        "label": "Forward gun pit",
-        "prop": "artillery",
-        "radius": 10.0,
-        "position": [
-          -615.0,
-          -625.0
-        ],
-        "hold_seconds": 2.8,
-        "enemy_positions": [
-          [
-            -621.8,
-            -635.5
-          ],
-          [
-            -616.8,
-            -637.4
-          ]
-        ]
-      },
-      {
-        "kind": "recon",
-        "description": "Signal the range and bunker layout from the ridge signal post",
-        "label": "Signal post",
-        "prop": "signal",
-        "radius": 10.0,
-        "position": [
-          -606.0,
-          -496.0
-        ],
-        "hold_seconds": 2.4,
-        "enemy_positions": [
-          [
-            -615.0,
-            -487.4
-          ],
-          [
-            -617.8,
-            -491.9
-          ]
-        ]
-      },
-      {
-        "kind": "retrieve",
-        "description": "Optional: recover the battery firing orders from the command post",
-        "label": "Battery orders",
-        "prop": "intel",
-        "radius": 8.0,
-        "position": [
-          -511.0,
-          -578.0
-        ],
-        "hold_seconds": 1.4,
-        "optional": true,
-        "enemy_positions": [
-          [
-            -501.1,
-            -585.7
-          ],
-          [
-            -498.8,
-            -580.8
-          ]
-        ]
-      },
-      {
-        "kind": "defend",
-        "description": "Hold the observation post for eight seconds while the report is relayed",
-        "label": "Observation post",
-        "prop": "observation",
-        "radius": 14.0,
-        "position": [
-          -677.0,
-          -441.0
-        ],
-        "duration_seconds": 8.0,
-        "hold_seconds": 0.0,
-        "enemy_positions": [
-          [
-            -688.5,
-            -431.3
-          ],
-          [
-            -691.1,
-            -446.2
-          ],
-          [
-            -687.6,
-            -451.6
-          ],
-          [
-            -682.2,
-            -455.1
-          ]
-        ]
-      },
-      {
-        "kind": "capture",
-        "description": "Storm and seize the casemate complex on Pointe du Hoc ridge",
-        "label": "Casemate complex",
-        "prop": "bunker",
-        "radius": 12.0,
-        "position": [
-          -560.0,
-          -540.0
-        ],
-        "hold_seconds": 3.0
-      },
-      {
-        "kind": "extract",
-        "description": "Reach the south-west track extraction lane",
-        "label": "Extraction lane",
-        "prop": "",
-        "radius": 4.0,
-        "hold_seconds": 2.0
-      }
-    ],
-    "assault": {
-      "label": "Storm and seize the casemate complex on Pointe du Hoc ridge",
-      "position": [
-        -560.0,
-        -540.0
-      ],
-      "radius": 30.0,
-      "leash_radius": 68.0,
-      "garrison_positions": [
-        [
-          -545.0,
-          -534.5
-        ],
-        [
-          -552.7,
-          -525.8
-        ],
-        [
-          -559.3,
-          -524.0
-        ],
-        [
-          -566.0,
-          -525.2
-        ],
-        [
-          -575.9,
-          -538.0
-        ],
-        [
-          -575.3,
-          -544.8
-        ],
-        [
-          -568.0,
-          -553.9
-        ],
-        [
-          -561.5,
-          -555.9
-        ],
-        [
-          -554.7,
-          -555.1
-        ],
-        [
-          -548.9,
-          -551.5
-        ],
-        [
-          -544.0,
-          -540.9
-        ],
-        [
-          -555.9,
-          -524.5
-        ]
-      ]
-    },
-    "defense": {
-      "label": "Hold the battery complex against the German counterattack",
-      "waves": [
-        4,
-        5,
-        6
-      ],
-      "wave_delay_seconds": 4.0,
-      "bonus_xp_percent": 0.25,
-      "wave_spawn_positions": [
-        [
-          -455.0,
-          -560.0
-        ],
-        [
-          -600.0,
-          -450.0
-        ],
-        [
-          -665.0,
-          -610.0
-        ],
-        [
-          -475.0,
-          -475.0
-        ]
-      ]
-    }
-  },
-  "wwii_supply_raid": {
-    "id": "wwii_supply_raid",
-    "era": "wwii",
-    "name": "Vire Rail Yard Raid",
-    "map_id": "wwii_shared_front",
-    "site_id": "supply_depot",
-    "setting": "Vire rail marshalling yard, Normandy",
-    "weather": "dusk_ember",
-    "time_of_day": "dusk",
-    "objective_template": [
-      "clear",
-      "destroy",
-      "retrieve",
-      "secure",
-      "destroy",
-      "capture",
-      "extract"
-    ],
-    "objective_descriptions": [
-      "Clear the yard gatehouse checkpoint on the south-west approach",
-      "Plant charges on the ammunition and supply cache beside the works spur",
-      "Optional: recover the rail manifest ledgers from the yard office",
-      "Secure the station platform and rail siding buildings",
-      "Sabotage the yard signal hut and radio set",
-      "Seize the rail yard and engine shed at Vire",
-      "Reach the south-west yard extraction spur"
-    ],
-    "enemy_ids": [
-      "german_soldier",
-      "german_sergeant",
-      "german_soldier",
-      "german_machine_gunner",
-      "german_soldier"
-    ],
-    "camp": {
-      "label": "Vire Railhead Forward Camp",
-      "description": "Allied forward camp at the Vire railhead: command tent, aid station, parked supply truck, mortar pit, radio mast and sandbag perimeter.",
-      "radius": 22.0,
-      "spawn_positions": [
-        [
-          322.9,
-          -760.2
-        ],
-        [
-          324.5,
-          -765.8
-        ],
-        [
-          330.2,
-          -767.1
-        ],
-        [
-          335.8,
-          -765.5
-        ],
-        [
-          330.5,
-          -752.2
-        ],
-        [
-          324.2,
-          -754.5
-        ]
-      ]
-    },
-    "objectives": [
-      {
-        "kind": "clear",
-        "description": "Clear the yard gatehouse checkpoint on the south-west approach",
-        "label": "Yard gate",
-        "prop": "checkpoint",
-        "radius": 10.0,
-        "position": [
-          429.0,
-          -657.0
-        ],
-        "hold_seconds": 1.5,
-        "enemy_positions": [
-          [
-            420.4,
-            -666.1
-          ],
-          [
-            439.2,
-            -649.8
-          ],
-          [
-            435.3,
-            -646.2
-          ],
-          [
-            430.2,
-            -644.6
-          ]
-        ]
-      },
-      {
-        "kind": "destroy",
-        "description": "Plant charges on the ammunition and supply cache beside the works spur",
-        "label": "Supply cache",
-        "prop": "cache",
-        "radius": 10.0,
-        "position": [
-          449.0,
-          -561.0
-        ],
-        "hold_seconds": 2.6,
-        "enemy_positions": [
-          [
-            437.1,
-            -564.7
-          ],
-          [
-            439.7,
-            -569.3
-          ]
-        ]
-      },
-      {
-        "kind": "retrieve",
-        "description": "Optional: recover the rail manifest ledgers from the yard office",
-        "label": "Yard manifests",
-        "prop": "intel",
-        "radius": 8.0,
-        "position": [
-          448.0,
-          -465.0
-        ],
-        "hold_seconds": 1.4,
-        "optional": true,
-        "enemy_positions": [
-          [
-            437.5,
-            -458.3
-          ],
-          [
-            435.6,
-            -463.3
-          ]
-        ]
-      },
-      {
-        "kind": "secure",
-        "description": "Secure the station platform and rail siding buildings",
-        "label": "Station platform",
-        "prop": "station",
-        "radius": 10.0,
-        "position": [
-          493.0,
-          -475.0
-        ],
-        "hold_seconds": 2.8,
-        "enemy_positions": [
-          [
-            484.0,
-            -466.3
-          ],
-          [
-            481.2,
-            -470.9
-          ],
-          [
-            480.6,
-            -476.2
-          ]
-        ]
-      },
-      {
-        "kind": "destroy",
-        "description": "Sabotage the yard signal hut and radio set",
-        "label": "Signal hut",
-        "prop": "radio",
-        "radius": 10.0,
-        "position": [
-          514.0,
-          -589.0
-        ],
-        "hold_seconds": 2.6,
-        "enemy_positions": [
-          [
-            507.5,
-            -599.7
-          ],
-          [
-            512.5,
-            -601.4
-          ]
-        ]
-      },
-      {
-        "kind": "capture",
-        "description": "Seize the rail yard and engine shed at Vire",
-        "label": "Rail yard",
-        "prop": "flag",
-        "radius": 12.0,
-        "position": [
-          550.0,
-          -530.0
-        ],
-        "hold_seconds": 3.0
-      },
-      {
-        "kind": "extract",
-        "description": "Reach the south-west yard extraction spur",
-        "label": "Extraction spur",
-        "prop": "",
-        "radius": 4.0,
-        "hold_seconds": 2.0
-      }
-    ],
-    "assault": {
-      "label": "Seize the rail yard and engine shed at Vire",
-      "position": [
-        550.0,
-        -530.0
-      ],
-      "radius": 30.0,
-      "leash_radius": 68.0,
-      "garrison_positions": [
-        [
-          565.0,
-          -524.5
-        ],
-        [
-          561.4,
-          -518.7
-        ],
-        [
-          555.6,
-          -515.0
-        ],
-        [
-          544.0,
-          -515.2
-        ],
-        [
-          534.1,
-          -528.0
-        ],
-        [
-          534.7,
-          -534.8
-        ],
-        [
-          546.7,
-          -545.7
-        ],
-        [
-          553.5,
-          -545.6
-        ],
-        [
-          559.7,
-          -542.7
-        ],
-        [
-          564.1,
-          -537.5
-        ],
-        [
-          566.0,
-          -530.9
-        ],
-        [
-          558.6,
-          -516.5
-        ]
-      ]
-    },
-    "defense": {
-      "label": "Hold the rail yard against the German counterattack",
-      "waves": [
-        4,
-        5,
-        6
-      ],
-      "wave_delay_seconds": 4.0,
-      "bonus_xp_percent": 0.25,
-      "wave_spawn_positions": [
-        [
-          420.0,
-          -520.0
-        ],
-        [
-          520.0,
-          -430.0
-        ],
-        [
-          625.0,
-          -560.0
-        ],
-        [
-          470.0,
-          -615.0
-        ]
-      ]
-    }
-  },
-  "wwii_woodland_ambush": {
-    "id": "wwii_woodland_ambush",
-    "era": "wwii",
-    "name": "La Fi\u00c3\u00a8re Causeway Ambush",
-    "map_id": "wwii_shared_front",
-    "site_id": "woodland_bridge",
-    "setting": "La Fi\u00c3\u00a8re causeway and marsh farmstead, Cotentin, Normandy",
     "weather": "misty_dawn",
-    "time_of_day": "dawn",
+    "source_weather": "mist",
+    "setting": "Juniper Trench, Somme/Ancre sector, September 1916",
+    "time_limit_seconds": 900.0,
     "objective_template": [
       "clear",
-      "secure",
-      "recon",
-      "retrieve",
       "destroy",
+      "clear",
+      "clear",
       "capture",
+      "retrieve",
       "extract"
     ],
     "objective_descriptions": [
-      "Clear the bocage checkpoint on the orchard track",
-      "Secure the stone farmhouse overlooking the causeway",
-      "Signal a reconnaissance report from the causeway bridgehead",
-      "Recover the causeway demolition dispatch case from the orchard cottage",
-      "Optional: destroy the German supply truck parked below the causeway",
-      "Seize the causeway bridgehead and marsh farmstead",
-      "Reach the west orchard extraction lane"
+      "Clear the opposing forward fire bay",
+      "Bomb the dugout beneath the traverse",
+      "Sweep the communication traverse",
+      "Clear the second fire bay",
+      "Seize the forward strongpoint",
+      "Recover the strongpoint orders",
+      "Withdraw to the relief point"
     ],
+    "optional_objective_indices": [5],
     "enemy_ids": [
-      "german_soldier",
-      "german_machine_gunner",
-      "german_soldier",
-      "german_sergeant",
-      "german_machine_gunner"
+      "german_rifleman",
+      "german_rifleman",
+      "german_bomber",
+      "german_sniper",
+      "german_signaller",
+      "german_rifleman"
     ],
-    "camp": {
-      "label": "La Fiere Orchard Forward Camp",
-      "description": "Allied forward camp among the La Fiere orchards: command tent, aid station, parked truck, mortar pit and sandbag line facing the causeway.",
-      "radius": 22.0,
-      "spawn_positions": [
-        [
-          752.6,
-          417.4
-        ],
-        [
-          755.9,
-          413.1
-        ],
-        [
-          766.9,
-          415.9
-        ],
-        [
-          767.4,
-          422.6
-        ],
-        [
-          764.5,
-          425.5
-        ],
-        [
-          761.0,
-          427.5
-        ]
+    "enemy_ids_by_player_side": {
+      "british_commonwealth": [
+        "german_rifleman",
+        "german_rifleman",
+        "german_bomber",
+        "german_sniper",
+        "german_signaller",
+        "german_rifleman"
+      ],
+      "german_empire": [
+        "british_rifleman",
+        "british_rifleman",
+        "british_bomber",
+        "british_sniper",
+        "british_signaller",
+        "british_rifleman"
       ]
     },
-    "objectives": [
-      {
-        "kind": "clear",
-        "description": "Clear the bocage checkpoint on the orchard track",
-        "label": "Orchard track checkpoint",
-        "prop": "checkpoint",
-        "radius": 10.0,
-        "position": [
-          734.0,
-          479.0
-        ],
-        "hold_seconds": 1.5,
-        "enemy_positions": [
-          [
-            745.8,
-            474.9
-          ],
-          [
-            746.4,
-            480.2
-          ],
-          [
-            744.8,
-            485.3
-          ],
-          [
-            741.2,
-            489.2
-          ]
-        ]
-      },
-      {
-        "kind": "secure",
-        "description": "Secure the stone farmhouse overlooking the causeway",
-        "label": "Stone farmhouse",
-        "prop": "farmhouse",
-        "radius": 10.0,
-        "position": [
-          635.0,
-          490.0
-        ],
-        "hold_seconds": 2.8,
-        "enemy_positions": [
-          [
-            645.4,
-            483.1
-          ],
-          [
-            647.3,
-            488.0
-          ],
-          [
-            639.4,
-            501.7
-          ]
-        ]
-      },
-      {
-        "kind": "recon",
-        "description": "Signal a reconnaissance report from the causeway bridgehead",
-        "label": "Causeway OP",
-        "prop": "signal",
-        "radius": 10.0,
-        "position": [
-          650.0,
-          585.0
-        ],
-        "hold_seconds": 2.4,
-        "enemy_positions": [
-          [
-            661.2,
-            590.6
-          ],
-          [
-            657.8,
-            594.7
-          ]
-        ]
-      },
-      {
-        "kind": "retrieve",
-        "description": "Recover the causeway demolition dispatch case from the orchard cottage",
-        "label": "Cottage dispatch case",
-        "prop": "intel",
-        "radius": 8.0,
-        "position": [
-          521.0,
-          481.0
-        ],
-        "hold_seconds": 1.4,
-        "enemy_positions": [
-          [
-            514.1,
-            470.6
-          ],
-          [
-            519.1,
-            468.6
-          ]
-        ]
-      },
-      {
-        "kind": "destroy",
-        "description": "Optional: destroy the German supply truck parked below the causeway",
-        "label": "Supply truck",
-        "prop": "truck",
-        "radius": 10.0,
-        "position": [
-          506.0,
-          559.0
-        ],
-        "hold_seconds": 2.8,
-        "optional": true,
-        "enemy_positions": [
-          [
-            494.2,
-            563.1
-          ],
-          [
-            493.6,
-            557.9
-          ]
-        ]
-      },
-      {
-        "kind": "capture",
-        "description": "Seize the causeway bridgehead and marsh farmstead",
-        "label": "Causeway bridgehead",
-        "prop": "flag",
-        "radius": 12.0,
-        "position": [
-          560.0,
-          540.0
-        ],
-        "hold_seconds": 3.0
-      },
-      {
-        "kind": "extract",
-        "description": "Reach the west orchard extraction lane",
-        "label": "Extraction lane",
-        "prop": "",
-        "radius": 4.0,
-        "hold_seconds": 2.0
-      }
+    "order_brief": "Contracted specialist section: cross the crater belt behind the creeping barrage, breach the opposing front trench and take the strongpoint before the counterattack."
+  },
+  "ww1_stand_to": {
+    "id": "ww1_stand_to",
+    "era": "ww1",
+    "name": "Stand-to",
+    "task": "Hold the Line",
+    "kind": "defense",
+    "map_id": "ancre_trois_tilleuls",
+    "site_id": "juniper_pocket",
+    "sector_id": "juniper_pocket",
+    "ww1_mission_id": "ww1_stand_to",
+    "shared_sector": true,
+    "side_selectable": true,
+    "player_sides": ["british_commonwealth", "german_empire"],
+    "anchor_side": "british_commonwealth",
+    "time_of_day": "dawn",
+    "weather": "overcast_dawn",
+    "source_weather": "overcast",
+    "setting": "Juniper Trench, Somme/Ancre sector, September 1916",
+    "time_limit_seconds": 840.0,
+    "objective_template": [
+      "defend",
+      "defend",
+      "defend",
+      "recon",
+      "extract"
     ],
-    "assault": {
-      "label": "Seize the causeway bridgehead and marsh farmstead",
-      "position": [
-        560.0,
-        540.0
+    "objective_descriptions": [
+      "Hold the forward fire bay through stand-to",
+      "Hold the communication traverse",
+      "Hold the forward strongpoint",
+      "Report the opposing assembly lanes",
+      "Hand over to the relief party"
+    ],
+    "optional_objective_indices": [3],
+    "enemy_ids": [
+      "german_bomber",
+      "german_rifleman",
+      "german_rifleman",
+      "german_sniper",
+      "german_signaller",
+      "german_rifleman"
+    ],
+    "enemy_ids_by_player_side": {
+      "british_commonwealth": [
+        "german_bomber",
+        "german_rifleman",
+        "german_rifleman",
+        "german_sniper",
+        "german_signaller",
+        "german_rifleman"
       ],
-      "radius": 30.0,
-      "leash_radius": 68.0,
-      "garrison_positions": [
-        [
-          575.0,
-          545.5
-        ],
-        [
-          562.6,
-          555.8
-        ],
-        [
-          555.8,
-          555.4
-        ],
-        [
-          549.7,
-          552.3
-        ],
-        [
-          545.5,
-          546.8
-        ],
-        [
-          544.0,
-          540.2
-        ],
-        [
-          545.4,
-          533.5
-        ],
-        [
-          553.7,
-          525.3
-        ],
-        [
-          560.4,
-          524.0
-        ],
-        [
-          567.0,
-          525.6
-        ],
-        [
-          572.4,
-          529.9
-        ],
-        [
-          576.0,
-          540.9
-        ]
+      "german_empire": [
+        "british_bomber",
+        "british_rifleman",
+        "british_rifleman",
+        "british_sniper",
+        "british_signaller",
+        "british_rifleman"
       ]
     },
-    "defense": {
-      "label": "Hold the causeway bridgehead against the German counterattack",
-      "waves": [
-        4,
-        5,
-        6
-      ],
-      "wave_delay_seconds": 4.0,
-      "bonus_xp_percent": 0.25,
-      "wave_spawn_positions": [
-        [
-          500.0,
-          600.0
-        ],
-        [
-          640.0,
-          530.0
-        ],
-        [
-          520.0,
-          450.0
-        ],
-        [
-          680.0,
-          620.0
-        ]
-      ]
-    }
+    "order_brief": "Contracted specialist section: stand-to on the forward trench, hold the fire bays and strongpoint against escalating counterattack waves, then hand over to the relief."
   }
 }

@@ -6,10 +6,10 @@ extends Control
 
 const MODEL_DIR := "res://game/assets/models/"
 const CLASS_WEAPON_IDS := {
-	"vanguard": "rifle_m24",
-	"marksman": "shotgun_12ga",
-	"support": "pistol_1911",
-	"specialist": "rifle_30cal",
+	"vanguard": "smle_no1_mk3",
+	"marksman": "smle_no1_mk3",
+	"support": "webley_mk6",
+	"specialist": "smle_no1_mk3",
 }
 const FALLBACK_UNIFORM := Color(0.28, 0.31, 0.19, 1.0)
 const FALLBACK_SKIN := Color(0.57, 0.42, 0.29, 1.0)
@@ -519,7 +519,7 @@ func _model_mesh(model_name: String) -> Mesh:
 
 
 static func weapon_model_for_class(class_type: String) -> String:
-	return str(CLASS_WEAPON_IDS.get(class_type, "rifle_m24"))
+	return str(CLASS_WEAPON_IDS.get(class_type, "smle_no1_mk3"))
 
 
 func _build_character(parent: Node3D, merc: MercenaryData) -> Dictionary:
@@ -754,8 +754,9 @@ static func _style_cylinder(
 
 static func _add_helmet_attachments(parent: Node3D, merc: MercenaryData) -> void:
 	match merc.helmet_variant:
-		"netted":
-			var group := _style_group(parent, "Helmet_netted")
+		"netted", "brodie_netted", "stahlhelm_netted":
+			var netted_name := merc.helmet_variant if merc.helmet_variant in ["netted", "brodie_netted", "stahlhelm_netted"] else "netted"
+			var group := _style_group(parent, "Helmet_%s" % netted_name)
 			var band := TorusMesh.new()
 			band.inner_radius = 0.165
 			band.outer_radius = 0.198
@@ -771,6 +772,23 @@ static func _add_helmet_attachments(parent: Node3D, merc: MercenaryData) -> void
 			_style_cylinder(cap_group, 0.165, 0.09, Vector3(0.0, 0.80, 0.0), dark)
 			_style_box(cap_group, Vector3(0.28, 0.028, 0.16), Vector3(0.0, 0.69, 0.19), dark)
 			_style_box(cap_group, Vector3(0.04, 0.04, 0.02), Vector3(0.0, 0.79, 0.16), Color(0.78, 0.62, 0.24, 1.0))
+		"brodie":
+			var brodie_group := _style_group(parent, "Helmet_brodie")
+			var brodie_color := IdentityRules.helmet_color("brodie", merc.uniform_palette)
+			var brodie_dome := SphereMesh.new()
+			brodie_dome.radius = 0.19
+			brodie_dome.height = 0.16
+			_style_mesh(brodie_group, brodie_dome, Vector3(0.0, 0.74, 0.0), brodie_color)
+			_style_cylinder(brodie_group, 0.23, 0.025, Vector3(0.0, 0.70, 0.0), brodie_color.darkened(0.12))
+		"stahlhelm":
+			var stahl_group := _style_group(parent, "Helmet_stahlhelm")
+			var stahl_color := IdentityRules.helmet_color("stahlhelm", merc.uniform_palette)
+			var stahl_dome := SphereMesh.new()
+			stahl_dome.radius = 0.19
+			stahl_dome.height = 0.22
+			_style_mesh(stahl_group, stahl_dome, Vector3(0.0, 0.73, 0.0), stahl_color)
+			_style_box(stahl_group, Vector3(0.36, 0.035, 0.05), Vector3(0.0, 0.70, 0.17), stahl_color.darkened(0.12))
+			_style_box(stahl_group, Vector3(0.05, 0.025, 0.22), Vector3(0.0, 0.78, 0.05), stahl_color.lightened(0.05))
 		_:
 			var standard_group := _style_group(parent, "Helmet_standard")
 			_style_box(standard_group, Vector3(0.045, 0.04, 0.03), Vector3(0.0, 0.705, 0.205), Color(0.30, 0.31, 0.27, 1.0))
@@ -815,10 +833,30 @@ static func _add_gear_attachments(parent: Node3D, merc: MercenaryData) -> void:
 			_style_box(group, Vector3(0.10, 0.17, 0.15), Vector3(0.24, 0.12, 0.02), Color(0.29, 0.19, 0.10, 1.0))
 			_style_box(group, Vector3(0.03, 0.22, 0.03), Vector3(0.24, 0.26, 0.02), Color(0.55, 0.57, 0.58, 1.0))
 			_style_box(group, Vector3(0.08, 0.10, 0.12), Vector3(-0.235, 0.12, 0.02), Color(0.32, 0.27, 0.18, 1.0))
-		"demo_charges":
+		"demo_charges", "demolition_satchel":
 			for offset in [-0.10, 0.0, 0.10]:
 				_style_box(group, Vector3(0.07, 0.13, 0.055), Vector3(float(offset), 0.10, 0.17), Color(0.38, 0.16, 0.12, 1.0))
 			_style_box(group, Vector3(0.22, 0.025, 0.02), Vector3(0.0, 0.17, 0.20), Color(0.78, 0.60, 0.22, 1.0))
+		"wire_cutters":
+			_style_box(group, Vector3(0.04, 0.26, 0.03), Vector3(0.18, 0.16, 0.10), Color(0.28, 0.28, 0.30, 1.0), Vector3(0.0, 0.0, 18.0))
+			_style_box(group, Vector3(0.04, 0.12, 0.035), Vector3(0.22, 0.06, 0.10), Color(0.35, 0.22, 0.12, 1.0))
+		"entrenching_tool":
+			_style_box(group, Vector3(0.06, 0.22, 0.04), Vector3(-0.19, 0.18, 0.06), Color(0.32, 0.23, 0.14, 1.0), Vector3(0.0, 0.0, -16.0))
+			_style_box(group, Vector3(0.14, 0.10, 0.03), Vector3(-0.21, 0.33, 0.06), Color(0.38, 0.40, 0.42, 1.0))
+		"scrim":
+			_style_box(group, Vector3(0.20, 0.03, 0.16), Vector3(0.0, 0.73, -0.06), Color(0.20, 0.25, 0.16, 1.0))
+			_style_box(group, Vector3(0.04, 0.02, 0.30), Vector3(-0.08, 0.76, 0.0), Color(0.26, 0.31, 0.20, 1.0))
+		"field_telephone":
+			_style_box(group, Vector3(0.20, 0.14, 0.09), Vector3(0.0, 0.13, 0.17), Color(0.32, 0.34, 0.27, 1.0))
+			_style_cylinder(group, 0.012, 0.30, Vector3(0.0, 0.24, 0.22), Color(0.12, 0.13, 0.12, 1.0), Vector3(0.0, 0.0, 90.0))
+		"first_aid_satchel":
+			_style_box(group, Vector3(0.20, 0.15, 0.08), Vector3(0.0, 0.13, 0.17), Color(0.42, 0.38, 0.25, 1.0))
+			_style_box(group, Vector3(0.08, 0.08, 0.015), Vector3(0.0, 0.13, 0.215), Color(0.86, 0.85, 0.79, 1.0))
+			_style_box(group, Vector3(0.02, 0.06, 0.018), Vector3(0.0, 0.13, 0.225), Color(0.72, 0.16, 0.12, 1.0))
+			_style_box(group, Vector3(0.06, 0.02, 0.018), Vector3(0.0, 0.13, 0.225), Color(0.72, 0.16, 0.12, 1.0))
+		"smoke_bomb":
+			_style_cylinder(group, 0.035, 0.16, Vector3(0.16, 0.12, 0.16), Color(0.30, 0.32, 0.30, 1.0))
+			_style_cylinder(group, 0.03, 0.15, Vector3(0.24, 0.12, 0.16), Color(0.26, 0.28, 0.26, 1.0))
 		_:
 			_style_box(group, Vector3(0.06, 0.06, 0.02), Vector3(0.0, 0.28, 0.17), Color(0.60, 0.60, 0.56, 1.0))
 

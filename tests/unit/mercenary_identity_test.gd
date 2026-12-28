@@ -46,7 +46,7 @@ func test_seeded_recruitment_generates_reproducible_identity() -> void:
 	assert_eq(a.uniform_palette, b.uniform_palette)
 	assert_eq(a.helmet_variant, b.helmet_variant)
 	assert_eq(a.gear_variant, b.gear_variant)
-	assert_eq(a.model_variant, "marksman_scout")
+	assert_eq(a.model_variant, "sniper_1916")
 	assert_false(a.name.is_empty())
 	assert_false(a.callsign.is_empty())
 
@@ -71,7 +71,7 @@ func test_recruit_avoids_existing_names_and_callsigns() -> void:
 
 func test_unknown_class_uses_vanguard_fallbacks() -> void:
 	var identity := IdentityRules.generate(_seeded_rng(3), "unknown")
-	assert_eq(str(identity.get("model_variant", "")), "vanguard_assault")
+	assert_eq(str(identity.get("model_variant", "")), "rifleman_1916")
 	assert_true((IdentityRules.CLASS_GEAR_VARIANTS["vanguard"] as Array).has(str(identity.get("gear_variant", ""))))
 
 
@@ -92,13 +92,13 @@ func test_identity_field_validation_and_colors() -> void:
 	assert_false(IdentityRules.is_valid_field("uniform_palette", "neon"))
 	assert_true(IdentityRules.is_valid_field("helmet_variant", str(IdentityRules.HELMET_VARIANTS[0])))
 	assert_false(IdentityRules.is_valid_field("helmet_variant", "beret"))
-	assert_true(IdentityRules.is_valid_field("gear_variant", "medic_satchel"))
+	assert_true(IdentityRules.is_valid_field("gear_variant", "first_aid_satchel"))
 	assert_false(IdentityRules.is_valid_field("gear_variant", "jetpack"))
-	assert_true(IdentityRules.is_valid_field("model_variant", "support_medic"))
+	assert_true(IdentityRules.is_valid_field("model_variant", "signaller_1916"))
 	assert_false(IdentityRules.is_valid_field("model_variant", "wrong"))
 	assert_eq(IdentityRules.skin_color("deep"), Color(0.28, 0.20, 0.15, 1.0))
 	assert_eq(IdentityRules.skin_color("missing"), IdentityRules.skin_color("tan"))
-	assert_eq(IdentityRules.uniform_color("burgundy"), Color(0.40, 0.20, 0.18, 1.0))
+	assert_eq(IdentityRules.uniform_color("field_brown"), Color(0.34, 0.27, 0.18, 1.0))
 	assert_eq(IdentityRules.uniform_color("missing"), IdentityRules.uniform_color("olive"))
 	assert_eq(
 		IdentityRules.uniform_dark_color("olive"),
@@ -122,13 +122,13 @@ func test_identity_field_validation_and_colors() -> void:
 
 func test_identity_summary_helpers() -> void:
 	var merc := RosterRules.recruit_merc(11, 2, "support")
-	assert_eq(IdentityRules.role_title("support"), "Support - Field Medic")
+	assert_eq(IdentityRules.role_title("support"), "Signaller - Bearer")
 	assert_eq(IdentityRules.role_title("missing"), "Mercenary")
 	assert_eq(IdentityRules.origin_label(merc.origin), str((IdentityRules.ORIGINS[merc.origin] as Dictionary)["label"]))
 	assert_eq(IdentityRules.origin_label("missing"), "Unknown Origin")
-	assert_eq(IdentityRules.helmet_label("netted"), "Netted Helmet")
+	assert_eq(IdentityRules.helmet_label("brodie_netted"), "Netted Brodie Helmet")
 	assert_eq(IdentityRules.helmet_label("missing"), "Steel Helmet")
-	assert_eq(IdentityRules.gear_label("medic_satchel"), "Medic Satchel")
+	assert_eq(IdentityRules.gear_label("first_aid_satchel"), "First Aid Satchel")
 	assert_eq(IdentityRules.gear_label("unknown_gear"), "Unknown Gear")
 	var summary := IdentityRules.appearance_summary(merc)
 	assert_true(summary.contains("uniform"))
@@ -161,9 +161,9 @@ func test_display_name_and_migration_from_legacy_dict() -> void:
 	assert_eq(first.uniform_palette, second.uniform_palette)
 	assert_eq(first.helmet_variant, second.helmet_variant)
 	assert_eq(first.gear_variant, second.gear_variant)
-	assert_eq(first.model_variant, "support_medic")
-	assert_eq(first.origin_era, "wwii")
-	assert_eq(IdentityRules.origin_era_label(first.origin_era), "World War II")
+	assert_eq(first.model_variant, "signaller_1916")
+	assert_eq(first.origin_era, "ww1")
+	assert_eq(IdentityRules.origin_era_label(first.origin_era), "World War I")
 	assert_eq(IdentityRules.origin_era_label("missing"), "Unknown Era")
 	assert_true(IdentityRules.ORIGIN_ERAS.has(first.origin_era))
 	assert_true((IdentityRules.CLASS_GEAR_VARIANTS["support"] as Array).has(first.gear_variant))
@@ -187,7 +187,7 @@ func test_partial_identity_preserves_valid_values_and_repairs_invalid() -> void:
 		"origin": "not_real",
 		"skin_tone": "deep",
 		"uniform_palette": "",
-		"helmet_variant": "netted",
+		"helmet_variant": "brodie_netted",
 		"gear_variant": "not_gear",
 		"model_variant": "",
 	})
@@ -196,11 +196,11 @@ func test_partial_identity_preserves_valid_values_and_repairs_invalid() -> void:
 	assert_true((IdentityRules.ORIGIN_IDS as Array).has(loaded.origin))
 	assert_eq(loaded.skin_tone, "deep")
 	assert_true((IdentityRules.UNIFORM_PALETTES as Array).has(loaded.uniform_palette))
-	assert_eq(loaded.helmet_variant, "netted")
+	assert_eq(loaded.helmet_variant, "brodie_netted")
 	assert_true(IdentityRules.GEAR_LABELS.has(loaded.gear_variant))
-	assert_eq(loaded.model_variant, "marksman_scout")
-	assert_eq(loaded.origin_era, "wwii", "legacy saves without origin_era migrate to the enabled era")
-	assert_eq(IdentityRules.recruit_reveal(loaded).contains("Era: World War II"), true)
+	assert_eq(loaded.model_variant, "sniper_1916")
+	assert_eq(loaded.origin_era, "ww1", "legacy saves without origin_era migrate to the enabled era")
+	assert_eq(IdentityRules.recruit_reveal(loaded).contains("Era: World War I"), true)
 	IdentityRules.ensure_identity(null)
 	assert_true(IdentityRules.has_complete_identity(loaded))
 
@@ -216,9 +216,9 @@ func test_to_dict_from_dict_roundtrip_preserves_identity() -> void:
 	assert_has(payload, "helmet_variant")
 	assert_has(payload, "gear_variant")
 	assert_has(payload, "model_variant")
-	assert_eq(str(payload.get("origin_era", "")), "wwii")
+	assert_eq(str(payload.get("origin_era", "")), "ww1")
 	var restored := MercenaryData.from_dict(payload)
-	assert_eq(restored.origin_era, "wwii")
+	assert_eq(restored.origin_era, "ww1")
 	assert_eq(restored.to_dict(), payload)
 	assert_eq(restored.display_name(), merc.display_name())
 

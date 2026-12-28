@@ -23,11 +23,11 @@ def _write(path: Path, text: str) -> None:
 
 def _valid_profile() -> dict:
     return {
-        "version": 2,
+        "version": 3,
         "profile": {
             "id": "p1",
-            "version": 2,
-            "era_pref": "wwii",
+            "version": 3,
+            "era_pref": "ww1",
             "roster": [],
             "player_xp": 0,
             "player_level": 1,

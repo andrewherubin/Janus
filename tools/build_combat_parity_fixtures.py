@@ -12,7 +12,7 @@ SRC = ROOT / "game" / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from content.loaders import load_weapons  # noqa: E402
+from content.loaders import load_legacy_ww2_content  # noqa: E402
 from core import ballistics as b  # noqa: E402
 
 FIXTURE_PATH = ROOT / "game" / "tests" / "parity" / "combat_ballistics_cases.json"
@@ -28,7 +28,7 @@ def _round_vec(values: tuple[float, float, float]) -> list[float]:
 
 
 def build_fixture() -> dict:
-    weapons = load_weapons()
+    weapons = load_legacy_ww2_content()["weapons"]
     weapon_param_cases = []
     for weapon_id in sorted(weapons.keys()):
         params = b.weapon_params(weapons[weapon_id])

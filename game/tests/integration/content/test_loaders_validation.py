@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 
 import pytest
@@ -9,6 +10,7 @@ from content.loaders import (
     ContentError,
     MissingFileError,
     ValidationFailedError,
+    load_legacy_ww2_content,
     WEATHER_PRESET_IDS,
     get_weapon_by_class,
     load_all_content,
@@ -308,68 +310,211 @@ class TestLoadHelpers:
 
 
 class TestRealContentMapBindings:
-    def test_real_content_has_four_missions_on_one_shared_map(self):
+    def test_real_content_has_two_ww1_orders_on_shared_ancre_map(self):
         content = load_all_content()
         maps = content["maps"]
         missions = content["missions"]
-        assert list(maps) == ["wwii_shared_front"]
-        game_map = maps["wwii_shared_front"]
-        assert game_map["half_extent"] == 1024.0
-        assert game_map["ground_size"] == 2052.0
-        assert len(game_map["sites"]) == 4
-        assert len(missions) == 4
-        bound_sites = set()
-        bound_positions = set()
+        assert list(maps) == ["ancre_trois_tilleuls"]
+        game_map = maps["ancre_trois_tilleuls"]
+        assert game_map["era"] == "ww1"
+        assert game_map["half_extent"] == 512.0
+        assert game_map["ground_size"] == 1028.0
+        assert list(game_map["sites"]) == ["juniper_pocket"]
+        site = game_map["sites"]["juniper_pocket"]
+        assert site["setting"].startswith("Somme/Ancre")
+        assert len(missions) == 2
+        assert set(missions) == {"ww1_over_the_top", "ww1_stand_to"}
         for mission_id, mission in missions.items():
-            assert mission["map_id"] == "wwii_shared_front"
-            site = game_map["sites"][mission["site_id"]]
-            bound_sites.add(mission["site_id"])
+            assert mission["era"] == "ww1"
+            assert mission["map_id"] == "ancre_trois_tilleuls"
+            assert mission["site_id"] == "juniper_pocket"
+            assert mission["sector_id"] == "juniper_pocket"
+            assert mission["shared_sector"] is True
+            assert mission["side_selectable"] is True
+            assert set(mission["player_sides"]) == {"british_commonwealth", "german_empire"}
+            assert mission["anchor_side"] == "british_commonwealth"
             template = mission["objective_template"]
             assert 4 <= len(template) <= 8
             assert template[-1] == "extract"
-            assert len(set(template[:-1])) >= 3
             assert len(mission["objective_descriptions"]) == len(template)
-            assert len(mission["objectives"]) == len(template)
-            assert sum(1 for entry in mission["objectives"] if entry.get("optional")) >= 1
-            assert mission["camp"]["radius"] >= 12.0
-            assert len(mission["camp"]["spawn_positions"]) >= 4
-            assault = mission["assault"]
-            defense = mission["defense"]
-            assert len(site["objectives"]) == 3
-            assert len(assault["garrison_positions"]) >= 8
-            assert 4.0 <= assault["radius"] <= 30.0
-            assert len(defense["waves"]) == 3
-            assert defense["waves"] == sorted(defense["waves"])
-            assert 0.0 < defense["bonus_xp_percent"] <= 1.0
-            assert len(defense.get("wave_spawn_positions", [])) >= 4
-            assert mission["weather"] in WEATHER_PRESET_IDS
             assert len(mission["enemy_ids"]) <= len(site["enemy_spawns"])
-            key_positions = (
-                tuple(site["staging_center"]),
-                tuple(site["extraction"]),
-                tuple(site["objectives"][0]),
-            )
-            assert key_positions not in bound_positions, f"{mission_id} reuses another mission's coordinates"
-            bound_positions.add(key_positions)
-            assert tuple(assault["position"]) not in {
-                tuple(other["assault"]["position"]) for other in missions.values() if other is not mission
-            }
-        assert len(bound_sites) == 4
-        assert {m["weather"] for m in missions.values()} == {
-            "overcast_dawn",
-            "mud_rain",
-            "dusk_ember",
-            "misty_dawn",
+            assert set(mission["enemy_ids_by_player_side"]) == {"british_commonwealth", "german_empire"}
+            assert mission["weather"] in WEATHER_PRESET_IDS
+            for side, enemy_ids in mission["enemy_ids_by_player_side"].items():
+                assert enemy_ids
+                for enemy_id in enemy_ids:
+                    enemy = content["enemies"][enemy_id]
+                    assert enemy["side"] != side, "opposition must come from the other side"
+            assert mission["optional_objective_indices"]
+        assert {m["weather"] for m in missions.values()} == {"overcast_dawn", "misty_dawn"}
+        assert set(content["eras"]) == {"ww1"}
+        assert content["eras"]["ww1"]["active"] is True
+        assert {f["id"] for f in content["eras"]["ww1"]["factions"]} == {
+            "british_commonwealth",
+            "german_empire",
         }
-        assert {m["enemy_ids"][0] for m in missions.values()} != {missions["wwii_patrol"]["enemy_ids"][0]}
+        assert len(content["weapons"]) == 10
+        assert len(content["enemies"]) == 8
 
     def test_get_weapon_by_class_maps_classes_and_defaults(self):
         support = get_weapon_by_class("support")
-        assert support is not None and support["id"] == "pistol_1911"
+        assert support is not None and support["id"] == "webley_mk6"
+        german_support = get_weapon_by_class("support", player_side="german_empire")
+        assert german_support is not None and german_support["id"] == "luger_p08"
         specialist = get_weapon_by_class("specialist")
-        assert specialist is not None and specialist["id"] == "rifle_30cal"
+        assert specialist is not None and specialist["id"] == "smle_no1_mk3"
         fallback = get_weapon_by_class("unknown_class")
-        assert fallback is not None and fallback["id"] == "rifle_m24"
+        assert fallback is not None and fallback["id"] == "smle_no1_mk3"
+        legacy = load_legacy_ww2_content()
+        assert len(legacy["weapons"]) == 5
+        assert len(legacy["missions"]) == 4
+
+
+
+class TestWW1ActiveLoaderValidation:
+    def test_throwable_and_melee_allow_zero_reserve_ammo(self):
+        validate_weapons({
+            "grenade": {
+                "type": "throwable",
+                "damage_min": 70,
+                "damage_max": 110,
+                "reserve_ammo": 0,
+                "fire_modes": ["single"],
+                "automatic": False,
+            },
+            "bayonet": {
+                "type": "melee",
+                "damage_min": 50,
+                "damage_max": 70,
+                "reserve_ammo": 0,
+            },
+        })
+        with pytest.raises(ValidationFailedError):
+            validate_weapons({
+                "rifle": {
+                    "type": "rifle",
+                    "damage_min": 40,
+                    "damage_max": 60,
+                    "reserve_ammo": 0,
+                }
+            })
+        with pytest.raises(ValidationFailedError):
+            validate_weapons({"blade": {"type": "laser", "damage_min": 1, "damage_max": 2}})
+
+    def test_enemy_side_role_kit_fields_are_strict(self):
+        validate_enemies({
+            "german_rifleman": {
+                "health": 64,
+                "armor_value": 1.5,
+                "side": "german_empire",
+                "role": "rifleman",
+                "era": "ww1",
+                "weapon_id": "gewehr_98",
+                "kit": ["stielhandgranate_m1917", "trench_club"],
+            }
+        })
+        for extra in (
+            {"side": "french"},
+            {"role": "medic"},
+            {"era": ""},
+            {"weapon_id": ""},
+            {"kit": "not-a-list"},
+            {"kit": [""]},
+        ):
+            enemy = {"health": 60, "armor_value": 1}
+            enemy.update(extra)
+            with pytest.raises(ValidationFailedError):
+                validate_enemies({"enemy": enemy})
+
+    def test_shared_sector_missions_allow_same_site_but_unshared_duplicates_reject(self):
+        contacts = {
+            "m1": {
+                "id": "m1",
+                "era": "ww1",
+                "name": "M1",
+                "objective_template": ["clear", "extract"],
+                "enemy_ids": ["german_rifleman"],
+                "weather": "overcast_dawn",
+                "side_selectable": True,
+                "player_sides": ["british_commonwealth", "german_empire"],
+                "anchor_side": "british_commonwealth",
+                "sector_id": "juniper_pocket",
+                "shared_sector": True,
+                "enemy_ids_by_player_side": {
+                    "british_commonwealth": ["german_rifleman"],
+                    "german_empire": ["british_rifleman"],
+                },
+            }
+        }
+        validate_missions(contacts)
+        # Shared-sector missions may bind the same map/site when both opt in.
+        maps = {
+            "m": {
+                "id": "m",
+                "era": "wwii",
+                "sites": {"s": {"id": "s", "enemy_spawns": [[0.0, 0.0]]}},
+            }
+        }
+        enemies = {"e": {"health": 10, "armor_value": 1}}
+        shared_pair = {
+            "a": {
+                "id": "a", "era": "wwii", "name": "A",
+                "objective_template": ["capture", "extract"], "enemy_ids": ["e"],
+                "map_id": "m", "site_id": "s", "weather": "overcast_dawn",
+                "shared_sector": True,
+            },
+            "b": {
+                "id": "b", "era": "wwii", "name": "B",
+                "objective_template": ["capture", "extract"], "enemy_ids": ["e"],
+                "map_id": "m", "site_id": "s", "weather": "mud_rain",
+                "shared_sector": True,
+            },
+        }
+        validate_missions(shared_pair, maps=maps, enemies=enemies)
+        # Legacy unshared missions are still rejected on duplicate map/site binding.
+        unshared = copy.deepcopy(shared_pair)
+        unshared["a"].pop("shared_sector")
+        unshared["b"].pop("shared_sector")
+        with pytest.raises(ValidationFailedError):
+            validate_missions(unshared, maps=maps, enemies=enemies)
+
+    def test_order_field_validation_rejects_bad_side_templates(self):
+        base = {
+            "m1": {
+                "id": "m1", "era": "ww1", "name": "M1",
+                "objective_template": ["clear", "extract"],
+                "enemy_ids": ["german_rifleman"],
+                "side_selectable": True,
+                "player_sides": ["british_commonwealth", "german_empire"],
+                "anchor_side": "british_commonwealth",
+                "sector_id": "juniper_pocket",
+                "enemy_ids_by_player_side": {
+                    "british_commonwealth": ["german_rifleman"],
+                    "german_empire": ["british_rifleman"],
+                },
+                "optional_objective_indices": [0],
+            }
+        }
+        validate_missions(base)
+        for mutation in (
+            lambda m: m.__setitem__("side_selectable", "yes"),
+            lambda m: m.__setitem__("player_sides", ["british_commonwealth"]),
+            lambda m: m.__setitem__("anchor_side", "french"),
+            lambda m: m.pop("sector_id"),
+            lambda m: m.pop("enemy_ids_by_player_side"),
+            lambda m: m.__setitem__("enemy_ids_by_player_side", {"british_commonwealth": ["german_rifleman"]}),
+            lambda m: m.__setitem__("enemy_ids_by_player_side", {"british_commonwealth": [], "german_empire": ["british_rifleman"]}),
+            lambda m: m.__setitem__("optional_objective_indices", [1]),
+            lambda m: m.__setitem__("optional_objective_indices", [5]),
+            lambda m: m.__setitem__("optional_objective_indices", ["0"]),
+            lambda m: m.__setitem__("optional_objective_indices", [0, 0]),
+            lambda m: m.__setitem__("shared_sector", "yes"),
+        ):
+            data = {"m1": copy.deepcopy(base["m1"])}
+            mutation(data["m1"])
+            with pytest.raises(ValidationFailedError):
+                validate_missions(data)
+
 
 class TestMissionValidation:
     def test_validate_missions_rejects_non_dict(self):

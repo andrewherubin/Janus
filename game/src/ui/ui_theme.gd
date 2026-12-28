@@ -804,15 +804,15 @@ static func gear_variant_glyph(variant: String) -> String:
 			return "kit_a"
 		"binoculars":
 			return "kit_optics"
-		"camo_veil":
+		"camo_veil", "scrim":
 			return "kit_b"
-		"medic_satchel":
+		"medic_satchel", "first_aid_satchel":
 			return "kit_medic"
-		"radio_pack":
+		"radio_pack", "field_telephone":
 			return "kit_radio"
-		"tool_pack":
+		"tool_pack", "entrenching_tool", "wire_cutters":
 			return "kit_tools"
-		"demo_charges":
+		"demo_charges", "demolition_satchel", "smoke_bomb":
 			return "kit_demo"
 		_:
 			return "gear"
@@ -820,7 +820,7 @@ static func gear_variant_glyph(variant: String) -> String:
 
 static func helmet_variant_glyph(variant: String) -> String:
 	match variant:
-		"netted":
+		"netted", "brodie_netted", "stahlhelm_netted":
 			return "helmet_netted"
 		"field_cap":
 			return "helmet_cap"

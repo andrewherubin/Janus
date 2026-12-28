@@ -7,6 +7,9 @@ const HARD_CONTRACT_CHANCE: float = 0.40
 const MIN_OFFERING_OPTIONS: int = 2
 const MAX_OFFERING_OPTIONS: int = 3
 const MAX_REWARD_BONUS: float = 0.50
+const ACTIVE_ERA: String = "ww1"
+const DEFAULT_PLAYER_SIDE: String = "british_commonwealth"
+const PLAYER_SIDES: Array[String] = ["british_commonwealth", "german_empire"]
 
 
 static func reward_multiplier_for_level(player_level: int) -> float:
@@ -26,6 +29,18 @@ static func reward_label(contract: ContractData) -> String:
 	return "x%.2f" % contract.reward_multiplier
 
 
+static func side_label(contract: ContractData) -> String:
+	if contract == null or contract.player_side == "":
+		return "UNKNOWN"
+	match contract.player_side:
+		"british_commonwealth":
+			return "BRITISH COMMONWEALTH"
+		"german_empire":
+			return "GERMAN EMPIRE"
+		_:
+			return contract.player_side.replace("_", " ").to_upper()
+
+
 static func _unique_mission_ids(mission_ids: Array) -> Array[String]:
 	var pool: Array[String] = []
 	for raw in mission_ids:
@@ -35,9 +50,22 @@ static func _unique_mission_ids(mission_ids: Array) -> Array[String]:
 	return pool
 
 
+static func _unique_sides(player_sides: Array) -> Array[String]:
+	var pool: Array[String] = []
+	if player_sides.is_empty():
+		for side in PLAYER_SIDES:
+			pool.append(side)
+		return pool
+	for raw in player_sides:
+		var side := str(raw)
+		if PLAYER_SIDES.has(side) and not pool.has(side):
+			pool.append(side)
+	return pool
+
+
 static func generate_offering(
-	player_level: int = 1, rng: RandomNumberGenerator = null, era: String = "wwii", count: int = -1,
-	mission_ids: Array = []
+	player_level: int = 1, rng: RandomNumberGenerator = null, era: String = "ww1", count: int = -1,
+	mission_ids: Array = [], player_sides: Array = []
 ) -> Array[ContractData]:
 	var r := rng
 	if r == null:
@@ -56,6 +84,16 @@ static func generate_offering(
 		var swap_id := pool[i]
 		pool[i] = pool[swap_index]
 		pool[swap_index] = swap_id
+	var side_pool: Array[String] = [DEFAULT_PLAYER_SIDE]
+	if era == ACTIVE_ERA:
+		side_pool = _unique_sides(player_sides)
+		if side_pool.is_empty():
+			side_pool = [DEFAULT_PLAYER_SIDE]
+		for i in range(side_pool.size() - 1, 0, -1):
+			var side_swap := r.randi_range(0, i)
+			var side_value := side_pool[i]
+			side_pool[i] = side_pool[side_swap]
+			side_pool[side_swap] = side_value
 	var options: Array[ContractData] = []
 	var used_ids: Dictionary = {}
 	for i in range(n):
@@ -70,5 +108,6 @@ static func generate_offering(
 			else:
 				option_id = mission_id
 		used_ids[option_id] = true
-		options.append(ContractData.new(option_id, era, is_hard, multiplier, mission_id))
+		var side := side_pool[i % side_pool.size()] if era == ACTIVE_ERA else DEFAULT_PLAYER_SIDE
+		options.append(ContractData.new(option_id, era, is_hard, multiplier, mission_id, side))
 	return options

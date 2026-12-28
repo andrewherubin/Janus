@@ -1,13 +1,50 @@
 class_name ContentService
 extends RefCounted
 
-## Minimal content loader for Godot runtime (reads local JSON data).
+## Active-era content loader for the Godot runtime (WW1 Somme/Ancre catalogs).
+## Temporary legacy_ww2_* files remain readable through id-based lookup
+## fallbacks so the legacy mission scene keeps working until the trench
+## mission runtime replaces it.
 
+const ACTIVE_ERA := "ww1"
+const PLAYER_SIDES: Array[String] = ["british_commonwealth", "german_empire"]
+const DEFAULT_PLAYER_SIDE := "british_commonwealth"
 const WEAPONS_PATH := "res://game/data/weapons.json"
 const ENEMIES_PATH := "res://game/data/enemies.json"
 const MISSIONS_PATH := "res://game/data/missions.json"
 const MAPS_PATH := "res://game/data/maps.json"
+const ROLES_PATH := "res://game/data/ww1/roles_ww1.json"
+const SECTOR_PATH := "res://game/data/ww1/sector_ancre_juniper.json"
+const IDENTITY_PATH := "res://game/data/ww1/identity_ww1.json"
+const LEGACY_WEAPONS_PATH := "res://game/data/legacy_ww2_weapons.json"
+const LEGACY_ENEMIES_PATH := "res://game/data/legacy_ww2_enemies.json"
+const LEGACY_MISSIONS_PATH := "res://game/data/legacy_ww2_missions.json"
+const LEGACY_MAPS_PATH := "res://game/data/legacy_ww2_maps.json"
 const WEAPON_BY_CLASS := {
+	"vanguard": "smle_no1_mk3",
+	"marksman": "smle_no1_mk3",
+	"support": "webley_mk6",
+	"specialist": "smle_no1_mk3",
+}
+const WEAPON_BY_CLASS_BY_SIDE := {
+	"vanguard": {
+		"british_commonwealth": "smle_no1_mk3",
+		"german_empire": "gewehr_98",
+	},
+	"marksman": {
+		"british_commonwealth": "smle_no1_mk3",
+		"german_empire": "gewehr_98",
+	},
+	"support": {
+		"british_commonwealth": "webley_mk6",
+		"german_empire": "luger_p08",
+	},
+	"specialist": {
+		"british_commonwealth": "smle_no1_mk3",
+		"german_empire": "gewehr_98",
+	},
+}
+const LEGACY_WEAPON_BY_CLASS := {
 	"vanguard": "rifle_m24",
 	"marksman": "shotgun_12ga",
 	"support": "pistol_1911",
@@ -19,54 +56,111 @@ func load_weapons() -> Dictionary:
 	return _load_json_dict(WEAPONS_PATH, "weapons.json")
 
 
+func load_legacy_weapons() -> Dictionary:
+	return _load_json_dict(LEGACY_WEAPONS_PATH, "legacy_ww2_weapons.json")
+
+
 func load_enemies() -> Dictionary:
 	return _load_json_dict(ENEMIES_PATH, "enemies.json")
+
+
+func load_legacy_enemies() -> Dictionary:
+	return _load_json_dict(LEGACY_ENEMIES_PATH, "legacy_ww2_enemies.json")
 
 
 func load_missions() -> Dictionary:
 	return _load_json_dict(MISSIONS_PATH, "missions.json")
 
 
+func load_legacy_missions() -> Dictionary:
+	return _load_json_dict(LEGACY_MISSIONS_PATH, "legacy_ww2_missions.json")
+
+
 func load_maps() -> Dictionary:
 	return _load_json_dict(MAPS_PATH, "maps.json")
 
 
+func load_legacy_maps() -> Dictionary:
+	return _load_json_dict(LEGACY_MAPS_PATH, "legacy_ww2_maps.json")
+
+
+func load_roles() -> Dictionary:
+	return _load_json_dict(ROLES_PATH, "roles_ww1.json")
+
+
+func load_sector() -> Dictionary:
+	return _load_json_dict(SECTOR_PATH, "sector_ancre_juniper.json")
+
+
+func load_identity() -> Dictionary:
+	return _load_json_dict(IDENTITY_PATH, "identity_ww1.json")
+
+
 func get_weapon(weapon_id: String) -> Dictionary:
-	var weapons := load_weapons()
-	var value: Variant = weapons.get(weapon_id, {})
-	return value if typeof(value) == TYPE_DICTIONARY else {}
+	var value: Variant = load_weapons().get(weapon_id, {})
+	if typeof(value) == TYPE_DICTIONARY and not (value as Dictionary).is_empty():
+		return value
+	var legacy: Variant = load_legacy_weapons().get(weapon_id, {})
+	return legacy if typeof(legacy) == TYPE_DICTIONARY else {}
 
 
 func get_enemy(enemy_id: String) -> Dictionary:
-	var enemies := load_enemies()
-	var value: Variant = enemies.get(enemy_id, {})
-	return value if typeof(value) == TYPE_DICTIONARY else {}
+	var value: Variant = load_enemies().get(enemy_id, {})
+	if typeof(value) == TYPE_DICTIONARY and not (value as Dictionary).is_empty():
+		return value
+	var legacy: Variant = load_legacy_enemies().get(enemy_id, {})
+	return legacy if typeof(legacy) == TYPE_DICTIONARY else {}
 
 
-func get_mission(mission_id: String) -> Dictionary:
-	var missions := load_missions()
-	var value: Variant = missions.get(mission_id, {})
-	return value if typeof(value) == TYPE_DICTIONARY else {}
+func get_mission(mission_id: String, player_side: String = "") -> Dictionary:
+	var mission: Dictionary = {}
+	var active_value: Variant = load_missions().get(mission_id, {})
+	if typeof(active_value) == TYPE_DICTIONARY and not (active_value as Dictionary).is_empty():
+		mission = (active_value as Dictionary).duplicate(true)
+	else:
+		var legacy_value: Variant = load_legacy_missions().get(mission_id, {})
+		if typeof(legacy_value) == TYPE_DICTIONARY and not (legacy_value as Dictionary).is_empty():
+			mission = (legacy_value as Dictionary).duplicate(true)
+	if not mission.is_empty():
+		return apply_player_side(mission, player_side)
+	return {}
 
 
-func get_mission_for_contract(mission_id: String, contract_id: String, era: String) -> Dictionary:
+func apply_player_side(mission_def: Dictionary, player_side: String) -> Dictionary:
+	if player_side == "" or mission_def.is_empty():
+		return mission_def
+	var result: Dictionary = mission_def.duplicate(true)
+	var enemy_pools: Variant = result.get("enemy_ids_by_player_side", {})
+	if typeof(enemy_pools) == TYPE_DICTIONARY:
+		var pool: Variant = (enemy_pools as Dictionary).get(player_side, [])
+		if typeof(pool) == TYPE_ARRAY and not (pool as Array).is_empty():
+			result["enemy_ids"] = (pool as Array).duplicate()
+	result["player_side"] = player_side
+	return result
+
+
+func get_mission_for_contract(
+	mission_id: String, contract_id: String, era: String, player_side: String = ""
+) -> Dictionary:
 	if mission_id != "":
-		var bound := get_mission(mission_id)
+		var bound := get_mission(mission_id, player_side)
 		if not bound.is_empty():
 			return bound
 	if contract_id != "":
-		var legacy_bound := get_mission(contract_id)
+		var legacy_bound := get_mission(contract_id, player_side)
 		if not legacy_bound.is_empty():
 			return legacy_bound
-	return pick_mission_for_era(era)
+	return pick_mission_for_era(era, player_side)
 
 
 func get_map(map_id: String) -> Dictionary:
 	if map_id == "":
 		return {}
-	var maps := load_maps()
-	var value: Variant = maps.get(map_id, {})
-	return value if typeof(value) == TYPE_DICTIONARY else {}
+	var value: Variant = load_maps().get(map_id, {})
+	if typeof(value) == TYPE_DICTIONARY and not (value as Dictionary).is_empty():
+		return value
+	var legacy: Variant = load_legacy_maps().get(map_id, {})
+	return legacy if typeof(legacy) == TYPE_DICTIONARY else {}
 
 
 func get_map_ids() -> Array[String]:
@@ -107,6 +201,10 @@ func get_site(site_id: String) -> Dictionary:
 		var site := get_map_site(map_id, site_id)
 		if not site.is_empty():
 			return site
+	for legacy_map_id in load_legacy_maps().keys():
+		var legacy_site := get_map_site(str(legacy_map_id), site_id)
+		if not legacy_site.is_empty():
+			return legacy_site
 	return {}
 
 
@@ -115,6 +213,8 @@ func get_default_site_for_map(map_def: Dictionary) -> Dictionary:
 	if typeof(sites) != TYPE_DICTIONARY:
 		return {}
 	var site_dict: Dictionary = sites
+	if site_dict.has("juniper_pocket") and typeof(site_dict["juniper_pocket"]) == TYPE_DICTIONARY:
+		return (site_dict["juniper_pocket"] as Dictionary).duplicate(true)
 	if site_dict.has("village_outskirts") and typeof(site_dict["village_outskirts"]) == TYPE_DICTIONARY:
 		return (site_dict["village_outskirts"] as Dictionary).duplicate(true)
 	var keys: Array = site_dict.keys()
@@ -126,8 +226,10 @@ func get_default_site_for_map(map_def: Dictionary) -> Dictionary:
 	return {}
 
 
-func resolve_mission_layout(mission_id: String, contract_id: String, era: String) -> Dictionary:
-	var mission_def := get_mission_for_contract(mission_id, contract_id, era)
+func resolve_mission_layout(
+	mission_id: String, contract_id: String, era: String, player_side: String = ""
+) -> Dictionary:
+	var mission_def := get_mission_for_contract(mission_id, contract_id, era, player_side)
 	var map_id := str(mission_def.get("map_id", ""))
 	var site_id := str(mission_def.get("site_id", ""))
 	var map_def := get_map(map_id)
@@ -173,8 +275,14 @@ func describe_enemy_composition(enemy_ids: Array) -> String:
 	return ", ".join(parts)
 
 
-func get_weapon_for_class(class_type: String) -> Dictionary:
-	var weapon_id := str(WEAPON_BY_CLASS.get(class_type, "rifle_m24"))
+func get_weapon_for_class(
+	class_type: String, player_side: String = DEFAULT_PLAYER_SIDE, era: String = ACTIVE_ERA
+) -> Dictionary:
+	if era == "wwii":
+		var legacy_weapon_id := str(LEGACY_WEAPON_BY_CLASS.get(class_type, "rifle_m24"))
+		return get_weapon(legacy_weapon_id)
+	var by_side: Dictionary = WEAPON_BY_CLASS_BY_SIDE.get(class_type, WEAPON_BY_CLASS_BY_SIDE["vanguard"])
+	var weapon_id := str(by_side.get(player_side, WEAPON_BY_CLASS.get(class_type, "smle_no1_mk3")))
 	return get_weapon(weapon_id)
 
 
@@ -192,31 +300,56 @@ func get_default_enemy_ids() -> Array[String]:
 		ids.append(str(key))
 	ids.sort()
 	if ids.is_empty():
-		return ["german_soldier"]
+		return ["german_rifleman"]
 	return ids
 
 
 func get_mission_ids_for_era(era: String) -> Array[String]:
-	var missions := load_missions()
 	var ids: Array[String] = []
+	var missions := load_missions()
 	for key in missions.keys():
 		var mission: Variant = missions[key]
+		if typeof(mission) == TYPE_DICTIONARY and str((mission as Dictionary).get("era", "")) == era:
+			ids.append(str(key))
+	var legacy_missions := load_legacy_missions()
+	for key in legacy_missions.keys():
+		var mission: Variant = legacy_missions[key]
 		if typeof(mission) == TYPE_DICTIONARY and str((mission as Dictionary).get("era", "")) == era:
 			ids.append(str(key))
 	ids.sort()
 	return ids
 
 
-func pick_mission_for_era(era: String) -> Dictionary:
+func pick_mission_for_era(era: String, player_side: String = "") -> Dictionary:
 	var ids := get_mission_ids_for_era(era)
 	if ids.is_empty():
-		var all := load_missions()
-		for key in all.keys():
+		for key in load_missions().keys():
+			ids.append(str(key))
+		for key in load_legacy_missions().keys():
 			ids.append(str(key))
 		ids.sort()
 	if ids.is_empty():
 		return {}
-	return get_mission(ids[0])
+	return get_mission(ids[0], player_side)
+
+
+func role_for_class(class_type: String) -> String:
+	var roles: Variant = load_roles().get("roles", {})
+	if typeof(roles) == TYPE_DICTIONARY:
+		var role_map: Dictionary = roles
+		for role_id in role_map.keys():
+			var entry: Variant = role_map[role_id]
+			if typeof(entry) == TYPE_DICTIONARY and str((entry as Dictionary).get("class_type", "")) == class_type:
+				return str(role_id)
+	match class_type:
+		"marksman":
+			return "sniper"
+		"support":
+			return "signaller"
+		"specialist":
+			return "bomber"
+		_:
+			return "rifleman"
 
 
 func _load_json_dict(path: String, label: String) -> Dictionary:

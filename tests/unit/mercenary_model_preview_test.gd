@@ -298,11 +298,11 @@ func test_preview_appearance_tint_and_weapon_helpers() -> void:
 	assert_is_null(MercenaryModelPreview.appearance_tint_for_material("wood", merc))
 	assert_is_null(MercenaryModelPreview.appearance_tint_for_material("uniform_ally", null))
 
-	assert_eq(MercenaryModelPreview.weapon_model_for_class("vanguard"), "rifle_m24")
-	assert_eq(MercenaryModelPreview.weapon_model_for_class("marksman"), "shotgun_12ga")
-	assert_eq(MercenaryModelPreview.weapon_model_for_class("support"), "pistol_1911")
-	assert_eq(MercenaryModelPreview.weapon_model_for_class("specialist"), "rifle_30cal")
-	assert_eq(MercenaryModelPreview.weapon_model_for_class("unknown"), "rifle_m24")
+	assert_eq(MercenaryModelPreview.weapon_model_for_class("vanguard"), "smle_no1_mk3")
+	assert_eq(MercenaryModelPreview.weapon_model_for_class("marksman"), "smle_no1_mk3")
+	assert_eq(MercenaryModelPreview.weapon_model_for_class("support"), "webley_mk6")
+	assert_eq(MercenaryModelPreview.weapon_model_for_class("specialist"), "smle_no1_mk3")
+	assert_eq(MercenaryModelPreview.weapon_model_for_class("unknown"), "smle_no1_mk3")
 
 	assert_eq(MercenaryModelPreview.apply_appearance_overrides(null, null), 0)
 	var bare := MeshInstance3D.new()

@@ -376,7 +376,7 @@ func _draw_roads(rect: Rect2) -> void:
 func _draw_labels(rect: Rect2) -> void:
 	var font := _font()
 	draw_string(font, _to_rect(rect, 0.03, 0.14), "ENGLISH CHANNEL", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.55, 0.73, 0.78, 0.56))
-	draw_string(font, _to_rect(rect, 0.34, 0.18), "COTENTIN", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.86, 0.80, 0.58, 0.44))
+	draw_string(font, _to_rect(rect, 0.34, 0.18), "ANCRE", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.86, 0.80, 0.58, 0.44))
 	draw_string(font, _to_rect(rect, 0.03, 0.38), "UTAH", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.55, 0.73, 0.78, 0.36))
 
 

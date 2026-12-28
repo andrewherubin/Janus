@@ -35,6 +35,13 @@ CLASS_CAPACITY: Dict[str, int] = {
 }
 
 CLASS_TYPES = tuple(CLASS_CAPACITY.keys())
+ROLE_TO_CLASS: Dict[str, str] = {
+    "rifleman": "vanguard",
+    "bomber": "specialist",
+    "sniper": "marksman",
+    "signaller": "support",
+}
+CLASS_TO_ROLE: Dict[str, str] = {class_type: role for role, class_type in ROLE_TO_CLASS.items()}
 
 
 class ClassCapacity:

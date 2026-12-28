@@ -31,6 +31,10 @@ const CONTENT_PATHS: Array[String] = [
 	"res://game/data/enemies.json",
 	"res://game/data/maps.json",
 	"res://game/data/missions.json",
+	"res://game/data/ww1/roles_ww1.json",
+	"res://game/data/ww1/missions_ww1.json",
+	"res://game/data/ww1/sector_ancre_juniper.json",
+	"res://game/data/ww1/identity_ww1.json",
 ]
 
 

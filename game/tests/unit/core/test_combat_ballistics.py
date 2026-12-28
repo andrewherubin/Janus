@@ -13,6 +13,7 @@ import pytest
 from content.loaders import (
     ValidationFailedError,
     load_enemies,
+    load_legacy_ww2_content,
     load_weapons,
     validate_weapons,
 )
@@ -24,7 +25,7 @@ FIXTURE_PATH = ROOT / "game" / "tests" / "parity" / "combat_ballistics_cases.jso
 
 class TestWeaponParams:
     def test_all_five_weapons_have_combat_tuning(self):
-        weapons = load_weapons()
+        weapons = load_legacy_ww2_content()["weapons"]
         assert {"rifle_m24", "pistol_1911", "mg_browning", "shotgun_12ga", "rifle_30cal"} <= set(weapons)
         for weapon_id, config in weapons.items():
             params = b.weapon_params(config)
@@ -56,7 +57,7 @@ class TestWeaponParams:
         assert len(set(biases.values())) >= 4
 
     def test_pistol_snaps_lighter_than_rifle_and_mg_recovers_slower(self):
-        weapons = load_weapons()
+        weapons = load_legacy_ww2_content()["weapons"]
         pistol = b.weapon_params(weapons["pistol_1911"])
         garand = b.weapon_params(weapons["rifle_m24"])
         mg = b.weapon_params(weapons["mg_browning"])
@@ -82,7 +83,7 @@ class TestWeaponParams:
         assert params["burst_rounds"] == b.DEFAULT_BURST_ROUNDS
 
     def test_fire_modes_reserve_ammo_and_reload_result(self):
-        weapons = load_weapons()
+        weapons = load_legacy_ww2_content()["weapons"]
         assert b.weapon_fire_modes(weapons["rifle_m24"]) == ["single"]
         assert b.weapon_fire_modes(weapons["pistol_1911"]) == ["single"]
         assert b.weapon_fire_modes(weapons["shotgun_12ga"]) == ["single"]
@@ -105,6 +106,43 @@ class TestWeaponParams:
         assert b.reload_result(8, 8, 10) == {"ammo_in_mag": 8, "reserve_ammo": 10, "loaded": 0}
         assert b.reload_result(0, 8, 0) == {"ammo_in_mag": 0, "reserve_ammo": 0, "loaded": 0}
         assert b.reload_result(-4, 0, -9) == {"ammo_in_mag": 0, "reserve_ammo": 0, "loaded": 0}
+
+
+
+class TestWW1WeaponCatalog:
+    def test_active_ww1_roster_has_balanced_timings_and_ammo(self):
+        weapons = load_weapons()
+        assert len(weapons) == 10
+        assert {"smle_no1_mk3", "gewehr_98", "webley_mk6", "luger_p08", "lewis_gun",
+                "mg08_15", "mills_no5", "stielhandgranate_m1917",
+                "pattern_1907_bayonet", "trench_club"} == set(weapons)
+        for weapon_id, config in weapons.items():
+            params = b.weapon_params(config)
+            assert params["bullet_speed"] > 0, weapon_id
+            assert params["projectile_range"] > 0, weapon_id
+            assert params["falloff_start"] <= params["range"], weapon_id
+            assert 0.0 <= params["falloff_min"] <= 1.0, weapon_id
+        assert b.weapon_fire_modes(weapons["smle_no1_mk3"]) == ["single"]
+        assert b.weapon_fire_modes(weapons["gewehr_98"]) == ["single"]
+        assert b.weapon_fire_modes(weapons["lewis_gun"]) == ["auto"]
+        assert b.weapon_fire_modes(weapons["mg08_15"]) == ["auto"]
+        assert b.weapon_params(weapons["smle_no1_mk3"])["reserve_ammo"] == 40
+        assert b.weapon_params(weapons["gewehr_98"])["reserve_ammo"] == 30
+        assert b.weapon_params(weapons["lewis_gun"])["reserve_ammo"] == 94
+        assert b.weapon_params(weapons["mg08_15"])["reserve_ammo"] == 200
+        assert b.weapon_params(weapons["webley_mk6"])["bullet_speed"] < 300
+        assert b.weapon_params(weapons["smle_no1_mk3"])["bullet_speed"] > 700
+        assert b.weapon_params(weapons["gewehr_98"])["bullet_speed"] > 700
+
+    def test_active_ww1_enemies_cover_role_kits_for_both_sides(self):
+        enemies = load_enemies()
+        assert len(enemies) == 8
+        for side in ("british_commonwealth", "german_empire"):
+            roles = {entry["role"] for entry in enemies.values() if entry.get("side") == side}
+            assert roles == {"rifleman", "bomber", "sniper", "signaller"}
+        for enemy in enemies.values():
+            assert enemy["kit"]
+            assert enemy["weapon_id"] in load_weapons()
 
 
 class TestRecoil:
@@ -170,7 +208,7 @@ class TestSpread:
         assert bloomed == pytest.approx(hip + 1.5)
 
     def test_mg_bloom_caps_through_mission_params(self):
-        params = b.weapon_params(load_weapons()["mg_browning"])
+        params = b.weapon_params(load_legacy_ww2_content()["weapons"]["mg_browning"])
         bloom = 0.0
         for _ in range(40):
             bloom = min(bloom + params["spread_bloom"], params["spread_max"])
@@ -224,8 +262,8 @@ class TestHitZonesAndDamage:
         assert b.distance_falloff(60.0, 50.0, 40.0, 0.5) == pytest.approx(0.5)
 
     def test_headshot_kills_standard_infantry_but_sergeant_may_survive(self):
-        weapons = load_weapons()
-        enemies = load_enemies()
+        weapons = load_legacy_ww2_content()["weapons"]
+        enemies = load_legacy_ww2_content()["enemies"]
         garand = b.weapon_params(weapons["rifle_m24"])
         soldier = enemies["german_soldier"]
         sergeant = enemies["german_sergeant"]
@@ -409,7 +447,7 @@ class TestProjectileBallistics:
 class TestParityFixture:
     def test_fixture_matches_python_ballistics(self):
         fixture = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
-        weapons = load_weapons()
+        weapons = load_legacy_ww2_content()["weapons"]
         for case in fixture["weapon_param_cases"]:
             params = b.weapon_params(weapons[case["id"]])
             for key, expected in case["expected"].items():

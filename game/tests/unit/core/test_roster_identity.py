@@ -27,7 +27,7 @@ class TestRecruitIdentity:
         assert first.uniform_palette == second.uniform_palette
         assert first.helmet_variant == second.helmet_variant
         assert first.gear_variant == second.gear_variant
-        assert first.model_variant == "marksman_scout"
+        assert first.model_variant == "sniper_1916"
         assert first.gear_variant in CLASS_GEAR_VARIANTS["marksman"]
 
     def test_recruit_avoids_existing_roster_names_and_callsigns(self):
@@ -62,12 +62,12 @@ class TestMercenaryIdentityPersistence:
         second = Mercenary(uuid="merc-deadbeefcafebabe", class_type="specialist")
         assert first.name == second.name
         assert first.callsign == second.callsign
-        assert first.model_variant == "specialist_engineer"
+        assert first.model_variant == "bomber_1916"
         assert first.gear_variant in CLASS_GEAR_VARIANTS["specialist"]
 
     def test_to_dict_from_dict_roundtrip_preserves_identity(self):
         merc = recruit_merc(rng_seed=123, class_type="support")
-        merc.equip("pistol_1911")
+        merc.equip("webley_mk6")
         payload = merc.to_dict()
         for field in (
             "name",
@@ -83,7 +83,7 @@ class TestMercenaryIdentityPersistence:
             assert payload[field] == getattr(merc, field)
         loaded = Mercenary.from_dict(payload)
         assert loaded.to_dict() == payload
-        assert loaded.equipment == ["pistol_1911"]
+        assert loaded.equipment == ["webley_mk6"]
 
     def test_legacy_dict_migrates_missing_identity_deterministically(self):
         legacy = {
@@ -116,7 +116,7 @@ class TestMercenaryIdentityPersistence:
                 "origin": "not_real",
                 "skin_tone": "deep",
                 "uniform_palette": "",
-                "helmet_variant": "netted",
+                "helmet_variant": "brodie_netted",
                 "gear_variant": "not_gear",
                 "model_variant": "",
             }
@@ -126,9 +126,9 @@ class TestMercenaryIdentityPersistence:
         assert loaded.origin in ORIGINS
         assert loaded.skin_tone == "deep"
         assert loaded.uniform_palette in UNIFORM_PALETTES
-        assert loaded.helmet_variant == "netted"
+        assert loaded.helmet_variant == "brodie_netted"
         assert loaded.gear_variant in GEAR_LABELS
-        assert loaded.model_variant == "vanguard_assault"
+        assert loaded.model_variant == "rifleman_1916"
 
     def test_display_name_fallbacks(self):
         merc = Mercenary(uuid="m1")
