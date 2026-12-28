@@ -82,7 +82,9 @@ func test_movement_standards_and_ambient_contract() -> void:
 	assert_eq(float(move["fall_damage_min_health"]), 1.0)
 	var ambient: Dictionary = standards["ambient_battle"] as Dictionary
 	assert_true(bool(ambient["enabled"]))
-	assert_eq(int(ambient["friendly_actors"]) + int(ambient["enemy_actors"]), 12)
+	assert_eq(int(ambient["friendly_actors"]), 18)
+	assert_eq(int(ambient["enemy_actors"]), 10)
+	assert_eq(int(ambient["friendly_actors"]) + int(ambient["enemy_actors"]), 28)
 	assert_false(bool(ambient["damage_to_player"]))
 	assert_false(bool(ambient["counts_as_mission_enemy"]))
 	assert_false(bool(ambient["affects_objectives"]))

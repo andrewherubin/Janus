@@ -346,6 +346,20 @@ func _case_assault() -> void:
 			if ea != null and is_instance_valid(ea) and defenders_home.has(int(erec["id"])):
 				defenders_home_max_drift = maxf(defenders_home_max_drift, ea.position.distance_to(defenders_home[int(erec["id"])] as Vector3))
 		max_exposed_runners = maxi(max_exposed_runners, exposed_now)
+	# Relief phase alone does not finish the mission: the player must reach the
+	# rear-staging extraction point to hand over.
+	if not bool(m.get("mission_finished")):
+		rec["phase_before_extraction"] = str(state.call("phase"))
+		rec["outcome_before_extraction"] = str((m.get("result") as Dictionary).get("outcome", ""))
+		var ex_state: Dictionary = m.call("get_extraction_state") as Dictionary
+		var ex_pos: Vector3 = ex_state["pos"] as Vector3
+		player.teleport_to(ex_pos, 0.0)
+		var ex_t: float = 0.0
+		while ex_t < 3.0 and not bool(m.get("mission_finished")):
+			m.advance(STEP)
+			ex_t += STEP
+		rec["extraction_trigger_seconds"] = snappedf(ex_t, 0.01)
+		rec["extraction_state_after"] = m.call("get_extraction_state")
 	var result: Dictionary = m.get("result") as Dictionary
 	rec["wave_spawn_sizes"] = wave_sizes
 	rec["max_active_enemies"] = max_active
@@ -369,6 +383,9 @@ func _case_assault() -> void:
 		and float(rec["enemy_ladder_dy"]) <= -1.2
 		and bool(rec["player_shot_kill"])
 		and bool(rec["objectives_complete"])
+		and str(rec.get("phase_before_extraction", "")) == "relief"
+		and str(rec.get("outcome_before_extraction", "x")) == ""
+		and float(rec.get("extraction_trigger_seconds", 99.0)) <= 0.2
 		and str(rec["outcome"]) == "victory"
 		and str(rec["reason"]) == "relief_handover"
 		and int(rec["max_active_enemies"]) <= 24
@@ -436,6 +453,13 @@ func _case_defense_victory() -> void:
 			if wi >= wave_sizes.size():
 				wave_sizes.resize(wi + 1)
 			wave_sizes[wi] = int((wm[k] as Dictionary).get("spawned", 0))
+	if not bool(m.get("mission_finished")) and str(state.call("phase")) == "relief":
+		var ex2: Dictionary = m.call("get_extraction_state") as Dictionary
+		player.teleport_to(ex2["pos"] as Vector3, 0.0)
+		var ex_t2: float = 0.0
+		while ex_t2 < 3.0 and not bool(m.get("mission_finished")):
+			m.advance(STEP)
+			ex_t2 += STEP
 	var result: Dictionary = m.get("result") as Dictionary
 	rec["wave_spawn_sizes"] = wave_sizes
 	rec["max_active_enemies"] = max_active
@@ -569,8 +593,8 @@ func _case_german_assault_loop() -> void:
 	var ok: bool = (
 		str(rec["enemy_side"]) == "british_commonwealth"
 		and str(rec["weapon"]) == "gewehr_98"
-		and absf(float((rec["spawn_pos"] as Array)[0]) - 18.06) < 0.5
-		and absf(float((rec["spawn_pos"] as Array)[1]) + 89.18) < 0.5
+		and absf(float((rec["spawn_pos"] as Array)[0]) + 0.3697) < 0.5
+		and absf(float((rec["spawn_pos"] as Array)[1]) + 129.97) < 0.5
 		and float((rec["first_objective_world"] as Array)[1]) > 80.0
 		and int(rec["enemies_initial"]) == 17
 	)

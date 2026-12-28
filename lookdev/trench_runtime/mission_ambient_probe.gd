@@ -185,10 +185,10 @@ func _case_split(seconds: float) -> Dictionary:
 	var actor_states: Dictionary = end_state.get("actor_states", {}) as Dictionary
 	tac["actor_states"] = actor_states
 	var ok: bool = (
-		int(tac["initial"]["actor_count"]) == 12
-		and int((tac["initial"]["actors_by_side"] as Dictionary).get("british_commonwealth", 0)) == 6
-		and int((tac["initial"]["actors_by_side"] as Dictionary).get("german_empire", 0)) == 6
-		and int(end_state.get("actor_count", 0)) == 12
+		int(tac["initial"]["actor_count"]) == 28
+		and int((tac["initial"]["actors_by_side"] as Dictionary).get("british_commonwealth", 0)) == 18
+		and int((tac["initial"]["actors_by_side"] as Dictionary).get("german_empire", 0)) == 10
+		and int(end_state.get("actor_count", 0)) == 28
 		and int(end_state.get("shots_friend", 0)) >= 20
 		and int(end_state.get("shots_enemy", 0)) >= 20
 		and int(end_state.get("shots_distant", 0)) >= 20
@@ -204,9 +204,12 @@ func _case_split(seconds: float) -> Dictionary:
 		and int(tac["mission_enemies_after"]) == int(tac["mission_enemies_initial"])
 		and int(tac["kills"]) == 0
 		and int(tac["max_nodes"]) <= 2500
-		and float(tac["update_ms_avg"]) <= 12.0
-		and float(tac["update_ms_p95"]) <= 20.0
+		and float(tac["update_ms_avg"]) <= 14.0
+		and float(tac["update_ms_p95"]) <= 22.0
 		and (actor_states.has("engage") or actor_states.has("move") or actor_states.has("duck") or actor_states.has("down"))
+		and int(end_state.get("rear_safe_actors", 0)) >= 10
+		and int(end_state.get("rear_friendly_actors", 0)) >= 10
+		and int(end_state.get("nml_enemy_actors", 0)) >= 3
 	)
 	tac["ok"] = ok
 	if not ok:
@@ -307,7 +310,7 @@ func _case_objectives_isolated() -> Dictionary:
 			and damaged_enemies == 0
 			and int(m.get("kills")) == 0
 			and done_after == initial_done
-			and int(state_after.get("actor_count", 0)) == 12
+			and int(state_after.get("actor_count", 0)) == 28
 			and int(state_after.get("shots_friend", 0)) > 0
 			and int(state_after.get("shots_enemy", 0)) > 0
 			and (m.get("enemies") as Array).size() == initial_enemies
@@ -338,7 +341,7 @@ func _case_determinism() -> Dictionary:
 		"run0_shots_friend": int(((states[0] as Dictionary)["state"] as Dictionary).get("shots_friend", -1)),
 		"run0_shots_enemy": int(((states[0] as Dictionary)["state"] as Dictionary).get("shots_enemy", -1)),
 		"run0_actor_count": int(((states[0] as Dictionary)["state"] as Dictionary).get("actor_count", -1)),
-		"ok": equal and int(((states[0] as Dictionary)["state"] as Dictionary).get("actor_count", 0)) == 12,
+		"ok": equal and int(((states[0] as Dictionary)["state"] as Dictionary).get("actor_count", 0)) == 28,
 	}
 	if not bool(rec["ok"]):
 		_fail("ambient determinism case failed: %s" % JSON.stringify(rec))
@@ -488,7 +491,7 @@ func _run_bench(m: Node) -> void:
 		"ok": (
 			avg <= 16.67 and p95 <= 18.5 and p99 <= 33.0
 			and draws_max <= 1100 and prims_max <= 2200000
-			and int(ambient_state.get("actor_count", 0)) == 12
+			and int(ambient_state.get("actor_count", 0)) == 28
 		),
 	}
 	(_report["perf"] as Dictionary)["ambient_nml_view_1080p"] = bench

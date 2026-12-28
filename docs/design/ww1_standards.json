@@ -609,12 +609,19 @@
     "enemy_breach_seconds": 3.0,
     "nml_corridor_own_margin_m": 8.0,
     "nml_corridor_enemy_margin_m": 22.0,
-    "source": "game/data/ww1/sector_ancre_juniper.json (radius_m per node; both sides mirrored)"
+    "source": "game/data/ww1/sector_ancre_juniper.json (radius_m per node; both sides mirrored), game/data/ww1/missions_ww1.json (spawn_role/extraction_anchor)",
+    "spawn_anchor_role": "rear_staging",
+    "spawn_behind_front_min_m": 25.0,
+    "extraction_anchor_role": "rear_staging",
+    "extraction_side_selector": "own",
+    "extraction_radius_m": 9.0,
+    "extraction_required_for_victory": true,
+    "extraction_trigger_phase": "relief"
   },
   "ambient_battle": {
     "enabled": true,
-    "friendly_actors": 6,
-    "enemy_actors": 6,
+    "friendly_actors": 18,
+    "enemy_actors": 10,
     "actor_lod_friendly": 1,
     "actor_lod_enemy": 2,
     "actor_hide_distance_m": 95.0,
@@ -647,7 +654,44 @@
     "damage_to_player": false,
     "counts_as_mission_enemy": false,
     "affects_objectives": false,
-    "affects_wave_or_probe_counts": false
+    "affects_wave_or_probe_counts": false,
+    "rear_friendly_actors": 12,
+    "nml_enemy_actors": 4,
+    "actor_lod_rear_friendly": 1,
+    "actor_lod_front": 2,
+    "actor_update_near_hz": 20,
+    "actor_update_far_hz": 10,
+    "actor_update_far_distance_m": 28.0,
+    "roles": [
+      "skirmisher",
+      "sentinel",
+      "sentry",
+      "messenger",
+      "stretcher_party",
+      "officer",
+      "resting",
+      "work_party",
+      "aid_post",
+      "runner"
+    ],
+    "non_combatant_roles": [
+      "sentry",
+      "messenger",
+      "stretcher_party",
+      "officer",
+      "resting",
+      "work_party",
+      "aid_post",
+      "runner"
+    ],
+    "actor_update_near_distance_m": 28.0,
+    "actor_lod_near_max_m": 28.0,
+    "actor_lod_switch_hysteresis_m": 5.0,
+    "actor_lod_counts_measurement": {
+      "lod1": 8,
+      "lod2": 20,
+      "visible_at_spawn_bench": 18
+    }
   },
   "vertical_slice": {
     "sector_id": "ancre_trois_tilleuls",
@@ -800,5 +844,73 @@
       0.34
     ],
     "sprint_out_to_fire_s_max": 0.45
+  },
+  "ballistics": {
+    "model": "linear_drag_constant_gravity",
+    "gravity_mps2": 9.81,
+    "zero_range_m": 0.0,
+    "max_substep_travel_m": 6.0,
+    "max_substeps": 12,
+    "projectile_pool": 128,
+    "projectile_trail_pool": 128,
+    "projectile_trail_max_distance_m": 220.0,
+    "terrain_sample_m": 0.45,
+    "player_hit_capsule_radius_m": 0.32,
+    "kit_collision_radius_m": 0.015,
+    "weapons": {
+      "smle_no1_mk3": {
+        "muzzle_velocity_mps": 744.0,
+        "drag_per_second": 0.35,
+        "projectile_lifetime_s": 1.5,
+        "projectile_range_m": 760.0,
+        "zero_range_m": 0.0
+      },
+      "gewehr_98": {
+        "muzzle_velocity_mps": 878.0,
+        "drag_per_second": 0.33,
+        "projectile_lifetime_s": 1.5,
+        "projectile_range_m": 800.0,
+        "zero_range_m": 0.0
+      },
+      "webley_mk6": {
+        "muzzle_velocity_mps": 195.0,
+        "drag_per_second": 0.55,
+        "projectile_lifetime_s": 0.8,
+        "projectile_range_m": 90.0,
+        "zero_range_m": 0.0
+      },
+      "luger_p08": {
+        "muzzle_velocity_mps": 350.0,
+        "drag_per_second": 0.5,
+        "projectile_lifetime_s": 0.9,
+        "projectile_range_m": 120.0,
+        "zero_range_m": 0.0
+      },
+      "lewis_gun": {
+        "muzzle_velocity_mps": 744.0,
+        "drag_per_second": 0.38,
+        "projectile_lifetime_s": 1.3,
+        "projectile_range_m": 600.0,
+        "zero_range_m": 0.0
+      },
+      "mg08_15": {
+        "muzzle_velocity_mps": 878.0,
+        "drag_per_second": 0.37,
+        "projectile_lifetime_s": 1.35,
+        "projectile_range_m": 640.0,
+        "zero_range_m": 0.0
+      }
+    },
+    "drag_semantics": "velocity_decay_per_second (exponential e^(-k t))",
+    "simplifications": [
+      "constant downward gravity plus linear exponential drag (no G1/G7 ballistic coefficient tables)",
+      "no wind, Coriolis or spin drift",
+      "no air density, temperature or altitude variation",
+      "no ricochet or penetration; first world/character intersection stops the bullet",
+      "zero_range_m=0: aim line is bore line with no iron-sight elevation compensation",
+      "character hits use existing CombatBallistics hitbox shapes via swept segment queries",
+      "damage falloff uses existing per-weapon falloff_start/range/falloff_min in CombatBallistics"
+    ],
+    "source": "game/data/weapons.json + game/src/core/ww1_ballistics.py mirrored in game/src/rules/ww1_ballistics_rules.gd"
   }
 }

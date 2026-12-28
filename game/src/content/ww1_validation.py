@@ -221,6 +221,7 @@ MISSION_TOP_LEVEL_FIELDS = (
     "time_limit_seconds",
     "spawn_role",
     "relief_anchor",
+    "extraction_anchor",
     "objectives",
     "barrage",
     "phase_plan",
@@ -1731,6 +1732,30 @@ def _validate_mission(
     relief_selector = _require_allowed(
         relief_anchor.get("side_selector"), SIDE_SELECTORS, f"{label} relief_anchor side_selector"
     )
+    extraction_anchor = _require_mapping(
+        mission.get("extraction_anchor"), f"{label} extraction_anchor"
+    )
+    extraction_role = _require_str(
+        extraction_anchor, "role", f"{label} extraction_anchor"
+    )
+    extraction_selector = _require_allowed(
+        extraction_anchor.get("side_selector"),
+        SIDE_SELECTORS,
+        f"{label} extraction_anchor side_selector",
+    )
+    extraction_radius = _require_number(
+        extraction_anchor, "radius_m", f"{label} extraction_anchor"
+    )
+    assert extraction_radius is not None
+    if extraction_radius < 4.0 or extraction_radius > 20.0:
+        _fail(f"{label} extraction_anchor radius_m out of range")
+    _require_str(extraction_anchor, "label", f"{label} extraction_anchor")
+    if spawn_role != "rear_staging":
+        _fail(f"{label} spawn_role must be rear_staging")
+    if extraction_role != "rear_staging":
+        _fail(f"{label} extraction_anchor must use rear_staging")
+    if extraction_selector != "own":
+        _fail(f"{label} extraction_anchor must target own side")
 
     objectives = _require_list(mission.get("objectives"), f"{label} objectives")
     objective_kinds: List[str] = []
@@ -1962,6 +1987,18 @@ def _validate_mission(
                 _fail(f"{label} relief_anchor role {relief_role!r} missing")
             if _distance(spawn_pos, relief_node["pos"]) > MAX_SPAWN_TO_OBJECTIVE_M + 1e-6:
                 _fail(f"{label} relief anchor exceeds max spawn distance")
+            extraction_side = _resolve_selector_side(extraction_selector, player_side)
+            extraction_node = nodes.get((extraction_role, extraction_side))
+            if extraction_node is None:
+                _fail(f"{label} extraction_anchor role {extraction_role!r} missing")
+            # Rear staging spawn and extraction must be safely behind the front line.
+            front_node = nodes.get(("front_line", player_side))
+            if front_node is not None:
+                spawn_z = float(spawn_node["pos"][1])
+                front_z = float(front_node["pos"][1])
+                behind = (spawn_z > front_z) if front_z >= 0.0 else (spawn_z < front_z)
+                if not behind or abs(spawn_z - front_z) < 25.0:
+                    _fail(f"{label} spawn must be at least 25 m behind own front line")
             for objective in objectives:
                 side = _resolve_selector_side(str(objective["side_selector"]), player_side)
                 if objective["kind"] == "bomb_dugout":

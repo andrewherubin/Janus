@@ -434,13 +434,93 @@ def validate_standards(repo_root: Path | None = None) -> Dict[str, Any]:
                             f"trench node {node.get('id')} radius_m must match mission_zones assault_node_radius_m",
                         )
 
+        expect(
+            zones.get("spawn_anchor_role") == "rear_staging",
+            "mission_zones spawn_anchor_role must be rear_staging",
+        )
+        expect(
+            float(zones.get("spawn_behind_front_min_m", 0.0)) >= 25.0,
+            "mission_zones spawn must sit at least 25 m behind the front line",
+        )
+        expect(
+            zones.get("extraction_anchor_role") == "rear_staging"
+            and zones.get("extraction_side_selector") == "own",
+            "mission_zones extraction anchor must be own rear_staging",
+        )
+        expect(
+            4.0 <= float(zones.get("extraction_radius_m", 0.0)) <= 20.0,
+            "mission_zones extraction radius must be 4-20 m",
+        )
+        expect(
+            zones.get("extraction_required_for_victory") is True,
+            "mission_zones extraction must be required for victory",
+        )
+        expect(
+            zones.get("extraction_trigger_phase") == "relief",
+            "mission_zones extraction must trigger during relief",
+        )
+        missions_path = root / "game" / "data" / "ww1" / "missions_ww1.json"
+        expect(missions_path.is_file(), "missing mission data for mission_zones validation")
+        if missions_path.is_file():
+            try:
+                missions_doc = json.loads(missions_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as exc:
+                errors.append(f"invalid mission data for mission_zones: {exc}")
+            else:
+                for mid, mission in (missions_doc.get("missions", {}) or {}).items():
+                    if not isinstance(mission, dict):
+                        continue
+                    expect(
+                        mission.get("spawn_role") == zones.get("spawn_anchor_role"),
+                        f"mission {mid} spawn_role must match mission_zones spawn_anchor_role",
+                    )
+                    ex = mission.get("extraction_anchor", {})
+                    if isinstance(ex, dict):
+                        expect(
+                            ex.get("role") == zones.get("extraction_anchor_role")
+                            and ex.get("side_selector") == zones.get("extraction_side_selector"),
+                            f"mission {mid} extraction_anchor must match mission_zones",
+                        )
+                        expect(
+                            abs(float(ex.get("radius_m", -1.0)) - float(zones.get("extraction_radius_m", -2.0))) <= 1e-6,
+                            f"mission {mid} extraction radius must match mission_zones",
+                        )
+
     ambient = data.get("ambient_battle", {})
     expect(isinstance(ambient, dict) and bool(ambient), "missing ambient_battle block")
     if isinstance(ambient, dict):
         expect(ambient.get("enabled") is True, "ambient battle layer must be enabled")
-        total_actors = int(ambient.get("friendly_actors", 0)) + int(ambient.get("enemy_actors", 0))
-        expect(8 <= total_actors <= 14, "ambient battle actor count must stay in the 8-14 budget")
-        expect(ambient.get("friendly_actors") == ambient.get("enemy_actors"), "ambient sides must be balanced")
+        friendly_n = int(ambient.get("friendly_actors", 0))
+        enemy_n = int(ambient.get("enemy_actors", 0))
+        total_actors = friendly_n + enemy_n
+        expect(20 <= total_actors <= 32, "ambient battle actor count must stay in the 20-32 budget")
+        expect(friendly_n >= 12 and friendly_n >= enemy_n, "ambient battle must be friendly-rear weighted")
+        expect(enemy_n >= 8, "ambient battle needs opposing presence across NML and trenches")
+        expect(
+            int(ambient.get("rear_friendly_actors", 0)) >= 10,
+            "ambient battle needs rear/spawn friendly NPCs",
+        )
+        expect(
+            int(ambient.get("nml_enemy_actors", 0)) >= 3,
+            "ambient battle needs NML/opposing-line enemy activity",
+        )
+        expect(
+            float(ambient.get("actor_update_far_hz", 0.0)) <= 12.0
+            and float(ambient.get("actor_update_far_hz", 0.0)) > 0.0,
+            "ambient far-actor update throttle must be <= 12 Hz",
+        )
+        expect(
+            10.0 <= float(ambient.get("actor_update_near_distance_m", 0.0)) <= 35.0,
+            "ambient near full-rate actor radius must stay 10-35 m",
+        )
+        expect(
+            float(ambient.get("actor_update_near_hz", 99.0)) <= 20.0,
+            "ambient near-actor update rate must be <= 20 Hz",
+        )
+        expect(
+            float(ambient.get("actor_lod_near_max_m", 99.0)) <= 35.0,
+            "ambient near LOD1 radius must stay <= 35 m",
+        )
         expect(ambient.get("damage_to_player") is False, "ambient battle must never damage the player")
         expect(ambient.get("counts_as_mission_enemy") is False, "ambient actors must not count as mission enemies")
         expect(ambient.get("affects_objectives") is False, "ambient actors must not affect objectives")
@@ -453,6 +533,77 @@ def validate_standards(repo_root: Path | None = None) -> Dict[str, Any]:
                 isinstance(span, list) and len(span) == 2 and 0.0 < span[0] <= span[1],
                 f"ambient_battle {key} must be an increasing positive range",
             )
+
+    ballistics = data.get("ballistics", {})
+    expect(isinstance(ballistics, dict) and bool(ballistics), "missing ballistics block")
+    if isinstance(ballistics, dict):
+        expect(
+            ballistics.get("model") == "linear_drag_constant_gravity",
+            "ballistics model must document linear drag + constant gravity",
+        )
+        expect(
+            abs(float(ballistics.get("gravity_mps2", 0.0)) - 9.81) <= 1e-6,
+            "ballistics gravity must be 9.81 m/s^2",
+        )
+        expect(
+            float(ballistics.get("zero_range_m", 0.0)) == 0.0,
+            "ballistics zero_range_m must be 0 (bore-aligned aim)",
+        )
+        expect(
+            1.0 <= float(ballistics.get("max_substep_travel_m", 0.0)) <= 12.0,
+            "ballistics substep travel cap must be 1-12 m",
+        )
+        expect(
+            64 <= int(ballistics.get("projectile_pool", 0)) <= 256,
+            "projectile pool must be pooled within 64-256",
+        )
+        expect(
+            int(ballistics.get("projectile_pool", 0)) == int(ballistics.get("projectile_trail_pool", -1)),
+            "projectile trail pool must match projectile pool",
+        )
+        weapons_block = ballistics.get("weapons", {})
+        expect(isinstance(weapons_block, dict) and bool(weapons_block), "ballistics weapons must be an object")
+        weapons_path = root / "game" / "data" / "weapons.json"
+        expect(weapons_path.is_file(), "missing weapons.json for ballistics validation")
+        if weapons_path.is_file() and isinstance(weapons_block, dict):
+            try:
+                weapons = json.loads(weapons_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as exc:
+                errors.append(f"invalid weapons data for ballistics: {exc}")
+            else:
+                for wid, spec in weapons_block.items():
+                    w = weapons.get(wid, {})
+                    if not isinstance(w, dict) or not isinstance(spec, dict):
+                        errors.append(f"ballistics weapon {wid} missing from weapons.json")
+                        continue
+                    expect(
+                        abs(float(w.get("bullet_speed", -1.0)) - float(spec.get("muzzle_velocity_mps", -2.0))) <= 1e-6,
+                        f"ballistics weapon {wid} muzzle velocity must match weapons.json bullet_speed",
+                    )
+                    expect(
+                        abs(float(w.get("bullet_drag", -1.0)) - float(spec.get("drag_per_second", -2.0))) <= 1e-6,
+                        f"ballistics weapon {wid} drag must match weapons.json bullet_drag",
+                    )
+                    expect(
+                        abs(float(w.get("bullet_gravity", -1.0)) - 9.81) <= 1e-6,
+                        f"ballistics weapon {wid} gravity must match weapons.json",
+                    )
+                    expect(
+                        abs(float(w.get("projectile_lifetime", -1.0)) - float(spec.get("projectile_lifetime_s", -2.0))) <= 1e-6,
+                        f"ballistics weapon {wid} lifetime must match weapons.json",
+                    )
+                    expect(
+                        abs(float(w.get("projectile_range", -1.0)) - float(spec.get("projectile_range_m", -2.0))) <= 1e-6,
+                        f"ballistics weapon {wid} range must match weapons.json",
+                    )
+                    expect(
+                        float(w.get("zero_range_m", 0.0)) == float(spec.get("zero_range_m", 0.0)),
+                        f"ballistics weapon {wid} zero range must match weapons.json",
+                    )
+                roster = (data.get("vertical_slice", {}) or {}).get("weapon_roster", [])
+                for wid in ("smle_no1_mk3", "gewehr_98", "webley_mk6", "luger_p08", "lewis_gun", "mg08_15"):
+                    expect(wid in weapons_block, f"ballistics missing {wid}")
+                expect(isinstance(roster, list) and len(roster) >= 10, "vertical_slice weapon roster missing")
 
     frame = data.get("frame_budget_ms", {})
     gpu_parts = (

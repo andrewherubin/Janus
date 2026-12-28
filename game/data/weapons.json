@@ -5,8 +5,14 @@
     "era": "ww1",
     "type": "rifle",
     "weapon_class": "bolt_rifle",
-    "sides": ["british_commonwealth"],
-    "roles": ["rifleman", "bomber", "sniper"],
+    "sides": [
+      "british_commonwealth"
+    ],
+    "roles": [
+      "rifleman",
+      "bomber",
+      "sniper"
+    ],
     "damage_min": 46,
     "damage_max": 62,
     "fire_rate": 0.72,
@@ -33,11 +39,14 @@
     "automatic": false,
     "bullet_speed": 744,
     "bullet_gravity": 9.81,
-    "bullet_drag": 0.012,
+    "bullet_drag": 0.35,
     "projectile_lifetime": 1.5,
     "projectile_range": 760,
-    "fire_modes": ["single"],
-    "reserve_ammo": 40
+    "fire_modes": [
+      "single"
+    ],
+    "reserve_ammo": 40,
+    "zero_range_m": 0.0
   },
   "gewehr_98": {
     "id": "gewehr_98",
@@ -45,8 +54,14 @@
     "era": "ww1",
     "type": "rifle",
     "weapon_class": "bolt_rifle",
-    "sides": ["german_empire"],
-    "roles": ["rifleman", "bomber", "sniper"],
+    "sides": [
+      "german_empire"
+    ],
+    "roles": [
+      "rifleman",
+      "bomber",
+      "sniper"
+    ],
     "damage_min": 50,
     "damage_max": 66,
     "fire_rate": 0.84,
@@ -71,13 +86,16 @@
     "falloff_min": 0.7,
     "pellet_count": 1,
     "automatic": false,
-    "bullet_speed": 760,
+    "bullet_speed": 878,
     "bullet_gravity": 9.81,
-    "bullet_drag": 0.012,
+    "bullet_drag": 0.33,
     "projectile_lifetime": 1.5,
     "projectile_range": 800,
-    "fire_modes": ["single"],
-    "reserve_ammo": 30
+    "fire_modes": [
+      "single"
+    ],
+    "reserve_ammo": 30,
+    "zero_range_m": 0.0
   },
   "webley_mk6": {
     "id": "webley_mk6",
@@ -85,8 +103,13 @@
     "era": "ww1",
     "type": "pistol",
     "weapon_class": "pistol",
-    "sides": ["british_commonwealth"],
-    "roles": ["sniper", "signaller"],
+    "sides": [
+      "british_commonwealth"
+    ],
+    "roles": [
+      "sniper",
+      "signaller"
+    ],
     "damage_min": 28,
     "damage_max": 40,
     "fire_rate": 0.38,
@@ -113,11 +136,14 @@
     "automatic": false,
     "bullet_speed": 195,
     "bullet_gravity": 9.81,
-    "bullet_drag": 0.04,
+    "bullet_drag": 0.55,
     "projectile_lifetime": 0.8,
     "projectile_range": 90,
-    "fire_modes": ["single"],
-    "reserve_ammo": 18
+    "fire_modes": [
+      "single"
+    ],
+    "reserve_ammo": 18,
+    "zero_range_m": 0.0
   },
   "luger_p08": {
     "id": "luger_p08",
@@ -125,8 +151,13 @@
     "era": "ww1",
     "type": "pistol",
     "weapon_class": "pistol",
-    "sides": ["german_empire"],
-    "roles": ["sniper", "signaller"],
+    "sides": [
+      "german_empire"
+    ],
+    "roles": [
+      "sniper",
+      "signaller"
+    ],
     "damage_min": 24,
     "damage_max": 34,
     "fire_rate": 0.18,
@@ -153,11 +184,14 @@
     "automatic": false,
     "bullet_speed": 350,
     "bullet_gravity": 9.81,
-    "bullet_drag": 0.03,
+    "bullet_drag": 0.5,
     "projectile_lifetime": 0.9,
     "projectile_range": 120,
-    "fire_modes": ["single"],
-    "reserve_ammo": 24
+    "fire_modes": [
+      "single"
+    ],
+    "reserve_ammo": 24,
+    "zero_range_m": 0.0
   },
   "lewis_gun": {
     "id": "lewis_gun",
@@ -165,8 +199,12 @@
     "era": "ww1",
     "type": "machine_gun",
     "weapon_class": "lmg",
-    "sides": ["british_commonwealth"],
-    "roles": ["rifleman"],
+    "sides": [
+      "british_commonwealth"
+    ],
+    "roles": [
+      "rifleman"
+    ],
     "damage_min": 34,
     "damage_max": 44,
     "fire_rate": 0.11,
@@ -193,11 +231,14 @@
     "automatic": true,
     "bullet_speed": 744,
     "bullet_gravity": 9.81,
-    "bullet_drag": 0.015,
+    "bullet_drag": 0.38,
     "projectile_lifetime": 1.3,
     "projectile_range": 600,
-    "fire_modes": ["auto"],
-    "reserve_ammo": 94
+    "fire_modes": [
+      "auto"
+    ],
+    "reserve_ammo": 94,
+    "zero_range_m": 0.0
   },
   "mg08_15": {
     "id": "mg08_15",
@@ -205,8 +246,12 @@
     "era": "ww1",
     "type": "machine_gun",
     "weapon_class": "lmg",
-    "sides": ["german_empire"],
-    "roles": ["rifleman"],
+    "sides": [
+      "german_empire"
+    ],
+    "roles": [
+      "rifleman"
+    ],
     "damage_min": 36,
     "damage_max": 46,
     "fire_rate": 0.1,
@@ -231,13 +276,16 @@
     "falloff_min": 0.6,
     "pellet_count": 1,
     "automatic": true,
-    "bullet_speed": 760,
+    "bullet_speed": 878,
     "bullet_gravity": 9.81,
-    "bullet_drag": 0.015,
+    "bullet_drag": 0.37,
     "projectile_lifetime": 1.35,
     "projectile_range": 640,
-    "fire_modes": ["auto"],
-    "reserve_ammo": 200
+    "fire_modes": [
+      "auto"
+    ],
+    "reserve_ammo": 200,
+    "zero_range_m": 0.0
   },
   "mills_no5": {
     "id": "mills_no5",
@@ -245,8 +293,13 @@
     "era": "ww1",
     "type": "throwable",
     "weapon_class": "throwable",
-    "sides": ["british_commonwealth"],
-    "roles": ["rifleman", "bomber"],
+    "sides": [
+      "british_commonwealth"
+    ],
+    "roles": [
+      "rifleman",
+      "bomber"
+    ],
     "damage_min": 70,
     "damage_max": 110,
     "fire_rate": 0.75,
@@ -276,7 +329,9 @@
     "bullet_drag": 0.4,
     "projectile_lifetime": 3.0,
     "projectile_range": 35,
-    "fire_modes": ["single"],
+    "fire_modes": [
+      "single"
+    ],
     "reserve_ammo": 0
   },
   "stielhandgranate_m1917": {
@@ -285,8 +340,13 @@
     "era": "ww1",
     "type": "throwable",
     "weapon_class": "throwable",
-    "sides": ["german_empire"],
-    "roles": ["rifleman", "bomber"],
+    "sides": [
+      "german_empire"
+    ],
+    "roles": [
+      "rifleman",
+      "bomber"
+    ],
     "damage_min": 75,
     "damage_max": 115,
     "fire_rate": 0.9,
@@ -316,7 +376,9 @@
     "bullet_drag": 0.35,
     "projectile_lifetime": 3.2,
     "projectile_range": 38,
-    "fire_modes": ["single"],
+    "fire_modes": [
+      "single"
+    ],
     "reserve_ammo": 0
   },
   "pattern_1907_bayonet": {
@@ -325,8 +387,14 @@
     "era": "ww1",
     "type": "melee",
     "weapon_class": "melee",
-    "sides": ["british_commonwealth"],
-    "roles": ["rifleman", "bomber", "sniper"],
+    "sides": [
+      "british_commonwealth"
+    ],
+    "roles": [
+      "rifleman",
+      "bomber",
+      "sniper"
+    ],
     "damage_min": 55,
     "damage_max": 75,
     "fire_rate": 0.72,
@@ -356,7 +424,9 @@
     "bullet_drag": 0.0,
     "projectile_lifetime": 0.2,
     "projectile_range": 3,
-    "fire_modes": ["single"],
+    "fire_modes": [
+      "single"
+    ],
     "reserve_ammo": 0
   },
   "trench_club": {
@@ -365,8 +435,14 @@
     "era": "ww1",
     "type": "melee",
     "weapon_class": "melee",
-    "sides": ["british_commonwealth", "german_empire"],
-    "roles": ["rifleman", "bomber"],
+    "sides": [
+      "british_commonwealth",
+      "german_empire"
+    ],
+    "roles": [
+      "rifleman",
+      "bomber"
+    ],
     "damage_min": 45,
     "damage_max": 65,
     "fire_rate": 0.55,
@@ -396,7 +472,9 @@
     "bullet_drag": 0.0,
     "projectile_lifetime": 0.2,
     "projectile_range": 3,
-    "fire_modes": ["single"],
+    "fire_modes": [
+      "single"
+    ],
     "reserve_ammo": 0
   }
 }

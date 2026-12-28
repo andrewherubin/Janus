@@ -380,6 +380,13 @@ class SectorState extends RefCounted:
 		if typeof(anchor_raw) != TYPE_DICTIONARY:
 			return _error("mission relief_anchor is required")
 		var anchor: Dictionary = anchor_raw as Dictionary
+		var extraction_raw: Variant = data.get("extraction_anchor", null)
+		var extraction: Dictionary = extraction_raw as Dictionary if typeof(extraction_raw) == TYPE_DICTIONARY else anchor
+		var extraction_radius_v: Variant = _positive(
+			extraction.get("radius_m", 6.0), "extraction radius_m"
+		)
+		if _is_error(extraction_radius_v):
+			return extraction_radius_v
 		var time_limit_v: Variant = _positive(data.get("time_limit_seconds", null), "time_limit_seconds")
 		if _is_error(time_limit_v):
 			return time_limit_v
@@ -403,6 +410,10 @@ class SectorState extends RefCounted:
 			"spawn_role": str(data["spawn_role"]),
 			"relief_anchor_role": str(anchor["role"]),
 			"relief_anchor_selector": str(anchor["side_selector"]),
+			"extraction_anchor_role": str(extraction["role"]),
+			"extraction_anchor_selector": str(extraction["side_selector"]),
+			"extraction_radius_m": float(extraction_radius_v),
+			"extraction_label": str(extraction.get("label", "Extraction Point")),
 			"objectives": objectives,
 			"phase_plan": phase_plan,
 			"barrage": barrage_value,
@@ -875,6 +886,25 @@ class SectorState extends RefCounted:
 		var node: Dictionary = _node_for(str(mission["relief_anchor_role"]), side)
 		return node_in_player_frame(node)
 
+	func extraction_anchor() -> Dictionary:
+		var side: String = resolve_side(str(mission["extraction_anchor_selector"]))
+		var node: Dictionary = _node_for(str(mission["extraction_anchor_role"]), side)
+		var out: Dictionary = node_in_player_frame(node)
+		out["radius_m"] = float(mission["extraction_radius_m"])
+		out["label"] = str(mission["extraction_label"])
+		return out
+
+	func extraction_ready() -> bool:
+		return outcome == "" and phase() == "relief"
+
+	func complete_extraction() -> Dictionary:
+		if outcome != "":
+			return _action_result(false, "already_finished")
+		if phase() != "relief":
+			return _action_result(false, "not_in_relief")
+		_set_victory("relief_handover", pending_events)
+		return _action_result(true, "", "extract", "relief_handover")
+
 	func objective_done(objective: Dictionary) -> bool:
 		var kind: String = str(objective["kind"])
 		var target_id: String = str(objective["target_id"])
@@ -1256,6 +1286,8 @@ class SectorState extends RefCounted:
 		var spec_phase: String = str(spec["phase"])
 		if spec_phase == "counterattack":
 			return ca_state == "done"
+		if spec_phase == "relief":
+			return false
 		var trigger: Variant = spec.get("trigger", null)
 		if trigger != null and str(trigger) == "barrage_lift":
 			if _barrage_schedule == null:
@@ -1287,9 +1319,6 @@ class SectorState extends RefCounted:
 						{"wire_id": wire_id, "cause": "barrage_lift"}
 					))
 			events.append(_event(time, "barrage_lift", {"line_m": barrage_line_m()}))
-		if phase_name == "relief":
-			_set_victory("relief_handover", events)
-			return true
 		var next_index: int = phase_index + 1
 		if next_index >= plan.size():
 			_set_victory("phase_plan_complete", events)
@@ -1384,6 +1413,8 @@ class SectorState extends RefCounted:
 		if str(spec["phase"]) == "counterattack":
 			if ca_deadline_at != null:
 				candidates.append(float(ca_deadline_at))
+		elif str(spec["phase"]) == "relief":
+			pass
 		elif trigger != null and str(trigger) == "barrage_lift":
 			if _barrage_schedule != null:
 				candidates.append(

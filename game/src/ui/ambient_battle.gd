@@ -12,8 +12,10 @@ const ACTOR_TEMPLATE_LOD_ENEMY := 2
 const ACTOR_HIDE_DISTANCE_M := 95.0
 const TRACER_POOL := 16
 const FLASH_POOL := 16
-const FRIENDLY_ACTORS := 6
-const ENEMY_ACTORS := 6
+const FRIENDLY_ACTORS := 18
+const ENEMY_ACTORS := 10
+const REAR_FRIENDLY_ACTORS := 12
+const NML_ENEMY_ACTORS := 4
 const AMBIENT_DOWN_INTERVAL_MIN_S := 16.0
 const AMBIENT_DOWN_INTERVAL_MAX_S := 28.0
 const AMBIENT_DOWN_RESPAWN_MIN_S := 8.0
@@ -175,6 +177,17 @@ func _snap_feet(x: float, z: float) -> Vector3:
 	return Vector3(cx, _field.ground_height(cx, cz), cz)
 
 
+func _anchor_world(side_value: String, role: String) -> Vector3:
+	for a_v in _anchors.keys():
+		var a: Dictionary = _anchors[a_v] as Dictionary
+		if str(a.get("side", "")) != side_value or str(a.get("role", "")) != role:
+			continue
+		var ap: Array = a.get("pos", []) as Array
+		if ap.size() >= 3:
+			return Vector3(float(ap[0]), float(ap[1]), float(ap[2]))
+	return Vector3.INF
+
+
 func _build_actor_roster() -> void:
 	var own_anchors: Array = []
 	var enemy_anchors: Array = []
@@ -196,15 +209,164 @@ func _build_actor_roster() -> void:
 	enemy_anchors = _front_anchors_for_side(_enemy_side)
 	if own_anchors.is_empty() or enemy_anchors.is_empty():
 		return
-	var own_pick: Array = _pick_roster_positions(own_anchors, _friendly_front_dir, FRIENDLY_ACTORS, 0)
+	var front_friendly_count: int = 6
+	var own_pick: Array = _pick_roster_positions(own_anchors, _friendly_front_dir, front_friendly_count, 0)
 	for item_v in own_pick:
 		var item: Dictionary = item_v as Dictionary
-		_spawn_actor(_player_side, _friendly_folder, _friendly_weapon, item["pos"] as Vector3, item["yaw"] as float, ACTOR_TEMPLATE_LOD_FRIENDLY)
+		_spawn_actor(_player_side, _friendly_folder, _friendly_weapon, item["pos"] as Vector3, item["yaw"] as float, ACTOR_TEMPLATE_LOD_FRIENDLY, {
+			"role": "skirmisher", "state": "engage", "combatant": true, "rear_safe": false,
+		})
+	var rear_added: int = _spawn_rear_friendly_roster()
+	# Top up with front fire-bay sentries if the pocket is missing rear anchors.
+	if rear_added < REAR_FRIENDLY_ACTORS:
+		var extra_plans: Array = [
+			{"role": "sentry", "anchor": "front_bay_2", "off": Vector2(1.4, 1.5)},
+			{"role": "sentry", "anchor": "front_bay_1", "off": Vector2(-1.6, 1.2)},
+			{"role": "messenger", "anchor": "support_trench", "off": Vector2(1.0, 0.0)},
+			{"role": "work_party", "anchor": "support_trench", "off": Vector2(-1.2, 1.2)},
+		]
+		var idx: int = 0
+		while rear_added < REAR_FRIENDLY_ACTORS and idx < extra_plans.size() * 4:
+			var plan: Dictionary = extra_plans[idx % extra_plans.size()] as Dictionary
+			idx += 1
+			var base: Vector3 = _anchor_world(_player_side, str(plan["anchor"]))
+			if base == Vector3.INF:
+				continue
+			var off: Vector2 = plan["off"] as Vector2
+			var feet: Vector3 = _snap_feet(base.x + off.x + 0.6 * float(idx % 3), base.z + off.y)
+			var yaw: float = rad_to_deg(atan2(0.0, _friendly_front_dir.y))
+			_spawn_actor(_player_side, _friendly_folder, _friendly_weapon, feet, yaw, ACTOR_TEMPLATE_LOD_FRIENDLY, {
+				"role": str(plan["role"]), "state": "loiter", "crouch": 0.25, "aim": true,
+				"combatant": false, "rear_safe": true,
+			})
+			rear_added += 1
 	var enemy_dir: Vector2 = -_friendly_front_dir
-	var enemy_pick: Array = _pick_roster_positions(enemy_anchors, enemy_dir, ENEMY_ACTORS, 1)
+	var enemy_pick: Array = _pick_roster_positions(enemy_anchors, enemy_dir, 6, 1)
 	for item_v in enemy_pick:
 		var item: Dictionary = item_v as Dictionary
-		_spawn_actor(_enemy_side, _enemy_folder, _enemy_weapon, item["pos"] as Vector3, item["yaw"] as float, ACTOR_TEMPLATE_LOD_ENEMY)
+		_spawn_actor(_enemy_side, _enemy_folder, _enemy_weapon, item["pos"] as Vector3, item["yaw"] as float, ACTOR_TEMPLATE_LOD_ENEMY, {
+			"role": "skirmisher", "state": "engage", "combatant": true, "rear_safe": false,
+		})
+	_spawn_nml_enemy_roster(enemy_dir)
+
+
+func _spawn_rear_friendly_roster() -> int:
+	var rear: Vector3 = _anchor_world(_player_side, "rear_staging")
+	var support: Vector3 = _anchor_world(_player_side, "support_trench")
+	var front: Vector3 = _anchor_world(_player_side, "front_line")
+	var comm_e: Vector3 = _anchor_world(_player_side, "comm_trench_east")
+	var comm_w: Vector3 = _anchor_world(_player_side, "comm_trench_west")
+	var bay2: Vector3 = _anchor_world(_player_side, "front_bay_2")
+	if rear == Vector3.INF:
+		return 0
+	var front_yaw: float = rad_to_deg(atan2(-_friendly_front_dir.x, -_friendly_front_dir.y))
+	var side_x: float = 1.0
+	var aid_x: float = 88.0 if _player_side == "british_commonwealth" else -88.0
+	var aid_z: float = 148.5 if _player_side == "british_commonwealth" else -148.5
+	var aid: Vector3 = _snap_feet(aid_x, aid_z)
+	var plans: Array = [
+		{"role": "sentry", "pos": _snap_feet(rear.x - 2.3 * side_x, rear.z + 1.6), "yaw": front_yaw, "crouch": 0.15, "aim": true},
+		{"role": "sentry", "pos": _snap_feet(rear.x + 2.2 * side_x, rear.z + 0.8), "yaw": front_yaw, "crouch": 0.20, "aim": true},
+		{"role": "officer", "pos": _snap_feet(rear.x + 0.8, rear.z + 4.6), "yaw": front_yaw + 15.0, "crouch": 0.0, "aim": false},
+		{"role": "resting", "pos": _snap_feet(rear.x - 2.0 * side_x, rear.z + 4.4), "yaw": front_yaw - 60.0, "crouch": 0.86, "aim": false},
+		{"role": "work_party", "pos": _snap_feet(rear.x + 3.2 * side_x, rear.z + 4.2), "yaw": front_yaw + 70.0, "crouch": 0.62, "aim": false},
+		{"role": "aid_post", "pos": _snap_feet(aid.x, aid.z), "yaw": front_yaw + 90.0, "crouch": 0.30, "aim": false},
+		{"role": "aid_post", "pos": _snap_feet(aid.x + 1.7 * side_x, aid.z - 1.2), "yaw": front_yaw - 90.0, "crouch": 0.68, "aim": false},
+		{"role": "work_party", "pos": _snap_feet(support.x - 1.8 * side_x, support.z + 1.4), "yaw": front_yaw - 30.0, "crouch": 0.58, "aim": false},
+	]
+	var added: int = 0
+	for plan_v in plans:
+		if added >= REAR_FRIENDLY_ACTORS:
+			break
+		var plan: Dictionary = plan_v as Dictionary
+		_spawn_actor(_player_side, _friendly_folder, _friendly_weapon, plan["pos"] as Vector3, float(plan["yaw"]), ACTOR_TEMPLATE_LOD_FRIENDLY, {
+			"role": str(plan["role"]), "state": "loiter", "crouch": float(plan["crouch"]),
+			"aim": bool(plan["aim"]), "combatant": false, "rear_safe": true,
+		})
+		added += 1
+	# Messengers and a two-man stretcher party patrol the rear/support/comm trenches.
+	var comm_route: Array = []
+	if comm_e != Vector3.INF and support != Vector3.INF:
+		comm_route = [_snap_feet(comm_e.x, comm_e.z), _snap_feet(support.x, support.z), _snap_feet(comm_e.x, comm_e.z)]
+	elif comm_w != Vector3.INF and support != Vector3.INF:
+		comm_route = [_snap_feet(comm_w.x, comm_w.z), _snap_feet(support.x, support.z), _snap_feet(comm_w.x, comm_w.z)]
+	var patrol_plans: Array = [
+		{"role": "stretcher_party", "route": [_snap_feet(rear.x + 1.2, rear.z), _snap_feet(aid.x, aid.z)], "speed": 1.55},
+		{"role": "messenger", "route": [_snap_feet(rear.x, rear.z + 2.0), _snap_feet(support.x, support.z)], "speed": 2.4},
+		{"role": "messenger", "route": comm_route, "speed": 2.2},
+		{"role": "messenger", "route": [_snap_feet(support.x, support.z), _snap_feet(front.x, front.z + _friendly_front_dir.y)], "speed": 2.05},
+	]
+	for pp_v in patrol_plans:
+		if added >= REAR_FRIENDLY_ACTORS:
+			break
+		var pp: Dictionary = pp_v as Dictionary
+		var route: Array = pp["route"] as Array
+		if route.size() < 2:
+			continue
+		var is_stretcher: bool = str(pp["role"]) == "stretcher_party"
+		if is_stretcher and added + 2 > REAR_FRIENDLY_ACTORS:
+			continue
+		var p0: Vector3 = route[0] as Vector3
+		var p1: Vector3 = route[1] as Vector3
+		var dir2: Vector2 = Vector2(p1.x - p0.x, p1.z - p0.z)
+		var yaw: float = rad_to_deg(atan2(-dir2.x, -dir2.y)) if dir2.length() > 0.01 else front_yaw
+		var rec: Dictionary = _spawn_actor(
+			_player_side, _friendly_folder, _friendly_weapon, p0, yaw, ACTOR_TEMPLATE_LOD_FRIENDLY, {
+				"role": str(pp["role"]), "state": "patrol", "speed": float(pp["speed"]),
+				"route": route, "crouch": 0.25 if is_stretcher else 0.12, "aim": false,
+				"combatant": false, "rear_safe": true,
+			}
+		)
+		if rec.is_empty():
+			continue
+		added += 1
+		if is_stretcher:
+			var partner_pos: Vector3 = _snap_feet(p0.x + 0.9, p0.z + 0.35)
+			var rec2: Dictionary = _spawn_actor(
+				_player_side, _friendly_folder, _friendly_weapon, partner_pos, yaw, ACTOR_TEMPLATE_LOD_FRIENDLY, {
+					"role": "stretcher_party", "state": "patrol", "speed": float(pp["speed"]),
+					"route": route, "crouch": 0.25, "aim": false,
+					"combatant": false, "rear_safe": true,
+				}
+			)
+			if not rec2.is_empty():
+				added += 1
+	# Top up rear gap with sentries on the support/front line if anchor paths were short.
+	while added < REAR_FRIENDLY_ACTORS:
+		var idx: int = added
+		var pos_t: Vector3 = _snap_feet(support.x + 1.5 * float(idx % 3 - 1), support.z + 1.2 * float(idx % 2))
+		_spawn_actor(_player_side, _friendly_folder, _friendly_weapon, pos_t, front_yaw, ACTOR_TEMPLATE_LOD_FRIENDLY, {
+			"role": "sentry", "state": "loiter", "crouch": 0.2, "aim": true,
+			"combatant": false, "rear_safe": true,
+		})
+		added += 1
+	return added
+
+
+func _spawn_nml_enemy_roster(enemy_dir: Vector2) -> void:
+	var sap: Vector3 = _anchor_world(_enemy_side, "sap_head")
+	var enemy_comm_e: Vector3 = _anchor_world(_enemy_side, "comm_trench_east")
+	var enemy_listening: Vector3 = _anchor_world(_enemy_side, "listening_post")
+	if sap == Vector3.INF:
+		sap = Vector3(0.0, 0.0, _enemy_front_z - enemy_dir.y * 22.0)
+	var enemy_yaw: float = rad_to_deg(atan2(-enemy_dir.x, -enemy_dir.y))
+	var nml_points: Array = [
+		{"role": "runner", "pos": _snap_feet(sap.x - 3.0, sap.z + enemy_dir.y * 8.0)},
+		{"role": "runner", "pos": _snap_feet(sap.x + 4.5, sap.z + enemy_dir.y * 16.0)},
+		{"role": "sentry", "pos": _snap_feet(sap.x - 10.0, sap.z + enemy_dir.y * 2.0)},
+	]
+	if enemy_comm_e != Vector3.INF:
+		nml_points.append({"role": "work_party", "pos": _snap_feet(enemy_comm_e.x, enemy_comm_e.z)})
+	elif enemy_listening != Vector3.INF:
+		nml_points.append({"role": "sentry", "pos": _snap_feet(enemy_listening.x, enemy_listening.z)})
+	for p_v in nml_points:
+		if _actors.size() >= FRIENDLY_ACTORS + ENEMY_ACTORS:
+			break
+		var plan: Dictionary = p_v as Dictionary
+		_spawn_actor(_enemy_side, _enemy_folder, _enemy_weapon, plan["pos"] as Vector3, enemy_yaw, ACTOR_TEMPLATE_LOD_ENEMY, {
+			"role": str(plan["role"]), "state": "engage" if str(plan["role"]) == "runner" else "loiter",
+			"crouch": 0.25, "aim": true, "combatant": false, "rear_safe": false,
+		})
 
 
 func _pick_roster_positions(anchors_side: Array, toward_front: Vector2, count: int, variant: int) -> Array:
@@ -252,7 +414,10 @@ func _pick_roster_positions(anchors_side: Array, toward_front: Vector2, count: i
 	return out
 
 
-func _spawn_actor(side_value: String, folder: String, weapon_id: String, feet: Vector3, yaw_deg: float, lod: int) -> Dictionary:
+func _spawn_actor(
+	side_value: String, folder: String, weapon_id: String, feet: Vector3,
+	yaw_deg: float, lod: int, extra: Dictionary = {}
+) -> Dictionary:
 	if _enemy_script == null or _templates.is_empty():
 		return {}
 	var key: String = "char_%s_%d" % [folder, lod]
@@ -271,7 +436,11 @@ func _spawn_actor(side_value: String, folder: String, weapon_id: String, feet: V
 	actor.call("_set_shadow_mode", actor, false)
 	actor.position = feet
 	actor.call("set_facing_yaw", yaw_deg)
-	actor.call("set_state", 0.0, 0.2, true)
+	var st: String = str(extra.get("state", "engage"))
+	var crouch_v: float = float(extra.get("crouch", 0.22))
+	var speed_v: float = float(extra.get("speed", 0.0))
+	var aim_v: bool = bool(extra.get("aim", st == "engage"))
+	actor.call("set_state", speed_v if st == "patrol" else 0.0, crouch_v, aim_v)
 	actor.call("advance_initial", _rng.randf_range(0.0, 0.6))
 	var rec: Dictionary = {
 		"actor": actor,
@@ -282,12 +451,26 @@ func _spawn_actor(side_value: String, folder: String, weapon_id: String, feet: V
 		"home": feet,
 		"pos": feet,
 		"yaw": yaw_deg,
-		"state": "engage",
+		"base_yaw": yaw_deg,
+		"role": str(extra.get("role", "skirmisher")),
+		"state": st,
 		"state_t": _rng.randf_range(1.8, 3.6),
 		"target_pos": feet,
 		"burst_left": 0,
 		"shot_t": _rng.randf_range(0.15, 0.7),
-		"crouch": 0.22,
+		"crouch": crouch_v,
+		"aim": aim_v,
+		"patrol_speed": speed_v,
+		"route": (extra.get("route", []) as Array).duplicate(),
+		"route_i": 0,
+		"route_dir": 1,
+		"combatant": bool(extra.get("combatant", st == "engage")),
+		"rear_safe": bool(extra.get("rear_safe", false)),
+		"applied_speed": speed_v if st == "patrol" else 0.0,
+		"applied_crouch": crouch_v,
+		"applied_aim": aim_v,
+		"applied_yaw": yaw_deg,
+		"lod_t": 0.25 + 0.37 * float(_actors.size() % 5),
 		"down_t": 0.0,
 		"vis_t": 0.0,
 		"dead": false,
@@ -302,7 +485,7 @@ func _find_opponent_target(rec: Dictionary) -> Dictionary:
 	var pos: Vector3 = rec["pos"] as Vector3
 	for other_v in _actors:
 		var other: Dictionary = other_v as Dictionary
-		if bool(other["dead"]):
+		if bool(other["dead"]) or not bool(other.get("combatant", true)):
 			continue
 		if str(other["side"]) == str(rec["side"]):
 			continue
@@ -442,19 +625,55 @@ func advance(delta: float, state_time: float, _mission_elapsed: float) -> void:
 		return
 	var p_pos: Vector3 = _player.global_position if _player != null and is_instance_valid(_player) else Vector3.ZERO
 	_audio_gate = maxf(0.0, _audio_gate - delta)
-	_update_actors(delta, p_pos)
+	_update_actors(delta, p_pos, state_time)
 	_update_distant(delta)
 	_update_pools(delta)
 
 
-func _update_actors(delta: float, p_pos: Vector3) -> void:
+func _apply_actor_pose(rec: Dictionary, actor: Node3D, speed_v: float, crouch_v: float, aim_v: bool) -> void:
+	if absf(speed_v - float(rec.get("applied_speed", 0.0))) > 0.05 \
+			or absf(crouch_v - float(rec.get("applied_crouch", 0.0))) > 0.02 \
+			or aim_v != bool(rec.get("applied_aim", false)):
+		actor.call("set_state", speed_v, crouch_v, aim_v)
+		rec["applied_speed"] = speed_v
+		rec["applied_crouch"] = crouch_v
+		rec["applied_aim"] = aim_v
+
+
+func _apply_actor_yaw(rec: Dictionary, actor: Node3D, yaw_deg: float) -> void:
+	if absf(wrapf(yaw_deg - float(rec.get("applied_yaw", 0.0)), -180.0, 180.0)) > 0.25:
+		actor.call("set_facing_yaw", yaw_deg)
+		rec["applied_yaw"] = yaw_deg
+
+
+func _update_actor_lod(rec: Dictionary, actor: Node3D, dist: float) -> void:
+	if bool(rec.get("dead", false)):
+		return
+	if str(rec.get("side", "")) != _player_side:
+		return
+	var key1: String = "char_%s_1" % _friendly_folder
+	var key2: String = "char_%s_2" % _friendly_folder
+	if not (_templates.has(key1) and _templates.has(key2)):
+		return
+	var cur: int = int(rec.get("lod", 1))
+	var desired: int = cur
+	if cur == 1 and dist > 34.0:
+		desired = 2
+	elif cur == 2 and dist < 24.0:
+		desired = 1
+	if desired != cur:
+		actor.call("set_lod", desired)
+		rec["lod"] = desired
+
+
+func _update_actors(delta: float, p_pos: Vector3, state_time: float) -> void:
 	_down_t -= delta
 	if _down_t <= 0.0:
 		_down_t = _rng.randf_range(AMBIENT_DOWN_INTERVAL_MIN_S, AMBIENT_DOWN_INTERVAL_MAX_S)
 		var candidates: Array = []
 		for rec_v in _actors:
 			var rec: Dictionary = rec_v as Dictionary
-			if not bool(rec["dead"]):
+			if not bool(rec["dead"]) and bool(rec.get("combatant", true)):
 				candidates.append(rec)
 		if not candidates.is_empty():
 			var chosen: Dictionary = candidates[_rng.randi() % candidates.size()] as Dictionary
@@ -472,21 +691,62 @@ func _update_actors(delta: float, p_pos: Vector3) -> void:
 			continue
 		var pos: Vector3 = rec["pos"] as Vector3
 		var visible_range: float = ACTOR_HIDE_DISTANCE_M if str(rec["side"]) == _player_side else 230.0
-		var near_player: bool = pos.distance_to(p_pos) <= visible_range
+		var dist_to_player: float = pos.distance_to(p_pos)
+		var near_player: bool = dist_to_player <= visible_range
 		actor.visible = near_player
 		if bool(rec["dead"]):
 			rec["down_t"] = float(rec["down_t"]) - delta
-			rec["vis_t"] = float(rec.get("vis_t", 0.0)) + delta
-			if float(rec["vis_t"]) >= 0.05:
-				actor.call("advance", float(rec["vis_t"]), false)
-				rec["vis_t"] = 0.0
+			if near_player:
+				rec["vis_t"] = float(rec.get("vis_t", 0.0)) + delta
+				if float(rec["vis_t"]) >= 0.10:
+					actor.call("advance", float(rec["vis_t"]), false)
+					rec["vis_t"] = 0.0
 			if float(rec["down_t"]) <= 0.0:
 				_respawn_actor(rec)
 			continue
+		if not near_player and not bool(rec.get("combatant", true)):
+			continue
+		if near_player:
+			rec["lod_t"] = float(rec.get("lod_t", 0.0)) - delta
+			if float(rec["lod_t"]) <= 0.0:
+				rec["lod_t"] = 0.5
+				_update_actor_lod(rec, actor, dist_to_player)
 		var state: String = str(rec["state"])
 		rec["state_t"] = float(rec["state_t"]) - delta
-		if state == "duck":
-			actor.call("set_state", 0.0, 0.80, false)
+		if state == "loiter":
+			if str(rec["role"]) == "officer":
+				rec["yaw"] = float(rec["base_yaw"]) + sin(state_time * 0.22 + float(int(rec["actor"].get_instance_id() % 7))) * 16.0
+				_apply_actor_yaw(rec, actor, float(rec["yaw"]))
+			_apply_actor_pose(rec, actor, 0.0, float(rec["crouch"]), bool(rec.get("aim", false)))
+		elif state == "patrol":
+			var route: Array = rec.get("route", []) as Array
+			if route.size() >= 2:
+				var ri: int = int(rec.get("route_i", 0))
+				var rdir: int = int(rec.get("route_dir", 1))
+				var tgt: Vector3 = route[ri] as Vector3
+				var to: Vector3 = tgt - pos
+				to.y = 0.0
+				var dist: float = to.length()
+				var pspeed: float = float(rec.get("patrol_speed", 2.0))
+				if dist <= 0.35:
+					var next_i: int = ri + rdir
+					if next_i >= route.size() or next_i < 0:
+						rdir = -rdir
+						next_i = ri + rdir
+					rec["route_i"] = clampi(next_i, 0, route.size() - 1)
+					rec["route_dir"] = rdir
+				else:
+					var step: Vector3 = to / dist * pspeed * delta
+					pos.x += step.x
+					pos.z += step.z
+					pos.y = _field.ground_height(pos.x, pos.z)
+					rec["pos"] = pos
+					actor.position = pos
+					rec["yaw"] = rad_to_deg(atan2(-to.x, -to.z))
+					_apply_actor_yaw(rec, actor, float(rec["yaw"]))
+				_apply_actor_pose(rec, actor, pspeed, float(rec["crouch"]), bool(rec.get("aim", false)))
+		elif state == "duck":
+			_apply_actor_pose(rec, actor, 0.0, 0.80, false)
 			if float(rec["state_t"]) <= 0.0:
 				rec["state"] = "engage"
 				rec["state_t"] = _rng.randf_range(1.6, 3.0)
@@ -505,8 +765,8 @@ func _update_actors(delta: float, p_pos: Vector3) -> void:
 				rec["pos"] = pos
 				actor.position = pos
 				rec["yaw"] = rad_to_deg(atan2(-to.x, -to.z))
-			actor.call("set_facing_yaw", float(rec["yaw"]))
-			actor.call("set_state", 1.35, 0.35, false)
+			_apply_actor_yaw(rec, actor, float(rec["yaw"]))
+			_apply_actor_pose(rec, actor, 1.35, 0.35, false)
 			if dist <= 0.25 or float(rec["state_t"]) <= 0.0:
 				rec["state"] = "engage"
 				rec["state_t"] = _rng.randf_range(2.2, 3.8)
@@ -521,8 +781,8 @@ func _update_actors(delta: float, p_pos: Vector3) -> void:
 					var want_yaw: float = rad_to_deg(atan2(-d.x, -d.z))
 					var diff: float = wrapf(want_yaw - float(rec["yaw"]), -180.0, 180.0)
 					rec["yaw"] = fposmod(float(rec["yaw"]) + clampf(diff, -140.0 * delta, 140.0 * delta), 360.0)
-					actor.call("set_facing_yaw", float(rec["yaw"]))
-			actor.call("set_state", 0.0, float(rec["crouch"]), true)
+					_apply_actor_yaw(rec, actor, float(rec["yaw"]))
+			_apply_actor_pose(rec, actor, 0.0, float(rec["crouch"]), true)
 			var burst_left: int = int(rec["burst_left"])
 			if burst_left > 0:
 				rec["shot_t"] = float(rec["shot_t"]) - delta
@@ -534,9 +794,15 @@ func _update_actors(delta: float, p_pos: Vector3) -> void:
 				_choose_next_actor_state(rec)
 			elif float(rec["state_t"]) <= 0.0:
 				rec["state_t"] = 0.6
-		rec["vis_t"] = float(rec.get("vis_t", 0.0)) + delta
-		if float(rec["vis_t"]) >= 0.05:
-			actor.call("advance", float(rec["vis_t"]), false)
+		if near_player:
+			rec["vis_t"] = float(rec.get("vis_t", 0.0)) + delta
+			# Update throttling / LOD: near <=28 m 20 Hz, mid/far 10 Hz.
+			var vis_interval: float = 0.05 if dist_to_player <= 28.0 else 0.10
+			if float(rec["vis_t"]) >= vis_interval:
+				actor.call("advance", float(rec["vis_t"]), false)
+				rec["vis_t"] = 0.0
+		else:
+			# Hidden combatants keep firing state cheaply; animation is suspended.
 			rec["vis_t"] = 0.0
 
 
@@ -652,14 +918,26 @@ func shutdown() -> void:
 func get_state() -> Dictionary:
 	var by_side: Dictionary = {}
 	var states: Dictionary = {}
+	var roles: Dictionary = {}
 	var visible_count: int = 0
 	var dead_count: int = 0
+	var rear_safe_count: int = 0
+	var combatant_count: int = 0
+	var lod_counts: Dictionary = {}
 	for rec_v in _actors:
 		var rec: Dictionary = rec_v as Dictionary
 		var side_key: String = str(rec["side"])
 		by_side[side_key] = int(by_side.get(side_key, 0)) + 1
 		var st: String = "down" if bool(rec["dead"]) else str(rec["state"])
 		states[st] = int(states.get(st, 0)) + 1
+		var role_key: String = str(rec.get("role", "skirmisher"))
+		roles[role_key] = int(roles.get(role_key, 0)) + 1
+		if bool(rec.get("rear_safe", false)):
+			rear_safe_count += 1
+		if bool(rec.get("combatant", true)):
+			combatant_count += 1
+		var lod_key: int = int(rec.get("lod", 2))
+		lod_counts[lod_key] = int(lod_counts.get(lod_key, 0)) + 1
 		if bool(rec["dead"]):
 			dead_count += 1
 		var actor: Node3D = rec.get("actor", null) as Node3D
@@ -680,6 +958,12 @@ func get_state() -> Dictionary:
 		"actor_states": states,
 		"friendly_actors": FRIENDLY_ACTORS,
 		"enemy_actors": ENEMY_ACTORS,
+		"rear_friendly_actors": REAR_FRIENDLY_ACTORS,
+		"nml_enemy_actors": NML_ENEMY_ACTORS,
+		"rear_safe_actors": rear_safe_count,
+		"combatant_actors": combatant_count,
+		"roles": roles,
+		"lod_counts": lod_counts,
 		"visible_actors": visible_count,
 		"downed_actors": dead_count,
 		"shots_friend": shots_friend,

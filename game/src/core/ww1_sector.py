@@ -285,6 +285,10 @@ class MissionDefinition:
     spawn_role: str
     relief_anchor_role: str
     relief_anchor_selector: str
+    extraction_anchor_role: str
+    extraction_anchor_selector: str
+    extraction_radius_m: float
+    extraction_label: str
     objectives: Tuple[MissionObjectiveDef, ...]
     phase_plan: Tuple[PhaseSpec, ...]
     barrage: Optional[BarrageSpec] = None
@@ -442,6 +446,7 @@ def mission_from_data(data: Mapping[str, Any]) -> MissionDefinition:
             )
         )
     anchor = data["relief_anchor"]
+    extraction = data.get("extraction_anchor") or anchor
     return MissionDefinition(
         id=str(data["id"]),
         name=str(data["name"]),
@@ -456,6 +461,10 @@ def mission_from_data(data: Mapping[str, Any]) -> MissionDefinition:
         spawn_role=str(data["spawn_role"]),
         relief_anchor_role=str(anchor["role"]),
         relief_anchor_selector=str(anchor["side_selector"]),
+        extraction_anchor_role=str(extraction["role"]),
+        extraction_anchor_selector=str(extraction["side_selector"]),
+        extraction_radius_m=_positive(extraction.get("radius_m", 6.0), "extraction radius_m"),
+        extraction_label=str(extraction.get("label", "Extraction Point")),
         objectives=objectives,
         phase_plan=tuple(phase_plan),
         barrage=_parse_barrage(data.get("barrage")),
@@ -860,6 +869,25 @@ class SectorState:
         node = self.sector.node_for(self.mission.relief_anchor_role, side)
         return self.node_in_player_frame(node)
 
+    def extraction_anchor(self) -> Dict[str, Any]:
+        side = self.resolve_side(self.mission.extraction_anchor_selector)
+        node = self.sector.node_for(self.mission.extraction_anchor_role, side)
+        out = self.node_in_player_frame(node)
+        out["radius_m"] = self.mission.extraction_radius_m
+        out["label"] = self.mission.extraction_label
+        return out
+
+    def extraction_ready(self) -> bool:
+        return not self.outcome and self.phase == "relief"
+
+    def complete_extraction(self) -> SectorActionResult:
+        if self.outcome:
+            return SectorActionResult(False, "already_finished")
+        if self.phase != "relief":
+            return SectorActionResult(False, "not_in_relief")
+        self._set_victory("relief_handover", self.pending_events)
+        return SectorActionResult(True, action="extract", target="relief_handover")
+
     def objective_done(self, objective: ObjectiveState) -> bool:
         if objective.kind == "bomb_dugout":
             return self.dugout_states.get(objective.target_id) == "destroyed"
@@ -1213,6 +1241,8 @@ class SectorState:
         spec = self.mission.phase_plan[self.phase_index]
         if spec.phase == "counterattack":
             return self.ca_state == "done"
+        if spec.phase == "relief":
+            return False
         if spec.trigger == "barrage_lift":
             schedule = self._barrage_schedule
             return (
@@ -1243,9 +1273,6 @@ class SectorState:
             events.append(
                 SectorEvent(self.time, "barrage_lift", {"line_m": self.barrage_line_m})
             )
-        if phase_name == "relief":
-            self._set_victory("relief_handover", events)
-            return True
         next_index = self.phase_index + 1
         if next_index >= len(self.mission.phase_plan):
             self._set_victory("phase_plan_complete", events)
@@ -1331,6 +1358,8 @@ class SectorState:
             assert self.ca_state != "done"
             assert self.ca_deadline_at is not None
             candidates.append(self.ca_deadline_at)
+        elif spec.phase == "relief":
+            pass
         elif spec.trigger == "barrage_lift":
             schedule = self._barrage_schedule
             assert schedule is not None
