@@ -496,7 +496,80 @@
     "detail_emitters_active_max": 8,
     "concurrent_streams_max": 80,
     "occlusion_raycasts_per_second_max": 40,
-    "synthetic_sine_ui_tones_allowed": false
+    "synthetic_sine_ui_tones_allowed": false,
+    "mix_profile": {
+      "master_trim_db": -2.0,
+      "music_trim_db": -8.0,
+      "sfx_trim_db": -4.0,
+      "ambient_trim_db": -12.0,
+      "ui_trim_db": -8.0,
+      "bus_trims_db": {
+        "SFX.Weapons": -2.5,
+        "SFX.Explosions": -3.5,
+        "SFX.Foley": -4.0,
+        "SFX.Impacts": -4.5,
+        "SFX.DistantBattle": -3.0,
+        "Occluded": -12.0
+      },
+      "lowpass_hz": {
+        "Music": 4500.0,
+        "UI": 5200.0,
+        "Ambient": 2600.0,
+        "SFX": 8500.0,
+        "SFX.Weapons": 6000.0,
+        "SFX.Explosions": 3800.0,
+        "SFX.Foley": 4200.0,
+        "SFX.Impacts": 4800.0,
+        "SFX.DistantBattle": 1100.0,
+        "Occluded": 800.0
+      },
+      "mission_event_trim_db": -3.0,
+      "max_weapon_event_volume_db": -1.0,
+      "max_foley_event_volume_db": -2.0,
+      "max_mechanical_event_volume_db": -3.0,
+      "max_gear_event_volume_db": -4.0,
+      "max_impact_event_volume_db": -2.5,
+      "max_explosion_event_volume_db": -1.5,
+      "max_artillery_event_volume_db": -3.0,
+      "max_ui_event_volume_db": -3.0,
+      "max_event_random_volume_db": 0.5,
+      "max_event_random_pitch_pct": 1.2,
+      "trench_constant_beds": 0,
+      "trench_detail_emitters": 0,
+      "distant_artillery_first_delay_s": [
+        2.5,
+        4.5
+      ],
+      "distant_artillery_interval_s": [
+        8.0,
+        16.0
+      ],
+      "distant_battle_first_delay_s": [
+        7.0,
+        12.0
+      ],
+      "distant_battle_interval_s": [
+        22.0,
+        44.0
+      ],
+      "barrage_audio_min_interval_s": 2.4
+    }
+  },
+  "weapon_feel": {
+    "ads_eye_relief_m": 0.2,
+    "ads_screen_offset_max_pct_viewport": 1.0,
+    "ads_live_align_error_max_m": 0.001,
+    "ads_live_align_angle_max_deg": 0.05,
+    "ads_aspect_sweep": [
+      "16:9",
+      "16:10",
+      "4:3"
+    ],
+    "hip_forward_yaw_max_deg": 3.0,
+    "hip_forward_pitch_max_deg": 6.0,
+    "hip_cant_max_deg": 6.0,
+    "sprint_forward_yaw_max_deg": 15.0,
+    "sprint_forward_pitch_max_deg": -5.0
   },
   "licensing": {
     "default_allowed": [

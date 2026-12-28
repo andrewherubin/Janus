@@ -189,6 +189,78 @@ def _rewrite(manifest_path: Path, manifest: dict) -> None:
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
 
+def test_committed_manifest_buses_and_events_match_soft_mix_policy():
+    manifest = json.loads((REPO_ROOT / MANIFEST_REL).read_text(encoding="utf-8"))
+    assert manifest["buses"] == buses.BUS_LAYOUT
+    assert manifest["zones"] == buses.ZONE_REVERB
+    for bus in manifest["buses"]:
+        assert bus["volume_db"] <= 0.0
+        if bus["name"] in ("Music", "UI", "Ambient", "SFX"):
+            assert bus["volume_db"] <= -4.0
+        elif bus["name"] == "Master":
+            assert bus["volume_db"] == 0.0
+        if bus["name"] in spec.SOFT_MIX_LOWPASS_HZ:
+            effect_types = [effect["type"] for effect in bus["effects"]]
+            assert "AudioEffectLowPassFilter" in effect_types, bus["name"]
+    mix = manifest["events"]
+    assert len(mix) == 65
+    max_volume_by_category = {
+        "weapon_rifle": -1.0,
+        "weapon_pistol": -1.0,
+        "weapon_mg": -1.0,
+        "footstep": -2.0,
+        "weapon_melee": -3.0,
+        "mechanical_foley": -3.0,
+        "gear": -4.0,
+        "impact": -2.5,
+        "explosion": -1.5,
+        "artillery": -3.0,
+        "ui_foley": -3.0,
+        "detail_emitter": -4.0,
+        "ambience_bed": -6.0,
+    }
+    for event in manifest["events"]:
+        category = event["category"]
+        assert event["bus_volume_db"] <= max_volume_by_category[category] + 0.001, event["event_id"]
+        assert abs(event["random_volume_db"]) <= 0.5
+        assert abs(event["random_pitch_pct"]) <= 1.2
+        if event["kind"] == "one_shot":
+            assert event["cooldown_ms"] > 0
+        expected = spec.soft_mix_event(copy.deepcopy(event))
+        assert expected["bus_volume_db"] == event["bus_volume_db"]
+        assert expected["random_volume_db"] == event["random_volume_db"]
+        assert expected["random_pitch_pct"] == event["random_pitch_pct"]
+        assert expected["concurrency_cap"] == event["concurrency_cap"]
+        if event["kind"] == "one_shot":
+            assert expected["cooldown_ms"] == event["cooldown_ms"]
+    standards = json.loads((REPO_ROOT / "docs/design/ww1_standards.json").read_text(encoding="utf-8"))
+    standard_mix = standards["audio"]["mix_profile"]
+    for name, key in (("Master", "master_trim_db"), ("Music", "music_trim_db"), ("SFX", "sfx_trim_db"), ("Ambient", "ambient_trim_db"), ("UI", "ui_trim_db")):
+        assert standard_mix[key] == spec.SOFT_MIX_TOP_LEVEL_BUS_TRIMS_DB[name]
+    assert standard_mix["bus_trims_db"] == spec.SOFT_MIX_SUB_BUS_TRIMS_DB
+    assert standard_mix["lowpass_hz"] == spec.SOFT_MIX_LOWPASS_HZ
+    assert standard_mix["trench_constant_beds"] == 0
+    assert standard_mix["trench_detail_emitters"] == 0
+
+
+def test_soft_mix_event_helper_handles_missing_fields_and_unknown_category():
+    minimal = {"event_id": "x.custom", "category": "custom", "kind": "one_shot"}
+    result = spec.soft_mix_event(dict(minimal))
+    assert "bus_volume_db" not in result
+    assert "cooldown_ms" not in result
+    capped = spec.soft_mix_event({"event_id": "footstep.mud.walk", "category": "footstep", "kind": "one_shot", "concurrency_cap": 9})
+    assert capped["concurrency_cap"] == 3
+    lower = spec.soft_mix_event({"event_id": "footstep.mud.walk", "category": "footstep", "kind": "one_shot", "concurrency_cap": 2})
+    assert lower["concurrency_cap"] == 2
+    assert spec.soft_mix_event(dict(lower)) == lower
+    bed = spec.soft_mix_event({"event_id": "ambience.rain", "category": "ambience_bed", "kind": "bed"})
+    assert bed["bus_volume_db"] == -6.0
+    assert "cooldown_ms" not in bed
+    far = spec.soft_mix_event({"event_id": "explosion.grenade.far", "category": "explosion", "bus": "SFX.Explosions"})
+    assert far["bus"] == "SFX.DistantBattle"
+    assert far["bus_volume_db"] == -3.5
+
+
 def test_committed_manifest_validates_with_expected_p0_coverage():
     result = validator.validate_manifest(REPO_ROOT, REPO_ROOT / MANIFEST_REL)
     assert result["ok"], result["errors"]

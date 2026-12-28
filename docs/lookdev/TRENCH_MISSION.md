@@ -6,11 +6,15 @@ wired into the normal local solo game flow on `ww1/mission-flow`** via the
 generic data-driven `mission_flow.tscn/.gd` host; the 2026-12-28 playtest
 control-fix pass (mouse-look X right-turn, grounded Space jump, 180 stamina/
 HUD scale, 0.55 m step-up + kit colliders/support, smooth ladder traversal
-with procedural FP rail-hand/weapon-lowered pose) and the 2026-12-28 playtest
+with procedural FP rail-hand/weapon-lowered pose), the 2026-12-28 playtest
 guidance/wayfinding + FP reload-presentation pass (objective card/checklist,
 briefings, compass, subtle 3D beacons, objective-space zones/glow, screen
 pointer, improved SMLE/G98 procedural reload; HUD WINDED now only at <=25 %
-stamina or exhaustion/cooldown) are merged here. A lean
+stamina or exhaustion/cooldown), and the **2026-12-28 Playtest-2 feel/audio
+pass** (subtle/muted soft audio mix with no constant ambient beds/detail
+emitters, intermittent deterministic distant artillery + sporadic distant
+battle texture, sparse soft barrage audio, calibrated real-sight ADS lock and
+forward-pointing hip/sprint viewmodel pose) are merged here. A lean
 solo-playable trench
 mission scene (`game/src/ui/trench_mission.tscn` / `.gd`) runs both
 side-parameterized WW1 missions on the compiled 256 m Juniper Trench pocket:
@@ -173,6 +177,22 @@ and structured briefing/result overlays.
   range 1.35 at the barrel, and tones duplicated viewmodel materials
   (metallic <=0.30, specular <=0.20, roughness >=0.86, metal albedo darkened
   0.14) so sights stay readable while firing and steel is not chrome/gold.
+- **Playtest-2 viewmodel pose (ADS/hip):** the shared `feel_rig.gd` now
+  calibrates ADS from the real GLB `RearSight`/`FrontSight` centre-plane mesh
+  anchors (not the nominal top sockets; SMLE rear notch lip `(0, 0.040,
+  -0.337)` -> front post tip `(0, 0.046, -0.880)`, G98 rear sight/notch top
+  `(0, 0.0373, -0.219)` -> front post tip `(0, 0.040, -0.896)`), maps the
+  sight line to camera forward (-Z) at 0.20 m eye relief, and locks the
+  weapon to that line at `aim_blend=1` (crouch/reload offsets and bob/breath/
+  sway/landing/visual-kick fade out; camera recoil on `RecoilPivot` moves
+  camera+viewmodel together). Current-facing hip pose points nearly straight
+  ahead (rotation `(-1, 1.5, -4)` deg, anchor `(0.146, -0.128, -0.240)`:
+  muzzle yaw -1.5 deg / pitch -1.0 deg / cant -4 deg; was 8.5 deg inward);
+  sprint carry yaw 10 deg / roll 9 deg, ladder yaw 16 deg. `trench_player.gd`
+  exposes `measure_sight_alignment()` / `measure_hip_alignment()` for
+  mission probes. Visual/rendered pitch/roll look remains manual-review
+  pending; reload/ladder/bayonet/grenade poses still resolve and return to
+  `hip_xf` (verified by Feel Lab runtime/reload probes).
 - Movement/stamina/crouch/sprint/jump gates run through `WW1MovementRules`;
   camera/weapon motion through `ViewMotionRules` + `CombatBallistics` recoil
   (crouch transition, landing dip, sprint FOV +4, ADS FOV 48, zero-drift aim;
@@ -302,19 +322,38 @@ and structured briefing/result overlays.
   (excluding cosmetic audio seed counter). `validate_remote_action(peer_id,
   action)` is the host validation hook for future ENet actions.
   `try_revive_support()` is the co-op revive hook; solo uses the bleed timer.
-- **Audio:** `WW1AudioRuntime` is instantiated by the Feel Lab audio bridge on
-  the FP camera listener. Player timeline events (fire near+tail+mechanical,
-  bolt, casing, mag/clip/reload, dry click, footsteps mud/duckboard/rubble,
-  landing, bayonet/grenade) dispatch through `feel_audio.gd`; the mission
-  plays enemy fire (`weapon.smle.fire`/`weapon.gew98.fire`/`weapon.pistol.fire`
-  as 3D `play_at`), artillery/grenade explosions, impacts, whiz/crack near
-  misses, UI/order cues (`ui.field_telephone`, `ui.metal.click`,
-  `ui.paper.rustle`, `gear.rattle.sprint`), 4 ambient beds
-  (wind open/trench, distant battle, distant rumble) and 4 detail emitters
-  (drip, wood creak, rat, field telephone) at landmarks. Smoke probe verified
-  213-asset preload, 17-bus graph, Master HardLimiter ceiling -1 dBTP
-  `hard_cap_ok`, 0 missing assets, real CC0 playback ledger (39 played layers
-  in the sample sequence). No audio assets were added/synthesized.
+- **Audio (Playtest-2 soft mix + minimal ambient):** `WW1AudioRuntime` is
+  instantiated by the Feel Lab audio bridge on the FP camera listener. Player
+  timeline events (fire close+tail — removed the duplicate bolt mechanical
+  shot layer; bolt/casing/reload/dry click/footsteps/landing/melee/grenade)
+  dispatch through `feel_audio.gd` with lowered gains and runtime
+  cooldown/concurrency thinning for repeated bolt/reload/gear/UI foley; the
+  mission adds `AudioRules.MISSION_EVENT_TRIM_DB` (-3 dB) to its 2D/3D event
+  calls (enemy fire, impacts, explosions, phone/click/paper cues). **No
+  constant ambient/wind beds and no detail emitters are active in the trench
+  runtime** (`set_ambient_profile({})`, `set_detail_emitters([])`; manifest
+  bed assets remain for future packs at `-6 dB` event trim / `-12 dB` bus
+  trim). Atmosphere is **intermittent, deterministic, soft distant
+  artillery** (`artillery.distant.boom`, first delay 2.5-4.5 s then 8-16 s
+  randomized via `AudioRules.atmospheric_interval`, 3D across the front) plus
+  **sporadic distant battle texture** (far SMLE/G98/MG shots or far grenade
+  every 22-44 s, first 7-12 s, `-2/-4 dB` extra gain), and the creeping
+  barrage emits sparse `artillery.distant.boom` at >=2.4 s intervals instead
+  of 0.34 s near-gun spam. `ww1_audio_manifest.json` + `bus_layout.py`
+  implement the soft mix: top-level trims (Master -2, Music -8, SFX -4,
+  Ambient -12, UI -8 dB in `AudioRules.BUS_MIX_TRIM_DB`), sub-bus trims
+  (Weapons -2.5, Explosions -3.5, Foley -4.0, Impacts -4.5, DistantBattle
+  -3.0, Occluded -12), low-pass filters (DistantBattle 1.1 kHz, Weapons 6 kHz,
+  Explosions 3.8 kHz, Foley 4.2 kHz, Impacts 4.8 kHz, SFX 8.5 kHz, UI 5.2 kHz,
+  Ambient 2.6 kHz, Music 4.5 kHz, Occluded 800 Hz), slower-attack / longer-
+  release compressors, damped random volume/pitch, lower event concurrency
+  caps and unit-millisecond cooldowns, and reduced reverb zone wet amounts
+  (trench 0.22 / dugout 0.32 / ruins 0.28, reverb buses -6 dB). Smoke probe
+  verified 213-asset preload, 17-bus graph, Master HardLimiter ceiling -1 dBTP
+  `hard_cap_ok`, 0 missing assets, 0 active beds/detail emitters, soft bus
+  trims/low-pass, and 2 periodic artillery + 1 distant battle event per
+  4-combo case. No audio assets were added/replaced/synthesized (asset
+  hashes/provenance unchanged); **manual listening QA remains pending**.
 - **FX (`trench_fx.gd`):** pooled 24 tracers (thinner 0.006/0.009 radius),
   128 soft camera-facing billboard smoke/dust puffs (pooled QuadMesh with a
   runtime-generated 64x64 soft radial cloud texture, per-slot material, no
@@ -449,6 +488,40 @@ and structured briefing/result overlays.
   1920x1080, records HUD-visible phase/ammo/reserve per frame and builds 12-frame
   contact sheets + JSON per weapon and combined.
 
+### 7. Playtest-2 feel/audio pass (2026-12-28)
+
+- **Audio soft mix:** bus/event mix trims, low-pass smoothing, longer-attack
+  compressors, reduced reverb wet, damped random variation, lower concurrency
+  caps and cooldown/debounce thinning are implemented in
+  `tools/ww1_audio/audio_spec.py` (`soft_mix_event`), `tools/ww1_audio/
+  bus_layout.py`, the committed `ww1_audio_manifest.json` and runtime
+  `ww1_audio_rules.gd`/`ww1_audio_runtime.gd`; `feel_audio.gd` maps shot fire
+  to close+tail only (no duplicate bolt layer) and lowers footstep/landing/
+  foley gains. Mission `_play_2d/_play_3d`, barrage audio and whiz calls apply
+  the mission trim; `_setup_ambient` now sets an empty ambient profile and no
+  detail emitters; `_update_atmosphere` schedules deterministic intermittent
+  distant artillery (2.5-4.5 s first delay, 8-16 s intervals) and sporadic
+  distant far battle texture (7-12 s first delay, 22-44 s intervals) with
+  deterministic per-event offsets; the creeping barrage plays low-passed
+  `artillery.distant.boom` at >=2.4 s intervals (was 0.34 s near gun layers).
+  Snapshot extras/restore persist atmospheric timers/counters so snapshot
+  replay equality stays exact.
+- **ADS/hip pose:** shared `feel_rig.gd` calibrated sight anchors (see section
+  2) and `trench_player.gd` measurement helpers; `mission_smoke_probe.gd`
+  asserts ADS screen alignment/eye relief/hip yaw+pitch on the real mission,
+  and `mission_ads_hip_probe.gd` renders/asserts both sides at
+  1920x1080/1600x900/1280x720.
+- **Tests/evidence:** `ww1_audio_runtime_test.gd` adds soft-mix manifest/
+  standards/bus-filter/cooldown/cadence assertions and updated pool/reverb
+  tests; `ww1_feel_lab_fixture_test.gd`/`ww1_feel_audio_integration_test.gd`/
+  Feel Lab telemetry cover the trimmed fire/bolt/reload/shot audio and
+  calibrated ADS/hip poses (124 checks/weapon, fixtures regenerated);
+  Python `test_ww1_audio_manifest.py` asserts the committed manifest/buses/
+  events match the soft-mix policy and `ww1_standards.json` mix profile;
+  `tools/validate_standards.py` validates `audio.mix_profile` and
+  `weapon_feel`. **Manual listening QA and manual visual sign-off remain
+  pending.**
+
 ## Architecture
 
 | File | Role |
@@ -477,6 +550,7 @@ and structured briefing/result overlays.
 | `lookdev/trench_runtime/mission_visual_probe.gd` | Forward+ 16-shot staged evidence capture at 1920x1080 / 1600x900 / 1280x720 (+ 2 contact sheets per resolution) and 6-station vsync-off perf bench. Staged shots use probe teleports/group placement plus probe-forced clearing of probe defenders for pacing, while enemies fire/aim through real mission AI and the result shot completes the real mission objective/wave loop. |
 | `lookdev/trench_runtime/mission_guidance_probe.gd` | Forward+ guidance evidence: 18 staged shots at 1920x1080 / 1600x900 / 1280x720 (both missions and both sides: briefings, spawn, barrage NML, NML zone, dugout outside/blockers/plant, strongpoint outside/inside, counterattack, defense spawn/threat/inside-zone/counterattack) + 2 contact sheets/resolution + JSON of headline/sub/hint/rows/pointer/zone state, with outside->inside zone assertions. |
 | `lookdev/trench_runtime/mission_reload_probe.gd` | Forward+ real-mission reload evidence: fires one round + real R reload for British SMLE and German G98 at 1920x1080, captures 12 frames/weapon with live HUD ammo/reserve, asserts phase order/timing/mid-reload ammo+reserve unchanged/refill at ready/no-snap bounds/return-to-hip, writes JSON + per-weapon/combined contact sheets. |
+| `lookdev/trench_runtime/mission_ads_hip_probe.gd` | Forward+ real-mission ADS/hip evidence: for British SMLE + German G98 at 1920x1080/1600x900/1280x720 captures hip idle/walk/sprint and ADS idle/crouched-moving/fire frames, asserts calibrated sight line/aim point at screen centre (live error <=0.001 m, <=1% viewport), eye relief 0.20 m, hip yaw <=3 deg / pitch <=6 deg, sprint yaw <=15 deg/lowered, writes JSON. |
 
 Dependencies reused: `WW1PocketWorld`, `WW1TerrainField`, `WW1SectorRules`,
 `WW1MovementRules`, `WW1ActionTimeline`, `CombatBallistics`, `ViewMotionRules`,
@@ -524,6 +598,10 @@ python game/tests/harness/test_multiplayer.py
 & $godot --path . --script res://lookdev/trench_runtime/mission_guidance_probe.gd -- --out=<shots>\playtest_fixes\guidance\mission\1600x900 --width=1600 --height=900
 & $godot --path . --script res://lookdev/trench_runtime/mission_guidance_probe.gd -- --out=<shots>\playtest_fixes\guidance\mission\1280x720 --width=1280 --height=720
 & $godot --path . --script res://lookdev/trench_runtime/mission_reload_probe.gd -- --out=<shots>\playtest_fixes\guidance\reload --width=1920 --height=1080
+# Playtest-2 audio/ADS/hip evidence (outside repo)
+& $godot --path . --script res://lookdev/trench_runtime/mission_ads_hip_probe.gd -- --out=<shots>\playtest2\feel_audio --width=1920 --height=1080
+& $godot --path . --script res://lookdev/trench_runtime/mission_ads_hip_probe.gd -- --out=<shots>\playtest2\feel_audio --width=1600 --height=900
+& $godot --path . --script res://lookdev/trench_runtime/mission_ads_hip_probe.gd -- --out=<shots>\playtest2\feel_audio --width=1280 --height=720
 ```
 
 ### Repository gate results
@@ -680,6 +758,58 @@ Evidence outside repo: `...\lookdev-shots\playtest_fixes\controls\`
   completed_frame=180; `mission_smoke_probe.gd` **PASS 4/4**;
   `mission_gameplay_probe.gd` **PASS 6/6**; `mission_flow_probe.gd` **PASS
   2/2**.
+
+### Playtest-2 feel/audio verification (2026-12-28, branch `fix/playtest2-feel-audio`)
+
+Evidence outside repo:
+`C:\Users\Andrew\AppData\Local\Temp\opencode\lookdev-shots\playtest2\feel_audio\`
+(`ads\<1920x1080,1600x900,1280x720>\` mission ADS/hip frames + JSON +
+`feel_lab_<res>\` 8-shot Feel Lab matrix per resolution, `hip\<res>\` mission
+hip frames, `audio\` probes JSON; `ads\reload\` reload probe JSON/frames,
+`ads\guidance\` guidance probe frames/JSON).
+
+- `python tools/dev.py verify`: **PASS** (guardrails, content, multi-era,
+  standards incl. new `audio.mix_profile`/`weapon_feel`, perf budgets).
+- `python tools/dev.py coverage`: **PASS 97.46% branch** (`ww1_movement.py`
+  99.58%); full Python suite including `test_ww1_audio_manifest.py` (11
+  tests incl. soft-mix manifest/buses/events/standards policy) and
+  `test_next_era_standards.py`.
+- `python tools/dev.py godot-test --parallel 4`: **581 passed / 0 failed / 80
+  files** in 138.2 s; `ww1_audio_runtime_test.gd` 17/17 (soft-mix manifest/
+  standards/bus-filter/cooldown/cadence + pool/reverb updated),
+  `ww1_feel_audio_integration_test.gd` 2/2, `ww1_feel_lab_fixture_test.gd` 4/4,
+  `ww1_feel_manip_runtime_test.gd` 1/1, `ww1_reload_presentation_test.gd` 3/3,
+  `ww1_trench_mission_test.gd` 10/10, `ww1_action_timeline_test.gd` 11/11.
+- Python multiplayer harness: **5/5 PASS**.
+- Headless Feel Lab telemetry: **124 checks/weapon, 0 failed** (`passed=true`,
+  two runs byte-identical hashes); fixtures regenerated for calibrated ADS,
+  hip/sprint pose, soft-mix and thinned foley.
+- `mission_ads_hip_probe.gd` Forward+ at 1920x1080/1600x900/1280x720:
+  **PASS** both British SMLE and German G98 (12 frames per resolution:
+  hip idle/walk/sprint, ADS idle/crouched-moving/fire). All checks pass:
+  ADS live alignment error **0.0 m**, max screen offset **0.0%** viewport across
+  all resolutions (aspect sweep 16:9/16:10/4:3 in Feel Lab 0.0%), eye relief
+  **0.200 m**, hip yaw **-1.50 deg** / pitch **-1.00 deg** / cant **-4.0 deg**,
+  hip walk yaw -1.52 deg, sprint yaw -10.02 deg / pitch -16.0 deg.
+- Feel Lab quick Forward+ matrix (`ads,hip_idle,hip_walk,sprint_lowered`, both
+  weapons) at 3 resolutions: **8 shots/res, errors=[]**, all images inspected
+  for ADS notch/post centering and forward hip/sprint carry.
+- `mission_smoke_probe.gd`: **PASS 4/4** mission/side — 0 active beds, 0
+  detail emitters, 2 periodic distant artillery events + 1 distant battle
+  event in the sample run, soft bus trims/low-pass true, ADS alignment 0.0 m /
+  0.0% / eye 0.200 m, hip yaw -1.5 deg / pitch -1.0 deg per side; snapshot
+  10.4 KB.
+- `mission_gameplay_probe.gd`: **PASS 6/6** (snapshot replay equal 10,430 bytes
+  with atmospheric timer extras restored; ladder/wire/defense/FF cases same).
+- `mission_controls_probe.gd`: **PASS** (ok=true errors=0);
+  `mission_ladder_probe.gd` headless: **PASS** (max_step=0.047,
+  completed_frame=180); `mission_flow_probe.gd`: **PASS 2/2**;
+  `mission_guidance_probe.gd`: **PASS** 18 shots + 2 sheets per resolution
+  (1920x1080/1600x900/1280x720, errors=0); `mission_reload_probe.gd`: **PASS**
+  both weapons at 1920x1080 (ok=true errors=0, return-to-hip bounds pass).
+- **Manual listening QA (headphones/speakers) and manual visual/sign-off QA
+  remain pending**; no audio assets were added/replaced/synthesized (213
+  CC0 assets unchanged, manifest asset hashes/provenance unchanged).
 
 ### Forward+ visual evidence
 

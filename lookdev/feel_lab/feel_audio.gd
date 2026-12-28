@@ -161,45 +161,45 @@ func _mapping_for(ev: Dictionary, weapon_id: String) -> Array:
 	var out: Array = []
 	match name:
 		"shot_fired":
-			out.append({"event_id": "weapon.%s.fire" % prefix, "logical": true, "mechanical": true, "space": "3d", "gain_db": 0.0})
+			out.append({"event_id": "weapon.%s.fire" % prefix, "logical": true, "mechanical": false, "space": "3d", "gain_db": 0.0})
 		"bolt_cycle_start", "bolt_unlock", "bolt_back", "bolt_forward", "bolt_lock", "bolt_open":
 			out.append({"event_id": "weapon.%s.bolt.cycle" % prefix, "logical": false, "mechanical": false, "space": "3d", "gain_db": 0.0})
 		"casing_eject":
-			out.append({"event_id": "impact.metal", "logical": false, "mechanical": false, "space": "2d", "gain_db": -10.0})
+			out.append({"event_id": "impact.metal", "logical": false, "mechanical": false, "space": "2d", "gain_db": -12.0})
 		"dry_click":
-			out.append({"event_id": "weapon.%s.dry_fire" % prefix, "logical": false, "mechanical": false, "space": "3d", "gain_db": 0.0})
+			out.append({"event_id": "weapon.%s.dry_fire" % prefix, "logical": false, "mechanical": false, "space": "3d", "gain_db": -2.0})
 		"mag_release":
-			out.append({"event_id": "gear.rattle.sprint", "logical": false, "mechanical": false, "space": "2d", "gain_db": -3.0})
+			out.append({"event_id": "gear.rattle.sprint", "logical": false, "mechanical": false, "space": "2d", "gain_db": -6.0})
 		"mag_drop":
-			out.append({"event_id": "impact.mud", "logical": false, "mechanical": false, "space": "2d", "gain_db": -8.0})
+			out.append({"event_id": "impact.mud", "logical": false, "mechanical": false, "space": "2d", "gain_db": -10.0})
 		"mag_fetch":
-			out.append({"event_id": "gear.leather.creak", "logical": false, "mechanical": false, "space": "2d", "gain_db": -2.0})
+			out.append({"event_id": "gear.leather.creak", "logical": false, "mechanical": false, "space": "2d", "gain_db": -6.0})
 		"mag_insert":
-			out.append({"event_id": "weapon.smle.clip.insert", "logical": false, "mechanical": false, "space": "3d", "gain_db": 0.0})
+			out.append({"event_id": "weapon.smle.clip.insert", "logical": false, "mechanical": false, "space": "3d", "gain_db": -2.0})
 		"mag_seated":
-			out.append({"event_id": "weapon.smle.clip.insert", "logical": false, "mechanical": false, "space": "3d", "gain_db": 0.0})
+			out.append({"event_id": "weapon.smle.clip.insert", "logical": false, "mechanical": false, "space": "3d", "gain_db": -2.0})
 		"clip_guide":
-			out.append({"event_id": "gear.leather.creak", "logical": false, "mechanical": false, "space": "2d", "gain_db": -2.0})
+			out.append({"event_id": "gear.leather.creak", "logical": false, "mechanical": false, "space": "2d", "gain_db": -6.0})
 		"clip_insert":
-			out.append({"event_id": "weapon.gew98.clip.insert", "logical": false, "mechanical": false, "space": "3d", "gain_db": 0.0})
+			out.append({"event_id": "weapon.gew98.clip.insert", "logical": false, "mechanical": false, "space": "3d", "gain_db": -2.0})
 		"round_push":
-			out.append({"event_id": "weapon.mg.handling.feed", "logical": false, "mechanical": false, "space": "3d", "gain_db": -4.0})
+			out.append({"event_id": "weapon.mg.handling.feed", "logical": false, "mechanical": false, "space": "3d", "gain_db": -6.0})
 		"clip_eject":
-			out.append({"event_id": "gear.rattle.sprint", "logical": false, "mechanical": false, "space": "2d", "gain_db": -4.0})
+			out.append({"event_id": "gear.rattle.sprint", "logical": false, "mechanical": false, "space": "2d", "gain_db": -7.0})
 		"reload_start", "reload_ready", "reload_cancelled", "reload_queued":
-			out.append({"event_id": "gear.leather.creak", "logical": false, "mechanical": false, "space": "2d", "gain_db": -4.0})
+			out.append({"event_id": "gear.leather.creak", "logical": false, "mechanical": false, "space": "2d", "gain_db": -7.0})
 		"ads_raise_start", "ads_lower_start", "sprint_enter_start", "sprint_exit_start", "grenade_start":
-			out.append({"event_id": "gear.leather.creak", "logical": false, "mechanical": false, "space": "2d", "gain_db": -5.0})
+			out.append({"event_id": "gear.leather.creak", "logical": false, "mechanical": false, "space": "2d", "gain_db": -8.0})
 		"sprint_entered":
-			out.append({"event_id": "gear.rattle.sprint", "logical": false, "mechanical": false, "space": "2d", "gain_db": -5.0})
+			out.append({"event_id": "gear.rattle.sprint", "logical": false, "mechanical": false, "space": "2d", "gain_db": -8.0})
 		"bayonet_start":
-			out.append({"event_id": "melee.bayonet.swish", "logical": false, "mechanical": false, "space": "2d", "gain_db": 0.0})
+			out.append({"event_id": "melee.bayonet.swish", "logical": false, "mechanical": false, "space": "2d", "gain_db": -3.0})
 		"bayonet_hit_open":
-			out.append({"event_id": "melee.bayonet.stab", "logical": false, "mechanical": false, "space": "2d", "gain_db": 0.0})
+			out.append({"event_id": "melee.bayonet.stab", "logical": false, "mechanical": false, "space": "2d", "gain_db": -4.0})
 		"grenade_pin_pull":
-			out.append({"event_id": "melee.scabbard.rattle", "logical": false, "mechanical": false, "space": "2d", "gain_db": -3.0})
+			out.append({"event_id": "melee.scabbard.rattle", "logical": false, "mechanical": false, "space": "2d", "gain_db": -5.0})
 		"grenade_release":
-			out.append({"event_id": "gear.rattle.sprint", "logical": false, "mechanical": false, "space": "2d", "gain_db": -4.0})
+			out.append({"event_id": "gear.rattle.sprint", "logical": false, "mechanical": false, "space": "2d", "gain_db": -8.0})
 		"trigger_pull":
 			# Trigger take-up is represented by the fire shot / dry click; no separate clip exists.
 			pass
@@ -323,9 +323,9 @@ func dispatch_landing(impact_speed: float, weapon_id: String, foot_pos: Vector3,
 	var now_ms: int = int(round(timeline_clock * 1000.0))
 	runtime.clock_ms_override = now_ms
 	extra_seq += 1
-	var gain: float = clampf(-8.0 + impact_speed * 0.25, -12.0, 0.0)
+	var gain: float = clampf(-12.0 + impact_speed * 0.2, -16.0, -7.0)
 	var res_mud: Dictionary = _play_one({"event_id": "impact.mud", "space": "2d", "gain_db": gain}, weapon_id, foot_pos, timeline_clock, now_ms)
-	var res_gear: Dictionary = _play_one({"event_id": "gear.rattle.sprint", "space": "2d", "gain_db": -3.0}, weapon_id, foot_pos, timeline_clock + 0.001, now_ms)
+	var res_gear: Dictionary = _play_one({"event_id": "gear.rattle.sprint", "space": "2d", "gain_db": -8.0}, weapon_id, foot_pos, timeline_clock + 0.001, now_ms)
 	record["mappings"] = [res_mud, res_gear]
 	record["played"] = bool(res_mud.get("played", false)) or bool(res_gear.get("played", false))
 	record["reason"] = ""
@@ -357,7 +357,7 @@ func dispatch_footstep(surface: String, foot_pos: Vector3, weapon_id: String, ti
 	var opts: Dictionary = {
 		"seed": _seed_for(weapon_id, timeline_clock, extra_seq, 3),
 		"now_ms": now_ms,
-		"gain_db": clampf(-4.0 + speed * 0.6, -5.0, 0.0),
+		"gain_db": clampf(-7.0 + speed * 0.35, -9.0, -5.0),
 	}
 	var result: Dictionary = runtime.play_footstep(surface, foot_pos, opts)
 	var layers_out: Array = []

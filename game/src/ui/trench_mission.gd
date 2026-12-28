@@ -18,6 +18,7 @@ const FX_SCRIPT = preload("res://game/src/ui/trench_fx.gd")
 const HUD_SCRIPT = preload("res://game/src/ui/trench_mission_hud.gd")
 const AMBIENT_SCRIPT = preload("res://game/src/ui/ambient_battle.gd")
 const Rules = preload("res://game/src/rules/ww1_trench_mission_rules.gd")
+const AudioRules = preload("res://game/src/rules/ww1_audio_rules.gd")
 const Guidance = preload("res://game/src/rules/ww1_guidance_rules.gd")
 const WaypointScript = preload("res://game/src/ui/trench_waypoint_marker.gd")
 
@@ -149,6 +150,12 @@ var _debug_interact_hold: bool = false
 var _interact_hold_consumed: bool = false
 var _barrage_emit_accum: float = 0.0
 var _barrage_audio_accum: float = 0.0
+var _atmos_artillery_next_s: float = 0.0
+var _atmos_battle_next_s: float = 0.0
+var _atmos_seq: int = 0
+var _atmos_artillery_played: int = 0
+var _atmos_battle_played: int = 0
+var _atmos_last_event: String = ""
 var _probe_index: int = 0
 var _probe_spawned: int = 0
 var _wave_meta: Dictionary = {}
@@ -850,38 +857,96 @@ func _setup_ambient() -> void:
 	var rt: Node = _audio_runtime()
 	if rt == null or _ambient_set:
 		return
-	var weather: String = str(mission_raw.get("weather", "overcast"))
-	var profile: Dictionary = {
-		"ambience.wind_open": 0.42 if weather == "mist" else 0.55,
-		"ambience.wind_trench": 0.35,
-		"ambience.distant_battle": 0.40 + (0.12 if player_side == Rules.SIDE_GERMAN else 0.0),
-		"ambience.rain": 0.0,
-		"ambience.distant_rumble": 0.22,
-	}
-	rt.set_ambient_profile(profile, true)
-	_detail_emitters = []
-	var defs: Array = [
-		{"id": "drip_front", "event_id": "detail.drip", "anchor": "british_front_line", "interval_s": 5.2},
-		{"id": "creak_support", "event_id": "detail.wood_creak", "anchor": "british_support_trench", "interval_s": 7.5},
-		{"id": "rat_trench", "event_id": "detail.rat", "anchor": "german_front_traverse", "interval_s": 6.4},
-		{"id": "telephone_aid", "event_id": "detail.field_telephone", "anchor": "aid_post_dugout", "interval_s": 11.0},
-	]
-	for def_v in defs:
-		var def: Dictionary = def_v as Dictionary
-		var a: Dictionary = anchors.get(str(def["anchor"]), {}) as Dictionary
-		if a.is_empty():
-			continue
-		var pos_a: Array = a.get("pos", [0.0, 3.0, 0.0]) as Array
-		var p: Vector3 = Vector3(float(pos_a[0]), float(pos_a[1]) + 0.9, float(pos_a[2]))
-		_detail_emitters.append({
-			"id": str(def["id"]),
-			"event_id": str(def["event_id"]),
-			"position": p,
-			"interval_s": float(def["interval_s"]),
-		})
+	# Playtest-2 audio: no constant wind/battle beds and no detail emitters in
+	# the trench runtime; atmosphere is intermittent soft distant artillery and
+	# distant battle texture (see _update_atmosphere), with the creeping barrage
+	# emitting sparse low-passed distant booms.
+	if rt.has_method("set_ambient_profile"):
+		rt.set_ambient_profile({}, true)
 	if rt.has_method("set_detail_emitters"):
-		rt.set_detail_emitters(_detail_emitters, player.eye_world())
+		rt.set_detail_emitters([], player.eye_world())
+	_detail_emitters = []
+	_atmos_seq = 0
+	_atmos_artillery_played = 0
+	_atmos_battle_played = 0
+	_atmos_last_event = ""
+	_atmos_artillery_next_s = AudioRules.atmospheric_interval(
+		seed_value, 0, 11,
+		AudioRules.DISTANT_ARTILLERY_FIRST_DELAY_S[0], AudioRules.DISTANT_ARTILLERY_FIRST_DELAY_S[1]
+	)
+	_atmos_battle_next_s = AudioRules.atmospheric_interval(
+		seed_value, 0, 23,
+		AudioRules.DISTANT_BATTLE_FIRST_DELAY_S[0], AudioRules.DISTANT_BATTLE_FIRST_DELAY_S[1]
+	)
 	_ambient_set = true
+
+
+func _update_atmosphere(delta: float) -> void:
+	if _audio_runtime() == null or delta <= 0.0:
+		return
+	if mission_elapsed >= _atmos_artillery_next_s:
+		_play_distant_artillery()
+		_atmos_seq += 1
+		_atmos_artillery_next_s = mission_elapsed + AudioRules.atmospheric_interval(
+			seed_value, _atmos_seq, 31,
+			AudioRules.DISTANT_ARTILLERY_INTERVAL_S[0], AudioRules.DISTANT_ARTILLERY_INTERVAL_S[1]
+		)
+	if mission_elapsed >= _atmos_battle_next_s:
+		_play_distant_battle_texture()
+		_atmos_seq += 1
+		_atmos_battle_next_s = mission_elapsed + AudioRules.atmospheric_interval(
+			seed_value, _atmos_seq, 47,
+			AudioRules.DISTANT_BATTLE_INTERVAL_S[0], AudioRules.DISTANT_BATTLE_INTERVAL_S[1]
+		)
+
+
+func _play_distant_artillery() -> void:
+	var rt: Node = _audio_runtime()
+	if rt == null:
+		return
+	_sound_seq += 1
+	var side_flip: bool = (_atmos_artillery_played % 2) == 0
+	var base_world: Vector2 = _world_enemy_front if side_flip else _world_own_front
+	var perp: Vector2 = Vector2(-_world_attack_dir.y, _world_attack_dir.x)
+	var offset: float = AudioRules.atmospheric_interval(seed_value, _atmos_seq, 41, -76.0, 76.0)
+	var depth: float = AudioRules.atmospheric_interval(seed_value, _atmos_seq, 43, 60.0, 190.0)
+	var p2: Vector2 = base_world + perp * offset + _world_attack_dir * (-depth if side_flip else depth * 0.55)
+	p2.x = clampf(p2.x, Rules.ARENA_MIN_X, Rules.ARENA_MAX_X)
+	p2.y = clampf(p2.y, Rules.ARENA_MIN_Z, Rules.ARENA_MAX_Z)
+	var pos: Vector3 = _ground_pos_2(p2)
+	rt.play_at("artillery.distant.boom", pos, {
+		"seed": (seed_value * 41 + _sound_seq * 65537) & 0x7FFFFFFF,
+		"gain_db": -1.0,
+	})
+	_atmos_artillery_played += 1
+	_atmos_last_event = "artillery.distant.boom"
+
+
+func _play_distant_battle_texture() -> void:
+	var rt: Node = _audio_runtime()
+	if rt == null:
+		return
+	_sound_seq += 1
+	var picks: Array[String] = [
+		"weapon.smle.fire.far", "weapon.gew98.fire.far", "weapon.mg.fire.far",
+		"weapon.smle.fire.far", "explosion.grenade.far",
+	]
+	var pick: String = picks[_atmos_battle_played % picks.size()]
+	var base_world: Vector2 = _world_enemy_front if (_atmos_battle_played % 2) == 0 else _world_own_front
+	var perp: Vector2 = Vector2(-_world_attack_dir.y, _world_attack_dir.x)
+	var offset: float = AudioRules.atmospheric_interval(seed_value, _atmos_seq, 61, -95.0, 95.0)
+	var depth: float = AudioRules.atmospheric_interval(seed_value, _atmos_seq, 67, 35.0, 150.0)
+	var p2: Vector2 = base_world + perp * offset + _world_attack_dir * depth
+	p2.x = clampf(p2.x, Rules.ARENA_MIN_X, Rules.ARENA_MAX_X)
+	p2.y = clampf(p2.y, Rules.ARENA_MIN_Z, Rules.ARENA_MAX_Z)
+	var pos: Vector3 = _ground_pos_2(p2)
+	var extra_gain: float = -4.0 if pick == "explosion.grenade.far" else -2.0
+	rt.play_at(pick, pos, {
+		"seed": (seed_value * 59 + _sound_seq * 104729) & 0x7FFFFFFF,
+		"gain_db": extra_gain,
+	})
+	_atmos_battle_played += 1
+	_atmos_last_event = pick
 
 
 func _audio_runtime() -> Node:
@@ -897,7 +962,10 @@ func _play_2d(event_id: String, gain_db: float = 0.0) -> Dictionary:
 	if rt == null:
 		return {"played": false, "reason": "audio_unavailable"}
 	_sound_seq += 1
-	return rt.play_event(event_id, {"seed": (seed_value * 17 + _sound_seq * 7919) & 0x7FFFFFFF, "gain_db": gain_db})
+	return rt.play_event(event_id, {
+		"seed": (seed_value * 17 + _sound_seq * 7919) & 0x7FFFFFFF,
+		"gain_db": gain_db + AudioRules.MISSION_EVENT_TRIM_DB,
+	})
 
 
 func _play_3d(event_id: String, pos: Vector3, gain_db: float = 0.0, mechanical: bool = false) -> Dictionary:
@@ -907,7 +975,7 @@ func _play_3d(event_id: String, pos: Vector3, gain_db: float = 0.0, mechanical: 
 	_sound_seq += 1
 	var opts: Dictionary = {
 		"seed": (seed_value * 23 + _sound_seq * 104729) & 0x7FFFFFFF,
-		"gain_db": gain_db,
+		"gain_db": gain_db + AudioRules.MISSION_EVENT_TRIM_DB,
 	}
 	if mechanical:
 		opts["mechanical"] = true
@@ -1354,6 +1422,7 @@ func advance(dt: float) -> void:
 	_update_melee_window()
 	_update_interaction(delta)
 	_update_barrage(delta)
+	_update_atmosphere(delta)
 	_update_probe_spawns()
 	_update_enemies(delta)
 	_update_grenades(delta)
@@ -1421,11 +1490,11 @@ func _on_phase_entered(phase_name: String, initial: bool) -> void:
 	hud.show_banner(title, sub, 3.6)
 	_play_2d("ui.field_telephone", -6.0)
 	if phase_name == "barrage":
-		_play_3d("artillery.fire", _world_own_front_3d() + Vector3(0.0, 0.0, 0.0), -2.0)
+		_play_3d("artillery.distant.boom", _world_own_front_3d(), -4.0)
 	if phase_name == "assault" and mission_kind == "defense":
 		_probe_index = 0
 		_probe_spawned = 0
-		_play_3d("artillery.fire", _world_enemy_front_3d(), -4.0)
+		_play_3d("artillery.distant.boom", _world_enemy_front_3d(), -5.0)
 	if phase_name == "counterattack":
 		_play_2d("ui.metal.click", -5.0)
 
@@ -1618,7 +1687,7 @@ func _play_red_flare_fx() -> void:
 		var p: Vector3 = _ground_pos_2(base_world + Vector2(-24.0 + 48.0 * float(i), 0.0)) + Vector3(0.0, 4.5, 0.0)
 		fx.spawn_puff(p, Color(0.90, 0.26, 0.20), 0.4, 2.6, 3.2, Vector3(0.0, 1.7, 0.0), 0.55)
 		fx.spawn_muzzle(p, 2.0)
-	_play_3d("artillery.fire", _ground_pos_2(base_world), -4.0)
+	_play_3d("artillery.distant.boom", _ground_pos_2(base_world), -6.0)
 
 
 func _update_barrage(delta: float) -> void:
@@ -1646,16 +1715,16 @@ func _update_barrage(delta: float) -> void:
 
 
 func _play_barrage_audio(pos: Vector3) -> void:
-	if _barrage_audio_accum < 0.34:
+	if _barrage_audio_accum < AudioRules.BARRAGE_AUDIO_INTERVAL_S[0]:
 		return
 	_barrage_audio_accum = 0.0
 	var rt: Node = _audio_runtime()
 	if rt == null:
 		return
 	_sound_seq += 1
-	rt.play_at("artillery.fire", pos, {
+	rt.play_at("artillery.distant.boom", pos, {
 		"seed": (seed_value * 41 + _sound_seq * 65537) & 0x7FFFFFFF,
-		"gain_db": -5.0,
+		"gain_db": -5.0 + AudioRules.MISSION_EVENT_TRIM_DB,
 	})
 
 
@@ -2660,6 +2729,7 @@ func _enemy_fire(rec: Dictionary, p_eye: Vector3, flat_dist: float, crouched: bo
 			_sound_seq += 1
 			rt.play_whiz_crack(muzzle, shot_dir * 420.0, p_eye, {
 				"seed": (seed_value * 53 + _sound_seq * 31337) & 0x7FFFFFFF,
+				"gain_db": AudioRules.MISSION_EVENT_TRIM_DB - 1.0,
 			})
 	if fx != null and not hit:
 		fx.spawn_impact(end_point, "mud")
@@ -3534,6 +3604,12 @@ func get_snapshot() -> Dictionary:
 		"result": result.duplicate(true),
 		"barrage_emit_accum": _barrage_emit_accum,
 		"barrage_audio_accum": _barrage_audio_accum,
+		"atmos_artillery_next_s": _atmos_artillery_next_s,
+		"atmos_battle_next_s": _atmos_battle_next_s,
+		"atmos_seq": _atmos_seq,
+		"atmos_artillery_played": _atmos_artillery_played,
+		"atmos_battle_played": _atmos_battle_played,
+		"atmos_last_event": _atmos_last_event,
 		"was_bayonet_window": _was_bayonet_window,
 		"interact_hold_consumed": _interact_hold_consumed,
 	}
@@ -3576,6 +3652,12 @@ func restore_snapshot(snapshot: Dictionary) -> bool:
 	_wave_meta = (extras.get("wave_meta", {}) as Dictionary).duplicate(true)
 	_barrage_emit_accum = float(extras.get("barrage_emit_accum", 0.0))
 	_barrage_audio_accum = float(extras.get("barrage_audio_accum", 0.0))
+	_atmos_artillery_next_s = float(extras.get("atmos_artillery_next_s", _atmos_artillery_next_s))
+	_atmos_battle_next_s = float(extras.get("atmos_battle_next_s", _atmos_battle_next_s))
+	_atmos_seq = int(extras.get("atmos_seq", _atmos_seq))
+	_atmos_artillery_played = int(extras.get("atmos_artillery_played", _atmos_artillery_played))
+	_atmos_battle_played = int(extras.get("atmos_battle_played", _atmos_battle_played))
+	_atmos_last_event = str(extras.get("atmos_last_event", _atmos_last_event))
 	_was_bayonet_window = bool(extras.get("was_bayonet_window", false))
 	_interact_hold_consumed = bool(extras.get("interact_hold_consumed", false))
 	mission_finished = false

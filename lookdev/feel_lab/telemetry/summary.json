@@ -6,7 +6,7 @@
   "standards_ref": "docs/design/ww1_standards.json",
   "weapons": [
     {
-      "checks": 109,
+      "checks": 124,
       "failed_checks": 0,
       "file": "smle_no1_mk3_sequence.json",
       "passed": true,
@@ -34,7 +34,7 @@
       "weapon": "smle_no1_mk3"
     },
     {
-      "checks": 109,
+      "checks": 124,
       "failed_checks": 0,
       "file": "gewehr_98_sequence.json",
       "passed": true,

@@ -1,6 +1,21 @@
 {
   "checks": [
     {
+      "detail": -1.5,
+      "name": "hip_forward_yaw_tight",
+      "pass": true
+    },
+    {
+      "detail": -1.0,
+      "name": "hip_forward_pitch_bounded",
+      "pass": true
+    },
+    {
+      "detail": -3.9994,
+      "name": "hip_cant_bounded",
+      "pass": true
+    },
+    {
       "detail": 0.36,
       "name": "ads_raise_within_standards",
       "pass": true
@@ -26,8 +41,31 @@
       "pass": true
     },
     {
-      "detail": 0.000108,
+      "detail": 0.0,
       "name": "ads_live_alignment_tight",
+      "pass": true
+    },
+    {
+      "detail": 0.0,
+      "name": "ads_live_angle_tight",
+      "pass": true
+    },
+    {
+      "detail": [
+        "(0.0, 0.0422, -0.337423)",
+        "(0.0, 0.0466, -0.879564)"
+      ],
+      "name": "ads_sight_anchors_calibrated",
+      "pass": true
+    },
+    {
+      "detail": 0.0,
+      "name": "ads_screen_offset_within_1pct",
+      "pass": true
+    },
+    {
+      "detail": 0.0,
+      "name": "ads_aspect_sweep_centered",
       "pass": true
     },
     {
@@ -36,8 +74,18 @@
       "pass": true
     },
     {
-      "detail": 0.545,
+      "detail": 0.5422,
       "name": "ads_front_forward_of_rear",
+      "pass": true
+    },
+    {
+      "detail": 0.0,
+      "name": "ads_crouched_moving_alignment_tight",
+      "pass": true
+    },
+    {
+      "detail": 0.0,
+      "name": "ads_crouched_moving_screen_centered",
       "pass": true
     },
     {
@@ -91,16 +139,9 @@
                 "mode": "2d",
                 "played": true,
                 "reason": ""
-              },
-              {
-                "bus": "SFX.Foley",
-                "event_id": "weapon.smle.bolt.cycle",
-                "mode": "3d",
-                "played": true,
-                "reason": ""
               }
             ],
-            "mechanical": true,
+            "mechanical": false,
             "played": true,
             "reason": "",
             "requested_kind": "logical"
@@ -108,14 +149,51 @@
         ],
         "played": true,
         "reason": "",
-        "t": 0.9067,
+        "t": 1.04,
         "timeline_event": "shot_fired"
       },
-      "name": "audio_fire_logical_near_tail_mechanical",
+      "name": "audio_fire_logical_near_tail",
       "pass": true
     },
     {
-      "detail": 0.9067,
+      "detail": {
+        "cue": "rifle_shot",
+        "kind": "timeline",
+        "mappings": [
+          {
+            "event_id": "weapon.smle.fire",
+            "layers": [
+              {
+                "bus": "SFX.Weapons",
+                "event_id": "weapon.smle.fire.close",
+                "mode": "3d",
+                "played": true,
+                "reason": ""
+              },
+              {
+                "bus": "SFX.Weapons",
+                "event_id": "weapon.smle.fire.tail",
+                "mode": "2d",
+                "played": true,
+                "reason": ""
+              }
+            ],
+            "mechanical": false,
+            "played": true,
+            "reason": "",
+            "requested_kind": "logical"
+          }
+        ],
+        "played": true,
+        "reason": "",
+        "t": 1.04,
+        "timeline_event": "shot_fired"
+      },
+      "name": "audio_fire_soft_gain",
+      "pass": true
+    },
+    {
+      "detail": 1.04,
       "name": "audio_fire_timing_matches_event",
       "pass": true
     },
@@ -174,164 +252,167 @@
       "pass": true
     },
     {
-      "detail": [
-        {
-          "cue": "bolt_handle",
-          "kind": "timeline",
-          "mappings": [
-            {
-              "event_id": "weapon.smle.bolt.cycle",
-              "layers": [
-                {
-                  "bus": "SFX.Foley",
-                  "event_id": "weapon.smle.bolt.cycle",
-                  "mode": "3d",
-                  "played": true,
-                  "reason": ""
-                }
-              ],
-              "mechanical": false,
-              "played": true,
-              "reason": "",
-              "requested_kind": "direct"
-            }
-          ],
-          "played": true,
-          "reason": "",
-          "t": 3.2833,
-          "timeline_event": "bolt_cycle_start"
-        },
-        {
-          "cue": "bolt_unlock",
-          "kind": "timeline",
-          "mappings": [
-            {
-              "event_id": "weapon.smle.bolt.cycle",
-              "layers": [
-                {
-                  "bus": "SFX.Foley",
-                  "event_id": "weapon.smle.bolt.cycle",
-                  "mode": "3d",
-                  "played": true,
-                  "reason": ""
-                }
-              ],
-              "mechanical": false,
-              "played": true,
-              "reason": "",
-              "requested_kind": "direct"
-            }
-          ],
-          "played": true,
-          "reason": "",
-          "t": 3.4333,
-          "timeline_event": "bolt_unlock"
-        },
-        {
-          "cue": "bolt_back",
-          "kind": "timeline",
-          "mappings": [
-            {
-              "event_id": "weapon.smle.bolt.cycle",
-              "layers": [
-                {
-                  "bus": "SFX.Foley",
-                  "event_id": "weapon.smle.bolt.cycle",
-                  "mode": "3d",
-                  "played": true,
-                  "reason": ""
-                }
-              ],
-              "mechanical": false,
-              "played": true,
-              "reason": "",
-              "requested_kind": "direct"
-            }
-          ],
-          "played": true,
-          "reason": "",
-          "t": 3.6433,
-          "timeline_event": "bolt_back"
-        },
-        {
-          "cue": "casing_tinkle",
-          "kind": "timeline",
-          "mappings": [
-            {
-              "event_id": "impact.metal",
-              "layers": [
-                {
-                  "bus": "SFX.Impacts",
-                  "event_id": "impact.metal",
-                  "mode": "2d",
-                  "played": true,
-                  "reason": ""
-                }
-              ],
-              "mechanical": false,
-              "played": true,
-              "reason": "",
-              "requested_kind": "direct"
-            }
-          ],
-          "played": true,
-          "reason": "",
-          "t": 3.6433,
-          "timeline_event": "casing_eject"
-        },
-        {
-          "cue": "bolt_forward",
-          "kind": "timeline",
-          "mappings": [
-            {
-              "event_id": "weapon.smle.bolt.cycle",
-              "layers": [
-                {
-                  "bus": "SFX.Foley",
-                  "event_id": "weapon.smle.bolt.cycle",
-                  "mode": "3d",
-                  "played": true,
-                  "reason": ""
-                }
-              ],
-              "mechanical": false,
-              "played": true,
-              "reason": "",
-              "requested_kind": "direct"
-            }
-          ],
-          "played": true,
-          "reason": "",
-          "t": 3.8333,
-          "timeline_event": "bolt_forward"
-        },
-        {
-          "cue": "bolt_lock",
-          "kind": "timeline",
-          "mappings": [
-            {
-              "event_id": "weapon.smle.bolt.cycle",
-              "layers": [
-                {
-                  "bus": "SFX.Foley",
-                  "event_id": "weapon.smle.bolt.cycle",
-                  "mode": "3d",
-                  "played": true,
-                  "reason": ""
-                }
-              ],
-              "mechanical": false,
-              "played": true,
-              "reason": "",
-              "requested_kind": "direct"
-            }
-          ],
-          "played": true,
-          "reason": "",
-          "t": 4.0033,
-          "timeline_event": "bolt_lock"
-        }
-      ],
+      "detail": {
+        "played_foley": 3,
+        "records": [
+          {
+            "cue": "bolt_handle",
+            "kind": "timeline",
+            "mappings": [
+              {
+                "event_id": "weapon.smle.bolt.cycle",
+                "layers": [
+                  {
+                    "bus": "SFX.Foley",
+                    "event_id": "weapon.smle.bolt.cycle",
+                    "mode": "3d",
+                    "played": true,
+                    "reason": ""
+                  }
+                ],
+                "mechanical": false,
+                "played": true,
+                "reason": "",
+                "requested_kind": "direct"
+              }
+            ],
+            "played": true,
+            "reason": "",
+            "t": 3.4167,
+            "timeline_event": "bolt_cycle_start"
+          },
+          {
+            "cue": "bolt_unlock",
+            "kind": "timeline",
+            "mappings": [
+              {
+                "event_id": "weapon.smle.bolt.cycle",
+                "layers": [
+                  {
+                    "bus": "",
+                    "event_id": "weapon.smle.bolt.cycle",
+                    "mode": "",
+                    "played": false,
+                    "reason": "cooldown"
+                  }
+                ],
+                "mechanical": false,
+                "played": false,
+                "reason": "cooldown",
+                "requested_kind": "direct"
+              }
+            ],
+            "played": false,
+            "reason": "not_played",
+            "t": 3.5667,
+            "timeline_event": "bolt_unlock"
+          },
+          {
+            "cue": "bolt_back",
+            "kind": "timeline",
+            "mappings": [
+              {
+                "event_id": "weapon.smle.bolt.cycle",
+                "layers": [
+                  {
+                    "bus": "SFX.Foley",
+                    "event_id": "weapon.smle.bolt.cycle",
+                    "mode": "3d",
+                    "played": true,
+                    "reason": ""
+                  }
+                ],
+                "mechanical": false,
+                "played": true,
+                "reason": "",
+                "requested_kind": "direct"
+              }
+            ],
+            "played": true,
+            "reason": "",
+            "t": 3.7767,
+            "timeline_event": "bolt_back"
+          },
+          {
+            "cue": "casing_tinkle",
+            "kind": "timeline",
+            "mappings": [
+              {
+                "event_id": "impact.metal",
+                "layers": [
+                  {
+                    "bus": "SFX.Impacts",
+                    "event_id": "impact.metal",
+                    "mode": "2d",
+                    "played": true,
+                    "reason": ""
+                  }
+                ],
+                "mechanical": false,
+                "played": true,
+                "reason": "",
+                "requested_kind": "direct"
+              }
+            ],
+            "played": true,
+            "reason": "",
+            "t": 3.7767,
+            "timeline_event": "casing_eject"
+          },
+          {
+            "cue": "bolt_forward",
+            "kind": "timeline",
+            "mappings": [
+              {
+                "event_id": "weapon.smle.bolt.cycle",
+                "layers": [
+                  {
+                    "bus": "SFX.Foley",
+                    "event_id": "weapon.smle.bolt.cycle",
+                    "mode": "3d",
+                    "played": true,
+                    "reason": ""
+                  }
+                ],
+                "mechanical": false,
+                "played": true,
+                "reason": "",
+                "requested_kind": "direct"
+              }
+            ],
+            "played": true,
+            "reason": "",
+            "t": 3.9667,
+            "timeline_event": "bolt_forward"
+          },
+          {
+            "cue": "bolt_lock",
+            "kind": "timeline",
+            "mappings": [
+              {
+                "event_id": "weapon.smle.bolt.cycle",
+                "layers": [
+                  {
+                    "bus": "",
+                    "event_id": "weapon.smle.bolt.cycle",
+                    "mode": "",
+                    "played": false,
+                    "reason": "cooldown"
+                  }
+                ],
+                "mechanical": false,
+                "played": false,
+                "reason": "cooldown",
+                "requested_kind": "direct"
+              }
+            ],
+            "played": false,
+            "reason": "not_played",
+            "t": 4.1367,
+            "timeline_event": "bolt_lock"
+          }
+        ]
+      },
       "name": "audio_bolt_phase_event_order",
       "pass": true
     },
@@ -403,7 +484,7 @@
           -0.038,
           0.0046
         ],
-        "right_wrist_to_handle_m": 0.16809,
+        "right_wrist_to_handle_m": 0.1681,
         "sample": "unlock_early",
         "target_wrist_local": [
           0.0555,
@@ -469,7 +550,7 @@
           -0.1682
         ],
         "right_palm_to_handle_m": 0.01265,
-        "right_wrist_grip_error_m": 0.254462,
+        "right_wrist_grip_error_m": 0.254461,
         "right_wrist_local": [
           0.0739,
           0.0258,
@@ -1044,7 +1125,8 @@
           "bolt_forward",
           "bolt_lock",
           "reload_ready"
-        ]
+        ],
+        "played": 8
       },
       "name": "audio_reload_all_events_dispatched",
       "pass": true
@@ -1715,6 +1797,16 @@
       "pass": true
     },
     {
+      "detail": -10.0118,
+      "name": "sprint_forward_yaw_bounded",
+      "pass": true
+    },
+    {
+      "detail": -16.0,
+      "name": "sprint_weapon_lowered_pitch",
+      "pass": true
+    },
+    {
       "detail": 0.22,
       "name": "sprint_enter_within_0_25",
       "pass": true
@@ -1726,9 +1818,9 @@
     },
     {
       "detail": [
-        0.1006,
-        -0.1523,
-        -0.2971
+        0.1298,
+        -0.1419,
+        -0.3131
       ],
       "name": "sprint_weapon_lowered",
       "pass": true
@@ -1915,9 +2007,9 @@
     },
     {
       "detail": [
-        0.1471,
-        -0.1042,
-        -0.301
+        0.1462,
+        -0.1031,
+        -0.3005
       ],
       "name": "hip_pose_exact_after_settle",
       "pass": true
@@ -2034,8 +2126,8 @@
       "detail": {
         "dropped_missing": 0,
         "dropped_unknown": 0,
-        "played_2d": 21,
-        "played_3d": 27
+        "played_2d": 18,
+        "played_3d": 17
       },
       "name": "audio_real_streams_played",
       "pass": true
@@ -2057,8 +2149,8 @@
         "footstep_records": 7,
         "landing_records": 1,
         "mapped_events": 44,
-        "played_layers": 48,
-        "played_records": 43,
+        "played_layers": 35,
+        "played_records": 32,
         "records": 51,
         "timeline_records": 43
       },
@@ -2067,9 +2159,192 @@
     },
     {
       "detail": {
-        "updates": 1058
+        "updates": 1066
       },
       "name": "audio_listener_attached",
+      "pass": true
+    },
+    {
+      "detail": {
+        "Ambient": {
+          "effects": [
+            "AudioEffectLowPassFilter",
+            "AudioEffectCompressor"
+          ],
+          "index": 3,
+          "name": "Ambient",
+          "send": "Master",
+          "volume_db": -19.3500003814697
+        },
+        "Ambient.Beds": {
+          "effects": [],
+          "index": 5,
+          "name": "Ambient.Beds",
+          "send": "Ambient",
+          "volume_db": 0.0
+        },
+        "Ambient.Emitters": {
+          "effects": [],
+          "index": 6,
+          "name": "Ambient.Emitters",
+          "send": "Ambient",
+          "volume_db": 0.0
+        },
+        "Master": {
+          "effects": [
+            "AudioEffectHardLimiter"
+          ],
+          "index": 0,
+          "name": "Master",
+          "send": "",
+          "volume_db": -4.40000009536743
+        },
+        "Music": {
+          "effects": [
+            "AudioEffectLowPassFilter",
+            "AudioEffectCompressor"
+          ],
+          "index": 1,
+          "name": "Music",
+          "send": "Master",
+          "volume_db": -20.1499996185303
+        },
+        "Occluded": {
+          "effects": [
+            "AudioEffectLowPassFilter"
+          ],
+          "index": 12,
+          "name": "Occluded",
+          "send": "SFX",
+          "volume_db": -12.0
+        },
+        "Reverb_Dugout": {
+          "effects": [
+            "AudioEffectHighPassFilter",
+            "AudioEffectLowPassFilter",
+            "AudioEffectReverb"
+          ],
+          "index": 15,
+          "name": "Reverb_Dugout",
+          "send": "Master",
+          "volume_db": -6.0
+        },
+        "Reverb_Ruins": {
+          "effects": [
+            "AudioEffectHighPassFilter",
+            "AudioEffectLowPassFilter",
+            "AudioEffectReverb"
+          ],
+          "index": 16,
+          "name": "Reverb_Ruins",
+          "send": "Master",
+          "volume_db": -6.0
+        },
+        "Reverb_Trench": {
+          "effects": [
+            "AudioEffectHighPassFilter",
+            "AudioEffectLowPassFilter",
+            "AudioEffectReverb"
+          ],
+          "index": 14,
+          "name": "Reverb_Trench",
+          "send": "Master",
+          "volume_db": -6.0
+        },
+        "SFX": {
+          "effects": [
+            "AudioEffectLowPassFilter",
+            "AudioEffectCompressor"
+          ],
+          "index": 2,
+          "name": "SFX",
+          "send": "Master",
+          "volume_db": -5.34999990463257
+        },
+        "SFX.DistantBattle": {
+          "effects": [
+            "AudioEffectLowPassFilter",
+            "AudioEffectHighPassFilter",
+            "AudioEffectCompressor"
+          ],
+          "index": 11,
+          "name": "SFX.DistantBattle",
+          "send": "SFX",
+          "volume_db": -3.0
+        },
+        "SFX.Explosions": {
+          "effects": [
+            "AudioEffectLowPassFilter",
+            "AudioEffectCompressor"
+          ],
+          "index": 8,
+          "name": "SFX.Explosions",
+          "send": "SFX",
+          "volume_db": -3.5
+        },
+        "SFX.Foley": {
+          "effects": [
+            "AudioEffectLowPassFilter",
+            "AudioEffectCompressor"
+          ],
+          "index": 9,
+          "name": "SFX.Foley",
+          "send": "SFX",
+          "volume_db": -4.0
+        },
+        "SFX.Impacts": {
+          "effects": [
+            "AudioEffectLowPassFilter",
+            "AudioEffectCompressor"
+          ],
+          "index": 10,
+          "name": "SFX.Impacts",
+          "send": "SFX",
+          "volume_db": -4.5
+        },
+        "SFX.Weapons": {
+          "effects": [
+            "AudioEffectLowPassFilter",
+            "AudioEffectCompressor"
+          ],
+          "index": 7,
+          "name": "SFX.Weapons",
+          "send": "SFX",
+          "volume_db": -2.5
+        },
+        "UI": {
+          "effects": [
+            "AudioEffectLowPassFilter",
+            "AudioEffectCompressor"
+          ],
+          "index": 4,
+          "name": "UI",
+          "send": "Master",
+          "volume_db": -13.3999996185303
+        },
+        "World": {
+          "effects": [],
+          "index": 13,
+          "name": "World",
+          "send": "Master",
+          "volume_db": 0.0
+        }
+      },
+      "name": "audio_mix_bus_trims_soft",
+      "pass": true
+    },
+    {
+      "detail": [
+        "AudioEffectLowPassFilter",
+        "AudioEffectHighPassFilter",
+        "AudioEffectCompressor"
+      ],
+      "name": "audio_mix_distant_battle_lowpassed",
+      "pass": true
+    },
+    {
+      "detail": [],
+      "name": "audio_mix_no_constant_beds",
       "pass": true
     },
     {
@@ -2093,20 +2368,40 @@
     }
   ],
   "checks_failed": 0,
-  "checks_total": 109,
+  "checks_total": 124,
   "frame_dt_s": 0.0167,
   "passed": true,
   "schema": "janus-ww1-rifle-feel-lab-telemetry-v1",
   "sections": {
     "ads_alignment": {
+      "aspect": 1.0,
+      "aspect_sweep_max_offset_pct": 0.0,
       "base_align_error_m": 0.0,
       "base_eye_relief_m": 0.2,
       "eye_relief_m": 0.2,
-      "front_camera_local": "(-0.000015, 0.000108, -0.745)",
+      "fov_deg": 48.0,
+      "front_anchor_local": "(0.0, 0.0466, -0.879564)",
+      "front_camera_local": "(0.0, -0.0, -0.742159)",
       "front_forward_of_rear": true,
-      "live_align_error_m": 0.000108,
-      "rear_camera_local": "(-0.000004, 0.000108, -0.2)",
-      "sight_separation_m": 0.545
+      "front_offset_pct": "(0.0, 0.000001)",
+      "front_socket_local": "(0.0, 0.0466, -0.881)",
+      "live_align_angle_deg": 0.0,
+      "live_align_error_m": 0.0,
+      "max_offset_pct_viewport": 0.0,
+      "ndc_front": "(0.0, -0.0)",
+      "ndc_rear": "(0.0, -0.0)",
+      "rear_anchor_local": "(0.0, 0.0422, -0.337423)",
+      "rear_camera_local": "(0.0, -0.0, -0.2)",
+      "rear_offset_pct": "(0.0, 0.000002)",
+      "rear_socket_local": "(0.0, 0.0466, -0.336)",
+      "sight_calibrated": true,
+      "sight_line_local": "(0.0, 0.008115, -0.999967)",
+      "sight_separation_m": 0.5422
+    },
+    "ads_alignment_crouched_moving": {
+      "crouch_blend": 1.0,
+      "live_align_error_m": 0.0,
+      "max_offset_pct_viewport": 0.0
     },
     "audio": {
       "bus_errors": [],
@@ -2125,11 +2420,11 @@
                   "bus": "SFX.Foley",
                   "event_id": "gear.leather.creak",
                   "mode": "2d",
-                  "pitch_scale": 1.0198,
+                  "pitch_scale": 1.0099,
                   "played": true,
                   "reason": "",
                   "variant": "game/assets/ww1/audio/gear/leather_creak_03.wav",
-                  "volume_db": -3.7615
+                  "volume_db": -11.5872
                 }
               ],
               "mechanical": false,
@@ -2158,7 +2453,7 @@
           "mappings": [],
           "played": false,
           "reason": "",
-          "t": 0.8667,
+          "t": 1.0,
           "timeline_event": "trigger_pull"
         },
         {
@@ -2172,34 +2467,24 @@
                   "bus": "SFX.Weapons",
                   "event_id": "weapon.smle.fire.close",
                   "mode": "3d",
-                  "pitch_scale": 1.0011,
+                  "pitch_scale": 0.9989,
                   "played": true,
                   "reason": "",
-                  "variant": "game/assets/ww1/audio/weapons/smle/smle_fire_close_03.wav",
-                  "volume_db": 0.0998
+                  "variant": "game/assets/ww1/audio/weapons/smle/smle_fire_close_04.wav",
+                  "volume_db": -1.1182
                 },
                 {
                   "bus": "SFX.Weapons",
                   "event_id": "weapon.smle.fire.tail",
                   "mode": "2d",
-                  "pitch_scale": 1.0,
+                  "pitch_scale": 1.0068,
                   "played": true,
                   "reason": "",
-                  "variant": "game/assets/ww1/audio/weapons/smle/smle_fire_tail_02.wav",
-                  "volume_db": 0.8547
-                },
-                {
-                  "bus": "SFX.Foley",
-                  "event_id": "weapon.smle.bolt.cycle",
-                  "mode": "3d",
-                  "pitch_scale": 1.0069,
-                  "played": true,
-                  "reason": "",
-                  "variant": "game/assets/ww1/audio/weapons/smle/smle_bolt_cycle_00.wav",
-                  "volume_db": 0.9818
+                  "variant": "game/assets/ww1/audio/weapons/smle/smle_fire_tail_01.wav",
+                  "volume_db": -3.4781
                 }
               ],
-              "mechanical": true,
+              "mechanical": false,
               "played": true,
               "reason": "",
               "requested_kind": "logical"
@@ -2207,7 +2492,7 @@
           ],
           "played": true,
           "reason": "",
-          "t": 0.9067,
+          "t": 1.04,
           "timeline_event": "shot_fired"
         },
         {
@@ -2216,7 +2501,7 @@
           "mappings": [],
           "played": false,
           "reason": "",
-          "t": 0.9667,
+          "t": 1.1,
           "timeline_event": "ads_ready"
         },
         {
@@ -2225,7 +2510,7 @@
           "mappings": [],
           "played": false,
           "reason": "",
-          "t": 0.9833,
+          "t": 1.1167,
           "timeline_event": "fire_denied"
         },
         {
@@ -2239,11 +2524,11 @@
                   "bus": "SFX.Foley",
                   "event_id": "gear.leather.creak",
                   "mode": "2d",
-                  "pitch_scale": 0.9833,
+                  "pitch_scale": 1.0047,
                   "played": true,
                   "reason": "",
-                  "variant": "game/assets/ww1/audio/gear/leather_creak_01.wav",
-                  "volume_db": -4.7966
+                  "variant": "game/assets/ww1/audio/gear/leather_creak_03.wav",
+                  "volume_db": -12.2483
                 }
               ],
               "mechanical": false,
@@ -2254,7 +2539,7 @@
           ],
           "played": true,
           "reason": "",
-          "t": 2.9833,
+          "t": 3.1167,
           "timeline_event": "ads_lower_start"
         },
         {
@@ -2268,11 +2553,11 @@
                   "bus": "SFX.Foley",
                   "event_id": "weapon.smle.bolt.cycle",
                   "mode": "3d",
-                  "pitch_scale": 1.001,
+                  "pitch_scale": 1.0045,
                   "played": true,
                   "reason": "",
-                  "variant": "game/assets/ww1/audio/weapons/smle/smle_bolt_cycle_03.wav",
-                  "volume_db": 0.5072
+                  "variant": "game/assets/ww1/audio/weapons/smle/smle_bolt_cycle_00.wav",
+                  "volume_db": -3.0003
                 }
               ],
               "mechanical": false,
@@ -2283,7 +2568,7 @@
           ],
           "played": true,
           "reason": "",
-          "t": 3.2833,
+          "t": 3.4167,
           "timeline_event": "bolt_cycle_start"
         },
         {
@@ -2294,25 +2579,25 @@
               "event_id": "weapon.smle.bolt.cycle",
               "layers": [
                 {
-                  "bus": "SFX.Foley",
+                  "bus": "",
                   "event_id": "weapon.smle.bolt.cycle",
-                  "mode": "3d",
-                  "pitch_scale": 1.0002,
-                  "played": true,
-                  "reason": "",
-                  "variant": "game/assets/ww1/audio/weapons/smle/smle_bolt_cycle_03.wav",
-                  "volume_db": 0.2749
+                  "mode": "",
+                  "pitch_scale": 1.0,
+                  "played": false,
+                  "reason": "cooldown",
+                  "variant": "",
+                  "volume_db": 0.0
                 }
               ],
               "mechanical": false,
-              "played": true,
-              "reason": "",
+              "played": false,
+              "reason": "cooldown",
               "requested_kind": "direct"
             }
           ],
-          "played": true,
-          "reason": "",
-          "t": 3.4333,
+          "played": false,
+          "reason": "not_played",
+          "t": 3.5667,
           "timeline_event": "bolt_unlock"
         },
         {
@@ -2326,11 +2611,11 @@
                   "bus": "SFX.Foley",
                   "event_id": "weapon.smle.bolt.cycle",
                   "mode": "3d",
-                  "pitch_scale": 1.0073,
+                  "pitch_scale": 1.0024,
                   "played": true,
                   "reason": "",
-                  "variant": "game/assets/ww1/audio/weapons/smle/smle_bolt_cycle_03.wav",
-                  "volume_db": -0.0556
+                  "variant": "game/assets/ww1/audio/weapons/smle/smle_bolt_cycle_01.wav",
+                  "volume_db": -2.7517
                 }
               ],
               "mechanical": false,
@@ -2341,7 +2626,7 @@
           ],
           "played": true,
           "reason": "",
-          "t": 3.6433,
+          "t": 3.7767,
           "timeline_event": "bolt_back"
         },
         {
@@ -2355,11 +2640,11 @@
                   "bus": "SFX.Impacts",
                   "event_id": "impact.metal",
                   "mode": "2d",
-                  "pitch_scale": 1.0105,
+                  "pitch_scale": 1.0008,
                   "played": true,
                   "reason": "",
                   "variant": "game/assets/ww1/audio/impacts/impact_metal_02.wav",
-                  "volume_db": -10.7251
+                  "volume_db": -16.1133
                 }
               ],
               "mechanical": false,
@@ -2370,7 +2655,7 @@
           ],
           "played": true,
           "reason": "",
-          "t": 3.6433,
+          "t": 3.7767,
           "timeline_event": "casing_eject"
         },
         {
@@ -2384,11 +2669,11 @@
                   "bus": "SFX.Foley",
                   "event_id": "weapon.smle.bolt.cycle",
                   "mode": "3d",
-                  "pitch_scale": 1.0107,
+                  "pitch_scale": 0.9966,
                   "played": true,
                   "reason": "",
-                  "variant": "game/assets/ww1/audio/weapons/smle/smle_bolt_cycle_00.wav",
-                  "volume_db": 0.8876
+                  "variant": "game/assets/ww1/audio/weapons/smle/smle_bolt_cycle_01.wav",
+                  "volume_db": -2.5134
                 }
               ],
               "mechanical": false,
@@ -2399,7 +2684,7 @@
           ],
           "played": true,
           "reason": "",
-          "t": 3.8333,
+          "t": 3.9667,
           "timeline_event": "bolt_forward"
         },
         {
@@ -2410,25 +2695,25 @@
               "event_id": "weapon.smle.bolt.cycle",
               "layers": [
                 {
-                  "bus": "SFX.Foley",
+                  "bus": "",
                   "event_id": "weapon.smle.bolt.cycle",
-                  "mode": "3d",
-                  "pitch_scale": 1.0092,
-                  "played": true,
-                  "reason": "",
-                  "variant": "game/assets/ww1/audio/weapons/smle/smle_bolt_cycle_00.wav",
-                  "volume_db": -0.3945
+                  "mode": "",
+                  "pitch_scale": 1.0,
+                  "played": false,
+                  "reason": "cooldown",
+                  "variant": "",
+                  "volume_db": 0.0
                 }
               ],
               "mechanical": false,
-              "played": true,
-              "reason": "",
+              "played": false,
+              "reason": "cooldown",
               "requested_kind": "direct"
             }
           ],
-          "played": true,
-          "reason": "",
-          "t": 4.0033,
+          "played": false,
+          "reason": "not_played",
+          "t": 4.1367,
           "timeline_event": "bolt_lock"
         },
         {
@@ -2442,11 +2727,11 @@
                   "bus": "SFX.Foley",
                   "event_id": "gear.leather.creak",
                   "mode": "2d",
-                  "pitch_scale": 0.9916,
+                  "pitch_scale": 1.0087,
                   "played": true,
                   "reason": "",
                   "variant": "game/assets/ww1/audio/gear/leather_creak_03.wav",
-                  "volume_db": -4.0355
+                  "volume_db": -11.2103
                 }
               ],
               "mechanical": false,
@@ -2457,7 +2742,7 @@
           ],
           "played": true,
           "reason": "",
-          "t": 5.5167,
+          "t": 5.65,
           "timeline_event": "reload_start"
         },
         {
@@ -2471,11 +2756,11 @@
                   "bus": "SFX.Foley",
                   "event_id": "weapon.smle.bolt.cycle",
                   "mode": "3d",
-                  "pitch_scale": 1.0125,
+                  "pitch_scale": 1.0099,
                   "played": true,
                   "reason": "",
                   "variant": "game/assets/ww1/audio/weapons/smle/smle_bolt_cycle_01.wav",
-                  "volume_db": 0.1982
+                  "volume_db": -2.5323
                 }
               ],
               "mechanical": false,
@@ -2486,7 +2771,7 @@
           ],
           "played": true,
           "reason": "",
-          "t": 5.6567,
+          "t": 5.79,
           "timeline_event": "bolt_unlock"
         },
         {
@@ -2497,25 +2782,25 @@
               "event_id": "weapon.smle.bolt.cycle",
               "layers": [
                 {
-                  "bus": "SFX.Foley",
+                  "bus": "",
                   "event_id": "weapon.smle.bolt.cycle",
-                  "mode": "3d",
-                  "pitch_scale": 0.9866,
-                  "played": true,
-                  "reason": "",
-                  "variant": "game/assets/ww1/audio/weapons/smle/smle_bolt_cycle_02.wav",
-                  "volume_db": 0.5499
+                  "mode": "",
+                  "pitch_scale": 1.0,
+                  "played": false,
+                  "reason": "cooldown",
+                  "variant": "",
+                  "volume_db": 0.0
                 }
               ],
               "mechanical": false,
-              "played": true,
-              "reason": "",
+              "played": false,
+              "reason": "cooldown",
               "requested_kind": "direct"
             }
           ],
-          "played": true,
-          "reason": "",
-          "t": 5.7967,
+          "played": false,
+          "reason": "not_played",
+          "t": 5.93,
           "timeline_event": "bolt_back"
         },
         {
@@ -2526,25 +2811,25 @@
               "event_id": "weapon.smle.bolt.cycle",
               "layers": [
                 {
-                  "bus": "SFX.Foley",
+                  "bus": "",
                   "event_id": "weapon.smle.bolt.cycle",
-                  "mode": "3d",
-                  "pitch_scale": 1.0035,
-                  "played": true,
-                  "reason": "",
-                  "variant": "game/assets/ww1/audio/weapons/smle/smle_bolt_cycle_01.wav",
-                  "volume_db": -0.4827
+                  "mode": "",
+                  "pitch_scale": 1.0,
+                  "played": false,
+                  "reason": "cooldown",
+                  "variant": "",
+                  "volume_db": 0.0
                 }
               ],
               "mechanical": false,
-              "played": true,
-              "reason": "",
+              "played": false,
+              "reason": "cooldown",
               "requested_kind": "direct"
             }
           ],
-          "played": true,
-          "reason": "",
-          "t": 5.7967,
+          "played": false,
+          "reason": "not_played",
+          "t": 5.93,
           "timeline_event": "bolt_open"
         },
         {
@@ -2558,11 +2843,11 @@
                   "bus": "SFX.Foley",
                   "event_id": "gear.rattle.sprint",
                   "mode": "2d",
-                  "pitch_scale": 1.011,
+                  "pitch_scale": 0.9942,
                   "played": true,
                   "reason": "",
                   "variant": "game/assets/ww1/audio/gear/gear_rattle_sprint_03.wav",
-                  "volume_db": -3.2472
+                  "volume_db": -10.3554
                 }
               ],
               "mechanical": false,
@@ -2573,7 +2858,7 @@
           ],
           "played": true,
           "reason": "",
-          "t": 5.9567,
+          "t": 6.09,
           "timeline_event": "mag_release"
         },
         {
@@ -2587,11 +2872,11 @@
                   "bus": "SFX.Impacts",
                   "event_id": "impact.mud",
                   "mode": "2d",
-                  "pitch_scale": 1.0103,
+                  "pitch_scale": 0.998,
                   "played": true,
                   "reason": "",
-                  "variant": "game/assets/ww1/audio/impacts/impact_mud_03.wav",
-                  "volume_db": -8.9778
+                  "variant": "game/assets/ww1/audio/impacts/impact_mud_04.wav",
+                  "volume_db": -13.4906
                 }
               ],
               "mechanical": false,
@@ -2602,7 +2887,7 @@
           ],
           "played": true,
           "reason": "",
-          "t": 6.2567,
+          "t": 6.39,
           "timeline_event": "mag_drop"
         },
         {
@@ -2616,11 +2901,11 @@
                   "bus": "SFX.Foley",
                   "event_id": "gear.leather.creak",
                   "mode": "2d",
-                  "pitch_scale": 0.9885,
+                  "pitch_scale": 0.9948,
                   "played": true,
                   "reason": "",
-                  "variant": "game/assets/ww1/audio/gear/leather_creak_01.wav",
-                  "volume_db": -0.8887
+                  "variant": "game/assets/ww1/audio/gear/leather_creak_03.wav",
+                  "volume_db": -9.6623
                 }
               ],
               "mechanical": false,
@@ -2631,7 +2916,7 @@
           ],
           "played": true,
           "reason": "",
-          "t": 6.6367,
+          "t": 6.77,
           "timeline_event": "mag_fetch"
         },
         {
@@ -2645,11 +2930,11 @@
                   "bus": "SFX.Foley",
                   "event_id": "weapon.smle.clip.insert",
                   "mode": "3d",
-                  "pitch_scale": 0.9807,
+                  "pitch_scale": 1.0012,
                   "played": true,
                   "reason": "",
                   "variant": "game/assets/ww1/audio/weapons/smle/smle_clip_insert_00.wav",
-                  "volume_db": 0.963
+                  "volume_db": -5.5036
                 }
               ],
               "mechanical": false,
@@ -2660,7 +2945,7 @@
           ],
           "played": true,
           "reason": "",
-          "t": 7.0967,
+          "t": 7.23,
           "timeline_event": "mag_insert"
         },
         {
@@ -2671,25 +2956,25 @@
               "event_id": "weapon.smle.clip.insert",
               "layers": [
                 {
-                  "bus": "SFX.Foley",
+                  "bus": "",
                   "event_id": "weapon.smle.clip.insert",
-                  "mode": "3d",
-                  "pitch_scale": 0.9822,
-                  "played": true,
-                  "reason": "",
-                  "variant": "game/assets/ww1/audio/weapons/smle/smle_clip_insert_00.wav",
-                  "volume_db": -0.8754
+                  "mode": "",
+                  "pitch_scale": 1.0,
+                  "played": false,
+                  "reason": "cooldown",
+                  "variant": "",
+                  "volume_db": 0.0
                 }
               ],
               "mechanical": false,
-              "played": true,
-              "reason": "",
+              "played": false,
+              "reason": "cooldown",
               "requested_kind": "direct"
             }
           ],
-          "played": true,
-          "reason": "",
-          "t": 7.2567,
+          "played": false,
+          "reason": "not_played",
+          "t": 7.39,
           "timeline_event": "mag_seated"
         },
         {
@@ -2703,11 +2988,11 @@
                   "bus": "SFX.Foley",
                   "event_id": "weapon.smle.bolt.cycle",
                   "mode": "3d",
-                  "pitch_scale": 1.0189,
+                  "pitch_scale": 0.9947,
                   "played": true,
                   "reason": "",
-                  "variant": "game/assets/ww1/audio/weapons/smle/smle_bolt_cycle_01.wav",
-                  "volume_db": 0.3742
+                  "variant": "game/assets/ww1/audio/weapons/smle/smle_bolt_cycle_02.wav",
+                  "volume_db": -2.9372
                 }
               ],
               "mechanical": false,
@@ -2718,7 +3003,7 @@
           ],
           "played": true,
           "reason": "",
-          "t": 7.4367,
+          "t": 7.57,
           "timeline_event": "bolt_forward"
         },
         {
@@ -2729,25 +3014,25 @@
               "event_id": "weapon.smle.bolt.cycle",
               "layers": [
                 {
-                  "bus": "SFX.Foley",
+                  "bus": "",
                   "event_id": "weapon.smle.bolt.cycle",
-                  "mode": "3d",
-                  "pitch_scale": 0.9838,
-                  "played": true,
-                  "reason": "",
-                  "variant": "game/assets/ww1/audio/weapons/smle/smle_bolt_cycle_00.wav",
-                  "volume_db": -0.6431
+                  "mode": "",
+                  "pitch_scale": 1.0,
+                  "played": false,
+                  "reason": "cooldown",
+                  "variant": "",
+                  "volume_db": 0.0
                 }
               ],
               "mechanical": false,
-              "played": true,
-              "reason": "",
+              "played": false,
+              "reason": "cooldown",
               "requested_kind": "direct"
             }
           ],
-          "played": true,
-          "reason": "",
-          "t": 7.6167,
+          "played": false,
+          "reason": "not_played",
+          "t": 7.75,
           "timeline_event": "bolt_lock"
         },
         {
@@ -2761,11 +3046,11 @@
                   "bus": "SFX.Foley",
                   "event_id": "gear.leather.creak",
                   "mode": "2d",
-                  "pitch_scale": 0.9918,
+                  "pitch_scale": 1.005,
                   "played": true,
                   "reason": "",
                   "variant": "game/assets/ww1/audio/gear/leather_creak_01.wav",
-                  "volume_db": -2.724
+                  "volume_db": -10.5375
                 }
               ],
               "mechanical": false,
@@ -2776,7 +3061,7 @@
           ],
           "played": true,
           "reason": "",
-          "t": 7.9667,
+          "t": 8.1,
           "timeline_event": "reload_ready"
         },
         {
@@ -2790,11 +3075,11 @@
                   "bus": "SFX.Foley",
                   "event_id": "gear.leather.creak",
                   "mode": "2d",
-                  "pitch_scale": 0.9943,
+                  "pitch_scale": 0.9971,
                   "played": true,
                   "reason": "",
                   "variant": "game/assets/ww1/audio/gear/leather_creak_02.wav",
-                  "volume_db": -3.0356
+                  "volume_db": -10.6785
                 }
               ],
               "mechanical": false,
@@ -2816,24 +3101,24 @@
               "event_id": "gear.leather.creak",
               "layers": [
                 {
-                  "bus": "SFX.Foley",
+                  "bus": "",
                   "event_id": "gear.leather.creak",
-                  "mode": "2d",
-                  "pitch_scale": 1.0135,
-                  "played": true,
-                  "reason": "",
-                  "variant": "game/assets/ww1/audio/gear/leather_creak_01.wav",
-                  "volume_db": -5.453
+                  "mode": "",
+                  "pitch_scale": 1.0,
+                  "played": false,
+                  "reason": "cooldown",
+                  "variant": "",
+                  "volume_db": 0.0
                 }
               ],
               "mechanical": false,
-              "played": true,
-              "reason": "",
+              "played": false,
+              "reason": "cooldown",
               "requested_kind": "direct"
             }
           ],
-          "played": true,
-          "reason": "",
+          "played": false,
+          "reason": "not_played",
           "t": 0.1,
           "timeline_event": "reload_cancelled"
         },
@@ -2848,11 +3133,11 @@
                   "bus": "SFX.Foley",
                   "event_id": "gear.leather.creak",
                   "mode": "2d",
-                  "pitch_scale": 0.9943,
+                  "pitch_scale": 0.9971,
                   "played": true,
                   "reason": "",
                   "variant": "game/assets/ww1/audio/gear/leather_creak_02.wav",
-                  "volume_db": -3.0356
+                  "volume_db": -10.6785
                 }
               ],
               "mechanical": false,
@@ -2877,11 +3162,11 @@
                   "bus": "SFX.Foley",
                   "event_id": "weapon.smle.bolt.cycle",
                   "mode": "3d",
-                  "pitch_scale": 1.0067,
+                  "pitch_scale": 1.0033,
                   "played": true,
                   "reason": "",
                   "variant": "game/assets/ww1/audio/weapons/smle/smle_bolt_cycle_03.wav",
-                  "volume_db": -0.5777
+                  "volume_db": -3.2889
                 }
               ],
               "mechanical": false,
@@ -2903,24 +3188,24 @@
               "event_id": "weapon.smle.bolt.cycle",
               "layers": [
                 {
-                  "bus": "SFX.Foley",
+                  "bus": "",
                   "event_id": "weapon.smle.bolt.cycle",
-                  "mode": "3d",
-                  "pitch_scale": 0.983,
-                  "played": true,
-                  "reason": "",
-                  "variant": "game/assets/ww1/audio/weapons/smle/smle_bolt_cycle_01.wav",
-                  "volume_db": 0.9971
+                  "mode": "",
+                  "pitch_scale": 1.0,
+                  "played": false,
+                  "reason": "cooldown",
+                  "variant": "",
+                  "volume_db": 0.0
                 }
               ],
               "mechanical": false,
-              "played": true,
-              "reason": "",
+              "played": false,
+              "reason": "cooldown",
               "requested_kind": "direct"
             }
           ],
-          "played": true,
-          "reason": "",
+          "played": false,
+          "reason": "not_played",
           "t": 0.28,
           "timeline_event": "bolt_back"
         },
@@ -2932,24 +3217,24 @@
               "event_id": "weapon.smle.bolt.cycle",
               "layers": [
                 {
-                  "bus": "SFX.Foley",
+                  "bus": "",
                   "event_id": "weapon.smle.bolt.cycle",
-                  "mode": "3d",
-                  "pitch_scale": 1.0194,
-                  "played": true,
-                  "reason": "",
-                  "variant": "game/assets/ww1/audio/weapons/smle/smle_bolt_cycle_03.wav",
-                  "volume_db": -0.4762
+                  "mode": "",
+                  "pitch_scale": 1.0,
+                  "played": false,
+                  "reason": "cooldown",
+                  "variant": "",
+                  "volume_db": 0.0
                 }
               ],
               "mechanical": false,
-              "played": true,
-              "reason": "",
+              "played": false,
+              "reason": "cooldown",
               "requested_kind": "direct"
             }
           ],
-          "played": true,
-          "reason": "",
+          "played": false,
+          "reason": "not_played",
           "t": 0.28,
           "timeline_event": "bolt_open"
         },
@@ -2964,11 +3249,11 @@
                   "bus": "SFX.Foley",
                   "event_id": "gear.leather.creak",
                   "mode": "2d",
-                  "pitch_scale": 0.9943,
+                  "pitch_scale": 0.9971,
                   "played": true,
                   "reason": "",
                   "variant": "game/assets/ww1/audio/gear/leather_creak_02.wav",
-                  "volume_db": -3.0356
+                  "volume_db": -10.6785
                 }
               ],
               "mechanical": false,
@@ -2990,24 +3275,24 @@
               "event_id": "gear.leather.creak",
               "layers": [
                 {
-                  "bus": "SFX.Foley",
+                  "bus": "",
                   "event_id": "gear.leather.creak",
-                  "mode": "2d",
-                  "pitch_scale": 1.0135,
-                  "played": true,
-                  "reason": "",
-                  "variant": "game/assets/ww1/audio/gear/leather_creak_01.wav",
-                  "volume_db": -5.453
+                  "mode": "",
+                  "pitch_scale": 1.0,
+                  "played": false,
+                  "reason": "cooldown",
+                  "variant": "",
+                  "volume_db": 0.0
                 }
               ],
               "mechanical": false,
-              "played": true,
-              "reason": "",
+              "played": false,
+              "reason": "cooldown",
               "requested_kind": "direct"
             }
           ],
-          "played": true,
-          "reason": "",
+          "played": false,
+          "reason": "not_played",
           "t": 0.1,
           "timeline_event": "reload_cancelled"
         },
@@ -3019,24 +3304,24 @@
               "event_id": "gear.leather.creak",
               "layers": [
                 {
-                  "bus": "SFX.Foley",
+                  "bus": "",
                   "event_id": "gear.leather.creak",
-                  "mode": "2d",
-                  "pitch_scale": 1.0123,
-                  "played": true,
-                  "reason": "",
-                  "variant": "game/assets/ww1/audio/gear/leather_creak_02.wav",
-                  "volume_db": -5.6916
+                  "mode": "",
+                  "pitch_scale": 1.0,
+                  "played": false,
+                  "reason": "cooldown",
+                  "variant": "",
+                  "volume_db": 0.0
                 }
               ],
               "mechanical": false,
-              "played": true,
-              "reason": "",
+              "played": false,
+              "reason": "cooldown",
               "requested_kind": "direct"
             }
           ],
-          "played": true,
-          "reason": "",
+          "played": false,
+          "reason": "not_played",
           "t": 0.1,
           "timeline_event": "sprint_enter_start"
         },
@@ -3051,11 +3336,11 @@
                   "bus": "SFX.Foley",
                   "event_id": "gear.leather.creak",
                   "mode": "2d",
-                  "pitch_scale": 0.9862,
+                  "pitch_scale": 0.9931,
                   "played": true,
                   "reason": "",
                   "variant": "game/assets/ww1/audio/gear/leather_creak_01.wav",
-                  "volume_db": -5.3077
+                  "volume_db": -12.1026
                 }
               ],
               "mechanical": false,
@@ -3080,11 +3365,11 @@
                   "bus": "SFX.Foley",
                   "event_id": "gear.rattle.sprint",
                   "mode": "2d",
-                  "pitch_scale": 1.0137,
+                  "pitch_scale": 1.0069,
                   "played": true,
                   "reason": "",
                   "variant": "game/assets/ww1/audio/gear/gear_rattle_sprint_02.wav",
-                  "volume_db": -3.7601
+                  "volume_db": -11.5867
                 }
               ],
               "mechanical": false,
@@ -3109,11 +3394,11 @@
                   "bus": "SFX.Foley",
                   "event_id": "footstep.mud.walk",
                   "mode": "3d",
-                  "pitch_scale": 1.0002,
+                  "pitch_scale": 1.0001,
                   "played": true,
                   "reason": "",
                   "variant": "game/assets/ww1/audio/footsteps/mud_wet_05.wav",
-                  "volume_db": -0.8792
+                  "volume_db": -7.2296
                 }
               ],
               "mechanical": false,
@@ -3139,11 +3424,11 @@
                   "bus": "SFX.Foley",
                   "event_id": "gear.leather.creak",
                   "mode": "2d",
-                  "pitch_scale": 0.9884,
+                  "pitch_scale": 0.9942,
                   "played": true,
                   "reason": "",
                   "variant": "game/assets/ww1/audio/gear/leather_creak_03.wav",
-                  "volume_db": -5.1178
+                  "volume_db": -12.0393
                 }
               ],
               "mechanical": false,
@@ -3186,34 +3471,24 @@
                   "bus": "SFX.Weapons",
                   "event_id": "weapon.smle.fire.close",
                   "mode": "3d",
-                  "pitch_scale": 0.9996,
+                  "pitch_scale": 0.9997,
                   "played": true,
                   "reason": "",
                   "variant": "game/assets/ww1/audio/weapons/smle/smle_fire_close_01.wav",
-                  "volume_db": -0.0694
+                  "volume_db": -1.0347
                 },
                 {
                   "bus": "SFX.Weapons",
                   "event_id": "weapon.smle.fire.tail",
                   "mode": "2d",
-                  "pitch_scale": 1.0,
+                  "pitch_scale": 1.0067,
                   "played": true,
                   "reason": "",
                   "variant": "game/assets/ww1/audio/weapons/smle/smle_fire_tail_01.wav",
-                  "volume_db": 0.6702
-                },
-                {
-                  "bus": "SFX.Foley",
-                  "event_id": "weapon.smle.bolt.cycle",
-                  "mode": "3d",
-                  "pitch_scale": 1.0177,
-                  "played": true,
-                  "reason": "",
-                  "variant": "game/assets/ww1/audio/weapons/smle/smle_bolt_cycle_02.wav",
-                  "volume_db": 0.9292
+                  "volume_db": -2.959
                 }
               ],
-              "mechanical": true,
+              "mechanical": false,
               "played": true,
               "reason": "",
               "requested_kind": "logical"
@@ -3244,11 +3519,11 @@
                   "bus": "SFX.Impacts",
                   "event_id": "impact.mud",
                   "mode": "2d",
-                  "pitch_scale": 0.9911,
+                  "pitch_scale": 0.9956,
                   "played": true,
                   "reason": "",
                   "variant": "game/assets/ww1/audio/impacts/impact_mud_03.wav",
-                  "volume_db": -5.1595
+                  "volume_db": -12.9048
                 }
               ],
               "mechanical": false,
@@ -3263,11 +3538,11 @@
                   "bus": "SFX.Foley",
                   "event_id": "gear.rattle.sprint",
                   "mode": "2d",
-                  "pitch_scale": 0.9972,
+                  "pitch_scale": 0.9986,
                   "played": true,
                   "reason": "",
                   "variant": "game/assets/ww1/audio/gear/gear_rattle_sprint_01.wav",
-                  "volume_db": -2.8389
+                  "volume_db": -11.9463
                 }
               ],
               "mechanical": false,
@@ -3292,11 +3567,11 @@
                   "bus": "SFX.Foley",
                   "event_id": "weapon.smle.dry_fire",
                   "mode": "3d",
-                  "pitch_scale": 1.0063,
+                  "pitch_scale": 1.0042,
                   "played": true,
                   "reason": "",
                   "variant": "game/assets/ww1/audio/weapons/smle/smle_dry_fire_02.wav",
-                  "volume_db": -0.8733
+                  "volume_db": -5.4367
                 }
               ],
               "mechanical": false,
@@ -3330,11 +3605,11 @@
                   "bus": "SFX.Foley",
                   "event_id": "footstep.mud.walk",
                   "mode": "3d",
-                  "pitch_scale": 1.0016,
+                  "pitch_scale": 1.0008,
                   "played": true,
                   "reason": "",
                   "variant": "game/assets/ww1/audio/footsteps/mud_wet_05.wav",
-                  "volume_db": -2.1716
+                  "volume_db": -7.9658
                 }
               ],
               "mechanical": false,
@@ -3360,11 +3635,11 @@
                   "bus": "SFX.Foley",
                   "event_id": "footstep.mud.walk",
                   "mode": "3d",
-                  "pitch_scale": 1.0049,
+                  "pitch_scale": 1.0025,
                   "played": true,
                   "reason": "",
                   "variant": "game/assets/ww1/audio/footsteps/mud_wet_04.wav",
-                  "volume_db": -3.4928
+                  "volume_db": -8.6264
                 }
               ],
               "mechanical": false,
@@ -3390,11 +3665,11 @@
                   "bus": "SFX.Foley",
                   "event_id": "footstep.mud.walk",
                   "mode": "3d",
-                  "pitch_scale": 0.9805,
+                  "pitch_scale": 0.9902,
                   "played": true,
                   "reason": "",
                   "variant": "game/assets/ww1/audio/footsteps/mud_wet_04.wav",
-                  "volume_db": -2.0489
+                  "volume_db": -7.9045
                 }
               ],
               "mechanical": false,
@@ -3420,11 +3695,11 @@
                   "bus": "SFX.Foley",
                   "event_id": "footstep.mud.walk",
                   "mode": "3d",
-                  "pitch_scale": 0.9823,
+                  "pitch_scale": 0.9911,
                   "played": true,
                   "reason": "",
                   "variant": "game/assets/ww1/audio/footsteps/mud_wet_02.wav",
-                  "volume_db": -3.3595
+                  "volume_db": -8.5598
                 }
               ],
               "mechanical": false,
@@ -3450,11 +3725,11 @@
                   "bus": "SFX.Foley",
                   "event_id": "footstep.duckboard.walk",
                   "mode": "3d",
-                  "pitch_scale": 1.0196,
+                  "pitch_scale": 1.0098,
                   "played": true,
                   "reason": "",
                   "variant": "game/assets/ww1/audio/footsteps/duckboard_03.wav",
-                  "volume_db": -1.9554
+                  "volume_db": -7.8577
                 }
               ],
               "mechanical": false,
@@ -3480,11 +3755,11 @@
                   "bus": "SFX.Foley",
                   "event_id": "footstep.duckboard.walk",
                   "mode": "3d",
-                  "pitch_scale": 0.9858,
+                  "pitch_scale": 0.9929,
                   "played": true,
                   "reason": "",
                   "variant": "game/assets/ww1/audio/footsteps/duckboard_02.wav",
-                  "volume_db": -2.608
+                  "volume_db": -8.184
                 }
               ],
               "mechanical": false,
@@ -3516,8 +3791,8 @@
         "footstep_records": 7,
         "landing_records": 1,
         "mapped_events": 44,
-        "played_layers": 48,
-        "played_records": 43,
+        "played_layers": 35,
+        "played_records": 32,
         "records": 51,
         "timeline_records": 43
       },
@@ -3529,7 +3804,7 @@
         "release": 0.100000001490116
       },
       "listener_attached": true,
-      "listener_updates": 1058,
+      "listener_updates": 1066,
       "manifest_errors": [],
       "manifest_path": "res://game/assets/ww1/audio/ww1_audio_manifest.json",
       "missing_assets": [],
@@ -3558,22 +3833,21 @@
         "delayed_scheduled": 0,
         "detail_triggers": 0,
         "dropped_cap": 0,
-        "dropped_cooldown": 0,
+        "dropped_cooldown": 11,
         "dropped_far": 0,
         "dropped_missing": 0,
         "dropped_priority": 0,
         "dropped_unknown": 0,
-        "layers_played": 48,
+        "layers_played": 35,
         "manifest_loaded": true,
         "occluded_routed": 0,
         "occlusion_budget_denied": 0,
-        "occlusion_rays": 27,
+        "occlusion_rays": 17,
         "pending_delayed": 0,
-        "played_2d": 21,
-        "played_3d": 27,
-        "stolen": 2,
+        "played_2d": 18,
+        "played_3d": 17,
+        "stolen": 1,
         "stolen_ids": [
-          "weapon.smle.bolt.cycle",
           "weapon.smle.bolt.cycle"
         ],
         "stopped_far": 0,
@@ -3605,7 +3879,7 @@
         ],
         "played": true,
         "reason": "",
-        "t": 3.2833,
+        "t": 3.4167,
         "timeline_event": "bolt_cycle_start"
       },
       {
@@ -3616,22 +3890,22 @@
             "event_id": "weapon.smle.bolt.cycle",
             "layers": [
               {
-                "bus": "SFX.Foley",
+                "bus": "",
                 "event_id": "weapon.smle.bolt.cycle",
-                "mode": "3d",
-                "played": true,
-                "reason": ""
+                "mode": "",
+                "played": false,
+                "reason": "cooldown"
               }
             ],
             "mechanical": false,
-            "played": true,
-            "reason": "",
+            "played": false,
+            "reason": "cooldown",
             "requested_kind": "direct"
           }
         ],
-        "played": true,
-        "reason": "",
-        "t": 3.4333,
+        "played": false,
+        "reason": "not_played",
+        "t": 3.5667,
         "timeline_event": "bolt_unlock"
       },
       {
@@ -3657,7 +3931,7 @@
         ],
         "played": true,
         "reason": "",
-        "t": 3.6433,
+        "t": 3.7767,
         "timeline_event": "bolt_back"
       },
       {
@@ -3683,7 +3957,7 @@
         ],
         "played": true,
         "reason": "",
-        "t": 3.6433,
+        "t": 3.7767,
         "timeline_event": "casing_eject"
       },
       {
@@ -3709,7 +3983,7 @@
         ],
         "played": true,
         "reason": "",
-        "t": 3.8333,
+        "t": 3.9667,
         "timeline_event": "bolt_forward"
       },
       {
@@ -3720,22 +3994,22 @@
             "event_id": "weapon.smle.bolt.cycle",
             "layers": [
               {
-                "bus": "SFX.Foley",
+                "bus": "",
                 "event_id": "weapon.smle.bolt.cycle",
-                "mode": "3d",
-                "played": true,
-                "reason": ""
+                "mode": "",
+                "played": false,
+                "reason": "cooldown"
               }
             ],
             "mechanical": false,
-            "played": true,
-            "reason": "",
+            "played": false,
+            "reason": "cooldown",
             "requested_kind": "direct"
           }
         ],
-        "played": true,
-        "reason": "",
-        "t": 4.0033,
+        "played": false,
+        "reason": "not_played",
+        "t": 4.1367,
         "timeline_event": "bolt_lock"
       }
     ],
@@ -3785,16 +4059,9 @@
               "mode": "2d",
               "played": true,
               "reason": ""
-            },
-            {
-              "bus": "SFX.Foley",
-              "event_id": "weapon.smle.bolt.cycle",
-              "mode": "3d",
-              "played": true,
-              "reason": ""
             }
           ],
-          "mechanical": true,
+          "mechanical": false,
           "played": true,
           "reason": "",
           "requested_kind": "logical"
@@ -3802,7 +4069,7 @@
       ],
       "played": true,
       "reason": "",
-      "t": 0.9067,
+      "t": 1.04,
       "timeline_event": "shot_fired"
     },
     "audio_footsteps": {
@@ -4034,7 +4301,7 @@
         ],
         "played": true,
         "reason": "",
-        "t": 5.5167,
+        "t": 5.65,
         "timeline_event": "reload_start"
       },
       {
@@ -4060,7 +4327,7 @@
         ],
         "played": true,
         "reason": "",
-        "t": 5.6567,
+        "t": 5.79,
         "timeline_event": "bolt_unlock"
       },
       {
@@ -4071,22 +4338,22 @@
             "event_id": "weapon.smle.bolt.cycle",
             "layers": [
               {
-                "bus": "SFX.Foley",
+                "bus": "",
                 "event_id": "weapon.smle.bolt.cycle",
-                "mode": "3d",
-                "played": true,
-                "reason": ""
+                "mode": "",
+                "played": false,
+                "reason": "cooldown"
               }
             ],
             "mechanical": false,
-            "played": true,
-            "reason": "",
+            "played": false,
+            "reason": "cooldown",
             "requested_kind": "direct"
           }
         ],
-        "played": true,
-        "reason": "",
-        "t": 5.7967,
+        "played": false,
+        "reason": "not_played",
+        "t": 5.93,
         "timeline_event": "bolt_back"
       },
       {
@@ -4097,22 +4364,22 @@
             "event_id": "weapon.smle.bolt.cycle",
             "layers": [
               {
-                "bus": "SFX.Foley",
+                "bus": "",
                 "event_id": "weapon.smle.bolt.cycle",
-                "mode": "3d",
-                "played": true,
-                "reason": ""
+                "mode": "",
+                "played": false,
+                "reason": "cooldown"
               }
             ],
             "mechanical": false,
-            "played": true,
-            "reason": "",
+            "played": false,
+            "reason": "cooldown",
             "requested_kind": "direct"
           }
         ],
-        "played": true,
-        "reason": "",
-        "t": 5.7967,
+        "played": false,
+        "reason": "not_played",
+        "t": 5.93,
         "timeline_event": "bolt_open"
       },
       {
@@ -4138,7 +4405,7 @@
         ],
         "played": true,
         "reason": "",
-        "t": 5.9567,
+        "t": 6.09,
         "timeline_event": "mag_release"
       },
       {
@@ -4164,7 +4431,7 @@
         ],
         "played": true,
         "reason": "",
-        "t": 6.2567,
+        "t": 6.39,
         "timeline_event": "mag_drop"
       },
       {
@@ -4190,7 +4457,7 @@
         ],
         "played": true,
         "reason": "",
-        "t": 6.6367,
+        "t": 6.77,
         "timeline_event": "mag_fetch"
       },
       {
@@ -4216,7 +4483,7 @@
         ],
         "played": true,
         "reason": "",
-        "t": 7.0967,
+        "t": 7.23,
         "timeline_event": "mag_insert"
       },
       {
@@ -4227,22 +4494,22 @@
             "event_id": "weapon.smle.clip.insert",
             "layers": [
               {
-                "bus": "SFX.Foley",
+                "bus": "",
                 "event_id": "weapon.smle.clip.insert",
-                "mode": "3d",
-                "played": true,
-                "reason": ""
+                "mode": "",
+                "played": false,
+                "reason": "cooldown"
               }
             ],
             "mechanical": false,
-            "played": true,
-            "reason": "",
+            "played": false,
+            "reason": "cooldown",
             "requested_kind": "direct"
           }
         ],
-        "played": true,
-        "reason": "",
-        "t": 7.2567,
+        "played": false,
+        "reason": "not_played",
+        "t": 7.39,
         "timeline_event": "mag_seated"
       },
       {
@@ -4268,7 +4535,7 @@
         ],
         "played": true,
         "reason": "",
-        "t": 7.4367,
+        "t": 7.57,
         "timeline_event": "bolt_forward"
       },
       {
@@ -4279,22 +4546,22 @@
             "event_id": "weapon.smle.bolt.cycle",
             "layers": [
               {
-                "bus": "SFX.Foley",
+                "bus": "",
                 "event_id": "weapon.smle.bolt.cycle",
-                "mode": "3d",
-                "played": true,
-                "reason": ""
+                "mode": "",
+                "played": false,
+                "reason": "cooldown"
               }
             ],
             "mechanical": false,
-            "played": true,
-            "reason": "",
+            "played": false,
+            "reason": "cooldown",
             "requested_kind": "direct"
           }
         ],
-        "played": true,
-        "reason": "",
-        "t": 7.6167,
+        "played": false,
+        "reason": "not_played",
+        "t": 7.75,
         "timeline_event": "bolt_lock"
       },
       {
@@ -4320,7 +4587,7 @@
         ],
         "played": true,
         "reason": "",
-        "t": 7.9667,
+        "t": 8.1,
         "timeline_event": "reload_ready"
       }
     ],
@@ -4331,42 +4598,42 @@
           "event": "bolt_cycle_start",
           "fx": "bolt_hand_grab",
           "state": "hip",
-          "t": 3.2833
+          "t": 3.4167
         },
         {
           "audio": "bolt_unlock",
           "event": "bolt_unlock",
           "fx": "bolt_lift",
           "state": "bolt_cycle",
-          "t": 3.4333
+          "t": 3.5667
         },
         {
           "audio": "bolt_back",
           "event": "bolt_back",
           "fx": "bolt_back",
           "state": "bolt_cycle",
-          "t": 3.6433
+          "t": 3.7767
         },
         {
           "audio": "casing_tinkle",
           "event": "casing_eject",
           "fx": "casing_eject",
           "state": "bolt_cycle",
-          "t": 3.6433
+          "t": 3.7767
         },
         {
           "audio": "bolt_forward",
           "event": "bolt_forward",
           "fx": "bolt_forward",
           "state": "bolt_cycle",
-          "t": 3.8333
+          "t": 3.9667
         },
         {
           "audio": "bolt_lock",
           "event": "bolt_lock",
           "fx": "bolt_lock",
           "state": "bolt_cycle",
-          "t": 4.0033
+          "t": 4.1367
         }
       ],
       "manipulation": {
@@ -4758,7 +5025,7 @@
             -0.1682
           ],
           "right_palm_to_handle_m": 0.01265,
-          "right_wrist_grip_error_m": 0.254462,
+          "right_wrist_grip_error_m": 0.254461,
           "right_wrist_local": [
             0.0739,
             0.0258,
@@ -4832,7 +5099,7 @@
             -0.038,
             0.0046
           ],
-          "right_wrist_to_handle_m": 0.16809,
+          "right_wrist_to_handle_m": 0.1681,
           "sample": "unlock_early",
           "target_wrist_local": [
             0.0555,
@@ -4919,6 +5186,207 @@
       "sway_pitch_deg": 0.0,
       "sway_yaw_deg": 0.0
     },
+    "hip_alignment_idle": {
+      "base_pitch_deg": -1.0,
+      "base_yaw_deg": -1.5,
+      "live_cant_deg": -3.9994,
+      "live_pitch_deg": -1.0,
+      "live_yaw_deg": -1.5067,
+      "muzzle_camera_local": [
+        0.1224,
+        -0.1182,
+        -1.205
+      ],
+      "muzzle_yaw_deg": -1.5067,
+      "weapon_origin": [
+        0.1462,
+        -0.1024,
+        -0.3005
+      ]
+    },
+    "hip_alignment_sprint": {
+      "base_pitch_deg": -1.0,
+      "base_yaw_deg": -1.5,
+      "live_cant_deg": 8.6486,
+      "live_pitch_deg": -16.0,
+      "live_yaw_deg": -10.0118,
+      "muzzle_camera_local": [
+        -0.0216,
+        -0.3902,
+        -1.1698
+      ],
+      "muzzle_yaw_deg": -10.0118,
+      "weapon_origin": [
+        0.1297,
+        -0.1407,
+        -0.3131
+      ]
+    },
+    "mix_buses": {
+      "Ambient": {
+        "effects": [
+          "AudioEffectLowPassFilter",
+          "AudioEffectCompressor"
+        ],
+        "index": 3,
+        "name": "Ambient",
+        "send": "Master",
+        "volume_db": -19.3500003814697
+      },
+      "Ambient.Beds": {
+        "effects": [],
+        "index": 5,
+        "name": "Ambient.Beds",
+        "send": "Ambient",
+        "volume_db": 0.0
+      },
+      "Ambient.Emitters": {
+        "effects": [],
+        "index": 6,
+        "name": "Ambient.Emitters",
+        "send": "Ambient",
+        "volume_db": 0.0
+      },
+      "Master": {
+        "effects": [
+          "AudioEffectHardLimiter"
+        ],
+        "index": 0,
+        "name": "Master",
+        "send": "",
+        "volume_db": -4.40000009536743
+      },
+      "Music": {
+        "effects": [
+          "AudioEffectLowPassFilter",
+          "AudioEffectCompressor"
+        ],
+        "index": 1,
+        "name": "Music",
+        "send": "Master",
+        "volume_db": -20.1499996185303
+      },
+      "Occluded": {
+        "effects": [
+          "AudioEffectLowPassFilter"
+        ],
+        "index": 12,
+        "name": "Occluded",
+        "send": "SFX",
+        "volume_db": -12.0
+      },
+      "Reverb_Dugout": {
+        "effects": [
+          "AudioEffectHighPassFilter",
+          "AudioEffectLowPassFilter",
+          "AudioEffectReverb"
+        ],
+        "index": 15,
+        "name": "Reverb_Dugout",
+        "send": "Master",
+        "volume_db": -6.0
+      },
+      "Reverb_Ruins": {
+        "effects": [
+          "AudioEffectHighPassFilter",
+          "AudioEffectLowPassFilter",
+          "AudioEffectReverb"
+        ],
+        "index": 16,
+        "name": "Reverb_Ruins",
+        "send": "Master",
+        "volume_db": -6.0
+      },
+      "Reverb_Trench": {
+        "effects": [
+          "AudioEffectHighPassFilter",
+          "AudioEffectLowPassFilter",
+          "AudioEffectReverb"
+        ],
+        "index": 14,
+        "name": "Reverb_Trench",
+        "send": "Master",
+        "volume_db": -6.0
+      },
+      "SFX": {
+        "effects": [
+          "AudioEffectLowPassFilter",
+          "AudioEffectCompressor"
+        ],
+        "index": 2,
+        "name": "SFX",
+        "send": "Master",
+        "volume_db": -5.34999990463257
+      },
+      "SFX.DistantBattle": {
+        "effects": [
+          "AudioEffectLowPassFilter",
+          "AudioEffectHighPassFilter",
+          "AudioEffectCompressor"
+        ],
+        "index": 11,
+        "name": "SFX.DistantBattle",
+        "send": "SFX",
+        "volume_db": -3.0
+      },
+      "SFX.Explosions": {
+        "effects": [
+          "AudioEffectLowPassFilter",
+          "AudioEffectCompressor"
+        ],
+        "index": 8,
+        "name": "SFX.Explosions",
+        "send": "SFX",
+        "volume_db": -3.5
+      },
+      "SFX.Foley": {
+        "effects": [
+          "AudioEffectLowPassFilter",
+          "AudioEffectCompressor"
+        ],
+        "index": 9,
+        "name": "SFX.Foley",
+        "send": "SFX",
+        "volume_db": -4.0
+      },
+      "SFX.Impacts": {
+        "effects": [
+          "AudioEffectLowPassFilter",
+          "AudioEffectCompressor"
+        ],
+        "index": 10,
+        "name": "SFX.Impacts",
+        "send": "SFX",
+        "volume_db": -4.5
+      },
+      "SFX.Weapons": {
+        "effects": [
+          "AudioEffectLowPassFilter",
+          "AudioEffectCompressor"
+        ],
+        "index": 7,
+        "name": "SFX.Weapons",
+        "send": "SFX",
+        "volume_db": -2.5
+      },
+      "UI": {
+        "effects": [
+          "AudioEffectLowPassFilter",
+          "AudioEffectCompressor"
+        ],
+        "index": 4,
+        "name": "UI",
+        "send": "Master",
+        "volume_db": -13.3999996185303
+      },
+      "World": {
+        "effects": [],
+        "index": 13,
+        "name": "World",
+        "send": "Master",
+        "volume_db": 0.0
+      }
+    },
     "reload": {
       "events": [
         {
@@ -4926,84 +5394,84 @@
           "event": "reload_start",
           "fx": "reload_pose",
           "state": "hip",
-          "t": 5.5167
+          "t": 5.65
         },
         {
           "audio": "bolt_unlock",
           "event": "bolt_unlock",
           "fx": "bolt_lift",
           "state": "reload",
-          "t": 5.6567
+          "t": 5.79
         },
         {
           "audio": "bolt_back",
           "event": "bolt_back",
           "fx": "bolt_back",
           "state": "reload",
-          "t": 5.7967
+          "t": 5.93
         },
         {
           "audio": "bolt_back",
           "event": "bolt_open",
           "fx": "bolt_open",
           "state": "reload",
-          "t": 5.7967
+          "t": 5.93
         },
         {
           "audio": "mag_release",
           "event": "mag_release",
           "fx": "mag_release",
           "state": "reload",
-          "t": 5.9567
+          "t": 6.09
         },
         {
           "audio": "mag_drop",
           "event": "mag_drop",
           "fx": "mag_drop",
           "state": "reload",
-          "t": 6.2567
+          "t": 6.39
         },
         {
           "audio": "mag_fetch",
           "event": "mag_fetch",
           "fx": "mag_fetch",
           "state": "reload",
-          "t": 6.6367
+          "t": 6.77
         },
         {
           "audio": "mag_insert",
           "event": "mag_insert",
           "fx": "mag_insert",
           "state": "reload",
-          "t": 7.0967
+          "t": 7.23
         },
         {
           "audio": "mag_seat",
           "event": "mag_seated",
           "fx": "mag_seat",
           "state": "reload",
-          "t": 7.2567
+          "t": 7.39
         },
         {
           "audio": "bolt_forward",
           "event": "bolt_forward",
           "fx": "bolt_forward",
           "state": "reload",
-          "t": 7.4367
+          "t": 7.57
         },
         {
           "audio": "bolt_lock",
           "event": "bolt_lock",
           "fx": "bolt_lock",
           "state": "reload",
-          "t": 7.6167
+          "t": 7.75
         },
         {
           "audio": "reload_ready",
           "event": "reload_ready",
           "fx": "reload_ready",
           "state": "reload",
-          "t": 7.9667
+          "t": 8.1
         }
       ],
       "manipulation": {
@@ -5563,16 +6031,16 @@
         }
       ],
       "hip_weapon_origin": [
-        0.1471,
-        -0.1042,
-        -0.301
+        0.1462,
+        -0.1031,
+        -0.3005
       ],
       "sprint_weapon_origin": [
-        0.1006,
-        -0.1523,
-        -0.2971
+        0.1298,
+        -0.1419,
+        -0.3131
       ],
-      "weapon_drop_y_m": -0.0481
+      "weapon_drop_y_m": -0.0387
     }
   },
   "spec": {

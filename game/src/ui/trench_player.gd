@@ -582,6 +582,56 @@ func muzzle_world() -> Vector3:
 	return eye_world() + aim_direction() * 0.5
 
 
+func _project_camera_point_ndc(point_camera_local: Vector3) -> Vector2:
+	var fov_deg: float = camera.fov if camera != null else float(TimelineScript.HIP_FOV_DEG)
+	var aspect: float = 16.0 / 9.0
+	if is_inside_tree() and get_viewport() != null:
+		var vp: Vector2 = get_viewport().get_visible_rect().size
+		if vp.y > 0.0:
+			aspect = vp.x / vp.y
+	var depth: float = maxf(-point_camera_local.z, 0.0001)
+	var half_h: float = tan(deg_to_rad(fov_deg) * 0.5)
+	var half_w: float = half_h * maxf(aspect, 0.1)
+	return Vector2(point_camera_local.x / (depth * half_w), point_camera_local.y / (depth * half_h))
+
+
+func measure_sight_alignment() -> Dictionary:
+	if rig == null:
+		return {}
+	var rear: Vector3 = rig.camera_local_point(rig.calibrated_sight_rear())
+	var front: Vector3 = rig.camera_local_point(rig.calibrated_sight_front())
+	var ndc_rear: Vector2 = _project_camera_point_ndc(rear)
+	var ndc_front: Vector2 = _project_camera_point_ndc(front)
+	var max_pct: float = maxf(
+		maxf(absf(ndc_rear.x), absf(ndc_rear.y)),
+		maxf(absf(ndc_front.x), absf(ndc_front.y))
+	) * 50.0
+	var live_err: float = maxf(
+		maxf(absf(rear.x), absf(rear.y)),
+		maxf(absf(front.x), absf(front.y))
+	)
+	return {
+		"aim_blend": clampf(float(last_snapshot.get("aim_blend", 0.0)), 0.0, 1.0),
+		"rear_camera_local": rear,
+		"front_camera_local": front,
+		"live_align_error_m": snappedf(live_err, 0.000001),
+		"max_offset_pct_viewport": snappedf(max_pct, 0.0001),
+		"eye_relief_m": snappedf(-rear.z, 0.0001),
+		"sight_calibrated": bool(rig.sight_calibrated),
+		"fov_deg": snappedf(camera.fov if camera != null else float(TimelineScript.HIP_FOV_DEG), 0.01),
+	}
+
+
+func measure_hip_alignment() -> Dictionary:
+	if rig == null:
+		return {}
+	var h: Dictionary = rig.measure_hip_alignment()
+	var out: Dictionary = h.duplicate(true)
+	out["weapon_state"] = str(last_snapshot.get("state", "hip"))
+	out["aim_blend"] = snappedf(float(last_snapshot.get("aim_blend", 0.0)), 0.0001)
+	return out
+
+
 func _update_camera_nodes() -> void:
 	if camera_pivot == null:
 		return
