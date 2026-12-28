@@ -30,6 +30,16 @@ net-smoke and legacy tests/probes until Phase 4 replaces it. Manual interactive/
 accessibility QA, 2-PC LAN QA, external Gate review and full multi-era UI/save/extra-era
 migration remain pending.
 
+**Post-merge hotfixes (2026-12-28):** fixed the UI world-plate backdrop never
+appearing in the real game (WorldBackdropCapture was attached synchronously via
+`tree.root.add_child()` during screen `_ready()` while the parent was busy
+setting up children, so capture never entered the tree and fell back to the
+plain gradient; attachment is now deferred and capture starts from `_ready`,
+with failure warnings and in-tree guards; verified real Boot run logs no errors
+and captures all 9 WW1 plates), and removed the UI menu drone/hum loop
+(`AudioRules` `menu` music gains are all zero so `AudioManager.enter_menu()`
+leaves menus silent; no ambient beds).
+
 ## Mercenary & Section Work Redesign - Phase 2 Implemented (2026-12-28, branch `ww1/phase2-company-ui`, pending merge)
 
 **Phase 0** playtest fixes (mouse look, grounded jump/step-up/kit colliders, stamina, ladder

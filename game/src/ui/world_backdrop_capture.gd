@@ -89,12 +89,19 @@ static func request_plate(tree: SceneTree, era_key: String, cfg: Dictionary, vie
 	node.name = "WorldBackdropCapture"
 	node.set("_era_key", era_key)
 	node.set("_cfg", cfg.duplicate(true))
-	tree.root.add_child(node)
-	node.call_deferred("_run")
+	# Defer attachment: request_plate can be called during a screen's _ready()
+	# while its parent is still busy setting up children. _run starts from
+	# _ready once the node is safely in the tree.
+	tree.root.call_deferred("add_child", node)
 	return null
 
 
+func _ready() -> void:
+	call_deferred("_run")
+
+
 func _finish_fail(reason: String) -> void:
+	push_warning("WorldBackdropCapture failed: %s (%s)" % [_era_key, reason])
 	if _era_key != "":
 		_failed[_era_key] = reason
 		_capturing.erase(_era_key)
@@ -120,6 +127,9 @@ func _ground_point(terrain: Variant, raw_pos: Array) -> Vector3:
 
 
 func _run() -> void:
+	if not is_inside_tree():
+		_finish_fail("capture_not_in_tree")
+		return
 	var world_path := str(_cfg.get("world_script", ""))
 	var script_res: Resource = load(world_path)
 	if script_res == null or not (script_res is Script):
