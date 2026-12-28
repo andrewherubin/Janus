@@ -186,6 +186,24 @@ func ik_arm(side: String, wrist_target: Vector3, hand_dir: Vector3, pole: Vector
 	_has_override[ei] = 1
 
 
+func ik_arm_oriented(side: String, wrist_target: Vector3, finger_dir: Vector3, palm_normal: Vector3, pole: Vector3) -> void:
+	var upper: String = "upperarm_" + side
+	var lower: String = "lowerarm_" + side
+	var end: String = "hand_" + side
+	_solve_two_bone(upper, lower, end, wrist_target, pole, "arm_" + side)
+	var y_axis: Vector3 = finger_dir.normalized()
+	if y_axis.length_squared() < 0.5:
+		y_axis = Vector3(0.0, 0.0, -1.0)
+	var z_axis: Vector3 = palm_normal - y_axis * palm_normal.dot(y_axis)
+	if z_axis.length_squared() < 0.000001:
+		z_axis = y_axis.cross(Vector3.RIGHT)
+	z_axis = z_axis.normalized()
+	var x_axis: Vector3 = y_axis.cross(z_axis).normalized()
+	var basis: Basis = Basis(x_axis, y_axis, z_axis)
+	_override_rot[idx(end)] = basis.get_rotation_quaternion().normalized()
+	_has_override[idx(end)] = 1
+
+
 func ik_leg(side: String, ankle_target: Vector3, pole: Vector3, foot_yaw_deg: float) -> void:
 	var upper: String = "thigh_" + side
 	var lower: String = "calf_" + side
