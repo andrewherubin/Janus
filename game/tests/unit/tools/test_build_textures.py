@@ -15,6 +15,22 @@ if str(TOOLS_DIR) not in sys.path:
 
 import build_textures as textures  # noqa: E402
 
+_ORIGINAL_ENCODE_PNG = textures._encode_png
+_ENCODE_CACHE: dict[tuple[int, int, int, int], tuple[list[list[int]], bytes]] = {}
+
+
+def _patch_cached_encoding(monkeypatch) -> None:
+    def cached_encode(width, height, rows, color_type=2):
+        key = (id(rows), width, height, color_type)
+        entry = _ENCODE_CACHE.get(key)
+        if entry is not None and entry[0] is rows:
+            return entry[1]
+        encoded = _ORIGINAL_ENCODE_PNG(width, height, rows, color_type)
+        _ENCODE_CACHE[key] = (rows, encoded)
+        return encoded
+
+    monkeypatch.setattr(textures, "_encode_png", cached_encode)
+
 EXPECTED_TEXTURES = [
     "ground_grass",
     "ground_grass_n",
@@ -182,12 +198,13 @@ def _channel_stats(rows, color_type, channel):
     low = 255
     high = 0
     for row in rows:
-        for i in range(channel, len(row), channels):
-            value = row[i]
-            total += value
-            count += 1
-            low = min(low, value)
-            high = max(high, value)
+        values = row[channel::channels]
+        if not values:
+            continue
+        total += sum(values)
+        count += len(values)
+        low = min(low, min(values))
+        high = max(high, max(values))
     return total / count / 255.0, low / 255.0, high / 255.0
 
 
@@ -270,7 +287,8 @@ def test_sky_panorama_and_smoke_puff_properties():
     assert corner_alpha < 0.05
 
 
-def test_build_all_writes_files_and_check_roundtrips(tmp_path):
+def test_build_all_writes_files_and_check_roundtrips(tmp_path, monkeypatch):
+    _patch_cached_encoding(monkeypatch)
     written = textures.build_all(tmp_path)
     assert len(written) == len(EXPECTED_TEXTURES)
     for stem in EXPECTED_TEXTURES:
@@ -291,7 +309,8 @@ def test_build_all_writes_files_and_check_roundtrips(tmp_path):
         raise AssertionError("check mode should fail when a texture drifts")
 
 
-def test_committed_textures_match_generator_output():
+def test_committed_textures_match_generator_output(monkeypatch):
+    _patch_cached_encoding(monkeypatch)
     textures_dir = REPO_ROOT / "game" / "assets" / "textures"
     assert textures_dir.is_dir()
     checked = textures.build_all(textures_dir, check=True)
@@ -312,7 +331,8 @@ def test_committed_textures_match_generator_output():
     assert total_bytes <= 15 * 1024 * 1024, f"texture set exceeds 15 MB budget: {total_bytes}"
 
 
-def test_cli_list_out_and_check(tmp_path, capsys):
+def test_cli_list_out_and_check(tmp_path, capsys, monkeypatch):
+    _patch_cached_encoding(monkeypatch)
     assert textures.main(["--list"]) == 0
     listed = [line.strip() for line in capsys.readouterr().out.splitlines() if line.strip()]
     assert listed == EXPECTED_TEXTURES

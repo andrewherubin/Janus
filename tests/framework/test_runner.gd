@@ -13,17 +13,37 @@ const DEFAULT_TEST_DIRS: Array[String] = [
 const TestErrorLogger = preload("res://tests/framework/test_error_logger.gd")
 
 var _test_dirs: Array[String] = []
+var _explicit_files: Array[String] = []
 var _filter: String = ""
+var _shard_index: int = 0
+var _shard_count: int = 1
+var _timings_json: String = ""
+var _allow_empty: bool = false
 var _passed: int = 0
 var _failed: int = 0
 var _test_files: int = 0
 var _error: String = ""
 var _logger = null
+var _timings_files: Dictionary = {}
+var _timings_tests: Dictionary = {}
 
 
-func _init(test_dirs: Array[String] = [], filter: String = "") -> void:
+func _init(
+	test_dirs: Array[String] = [],
+	filter: String = "",
+	explicit_files: Array[String] = [],
+	shard_index: int = 0,
+	shard_count: int = 1,
+	timings_json: String = "",
+	allow_empty: bool = false,
+) -> void:
 	_test_dirs = test_dirs if not test_dirs.is_empty() else DEFAULT_TEST_DIRS.duplicate()
+	_explicit_files = explicit_files.duplicate()
 	_filter = filter
+	_shard_index = shard_index
+	_shard_count = max(1, shard_count)
+	_timings_json = timings_json
+	_allow_empty = allow_empty
 
 
 ## Run all matching tests. Returns a summary dictionary and prints a machine-readable
@@ -33,17 +53,27 @@ func run() -> Dictionary:
 	_failed = 0
 	_test_files = 0
 	_error = ""
+	_timings_files = {}
+	_timings_tests = {}
 
 	_logger = TestErrorLogger.new()
 	OS.add_logger(_logger)
-	var files: Array[String] = _discover_test_files()
+	var all_files: Array[String] = _discover_test_files()
+	var files: Array[String] = []
+	for index: int in range(all_files.size()):
+		if index % _shard_count == _shard_index:
+			files.append(all_files[index])
 	for file_path: String in files:
+		var file_start: int = Time.get_ticks_usec()
 		_run_file(file_path)
+		_timings_files[file_path] = float(Time.get_ticks_usec() - file_start) / 1000.0
 	OS.remove_logger(_logger)
 	_logger = null
 
-	if _passed == 0 and _failed == 0 and _error.is_empty():
+	if not _allow_empty and _passed == 0 and _failed == 0 and _error.is_empty():
 		_error = "No tests matched (dirs=%s, filter=%s)" % [str(_test_dirs), _filter]
+	if _error.is_empty() and not _timings_json.is_empty():
+		_write_timings()
 
 	var summary: Dictionary = {
 		"passed": _passed,
@@ -63,7 +93,23 @@ func run() -> Dictionary:
 	return summary
 
 
+func _write_timings() -> void:
+	var file: FileAccess = FileAccess.open(_timings_json, FileAccess.WRITE)
+	if file == null:
+		_error = "Could not write timings JSON: %s" % _timings_json
+		return
+	file.store_string(JSON.stringify({"files": _timings_files, "tests": _timings_tests}))
+	file.close()
+
+
 func _discover_test_files() -> Array[String]:
+	if not _explicit_files.is_empty():
+		var explicit: Array[String] = []
+		for path: String in _explicit_files:
+			if not explicit.has(path):
+				explicit.append(path)
+		explicit.sort()
+		return explicit
 	var files: Array[String] = []
 	for root: String in _test_dirs:
 		_collect_test_files(root, files)
@@ -120,6 +166,7 @@ func _run_file(path: String) -> void:
 
 func _run_test(script: GDScript, display_name: String, method_name: String) -> void:
 	# Fresh instance per test isolates state between test methods.
+	var test_start: int = Time.get_ticks_usec()
 	var instance: Object = script.new()
 	instance.call("set_current_test", display_name)
 	_logger.reset()
@@ -135,6 +182,7 @@ func _run_test(script: GDScript, display_name: String, method_name: String) -> v
 		failures.append("%s: engine error during test: %s" % [display_name, engine_error])
 	if failures.is_empty() and int(instance.call("get_assertion_count")) == 0:
 		failures.append("%s: test made no assertions (empty test or aborted by a runtime error)" % display_name)
+	_timings_tests[display_name] = float(Time.get_ticks_usec() - test_start) / 1000.0
 	if failures.is_empty():
 		_passed += 1
 		print("PASS %s" % display_name)

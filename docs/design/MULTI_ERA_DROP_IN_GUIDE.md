@@ -19,9 +19,12 @@ Synthetic eras for tests live only under `game/tests/fixtures/`.
    mapping, default mission, preload manifest), `save` metadata.
 2. **Era Pack Data:** add catalogs under `game/data/eras/<era_id>/`
    (`eras.json`, `weapons.json`, `enemies.json`, `maps.json`, `missions.json`,
-   `identity.json`, era-specific sector/mission rules data) and validate them
-   with strict Python/GDScript validators in the same PR. The era also needs
-   its kit manifest (see step 8).
+   `identity.json`, era-specific sector/mission rules data, and per the signed
+   Mercenary & Section Work design `kit_<era>.json` — universal patterns are
+   resolved by the era kit manifest; see `MERCENARY_AND_SECTION_WORK.md` §2/§7
+   and `PLAYTEST_ROADMAP.md`) and validate them with strict Python/GDScript
+   validators in the same PR. The era also needs its kit manifest (detailed
+   in step 8 below).
 3. **Assets & Provenance:** put era art/audio/terrain under
    `game/assets/eras/<era_id>/...` with `manifest.json`, `PROVENANCE.md` and
    license files (CC0/PD default; CC-BY written approval; no BBC/Sonniss/

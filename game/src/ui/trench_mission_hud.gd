@@ -7,6 +7,7 @@ extends CanvasLayer
 ## briefing or result card is visible.
 
 const CompassScript = preload("res://game/src/ui/trench_compass.gd")
+const MovementRules = preload("res://game/src/rules/ww1_movement_rules.gd")
 const FONT_COLOR := Color(0.92, 0.87, 0.74, 0.97)
 const FONT_BRASS := Color(0.89, 0.73, 0.42, 0.98)
 const FONT_DIM := Color(0.76, 0.72, 0.60, 0.80)
@@ -164,8 +165,8 @@ func _build() -> void:
 	stamina_bar.position = Vector2(28.0, -55.0)
 	stamina_bar.size = Vector2(224.0, 10.0)
 	stamina_bar.show_percentage = false
-	stamina_bar.max_value = 100.0
-	stamina_bar.value = 100.0
+	stamina_bar.max_value = MovementRules.MAX_STAMINA
+	stamina_bar.value = MovementRules.MAX_STAMINA
 	style_bar(stamina_bar, Color(0.62, 0.54, 0.34))
 	gameplay_root.add_child(stamina_bar)
 	status_label = _make_label("", 15, FONT_DIM)
@@ -385,7 +386,8 @@ func refresh(s: Dictionary) -> void:
 	status_label.text = str(s.get("status_text", ""))
 	health_bar.value = float(s.get("health", 100.0))
 	health_bar.max_value = maxf(1.0, float(s.get("max_health", 100.0)))
-	stamina_bar.value = float(s.get("stamina", 100.0))
+	stamina_bar.max_value = maxf(1.0, float(s.get("max_stamina", MovementRules.MAX_STAMINA)))
+	stamina_bar.value = float(s.get("stamina", MovementRules.MAX_STAMINA))
 	compass.update_bearings(
 		float(s.get("bearing_deg", 0.0)),
 		s.get("objective_bearings", []) as Array,

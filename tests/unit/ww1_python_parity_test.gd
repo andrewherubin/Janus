@@ -306,6 +306,7 @@ func _movement_error(kind: String, args: Dictionary) -> String:
 func test_movement_parity_static_and_scenarios() -> void:
 	var fixture: Dictionary = _load_json(MOVEMENT_FIXTURE) as Dictionary
 	assert_eq(str(fixture["schema"]), "janus-ww1-movement-parity-v1")
+	_assert_trace(WW1MovementRules.movement_constants(), fixture["movement_constants"], "movement_constants")
 	_assert_trace(WW1MovementRules.capsule_profile(), fixture["capsule_profile"], "capsule_profile")
 	assert_in_delta(
 		WW1MovementRules.weapon_handling_multiplier(),

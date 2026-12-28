@@ -27,18 +27,155 @@ multi-era architecture stream. Manual 2-PC LAN validation, full gameplay replica
 manual GPU visual/performance review, manual movement feel QA, ADS sight-picture QA,
 legacy 2 km map/POI QA, WW1 co-op replication and manual WW1 UI/trench gameplay
 1080p/1280x720 visual/accessibility/listening QA remain partial/pending.
-**Mercenary & Section Work redesign (2026-12-28): signed-off design/roadmap;
-Phase 1B pure kit-pattern / era-manifest / Section Work rules, catalogs,
-strict validators and Python/GDScript parity are implemented on branch
-`ww1/p1-kit-section-work` (not wired into UI/runtime/ENet yet);** see the
-section below and `docs/design/MERCENARY_AND_SECTION_WORK.md` /
-`docs/design/PLAYTEST_ROADMAP.md`. Phase 1A (company/mercenary/recruitment/
-deeds/save v4) is a parallel stream not merged here. The current game/runtime
-and UI still run levels/XP/class/rarity/equip/save v3; in-flight playtest fixes
-(mouse look, jump/step-up/clipping, stamina, ladder/reload animation, mission
-clarity) live on separate branches and are not merged on this design branch.
+**Mercenary & Section Work redesign (2026-12-28): Phase 1A pure rules/data/save-v4 helpers and Phase 1B pure kit-pattern/era-manifest/Section Work rules, catalogs, validators and Python/GDScript parity are implemented and tested; neither is wired into GameState/UI/runtime yet.** See the Phase 1A/1B and roadmap sections below and `docs/design/MERCENARY_AND_SECTION_WORK.md` / `docs/design/PLAYTEST_ROADMAP.md`. The current shipped game path still runs levels/XP/class/rarity/equip/active save v3 until Phase 2/3 migration; Phase 0 playtest fixes (mouse look, jump, stamina, step-up, ladder traversal) and test-loop speedup are merged on main.
 
-## Mercenary & Section Work Redesign + Playtest Roadmap (Signed-Off Design, 2026-12-28; Phase 1B Pure Kit/Section Work Rules Implemented, Not Wired Into Runtime/UI Yet)
+## Mercenary & Section Work Redesign + Playtest Roadmap (Phase 1A + Phase 1B Pure Rules/Data Implemented 2026-12-28; UI/GameState/Runtime Wiring Pending)
+
+### Phase 1B - Kit Patterns, Era Kit Manifests, Capabilities & Section Work (Pure Rules/Data Implemented & Tested 2026-12-28; Not Wired Into Runtime/UI/ENet)
+
+### Phase 1A - Company, Mercenary, Recruitment, Deeds/Legends/Hall & Save v4 (Pure Rules/Data Implemented & Tested 2026-12-28; Not Wired Into GameState/UI/Runtime)
+
+- **Catalogs added/updated (strict validators wired into `python tools/dev.py verify`):**
+  `game/data/company_traits.json` (`janus-company-traits-v1`: canonical 9 positives /
+  7 flaws = 4 mild + 3 rough, capability-domain int-percent modifiers/grants, no
+  action-keyed traits), `game/data/deeds.json` (`janus-deeds-v1`: 13 shared deeds with
+  notable/solo/co-op tags), `game/data/company_rules.json`
+  (`janus-company-rules-v1`: Founder..Renowned tier costs/pools/flaw odds/mod chances/
+  kit-tier odds 60-32-8 vs 20-50-30, ledger constants, trait/mod caps + 75-125 clamp,
+  deed/Legend thresholds, Veteran/Legend pension formulas/caps, legacy fixtures
+  GBP 40/60/80, GBP 25 Benevolent Fund increments + patron tiers 25/50/100/250, keepsakes,
+  hard-modifier/copy keys; no real-money/time fields), and `game/data/ww1/identity_ww1.json`
+  (`janus-identity-v1`: period nicknames replacing modern callsigns, origins/backgrounds,
+  look pools `skin_tones`/`ages`/`builds`/`facial_hair`, per-side `visual_identity`
+  uniform/headgear/palette/insignia/tier trim). Validators/loaders in
+  `content/loaders.py` + `content/ww1_validation.py`; `era_profiles.json` adds the three
+  1A shared catalog paths/preload entries (leaves `content.catalogs.kit` for Phase 1B;
+  save metadata remains v3 until Phase 2).
+- **Pure Python rules (stdlib + core only, deterministic SplitMix64 + FNV-1a):**
+  `game/src/core/mercenary.py` (strict v4 Person/Origin/Look/KitRecipe/DeedEntry/Scar/
+  Record, rejects legacy fields and concrete item/slot ids, 100/70 wounded health,
+  display_name, catalog look/origin hooks), `core/deeds.py` (13 deed definitions,
+  event/mission-binding derivation, Legend tiers/eligibility/pensions/checklist,
+  deterministic keepsake), `core/recruitment.py` (portable SplitMix64/FNV `seed_for`,
+  TierDef, tier-budget/disjoint-domain candidate generation, kit-tier/mod rolls,
+  persisted intake/notice generation, free signing, roster cap, once-per-cycle notice,
+  advance_cycle, emergency free floor at zero funds), `core/company.py` (Company/Ledger/
+  Intake/Notice/Hall/Veterans/Memorial/Legacy states, found_company Founder + 3 Volunteers
+  + GBP 120, find_merc, settlement matrix with fees/hard+optional/deeds/wounds/scars/wear/
+  death gratuity clamped/memorial/kit loss/field-mod offers, treatment, Veteran/Legend
+  retirement with deployed block/Hall vs Veterans/keepsake/pensions, donations/patron
+  tiers/legacy fixtures, ledger append helpers, v4 profile conversion). New modules do
+  not import legacy progression/roster level/XP/class/rarity logic.
+- **Additive compatibility helpers:** `core/identity.py` period-nickname callsign pool
+  + catalog-driven name/nickname/origin/look/fallback helpers (`side_visual_identity`);
+  legacy `generate_identity`/`fill_identity_fields`/roster/UI identity path preserved
+  for unmigrated screens. `core/contracts.py` adds transparent `contract_terms`/fee/
+  risk/optional/intel/hard-modifier helpers and option fields without removing legacy
+  hidden/level fields yet. `core/combat.py` adds capability-revive constants/helpers
+  (4.0 s / 3.0 s Stretcher-Bearer channel, 25 HP cost, +50 heal, 30 s bleed, no
+  self-revive, effective aid >= 2) while keeping legacy Support-only check. Legacy
+  `core/roster.py`/`core/progression.py` and GDScript legacy UI fields remain until
+  Phase 2/3 (deferred deletions listed below).
+- **Clean v4 save helpers (additive; active save still v3):**
+  `platform_services/save.py` adds `janus-company-v1` schema v4 constants,
+  `validate_company_profile`/`CompanySchemaError`, `fresh_company_profile`/
+  `default_company_profile` (Founder + 3 free Volunteers + GBP 120, company-global +
+  `eras.<era_id>` buckets), `load_company_profile`/`save_company_profile` atomic writes
+  + backup rotation, `hard_reset_below_v4` (clears saves/backups/journal, no v3->v4
+  migration), `recover_company_from_backup` (v4-only), `is_below_company_v4`,
+  `company_patron_tier`, and `company_profile_summary`; strict validation rejects
+  legacy fields, unknown item ids/slots, invalid traits/kits/snapshots/era buckets.
+  Existing `default_profile`/`validate_profile`/`get_profile`/`save_profile`/
+  `recover_from_backup` v3 path is unchanged; Phase 2 switches GameState/SaveService
+  to v4.
+- **GDScript parity mirrors + shared fixtures:** `game/src/rules/mercenary_data.gd`
+  (inner v4 Origin/Look/KitRecipe/Record/DeedEntry/Scar/Person classes + strict
+  `v4_validation_error`/`validate_v4`/`from_v4_dict` while retaining legacy
+  `MercenaryData` fields for unmigrated UI), `company_rules.gd`,
+  `recruitment_rules.gd`, `deeds_rules.gd` (identical SplitMix64/FNV/portable outputs);
+  `game/src/rules/identity_rules.gd` callsign list switched to period nicknames.
+  Shared golden fixtures `game/tests/parity/company_v4_cases.json` +
+  `recruitment_legends_cases.json` generated by `tools/build_company_parity_fixtures.py`
+  (`--check` gated) and replayed by Python and GDScript tests.
+- **Tests added:** `game/tests/unit/core/test_mercenary_v4.py`,
+  `test_company_recruitment_v4.py`, `test_company_v4_edges.py`,
+  `test_company_v4_parity.py`, `game/tests/integration/content/
+  test_company_catalogs_validation.py`, `game/tests/integration/platform_services/
+  test_save_v4_company.py`, `test_save_v4_edges.py`, plus GDScript
+  `tests/unit/company_parity_test.gd` and `tests/unit/company_v4_rules_test.gd`
+  (catalog negatives, settlement/retirement/legacy flows, save v4 validation/
+  hard-reset/backup/recovery, deterministic parity).
+- **Transitional compatibility / deferred deletions (Phase 2/3):** active
+  GameState/SaveService/UI still consume legacy `MercenaryData` fields/callsigns,
+  levels/XP/class/rarity/equipment, hidden contract flags/player-level multiplier,
+  Support-only revive and save v3; `identity_ww1.json` keeps `legacy_transitional_fields`
+  (`callsigns`, uniform palettes/helmets, `class_gear_variants`, `class_model_variants`,
+  `class_role_titles`, `class_accents`, gear labels) because unmigrated UI/validators/tests
+  still read them, while new canonical look/visual_identity/nickname fields are the new
+  source. Deferred destructive deletions: legacy identity class tables/origin-uniform
+  coupling, `core/roster.py` rarity/capacity/class/equipment, `core/progression.py` XP/
+  spec/player level, `roles_ww1.json` role/class/kit blocks (Phase 1B), hidden contract
+  fields/`reward_multiplier_for_level`, Support-only `can_revive_class` checks,
+  `MercenaryData` legacy fields, v3 save path/`era_pref` metadata, and legacy UI tests.
+  Not yet wired: GameState/UI/runtime consumption, Phase 1B kit/Section Work
+  (pure rules/catalogs/parity implemented in its stream), ENet protocol v4,
+  manual QA/Gates.
+
+- **Phase 1B implemented (branch `ww1/p1-kit-section-work`, not wired into
+  runtime/UI/ENet yet):**
+  - Shared catalog `game/data/kit_patterns.json` (`janus-kit-patterns-v1`):
+    14 capabilities, 6 mod families, 10 universal patterns, 9 crew-task
+    templates, signed bounds/constants (3 tiers, 0.20 total / +1 domain cap,
+    75–125 clamp, 3–7 items) with no era ids/items/copy.
+  - WW1 manifest `game/data/ww1/kit_ww1.json` (`janus-era-kit-v1`): 8 WW1
+    patterns × British/German sides × Issue/Veteran/Signature tiers (36 items
+    incl. real weapon ids, 16 upgrade items, field-store signal flares), 6
+    mod bindings, 8 era crew tasks with fast specialist/generic slower
+    fallbacks, visual identity, `black_powder: "issue"`, signature within
+    +20% total / +1 per domain and no new verbs.
+  - Pure Python `game/src/core/kit_patterns.py` (patterns/trait-catalog/
+    manifest/recipe validation, resolution with era/side/cross-era checks,
+    capability clamp math 75–125, grants/clamps, active trait domains, soft
+    labels, advisory coverage board, tier power delta, black-powder policy,
+    fallbacks) and `game/src/core/section_work.py` (soft roles/advisory
+    coverage, 1–7 scaling table, fast-vs-generic work time, pin/lane/breach
+    helpers, `aid>=2` revive 4 s/3 s channel + 25 HP cost/+50 heal/30 s bleed/
+    no self-revive, team relief + explicit 3 s abandon-down, capped credits/
+    citations, contract-only field-store validation/use, withdraw config).
+  - Additive mission/sector data: `missions_ww1.json` gains exact 1–7
+    `player_scaling`, 8 `crew_tasks`, 4 `lanes` weights/anchors, 2
+    `field_stores` per mission, `support_calls`, `withdraw` (team relief +
+    3 s abandon-down), deed event bindings, transparent `base_fee`/`hard_fee`/
+    `optional_bonus`/`optional_label`/`risk`/`intel`/`hard_modifiers` (no
+    hidden flags/player-level multiplier); `sector_ancre_juniper.json` gains
+    side-symmetric `lanes` + `work_anchors`; existing mission/sector fields
+    and `roles_ww1.json` role/class blocks remain intact for unmigrated UI/
+    GameState/tests (transitional).
+  - Strict content validation: `loaders.py` (`validate_kit_patterns`,
+    `load_kit_patterns`), `ww1_validation.py` (`validate_ww1_kit`,
+    `load_ww1_kit`, extended sector/mission validation + field-store/kit cross
+    checks), `tools/validate_content.py` wired in `dev.py verify`.
+  - `era_profiles.json` + Python/GDScript profile/registry: `content.catalogs.kit`
+    (ww1 kit manifest) and `kit_patterns` catalog path + preload entries and
+    loading-plan `kit_manifest`/`kit_patterns`; synthetic
+    `test_1918_front` fixture now points at
+    `game/tests/fixtures/multi_era/synthetic_kit_test_1918.json` (different
+    labels/items/patterns subset/siege-only black powder) proving shared rules
+    resolve/copy from manifests with zero WW1 hardcodes.
+  - GDScript parity mirrors `game/src/rules/kit_rules.gd`,
+    `section_work_rules.gd`; shared golden fixtures
+    `game/tests/parity/era_kit_cases.json`,
+    `section_work_cases.json` generated/checked by reproducible
+    `tools/build_kit_parity_fixtures.py` and replayed in pytest + GDScript.
+  - **Deferred/transitional (not done here):** `roles_ww1.json` role/class/kit
+    blocks and existing mission `roles` catalog stay until Phase 2/3 consumers
+    migrate; runtime/UI/trench mission/GameState/SaveService/ENet are untouched
+    (no revive/crew-task/scaling wiring live yet, Support-only revive and
+    levels/XP/class/rarity/save v3 still current runtime behavior); Phase 1A
+    company/save v4 catalogs (`company_traits.json`, `deeds.json`,
+    `company_rules.json`) are merged in the shared tree (kit manifest validation
+    uses canonical shared trait/mod domain specs and accepts a trait catalog if
+    supplied).
 
 - **Signed-off canonical design:** `docs/design/MERCENARY_AND_SECTION_WORK.md`
   (user-approved direction + critical review resolving contradictions across
@@ -73,9 +210,11 @@ clarity) live on separate branches and are not merged on this design branch.
   parity; Phase 2 3-tab UI/dossier/draft/Hall/results + probes; Phase 3 trench
   runtime integration; Phase 4 ENet protocol v4 co-op replication/settlement/
   smokes/reconnect; Phase 5 tuning/QA/next-era design/legacy cleanup. Design
-  is signed off; **Phase 1B pure rules/data slice landed; Phase 1A, UI, runtime
-  integration, co-op protocol v4 and save v4 remain pending** and Gates 1–5
-  remain unsigned.
+  is signed off; **Phase 1A and Phase 1B pure rules/data slices are
+  implemented (1B kit/Section Work rules/catalogs/validators/parity; 1A
+  company/recruitment/deeds/save-v4 helpers); UI, runtime integration, co-op
+  protocol v4 and active save-v4 wiring remain pending** and Gates 1–5 remain
+  unsigned.
 - **Phase 1B implemented (branch `ww1/p1-kit-section-work`, not wired into
   runtime/UI/ENet yet):**
   - Shared catalog `game/data/kit_patterns.json` (`janus-kit-patterns-v1`):
@@ -143,10 +282,9 @@ clarity) live on separate branches and are not merged on this design branch.
   `CHANGE_MAP.md`, `MULTI_ERA_ARCHITECTURE.md`, `MULTI_ERA_DROP_IN_GUIDE.md`,
   `WW1_VERTICAL_SLICE.md`, `NEXT_ERA_CARRYOVER.md` and `INVARIANTS.md` (pending
   amendment note for Support-only revive capability) point at the signed
-  design/roadmap; Phase 1B pure rules/data are implemented per the section
-  above while current runtime/UI still run the inherited roster/XP/class/
-  rarity/save-v3 system.
-
+  design/roadmap; Phase 1A and Phase 1B pure rules/data are implemented per the
+  sections above while current runtime/UI still run the inherited roster/XP/
+  class/rarity/save-v3 system.
 ## WW1 Trench Mission Runtime Slice (Implemented on branch `ww1/trench-runtime`, 2026-12-28; Wired Into Normal Solo Flow via `ww1/mission-flow`, Co-op Replication Pending, Not Gate-Signed)
 
 - **New isolated mission runtime:** `game/src/ui/trench_mission.tscn/.gd`

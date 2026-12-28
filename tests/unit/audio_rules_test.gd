@@ -79,6 +79,7 @@ func test_normalize_settings_clamps_ranges_and_migrates_legacy_fields():
 
 
 func test_bus_volume_conversion_respects_mute_and_zero():
+	AudioManager.ensure_buses()
 	assert_greater_equal(AudioManager.bus_index("SFX"), 0)
 	var settings := AudioRules.default_settings()
 	settings["master_volume"] = 50.0

@@ -347,8 +347,35 @@ def validate_standards(repo_root: Path | None = None) -> Dict[str, Any]:
     expect(movement.get("mode") == "heavy_simulation", "movement block must be heavy_simulation")
     expect(movement.get("stamina_limited_sprint") is True, "heavy simulation requires stamina-limited sprint")
     expect(movement.get("sprint_while_aiming") is False, "heavy simulation disables sprint while aiming")
-    expect(movement.get("jump_enabled") is False, "heavy simulation disables decorative jump")
+    expect(movement.get("sprint_while_crouched") is False, "heavy simulation disables sprint while crouched")
+    expect(movement.get("jump_enabled") is True, "playtest movement decision enables a grounded jump")
     expect(movement.get("walk_speed_m_s", 99) <= movement.get("sprint_speed_m_s", 0), "movement speeds inconsistent")
+    expect(movement.get("capsule_radius_m") == 0.4, "movement capsule radius must stay 0.4 m")
+    expect(movement.get("capsule_diameter_m") == 0.8, "movement capsule diameter must stay 0.8 m")
+    expect(movement.get("floor_snap_m") == 0.35, "movement floor snap must stay 0.35 m")
+    expect(movement.get("max_floor_angle_deg") == 46.0, "movement max floor angle must stay 46 deg")
+    expect(0.45 <= movement.get("step_height_m", 0.0) <= 0.55, "step height must stay in 0.45-0.55 m")
+    expect(movement.get("max_stamina", 0.0) >= 150.0, "sprint stamina must be comfortable for playtest")
+    expect(0.0 < movement.get("sprint_drain_per_s", 0.0) <= 10.0, "sprint drain must give a long sprint")
+    expect(movement.get("sprint_recovery_per_s", 0.0) >= 15.0, "sprint recovery must be brisk")
+    expect(0.0 < movement.get("sprint_exhaust_cooldown_s", 9.0) <= 1.2, "exhaustion cooldown must be short")
+    expect(movement.get("sprint_min_start_stamina", 0.0) == 5.0, "sprint restart threshold must be 5")
+    expect(movement.get("max_stamina", 0.0) / max(movement.get("sprint_drain_per_s", 1.0), 0.001) >= 18.0, "full sprint must last at least 18 s")
+    jump_apex = movement.get("jump_apex_m", 0.0)
+    expect(0.85 <= jump_apex <= 1.1, "grounded jump apex must clear low steps without clearing trench walls")
+    expect(movement.get("jump_velocity_m_s", 0.0) > 0.0 and movement.get("jump_gravity_m_s2", 0.0) > 0.0, "jump velocity/gravity must be positive")
+    expect(
+        abs(
+            movement.get("jump_velocity_m_s", 0.0) ** 2
+            / (2.0 * max(movement.get("jump_gravity_m_s2", 1.0), 0.001))
+            - jump_apex
+        ) <= 0.01,
+        "jump apex must match velocity/gravity",
+    )
+    expect(jump_apex > movement.get("step_height_m", 0.0), "jump must reach above step height")
+    expect(jump_apex < 2.0, "jump must not clear 2.3 m trench walls")
+    expect(movement.get("jump_coyote_s", 0.0) > 0.0 and movement.get("jump_buffer_s", 0.0) > 0.0, "jump coyote/buffer timers required")
+    expect(bool(gate0.get("movement_playtest_update", "")), "Gate 0 movement playtest revision must be recorded")
 
     frame = data.get("frame_budget_ms", {})
     gpu_parts = (

@@ -180,6 +180,13 @@ func test_kit_validation_and_resolution_errors() -> void:
 	var is_none: Variant = KitRulesScript.validate_black_powder_policy(_mutate(ww1, ["black_powder"], "none"))
 	assert_true(typeof(is_none) == TYPE_ARRAY and not (is_none as Array).is_empty())
 
+	if FileAccess.file_exists("res://game/data/company_traits.json"):
+		var company_traits: Dictionary = _load_json("res://game/data/company_traits.json") as Dictionary
+		var domains: Variant = KitRulesScript.validate_trait_catalog(company_traits)
+		assert_true(typeof(domains) == TYPE_DICTIONARY and not (domains as Dictionary).has("error"))
+		assert_eq(KitRulesScript.validate_era_kit_manifest(ww1, patterns, company_traits).size(), 0)
+		assert_eq(KitRulesScript.validate_era_kit_manifest(synthetic, patterns, company_traits).size(), 0)
+
 
 func test_section_work_rules_errors_and_edges() -> void:
 	var table: Dictionary = SectionRulesScript.SCALING_BRACKETS

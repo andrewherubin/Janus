@@ -1,0 +1,3012 @@
+{
+  "emergency_floor_cases": [
+    {
+      "era_id": "ww1",
+      "expected_company": {
+        "active_era_id": "ww1",
+        "contracts_settled": 0,
+        "cycle": 0,
+        "discovery": {
+          "entries": []
+        },
+        "fees_earned": 0,
+        "hall_of_fame": [],
+        "id": "company-ba02f5f0cad10bd7",
+        "intake": {
+          "candidates": [
+            {
+              "deeds": [],
+              "kit": {
+                "mods": [],
+                "pattern_id": "sapper",
+                "tier": "veteran",
+                "wear": 0
+              },
+              "look": {
+                "age": "seasoned",
+                "build": "wiry",
+                "facial_hair": "moustache",
+                "skin_tone": "light"
+              },
+              "name": "Greta Stone",
+              "nickname": "Ginger",
+              "origin": {
+                "background": "Tended alpine woods and hunted deer; quiet on his feet and deadly patient.",
+                "era_id": "ww1",
+                "label": "Bavarian Forester",
+                "origin_id": "bavarian_forester"
+              },
+              "record": {
+                "contracts": 0,
+                "downed": 0,
+                "extracted": 0,
+                "hard_contracts": 0,
+                "hard_extracted": 0,
+                "last_contract_id": null,
+                "last_era_id": null,
+                "last_mission_id": null,
+                "last_side": null,
+                "optional_objectives": 0
+              },
+              "recruit_tier": "volunteer",
+              "scars": [],
+              "traits": [
+                "iron_gut",
+                "short_sighted"
+              ],
+              "uuid": "merc-61a6e9ebf72b955d",
+              "wounded": false
+            },
+            {
+              "deeds": [],
+              "kit": {
+                "mods": [],
+                "pattern_id": "line",
+                "tier": "veteran",
+                "wear": 0
+              },
+              "look": {
+                "age": "young",
+                "build": "stocky",
+                "facial_hair": "clean",
+                "skin_tone": "light"
+              },
+              "name": "Elsa Quill",
+              "nickname": "Cobber",
+              "origin": {
+                "background": "Came off a sheep station in the back country; dry humour and a straight shot.",
+                "era_id": "ww1",
+                "label": "Australian Outback",
+                "origin_id": "australian_outback"
+              },
+              "record": {
+                "contracts": 0,
+                "downed": 0,
+                "extracted": 0,
+                "hard_contracts": 0,
+                "hard_extracted": 0,
+                "last_contract_id": null,
+                "last_era_id": null,
+                "last_mission_id": null,
+                "last_side": null,
+                "optional_objectives": 0
+              },
+              "recruit_tier": "volunteer",
+              "scars": [],
+              "traits": [
+                "keen_eye",
+                "game_leg"
+              ],
+              "uuid": "merc-2c045d1f903432e6",
+              "wounded": false
+            },
+            {
+              "deeds": [],
+              "kit": {
+                "mods": [],
+                "pattern_id": "signaller",
+                "tier": "issue",
+                "wear": 0
+              },
+              "look": {
+                "age": "young",
+                "build": "stocky",
+                "facial_hair": "clean",
+                "skin_tone": "fair"
+              },
+              "name": "Ada Graves",
+              "nickname": "Buster",
+              "origin": {
+                "background": "Worked the Hanover rail yards; keeps timetables in his head and never wastes a round.",
+                "era_id": "ww1",
+                "label": "Hanover Railman",
+                "origin_id": "hanover_railman"
+              },
+              "record": {
+                "contracts": 0,
+                "downed": 0,
+                "extracted": 0,
+                "hard_contracts": 0,
+                "hard_extracted": 0,
+                "last_contract_id": null,
+                "last_era_id": null,
+                "last_mission_id": null,
+                "last_side": null,
+                "optional_objectives": 0
+              },
+              "recruit_tier": "volunteer",
+              "scars": [],
+              "traits": [
+                "strong_back",
+                "shaky_hands"
+              ],
+              "uuid": "merc-fda418f4b6506d7f",
+              "wounded": false
+            }
+          ],
+          "cycle": 0,
+          "era_id": "ww1",
+          "nonce": 1
+        },
+        "journal": {
+          "entries": []
+        },
+        "ledger": {
+          "entries": [
+            {
+              "amount": 0,
+              "candidates": [
+                "merc-61a6e9ebf72b955d",
+                "merc-2c045d1f903432e6",
+                "merc-fda418f4b6506d7f"
+              ],
+              "cycle": 0,
+              "kind": "emergency_volunteer_intake",
+              "ledger_after": 120,
+              "ledger_before": 120
+            }
+          ],
+          "funds": 120
+        },
+        "legacy": {
+          "benevolent_fund": 0,
+          "fixtures": []
+        },
+        "memorial": [],
+        "notice": {
+          "candidates": [],
+          "cost": 0,
+          "cycle": 0,
+          "pattern_choice": null,
+          "tier": null,
+          "used": false
+        },
+        "onboarding": {},
+        "pension_total_paid": 0,
+        "roster": [],
+        "seed": 1916,
+        "settings": {},
+        "veterans": []
+      },
+      "expected_triggered": true,
+      "seed": 1916,
+      "starting_funds": 120
+    },
+    {
+      "era_id": "ww1",
+      "expected_company": {
+        "active_era_id": "ww1",
+        "contracts_settled": 0,
+        "cycle": 0,
+        "discovery": {
+          "entries": []
+        },
+        "fees_earned": 0,
+        "hall_of_fame": [],
+        "id": "company-723603418722fbbd",
+        "intake": {
+          "candidates": [
+            {
+              "deeds": [],
+              "kit": {
+                "mods": [],
+                "pattern_id": "heavy",
+                "tier": "veteran",
+                "wear": 0
+              },
+              "look": {
+                "age": "young",
+                "build": "broad",
+                "facial_hair": "stubble",
+                "skin_tone": "umber"
+              },
+              "name": "Petra North",
+              "nickname": "Brick",
+              "origin": {
+                "background": "Worked the Kentish harvests before the colours called; patient and used to long days.",
+                "era_id": "ww1",
+                "label": "Kent Hop Picker",
+                "origin_id": "kent_hop_picker"
+              },
+              "record": {
+                "contracts": 0,
+                "downed": 0,
+                "extracted": 0,
+                "hard_contracts": 0,
+                "hard_extracted": 0,
+                "last_contract_id": null,
+                "last_era_id": null,
+                "last_mission_id": null,
+                "last_side": null,
+                "optional_objectives": 0
+              },
+              "recruit_tier": "volunteer",
+              "scars": [],
+              "traits": [
+                "field_wise",
+                "by_the_book",
+                "shaky_hands"
+              ],
+              "uuid": "merc-f36cdbb8c9cbb3a3",
+              "wounded": false
+            },
+            {
+              "deeds": [],
+              "kit": {
+                "mods": [],
+                "pattern_id": "skirmisher",
+                "tier": "veteran",
+                "wear": 0
+              },
+              "look": {
+                "age": "young",
+                "build": "broad",
+                "facial_hair": "stubble",
+                "skin_tone": "deep"
+              },
+              "name": "Orson Kessler",
+              "nickname": "Sparrow",
+              "origin": {
+                "background": "Worked the Hanover rail yards; keeps timetables in his head and never wastes a round.",
+                "era_id": "ww1",
+                "label": "Hanover Railman",
+                "origin_id": "hanover_railman"
+              },
+              "record": {
+                "contracts": 0,
+                "downed": 0,
+                "extracted": 0,
+                "hard_contracts": 0,
+                "hard_extracted": 0,
+                "last_contract_id": null,
+                "last_era_id": null,
+                "last_mission_id": null,
+                "last_side": null,
+                "optional_objectives": 0
+              },
+              "recruit_tier": "volunteer",
+              "scars": [],
+              "traits": [
+                "steady_nerves",
+                "hard_of_hearing",
+                "game_leg"
+              ],
+              "uuid": "merc-4e24a7dbca6ae4dd",
+              "wounded": false
+            },
+            {
+              "deeds": [],
+              "kit": {
+                "mods": [],
+                "pattern_id": "signaller",
+                "tier": "issue",
+                "wear": 0
+              },
+              "look": {
+                "age": "seasoned",
+                "build": "wiry",
+                "facial_hair": "clean",
+                "skin_tone": "umber"
+              },
+              "name": "Viktor Bramwell",
+              "nickname": "Frost",
+              "origin": {
+                "background": "Cut coal in the Valleys; reads dark ground and keeps his head when the earth shakes.",
+                "era_id": "ww1",
+                "label": "Welsh Collier",
+                "origin_id": "welsh_collier"
+              },
+              "record": {
+                "contracts": 0,
+                "downed": 0,
+                "extracted": 0,
+                "hard_contracts": 0,
+                "hard_extracted": 0,
+                "last_contract_id": null,
+                "last_era_id": null,
+                "last_mission_id": null,
+                "last_side": null,
+                "optional_objectives": 0
+              },
+              "recruit_tier": "volunteer",
+              "scars": [],
+              "traits": [
+                "keen_eye",
+                "by_the_book"
+              ],
+              "uuid": "merc-6c0a41d45feb2415",
+              "wounded": false
+            }
+          ],
+          "cycle": 0,
+          "era_id": "ww1",
+          "nonce": 1
+        },
+        "journal": {
+          "entries": []
+        },
+        "ledger": {
+          "entries": [
+            {
+              "amount": 0,
+              "candidates": [
+                "merc-f36cdbb8c9cbb3a3",
+                "merc-4e24a7dbca6ae4dd",
+                "merc-6c0a41d45feb2415"
+              ],
+              "cycle": 0,
+              "kind": "emergency_volunteer_intake",
+              "ledger_after": 0,
+              "ledger_before": 0
+            }
+          ],
+          "funds": 0
+        },
+        "legacy": {
+          "benevolent_fund": 0,
+          "fixtures": []
+        },
+        "memorial": [],
+        "notice": {
+          "candidates": [],
+          "cost": 0,
+          "cycle": 0,
+          "pattern_choice": null,
+          "tier": null,
+          "used": false
+        },
+        "onboarding": {},
+        "pension_total_paid": 0,
+        "roster": [],
+        "seed": 7,
+        "settings": {},
+        "veterans": []
+      },
+      "expected_triggered": true,
+      "seed": 7,
+      "starting_funds": 0
+    }
+  ],
+  "fresh_company_cases": [
+    {
+      "era_id": "ww1",
+      "expected_company": {
+        "active_era_id": "ww1",
+        "contracts_settled": 0,
+        "cycle": 0,
+        "discovery": {
+          "entries": []
+        },
+        "fees_earned": 0,
+        "hall_of_fame": [],
+        "id": "company-ba02f5f0cad10bd7",
+        "intake": {
+          "candidates": [
+            {
+              "deeds": [],
+              "kit": {
+                "mods": [],
+                "pattern_id": "heavy",
+                "tier": "veteran",
+                "wear": 0
+              },
+              "look": {
+                "age": "weathered",
+                "build": "wiry",
+                "facial_hair": "moustache",
+                "skin_tone": "light"
+              },
+              "name": "Nadia Kane",
+              "nickname": "Frost",
+              "origin": {
+                "background": "Worked the Kentish harvests before the colours called; patient and used to long days.",
+                "era_id": "ww1",
+                "label": "Kent Hop Picker",
+                "origin_id": "kent_hop_picker"
+              },
+              "record": {
+                "contracts": 0,
+                "downed": 0,
+                "extracted": 0,
+                "hard_contracts": 0,
+                "hard_extracted": 0,
+                "last_contract_id": null,
+                "last_era_id": null,
+                "last_mission_id": null,
+                "last_side": null,
+                "optional_objectives": 0
+              },
+              "recruit_tier": "volunteer",
+              "scars": [],
+              "traits": [
+                "gentle_hands",
+                "green"
+              ],
+              "uuid": "merc-8d390840a33f008a",
+              "wounded": false
+            },
+            {
+              "deeds": [],
+              "kit": {
+                "mods": [],
+                "pattern_id": "medic",
+                "tier": "issue",
+                "wear": 0
+              },
+              "look": {
+                "age": "seasoned",
+                "build": "wiry",
+                "facial_hair": "beard",
+                "skin_tone": "light"
+              },
+              "name": "Hilde Carrow",
+              "nickname": "Sandy",
+              "origin": {
+                "background": "Dug seams in the Ruhr; strong-backed, suspicious of officers, and steady underground.",
+                "era_id": "ww1",
+                "label": "Ruhr Miner",
+                "origin_id": "ruhr_miner"
+              },
+              "record": {
+                "contracts": 0,
+                "downed": 0,
+                "extracted": 0,
+                "hard_contracts": 0,
+                "hard_extracted": 0,
+                "last_contract_id": null,
+                "last_era_id": null,
+                "last_mission_id": null,
+                "last_side": null,
+                "optional_objectives": 0
+              },
+              "recruit_tier": "volunteer",
+              "scars": [],
+              "traits": [
+                "steady_nerves",
+                "loud_footed"
+              ],
+              "uuid": "merc-472f978e9c73b28d",
+              "wounded": false
+            },
+            {
+              "deeds": [],
+              "kit": {
+                "mods": [],
+                "pattern_id": "duelist",
+                "tier": "veteran",
+                "wear": 0
+              },
+              "look": {
+                "age": "weathered",
+                "build": "broad",
+                "facial_hair": "moustache",
+                "skin_tone": "deep"
+              },
+              "name": "Aldric Mercer",
+              "nickname": "Sparrow",
+              "origin": {
+                "background": "Worked the Kentish harvests before the colours called; patient and used to long days.",
+                "era_id": "ww1",
+                "label": "Kent Hop Picker",
+                "origin_id": "kent_hop_picker"
+              },
+              "record": {
+                "contracts": 0,
+                "downed": 0,
+                "extracted": 0,
+                "hard_contracts": 0,
+                "hard_extracted": 0,
+                "last_contract_id": null,
+                "last_era_id": null,
+                "last_mission_id": null,
+                "last_side": null,
+                "optional_objectives": 0
+              },
+              "recruit_tier": "volunteer",
+              "scars": [],
+              "traits": [
+                "field_wise",
+                "shaky_hands"
+              ],
+              "uuid": "merc-73518c5c1a9e43ab",
+              "wounded": false
+            }
+          ],
+          "cycle": 0,
+          "era_id": "ww1",
+          "nonce": 0
+        },
+        "journal": {
+          "entries": []
+        },
+        "ledger": {
+          "entries": [],
+          "funds": 120
+        },
+        "legacy": {
+          "benevolent_fund": 0,
+          "fixtures": []
+        },
+        "memorial": [],
+        "notice": {
+          "candidates": [],
+          "cost": 0,
+          "cycle": 0,
+          "pattern_choice": null,
+          "tier": null,
+          "used": false
+        },
+        "onboarding": {},
+        "pension_total_paid": 0,
+        "roster": [
+          {
+            "deeds": [],
+            "kit": {
+              "mods": [],
+              "pattern_id": "line",
+              "tier": "issue",
+              "wear": 0
+            },
+            "look": {
+              "age": "seasoned",
+              "build": "lean",
+              "facial_hair": "beard",
+              "skin_tone": "fair"
+            },
+            "name": "Vera Falk",
+            "nickname": "Tiny",
+            "origin": {
+              "background": "Worked the Hanover rail yards; keeps timetables in his head and never wastes a round.",
+              "era_id": "ww1",
+              "label": "Hanover Railman",
+              "origin_id": "hanover_railman"
+            },
+            "record": {
+              "contracts": 0,
+              "downed": 0,
+              "extracted": 0,
+              "hard_contracts": 0,
+              "hard_extracted": 0,
+              "last_contract_id": null,
+              "last_era_id": null,
+              "last_mission_id": null,
+              "last_side": null,
+              "optional_objectives": 0
+            },
+            "recruit_tier": "founder",
+            "scars": [],
+            "traits": [
+              "iron_gut",
+              "hard_of_hearing"
+            ],
+            "uuid": "merc-90b49aba91530878",
+            "wounded": false
+          }
+        ],
+        "seed": 1916,
+        "settings": {},
+        "veterans": []
+      },
+      "seed": 1916
+    },
+    {
+      "era_id": "ww1",
+      "expected_company": {
+        "active_era_id": "ww1",
+        "contracts_settled": 0,
+        "cycle": 0,
+        "discovery": {
+          "entries": []
+        },
+        "fees_earned": 0,
+        "hall_of_fame": [],
+        "id": "company-723603418722fbbd",
+        "intake": {
+          "candidates": [
+            {
+              "deeds": [],
+              "kit": {
+                "mods": [],
+                "pattern_id": "sapper",
+                "tier": "issue",
+                "wear": 0
+              },
+              "look": {
+                "age": "weathered",
+                "build": "stocky",
+                "facial_hair": "clean",
+                "skin_tone": "deep"
+              },
+              "name": "Lucian Blackwood",
+              "nickname": "Nipper",
+              "origin": {
+                "background": "Felled pines in the northern woods; carries a woodsman's patience and steady aim.",
+                "era_id": "ww1",
+                "label": "Canadian Timber Camp",
+                "origin_id": "canadian_timber_camp"
+              },
+              "record": {
+                "contracts": 0,
+                "downed": 0,
+                "extracted": 0,
+                "hard_contracts": 0,
+                "hard_extracted": 0,
+                "last_contract_id": null,
+                "last_era_id": null,
+                "last_mission_id": null,
+                "last_side": null,
+                "optional_objectives": 0
+              },
+              "recruit_tier": "volunteer",
+              "scars": [],
+              "traits": [
+                "field_wise",
+                "shaky_hands",
+                "green"
+              ],
+              "uuid": "merc-4609f873ea76cf30",
+              "wounded": false
+            },
+            {
+              "deeds": [],
+              "kit": {
+                "mods": [],
+                "pattern_id": "line",
+                "tier": "veteran",
+                "wear": 0
+              },
+              "look": {
+                "age": "young",
+                "build": "broad",
+                "facial_hair": "beard",
+                "skin_tone": "deep"
+              },
+              "name": "Aldric North",
+              "nickname": "Mac",
+              "origin": {
+                "background": "Came off a sheep station in the back country; dry humour and a straight shot.",
+                "era_id": "ww1",
+                "label": "Australian Outback",
+                "origin_id": "australian_outback"
+              },
+              "record": {
+                "contracts": 0,
+                "downed": 0,
+                "extracted": 0,
+                "hard_contracts": 0,
+                "hard_extracted": 0,
+                "last_contract_id": null,
+                "last_era_id": null,
+                "last_mission_id": null,
+                "last_side": null,
+                "optional_objectives": 0
+              },
+              "recruit_tier": "volunteer",
+              "scars": [],
+              "traits": [
+                "steady_nerves",
+                "hard_of_hearing"
+              ],
+              "uuid": "merc-e4158784009ee5f2",
+              "wounded": false
+            },
+            {
+              "deeds": [],
+              "kit": {
+                "mods": [],
+                "pattern_id": "marksman",
+                "tier": "veteran",
+                "wear": 0
+              },
+              "look": {
+                "age": "weathered",
+                "build": "wiry",
+                "facial_hair": "moustache",
+                "skin_tone": "deep"
+              },
+              "name": "Dagny Kane",
+              "nickname": "Taffy",
+              "origin": {
+                "background": "Came off a sheep station in the back country; dry humour and a straight shot.",
+                "era_id": "ww1",
+                "label": "Australian Outback",
+                "origin_id": "australian_outback"
+              },
+              "record": {
+                "contracts": 0,
+                "downed": 0,
+                "extracted": 0,
+                "hard_contracts": 0,
+                "hard_extracted": 0,
+                "last_contract_id": null,
+                "last_era_id": null,
+                "last_mission_id": null,
+                "last_side": null,
+                "optional_objectives": 0
+              },
+              "recruit_tier": "volunteer",
+              "scars": [],
+              "traits": [
+                "strong_back",
+                "loud_footed",
+                "by_the_book"
+              ],
+              "uuid": "merc-6b56f5e1ff96669d",
+              "wounded": false
+            }
+          ],
+          "cycle": 0,
+          "era_id": "ww1",
+          "nonce": 0
+        },
+        "journal": {
+          "entries": []
+        },
+        "ledger": {
+          "entries": [],
+          "funds": 120
+        },
+        "legacy": {
+          "benevolent_fund": 0,
+          "fixtures": []
+        },
+        "memorial": [],
+        "notice": {
+          "candidates": [],
+          "cost": 0,
+          "cycle": 0,
+          "pattern_choice": null,
+          "tier": null,
+          "used": false
+        },
+        "onboarding": {},
+        "pension_total_paid": 0,
+        "roster": [
+          {
+            "deeds": [],
+            "kit": {
+              "mods": [],
+              "pattern_id": "line",
+              "tier": "issue",
+              "wear": 0
+            },
+            "look": {
+              "age": "young",
+              "build": "stocky",
+              "facial_hair": "clean",
+              "skin_tone": "light"
+            },
+            "name": "Freya Rourke",
+            "nickname": "Buster",
+            "origin": {
+              "background": "Dug seams in the Ruhr; strong-backed, suspicious of officers, and steady underground.",
+              "era_id": "ww1",
+              "label": "Ruhr Miner",
+              "origin_id": "ruhr_miner"
+            },
+            "record": {
+              "contracts": 0,
+              "downed": 0,
+              "extracted": 0,
+              "hard_contracts": 0,
+              "hard_extracted": 0,
+              "last_contract_id": null,
+              "last_era_id": null,
+              "last_mission_id": null,
+              "last_side": null,
+              "optional_objectives": 0
+            },
+            "recruit_tier": "founder",
+            "scars": [],
+            "traits": [
+              "strong_back",
+              "hard_of_hearing"
+            ],
+            "uuid": "merc-edaddde1a15e8add",
+            "wounded": false
+          }
+        ],
+        "seed": 7,
+        "settings": {},
+        "veterans": []
+      },
+      "seed": 7
+    },
+    {
+      "era_id": "ww1",
+      "expected_company": {
+        "active_era_id": "ww1",
+        "contracts_settled": 0,
+        "cycle": 0,
+        "discovery": {
+          "entries": []
+        },
+        "fees_earned": 0,
+        "hall_of_fame": [],
+        "id": "company-4d4e4558adf0b39a",
+        "intake": {
+          "candidates": [
+            {
+              "deeds": [],
+              "kit": {
+                "mods": [],
+                "pattern_id": "duelist",
+                "tier": "veteran",
+                "wear": 0
+              },
+              "look": {
+                "age": "seasoned",
+                "build": "lean",
+                "facial_hair": "clean",
+                "skin_tone": "tan"
+              },
+              "name": "Fenris Stone",
+              "nickname": "Dusty",
+              "origin": {
+                "background": "Tended alpine woods and hunted deer; quiet on his feet and deadly patient.",
+                "era_id": "ww1",
+                "label": "Bavarian Forester",
+                "origin_id": "bavarian_forester"
+              },
+              "record": {
+                "contracts": 0,
+                "downed": 0,
+                "extracted": 0,
+                "hard_contracts": 0,
+                "hard_extracted": 0,
+                "last_contract_id": null,
+                "last_era_id": null,
+                "last_mission_id": null,
+                "last_side": null,
+                "optional_objectives": 0
+              },
+              "recruit_tier": "volunteer",
+              "scars": [],
+              "traits": [
+                "stretcher_bearer",
+                "short_sighted"
+              ],
+              "uuid": "merc-b066a11221f9f378",
+              "wounded": false
+            },
+            {
+              "deeds": [],
+              "kit": {
+                "mods": [],
+                "pattern_id": "heavy",
+                "tier": "signature",
+                "wear": 0
+              },
+              "look": {
+                "age": "seasoned",
+                "build": "stocky",
+                "facial_hair": "moustache",
+                "skin_tone": "light"
+              },
+              "name": "Petra Oakes",
+              "nickname": "Jock",
+              "origin": {
+                "background": "Worked the Kentish harvests before the colours called; patient and used to long days.",
+                "era_id": "ww1",
+                "label": "Kent Hop Picker",
+                "origin_id": "kent_hop_picker"
+              },
+              "record": {
+                "contracts": 0,
+                "downed": 0,
+                "extracted": 0,
+                "hard_contracts": 0,
+                "hard_extracted": 0,
+                "last_contract_id": null,
+                "last_era_id": null,
+                "last_mission_id": null,
+                "last_side": null,
+                "optional_objectives": 0
+              },
+              "recruit_tier": "volunteer",
+              "scars": [],
+              "traits": [
+                "iron_gut",
+                "shaky_hands"
+              ],
+              "uuid": "merc-cc0cee062c43c2f7",
+              "wounded": false
+            },
+            {
+              "deeds": [],
+              "kit": {
+                "mods": [],
+                "pattern_id": "signaller",
+                "tier": "issue",
+                "wear": 0
+              },
+              "look": {
+                "age": "seasoned",
+                "build": "stocky",
+                "facial_hair": "moustache",
+                "skin_tone": "tan"
+              },
+              "name": "Cassian Mercer",
+              "nickname": "Chalky",
+              "origin": {
+                "background": "Stoked boilers on merchant ships; fearless in tight spaces and foul weather.",
+                "era_id": "ww1",
+                "label": "Dublin Stoker",
+                "origin_id": "dublin_stoker"
+              },
+              "record": {
+                "contracts": 0,
+                "downed": 0,
+                "extracted": 0,
+                "hard_contracts": 0,
+                "hard_extracted": 0,
+                "last_contract_id": null,
+                "last_era_id": null,
+                "last_mission_id": null,
+                "last_side": null,
+                "optional_objectives": 0
+              },
+              "recruit_tier": "volunteer",
+              "scars": [],
+              "traits": [
+                "keen_eye",
+                "green"
+              ],
+              "uuid": "merc-8e2254c717f022a5",
+              "wounded": false
+            }
+          ],
+          "cycle": 0,
+          "era_id": "ww1",
+          "nonce": 0
+        },
+        "journal": {
+          "entries": []
+        },
+        "ledger": {
+          "entries": [],
+          "funds": 120
+        },
+        "legacy": {
+          "benevolent_fund": 0,
+          "fixtures": []
+        },
+        "memorial": [],
+        "notice": {
+          "candidates": [],
+          "cost": 0,
+          "cycle": 0,
+          "pattern_choice": null,
+          "tier": null,
+          "used": false
+        },
+        "onboarding": {},
+        "pension_total_paid": 0,
+        "roster": [
+          {
+            "deeds": [],
+            "kit": {
+              "mods": [],
+              "pattern_id": "line",
+              "tier": "issue",
+              "wear": 0
+            },
+            "look": {
+              "age": "weathered",
+              "build": "stocky",
+              "facial_hair": "stubble",
+              "skin_tone": "light"
+            },
+            "name": "Maren Hawke",
+            "nickname": "Grit",
+            "origin": {
+              "background": "Dug seams in the Ruhr; strong-backed, suspicious of officers, and steady underground.",
+              "era_id": "ww1",
+              "label": "Ruhr Miner",
+              "origin_id": "ruhr_miner"
+            },
+            "record": {
+              "contracts": 0,
+              "downed": 0,
+              "extracted": 0,
+              "hard_contracts": 0,
+              "hard_extracted": 0,
+              "last_contract_id": null,
+              "last_era_id": null,
+              "last_mission_id": null,
+              "last_side": null,
+              "optional_objectives": 0
+            },
+            "recruit_tier": "founder",
+            "scars": [],
+            "traits": [
+              "keen_eye",
+              "by_the_book"
+            ],
+            "uuid": "merc-3aa340df93ed3780",
+            "wounded": false
+          }
+        ],
+        "seed": 42,
+        "settings": {},
+        "veterans": []
+      },
+      "seed": 42
+    }
+  ],
+  "schema": "janus-company-v4-parity-v1",
+  "settlement_scenarios": [
+    {
+      "era_id": "ww1",
+      "expected_company": {
+        "active_era_id": "ww1",
+        "contracts_settled": 4,
+        "cycle": 4,
+        "discovery": {
+          "entries": []
+        },
+        "fees_earned": 720,
+        "hall_of_fame": [
+          {
+            "contracts_served": 3,
+            "deeds": [
+              {
+                "contract_id": "c_assault_standard",
+                "deed_id": "took_strongpoint",
+                "era_id": "ww1",
+                "hard": false,
+                "mission_id": "ww1_over_the_top",
+                "side": "british_commonwealth"
+              },
+              {
+                "contract_id": "c_assault_standard",
+                "deed_id": "bombed_dugout",
+                "era_id": "ww1",
+                "hard": false,
+                "mission_id": "ww1_over_the_top",
+                "side": "british_commonwealth"
+              },
+              {
+                "contract_id": "c_assault_standard",
+                "deed_id": "recovered_orders",
+                "era_id": "ww1",
+                "hard": false,
+                "mission_id": "ww1_over_the_top",
+                "side": "british_commonwealth"
+              },
+              {
+                "contract_id": "c_assault_standard",
+                "deed_id": "wire_under_fire",
+                "era_id": "ww1",
+                "hard": false,
+                "mission_id": "ww1_over_the_top",
+                "side": "british_commonwealth"
+              },
+              {
+                "contract_id": "c_assault_standard",
+                "deed_id": "brought_home",
+                "era_id": "ww1",
+                "hard": false,
+                "mission_id": "ww1_over_the_top",
+                "side": "british_commonwealth"
+              },
+              {
+                "contract_id": "c_assault_hard",
+                "deed_id": "took_strongpoint",
+                "era_id": "ww1",
+                "hard": true,
+                "mission_id": "ww1_over_the_top",
+                "side": "british_commonwealth"
+              },
+              {
+                "contract_id": "c_assault_hard",
+                "deed_id": "bombed_dugout",
+                "era_id": "ww1",
+                "hard": true,
+                "mission_id": "ww1_over_the_top",
+                "side": "british_commonwealth"
+              },
+              {
+                "contract_id": "c_assault_hard",
+                "deed_id": "recovered_orders",
+                "era_id": "ww1",
+                "hard": true,
+                "mission_id": "ww1_over_the_top",
+                "side": "british_commonwealth"
+              },
+              {
+                "contract_id": "c_assault_hard",
+                "deed_id": "hard_extraction",
+                "era_id": "ww1",
+                "hard": true,
+                "mission_id": "ww1_over_the_top",
+                "side": "british_commonwealth"
+              },
+              {
+                "contract_id": "c_assault_hard",
+                "deed_id": "wire_under_fire",
+                "era_id": "ww1",
+                "hard": true,
+                "mission_id": "ww1_over_the_top",
+                "side": "british_commonwealth"
+              },
+              {
+                "contract_id": "c_defense_std",
+                "deed_id": "held_the_line",
+                "era_id": "ww1",
+                "hard": false,
+                "mission_id": "ww1_stand_to",
+                "side": "british_commonwealth"
+              },
+              {
+                "contract_id": "c_defense_std",
+                "deed_id": "reported_lanes",
+                "era_id": "ww1",
+                "hard": false,
+                "mission_id": "ww1_stand_to",
+                "side": "british_commonwealth"
+              },
+              {
+                "contract_id": "c_defense_std",
+                "deed_id": "repelled_the_wave",
+                "era_id": "ww1",
+                "hard": false,
+                "mission_id": "ww1_stand_to",
+                "side": "british_commonwealth"
+              },
+              {
+                "contract_id": "c_defense_std",
+                "deed_id": "stopped_the_patrol",
+                "era_id": "ww1",
+                "hard": false,
+                "mission_id": "ww1_stand_to",
+                "side": "british_commonwealth"
+              }
+            ],
+            "hall_id": "hall-001",
+            "keepsake": "silk_section_scarf",
+            "kit": {
+              "mods": [],
+              "pattern_id": "line",
+              "tier": "issue",
+              "wear": 3
+            },
+            "legend_tier_at_retirement": "LEGEND-ELECT",
+            "look": {
+              "age": "seasoned",
+              "build": "lean",
+              "facial_hair": "beard",
+              "skin_tone": "fair"
+            },
+            "mode": "legend",
+            "name": "Vera Falk",
+            "nickname": "Tiny",
+            "origin": {
+              "background": "Worked the Hanover rail yards; keeps timetables in his head and never wastes a round.",
+              "era_id": "ww1",
+              "label": "Hanover Railman",
+              "origin_id": "hanover_railman"
+            },
+            "pension_paid": 145,
+            "record": {
+              "contracts": 3,
+              "downed": 1,
+              "extracted": 3,
+              "hard_contracts": 1,
+              "hard_extracted": 1,
+              "last_contract_id": "c_defense_std",
+              "last_era_id": "ww1",
+              "last_mission_id": "ww1_stand_to",
+              "last_side": "british_commonwealth",
+              "optional_objectives": 3
+            },
+            "recruit_tier": "founder",
+            "retired_cycle": 4,
+            "retired_era_id": "ww1",
+            "retired_side": "british_commonwealth",
+            "scars": [
+              {
+                "contract_id": "c_assault_standard",
+                "era_id": "ww1",
+                "label": "Over the Top",
+                "mission_id": "ww1_over_the_top",
+                "side": "british_commonwealth"
+              }
+            ],
+            "traits": [
+              "iron_gut",
+              "hard_of_hearing"
+            ],
+            "uuid": "merc-90b49aba91530878",
+            "wounded": false
+          }
+        ],
+        "id": "company-ba02f5f0cad10bd7",
+        "intake": {
+          "candidates": [
+            {
+              "deeds": [],
+              "kit": {
+                "mods": [],
+                "pattern_id": "heavy",
+                "tier": "issue",
+                "wear": 0
+              },
+              "look": {
+                "age": "weathered",
+                "build": "lean",
+                "facial_hair": "moustache",
+                "skin_tone": "tan"
+              },
+              "name": "Vera Rourke",
+              "nickname": "Cobber",
+              "origin": {
+                "background": "Raised on an East Prussian estate; proud, disciplined, and schooled in the drill book.",
+                "era_id": "ww1",
+                "label": "Prussian Landowner",
+                "origin_id": "prussian_landowner"
+              },
+              "record": {
+                "contracts": 0,
+                "downed": 0,
+                "extracted": 0,
+                "hard_contracts": 0,
+                "hard_extracted": 0,
+                "last_contract_id": null,
+                "last_era_id": null,
+                "last_mission_id": null,
+                "last_side": null,
+                "optional_objectives": 0
+              },
+              "recruit_tier": "volunteer",
+              "scars": [],
+              "traits": [
+                "gentle_hands",
+                "by_the_book"
+              ],
+              "uuid": "merc-61ee74512bd72cbe",
+              "wounded": false
+            },
+            {
+              "deeds": [],
+              "kit": {
+                "mods": [],
+                "pattern_id": "line",
+                "tier": "issue",
+                "wear": 0
+              },
+              "look": {
+                "age": "weathered",
+                "build": "broad",
+                "facial_hair": "stubble",
+                "skin_tone": "umber"
+              },
+              "name": "Maren Mercer",
+              "nickname": "Chalky",
+              "origin": {
+                "background": "Cast steel in a Silesian works; knows machinery and does not flinch at noise.",
+                "era_id": "ww1",
+                "label": "Silesian Foundryman",
+                "origin_id": "silesian_foundryman"
+              },
+              "record": {
+                "contracts": 0,
+                "downed": 0,
+                "extracted": 0,
+                "hard_contracts": 0,
+                "hard_extracted": 0,
+                "last_contract_id": null,
+                "last_era_id": null,
+                "last_mission_id": null,
+                "last_side": null,
+                "optional_objectives": 0
+              },
+              "recruit_tier": "volunteer",
+              "scars": [],
+              "traits": [
+                "field_wise",
+                "by_the_book"
+              ],
+              "uuid": "merc-a9a6161603d7169b",
+              "wounded": false
+            },
+            {
+              "deeds": [],
+              "kit": {
+                "mods": [],
+                "pattern_id": "skirmisher",
+                "tier": "signature",
+                "wear": 0
+              },
+              "look": {
+                "age": "young",
+                "build": "lean",
+                "facial_hair": "stubble",
+                "skin_tone": "fair"
+              },
+              "name": "Petra Holloway",
+              "nickname": "Jock",
+              "origin": {
+                "background": "Cast steel in a Silesian works; knows machinery and does not flinch at noise.",
+                "era_id": "ww1",
+                "label": "Silesian Foundryman",
+                "origin_id": "silesian_foundryman"
+              },
+              "record": {
+                "contracts": 0,
+                "downed": 0,
+                "extracted": 0,
+                "hard_contracts": 0,
+                "hard_extracted": 0,
+                "last_contract_id": null,
+                "last_era_id": null,
+                "last_mission_id": null,
+                "last_side": null,
+                "optional_objectives": 0
+              },
+              "recruit_tier": "volunteer",
+              "scars": [],
+              "traits": [
+                "iron_gut",
+                "loud_footed",
+                "shaky_hands"
+              ],
+              "uuid": "merc-01a839a307468141",
+              "wounded": false
+            }
+          ],
+          "cycle": 4,
+          "era_id": "ww1",
+          "nonce": 0
+        },
+        "journal": {
+          "entries": []
+        },
+        "ledger": {
+          "entries": [
+            {
+              "amount": 150,
+              "contract_id": "c_assault_standard",
+              "fee": 120,
+              "gratuity": 0,
+              "kind": "contract_extracted",
+              "ledger_after": 270,
+              "ledger_before": 120,
+              "lost_kit": false,
+              "merc_uuid": "merc-90b49aba91530878",
+              "mission_id": "ww1_over_the_top",
+              "optional_bonus": 30,
+              "payout": 150
+            },
+            {
+              "amount": -15,
+              "cost": 15,
+              "kind": "wound_treatment",
+              "ledger_after": 255,
+              "ledger_before": 270,
+              "merc_uuid": "merc-90b49aba91530878"
+            },
+            {
+              "amount": -80,
+              "cycle": 1,
+              "kind": "recruitment_notice",
+              "ledger_after": 175,
+              "ledger_before": 255,
+              "tier": "specialist"
+            },
+            {
+              "amount": 210,
+              "contract_id": "c_defense_hard",
+              "fee": 180,
+              "gratuity": 0,
+              "kind": "contract_extracted",
+              "ledger_after": 385,
+              "ledger_before": 175,
+              "lost_kit": false,
+              "merc_uuid": "merc-430561b30004593f",
+              "mission_id": "ww1_stand_to",
+              "optional_bonus": 30,
+              "payout": 210
+            },
+            {
+              "amount": 210,
+              "contract_id": "c_assault_hard",
+              "fee": 180,
+              "gratuity": 0,
+              "kind": "contract_extracted",
+              "ledger_after": 595,
+              "ledger_before": 385,
+              "lost_kit": false,
+              "merc_uuid": "merc-90b49aba91530878",
+              "mission_id": "ww1_over_the_top",
+              "optional_bonus": 30,
+              "payout": 210
+            },
+            {
+              "amount": 150,
+              "contract_id": "c_defense_std",
+              "fee": 120,
+              "gratuity": 0,
+              "kind": "contract_extracted",
+              "ledger_after": 745,
+              "ledger_before": 595,
+              "lost_kit": false,
+              "merc_uuid": "merc-90b49aba91530878",
+              "mission_id": "ww1_stand_to",
+              "optional_bonus": 30,
+              "payout": 150
+            },
+            {
+              "amount": 145,
+              "cycle": 4,
+              "kind": "legend_pension",
+              "ledger_after": 890,
+              "ledger_before": 745,
+              "merc_uuid": "merc-90b49aba91530878",
+              "mode": "legend",
+              "pension": 145
+            },
+            {
+              "amount": 0,
+              "kind": "field_mod",
+              "ledger_after": 890,
+              "ledger_before": 890,
+              "merc_uuid": "merc-430561b30004593f",
+              "mod_id": "grip"
+            },
+            {
+              "amount": -50,
+              "fund_total": 50,
+              "kind": "benevolent_fund",
+              "ledger_after": 840,
+              "ledger_before": 890
+            },
+            {
+              "amount": -40,
+              "fixture_id": "oak_cabinet",
+              "kind": "legacy_fixture",
+              "label": "Oak Memorial Cabinet",
+              "ledger_after": 800,
+              "ledger_before": 840
+            }
+          ],
+          "funds": 800
+        },
+        "legacy": {
+          "benevolent_fund": 50,
+          "fixtures": [
+            "oak_cabinet"
+          ]
+        },
+        "memorial": [],
+        "notice": {
+          "candidates": [],
+          "cost": 0,
+          "cycle": 4,
+          "pattern_choice": null,
+          "tier": null,
+          "used": false
+        },
+        "onboarding": {},
+        "pension_total_paid": 145,
+        "roster": [
+          {
+            "deeds": [
+              {
+                "contract_id": "c_defense_hard",
+                "deed_id": "held_the_line",
+                "era_id": "ww1",
+                "hard": true,
+                "mission_id": "ww1_stand_to",
+                "side": "german_empire"
+              },
+              {
+                "contract_id": "c_defense_hard",
+                "deed_id": "reported_lanes",
+                "era_id": "ww1",
+                "hard": true,
+                "mission_id": "ww1_stand_to",
+                "side": "german_empire"
+              },
+              {
+                "contract_id": "c_defense_hard",
+                "deed_id": "repelled_the_wave",
+                "era_id": "ww1",
+                "hard": true,
+                "mission_id": "ww1_stand_to",
+                "side": "german_empire"
+              },
+              {
+                "contract_id": "c_defense_hard",
+                "deed_id": "stopped_the_patrol",
+                "era_id": "ww1",
+                "hard": true,
+                "mission_id": "ww1_stand_to",
+                "side": "german_empire"
+              },
+              {
+                "contract_id": "c_defense_hard",
+                "deed_id": "hard_extraction",
+                "era_id": "ww1",
+                "hard": true,
+                "mission_id": "ww1_stand_to",
+                "side": "german_empire"
+              }
+            ],
+            "kit": {
+              "mods": [
+                "field",
+                "grip"
+              ],
+              "pattern_id": "line",
+              "tier": "signature",
+              "wear": 1
+            },
+            "look": {
+              "age": "seasoned",
+              "build": "wiry",
+              "facial_hair": "beard",
+              "skin_tone": "umber"
+            },
+            "name": "Zane Pike",
+            "nickname": "Nobby",
+            "origin": {
+              "background": "Worked the Kentish harvests before the colours called; patient and used to long days.",
+              "era_id": "ww1",
+              "label": "Kent Hop Picker",
+              "origin_id": "kent_hop_picker"
+            },
+            "record": {
+              "contracts": 1,
+              "downed": 0,
+              "extracted": 1,
+              "hard_contracts": 1,
+              "hard_extracted": 1,
+              "last_contract_id": "c_defense_hard",
+              "last_era_id": "ww1",
+              "last_mission_id": "ww1_stand_to",
+              "last_side": "german_empire",
+              "optional_objectives": 1
+            },
+            "recruit_tier": "specialist",
+            "scars": [],
+            "traits": [
+              "iron_gut",
+              "strong_back",
+              "hard_of_hearing"
+            ],
+            "uuid": "merc-430561b30004593f",
+            "wounded": false
+          }
+        ],
+        "seed": 1916,
+        "settings": {},
+        "veterans": []
+      },
+      "expected_results": [
+        {
+          "became_legend_elect": false,
+          "cycle": 1,
+          "deeds_earned": [
+            "took_strongpoint",
+            "bombed_dugout",
+            "recovered_orders",
+            "wire_under_fire",
+            "brought_home"
+          ],
+          "draft_uuid": "merc-dad1d676fe3826fe",
+          "fee": 120,
+          "field_mod_applied": "",
+          "field_mod_offer": [
+            "grip",
+            "field"
+          ],
+          "gratuity": 0,
+          "kit_lost": false,
+          "ledger_after": 270,
+          "ledger_before": 120,
+          "legend_tier_after": "VETERAN",
+          "optional_bonus": 30,
+          "payout": 150,
+          "roster_count": 1,
+          "status": "extracted",
+          "wounded_after": true
+        },
+        true,
+        true,
+        "merc-430561b30004593f",
+        {
+          "became_legend_elect": false,
+          "cycle": 2,
+          "deeds_earned": [
+            "held_the_line",
+            "reported_lanes",
+            "repelled_the_wave",
+            "stopped_the_patrol",
+            "hard_extraction"
+          ],
+          "draft_uuid": "merc-224f848ceee9f5f3",
+          "fee": 180,
+          "field_mod_applied": "",
+          "field_mod_offer": [
+            "signal",
+            "sight"
+          ],
+          "gratuity": 0,
+          "kit_lost": false,
+          "ledger_after": 385,
+          "ledger_before": 175,
+          "legend_tier_after": "VETERAN",
+          "optional_bonus": 30,
+          "payout": 210,
+          "roster_count": 2,
+          "status": "extracted",
+          "wounded_after": false
+        },
+        {
+          "became_legend_elect": false,
+          "cycle": 3,
+          "deeds_earned": [
+            "took_strongpoint",
+            "bombed_dugout",
+            "recovered_orders",
+            "hard_extraction",
+            "wire_under_fire"
+          ],
+          "draft_uuid": "merc-56b25520b85aeca8",
+          "fee": 180,
+          "field_mod_applied": "",
+          "field_mod_offer": [
+            "care",
+            "grip"
+          ],
+          "gratuity": 0,
+          "kit_lost": false,
+          "ledger_after": 595,
+          "ledger_before": 385,
+          "legend_tier_after": "REMARKABLE",
+          "optional_bonus": 30,
+          "payout": 210,
+          "roster_count": 2,
+          "status": "extracted",
+          "wounded_after": false
+        },
+        {
+          "became_legend_elect": true,
+          "cycle": 4,
+          "deeds_earned": [
+            "held_the_line",
+            "reported_lanes",
+            "repelled_the_wave",
+            "stopped_the_patrol"
+          ],
+          "draft_uuid": "merc-61ee74512bd72cbe",
+          "fee": 120,
+          "field_mod_applied": "",
+          "field_mod_offer": [
+            "field",
+            "signal"
+          ],
+          "gratuity": 0,
+          "kit_lost": false,
+          "ledger_after": 745,
+          "ledger_before": 595,
+          "legend_tier_after": "LEGEND-ELECT",
+          "optional_bonus": 30,
+          "payout": 150,
+          "roster_count": 2,
+          "status": "extracted",
+          "wounded_after": false
+        },
+        {
+          "hall_id": null,
+          "keepsake": null,
+          "ledger_after": null,
+          "ledger_before": null,
+          "merc_uuid": null,
+          "mode": null,
+          "ok": false,
+          "pension": 0,
+          "pension_paid": 0,
+          "reason": "deployed",
+          "roster_count": null,
+          "veteran_retired_cycle": null
+        },
+        {
+          "hall_id": "hall-001",
+          "keepsake": "silk_section_scarf",
+          "ledger_after": 890,
+          "ledger_before": 745,
+          "merc_uuid": "merc-90b49aba91530878",
+          "mode": "legend",
+          "ok": true,
+          "pension": 145,
+          "pension_paid": 145,
+          "reason": null,
+          "roster_count": 1,
+          "veteran_retired_cycle": null
+        },
+        true,
+        true,
+        "Patron",
+        true,
+        false
+      ],
+      "name": "full_cycle_retirement_and_legacy",
+      "ops": [
+        {
+          "contract": {
+            "era_id": "ww1",
+            "hard": false,
+            "id": "c_assault_standard",
+            "kind": "assault",
+            "label": "Over the Top",
+            "mission_id": "ww1_over_the_top",
+            "side": "british_commonwealth"
+          },
+          "deeds_events": [
+            "wire_under_fire"
+          ],
+          "merc_uuid": "merc-90b49aba91530878",
+          "op": "settle_contract",
+          "outcome": {
+            "downed": true,
+            "extracted": true,
+            "objectives_completed": true,
+            "optional_complete": true
+          }
+        },
+        {
+          "merc_uuid": "merc-90b49aba91530878",
+          "op": "treat_wound"
+        },
+        {
+          "op": "post_notice",
+          "pattern_choice": "line",
+          "tier": "specialist"
+        },
+        {
+          "index": 0,
+          "op": "hire_candidate",
+          "source": "notice"
+        },
+        {
+          "contract": {
+            "era_id": "ww1",
+            "hard": true,
+            "id": "c_defense_hard",
+            "kind": "defense",
+            "label": "Stand-to",
+            "mission_id": "ww1_stand_to",
+            "side": "german_empire"
+          },
+          "deeds_events": [
+            "no_breach",
+            "all_waves_repelled",
+            "repelled_the_wave",
+            "stopped_the_patrol"
+          ],
+          "merc_uuid": "merc-430561b30004593f",
+          "op": "settle_contract",
+          "outcome": {
+            "downed": false,
+            "extracted": true,
+            "objectives_completed": true,
+            "optional_complete": true
+          }
+        },
+        {
+          "contract": {
+            "era_id": "ww1",
+            "hard": true,
+            "id": "c_assault_hard",
+            "kind": "assault",
+            "label": "Over the Top",
+            "mission_id": "ww1_over_the_top",
+            "side": "british_commonwealth"
+          },
+          "deeds_events": [
+            "wire_under_fire"
+          ],
+          "merc_uuid": "merc-90b49aba91530878",
+          "op": "settle_contract",
+          "outcome": {
+            "downed": false,
+            "extracted": true,
+            "objectives_completed": true,
+            "optional_complete": true
+          }
+        },
+        {
+          "contract": {
+            "era_id": "ww1",
+            "hard": false,
+            "id": "c_defense_std",
+            "kind": "defense",
+            "label": "Stand-to",
+            "mission_id": "ww1_stand_to",
+            "side": "british_commonwealth"
+          },
+          "deeds_events": [
+            "repelled_the_wave",
+            "stopped_the_patrol"
+          ],
+          "merc_uuid": "merc-90b49aba91530878",
+          "op": "settle_contract",
+          "outcome": {
+            "downed": false,
+            "extracted": true,
+            "objectives_completed": true,
+            "optional_complete": true
+          }
+        },
+        {
+          "as_legend": true,
+          "merc_uuid": "merc-90b49aba91530878",
+          "op": "retire_merc",
+          "opts": {
+            "deployed": true
+          }
+        },
+        {
+          "as_legend": true,
+          "merc_uuid": "merc-90b49aba91530878",
+          "op": "retire_merc"
+        },
+        {
+          "merc_uuid": "merc-430561b30004593f",
+          "mod_id": "grip",
+          "op": "apply_field_mod"
+        },
+        {
+          "amount": 50,
+          "op": "donate_to_fund"
+        },
+        {
+          "op": "patron_tier"
+        },
+        {
+          "fixture_id": "oak_cabinet",
+          "op": "buy_legacy_fixture"
+        },
+        {
+          "fixture_id": "oak_cabinet",
+          "op": "buy_legacy_fixture"
+        }
+      ],
+      "seed": 1916
+    },
+    {
+      "era_id": "ww1",
+      "expected_company": {
+        "active_era_id": "ww1",
+        "contracts_settled": 2,
+        "cycle": 2,
+        "discovery": {
+          "entries": []
+        },
+        "fees_earned": 0,
+        "hall_of_fame": [],
+        "id": "company-723603418722fbbd",
+        "intake": {
+          "candidates": [
+            {
+              "deeds": [],
+              "kit": {
+                "mods": [],
+                "pattern_id": "medic",
+                "tier": "issue",
+                "wear": 0
+              },
+              "look": {
+                "age": "weathered",
+                "build": "lean",
+                "facial_hair": "beard",
+                "skin_tone": "fair"
+              },
+              "name": "Kestrel Quill",
+              "nickname": "Mac",
+              "origin": {
+                "background": "Worked the cold Atlantic banks; rugged, practical, and unbothered by rough seas.",
+                "era_id": "ww1",
+                "label": "Newfoundland Fisherman",
+                "origin_id": "newfoundland_fisherman"
+              },
+              "record": {
+                "contracts": 0,
+                "downed": 0,
+                "extracted": 0,
+                "hard_contracts": 0,
+                "hard_extracted": 0,
+                "last_contract_id": null,
+                "last_era_id": null,
+                "last_mission_id": null,
+                "last_side": null,
+                "optional_objectives": 0
+              },
+              "recruit_tier": "volunteer",
+              "scars": [],
+              "traits": [
+                "gentle_hands",
+                "game_leg",
+                "hard_of_hearing"
+              ],
+              "uuid": "merc-e9135c23ed01d628",
+              "wounded": false
+            },
+            {
+              "deeds": [],
+              "kit": {
+                "mods": [],
+                "pattern_id": "marksman",
+                "tier": "issue",
+                "wear": 0
+              },
+              "look": {
+                "age": "weathered",
+                "build": "broad",
+                "facial_hair": "stubble",
+                "skin_tone": "olive"
+              },
+              "name": "Kestrel Hawke",
+              "nickname": "Cobber",
+              "origin": {
+                "background": "Repaired farm engines in Saxony; can coax any machine back to life.",
+                "era_id": "ww1",
+                "label": "Saxon Mechanic",
+                "origin_id": "saxon_mechanic"
+              },
+              "record": {
+                "contracts": 0,
+                "downed": 0,
+                "extracted": 0,
+                "hard_contracts": 0,
+                "hard_extracted": 0,
+                "last_contract_id": null,
+                "last_era_id": null,
+                "last_mission_id": null,
+                "last_side": null,
+                "optional_objectives": 0
+              },
+              "recruit_tier": "volunteer",
+              "scars": [],
+              "traits": [
+                "keen_eye",
+                "game_leg",
+                "green"
+              ],
+              "uuid": "merc-7e159ac8384b2f82",
+              "wounded": false
+            },
+            {
+              "deeds": [],
+              "kit": {
+                "mods": [],
+                "pattern_id": "line",
+                "tier": "issue",
+                "wear": 0
+              },
+              "look": {
+                "age": "young",
+                "build": "wiry",
+                "facial_hair": "beard",
+                "skin_tone": "umber"
+              },
+              "name": "Nolan Hawke",
+              "nickname": "Sparrow",
+              "origin": {
+                "background": "Worked the Kentish harvests before the colours called; patient and used to long days.",
+                "era_id": "ww1",
+                "label": "Kent Hop Picker",
+                "origin_id": "kent_hop_picker"
+              },
+              "record": {
+                "contracts": 0,
+                "downed": 0,
+                "extracted": 0,
+                "hard_contracts": 0,
+                "hard_extracted": 0,
+                "last_contract_id": null,
+                "last_era_id": null,
+                "last_mission_id": null,
+                "last_side": null,
+                "optional_objectives": 0
+              },
+              "recruit_tier": "volunteer",
+              "scars": [],
+              "traits": [
+                "gentle_hands",
+                "green"
+              ],
+              "uuid": "merc-12f3d3f46c09013d",
+              "wounded": false
+            }
+          ],
+          "cycle": 2,
+          "era_id": "ww1",
+          "nonce": 0
+        },
+        "journal": {
+          "entries": []
+        },
+        "ledger": {
+          "entries": [
+            {
+              "amount": -15,
+              "contract_id": "c_death",
+              "fee": 0,
+              "gratuity": 15,
+              "kind": "contract_killed",
+              "ledger_after": 105,
+              "ledger_before": 120,
+              "lost_kit": true,
+              "merc_uuid": "merc-edaddde1a15e8add",
+              "mission_id": "ww1_over_the_top",
+              "optional_bonus": 0,
+              "payout": 0
+            },
+            {
+              "amount": 0,
+              "contract_id": "c_withdraw",
+              "fee": 0,
+              "gratuity": 0,
+              "kind": "contract_not_extracted",
+              "ledger_after": 105,
+              "ledger_before": 105,
+              "lost_kit": false,
+              "merc_uuid": "merc-e11c05c96e22484e",
+              "mission_id": "ww1_stand_to",
+              "optional_bonus": 0,
+              "payout": 0
+            },
+            {
+              "amount": 0,
+              "cycle": 2,
+              "kind": "veteran_pension",
+              "ledger_after": 105,
+              "ledger_before": 105,
+              "merc_uuid": "merc-e11c05c96e22484e",
+              "mode": "veteran",
+              "pension": 0
+            }
+          ],
+          "funds": 105
+        },
+        "legacy": {
+          "benevolent_fund": 0,
+          "fixtures": []
+        },
+        "memorial": [
+          {
+            "contracts_served": 1,
+            "deeds": [],
+            "killed_contract_id": "c_death",
+            "killed_cycle": 0,
+            "killed_era_id": "ww1",
+            "killed_hard": false,
+            "killed_mission_id": "ww1_over_the_top",
+            "killed_side": "british_commonwealth",
+            "kit": {
+              "mods": [],
+              "pattern_id": "line",
+              "tier": "issue",
+              "wear": 0
+            },
+            "kit_lost": true,
+            "legend_elect": false,
+            "legend_tier_at_death": "NONE",
+            "look": {
+              "age": "young",
+              "build": "stocky",
+              "facial_hair": "clean",
+              "skin_tone": "light"
+            },
+            "name": "Freya Rourke",
+            "nickname": "Buster",
+            "origin": {
+              "background": "Dug seams in the Ruhr; strong-backed, suspicious of officers, and steady underground.",
+              "era_id": "ww1",
+              "label": "Ruhr Miner",
+              "origin_id": "ruhr_miner"
+            },
+            "record": {
+              "contracts": 1,
+              "downed": 0,
+              "extracted": 0,
+              "hard_contracts": 0,
+              "hard_extracted": 0,
+              "last_contract_id": "c_death",
+              "last_era_id": "ww1",
+              "last_mission_id": "ww1_over_the_top",
+              "last_side": "british_commonwealth",
+              "optional_objectives": 0
+            },
+            "recruit_tier": "founder",
+            "scars": [],
+            "traits": [
+              "strong_back",
+              "hard_of_hearing"
+            ],
+            "uuid": "merc-edaddde1a15e8add",
+            "wounded": false
+          }
+        ],
+        "notice": {
+          "candidates": [],
+          "cost": 0,
+          "cycle": 2,
+          "pattern_choice": null,
+          "tier": null,
+          "used": false
+        },
+        "onboarding": {},
+        "pension_total_paid": 0,
+        "roster": [],
+        "seed": 7,
+        "settings": {},
+        "veterans": [
+          {
+            "contracts_served": 0,
+            "deeds": [],
+            "kit": {
+              "mods": [],
+              "pattern_id": "skirmisher",
+              "tier": "issue",
+              "wear": 0
+            },
+            "legend_tier_at_retirement": "NONE",
+            "look": {
+              "age": "weathered",
+              "build": "lean",
+              "facial_hair": "clean",
+              "skin_tone": "olive"
+            },
+            "mode": "veteran",
+            "name": "Dagny Vance",
+            "nickname": "Frost",
+            "origin": {
+              "background": "Worked the Kentish harvests before the colours called; patient and used to long days.",
+              "era_id": "ww1",
+              "label": "Kent Hop Picker",
+              "origin_id": "kent_hop_picker"
+            },
+            "pension_paid": 0,
+            "record": {
+              "contracts": 0,
+              "downed": 0,
+              "extracted": 0,
+              "hard_contracts": 0,
+              "hard_extracted": 0,
+              "last_contract_id": null,
+              "last_era_id": null,
+              "last_mission_id": null,
+              "last_side": null,
+              "optional_objectives": 0
+            },
+            "recruit_tier": "volunteer",
+            "retired_cycle": 2,
+            "retired_era_id": "ww1",
+            "retired_side": "british_commonwealth",
+            "scars": [],
+            "traits": [
+              "keen_eye",
+              "green",
+              "game_leg"
+            ],
+            "uuid": "merc-e11c05c96e22484e",
+            "wounded": false
+          }
+        ]
+      },
+      "expected_results": [
+        {
+          "became_legend_elect": false,
+          "cycle": 1,
+          "deeds_earned": [],
+          "draft_uuid": "merc-e11c05c96e22484e",
+          "fee": 0,
+          "field_mod_applied": "",
+          "field_mod_offer": [],
+          "gratuity": 15,
+          "kit_lost": true,
+          "ledger_after": 105,
+          "ledger_before": 120,
+          "legend_tier_after": "NONE",
+          "optional_bonus": 0,
+          "payout": 0,
+          "roster_count": 0,
+          "status": "killed",
+          "wounded_after": false
+        },
+        "merc-e11c05c96e22484e",
+        {
+          "became_legend_elect": false,
+          "cycle": 2,
+          "deeds_earned": [],
+          "draft_uuid": "merc-e9135c23ed01d628",
+          "fee": 0,
+          "field_mod_applied": "",
+          "field_mod_offer": [],
+          "gratuity": 0,
+          "kit_lost": false,
+          "ledger_after": 105,
+          "ledger_before": 105,
+          "legend_tier_after": "NONE",
+          "optional_bonus": 0,
+          "payout": 0,
+          "roster_count": 1,
+          "status": "not_extracted",
+          "wounded_after": false
+        },
+        {
+          "hall_id": null,
+          "keepsake": null,
+          "ledger_after": 105,
+          "ledger_before": 105,
+          "merc_uuid": "merc-e11c05c96e22484e",
+          "mode": "veteran",
+          "ok": true,
+          "pension": 0,
+          "pension_paid": 0,
+          "reason": null,
+          "roster_count": 0,
+          "veteran_retired_cycle": 2
+        },
+        {
+          "hall_id": null,
+          "keepsake": null,
+          "ledger_after": null,
+          "ledger_before": null,
+          "merc_uuid": null,
+          "mode": null,
+          "ok": false,
+          "pension": 0,
+          "pension_paid": 0,
+          "reason": "not_in_roster",
+          "roster_count": null,
+          "veteran_retired_cycle": null
+        }
+      ],
+      "name": "death_gratuity_floor_and_veteran_zero_pension",
+      "ops": [
+        {
+          "contract": {
+            "era_id": "ww1",
+            "hard": false,
+            "id": "c_death",
+            "kind": "assault",
+            "label": "Over the Top",
+            "mission_id": "ww1_over_the_top",
+            "side": "british_commonwealth"
+          },
+          "deeds_events": [
+            "wire_under_fire"
+          ],
+          "merc_uuid": "merc-edaddde1a15e8add",
+          "op": "settle_contract",
+          "outcome": {
+            "extracted": false,
+            "killed": true,
+            "objectives_completed": false
+          }
+        },
+        {
+          "index": 0,
+          "op": "hire_candidate",
+          "source": "intake"
+        },
+        {
+          "contract": {
+            "era_id": "ww1",
+            "hard": false,
+            "id": "c_withdraw",
+            "kind": "defense",
+            "label": "Stand-to",
+            "mission_id": "ww1_stand_to",
+            "side": "british_commonwealth"
+          },
+          "merc_uuid": "merc-e11c05c96e22484e",
+          "op": "settle_contract",
+          "outcome": {
+            "extracted": false,
+            "objectives_completed": false
+          }
+        },
+        {
+          "as_legend": false,
+          "merc_uuid": "merc-e11c05c96e22484e",
+          "op": "retire_merc"
+        },
+        {
+          "as_legend": false,
+          "merc_uuid": "merc-e11c05c96e22484e",
+          "op": "retire_merc"
+        }
+      ],
+      "seed": 7
+    },
+    {
+      "era_id": "ww1",
+      "expected_company": {
+        "active_era_id": "ww1",
+        "contracts_settled": 1,
+        "cycle": 1,
+        "discovery": {
+          "entries": []
+        },
+        "fees_earned": 0,
+        "hall_of_fame": [],
+        "id": "company-ab310858e2b84e12",
+        "intake": {
+          "candidates": [
+            {
+              "deeds": [],
+              "kit": {
+                "mods": [],
+                "pattern_id": "heavy",
+                "tier": "issue",
+                "wear": 0
+              },
+              "look": {
+                "age": "weathered",
+                "build": "lean",
+                "facial_hair": "beard",
+                "skin_tone": "light"
+              },
+              "name": "Freya Oakes",
+              "nickname": "Taffy",
+              "origin": {
+                "background": "Worked the Kentish harvests before the colours called; patient and used to long days.",
+                "era_id": "ww1",
+                "label": "Kent Hop Picker",
+                "origin_id": "kent_hop_picker"
+              },
+              "record": {
+                "contracts": 0,
+                "downed": 0,
+                "extracted": 0,
+                "hard_contracts": 0,
+                "hard_extracted": 0,
+                "last_contract_id": null,
+                "last_era_id": null,
+                "last_mission_id": null,
+                "last_side": null,
+                "optional_objectives": 0
+              },
+              "recruit_tier": "volunteer",
+              "scars": [],
+              "traits": [
+                "strong_back",
+                "loud_footed"
+              ],
+              "uuid": "merc-ee825189be67c99b",
+              "wounded": false
+            },
+            {
+              "deeds": [],
+              "kit": {
+                "mods": [],
+                "pattern_id": "line",
+                "tier": "veteran",
+                "wear": 0
+              },
+              "look": {
+                "age": "young",
+                "build": "lean",
+                "facial_hair": "beard",
+                "skin_tone": "tan"
+              },
+              "name": "Gareth Larkin",
+              "nickname": "Digger",
+              "origin": {
+                "background": "Cut coal in the Valleys; reads dark ground and keeps his head when the earth shakes.",
+                "era_id": "ww1",
+                "label": "Welsh Collier",
+                "origin_id": "welsh_collier"
+              },
+              "record": {
+                "contracts": 0,
+                "downed": 0,
+                "extracted": 0,
+                "hard_contracts": 0,
+                "hard_extracted": 0,
+                "last_contract_id": null,
+                "last_era_id": null,
+                "last_mission_id": null,
+                "last_side": null,
+                "optional_objectives": 0
+              },
+              "recruit_tier": "volunteer",
+              "scars": [],
+              "traits": [
+                "swift_step",
+                "shaky_hands"
+              ],
+              "uuid": "merc-7ac9ede724da9c64",
+              "wounded": false
+            },
+            {
+              "deeds": [],
+              "kit": {
+                "mods": [],
+                "pattern_id": "skirmisher",
+                "tier": "issue",
+                "wear": 0
+              },
+              "look": {
+                "age": "young",
+                "build": "wiry",
+                "facial_hair": "beard",
+                "skin_tone": "deep"
+              },
+              "name": "Halden Ironwood",
+              "nickname": "Grit",
+              "origin": {
+                "background": "Came off a sheep station in the back country; dry humour and a straight shot.",
+                "era_id": "ww1",
+                "label": "Australian Outback",
+                "origin_id": "australian_outback"
+              },
+              "record": {
+                "contracts": 0,
+                "downed": 0,
+                "extracted": 0,
+                "hard_contracts": 0,
+                "hard_extracted": 0,
+                "last_contract_id": null,
+                "last_era_id": null,
+                "last_mission_id": null,
+                "last_side": null,
+                "optional_objectives": 0
+              },
+              "recruit_tier": "volunteer",
+              "scars": [],
+              "traits": [
+                "field_wise",
+                "by_the_book"
+              ],
+              "uuid": "merc-2107911bea032223",
+              "wounded": false
+            }
+          ],
+          "cycle": 1,
+          "era_id": "ww1",
+          "nonce": 0
+        },
+        "journal": {
+          "entries": []
+        },
+        "ledger": {
+          "entries": [
+            {
+              "amount": 0,
+              "contract_id": "c_killed_broke",
+              "fee": 0,
+              "gratuity": 0,
+              "kind": "contract_killed",
+              "ledger_after": 0,
+              "ledger_before": 0,
+              "lost_kit": true,
+              "merc_uuid": "merc-5a418ff4454086a1",
+              "mission_id": "ww1_stand_to",
+              "optional_bonus": 0,
+              "payout": 0
+            }
+          ],
+          "funds": 0
+        },
+        "legacy": {
+          "benevolent_fund": 0,
+          "fixtures": []
+        },
+        "memorial": [
+          {
+            "contracts_served": 1,
+            "deeds": [],
+            "killed_contract_id": "c_killed_broke",
+            "killed_cycle": 0,
+            "killed_era_id": "ww1",
+            "killed_hard": true,
+            "killed_mission_id": "ww1_stand_to",
+            "killed_side": "german_empire",
+            "kit": {
+              "mods": [],
+              "pattern_id": "line",
+              "tier": "issue",
+              "wear": 0
+            },
+            "kit_lost": true,
+            "legend_elect": false,
+            "legend_tier_at_death": "NONE",
+            "look": {
+              "age": "seasoned",
+              "build": "stocky",
+              "facial_hair": "beard",
+              "skin_tone": "olive"
+            },
+            "name": "Lucian Ashby",
+            "nickname": "Cobber",
+            "origin": {
+              "background": "Cut coal in the Valleys; reads dark ground and keeps his head when the earth shakes.",
+              "era_id": "ww1",
+              "label": "Welsh Collier",
+              "origin_id": "welsh_collier"
+            },
+            "record": {
+              "contracts": 1,
+              "downed": 0,
+              "extracted": 0,
+              "hard_contracts": 1,
+              "hard_extracted": 0,
+              "last_contract_id": "c_killed_broke",
+              "last_era_id": "ww1",
+              "last_mission_id": "ww1_stand_to",
+              "last_side": "german_empire",
+              "optional_objectives": 0
+            },
+            "recruit_tier": "founder",
+            "scars": [],
+            "traits": [
+              "swift_step",
+              "short_sighted"
+            ],
+            "uuid": "merc-5a418ff4454086a1",
+            "wounded": false
+          }
+        ],
+        "notice": {
+          "candidates": [],
+          "cost": 0,
+          "cycle": 1,
+          "pattern_choice": null,
+          "tier": null,
+          "used": false
+        },
+        "onboarding": {},
+        "pension_total_paid": 0,
+        "roster": [],
+        "seed": 99,
+        "settings": {},
+        "veterans": []
+      },
+      "expected_results": [
+        {
+          "became_legend_elect": false,
+          "cycle": 1,
+          "deeds_earned": [],
+          "draft_uuid": "merc-ee825189be67c99b",
+          "fee": 0,
+          "field_mod_applied": "",
+          "field_mod_offer": [],
+          "gratuity": 0,
+          "kit_lost": true,
+          "ledger_after": 0,
+          "ledger_before": 0,
+          "legend_tier_after": "NONE",
+          "optional_bonus": 0,
+          "payout": 0,
+          "roster_count": 0,
+          "status": "killed",
+          "wounded_after": false
+        }
+      ],
+      "name": "killed_with_zero_funds_clamps_gratuity",
+      "ops": [
+        {
+          "contract": {
+            "era_id": "ww1",
+            "hard": true,
+            "id": "c_killed_broke",
+            "kind": "defense",
+            "label": "Stand-to",
+            "mission_id": "ww1_stand_to",
+            "side": "german_empire"
+          },
+          "merc_uuid": "merc-5a418ff4454086a1",
+          "op": "settle_contract",
+          "opts": {
+            "hard": true
+          },
+          "outcome": {
+            "killed": true,
+            "optional_complete": false
+          }
+        }
+      ],
+      "seed": 99,
+      "set_starting_funds": 0
+    },
+    {
+      "era_id": "ww1",
+      "expected_company": {
+        "active_era_id": "ww1",
+        "contracts_settled": 0,
+        "cycle": 0,
+        "discovery": {
+          "entries": []
+        },
+        "fees_earned": 0,
+        "hall_of_fame": [],
+        "id": "company-4d4e4558adf0b39a",
+        "intake": {
+          "candidates": [
+            {
+              "deeds": [],
+              "kit": {
+                "mods": [],
+                "pattern_id": "heavy",
+                "tier": "signature",
+                "wear": 0
+              },
+              "look": {
+                "age": "seasoned",
+                "build": "stocky",
+                "facial_hair": "moustache",
+                "skin_tone": "light"
+              },
+              "name": "Petra Oakes",
+              "nickname": "Jock",
+              "origin": {
+                "background": "Worked the Kentish harvests before the colours called; patient and used to long days.",
+                "era_id": "ww1",
+                "label": "Kent Hop Picker",
+                "origin_id": "kent_hop_picker"
+              },
+              "record": {
+                "contracts": 0,
+                "downed": 0,
+                "extracted": 0,
+                "hard_contracts": 0,
+                "hard_extracted": 0,
+                "last_contract_id": null,
+                "last_era_id": null,
+                "last_mission_id": null,
+                "last_side": null,
+                "optional_objectives": 0
+              },
+              "recruit_tier": "volunteer",
+              "scars": [],
+              "traits": [
+                "iron_gut",
+                "shaky_hands"
+              ],
+              "uuid": "merc-cc0cee062c43c2f7",
+              "wounded": false
+            },
+            {
+              "deeds": [],
+              "kit": {
+                "mods": [],
+                "pattern_id": "signaller",
+                "tier": "issue",
+                "wear": 0
+              },
+              "look": {
+                "age": "seasoned",
+                "build": "stocky",
+                "facial_hair": "moustache",
+                "skin_tone": "tan"
+              },
+              "name": "Cassian Mercer",
+              "nickname": "Chalky",
+              "origin": {
+                "background": "Stoked boilers on merchant ships; fearless in tight spaces and foul weather.",
+                "era_id": "ww1",
+                "label": "Dublin Stoker",
+                "origin_id": "dublin_stoker"
+              },
+              "record": {
+                "contracts": 0,
+                "downed": 0,
+                "extracted": 0,
+                "hard_contracts": 0,
+                "hard_extracted": 0,
+                "last_contract_id": null,
+                "last_era_id": null,
+                "last_mission_id": null,
+                "last_side": null,
+                "optional_objectives": 0
+              },
+              "recruit_tier": "volunteer",
+              "scars": [],
+              "traits": [
+                "keen_eye",
+                "green"
+              ],
+              "uuid": "merc-8e2254c717f022a5",
+              "wounded": false
+            }
+          ],
+          "cycle": 0,
+          "era_id": "ww1",
+          "nonce": 0
+        },
+        "journal": {
+          "entries": []
+        },
+        "ledger": {
+          "entries": [
+            {
+              "amount": -40,
+              "cycle": 0,
+              "kind": "recruitment_notice",
+              "ledger_after": 80,
+              "ledger_before": 120,
+              "tier": "contractor"
+            }
+          ],
+          "funds": 80
+        },
+        "legacy": {
+          "benevolent_fund": 0,
+          "fixtures": []
+        },
+        "memorial": [],
+        "notice": {
+          "candidates": [
+            {
+              "deeds": [],
+              "kit": {
+                "mods": [],
+                "pattern_id": "sapper",
+                "tier": "veteran",
+                "wear": 0
+              },
+              "look": {
+                "age": "young",
+                "build": "stocky",
+                "facial_hair": "stubble",
+                "skin_tone": "light"
+              },
+              "name": "Nolan Ironwood",
+              "nickname": "Sapper",
+              "origin": {
+                "background": "Stoked boilers on merchant ships; fearless in tight spaces and foul weather.",
+                "era_id": "ww1",
+                "label": "Dublin Stoker",
+                "origin_id": "dublin_stoker"
+              },
+              "record": {
+                "contracts": 0,
+                "downed": 0,
+                "extracted": 0,
+                "hard_contracts": 0,
+                "hard_extracted": 0,
+                "last_contract_id": null,
+                "last_era_id": null,
+                "last_mission_id": null,
+                "last_side": null,
+                "optional_objectives": 0
+              },
+              "recruit_tier": "contractor",
+              "scars": [],
+              "traits": [
+                "field_wise",
+                "shaky_hands"
+              ],
+              "uuid": "merc-095c929f665c150a",
+              "wounded": false
+            }
+          ],
+          "cost": 40,
+          "cycle": 0,
+          "pattern_choice": "line",
+          "tier": "contractor",
+          "used": true
+        },
+        "onboarding": {},
+        "pension_total_paid": 0,
+        "roster": [
+          {
+            "deeds": [],
+            "kit": {
+              "mods": [],
+              "pattern_id": "line",
+              "tier": "issue",
+              "wear": 0
+            },
+            "look": {
+              "age": "weathered",
+              "build": "stocky",
+              "facial_hair": "stubble",
+              "skin_tone": "light"
+            },
+            "name": "Maren Hawke",
+            "nickname": "Grit",
+            "origin": {
+              "background": "Dug seams in the Ruhr; strong-backed, suspicious of officers, and steady underground.",
+              "era_id": "ww1",
+              "label": "Ruhr Miner",
+              "origin_id": "ruhr_miner"
+            },
+            "record": {
+              "contracts": 0,
+              "downed": 0,
+              "extracted": 0,
+              "hard_contracts": 0,
+              "hard_extracted": 0,
+              "last_contract_id": null,
+              "last_era_id": null,
+              "last_mission_id": null,
+              "last_side": null,
+              "optional_objectives": 0
+            },
+            "recruit_tier": "founder",
+            "scars": [],
+            "traits": [
+              "keen_eye",
+              "by_the_book"
+            ],
+            "uuid": "merc-3aa340df93ed3780",
+            "wounded": false
+          },
+          {
+            "deeds": [],
+            "kit": {
+              "mods": [
+                "sight"
+              ],
+              "pattern_id": "line",
+              "tier": "issue",
+              "wear": 0
+            },
+            "look": {
+              "age": "weathered",
+              "build": "stocky",
+              "facial_hair": "moustache",
+              "skin_tone": "umber"
+            },
+            "name": "Freya Bramwell",
+            "nickname": "Paddy",
+            "origin": {
+              "background": "Stoked boilers on merchant ships; fearless in tight spaces and foul weather.",
+              "era_id": "ww1",
+              "label": "Dublin Stoker",
+              "origin_id": "dublin_stoker"
+            },
+            "record": {
+              "contracts": 0,
+              "downed": 0,
+              "extracted": 0,
+              "hard_contracts": 0,
+              "hard_extracted": 0,
+              "last_contract_id": null,
+              "last_era_id": null,
+              "last_mission_id": null,
+              "last_side": null,
+              "optional_objectives": 0
+            },
+            "recruit_tier": "contractor",
+            "scars": [],
+            "traits": [
+              "swift_step",
+              "hard_of_hearing"
+            ],
+            "uuid": "merc-79cd9acdbb5ec3e2",
+            "wounded": false
+          },
+          {
+            "deeds": [],
+            "kit": {
+              "mods": [],
+              "pattern_id": "duelist",
+              "tier": "veteran",
+              "wear": 0
+            },
+            "look": {
+              "age": "seasoned",
+              "build": "lean",
+              "facial_hair": "clean",
+              "skin_tone": "tan"
+            },
+            "name": "Fenris Stone",
+            "nickname": "Dusty",
+            "origin": {
+              "background": "Tended alpine woods and hunted deer; quiet on his feet and deadly patient.",
+              "era_id": "ww1",
+              "label": "Bavarian Forester",
+              "origin_id": "bavarian_forester"
+            },
+            "record": {
+              "contracts": 0,
+              "downed": 0,
+              "extracted": 0,
+              "hard_contracts": 0,
+              "hard_extracted": 0,
+              "last_contract_id": null,
+              "last_era_id": null,
+              "last_mission_id": null,
+              "last_side": null,
+              "optional_objectives": 0
+            },
+            "recruit_tier": "volunteer",
+            "scars": [],
+            "traits": [
+              "stretcher_bearer",
+              "short_sighted"
+            ],
+            "uuid": "merc-b066a11221f9f378",
+            "wounded": false
+          }
+        ],
+        "seed": 42,
+        "settings": {},
+        "veterans": []
+      },
+      "expected_results": [
+        false,
+        false,
+        true,
+        false,
+        "merc-79cd9acdbb5ec3e2",
+        "merc-b066a11221f9f378",
+        null,
+        false
+      ],
+      "name": "notice_guards_and_roster_cap",
+      "ops": [
+        {
+          "op": "post_notice",
+          "pattern_choice": "line",
+          "tier": "renowned"
+        },
+        {
+          "op": "post_notice",
+          "pattern_choice": "not_a_pattern",
+          "tier": "contractor"
+        },
+        {
+          "op": "post_notice",
+          "pattern_choice": "line",
+          "tier": "contractor"
+        },
+        {
+          "op": "post_notice",
+          "pattern_choice": "line",
+          "tier": "specialist"
+        },
+        {
+          "index": 0,
+          "op": "hire_candidate",
+          "source": "notice"
+        },
+        {
+          "index": 0,
+          "op": "hire_candidate",
+          "source": "intake"
+        },
+        {
+          "index": 0,
+          "op": "hire_candidate",
+          "source": "intake"
+        },
+        {
+          "op": "post_notice",
+          "pattern_choice": "line",
+          "tier": "contractor"
+        }
+      ],
+      "seed": 42
+    }
+  ]
+}

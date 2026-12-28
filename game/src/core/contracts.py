@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import random
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
-from typing import Dict, Iterable, List, Optional, Sequence
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence
 
 from core.roster import PlayerRoster
 
@@ -16,6 +16,22 @@ MAX_REWARD_BONUS = 0.50
 ACTIVE_ERA = "ww1"
 DEFAULT_PLAYER_SIDE = "british_commonwealth"
 PLAYER_SIDES = ("british_commonwealth", "german_empire")
+
+STANDARD_FEE = 120
+HARD_FEE = 180
+OPTIONAL_BONUS = 30
+RISK_STANDARD = "standard"
+RISK_HARD = "hard"
+DEFAULT_HARD_MODIFIERS = (
+    "no_preliminary_barrage",
+    "stronger_garrison",
+    "tighter_relief",
+    "extra_patrol_wire",
+)
+HARD_INTEL_TEXT = (
+    "Hard: no preliminary barrage, stronger garrison, tighter relief and extra patrol or wire."
+)
+STANDARD_INTEL_TEXT = "Standard: prepared fire plan and normal garrison."
 
 
 class ContractState(str, Enum):
@@ -28,7 +44,7 @@ class ContractState(str, Enum):
 
 @dataclass
 class ContractOption:
-    """A generated contract option with hidden difficulty/reward."""
+    """A generated contract option with legacy hidden fields plus new terms."""
 
     id: str
     era: str = ACTIVE_ERA
@@ -38,6 +54,14 @@ class ContractOption:
     reward_hidden: bool = True
     mission_id: Optional[str] = None
     player_side: str = DEFAULT_PLAYER_SIDE
+    risk: str = ""
+    intel: str = ""
+    base_fee: int = STANDARD_FEE
+    optional_bonus: int = OPTIONAL_BONUS
+    optional_label: str = ""
+    hard_modifiers: List[str] = field(default_factory=list)
+    era_time: str = ""
+    location: str = ""
 
     def reveal(self) -> Dict[str, object]:
         """Reveal hidden difficulty and reward once selected."""
@@ -51,6 +75,133 @@ class ContractOption:
             "mission_id": self.mission_id,
             "player_side": self.player_side,
         }
+
+    def visible_terms(self) -> Dict[str, Any]:
+        """Transparent upfront terms without hidden flags or level scaling."""
+        return contract_terms(self)
+
+
+def risk_for_contract(is_hard: bool) -> str:
+    return RISK_HARD if is_hard else RISK_STANDARD
+
+
+def fee_for_contract(is_hard: bool, rules_catalog: Optional[Mapping[str, Any]] = None) -> int:
+    ledger = (rules_catalog or {}).get("ledger", {}) if isinstance(rules_catalog, Mapping) else {}
+    if is_hard:
+        return int(ledger.get("hard_fee", HARD_FEE))
+    return int(ledger.get("standard_fee", STANDARD_FEE))
+
+
+def optional_bonus_for_outcome(
+    objectives_complete: bool,
+    extracted: bool,
+    optional_complete: bool,
+    rules_catalog: Optional[Mapping[str, Any]] = None,
+) -> int:
+    if not (objectives_complete and extracted and optional_complete):
+        return 0
+    ledger = (rules_catalog or {}).get("ledger", {}) if isinstance(rules_catalog, Mapping) else {}
+    return int(ledger.get("optional_bonus", OPTIONAL_BONUS))
+
+
+def hard_modifiers_for_contract(
+    is_hard: bool, rules_catalog: Optional[Mapping[str, Any]] = None
+) -> List[str]:
+    if not is_hard:
+        return []
+    if isinstance(rules_catalog, Mapping):
+        modifiers = rules_catalog.get("hard_modifiers")
+        if isinstance(modifiers, (list, tuple)) and modifiers:
+            return [str(item) for item in modifiers]
+    return list(DEFAULT_HARD_MODIFIERS)
+
+
+def intel_for_contract(
+    is_hard: bool,
+    mission_intel: str = "",
+    rules_catalog: Optional[Mapping[str, Any]] = None,
+) -> str:
+    if mission_intel.strip():
+        return mission_intel.strip()
+    if not is_hard:
+        return STANDARD_INTEL_TEXT
+    modifiers = hard_modifiers_for_contract(True, rules_catalog)
+    labels = [modifier.replace("_", " ") for modifier in modifiers]
+    return "Hard: " + ", ".join(labels) + "."
+
+
+def _contract_field(source: Any, names: Sequence[str], default: Any = None) -> Any:
+    if isinstance(source, Mapping):
+        for name in names:
+            if name in source and source[name] is not None:
+                return source[name]
+        return default
+    for name in names:
+        if hasattr(source, name):
+            value = getattr(source, name)
+            if value is not None:
+                return value
+    return default
+
+
+def contract_terms(
+    contract: Any,
+    mission: Optional[Mapping[str, Any]] = None,
+    rules_catalog: Optional[Mapping[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Build transparent upfront contract terms (risk, fee, optional, intel)."""
+    is_hard = bool(_contract_field(contract, ("is_hard", "hard"), False))
+    mission_map = mission if isinstance(mission, Mapping) else {}
+    base_fee = fee_for_contract(is_hard, rules_catalog)
+    optional_bonus = optional_bonus_for_outcome(True, True, True, rules_catalog)
+    mission_id = str(
+        _contract_field(contract, ("mission_id",), mission_map.get("id", "")) or ""
+    )
+    contract_id = str(_contract_field(contract, ("id", "contract_id"), mission_id) or mission_id)
+    era_id = str(
+        _contract_field(contract, ("era", "era_id"), mission_map.get("era", ACTIVE_ERA))
+        or ACTIVE_ERA
+    )
+    player_side = str(
+        _contract_field(contract, ("player_side", "side"), DEFAULT_PLAYER_SIDE)
+        or DEFAULT_PLAYER_SIDE
+    )
+    mission_intel = str(mission_map.get("intel", "") or "")
+    optional_label = str(
+        _contract_field(contract, ("optional_label",), "")
+        or mission_map.get("optional_label", "")
+        or "optional objective"
+    )
+    era_time = str(
+        _contract_field(contract, ("era_time",), "")
+        or mission_map.get("time_of_day", "")
+        or ""
+    )
+    location = str(
+        _contract_field(contract, ("location",), "")
+        or mission_map.get("site_id", mission_map.get("map_id", ""))
+        or ""
+    )
+    return {
+        "contract_id": contract_id,
+        "mission_id": mission_id,
+        "label": str(
+            _contract_field(contract, ("label", "name"), mission_map.get("name", mission_id))
+            or mission_id
+        ),
+        "era_id": era_id,
+        "player_side": player_side,
+        "risk": risk_for_contract(is_hard),
+        "is_hard": is_hard,
+        "fee": base_fee,
+        "base_fee": base_fee,
+        "optional_bonus": optional_bonus,
+        "optional_label": optional_label,
+        "intel": intel_for_contract(is_hard, mission_intel, rules_catalog),
+        "hard_modifiers": hard_modifiers_for_contract(is_hard, rules_catalog),
+        "era_time": era_time,
+        "location": location,
+    }
 
 
 def _unique_mission_ids(mission_ids: Optional[Iterable[str]]) -> List[str]:
@@ -127,6 +278,12 @@ def generate_offering(player_level: int = 1, rng: Optional[random.Random] = None
                 reward_multiplier=multiplier,
                 mission_id=mission_id,
                 player_side=player_side,
+                risk=risk_for_contract(is_hard),
+                intel=intel_for_contract(is_hard),
+                base_fee=fee_for_contract(is_hard),
+                optional_bonus=OPTIONAL_BONUS,
+                optional_label="optional objective",
+                hard_modifiers=hard_modifiers_for_contract(is_hard),
             )
         )
     return options

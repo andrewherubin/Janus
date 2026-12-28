@@ -13,8 +13,9 @@ Machine-readable validation lives in `docs/design/ww1_standards.json`
 Implementation status is tracked truthfully in
 [`docs/context/CURRENT_STATE.md`](../context/CURRENT_STATE.md).
 
-**Signed redesign update (2026-12-28, Phase 1B pure kit/Section Work rules
-implemented; Phase 1A/UI/runtime/co-op pending):** the playtest-stage
+**Signed redesign update (2026-12-28, Phase 1A company/recruitment/deeds/save-v4
+rules + Phase 1B kit/Section Work rules implemented; UI/runtime/co-op pending):**
+the playtest-stage
 Mercenary & Section Work redesign
 ([`MERCENARY_AND_SECTION_WORK.md`](MERCENARY_AND_SECTION_WORK.md), sequenced
 in [`PLAYTEST_ROADMAP.md`](PLAYTEST_ROADMAP.md)) replaces the v4 company
@@ -28,17 +29,19 @@ Honour/intake/notice/legacy/settings/onboarding live in `company`, era-scoped
 completions/discovery/unlocks/onboarding flags live in `eras.<era_id>`, and
 adding eras never wipes the company. Shared shell becomes 3 tabs
 (`DEPLOY`/`SECTION`/`LAN`) with soft kit-derived labels and era-supplied
-labels/tokens. **Landing status:** Phase 1B adds the shared kit-pattern
-catalog `game/data/kit_patterns.json` (`janus-kit-patterns-v1`), WW1 manifest
-`game/data/ww1/kit_ww1.json` (`janus-era-kit-v1`, 8 patterns × 2 sides × 3
-bounded tiers, 6 mod bindings, 8 crew tasks, `black_powder: "issue"`), pure
-Python `core/kit_patterns.py` + `core/section_work.py` (resolution, 75–125
+labels/tokens. **Landing status:** Phase 1A adds the shared company catalogs
+(`company_traits.json`, `deeds.json`, `company_rules.json`), v4
+company/mercenary/recruitment/deeds pure rules and additive `janus-company-v1`
+save helpers (not wired into GameState/UI/runtime); Phase 1B adds the shared
+kit-pattern catalog `game/data/kit_patterns.json` (`janus-kit-patterns-v1`),
+WW1 manifest `game/data/ww1/kit_ww1.json` (`janus-era-kit-v1`, 8 patterns × 2
+sides × 3 bounded tiers, 6 mod bindings, 8 crew tasks, `black_powder: "issue"`),
+pure Python `core/kit_patterns.py` + `core/section_work.py` (resolution, 75–125
 clamp, coverage/soft labels, revive/relief/credits/field stores, 1–7 scaling),
 strict content validation, GDScript neutral fallback and loading-plan fields,
 and Python/GDScript parity mirrors/golden fixtures replayed with WW1 and a
 synthetic `test_1918_front` kit manifest. `roles_ww1.json` role/class blocks
-and current runtime/UI/save-v3/code paths remain transitional until Phase 2/3;
-Phase 1A company/save v4 is a parallel stream not yet merged here.
+and current runtime/UI/save-v3/code paths remain transitional until Phase 2/3.
 
 **Seeded now (code + tests):**
 
@@ -475,7 +478,7 @@ credits; current 6 internal tabs remain until Phase 2 lands):
 | `LoadingPlanBuilder` | Build ordered preload units/title/scene from profile+mission+contract | Python/GDScript registry `build_loading_plan`; `rules/loading_rules.gd`/`loading.gd` consume it | Yes: registry loading plan + profile preload manifest drive `LoadingRules`/`LoadingScreen` progress/stages/plan/handoff (solo `mission_flow` vs profile legacy fallback for active LAN) |
 | `ContentPathResolver` | Map profile catalogs/asset roots/res paths to safe local paths | Python `resolve_game_path`; GDScript `EraRegistry.resolve_game_path`/getters | Yes helpers; `ContentService` still uses flat constants |
 | Kit manifest / Section Work rules | Era/side recipe resolution, capability clamp, coverage/soft labels, 1–7 scaling, crew tasks/generic fallbacks, revive/relief/credits/field stores | `core/kit_patterns.py`, `core/section_work.py`; GDScript `rules/kit_rules.gd`, `section_work_rules.gd`; `era_profiles.json` `content.catalogs.kit` | Pure rules/catalogs/validators/parity implemented (Phase 1B); runtime/UI/ENet wiring pending Phases 2–4; `roles_ww1.json` blocks transitional |
-| Company save v4 | Global `janus-company-v1` company + per-era buckets; hard reset below v4, **no v3→v4 migration** | `platform_services/save.py`, `app/save_service.gd` | Pending (signed design documented; v3 only in code; Phase 1A parallel stream) |
+| Company save v4 | Global `janus-company-v1` company + per-era buckets; hard reset below v4, **no v3→v4 migration** | `platform_services/save.py`, `app/save_service.gd`, `era_profiles.json` `company_traits`/`deeds`/`company_rules` catalogs | Pure rules/helpers/v4 save validation+fresh/reset/backup implemented (Phase 1A); active GameState/UI save remains v3 until Phase 2 wiring |
 
 **Ownership rules:** era profiles are read-only local content selected by the
 local player's `active_era_id`/contract era; contract generation/acceptance

@@ -228,7 +228,9 @@ All Gate 0 decisions were recorded by the user on 2026-12-27 and mirrored in
    profile; no WW2 progress carried.
 5. **Movement:** heavy simulation — stamina-limited movement/sprint (no sprint
    while aiming/crouched), slower ADS/handling, contextual vault/ladder/climb/
-   mantle, no decorative jump.
+   mantle, grounded jump enabled by the 2026-12-28 playtest revision (~0.98 m
+   apex; low obstacles only, not trench walls) superseding the earlier no-jump
+   decision, 0.55 m step-up/step-down with kit collider support/blocking.
 6. **Solo viability:** fully solo-viable by any role with slower generic
    fallbacks.
 7. **Slice/missions:** 2-mission Juniper Trench slice (`ww1_over_the_top` +
@@ -241,13 +243,16 @@ All Gate 0 decisions were recorded by the user on 2026-12-27 and mirrored in
     requires explicit approval.
 11. **Art direction:** grounded realistic overcast Somme dawn/mist/mud-rain,
     restrained post (validate at Gate 1).
-12. **Traversal/capsule:** 0.4 m capsule/0.35 m floor snap/46 degree floor max
-    plus ladder/vault/climb assists; heavy-simulation tuning in Feel Lab.
+12. **Traversal/capsule:** 0.4 m capsule/0.35 m floor snap/0.55 m step-up/46
+    degree floor max plus ladder/vault/climb assists and grounded jump
+    (~0.98 m apex, not trench walls); heavy-simulation tuning in Feel Lab.
 
-Remaining implementation-level questions (not blocking Look-Dev): exact
-stamina drain/recovery values, HUD/weapon-handling numbers and final palette
-will be tuned with measured telemetry + manual QA at Gates 1-4. Recorded
-decisions are binding; any change requires updating the manifest/docs/tests.
+Playtest revision (2026-12-28): stamina is set to 180 max / 9 per s drain /
+18 per s recovery / 1.0 s exhaustion cooldown; the grounded jump, step-up and
+kit collider proxies are implemented. Remaining implementation-level questions
+(not blocking Look-Dev): exact weapon-handling feel and final palette will be
+tuned with measured telemetry + manual QA at Gates 1-4. Recorded decisions are
+binding; any change requires updating the manifest/docs/tests.
 
 ## Evidence and traceability
 

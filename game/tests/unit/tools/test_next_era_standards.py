@@ -83,9 +83,23 @@ def test_manifest_encodes_reconciled_performance_and_lod_limits():
     assert "deferred" in gate0["gas_policy"].lower()
     movement = data["movement"]
     assert movement["sprint_while_aiming"] is False
-    assert movement["jump_enabled"] is False
+    assert movement["sprint_while_crouched"] is False
+    assert movement["jump_enabled"] is True
     assert movement["stamina_limited_sprint"] is True
+    assert movement["max_stamina"] == 180.0
+    assert movement["sprint_drain_per_s"] == 9.0
+    assert movement["sprint_recovery_per_s"] == 18.0
+    assert movement["sprint_exhaust_cooldown_s"] == 1.0
+    assert movement["sprint_min_start_stamina"] == 5.0
+    assert movement["max_stamina"] / movement["sprint_drain_per_s"] >= 18.0
+    assert 0.85 <= movement["jump_apex_m"] <= 1.1
+    assert movement["jump_apex_m"] > movement["step_height_m"]
+    assert movement["step_height_m"] == 0.55
+    assert movement["capsule_radius_m"] == 0.4
+    assert movement["floor_snap_m"] == 0.35
+    assert movement["max_floor_angle_deg"] == 46.0
     assert movement["ads_raise_s"] == [0.30, 0.42]
+    assert "playtest" in gate0["movement_playtest_update"].lower()
     vs = data["vertical_slice"]
     assert vs["player_sides"] == ["british_commonwealth", "german_empire"]
     assert vs["gas_in_first_slice"] is False

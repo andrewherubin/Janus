@@ -4,8 +4,13 @@
 **canonical contract** for the playtest-stage Mercenary & Section Work
 redesign; it supersedes the implemented levels/XP/classes/rarity/capacity/
 shared-stash/gear-shop layer and the earlier conflicting parts of the five
-design spikes. It is **design only right now**: no production code, data or
-save schema change has landed yet. Implementation is sequenced in
+design spikes. **Implementation status (2026-12-28):** Phase 1A pure
+company/mercenary/recruitment/deeds rules, catalogs, validators, GDScript parity
+mirrors and additive v4 save helpers are implemented and tested; Phase 1B pure
+kit-pattern/era-manifest/Section Work rules, catalogs, validators, GDScript parity
+mirrors and golden fixtures are implemented and tested on branch
+`ww1/p1-kit-section-work`. Neither is wired into GameState/UI/runtime, and
+Phases 2-5 remain pending. Implementation is sequenced in
 [`PLAYTEST_ROADMAP.md`](PLAYTEST_ROADMAP.md) and tracked truthfully in
 [`docs/context/CURRENT_STATE.md`](../context/CURRENT_STATE.md).
 **Related:** [`MULTI_ERA_ARCHITECTURE.md`](MULTI_ERA_ARCHITECTURE.md),

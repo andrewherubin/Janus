@@ -141,7 +141,10 @@
           "sector": "res://game/data/ww1/sector_ancre_juniper.json",
           "sector_missions": "res://game/data/ww1/missions_ww1.json",
           "kit": "res://game/data/ww1/kit_ww1.json",
-          "kit_patterns": "res://game/data/kit_patterns.json"
+          "kit_patterns": "res://game/data/kit_patterns.json",
+          "company_traits": "res://game/data/company_traits.json",
+          "deeds": "res://game/data/deeds.json",
+          "company_rules": "res://game/data/company_rules.json"
         },
         "asset_roots": {
           "characters": "res://game/assets/ww1/characters/",
@@ -213,6 +216,9 @@
             "res://game/data/ww1/identity_ww1.json",
             "res://game/data/kit_patterns.json",
             "res://game/data/ww1/kit_ww1.json",
+            "res://game/data/company_traits.json",
+            "res://game/data/deeds.json",
+            "res://game/data/company_rules.json",
             "res://game/assets/ww1/characters/grip_poses.json",
             "res://game/assets/ww1/characters/british/manifest.json",
             "res://game/assets/ww1/characters/british/british_rifleman_lod0.glb",

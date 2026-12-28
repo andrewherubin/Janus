@@ -1,0 +1,190 @@
+{
+  "schema": "janus-company-traits-v1",
+  "max_traits": 3,
+  "max_positives": 2,
+  "max_mods": 2,
+  "modifier_clamp_percent": {
+    "min": 75,
+    "max": 125
+  },
+  "traits": {
+    "steady_nerves": {
+      "kind": "positive",
+      "mild": false,
+      "label": "Steady Nerves",
+      "summary": "Steady aim and lane discipline; sharper precision shots and overwatch fire.",
+      "capability_modifiers": {
+        "precision": 110,
+        "overwatch": 110
+      },
+      "capability_grants": {}
+    },
+    "keen_eye": {
+      "kind": "positive",
+      "mild": false,
+      "label": "Keen Eye",
+      "summary": "Quick to pick out movement; better precision and reconnaissance.",
+      "capability_modifiers": {
+        "precision": 108,
+        "recon": 115
+      },
+      "capability_grants": {}
+    },
+    "strong_back": {
+      "kind": "positive",
+      "mild": false,
+      "label": "Strong Back",
+      "summary": "Carries the load; better armor and supply endurance.",
+      "capability_modifiers": {
+        "armor": 112,
+        "supply": 108
+      },
+      "capability_grants": {}
+    },
+    "quick_hands": {
+      "kind": "positive",
+      "mild": false,
+      "label": "Quick Hands",
+      "summary": "Fast and practical; better melee work and ammunition handling.",
+      "capability_modifiers": {
+        "melee": 110,
+        "supply": 108
+      },
+      "capability_grants": {}
+    },
+    "iron_gut": {
+      "kind": "positive",
+      "mild": false,
+      "label": "Iron Gut",
+      "summary": "Holds firm under fire; better overwatch, formation and shield work.",
+      "capability_modifiers": {
+        "overwatch": 110,
+        "formation": 110,
+        "shield": 108
+      },
+      "capability_grants": {}
+    },
+    "field_wise": {
+      "kind": "positive",
+      "mild": false,
+      "label": "Field Wise",
+      "summary": "Reads broken ground; better breach, stealth and reconnaissance.",
+      "capability_modifiers": {
+        "breach": 112,
+        "stealth": 108,
+        "recon": 105
+      },
+      "capability_grants": {}
+    },
+    "gentle_hands": {
+      "kind": "positive",
+      "mild": false,
+      "label": "Gentle Hands",
+      "summary": "Careful with the wounded; stronger aid.",
+      "capability_modifiers": {
+        "aid": 118
+      },
+      "capability_grants": {}
+    },
+    "stretcher_bearer": {
+      "kind": "positive",
+      "mild": false,
+      "label": "Stretcher-Bearer",
+      "summary": "Can revive a casualty even without a medical kit; better aid.",
+      "capability_modifiers": {
+        "aid": 110
+      },
+      "capability_grants": {
+        "aid": 2
+      }
+    },
+    "swift_step": {
+      "kind": "positive",
+      "mild": false,
+      "label": "Swift Step",
+      "summary": "Light on his feet; better stealth and assault work.",
+      "capability_modifiers": {
+        "stealth": 110,
+        "assault": 105
+      },
+      "capability_grants": {}
+    },
+    "short_sighted": {
+      "kind": "flaw",
+      "mild": true,
+      "label": "Short-Sighted",
+      "summary": "Poor long-range vision; weaker precision and reconnaissance.",
+      "capability_modifiers": {
+        "precision": 88,
+        "recon": 90
+      },
+      "capability_grants": {}
+    },
+    "hard_of_hearing": {
+      "kind": "flaw",
+      "mild": true,
+      "label": "Hard of Hearing",
+      "summary": "Misses calls and sounds; weaker signal and reconnaissance.",
+      "capability_modifiers": {
+        "signal": 90,
+        "recon": 85
+      },
+      "capability_grants": {}
+    },
+    "game_leg": {
+      "kind": "flaw",
+      "mild": true,
+      "label": "Game Leg",
+      "summary": "Old leg injury; weaker stealth and assault work.",
+      "capability_modifiers": {
+        "stealth": 88,
+        "assault": 92
+      },
+      "capability_grants": {}
+    },
+    "by_the_book": {
+      "kind": "flaw",
+      "mild": true,
+      "label": "By the Book",
+      "summary": "Sticks to drill; steadier overwatch but slower to press an assault.",
+      "capability_modifiers": {
+        "overwatch": 106,
+        "assault": 90
+      },
+      "capability_grants": {}
+    },
+    "green": {
+      "kind": "flaw",
+      "mild": false,
+      "label": "Green",
+      "summary": "Untested under fire; weaker formation and overwatch.",
+      "capability_modifiers": {
+        "formation": 88,
+        "overwatch": 90
+      },
+      "capability_grants": {}
+    },
+    "shaky_hands": {
+      "kind": "flaw",
+      "mild": false,
+      "label": "Shaky Hands",
+      "summary": "Unsteady grip; weaker precision and melee work.",
+      "capability_modifiers": {
+        "precision": 88,
+        "melee": 90
+      },
+      "capability_grants": {}
+    },
+    "loud_footed": {
+      "kind": "flaw",
+      "mild": false,
+      "label": "Loud-Footed",
+      "summary": "Heavy tread; weaker stealth and reconnaissance.",
+      "capability_modifiers": {
+        "stealth": 80,
+        "recon": 90
+      },
+      "capability_grants": {}
+    }
+  }
+}

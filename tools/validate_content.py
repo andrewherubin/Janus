@@ -17,6 +17,7 @@ from content.environment_assets import (  # noqa: E402
 from content.loaders import (  # noqa: E402
     ContentError,
     load_all_content,
+    load_company_catalogs,
     load_kit_patterns,
     load_legacy_ww2_content,
 )
@@ -108,6 +109,19 @@ def main() -> int:
         )
     except WW1ContentError as exc:
         print(f"FAIL ww1 content validation: {exc}")
+        failed = True
+    try:
+        company_catalogs = load_company_catalogs()
+        traits = company_catalogs["traits"]
+        deeds = company_catalogs["deeds"]
+        rules = company_catalogs["rules"]
+        print(
+            "PASS company catalog validation "
+            f"(traits={len(traits['traits'])}, deeds={len(deeds['deeds'])}, "
+            f"tiers={len(rules['recruitment']['tiers'])})"
+        )
+    except ContentError as exc:
+        print(f"FAIL company catalog validation: {exc}")
         failed = True
     try:
         legacy = load_legacy_ww2_content()

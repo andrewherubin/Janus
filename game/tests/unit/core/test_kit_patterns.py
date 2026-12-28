@@ -1162,5 +1162,23 @@ def test_trait_and_mod_helpers_in_builtin_mode() -> None:
     assert kp._trait_specs(callable_catalog)["steady_nerves"]["modifiers"]["precision"] == 110
 
 
+def test_merged_company_traits_catalog_matches_kit_trait_domains() -> None:
+    company_traits_path = ROOT / "game" / "data" / "company_traits.json"
+    if not company_traits_path.exists():
+        pytest.skip("Phase 1A company_traits catalog not present")
+    catalog = json.loads(company_traits_path.read_text(encoding="utf-8"))
+    domains = kp.validate_trait_catalog(catalog)
+    assert domains == {
+        trait_id: tuple(sorted(values))
+        for trait_id, values in kp.SHARED_TRAIT_DOMAINS.items()
+    }
+    kp.validate_era_kit_manifest(WW1, PATTERNS, trait_catalog=catalog)
+    kp.validate_era_kit_manifest(SYNTHETIC, PATTERNS, trait_catalog=catalog)
+    applied = kp.apply_trait_modifiers(
+        {"aid": 2}, ["stretcher_bearer"], ["care"], patterns=PATTERNS, trait_catalog=catalog
+    )
+    assert applied["factor_pct"]["aid"] == 125
+
+
 def callable_catalog() -> Dict[str, Any]:
     return _trait_catalog()

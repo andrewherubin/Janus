@@ -1592,6 +1592,612 @@ def load_legacy_ww2_content(data_dir: Optional[Path] = None) -> Dict[str, Any]:
     return loaded
 
 
+
+COMPANY_CAPABILITY_DOMAINS = (
+    "assault",
+    "overwatch",
+    "precision",
+    "breach",
+    "recon",
+    "signal",
+    "aid",
+    "melee",
+    "reach",
+    "shield",
+    "formation",
+    "armor",
+    "stealth",
+    "supply",
+)
+COMPANY_TRAIT_IDS = (
+    "steady_nerves",
+    "keen_eye",
+    "strong_back",
+    "quick_hands",
+    "iron_gut",
+    "field_wise",
+    "gentle_hands",
+    "stretcher_bearer",
+    "swift_step",
+    "short_sighted",
+    "hard_of_hearing",
+    "game_leg",
+    "by_the_book",
+    "green",
+    "shaky_hands",
+    "loud_footed",
+)
+COMPANY_TRAIT_SPEC = {
+    "steady_nerves": ("positive", False, "Steady Nerves", {"precision": 110, "overwatch": 110}, {}),
+    "keen_eye": ("positive", False, "Keen Eye", {"precision": 108, "recon": 115}, {}),
+    "strong_back": ("positive", False, "Strong Back", {"armor": 112, "supply": 108}, {}),
+    "quick_hands": ("positive", False, "Quick Hands", {"melee": 110, "supply": 108}, {}),
+    "iron_gut": ("positive", False, "Iron Gut", {"overwatch": 110, "formation": 110, "shield": 108}, {}),
+    "field_wise": ("positive", False, "Field Wise", {"breach": 112, "stealth": 108, "recon": 105}, {}),
+    "gentle_hands": ("positive", False, "Gentle Hands", {"aid": 118}, {}),
+    "stretcher_bearer": ("positive", False, "Stretcher-Bearer", {"aid": 110}, {"aid": 2}),
+    "swift_step": ("positive", False, "Swift Step", {"stealth": 110, "assault": 105}, {}),
+    "short_sighted": ("flaw", True, "Short-Sighted", {"precision": 88, "recon": 90}, {}),
+    "hard_of_hearing": ("flaw", True, "Hard of Hearing", {"signal": 90, "recon": 85}, {}),
+    "game_leg": ("flaw", True, "Game Leg", {"stealth": 88, "assault": 92}, {}),
+    "by_the_book": ("flaw", True, "By the Book", {"overwatch": 106, "assault": 90}, {}),
+    "green": ("flaw", False, "Green", {"formation": 88, "overwatch": 90}, {}),
+    "shaky_hands": ("flaw", False, "Shaky Hands", {"precision": 88, "melee": 90}, {}),
+    "loud_footed": ("flaw", False, "Loud-Footed", {"stealth": 80, "recon": 90}, {}),
+}
+COMPANY_DEED_IDS = (
+    "took_strongpoint",
+    "bombed_dugout",
+    "held_the_line",
+    "repelled_the_wave",
+    "stopped_the_patrol",
+    "recovered_orders",
+    "reported_lanes",
+    "hard_extraction",
+    "wire_under_fire",
+    "brought_home",
+    "flawless_hold",
+    "saved_ally",
+    "no_one_left_behind",
+)
+COMPANY_DEED_SPEC = {
+    "took_strongpoint": ("Took the Strongpoint", False, True, False),
+    "bombed_dugout": ("Bombed the Dugout", False, True, False),
+    "held_the_line": ("Held the Line", False, True, False),
+    "repelled_the_wave": ("Repelled the Wave", False, True, False),
+    "stopped_the_patrol": ("Stopped the Patrol", False, True, False),
+    "recovered_orders": ("Recovered the Orders", True, True, False),
+    "reported_lanes": ("Reported the Lanes", True, True, False),
+    "hard_extraction": ("Hard Extraction", True, True, False),
+    "wire_under_fire": ("Cut Wire Under Fire", True, True, False),
+    "brought_home": ("Brought Home", True, True, False),
+    "flawless_hold": ("Flawless Hold", True, True, False),
+    "saved_ally": ("Brought Them Back", True, False, True),
+    "no_one_left_behind": ("No One Left Behind", True, False, True),
+}
+COMPANY_RECRUIT_TIER_IDS = ("founder", "volunteer", "contractor", "specialist", "renowned")
+COMPANY_TIER_SPEC = {
+    "founder": (0, 1, 1, 1, 1, False, 0, 0, {"issue": 100, "veteran": 0, "signature": 0}, "line"),
+    "volunteer": (0, 3, 1, 1, 2, False, 0, 0, {"issue": 60, "veteran": 32, "signature": 8}, None),
+    "contractor": (40, 2, 1, 1, 1, False, 10, 0, {"issue": 20, "veteran": 50, "signature": 30}, None),
+    "specialist": (80, 2, 2, 1, 1, False, 35, 0, {"issue": 20, "veteran": 50, "signature": 30}, None),
+    "renowned": (140, 2, 2, 1, 1, True, 100, 1, {"issue": 20, "veteran": 50, "signature": 30}, None),
+}
+COMPANY_RULES_TOP_KEYS = (
+    "schema",
+    "max_roster",
+    "trait_rules",
+    "recruitment",
+    "ledger",
+    "health",
+    "deeds",
+    "pensions",
+    "legacy",
+    "keepsakes",
+    "keepsake_labels",
+    "hard_modifiers",
+    "settlement_copy_keys",
+)
+COMPANY_FORBIDDEN_MONETIZATION_KEYS = (
+    "real_money",
+    "real_money_price",
+    "price_usd",
+    "premium_currency",
+    "paid_currency",
+    "time_limit_seconds",
+    "cooldown_seconds",
+    "wait_seconds",
+)
+
+
+def _company_exact_keys(mapping: Dict[str, Any], allowed: tuple, label: str) -> None:
+    unknown = sorted(str(key) for key in mapping.keys() if key not in allowed)
+    if unknown:
+        raise ValidationFailedError(f"{label} contains unknown field(s): {', '.join(unknown)}")
+    missing = [key for key in allowed if key not in mapping]
+    if missing:
+        raise ValidationFailedError(f"{label} missing field(s): {', '.join(missing)}")
+
+
+def _company_int(value: Any, label: str, *, minimum: int = 0) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+        raise ValidationFailedError(f"{label} must be an integer >= {minimum}")
+    return value
+
+
+def _company_forbidden_keys(value: Any, label: str) -> None:
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if str(key) in COMPANY_FORBIDDEN_MONETIZATION_KEYS:
+                raise ValidationFailedError(f"{label} contains forbidden monetization/time field {key!r}")
+            _company_forbidden_keys(item, label)
+    elif isinstance(value, list):
+        for item in value:
+            _company_forbidden_keys(item, label)
+
+
+def validate_company_traits(data: Any) -> None:
+    if not isinstance(data, dict):
+        raise ValidationFailedError("company_traits.json must be an object")
+    _company_forbidden_keys(data, "company traits")
+    _company_exact_keys(
+        data,
+        ("schema", "max_traits", "max_positives", "max_mods", "modifier_clamp_percent", "traits"),
+        "company_traits.json",
+    )
+    if data.get("schema") != "janus-company-traits-v1":
+        raise ValidationFailedError("company_traits schema must be janus-company-traits-v1")
+    if data.get("max_traits") != 3:
+        raise ValidationFailedError("company_traits max_traits must be 3")
+    if data.get("max_positives") != 2:
+        raise ValidationFailedError("company_traits max_positives must be 2")
+    if data.get("max_mods") != 2:
+        raise ValidationFailedError("company_traits max_mods must be 2")
+    clamp = data.get("modifier_clamp_percent")
+    if clamp != {"min": 75, "max": 125}:
+        raise ValidationFailedError("company_traits modifier_clamp_percent must be 75-125")
+    traits = data.get("traits")
+    if not isinstance(traits, dict):
+        raise ValidationFailedError("company_traits traits must be an object")
+    if set(traits) != set(COMPANY_TRAIT_IDS):
+        missing = sorted(set(COMPANY_TRAIT_IDS) - set(traits))
+        unknown = sorted(set(traits) - set(COMPANY_TRAIT_IDS))
+        raise ValidationFailedError(
+            f"company_traits trait ids must match canonical catalog (missing={missing}, unknown={unknown})"
+        )
+    positives = 0
+    flaws = 0
+    mild_flaws = 0
+    rough_flaws = 0
+    for trait_id, trait in traits.items():
+        label = f"trait {trait_id}"
+        if not isinstance(trait, dict):
+            raise ValidationFailedError(f"{label} must be an object")
+        _company_exact_keys(
+            trait,
+            ("kind", "mild", "label", "summary", "capability_modifiers", "capability_grants"),
+            label,
+        )
+        expected_kind, expected_mild, expected_label, expected_mods, expected_grants = COMPANY_TRAIT_SPEC[trait_id]
+        if trait.get("kind") != expected_kind:
+            raise ValidationFailedError(f"{label} kind must be {expected_kind!r}")
+        if trait.get("mild") is not expected_mild:
+            raise ValidationFailedError(f"{label} mild must be {expected_mild!r}")
+        if trait.get("label") != expected_label:
+            raise ValidationFailedError(f"{label} label must be {expected_label!r}")
+        if not isinstance(trait.get("summary"), str) or not trait["summary"].strip():
+            raise ValidationFailedError(f"{label} missing non-empty summary")
+        modifiers = trait.get("capability_modifiers")
+        if not isinstance(modifiers, dict) or not modifiers:
+            raise ValidationFailedError(f"{label} capability_modifiers must be a non-empty object")
+        for domain, percent in modifiers.items():
+            if domain not in COMPANY_CAPABILITY_DOMAINS:
+                raise ValidationFailedError(f"{label} has unknown capability domain {domain!r}")
+            if isinstance(percent, bool) or not isinstance(percent, int) or not 50 <= percent <= 200:
+                raise ValidationFailedError(f"{label} modifier {domain} must be an integer percent")
+        if modifiers != expected_mods:
+            raise ValidationFailedError(f"{label} capability_modifiers must match canonical values")
+        grants = trait.get("capability_grants")
+        if not isinstance(grants, dict):
+            raise ValidationFailedError(f"{label} capability_grants must be an object")
+        for domain, amount in grants.items():
+            if domain not in COMPANY_CAPABILITY_DOMAINS:
+                raise ValidationFailedError(f"{label} grant has unknown capability domain {domain!r}")
+            if isinstance(amount, bool) or not isinstance(amount, int) or amount < 0 or amount > 6:
+                raise ValidationFailedError(f"{label} grant {domain} must be an integer 0-6")
+        if grants != expected_grants:
+            raise ValidationFailedError(f"{label} capability_grants must match canonical values")
+        if expected_kind == "positive":
+            positives += 1
+        else:
+            flaws += 1
+            if expected_mild:
+                mild_flaws += 1
+            else:
+                rough_flaws += 1
+    if positives != 9 or flaws != 7 or mild_flaws != 4 or rough_flaws != 3:
+        raise ValidationFailedError(
+            "company_traits must contain 9 positives and 7 flaws (4 mild, 3 rough)"
+        )
+
+
+def validate_deeds(data: Any) -> None:
+    if not isinstance(data, dict):
+        raise ValidationFailedError("deeds.json must be an object")
+    _company_forbidden_keys(data, "deeds")
+    _company_exact_keys(data, ("schema", "deeds"), "deeds.json")
+    if data.get("schema") != "janus-deeds-v1":
+        raise ValidationFailedError("deeds schema must be janus-deeds-v1")
+    deeds = data.get("deeds")
+    if not isinstance(deeds, dict):
+        raise ValidationFailedError("deeds must be an object")
+    if set(deeds) != set(COMPANY_DEED_IDS):
+        missing = sorted(set(COMPANY_DEED_IDS) - set(deeds))
+        unknown = sorted(set(deeds) - set(COMPANY_DEED_IDS))
+        raise ValidationFailedError(
+            f"deeds must match canonical 13 deed ids (missing={missing}, unknown={unknown})"
+        )
+    notable_count = 0
+    coop_count = 0
+    for deed_id, deed in deeds.items():
+        label = f"deed {deed_id}"
+        if not isinstance(deed, dict):
+            raise ValidationFailedError(f"{label} must be an object")
+        _company_exact_keys(
+            deed,
+            ("label", "description", "notable", "solo", "coop_only"),
+            label,
+        )
+        expected_label, expected_notable, expected_solo, expected_coop = COMPANY_DEED_SPEC[deed_id]
+        if deed.get("label") != expected_label:
+            raise ValidationFailedError(f"{label} label must be {expected_label!r}")
+        if not isinstance(deed.get("description"), str) or not deed["description"].strip():
+            raise ValidationFailedError(f"{label} missing non-empty description")
+        for key, expected in (
+            ("notable", expected_notable),
+            ("solo", expected_solo),
+            ("coop_only", expected_coop),
+        ):
+            if deed.get(key) is not expected:
+                raise ValidationFailedError(f"{label} {key} must be {expected!r}")
+        if deed["solo"] and deed["coop_only"]:
+            raise ValidationFailedError(f"{label} cannot be both solo and coop_only")
+        if expected_notable:
+            notable_count += 1
+        if expected_coop:
+            coop_count += 1
+    if notable_count != 8 or coop_count != 2:
+        raise ValidationFailedError("deeds must contain 8 notable and 2 co-op-only deeds")
+
+
+def validate_company_rules(data: Any, traits_data: Any = None) -> None:
+    if not isinstance(data, dict):
+        raise ValidationFailedError("company_rules.json must be an object")
+    _company_forbidden_keys(data, "company rules")
+    _company_exact_keys(data, COMPANY_RULES_TOP_KEYS, "company_rules.json")
+    if data.get("schema") != "janus-company-rules-v1":
+        raise ValidationFailedError("company_rules schema must be janus-company-rules-v1")
+    if data.get("max_roster") != 3:
+        raise ValidationFailedError("company_rules max_roster must be 3")
+    trait_rules = data.get("trait_rules")
+    if not isinstance(trait_rules, dict):
+        raise ValidationFailedError("company_rules trait_rules must be an object")
+    _company_exact_keys(
+        trait_rules,
+        (
+            "max_traits",
+            "max_positives",
+            "max_flaws",
+            "max_mods",
+            "modifier_clamp_percent",
+            "disjoint_candidate_domains",
+            "no_duplicate_traits",
+        ),
+        "company_rules trait_rules",
+    )
+    if trait_rules.get("max_traits") != 3 or trait_rules.get("max_positives") != 2:
+        raise ValidationFailedError("company_rules trait caps must be max_traits 3 / max_positives 2")
+    if trait_rules.get("max_flaws") != 2 or trait_rules.get("max_mods") != 2:
+        raise ValidationFailedError("company_rules trait caps must be max_flaws 2 / max_mods 2")
+    if trait_rules.get("modifier_clamp_percent") != {"min": 75, "max": 125}:
+        raise ValidationFailedError("company_rules modifier clamp must be 75-125")
+    if trait_rules.get("disjoint_candidate_domains") is not True:
+        raise ValidationFailedError("company_rules candidate trait domains must be disjoint")
+    if trait_rules.get("no_duplicate_traits") is not True:
+        raise ValidationFailedError("company_rules must forbid duplicate traits")
+
+    recruitment = data.get("recruitment")
+    if not isinstance(recruitment, dict):
+        raise ValidationFailedError("company_rules recruitment must be an object")
+    _company_exact_keys(
+        recruitment,
+        (
+            "intake_count",
+            "notice_candidates",
+            "notice_per_cycle",
+            "emergency_refill_count",
+            "free_draft",
+            "free_signing",
+            "reroll_allowed",
+            "notice_tiers",
+            "volunteer_two_flaw_percent",
+            "volunteer_one_flaw_percent",
+            "tiers",
+        ),
+        "company_rules recruitment",
+    )
+    if recruitment.get("intake_count") != 3 or recruitment.get("emergency_refill_count") != 3:
+        raise ValidationFailedError("company_rules intake/emergency refill count must be 3")
+    if recruitment.get("notice_candidates") != 2 or recruitment.get("notice_per_cycle") != 1:
+        raise ValidationFailedError("company_rules notice must be 2 candidates once per cycle")
+    if recruitment.get("free_draft") is not True or recruitment.get("free_signing") is not True:
+        raise ValidationFailedError("company_rules free draft and free signing must be true")
+    if recruitment.get("reroll_allowed") is not False:
+        raise ValidationFailedError("company_rules must forbid reroll")
+    if recruitment.get("notice_tiers") != ["contractor", "specialist", "renowned"]:
+        raise ValidationFailedError("company_rules notice_tiers must be contractor/specialist/renowned")
+    if recruitment.get("volunteer_two_flaw_percent") != 35 or recruitment.get("volunteer_one_flaw_percent") != 65:
+        raise ValidationFailedError("company_rules volunteer flaw odds must be 65/35")
+    tiers = recruitment.get("tiers")
+    if not isinstance(tiers, dict) or set(tiers) != set(COMPANY_RECRUIT_TIER_IDS):
+        raise ValidationFailedError("company_rules recruitment tiers must match Founder..Renowned")
+    for tier_id in COMPANY_RECRUIT_TIER_IDS:
+        tier = tiers[tier_id]
+        label = f"company_rules tier {tier_id}"
+        if not isinstance(tier, dict):
+            raise ValidationFailedError(f"{label} must be an object")
+        _company_exact_keys(
+            tier,
+            (
+                "label",
+                "cost",
+                "candidates",
+                "positives",
+                "flaws_min",
+                "flaws_max",
+                "mild_flaws_only",
+                "mod_chance_percent",
+                "guaranteed_mods",
+                "kit_tier_odds_percent",
+                "fixed_pattern",
+                "pattern_choice",
+                "obtained",
+                "description",
+            ),
+            label,
+        )
+        expected = COMPANY_TIER_SPEC[tier_id]
+        cost, candidates, positives, fmin, fmax, mild_only, mod_chance, guaranteed, odds, fixed = expected
+        if not isinstance(tier.get("label"), str) or not tier["label"].strip():
+            raise ValidationFailedError(f"{label} missing label")
+        checks = (
+            ("cost", cost),
+            ("candidates", candidates),
+            ("positives", positives),
+            ("flaws_min", fmin),
+            ("flaws_max", fmax),
+            ("mild_flaws_only", mild_only),
+            ("mod_chance_percent", mod_chance),
+            ("guaranteed_mods", guaranteed),
+            ("fixed_pattern", fixed),
+        )
+        for key, expected_value in checks:
+            if tier.get(key) != expected_value:
+                raise ValidationFailedError(f"{label} {key} must be {expected_value!r}")
+        if tier.get("kit_tier_odds_percent") != odds:
+            raise ValidationFailedError(f"{label} kit tier odds must match canonical values")
+        if not isinstance(tier.get("pattern_choice"), bool):
+            raise ValidationFailedError(f"{label} pattern_choice must be boolean")
+        if tier_id in ("contractor", "specialist", "renowned") and tier.get("pattern_choice") is not True:
+            raise ValidationFailedError(f"{label} paid notice must guarantee pattern choice")
+        if not isinstance(tier.get("description"), str) or not tier["description"].strip():
+            raise ValidationFailedError(f"{label} missing description")
+        if sum(int(v) for v in tier["kit_tier_odds_percent"].values()) != 100:
+            raise ValidationFailedError(f"{label} kit tier odds must total 100")
+
+    ledger = data.get("ledger")
+    if not isinstance(ledger, dict):
+        raise ValidationFailedError("company_rules ledger must be an object")
+    _company_exact_keys(
+        ledger,
+        (
+            "starting_funds",
+            "standard_fee",
+            "hard_fee",
+            "hard_multiplier_percent",
+            "optional_bonus",
+            "wound_treatment_cost",
+            "death_gratuity",
+            "notice_cost_by_tier",
+            "no_debt",
+            "free_signing",
+        ),
+        "company_rules ledger",
+    )
+    expected_ledger = {
+        "starting_funds": 120,
+        "standard_fee": 120,
+        "hard_fee": 180,
+        "hard_multiplier_percent": 150,
+        "optional_bonus": 30,
+        "wound_treatment_cost": 15,
+        "death_gratuity": 15,
+        "no_debt": True,
+        "free_signing": True,
+    }
+    for key, expected_value in expected_ledger.items():
+        if ledger.get(key) != expected_value:
+            raise ValidationFailedError(f"company_rules ledger.{key} must be {expected_value!r}")
+    if ledger.get("notice_cost_by_tier") != {"contractor": 40, "specialist": 80, "renowned": 140}:
+        raise ValidationFailedError("company_rules notice_cost_by_tier must be 40/80/140")
+    # No debt/no negative funds invariant.
+    for key in ("starting_funds", "standard_fee", "hard_fee", "optional_bonus", "wound_treatment_cost", "death_gratuity"):
+        _company_int(ledger.get(key), f"company_rules ledger.{key}")
+
+    health = data.get("health")
+    if health != {"fit_max": 100, "wounded_max": 70}:
+        raise ValidationFailedError("company_rules health must be fit_max 100 / wounded_max 70")
+
+    deeds = data.get("deeds")
+    if not isinstance(deeds, dict):
+        raise ValidationFailedError("company_rules deeds must be an object")
+    _company_exact_keys(
+        deeds,
+        (
+            "legend_min_extractions",
+            "legend_min_distinct_deeds",
+            "legend_min_notable_deeds",
+            "remarkable_min_extractions",
+            "remarkable_min_distinct_deeds",
+            "veteran_min_extractions",
+        ),
+        "company_rules deeds",
+    )
+    if (
+        deeds.get("legend_min_extractions") != 3
+        or deeds.get("legend_min_distinct_deeds") != 3
+        or deeds.get("legend_min_notable_deeds") != 1
+        or deeds.get("remarkable_min_extractions") != 2
+        or deeds.get("remarkable_min_distinct_deeds") != 2
+        or deeds.get("veteran_min_extractions") != 1
+    ):
+        raise ValidationFailedError("company_rules deed/Legend thresholds must match canonical values")
+
+    pensions = data.get("pensions")
+    if not isinstance(pensions, dict):
+        raise ValidationFailedError("company_rules pensions must be an object")
+    _company_exact_keys(pensions, ("veteran", "legend"), "company_rules pensions")
+    veteran = pensions.get("veteran")
+    legend = pensions.get("legend")
+    if not isinstance(veteran, dict) or not isinstance(legend, dict):
+        raise ValidationFailedError("company_rules pension blocks must be objects")
+    _company_exact_keys(
+        veteran,
+        ("cap", "per_extra_after_first", "per_hard_extraction", "zero_extraction_pays"),
+        "company_rules pensions.veteran",
+    )
+    _company_exact_keys(
+        legend,
+        ("base", "per_extraction", "per_hard_extraction", "per_distinct_deed", "cap"),
+        "company_rules pensions.legend",
+    )
+    if (
+        veteran != {
+            "cap": 40,
+            "per_extra_after_first": 10,
+            "per_hard_extraction": 10,
+            "zero_extraction_pays": 0,
+        }
+        or legend != {
+            "base": 40,
+            "per_extraction": 15,
+            "per_hard_extraction": 10,
+            "per_distinct_deed": 5,
+            "cap": 150,
+        }
+    ):
+        raise ValidationFailedError("company_rules pension formulas/caps must match canonical values")
+    if veteran["cap"] <= 0 or legend["cap"] <= 0 or veteran["zero_extraction_pays"] != 0:
+        raise ValidationFailedError("company_rules pension policy invariants failed")
+
+    legacy = data.get("legacy")
+    if not isinstance(legacy, dict):
+        raise ValidationFailedError("company_rules legacy must be an object")
+    _company_exact_keys(legacy, ("fixtures", "benevolent_fund"), "company_rules legacy")
+    fixtures = legacy.get("fixtures")
+    if not isinstance(fixtures, dict):
+        raise ValidationFailedError("company_rules legacy.fixtures must be an object")
+    expected_fixtures = {
+        "oak_cabinet": {"label": "Oak Memorial Cabinet", "cost": 40},
+        "regimental_silver": {"label": "Regimental Silver", "cost": 60},
+        "trench_map_table": {"label": "Trench Map Table", "cost": 80},
+    }
+    if fixtures != expected_fixtures:
+        raise ValidationFailedError("company_rules legacy fixtures must match 40/60/80 canonical entries")
+    fund = legacy.get("benevolent_fund")
+    if not isinstance(fund, dict):
+        raise ValidationFailedError("company_rules legacy.benevolent_fund must be an object")
+    _company_exact_keys(fund, ("increment", "patron_tiers"), "company_rules benevolent_fund")
+    if fund.get("increment") != 25:
+        raise ValidationFailedError("company_rules benevolent fund increment must be 25")
+    tiers_fund = fund.get("patron_tiers")
+    if not isinstance(tiers_fund, list) or len(tiers_fund) != 4:
+        raise ValidationFailedError("company_rules benevolent fund needs 4 patron tiers")
+    thresholds = []
+    for index, entry in enumerate(tiers_fund):
+        if not isinstance(entry, dict):
+            raise ValidationFailedError(f"benevolent patron tier {index} must be an object")
+        _company_exact_keys(entry, ("id", "label", "threshold"), f"benevolent patron tier {index}")
+        if not isinstance(entry.get("id"), str) or not entry["id"].strip():
+            raise ValidationFailedError("benevolent patron tier missing id")
+        if not isinstance(entry.get("label"), str) or not entry["label"].strip():
+            raise ValidationFailedError("benevolent patron tier missing label")
+        thresholds.append(_company_int(entry.get("threshold"), "benevolent patron threshold"))
+    if thresholds != [25, 50, 100, 250]:
+        raise ValidationFailedError("benevolent patron thresholds must be 25/50/100/250")
+
+    keepsakes = data.get("keepsakes")
+    if (
+        not isinstance(keepsakes, list)
+        or not keepsakes
+        or any(not isinstance(item, str) or not item.strip() for item in keepsakes)
+        or len(set(keepsakes)) != len(keepsakes)
+    ):
+        raise ValidationFailedError("company_rules keepsakes must be unique non-empty strings")
+    labels = data.get("keepsake_labels")
+    if not isinstance(labels, dict) or set(labels) != set(keepsakes):
+        raise ValidationFailedError("company_rules keepsake_labels must match keepsakes")
+    for key, label in labels.items():
+        if not isinstance(label, str) or not label.strip():
+            raise ValidationFailedError(f"company_rules keepsake label {key!r} must be non-empty")
+    for key in ("hard_modifiers", "settlement_copy_keys"):
+        values = data.get(key)
+        if (
+            not isinstance(values, list)
+            or not values
+            or any(not isinstance(item, str) or not item.strip() for item in values)
+            or len(set(values)) != len(values)
+        ):
+            raise ValidationFailedError(f"company_rules {key} must be unique non-empty strings")
+
+    if traits_data is not None:
+        validate_company_traits(traits_data)
+        trait_domains = set()
+        for trait in traits_data["traits"].values():
+            trait_domains.update(trait["capability_modifiers"].keys())
+            trait_domains.update(trait["capability_grants"].keys())
+        if not trait_domains or any(domain not in COMPANY_CAPABILITY_DOMAINS for domain in trait_domains):
+            raise ValidationFailedError("company_traits reference unknown capability domains")
+
+
+def load_company_traits(data_dir: Optional[Path] = None) -> Dict[str, Any]:
+    data = load_json("company_traits.json", data_dir)
+    validate_company_traits(data)
+    return data
+
+
+def load_deeds(data_dir: Optional[Path] = None) -> Dict[str, Any]:
+    data = load_json("deeds.json", data_dir)
+    validate_deeds(data)
+    return data
+
+
+def load_company_rules(data_dir: Optional[Path] = None) -> Dict[str, Any]:
+    data = load_json("company_rules.json", data_dir)
+    base = Path(data_dir) if data_dir is not None else DATA_DIR
+    traits = load_company_traits(data_dir) if (base / "company_traits.json").exists() else None
+    validate_company_rules(data, traits)
+    return data
+
+
+def load_company_catalogs(data_dir: Optional[Path] = None) -> Dict[str, Any]:
+    traits = load_company_traits(data_dir)
+    deeds = load_deeds(data_dir)
+    rules = load_company_rules(data_dir)
+    validate_company_rules(rules, traits)
+    return {"traits": traits, "deeds": deeds, "rules": rules}
+
+
 DEFAULT_CELL_SIZE = 8.0
 DEFAULT_MAX_GRADE_DEGREES = 34.0
 DEFAULT_PAD_FALLOFF_FACTOR = 1.4

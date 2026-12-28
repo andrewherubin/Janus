@@ -13,6 +13,8 @@ if str(TOOLS_DIR) not in sys.path:
 
 import build_3d_assets as assets  # noqa: E402
 
+_ORIGINAL_RENDER_OBJ = assets.render_obj
+
 EXPECTED_MODELS = [
     "rifle_m24",
     "pistol_1911",
@@ -204,6 +206,7 @@ def test_new_models_are_reasonable_scale_and_grounded():
 
 
 def test_build_all_writes_all_files_and_check_roundtrips(tmp_path, monkeypatch):
+    _patch_cached_generation(monkeypatch)
     written = assets.build_all(tmp_path)
     assert len(written) == len(EXPECTED_MODELS) * 2
     for model in EXPECTED_MODELS:
@@ -245,8 +248,20 @@ def _build_model(name: str):
 
 def _render_model(name: str) -> tuple[str, str]:
     if name not in _RENDER_CACHE:
-        _RENDER_CACHE[name] = assets.render_obj(_build_model(name))
+        _RENDER_CACHE[name] = _ORIGINAL_RENDER_OBJ(_build_model(name))
     return _RENDER_CACHE[name]
+
+
+def _patch_cached_generation(monkeypatch) -> None:
+    for name in EXPECTED_MODELS:
+        _build_model(name)
+    registry = assets.build_registry()
+    monkeypatch.setattr(
+        assets,
+        "build_registry",
+        lambda: {name: (lambda name=name: _build_model(name)) for name in registry},
+    )
+    monkeypatch.setattr(assets, "render_obj", lambda builder_obj: _render_model(builder_obj.name))
 
 
 def test_committed_assets_match_generator_output():
@@ -275,6 +290,7 @@ def test_committed_assets_match_generator_output():
 
 
 def test_cli_list_and_out_options(tmp_path, capsys, monkeypatch):
+    _patch_cached_generation(monkeypatch)
     assert assets.main(["--list"]) == 0
     listed = [line.strip() for line in capsys.readouterr().out.splitlines() if line.strip()]
     assert listed == EXPECTED_MODELS

@@ -1,7 +1,13 @@
 # Playtest Roadmap — Mercenary & Section Work Redesign
 
-**Status:** Canonical current roadmap, signed off 2026-12-28 (design/planning
-only; implementation of the redesign has **not** started). This supersedes
+**Status:** Canonical current roadmap, signed off 2026-12-28. **Implementation
+progress:** Phase 1A pure company/mercenary/recruitment/deeds rules, catalogs,
+validators, GDScript parity mirrors and additive v4 save helpers are implemented
+and tested; Phase 1B pure kit-pattern/era-manifest/Section Work rules, catalogs,
+validators, GDScript parity mirrors and golden fixtures are implemented and
+tested on branch `ww1/p1-kit-section-work` (neither wired into
+GameState/UI/runtime yet); Phases 2-5 remain pending. Phase 0 playtest control
+fixes and test-loop speedup are merged on main. This supersedes
 older V1 WW2-era planning and the old `docs/V1_BACKLOG.md` / `docs/V1_AUDIT.md`
 prioritization for this phase while those documents remain historical
 gap/audit references. The binding product contract is
