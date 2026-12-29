@@ -119,7 +119,7 @@
       "optional_bonus": 30,
       "optional_label": "Recover the Orders",
       "risk": "standard",
-      "intel": "Preliminary barrage has cut the north wire; the machine-gun post overwatches the sap.",
+      "intel": "Preliminary barrage has cut the north wire; the machine-gun post overwatches the sap. March up from rear staging, cross No Man's Land, clear the trench, then withdraw to the extraction point.",
       "hard_intel": "No preliminary barrage, stronger garrison and tighter relief.",
       "hard_modifiers": [
         {
@@ -207,7 +207,11 @@
         {
           "id": "hold_lane",
           "label": "Hold a lane / overwatch",
-          "caps": ["overwatch", "shield", "formation"],
+          "caps": [
+            "overwatch",
+            "shield",
+            "formation"
+          ],
           "threshold": 3,
           "fast_seconds": 6.0,
           "generic_seconds": 14.0,
@@ -217,7 +221,10 @@
         {
           "id": "assault_point",
           "label": "Clear / assault a trench node",
-          "caps": ["assault", "melee"],
+          "caps": [
+            "assault",
+            "melee"
+          ],
           "threshold": 4,
           "fast_seconds": 8.0,
           "generic_seconds": 14.0,
@@ -227,7 +234,10 @@
         {
           "id": "pick_target",
           "label": "Pick the MG / sentry",
-          "caps": ["precision", "overwatch"],
+          "caps": [
+            "precision",
+            "overwatch"
+          ],
           "threshold": 3,
           "fast_seconds": 5.0,
           "generic_seconds": 16.0,
@@ -237,7 +247,9 @@
         {
           "id": "breach_obstacle",
           "label": "Cut wire / bomb dugout",
-          "caps": ["breach"],
+          "caps": [
+            "breach"
+          ],
           "threshold": 3,
           "fast_seconds": 5.0,
           "generic_seconds": 14.0,
@@ -247,7 +259,10 @@
         {
           "id": "scout_route",
           "label": "Recon / mark route",
-          "caps": ["recon", "stealth"],
+          "caps": [
+            "recon",
+            "stealth"
+          ],
           "threshold": 3,
           "fast_seconds": 6.0,
           "generic_seconds": 16.0,
@@ -257,7 +272,9 @@
         {
           "id": "call_support",
           "label": "Call fire / report",
-          "caps": ["signal"],
+          "caps": [
+            "signal"
+          ],
           "threshold": 4,
           "fast_seconds": 4.0,
           "generic_seconds": 14.0,
@@ -267,7 +284,9 @@
         {
           "id": "treat_casualty",
           "label": "Revive / treat casualty",
-          "caps": ["aid"],
+          "caps": [
+            "aid"
+          ],
           "threshold": 2,
           "fast_seconds": 4.0,
           "generic_seconds": 18.0,
@@ -277,7 +296,9 @@
         {
           "id": "resupply",
           "label": "Resupply ammunition",
-          "caps": ["supply"],
+          "caps": [
+            "supply"
+          ],
           "threshold": 2,
           "fast_seconds": 6.0,
           "generic_seconds": 12.0,
@@ -360,7 +381,9 @@
           "id": "call_fire",
           "label": "Call Fire",
           "task_id": "call_support",
-          "caps": ["signal"],
+          "caps": [
+            "signal"
+          ],
           "threshold": 4,
           "fast_seconds": 4.0,
           "generic_seconds": 14.0,
@@ -383,14 +406,36 @@
         "late_join_rejected": true
       },
       "deed_events": {
-        "capture_strongpoint": ["took_strongpoint"],
-        "bomb_dugout": ["bombed_dugout"],
-        "optional_objective": ["recovered_orders"],
-        "hard_extraction": ["hard_extraction"],
-        "wire_under_fire": ["wire_under_fire"],
-        "extracted_downed": ["brought_home"],
-        "revive_ally": ["saved_ally"],
-        "all_extracted": ["no_one_left_behind"]
+        "capture_strongpoint": [
+          "took_strongpoint"
+        ],
+        "bomb_dugout": [
+          "bombed_dugout"
+        ],
+        "optional_objective": [
+          "recovered_orders"
+        ],
+        "hard_extraction": [
+          "hard_extraction"
+        ],
+        "wire_under_fire": [
+          "wire_under_fire"
+        ],
+        "extracted_downed": [
+          "brought_home"
+        ],
+        "revive_ally": [
+          "saved_ally"
+        ],
+        "all_extracted": [
+          "no_one_left_behind"
+        ]
+      },
+      "extraction_anchor": {
+        "role": "rear_staging",
+        "side_selector": "own",
+        "radius_m": 9.0,
+        "label": "Rear Staging Aid Post"
       }
     },
     "ww1_stand_to": {
@@ -488,7 +533,7 @@
       "optional_bonus": 30,
       "optional_label": "Report the Lanes",
       "risk": "standard",
-      "intel": "Open ground and intact wire; a counterattack is expected after consolidation.",
+      "intel": "Open ground and intact wire; hold the line through the probes and counterattack, then hand over at the rear staging extraction point.",
       "hard_intel": "Extra patrol, stronger garrison and tighter relief.",
       "hard_modifiers": [
         {
@@ -575,7 +620,11 @@
         {
           "id": "hold_lane",
           "label": "Hold a lane / overwatch",
-          "caps": ["overwatch", "shield", "formation"],
+          "caps": [
+            "overwatch",
+            "shield",
+            "formation"
+          ],
           "threshold": 3,
           "fast_seconds": 6.0,
           "generic_seconds": 14.0,
@@ -585,7 +634,10 @@
         {
           "id": "assault_point",
           "label": "Clear / assault a trench node",
-          "caps": ["assault", "melee"],
+          "caps": [
+            "assault",
+            "melee"
+          ],
           "threshold": 4,
           "fast_seconds": 8.0,
           "generic_seconds": 14.0,
@@ -595,7 +647,10 @@
         {
           "id": "pick_target",
           "label": "Pick the MG / sentry",
-          "caps": ["precision", "overwatch"],
+          "caps": [
+            "precision",
+            "overwatch"
+          ],
           "threshold": 3,
           "fast_seconds": 5.0,
           "generic_seconds": 16.0,
@@ -605,7 +660,9 @@
         {
           "id": "breach_obstacle",
           "label": "Cut wire / bomb dugout",
-          "caps": ["breach"],
+          "caps": [
+            "breach"
+          ],
           "threshold": 3,
           "fast_seconds": 5.0,
           "generic_seconds": 14.0,
@@ -615,7 +672,10 @@
         {
           "id": "scout_route",
           "label": "Recon / mark route",
-          "caps": ["recon", "stealth"],
+          "caps": [
+            "recon",
+            "stealth"
+          ],
           "threshold": 3,
           "fast_seconds": 6.0,
           "generic_seconds": 16.0,
@@ -625,7 +685,9 @@
         {
           "id": "call_support",
           "label": "Call fire / report",
-          "caps": ["signal"],
+          "caps": [
+            "signal"
+          ],
           "threshold": 4,
           "fast_seconds": 4.0,
           "generic_seconds": 14.0,
@@ -635,7 +697,9 @@
         {
           "id": "treat_casualty",
           "label": "Revive / treat casualty",
-          "caps": ["aid"],
+          "caps": [
+            "aid"
+          ],
           "threshold": 2,
           "fast_seconds": 4.0,
           "generic_seconds": 18.0,
@@ -645,7 +709,9 @@
         {
           "id": "resupply",
           "label": "Resupply ammunition",
-          "caps": ["supply"],
+          "caps": [
+            "supply"
+          ],
           "threshold": 2,
           "fast_seconds": 6.0,
           "generic_seconds": 12.0,
@@ -728,7 +794,9 @@
           "id": "call_fire",
           "label": "Call Fire",
           "task_id": "call_support",
-          "caps": ["signal"],
+          "caps": [
+            "signal"
+          ],
           "threshold": 4,
           "fast_seconds": 4.0,
           "generic_seconds": 14.0,
@@ -751,16 +819,42 @@
         "late_join_rejected": true
       },
       "deed_events": {
-        "hold_objectives": ["held_the_line"],
-        "repel_wave": ["repelled_the_wave"],
-        "stop_patrol": ["stopped_the_patrol"],
-        "optional_objective": ["reported_lanes"],
-        "hard_extraction": ["hard_extraction"],
-        "wire_under_fire": ["wire_under_fire"],
-        "extracted_downed": ["brought_home"],
-        "flawless_hold": ["flawless_hold"],
-        "revive_ally": ["saved_ally"],
-        "all_extracted": ["no_one_left_behind"]
+        "hold_objectives": [
+          "held_the_line"
+        ],
+        "repel_wave": [
+          "repelled_the_wave"
+        ],
+        "stop_patrol": [
+          "stopped_the_patrol"
+        ],
+        "optional_objective": [
+          "reported_lanes"
+        ],
+        "hard_extraction": [
+          "hard_extraction"
+        ],
+        "wire_under_fire": [
+          "wire_under_fire"
+        ],
+        "extracted_downed": [
+          "brought_home"
+        ],
+        "flawless_hold": [
+          "flawless_hold"
+        ],
+        "revive_ally": [
+          "saved_ally"
+        ],
+        "all_extracted": [
+          "no_one_left_behind"
+        ]
+      },
+      "extraction_anchor": {
+        "role": "rear_staging",
+        "side_selector": "own",
+        "radius_m": 9.0,
+        "label": "Rear Staging Aid Post"
       }
     }
   }

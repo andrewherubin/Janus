@@ -348,6 +348,11 @@ class TestStateConstructionAndQueries:
         assert british.relief_anchor()["yaw"] == german.relief_anchor()["yaw"]
         assert british.relief_anchor()["pos"] == [-60.0, -96.0]
         assert british.relief_anchor()["yaw"] == 0.0
+        assert british.extraction_anchor()["pos"] == [0.0, 130.0]
+        assert british.extraction_anchor()["radius_m"] == pytest.approx(9.0)
+        assert british.extraction_anchor()["label"] == "Rear Staging Aid Post"
+        assert british.extraction_anchor()["pos"] == german.extraction_anchor()["pos"]
+        assert british.extraction_ready() is False
         for b_obj, g_obj in zip(british.objectives, german.objectives):
             if b_obj.kind == "bomb_dugout":
                 assert b_obj.target_id != g_obj.target_id
@@ -589,19 +594,38 @@ class TestAssaultFlowAndInteractions:
         assert len(relief_arrived) == 1
         assert relief_arrived[0].data["node_id"] == "german_front_strongpoint"
         assert relief_arrived[0].data["pos"] == [-60.0, -96.0]
-        finish = state.step(20.0)
+        assert state.extraction_ready() is True
+        # Relief phase alone does not auto-complete: the player must reach the
+        # rear-staging extraction point.
+        state.step(20.0)
+        assert state.phase == "relief"
+        assert state.outcome == ""
+        assert state.is_finished() is False
+        result = state.complete_extraction()
+        assert result.ok is True
+        assert result.action == "extract"
         assert state.outcome == "victory"
         assert state.outcome_reason == "relief_handover"
         assert state.is_victory() is True
         assert state.is_finished() is True
         assert state.relief_remaining() == 0.0
         assert state.time_limit_remaining() > 0.0
+        finish = state.step(0.0)
         ended = [event for event in finish if event.name == "mission_ended"]
         assert len(ended) == 1
         assert ended[0].data == {"outcome": "victory", "reason": "relief_handover"}
+        assert state.complete_extraction().reason == "already_finished"
         frozen_time = state.time
         assert state.step(10.0) == []
         assert state.time == frozen_time
+
+    def test_complete_extraction_requires_relief_phase(self):
+        state = _state(BRITISH, ASSAULT)
+        result = state.complete_extraction()
+        assert result.ok is False
+        assert result.reason == "not_in_relief"
+        state.fail_mission("done")
+        assert state.complete_extraction().reason == "already_finished"
 
     def test_relief_remaining_decreases(self):
         state = _state(BRITISH, DEFENSE)
@@ -611,8 +635,12 @@ class TestAssaultFlowAndInteractions:
         state.step(10.0)
         assert state.relief_remaining() == pytest.approx(50.0)
         state.step(50.0)
-        assert state.outcome == "victory"
+        assert state.phase == "relief"
+        assert state.outcome == ""
         assert state.relief_remaining() == 0.0
+        assert state.complete_extraction().ok is True
+        assert state.outcome == "victory"
+        assert state.outcome_reason == "relief_handover"
 
     def test_seeded_wave_lane_picks_repeatable_and_respected_by_snapshot(self):
         a = _state(BRITISH, DEFENSE, seed=123)
@@ -735,13 +763,18 @@ class TestDefenseFlowAndOutcomes:
         assert wave_events[0].time == pytest.approx(345.0)
         assert wave_events[0].data["size"] == 6
         assert all(lane.startswith("german_") for lane in wave_events[0].data["lanes"])
-        final = state.step(400.0)
-        assert state.outcome == "victory"
-        assert state.outcome_reason == "relief_handover"
-        assert [event.name for event in final][-1] == "mission_ended"
+        final = state.step(320.0)
+        assert state.phase == "relief"
+        assert state.outcome == ""
         assert any(event.name == "relief_arrived" for event in final)
         assert state.waves_spawned == 3
         assert state.waves_repelled == 3
+        assert state.extraction_ready() is True
+        assert state.complete_extraction().ok is True
+        ended = state.step(0.0)
+        assert [event.name for event in ended][-1] == "mission_ended"
+        assert state.outcome == "victory"
+        assert state.outcome_reason == "relief_handover"
 
     def test_breach_node_partial_and_full_loss(self):
         state = _state(BRITISH, DEFENSE)
@@ -755,6 +788,9 @@ class TestDefenseFlowAndOutcomes:
         assert any(event.name == "node_lost" for event in events)
         assert state.outcome == ""
         state.step(700.0)
+        assert state.phase == "relief"
+        assert state.outcome == ""
+        assert state.complete_extraction().ok is True
         assert state.outcome == "victory"
 
         losing = _state(BRITISH, DEFENSE)
@@ -836,6 +872,9 @@ class TestDefenseFlowAndOutcomes:
         state.step(340.0)
         assert state.phase == "relief"
         state.step(400.0)
+        assert state.phase == "relief"
+        assert state.outcome == ""
+        assert state.complete_extraction().ok is True
         assert state.outcome == "victory"
         assert state.waves_spawned == 0
 
@@ -905,6 +944,11 @@ class TestSnapshots:
         right = restored.step(450.0)
         assert left == right
         assert restored.snapshot() == state.snapshot()
+        assert state.phase == "relief"
+        assert state.outcome == ""
+        assert state.complete_extraction().ok is True
+        assert restored.complete_extraction().ok is True
+        assert state.step(0.0) == restored.step(0.0)
         assert state.outcome == "victory"
 
     def test_snapshot_with_fuse_and_pending_events(self):
@@ -960,8 +1004,12 @@ class TestSnapshots:
 
     def test_snapshot_at_outcome_and_empty_runs(self):
         state = _state(BRITISH, DEFENSE, seed=1)
-        state.step(800.0)
+        state.step(700.0)
+        assert state.phase == "relief"
+        assert state.outcome == ""
+        assert state.complete_extraction().ok is True
         assert state.outcome == "victory"
+        state.step(0.0)
         restored = SectorState.from_snapshot(state.snapshot(), state.sector, state.mission)
         assert restored.snapshot() == state.snapshot()
         assert restored.step(5.0) == []
@@ -985,7 +1033,12 @@ class TestSideSymmetry:
                     result = state.begin_node_action(objective.target_id)
                     assert result.ok
                     events.extend(state.step(result.duration))
-            events.extend(state.step(900.0))
+            events.extend(state.step(250.0))
+            assert state.phase == "relief"
+            assert state.outcome == ""
+            assert state.extraction_ready() is True
+            assert state.complete_extraction().ok is True
+            events.extend(state.step(0.0))
             results.append(
                 {
                     "side": side,
@@ -1028,10 +1081,16 @@ class TestSideSymmetry:
     def test_defense_timeline_symmetric_and_no_side_reuse_without_flag(self):
         for side in (BRITISH, GERMAN):
             state = _state(side, DEFENSE, seed=555)
-            events = state.step(900.0)
+            events = state.step(700.0)
+            assert state.phase == "relief"
+            assert state.outcome == ""
+            assert state.extraction_ready() is True
+            assert state.complete_extraction().ok is True
+            events.extend(state.step(0.0))
             assert state.outcome == "victory"
-            assert state.time == pytest.approx(695.0)
+            assert state.time == pytest.approx(700.0)
             assert any(event.name == "relief_arrived" for event in events)
+            assert any(event.name == "mission_ended" for event in events)
             for lane in state.wave_lane_picks(0):
                 assert ("german_" in lane) if side == BRITISH else ("british_" in lane)
             assert state.spawn_anchor()["pos"] == [0.0, 130.0]

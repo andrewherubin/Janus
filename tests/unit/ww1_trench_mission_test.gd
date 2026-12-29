@@ -350,9 +350,16 @@ func _drive_assault_to_victory(side: String) -> Dictionary:
 	assert_eq(int(state.get("waves_spawned")), 3)
 	assert_eq(int(state.get("waves_repelled")), 3)
 	state.call("step", 20.1)
+	assert_eq(str(state.call("phase")), "relief")
+	assert_false(bool(state.call("is_finished")), "relief alone must not complete the mission")
+	assert_true(bool(state.call("extraction_ready")))
+	var ext: Dictionary = state.call("complete_extraction")
+	assert_true(bool(ext["ok"]))
+	var end_events: Array = state.call("step", 0.0)
 	assert_true(bool(state.call("is_finished")))
 	assert_true(bool(state.call("is_victory")))
 	assert_eq(str(state.get("outcome_reason")), "relief_handover")
+	assert_true((end_events as Array).any(func(ev): return str((ev as Dictionary).get("name", "")) == "mission_ended"))
 	out["waves_spawned"] = int(state.get("waves_spawned"))
 	out["waves_repelled"] = int(state.get("waves_repelled"))
 	out["snapshot_restore_equal"] = true
@@ -399,8 +406,16 @@ func test_sector_defense_win_breach_timeout_and_phase_timeout() -> void:
 		assert_eq(int(state.get("waves_spawned")), 3)
 		assert_eq(int(state.get("waves_repelled")), 3)
 		state.call("step", 60.1)
+		assert_eq(str(state.call("phase")), "relief")
+		assert_false(bool(state.call("is_finished")))
+		assert_true(bool(state.call("extraction_ready")))
+		assert_true(bool((state.call("complete_extraction") as Dictionary)["ok"]))
+		state.call("step", 0.0)
 		assert_true(bool(state.call("is_victory")))
 		assert_eq(str(state.get("outcome_reason")), "relief_handover")
+		var again_ext: Dictionary = state.call("complete_extraction")
+		assert_false(bool(again_ext["ok"]))
+		assert_eq(str(again_ext["reason"]), "already_finished")
 	# Defense breach loss on first node without all lost, then all lost.
 	var breach: RefCounted = _new_sector("ww1_stand_to", BRITISH, 1916)
 	var hold_id: String = str((breach.get("objectives") as Array)[0]["target_id"])
@@ -704,7 +719,10 @@ func test_trench_mission_runtime_files_assets_and_scene_contract() -> void:
 		"res://game/src/rules/ww1_trench_mission_rules.gd",
 		"res://game/src/rules/ww1_kit_colliders.gd",
 		"res://game/src/rules/ww1_guidance_rules.gd",
+		"res://game/src/rules/ww1_ballistics_rules.gd",
 		"res://lookdev/trench_runtime/mission_smoke_probe.gd",
+		"res://lookdev/trench_runtime/mission_ballistics_probe.gd",
+		"res://lookdev/trench_runtime/mission_spawn_extraction_probe.gd",
 		"res://lookdev/trench_runtime/mission_gameplay_probe.gd",
 		"res://lookdev/trench_runtime/mission_movement_probe.gd",
 		"res://lookdev/trench_runtime/mission_ambient_probe.gd",

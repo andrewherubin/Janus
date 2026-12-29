@@ -6,18 +6,18 @@ extends RefCounted
 ## No engine nodes or mission state mutation here.
 
 const ASSAULT_STEPS := [
-	"1  Clear Fire Bay I  — cross No Man's Land on the brass beacon",
-	"2  Bomb the Dugout  — clear defenders, HOLD E at the entrance",
-	"3  Clear the Traverse",
-	"4  Clear Fire Bay II",
+	"1  March up from rear staging  — follow the trench and beacon to the front",
+	"2  Clear Fire Bay I  — cross No Man's Land behind the barrage",
+	"3  Bomb the Dugout  — clear defenders, HOLD E at the entrance",
+	"4  Clear the Traverse and Fire Bay II",
 	"5  Take the Strongpoint  — clear defenders, HOLD E to capture",
-	"6  Hold the Strongpoint against the counterattack, then wait for relief",
+	"6  Hold against the counterattack, then withdraw to the extraction point",
 ]
 const DEFENSE_STEPS := [
-	"1  Hold Fire Bay I, the Traverse and the Strongpoint",
-	"2  Repel three enemy probes crossing No Man's Land",
-	"3  Stand-to through three counterattack waves",
-	"4  Hold all three points until relief — a red beacon marks a threatened point",
+	"1  March up from rear staging to the front line",
+	"2  Hold Fire Bay I, the Traverse and the Strongpoint",
+	"3  Repel the probes and three counterattack waves",
+	"4  After relief arrives, reach the rear staging extraction point to hand over",
 ]
 
 
@@ -53,14 +53,16 @@ static func route_steps(kind: String) -> Array:
 static func briefing_summary(kind: String) -> String:
 	if kind == "defense":
 		return (
-			"Dawn stand-to on the Juniper line. Enemy probes and counterattack waves are coming "
-			+ "across No Man's Land. Hold Fire Bay I, the Traverse and the Strongpoint until relief — "
-			+ "when a point is threatened, the beacon turns red and points to it."
+			"Dawn stand-to on the Juniper line. You start safe at rear staging — march up the "
+			+ "communication trench to the front. Hold Fire Bay I, the Traverse and the Strongpoint "
+			+ "through enemy probes and counterattack waves, then reach the rear staging extraction "
+			+ "point when relief arrives to hand over — when a point is threatened, the beacon turns red."
 		)
 	return (
-		"Zero hour is coming. Cross No Man's Land behind the creeping barrage and clear the enemy "
-		+ "trench in order. Follow the brass beacon and compass marker to your next objective, and "
-		+ "HOLD E at each marker to clear, bomb or capture."
+		"Zero hour is coming. You start safe at rear staging — march up the communication trench "
+		+ "to the front, then cross No Man's Land behind the creeping barrage and clear the enemy "
+		+ "trench in order. Follow the brass beacon and compass marker, HOLD E at each objective, "
+		+ "and after the counterattack is broken withdraw to the rear staging extraction point."
 	)
 
 
@@ -72,7 +74,7 @@ static func briefing_controls_text() -> String:
 	return (
 		"WASD move · Mouse look · Space jump · Shift sprint · C/Ctrl crouch (hold) · Q peek (hold)\n"
 		+ "LMB fire · RMB aim · R reload · G grenade · V bayonet · E interact (hold) · Esc free mouse\n"
-		+ "First click captures the mouse · Hold Q at the parapet to peek and fire; release to duck"
+		+ "Bullets fly and drop over distance · Hold Q at the parapet to peek and fire; release to duck"
 	)
 
 

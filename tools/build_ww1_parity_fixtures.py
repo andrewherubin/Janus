@@ -16,6 +16,7 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from core import ww1_actions as actions  # noqa: E402
+from core import ww1_ballistics as ballistics_rules  # noqa: E402
 from core import ww1_movement as movement  # noqa: E402
 from core import ww1_sector as sector_rules  # noqa: E402
 from core.ww1_sector import (  # noqa: E402
@@ -29,6 +30,7 @@ PARITY_DIR = ROOT / "game" / "tests" / "parity"
 ACTIONS_PATH = PARITY_DIR / "ww1_actions_cases.json"
 MOVEMENT_PATH = PARITY_DIR / "ww1_movement_cases.json"
 SECTOR_PATH = PARITY_DIR / "ww1_sector_cases.json"
+BALLISTICS_PATH = PARITY_DIR / "ww1_ballistics_cases.json"
 SECTOR_DATA_PATH = ROOT / "game" / "data" / "ww1" / "sector_ancre_juniper.json"
 MISSIONS_DATA_PATH = ROOT / "game" / "data" / "ww1" / "missions_ww1.json"
 
@@ -996,6 +998,8 @@ def _sector_query(state: SectorState) -> Dict[str, Any]:
         "time_limit_remaining": state.time_limit_remaining(),
         "spawn_anchor": state.spawn_anchor(),
         "relief_anchor": state.relief_anchor(),
+        "extraction_anchor": state.extraction_anchor(),
+        "extraction_ready": state.extraction_ready(),
         "active_wire_ids": list(state.active_wire_ids()),
         "wire_states": wire_states,
         "node_states": dict(state.node_states),
@@ -1059,6 +1063,8 @@ def replay_sector_case(case: Mapping[str, Any]) -> List[Dict[str, Any]]:
             result = _sector_result(state.breach_node(str(op["node_id"])))
         elif name == "fail_mission":
             result = _sector_result(state.fail_mission(str(op["reason"])))
+        elif name == "complete_extraction":
+            result = _sector_result(state.complete_extraction())
         elif name == "query":
             result = _sector_query(state)
         elif name == "snapshot_round_trip":
@@ -1150,9 +1156,14 @@ def _full_assault_ops(side: str, seed: int) -> List[Dict[str, Any]]:
         {"op": "query"},
         {"op": "snapshot_round_trip"},
         {"op": "query"},
-        {"op": "step", "dt": 900.0},
+        {"op": "step", "dt": 250.0},
         {"op": "query"},
         {"op": "snapshot_round_trip"},
+        {"op": "query"},
+        {"op": "complete_extraction"},
+        {"op": "step", "dt": 0.0},
+        {"op": "query"},
+        {"op": "complete_extraction"},
         {"op": "step", "dt": 5.0},
         {"op": "query"},
     ])
@@ -1165,9 +1176,13 @@ def _full_defense_ops() -> List[Dict[str, Any]]:
         {"op": "step", "dt": 0.0},
         {"op": "step", "dt": 60.0},
         {"op": "query"},
-        {"op": "step", "dt": 900.0},
+        {"op": "step", "dt": 600.0},
         {"op": "query"},
         {"op": "snapshot_round_trip"},
+        {"op": "query"},
+        {"op": "complete_extraction"},
+        {"op": "step", "dt": 0.0},
+        {"op": "query"},
         {"op": "step", "dt": 5.0},
         {"op": "query"},
     ]
@@ -1739,6 +1754,156 @@ def build_sector_fixture() -> Dict[str, Any]:
     }
 
 
+def _vec_list(v: Any) -> List[float]:
+    return [float(v[0]), float(v[1]), float(v[2])]
+
+
+def build_ballistics_fixture() -> Dict[str, Any]:
+    profiles = {
+        wid: ballistics_rules.weapon_ballistics(wid)
+        for wid in (
+            "smle_no1_mk3", "gewehr_98", "webley_mk6",
+            "luger_p08", "lewis_gun", "mg08_15",
+        )
+    }
+    drop_cases: List[Dict[str, Any]] = []
+    for wid, distances in (
+        ("smle_no1_mk3", (50.0, 100.0, 150.0, 300.0)),
+        ("gewehr_98", (50.0, 100.0, 150.0, 300.0)),
+        ("webley_mk6", (10.0, 30.0, 50.0, 80.0)),
+        ("luger_p08", (20.0, 50.0, 100.0)),
+    ):
+        profile = profiles[wid]
+        for dist in distances:
+            drop_cases.append({
+                "weapon_id": wid,
+                "distance_m": dist,
+                "time_of_flight_s": ballistics_rules.time_of_flight(
+                    dist, profile["muzzle_velocity_mps"], profile["drag_per_second"]
+                ),
+                "drop_m": ballistics_rules.drop_at_distance(
+                    dist, profile["muzzle_velocity_mps"], profile["gravity_mps2"],
+                    profile["drag_per_second"],
+                ),
+            })
+    motion_cases: List[Dict[str, Any]] = []
+    for pos, vel, dt, gravity, drag in (
+        ((0.0, 1.5, 0.0), (0.0, 0.0, -744.0), 0.05, 9.81, 0.35),
+        ((1.0, 2.0, 3.0), (12.0, 5.0, -30.0), 0.1, 9.81, 0.5),
+        ((0.0, 1.0, 0.0), (10.0, 0.0, 0.0), 0.05, 9.81, 0.0),
+        ((0.0, 1.0, 0.0), (0.0, 0.0, -744.0), 0.0, 9.81, 0.35),
+    ):
+        res = ballistics_rules.advance_motion(pos, vel, dt, gravity, drag)
+        motion_cases.append({
+            "position": _vec_list(pos), "velocity": _vec_list(vel),
+            "dt": dt, "gravity": gravity, "drag": drag,
+            "expected": {
+                "position": _vec_list(res["position"]),
+                "velocity": _vec_list(res["velocity"]),
+            },
+        })
+    substep_cases: List[Dict[str, Any]] = []
+    for pos, vel, dt, gravity, drag in (
+        ((0.0, 1.5, 0.0), (0.0, 0.0, -744.0), 1.0 / 60.0, 9.81, 0.35),
+        ((0.0, 1.5, 0.0), (0.0, 0.0, -878.0), 0.05, 9.81, 0.33),
+        ((0.0, 1.0, 0.0), (0.0, 0.0, -195.0), 1.0 / 30.0, 9.81, 0.55),
+    ):
+        count = ballistics_rules.substep_count(vel, dt)
+        subs = ballistics_rules.substep_projectile(pos, vel, dt, gravity, drag)
+        substep_cases.append({
+            "position": _vec_list(pos), "velocity": _vec_list(vel),
+            "dt": dt, "gravity": gravity, "drag": drag,
+            "expected_count": count,
+            "expected": [
+                {
+                    "start": _vec_list(item["start"]),
+                    "end": _vec_list(item["end"]),
+                    "velocity": _vec_list(item["velocity"]),
+                    "dt": item["dt"],
+                    "travel": item["travel"],
+                }
+                for item in subs
+            ],
+        })
+    trajectory_cases: List[Dict[str, Any]] = []
+    for wid, origin, direction, step_dt, max_time, ground_y in (
+        ("smle_no1_mk3", (0.0, 1.5, 0.0), (0.0, 0.0, -1.0), 0.05, 0.30, None),
+        ("gewehr_98", (0.0, 1.5, 0.0), (0.0, 0.0, -1.0), 0.05, 0.30, None),
+        ("smle_no1_mk3", (0.0, 1.5, 0.0), (0.0, 0.0, -1.0), 0.05, 2.0, 0.0),
+        ("webley_mk6", (0.0, 1.2, 0.0), (0.0, 0.1, -1.0), 0.03, 2.0, 0.0),
+    ):
+        sim = ballistics_rules.simulate_trajectory(
+            origin, direction, wid, step_dt, max_time=max_time, ground_y=ground_y
+        )
+        trajectory_cases.append({
+            "weapon_id": wid, "origin": _vec_list(origin), "direction": _vec_list(direction),
+            "step_dt": step_dt, "max_time": max_time, "ground_y": ground_y,
+            "expected": {
+                "end_position": _vec_list(sim["end_position"]),
+                "end_velocity": _vec_list(sim["end_velocity"]),
+                "flight_time": sim["flight_time"],
+                "distance": sim["distance"],
+                "hit_ground": sim["hit_ground"],
+                "sample_count": len(sim["samples"]),
+                "samples": [_vec_list(p) for p in sim["samples"]],
+            },
+        })
+    collision_cases = [
+        {
+            "kind": "sphere", "start": [0.0, 1.0, 0.0], "end": [0.0, 1.0, -20.0],
+            "center": [0.0, 1.0, -10.0], "radius": 0.5,
+            "expected_t": ballistics_rules.segment_sphere_t(
+                (0.0, 1.0, 0.0), (0.0, 1.0, -20.0), (0.0, 1.0, -10.0), 0.5
+            ),
+        },
+        {
+            "kind": "sphere", "start": [0.0, 1.0, 0.0], "end": [0.0, 1.0, -20.0],
+            "center": [0.0, 2.0, -10.0], "radius": 0.5,
+            "expected_t": ballistics_rules.segment_sphere_t(
+                (0.0, 1.0, 0.0), (0.0, 1.0, -20.0), (0.0, 2.0, -10.0), 0.5
+            ),
+        },
+        {
+            "kind": "capsule", "start": [0.0, 1.0, 0.0], "end": [0.0, 1.0, -20.0],
+            "a": [0.0, 0.2, -10.0], "b": [0.0, 1.6, -10.0], "radius": 0.32,
+            "expected_t": ballistics_rules.segment_capsule_t(
+                (0.0, 1.0, 0.0), (0.0, 1.0, -20.0),
+                (0.0, 0.2, -10.0), (0.0, 1.6, -10.0), 0.32,
+            ),
+        },
+        {
+            "kind": "capsule", "start": [0.0, 2.5, 0.0], "end": [0.0, 2.5, -20.0],
+            "a": [0.0, 0.2, -10.0], "b": [0.0, 1.6, -10.0], "radius": 0.32,
+            "expected_t": ballistics_rules.segment_capsule_t(
+                (0.0, 2.5, 0.0), (0.0, 2.5, -20.0),
+                (0.0, 0.2, -10.0), (0.0, 1.6, -10.0), 0.32,
+            ),
+        },
+    ]
+    dispersion_cases: List[Dict[str, Any]] = []
+    for forward, spread, roll_u, roll_v in (
+        ((0.0, 0.0, -1.0), 1.0, 0.5, 0.25),
+        ((1.0, 0.0, 0.0), 2.5, 0.8, 0.6),
+        ((0.0, 0.0, -1.0), 0.0, 0.4, 0.9),
+    ):
+        result = ballistics_rules.disperse_direction(forward, spread, roll_u, roll_v)
+        dispersion_cases.append({
+            "forward": _vec_list(forward), "spread_deg": spread,
+            "roll_u": roll_u, "roll_v": roll_v,
+            "expected": _vec_list(result),
+        })
+    return round_deep({
+        "schema": "janus-ww1-ballistics-parity-v1",
+        "profiles": profiles,
+        "drop_cases": drop_cases,
+        "motion_cases": motion_cases,
+        "substep_cases": substep_cases,
+        "trajectory_cases": trajectory_cases,
+        "collision_cases": collision_cases,
+        "dispersion_cases": dispersion_cases,
+    })
+
+
 def render_fixture(fixture: Mapping[str, Any]) -> str:
     return json.dumps(fixture, indent=2) + "\n"
 
@@ -1769,6 +1934,7 @@ def main() -> int:
         _write_or_check(ACTIONS_PATH, build_actions_fixture(), args.check),
         _write_or_check(MOVEMENT_PATH, build_movement_fixture(), args.check),
         _write_or_check(SECTOR_PATH, build_sector_fixture(), args.check),
+        _write_or_check(BALLISTICS_PATH, build_ballistics_fixture(), args.check),
     ]
     return 0 if all(results) else 1
 

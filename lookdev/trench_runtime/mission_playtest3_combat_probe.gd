@@ -510,7 +510,7 @@ func _case_garrison_kill_suppress_isolation() -> Dictionary:
 			and int(m.get("kills")) == kills_before
 			and enemies_after == enemies_before
 			and done_after == done_before
-			and int(st_after2.get("actor_count", 0)) == 16
+			and int(st_after2.get("actor_count", 0)) == 28
 			and not bool(st_after2.get("counts_as_mission_enemy", true))
 			and not bool(st_after2.get("affects_objectives", true))
 		),
@@ -686,7 +686,7 @@ func _case_german_side_garrison() -> Dictionary:
 		"visible_opposing_garrison": visible.size(),
 		"garrison_shots_at_player": int(st_after.get("garrison_shots_at_player", 0)),
 		"ok": (
-			int(by_side.get("german_empire", 0)) == 6
+			int(by_side.get("german_empire", 0)) == 18
 			and int(by_side.get("british_commonwealth", 0)) == 10
 			and trench_count >= 6
 			and ridge_count >= 2

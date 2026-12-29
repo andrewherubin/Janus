@@ -8,6 +8,7 @@ const TimelineScript = preload("res://game/src/rules/ww1_action_timeline.gd")
 const ACTIONS_FIXTURE := "res://game/tests/parity/ww1_actions_cases.json"
 const MOVEMENT_FIXTURE := "res://game/tests/parity/ww1_movement_cases.json"
 const SECTOR_FIXTURE := "res://game/tests/parity/ww1_sector_cases.json"
+const BALLISTICS_FIXTURE := "res://game/tests/parity/ww1_ballistics_cases.json"
 const SECTOR_DATA := "res://game/data/ww1/sector_ancre_juniper.json"
 const MISSIONS_DATA := "res://game/data/ww1/missions_ww1.json"
 const TOL := 1e-4
@@ -420,6 +421,8 @@ func _sector_query(state: Variant) -> Dictionary:
 		"time_limit_remaining": float(state.time_limit_remaining()),
 		"spawn_anchor": state.spawn_anchor(),
 		"relief_anchor": state.relief_anchor(),
+		"extraction_anchor": state.extraction_anchor(),
+		"extraction_ready": bool(state.extraction_ready()),
 		"active_wire_ids": active_wires.duplicate(),
 		"wire_states": wire_states,
 		"node_states": (state.node_states as Dictionary).duplicate(true),
@@ -481,6 +484,8 @@ func _replay_sector_case(case: Dictionary) -> Array:
 				result = state.breach_node(str(op["node_id"]))
 			"fail_mission":
 				result = state.fail_mission(str(op["reason"]))
+			"complete_extraction":
+				result = state.complete_extraction()
 			"query":
 				result = _sector_query(state)
 			"snapshot_round_trip":
@@ -664,3 +669,125 @@ func test_sector_parity_scenarios() -> void:
 		var name: String = str(case["name"])
 		var trace: Array = _replay_sector_case(case)
 		_assert_trace(trace, case["expected_trace"], "sector:%s" % name)
+
+
+func _v3(raw: Variant) -> Vector3:
+	var arr: Array = raw as Array
+	return Vector3(float(arr[0]), float(arr[1]), float(arr[2]))
+
+
+func test_ballistics_parity_profiles_trajectories_and_collisions() -> void:
+	var fixture: Dictionary = _load_json(BALLISTICS_FIXTURE) as Dictionary
+	assert_eq(str(fixture["schema"]), "janus-ww1-ballistics-parity-v1")
+	var profiles: Dictionary = fixture["profiles"] as Dictionary
+	for wid in profiles.keys():
+		var expected: Dictionary = profiles[wid] as Dictionary
+		var actual: Dictionary = WW1BallisticsRules.weapon_ballistics(str(wid))
+		for key in ["muzzle_velocity_mps", "gravity_mps2", "drag_per_second", "projectile_lifetime_s", "projectile_range_m", "zero_range_m"]:
+			assert_in_delta(float(actual[key]), float(expected[key]), 1e-6, "%s.%s" % [wid, key])
+	for case_variant in (fixture["drop_cases"] as Array):
+		var case: Dictionary = case_variant as Dictionary
+		var profile: Dictionary = WW1BallisticsRules.weapon_ballistics(str(case["weapon_id"]))
+		var t: Variant = WW1BallisticsRules.time_of_flight(
+			float(case["distance_m"]), float(profile["muzzle_velocity_mps"]), float(profile["drag_per_second"])
+		)
+		var drop: Variant = WW1BallisticsRules.drop_at_distance(
+			float(case["distance_m"]), float(profile["muzzle_velocity_mps"]),
+			float(profile["gravity_mps2"]), float(profile["drag_per_second"])
+		)
+		if case["time_of_flight_s"] == null:
+			assert_true(t == null, "expected null flight time")
+		else:
+			assert_in_delta(float(t), float(case["time_of_flight_s"]), 1e-4)
+		if case["drop_m"] == null:
+			assert_true(drop == null, "expected null drop")
+		else:
+			assert_in_delta(float(drop), float(case["drop_m"]), 1e-4)
+	for case_variant in (fixture["motion_cases"] as Array):
+		var case: Dictionary = case_variant as Dictionary
+		var res: Dictionary = WW1BallisticsRules.advance_motion(
+			_v3(case["position"]), _v3(case["velocity"]), float(case["dt"]),
+			float(case["gravity"]), float(case["drag"])
+		)
+		var exp: Dictionary = case["expected"] as Dictionary
+		var ep: Array = exp["position"] as Array
+		var ev: Array = exp["velocity"] as Array
+		var ap: Vector3 = res["position"] as Vector3
+		var av: Vector3 = res["velocity"] as Vector3
+		assert_in_delta(ap.x, float(ep[0]), 5e-3)
+		assert_in_delta(ap.y, float(ep[1]), 5e-3)
+		assert_in_delta(ap.z, float(ep[2]), 5e-3)
+		assert_in_delta(av.x, float(ev[0]), 5e-3)
+		assert_in_delta(av.y, float(ev[1]), 5e-3)
+		assert_in_delta(av.z, float(ev[2]), 5e-3)
+	for case_variant in (fixture["substep_cases"] as Array):
+		var case: Dictionary = case_variant as Dictionary
+		var vel: Vector3 = _v3(case["velocity"])
+		assert_eq(
+			WW1BallisticsRules.substep_count(vel, float(case["dt"])),
+			int(case["expected_count"]),
+			"substep count"
+		)
+		var subs: Array = WW1BallisticsRules.substep_projectile(
+			_v3(case["position"]), vel, float(case["dt"]),
+			float(case["gravity"]), float(case["drag"])
+		)
+		var exp_list: Array = case["expected"] as Array
+		assert_eq(subs.size(), exp_list.size(), "substep list size")
+		for i in range(mini(subs.size(), exp_list.size())):
+			var actual: Dictionary = subs[i] as Dictionary
+			var expected: Dictionary = exp_list[i] as Dictionary
+			var a_end: Vector3 = actual["end"] as Vector3
+			var e_end: Array = expected["end"] as Array
+			assert_in_delta(a_end.x, float(e_end[0]), 5e-3)
+			assert_in_delta(a_end.y, float(e_end[1]), 5e-3)
+			assert_in_delta(a_end.z, float(e_end[2]), 5e-3)
+			assert_in_delta(float(actual["dt"]), float(expected["dt"]), 1e-5)
+			assert_in_delta(float(actual["travel"]), float(expected["travel"]), 5e-3)
+	for case_variant in (fixture["trajectory_cases"] as Array):
+		var case: Dictionary = case_variant as Dictionary
+		var sim: Dictionary = WW1BallisticsRules.simulate_trajectory(
+			_v3(case["origin"]), _v3(case["direction"]), str(case["weapon_id"]),
+			float(case["step_dt"]),
+			null if case["max_time"] == null else float(case["max_time"]),
+			null,
+			null if case["ground_y"] == null else float(case["ground_y"])
+		)
+		var exp: Dictionary = case["expected"] as Dictionary
+		var ep: Array = exp["end_position"] as Array
+		var end_pos: Vector3 = sim["end_position"] as Vector3
+		assert_in_delta(end_pos.x, float(ep[0]), 5e-3)
+		assert_in_delta(end_pos.y, float(ep[1]), 5e-3)
+		assert_in_delta(end_pos.z, float(ep[2]), 5e-3)
+		assert_in_delta(float(sim["flight_time"]), float(exp["flight_time"]), 5e-3)
+		assert_in_delta(float(sim["distance"]), float(exp["distance"]), 5e-3)
+		assert_eq(bool(sim["hit_ground"]), bool(exp["hit_ground"]))
+		assert_eq((sim["samples"] as Array).size(), int(exp["sample_count"]))
+		var exp_samples: Array = exp["samples"] as Array
+		for i in range(mini((sim["samples"] as Array).size(), exp_samples.size())):
+			var sp: Vector3 = (sim["samples"] as Array)[i] as Vector3
+			var ep3: Array = exp_samples[i] as Array
+			assert_in_delta(sp.x, float(ep3[0]), 5e-3)
+			assert_in_delta(sp.y, float(ep3[1]), 5e-3)
+			assert_in_delta(sp.z, float(ep3[2]), 5e-3)
+	for case_variant in (fixture["collision_cases"] as Array):
+		var case: Dictionary = case_variant as Dictionary
+		var got: float = -1.0
+		if str(case["kind"]) == "sphere":
+			got = WW1BallisticsRules.segment_sphere_t(
+				_v3(case["start"]), _v3(case["end"]), _v3(case["center"]), float(case["radius"])
+			)
+		else:
+			got = WW1BallisticsRules.segment_capsule_t(
+				_v3(case["start"]), _v3(case["end"]), _v3(case["a"]), _v3(case["b"]), float(case["radius"])
+			)
+		assert_in_delta(got, float(case["expected_t"]), 1e-4, "collision %s" % str(case["kind"]))
+	for case_variant in (fixture["dispersion_cases"] as Array):
+		var case: Dictionary = case_variant as Dictionary
+		var dir: Vector3 = WW1BallisticsRules.disperse_direction(
+			_v3(case["forward"]), float(case["spread_deg"]), float(case["roll_u"]), float(case["roll_v"])
+		)
+		var exp_arr: Array = case["expected"] as Array
+		assert_in_delta(dir.x, float(exp_arr[0]), 1e-4)
+		assert_in_delta(dir.y, float(exp_arr[1]), 1e-4)
+		assert_in_delta(dir.z, float(exp_arr[2]), 1e-4)

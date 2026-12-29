@@ -18,6 +18,7 @@ const FX_SCRIPT = preload("res://game/src/ui/trench_fx.gd")
 const HUD_SCRIPT = preload("res://game/src/ui/trench_mission_hud.gd")
 const AMBIENT_SCRIPT = preload("res://game/src/ui/ambient_battle.gd")
 const Rules = preload("res://game/src/rules/ww1_trench_mission_rules.gd")
+const Ballistics = preload("res://game/src/rules/ww1_ballistics_rules.gd")
 const AudioRules = preload("res://game/src/rules/ww1_audio_rules.gd")
 const Guidance = preload("res://game/src/rules/ww1_guidance_rules.gd")
 const WaypointScript = preload("res://game/src/ui/trench_waypoint_marker.gd")
@@ -31,6 +32,10 @@ const GRIP_PATH := "res://game/assets/ww1/characters/grip_poses.json"
 const CHAR_DIR := "res://game/assets/ww1/characters/"
 const WEAPON_DIR := "res://game/assets/ww1/weapons/"
 const MISSION_IDS := ["ww1_over_the_top", "ww1_stand_to"]
+const PROJECTILE_POOL := 128
+const PROJECTILE_TRAIL_MAX_DISTANCE_M := 220.0
+const PROJECTILE_TERRAIN_SAMPLE_M := 0.45
+const PLAYER_HIT_CAPSULE_RADIUS_M := 0.32
 const ENEMY_EXPOSED_COVER_MAX := 0.35
 const MAX_EXPOSED_ADVANCERS := 4
 const ENEMY_EXPOSED_FIRE_RANGE_BONUS_M := 16.0
@@ -115,6 +120,13 @@ var enemies: Array = []
 var next_enemy_id: int = 1
 var kills: int = 0
 var shots_hit: int = 0
+var _projectiles: Array = []
+var _projectile_cursor: int = 0
+var _projectile_id_next: int = 1
+var projectiles_spawned_total: int = 0
+var _extraction_pos: Vector3 = Vector3.ZERO
+var _extraction_radius_m: float = 9.0
+var _extraction_inside: bool = false
 var grenades: Array = []
 var grenade_meshes: Array = []
 var grenade_cursor: int = 0
@@ -355,43 +367,31 @@ func _load_mission() -> void:
 	load_stats["stages"]["tables_ms"] = Time.get_ticks_msec() - t_stage
 
 	t_stage = Time.get_ticks_msec()
-	# Runtime start at the side's dressed hero fire bay (revetments, sandbags,
-	# fire-step boards, duckboards, supplies and ladder in view) instead of the
-	# sparse rear communication trench; the sector spawn anchor remains the
-	# rules fallback.
-	var hero_anchor_id: String = "british_front_bay_2" if player_side == Rules.SIDE_BRITISH else "german_front_bay_2"
-	var spawn2 := Vector2.ZERO
-	var facing_yaw: float = WW1TerrainField.view_yaw_deg_for_side(player_side)
-	var placed_hero: bool = false
-	if anchors.has(hero_anchor_id):
-		var hero_pos: Array = (anchors[hero_anchor_id] as Dictionary).get("pos", [0.0, 0.0, 0.0]) as Array
-		spawn2 = Vector2(float(hero_pos[0]), float(hero_pos[2]))
-		facing_yaw = 90.0 if player_side == Rules.SIDE_BRITISH else -90.0
-		if field.capsule_standable(spawn2.x, spawn2.y):
-			placed_hero = true
-		else:
-			for attempt in range(8):
-				var off_h: Vector2 = Vector2(cos(float(attempt) * 0.8), sin(float(attempt) * 0.8)) * (0.35 + 0.25 * float(attempt))
-				if field.capsule_standable(spawn2.x + off_h.x, spawn2.y + off_h.y):
-					spawn2 += off_h
-					placed_hero = true
-					break
-	if not placed_hero:
-		var anchor: Dictionary = state.spawn_anchor()
-		var anchor_pos: Array = anchor.get("pos", [0.0, 130.0]) as Array
-		spawn2 = Rules.player_to_world(float(anchor_pos[0]), float(anchor_pos[1]), player_side, anchor_side)
-		if anchors.has(str(anchor.get("id", ""))):
-			var snapped_a: Array = (anchors[str(anchor.get("id", ""))] as Dictionary).get("pos", [spawn2.x, 0.0, spawn2.y]) as Array
-			spawn2 = Vector2(float(snapped_a[0]), float(snapped_a[2]))
-		if not field.capsule_standable(spawn2.x, spawn2.y):
-			for attempt in range(12):
-				var off: Vector2 = Vector2(cos(float(attempt) * 0.52), sin(float(attempt) * 0.52)) * (0.4 + 0.3 * float(attempt))
-				if field.capsule_standable(spawn2.x + off.x, spawn2.y + off.y):
-					spawn2 += off
-					break
+	# Runtime start at the side's safe rear staging / communication trench
+	# anchor (sector spawn_role = rear_staging): ~40 m behind the own front
+	# line, out of enemy sight/aggression. The player marches up through the
+	# friendly trench system to reach the battleground.
+	var anchor: Dictionary = state.spawn_anchor()
+	var anchor_pos: Array = anchor.get("pos", [0.0, 130.0]) as Array
+	var spawn2: Vector2 = Rules.player_to_world(float(anchor_pos[0]), float(anchor_pos[1]), player_side, anchor_side)
+	if anchors.has(str(anchor.get("id", ""))):
+		var snapped_a: Array = (anchors[str(anchor.get("id", ""))] as Dictionary).get("pos", [spawn2.x, 0.0, spawn2.y]) as Array
+		spawn2 = Vector2(float(snapped_a[0]), float(snapped_a[2]))
+	if not field.capsule_standable(spawn2.x, spawn2.y):
+		for attempt in range(12):
+			var off: Vector2 = Vector2(cos(float(attempt) * 0.52), sin(float(attempt) * 0.52)) * (0.4 + 0.3 * float(attempt))
+			if field.capsule_standable(spawn2.x + off.x, spawn2.y + off.y):
+				spawn2 += off
+				break
 	var spawn_y: float = field.ground_height(spawn2.x, spawn2.y)
 	var spawn_feet: Vector3 = Vector3(spawn2.x, spawn_y, spawn2.y)
+	var to_own_front: Vector2 = _world_own_front - spawn2
+	var facing_yaw: float = rad_to_deg(atan2(-to_own_front.x, -to_own_front.y))
+	if is_zero_approx(to_own_front.length()):
+		facing_yaw = WW1TerrainField.view_yaw_deg_for_side(player_side)
 	facing_yaw = fposmod(facing_yaw, 360.0)
+	_extraction_pos = _extraction_world_pos()
+	_extraction_radius_m = float((state.extraction_anchor() as Dictionary).get("radius_m", 9.0))
 	player = PLAYER_SCRIPT.new() as Node3D
 	player.name = "Player"
 	add_child(player)
@@ -424,6 +424,7 @@ func _load_mission() -> void:
 	enemy_root.name = "Enemies"
 	add_child(enemy_root)
 	_setup_grenade_pool()
+	_setup_projectile_pool()
 	load_stats["stages"]["fx_pool_ms"] = Time.get_ticks_msec() - t_stage
 
 	t_stage = Time.get_ticks_msec()
@@ -857,6 +858,95 @@ func _setup_grenade_pool() -> void:
 		grenade_meshes.append(mi)
 		grenades.append({"active": false, "mesh": mi, "pos": Vector3.ZERO, "vel": Vector3.ZERO, "fuse": 0.0, "side": "", "owner": ""})
 	# grenade meshes are parented to the mission root, not the enemy root.
+
+
+func _extraction_world_pos() -> Vector3:
+	if state == null:
+		return Vector3.ZERO
+	var ex: Dictionary = state.extraction_anchor()
+	var ep: Array = ex.get("pos", [0.0, 130.0]) as Array
+	var p2: Vector2 = Rules.player_to_world(float(ep[0]), float(ep[1]), player_side, anchor_side)
+	if anchors.has(str(ex.get("id", ""))):
+		var snapped_e: Array = (anchors[str(ex.get("id", ""))] as Dictionary).get("pos", [p2.x, 0.0, p2.y]) as Array
+		p2 = Vector2(float(snapped_e[0]), float(snapped_e[2]))
+	return _ground_pos_2(p2)
+
+
+func _rebuild_extraction_anchor() -> void:
+	if state == null or field == null:
+		return
+	_extraction_pos = _extraction_world_pos()
+	_extraction_radius_m = float((state.extraction_anchor() as Dictionary).get("radius_m", 9.0))
+
+
+func _setup_projectile_pool() -> void:
+	_projectiles.clear()
+	_projectile_cursor = 0
+	_projectile_id_next = 1
+	projectiles_spawned_total = 0
+	for i in range(PROJECTILE_POOL):
+		_projectiles.append({
+			"active": false, "id": 0, "pos": Vector3.ZERO, "vel": Vector3.ZERO,
+			"age": 0.0, "distance": 0.0, "weapon_id": "smle_no1_mk3",
+			"kind": "player", "side": "", "shooter_id": 0, "damage": 0.0,
+			"is_pistol": false, "whiz": false, "lifetime": 1.5, "range": 760.0,
+			"gravity": 9.81, "drag": 0.35,
+		})
+
+
+func get_projectiles() -> Array:
+	return _projectiles
+
+
+func get_extraction_state() -> Dictionary:
+	var ppos: Vector3 = player.position if player != null else Vector3.ZERO
+	var dist: float = Vector2(ppos.x - _extraction_pos.x, ppos.z - _extraction_pos.z).length()
+	return {
+		"ready": state != null and bool(state.extraction_ready()),
+		"inside": _extraction_inside,
+		"distance": dist,
+		"radius": _extraction_radius_m,
+		"pos": _extraction_pos,
+	}
+
+
+func fire_projectile(
+	origin: Vector3, direction: Vector3, weapon_id: String, kind: String,
+	side_value: String, params: Dictionary = {}
+) -> Dictionary:
+	if mission_finished:
+		return {}
+	var projectile: Dictionary = {}
+	for p_v in _projectiles:
+		var cand: Dictionary = p_v as Dictionary
+		if not bool(cand.get("active", false)):
+			projectile = cand
+			break
+	if projectile.is_empty():
+		projectile = _projectiles[_projectile_cursor % _projectiles.size()] as Dictionary
+		_projectile_cursor = (_projectile_cursor + 1) % _projectiles.size()
+	var profile: Dictionary = Ballistics.weapon_ballistics(weapon_id)
+	var speed: float = float(profile["muzzle_velocity_mps"])
+	projectile["active"] = true
+	projectile["id"] = _projectile_id_next
+	_projectile_id_next += 1
+	projectile["pos"] = origin
+	projectile["vel"] = Ballistics.initial_velocity(direction, speed)
+	projectile["age"] = 0.0
+	projectile["distance"] = 0.0
+	projectile["weapon_id"] = weapon_id
+	projectile["kind"] = kind
+	projectile["side"] = side_value
+	projectile["shooter_id"] = int(params.get("shooter_id", 0))
+	projectile["damage"] = float(params.get("damage", 0.0))
+	projectile["is_pistol"] = bool(params.get("is_pistol", false))
+	projectile["whiz"] = false
+	projectile["lifetime"] = float(profile["projectile_lifetime_s"])
+	projectile["range"] = float(profile["projectile_range_m"])
+	projectile["gravity"] = float(profile["gravity_mps2"])
+	projectile["drag"] = float(profile["drag_per_second"])
+	projectiles_spawned_total += 1
+	return projectile
 
 
 func _setup_ambient() -> void:
@@ -1432,10 +1522,15 @@ func advance(dt: float) -> void:
 		_virtual_input["look"] = Vector2.ZERO
 	_update_melee_window()
 	_update_interaction(delta)
+	_update_extraction()
+	if mission_finished:
+		hud.advance(delta)
+		return
 	_update_barrage(delta)
 	_update_atmosphere(delta)
 	_update_probe_spawns()
 	_update_enemies(delta)
+	_update_projectiles(delta)
 	_update_grenades(delta)
 	if ambient != null and is_instance_valid(ambient):
 		ambient.call("advance", delta, float(state.time), mission_elapsed)
@@ -1468,7 +1563,7 @@ func _phase_banner(phase_name: String) -> Array:
 			"counterattack":
 				return ["COUNTERATTACK", "Hold the strongpoint — repel the waves"]
 			"relief":
-				return ["RELIEF", "Handover in %s — hold the line" % _format_time(state.relief_remaining())]
+				return ["WITHDRAW", "Reach the extraction point at rear staging"]
 	else:
 		match phase_name:
 			"prep":
@@ -1480,8 +1575,21 @@ func _phase_banner(phase_name: String) -> Array:
 			"counterattack":
 				return ["COUNTERATTACK", "Hold all three points — repel the waves"]
 			"relief":
-				return ["RELIEF", "Handover in %s — hold the line" % _format_time(state.relief_remaining())]
+				return ["RELIEF HANDOVER", "Reach the extraction point at rear staging"]
 	return [phase_name.to_upper(), ""]
+
+
+func _update_extraction() -> void:
+	if mission_finished or state == null or player == null:
+		return
+	var dist: float = Vector2(player.position.x - _extraction_pos.x, player.position.z - _extraction_pos.z).length()
+	_extraction_inside = dist <= _extraction_radius_m
+	if not state.extraction_ready() or not _extraction_inside or not player.is_alive():
+		return
+	var res: Dictionary = state.complete_extraction()
+	if bool(res.get("ok", false)):
+		var evs: Array = state.step(0.0)
+		_handle_sector_events(evs)
 
 
 func _on_phase_entered(phase_name: String, initial: bool) -> void:
@@ -1619,7 +1727,7 @@ func _handle_sector_events(events: Array) -> void:
 				hud.flash_damage(0.8)
 				_play_2d("ui.field_telephone", -2.0)
 			"relief_arrived":
-				hud.show_banner("RELIEF ARRIVING", "Hand over the line", 3.6)
+				hud.show_banner("RELIEF ARRIVED", "Withdraw to the extraction point at rear staging", 3.6)
 				_play_2d("ui.field_telephone", -5.0)
 			"mission_ended":
 				_finish_mission(str(data.get("outcome", "")), str(data.get("reason", "")))
@@ -2129,108 +2237,316 @@ func _on_player_shot_fired(muzzle_world: Vector3, aim_dir: Vector3, snap: Dictio
 		str(player.movement.stance) == "crouch",
 		maxf(0.0, player.bloom - 0.55)
 	)
-	var shot_dir: Vector3 = CombatBallistics.apply_spread_direction(aim_dir, spread, _rng_combat.randf(), _rng_combat.randf())
-	var origin: Vector3 = muzzle_world if muzzle_world != Vector3.ZERO else player.eye_world()
-	var max_range: float = float(prof["range_m"])
-	var best_t: float = max_range
-	var best_rec: Dictionary = {}
-	var best_hit: Dictionary = {}
-	var best_garrison_id: int = -1
-	for rec_v in enemies:
-		var rec: Dictionary = rec_v as Dictionary
-		if not bool(rec.get("alive", false)):
-			continue
-		var actor: Node3D = rec["actor"] as Node3D
-		if actor == null or not is_instance_valid(actor):
-			continue
-		var hit: Dictionary = CombatBallistics.locate_hit(
-			origin, shot_dir, actor.call("hit_origin"), float(actor.get("aim_yaw_deg")), best_t, true
-		)
-		if hit.is_empty():
-			continue
-		var hd: float = float(hit.get("distance", 0.0))
-		if hd > 0.0 and hd < best_t:
-			best_t = hd
-			best_rec = rec
-			best_hit = hit
-			best_garrison_id = -1
-	if ambient != null and is_instance_valid(ambient):
-		for target_v in (ambient.call("get_hittable_garrison") as Array):
-			var target: Dictionary = target_v as Dictionary
-			var g_actor: Node3D = target.get("actor", null) as Node3D
-			if g_actor == null or not is_instance_valid(g_actor):
+	var shot_dir: Vector3 = Ballistics.disperse_direction(aim_dir, spread, _rng_combat.randf(), _rng_combat.randf())
+	if fx != null:
+		fx.spawn_gun_smoke(muzzle_world, shot_dir, 1.0)
+	# Real flying projectile: damage/impact resolves later when the swept
+	# projectile segment actually reaches a character or world collider.
+	fire_projectile(muzzle_world, shot_dir, player.weapon_id, "player", player_side, {"shooter_id": 0})
+	_alert_enemies_near(muzzle_world, 42.0, 6.0)
+
+
+func _sweep_terrain_t(start: Vector3, end: Vector3) -> float:
+	var seg: Vector3 = end - start
+	var length: float = seg.length()
+	if length <= 0.000001:
+		return -1.0
+	# Terrain is bounded by WW1TerrainField.MAX_H; high shots skip all sampling.
+	if minf(start.y, end.y) > WW1TerrainField.MAX_H + 0.05:
+		return -1.0
+	var g0: float = field.ground_height(start.x, start.z)
+	if start.y <= g0 + 0.03:
+		return 0.0
+	var steps: int = maxi(1, int(ceil(length / PROJECTILE_TERRAIN_SAMPLE_M)))
+	var prev_t: float = 0.0
+	for i in range(1, steps + 1):
+		var t: float = float(i) / float(steps)
+		var p: Vector3 = start + seg * t
+		if p.y <= field.ground_height(p.x, p.z) + 0.03:
+			var lo: float = prev_t
+			var hi: float = t
+			for _j in range(8):
+				var mid: float = 0.5 * (lo + hi)
+				var mp: Vector3 = start + seg * mid
+				if mp.y <= field.ground_height(mp.x, mp.z) + 0.03:
+					hi = mid
+				else:
+					lo = mid
+			return hi
+		prev_t = t
+	return -1.0
+
+
+func _sweep_projectile_segment(proj: Dictionary, start: Vector3, end: Vector3) -> Dictionary:
+	var best_t: float = 2.0
+	var hit_kind: String = ""
+	var hit_rec: Dictionary = {}
+	var hit_data: Dictionary = {}
+	var hit_garrison_id: int = -1
+	var seg_len: float = start.distance_to(end)
+	if seg_len <= 0.00001:
+		return {"t": 2.0, "kind": "", "rec": {}, "hit": {}, "garrison_id": -1}
+	var terrain_t: float = _sweep_terrain_t(start, end)
+	if terrain_t >= 0.0 and terrain_t < best_t:
+		best_t = terrain_t
+		hit_kind = "terrain"
+	if kit_colliders != null:
+		var kit_t: float = kit_colliders.segment_blocked_t(start, end, 0.015)
+		if kit_t >= 0.0 and kit_t < best_t:
+			best_t = kit_t
+			hit_kind = "kit"
+	var pkind: String = str(proj.get("kind", "player"))
+	var pside: String = str(proj.get("side", ""))
+	if pkind == "player":
+		var seg_min: Vector3 = start.min(end)
+		var seg_max: Vector3 = start.max(end)
+		for rec_v in enemies:
+			var rec: Dictionary = rec_v as Dictionary
+			if not bool(rec.get("alive", false)):
 				continue
-			var g_hit: Dictionary = CombatBallistics.locate_hit(
-				origin, shot_dir, g_actor.call("hit_origin"), float(g_actor.get("aim_yaw_deg")), best_t, true
+			if str(rec.get("side", "")) == pside:
+				continue
+			var actor: Node3D = rec.get("actor", null) as Node3D
+			if actor == null or not is_instance_valid(actor):
+				continue
+			# Cheap broad-phase reject: enemy stands at actor.position with body
+			# span ~0..1.75 m and ~0.5 m radius.
+			var ap: Vector3 = actor.position
+			if ap.x < seg_min.x - 1.0 or ap.x > seg_max.x + 1.0 \
+					or ap.z < seg_min.z - 1.0 or ap.z > seg_max.z + 1.0 \
+					or ap.y > seg_max.y + 0.2 or ap.y + 1.75 < seg_min.y:
+				continue
+			var hit: Dictionary = CombatBallistics.locate_hit_segment(
+				start, end, actor.call("hit_origin"), float(actor.get("aim_yaw_deg")), true
 			)
-			if g_hit.is_empty():
+			if hit.is_empty():
 				continue
-			var gd: float = float(g_hit.get("distance", 0.0))
-			if gd > 0.0 and gd < best_t:
-				best_t = gd
-				best_rec = {}
-				best_hit = g_hit
-				best_garrison_id = int(target.get("id", -1))
-	var terrain_hit: bool = false
-	var trace_t: float = best_t
-	var step: float = 1.6
-	var t_scan: float = step
-	while t_scan < trace_t:
-		var p: Vector3 = origin + shot_dir * t_scan
-		if p.y <= field.ground_height(p.x, p.z) + 0.04:
-			trace_t = t_scan
-			terrain_hit = true
-			break
-		t_scan += step
-	if trace_t >= max_range:
-		trace_t = max_range
-		terrain_hit = best_rec.is_empty() and best_garrison_id < 0
-	var end_point: Vector3 = origin + shot_dir * trace_t
-	if fx != null:
-		fx.spawn_tracer(muzzle_world if muzzle_world != Vector3.ZERO else origin, end_point)
-		fx.spawn_gun_smoke(muzzle_world if muzzle_world != Vector3.ZERO else origin, shot_dir, 1.0)
-	if terrain_hit or (best_rec.is_empty() and best_garrison_id < 0):
-		if fx != null:
-			fx.spawn_impact(end_point, _surface_at_world(end_point))
-		_play_3d("impact.mud", end_point, -8.0)
-		_alert_enemies_near(end_point, 28.0, 5.0)
-		_suppress_enemies_near(end_point, ENEMY_SUPPRESSION_RADIUS_M, 1.4)
+			var hd: float = float(hit.get("distance", seg_len))
+			var t: float = clampf(hd / seg_len, 0.0, 1.0)
+			if t < best_t:
+				best_t = t
+				hit_kind = "enemy"
+				hit_rec = rec
+				hit_data = hit
+				hit_garrison_id = -1
 		if ambient != null and is_instance_valid(ambient):
-			ambient.call("suppress_near", end_point, GARRISON_SUPPRESSION_RADIUS_M, 1.4)
-		return
-	var hit_data: Dictionary = best_hit
-	var hit_point: Vector3 = hit_data.get("point", end_point) as Vector3
-	var zone: String = str(hit_data.get("zone", "torso"))
-	var dist: float = float(hit_data.get("distance", trace_t))
-	var damage: float = float(Rules.player_hit_damage(player.weapon_id, zone, dist, _rng_combat.randf()))
-	if best_garrison_id >= 0:
+			for target_v in (ambient.call("get_hittable_garrison") as Array):
+				var target: Dictionary = target_v as Dictionary
+				var g_actor: Node3D = target.get("actor", null) as Node3D
+				if g_actor == null or not is_instance_valid(g_actor):
+					continue
+				var g_hit: Dictionary = CombatBallistics.locate_hit_segment(
+					start, end, g_actor.call("hit_origin"), float(g_actor.get("aim_yaw_deg")), true
+				)
+				if g_hit.is_empty():
+					continue
+				var gd: float = float(g_hit.get("distance", seg_len))
+				var gt: float = clampf(gd / seg_len, 0.0, 1.0)
+				if gt < best_t:
+					best_t = gt
+					hit_kind = "garrison"
+					hit_rec = {}
+					hit_data = g_hit
+					hit_garrison_id = int(target.get("id", -1))
+	elif pkind == "enemy":
+		if player != null and player.is_alive() and pside != player_side:
+			var feet: Vector3 = player.position
+			var eye_h: float = maxf(0.5, player.eye_world().y - feet.y)
+			# Friendly fire stays disabled: only opposing-side projectiles test
+			# the player capsule.
+			var cap_a: Vector3 = feet + Vector3(0.0, 0.12, 0.0)
+			var cap_b: Vector3 = feet + Vector3(0.0, eye_h, 0.0)
+			var pt: float = Ballistics.segment_capsule_t(
+				start, end, cap_a, cap_b, PLAYER_HIT_CAPSULE_RADIUS_M
+			)
+			if pt >= 0.0 and pt < best_t:
+				best_t = pt
+				hit_kind = "player"
+				hit_data = {"point": start.lerp(end, pt), "zone": "torso"}
+	return {"t": best_t, "kind": hit_kind, "rec": hit_rec, "hit": hit_data, "garrison_id": hit_garrison_id}
+
+
+func _resolve_projectile_impact(proj: Dictionary, hit: Dictionary, hit_pos: Vector3, travelled: float) -> void:
+	var hk: String = str(hit.get("kind", ""))
+	var kind_label: String = ("player" if hk == "enemy" else ("enemy" if hk == "player" else "world"))
+	if hk == "garrison":
+		var gid: int = int(hit.get("garrison_id", -1))
+		var g_hit_data: Dictionary = hit.get("hit", {}) as Dictionary
+		var g_zone: String = str(g_hit_data.get("zone", "torso"))
+		var g_damage: float = float(Rules.player_hit_damage(
+			str(proj.get("weapon_id", "smle_no1_mk3")), g_zone, travelled, _rng_combat.randf()
+		))
 		shots_hit += 1
-		hud.show_hit_marker()
+		if hud != null:
+			hud.show_hit_marker()
 		if fx != null:
-			fx.spawn_impact(hit_point, "stone" if zone == "head" else "mud")
-		_play_3d("impact.mud", hit_point, -6.0)
-		var g_res: Dictionary = ambient.call("apply_garrison_hit", best_garrison_id, damage, zone, hit_point) as Dictionary
-		if bool(g_res.get("killed", false)):
-			garrison_kills += 1
-		_alert_enemies_near(hit_point, 18.0, 12.0)
-		_suppress_enemies_near(hit_point, ENEMY_SUPPRESSION_RADIUS_M, 1.6)
-		ambient.call("suppress_near", hit_point, GARRISON_SUPPRESSION_RADIUS_M, GARRISON_SUPPRESSION_TIME_S)
+			fx.spawn_impact(hit_pos, "stone" if g_zone == "head" else "mud")
+		_play_3d("impact.mud", hit_pos, -6.0)
+		if ambient != null and is_instance_valid(ambient) and gid >= 0:
+			var g_res: Dictionary = ambient.call("apply_garrison_hit", gid, g_damage, g_zone, hit_pos) as Dictionary
+			if bool(g_res.get("killed", false)):
+				garrison_kills += 1
+		_alert_enemies_near(hit_pos, 18.0, 12.0)
+		_suppress_enemies_near(hit_pos, ENEMY_SUPPRESSION_RADIUS_M, 1.6)
+		if ambient != null and is_instance_valid(ambient):
+			ambient.call("suppress_near", hit_pos, GARRISON_SUPPRESSION_RADIUS_M, GARRISON_SUPPRESSION_TIME_S)
 		return
-	var target_actor: Node3D = best_rec.get("actor", null) as Node3D
-	if target_actor != null and is_instance_valid(target_actor):
-		if _terrain_cover_at(target_actor.position) < ENEMY_EXPOSED_COVER_MAX:
-			# Exposed runners on the upper level / open ground have no cover.
-			damage *= ENEMY_EXPOSED_TOP_DAMAGE_MULT
-	shots_hit += 1
-	hud.show_hit_marker()
+	if hk == "enemy":
+		var rec: Dictionary = hit.get("rec", {}) as Dictionary
+		if rec.is_empty() or not bool(rec.get("alive", false)):
+			return
+		var hit_data: Dictionary = hit.get("hit", {}) as Dictionary
+		var zone: String = str(hit_data.get("zone", "torso"))
+		var damage: float = float(Rules.player_hit_damage(
+			str(proj.get("weapon_id", "smle_no1_mk3")), zone, travelled, _rng_combat.randf()
+		))
+		var target_actor: Node3D = rec.get("actor", null) as Node3D
+		if target_actor != null and is_instance_valid(target_actor):
+			if _terrain_cover_at(target_actor.position) < ENEMY_EXPOSED_COVER_MAX:
+				damage *= ENEMY_EXPOSED_TOP_DAMAGE_MULT
+		shots_hit += 1
+		if hud != null:
+			hud.show_hit_marker()
+		if fx != null:
+			fx.spawn_impact(hit_pos, "stone" if zone == "head" else "mud")
+		_play_3d("impact.mud", hit_pos, -6.0)
+		_damage_enemy(rec, damage, zone, hit_pos)
+		_alert_enemies_near(hit_pos, 18.0, 12.0)
+		_suppress_enemies_near(hit_pos, ENEMY_SUPPRESSION_RADIUS_M, ENEMY_SUPPRESSION_TIME_S)
+		if ambient != null and is_instance_valid(ambient):
+			ambient.call("suppress_near", hit_pos, GARRISON_SUPPRESSION_RADIUS_M, GARRISON_SUPPRESSION_TIME_S)
+	elif hk == "player":
+		var dmg: float = float(proj.get("damage", 0.0))
+		if player != null and player.is_alive() and dmg > 0.0:
+			var now_t: float = float(state.time) if state != null else mission_elapsed
+			if absf(now_t - _incoming_hit_time) <= 1.0e-6:
+				_incoming_same_time_damage += dmg
+			else:
+				_incoming_hit_time = now_t
+				_incoming_same_time_damage = dmg
+			if float(player.vitals.health) >= 1.0:
+				var prior_dmg: float = _incoming_same_time_damage - dmg
+				var room: float = maxf(0.0, float(player.vitals.health) - 1.0 - prior_dmg)
+				dmg = minf(dmg, room)
+			if dmg > 0.0:
+				player.take_damage(dmg, str(proj.get("side", "")))
+		if fx != null:
+			fx.spawn_impact(hit_pos, "mud")
+		_play_3d("impact.mud", hit_pos, -7.0)
+	else:
+		if fx != null:
+			fx.spawn_impact(hit_pos, "stone" if hk == "kit" else _surface_at_world(hit_pos))
+		_play_3d("impact.mud", hit_pos, -9.0)
+		if str(proj.get("kind", "")) == "player":
+			_alert_enemies_near(hit_pos, 28.0, 5.0)
+			_suppress_enemies_near(hit_pos, ENEMY_SUPPRESSION_RADIUS_M, 1.4)
+			if ambient != null and is_instance_valid(ambient):
+				ambient.call("suppress_near", hit_pos, GARRISON_SUPPRESSION_RADIUS_M, 1.4)
+	if str(proj.get("kind", "")) == "player":
+		proj["last_impact"] = kind_label
+
+
+func _update_projectiles(delta: float) -> void:
+	if _projectiles.is_empty():
+		return
+	for p_v in _projectiles:
+		var proj: Dictionary = p_v as Dictionary
+		if not bool(proj.get("active", false)):
+			continue
+		var age: float = float(proj.get("age", 0.0))
+		var lifetime: float = float(proj.get("lifetime", 1.5))
+		var dt: float = minf(delta, maxf(0.0, lifetime - age))
+		if dt <= 0.0:
+			proj["active"] = false
+			continue
+		var pos: Vector3 = proj["pos"] as Vector3
+		var vel: Vector3 = proj["vel"] as Vector3
+		var dist: float = float(proj.get("distance", 0.0))
+		var max_range: float = float(proj.get("range", 760.0))
+		var gravity: float = float(proj.get("gravity", 9.81))
+		var drag: float = float(proj.get("drag", 0.35))
+		# Fixed substeps: inline closed-form linear-drag + gravity integration
+		# (same math as WW1BallisticsRules.advance_motion) to avoid per-substep
+		# dictionary allocation in the hot pooled projectile loop.
+		var n_sub: int = Ballistics.substep_count(vel, dt)
+		var sub_dt: float = dt / float(maxi(1, n_sub))
+		var decay: float = 1.0
+		var factor: float = sub_dt
+		var pos_factor: float = 0.5 * sub_dt * sub_dt
+		if drag > Ballistics.PROJECTILE_EPSILON:
+			decay = exp(-drag * sub_dt)
+			factor = (1.0 - decay) / drag
+			pos_factor = (sub_dt - factor) / drag
+		var down_accel: Vector3 = Vector3(0.0, -gravity, 0.0)
+		var alive: bool = true
+		var age_adv: float = 0.0
+		for _sub_i in range(n_sub):
+			if not alive:
+				break
+			var start: Vector3 = pos
+			var end: Vector3 = pos + vel * factor + down_accel * pos_factor
+			var new_vel: Vector3 = vel * decay + down_accel * factor
+			var seg_len: float = start.distance_to(end)
+			var clipped: bool = false
+			var remaining: float = max_range - dist
+			if remaining <= 0.0001:
+				alive = false
+				break
+			if seg_len >= remaining:
+				var frac: float = remaining / maxf(seg_len, 0.00001)
+				end = start.lerp(end, frac)
+				seg_len *= frac
+				clipped = true
+			# High-air early-out: terrain max is bounded (WW1TerrainField.MAX_H)
+			# and all characters/kit sit well below 30 m.
+			if end.y > 30.0 and start.y > 30.0:
+				pos = end
+				vel = new_vel
+				dist += seg_len
+				age_adv += sub_dt
+				if clipped:
+					alive = false
+					break
+				continue
+			var hit: Dictionary = _sweep_projectile_segment(proj, start, end)
+			var ht: float = float(hit.get("t", 2.0))
+			if ht <= 1.0 and str(hit.get("kind", "")) != "":
+				var hpos: Vector3 = start.lerp(end, clampf(ht, 0.0, 1.0))
+				age_adv += sub_dt * ht
+				_resolve_projectile_impact(proj, hit, hpos, dist + seg_len * ht)
+				pos = hpos
+				alive = false
+				break
+			pos = end
+			vel = new_vel
+			dist += seg_len
+			age_adv += sub_dt
+			if clipped:
+				alive = false
+				break
+		proj["pos"] = pos
+		proj["vel"] = vel
+		proj["distance"] = dist
+		proj["age"] = age + age_adv
+		if alive:
+			if float(proj["age"]) >= lifetime - 1e-5 or dist >= max_range - 1e-4 or pos.y < -20.0:
+				proj["active"] = false
+			elif str(proj.get("kind", "")) == "enemy" and not bool(proj.get("whiz", false)) and player != null:
+				var eye: Vector3 = player.eye_world()
+				if pos.distance_to(eye) <= 5.0:
+					proj["whiz"] = true
+					var rt: Node = _audio_runtime()
+					if rt != null and rt.has_method("play_whiz_crack"):
+						_sound_seq += 1
+						rt.play_whiz_crack(pos - vel * 0.02, vel, eye, {
+							"seed": (seed_value * 53 + _sound_seq * 31337) & 0x7FFFFFFF,
+							"gain_db": AudioRules.MISSION_EVENT_TRIM_DB - 1.0,
+						})
+		else:
+			proj["active"] = false
 	if fx != null:
-		fx.spawn_impact(hit_point, "stone" if zone == "head" else "mud")
-	_play_3d("impact.mud", hit_point, -6.0)
-	_damage_enemy(best_rec, damage, zone, hit_point)
-	_alert_enemies_near(hit_point, 18.0, 12.0)
-	_suppress_enemies_near(hit_point, ENEMY_SUPPRESSION_RADIUS_M, ENEMY_SUPPRESSION_TIME_S)
-	if ambient != null and is_instance_valid(ambient):
-		ambient.call("suppress_near", hit_point, GARRISON_SUPPRESSION_RADIUS_M, GARRISON_SUPPRESSION_TIME_S)
+		var cam_pos: Vector3 = player.eye_world() if player != null else Vector3.ZERO
+		fx.update_projectile_trails(_projectiles, cam_pos, PROJECTILE_TRAIL_MAX_DISTANCE_M)
 
 
 func _surface_at_world(p: Vector3) -> String:
@@ -2836,22 +3152,22 @@ func _enemy_fire(
 		"first_shot": first_shot,
 		"suppression": suppression,
 		"is_pistol": is_pistol,
+		"shooter_id": int(rec.get("id", 0)),
 	})
 
 
 func resolve_incoming_shot(payload: Dictionary) -> Dictionary:
-	## Single enemy-to-player shot resolution boundary used by mission AI and the
-	## opposing trench garrison. Ballistics stream can swap hitscan/projectile
-	## flight inside this helper while keeping the payload/result contract.
+	## Single enemy-to-player shot boundary used by mission AI and the opposing
+	## trench garrison: fairness roll decides the aim point, then a real flying
+	## projectile (travel time, drop, drag, swept collision) carries the shot.
 	if mission_finished or player == null or not player.is_alive():
 		return {"fired": false, "hit": false, "reason": "unavailable"}
 	var source_name: String = str(payload.get("source", "mission_enemy"))
 	var origin: Vector3 = payload.get("origin", Vector3.ZERO) as Vector3
 	var target: Vector3 = payload.get("target", player.eye_world()) as Vector3
 	var side_value: String = str(payload.get("side", enemy_side))
-	var role: String = str(payload.get("role", "rifleman"))
 	var data_v: Variant = payload.get("enemy_data", null)
-	var data: Dictionary = data_v as Dictionary if data_v is Dictionary else _enemy_data(side_value, role)
+	var data: Dictionary = data_v as Dictionary if data_v is Dictionary else {"weapon_id": "smle_no1_mk3", "damage": 16, "accuracy": 1.0}
 	var weapon_id: String = str(payload.get("weapon_id", data.get("weapon_id", "smle_no1_mk3")))
 	var is_pistol: bool = bool(payload.get("is_pistol", weapon_id in ["webley_mk6", "luger_p08"]))
 	var flat_dist: float = float(payload.get("flat_dist", origin.distance_to(target)))
@@ -2870,7 +3186,7 @@ func resolve_incoming_shot(payload: Dictionary) -> Dictionary:
 	if is_pistol:
 		chance *= 0.82
 	if source_name == "garrison":
-		chance = minf(chance, Rules.GARRISON_PLAYER_HIT_CAP)
+		chance = minf(chance * 2.0, Rules.GARRISON_PLAYER_HIT_CAP)
 	var roll_v: Variant = payload.get("roll", null)
 	var roll: float = float(roll_v) if typeof(roll_v) == TYPE_FLOAT or typeof(roll_v) == TYPE_INT else _rng_combat.randf()
 	var hit: bool = Rules.roll_enemy_shot(chance, roll)
@@ -2892,17 +3208,16 @@ func resolve_incoming_shot(payload: Dictionary) -> Dictionary:
 				miss_offset *= 1.25
 		end_point = target + miss_offset
 		miss_dist = miss_offset.length()
-	else:
-		end_point = target
-	var tracer_dir: Vector3 = (end_point - origin)
-	var muzzle_dist: float = maxf(0.1, tracer_dir.length())
-	var tracer_dir_n: Vector3 = tracer_dir / muzzle_dist
-	var seg_len: float = clampf(muzzle_dist * 0.35, 1.0, 3.2)
-	var tracer_end: Vector3 = origin + tracer_dir_n * seg_len
+	var shot_dir: Vector3 = end_point - origin
+	if shot_dir.length() < 0.01:
+		shot_dir = Vector3(0.0, 0.0, -1.0)
+	shot_dir = shot_dir.normalized()
 	if fx != null:
-		fx.spawn_tracer(origin, tracer_end)
 		fx.spawn_muzzle(origin, 0.85)
-		fx.spawn_gun_smoke(origin, tracer_dir_n, 0.8)
+		fx.spawn_gun_smoke(origin, shot_dir, 0.8)
+		# Immediate visible tracer line for readability; projectile carries the
+		# real delayed impact/flight.
+		fx.spawn_tracer(origin, end_point)
 	var actor_v: Variant = payload.get("actor", null)
 	if actor_v is Node3D and is_instance_valid(actor_v as Node3D):
 		(actor_v as Node3D).call("kick_fire")
@@ -2922,37 +3237,15 @@ func resolve_incoming_shot(payload: Dictionary) -> Dictionary:
 		dmg = float(Rules.player_damage_for_hit(data)) * float(payload.get("damage_mult", 1.0))
 		if is_pistol:
 			dmg = maxf(6.0, round(dmg * 0.72))
-		var now_t: float = float(state.time) if state != null else mission_elapsed
-		if absf(now_t - _incoming_hit_time) <= 1.0e-6:
-			_incoming_same_time_damage += dmg
-		else:
-			_incoming_hit_time = now_t
-			_incoming_same_time_damage = dmg
-		if float(player.vitals.health) >= 1.0:
-			var prior_dmg: float = _incoming_same_time_damage - dmg
-			var room: float = maxf(0.0, float(player.vitals.health) - 1.0 - prior_dmg)
-			dmg = minf(dmg, room)
-		if dmg > 0.0:
-			player.take_damage(dmg, side_value)
-	else:
-		var rt: Node = _audio_runtime()
-		if rt != null and rt.has_method("play_whiz_crack"):
-			var shot_dir: Vector3 = (end_point - origin).normalized()
-			_sound_seq += 1
-			var boom_id: String = "weapon.%s.fire.far" % ("smle" if side_value == Rules.SIDE_BRITISH else "gew98")
-			if is_pistol:
-				boom_id = "weapon.pistol.fire.far"
-			rt.play_whiz_crack(origin, shot_dir * 420.0, player.eye_world(), {
-				"seed": (seed_value * 53 + _sound_seq * 31337) & 0x7FFFFFFF,
-				"gain_db": AudioRules.MISSION_EVENT_TRIM_DB - 1.0,
-				"max_closest_approach_m": 3.5,
-				"boom": flat_dist > 35.0,
-				"boom_event_id": boom_id,
-			})
-		if miss_dist <= Rules.GARRISON_NEAR_MISS_M and hud != null and flat_dist <= 220.0:
-			hud.flash_damage(0.07)
-		if fx != null:
-			fx.spawn_impact(end_point, "mud")
+	elif miss_dist <= Rules.GARRISON_NEAR_MISS_M and hud != null and flat_dist <= 220.0:
+		hud.flash_damage(0.07)
+	# Actual damage/impact resolves when the projectile reaches the player or
+	# world collider (can be dodged, blocked by parapets/terrain or miss).
+	fire_projectile(origin, shot_dir, weapon_id, "enemy", side_value, {
+		"shooter_id": int(payload.get("shooter_id", 0)),
+		"damage": dmg,
+		"is_pistol": is_pistol,
+	})
 	return {
 		"fired": true,
 		"hit": hit,
@@ -2962,6 +3255,7 @@ func resolve_incoming_shot(payload: Dictionary) -> Dictionary:
 		"end_point": end_point,
 		"miss_distance": miss_dist,
 		"source": source_name,
+		"projectile": true,
 	}
 
 
@@ -3053,7 +3347,7 @@ func _finish_mission(outcome: String, reason: String) -> void:
 func _reason_text(reason: String) -> String:
 	match reason:
 		"relief_handover":
-			return "Relief handover complete. The line is held."
+			return "Reached the extraction point. Relief handover complete."
 		"phase_plan_complete":
 			return "Objective complete. Relief handover underway."
 		"line_breached":
@@ -3263,25 +3557,34 @@ func _compute_guidance() -> Dictionary:
 	var compass_active: int = 0
 	var zone_radius: float = 0.0
 	var zone_name: String = ""
-	# ---------------- Relief handover overrides the objective card ----------------
+	var zone_kind_override: String = ""
+	var zone_label_override: String = ""
+	# ---------------- Relief / extraction overrides the objective card ----------------
 	if phase_name == "relief":
-		var ra: Dictionary = state.relief_anchor()
-		var rp: Array = ra.get("pos", [0.0, 0.0]) as Array
-		var rw2: Vector2 = _rules_to_world_2(Vector2(float(rp[0]), float(rp[1])))
-		var rp3: Vector3 = _ground_pos_2(rw2)
+		var rp3: Vector3 = _extraction_pos
 		active_world = rp3
 		active_dist = Vector2(ppos.x - rp3.x, ppos.z - rp3.z).length()
-		headline = "RELIEF HANDOVER"
-		sub = "HOLD THE LINE  ·  %s LEFT" % _format_time(state.relief_remaining())
-		hint = "Keep the position until the relief takes over. Then the line is handed over."
-		zone_radius = 6.0
-		zone_name = "RELIEF HANDOVER"
+		var in_extract: bool = active_dist <= _extraction_radius_m
+		headline = "REACH THE EXTRACTION POINT"
+		if in_extract:
+			sub = "IN EXTRACTION AREA  ·  HOLDING FOR HANDOVER"
+		else:
+			sub = "WITHDRAW TO REAR STAGING  ·  %s" % Guidance.format_distance(active_dist)
+		hint = (
+			"Reach the extraction point at rear staging to hand over the line."
+			if mission_kind == "defense"
+			else "The relief has taken the line — withdraw to the extraction point at rear staging."
+		)
+		zone_radius = _extraction_radius_m
+		zone_name = "EXTRACTION POINT"
+		zone_kind_override = "extraction"
+		zone_label_override = "IN EXTRACTION AREA"
 		compass_bearings.append(_bearing_to(rp3))
 		compass_ranges.append(active_dist)
-		compass_indices.append("R")
+		compass_indices.append("EX")
 		markers.append({
 			"slot": 0, "pos": rp3, "primary": true, "danger": false,
-			"text": "RELIEF HANDOVER\n%s · %s" % [_format_time(state.relief_remaining()), Guidance.format_distance(active_dist)],
+			"text": "EXTRACTION\n%s" % Guidance.format_distance(active_dist),
 		})
 	# ---------------- Assault ----------------
 	elif mission_kind == "assault":
@@ -3497,8 +3800,8 @@ func _compute_guidance() -> Dictionary:
 	var p2: Vector2 = Vector2(ppos.x, ppos.z)
 	var inside_obj: bool = active_world != Vector3.ZERO and zone_radius > 0.01 and Guidance.in_zone(ppos.x, ppos.z, active_world.x, active_world.z, zone_radius)
 	var zone_inside: bool = inside_obj
-	var zone_kind: String = "objective" if inside_obj else ""
-	var zone_label: String = ("IN OBJECTIVE AREA  ·  %s" % zone_name) if inside_obj else ""
+	var zone_kind: String = zone_kind_override if (inside_obj and zone_kind_override != "") else ("objective" if inside_obj else "")
+	var zone_label: String = zone_label_override if (inside_obj and zone_label_override != "") else (("IN OBJECTIVE AREA  ·  %s" % zone_name) if inside_obj else "")
 	var zone_danger: bool = inside_obj and danger
 	if not inside_obj and mission_kind == "assault" and phase_name in ["barrage", "assault", "counterattack"]:
 		if Guidance.in_corridor(ppos.x, ppos.z, _world_own_front.x, _world_own_front.y, _world_enemy_front.x, _world_enemy_front.y, 8.0, 22.0):
@@ -3597,7 +3900,7 @@ func _refresh_hud() -> void:
 		_format_time(state.time_limit_remaining()),
 	]
 	if phase_name == "relief":
-		clock_txt = "RELIEF HANDOVER  ·  %s LEFT" % _format_time(state.relief_remaining())
+		clock_txt = "RELIEF HANDOVER  ·  REACH THE EXTRACTION POINT"
 	var wave_text: String = ""
 	if phase_name == "barrage":
 		wave_text = "BARRAGE LINE  +%d m  ·  %s TO LIFT" % [int(round(state.barrage_line_m())), _format_time(_phase_remaining(state))]
@@ -3623,6 +3926,8 @@ func _refresh_hud() -> void:
 		wave_text = "PHASE TIME  %s" % _format_time(maxf(0.0, float(_phase_remaining(state))))
 	elif phase_name == "prep" or phase_name == "consolidate":
 		wave_text = "PHASE TIME  %s" % _format_time(maxf(0.0, float(_phase_remaining(state))))
+	elif phase_name == "relief":
+		wave_text = "EXTRACTION READY  ·  REAR STAGING AID POST"
 	var ammo_text: String = "%d / %d" % [int(hd["rounds"]), int(hd["reserve_ammo"])]
 	var weapon_name: String = "SMLE No.1 MkIII" if player.weapon_id == "smle_no1_mk3" else "Gewehr 98"
 	var reserve_text: String = "%s  ·  Grenades %d" % [weapon_name, int(hd["grenades"])]
@@ -3776,6 +4081,67 @@ func validate_remote_action(peer_id: int, action: Dictionary) -> Dictionary:
 	return {"ok": true, "reason": "", "peer_id": peer_id, "action": action_name}
 
 
+func _projectile_specs() -> Array:
+	var out: Array = []
+	for p_v in _projectiles:
+		var p: Dictionary = p_v as Dictionary
+		if not bool(p.get("active", false)):
+			continue
+		var pos: Vector3 = p["pos"] as Vector3
+		var vel: Vector3 = p["vel"] as Vector3
+		out.append({
+			"id": int(p["id"]),
+			"pos": [pos.x, pos.y, pos.z],
+			"vel": [vel.x, vel.y, vel.z],
+			"age": float(p["age"]),
+			"distance": float(p["distance"]),
+			"weapon_id": str(p["weapon_id"]),
+			"kind": str(p["kind"]),
+			"side": str(p["side"]),
+			"shooter_id": int(p["shooter_id"]),
+			"damage": float(p["damage"]),
+			"is_pistol": bool(p["is_pistol"]),
+			"whiz": bool(p["whiz"]),
+			"lifetime": float(p["lifetime"]),
+			"range": float(p["range"]),
+			"gravity": float(p["gravity"]),
+			"drag": float(p["drag"]),
+		})
+	return out
+
+
+func _restore_projectiles_from_snapshot(specs: Array) -> void:
+	for p_v in _projectiles:
+		var p: Dictionary = p_v as Dictionary
+		p["active"] = false
+	var cursor: int = 0
+	for spec_v in specs:
+		if cursor >= _projectiles.size():
+			break
+		var spec: Dictionary = spec_v as Dictionary
+		var p: Dictionary = _projectiles[cursor] as Dictionary
+		var pos_a: Array = spec.get("pos", [0.0, 0.0, 0.0]) as Array
+		var vel_a: Array = spec.get("vel", [0.0, 0.0, 0.0]) as Array
+		p["active"] = true
+		p["id"] = int(spec.get("id", 0))
+		p["pos"] = Vector3(float(pos_a[0]), float(pos_a[1]), float(pos_a[2]))
+		p["vel"] = Vector3(float(vel_a[0]), float(vel_a[1]), float(vel_a[2]))
+		p["age"] = float(spec.get("age", 0.0))
+		p["distance"] = float(spec.get("distance", 0.0))
+		p["weapon_id"] = str(spec.get("weapon_id", "smle_no1_mk3"))
+		p["kind"] = str(spec.get("kind", "player"))
+		p["side"] = str(spec.get("side", ""))
+		p["shooter_id"] = int(spec.get("shooter_id", 0))
+		p["damage"] = float(spec.get("damage", 0.0))
+		p["is_pistol"] = bool(spec.get("is_pistol", false))
+		p["whiz"] = bool(spec.get("whiz", false))
+		p["lifetime"] = float(spec.get("lifetime", 1.5))
+		p["range"] = float(spec.get("range", 760.0))
+		p["gravity"] = float(spec.get("gravity", 9.81))
+		p["drag"] = float(spec.get("drag", 0.35))
+		cursor += 1
+
+
 func _route_to_snapshot(route: Array) -> Array:
 	var out: Array = []
 	for wp_v in route:
@@ -3853,8 +4219,15 @@ func get_snapshot() -> Dictionary:
 		"mission_enemy_shots": mission_enemy_shots,
 		"mission_enemy_hits": mission_enemy_hits,
 		"mission_enemy_near_misses": mission_enemy_near_misses,
+		"garrison_kills": garrison_kills,
 		"incoming_hit_time": _incoming_hit_time,
 		"incoming_same_time_damage": _incoming_same_time_damage,
+		"projectile_cursor": _projectile_cursor,
+		"projectile_id_next": _projectile_id_next,
+		"projectiles_spawned_total": projectiles_spawned_total,
+		"extraction_inside": _extraction_inside,
+		"projectiles": _projectile_specs(),
+		"ambient": ambient.call("get_snapshot") if ambient != null and is_instance_valid(ambient) and ambient.has_method("get_snapshot") else {},
 	}
 	var player_snap: Dictionary = player.get_player_snapshot()
 	return Rules.mission_snapshot(mission_id, player_side, seed_value, state.snapshot(), player_snap, extras)
@@ -3906,8 +4279,18 @@ func restore_snapshot(snapshot: Dictionary) -> bool:
 	mission_enemy_shots = int(extras.get("mission_enemy_shots", 0))
 	mission_enemy_hits = int(extras.get("mission_enemy_hits", 0))
 	mission_enemy_near_misses = int(extras.get("mission_enemy_near_misses", 0))
+	garrison_kills = int(extras.get("garrison_kills", 0))
 	_incoming_hit_time = float(extras.get("incoming_hit_time", -1.0))
 	_incoming_same_time_damage = float(extras.get("incoming_same_time_damage", 0.0))
+	_projectile_cursor = int(extras.get("projectile_cursor", 0))
+	_projectile_id_next = int(extras.get("projectile_id_next", 1))
+	projectiles_spawned_total = int(extras.get("projectiles_spawned_total", 0))
+	_extraction_inside = bool(extras.get("extraction_inside", false))
+	_restore_projectiles_from_snapshot(extras.get("projectiles", []) as Array)
+	if fx != null and fx.has_method("clear_projectile_trails"):
+		fx.clear_projectile_trails()
+	if ambient != null and is_instance_valid(ambient) and ambient.has_method("restore_snapshot"):
+		ambient.call("restore_snapshot", extras.get("ambient", {}) as Dictionary)
 	mission_finished = false
 	result = {}
 	_result_panel_shown = false
@@ -3952,6 +4335,7 @@ func restore_snapshot(snapshot: Dictionary) -> bool:
 	_rng_vfx.state = int(extras.get("rng_vfx", _rng_vfx.state))
 	_refresh_wire_open_states_from_state()
 	_build_objective_cache()
+	_rebuild_extraction_anchor()
 	if hud != null and hud.has_method("hide_result"):
 		hud.call("hide_result")
 	_last_phase = ""

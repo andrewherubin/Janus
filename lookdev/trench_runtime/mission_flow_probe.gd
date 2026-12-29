@@ -48,15 +48,24 @@ func _run_case(
 	if gs == null:
 		_fail("GameState autoload unavailable")
 		return
+	for stale in [SAVE_PATH, SAVE_PATH + ".tmp", JOURNAL_PATH, JOURNAL_PATH + ".tmp"]:
+		if FileAccess.file_exists(stale):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(stale))
 	var save_service = load("res://game/src/app/save_service.gd").new(SAVE_PATH, JOURNAL_PATH)
 	gs.set("save_service", save_service)
+	gs.set("profile", save_service.default_profile())
 	gs.call("load_profile_state")
 	gs.call("ensure_starter_roster")
-	gs.call("save")
+	var merc_dicts: Array = gs.call("roster_dicts") as Array
+	if merc_dicts.is_empty():
+		_fail("starter roster unavailable")
+		return
+	var merc_uuid: String = str((merc_dicts[0] as Dictionary).get("uuid", ""))
+	gs.set("selected_merc_uuid", merc_uuid)
 	gs.set("last_result", "")
 	gs.set("last_result_cause", "")
-	var roster_before: int = (gs.get("roster") as Array).size()
-	gs.call("start_mission", contract)
+	var funds_before: int = int(gs.call("company_funds"))
+	gs.call("start_mission", contract, merc_uuid)
 	var expected_seed := int(MissionFlowRules.resolve_contract_config(contract).get("seed", -1))
 	if current_scene != null:
 		current_scene.queue_free()
@@ -90,16 +99,43 @@ func _run_case(
 		_fail("%s/%s: flow configuration wrong" % [rec["mission"], rec["side"]])
 	if int(runtime.get("seed_value")) != expected_seed:
 		_fail("%s/%s: seed mismatch" % [rec["mission"], rec["side"]])
-	# Trigger the real mission result path (suppressed mission result panel in flow mode).
-	runtime.call("_finish_mission", outcome, reason)
+	rec["not_finished_at_start"] = not bool(runtime.get("mission_finished"))
+	if outcome == "victory":
+		# Drive the real runtime sector state to the relief phase, prove the
+		# mission does NOT complete there, then reach the rear extraction point
+		# and let the real runtime result path hand off to Results.
+		_drive_state_to_relief(runtime)
+		rec["state_phase_before_extraction"] = str((runtime.get("state") as RefCounted).call("phase"))
+		rec["extraction_ready_before"] = bool((runtime.get("state") as RefCounted).call("extraction_ready"))
+		rec["not_finished_before_extraction"] = not bool(runtime.get("mission_finished"))
+		var ex_state: Dictionary = runtime.call("get_extraction_state") as Dictionary
+		rec["extraction_distance_before"] = snappedf(float(ex_state.get("distance", -1.0)), 0.1)
+		if str(rec["state_phase_before_extraction"]) != "relief" or not bool(rec["extraction_ready_before"]):
+			_fail("%s/%s: runtime did not reach relief before extraction" % [rec["mission"], rec["side"]])
+		if bool(runtime.get("mission_finished")):
+			_fail("%s/%s: mission finished before extraction" % [rec["mission"], rec["side"]])
+		var player: Node3D = runtime.get("player") as Node3D
+		player.call("teleport_to", ex_state["pos"] as Vector3, 0.0)
+		var steps: int = 0
+		while steps < 10 and not bool(runtime.get("mission_finished")):
+			runtime.call("advance", 1.0 / 60.0)
+			steps += 1
+		rec["extraction_advance_steps"] = steps
+		rec["finished_after_extraction"] = bool(runtime.get("mission_finished"))
+		if not bool(rec["finished_after_extraction"]):
+			_fail("%s/%s: mission did not finish at extraction" % [rec["mission"], rec["side"]])
+	else:
+		# Loss path result (suppressed mission result panel in flow mode).
+		runtime.call("_finish_mission", outcome, reason)
 	await process_frame
 	await process_frame
 	await process_frame
 	rec["mission_result"] = str(gs.get("last_result"))
 	rec["mission_cause"] = str(gs.get("last_result_cause"))
-	rec["roster_before"] = roster_before
-	rec["roster_after"] = (gs.get("roster") as Array).size()
-	rec["reward_status"] = str((gs.get("last_reward_summary") as Dictionary).get("status", ""))
+	rec["roster_size"] = (gs.call("roster_dicts") as Array).size()
+	var funds_after: int = int(gs.call("company_funds"))
+	rec["funds_before"] = funds_before
+	rec["funds_after"] = funds_after
 	rec["result_panel_suppressed"] = not bool(runtime.get("_result_panel_shown")) if is_instance_valid(runtime) else true
 	rec["current_scene"] = str(current_scene.name) if current_scene != null else ""
 	rec["ready"] = true
@@ -108,10 +144,14 @@ func _run_case(
 	if str(gs.get("last_result_cause")) != reason:
 		_fail("%s/%s: cause %s != %s" % [rec["mission"], rec["side"], str(gs.get("last_result_cause")), reason])
 	if outcome == "victory":
-		if str(rec["reward_status"]) != "extracted" or int(rec["roster_after"]) != roster_before:
-			_fail("%s/%s: victory settlement/roster wrong %s" % [rec["mission"], rec["side"], JSON.stringify(rec)])
+		if funds_after <= funds_before or int(rec["roster_size"]) < 1:
+			_fail("%s/%s: victory rewards missing" % [rec["mission"], rec["side"]])
+		if not bool(rec.get("not_finished_before_extraction", false)) or not bool(rec.get("finished_after_extraction", false)):
+			_fail("%s/%s: victory must require extraction" % [rec["mission"], rec["side"]])
+		if str(rec.get("state_phase_before_extraction", "")) != "relief":
+			_fail("%s/%s: victory flow did not pass through relief/extraction" % [rec["mission"], rec["side"]])
 	else:
-		if str(rec["reward_status"]) != "killed" or int(rec["roster_after"]) != roster_before - 1:
+		if int(rec["roster_size"]) != 0:
 			_fail("%s/%s: failure permadeath/roster wrong" % [rec["mission"], rec["side"]])
 	if str(rec["current_scene"]) != "Results":
 		_fail("%s/%s: results handoff failed (scene=%s)" % [rec["mission"], rec["side"], str(rec["current_scene"])])
@@ -119,6 +159,36 @@ func _run_case(
 	print("FLOW_PROBE_CASE %s/%s result=%s cause=%s scene=%s" % [
 		rec["mission"], rec["side"], rec["mission_result"], rec["mission_cause"], rec["current_scene"],
 	])
+
+
+func _drive_state_to_relief(runtime: Node) -> void:
+	var state: RefCounted = runtime.get("state") as RefCounted
+	var kind: String = str(runtime.get("mission_kind"))
+	if kind == "assault":
+		state.call("step", 50.0)
+		state.call("step", float(state.call("barrage_lift_time_seconds")) + 0.05)
+	else:
+		state.call("step", 60.0)
+		state.call("step", 180.0)
+		state.call("step", 90.0)
+	var objectives: Array = state.get("objectives") as Array
+	if kind == "assault":
+		for obj_v in objectives:
+			var obj: Dictionary = obj_v as Dictionary
+			if str(obj["kind"]) == "bomb_dugout":
+				state.call("begin_dugout_charge", str(obj["target_id"]))
+				state.call("step", 3.05)
+				state.call("step", 3.05)
+			else:
+				var res: Dictionary = state.call("begin_node_action", str(obj["target_id"]))
+				if bool(res.get("ok", false)):
+					state.call("step", float(res.get("duration", 0.0)) + 0.05)
+		state.call("step", 0.0)
+	# Advance through counterattack waves into relief.
+	var guard: int = 0
+	while str(state.call("phase")) != "relief" and guard < 40:
+		state.call("step", 20.0)
+		guard += 1
 
 
 func _run() -> void:

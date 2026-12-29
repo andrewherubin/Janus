@@ -419,6 +419,35 @@ func _run() -> void:
 	_teleport_look_guidance(m, strong_pos.x + 7.0, strong_pos.z, 1.8)
 	_step(m, 1.2)
 	await _capture("assault_counterattack_guidance", m)
+	# Relief extraction objective guidance (state advanced to relief; entering the
+	# extraction zone completes the mission, so capture outside then refresh HUD
+	# inside the zone without advancing another frame).
+	var state_m: RefCounted = m.get("state") as RefCounted
+	var relief_guard: int = 0
+	while str(state_m.call("phase")) != "relief" and relief_guard < 30 and not bool(state_m.call("is_finished")):
+		state_m.call("step", 10.0)
+		relief_guard += 1
+	var ex_state: Dictionary = m.call("get_extraction_state") as Dictionary
+	var ex_pos: Vector3 = ex_state["pos"] as Vector3
+	var ex_out_x: float = ex_pos.x + 13.0
+	var ex_out_z: float = ex_pos.z + 6.0
+	var ex_out_y: float = field.ground_height(ex_out_x, ex_out_z)
+	player.teleport_to(Vector3(ex_out_x, ex_out_y, ex_out_z), 0.0)
+	player.look_at_world_point(ex_pos + Vector3(0.0, 1.4, 0.0))
+	m.call("_refresh_hud")
+	m.call("_update_waypoints", 0.0)
+	await _capture("assault_extraction_outside", m)
+	player.teleport_to(ex_pos, 0.0)
+	player.look_at_world_point(ex_pos + Vector3(0.0, 1.4, 2.0))
+	m.call("_refresh_hud")
+	m.call("_update_waypoints", 0.0)
+	await _capture("assault_extraction_inside", m)
+	if not bool((m.get("_guidance") as Dictionary).get("zone_inside", false)) \
+			or str((m.get("_guidance") as Dictionary).get("zone_kind", "")) != "extraction" \
+			or str((m.get("_guidance") as Dictionary).get("zone_label", "")) != "IN EXTRACTION AREA":
+		_err("extraction guidance zone state wrong: %s" % str(m.get("_guidance")))
+	if bool(m.get("mission_finished")):
+		_err("extraction capture advanced mission to finished")
 	m.queue_free()
 	for i in range(4):
 		await process_frame
@@ -499,6 +528,8 @@ func _run() -> void:
 		"assault_dugout_plant": true,
 		"assault_strongpoint_outside": false,
 		"assault_strongpoint_guidance": true,
+		"assault_extraction_outside": false,
+		"assault_extraction_inside": true,
 		"defense_spawn_british": false,
 		"defense_threat_british": false,
 		"defense_inside_zone_british": true,
@@ -518,6 +549,9 @@ func _run() -> void:
 		if nm == "assault_nml_zone":
 			if str(gz.get("zone_kind", "")) != "nml" or not str(gz.get("zone_label", "")).begins_with("CROSSING NO MAN"):
 				_err("%s expected NML zone label, got %s/%s" % [nm, str(gz.get("zone_kind", "")), str(gz.get("zone_label", ""))])
+		elif nm == "assault_extraction_inside":
+			if str(gz.get("zone_kind", "")) != "extraction" or str(gz.get("zone_label", "")) != "IN EXTRACTION AREA":
+				_err("%s expected IN EXTRACTION AREA extraction zone, got %s/%s" % [nm, str(gz.get("zone_kind", "")), str(gz.get("zone_label", ""))])
 		elif want and not str(gz.get("zone_label", "")).begins_with("IN OBJECTIVE AREA"):
 			_err("%s missing IN OBJECTIVE AREA label" % nm)
 	_report["zone_checks"] = zone_checks
@@ -531,6 +565,7 @@ func _run() -> void:
 			"assault_spawn_british", "assault_barrage_nml", "assault_nml_zone", "assault_dugout_outside",
 			"assault_dugout_defenders", "assault_dugout_plant", "assault_strongpoint_outside",
 			"assault_strongpoint_guidance", "assault_counterattack_guidance",
+			"assault_extraction_outside", "assault_extraction_inside",
 			"defense_spawn_british", "defense_threat_british", "defense_inside_zone_british",
 			"defense_counterattack_british",
 		]:

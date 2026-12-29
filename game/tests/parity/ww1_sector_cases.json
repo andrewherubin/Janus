@@ -569,13 +569,29 @@
         },
         {
           "op": "step",
-          "dt": 900.0
+          "dt": 250.0
         },
         {
           "op": "query"
         },
         {
           "op": "snapshot_round_trip"
+        },
+        {
+          "op": "query"
+        },
+        {
+          "op": "complete_extraction"
+        },
+        {
+          "op": "step",
+          "dt": 0.0
+        },
+        {
+          "op": "query"
+        },
+        {
+          "op": "complete_extraction"
         },
         {
           "op": "step",
@@ -631,6 +647,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -773,6 +803,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -910,6 +954,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -1049,6 +1107,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -1180,6 +1252,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -1303,6 +1389,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -1442,6 +1542,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -1581,6 +1695,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -1729,6 +1857,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -1841,6 +1983,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -2022,6 +2178,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -2198,29 +2368,21 @@
                   -96.0
                 ]
               }
-            },
-            {
-              "time": 586.0,
-              "name": "mission_ended",
-              "data": {
-                "outcome": "victory",
-                "reason": "relief_handover"
-              }
             }
           ]
         },
         {
           "op": "query",
           "result": {
-            "time": 586.0,
+            "time": 582.0,
             "phase": "relief",
             "phase_index": 5,
             "phase_started_at": 566.0,
-            "phase_elapsed": 20.0,
-            "outcome": "victory",
-            "outcome_reason": "relief_handover",
-            "is_finished": true,
-            "is_victory": true,
+            "phase_elapsed": 16.0,
+            "outcome": "",
+            "outcome_reason": "",
+            "is_finished": false,
+            "is_victory": false,
             "is_loss": false,
             "barrage_active": false,
             "barrage_line_m": 167.1,
@@ -2250,8 +2412,8 @@
                 "german_comm_trench_west"
               ]
             ],
-            "relief_remaining": 0.0,
-            "time_limit_remaining": 314.0,
+            "relief_remaining": 4.0,
+            "time_limit_remaining": 318.0,
             "spawn_anchor": {
               "id": "british_rear_staging",
               "role": "rear_staging",
@@ -2274,6 +2436,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": true,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -2348,11 +2524,11 @@
               "player_side": "british_commonwealth",
               "rng_state": "a708a824f612d10e",
               "started_emitted": true,
-              "time": 586.0,
+              "time": 582.0,
               "phase_index": 5,
               "phase_started_at": 566.0,
-              "outcome": "victory",
-              "outcome_reason": "relief_handover",
+              "outcome": "",
+              "outcome_reason": "",
               "node_states": {
                 "german_front_bay_1": "captured",
                 "german_front_traverse": "captured",
@@ -2403,11 +2579,11 @@
               "player_side": "british_commonwealth",
               "rng_state": "a708a824f612d10e",
               "started_emitted": true,
-              "time": 586.0,
+              "time": 582.0,
               "phase_index": 5,
               "phase_started_at": 566.0,
-              "outcome": "victory",
-              "outcome_reason": "relief_handover",
+              "outcome": "",
+              "outcome_reason": "",
               "node_states": {
                 "german_front_bay_1": "captured",
                 "german_front_traverse": "captured",
@@ -2454,17 +2630,179 @@
           }
         },
         {
+          "op": "query",
+          "result": {
+            "time": 582.0,
+            "phase": "relief",
+            "phase_index": 5,
+            "phase_started_at": 566.0,
+            "phase_elapsed": 16.0,
+            "outcome": "",
+            "outcome_reason": "",
+            "is_finished": false,
+            "is_victory": false,
+            "is_loss": false,
+            "barrage_active": false,
+            "barrage_line_m": 167.1,
+            "barrage_lift_time_seconds": 135.333333,
+            "active_action_kind": "",
+            "waves_spawned": 3,
+            "waves_repelled": 3,
+            "wave_picks": [
+              [
+                "german_comm_trench_west",
+                "german_sap_head",
+                "german_comm_trench_east",
+                "german_comm_trench_west"
+              ],
+              [
+                "german_sap_head",
+                "german_comm_trench_west",
+                "german_sap_head",
+                "german_sap_head",
+                "german_comm_trench_west",
+                "german_comm_trench_west"
+              ],
+              [
+                "german_sap_head",
+                "german_sap_head",
+                "german_comm_trench_east",
+                "german_comm_trench_west"
+              ]
+            ],
+            "relief_remaining": 4.0,
+            "time_limit_remaining": 318.0,
+            "spawn_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0
+            },
+            "relief_anchor": {
+              "id": "german_front_strongpoint",
+              "role": "front_strongpoint",
+              "side": "german_empire",
+              "kind": "strongpoint",
+              "pos": [
+                -60.0,
+                -96.0
+              ],
+              "yaw": 0.0
+            },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": true,
+            "active_wire_ids": [
+              "german_wire_north",
+              "german_wire_south"
+            ],
+            "wire_states": {
+              "german_wire_north": "open",
+              "german_wire_south": "intact"
+            },
+            "node_states": {
+              "german_front_bay_1": "captured",
+              "german_front_traverse": "captured",
+              "german_front_bay_2": "captured",
+              "german_front_strongpoint": "captured"
+            },
+            "dugout_states": {
+              "german_front_dugout": "destroyed"
+            },
+            "dugout_fuses": {},
+            "objectives": [
+              {
+                "kind": "clear_node",
+                "role": "front_bay_1",
+                "side_selector": "enemy",
+                "side": "german_empire",
+                "target_id": "german_front_bay_1",
+                "done": true
+              },
+              {
+                "kind": "bomb_dugout",
+                "role": "front_dugout",
+                "side_selector": "enemy",
+                "side": "german_empire",
+                "target_id": "german_front_dugout",
+                "done": true
+              },
+              {
+                "kind": "clear_node",
+                "role": "front_traverse",
+                "side_selector": "enemy",
+                "side": "german_empire",
+                "target_id": "german_front_traverse",
+                "done": true
+              },
+              {
+                "kind": "clear_node",
+                "role": "front_bay_2",
+                "side_selector": "enemy",
+                "side": "german_empire",
+                "target_id": "german_front_bay_2",
+                "done": true
+              },
+              {
+                "kind": "capture_strongpoint",
+                "role": "front_strongpoint",
+                "side_selector": "enemy",
+                "side": "german_empire",
+                "target_id": "german_front_strongpoint",
+                "done": true
+              }
+            ],
+            "objectives_complete": true,
+            "snapshot_schema": "janus-ww1-sector-state-v1"
+          }
+        },
+        {
+          "op": "complete_extraction",
+          "result": {
+            "ok": true,
+            "reason": "",
+            "action": "extract",
+            "target": "relief_handover",
+            "duration": 0.0
+          }
+        },
+        {
           "op": "step",
-          "result": []
+          "result": [
+            {
+              "time": 582.0,
+              "name": "mission_ended",
+              "data": {
+                "outcome": "victory",
+                "reason": "relief_handover"
+              }
+            }
+          ]
         },
         {
           "op": "query",
           "result": {
-            "time": 586.0,
+            "time": 582.0,
             "phase": "relief",
             "phase_index": 5,
             "phase_started_at": 566.0,
-            "phase_elapsed": 20.0,
+            "phase_elapsed": 16.0,
             "outcome": "victory",
             "outcome_reason": "relief_handover",
             "is_finished": true,
@@ -2499,7 +2837,7 @@
               ]
             ],
             "relief_remaining": 0.0,
-            "time_limit_remaining": 314.0,
+            "time_limit_remaining": 318.0,
             "spawn_anchor": {
               "id": "british_rear_staging",
               "role": "rear_staging",
@@ -2522,6 +2860,177 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
+            "active_wire_ids": [
+              "german_wire_north",
+              "german_wire_south"
+            ],
+            "wire_states": {
+              "german_wire_north": "open",
+              "german_wire_south": "intact"
+            },
+            "node_states": {
+              "german_front_bay_1": "captured",
+              "german_front_traverse": "captured",
+              "german_front_bay_2": "captured",
+              "german_front_strongpoint": "captured"
+            },
+            "dugout_states": {
+              "german_front_dugout": "destroyed"
+            },
+            "dugout_fuses": {},
+            "objectives": [
+              {
+                "kind": "clear_node",
+                "role": "front_bay_1",
+                "side_selector": "enemy",
+                "side": "german_empire",
+                "target_id": "german_front_bay_1",
+                "done": true
+              },
+              {
+                "kind": "bomb_dugout",
+                "role": "front_dugout",
+                "side_selector": "enemy",
+                "side": "german_empire",
+                "target_id": "german_front_dugout",
+                "done": true
+              },
+              {
+                "kind": "clear_node",
+                "role": "front_traverse",
+                "side_selector": "enemy",
+                "side": "german_empire",
+                "target_id": "german_front_traverse",
+                "done": true
+              },
+              {
+                "kind": "clear_node",
+                "role": "front_bay_2",
+                "side_selector": "enemy",
+                "side": "german_empire",
+                "target_id": "german_front_bay_2",
+                "done": true
+              },
+              {
+                "kind": "capture_strongpoint",
+                "role": "front_strongpoint",
+                "side_selector": "enemy",
+                "side": "german_empire",
+                "target_id": "german_front_strongpoint",
+                "done": true
+              }
+            ],
+            "objectives_complete": true,
+            "snapshot_schema": "janus-ww1-sector-state-v1"
+          }
+        },
+        {
+          "op": "complete_extraction",
+          "result": {
+            "ok": false,
+            "reason": "already_finished",
+            "action": "",
+            "target": "",
+            "duration": 0.0
+          }
+        },
+        {
+          "op": "step",
+          "result": []
+        },
+        {
+          "op": "query",
+          "result": {
+            "time": 582.0,
+            "phase": "relief",
+            "phase_index": 5,
+            "phase_started_at": 566.0,
+            "phase_elapsed": 16.0,
+            "outcome": "victory",
+            "outcome_reason": "relief_handover",
+            "is_finished": true,
+            "is_victory": true,
+            "is_loss": false,
+            "barrage_active": false,
+            "barrage_line_m": 167.1,
+            "barrage_lift_time_seconds": 135.333333,
+            "active_action_kind": "",
+            "waves_spawned": 3,
+            "waves_repelled": 3,
+            "wave_picks": [
+              [
+                "german_comm_trench_west",
+                "german_sap_head",
+                "german_comm_trench_east",
+                "german_comm_trench_west"
+              ],
+              [
+                "german_sap_head",
+                "german_comm_trench_west",
+                "german_sap_head",
+                "german_sap_head",
+                "german_comm_trench_west",
+                "german_comm_trench_west"
+              ],
+              [
+                "german_sap_head",
+                "german_sap_head",
+                "german_comm_trench_east",
+                "german_comm_trench_west"
+              ]
+            ],
+            "relief_remaining": 0.0,
+            "time_limit_remaining": 318.0,
+            "spawn_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0
+            },
+            "relief_anchor": {
+              "id": "german_front_strongpoint",
+              "role": "front_strongpoint",
+              "side": "german_empire",
+              "kind": "strongpoint",
+              "pos": [
+                -60.0,
+                -96.0
+              ],
+              "yaw": 0.0
+            },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -2692,13 +3201,29 @@
         },
         {
           "op": "step",
-          "dt": 900.0
+          "dt": 250.0
         },
         {
           "op": "query"
         },
         {
           "op": "snapshot_round_trip"
+        },
+        {
+          "op": "query"
+        },
+        {
+          "op": "complete_extraction"
+        },
+        {
+          "op": "step",
+          "dt": 0.0
+        },
+        {
+          "op": "query"
+        },
+        {
+          "op": "complete_extraction"
         },
         {
           "op": "step",
@@ -2754,6 +3279,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "german_rear_staging",
+              "role": "rear_staging",
+              "side": "german_empire",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -2896,6 +3435,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "german_rear_staging",
+              "role": "rear_staging",
+              "side": "german_empire",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -3033,6 +3586,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "german_rear_staging",
+              "role": "rear_staging",
+              "side": "german_empire",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -3172,6 +3739,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "german_rear_staging",
+              "role": "rear_staging",
+              "side": "german_empire",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -3303,6 +3884,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "german_rear_staging",
+              "role": "rear_staging",
+              "side": "german_empire",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -3426,6 +4021,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "german_rear_staging",
+              "role": "rear_staging",
+              "side": "german_empire",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -3565,6 +4174,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "german_rear_staging",
+              "role": "rear_staging",
+              "side": "german_empire",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -3704,6 +4327,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "german_rear_staging",
+              "role": "rear_staging",
+              "side": "german_empire",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -3852,6 +4489,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "german_rear_staging",
+              "role": "rear_staging",
+              "side": "german_empire",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -3964,6 +4615,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "german_rear_staging",
+              "role": "rear_staging",
+              "side": "german_empire",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -4145,6 +4810,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "german_rear_staging",
+              "role": "rear_staging",
+              "side": "german_empire",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -4321,29 +5000,21 @@
                   -96.0
                 ]
               }
-            },
-            {
-              "time": 586.0,
-              "name": "mission_ended",
-              "data": {
-                "outcome": "victory",
-                "reason": "relief_handover"
-              }
             }
           ]
         },
         {
           "op": "query",
           "result": {
-            "time": 586.0,
+            "time": 582.0,
             "phase": "relief",
             "phase_index": 5,
             "phase_started_at": 566.0,
-            "phase_elapsed": 20.0,
-            "outcome": "victory",
-            "outcome_reason": "relief_handover",
-            "is_finished": true,
-            "is_victory": true,
+            "phase_elapsed": 16.0,
+            "outcome": "",
+            "outcome_reason": "",
+            "is_finished": false,
+            "is_victory": false,
             "is_loss": false,
             "barrage_active": false,
             "barrage_line_m": 167.1,
@@ -4373,8 +5044,8 @@
                 "british_comm_trench_west"
               ]
             ],
-            "relief_remaining": 0.0,
-            "time_limit_remaining": 314.0,
+            "relief_remaining": 4.0,
+            "time_limit_remaining": 318.0,
             "spawn_anchor": {
               "id": "german_rear_staging",
               "role": "rear_staging",
@@ -4397,6 +5068,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "german_rear_staging",
+              "role": "rear_staging",
+              "side": "german_empire",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": true,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -4471,11 +5156,11 @@
               "player_side": "german_empire",
               "rng_state": "a708a824f612d10e",
               "started_emitted": true,
-              "time": 586.0,
+              "time": 582.0,
               "phase_index": 5,
               "phase_started_at": 566.0,
-              "outcome": "victory",
-              "outcome_reason": "relief_handover",
+              "outcome": "",
+              "outcome_reason": "",
               "node_states": {
                 "british_front_bay_1": "captured",
                 "british_front_traverse": "captured",
@@ -4526,11 +5211,11 @@
               "player_side": "german_empire",
               "rng_state": "a708a824f612d10e",
               "started_emitted": true,
-              "time": 586.0,
+              "time": 582.0,
               "phase_index": 5,
               "phase_started_at": 566.0,
-              "outcome": "victory",
-              "outcome_reason": "relief_handover",
+              "outcome": "",
+              "outcome_reason": "",
               "node_states": {
                 "british_front_bay_1": "captured",
                 "british_front_traverse": "captured",
@@ -4577,17 +5262,179 @@
           }
         },
         {
+          "op": "query",
+          "result": {
+            "time": 582.0,
+            "phase": "relief",
+            "phase_index": 5,
+            "phase_started_at": 566.0,
+            "phase_elapsed": 16.0,
+            "outcome": "",
+            "outcome_reason": "",
+            "is_finished": false,
+            "is_victory": false,
+            "is_loss": false,
+            "barrage_active": false,
+            "barrage_line_m": 167.1,
+            "barrage_lift_time_seconds": 135.333333,
+            "active_action_kind": "",
+            "waves_spawned": 3,
+            "waves_repelled": 3,
+            "wave_picks": [
+              [
+                "british_comm_trench_west",
+                "british_sap_head",
+                "british_comm_trench_east",
+                "british_comm_trench_west"
+              ],
+              [
+                "british_sap_head",
+                "british_comm_trench_west",
+                "british_sap_head",
+                "british_sap_head",
+                "british_comm_trench_west",
+                "british_comm_trench_west"
+              ],
+              [
+                "british_sap_head",
+                "british_sap_head",
+                "british_comm_trench_east",
+                "british_comm_trench_west"
+              ]
+            ],
+            "relief_remaining": 4.0,
+            "time_limit_remaining": 318.0,
+            "spawn_anchor": {
+              "id": "german_rear_staging",
+              "role": "rear_staging",
+              "side": "german_empire",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0
+            },
+            "relief_anchor": {
+              "id": "british_front_strongpoint",
+              "role": "front_strongpoint",
+              "side": "british_commonwealth",
+              "kind": "strongpoint",
+              "pos": [
+                -60.0,
+                -96.0
+              ],
+              "yaw": 0.0
+            },
+            "extraction_anchor": {
+              "id": "german_rear_staging",
+              "role": "rear_staging",
+              "side": "german_empire",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": true,
+            "active_wire_ids": [
+              "british_wire_north",
+              "british_wire_south"
+            ],
+            "wire_states": {
+              "british_wire_north": "open",
+              "british_wire_south": "intact"
+            },
+            "node_states": {
+              "british_front_bay_1": "captured",
+              "british_front_traverse": "captured",
+              "british_front_bay_2": "captured",
+              "british_front_strongpoint": "captured"
+            },
+            "dugout_states": {
+              "british_front_dugout": "destroyed"
+            },
+            "dugout_fuses": {},
+            "objectives": [
+              {
+                "kind": "clear_node",
+                "role": "front_bay_1",
+                "side_selector": "enemy",
+                "side": "british_commonwealth",
+                "target_id": "british_front_bay_1",
+                "done": true
+              },
+              {
+                "kind": "bomb_dugout",
+                "role": "front_dugout",
+                "side_selector": "enemy",
+                "side": "british_commonwealth",
+                "target_id": "british_front_dugout",
+                "done": true
+              },
+              {
+                "kind": "clear_node",
+                "role": "front_traverse",
+                "side_selector": "enemy",
+                "side": "british_commonwealth",
+                "target_id": "british_front_traverse",
+                "done": true
+              },
+              {
+                "kind": "clear_node",
+                "role": "front_bay_2",
+                "side_selector": "enemy",
+                "side": "british_commonwealth",
+                "target_id": "british_front_bay_2",
+                "done": true
+              },
+              {
+                "kind": "capture_strongpoint",
+                "role": "front_strongpoint",
+                "side_selector": "enemy",
+                "side": "british_commonwealth",
+                "target_id": "british_front_strongpoint",
+                "done": true
+              }
+            ],
+            "objectives_complete": true,
+            "snapshot_schema": "janus-ww1-sector-state-v1"
+          }
+        },
+        {
+          "op": "complete_extraction",
+          "result": {
+            "ok": true,
+            "reason": "",
+            "action": "extract",
+            "target": "relief_handover",
+            "duration": 0.0
+          }
+        },
+        {
           "op": "step",
-          "result": []
+          "result": [
+            {
+              "time": 582.0,
+              "name": "mission_ended",
+              "data": {
+                "outcome": "victory",
+                "reason": "relief_handover"
+              }
+            }
+          ]
         },
         {
           "op": "query",
           "result": {
-            "time": 586.0,
+            "time": 582.0,
             "phase": "relief",
             "phase_index": 5,
             "phase_started_at": 566.0,
-            "phase_elapsed": 20.0,
+            "phase_elapsed": 16.0,
             "outcome": "victory",
             "outcome_reason": "relief_handover",
             "is_finished": true,
@@ -4622,7 +5469,7 @@
               ]
             ],
             "relief_remaining": 0.0,
-            "time_limit_remaining": 314.0,
+            "time_limit_remaining": 318.0,
             "spawn_anchor": {
               "id": "german_rear_staging",
               "role": "rear_staging",
@@ -4645,6 +5492,177 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "german_rear_staging",
+              "role": "rear_staging",
+              "side": "german_empire",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
+            "active_wire_ids": [
+              "british_wire_north",
+              "british_wire_south"
+            ],
+            "wire_states": {
+              "british_wire_north": "open",
+              "british_wire_south": "intact"
+            },
+            "node_states": {
+              "british_front_bay_1": "captured",
+              "british_front_traverse": "captured",
+              "british_front_bay_2": "captured",
+              "british_front_strongpoint": "captured"
+            },
+            "dugout_states": {
+              "british_front_dugout": "destroyed"
+            },
+            "dugout_fuses": {},
+            "objectives": [
+              {
+                "kind": "clear_node",
+                "role": "front_bay_1",
+                "side_selector": "enemy",
+                "side": "british_commonwealth",
+                "target_id": "british_front_bay_1",
+                "done": true
+              },
+              {
+                "kind": "bomb_dugout",
+                "role": "front_dugout",
+                "side_selector": "enemy",
+                "side": "british_commonwealth",
+                "target_id": "british_front_dugout",
+                "done": true
+              },
+              {
+                "kind": "clear_node",
+                "role": "front_traverse",
+                "side_selector": "enemy",
+                "side": "british_commonwealth",
+                "target_id": "british_front_traverse",
+                "done": true
+              },
+              {
+                "kind": "clear_node",
+                "role": "front_bay_2",
+                "side_selector": "enemy",
+                "side": "british_commonwealth",
+                "target_id": "british_front_bay_2",
+                "done": true
+              },
+              {
+                "kind": "capture_strongpoint",
+                "role": "front_strongpoint",
+                "side_selector": "enemy",
+                "side": "british_commonwealth",
+                "target_id": "british_front_strongpoint",
+                "done": true
+              }
+            ],
+            "objectives_complete": true,
+            "snapshot_schema": "janus-ww1-sector-state-v1"
+          }
+        },
+        {
+          "op": "complete_extraction",
+          "result": {
+            "ok": false,
+            "reason": "already_finished",
+            "action": "",
+            "target": "",
+            "duration": 0.0
+          }
+        },
+        {
+          "op": "step",
+          "result": []
+        },
+        {
+          "op": "query",
+          "result": {
+            "time": 582.0,
+            "phase": "relief",
+            "phase_index": 5,
+            "phase_started_at": 566.0,
+            "phase_elapsed": 16.0,
+            "outcome": "victory",
+            "outcome_reason": "relief_handover",
+            "is_finished": true,
+            "is_victory": true,
+            "is_loss": false,
+            "barrage_active": false,
+            "barrage_line_m": 167.1,
+            "barrage_lift_time_seconds": 135.333333,
+            "active_action_kind": "",
+            "waves_spawned": 3,
+            "waves_repelled": 3,
+            "wave_picks": [
+              [
+                "british_comm_trench_west",
+                "british_sap_head",
+                "british_comm_trench_east",
+                "british_comm_trench_west"
+              ],
+              [
+                "british_sap_head",
+                "british_comm_trench_west",
+                "british_sap_head",
+                "british_sap_head",
+                "british_comm_trench_west",
+                "british_comm_trench_west"
+              ],
+              [
+                "british_sap_head",
+                "british_sap_head",
+                "british_comm_trench_east",
+                "british_comm_trench_west"
+              ]
+            ],
+            "relief_remaining": 0.0,
+            "time_limit_remaining": 318.0,
+            "spawn_anchor": {
+              "id": "german_rear_staging",
+              "role": "rear_staging",
+              "side": "german_empire",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0
+            },
+            "relief_anchor": {
+              "id": "british_front_strongpoint",
+              "role": "front_strongpoint",
+              "side": "british_commonwealth",
+              "kind": "strongpoint",
+              "pos": [
+                -60.0,
+                -96.0
+              ],
+              "yaw": 0.0
+            },
+            "extraction_anchor": {
+              "id": "german_rear_staging",
+              "role": "rear_staging",
+              "side": "german_empire",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -4733,13 +5751,26 @@
         },
         {
           "op": "step",
-          "dt": 900.0
+          "dt": 600.0
         },
         {
           "op": "query"
         },
         {
           "op": "snapshot_round_trip"
+        },
+        {
+          "op": "query"
+        },
+        {
+          "op": "complete_extraction"
+        },
+        {
+          "op": "step",
+          "dt": 0.0
+        },
+        {
+          "op": "query"
         },
         {
           "op": "step",
@@ -4795,6 +5826,20 @@
               ],
               "yaw": 180.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -4911,6 +5956,20 @@
               ],
               "yaw": 180.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -5089,29 +6148,21 @@
                   96.0
                 ]
               }
-            },
-            {
-              "time": 695.0,
-              "name": "mission_ended",
-              "data": {
-                "outcome": "victory",
-                "reason": "relief_handover"
-              }
             }
           ]
         },
         {
           "op": "query",
           "result": {
-            "time": 695.0,
+            "time": 660.0,
             "phase": "relief",
             "phase_index": 4,
             "phase_started_at": 635.0,
-            "phase_elapsed": 60.0,
-            "outcome": "victory",
-            "outcome_reason": "relief_handover",
-            "is_finished": true,
-            "is_victory": true,
+            "phase_elapsed": 25.0,
+            "outcome": "",
+            "outcome_reason": "",
+            "is_finished": false,
+            "is_victory": false,
             "is_loss": false,
             "barrage_active": false,
             "barrage_line_m": 0.0,
@@ -5153,8 +6204,8 @@
                 "german_sap_head"
               ]
             ],
-            "relief_remaining": 0.0,
-            "time_limit_remaining": 145.0,
+            "relief_remaining": 35.0,
+            "time_limit_remaining": 180.0,
             "spawn_anchor": {
               "id": "british_rear_staging",
               "role": "rear_staging",
@@ -5177,6 +6228,20 @@
               ],
               "yaw": 180.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": true,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -5232,11 +6297,11 @@
               "player_side": "british_commonwealth",
               "rng_state": "11a25cd6ed909c4d",
               "started_emitted": true,
-              "time": 695.0,
+              "time": 660.0,
               "phase_index": 4,
               "phase_started_at": 635.0,
-              "outcome": "victory",
-              "outcome_reason": "relief_handover",
+              "outcome": "",
+              "outcome_reason": "",
               "node_states": {
                 "british_front_bay_1": "held",
                 "british_front_traverse": "held",
@@ -5296,11 +6361,11 @@
               "player_side": "british_commonwealth",
               "rng_state": "11a25cd6ed909c4d",
               "started_emitted": true,
-              "time": 695.0,
+              "time": 660.0,
               "phase_index": 4,
               "phase_started_at": 635.0,
-              "outcome": "victory",
-              "outcome_reason": "relief_handover",
+              "outcome": "",
+              "outcome_reason": "",
               "node_states": {
                 "british_front_bay_1": "held",
                 "british_front_traverse": "held",
@@ -5356,17 +6421,172 @@
           }
         },
         {
+          "op": "query",
+          "result": {
+            "time": 660.0,
+            "phase": "relief",
+            "phase_index": 4,
+            "phase_started_at": 635.0,
+            "phase_elapsed": 25.0,
+            "outcome": "",
+            "outcome_reason": "",
+            "is_finished": false,
+            "is_victory": false,
+            "is_loss": false,
+            "barrage_active": false,
+            "barrage_line_m": 0.0,
+            "barrage_lift_time_seconds": 0.0,
+            "active_action_kind": "",
+            "waves_spawned": 3,
+            "waves_repelled": 3,
+            "wave_picks": [
+              [
+                "german_comm_trench_west",
+                "german_comm_trench_east",
+                "german_comm_trench_east",
+                "german_comm_trench_west",
+                "german_comm_trench_east",
+                "german_sap_head"
+              ],
+              [
+                "german_comm_trench_east",
+                "german_sap_head",
+                "german_comm_trench_east",
+                "german_comm_trench_west",
+                "german_comm_trench_west",
+                "german_sap_head",
+                "german_comm_trench_west",
+                "german_sap_head"
+              ],
+              [
+                "german_comm_trench_east",
+                "german_sap_head",
+                "german_sap_head",
+                "german_comm_trench_west",
+                "german_comm_trench_west",
+                "german_comm_trench_east",
+                "german_sap_head",
+                "german_sap_head",
+                "german_comm_trench_west",
+                "german_comm_trench_west",
+                "german_comm_trench_west",
+                "german_sap_head"
+              ]
+            ],
+            "relief_remaining": 35.0,
+            "time_limit_remaining": 180.0,
+            "spawn_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0
+            },
+            "relief_anchor": {
+              "id": "british_front_strongpoint",
+              "role": "front_strongpoint",
+              "side": "british_commonwealth",
+              "kind": "strongpoint",
+              "pos": [
+                60.0,
+                96.0
+              ],
+              "yaw": 180.0
+            },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": true,
+            "active_wire_ids": [
+              "british_wire_north",
+              "british_wire_south"
+            ],
+            "wire_states": {
+              "british_wire_north": "open",
+              "british_wire_south": "intact"
+            },
+            "node_states": {
+              "british_front_bay_1": "held",
+              "british_front_traverse": "held",
+              "british_front_strongpoint": "held"
+            },
+            "dugout_states": {},
+            "dugout_fuses": {},
+            "objectives": [
+              {
+                "kind": "hold_node",
+                "role": "front_bay_1",
+                "side_selector": "own",
+                "side": "british_commonwealth",
+                "target_id": "british_front_bay_1",
+                "done": true
+              },
+              {
+                "kind": "hold_node",
+                "role": "front_traverse",
+                "side_selector": "own",
+                "side": "british_commonwealth",
+                "target_id": "british_front_traverse",
+                "done": true
+              },
+              {
+                "kind": "hold_node",
+                "role": "front_strongpoint",
+                "side_selector": "own",
+                "side": "british_commonwealth",
+                "target_id": "british_front_strongpoint",
+                "done": true
+              }
+            ],
+            "objectives_complete": true,
+            "snapshot_schema": "janus-ww1-sector-state-v1"
+          }
+        },
+        {
+          "op": "complete_extraction",
+          "result": {
+            "ok": true,
+            "reason": "",
+            "action": "extract",
+            "target": "relief_handover",
+            "duration": 0.0
+          }
+        },
+        {
           "op": "step",
-          "result": []
+          "result": [
+            {
+              "time": 660.0,
+              "name": "mission_ended",
+              "data": {
+                "outcome": "victory",
+                "reason": "relief_handover"
+              }
+            }
+          ]
         },
         {
           "op": "query",
           "result": {
-            "time": 695.0,
+            "time": 660.0,
             "phase": "relief",
             "phase_index": 4,
             "phase_started_at": 635.0,
-            "phase_elapsed": 60.0,
+            "phase_elapsed": 25.0,
             "outcome": "victory",
             "outcome_reason": "relief_handover",
             "is_finished": true,
@@ -5413,7 +6633,7 @@
               ]
             ],
             "relief_remaining": 0.0,
-            "time_limit_remaining": 145.0,
+            "time_limit_remaining": 180.0,
             "spawn_anchor": {
               "id": "british_rear_staging",
               "role": "rear_staging",
@@ -5436,6 +6656,160 @@
               ],
               "yaw": 180.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
+            "active_wire_ids": [
+              "british_wire_north",
+              "british_wire_south"
+            ],
+            "wire_states": {
+              "british_wire_north": "open",
+              "british_wire_south": "intact"
+            },
+            "node_states": {
+              "british_front_bay_1": "held",
+              "british_front_traverse": "held",
+              "british_front_strongpoint": "held"
+            },
+            "dugout_states": {},
+            "dugout_fuses": {},
+            "objectives": [
+              {
+                "kind": "hold_node",
+                "role": "front_bay_1",
+                "side_selector": "own",
+                "side": "british_commonwealth",
+                "target_id": "british_front_bay_1",
+                "done": true
+              },
+              {
+                "kind": "hold_node",
+                "role": "front_traverse",
+                "side_selector": "own",
+                "side": "british_commonwealth",
+                "target_id": "british_front_traverse",
+                "done": true
+              },
+              {
+                "kind": "hold_node",
+                "role": "front_strongpoint",
+                "side_selector": "own",
+                "side": "british_commonwealth",
+                "target_id": "british_front_strongpoint",
+                "done": true
+              }
+            ],
+            "objectives_complete": true,
+            "snapshot_schema": "janus-ww1-sector-state-v1"
+          }
+        },
+        {
+          "op": "step",
+          "result": []
+        },
+        {
+          "op": "query",
+          "result": {
+            "time": 660.0,
+            "phase": "relief",
+            "phase_index": 4,
+            "phase_started_at": 635.0,
+            "phase_elapsed": 25.0,
+            "outcome": "victory",
+            "outcome_reason": "relief_handover",
+            "is_finished": true,
+            "is_victory": true,
+            "is_loss": false,
+            "barrage_active": false,
+            "barrage_line_m": 0.0,
+            "barrage_lift_time_seconds": 0.0,
+            "active_action_kind": "",
+            "waves_spawned": 3,
+            "waves_repelled": 3,
+            "wave_picks": [
+              [
+                "german_comm_trench_west",
+                "german_comm_trench_east",
+                "german_comm_trench_east",
+                "german_comm_trench_west",
+                "german_comm_trench_east",
+                "german_sap_head"
+              ],
+              [
+                "german_comm_trench_east",
+                "german_sap_head",
+                "german_comm_trench_east",
+                "german_comm_trench_west",
+                "german_comm_trench_west",
+                "german_sap_head",
+                "german_comm_trench_west",
+                "german_sap_head"
+              ],
+              [
+                "german_comm_trench_east",
+                "german_sap_head",
+                "german_sap_head",
+                "german_comm_trench_west",
+                "german_comm_trench_west",
+                "german_comm_trench_east",
+                "german_sap_head",
+                "german_sap_head",
+                "german_comm_trench_west",
+                "german_comm_trench_west",
+                "german_comm_trench_west",
+                "german_sap_head"
+              ]
+            ],
+            "relief_remaining": 0.0,
+            "time_limit_remaining": 180.0,
+            "spawn_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0
+            },
+            "relief_anchor": {
+              "id": "british_front_strongpoint",
+              "role": "front_strongpoint",
+              "side": "british_commonwealth",
+              "kind": "strongpoint",
+              "pos": [
+                60.0,
+                96.0
+              ],
+              "yaw": 180.0
+            },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -5505,13 +6879,26 @@
         },
         {
           "op": "step",
-          "dt": 900.0
+          "dt": 600.0
         },
         {
           "op": "query"
         },
         {
           "op": "snapshot_round_trip"
+        },
+        {
+          "op": "query"
+        },
+        {
+          "op": "complete_extraction"
+        },
+        {
+          "op": "step",
+          "dt": 0.0
+        },
+        {
+          "op": "query"
         },
         {
           "op": "step",
@@ -5567,6 +6954,20 @@
               ],
               "yaw": 180.0
             },
+            "extraction_anchor": {
+              "id": "german_rear_staging",
+              "role": "rear_staging",
+              "side": "german_empire",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -5683,6 +7084,20 @@
               ],
               "yaw": 180.0
             },
+            "extraction_anchor": {
+              "id": "german_rear_staging",
+              "role": "rear_staging",
+              "side": "german_empire",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -5861,29 +7276,21 @@
                   96.0
                 ]
               }
-            },
-            {
-              "time": 695.0,
-              "name": "mission_ended",
-              "data": {
-                "outcome": "victory",
-                "reason": "relief_handover"
-              }
             }
           ]
         },
         {
           "op": "query",
           "result": {
-            "time": 695.0,
+            "time": 660.0,
             "phase": "relief",
             "phase_index": 4,
             "phase_started_at": 635.0,
-            "phase_elapsed": 60.0,
-            "outcome": "victory",
-            "outcome_reason": "relief_handover",
-            "is_finished": true,
-            "is_victory": true,
+            "phase_elapsed": 25.0,
+            "outcome": "",
+            "outcome_reason": "",
+            "is_finished": false,
+            "is_victory": false,
             "is_loss": false,
             "barrage_active": false,
             "barrage_line_m": 0.0,
@@ -5925,8 +7332,8 @@
                 "british_sap_head"
               ]
             ],
-            "relief_remaining": 0.0,
-            "time_limit_remaining": 145.0,
+            "relief_remaining": 35.0,
+            "time_limit_remaining": 180.0,
             "spawn_anchor": {
               "id": "german_rear_staging",
               "role": "rear_staging",
@@ -5949,6 +7356,20 @@
               ],
               "yaw": 180.0
             },
+            "extraction_anchor": {
+              "id": "german_rear_staging",
+              "role": "rear_staging",
+              "side": "german_empire",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": true,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -6004,11 +7425,11 @@
               "player_side": "german_empire",
               "rng_state": "11a25cd6ed909c4d",
               "started_emitted": true,
-              "time": 695.0,
+              "time": 660.0,
               "phase_index": 4,
               "phase_started_at": 635.0,
-              "outcome": "victory",
-              "outcome_reason": "relief_handover",
+              "outcome": "",
+              "outcome_reason": "",
               "node_states": {
                 "german_front_bay_1": "held",
                 "german_front_traverse": "held",
@@ -6068,11 +7489,11 @@
               "player_side": "german_empire",
               "rng_state": "11a25cd6ed909c4d",
               "started_emitted": true,
-              "time": 695.0,
+              "time": 660.0,
               "phase_index": 4,
               "phase_started_at": 635.0,
-              "outcome": "victory",
-              "outcome_reason": "relief_handover",
+              "outcome": "",
+              "outcome_reason": "",
               "node_states": {
                 "german_front_bay_1": "held",
                 "german_front_traverse": "held",
@@ -6128,17 +7549,172 @@
           }
         },
         {
+          "op": "query",
+          "result": {
+            "time": 660.0,
+            "phase": "relief",
+            "phase_index": 4,
+            "phase_started_at": 635.0,
+            "phase_elapsed": 25.0,
+            "outcome": "",
+            "outcome_reason": "",
+            "is_finished": false,
+            "is_victory": false,
+            "is_loss": false,
+            "barrage_active": false,
+            "barrage_line_m": 0.0,
+            "barrage_lift_time_seconds": 0.0,
+            "active_action_kind": "",
+            "waves_spawned": 3,
+            "waves_repelled": 3,
+            "wave_picks": [
+              [
+                "british_comm_trench_west",
+                "british_comm_trench_east",
+                "british_comm_trench_east",
+                "british_comm_trench_west",
+                "british_comm_trench_east",
+                "british_sap_head"
+              ],
+              [
+                "british_comm_trench_east",
+                "british_sap_head",
+                "british_comm_trench_east",
+                "british_comm_trench_west",
+                "british_comm_trench_west",
+                "british_sap_head",
+                "british_comm_trench_west",
+                "british_sap_head"
+              ],
+              [
+                "british_comm_trench_east",
+                "british_sap_head",
+                "british_sap_head",
+                "british_comm_trench_west",
+                "british_comm_trench_west",
+                "british_comm_trench_east",
+                "british_sap_head",
+                "british_sap_head",
+                "british_comm_trench_west",
+                "british_comm_trench_west",
+                "british_comm_trench_west",
+                "british_sap_head"
+              ]
+            ],
+            "relief_remaining": 35.0,
+            "time_limit_remaining": 180.0,
+            "spawn_anchor": {
+              "id": "german_rear_staging",
+              "role": "rear_staging",
+              "side": "german_empire",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0
+            },
+            "relief_anchor": {
+              "id": "german_front_strongpoint",
+              "role": "front_strongpoint",
+              "side": "german_empire",
+              "kind": "strongpoint",
+              "pos": [
+                60.0,
+                96.0
+              ],
+              "yaw": 180.0
+            },
+            "extraction_anchor": {
+              "id": "german_rear_staging",
+              "role": "rear_staging",
+              "side": "german_empire",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": true,
+            "active_wire_ids": [
+              "german_wire_north",
+              "german_wire_south"
+            ],
+            "wire_states": {
+              "german_wire_north": "open",
+              "german_wire_south": "intact"
+            },
+            "node_states": {
+              "german_front_bay_1": "held",
+              "german_front_traverse": "held",
+              "german_front_strongpoint": "held"
+            },
+            "dugout_states": {},
+            "dugout_fuses": {},
+            "objectives": [
+              {
+                "kind": "hold_node",
+                "role": "front_bay_1",
+                "side_selector": "own",
+                "side": "german_empire",
+                "target_id": "german_front_bay_1",
+                "done": true
+              },
+              {
+                "kind": "hold_node",
+                "role": "front_traverse",
+                "side_selector": "own",
+                "side": "german_empire",
+                "target_id": "german_front_traverse",
+                "done": true
+              },
+              {
+                "kind": "hold_node",
+                "role": "front_strongpoint",
+                "side_selector": "own",
+                "side": "german_empire",
+                "target_id": "german_front_strongpoint",
+                "done": true
+              }
+            ],
+            "objectives_complete": true,
+            "snapshot_schema": "janus-ww1-sector-state-v1"
+          }
+        },
+        {
+          "op": "complete_extraction",
+          "result": {
+            "ok": true,
+            "reason": "",
+            "action": "extract",
+            "target": "relief_handover",
+            "duration": 0.0
+          }
+        },
+        {
           "op": "step",
-          "result": []
+          "result": [
+            {
+              "time": 660.0,
+              "name": "mission_ended",
+              "data": {
+                "outcome": "victory",
+                "reason": "relief_handover"
+              }
+            }
+          ]
         },
         {
           "op": "query",
           "result": {
-            "time": 695.0,
+            "time": 660.0,
             "phase": "relief",
             "phase_index": 4,
             "phase_started_at": 635.0,
-            "phase_elapsed": 60.0,
+            "phase_elapsed": 25.0,
             "outcome": "victory",
             "outcome_reason": "relief_handover",
             "is_finished": true,
@@ -6185,7 +7761,7 @@
               ]
             ],
             "relief_remaining": 0.0,
-            "time_limit_remaining": 145.0,
+            "time_limit_remaining": 180.0,
             "spawn_anchor": {
               "id": "german_rear_staging",
               "role": "rear_staging",
@@ -6208,6 +7784,160 @@
               ],
               "yaw": 180.0
             },
+            "extraction_anchor": {
+              "id": "german_rear_staging",
+              "role": "rear_staging",
+              "side": "german_empire",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
+            "active_wire_ids": [
+              "german_wire_north",
+              "german_wire_south"
+            ],
+            "wire_states": {
+              "german_wire_north": "open",
+              "german_wire_south": "intact"
+            },
+            "node_states": {
+              "german_front_bay_1": "held",
+              "german_front_traverse": "held",
+              "german_front_strongpoint": "held"
+            },
+            "dugout_states": {},
+            "dugout_fuses": {},
+            "objectives": [
+              {
+                "kind": "hold_node",
+                "role": "front_bay_1",
+                "side_selector": "own",
+                "side": "german_empire",
+                "target_id": "german_front_bay_1",
+                "done": true
+              },
+              {
+                "kind": "hold_node",
+                "role": "front_traverse",
+                "side_selector": "own",
+                "side": "german_empire",
+                "target_id": "german_front_traverse",
+                "done": true
+              },
+              {
+                "kind": "hold_node",
+                "role": "front_strongpoint",
+                "side_selector": "own",
+                "side": "german_empire",
+                "target_id": "german_front_strongpoint",
+                "done": true
+              }
+            ],
+            "objectives_complete": true,
+            "snapshot_schema": "janus-ww1-sector-state-v1"
+          }
+        },
+        {
+          "op": "step",
+          "result": []
+        },
+        {
+          "op": "query",
+          "result": {
+            "time": 660.0,
+            "phase": "relief",
+            "phase_index": 4,
+            "phase_started_at": 635.0,
+            "phase_elapsed": 25.0,
+            "outcome": "victory",
+            "outcome_reason": "relief_handover",
+            "is_finished": true,
+            "is_victory": true,
+            "is_loss": false,
+            "barrage_active": false,
+            "barrage_line_m": 0.0,
+            "barrage_lift_time_seconds": 0.0,
+            "active_action_kind": "",
+            "waves_spawned": 3,
+            "waves_repelled": 3,
+            "wave_picks": [
+              [
+                "british_comm_trench_west",
+                "british_comm_trench_east",
+                "british_comm_trench_east",
+                "british_comm_trench_west",
+                "british_comm_trench_east",
+                "british_sap_head"
+              ],
+              [
+                "british_comm_trench_east",
+                "british_sap_head",
+                "british_comm_trench_east",
+                "british_comm_trench_west",
+                "british_comm_trench_west",
+                "british_sap_head",
+                "british_comm_trench_west",
+                "british_sap_head"
+              ],
+              [
+                "british_comm_trench_east",
+                "british_sap_head",
+                "british_sap_head",
+                "british_comm_trench_west",
+                "british_comm_trench_west",
+                "british_comm_trench_east",
+                "british_sap_head",
+                "british_sap_head",
+                "british_comm_trench_west",
+                "british_comm_trench_west",
+                "british_comm_trench_west",
+                "british_sap_head"
+              ]
+            ],
+            "relief_remaining": 0.0,
+            "time_limit_remaining": 180.0,
+            "spawn_anchor": {
+              "id": "german_rear_staging",
+              "role": "rear_staging",
+              "side": "german_empire",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0
+            },
+            "relief_anchor": {
+              "id": "german_front_strongpoint",
+              "role": "front_strongpoint",
+              "side": "german_empire",
+              "kind": "strongpoint",
+              "pos": [
+                60.0,
+                96.0
+              ],
+              "yaw": 180.0
+            },
+            "extraction_anchor": {
+              "id": "german_rear_staging",
+              "role": "rear_staging",
+              "side": "german_empire",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -6554,7 +8284,7 @@
         "optional_bonus": 30,
         "optional_label": "Recover the Orders",
         "risk": "standard",
-        "intel": "Preliminary barrage has cut the north wire; the machine-gun post overwatches the sap.",
+        "intel": "Preliminary barrage has cut the north wire; the machine-gun post overwatches the sap. March up from rear staging, cross No Man's Land, clear the trench, then withdraw to the extraction point.",
         "hard_intel": "No preliminary barrage, stronger garrison and tighter relief.",
         "hard_modifiers": [
           {
@@ -6865,6 +8595,12 @@
           "all_extracted": [
             "no_one_left_behind"
           ]
+        },
+        "extraction_anchor": {
+          "role": "rear_staging",
+          "side_selector": "own",
+          "radius_m": 9.0,
+          "label": "Rear Staging Aid Post"
         }
       },
       "expected_trace": [
@@ -6912,6 +8648,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -7043,6 +8793,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -7172,6 +8936,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -7310,6 +9088,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -7422,6 +9214,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -7634,6 +9440,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -7756,6 +9576,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -7878,6 +9712,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -8015,6 +9863,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -8137,6 +9999,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -8255,6 +10131,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -8377,6 +10267,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -8495,6 +10399,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -8626,6 +10544,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -8817,6 +10749,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -8940,6 +10886,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -9071,6 +11031,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -9183,6 +11157,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -9301,6 +11289,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -9483,6 +11485,20 @@
               ],
               "yaw": 180.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -9641,6 +11657,20 @@
               ],
               "yaw": 180.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -9777,6 +11807,20 @@
               ],
               "yaw": 180.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -9890,6 +11934,20 @@
               ],
               "yaw": 180.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -10088,6 +12146,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -10254,6 +12326,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -10375,6 +12461,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -10560,6 +12660,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -10752,7 +12866,7 @@
         "optional_bonus": 30,
         "optional_label": "Report the Lanes",
         "risk": "standard",
-        "intel": "Open ground and intact wire; a counterattack is expected after consolidation.",
+        "intel": "Open ground and intact wire; hold the line through the probes and counterattack, then hand over at the rear staging extraction point.",
         "hard_intel": "Extra patrol, stronger garrison and tighter relief.",
         "hard_modifiers": [
           {
@@ -11068,6 +13182,12 @@
           "all_extracted": [
             "no_one_left_behind"
           ]
+        },
+        "extraction_anchor": {
+          "role": "rear_staging",
+          "side_selector": "own",
+          "radius_m": 9.0,
+          "label": "Rear Staging Aid Post"
         }
       },
       "expected_trace": [
@@ -11115,6 +13235,20 @@
               ],
               "yaw": 180.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -11239,6 +13373,20 @@
               ],
               "yaw": 180.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -11399,6 +13547,20 @@
               ],
               "yaw": 180.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -11553,6 +13715,20 @@
               ],
               "yaw": 180.0
             },
+            "extraction_anchor": {
+              "id": "british_front_strongpoint",
+              "role": "front_strongpoint",
+              "side": "british_commonwealth",
+              "kind": "strongpoint",
+              "pos": [
+                60.0,
+                96.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 6.0,
+              "label": "Extraction Point"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -11650,6 +13826,20 @@
               ],
               "yaw": 180.0
             },
+            "extraction_anchor": {
+              "id": "british_front_strongpoint",
+              "role": "front_strongpoint",
+              "side": "british_commonwealth",
+              "kind": "strongpoint",
+              "pos": [
+                60.0,
+                96.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 6.0,
+              "label": "Extraction Point"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -11788,6 +13978,20 @@
               ],
               "yaw": 180.0
             },
+            "extraction_anchor": {
+              "id": "british_front_strongpoint",
+              "role": "front_strongpoint",
+              "side": "british_commonwealth",
+              "kind": "strongpoint",
+              "pos": [
+                60.0,
+                96.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 6.0,
+              "label": "Extraction Point"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -11912,7 +14116,7 @@
         "optional_bonus": 30,
         "optional_label": "Report the Lanes",
         "risk": "standard",
-        "intel": "Open ground and intact wire; a counterattack is expected after consolidation.",
+        "intel": "Open ground and intact wire; hold the line through the probes and counterattack, then hand over at the rear staging extraction point.",
         "hard_intel": "Extra patrol, stronger garrison and tighter relief.",
         "hard_modifiers": [
           {
@@ -12228,6 +14432,12 @@
           "all_extracted": [
             "no_one_left_behind"
           ]
+        },
+        "extraction_anchor": {
+          "role": "rear_staging",
+          "side_selector": "own",
+          "radius_m": 9.0,
+          "label": "Rear Staging Aid Post"
         }
       },
       "expected_trace": [
@@ -12275,6 +14485,20 @@
               ],
               "yaw": 180.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -12392,29 +14616,21 @@
                   96.0
                 ]
               }
-            },
-            {
-              "time": 4.0,
-              "name": "mission_ended",
-              "data": {
-                "outcome": "victory",
-                "reason": "relief_handover"
-              }
             }
           ]
         },
         {
           "op": "query",
           "result": {
-            "time": 4.0,
+            "time": 10.0,
             "phase": "relief",
             "phase_index": 4,
             "phase_started_at": 3.0,
-            "phase_elapsed": 1.0,
-            "outcome": "victory",
-            "outcome_reason": "relief_handover",
-            "is_finished": true,
-            "is_victory": true,
+            "phase_elapsed": 7.0,
+            "outcome": "",
+            "outcome_reason": "",
+            "is_finished": false,
+            "is_victory": false,
             "is_loss": false,
             "barrage_active": false,
             "barrage_line_m": 0.0,
@@ -12424,7 +14640,7 @@
             "waves_repelled": 0,
             "wave_picks": [],
             "relief_remaining": 0.0,
-            "time_limit_remaining": 836.0,
+            "time_limit_remaining": 830.0,
             "spawn_anchor": {
               "id": "british_rear_staging",
               "role": "rear_staging",
@@ -12447,6 +14663,20 @@
               ],
               "yaw": 180.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": true,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -12502,11 +14732,11 @@
               "player_side": "british_commonwealth",
               "rng_state": "000000000000002c",
               "started_emitted": true,
-              "time": 4.0,
+              "time": 10.0,
               "phase_index": 4,
               "phase_started_at": 3.0,
-              "outcome": "victory",
-              "outcome_reason": "relief_handover",
+              "outcome": "",
+              "outcome_reason": "",
               "node_states": {
                 "british_front_bay_1": "held",
                 "british_front_traverse": "held",
@@ -12533,11 +14763,11 @@
               "player_side": "british_commonwealth",
               "rng_state": "000000000000002c",
               "started_emitted": true,
-              "time": 4.0,
+              "time": 10.0,
               "phase_index": 4,
               "phase_started_at": 3.0,
-              "outcome": "victory",
-              "outcome_reason": "relief_handover",
+              "outcome": "",
+              "outcome_reason": "",
               "node_states": {
                 "british_front_bay_1": "held",
                 "british_front_traverse": "held",
@@ -12566,15 +14796,15 @@
         {
           "op": "query",
           "result": {
-            "time": 4.0,
+            "time": 15.0,
             "phase": "relief",
             "phase_index": 4,
             "phase_started_at": 3.0,
-            "phase_elapsed": 1.0,
-            "outcome": "victory",
-            "outcome_reason": "relief_handover",
-            "is_finished": true,
-            "is_victory": true,
+            "phase_elapsed": 12.0,
+            "outcome": "",
+            "outcome_reason": "",
+            "is_finished": false,
+            "is_victory": false,
             "is_loss": false,
             "barrage_active": false,
             "barrage_line_m": 0.0,
@@ -12584,7 +14814,7 @@
             "waves_repelled": 0,
             "wave_picks": [],
             "relief_remaining": 0.0,
-            "time_limit_remaining": 836.0,
+            "time_limit_remaining": 825.0,
             "spawn_anchor": {
               "id": "british_rear_staging",
               "role": "rear_staging",
@@ -12607,6 +14837,20 @@
               ],
               "yaw": 180.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": true,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -12755,6 +14999,20 @@
               ],
               "yaw": 180.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -12897,6 +15155,20 @@
               ],
               "yaw": 180.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -13017,6 +15289,20 @@
               ],
               "yaw": 180.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -13317,6 +15603,20 @@
               ],
               "yaw": 180.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": true,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -13364,29 +15664,20 @@
         },
         {
           "op": "step",
-          "result": [
-            {
-              "time": 695.0,
-              "name": "mission_ended",
-              "data": {
-                "outcome": "victory",
-                "reason": "relief_handover"
-              }
-            }
-          ]
+          "result": []
         },
         {
           "op": "query",
           "result": {
-            "time": 695.0,
+            "time": 745.0,
             "phase": "relief",
             "phase_index": 4,
             "phase_started_at": 635.0,
-            "phase_elapsed": 60.0,
-            "outcome": "victory",
-            "outcome_reason": "relief_handover",
-            "is_finished": true,
-            "is_victory": true,
+            "phase_elapsed": 110.0,
+            "outcome": "",
+            "outcome_reason": "",
+            "is_finished": false,
+            "is_victory": false,
             "is_loss": false,
             "barrage_active": false,
             "barrage_line_m": 0.0,
@@ -13429,7 +15720,7 @@
               ]
             ],
             "relief_remaining": 0.0,
-            "time_limit_remaining": 145.0,
+            "time_limit_remaining": 95.0,
             "spawn_anchor": {
               "id": "british_rear_staging",
               "role": "rear_staging",
@@ -13452,6 +15743,20 @@
               ],
               "yaw": 180.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": true,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -13507,11 +15812,11 @@
               "player_side": "british_commonwealth",
               "rng_state": "11a25cd6ed909a9d",
               "started_emitted": true,
-              "time": 695.0,
+              "time": 745.0,
               "phase_index": 4,
               "phase_started_at": 635.0,
-              "outcome": "victory",
-              "outcome_reason": "relief_handover",
+              "outcome": "",
+              "outcome_reason": "",
               "node_states": {
                 "british_front_bay_1": "held",
                 "british_front_traverse": "held",
@@ -13571,11 +15876,11 @@
               "player_side": "british_commonwealth",
               "rng_state": "11a25cd6ed909a9d",
               "started_emitted": true,
-              "time": 695.0,
+              "time": 745.0,
               "phase_index": 4,
               "phase_started_at": 635.0,
-              "outcome": "victory",
-              "outcome_reason": "relief_handover",
+              "outcome": "",
+              "outcome_reason": "",
               "node_states": {
                 "british_front_bay_1": "held",
                 "british_front_traverse": "held",
@@ -13637,15 +15942,15 @@
         {
           "op": "query",
           "result": {
-            "time": 695.0,
+            "time": 750.0,
             "phase": "relief",
             "phase_index": 4,
             "phase_started_at": 635.0,
-            "phase_elapsed": 60.0,
-            "outcome": "victory",
-            "outcome_reason": "relief_handover",
-            "is_finished": true,
-            "is_victory": true,
+            "phase_elapsed": 115.0,
+            "outcome": "",
+            "outcome_reason": "",
+            "is_finished": false,
+            "is_victory": false,
             "is_loss": false,
             "barrage_active": false,
             "barrage_line_m": 0.0,
@@ -13688,7 +15993,7 @@
               ]
             ],
             "relief_remaining": 0.0,
-            "time_limit_remaining": 145.0,
+            "time_limit_remaining": 90.0,
             "spawn_anchor": {
               "id": "british_rear_staging",
               "role": "rear_staging",
@@ -13711,6 +16016,20 @@
               ],
               "yaw": 180.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": true,
             "active_wire_ids": [
               "british_wire_north",
               "british_wire_south"
@@ -13875,7 +16194,7 @@
         "optional_bonus": 30,
         "optional_label": "Recover the Orders",
         "risk": "standard",
-        "intel": "Preliminary barrage has cut the north wire; the machine-gun post overwatches the sap.",
+        "intel": "Preliminary barrage has cut the north wire; the machine-gun post overwatches the sap. March up from rear staging, cross No Man's Land, clear the trench, then withdraw to the extraction point.",
         "hard_intel": "No preliminary barrage, stronger garrison and tighter relief.",
         "hard_modifiers": [
           {
@@ -14186,6 +16505,12 @@
           "all_extracted": [
             "no_one_left_behind"
           ]
+        },
+        "extraction_anchor": {
+          "role": "rear_staging",
+          "side_selector": "own",
+          "radius_m": 9.0,
+          "label": "Rear Staging Aid Post"
         }
       },
       "expected_trace": [
@@ -14233,6 +16558,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -14368,6 +16707,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -14507,6 +16860,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"
@@ -14701,6 +17068,20 @@
               ],
               "yaw": 0.0
             },
+            "extraction_anchor": {
+              "id": "british_rear_staging",
+              "role": "rear_staging",
+              "side": "british_commonwealth",
+              "kind": "rear_staging",
+              "pos": [
+                0.0,
+                130.0
+              ],
+              "yaw": 180.0,
+              "radius_m": 9.0,
+              "label": "Rear Staging Aid Post"
+            },
+            "extraction_ready": false,
             "active_wire_ids": [
               "german_wire_north",
               "german_wire_south"

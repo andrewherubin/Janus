@@ -115,10 +115,11 @@ func test_fairness_discovery_awareness_and_accuracy_ramp() -> void:
 func test_garrison_and_shared_shot_boundary_contract() -> void:
 	var standards: Dictionary = _json(STANDARDS_PATH)
 	var ambient: Dictionary = standards["ambient_battle"] as Dictionary
-	assert_eq(int(ambient["friendly_actors"]), 6)
+	assert_eq(int(ambient["friendly_actors"]), 18)
 	assert_eq(int(ambient["enemy_trench_garrison_actors"]), 6)
 	assert_eq(int(ambient["enemy_ridge_outpost_actors"]), 4)
 	assert_eq(int(ambient["enemy_actors"]), 10)
+	assert_eq(int(ambient["friendly_actors"]) + int(ambient["enemy_actors"]), 28)
 	assert_true(bool(ambient["enemy_garrison_damage_to_player"]))
 	assert_true(bool(ambient["enemy_garrison_killable"]))
 	assert_true(bool(ambient["enemy_garrison_uses_shared_shot_boundary"]))

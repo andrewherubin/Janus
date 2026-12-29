@@ -7,12 +7,16 @@ extends Node3D
 const TRACER_POOL := 24
 const PUFF_POOL := 128
 const FLASH_POOL := 8
+const PROJECTILE_TRAIL_POOL := 128
 const TRACER_LIFE_S := 0.075
 const FLASH_LIFE_S := 0.065
 
 var _tracers: Array = []
 var _puffs: Array = []
 var _flashes: Array = []
+var _proj_mmi: MultiMeshInstance3D
+var _proj_mm: MultiMesh
+var _proj_trail_mat: StandardMaterial3D
 var _tracer_cursor: int = 0
 var _puff_cursor: int = 0
 var _flash_cursor: int = 0
@@ -76,6 +80,28 @@ func setup() -> void:
 		light.visible = false
 		add_child(light)
 		_flashes.append({"mesh": fm, "light": light, "active": false, "t": 0.0, "life": FLASH_LIFE_S})
+
+	_proj_trail_mat = StandardMaterial3D.new()
+	_proj_trail_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_proj_trail_mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+	_proj_trail_mat.vertex_color_use_as_albedo = true
+	_proj_trail_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_proj_trail_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_proj_trail_mat.disable_receive_shadows = true
+	_proj_trail_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	_proj_mm = MultiMesh.new()
+	_proj_mm.transform_format = MultiMesh.TRANSFORM_3D
+	_proj_mm.use_colors = true
+	_proj_mm.instance_count = PROJECTILE_TRAIL_POOL
+	_proj_mm.mesh = _tracer_mesh
+	_proj_mm.visible_instance_count = 0
+	_proj_mmi = MultiMeshInstance3D.new()
+	_proj_mmi.name = "ProjectileTrails"
+	_proj_mmi.multimesh = _proj_mm
+	_proj_mmi.material_override = _proj_trail_mat
+	_proj_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_proj_mmi.visible = false
+	add_child(_proj_mmi)
 
 	_puff_tex = _build_puff_texture()
 	_puff_mesh = QuadMesh.new()
@@ -301,7 +327,54 @@ func advance(dt: float) -> void:
 		(puff["mat"] as StandardMaterial3D).albedo_color = Color(base.r, base.g, base.b, alpha)
 
 
+## Update the single MultiMesh projectile-trail pool from the runtime
+## projectile array. Each entry needs active/pos/vel/kind ("player"/"enemy").
+## No scene node is created per projectile; trails beyond max_distance are
+## skipped to keep far off-screen shots cheap.
+func update_projectile_trails(projectiles: Array, camera_pos: Vector3, max_distance: float = 220.0) -> void:
+	if _proj_mm == null:
+		return
+	var count: int = 0
+	var limit: int = mini(PROJECTILE_TRAIL_POOL, projectiles.size())
+	for i in range(limit):
+		if count >= PROJECTILE_TRAIL_POOL:
+			break
+		var p: Dictionary = projectiles[i] as Dictionary
+		if not bool(p.get("active", false)):
+			continue
+		var pos: Vector3 = p.get("pos", Vector3.ZERO) as Vector3
+		if pos.distance_squared_to(camera_pos) > max_distance * max_distance:
+			continue
+		var vel: Vector3 = p.get("vel", Vector3.ZERO) as Vector3
+		var speed: float = vel.length()
+		if speed < 0.5:
+			continue
+		var dir: Vector3 = vel / speed
+		var streak_len: float = clampf(speed * 0.006, 1.6, 4.2)
+		var mid: Vector3 = pos - dir * (streak_len * 0.5)
+		var basis: Basis = Basis.IDENTITY
+		if absf(dir.y) < 0.999:
+			basis = Basis(Quaternion(Vector3.UP, dir))
+		var thickness: float = 0.55 if str(p.get("kind", "player")) == "player" else 0.8
+		_proj_mm.set_instance_transform(count, Transform3D(basis.scaled(Vector3(thickness, streak_len, thickness)), mid))
+		if str(p.get("kind", "player")) == "player":
+			_proj_mm.set_instance_color(count, Color(1.0, 0.86, 0.52, 0.92))
+		else:
+			_proj_mm.set_instance_color(count, Color(1.0, 0.55, 0.34, 0.88))
+		count += 1
+	_proj_mm.visible_instance_count = count
+	_proj_mmi.visible = count > 0
+
+
+func clear_projectile_trails() -> void:
+	if _proj_mm != null:
+		_proj_mm.visible_instance_count = 0
+	if _proj_mmi != null:
+		_proj_mmi.visible = false
+
+
 func clear_all() -> void:
+	clear_projectile_trails()
 	for entry_v in _tracers:
 		var entry: Dictionary = entry_v as Dictionary
 		entry["active"] = false

@@ -128,17 +128,45 @@ def test_manifest_encodes_reconciled_performance_and_lod_limits():
     assert zones["defense_hold_radius_m"]["front_strongpoint"] == 15.0
     assert zones["defense_hold_radius_m"]["front_bay_1"] == 12.0
     assert zones["defense_hold_radius_m"]["front_traverse"] == 10.0
+    assert zones["spawn_anchor_role"] == "rear_staging"
+    assert zones["extraction_anchor_role"] == "rear_staging"
+    assert zones["extraction_required_for_victory"] is True
+    assert zones["extraction_radius_m"] == 9.0
     ambient = data["ambient_battle"]
     assert ambient["enabled"] is True
-    assert ambient["friendly_actors"] == 6
-    assert 6 <= ambient["enemy_trench_garrison_actors"] <= 12
+    assert ambient["friendly_actors"] == 18
+    assert ambient["enemy_actors"] == 10
+    assert ambient["friendly_actors"] + ambient["enemy_actors"] == 28
+    assert ambient["rear_friendly_actors"] == 12
+    assert ambient["nml_enemy_actors"] == 4
+    assert ambient["enemy_trench_garrison_actors"] == 6
+    assert ambient["enemy_ridge_outpost_actors"] == 4
     assert ambient["enemy_trench_garrison_actors"] + ambient["enemy_ridge_outpost_actors"] == ambient["enemy_actors"]
-    assert ambient["friendly_actors"] + ambient["enemy_actors"] == 16
+    assert ambient["actor_update_far_hz"] <= 12.0
+    assert ambient["actor_update_near_distance_m"] <= 35.0
+    assert ambient["damage_to_player"] is True
     assert ambient["friendly_ambient_damage_to_player"] is False
     assert ambient["enemy_garrison_damage_to_player"] is True
     assert ambient["enemy_garrison_killable"] is True
+    assert ambient["enemy_garrison_uses_shared_shot_boundary"] is True
+    assert ambient["enemy_garrison_suppressible"] is True
+    assert ambient["enemy_garrison_duck_after_shot"] is True
+    assert ambient["enemy_garrison_relocates"] is True
+    assert ambient["garrison_respawn_s"] == [10.0, 16.0]
+    assert ambient["garrison_player_facing_cos"] == 0.25
+    assert "combat_fairness" in data
+    assert data["ballistics"]["projectile_pool"] == 128
     assert ambient["counts_as_mission_enemy"] is False
     assert ambient["affects_objectives"] is False
+    ballistics = data["ballistics"]
+    assert ballistics["model"] == "linear_drag_constant_gravity"
+    assert ballistics["gravity_mps2"] == 9.81
+    assert ballistics["zero_range_m"] == 0.0
+    assert ballistics["projectile_pool"] == 128
+    assert ballistics["projectile_trail_pool"] == 128
+    assert ballistics["weapons"]["smle_no1_mk3"]["muzzle_velocity_mps"] == 744.0
+    assert ballistics["weapons"]["gewehr_98"]["muzzle_velocity_mps"] == 878.0
+    assert 180.0 <= ballistics["weapons"]["webley_mk6"]["muzzle_velocity_mps"] <= 250.0
     vs = data["vertical_slice"]
     assert vs["player_sides"] == ["british_commonwealth", "german_empire"]
     assert vs["gas_in_first_slice"] is False

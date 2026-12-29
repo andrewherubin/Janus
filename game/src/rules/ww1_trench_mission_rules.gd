@@ -39,6 +39,8 @@ const WEAPON_DATA := {
 		"spread_hip": 1.35, "spread_ads": 0.16, "spread_move": 0.85, "spread_bloom": 0.55,
 		"recoil_vertical": 1.75, "recoil_horizontal": 0.62, "recoil_recovery": 8.5,
 		"audio_prefix": "smle",
+		"muzzle_velocity_mps": 744.0, "gravity_mps2": 9.81, "drag_per_second": 0.35,
+		"projectile_lifetime_s": 1.5, "projectile_range_m": 760.0, "zero_range_m": 0.0,
 	},
 	"gewehr_98": {
 		"capacity": 5, "reserve": 30, "damage_min": 50, "damage_max": 66,
@@ -46,6 +48,8 @@ const WEAPON_DATA := {
 		"spread_hip": 1.25, "spread_ads": 0.14, "spread_move": 0.85, "spread_bloom": 0.55,
 		"recoil_vertical": 1.90, "recoil_horizontal": 0.58, "recoil_recovery": 8.0,
 		"audio_prefix": "gew98",
+		"muzzle_velocity_mps": 878.0, "gravity_mps2": 9.81, "drag_per_second": 0.33,
+		"projectile_lifetime_s": 1.5, "projectile_range_m": 800.0, "zero_range_m": 0.0,
 	},
 }
 
