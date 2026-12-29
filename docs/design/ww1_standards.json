@@ -534,8 +534,8 @@
       "max_ui_event_volume_db": -3.0,
       "max_event_random_volume_db": 0.5,
       "max_event_random_pitch_pct": 1.2,
-      "trench_constant_beds": 0,
-      "trench_detail_emitters": 0,
+      "trench_constant_beds": 2,
+      "trench_detail_emitters": 2,
       "distant_artillery_first_delay_s": [
         2.5,
         4.5
@@ -649,7 +649,7 @@
   "ambient_battle": {
     "enabled": true,
     "friendly_actors": 18,
-    "enemy_actors": 10,
+    "enemy_actors": 13,
     "actor_lod_friendly": 1,
     "actor_lod_enemy": 2,
     "actor_hide_distance_m": 95.0,
@@ -672,19 +672,19 @@
       0.42
     ],
     "ambient_down_interval_s": [
-      16.0,
-      28.0
+      14.0,
+      22.0
     ],
     "ambient_down_respawn_s": [
-      8.0,
-      14.0
+      6.0,
+      10.0
     ],
     "damage_to_player": true,
     "counts_as_mission_enemy": false,
     "affects_objectives": false,
     "affects_wave_or_probe_counts": false,
-    "rear_friendly_actors": 12,
-    "nml_enemy_actors": 4,
+    "rear_friendly_actors": 10,
+    "nml_enemy_actors": 5,
     "actor_lod_rear_friendly": 1,
     "actor_lod_front": 2,
     "actor_update_near_hz": 20,
@@ -720,9 +720,9 @@
       "lod2": 20,
       "visible_at_spawn_bench": 18
     },
-    "enemy_trench_garrison_actors": 6,
-    "enemy_ridge_outpost_actors": 4,
-    "total_actors": 28,
+    "enemy_trench_garrison_actors": 8,
+    "enemy_ridge_outpost_actors": 5,
+    "total_actors": 31,
     "friendly_ambient_damage_to_player": false,
     "enemy_garrison_damage_to_player": true,
     "enemy_garrison_killable": true,
@@ -731,11 +731,11 @@
     "enemy_garrison_relocates": true,
     "enemy_garrison_suppressible": true,
     "garrison_respawn_s": [
-      10.0,
-      16.0
+      8.0,
+      12.0
     ],
     "garrison_player_facing_cos": 0.25,
-    "front_friendly_actors": 6
+    "front_friendly_actors": 8
   },
   "vertical_slice": {
     "sector_id": "ancre_trois_tilleuls",

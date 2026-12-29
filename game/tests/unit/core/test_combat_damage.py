@@ -15,15 +15,19 @@ from core.combat import (
     Weapon,
     apply_armor_reduction,
     calculate_base_damage,
+    calculate_hit_damage,
     can_revive_capabilities,
     can_revive_key,
     can_revive_profile,
     can_revive_resolved,
     check_friendly_fire,
+    distance_falloff,
     is_downed_health,
+    is_valid_zone,
     revive_channel_seconds,
     revive_health_result,
     revive_heal_amount,
+    zone_multiplier,
 )
 
 
@@ -53,6 +57,72 @@ class TestDamage:
     )
     def test_armor_reduction_formula(self, base, armor, expected):
         assert apply_armor_reduction(base, armor) == expected
+
+
+class TestHitZoneDamage:
+    @pytest.mark.parametrize(
+        "zone,expected",
+        [("head", 2.75), ("torso", 1.0), ("arm", 0.70), ("leg", 0.65)],
+    )
+    def test_zone_multipliers(self, zone, expected):
+        assert zone_multiplier(zone) == pytest.approx(expected)
+
+    def test_zone_multiplier_defaults_to_torso(self):
+        assert zone_multiplier("unknown") == pytest.approx(1.0)
+        assert zone_multiplier("") == pytest.approx(1.0)
+
+    @pytest.mark.parametrize(
+        "zone,expected",
+        [("head", True), ("torso", True), ("arm", True), ("leg", True), ("unknown", False), ("", False)],
+    )
+    def test_is_valid_zone(self, zone, expected):
+        assert is_valid_zone(zone) is expected
+
+    @pytest.mark.parametrize(
+        "distance,start,weapon_range,falloff_min,expected",
+        [
+            (0.0, 55.0, 240.0, 0.62, 1.0),
+            (55.0, 55.0, 240.0, 0.62, 1.0),
+            (100.0, 55.0, 240.0, 0.62, pytest.approx(0.908, abs=1e-3)),
+            (240.0, 55.0, 240.0, 0.62, 0.62),
+            (400.0, 55.0, 240.0, 0.62, 0.62),
+        ],
+    )
+    def test_distance_falloff(self, distance, start, weapon_range, falloff_min, expected):
+        assert distance_falloff(distance, start, weapon_range, falloff_min) == pytest.approx(expected)
+
+    @pytest.mark.parametrize(
+        "base,zone,distance,expected",
+        [
+            # Torso reference at point blank.
+            (50, "torso", 0.0, 50),
+            # Headshot is ~2.75x torso.
+            (50, "head", 0.0, 137),
+            # Limb hits are weaker.
+            (50, "arm", 0.0, 35),
+            (50, "leg", 0.0, 32),
+            # Distance falloff reduces damage.
+            (50, "torso", 240.0, 31),
+            # Every hit still registers (floor at 1): tiny damage at long range.
+            (1, "leg", 400.0, 1),
+        ],
+    )
+    def test_calculate_hit_damage(self, base, zone, distance, expected):
+        assert calculate_hit_damage(base, zone, distance, 240.0, 55.0, 0.62) == expected
+
+    def test_headshot_lethal_at_range_while_limb_is_not(self):
+        # Same rifle, same range: head kills where a limb hit wounds.
+        head = calculate_hit_damage(50, "head", 120.0, 240.0, 55.0, 0.62)
+        torso = calculate_hit_damage(50, "torso", 120.0, 240.0, 55.0, 0.62)
+        leg = calculate_hit_damage(50, "leg", 120.0, 240.0, 55.0, 0.62)
+        assert head > torso > leg
+        assert head >= 80  # headshot puts a 50-damage rifle into lethal territory
+        assert leg < torso
+
+    def test_armor_reduces_damage(self):
+        unarmored = calculate_hit_damage(100, "torso", 10.0, 240.0, 55.0, 0.62, 0.0)
+        armored = calculate_hit_damage(100, "torso", 10.0, 240.0, 55.0, 0.62, 2.0)
+        assert 1 <= armored < unarmored
 
 
 class TestFriendlyFireInvariant:

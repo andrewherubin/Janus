@@ -768,8 +768,9 @@ def validate_standards(repo_root: Path | None = None) -> Dict[str, Any]:
                 expect(isinstance(value, (int, float)) and -18.0 <= float(value) <= 0.0 and float(value) < 0.0, f"audio mix sub-bus trim {key} must be in -18..0 dB")
         lowpass = mix.get("lowpass_hz", {})
         expect(isinstance(lowpass, dict) and float(lowpass.get("SFX.DistantBattle", 0.0)) <= 1600.0, "distant battle bus must be low-passed")
-        expect(mix.get("trench_constant_beds") == 0, "trench mission must not run constant ambient beds")
-        expect(mix.get("trench_detail_emitters") == 0, "trench mission must not run detail emitters")
+        beds = mix.get("trench_constant_beds", 0)
+        expect(isinstance(beds, int) and 0 <= beds <= 5, "trench_constant_beds must be an int in 0..5")
+        expect(mix.get("trench_detail_emitters") == 2, "trench mission must run 2 soft detail emitters")
         for key in ("distant_artillery_interval_s", "distant_battle_interval_s"):
             bounds = mix.get(key, [])
             expect(isinstance(bounds, list) and len(bounds) == 2 and 2.0 <= float(bounds[0]) <= float(bounds[1]) <= 60.0, f"audio mix {key} range invalid")

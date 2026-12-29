@@ -953,14 +953,24 @@ func _setup_ambient() -> void:
 	var rt: Node = _audio_runtime()
 	if rt == null or _ambient_set:
 		return
-	# Playtest-2 audio: no constant wind/battle beds and no detail emitters in
-	# the trench runtime; atmosphere is intermittent soft distant artillery and
-	# distant battle texture (see _update_atmosphere), with the creeping barrage
-	# emitting sparse low-passed distant booms.
+	# Soft atmospheric background beds for the trench mission: low-gain trench
+	# wind and distant battle rumble run continuously beneath the intermittent
+	# distant artillery and battle texture one-shots, giving a softer, more
+	# atmospheric background layer. Two low-gain detail emitters (drip + wood
+	# creak) add life at long intervals with per-event cooldowns so they never
+	# overlap into a glitchy chatter.
 	if rt.has_method("set_ambient_profile"):
-		rt.set_ambient_profile({}, true)
+		rt.set_ambient_profile({
+			"ambience.wind_trench": 0.28,
+			"ambience.distant_rumble": 0.18,
+		}, true)
 	if rt.has_method("set_detail_emitters"):
-		rt.set_detail_emitters([], player.eye_world())
+		var own_front_3d: Vector3 = _ground_pos_2(_world_own_front)
+		var support_3d: Vector3 = _ground_pos_2(_world_own_front + _world_attack_dir * 16.0)
+		rt.set_detail_emitters([
+			{"id": "drip_1", "event_id": "detail.drip", "position": own_front_3d, "interval_s": 9.0, "gain_db": -6.0},
+			{"id": "creak_1", "event_id": "detail.wood_creak", "position": support_3d, "interval_s": 12.0, "gain_db": -6.0},
+		], player.eye_world())
 	_detail_emitters = []
 	_atmos_seq = 0
 	_atmos_artillery_played = 0
@@ -1012,7 +1022,7 @@ func _play_distant_artillery() -> void:
 	var pos: Vector3 = _ground_pos_2(p2)
 	rt.play_at("artillery.distant.boom", pos, {
 		"seed": (seed_value * 41 + _sound_seq * 65537) & 0x7FFFFFFF,
-		"gain_db": -1.0,
+		"gain_db": -4.0 + AudioRules.MISSION_EVENT_TRIM_DB,
 	})
 	_atmos_artillery_played += 1
 	_atmos_last_event = "artillery.distant.boom"
@@ -1036,10 +1046,10 @@ func _play_distant_battle_texture() -> void:
 	p2.x = clampf(p2.x, Rules.ARENA_MIN_X, Rules.ARENA_MAX_X)
 	p2.y = clampf(p2.y, Rules.ARENA_MIN_Z, Rules.ARENA_MAX_Z)
 	var pos: Vector3 = _ground_pos_2(p2)
-	var extra_gain: float = -4.0 if pick == "explosion.grenade.far" else -2.0
+	var extra_gain: float = -7.0 if pick == "explosion.grenade.far" else -5.0
 	rt.play_at(pick, pos, {
 		"seed": (seed_value * 59 + _sound_seq * 104729) & 0x7FFFFFFF,
-		"gain_db": extra_gain,
+		"gain_db": extra_gain + AudioRules.MISSION_EVENT_TRIM_DB,
 	})
 	_atmos_battle_played += 1
 	_atmos_last_event = pick
@@ -1817,33 +1827,34 @@ func _update_barrage(delta: float) -> void:
 	var center_world: Vector2 = _rules_to_world_2(center_rules)
 	var perp: Vector2 = Vector2(-_world_attack_dir.y, _world_attack_dir.x)
 	_barrage_emit_accum += delta
-	var emit_interval: float = 0.12
+	var emit_interval: float = 0.20
 	while _barrage_emit_accum >= emit_interval:
 		_barrage_emit_accum -= emit_interval
-		for k in range(2):
-			var lateral: float = _rng_vfx.randf_range(-108.0, 108.0)
-			var ahead: float = _rng_vfx.randf_range(-2.5, 5.0)
-			var p2: Vector2 = center_world + _world_attack_dir * ahead + perp * lateral
-			p2.x = clampf(p2.x, Rules.ARENA_MIN_X, Rules.ARENA_MAX_X)
-			p2.y = clampf(p2.y, Rules.ARENA_MIN_Z, Rules.ARENA_MAX_Z)
-			var pos: Vector3 = Vector3(p2.x, field.ground_height(p2.x, p2.y), p2.y)
-			if fx != null:
-				fx.spawn_artillery_impact(pos)
-			_play_barrage_audio(pos)
+		var lateral: float = _rng_vfx.randf_range(-108.0, 108.0)
+		var ahead: float = _rng_vfx.randf_range(-2.5, 5.0)
+		var p2: Vector2 = center_world + _world_attack_dir * ahead + perp * lateral
+		p2.x = clampf(p2.x, Rules.ARENA_MIN_X, Rules.ARENA_MAX_X)
+		p2.y = clampf(p2.y, Rules.ARENA_MIN_Z, Rules.ARENA_MAX_Z)
+		var pos: Vector3 = Vector3(p2.x, field.ground_height(p2.x, p2.y), p2.y)
+		if fx != null:
+			fx.spawn_artillery_impact(pos)
+		_play_barrage_audio(pos)
 	_barrage_audio_accum += delta
 
 
 func _play_barrage_audio(pos: Vector3) -> void:
 	if _barrage_audio_accum < AudioRules.BARRAGE_AUDIO_INTERVAL_S[0]:
 		return
-	_barrage_audio_accum = 0.0
+	# Randomize the next interval within the configured 2.4-4.2 s window so the
+	# barrage does not read as a metronome (glitchy machine-gun cadence).
+	_barrage_audio_accum = -_rng_vfx.randf_range(0.0, AudioRules.BARRAGE_AUDIO_INTERVAL_S[1] - AudioRules.BARRAGE_AUDIO_INTERVAL_S[0])
 	var rt: Node = _audio_runtime()
 	if rt == null:
 		return
 	_sound_seq += 1
 	rt.play_at("artillery.distant.boom", pos, {
 		"seed": (seed_value * 41 + _sound_seq * 65537) & 0x7FFFFFFF,
-		"gain_db": -5.0 + AudioRules.MISSION_EVENT_TRIM_DB,
+		"gain_db": -8.0 + AudioRules.MISSION_EVENT_TRIM_DB,
 	})
 
 
