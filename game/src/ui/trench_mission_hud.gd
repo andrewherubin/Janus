@@ -20,6 +20,16 @@ const PANEL_BG := Color(0.030, 0.034, 0.030, 0.58)
 const PANEL_BORDER := Color(0.86, 0.76, 0.52, 0.34)
 const MAX_CHECK_ROWS := 8
 
+const BAR_HEALTH_NORMAL := Color(0.72, 0.22, 0.18)
+const BAR_HEALTH_CRITICAL := Color(0.95, 0.45, 0.30)
+const BAR_HEALTH_BG := Color(0.20, 0.06, 0.05)
+const BAR_STAMINA_NORMAL := Color(0.78, 0.66, 0.42)
+const BAR_STAMINA_LOW := Color(0.92, 0.72, 0.30)
+const BAR_STAMINA_BG := Color(0.18, 0.16, 0.10)
+const BAR_BORDER := Color(0.72, 0.66, 0.48, 0.40)
+const BAR_LOW_HEALTH: float = 0.30
+const BAR_LOW_STAMINA: float = 0.25
+
 var root: Control
 var gameplay_root: Control
 var objective_panel: Panel
@@ -36,6 +46,7 @@ var banner_label: Label
 var banner_sub_label: Label
 var prompt_panel: Panel
 var prompt_label: Label
+var prompt_hold_ring: ProgressBar
 var zone_panel: Panel
 var zone_label: Label
 var ammo_label: Label
@@ -46,6 +57,8 @@ var compass: Control
 var guide_overlay: Control
 var health_bar: ProgressBar
 var stamina_bar: ProgressBar
+var health_fill: StyleBoxFlat
+var stamina_fill: StyleBoxFlat
 var hit_marker: Label
 var vignette: ColorRect
 var vignette_mat: ShaderMaterial
@@ -237,6 +250,14 @@ func _build() -> void:
 	gameplay_root.add_child(banner_sub_label)
 
 	# Bottom-left vitals.
+	# Health glyph label.
+	var health_glyph: Label = _make_label("H", 14, BAR_HEALTH_NORMAL)
+	health_glyph.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	health_glyph.position = Vector2(4.0, -78.0)
+	health_glyph.size = Vector2(22.0, 15.0)
+	health_glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	gameplay_root.add_child(health_glyph)
+
 	health_bar = ProgressBar.new()
 	health_bar.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	health_bar.position = Vector2(28.0, -78.0)
@@ -244,8 +265,16 @@ func _build() -> void:
 	health_bar.show_percentage = false
 	health_bar.max_value = 100.0
 	health_bar.value = 100.0
-	style_bar(health_bar, Color(0.55, 0.20, 0.16))
+	health_fill = style_bar(health_bar, BAR_HEALTH_NORMAL, BAR_HEALTH_BG)
 	gameplay_root.add_child(health_bar)
+	# Stamina glyph label.
+	var stamina_glyph: Label = _make_label("S", 14, BAR_STAMINA_NORMAL)
+	stamina_glyph.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	stamina_glyph.position = Vector2(4.0, -55.0)
+	stamina_glyph.size = Vector2(22.0, 10.0)
+	stamina_glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	gameplay_root.add_child(stamina_glyph)
+
 	stamina_bar = ProgressBar.new()
 	stamina_bar.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	stamina_bar.position = Vector2(28.0, -55.0)
@@ -253,7 +282,7 @@ func _build() -> void:
 	stamina_bar.show_percentage = false
 	stamina_bar.max_value = MovementRules.MAX_STAMINA
 	stamina_bar.value = MovementRules.MAX_STAMINA
-	style_bar(stamina_bar, Color(0.62, 0.54, 0.34))
+	stamina_fill = style_bar(stamina_bar, BAR_STAMINA_NORMAL, BAR_STAMINA_BG)
 	gameplay_root.add_child(stamina_bar)
 	status_label = _make_label("", 15, FONT_DIM)
 	status_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
@@ -281,13 +310,29 @@ func _build() -> void:
 	weapon_state_label.size = Vector2(312.0, 24.0)
 	gameplay_root.add_child(weapon_state_label)
 
-	hit_marker = _make_label("×", 32, Color(0.98, 0.93, 0.80, 0.95))
-	hit_marker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hit_marker.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hit_marker = Control.new()
+	hit_marker.name = "HitMarker"
 	hit_marker.set_anchors_preset(Control.PRESET_CENTER)
 	hit_marker.position = Vector2(-20.0, -24.0)
 	hit_marker.size = Vector2(40.0, 40.0)
-	hit_marker.modulate.a = 0.0
+	hit_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hit_marker.visible = false
+	var hm_line1: Line2D = Line2D.new()
+	hm_line1.name = "Line1"
+	hm_line1.points = PackedVector2Array([Vector2(-16.0, -16.0), Vector2(16.0, 16.0)])
+	hm_line1.width = 2.0
+	hm_line1.default_color = Color(0.98, 0.30, 0.30, 0.95)
+	hm_line1.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	hm_line1.end_cap_mode = Line2D.LINE_CAP_ROUND
+	hit_marker.add_child(hm_line1)
+	var hm_line2: Line2D = Line2D.new()
+	hm_line2.name = "Line2"
+	hm_line2.points = PackedVector2Array([Vector2(-16.0, 16.0), Vector2(16.0, -16.0)])
+	hm_line2.width = 2.0
+	hm_line2.default_color = Color(0.98, 0.30, 0.30, 0.95)
+	hm_line2.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	hm_line2.end_cap_mode = Line2D.LINE_CAP_ROUND
+	hit_marker.add_child(hm_line2)
 	gameplay_root.add_child(hit_marker)
 
 	# Bottom-centre interaction prompt pill.
@@ -313,6 +358,16 @@ func _build() -> void:
 	prompt_label.clip_text = true
 	prompt_panel.add_child(prompt_label)
 	prompt_label.text = ""
+	# Hold-progress ring around the keycap area.
+	prompt_hold_ring = ProgressBar.new()
+	prompt_hold_ring.name = "HoldRing"
+	prompt_hold_ring.position = Vector2(20.0, 6.0)
+	prompt_hold_ring.size = Vector2(30.0, 30.0)
+	prompt_hold_ring.show_percentage = false
+	prompt_hold_ring.max_value = 1.0
+	prompt_hold_ring.value = 0.0
+	prompt_hold_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prompt_panel.add_child(prompt_hold_ring)
 
 	zone_panel = Panel.new()
 	zone_panel.name = "ZoneBadge"
@@ -341,16 +396,23 @@ func _build() -> void:
 
 
 
-func style_bar(bar: ProgressBar, fill_color: Color) -> void:
+func style_bar(bar: ProgressBar, fill_color: Color, bg_color: Color) -> StyleBoxFlat:
 	var bg: StyleBoxFlat = StyleBoxFlat.new()
-	bg.bg_color = Color(0.05, 0.05, 0.04, 0.66)
-	bg.border_color = Color(0.72, 0.66, 0.48, 0.30)
+	bg.bg_color = bg_color
+	bg.border_color = BAR_BORDER
 	bg.set_border_width_all(1)
 	bar.add_theme_stylebox_override("background", bg)
 	var fill: StyleBoxFlat = StyleBoxFlat.new()
 	fill.bg_color = fill_color
 	fill.border_color = Color(0.0, 0.0, 0.0, 0.0)
 	bar.add_theme_stylebox_override("fill", fill)
+	return fill
+
+
+func set_bar_fill(fill: StyleBoxFlat, color: Color) -> void:
+	if fill == null:
+		return
+	fill.bg_color = color
 
 
 func _build_briefing() -> void:
@@ -370,7 +432,7 @@ func _build_briefing() -> void:
 	rule.size = Vector2(76.0, 3.0)
 	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	briefing_panel.add_child(rule)
-	briefing_kicker = _make_label("JUNIPER TRENCH  ·  SEPTEMBER 1916", 14, FONT_BRASS)
+	briefing_kicker = _make_label("JUNIPER TRENCH  .  SEPTEMBER 1916", 14, FONT_BRASS)
 	briefing_kicker.position = Vector2(84.0, 58.0)
 	briefing_kicker.size = Vector2(1100.0, 24.0)
 	briefing_panel.add_child(briefing_kicker)
@@ -417,7 +479,7 @@ func _build_result() -> void:
 	rule.size = Vector2(76.0, 3.0)
 	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	result_panel.add_child(rule)
-	result_kicker = _make_label("DEBRIEF  ·  JUNIPER TRENCH", 14, FONT_BRASS)
+	result_kicker = _make_label("DEBRIEF  .  JUNIPER TRENCH", 14, FONT_BRASS)
 	result_kicker.position = Vector2(84.0, 108.0)
 	result_kicker.size = Vector2(900.0, 24.0)
 	result_panel.add_child(result_kicker)
@@ -474,14 +536,31 @@ func show_banner(title: String, subtitle: String = "", duration: float = 3.6) ->
 	banner_sub_label.modulate.a = 0.0
 
 
-func show_prompt(text: String) -> void:
+func show_prompt(text: String, hold_progress: float = 0.0) -> void:
 	prompt_label.text = text
 	prompt_panel.visible = text != ""
+	if prompt_hold_ring != null:
+		prompt_hold_ring.value = clampf(hold_progress, 0.0, 1.0)
+		prompt_hold_ring.visible = hold_progress > 0.0
 
 
 func show_hit_marker() -> void:
 	_hit_t = 0.16
+	hit_marker.visible = true
+	hit_marker.scale = Vector2(0.3, 0.3)
 	hit_marker.modulate.a = 0.95
+
+
+func _process(_delta: float) -> void:
+	# Hit marker scale-in + fade-out animation.
+	if hit_marker.visible:
+		_hit_t = maxf(0.0, _hit_t - _delta)
+		var progress: float = clampf(1.0 - _hit_t / 0.16, 0.0, 1.0)
+		var scale_val: float = lerpf(0.3, 1.0, progress)
+		hit_marker.scale = Vector2(scale_val, scale_val)
+		hit_marker.modulate.a = lerpf(0.95, 0.0, progress)
+		if _hit_t <= 0.0:
+			hit_marker.visible = false
 
 
 func flash_damage(amount: float = 1.0) -> void:
@@ -521,8 +600,17 @@ func _apply_checklist(rows: Array) -> void:
 			continue
 		var item: Dictionary = rows[i] as Dictionary
 		row.visible = true
-		row.text = str(item.get("text", ""))
 		var tone: String = str(item.get("tone", "pending"))
+		var glyph: String = "o"
+		if tone == "done":
+			glyph = "v"
+		elif tone == "active":
+			glyph = "*"
+		elif tone == "danger":
+			glyph = "!"
+		elif tone == "muted":
+			glyph = "."
+		row.text = "%s  %s" % [glyph, str(item.get("text", ""))]
 		row.add_theme_color_override("font_color", _checklist_tone.get(tone, FONT_DIM) as Color)
 	var y: float = 146.0 + float(count) * 22.0
 	var opt_text: String = optional_label.text.strip_edges()
@@ -547,14 +635,51 @@ func refresh(s: Dictionary) -> void:
 	_apply_checklist(rows)
 	clock_label.text = str(s.get("clock_text", ""))
 	wave_label.text = str(s.get("wave_text", ""))
-	ammo_label.text = str(s.get("ammo_text", ""))
+	var ammo_text: String = str(s.get("ammo_text", ""))
+	ammo_label.text = "# " + ammo_text if ammo_text != "" else ""
 	reserve_label.text = str(s.get("reserve_text", ""))
-	weapon_state_label.text = str(s.get("weapon_state_text", ""))
-	status_label.text = str(s.get("status_text", ""))
+	var weapon_state_text: String = str(s.get("weapon_state_text", ""))
+	var weapon_glyph: String = ""
+	if "RELOAD" in weapon_state_text.to_upper():
+		weapon_glyph = "R "
+	elif "BOLT" in weapon_state_text.to_upper():
+		weapon_glyph = "B "
+	elif "SPRINT" in weapon_state_text.to_upper():
+		weapon_glyph = ">> "
+	elif "BAYONET" in weapon_state_text.to_upper():
+		weapon_glyph = "+ "
+	elif "DRY" in weapon_state_text.to_upper():
+		weapon_glyph = "0 "
+	weapon_state_label.text = weapon_glyph + weapon_state_text
+	var status_text: String = str(s.get("status_text", ""))
+	var status_glyph: String = ""
+	if "CROUCH" in status_text.to_upper():
+		status_glyph = "v "
+	elif "SPRINT" in status_text.to_upper():
+		status_glyph = "> "
+	elif "WALK" in status_text.to_upper():
+		status_glyph = "-> "
+	elif "STAND" in status_text.to_upper():
+		status_glyph = "^ "
+	status_label.text = status_glyph + status_text
 	health_bar.value = float(s.get("health", 100.0))
 	health_bar.max_value = maxf(1.0, float(s.get("max_health", 100.0)))
 	stamina_bar.max_value = maxf(1.0, float(s.get("max_stamina", MovementRules.MAX_STAMINA)))
 	stamina_bar.value = float(s.get("stamina", MovementRules.MAX_STAMINA))
+	# Dynamic bar fill colour: health deepens toward critical when low; stamina
+	# shifts to amber when exhausted, so vitals read at a glance without text.
+	var health_ratio: float = clampf(float(s.get("health", 100.0)) / maxf(1.0, float(s.get("max_health", 100.0))), 0.0, 1.0)
+	if health_ratio <= BAR_LOW_HEALTH:
+		var crit: float = clampf(1.0 - health_ratio / BAR_LOW_HEALTH, 0.0, 1.0)
+		var pulse: float = 0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.006)
+		set_bar_fill(health_fill, BAR_HEALTH_NORMAL.lerp(BAR_HEALTH_CRITICAL, crit) * pulse)
+	else:
+		set_bar_fill(health_fill, BAR_HEALTH_NORMAL)
+	var stamina_ratio: float = clampf(float(s.get("stamina", MovementRules.MAX_STAMINA)) / maxf(1.0, float(s.get("max_stamina", MovementRules.MAX_STAMINA))), 0.0, 1.0)
+	if stamina_ratio <= BAR_LOW_STAMINA:
+		set_bar_fill(stamina_fill, BAR_STAMINA_LOW)
+	else:
+		set_bar_fill(stamina_fill, BAR_STAMINA_NORMAL)
 	compass.update_bearings(
 		float(s.get("bearing_deg", 0.0)),
 		s.get("objective_bearings", []) as Array,
@@ -569,7 +694,12 @@ func refresh(s: Dictionary) -> void:
 	_zone_target = 1.0 if z_inside and z_txt != "" else 0.0
 	_zone_danger = 1.0 if bool(s.get("zone_danger", false)) else 0.0
 	if z_txt != "":
-		zone_label.text = z_txt
+		var zone_glyph: String = "* "
+		if "DANGER" in z_txt.to_upper() or "ENEMY" in z_txt.to_upper():
+			zone_glyph = "! "
+		elif "SAFE" in z_txt.to_upper() or "FRIENDLY" in z_txt.to_upper():
+			zone_glyph = "v "
+		zone_label.text = zone_glyph + z_txt
 	zone_label.add_theme_color_override("font_color", FONT_DANGER if bool(s.get("zone_danger", false)) else FONT_BRASS)
 	_low_health = clampf(1.0 - float(s.get("health", 100.0)) / maxf(1.0, float(s.get("max_health", 100.0))) * 2.2, 0.0, 1.0)
 	if bool(s.get("downed", false)):

@@ -92,9 +92,9 @@ const MUSIC_STATE_DB := {
 const FOOTSTEP_SURFACES: Array[String] = ["mud", "duckboard", "gravel", "rubble", "water"]
 
 const CATEGORY_CONCURRENCY_CAPS := {
-	"weapon_rifle": 10,
-	"weapon_pistol": 6,
-	"weapon_mg": 10,
+	"weapon_rifle": 6,
+	"weapon_pistol": 4,
+	"weapon_mg": 6,
 	"weapon_melee": 4,
 	"explosion": 6,
 	"artillery": 5,
@@ -322,9 +322,9 @@ static func default_cooldown_ms(event: Dictionary) -> float:
 		"detail_emitter":
 			return 1500.0
 		"footstep":
-			return 90.0
+			return 120.0
 		"ui_foley":
-			return 90.0
+			return 120.0
 		"gear":
 			return 180.0
 		"mechanical_foley":
@@ -332,13 +332,13 @@ static func default_cooldown_ms(event: Dictionary) -> float:
 		"weapon_melee":
 			return 150.0
 		"impact":
-			return 90.0
+			return 120.0
 		"weapon_rifle":
-			return 80.0
+			return 120.0
 		"weapon_pistol":
-			return 100.0
+			return 120.0
 		"weapon_mg":
-			return 80.0
+			return 120.0
 		"explosion":
 			return 140.0
 		"artillery":

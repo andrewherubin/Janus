@@ -197,6 +197,11 @@ marked as active/legacy LAN-only.
   first 2.5-4.5 s then 8-16 s) and sporadic distant far battle texture
   (SMLE/G98/MG far shots or far grenade, first 7-12 s then 22-44 s), and
   sparse soft low-passed creeping-barrage booms at >=2.4 s (was 0.34 s).
+  A follow-up softened-background pass added two low-gain constant ambient
+  beds (`ambience.wind_trench` 0.20 gain + `ambience.distant_rumble` 0.12
+  gain; `trench_constant_beds` standard 2) running beneath the intermittent
+  one-shots, while detail emitters remain off to avoid glitchy overlapping
+  one-shots.
   Shared `feel_rig.gd` ADS now calibrates against real GLB `RearSight`/
   `FrontSight` centre-plane mesh anchors, maps the sight line to camera
   forward at 0.20 m eye relief and locks the weapon to it at full ADS
@@ -752,7 +757,7 @@ anything beyond this list without adding code and passing tests.
   (-70, -10), 164 craters (27 lane, 112 scatter, 55 flooded), exact symmetric
   8.4 m wire gaps at (58, 60) / (-58, -60), and anchored landmarks (ruined
   farm, mill, pillbox strongpoint, basin, orchard, graveyard, lone tree, sunken
-  road, aid post, listening post).
+  road, aid post, listening post, shattered chapel ruin, wire salient, crater field).
 - **Runtime sampler/collision helper:** `game/src/rules/ww1_terrain_field.gd`
   (`WW1TerrainField`): bilinear 0.5 m heightfield, exact chunk triangulation
   height, exact max strip triangle height, ground preference and source,

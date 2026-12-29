@@ -20,6 +20,72 @@ REVIVE_MIN_EFFECTIVE_AID = 2
 REVIVE_ALLOW_SELF_REVIVE = False
 ARMOR_REDUCTION_PER_POINT = 0.25
 
+# Hit-location damage multipliers (mirror CombatBallistics in game/src/rules).
+# A hit to the head is markedly more lethal than a limb hit so shot placement
+# meaningfully changes time-to-kill; torso is the reference (1.0).
+ZONE_HEAD_MULTIPLIER = 2.75
+ZONE_TORSO_MULTIPLIER = 1.0
+ZONE_ARM_MULTIPLIER = 0.70
+ZONE_LEG_MULTIPLIER = 0.65
+HEAD_ARMOR_FACTOR = 0.5
+
+VALID_ZONES = ("head", "torso", "arm", "leg")
+ZONE_MULTIPLIERS = {
+    "head": ZONE_HEAD_MULTIPLIER,
+    "torso": ZONE_TORSO_MULTIPLIER,
+    "arm": ZONE_ARM_MULTIPLIER,
+    "leg": ZONE_LEG_MULTIPLIER,
+}
+
+
+def zone_multiplier(zone: str) -> float:
+    """Return the damage multiplier for a hit zone (defaults to torso)."""
+    return float(ZONE_MULTIPLIERS.get(zone, ZONE_TORSO_MULTIPLIER))
+
+
+def is_valid_zone(zone: str) -> bool:
+    """Return True if zone is a recognised hit location."""
+    return zone in VALID_ZONES
+
+
+def distance_falloff(distance: float, falloff_start: float, weapon_range: float, falloff_min: float) -> float:
+    """Linear damage falloff: 1.0 within falloff_start, falloff_min at/beyond range."""
+    dist = max(0.0, float(distance))
+    start = max(0.0, float(falloff_start))
+    max_range = max(0.0, float(weapon_range))
+    minimum = max(0.0, min(1.0, float(falloff_min)))
+    if dist <= start:
+        return 1.0
+    if max_range <= start or dist >= max_range:
+        return minimum
+    t = (dist - start) / (max_range - start)
+    return 1.0 + (minimum - 1.0) * t
+
+
+def calculate_hit_damage(
+    base_damage: int,
+    zone: str,
+    distance: float,
+    weapon_range: float,
+    falloff_start: float,
+    falloff_min: float,
+    armor_value: float = 0.0,
+) -> int:
+    """Calculate damage for a hit at a given zone and distance.
+
+    Applies the zone multiplier, linear distance falloff and optional armour
+    reduction, flooring at 1 damage so every hit still registers.
+    """
+    base = max(1, int(base_damage))
+    mult = zone_multiplier(zone)
+    falloff = distance_falloff(distance, falloff_start, weapon_range, falloff_min)
+    scaled = max(1, int(float(base) * mult * falloff))
+    if armor_value <= 0.0:
+        return scaled
+    effective_armor = float(armor_value) * (HEAD_ARMOR_FACTOR if zone == "head" else 1.0)
+    reduced = float(scaled) - (float(scaled) * ARMOR_REDUCTION_PER_POINT * effective_armor)
+    return max(1, int(reduced))
+
 
 @dataclass
 class Weapon:

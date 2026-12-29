@@ -46,3 +46,8 @@ output/
 # Temporary files
 *.tmp
 *.temp
+
+# Generated lookdev evidence / probe output (keep outside repo; committed baseline
+# JSON under lookdev/perf_baselines is the only tracked artifact)
+lookdev-shots/
+_samples/

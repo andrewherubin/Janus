@@ -135,12 +135,12 @@ def test_manifest_encodes_reconciled_performance_and_lod_limits():
     ambient = data["ambient_battle"]
     assert ambient["enabled"] is True
     assert ambient["friendly_actors"] == 18
-    assert ambient["enemy_actors"] == 10
-    assert ambient["friendly_actors"] + ambient["enemy_actors"] == 28
-    assert ambient["rear_friendly_actors"] == 12
-    assert ambient["nml_enemy_actors"] == 4
-    assert ambient["enemy_trench_garrison_actors"] == 6
-    assert ambient["enemy_ridge_outpost_actors"] == 4
+    assert ambient["enemy_actors"] == 13
+    assert ambient["friendly_actors"] + ambient["enemy_actors"] == 31
+    assert ambient["rear_friendly_actors"] == 10
+    assert ambient["nml_enemy_actors"] == 5
+    assert ambient["enemy_trench_garrison_actors"] == 8
+    assert ambient["enemy_ridge_outpost_actors"] == 5
     assert ambient["enemy_trench_garrison_actors"] + ambient["enemy_ridge_outpost_actors"] == ambient["enemy_actors"]
     assert ambient["actor_update_far_hz"] <= 12.0
     assert ambient["actor_update_near_distance_m"] <= 35.0
@@ -152,7 +152,7 @@ def test_manifest_encodes_reconciled_performance_and_lod_limits():
     assert ambient["enemy_garrison_suppressible"] is True
     assert ambient["enemy_garrison_duck_after_shot"] is True
     assert ambient["enemy_garrison_relocates"] is True
-    assert ambient["garrison_respawn_s"] == [10.0, 16.0]
+    assert ambient["garrison_respawn_s"] == [8.0, 12.0]
     assert ambient["garrison_player_facing_cos"] == 0.25
     assert "combat_fairness" in data
     assert data["ballistics"]["projectile_pool"] == 128

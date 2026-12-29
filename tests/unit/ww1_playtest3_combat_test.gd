@@ -116,10 +116,10 @@ func test_garrison_and_shared_shot_boundary_contract() -> void:
 	var standards: Dictionary = _json(STANDARDS_PATH)
 	var ambient: Dictionary = standards["ambient_battle"] as Dictionary
 	assert_eq(int(ambient["friendly_actors"]), 18)
-	assert_eq(int(ambient["enemy_trench_garrison_actors"]), 6)
-	assert_eq(int(ambient["enemy_ridge_outpost_actors"]), 4)
-	assert_eq(int(ambient["enemy_actors"]), 10)
-	assert_eq(int(ambient["friendly_actors"]) + int(ambient["enemy_actors"]), 28)
+	assert_eq(int(ambient["enemy_trench_garrison_actors"]), 8)
+	assert_eq(int(ambient["enemy_ridge_outpost_actors"]), 5)
+	assert_eq(int(ambient["enemy_actors"]), 13)
+	assert_eq(int(ambient["friendly_actors"]) + int(ambient["enemy_actors"]), 31)
 	assert_true(bool(ambient["enemy_garrison_damage_to_player"]))
 	assert_true(bool(ambient["enemy_garrison_killable"]))
 	assert_true(bool(ambient["enemy_garrison_uses_shared_shot_boundary"]))
@@ -129,7 +129,7 @@ func test_garrison_and_shared_shot_boundary_contract() -> void:
 	assert_false(bool(ambient["affects_wave_or_probe_counts"]))
 	var amb_src: String = FileAccess.get_file_as_string(AMBIENT_SCRIPT)
 	for token in [
-		"ENEMY_TRENCH_ACTORS := 6", "ENEMY_RIDGE_ACTORS := 4", "ENEMY_ACTORS := ENEMY_TRENCH_ACTORS + ENEMY_RIDGE_ACTORS",
+		"ENEMY_TRENCH_ACTORS := 8", "ENEMY_RIDGE_ACTORS := 5", "ENEMY_ACTORS := ENEMY_TRENCH_ACTORS + ENEMY_RIDGE_ACTORS",
 		"get_hittable_garrison", "apply_garrison_hit", "suppress_near",
 		"_pick_ridge_picket_positions", "resolve_incoming_shot", "_update_garrison_threat",
 		"garrison_shots_at_player", "garrison_kills", "garrison_suppressed_events",

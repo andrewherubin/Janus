@@ -239,8 +239,8 @@ def test_committed_manifest_buses_and_events_match_soft_mix_policy():
         assert standard_mix[key] == spec.SOFT_MIX_TOP_LEVEL_BUS_TRIMS_DB[name]
     assert standard_mix["bus_trims_db"] == spec.SOFT_MIX_SUB_BUS_TRIMS_DB
     assert standard_mix["lowpass_hz"] == spec.SOFT_MIX_LOWPASS_HZ
-    assert standard_mix["trench_constant_beds"] == 0
-    assert standard_mix["trench_detail_emitters"] == 0
+    assert standard_mix["trench_constant_beds"] == 2
+    assert standard_mix["trench_detail_emitters"] == 2
 
 
 def test_soft_mix_event_helper_handles_missing_fields_and_unknown_category():
