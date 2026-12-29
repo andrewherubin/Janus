@@ -4227,6 +4227,7 @@ func get_snapshot() -> Dictionary:
 		"projectiles_spawned_total": projectiles_spawned_total,
 		"extraction_inside": _extraction_inside,
 		"projectiles": _projectile_specs(),
+		"ambient": ambient.call("get_snapshot") if ambient != null and is_instance_valid(ambient) and ambient.has_method("get_snapshot") else {},
 	}
 	var player_snap: Dictionary = player.get_player_snapshot()
 	return Rules.mission_snapshot(mission_id, player_side, seed_value, state.snapshot(), player_snap, extras)
@@ -4288,6 +4289,8 @@ func restore_snapshot(snapshot: Dictionary) -> bool:
 	_restore_projectiles_from_snapshot(extras.get("projectiles", []) as Array)
 	if fx != null and fx.has_method("clear_projectile_trails"):
 		fx.clear_projectile_trails()
+	if ambient != null and is_instance_valid(ambient) and ambient.has_method("restore_snapshot"):
+		ambient.call("restore_snapshot", extras.get("ambient", {}) as Dictionary)
 	mission_finished = false
 	result = {}
 	_result_panel_shown = false

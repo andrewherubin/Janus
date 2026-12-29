@@ -1219,6 +1219,139 @@ func shutdown() -> void:
 	_initialized = false
 
 
+func get_snapshot() -> Dictionary:
+	var actors: Array = []
+	for rec_v in _actors:
+		var rec: Dictionary = rec_v as Dictionary
+		var ap: Vector3 = rec.get("pos", Vector3.ZERO) as Vector3
+		var tp: Vector3 = rec.get("target_pos", Vector3.ZERO) as Vector3
+		actors.append({
+			"side": str(rec.get("side", "")), "gid": int(rec.get("gid", -1)),
+			"home": [snappedf(float((rec.get("home", Vector3.ZERO) as Vector3).x), 0.001), snappedf(float((rec.get("home", Vector3.ZERO) as Vector3).y), 0.001), snappedf(float((rec.get("home", Vector3.ZERO) as Vector3).z), 0.001)],
+			"pos": [snappedf(ap.x, 0.001), snappedf(ap.y, 0.001), snappedf(ap.z, 0.001)],
+			"yaw": snappedf(float(rec.get("yaw", 0.0)), 0.01),
+			"base_yaw": snappedf(float(rec.get("base_yaw", 0.0)), 0.01),
+			"role": str(rec.get("role", "")), "state": str(rec.get("state", "engage")),
+			"state_t": snappedf(float(rec.get("state_t", 0.0)), 0.001),
+			"target_pos": [snappedf(tp.x, 0.001), snappedf(tp.y, 0.001), snappedf(tp.z, 0.001)],
+			"burst_left": int(rec.get("burst_left", 0)),
+			"shot_t": snappedf(float(rec.get("shot_t", 0.0)), 0.001),
+			"crouch": snappedf(float(rec.get("crouch", 0.0)), 0.001),
+			"aim": bool(rec.get("aim", false)),
+			"patrol_speed": snappedf(float(rec.get("patrol_speed", 0.0)), 0.001),
+			"route_i": int(rec.get("route_i", 0)), "route_dir": int(rec.get("route_dir", 1)),
+			"combatant": bool(rec.get("combatant", true)), "rear_safe": bool(rec.get("rear_safe", false)),
+			"down_t": snappedf(float(rec.get("down_t", 0.0)), 0.001), "vis_t": snappedf(float(rec.get("vis_t", 0.0)), 0.001),
+			"dead": bool(rec.get("dead", false)),
+			"post_kind": str(rec.get("post_kind", "trench")),
+			"garrison": bool(rec.get("garrison", false)),
+			"health": snappedf(float(rec.get("health", 0.0)), 0.1),
+			"awareness_t": snappedf(float(rec.get("awareness_t", 0.0)), 0.001),
+			"aim_t": snappedf(float(rec.get("aim_t", 0.0)), 0.001),
+			"shots_at_player": int(rec.get("shots_at_player", 0)),
+			"suppressed_t": snappedf(float(rec.get("suppressed_t", 0.0)), 0.001),
+			"lost_player_t": snappedf(float(rec.get("lost_player_t", 0.0)), 0.001),
+			"fire_cd": snappedf(float(rec.get("fire_cd", 0.0)), 0.001),
+			"lod": int(rec.get("lod", 2)),
+			"applied_speed": snappedf(float(rec.get("applied_speed", 0.0)), 0.001),
+			"applied_crouch": snappedf(float(rec.get("applied_crouch", 0.0)), 0.001),
+			"applied_aim": bool(rec.get("applied_aim", false)),
+			"applied_yaw": snappedf(float(rec.get("applied_yaw", 0.0)), 0.01),
+		})
+	return {
+		"rng_state": _rng.state, "rng_seed": _rng.seed,
+		"shots_friend": shots_friend, "shots_enemy": shots_enemy, "shots_distant": shots_distant,
+		"shells_fired": shells_fired, "flares_fired": flares_fired, "down_events": down_events,
+		"tracer_spawns_total": tracer_spawns_total, "flash_spawns_total": flash_spawns_total,
+		"garrison_shots_at_player": garrison_shots_at_player, "garrison_hits": garrison_hits,
+		"garrison_near_misses": garrison_near_misses, "garrison_kills": garrison_kills,
+		"garrison_suppressed_events": garrison_suppressed_events, "garrison_next_id": _garrison_next_id,
+		"tracer_cursor": _tracer_cursor, "flash_cursor": _flash_cursor,
+		"distant_tracer_t": _distant_tracer_t, "distant_shell_t": _distant_shell_t, "distant_flare_t": _distant_flare_t,
+		"down_t": _down_t, "audio_gate": _audio_gate,
+		"actors": actors,
+	}
+
+
+func restore_snapshot(snap: Dictionary) -> void:
+	if snap.is_empty():
+		return
+	_rng.state = int(snap.get("rng_state", _rng.state))
+	shots_friend = int(snap.get("shots_friend", shots_friend))
+	shots_enemy = int(snap.get("shots_enemy", shots_enemy))
+	shots_distant = int(snap.get("shots_distant", shots_distant))
+	shells_fired = int(snap.get("shells_fired", shells_fired))
+	flares_fired = int(snap.get("flares_fired", flares_fired))
+	down_events = int(snap.get("down_events", down_events))
+	tracer_spawns_total = int(snap.get("tracer_spawns_total", tracer_spawns_total))
+	flash_spawns_total = int(snap.get("flash_spawns_total", flash_spawns_total))
+	garrison_shots_at_player = int(snap.get("garrison_shots_at_player", garrison_shots_at_player))
+	garrison_hits = int(snap.get("garrison_hits", garrison_hits))
+	garrison_near_misses = int(snap.get("garrison_near_misses", garrison_near_misses))
+	garrison_kills = int(snap.get("garrison_kills", garrison_kills))
+	garrison_suppressed_events = int(snap.get("garrison_suppressed_events", garrison_suppressed_events))
+	_garrison_next_id = int(snap.get("garrison_next_id", _garrison_next_id))
+	_tracer_cursor = int(snap.get("tracer_cursor", _tracer_cursor))
+	_flash_cursor = int(snap.get("flash_cursor", _flash_cursor))
+	_distant_tracer_t = float(snap.get("distant_tracer_t", _distant_tracer_t))
+	_distant_shell_t = float(snap.get("distant_shell_t", _distant_shell_t))
+	_distant_flare_t = float(snap.get("distant_flare_t", _distant_flare_t))
+	_down_t = float(snap.get("down_t", _down_t))
+	_audio_gate = float(snap.get("audio_gate", _audio_gate))
+	for e in _tracers:
+		(e["node"] as MeshInstance3D).visible = false
+		e["active"] = false
+		e["t"] = 0.0
+	for e in _flashes:
+		(e["node"] as MeshInstance3D).visible = false
+		if e.has("light"):
+			(e["light"] as OmniLight3D).visible = false
+		e["active"] = false
+		e["t"] = 0.0
+	var arr: Array = snap.get("actors", []) as Array
+	for i in range(mini(arr.size(), _actors.size())):
+		var rec: Dictionary = _actors[i] as Dictionary
+		var s: Dictionary = arr[i] as Dictionary
+		var p := s.get("pos", [0,0,0]) as Array
+		var h := s.get("home", [0,0,0]) as Array
+		var tp := s.get("target_pos", [0,0,0]) as Array
+		var pos := Vector3(float(p[0]), float(p[1]), float(p[2])) if p.size()>=3 else rec.get("pos", Vector3.ZERO) as Vector3
+		rec["pos"] = pos
+		rec["home"] = Vector3(float(h[0]), float(h[1]), float(h[2])) if h.size()>=3 else rec.get("home", pos)
+		rec["target_pos"] = Vector3(float(tp[0]), float(tp[1]), float(tp[2])) if tp.size()>=3 else rec.get("target_pos", pos)
+		rec["yaw"] = float(s.get("yaw", rec.get("yaw", 0.0)))
+		rec["base_yaw"] = float(s.get("base_yaw", rec.get("base_yaw", 0.0)))
+		rec["state"] = str(s.get("state", rec.get("state", "engage")))
+		rec["state_t"] = float(s.get("state_t", rec.get("state_t", 0.0)))
+		rec["burst_left"] = int(s.get("burst_left", rec.get("burst_left", 0)))
+		rec["shot_t"] = float(s.get("shot_t", rec.get("shot_t", 0.0)))
+		rec["crouch"] = float(s.get("crouch", rec.get("crouch", 0.0)))
+		rec["aim"] = bool(s.get("aim", rec.get("aim", false)))
+		rec["route_i"] = int(s.get("route_i", rec.get("route_i", 0)))
+		rec["route_dir"] = int(s.get("route_dir", rec.get("route_dir", 1)))
+		rec["down_t"] = float(s.get("down_t", rec.get("down_t", 0.0)))
+		rec["vis_t"] = float(s.get("vis_t", rec.get("vis_t", 0.0)))
+		rec["dead"] = bool(s.get("dead", rec.get("dead", false)))
+		rec["health"] = float(s.get("health", rec.get("health", 0.0)))
+		rec["awareness_t"] = float(s.get("awareness_t", rec.get("awareness_t", 0.0)))
+		rec["aim_t"] = float(s.get("aim_t", rec.get("aim_t", 0.0)))
+		rec["shots_at_player"] = int(s.get("shots_at_player", rec.get("shots_at_player", 0)))
+		rec["suppressed_t"] = float(s.get("suppressed_t", rec.get("suppressed_t", 0.0)))
+		rec["lost_player_t"] = float(s.get("lost_player_t", rec.get("lost_player_t", 0.0)))
+		rec["fire_cd"] = float(s.get("fire_cd", rec.get("fire_cd", 0.0)))
+		rec["applied_speed"] = float(s.get("applied_speed", rec.get("applied_speed", 0.0)))
+		rec["applied_crouch"] = float(s.get("applied_crouch", rec.get("applied_crouch", 0.0)))
+		rec["applied_aim"] = bool(s.get("applied_aim", rec.get("applied_aim", false)))
+		rec["applied_yaw"] = float(s.get("applied_yaw", rec.get("applied_yaw", 0.0)))
+		var actor: Node3D = rec.get("actor", null) as Node3D
+		if actor != null and is_instance_valid(actor):
+			actor.position = pos
+			actor.rotation.y = deg_to_rad(float(rec["yaw"]) + 180.0)
+			actor.visible = not bool(rec.get("dead", false))
+			actor.call("set_facing_yaw", float(rec["yaw"]))
+			actor.call("set_state", float(rec.get("applied_speed", 0.0)), float(rec.get("applied_crouch", 0.0)), bool(rec.get("applied_aim", false)))
+
+
 func get_state() -> Dictionary:
 	var by_side: Dictionary = {}
 	var states: Dictionary = {}
