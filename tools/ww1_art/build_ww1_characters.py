@@ -68,13 +68,13 @@ FACTION_SPECS: Dict[str, dict] = {
         "title": "British 1916 rifleman (1902 Pattern Service Dress)",
         "macros": {"gender": 0.0, "age": 0.60, "muscle": 0.63, "weight": 0.52, "height": 0.56, "proportions": 0.55, "african": 0.0, "asian": 0.0, "caucasian": 1.0},
         "skin_file": "middleage_caucasian_male.mhmat",
-        "skin_tint": "#b2a595",
+        "skin_tint": "#b6a997",
         "eye_file": "low-poly.mhclo",
         "brow_file": "eyebrow001.mhclo",
         "lash_file": "eyelashes01.mhclo",
         "hair_tint": "#3a2d21",
-        "skin_grime": 0.42,
-        "stubble": 0.40,
+        "skin_grime": 0.34,
+        "stubble": 0.36,
         "body_targets": [("measure-upperarm-length-incr", 0.50), ("measure-lowerarm-length-incr", 0.50)],
         "face_targets": [
             ("head-square", 0.55), ("chin-width-incr", 0.45), ("chin-prominent-incr", 0.25),
@@ -83,7 +83,7 @@ FACTION_SPECS: Dict[str, dict] = {
             ("forehead-temple-incr", 0.30), ("r-eye-bag-incr", 0.30),
             ("mouth-upperlip-volume-decr", 0.25),
         ],
-        "face": {"lip_hex": "#7d564e", "cheek_red": 0.22, "eye_bag": 0.30, "moustache": 0.72, "scar": 0.75},
+        "face": {"lip_hex": "#7d564e", "cheek_red": 0.20, "eye_bag": 0.26, "moustache": 0.68, "scar": 0.65},
         "brow_highlight": "#6d5842",
         "lash_tint": "#211913",
     },
@@ -92,13 +92,13 @@ FACTION_SPECS: Dict[str, dict] = {
         "title": "German 1916 infantryman (M1910/15 feldgrau)",
         "macros": {"gender": 0.0, "age": 0.44, "muscle": 0.66, "weight": 0.51, "height": 0.595, "proportions": 0.52, "african": 0.0, "asian": 0.0, "caucasian": 1.0},
         "skin_file": "young_caucasian_male2.mhmat",
-        "skin_tint": "#aba094",
+        "skin_tint": "#afa497",
         "eye_file": "low-poly.mhclo",
         "brow_file": "eyebrow004.mhclo",
         "lash_file": "eyelashes01.mhclo",
         "hair_tint": "#40332a",
-        "skin_grime": 0.44,
-        "stubble": 0.34,
+        "skin_grime": 0.36,
+        "stubble": 0.30,
         "body_targets": [("measure-upperarm-length-incr", 0.50), ("measure-lowerarm-length-incr", 0.50)],
         "face_targets": [
             ("head-oval", 0.45), ("chin-prominent-incr", 0.45), ("chin-height-incr", 0.25),
@@ -108,7 +108,7 @@ FACTION_SPECS: Dict[str, dict] = {
             ("l-ear-wing-incr", 0.35), ("r-ear-wing-incr", 0.35),
             ("mouth-upperlip-volume-decr", 0.30), ("forehead-trans-forward", 0.20),
         ],
-        "face": {"lip_hex": "#7a544c", "cheek_red": 0.15, "eye_bag": 0.15, "moustache": 0.45, "scar": 0.0},
+        "face": {"lip_hex": "#7a544c", "cheek_red": 0.14, "eye_bag": 0.14, "moustache": 0.42, "scar": 0.0},
         "brow_highlight": "#6a5440",
         "lash_tint": "#221a14",
     },
@@ -136,6 +136,10 @@ def clear_scene() -> None:
                     coll.remove(item)
                 except Exception:
                     pass
+    # remove stray default primitives that can survive in some Blender states
+    for o in list(bpy.data.objects):
+        if o.name.lower().startswith(("icosphere", "cube", "sphere")):
+            bpy.data.objects.remove(o, do_unlink=True)
     materials._IMAGE_CACHE.clear()
     bpy.context.scene.render.engine = "CYCLES"
 
@@ -203,35 +207,35 @@ def build_zones(faction: str, ph: HavenTextures, tex_paths: Dict[str, str], metr
     gz = metrics.ground_z
     z: Dict[str, ZoneMaterial] = {}
     if faction == "british":
-        z["brit_tunic"] = materials.make_cloth_zone("Brit_Tunic", ph, "poly_wool_herringbone", "#5b5442", rough_base=0.93, tile_scale=5.0, weave_scale=170.0, weave_bump=0.42, dirt_amount=0.60, ground_z=gz, variation=0.24, sleeve_wear=0.75)
-        z["brit_breeches"] = materials.make_cloth_zone("Brit_Breeches", ph, "poly_wool_herringbone", "#554e40", rough_base=0.93, tile_scale=4.8, weave_scale=170.0, weave_bump=0.40, dirt_amount=0.56, ground_z=gz, variation=0.20)
-        z["brit_puttee"] = materials.make_cloth_zone("Brit_Puttee", ph, "poly_wool_herringbone", "#675f4c", rough_base=0.93, tile_scale=6.4, weave_scale=195.0, weave_bump=0.52, dirt_amount=0.70, ground_z=gz, variation=0.18)
-        z["brit_webbing"] = materials.make_cloth_zone("Brit_Webbing", ph, "hessian_380", "#7a7259", rough_base=0.85, tile_scale=8.0, weave_scale=220.0, weave_bump=0.46, dirt_amount=0.42, ground_z=gz, variation=0.15)
-        z["brit_pack"] = materials.make_cloth_zone("Brit_Pack", ph, "hessian_380", "#6e6952", rough_base=0.87, tile_scale=6.8, weave_scale=200.0, weave_bump=0.42, dirt_amount=0.40, ground_z=gz, variation=0.16)
-        z["brit_roll"] = materials.make_cloth_zone("Brit_Roll", ph, "poly_wool_herringbone", "#5c5647", rough_base=0.94, tile_scale=4.4, weave_scale=165.0, weave_bump=0.38, dirt_amount=0.32, ground_z=gz, variation=0.16)
-        z["brit_fp_sleeve"] = materials.make_cloth_zone("Brit_FP_Sleeve", ph, "poly_wool_herringbone", "#5b5442", rough_base=0.93, tile_scale=6.6, weave_scale=220.0, weave_bump=0.66, dirt_amount=0.72, ground_z=gz, variation=0.26, group_override="fp_sleeve", sleeve_wear=1.0)
-        z["brit_helmet"] = materials.make_metal_zone("Brit_BrodiePaint", ph, "#42463a", metallic=0.36, rough_base=0.72, tile_scale=9.0, paint=True, dirt_amount=0.68, ground_z=gz, worn_metal_hex="#6b6860")
-        z["gear_leather_brown"] = materials.make_leather_zone("Gear_LeatherBrown", ph, "#5b422e", tile_scale=11.0, rough_base=0.60, dirt_amount=0.44, ground_z=gz)
-        z["gear_leather_black"] = materials.make_leather_zone("Gear_BootBlack", ph, "#322a24", tile_scale=10.0, rough_base=0.62, dirt_amount=0.76, ground_z=gz, scuff=0.50)
-        z["gear_leather_dark"] = materials.make_leather_zone("Gear_LeatherDark", ph, "#2c241d", tile_scale=12.0, rough_base=0.58, dirt_amount=0.30, ground_z=gz)
-        z["gear_canvas_strap"] = materials.make_cloth_zone("Gear_CanvasStrap", ph, "hessian_380", "#5a5442", rough_base=0.90, tile_scale=14.0, weave_scale=260.0, weave_bump=0.42, dirt_amount=0.58, ground_z=gz, group_override="gear")
-        z["gear_brass"] = materials.make_metal_zone("Gear_Brass", ph, "#8e7a4c", metallic=0.78, rough_base=0.46, tile_scale=20.0, paint=False, dirt_amount=0.38, ground_z=gz, worn_metal_hex="#7f6d42", group="gear")
-        z["gear_steel"] = materials.make_metal_zone("Gear_Steel", ph, "#676b6c", metallic=0.82, rough_base=0.44, tile_scale=18.0, paint=False, dirt_amount=0.42, ground_z=gz, worn_metal_hex="#83868a", group="gear")
-        z["gear_wood"] = materials.make_leather_zone("Gear_Wood", ph, "#523623", tile_scale=18.0, rough_base=0.58, dirt_amount=0.24, ground_z=gz, scuff=0.15)
+        z["brit_tunic"] = materials.make_cloth_zone("Brit_Tunic", ph, "poly_wool_herringbone", "#635c49", rough_base=0.93, tile_scale=5.0, weave_scale=170.0, weave_bump=0.42, dirt_amount=0.52, ground_z=gz, variation=0.22, sleeve_wear=0.68)
+        z["brit_breeches"] = materials.make_cloth_zone("Brit_Breeches", ph, "poly_wool_herringbone", "#5e5746", rough_base=0.93, tile_scale=4.8, weave_scale=170.0, weave_bump=0.40, dirt_amount=0.50, ground_z=gz, variation=0.18)
+        z["brit_puttee"] = materials.make_cloth_zone("Brit_Puttee", ph, "poly_wool_herringbone", "#716956", rough_base=0.93, tile_scale=6.4, weave_scale=195.0, weave_bump=0.52, dirt_amount=0.62, ground_z=gz, variation=0.16)
+        z["brit_webbing"] = materials.make_cloth_zone("Brit_Webbing", ph, "hessian_380", "#8a8266", rough_base=0.86, tile_scale=8.0, weave_scale=220.0, weave_bump=0.46, dirt_amount=0.38, ground_z=gz, variation=0.14)
+        z["brit_pack"] = materials.make_cloth_zone("Brit_Pack", ph, "hessian_380", "#7d775d", rough_base=0.87, tile_scale=6.8, weave_scale=200.0, weave_bump=0.42, dirt_amount=0.36, ground_z=gz, variation=0.15)
+        z["brit_roll"] = materials.make_cloth_zone("Brit_Roll", ph, "poly_wool_herringbone", "#66604f", rough_base=0.94, tile_scale=4.4, weave_scale=165.0, weave_bump=0.38, dirt_amount=0.30, ground_z=gz, variation=0.16)
+        z["brit_fp_sleeve"] = materials.make_cloth_zone("Brit_FP_Sleeve", ph, "poly_wool_herringbone", "#635c49", rough_base=0.93, tile_scale=6.6, weave_scale=220.0, weave_bump=0.66, dirt_amount=0.62, ground_z=gz, variation=0.24, group_override="fp_sleeve", sleeve_wear=0.90)
+        z["brit_helmet"] = materials.make_metal_zone("Brit_BrodiePaint", ph, "#4b5242", metallic=0.34, rough_base=0.74, tile_scale=9.0, paint=True, dirt_amount=0.60, ground_z=gz, worn_metal_hex="#6f6c64")
+        z["gear_leather_brown"] = materials.make_leather_zone("Gear_LeatherBrown", ph, "#634a35", tile_scale=11.0, rough_base=0.60, dirt_amount=0.40, ground_z=gz)
+        z["gear_leather_black"] = materials.make_leather_zone("Gear_BootBlack", ph, "#3a312a", tile_scale=10.0, rough_base=0.64, dirt_amount=0.68, ground_z=gz, scuff=0.48)
+        z["gear_leather_dark"] = materials.make_leather_zone("Gear_LeatherDark", ph, "#332a22", tile_scale=12.0, rough_base=0.58, dirt_amount=0.28, ground_z=gz)
+        z["gear_canvas_strap"] = materials.make_cloth_zone("Gear_CanvasStrap", ph, "hessian_380", "#645d49", rough_base=0.90, tile_scale=14.0, weave_scale=260.0, weave_bump=0.42, dirt_amount=0.50, ground_z=gz, group_override="gear")
+        z["gear_brass"] = materials.make_metal_zone("Gear_Brass", ph, "#8e7a4c", metallic=0.78, rough_base=0.46, tile_scale=20.0, paint=False, dirt_amount=0.34, ground_z=gz, worn_metal_hex="#7f6d42", group="gear")
+        z["gear_steel"] = materials.make_metal_zone("Gear_Steel", ph, "#6b6f70", metallic=0.80, rough_base=0.46, tile_scale=18.0, paint=False, dirt_amount=0.38, ground_z=gz, worn_metal_hex="#8a8d90", group="gear")
+        z["gear_wood"] = materials.make_leather_zone("Gear_Wood", ph, "#5a3d28", tile_scale=18.0, rough_base=0.58, dirt_amount=0.22, ground_z=gz, scuff=0.14)
     else:
-        z["ger_tunic"] = materials.make_cloth_zone("Ger_Tunic", ph, "poly_wool_herringbone", "#484f48", rough_base=0.93, tile_scale=5.1, weave_scale=170.0, weave_bump=0.42, dirt_amount=0.60, ground_z=gz, variation=0.24, sleeve_wear=0.75)
-        z["ger_fp_sleeve"] = materials.make_cloth_zone("Ger_FP_Sleeve", ph, "poly_wool_herringbone", "#484f48", rough_base=0.93, tile_scale=6.6, weave_scale=220.0, weave_bump=0.66, dirt_amount=0.72, ground_z=gz, variation=0.26, group_override="fp_sleeve", sleeve_wear=1.0)
-        z["ger_breeches"] = materials.make_cloth_zone("Ger_Breeches", ph, "poly_wool_herringbone", "#4b514c", rough_base=0.93, tile_scale=4.8, weave_scale=170.0, weave_bump=0.40, dirt_amount=0.56, ground_z=gz, variation=0.20)
-        z["ger_canvas"] = materials.make_cloth_zone("Ger_Canvas", ph, "hessian_380", "#706b57", rough_base=0.87, tile_scale=6.8, weave_scale=205.0, weave_bump=0.42, dirt_amount=0.44, ground_z=gz, variation=0.16)
-        z["ger_felt"] = materials.make_cloth_zone("Ger_Felt", ph, "poly_wool_herringbone", "#656357", rough_base=0.94, tile_scale=5.4, weave_scale=185.0, weave_bump=0.40, dirt_amount=0.42, ground_z=gz, variation=0.16)
-        z["ger_helmet"] = materials.make_metal_zone("Ger_StahlhelmPaint", ph, "#3b423c", metallic=0.34, rough_base=0.72, tile_scale=9.0, paint=True, dirt_amount=0.68, ground_z=gz, worn_metal_hex="#676963")
-        z["ger_leather"] = materials.make_leather_zone("Ger_LeatherBrown", ph, "#5d4532", tile_scale=11.0, rough_base=0.58, dirt_amount=0.44, ground_z=gz)
-        z["ger_leather_black"] = materials.make_leather_zone("Ger_JackbootLeather", ph, "#302923", tile_scale=9.5, rough_base=0.60, dirt_amount=0.78, ground_z=gz, scuff=0.52)
-        z["ger_leather_dark"] = materials.make_leather_zone("Ger_LeatherDark", ph, "#29211b", tile_scale=12.0, rough_base=0.58, dirt_amount=0.30, ground_z=gz)
-        z["ger_metal_steel"] = materials.make_metal_zone("Ger_Steel", ph, "#5f6360", metallic=0.68, rough_base=0.54, tile_scale=16.0, paint=False, dirt_amount=0.52, ground_z=gz, worn_metal_hex="#7d807c", group="gear")
-        z["ger_aluminium"] = materials.make_metal_zone("Ger_Aluminium", ph, "#8f9390", metallic=0.84, rough_base=0.40, tile_scale=18.0, paint=False, dirt_amount=0.34, ground_z=gz, worn_metal_hex="#a5a8a4", group="gear")
-        z["ger_brass"] = materials.make_metal_zone("Ger_Brass", ph, "#8a7648", metallic=0.78, rough_base=0.46, tile_scale=20.0, paint=False, dirt_amount=0.38, ground_z=gz, worn_metal_hex="#7f6d42", group="gear")
-        z["ger_wood"] = materials.make_leather_zone("Ger_Wood", ph, "#4c3420", tile_scale=18.0, rough_base=0.58, dirt_amount=0.24, ground_z=gz, scuff=0.15)
+        z["ger_tunic"] = materials.make_cloth_zone("Ger_Tunic", ph, "poly_wool_herringbone", "#545c54", rough_base=0.93, tile_scale=5.1, weave_scale=170.0, weave_bump=0.42, dirt_amount=0.52, ground_z=gz, variation=0.22, sleeve_wear=0.68)
+        z["ger_fp_sleeve"] = materials.make_cloth_zone("Ger_FP_Sleeve", ph, "poly_wool_herringbone", "#545c54", rough_base=0.93, tile_scale=6.6, weave_scale=220.0, weave_bump=0.66, dirt_amount=0.62, ground_z=gz, variation=0.24, group_override="fp_sleeve", sleeve_wear=0.90)
+        z["ger_breeches"] = materials.make_cloth_zone("Ger_Breeches", ph, "poly_wool_herringbone", "#575e58", rough_base=0.93, tile_scale=4.8, weave_scale=170.0, weave_bump=0.40, dirt_amount=0.50, ground_z=gz, variation=0.18)
+        z["ger_canvas"] = materials.make_cloth_zone("Ger_Canvas", ph, "hessian_380", "#7a755f", rough_base=0.87, tile_scale=6.8, weave_scale=205.0, weave_bump=0.42, dirt_amount=0.40, ground_z=gz, variation=0.15)
+        z["ger_felt"] = materials.make_cloth_zone("Ger_Felt", ph, "poly_wool_herringbone", "#706e61", rough_base=0.94, tile_scale=5.4, weave_scale=185.0, weave_bump=0.40, dirt_amount=0.38, ground_z=gz, variation=0.15)
+        z["ger_helmet"] = materials.make_metal_zone("Ger_StahlhelmPaint", ph, "#4a524b", metallic=0.32, rough_base=0.74, tile_scale=9.0, paint=True, dirt_amount=0.60, ground_z=gz, worn_metal_hex="#6f716a")
+        z["ger_leather"] = materials.make_leather_zone("Ger_LeatherBrown", ph, "#654d38", tile_scale=11.0, rough_base=0.58, dirt_amount=0.40, ground_z=gz)
+        z["ger_leather_black"] = materials.make_leather_zone("Ger_JackbootLeather", ph, "#38302a", tile_scale=9.5, rough_base=0.62, dirt_amount=0.70, ground_z=gz, scuff=0.48)
+        z["ger_leather_dark"] = materials.make_leather_zone("Ger_LeatherDark", ph, "#312824", tile_scale=12.0, rough_base=0.58, dirt_amount=0.28, ground_z=gz)
+        z["ger_metal_steel"] = materials.make_metal_zone("Ger_Steel", ph, "#666a67", metallic=0.66, rough_base=0.56, tile_scale=16.0, paint=False, dirt_amount=0.46, ground_z=gz, worn_metal_hex="#848784", group="gear")
+        z["ger_aluminium"] = materials.make_metal_zone("Ger_Aluminium", ph, "#949896", metallic=0.82, rough_base=0.42, tile_scale=18.0, paint=False, dirt_amount=0.30, ground_z=gz, worn_metal_hex="#a8aba8", group="gear")
+        z["ger_brass"] = materials.make_metal_zone("Ger_Brass", ph, "#8a7648", metallic=0.78, rough_base=0.46, tile_scale=20.0, paint=False, dirt_amount=0.34, ground_z=gz, worn_metal_hex="#7f6d42", group="gear")
+        z["ger_wood"] = materials.make_leather_zone("Ger_Wood", ph, "#563b25", tile_scale=18.0, rough_base=0.58, dirt_amount=0.22, ground_z=gz, scuff=0.14)
 
     # skin group
     eye_pts = list(metrics.eye_positions.values())
@@ -792,8 +796,45 @@ def decimate_to(obj: bpy.types.Object, target_tris: int) -> int:
     return tri_count(obj)
 
 
+def _remove_stray_meshes(keep: Sequence[bpy.types.Object]) -> None:
+    keep_names = {o.name for o in keep}
+    for o in list(bpy.data.objects):
+        if o.type != "MESH":
+            continue
+        if o.name in keep_names:
+            continue
+        # Remove any mesh not explicitly kept (stray primitives/accidental meshes).
+        # Unlink from all collections first, then remove data-block.
+        try:
+            for c in list(o.users_collection):
+                c.objects.unlink(o)
+        except Exception:
+            pass
+        try:
+            bpy.data.objects.remove(o, do_unlink=True)
+        except ReferenceError:
+            # Object may already be removed; ignore.
+            pass
+
+
 def export_glb(arm_obj: bpy.types.Object, meshes: Sequence[bpy.types.Object], path: str) -> None:
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    _remove_stray_meshes([arm_obj, *meshes])
+    # Hide and unlink any stray meshes so they are never exported.
+    for o in list(bpy.data.objects):
+        if o in (arm_obj, *meshes):
+            continue
+        try:
+            o.hide_set(True)
+            o.hide_render = True
+            for c in list(o.users_collection):
+                c.objects.unlink(o)
+        except Exception:
+            pass
+        try:
+            bpy.data.objects.remove(o, do_unlink=True)
+        except Exception:
+            pass
     bpy.ops.object.select_all(action="DESELECT")
     arm_obj.hide_set(False)
     arm_obj.hide_render = False

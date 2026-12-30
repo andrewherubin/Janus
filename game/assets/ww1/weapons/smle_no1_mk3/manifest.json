@@ -40,17 +40,17 @@
   "lods": {
     "lod0": {
       "file": "smle_no1_mk3_lod0.glb",
-      "bytes": 868696,
-      "sha256": "5282ba69682495436637b55ef935cc69b7c99aa8ba4cd41d853bcb86f0ad161f",
-      "tris": 26752,
+      "bytes": 846348,
+      "sha256": "4f1df832a884cfbdda617d86c4b8b75c44b7b94701a40d785266b5e22970de6e",
+      "tris": 26032,
       "node_tris": {
-        "Body": 16760,
-        "Bolt": 3956,
-        "Trigger": 428,
-        "Magazine": 980,
-        "RearSight": 1672,
-        "FrontSight": 972,
-        "Sling": 1984
+        "Body": 16728,
+        "Bolt": 3916,
+        "FrontSight": 876,
+        "Magazine": 884,
+        "RearSight": 1220,
+        "Sling": 1984,
+        "Trigger": 424
       },
       "material_slots": 1,
       "material_name": "smle_no1_mk3_lod0_pbr",
@@ -116,17 +116,17 @@
     },
     "world": {
       "file": "smle_no1_mk3_world.glb",
-      "bytes": 134340,
-      "sha256": "ec59bba32ba09b6a98f90244afc0f7ec8a58426bb41c9de725e71e29f15aa5a5",
-      "tris": 2520,
+      "bytes": 134256,
+      "sha256": "52a6d738680d96d7613bd1190c17d3ad71d7b3ed6f384e655f7e1479a62b800d",
+      "tris": 2512,
       "node_tris": {
         "Body": 1650,
         "Bolt": 358,
-        "Trigger": 42,
+        "FrontSight": 66,
         "Magazine": 107,
-        "RearSight": 93,
-        "FrontSight": 70,
-        "Sling": 200
+        "RearSight": 89,
+        "Sling": 200,
+        "Trigger": 42
       },
       "material_slots": 1,
       "material_name": "smle_no1_mk3_world_pbr",
@@ -166,7 +166,7 @@
         0.0,
         -0.0
       ],
-      "lod0_tris": 16760,
+      "lod0_tris": 16728,
       "moving": false
     },
     "Bolt": {
@@ -176,7 +176,7 @@
         0.0,
         -0.07
       ],
-      "lod0_tris": 3956,
+      "lod0_tris": 3916,
       "moving": true
     },
     "Trigger": {
@@ -186,7 +186,7 @@
         -0.04,
         -0.016
       ],
-      "lod0_tris": 428,
+      "lod0_tris": 424,
       "moving": true
     },
     "Magazine": {
@@ -196,7 +196,7 @@
         -0.036,
         -0.164
       ],
-      "lod0_tris": 980,
+      "lod0_tris": 884,
       "moving": true
     },
     "RearSight": {
@@ -206,7 +206,7 @@
         0.016,
         -0.346
       ],
-      "lod0_tris": 1672,
+      "lod0_tris": 1220,
       "moving": true
     },
     "FrontSight": {
@@ -216,7 +216,7 @@
         0.008,
         -0.882
       ],
-      "lod0_tris": 972,
+      "lod0_tris": 876,
       "moving": true
     },
     "Sling": {

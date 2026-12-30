@@ -193,23 +193,23 @@
   "files": [
     {
       "file": "german_rifleman_lod0.glb",
-      "bytes": 9856104,
-      "sha256": "e2a8e93954aeaa5365d6ddbeb2fee1383dad20d10a010f4f475961bb49e6f70a"
+      "bytes": 9439264,
+      "sha256": "997eed54442ae6c79daf6603ddcb8f23f4bec753469546e177581082f509d006"
     },
     {
       "file": "german_rifleman_lod1.glb",
-      "bytes": 3638624,
-      "sha256": "a62c5dbb227d97d82263a8e53fdb553f5a250b32072366de5b15dd48a802e628"
+      "bytes": 3420768,
+      "sha256": "74eb56b5e58cd487885181d31bd073ef3dafb9a4dff3588f34fab109b0b87878"
     },
     {
       "file": "german_rifleman_lod2.glb",
-      "bytes": 2269524,
-      "sha256": "b120aae648dd6925d3efc60fc167f6155e2354638634d8da5fab01455281ff16"
+      "bytes": 2182656,
+      "sha256": "16a6d3dd1484bf2f75a5d9425bbd31d180b3057148f29fceb9122d11267825f2"
     },
     {
       "file": "german_rifleman_fp_arms.glb",
-      "bytes": 2915364,
-      "sha256": "39250a80a090832c99de19a9b31802dd239609a3f18de55ffbc034e30e46cf45"
+      "bytes": 2804948,
+      "sha256": "9153dafdbf4af624cee5750da398f061e8f58670fb15dd9e62d61798fedc9e6c"
     }
   ],
   "textures": [

@@ -54,8 +54,8 @@
   },
   "summary": {
     "module_count": 42,
-    "total_tris_lod0": 24143,
-    "total_glb_bytes": 3120036,
+    "total_tris_lod0": 24067,
+    "total_glb_bytes": 3175900,
     "total_lod1_glb_bytes": 1264100,
     "lod1_count": 26,
     "over_budget": [],
@@ -1970,8 +1970,8 @@
       "category": "trench_fixtures",
       "description": "Dugout entrance (1,020 tris): heavy timber frame/wing boards, pitched double-slope corrugated awning with ridge/purlins weighted by four roof sandbags, modeled dark timber-lined interior (boarded side/back walls, joists, floor, shelf), two burlap flaps, threshold/steps and two flanking sandbags.",
       "glb": "glb/dugout_entrance_a.glb",
-      "glb_bytes": 103120,
-      "tris": 1020,
+      "glb_bytes": 123752,
+      "tris": 968,
       "verts": 1665,
       "dimensions_m": [
         2.654,
@@ -2010,7 +2010,8 @@
         ],
         "ratio": 0.5,
         "glb_bytes": 60796,
-        "note": "Decimate collapse of LOD0; no separate LOD2 (LOD0 already within far-instance budget)"
+        "note": "Decimate collapse of LOD0; no separate LOD2 (LOD0 already within far-instance budget)",
+        "glb_sha256": "ae52a3fe18fdc8c87dff532cf68a5086f29119efa60f0bff2b6c4e5fdc5f153b"
       },
       "colliders": [
         {
@@ -2056,7 +2057,8 @@
           "note": "lintel and awning"
         }
       ],
-      "collision_note": "flank + lintel boxes leave the central doorway (x -0.6..0.6, y 0..1.8) open; +Z is the entrance"
+      "collision_note": "flank + lintel boxes leave the central doorway (x -0.6..0.6, y 0..1.8) open; +Z is the entrance",
+      "glb_sha256": "c82782089dc87cd82b312a10a5a4bc865dc49c9cecf84f05f94ce2c7ebb9c176"
     },
     {
       "id": "wire_picket_screw",
@@ -3254,8 +3256,8 @@
       "category": "supplies",
       "description": "Period two-gallon petrol/oil tin, 0.30 x 0.16 x 0.46 m: chamfered shoulder, embossed side ribs, fill cap, spout cap and strap handle; olive-drab parkerized tint.",
       "glb": "glb/petrol_can_a.glb",
-      "glb_bytes": 19488,
-      "tris": 172,
+      "glb_bytes": 28596,
+      "tris": 162,
       "verts": 304,
       "dimensions_m": [
         0.32,
@@ -3297,15 +3299,16 @@
           ]
         }
       ],
-      "collision_note": "one box"
+      "collision_note": "one box",
+      "glb_sha256": "d0b0d7b2cf881c6f7d03fa1920f76b8f0d0fb96d126a4be4e57e8a3305462321"
     },
     {
       "id": "pillbox_embrasure_a",
       "category": "fortification",
       "description": "Reinforced-concrete pillbox wall section with splayed MG embrasure, 2.84 m wide x 2.04 m high x 0.9 m deep: chipped corners, formwork plinth, bent rebar stubs and concrete rubble; firing side faces +Z.",
       "glb": "glb/pillbox_embrasure_a.glb",
-      "glb_bytes": 54648,
-      "tris": 350,
+      "glb_bytes": 80772,
+      "tris": 336,
       "verts": 892,
       "dimensions_m": [
         2.84,
@@ -3334,7 +3337,7 @@
       },
       "lod1": {
         "glb": "glb/pillbox_embrasure_a_lod1.glb",
-        "tris": 172,
+        "tris": 158,
         "verts": 440,
         "dimensions_m": [
           2.84,
@@ -3342,8 +3345,9 @@
           1.487
         ],
         "ratio": 0.5,
-        "glb_bytes": 28264,
-        "note": "Decimate collapse of LOD0; no separate LOD2 (LOD0 already within far-instance budget)"
+        "glb_bytes": 40976,
+        "note": "Decimate collapse of LOD0; no separate LOD2 (LOD0 already within far-instance budget)",
+        "glb_sha256": "96e53c07ea2083dfa2fc73bb54297d50e90738b8d9dd06410f5b1cc53166605f"
       },
       "colliders": [
         {
@@ -3360,7 +3364,8 @@
           ]
         }
       ],
-      "collision_note": "one solid box; firing slit is visual/cover cue only"
+      "collision_note": "one solid box; firing slit is visual/cover cue only",
+      "glb_sha256": "05414a7e35962af3b9f2df34b5ca639ab1ad1a9cc844f68194868c05b056d598"
     }
   ]
 }
