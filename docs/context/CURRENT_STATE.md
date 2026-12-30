@@ -1945,7 +1945,9 @@ anything beyond this list without adding code and passing tests.
   `main` after all checks pass, builds+verifies and publishes the versioned
   ZIP/manifest/checksums to a GitHub Release tagged `v<VERSION>`. The job fails
   if that tag already exists, so each release requires an incremented `VERSION`
-  (a fresh tag) and never overwrites a prior release.
+  (a fresh tag) and never overwrites a prior release. Transient GitHub API
+  errors (e.g. an intermittent HTTP 500 while publishing) are retried with
+  bounded backoff before the job fails.
 - **Local QA/diagnostics (`tools/playtest_check.py`):** stdlib-only, offline,
   no telemetry. `checks` runs verify/test/coverage/harness/release
   build+verify and (when Godot 4.8 is found or `--godot`/`GODOT_BIN` is given)
