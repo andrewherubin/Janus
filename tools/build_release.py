@@ -71,16 +71,24 @@ def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def read_version(repo_root: Path) -> str:
+def normalize_version(version: str, *, from_file: bool = False) -> str:
+    normalized = str(version).strip()
+    if not normalized:
+        if from_file:
+            raise ReleaseError("VERSION file is empty")
+        raise ReleaseError("VERSION is empty")
+    if not _VERSION_RE.match(normalized):
+        raise ReleaseError(f"VERSION contains unsupported characters: {normalized!r}")
+    return normalized
+
+
+def read_version(repo_root: Path, version_override: Optional[str] = None) -> str:
+    if version_override is not None:
+        return normalize_version(version_override, from_file=False)
     version_path = Path(repo_root) / "VERSION"
     if not version_path.is_file():
         raise ReleaseError(f"VERSION file not found: {version_path}")
-    version = version_path.read_text(encoding="utf-8").strip()
-    if not version:
-        raise ReleaseError("VERSION file is empty")
-    if not _VERSION_RE.match(version):
-        raise ReleaseError(f"VERSION contains unsupported characters: {version!r}")
-    return version
+    return normalize_version(version_path.read_text(encoding="utf-8"), from_file=True)
 
 
 def resolve_out_dir(repo_root: Path, out_dir: Optional[Path]) -> Path:
@@ -276,11 +284,12 @@ def artifact_names(version: str) -> Tuple[str, str, str]:
 def build_release(
     repo_root: Path,
     out_dir: Optional[Path] = None,
+    version_override: Optional[str] = None,
 ) -> ReleaseArtifacts:
     repo_root = Path(repo_root).resolve()
     if not repo_root.is_dir():
         raise ReleaseError(f"repository root not found: {repo_root}")
-    version = read_version(repo_root)
+    version = read_version(repo_root, version_override)
     resolved_out = resolve_out_dir(repo_root, out_dir)
     relative_files = list_release_files(repo_root, resolved_out)
     relative_set = set(relative_files)
@@ -295,8 +304,12 @@ def build_release(
 
     entries: List[Tuple[str, bytes]] = []
     file_records: List[Dict[str, object]] = []
+    version_bytes = (version + "\n").encode("utf-8")
     for relative in relative_files:
-        data = (repo_root / relative).read_bytes()
+        if relative == "VERSION" and version_override is not None:
+            data = version_bytes
+        else:
+            data = (repo_root / relative).read_bytes()
         entries.append((relative, data))
         file_records.append(
             {
@@ -530,11 +543,12 @@ def _verify_zip(
 def verify_release(
     repo_root: Path,
     out_dir: Optional[Path] = None,
+    version_override: Optional[str] = None,
 ) -> Dict[str, object]:
     repo_root = Path(repo_root).resolve()
     if not repo_root.is_dir():
         raise ReleaseError(f"repository root not found: {repo_root}")
-    version = read_version(repo_root)
+    version = read_version(repo_root, version_override)
     resolved_out = resolve_out_dir(repo_root, out_dir)
     package_name, manifest_name, checksums_name = artifact_names(version)
     package_path = resolved_out / package_name
@@ -599,12 +613,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         action="store_true",
         help="Verify artifacts already present in the output directory",
     )
+    parser.add_argument(
+        "--version",
+        default=None,
+        help="Override VERSION (used for auto-release builds; also patches VERSION inside the package)",
+    )
     args = parser.parse_args(list(argv) if argv is not None else None)
     repo_root = Path(args.repo_root)
     out_dir = Path(args.out_dir) if args.out_dir else None
+    version_override = args.version
     try:
         if args.verify:
-            manifest = verify_release(repo_root, out_dir)
+            manifest = verify_release(repo_root, out_dir, version_override=version_override)
             resolved_out = resolve_out_dir(repo_root, out_dir)
             package_name = f"Janus-{manifest['version']}.zip"
             print(
@@ -613,7 +633,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 f"out={resolved_out}"
             )
         else:
-            artifacts = build_release(repo_root, out_dir)
+            artifacts = build_release(repo_root, out_dir, version_override=version_override)
             print(
                 f"PASS release build version={artifacts.version} "
                 f"package={artifacts.package_path.name} "
