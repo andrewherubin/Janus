@@ -31,7 +31,7 @@ Canonical contract for any human or AI agent changing this repo. Read fully befo
 5. `docs/context/COMMANDS.md`
 6. `docs/context/STATE_OWNERSHIP.md` and `docs/context/CHANGE_MAP.md`
 7. `docs/design/MERCENARY_AND_SECTION_WORK.md` and `docs/design/PLAYTEST_ROADMAP.md` (signed-off redesign/roadmap)
-8. For WW1/multi-era work load skill `ww1-next-era` and read `docs/design/NEXT_ERA_CARRYOVER.md`, `WW1_QUALITY_STANDARDS.md`, `WW1_VERTICAL_SLICE.md`, `ww1_standards.json`, `MULTI_ERA_ARCHITECTURE.md`, `MULTI_ERA_DROP_IN_GUIDE.md`, `docs/spikes/`.
+8. For WW1/multi-era work load skill `ww1-next-era` and read `docs/design/NEXT_ERA_CARRYOVER.md`, `docs/design/WW1_QUALITY_STANDARDS.md`, `docs/design/WW1_VERTICAL_SLICE.md`, `docs/design/ww1_standards.json`, `docs/design/MULTI_ERA_ARCHITECTURE.md`, `docs/design/MULTI_ERA_DROP_IN_GUIDE.md`, `docs/spikes/`.
 
 ## Commands (repo root)
 ```bash
