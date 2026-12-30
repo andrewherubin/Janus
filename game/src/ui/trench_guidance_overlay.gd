@@ -74,48 +74,67 @@ func _draw() -> void:
 		return
 	var f: Font = ThemeDB.fallback_font
 	var col: Color = COL_DANGER if danger else COL_BRASS
-	var a: float = 0.80 + 0.20 * sin(pulse * 4.0)
+	var a: float = 0.82 + 0.18 * sin(pulse * 4.0)
 	var main := Color(col.r, col.g, col.b, col.a * a)
 	var view_size: Vector2 = size if size.x > 1.0 and size.y > 1.0 else get_viewport_rect().size
 	if mode == "onscreen":
+		# On-screen "go here": clear chevron above the objective point + compact distance label.
 		var bob: float = sin(pulse * 3.6) * 2.0
-		var apex: Vector2 = pos + Vector2(0.0, -24.0 + bob)
-		var dark := Color(0.0, 0.0, 0.0, 0.62)
-		var soft_main := Color(col.r, col.g, col.b, col.a * 0.82 * a)
-		# Single small downward chevron over the objective, no heavy pill.
+		var apex: Vector2 = pos + Vector2(0.0, -28.0 + bob)
+		var dark := Color(0.0, 0.0, 0.0, 0.68)
+		var soft_main := Color(col.r, col.g, col.b, col.a * 0.90 * a)
 		var c1: PackedVector2Array = PackedVector2Array([
-			apex + Vector2(-7.0, -6.0), apex, apex + Vector2(7.0, -6.0),
+			apex + Vector2(-9.0, -8.0), apex, apex + Vector2(9.0, -8.0),
 		])
-		draw_polyline(c1, dark, 3.5, true)
-		draw_polyline(c1, soft_main, 1.8, true)
-		var pill_text: String = distance_text
+		draw_polyline(c1, dark, 4.0, true)
+		draw_polyline(c1, soft_main, 2.2, true)
+		# Small vertical stem makes the "go to this point" cue readable over clutter.
+		draw_line(apex + Vector2(0.0, -10.0), apex + Vector2(0.0, -2.0), dark, 3.0)
+		draw_line(apex + Vector2(0.0, -10.0), apex + Vector2(0.0, -2.0), soft_main, 1.4)
+		var near: bool = distance_m <= 18.0
+		var pill_text: String = ("HERE  " + distance_text) if (near and distance_text != "") else distance_text
+		if pill_text == "":
+			pill_text = "HERE"
 		var tw: float = f.get_string_size(pill_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-		_draw_text(f, Vector2(pos.x - tw * 0.5, pos.y + 2.0), pill_text, HORIZONTAL_ALIGNMENT_LEFT, tw, 14, Color(COL_CREAM.r, COL_CREAM.g, COL_CREAM.b, 0.86 * a))
+		var pw: float = tw + 18.0
+		var ph: float = 22.0
+		var pill_rect: Rect2 = Rect2(pos.x - pw * 0.5, pos.y - 2.0, pw, ph)
+		_pill.border_color = Color(col.r, col.g, col.b, 0.50)
+		draw_style_box(_pill, pill_rect)
+		_draw_text(f, Vector2(pill_rect.position.x, pill_rect.position.y + 16.0), pill_text, HORIZONTAL_ALIGNMENT_CENTER, pw, 14, COL_CREAM)
 		return
-	# Edge arrow.
+	# Edge arrow: "go here" direction when objective is off-screen/behind.
 	var angle: float = dir.angle()
 	var arrow_local: PackedVector2Array = PackedVector2Array([
-		Vector2(14.0, 0.0), Vector2(-8.0, -9.0), Vector2(-3.0, 0.0), Vector2(-8.0, 9.0),
+		Vector2(15.0, 0.0), Vector2(-8.0, -9.0), Vector2(-3.0, 0.0), Vector2(-8.0, 9.0),
 	])
 	var arrow: PackedVector2Array = PackedVector2Array()
 	for p in arrow_local:
 		arrow.append(pos + _rot(p, angle))
 	var outline: PackedVector2Array = arrow.duplicate()
 	outline.append(arrow[0])
-	draw_polyline(outline, Color(0.0, 0.0, 0.0, 0.80), 5.0, true)
+	draw_polyline(outline, Color(0.0, 0.0, 0.0, 0.84), 5.0, true)
 	draw_colored_polygon(arrow, main)
 	# Distance / objective pill tucked inward from the arrow.
+	var action: String = "THREAT" if danger else "GO"
 	var text: String = label
 	if distance_text != "":
-		text = "%s  ·  %s" % [label, distance_text] if label != "" else distance_text
+		if label != "":
+			text = "%s  %s  %s" % [action, label, distance_text]
+		else:
+			text = "%s  %s" % [action, distance_text]
+	elif label != "":
+		text = "%s  %s" % [action, label]
+	else:
+		text = action
 	var tw2: float = f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-	var pw: float = tw2 + 22.0
-	var ph: float = 27.0
+	var pw2: float = tw2 + 22.0
+	var ph2: float = 27.0
 	var margin: float = 14.0
-	var center: Vector2 = pos - dir * (44.0 + (pw * 0.5 if absf(dir.x) > 0.75 else 0.0))
-	center.x = clampf(center.x, margin + pw * 0.5, view_size.x - margin - pw * 0.5)
-	center.y = clampf(center.y, margin + ph * 0.5 + 4.0, view_size.y - margin - ph * 0.5)
-	var pill_rect: Rect2 = Rect2(center.x - pw * 0.5, center.y - ph * 0.5, pw, ph)
-	_pill.border_color = Color(col.r, col.g, col.b, 0.58)
-	draw_style_box(_pill, pill_rect)
-	_draw_text(f, Vector2(pill_rect.position.x, pill_rect.position.y + 19.0), text, HORIZONTAL_ALIGNMENT_CENTER, pw, 15, COL_CREAM)
+	var center: Vector2 = pos - dir * (46.0 + (pw2 * 0.5 if absf(dir.x) > 0.75 else 0.0))
+	center.x = clampf(center.x, margin + pw2 * 0.5, view_size.x - margin - pw2 * 0.5)
+	center.y = clampf(center.y, margin + ph2 * 0.5 + 4.0, view_size.y - margin - ph2 * 0.5)
+	var pill_rect2: Rect2 = Rect2(center.x - pw2 * 0.5, center.y - ph2 * 0.5, pw2, ph2)
+	_pill.border_color = Color(col.r, col.g, col.b, 0.62)
+	draw_style_box(_pill, pill_rect2)
+	_draw_text(f, Vector2(pill_rect2.position.x, pill_rect2.position.y + 19.0), text, HORIZONTAL_ALIGNMENT_CENTER, pw2, 15, COL_CREAM)

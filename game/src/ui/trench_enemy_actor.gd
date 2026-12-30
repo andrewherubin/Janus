@@ -8,6 +8,7 @@ extends Node3D
 
 const PoserScript = preload("res://lookdev/integrated_bay/soldier_poser.gd")
 const CHEST_BONE := "spine_03"
+const LOD2_ANIM_STEP := 1.0 / 18.0
 
 const AIM_BASE_XF := {
 	"smle_no1_mk3": {"euler_deg": Vector3(-2.0, 174.0, -4.0), "origin": Vector3(0.055, 1.405, 0.205)},
@@ -47,6 +48,15 @@ var _weapon_fit: Dictionary = {}
 var _built: bool = false
 var _finalized_death: bool = false
 var _recoil: float = 0.0
+var _speed_vis: float = 0.0
+var _crouch_vis: float = 0.0
+var _aim_vis: float = 0.0
+var _hit_react: float = 0.0
+var _hit_yaw_kick: float = 0.0
+var _hit_pitch_kick: float = 0.0
+var _anim_accum: float = 0.0
+var _overlay_global_rot: Array[Quaternion] = []
+var _overlay_global_pos: Array[Vector3] = []
 
 
 func setup(
@@ -128,16 +138,24 @@ func _rebuild_model() -> bool:
 	_build_animation()
 	_apply_facing()
 	_built = true
+	_anim_accum = 0.0
+	_overlay_global_rot.clear()
+	_overlay_global_pos.clear()
 	if dead:
-		_tree.active = false
+		if _tree != null:
+			_tree.active = false
 		_finalized_death = false
-		_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-		_player.play("death_front")
-		_player.advance(minf(death_time, 2.4))
+		if _player != null:
+			_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+			_player.play("death_front")
+			_player.advance(minf(death_time, 2.4))
 	else:
+		_sync_visual_state(true)
 		_apply_params()
-		_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-		_tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		if _player != null:
+			_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		if _tree != null:
+			_tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	return true
 
 
@@ -230,7 +248,7 @@ func set_lod(new_lod: int) -> void:
 
 
 func _apply_facing() -> void:
-	rotation_degrees = Vector3(0.0, aim_yaw_deg + 180.0, 0.0)
+	rotation_degrees = Vector3(0.0, aim_yaw_deg + 180.0 + _hit_yaw_kick, 0.0)
 
 
 func set_facing_yaw(p_aim_yaw_deg: float) -> void:
@@ -239,9 +257,20 @@ func set_facing_yaw(p_aim_yaw_deg: float) -> void:
 
 
 func _base_weapon_xf() -> Transform3D:
-	var def: Dictionary = (AIM_BASE_XF if aim_mode else CARRY_BASE_XF).get(weapon_id, {}) as Dictionary
-	var e: Vector3 = def.get("euler_deg", Vector3.ZERO) as Vector3
-	var pos: Vector3 = def.get("origin", Vector3(0.1, 1.25, 0.18)) as Vector3
+	var aim_weight: float = clampf(_aim_vis, 0.0, 1.0)
+	var carry_def: Dictionary = CARRY_BASE_XF.get(weapon_id, AIM_BASE_XF.get(weapon_id, {})) as Dictionary
+	var aim_def: Dictionary = AIM_BASE_XF.get(weapon_id, CARRY_BASE_XF.get(weapon_id, {})) as Dictionary
+	var carry_e: Vector3 = carry_def.get("euler_deg", Vector3.ZERO) as Vector3
+	var aim_e: Vector3 = aim_def.get("euler_deg", carry_e) as Vector3
+	var carry_pos: Vector3 = carry_def.get("origin", Vector3(0.1, 1.25, 0.18)) as Vector3
+	var aim_pos: Vector3 = aim_def.get("origin", carry_pos) as Vector3
+	var e: Vector3 = carry_e.lerp(aim_e, aim_weight)
+	var pos: Vector3 = carry_pos.lerp(aim_pos, aim_weight)
+	# Readability: keep the weapon clearly shouldered when aiming, and lower it
+	# slightly while moving/suppressed so posture changes read at distance.
+	pos += Vector3(0.0, -0.018 * clampf(_speed_vis, 0.0, 4.5) * (1.0 - 0.45 * aim_weight), 0.0)
+	pos += Vector3(0.0, -0.012 * _hit_react, 0.010 * _hit_react)
+	e.x += _hit_pitch_kick
 	return Transform3D(Basis.from_euler(Vector3(deg_to_rad(e.x), deg_to_rad(e.y), deg_to_rad(e.z))), pos)
 
 
@@ -253,19 +282,34 @@ func _apply_chest_delta(base_xf: Transform3D) -> Transform3D:
 	return (chest_pose * chest_rest.affine_inverse()) * base_xf
 
 
+func _sync_visual_state(immediate: bool) -> void:
+	var speed_target: float = clampf(speed, 0.0, 4.5)
+	var crouch_target: float = clampf(crouch_blend, 0.0, 1.0)
+	var aim_target: float = 1.0 if aim_mode else 0.0
+	if immediate:
+		_speed_vis = speed_target
+		_crouch_vis = crouch_target
+		_aim_vis = aim_target
+		return
+	_speed_vis = move_toward(_speed_vis, speed_target, 7.5 * get_process_delta_time())
+	_crouch_vis = move_toward(_crouch_vis, crouch_target, 5.0 * get_process_delta_time())
+	_aim_vis = move_toward(_aim_vis, aim_target, 6.0 * get_process_delta_time())
+
+
 func _apply_params() -> void:
 	if _tree == null:
 		return
-	_tree.set("parameters/locomotion/blend_position", clampf(speed, 0.0, 4.5))
-	_tree.set("parameters/crouch/blend_position", clampf(speed, 0.0, 1.5))
-	_tree.set("parameters/crouch_blend/blend_amount", clampf(crouch_blend, 0.0, 1.0))
+	var speed_for_anim: float = clampf(_speed_vis, 0.0, 4.5)
+	var crouch_for_anim: float = clampf(_crouch_vis + _hit_react * 0.18, 0.0, 1.0)
+	_tree.set("parameters/locomotion/blend_position", speed_for_anim)
+	_tree.set("parameters/crouch/blend_position", minf(speed_for_anim, 1.5))
+	_tree.set("parameters/crouch_blend/blend_amount", crouch_for_anim)
 
 
 func set_state(p_speed: float, p_crouch: float, p_aim: bool = false) -> void:
-	speed = p_speed
-	crouch_blend = p_crouch
+	speed = maxf(0.0, p_speed)
+	crouch_blend = clampf(p_crouch, 0.0, 1.0)
 	aim_mode = p_aim
-	_apply_params()
 
 
 func muzzle_world() -> Vector3:
@@ -275,15 +319,32 @@ func muzzle_world() -> Vector3:
 
 
 func hit_origin() -> Vector3:
-	return global_position + Vector3(0.0, 0.72 - 0.30 * clampf(crouch_blend, 0.0, 1.0), 0.0)
+	return global_position + Vector3(0.0, 0.72 - 0.30 * clampf(_crouch_vis, 0.0, 1.0), 0.0)
 
 
 func kick_fire() -> void:
-	_recoil = minf(1.0, _recoil + 0.75)
+	_recoil = minf(1.0, _recoil + 0.78)
+	_hit_yaw_kick = clampf(_hit_yaw_kick + randf_range(-1.2, 1.2), -10.0, 10.0)
+	_hit_pitch_kick = minf(10.0, _hit_pitch_kick + 0.8)
+
+
+func apply_hit_reaction(strength: float = 1.0, zone: String = "torso") -> void:
+	if dead:
+		return
+	var amt: float = clampf(strength, 0.1, 2.5)
+	_hit_react = minf(1.0, _hit_react + 0.42 * amt)
+	_hit_yaw_kick = clampf(_hit_yaw_kick + randf_range(-6.5, 6.5) * amt, -10.0, 10.0)
+	_hit_pitch_kick = minf(10.0, _hit_pitch_kick + (4.2 if zone == "head" else 2.4) * amt)
+	_recoil = minf(1.0, _recoil + 0.16 * amt)
 
 
 func advance_initial(seconds: float) -> void:
-	if _tree != null and seconds > 0.0:
+	if seconds <= 0.0:
+		return
+	_sync_visual_state(true)
+	_apply_params()
+	_apply_facing()
+	if _tree != null:
 		_tree.advance(seconds)
 		if _player != null:
 			_player.advance(seconds)
@@ -295,11 +356,26 @@ func die() -> void:
 	dead = true
 	death_time = 0.0
 	_finalized_death = false
+	_hit_react = 0.0
+	_hit_yaw_kick = 0.0
+	_hit_pitch_kick = 0.0
+	_recoil = 0.0
 	if _tree != null and _player != null:
 		_tree.active = false
 		if _library != null and _library.has_animation(StringName("death_front")):
 			_player.play("death_front")
 			_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+
+
+func _step_visual_state(dt: float) -> void:
+	_speed_vis = move_toward(_speed_vis, clampf(speed, 0.0, 4.5), dt * (8.5 if speed > _speed_vis else 10.5))
+	_crouch_vis = move_toward(_crouch_vis, clampf(crouch_blend, 0.0, 1.0), dt * 5.5)
+	var aim_target: float = 1.0 if aim_mode else 0.0
+	_aim_vis = move_toward(_aim_vis, aim_target, dt * (7.5 if aim_mode else 5.0))
+	_hit_react = maxf(0.0, _hit_react - dt * 2.8)
+	_hit_yaw_kick = move_toward(_hit_yaw_kick, 0.0, dt * 18.0)
+	_hit_pitch_kick = move_toward(_hit_pitch_kick, 0.0, dt * 24.0)
+	_recoil = maxf(0.0, _recoil - dt * 8.5)
 
 
 func advance(dt: float, use_overlay: bool) -> void:
@@ -314,16 +390,32 @@ func advance(dt: float, use_overlay: bool) -> void:
 		return
 	if _tree == null:
 		return
+	_step_visual_state(dt)
 	_apply_params()
-	_tree.advance(dt)
-	_recoil = maxf(0.0, _recoil - dt * 8.0)
+	_apply_facing()
+	var anim_dt: float = dt
+	if lod >= 2:
+		_anim_accum += dt
+		if _anim_accum < LOD2_ANIM_STEP:
+			# Keep distant actors cheap but still update weapon recoil/facing.
+			_update_weapon_pose(false)
+			return
+		anim_dt = _anim_accum
+		_anim_accum = 0.0
+	_tree.advance(anim_dt)
+	_update_weapon_pose(use_overlay and lod <= 1)
+
+
+func _update_weapon_pose(use_overlay: bool) -> void:
 	var wx: Transform3D = _apply_chest_delta(_base_weapon_xf())
 	if _recoil > 0.0:
-		wx.origin += Vector3(0.0, 0.008 * _recoil, 0.030 * _recoil)
-		wx.basis = wx.basis * Basis(Vector3.RIGHT, deg_to_rad(5.5 * _recoil))
+		wx.origin += Vector3(0.0, 0.008 * _recoil, 0.032 * _recoil)
+		wx.basis = wx.basis * Basis(Vector3.RIGHT, deg_to_rad(6.0 * _recoil))
+	if _hit_react > 0.0:
+		wx.origin += Vector3(0.0, -0.010 * _hit_react, 0.012 * _hit_react)
 	if _weapon_root != null:
 		_weapon_root.transform = wx
-	if use_overlay and _skel != null:
+	if use_overlay and _skel != null and lod <= 1:
 		_overlay_arms(wx)
 
 
@@ -341,25 +433,25 @@ func _overlay_arms(weapon_xf: Transform3D) -> void:
 	if _poser == null:
 		return
 	var n: int = _skel.get_bone_count()
-	var global_rot: Array[Quaternion] = []
-	var global_pos: Array[Vector3] = []
-	global_rot.resize(n)
-	global_pos.resize(n)
+	if _overlay_global_rot.size() != n:
+		_overlay_global_rot.resize(n)
+	if _overlay_global_pos.size() != n:
+		_overlay_global_pos.resize(n)
 	for i in range(n):
 		var gp: Transform3D = _skel.get_bone_global_pose(i)
-		global_rot[i] = gp.basis.get_rotation_quaternion().normalized()
-		global_pos[i] = gp.origin
+		_overlay_global_rot[i] = gp.basis.get_rotation_quaternion().normalized()
+		_overlay_global_pos[i] = gp.origin
 	_poser.reset()
 	for i in range(n):
-		_poser._override_rot[i] = global_rot[i]
+		_poser._override_rot[i] = _overlay_global_rot[i]
 		_poser._has_override[i] = 1
 		var p: int = _poser._parent[i]
 		var without: Vector3
 		if p < 0:
 			without = _poser._rest_local_origin[i]
 		else:
-			without = global_pos[p] + global_rot[p] * _poser._rest_local_origin[i]
-		_poser._world_offset[i] = global_pos[i] - without
+			without = _overlay_global_pos[p] + _overlay_global_rot[p] * _poser._rest_local_origin[i]
+		_poser._world_offset[i] = _overlay_global_pos[i] - without
 	_poser.solve_fk()
 	var ok_r: bool = _poser.apply_weapon_fit_arm(_grip_doc, weapon_id, "r", weapon_xf, Vector3(-0.62, -0.78, -0.55))
 	var ok_l: bool = _poser.apply_weapon_fit_arm(_grip_doc, weapon_id, "l", weapon_xf, Vector3(0.45, -0.95, -0.20))
