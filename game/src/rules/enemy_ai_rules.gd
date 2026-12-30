@@ -38,7 +38,6 @@ const VALID_STATES: Array[String] = [
 const BEHAVIOR_PATROL := "patrol"
 const BEHAVIOR_HOLD := "hold"
 const BEHAVIOR_SEARCH := "search"
-const BEHAVIOR_PEEK := "peek"
 const BEHAVIOR_ADVANCE := "advance"
 const BEHAVIOR_FLANK := "flank"
 const BEHAVIOR_SUPPRESS := "suppress"
@@ -86,7 +85,6 @@ const ROLE_DEFAULTS := {
 		"preferred_range": 12.0,
 		"advance_speed": 1.7,
 		"strafe_speed": 0.65,
-		"peek_hold": 0.0,
 		"suppression_resistance": 0.0,
 		"hearing_range": 46.0,
 		"perception_gain": 1.0,
@@ -98,7 +96,6 @@ const ROLE_DEFAULTS := {
 		"preferred_range": 14.0,
 		"advance_speed": 1.8,
 		"strafe_speed": 0.75,
-		"peek_hold": 0.0,
 		"suppression_resistance": 0.3,
 		"hearing_range": 55.0,
 		"perception_gain": 1.15,
@@ -110,7 +107,6 @@ const ROLE_DEFAULTS := {
 		"preferred_range": 18.0,
 		"advance_speed": 1.1,
 		"strafe_speed": 0.35,
-		"peek_hold": 0.0,
 		"suppression_resistance": 0.5,
 		"hearing_range": 42.0,
 		"perception_gain": 0.9,
@@ -263,7 +259,7 @@ static func movement_behavior(
 	if state == STATE_SEARCH:
 		return BEHAVIOR_SEARCH
 	if state == STATE_ALERT or state == STATE_REGROUP:
-		return BEHAVIOR_PEEK if has_cover else BEHAVIOR_HOLD
+		return BEHAVIOR_HOLD
 	if state == STATE_PATROL:
 		return BEHAVIOR_PATROL
 	var preferred := maxf(2.0, preferred_range)
@@ -276,7 +272,7 @@ static func movement_behavior(
 			return BEHAVIOR_FLANK
 		_:
 			if has_cover and distance > 5.0:
-				return BEHAVIOR_PEEK
+				return BEHAVIOR_HOLD
 			if distance > preferred:
 				return BEHAVIOR_ADVANCE
 			return BEHAVIOR_FLANK

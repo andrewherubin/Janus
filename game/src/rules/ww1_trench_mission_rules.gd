@@ -67,6 +67,7 @@ const DEFENSE_PROBE_SCHEDULE := [
 	{"time_s": 68.0, "lane_role": "comm_trench_east", "size": 3, "target_role": "front_traverse"},
 	{"time_s": 118.0, "lane_role": "comm_trench_west", "size": 4, "target_role": "front_strongpoint"},
 	{"time_s": 168.0, "lane_role": "sap_head", "size": 4, "target_role": "front_line"},
+	{"time_s": 228.0, "lane_role": "comm_trench_east", "size": 5, "target_role": "front_strongpoint"},
 ]
 
 const WAVE_ROLE_PATTERN := ["rifleman", "rifleman", "bomber", "rifleman", "sniper", "signaller"]

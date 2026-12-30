@@ -8,8 +8,8 @@ const TRACER_POOL := 24
 const PUFF_POOL := 128
 const FLASH_POOL := 8
 const PROJECTILE_TRAIL_POOL := 128
-const TRACER_LIFE_S := 0.075
-const FLASH_LIFE_S := 0.065
+const TRACER_LIFE_S := 0.095
+const FLASH_LIFE_S := 0.075
 
 var _tracers: Array = []
 var _puffs: Array = []
@@ -32,13 +32,16 @@ var spawned_total: int = 0
 func setup() -> void:
 	_tracer_mat = StandardMaterial3D.new()
 	_tracer_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_tracer_mat.albedo_color = Color(1.0, 0.86, 0.55, 1.0)
+	_tracer_mat.albedo_color = Color(1.0, 0.90, 0.62, 1.0)
+	_tracer_mat.emission_enabled = true
+	_tracer_mat.emission = Color(1.0, 0.78, 0.40)
+	_tracer_mat.emission_energy_multiplier = 1.8
 	_tracer_mat.disable_receive_shadows = true
 	_tracer_mesh = CylinderMesh.new()
-	_tracer_mesh.top_radius = 0.006
-	_tracer_mesh.bottom_radius = 0.009
+	_tracer_mesh.top_radius = 0.007
+	_tracer_mesh.bottom_radius = 0.011
 	_tracer_mesh.height = 1.0
-	_tracer_mesh.radial_segments = 4
+	_tracer_mesh.radial_segments = 5
 	_tracer_mesh.rings = 0
 	for i in range(TRACER_POOL):
 		var mi: MeshInstance3D = MeshInstance3D.new()
@@ -245,8 +248,13 @@ func spawn_impact(pos: Vector3, kind: String = "mud") -> void:
 		color = Color(0.46, 0.36, 0.25)
 	elif kind == "water":
 		color = Color(0.68, 0.72, 0.72)
-	spawn_puff(pos + Vector3(0.0, 0.08, 0.0), color, 0.12, 0.55, 0.55, Vector3(0.0, 0.75, 0.0), 0.52)
-	spawn_puff(pos + Vector3(0.05, 0.15, -0.03), color.lightened(0.12), 0.08, 0.36, 0.42, Vector3(0.1, 0.55, 0.08), 0.34)
+	spawn_puff(pos + Vector3(0.0, 0.08, 0.0), color, 0.12, 0.58, 0.60, Vector3(0.0, 0.75, 0.0), 0.54)
+	spawn_puff(pos + Vector3(0.05, 0.15, -0.03), color.lightened(0.12), 0.08, 0.38, 0.45, Vector3(0.1, 0.55, 0.08), 0.36)
+	if kind in ["stone", "rubble", "wood", "metal"]:
+		spawn_puff(pos + Vector3(0.0, 0.04, 0.0), Color(1.0, 0.84, 0.55), 0.05, 0.12, 0.10, Vector3(0.0, 0.35, 0.0), 0.55)
+		spawn_puff(pos + Vector3(0.0, 0.10, 0.0), Color(0.72, 0.70, 0.64), 0.05, 0.24, 0.35, Vector3(0.0, 0.45, 0.0), 0.22)
+	elif kind == "water":
+		spawn_puff(pos + Vector3(0.0, 0.06, 0.0), Color(0.78, 0.82, 0.84), 0.08, 0.32, 0.40, Vector3(0.0, 0.6, 0.0), 0.30)
 
 
 func spawn_explosion(pos: Vector3, scale_factor: float = 1.0) -> void:
@@ -259,12 +267,13 @@ func spawn_explosion(pos: Vector3, scale_factor: float = 1.0) -> void:
 			pos + Vector3(0.0, 0.35 * s, 0.0) + off,
 			Color(0.34, 0.32, 0.28) if i % 2 == 0 else Color(0.45, 0.40, 0.33),
 			0.35 * s,
-			2.1 * s + 0.5 * float(i % 2),
-			1.25 + 0.25 * float(i),
-			Vector3(off.x * 0.6, 1.5 * s + 0.35 * float(i), off.z * 0.6),
-			0.66
+			2.2 * s + 0.55 * float(i % 2),
+			1.45 + 0.28 * float(i),
+			Vector3(off.x * 0.55, 1.45 * s + 0.30 * float(i), off.z * 0.55),
+			0.68
 		)
-	spawn_puff(pos + Vector3(0.0, 0.2, 0.0), Color(0.29, 0.27, 0.24), 0.3 * s, 1.5 * s, 0.9, Vector3(0.0, 0.9, 0.0), 0.55)
+	spawn_puff(pos + Vector3(0.0, 0.2, 0.0), Color(0.29, 0.27, 0.24), 0.3 * s, 1.6 * s, 1.1, Vector3(0.0, 0.85, 0.0), 0.56)
+	spawn_puff(pos + Vector3(0.0, 0.6 * s, 0.0), Color(0.52, 0.48, 0.42), 0.18 * s, 1.0 * s, 1.8, Vector3(0.0, 0.45, 0.0), 0.24)
 
 
 func spawn_artillery_impact(pos: Vector3) -> void:

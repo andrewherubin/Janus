@@ -527,6 +527,69 @@ func _apply_weather_preset(weather: String) -> void:
 		fill.light_color = Color(0.72, 0.80, 0.92)
 		fill.light_energy = 0.14
 
+	_apply_phase_atmosphere(state.phase() if state != null else "prep")
+
+
+func _apply_phase_atmosphere(phase_name: String) -> void:
+	if world == null:
+		return
+	var env_node: WorldEnvironment = world.get("environment_node") as WorldEnvironment
+	if env_node == null or env_node.environment == null:
+		return
+	var env: Environment = env_node.environment
+	var fog_mult: float = 1.0
+	var vol_mult: float = 1.0
+	var exposure: float = 0.88
+	var saturation: float = 0.86
+	var contrast: float = 1.12
+	match phase_name:
+		"barrage":
+			fog_mult = 1.18
+			vol_mult = 1.28
+			exposure = 0.84
+			saturation = 0.78
+			contrast = 1.16
+		"assault":
+			fog_mult = 1.05
+			vol_mult = 1.10
+			exposure = 0.86
+			saturation = 0.82
+			contrast = 1.14
+		"consolidate":
+			fog_mult = 1.0
+			vol_mult = 1.0
+			exposure = 0.88
+			saturation = 0.86
+		"counterattack":
+			fog_mult = 1.10
+			vol_mult = 1.18
+			exposure = 0.84
+			saturation = 0.74
+			contrast = 1.18
+		"relief":
+			fog_mult = 0.92
+			vol_mult = 0.90
+			exposure = 0.90
+			saturation = 0.90
+			contrast = 1.08
+		_:
+			fog_mult = 1.0
+			vol_mult = 1.0
+	var base_fog: float = 0.0010
+	var base_vol: float = 0.0017
+	var weather_name: String = str(mission_raw.get("weather", "overcast")) if mission_raw is Dictionary else "overcast"
+	if weather_name == "mist":
+		base_fog = 0.0014
+		base_vol = 0.0022
+	elif weather_name == "mud_rain":
+		base_fog = 0.0011
+		base_vol = 0.0019
+	env.fog_density = base_fog * fog_mult
+	env.volumetric_fog_density = base_vol * vol_mult
+	env.tonemap_exposure = exposure
+	env.adjustment_saturation = saturation
+	env.adjustment_contrast = contrast
+
 
 func _start_background_template_load() -> void:
 	if _background_loading:
@@ -1605,6 +1668,7 @@ func _update_extraction() -> void:
 
 func _on_phase_entered(phase_name: String, initial: bool) -> void:
 	_last_phase = phase_name
+	_apply_phase_atmosphere(phase_name)
 	var banner: Array = _phase_banner(phase_name)
 	var title: String = str(banner[0])
 	var sub: String = str(banner[1])
@@ -1841,6 +1905,13 @@ func _update_barrage(delta: float) -> void:
 		if fx != null:
 			fx.spawn_artillery_impact(pos)
 		_play_barrage_audio(pos)
+		if player != null and is_instance_valid(player):
+			var d: float = pos.distance_to(player.position)
+			if d < 55.0:
+				var intensity: float = clampf(1.0 - d / 55.0, 0.0, 1.0)
+				player.landing_dip = minf(player.landing_dip, -0.012 * intensity)
+				if hud != null and d < 22.0:
+					hud.flash_damage(0.06 * intensity)
 	_barrage_audio_accum += delta
 
 
@@ -2578,14 +2649,12 @@ func _surface_at_world(p: Vector3) -> String:
 func get_combat_target_state() -> Dictionary:
 	if player == null or not is_instance_valid(player):
 		return {"alive": false}
-	var peeking: bool = bool(player.call("is_peeking"))
-	var exposed: bool = _is_exposed_pos(player.position) or peeking
+	var exposed: bool = _is_exposed_pos(player.position)
 	return {
 		"alive": bool(player.call("is_alive")),
 		"position": player.position,
 		"eye": player.eye_world(),
 		"exposed": exposed,
-		"peeking": peeking,
 		"crouched": str(player.movement.stance) == "crouch",
 		"moving": player.last_moved_distance > 0.0005,
 		"sprinting": bool(player.movement.sprinting),
@@ -2853,8 +2922,7 @@ func _update_enemies(delta: float) -> void:
 	var crouched: bool = str(player.movement.stance) == "crouch"
 	var moving: bool = player.last_moved_distance > 0.0005
 	var sprinting: bool = bool(player.movement.sprinting)
-	var p_peeking: bool = bool(player.call("is_peeking"))
-	var player_exposed: bool = player.is_alive() and (_is_exposed_pos(p_pos) or p_peeking)
+	var player_exposed: bool = player.is_alive() and _is_exposed_pos(p_pos)
 	var player_noisy: bool = _player_gunfire_alert_t > 0.0
 	var kept: Array = []
 	var overlay_candidates: Array = []
@@ -3101,7 +3169,7 @@ func _update_enemies(delta: float) -> void:
 			rec["aim_pose"] = true
 			rec["aim_t"] = float(rec["aim_t"]) + delta
 			rec["lost_los_t"] = 0.0
-			var settle: float = Rules.enemy_aim_settle_time(data, flat_dist, player_exposed or p_peeking)
+			var settle: float = Rules.enemy_aim_settle_time(data, flat_dist, player_exposed)
 			var role_bomber: bool = role == "bomber"
 			if role_bomber and flat_dist >= 7.0 and flat_dist <= 23.0 and float(rec["aim_t"]) >= 1.15 and float(rec["fire_cd"]) <= 0.0:
 				_enemy_throw_grenade(rec, p_pos)
@@ -3110,7 +3178,7 @@ func _update_enemies(delta: float) -> void:
 			elif float(rec["aim_t"]) >= settle and float(rec["fire_cd"]) <= 0.0 and role != "bomber":
 				var first_shot: bool = int(rec.get("shots_at_target", 0)) == 0
 				var suppression_amt: float = clampf(suppressed_t / maxf(0.1, ENEMY_SUPPRESSION_TIME_S), 0.0, 1.0)
-				_enemy_fire(rec, p_eye, flat_dist, crouched, moving, sprinting, is_pistol, player_exposed or p_peeking, first_shot, suppression_amt)
+				_enemy_fire(rec, p_eye, flat_dist, crouched, moving, sprinting, is_pistol, player_exposed, first_shot, suppression_amt)
 				rec["aim_t"] = 0.0
 				rec["shots_at_target"] = int(rec.get("shots_at_target", 0)) + 1
 				var base_cd: float = 1.25 if is_pistol else (3.15 if role == "sniper" else 2.45)
@@ -4001,10 +4069,7 @@ func _refresh_hud() -> void:
 	if bool(hd["downed"]):
 		status_parts.append("DOWN — BLEED-OUT %.1fs" % float(hd["bleed_timer"]))
 	else:
-		if bool(hd.get("peeking", false)):
-			status_parts.append("PEEK")
-		else:
-			status_parts.append("CROUCH" if str(hd["stance"]) == "crouch" else ("DOUBLE-TIME" if bool(hd["sprinting"]) else "STAND"))
+		status_parts.append("CROUCH" if str(hd["stance"]) == "crouch" else ("DOUBLE-TIME" if bool(hd["sprinting"]) else "STAND"))
 		if bool(hd["sprinting"]):
 			status_parts.append("STAMINA %d" % int(round(float(hd["stamina"]))))
 		else:
