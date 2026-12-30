@@ -525,10 +525,20 @@ def test_ci_runs_full_python_suite_once_under_coverage():
     assert ci.count("python tools/dev.py coverage") == 1
     assert "python tools/dev.py godot-test" in ci
     assert "python -m pytest game/tests/unit game/tests/integration" not in ci
-    assert "needs: [static, coverage, multiplayer, godot-tests, net-smoke, windows-scripts]" in ci
+    assert "needs: [static, coverage, multiplayer, godot, windows-scripts]" in ci
     assert 'test "${{ needs.coverage.result }}" = "success"' in ci
     assert "python tools/dev.py net-smoke --auto" in ci
     assert "python tools/dev.py net-smoke --auto --mode mission" in ci
+
+
+def test_release_job_requires_a_unique_incrementing_tag():
+    ci = (REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    # The release job must never overwrite (reuse) an existing release tag: it
+    # fails and asks for a VERSION bump so each release gets a fresh v<VERSION>.
+    assert "--clobber" not in ci
+    assert "gh release view" in ci
+    assert "Bump VERSION" in ci
+    assert "gh release create" in ci
 
 
 def test_test_loop_speedup_docs_cover_parallel_and_scoped_commands():

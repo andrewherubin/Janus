@@ -1941,6 +1941,11 @@ anything beyond this list without adding code and passing tests.
   overwritten game files on apply failure, preserves local runtime dirs, and
   falls back to the main archive with a clear warning when no release artifact
   is published. Manual clean-PC/uninstall/repair smoke remains pending.
+- **Auto-release (`release` job in `.github/workflows/ci.yml`):** on merge to
+  `main` after all checks pass, builds+verifies and publishes the versioned
+  ZIP/manifest/checksums to a GitHub Release tagged `v<VERSION>`. The job fails
+  if that tag already exists, so each release requires an incremented `VERSION`
+  (a fresh tag) and never overwrites a prior release.
 - **Local QA/diagnostics (`tools/playtest_check.py`):** stdlib-only, offline,
   no telemetry. `checks` runs verify/test/coverage/harness/release
   build+verify and (when Godot 4.8 is found or `--godot`/`GODOT_BIN` is given)
@@ -2342,8 +2347,9 @@ Phase 2 evidence probes (temp output outside repo; headless + Forward+) are docu
 (real world-plate backdrops, high-res LOD0 showrooms; manual visual sign-off pending).
 Python branch coverage remains enforced at
 >= 95% over `game/src`; GDScript tests and ENet smokes require Godot 4.8 (`GODOT_BIN`).
-GitHub Actions runs static, Python tests/coverage, multiplayer harness, Godot tests and
-headless ENet lobby+mission smokes; aggregate required check `ci-required` requires all.
+GitHub Actions runs static, Python tests/coverage, multiplayer harness, a consolidated
+`godot` job (GDScript tests + headless ENet lobby/mission smokes sharing one Godot
+download/import), and `windows-scripts`; aggregate required check `ci-required` requires all.
 
 ## Known Constraints
 

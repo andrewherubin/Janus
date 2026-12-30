@@ -201,7 +201,9 @@ playable solo and over local ENet LAN, but the following gaps are known.
   and rollback are implemented and locally tested. Versioned release assets are
   now published automatically on merge to `main` when all CI checks pass (the
   `release` job in `.github/workflows/ci.yml`), so the verified update/install
-  path is available for `v<VERSION>` tags. Still pending: a clean-PC installer
+  path is available for `v<VERSION>` tags. Each release gets a fresh incrementing
+  tag: the job fails if `v<VERSION>` already exists rather than overwriting it,
+  so `VERSION` must be bumped per release. Still pending: a clean-PC installer
   smoke, a full self-update + auto-relaunch smoke against an installed copy, and
   uninstaller/repair flows. If no versioned release asset is published for a
   given version, the installer/updater falls back to the unverified `main`

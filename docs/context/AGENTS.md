@@ -92,19 +92,23 @@ Required config files:
   `tools/requirements.txt` (`pytest`, `coverage`). Godot jobs download pinned
   Godot 4.8 stable on the runner and run `--import --quit` first.
 - `ci-required` aggregates `static`, `coverage` (full Python tests + >= 95%
-  branch), `multiplayer`, `godot-tests` (parallel sharded GDScript suite),
-  `net-smoke` (lobby + mission automated ENet smoke), and `windows-scripts`;
-  coverage and all other jobs must pass before merge. CI runs the full Python
-  pytest suite only once (in the `coverage` job), not in a duplicate unit job.
+  branch), `multiplayer`, `godot` (parallel sharded GDScript suite + lobby and
+  mission automated ENet smokes), and `windows-scripts`; coverage and all other
+  jobs must pass before merge. CI runs the full Python pytest suite only once
+  (in the `coverage` job), not in a duplicate unit job.
 - `static` also builds and verifies a versioned release package in `dist/`.
 - `windows-scripts` runs on `windows-latest`: parses `update.ps1`/`launch.ps1`/
   `install.ps1` with the PowerShell parser, compiles `tools/installer/Installer.cs`
   with `csc.exe`, and runs script/release/QA/docs tool tests (including Windows
   updater fixture apply/tamper/rollback/fallback tests).
-- `godot-tests` runs the parallel-sharded GDScript suite via
-  `python tools/dev.py godot-test`; `net-smoke` runs
+- `godot` runs the parallel-sharded GDScript suite via
+  `python tools/dev.py godot-test`, then the ENet smokes via
   `python tools/dev.py net-smoke --auto` and `--auto --mode mission` with
-  isolated host/client user-data envs.
+  isolated host/client user-data envs; a single Godot download/import is shared
+  by all three (consolidated from the former `godot-tests` + `net-smoke` jobs).
+- The `release` job publishes versioned artifacts to a `v<VERSION>` tag on merge
+  to `main` and fails if that tag already exists, so each release needs an
+  incremented `VERSION` (never overwriting a prior release).
 - Local `tools/requirements.txt` pins `pytest` and `coverage` only; the
   sharded test runner and impact mapping are stdlib-only (no xdist/network
   dependency). `tools/test_impact.py` and `tools/test_shards.py` are covered by
