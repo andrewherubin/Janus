@@ -87,8 +87,8 @@ jobs:
             --scenario test_04_late_join_rejected \
             --scenario test_05_host_loss_session_end
 
-  godot-tests:
-    name: GDScript tests (Godot 4.8 headless)
+  godot:
+    name: GDScript tests + ENet smoke (Godot 4.8 headless)
     runs-on: ubuntu-24.04
     env:
       GODOT_VERSION: "4.8"
@@ -118,35 +118,7 @@ jobs:
       - name: Run GDScript tests
         run: python tools/dev.py godot-test
 
-  net-smoke:
-    name: Net smoke (Godot ENet headless)
-    runs-on: ubuntu-24.04
-    env:
-      GODOT_VERSION: "4.8"
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
-
-      - name: Install Godot 4.8 (headless)
-        run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends unzip wget
-          wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip" -O /tmp/godot.zip
-          unzip -q /tmp/godot.zip -d /tmp/godot
-          chmod +x /tmp/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64
-          echo "GODOT_BIN=/tmp/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
-
-      - name: Import project resources
-        run: |
-          "$GODOT_BIN" --headless --path . --import --quit || true
-
-      - name: Run automated ENet smoke
+      - name: Run automated ENet lobby smoke
         run: python tools/dev.py net-smoke --auto
 
       - name: Run automated ENet mission-flow smoke
@@ -197,7 +169,7 @@ jobs:
   release:
     name: Auto release (merge to main)
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
-    needs: [static, coverage, multiplayer, godot-tests, net-smoke, windows-scripts]
+    needs: [static, coverage, multiplayer, godot, windows-scripts]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -224,15 +196,17 @@ jobs:
           VERSION="$(tr -d '[:space:]' < VERSION)"
           TAG="v${VERSION}"
           if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" dist/* --clobber
-          else
-            gh release create "${TAG}" dist/* --title "Janus ${VERSION}" --notes "Auto release for Janus ${VERSION} (commit ${GITHUB_SHA}). Published automatically on merge to main after all CI checks passed."
+            echo "::error::Release tag ${TAG} already exists. Bump VERSION before merging to main so each release gets a unique, incremented tag instead of reusing an existing one."
+            exit 1
           fi
+          gh release create "${TAG}" dist/* \
+            --title "Janus ${VERSION}" \
+            --notes "Auto release for Janus ${VERSION} (commit ${GITHUB_SHA}). Published automatically on merge to main after all CI checks passed."
 
   ci-required:
     name: ci-required
     if: always()
-    needs: [static, coverage, multiplayer, godot-tests, net-smoke, windows-scripts]
+    needs: [static, coverage, multiplayer, godot, windows-scripts]
     runs-on: ubuntu-24.04
     steps:
       - name: Require all CI jobs to succeed
@@ -240,12 +214,10 @@ jobs:
           echo "static=${{ needs.static.result }}"
           echo "coverage=${{ needs.coverage.result }}"
           echo "multiplayer=${{ needs.multiplayer.result }}"
-          echo "godot-tests=${{ needs.godot-tests.result }}"
-          echo "net-smoke=${{ needs.net-smoke.result }}"
+          echo "godot=${{ needs.godot.result }}"
           echo "windows-scripts=${{ needs.windows-scripts.result }}"
           test "${{ needs.static.result }}" = "success"
           test "${{ needs.coverage.result }}" = "success"
           test "${{ needs.multiplayer.result }}" = "success"
-          test "${{ needs.godot-tests.result }}" = "success"
-          test "${{ needs.net-smoke.result }}" = "success"
+          test "${{ needs.godot.result }}" = "success"
           test "${{ needs.windows-scripts.result }}" = "success"

@@ -56,8 +56,9 @@ python tools/playtest_check.py checks --godot "<path-to-Godot-4.8>"
 ```
 
 - [ ] All gates above pass (`ci-required` includes static, coverage (full
-      Python tests + >=95% branch), multiplayer harness, godot-tests,
-      net-smoke, and the Windows scripts/release job).
+      Python tests + >=95% branch), multiplayer harness, the consolidated
+      `godot` job (GDScript tests + ENet lobby/mission smokes), and the
+      Windows scripts/release job).
 - [ ] `python tools/playtest_check.py save --save-dir <test-copy> --json`
       reports a healthy save/backup state on your QA profile copy.
 
@@ -105,6 +106,10 @@ stdlib only:
 
 - [ ] Build + verify both exit 0; manifest `source_state` is `clean` for a
       real release cut (build from committed tree; commit the build inputs).
+- [ ] `VERSION` is bumped for each release so the `v<version>` tag is fresh and
+      incrementing; the `release` job creates a new `v<version>` tag on merge to
+      `main` and fails if that tag already exists (it never overwrites a prior
+      release).
 - [ ] `dist/` artifacts are **not committed** (gitignored); publish them as
       GitHub Release assets for tag `v<version>` (filename prefix `Janus-<version>`)
       if using the verified auto-update path, or explicitly note that only the
