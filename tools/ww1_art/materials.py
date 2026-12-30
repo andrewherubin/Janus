@@ -320,7 +320,7 @@ def make_cloth_zone(
     tile_scale: float = 5.0,
     normal_strength: float = 1.15,
     dirt_amount: float = 0.45,
-    dirt_hex: str = "#3a332a",
+    dirt_hex: str = "#4a4136",
     ground_z: float = 0.0,
     group: str = "uniform",
     variation: float = 0.18,
@@ -450,7 +450,7 @@ def make_leather_zone(
     rough_base: float = 0.58,
     normal_strength: float = 1.0,
     dirt_amount: float = 0.35,
-    dirt_hex: str = "#3a332b",
+    dirt_hex: str = "#4a4137",
     ground_z: float = 0.0,
     scuff: float = 0.35,
     group: str = "gear",
@@ -967,15 +967,15 @@ def numpy_to_image(name: str, arr: np.ndarray, colorspace: str = "sRGB", alpha: 
     img = bpy.data.images.new(name, width=w, height=h, alpha=alpha, float_buffer=False)
     if colorspace != "sRGB":
         img.colorspace_settings.name = colorspace
-    flat = np.clip(arr, 0.0, 1.0).astype(np.float32).reshape(-1)
-    if flat.size == w * h * 3:
-        rgba = np.ones((h * w * 4,), dtype=np.float32)
-        rgba[0::4] = flat[0::3]
-        rgba[1::4] = flat[1::3]
-        rgba[2::4] = flat[2::3]
-        img.pixels.foreach_set(rgba)
+    arr = np.clip(arr, 0.0, 1.0).astype(np.float32, copy=False)
+    if arr.ndim == 3 and arr.shape[2] == 3:
+        rgba = np.empty((h, w, 4), dtype=np.float32)
+        rgba[:, :, :3] = arr
+        rgba[:, :, 3] = 1.0
+        img.pixels.foreach_set(rgba.reshape(-1))
+        del rgba
     else:
-        img.pixels.foreach_set(flat)
+        img.pixels.foreach_set(arr.reshape(-1))
     img.update()
     return img
 
@@ -1171,6 +1171,15 @@ def bake_material_group(
         do_bake("alpha", "alpha", 1)
 
     paths = composite_atlases(group, raw, out_dir, prefix, size, has_alpha, jpeg_quality, map_sizes=map_sizes)
+
+    # free large raw images to keep memory stable across many bakes
+    for nm, img in list(raw.items()):
+        try:
+            if img.name in bpy.data.images:
+                bpy.data.images.remove(img)
+        except Exception:
+            pass
+    raw.clear()
 
     for o in hidden:
         o.hide_render = False

@@ -1,10 +1,13 @@
 extends Node3D
 
-## Third-person WW1 enemy soldier presentation: shared cached character GLB
+## Third-person WW1 soldier presentation: shared cached character GLB
 ## templates with distance LOD swap (LOD0 <=15 m, LOD1 <=35 m, LOD2 beyond),
 ## shared CC0 AnimationLibrary driven by an AnimationTree locomotion/crouch
 ## blend, cached low-poly weapon clone in the animated hands and a two-handed
 ## grip overlay (SoldierPoser arm IK) enabled only for nearby actors.
+## Role/side presentation is visual-only: it drives stance/readability so
+## riflemen, bombers, snipers, gunners, leaders and signallers read as
+## distinct WW1 soldiers without changing deterministic combat rules.
 
 const PoserScript = preload("res://lookdev/integrated_bay/soldier_poser.gd")
 const CHEST_BONE := "spine_03"
@@ -19,8 +22,31 @@ const CARRY_BASE_XF := {
 	"gewehr_98": {"euler_deg": Vector3(-10.0, 158.0, -8.0), "origin": Vector3(0.095, 1.235, 0.175)},
 }
 
+const ROLE_PRESENTATION := {
+	"rifleman": {"crouch_bias": 0.0, "aim_bias": 0.0, "scan_deg": 8.0, "scan_speed": 0.55},
+	"bomber": {"crouch_bias": -0.08, "aim_bias": -0.10, "scan_deg": 10.0, "scan_speed": 0.75},
+	"sniper": {"crouch_bias": 0.18, "aim_bias": 0.18, "scan_deg": 4.0, "scan_speed": 0.35},
+	"gunner": {"crouch_bias": 0.10, "aim_bias": 0.10, "scan_deg": 6.0, "scan_speed": 0.40},
+	"leader": {"crouch_bias": -0.06, "aim_bias": -0.12, "scan_deg": 18.0, "scan_speed": 0.45},
+	"signaller": {"crouch_bias": -0.04, "aim_bias": -0.10, "scan_deg": 14.0, "scan_speed": 0.50},
+}
+const SIDE_TINT := {
+	"british": Color(1.0, 0.99, 0.95, 1.0),
+	"british_commonwealth": Color(1.0, 0.99, 0.95, 1.0),
+	"german": Color(0.93, 0.95, 0.98, 1.0),
+	"german_empire": Color(0.93, 0.95, 0.98, 1.0),
+}
+const SIDE_ACCENT := {
+	"british": Color(0.96, 0.93, 0.84, 1.0),
+	"british_commonwealth": Color(0.96, 0.93, 0.84, 1.0),
+	"german": Color(0.86, 0.90, 0.92, 1.0),
+	"german_empire": Color(0.86, 0.90, 0.92, 1.0),
+}
+
 var faction_folder: String = "british"
 var weapon_id: String = "smle_no1_mk3"
+var role_id: String = "rifleman"
+var side_id: String = ""
 var lod: int = 2
 var speed: float = 0.0
 var crouch_blend: float = 0.0
@@ -57,6 +83,10 @@ var _hit_pitch_kick: float = 0.0
 var _anim_accum: float = 0.0
 var _overlay_global_rot: Array[Quaternion] = []
 var _overlay_global_pos: Array[Vector3] = []
+var _scan_t: float = 0.0
+var _scan_offset_deg: float = 0.0
+var _base_yaw_deg: float = 0.0
+var _presentation_active: bool = true
 
 
 func setup(
@@ -65,16 +95,30 @@ func setup(
 	p_library: AnimationLibrary,
 	p_grip_doc: Dictionary,
 	p_templates: Dictionary,
-	p_lod: int
+	p_lod: int,
+	p_role_id: String = "rifleman",
+	p_side_id: String = ""
 ) -> bool:
 	faction_folder = p_faction_folder
 	weapon_id = p_weapon_id
+	role_id = p_role_id
+	side_id = p_side_id if p_side_id != "" else p_faction_folder
 	_library = p_library
 	_grip_doc = p_grip_doc
 	_templates = p_templates
 	_load_weapon_fit()
 	lod = clampi(p_lod, 0, 2)
 	return _rebuild_model()
+
+
+func configure_role(p_role_id: String, p_side_id: String = "") -> void:
+	role_id = p_role_id
+	if p_side_id != "":
+		side_id = p_side_id
+
+
+func role_presentation() -> Dictionary:
+	return ROLE_PRESENTATION.get(role_id, ROLE_PRESENTATION["rifleman"]) as Dictionary
 
 
 func _load_weapon_fit() -> void:
@@ -114,6 +158,29 @@ func _set_shadow_mode(node: Node, enabled: bool) -> void:
 		_set_shadow_mode(c, enabled)
 
 
+func _apply_side_tint(node: Node) -> void:
+	var tint: Color = SIDE_TINT.get(side_id, SIDE_TINT.get(faction_folder, Color(1, 1, 1, 1))) as Color
+	var accent: Color = SIDE_ACCENT.get(side_id, SIDE_ACCENT.get(faction_folder, tint)) as Color
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		var mesh: Mesh = mi.mesh
+		if mesh != null:
+			for s in range(mesh.get_surface_count()):
+				var mat: Material = mi.get_active_material(s)
+				if mat == null:
+					mat = mesh.surface_get_material(s)
+				if mat is BaseMaterial3D:
+					var dup: BaseMaterial3D = (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
+					var c: Color = dup.albedo_color
+					# Keep tint subtle and cohesive with overcast WW1 palette.
+					dup.albedo_color = Color(c.r * tint.r, c.g * tint.g, c.b * tint.b, c.a)
+					# Slightly soften enemy/friendly separation without fake glow.
+					dup.roughness = clampf(dup.roughness + (0.02 if accent.b > accent.r else 0.0), 0.0, 1.0)
+					mi.set_surface_override_material(s, dup)
+	for c in node.get_children():
+		_apply_side_tint(c)
+
+
 func _rebuild_model() -> bool:
 	_clear_model()
 	var key: String = "char_%s_%d" % [faction_folder, lod]
@@ -134,6 +201,7 @@ func _rebuild_model() -> bool:
 		return false
 	_chest_idx = _skel.find_bone(CHEST_BONE)
 	_set_shadow_mode(_char_root, lod <= 1)
+	_apply_side_tint(_char_root)
 	_build_weapon()
 	_build_animation()
 	_apply_facing()
@@ -253,7 +321,12 @@ func _apply_facing() -> void:
 
 func set_facing_yaw(p_aim_yaw_deg: float) -> void:
 	aim_yaw_deg = fposmod(p_aim_yaw_deg, 360.0)
+	_base_yaw_deg = aim_yaw_deg
 	_apply_facing()
+
+
+func set_base_facing_yaw(p_base_yaw_deg: float) -> void:
+	_base_yaw_deg = fposmod(p_base_yaw_deg, 360.0)
 
 
 func _base_weapon_xf() -> Transform3D:
@@ -282,10 +355,27 @@ func _apply_chest_delta(base_xf: Transform3D) -> Transform3D:
 	return (chest_pose * chest_rest.affine_inverse()) * base_xf
 
 
+func _role_crouch_target() -> float:
+	var p: Dictionary = role_presentation()
+	var bias: float = float(p.get("crouch_bias", 0.0))
+	return clampf(crouch_blend + bias, 0.0, 1.0)
+
+
+func _role_aim_target() -> float:
+	var p: Dictionary = role_presentation()
+	var bias: float = float(p.get("aim_bias", 0.0))
+	var base: float = 1.0 if aim_mode else 0.0
+	if not aim_mode and role_id == "sniper":
+		base = 0.25
+	elif not aim_mode and role_id in ["leader", "signaller", "bomber"]:
+		base = 0.0
+	return clampf(base + bias, 0.0, 1.0)
+
+
 func _sync_visual_state(immediate: bool) -> void:
 	var speed_target: float = clampf(speed, 0.0, 4.5)
-	var crouch_target: float = clampf(crouch_blend, 0.0, 1.0)
-	var aim_target: float = 1.0 if aim_mode else 0.0
+	var crouch_target: float = _role_crouch_target()
+	var aim_target: float = _role_aim_target()
 	if immediate:
 		_speed_vis = speed_target
 		_crouch_vis = crouch_target
@@ -310,6 +400,10 @@ func set_state(p_speed: float, p_crouch: float, p_aim: bool = false) -> void:
 	speed = maxf(0.0, p_speed)
 	crouch_blend = clampf(p_crouch, 0.0, 1.0)
 	aim_mode = p_aim
+
+
+func set_presentation(active: bool) -> void:
+	_presentation_active = active
 
 
 func muzzle_world() -> Vector3:
@@ -369,13 +463,28 @@ func die() -> void:
 
 func _step_visual_state(dt: float) -> void:
 	_speed_vis = move_toward(_speed_vis, clampf(speed, 0.0, 4.5), dt * (8.5 if speed > _speed_vis else 10.5))
-	_crouch_vis = move_toward(_crouch_vis, clampf(crouch_blend, 0.0, 1.0), dt * 5.5)
-	var aim_target: float = 1.0 if aim_mode else 0.0
-	_aim_vis = move_toward(_aim_vis, aim_target, dt * (7.5 if aim_mode else 5.0))
+	_crouch_vis = move_toward(_crouch_vis, _role_crouch_target(), dt * 5.5)
+	var aim_target: float = _role_aim_target()
+	_aim_vis = move_toward(_aim_vis, aim_target, dt * (7.5 if aim_target > _aim_vis else 5.0))
 	_hit_react = maxf(0.0, _hit_react - dt * 2.8)
 	_hit_yaw_kick = move_toward(_hit_yaw_kick, 0.0, dt * 18.0)
 	_hit_pitch_kick = move_toward(_hit_pitch_kick, 0.0, dt * 24.0)
 	_recoil = maxf(0.0, _recoil - dt * 8.5)
+
+
+func _update_idle_scan(dt: float) -> void:
+	if not _presentation_active or dead:
+		return
+	# Small role-specific scan when stationary and not actively aiming/firing hard.
+	# Keeps trench garrisons alive/readable without gameplay impact.
+	if speed > 0.15 or aim_mode:
+		_scan_offset_deg = move_toward(_scan_offset_deg, 0.0, dt * 20.0)
+		return
+	var p: Dictionary = role_presentation()
+	var scan_deg: float = float(p.get("scan_deg", 8.0))
+	var scan_speed: float = float(p.get("scan_speed", 0.5))
+	_scan_t += dt * scan_speed
+	_scan_offset_deg = sin(_scan_t) * scan_deg
 
 
 func advance(dt: float, use_overlay: bool) -> void:
@@ -391,6 +500,7 @@ func advance(dt: float, use_overlay: bool) -> void:
 	if _tree == null:
 		return
 	_step_visual_state(dt)
+	_update_idle_scan(dt)
 	_apply_params()
 	_apply_facing()
 	var anim_dt: float = dt
@@ -452,7 +562,7 @@ func _overlay_arms(weapon_xf: Transform3D) -> void:
 		else:
 			without = _overlay_global_pos[p] + _overlay_global_rot[p] * _poser._rest_local_origin[i]
 		_poser._world_offset[i] = _overlay_global_pos[i] - without
-	_poser.solve_fk()
+		_poser.solve_fk()
 	var ok_r: bool = _poser.apply_weapon_fit_arm(_grip_doc, weapon_id, "r", weapon_xf, Vector3(-0.62, -0.78, -0.55))
 	var ok_l: bool = _poser.apply_weapon_fit_arm(_grip_doc, weapon_id, "l", weapon_xf, Vector3(0.45, -0.95, -0.20))
 	_poser.solve_fk()

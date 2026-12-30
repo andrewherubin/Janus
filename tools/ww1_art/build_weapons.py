@@ -190,22 +190,45 @@ def duplicate_and_decimate(objs, name_suffix: str, ratio: float, root):
 
 
 
-def clean_decimated_mesh(obj) -> None:
-    """Remove degenerate geometry created by decimation and validate the mesh."""
+def clean_mesh(obj, *, aggressive: bool = False) -> None:
+    """Remove degenerate/loose/non-manifold geometry and validate the mesh."""
     import bmesh
 
     bm = bmesh.new()
     bm.from_mesh(obj.data)
     bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=1e-5)
     bmesh.ops.dissolve_degenerate(bm, edges=list(bm.edges), dist=1e-5)
+    # delete zero-area faces that can survive as degenerate triangles
+    zero = [f for f in bm.faces if f.calc_area() <= 1e-10]
+    if zero:
+        bmesh.ops.delete(bm, geom=zero, context="FACES_ONLY")
+    loose_faces = [f for f in bm.faces if all(len(v.link_faces) <= 1 for v in f.verts)]
+    # don't delete legitimate faces; loose_faces heuristic unused, keep only loose verts/edges
     loose = [v for v in bm.verts if not v.link_faces]
     if loose:
         bmesh.ops.delete(bm, geom=loose, context="VERTS")
+    loose_edges = [e for e in bm.edges if not e.link_faces]
+    if loose_edges:
+        bmesh.ops.delete(bm, geom=loose_edges, context="EDGES")
+    # split edges shared by >2 faces (non-manifold) so they become manifold/boundary
+    nm = [e for e in bm.edges if len(e.link_faces) > 2]
+    if nm:
+        bmesh.ops.split_edges(bm, edges=nm)
+        # after splitting, merge only the originally-shared vertices are already shared;
+        # remove doubles would re-merge, so skip. loose verts may appear.
+        loose2 = [v for v in bm.verts if not v.link_faces]
+        if loose2:
+            bmesh.ops.delete(bm, geom=loose2, context="VERTS")
+    # ensure face normals are consistent
     bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
     bm.to_mesh(obj.data)
     bm.free()
     obj.data.validate(verbose=False)
     obj.data.update()
+
+
+def clean_decimated_mesh(obj) -> None:
+    clean_mesh(obj, aggressive=True)
 
 
 def fit_decimation(src_objs, root, name_suffix: str, target_tris: int, base_total: int, min_ratio: float = 0.03):
@@ -286,6 +309,8 @@ def build_weapon(weapon_id: str, cache_dir: Path, out_root: Path, res_div: int =
         empty.matrix_parent_inverse.identity()
         socket_objs.append(empty)
 
+    for obj in lod0_objs:
+        clean_mesh(obj)
     lod0_tris = total_tris(lod0_objs)
     log(f"LOD0 raw tris: {lod0_tris} per node: " + ", ".join(f"{o.name}={mesh_stats(o.data)[0]}" for o in lod0_objs))
 
@@ -553,3 +578,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

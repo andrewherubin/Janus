@@ -40,18 +40,18 @@
   "lods": {
     "lod0": {
       "file": "gewehr_98_lod0.glb",
-      "bytes": 990884,
-      "sha256": "c7ffedce56f67f2e3da942bbc4a1734432c65e97083585dfb154d9e714e3b982",
-      "tris": 29928,
+      "bytes": 1003592,
+      "sha256": "0cd34c7539d0dbf5d3e89c01173b3e01dbd61a9520539133a00d479e2451bd54",
+      "tris": 29844,
       "node_tris": {
         "Body": 15152,
         "Bolt": 2984,
-        "Safety": 744,
-        "Trigger": 428,
+        "FrontSight": 660,
         "Magazine": 592,
-        "RearSight": 7504,
-        "FrontSight": 732,
-        "Sling": 1792
+        "RearSight": 7496,
+        "Safety": 744,
+        "Sling": 1792,
+        "Trigger": 424
       },
       "material_slots": 1,
       "material_name": "gewehr_98_lod0_pbr",
@@ -124,12 +124,12 @@
       "node_tris": {
         "Body": 1355,
         "Bolt": 268,
-        "Safety": 66,
-        "Trigger": 34,
+        "FrontSight": 66,
         "Magazine": 52,
         "RearSight": 667,
-        "FrontSight": 66,
-        "Sling": 160
+        "Safety": 66,
+        "Sling": 160,
+        "Trigger": 34
       },
       "material_slots": 1,
       "material_name": "gewehr_98_world_pbr",
@@ -199,7 +199,7 @@
         -0.043,
         -0.01
       ],
-      "lod0_tris": 428,
+      "lod0_tris": 424,
       "moving": true
     },
     "Magazine": {
@@ -219,7 +219,7 @@
         0.016,
         -0.358
       ],
-      "lod0_tris": 7504,
+      "lod0_tris": 7496,
       "moving": true
     },
     "FrontSight": {
@@ -229,7 +229,7 @@
         0.008,
         -0.898
       ],
-      "lod0_tris": 732,
+      "lod0_tris": 660,
       "moving": true
     },
     "Sling": {

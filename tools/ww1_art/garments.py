@@ -466,7 +466,7 @@ def add_shoulder_strap(ctx: BuildContext, surf: TunicSurface, side: int, zone: s
     cy = surf.base(1.4)[1]
     for i in range(n):
         t = i / (n - 1)
-        x = side * lerp(0.060, 0.176, t)
+        x = side * lerp(0.072, 0.172, t)
         y = cy - 0.022 + 0.012 * t - 0.020 * math.sin(math.pi * t)
         z_hit = None
         if bvh is not None:
@@ -475,7 +475,7 @@ def add_shoulder_strap(ctx: BuildContext, surf: TunicSurface, side: int, zone: s
                 z_hit = loc.z
         if z_hit is None:
             z_hit = lerp(1.462, 1.405, smoothstep(0.0, 1.0, t))
-        p = Vector((x, y, z_hit + 0.0038))
+        p = Vector((x, y, z_hit + 0.0032))
         pts.append(p)
         normals.append(Vector((0.12 * side, -0.05, 1.0)).normalized())
         widths.append(width * (1.0 - 0.16 * t))
@@ -532,7 +532,8 @@ def build_sleeves(ctx: BuildContext, zone: str, cuff_zone: Optional[str] = None,
             # natural adult male sleeve volume: thick wool over upper arm and forearm
             # muscle, tapering cleanly to a snug cuff (no thin rod at the elbow/wrist)
             bulk = 0.0042 * gauss(t, 0.24, 0.20) + 0.0052 * gauss(t, 0.72, 0.16) + 0.0030 * smoothstep(0.86, 0.98, t)
-            r0 = base_arm_radius(max(t, 0.03)) + ease + bulk
+            shoulder_tuck = 0.74 + 0.26 * smoothstep(0.0, 0.18, t)
+            r0 = (base_arm_radius(max(t, 0.03)) + ease + bulk) * shoulder_tuck
             ring: List[Vector] = []
             for i in range(segments):
                 phi = 2.0 * math.pi * i / segments

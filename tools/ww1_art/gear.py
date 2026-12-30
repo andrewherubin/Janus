@@ -232,10 +232,13 @@ def shoulder_strap_path(ctx: BuildContext, surf: TunicSurface, side: int, front_
         back_pts.append(surf.point(theta, z, extra=extra, use_folds=False))
     back_edge = back_pts[0]
     nb = 5
+    x_top = 0.5 * (front_edge.x + back_edge.x)
+    if abs(x_top) < 1e-4:
+        x_top = side * x_over_top
     for i in range(1, nb):
         t = i / nb
         y = lerp(front_edge.y, back_edge.y, t)
-        x = side * x_over_top
+        x = x_top
         z_surf = max(front_edge.z, back_edge.z)
         if bvh is not None:
             loc, _n, _idx, _d = bvh.ray_cast(Vector((x, y, 2.08)), Vector((0.0, 0.0, -1.0)))
@@ -501,10 +504,11 @@ def build_german_y_straps(ctx: BuildContext, surf: TunicSurface, leather_zone: s
             theta = math.pi - side * math.radians(alpha)
             back_pts.append(surf.point(theta, z, extra=extra, use_folds=False))
         back_edge = back_pts[0]
+        x_top = 0.5 * (front_edge.x + back_edge.x)
         for i in range(1, 4):
             t = i / 4.0
             y = lerp(front_edge.y, back_edge.y, t)
-            x = side * 0.078
+            x = x_top
             z_surf = max(front_edge.z, back_edge.z)
             if bvh is not None:
                 loc, _n, _idx, _d = bvh.ray_cast(Vector((x, y, 2.08)), Vector((0.0, 0.0, -1.0)))

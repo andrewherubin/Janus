@@ -2,8 +2,8 @@ Janus WW1 look-dev character asset - German 1916 infantryman (M1910/15 feldgrau)
 ====================================================================
 
 Asset folder: game/assets/ww1/characters/german
-Generator:    tools/ww1_art/build_ww1_characters.py (ww1-char-lookdev-1.1)
-Authored:     2026-12-27 for the Gate 1 Look-Dev Lab (in-house, project-owned)
+Generator:    tools/ww1_art/build_ww1_characters.py (ww1-char-lookdev-1.2)
+Authored:     2026-12-28 for the Gate 1 Look-Dev Lab (in-house, project-owned)
 
 License of generated output
 ---------------------------
