@@ -1265,6 +1265,11 @@ func _try_jump(in_traversal: bool) -> bool:
 	grounded = false
 	jump_buffer_timer = 0.0
 	coyote_timer = 0.0
+	landing_dip = maxf(landing_dip, 0.018)
+	if rig != null and rig.has_method("trigger_landing"):
+		rig.trigger_landing(1.8)
+	if _audio_ready and audio_bridge != null and audio_bridge.has_method("dispatch_footstep"):
+		audio_bridge.dispatch_footstep(_surface_at(position.x, position.z), position, weapon_id, float(timeline.clock), 2.2)
 	return true
 
 

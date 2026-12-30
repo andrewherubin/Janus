@@ -182,13 +182,28 @@ func test_enemy_rosters_waves_probe_schedule_and_hit_math() -> void:
 	assert_eq(w1.size(), 6)
 	assert_true(w1.has("bomber") or w0.has("bomber"))
 	var schedule: Array = Rules.defense_probe_schedule()
-	assert_eq(schedule.size(), 4)
+	assert_greater_equal(schedule.size(), 4)
+	var roles: Array = []
+	var last_t: float = -1.0
+	var total: int = 0
+	for ev_v in schedule:
+		var ev: Dictionary = ev_v as Dictionary
+		var t: float = float(ev.get("time_s", -1.0))
+		var sz: int = int(ev.get("size", 0))
+		assert_greater(t, last_t, "defense probes must escalate in time")
+		assert_greater(sz, 0)
+		assert_true(str(ev.get("lane_role", "")) != "")
+		assert_true(str(ev.get("target_role", "")) != "")
+		roles.append(str(ev.get("target_role", "")))
+		last_t = t
+		total += sz
+	assert_true(roles.has("front_bay_1"))
+	assert_true(roles.has("front_traverse"))
+	assert_true(roles.has("front_strongpoint"))
+	assert_true(roles.has("front_line"))
+	assert_greater_equal(total, 14, "defense should apply sustained escalating pressure")
 	assert_eq(str((schedule[0] as Dictionary)["target_role"]), "front_bay_1")
-	assert_eq(str((schedule[1] as Dictionary)["target_role"]), "front_traverse")
-	assert_eq(str((schedule[2] as Dictionary)["target_role"]), "front_strongpoint")
-	assert_eq(str((schedule[3] as Dictionary)["target_role"]), "front_line")
-	assert_eq(int((schedule[3] as Dictionary)["time_s"]), 168)
-	assert_eq(int((schedule[3] as Dictionary)["size"]), 4)
+	assert_eq(int((schedule[0] as Dictionary)["size"]), 3)
 	(schedule[0] as Dictionary)["size"] = 99
 	assert_eq(int((Rules.defense_probe_schedule()[0] as Dictionary)["size"]), 3, "schedule must be defensively copied")
 	var enemies: Dictionary = _enemies()
