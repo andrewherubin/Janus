@@ -3044,6 +3044,19 @@ func _update_enemies(delta: float) -> void:
 		var role: String = str(rec["role"])
 		var cover: float = float(rec.get("cover", _terrain_cover_at(pos)))
 		var enemy_exposed: bool = cover < ENEMY_EXPOSED_COVER_MAX
+		# Defenders in trench nodes should crouch fully when not engaged
+		if group == "defender" and not discovered_now and not alert:
+			cover = maxf(cover, 0.85)
+		# Wave/probe should seek cover if exposed and no deliberate advance
+		if (group == "wave" or group == "probe") and enemy_exposed \
+				and not extra.has("hold_pos") \
+				and not discovered_now:
+			var cov: Vector2 = _nearest_covered_point(world_feet.x, world_feet.z)
+			if cov != Vector2.INF:
+				pos.x = cov.x
+				pos.z = cov.y
+				cover = _terrain_cover_at(pos)
+				enemy_exposed = cover < ENEMY_EXPOSED_COVER_MAX
 		var move_speed_target: float = 0.0
 		var desired_yaw: float = float(rec["aim_yaw"])
 		var aiming: bool = false
