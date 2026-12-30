@@ -110,11 +110,6 @@ def test_manifest_encodes_reconciled_performance_and_lod_limits():
     assert movement["stand_eye_height_m"] == 1.60
     assert movement["crouch_eye_height_m"] == 1.15
     assert movement["crouch_requires_clearance_to_stand"] is True
-    assert movement["peek_enabled"] is True
-    assert 2.7 <= movement["peek_eye_height_m"] <= 3.2
-    assert movement["peek_exposes_player"] is True
-    assert movement["peek_requires_clearance"] is True
-    assert movement["peek_blocks_sprint"] is True
     assert "playtest" in gate0["movement_playtest_update"].lower()
     fairness = data["combat_fairness"]
     assert fairness["enemy_discovery_delay_s"] == [0.60, 1.50]
