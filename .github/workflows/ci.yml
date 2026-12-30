@@ -210,6 +210,30 @@ jobs:
         with:
           python-version: '3.13'
 
+      - name: Increment release version
+        run: |
+          python -c "
+import re
+from pathlib import Path
+version = Path('VERSION').read_text(encoding='utf-8').strip()
+# Format: major.minor.patch[-prelease].build  e.g. 0.1.0-playtest.16
+m = re.match(r'^(\d+\.\d+\.\d+)(-[A-Za-z0-9]+)?(\.\d+)$', version)
+if m:
+    base = m.group(1)
+    prerelease = m.group(2) or ''
+    build = int(m.group(3).lstrip('.')) + 1
+    if prerelease:
+        new_version = f'{base}{prerelease}.{build}'
+    else:
+        new_version = f'{base}.{build}'
+    Path('VERSION').write_text(new_version + '\n', encoding='utf-8')
+    print(f' bumped version to {new_version}')
+else:
+    # fallback: start at 0.1.0.1
+    print(f'unexpected version format: {version}, starting at 0.1.0.1')
+    Path('VERSION').write_text('0.1.0.1\n', encoding='utf-8')
+"
+      
       - name: Build versioned release artifacts
         run: python tools/build_release.py --out-dir dist
 
