@@ -192,6 +192,7 @@ var mission_enemy_near_misses: int = 0
 var garrison_kills: int = 0
 var _incoming_hit_time: float = -1.0
 var _incoming_same_time_damage: float = 0.0
+var _last_damage_source_world: Vector3 = Vector3.INF
 
 
 func configure_runtime(options: Dictionary) -> void:
@@ -1804,6 +1805,7 @@ func _on_dugout_detonated(dugout_id: String) -> void:
 			_damage_enemy(rec, 200.0, "torso", p)
 	if player.position.distance_to(p) <= 5.5 and player.is_alive():
 		var falloff: float = 1.0 - player.position.distance_to(p) / 5.5
+		_last_damage_source_world = p
 		player.take_damage(45.0 * clampf(falloff, 0.0, 1.0), enemy_side)
 
 
@@ -2397,6 +2399,8 @@ func _resolve_projectile_impact(proj: Dictionary, hit: Dictionary, hit_pos: Vect
 			var g_res: Dictionary = ambient.call("apply_garrison_hit", gid, g_damage, g_zone, hit_pos) as Dictionary
 			if bool(g_res.get("killed", false)):
 				garrison_kills += 1
+				if hud != null:
+					hud.show_kill_marker()
 		_alert_enemies_near(hit_pos, 18.0, 12.0)
 		_suppress_enemies_near(hit_pos, ENEMY_SUPPRESSION_RADIUS_M, 1.6)
 		if ambient != null and is_instance_valid(ambient):
@@ -2440,6 +2444,11 @@ func _resolve_projectile_impact(proj: Dictionary, hit: Dictionary, hit_pos: Vect
 				var room: float = maxf(0.0, float(player.vitals.health) - 1.0 - prior_dmg)
 				dmg = minf(dmg, room)
 			if dmg > 0.0:
+				var src: Vector3 = hit_pos
+				var pvel: Vector3 = proj.get("vel", Vector3.ZERO) as Vector3
+				if pvel.length_squared() > 0.001:
+					src = hit_pos - pvel.normalized() * 2.0
+				_last_damage_source_world = src
 				player.take_damage(dmg, str(proj.get("side", "")))
 		if fx != null:
 			fx.spawn_impact(hit_pos, "mud")
@@ -2631,6 +2640,9 @@ func _damage_enemy(rec: Dictionary, damage: float, zone: String, hit_point: Vect
 		if actor != null and is_instance_valid(actor):
 			actor.call("die")
 		_play_3d("impact.mud", hit_point, -4.0)
+		if hud != null:
+			hud.show_kill_marker()
+			hud.show_hit_marker()
 	elif actor != null and is_instance_valid(actor):
 		rec["aim_t"] = 0.0
 		rec["suppressed_t"] = maxf(float(rec.get("suppressed_t", 0.0)), 1.8)
@@ -2762,18 +2774,39 @@ func _detonate_grenade(g: Dictionary) -> void:
 		if player.is_alive() and str(g.get("owner", "")) == "player":
 			var d_self: float = player.position.distance_to(pos)
 			if d_self <= 5.0:
+				_last_damage_source_world = pos
 				player.take_damage(30.0 * (1.0 - d_self / 5.0), enemy_side)
 	else:
 		if player.is_alive() and str(g["side"]) != player_side:
 			var dp: float = player.position.distance_to(pos)
 			if dp <= 7.0:
 				var dmg2: float = 78.0 * clampf(1.0 - dp / 8.0, 0.18, 1.0)
+				_last_damage_source_world = pos
 				player.take_damage(dmg2, str(g["side"]))
 
 
 func _on_player_damaged(result: Dictionary) -> void:
-	if hud != null and float(result.get("amount", 0.0)) > 0.0:
-		hud.flash_damage(clampf(float(result.get("amount", 0.0)) / 24.0, 0.25, 1.0))
+	if hud == null or float(result.get("amount", 0.0)) <= 0.0:
+		return
+	var amount: float = clampf(float(result.get("amount", 0.0)) / 24.0, 0.25, 1.0)
+	hud.flash_damage(amount)
+	if _last_damage_source_world != Vector3.INF:
+		_show_damage_direction_from_world(_last_damage_source_world, amount)
+		_last_damage_source_world = Vector3.INF
+
+
+func _show_damage_direction_from_world(source_world: Vector3, amount: float = 1.0) -> void:
+	if hud == null or player == null or not is_instance_valid(player):
+		return
+	var to_source: Vector3 = source_world - player.global_position
+	to_source.y = 0.0
+	if to_source.length_squared() < 0.0001:
+		hud.show_damage_direction(0.0, amount)
+		return
+	var local: Vector3 = player.global_transform.basis.inverse() * to_source.normalized()
+	# local.z negative is forward in Godot; map to screen angle where 0=top (front), PI/2=right.
+	var angle: float = atan2(local.x, -local.z)
+	hud.show_damage_direction(angle, amount)
 
 
 func _on_player_downed(result: Dictionary) -> void:
@@ -4017,6 +4050,10 @@ func _refresh_hud() -> void:
 		"zone_label": str(g.get("zone_label", "")),
 		"zone_danger": bool(g.get("zone_danger", false)),
 		"downed": bool(hd["downed"]),
+		"bleed_timer": float(hd.get("bleed_timer", 0.0)),
+		"kills": kills + garrison_kills,
+		"low_ammo": int(hd.get("rounds", 0)) <= 2 and int(hd.get("reserve_ammo", 0)) > 0,
+		"empty_ammo": int(hd.get("rounds", 0)) == 0,
 	})
 
 

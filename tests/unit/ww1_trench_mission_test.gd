@@ -775,6 +775,10 @@ func test_trench_mission_runtime_files_assets_and_scene_contract() -> void:
 	assert_true(hud_src.contains("trench_guidance_overlay.gd"))
 	assert_true(hud_src.contains("objective_headline"))
 	assert_true(hud_src.contains("checklist_rows"))
+	assert_true(hud_src.contains("show_damage_direction"), "HUD should expose directional damage feedback")
+	assert_true(hud_src.contains("show_kill_marker"), "HUD should expose kill confirmation feedback")
+	assert_true(hud_src.contains("BLEEDING OUT"), "HUD should show a live bleedout countdown when downed")
+	assert_true(hud_src.contains("kills_label"), "HUD should show kill count")
 	var compass_src: String = FileAccess.get_file_as_string("res://game/src/ui/trench_compass.gd")
 	assert_true(compass_src.contains("objective_indices"))
 	assert_true(compass_src.contains("contact_bearings"))
@@ -795,3 +799,69 @@ func test_trench_mission_runtime_files_assets_and_scene_contract() -> void:
 	assert_true(scenario_defs.has("barrage"))
 	assert_eq(str(scenario_defs["kind"]), "assault")
 	assert_eq(str(_mission("ww1_stand_to")["kind"]), "defense")
+
+
+func test_trench_mission_hud_feedback_methods_and_state() -> void:
+	var hud = load("res://game/src/ui/trench_mission_hud.gd").new()
+	hud._build()
+
+	assert_is_not_null(hud)
+	assert_true(hud.has_method("show_damage_direction"))
+	assert_true(hud.has_method("show_kill_marker"))
+	assert_true(hud.has_method("flash_damage"))
+	assert_true(hud.has_method("refresh"))
+
+	# Kill marker should become visible after trigger and fade by advance.
+	hud.show_kill_marker()
+	assert_greater(hud.kill_marker.modulate.a, 0.9)
+	hud.advance(0.5)
+	assert_less(hud.kill_marker.modulate.a, 0.2)
+
+	# Directional damage should light the matching indicator.
+	hud.show_damage_direction(0.0, 1.0) # from front -> top marker
+	assert_greater(float(hud._damage_dir_t[0]), 0.3)
+	assert_less(float(hud._damage_dir_t[2]), 0.1)
+	hud.show_damage_direction(PI * 0.5, 1.0) # from right
+	assert_greater(float(hud._damage_dir_t[1]), 0.3)
+
+	# Refresh should expose kills and downed bleedout countdown.
+	hud.refresh({
+		"phase_label": "PHASE",
+		"objective_headline": "OBJ",
+		"objective_sub": "sub",
+		"objective_hint": "hint",
+		"objective_danger": false,
+		"checklist_rows": [],
+		"optional_text": "",
+		"optional_done": false,
+		"clock_text": "00:10",
+		"wave_text": "",
+		"ammo_text": "0 / 0",
+		"reserve_text": "Rifle  Grenades 1",
+		"weapon_state_text": "EMPTY - R TO RELOAD",
+		"status_text": "DOWN - BLEED-OUT 4.2s",
+		"health": 0.0,
+		"max_health": 100.0,
+		"stamina": 100.0,
+		"max_stamina": 180.0,
+		"bearing_deg": 0.0,
+		"objective_bearings": [],
+		"objective_ranges": [],
+		"objective_indices": [],
+		"compass_active_index": 0,
+		"contact_bearings": [],
+		"guide": {},
+		"zone_inside": false,
+		"zone_label": "",
+		"zone_danger": false,
+		"downed": true,
+		"bleed_timer": 4.2,
+		"kills": 7,
+		"low_ammo": false,
+		"empty_ammo": true,
+	})
+	assert_true(hud.kills_label.text.contains("7"))
+	assert_true(hud.downed_label.visible)
+	assert_true(hud.downed_label.text.contains("4.2"))
+	assert_eq(hud.ammo_label.get_theme_color("font_color"), hud.FONT_DANGER)
+	hud.free()

@@ -53,13 +53,17 @@ var ammo_label: Label
 var reserve_label: Label
 var weapon_state_label: Label
 var status_label: Label
+var kills_label: Label
 var compass: Control
 var guide_overlay: Control
 var health_bar: ProgressBar
 var stamina_bar: ProgressBar
 var health_fill: StyleBoxFlat
 var stamina_fill: StyleBoxFlat
-var hit_marker: Label
+var hit_marker: Control
+var kill_marker: Label
+var downed_label: Label
+var damage_dir_markers: Array[Label] = []
 var vignette: ColorRect
 var vignette_mat: ShaderMaterial
 var briefing_panel: Control
@@ -79,6 +83,7 @@ var result_hint: Label
 var _banner_t: float = 0.0
 var _banner_duration: float = 0.0
 var _hit_t: float = 0.0
+var _kill_t: float = 0.0
 var _damage_flash: float = 0.0
 var _low_health: float = 0.0
 var _briefing_visible: bool = false
@@ -87,6 +92,7 @@ var _result_visible: bool = false
 var _zone_blend: float = 0.0
 var _zone_target: float = 0.0
 var _zone_danger: float = 0.0
+var _damage_dir_t: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _checklist_tone: Dictionary = {
 	"active": FONT_BRASS,
 	"done": FONT_DONE,
@@ -290,6 +296,13 @@ func _build() -> void:
 	status_label.size = Vector2(380.0, 24.0)
 	gameplay_root.add_child(status_label)
 
+	kills_label = _make_label("", 14, FONT_DIM)
+	kills_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	kills_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	kills_label.position = Vector2(-240.0, 16.0)
+	kills_label.size = Vector2(216.0, 20.0)
+	gameplay_root.add_child(kills_label)
+
 	# Bottom-right weapon readout.
 	ammo_label = _make_label("", 38, FONT_COLOR)
 	ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -334,6 +347,42 @@ func _build() -> void:
 	hm_line2.end_cap_mode = Line2D.LINE_CAP_ROUND
 	hit_marker.add_child(hm_line2)
 	gameplay_root.add_child(hit_marker)
+
+	kill_marker = _make_label("×", 44, Color(1.0, 0.82, 0.34, 0.98))
+	kill_marker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	kill_marker.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	kill_marker.set_anchors_preset(Control.PRESET_CENTER)
+	kill_marker.position = Vector2(-28.0, -34.0)
+	kill_marker.size = Vector2(56.0, 56.0)
+	kill_marker.modulate.a = 0.0
+	gameplay_root.add_child(kill_marker)
+
+	# Directional damage indicators (0=up,1=right,2=down,3=left).
+	var dir_specs: Array = [
+		{"text": "˄", "pos": Vector2(-18.0, -92.0), "size": Vector2(36.0, 28.0)},
+		{"text": "˃", "pos": Vector2(56.0, -20.0), "size": Vector2(28.0, 36.0)},
+		{"text": "˅", "pos": Vector2(-18.0, 56.0), "size": Vector2(36.0, 28.0)},
+		{"text": "˂", "pos": Vector2(-84.0, -20.0), "size": Vector2(28.0, 36.0)},
+	]
+	for spec_v in dir_specs:
+		var spec: Dictionary = spec_v as Dictionary
+		var dlab: Label = _make_label(str(spec["text"]), 30, Color(0.95, 0.35, 0.24, 0.98))
+		dlab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		dlab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		dlab.set_anchors_preset(Control.PRESET_CENTER)
+		dlab.position = spec["pos"] as Vector2
+		dlab.size = spec["size"] as Vector2
+		dlab.modulate.a = 0.0
+		gameplay_root.add_child(dlab)
+		damage_dir_markers.append(dlab)
+
+	downed_label = _make_label("", 26, Color(0.96, 0.48, 0.36, 0.98))
+	downed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	downed_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	downed_label.position = Vector2(-260.0, -250.0)
+	downed_label.size = Vector2(520.0, 36.0)
+	downed_label.visible = false
+	gameplay_root.add_child(downed_label)
 
 	# Bottom-centre interaction prompt pill.
 	prompt_panel = Panel.new()
@@ -563,8 +612,33 @@ func _process(_delta: float) -> void:
 			hit_marker.visible = false
 
 
+func show_kill_marker() -> void:
+	_kill_t = 0.28
+	kill_marker.modulate.a = 0.98
+	kill_marker.scale = Vector2(1.15, 1.15)
+
+
 func flash_damage(amount: float = 1.0) -> void:
 	_damage_flash = clampf(_damage_flash + amount, 0.0, 1.0)
+
+
+func show_damage_direction(angle_rad: float, amount: float = 1.0) -> void:
+	# angle_rad: 0 = from above screen/up, PI/2 = from right, PI = from below, -PI/2 = from left
+	# Map to 4 cardinal indicators.
+	var a: float = wrapf(angle_rad, -PI, PI)
+	var up_w: float = maxf(0.0, cos(a))
+	var down_w: float = maxf(0.0, -cos(a))
+	var right_w: float = maxf(0.0, sin(a))
+	var left_w: float = maxf(0.0, -sin(a))
+	var strength: float = clampf(0.35 + amount * 0.35, 0.25, 1.0)
+	if up_w > 0.35:
+		_damage_dir_t[0] = maxf(_damage_dir_t[0], strength * up_w)
+	if right_w > 0.35:
+		_damage_dir_t[1] = maxf(_damage_dir_t[1], strength * right_w)
+	if down_w > 0.35:
+		_damage_dir_t[2] = maxf(_damage_dir_t[2], strength * down_w)
+	if left_w > 0.35:
+		_damage_dir_t[3] = maxf(_damage_dir_t[3], strength * left_w)
 
 
 func show_result(data: Dictionary) -> void:
@@ -662,6 +736,11 @@ func refresh(s: Dictionary) -> void:
 	elif "STAND" in status_text.to_upper():
 		status_glyph = "^ "
 	status_label.text = status_glyph + status_text
+	var kills: int = int(s.get("kills", -1))
+	kills_label.text = "Kills %d" % kills if kills >= 0 else ""
+	var low_ammo: bool = bool(s.get("low_ammo", false))
+	var empty_ammo: bool = bool(s.get("empty_ammo", false))
+	ammo_label.add_theme_color_override("font_color", FONT_DANGER if empty_ammo else (FONT_BRASS if low_ammo else FONT_COLOR))
 	health_bar.value = float(s.get("health", 100.0))
 	health_bar.max_value = maxf(1.0, float(s.get("max_health", 100.0)))
 	stamina_bar.max_value = maxf(1.0, float(s.get("max_stamina", MovementRules.MAX_STAMINA)))
@@ -680,6 +759,10 @@ func refresh(s: Dictionary) -> void:
 		set_bar_fill(stamina_fill, BAR_STAMINA_LOW)
 	else:
 		set_bar_fill(stamina_fill, BAR_STAMINA_NORMAL)
+	var downed: bool = bool(s.get("downed", false))
+	var bleed: float = maxf(0.0, float(s.get("bleed_timer", 0.0)))
+	downed_label.visible = downed and not _result_visible and not _briefing_visible
+	downed_label.text = "BLEEDING OUT  %.1fs" % bleed if downed else ""
 	compass.update_bearings(
 		float(s.get("bearing_deg", 0.0)),
 		s.get("objective_bearings", []) as Array,
@@ -719,18 +802,27 @@ func advance(dt: float) -> void:
 			_banner_duration = 0.0
 			banner_label.modulate.a = 0.0
 			banner_sub_label.modulate.a = 0.0
-	if _hit_t > 0.0:
-		_hit_t = maxf(0.0, _hit_t - delta)
-		hit_marker.modulate.a = clampf(_hit_t / 0.16, 0.0, 1.0)
+	if _kill_t > 0.0:
+		_kill_t = maxf(0.0, _kill_t - delta)
+		var ka: float = clampf(_kill_t / 0.28, 0.0, 1.0)
+		kill_marker.modulate.a = ka
+		kill_marker.scale = Vector2.ONE * (1.0 + (1.0 - ka) * 0.35)
 	_damage_flash = maxf(0.0, _damage_flash - delta * 1.9)
+	for i in range(_damage_dir_t.size()):
+		_damage_dir_t[i] = maxf(0.0, float(_damage_dir_t[i]) - delta * 1.7)
+		if i < damage_dir_markers.size():
+			damage_dir_markers[i].modulate.a = clampf(float(_damage_dir_t[i]), 0.0, 1.0)
 	_zone_blend = move_toward(_zone_blend, _zone_target, delta * 5.0)
 	var zone_pulse: float = 0.78 + 0.22 * sin(Time.get_ticks_msec() * 0.003)
+	var low_pulse: float = _low_health * (0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.006))
 	vignette_mat.set_shader_parameter("damage", clampf(_damage_flash, 0.0, 1.0))
-	vignette_mat.set_shader_parameter("low_health", _low_health)
+	vignette_mat.set_shader_parameter("low_health", clampf(low_pulse, 0.0, 1.0))
 	vignette_mat.set_shader_parameter("zone_alpha", _zone_blend * zone_pulse)
 	vignette_mat.set_shader_parameter("zone_danger", _zone_danger)
 	zone_panel.visible = _zone_blend > 0.02 and zone_label.text != ""
 	zone_panel.modulate.a = _zone_blend
+	if downed_label.visible:
+		downed_label.modulate.a = 0.72 + 0.28 * sin(Time.get_ticks_msec() * 0.005)
 	guide_overlay.call("advance", delta)
 	if _briefing_visible:
 		_briefing_timer -= delta
