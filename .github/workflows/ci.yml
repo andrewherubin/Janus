@@ -195,13 +195,52 @@ jobs:
           set -euo pipefail
           VERSION="$(tr -d '[:space:]' < VERSION)"
           TAG="v${VERSION}"
-          if gh release view "${TAG}" >/dev/null 2>&1; then
+
+          # GitHub's Releases API intermittently returns transient HTTP 5xx
+          # errors (e.g. a 500 on the publish PATCH that flips the newly created
+          # draft release to published) or drops the connection, which used to
+          # fail the whole release step. Retry those with exponential backoff.
+          # Deterministic client errors (404 tag not found, 422 tag already
+          # taken) are surfaced immediately and never retried.
+          gh_retry_transient() {
+            local attempt=0
+            local delay=15
+            local max_attempts=5
+            local output
+            local status=0
+            while :; do
+              if output="$("$@" 2>&1)"; then
+                printf '%s\n' "$output"
+                return 0
+              else
+                status=$?
+              fi
+              if ! printf '%s' "$output" | grep -Eq 'HTTP 5[0-9][0-9]|connection (reset|refused|timed out)|timed out|TLS handshake|unexpected EOF|Client\.Timeout|context deadline'; then
+                printf '%s\n' "$output"
+                return "$status"
+              fi
+              attempt=$((attempt + 1))
+              if [ "$attempt" -ge "$max_attempts" ]; then
+                printf '%s\n' "$output"
+                echo "::error::gh gave up after ${max_attempts} transient failures: $*"
+                return "$status"
+              fi
+              echo "::warning::gh '$*' hit a transient error (attempt ${attempt}/${max_attempts}); retrying in ${delay}s"
+              sleep "$delay"
+              delay=$((delay * 2))
+            done
+          }
+
+          if gh_retry_transient gh release view "${TAG}" >/dev/null; then
             echo "::error::Release tag ${TAG} already exists. Bump VERSION before merging to main so each release gets a unique, incremented tag instead of reusing an existing one."
             exit 1
           fi
-          gh release create "${TAG}" dist/* \
+
+          gh_retry_transient gh release create "${TAG}" dist/* \
             --title "Janus ${VERSION}" \
             --notes "Auto release for Janus ${VERSION} (commit ${GITHUB_SHA}). Published automatically on merge to main after all CI checks passed."
+
+          echo "::notice::Published GitHub Release ${TAG}."
 
   ci-required:
     name: ci-required

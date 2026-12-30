@@ -6,9 +6,11 @@
 **Date:** 2026-12-30
 
 No gameplay changes from `0.1.0-playtest.16`. This build bumps `VERSION` so the
-automatic release job can create a fresh `v0.1.0-playtest.17` tag, fixes the
-GitHub Pages deployment workflow (upload and deploy now run in separate jobs to
-avoid the artifact-listing race), and refreshes the download page copy.
+automatic release job can create a fresh `v0.1.0-playtest.17` tag, hardens that
+release job to retry transient GitHub API errors (e.g. an intermittent HTTP 500
+while publishing) instead of failing outright, fixes the GitHub Pages
+deployment workflow (upload and deploy now run in separate jobs to avoid the
+artifact-listing race), and refreshes the download page copy.
 
 ## 0.1.0-playtest.16 (Early Playtest)
 

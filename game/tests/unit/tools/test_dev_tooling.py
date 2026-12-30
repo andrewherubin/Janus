@@ -541,6 +541,20 @@ def test_release_job_requires_a_unique_incrementing_tag():
     assert "gh release create" in ci
 
 
+def test_release_job_retries_transient_github_api_failures():
+    ci = (REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    # The publish step must survive transient GitHub Releases API 5xx / network
+    # errors (surfaced as "HTTP 500 (...)" on the release publish PATCH) with a
+    # bounded retry + exponential backoff, instead of failing the release
+    # outright. A deterministic client error (404/422) is never retried, and the
+    # tag-uniqueness guarantee is unchanged.
+    assert "gh_retry_transient()" in ci
+    assert "max_attempts" in ci
+    assert "HTTP 5[0-9][0-9]" in ci
+    assert "delay=$((delay * 2))" in ci
+    assert "--clobber" not in ci
+
+
 def test_test_loop_speedup_docs_cover_parallel_and_scoped_commands():
     commands = (REPO_ROOT / "docs/context/COMMANDS.md").read_text(encoding="utf-8")
     report_path = REPO_ROOT / "docs/design/TEST_LOOP_SPEEDUP.md"

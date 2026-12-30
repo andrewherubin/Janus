@@ -109,7 +109,8 @@ stdlib only:
 - [ ] `VERSION` is bumped for each release so the `v<version>` tag is fresh and
       incrementing; the `release` job creates a new `v<version>` tag on merge to
       `main` and fails if that tag already exists (it never overwrites a prior
-      release).
+      release). Transient GitHub API errors (e.g. an intermittent HTTP 500 while
+      publishing) are retried with backoff before the job fails.
 - [ ] `dist/` artifacts are **not committed** (gitignored); publish them as
       GitHub Release assets for tag `v<version>` (filename prefix `Janus-<version>`)
       if using the verified auto-update path, or explicitly note that only the
