@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -192,6 +193,41 @@ jobs:
       - name: Run script, release, QA, and docs tests
         run: |
           python -m pytest game/tests/unit/tools/test_updater_scripts.py game/tests/unit/tools/test_launch_scripts.py game/tests/unit/tools/test_playtest_check.py game/tests/unit/tools/test_release_docs.py game/tests/unit/tools/test_brand_assets.py game/tests/unit/tools/test_build_release.py -q
+
+  release:
+    name: Auto release (merge to main)
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    needs: [static, coverage, multiplayer, godot-tests, net-smoke, windows-scripts]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Build versioned release artifacts
+        run: python tools/build_release.py --out-dir dist
+
+      - name: Verify versioned release artifacts
+        run: python tools/build_release.py --out-dir dist --verify
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          TAG="v${VERSION}"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" dist/* --clobber
+          else
+            gh release create "${TAG}" dist/* --title "Janus ${VERSION}" --notes "Auto release for Janus ${VERSION} (commit ${GITHUB_SHA}). Published automatically on merge to main after all CI checks passed."
+          fi
 
   ci-required:
     name: ci-required

@@ -198,11 +198,14 @@ playable solo and over local ENet LAN, but the following gaps are known.
 - **Updater/installer validation:** hidden-window check/apply/relaunch,
   async status/progress, versioned release build/verify (ZIP + manifest +
   SHA-256 checksums), updater/installer release-artifact preference, backup,
-  and rollback are implemented and locally tested. Still pending: a real
-  published GitHub release asset, a clean-PC installer smoke, a full
-  self-update + auto-relaunch smoke against an installed copy, and
-  uninstaller/repair flows. If no versioned release asset is published, the
-  installer/updater falls back to the unverified `main` archive with a warning.
+  and rollback are implemented and locally tested. Versioned release assets are
+  now published automatically on merge to `main` when all CI checks pass (the
+  `release` job in `.github/workflows/ci.yml`), so the verified update/install
+  path is available for `v<VERSION>` tags. Still pending: a clean-PC installer
+  smoke, a full self-update + auto-relaunch smoke against an installed copy, and
+  uninstaller/repair flows. If no versioned release asset is published for a
+  given version, the installer/updater falls back to the unverified `main`
+  archive with a warning.
   The checked-in `site/Janus-Setup.exe` must be rebuilt whenever
   `tools/installer/Installer.cs` changes (see `docs/RELEASE_CHECKLIST.md`).
 - **Performance/visual QA:** the 2026-12-27 LOD/culling pass adds lightweight
